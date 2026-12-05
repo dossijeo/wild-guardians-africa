@@ -79,6 +79,6 @@
       "receipt": ".cache/a6-pending-wall-ruin/overlapping-zarzas-browser.json",
       "harness": ".cache/a6-pending-wall-ruin/browser-overlapping-zarzas.mjs"
     },
-    "open": "Si ambas ruinas vencen en el mismo subpaso, el control CPU todavía reproduce la mutación sin ticket. El intervalo entre eventos del control simultáneo es cero."
+    "sameSubstepFollowup": "native-simultaneous-wall-ruin-20261205.json"
   }
 }

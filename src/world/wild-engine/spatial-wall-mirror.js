@@ -1,6 +1,6 @@
 import {fixedBarrierOwnerMatches,fixedGateProxies,nativeGateCollisionProxies,registerSpatialFixedGate,spatialStructureBarriers,removeSpatialStructure} from './spatial-wall-bridge.js';
 import {gateScale,isFixedGate,nativeGateModelId} from '../gate-passages.js';
-import {copyNativeBarrierAdditionAttestation,nativeBarrierAdditionGates,nativeBarrierAdditionOwners,nativeBarrierAdditionParts} from '../native-barrier-addition.js';
+import {copyNativeBarrierAdditionAttestation,nativeBarrierAdditionGates,nativeBarrierAdditionOwners,nativeBarrierAdditionParts,sameNativeBarrierAdditionReference} from '../native-barrier-addition.js';
 import {sameNativeWorldBoundary} from '../native-world-boundary.js';
 
 function boundsForNativeBarriers(barriers){
@@ -103,7 +103,7 @@ export function createSpatialWallMirror(core){
   function prepareNativeAdditionAdoption(structures,{worldBoundary,ids,nativeBarrierAdditionBinding}={}){
     const binding=nativeBarrierAdditionBinding?copyNativeBarrierAdditionAttestation(nativeBarrierAdditionBinding):null;
     const gates=binding?nativeBarrierAdditionGates(binding.reference):[],owners=binding?nativeBarrierAdditionOwners(binding.reference):null;
-    if(binding&&(binding.reference.removal||!sameNativeWorldBoundary(worldBoundary,binding.reference.worldBoundary)||!Array.isArray(ids)||ids.length!==binding.nativeIds.length||ids.some((id,index)=>id!==binding.nativeIds[index])))throw Error('Native wall adoption receipt differs from its acquired boundary');
+    if(binding&&(binding.reference.removal||binding.reference.removals||!sameNativeWorldBoundary(worldBoundary,binding.reference.worldBoundary)||!Array.isArray(ids)||ids.length!==binding.nativeIds.length||ids.some((id,index)=>id!==binding.nativeIds[index])))throw Error('Native wall adoption receipt differs from its acquired boundary');
     if(!Array.isArray(structures)||!structures.length||structures.length>256||
        owners&&owners.length!==structures.length||structures.some((w,index)=>!w||w.kind!=='wall'||w.status==='ruined'||typeof w.id!=='string'||!w.id||installed.has(w.id)||
          Boolean(w.gate)!==Boolean(owners?.[index].proxies)||owners&&owners[index].entityId!==w.id)||
@@ -165,6 +165,38 @@ export function createSpatialWallMirror(core){
        proof.reference.version===6&&JSON.stringify(fixedGateProxies(structure))!==JSON.stringify(r.proxies)||
        r.proxy&&!fixedBarrierOwnerMatches(structure,{entityId:r.entityId,...r.proxy}))throw Error('Native wall removal has not retired its exact owner');
     let used=false;return ()=>{if(used||revision!==prior||installed.get(structure.id)!==record)throw Error('Native wall removal adoption is stale');used=true;installed.delete(structure.id);changes.push({from:revision++,bounds:record.bounds});if(changes.length>64)changes.shift();return true;};
+  }
+  function prepareNativeRuinBatchAdoption(structures,template){
+    if(template.version!==9||structures.length!==template.removals.length)throw Error('Native ruin batch lost its owners');
+    const records=structures.map((wall,index)=>{
+      const owner=template.removals[index],record=installed.get(wall.id);
+      if(!record||record.signature!==signature(wall)||record.ids.length!==1||record.ids[0]!==owner.nativeIds[0]||
+         !fixedBarrierOwnerMatches(wall,{entityId:owner.entityId,...owner.proxy}))
+        throw Error('Native ruin batch lost a wall owner');
+      return record;
+    });
+    const wasm=core.wasm,prior=revision;
+    let consumed=0;
+    const current=(wall,index)=>revision===prior+index&&structures[index]===wall&&records[index]===installed.get(wall.id);
+    return {
+      consume(wall){
+        if(!current(wall,consumed))throw Error('Native ruin batch adoption is stale');
+        const record=records[consumed++];
+        installed.delete(wall.id);
+        changes.push({from:revision++,bounds:record.bounds});if(changes.length>64)changes.shift();
+      },
+      finish(binding){
+        const proof=copyNativeBarrierAdditionAttestation(binding);
+        if(consumed!==records.length||revision!==prior+consumed||!sameNativeBarrierAdditionReference(proof.preparedReference,template)||
+           structures.some(wall=>installed.has(wall.id)))throw Error('Native ruin batch adoption did not finish');
+        const resources=core.captureNativeWorldResources(proof.reference.worldBoundary);
+        const count=wasm.spatial_world_proposal_result_count();
+        if(resources.kind!==2||resources.chunks.length||resources.removed.length||count!==consumed||
+           new Int32Array(wasm.memory.buffer,wasm.spatial_world_proposal_result_ptr(),count).some((id,i)=>id!==proof.nativeIds[i]))
+          throw Error('Native ruin batch did not acquire its proxy list');
+      },
+      valid:()=>consumed===0&&structures.every((wall,index)=>records[index]===installed.get(wall.id))&&revision===prior
+    };
   }
   const adoptNativeAdditions=(structures,receipt)=>prepareNativeAdditionAdoption(structures,receipt)();
   function routeUnaffectedSince(from,points,radius){
@@ -248,6 +280,6 @@ export function createSpatialWallMirror(core){
     }};
   }
 
-  return {sync,captureOwners,prepareBootstrap,adoptNativeAdditions,prepareNativeAdditionAdoption,prepareNativeRemovalAdoption,clear,revision:()=>revision,routeUnaffectedSince,
+  return {sync,captureOwners,prepareBootstrap,adoptNativeAdditions,prepareNativeAdditionAdoption,prepareNativeRemovalAdoption,prepareNativeRuinBatchAdoption,clear,revision:()=>revision,routeUnaffectedSince,
     barrierIds:id=>installed.get(id)?.ids.slice()??[]};
 }

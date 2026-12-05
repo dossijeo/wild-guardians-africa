@@ -90,7 +90,8 @@ function copyPreparedRemoval(value){
  return Object.freeze({entityId:value.entityId,mechanismId:value.mechanismId,nativeIds:Object.freeze([...value.nativeIds]),...routes});
 }
 export const nativeBarrierAdditionGates=reference=>reference.gates??(reference.gate?[reference.gate]:[]);
-export const nativeBarrierAdditionOwners=reference=>reference.removal?[reference.removal]:[
+export const nativeBarrierRemovalOwners=reference=>reference.removals??(reference.removal?[reference.removal]:[]);
+export const nativeBarrierAdditionOwners=reference=>reference.removal||reference.removals?nativeBarrierRemovalOwners(reference):[
  ...nativeBarrierAdditionGates(reference),...(reference.additions??[])
 ];
 export const nativeBarrierAdditionParts=owners=>owners.flatMap(owner=>owner.proxies??[owner]);
@@ -104,6 +105,20 @@ function copyWallCollapse(value,boundary){
  return Object.freeze({at,end,clockSequence,previous});
 }
 export function copyNativeBarrierAdditionReference(value){
+ if(value?.version===9){
+  if(!only(value,['kind','version','worldBoundary','sourceControlSequence','removals','collapse'])||
+     value.kind!=='native-barrier-addition-reference'||!Number.isSafeInteger(value.sourceControlSequence)||value.sourceControlSequence<0||
+     !Array.isArray(value.removals)||value.removals.length<2||value.removals.length>1024)
+    throw TypeError('Invalid native solid wall collapse batch');
+  const worldBoundary=copyNativeWorldBoundary(value.worldBoundary);
+  if(!worldBoundary)throw TypeError('Missing native solid addition boundary');
+  const removals=Array.from(value.removals,copySolidWallRemoval);
+  if(new Set(removals.map(owner=>owner.entityId)).size!==removals.length||
+     new Set(removals.map(owner=>owner.nativeIds[0])).size!==removals.length)
+    throw TypeError('Repeated native solid wall collapse owner');
+  return Object.freeze({kind:value.kind,version:9,worldBoundary,sourceControlSequence:value.sourceControlSequence,
+    removals:Object.freeze(removals),collapse:copyWallCollapse(value.collapse,worldBoundary)});
+ }
  const collapse=value?.version===8,solid=collapse||value?.version===7;
  const removal=value?.version===3||value?.version===6||solid;
  const variant=removal?'removal':value?.version===2?'gate':'additions';
@@ -138,8 +153,9 @@ export const nativeBarrierAdditionReferenceFromProposal=value=>copyNativeBarrier
 export function copyNativeBarrierAdditionAttestation(value){
  if(!only(value,['kind','version','reference','preparedReference','nativeIds'])||value.kind!=='native-barrier-addition-attestation'||value.version!==1)throw TypeError('Invalid native solid addition attestation');
  const reference=copyNativeBarrierAdditionReference(value.reference),preparedReference=copyNativeBarrierAdditionReference(value.preparedReference),ids=value.nativeIds;
- const count=reference.removal?.nativeIds.length??nativeBarrierAdditionParts(nativeBarrierAdditionOwners(reference)).length;
- if(reference.removal&&JSON.stringify(ids)!==JSON.stringify(reference.removal.nativeIds))throw TypeError('Native wall removal changed its proxy IDs');
+ const removed=nativeBarrierRemovalOwners(reference).flatMap(owner=>owner.nativeIds);
+ const count=removed.length||nativeBarrierAdditionParts(nativeBarrierAdditionOwners(reference)).length;
+ if(removed.length&&JSON.stringify(ids)!==JSON.stringify(removed))throw TypeError('Native wall removal changed its proxy IDs');
  if(!nativeBarrierAdditionSuccessor(preparedReference,reference)||!Array.isArray(ids)||ids.length!==count||ids.some(id=>!Number.isSafeInteger(id)||id<1||id>2147483647)||new Set(ids).size!==ids.length||
     (reference.version===4||reference.version===5)&&ids.some((id,index)=>id!==ids[0]+index))throw TypeError('Native solid addition differs from its preparation');
  return Object.freeze({kind:value.kind,version:1,reference,preparedReference,nativeIds:Object.freeze([...ids])});

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {copyNativeBarrierAdditionAttestation,nativeBarrierAdditionGates,sameNativeBarrierAdditionReference} from '../world/native-barrier-addition.js';
+import {copyNativeBarrierAdditionAttestation,nativeBarrierAdditionGates,nativeBarrierRemovalOwners,sameNativeBarrierAdditionReference} from '../world/native-barrier-addition.js';
 import {recoveredWallRepairDeclaration,recoveredWallRepairProjectionMatches} from '../world/restored-wall-repair-reference.js';
 import {copyNativeCenterPlacement,sameNativeCenterEntity,sameNativeCenterPlacement} from '../world/native-center-placement.js';
 import {copyNativeVillageFoundation,matchesNativeVillageEntity,sameNativeVillageFoundation} from '../world/native-village-foundation.js';
@@ -195,8 +195,17 @@ export function createWebGpuSettlements({scene,state,residency,renderer=null,pip
   return entry.damage.prepareRuin(source,{signal,resident});
  }
  function prepareNativeWallRemoval(entities,{signal,template}){
-  const r=template.removal,entity=entities?.[0],id='s:'+r?.entityId,entry=entries.get(id);
-  if(closed||signal?.aborted||!signal||entities.length!==1||!r||entity?.id!==r.entityId||entry?.kind!=='wall'||!entry.wall?.upToDate||entry.group.parent!==scene||!entry.group.visible)throw Error('Native wall removal owner unavailable');
+  const owners=nativeBarrierRemovalOwners(template);
+  if(entities?.length!==owners.length||!owners.length)throw Error('Native wall removal owner unavailable');
+  const parts=[];
+  try{
+    for(let i=0;i<owners.length;i++)parts.push(prepareNativeWallRemovalPart(owners[i],entities[i],{signal,template}));
+    return parts;
+  }catch(error){for(const part of parts.reverse())part.cancel();throw error;}
+ }
+ function prepareNativeWallRemovalPart(r,entity,{signal,template}){
+  const id='s:'+r.entityId,entry=entries.get(id);
+  if(closed||signal?.aborted||!signal||entity?.id!==r.entityId||entry?.kind!=='wall'||!entry.wall?.upToDate||entry.group.parent!==scene||!entry.group.visible)throw Error('Native wall removal owner unavailable');
   const current=state.structures.find(e=>e.id===entity.id);if(!current)throw Error('Native wall removal lost its confirmed entity');
   if(template.collapse){
     const {at,end}=template.collapse,published=state.elapsed,stamp=intactWallPlacement(current);
@@ -211,7 +220,7 @@ export function createWebGpuSettlements({scene,state,residency,renderer=null,pip
     let accepted=false;
     const valid=()=>!closed&&!signal.aborted&&state.elapsed===published&&entries.get(id)===entry&&
       state.structures.includes(current)&&intactWallPlacement(current)===stamp&&part.valid();
-    return [{...part,valid,acceptNativeBarrierBinding(data){
+    return {...part,valid,acceptNativeBarrierBinding(data){
       const proof=copyNativeBarrierAdditionAttestation(data);
       if(!valid()||!sameNativeBarrierAdditionReference(proof.preparedReference,template))
         throw Error('Native wall ruin changed its prepared source');
@@ -220,7 +229,7 @@ export function createWebGpuSettlements({scene,state,residency,renderer=null,pip
       if(!accepted||!valid())throw Error('Native wall ruin lacks its acquired cut');
       const {retire}=part.finalize();
       return {retire(){retire();entry.nativeRuin=current;},notify(){onSelectableChange?.();}};
-    }}];
+    }};
   }
   const stamp=intactWallPlacement(current),parts=entry.wall.parts.slice(),retained=entry.wall.captureNativeRemoval(template);
   if(intactWallPlacement(entity)!==stamp||entry.nativeRemoval)throw Error('Native wall removal changed its confirmed entity');
@@ -235,7 +244,7 @@ export function createWebGpuSettlements({scene,state,residency,renderer=null,pip
    finalize(){check();if(!accepted||!attached||finalized)throw Error('Native wall removal lacks its commit');finalized=true;return {retire(){check();active=false;retiredNativeWalls.add(id);delete entry.nativeRemoval;remove(id,entry);},notify(){onSelectableChange?.();}};},
    rollbackFinalized(){finalized=false;},
    cancel(){if(!active)return false;if(finalized)throw Error('Native wall removal already finalized');part.rollback();active=false;delete entry.nativeRemoval;return true;}
-  };entry.nativeRemoval=part;return [part];
+  };entry.nativeRemoval=part;return part;
  }
  async function prepareNativeWallRepair(entity,{signal,template}){
   const id='s:'+entity.id,entry=entries.get(id),source=state.structures.find(value=>value.id===entity.id);

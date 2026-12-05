@@ -1261,7 +1261,7 @@ bool preparedNavigationCurrent(const PreparedChunkNavigation& prepared){
 }
 struct TerrainProposal;
 struct WorldResourcePreview {
-  enum class Collapse {None,Center,SolidWall};
+  enum class Collapse {None,Center,SolidWall,SolidWallBatch};
   bool gateAddition=false,gateRemoval=false,staticBarrierRemoval=false;
   Collapse collapse=Collapse::None;
   int fixedGateCount=0;
@@ -3321,13 +3321,17 @@ static int stageStaticBarrierRemoval(const std::array<int,3>& ids,int count,doub
   preview.header={1,identity[0],identity[1],identity[3],2,0,double(terrainInputRevision),double(overlayRevision),double(residencyRevision)};
   worldResourcePreview=std::make_shared<WorldResourcePreview>(std::move(preview));return 1;
 }
+static bool solidWallRemovalMatches(int id,const float* expected){
+  if(id<=0)return false;
+  const auto found=barrierIndex().byId.find(id);
+  if(found==barrierIndex().byId.end()||!spatialIntentGateProxyRetirementAllowed(id))return false;
+  const auto& barrier=found->second;
+  return !barrier.fixedGate[2]&&!barrier.passMask&&expected[5]==0&&barrier.x==expected[0]&&barrier.z==expected[1]&&
+     barrier.halfX==expected[2]&&barrier.halfZ==expected[3]&&barrier.yaw==expected[4];
+}
 static int stageSolidWallRemoval(int id,double wall,double end){
   if(id<=0||worldProposalFloatInput.size()!=6)return -1;
-  const auto found=barrierIndex().byId.find(id);
-  if(found==barrierIndex().byId.end()||!spatialIntentGateProxyRetirementAllowed(id))return -2;
-  const auto& barrier=found->second;const auto* expected=worldProposalFloatInput.data();
-  if(barrier.fixedGate[2]||barrier.passMask||expected[5]!=0||barrier.x!=expected[0]||barrier.z!=expected[1]||
-     barrier.halfX!=expected[2]||barrier.halfZ!=expected[3]||barrier.yaw!=expected[4])return -2;
+  if(!solidWallRemovalMatches(id,worldProposalFloatInput.data()))return -2;
   return stageStaticBarrierRemoval({id,0,0},1,wall,end);
 }
 EMSCRIPTEN_KEEPALIVE int spatial_world_solid_wall_removal_stage(int id){
@@ -3336,6 +3340,29 @@ EMSCRIPTEN_KEEPALIVE int spatial_world_solid_wall_removal_stage(int id){
 EMSCRIPTEN_KEEPALIVE int spatial_solid_wall_ruin_stage(double wall,int id,double end){
   if(!std::isfinite(wall)||wall<=0)return -1;
   return stageSolidWallRemoval(id,wall,end);
+}
+EMSCRIPTEN_KEEPALIVE int spatial_solid_wall_ruin_batch_stage(int count,double end){
+  if(count<2||count>1024||worldProposalIntInput.size()!=size_t(count)*3||
+     worldProposalFloatInput.size()!=size_t(count)*6)return -1;
+  std::vector<uint64_t> walls;
+  SpatialWorldProposalInput input{2,count,{}, {},std::nullopt,true};
+  std::unordered_set<int> unique;
+  for(int i=0;i<count;++i){
+    const uint64_t wall=uint64_t(uint32_t(worldProposalIntInput[3*i]))|(uint64_t(uint32_t(worldProposalIntInput[3*i+1]))<<32);
+    const int proxy=worldProposalIntInput[3*i+2];
+    if(!wall||wall>9007199254740991ULL||!unique.insert(proxy).second||
+       !solidWallRemovalMatches(proxy,worldProposalFloatInput.data()+6*i))return -2;
+    walls.push_back(wall);input.integers.push_back(proxy);
+  }
+  const int staged=stageSolidWallRuinBatch(input,walls,worldProposalFloatInput.data(),end);
+  if(staged!=1)return staged;
+  std::array<double,6> identity{};
+  if(spatialIntentWorldProposalSnapshot(identity)!=1)return -2;
+  WorldResourcePreview preview;
+  preview.collapse=WorldResourcePreview::Collapse::SolidWallBatch;
+  preview.header={1,identity[0],identity[1],identity[3],2,0,double(terrainInputRevision),double(overlayRevision),double(residencyRevision)};
+  worldResourcePreview=std::make_shared<WorldResourcePreview>(std::move(preview));
+  return 1;
 }
 EMSCRIPTEN_KEEPALIVE int spatial_world_fixed_gate_removal_stage(int left,int right,int passage){
   const std::array<int,3> ids{left,right,passage};
@@ -3546,6 +3573,19 @@ EMSCRIPTEN_KEEPALIVE int spatial_center_ruin_consume(double session,double ticke
 }
 EMSCRIPTEN_KEEPALIVE int spatial_solid_wall_ruin_consume(double session,double ticket,double wall,double end){
  return commitWorldProposal(session,ticket,0,end,0,false,0,false,false,false,WorldResourcePreview::Collapse::SolidWall,wall);
+}
+EMSCRIPTEN_KEEPALIVE int spatial_solid_wall_ruin_batch_consume(double session,double ticket,double wall,double end){
+  if(!worldResourcePreview||worldResourcePreview->collapse!=WorldResourcePreview::Collapse::SolidWallBatch||
+     worldResourcePreview->header[1]!=session||worldResourcePreview->header[2]!=ticket)return -1;
+  int32_t proxy=0;
+  const int valid=takeSolidWallRuinBatchStep(session,ticket,wall,end,proxy);
+  if(valid!=1)return valid;
+  const SpatialWorldProposalInput input{2,1,{},{proxy},std::nullopt,true};
+  if(applyWorldProposalInput(input)!=1)return -6;
+  worldProposalResult.clear();
+  const int completed=finishSolidWallRuinBatchStep(worldProposalResult);
+  if(completed==1)spatialRecordMotionResourceBoundary(session,ticket,end,2);
+  return completed;
 }
 EMSCRIPTEN_KEEPALIVE int spatial_world_proposal_commit(double session,double ticket,double sequence,double time,double clockSequence){return commitWorldProposal(session,ticket,sequence,time,clockSequence,false,0);}
 EMSCRIPTEN_KEEPALIVE int spatial_world_proposal_stop_commit_bound(double session,double ticket,double sequence,double time,double clockSequence,double preparedTicket){return commitWorldProposal(session,ticket,sequence,time,clockSequence,true,preparedTicket);}

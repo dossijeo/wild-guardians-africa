@@ -444,13 +444,13 @@ test('a solid Zarzas collapse retains the acquired Task14 at its exact Draw boun
  }finally{releaseReady();await f.close();}
 });
 
-test('overlapping solid Zarzas collapses acquire separate tickets when they finish in different substeps',{timeout:30000},async()=>{
+for(const simultaneous of [false,true])test(`overlapping solid Zarzas collapses acquire ${simultaneous?'one ordered ticket in the same substep':'separate tickets in different substeps'}`,{timeout:30000},async()=>{
  const game=deserialize(desertSolidWallSave());
  const ids=['structure-749','structure-774'];
  for(const [index,id] of ids.entries()){
   const wall=game.structures.find(row=>row.id===id);
   hitStructure(wall,90,game.elapsed,game);
-  wall.collapseRemaining=index===0?.75:1.55;
+  wall.collapseRemaining=index===0||simultaneous?.75:1.55;
  }
  const save=serialize(game);
  const f=await nativeProductionAuthority(deserialize(save),savedNativeAuthorityOptions(save));
@@ -459,30 +459,42 @@ test('overlapping solid Zarzas collapses acquire separate tickets when they fini
   await untilProduction(f,()=>f.records.some(row=>row.kind==='idle-cycle'&&row.committed));
   for(let i=0;i<40;i++){
    const advanced=await f.command({kind:'advance',seconds:.05,steps:1,nightFastForward:false});
-   for(const event of advanced.events.filter(row=>row.type==='StructureRuined')){
+   const events=advanced.events.filter(row=>row.type==='StructureRuined');
+   if(events.length){
     const [resource,...other]=advanced.nativeWorldResources;
     const {reference}=resource.nativeBarrierAdditionBinding;
     assert.deepEqual(other,[]);
-    assert.equal(reference.removal.entityId,event.targetId);
-    assert.equal(reference.collapse.end,event.simulationTime);
+    const owners=reference.removals??[reference.removal];
+    assert.deepEqual(owners.map(row=>row.entityId),events.map(event=>event.targetId));
+    assert(events.every(event=>event.simulationTime===reference.collapse.end));
+    if(simultaneous){
+     const binding=resource.nativeBarrierAdditionBinding;
+     assert.throws(()=>copyNativeBarrierAdditionAttestation({...binding,nativeIds:[...binding.nativeIds].reverse()}),/proxy IDs/);
+     assert.throws(()=>copyNativeBarrierAdditionAttestation({...binding,nativeIds:[...binding.nativeIds].reverse(),
+      reference:{...reference,removals:[...owners].reverse()}}),/differs from its preparation/);
+     assert.throws(()=>copyNativeBarrierAdditionAttestation({...binding,reference:{...reference,removals:[owners[0],owners[0]]}}),/Repeated/);
+    }
     const ruin=f.records.findLast(row=>row.resources.nativeBarrierAddition?.collapse);
     await pump(f,ruin.packet.presented);
     assert.deepEqual(f.host.inspect().nativeRouteFrame.worldBoundary,resource.worldBoundary);
     const checkpoint=await f.command({kind:'snapshot',visualTerrain:true,visualRecoveryOnly:true,nativeAuthorityCheckpoint:true});
     const saved=JSON.parse(checkpoint.snapshot);
-    assert.equal(saved.structures.find(row=>row.id===event.targetId).status,'ruined');
-    assert(!checkpoint.nativeAuthorityCheckpoint.wallOwners.some(row=>row.entityId===event.targetId));
-    if(event.targetId===ids[0]){
+    for(const event of events){
+     assert.equal(saved.structures.find(row=>row.id===event.targetId).status,'ruined');
+     assert(!checkpoint.nativeAuthorityCheckpoint.wallOwners.some(row=>row.entityId===event.targetId));
+     cuts.push({id:event.targetId,at:event.simulationTime,ticket:resource.worldBoundary.ticket});
+    }
+    if(!simultaneous&&events[0].targetId===ids[0]){
      assert.equal(saved.structures.find(row=>row.id===ids[1]).status,'collapsing');
      assert(checkpoint.nativeAuthorityCheckpoint.wallOwners.some(row=>row.entityId===ids[1]));
     }
-    cuts.push({id:event.targetId,at:event.simulationTime,ticket:resource.worldBoundary.ticket});
    }
    await f.present();
   }
   assert.deepEqual(cuts.map(row=>row.id),ids);
-  assert(cuts[1].ticket>cuts[0].ticket);
-  assert(Math.abs(cuts[1].at-cuts[0].at-.8)<1e-9);
+  if(simultaneous)assert.equal(cuts[1].ticket,cuts[0].ticket);
+  else assert(cuts[1].ticket>cuts[0].ticket);
+  assert(Math.abs(cuts[1].at-cuts[0].at-(simultaneous?0:.8))<1e-9);
   assert.deepEqual(f.faults,[]);
  }finally{await f.close();}
 });
@@ -662,13 +674,16 @@ test('a solid Zarzas collapse adopts its own substep with a retained Idle body',
  }finally{releaseReady();await f.close();}
 });
 
-for(const [atFence,admission] of [[false,'Idle'],[true,'Idle'],[false,'Task14'],[true,'Task14'],[false,'pending Task14'],[true,'pending Task14'],[false,'pending Task14 from failed WALK']])test(`automatic Zarzas can replay only its unconsumed substep after Draw loss at ${atFence?'the mutation fence':'READY'} with ${admission}`,{timeout:30000},async()=>{
+for(const [atFence,admission,simultaneous=false] of [[false,'Idle'],[true,'Idle'],[false,'Task14'],[true,'Task14'],[false,'pending Task14'],[true,'pending Task14'],[false,'pending Task14 from failed WALK'],[false,'Idle',true],[true,'Task14',true]])test(`automatic Zarzas can replay only its unconsumed substep after Draw loss at ${atFence?'the mutation fence':'READY'} with ${admission}${simultaneous?' and simultaneous ruins':''}`,{timeout:30000},async()=>{
  const game=deserialize(desertSolidWallSave()),wall=game.structures.find(s=>s.id==='structure-749');
  const moving=admission==='Task14',frozen=admission.startsWith('pending Task14'),failedWalk=admission.endsWith('failed WALK');
  const kind=moving?14:21,clockField=moving?'nativeStart':'nativeIdleCycle';
  const crop=moving||frozen?ripeWallRuinCrop(game):null;
  if(failedWalk)blockRestoredLocalStroll(game,wall);
  hitStructure(wall,90,game.elapsed,game);
+ const second=simultaneous?game.structures.find(s=>s.id==='structure-774'):null;
+ if(second)hitStructure(second,90,game.elapsed,game);
+ const ruinsAt=at=>(second?[wall,second]:[wall]).map(owner=>[owner.id,at]);
  const save=serialize(game),ports=new MessageChannel(),holdId=30;
  let abandoned,releaseReady,finishFence,fenceRelease,replacement,oldTask,taskCancelled=false,replaced=false;
  const ready=new Promise(resolve=>{releaseReady=resolve;});
@@ -737,6 +752,7 @@ for(const [atFence,admission] of [[false,'Idle'],[true,'Idle'],[false,'Task14'],
   assert(!interrupted.events.some(event=>event.type==='StructureRuined'));
   const snapshot=JSON.parse(interrupted.snapshot);
   assert.equal(snapshot.structures.find(row=>row.id===wall.id).status,'collapsing');
+ if(second)assert.equal(snapshot.structures.find(row=>row.id===second.id).status,'collapsing');
   if(moving)assert.equal(snapshot.workers[0].nativeRouteAdmission,'native-task');
   if(frozen){assert.equal(snapshot.workers[0].nativeRouteAdmission,'pending-resources');assert(taskCancelled&&!oldTask.committed);}
   assert.deepEqual(snapshot.ledger,game.ledger);
@@ -796,10 +812,8 @@ for(const [atFence,admission] of [[false,'Idle'],[true,'Idle'],[false,'Task14'],
   assert.equal(f.authority.resumeNativeIntentProduction(hold),true);
   const replay=await pump(f,f.command({kind:'advance',seconds:cut.remainingSeconds,steps:1,nightFastForward:false}));
   const ruins=replay.events.filter(event=>event.type==='StructureRuined');
-  assert.equal(ruins.length,1);
+ assert.deepEqual(ruins.map(event=>[event.targetId,event.simulationTime]),ruinsAt(template.collapse.end));
   const [event]=ruins;
-  assert.equal(event.targetId,wall.id);
-  assert.equal(event.simulationTime,template.collapse.end);
   assert.equal(replay.elapsed,template.collapse.end);
   assert.equal(replay.nativeWorldResources.length,1);
   const [mutation]=replay.nativeWorldResources;
@@ -829,11 +843,11 @@ for(const [atFence,admission] of [[false,'Idle'],[true,'Idle'],[false,'Task14'],
  }
 });
 
-for(const admission of ['Idle','Task14','pending Task14','pending Task14 from failed WALK','Home18 endpoint','Home19 refuge'])test(`terminal Draw loss after automatic Zarzas GO retains the acquired ruin and ${admission}`,{timeout:30000},async()=>{
+for(const admission of ['Idle','Task14','pending Task14','pending Task14 from failed WALK','Home18 endpoint','Home18 endpoint with simultaneous ruins','Home19 refuge','Home19 refuge with simultaneous ruins'])test(`terminal Draw loss after automatic Zarzas GO retains the acquired ruin and ${admission}`,{timeout:30000},async()=>{
  const game=deserialize(desertSolidWallSave()),wall=game.structures.find(s=>s.id==='structure-749');
  const moving=admission==='Task14',frozen=admission.startsWith('pending Task14'),failedWalk=admission.endsWith('failed WALK');
- const home=admission==='Home18 endpoint',kind=home?18:moving?14:21;
- const sheltered=admission==='Home19 refuge';
+ const home=admission.startsWith('Home18 endpoint'),kind=home?18:moving?14:21;
+ const sheltered=admission.startsWith('Home19 refuge'),simultaneous=admission.endsWith('simultaneous ruins');
  const clockField=home?'nativeHome':moving?'nativeStart':'nativeIdleCycle';
  const crop=moving||frozen?ripeWallRuinCrop(game):null;
  if(failedWalk)blockRestoredLocalStroll(game,wall);
@@ -841,6 +855,8 @@ for(const admission of ['Idle','Task14','pending Task14','pending Task14 from fa
  hitStructure(wall,90,game.elapsed,game);
  if(home)wall.collapseRemaining=10.07;
  if(sheltered)wall.collapseRemaining=10.4;
+ const second=simultaneous?game.structures.find(s=>s.id==='structure-774'):null;
+ if(second){hitStructure(second,90,game.elapsed,game);second.collapseRemaining=wall.collapseRemaining;}
  const save=serialize(game),ports=new MessageChannel(),holdId=30;
  let ready,releaseReady,replacement,originalTask,postGoTask,attached=false;
  const paused=new Promise(resolve=>{releaseReady=resolve;});
@@ -880,9 +896,9 @@ for(const admission of ['Idle','Task14','pending Task14','pending Task14 from fa
   const [resource]=committed.nativeWorldResources,binding=resource.nativeBarrierAdditionBinding;
   const acquired=binding.reference.worldBoundary;
   assert.equal(binding.reference.collapse.end,acquired.effectiveTime);
-  const ruins=committed.events.filter(event=>event.type==='StructureRuined'&&event.targetId===wall.id);
-  assert.equal(ruins.length,1);
-  assert.equal(ruins[0].simulationTime,acquired.effectiveTime);
+  const ruins=committed.events.filter(event=>event.type==='StructureRuined');
+  assert.deepEqual(ruins.map(event=>[event.targetId,event.simulationTime]),
+   (second?[wall,second]:[wall]).map(owner=>[owner.id,acquired.effectiveTime]));
   if(frozen||home){
    // The old resource endpoint can close before Hosted asks for the Draw hold.
    for(let i=0;i<100&&!postGoTask;i++)await new Promise(resolve=>setImmediate(resolve));
@@ -987,6 +1003,7 @@ for(const admission of ['Idle','Task14','pending Task14','pending Task14 from fa
   const checkpoint=await f.command({kind:'snapshot',visualTerrain:true,visualRecoveryOnly:true,nativeAuthorityCheckpoint:true});
   const saved=JSON.parse(checkpoint.snapshot);
   assert.equal(saved.structures.find(row=>row.id===wall.id).status,'ruined');
+  if(second)assert.equal(saved.structures.find(row=>row.id===second.id).status,'ruined');
   if(sheltered)assert.equal(saved.workers[0].status,'home');
   if(home){
    await untilProduction(f,()=>f.records.some(row=>row.kind==='home-arrival'&&row.committed));

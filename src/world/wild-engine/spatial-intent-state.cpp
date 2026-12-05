@@ -562,7 +562,11 @@ struct PendingBarrierProposal {
     uint64_t waveCenter=0;
   };
   std::optional<CenterCollapse> centerCollapse;
-  struct SolidWallCollapse {uint64_t entity;double end;};
+  struct SolidWallCollapse {
+    std::vector<uint64_t> entities;
+    double end;
+    size_t next=0;
+  };
   std::optional<SolidWallCollapse> solidWallCollapse;
   std::optional<NativeAnimalStrike> animalStrike;
   std::optional<PendingNativeMotionDraft> resume,start,home,farmArrivalRoute,animalRoute;
@@ -2706,38 +2710,75 @@ static bool solidWallRuinCivilCohortCurrent(const IntentState& s,uint64_t wall,d
   }
   return true;
 }
-int stageSolidWallRuin(const SpatialWorldProposalInput& input,double entity,const float* shape,double end){
-  auto& s=state();
-  if(!integer(entity)||!std::isfinite(end)||end<=s.effectiveTime||end-s.effectiveTime>.020000001||
-     input.kind!=2||input.mode!=1||input.integers.size()!=1||!solidWallRuinCivilCohortCurrent(s,uint64_t(entity),end))return -2;
-  const auto found=s.targets.find(uint64_t(entity));
-  if(found==s.targets.end())return -2;
+static bool solidWallRuinOwnerCurrent(const IntentState& s,uint64_t entity,const float* shape,double end){
+  if(!solidWallRuinCivilCohortCurrent(s,entity,end))return false;
+  const auto found=s.targets.find(entity);
+  if(found==s.targets.end())return false;
   const auto& wall=found->second;
-  if(!wall.active||wall.kind!=3||!wall.damageKnown||wall.status!=1||
-     float(wall.x)!=shape[0]||float(wall.z)!=shape[1]||float(wall.shape*1.09)!=shape[2]||
-     wall.wallDepthScale!=1||float(.22)!=shape[3]||float(wall.yaw)!=shape[4])return -2;
+  return wall.active&&wall.kind==3&&wall.damageKnown&&wall.status==1&&
+     float(wall.x)==shape[0]&&float(wall.z)==shape[1]&&float(wall.shape*1.09)==shape[2]&&
+     wall.wallDepthScale==1&&float(.22)==shape[3]&&float(wall.yaw)==shape[4];
+}
+int stageSolidWallRuinBatch(const SpatialWorldProposalInput& input,const std::vector<uint64_t>& entities,const float* shapes,double end){
+  auto& s=state();
+  if(entities.empty()||entities.size()>1024||!std::isfinite(end)||end<=s.effectiveTime||end-s.effectiveTime>.020000001||
+     input.kind!=2||input.mode!=int(entities.size())||input.integers.size()!=entities.size())return -2;
+  std::set<uint64_t> unique;
+  for(size_t i=0;i<entities.size();++i)
+    if(!unique.insert(entities[i]).second||!solidWallRuinOwnerCurrent(s,entities[i],shapes+i*6,end))return -2;
   const int result=spatialIntentStageWorld(input,nullptr,0,true);
   if(result==1){
     auto& p=s.barrierProposal;
     p.barrierAddition.reset();
-    p.solidWallCollapse=PendingBarrierProposal::SolidWallCollapse{uint64_t(entity),end};
+    p.solidWallCollapse=PendingBarrierProposal::SolidWallCollapse{entities,end};
   }
   return result;
+}
+int stageSolidWallRuin(const SpatialWorldProposalInput& input,double entity,const float* shape,double end){
+  if(!integer(entity)||input.mode!=1)return -2;
+  return stageSolidWallRuinBatch(input,{uint64_t(entity)},shape,end);
+}
+static bool solidWallRuinCutCurrent(const IntentState& s,const PendingBarrierProposal& p,double end){
+  return end==p.solidWallCollapse->end&&end==s.effectiveTime&&s.clockThrough==p.at&&
+    s.session==p.session&&s.clockSequence==p.clock&&s.clockIntentSequence==p.intents&&
+    s.intentSequence==p.intents&&s.sequence==p.facts&&s.gateRevision==p.gates&&executionWorldStamp()==p.world;
+}
+static bool solidWallRuinMotionCurrent(const IntentState& s,const PendingBarrierProposal& p,double end){
+  uint64_t moved=0,pinChanges=0;
+  for(const auto& [body,slot]:s.reservedBodies){
+    if(!verifyRuinRouteAdvance(s,s.routeSlots[slot],p.at,end,moved,pinChanges))return false;
+  }
+  return ruinMotionRevisionsMatch(s,p,moved,pinChanges);
 }
 int takeSolidWallRuin(double session,double ticket,double entity,double end,SpatialWorldProposalInput& out){
   auto& s=state();auto& p=s.barrierProposal;
   if(!p.pending||!p.solidWallCollapse||p.kind!=2||session!=p.session||ticket!=p.ticket)return -1;
   const auto& cut=*p.solidWallCollapse;
-  if(entity!=double(cut.entity)||end!=cut.end||end!=s.effectiveTime||s.clockThrough!=p.at||
-     s.session!=p.session||s.clockSequence!=p.clock||s.clockIntentSequence!=p.intents||
-     s.intentSequence!=p.intents||s.sequence!=p.facts||s.gateRevision!=p.gates||
-     executionWorldStamp()!=p.world||!solidWallRuinCivilCohortCurrent(s,cut.entity,end))return -2;
-  uint64_t moved=0,pinChanges=0;
-  for(const auto& [body,slot]:s.reservedBodies){
-    if(!verifyRuinRouteAdvance(s,s.routeSlots[slot],p.at,end,moved,pinChanges))return -2;
-  }
-  if(!ruinMotionRevisionsMatch(s,p,moved,pinChanges))return -2;
+  if(cut.entities.size()!=1||entity!=double(cut.entities.front())||!solidWallRuinCutCurrent(s,p,end)||
+     !solidWallRuinCivilCohortCurrent(s,cut.entities.front(),end)||!solidWallRuinMotionCurrent(s,p,end))return -2;
   out=std::move(p.worldInput);clearWorldMutationProposal(p);return 1;
+}
+int takeSolidWallRuinBatchStep(double session,double ticket,double entity,double end,int32_t& proxy){
+  const auto& s=state();const auto& p=s.barrierProposal;
+  if(!p.pending||!p.solidWallCollapse||p.kind!=2||session!=p.session||ticket!=p.ticket)return -1;
+  const auto& cut=*p.solidWallCollapse;
+  if(cut.entities.size()<2||entity!=double(cut.entities[cut.next])||!solidWallRuinCutCurrent(s,p,end)||
+     !solidWallRuinMotionCurrent(s,p,end))return -2;
+  for(size_t i=cut.next;i<cut.entities.size();++i)
+    if(!solidWallRuinCivilCohortCurrent(s,cut.entities[i],end))return -2;
+  proxy=p.worldInput.integers[cut.next];
+  return 1;
+}
+int finishSolidWallRuinBatchStep(std::vector<int32_t>& ids){
+  auto& p=state().barrierProposal;
+  auto& cut=*p.solidWallCollapse;
+  if(++cut.next<cut.entities.size()){
+    p.world=executionWorldStamp();
+    return 2;
+  }
+  ids=std::move(p.worldInput.integers);
+  clearWorldMutationProposal(p);
+  return 1;
 }
 int spatialIntentStageShieldCrop(const SpatialWorldProposalInput& input,const SpatialStaticMutation* shape,
     const SpatialShieldCropRoute& crop){
@@ -2812,7 +2853,8 @@ extern "C" EMSCRIPTEN_KEEPALIVE int nav_intent_barrier_proposal_ticket(){
 extern "C" EMSCRIPTEN_KEEPALIVE const double* nav_intent_barrier_proposal_ticket_ptr(){return state().barrierProposalResult.data();}
 extern "C" EMSCRIPTEN_KEEPALIVE int nav_intent_barrier_proposal_cancel(double session,double ticket){
   auto& s=state();const auto& p=s.barrierProposal;
-  if(!integer(session)||!integer(ticket)||!p.pending||session!=double(p.session)||ticket!=double(p.ticket))return 0;
+  if(!integer(session)||!integer(ticket)||!p.pending||session!=double(p.session)||ticket!=double(p.ticket)||
+     p.solidWallCollapse&&p.solidWallCollapse->next>0)return 0;
   clearWorldMutationProposal(s.barrierProposal);return 1;
 }
 bool spatialIntentGateUnsupported(double x,double z,double nx,double nz,double radius){

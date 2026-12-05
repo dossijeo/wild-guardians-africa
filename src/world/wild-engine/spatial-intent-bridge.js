@@ -25,7 +25,7 @@ import {nativeEncounterCheckpointActors} from '../../simulation/native-encounter
 import {farmStopCutFromNative,savedRaidFlightHomeGateIds} from '../../simulation/native-raid-flight-checkpoint.js';
 import {nativeFarmGateProgramInput,validateNativeCivilFarmGateCheckpoint} from '../../simulation/native-civil-farm-gate-checkpoint.js';
 import {captureRestoredWallRepairs,recoveredWallRepairDeclaration,recoveredWallRepairProjectionMatches,recoveredWallRepairs} from '../restored-wall-repair-reference.js';
-import {copyFixedGateRemoval,copySolidWallRemoval,copyNativeBarrierAdditions,copyNativeBarrierAdditionProposal,copyNativeBarrierAdditionAttestation,copyNativeBarrierAdditionResources,nativeBarrierAdditionParts,nativeBarrierAdditionSuccessor} from '../native-barrier-addition.js';
+import {copyFixedGateRemoval,copySolidWallRemoval,copyNativeBarrierAdditions,copyNativeBarrierAdditionProposal,copyNativeBarrierAdditionAttestation,copyNativeBarrierAdditionResources,nativeBarrierAdditionParts,nativeBarrierAdditionSuccessor,nativeBarrierRemovalOwners} from '../native-barrier-addition.js';
 import {copyNativeIdleStrollFailedRestReference} from '../native-idle-stroll-failed-rest-reference.js';
 import {copyNativeIdleStrollRequestReference,copyNativeIdleStrollDeclarationReference,sameNativeIdleStrollRequestReference} from '../native-idle-stroll-request-reference.js';
 import {copyNativeFarmArrivalRequestReference,copyNativeFarmArrivalDeclarationReference} from '../native-farm-arrival-request-reference.js';
@@ -308,12 +308,12 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const proof=committedFixedGate;
     if(!proof||!owningState||!sameNativeWorldBoundary(nativeWorldResourceBoundary(),proof.binding.reference.worldBoundary))return null;
     const {reference,nativeIds}=proof.binding;
-    if(reference.removal){
-      const {entityId}=reference.removal;
+    if(reference.removal||reference.removals)return nativeBarrierRemovalOwners(reference).every(owner=>{
+      const {entityId}=owner;
       const wall=owningState.structures.find(item=>item.id===entityId);
       return session.wallBarrierIds(entityId).length===0&&
-        (reference.collapse?solidWallRuinMatches(wall,reference):!wall)?proof:null;
-    }
+        (reference.collapse?solidWallRuinMatches(wall,reference,owner):!wall);
+    })?proof:null;
     let offset=0;
     for(const owner of reference.additions){
       const installed=session.wallBarrierIds(owner.entityId),count=owner.proxies?.length??1;
@@ -3002,17 +3002,31 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     },prepareResources,signal,protocol);
   }
 
-  function prepareNativeSolidWallRuin(wall,end){
+  function prepareNativeSolidWallRuin(walls,end){
     const state=owningState,previous=nativeWorldResourceBoundary(),at=state.elapsed;
-    const [proxyId,...others]=session.wallBarrierIds(wall.id);
-    if(!previous||!state.structures.includes(wall)||wall.kind!=='wall'||wall.gate||wall.status!=='collapsing'||
-       !proxyId||others.length||wall.collapseRemaining<=0||wall.collapseRemaining-(end-at)>1e-9)
-      throw Error('Native wall ruin lost its exact source');
-    const [shape]=spatialStructureBarriers(wall),proxy=Object.fromEntries(Object.entries(shape).map(([key,value])=>[key,Math.fround(value)]));
-    const input=wasm.spatial_world_proposal_float_ptr(6);
+    const batch=walls.length>1;
+    const removals=walls.map(wall=>{
+      const nativeIds=session.wallBarrierIds(wall.id);
+      if(!previous||!state.structures.includes(wall)||wall.kind!=='wall'||wall.gate||wall.status!=='collapsing'||
+         nativeIds.length!==1||wall.collapseRemaining<=0||wall.collapseRemaining-(end-at)>1e-9)
+        throw Error('Native wall ruin lost its exact source');
+      const [shape]=spatialStructureBarriers(wall);
+      return {entityId:wall.id,nativeIds,proxy:Object.fromEntries(Object.entries(shape).map(([key,value])=>[key,Math.fround(value)]))};
+    });
+    const ids=removals.map(owner=>owner.nativeIds[0]);
+    const entities=walls.map(wall=>numericId(wall.id));
+    const input=wasm.spatial_world_proposal_float_ptr(6*walls.length);
     if(!input)throw Error('Native wall ruin has no footprint storage');
-    new Float32Array(wasm.memory.buffer,input,6).set([proxy.x,proxy.z,proxy.halfX,proxy.halfZ,proxy.yaw,proxy.passMask]);
-    const entity=numericId(wall.id),staged=wasm.spatial_solid_wall_ruin_stage(entity,proxyId,end);
+    new Float32Array(wasm.memory.buffer,input,6*walls.length).set(removals.flatMap(({proxy})=>[proxy.x,proxy.z,proxy.halfX,proxy.halfZ,proxy.yaw,proxy.passMask]));
+    let staged;
+    if(batch){
+      if(typeof wasm.spatial_solid_wall_ruin_batch_stage!=='function'||typeof wasm.spatial_solid_wall_ruin_batch_consume!=='function')
+        throw Error('Native wall ruin batch support is unavailable');
+      const ints=wasm.spatial_world_proposal_int_ptr(3*walls.length);
+      if(!ints)throw Error('Native wall ruin has no owner storage');
+      new Int32Array(wasm.memory.buffer,ints,3*walls.length).set(entities.flatMap((id,index)=>[id>>>0,Math.floor(id/4294967296),ids[index]]));
+      staged=wasm.spatial_solid_wall_ruin_batch_stage(walls.length,end);
+    }else staged=wasm.spatial_solid_wall_ruin_stage(entities[0],ids[0],end);
     if(staged!==1)throw Error('Native wall ruin could not reserve its substep: '+staged);
     if(wasm.nav_intent_barrier_proposal_ticket()!==1)throw Error('Native wall ruin has no ticket');
     const row=()=>Array.from(new Float64Array(wasm.memory.buffer,wasm.nav_intent_barrier_proposal_ticket_ptr(),6));
@@ -3022,28 +3036,38 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       if(nativeSession!==previous.nativeSession||time!==at||kind!==2)throw Error('Native wall ruin ticket differs from its source');
       const worldBoundary=copyNativeWorldBoundary({...previous,ticket,effectiveTime:at});
       const resources=copyNativeBarrierAdditionProposal({kind:'native-barrier-addition-proposal',version:1,worldBoundary,
-        nativeBarrierAddition:{kind:'native-barrier-addition-reference',version:8,worldBoundary,sourceControlSequence:intent,
-          removal:{entityId:wall.id,nativeIds:[proxyId],proxy},collapse:{at,end,clockSequence,previous}},
+        nativeBarrierAddition:{kind:'native-barrier-addition-reference',version:batch?9:8,worldBoundary,sourceControlSequence:intent,
+          ...(batch?{removals}:{removal:removals[0]}),collapse:{at,end,clockSequence,previous}},
         authorizedAutonomy:false,authorizedConsequences:false});
       const preparedReference=resources.nativeBarrierAddition;
-      const owned=()=>owningState===state&&state.structures.includes(wall)&&wall.status==='collapsing'&&
-        fixedBarrierOwnerMatches(wall,{entityId:wall.id,...proxy})&&sameNativeWorldBoundary(previous,nativeWorldBoundary());
-      let binding=null;
-      return {resources,cancel,valid:()=>!binding&&owned()&&state.elapsed===at&&wall.collapseRemaining>0&&
-        wall.collapseRemaining-(end-at)<=1e-9&&wasm.spatial_world_proposal_resource_snapshot(nativeSession,ticket)===1,
-        consume(){
-          if(binding||!owned()||state.elapsed!==end||wall.collapseRemaining>1e-9||
-             wasm.spatial_solid_wall_ruin_consume(nativeSession,ticket,entity,end)!==1)
+      const adoption=batch?session.prepareNativeWallRuinBatchAdoption(walls,preparedReference):null;
+      const owned=(wall,index)=>owningState===state&&state.structures.includes(wall)&&wall.status==='collapsing'&&
+        fixedBarrierOwnerMatches(wall,{entityId:removals[index].entityId,...removals[index].proxy})&&
+        sameNativeWorldBoundary(previous,nativeWorldBoundary());
+      let binding=null,index=0;
+      return {resources,cancel,valid:()=>!index&&state.elapsed===at&&(!adoption||adoption.valid())&&
+        walls.every((wall,i)=>owned(wall,i)&&wall.collapseRemaining>0&&wall.collapseRemaining-(end-at)<=1e-9)&&
+        wasm.spatial_world_proposal_resource_snapshot(nativeSession,ticket)===1,
+        consume(wall){
+          if(binding||walls[index]!==wall||!owned(wall,index)||state.elapsed!==end||wall.collapseRemaining>1e-9)
             throw Error('Native wall ruin lost its reserved substep');
+          const last=index===walls.length-1,entity=entities[index];
+          const result=batch?wasm.spatial_solid_wall_ruin_batch_consume(nativeSession,ticket,entity,end):
+            wasm.spatial_solid_wall_ruin_consume(nativeSession,ticket,entity,end);
+          if(result!==(last?1:2))throw Error('Native wall ruin could not consume its reserved owner: '+result);
+          index++;
+          adoption?.consume(wall);
+          if(!last)return;
           const actual=copyNativeWorldBoundary({...worldBoundary,effectiveTime:end});
           binding=copyNativeBarrierAdditionAttestation({kind:'native-barrier-addition-attestation',version:1,preparedReference,
-            reference:{...preparedReference,worldBoundary:actual},nativeIds:[proxyId]});
-          session.prepareNativeWallRemovalAdoption(wall,{worldBoundary:actual,ids:[proxyId],nativeBarrierAdditionBinding:binding})();
+            reference:{...preparedReference,worldBoundary:actual},nativeIds:ids});
+          if(adoption)adoption.finish(binding);
+          else session.prepareNativeWallRemovalAdoption(wall,{worldBoundary:actual,ids,nativeBarrierAdditionBinding:binding})();
           committedWorldBoundary=actual;
         },
         finish(){
           const clock=nativeCausalClock();
-          if(!binding||wall.status!=='ruined'||wall.hp!==0||clock?.committedThrough!==end||
+          if(!binding||walls.some(wall=>wall.status!=='ruined'||wall.hp!==0)||clock?.committedThrough!==end||
              clock.clockSequence!==clockSequence+1||clock.intentSequence!==intent)
             throw Error('Native wall ruin did not finish at its reserved clock');
           const worldBoundary=binding.reference.worldBoundary;

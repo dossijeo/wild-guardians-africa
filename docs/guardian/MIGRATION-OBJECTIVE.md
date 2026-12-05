@@ -1,5 +1,7 @@
 # Objetivo activo: completar la migración integrada Wild Guardians
 
+Dos Zarzas derruidas en el mismo subpaso comparten un ticket y conservan el orden de retirada de sus obstáculos dentro de Game. En NVIDIA el relevo con READY retenido readmitió las dos ruinas a t60,35. Tras GO, el primer cuadro del sustituto presentó ambas con el ticket original. [Recibo y alcance](performance/native-simultaneous-wall-ruin-20261205.json).
+
 Cuando Home19 ya ha retirado el último cuerpo, el derrumbe de Zarzas conserva el refugio y adquiere un ticket kind2. En NVIDIA, la pérdida con READY retenido repuso el mundo anterior en el primer cuadro y adquirió la ruina con un ticket nuevo. Tras GO, el primer cuadro del sustituto presentó la ruina con el ticket original y el registro vacío. Cada recorrido confirmó un solo derrumbe, un checkpoint sin el obstáculo y el drenaje de Draw. [Recibos y alcance](performance/native-solid-wall-ruin-after-home19-20261205.json).
 
 El derrumbe de Zarzas conserva la pose final de Home18 cuando el trabajador llega a un refugio sin atravesar portones en el mismo subpaso. La ruta sigue perteneciendo a Home18 hasta que Home19 retira el cuerpo. El control determinista observó la ruina a t52,42. En NVIDIA, con el temporizador del muro alineado en el arnés al final real del corredor, el primer envío presentó la ruina a t54,97 con el mismo cuerpo. El trabajador entró en el refugio, el checkpoint dejó fuera el obstáculo y Draw drenó. [Recibo y límites](performance/native-solid-wall-ruin-home18-endpoint-20261205.json).

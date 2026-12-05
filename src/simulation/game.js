@@ -2070,7 +2070,7 @@ export function tick(s,seconds,nav,{clockRate=1,expiringShield=null,centerRuin=n
       s.cooldowns[kind]=remaining>1e-9?remaining:0;
     }
     for(const structure of s.structures)if(structure.status==='collapsing') {
-      structure.collapseRemaining-=step;if(structure.collapseRemaining<=1e-9){if(structure===centerRuin?.center)centerRuin.consume();if(structure===solidWallRuin?.wall)solidWallRuin.consume();structure.status='ruined';structure.hp=0;nav.setState(s);emit(s,'StructureRuined',{targetId:structure.id,structureKind:structure.kind,presentation:{x:structure.x,z:structure.z}});}
+      structure.collapseRemaining-=step;if(structure.collapseRemaining<=1e-9){if(structure===centerRuin?.center)centerRuin.consume();if(solidWallRuin?.walls.has(structure))solidWallRuin.consume(structure);structure.status='ruined';structure.hp=0;nav.setState(s);emit(s,'StructureRuined',{targetId:structure.id,structureKind:structure.kind,presentation:{x:structure.x,z:structure.z}});}
     }
     if(previousTime<300) {
       const growthStep=s.spells.some(spell=>spell.kind==='growth'&&spell.remaining>0)?growthPowerStep(s):null;
@@ -2174,9 +2174,9 @@ export function advanceReal(s,seconds,nav,options={}) {
     });
     if(speed===1&&options.prepareSolidWallRuin){
       const span=real*speed;
-      const wall=s.structures.find(item=>item.kind==='wall'&&!item.gate&&item.status==='collapsing'&&item.collapseRemaining-span<=1e-9);
-      if(wall&&span<=.020000001&&!s.spells.some(spell=>spell.remaining>1e-9&&spell.remaining<=span)){
-        const pending=options.prepareSolidWallRuin(wall,span,consume=>tick(s,span,nav,{clockRate:speed,solidWallRuin:{wall,consume}}));
+      const walls=s.structures.filter(item=>item.kind==='wall'&&!item.gate&&item.status==='collapsing'&&item.collapseRemaining-span<=1e-9);
+      if(walls.length&&span<=.020000001&&!s.spells.some(spell=>spell.remaining>1e-9&&spell.remaining<=span)){
+        const pending=options.prepareSolidWallRuin(walls,span,consume=>tick(s,span,nav,{clockRate:speed,solidWallRuin:{walls:new Set(walls),consume}}));
         if(pending)return pending.then(result=>{
           if(result?.pendingRuinRecovery)return {...result,remainingSeconds:remainingBeforeSubstep};
           if(onClockSegment&&s.elapsed>start)onClockSegment({start,end:s.elapsed,realDuration:(s.elapsed-start)/speed,rate:speed});

@@ -1841,12 +1841,17 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       return {pendingRuinRecovery:{version:1,holdId:owner.lossClaim.holdId,worldBoundary}};
     })();
   }
-  function prepareSolidWallRuin(wall,span,advanceSubstep){
+  function prepareSolidWallRuin(walls,span,advanceSubstep){
     const at=game.elapsed,end=at+span;
+    const targets=new Set(walls.map(wall=>wall.id));
+    const wallsCurrent=()=>{
+      const ending=game.structures.filter(item=>item.status==='collapsing'&&item.collapseRemaining-span<=1e-9);
+      return ending.length===walls.length&&ending.every((item,index)=>item===walls[index]);
+    };
     const routeKinds={'native-task':14,'native-delivery':16,'native-home':18,'native-idle-stroll':22,'native-farm-arrival':23};
     const worker=game.workers.length===1?game.workers[0]:null;
     const task=worker?.nativeRouteAdmission==='pending-resources'&&
-      game.tasks.find(row=>row.id===worker.taskId&&row.workerId===worker.id&&row.targetId!==wall.id);
+      game.tasks.find(row=>row.id===worker.taskId&&row.workerId===worker.id&&!targets.has(row.targetId));
     const pending=task&&planner.nativePendingStationaryTask(game,worker);
     const finishedAction=worker?.nativeRouteAdmission==='native-action'&&recoveryExecution({kind:15,actorId:worker.id});
     const acquiredTask=()=>{
@@ -1862,7 +1867,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         const action=recoveryExecution({kind:15,actorId:worker.id}),ref=action?.binding.reference;
         // The acquired body stays at the final pose until its consequence commits.
         return ref&&action.executedThrough===at&&
-          'task-'+ref.request.taskId===worker.taskId&&'structure-'+ref.request.targetId!==wall.id;
+          'task-'+ref.request.taskId===worker.taskId&&!targets.has('structure-'+ref.request.targetId);
       }
       if(worker.nativeRouteAdmission==='pending-resources'&&task?.workerId===worker.id){
         const request=planner.nativePendingStationaryTask(game,worker);
@@ -1876,12 +1881,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       // Home18 remains the body owner at the endpoint until Home19 commits.
       return execution?.executedThrough===at&&execution.binding.gateIds.length===0&&
         (kind===18||!execution.arrived&&execution.binding.reference.endTime>end)&&
-        !(kind===14&&game.tasks.some(task=>task.id===worker.taskId&&task.targetId===wall.id));
+        !(kind===14&&game.tasks.some(task=>task.id===worker.taskId&&targets.has(task.targetId)));
     };
     if(!nativeWorkerLifecycle||!nativeBodies||!planner.prepareNativeSolidWallRuin||!nativeProduction||
        !nativeResourcePreparation||!nativeIntentControl||game.raid||!civilShieldPhysicsAvailable()||
        !game.workers.length||!(game.workers.every(workerCurrent)||acquiredTask())||
-       game.structures.some(item=>item!==wall&&item.status==='collapsing'&&item.collapseRemaining-span<=1e-9))return null;
+       !wallsCurrent())return null;
     if(centerRuinAdvance||shieldAdvance||nativeStructurePreparation||encounterDraftAdvance)
       throw Error('Native wall ruin cannot share another advance owner');
     const consumer=nativeIntentControl,resources=nativeResourcePreparation;
@@ -1890,7 +1895,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const signal=owner.controller.signal;
     const currentCut=()=>!closed&&!signal.aborted&&!owner.lossRequested&&at===game.elapsed&&consumer===nativeIntentControl&&
       resources===nativeResourcePreparation&&centerRuinAdvance===owner;
-    const current=()=>currentCut()&&game.workers.every(workerCurrent);
+    const current=()=>currentCut()&&wallsCurrent()&&game.workers.every(workerCurrent);
     return (async()=>{
       let draft,prepared,hold;
       try{
@@ -1908,12 +1913,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         }
         if(!current())throw Error('Native wall ruin source changed');
         planner.flushTaskEvents();planner.flushNativeIntentControl();
-        draft=planner.prepareNativeSolidWallRuin(wall,end);
+        draft=planner.prepareNativeSolidWallRuin(walls,end);
         const template=draft.resources.nativeBarrierAddition;
         owner.uncommitted={at,worldBoundary:template.collapse.previous,
           ...(pending&&worker.nativeRouteAdmission==='pending-resources'?{pendingTask:pending}:{})};
         prepared=await resources.prepareNativeBarrierAdditionResources(draft.resources,{
-          signal,minSequence:sequence,terrainManifest:getTerrainManifest?.(),nativeBarrierWallEntities:[structuredClone(wall)]});
+          signal,minSequence:sequence,terrainManifest:getTerrainManifest?.(),nativeBarrierWallEntities:structuredClone(walls)});
         if(!current()||!draft.valid()||!prepared.valid()||
            !sameNativeBarrierAdditionReference(prepared.preparedBarrierAdditionTemplate,template))
           throw Error('Native wall ruin lost its prepared resources');
@@ -3121,7 +3126,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   function retainedWallRefugeRecovery(){
     if(!nativeWorkerLifecycle||!civilShieldPhysicsAvailable())return null;
     const retainedFixedGate=planner.nativeRetainedFixedGate();
-    if(retainedFixedGate?.binding.reference.version!==8)return null;
+    if(!retainedFixedGate?.binding.reference.collapse)return null;
     const refuge=planner.nativeOrdinaryRefugeRecovery({retainedFixedGate});
     return refuge?{executions:[],refuge,retainedFixedGate}:null;
   }
@@ -3165,7 +3170,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(repairedWall===undefined)return null;
     const staticBarrier=!refuge&&!repairedWall&&proofs.every(({proof})=>
       !sameNativeWorldBoundary(world,proof.reference.worldBoundary))?fixedBarrier:null;
-    const retainedFixedGate=staticBarrier&&([7,8].includes(staticBarrier.binding.reference.version)||
+    const retainedFixedGate=staticBarrier&&([7,8,9].includes(staticBarrier.binding.reference.version)||
       kinds.length===2&&kinds.includes(14)&&kinds.includes(18))?staticBarrier:null;
     try{copyNativeRecoveryGroup({version:2,members:proofs,refuge:refuge??undefined,
       ...(repairedWall?{repairedWall}:{}),...(retainedGateRemoval?{retainedGateRemoval}:{}),...(retainedFixedGate?{retainedFixedGate}:{})},world,{awaitingIdleCyclePhase:true});}

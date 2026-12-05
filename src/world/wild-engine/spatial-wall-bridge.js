@@ -100,11 +100,11 @@ export function fixedBarrierOwnerMatches(wall,owner){
   return ['x','z','halfX','halfZ','yaw'].every(key=>Math.fround(part[key])===owner[key])&&part.passMask===owner.passMask;
 }
 
-export function solidWallRuinMatches(wall,reference){
-  return !!reference.collapse&&wall?.status==='ruined'&&wall.hp===0&&
+export function solidWallRuinMatches(wall,reference,owner=reference.removal){
+  return !!reference.collapse&&!!owner&&wall?.status==='ruined'&&wall.hp===0&&
     Number.isFinite(wall.collapseRemaining)&&wall.collapseRemaining<=1e-9&&
     fixedBarrierOwnerMatches({...wall,status:'collapsing'},
-      {entityId:reference.removal.entityId,...reference.removal.proxy});
+      {entityId:owner.entityId,...owner.proxy});
 }
 
 export function addSpatialStructuresBatch(core,structures){

@@ -1349,8 +1349,14 @@ y drenaje. [Recibos y alcance](performance/native-solid-wall-ruin-after-home19-2
 Dos Zarzas pueden seguir en colapso a la vez. Si terminan en subpasos
 distintos, cada una adquiere su propio ticket. En NVIDIA el mismo Draw
 presentó los tickets 9 y 10 a t60,35 y t61,15, con checkpoint sin ambos
-obstáculos y drenaje. Sigue pendiente el caso con los dos derrumbes en
-un solo subpaso. [Contraste](performance/native-solid-wall-ruin-after-home19-20261205.json).
+obstáculos y drenaje. [Contraste](performance/native-solid-wall-ruin-after-home19-20261205.json).
+
+Si terminan en el mismo subpaso, un único ticket acredita los dos
+dueños. En el primer evento de Game sigue presente el obstáculo del
+segundo muro. El reloj confirmado avanza una vez, después de ambos
+eventos. NVIDIA verificó el relevo con READY retenido y tras GO, con
+un evento por pared y ambas ruinas al mismo instante de simulación.
+[Recibo y límites](performance/native-simultaneous-wall-ruin-20261205.json).
 
 [Recibo de Task14 pendiente](performance/native-solid-wall-ruin-pending-task14-20261204.json).
 [Recibo de Task14 y contraste de arranque](performance/native-solid-wall-ruin-task14-20261204.json).
