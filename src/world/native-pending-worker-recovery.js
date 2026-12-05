@@ -1,8 +1,9 @@
 import {copyNativeInitialIdleRequestReference,copyNativeInitialIdleState} from './native-initial-idle-request-reference.js';
 import {copyNativeHomeRequestReference,nativeHomeRequestContinuesIdleCycle} from './native-home-request-reference.js';
 import {copyNativeIdleCycleAttestation} from './native-idle-cycle.js';
-import {copyNativeWorldBoundary,nativeWorldBoundaryCovers} from './native-world-boundary.js';
+import {copyNativeWorldBoundary,nativeWorldBoundaryCovers,sameNativeWorldBoundary} from './native-world-boundary.js';
 import {copyNativeShieldWorld} from './native-shield-world.js';
+import {workdaySource} from './native-shield-workday.js';
 import {copyNativeBarrierAdditionReference,nativeBarrierRemovalOwners} from './native-barrier-addition.js';
 import {fixedBarrierOwnerMatches,solidWallRuinMatches} from './wild-engine/spatial-wall-bridge.js';
 import {copyNativeTaskRequestReference} from './native-task-request-reference.js';
@@ -17,20 +18,31 @@ export function coldRefugeWallCommitted(wall){
  return wall.worldBoundary.effectiveTime===wall.collapse.end;
 }
 
+export function shelteredWorkerWorld({wall,shield}){
+ return wall?(coldRefugeWallCommitted(wall)?wall.worldBoundary:null):shield.acquired??shield.prepared.previous;
+}
+
 export function copyPendingWorkerRecovery(value){
  const {version,at,task,delivery,gates}=value??{};
  if(version===7){
-   const {workers}=value,wall=copyNativeBarrierAdditionReference(value.wall);
-   if(Object.keys(value).some(key=>!['version','at','wall','workers'].includes(key))||
-      wall.version!==10||wall.collapse.previous!==null||
-      (coldRefugeWallCommitted(wall)?!Number.isFinite(at)||at<wall.collapse.end:at!==wall.collapse.at)||
+   const {workers}=value;
+   const wall=value.wall===undefined?null:copyNativeBarrierAdditionReference(value.wall);
+   const shield=value.shield===undefined?null:workdaySource(value.shield.prepared);
+   const acquired=shield?copyNativeWorldBoundary(value.shield.acquired):null;
+   if(Object.keys(value).some(key=>!['version','at','wall','shield','workers'].includes(key))||
+      !!wall===!!shield||
+      wall&&(wall.version!==10||wall.collapse.previous!==null||
+        (coldRefugeWallCommitted(wall)?!Number.isFinite(at)||at<wall.collapse.end:at!==wall.collapse.at))||
+      shield&&(shield.version!==2||Object.keys(value.shield).some(key=>!['prepared','acquired'].includes(key))||
+        (acquired?(!Number.isFinite(at)||at<shield.end||acquired.effectiveTime!==shield.end||
+          !sameNativeWorldBoundary(acquired,{...shield.boundary,effectiveTime:shield.end})):at!==shield.boundary.effectiveTime))||
       !Array.isArray(workers)||!workers.length||workers.length>1024||
       workers.some((worker,index)=>!isId(worker?.actorId)||!isId(worker.villageId)||
         index>0&&workers[index-1].actorId>=worker.actorId||
         Object.keys(worker).some(key=>!['actorId','villageId','x','z'].includes(key))||
         ![worker.x,worker.z].every(value=>Number.isFinite(value)&&Math.abs(value)<2147483000)))
-     throw TypeError('Invalid cold refuge at a pending wall collapse');
-   return Object.freeze({version,at,wall,workers:Object.freeze(workers.map(({actorId,villageId,x,z})=>
+     throw TypeError('Invalid sheltered workers at a pending world change');
+   return Object.freeze({version,at,...(wall?{wall}:{shield:Object.freeze({prepared:shield,acquired})}),workers:Object.freeze(workers.map(({actorId,villageId,x,z})=>
      Object.freeze({actorId,villageId,x,z})))});
  }
  if(version===6){
@@ -95,18 +107,18 @@ export function samePendingWorkerRecovery(a,b){
 export function pendingWorkerRecoveryMatches(state,{version,at,task,delivery,idle,home,gates,shield,wall,workers}){
  if(version===7){
    if(state.elapsed!==at||state.raid||state.workers.length!==workers.length||state.structures.some(isActiveGateMechanism))return false;
-   const committed=coldRefugeWallCommitted(wall);
-   const {spell}=wall.shieldExpiry,remaining=wall.collapse.end-at;
+   const committed=wall?coldRefugeWallCommitted(wall):!!shield.acquired;
+   const {spell}=wall?.shieldExpiry??shield.prepared.shield,remaining=(wall?.collapse.end??shield.prepared.end)-at;
    const area=state.spells.find(row=>row.id===spell.id);
    return (committed?!area:area?.kind==='shield'&&area.remaining>0&&Math.abs(area.remaining-remaining)<1e-9&&
      ['x','z','radius'].every(key=>area[key]===spell[key]))&&
-     nativeBarrierRemovalOwners(wall).every(owner=>{
+     (!wall||nativeBarrierRemovalOwners(wall).every(owner=>{
        const structure=state.structures.find(row=>row.id===owner.entityId);
        return committed?solidWallRuinMatches(structure,wall,owner):
          structure?.status==='collapsing'&&!structure.gate&&structure.collapseRemaining>0&&
          Math.abs(structure.collapseRemaining-remaining)<1e-9&&
          fixedBarrierOwnerMatches(structure,{entityId:owner.entityId,...owner.proxy});
-     })&&workers.every(({actorId,villageId,x,z})=>{
+     }))&&workers.every(({actorId,villageId,x,z})=>{
        const worker=state.workers.find(row=>row.id==='worker-'+actorId);
        return worker?.status==='home'&&worker.villageId==='village-'+villageId&&worker.x===x&&worker.z===z&&
          !worker.nativeRouteAdmission&&!worker.path?.length&&!worker.taskId&&!worker.crateId&&!worker.incapacitated&&

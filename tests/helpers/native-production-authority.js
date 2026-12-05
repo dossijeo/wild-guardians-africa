@@ -114,9 +114,9 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
    const stopped=records.findLastIndex(item=>item.committed&&item.resources.nativeShieldCropStop)>records.indexOf(lastActorPacket);
    const packet=resources.preparedWorkdayShield?
       await preparedWorldDraw({...graphics,clock},resources.worldBoundary,0,options.signal,(()=>{
-       const start=resources.worldBoundary.effectiveTime,end=resources.preparedWorkdayShield.home.requestedAt;
-       const idle=resources.preparedWorkdayShield.idle.reference;
-       graphics.client.registerClockBinding(graphics.buffer,{byteOffset:0,semantic:'relative',
+       const start=resources.worldBoundary.effectiveTime,end=resources.preparedWorkdayShield.home?.requestedAt??resources.preparedWorkdayShield.end;
+       const idle=resources.preparedWorkdayShield.idle?.reference;
+       if(idle)graphics.client.registerClockBinding(graphics.buffer,{byteOffset:0,semantic:'relative',
          epoch:idle.worldBoundary.effectiveTime,nativeIdleCycle:idle});
        return {preparedWorkdayShield:resources.preparedWorkdayShield,
          clock:{...clock,elapsed:start,safeUntil:end,paused:false,segments:[{start,end,rate:1,realDuration:end-start}]}};

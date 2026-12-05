@@ -1,4 +1,4 @@
-import {workdaySource,verifiesWorkday} from '../world/native-shield-workday.js';
+import {workdaySource,verifiesWorkday,workdayShieldEnd} from '../world/native-shield-workday.js';
 import {regionalWaterKey} from '../world/river-ground-recipe.js';
 import {createRiverGroundPreparer} from './river-ground-preparer.js';
 import {nativeHomeWorkerStatus,sameNativeHomeRequestReference} from '../world/native-home-request-reference.js';
@@ -333,7 +333,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
      const coverage=barrierTemplate||nativeShieldProposal||center||village?{start:boundary.effectiveTime,end:remoteClockLease()?.safeUntil??boundary.effectiveTime}:stopEffects?.routeEffects.rows.length?{start:boundary.effectiveTime,end:Number.MAX_SAFE_INTEGER}:null;
      const metadata=remoteFrameMetadata(boundary,coverage);
      if(nativeShieldProposal?.preparedWorkdayShield){
-      const cut=workdaySource(nativeShieldProposal.preparedWorkdayShield),start=boundary.effectiveTime,end=cut.home.requestedAt;
+      const cut=workdaySource(nativeShieldProposal.preparedWorkdayShield),start=boundary.effectiveTime,end=workdayShieldEnd(cut);
       metadata.preparedWorkdayShield=cut;
       metadata.clock={...metadata.clock,elapsed:start,safeUntil:end,paused:false,segments:[{start,end,rate:1,realDuration:end-start}]};
      }

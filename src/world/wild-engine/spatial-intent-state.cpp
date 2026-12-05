@@ -2797,14 +2797,20 @@ int finishSolidWallRuinBatchStep(std::vector<int32_t>& ids){
 int stageWorkdayShieldExpiry(const SpatialWorldProposalInput& input,const SpatialStaticMutation& shape,
     SpatialWallShieldExpiry shield,double actor,double body,double cycle,double end,double village,double homeX,double homeZ){
   auto& s=state();
-  if(!integer(actor)||!integer(body)||!integer(cycle)||!integer(village)||!coordinate(homeX)||!coordinate(homeZ)||!std::isfinite(end)||
-     end<=s.effectiveTime||end-s.effectiveTime>.020000001||
-     s.activeIntents.size()!=1||spatial_body_count()!=1||!s.reservedBodies.empty()||!s.suspendedBodies.empty()||
+  if(!std::isfinite(end)||end<=s.effectiveTime||end-s.effectiveTime>.020000001||
+     !s.reservedBodies.empty()||!s.suspendedBodies.empty()||
      !spatialShieldFootprintCurrent(shield.polygon,shield.x,shield.z,shield.radius))return -2;
-  const auto it=s.activeIntents.find(uint64_t(actor));
-  if(it==s.activeIntents.end()||!nativeIdleCycleCurrent(s,it->second))return -2;
-  const auto& binding=it->second.idleCycle->binding;
-  if(binding->cycleSequence!=cycle||binding->source.body!=body)return -2;
+  std::shared_ptr<const NativeIdleCycleBinding> binding;
+  if(actor==0){
+    if(body||cycle||village||homeX||homeZ||!s.activeIntents.empty()||spatial_body_count()!=0)return -2;
+  }else{
+    if(!integer(actor)||!integer(body)||!integer(cycle)||!integer(village)||!coordinate(homeX)||!coordinate(homeZ)||
+       s.activeIntents.size()!=1||spatial_body_count()!=1)return -2;
+    const auto it=s.activeIntents.find(uint64_t(actor));
+    if(it==s.activeIntents.end()||!nativeIdleCycleCurrent(s,it->second))return -2;
+    binding=it->second.idleCycle->binding;
+    if(binding->cycleSequence!=cycle||binding->source.body!=body)return -2;
+  }
   const int result=spatialIntentStageWorld(input,&shape,1,true);
   if(result==1)s.barrierProposal.workdayShield=PendingBarrierProposal::WorkdayShield{shield,binding,end,uint64_t(village),homeX,homeZ};
   return result;
@@ -2814,11 +2820,19 @@ int takeWorkdayShieldExpiry(double session,double ticket,double end,SpatialWorld
   auto& p=s.barrierProposal;
   if(!p.pending||p.kind!=4||!p.workdayShield||session!=p.session||ticket!=p.ticket)return -1;
   const auto& cut=*p.workdayShield;
+  const bool startsHome=bool(cut.idle);
   if(end!=cut.end||s.effectiveTime!=end||s.clockThrough!=end||s.session!=p.session||
-     s.clockSequence!=p.clock+1||s.intentSequence!=p.intents+1||s.clockIntentSequence!=s.intentSequence||
-     s.sequence!=p.facts+1||s.entityRevision!=p.entities+2||
+     s.clockSequence!=p.clock+1||s.intentSequence!=p.intents+startsHome||s.clockIntentSequence!=s.intentSequence||
+     s.sequence!=p.facts+startsHome||s.entityRevision!=p.entities+2*startsHome||
      s.gateRevision!=p.gates||executionWorldStamp()!=p.world||s.residencyPinRevision!=p.reservations||
      spatialBodiesMutationRevision()!=p.bodies)return -2;
+  if(!spatialShieldFootprintCurrent(cut.shield.polygon,cut.shield.x,cut.shield.z,cut.shield.radius))return -6;
+  if(!startsHome){
+    if(!s.activeIntents.empty()||spatial_body_count()!=0||!s.reservedBodies.empty()||!s.suspendedBodies.empty())return -3;
+    out=std::move(p.worldInput);
+    clearWorldMutationProposal(p);
+    return 1;
+  }
   const auto& origin=cut.idle->source;
   const auto it=s.activeIntents.find(origin.actor);
   if(s.activeIntents.size()!=1||it==s.activeIntents.end())return -3;
@@ -2830,7 +2844,6 @@ int takeWorkdayShieldExpiry(double session,double ticket,double end,SpatialWorld
      home.profile!=origin.profile||home.bodyFlags!=origin.bodyFlags||home.x!=origin.x||home.z!=origin.z||
      home.yaw!=origin.yaw||home.radius!=origin.radius||home.runPhase!=origin.runPhase||
      home.walkPhase!=origin.walkPhase||home.carryPhase!=origin.carryPhase||home.runRemaining!=origin.runRemaining)return -5;
-  if(!spatialShieldFootprintCurrent(cut.shield.polygon,cut.shield.x,cut.shield.z,cut.shield.radius))return -6;
   out=std::move(p.worldInput);
   clearWorldMutationProposal(p);
   return 1;

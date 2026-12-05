@@ -28,7 +28,7 @@ import {copyNativeTaskConsequenceAttestation,sameNativeTaskConsequenceReference}
 import {copyNativeTaskSettlementAttestation,copyNativeTaskSettlementResources,sameNativeTaskSettlementAttestation,sameNativeTaskSettlementReference} from './native-task-settlement.js';
 import {sameNativeTaskStartReference} from './native-task-start-reference.js';
 import {copyNativeRouteReference,sameNativeRouteReference} from './native-route-reference.js';
-import {coldRefugeWallCommitted,copyPendingWorkerRecovery} from './native-pending-worker-recovery.js';
+import {shelteredWorkerWorld,copyPendingWorkerRecovery} from './native-pending-worker-recovery.js';
 import {copyRecoveredWallRepairSet,recoveredWallRepairs,wallRepairActionMatchesAcquisition} from './restored-wall-repair-reference.js';
 
 export function woundedHomeEndpoint(binding,at){
@@ -1000,8 +1000,7 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
        ...(idleCyclePhase?{idleCyclePhases:[idleCyclePhase]}:{})};
    }
    if(pendingWorkers.version===7){
-     const {wall}=pendingWorkers,acquired=coldRefugeWallCommitted(wall);
-     if(value.members.length||!sameNativeWorldBoundary(world,acquired?wall.worldBoundary:null))
+     if(value.members.length||!sameNativeWorldBoundary(world,shelteredWorkerWorld(pendingWorkers)))
        throw Error('Cold refuge differs from the held wall boundary');
      return {members:[],pendingWorkers};
    }

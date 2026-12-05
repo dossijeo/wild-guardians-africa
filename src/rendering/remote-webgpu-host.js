@@ -1,4 +1,4 @@
-import {workdaySource,sameWorkday,verifiesWorkday} from '../world/native-shield-workday.js';
+import {workdaySource,sameWorkday,verifiesWorkday,workdayShieldIntentDelta} from '../world/native-shield-workday.js';
 import {sameNativeHomeRequestReference} from '../world/native-home-request-reference.js';
 import {recoveredStoppedGates,recoveredStoppedGateSamplesMatch,stopFields} from "../world/native-stop24-task-recovery.js";
 import {carryStopSubmission,nativeStoppedGateClockMatches} from '../world/native-worker-route-stop-codec.js';
@@ -2586,10 +2586,10 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
              const cut=workdaySource(message.preparedWorkdayShield);
              if(!sameWorkday(cut,pending?.metadata?.preparedWorkdayShield)||!sameNativeWorldBoundary(cut.boundary,preparedWorldBoundary)||
                 !sameNativeWorldBoundary(cut.previous,nativeWorldBoundary)||cut.initialClock!==message.clockSequence||
-                cut.intent!==message.sequence||!routeControl.workdayIdleCurrent(cut.idle)||
-                !quiescenceBindings().some(binding=>binding.semantic==='relative'&&
-                  nativeIdleCycleAttestationCovers(cut.idle,binding.nativeIdleCycle)))
-               throw Error('Workday Shield hold lacks the retained Idle');
+                cut.intent!==message.sequence||(cut.version===2?quiescenceBindings().some(binding=>binding.nativeClockKey):
+                  !routeControl.workdayIdleCurrent(cut.idle)||!quiescenceBindings().some(binding=>binding.semantic==='relative'&&
+                    nativeIdleCycleAttestationCovers(cut.idle,binding.nativeIdleCycle))))
+               throw Error('Workday Shield hold differs from the civil cohort');
            }catch(error){intentControl.port.postMessage({...message,type:'intent-mutation-quiesced',accepted:false});throw error;}
            if(message.preparedCenterRuin||pending?.metadata?.preparedCenterRuin&&preparedWorldBoundary)try{
              const ruin=centerSource(message.preparedCenterRuin);
@@ -2737,10 +2737,10 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                const cut=hold.preparedWorkdayShield;
                if(!pending||pending.sequence!==hold.preparedFrameSequence||!sameWorkday(cut,pending.metadata.preparedWorkdayShield)||
                   !sameNativeWorldBoundary(cut.previous,nativeWorldBoundary)||!verifiesWorkday(cut,boundary,message.acquiredWorkdayShield)||
-                  status.sequence!==hold.sequence+1||status.clock.clockSequence!==hold.clockSequence+1||
-                  !routeControl.workdayHomeCurrent(cut.home)||
-                  !pending.preparedClockBindings.some(binding=>binding.semantic==='relative'&&
-                    nativeIdleCycleAttestationCovers(cut.idle,binding.nativeIdleCycle)))throw Error('Workday Shield GO lacks the live Home request');
+                  status.sequence!==hold.sequence+workdayShieldIntentDelta(cut)||status.clock.clockSequence!==hold.clockSequence+1||
+                  (cut.version===2?pending.preparedClockBindings.some(binding=>binding.nativeClockKey):
+                    !routeControl.workdayHomeCurrent(cut.home)||!pending.preparedClockBindings.some(binding=>binding.semantic==='relative'&&
+                      nativeIdleCycleAttestationCovers(cut.idle,binding.nativeIdleCycle))))throw Error('Workday Shield GO differs from the civil cohort');
                pending.admittedWorldBoundary=boundary;
              }
              if(hold.preparedCenterRuin){
@@ -3113,10 +3113,10 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                throw Error('Pending flight differs from the direct control baseline');
              if(source.pendingWorkers){
                const pending=source.pendingWorkers;
-               const coldRefuge=pending.version===7;
+               const refugeBoundary=pending.version===7?(pending.wall?.worldBoundary??pending.shield.prepared.boundary):null;
                if(pending.at!==message.clock.committedThrough||message.routes.length!==(pending.version===5?0:source.members.length)||
-                  coldRefuge&&(pending.wall.worldBoundary.authorityEpoch!==message.authorityEpoch||
-                    pending.wall.worldBoundary.nativeSession!==message.clock.nativeSession||
+                  refugeBoundary&&(refugeBoundary.authorityEpoch!==message.authorityEpoch||
+                    refugeBoundary.nativeSession!==message.clock.nativeSession||
                     message.pendingAnimalCrop||message.pendingAnimalCropCohort||[
                       'pendingHomeRequests','pendingActionRequests','pendingIdleStrollRequests','pendingIdleCycleRequests',
                       'pendingFarmArrivalRequests','nativeIdleCycles','nativeInitialIdleBodies'].some(key=>message[key]?.length))||

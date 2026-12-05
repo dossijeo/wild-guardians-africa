@@ -1405,6 +1405,14 @@ Tras GO, el cuadro 1 conserva el ticket adquirido. NVIDIA verificó ambos
 relevos, un único derrumbe, el checkpoint y el drenaje.
 [Recibo y alcance](performance/native-wall-and-shield-expiry-20261205.json).
 
+Sin derrumbe, el Escudo tiene su propio ticket kind4 en el mismo cambio
+de turno. Si Draw se pierde con READY retenido, el cuadro 1 del sustituto
+repone el Escudo y el cuadro 2 presenta la retirada readmitida a t53,875.
+Tras GO, NVIDIA presentó el ticket original en el cuadro 1, con el reloj
+ya en t53,900 porque Hosted había completado el tramo restante. El
+checkpoint conservó las dos murallas y excluyó el Escudo en ambos casos.
+[Recibo y alcance](performance/native-wall-and-shield-expiry-20261205.json).
+
 [Recibo de Task14 pendiente](performance/native-solid-wall-ruin-pending-task14-20261204.json).
 [Recibo de Task14 y contraste de arranque](performance/native-solid-wall-ruin-task14-20261204.json).
 [Con READY retenido](performance/native-solid-wall-ruin-ready-loss-20261204.json) ·

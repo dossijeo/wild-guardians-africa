@@ -1,4 +1,4 @@
-import {sameWorkday} from './native-shield-workday.js';
+import {sameWorkday,workdayShieldEnd} from './native-shield-workday.js';
 import {copyNativeWorldBoundary,sameNativeWorldBoundary} from './native-world-boundary.js';
 import {nativeSuspendedBodiesFromProposal} from './native-suspended-body-reference.js';
 import {nativeResourceAdmissionProfile} from './native-resource-admission-profiles.js';
@@ -125,7 +125,7 @@ export function createNativeResourceAdmission({wasm,isReady,simulationTime,epoch
         }
         commitAttempted=true;
         const committed=commit(value=>{physicalCommitted=true;committedValue=value??{};
-          commitWorldBoundary(copyNativeWorldBoundary({version:1,authorityEpoch:owner,nativeSession,ticket,effectiveTime:preparedWorkdayShield?.home.requestedAt??time}));
+          commitWorldBoundary(copyNativeWorldBoundary({version:1,authorityEpoch:owner,nativeSession,ticket,effectiveTime:preparedWorkdayShield?workdayShieldEnd(preparedWorkdayShield):time}));
         },nativeSession,ticket,sequence,time,clockSequence);
         if(committed.status===1&&!physicalCommitted)throw Error('Native mutation returned without a commit marker');
         if(committed.status===1)for(const reference of suspendedBodies){

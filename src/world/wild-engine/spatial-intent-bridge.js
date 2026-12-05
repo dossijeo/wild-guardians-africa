@@ -1,4 +1,4 @@
-import {workdaySource,verifiesWorkday} from '../native-shield-workday.js';
+import {workdaySource,verifiesWorkday,workdayShieldEnd} from '../native-shield-workday.js';
 import {copyStop24Source,stoppedGatePlateau,sameStop12Source,sameStop24Source} from "../native-stop24-task-recovery.js";
 import {copyTask25HomeSource,copyTask25RemovalSource,sameTask25RecoverySource} from '../native-task25-home-recovery.js';
 import {copyNativeTaskStartProposal} from '../native-task-start-presentation.js';
@@ -977,15 +977,18 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         const member=members[0],routes=member?.kind===16?nativeConsequences:nativeStartedRoutes;
         const homeAfterShield=pendingWorkers.version===6?pendingWorkers:null;
         const coldRefuge=pendingWorkers.version===7?pendingWorkers:null;
-        const coldWall=coldRefuge?.wall,coldWallCommitted=coldWall&&coldRefugeWallCommitted(coldWall);
+        const coldWall=coldRefuge?.wall,coldShield=coldRefuge?.shield;
+        const coldBoundary=coldWall?.worldBoundary??coldShield?.prepared.boundary;
+        const coldFootprint=coldWall?.shieldExpiry??coldShield?.prepared.shield;
+        const coldCommitted=coldWall?coldRefugeWallCommitted(coldWall):!!coldShield?.acquired;
         if(count!==members.length||strolls.length||farmCount||homes.length||!pendingWorkerRecoveryMatches(owningState,pendingWorkers)||
-           coldRefuge&&(wasm.spatial_body_count()!==0||coldRefuge.wall.worldBoundary.authorityEpoch!==epoch()||
-             coldRefuge.wall.worldBoundary.nativeSession!==wasm.nav_intent_session()||
+           coldRefuge&&(wasm.spatial_body_count()!==0||coldBoundary.authorityEpoch!==epoch()||
+             coldBoundary.nativeSession!==wasm.nav_intent_session()||
              !coldRefuge.workers.every(worker=>nativeWorkerHomeInactive(worker.actorId))||
-             session.shieldPolygonId(coldWall.shieldExpiry.spell.id)!==(coldWallCommitted?null:coldWall.shieldExpiry.polygonId)||
-             !coldWall.removals.every(owner=>{
+             session.shieldPolygonId(coldFootprint.spell.id)!==(coldCommitted?null:coldFootprint.polygonId)||
+             coldWall&&!coldWall.removals.every(owner=>{
                const ids=session.wallBarrierIds(owner.entityId);
-               return coldWallCommitted?ids.length===0:ids.length===1&&ids[0]===owner.nativeIds[0];
+               return coldCommitted?ids.length===0:ids.length===1&&ids[0]===owner.nativeIds[0];
              }))||
            homeAfterShield&&(!sameNativeHomeRequestReference(nativeHomeRequestReference(homeAfterShield.home.actorId),homeAfterShield.home)||
              session.shieldPolygonId(homeAfterShield.shield.spell.id)!==null)||
@@ -3842,9 +3845,15 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
        capture:worldBoundary=>{
         const captured={...session.core.captureNativeWorldProposalResources(worldBoundary,shield.crop),worldBoundary,nativeShield:pendingShield};
         if(shield.workdayCut){
-          const {cycle,end}=shield.workdayCut,r=cycle.reference,q=nativeIdleCycleBodyState(r.sourceBody);
+          const {cycle,end}=shield.workdayCut,clock=nativeCausalClock();
+          if(!cycle){
+            workday=workdaySource({version:2,boundary:worldBoundary,previous:nativeWorldBoundary(),initialClock:clock.clockSequence,
+              intent:clock.intentSequence,end,shield:pendingShield});
+            return {...captured,preparedWorkdayShield:workday};
+          }
+          const r=cycle.reference,q=nativeIdleCycleBodyState(r.sourceBody);
           const worker=owningState.workers.find(row=>numericId(row.id)===r.actorId);
-          const village=owningState.villages.find(row=>row.id===worker.villageId),goal=village.entry??village,clock=nativeCausalClock();
+          const village=owningState.villages.find(row=>row.id===worker.villageId),goal=village.entry??village;
           workday=workdaySource({version:1,boundary:worldBoundary,previous:nativeWorldBoundary(),initialClock:clock.clockSequence,
             intent:clock.intentSequence,idle:cycle,shield:pendingShield,
             home:{kind:'native-home-request-reference',version:1,authorityEpoch:epoch(),nativeSession:worldBoundary.nativeSession,
@@ -3884,6 +3893,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
 
       if(shield?.workdayCut){
         const {cycle,end}=shield.workdayCut,{x,z,radius}=pendingShield.spell;
+        if(!cycle)return wasm.spatial_workday_shield_expiry_stage(pendingShield.polygonId,x,z,radius,0,0,0,end,0,0,0);
         const worker=owningState.workers.find(row=>numericId(row.id)===cycle.reference.actorId);
         const village=owningState.villages.find(row=>row.id===worker.villageId),goal=village.entry??village;
         return wasm.spatial_workday_shield_expiry_stage(pendingShield.polygonId,x,z,radius,cycle.reference.actorId,
@@ -3901,8 +3911,8 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       return (prepareResources?wasm.spatial_world_proposal_stage_resources:wasm.spatial_world_proposal_stage)(kind,mode,floats.length,integers.length);
     },(markCommitted,...boundary)=>{
       if(shield&&shield.validate()!==true||placement&&center.validate()!==true||foundation&&village.validate()!==true)return {status:-2};
-      const home=workday?nativeHomeRequestReference(workday.home.actorId):null;
-      const end=workday?.home.requestedAt,acquired=workday?{...workday.boundary,effectiveTime:end}:null;
+      const home=workday?.home?nativeHomeRequestReference(workday.home.actorId):null;
+      const end=workday?workdayShieldEnd(workday):null,acquired=workday?{...workday.boundary,effectiveTime:end}:null;
       const proof=workday?{version:1,prepared:workday,acquired,home,
         shield:{...pendingShield,spell:{...pendingShield.spell,remaining:0}}}:null;
       if(workday&&!verifiesWorkday(workday,acquired,proof))return {status:-2};

@@ -38,7 +38,7 @@ import {centerFootprint} from '../world/centers.js';
 import {gateScale,isActiveGateMechanism,isFixedGate,nativeGateModelId,validGateOpening} from '../world/gate-passages.js';
 import {createHistoricalEventBoundaryCapture} from './historical-event-boundaries.js';
 import {floorFloat32 as recoveryFloorFloat32} from '../float32-time.js';
-import {coldRefugeWallCommitted,copyPendingWorkerRecovery,pendingWorkerRecoveryMatches,samePendingWorkerRecovery} from '../world/native-pending-worker-recovery.js';
+import {coldRefugeWallCommitted,copyPendingWorkerRecovery,pendingWorkerRecoveryMatches,samePendingWorkerRecovery,shelteredWorkerWorld} from '../world/native-pending-worker-recovery.js';
 import {RECOVERY_EXIT_SECONDS,flightRecoveryHomeCurrent,woundedHomeSourceCurrent} from './worker-recovery.js';
 import {createNativeIntentControlCohort} from './native-intent-control-cohort.js';
 import {createNativeResourcePreparationConnection} from './native-resource-preparation-connection.js';
@@ -1748,7 +1748,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
 
 
   let shieldAdvance=null,centerRuinAdvance=null,encounterDraftAdvance=null,centerRuinSubmission=null,openingHomeAdvance=null;
-  let shieldWorkdayHome=null;
+  let shieldWorkdayHome=null,shelteredWorkdayShield=null,shelteredShieldLoss=null;
   function openingHomeSourceCurrent(owner){
     return !closed&&owner.resources===nativeResourcePreparation&&owner.consumer===nativeIntentControl&&
       owner.worker.nativeRouteAdmission==='pending-raid-flight-resources'&&game.elapsed===owner.flight.at&&
@@ -1840,7 +1840,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(closed||game.elapsed!==at||!sameNativeWorldBoundary(worldBoundary,planner.nativeWorldResourceBoundary()))
         throw Error('Pending ruin changed its recovery boundary');
       return {pendingRuinRecovery:{version:1,holdId:owner.lossClaim.holdId,worldBoundary,
-        ...(owner.uncommitted.coldRefugeWall?{coldRefuge:true}:{})}};
+        ...(owner.uncommitted.coldRefugeWall||owner.uncommitted.coldRefugeShield?{coldRefuge:true}:{})}};
     })();
   }
   function prepareSolidWallRuin(walls,span,advanceSubstep,expiringShield=null){
@@ -2103,10 +2103,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       return current?.assignmentSequence===binding.assignmentSequence&&sameNativeWorldBoundary(current.worldBoundary,binding.worldBoundary);
     };
   }
-  async function expireNativeShield(spell,advanceToExpiry,{workdayHome=null}={}){
+  async function expireNativeShield(spell,advanceToExpiry,{workdayHome=null,shelteredEnd=null}={}){
+    const workdayCut=workdayHome?{cycle:workdayHome.cycle,end:workdayHome.end}:shelteredEnd===null?null:{end:shelteredEnd};
     if(shieldAdvance||centerRuinAdvance)throw Error('Native shield expiry already active');
     const owner={controller:new AbortController(),resources:nativeResourcePreparation,control:nativeIntentControl,receipt:null};
-    if(workdayHome){owner.consumer=owner.control;centerRuinAdvance=owner;}else shieldAdvance=owner;
+    if(workdayCut){owner.consumer=owner.control;centerRuinAdvance=owner;}else shieldAdvance=owner;
     const workers=game.workers.slice(),motion=workers.map(captureShieldExpiryWorker);
     const civil=()=>!game.raid&&workers.length>0&&game.workers.length===workers.length&&
       workers.every((worker,index)=>game.workers[index]===worker&&motion[index]?.());
@@ -2170,7 +2171,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        ['suspended','quiescing'].includes(nativeProduction.status().phase))
       throw Error('Native shield expiry requires acquired civil workers or an acquired crop approach and their resource owner');
     if(!polygonId)throw Error('Native shield expiry lacks its polygon');
-    const current=()=>!closed&&!owner.controller.signal.aborted&&(workdayHome?centerRuinAdvance:shieldAdvance)===owner&&
+    const current=()=>!closed&&!owner.controller.signal.aborted&&(workdayCut?centerRuinAdvance:shieldAdvance)===owner&&
       owner.resources===nativeResourcePreparation&&owner.control===nativeIntentControl&&
       game.spells.includes(spell)&&session.shieldPolygonId(spell.id)===polygonId;
     const expiredRequest=approach&&!approach.binding?{actorId:stopped.id,requestSequence:approach.requestSequence,
@@ -2182,9 +2183,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     // The workday cut retains its READY packet before this substep can
     // replace Idle with a Home request. The enclosing advance owns publication.
     let at=game.elapsed,workdayRequest=null;
-    if(workdayHome)owner.uncommitted={at,worldBoundary:planner.nativeWorldResourceBoundary()};
+    if(workdayCut)owner.uncommitted={at,worldBoundary:planner.nativeWorldResourceBoundary()};
     const advanceBoundary=()=>{
-      advanceToExpiry(workdayHome!==null);
+      advanceToExpiry(workdayCut!==null);
       at=game.elapsed;
       if(workdayHome){
         const {worker,cycle}=workdayHome,id=worker.id;
@@ -2199,16 +2200,19 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         strikeTicket:held.strike.ticket,completionSequence:planner.nativeCausalClock().intentSequence,
         x:held.x,z:held.z,yaw:held.strike.yaw,phase:held.phase};
     };
-    if(!workdayHome)advanceBoundary();
-    const validate=()=>current()&&(workdayHome||spell.remaining<=1e-9)&&game.elapsed===at&&
+    if(!workdayCut)advanceBoundary();
+    const validate=()=>current()&&(workdayCut||spell.remaining<=1e-9)&&game.elapsed===at&&
       cohortCurrent()&&
       planner.nativeCausalClock()?.committedThrough===at;
     if(!validate())throw Error('Native shield expiry lost its clock or polygon at the cut');
     const result=await planner.mutateNativeWorldAfterGpuQuiescence({
       mutation:{type:'removePolygon',id:polygonId},getPublication:()=>nativeIntentControl,signal:owner.controller.signal,
-      prepareResources:({resources,signal})=>owner.resources.prepareNativeGateResources(resources,{signal,minSequence:sequence}),
-      shield:{source:{spell,polygonId},crop:approach?.binding,expiredRequest,terminalStrike,nav,validate,workdayCut:workdayHome&&{cycle:workdayHome.cycle,end:workdayHome.end},atCommitBoundary:consume=>{
-        if(!workdayHome)return consume();
+      prepareResources:({resources,signal})=>{
+        if(shelteredEnd!==null)owner.uncommitted.coldRefugeShield={prepared:resources.preparedWorkdayShield,acquired:null};
+        return owner.resources.prepareNativeGateResources(resources,{signal,minSequence:sequence});
+      },
+      shield:{source:{spell,polygonId},crop:approach?.binding,expiredRequest,terminalStrike,nav,validate,workdayCut,atCommitBoundary:consume=>{
+        if(!workdayCut)return consume();
         if(owner.lossRequested||owner.controller.signal.aborted)return;
         owner.uncommitted=null;
         advanceBoundary();
@@ -2223,10 +2227,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     });
     if(result.status!=='committed'){
       const error=Error('Native shield expiry '+result.status+(result.error?': '+result.error:''));
-      const recovery=workdayHome&&recoverUncommittedRuin(owner,session.core.wasm.nav_intent_barrier_proposal_ticket()!==1,error);
+      const recovery=workdayCut&&recoverUncommittedRuin(owner,session.core.wasm.nav_intent_barrier_proposal_ticket()!==1,error);
       if(recovery)return recovery;
       throw error;
     }
+    if(shelteredEnd!==null)shelteredWorkdayShield={prepared:result.acquiredWorkdayShield.prepared,acquired:result.worldBoundary};
     if(workdayRequest)shieldWorkdayHome=copyPendingWorkerRecovery({version:6,at,home:workdayRequest,
       idleCycle:workdayHome.cycle,worldBoundary:result.worldBoundary,shield:result.resources.nativeShield});
     if(nativeWorkerLifecycle&&!game.raid)
@@ -3091,6 +3096,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     catch{return null;}
     return {members,executions:[{...cycle,executedThrough:at}],...evidence};
   }
+  function shelteredWorkerEvidence(source){
+    const workers=game.workers.map(worker=>({actorId:Number(worker.id.slice(7)),villageId:Number(worker.villageId.slice(8)),
+      x:worker.x,z:worker.z})).sort((a,b)=>a.actorId-b.actorId);
+    const pendingWorkers=copyPendingWorkerRecovery({version:7,at:game.elapsed,...source,workers});
+    return pendingWorkerRecoveryMatches(game,pendingWorkers)?{members:[],executions:[],pendingWorkers}:null;
+  }
   function coldShelteredWallRecovery(wall){
     if(wall?.version!==10||wall.collapse.previous!==null||closed||!civilShieldPhysicsAvailable()||
        session.core.wasm.spatial_body_count()!==0||!game.workers.length||
@@ -3102,15 +3113,21 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
          const ids=session.wallBarrierIds(owner.entityId);
          return committed?ids.length===0:ids.length===1&&ids[0]===owner.nativeIds[0];
        }))return null;
-    const workers=game.workers.map(worker=>({actorId:Number(worker.id.slice(7)),villageId:Number(worker.villageId.slice(8)),
-      x:worker.x,z:worker.z})).sort((a,b)=>a.actorId-b.actorId);
-    const pendingWorkers=copyPendingWorkerRecovery({version:7,at:game.elapsed,wall,workers});
-    return pendingWorkerRecoveryMatches(game,pendingWorkers)?{members:[],executions:[],pendingWorkers}:null;
+    return shelteredWorkerEvidence({wall});
+  }
+  function shelteredShieldRecovery(shield){
+    if(!shield||closed||!civilShieldPhysicsAvailable()||!game.workers.length||
+       !game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id))||session.core.wasm.spatial_body_count()!==0||
+       !sameNativeWorldBoundary(planner.nativeWorldResourceBoundary(),shelteredWorkerWorld({shield}))||
+       session.shieldPolygonId(shield.prepared.shield.spell.id)!==(shield.acquired?null:shield.prepared.shield.polygonId))return null;
+    return shelteredWorkerEvidence({shield});
   }
   function pendingWorkerRecovery({unpublishedTask=false}={}){
     if(!unpublishedTask){
       const coldWall=centerRuinAdvance?.published?centerRuinAdvance.uncommitted?.coldRefugeWall:null;
-      const recovered=coldShelteredWallRecovery(coldWall??planner.nativeRetainedFixedGate()?.binding.reference);
+      const coldShield=centerRuinAdvance?.published?centerRuinAdvance.uncommitted?.coldRefugeShield:null;
+      const recovered=coldShelteredWallRecovery(coldWall??planner.nativeRetainedFixedGate()?.binding.reference)??
+        shelteredShieldRecovery(coldShield??shelteredWorkdayShield);
       if(recovered)return recovered;
     }
     if(!unpublishedTask&&shieldWorkdayHome&&!closed&&civilShieldPhysicsAvailable()&&
@@ -3957,6 +3974,18 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       const frozen=ruin?.reference.collapse&&frozenTaskWallRecovery(retainedRuin)?.pendingWorkers.task.request;
       const quiescence=nativeProduction?.quiesce({cancelCrop,cancelHomePreparation:forLostDraw,cancelAnimalPreparation:forLostDraw,cancelCivilSuccessor:forLostDraw,cancelTaskStartPreparation:forLostDraw,cancelDeliveryRestorePreparation:forLostDraw,cancelStoppedHome:forLostDraw,
         ...(frozen?{cancelTask:{actorId:'worker-'+frozen.actorId,taskId:'task-'+frozen.taskId}}:{})})??Promise.resolve(null);
+      const sheltered=forLostDraw&&lossHoldId!==null&&shelteredShieldRecovery(shelteredWorkdayShield);
+      if(sheltered){
+        if(shelteredShieldLoss)return Promise.reject(Error('Sheltered Shield already has a recovery hold'));
+        const loss={holdId:lossHoldId,receipt:null,source:sheltered.pendingWorkers,replacementProved:false};
+        shelteredShieldLoss=loss;
+        return quiescence.then(receipt=>{
+          if(!receipt||!samePendingWorkerRecovery(shelteredShieldRecovery(shelteredWorkdayShield)?.pendingWorkers,loss.source))
+            throw Error('Sheltered Shield changed before retirement');
+          loss.receipt=receipt;
+          return receipt;
+        });
+      }
       if(frozen)return quiescence.then(receipt=>retireCommittedFixedGate(ruin,receipt,lossHoldId,null,true));
       if(ruin?.reference.collapse&&(coldShelteredWallRecovery(ruin.reference)||
          (retainedWallRefugeRecovery()??ordinaryWorkerRecovery())?.retainedFixedGate?.binding===ruin))
@@ -4021,6 +4050,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         throw Error('Replacement has not submitted the acquired crop frame');
       if(taskLossPublication&&(!taskLossPublication.replacementProved||!nativeProduction.isQuiesced(receipt)||
          nativeResourcePreparation?.status().phase!=='running'))throw Error('Replacement has not submitted the acquired Task frame');
+      if(shelteredShieldLoss&&(shelteredShieldLoss.receipt!==receipt||!shelteredShieldLoss.replacementProved||
+         nativeResourcePreparation?.status().phase!=='running'||nativeIntentControl.connections().current?.closed!==false))
+        throw Error('Replacement has not submitted the held sheltered Shield world');
       if(fixedGateLoss&&(fixedGateLoss.receipt!==receipt||!fixedGateLoss.replacementProved||
          nativeResourcePreparation?.status().phase!=='running'||nativeIntentControl.connections().current?.closed!==false))
         throw Error('Replacement has not submitted the held fixed gate world');
@@ -4051,6 +4083,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         if(resumed&&cropLoss)cropWaveSubmissionLoss=null;
         if(resumed&&taskLossPublication)taskLossPublication=null;
         if(resumed&&fixedGateLoss)fixedGateLoss=null;
+        if(resumed&&shelteredShieldLoss)shelteredShieldLoss=null;
         if(resumed&&gateMotionLoss)gateMotionLoss=null;
         if(resumed&&nightHomeLoss)nightHomeLoss=null;
         if(resumed&&recoveredHomeLoss)recoveredHomeLoss=null;
@@ -4084,6 +4117,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     },
     async attachHeldWorkerRoute(port,transportSession,holdId,receipt,route){
       if(!Number.isSafeInteger(holdId)||holdId<1||closed||nativeProduction?.status().phase!=='suspended'||
+         shelteredShieldLoss&&(shelteredShieldLoss.holdId!==holdId||shelteredShieldLoss.receipt!==receipt||route.pendingWorkers!==true)||
          fixedGateLoss&&(fixedGateLoss.holdId!==holdId||fixedGateLoss.receipt!==receipt||
            (fixedGateLoss.coldRefuge?route.pendingWorkers!==true:route.retainedFixedGate!==true))||
          stoppedGateTaskLoss&&(stoppedGateTaskLoss.holdId!==holdId||stoppedGateTaskLoss.receipt!==receipt||
@@ -4128,6 +4162,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(carryRaidLoss)carryRaidLoss.replacementProved=false;
       if(stoppedGateTaskLoss)stoppedGateTaskLoss.replacementProved=false;
       if(fixedGateLoss)fixedGateLoss.replacementProved=false;
+      if(shelteredShieldLoss)shelteredShieldLoss.replacementProved=false;
       if(nightHomeLoss)nightHomeLoss.replacementProved=false;
       if(gatedRefugeHold)gatedRefugeHold.replacementProved=false;
       if(recoveredHomeLoss)recoveredHomeLoss.replacementProved=false;
@@ -4158,6 +4193,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(gatedRefugeHold)gatedRefugeHold.replacementProved=false;
       if(stoppedGateTaskLoss)stoppedGateTaskLoss.replacementProved=false;
       if(fixedGateLoss)fixedGateLoss.replacementProved=false;
+      if(shelteredShieldLoss)shelteredShieldLoss.replacementProved=false;
       const cropLoss=cropWaveSubmissionLoss?.retired?cropWaveSubmissionLoss:null;
       if(cropLoss)cropLoss.replacementProved=false;
 
@@ -4216,6 +4252,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         if(encounterDraftAdvance?.published?.holdId!==holdId||encounterDraftAdvance.receipt!==receipt)
           throw Error('Invalid encounter replacement proof');
         encounterDraftAdvance.replacementProved=true;
+      }
+      if(shelteredShieldLoss){
+        if(shelteredShieldLoss.holdId!==holdId||shelteredShieldLoss.receipt!==receipt||
+           !samePendingWorkerRecovery(live.pendingWorkers,shelteredShieldLoss.source))throw Error('Invalid sheltered Shield replacement proof');
+        shelteredShieldLoss.replacementProved=true;
       }
       if(centerRuinAdvance?.published){
         if(centerRuinAdvance.published.holdId!==holdId||centerRuinAdvance.receipt!==receipt)
@@ -4454,6 +4495,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
            const worker=game.workers[0],cycle=worker.nativeRouteAdmission==='native-idle'&&planner.nativeIdleCycleBinding(worker.id);
            if(cycle)return expireNativeShield(spell,advanceToExpiry,{workdayHome:{worker,cycle,end}});
          }
+         if(civilShieldClock&&shelteredWorkdayEnd&&workdayEnd&&nativeGateOwners.length===0&&
+            session.core.wasm.spatial_body_count()===0&&game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))
+           return expireNativeShield(spell,advanceToExpiry,{shelteredEnd:end});
          if(crossesCalendar&&!(shelteredWorkdayEnd&&workdayEnd)&&!qualifyShieldExpiry&&
             !game.structures.some(row=>row.kind==='wall'&&!row.gate&&row.status==='collapsing'))return null;
          return expireNativeShield(spell,advanceToExpiry);

@@ -108,10 +108,30 @@
       "regression": {"passed": 186, "failed": 0, "receipt": ".cache/a6-pending-wall-ruin/workday-cold-both-regression.tap"},
       "webgpuBuild": ".cache/a6-pending-wall-ruin/workday-cold-both-vite.log"
     },
-    "shieldOnlyReadyLoss": {
-      "result": "Con el mismo refugio frío y sin derrumbe, la pérdida con READY de kind4 aún detiene el relevo.",
-      "error": "Native production is held by a world mutation",
-      "receipt": ".cache/a6-pending-wall-ruin/workday-cold-shield-alone-ready.tap"
+    "shieldOnlyRecovery": {
+      "baseline": {
+        "error": "Native production is held by a world mutation",
+        "receipt": ".cache/a6-pending-wall-ruin/workday-cold-shield-alone-ready.tap"
+      },
+      "fixtureSHA256": "6b64bec608b91a75503a11f5b9c589ef6d3859f2857592c0fd86687f3dc545c7",
+      "standaloneSHA256": "fd6b0eb550cc3d6c63b717abba3aaa170e7671e94813e7daa14c4df5eef39e62",
+      "threadedSHA256": "d8427116d17760cefd71fdb2219132f5da5d93e3b9274ae7ffaa9716faea82a2",
+      "readyLoss": {
+        "firstReplacement": {"draw": 1, "elapsed": 53.87, "worldBoundary": null},
+        "readmitted": {"draw": 2, "ticket": 2, "effectiveTime": 53.875},
+        "drainedFrame": 17,
+        "receipt": ".cache/a6-pending-wall-ruin/workday-sheltered-shield-ready-browser.json"
+      },
+      "goLoss": {
+        "firstReplacement": {"draw": 1, "ticket": 1, "effectiveTime": 53.875, "elapsed": 53.9},
+        "originalSubmitted": false,
+        "drainedFrame": 16,
+        "receipt": ".cache/a6-pending-wall-ruin/workday-sheltered-shield-go-browser.json"
+      },
+      "checks": "Edge con NVIDIA y entrada por Continuar. El avance conserva el subpaso de caducidad; tras GO el reloj del reemplazo incluye los 25 ms restantes. Ambos checkpoints mantienen las estructuras 749 y 774 y excluyen el Escudo. La regresión rechaza un civil ajeno y exige el primer envío antes de liberar el relevo.",
+      "regression": {"passed": 364, "failed": 0, "skipped": 0, "receipt": ".cache/a6-pending-wall-ruin/sheltered-shield-regression.tap"},
+      "webgpuBuild": ".cache/a6-pending-wall-ruin/sheltered-shield-vite.log",
+      "threadedRuntime": ".cache/a6-pending-wall-ruin/sheltered-shield-pthread.json"
     },
     "regression": {
       "passed": 106,
