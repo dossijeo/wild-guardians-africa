@@ -2996,11 +2996,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     animal y drena al volver al menú. El reemplazo de Draw conserva
     la ruta o el golpe ya adquiridos con la hoja estable. En el replay
     determinista, la aproximación, el golpe y la retirada mantienen el
-    cuerpo y la edad de picking. NVIDIA acredita la aproximación desde
-    Continuar: el primer cuadro de reemplazo conserva el ticket adquirido,
-    la incursión aplica dos golpes únicos y ambos consumidores drenan.
-    Quedan las pérdidas físicas durante el golpe y la retirada, y la
-    rotura o baja del portón con el animal en acción.
+    cuerpo y la edad de picking. Desde Continuar, NVIDIA acredita
+    la aproximación, el golpe y la retirada. El primer cuadro nuevo
+    conserva el ticket adquirido y la edad del corte retenido. El golpe
+    conserva su consecuencia única y la retirada desde 20 puntos de
+    vida completa la incursión sin añadir impactos. Los consumidores
+    drenan al cerrar. Game rechaza la baja manual durante la noche
+    en las tres fases. Queda el derrumbe de la hoja por daño.
     [Guardado en Strike27 y recorrido continuo](performance/native-desert-civil-home-startup-20261205.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende

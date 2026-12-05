@@ -643,12 +643,78 @@
       "console": "Expected explicit device destruction and two 404 responses. No page errors."
     },
     "open": [
-      "Physical device loss during strike or retreat",
-      "Gate breakage or removal while the animal action is acquired"
+      "Destruction of the gate by damage during an acquired strike and subsequent topology transition"
     ],
     "verification": {
       "focalTestsPassed": 39,
       "webGpuWorkerProductionBuild": "passed"
+    },
+    "additionalPhysical": [
+      {
+        "phase": "strike",
+        "adapter": "nvidia",
+        "savedAt": 340.63590468282297,
+        "lastSampledOldFrame": 108,
+        "lastSampledAge": 0.5999999642372131,
+        "firstReplacementFrame": 1,
+        "heldAt": 351.2859046828133,
+        "firstReplacementAge": 0.8999999761581421,
+        "kind": 27,
+        "body": 1,
+        "preparedTicket": 3,
+        "retainedAcquiredTicket": 4,
+        "retainedEndTime": 353.59423801490567,
+        "attackAtLoss": "attack-17",
+        "damage": [
+          40,
+          20
+        ],
+        "attacks": [
+          "attack-17",
+          "attack-21"
+        ],
+        "absenceFrame": 133,
+        "drains": 2,
+        "proof": {
+          "local": ".cache/desert-wall-loss/nvidia-strike.json",
+          "sha256": "1c1bf967887e16ba79870033ace60c7b0c2bbb258a24e3dc55aa95bbc05cf21b"
+        }
+      },
+      {
+        "phase": "retreat",
+        "adapter": "nvidia",
+        "savedAt": 357.4359046828077,
+        "lastSampledOldFrame": 53,
+        "lastSampledAge": 0.3999999761581421,
+        "firstReplacementFrame": 1,
+        "heldAt": 358.3859046828068,
+        "firstReplacementAge": 0.949999988079071,
+        "kind": 26,
+        "body": 1,
+        "preparedTicket": 1,
+        "retainedAcquiredTicket": 2,
+        "retainedEndTime": 362.90490843336414,
+        "attackAtLoss": "attack-17",
+        "damage": [],
+        "attacks": [],
+        "absenceFrame": 45,
+        "drains": 2,
+        "proof": {
+          "local": ".cache/desert-wall-loss/nvidia-retreat.json",
+          "sha256": "b8b93c2a652e993e1105d139a5a69c426eed245cbd80d6cb1142db9b6358b02f"
+        }
+      }
+    ],
+    "manualRemoval": {
+      "outcome": "Game wall permission rejects all three active night cuts before native resource preparation",
+      "cases": [
+        "approach",
+        "strike",
+        "retreat"
+      ],
+      "result": false,
+      "rejection": "Esta acción no está disponible ahora",
+      "events": 0
     }
   }
 }
