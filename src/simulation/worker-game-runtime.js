@@ -117,7 +117,7 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
     if(item.kind!=='steps'||motion?.version!==1||![2,4,18,19,24,26,27].includes(motion.kind)||!attack||
        !boundary||!Number.isFinite(result.elapsed)||boundary.effectiveTime>result.elapsed||!Number.isSafeInteger(done)||
        !Number.isFinite(remaining)||remaining>command.seconds||result.unchanged||cut!==undefined||
-       tail!==undefined&&(!(wallReference?.shieldExpiry||expiredShield)||!Number.isFinite(tail)||tail<=1e-9||tail>remaining)||
+       tail!==undefined&&(!(wallReference?.collapse||expiredShield)||!Number.isFinite(tail)||tail<=1e-9||tail>remaining||tail>.020000001)||
        restoredHome&&(done!==0||remaining!==command.seconds||boundary.effectiveTime!==result.elapsed)||
        (ruin||wallRuin?motion.actorId!==undefined||boundary.effectiveTime!==result.elapsed||remaining<0||remaining>=command.seconds||
          done<(remaining?0:1)||done>planned-(remaining?1:0)||!Array.isArray(result.nativeWorldResources)||
@@ -146,9 +146,12 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
     delete result.centerMotionPublication;
    }else if(cut!==undefined){
     const boundary=copyNativeWorldBoundary(cut?.worldBoundary),remaining=cut?.remainingSeconds,done=result.stepsExecuted;
+    const substep=cut?.substepRemainingSeconds;
     const coldRefuge=pendingRuin&&cut?.coldRefuge===true&&boundary===null&&copyPublishedNativeWorldBoundary(result)===null;
     if(item.kind!=='steps'||cut?.version!==1||!Number.isSafeInteger(cut.holdId)||cut.holdId<1||
        !boundary&&!coldRefuge||cut.coldRefuge!==undefined&&!coldRefuge||!Number.isFinite(result.elapsed)||!Number.isFinite(remaining)||
+       substep!==undefined&&(!pendingRuin||!Number.isFinite(substep)||substep<=1e-9||
+         substep>.020000001||substep>=remaining||remaining===command.seconds)||
        (carryRaid?cut.at!==result.elapsed||boundary.effectiveTime>cut.at||remaining<0||remaining>command.seconds:
         pendingRuin?boundary?.effectiveTime>result.elapsed||remaining<=0||remaining>command.seconds:
         boundary.effectiveTime!==result.elapsed||remaining<0||remaining>=command.seconds)||
@@ -159,7 +162,10 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
     else{
      const full=planned-done-(remaining?1:0);
      if(full)queue.unshift({kind:'steps',count:full,seconds:item.seconds,fast:item.fast});
-     if(remaining)queue.unshift({kind:'steps',count:1,seconds:remaining,fast:item.fast});
+     if(substep!==undefined){
+      queue.unshift({kind:'steps',count:1,seconds:remaining-substep,fast:item.fast});
+      queue.unshift({kind:'steps',count:1,seconds:substep,fast:item.fast});
+     }else if(remaining)queue.unshift({kind:'steps',count:1,seconds:remaining,fast:item.fast});
     }
     delete result[carryRaid?'carryRaidRecoveryCut':pendingRuin?'pendingRuinRecoveryCut':'encounterRecoveryCut'];
    }else if(cropWaveCut!==undefined||gateMotionCut!==undefined||openingHomeCut!==undefined||nightHomeCut!==undefined){

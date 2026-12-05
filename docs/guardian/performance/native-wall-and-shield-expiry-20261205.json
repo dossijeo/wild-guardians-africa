@@ -241,10 +241,43 @@
     "regression": {"passed": 420, "failed": 0, "skipped": 0, "receipt": ".cache/a6-pending-wall-ruin/fast-wall-cut-regression.tap"},
     "webgpuBuild": ".cache/a6-pending-wall-ruin/fast-wall-cut-vite.log",
     "threadedRuntime": ".cache/a6-pending-wall-ruin/fast-wall-cut-pthread.json",
-    "followup": {
+    "followingMagicExpiryBaseline": {
       "case": "Si un hechizo agrícola vence 3 ms antes de una Zarza y un Escudo que vencen juntos a ×5, el recorrido todavía publica solo kind4 con el evento de ruina.",
       "receipt": ".cache/a6-pending-wall-ruin/fast-wall-shield-after-magic-next.tap",
       "privateControl": ".cache/a6-pending-wall-ruin/fast-wall-shield-earliest-magic-proof-final.tap"
+    }
+  },
+  "jointExpiryAfterMultiply": {
+    "base": "3a984a595",
+    "fixture": "Desierto 983 desde Continuar. Civil refugiado, hora civil 310, una Zarza en colapso, muralla de control, Escudo y Multiplicar sobre el mijo.",
+    "events": {
+      "AgriculturalSpellEnded": {"time": 53.922, "countPerRun": 1},
+      "StructureRuined": {"time": 53.925, "countPerRun": 1}
+    },
+    "interval": {"rate": 5, "simulationStep": 0.003, "replayedRealSubstep": 0.0156, "realTailAfterAcquisition": 0.015},
+    "readyLoss": {
+      "firstReplacement": {"draw": 1, "elapsed": 53.922, "worldBoundary": null},
+      "readmitted": {"draw": 3, "ticket": 2, "kind": 2, "effectiveTime": 53.925},
+      "drainedFrame": 22,
+      "receipt": ".cache/a6-pending-wall-ruin/magic-wall-shield-ready-browser.json"
+    },
+    "goLoss": {
+      "firstReplacement": {"draw": 1, "ticket": 1, "kind": 2, "elapsed": 53.925, "effectiveTime": 53.925},
+      "originalSubmitted": false,
+      "originalPreparedFrame": {"draw": 35, "ruinTriangles": 3175, "oldWallVisible": false, "shieldVisible": false},
+      "drainedFrame": 16,
+      "receipt": ".cache/a6-pending-wall-ruin/magic-wall-shield-go-browser.json"
+    },
+    "validation": "Edge con NVIDIA y Draw remoto. Ambos relevos mantienen la muralla de control y guardan sin el Escudo. La regresión del runtime acredita que la cola ejecuta primero el resto del subpaso interrumpido y después el resto de la orden.",
+    "regression": {"passed": 424, "failed": 0, "skipped": 0, "receipt": ".cache/a6-pending-wall-ruin/magic-wall-shield-regression.tap"},
+    "webgpuBuild": ".cache/a6-pending-wall-ruin/magic-wall-shield-vite.log",
+    "followup": {
+      "case": "Caducidad de Escudo y derrumbe justo al amanecer. La ruta actual rechaza el subpaso antes de admitir el paquete.",
+      "error": "Native shield expiry coincides with another simulation boundary",
+      "receipt": ".cache/a6-pending-wall-ruin/wall-shield-dawn-next-baseline.tap",
+      "privateControl": "Admitir la reserva justo al amanecer en un control privado produce StructureRuined, AwakeningDayEvaluated y Dawn en ese orden, con kind2. READY se recupera. Después de GO la fuente de relevo sigue siendo nula al desaparecer los civiles del turno anterior.",
+      "privateNormalReceipt": ".cache/a6-pending-wall-ruin/wall-shield-dawn-native-cut-probe.tap",
+      "privateRecoveryReceipt": ".cache/a6-pending-wall-ruin/wall-shield-dawn-native-go-probe.tap"
     }
   },
   "followup": {

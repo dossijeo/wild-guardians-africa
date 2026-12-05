@@ -2011,6 +2011,10 @@ export function nightEntryPending(s){const plan=activeRaidEntryPlan(s);return !s
 function clockBoundaries(s){
   return [250,300,600,...(s.dayPlan&&!s.dayPlan.done?[s.dayPlan.at]:[]),...(s.nightPlan&&!s.nightPlan.done?[s.nightPlan.at]:[])].filter(Number.isFinite);
 }
+function firstSpellExpiry(spells,bound=Infinity,except=null){
+  return spells.reduce((first,spell)=>
+    spell!==except&&spell.remaining>1e-9?Math.min(first,spell.remaining):first,bound);
+}
 function prepareClockEvents(s,nav){
   const wave=s.raid?.pendingWavePlan;
   if(wave&&!wave.done&&s.time>=wave.at)spawnRaid(s,wave,nav);
@@ -2050,8 +2054,7 @@ export function tick(s,seconds,nav,{clockRate=1,expiringShield=null,centerRuin=n
     const previousTime=s.time;
     const clockEdges=clockBoundaries(s);
     const boundaries=clockEdges.filter(t=>t>s.time+1e-9).map(t=>t-s.time);
-    const magicBoundaries=s.spells.filter(a=>a.remaining>1e-9).map(a=>a.remaining);
-    const step=Math.min(left,.1,...boundaries,...magicBoundaries);left-=step;
+    const step=Math.min(left,.1,...boundaries,firstSpellExpiry(s.spells));left-=step;
     const unroundedTime=Math.min(600,s.time+step),nextTime=clockEdges.find(boundary=>Math.abs(unroundedTime-boundary)<1e-9)??unroundedTime;
     if(s.workers.some(w=>(nativeExecution===1||w.nativeRouteAdmission==='pending-farm-arrival-resources')&&nextTime>=profile(w).end&&!nativeReturnBoundarySupported(s,w,nav.intentTaskPlanner)))throw Error('Native task game cohort reached an unsupported return boundary');
 
@@ -2121,7 +2124,7 @@ export function tick(s,seconds,nav,{clockRate=1,expiringShield=null,centerRuin=n
 export function advanceReal(s,seconds,nav,options={}) {
   const {nightFastForward=true,onTick=null,onClockSegment=null,expireShield=null,prepareCenterRuin=null,nightHomeEndpoint=null}=options;
   if(onClockSegment!==null&&typeof onClockSegment!=='function')throw TypeError('Invalid simulation clock observer');
-  let left=seconds;
+  let left=seconds,substepTail=0;
   const workersSheltered=()=>s.workers.length>0&&s.workers.every(worker=>
     worker.status==='home'&&nav.intentTaskPlanner?.nativeWorkerHomeInactive?.(worker.id));
   const nativeShelteredCut=()=>!s.raid&&options.allowShelteredWorldCut?.()===true&&workersSheltered();
@@ -2142,12 +2145,22 @@ export function advanceReal(s,seconds,nav,options={}) {
     if(spawnCut)return spawnCut;
     const speed=nightFastForward&&s.time>=300&&!s.raid?5:1;
     const untilBoundary=Math.min(...clockBoundaries(s).filter(t=>t>s.time+1e-9).map(t=>(t-s.time)/speed));
-    const remainingBeforeSubstep=left,real=Math.min(left,.02,untilBoundary);left-=real;
+    const remainingBeforeSubstep=left,continuedSubstep=substepTail>1e-9;
+    const budget=Math.min(left,continuedSubstep?substepTail:.02,untilBoundary),span=budget*speed;
+    const sheltered=nativeShelteredCut();
+    // Reserve mutations against the very same spell boundary that tick uses.
+    const step=sheltered?firstSpellExpiry(s.spells,span):span;
+    const real=step===span?budget:step/speed;
+    substepTail=budget-real;
+    left-=real;
     const start=onClockSegment?s.elapsed:0;
+    const pendingRuin=result=>({...result,remainingSeconds:remainingBeforeSubstep,
+      ...(continuedSubstep&&budget<remainingBeforeSubstep-1e-9?{pendingRuinRecovery:{
+        ...result.pendingRuinRecovery,substepRemainingSeconds:budget}}:{})});
     if(expireShield||options.prepareSolidWallRuin){
-      const span=real*speed,shield=s.spells.find(spell=>spell.kind==='shield'&&spell.remaining-span<=1e-9);
+      const shield=s.spells.find(spell=>spell.kind==='shield'&&spell.remaining-step<=1e-9);
       if(shield){
-        const prefix=Math.min(span,shield.remaining);
+        const prefix=Math.min(step,shield.remaining);
         const calendar=clockBoundaries(s).filter(edge=>edge>s.time&&edge<=s.time+prefix+1e-9);
         const crossesCalendar=calendar.length>0;
         const endOfWorkday=speed===1&&calendar.length===1&&calendar[0]===250;
@@ -2156,47 +2169,32 @@ export function advanceReal(s,seconds,nav,options={}) {
         const eligibleWall=item=>item.kind==='wall'&&!item.gate&&dueCollapse(item);
         const workdayEnd=endOfWorkday&&!s.structures.some(dueCollapse);
         const shelteredWallWorkday=shelteredWorkdayEnd&&s.structures.every(item=>!dueCollapse(item)||eligibleWall(item));
-        const earlierMagic=s.spells.reduce((first,spell)=>
-          spell!==shield&&spell.remaining>1e-9?Math.min(first,spell.remaining):first,Infinity);
-        const sheltered=nativeShelteredCut();
         const shelteredCut=sheltered&&(!crossesCalendar||shelteredWorkdayEnd)&&!s.structures.some(dueCollapse);
-        if(expireShield&&shelteredCut&&earlierMagic<prefix-1e-9){
-          // Finish the earlier spell before holding the Shield's one native step.
-          tick(s,earlierMagic,nav,{clockRate:speed});
-          const realDuration=earlierMagic/speed;
-          left=remainingBeforeSubstep-realDuration;
-          onClockSegment?.({start,end:s.elapsed,realDuration,rate:speed});
-          onTick?.();
-          continue;
-        }
-        // Tick expires spells within its clock tolerance at the first elapsed
-        // time in that group. Reserve that same time for the native removal.
-        const expiryStep=shelteredCut?Math.min(prefix,earlierMagic):prefix;
         const reachExpiry=(solidWallRuin,allowWorkdayEnd=false)=>{
           // A sheltered cohort has no new Home request at the end of the shift.
           const safeWorkday=workdayEnd&&allowWorkdayEnd||
             shelteredWorkdayEnd&&workersSheltered()&&(workdayEnd||solidWallRuin&&shelteredWallWorkday);
           if(!(prefix>0)||crossesCalendar&&!safeWorkday)
             throw Error('Native shield expiry coincides with another simulation boundary');
-          tick(s,expiryStep,nav,{clockRate:speed,expiringShield:shield,solidWallRuin});
+          tick(s,prefix,nav,{clockRate:speed,expiringShield:shield,solidWallRuin});
         };
         const walls=(speed===1||sheltered)&&prefix>0&&options.prepareSolidWallRuin&&(!crossesCalendar||shelteredWallWorkday)&&
-          earlierMagic>=prefix-1e-9?
+          firstSpellExpiry(s.spells,Infinity,shield)>=prefix-1e-9?
           s.structures.filter(eligibleWall):[];
         const joint=walls.length&&options.prepareSolidWallRuin(walls,prefix,
           consume=>reachExpiry({walls:new Set(walls),consume}),shield,speed);
         const expiry=joint||expireShield?.(shield,allowWorkdayEnd=>reachExpiry(null,allowWorkdayEnd),
-          {crossesCalendar,workdayEnd,shelteredWorkdayEnd,shelteredCut,end:s.elapsed+expiryStep,rate:speed});
+          {crossesCalendar,workdayEnd,shelteredWorkdayEnd,shelteredCut,end:s.elapsed+prefix,rate:speed});
         if(expiry)return expiry.then(result=>{
-          if(result?.pendingRuinRecovery)return {...result,remainingSeconds:remainingBeforeSubstep};
+          if(result?.pendingRuinRecovery)return pendingRuin(result);
           if(joint||result?.phase==='shield-expiry'){
             if(onClockSegment&&s.elapsed>start)onClockSegment({start,end:s.elapsed,realDuration:(s.elapsed-start)/speed,rate:speed});
             if(onTick)onTick();
-            const tail=(span-expiryStep)/speed,remaining=left+tail;
+            const tail=substepTail+(step-prefix)/speed,remaining=left+(step-prefix)/speed;
             return {centerMotionPublication:result,remainingSeconds:remaining>1e-9?remaining:0,
               ...(tail>1e-9?{substepTailSeconds:tail}:{})};
           }
-          if(span>prefix)tick(s,span-prefix,nav,{clockRate:speed});
+          if(step>prefix)tick(s,step-prefix,nav,{clockRate:speed});
           if(onClockSegment&&s.elapsed>start)onClockSegment({start,end:s.elapsed,realDuration:(s.elapsed-start)/speed,rate:speed});
           if(onTick)onTick();
           return finishCarryRaid()??(left>1e-9?advanceReal(s,left,nav,options):undefined);
@@ -2204,12 +2202,12 @@ export function advanceReal(s,seconds,nav,options={}) {
       }
     }
 
-    const encounterDraft=options.prepareEncounterDraft?.(real*speed);
+    const encounterDraft=options.prepareEncounterDraft?.(step);
     if(encounterDraft)return encounterDraft.then(async preparation=>{
       if(preparation.publication)return {centerMotionPublication:preparation.publication,remainingSeconds:remainingBeforeSubstep};
       let retired;
       try{
-        tick(s,real*speed,nav,{clockRate:speed});
+        tick(s,step,nav,{clockRate:speed});
         retired=await preparation.finish();
       }catch(error){preparation.abort();throw error;}
       if(onClockSegment&&s.elapsed>start)onClockSegment({start,end:s.elapsed,realDuration:(s.elapsed-start)/speed,rate:speed});
@@ -2217,29 +2215,26 @@ export function advanceReal(s,seconds,nav,options={}) {
       if(retired)return {remainingSeconds:left};
       return finishCarryRaid()??(left>1e-9?advanceReal(s,left,nav,options):undefined);
     });
-    if(options.prepareSolidWallRuin&&(speed===1||nativeShelteredCut())){
-      const step=real*speed;
-      const span=speed===1?step:s.spells.reduce((bound,spell)=>spell.remaining>1e-9?Math.min(bound,spell.remaining):bound,step);
-      const ending=s.structures.filter(item=>item.status==='collapsing'&&item.collapseRemaining-span<=1e-9);
+    if(options.prepareSolidWallRuin&&(speed===1||sheltered)){
+      const ending=s.structures.filter(item=>item.status==='collapsing'&&item.collapseRemaining-step<=1e-9);
       const walls=ending.filter(item=>item.kind==='wall'&&!item.gate);
-      const calendarCut=speed!==1&&clockBoundaries(s).some(edge=>edge>s.time&&edge<=s.time+span+1e-9);
+      const calendarCut=speed!==1&&clockBoundaries(s).some(edge=>edge>s.time&&edge<=s.time+step+1e-9);
       if(walls.length&&(speed===1||walls.length===ending.length)&&!calendarCut&&
-         !s.spells.some(spell=>(speed===1||spell.kind==='shield')&&spell.remaining>1e-9&&spell.remaining<=span)){
-        const pending=options.prepareSolidWallRuin(walls,span,
-          consume=>tick(s,span,nav,{clockRate:speed,solidWallRuin:{walls:new Set(walls),consume}}),null,speed);
+         !s.spells.some(spell=>(!sheltered||spell.kind==='shield')&&spell.remaining>1e-9&&spell.remaining<=step)){
+        const pending=options.prepareSolidWallRuin(walls,step,
+          consume=>tick(s,step,nav,{clockRate:speed,solidWallRuin:{walls:new Set(walls),consume}}),null,speed);
         if(pending)return pending.then(result=>{
-          if(result?.pendingRuinRecovery)return {...result,remainingSeconds:remainingBeforeSubstep};
+          if(result?.pendingRuinRecovery)return pendingRuin(result);
           if(onClockSegment&&s.elapsed>start)onClockSegment({start,end:s.elapsed,realDuration:(s.elapsed-start)/speed,rate:speed});
           if(onTick)onTick();
-          const tail=(step-span)/speed,remaining=left+tail;
-          return {centerMotionPublication:result,remainingSeconds:remaining>1e-9?remaining:0,
-            ...(tail>1e-9?{substepTailSeconds:tail}:{})};
+          return {centerMotionPublication:result,remainingSeconds:left>1e-9?left:0,
+            ...(substepTail>1e-9?{substepTailSeconds:substepTail}:{})};
         });
       }
     }
     if(prepareCenterRuin){
-      const span=real*speed,center=s.structures.find(item=>item.kind==='center'&&item.status==='collapsing'&&item.collapseRemaining-span<=1e-9);
-      if(center)return prepareCenterRuin(center,span,consume=>tick(s,span,nav,{clockRate:speed,centerRuin:{center,consume}})).then(prelude=>{
+      const center=s.structures.find(item=>item.kind==='center'&&item.status==='collapsing'&&item.collapseRemaining-step<=1e-9);
+      if(center)return prepareCenterRuin(center,step,consume=>tick(s,step,nav,{clockRate:speed,centerRuin:{center,consume}})).then(prelude=>{
         if(prelude?.pendingRuinRecovery)return {...prelude,remainingSeconds:remainingBeforeSubstep};
         if(prelude&&prelude.kind!==4)return {centerMotionPublication:prelude,remainingSeconds:remainingBeforeSubstep};
         if(onClockSegment&&s.elapsed>start)onClockSegment({start,end:s.elapsed,realDuration:(s.elapsed-start)/speed,rate:speed});
@@ -2248,7 +2243,7 @@ export function advanceReal(s,seconds,nav,options={}) {
         return finishCarryRaid()??(left>1e-9?advanceReal(s,left,nav,options):undefined);
       });
     }
-    const stopped=tick(s,real*speed,nav,{clockRate:speed,nightHomeEndpoint});
+    const stopped=tick(s,step,nav,{clockRate:speed,nightHomeEndpoint});
     if(onClockSegment&&s.elapsed>start)onClockSegment({start,end:s.elapsed,realDuration:(s.elapsed-start)/speed,rate:speed});
     if(onTick)onTick();
     if(stopped)return Promise.resolve({nightHome:stopped.nightHome,remainingSeconds:left+stopped.remainingSeconds/speed});

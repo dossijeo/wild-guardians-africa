@@ -1437,6 +1437,14 @@ una y dos Zarzas después de kind4 y una Zarza en la primera mutación de
 una partida sin Escudo, con el civil refugiado.
 [Recibo y alcance](performance/native-wall-and-shield-expiry-20261205.json).
 
+Si Multiplicar vence 3 ms antes de una Zarza y un Escudo simultáneos a ×5,
+Game confirma primero el final del hechizo agrícola y reserva el
+subpaso siguiente para el ticket conjunto. Hosted conserva la duración
+pendiente del subpaso al recuperar READY y antes de avanzar el resto de
+la orden. Las regresiones también cubren la cola ante un derrumbe sin
+Escudo.
+[Recibo y alcance](performance/native-wall-and-shield-expiry-20261205.json).
+
 [Recibo de Task14 pendiente](performance/native-solid-wall-ruin-pending-task14-20261204.json).
 [Recibo de Task14 y contraste de arranque](performance/native-solid-wall-ruin-task14-20261204.json).
 [Con READY retenido](performance/native-solid-wall-ruin-ready-loss-20261204.json) ·

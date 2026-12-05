@@ -241,9 +241,10 @@ for(const kind of [18,26,27])test('publishing native motion '+kind+' preserves e
   assert.equal(runtime.status().pendingSteps,0);
  }finally{runtime.dispose();}
 });
-for(const [field,done,elapsed,remaining,batch=3] of [
+for(const [field,done,elapsed,remaining,batch=3,substepRemaining] of [
  ['encounterRecoveryCut',0,.02,.03],
  ['pendingRuinRecoveryCut',0,.02,.03],
+ ['pendingRuinRecoveryCut',0,.02,.03,3,.01],
  ['pendingRuinRecoveryCut',1,.05,.05],
  ['cropWaveRecoveryCut',0,0,.05],
  ['gateMotionRecoveryCut',0,0,.05],
@@ -252,7 +253,7 @@ for(const [field,done,elapsed,remaining,batch=3] of [
  ['pendingFlightRecoveryCut',0,0,.05,1],
  ['carryRaidRecoveryCut',1,.07,.03],
  ['carryRaidRecoveryCut',1,.05,0],
-])test(`${field} preserves the interrupted timestep and later FIFO work (${remaining}s remaining in a ${batch}-step batch)`,async()=>{
+])test(`${field} preserves the interrupted timestep and later FIFO work (${remaining}s remaining in a ${batch}-step batch${substepRemaining?' with a retained substep':''})`,async()=>{
  let now=0,wake,allow=true,confirmed=0;
  const sent=[],publications=[];
  const client={ready:Promise.resolve(),submit(command){
@@ -282,15 +283,20 @@ for(const [field,done,elapsed,remaining,batch=3] of [
   const worldBoundary={version:1,authorityEpoch:'authority',nativeSession:1,ticket:11,effectiveTime:field==='encounterRecoveryCut'?elapsed:0};
   await complete(1,{elapsed,...(batch===1?{}:{stepsExecuted:done}),[field]:{version:1,holdId:7,
    ...(field==='pendingFlightRecoveryCut'?{pendingAt:elapsed,worldBoundary:null}:{worldBoundary}),
-   ...(field==='carryRaidRecoveryCut'?{at:elapsed}:{}),remainingSeconds:remaining}});
+   ...(field==='carryRaidRecoveryCut'?{at:elapsed}:{}),remainingSeconds:remaining,
+   ...(substepRemaining?{substepRemainingSeconds:substepRemaining}:{})}});
   assert.equal(runtime.status().confirmedElapsed,elapsed);
-  assert.equal(runtime.status().pendingSteps,3-done);
+  assert.equal(runtime.status().pendingSteps,3-done+Number(!!substepRemaining));
   assert.equal(publications[1][field],undefined);
   now=5000;wake();assert.equal(sent.length,2);
   allow=true;runtime.resumeClockCapture();runtime.resumeDispatch();
   let cursor=2;
+  if(substepRemaining){
+   assert.deepEqual(sent[cursor].command,{kind:'advance',seconds:substepRemaining,nightFastForward:true});
+   await complete(cursor++,{elapsed:elapsed+substepRemaining});
+  }
   if(remaining>0&&remaining<.05){
-   assert.deepEqual(sent[cursor].command,{kind:'advance',seconds:remaining,nightFastForward:true});
+   assert.deepEqual(sent[cursor].command,{kind:'advance',seconds:remaining-(substepRemaining??0),nightFastForward:true});
    await complete(cursor++,{elapsed:(done+1)*.05});
   }
   let remainingSteps=3-done-Number(remaining>0&&remaining<.05);
@@ -305,10 +311,11 @@ for(const [field,done,elapsed,remaining,batch=3] of [
   assert.equal(runtime.status().pendingSteps,0);
  }finally{runtime.dispose();}
 });
-for(const {done,remaining,elapsed,nextCount} of [
+for(const {done,remaining,elapsed,nextCount,kind=4,tail} of [
  {done:1,remaining:.017,elapsed:.083,nextCount:1},
- {done:1,remaining:0,elapsed:.05,nextCount:2}
-])test(`Hosted publishes a center ruin and requeues ${remaining}s of its interrupted step`,async()=>{
+ {done:1,remaining:0,elapsed:.05,nextCount:2},
+ {done:1,remaining:.017,elapsed:.083,nextCount:1,kind:2,tail:.007}
+])test(`Hosted publishes a ${kind===4?'center':'wall'} ruin and requeues ${remaining}s of its interrupted step`,async()=>{
  let now=0,wake;
  const sent=[],accepted=[];
  const client={ready:Promise.resolve(),submit(command){
@@ -330,14 +337,26 @@ for(const {done,remaining,elapsed,nextCount} of [
   now=150;wake();assert.equal(sent[1].command.steps,3);
   const pause=runtime.submit({kind:'pause',reason:'menu'});
   const worldBoundary={version:1,authorityEpoch:'authority',nativeSession:1,ticket:5,effectiveTime:elapsed};
-  const nativeWorldResources=[{kind:4,nativeCenterRuin:{acquired:worldBoundary},worldBoundary}];
+  const at=elapsed-.008;
+  const preparedReference={kind:'native-barrier-addition-reference',version:8,
+   worldBoundary:{...worldBoundary,effectiveTime:at},sourceControlSequence:1,
+   removal:{entityId:'structure-7',nativeIds:[4],proxy:{x:1,z:2,halfX:1,halfZ:.25,yaw:0,passMask:0}},
+   collapse:{at,end:elapsed,clockSequence:9,previous:null}};
+  const nativeWorldResources=kind===4?[{kind,worldBoundary,nativeCenterRuin:{acquired:worldBoundary}}]:
+   [{version:1,kind,worldBoundary,chunks:[],removed:[],nativeBarrierAdditionBinding:{
+    kind:'native-barrier-addition-attestation',version:1,preparedReference,
+    reference:{...preparedReference,worldBoundary},nativeIds:[4]}}];
   await reply(1,{elapsed,stepsExecuted:done,nativeWorldResources,
-   centerMotionPublication:{kind:4,version:1,worldBoundary,remainingSeconds:remaining}});
+   centerMotionPublication:{kind,version:1,worldBoundary,remainingSeconds:remaining,...(tail?{substepTailSeconds:tail}:{})}});
   assert.equal(accepted[1].centerMotionPublication,undefined);
   assert.deepEqual(accepted[1].nativeWorldResources,nativeWorldResources);
   let cursor=2;
+  if(tail){
+   assert.deepEqual(sent[cursor].command,{kind:'advance',seconds:tail,nightFastForward:true});
+   await reply(cursor++,{elapsed:elapsed+tail});
+  }
   if(remaining){
-   assert.deepEqual(sent[cursor].command,{kind:'advance',seconds:remaining,nightFastForward:true});
+   assert.deepEqual(sent[cursor].command,{kind:'advance',seconds:remaining-(tail??0),nightFastForward:true});
    await reply(cursor++,{elapsed:.10});
   }
   assert.deepEqual(sent[cursor].command,{kind:'advance',seconds:.05,nightFastForward:true,...(nextCount>1?{steps:nextCount}:{})});

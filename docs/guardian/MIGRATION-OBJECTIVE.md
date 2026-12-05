@@ -1,5 +1,7 @@
 # Objetivo activo: completar la migración integrada Wild Guardians
 
+Multiplicar puede vencer antes de una ruina conjunta con el Escudo a ×5. Game publica el fin de Multiplicar una sola vez a t53,922 y mantiene la Zarza y el Escudo en el ticket kind2 de t53,925. Hosted conserva los tramos restantes de la orden durante el relevo. [Recibo](performance/native-wall-and-shield-expiry-20261205.json).
+
 Una Zarza que cae a ×5 después de vencer el Escudo tiene su propio ticket kind2. Con READY retenido, el sustituto presenta primero el mundo con kind4 ya adquirido y después la ruina con un ticket nuevo. Si Draw se pierde tras GO, conserva el ticket de la ruina. [Recibo](performance/native-wall-and-shield-expiry-20261205.json).
 
 Una Zarza y un Escudo que vencen juntos a ×5 comparten un ticket kind2 con el civil refugiado. NVIDIA presentó la retirada a t53,925 con el ticket readmitido tras perder READY. Tras GO, el primer cuadro del sustituto conservó el ticket original. Ambos recorridos confirmaron una ruina, guardaron y drenaron. [Recibo](performance/native-wall-and-shield-expiry-20261205.json).
