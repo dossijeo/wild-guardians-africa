@@ -138,6 +138,32 @@
     "nativeFaults": 0,
     "favicon404": 2
   },
+  "deterministicReplay": {
+    "sourceRevision": "f87afb627",
+    "command": "node tools/guardian/replay_desert_opening_rate.mjs",
+    "fixture": "tests/fixtures/desierto712-d1-moving-night-home.json.gz",
+    "scope": "Production Game and WASM, control and preparation ports, deterministic Draw device. The saved night clock gets the same alignment as the physical run. The replay sends directed authority advances and does not measure Hosted scheduling or GPU performance.",
+    "switchedRuns": 2,
+    "matches": {
+      "gameEvents": 7,
+      "nativeAcquisitions": 8,
+      "drawSamples": 39,
+      "distinctDrawPackages": 8,
+      "finalSnapshotSha256": "ca7d7d413f9fbb9b6c1517a38f8891d03e7058752c3d0e799e542d2aa68d96bf",
+      "drawComparisonExcludes": ["authorityEpoch"]
+    },
+    "fixedRateControl": {
+      "sameEventIdsAndPayloadsApartFromTimestamps": true,
+      "sameLedgerAndFinalWorkerPose": true,
+      "birthAt": [252.15000000000157, 252.15000000000217],
+      "flightAcquiredAt": [252.16000000000668, 252.15000000000217],
+      "hitTimes": [[293.50999999997345, 298.1599999999692], [293.49999999996896, 298.14999999996473]],
+      "homeAcquiredAt": [262.41000000000173, 262.39999999999725],
+      "raidEndedAt": [320.6299999999488, 320.6199999999443],
+      "timeArrayOrder": ["switched", "fixed"]
+    },
+    "drainedRuns": 3
+  },
   "artifacts": {
     "raw": "native-desert-opening-hosted-speed-20261203-policy-extended.json",
     "rawSha256": "4ebfb62e02ed7b9eaf1fcaaac01a3fd42303abbf6fd68f13c98a6eaf32335ea1"

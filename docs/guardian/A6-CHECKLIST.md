@@ -3921,6 +3921,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   queda con 560 HP, el libro mayor coincide y Draw drena. Este recorrido
   califica el cambio de velocidad con una apertura activa. La paridad
   temporal entre partida continua y recarga se comprueba por separado.
+  Dos repeticiones del cambio desde ese mismo guardado igualan los siete
+  hechos de Game, las ocho adquisiciones, las 39 muestras de Draw y el
+  estado final completo en el Host determinista. El control fijo a ×1
+  conserva el saldo, la pose final y los dos golpes. El paso con cambio de
+  tasa consume 10 ms a ×1 tras el nacimiento y los hitos posteriores se
+  desplazan esos mismos 10 ms. Los tres recorridos drenan. Este contraste
+  parte de Continuar y ajusta la hora inicial para provocar la coincidencia.
   El cierre automático durante Idle comprueba la pose acreditada tanto si
   el cuerpo viene de la admisión inicial como si viene de una llegada. Si el
   motor alcanzaría el fin de turno, se conserva la hoja abierta para que Home18
