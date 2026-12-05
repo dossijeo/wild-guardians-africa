@@ -1469,6 +1469,23 @@
             "receiptSha256": "6320835f1285450b6d028e4cd2b571dca884b217bc686ee8522986083bd3d637",
             "verification": ".cache/native-multi-animal/crop-control-cohort/day44-controlled-revocations-check.json",
             "verificationSha256": "a622d029c0cf68d1b7146fdd9775a06e1d0022e8e73f0e7126b82a6189632e24"
+          },
+          "nvidiaLossAfterLiveStops": {
+            "scope": "La misma secuencia controlada parte de Continuar. El Draw original presenta el cuadro 469 con ambas generaciones 3 y recibe las revocaciones 111 y 112. Se pierde el dispositivo a t121,95 con las dos solicitudes pendientes y se usa la recuperación de producto en la misma sesión de autoridad.",
+            "lossAt": 121.95, "oldDrawFrame": 469, "oldControlSequence": 112,
+            "heldWorld": {"nativeSession": 1, "ticket": 112, "effectiveTime": 120.40},
+            "firstReplacementFrame": 1, "acceptedFenceIds": [1,2], "pending": 6,
+            "firstReplacementMotion": [{"actor": 97, "body": 3, "kind": 26}, {"actor": 104, "body": 10, "kind": 26}],
+            "reacquired": [
+              {"actor": 101, "body": 7, "target": 77, "slot": 6, "request": 112, "generation": 6, "at": 122.50, "frame": 6, "age": 0},
+              {"actor": 102, "body": 8, "target": 79, "slot": 7, "request": 111, "generation": 6, "at": 122.80, "frame": 9, "age": 0}
+            ],
+            "matchedSubmits": 55, "observedOldGenerationsAfterStop": 0, "drainConfirmations": 2,
+            "limits": "El control llega hasta ambas readmisiones y el drenaje, con reloj y orden dirigidos como en nvidiaLiveStops. La partida ordinaria completa figura en relativeMotionKnots.completeNvidiaWave.",
+            "receipt": ".cache/native-multi-animal/crop-control-cohort/day44-controlled-live-loss-nvidia.json",
+            "receiptSha256": "550356ec16effc335556ff11f5b070172bfc85aa5bad77dd5be342f20e1104e5",
+            "verification": ".cache/native-multi-animal/crop-control-cohort/day44-controlled-live-loss-check.json",
+            "verificationSha256": "c8dbc19af1f3aeb5ad35e8f01fa980b60521653880d7ec6409b8be6801d23f04"
           }
         }
       },

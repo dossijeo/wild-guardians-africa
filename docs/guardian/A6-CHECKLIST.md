@@ -2766,7 +2766,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   golpe que destruye dos cultivos a t121,95 y WASM revoca ambos corredores.
   Los cuadros 477 y 478 presentan las nuevas generaciones a edad cero con
   los mismos cuerpos, blancos, poses y fases. El control coteja 55 envíos y
-  termina con dos confirmaciones de drenaje. [Recibo y contraste](performance/native-mixed-crop-wave-terrain-20261130.json).
+  termina con dos confirmaciones de drenaje. Al perder el dispositivo justo
+  tras las revocaciones a t121,95 en otra pasada, el sustituto recupera las
+  seis solicitudes pendientes y los dos corredores aún vigentes. Dos fences
+  certifican su primer cuadro y el ticket 112. Los cuadros 6 y 9 readmiten
+  las solicitudes 112 y 111 sobre los cuerpos originales a edad cero.
+  [Recibos y contraste](performance/native-mixed-crop-wave-terrain-20261130.json).
 
   Si un Idle20 o Idle21 vigente ocupa el destino exacto de la entrega, WASM
   conserva la espera antes de planificar el corredor. Al adquirir el paseo
