@@ -610,8 +610,10 @@ async function startGame(loaded=null,{slotId,preview,authorityReplacement=false}
     document.querySelector('#world').replaceWith(prepared.canvas);document.querySelector('#world-loading').replaceWith(overlay.element);loadingDiorama.render(0,loadingProgress.value);refreshLoadingOverlay();
     awakeningHud=new AwakeningHud(document.querySelector('#stage'),()=>safe(toggleAwakening));
     document.querySelectorAll('[data-sprite]').forEach(img=>img.src=ASSETS[img.dataset.sprite].src);layoutHud(document.querySelector('#stage'));
-    // Prepare only presentation resources; no narrator/tutorial/voice action.
-    if(new URLSearchParams(location.search).get('guardianWorker')==='1'&&new URLSearchParams(location.search).get('guardianWarm')==='1')ensureGuardianView();
+    // Warm the avatar during the loading garden, before the first tutorial message.
+    const guardianParams=new URLSearchParams(location.search);
+    if((startupProfile.worker&&!authorityReplacement)||
+      (guardianParams.get('guardianWorker')==='1'&&guardianParams.get('guardianWarm')==='1'))ensureGuardianView();
     bind('menuButton',pauseDialog);
     document.querySelector('[data-menu="home"]').onclick=()=>world.focusFarm();
     document.querySelector('[data-menu="grow"]').onclick=()=>safe(()=>guidedHudAction('grow',()=>toolPanel('plant')));
