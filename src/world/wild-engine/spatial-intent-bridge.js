@@ -985,8 +985,8 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
            coldRefuge&&(wasm.spatial_body_count()!==0||coldBoundary.authorityEpoch!==epoch()||
              coldBoundary.nativeSession!==wasm.nav_intent_session()||
              !coldRefuge.workers.every(worker=>nativeWorkerHomeInactive(worker.actorId))||
-             session.shieldPolygonId(coldFootprint.spell.id)!==(coldCommitted?null:coldFootprint.polygonId)||
-             coldWall&&!coldWall.removals.every(owner=>{
+             coldFootprint&&session.shieldPolygonId(coldFootprint.spell.id)!==(coldCommitted?null:coldFootprint.polygonId)||
+             coldWall&&!nativeBarrierRemovalOwners(coldWall).every(owner=>{
                const ids=session.wallBarrierIds(owner.entityId);
                return coldCommitted?ids.length===0:ids.length===1&&ids[0]===owner.nativeIds[0];
              }))||
@@ -3058,8 +3058,8 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
           throw Error('Native wall ruin lost its expiring Shield');
         const {x,z,radius}=shield.spell;
         staged=wasm.spatial_solid_wall_shield_expiry_stage(walls.length,end,shield.polygonId,x,z,radius,rate);
-      }else staged=wasm.spatial_solid_wall_ruin_batch_stage(walls.length,end);
-    }else staged=wasm.spatial_solid_wall_ruin_stage(entities[0],ids[0],end);
+      }else staged=wasm.spatial_solid_wall_ruin_batch_stage(walls.length,end,rate);
+    }else staged=wasm.spatial_solid_wall_ruin_stage(entities[0],ids[0],end,rate);
     if(staged!==1)throw Error('Native wall ruin could not reserve its substep: '+staged);
     if(wasm.nav_intent_barrier_proposal_ticket()!==1)throw Error('Native wall ruin has no ticket');
     const row=()=>Array.from(new Float64Array(wasm.memory.buffer,wasm.nav_intent_barrier_proposal_ticket_ptr(),6));

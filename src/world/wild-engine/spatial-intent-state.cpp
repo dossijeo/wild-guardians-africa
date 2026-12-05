@@ -2733,7 +2733,7 @@ static bool solidWallRuinOwnerCurrent(const IntentState& s,uint64_t entity,const
 int stageSolidWallRuinBatch(const SpatialWorldProposalInput& input,const std::vector<uint64_t>& entities,const float* shapes,double end,
     std::optional<SpatialWallShieldExpiry> shield,double rate){
   auto& s=state();
-  if((rate!=1&&(rate!=5||!shield||!s.activeIntents.empty()||spatial_body_count()!=0))||
+  if((rate!=1&&(rate!=5||!s.activeIntents.empty()||spatial_body_count()!=0))||
      entities.empty()||entities.size()>1024||!std::isfinite(end)||end<=s.effectiveTime||end-s.effectiveTime>.02*rate+1e-9||
      input.kind!=2||input.mode!=int(entities.size())||input.integers.size()!=entities.size())return -2;
   if(shield&&!spatialShieldFootprintCurrent(shield->polygon,shield->x,shield->z,shield->radius))return -2;
@@ -2748,9 +2748,9 @@ int stageSolidWallRuinBatch(const SpatialWorldProposalInput& input,const std::ve
   }
   return result;
 }
-int stageSolidWallRuin(const SpatialWorldProposalInput& input,double entity,const float* shape,double end){
+int stageSolidWallRuin(const SpatialWorldProposalInput& input,double entity,const float* shape,double end,double rate){
   if(!integer(entity)||input.mode!=1)return -2;
-  return stageSolidWallRuinBatch(input,{uint64_t(entity)},shape,end);
+  return stageSolidWallRuinBatch(input,{uint64_t(entity)},shape,end,std::nullopt,rate);
 }
 static bool solidWallRuinCutCurrent(const IntentState& s,const PendingBarrierProposal& p,double end){
   return end==p.solidWallCollapse->end&&end==s.effectiveTime&&s.clockThrough==p.at&&

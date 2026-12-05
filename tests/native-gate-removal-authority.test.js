@@ -453,10 +453,12 @@ async function wallShieldExpiryState(delay,wallDelay=delay,sheltered=false){
  let state,shield,polygonId;
  try{
   await untilProduction(original,()=>original.records.some(row=>row.kind==='idle-cycle'&&row.committed));
-  const command={kind:'castShield',id:'wall-and-shield',x:84,z:21};
-  await pump(original,original.authority.prepareNativeStructureCommand(command));
-  assert.equal((await pump(original,original.structureCommand(command))).value,true);
-  await original.authority.finishNativeStructureCommand(command);
+  if(delay!==null){
+   const command={kind:'castShield',id:'wall-and-shield',x:84,z:21};
+   await pump(original,original.authority.prepareNativeStructureCommand(command));
+   assert.equal((await pump(original,original.structureCommand(command))).value,true);
+   await original.authority.finishNativeStructureCommand(command);
+  }
   if(sheltered){
    for(let i=0;i<80;i++){
     const advanced=await pump(original,Promise.resolve(original.command({kind:'advance',seconds:.2,nightFastForward:false})));
@@ -472,8 +474,10 @@ async function wallShieldExpiryState(delay,wallDelay=delay,sheltered=false){
    const wall=state.structures.find(row=>row.id===targetId);
    hitStructure(wall,90,state.elapsed,state);wall.collapseRemaining=wallDelay;
   }
-  shield=state.spells.find(row=>row.kind==='shield');shield.remaining=delay;
-  polygonId=snapshot.nativeAuthorityCheckpoint.shieldOwners.find(row=>row.spellId===shield.id).polygonId;
+  if(delay!==null){
+   shield=state.spells.find(row=>row.kind==='shield');shield.remaining=delay;
+   polygonId=snapshot.nativeAuthorityCheckpoint.shieldOwners.find(row=>row.spellId===shield.id).polygonId;
+  }
  }finally{await original.close();}
  return {state,shield,polygonId};
 }
@@ -651,14 +655,18 @@ const shelteredExpiryCases=[
  {label:'wall and Shield',time:250-.725,wall:true,delay:.725},
  {label:'wall and Shield at ×5',time:310,wall:true,delay:.775,fast:true},
  {label:'two walls and Shield at ×5',time:310,wall:true,secondWall:true,delay:.775,fast:true},
+ {label:'wall after Shield at ×5',time:310,wall:true,delay:.775,fast:true,shieldFirst:true},
+ {label:'two walls after Shield at ×5',time:310,wall:true,secondWall:true,delay:.775,fast:true,shieldFirst:true},
+ {label:'wall without Shield at ×5',time:310,wall:true,delay:.775,fast:true,noShield:true},
  {label:'Shield at workday end',time:250-.725,delay:.725},
  {label:'Shield in the evening with crop maturity',time:275,delay:.725,maturity:true},
  {label:'Shield within the tolerance of another spell',time:275,delay:.725,maturity:true,adjacent:true},
  {label:'Shield at ×5',time:310,delay:.775,fast:true}
 ];
-for(const {label,time,wall,secondWall=false,delay,maturity=false,adjacent=false,fast=false} of shelteredExpiryCases)for(const phase of ['READY','GO'])
+for(const {label,time,wall,secondWall=false,delay,maturity=false,adjacent=false,fast=false,shieldFirst=false,noShield=false} of shelteredExpiryCases)for(const phase of ['READY','GO'])
 test(`terminal Draw loss during cold sheltered ${label} expiry at ${phase}`,{timeout:30000},async()=>{
- const {state}=await wallShieldExpiryState(delay,wall?delay:null,true);
+ const shieldDelay=noShield?null:shieldFirst ? .7 : delay;
+ const {state}=await wallShieldExpiryState(shieldDelay,wall?delay:null,true);
  state.time=time;
  const expectedWalls=wall?['structure-749']:[];
  if(secondWall){
@@ -678,17 +686,24 @@ test(`terminal Draw loss during cold sheltered ${label} expiry at ${phase}`,{tim
  let ready,releaseReady,replacement,attached=false;
  const withheld=new Promise(resolve=>{releaseReady=resolve;});
  const f=await nativeProductionAuthority(deserialize(save),{...savedNativeAuthorityOptions(save),chunkKeys:wallRuinChunkKeys,
-   onReady(record){if(!ready&&(wall?record.resources.nativeBarrierAddition?.shieldExpiry:record.resources.preparedWorkdayShield?.version===2)){ready=record;return withheld;}}
+   onReady(record){if(!ready&&(wall?record.resources.nativeBarrierAddition?.collapse:record.resources.preparedWorkdayShield?.version===2)){ready=record;return withheld;}}
  });
  try{
   let command;
-  const priorEvents=[];
+  const priorEvents=[],priorWorld=[];
   for(let i=0;i<20&&!ready;i++){
    let completed=false;
    command=Promise.resolve(f.command({kind:'advance',seconds:.05,nightFastForward:fast}));
    command.then(()=>{completed=true;},()=>{completed=true;});
    await untilProduction(f,()=>completed||ready,{publish:false});
-   if(!ready)priorEvents.push(...(await command).events);
+   if(!ready){
+    const result=await command;
+    priorEvents.push(...result.events);
+    for(const resource of result.nativeWorldResources??[]){
+     priorWorld.push(resource);
+     if(resource.kind===4)await pump(f,f.records.findLast(record=>record.kind==='shield').packet.presented);
+    }
+   }
   }
   assert(ready);
   const prepared=wall?ready.resources.nativeBarrierAddition:ready.resources.preparedWorkdayShield;
@@ -696,6 +711,8 @@ test(`terminal Draw loss during cold sheltered ${label} expiry at ${phase}`,{tim
   const cut=wall?prepared.collapse:prepared;
   assert.equal(cut.rate??1,fast?5:1);
   if(fast)assert(cut.end-preparedBoundary.effectiveTime>.02);
+  assert.deepEqual(priorWorld.map(row=>row.kind),shieldFirst?[4]:[]);
+  assert.deepEqual(cut.previous,shieldFirst?priorWorld[0].worldBoundary:null);
   let committed;
   if(phase==='GO'){
    releaseReady();
@@ -710,7 +727,7 @@ test(`terminal Draw loss during cold sheltered ${label} expiry at ${phase}`,{tim
   const result=await command;
   if(phase==='READY'){
    assert.deepEqual(result.nativeWorldResources??[],[]);
-   assert.equal(result.pendingRuinRecoveryCut.worldBoundary,null);
+   assert.deepEqual(result.pendingRuinRecoveryCut.worldBoundary,cut.previous);
    assert(!result.events.some(row=>row.type==='CropMatured'));
    assert(!ready.committed);
   }
@@ -722,7 +739,7 @@ test(`terminal Draw loss during cold sheltered ${label} expiry at ${phase}`,{tim
   const attachedRoute=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',holdId,hold,route)
     .catch(error=>{throw new Error(replacement.host.inspect().errors.join(' / ')||error.message,{cause:error});});
   const proof=attachedRoute.recoveredWorkerRoute,at=result.elapsed;
-  const previous=phase==='READY'?null:committed.nativeWorldResources[0].worldBoundary;
+  const previous=phase==='READY'?cut.previous:committed.nativeWorldResources[0].worldBoundary;
   assert.deepEqual(proof.worldBoundary,previous);
   if(wall)assert.deepEqual(proof.pendingWorkers.wall,phase==='READY'?prepared:committed.nativeWorldResources[0].nativeBarrierAdditionBinding.reference);
   else assert.deepEqual(proof.pendingWorkers.shield,{prepared,acquired:previous});
@@ -744,9 +761,10 @@ test(`terminal Draw loss during cold sheltered ${label} expiry at ${phase}`,{tim
   const [resource]=published.nativeWorldResources,binding=resource.nativeBarrierAdditionBinding;
   assert.equal(resource.worldBoundary.ticket,preparedBoundary.ticket+(phase==='READY'?1:0));
   assert.equal(resource.worldBoundary.effectiveTime,cut.end);
-  assert(Math.abs(resource.worldBoundary.effectiveTime-state.elapsed-delay)<1e-8);
+  const expectedSpan=noShield ? .85 : shieldFirst ? .8 : delay;
+  assert(Math.abs(resource.worldBoundary.effectiveTime-state.elapsed-expectedSpan)<1e-8);
   if(wall){
-   assert.deepEqual(prepared.removals.map(row=>row.entityId),expectedWalls);
+   assert.deepEqual((prepared.removals??[prepared.removal]).map(row=>row.entityId),expectedWalls);
    assert.deepEqual(binding.reference.shieldExpiry,prepared.shieldExpiry);
   }
   else assert.deepEqual(resource.nativeShield,{...prepared.shield,spell:{...prepared.shield.spell,remaining:0}});

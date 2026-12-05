@@ -2122,6 +2122,9 @@ export function advanceReal(s,seconds,nav,options={}) {
   const {nightFastForward=true,onTick=null,onClockSegment=null,expireShield=null,prepareCenterRuin=null,nightHomeEndpoint=null}=options;
   if(onClockSegment!==null&&typeof onClockSegment!=='function')throw TypeError('Invalid simulation clock observer');
   let left=seconds;
+  const workersSheltered=()=>s.workers.length>0&&s.workers.every(worker=>
+    worker.status==='home'&&nav.intentTaskPlanner?.nativeWorkerHomeInactive?.(worker.id));
+  const nativeShelteredCut=()=>!s.raid&&options.allowShelteredWorldCut?.()===true&&workersSheltered();
   const finishCarryRaid=()=>{
     const pending=options.finishCarryRaid?.();
     return pending?.then(cut=>cut?{carryRaidRecoveryCut:cut,remainingSeconds:left}:
@@ -2148,8 +2151,6 @@ export function advanceReal(s,seconds,nav,options={}) {
         const calendar=clockBoundaries(s).filter(edge=>edge>s.time&&edge<=s.time+prefix+1e-9);
         const crossesCalendar=calendar.length>0;
         const endOfWorkday=speed===1&&calendar.length===1&&calendar[0]===250;
-        const workersSheltered=()=>s.workers.length>0&&s.workers.every(worker=>
-          worker.status==='home'&&nav.intentTaskPlanner?.nativeWorkerHomeInactive?.(worker.id));
         const shelteredWorkdayEnd=endOfWorkday&&workersSheltered();
         const dueCollapse=item=>item.status==='collapsing'&&item.collapseRemaining-prefix<=1e-9;
         const eligibleWall=item=>item.kind==='wall'&&!item.gate&&dueCollapse(item);
@@ -2157,7 +2158,7 @@ export function advanceReal(s,seconds,nav,options={}) {
         const shelteredWallWorkday=shelteredWorkdayEnd&&s.structures.every(item=>!dueCollapse(item)||eligibleWall(item));
         const earlierMagic=s.spells.reduce((first,spell)=>
           spell!==shield&&spell.remaining>1e-9?Math.min(first,spell.remaining):first,Infinity);
-        const sheltered=!s.raid&&options.allowShelteredShieldExpiry?.()===true&&workersSheltered();
+        const sheltered=nativeShelteredCut();
         const shelteredCut=sheltered&&(!crossesCalendar||shelteredWorkdayEnd)&&!s.structures.some(dueCollapse);
         if(expireShield&&shelteredCut&&earlierMagic<prefix-1e-9){
           // Finish the earlier spell before holding the Shield's one native step.
@@ -2216,16 +2217,23 @@ export function advanceReal(s,seconds,nav,options={}) {
       if(retired)return {remainingSeconds:left};
       return finishCarryRaid()??(left>1e-9?advanceReal(s,left,nav,options):undefined);
     });
-    if(speed===1&&options.prepareSolidWallRuin){
-      const span=real*speed;
-      const walls=s.structures.filter(item=>item.kind==='wall'&&!item.gate&&item.status==='collapsing'&&item.collapseRemaining-span<=1e-9);
-      if(walls.length&&span<=.020000001&&!s.spells.some(spell=>spell.remaining>1e-9&&spell.remaining<=span)){
-        const pending=options.prepareSolidWallRuin(walls,span,consume=>tick(s,span,nav,{clockRate:speed,solidWallRuin:{walls:new Set(walls),consume}}));
+    if(options.prepareSolidWallRuin&&(speed===1||nativeShelteredCut())){
+      const step=real*speed;
+      const span=speed===1?step:s.spells.reduce((bound,spell)=>spell.remaining>1e-9?Math.min(bound,spell.remaining):bound,step);
+      const ending=s.structures.filter(item=>item.status==='collapsing'&&item.collapseRemaining-span<=1e-9);
+      const walls=ending.filter(item=>item.kind==='wall'&&!item.gate);
+      const calendarCut=speed!==1&&clockBoundaries(s).some(edge=>edge>s.time&&edge<=s.time+span+1e-9);
+      if(walls.length&&(speed===1||walls.length===ending.length)&&!calendarCut&&
+         !s.spells.some(spell=>(speed===1||spell.kind==='shield')&&spell.remaining>1e-9&&spell.remaining<=span)){
+        const pending=options.prepareSolidWallRuin(walls,span,
+          consume=>tick(s,span,nav,{clockRate:speed,solidWallRuin:{walls:new Set(walls),consume}}),null,speed);
         if(pending)return pending.then(result=>{
           if(result?.pendingRuinRecovery)return {...result,remainingSeconds:remainingBeforeSubstep};
           if(onClockSegment&&s.elapsed>start)onClockSegment({start,end:s.elapsed,realDuration:(s.elapsed-start)/speed,rate:speed});
           if(onTick)onTick();
-          return {centerMotionPublication:result,remainingSeconds:left>1e-9?left:0};
+          const tail=(step-span)/speed,remaining=left+tail;
+          return {centerMotionPublication:result,remainingSeconds:remaining>1e-9?remaining:0,
+            ...(tail>1e-9?{substepTailSeconds:tail}:{})};
         });
       }
     }

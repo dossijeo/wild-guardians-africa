@@ -1561,7 +1561,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
         const segment=clock.segments?.[0],{at,end,rate}=ref.collapse;
         if(clock.paused!==false||clock.segments?.length!==1||segment?.start!==at||
            segment.end!==end||segment.rate!==rate||segment.realDuration!==(end-at)/rate)
-          throw Error('Prepared wall and Shield clock differs from its reserved substep');
+          throw Error('Prepared wall ruin clock differs from its reserved substep');
       }
     }
     if(packet.metadata.nativeFarmArrivalStopTemplate){const ref=copyNativeFarmArrivalStopReference(packet.metadata.nativeFarmArrivalStopTemplate);if(!sameNativeWorldBoundary(ref.worldBoundary,boundary))throw Error('Invalid native Farm stop template');routeControl.admitFarmArrivalStop(ref,{preparingWorldBoundary:boundary});}

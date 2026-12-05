@@ -1429,6 +1429,14 @@ primer cuadro al perder Draw tras GO. Ambos relevos confirmaron una
 ruina, conservaron la muralla de control y drenaron.
 [Recibo y alcance](performance/native-wall-and-shield-expiry-20261205.json).
 
+Si el Escudo vence primero a ×5, la Zarza que cae después tiene su propio
+ticket kind2. Con READY retenido, el sustituto conserva el ticket kind4 del
+Escudo ya retirado y readmite el derrumbe en el subpaso de Game. Tras GO
+conserva el ticket kind2 adquirido. Los controles deterministas cubren
+una y dos Zarzas después de kind4 y una Zarza en la primera mutación de
+una partida sin Escudo, con el civil refugiado.
+[Recibo y alcance](performance/native-wall-and-shield-expiry-20261205.json).
+
 [Recibo de Task14 pendiente](performance/native-solid-wall-ruin-pending-task14-20261204.json).
 [Recibo de Task14 y contraste de arranque](performance/native-solid-wall-ruin-task14-20261204.json).
 [Con READY retenido](performance/native-solid-wall-ruin-ready-loss-20261204.json) ·

@@ -211,8 +211,40 @@
       "regression": {"passed": 414, "failed": 0, "skipped": 0, "receipt": ".cache/a6-pending-wall-ruin/fast-wall-shield-regression.tap"},
       "webgpuBuild": ".cache/a6-pending-wall-ruin/fast-wall-shield-vite.log",
       "threadedRuntime": ".cache/a6-pending-wall-ruin/fast-wall-shield-pthread.json",
-      "nextBaseline": ".cache/a6-pending-wall-ruin/fast-wall-after-shield-next-baseline.tap",
-      "next": "Si el Escudo vence primero, el derrumbe posterior a ×5 emite StructureRuined y sigue sin un recurso kind2."
+      "nextBaseline": ".cache/a6-pending-wall-ruin/fast-wall-after-shield-next-baseline.tap"
+    }
+  },
+  "fastWallAfterShield": {
+    "base": "677dcfcb3",
+    "fixture": "Desierto 983 desde Continuar, civil refugiado y hora civil 310. El Escudo vence después de 0,7 s de simulación y la Zarza tiene un contador de 0,775 s.",
+    "baseline": {
+      "result": "El Escudo publica kind4. La ruina posterior publica StructureRuined sin un recurso kind2.",
+      "receipt": ".cache/a6-pending-wall-ruin/fast-wall-after-shield-next-baseline.tap"
+    },
+    "standaloneSHA256": "63ddfa6b37ecfd2214b72735c66bdee036383d7c55ca7ab56cf5ae89984188a6",
+    "threadedSHA256": "bf0b1cbac3488d7926b9bff5c135611e71b1df81f80e8433637f535a844fccef",
+    "shield": {"ticket": 1, "kind": 4, "effectiveTime": 53.85},
+    "readyLoss": {
+      "firstReplacement": {"draw": 1, "ticket": 1, "elapsed": 53.9},
+      "readmitted": {"draw": 3, "ticket": 3, "kind": 2, "effectiveTime": 54},
+      "drainedFrame": 33,
+      "receipt": ".cache/a6-pending-wall-ruin/fast-wall-after-shield-ready-browser.json"
+    },
+    "goLoss": {
+      "firstReplacement": {"draw": 1, "ticket": 2, "kind": 2, "elapsed": 54, "effectiveTime": 54},
+      "originalSubmitted": false,
+      "originalPreparedFrame": {"draw": 41, "ruinTriangles": 3175, "oldWallVisible": false, "shieldVisible": false},
+      "drainedFrame": 25,
+      "receipt": ".cache/a6-pending-wall-ruin/fast-wall-after-shield-go-browser.json"
+    },
+    "checks": "Edge con NVIDIA y Draw remoto. El derrumbe conserva el subpaso de 100 ms de simulación a ×5. Los dos relevos confirman una ruina, mantienen la muralla de control, guardan sin Escudo y drenan. Game, WASM y Draw determinista cubren una y dos Zarzas con kind4 previo y una Zarza en la primera mutación de una partida sin Escudo.",
+    "regression": {"passed": 420, "failed": 0, "skipped": 0, "receipt": ".cache/a6-pending-wall-ruin/fast-wall-cut-regression.tap"},
+    "webgpuBuild": ".cache/a6-pending-wall-ruin/fast-wall-cut-vite.log",
+    "threadedRuntime": ".cache/a6-pending-wall-ruin/fast-wall-cut-pthread.json",
+    "followup": {
+      "case": "Si un hechizo agrícola vence 3 ms antes de una Zarza y un Escudo que vencen juntos a ×5, el recorrido todavía publica solo kind4 con el evento de ruina.",
+      "receipt": ".cache/a6-pending-wall-ruin/fast-wall-shield-after-magic-next.tap",
+      "privateControl": ".cache/a6-pending-wall-ruin/fast-wall-shield-earliest-magic-proof-final.tap"
     }
   },
   "followup": {

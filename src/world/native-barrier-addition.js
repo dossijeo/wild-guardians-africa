@@ -96,10 +96,10 @@ export const nativeBarrierAdditionOwners=reference=>reference.removal||reference
  ...nativeBarrierAdditionGates(reference),...(reference.additions??[])
 ];
 export const nativeBarrierAdditionParts=owners=>owners.flatMap(owner=>owner.proxies??[owner]);
-function copyWallCollapse(value,boundary,withShield=false){
+function copyWallCollapse(value,boundary){
  const {at,end,clockSequence,rate=1}=value??{},previous=copyNativeWorldBoundary(value?.previous);
  if(!only(value,['at','end','clockSequence','previous','rate'])||!Number.isFinite(at)||!Number.isFinite(end)||
-    (rate!==1&&(rate!==5||!withShield))||end<=at||end-at>.02*rate+1e-9||!Number.isSafeInteger(clockSequence)||clockSequence<1||
+    ![1,5].includes(rate)||end<=at||end-at>.02*rate+1e-9||!Number.isSafeInteger(clockSequence)||clockSequence<1||
     (boundary.effectiveTime!==at&&boundary.effectiveTime!==end)||
     previous&&(previous.authorityEpoch!==boundary.authorityEpoch||previous.nativeSession!==boundary.nativeSession||
       previous.ticket>=boundary.ticket||previous.effectiveTime>at))throw TypeError('Invalid native solid wall collapse');
@@ -121,7 +121,7 @@ export function copyNativeBarrierAdditionReference(value){
   const shieldExpiry=withShield?copyNativeShieldWorld(value.shieldExpiry,4):null;
   if(shieldExpiry&&shieldExpiry.spell.remaining!==0)throw TypeError('Native wall ruin needs the exact Shield expiry');
   return Object.freeze({kind:value.kind,version:value.version,worldBoundary,sourceControlSequence:value.sourceControlSequence,
-    removals:Object.freeze(removals),collapse:copyWallCollapse(value.collapse,worldBoundary,withShield),...(withShield?{shieldExpiry}:{})});
+    removals:Object.freeze(removals),collapse:copyWallCollapse(value.collapse,worldBoundary),...(withShield?{shieldExpiry}:{})});
  }
  const collapse=value?.version===8,solid=collapse||value?.version===7;
  const removal=value?.version===3||value?.version===6||solid;

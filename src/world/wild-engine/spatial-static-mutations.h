@@ -66,7 +66,7 @@ int stageCenterRuin(const SpatialWorldProposalInput&,const SpatialStaticMutation
 int stageCenterRuinStrike(const SpatialWorldProposalInput&,const SpatialStaticMutation&,int,double,double,double,double,double,double);
 int stageCenterRuinWave(const SpatialWorldProposalInput&,const SpatialStaticMutation&,int,double);
 int takeCenterRuin(double,double,double,SpatialWorldProposalInput&);
-int stageSolidWallRuin(const SpatialWorldProposalInput&,double,const float*,double);
+int stageSolidWallRuin(const SpatialWorldProposalInput&,double,const float*,double,double);
 int takeSolidWallRuin(double,double,double,double,SpatialWorldProposalInput&);
 struct SpatialWallShieldExpiry {int32_t polygon;double x,z,radius;};
 int stageSolidWallRuinBatch(const SpatialWorldProposalInput&,const std::vector<uint64_t>&,const float*,double,

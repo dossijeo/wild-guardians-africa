@@ -19,7 +19,7 @@ export function coldRefugeWallCommitted(wall){
 }
 
 export function shelteredWorkerWorld({wall,shield}){
- return wall?(coldRefugeWallCommitted(wall)?wall.worldBoundary:null):shield.acquired??shield.prepared.previous;
+ return wall?(coldRefugeWallCommitted(wall)?wall.worldBoundary:wall.collapse.previous):shield.acquired??shield.prepared.previous;
 }
 
 export function copyPendingWorkerRecovery(value){
@@ -31,7 +31,7 @@ export function copyPendingWorkerRecovery(value){
    const acquired=shield?copyNativeWorldBoundary(value.shield.acquired):null;
    if(Object.keys(value).some(key=>!['version','at','wall','shield','workers'].includes(key))||
       !!wall===!!shield||
-      wall&&(wall.version!==10||wall.collapse.previous!==null||
+      wall&&(!wall.collapse||(wall.collapse.previous!==null&&wall.collapse.rate!==5)||
         (coldRefugeWallCommitted(wall)?!Number.isFinite(at)||at<wall.collapse.end:at!==wall.collapse.at))||
       shield&&(shield.version!==2||Object.keys(value.shield).some(key=>!['prepared','acquired'].includes(key))||
         (acquired?(!Number.isFinite(at)||at<shield.end||acquired.effectiveTime!==shield.end||
@@ -108,15 +108,15 @@ export function pendingWorkerRecoveryMatches(state,{version,at,task,delivery,idl
  if(version===7){
    if(state.elapsed!==at||state.raid||state.workers.length!==workers.length||state.structures.some(isActiveGateMechanism))return false;
    const committed=wall?coldRefugeWallCommitted(wall):!!shield.acquired;
-   const {spell}=wall?.shieldExpiry??shield.prepared.shield,remaining=(wall?.collapse.end??shield.prepared.end)-at;
-   const area=state.spells.find(row=>row.id===spell.id);
-   return (committed?!area:area?.kind==='shield'&&area.remaining>0&&Math.abs(area.remaining-remaining)<1e-9&&
-     ['x','z','radius'].every(key=>area[key]===spell[key]))&&
+   const spell=(wall?.shieldExpiry??shield?.prepared.shield)?.spell,remaining=(wall?.collapse.end??shield.prepared.end)-at;
+   const area=spell&&state.spells.find(row=>row.id===spell.id);
+   return (!spell||(committed?!area:area?.kind==='shield'&&area.remaining>0&&Math.abs(area.remaining-remaining)<1e-9&&
+     ['x','z','radius'].every(key=>area[key]===spell[key])))&&
      (!wall||nativeBarrierRemovalOwners(wall).every(owner=>{
        const structure=state.structures.find(row=>row.id===owner.entityId);
        return committed?solidWallRuinMatches(structure,wall,owner):
          structure?.status==='collapsing'&&!structure.gate&&structure.collapseRemaining>0&&
-         Math.abs(structure.collapseRemaining-remaining)<1e-9&&
+         structure.collapseRemaining<=remaining+1e-9&&
          fixedBarrierOwnerMatches(structure,{entityId:owner.entityId,...owner.proxy});
      }))&&workers.every(({actorId,villageId,x,z})=>{
        const worker=state.workers.find(row=>row.id==='worker-'+actorId);
