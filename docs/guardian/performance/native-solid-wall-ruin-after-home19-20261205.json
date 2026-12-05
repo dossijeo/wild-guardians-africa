@@ -54,5 +54,31 @@
       "harness": ".cache/a6-pending-wall-ruin/browser-home19-wall-go-recovery.mjs"
     }
   ],
-  "regression": "tests/native-gate-removal-authority.test.js, terminal Draw loss after automatic Zarzas GO retains the acquired ruin and Home19 refuge"
+  "regression": {
+    "test": "tests/native-gate-removal-authority.test.js, terminal Draw loss after automatic Zarzas GO retains the acquired ruin and Home19 refuge",
+    "passed": 298,
+    "failed": 0,
+    "skipped": 0,
+    "webgpuBuild": "passed"
+  },
+  "overlappingCollapses": {
+    "base": "b099ccc548fac8cec90a6a2c1d8d60586e97b4e8",
+    "before": "Una segunda Zarza en colapso bloqueaba la preparación de la primera. El checkpoint rechazaba el cambio de mundo sin ticket.",
+    "focusedPassed": 28,
+    "cpu": {
+      "firstAt": 43.1,
+      "secondAt": 43.9,
+      "checkpointBetween": "La primera ruina ya no tiene proxy. La segunda conserva su propietario y sigue en colapso."
+    },
+    "nvidia": {
+      "first": { "id": "structure-749", "frame": 163, "at": 60.35, "ticket": 9 },
+      "second": { "id": "structure-774", "frame": 168, "at": 61.15, "ticket": 10 },
+      "checkpointAt": 62.15,
+      "checkpointWallOwners": [],
+      "drawDrainedAtFrame": 187,
+      "receipt": ".cache/a6-pending-wall-ruin/overlapping-zarzas-browser.json",
+      "harness": ".cache/a6-pending-wall-ruin/browser-overlapping-zarzas.mjs"
+    },
+    "open": "Si ambas ruinas vencen en el mismo subpaso, el control CPU todavía reproduce la mutación sin ticket. El intervalo entre eventos del control simultáneo es cero."
+  }
 }

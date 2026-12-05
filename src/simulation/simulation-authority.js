@@ -1881,7 +1881,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(!nativeWorkerLifecycle||!nativeBodies||!planner.prepareNativeSolidWallRuin||!nativeProduction||
        !nativeResourcePreparation||!nativeIntentControl||game.raid||!civilShieldPhysicsAvailable()||
        !game.workers.length||!(game.workers.every(workerCurrent)||acquiredTask())||
-       game.structures.some(item=>item!==wall&&item.status==='collapsing'))return null;
+       game.structures.some(item=>item!==wall&&item.status==='collapsing'&&item.collapseRemaining-span<=1e-9))return null;
     if(centerRuinAdvance||shieldAdvance||nativeStructurePreparation||encounterDraftAdvance)
       throw Error('Native wall ruin cannot share another advance owner');
     const consumer=nativeIntentControl,resources=nativeResourcePreparation;

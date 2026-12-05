@@ -444,6 +444,49 @@ test('a solid Zarzas collapse retains the acquired Task14 at its exact Draw boun
  }finally{releaseReady();await f.close();}
 });
 
+test('overlapping solid Zarzas collapses acquire separate tickets when they finish in different substeps',{timeout:30000},async()=>{
+ const game=deserialize(desertSolidWallSave());
+ const ids=['structure-749','structure-774'];
+ for(const [index,id] of ids.entries()){
+  const wall=game.structures.find(row=>row.id===id);
+  hitStructure(wall,90,game.elapsed,game);
+  wall.collapseRemaining=index===0?.75:1.55;
+ }
+ const save=serialize(game);
+ const f=await nativeProductionAuthority(deserialize(save),savedNativeAuthorityOptions(save));
+ const cuts=[];
+ try{
+  await untilProduction(f,()=>f.records.some(row=>row.kind==='idle-cycle'&&row.committed));
+  for(let i=0;i<40;i++){
+   const advanced=await f.command({kind:'advance',seconds:.05,steps:1,nightFastForward:false});
+   for(const event of advanced.events.filter(row=>row.type==='StructureRuined')){
+    const [resource,...other]=advanced.nativeWorldResources;
+    const {reference}=resource.nativeBarrierAdditionBinding;
+    assert.deepEqual(other,[]);
+    assert.equal(reference.removal.entityId,event.targetId);
+    assert.equal(reference.collapse.end,event.simulationTime);
+    const ruin=f.records.findLast(row=>row.resources.nativeBarrierAddition?.collapse);
+    await pump(f,ruin.packet.presented);
+    assert.deepEqual(f.host.inspect().nativeRouteFrame.worldBoundary,resource.worldBoundary);
+    const checkpoint=await f.command({kind:'snapshot',visualTerrain:true,visualRecoveryOnly:true,nativeAuthorityCheckpoint:true});
+    const saved=JSON.parse(checkpoint.snapshot);
+    assert.equal(saved.structures.find(row=>row.id===event.targetId).status,'ruined');
+    assert(!checkpoint.nativeAuthorityCheckpoint.wallOwners.some(row=>row.entityId===event.targetId));
+    if(event.targetId===ids[0]){
+     assert.equal(saved.structures.find(row=>row.id===ids[1]).status,'collapsing');
+     assert(checkpoint.nativeAuthorityCheckpoint.wallOwners.some(row=>row.entityId===ids[1]));
+    }
+    cuts.push({id:event.targetId,at:event.simulationTime,ticket:resource.worldBoundary.ticket});
+   }
+   await f.present();
+  }
+  assert.deepEqual(cuts.map(row=>row.id),ids);
+  assert(cuts[1].ticket>cuts[0].ticket);
+  assert(Math.abs(cuts[1].at-cuts[0].at-.8)<1e-9);
+  assert.deepEqual(f.faults,[]);
+ }finally{await f.close();}
+});
+
 test('a solid Zarzas collapse presents the Home18 endpoint before Home19 retires it',{timeout:30000},async()=>{
  const game=deserialize(desertSolidWallSave()),wall=game.structures.find(row=>row.id==='structure-749');
  game.time=249;hitStructure(wall,90,game.elapsed,game);wall.collapseRemaining=10.07;

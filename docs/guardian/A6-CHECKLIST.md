@@ -1346,6 +1346,12 @@ presentó el ticket original a t60,35 y la malla de 3.175 triángulos.
 Ambos casos confirmaron un solo derrumbe, checkpoint sin el obstáculo
 y drenaje. [Recibos y alcance](performance/native-solid-wall-ruin-after-home19-20261205.json).
 
+Dos Zarzas pueden seguir en colapso a la vez. Si terminan en subpasos
+distintos, cada una adquiere su propio ticket. En NVIDIA el mismo Draw
+presentó los tickets 9 y 10 a t60,35 y t61,15, con checkpoint sin ambos
+obstáculos y drenaje. Sigue pendiente el caso con los dos derrumbes en
+un solo subpaso. [Contraste](performance/native-solid-wall-ruin-after-home19-20261205.json).
+
 [Recibo de Task14 pendiente](performance/native-solid-wall-ruin-pending-task14-20261204.json).
 [Recibo de Task14 y contraste de arranque](performance/native-solid-wall-ruin-task14-20261204.json).
 [Con READY retenido](performance/native-solid-wall-ruin-ready-loss-20261204.json) ·
