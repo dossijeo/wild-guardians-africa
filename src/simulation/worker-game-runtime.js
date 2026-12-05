@@ -146,10 +146,11 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
     delete result.centerMotionPublication;
    }else if(cut!==undefined){
     const boundary=copyNativeWorldBoundary(cut?.worldBoundary),remaining=cut?.remainingSeconds,done=result.stepsExecuted;
+    const coldRefuge=pendingRuin&&cut?.coldRefuge===true&&boundary===null&&copyPublishedNativeWorldBoundary(result)===null;
     if(item.kind!=='steps'||cut?.version!==1||!Number.isSafeInteger(cut.holdId)||cut.holdId<1||
-       !boundary||!Number.isFinite(result.elapsed)||!Number.isFinite(remaining)||
+       !boundary&&!coldRefuge||cut.coldRefuge!==undefined&&!coldRefuge||!Number.isFinite(result.elapsed)||!Number.isFinite(remaining)||
        (carryRaid?cut.at!==result.elapsed||boundary.effectiveTime>cut.at||remaining<0||remaining>command.seconds:
-        pendingRuin?boundary.effectiveTime>result.elapsed||remaining<=0||remaining>command.seconds:
+        pendingRuin?boundary?.effectiveTime>result.elapsed||remaining<=0||remaining>command.seconds:
         boundary.effectiveTime!==result.elapsed||remaining<0||remaining>=command.seconds)||
        !Number.isSafeInteger(done)||done<(remaining?0:1)||done>planned-(remaining?1:0)||result.unchanged||
        acceptNativeRecoveryCut?.(cut,result.sequence)!==true)

@@ -28,7 +28,7 @@ import {copyNativeTaskConsequenceAttestation,sameNativeTaskConsequenceReference}
 import {copyNativeTaskSettlementAttestation,copyNativeTaskSettlementResources,sameNativeTaskSettlementAttestation,sameNativeTaskSettlementReference} from './native-task-settlement.js';
 import {sameNativeTaskStartReference} from './native-task-start-reference.js';
 import {copyNativeRouteReference,sameNativeRouteReference} from './native-route-reference.js';
-import {copyPendingWorkerRecovery} from './native-pending-worker-recovery.js';
+import {coldRefugeWallCommitted,copyPendingWorkerRecovery} from './native-pending-worker-recovery.js';
 import {copyRecoveredWallRepairSet,recoveredWallRepairs,wallRepairActionMatchesAcquisition} from './restored-wall-repair-reference.js';
 
 export function woundedHomeEndpoint(binding,at){
@@ -998,6 +998,12 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
      return {members:[{kind:21,proof,...(idleCyclePhase?{idleCyclePhase}:{})}],ordinaryWorkers:true,pendingWorkers,
        ...(retained?{retainedFixedGate:retained}:{}),
        ...(idleCyclePhase?{idleCyclePhases:[idleCyclePhase]}:{})};
+   }
+   if(pendingWorkers.version===7){
+     const {wall}=pendingWorkers,acquired=coldRefugeWallCommitted(wall);
+     if(value.members.length||!sameNativeWorldBoundary(world,acquired?wall.worldBoundary:null))
+       throw Error('Cold refuge differs from the held wall boundary');
+     return {members:[],pendingWorkers};
    }
    if(pendingWorkers.version===1||pendingWorkers.version===4){
      if(world!==null||value.members.length)throw Error('Pending workers require an unacquired world');

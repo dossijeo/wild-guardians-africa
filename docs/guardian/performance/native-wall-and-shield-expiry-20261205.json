@@ -88,8 +88,30 @@
       "receipt": ".cache/a6-pending-wall-ruin/workday-sheltered-wall-shield-browser.json"
     },
     "readyLoss": {
-      "result": "Se cancela la propuesta y se conserva la publicación sin ticket anterior. El sustituto aún necesita una prueba de refugio tras la recarga fría.",
-      "receipt": ".cache/a6-pending-wall-ruin/workday-sheltered-ready-loss.tap"
+      "baseline": ".cache/a6-pending-wall-ruin/workday-sheltered-ready-loss.tap",
+      "firstReplacement": {"draw": 1, "effectiveTime": 53.87000000000223, "worldBoundary": null},
+      "readmitted": {"ticket": 2, "draw": 3, "effectiveTime": 53.87500000000205},
+      "drainedFrame": 24,
+      "receipt": ".cache/a6-pending-wall-ruin/workday-sheltered-ready-replacement-browser.json"
+    },
+    "goLoss": {
+      "firstReplacement": {"draw": 1, "ticket": 1, "effectiveTime": 53.87500000000205},
+      "originalSubmitted": false,
+      "drainedFrame": 16,
+      "receipt": ".cache/a6-pending-wall-ruin/workday-sheltered-go-replacement-browser.json"
+    },
+    "recoveryChecks": {
+      "test": "terminal Draw loss during cold sheltered wall and Shield expiry at READY / GO",
+      "focal": ".cache/a6-pending-wall-ruin/workday-cold-both-installed.tap",
+      "negative": "El sustituto rechaza un censo de refugio que cambia el ID de un civil. La autoridad exige el primer cuadro antes de reanudar.",
+      "hardware": "Ambos reemplazos en NVIDIA conservan el civil refugiado, publican un único derrumbe y guardan sin el Escudo ni la Zarza retirada.",
+      "regression": {"passed": 186, "failed": 0, "receipt": ".cache/a6-pending-wall-ruin/workday-cold-both-regression.tap"},
+      "webgpuBuild": ".cache/a6-pending-wall-ruin/workday-cold-both-vite.log"
+    },
+    "shieldOnlyReadyLoss": {
+      "result": "Con el mismo refugio frío y sin derrumbe, la pérdida con READY de kind4 aún detiene el relevo.",
+      "error": "Native production is held by a world mutation",
+      "receipt": ".cache/a6-pending-wall-ruin/workday-cold-shield-alone-ready.tap"
     },
     "regression": {
       "passed": 106,

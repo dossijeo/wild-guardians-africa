@@ -1,5 +1,7 @@
 # Objetivo activo: completar la migración integrada Wild Guardians
 
+Una partida recargada con el civil ya refugiado recupera Draw durante su primera mutación de mundo. Cuando la Zarza y el Escudo vencen al terminar el turno, el primer cuadro tras perder READY conserva el refugio sin ticket y el sustituto readmite la retirada. Tras GO, el primer cuadro presenta el ticket adquirido. Ambos cortes pasaron en NVIDIA con un solo derrumbe, guardado y drenaje. [Recibo](performance/native-wall-and-shield-expiry-20261205.json).
+
 El relevo de Draw durante la caducidad del Escudo conserva el regreso del trabajador. Con READY retenido, NVIDIA repuso Idle21 a t43,070 en el cuadro 1 y presentó la retirada con un ticket nuevo a t43,075. Tras GO, el cuadro 1 del sustituto presentó la retirada con el ticket adquirido. En ambos cortes el trabajador conservó el cuerpo 1 hasta Home19 y la partida guardó y drenó. [Recibo](performance/native-shield-workday-home-go-recovery-20261205.json).
 
 Si el Escudo vence al terminar el turno, la autoridad retira el Escudo y conserva la solicitud de regreso nacida de Idle21. En Desierto 983, Draw presentó el ticket de caducidad, la marcha Home18 del mismo cuerpo y la retirada Home19. El checkpoint y el drenaje confirmaron el regreso al refugio. [Recibo](performance/native-shield-workday-home-20261205.json).

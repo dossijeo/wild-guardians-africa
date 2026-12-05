@@ -38,7 +38,7 @@ import {centerFootprint} from '../world/centers.js';
 import {gateScale,isActiveGateMechanism,isFixedGate,nativeGateModelId,validGateOpening} from '../world/gate-passages.js';
 import {createHistoricalEventBoundaryCapture} from './historical-event-boundaries.js';
 import {floorFloat32 as recoveryFloorFloat32} from '../float32-time.js';
-import {copyPendingWorkerRecovery,pendingWorkerRecoveryMatches,samePendingWorkerRecovery} from '../world/native-pending-worker-recovery.js';
+import {coldRefugeWallCommitted,copyPendingWorkerRecovery,pendingWorkerRecoveryMatches,samePendingWorkerRecovery} from '../world/native-pending-worker-recovery.js';
 import {RECOVERY_EXIT_SECONDS,flightRecoveryHomeCurrent,woundedHomeSourceCurrent} from './worker-recovery.js';
 import {createNativeIntentControlCohort} from './native-intent-control-cohort.js';
 import {createNativeResourcePreparationConnection} from './native-resource-preparation-connection.js';
@@ -1839,7 +1839,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       await owner.lossClaim.retirement;
       if(closed||game.elapsed!==at||!sameNativeWorldBoundary(worldBoundary,planner.nativeWorldResourceBoundary()))
         throw Error('Pending ruin changed its recovery boundary');
-      return {pendingRuinRecovery:{version:1,holdId:owner.lossClaim.holdId,worldBoundary}};
+      return {pendingRuinRecovery:{version:1,holdId:owner.lossClaim.holdId,worldBoundary,
+        ...(owner.uncommitted.coldRefugeWall?{coldRefuge:true}:{})}};
     })();
   }
   function prepareSolidWallRuin(walls,span,advanceSubstep,expiringShield=null){
@@ -1917,6 +1918,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         draft=planner.prepareNativeSolidWallRuin(walls,end,expiringShield);
         const template=draft.resources.nativeBarrierAddition;
         owner.uncommitted={at,worldBoundary:template.collapse.previous,
+          ...(template.collapse.previous===null&&template.version===10?{coldRefugeWall:template}:{}),
           ...(pending&&worker.nativeRouteAdmission==='pending-resources'?{pendingTask:pending}:{})};
         prepared=await resources.prepareNativeBarrierAdditionResources(draft.resources,{
           signal,minSequence:sequence,terrainManifest:getTerrainManifest?.(),nativeBarrierWallEntities:structuredClone(walls)});
@@ -2817,13 +2819,14 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   async function retireCommittedFixedGate(binding,receipt,holdId,owner=null,frozenTask=false){
     const control=owner?.control??nativeIntentControl,resources=owner?.resources??nativeResourcePreparation;
+    const coldRefuge=planner.nativeRetainedFixedGate()?.previous===null;
     const readCut=()=>frozenTask?frozenTaskWallRecovery(planner.nativeRetainedFixedGate()):
-      retainedWallRefugeRecovery()??ordinaryWorkerRecovery();
+      coldRefuge?coldShelteredWallRecovery(binding.reference):retainedWallRefugeRecovery()??ordinaryWorkerRecovery();
     const cut=readCut(),boundary=binding.reference.worldBoundary;
     if(!Number.isSafeInteger(holdId)||holdId<1||fixedGateLoss||owner?.drawLoss||
-       !nativeProduction.isQuiesced(receipt)||cut?.retainedFixedGate?.binding!==binding)
+       !nativeProduction.isQuiesced(receipt)||(coldRefuge?!cut:cut?.retainedFixedGate?.binding!==binding))
       throw Error('Native fixed gate retirement has no matching hold and routes');
-    const loss={holdId,receipt,boundary,frozenTask,replacementProved:false};
+    const loss={holdId,receipt,boundary,frozenTask,coldRefuge,replacementProved:false};
     fixedGateLoss=loss;
     // A paid mutation may finish its command release. Native production stays
     // suspended until the replacement proves the acquired world.
@@ -3088,7 +3091,28 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     catch{return null;}
     return {members,executions:[{...cycle,executedThrough:at}],...evidence};
   }
+  function coldShelteredWallRecovery(wall){
+    if(wall?.version!==10||wall.collapse.previous!==null||closed||!civilShieldPhysicsAvailable()||
+       session.core.wasm.spatial_body_count()!==0||!game.workers.length||
+       !game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))return null;
+    const committed=coldRefugeWallCommitted(wall),{spell,polygonId}=wall.shieldExpiry;
+    if(!sameNativeWorldBoundary(planner.nativeWorldResourceBoundary(),committed?wall.worldBoundary:null)||
+       session.shieldPolygonId(spell.id)!==(committed?null:polygonId)||
+       !wall.removals.every(owner=>{
+         const ids=session.wallBarrierIds(owner.entityId);
+         return committed?ids.length===0:ids.length===1&&ids[0]===owner.nativeIds[0];
+       }))return null;
+    const workers=game.workers.map(worker=>({actorId:Number(worker.id.slice(7)),villageId:Number(worker.villageId.slice(8)),
+      x:worker.x,z:worker.z})).sort((a,b)=>a.actorId-b.actorId);
+    const pendingWorkers=copyPendingWorkerRecovery({version:7,at:game.elapsed,wall,workers});
+    return pendingWorkerRecoveryMatches(game,pendingWorkers)?{members:[],executions:[],pendingWorkers}:null;
+  }
   function pendingWorkerRecovery({unpublishedTask=false}={}){
+    if(!unpublishedTask){
+      const coldWall=centerRuinAdvance?.published?centerRuinAdvance.uncommitted?.coldRefugeWall:null;
+      const recovered=coldShelteredWallRecovery(coldWall??planner.nativeRetainedFixedGate()?.binding.reference);
+      if(recovered)return recovered;
+    }
     if(!unpublishedTask&&shieldWorkdayHome&&!closed&&civilShieldPhysicsAvailable()&&
        session.core.wasm.spatial_body_count()===1&&nativeGateOwners.length===0&&
        sameNativeWorldBoundary(shieldWorkdayHome.worldBoundary,planner.nativeWorldResourceBoundary())){
@@ -3934,7 +3958,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       const quiescence=nativeProduction?.quiesce({cancelCrop,cancelHomePreparation:forLostDraw,cancelAnimalPreparation:forLostDraw,cancelCivilSuccessor:forLostDraw,cancelTaskStartPreparation:forLostDraw,cancelDeliveryRestorePreparation:forLostDraw,cancelStoppedHome:forLostDraw,
         ...(frozen?{cancelTask:{actorId:'worker-'+frozen.actorId,taskId:'task-'+frozen.taskId}}:{})})??Promise.resolve(null);
       if(frozen)return quiescence.then(receipt=>retireCommittedFixedGate(ruin,receipt,lossHoldId,null,true));
-      if(ruin?.reference.collapse&&(retainedWallRefugeRecovery()??ordinaryWorkerRecovery())?.retainedFixedGate?.binding===ruin)
+      if(ruin?.reference.collapse&&(coldShelteredWallRecovery(ruin.reference)||
+         (retainedWallRefugeRecovery()??ordinaryWorkerRecovery())?.retainedFixedGate?.binding===ruin))
         return quiescence.then(receipt=>retireCommittedFixedGate(ruin,receipt,lossHoldId));
       if(source){
         const owner={id:lossHoldId,source:JSON.stringify(source),retirement:null,receipt:null,replacementProved:false};
@@ -4059,7 +4084,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     },
     async attachHeldWorkerRoute(port,transportSession,holdId,receipt,route){
       if(!Number.isSafeInteger(holdId)||holdId<1||closed||nativeProduction?.status().phase!=='suspended'||
-         fixedGateLoss&&(fixedGateLoss.holdId!==holdId||fixedGateLoss.receipt!==receipt||route.retainedFixedGate!==true)||
+         fixedGateLoss&&(fixedGateLoss.holdId!==holdId||fixedGateLoss.receipt!==receipt||
+           (fixedGateLoss.coldRefuge?route.pendingWorkers!==true:route.retainedFixedGate!==true))||
          stoppedGateTaskLoss&&(stoppedGateTaskLoss.holdId!==holdId||stoppedGateTaskLoss.receipt!==receipt||
            !stoppedGateRecoveryIncludes(stoppedGateTaskLoss,route)||!stoppedGateFarmsCurrent(stoppedGateTaskLoss.farms))||
          recoveredHomeLoss&&(recoveredHomeLoss.id!==holdId||recoveredHomeLoss.receipt!==receipt||route.encounter!=='pending-recovered-home')||
@@ -4230,7 +4256,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         loss.replacementProved=true;
       }
       if(fixedGateLoss){
-        if(fixedGateLoss.holdId!==holdId||fixedGateLoss.receipt!==receipt||!live.retainedFixedGate||
+        if(fixedGateLoss.holdId!==holdId||fixedGateLoss.receipt!==receipt||
+           (fixedGateLoss.coldRefuge?live.pendingWorkers?.version!==7:!live.retainedFixedGate)||
            !sameNativeWorldBoundary(draw.worldBoundary,fixedGateLoss.boundary))throw Error('Invalid fixed gate replacement proof');
         fixedGateLoss.replacementProved=true;
       }

@@ -3113,7 +3113,13 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                throw Error('Pending flight differs from the direct control baseline');
              if(source.pendingWorkers){
                const pending=source.pendingWorkers;
+               const coldRefuge=pending.version===7;
                if(pending.at!==message.clock.committedThrough||message.routes.length!==(pending.version===5?0:source.members.length)||
+                  coldRefuge&&(pending.wall.worldBoundary.authorityEpoch!==message.authorityEpoch||
+                    pending.wall.worldBoundary.nativeSession!==message.clock.nativeSession||
+                    message.pendingAnimalCrop||message.pendingAnimalCropCohort||[
+                      'pendingHomeRequests','pendingActionRequests','pendingIdleStrollRequests','pendingIdleCycleRequests',
+                      'pendingFarmArrivalRequests','nativeIdleCycles','nativeInitialIdleBodies'].some(key=>message[key]?.length))||
                   (message.pendingTaskRequests?.length??0)!==Number(!!pending.task)||
                   (message.pendingDeliveryRestores?.length??0)!==Number(!!pending.delivery)||
                   (message.pendingInitialIdleRequests?.length??0)!==Number(!!pending.idle)||

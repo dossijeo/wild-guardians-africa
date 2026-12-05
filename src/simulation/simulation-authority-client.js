@@ -186,6 +186,7 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
             if(pendingFlight&&(!nativeWorkerLifecycle||pendingFlight.home.authorityEpoch!==data.authorityEpoch))
               throw Error('Pending flight belongs to another authority');
             if(pendingWorkers&&(!nativeWorkerLifecycle||(pendingWorkers.version===5?pendingWorkers.task.request.requestHandle:
+               pendingWorkers.version===7?pendingWorkers.wall.worldBoundary:
                pendingWorkers.home??pendingWorkers.idle).authorityEpoch!==data.authorityEpoch))
               throw Error('Pending workers belong to another authority');
             if(cropWave?.unacquired&&(!nativeWorkerLifecycle||cropWave.pending[0].authorityEpoch!==data.authorityEpoch))

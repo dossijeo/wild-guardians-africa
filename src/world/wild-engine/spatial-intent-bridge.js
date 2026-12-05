@@ -43,7 +43,7 @@ import {copyNativeHomeArrivalReference,copyNativeHomeArrivalProposal,copyNativeH
 import {createNativeResourceAdmission} from '../native-resource-admission.js';
 import {nativeTaskStartReferenceFromProposal} from '../native-task-start-reference.js';
 import {copyNativeTaskRequestReference} from '../native-task-request-reference.js';
-import {pendingWorkerRecoveryMatches} from '../native-pending-worker-recovery.js';
+import {coldRefugeWallCommitted,pendingWorkerRecoveryMatches} from '../native-pending-worker-recovery.js';
 import {isActiveGateMechanism} from '../gate-passages.js';
 import {copyNativeTaskActionRestoreReference} from '../native-task-action-restore-reference.js';
 import {copyNativeTaskActionProgress,nativeTaskActionActor,copyNativeTaskActionRequest,copyNativeTaskActionProposal,nativeTaskActionReferenceFromProposal,sameNativeTaskActionRequest,NATIVE_TASK_ACTION_KINDS} from '../native-task-action-presentation.js';
@@ -976,7 +976,17 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       }else if(pendingWorkers){
         const member=members[0],routes=member?.kind===16?nativeConsequences:nativeStartedRoutes;
         const homeAfterShield=pendingWorkers.version===6?pendingWorkers:null;
+        const coldRefuge=pendingWorkers.version===7?pendingWorkers:null;
+        const coldWall=coldRefuge?.wall,coldWallCommitted=coldWall&&coldRefugeWallCommitted(coldWall);
         if(count!==members.length||strolls.length||farmCount||homes.length||!pendingWorkerRecoveryMatches(owningState,pendingWorkers)||
+           coldRefuge&&(wasm.spatial_body_count()!==0||coldRefuge.wall.worldBoundary.authorityEpoch!==epoch()||
+             coldRefuge.wall.worldBoundary.nativeSession!==wasm.nav_intent_session()||
+             !coldRefuge.workers.every(worker=>nativeWorkerHomeInactive(worker.actorId))||
+             session.shieldPolygonId(coldWall.shieldExpiry.spell.id)!==(coldWallCommitted?null:coldWall.shieldExpiry.polygonId)||
+             !coldWall.removals.every(owner=>{
+               const ids=session.wallBarrierIds(owner.entityId);
+               return coldWallCommitted?ids.length===0:ids.length===1&&ids[0]===owner.nativeIds[0];
+             }))||
            homeAfterShield&&(!sameNativeHomeRequestReference(nativeHomeRequestReference(homeAfterShield.home.actorId),homeAfterShield.home)||
              session.shieldPolygonId(homeAfterShield.shield.spell.id)!==null)||
            member&&(routes.length!==1||!nativeWorkerRouteRecoveryProfile(member.kind).sameAttestation(routes[0],member.proof)))

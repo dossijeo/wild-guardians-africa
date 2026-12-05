@@ -1399,9 +1399,10 @@ confirmó la retirada del Escudo antes del drenaje.
 
 Si el civil ya está refugiado, la primera mutación de una partida recargada
 puede retirar el Escudo al terminar el turno, también junto con una Zarza que
-vence a la vez. NVIDIA presentó el ticket conjunto, guardó y drenó. La
-pérdida de Draw con READY retenido en ese arranque aún requiere acreditar
-el refugio en la nueva época.
+vence a la vez. Si se pierde Draw con ese READY retenido, el cuadro 1 del
+sustituto conserva el refugio sin ticket mundial y la retirada se readmite.
+Tras GO, el cuadro 1 conserva el ticket adquirido. NVIDIA verificó ambos
+relevos, un único derrumbe, el checkpoint y el drenaje.
 [Recibo y alcance](performance/native-wall-and-shield-expiry-20261205.json).
 
 [Recibo de Task14 pendiente](performance/native-solid-wall-ruin-pending-task14-20261204.json).

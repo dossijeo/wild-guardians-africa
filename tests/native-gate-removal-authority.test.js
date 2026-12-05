@@ -647,6 +647,89 @@ for(const [scenario,order] of Object.entries(worldExpiryOrders))test(`the Hosted
  }finally{runtime.dispose();await f.close();}
 });
 
+for(const phase of ['READY','GO'])test(`terminal Draw loss during cold sheltered wall and Shield expiry at ${phase}`,{timeout:30000},async()=>{
+ const {state}=await wallShieldExpiryState(.725,.725,true);
+ state.time=250-.725;
+ const save=serialize(state),holdId=52,ports=new MessageChannel();
+ let ready,releaseReady,replacement,attached=false;
+ const withheld=new Promise(resolve=>{releaseReady=resolve;});
+ const f=await nativeProductionAuthority(deserialize(save),{...savedNativeAuthorityOptions(save),chunkKeys:wallRuinChunkKeys,
+   onReady(record){if(!ready&&record.resources.nativeBarrierAddition?.shieldExpiry){ready=record;return withheld;}}
+ });
+ try{
+  let command;
+  for(let i=0;i<20&&!ready;i++){
+   let completed=false;
+   command=Promise.resolve(f.command({kind:'advance',seconds:.05,nightFastForward:false}));
+   command.then(()=>{completed=true;},()=>{completed=true;});
+   await untilProduction(f,()=>completed||ready,{publish:false});
+   if(!ready)await command;
+  }
+  assert(ready);
+  const prepared=ready.resources.nativeBarrierAddition;
+  let committed;
+  if(phase==='GO'){
+   releaseReady();
+   committed=await command;
+   assert.equal(committed.nativeWorldResources.length,1);
+   assert.equal(f.host.inspect().samples.some(row=>row.nativeWorldBoundary?.ticket===prepared.worldBoundary.ticket),false);
+  }
+  f.gpu.device.destroy();f.retireResourceEndpoint();
+  const hold=await f.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:holdId});
+  const retired=f.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true,lossHoldId:holdId});
+  releaseReady();
+  const result=await command;
+  if(phase==='READY'){
+   assert.deepEqual(result.nativeWorldResources??[],[]);
+   assert.equal(result.pendingRuinRecoveryCut.worldBoundary,null);
+   assert(!ready.committed);
+  }
+  const ack=await retired;
+  assert(ack.terminal&&ack.callbacksSettled);
+  const route=await f.authority.terminalWorkerRoute({lossHoldId:holdId});
+  assert.deepEqual(route,{version:2,pendingWorkers:true,members:[]});
+  replacement=await drawFixture({capabilities:{nativeBarrierAdditionVersion:1,nativeBarrierAdditionClockVersion:1}}, {intentControl:{port:ports.port2,session:'production-control',recoveryHold:holdId}});
+  const attachedRoute=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',holdId,hold,route)
+    .catch(error=>{throw new Error(replacement.host.inspect().errors.join(' / ')||error.message,{cause:error});});
+  const proof=attachedRoute.recoveredWorkerRoute,at=result.elapsed;
+  const previous=phase==='READY'?null:committed.nativeWorldResources[0].worldBoundary;
+  assert.deepEqual(proof.worldBoundary,previous);
+  assert.deepEqual(proof.pendingWorkers.wall,phase==='READY'?prepared:committed.nativeWorldResources[0].nativeBarrierAdditionBinding.reference);
+  const frame=(pending=proof.pendingWorkers)=>replacement.frame(0,{nativeWorldBoundary:previous,recoveredPendingWorkers:pending,
+    clock:{...f.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}},[]);
+  const wrongWorker={...proof.pendingWorkers.workers[0],actorId:proof.pendingWorkers.workers[0].actorId+1};
+  const bad=assert.rejects(frame({...proof.pendingWorkers,workers:[wrongWorker]}),/Replacement requires/);
+  await flush();await replacement.host.idle();await bad;
+  const first=frame();first.catch(()=>{});
+  await flush();await replacement.host.idle();
+  await assert.rejects(f.authority.checkHeldDraw(holdId,hold,route),/Missing submitted/);
+  replacement.host.present();await first;
+  const submitted=await f.authority.checkHeldDraw(holdId,hold,route);
+  assert.deepEqual(submitted.worldBoundary,previous);assert.equal(submitted.elapsed,at);
+  await f.attachRecoveredResources(replacement);attached=true;
+  assert(f.authority.resumeNativeIntentProduction(hold));
+  const published=phase==='READY'?await f.command({kind:'advance',seconds:result.pendingRuinRecoveryCut.remainingSeconds,nightFastForward:false}):committed;
+  const [resource]=published.nativeWorldResources,binding=resource.nativeBarrierAdditionBinding;
+  assert.equal(binding.reference.worldBoundary.ticket,ready.resources.worldBoundary.ticket+(phase==='READY'?1:0));
+  assert.equal(binding.reference.worldBoundary.effectiveTime,proof.pendingWorkers.wall.collapse.end);
+  assert.deepEqual(binding.reference.shieldExpiry,proof.pendingWorkers.wall.shieldExpiry);
+  const expectedId=proof.pendingWorkers.wall.removals[0].entityId;
+  assert.deepEqual(published.events.filter(row=>row.type==='StructureRuined').map(row=>row.targetId),[expectedId]);
+  if(phase==='READY'){
+   const packet=f.records.findLast(record=>record.kind==='barrier-addition').packet;
+   await pump(f,packet.presented);
+  }
+  const checkpoint=await f.command({kind:'snapshot',visualTerrain:true,visualRecoveryOnly:true,nativeAuthorityCheckpoint:true});
+  assert.equal(JSON.parse(checkpoint.snapshot).workers[0].status,'home');
+  assert.equal(checkpoint.nativeAuthorityCheckpoint.shieldOwners.length,0);
+  assert(!checkpoint.nativeAuthorityCheckpoint.wallOwners.some(row=>row.entityId===expectedId));
+  assert.deepEqual(f.faults,[]);
+ }finally{
+  releaseReady();ports.port1.close();ports.port2.close();await f.close();
+  if(replacement&&!attached){replacement.client.dispose();await replacement.host.dispose();}
+ }
+});
+
 test('terminal Draw loss with workday Shield READY retained publishes the uncommitted Idle cut',{timeout:30000},async()=>{
      const {state,polygonId}=await wallShieldExpiryState(.725,null);
      state.time=250-.725;
