@@ -892,14 +892,13 @@ for(const admission of ['Idle','Task14','pending Task14','pending Task14 from fa
  }
 });
 
-for(const afterGo of [false,true])test(`automatic Zarzas recovers a harvesting Action15 ${afterGo?'after GO':'with READY held'}`,{timeout:30000},async()=>{
+for(const atCompletion of [false,true])for(const afterGo of [false,true])test(`automatic Zarzas recovers a harvesting Action15 ${afterGo?'after GO':'with READY held'}${atCompletion?' at action completion':''}`,{timeout:30000},async()=>{
  const game=deserialize(desertSolidWallSave()),wall=game.structures.find(s=>s.id==='structure-749'),crop=ripeWallRuinCrop(game);
  // Use a harvest with a clear delivery route to the same center.
  Object.assign(crop,{x:81,z:10});
  Object.assign(game.workers[0],{x:83.4,z:9.5});
  hitStructure(wall,90,game.elapsed,game);
- // Arrange the end of the collapse inside the ordinary harvest animation.
- wall.collapseRemaining=4.2;
+ wall.collapseRemaining=atCompletion?5.95:4.2;
  const save=serialize(game),ports=new MessageChannel(),holdId=30;
  let ruin,action,releaseReady,replacement,attached=false;
  const holdReady=new Promise(resolve=>{releaseReady=resolve;});
@@ -911,7 +910,7 @@ for(const afterGo of [false,true])test(`automatic Zarzas recovers a harvesting A
   await untilProduction(f,()=>f.records.some(r=>r.kind==='idle-cycle'&&r.committed));
   assert.equal(f.command({kind:'harvest',id:'harvest-across-solid-ruin',targetId:crop.id}).value,true);
   let pending;
-  for(let i=0;i<110&&!ruin;i++){
+  for(let i=0;i<130&&!ruin;i++){
    pending=Promise.resolve(f.command({kind:'advance',seconds:.05,steps:1,nightFastForward:false}));
    let completed=false;
    pending.then(()=>{completed=true;},()=>{completed=true;});
@@ -920,7 +919,9 @@ for(const afterGo of [false,true])test(`automatic Zarzas recovers a harvesting A
   }
   assert(ruin&&action);
   const {reference:ref}=action,template=ruin.resources.nativeBarrierAddition,{at,end,previous}=template.collapse;
-  assert(ref.startTime<at&&end<ref.endTime);
+  assert(ref.startTime<at&&at<ref.endTime);
+  assert.equal(end>=ref.endTime,atCompletion);
+  if(atCompletion)assert(end-ref.endTime<1e-9);
   assert.equal(ref.request.actionKind,'harvest');
   const retiring=f.host.inspect().nativeRouteFrame;
   assert(nativeTaskActionAttestationCovers(action,retiring.bindings.find(row=>row.nativeAction)?.nativeAction));
@@ -957,7 +958,7 @@ for(const afterGo of [false,true])test(`automatic Zarzas recovers a harvesting A
   const [{execution}]=source.members??[source];
   assert.deepEqual(execution.binding,action);
   assert.equal(execution.executedThrough,result.elapsed);
-  assert.equal(execution.completed,false);
+  assert.equal(execution.completed,afterGo&&atCompletion);
   if(afterGo){
    const wallTarget=Number(wall.id.slice('structure-'.length));
    const retarget=reference=>({...reference,request:{...reference.request,targetId:wallTarget}});
@@ -976,7 +977,7 @@ for(const afterGo of [false,true])test(`automatic Zarzas recovers a harvesting A
   assert.equal(witness.elapsed,result.elapsed);
   const sample=host.inspect().nativeRouteFrame.bindings.find(row=>row.nativeAction);
   assert.deepEqual(sample.nativeAction,ref);
-  assert.equal(sample.relativeTime,floorFloat32(result.elapsed-ref.startTime));
+  assert.equal(sample.relativeTime,floorFloat32(Math.min(ref.request.duration,result.elapsed-ref.startTime)));
   assert.equal(captureNativeRoutePickFrame(host.inspect()).getActionElapsed(ref),sample.relativeTime);
   await f.attachRecoveredResources(replacement);attached=true;
   assert(f.authority.resumeNativeIntentProduction(receipt));
@@ -988,7 +989,7 @@ for(const afterGo of [false,true])test(`automatic Zarzas recovers a harvesting A
    await pump(f,replay.packet.presented);
    const frame=host.inspect().nativeRouteFrame;
    assert.deepEqual(frame.worldBoundary,outcome.nativeWorldResources[0].worldBoundary);
-   assert.equal(captureNativeRoutePickFrame(host.inspect()).getActionElapsed(ref),floorFloat32(end-ref.startTime));
+   assert.equal(captureNativeRoutePickFrame(host.inspect()).getActionElapsed(ref),floorFloat32(Math.min(ref.request.duration,end-ref.startTime)));
   }
   assert.equal(JSON.parse(outcome.snapshot).plants.find(row=>row.id===crop.id).alive,true);
   for(let i=0;i<65&&f.snapshot().plants.find(row=>row.id===crop.id).alive;i++)

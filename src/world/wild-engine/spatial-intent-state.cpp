@@ -2683,7 +2683,9 @@ static bool solidWallRuinCivilCohortCurrent(const IntentState& s,uint64_t wall,d
     if(intent.state==PlanningState::ActionActive){
       if(intent.target==wall||!nativeTaskActionBodyCurrent(s,intent))return false;
       const auto& action=intent.actionBinding->actual;
-      if(action[15]>s.clockThrough||action[16]<=end)return false;
+      // The action may reach its final pose in this step. Its body and binding
+      // remain owned by Action15 until the separate consequence commits.
+      if(action[15]>s.clockThrough||action[16]<=s.clockThrough)return false;
       continue;
     }
     if(intent.state==PlanningState::AwaitingResources){

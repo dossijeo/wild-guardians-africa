@@ -337,7 +337,7 @@
     }
   },
   "remaining": [
-    "Corregir la coincidencia del subpaso de ruina con el final de una acción. Otros tipos de acción y la aceptación integrada de A6 siguen abiertos."
+    "Otros tipos de acción, cosechas cuya pose terminal ya estaba confirmada antes del subpaso de ruina y la aceptación integrada de A6."
   ],
   "liveLoss": {
     "base": "bdb69466a",
@@ -465,6 +465,156 @@
         "sha256": "2c541ba0a4f40c1e77edbdc94c11d351c448bf8e33bf87b6cd3eecce11fa1661"
       },
       "error": "Native world changed outside its committed resource boundary"
+    },
+    "correction": {
+      "base": "d03f6093d",
+      "scope": "Durante el subpaso de ruina, la acción conserva el cuerpo y puede llegar a su pose final. El siguiente ticket de consecuencia aún es el único que recoge la cosecha.",
+      "binaries": [
+        {
+          "path": "src/world/wild-engine/spatial-savanna.wasm",
+          "sha256": "fa66a90f86ce3521a4c027cfc978e0f6e9f9059f6a85afffdb126ef0eb12dcdf"
+        },
+        {
+          "path": "public/wild-engine/spatial-threaded.wasm",
+          "sha256": "913d71e95b4608ad0834fca4055be2833f933679b9318dbd2c41038dc1d06435"
+        }
+      ],
+      "tests": {
+        "preimage": {
+          "path": ".cache/a6-pending-wall-ruin/terminal-preimage.tap",
+          "sha256": "23757cecbf24e023f953bebd929c2abdee968708ba482e0b73b751f677e09afc"
+        },
+        "correctedCuts": {
+          "path": ".cache/a6-pending-wall-ruin/terminal-candidate.tap",
+          "sha256": "b5c918f774375475a2dc069c67377b48a9546e9d67783672a8b4277878a24473"
+        },
+        "regression": {
+          "pass": 21,
+          "fail": 0,
+          "skipped": 0,
+          "log": {
+            "path": ".cache/a6-pending-wall-ruin/terminal-focused.tap",
+            "sha256": "8c43d5a4fbe6d3d766328e3b4bef4eb27e0b32fade21429c788d55ce973a727c"
+          }
+        }
+      },
+      "build": {
+        "path": ".cache/a6-pending-wall-ruin/terminal-product.log",
+        "sha256": "746d3a01eaafb971f1a30fd2720435049496973cb9dfa71a987149137e6baaaa"
+      },
+      "physical": {
+        "scope": "Edge/NVIDIA, Draw remoto y Continuar desde el guardado con 0,15 s de cosecha previa. Se ajusta el colapso a 2,25 s para reproducir el final en el mismo subpaso de 0,01 s.",
+        "cases": [
+          {
+            "cut": "ready",
+            "report": {
+              "path": ".cache/a6-pending-wall-ruin/terminal-action-ruin-ready-loss-browser.json",
+              "sha256": "011302338d54cd103085768cbf897c2aed3a3cb2166fc88a0f3f84003a2e10eb"
+            },
+            "recipe": {
+              "path": ".cache/a6-pending-wall-ruin/browser-terminal-action-ruin-ready.mjs",
+              "sha256": "297d102e8922d8dfa482275f4c69e5c948051dc3cbc9b69722c08541ed449698"
+            },
+            "action": {
+              "start": 46.0500000000013,
+              "end": 48.30000000000128,
+              "loadedAge": 0.1500000000000128,
+              "bodyId": 1,
+              "restoredAge": 2.239999771118164
+            },
+            "ruin": {
+              "preparedTicket": 3,
+              "committedTicket": 4,
+              "at": 48.30000000000149,
+              "eventId": "event-29210",
+              "triangles": 3175
+            },
+            "replacement": {
+              "holdId": 38,
+              "elapsed": 48.29000000000149,
+              "ticket": 2
+            },
+            "replaySeconds": 0.010000000000000002,
+            "pick": {
+              "entityId": "structure-749",
+              "sequence": 294
+            },
+            "harvest": {
+              "id": "event-29211",
+              "at": 52.65000000000186
+            },
+            "persisted": {
+              "elapsed": 54.60000000000203,
+              "wallOwner": false,
+              "proxy": false,
+              "picked": true
+            },
+            "drain": 35
+          },
+          {
+            "cut": "go",
+            "report": {
+              "path": ".cache/a6-pending-wall-ruin/terminal-action-ruin-go-loss-browser.json",
+              "sha256": "5e67f669a39b20457a51337bbc5ea339c0b0d759ac07d261c31b25a127dac04f"
+            },
+            "recipe": {
+              "path": ".cache/a6-pending-wall-ruin/browser-terminal-action-ruin-go.mjs",
+              "sha256": "5775fc9b16c0cbfd5e744fc8ba0dbb782c8390008fb68ccfafe14306ee423c6e"
+            },
+            "action": {
+              "start": 46.0500000000013,
+              "end": 48.30000000000128,
+              "loadedAge": 0.1500000000000128,
+              "bodyId": 1,
+              "restoredAge": 2.249999761581421
+            },
+            "ruin": {
+              "preparedTicket": 3,
+              "committedTicket": 3,
+              "at": 48.30000000000149,
+              "eventId": "event-29210",
+              "triangles": 3175
+            },
+            "replacement": {
+              "holdId": 36,
+              "elapsed": 48.30000000000149,
+              "ticket": 3
+            },
+            "replaySeconds": 0,
+            "pick": {
+              "entityId": "structure-749",
+              "sequence": 280
+            },
+            "harvest": {
+              "id": "event-29211",
+              "at": 52.85000000000188
+            },
+            "persisted": {
+              "elapsed": 54.75000000000204,
+              "wallOwner": false,
+              "proxy": false,
+              "picked": true
+            },
+            "drain": 31
+          }
+        ]
+      }
+    },
+    "followingSubstep": {
+      "collapseRemainingAtLoad": 5.96,
+      "report": {
+        "path": ".cache/a6-pending-wall-ruin/action-next-substep-5.96.log",
+        "sha256": "2f87b00f7babce4e0f990920ab1df48bda8c2197ed780eb4418d1ad3c0a7f25c"
+      },
+      "recipe": {
+        "path": ".cache/a6-pending-wall-ruin/action-next-substep-probe.mjs",
+        "sha256": "6340ed8b1c1cf741a8619f2b28f24e0243c7fa41ef1bf92b482c7902c3b9c015"
+      },
+      "ruinAt": 48.350000000001494,
+      "checkpointTicket": 10,
+      "nativeWallOwner": false,
+      "nativeProxy": false,
+      "retainedRuinPrepared": false
     }
   }
 }

@@ -485,7 +485,7 @@ function copyRecoveredFixedGate(value,world,members){
     reference.collapse&&(!sameNativeWorldBoundary(previous,reference.collapse.previous)||
       members.some(({kind,proof})=>kind===15&&'structure-'+proof.reference.request.targetId===reference.removal.entityId)||
       members.some(({kind,proof})=>kind!==20&&kind!==21&&
-        (nativeRecoveryGates(proof).length>0||proof.reference.endTime<=reference.collapse.end)))||
+        (nativeRecoveryGates(proof).length>0||proof.reference.endTime<=(kind===15?reference.collapse.at:reference.collapse.end))))||
     nativeBarrierAdditionOwners(reference).some(owner=>movingGates.has(owner.entityId))||
     !members.every(({proof})=>nativeRecoverySequence(proof)<=reference.sourceControlSequence&&
       nativeWorldBoundaryCovers(previous,proof.reference.worldBoundary)))

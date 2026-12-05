@@ -1858,7 +1858,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(worker.nativeRouteAdmission==='native-idle')return true;
       if(worker.nativeRouteAdmission==='native-action'){
         const action=recoveryExecution({kind:15,actorId:worker.id}),ref=action?.binding.reference;
-        return ref&&action.executedThrough===at&&!action.completed&&ref.endTime>end&&
+        // The acquired body stays at the final pose until its consequence commits.
+        return ref&&action.executedThrough===at&&!action.completed&&
           'task-'+ref.request.taskId===worker.taskId&&'structure-'+ref.request.targetId!==wall.id;
       }
       if(worker.nativeRouteAdmission==='pending-resources'&&task?.workerId===worker.id){
