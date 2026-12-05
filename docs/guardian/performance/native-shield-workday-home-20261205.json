@@ -42,7 +42,24 @@
     "buildReceipt": ".cache/a6-pending-wall-ruin/shield-workday-home-product.log"
   },
   "remaining": {
-    "readyLoss": {"error": "Native production is held by a world mutation", "receipt": ".cache/a6-pending-wall-ruin/shield-workday-home-ready-loss-cpu.tap"},
-    "otherCases": "Relevo después de GO, otras cohortes y coincidencia con una frontera de calendario que activa una incursión o un derrumbe."
+    "readyLoss": {
+      "cpuError": "Native production is held by a world mutation",
+      "cpuReceipt": ".cache/a6-pending-wall-ruin/shield-workday-home-ready-loss-cpu.tap",
+      "browserError": "Native shield expiry control-failed: Native resource preparer closed",
+      "browserReceipt": ".cache/a6-pending-wall-ruin/shield-workday-home-ready-loss-browser.json",
+      "preparedTicket": 5,
+      "published": false,
+      "lastConfirmedTime": 43.05
+    },
+    "goLoss": {
+      "error": "Native resource preparer closed",
+      "receipt": ".cache/a6-pending-wall-ruin/shield-workday-home-go-loss-browser.json",
+      "lastPresentedTicket": 4,
+      "acquiredTicket": 5,
+      "published": true,
+      "lastConfirmedTime": 43.075,
+      "replacementPresented": false
+    },
+    "otherCases": "Otras cohortes y coincidencia con una frontera de calendario que activa una incursión o un derrumbe."
   }
 }
