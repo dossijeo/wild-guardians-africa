@@ -34,5 +34,16 @@
     "webgpuWorkerProductBuild": "passed",
     "buildReceipt": ".cache/a6-pending-wall-ruin/shield-workday-home-go-recovery-product.log"
   },
-  "remaining": "Pérdida de Draw con READY retenido antes de que exista el ticket adquirido."
+  "remaining": {
+    "case": "Pérdida de Draw con READY retenido antes de que exista el ticket adquirido.",
+    "earlyReadyControl": {
+      "preparedAt": 43.07,
+      "workdayCut": 43.075,
+      "nativeClockSequence": [39, 40],
+      "homeRequestSequence": 5,
+      "worldChanged": false,
+      "consumeResult": "stale",
+      "receipt": ".cache/a6-pending-wall-ruin/shield-workday-home-early-ready.tap"
+    }
+  }
 }
