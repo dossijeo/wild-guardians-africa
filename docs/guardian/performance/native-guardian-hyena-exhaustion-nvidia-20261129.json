@@ -1,0 +1,120 @@
+{
+  "scope": "Control de Sabana 714 con el guardado auténtico del trabajador refugiado. Hosted envía dos castAttack. Rapier, WorldSurface y Draw ejecutan el recorrido con WebGPU en Edge.",
+  "raw": {
+    "file": "native-guardian-hyena-lethal-20261129.json",
+    "sha256": "0108fe338c89a6a2e28badd23610aa0dc29972d31c9eaabd792a88b2e6dbe5cd",
+    "bytes": 48379
+  },
+  "wasmSha256": "7d8b6e6ff262ed22131d7e8abd870ff50ea0130a5728a42c903cd5983b51e91e",
+  "saveSha256": "80f3698f8bf8b5405d0edb82ae6deb419489a57a920bb96bcc56dac37423012e",
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing",
+    "device": "",
+    "description": "",
+    "imageCopyPreparation": {
+      "version": 1,
+      "formats": [
+        "rgba8unorm",
+        "rgba8unorm-srgb"
+      ],
+      "completed": true,
+      "milliseconds": 86.59999999403954
+    }
+  },
+  "initialElapsed": 951.9999999996617,
+  "finalElapsed": 987.089428557563,
+  "balance": {
+    "n": "290",
+    "d": "1"
+  },
+  "actorId": 21,
+  "bodyId": 1,
+  "first": {
+    "elapsed": 960.1894285575862,
+    "health": 28,
+    "revokedDraw": 35,
+    "absence": {
+      "kind": "guardian-approach-absence",
+      "ticket": 2,
+      "frame": 63,
+      "at": 960.1894285575862
+    },
+    "recoveryExit": {
+      "kind": "guardian-visual-release",
+      "ticket": 3,
+      "at": 969.7294285575775,
+      "knots": 67,
+      "running": 0,
+      "speed": 1.5
+    }
+  },
+  "exhaustion": {
+    "elapsed": 970.7694285575766,
+    "health": 0,
+    "unusedHits": 3,
+    "revokedDraw": 123,
+    "absence": {
+      "kind": "guardian-approach-absence",
+      "ticket": 4,
+      "frame": 127,
+      "at": 970.8294285575765
+    }
+  },
+  "retreat": {
+    "ticket": 6,
+    "time": 979.7894285575684,
+    "endTime": 985.9837557386389,
+    "x": 74.96021678081222,
+    "z": 19.66541543874652,
+    "yaw": 5.130243708429242,
+    "phase": 4.139999999996235,
+    "exit": [
+      76.17345440445118,
+      35.897449751339686
+    ],
+    "beforeAdoption": {
+      "kind": "guardian-visual-wait",
+      "ticket": 5,
+      "at": 978.8294285575693
+    },
+    "afterRecovery": {
+      "kind": "guardian-visual-release",
+      "ticket": 5,
+      "at": 979.169428557569,
+      "knots": 26,
+      "running": 25,
+      "speed": 3.8
+    },
+    "firstFrame": 182,
+    "firstAge": 0,
+    "absence": {
+      "kind": "night-animal-absence",
+      "ticket": 6,
+      "frame": 225,
+      "at": 986.0894285575628
+    }
+  },
+  "raidEnded": 985.9894285575627,
+  "animalLogicalHits": 0,
+  "animalLogicalMisses": 0,
+  "drained": true,
+  "errors": [],
+  "previousPhysicalCut": {
+    "file": "native-guardian-hyena-lethal-historical-cut-20261129.json",
+    "sha256": "5ddcd9d0ad69c26f190ec3e9c11cd06add866588744d7b8396a8798f9c3688e4",
+    "exhaustionTime": 970.2094285575771,
+    "firstFrameWithoutRevokedBinding": 122,
+    "lastAppliedPublication": 688,
+    "reconciliationPublication": 689,
+    "error": "Historical presentation invalidated at sequence 689: reconciliation",
+    "change": "El rig del animal permanece reservado para las publicaciones ordinarias de Rapier hasta el relevo a Retreat. El mecanismo histórico comprueba esa reserva antes de certificar o iniciar otro intervalo."
+  },
+  "verification": {
+    "targetedNode": 182,
+    "threadedNode": 34,
+    "focalAfterWitnessGuard": 2,
+    "productionBuild": true,
+    "scope": "El arnés envía el comando por Hosted. La selección mediante puntero y la pérdida de Draw durante Rapier quedan por verificar."
+  }
+}

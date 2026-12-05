@@ -1,0 +1,48 @@
+{
+  "date": "2026-12-03",
+  "baseCommit": "2ce72e3fdc7f7ce2cde18b4575b80fa2bef3bbae",
+  "testedCommit": "1c17115987ced30d3a0055ba28c9e01de00a570a",
+  "scope": "Terminal Draw loss after Farm Stop24 GO, with the gate still present and removal READY withheld before GO.",
+  "tests": {
+    "baseline": {"failed": 2, "sha256": "1c34d5ab85f778f1aef625dc6f4386558de0a88f2b044f90d24cd01e91b873cb"},
+    "coldAgeZeroNegativeSha256": "624f022876c7b60bebc25a83812323b51b49021d5d4e5f17fb6302880060f3c3",
+    "clientAssignmentNegativeSha256": "43e6886337486c9cf6670b33eb0bb1e2e3ca34f76dd7fc6b3af49bb1bfab7938",
+    "focused": {"passed": 5, "failed": 0, "outsideFilter": 8, "sha256": "c1fbf92dbdf5e81d90a7dbada58adc4ad270bc5243cbc6824a1b486e24845032"},
+    "productionBuild": {"passed": true, "profile": "webgpu-worker with native worker lifecycle", "sha256": "2608c4ea6b8da415082407b24acc81306cadd08013c95018209abc716f81a277"}
+  },
+  "nvidia": {
+    "adapter": {"vendor": "nvidia", "architecture": "turing"},
+    "seed": "983",
+    "saveSha256": "117cc45101d1f88f4fae43ffc1f095c01cbfcd648d8cdf0e2c3a1ce6a460b665",
+    "harnessSha256": "ec606c9c76e8b6c02f3e226758f808b7e0949b186ea622e14366b0e48a638bd7",
+    "receiptSha256": "ccb50946e4c0eff27d4341c856b6239850d795e0103574738d9c179f778e3cb5",
+    "path": "Public Continue, hold the real gate removal READY after Stop24 has drawn, destroy Draw, verify both fences and the ordinary packet between them, pick the held body, resume across the original gate and return to menu.",
+    "originalFrame": 43,
+    "holdId": 17,
+    "effectiveTime": 10.399999999999991,
+    "worldTicket": 4,
+    "cancelledRemovalTicket": 5,
+    "replacementFences": [1, 2],
+    "heldFrame": 1,
+    "ordinaryFrameBetweenFences": 3,
+    "publicationBetweenFences": 116,
+    "farm": {"actorId": 900011, "bodyId": 1, "predecessorAssignment": 3, "stoppedAssignment": 4, "age": 0},
+    "gate": {"id": 1000000, "openingBetweenFences": 0.04915777966380119},
+    "picked": "worker-900011",
+    "readmission": {"ticket": 6, "bodyId": 1, "generation": 5},
+    "crossed": {"at": 15.949999999999873, "workerZ": 7.1026541002978, "gateOpening": 1},
+    "saveableAtSequence": 282,
+    "removalRefund": false,
+    "drainedOnMenuExit": true
+  },
+  "nextUnqualifiedCut": {
+    "scope": "Loss after removal GO, before Draw submits the removal, with Game, WASM and the deterministic Draw.",
+    "oldDrawWorldTicket": 4,
+    "committedWorldTicket": 6,
+    "gateExists": false,
+    "refund": 10,
+    "terminalWorkerRoute": null,
+    "logSha256": "cd41f2dab3fe451dd6f734cefe8004f8de5bd7b75fca3326020c1ec2a85391d6"
+  },
+  "limits": ["Physical loss covers one worker and one opening gate in Desierto.", "The deterministic focal tests exercise both retirement orders and the cold age-zero acquisition.", "Integrated cadence remains unqualified."]
+}

@@ -1,6 +1,6 @@
 import {assetUrl} from '../rendering/asset-url.js';
 
-export const LIBRARY_LABS=Object.freeze({crops:'Cultivos',walls:'Bastión',destruction:'Destrucción',sfx:'Sonidos'});
+export const LIBRARY_LABS=Object.freeze({crops:'Cultivos',walls:'Bastión',destruction:'Destrucción'});
 
 // A dedicated game screen replaces the library catalogue. The original lab
 // owns its full content viewport and keeps its controls, canvas and downloads.

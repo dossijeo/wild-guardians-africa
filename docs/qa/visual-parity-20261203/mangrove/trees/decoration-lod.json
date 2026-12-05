@@ -1,0 +1,224 @@
+{
+  "saveSha256": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+  "quality": "media",
+  "viewport": [
+    832,
+    512
+  ],
+  "camera": [
+    76,
+    25.319999933242798,
+    37
+  ],
+  "target": [
+    60,
+    6.319999933242798,
+    0
+  ],
+  "fov": 42,
+  "scope": "Manglares seed 123, Continue; admitted ordinary model slots 7 to 16 inside active decoration radius before frustum culling. Triangle counts are geometry, not GPU timings.",
+  "dayBeforeAfter": {
+    "populations": [
+      {
+        "total": 1059,
+        "only": 0,
+        "missing": 0,
+        "otherLod": 0,
+        "triangles": 515978
+      },
+      {
+        "total": 2195,
+        "only": 1136,
+        "missing": 0,
+        "otherLod": 1059,
+        "triangles": 4621526
+      },
+      {
+        "total": 1059,
+        "only": 0,
+        "missing": 0,
+        "otherLod": 0,
+        "triangles": 515978
+      }
+    ],
+    "totals": {
+      "whole": {
+        "pixels": 425984,
+        "before": 4.3068,
+        "after": 4.2881,
+        "improved": 238,
+        "beforeWithin2": 327070,
+        "afterWithin2": 327246
+      },
+      "changed": {
+        "pixels": 185,
+        "before": 44.1027,
+        "after": 2.3405,
+        "improved": 181,
+        "beforeWithin2": 0,
+        "afterWithin2": 147
+      },
+      "repeatStableChanged": {
+        "pixels": 185,
+        "before": 44.1027,
+        "after": 2.3405,
+        "improved": 181,
+        "beforeWithin2": 0,
+        "afterWithin2": 147
+      }
+    }
+  },
+  "crop": {
+    "left": 152,
+    "top": 104,
+    "width": 96,
+    "height": 64
+  },
+  "changedInCrop": 185,
+  "patch": {
+    "left": 145,
+    "top": 342,
+    "width": 58,
+    "height": 25
+  },
+  "interior": {
+    "left": 163,
+    "top": 346,
+    "width": 26,
+    "height": 10
+  },
+  "checks": {
+    "day": {
+      "clock": 100,
+      "elapsed": 533.5000000000095,
+      "matchedInstances": 1059,
+      "triangles": 515978,
+      "terrainRegions": 25,
+      "treeRegions": 170,
+      "frames": [
+        {
+          "seq": 214,
+          "cam": 48,
+          "clock": 533.5000000000095
+        },
+        {
+          "seq": 219,
+          "cam": 50,
+          "clock": 533.5000000000095
+        }
+      ],
+      "metrics": {
+        "whole": {
+          "pixels": 425984,
+          "maeRGB8": 4.2881,
+          "maeLinearY": 0.01215,
+          "maxChannelDifferenceLTE2": 327246
+        },
+        "patch": {
+          "pixels": 1450,
+          "maeRGB8": 23.1598,
+          "maeLinearY": 0.053945,
+          "maxChannelDifferenceLTE2": 33
+        },
+        "interior": {
+          "pixels": 260,
+          "maeRGB8": 22.7205,
+          "maeLinearY": 0.051831,
+          "maxChannelDifferenceLTE2": 0
+        }
+      },
+      "pngSha256": [
+        "ef55f78e91e9ecc824f72f7e55dd7dc7a2f48d4a21c588615befb0f01207a7e3",
+        "346479b86f95b19cfa198613e4880a404cf00b9f5f999b30ed39f9bdf22368ea"
+      ]
+    },
+    "dusk": {
+      "clock": 300.3,
+      "elapsed": 533.5000000000095,
+      "matchedInstances": 1059,
+      "triangles": 515978,
+      "terrainRegions": 25,
+      "treeRegions": 170,
+      "frames": [
+        {
+          "seq": 210,
+          "cam": 48,
+          "clock": 533.5000000000095
+        },
+        {
+          "seq": 215,
+          "cam": 50,
+          "clock": 533.5000000000095
+        }
+      ],
+      "metrics": {
+        "whole": {
+          "pixels": 425984,
+          "maeRGB8": 3.5134,
+          "maeLinearY": 0.007959,
+          "maxChannelDifferenceLTE2": 326209
+        },
+        "patch": {
+          "pixels": 1450,
+          "maeRGB8": 21.1106,
+          "maeLinearY": 0.040057,
+          "maxChannelDifferenceLTE2": 33
+        },
+        "interior": {
+          "pixels": 260,
+          "maeRGB8": 21.6231,
+          "maeLinearY": 0.041446,
+          "maxChannelDifferenceLTE2": 0
+        }
+      },
+      "pngSha256": [
+        "12319ef89cd05bf69b59442ae4c70e4b3130dc9594cf3984027191c4ec487dbf",
+        "0dc72d5ed193bafa150d2cecd9a472c81da72b2218af69a3b1139729618970d3"
+      ]
+    },
+    "night": {
+      "clock": 400,
+      "elapsed": 533.5000000000095,
+      "matchedInstances": 1059,
+      "triangles": 515978,
+      "terrainRegions": 25,
+      "treeRegions": 170,
+      "frames": [
+        {
+          "seq": 211,
+          "cam": 47,
+          "clock": 533.5000000000095
+        },
+        {
+          "seq": 217,
+          "cam": 49,
+          "clock": 533.5000000000095
+        }
+      ],
+      "metrics": {
+        "whole": {
+          "pixels": 425984,
+          "maeRGB8": 2.671,
+          "maeLinearY": 0.004135,
+          "maxChannelDifferenceLTE2": 330705
+        },
+        "patch": {
+          "pixels": 1450,
+          "maeRGB8": 18.9743,
+          "maeLinearY": 0.024392,
+          "maxChannelDifferenceLTE2": 33
+        },
+        "interior": {
+          "pixels": 260,
+          "maeRGB8": 20.95,
+          "maeLinearY": 0.027786,
+          "maxChannelDifferenceLTE2": 0
+        }
+      },
+      "pngSha256": [
+        "f648d9960114bf9e6cf920da4a9adfe6c3cae9b4aabcc949de9d3b61e5be35c0",
+        "cd2c68aaf0385ee0fb2096ad7968ecd49d19a87232ec6a9670c02f3a17b647ef"
+      ]
+    }
+  }
+}

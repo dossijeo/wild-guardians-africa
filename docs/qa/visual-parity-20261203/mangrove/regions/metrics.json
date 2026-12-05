@@ -1,0 +1,292 @@
+{
+  "regions": {
+    "bareBank": [
+      45,
+      107,
+      255,
+      118
+    ],
+    "bankAndLeaves": [
+      60,
+      182,
+      240,
+      160
+    ],
+    "pondInterior": [
+      411,
+      419,
+      52,
+      72
+    ],
+    "full": [
+      0,
+      0,
+      832,
+      512
+    ]
+  },
+  "phase": {
+    "day": {
+      "time": 100,
+      "submission": 37,
+      "cache": {
+        "pending": 0,
+        "completed": 25
+      },
+      "regions": {
+        "bareBank": {
+          "before": {
+            "rgb8": 40.0317,
+            "linearY": 0.06189
+          },
+          "after": {
+            "rgb8": 14.053,
+            "linearY": 0.02171
+          }
+        },
+        "bankAndLeaves": {
+          "before": {
+            "rgb8": 43.4838,
+            "linearY": 0.07863
+          },
+          "after": {
+            "rgb8": 16.7054,
+            "linearY": 0.03466
+          }
+        },
+        "pondInterior": {
+          "before": {
+            "rgb8": 34.2755,
+            "linearY": 0.13165
+          },
+          "after": {
+            "rgb8": 34.2755,
+            "linearY": 0.13165
+          }
+        },
+        "full": {
+          "before": {
+            "rgb8": 38.8016,
+            "linearY": 0.08539
+          },
+          "after": {
+            "rgb8": 25.7479,
+            "linearY": 0.06463
+          }
+        }
+      }
+    },
+    "twilight": {
+      "time": 300.3,
+      "submission": 39,
+      "cache": {
+        "pending": 0,
+        "completed": 25
+      },
+      "regions": {
+        "bareBank": {
+          "before": {
+            "rgb8": 36.9297,
+            "linearY": 0.04091
+          },
+          "after": {
+            "rgb8": 13.0981,
+            "linearY": 0.01807
+          }
+        },
+        "bankAndLeaves": {
+          "before": {
+            "rgb8": 40.7763,
+            "linearY": 0.05076
+          },
+          "after": {
+            "rgb8": 15.8938,
+            "linearY": 0.02758
+          }
+        },
+        "pondInterior": {
+          "before": {
+            "rgb8": 27.9531,
+            "linearY": 0.0811
+          },
+          "after": {
+            "rgb8": 27.9531,
+            "linearY": 0.0811
+          }
+        },
+        "full": {
+          "before": {
+            "rgb8": 34.2383,
+            "linearY": 0.05433
+          },
+          "after": {
+            "rgb8": 22.0701,
+            "linearY": 0.04214
+          }
+        }
+      }
+    },
+    "night": {
+      "time": 400,
+      "submission": 37,
+      "cache": {
+        "pending": 0,
+        "completed": 25
+      },
+      "regions": {
+        "bareBank": {
+          "before": {
+            "rgb8": 32.1986,
+            "linearY": 0.0217
+          },
+          "after": {
+            "rgb8": 12.714,
+            "linearY": 0.01324
+          }
+        },
+        "bankAndLeaves": {
+          "before": {
+            "rgb8": 36.3338,
+            "linearY": 0.02633
+          },
+          "after": {
+            "rgb8": 15.495,
+            "linearY": 0.01895
+          }
+        },
+        "pondInterior": {
+          "before": {
+            "rgb8": 17.6646,
+            "linearY": 0.02929
+          },
+          "after": {
+            "rgb8": 17.6646,
+            "linearY": 0.02929
+          }
+        },
+        "full": {
+          "before": {
+            "rgb8": 26.7105,
+            "linearY": 0.02399
+          },
+          "after": {
+            "rgb8": 16.4734,
+            "linearY": 0.01922
+          }
+        }
+      }
+    }
+  },
+  "motion": {
+    "origin": {
+      "position": [
+        97,
+        10.339999914169312,
+        15.87908124923706
+      ],
+      "target": [
+        92,
+        3.3399999141693115,
+        7.8790812492370605
+      ],
+      "submission": 37,
+      "cameraVersion": 45,
+      "cache": {
+        "pending": 0,
+        "completed": 25
+      },
+      "full": {
+        "rgb8": 25.7479,
+        "linearY": 0.06463
+      }
+    },
+    "seam": {
+      "position": [
+        77,
+        10.339999914169312,
+        15.87908124923706
+      ],
+      "target": [
+        72,
+        3.3399999141693115,
+        7.8790812492370605
+      ],
+      "submission": 39,
+      "cameraVersion": 61,
+      "cache": {
+        "pending": 0,
+        "completed": 25
+      },
+      "full": {
+        "rgb8": 13.0372,
+        "linearY": 0.01415
+      }
+    },
+    "neighbor": {
+      "position": [
+        69,
+        10.339999914169312,
+        15.87908124923706
+      ],
+      "target": [
+        64,
+        3.3399999141693115,
+        7.8790812492370605
+      ],
+      "submission": 45,
+      "cameraVersion": 77,
+      "cache": {
+        "pending": 0,
+        "completed": 25
+      },
+      "full": {
+        "rgb8": 12.2635,
+        "linearY": 0.01943
+      }
+    },
+    "return": {
+      "position": [
+        97,
+        10.339999914169312,
+        15.87908124923706
+      ],
+      "target": [
+        92,
+        3.3399999141693115,
+        7.8790812492370605
+      ],
+      "submission": 50,
+      "cameraVersion": 87,
+      "cache": {
+        "pending": 0,
+        "completed": 25
+      },
+      "full": {
+        "rgb8": 26.3747,
+        "linearY": 0.06606
+      },
+      "comparedWithOrigin": {
+        "gl": {
+          "rgb8": 0.9623,
+          "linearY": 0.00275
+        },
+        "after": {
+          "rgb8": 1.0937,
+          "linearY": 0.00274
+        }
+      }
+    }
+  },
+  "save": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+  "pose": [
+    97,
+    10.339999914169312,
+    15.87908124923706
+  ],
+  "target": [
+    92,
+    3.3399999141693115,
+    7.8790812492370605
+  ],
+  "elapsed": 533.5000000000095
+}

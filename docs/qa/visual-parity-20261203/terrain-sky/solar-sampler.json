@@ -1,0 +1,430 @@
+{
+  "order": [
+    "WebGL",
+    "WebGPU nearest",
+    "WebGPU linear"
+  ],
+  "method": "Unmasked RGB8 mean absolute channel difference from WebGL at identical time, save, camera and near bounds. Changed-pixel subset uses a sum of absolute RGB changes > 2 between the two WebGPU images. Crops in source pixels (832 x 512). Two rows in the image are largeHut and smallHut at daytime in Sabana.",
+  "rows": [
+    {
+      "biome": "sabana",
+      "phase": "day",
+      "save": "docs/qa/visual-parity-20261203/saves/sabana-fases.json.gz",
+      "saveSHA256": "3fe4fed72fb4ddc06975ea194a22859cd70294696f2ab3a1a72967ea799c2cc2",
+      "pose": {
+        "position": [
+          76,
+          28.668869972229004,
+          23
+        ],
+        "target": [
+          60,
+          9.668869972229004,
+          0
+        ],
+        "biome": "sabana",
+        "quality": "media",
+        "clock": 100,
+        "elapsed": 612.8999999999783,
+        "pauses": [
+          "qa-refuge-disk-cut",
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "nearBounds": [
+        -24,
+        -120,
+        216,
+        120
+      ],
+      "draws": [
+        [
+          268,
+          269
+        ],
+        [
+          252,
+          253
+        ]
+      ],
+      "pngSHA256": [
+        "9fca0fa3becb802002fefbdaba6eb20304699d464ad35cffee13c53058758d4c",
+        "a100ef630637ad3d549c60d718bf06111f48ad660aac93b5b602400ed96dc2f4",
+        "2b733786d4aeb2f97570d092f744230aaacddbef9c1050383ad941882378d42d"
+      ],
+      "metrics": {
+        "whole": {
+          "bounds": [
+            0,
+            0,
+            832,
+            512
+          ],
+          "rgbMean": [
+            1.9944293682391827,
+            1.8079614883814104
+          ],
+          "changedPixels": 29502,
+          "rgbMeanChanged": [
+            9.703093575576798,
+            7.045601428151763
+          ]
+        },
+        "largeHut": {
+          "bounds": [
+            662,
+            309,
+            146,
+            101
+          ],
+          "rgbMean": [
+            1.3117681631176816,
+            1.02895700528957
+          ],
+          "changedPixels": 1167,
+          "rgbMeanChanged": [
+            7.996286775207084,
+            4.473864610111397
+          ]
+        },
+        "smallHut": {
+          "bounds": [
+            175,
+            380,
+            165,
+            83
+          ],
+          "rgbMean": [
+            1.962492393817695,
+            1.4753803091152489
+          ],
+          "changedPixels": 1896,
+          "rgbMeanChanged": [
+            7.413150492264417,
+            3.9451476793248945
+          ]
+        },
+        "pond": {
+          "bounds": [
+            275,
+            24,
+            112,
+            48
+          ],
+          "rgbMean": [
+            14.415922619047619,
+            14.330543154761905
+          ],
+          "changedPixels": 511,
+          "rgbMeanChanged": [
+            19.123287671232877,
+            18.20939334637965
+          ]
+        }
+      }
+    },
+    {
+      "biome": "sabana",
+      "phase": "twilight",
+      "save": "docs/qa/visual-parity-20261203/saves/sabana-fases.json.gz",
+      "saveSHA256": "3fe4fed72fb4ddc06975ea194a22859cd70294696f2ab3a1a72967ea799c2cc2",
+      "pose": {
+        "position": [
+          76,
+          28.668869972229004,
+          23
+        ],
+        "target": [
+          60,
+          9.668869972229004,
+          0
+        ],
+        "biome": "sabana",
+        "quality": "media",
+        "clock": 300.3,
+        "elapsed": 612.8999999999783,
+        "pauses": [
+          "qa-refuge-disk-cut",
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "nearBounds": [
+        -24,
+        -120,
+        216,
+        120
+      ],
+      "draws": [
+        [
+          257,
+          259
+        ],
+        [
+          247,
+          249
+        ]
+      ],
+      "pngSHA256": [
+        "eee282d8bf7e0f426f1aa9d43434cde278c369be05a0ffbda61fd9dbab1db6a4",
+        "97a01f6d7f1dc9c86e26a575ec7622706947c2b23dff26d0a2e9d1c5c3765ee3",
+        "78e40a6db5f3647d4eb033e89e757c7aaec6edd5d5c7957f13706c84222a4d0a"
+      ],
+      "metrics": {
+        "whole": {
+          "bounds": [
+            0,
+            0,
+            832,
+            512
+          ],
+          "rgbMean": [
+            1.6717255421173878,
+            1.5517343374399037
+          ],
+          "changedPixels": 27544,
+          "rgbMeanChanged": [
+            7.225227514764256,
+            5.419377480879079
+          ]
+        },
+        "largeHut": {
+          "bounds": [
+            662,
+            309,
+            146,
+            101
+          ],
+          "rgbMean": [
+            1.019824585198246,
+            0.8575658935756589
+          ],
+          "changedPixels": 1101,
+          "rgbMeanChanged": [
+            5.474114441416893,
+            3.3702694520133214
+          ]
+        },
+        "smallHut": {
+          "bounds": [
+            175,
+            380,
+            165,
+            83
+          ],
+          "rgbMean": [
+            1.5480832420591457,
+            1.2611171960569552
+          ],
+          "changedPixels": 1742,
+          "rgbMeanChanged": [
+            5.260619977037887,
+            3.076731725985457
+          ]
+        },
+        "pond": {
+          "bounds": [
+            275,
+            24,
+            112,
+            48
+          ],
+          "rgbMean": [
+            13.89000496031746,
+            13.836991567460318
+          ],
+          "changedPixels": 457,
+          "rgbMeanChanged": [
+            16.412107950401168,
+            15.810357403355216
+          ]
+        }
+      }
+    },
+    {
+      "biome": "sabana",
+      "phase": "night",
+      "save": "docs/qa/visual-parity-20261203/saves/sabana-fases.json.gz",
+      "saveSHA256": "3fe4fed72fb4ddc06975ea194a22859cd70294696f2ab3a1a72967ea799c2cc2",
+      "pose": {
+        "position": [
+          76,
+          28.668869972229004,
+          23
+        ],
+        "target": [
+          60,
+          9.668869972229004,
+          0
+        ],
+        "biome": "sabana",
+        "quality": "media",
+        "clock": 400,
+        "elapsed": 612.8999999999783,
+        "pauses": [
+          "qa-refuge-disk-cut",
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "nearBounds": [
+        -24,
+        -120,
+        216,
+        120
+      ],
+      "draws": [
+        [
+          251,
+          252
+        ],
+        [
+          259,
+          260
+        ]
+      ],
+      "pngSHA256": [
+        "8d0b536659a581171e85ad5e56a7f1f760225408dfa3d25cd648dc084760a495",
+        "61e0380b65038b1ea9d22062a1c9c8c0f7417076e2746b9f2037e965163c52bf",
+        "9620cb3087618e452b30cd04efa48033ee36c0f8dc854d2da95d68b19824ab4d"
+      ],
+      "metrics": {
+        "whole": {
+          "bounds": [
+            0,
+            0,
+            832,
+            512
+          ],
+          "rgbMean": [
+            1.062205779246795,
+            1.0133009690504808
+          ],
+          "changedPixels": 18097,
+          "rgbMeanChanged": [
+            4.147630362306828,
+            3.1256377668490174
+          ]
+        },
+        "largeHut": {
+          "bounds": [
+            662,
+            309,
+            146,
+            101
+          ],
+          "rgbMean": [
+            0.46878249468782496,
+            0.4241376192413762
+          ],
+          "changedPixels": 603,
+          "rgbMeanChanged": [
+            1.9928137092316196,
+            1.164179104477612
+          ]
+        },
+        "smallHut": {
+          "bounds": [
+            175,
+            380,
+            165,
+            83
+          ],
+          "rgbMean": [
+            0.7811610076670318,
+            0.6888888888888889
+          ],
+          "changedPixels": 1047,
+          "rgbMeanChanged": [
+            2.318051575931232,
+            1.3387456224132441
+          ]
+        },
+        "pond": {
+          "bounds": [
+            275,
+            24,
+            112,
+            48
+          ],
+          "rgbMean": [
+            12.236483134920634,
+            12.219618055555555
+          ],
+          "changedPixels": 292,
+          "rgbMeanChanged": [
+            13.105022831050228,
+            12.91095890410959
+          ]
+        }
+      }
+    },
+    {
+      "biome": "gran-rio",
+      "phase": "day",
+      "save": "docs/qa/visual-parity-20261203/saves/gran-rio.json.gz",
+      "saveSHA256": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+      "pose": {
+        "position": [
+          76,
+          28.668869972229004,
+          23
+        ],
+        "target": [
+          60,
+          9.668869972229004,
+          0
+        ],
+        "biome": "gran-rio",
+        "quality": "media",
+        "clock": 100,
+        "elapsed": 370.4999999999774,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "nearBounds": [
+        -24,
+        -120,
+        216,
+        120
+      ],
+      "draws": [
+        [
+          246,
+          247
+        ],
+        [
+          241,
+          242
+        ]
+      ],
+      "pngSHA256": [
+        "437a173f2d24c40fa38915b9ae4e5d78a8a5e61d498fbaa7daddbe85e9c194fe",
+        "9b64efe5d9112727d15732cbf88a8dd0a8aa6f0e7ef4d9ae181e3980bed6f3e4",
+        "01ce46e554f8aa11a61e9c8c55e93ee1b0ec3f109730d6bbd673ca8498c734a1"
+      ],
+      "metrics": {
+        "whole": {
+          "bounds": [
+            0,
+            0,
+            832,
+            512
+          ],
+          "rgbMean": [
+            2.187823173327324,
+            2.05865478515625
+          ],
+          "changedPixels": 28162,
+          "rgbMeanChanged": [
+            8.134862580782615,
+            6.23086665246313
+          ]
+        }
+      }
+    }
+  ]
+}

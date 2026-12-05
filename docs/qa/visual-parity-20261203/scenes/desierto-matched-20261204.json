@@ -1,0 +1,166 @@
+{
+  "biome": "desierto",
+  "webGpuHead": "5d8ab9efe",
+  "solarSampler": "2fc29f1d7",
+  "method": "Whole unmasked canvas at fixed hour in medium quality. Both renderers must share the source save, simulation age, camera and actual near extent. Capture after stable submitted terrain and far trees. Errors in RGB8; linear luminance uses IEC sRGB and Rec.709 weights. Thumbnails at 50%; differences calculated on the full-resolution images.",
+  "reference": "WebGL approved profile pinned to 80330ab6f and the 3 previously recorded source pins",
+  "drawAtCapture": "Sequences bracketing the canvas read. Before reading, the capture requires two observations with increasing draw sequences and the same admitted coverage.",
+  "rows": [
+    {
+      "phase": "day",
+      "label": "Día",
+      "biome": "desierto",
+      "save": "docs/qa/visual-parity-20261203/saves/desierto-refugio.json.gz",
+      "sourceSaveSHA256": "26aa0bc76b4440ca596b7e252e44a514afc60c8af151982140a65fba8c613378",
+      "camera": [
+        76,
+        37.39186954498291,
+        37
+      ],
+      "target": [
+        60,
+        18.39186954498291,
+        0
+      ],
+      "elapsed": 2726.000000000304,
+      "time": 100,
+      "nearBounds": [
+        -24,
+        -72,
+        216,
+        168
+      ],
+      "regions": 25,
+      "farCells": 170,
+      "drawAtCapture": [
+        220,
+        222
+      ],
+      "quality": "media",
+      "rgbMAE": 1.4396064953926282,
+      "linearLuminanceMAE": 0.005192447177931428,
+      "p95Channel": 5,
+      "pctPixelsWithin2_4_12_32": [
+        90.48086313100961,
+        92.98541729266827,
+        96.18577223557692,
+        98.66685133713942
+      ],
+      "largestTile": {
+        "left": 780,
+        "top": 320,
+        "width": 52,
+        "height": 32,
+        "rgbMAE": 57.76983173076923
+      },
+      "pngSHA256": [
+        "b1ef1b6104a80dd38fbfe53522fb20ae5d6f9814f6d0b31ce073a59a2f433abd",
+        "49b641aa0c14ad59ffc4cc49027378964d926e47444e81ed4f83f0891dadadb5"
+      ]
+    },
+    {
+      "phase": "twilight",
+      "label": "Atardecer",
+      "biome": "desierto",
+      "save": "docs/qa/visual-parity-20261203/saves/desierto-refugio.json.gz",
+      "sourceSaveSHA256": "26aa0bc76b4440ca596b7e252e44a514afc60c8af151982140a65fba8c613378",
+      "camera": [
+        76,
+        37.39186954498291,
+        37
+      ],
+      "target": [
+        60,
+        18.39186954498291,
+        0
+      ],
+      "elapsed": 2726.000000000304,
+      "time": 300.3,
+      "nearBounds": [
+        -24,
+        -72,
+        216,
+        168
+      ],
+      "regions": 25,
+      "farCells": 170,
+      "drawAtCapture": [
+        220,
+        222
+      ],
+      "quality": "media",
+      "rgbMAE": 1.3617459810697115,
+      "linearLuminanceMAE": 0.003918438312926254,
+      "p95Channel": 5,
+      "pctPixelsWithin2_4_12_32": [
+        90.62593900240384,
+        93.20749136117789,
+        96.33202185997597,
+        98.87742262620192
+      ],
+      "largestTile": {
+        "left": 780,
+        "top": 320,
+        "width": 52,
+        "height": 32,
+        "rgbMAE": 53.40925480769231
+      },
+      "pngSHA256": [
+        "774dee92502c347ba739803fa458939762ba4e051a15c6ef2c148e594ae49365",
+        "28bfd6b0d95daef95ca755ea2aa9922d39037ef45bcdfd9343cf254b09dcec3b"
+      ]
+    },
+    {
+      "phase": "night",
+      "label": "Noche",
+      "biome": "desierto",
+      "save": "docs/qa/visual-parity-20261203/saves/desierto-refugio.json.gz",
+      "sourceSaveSHA256": "26aa0bc76b4440ca596b7e252e44a514afc60c8af151982140a65fba8c613378",
+      "camera": [
+        76,
+        37.39186954498291,
+        37
+      ],
+      "target": [
+        60,
+        18.39186954498291,
+        0
+      ],
+      "elapsed": 2726.000000000304,
+      "time": 400,
+      "nearBounds": [
+        -24,
+        -72,
+        216,
+        168
+      ],
+      "regions": 25,
+      "farCells": 170,
+      "drawAtCapture": [
+        222,
+        224
+      ],
+      "quality": "media",
+      "rgbMAE": 1.1062958546173878,
+      "linearLuminanceMAE": 0.0019507466777349107,
+      "p95Channel": 4,
+      "pctPixelsWithin2_4_12_32": [
+        91.5050800030048,
+        93.92160268930289,
+        96.92288912259616,
+        99.20865572415866
+      ],
+      "largestTile": {
+        "left": 780,
+        "top": 320,
+        "width": 52,
+        "height": 32,
+        "rgbMAE": 39.943309294871796
+      },
+      "pngSHA256": [
+        "54fa6395aed9252075f66dd64e3ade83644d45598b83455d118a54fcb925bd88",
+        "7cb9aa40a4bd2991ba6f8c0f037a2e7a7bd8a4378c11d8daf0608860f414de5c"
+      ]
+    }
+  ]
+}

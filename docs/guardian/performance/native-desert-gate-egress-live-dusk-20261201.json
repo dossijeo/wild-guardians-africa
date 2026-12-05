@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "sourceCommit": "3e6a0613e145d7a5542b44a8914412cf97a7cb96",
+  "rawReportSha256": "eaaea9affa4aba26e452fe449a333b5546556e9825bf604a39fb13bb107671f3",
+  "snapshotSha256": "d92feb2ef7b610e97c5accd82237f517fb740d8846dbfb9741b4cbfb9d04fdea",
+  "wasmSha256": "9cbf8b1a3d12a164150b847257e3abc5269b69016fb012d298854beaf34bd1b4",
+  "scenario": {
+    "biome": "desierto",
+    "worker": "worker-900011",
+    "profile": "youngFemale",
+    "gate": 1000000,
+    "gateOpening": 1,
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing"
+    },
+    "clock": "normal Hosted monotonic clock",
+    "restore": "Continue from a public IndexedDB save; nativeWorkerLifecycle selected by checkpoint"
+  },
+  "restored": {
+    "savedElapsed": 24.149999999999988,
+    "savedDayTime": 296.64999999998713,
+    "drawSequence": 18,
+    "firstAge": 0,
+    "bodyId": 1,
+    "acquiredTicket": 2
+  },
+  "rates": [
+    {
+      "rate": 1,
+      "frame": 45,
+      "committedThrough": 27.500000000000036,
+      "clock": 27.500000000000036,
+      "anchor": 24.34999999999999,
+      "carryAge": 3.1499998569488525,
+      "gateTime": 27.29999985694884,
+      "msAfterSwitch": null
+    },
+    {
+      "rate": 5,
+      "frame": 45,
+      "committedThrough": 28.150000000000045,
+      "clock": 27.796624755859412,
+      "anchor": 27.650000000000038,
+      "carryAge": 3.446624755859375,
+      "gateTime": 27.596624755859363,
+      "msAfterSwitch": 96.125
+    },
+    {
+      "rate": 1,
+      "frame": 46,
+      "committedThrough": 28.750000000000053,
+      "clock": 28.666540039062554,
+      "anchor": 28.650000000000052,
+      "carryAge": 4.316539764404297,
+      "gateTime": 28.466539764404285,
+      "msAfterSwitch": 104.415
+    }
+  ],
+  "settlement": {
+    "crate": "crate-1000005",
+    "frame": 49,
+    "at": 42.850000000000094,
+    "ledgerKey": "deliver:crate-1000005",
+    "balanceChange": {
+      "n": "11",
+      "d": "1"
+    },
+    "drained": true
+  },
+  "limits": [
+    "The fixture has no raid at dusk and opens on a Carry16 saved before 300 s of the shift.",
+    "The audit calls the product night-speed bridge directly. It does not simulate a microevent or qualify fresh-game activation or cadence."
+  ]
+}

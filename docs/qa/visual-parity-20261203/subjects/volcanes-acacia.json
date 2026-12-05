@@ -1,0 +1,262 @@
+{
+  "biome": "volcanes",
+  "asset": "Acacia de ladera volcánica",
+  "sourceSave": "../saves/volcanes.json.gz",
+  "saveSHA256": "a2afd47a3bccf51503135600e2fd214395d23b6bf71b9a10aab4648f87a0c4ba",
+  "quality": "media",
+  "viewport": [
+    832,
+    512
+  ],
+  "phase": "dusk",
+  "position": [
+    11.349819660186768,
+    16.59999990463257,
+    -14
+  ],
+  "target": [
+    -4.650180339813232,
+    3.5999999046325684,
+    -30
+  ],
+  "clock": 300.3,
+  "elapsed": 370.4999999999774,
+  "pauses": [
+    "visual-comparison"
+  ],
+  "samples": [
+    {
+      "profile": "WebGL",
+      "tree": {
+        "id": "spatial:0:-1:-2",
+        "index": 0,
+        "slot": 0,
+        "indices": 10461,
+        "receiveShadow": true,
+        "hdUV": true,
+        "mapSize": 1024,
+        "colorSpace": "srgb",
+        "bounds": null,
+        "alpha": false,
+        "color": [
+          1,
+          1,
+          1
+        ]
+      },
+      "draw": null
+    },
+    {
+      "profile": "WebGPU anterior",
+      "tree": {
+        "id": "spatial:0:-1:-2",
+        "index": 0,
+        "slot": 0,
+        "indices": 10461,
+        "receiveShadow": true,
+        "hdUV": true,
+        "mapSize": 1024,
+        "colorSpace": "srgb",
+        "fadeStart": 370.4999694824219,
+        "bounds": [
+          -2.2000460624694824,
+          8.153108596801758,
+          -19.65544319152832,
+          2.587064266204834
+        ],
+        "wet": [
+          0,
+          1
+        ],
+        "alpha": false,
+        "color": [
+          1,
+          1,
+          1
+        ]
+      },
+      "draw": {
+        "seq": 246,
+        "cam": 48,
+        "clock": 370.4999999999774
+      }
+    },
+    {
+      "profile": "WebGPU corregido",
+      "tree": {
+        "id": "spatial:0:-1:-2",
+        "index": 0,
+        "slot": 0,
+        "indices": 10461,
+        "receiveShadow": true,
+        "hdUV": true,
+        "mapSize": 1024,
+        "colorSpace": "srgb",
+        "fadeStart": 370.14996337890625,
+        "bounds": [
+          -2.2000460624694824,
+          8.153108596801758,
+          -19.65544319152832,
+          2.587064266204834
+        ],
+        "wet": [
+          0,
+          1
+        ],
+        "alpha": false,
+        "color": [
+          1,
+          1,
+          1
+        ]
+      },
+      "draw": {
+        "seq": 245,
+        "cam": 47,
+        "clock": 370.4999999999774
+      }
+    }
+  ],
+  "comparison": "Desviación absoluta media por canal RGB8 frente a WebGL, antes y después; recortes fijos.",
+  "metrics": {
+    "crown": {
+      "rectangle": [
+        65,
+        125,
+        120,
+        65
+      ],
+      "pixels": 7800,
+      "channels": {
+        "on": [
+          43.89931623931624,
+          1.118974358974359
+        ],
+        "base": [
+          74.2567094017094,
+          2.0196581196581196
+        ],
+        "leaf": [
+          181.12179487179486,
+          2.4565384615384613
+        ],
+        "shadow": [
+          23.490128205128205,
+          23.490128205128205
+        ],
+        "normal": [
+          14.953589743589744,
+          0.3725213675213675
+        ],
+        "drive": [
+          14.608076923076924,
+          0.3203846153846154
+        ]
+      }
+    },
+    "trunk": {
+      "rectangle": [
+        140,
+        325,
+        65,
+        56
+      ],
+      "pixels": 3640,
+      "channels": {
+        "on": [
+          50.49716117216117,
+          2.2000915750915753
+        ],
+        "base": [
+          49.308241758241756,
+          2.2655677655677655
+        ],
+        "leaf": [
+          2.79514652014652,
+          0.7734432234432235
+        ],
+        "shadow": [
+          9.468681318681318,
+          9.468681318681318
+        ],
+        "normal": [
+          0.7376373626373627,
+          0.5491758241758242
+        ],
+        "drive": [
+          0.8155677655677656,
+          0.5924908424908425
+        ]
+      }
+    }
+  },
+  "atlasRays": {
+    "method": "Texel bilineal en UV0 y UV1 del mismo triángulo, rayos de centro de píxel cada tres píxeles, sin mipmapping. MAE frente al albedo aislado, original / HD.",
+    "crown": {
+      "rays": 880,
+      "webgl": [
+        76.92,
+        2.99
+      ],
+      "webgpuBefore": [
+        2.47,
+        74.54
+      ]
+    },
+    "trunk": {
+      "rays": 288,
+      "webgl": [
+        70.64,
+        5.37
+      ],
+      "webgpuBefore": [
+        1.46,
+        69.97
+      ]
+    }
+  },
+  "uninstrumentedShader": {
+    "draw": {
+      "seq": 243,
+      "cam": 47,
+      "clock": 370.4999999999774
+    },
+    "metricsComparedToDiagnostic": {
+      "crown": {
+        "mae": 0,
+        "max": 0
+      },
+      "trunk": {
+        "mae": 0,
+        "max": 0
+      }
+    }
+  },
+  "afterResuming": {
+    "draw": {
+      "seq": 262,
+      "cam": 49,
+      "clock": 373.249999999978
+    },
+    "surface": {
+      "clock": 303.05000000000064,
+      "elapsed": 373.249999999978,
+      "pauses": [
+        "visual-comparison"
+      ],
+      "accepted": 373.2499694824219
+    },
+    "referenceClock": 303.05000000000064,
+    "referenceElapsed": 373.249999999978,
+    "metricsAgainstWebGL": {
+      "crown": {
+        "mae": 0.915940170940171,
+        "max": 29
+      },
+      "trunk": {
+        "mae": 2.1638278388278387,
+        "max": 87
+      }
+    }
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "baseRevision": "35739b07bf5fb75056088f1993eee78b06ad6b4c",
+  "scope": "One acquired Idle22 across terminal Draw loss in the Desert with two installed, fully open gates and unchanged world boundary. The original acquisition and both native motor clocks are retained.",
+  "productionBuild": "WebGPU Worker, remote Draw and native worker lifecycle enabled",
+  "cpu": {
+    "test": "terminal Draw recovery keeps both gate motors on the acquired Idle22 corridor",
+    "regressionPassed": 151,
+    "targetedPassed": 12,
+    "cutTime": 24.599999999999994,
+    "ticket": 13,
+    "relativeTime": 0.09999999403953552,
+    "bodyId": 1,
+    "gateIds": [1000000, 1000001],
+    "rejected": ["Each missing gate clock", "Fence before first GPU submission"],
+    "successor": "Idle21 on body 1; the preceding crate delivery stays unique and the ledger is unchanged after the loss."
+  },
+  "browser": {
+    "adapter": {"vendor": "nvidia", "architecture": "turing"},
+    "quality": "baja",
+    "savedElapsed": 24.599999999999994,
+    "oldDrawSequence": 28,
+    "replacementFirstDrawSequence": 1,
+    "replacementOrdinaryDrawBetweenFences": 2,
+    "heldElapsed": 25.1,
+    "relativeTime": 0.5,
+    "lastCheckedTicket": 2,
+    "actorId": "worker-900011",
+    "bodyId": 1,
+    "assignmentSequence": 3,
+    "gateIds": [1000000, 1000001],
+    "gateElapsed": 25.099999999999994,
+    "pickBeforeRelease": "worker-900011",
+    "resumedElapsed": 25.300000000000004,
+    "saveablePublication": 183,
+    "replacementDrained": true,
+    "unexpectedDiagnostics": 0
+  },
+  "openAfterGateRemoval": {
+    "worldTicket": 15,
+    "routeTicket": 13,
+    "bodyId": 1,
+    "survivingGateId": 1000000,
+    "result": "The surviving motor satisfies the recovery profile. Terminal recovery still declines because the retained route and the committed world have different boundaries."
+  },
+  "sha256": {
+    "recovery-unchanged-nvidia.json": "85cab3985b2157c944f474cc6f0dc92c987fdeb009aa9729ad5a7f792711de62",
+    "recovery-unchanged-save.json": "7205eb95a938a199cbdccee47d8bb53c77f906280c4a9aa8f47ea2a4d3ab8e3e",
+    "recovery-unchanged-final.tap": "8f54ca4e92a8e9afce52d4df0ebf0b18a2610188bd864702493f32dfb0805d7f",
+    "recovery-unchanged-impact.tap": "4fcd34e46509ef0c077729fb0772bfc5e5ece53b52a6b0d7f84c760954e49f3e",
+    "recovery-unchanged-targeted.tap": "602fd4ab82a65b8481f30d37231139150f98cacd30d8ad8de34c1a892ccaba3f",
+    "recovery-after-profile.tap": "45b5e22b4f20a49bd2d730339cbb39e393c896d05c6dca8a3479fba281bfd2e7"
+  }
+}

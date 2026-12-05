@@ -5,9 +5,12 @@ import {createSpatialChunkStream} from './spatial-chunk-stream.js';
 import {createSpatialWallMirror} from './spatial-wall-mirror.js';
 import {createSpatialCenterMirror} from './spatial-center-mirror.js';
 import {createSpatialShieldMirror} from './spatial-shield-mirror.js';
+import {validateSpatialState} from './spatial-state.js';
 import {createSpatialPropMirror} from './spatial-prop-mirror.js';
 import {queryResidentSpatialProps} from './spatial-prop-query.js';
 import {addSpatialVillageBuildings} from './spatial-village-bridge.js';
+import {prepareSpatialPolygonOwnerRestore,sortSpatialPolygonOwners} from './spatial-polygon-owners.js';
+import {matchesNativeVillageEntity,NATIVE_VILLAGE_FOUNDATION} from '../native-village-foundation.js';
 import {spatialStructureBarriers} from './spatial-wall-bridge.js';
 import {gatePortalPoints} from '../gate-passages.js';
 import {WORKER_SPATIAL_PROFILE,ANIMAL_SPATIAL_PROFILES} from './spatial-movement-profiles.js';
@@ -17,6 +20,7 @@ import {BIOME_IDS} from '../biome-ids.js';
 export function createSpatialGameSession(module,state,streamOptions){
   if(!Object.hasOwn(BIOME_IDS,state?.biome)||!Array.isArray(state.villages)||!state.villages.length)
     throw TypeError('Expected a supported game biome and a village');
+  if(streamOptions.nativeBootstrap!=null&&streamOptions.core)throw Error('Native bootstrap requires a new unpublished core');
   let core=streamOptions.core??createSpatialWorld(module);
   const confirmedCore=core,first=state.villages[0];
   const cx=Math.floor((first.x+24)/48),cz=Math.floor((first.z+24)/48);
@@ -38,8 +42,8 @@ export function createSpatialGameSession(module,state,streamOptions){
   function installVillage(village,gameState,initial=false){
     if(village?.id==null||villages.has(village.id)||!Array.isArray(village.buildings))
       throw TypeError('Expected a new spatial village with buildings');
-    const activeCenters=gameState.structures.filter(s=>s.kind==='center'&&
-      s.villageId===village.id&&s.status!=='ruined');
+    const villageCenters=gameState.structures.filter(s=>s.kind==='center'&&s.villageId===village.id);
+    const activeCenters=villageCenters.filter(center=>center.status!=='ruined');
     const planned=village.center;
     const plannedCenters=planned&&Number.isFinite(planned.x)&&Number.isFinite(planned.z)&&
       !activeCenters.some(center=>Math.hypot(center.x-planned.x,center.z-planned.z)<.01&&
@@ -53,6 +57,9 @@ export function createSpatialGameSession(module,state,streamOptions){
       [planned]:[...activeCenters,...plannedCenters];
     const footprints=[...village.buildings.filter(b=>b.kind!=='Zona común').map(b=>b.footprint),
       ...terrainCenters.map(s=>centerFootprint(s,gameState).footprint)];
+    // Removing the only center's obstacle does not remove its terrain pad.
+    if(!footprints.length&&villageCenters.length===1&&villageCenters[0].status==='ruined')
+      footprints.push(centerFootprint(villageCenters[0],gameState).footprint);
     const points=footprints.flat();
     if(!points.length)throw TypeError('A spatial village needs physical buildings');
     const fittedEstuary=gameState.biome==='manglares'&&gameState.mangroveNetwork&&[1,2].includes(gameState.mangroveSettlementVersion);
@@ -95,10 +102,43 @@ export function createSpatialGameSession(module,state,streamOptions){
     if(stream)stream.invalidate([...changed]);
   }
   for(const village of state.villages)installVillage(village,state,village===first);
-  const walls=createSpatialWallMirror(core),centers=createSpatialCenterMirror(core),
-    shields=createSpatialShieldMirror(core),props=createSpatialPropMirror(core,state.suppressed);
-  walls.sync(state.structures);
+  const centers=createSpatialCenterMirror(core),shields=createSpatialShieldMirror(core),props=createSpatialPropMirror(core,state.suppressed);
   centers.sync(state);shields.sync(state.spells);
+  const walls=createSpatialWallMirror(core);
+  walls.sync(state.structures);
+  function capturePolygonOwners(){
+    const villageOwners=[];
+    for(const [entityId,buildings] of villages)
+      for(const [buildingKey,polygonId] of buildings)villageOwners.push({kind:'village',entityId,buildingKey,polygonId});
+    return sortSpatialPolygonOwners([...villageOwners,...centers.captureOwners(),
+      ...shields.captureOwners().map(({spellId:entityId,polygonId})=>({kind:'shield',entityId,polygonId}))]);
+  }
+  const bootstrap=streamOptions.nativeBootstrap;
+  if(bootstrap!=null){
+    if(![1,2,3,4].includes(bootstrap.version))throw TypeError('Invalid native world bootstrap');
+    const saved=validateSpatialState(bootstrap.spatialState),actual=core.snapshot(),serialized=JSON.stringify(saved),
+      matches=JSON.stringify(actual)===serialized;
+    if(bootstrap.version!==1||!matches){
+      const wallPlan=walls.prepareBootstrap(actual,bootstrap,state.structures);
+      const polygonPlan=bootstrap.version===4?prepareSpatialPolygonOwnerRestore(actual,saved,capturePolygonOwners(),bootstrap.polygonOwners):null;
+      const shieldPlan=polygonPlan?null:shields.prepareBootstrap(actual,bootstrap);
+      const authorized={...actual,barriers:wallPlan.barriers,nextBarrierId:saved.nextBarrierId,
+        polygons:polygonPlan?.polygons??shieldPlan.polygons,nextPolygonId:saved.nextPolygonId};
+      if(JSON.stringify(authorized)!==serialized)throw Error('Native world bootstrap reconstruction mismatch');
+      // Cold bootstrap owns the only restore. No routes, bodies or graphics
+      // have been installed, and both mirrors adopt the IDs from this restore.
+      if(!matches||polygonPlan&&[...polygonPlan.remap].some(([from,to])=>from!==to)){
+        const selected=core.currentChunk();core.restoreState(authorized,selected.cx,selected.cz,polygonPlan?.nativeCenters??centers.workCenterOwners());
+        if(JSON.stringify(core.snapshot())!==serialized)throw Error('Native restored world state mismatch');
+      }
+      wallPlan.adopt();
+      if(polygonPlan){
+        const {remap}=polygonPlan;
+        for(const buildings of villages.values())for(const [key,id] of buildings)buildings.set(key,remap.get(id));
+        centers.adoptBootstrapIds(remap);shields.adoptBootstrapIds(remap);
+      }else shieldPlan.adopt();
+    }
+  }
   const profiles=new Set();
   let workerPortalRevision=-1,workerPortalChunkRevision=-1,
     workerPortalTerrainRevision=-1,workerPortalCenterRevision=-1,
@@ -197,6 +237,41 @@ export function createSpatialGameSession(module,state,streamOptions){
       retainedProps.delete(key);
       streamOptions.onData(data);
     }});
+  let publishedNativeResources=null;
+  function prepareNativeCenterPlacementAdoption(entity,placement){
+    const center=centers.preparePlacementAdoption(entity,state,placement.polygonId);
+    const suppress=props.prepareSuppressionAdoption(placement.suppressed);
+    return ()=>{center();suppress(state.suppressed);};
+  }
+  function prepareNativeVillageFoundationAdoption(source,expected){
+    const {entity,polygonIds,suppressed}=source;
+    if(villages.has(entity.id)||JSON.stringify(core.snapshot())!==JSON.stringify(expected))
+      throw Error('Acquired village did not install the isolated topology');
+    const buildings=entity.buildings.filter(item=>item.kind!=='Zona común'),adopt=props.prepareSuppressionAdoption(suppressed);
+    return next=>{
+      const live=next.villages.at(-1);
+      if(villages.has(entity.id)||!matchesNativeVillageEntity(live,source))throw Error('Acquired village changed its Game owner');
+      adopt(next.suppressed);
+      villages.set(entity.id,new Map(buildings.map(({key},i)=>[key,polygonIds[i]])));
+    };
+  }
+  function publishNativeWorldResources(boundary){
+    const resources=core.captureNativeWorldResources(boundary);
+    if(publishedNativeResources?.nativeSession===resources.nativeSession&&resources.ticket<=publishedNativeResources.ticket)
+      throw Error('Native world resource publication is stale');
+    // Physical publication has already happened. Reuse the same data owner and
+    // onData path as ordinary streaming; do not regenerate or mutate WASM here.
+    for(const payload of resources.chunks){
+      const key=`${payload.cx},${payload.cz}`;chunkRevisions.set(key,(chunkRevisions.get(key)??0)+1);
+      stream.onData({...payload});
+    }
+    for(const {cx,cz} of resources.removed){
+      const key=`${cx},${cz}`;streamOptions.loaded().delete(key);nativeProps.delete(key);retainedProps.delete(key);
+      chunkRevisions.set(key,(chunkRevisions.get(key)??0)+1);streamOptions.onRelease?.(cx,cz,{nativeWorldBoundary:boundary});
+    }
+    if(resources.kind===10||resources.kind===NATIVE_VILLAGE_FOUNDATION)terrainRevision++;
+    publishedNativeResources={nativeSession:resources.nativeSession,ticket:resources.ticket};return resources;
+  }
   function syncState(next){
     if(next.seed!==state.seed||next.biome!==state.biome)
       throw TypeError('A spatial session cannot change seed or biome');
@@ -479,8 +554,9 @@ export function createSpatialGameSession(module,state,streamOptions){
   const queryPropsAt=(x,z,radius)=>queryResidentSpatialProps(
     streamOptions.loaded(),props.suppressed,x,z,radius,
     key=>chunkRevisions.get(key)??0,retainedProps);
-  return {get core(){return core;},field,stream,horizonSource,topologySource,routeStamp,
-    routeUnaffectedByWalls,suppressed:props.suppressed,syncState,
+  return {get core(){return core;},field,stream,horizonSource,topologySource,routeStamp,publishNativeWorldResources,
+    captureWallOwners:walls.captureOwners,wallBarrierIds:walls.barrierIds,routeUnaffectedByWalls,suppressed:props.suppressed,syncState,prepareNativeVillageFoundationAdoption,prepareNativeWallAdditionAdoption:walls.prepareNativeAdditionAdoption,prepareNativeWallRemovalAdoption:walls.prepareNativeRemovalAdoption,
+    centerPolygonId:centers.polygonId,prepareNativeCenterRuinAdoption:centers.prepareRuinAdoption,prepareNativeCenterPlacementAdoption,prepareNativePropSuppressionAdoption:props.prepareSuppressionAdoption,capturePolygonOwners,captureShieldOwners:shields.captureOwners,shieldPolygonId:shields.polygonId,prepareNativeShieldAdditionAdoption:shields.prepareNativeAdditionAdoption,prepareNativeShieldRemovalAdoption:shields.prepareNativeRemovalAdoption,
     routeActor,routeActorNative,routeActorNativeBatch,actorConnectivity,actorSectorRevision,actorRegions,actorEnclosure,actorRegionsBatch,actorCanStand,actorStepClear,
     actorStepClearExceptWalls,
     queryPropsAt,withWallPreview,withWallStatePreview,gateOverlayClear,

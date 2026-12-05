@@ -1,0 +1,1249 @@
+{
+  "scope": "Local A6 timing comparison using the same fixed Piedra checkpoint in Desierto 712. The display is temporarily 4K at 60 Hz with a 1024×768 Edge viewport.",
+  "hardware": {
+    "adapter": "nvidia",
+    "architecture": "turing",
+    "display": [
+      3840,
+      2160,
+      60
+    ],
+    "restoredHz": 30
+  },
+  "input": {
+    "sha256": "4ec7176477c96ab0372de86f7215d8adb804f10e2d14073596b5080849bc02a2",
+    "browserViewport": [
+      1024,
+      768
+    ]
+  },
+  "budgetMs": 16.666666666666668,
+  "base": {
+    "source": "native-desert-fixed-night-cadence-60hz-20261203-extended.json",
+    "sha256": "0e560cf1e5c15cc1a12abc4c1ee4684f9b478082efac91fe9c12f7097b4281f5",
+    "trace": {
+      "name": "native-desert-fixed-night-cadence-60hz-20261203.trace.json.gz",
+      "sha256": "54179ce6a0ad9041e5d1691be127a7e0124c98de64fb14f46c565d7670558056",
+      "dataLossOccurred": false,
+      "peakBufferUsage": 0.7335590720176697,
+      "config": {
+        "recordMode": "recordUntilFull",
+        "traceBufferSizeInKb": 524288,
+        "includedCategories": [
+          "toplevel",
+          "blink",
+          "blink.user_timing",
+          "devtools.timeline",
+          "v8.execute",
+          "gpu",
+          "viz",
+          "cc"
+        ]
+      }
+    },
+    "homeHandoff": {
+      "spawnTime": 255.39999999999904,
+      "oldTicket": 2,
+      "flightTicket": 4,
+      "lastCivilDraw": 57,
+      "firstFlightDraw": 59,
+      "wallMs": 3908.81982421875,
+      "intervals": {
+        "count": 1,
+        "mean": 3908.81982421875,
+        "p50": 3908.81982421875,
+        "p95": 3908.81982421875,
+        "p99": 3908.81982421875,
+        "max": 3908.81982421875,
+        "overBudget": 1,
+        "overTwoBudgets": 1
+      },
+      "frozenDraws": 0,
+      "staleBinding": 200
+    },
+    "opportunities": {
+      "count": 4658,
+      "mean": 16.88265887694893,
+      "p50": 16.66015625,
+      "p95": 19.369873046875,
+      "p99": 23.22509765625,
+      "max": 349.78515625,
+      "overBudget": 2216,
+      "overTwoBudgets": 13
+    },
+    "opportunityOutcomes": {
+      "awaiting-native-baseline": 71,
+      "submitted": 4357,
+      "mutation-hold": 5,
+      "stale-binding": 226
+    },
+    "submittedIntervals": {
+      "count": 4361,
+      "mean": 17.762475356408363,
+      "p50": 16.66015625,
+      "p95": 19.400146484375,
+      "p99": 23.344970703125,
+      "max": 3908.81982421875,
+      "overBudget": 2071,
+      "overTwoBudgets": 12
+    },
+    "drawWall": {
+      "count": 4362,
+      "mean": 5.354953883056081,
+      "p50": 5.419921875,
+      "p95": 8.69482421875,
+      "p99": 9.989990234375,
+      "max": 18.175048828125,
+      "overBudget": 3,
+      "overTwoBudgets": 0
+    },
+    "phases": {
+      "pre-raid civil Home": {
+        "count": 508,
+        "mean": 17.230512003260333,
+        "p50": 16.6650390625,
+        "p95": 17.610107421875,
+        "p99": 23.190185546875,
+        "max": 279.52001953125,
+        "overBudget": 254,
+        "overTwoBudgets": 2
+      },
+      "raid handoff before Route26": {
+        "count": 103,
+        "mean": 54.45422244766384,
+        "p50": 16.659912109375,
+        "p95": 18.389892578125,
+        "p99": 23.4248046875,
+        "max": 3908.81982421875,
+        "overBudget": 47,
+        "overTwoBudgets": 1
+      },
+      "approach and first strike": {
+        "count": 2450,
+        "mean": 16.721242825255104,
+        "p50": 16.655029296875,
+        "p95": 19.544921875,
+        "p99": 23.344970703125,
+        "max": 37.97509765625,
+        "overBudget": 1143,
+        "overTwoBudgets": 4
+      },
+      "first impact through second strike": {
+        "count": 394,
+        "mean": 17.17991119229854,
+        "p50": 16.659912109375,
+        "p95": 19.539794921875,
+        "p99": 24.385009765625,
+        "max": 183.135009765625,
+        "overBudget": 183,
+        "overTwoBudgets": 3
+      },
+      "second impact and retreat": {
+        "count": 902,
+        "mean": 16.793525509717988,
+        "p50": 16.6650390625,
+        "p95": 19.724853515625,
+        "p99": 22.760009765625,
+        "max": 130.955078125,
+        "overBudget": 441,
+        "overTwoBudgets": 1
+      },
+      "raid ended": {
+        "count": 4,
+        "mean": 54.14501953125,
+        "p50": 16.679931640625,
+        "p95": 166.60009765625,
+        "p99": 166.60009765625,
+        "max": 166.60009765625,
+        "overBudget": 3,
+        "overTwoBudgets": 1
+      }
+    },
+    "producer": {
+      "recordedPackets": 490,
+      "ackedPackets": 485,
+      "timeline": {
+        "count": 490,
+        "mean": 5.7556197185905615,
+        "p50": 5.349853515625,
+        "p95": 11.60498046875,
+        "p99": 23.034912109375,
+        "max": 40.990234375,
+        "overBudget": 13,
+        "overTwoBudgets": 1
+      },
+      "recording": {
+        "count": 490,
+        "mean": 36.13764698262117,
+        "p50": 39.530029296875,
+        "p95": 51.2900390625,
+        "p99": 60.304931640625,
+        "max": 77.68994140625,
+        "overBudget": 440,
+        "overTwoBudgets": 352
+      }
+    },
+    "witnesses": [
+      {
+        "sequence": 49,
+        "ticket": 2,
+        "world": {
+          "kind": "Home18",
+          "time": 251.10000000002705
+        },
+        "clock": 251.10000000002705,
+        "transport": {
+          "endFrame": 1796281857888.2,
+          "received": 1796281857893.5,
+          "admissionStarted": 1796281857903.42,
+          "ready": 1796281857915.955,
+          "admitted": 1796281857933.2551,
+          "submitted": 1796281857986.865,
+          "endFrameToPostMs": null,
+          "postToReceiveMs": null,
+          "receiveToAdmittedMs": 39.755126953125,
+          "resourcesMs": 0.005126953125,
+          "admittedToDrawMs": 53.60986328125
+        }
+      },
+      {
+        "sequence": 59,
+        "ticket": 4,
+        "world": {
+          "kind": "Home18",
+          "time": 256.58999999999867
+        },
+        "clock": 256.58999999999867,
+        "transport": {
+          "endFrame": 1796281862580.075,
+          "received": 1796281862835.865,
+          "admissionStarted": 1796281862840.07,
+          "ready": 1796281862849.08,
+          "admitted": 1796281862861.1401,
+          "submitted": 1796281862910.68,
+          "endFrameToPostMs": null,
+          "postToReceiveMs": null,
+          "receiveToAdmittedMs": 25.275146484375,
+          "resourcesMs": 0,
+          "admittedToDrawMs": 49.539794921875
+        }
+      },
+      {
+        "sequence": 61,
+        "ticket": 6,
+        "world": {
+          "kind": "Route26",
+          "purpose": "center",
+          "time": 260.78999999999485
+        },
+        "clock": 260.78999999999485,
+        "transport": {
+          "endFrame": 1796281865554.31,
+          "received": 1796281865561.17,
+          "admissionStarted": 1796281865569.155,
+          "ready": 1796281865583.2551,
+          "admitted": 1796281865600.455,
+          "submitted": 1796281865646.35,
+          "endFrameToPostMs": null,
+          "postToReceiveMs": null,
+          "receiveToAdmittedMs": 39.28515625,
+          "resourcesMs": 0.005126953125,
+          "admittedToDrawMs": 45.89501953125
+        }
+      },
+      {
+        "sequence": 91,
+        "ticket": 8,
+        "world": {
+          "kind": "Home19",
+          "time": 265.4399999999906
+        },
+        "clock": 265.4399999999906,
+        "transport": {
+          "endFrame": 1796281869076.795,
+          "received": 1796281869089.6401,
+          "admissionStarted": 1796281869094.935,
+          "ready": 1796281869108.415,
+          "admitted": 1796281869146.73,
+          "submitted": 1796281869181.47,
+          "endFrameToPostMs": null,
+          "postToReceiveMs": null,
+          "receiveToAdmittedMs": 57.08984375,
+          "resourcesMs": 0.005126953125,
+          "admittedToDrawMs": 34.739990234375
+        }
+      },
+      {
+        "sequence": 350,
+        "ticket": 10,
+        "world": {
+          "kind": "Strike27",
+          "purpose": "center",
+          "time": 300.23999999995897
+        },
+        "clock": 300.23999999995897,
+        "transport": {
+          "endFrame": 1796281903876.34,
+          "received": 1796281903893.34,
+          "admissionStarted": 1796281903906.96,
+          "ready": 1796281903934.735,
+          "admitted": 1796281903958.925,
+          "submitted": 1796281904011.78,
+          "endFrameToPostMs": null,
+          "postToReceiveMs": null,
+          "receiveToAdmittedMs": 65.5849609375,
+          "resourcesMs": 0,
+          "admittedToDrawMs": 52.85498046875
+        }
+      },
+      {
+        "sequence": 363,
+        "ticket": 12,
+        "world": {
+          "kind": "Route26",
+          "purpose": "center",
+          "time": 303.0399999999564
+        },
+        "clock": 303.0399999999564,
+        "transport": {
+          "endFrame": 1796281906656.27,
+          "received": 1796281906673.62,
+          "admissionStarted": 1796281906687.25,
+          "ready": 1796281906707.21,
+          "admitted": 1796281906740.92,
+          "submitted": 1796281906778.96,
+          "endFrameToPostMs": null,
+          "postToReceiveMs": null,
+          "receiveToAdmittedMs": 67.2998046875,
+          "resourcesMs": 0,
+          "admittedToDrawMs": 38.0400390625
+        }
+      },
+      {
+        "sequence": 365,
+        "ticket": 14,
+        "world": {
+          "kind": "Strike27",
+          "purpose": "center",
+          "time": 304.0399999999555
+        },
+        "clock": 304.0399999999555,
+        "transport": {
+          "endFrame": 1796281907735.24,
+          "received": 1796281907751.635,
+          "admissionStarted": 1796281907775.745,
+          "ready": 1796281907801.73,
+          "admitted": 1796281907826.925,
+          "submitted": 1796281907862.51,
+          "endFrameToPostMs": null,
+          "postToReceiveMs": null,
+          "receiveToAdmittedMs": 75.2900390625,
+          "resourcesMs": 0,
+          "admittedToDrawMs": 35.5849609375
+        }
+      },
+      {
+        "sequence": 398,
+        "ticket": 16,
+        "world": {
+          "kind": "Route26",
+          "purpose": "retreat",
+          "time": 309.28999999995074
+        },
+        "clock": 309.28999999995074,
+        "transport": {
+          "endFrame": 1796281912991.335,
+          "received": 1796281913007.43,
+          "admissionStarted": 1796281913024.68,
+          "ready": 1796281913050.325,
+          "admitted": 1796281913072.76,
+          "submitted": 1796281913113.7651,
+          "endFrameToPostMs": null,
+          "postToReceiveMs": null,
+          "receiveToAdmittedMs": 65.330078125,
+          "resourcesMs": 0.010009765625,
+          "admittedToDrawMs": 41.005126953125
+        }
+      }
+    ],
+    "overruns": {
+      "file": "fixed-night-cadence-60hz-overruns.json",
+      "sha256": "c5f6b9f5b935522bc52729ceae58e8fd535e32c43536689600d72a136e2198d5"
+    },
+    "completion": {
+      "hits": [
+        "attack-41",
+        "attack-44"
+      ],
+      "removedAnimalFrame": 497,
+      "drained": true,
+      "errors": [],
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "url": "http://127.0.0.1:5298/favicon.ico"
+        },
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "url": "http://127.0.0.1:5298/favicon.ico"
+        }
+      ]
+    },
+    "largest": [
+      {
+        "previous": 57,
+        "sequence": 59,
+        "ms": 3908.81982421875,
+        "ticket": 4,
+        "phase": "raid handoff before Route26",
+        "replay": false,
+        "transport": {
+          "endFrame": 1796281862580.075,
+          "received": 1796281862835.865,
+          "admissionStarted": 1796281862840.07,
+          "ready": 1796281862849.08,
+          "admitted": 1796281862861.1401,
+          "submitted": 1796281862910.68,
+          "endFrameToPostMs": null,
+          "postToReceiveMs": null,
+          "receiveToAdmittedMs": 25.275146484375,
+          "resourcesMs": 0,
+          "admittedToDrawMs": 49.539794921875
+        },
+        "producer": null,
+        "blocked": {
+          "stale-binding": 200
+        }
+      },
+      {
+        "previous": 57,
+        "sequence": 57,
+        "ms": 279.52001953125,
+        "ticket": 2,
+        "phase": "pre-raid civil Home",
+        "replay": true,
+        "transport": null,
+        "producer": null,
+        "blocked": {}
+      },
+      {
+        "previous": 360,
+        "sequence": 362,
+        "ms": 183.135009765625,
+        "ticket": 10,
+        "phase": "first impact through second strike",
+        "replay": false,
+        "transport": {
+          "endFrame": 1796281905686.93,
+          "posted": 1796281905692.205,
+          "received": 1796281905704.04,
+          "admissionStarted": 1796281905718.785,
+          "ready": 1796281905744.855,
+          "admitted": 1796281905754.83,
+          "submitted": 1796281905760.825,
+          "endFrameToPostMs": 5.275146484375,
+          "postToReceiveMs": 11.8349609375,
+          "receiveToAdmittedMs": 50.7900390625,
+          "resourcesMs": 0.0048828125,
+          "admittedToDrawMs": 5.994873046875
+        },
+        "producer": {
+          "start": 1796281905627.53,
+          "timelineStart": 1796281905627.5352,
+          "timelineEnd": 1796281905646.915,
+          "recordStart": 1796281905646.93,
+          "recordEnd": 1796281905686.655,
+          "queued": 1796281905691.2,
+          "publications": 3,
+          "confirmed": 1546,
+          "clock": 301.88999999995747,
+          "ticket": 10,
+          "sequence": 362,
+          "acknowledged": 1796281905768.985
+        },
+        "blocked": {
+          "stale-binding": 10
+        }
+      },
+      {
+        "previous": 496,
+        "sequence": 497,
+        "ms": 166.60009765625,
+        "ticket": 16,
+        "phase": "raid ended",
+        "replay": false,
+        "transport": {
+          "endFrame": 1796281927589.32,
+          "posted": 1796281927596.5051,
+          "received": 1796281927610.6401,
+          "admissionStarted": 1796281927625.2751,
+          "ready": 1796281927645.815,
+          "admitted": 1796281927657.27,
+          "submitted": 1796281927660.935,
+          "endFrameToPostMs": 7.18505859375,
+          "postToReceiveMs": 14.135009765625,
+          "receiveToAdmittedMs": 46.6298828125,
+          "resourcesMs": 0,
+          "admittedToDrawMs": 3.6650390625
+        },
+        "producer": {
+          "start": 1796281927510.99,
+          "timelineStart": 1796281927511.0051,
+          "timelineEnd": 1796281927528.615,
+          "recordStart": 1796281927528.6301,
+          "recordEnd": 1796281927589.1501,
+          "queued": 1796281927595.85,
+          "publications": 8,
+          "confirmed": 2024,
+          "clock": 323.82999999993757,
+          "ticket": 16,
+          "sequence": 497,
+          "acknowledged": 1796281927670.895
+        },
+        "blocked": {
+          "stale-binding": 9
+        }
+      },
+      {
+        "previous": 395,
+        "sequence": 397,
+        "ms": 130.955078125,
+        "ticket": 14,
+        "phase": "second impact and retreat",
+        "replay": false,
+        "transport": {
+          "endFrame": 1796281912415.73,
+          "posted": 1796281912420.225,
+          "received": 1796281912430.2551,
+          "admissionStarted": 1796281912442.4001,
+          "ready": 1796281912458.59,
+          "admitted": 1796281912467.405,
+          "submitted": 1796281912477.53,
+          "endFrameToPostMs": 4.4951171875,
+          "postToReceiveMs": 10.030029296875,
+          "receiveToAdmittedMs": 37.14990234375,
+          "resourcesMs": 0.005126953125,
+          "admittedToDrawMs": 10.125
+        },
+        "producer": {
+          "start": 1796281912378.24,
+          "timelineStart": 1796281912378.24,
+          "timelineEnd": 1796281912381.895,
+          "recordStart": 1796281912381.905,
+          "recordEnd": 1796281912415.615,
+          "queued": 1796281912418.855,
+          "publications": 1,
+          "confirmed": 1689,
+          "clock": 308.6399999999513,
+          "ticket": 14,
+          "sequence": 397,
+          "acknowledged": 1796281912708.45
+        },
+        "blocked": {
+          "stale-binding": 7
+        }
+      },
+      {
+        "previous": 349,
+        "sequence": 349,
+        "ms": 37.97509765625,
+        "ticket": 8,
+        "phase": "approach and first strike",
+        "replay": true,
+        "transport": null,
+        "producer": null,
+        "blocked": {}
+      },
+      {
+        "previous": 311,
+        "sequence": 311,
+        "ms": 37.730224609375,
+        "ticket": 8,
+        "phase": "approach and first strike",
+        "replay": true,
+        "transport": null,
+        "producer": null,
+        "blocked": {}
+      },
+      {
+        "previous": 56,
+        "sequence": 57,
+        "ms": 35.60986328125,
+        "ticket": 2,
+        "phase": "pre-raid civil Home",
+        "replay": false,
+        "transport": {
+          "endFrame": 1796281858589.855,
+          "posted": 1796281858593.1301,
+          "received": 1796281858605.35,
+          "admissionStarted": 1796281858610.96,
+          "ready": 1796281858632.665,
+          "admitted": 1796281858635.745,
+          "submitted": 1796281858647.555,
+          "endFrameToPostMs": 3.275146484375,
+          "postToReceiveMs": 12.219970703125,
+          "receiveToAdmittedMs": 30.39501953125,
+          "resourcesMs": 0.005126953125,
+          "admittedToDrawMs": 11.809814453125
+        },
+        "producer": {
+          "start": 1796281858544.105,
+          "timelineStart": 1796281858544.115,
+          "timelineEnd": 1796281858556.19,
+          "recordStart": 1796281858556.205,
+          "recordEnd": 1796281858589.71,
+          "queued": 1796281858592.685,
+          "publications": 6,
+          "confirmed": 47,
+          "clock": 252.35000000002705,
+          "ticket": 2,
+          "sequence": 57,
+          "acknowledged": 1796281858749.145
+        },
+        "blocked": {}
+      }
+    ]
+  },
+  "candidate": {
+    "source": "native-desert-fixed-night-replay-cadence-60hz-20261203-extended.json",
+    "sha256": "73b9888088050a90b70e0ab90c55f14c2d22e7bc10fef81195c3d146d4ec4079",
+    "trace": {
+      "name": "native-desert-fixed-night-replay-cadence-60hz-20261203.trace.json.gz",
+      "sha256": "e9976bfd59e6c71f3245f2b9a0120b4e1e97488b717d2617c363fee989887dbd",
+      "dataLossOccurred": false,
+      "peakBufferUsage": 0.7090577483177185,
+      "config": {
+        "recordMode": "recordUntilFull",
+        "traceBufferSizeInKb": 524288,
+        "includedCategories": [
+          "toplevel",
+          "blink",
+          "blink.user_timing",
+          "devtools.timeline",
+          "v8.execute",
+          "gpu",
+          "viz",
+          "cc"
+        ]
+      }
+    },
+    "homeHandoff": {
+      "spawnTime": 255.39999999999904,
+      "oldTicket": 2,
+      "flightTicket": 4,
+      "lastCivilDraw": 53,
+      "firstFlightDraw": 55,
+      "wallMs": 3233.989990234375,
+      "intervals": {
+        "count": 132,
+        "mean": 24.499924168442234,
+        "p50": 16.6650390625,
+        "p95": 37.5,
+        "p99": 365.454833984375,
+        "max": 376.0849609375,
+        "overBudget": 66,
+        "overTwoBudgets": 7
+      },
+      "frozenDraws": 131,
+      "staleBinding": 0
+    },
+    "opportunities": {
+      "count": 4705,
+      "mean": 17.017265697645456,
+      "p50": 16.66015625,
+      "p95": 19.47998046875,
+      "p99": 23.704833984375,
+      "max": 376.090087890625,
+      "overBudget": 2226,
+      "overTwoBudgets": 17
+    },
+    "opportunityOutcomes": {
+      "awaiting-native-baseline": 55,
+      "submitted": 4568,
+      "mutation-hold": 6,
+      "stale-binding": 77
+    },
+    "submittedIntervals": {
+      "count": 4573,
+      "mean": 17.307733411891128,
+      "p50": 16.66015625,
+      "p95": 19.630126953125,
+      "p99": 23.85986328125,
+      "max": 846.4599609375,
+      "overBudget": 2165,
+      "overTwoBudgets": 21
+    },
+    "drawWall": {
+      "count": 4574,
+      "mean": 5.4956378144471465,
+      "p50": 5.449951171875,
+      "p95": 8.929931640625,
+      "p99": 10.389892578125,
+      "max": 42.375,
+      "overBudget": 5,
+      "overTwoBudgets": 2
+    },
+    "phases": {
+      "pre-raid civil Home": {
+        "count": 476,
+        "mean": 17.362437015821953,
+        "p50": 16.669921875,
+        "p95": 17.864990234375,
+        "p99": 21.364990234375,
+        "max": 316.385009765625,
+        "overBudget": 240,
+        "overTwoBudgets": 4
+      },
+      "raid handoff before Route26": {
+        "count": 366,
+        "mean": 20.127472757641733,
+        "p50": 16.6650390625,
+        "p95": 26.73486328125,
+        "p99": 108.469970703125,
+        "max": 376.0849609375,
+        "overBudget": 182,
+        "overTwoBudgets": 14
+      },
+      "approach and first strike": {
+        "count": 2452,
+        "mean": 16.680383380435615,
+        "p50": 16.659912109375,
+        "p95": 19.739990234375,
+        "p99": 22.739990234375,
+        "max": 32.074951171875,
+        "overBudget": 1145,
+        "overTwoBudgets": 0
+      },
+      "first impact through second strike": {
+        "count": 404,
+        "mean": 17.25304450611077,
+        "p50": 16.664794921875,
+        "p95": 19.824951171875,
+        "p99": 23.76513671875,
+        "max": 233.664794921875,
+        "overBudget": 193,
+        "overTwoBudgets": 1
+      },
+      "second impact and retreat": {
+        "count": 869,
+        "mean": 17.621668562104432,
+        "p50": 16.655029296875,
+        "p95": 19.824951171875,
+        "p99": 22.304931640625,
+        "max": 846.4599609375,
+        "overBudget": 400,
+        "overTwoBudgets": 1
+      },
+      "raid ended": {
+        "count": 6,
+        "mean": 55.554972330729164,
+        "p50": 16.68994140625,
+        "p95": 250.02490234375,
+        "p99": 250.02490234375,
+        "max": 250.02490234375,
+        "overBudget": 5,
+        "overTwoBudgets": 1
+      }
+    },
+    "producer": {
+      "recordedPackets": 468,
+      "ackedPackets": 461,
+      "timeline": {
+        "count": 468,
+        "mean": 5.8877464359642095,
+        "p50": 5.85009765625,
+        "p95": 12.025146484375,
+        "p99": 16.889892578125,
+        "max": 33.1748046875,
+        "overBudget": 5,
+        "overTwoBudgets": 0
+      },
+      "recording": {
+        "count": 468,
+        "mean": 36.39185561481704,
+        "p50": 39.23486328125,
+        "p95": 51.650146484375,
+        "p99": 62.7900390625,
+        "max": 70.23486328125,
+        "overBudget": 425,
+        "overTwoBudgets": 340
+      }
+    },
+    "witnesses": [
+      {
+        "sequence": 45,
+        "ticket": 2,
+        "world": {
+          "kind": "Home18",
+          "time": 251.10000000002705
+        },
+        "clock": 251.10000000002705,
+        "transport": {
+          "endFrame": 1796282287267.5051,
+          "received": 1796282287272.6,
+          "admissionStarted": 1796282287277.6902,
+          "ready": 1796282287290.06,
+          "admitted": 1796282287305.1,
+          "submitted": 1796282287365.3801,
+          "endFrameToPostMs": null,
+          "postToReceiveMs": null,
+          "receiveToAdmittedMs": 32.5,
+          "resourcesMs": 0.0048828125,
+          "admittedToDrawMs": 60.280029296875
+        }
+      },
+      {
+        "sequence": 55,
+        "ticket": 4,
+        "world": {
+          "kind": "Home18",
+          "time": 258.48999999999694
+        },
+        "clock": 258.48999999999694,
+        "transport": {
+          "endFrame": 1796282291126.995,
+          "received": 1796282291577,
+          "admissionStarted": 1796282291585.5051,
+          "ready": 1796282291592.07,
+          "admitted": 1796282291606.1702,
+          "submitted": 1796282291646.745,
+          "endFrameToPostMs": null,
+          "postToReceiveMs": null,
+          "receiveToAdmittedMs": 29.170166015625,
+          "resourcesMs": 0,
+          "admittedToDrawMs": 40.574951171875
+        }
+      },
+      {
+        "sequence": 57,
+        "ticket": 6,
+        "world": {
+          "kind": "Route26",
+          "purpose": "center",
+          "time": 262.5899999999932
+        },
+        "clock": 262.5899999999932,
+        "transport": {
+          "endFrame": 1796282295710.6,
+          "received": 1796282295726.745,
+          "admissionStarted": 1796282295731.81,
+          "ready": 1796282295742.99,
+          "admitted": 1796282295759.08,
+          "submitted": 1796282295801.1702,
+          "endFrameToPostMs": null,
+          "postToReceiveMs": null,
+          "receiveToAdmittedMs": 32.3349609375,
+          "resourcesMs": 0,
+          "admittedToDrawMs": 42.090087890625
+        }
+      },
+      {
+        "sequence": 95,
+        "ticket": 8,
+        "world": {
+          "kind": "Home19",
+          "time": 267.189999999989
+        },
+        "clock": 267.189999999989,
+        "transport": {
+          "endFrame": 1796282300221.215,
+          "received": 1796282300231.2551,
+          "admissionStarted": 1796282300241.865,
+          "ready": 1796282300260.685,
+          "admitted": 1796282300293.01,
+          "submitted": 1796282300335,
+          "endFrameToPostMs": null,
+          "postToReceiveMs": null,
+          "receiveToAdmittedMs": 61.7548828125,
+          "resourcesMs": 0,
+          "admittedToDrawMs": 41.989990234375
+        }
+      },
+      {
+        "sequence": 328,
+        "ticket": 10,
+        "world": {
+          "kind": "Strike27",
+          "purpose": "center",
+          "time": 301.9399999999574
+        },
+        "clock": 301.9399999999574,
+        "transport": {
+          "endFrame": 1796282335024.59,
+          "received": 1796282335041.8152,
+          "admissionStarted": 1796282335058.2952,
+          "ready": 1796282335087.235,
+          "admitted": 1796282335108.09,
+          "submitted": 1796282335147.895,
+          "endFrameToPostMs": null,
+          "postToReceiveMs": null,
+          "receiveToAdmittedMs": 66.27490234375,
+          "resourcesMs": 0.010009765625,
+          "admittedToDrawMs": 39.804931640625
+        }
+      },
+      {
+        "sequence": 341,
+        "ticket": 12,
+        "world": {
+          "kind": "Route26",
+          "purpose": "center",
+          "time": 304.63999999995497
+        },
+        "clock": 304.63999999995497,
+        "transport": {
+          "endFrame": 1796282337710.56,
+          "received": 1796282337728.1501,
+          "admissionStarted": 1796282337741.8452,
+          "ready": 1796282337762.25,
+          "admitted": 1796282337792.6501,
+          "submitted": 1796282337830.53,
+          "endFrameToPostMs": null,
+          "postToReceiveMs": null,
+          "receiveToAdmittedMs": 64.5,
+          "resourcesMs": 0.0048828125,
+          "admittedToDrawMs": 37.8798828125
+        }
+      },
+      {
+        "sequence": 344,
+        "ticket": 14,
+        "world": {
+          "kind": "Strike27",
+          "purpose": "center",
+          "time": 305.9399999999538
+        },
+        "clock": 305.9399999999538,
+        "transport": {
+          "endFrame": 1796282338973.855,
+          "received": 1796282338992.87,
+          "admissionStarted": 1796282339005.185,
+          "ready": 1796282339026.0051,
+          "admitted": 1796282339060.0352,
+          "submitted": 1796282339099.81,
+          "endFrameToPostMs": null,
+          "postToReceiveMs": null,
+          "receiveToAdmittedMs": 67.1650390625,
+          "resourcesMs": 0,
+          "admittedToDrawMs": 39.77490234375
+        }
+      },
+      {
+        "sequence": 378,
+        "ticket": 16,
+        "world": {
+          "kind": "Route26",
+          "purpose": "retreat",
+          "time": 311.2899999999489
+        },
+        "clock": 311.2899999999489,
+        "transport": {
+          "endFrame": 1796282344360.885,
+          "received": 1796282344377.905,
+          "admissionStarted": 1796282344392.865,
+          "ready": 1796282344417.02,
+          "admitted": 1796282344450.455,
+          "submitted": 1796282344496.4001,
+          "endFrameToPostMs": null,
+          "postToReceiveMs": null,
+          "receiveToAdmittedMs": 72.550048828125,
+          "resourcesMs": 0.0048828125,
+          "admittedToDrawMs": 45.945068359375
+        }
+      }
+    ],
+    "overruns": {
+      "file": "fixed-night-replay-cadence-60hz-overruns.json",
+      "sha256": "ef7905cc6edb31cdbfdd6d4fbf1dda630b95a91e1b75562dee6279c77edf7ee9"
+    },
+    "completion": {
+      "hits": [
+        "attack-41",
+        "attack-44"
+      ],
+      "removedAnimalFrame": 475,
+      "drained": true,
+      "errors": [],
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "url": "http://127.0.0.1:5298/favicon.ico"
+        },
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "url": "http://127.0.0.1:5298/favicon.ico"
+        }
+      ]
+    },
+    "largest": [
+      {
+        "previous": 375,
+        "sequence": 378,
+        "ms": 846.4599609375,
+        "ticket": 16,
+        "phase": "second impact and retreat",
+        "replay": false,
+        "transport": {
+          "endFrame": 1796282344360.885,
+          "received": 1796282344377.905,
+          "admissionStarted": 1796282344392.865,
+          "ready": 1796282344417.02,
+          "admitted": 1796282344450.455,
+          "submitted": 1796282344496.4001,
+          "endFrameToPostMs": null,
+          "postToReceiveMs": null,
+          "receiveToAdmittedMs": 72.550048828125,
+          "resourcesMs": 0.0048828125,
+          "admittedToDrawMs": 45.945068359375
+        },
+        "producer": null,
+        "blocked": {
+          "stale-binding": 50
+        }
+      },
+      {
+        "previous": 53,
+        "sequence": 53,
+        "ms": 376.0849609375,
+        "ticket": 2,
+        "phase": "raid handoff before Route26",
+        "replay": true,
+        "transport": null,
+        "producer": null,
+        "blocked": {}
+      },
+      {
+        "previous": 53,
+        "sequence": 53,
+        "ms": 365.454833984375,
+        "ticket": 2,
+        "phase": "raid handoff before Route26",
+        "replay": true,
+        "transport": null,
+        "producer": null,
+        "blocked": {}
+      },
+      {
+        "previous": 53,
+        "sequence": 53,
+        "ms": 316.385009765625,
+        "ticket": 2,
+        "phase": "pre-raid civil Home",
+        "replay": true,
+        "transport": null,
+        "producer": null,
+        "blocked": {}
+      },
+      {
+        "previous": 473,
+        "sequence": 475,
+        "ms": 250.02490234375,
+        "ticket": 16,
+        "phase": "raid ended",
+        "replay": false,
+        "transport": {
+          "endFrame": 1796282359116.7651,
+          "posted": 1796282359123.5251,
+          "received": 1796282359141.8352,
+          "admissionStarted": 1796282359159.8452,
+          "ready": 1796282359186.06,
+          "admitted": 1796282359200.25,
+          "submitted": 1796282359213.195,
+          "endFrameToPostMs": 6.760009765625,
+          "postToReceiveMs": 18.31005859375,
+          "receiveToAdmittedMs": 58.414794921875,
+          "resourcesMs": 0.0048828125,
+          "admittedToDrawMs": 12.945068359375
+        },
+        "producer": {
+          "start": 1796282359063.1802,
+          "timelineStart": 1796282359063.1902,
+          "timelineEnd": 1796282359069.6501,
+          "recordStart": 1796282359069.665,
+          "recordEnd": 1796282359116.62,
+          "queued": 1796282359123.33,
+          "publications": 3,
+          "confirmed": 2079,
+          "clock": 326.0799999999358,
+          "ticket": 16,
+          "sequence": 475,
+          "acknowledged": 1796282359230.0652
+        },
+        "blocked": {
+          "stale-binding": 14
+        }
+      },
+      {
+        "previous": 338,
+        "sequence": 340,
+        "ms": 233.664794921875,
+        "ticket": 10,
+        "phase": "first impact through second strike",
+        "replay": false,
+        "transport": {
+          "endFrame": 1796282336838.0251,
+          "posted": 1796282336842.28,
+          "received": 1796282336856.715,
+          "admissionStarted": 1796282336872.04,
+          "ready": 1796282336891.8052,
+          "admitted": 1796282336900.85,
+          "submitted": 1796282336913.375,
+          "endFrameToPostMs": 4.2548828125,
+          "postToReceiveMs": 14.43505859375,
+          "receiveToAdmittedMs": 44.135009765625,
+          "resourcesMs": 0.005126953125,
+          "admittedToDrawMs": 12.52490234375
+        },
+        "producer": {
+          "start": 1796282336779.7852,
+          "timelineStart": 1796282336779.7952,
+          "timelineEnd": 1796282336797.2651,
+          "recordStart": 1796282336797.2852,
+          "recordEnd": 1796282336837.865,
+          "queued": 1796282336841.26,
+          "publications": 3,
+          "confirmed": 1600,
+          "clock": 303.5899999999559,
+          "ticket": 10,
+          "sequence": 340,
+          "acknowledged": 1796282336921.2102
+        },
+        "blocked": {
+          "stale-binding": 13
+        }
+      },
+      {
+        "previous": 53,
+        "sequence": 53,
+        "ms": 170.900146484375,
+        "ticket": 2,
+        "phase": "raid handoff before Route26",
+        "replay": true,
+        "transport": null,
+        "producer": null,
+        "blocked": {}
+      },
+      {
+        "previous": 53,
+        "sequence": 53,
+        "ms": 108.469970703125,
+        "ticket": 2,
+        "phase": "raid handoff before Route26",
+        "replay": true,
+        "transport": null,
+        "producer": null,
+        "blocked": {}
+      }
+    ]
+  },
+  "attribution": {
+    "baseHandoff": {
+      "callbacksRejected": 200,
+      "preparerCallbacks": [
+        {
+          "at": 3507.814,
+          "wallMs": 313.166,
+          "cpuMs": 310.138,
+          "name": "MessagePort::Accept",
+          "fn": null,
+          "file": "",
+          "pid": 3676,
+          "tid": 17032,
+          "thread": "DedicatedWorker thread",
+          "roles": [
+            "Preparer"
+          ]
+        },
+        {
+          "at": 1445.699,
+          "wallMs": 245.203,
+          "cpuMs": 229.07,
+          "name": "MessagePort::Accept",
+          "fn": null,
+          "file": "",
+          "pid": 3676,
+          "tid": 17032,
+          "thread": "DedicatedWorker thread",
+          "roles": [
+            "Preparer"
+          ]
+        },
+        {
+          "at": 2253.035,
+          "wallMs": 210.319,
+          "cpuMs": 208.916,
+          "name": "MessagePort::Accept",
+          "fn": null,
+          "file": "",
+          "pid": 3676,
+          "tid": 17032,
+          "thread": "DedicatedWorker thread",
+          "roles": [
+            "Preparer"
+          ]
+        }
+      ]
+    },
+    "candidateRetreat": {
+      "frame": 378,
+      "intervalMs": 846.46,
+      "preparerPump": {
+        "at": 78.7,
+        "wallMs": 288.311,
+        "cpuMs": 286.785,
+        "name": "FunctionCall",
+        "fn": "pump",
+        "file": "webgpu-pipeline-admission.js",
+        "pid": 2508,
+        "tid": 14376,
+        "thread": "DedicatedWorker thread",
+        "roles": [
+          "Preparer"
+        ]
+      },
+      "endFrameAtMs": 710.94482421875
+    },
+    "candidateReplayUpload": {
+      "frame": 53,
+      "intervalMs": 365.454,
+      "drawUpload": {
+        "at": 101.321,
+        "wallMs": 255.923,
+        "cpuMs": 6.342,
+        "name": "RasterImplementation::WritePixels",
+        "fn": null,
+        "file": "",
+        "pid": 2508,
+        "tid": 16112,
+        "thread": "DedicatedWorker thread",
+        "roles": [
+          "Draw"
+        ]
+      }
+    },
+    "traceCuts": {
+      "base": {
+        "anchorDeltaMs": 0.001,
+        "sha256": "205a9011c3ed06bbfb19a52be4985c944272bd2eb4ca56a3f3f05e3dc7d652e1"
+      },
+      "candidate": {
+        "anchorDeltaMs": -0.002,
+        "sha256": "cf4996d205635a19a0603a9fb8abc621a2f1bf84bc444d62a19379d483251dff"
+      }
+    }
+  },
+  "deterministic": {
+    "before": 1,
+    "focused": 3,
+    "impact": 212,
+    "evidence": {
+      "fixed-night-replay-before.tap": "cde87ac2055468eb0c0a8533dc7d1aa8f6dd98c35652f521341c1f6715ff9d72",
+      "fixed-night-replay-after.tap": "0fac31e1cae6ee08c3e637841941d8e3e438a43aff7c35f5b44e2b95f72562f0",
+      "fixed-night-replay-impact.tap": "c4119ad16b67767415478be69cd6fd4c5717cf6a01140f7fc3bf4ed917f040db"
+    }
+  },
+  "limits": [
+    "The measurements separate Draw callbacks, submit calls and CPU wall times at the recorded boundaries. GPU execution and display scanout require separate evidence.",
+    "The comparison covers one A6 handoff. The strict 16.666… ms budget and complete C4 campaign remain open."
+  ]
+}

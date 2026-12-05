@@ -1,0 +1,238 @@
+{
+  "subject": "Resplandor cian de un mijo bendecido en Desierto",
+  "save": "../../desert-millet-harvest.json.gz",
+  "saveSHA256": "5eec424feb5b75dd3f9f1cc3ba63ec3443c17dd7e4d994801396eefb6fb1c1fd",
+  "reference": "WebGL aprobado",
+  "before": "d734209c2, raíces ya integradas",
+  "source": [
+    "plant-900098"
+  ],
+  "clock": 19.399999618530273,
+  "canvas": [
+    832,
+    512
+  ],
+  "conditions": "Continuar, noche, reloj detenido. Envío de Draw confirmado después de cada cambio de cámara o capa. Dos capturas completas por encuadre.",
+  "metric": "Contribución RGB = imagen con resplandor menos imagen sin resplandor. Error absoluto medio por canal en unión de los píxeles que alcanzan 5/255 en algún canal en cualquiera de las dos implementaciones comparadas.",
+  "cameras": [
+    {
+      "name": "near",
+      "eye": [
+        -11.1,
+        20.36973648071289,
+        8.499999809265137
+      ],
+      "look": [
+        -14,
+        17.17230867385864,
+        5.699999809265137
+      ],
+      "frames": [
+        {
+          "layer": "all",
+          "draw": {
+            "seq": 45,
+            "cam": 48,
+            "clock": 19.39999999999992,
+            "sent": 48
+          }
+        },
+        {
+          "layer": "unlit",
+          "draw": {
+            "seq": 51,
+            "cam": 50,
+            "clock": 19.39999999999992,
+            "sent": 50
+          }
+        },
+        {
+          "layer": "sparks",
+          "draw": {
+            "seq": 61,
+            "cam": 52,
+            "clock": 19.39999999999992,
+            "sent": 52
+          }
+        },
+        {
+          "layer": "ground",
+          "draw": {
+            "seq": 69,
+            "cam": 54,
+            "clock": 19.39999999999992,
+            "sent": 54
+          }
+        },
+        {
+          "layer": "bare",
+          "draw": {
+            "seq": 77,
+            "cam": 56,
+            "clock": 19.39999999999992,
+            "sent": 56
+          }
+        },
+        {
+          "layer": "repeat",
+          "draw": {
+            "seq": 85,
+            "cam": 58,
+            "clock": 19.39999999999992,
+            "sent": 58
+          }
+        }
+      ]
+    },
+    {
+      "name": "far",
+      "eye": [
+        -5.300000000000001,
+        26.96973648071289,
+        14.099999809265135
+      ],
+      "look": [
+        -14,
+        17.17230867385864,
+        5.699999809265137
+      ],
+      "frames": [
+        {
+          "layer": "all",
+          "draw": {
+            "seq": 92,
+            "cam": 60,
+            "clock": 19.39999999999992,
+            "sent": 60
+          }
+        },
+        {
+          "layer": "unlit",
+          "draw": {
+            "seq": 100,
+            "cam": 62,
+            "clock": 19.39999999999992,
+            "sent": 62
+          }
+        },
+        {
+          "layer": "sparks",
+          "draw": {
+            "seq": 108,
+            "cam": 64,
+            "clock": 19.39999999999992,
+            "sent": 64
+          }
+        },
+        {
+          "layer": "ground",
+          "draw": {
+            "seq": 114,
+            "cam": 66,
+            "clock": 19.39999999999992,
+            "sent": 66
+          }
+        },
+        {
+          "layer": "bare",
+          "draw": {
+            "seq": 121,
+            "cam": 68,
+            "clock": 19.39999999999992,
+            "sent": 68
+          }
+        },
+        {
+          "layer": "repeat",
+          "draw": {
+            "seq": 128,
+            "cam": 70,
+            "clock": 19.39999999999992,
+            "sent": 70
+          }
+        }
+      ]
+    }
+  ],
+  "results": {
+    "near": {
+      "webglMask": 60152,
+      "gl": {
+        "pixels": 60152,
+        "meanOnRef": 15.044548255530435,
+        "unionMAE": 0
+      },
+      "final": {
+        "pixels": 58473,
+        "meanOnRef": 16.339733785521123,
+        "unionMAE": 5.528459004392387
+      },
+      "blur": {
+        "pixels": 59888,
+        "meanOnRef": 14.982599636476483,
+        "unionMAE": 0.28384844530342324
+      }
+    },
+    "far": {
+      "webglMask": 3719,
+      "gl": {
+        "pixels": 3719,
+        "meanOnRef": 5.973917719817155,
+        "unionMAE": 0
+      },
+      "final": {
+        "pixels": 6734,
+        "meanOnRef": 11.6249887962714,
+        "unionMAE": 8.708940339923691
+      },
+      "blur": {
+        "pixels": 3752,
+        "meanOnRef": 6.004481491440352,
+        "unionMAE": 0.3015376596299192
+      }
+    }
+  },
+  "repeatPixelsAtThreshold": {
+    "near": 0,
+    "far": 0
+  },
+  "beforeAfterWithoutGlow": {
+    "near": {
+      "unlit": {
+        "meanAbs": 0.00002660506810897436,
+        "max": 1
+      },
+      "ground": {
+        "meanAbs": 0,
+        "max": 0
+      },
+      "bare": {
+        "meanAbs": 0,
+        "max": 0
+      }
+    },
+    "far": {
+      "unlit": {
+        "meanAbs": 0.000003912510016025641,
+        "max": 1
+      },
+      "ground": {
+        "meanAbs": 0,
+        "max": 0
+      },
+      "bare": {
+        "meanAbs": 0,
+        "max": 0
+      }
+    }
+  },
+  "errors": [],
+  "targets": {
+    "count": 2,
+    "width": 416,
+    "height": 256,
+    "format": "RGBA8",
+    "bytesTogether": 851968
+  },
+  "limitations": "Dos poses del mismo guardado. Sin medición de cadencia, sin transición del ritual en vivo."
+}

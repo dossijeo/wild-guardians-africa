@@ -1,0 +1,582 @@
+{
+  "quality": "media",
+  "viewport": [
+    832,
+    512
+  ],
+  "crop": {
+    "left": 121,
+    "top": 326,
+    "width": 101,
+    "height": 57
+  },
+  "method": "Continue; identical saved state, camera and game hour. Paused presentation. Each GPU capture includes two separate submitted frames with camera and elapsed confirmed, 25 resident terrain regions and 170 of 170 far tree regions. Pixel classes derived from ray intersections with saved WASM terrain and the approved mud outline weights. Rows of the image are day, dusk and night. In the diagnostic each of the four signals uses its own interleaved rows of the framebuffer.",
+  "diagnosticDay": {
+    "interior": {
+      "albedo": {
+        "pixels": 193,
+        "gl": [
+          119.81,
+          104.43,
+          81.15
+        ],
+        "gpu": [
+          119.73,
+          104.27,
+          80.71
+        ],
+        "mae": [
+          1.83,
+          1.87,
+          1.99
+        ]
+      },
+      "normal": {
+        "pixels": 184,
+        "gl": [
+          126.96,
+          253.75,
+          126.76
+        ],
+        "gpu": [
+          126.78,
+          251.25,
+          128.61
+        ],
+        "mae": [
+          6.16,
+          2.5,
+          20.76
+        ]
+      },
+      "reflected": {
+        "pixels": 202,
+        "gl": [
+          62.25,
+          80.2,
+          118.71
+        ],
+        "gpu": [
+          0,
+          0,
+          0
+        ],
+        "mae": [
+          62.25,
+          80.2,
+          118.71
+        ]
+      },
+      "visibilityRoughnessWeight": {
+        "pixels": 199,
+        "gl": [
+          255,
+          40.84,
+          255
+        ],
+        "gpu": [
+          255,
+          41.85,
+          255
+        ],
+        "mae": [
+          0,
+          1.02,
+          0
+        ]
+      }
+    },
+    "mixed": {
+      "albedo": {
+        "pixels": 146,
+        "gl": [
+          124.3,
+          108.12,
+          84.25
+        ],
+        "gpu": [
+          124.29,
+          108.09,
+          84.16
+        ],
+        "mae": [
+          1.97,
+          2.1,
+          2.32
+        ]
+      },
+      "normal": {
+        "pixels": 151,
+        "gl": [
+          129.9,
+          253.79,
+          129.58
+        ],
+        "gpu": [
+          131.75,
+          251.19,
+          123.68
+        ],
+        "mae": [
+          7.29,
+          2.6,
+          23.64
+        ]
+      },
+      "reflected": {
+        "pixels": 185,
+        "gl": [
+          61.68,
+          79.24,
+          117.47
+        ],
+        "gpu": [
+          0,
+          0,
+          0
+        ],
+        "mae": [
+          61.68,
+          79.24,
+          117.47
+        ]
+      },
+      "visibilityRoughnessWeight": {
+        "pixels": 142,
+        "gl": [
+          255,
+          65.17,
+          174.34
+        ],
+        "gpu": [
+          255,
+          65.51,
+          255
+        ],
+        "mae": [
+          0,
+          0.39,
+          80.66
+        ]
+      }
+    },
+    "edge": {
+      "albedo": {
+        "pixels": 1,
+        "gl": [
+          132,
+          116,
+          87
+        ],
+        "gpu": [
+          118,
+          112,
+          75
+        ],
+        "mae": [
+          14,
+          4,
+          12
+        ]
+      },
+      "normal": {
+        "pixels": 2,
+        "gl": [
+          99.5,
+          214.5,
+          116.5
+        ],
+        "gpu": [
+          94.5,
+          212,
+          84
+        ],
+        "mae": [
+          13,
+          39.5,
+          37.5
+        ]
+      },
+      "reflected": {
+        "pixels": 4,
+        "gl": [
+          72.5,
+          92.75,
+          100
+        ],
+        "gpu": [
+          18.5,
+          23,
+          8
+        ],
+        "mae": [
+          54,
+          69.75,
+          92
+        ]
+      },
+      "visibilityRoughnessWeight": {
+        "pixels": 2,
+        "gl": [
+          211.5,
+          76,
+          8.5
+        ],
+        "gpu": [
+          233.5,
+          69,
+          227.5
+        ],
+        "mae": [
+          22,
+          7,
+          219
+        ]
+      }
+    }
+  },
+  "rows": {
+    "day": {
+      "metrics": {
+        "whole": {
+          "pixels": 425984,
+          "before": {
+            "maeRGB8": 4.2881,
+            "maeLinearY": 0.01215
+          },
+          "after": {
+            "maeRGB8": 4.0358,
+            "maeLinearY": 0.01174
+          }
+        },
+        "patch": {
+          "pixels": 1450,
+          "before": {
+            "maeRGB8": 23.1598,
+            "maeLinearY": 0.053945
+          },
+          "after": {
+            "maeRGB8": 12.1676,
+            "maeLinearY": 0.035677
+          }
+        },
+        "terrain": {
+          "pixels": 39,
+          "before": {
+            "maeRGB8": 1.3333,
+            "maeLinearY": 0.001796
+          },
+          "after": {
+            "maeRGB8": 1.3761,
+            "maeLinearY": 0.001349
+          }
+        },
+        "edge": {
+          "pixels": 9,
+          "before": {
+            "maeRGB8": 20.4444,
+            "maeLinearY": 0.022586
+          },
+          "after": {
+            "maeRGB8": 22.4815,
+            "maeLinearY": 0.023668
+          }
+        },
+        "mixed": {
+          "pixels": 624,
+          "before": {
+            "maeRGB8": 24.5497,
+            "maeLinearY": 0.056675
+          },
+          "after": {
+            "maeRGB8": 15.1042,
+            "maeLinearY": 0.042166
+          }
+        },
+        "interior": {
+          "pixels": 778,
+          "before": {
+            "maeRGB8": 23.1705,
+            "maeLinearY": 0.054732
+          },
+          "after": {
+            "maeRGB8": 10.2339,
+            "maeLinearY": 0.032332
+          }
+        }
+      },
+      "saveSHA256": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+      "camera": [
+        76,
+        25.319999933242798,
+        37
+      ],
+      "target": [
+        60,
+        6.319999933242798,
+        0
+      ],
+      "clock": 100,
+      "elapsed": 533.5000000000095,
+      "draws": [
+        [
+          {
+            "seq": 214,
+            "cam": 48,
+            "clock": 533.5000000000095
+          },
+          {
+            "seq": 219,
+            "cam": 50,
+            "clock": 533.5000000000095
+          }
+        ],
+        [
+          {
+            "seq": 210,
+            "cam": 48,
+            "clock": 533.5000000000095
+          },
+          {
+            "seq": 216,
+            "cam": 50,
+            "clock": 533.5000000000095
+          }
+        ]
+      ],
+      "rawRGBSha256": [
+        "43ea9e756799015630db2d59542f7fd02b48a65c564e083f3dd2941ca5a08c74",
+        "bc5b1c7d29825457f6889d7664c7e18ed679a36183ddda422b9c83c5711d3a98",
+        "c5f2833c01a424f4396e72e808b5634240f986007abc092b896ad5f7aad434fe"
+      ]
+    },
+    "dusk": {
+      "metrics": {
+        "whole": {
+          "pixels": 425984,
+          "before": {
+            "maeRGB8": 3.5134,
+            "maeLinearY": 0.007959
+          },
+          "after": {
+            "maeRGB8": 3.3617,
+            "maeLinearY": 0.007728
+          }
+        },
+        "patch": {
+          "pixels": 1450,
+          "before": {
+            "maeRGB8": 21.1106,
+            "maeLinearY": 0.040057
+          },
+          "after": {
+            "maeRGB8": 13.5814,
+            "maeLinearY": 0.029347
+          }
+        },
+        "terrain": {
+          "pixels": 39,
+          "before": {
+            "maeRGB8": 1.0598,
+            "maeLinearY": 0.000832
+          },
+          "after": {
+            "maeRGB8": 1.2564,
+            "maeLinearY": 0.000666
+          }
+        },
+        "edge": {
+          "pixels": 9,
+          "before": {
+            "maeRGB8": 18.2593,
+            "maeLinearY": 0.013056
+          },
+          "after": {
+            "maeRGB8": 21.963,
+            "maeLinearY": 0.016491
+          }
+        },
+        "mixed": {
+          "pixels": 624,
+          "before": {
+            "maeRGB8": 21.1747,
+            "maeLinearY": 0.039274
+          },
+          "after": {
+            "maeRGB8": 15.1213,
+            "maeLinearY": 0.030629
+          }
+        },
+        "interior": {
+          "pixels": 778,
+          "before": {
+            "maeRGB8": 22.0973,
+            "maeLinearY": 0.042965
+          },
+          "after": {
+            "maeRGB8": 12.8672,
+            "maeLinearY": 0.029906
+          }
+        }
+      },
+      "saveSHA256": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+      "camera": [
+        76,
+        25.319999933242798,
+        37
+      ],
+      "target": [
+        60,
+        6.319999933242798,
+        0
+      ],
+      "clock": 300.3,
+      "elapsed": 533.5000000000095,
+      "draws": [
+        [
+          {
+            "seq": 210,
+            "cam": 48,
+            "clock": 533.5000000000095
+          },
+          {
+            "seq": 215,
+            "cam": 50,
+            "clock": 533.5000000000095
+          }
+        ],
+        [
+          {
+            "seq": 214,
+            "cam": 49,
+            "clock": 533.5000000000095
+          },
+          {
+            "seq": 219,
+            "cam": 51,
+            "clock": 533.5000000000095
+          }
+        ]
+      ],
+      "rawRGBSha256": [
+        "8feebeb40d991f85b31f6bf99a32654211d86555baf5377fb059a68e07bcf16a",
+        "145115b56fb2465dd53e69c52062ea20dfb1d480d1bb4fea71ea65776f4057db",
+        "18ebd19ea8a31ae72af18f72010a96c8e1ab65472572eef4644ba19dd8386af9"
+      ]
+    },
+    "night": {
+      "metrics": {
+        "whole": {
+          "pixels": 425984,
+          "before": {
+            "maeRGB8": 2.671,
+            "maeLinearY": 0.004135
+          },
+          "after": {
+            "maeRGB8": 2.6212,
+            "maeLinearY": 0.004075
+          }
+        },
+        "patch": {
+          "pixels": 1450,
+          "before": {
+            "maeRGB8": 18.9743,
+            "maeLinearY": 0.024392
+          },
+          "after": {
+            "maeRGB8": 15.6811,
+            "maeLinearY": 0.021272
+          }
+        },
+        "terrain": {
+          "pixels": 39,
+          "before": {
+            "maeRGB8": 0.9573,
+            "maeLinearY": 0.000243
+          },
+          "after": {
+            "maeRGB8": 1.0342,
+            "maeLinearY": 0.00026
+          }
+        },
+        "edge": {
+          "pixels": 9,
+          "before": {
+            "maeRGB8": 16.3333,
+            "maeLinearY": 0.006705
+          },
+          "after": {
+            "maeRGB8": 18.4815,
+            "maeLinearY": 0.009086
+          }
+        },
+        "mixed": {
+          "pixels": 624,
+          "before": {
+            "maeRGB8": 17.2853,
+            "maeLinearY": 0.021232
+          },
+          "after": {
+            "maeRGB8": 14.8397,
+            "maeLinearY": 0.018799
+          }
+        },
+        "interior": {
+          "pixels": 778,
+          "before": {
+            "maeRGB8": 21.2626,
+            "maeLinearY": 0.028341
+          },
+          "after": {
+            "maeRGB8": 17.0578,
+            "maeLinearY": 0.024449
+          }
+        }
+      },
+      "saveSHA256": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+      "camera": [
+        76,
+        25.319999933242798,
+        37
+      ],
+      "target": [
+        60,
+        6.319999933242798,
+        0
+      ],
+      "clock": 400,
+      "elapsed": 533.5000000000095,
+      "draws": [
+        [
+          {
+            "seq": 211,
+            "cam": 47,
+            "clock": 533.5000000000095
+          },
+          {
+            "seq": 217,
+            "cam": 49,
+            "clock": 533.5000000000095
+          }
+        ],
+        [
+          {
+            "seq": 216,
+            "cam": 48,
+            "clock": 533.5000000000095
+          },
+          {
+            "seq": 221,
+            "cam": 50,
+            "clock": 533.5000000000095
+          }
+        ]
+      ],
+      "rawRGBSha256": [
+        "9295387647b4e1c199a4df7555fc438b28e3f9f9603ca408f06008f00d5e930d",
+        "a4455a674544072dfc927d051911cd461046c746cbb32e9d073efbb5108a1eb7",
+        "e6b800d9e32b7a31d9bb3450086033c95a3f98bd335445ff1ff27289f735e9ad"
+      ]
+    }
+  }
+}

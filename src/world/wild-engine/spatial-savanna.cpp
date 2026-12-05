@@ -4,15 +4,28 @@
 #include <cstdint>
 #include <cstring>
 #include <limits>
+#include <map>
+#include <memory>
 #include <optional>
+#include <set>
 #include <string>
+#include <tuple>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include <vector>
+#include "spatial-static-mutations.h"
+#include "spatial-residency-mutations.h"
+#include "spatial-prop-mutations.h"
+#include "spatial-terrain-mutations.h"
+#include "spatial-gate-intents.h"
+#ifdef __EMSCRIPTEN__
+#include <emscripten/emscripten.h>
+#else
+#define EMSCRIPTEN_KEEPALIVE
+#endif
 #ifdef __EMSCRIPTEN_PTHREADS__
 #include <atomic>
-#include <memory>
 #include <pthread.h>
 #include <emscripten/threading.h>
 #include <emscripten/emscripten.h>
@@ -22,9 +35,9 @@
 #endif
 #ifdef WILD_SPATIAL_PROFILE
 #include <emscripten/emscripten.h>
-namespace { WILD_SAMPLING_LOCAL double spatialProfileTimes[14]{}; }
-extern "C" EMSCRIPTEN_KEEPALIVE void spatial_profile_reset(){std::fill_n(spatialProfileTimes,14,0.0);}
-extern "C" EMSCRIPTEN_KEEPALIVE double spatial_profile_ms(int index){return index>=0&&index<14?spatialProfileTimes[index]:-1;}
+namespace { WILD_SAMPLING_LOCAL double spatialProfileTimes[19]{}; }
+extern "C" EMSCRIPTEN_KEEPALIVE void spatial_profile_reset(){std::fill_n(spatialProfileTimes,19,0.0);}
+extern "C" EMSCRIPTEN_KEEPALIVE double spatial_profile_ms(int index){return index>=0&&index<19?spatialProfileTimes[index]:-1;}
 #define SPATIAL_TICK(name) const double name=emscripten_get_now()
 #define SPATIAL_TOCK(index,name) spatialProfileTimes[index]+=emscripten_get_now()-name
 #else
@@ -38,11 +51,16 @@ extern "C" EMSCRIPTEN_KEEPALIVE double spatial_profile_ms(int index){return inde
 extern "C" {
 int lazy_init(int size);
 int lazy_select_context(int profile);
+int lazy_selected_context();
+uint32_t lazy_route_revision();
 uint8_t* lazy_pass_ptr();
 uint8_t* lazy_steps_ptr();
 uint8_t* lazy_inbound_ptr();
 int lazy_stage_sector(int sx,int sz);
 int lazy_commit_sector(int sx,int sz);
+#ifdef WILD_PROFILE_TWO_PASS_COMPAT_REVISION
+void lazy_profile_compat_revisions(uint32_t count);
+#endif
 int lazy_remove_sector(int sx,int sz);
 int lazy_route(int fromX,int fromZ,int toX,int toZ);
 int lazy_component(int worldX,int worldZ);
@@ -75,12 +93,12 @@ struct PropKeyHash {size_t operator()(const PropKey& key)const{
 struct Pond {double x,z,radius,level;};
 struct ChunkSpatialSample {std::vector<double> lattice;std::vector<Pond> ponds;};
 struct WaterPoint {double x,z;};
-struct Barrier {int id;float x,z,halfX,halfZ,yaw,c,s;uint8_t passMask;};
+struct Barrier {int id;float x,z,halfX,halfZ,yaw,c,s;uint8_t passMask;std::array<int,3> fixedGate{};};
 struct BarrierStateRecord {int32_t id;float x,z,halfX,halfZ,yaw;int32_t passMask;};
 static_assert(sizeof(BarrierStateRecord)==28);
 constexpr int maxPolygonVertices=64;
-struct PolygonObstacle {int id;uint8_t passMask;float minX,minZ,maxX,maxZ;std::vector<float> xy;};
-struct PolygonStateRecord {int32_t id,count,passMask,reserved;float xy[maxPolygonVertices*2];};
+struct PolygonObstacle {int id;uint8_t passMask;float minX,minZ,maxX,maxZ;std::vector<float> xy;int workCenter=0;};
+struct PolygonStateRecord {int32_t id,count,passMask,workCenter;float xy[maxPolygonVertices*2];};
 static_assert(sizeof(PolygonStateRecord)==528);
 struct SettlementStateRecord {float x,z,hx,hz;};
 static_assert(sizeof(SettlementStateRecord)==16);
@@ -132,9 +150,9 @@ std::unordered_map<uint64_t,std::vector<Prop>>& residentVisibleProps(){
   return *residentVisiblePropRegistry;
 }
 WILD_SAMPLING_LOCAL std::unordered_set<PropKey,PropKeyHash>* removedPropRegistry=nullptr;
-// Geometry retained only for a prop that was resident when suppressed. This
-// lets a preview restore that exact local footprint without rebuilding every
-// loaded sector. Settlement regeneration clears these witnesses.
+// Local refresh witnesses, not execution certificates. Protected restoration
+// regenerates canonical candidates before committing. Settlement changes clear
+// these witnesses because the recipe/habitat may no longer produce that prop.
 std::unordered_map<PropKey,Prop,PropKeyHash>* removedPropGeometryRegistry=nullptr;
 std::unordered_map<PropKey,Prop,PropKeyHash>& removedPropGeometry(){
   if(!removedPropGeometryRegistry)
@@ -187,6 +205,23 @@ float maxBuiltRadius(){
 int activeProfile=0;
 WILD_SAMPLING_LOCAL std::unordered_map<uint64_t,ChunkRaster>* chunkRasters=nullptr;
 std::vector<std::pair<int,int>> loadedChunks;
+// Per-commit resource projection. Preview work never installs this recorder;
+// the same canonical refresh functions identify the actually rebuilt chunks.
+struct WorldResourcePreview;
+struct WorldResourcePublication {
+  std::shared_ptr<WorldResourcePreview> prepared;
+  bool valid=false;
+  std::array<double,9> header{};
+  std::array<double,5> stopBinding{},barrierBinding{};
+  std::array<double,8> stopSource{}; // version,session,actor,slot,generation,assignment[,crate,raid]
+  std::vector<int32_t> changes;
+};
+WILD_SAMPLING_LOCAL WorldResourcePublication* worldResourcePublication=nullptr;
+WILD_SAMPLING_LOCAL std::map<std::pair<int,int>,int>* worldResourceCapture=nullptr;
+void recordWorldResourceChunk(int cx,int cz){
+  if(worldResourceCapture&&std::find(loadedChunks.begin(),loadedChunks.end(),std::pair<int,int>{cx,cz})!=loadedChunks.end())
+    worldResourceCapture->insert_or_assign({cx,cz},1);
+}
 std::vector<float> barrierBatch;
 std::vector<int> barrierBatchIds;
 std::vector<int> barrierRemovalIds;
@@ -275,14 +310,22 @@ double noise(double x,double z,uint32_t salt){
   const double c=unit(cellHash(ix,iz+1,salt)),d=unit(cellHash(ix+1,iz+1,salt));
   return (a+(b-a)*u)*(1-v)+(c+(d-c)*u)*v;
 }
+constexpr double inlandRiverFrequency=.035,inlandRiverAmplitude=17;
 double riverX(double z){
   const double phase=unit(cellHash(9,7,63))*2*pi;
   return worldBiome==5?-20+std::sin(z*.012+phase)*22+
     std::sin(z*.027+phase*.71)*8:
-    -20+std::sin(z*.035+phase)*17;
+    -20+std::sin(z*inlandRiverFrequency+phase)*inlandRiverAmplitude;
 }
 double canyonWaterHalf(double z){return 5.8+noise(z*.009,14,5901)*1.8;}
 double mainRiverLevel(){return worldBiome==5?3.28:3.6;}
+constexpr double wetlandLevel=3.34;
+constexpr double canyonWaterGroundLimit=3.275;
+double workerTravelFloor(){
+  if(worldBiome==4)return wetlandLevel;
+  if(worldBiome==5)return mainRiverLevel();
+  return -std::numeric_limits<double>::infinity();
+}
 double mainRiverReach(double z){return worldBiome==5?canyonWaterHalf(z)+.6:6.1;}
 double settlementBlend(const Settlement& site,double x,double z);
 double estuaryMask(double x,double z){
@@ -475,9 +518,9 @@ double surface(double x,double z){
 }
 double fluidLevelFor(double x,double z,const std::vector<Pond>& localPonds){
   if(worldBiome==1)return 0;
-  if(worldBiome==4)return wetlandMask(x,z)>.61?3.34:0;
+  if(worldBiome==4)return wetlandMask(x,z)>.61?wetlandLevel:0;
   if(worldBiome==5)return std::abs(x-riverX(z))<mainRiverReach(z)&&
-    surface(x,z)<3.275?3.28:0;
+    surface(x,z)<canyonWaterGroundLimit?3.28:0;
   if(std::abs(x-riverX(z))<6.1&&surface(x,z)<3.58)return 3.6;
   for(const Pond& p:localPonds)if(std::hypot(x-p.x,z-p.z)<p.radius*.82&&surface(x,z)<p.level-.02)return p.level;
   return 0;
@@ -648,7 +691,7 @@ void buildWaterMesh(int cx,int cz){
       for(int i=1;i+1<next;i++){
         const auto& a=output[0].point,& b=output[i].point,& c=output[i+1].point;
         if(wetlandMask((a.x+b.x+c.x)/3,(a.z+b.z+c.z)/3)>.61)
-          waterTriangle(a,b,c,3.34);
+          waterTriangle(a,b,c,wetlandLevel);
       }
     };
     for(int z=0;z<side;z++)for(int x=0;x<side;x++){
@@ -687,14 +730,22 @@ void buildWaterMesh(int cx,int cz){
 bool terrainValid(double x,double z,float radius,bool worker){
   auto travelSurface=[&](double px,double pz){
     const double ground=surface(px,pz);
-    return worldBiome==4?std::max(ground,3.34):
-      worldBiome==5&&worker?std::max(ground,3.28):ground;
+    return worldBiome==4||worker?std::max(ground,workerTravelFloor()):ground;
   };
   for(int i=0;i<5;i++){
     const double px=x+(i==1?radius:i==2?-radius:0),pz=z+(i==3?radius:i==4?-radius:0);
     if(worldBiome!=4&&!(worldBiome==5&&worker)&&fluid(px,pz))return false;
+#ifdef WILD_EXPERIMENT_SLOPE_BOUND
+    const double slopeX=travelSurface(px+.8,pz)-travelSurface(px-.8,pz);
+    const double slopeZ=travelSurface(px,pz+.8)-travelSurface(px,pz-.8);
+    // If both components are at most 0.5, hypot is below 0.8 by a wide
+    // margin. Ambiguous and non-finite values keep the original predicate.
+    if(!(std::abs(slopeX)<=.5&&std::abs(slopeZ)<=.5)&&
+       std::hypot(slopeX,slopeZ)/1.6>.5)return false;
+#else
     if(std::hypot(travelSurface(px+.8,pz)-travelSurface(px-.8,pz),
       travelSurface(px,pz+.8)-travelSurface(px,pz-.8))/1.6>.5)return false;
+#endif
   }
   return true;
 }
@@ -786,8 +837,26 @@ bool barrierClear(double x,double z,const int* ignored=nullptr,int ignoredCount=
 // the swept centre line only between those samples, even though both grid
 // endpoints are clear. Test the exact segment against the same expanded
 // rectangles used by barrierClear, so planning and continuous motion agree.
+bool expandedBoxIntersects(const double a[2],const double b[2],const double half[2]){
+  double entry=0,exit=1;bool possible=true;
+  for(int axis=0;axis<2;axis++){
+    const double delta=b[axis]-a[axis];
+    if(std::abs(delta)<1e-12){
+      if(std::abs(a[axis])>=half[axis]){possible=false;break;}
+      continue;
+    }
+    const double t0=(-half[axis]-a[axis])/delta,t1=(half[axis]-a[axis])/delta;
+    entry=std::max(entry,std::min(t0,t1));exit=std::min(exit,std::max(t0,t1));
+  }
+  if(possible&&entry<=exit){
+    const double t=(entry+exit)*.5;
+    return std::abs(a[0]+(b[0]-a[0])*t)<half[0]&&std::abs(a[1]+(b[1]-a[1])*t)<half[1];
+  }
+  return false;
+}
 bool wallSegmentClear(double x,double z,double nx,double nz,
-  const int* ignored=nullptr,int ignoredCount=0){
+  const int* ignored=nullptr,int ignoredCount=0,double clearanceRadius=-1,
+  bool includePassable=false,bool gateCandidate=false){
   const uint8_t profileBit=workerNow?1:2;
   const auto& index=barrierIndex();
   const int minBx=int(std::floor(std::min(x,nx)/barrierBucketWidth));
@@ -800,28 +869,21 @@ bool wallSegmentClear(double x,double z,double nx,double nz,
     for(const int id:bucket->second){
       if(ignored&&std::find(ignored,ignored+ignoredCount,id)!=ignored+ignoredCount)continue;
       const Barrier& wall=index.byId.at(id);
-      if(wall.passMask&profileBit)continue;
+      if((!includePassable||workerNow&&wall.fixedGate[2]==id)&&(wall.passMask&profileBit))continue;
       const double dx=x-wall.x,dz=z-wall.z,ex=nx-wall.x,ez=nz-wall.z;
       const double a[2]={dx*wall.c-dz*wall.s,dx*wall.s+dz*wall.c};
       const double b[2]={ex*wall.c-ez*wall.s,ex*wall.s+ez*wall.c};
-      const double half[2]={wall.halfX+radiusNow,wall.halfZ+radiusNow};
-      double entry=0,exit=1;
-      bool possible=true;
-      for(int axis=0;axis<2;axis++){
-        const double delta=b[axis]-a[axis];
-        if(std::abs(delta)<1e-12){
-          if(std::abs(a[axis])>=half[axis]){possible=false;break;}
-          continue;
-        }
-        const double t0=(-half[axis]-a[axis])/delta;
-        const double t1=(half[axis]-a[axis])/delta;
-        entry=std::max(entry,std::min(t0,t1));
-        exit=std::min(exit,std::max(t0,t1));
-      }
-      if(possible&&entry<=exit){
-        const double t=(entry+exit)*.5;
-        if(std::abs(a[0]+(b[0]-a[0])*t)<half[0]&&
-           std::abs(a[1]+(b[1]-a[1])*t)<half[1])return false;
+      // Preserve legacy float arithmetic unless the continuous execution sweep
+      // explicitly requests its double-precision safety radius.
+      const double half[2]={clearanceRadius>=0?double(wall.halfX)+clearanceRadius:
+        double(wall.halfX+radiusNow),clearanceRadius>=0?double(wall.halfZ)+clearanceRadius:
+        double(wall.halfZ+radiusNow)};
+      if(expandedBoxIntersects(a,b,half)){
+        // Only an exact owned worker envelope may defer to the native timed
+        // gate proof. Solid frames, foreign IDs and other masks stay blocking.
+        if(gateCandidate&&includePassable&&workerNow&&wall.passMask==1&&
+           spatialIntentGateCandidateOwnsEnvelope(id))continue;
+        return false;
       }
     }
   }
@@ -990,6 +1052,10 @@ double proceduralPropSpacing(int type){
   if(mangroveNetwork&&type==0)return 8.5;
   return worldBiome==1?desertSpacing[type]:worldBiome==5?canyonSpacing[type]:savannaSpacing[type];
 }
+std::pair<double,double> proceduralPropPosition(int type,int gx,int gz,double cell){
+  return {(gx+.14+unit(cellHash(gx,gz,310+type))*.72)*cell,
+    (gz+.14+unit(cellHash(gx,gz,311+type))*.72)*cell};
+}
 void buildSelectedVisual(){
   const int cx=chunkX,cz=chunkZ,x0=cx*side-24,z0=cz*side-24;
   heights.assign(grid*grid,0);colors.assign(grid*grid*3,0);
@@ -1058,8 +1124,8 @@ void prepareSelectedChunk(int cx,int cz,bool visual){
       for(int gx=int(std::floor((double(x0)-halo)/cell));gx<=int(std::floor((double(x0+48)+halo)/cell));gx++){
         const uint32_t h=cellHash(gx,gz,301+type*71);
         if(unit(h)>(worldBiome==1?desertDensity[type]:worldBiome==2?riverDensity[type]:worldBiome==3?volcanoDensity[type]:worldBiome==4?mangroveDensity[type]:worldBiome==5?canyonDensity[type]:savannaDensity[type]))continue;
-        const double x=(gx+.14+unit(cellHash(gx,gz,310+type))*.72)*cell;
-        const double z=(gz+.14+unit(cellHash(gx,gz,311+type))*.72)*cell;
+         const auto position=proceduralPropPosition(type,gx,gz,cell);
+         const double x=position.first,z=position.second;
         if(x<x0-halo||x>=x0+48+halo||z<z0-halo||z>=z0+48+halo)continue;
         const float scale=worldBiome==5&&type==5?
           float(.64+unit(cellHash(gx,gz,312+type))*.23):
@@ -1152,6 +1218,71 @@ PreparedChunkData takePreparedChunkData(){
     std::move(groundMask),std::move(lattice),std::move(ponds),std::move(props),
     std::move(solidProps),std::move(propBuckets),std::move(nearbySettlements),selectedVisualPending};
 }
+// Optional, bounded resources of one non-effective native proposal. These are
+// outputs of the canonical recipe, not another resident world or navigation map.
+struct PreparedSector {
+  int x,z;
+  std::array<uint8_t,sector*sector> pass{},steps{},inbound{};
+};
+struct PreparedNavigationDependencies {
+  std::array<bool,navigationProfiles> ready{},worker{};
+  std::array<float,navigationProfiles> radius{};
+  std::array<uint32_t,navigationProfiles> revision{};
+};
+struct PreparedChunkNavigation : PreparedNavigationDependencies {
+  std::array<std::optional<ChunkRaster>,navigationProfiles> rasters;
+  std::array<std::vector<PreparedSector>,navigationProfiles> sectors;
+};
+struct PreparedPropNavigation : PreparedNavigationDependencies {
+  std::array<std::vector<ChunkRaster>,navigationProfiles> rasters;
+  std::array<std::vector<PreparedSector>,navigationProfiles> sectors;
+};
+struct PreparedTerrainChunk {
+  int cx,cz;
+  std::array<std::optional<ChunkRaster>,navigationProfiles> rasters;
+  std::array<std::vector<PreparedSector>,navigationProfiles> sectors;
+};
+struct PreparedTerrainNavigation : PreparedNavigationDependencies {
+  std::vector<PreparedTerrainChunk> chunks;
+};
+bool preparedNavigationCurrent(const PreparedNavigationDependencies& prepared){
+  struct ContextGuard {int previous=lazy_selected_context();~ContextGuard(){lazy_select_context(previous);}} restore;
+  for(int i=0;i<navigationProfiles;i++){
+    const auto* profile=navProfiles[i];const bool ready=profile&&profile->ready;
+    if(ready!=prepared.ready[i]||ready&&(profile->radius!=prepared.radius[i]||profile->worker!=prepared.worker[i]))return false;
+    if(ready){lazy_select_context(i);if(lazy_route_revision()!=prepared.revision[i])return false;}
+  }
+  return true;
+}
+bool preparedNavigationCurrent(const PreparedChunkNavigation& prepared){
+  if(!preparedNavigationCurrent(static_cast<const PreparedNavigationDependencies&>(prepared)))return false;
+  for(int i=0;i<navigationProfiles;i++)if(prepared.ready[i]&&!prepared.rasters[i])return false;
+  return true;
+}
+struct TerrainProposal;
+struct WorldResourcePreview {
+  enum class Collapse {None,Center,SolidWall};
+  bool gateAddition=false,gateRemoval=false,staticBarrierRemoval=false;
+  Collapse collapse=Collapse::None;
+  int fixedGateCount=0;
+  int workCenter=0;
+  std::array<int,3> gateRemovalIds{};
+  std::vector<float> barrierAdditions;
+  std::array<double,9> header{};
+  bool publishChunks=true;
+  std::optional<PreparedChunkNavigation> addition;
+  std::optional<PreparedPropNavigation> propChange;
+  std::shared_ptr<TerrainProposal> terrainChange;
+  std::map<std::pair<int,int>,PreparedChunkData> chunks;
+  std::set<std::pair<int,int>> removed;
+  std::vector<int32_t> changes;
+};
+WILD_SAMPLING_LOCAL std::shared_ptr<WorldResourcePreview> worldResourcePreview;
+WILD_SAMPLING_LOCAL WorldResourcePreview* worldResourcePreviewCapture=nullptr;
+WorldResourcePreview* worldResourcePreviewApplying=nullptr;
+void captureWorldResourcePreview(PreparedChunkData data){
+  if(worldResourcePreviewCapture)worldResourcePreviewCapture->chunks.insert_or_assign({data.cx,data.cz},std::move(data));
+}
 void selectPreparedChunkData(PreparedChunkData data){
   selectedVisualPending=data.visualPending;
   chunkX=data.cx;chunkZ=data.cz;haloPropCount=data.halo;
@@ -1162,12 +1293,25 @@ void selectPreparedChunkData(PreparedChunkData data){
   props=std::move(data.props);solidProps=std::move(data.solidProps);
   propBuckets=std::move(data.propBuckets);nearbySettlements=std::move(data.nearbySettlements);
 }
+// A visual query must never publish its scratch chunk or replace the currently
+// selected simulation buffers. The old selection is moved back on every exit.
+struct ScopedVisualQueryChunk {
+  PreparedChunkData previous;
+  ScopedVisualQueryChunk():previous(takePreparedChunkData()){}
+  ~ScopedVisualQueryChunk(){selectPreparedChunkData(std::move(previous));}
+  ScopedVisualQueryChunk(const ScopedVisualQueryChunk&)=delete;
+  ScopedVisualQueryChunk& operator=(const ScopedVisualQueryChunk&)=delete;
+};
 void publishSelectedChunk(){
+  recordWorldResourceChunk(chunkX,chunkZ);
   const auto key=chunkKey(chunkX,chunkZ);
   // Settlement changes invalidate relief explicitly; ordinary selection keeps it.
   if(!residentSpatial().count(key))residentSpatial()[key]={lattice,ponds};
   residentSolidProps()[key]=solidProps;
   residentVisibleProps()[key]=props;
+}
+SpatialResidencyRegion residencyRegion(int cx,int cz){
+  const double x=double(cx)*side-24,z=double(cz)*side-24;return {x,z,x+side,z+side};
 }
 void populateChunk(int cx,int cz,bool visual=true){
   prepareSelectedChunk(cx,cz,visual);
@@ -1224,6 +1368,55 @@ void installPreparedRaster(ChunkRaster raster){
   chunkRasters->insert_or_assign(key,std::move(raster));
 }
 void buildActiveRaster(){installPreparedRaster(prepareActiveRaster());}
+// Same prepared sector format and installation for synchronous proposals and
+// the existing pthread preparer. Neither preparation publishes a graph tile.
+std::vector<PreparedSector> prepareChunkAndNeighborSectors(int cx,int cz){
+  std::vector<PreparedSector> sectors;
+  const auto prepare=[&](int x,int z){sectors.push_back({x,z});auto& out=sectors.back();prepareSectorOverlay(x,z,out.pass.data(),out.steps.data(),out.inbound.data());};
+  const int firstX=(cx*side-24)/sector,firstZ=(cz*side-24)/sector;
+  for(int z=0;z<4;z++)for(int x=0;x<4;x++)prepare(firstX+x,firstZ+z);
+  constexpr int dx[4]={1,-1,0,0},dz[4]={0,0,1,-1};
+  for(int d=0;d<4;d++){
+    const int nx=cx+dx[d],nz=cz+dz[d];if(!chunkRasters->count(chunkKey(nx,nz)))continue;
+    const int x0=(nx*side-24)/sector,z0=(nz*side-24)/sector;
+    for(int i=0;i<4;i++)prepare(x0+(d==0?0:d==1?3:i),z0+(d==2?0:d==3?3:i));
+  }
+  return sectors;
+}
+void installPreparedSectors(const std::vector<PreparedSector>& sectors){
+  for(const auto& tile:sectors){
+    std::copy(tile.pass.begin(),tile.pass.end(),lazy_pass_ptr());
+    std::copy(tile.steps.begin(),tile.steps.end(),lazy_steps_ptr());
+    std::copy(tile.inbound.begin(),tile.inbound.end(),lazy_inbound_ptr());lazy_commit_sector(tile.x,tile.z);
+  }
+}
+PreparedChunkNavigation prepareSelectedChunkNavigation(){
+  PreparedChunkNavigation result;
+  const int previous=activeProfile;
+  struct ProfileGuard {int previous;~ProfileGuard(){selectProfile(previous);}} restore{previous};
+  // Canonical addition publishes this relief before rasterization. Supply that
+  // identical view privately, without changing live residence or input revisions.
+  std::unordered_map<uint64_t,ChunkSpatialSample> samples;
+  for(int z=chunkZ-1;z<=chunkZ+1;z++)for(int x=chunkX-1;x<=chunkX+1;x++){
+    const auto found=residentSpatial().find(chunkKey(x,z));if(found!=residentSpatial().end())samples.emplace(found->first,found->second);
+  }
+  samples.insert_or_assign(chunkKey(chunkX,chunkZ),ChunkSpatialSample{lattice,ponds});
+  struct SampleGuard {decltype(residentSpatialRegistry) previous;~SampleGuard(){residentSpatialRegistry=previous;}} sampleGuard{residentSpatialRegistry};residentSpatialRegistry=&samples;
+  saveProfile();
+  for(int i=0;i<navigationProfiles;i++){
+    const auto* profile=navProfiles[i];result.ready[i]=profile&&profile->ready;if(!result.ready[i])continue;
+    result.radius[i]=profile->radius;result.worker[i]=profile->worker;selectProfile(i);result.revision[i]=lazy_route_revision();
+    std::unordered_map<uint64_t,ChunkRaster> neighbors;
+    for(int z=chunkZ-1;z<=chunkZ+1;z++)for(int x=chunkX-1;x<=chunkX+1;x++){
+      const auto found=chunkRasters->find(chunkKey(x,z));if(found!=chunkRasters->end())neighbors.emplace(found->first,found->second);
+    }
+    neighbors.insert_or_assign(chunkKey(chunkX,chunkZ),prepareActiveRaster());
+    struct RasterGuard {decltype(chunkRasters) previous;~RasterGuard(){chunkRasters=previous;}} rasterGuard{chunkRasters};chunkRasters=&neighbors;
+    result.sectors[i]=prepareChunkAndNeighborSectors(chunkX,chunkZ);result.rasters[i]=std::move(neighbors.at(chunkKey(chunkX,chunkZ)));
+  }
+  return result;
+}
+
 #ifdef __EMSCRIPTEN_PTHREADS__
 #include "spatial-preparation-worker.inc"
 #endif
@@ -1251,10 +1444,93 @@ void patchActiveRaster(const Prop& changed){
     }
   }
 }
-void commitActiveSectors(){
-  const int firstX=chunkX*side-24,firstZ=chunkZ*side-24;
+// Detour-style tile preparation: sample the canonical patch on owned raster
+// copies, then install the completed tiles only after the proposal is accepted.
+// Only chunks touched by the patch or its sector borders enter this scratch map.
+void preparePropNavigation(const std::vector<Prop>& changed,bool single){
+  auto& preview=*worldResourcePreviewCapture;
+  PreparedPropNavigation result;ScopedVisualQueryChunk selected;
+  const int previous=activeProfile;
+  struct ProfileGuard {int previous;~ProfileGuard(){selectProfile(previous);}} restore{previous};
+  saveProfile();
+  for(int profile=0;profile<navigationProfiles;profile++){
+    const auto* source=navProfiles[profile];result.ready[profile]=source&&source->ready;
+    if(!result.ready[profile])continue;
+    selectProfile(profile);result.radius[profile]=radiusNow;result.worker[profile]=workerNow;result.revision[profile]=lazy_route_revision();
+    std::vector<std::pair<int,int>> tiles;
+    for(const auto& prop:changed){
+      const double reach=prop.radius+radiusNow+2;
+      forEachRectSector(int(std::floor(prop.x-reach)),int(std::floor(prop.z-reach)),
+        int(std::ceil(prop.x+reach)),int(std::ceil(prop.z+reach)),[&](int x,int z){tiles.emplace_back(x,z);});
+    }
+    if(!single){
+      std::sort(tiles.begin(),tiles.end(),[](const auto& a,const auto& b){return chunkKey(a.first,a.second)<chunkKey(b.first,b.second);});
+      tiles.erase(std::unique(tiles.begin(),tiles.end()),tiles.end());
+    }
+    std::unordered_map<uint64_t,ChunkRaster> scratch;
+    const auto copy=[&](int x,int z){const auto found=chunkRasters->find(chunkKey(x,z));if(found!=chunkRasters->end())scratch.emplace(found->first,found->second);};
+    for(const auto& [point,data]:preview.chunks)copy(point.first,point.second);
+    for(const auto& [x,z]:tiles){const int cx=floorDiv(x*sector+24,side),cz=floorDiv(z*sector+24,side);
+      copy(cx,cz);copy(cx+1,cz);copy(cx-1,cz);copy(cx,cz+1);copy(cx,cz-1);}
+    struct RasterGuard {decltype(chunkRasters) previous;~RasterGuard(){chunkRasters=previous;}} rasterGuard{chunkRasters};chunkRasters=&scratch;
+    for(const auto& [point,data]:preview.chunks){
+      selectPreparedChunkData(data);
+      for(const auto& prop:changed)patchActiveRaster(prop);
+    }
+    for(const auto& [x,z]:tiles){auto& out=result.sectors[profile].emplace_back();out.x=x;out.z=z;
+      prepareSectorOverlay(x,z,out.pass.data(),out.steps.data(),out.inbound.data());}
+    for(const auto& [point,data]:preview.chunks){const auto found=scratch.find(chunkKey(point.first,point.second));
+      if(found!=scratch.end())result.rasters[profile].push_back(std::move(found->second));}
+  }
+  preview.propChange=std::move(result);
+}
+// Sample the same per-chunk/per-profile sequence as the terrain committer.
+// Neighbor border tiles must see earlier rebuilt rasters and later old rasters,
+// exactly as on the canonical path, including intermediate graph revisions.
+PreparedTerrainNavigation prepareTerrainNavigation(const std::map<std::pair<int,int>,PreparedChunkData>& chunks){
+  PreparedTerrainNavigation result;ScopedVisualQueryChunk selected;
+  const int previous=activeProfile;
+  struct ProfileGuard {int previous;~ProfileGuard(){selectProfile(previous);}} restore{previous};
+  std::array<std::unordered_map<uint64_t,ChunkRaster>,navigationProfiles> scratch;
+  saveProfile();
+  for(int profile=0;profile<navigationProfiles;profile++){
+    const auto* source=navProfiles[profile];result.ready[profile]=source&&source->ready;
+    if(!result.ready[profile])continue;
+    selectProfile(profile);result.radius[profile]=radiusNow;result.worker[profile]=workerNow;result.revision[profile]=lazy_route_revision();
+    for(const auto& [point,data]:chunks)for(int z=point.second-1;z<=point.second+1;z++)for(int x=point.first-1;x<=point.first+1;x++){
+      const auto found=chunkRasters->find(chunkKey(x,z));if(found!=chunkRasters->end())scratch[profile].emplace(found->first,found->second);
+    }
+  }
+  for(const auto& [point,data]:chunks){
+    selectPreparedChunkData(data);auto& step=result.chunks.emplace_back();step.cx=point.first;step.cz=point.second;
+    for(int profile=0;profile<navigationProfiles;profile++){
+      selectProfile(profile);if(!navReady)continue;
+      struct RasterGuard {decltype(chunkRasters) previous;~RasterGuard(){chunkRasters=previous;}} rasterGuard{chunkRasters};chunkRasters=&scratch[profile];
+      auto raster=prepareActiveRaster();scratch[profile].insert_or_assign(chunkKey(step.cx,step.cz),raster);step.rasters[profile]=std::move(raster);
+      step.sectors[profile]=prepareChunkAndNeighborSectors(step.cx,step.cz);
+    }
+  }
+  return result;
+}
+bool installPreparedPropChange(const std::vector<std::pair<int,int>>& affected){
+  auto* prepared=worldResourcePreviewApplying;
+  if(!prepared||!prepared->propChange)return false;
+  const int selectedX=chunkX,selectedZ=chunkZ,previous=activeProfile;
+  for(const auto& point:affected){selectPreparedChunkData(prepared->chunks.at(point));publishSelectedChunk();}
+  for(int profile=0;profile<navigationProfiles;profile++){
+    selectProfile(profile);if(!navReady)continue;
+    for(auto& raster:prepared->propChange->rasters[profile])installPreparedRaster(std::move(raster));
+    installPreparedSectors(prepared->propChange->sectors[profile]);
+  }
+  selectProfile(previous);
+  if(!loadedChunks.empty()&&(chunkX!=selectedX||chunkZ!=selectedZ))selectResidentAfterEviction(selectedX,selectedZ);
+  return true;
+}
+void commitChunkSectors(int cx,int cz){
+  const int firstX=cx*side-24,firstZ=cz*side-24;
   for(int sz=0;sz<4;sz++)for(int sx=0;sx<4;sx++)refreshSector(firstX/sector+sx,firstZ/sector+sz);
 }
+void commitActiveSectors(){commitChunkSectors(chunkX,chunkZ);}
 void refreshNeighborBorders(int cx,int cz){
   constexpr int dx[4]={1,-1,0,0},dz[4]={0,0,1,-1};
   for(int direction=0;direction<4;direction++){
@@ -1342,6 +1618,7 @@ void refreshRemovedPropChunks(const Prop* changed){
   }
   // The generated relief and props do not depend on the movement profile.
   // Populate each affected chunk once, then update its per-profile raster.
+  if(installPreparedPropChange(affected))return;
   for(const auto& [cx,cz]:affected){
     populateChunk(cx,cz,false);
     for(int profile=0;profile<navigationProfiles;profile++){
@@ -1367,15 +1644,18 @@ void refreshRemovedPropChunks(const Prop* changed){
   }
   selectProfile(previous);
   if(!loadedChunks.empty()&&(chunkX!=selectedX||chunkZ!=selectedZ))
-    populateChunk(selectedX,selectedZ);
+    selectResidentAfterEviction(selectedX,selectedZ);
 }
-void refreshRemovedPropChunksBatch(const std::vector<Prop>& changed){
+void refreshRemovedPropChunksBatch(const std::vector<Prop>& changed,
+    const std::set<std::pair<int,int>>* knownChunks=nullptr){
   ++terrainInputRevision;
   if(changed.empty())return;
-  if(changed.size()==1){refreshRemovedPropChunks(&changed.front());return;}
+  if(changed.size()==1&&!knownChunks){refreshRemovedPropChunks(&changed.front());return;}
+  if(changed.size()==1)++terrainInputRevision;
   const int selectedX=chunkX,selectedZ=chunkZ,previous=activeProfile;
   std::vector<std::pair<int,int>> affected;
-  for(const auto& [cx,cz]:loadedChunks){
+  if(knownChunks)affected.assign(knownChunks->begin(),knownChunks->end());
+  else for(const auto& [cx,cz]:loadedChunks){
     const int firstX=cx*side-24,firstZ=cz*side-24;
     if(std::none_of(changed.begin(),changed.end(),[&](const Prop& prop){
       return prop.x+prop.radius+maxIndexedRadius>=firstX&&
@@ -1386,7 +1666,8 @@ void refreshRemovedPropChunksBatch(const std::vector<Prop>& changed){
     affected.emplace_back(cx,cz);
   }
   std::sort(affected.begin(),affected.end());
-  // All removals are already committed. Generate each changed chunk once;
+  if(installPreparedPropChange(affected))return;
+  // The live suppression set is already committed. Generate each changed chunk once;
   // only its raster and sector graph vary with the unit profile.
   for(const auto& [cx,cz]:affected){
     populateChunk(cx,cz,false);
@@ -1412,7 +1693,7 @@ void refreshRemovedPropChunksBatch(const std::vector<Prop>& changed){
   }
   selectProfile(previous);
   if(!loadedChunks.empty()&&(chunkX!=selectedX||chunkZ!=selectedZ))
-    populateChunk(selectedX,selectedZ);
+    selectResidentAfterEviction(selectedX,selectedZ);
 }
 void flushBarrierBatch(){
   const float maxRadius=maxBuiltRadius();
@@ -1437,14 +1718,48 @@ void flushBarrierBatch(){
   selectProfile(previous);
   deferredBarrierRefresh.clear();
 }
-int addBarrier(float x,float z,float halfX,float halfZ,int passMask,float yaw=0){
+SpatialStaticMutation barrierMutation(const Barrier& barrier,int affectedMask=3){
+  SpatialStaticMutation shape;
+  shape.x=barrier.x;shape.z=barrier.z;shape.halfX=barrier.halfX;shape.halfZ=barrier.halfZ;
+  shape.c=barrier.c;shape.s=barrier.s;shape.passMask=barrier.passMask;
+  shape.affectedMask=barrier.fixedGate[2]&&barrier.fixedGate[2]==barrier.id?affectedMask&~1:affectedMask;
+  const double ex=std::abs(shape.c)*shape.halfX+std::abs(shape.s)*shape.halfZ,
+    ez=std::abs(shape.s)*shape.halfX+std::abs(shape.c)*shape.halfZ;
+  shape.minX=shape.x-ex;shape.maxX=shape.x+ex;shape.minZ=shape.z-ez;shape.maxZ=shape.z+ez;
+  return shape;
+}
+SpatialStaticMutation polygonMutation(const PolygonObstacle& polygon){
+  SpatialStaticMutation shape;
+  shape.xy=polygon.xy.data();shape.count=int(polygon.xy.size()/2);shape.passMask=polygon.passMask;
+  // Static polygons, such as shields, have no moving gate leaf to certify.
+  shape.affectedMask=3&~polygon.passMask;
+  shape.minX=polygon.minX;shape.maxX=polygon.maxX;shape.minZ=polygon.minZ;shape.maxZ=polygon.maxZ;
+  return shape;
+}
+bool fixedPassageRow(int row,int fixedGateCount){return row<3*fixedGateCount&&row%3==2;}
+bool barrierBatchPreflight(int count,int fixedGateCount=0){
+  if(!spatialIntentStaticProtectionActive())return true;
+  std::vector<SpatialStaticMutation> shapes;shapes.reserve(size_t(count));
+  for(int i=0;i<count;i++){
+    const size_t at=size_t(i)*6;const float yaw=barrierBatch[at+4];
+    const Barrier barrier={0,barrierBatch[at],barrierBatch[at+1],barrierBatch[at+2],barrierBatch[at+3],yaw,
+      float(std::cos(yaw)),float(std::sin(yaw)),uint8_t(barrierBatch[at+5])};
+    shapes.push_back(barrierMutation(barrier,fixedPassageRow(i,fixedGateCount)?2:3));
+  }
+  return spatialIntentStaticPreflight(shapes.data(),count);
+}
+int addBarrier(float x,float z,float halfX,float halfZ,int passMask,float yaw=0,const std::array<int,3>& fixedGate={}){
   if(!std::isfinite(x)||!std::isfinite(z)||!std::isfinite(halfX)||!std::isfinite(halfZ)||
      !std::isfinite(yaw)||halfX<=0||halfZ<=0||halfX>100||halfZ>100||passMask<0||passMask>3||
      nextBarrierId==std::numeric_limits<int>::max())return 0;
-  const Barrier barrier={nextBarrierId++,x,z,halfX,halfZ,yaw,float(std::cos(yaw)),float(std::sin(yaw)),uint8_t(passMask)};
+  const Barrier barrier={nextBarrierId,x,z,halfX,halfZ,yaw,float(std::cos(yaw)),float(std::sin(yaw)),uint8_t(passMask),fixedGate};
+  const auto shape=barrierMutation(barrier);const auto ticket=spatialIntentStaticBefore(&shape,1);
+  if(!ticket.allowed)return 0;
+  nextBarrierId++;
   barrierIndex().byId.emplace(barrier.id,barrier);
   indexBarrier(barrier,true);
   refreshBarrier(barrier);
+  spatialIntentStaticCommitted(ticket);
   return barrier.id;
 }
 // Far-field presentation queries use the same deterministic C++ recipe without
@@ -1528,14 +1843,162 @@ void horizonDesertNormals(HorizonSampler& sampler,int ox,int oz){
 }
 }
 
+namespace {
+#include "spatial-execution-clearance.h"
+#include "spatial-prop-transaction.inc"
+#include "spatial-terrain-transaction.inc"
+}
+
+bool spatialStaticMutationBlocks(const SpatialStaticMutation& shape,double x,double z,
+    double nx,double nz,double radius,int kind,bool physical){
+  const int bit=kind==0?1:2;
+  if(!(shape.affectedMask&bit)||(physical&&(shape.passMask&bit))||
+     (kind==1&&(shape.passMask&2)))return false;
+  const float coordinate=float(std::max({1.0,std::abs(x),std::abs(z),std::abs(nx),std::abs(nz),
+    std::abs(shape.minX),std::abs(shape.minZ),std::abs(shape.maxX),std::abs(shape.maxZ)})+radius+3);
+  if(!std::isfinite(coordinate))return true;
+  const double error=std::max(1e-7,double(std::nextafter(coordinate,std::numeric_limits<float>::infinity())-coordinate)),
+    r=radius+2*error+1e-8;
+  if(shape.circleRadius>=0)
+    return executionPointDistance({shape.x,shape.z},{x,z},{nx,nz})<shape.circleRadius+r;
+  if(!shape.count){
+    const double dx=x-shape.x,dz=z-shape.z,ex=nx-shape.x,ez=nz-shape.z,
+      a[2]={dx*shape.c-dz*shape.s,dx*shape.s+dz*shape.c},
+      b[2]={ex*shape.c-ez*shape.s,ex*shape.s+ez*shape.c},half[2]={shape.halfX+r,shape.halfZ+r};
+    return expandedBoxIntersects(a,b,half);
+  }
+  const ExecutionPoint a{x,z},b{nx,nz};
+  if(executionInsideVertices(a,shape.xy,size_t(shape.count))||
+     executionInsideVertices(b,shape.xy,size_t(shape.count)))return true;
+  for(int i=0,j=shape.count-1;i<shape.count;j=i++)
+    if(executionEdgeDistance(a,b,{shape.xy[i*2],shape.xy[i*2+1]},
+        {shape.xy[j*2],shape.xy[j*2+1]})<r)return true;
+  return false;
+}
+bool spatialExecutionResidencyPinRange(double x,double z,double radius,std::array<int64_t,4>& out){
+  // Cover a neighboring chunk's far edge too, so pin-frontier notifications
+  // cannot precede the rounded eviction predicate and strand a deferred retry.
+  const float coordinate=float(std::max({1.0,std::abs(x),std::abs(z)})+radius+
+    spatialResidencyDependencyPadding+2*side+3);
+  if(!std::isfinite(coordinate))return false;
+  const double error=std::max(1e-7,double(std::nextafter(coordinate,std::numeric_limits<float>::infinity())-coordinate)),
+    r=radius+spatialResidencyDependencyPadding+2*error+1e-8,
+    values[4]={std::floor((x-r+24)/side),std::floor((z-r+24)/side),
+      std::floor((x+r+24)/side),std::floor((z+r+24)/side)};
+  for(int i=0;i<4;i++){
+    if(!std::isfinite(values[i])||values[i]<-9223372036854775808.0||values[i]>=9223372036854775808.0)return false;
+    out[size_t(i)]=int64_t(values[i]);
+  }
+  return true;
+}
+double spatialNativePolygonDistance(const double* xy,int count,double x,double z,double nx,double nz){
+  const ExecutionPoint a{x,z},b{nx,nz};
+  if(executionInsideVertices(a,xy,size_t(count))||executionInsideVertices(b,xy,size_t(count)))return 0;
+  double best=std::numeric_limits<double>::infinity();
+  for(int i=0,j=count-1;i<count;j=i++)best=std::min(best,
+    executionEdgeDistance(a,b,{xy[i*2],xy[i*2+1]},{xy[j*2],xy[j*2+1]}));
+  return best;
+}
+void spatialGateSupportChanged(){++overlayRevision;}
+
+bool spatialShieldFootprintMatches(const float* xy,int count,double x,double z,double radius){
+  const int sides=64;
+  if(!xy||count!=sides||!std::isfinite(x)||!std::isfinite(z)||!std::isfinite(radius)||radius<=0)return false;
+  const double halfSector=std::acos(-1.)/sides;
+  const double outer=radius/std::cos(halfSector);
+  for(int i=0;i<sides;i++){
+    const double angle=i*2*halfSector;
+    if(xy[i*2]!=float(x+std::cos(angle)*outer)||
+       xy[i*2+1]!=float(z+std::sin(angle)*outer))return false;
+  }
+  return true;
+}
+bool spatialShieldFootprintCurrent(int id,double x,double z,double radius){
+  const auto& polygons=polygonIndex().byId;
+  const auto at=polygons.find(id);
+  return at!=polygons.end()&&at->second.passMask==1&&
+    spatialShieldFootprintMatches(at->second.xy.data(),int(at->second.xy.size()/2),x,z,radius);
+}
+bool spatialShieldPolygonAbsent(int id){return id>0&&!polygonIndex().byId.count(id);}
+bool spatialGatePlanningClear(double x,double z,double nx,double nz){
+ return !workerNow||spatialIntentGatePlanningClear(x,z,nx,nz,radiusNow);
+}
+extern "C" int spatialWorkerFlightSegmentClear(double x,double z,double nx,double nz,double radius){
+  if(!workerNow)return -2;
+  // Savanna gate mechanisms have a distinct sweep. A flight cannot borrow
+  // a Desert gate permit. Ordinary registered gates retain their Desert path.
+  return executionSegmentClear(x,z,nx,nz,radius,worldBiome==1,false,true);
+}
+int spatialGateCandidateSegmentClear(double x,double z,double nx,double nz,double radius){
+  const bool inlandWorker=workerNow&&(worldBiome==0||worldBiome==2||worldBiome==3);
+  const bool wadingWorker=workerNow&&std::isfinite(workerTravelFloor());
+  return executionSegmentClear(x,z,nx,nz,radius,true,false,inlandWorker,wadingWorker);
+}
+#include "spatial-gate-world.inc"
+#include "spatial-gate-route-ranges.inc"
+static int gateTerrainRange(double minX,double minZ,double maxX,double maxZ,double* out){
+  if(!std::isfinite(minX)||!std::isfinite(minZ)||!std::isfinite(maxX)||!std::isfinite(maxZ)||
+     minX>maxX||minZ>maxZ||maxX-minX>64||maxZ-minZ>64||
+     std::max({std::abs(minX),std::abs(minZ),std::abs(maxX),std::abs(maxZ)})>=1000000)return -2;
+  out[0]=std::numeric_limits<double>::infinity();out[1]=-out[0];
+  // The resident surface is affine on its triangles; enclosing lattice
+  // vertices bound every height in this box, not a few sampled locations.
+  for(int z=int(std::floor(minZ));z<=int(std::ceil(maxZ));z++)for(int x=int(std::floor(minX));x<=int(std::ceil(maxX));x++){
+    double height;if(!executionLattice(x,z,height))return -1;out[0]=std::min(out[0],height);out[1]=std::max(out[1],height);
+  }
+  return 1;
+}
+int spatialGateMountSupport(double x,double z,double minX,double minZ,double maxX,double maxZ,double* out){
+  // Invalid query bounds are distinct from terrain that cannot mount this gate.
+  double range[2];const int status=gateTerrainRange(minX,minZ,maxX,maxZ,range);if(status!=1)return status;
+  double height;if(!executionSurface(float(x),float(z),height))return -1;
+  // Current supported mounting class is a flat native datum, matching the
+  // existing centre-ground + .025 root without transporting it vertically.
+  if(range[1]-range[0]>1e-6)return 0;
+  out[0]=double(float(height))+.025;out[1]=range[0];out[2]=range[1];return 1;
+}
+int spatialGateWorkerHeightRange(double minX,double minZ,double maxX,double maxZ,double* out){
+  const int status=gateTerrainRange(minX,minZ,maxX,maxZ,out);
+  if(status!=1)return status;
+  const double floor=workerTravelFloor();
+  out[0]=std::max(out[0],floor);out[1]=std::max(out[1],floor);
+  return 1;
+}
+
 // Main-thread-only staging buffer; workers never access eviction requests.
 static std::vector<int32_t> chunkRemovalInput;
 static std::vector<float> surfaceGridOutput;
 static std::vector<double> surfaceGridCorners;
 static std::vector<uint8_t> surfaceGridValid;
+static std::vector<Prop> farVisualProps;
+static uint64_t farVisualRevision=0;
+void spatialRecordMotionResourceBoundary(double session,double ticket,double time,int kind){
+  if(!worldResourcePublication)worldResourcePublication=new WorldResourcePublication();
+  auto& publication=*worldResourcePublication;publication.changes.clear();publication.prepared.reset();
+  publication.header={1,session,ticket,time,double(kind),0,double(terrainInputRevision),double(overlayRevision),double(residencyRevision)};
+  publication.stopBinding.fill(0);publication.barrierBinding.fill(0);publication.stopSource.fill(0);publication.valid=true;
+}
 extern "C" {
+EMSCRIPTEN_KEEPALIVE int spatial_execution_segment_clear(double x,double z,double nx,double nz,double radius){
+  return executionSegmentClear(x,z,nx,nz,radius);
+}
+EMSCRIPTEN_KEEPALIVE int spatial_worker_wading_segment_clear(double x,double z,double nx,double nz,double radius){
+  return executionSegmentClear(x,z,nx,nz,radius,false,false,false,true);
+}
+int spatial_animal_attack_segment_clear(double x,double z,double nx,double nz,double radius){
+  return executionSegmentClear(x,z,nx,nz,radius,false,true);
+}
+int spatial_execution_profile_kind(){return workerNow?0:1;}
+// Fixed-world execution lease. Authoritative mutation counters, not per-route
+// collision checks or another geometry cache.
+uint64_t spatial_execution_revision(int kind){
+  return kind==0?terrainInputRevision:kind==1?residencyRevision:overlayRevision;
+}
+EMSCRIPTEN_KEEPALIVE double spatial_execution_clearance_checks(){return double(executionClearanceChecks);}
+EMSCRIPTEN_KEEPALIVE double spatial_execution_slope_samples(){return double(executionSlopeSamples);}
 int spatial_generate_biome(uint32_t seed,int biome,int cx,int cz){
   if(biome<0||biome>8)return -1;
+  if(spatialIntentTerrainProtected())return -1; // A new world requires authority retirement first.
   ++terrainInputRevision;++residencyRevision;
   worldSeed=seed;canyonOpenRight=biome==6;mangroveChannels=biome==7;mangroveNetwork=biome==8;worldBiome=(mangroveChannels||mangroveNetwork)?4:canyonOpenRight?5:biome;barrierIndex().byId.clear();barrierIndex().buckets.clear();
   polygonIndex().byId.clear();polygonIndex().buckets.clear();polygonInput.clear();polygonState.clear();nextPolygonId=1;
@@ -1552,6 +2015,8 @@ int spatial_generate_biome(uint32_t seed,int biome,int cx,int cz){
   activeProfile=0;radiusNow=.3f;workerNow=false;navReady=false;
   chunkRasters=&navProfile(0).rasters;lazy_select_context(0);
   loadedChunks.clear();nextBarrierId=1;
+  worldResourcePreview.reset();
+  if(worldResourcePublication){worldResourcePublication->valid=false;worldResourcePublication->changes.clear();worldResourcePublication->prepared.reset();}
   residentSpatial().clear();
   residentSolidProps().clear();
   residentVisibleProps().clear();
@@ -1563,18 +2028,30 @@ int spatial_add_chunk(int cx,int cz){
   if(!chunkRasters)return -1;
   if(chunkRasters->count(chunkKey(cx,cz)))return 0;
   for(const auto& [x,z]:loadedChunks)if(x==cx&&z==cz)return 0;
+  const auto region=residencyRegion(cx,cz);const auto ticket=spatialIntentResidencyBefore(&region,1,false);
+  if(!ticket.allowed)return -1;
+  if(ticket.preview){
+    if(worldResourcePreviewCapture){ScopedVisualQueryChunk scratch;prepareSelectedChunk(cx,cz,true);worldResourcePreviewCapture->addition=prepareSelectedChunkNavigation();captureWorldResourcePreview(takePreparedChunkData());}
+    return 1;
+  }
   SPATIAL_TICK(totalStarted);
-  populateChunk(cx,cz);loadedChunks.emplace_back(cx,cz);++residencyRevision;
+  auto* prepared=worldResourcePreviewApplying&&worldResourcePreviewApplying->addition?worldResourcePreviewApplying:nullptr;
+  if(prepared){selectPreparedChunkData(prepared->chunks.at({cx,cz}));publishSelectedChunk();}else populateChunk(cx,cz);
+  loadedChunks.emplace_back(cx,cz);++residencyRevision;
   const int previous=activeProfile;
   for(int profile=0;profile<navigationProfiles;profile++){
     selectProfile(profile);
     if(!navReady)continue;
-    // Both radii rasterize the same freshly generated terrain and props.
-    SPATIAL_TICK(rasterStarted);buildActiveRaster();SPATIAL_TOCK(1,rasterStarted);
-    SPATIAL_TICK(commitStarted);commitActiveSectors();SPATIAL_TOCK(2,commitStarted);
-    SPATIAL_TICK(borderStarted);refreshNeighborBorders(cx,cz);SPATIAL_TOCK(3,borderStarted);
+    if(prepared){installPreparedRaster(std::move(*prepared->addition->rasters[profile]));installPreparedSectors(prepared->addition->sectors[profile]);}
+    else{
+      // Both radii rasterize the same freshly generated terrain and props.
+      SPATIAL_TICK(rasterStarted);buildActiveRaster();SPATIAL_TOCK(1,rasterStarted);
+      SPATIAL_TICK(commitStarted);commitActiveSectors();SPATIAL_TOCK(2,commitStarted);
+      SPATIAL_TICK(borderStarted);refreshNeighborBorders(cx,cz);SPATIAL_TOCK(3,borderStarted);
+    }
   }
   selectProfile(previous);
+  spatialIntentResidencyCommitted(ticket,1);
   SPATIAL_TOCK(4,totalStarted);
   return int(props.size())+1;
 }
@@ -1583,9 +2060,12 @@ int spatial_select_chunk(int cx,int cz){
   populateChunk(cx,cz);
   return int(props.size())+1;
 }
-int spatial_remove_chunk(int cx,int cz){
+int removeChunkNative(int cx,int cz,bool releaseOnly){
   const auto it=std::find(loadedChunks.begin(),loadedChunks.end(),std::pair<int,int>{cx,cz});
   if(it==loadedChunks.end())return 0;
+  const auto region=residencyRegion(cx,cz);const auto ticket=spatialIntentResidencyBefore(&region,1,true,releaseOnly);
+  if(!ticket.allowed)return -2;
+  if(ticket.preview)return 1;
   loadedChunks.erase(it);++residencyRevision;
   residentSpatial().erase(chunkKey(cx,cz));
   residentSolidProps().erase(chunkKey(cx,cz));
@@ -1604,26 +2084,40 @@ int spatial_remove_chunk(int cx,int cz){
     if(!loadedChunks.empty())populateChunk(loadedChunks.back().first,loadedChunks.back().second);
     else {selectedVisualPending=false;props.clear();solidProps.clear();ponds.clear();heights.clear();colors.clear();water.clear();groundMask.clear();waterLevels.clear();waterTriangles.clear();}
   }
-  return 1;
+  spatialIntentResidencyCommitted(ticket,1);return 1;
 }
+int spatial_remove_chunk(int cx,int cz){return removeChunkNative(cx,cz,false);}
+EMSCRIPTEN_KEEPALIVE int spatial_release_chunk(int cx,int cz){return removeChunkNative(cx,cz,true);}
 int32_t* spatial_remove_chunks_ptr(int count){
   if(count<0||count>4096)return nullptr;
   chunkRemovalInput.resize(size_t(count)*2);
   return chunkRemovalInput.data();
 }
-int spatial_remove_chunks(int count){
+int removeChunksNative(int count,bool releaseOnly){
   if(count<0||count>4096||size_t(count)*2!=chunkRemovalInput.size())return -1;
   std::vector<std::pair<int,int>> removed;
+  std::unordered_set<uint64_t> seen;
   for(int i=0;i<count;i++){
     const int cx=chunkRemovalInput[i*2],cz=chunkRemovalInput[i*2+1];
     const auto it=std::find(loadedChunks.begin(),loadedChunks.end(),std::pair<int,int>{cx,cz});
-    if(it==loadedChunks.end())continue;
-    removed.emplace_back(cx,cz);loadedChunks.erase(it);
+    if(it==loadedChunks.end()||!seen.insert(chunkKey(cx,cz)).second)continue;
+    removed.emplace_back(cx,cz);
+  }
+  if(removed.empty())return 0;
+  std::vector<SpatialResidencyRegion> regions;regions.reserve(removed.size());
+  for(const auto& [cx,cz]:removed)regions.push_back(residencyRegion(cx,cz));
+  const auto ticket=spatialIntentResidencyBefore(regions.data(),int(regions.size()),true,releaseOnly);
+  if(!ticket.allowed)return -2;
+  if(ticket.preview){
+    if(worldResourcePreviewCapture)for(const auto& point:removed)worldResourcePreviewCapture->removed.insert(point);
+    return int(removed.size());
+  }
+  for(const auto& [cx,cz]:removed){
+    loadedChunks.erase(std::find(loadedChunks.begin(),loadedChunks.end(),std::pair<int,int>{cx,cz}));
     residentSpatial().erase(chunkKey(cx,cz));
     residentSolidProps().erase(chunkKey(cx,cz));
     residentVisibleProps().erase(chunkKey(cx,cz));
   }
-  if(removed.empty())return 0;
   residencyRevision+=removed.size();
   const int previous=activeProfile;
   for(int profile=0;profile<navigationProfiles;profile++){
@@ -1657,8 +2151,11 @@ int spatial_remove_chunks(int count){
     if(!loadedChunks.empty())selectResidentAfterEviction(loadedChunks.back().first,loadedChunks.back().second);
     else {selectedVisualPending=false;props.clear();solidProps.clear();ponds.clear();heights.clear();colors.clear();water.clear();groundMask.clear();waterLevels.clear();waterTriangles.clear();}
   }
-  return int(removed.size());
+  spatialIntentResidencyCommitted(ticket,int(removed.size()));return int(removed.size());
 }
+int spatial_remove_chunks(int count){return removeChunksNative(count,false);}
+EMSCRIPTEN_KEEPALIVE int spatial_release_chunks(int count){return removeChunksNative(count,true);}
+EMSCRIPTEN_KEEPALIVE int spatial_has_chunk(int cx,int cz){return residentSpatial().count(chunkKey(cx,cz))?1:0;}
 int spatial_chunk_count(){return int(loadedChunks.size());}
 int spatial_resident_prop_count(){
   int count=0;
@@ -1688,6 +2185,11 @@ int spatial_apply_settlement_batch(int count,int replace){
   if(!replace&&incoming.empty())return 0;
   std::vector<Settlement> changed=replace?settlements:std::vector<Settlement>{};
   changed.insert(changed.end(),incoming.begin(),incoming.end());
+  if(spatialIntentTerrainProtected()){
+    auto proposed=replace?incoming:settlements;
+    if(!replace)proposed.insert(proposed.end(),incoming.begin(),incoming.end());
+    return applyProtectedTerrain(proposed,changed)?count:-1;
+  }
   if(replace)settlements=std::move(incoming);
   else settlements.insert(settlements.end(),incoming.begin(),incoming.end());
   if(!changed.empty())refreshSettlementChunks(changed);
@@ -1698,6 +2200,10 @@ float spatial_set_settlement(float x,float z,float hx,float hz){
      hx<=0||hz<=0||hx>100||hz>100)return -1;
   std::vector<Settlement> changed=settlements;
   const Settlement site=makeSettlement(x,z,hx,hz);
+  if(spatialIntentTerrainProtected()){
+    auto proposed=std::vector<Settlement>{site};changed.push_back(site);
+    return applyProtectedTerrain(proposed,changed)?float(site.y):std::numeric_limits<float>::quiet_NaN();
+  }
   settlements.assign(1,site);changed.push_back(site);
   refreshSettlementChunks(changed);
   return float(site.y);
@@ -1706,6 +2212,10 @@ float spatial_add_settlement(float x,float z,float hx,float hz){
   if(!std::isfinite(x)||!std::isfinite(z)||!std::isfinite(hx)||!std::isfinite(hz)||
      hx<=0||hz<=0||hx>100||hz>100)return -1;
   const Settlement site=makeSettlement(x,z,hx,hz);
+  if(spatialIntentTerrainProtected()){
+    auto proposed=settlements;proposed.push_back(site);
+    return applyProtectedTerrain(proposed,{site})?float(site.y):std::numeric_limits<float>::quiet_NaN();
+  }
   settlements.push_back(site);
   refreshSettlementChunks({site});
   return float(site.y);
@@ -1721,9 +2231,21 @@ int spatial_remove_prop(int group,int gx,int gz){
   }
   if(!found)return 0;
   const Prop changed=*found;
+  const auto ticket=spatialIntentPropsBefore(nullptr,0);
+  if(!ticket.allowed)return 0;
+  if(ticket.preview){
+    if(worldResourcePreviewCapture){auto proposed=removedProps();proposed.insert({group,gx,gz});ScopedPropRecipeView scratch(proposed);
+      for(const auto& [cx,cz]:loadedChunks){const int firstX=cx*side-24,firstZ=cz*side-24;
+        if(changed.x+changed.radius+maxIndexedRadius<firstX||changed.x-changed.radius-maxIndexedRadius>=firstX+side||
+           changed.z+changed.radius+maxIndexedRadius<firstZ||changed.z-changed.radius-maxIndexedRadius>=firstZ+side)continue;
+        prepareSelectedChunk(cx,cz,true);captureWorldResourcePreview(takePreparedChunkData());}
+      preparePropNavigation({changed},true);}
+    return 1;
+  }
   removedPropGeometry().insert_or_assign({group,gx,gz},changed);
   removedProps().insert({group,gx,gz});
   refreshRemovedPropChunks(&changed);
+  spatialIntentPropsCommitted(ticket,1);
   return 1;
 }
 int spatial_removed_prop_count(){return int(removedProps().size());}
@@ -1755,6 +2277,7 @@ int spatial_restore_removed_props(int count){
     if(key.group<0||key.group>5||!replacement.insert(key).second)return 0;
   }
   if(replacement==removedProps())return 1;
+  if(spatialIntentPropsProtected())return restoreProtectedProps(replacement);
   std::vector<Prop> changed;
   std::vector<PropKey> restored;
   bool local=true;
@@ -2081,6 +2604,27 @@ int spatial_water_vertex_count(){ensureSelectedVisual();return int(waterTriangle
 Prop* spatial_props_ptr(){return props.data();}
 int spatial_prop_count(){return int(props.size());}
 int spatial_halo_prop_count(){return haloPropCount;}
+// One bounded request reads the authoritative world without changing live
+// residency, navigation or selection. A caller can combine chunks only if
+// their revisions match and discard results after a later structural change.
+int spatial_far_query_chunk(int cx,int cz,uint32_t slotMask){
+  if(!chunkRasters||cx<-1000000||cx>1000000||cz<-1000000||cz>1000000||!slotMask||(slotMask&~((1u<<20)-1)))return -1;
+  farVisualProps.clear();
+  const auto key=chunkKey(cx,cz);
+  const auto resident=residentVisibleProps().find(key);
+  if(resident!=residentVisibleProps().end()){
+    for(const auto& prop:resident->second)if(prop.slot>=0&&prop.slot<20&&(slotMask&(1u<<prop.slot)))farVisualProps.push_back(prop);
+  }else{
+    ScopedVisualQueryChunk previous;
+    prepareSelectedChunk(cx,cz,false);
+    for(const auto& prop:props)if(prop.slot>=0&&prop.slot<20&&(slotMask&(1u<<prop.slot)))farVisualProps.push_back(prop);
+  }
+  farVisualRevision=terrainInputRevision;
+  return int(farVisualProps.size());
+}
+Prop* spatial_far_query_ptr(){return farVisualProps.data();}
+double spatial_far_query_revision(){return double(farVisualRevision);}
+double spatial_far_world_revision(){return double(terrainInputRevision);}
 int spatial_build_nav_profile(int index,float radius,int worker){
   if(index<0||index>=navigationProfiles||(index==1)!=(worker!=0))return 0;
   if(loadedChunks.empty()||!chunkRasters||radius<=0||radius>maxIndexedRadius)return 0;
@@ -2090,10 +2634,40 @@ int spatial_build_nav_profile(int index,float radius,int worker){
   if(!lazy_init(sector))return 0;
   const int selectedX=chunkX,selectedZ=chunkZ;
   chunkRasters->clear();
+#ifdef WILD_PROFILE_TWO_PASS
   for(const auto& [cx,cz]:loadedChunks){
-    populateChunk(cx,cz,false);buildActiveRaster();commitActiveSectors();refreshNeighborBorders(cx,cz);
+    SPATIAL_TICK(profilePopulate);populateChunk(cx,cz,false);SPATIAL_TOCK(14,profilePopulate);
+    SPATIAL_TICK(profileRaster);buildActiveRaster();SPATIAL_TOCK(15,profileRaster);
   }
-  if(chunkX!=selectedX||chunkZ!=selectedZ)populateChunk(selectedX,selectedZ);
+  for(const auto& [cx,cz]:loadedChunks){
+#ifndef WILD_PROFILE_TWO_PASS_DIRECT_COMMIT
+    SPATIAL_TICK(profilePopulate);populateChunk(cx,cz,false);SPATIAL_TOCK(14,profilePopulate);
+    SPATIAL_TICK(profileCommit);commitActiveSectors();SPATIAL_TOCK(16,profileCommit);
+#else
+    // Experimental: sector overlay reads resident rasters and obstacle
+    // indexes by coordinates; it does not require selecting this chunk again.
+    SPATIAL_TICK(profileCommit);commitChunkSectors(cx,cz);SPATIAL_TOCK(16,profileCommit);
+#endif
+  }
+#ifdef WILD_PROFILE_TWO_PASS_COMPAT_REVISION
+  // The old one-pass builder recommits four sectors for each shared border.
+  // Preserve its externally visible revision tokens without rebuilding them.
+  uint32_t omittedCommits=0;
+  for(const auto& [cx,cz]:loadedChunks){
+    if(chunkRasters->count(chunkKey(cx+1,cz)))omittedCommits+=4;
+    if(chunkRasters->count(chunkKey(cx,cz+1)))omittedCommits+=4;
+  }
+  lazy_profile_compat_revisions(omittedCommits);
+#endif
+#else
+  for(const auto& [cx,cz]:loadedChunks){
+    SPATIAL_TICK(profilePopulate);populateChunk(cx,cz,false);SPATIAL_TOCK(14,profilePopulate);
+    SPATIAL_TICK(profileRaster);buildActiveRaster();SPATIAL_TOCK(15,profileRaster);
+    SPATIAL_TICK(profileCommit);commitActiveSectors();SPATIAL_TOCK(16,profileCommit);
+    SPATIAL_TICK(profileBorder);refreshNeighborBorders(cx,cz);SPATIAL_TOCK(17,profileBorder);
+  }
+#endif
+  SPATIAL_TICK(profileRestore);if(chunkX!=selectedX||chunkZ!=selectedZ)populateChunk(selectedX,selectedZ);SPATIAL_TOCK(18,profileRestore);
   navReady=true;
   saveProfile();
   return lazy_loaded_sectors();
@@ -2121,50 +2695,77 @@ int spatial_select_nav_profile(int worker){
 int spatial_add_wall(float x,float z,float halfX,float halfZ){
   return addBarrier(x,z,halfX,halfZ,0);
 }
-int spatial_remove_wall(int id){
+static int removeWall(int id,bool fixedGateRemoval=false){
+  if(!spatialIntentGateProxyRetirementAllowed(id))return 0;
   auto& index=barrierIndex();
   const auto it=index.byId.find(id);
-  if(it==index.byId.end())return 0;
+  if(it==index.byId.end()||it->second.fixedGate[2]&&!fixedGateRemoval)return 0;
   const Barrier barrier=it->second;
+  const auto ticket=spatialIntentStaticBefore(nullptr,0);
   indexBarrier(barrier,false);
   index.byId.erase(it);
   refreshBarrier(barrier);
+  spatialIntentStaticCommitted(ticket);
   return 1;
 }
+int spatial_remove_wall(int id){return removeWall(id);}
 int spatial_remove_barrier(int id){return spatial_remove_wall(id);}
 float* spatial_polygon_input_ptr(int count){
   if(count<3||count>maxPolygonVertices)return nullptr;
   polygonInput.resize(size_t(count)*2);
   return polygonInput.data();
 }
-int spatial_add_polygon(int count,int passMask){
-  if(count<3||count>maxPolygonVertices||polygonInput.size()<size_t(count)*2||
-     passMask<0||passMask>3||nextPolygonId==std::numeric_limits<int>::max())return 0;
+bool checkedPolygon(const float* vertices,int count,int mask,int id,PolygonObstacle& out){
+  if(count<3||count>maxPolygonVertices||mask<0||mask>3)return false;
   float minX=std::numeric_limits<float>::infinity(),minZ=minX;
   float maxX=-minX,maxZ=-minX;
   double area=0;
   for(int i=0;i<count;i++){
-    const float x=polygonInput[i*2],z=polygonInput[i*2+1];
+    const float x=vertices[i*2],z=vertices[i*2+1];
     const int next=(i+1)%count;
     constexpr float limit=2147483000.0f;
-    if(!std::isfinite(x)||!std::isfinite(z)||std::abs(x)>limit||std::abs(z)>limit)return 0;
+    if(!std::isfinite(x)||!std::isfinite(z)||std::abs(x)>limit||std::abs(z)>limit)return false;
     minX=std::min(minX,x);maxX=std::max(maxX,x);
     minZ=std::min(minZ,z);maxZ=std::max(maxZ,z);
-    area+=double(x)*polygonInput[next*2+1]-double(z)*polygonInput[next*2];
+    area+=double(x)*vertices[next*2+1]-double(z)*vertices[next*2];
   }
-  if(maxX-minX>100||maxZ-minZ>100||!std::isfinite(area)||std::abs(area)<1e-4)return 0;
-  PolygonObstacle polygon={nextPolygonId++,uint8_t(passMask),minX,minZ,maxX,maxZ,
-    std::vector<float>(polygonInput.begin(),polygonInput.begin()+count*2)};
+  if(maxX-minX>100||maxZ-minZ>100||!std::isfinite(area)||std::abs(area)<1e-4)return false;
+  out={id,uint8_t(mask),minX,minZ,maxX,maxZ,std::vector<float>(vertices,vertices+count*2)};
+  return true;
+}
+int spatial_add_polygon(int count,int passMask){
+  PolygonObstacle polygon;
+  if(polygonInput.size()<size_t(count)*2||nextPolygonId==std::numeric_limits<int>::max()||
+     !checkedPolygon(polygonInput.data(),count,passMask,nextPolygonId,polygon))return 0;
+  const auto shape=polygonMutation(polygon);const auto ticket=spatialIntentStaticBefore(&shape,1);
+  if(!ticket.allowed)return 0;
+  nextPolygonId++;
   polygonIndex().byId.emplace(polygon.id,polygon);
   indexPolygon(polygon,true);refreshPolygon(polygon);
+  spatialIntentStaticCommitted(ticket);
   return polygon.id;
+}
+bool workCenterAvailable(int center){
+  if(center<=0)return false;
+  const auto& index=polygonIndex().byId;
+  return std::none_of(index.begin(),index.end(),[&](const auto& item){return item.second.workCenter==center;});
+}
+// Tag only a newly installed work-center footprint, never a resident polygon by ID.
+EMSCRIPTEN_KEEPALIVE int spatial_install_work_center_polygon(int count,int center){
+  if(!workCenterAvailable(center))return 0;
+  const int id=spatial_add_polygon(count,0);
+  if(id>0)polygonIndex().byId.at(id).workCenter=center;
+  return id;
 }
 int spatial_remove_polygon(int id){
   auto& index=polygonIndex();
   const auto it=index.byId.find(id);
   if(it==index.byId.end())return 0;
   const PolygonObstacle polygon=it->second;
+  const auto ticket=spatialIntentStaticBefore(nullptr,0);
+  if(!ticket.allowed)return 0;
   indexPolygon(polygon,false);index.byId.erase(it);refreshPolygon(polygon);
+  spatialIntentStaticCommitted(ticket);
   return 1;
 }
 int spatial_add_barrier(float x,float z,float halfX,float halfZ,int passMask){
@@ -2172,6 +2773,18 @@ int spatial_add_barrier(float x,float z,float halfX,float halfZ,int passMask){
 }
 int spatial_add_oriented_barrier(float x,float z,float halfX,float halfZ,float yaw,int passMask){
   return addBarrier(x,z,halfX,halfZ,passMask,yaw);
+}
+EMSCRIPTEN_KEEPALIVE int spatial_barrier_proposal_stage(float x,float z,float halfX,float halfZ,float yaw,int passMask){
+  if(!std::isfinite(x)||!std::isfinite(z)||!std::isfinite(halfX)||!std::isfinite(halfZ)||!std::isfinite(yaw)||
+     halfX<=0||halfZ<=0||halfX>100||halfZ>100||passMask<0||passMask>3||nextBarrierId==std::numeric_limits<int>::max())return -1;
+  const Barrier barrier={nextBarrierId,x,z,halfX,halfZ,yaw,float(std::cos(yaw)),float(std::sin(yaw)),uint8_t(passMask)};
+  return spatialIntentStageBarrier({x,z,halfX,halfZ,yaw,passMask},barrierMutation(barrier));
+}
+EMSCRIPTEN_KEEPALIVE int spatial_barrier_proposal_commit(double session,double ticket,double sequence,double time,double clockSequence){
+  SpatialBarrierProposalInput input{};const int valid=spatialIntentTakeBarrier(session,ticket,sequence,time,clockSequence,input);
+  if(valid!=1)return valid;
+  const int id=addBarrier(input.x,input.z,input.halfX,input.halfZ,input.passMask,input.yaw);
+  return id>0?id:-6;
 }
 float* spatial_barrier_batch_ptr(int count){
   if(count<1||count>1024)return nullptr;
@@ -2191,6 +2804,7 @@ int spatial_add_barriers_batch(int count){
        halfX<=0||halfZ<=0||halfX>100||halfZ>100||
        !std::isfinite(passMask)||passMask<0||passMask>3||std::floor(passMask)!=passMask)return 0;
   }
+  if(!barrierBatchPreflight(count))return 0;
   barrierBatchIds.resize(count);
   batchingBarriers=true;
   for(int i=0;i<count;i++)barrierBatchIds[i]=addBarrier(
@@ -2207,7 +2821,7 @@ int* spatial_barrier_removal_ptr(int count){
 }
 // Retire and add authorized rigid pieces as one local sector refresh. This is
 // needed when the game converts an existing wall into an automatic gate.
-int spatial_apply_barrier_batch(int removeCount,int addCount){
+static int applyBarrierBatch(int removeCount,int addCount,int fixedGateCount=0,bool fixedGateRemoval=false){
   if(removeCount<0||removeCount>1024||addCount<0||addCount>1024||
      removeCount+addCount==0||barrierRemovalIds.size()<size_t(removeCount)||
      barrierBatch.size()<size_t(addCount)*6||
@@ -2215,7 +2829,12 @@ int spatial_apply_barrier_batch(int removeCount,int addCount){
   std::unordered_set<int> unique;
   for(int i=0;i<removeCount;i++){
     const int id=barrierRemovalIds[i];
-    if(!unique.insert(id).second||!barrierIndex().byId.count(id))return 0;
+    if(!unique.insert(id).second||!barrierIndex().byId.count(id)||!spatialIntentGateProxyRetirementAllowed(id))return 0;
+  }
+  for(int id:unique){
+    const auto& group=barrierIndex().byId.at(id).fixedGate;
+    if(group[2]&&((!fixedGateRemoval&&spatialIntentStaticProtectionActive())||
+       !std::all_of(group.begin(),group.end(),[&](int member){return unique.count(member); })))return 0;
   }
   for(int i=0;i<addCount;i++){
     const float x=barrierBatch[i*6],z=barrierBatch[i*6+1];
@@ -2225,18 +2844,43 @@ int spatial_apply_barrier_batch(int removeCount,int addCount){
        !std::isfinite(yaw)||halfX<=0||halfZ<=0||halfX>100||halfZ>100||
        !std::isfinite(passMask)||passMask<0||passMask>3||std::floor(passMask)!=passMask)return 0;
   }
+  if(!barrierBatchPreflight(addCount,fixedGateCount))return 0;
   barrierBatchIds.resize(addCount);
   batchingBarriers=true;
-  for(int i=0;i<removeCount;i++)spatial_remove_barrier(barrierRemovalIds[i]);
-  for(int i=0;i<addCount;i++)barrierBatchIds[i]=addBarrier(
-    barrierBatch[i*6],barrierBatch[i*6+1],barrierBatch[i*6+2],barrierBatch[i*6+3],
-    int(barrierBatch[i*6+5]),barrierBatch[i*6+4]);
+  for(int i=0;i<removeCount;i++)removeWall(barrierRemovalIds[i],true);
+  const int first=nextBarrierId;
+  for(int i=0;i<addCount;i++){
+    const int left=first+i-i%3;
+    const std::array<int,3> group=i<3*fixedGateCount?std::array<int,3>{left,left+1,left+2}:std::array<int,3>{};
+    barrierBatchIds[i]=addBarrier(barrierBatch[i*6],barrierBatch[i*6+1],barrierBatch[i*6+2],barrierBatch[i*6+3],
+      int(barrierBatch[i*6+5]),barrierBatch[i*6+4],group);
+  }
   batchingBarriers=false;
   flushBarrierBatch();
   return 1;
 }
+int spatial_apply_barrier_batch(int removeCount,int addCount){return applyBarrierBatch(removeCount,addCount);}
+// Bootstrap has already matched these IDs to the complete Game wall geometry.
+// Once bodies or gate proofs exist, only a typed world commit can install them.
+EMSCRIPTEN_KEEPALIVE int spatial_register_fixed_gate(int left,int right,int passage){
+  if(spatialIntentStaticProtectionActive()||left<=0||right<=0||passage<=0||left==right||left==passage||right==passage)return 0;
+  const std::array<int,3> ids{left,right,passage};auto& barriers=barrierIndex().byId;
+  for(size_t i=0;i<ids.size();i++){
+    const auto found=barriers.find(ids[i]);
+    if(found==barriers.end()||found->second.passMask!=(i==2?1:0)||
+       found->second.fixedGate[2]&&found->second.fixedGate!=ids)return 0;
+  }
+  for(int id:ids)barriers.at(id).fixedGate=ids;
+  return 1;
+}
 uint32_t spatial_world_seed(){return worldSeed;}
 int spatial_world_biome(){return mangroveNetwork?8:mangroveChannels?7:worldBiome;}
+bool spatialFixedGatePassagePresent(){
+  const auto& barriers=barrierIndex().byId;
+  return std::any_of(barriers.begin(),barriers.end(),[](const auto& entry){
+    return entry.second.fixedGate[2]==entry.first;
+  });
+}
 int spatial_next_barrier_id(){return nextBarrierId;}
 float spatial_settlement_water_falloff(int index){return index>=0&&index<int(settlements.size())?float(settlements[index].waterFalloff):-1;}
 int spatial_settlement_state_count(){return int(settlements.size());}
@@ -2260,7 +2904,8 @@ BarrierStateRecord* spatial_barrier_restore_ptr(int count){
 }
 int spatial_restore_barriers(int count,int nextId){
   if(count<0||count>100000||barrierState.size()!=size_t(count)||
-     nextId<1||!barrierIndex().byId.empty())return 0;
+      nextId<1||!barrierIndex().byId.empty())return 0;
+  if(!spatialIntentStaticRestorationAllowed())return 0;
   int previousId=0;
   for(const BarrierStateRecord& item:barrierState){
     if(item.id<=previousId||item.id>=nextId||item.passMask<0||item.passMask>3||
@@ -2288,7 +2933,7 @@ PolygonStateRecord* spatial_polygon_state_ptr(){
   polygonState.clear();polygonState.reserve(polygonIndex().byId.size());
   for(const auto& [id,polygon]:polygonIndex().byId){
     PolygonStateRecord item{};
-    item.id=id;item.count=int(polygon.xy.size()/2);item.passMask=polygon.passMask;
+    item.id=id;item.count=int(polygon.xy.size()/2);item.passMask=polygon.passMask;item.workCenter=polygon.workCenter;
     std::copy(polygon.xy.begin(),polygon.xy.end(),item.xy);
     polygonState.push_back(item);
   }
@@ -2302,11 +2947,14 @@ PolygonStateRecord* spatial_polygon_restore_ptr(int count){
 }
 int spatial_restore_polygons(int count,int nextId){
   if(count<0||count>100000||polygonState.size()!=size_t(count)||
-     nextId<1||!polygonIndex().byId.empty())return 0;
+      nextId<1||!polygonIndex().byId.empty())return 0;
+  if(!spatialIntentStaticRestorationAllowed())return 0;
   int previousId=0;
+  std::set<int> centerOwners;
   for(const PolygonStateRecord& item:polygonState){
     if(item.id<=previousId||item.id>=nextId||item.count<3||
-       item.count>maxPolygonVertices||item.passMask<0||item.passMask>3)return 0;
+       item.count>maxPolygonVertices||item.passMask<0||item.passMask>3||item.workCenter<0||
+       item.workCenter>0&&(item.passMask!=0||!centerOwners.insert(item.workCenter).second))return 0;
     float minX=std::numeric_limits<float>::infinity(),minZ=minX,maxX=-minX,maxZ=-minX;
     double area=0;
     for(int i=0;i<item.count;i++){
@@ -2324,7 +2972,7 @@ int spatial_restore_polygons(int count,int nextId){
     PolygonObstacle polygon={item.id,uint8_t(item.passMask),
       std::numeric_limits<float>::infinity(),std::numeric_limits<float>::infinity(),
       -std::numeric_limits<float>::infinity(),-std::numeric_limits<float>::infinity(),
-      std::vector<float>(item.xy,item.xy+item.count*2)};
+      std::vector<float>(item.xy,item.xy+item.count*2),item.workCenter};
     for(int i=0;i<item.count;i++){
       polygon.minX=std::min(polygon.minX,item.xy[i*2]);
       polygon.maxX=std::max(polygon.maxX,item.xy[i*2]);
@@ -2344,10 +2992,583 @@ int spatial_set_barrier_passability(int id,int passMask){
   if(it==index.byId.end())return 0;
   Barrier& barrier=it->second;
   if(barrier.passMask!=passMask){
+    if(barrier.fixedGate[2])return 0;
+    Barrier proposed=barrier;proposed.passMask=uint8_t(passMask);
+    const int tightened=int(barrier.passMask)&~passMask;
+    const auto shape=barrierMutation(proposed,tightened);
+    const auto ticket=spatialIntentStaticBefore(tightened?&shape:nullptr,tightened?1:0);
+    if(!ticket.allowed)return 0;
     barrier.passMask=uint8_t(passMask);
     refreshBarrier(barrier);
+    spatialIntentStaticCommitted(ticket);
   }
   return 1;
+}
+// One temporary input view for a staged mutation. The intent authority owns the
+// immutable copy after staging; these buffers are not a live obstacle store.
+static WILD_SAMPLING_LOCAL std::vector<float> worldProposalFloatInput;
+static WILD_SAMPLING_LOCAL std::vector<int32_t> worldProposalIntInput,worldProposalResult;
+// Do not overwrite another caller's uncommitted legacy input buffers while
+// preparing or applying this immutable proposal.
+struct ScopedWorldProposalInputs {
+  std::vector<float> barriers,polygon;
+  std::vector<int> removals;
+  std::vector<int32_t> props,chunks;
+  std::array<float,256*5> settlements;
+  ScopedWorldProposalInputs(){
+    barriers.swap(barrierBatch);polygon.swap(polygonInput);removals.swap(barrierRemovalIds);
+    props.swap(removedPropState);chunks.swap(chunkRemovalInput);
+    std::copy_n(settlementBatchInput,settlements.size(),settlements.begin());
+  }
+  ~ScopedWorldProposalInputs(){
+    barriers.swap(barrierBatch);polygon.swap(polygonInput);removals.swap(barrierRemovalIds);
+    props.swap(removedPropState);chunks.swap(chunkRemovalInput);
+    std::copy(settlements.begin(),settlements.end(),settlementBatchInput);
+  }
+};
+bool appendResidentSuppressions(const std::vector<int32_t>& ids,size_t start,
+    std::unordered_set<PropKey,PropKeyHash>& replacement){
+  if(start>ids.size()||(ids.size()-start)%3)return false;
+  std::unordered_set<PropKey,PropKeyHash> pending;
+  for(size_t i=start;i<ids.size();i+=3){
+    const PropKey key{ids[i],ids[i+1],ids[i+2]};
+    if(key.group<0||key.group>5||!replacement.insert(key).second)return false;
+    pending.insert(key);
+  }
+  for(const auto& [chunk,props]:residentVisibleProps()){
+    for(const auto& prop:props)pending.erase({prop.group,prop.gx,prop.gz});
+    if(pending.empty())return true;
+  }
+  return pending.empty();
+}
+bool applyVillageFoundation(const SpatialWorldProposalInput& input){
+  const auto& floats=input.floats;
+  const auto& ids=input.integers;
+  const int count=input.mode;
+  if(count<1||count>256||floats.size()<size_t(count)*5||ids.empty())return false;
+  const int polygonCount=ids.front();
+  if(polygonCount<1||polygonCount>256||size_t(polygonCount)+1>ids.size()||
+     polygonCount>std::numeric_limits<int>::max()-nextPolygonId)return false;
+  std::vector<Settlement> incoming;incoming.reserve(count);
+  for(int i=0;i<count;i++){
+    const auto* p=floats.data()+i*5;
+    if(!std::all_of(p,p+5,[](float x){return std::isfinite(x);})||
+       p[2]<=0||p[3]<=0||p[2]>100||p[3]>100||p[4]<.25||p[4]>6||
+       std::abs(double(p[0]))+p[2]+64>=2147482000.0||std::abs(double(p[1]))+p[3]+64>=2147482000.0)return false;
+    const int cx=int(std::floor((double(p[0])+24)/side)),cz=int(std::floor((double(p[1])+24)/side));
+    if(!spatial_has_chunk(cx,cz))return false;
+    incoming.push_back(makeSettlement(p[0],p[1],p[2],p[3]));
+    incoming.back().waterFalloff=p[4];
+  }
+  VillageTerrainAdditions additions;
+  additions.polygons.reserve(polygonCount);
+  size_t cursor=size_t(count)*5;
+  for(int i=0;i<polygonCount;i++){
+    const int vertices=ids[i+1],id=nextPolygonId+i;
+    if(vertices<3||vertices>maxPolygonVertices||size_t(vertices)*2>floats.size()-cursor||
+       polygonIndex().byId.count(id))return false;
+    PolygonObstacle polygon;
+    if(!checkedPolygon(floats.data()+cursor,vertices,0,id,polygon))return false;
+    additions.polygons.push_back(std::move(polygon));
+    cursor+=size_t(vertices)*2;
+  }
+  if(cursor!=floats.size())return false;
+  additions.suppression=removedProps();
+  if(!appendResidentSuppressions(ids,size_t(polygonCount)+1,additions.suppression))return false;
+  auto proposed=settlements;
+  proposed.insert(proposed.end(),incoming.begin(),incoming.end());
+  if(!applyProtectedTerrain(proposed,incoming,&additions))return false;
+  for(const auto& polygon:additions.polygons)worldProposalResult.push_back(polygon.id);
+  return true;
+}
+int applyWorldProposalInput(const SpatialWorldProposalInput& input){
+  ScopedWorldProposalInputs scratch;int result=0;
+  if(input.kind==2){
+    barrierBatch=input.floats;barrierRemovalIds.assign(input.integers.begin(),input.integers.end());
+    result=applyBarrierBatch(input.mode,int(input.floats.size()/6),input.fixedGateCount,input.requiresBoundBarrier&&input.mode==3);
+    if(result==1)worldProposalResult.assign(barrierBatchIds.begin(),barrierBatchIds.end());
+  }else if(input.kind==3){
+    polygonInput=input.floats;
+    if(input.integers.empty())result=spatial_add_polygon(int(input.floats.size()/2),input.mode);
+    else {
+      const int center=input.integers[0];
+      if(input.integers.size()>1){
+        auto replacement=removedProps();
+        if(!appendResidentSuppressions(input.integers,1,replacement)||!restoreProtectedProps(replacement))return 0;
+      }
+      // Install the polygon after the prepared prop rasters. The two
+      // preflights share this commit: removing props adds no new obstacle.
+      result=spatial_install_work_center_polygon(int(input.floats.size()/2),center);
+    }
+    if(result>0){worldProposalResult.push_back(result);result=1;}
+  }else if(input.kind==4)result=spatial_remove_polygon(input.integers[0]);
+  else if(input.kind==5)result=spatial_set_barrier_passability(input.integers[0],input.mode);
+  else if(input.kind==6){
+    const int added=spatial_add_chunk(input.integers[0],input.integers[1]);result=added>0?1:0;
+    if(result)worldProposalResult={input.integers[0],input.integers[1],added-1};
+  }
+  else if(input.kind==7){
+    std::vector<int32_t> removed;std::unordered_set<uint64_t> seen;
+    for(size_t i=0;i<input.integers.size();i+=2){const int x=input.integers[i],z=input.integers[i+1];
+      if(spatial_has_chunk(x,z)&&seen.insert(chunkKey(x,z)).second)removed.insert(removed.end(),{x,z});}
+    chunkRemovalInput=input.integers;const int count=removeChunksNative(int(input.integers.size()/2),input.mode==1);
+    result=count>0?1:0;if(result)worldProposalResult=std::move(removed);
+  }else if(input.kind==8)result=spatial_remove_prop(input.integers[0],input.integers[1],input.integers[2]);
+  else if(input.kind==9){removedPropState=input.integers;result=spatial_restore_removed_props(int(input.integers.size()/3));}
+  else if(input.kind==10){
+    std::copy(input.floats.begin(),input.floats.end(),settlementBatchInput);
+    result=spatial_apply_settlement_batch(int(input.floats.size()/5),input.mode)>=0?1:0;
+  }
+  else if(input.kind==spatialVillageFoundationKind)result=applyVillageFoundation(input)?1:0;
+#ifdef __EMSCRIPTEN_PTHREADS__
+  else if(input.kind==11){
+    const int x=preparationReadable()&&preparationJob->id==input.integers[0]?preparationJob->cx:0,
+      z=preparationReadable()&&preparationJob->id==input.integers[0]?preparationJob->cz:0,
+      added=spatial_prepare_publish(input.integers[0]);result=added>0?1:0;
+    if(result)worldProposalResult={x,z,added-1};
+  }
+#endif
+  if(input.kind==12||input.kind==24||input.kind==25)result=spatialIntentStopWorkerRoute(input);
+  return result;
+}
+EMSCRIPTEN_KEEPALIVE float* spatial_world_proposal_float_ptr(int count){
+  if(count<0||count>500000)return nullptr;worldProposalFloatInput.resize(size_t(count));return worldProposalFloatInput.data();
+}
+EMSCRIPTEN_KEEPALIVE int32_t* spatial_world_proposal_int_ptr(int count){
+  if(count<0||count>300000)return nullptr;worldProposalIntInput.resize(size_t(count));return worldProposalIntInput.data();
+}
+EMSCRIPTEN_KEEPALIVE const int32_t* spatial_world_proposal_result_ptr(){return worldProposalResult.data();}
+EMSCRIPTEN_KEEPALIVE int spatial_world_proposal_result_count(){return int(worldProposalResult.size());}
+EMSCRIPTEN_KEEPALIVE int spatial_world_proposal_version(){return 1;}
+EMSCRIPTEN_KEEPALIVE int spatial_world_resource_version(){return 1;}
+EMSCRIPTEN_KEEPALIVE int spatial_world_resource_snapshot(){
+  if(!worldResourcePublication||!worldResourcePublication->valid)return 0;
+  const auto& h=worldResourcePublication->header;
+  return h[6]==double(terrainInputRevision)&&h[7]==double(overlayRevision)&&h[8]==double(residencyRevision)?1:-1;
+}
+EMSCRIPTEN_KEEPALIVE const double* spatial_world_resource_header_ptr(){return worldResourcePublication?worldResourcePublication->header.data():nullptr;}
+EMSCRIPTEN_KEEPALIVE const int32_t* spatial_world_resource_changes_ptr(){return worldResourcePublication?worldResourcePublication->changes.data():nullptr;}
+// 2â€“5 overlays; 6/7 residency; 8/9 props; 10 terrain; 11 pthread publication;
+// 12/24/25 explicitly stop a native Idle stroll/Farm arrival/Task route without changing world geometry.
+int stageWorldProposal(int kind,int mode,int floatCount,int intCount,bool captureResources,const SpatialShieldCropRoute* crop=nullptr,int fixedGateCount=0){
+  if(captureResources&&kind<6&&kind!=2&&kind!=3&&kind!=4)return -2;
+  // A solid prepared polygon needs a work-center owner. Its optional input
+  // triples are the resident props suppressed by the same placement.
+  const bool centerAddition=captureResources&&kind==3&&mode==0&&intCount>0;
+  if(captureResources&&kind==3&&mode!=1&&!centerAddition)return -2;
+  if(captureResources&&kind==2&&(mode||intCount||floatCount<6||floatCount>768*6||
+     fixedGateCount<0||fixedGateCount>floatCount/18||floatCount/6-2*fixedGateCount>256))return -1;
+  WorldResourcePreview candidate;
+  struct CaptureGuard {WorldResourcePreview* previous;
+    CaptureGuard(WorldResourcePreview* target):previous(worldResourcePreviewCapture){worldResourcePreviewCapture=target;}
+    ~CaptureGuard(){worldResourcePreviewCapture=previous;}
+  } capture(captureResources?&candidate:nullptr);
+  if(floatCount<0||intCount<0||size_t(floatCount)!=worldProposalFloatInput.size()||
+     size_t(intCount)!=worldProposalIntInput.size())return -1;
+  const auto& f=worldProposalFloatInput;const auto& ids=worldProposalIntInput;
+  std::vector<SpatialStaticMutation> shapes;std::vector<PolygonObstacle> polygons;
+  if(kind==2){
+    if(mode<0||mode>1024||mode!=intCount||floatCount%6||floatCount/6>1024||
+       !mode&&!floatCount||floatCount/6>std::numeric_limits<int>::max()-nextBarrierId)return -1;
+    std::unordered_set<int> unique;
+    for(int id:ids)if(id<=0||!unique.insert(id).second||!barrierIndex().byId.count(id))return -1;
+    for(int i=0;i<floatCount;i+=6){
+      if(!std::isfinite(f[i])||!std::isfinite(f[i+1])||!std::isfinite(f[i+2])||!std::isfinite(f[i+3])||
+         !std::isfinite(f[i+4])||!std::isfinite(f[i+5])||f[i+2]<=0||f[i+3]<=0||f[i+2]>100||f[i+3]>100||
+         f[i+5]<0||f[i+5]>3||std::floor(f[i+5])!=f[i+5])return -1;
+      // Fixed passages contribute two rigid frames and one worker-passable
+      // envelope before the ordinary solid rows of the same paid chain.
+      const int row=i/6;
+      const bool passage=fixedPassageRow(row,fixedGateCount);
+      if((captureResources||fixedGateCount)&&f[i+5]!=(passage?1:0))return -1;
+      const float yaw=f[i+4];const Barrier barrier={0,f[i],f[i+1],f[i+2],f[i+3],yaw,
+        float(std::cos(yaw)),float(std::sin(yaw)),uint8_t(f[i+5])};shapes.push_back(barrierMutation(barrier,passage?2:3));
+    }
+  }else if(kind==3){
+    if(centerAddition){if((intCount-1)%3||!workCenterAvailable(ids[0]))return -1;}
+    else if(intCount)return -1;
+    PolygonObstacle polygon;
+    if(floatCount%2||nextPolygonId==std::numeric_limits<int>::max()||
+       !checkedPolygon(f.data(),floatCount/2,mode,0,polygon))return -1;
+    polygons.push_back(std::move(polygon));shapes.push_back(polygonMutation(polygons.back()));
+  }else if(kind==4){
+    if(floatCount||intCount!=1||mode)return -1;
+    const auto found=polygonIndex().byId.find(ids[0]);
+    if(found==polygonIndex().byId.end())return -1;
+    if(captureResources&&found->second.passMask!=1)return -2;
+  }else if(kind==5){
+    if(floatCount||intCount!=1||mode<0||mode>3)return -1;
+    const auto found=barrierIndex().byId.find(ids[0]);if(found==barrierIndex().byId.end()||found->second.passMask==mode)return -1;
+    Barrier proposed=found->second;const int tightened=int(proposed.passMask)&~mode;proposed.passMask=uint8_t(mode);
+    if(tightened)shapes.push_back(barrierMutation(proposed,tightened));
+  }else if(kind==6){
+    if(floatCount||intCount!=2||mode||std::abs(double(ids[0]))>44739000||std::abs(double(ids[1]))>44739000||
+       spatial_has_chunk(ids[0],ids[1]))return -1;
+  }else if(kind==7){
+    if(floatCount||intCount<2||intCount%2||intCount>8192||(mode!=0&&mode!=1))return -1;
+    for(int v:ids)if(std::abs(double(v))>44739000)return -1;
+  }else if(kind==8){
+    if(floatCount||intCount!=3||mode||ids[0]<0||ids[0]>5)return -1;
+  }else if(kind==9){
+    if(floatCount||intCount%3||intCount>300000||mode)return -1;
+  }else if(kind==10){
+    if(intCount||floatCount%5||floatCount>256*5||(mode!=0&&mode!=1))return -1;
+  }else if(kind==11){
+    if(floatCount||intCount!=1||mode||ids[0]<=0)return -1;
+#ifndef __EMSCRIPTEN_PTHREADS__
+    return -1;
+#endif
+  }else if(kind==12||kind==24||kind==25){
+    const bool carryFlight=kind==25&&mode==spatialCarryFlightStopMode;
+    if((carryFlight?!captureResources:mode!=0)||floatCount||intCount!=(carryFlight?12:8))return -1;
+    for(int i:{1,3,7})if(ids[i]<0||ids[i]>0x1fffff)return -1;
+    if((!ids[0]&&!ids[1])||(!ids[2]&&!ids[3])||!ids[5]||(!ids[6]&&!ids[7]))return -1;
+  }else if(kind==spatialVillageFoundationKind){
+    if(!captureResources)return -1;
+  }else return -1;
+  const SpatialWorldProposalInput input{kind,mode,f,ids,std::nullopt,fixedGateCount>0,fixedGateCount};
+  if(centerAddition&&intCount>1){
+    auto replacement=removedProps();
+    if(!appendResidentSuppressions(ids,1,replacement))return -1;
+    const int ready=spatialIntentBeginWorldPreview();if(ready!=1)return ready;
+    struct PreviewGuard {~PreviewGuard(){spatialIntentEndWorldPreview();}} guard;
+    if(!restoreProtectedProps(replacement))return 0;
+  }else if(kind>=6){
+    const int ready=spatialIntentBeginWorldPreview();if(ready!=1)return ready;
+    struct PreviewGuard {~PreviewGuard(){spatialIntentEndWorldPreview();}} guard;
+    const int result=applyWorldProposalInput(input);worldProposalResult.clear();
+    if(result!=1)return 0;
+  }
+  const bool requireRetained=captureResources&&(kind>=2&&kind<=4||kind==spatialVillageFoundationKind);
+  const int staged=crop?spatialIntentStageShieldCrop(input,shapes.empty()?nullptr:&shapes.front(),*crop):
+    spatialIntentStageWorld(input,kind<=5?shapes.data():nullptr,kind<=5?int(shapes.size()):-1,requireRetained,centerAddition);
+  if(staged==1&&captureResources){
+    std::array<double,6> identity{};
+    if(spatialIntentWorldProposalSnapshot(identity)!=1)return -2;
+    if(candidate.publishChunks)for(const auto& [point,data]:candidate.chunks)candidate.changes.insert(candidate.changes.end(),{1,point.first,point.second});
+    for(const auto& point:candidate.removed)candidate.changes.insert(candidate.changes.end(),{2,point.first,point.second});
+    if(kind==2){candidate.barrierAdditions=f;candidate.fixedGateCount=fixedGateCount;}
+    if(centerAddition)candidate.workCenter=ids[0];
+    candidate.header={1,identity[0],identity[1],identity[3],double(kind),double(candidate.changes.size()/3),
+      double(terrainInputRevision),double(overlayRevision),double(residencyRevision)};
+    worldResourcePreview=std::make_shared<WorldResourcePreview>(std::move(candidate));
+  }
+  return staged;
+}
+// This removal is authorized only for the resident center's exact footprint.
+static int stageCenterRuinResources(int center,int polygon,double actor,double body,double slot,
+    double generation,double assignment,double resourceTicket,double attackId,double end,bool wave=false){
+  const auto it=polygonIndex().byId.find(polygon);
+  if(center<=0||it==polygonIndex().byId.end()||it->second.workCenter!=center||it->second.passMask!=0||
+     worldProposalFloatInput.empty()||it->second.xy!=worldProposalFloatInput)return -2;
+  const SpatialWorldProposalInput input{4,0,{}, {polygon}};
+  const auto shape=polygonMutation(it->second);
+  const int ok=wave?stageCenterRuinWave(input,shape,center,end):
+    attackId==0?stageCenterRuin(input,shape,center,actor,body,slot,generation,assignment,resourceTicket,end):
+    stageCenterRuinStrike(input,shape,center,actor,body,assignment,resourceTicket,attackId,end);
+  if(ok!=1)return ok;
+  std::array<double,6> id{};if(spatialIntentWorldProposalSnapshot(id)!=1)return -2;
+  WorldResourcePreview preview;preview.collapse=WorldResourcePreview::Collapse::Center;preview.header={1,id[0],id[1],id[3],4,0,
+    double(terrainInputRevision),double(overlayRevision),double(residencyRevision)};
+  worldResourcePreview=std::make_shared<WorldResourcePreview>(std::move(preview));return 1;
+}
+EMSCRIPTEN_KEEPALIVE int spatial_center_ruin_stage(int center,int polygon,double actor,double body,double slot,
+    double generation,double assignment,double routeTicket,double end){
+  return stageCenterRuinResources(center,polygon,actor,body,slot,generation,assignment,routeTicket,0,end);
+}
+EMSCRIPTEN_KEEPALIVE int spatial_center_ruin_stage_strike(int center,int polygon,double actor,double body,
+    double assignment,double strikeTicket,double attackId,double end){
+  if(!(attackId>0))return -1;
+  return stageCenterRuinResources(center,polygon,actor,body,0,0,assignment,strikeTicket,attackId,end);
+}
+EMSCRIPTEN_KEEPALIVE int spatial_center_ruin_stage_wave(int center,int polygon,double end){
+  return stageCenterRuinResources(center,polygon,0,0,0,0,0,0,0,end,true);
+}
+EMSCRIPTEN_KEEPALIVE int spatial_world_proposal_stage(int kind,int mode,int floatCount,int intCount){return stageWorldProposal(kind,mode,floatCount,intCount,false);}
+EMSCRIPTEN_KEEPALIVE int spatial_shield_crop_stage_resources(int count,double actor,double body,double slot,double generation,double assignment,double routeTicket){
+  const SpatialShieldCropRoute crop{actor,body,slot,generation,assignment,routeTicket};
+  return stageWorldProposal(3,1,count,0,true,&crop);
+}
+EMSCRIPTEN_KEEPALIVE int spatial_shield_protected_crop_stage_resources(int floatCount,double actor,double body,
+    double slot,double generation,double assignment,double routeTicket,double x,double z,double radius){
+  const SpatialShieldCropRoute crop{actor,body,slot,generation,assignment,routeTicket,std::array<double,3>{x,z,radius}};
+  return stageWorldProposal(3,1,floatCount,0,true,&crop);
+}
+EMSCRIPTEN_KEEPALIVE int spatial_shield_crop_expiry_stage(double actor,double body,double slot,double generation,
+    double assignment,double routeTicket,double x,double z,double radius){
+  const SpatialShieldCropRoute crop{actor,body,slot,generation,assignment,routeTicket,std::array<double,3>{x,z,radius}};
+  return stageWorldProposal(4,0,0,1,true,&crop);
+}
+EMSCRIPTEN_KEEPALIVE int spatial_world_proposal_stage_resources(int kind,int mode,int floatCount,int intCount){return stageWorldProposal(kind,mode,floatCount,intCount,true);}
+EMSCRIPTEN_KEEPALIVE int spatial_world_fixed_gate_stage(int gateCount,int floatCount){
+  if(gateCount<1)return -1;
+  return stageWorldProposal(2,0,floatCount,0,true,nullptr,gateCount);
+}
+EMSCRIPTEN_KEEPALIVE int spatial_world_fixed_gate_inspect(int gateCount,int floatCount){
+  if(gateCount<1)return -1;
+  return stageWorldProposal(2,0,floatCount,0,false,nullptr,gateCount);
+}
+static int stageStaticBarrierRemoval(const std::array<int,3>& ids,int count,double wall=0,double end=0){
+  // Removing an obstacle opens the graph. Retain every acquired route and
+  // bind this exact removal to its prepared draw at the current world stamp.
+  const SpatialWorldProposalInput input{2,count,{},std::vector<int32_t>(ids.begin(),ids.begin()+count),std::nullopt,true};
+  const int staged=wall==0?spatialIntentStageWorld(input,nullptr,0,true):
+    stageSolidWallRuin(input,wall,worldProposalFloatInput.data(),end);
+  if(staged!=1)return staged;
+  std::array<double,6> identity{};if(spatialIntentWorldProposalSnapshot(identity)!=1)return -2;
+  WorldResourcePreview preview;preview.staticBarrierRemoval=true;preview.gateRemovalIds=ids;
+  if(wall!=0)preview.collapse=WorldResourcePreview::Collapse::SolidWall;
+  preview.header={1,identity[0],identity[1],identity[3],2,0,double(terrainInputRevision),double(overlayRevision),double(residencyRevision)};
+  worldResourcePreview=std::make_shared<WorldResourcePreview>(std::move(preview));return 1;
+}
+static int stageSolidWallRemoval(int id,double wall,double end){
+  if(id<=0||worldProposalFloatInput.size()!=6)return -1;
+  const auto found=barrierIndex().byId.find(id);
+  if(found==barrierIndex().byId.end()||!spatialIntentGateProxyRetirementAllowed(id))return -2;
+  const auto& barrier=found->second;const auto* expected=worldProposalFloatInput.data();
+  if(barrier.fixedGate[2]||barrier.passMask||expected[5]!=0||barrier.x!=expected[0]||barrier.z!=expected[1]||
+     barrier.halfX!=expected[2]||barrier.halfZ!=expected[3]||barrier.yaw!=expected[4])return -2;
+  return stageStaticBarrierRemoval({id,0,0},1,wall,end);
+}
+EMSCRIPTEN_KEEPALIVE int spatial_world_solid_wall_removal_stage(int id){
+  return stageSolidWallRemoval(id,0,0);
+}
+EMSCRIPTEN_KEEPALIVE int spatial_solid_wall_ruin_stage(double wall,int id,double end){
+  if(!std::isfinite(wall)||wall<=0)return -1;
+  return stageSolidWallRemoval(id,wall,end);
+}
+EMSCRIPTEN_KEEPALIVE int spatial_world_fixed_gate_removal_stage(int left,int right,int passage){
+  const std::array<int,3> ids{left,right,passage};
+  if(left<=0||right<=0||passage<=0||left==right||left==passage||right==passage||worldProposalFloatInput.size()!=18)return -1;
+  for(size_t i=0;i<ids.size();i++){
+    const auto found=barrierIndex().byId.find(ids[i]);
+    if(found==barrierIndex().byId.end()||!spatialIntentGateProxyRetirementAllowed(ids[i]))return -2;
+    const auto& barrier=found->second;const auto* expected=worldProposalFloatInput.data()+6*i;
+    const int mask=i==2?1:0;
+    if(barrier.fixedGate!=ids||barrier.passMask!=mask||expected[5]!=mask||barrier.x!=expected[0]||barrier.z!=expected[1]||
+       barrier.halfX!=expected[2]||barrier.halfZ!=expected[3]||barrier.yaw!=expected[4])return -2;
+  }
+  return stageStaticBarrierRemoval(ids,3);
+}
+// The original world preview for kinds12/24/25 owns no terrain buffers. Refresh its
+// receipt only after native recomputation; other families keep exact snapshots.
+EMSCRIPTEN_KEEPALIVE int spatial_world_proposal_revalidate_stop(double session,double ticket){
+  if(!worldResourcePreview||(worldResourcePreview->header[4]!=12&&worldResourcePreview->header[4]!=24&&worldResourcePreview->header[4]!=25)||worldResourcePreview->header[1]!=session||worldResourcePreview->header[2]!=ticket)return -1;
+  std::array<double,8> translation{};const int result=spatialIntentRevalidateWorkerRouteStop(session,ticket,translation);
+  if(result!=1){if(result!=-1)worldResourcePreview.reset();return result;}
+  std::array<double,6> identity{};if(spatialIntentWorldProposalSnapshot(identity)!=1){worldResourcePreview.reset();return -2;}
+  auto& h=worldResourcePreview->header;h[2]=identity[1];h[3]=identity[3];return 1;
+}
+EMSCRIPTEN_KEEPALIVE int spatial_world_gate_removal_version(){return 4;}
+EMSCRIPTEN_KEEPALIVE int spatial_world_gate_removal_stage(double id){
+ WorldResourcePreview preview;preview.gateRemoval=true;
+ const int result=spatialIntentStageGateRemoval(id,preview.gateRemovalIds);if(result!=1)return result;
+ std::array<double,6> identity{};if(spatialIntentWorldProposalSnapshot(identity)!=1)return -2;
+ preview.header={1,identity[0],identity[1],identity[3],2,0,double(terrainInputRevision),double(overlayRevision),double(residencyRevision)};
+ worldResourcePreview=std::make_shared<WorldResourcePreview>(std::move(preview));return 1;
+}
+EMSCRIPTEN_KEEPALIVE const int* spatial_world_gate_removal_ids_ptr(double session,double ticket){
+ if(!worldResourcePreview||(!worldResourcePreview->gateRemoval&&!worldResourcePreview->staticBarrierRemoval)||worldResourcePreview->header[1]!=session||worldResourcePreview->header[2]!=ticket)return nullptr;
+ return worldResourcePreview->gateRemovalIds.data();
+}
+EMSCRIPTEN_KEEPALIVE int spatial_world_gate_removal_revalidate(double session,double ticket){
+ if(!worldResourcePreview||!worldResourcePreview->gateRemoval||worldResourcePreview->header[1]!=session||worldResourcePreview->header[2]!=ticket)return -1;
+ const int result=spatialIntentRevalidateGateRemoval(session,ticket);if(result!=1){if(result!=-1)worldResourcePreview.reset();return result;}
+ std::array<double,6> identity{};if(spatialIntentWorldProposalSnapshot(identity)!=1){worldResourcePreview.reset();return -2;}
+ auto& h=worldResourcePreview->header;h[2]=identity[1];h[3]=identity[3];return 1;
+}
+EMSCRIPTEN_KEEPALIVE int spatial_world_gate_addition_version(){return 1;}
+static int stageGateAdditions(const std::vector<std::array<double,8>>& gates,const std::vector<float>& solids){
+ WorldResourcePreview preview;preview.gateAddition=true;
+ const int result=spatialIntentStageGateAdditions(gates,nextBarrierId,solids,preview.barrierAdditions);if(result!=1)return result;
+ std::array<double,6> identity{};if(spatialIntentWorldProposalSnapshot(identity)!=1)return -2;
+ preview.header={1,identity[0],identity[1],identity[3],2,0,double(terrainInputRevision),double(overlayRevision),double(residencyRevision)};
+ worldResourcePreview=std::make_shared<WorldResourcePreview>(std::move(preview));return 1;
+}
+EMSCRIPTEN_KEEPALIVE int spatial_world_gate_addition_stage(double id,int model,double x,double z,double yaw,double sx,double sz){
+ return stageGateAdditions({{id,double(model),x,z,yaw,sx,sz,0}},{});
+}
+static std::vector<std::array<double,8>> worldGateAdditionInputs;
+EMSCRIPTEN_KEEPALIVE double* spatial_world_gate_additions_input(int count){
+ if(count<1||count>256)return nullptr;
+ worldGateAdditionInputs.resize(count);return worldGateAdditionInputs.front().data();
+}
+static bool enclosedGateSolidInputValid(int floatCount){
+ if(floatCount<0||floatCount%6||size_t(floatCount)!=worldProposalFloatInput.size())return false;
+ for(int i=0;i<floatCount;i+=6){
+  const auto* p=worldProposalFloatInput.data()+i;
+  if(!std::all_of(p,p+5,[](float v){return std::isfinite(v);})||p[2]<=0||p[2]>100||p[3]<=0||p[3]>100||p[5]!=0)return false;
+ }
+ return true;
+}
+EMSCRIPTEN_KEEPALIVE int spatial_world_gate_enclosure_travel(double id,int model,double x,double z,double yaw,double sx,double sz,int floatCount){
+ if(floatCount>255*6||!enclosedGateSolidInputValid(floatCount))return 0;
+ return spatialIntentGateEnclosureTravel({id,double(model),x,z,yaw,sx,sz},worldProposalFloatInput);
+}
+EMSCRIPTEN_KEEPALIVE int spatial_world_gate_additions_stage(int count,int floatCount){
+ if(count<1||size_t(count)!=worldGateAdditionInputs.size()||count+floatCount/6>256||!enclosedGateSolidInputValid(floatCount)||
+    std::any_of(worldGateAdditionInputs.begin(),worldGateAdditionInputs.end(),[](const auto& gate){return gate[7]==0;}))return -1;
+ return stageGateAdditions(worldGateAdditionInputs,worldProposalFloatInput);
+}
+EMSCRIPTEN_KEEPALIVE const float* spatial_world_gate_addition_proxies_ptr(double session,double ticket){
+ if(!worldResourcePreview||!worldResourcePreview->gateAddition||worldResourcePreview->header[1]!=session||worldResourcePreview->header[2]!=ticket)return nullptr;
+ return worldResourcePreview->barrierAdditions.data();
+}
+EMSCRIPTEN_KEEPALIVE int spatial_world_barrier_addition_version(){return 1;}
+static int revalidateBarrierResources(double session,double ticket,bool gateAddition){
+  if(!worldResourcePreview||worldResourcePreview->gateAddition!=gateAddition)return -1;
+  if(worldResourcePreview->header[4]!=2||worldResourcePreview->header[1]!=session||worldResourcePreview->header[2]!=ticket||
+     (worldResourcePreview->barrierAdditions.empty()&&!worldResourcePreview->staticBarrierRemoval))return -1;
+  const auto& f=worldResourcePreview->barrierAdditions;std::vector<SpatialStaticMutation> shapes;
+  for(size_t i=0;i<f.size();i+=6){const float yaw=f[i+4];const Barrier b={0,f[i],f[i+1],f[i+2],f[i+3],yaw,float(std::cos(yaw)),float(std::sin(yaw)),uint8_t(f[i+5])};shapes.push_back(barrierMutation(b,fixedPassageRow(int(i/6),worldResourcePreview->fixedGateCount)?2:3));}
+  std::array<double,8> translation{};const int result=spatialIntentRevalidateBarrierAddition(session,ticket,shapes.data(),int(shapes.size()),translation);
+  if(result!=1){if(result!=-1)worldResourcePreview.reset();return result;}
+  std::array<double,6> identity{};if(spatialIntentWorldProposalSnapshot(identity)!=1){worldResourcePreview.reset();return -2;}
+  auto& h=worldResourcePreview->header;h[2]=identity[1];h[3]=identity[3];return 1;
+}
+EMSCRIPTEN_KEEPALIVE int spatial_world_proposal_revalidate_barriers(double session,double ticket){return revalidateBarrierResources(session,ticket,false);}
+EMSCRIPTEN_KEEPALIVE int spatial_world_gate_addition_revalidate(double session,double ticket){return revalidateBarrierResources(session,ticket,true);}
+EMSCRIPTEN_KEEPALIVE int spatial_world_proposal_resource_version(){return 1;}
+EMSCRIPTEN_KEEPALIVE int spatial_world_proposal_resource_snapshot(double session,double ticket){
+  if(!worldResourcePreview)return 0;
+  const auto& h=worldResourcePreview->header;
+  if(h[1]!=session||h[2]!=ticket||worldResourcePreview->addition&&!preparedNavigationCurrent(*worldResourcePreview->addition)||worldResourcePreview->propChange&&!preparedNavigationCurrent(*worldResourcePreview->propChange)||worldResourcePreview->terrainChange&&!preparedNavigationCurrent(worldResourcePreview->terrainChange->navigation))return -1;
+  std::array<double,6> identity{};
+  if(spatialIntentWorldProposalSnapshot(identity)!=1||identity[0]!=session||identity[1]!=ticket||identity[3]!=h[3]||identity[5]!=h[4]||
+     h[6]!=double(terrainInputRevision)||h[7]!=double(overlayRevision)||h[8]!=double(residencyRevision))return -1;
+  return 1;
+}
+EMSCRIPTEN_KEEPALIVE const double* spatial_world_proposal_resource_header_ptr(){return worldResourcePreview?worldResourcePreview->header.data():nullptr;}
+EMSCRIPTEN_KEEPALIVE int spatial_world_proposal_center_owner(double session,double ticket){
+  return spatial_world_proposal_resource_snapshot(session,ticket)==1?worldResourcePreview->workCenter:0;
+}
+EMSCRIPTEN_KEEPALIVE const int32_t* spatial_world_proposal_resource_changes_ptr(){return worldResourcePreview?worldResourcePreview->changes.data():nullptr;}
+extern "C++" {
+std::pair<void*,size_t> worldResourceBuffer(WorldResourcePreview* owner,int index,int field){
+  if(!owner||index<0||size_t(index)*3+2>=owner->changes.size())return {nullptr,0};
+  const auto& rows=owner->changes;const size_t at=size_t(index)*3;
+  if(rows[at]!=1)return {nullptr,0};
+  const auto found=owner->chunks.find({rows[at+1],rows[at+2]});if(found==owner->chunks.end())return {nullptr,0};
+  auto& d=found->second;
+  switch(field){
+    case 0:return {d.heights.data(),d.heights.size()*sizeof(float)};
+    case 1:return {d.colors.data(),d.colors.size()*sizeof(float)};
+    case 2:return {d.groundMask.data(),d.groundMask.size()};
+    case 3:return {d.water.data(),d.water.size()};
+    case 4:return {d.waterLevels.data(),d.waterLevels.size()*sizeof(float)};
+    case 5:return {d.waterTriangles.data(),d.waterTriangles.size()*sizeof(float)};
+    case 6:return {d.props.data(),d.props.size()*sizeof(Prop)};
+  }
+  return {nullptr,0};
+}
+}
+EMSCRIPTEN_KEEPALIVE void* spatial_world_proposal_resource_buffer_ptr(int index,int field){return worldResourceBuffer(worldResourcePreview.get(),index,field).first;}
+EMSCRIPTEN_KEEPALIVE int spatial_world_proposal_resource_buffer_bytes(int index,int field){return int(worldResourceBuffer(worldResourcePreview.get(),index,field).second);}
+EMSCRIPTEN_KEEPALIVE int spatial_world_proposal_resource_release(double session,double ticket){
+  if(!worldResourcePreview||worldResourcePreview->header[1]!=session||worldResourcePreview->header[2]!=ticket)return 0;
+  worldResourcePreview.reset();return 1;
+}
+EMSCRIPTEN_KEEPALIVE int spatial_world_resource_prepared_snapshot(double session,double ticket){
+  if(spatial_world_resource_snapshot()!=1)return -1;
+  const auto& p=*worldResourcePublication;if(p.header[1]!=session||p.header[2]!=ticket)return -1;
+  return p.prepared?1:0;
+}
+EMSCRIPTEN_KEEPALIVE void* spatial_world_resource_buffer_ptr(int index,int field){return worldResourceBuffer(worldResourcePublication?worldResourcePublication->prepared.get():nullptr,index,field).first;}
+EMSCRIPTEN_KEEPALIVE int spatial_world_resource_buffer_bytes(int index,int field){return int(worldResourceBuffer(worldResourcePublication?worldResourcePublication->prepared.get():nullptr,index,field).second);}
+int commitWorldProposal(double session,double ticket,double sequence,double time,double clockSequence,bool stopBound,double preparedTicket,bool barrierBound=false,bool gateBound=false,bool removalBound=false,WorldResourcePreview::Collapse collapse=WorldResourcePreview::Collapse::None,double wall=0){
+  const bool hasPrepared=worldResourcePreview&&worldResourcePreview->header[1]==session&&worldResourcePreview->header[2]==ticket;
+  if(removalBound&&(!hasPrepared||!worldResourcePreview->gateRemoval)||hasPrepared&&worldResourcePreview->gateRemoval&&!removalBound)return -1;
+  if(gateBound&&(!hasPrepared||!worldResourcePreview->gateAddition)||hasPrepared&&worldResourcePreview->gateAddition&&!gateBound)return -1;
+  const auto preparedCollapse=hasPrepared?worldResourcePreview->collapse:WorldResourcePreview::Collapse::None;
+  if(collapse!=preparedCollapse)return -1;
+  if(collapse!=WorldResourcePreview::Collapse::None){
+    const auto& h=worldResourcePreview->header;
+    if(h[6]!=double(terrainInputRevision)||h[7]!=double(overlayRevision)||h[8]!=double(residencyRevision))return -2;
+  }else if(hasPrepared&&spatial_world_proposal_resource_snapshot(session,ticket)!=1)return -2;
+  struct ApplyingGuard {WorldResourcePreview* previous;~ApplyingGuard(){worldResourcePreviewApplying=previous;}} applyingGuard{worldResourcePreviewApplying};
+  // The legacy restoration without native bodies has different halo/revision
+  // semantics. Keep its canonical path until that owner uses protected commits.
+  const bool villagePrepared=hasPrepared&&worldResourcePreview->header[4]==spatialVillageFoundationKind&&worldResourcePreview->terrainChange;
+  const bool installingPrepared=hasPrepared&&(villagePrepared||worldResourcePreview->workCenter||worldResourcePreview->header[4]==6||worldResourcePreview->header[4]==8||worldResourcePreview->header[4]==9&&spatialIntentPropsProtected()||worldResourcePreview->header[4]==10&&spatialIntentTerrainProtected());
+  worldResourcePreviewApplying=installingPrepared?worldResourcePreview.get():nullptr;
+  std::array<double,5> stopBinding{},barrierBinding{};SpatialWorldProposalInput input;
+  const int valid=collapse==WorldResourcePreview::Collapse::Center?takeCenterRuin(session,ticket,time,input):
+    collapse==WorldResourcePreview::Collapse::SolidWall?takeSolidWallRuin(session,ticket,wall,time,input):
+    (gateBound||removalBound)?1:
+    barrierBound?spatialIntentTakeBarrierAddition(session,ticket,sequence,time,clockSequence,preparedTicket,input,barrierBinding):
+    stopBound?spatialIntentTakeWorkerRouteStop(session,ticket,sequence,time,clockSequence,preparedTicket,input,stopBinding):
+    spatialIntentTakeWorld(session,ticket,sequence,time,clockSequence,input);
+
+  if(valid!=1)return valid;
+  if(input.kind==spatialVillageFoundationKind&&!villagePrepared)return -2;
+  if(input.kind==3&&!input.integers.empty()&&(!hasPrepared||worldResourcePreview->workCenter!=input.integers[0]))return -2;
+  if(input.shieldCrop&&!spatialIntentCaptureShieldCropStop(*input.shieldCrop))return -2;
+  worldProposalResult.clear();
+  if(!stopBound&&(input.kind==12||input.kind==24||input.kind==25))stopBinding={1,ticket,time,ticket,time};
+  std::map<std::pair<int,int>,int> resources;
+  struct ResourceGuard {
+    std::map<std::pair<int,int>,int>* previous;
+    explicit ResourceGuard(std::map<std::pair<int,int>,int>& target):previous(worldResourceCapture){worldResourceCapture=&target;}
+    ~ResourceGuard(){worldResourceCapture=previous;}
+  } recording(resources);
+  const int result=removalBound?spatialIntentCommitGateRemoval(session,ticket,sequence,time,clockSequence,preparedTicket,input,barrierBinding,applyWorldProposalInput):gateBound?spatialIntentCommitGateAddition(session,ticket,sequence,time,clockSequence,preparedTicket,nextBarrierId,input,barrierBinding,applyWorldProposalInput):applyWorldProposalInput(input);
+
+  if(input.shieldCrop)spatialIntentCompleteShieldCropStop(*input.shieldCrop,
+    result!=1?0:input.kind==4?input.integers[0]:worldProposalResult.size()==1?worldProposalResult.front():0);
+  if((gateBound||removalBound)&&result!=1)return result;
+  if(result==1&&(removalBound||hasPrepared&&worldResourcePreview->staticBarrierRemoval))
+    worldProposalResult.assign(input.integers.begin(),input.integers.end());
+  if(result==1){
+    if(input.kind==4&&hasPrepared)worldProposalResult.push_back(input.integers[0]);
+    if(input.kind==6||input.kind==11)recordWorldResourceChunk(worldProposalResult[0],worldProposalResult[1]);
+    if(input.kind==7)for(size_t i=0;i<worldProposalResult.size();i+=2)
+      resources.insert_or_assign({worldProposalResult[i],worldProposalResult[i+1]},2);
+    if(!worldResourcePublication)worldResourcePublication=new WorldResourcePublication();
+    auto& publication=*worldResourcePublication;publication.changes.clear();
+    for(const auto& [point,operation]:resources)publication.changes.insert(publication.changes.end(),{operation,point.first,point.second});
+    publication.header={1,session,ticket,time,double(input.kind),double(resources.size()),
+      double(terrainInputRevision),double(overlayRevision),double(residencyRevision)};
+    publication.prepared.reset();
+    if(hasPrepared&&(installingPrepared||input.kind==11)&&worldResourcePreview->changes==publication.changes)publication.prepared=worldResourcePreview;
+    publication.stopBinding=stopBinding;publication.barrierBinding=barrierBinding;publication.stopSource.fill(0);
+    if(input.kind==12||input.kind==24||input.kind==25){
+      const auto& ids=input.integers;const auto id=[&](int offset){return uint64_t(uint32_t(ids[offset]))|(uint64_t(uint32_t(ids[offset+1]))<<32);};
+      const bool carryFlight=input.kind==25&&input.mode==spatialCarryFlightStopMode;
+      publication.stopSource={carryFlight?2.:1.,double(id(0)),double(id(2)),double(uint32_t(ids[4])),double(uint32_t(ids[5])),double(id(6)),
+        carryFlight?double(id(8)):0.,carryFlight?double(id(10)):0.};
+    }
+    publication.valid=true;
+  }
+  return result==1?1:-6;
+}
+EMSCRIPTEN_KEEPALIVE int spatial_center_ruin_consume(double session,double ticket,double end){
+ return commitWorldProposal(session,ticket,0,end,0,false,0,false,false,false,WorldResourcePreview::Collapse::Center);
+}
+EMSCRIPTEN_KEEPALIVE int spatial_solid_wall_ruin_consume(double session,double ticket,double wall,double end){
+ return commitWorldProposal(session,ticket,0,end,0,false,0,false,false,false,WorldResourcePreview::Collapse::SolidWall,wall);
+}
+EMSCRIPTEN_KEEPALIVE int spatial_world_proposal_commit(double session,double ticket,double sequence,double time,double clockSequence){return commitWorldProposal(session,ticket,sequence,time,clockSequence,false,0);}
+EMSCRIPTEN_KEEPALIVE int spatial_world_proposal_stop_commit_bound(double session,double ticket,double sequence,double time,double clockSequence,double preparedTicket){return commitWorldProposal(session,ticket,sequence,time,clockSequence,true,preparedTicket);}
+EMSCRIPTEN_KEEPALIVE int spatial_world_proposal_barriers_commit_bound(double session,double ticket,double sequence,double time,double clockSequence,double preparedTicket){return commitWorldProposal(session,ticket,sequence,time,clockSequence,false,preparedTicket,true);}
+EMSCRIPTEN_KEEPALIVE int spatial_world_gate_addition_commit_bound(double session,double ticket,double sequence,double time,double clockSequence,double preparedTicket){return commitWorldProposal(session,ticket,sequence,time,clockSequence,false,preparedTicket,true,true);}
+EMSCRIPTEN_KEEPALIVE int spatial_world_gate_removal_commit_bound(double session,double ticket,double sequence,double time,double clockSequence,double preparedTicket){return commitWorldProposal(session,ticket,sequence,time,clockSequence,false,preparedTicket,true,false,true);}
+EMSCRIPTEN_KEEPALIVE const double* spatial_world_barrier_binding_ptr(){
+  if(spatial_world_resource_snapshot()!=1)return nullptr;const auto& p=*worldResourcePublication;
+  return p.header[4]==2&&p.header[5]==0&&p.barrierBinding[0]==1&&p.barrierBinding[3]==p.header[2]&&p.barrierBinding[4]==p.header[3]?p.barrierBinding.data():nullptr;
+}
+// One receipt on the existing last committed world publication, not a history
+// of permissions. The authority attests the prepared/current frontier pair.
+EMSCRIPTEN_KEEPALIVE const double* spatial_world_stop_binding_ptr(){
+  if(spatial_world_resource_snapshot()!=1)return nullptr;
+  const auto& p=*worldResourcePublication;const auto kind=p.header[4];
+  if(kind!=12&&kind!=24&&kind!=25)return nullptr;
+  return p.stopBinding[0]==1&&p.stopBinding[3]==p.header[2]&&p.stopBinding[4]==p.header[3]?p.stopBinding.data():nullptr;
+}
+// Selected source on the same last committed publication. A dependency stopped
+// by its held-disc closure cannot impersonate the source instruction's actor.
+EMSCRIPTEN_KEEPALIVE const double* spatial_world_stop_source_ptr(){
+  if(!spatial_world_stop_binding_ptr()||!worldResourcePublication->stopSource[0])return nullptr;
+  return worldResourcePublication->stopSource.data();
 }
 int spatial_walkable(int x,int z){return walkable(x,z);}
 int spatial_edge(int x,int z,int nx,int nz){return std::abs(x-nx)+std::abs(z-nz)==1&&edge(x,z,nx,nz);}

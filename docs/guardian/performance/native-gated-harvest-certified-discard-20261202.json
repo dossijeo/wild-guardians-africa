@@ -1,0 +1,309 @@
+{
+  "scope": "WASM/WebGPU; exact staged result with certified undispatched commands; not a cadence test",
+  "cases": [
+    {
+      "revision": "e388e74bd11754c9360d73e1e2d7ab703f7cbe42",
+      "mode": "error",
+      "rawSha256": "97fd198eca3448d7ea9cac811f2ecc2483548bc45098daae2243658868645ba0",
+      "fixtureSha256": "5eec424feb5b75dd3f9f1cc3ba63ec3443c17dd7e4d994801396eefb6fb1c1fd",
+      "ok": true,
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "cut": {
+        "sequence": 15,
+        "elapsed": 19.44999999999992,
+        "ticket": 80
+      },
+      "hosted": {
+        "authorityCut": {
+          "sequence": 15,
+          "elapsed": 19.44999999999992,
+          "discardedCommands": [
+            16
+          ]
+        }
+      },
+      "window": {
+        "phase": "running",
+        "pendingKinds": [
+          "tutorialCommand"
+        ],
+        "pendingIds": [
+          16
+        ],
+        "visualFault": false,
+        "checkpointThrough": 15,
+        "received": 15,
+        "exact": true,
+        "supplied": true,
+        "lostHosted": false
+      },
+      "replacement": {
+        "elapsed": 19.44999999999992,
+        "sequence": 15
+      },
+      "draw": [
+        {
+          "epoch": "a1f8c3e8-9c4e-44e4-a8f3-a68ec9994e5c/1",
+          "elapsed": 19.39999999999992,
+          "age": 0,
+          "body": 1,
+          "actor": 900011
+        },
+        {
+          "epoch": "23d3ebbf-ff60-456b-a0b0-9ea50db258c1/1",
+          "elapsed": 19.44999999999992,
+          "age": 0,
+          "body": 1,
+          "actor": 900011
+        }
+      ],
+      "drained": true,
+      "settlement": {
+        "picked": [
+          {
+            "id": "event-29210",
+            "type": "CropPicked",
+            "workerId": "worker-900011",
+            "targetId": "plant-1000002",
+            "crateId": "crate-1000004",
+            "simulationTime": 22.89999999999997,
+            "presentation": {
+              "x": -14,
+              "z": 13.8
+            }
+          }
+        ],
+        "delivered": [
+          {
+            "id": "event-29212",
+            "type": "CrateDelivered",
+            "workerId": "worker-900011",
+            "targetId": "crate-1000004",
+            "species": "mijo",
+            "multiplyIncome": {
+              "n": "0",
+              "d": "1"
+            },
+            "simulationTime": 32.0000000000001
+          }
+        ],
+        "credit": {
+          "n": "14",
+          "d": "1"
+        }
+      },
+      "errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    },
+    {
+      "revision": "e388e74bd11754c9360d73e1e2d7ab703f7cbe42",
+      "mode": "error",
+      "rawSha256": "934edf4b2d498c658e9f6782eddb053ccaaf6902ab02b6fc978ebbc1a6836abd",
+      "fixtureSha256": "5eec424feb5b75dd3f9f1cc3ba63ec3443c17dd7e4d994801396eefb6fb1c1fd",
+      "ok": true,
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "cut": {
+        "sequence": 15,
+        "elapsed": 19.44999999999992,
+        "ticket": 80
+      },
+      "hosted": {
+        "authorityCut": {
+          "sequence": 15,
+          "elapsed": 19.44999999999992,
+          "discardedCommands": [
+            16
+          ]
+        }
+      },
+      "window": {
+        "phase": "running",
+        "pendingKinds": [
+          "tutorialCommand"
+        ],
+        "pendingIds": [
+          16
+        ],
+        "visualFault": false,
+        "checkpointThrough": 15,
+        "received": 15,
+        "exact": true,
+        "supplied": true,
+        "lostHosted": false
+      },
+      "replacement": {
+        "elapsed": 19.44999999999992,
+        "sequence": 15
+      },
+      "draw": [
+        {
+          "epoch": "94ac1ab8-a114-4c0c-b997-222b916d17b8/1",
+          "elapsed": 19.39999999999992,
+          "age": 0,
+          "body": 1,
+          "actor": 900011
+        },
+        {
+          "epoch": "e0807eb8-aa74-4563-bec9-4998d8a7de76/1",
+          "elapsed": 19.44999999999992,
+          "age": 0,
+          "body": 1,
+          "actor": 900011
+        }
+      ],
+      "drained": true,
+      "settlement": {
+        "picked": [
+          {
+            "id": "event-29210",
+            "type": "CropPicked",
+            "workerId": "worker-900011",
+            "targetId": "plant-1000002",
+            "crateId": "crate-1000004",
+            "simulationTime": 22.99999999999997,
+            "presentation": {
+              "x": -14,
+              "z": 13.8
+            }
+          }
+        ],
+        "delivered": [
+          {
+            "id": "event-29212",
+            "type": "CrateDelivered",
+            "workerId": "worker-900011",
+            "targetId": "crate-1000004",
+            "species": "mijo",
+            "multiplyIncome": {
+              "n": "0",
+              "d": "1"
+            },
+            "simulationTime": 32.050000000000104
+          }
+        ],
+        "credit": {
+          "n": "14",
+          "d": "1"
+        }
+      },
+      "errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    },
+    {
+      "revision": "d7ed9db20982bb03fc1515c06ab000026abe7756",
+      "mode": "silent",
+      "rawSha256": "69a7e4828085275694e83e2bef705f9aad49f2fa8b354202447fa58752143041",
+      "fixtureSha256": "5eec424feb5b75dd3f9f1cc3ba63ec3443c17dd7e4d994801396eefb6fb1c1fd",
+      "ok": true,
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "cut": {
+        "sequence": 16,
+        "elapsed": 19.44999999999992,
+        "ticket": 84
+      },
+      "hosted": {
+        "authorityCut": {
+          "sequence": 16,
+          "elapsed": 19.44999999999992,
+          "discardedCommands": [
+            17,
+            18,
+            19
+          ]
+        },
+        "message": "Simulation authority stopped responding"
+      },
+      "window": {
+        "phase": "running",
+        "pendingKinds": [
+          "tutorialCommand",
+          "tutorialCommand",
+          "tutorialCommand"
+        ],
+        "pendingIds": [
+          17,
+          18,
+          19
+        ],
+        "visualFault": false,
+        "checkpointThrough": 16,
+        "received": 16,
+        "exact": true,
+        "supplied": true,
+        "lostHosted": false
+      },
+      "replacement": {
+        "elapsed": 19.44999999999992,
+        "sequence": 16
+      },
+      "draw": [
+        {
+          "epoch": "aad3b9cf-a95d-4320-9383-f715585d7961/1",
+          "elapsed": 19.39999999999992,
+          "age": 0,
+          "body": 1,
+          "actor": 900011
+        },
+        {
+          "epoch": "12d2c8de-3773-4de1-8d82-857fd2caa6b5/1",
+          "elapsed": 19.44999999999992,
+          "age": 0,
+          "body": 1,
+          "actor": 900011
+        }
+      ],
+      "drained": true,
+      "settlement": {
+        "picked": [
+          {
+            "id": "event-29210",
+            "type": "CropPicked",
+            "workerId": "worker-900011",
+            "targetId": "plant-1000002",
+            "crateId": "crate-1000004",
+            "simulationTime": 22.79999999999997,
+            "presentation": {
+              "x": -14,
+              "z": 13.8
+            }
+          }
+        ],
+        "delivered": [
+          {
+            "id": "event-29212",
+            "type": "CrateDelivered",
+            "workerId": "worker-900011",
+            "targetId": "crate-1000004",
+            "species": "mijo",
+            "multiplyIncome": {
+              "n": "0",
+              "d": "1"
+            },
+            "simulationTime": 31.900000000000098
+          }
+        ],
+        "credit": {
+          "n": "14",
+          "d": "1"
+        }
+      },
+      "errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    }
+  ]
+}

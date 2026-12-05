@@ -1,0 +1,290 @@
+{
+  "revision": "2e4e3e02eda8e0f230c4b2e74943a9715e91b0b0",
+  "fixtureSha256": "bd5f354468e615f750e71b597eb5f93af084969a9f02cb8aa94002188b3dd050",
+  "controlSha256": "5763b72b35c229b89a4043c77bd8d871e1ed49f4f8e2c4753475bed187c62682",
+  "resumedSha256": "cac721807627fa41bf86e7dd339bb4e608f953eae942a33605bdd1395dc8bab6",
+  "semanticEqual": true,
+  "eventsEqual": true,
+  "drawEqual": true,
+  "exactEventTimes": false,
+  "timeDeltas": [
+    {
+      "type": "RaidSpawned",
+      "seconds": 0
+    },
+    {
+      "type": "AnimalLogicalHit",
+      "seconds": -1.0999999999989996
+    },
+    {
+      "type": "AnimalLogicalHit",
+      "seconds": -1.0999999999989996
+    },
+    {
+      "type": "AnimalRetreating",
+      "seconds": -1.0999999999989996
+    },
+    {
+      "type": "RaidEnded",
+      "seconds": -1.149999999998954
+    }
+  ],
+  "admissionDifference": {
+    "index": 1,
+    "kind": 27,
+    "purpose": "center",
+    "actorId": 28,
+    "bodyId": 1,
+    "targetId": 2,
+    "control": {
+      "effectiveTime": 409.75181618884545,
+      "endTime": 414.2934830132161,
+      "firstDrawElapsed": 411.0018161888443
+    },
+    "resumed": {
+      "effectiveTime": 408.8018161888463,
+      "endTime": 413.34348301321694,
+      "firstDrawElapsed": 409.9018161888453
+    }
+  },
+  "control": {
+    "outcome": {
+      "hp": 560,
+      "crops": [
+        "plant-3",
+        "plant-5"
+      ],
+      "workers": [
+        [
+          "worker-21",
+          "person-20",
+          "home"
+        ]
+      ],
+      "gateOpening": 0,
+      "ledgerUnchanged": true
+    },
+    "events": [
+      {
+        "type": "RaidSpawned",
+        "raidId": "raid-1-night",
+        "actors": [
+          {
+            "id": "animal-28",
+            "species": "warthog"
+          }
+        ],
+        "simulationTime": 370.50227023610705
+      },
+      {
+        "type": "AnimalLogicalHit",
+        "targetId": "structure-2",
+        "species": "warthog",
+        "attackId": "attack-43",
+        "simulationTime": 415.5518161888402
+      },
+      {
+        "type": "AnimalLogicalHit",
+        "targetId": "structure-2",
+        "species": "warthog",
+        "attackId": "attack-46",
+        "simulationTime": 421.3518161888349
+      },
+      {
+        "type": "AnimalRetreating",
+        "targetId": "animal-28",
+        "species": "warthog",
+        "simulationTime": 421.3718161888349
+      },
+      {
+        "type": "RaidEnded",
+        "simulationTime": 436.49181618882113
+      }
+    ],
+    "draw": [
+      {
+        "kind": 26,
+        "purpose": "center",
+        "actorId": 28,
+        "bodyId": 1,
+        "targetId": 2
+      },
+      {
+        "kind": 27,
+        "purpose": "center",
+        "actorId": 28,
+        "bodyId": 1,
+        "targetId": 2
+      },
+      {
+        "kind": 26,
+        "purpose": "center",
+        "actorId": 28,
+        "bodyId": 1,
+        "targetId": 2
+      },
+      {
+        "kind": 27,
+        "purpose": "center",
+        "actorId": 28,
+        "bodyId": 1,
+        "targetId": 2
+      },
+      {
+        "kind": 26,
+        "purpose": "retreat",
+        "actorId": 28,
+        "bodyId": 1,
+        "targetId": null
+      }
+    ],
+    "drawClocks": [
+      {
+        "effectiveTime": 370.5518161888811,
+        "endTime": 407.7271180465143,
+        "firstDrawElapsed": 372.5518161888793
+      },
+      {
+        "effectiveTime": 409.75181618884545,
+        "endTime": 414.2934830132161,
+        "firstDrawElapsed": 411.0018161888443
+      },
+      {
+        "effectiveTime": 415.60181618884013,
+        "endTime": 415.60181618884013,
+        "firstDrawElapsed": 416.1018161888397
+      },
+      {
+        "effectiveTime": 416.15181618883963,
+        "endTime": 420.69348301321025,
+        "firstDrawElapsed": 416.80181618883904
+      },
+      {
+        "effectiveTime": 421.40181618883486,
+        "endTime": 435.87291342573764,
+        "firstDrawElapsed": 422.0018161888343
+      }
+    ],
+    "absentActor": 28
+  },
+  "resumed": {
+    "outcome": {
+      "hp": 560,
+      "crops": [
+        "plant-3",
+        "plant-5"
+      ],
+      "workers": [
+        [
+          "worker-21",
+          "person-20",
+          "home"
+        ]
+      ],
+      "gateOpening": 0,
+      "ledgerUnchanged": true
+    },
+    "events": [
+      {
+        "type": "RaidSpawned",
+        "raidId": "raid-1-night",
+        "actors": [
+          {
+            "id": "animal-28",
+            "species": "warthog"
+          }
+        ],
+        "simulationTime": 370.50227023610705
+      },
+      {
+        "type": "AnimalLogicalHit",
+        "targetId": "structure-2",
+        "species": "warthog",
+        "attackId": "attack-43",
+        "simulationTime": 414.4518161888412
+      },
+      {
+        "type": "AnimalLogicalHit",
+        "targetId": "structure-2",
+        "species": "warthog",
+        "attackId": "attack-46",
+        "simulationTime": 420.2518161888359
+      },
+      {
+        "type": "AnimalRetreating",
+        "targetId": "animal-28",
+        "species": "warthog",
+        "simulationTime": 420.2718161888359
+      },
+      {
+        "type": "RaidEnded",
+        "simulationTime": 435.3418161888222
+      }
+    ],
+    "draw": [
+      {
+        "kind": 26,
+        "purpose": "center",
+        "actorId": 28,
+        "bodyId": 1,
+        "targetId": 2
+      },
+      {
+        "kind": 27,
+        "purpose": "center",
+        "actorId": 28,
+        "bodyId": 1,
+        "targetId": 2
+      },
+      {
+        "kind": 26,
+        "purpose": "center",
+        "actorId": 28,
+        "bodyId": 1,
+        "targetId": 2
+      },
+      {
+        "kind": 27,
+        "purpose": "center",
+        "actorId": 28,
+        "bodyId": 1,
+        "targetId": 2
+      },
+      {
+        "kind": 26,
+        "purpose": "retreat",
+        "actorId": 28,
+        "bodyId": 1,
+        "targetId": null
+      }
+    ],
+    "drawClocks": [
+      {
+        "effectiveTime": 370.5518161888811,
+        "endTime": 407.7271180465143,
+        "firstDrawElapsed": 371.60181618888015
+      },
+      {
+        "effectiveTime": 408.8018161888463,
+        "endTime": 413.34348301321694,
+        "firstDrawElapsed": 409.9018161888453
+      },
+      {
+        "effectiveTime": 414.50181618884113,
+        "endTime": 414.50181618884113,
+        "firstDrawElapsed": 415.05181618884063
+      },
+      {
+        "effectiveTime": 415.1018161888406,
+        "endTime": 419.6434830132112,
+        "firstDrawElapsed": 415.70181618884004
+      },
+      {
+        "effectiveTime": 420.30181618883586,
+        "endTime": 434.77291342573864,
+        "firstDrawElapsed": 420.85181618883536
+      }
+    ],
+    "absentActor": 28
+  }
+}

@@ -1,0 +1,181 @@
+{
+  "save": "3fe4fed72fb4ddc06975ea194a22859cd70294696f2ab3a1a72967ea799c2cc2",
+  "quality": "media",
+  "path": "Start, 54 m west over 90 RAF callbacks, return over 90 RAF callbacks. Time paused. Viewport 832x512. Two observations at each endpoint. Each image pair has WebGL at left and integrated WebGPU at right.",
+  "samples": [
+    {
+      "place": "start",
+      "repeat": false,
+      "eye": [
+        76,
+        28.668869972229004,
+        37
+      ],
+      "target": [
+        60,
+        9.668869972229004,
+        0
+      ],
+      "time": 300.3,
+      "elapsed": 612.8999999999783,
+      "draw": {
+        "seq": 261,
+        "cam": 49,
+        "clock": 612.8999999999783
+      },
+      "cameraVersion": 49,
+      "coverage": 170,
+      "reference": 843,
+      "webgpu": 843,
+      "missing": 0,
+      "extra": 0,
+      "commonDifferentGeometry": 0,
+      "rgbMAE": 2.341743664863782
+    },
+    {
+      "place": "start",
+      "repeat": true,
+      "eye": [
+        76,
+        28.668869972229004,
+        37
+      ],
+      "target": [
+        60,
+        9.668869972229004,
+        0
+      ],
+      "time": 300.3,
+      "elapsed": 612.8999999999783,
+      "draw": {
+        "seq": 265,
+        "cam": 51,
+        "clock": 612.8999999999783
+      },
+      "cameraVersion": 51,
+      "coverage": 170,
+      "reference": 843,
+      "webgpu": 843,
+      "missing": 0,
+      "extra": 0,
+      "commonDifferentGeometry": 0,
+      "rgbMAE": 2.341778094951923
+    },
+    {
+      "place": "west",
+      "repeat": false,
+      "eye": [
+        22,
+        28.668869972229004,
+        37
+      ],
+      "target": [
+        6,
+        9.668869972229004,
+        0
+      ],
+      "time": 300.3,
+      "elapsed": 612.8999999999783,
+      "draw": {
+        "seq": 319,
+        "cam": 143,
+        "clock": 612.8999999999783
+      },
+      "cameraVersion": 143,
+      "coverage": 171,
+      "reference": 850,
+      "webgpu": 788,
+      "missing": 65,
+      "extra": 3,
+      "commonDifferentGeometry": 5,
+      "rgbMAE": 7.209999280098157
+    },
+    {
+      "place": "west",
+      "repeat": true,
+      "eye": [
+        22,
+        28.668869972229004,
+        37
+      ],
+      "target": [
+        6,
+        9.668869972229004,
+        0
+      ],
+      "time": 300.3,
+      "elapsed": 612.8999999999783,
+      "draw": {
+        "seq": 323,
+        "cam": 145,
+        "clock": 612.8999999999783
+      },
+      "cameraVersion": 145,
+      "coverage": 171,
+      "reference": 850,
+      "webgpu": 788,
+      "missing": 65,
+      "extra": 3,
+      "commonDifferentGeometry": 5,
+      "rgbMAE": 7.210014930138221
+    },
+    {
+      "place": "return",
+      "repeat": false,
+      "eye": [
+        76,
+        28.668869972229004,
+        37
+      ],
+      "target": [
+        60,
+        9.668869972229004,
+        0
+      ],
+      "time": 300.3,
+      "elapsed": 612.8999999999783,
+      "draw": {
+        "seq": 375,
+        "cam": 237,
+        "clock": 612.8999999999783
+      },
+      "cameraVersion": 237,
+      "coverage": 170,
+      "reference": 843,
+      "webgpu": 843,
+      "missing": 0,
+      "extra": 0,
+      "commonDifferentGeometry": 0,
+      "rgbMAE": 2.3520609537760415
+    },
+    {
+      "place": "return",
+      "repeat": true,
+      "eye": [
+        76,
+        28.668869972229004,
+        37
+      ],
+      "target": [
+        60,
+        9.668869972229004,
+        0
+      ],
+      "time": 300.3,
+      "elapsed": 612.8999999999783,
+      "draw": {
+        "seq": 378,
+        "cam": 239,
+        "clock": 612.8999999999783
+      },
+      "cameraVersion": 239,
+      "coverage": 170,
+      "reference": 843,
+      "webgpu": 843,
+      "missing": 0,
+      "extra": 0,
+      "commonDifferentGeometry": 0,
+      "rgbMAE": 2.35205078125
+    }
+  ]
+}

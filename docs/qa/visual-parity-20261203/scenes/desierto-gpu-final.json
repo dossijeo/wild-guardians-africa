@@ -1,0 +1,59 @@
+{
+  "save": ".cache/home-gate-removal/mixed-adobe-motor-public-save.json",
+  "sha256": "56825e2fe099acdcdf793c4f0570eb2a0e5439a08e67cd05b34f9b6e045178ba",
+  "pose": {
+    "position": [
+      76,
+      39.507015228271484,
+      37
+    ],
+    "target": [
+      60,
+      20.507015228271484,
+      0
+    ],
+    "y": 0,
+    "biome": "desierto",
+    "quality": "media",
+    "clock": 100.49999999999997,
+    "elapsed": 10.49999999999999,
+    "pauses": [
+      "visual-comparison"
+    ],
+    "backend": "gpu"
+  },
+  "state": {
+    "position": [
+      76,
+      39.507015228271484,
+      37
+    ],
+    "target": [
+      60,
+      20.507015228271484,
+      0
+    ],
+    "time": 100.49999999999997,
+    "elapsed": 10.49999999999999,
+    "backend": "WebGPU",
+    "sky": {
+      "closed": false,
+      "ready": true,
+      "night": 0,
+      "failure": null
+    },
+    "resident": 25,
+    "ground": {
+      "experimental": true,
+      "error": null,
+      "chunks": 25
+    },
+    "lighting": {
+      "night": 0,
+      "sun": 3,
+      "ambient": 2
+    },
+    "quality": "media"
+  },
+  "errors": []
+}

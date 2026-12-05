@@ -1,0 +1,162 @@
+{
+  "baseline": "214563ceab301c167e0abf3d8f8807357fb0b1a4",
+  "scope": "Native kind2 regular gate removal while a reserved Idle22 is acquired, followed by Idle21.",
+  "deterministic": {
+    "integration": {
+      "passed": 17,
+      "failed": 0,
+      "skipped": 53,
+      "sha256": "985112f563a7a4244dc8c407f374383d1d88048bdefbcff6bcf84bd97d070161"
+    },
+    "regression": {
+      "passed": 247,
+      "failed": 0,
+      "skipped": 0,
+      "sha256": "7a069ef8f9667682c9c54c8c97539c67e6d08a7c03d144010b9a6ad3d38a677e"
+    },
+    "actorId": 900011,
+    "bodyId": 1,
+    "assignmentSequence": 9,
+    "slot": 0,
+    "generation": 9,
+    "gateId": 1000001,
+    "otherGateId": 1000000,
+    "mechanismId": 2,
+    "nativeIds": [
+      119,
+      120,
+      121
+    ],
+    "originalAcquiredAt": 24.39999999999999,
+    "retimedRemovalAt": 24.499999999999993,
+    "retimedStrollAge": 0.09999999403953552,
+    "arrivalAt": 34.70000000000033,
+    "cases": [
+      "retimed READY",
+      "cancel then retry",
+      "missing Idle22 clock rejected",
+      "same route reaches Idle21",
+      "public disk save after removal",
+      "foreign receipt family and duplicate body rejected"
+    ]
+  },
+  "abi": {
+    "standalone": {
+      "hash": "80e7eefab3d8c5a7829bf79c16b5b2a283dfcb777b7b829c893f2a2ddbde7e60",
+      "importsUnchanged": true,
+      "exports": [
+        955,
+        957
+      ],
+      "versions": [
+        2,
+        3
+      ]
+    },
+    "pthread": {
+      "hash": "03a864f7ce1c97c7fb18e9dd3c289bda80445dd07f41f80f482c59378ea72a5b",
+      "importsUnchanged": true,
+      "exports": [
+        976,
+        978
+      ],
+      "versions": [
+        2,
+        3
+      ],
+      "publicCounts": [
+        961,
+        963
+      ]
+    },
+    "loaderHash": "ed175355aaf77aebc1f03ff387379b2fd02b6a195f0e93b79ee927e02e29cbcc",
+    "added": [
+      "nav_gate_removal_retained_strolls",
+      "nav_gate_removal_retained_strolls_ptr"
+    ]
+  },
+  "build": {
+    "format": "webgpu-worker with remote Draw and native worker lifecycle",
+    "viteLogSha256": "3fa25512ad1ed78756a561821ac9fc6701f792365acd5e60a239eccc03b83ae2"
+  },
+  "nvidia": {
+    "sha256": "a4e254e99129a69b5286e97e5ca6b7fba62f29dd01acca775c130365d2d703cb",
+    "adapter": "nvidia turing",
+    "viewport": [
+      640,
+      480
+    ],
+    "quality": "muy_baja",
+    "source": "Hosted Game from the Desert fixture. The authored farm-plant anchor is on the other side of both gates.",
+    "openingAtRequest": 1,
+    "configuredReadyHoldMs": 600,
+    "prepared": {
+      "ticket": 15,
+      "effectiveTime": 32.25000000000012,
+      "owner": {
+        "actorId": 900011,
+        "assignmentSequence": 10,
+        "slot": 0,
+        "generation": 13,
+        "bodyId": 1
+      }
+    },
+    "capturedRoot": {
+      "id": 521,
+      "visible": false
+    },
+    "rootVisibleBetweenReadyAndGo": true,
+    "rootAtFirstInspection": null,
+    "submitted": {
+      "ticket": 16,
+      "effectiveTime": 33.250000000000206,
+      "firstFrameSequence": 187,
+      "retainedGateIds": [
+        1000000
+      ]
+    },
+    "stroll": {
+      "ticket": 14,
+      "bodyId": 1,
+      "epoch": 32.20000000000012,
+      "heldAge": 0.949999988079071,
+      "submittedAge": 1.149999976158142
+    },
+    "idle21": {
+      "ticket": 18,
+      "effectiveTime": 43.550000000001084,
+      "sequence": 283,
+      "bodyId": 1,
+      "sourceSequence": 10
+    },
+    "refund": {
+      "n": "10",
+      "d": "1"
+    },
+    "delivery": {
+      "n": "14",
+      "d": "1"
+    },
+    "drained": true,
+    "gpuErrors": 0,
+    "worstInspectedIntervalMs": 39.199951171875
+  },
+  "terminalRecoveryAfterGo": {
+    "sha256": "612c24732874402f4b6dc085744c9b58aa308db21d8f10200e0d98a047ae4608",
+    "kind": 22,
+    "actorId": 900011,
+    "commonWorldTicket": 15,
+    "executionTicket": 13,
+    "bodyId": 1,
+    "gateIds": [
+      1000000
+    ],
+    "profileMaxGates": 0,
+    "offeredReplacement": false,
+    "outstanding": "Authorize the surviving motor and attest a newer removal world cut without relabeling the acquired route."
+  },
+  "open": [
+    "Loss during gate removal and after GO with a retained route",
+    "Full A6-04.e-R4/f-R4 and cadence acceptance"
+  ]
+}

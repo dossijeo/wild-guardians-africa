@@ -1,0 +1,69 @@
+{
+  "raw": {
+    "name": "nvidia-strike-wait.json",
+    "sha256": "cf5d2cade95399fa815d22f418b01b46bc415f644d70354efb47808bb58ef6b5"
+  },
+  "scope": "Physical Sabana 714 from before the hyena raid. Ordinary Strike27 frame held by a 12-second injected resource promise. The campaign lion packet did not have these transport probes.",
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing",
+    "device": "",
+    "description": "",
+    "imageCopyPreparation": {
+      "version": 1,
+      "formats": [
+        "rgba8unorm",
+        "rgba8unorm-srgb"
+      ],
+      "completed": true,
+      "milliseconds": 123.79999999701977
+    }
+  },
+  "sequence": 349,
+  "ticket": 4,
+  "releaseMs": 1348.5,
+  "resourcePromiseMs": 12000.3,
+  "hits": [
+    {
+      "target": "plant-14",
+      "id": "attack-43",
+      "at": 1005.3694285575451
+    },
+    {
+      "target": "structure-2",
+      "id": "attack-47",
+      "at": 1012.9494285575382
+    },
+    {
+      "target": "structure-2",
+      "id": "attack-50",
+      "at": 1015.9294285575355
+    }
+  ],
+  "lastDraw": {
+    "kind": "night-animal-absence",
+    "ticket": 14,
+    "frame": 554,
+    "at": 1037.9694285575156
+  },
+  "drained": true,
+  "errors": [],
+  "cpu": {
+    "base": {
+      "beforePipelineRelease": null,
+      "afterPipelineRelease": {
+        "message": "The acquired crop strike was revoked before this frame arrived",
+        "code": "remote-frame-native-route-obsolete",
+        "retained": true
+      }
+    },
+    "candidate": {
+      "beforePipelineRelease": {
+        "message": "Acquired crop program revoked during resource admission",
+        "code": "remote-frame-native-route-obsolete",
+        "retained": true
+      },
+      "pendingCompiles": 1
+    }
+  }
+}

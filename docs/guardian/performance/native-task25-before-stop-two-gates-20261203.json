@@ -1,0 +1,92 @@
+{
+  "date": "2026-12-03",
+  "baseCommit": "d748d2a99b8a281eb84e68e3f8337530d5ff760d",
+  "testedCommit": "898fd7f7a2fa10b8cf0cf4f4f4718b8abb783192",
+  "scope": "Terminal Draw loss before Stop25 GO while an acquired Task14 reserves two Desierto gates. The first is opening and the second is closed.",
+  "baseControls": {
+    "failed": 3,
+    "holdFirst": "Native production is held by a world mutation",
+    "preparerFirst": "Resume was still admitted before the replacement proved the cancelled cut",
+    "sha256": "aa31c70df95e5de7d54a8bb18802eab1b8e229af42d2cbb2d0e081dc5e6c3e69"
+  },
+  "tests": {
+    "focused": {"passed": 3, "failed": 0, "outsideFilter": 70, "sha256": "79405c9909948cf1051b326ea83ad4d56c846ce4d44dffeda42d9bbec86c47ad"},
+    "related": {"passed": 24, "failed": 0, "outsideFilter": 49, "sha256": "a2f974462666401441e1f74f6d47c046a281a7f38ed8528d8e666757b1d1b0ee"},
+    "productionBuild": {"passed": true, "profile": "webgpu-worker with native worker lifecycle", "sha256": "f9bfb7a2076ec6fe9c1624b021402f06ba71641035d9aa4081ff079859cc7e14"}
+  },
+  "nvidia": {
+    "adapter": {"vendor": "nvidia", "architecture": "turing"},
+    "path": "Public Continue, pause already present at the restored cut, real READY held by the QA preparer, real device destruction, replacement draw and ordinary submit between fences, ordinary advancement through delivery and return to menu.",
+    "single": {
+      "saveSha256": "298f579cc42ff9140eb68ff68440c0de4d6db30a700af78de9881860428935b2",
+      "receiptSha256": "a24dd6e1bb98c2127d52b3ee695661af8b08fc201a770c9f7d60762be2264b17",
+      "effectiveTime": 10.399999999999991,
+      "worldTicket": 2,
+      "cancelledStopTicket": 3,
+      "holdId": 17,
+      "fences": [1, 2],
+      "heldFrame": 1,
+      "ordinaryFrameBetweenFences": 2,
+      "task": {"actorId": 900011, "bodyId": 1, "assignmentSequence": 2, "age": 0, "gates": [1000000, 1000001]},
+      "picks": ["worker-900011"],
+      "delivery": {"count": 1, "crate": "crate-1000004", "at": 35.5500000000004, "credit": 14},
+      "saveableAtSequence": 738,
+      "removalRefund": false,
+      "drainedOnMenuExit": true
+    },
+    "withIdlePeer": {
+      "saveSha256": "a776481af6a1c8842b30673935475af332ffcc11bcc3d689a947a565e71e71b1",
+      "receiptSha256": "5bfe2f8424c15c2454d71381d135110dad546e464554fce65eeea2151476400f",
+      "effectiveTime": 10.599999999999987,
+      "worldTicket": 6,
+      "cancelledStopTicket": 7,
+      "holdId": 16,
+      "fences": [1, 2],
+      "heldFrame": 1,
+      "ordinaryFrameBetweenFences": 3,
+      "task": {"actorId": 900011, "bodyId": 1, "assignmentSequence": 4, "ticket": 2, "age": 0, "gates": [1000000, 1000001]},
+      "idle": {"actorId": 1000004, "bodyId": 2, "assignmentSequence": 6, "ticket": 6, "relativeTime": 0, "mode": "rest", "initialElapsed": 1.0999999999999914},
+      "picks": ["worker-900011", "worker-1000004"],
+      "delivery": {"count": 1, "crate": "crate-1000006", "at": 35.80000000000042, "credit": 14},
+      "saveableAtSequence": 821,
+      "removalRefund": false,
+      "drainedOnMenuExit": true
+    },
+    "initialPeerProbe": {
+      "receiptSha256": "c6f80108845a63b9065b30f936ddfb7a8529c74fcda45f50ed6052857b2b06e2",
+      "scope": "Recovery and delivery completed. The first harness compared a prepared Idle21 ticket with the acquired ticket and used the wrong field for the peer's picking pose. The repeat corrected those checks without a product change."
+    }
+  },
+  "closedRemovalTarget": {
+    "testedCommit": "ed3c194315389daa0dfd7ead97e033069169ecc1",
+    "target": "structure-1000001",
+    "baseline": {"failed": 2, "sha256": "81e0a1809f6e96c7417fee4bdba53b738f295f18c6e47a0681e172207d196ade"},
+    "tests": {
+      "focused": {"passed": 2, "failed": 0, "sha256": "15dab80f66fe183a2d96524038c0b9cecbe8dbef340bb0a21acd90e5e9e4720e"},
+      "related": {"passed": 26, "failed": 0, "outsideFilter": 49, "sha256": "7118294a814c50226c6c52109af2c430497341210ceb14f5c8e75ec85caf6c16"},
+      "productionBuild": {"passed": true, "sha256": "c3b388bd76a2b4599251ae0c24565db30e0a8461c4beedb3179755d927561788"}
+    },
+    "nvidia": {
+      "receiptSha256": "a364bbb57342b05e1bb610542ad932fe7a9692f80ced9bff2240db71309f5e7c",
+      "effectiveTime": 10.599999999999987,
+      "originalFrame": 42,
+      "worldTicket": 6,
+      "cancelledStopTicket": 7,
+      "holdId": 17,
+      "fences": [1, 2],
+      "heldFrame": 1,
+      "ordinaryFrameBetweenFences": 2,
+      "publicationBetweenFences": 183,
+      "openingsBetweenFences": {"1000000": 0.33333333333332626, "1000001": 0},
+      "task": {"actorId": 900011, "bodyId": 1, "assignmentSequence": 4, "ticket": 2, "age": 0, "gates": [1000000, 1000001]},
+      "idle": {"actorId": 1000004, "bodyId": 2, "assignmentSequence": 6, "ticket": 6, "relativeTime": 0, "mode": "rest", "initialElapsed": 1.0999999999999914},
+      "picks": ["worker-900011", "worker-1000004"],
+      "delivery": {"count": 1, "crate": "crate-1000006", "at": 36.25000000000046, "credit": 14},
+      "targetOpeningAfterDelivery": 1,
+      "saveableAtSequence": 833,
+      "removalRefund": false,
+      "drainedOnMenuExit": true
+    }
+  },
+  "limits": ["The deterministic controls also verify a Task14 already running for 0.2 seconds and both retirement orderings with the peer.", "The physical controls use the Desierto pair of gates with the first leaf opening, including removal targeting the still-closed second leaf. Integrated cadence remains unqualified."]
+}

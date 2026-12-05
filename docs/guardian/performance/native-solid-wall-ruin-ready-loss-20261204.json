@@ -1,0 +1,246 @@
+{
+  "scope": "Pérdida de Draw antes del GO del derrumbe automático de un módulo sólido de Zarzas con Idle adquirido, Desierto 983",
+  "fixture": "tests/fixtures/desierto983-native-idle-solid-wall.json.gz",
+  "setup": "Aplicar 90 HP de daño con hitStructure antes de guardar. Abrir la partida desde Continuar. Retener el primer READY en Surface y destruir su GPUDevice con loseDeviceForQa. Dejar que la recuperación automática de producto sustituya el consumidor y vuelva a preparar el mismo derrumbe.",
+  "profile": {
+    "backend": "webgpu-worker",
+    "nativeWorkerLifecycle": true,
+    "remoteDraw": true,
+    "browser": "Edge",
+    "adapter": "nvidia",
+    "wasm": "standalone"
+  },
+  "wall": "structure-749",
+  "originalReady": {
+    "sequence": 52,
+    "ticket": 5,
+    "elapsed": 43.7400000000011,
+    "end": 43.7500000000011,
+    "visibleStatus": "collapsing",
+    "worldTicket": 4,
+    "submittedRuin": false
+  },
+  "hostedCut": {
+    "publicationSequence": 178,
+    "holdId": 24,
+    "worldTicket": 4,
+    "remainingSeconds": 0.010000000000000002
+  },
+  "replacementBaseline": {
+    "sequence": 1,
+    "elapsed": 43.7400000000011,
+    "worldTicket": 4,
+    "assignmentSequence": 4,
+    "actor": 900011,
+    "body": 1,
+    "relativeTime": 1.3899999856948853
+  },
+  "replacementRuin": {
+    "ticket": 6,
+    "sequence": 3,
+    "heldSequence": 3,
+    "elapsed": 43.7500000000011,
+    "trigger": "mutation-release",
+    "retainedRoot": true,
+    "triangles": 3175,
+    "actor": 900011,
+    "body": 1
+  },
+  "adoption": {
+    "publicationSequence": 179,
+    "structureStatus": "ruined",
+    "retainedMesh": true
+  },
+  "event": {
+    "id": "event-29208",
+    "type": "StructureRuined",
+    "targetId": "structure-749",
+    "structureKind": "wall",
+    "presentation": {
+      "x": 73.06666666666666,
+      "z": -12
+    },
+    "simulationTime": 43.7500000000011
+  },
+  "checkpoint": {
+    "elapsed": 45.15000000000122,
+    "proxyPresent": false,
+    "wallOwnerPresent": false
+  },
+  "pick": {
+    "entityId": "structure-749",
+    "sequence": 222
+  },
+  "drained": null,
+  "browserAttempts": [
+    {
+      "lastVerifiedStage": "pick",
+      "end": "El filtro de consola clasificó como inesperado el mensaje multilínea de la pérdida provocada antes de ejecutar el control de drenaje.",
+      "message": "THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: Device was destroyed.\nReason: destroyed"
+    },
+    {
+      "lastVerifiedStage": "open save",
+      "end": "Native resource preparation timed out en Continuar, antes de llegar al derrumbe."
+    }
+  ],
+  "controls": {
+    "file": "tests/native-gate-removal-authority.test.js",
+    "before": "Native production is held by a world mutation",
+    "regression": {
+      "gateAndWallTests": 23,
+      "selectedCenterRuinRecoveryTests": 5,
+      "adjacentRuntimeAndRenderTests": 102
+    },
+    "deterministicOrders": [
+      "READY retenido",
+      "ACK del fence posterior a la solicitud de pérdida con release committed:false"
+    ],
+    "unverified": [
+      "Trabajador en marcha o en acción",
+      "Incursión viva",
+      "Portones",
+      "Derrumbes simultáneos"
+    ],
+    "afterGoReceipt": "native-solid-wall-ruin-go-loss-20261204.json"
+  },
+  "completedRun": {
+    "revision": "f9dc31dd86007ffe162ed5a586ab20f045c56e6e",
+    "scope": "Desierto 983. Perfil WebGPU Worker y ciclo nativo desde Continuar. El cierre usa Guardar y volver al menú y vuelve a leer la ranura persistida desde IndexedDB.",
+    "fixture": {
+      "path": "tests/fixtures/desierto983-native-idle-solid-wall.json.gz",
+      "sha256": "f517c654c04ced5c7806258a8d93a0b7ca37d2178e884e0dba50e320c36e1922"
+    },
+    "standalone": {
+      "path": "src/world/wild-engine/spatial-savanna.wasm",
+      "sha256": "ce0f5ca43ae591aa7bb6af5a9824a75852e119f3569302b3d9b941be75eb0040"
+    },
+    "browser": {
+      "path": ".cache/flee-mixed/solid-wall-collapse-native/browser-ready-completed.mjs",
+      "sha256": "4bc6be365056b31c82d2871afbd8d72ae3f2466549685fc6eba24fb787c43ede"
+    },
+    "fullReceipt": {
+      "path": ".cache/flee-mixed/solid-wall-collapse-native/browser-ready-completed.json",
+      "sha256": "81697ec4388b5c65adbe3f4497951b40012d82b04422692f01620786f3e3f76f"
+    },
+    "images": [
+      {
+        "path": ".cache/flee-mixed/solid-wall-collapse-native/ready-complete-before.png",
+        "sha256": "7676b79b3719f710854c268bb02892d1932647d994cb8f78f129b51ece800ca6"
+      },
+      {
+        "path": ".cache/flee-mixed/solid-wall-collapse-native/ready-complete-after.png",
+        "sha256": "b29d138d07ad095f3e179f30e68fa862e2a82e565cfb36430bc2c921fbcbfb1c"
+      }
+    ],
+    "stages": [
+      "open save",
+      "continue",
+      "ready",
+      "lose device at READY",
+      "draw",
+      "adoption",
+      "pick",
+      "drain"
+    ],
+    "adapter": "nvidia",
+    "original": {
+      "previousFrame": 42,
+      "readyTicket": 5,
+      "preparedFrame": 43,
+      "elapsed": 43.7400000000011,
+      "end": 43.7500000000011,
+      "submittedRuin": false
+    },
+    "replacement": {
+      "holdId": 27,
+      "frame": 1,
+      "elapsed": 43.7400000000011,
+      "world": {
+        "version": 1,
+        "authorityEpoch": "727ffd0a-498d-4a25-a1a4-15837149ab4a/1",
+        "nativeSession": 1,
+        "ticket": 4,
+        "effectiveTime": 42.35000000000098
+      },
+      "idle": {
+        "actor": 900011,
+        "body": 1,
+        "assignment": 4,
+        "relativeTime": 1.3899999856948853
+      },
+      "ruin": {
+        "sequence": 3,
+        "ticket": 6,
+        "triangles": 3175,
+        "adopted": {
+          "sequence": 167,
+          "boundary": {
+            "version": 1,
+            "authorityEpoch": "727ffd0a-498d-4a25-a1a4-15837149ab4a/1",
+            "nativeSession": 1,
+            "ticket": 6,
+            "effectiveTime": 43.7500000000011
+          },
+          "row": "ruined",
+          "group": true,
+          "sameMesh": true
+        }
+      }
+    },
+    "event": {
+      "id": "event-29208",
+      "type": "StructureRuined",
+      "targetId": "structure-749",
+      "structureKind": "wall",
+      "presentation": {
+        "x": 73.06666666666666,
+        "z": -12
+      },
+      "simulationTime": 43.7500000000011
+    },
+    "checkpoint": {
+      "elapsed": 45.30000000000123,
+      "world": {
+        "version": 1,
+        "authorityEpoch": "727ffd0a-498d-4a25-a1a4-15837149ab4a/1",
+        "nativeSession": 1,
+        "ticket": 6,
+        "effectiveTime": 43.7500000000011
+      },
+      "wallOwner": false,
+      "proxy": false
+    },
+    "pick": {
+      "entityId": "structure-749",
+      "hitPoint": {
+        "x": 72.52257393983514,
+        "y": 9.768539029864108,
+        "z": -11.620735240960773
+      },
+      "point": {
+        "x": 71.88824902899701,
+        "z": -12.250758224900446
+      },
+      "sequence": 207
+    },
+    "drain": {
+      "holdId": 27,
+      "frame": 25,
+      "boundary": {
+        "version": 1,
+        "authorityEpoch": "727ffd0a-498d-4a25-a1a4-15837149ab4a/1",
+        "nativeSession": 1,
+        "ticket": 6,
+        "effectiveTime": 43.7500000000011
+      }
+    },
+    "persisted": {
+      "elapsed": 45.30000000000123,
+      "status": "ruined",
+      "hp": 0,
+      "proxy": false,
+      "wallOwner": false
+    },
+    "errors": []
+  }
+}

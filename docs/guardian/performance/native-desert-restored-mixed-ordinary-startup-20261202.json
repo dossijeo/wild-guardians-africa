@@ -1,0 +1,146 @@
+{
+  "scope": "Ordinary Hosted clock, settled-gate restoration through first advance and Draw drain; not the full raid or cadence",
+  "revision": "cd7c4273cbe043e148aa93c33daf22eed6bb1090",
+  "fixtureSha256": "bfca81725e588274d83daf79847dd496c2b17338d3042f2a6d34f01624d36368",
+  "rawSha256": "01176e3708b095c0e17554afa22f2af34d5706461b8e04188fa94bcd746df9fe",
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "advanceCountBeforeOrigin": 0,
+  "startup": {
+    "kind": "ordinary-mixed-startup",
+    "frame": 63,
+    "clock": {
+      "type": "IntentClock",
+      "protocolVersion": 2,
+      "clockVersion": 1,
+      "authorityEpoch": "971f3b7f-66e3-43dd-8534-755596a18b63/1",
+      "nativeSession": 1,
+      "clockSequence": 3,
+      "intentSequence": 6,
+      "committedThrough": 273.1500000000253,
+      "rate": 1,
+      "paused": false,
+      "reanchor": false,
+      "anchorLogicalTime": 273.1500000000253,
+      "anchorAbsoluteMs": 1796209497164.525,
+      "session": "9a4684d7-ef10-44ac-b29a-7ec20441bcb0"
+    },
+    "home": {
+      "nativeHome": {
+        "kind": "native-home-route-reference",
+        "version": 1,
+        "actorId": 21,
+        "bodyId": 1,
+        "sourceRequest": {
+          "kind": "native-home-request-reference",
+          "version": 2,
+          "raidSpawnSequence": 35,
+          "authorityEpoch": "971f3b7f-66e3-43dd-8534-755596a18b63/1",
+          "nativeSession": 1,
+          "actorId": 21,
+          "bodyId": 1,
+          "bodyFlags": 1,
+          "requestSequence": 3,
+          "requestedAt": 273.1500000000253,
+          "profile": 1,
+          "home": {
+            "villageId": 1,
+            "x": 88,
+            "z": 0
+          },
+          "pose": {
+            "x": 87.11309508075504,
+            "z": 0,
+            "yaw": 1.5707963267948966,
+            "radius": 0.28,
+            "runPhase": 0.14999999999986358,
+            "walkPhase": 111.0199217831284,
+            "carryPhase": 0,
+            "runRemaining": 105.80409353316266
+          }
+        },
+        "expectedRouteHandle": {
+          "authorityEpoch": "971f3b7f-66e3-43dd-8534-755596a18b63/1",
+          "session": 1,
+          "slot": 1,
+          "generation": 2
+        },
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "971f3b7f-66e3-43dd-8534-755596a18b63/1",
+          "nativeSession": 1,
+          "ticket": 1,
+          "effectiveTime": 273.1500000000253
+        },
+        "sourceControlSequence": 4,
+        "endTime": 273.5195437163773
+      },
+      "relativeTime": 0,
+      "semantic": "relative",
+      "epoch": 273.1500000000253,
+      "executionEpoch": 273.1500000000253,
+      "elapsed": 273.1500000000253
+    },
+    "animal": {
+      "nativeAnimalCrop": {
+        "version": 1,
+        "kind": 26,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "971f3b7f-66e3-43dd-8534-755596a18b63/1",
+          "nativeSession": 1,
+          "ticket": 3,
+          "effectiveTime": 273.1500000000253
+        },
+        "sourceControlSequence": 5,
+        "endTime": 312.83470339525417,
+        "purpose": "center",
+        "actorId": 28,
+        "bodyId": 2,
+        "targetId": 2,
+        "centerId": 2,
+        "requestSequence": 4,
+        "slot": 0,
+        "generation": 3,
+        "radius": 1.1,
+        "x": 113.08611311123407,
+        "z": 33.13425363899882,
+        "phase": 0.049999999999954525,
+        "yaw": -2.5712719839562217,
+        "targetX": 95,
+        "targetZ": 0,
+        "centerX": 95,
+        "centerZ": 0
+      },
+      "relativeTime": 0,
+      "semantic": "relative",
+      "epoch": 273.1500000000253,
+      "executionEpoch": 273.1500000000253,
+      "elapsed": 273.1500000000253
+    },
+    "at": 1796209512664.015
+  },
+  "advanced": {
+    "kind": "advance-result",
+    "session": "9a4684d7-ef10-44ac-b29a-7ec20441bcb0",
+    "sequence": 42,
+    "elapsed": 273.2500000000252,
+    "at": 1796209512795.47
+  },
+  "drained": {
+    "kind": "draw-drained",
+    "harvestEpochs": [],
+    "gateEpochs": [
+      "971f3b7f-66e3-43dd-8534-755596a18b63/1"
+    ],
+    "maxElapsed": 275.4000000000232,
+    "maxSequence": 76,
+    "maxHarvestAge": null
+  },
+  "browserErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ]
+}

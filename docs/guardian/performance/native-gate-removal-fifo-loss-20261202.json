@@ -1,0 +1,55 @@
+{
+  "baseRevision": "e60e2a1b38a1d95f3bef17b8b2ea8f8959814676",
+  "scope": "Edge with NVIDIA Turing, public Continue in the Desert, one acquired Idle22 and two installed, open gates. The harness delays the removal fence reply and then the original Draw retirement receipt to make Hosted claim the loss during the admitted command.",
+  "beforeLoss": {
+    "publication": 117,
+    "worldTicket": 2,
+    "gateIds": [1000000, 1000001],
+    "bodyId": 1,
+    "pendingMutation": {"holdId": 2, "preparedTicket": 3, "preparedFrame": 39, "preparedAt": 25.05}
+  },
+  "cancellation": {
+    "publication": 118,
+    "elapsed": 25.550000000000008,
+    "commandValue": false,
+    "commandEvents": 0,
+    "rejection": "La retirada de la puerta se canceló al recuperar la vista"
+  },
+  "replacement": {
+    "holdId": 30,
+    "heldElapsed": 25.550000000000008,
+    "heldRelativeTime": 0.949999988079071,
+    "firstDraw": 1,
+    "matchingFences": [1, 2],
+    "worldTicket": 2,
+    "bodyId": 1,
+    "gateIds": [1000000, 1000001],
+    "pickDraw": 2,
+    "pickedBeforeRelease": "worker-900011",
+    "resumedElapsed": 26.550000000000022,
+    "drained": true
+  },
+  "retry": {
+    "wallRemovedEvent": "event-29213",
+    "wallRemovedEvents": 1,
+    "removedGateId": 1000001,
+    "survivingGateId": 1000000,
+    "refund": 10,
+    "elapsed": 29.500000000000064,
+    "observedDraw": 32,
+    "worldTicket": 5
+  },
+  "otherOrdering": {
+    "description": "In the first physical pass the normal control-failed rejection was published before Recovery claimed the FIFO. The replacement recovered the original world. This pass did not exercise the ordered cancellation in the candidate.",
+    "rejectedPublication": 121,
+    "elapsed": 25.70000000000001,
+    "worldTicket": 2
+  },
+  "cpu": {"focusedPassed": 14, "outsideFilter": 149, "productionBuildPassed": true},
+  "sha256": {
+    "recovery-fifo-loss-race-nvidia.json": "ce2b7e549f2ae285d9d1f13161b41b176c972317bc35e25452108983058bf652",
+    "recovery-fifo-loss-nvidia.json": "5a4e1bffdfb4c51ab3ee803fd8622b35cf862dd0cb6e022e392a2fb356044379",
+    "recovery-fifo-impact.log": "42595543027bdc3076cafb9015d376d3b911ed74417e5d3ee939812e0b7c9337",
+    "recovery-fifo-build.log": "2b91e229d886efd205d2488fb43e6474d07bf8463b46d77c9856bbde6042ec9f"
+  }
+}

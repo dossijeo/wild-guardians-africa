@@ -1,0 +1,42 @@
+{
+  "scope": "Home18 origin heading in WASM and in the original and replacement GPU route tables. Public restores during gated civil returns.",
+  "baseCommit": "adb0f99047d6977d4d3538f2c514e1530470b114",
+  "regression": {
+    "twoGateOwner": "The first asynchronous advance was pending until Home18 acquisition. Awaiting its real zero-step publication exposed the change of heading at the frozen clock.",
+    "savedYaw": 0.012385906506801088,
+    "beforeWasmYawAtAcquisition": 0.012385906506800912,
+    "assertion": "Acquisition preserves the saved double at the frozen time. The actor table and its reconstruction use the source heading at submitted age zero and the right-hand corridor heading once time advances."
+  },
+  "nvidia": {
+    "adapter": "NVIDIA Turing",
+    "saveSha256": "f1c5bb0ffd1d984c4497fe2a6974430c76e526d924a323e8492b93f9741f815f",
+    "worker": "worker-21",
+    "bodyId": 1,
+    "gateId": 7,
+    "savedYaw": -0.1459570733074636,
+    "tableOriginYaw": -0.1459570676088333,
+    "tableFirstTravelYaw": -0.1459570676088333,
+    "firstDraw": 27,
+    "clock": 250.05,
+    "relativeAge": 0,
+    "preparedTicket": 1,
+    "acquiredTicket": 2,
+    "laterDrawAge": 0.09999999403953552,
+    "home": 274.8499999999842,
+    "drained": true,
+    "errors": [],
+    "failedRequests": [],
+    "limit": "The two headings round to the same Float32 in this hardware save. The contrast with distinct headings is the native and original-rig table regression."
+  },
+  "binaries": {
+    "standalone": {"sha256": "42fd98a3ba7fc53d5782cc67751ec30f2f4bb63263b324fd1b3adb17dedbc3a5", "imports": 1, "exports": 951},
+    "pthread": {"sha256": "1c002ade95ff9fc7d415192675096fac5cabca820285876177be0a11f658a4e1", "imports": 16, "exports": 972}
+  },
+  "focusedRegressions": {"passed": 66, "failed": 0},
+  "evidence": {
+    "baseline": {"file": ".cache/home-gate-checkpoint-async.tap", "sha256": "7586539f9338c40a6a0ca3256420ab2fca5a9f4f0823dd4a247562de338344e6"},
+    "nvidia": {"file": ".cache/home-origin-gate-physical.json", "sha256": "270e793bedc012a1ecdb7957436faf91ce03e3bc2f67280e67a931a9043962aa"},
+    "build": {"file": ".cache/native-home-origin-canonical/build.json", "sha256": "34801c517f3ab315ee988ccdc962801509afbdc67a79aa0318fd2c593f6e8c31"},
+    "recipe": {"file": ".cache/make-home-origin-gate-physical.mjs", "sha256": "414be7f6256552bdfa913f46d55014172d3b9da3e779715c7dec492322b47775"}
+  }
+}

@@ -50,3 +50,9 @@ export function centerDeliveryPoint(center,source,state,clearance=.6){
  }
  return {x:best.x+dx/length*clearance,z:best.z+dz/length*clearance};
 }
+
+export function matchesCenterDeliveryPoint(point,preferred,center,state){
+ if(point.x===preferred.x&&point.z===preferred.z)return true;
+ const service=centerServicePoint(center,state,.8);
+ return point.x===service.x&&point.z===service.z;
+}

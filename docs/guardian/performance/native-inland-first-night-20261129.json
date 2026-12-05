@@ -1,0 +1,288 @@
+{
+  "baseline": "166770c5c687935d5fe2dfdc6516ff7986ec161b",
+  "profile": "nativeWorkerLifecycle",
+  "scope": "Paid authoritatively created openings with one sheltered worker and one warthog at night. Physical runs started from their public pre-raid Home19 saves in Edge.",
+  "baselineFailure": "Native task game cohort contains an unsupported mover in both openings at the first raid advance",
+  "nativeClearance": "The continuous dry proof excludes the main river and resident ponds and retains swept terrain and solid checks for the animal radius.",
+  "nativeWasm": {
+    "standalone": "ee4c4ce4419a92e7817f60d708ea7c928abe662d1325070edbcc9cb3cc5dd0f8",
+    "pthread": "5f814a39fae4606ba441e300d1fdddb7622b7efa2eaba681b4c0f4d1b91f1175"
+  },
+  "biomes": {
+    "gran-rio": {
+      "seed": 712,
+      "culture": "mapungubwe",
+      "publicSave": {
+        "elapsed": 369.99999999997897,
+        "version": 3,
+        "shelteredWorker": "worker-4",
+        "workerStatus": "home",
+        "balance": {
+          "n": "670",
+          "d": "1"
+        }
+      },
+      "physical": {
+        "adapter": {
+          "vendor": "nvidia",
+          "architecture": "turing"
+        },
+        "heldFirstReady": {
+          "ticket": 1,
+          "minPublication": 4,
+          "origin": [
+            95.39664958143923,
+            36.458390492557335
+          ]
+        },
+        "firstSubmissions": [
+          {
+            "sequence": 38,
+            "clockElapsed": 374.35181618887935,
+            "body": 1,
+            "kind": 26,
+            "purpose": "center",
+            "ticket": 1,
+            "age": 0
+          },
+          {
+            "sequence": 193,
+            "clockElapsed": 397.3018161888585,
+            "body": 1,
+            "kind": 27,
+            "purpose": "center",
+            "ticket": 3,
+            "age": 0
+          },
+          {
+            "sequence": 229,
+            "clockElapsed": 402.7518161888535,
+            "body": 1,
+            "kind": 26,
+            "purpose": "center",
+            "ticket": 5,
+            "age": 0
+          },
+          {
+            "sequence": 231,
+            "clockElapsed": 403.55398507985876,
+            "body": 1,
+            "kind": 27,
+            "purpose": "center",
+            "ticket": 7,
+            "age": 0
+          },
+          {
+            "sequence": 268,
+            "clockElapsed": 408.851816188848,
+            "body": 1,
+            "kind": 26,
+            "purpose": "retreat",
+            "ticket": 9,
+            "age": 0
+          }
+        ],
+        "hits": [
+          {
+            "attackId": "attack-7",
+            "simulationTime": 401.85181618885434,
+            "targetId": "structure-2"
+          },
+          {
+            "attackId": "attack-10",
+            "simulationTime": 408.10181618884866,
+            "targetId": "structure-2"
+          }
+        ],
+        "hp": [
+          [
+            600,
+            580
+          ],
+          [
+            580,
+            560
+          ]
+        ],
+        "absence": {
+          "kind": "animal-absence",
+          "actor": 5,
+          "sequence": 343,
+          "clockElapsed": 419.221816188839
+        },
+        "dawn": 599.999999999963,
+        "drain": {
+          "kind": "draw-drained",
+          "draw": 2640,
+          "sequence": 12
+        },
+        "drawErrors": [],
+        "browserDiagnostics": [
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ],
+        "observedHttpResponses": []
+      },
+      "retreatReloadCpu": {
+        "biome": "gran-rio",
+        "elapsed": 401.4999999999503,
+        "age": 0,
+        "points": 2,
+        "pose": [
+          84.63219751148581,
+          4.612203161242347,
+          0.3808914927652394,
+          20.569172345463606
+        ],
+        "through": 411.24999999994145,
+        "hp": 560,
+        "faults": [],
+        "newHits": []
+      }
+    },
+    "volcanes": {
+      "seed": 712,
+      "culture": "mapungubwe",
+      "publicSave": {
+        "elapsed": 369.99999999997897,
+        "version": 3,
+        "shelteredWorker": "worker-4",
+        "workerStatus": "home",
+        "balance": {
+          "n": "670",
+          "d": "1"
+        }
+      },
+      "physical": {
+        "adapter": {
+          "vendor": "nvidia",
+          "architecture": "turing"
+        },
+        "heldFirstReady": {
+          "ticket": 1,
+          "minPublication": 4,
+          "origin": [
+            95.39664958143923,
+            36.458390492557335
+          ]
+        },
+        "firstSubmissions": [
+          {
+            "sequence": 69,
+            "clockElapsed": 374.8026103239994,
+            "body": 1,
+            "kind": 26,
+            "purpose": "center",
+            "ticket": 1,
+            "age": 0
+          },
+          {
+            "sequence": 238,
+            "clockElapsed": 400.3027951384525,
+            "body": 1,
+            "kind": 27,
+            "purpose": "center",
+            "ticket": 3,
+            "age": 0
+          },
+          {
+            "sequence": 274,
+            "clockElapsed": 405.7018180961995,
+            "body": 1,
+            "kind": 26,
+            "purpose": "center",
+            "ticket": 5,
+            "age": 0
+          },
+          {
+            "sequence": 276,
+            "clockElapsed": 406.5693852263431,
+            "body": 1,
+            "kind": 27,
+            "purpose": "center",
+            "ticket": 7,
+            "age": 0
+          },
+          {
+            "sequence": 312,
+            "clockElapsed": 411.76944528493686,
+            "body": 1,
+            "kind": 26,
+            "purpose": "retreat",
+            "ticket": 9,
+            "age": 0
+          }
+        ],
+        "hits": [
+          {
+            "attackId": "attack-7",
+            "simulationTime": 404.8518161888516,
+            "targetId": "structure-2"
+          },
+          {
+            "attackId": "attack-10",
+            "simulationTime": 411.10181618884593,
+            "targetId": "structure-2"
+          }
+        ],
+        "hp": [
+          [
+            600,
+            580
+          ],
+          [
+            580,
+            560
+          ]
+        ],
+        "absence": {
+          "kind": "animal-absence",
+          "actor": 5,
+          "sequence": 384,
+          "clockElapsed": 421.8718161888363
+        },
+        "dawn": 599.999999999963,
+        "drain": {
+          "kind": "draw-drained",
+          "draw": 2776,
+          "sequence": 12
+        },
+        "drawErrors": [],
+        "browserDiagnostics": [
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ],
+        "observedHttpResponses": []
+      },
+      "retreatReloadCpu": {
+        "biome": "volcanes",
+        "elapsed": 404.049999999948,
+        "age": 0,
+        "points": 2,
+        "pose": [
+          84.63219751148581,
+          4.612203161242347,
+          0.3808914927652394,
+          23.200751292832027
+        ],
+        "through": 413.79999999993913,
+        "hp": 560,
+        "faults": [],
+        "newHits": []
+      }
+    }
+  },
+  "regression": {"tests": 41, "passed": 41, "failed": 0, "skipped": 0},
+  "evidenceSha256": {
+    "inland-first-night-gran-rio-baseline.tap": "ec9afafca5d6fb2d2c6b1d2cbec1356d9e77315300663fa8ca8a26c0486dcdb3",
+    "inland-first-night-gran-rio-candidate.tap": "d1c69a5dba92772863d3043da87affa7c823688eed471a86ffb61da6e3e8416f",
+    "inland-night-gran-rio-public-save.json": "4dd67a8717aaef8ec9e1a91cf7cb535a26cf605f2ffcd51860e9f8d3606713bd",
+    "inland-night-gran-rio-nvidia.json": "58a96b72b60ea57e5dc29b8053ec8a6337f63e9b8724efcddbc7c559af0d1bef",
+    "inland-night-gran-rio-retreat-reload-cpu.json": "1b3d5a9b11ebb60c66473ace24beda2df1de3334db52a4a848aa390e0c0edd8f",
+    "inland-first-night-volcanes-baseline.tap": "6cb92c9e01cb70d551c8c181a5b9cef5fcc3355f817c4164aeca056b772b0251",
+    "inland-first-night-volcanes-candidate.tap": "527c287accdf84b5cc578c7ee222d11227b345c62ceb37608f0b53ca68542843",
+    "inland-night-volcanes-public-save.json": "49f523f8bd18c66c8b0604ed835dd2bae0b704e26fc1740d52ec78babac423cd",
+    "inland-night-volcanes-nvidia.json": "175528c6a1fa45a7686bd51eaf5b405b8b794c0dc7ca1193b0e69982658e44b3",
+    "inland-night-volcanes-retreat-reload-cpu.json": "511fbc2b5f9ce45cab21304cd333cd26db2a36f18ebf4ab18f18acb47ca426db",
+    "inland-first-night-canonical.tap": "55177744b0beb885672f3ad40bcecd3175e5558e15125bb18d37f3730f19d71b",
+    "inland-first-night-sweep-focal.tap": "d42442ca7f839308a9d20f2a9883e0ff223caa33937f941c5248ec67d2a0c3e2"
+  }
+}

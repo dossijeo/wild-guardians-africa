@@ -1,0 +1,240 @@
+{
+  "baseline": "e0c076a59",
+  "size": [
+    832,
+    512
+  ],
+  "space": "sRGB byte RGB MAE, Rec.709 linear luminance",
+  "mask": "R>=250, G<=5, B>=250 on both masks, plus four axial neighbours. Rectangles refer to 832x512 frames.",
+  "subjects": {
+    "warthog": {
+      "save": "estuary-warthog-strike.json.gz",
+      "sha256": "52d25ad34fbb89829c7d45bf236eb120b266715934836044ea206f0cbd23b467",
+      "pose": {
+        "position": [
+          100.29004821777343,
+          6.019999933242798,
+          12.663148212432862
+        ],
+        "target": [
+          97.19004821777344,
+          4.369999933242798,
+          7.863148212432861
+        ],
+        "biome": "manglares",
+        "quality": "media",
+        "clock": 395.3999999999928,
+        "elapsed": 395.39999999995587,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "rect": {
+        "left": 280,
+        "top": 70,
+        "width": 260,
+        "height": 330
+      },
+      "stats": {
+        "subject": "warthog",
+        "gl": 27677,
+        "gpu": 27592,
+        "common": 26780,
+        "interior": 25710,
+        "bounds": [
+          306,
+          90,
+          516,
+          375
+        ],
+        "warthog-before": {
+          "mae": 21.640308569946843,
+          "p95": 53,
+          "Y": 0.003200687890115202,
+          "refY": 0.018354715223608646,
+          "draw": 71
+        },
+        "warthog-after": {
+          "mae": 9.522131466355503,
+          "p95": 26.666666666666668,
+          "Y": 0.01559029885494853,
+          "refY": 0.018354715223608646,
+          "draw": 77
+        }
+      },
+      "evidence": {
+        "glMaterials": [
+          {
+            "name": "Material_0",
+            "roughness": 0.8500000238418579,
+            "metalness": 0,
+            "atlasWidth": 2048,
+            "flags": [
+              "beastSurface",
+              "furLightingMask",
+              "warthogSurface"
+            ]
+          },
+          {
+            "name": "Mane repairs",
+            "roughness": 0.8799999952316284,
+            "metalness": 0,
+            "flags": [
+              "beastSurface",
+              "furLightingMask",
+              "warthogSurface"
+            ]
+          },
+          {
+            "name": "Warthog oral tissue",
+            "roughness": 0.7200000286102295,
+            "metalness": 0,
+            "flags": [
+              "beastSurface",
+              "furLightingMask",
+              "warthogSurface"
+            ]
+          },
+          {
+            "name": "Actor eyelid original fur",
+            "roughness": 0.949999988079071,
+            "metalness": 0,
+            "atlasWidth": 1024,
+            "flags": [
+              "beastSurface",
+              "furLightingMask",
+              "warthogSurface"
+            ]
+          }
+        ],
+        "gpuDraws": [
+          71,
+          77
+        ],
+        "errors": [
+          [],
+          []
+        ],
+        "gpuFrames": [
+          {
+            "sequence": 71,
+            "clockElapsed": 395.39999999995587,
+            "presentationElapsed": 395.3999938964844,
+            "worldBoundary": {
+              "version": 1,
+              "authorityEpoch": "24281edf-0403-49e8-aece-b234855e131a/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 395.39999999995587
+            },
+            "bindings": [
+              {
+                "nativeAnimalCrop": {
+                  "version": 1,
+                  "kind": 27,
+                  "worldBoundary": {
+                    "version": 1,
+                    "authorityEpoch": "24281edf-0403-49e8-aece-b234855e131a/1",
+                    "nativeSession": 1,
+                    "ticket": 1,
+                    "effectiveTime": 395.39999999995587
+                  },
+                  "sourceControlSequence": 3,
+                  "endTime": 399.54166682432685,
+                  "purpose": "center",
+                  "restore": {
+                    "attackId": 9,
+                    "clip": 3,
+                    "duration": 4.541666824370623,
+                    "remaining": 4.141666824370986,
+                    "requestedAt": 395.39999999995587
+                  },
+                  "clip": 3,
+                  "duration": 4.541666824370623,
+                  "actorId": 6,
+                  "bodyId": 1,
+                  "targetId": 2,
+                  "centerId": 2,
+                  "requestSequence": 3,
+                  "radius": 1.1,
+                  "x": 97.19004821777344,
+                  "z": 7.863148212432861,
+                  "phase": 24.166281727587283,
+                  "yaw": -2.641592213102789,
+                  "targetX": 94.59110991546882,
+                  "targetZ": 3.105828541230249,
+                  "centerX": 94.59110991546882,
+                  "centerZ": 3.105828541230249
+                },
+                "relativeTime": 0,
+                "semantic": "relative",
+                "epoch": 395.39999999995587,
+                "executionEpoch": 395.39999999995587,
+                "elapsed": 395.39999999995587
+              }
+            ]
+          },
+          {
+            "sequence": 77,
+            "clockElapsed": 395.39999999995587,
+            "presentationElapsed": 395.3999938964844,
+            "worldBoundary": {
+              "version": 1,
+              "authorityEpoch": "ebaecf14-03ad-45ba-a761-8a5af85e8c28/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 395.39999999995587
+            },
+            "bindings": [
+              {
+                "nativeAnimalCrop": {
+                  "version": 1,
+                  "kind": 27,
+                  "worldBoundary": {
+                    "version": 1,
+                    "authorityEpoch": "ebaecf14-03ad-45ba-a761-8a5af85e8c28/1",
+                    "nativeSession": 1,
+                    "ticket": 1,
+                    "effectiveTime": 395.39999999995587
+                  },
+                  "sourceControlSequence": 3,
+                  "endTime": 399.54166682432685,
+                  "purpose": "center",
+                  "restore": {
+                    "attackId": 9,
+                    "clip": 3,
+                    "duration": 4.541666824370623,
+                    "remaining": 4.141666824370986,
+                    "requestedAt": 395.39999999995587
+                  },
+                  "clip": 3,
+                  "duration": 4.541666824370623,
+                  "actorId": 6,
+                  "bodyId": 1,
+                  "targetId": 2,
+                  "centerId": 2,
+                  "requestSequence": 3,
+                  "radius": 1.1,
+                  "x": 97.19004821777344,
+                  "z": 7.863148212432861,
+                  "phase": 24.166281727587283,
+                  "yaw": -2.641592213102789,
+                  "targetX": 94.59110991546882,
+                  "targetZ": 3.105828541230249,
+                  "centerX": 94.59110991546882,
+                  "centerZ": 3.105828541230249
+                },
+                "relativeTime": 0,
+                "semantic": "relative",
+                "epoch": 395.39999999995587,
+                "executionEpoch": 395.39999999995587,
+                "elapsed": 395.39999999995587
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

@@ -51,9 +51,10 @@ export class NearTreeSelection {
 
 // Horizon cards lose coverage between 20 and 35 degrees above their root.
 // Readiness is applied last: unavailable geometry must never create a hole.
+export const HORIZON_CARD_MIN_SLOPE=.3639702343,HORIZON_CARD_MAX_SLOPE=.7002075382;
 export function horizonCardWeight(horizontal,vertical){
  const slope=Math.max(0,vertical)/Math.max(.001,horizontal);
- const t=Math.max(0,Math.min(1,(slope-.3639702343)/(.7002075382-.3639702343)));
+ const t=Math.max(0,Math.min(1,(slope-HORIZON_CARD_MIN_SLOPE)/(HORIZON_CARD_MAX_SLOPE-HORIZON_CARD_MIN_SLOPE)));
  return 1-t*t*(3-2*t);
 }
 export function angularLodMix(distance,height,start,end,ready=1){

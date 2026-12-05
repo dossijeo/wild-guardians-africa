@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "sourceCommit": "324c4c6a2b99464d2bb9100bb78967f08310537b",
+  "rawReportSha256": "44b1d97ab6bb2cdc21c3f72ca55c20106cad4f8a07ce981b57571ec6b189807d",
+  "snapshotSha256": "b7cba31a27b7fef3906cf4f15ac2b50b8e7369083736bf08b6702698f045774c",
+  "scenario": {
+    "biome": "desierto",
+    "workingActor": "worker-900011",
+    "bodyId": 1,
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing"
+    },
+    "clock": "normal Hosted monotonic clock",
+    "view": "WebGPU Worker with compact HUD",
+    "restore": "Continue from a public IndexedDB save; nativeWorkerLifecycle selected by checkpoint"
+  },
+  "restored": {
+    "savedTime": 14.499999999999904,
+    "startedAt": 14.749999999999899,
+    "firstSubmittedAge": 0,
+    "headings": [
+      0.012385906506801088,
+      1.5707963267948966
+    ]
+  },
+  "preparation": {
+    "durationMs": 550.05493,
+    "draws": 16,
+    "sourceTime": 26.150000000000016,
+    "harvestPacket": 100,
+    "carryPacket": 101,
+    "carryTime": 29.450000000000063,
+    "preparedTicket": 9,
+    "acquiredTicket": 10,
+    "carryAge": 0
+  },
+  "menu": {
+    "pausedAt": 29.750000000000068,
+    "gateApertures": [
+      1
+    ],
+    "peerMode": [
+      "watch",
+      "rest"
+    ],
+    "preparedClockTicket": 9,
+    "frameSamples": [
+      {
+        "sequence": 101,
+        "clock": 29.750000000000068,
+        "age": 0.29999998211860657,
+        "gate": [
+          {
+            "id": 1000000,
+            "elapsed": 26.449999982118623
+          }
+        ]
+      },
+      {
+        "sequence": 105,
+        "clock": 29.750000000000068,
+        "age": 0.29999998211860657,
+        "gate": [
+          {
+            "id": 1000000,
+            "elapsed": 26.449999982118623
+          }
+        ]
+      },
+      {
+        "sequence": 109,
+        "clock": 29.92782519531257,
+        "age": 0.47782519459724426,
+        "gate": [
+          {
+            "id": 1000000,
+            "elapsed": 26.62782519459726
+          }
+        ]
+      }
+    ]
+  },
+  "settlement": {
+    "time": 40.500000000000824,
+    "frame": 179,
+    "crate": "crate-1000005",
+    "ledgerKey": "deliver:crate-1000005",
+    "balanceChange": {
+      "n": "14",
+      "d": "1"
+    },
+    "drained": true
+  },
+  "limits": [
+    "QA adds a 550 ms synchronous preparation block on Carry16 and records native submission witnesses. Input uses the regular Continue and pause menus.",
+    "This qualifies a restored civil route in Desert. It does not qualify fresh-world activation or 60 FPS."
+  ]
+}

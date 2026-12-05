@@ -1,0 +1,224 @@
+{
+  "entry": "Continuar",
+  "save": "../saves/sabana-fases.json.gz",
+  "size": [
+    832,
+    512
+  ],
+  "progress": 0.75,
+  "age": 1,
+  "regions": {
+    "scene": [
+      0,
+      0,
+      832,
+      512
+    ],
+    "soil": [
+      310,
+      405,
+      100,
+      32
+    ]
+  },
+  "cases": {
+    "day-reference": {
+      "metrics": {
+        "scene": {
+          "maeRGB": 0,
+          "luma": 142.14906844262683,
+          "horizontalLumaDifference": 1.6783461346443362
+        },
+        "soil": {
+          "maeRGB": 0,
+          "luma": 92.05911518749991,
+          "horizontalLumaDifference": 3.4336222222222283
+        }
+      },
+      "texture": null
+    },
+    "day-base": {
+      "metrics": {
+        "scene": {
+          "maeRGB": 37.97719945663061,
+          "luma": 153.66186623561617,
+          "horizontalLumaDifference": 1.7769182512596329
+        },
+        "soil": {
+          "maeRGB": 69.62822916666667,
+          "luma": 16.320143375000967,
+          "horizontalLumaDifference": 0.030139141414141344
+        }
+      },
+      "texture": {
+        "source": [
+          1024,
+          1024
+        ],
+        "gpu": [
+          1,
+          1
+        ],
+        "ground": true,
+        "bitmap": true,
+        "ready": true,
+        "textureVersion": 2
+      }
+    },
+    "day-atlas": {
+      "metrics": {
+        "scene": {
+          "maeRGB": 37.97719945663061,
+          "luma": 153.66186623561617,
+          "horizontalLumaDifference": 1.7769182512596329
+        },
+        "soil": {
+          "maeRGB": 69.62822916666667,
+          "luma": 16.320143375000967,
+          "horizontalLumaDifference": 0.030139141414141344
+        }
+      },
+      "texture": {
+        "source": [
+          1024,
+          1024
+        ],
+        "gpu": [
+          1024,
+          1024
+        ],
+        "ground": true,
+        "bitmap": true,
+        "ready": true,
+        "textureVersion": 1
+      }
+    },
+    "day-color": {
+      "metrics": {
+        "scene": {
+          "maeRGB": 30.802581787109375,
+          "luma": 166.93874253764372,
+          "horizontalLumaDifference": 1.94889779914888
+        },
+        "soil": {
+          "maeRGB": 6.941458333333333,
+          "luma": 92.41162187499978,
+          "horizontalLumaDifference": 2.4099702651515247
+        }
+      },
+      "texture": {
+        "source": [
+          1024,
+          1024
+        ],
+        "gpu": [
+          1024,
+          1024
+        ],
+        "ground": true,
+        "bitmap": true,
+        "ready": true,
+        "textureVersion": 1
+      }
+    },
+    "night-reference": {
+      "metrics": {
+        "scene": {
+          "maeRGB": 0,
+          "luma": 43.71877456759007,
+          "horizontalLumaDifference": 1.4968980224303639
+        },
+        "soil": {
+          "maeRGB": 0,
+          "luma": 93.40296125000015,
+          "horizontalLumaDifference": 3.646169002525286
+        }
+      },
+      "texture": null
+    },
+    "night-base": {
+      "metrics": {
+        "scene": {
+          "maeRGB": 51.55433459159656,
+          "luma": 69.90872773759058,
+          "horizontalLumaDifference": 1.4936431812216224
+        },
+        "soil": {
+          "maeRGB": 84.13375,
+          "luma": 1.8038916875000242,
+          "horizontalLumaDifference": 0.006882133838383834
+        }
+      },
+      "texture": {
+        "source": [
+          1024,
+          1024
+        ],
+        "gpu": [
+          1,
+          1
+        ],
+        "ground": true,
+        "bitmap": true,
+        "ready": true,
+        "textureVersion": 2
+      }
+    },
+    "night-atlas": {
+      "metrics": {
+        "scene": {
+          "maeRGB": 51.55433459159656,
+          "luma": 69.90872773759058,
+          "horizontalLumaDifference": 1.4936431812216224
+        },
+        "soil": {
+          "maeRGB": 84.13375,
+          "luma": 1.8038916875000242,
+          "horizontalLumaDifference": 0.006882133838383834
+        }
+      },
+      "texture": {
+        "source": [
+          1024,
+          1024
+        ],
+        "gpu": [
+          1024,
+          1024
+        ],
+        "ground": true,
+        "bitmap": true,
+        "ready": true,
+        "textureVersion": 1
+      }
+    },
+    "night-color": {
+      "metrics": {
+        "scene": {
+          "maeRGB": 44.83305945763221,
+          "luma": 84.76224352232788,
+          "horizontalLumaDifference": 1.772327574551414
+        },
+        "soil": {
+          "maeRGB": 5.4446875,
+          "luma": 93.47091750000081,
+          "horizontalLumaDifference": 2.566274936868699
+        }
+      },
+      "texture": {
+        "source": [
+          1024,
+          1024
+        ],
+        "gpu": [
+          1024,
+          1024
+        ],
+        "ground": true,
+        "bitmap": true,
+        "ready": true,
+        "textureVersion": 1
+      }
+    }
+  }
+}

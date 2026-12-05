@@ -1,0 +1,50 @@
+{
+  "base": "82573b94b8b874878f6f43a6105a3e5e414583da",
+  "scenario": {
+    "biome": "gran-canon",
+    "seed": 712,
+    "profile": "nativeWorkerLifecycle",
+    "sourceElapsed": 369.99999999997897,
+    "raidSpawnedAt": 370.50227023610876,
+    "lossCut": "Home18 acquired and in motion during the live first-night raid, initial center Route26 READY retained. The harness uses 50 ms steps to fix the cut and resumes the ordinary clock after recovery."
+  },
+  "hardware": {
+    "vendor": "nvidia",
+    "architecture": "turing",
+    "heldElapsed": 370.6499999999784,
+    "hold": 19,
+    "checkpointPublication": 1,
+    "replayedThroughPublication": 17,
+    "activatedPublication": 17,
+    "firstReplacementDraw": 1,
+    "firstWorldTicket": 4,
+    "home": {"entity": "worker-4", "body": 1, "assignmentSequence": 6, "firstRecoveredAge": 0.09999999403953552},
+    "animal": {"entity": "animal-5", "body": 2, "requestSequence": 5, "retiredReadyTicket": 5, "replacementReadyTicket": 6},
+    "pickedBeforeActivation": ["worker-4", "animal-5"],
+    "jointRouteDraw": 3,
+    "jointDrawAges": [0.09999999403953552, 0],
+    "workerAbsenceDraw": 62,
+    "animalAbsenceDraw": 235,
+    "hits": ["attack-7", "attack-10"],
+    "centerHp": [600, 580, 560],
+    "ledgerPreserved": true,
+    "dawnElapsed": 599.999999999963,
+    "replacementDrained": true,
+    "replacementDrawErrors": [],
+    "browserConsole": ["Expected device destruction", "HTTP 404 with URL unavailable in the capture"]
+  },
+  "controls": {
+    "baseline": "Retiring the preparer with the initial approach READY pending failed native production after Home18 had moved.",
+    "candidate": "Keeps the exact Home execution, rejects activation before its first replacement submit, retries the same center request after retirement, and presents both bodies with the original Home age and zero age for the animal.",
+    "recoverySelection": {"passed": 10, "failed": 0, "filteredOut": 19}
+  },
+  "limits": "Device loss when a strike and Home18 are simultaneously acquired in Canyon remains a separate cut. The active Home reaches refuge ahead of the first strike in this scenario.",
+  "evidenceSha256": {
+    "canyon-mixed-public-save.json": "a93a85b0e362a30136eb71a158a3ccd8b8519afd298d5c94f744aa1cb6ae75e5",
+    "canyon-pending-approach-nvidia.json": "8e4b2dbd5356ba346fe5c15b99516fa58d726e9754326e1f79918723c0b17e29",
+    "canyon-pending-approach-red.tap": "3c6dbfa6e48efc4c94a00f4550b96dca86b0cc37afa9726eed093cec49876ffe",
+    "canyon-pending-approach-regression.tap": "5799c2197f9d1e70b4ddff6402d06bb6bbea64f0129412773891a6dd026310a5",
+    "canyon-pending-approach-generate.mjs": "37c9d06fc406fa61c248ad394e2b9f42999d68ef66e05810158701605e4a545d",
+    "canyon-pending-approach-physical-run.mjs": "219e4b5b3fd42d55bdf95e825c0679fabd9ea8c33c9d281426b6bfbab2016200"
+  }
+}

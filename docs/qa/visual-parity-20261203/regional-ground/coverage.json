@@ -1,0 +1,330 @@
+{
+  "method": "WebGL Continue, approved profile, ordinary clipping and depth; only the final fragment RGB of the far ground and seam are tagged after the aligned reference capture. Counts exclude antialias boundaries and matching original colors. The masked scene difference includes differences of visible objects between backends.",
+  "rows": [
+    {
+      "biome": "sabana",
+      "save": "3fe4fed72fb4ddc06975ea194a22859cd70294696f2ab3a1a72967ea799c2cc2",
+      "pose": {
+        "position": [
+          76,
+          28.668869972229004,
+          37
+        ],
+        "target": [
+          60,
+          9.668869972229004,
+          0
+        ],
+        "biome": "sabana",
+        "quality": "media",
+        "clock": 100,
+        "elapsed": 612.8999999999783,
+        "pauses": [
+          "qa-refuge-disk-cut",
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "center": {
+        "x": 96,
+        "z": 0
+      },
+      "step": 16,
+      "colorStep": 4,
+      "nativeRevisionSeed": 712,
+      "triangles": 9424,
+      "drawnTriangles": 9424,
+      "indicesSha256": "d7ebdea8ff808ef410a778231b0cbab3e8a28ee848149657a7fb461c4ba496d7",
+      "positionsSha256": "62bd6b63a5c50eb5c977b41fa50734844b5480f9951376e185a52718121f1427",
+      "colorMaskSha256": "c0d15bc4476ac66fd2e49a1a22c21c44e964e9ee7f6e836ccda93c0955292e5d",
+      "bounds": {
+        "minX": -336,
+        "maxX": 528,
+        "minZ": -432,
+        "maxZ": 432
+      },
+      "draw": {
+        "nearBounds": [
+          -24,
+          -72,
+          216,
+          168
+        ],
+        "farOwner": true,
+        "spatialFar": "1",
+        "objects": [
+          {
+            "seam": false,
+            "visible": true,
+            "triangles": 9424,
+            "draws": 10
+          },
+          {
+            "seam": true,
+            "visible": true,
+            "triangles": 2014,
+            "draws": 10
+          }
+        ]
+      },
+      "canvas": [
+        832,
+        512
+      ],
+      "solidGroundPixels": 44130,
+      "solidSeamPixels": 2,
+      "coveragePercent": 10.359544020432692,
+      "bboxInclusive": [
+        0,
+        0,
+        831,
+        106
+      ],
+      "maskedSceneRgb8Mae": 40.916844172520584,
+      "gpuFrame": "after f453f3f3b settlement correction"
+    },
+    {
+      "biome": "gran-rio",
+      "save": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+      "pose": {
+        "position": [
+          76,
+          28.668869972229004,
+          37
+        ],
+        "target": [
+          60,
+          9.668869972229004,
+          0
+        ],
+        "biome": "gran-rio",
+        "quality": "media",
+        "clock": 100,
+        "elapsed": 370.4999999999774,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "center": {
+        "x": 96,
+        "z": 0
+      },
+      "step": 16,
+      "colorStep": 4,
+      "nativeRevisionSeed": 712,
+      "triangles": 10018,
+      "drawnTriangles": 10018,
+      "indicesSha256": "8fc79a010442df9ea401ae2447f7298ddbbc6408c0d850a85dd634212cecceec",
+      "positionsSha256": "b054537490ae3f4b225c3e7571530e7ff770df4d08d8c2e8ee9e5201c7458ca1",
+      "colorMaskSha256": "87ec42a2f6a761c5fa020ed7ac442deb482cbf1d18e059726582416a75074219",
+      "bounds": {
+        "minX": -336,
+        "maxX": 528,
+        "minZ": -432,
+        "maxZ": 432
+      },
+      "draw": {
+        "nearBounds": [
+          -24,
+          -72,
+          216,
+          168
+        ],
+        "farOwner": true,
+        "spatialFar": "1",
+        "objects": [
+          {
+            "seam": false,
+            "visible": true,
+            "triangles": 10018,
+            "draws": 9
+          },
+          {
+            "seam": true,
+            "visible": true,
+            "triangles": 2040,
+            "draws": 9
+          }
+        ]
+      },
+      "canvas": [
+        832,
+        512
+      ],
+      "solidGroundPixels": 33327,
+      "solidSeamPixels": 5,
+      "coveragePercent": 7.8235332782451925,
+      "bboxInclusive": [
+        0,
+        0,
+        831,
+        106
+      ],
+      "maskedSceneRgb8Mae": 47.91138316280093,
+      "gpuFrame": "after f453f3f3b settlement correction"
+    },
+    {
+      "biome": "manglares",
+      "save": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+      "pose": {
+        "position": [
+          76,
+          25.319999933242798,
+          37
+        ],
+        "target": [
+          60,
+          6.319999933242798,
+          0
+        ],
+        "biome": "manglares",
+        "quality": "media",
+        "clock": 100,
+        "elapsed": 533.5000000000095,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "center": {
+        "x": 96,
+        "z": 0
+      },
+      "step": 32,
+      "colorStep": 2,
+      "nativeRevisionSeed": 123,
+      "triangles": 3686,
+      "drawnTriangles": 3686,
+      "indicesSha256": "26e9f5e741914474e996b5dc415f1b0fcb44e487cdff988dcbf6147aafe3f545",
+      "positionsSha256": "04654e2a87db77c1b3bdcded45b48d73b138b625fc630c80b405a9930eef3bd6",
+      "colorMaskSha256": "9e20037c32077c2d1378191695846c9299cad220423beae97a95474146bc3165",
+      "bounds": {
+        "minX": -336,
+        "maxX": 528,
+        "minZ": -432,
+        "maxZ": 432
+      },
+      "draw": {
+        "nearBounds": [
+          -24,
+          -72,
+          216,
+          168
+        ],
+        "farOwner": true,
+        "spatialFar": "1",
+        "objects": [
+          {
+            "seam": false,
+            "visible": true,
+            "triangles": 3686,
+            "draws": 9
+          },
+          {
+            "seam": true,
+            "visible": true,
+            "triangles": 2062,
+            "draws": 9
+          }
+        ]
+      },
+      "canvas": [
+        832,
+        512
+      ],
+      "solidGroundPixels": 39544,
+      "solidSeamPixels": 0,
+      "coveragePercent": 9.282977764423077,
+      "bboxInclusive": [
+        0,
+        0,
+        831,
+        113
+      ],
+      "maskedSceneRgb8Mae": 46.857846112347424,
+      "gpuFrame": "archived aligned gpu-day-art"
+    },
+    {
+      "biome": "volcanes",
+      "save": "a2afd47a3bccf51503135600e2fd214395d23b6bf71b9a10aab4648f87a0c4ba",
+      "pose": {
+        "position": [
+          76,
+          28.668869972229004,
+          37
+        ],
+        "target": [
+          60,
+          9.668869972229004,
+          0
+        ],
+        "biome": "volcanes",
+        "quality": "media",
+        "clock": 100,
+        "elapsed": 370.4999999999774,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "center": {
+        "x": 96,
+        "z": 0
+      },
+      "step": 16,
+      "colorStep": 4,
+      "nativeRevisionSeed": 712,
+      "triangles": 8418,
+      "drawnTriangles": 8418,
+      "indicesSha256": "db7e2537de67c0b565adf80e174bf17c1c869430a2406f0a419ae29dd47685e5",
+      "positionsSha256": "e1f03be71f58b8dca501bbc41dc66ddc1d7f96fe2b9ae9b5b7dc7194f9fb710e",
+      "colorMaskSha256": "b31ac00d1d90f256d79dc6906fc1b4e8b93d77c374c0707372c798becd29aa58",
+      "bounds": {
+        "minX": -336,
+        "maxX": 528,
+        "minZ": -432,
+        "maxZ": 432
+      },
+      "draw": {
+        "nearBounds": [
+          -24,
+          -72,
+          216,
+          168
+        ],
+        "farOwner": true,
+        "spatialFar": "1",
+        "objects": [
+          {
+            "seam": false,
+            "visible": true,
+            "triangles": 8418,
+            "draws": 11
+          },
+          {
+            "seam": true,
+            "visible": true,
+            "triangles": 1994,
+            "draws": 11
+          }
+        ]
+      },
+      "canvas": [
+        832,
+        512
+      ],
+      "solidGroundPixels": 49612,
+      "solidSeamPixels": 30,
+      "coveragePercent": 11.646446814903847,
+      "bboxInclusive": [
+        0,
+        0,
+        831,
+        117
+      ],
+      "maskedSceneRgb8Mae": 60.41471821333548,
+      "gpuFrame": "archived aligned gpu-day-art"
+    }
+  ]
+}

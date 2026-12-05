@@ -1,0 +1,95 @@
+{
+  "revision": "a89e75237d76687eb6d74a99d563c354dec43d7e",
+  "baseRevision": "02b6830858b1505f53d7de64627d364e195953c6",
+  "fixture": "Desert 983 continued during the original gated Harvest15",
+  "fixtureSha256": "f8c9b05cb6f5dc7d55e70ee580dbce0cf0459a205dedef89261e8a0ece963ece",
+  "browser": {
+    "name": "Microsoft Edge",
+    "backend": "WebGPU Worker",
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "controls": "Both independent browser runs used the same saved game with tutorial guidance dispatch disabled after startup and the ordinary clock resumed. The authority sent a completed advance through its normal Worker port. QA retained the result at the Hosted receiver and the source threw a real exception. The candidate released the result after confirming no terminal notification or replacement had gone through. The replacement alone was briefly held to compare its first draw at the recovered time.",
+  "base": {
+    "rawSha256": "30c20640bc85f0634cf00b29539cbbb2b95fae561cdfc258569e3cb198520ae3",
+    "cut": {
+      "sequence": 167,
+      "elapsed": 23.59999999999998
+    },
+    "savedElapsed": 22.89999999999997,
+    "postedSequence": 168,
+    "postedElapsed": 23.69999999999998,
+    "dispatchTicket": 700,
+    "fenceAtSupervisorError": 700,
+    "postToReceiptMs": 0.56005859375,
+    "receiptToSupervisorErrorMs": 21.429931640625,
+    "pendingWindowCommands": [],
+    "hostedPendingClockSteps": 2,
+    "pauses": [],
+    "windowSequenceAtTerminal": 167,
+    "hostedRecoveryReceipt": null,
+    "usedSavedGameFallback": true
+  },
+  "candidate": {
+    "rawSha256": "a64d7b85f21b3ed433eb2dd9c15873b4d57003e7bf677d92f07453524fc82426",
+    "cut": {
+      "sequence": 168,
+      "elapsed": 23.49999999999998
+    },
+    "savedElapsed": 22.89999999999997,
+    "postedSequence": 168,
+    "postedElapsed": 23.49999999999998,
+    "dispatchTicket": 700,
+    "fenceAtSupervisorError": 703,
+    "postToReceiptMs": 0.72998046875,
+    "receiptToSupervisorErrorMs": 20.9150390625,
+    "pendingWindowCommands": [],
+    "hostedPendingClockSteps": 3,
+    "pauses": [],
+    "windowSequenceAtTerminal": 168,
+    "hostedRecoveryReceipt": {
+      "sequence": 168,
+      "elapsed": 23.49999999999998
+    },
+    "usedSavedGameFallback": false,
+    "draw": {
+      "sequence": 18,
+      "elapsed": 23.49999999999998,
+      "bodyId": 1,
+      "age": 0,
+      "epoch": "32d6d5ad-138d-4bd2-918b-ba3af5947cc4/1",
+      "pose": {
+        "x": -14,
+        "z": 11.800000190734863
+      },
+      "walkPhase": 19.070768976570378,
+      "runPhase": 23.25,
+      "carryPhase": 9.5,
+      "actionRemaining": 1.69999999999999
+    },
+    "retiredDrawDrainedBeforeReplacement": true,
+    "replacementDrained": true,
+    "settlement": {
+      "picks": 1,
+      "deliveries": 1,
+      "time": 39.100000000000705,
+      "credit": {
+        "n": "14",
+        "d": "1"
+      },
+      "balance": {
+        "n": "177",
+        "d": "1"
+      }
+    }
+  },
+  "regression": {
+    "testsPassed": 179,
+    "testsFailed": 0,
+    "testsSkipped": 0,
+    "testLogSha256": "57bdee6a770dda6552897ceb3e77a54bf2505f944a07b87061544ce649aa9e1f",
+    "productionBuild": true,
+    "buildLogSha256": "2d50c5f579bffa0d850a56cef084be0ce6d8c44a48fd818f5fce0fc5680ca29a"
+  },
+  "scope": "The recovered advance completed in Game and was sent before the authority failed. Hosted has to receive and accept that exact result before reporting a recoverable cut. The controls preserve the original error when the result never arrives and reject a result invalidated by another native admission. Recovery before a restorable result has been sent remains open."
+}

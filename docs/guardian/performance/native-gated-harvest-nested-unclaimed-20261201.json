@@ -1,0 +1,96 @@
+{
+  "revision": "1aea37e7159cdca4b6df76546555c2d1b06b4aad",
+  "baseRevision": "6610d69701c40a8febca1eee27eacce56c4b43b7",
+  "fixture": "Desert 983 continued during the original gated Harvest15",
+  "fixtureSha256": "f8c9b05cb6f5dc7d55e70ee580dbce0cf0459a205dedef89261e8a0ece963ece",
+  "browser": {
+    "name": "Microsoft Edge",
+    "backend": "WebGPU Worker",
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "controls": "Both independent browser runs used the same saved game. After startup QA disabled tutorial guidance dispatch and resumed the ordinary clock. The nested authority Worker received an advance and threw a real exception before entering its Game handler. Hosted reported it to Window through the normal failure path. The replacement alone was briefly held to compare its first draw at the recovered time.",
+  "base": {
+    "rawSha256": "36ced5d16fb42cfae1e8997a78d77470955ea4cd8c2f13819b27dcb1841c8216",
+    "cut": {
+      "sequence": 183,
+      "elapsed": 23.799999999999983
+    },
+    "savedElapsed": 22.89999999999997,
+    "unclaimedAdvanceSequence": 184,
+    "unclaimedAdvanceTicket": 764,
+    "pendingWindowCommands": [],
+    "hostedBusy": true,
+    "hostedPendingClockSteps": 2,
+    "pauses": [],
+    "checkpointTicket": 760,
+    "hostedFenceBeforeFailure": 766,
+    "windowFenceAtFailure": 766,
+    "hostedRecoveryReceipt": null,
+    "hostedNotificationToWindowMs": 1.41015625,
+    "usedSavedGameFallback": true
+  },
+  "candidate": {
+    "rawSha256": "9510f373bd6bbd7f13022ce5196d4bc4525d61ee26242775085867cc617b0307",
+    "cut": {
+      "sequence": 166,
+      "elapsed": 23.449999999999978
+    },
+    "savedElapsed": 22.89999999999997,
+    "unclaimedAdvanceSequence": 167,
+    "unclaimedAdvanceTicket": 696,
+    "pendingWindowCommands": [],
+    "hostedBusy": true,
+    "hostedPendingClockSteps": 2,
+    "pauses": [],
+    "checkpointTicket": 692,
+    "hostedFenceBeforeFailure": 698,
+    "windowFenceAtFailure": -1,
+    "hostedRecoveryReceipt": {
+      "sequence": 166,
+      "elapsed": 23.449999999999978
+    },
+    "hostedNotificationToWindowMs": 1.5400390625,
+    "usedSavedGameFallback": false,
+    "draw": {
+      "sequence": 16,
+      "elapsed": 23.449999999999978,
+      "bodyId": 1,
+      "age": 0,
+      "epoch": "6a0f6bc8-3697-4076-900b-cfc90ae5ffb1/1",
+      "pose": {
+        "x": -14,
+        "z": 11.800000190734863
+      },
+      "walkPhase": 19.070768976570378,
+      "runPhase": 23.25,
+      "carryPhase": 9.5,
+      "actionRemaining": 1.7499999999999907
+    },
+    "hostedDetectionToFirstDrawMs": 15291.480224609375,
+    "retiredDrawDrainedBeforeReplacement": true,
+    "replacementDrained": true,
+    "settlement": {
+      "picks": 1,
+      "deliveries": 1,
+      "time": 39.0500000000007,
+      "credit": {
+        "n": "14",
+        "d": "1"
+      },
+      "balance": {
+        "n": "177",
+        "d": "1"
+      }
+    }
+  },
+  "regression": {
+    "testsPassed": 178,
+    "testsFailed": 0,
+    "testsSkipped": 0,
+    "testLogSha256": "c34c336565a9b20a5607411ec6c6862602a6471bfd264f7423a6eadad53c7ad2",
+    "productionBuild": true,
+    "buildLogSha256": "689684bd61f92216db27464b44ecd02526b62d24d2efb0ab10a2f68647ec9c84"
+  },
+  "scope": "The tested case is terminal loss of the nested authority with one dispatched advance unclaimed and an exact running capture accepted by Window. Hosted seals the shared dispatch token before forwarding the cut. The deterministic Hosted/client control rejects a claimed advance, an intervening native admission, a protocol error or a session without the shared fence."
+}

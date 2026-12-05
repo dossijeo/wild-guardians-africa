@@ -1,0 +1,129 @@
+{
+  "save": "../desert-millet-harvest.json.gz",
+  "saveSHA256": "5eec424feb5b75dd3f9f1cc3ba63ec3443c17dd7e4d994801396eefb6fb1c1fd",
+  "pose": {
+    "position": [
+      -13.75399604980397,
+      22.418699493408205,
+      22.30547596430283
+    ],
+    "target": [
+      -16.75399604980397,
+      20.618699493408204,
+      14.305475964302827
+    ],
+    "guide": {
+      "origin": {
+        "x": -16.75399604980397,
+        "y": 19.818699493408204,
+        "z": 14.305475964302827
+      },
+      "target": [
+        -14,
+        17.928699493408203,
+        13.800000190734863
+      ],
+      "camera": {
+        "x": -13.75399604980397,
+        "y": 22.418699493408205,
+        "z": 22.30547596430283
+      }
+    },
+    "elapsed": 19.39999999999992,
+    "time": 109.39999999999947,
+    "age": 1,
+    "quality": "media",
+    "biome": "desierto"
+  },
+  "quality": "media",
+  "viewport": [
+    832,
+    512
+  ],
+  "fov": 36,
+  "captures": {
+    "gl": {
+      "age": 1,
+      "meshes": [
+        {
+          "name": "Guardian",
+          "material": "Guardian fixed world light",
+          "ao": false
+        },
+        {
+          "name": "GuardianEyelidsStudy",
+          "material": "Guardian fixed world light",
+          "ao": false
+        },
+        {
+          "name": "Localized_face_topology",
+          "material": "Guardian fixed world light",
+          "ao": false
+        },
+        {
+          "name": "Localized_face_topology_1",
+          "material": "Guardian fixed world light",
+          "ao": false
+        }
+      ],
+      "position": [
+        -16.75399604980397,
+        19.81870855271056,
+        14.305475964302827
+      ]
+    },
+    "baseline": {
+      "firstDraw": 60,
+      "lastDraw": 75,
+      "visible": true,
+      "modelReady": true
+    },
+    "product": {
+      "firstDraw": 215,
+      "lastDraw": 225,
+      "visible": true,
+      "modelReady": true
+    },
+    "mask": {
+      "firstDraw": 96,
+      "lastDraw": 109,
+      "visible": true,
+      "modelReady": true
+    }
+  },
+  "subjects": {
+    "guide": {
+      "rect": {
+        "left": 276,
+        "top": 130,
+        "width": 269,
+        "height": 382
+      },
+      "interior": 25860,
+      "maskPixels": [
+        28476,
+        28486
+      ],
+      "bbox": [
+        301,
+        152,
+        523,
+        501
+      ],
+      "samples": {
+        "gl": {
+          "mae": 0,
+          "linearY": 0.16821568680335366
+        },
+        "baseline": {
+          "mae": 47.382095901005414,
+          "linearY": 0.0665200371522392
+        },
+        "product": {
+          "mae": 1.6128125805620004,
+          "linearY": 0.16874795817627913
+        }
+      }
+    }
+  }
+}

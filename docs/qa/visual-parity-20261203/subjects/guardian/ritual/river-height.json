@@ -1,0 +1,222 @@
+{
+  "source": "../../../saves/gran-rio.json.gz",
+  "saveSHA256": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+  "viewport": [
+    832,
+    512
+  ],
+  "charge": 100,
+  "initial": {
+    "elapsed": 370.4999999999774,
+    "target": "plant-3",
+    "charge": 100,
+    "pauses": [
+      "visual-comparison"
+    ],
+    "worker": false
+  },
+  "placement": {
+    "origin": {
+      "x": 90.58567560930943,
+      "y": 9.296212420829583,
+      "z": 7.7380621031415675
+    },
+    "contact": {
+      "x": 90,
+      "y": 7.003746700286865,
+      "z": 5
+    }
+  },
+  "rect": {
+    "left": 410,
+    "top": 283,
+    "width": 174,
+    "height": 114
+  },
+  "mask": "G > 175, B > 120, G - R > 65, B - R > 50",
+  "runs": {
+    "gl": {
+      "sequence": null,
+      "shots": [
+        {
+          "name": "orbit",
+          "age": 1.14,
+          "height": 1.4070449158363363,
+          "radius": 0.8442269495018018,
+          "arc": {
+            "x": 0,
+            "y": 0,
+            "z": 0,
+            "cost": 0
+          },
+          "maxLeafDistanceToGL": 0,
+          "draw": null,
+          "camera": [
+            96.58567560930943,
+            11.296212420829583,
+            10.738062103141568
+          ]
+        },
+        {
+          "name": "pulse",
+          "age": 2.05,
+          "height": 1.4070449158363363,
+          "radius": 0.8442269495018018,
+          "arc": {
+            "x": 0,
+            "y": 0,
+            "z": 0,
+            "cost": 0
+          },
+          "maxLeafDistanceToGL": 0,
+          "draw": null,
+          "camera": [
+            96.58567560930943,
+            11.296212420829583,
+            10.748062103141567
+          ],
+          "pulsePixels": {
+            "count": 1758,
+            "minX": 12,
+            "minY": 30,
+            "maxX": 157,
+            "maxY": 96,
+            "width": 146,
+            "height": 67
+          }
+        },
+        {
+          "name": "fade",
+          "age": 2.46,
+          "height": 1.4070449158363363,
+          "radius": 0.8442269495018018,
+          "arc": {
+            "x": 0,
+            "y": 0,
+            "z": 0,
+            "cost": 0
+          },
+          "maxLeafDistanceToGL": 0,
+          "draw": null,
+          "camera": [
+            96.58567560930943,
+            11.296212420829583,
+            10.758062103141567
+          ]
+        }
+      ]
+    },
+    "old": {
+      "sequence": 108,
+      "shots": [
+        {
+          "name": "orbit",
+          "age": 1.14,
+          "height": 1,
+          "radius": 0.8,
+          "arc": null,
+          "maxLeafDistanceToGL": 0.04422386419022632,
+          "draw": 76,
+          "camera": [
+            96.58567560930943,
+            11.296212420829583,
+            10.738062103141568
+          ]
+        },
+        {
+          "name": "pulse",
+          "age": 2.05,
+          "height": 1,
+          "radius": 0.8,
+          "arc": null,
+          "maxLeafDistanceToGL": 0.010091555046172642,
+          "draw": 81,
+          "camera": [
+            96.58567560930943,
+            11.296212420829583,
+            10.748062103141567
+          ],
+          "pulsePixels": {
+            "count": 1576,
+            "minX": 16,
+            "minY": 32,
+            "maxX": 153,
+            "maxY": 94,
+            "width": 138,
+            "height": 63
+          }
+        },
+        {
+          "name": "fade",
+          "age": 2.46,
+          "height": 1,
+          "radius": 0.8,
+          "arc": null,
+          "maxLeafDistanceToGL": 0,
+          "draw": 89,
+          "camera": [
+            96.58567560930943,
+            11.296212420829583,
+            10.758062103141567
+          ]
+        }
+      ]
+    },
+    "new": {
+      "sequence": 111,
+      "shots": [
+        {
+          "name": "orbit",
+          "age": 1.14,
+          "height": 1.4070449158363363,
+          "radius": 0.8442269495018018,
+          "arc": null,
+          "maxLeafDistanceToGL": 0,
+          "draw": 80,
+          "camera": [
+            96.58567560930943,
+            11.296212420829583,
+            10.738062103141568
+          ]
+        },
+        {
+          "name": "pulse",
+          "age": 2.05,
+          "height": 1.4070449158363363,
+          "radius": 0.8442269495018018,
+          "arc": null,
+          "maxLeafDistanceToGL": 0,
+          "draw": 85,
+          "camera": [
+            96.58567560930943,
+            11.296212420829583,
+            10.748062103141567
+          ],
+          "pulsePixels": {
+            "count": 1753,
+            "minX": 12,
+            "minY": 30,
+            "maxX": 157,
+            "maxY": 96,
+            "width": 146,
+            "height": 67
+          }
+        },
+        {
+          "name": "fade",
+          "age": 2.46,
+          "height": 1.4070449158363363,
+          "radius": 0.8442269495018018,
+          "arc": null,
+          "maxLeafDistanceToGL": 0,
+          "draw": 90,
+          "camera": [
+            96.58567560930943,
+            11.296212420829583,
+            10.758062103141567
+          ]
+        }
+      ]
+    }
+  }
+}

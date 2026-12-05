@@ -1,0 +1,131 @@
+{
+  "base": "dcbdedecebb23dd4b937500c884fe50fd2f19ff0",
+  "seed": 983,
+  "biome": "desierto",
+  "method": "Game and canonical WASM with the existing production authority, resource and intent ports, and a deterministic Draw/queue. Private overlays capture the semantic checkpoint, then install its exact gate. The last variant changes only the native admission guard for the one settled gate. This is diagnostic evidence. The overlays are not part of the production path.",
+  "baseline": {
+    "saveAvailable": false,
+    "hitAt": 31.03199999999946,
+    "worker": "worker-900011",
+    "animal": "animal-1000001",
+    "gate": {
+      "id": "structure-1000000",
+      "open": 1,
+      "material": "zarzas",
+      "status": "intact"
+    },
+    "historicalHomeGateIds": [
+      1000000
+    ]
+  },
+  "capture": {
+    "time": 31.05199999999946,
+    "remaining": 3.5216665077209472,
+    "phase": 6.10399999999985,
+    "cut": {
+      "version": 4,
+      "workerId": 900011,
+      "animalId": 1000001,
+      "hit": 29209,
+      "spawn": 29208,
+      "approachPath": [
+        {
+          "x": -24,
+          "z": -3
+        },
+        {
+          "x": -24,
+          "z": -2
+        },
+        {
+          "x": -24,
+          "z": -1
+        },
+        {
+          "x": -24,
+          "z": 0
+        },
+        {
+          "x": -23,
+          "z": 0
+        },
+        {
+          "x": -22,
+          "z": 0
+        },
+        {
+          "x": -21,
+          "z": 0
+        },
+        {
+          "x": -20,
+          "z": 0
+        },
+        {
+          "x": -19,
+          "z": 0
+        },
+        {
+          "x": -19,
+          "z": 1
+        },
+        {
+          "x": -19,
+          "z": 2
+        },
+        {
+          "x": -19,
+          "z": 3
+        },
+        {
+          "x": -19,
+          "z": 4
+        },
+        {
+          "x": -19,
+          "z": 5
+        },
+        {
+          "x": -19,
+          "z": 6
+        },
+        {
+          "x": -19.48906898498535,
+          "z": 5.8780388832092285
+        }
+      ],
+      "gate": {
+        "id": "structure-1000000",
+        "opening": 1
+      }
+    },
+    "cold": "Native encounter checkpoint requires a fresh compatible authority"
+  },
+  "gateInstalledWithPublishedWasm": "Restored first Fall WASM Approach26 rejected: -4",
+  "stationaryAdmissionOnly": {
+    "clock": 31.05199999999946,
+    "frame": 1,
+    "lastElapsed": 37.77200000000034,
+    "lastPhase": 0,
+    "lastGetUp": {
+      "elapsed": 3.198333492279058,
+      "duration": 3.1999999999999997,
+      "heading": -2.2740321209325414,
+      "dx": 0.43178433803402444,
+      "dz": 0.011917113312794464,
+      "fraction": 1
+    },
+    "events": [],
+    "failure": "Restored encounter recovery final shift failed",
+    "faults": []
+  },
+  "negatives": [
+    "other gate identity",
+    "partial opening",
+    "wounded gate",
+    "different historical Home gate",
+    "different corridor endpoint"
+  ],
+  "publishedStandaloneSha256": "38d5ab7b58a9b963bcfaaa271a4b0dd42444caaa59eba8f05a50805b68ce3ecd",
+  "stationaryProbeSha256": "48bda08a99542ef77e2b3a8545b87743799f795c97f4c51a284d30167ebea360"
+}

@@ -1,0 +1,600 @@
+{
+  "date": "2026-12-04",
+  "scenario": "Desert seed 983, Continue then explicit GPUDevice.destroy during the first Fall",
+  "method": "Ordinary Continue with a save made by the real authority in the CPU fixture. The audit freezes the authority clock with a pause after the restored Approach26 submit. The same product recovery path replaces Draw and Preparer. The audit releases the pause after observing the replacement frame and automatic handoff.",
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing",
+    "device": "",
+    "description": "",
+    "imageCopyPreparation": {
+      "version": 1,
+      "formats": [
+        "rgba8unorm",
+        "rgba8unorm-srgb"
+      ],
+      "completed": true,
+      "milliseconds": 96.2749999910593
+    }
+  },
+  "original": {
+    "frame": 21,
+    "clock": {
+      "type": "IntentClock",
+      "protocolVersion": 2,
+      "clockVersion": 1,
+      "authorityEpoch": "37b5bfb8-bd31-47ec-b475-b2725d06ad72/1",
+      "nativeSession": 1,
+      "clockSequence": 2,
+      "intentSequence": 2,
+      "committedThrough": 31.03199999999946,
+      "rate": 1,
+      "paused": false,
+      "reanchor": false,
+      "anchorLogicalTime": 31.03199999999946,
+      "anchorAbsoluteMs": 1796353331355.555,
+      "session": "357025cb-6f6a-47fd-9aa3-fdba660684e4"
+    },
+    "animal": {
+      "nativeAnimalCrop": {
+        "version": 1,
+        "kind": 26,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "37b5bfb8-bd31-47ec-b475-b2725d06ad72/1",
+          "nativeSession": 1,
+          "ticket": 1,
+          "effectiveTime": 31.03199999999946
+        },
+        "sourceControlSequence": 1,
+        "endTime": 40.82647379008867,
+        "purpose": "center",
+        "actorId": 1000001,
+        "bodyId": 2,
+        "targetId": 2,
+        "centerId": 2,
+        "requestSequence": 1,
+        "slot": 0,
+        "generation": 3,
+        "radius": 1.1,
+        "x": -24,
+        "z": -3.1876640741111313,
+        "phase": 6.2319999999998466,
+        "yaw": 0,
+        "targetX": -18.954998779296876,
+        "targetZ": 9.5,
+        "centerX": -18.954998779296876,
+        "centerZ": 9.5
+      },
+      "relativeTime": 0,
+      "semantic": "relative",
+      "epoch": 31.03199999999946,
+      "executionEpoch": 31.03199999999946,
+      "elapsed": 31.03199999999946
+    },
+    "pose": {
+      "actorId": "worker-900011",
+      "elapsed": 31.03199999999946,
+      "remaining": 3.5216665077209472,
+      "pose": {
+        "name": "Fall",
+        "time": 0.020000000000000018,
+        "loop": false
+      },
+      "baked": null,
+      "root": {
+        "x": -20.943133387211567,
+        "z": -2.7328332204086885,
+        "heading": -2.2740321209325414
+      }
+    }
+  },
+  "replacement": {
+    "clock": 31.03199999999946,
+    "frame": 1,
+    "worker": {
+      "version": 5,
+      "workerId": 900011,
+      "workerBody": 1,
+      "animalId": 1000001,
+      "profile": "youngMale",
+      "hit": 29209,
+      "spawn": 29208,
+      "impactAt": 31.03199999999946,
+      "at": 31.03199999999946,
+      "x": -20.943133387211567,
+      "z": -2.7328332204086885,
+      "heading": -2.2740321209325414,
+      "remaining": 3.5216665077209472,
+      "getUp": null,
+      "phase": 0.019999999552965164,
+      "nextHome": {
+        "villageId": 1,
+        "x": -25,
+        "z": -5,
+        "profile": 1
+      },
+      "openingGates": [
+        {
+          "gateId": 1000000,
+          "mechanism": 1,
+          "modelId": 1,
+          "opening": 1,
+          "rootMatrix": [
+            1,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            -14,
+            17.532015228271483,
+            5.3,
+            1
+          ]
+        }
+      ],
+      "weight": 0
+    },
+    "animal": {
+      "nativeAnimalCrop": {
+        "version": 1,
+        "kind": 26,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "37b5bfb8-bd31-47ec-b475-b2725d06ad72/1",
+          "nativeSession": 1,
+          "ticket": 2,
+          "effectiveTime": 31.03199999999946
+        },
+        "sourceControlSequence": 1,
+        "endTime": 40.82647379008867,
+        "purpose": "center",
+        "actorId": 1000001,
+        "bodyId": 2,
+        "targetId": 2,
+        "centerId": 2,
+        "requestSequence": 1,
+        "slot": 0,
+        "generation": 3,
+        "radius": 1.1,
+        "x": -24,
+        "z": -3.1876640741111313,
+        "phase": 6.2319999999998466,
+        "yaw": 0,
+        "targetX": -18.954998779296876,
+        "targetZ": 9.5,
+        "centerX": -18.954998779296876,
+        "centerZ": 9.5
+      },
+      "relativeTime": 0,
+      "semantic": "relative",
+      "epoch": 31.03199999999946,
+      "executionEpoch": 31.03199999999946,
+      "elapsed": 31.03199999999946
+    },
+    "gateOpenings": [
+      {
+        "gateId": 1000000,
+        "opening": 1
+      }
+    ],
+    "recovery": {
+      "closed": false,
+      "blocked": false,
+      "recovering": false,
+      "stage": "idle",
+      "current": true
+    }
+  },
+  "home": {
+    "sequence": 44,
+    "at": 41.43200000000028,
+    "ticket": 4,
+    "bindings": [
+      {
+        "kind": 26,
+        "actorId": 1000001,
+        "bodyId": 2,
+        "generation": 3,
+        "age": 9.7944917678833
+      },
+      {
+        "kind": 18,
+        "actorId": 900011,
+        "bodyId": 1,
+        "age": 0
+      }
+    ],
+    "request": {
+      "kind": "native-home-request-reference",
+      "version": 2,
+      "raidSpawnSequence": 29208,
+      "flightRecoveryHit": 29209,
+      "recoveryExit": 0.24,
+      "authorityEpoch": "37b5bfb8-bd31-47ec-b475-b2725d06ad72/1",
+      "nativeSession": 1,
+      "actorId": 900011,
+      "bodyId": 1,
+      "bodyFlags": 1,
+      "requestSequence": 3,
+      "requestedAt": 37.77199999999997,
+      "profile": 1,
+      "home": {
+        "villageId": 1,
+        "x": -25,
+        "z": -5
+      },
+      "pose": {
+        "x": -20.511349049177543,
+        "z": -2.720916107095894,
+        "yaw": -2.2740321209325414,
+        "radius": 0.28,
+        "runPhase": 29.75799999999984,
+        "walkPhase": 27.536999999999445,
+        "carryPhase": 9.5,
+        "runRemaining": 40
+      }
+    }
+  },
+  "arrival": {
+    "sequence": 55,
+    "at": 44.23200000000052,
+    "ticket": 7,
+    "bindings": [
+      {
+        "kind": 26,
+        "actorId": 1000001,
+        "bodyId": 2,
+        "generation": 3,
+        "age": 9.7944917678833
+      }
+    ]
+  },
+  "confirmedEvents": [
+    {
+      "id": "event-29209",
+      "simulationTime": 31.03199999999946,
+      "targetId": "worker-900011"
+    }
+  ],
+  "drained": true,
+  "browserErrors": [],
+  "httpErrors": [],
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: Device was destroyed.\nReason: destroyed"
+  ],
+  "ungated": {
+    "method": "Ordinary profile through the product Hosted runtime with a fixed audit camera and controlled 20 ms clock steps",
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing",
+      "device": "",
+      "description": "",
+      "imageCopyPreparation": {
+        "version": 1,
+        "formats": [
+          "rgba8unorm",
+          "rgba8unorm-srgb"
+        ],
+        "completed": true,
+        "milliseconds": 89.40000000596046
+      }
+    },
+    "at": 11.999999999999957,
+    "frame": 1,
+    "base": 66,
+    "publication": 106,
+    "worker": {
+      "version": 5,
+      "workerId": 900011,
+      "workerBody": 1,
+      "animalId": 1000000,
+      "profile": "youngMale",
+      "hit": 29209,
+      "spawn": 29208,
+      "impactAt": 11.999999999999957,
+      "at": 11.999999999999957,
+      "x": -14.609798034090188,
+      "z": 2.8092557434670784,
+      "heading": 0,
+      "remaining": 3.5216665077209472,
+      "getUp": null,
+      "phase": 0.019999999552965164,
+      "nextHome": {
+        "villageId": 1,
+        "x": -5.800000000000001,
+        "z": 0.2,
+        "profile": 1
+      },
+      "workerAssignment": 7,
+      "weight": 0
+    },
+    "animal": {
+      "nativeAnimalCrop": {
+        "version": 1,
+        "kind": 26,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "a2d6bb90-0bdf-4e22-8a93-b4c5ff948bc7/1",
+          "nativeSession": 1,
+          "ticket": 8,
+          "effectiveTime": 10.799999999999983
+        },
+        "sourceControlSequence": 7,
+        "endTime": 13.318509836547676,
+        "purpose": "center",
+        "actorId": 1000000,
+        "bodyId": 2,
+        "targetId": 2,
+        "centerId": 2,
+        "requestSequence": 4,
+        "slot": 1,
+        "generation": 3,
+        "radius": 1.1,
+        "x": -19.01890775019956,
+        "z": 2.104411808379897,
+        "phase": 0,
+        "yaw": 0,
+        "targetX": -10.75499877929687,
+        "targetZ": 0.2,
+        "centerX": -10.75499877929687,
+        "centerZ": 0.2
+      },
+      "relativeTime": 1.1999999284744263,
+      "semantic": "relative",
+      "epoch": 10.799999999999983,
+      "executionEpoch": 10.799999999999983,
+      "elapsed": 11.99999992847441
+    },
+    "homeFrame": 221,
+    "homeArrivalFrame": 353,
+    "events": [
+      {
+        "id": "event-29209",
+        "type": "WorkerHit",
+        "targetId": "worker-900011",
+        "animalId": "animal-1000000",
+        "collision": true,
+        "pushed": 1.7222681130515411,
+        "presentation": {
+          "elapsed": 11.999999999999957,
+          "x": -16,
+          "z": 1.792621125123492
+        },
+        "nativeHomeImpact": {
+          "version": 1,
+          "home": {
+            "kind": "native-home-route-attestation",
+            "version": 1,
+            "projectionVersion": 1,
+            "reference": {
+              "kind": "native-home-route-reference",
+              "version": 1,
+              "actorId": 900011,
+              "bodyId": 1,
+              "sourceRequest": {
+                "kind": "native-home-request-reference",
+                "version": 2,
+                "raidSpawnSequence": 29208,
+                "authorityEpoch": "a2d6bb90-0bdf-4e22-8a93-b4c5ff948bc7/1",
+                "nativeSession": 1,
+                "actorId": 900011,
+                "bodyId": 1,
+                "bodyFlags": 1,
+                "requestSequence": 6,
+                "requestedAt": 10.799999999999983,
+                "profile": 1,
+                "home": {
+                  "villageId": 1,
+                  "x": -5.800000000000001,
+                  "z": 0.2
+                },
+                "pose": {
+                  "x": -16.960621125123552,
+                  "z": 0,
+                  "yaw": 1.5707963267948966,
+                  "radius": 0.28,
+                  "runPhase": 23.25,
+                  "walkPhase": 8.324999999999974,
+                  "carryPhase": 9.5,
+                  "runRemaining": 40
+                }
+              },
+              "expectedRouteHandle": {
+                "authorityEpoch": "a2d6bb90-0bdf-4e22-8a93-b4c5ff948bc7/1",
+                "session": 1,
+                "slot": 2,
+                "generation": 2
+              },
+              "worldBoundary": {
+                "version": 1,
+                "authorityEpoch": "a2d6bb90-0bdf-4e22-8a93-b4c5ff948bc7/1",
+                "nativeSession": 1,
+                "ticket": 6,
+                "effectiveTime": 10.799999999999983
+              },
+              "sourceControlSequence": 6,
+              "endTime": 18.0175922727452
+            },
+            "preparedReference": {
+              "kind": "native-home-route-reference",
+              "version": 1,
+              "actorId": 900011,
+              "bodyId": 1,
+              "sourceRequest": {
+                "kind": "native-home-request-reference",
+                "version": 2,
+                "raidSpawnSequence": 29208,
+                "authorityEpoch": "a2d6bb90-0bdf-4e22-8a93-b4c5ff948bc7/1",
+                "nativeSession": 1,
+                "actorId": 900011,
+                "bodyId": 1,
+                "bodyFlags": 1,
+                "requestSequence": 6,
+                "requestedAt": 10.799999999999983,
+                "profile": 1,
+                "home": {
+                  "villageId": 1,
+                  "x": -5.800000000000001,
+                  "z": 0.2
+                },
+                "pose": {
+                  "x": -16.960621125123552,
+                  "z": 0,
+                  "yaw": 1.5707963267948966,
+                  "radius": 0.28,
+                  "runPhase": 23.25,
+                  "walkPhase": 8.324999999999974,
+                  "carryPhase": 9.5,
+                  "runRemaining": 40
+                }
+              },
+              "expectedRouteHandle": {
+                "authorityEpoch": "a2d6bb90-0bdf-4e22-8a93-b4c5ff948bc7/1",
+                "session": 1,
+                "slot": 2,
+                "generation": 2
+              },
+              "worldBoundary": {
+                "version": 1,
+                "authorityEpoch": "a2d6bb90-0bdf-4e22-8a93-b4c5ff948bc7/1",
+                "nativeSession": 1,
+                "ticket": 5,
+                "effectiveTime": 10.799999999999983
+              },
+              "sourceControlSequence": 6,
+              "endTime": 18.0175922727452
+            },
+            "assignmentSequence": 7,
+            "gateIds": []
+          },
+          "at": 11.999999999999957,
+          "event": 29209,
+          "x": -14.609798034090188,
+          "z": 2.8092557434670784,
+          "heading": 0
+        },
+        "simulationTime": 11.999999999999957
+      },
+      {
+        "id": "event-29210",
+        "type": "WorkerIncapacitated",
+        "targetId": "worker-900011",
+        "animalId": "animal-1000000",
+        "collision": false,
+        "pushed": 0,
+        "presentation": {
+          "elapsed": 12.459999999999948,
+          "x": -14.609798034090188,
+          "z": 2.8092557434670784
+        },
+        "simulationTime": 12.459999999999948
+      },
+      {
+        "id": "event-29211",
+        "type": "AnimalRetreating",
+        "targetId": "animal-1000000",
+        "species": "warthog",
+        "hitsRemaining": 0,
+        "reason": "budget-exhausted",
+        "simulationTime": 12.459999999999948
+      },
+      {
+        "id": "event-29212",
+        "type": "RaidEnded",
+        "simulationTime": 14.179999999999911
+      }
+    ],
+    "finishedAt": 34.3599999999999,
+    "drain": {
+      "kind": "drained",
+      "replacement": true
+    },
+    "browserMessages": [
+      "THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: Device was destroyed.\nReason: destroyed"
+    ]
+  },
+  "cpuBefore": {
+    "at": 31.03199999999946,
+    "terminal": {
+      "version": 1,
+      "session": "production-resources",
+      "terminal": true,
+      "callbacksSettled": true
+    },
+    "frame": {
+      "sequence": 1,
+      "at": 31.03199999999946,
+      "ticket": 2,
+      "bindings": [
+        {
+          "kind": 26,
+          "actorId": 1000001,
+          "bodyId": 2,
+          "generation": 3,
+          "age": 0
+        }
+      ]
+    },
+    "accepted": {
+      "version": 2,
+      "workerId": 900011,
+      "workerBody": 1,
+      "hit": 29209,
+      "x": -20.943133387211567,
+      "z": -2.7328332204086885,
+      "heading": -2.2740321209325414,
+      "remaining": 3.5216665077209472,
+      "spawn": 29208,
+      "impactAt": 31.03199999999946
+    }
+  },
+  "nextRetreatCut": {
+    "at": 12.599999999999945,
+    "terminal": {
+      "version": 1,
+      "session": "production-resources",
+      "terminal": true,
+      "callbacksSettled": true
+    },
+    "frame": {
+      "sequence": 3,
+      "at": 12.599999999999945,
+      "ticket": 11,
+      "bindings": [
+        {
+          "kind": 26,
+          "actorId": 1000000,
+          "bodyId": 2,
+          "generation": 7,
+          "age": 0
+        }
+      ]
+    },
+    "accepted": {
+      "version": 1,
+      "workerId": 900011,
+      "workerBody": 1,
+      "hit": 29210,
+      "x": -14.633419477456538,
+      "z": 2.871993405160966,
+      "heading": 0,
+      "remaining": 3.061666507720947
+    }
+  },
+  "regression": {
+    "passed": 351,
+    "failed": 0,
+    "skipped": 0,
+    "build": "✓ built in 1m 22s"
+  }
+}

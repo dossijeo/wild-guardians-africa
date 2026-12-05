@@ -1,0 +1,235 @@
+{
+  "schemaVersion": 1,
+  "integrationBase": "b0848994b417d84f972cc2d40c841f25fa5da6cd",
+  "snapshotSha256": "e66ad35eed57cbbabd6084ed247920c3167c8b153b5d038eaef8634a9fe8e63b",
+  "receivedReportSha256": "e1415cbf895d7ac182878f0de83b7f79a2dd1b13340cc32c37ed3153518aa2a7",
+  "wasm": {
+    "standaloneSha256": "b0779c36ef31eeda6f0adf770f7bc2d2d39439c9cb2d33af00ad52adeedd1af7",
+    "threadedSha256": "2271d0016d63bd30f61006f9a869ce2414c2b3eee53f91ca2af92f11af766b94"
+  },
+  "scenario": {
+    "biome": "desierto",
+    "gateId": 1000000,
+    "harvester": "worker-900011",
+    "yieldingWorker": "worker-900012",
+    "viewport": [
+      640,
+      480
+    ],
+    "quality": "muy_baja",
+    "browser": "Edge",
+    "execution": "Hosted Web Worker, standalone WASM, WebGPU remote Draw"
+  },
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "actorRoots": [
+    {
+      "root": 753,
+      "meshes": 28,
+      "retained": 28
+    },
+    {
+      "root": 754,
+      "meshes": 28,
+      "retained": 28
+    }
+  ],
+  "hold": {
+    "at": 14.449999999999905,
+    "parked": [
+      -14,
+      9.1,
+      0.37,
+      7.125,
+      23.25,
+      9.5,
+      40
+    ],
+    "harvester": [
+      -14,
+      3.2,
+      0.37,
+      7.125,
+      23.25,
+      9.5,
+      40
+    ],
+    "taskId": "task-1000004",
+    "opening": 1,
+    "watchEnd": 12.99999999999997,
+    "selectedAt": 12.999999999999936,
+    "prepared": {
+      "version": 1,
+      "authorityEpoch": "41e027bd-0862-4292-acf0-84aa9ba309be/1",
+      "nativeSession": 1,
+      "ticket": 8,
+      "effectiveTime": 12.999999999999936
+    }
+  },
+  "yield": {
+    "body": 2,
+    "acquired": {
+      "version": 1,
+      "authorityEpoch": "41e027bd-0862-4292-acf0-84aa9ba309be/1",
+      "nativeSession": 1,
+      "ticket": 9,
+      "effectiveTime": 14.899999999999896
+    },
+    "origin": {
+      "x": -14,
+      "z": 9.1,
+      "yaw": 0.37,
+      "radius": 0.28,
+      "runPhase": 23.25,
+      "walkPhase": 7.125,
+      "carryPhase": 9.5,
+      "runRemaining": 40
+    },
+    "destination": {
+      "x": -12.585786819458008,
+      "z": 10.514213562011719
+    }
+  },
+  "task": {
+    "body": 1,
+    "taskId": 1000004,
+    "targetId": 1000003,
+    "acquired": {
+      "version": 1,
+      "authorityEpoch": "41e027bd-0862-4292-acf0-84aa9ba309be/1",
+      "nativeSession": 1,
+      "ticket": 11,
+      "effectiveTime": 17.649999999999896
+    }
+  },
+  "action": {
+    "body": 1,
+    "acquired": {
+      "version": 1,
+      "authorityEpoch": "41e027bd-0862-4292-acf0-84aa9ba309be/1",
+      "nativeSession": 1,
+      "ticket": 15,
+      "effectiveTime": 26.650000000000023
+    }
+  },
+  "carry": {
+    "body": 1,
+    "acquired": {
+      "version": 1,
+      "authorityEpoch": "41e027bd-0862-4292-acf0-84aa9ba309be/1",
+      "nativeSession": 1,
+      "ticket": 17,
+      "effectiveTime": 31.45000000000009
+    },
+    "gateIds": [
+      1000000
+    ],
+    "crossing": {
+      "at": 34.60000000000032,
+      "x": -13.949600219726562,
+      "z": 8.398641535656889,
+      "opening": 1
+    }
+  },
+  "settlement": {
+    "body": 1,
+    "acquired": {
+      "version": 1,
+      "authorityEpoch": "41e027bd-0862-4292-acf0-84aa9ba309be/1",
+      "nativeSession": 1,
+      "ticket": 21,
+      "effectiveTime": 42.750000000001016
+    },
+    "gameEvent": {
+      "id": "event-29210",
+      "type": "CrateDelivered",
+      "workerId": "worker-900011",
+      "targetId": "crate-1000005",
+      "species": "mijo",
+      "multiplyIncome": {
+        "n": "0",
+        "d": "1"
+      },
+      "simulationTime": 42.750000000001016
+    },
+    "confirmedLedgerEntryId": "deliver:crate-1000005"
+  },
+  "physicalSubmissions": [
+    {
+      "kind": "physical-crop-idle-yield-draw",
+      "ticket": 9,
+      "sequence": 40,
+      "elapsed": 14.899999999999896,
+      "start": false,
+      "carry": false,
+      "settled": false,
+      "gates": [],
+      "stroll": 900012,
+      "body": 2,
+      "relativeTime": null
+    },
+    {
+      "kind": "physical-crop-idle-yield-draw",
+      "ticket": 11,
+      "sequence": 55,
+      "elapsed": 17.699999999999896,
+      "start": true,
+      "carry": false,
+      "settled": false,
+      "gates": [
+        1000000
+      ],
+      "stroll": 900012,
+      "body": 1,
+      "relativeTime": 0.04999999701976776
+    },
+    {
+      "kind": "physical-crop-idle-yield-draw",
+      "ticket": 17,
+      "sequence": 164,
+      "elapsed": 31.500000000000092,
+      "start": false,
+      "carry": true,
+      "settled": false,
+      "gates": [
+        1000000
+      ],
+      "stroll": null,
+      "body": 1,
+      "relativeTime": 0
+    },
+    {
+      "kind": "physical-crop-idle-yield-draw",
+      "ticket": 21,
+      "sequence": 263,
+      "elapsed": 42.750000000001016,
+      "start": false,
+      "carry": false,
+      "settled": true,
+      "gates": [
+        1000000
+      ],
+      "stroll": null,
+      "body": null,
+      "relativeTime": null
+    }
+  ],
+  "final": {
+    "sequence": 263,
+    "failed": false,
+    "gpuErrors": 0,
+    "drawErrors": [],
+    "drained": true
+  },
+  "errors": {
+    "page": [],
+    "console": [],
+    "resource": []
+  },
+  "limits": [
+    "The gate starts fully open; closed-leaf obstruction is covered in the WASM control",
+    "One Desert gate, two workers; no save/recovery or display-cadence qualification"
+  ]
+}

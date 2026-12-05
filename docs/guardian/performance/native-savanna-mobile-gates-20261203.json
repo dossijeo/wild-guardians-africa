@@ -1,0 +1,444 @@
+{
+  "base": "b43d7504cc8de30bedfbe1aa824b4173db2ab8c7",
+  "profile": "Ordinary Continue in Edge on NVIDIA with the Worker WebGPU backend and native lifecycle selected in configuration. The harness observes messages, uses the normal application clock and closes through the public menu.",
+  "artifacts": {
+    "standalone": {
+      "path": "src/world/wild-engine/spatial-savanna.wasm",
+      "sha256": "641b05e0b97f8ef59671bdac15ddc4fd5049dcc37342346a18196c70dc75bcbe"
+    },
+    "pthread": {
+      "path": "public/wild-engine/spatial-threaded.wasm",
+      "sha256": "f2d5530d08024286c65d655c89467c06c3b4a06a0bb63c2238a3320c366537d4"
+    },
+    "pthreadModule": {
+      "path": "public/wild-engine/spatial-threaded.mjs",
+      "sha256": "6575f41d38adc9dc2094cbebf948aaf7f96c4688d805db2d874a1408e212c129"
+    },
+    "harness": {
+      "path": ".cache/home-gate-removal/savanna-mobile-late-stop-menu.mjs",
+      "sha256": "7aec0e3ed04597bbea6befa23f51708b405e616ac7a490b3503513d4914fd583"
+    },
+    "launcher": {
+      "path": ".cache/home-gate-removal/run-savanna-mobile-late-stop-menu.mjs",
+      "sha256": "629823b41ae4705c14c0ed37b492968c47d3c38176d8e36b1e719711cb93d64f"
+    }
+  },
+  "controls": {
+    "inputModels": "The authoritative plateau covers the authored sweep of all three models. Reinforced uses an admissible gap between the flanking walls. A narrower gap remains blocked.",
+    "savedMotor": "The original Reinforced control without a program archive changed its first crossing by 0.70 simulation seconds. The paired final CPU tests compare exact crossing, event and ledger state under the same resource readiness order.",
+    "materialFilter": {
+      "path": ".cache/home-gate-removal/savanna-gate-materials/base.tap",
+      "sha256": "67cfdaf3618512d7ef8d56907894d54d7acb2fc4b19b86d840828bc1fa7e4911"
+    },
+    "coldRouteBaseline": {
+      "path": ".cache/home-gate-removal/savanna-gate-materials/candidate-settled.tap",
+      "sha256": "3aa610e395713045457e03b6cfd370716aa71d5171d87099121c90f163b6f206"
+    },
+    "firstPhysicalReinforced": {
+      "path": ".cache/home-gate-removal/savanna-gate-materials/reforzado-initial-nvidia.json",
+      "sha256": "cbfd34780bf01398d02d57c24fec2d290a18186be7c5465fcdb853ac248a49c0"
+    },
+    "firstPhysicalReinforcedLimit": "All three crossings and Idle were observed. The probe stopped before the public menu because it incorrectly required the gate to be closed when Idle was first reported.",
+    "basePhysicalBramble": {
+      "path": ".cache/home-gate-removal/savanna-gate-materials/zarzas-public-nvidia.json",
+      "sha256": "179baa1f6e1a7b850f6ff1fccabb017ca91c5d78a41f7d2978c65fc9fd2ba8ca"
+    },
+    "basePhysicalBrambleLimit": "The first crop took a hit while no Home18 had been captured. The following substep rejected the mover cohort. The original trace did not attribute why Home18 was absent. A subsequent unforced run passed.",
+    "checkpointCutPhysical": {
+      "path": ".cache/home-gate-removal/savanna-gate-materials/zarzas-held-clock-floor-nvidia.json",
+      "sha256": "82d46853b7b7185e8994926603013df173e0278c0563a6e361eb8d66892f551b"
+    },
+    "checkpointCutLimit": "Unbounded QA retention waited on a logical date behind the held publication. With a bounded observer, the first receipt returned at its recorded ready time and the next Stop succeeded more than five simulation seconds from RaidSpawned.",
+    "baseLateStopCpu": {
+      "path": ".cache/home-gate-removal/savanna-gate-materials/cpu-base-zarzas-2-late-stop-612.json",
+      "sha256": "f512b2763ccc75457d31544932cc18baa8f8f456455209b6d42d3bb91155b039"
+    },
+    "candidateLateStopCpu": {
+      "path": ".cache/home-gate-removal/savanna-gate-materials/cpu-zarzas-2-late-stop-612.json",
+      "sha256": "c87717bac68d78e742fd8af5978663d34bd76747a2aabc23b7b32a62d6666757"
+    },
+    "focusedCpu": {
+      "path": ".cache/home-gate-removal/savanna-gate-materials/home-first-focus.tap",
+      "sha256": "9c42c310ebd60b0a80b8f43cea1c4d2b9998f1edfc71c8e765aaa7154c043222"
+    },
+    "admissionCpu": {
+      "path": ".cache/home-gate-removal/savanna-gate-materials/home-first-control.tap",
+      "sha256": "9558ec75414177cb8af9d5c2cddfa5b02189426c1ffc44dd3ff019d0ca52c178"
+    },
+    "previousImpactCpu": {
+      "path": ".cache/home-gate-removal/savanna-gate-materials/final-impact.tap",
+      "sha256": "a4e2a34011bc80c268a0bd6b16f4a12d9a334fc07f2b7482e64e071ea1003573"
+    }
+  },
+  "physical": [
+    {
+      "material": "zarzas",
+      "cost": 10,
+      "fixtures": {
+        "path": ".cache/home-gate-removal/savanna-gate-materials/product-zarzas.save.json",
+        "sha256": "918235bb932ef029a5512b68dc6d0fd3572c862634cc1598aec9120f6670138c"
+      },
+      "capture": {
+        "path": ".cache/home-gate-removal/savanna-gate-materials/zarzas-home-first-nvidia.json",
+        "sha256": "d5ccb9a0b0527db668b7adb758b6bf8e1e137199e1dea5f59f6ae107c187f04f"
+      },
+      "model": 1,
+      "archived": {
+        "at": 600.9999999999891,
+        "startTime": 600.0999999999899,
+        "endTime": 631.8946986126174,
+        "motors": [
+          {
+            "gateId": 32,
+            "from": 0,
+            "target": 1,
+            "at": 600.8411082526945,
+            "endsAt": 601.4411082526946
+          }
+        ]
+      },
+      "first": {
+        "sequence": 67,
+        "clock": 600.9999999999891,
+        "relativeTime": 0,
+        "position": [
+          60.80039691292097,
+          0
+        ],
+        "motorTime": 600.9999999999891,
+        "opening": 0.2648195788242447,
+        "bodyId": 1,
+        "ticket": 1
+      },
+      "crossings": {
+        "outward": {
+          "ticket": 1,
+          "bodyId": 1,
+          "a": {
+            "sequence": 82,
+            "clock": 604.399999999986,
+            "relativeTime": 3.3999998569488525,
+            "position": [
+              63.99599984550388,
+              5.526609817712795e-17
+            ],
+            "motorTime": 604.3999998569379,
+            "opening": 1
+          },
+          "b": {
+            "sequence": 82,
+            "clock": 604.449999999986,
+            "relativeTime": 3.4499998092651367,
+            "position": [
+              64.04999979400547,
+              5.85726394235817e-17
+            ],
+            "motorTime": 604.4499998092542,
+            "opening": 1
+          },
+          "lateral": 5.551103685208268e-17
+        },
+        "home": {
+          "ticket": 6,
+          "bodyId": 1,
+          "a": {
+            "sequence": 125,
+            "clock": 620.4499999999714,
+            "relativeTime": 3.999999761581421,
+            "position": [
+              64.17153677336904,
+              6.601462865479851e-17
+            ],
+            "motorTime": 617.2999997615593,
+            "opening": 1
+          },
+          "b": {
+            "sequence": 126,
+            "clock": 620.5499999999713,
+            "relativeTime": 4.099999904632568,
+            "position": [
+              63.931536430046286,
+              5.131885474426511e-17
+            ],
+            "motorTime": 617.3999999046105,
+            "opening": 1
+          },
+          "lateral": 5.551103685208284e-17
+        },
+        "returned": {
+          "ticket": 132,
+          "bodyId": 3,
+          "a": {
+            "sequence": 420,
+            "clock": 705.9499999998936,
+            "relativeTime": 3.6999998092651367,
+            "position": [
+              63.99599979400637,
+              5.526609502381711e-17
+            ],
+            "motorTime": 702.5499998091652,
+            "opening": 1
+          },
+          "b": {
+            "sequence": 420,
+            "clock": 706.0699999998935,
+            "relativeTime": 3.819999933242798,
+            "position": [
+              64.12559992790224,
+              6.32018097821385e-17
+            ],
+            "motorTime": 702.6699999331429,
+            "opening": 1
+          },
+          "lateral": 5.551103685208295e-17
+        }
+      },
+      "hits": [
+        {
+          "attackId": "attack-64",
+          "targetId": "plant-5",
+          "simulationTime": 673.2999999999233
+        },
+        {
+          "attackId": "attack-68",
+          "targetId": "plant-7",
+          "simulationTime": 678.3999999999187
+        }
+      ],
+      "admissions": {
+        "stop": {
+          "kind": "farm-arrival-stop",
+          "actor": "worker-21",
+          "status": "committed",
+          "at": 613.2999999999779,
+          "worker": "pending-raid-flight-resources"
+        },
+        "homeRoute": {
+          "kind": "home-route",
+          "actor": "worker-21",
+          "status": "committed",
+          "at": 616.449999999975,
+          "worker": "native-home"
+        },
+        "route": {
+          "kind": "animal-crop-route",
+          "actor": "animal-33",
+          "status": "committed",
+          "at": 624.3499999999678
+        },
+        "absence": {
+          "kind": "home-arrival",
+          "actor": "worker-21",
+          "status": "committed",
+          "at": 622.6999999999694
+        },
+        "held": {
+          "kind": "held-ready24",
+          "source": 607.9999999999827,
+          "ready": 609.3499999999815,
+          "cutoff": 610.9999999999827,
+          "released": 609.3499999999815,
+          "aborted": false
+        },
+        "blocked": {
+          "kind": "animal-crop-route",
+          "actor": "animal-33",
+          "status": "blocked",
+          "at": 616.449999999975,
+          "worker": "native-home"
+        }
+      },
+      "end": {
+        "at": 698.7899999999001,
+        "worker": "worker-21",
+        "hits": 0,
+        "admission": "native-idle"
+      },
+      "drain": {
+        "disposed": true
+      },
+      "shutdownAcknowledgements": 1
+    },
+    {
+      "material": "reforzado",
+      "cost": 55,
+      "fixtures": {
+        "path": ".cache/home-gate-removal/savanna-gate-materials/product-reforzado.save.json",
+        "sha256": "154f7d0a0692818546d6c413fad0843fdf8f31188e0ec4b29e4241f714d4ecc7"
+      },
+      "capture": {
+        "path": ".cache/home-gate-removal/savanna-gate-materials/reforzado-home-first-nvidia.json",
+        "sha256": "858d058f3177c5c9f7516f405fc019ec49ca2f1dd483dec462b2a77ed44a5713"
+      },
+      "model": 3,
+      "archived": {
+        "at": 600.6999999999894,
+        "startTime": 600.0999999999899,
+        "endTime": 632.1074338287742,
+        "motors": [
+          {
+            "gateId": 31,
+            "from": 0,
+            "target": 1,
+            "at": 600.4881480630036,
+            "endsAt": 601.0881480630036
+          }
+        ]
+      },
+      "first": {
+        "sequence": 71,
+        "clock": 600.6999999999894,
+        "relativeTime": 0,
+        "position": [
+          60.41919990805471,
+          0
+        ],
+        "motorTime": 600.6999999999894,
+        "opening": 0.3530865616429916,
+        "bodyId": 1,
+        "ticket": 1
+      },
+      "crossings": {
+        "outward": {
+          "ticket": 1,
+          "bodyId": 1,
+          "a": {
+            "sequence": 89,
+            "clock": 604.399999999986,
+            "relativeTime": 3.6999998092651367,
+            "position": [
+              63.99599979400575,
+              5.52662300866697e-17
+            ],
+            "motorTime": 604.3999998092545,
+            "opening": 1
+          },
+          "b": {
+            "sequence": 90,
+            "clock": 604.449999999986,
+            "relativeTime": 3.749999761581421,
+            "position": [
+              64.04999974250734,
+              5.857277189838132e-17
+            ],
+            "motorTime": 604.4499997615708,
+            "opening": 1
+          },
+          "lateral": 5.551117195684694e-17
+        },
+        "home": {
+          "ticket": 6,
+          "bodyId": 1,
+          "a": {
+            "sequence": 146,
+            "clock": 621.2999999999706,
+            "relativeTime": 4.149999618530273,
+            "position": [
+              64.02600091551395,
+              5.710326818425549e-17
+            ],
+            "motorTime": 617.7999996185079,
+            "opening": 1
+          },
+          "b": {
+            "sequence": 147,
+            "clock": 621.3999999999705,
+            "relativeTime": 4.249999523162842,
+            "position": [
+              63.786001144395776,
+              4.240752679887074e-17
+            ],
+            "motorTime": 617.8999995231404,
+            "opening": 1
+          },
+          "lateral": 5.551117195684673e-17
+        },
+        "returned": {
+          "ticket": 154,
+          "bodyId": 3,
+          "a": {
+            "sequence": 432,
+            "clock": 707.699999999892,
+            "relativeTime": 3.6499998569488525,
+            "position": [
+              63.941999845504775,
+              5.195968827499566e-17
+            ],
+            "motorTime": 704.7499998568469,
+            "opening": 1
+          },
+          "b": {
+            "sequence": 433,
+            "clock": 707.7781599120985,
+            "relativeTime": 3.7281599044799805,
+            "position": [
+              64.02641269683839,
+              5.712848250768282e-17
+            ],
+            "motorTime": 704.828159904378,
+            "opening": 1
+          },
+          "lateral": 5.5511171956847e-17
+        }
+      },
+      "hits": [
+        {
+          "attackId": "attack-63",
+          "targetId": "plant-5",
+          "simulationTime": 674.1999999999225
+        },
+        {
+          "attackId": "attack-67",
+          "targetId": "plant-7",
+          "simulationTime": 680.5499999999167
+        }
+      ],
+      "admissions": {
+        "stop": {
+          "kind": "farm-arrival-stop",
+          "actor": "worker-21",
+          "status": "committed",
+          "at": 613.6499999999776,
+          "worker": "pending-raid-flight-resources"
+        },
+        "homeRoute": {
+          "kind": "home-route",
+          "actor": "worker-21",
+          "status": "committed",
+          "at": 617.1499999999744,
+          "worker": "native-home"
+        },
+        "route": {
+          "kind": "animal-crop-route",
+          "actor": "animal-32",
+          "status": "committed",
+          "at": 625.299999999967
+        },
+        "absence": {
+          "kind": "home-arrival",
+          "actor": "worker-21",
+          "status": "committed",
+          "at": 623.7999999999683
+        },
+        "blocked": {
+          "kind": "animal-crop-route",
+          "actor": "animal-32",
+          "status": "blocked",
+          "at": 617.1999999999744,
+          "worker": "native-home"
+        }
+      },
+      "end": {
+        "at": 701.089999999898,
+        "worker": "worker-21",
+        "hits": 0,
+        "admission": "native-idle"
+      },
+      "drain": {
+        "disposed": true
+      },
+      "shutdownAcknowledgements": 1
+    }
+  ],
+  "scope": "A paid mobile gate on the surveyed flat Savanna datum, one civil worker and the ordinary day raid. The next closed-gate night is covered by the deterministic Host tests."
+}

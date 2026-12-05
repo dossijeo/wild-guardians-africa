@@ -1,0 +1,52 @@
+{
+  "integrationBase": "23d44b7d74a120f14e8dc5686cde967e370613ee",
+  "scope": "The resident WASM movement owner and the existing Farm23 proposal from two authored seed 712 openings with a paid civil worker. The test acquires the native route directly and runs it to arrival. Full graphical admission and ordinary application activation in these biomes remain open.",
+  "contract": "The worker clearance checks the existing floor-clamped travel surface in Manglares and Gran Cañón. Each shifted slope sample is affine after splitting at terrain triangle boundaries and its crossings of the travel floor. The proof checks the norm at the resulting endpoints with the existing rounding margin. It retains the solid footprint, residency and timing rules. Animal and flight admission keep their separate clearance policies.",
+  "baseline": {"manglaresFarm": "conflict", "granCanonFarm": "conflict", "routePlanner": "found in both authored openings"},
+  "manglares": {
+    "terrainRecipe": "mangroveNetwork version 2",
+    "residentRouteSegments": 42,
+    "wetSegmentMidpoints": 0,
+    "body": 1,
+    "origin": [71.59110991546882, 3.105828541230249],
+    "arrival": [100, 1.1580137014389038],
+    "duration": 35.72257132413286,
+    "nativeRows": 41
+  },
+  "gran-canon": {
+    "residentRouteSegments": 111,
+    "wetSegmentMidpoints": 10,
+    "initialMissingSegments": [12, 13, 14, 15, 16],
+    "neighborLoaded": [-1, 1],
+    "residualMissingSegments": 0,
+    "body": 1,
+    "origin": [-43.93583679199219, 78],
+    "arrival": [-26, 136.5806121826172],
+    "duration": 100.47819349500867,
+    "nativeRows": 110,
+    "pthread": true
+  },
+  "visualDiagnostic": {
+    "scope": "Samples of the existing Game actor surface every 0.01 m on the authored planner paths. This does not certify the Draw route interpretation.",
+    "manglaresGroundMinMax": [3.319999933242798, 3.319999933242798],
+    "manglaresMaximumActorLift": 0,
+    "granCanonMaximumActorLift": 0.8200000762939452,
+    "granCanonDrySamplesWithUnconditionalLift": 0,
+    "granCanonShoreTransitions": 3
+  },
+  "regression": {"passed": 119, "failed": 0, "skipped": 0},
+  "wasmSha256": {
+    "standalone": "b5321ba0b04bbfc3f0055bec5fa139c2cfd4a3c8e054d108d097bcf226f3f99d",
+    "threaded": "7024b2388ebceab3ad15dde3f1b1ad941e10dea836e7604d1b2a63de07e3d576",
+    "threadedModule": "2a4cf55378e1df2b9085383848d609698b06ba09d6511f037502e0f0acda34e5"
+  },
+  "evidenceSha256": {
+    "wading-worker-base.json": "c814e7323ad80b98ca9ff5c595ddf4409d7a32ee2ff03b2671af01601523356e",
+    "wading-worker-proof.json": "4d578875bd5fa5fb3e0d059db2eaac91290ec50cbf3fcd609e332204c91912f9",
+    "wading-worker-proof.mjs": "d3db1bf93a326c2cdf0fb4294f2d49d5b539ea1db5cbfd741b9a99459ebd9d7f",
+    "wading-worker-proof-pthread.tap": "ec10952a44cfbf3377f56eb1f7f3ddc82b6b09d3584c9448fb18990f74734f86",
+    "wading-worker-proof-regression.tap": "1f6e2a0efa5e83fa3b8b372bcba07a9eda79ee7539743d8bf5c6aeea1fb68b6c",
+    "wading-visual-grounds.json": "f9496b83377c8a663b1bf4899a47fe170ee6534615bfab356344ebb434a68626",
+    "wading-visual-grounds.mjs": "13b0e07352dad6588b6943f7e4453e69c6b7e401c99f4b35e3e83224cbbaafc7"
+  }
+}

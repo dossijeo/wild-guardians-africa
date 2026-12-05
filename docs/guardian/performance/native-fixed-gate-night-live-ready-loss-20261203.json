@@ -1,0 +1,106 @@
+{
+  "scope": "Live Desierto 712 flight while the civil worker occupies a fixed Piedra passage. Edge loads the public save before RaidSpawned and destroys the GPUDevice after Home18 prepares its READY.",
+  "input": {
+    "sha256": "4ec7176477c96ab0372de86f7215d8adb804f10e2d14073596b5080849bc02a2",
+    "civilHomeElapsed": 251.10000000002705
+  },
+  "device": {
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "held": {
+    "ticket": 3,
+    "spawnSequence": 39,
+    "workerBody": 1,
+    "pose": {
+      "x": 97,
+      "z": -5.158660870321956,
+      "yaw": 0,
+      "radius": 0.28,
+      "runPhase": 0,
+      "walkPhase": 84.61992178308884,
+      "carryPhase": 0,
+      "runRemaining": 105.80409353316266
+    },
+    "requestedAt": 255.39999999999904,
+    "cancelled": true,
+    "committed": false
+  },
+  "retirement": {
+    "holdId": 33,
+    "floor": 128,
+    "terminalCallbacks": true,
+    "drawDrained": true
+  },
+  "replacement": {
+    "proofFrame": 1,
+    "clock": 256.9899999999983,
+    "worldBoundary": {
+      "version": 1,
+      "authorityEpoch": "fb40c33f-0a7d-482a-baa0-7f77ad77f483/1",
+      "nativeSession": 1,
+      "ticket": 2,
+      "effectiveTime": 251.10000000002705
+    },
+    "admittedBindings": 0,
+    "preparedHome": 4,
+    "acquiredHome": 4,
+    "firstHomeFrame": 3,
+    "firstHomeAge": 0,
+    "acquiredApproach": 6,
+    "firstApproachFrame": 4,
+    "firstApproachAge": 0
+  },
+  "final": {
+    "hp": 560,
+    "homeArrivalTicket": 9,
+    "absenceFrame": 441,
+    "hits": [
+      {
+        "id": "attack-41",
+        "target": "structure-2",
+        "time": 300.58999999995865
+      },
+      {
+        "id": "attack-44",
+        "target": "structure-2",
+        "time": 307.28999999995256
+      }
+    ],
+    "endedAt": 322.47999999993874,
+    "rateAfterRaid": 5,
+    "drained": true,
+    "errors": [],
+    "consoleErrors": [
+      {
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:5298/favicon.ico"
+      },
+      {
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:5298/favicon.ico"
+      },
+      {
+        "text": "THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: Device was destroyed.\nReason: destroyed",
+        "url": "http://127.0.0.1:5298/node_modules/.vite-pthreads/deps/chunk-PWB4KR2Y.js?v=108c2005"
+      }
+    ]
+  },
+  "probeControls": [
+    {
+      "name": "native-desert-fixed-night-live-ready-loss-observer-20261203-extended.json",
+      "sha256": "ce32eb9e2a87a2f3510b0dbd872d641bbcdc38bbe8816d6a99e5ac0a1841d158",
+      "outcome": "The probe held the replacement READY through the normal deadline while waiting for presentation."
+    },
+    {
+      "name": "native-desert-fixed-night-live-ready-loss-snapshot-observer-20261203-extended.json",
+      "sha256": "e2313e81c63e8b142c4d8bcf263112485c75587779e72f3ca0edc033d8f69f8b",
+      "outcome": "A diagnostic snapshot queued behind the journal publication floor before the probe requested device loss."
+    }
+  ],
+  "raw": {
+    "name": "native-desert-fixed-night-live-ready-loss-20261203-extended.json",
+    "sha256": "5c5183c55ec7728e6586ba0dae519843f079837740a990f992b72acae99b159b",
+    "harnessSha256": "752d8230efb6249e9b853ef7356f647d9d24e7b90dbdc562fe8bb46d2e0c83d7"
+  }
+}

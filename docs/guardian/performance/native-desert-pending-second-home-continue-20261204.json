@@ -1,0 +1,845 @@
+{
+  "method": "Authority/WASM save captured with the second Home READY held on a deterministic GPU queue. The resulting save was inserted via BrowserSaveRepository and opened through the ordinary Continue menu in Edge on NVIDIA. The observer reads the two native submissions, arrival, authoritative hit and drain.",
+  "seed": "983",
+  "checkpoint": {
+    "sequence": 126,
+    "elapsed": 40.47200000000057,
+    "worker": {
+      "id": "worker-900011",
+      "personId": "person-5",
+      "profile": "youngMale",
+      "contractDay": 15,
+      "centerId": "structure-2",
+      "villageId": "village-1",
+      "x": -25,
+      "z": -5,
+      "status": "home",
+      "taskId": null,
+      "crateId": null,
+      "path": [],
+      "hits": 1,
+      "incapacitated": false,
+      "recovering": false,
+      "runRemaining": 40,
+      "actionRemaining": -0.09999999999999098,
+      "idleState": null,
+      "running": false,
+      "taskApproach": null,
+      "mobileRecoveryDestinationId": "home-village-1",
+      "mobileRecoveryVersion": 39,
+      "mobileRecoveryAttempts": 0,
+      "mobileProgressDistance": 19.61075574551514,
+      "mobileProgressAt": 8100.10000001091,
+      "destinationId": null,
+      "pathVersion": -1,
+      "runPhase": 31.855861746836325,
+      "heading": -2.0344439357957027,
+      "dynamicStallSeconds": 0,
+      "gateWaiting": false,
+      "deliveryApproach": null,
+      "carryPhase": 9.5,
+      "walkPhase": 27.536999999999445,
+      "radius": 0.28,
+      "fallRemaining": 0,
+      "raidReturn": false,
+      "recoveryExitRemaining": 0
+    },
+    "hits": [
+      {
+        "id": "event-29209",
+        "simulationTime": 31.03199999999946,
+        "targetId": "worker-900011"
+      }
+    ]
+  },
+  "sourceSaveSha256": "79291caf7ef9e937bfbe27c7fc908750db7b7733776db3e39d56a72cbb63aec0",
+  "wasm": {
+    "standalone": "38d5ab7b58a9b963bcfaaa271a4b0dd42444caaa59eba8f05a50805b68ce3ecd",
+    "pthread": "4c54022ef128bd100699a279a7baee39f63e272de2ae7513eabc77ff25654a99"
+  },
+  "stage": "retire the restored Home18",
+  "first": {
+    "frame": 83,
+    "clock": {
+      "type": "IntentClock",
+      "protocolVersion": 2,
+      "clockVersion": 1,
+      "authorityEpoch": "2458f65c-3448-4b8c-94a3-560e7733584e/1",
+      "nativeSession": 1,
+      "clockSequence": 3,
+      "intentSequence": 6,
+      "committedThrough": 37.77200000000034,
+      "rate": 1,
+      "paused": false,
+      "reanchor": false,
+      "anchorLogicalTime": 37.77200000000034,
+      "anchorAbsoluteMs": 1796347806830,
+      "session": "68bb2877-7866-4051-bddc-b9141012ca81"
+    },
+    "home": {
+      "nativeHome": {
+        "kind": "native-home-route-reference",
+        "version": 1,
+        "actorId": 900011,
+        "bodyId": 1,
+        "sourceRequest": {
+          "kind": "native-home-request-reference",
+          "version": 2,
+          "raidSpawnSequence": 29208,
+          "flightRecoveryHit": 29209,
+          "recoveryExit": 0.24,
+          "authorityEpoch": "2458f65c-3448-4b8c-94a3-560e7733584e/1",
+          "nativeSession": 1,
+          "actorId": 900011,
+          "bodyId": 1,
+          "bodyFlags": 1,
+          "requestSequence": 3,
+          "requestedAt": 37.77200000000034,
+          "profile": 1,
+          "home": {
+            "villageId": 1,
+            "x": -25,
+            "z": -5
+          },
+          "pose": {
+            "x": -20.511349049177543,
+            "z": -2.720916107095894,
+            "yaw": -2.2740321209325414,
+            "radius": 0.28,
+            "runPhase": 29.75799999999984,
+            "walkPhase": 27.536999999999445,
+            "carryPhase": 9.5,
+            "runRemaining": 40
+          }
+        },
+        "expectedRouteHandle": {
+          "authorityEpoch": "2458f65c-3448-4b8c-94a3-560e7733584e/1",
+          "session": 1,
+          "slot": 1,
+          "generation": 2
+        },
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "2458f65c-3448-4b8c-94a3-560e7733584e/1",
+          "nativeSession": 1,
+          "ticket": 1,
+          "effectiveTime": 37.77200000000034
+        },
+        "sourceControlSequence": 4,
+        "endTime": 39.869861746836825
+      },
+      "relativeTime": 0,
+      "semantic": "relative",
+      "epoch": 37.77200000000034,
+      "executionEpoch": 37.77200000000034,
+      "elapsed": 37.77200000000034
+    },
+    "animal": {
+      "nativeAnimalCrop": {
+        "version": 1,
+        "kind": 26,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "2458f65c-3448-4b8c-94a3-560e7733584e/1",
+          "nativeSession": 1,
+          "ticket": 3,
+          "effectiveTime": 37.77200000000034
+        },
+        "sourceControlSequence": 5,
+        "endTime": 40.82647379008867,
+        "purpose": "center",
+        "actorId": 1000001,
+        "bodyId": 2,
+        "targetId": 2,
+        "centerId": 2,
+        "requestSequence": 4,
+        "slot": 0,
+        "generation": 3,
+        "radius": 1.1,
+        "x": -19,
+        "z": 1.922335925890188,
+        "phase": 12.972000000000726,
+        "yaw": 0,
+        "targetX": -18.954998779296876,
+        "targetZ": 9.5,
+        "centerX": -18.954998779296876,
+        "centerZ": 9.5
+      },
+      "relativeTime": 0,
+      "semantic": "relative",
+      "epoch": 37.77200000000034,
+      "executionEpoch": 37.77200000000034,
+      "elapsed": 37.77200000000034
+    }
+  },
+  "arrival": {
+    "state": {
+      "screen": "game",
+      "starting": false,
+      "elapsed": 40.422000000000565,
+      "worker": {
+        "id": "worker-900011",
+        "profile": "youngMale",
+        "status": "home",
+        "x": -25,
+        "z": -5,
+        "heading": -2.0344439357957027,
+        "incapacitated": false,
+        "fallRemaining": 0,
+        "gateWaiting": false,
+        "carryPhase": 9.5,
+        "runPhase": 31.855861746836325,
+        "walkPhase": 27.536999999999445,
+        "running": false,
+        "idleState": {},
+        "taskId": null,
+        "actionRemaining": -0.09999999999999098,
+        "crateId": null
+      },
+      "raid": [
+        {
+          "id": "animal-1000001",
+          "status": "walking"
+        }
+      ],
+      "events": [
+        {
+          "id": "event-28844",
+          "type": "RaidEnded"
+        },
+        {
+          "id": "event-29208",
+          "type": "RaidSpawned",
+          "raidFacts": {
+            "id": "raid-15-day",
+            "day": 15,
+            "daytime": true,
+            "elapsed": 24.000000000002686,
+            "waveIndex": 0,
+            "pressureFacts": null,
+            "exposedLiving": 0,
+            "exposedWounded": 0,
+            "actors": [
+              {
+                "id": "animal-1000001",
+                "species": "warthog",
+                "hitsRemaining": 2,
+                "spawn": {
+                  "x": -21.75974747535476,
+                  "z": -9.521236253779929
+                },
+                "exit": {
+                  "x": -24.531386072888623,
+                  "z": -10.669286550875198
+                }
+              }
+            ]
+          },
+          "simulationTime": 24.000000000002686
+        },
+        {
+          "id": "event-29209",
+          "type": "WorkerHit",
+          "targetId": "worker-900011",
+          "animalId": "animal-1000001",
+          "collision": true,
+          "pushed": 1.7222681130515411,
+          "presentation": {
+            "elapsed": 31.03199999999946,
+            "x": -22.64413981420733,
+            "z": -3.002619410850742
+          },
+          "nativeHomeImpact": {
+            "version": 1,
+            "home": {
+              "kind": "native-home-route-attestation",
+              "version": 1,
+              "projectionVersion": 1,
+              "reference": {
+                "kind": "native-home-route-reference",
+                "version": 1,
+                "actorId": 900011,
+                "bodyId": 1,
+                "sourceRequest": {
+                  "kind": "native-home-request-reference",
+                  "version": 2,
+                  "raidSpawnSequence": 29208,
+                  "authorityEpoch": "30165d6d-35b5-464b-a116-e1514c4cb8b4/1",
+                  "nativeSession": 1,
+                  "actorId": 900011,
+                  "bodyId": 1,
+                  "bodyFlags": 1,
+                  "requestSequence": 6,
+                  "requestedAt": 24.20799999999963,
+                  "profile": 1,
+                  "home": {
+                    "villageId": 1,
+                    "x": -25,
+                    "z": -5
+                  },
+                  "pose": {
+                    "x": -13.949600219726562,
+                    "z": 5.250768329361561,
+                    "yaw": 0,
+                    "radius": 0.28,
+                    "runPhase": 23.25,
+                    "walkPhase": 27.536999999999445,
+                    "carryPhase": 9.5,
+                    "runRemaining": 40
+                  }
+                },
+                "expectedRouteHandle": {
+                  "authorityEpoch": "30165d6d-35b5-464b-a116-e1514c4cb8b4/1",
+                  "session": 1,
+                  "slot": 2,
+                  "generation": 2
+                },
+                "worldBoundary": {
+                  "version": 1,
+                  "authorityEpoch": "30165d6d-35b5-464b-a116-e1514c4cb8b4/1",
+                  "nativeSession": 1,
+                  "ticket": 6,
+                  "effectiveTime": 24.50399999999962
+                },
+                "sourceControlSequence": 6,
+                "endTime": 32.298927221088825
+              },
+              "preparedReference": {
+                "kind": "native-home-route-reference",
+                "version": 1,
+                "actorId": 900011,
+                "bodyId": 1,
+                "sourceRequest": {
+                  "kind": "native-home-request-reference",
+                  "version": 2,
+                  "raidSpawnSequence": 29208,
+                  "authorityEpoch": "30165d6d-35b5-464b-a116-e1514c4cb8b4/1",
+                  "nativeSession": 1,
+                  "actorId": 900011,
+                  "bodyId": 1,
+                  "bodyFlags": 1,
+                  "requestSequence": 6,
+                  "requestedAt": 24.20799999999963,
+                  "profile": 1,
+                  "home": {
+                    "villageId": 1,
+                    "x": -25,
+                    "z": -5
+                  },
+                  "pose": {
+                    "x": -13.949600219726562,
+                    "z": 5.250768329361561,
+                    "yaw": 0,
+                    "radius": 0.28,
+                    "runPhase": 23.25,
+                    "walkPhase": 27.536999999999445,
+                    "carryPhase": 9.5,
+                    "runRemaining": 40
+                  }
+                },
+                "expectedRouteHandle": {
+                  "authorityEpoch": "30165d6d-35b5-464b-a116-e1514c4cb8b4/1",
+                  "session": 1,
+                  "slot": 2,
+                  "generation": 2
+                },
+                "worldBoundary": {
+                  "version": 1,
+                  "authorityEpoch": "30165d6d-35b5-464b-a116-e1514c4cb8b4/1",
+                  "nativeSession": 1,
+                  "ticket": 5,
+                  "effectiveTime": 24.355999999999625
+                },
+                "sourceControlSequence": 6,
+                "endTime": 32.15092722108883
+              },
+              "assignmentSequence": 7,
+              "gateIds": [
+                1000000
+              ]
+            },
+            "at": 31.03199999999946,
+            "event": 29209,
+            "x": -20.943133387211567,
+            "z": -2.7328332204086885,
+            "heading": -2.2740321209325414
+          },
+          "simulationTime": 31.03199999999946
+        }
+      ],
+      "runtime": {
+        "running": true,
+        "closed": false,
+        "fault": null,
+        "busy": false,
+        "queued": 0,
+        "pendingSteps": 0,
+        "pendingChunks": 0,
+        "confirmedSequence": 123,
+        "confirmedElapsed": 40.422000000000565,
+        "tutorialUpdate": {
+          "needed": true,
+          "narrated": "magic.shield"
+        },
+        "saveAvailable": true,
+        "farQuery": {
+          "mode": "replica",
+          "state": "ready",
+          "failure": null,
+          "pending": null,
+          "outstanding": null,
+          "revision": 3,
+          "pendingRevision": 3,
+          "expectedSequence": null,
+          "expectedRevision": null,
+          "dispatchAllowed": true,
+          "blockers": {}
+        },
+        "outbox": {
+          "inFlight": 0,
+          "queued": 0,
+          "coalesced": 0,
+          "acknowledged": 118,
+          "foldedViewCount": 0,
+          "capacity": {
+            "queued": 256,
+            "snapshotChars": 134217728,
+            "eventFacts": 65536,
+            "bytes": 536870912
+          },
+          "retained": {
+            "snapshotChars": 0,
+            "eventFacts": 0,
+            "bytes": 0
+          }
+        },
+        "recoveryBaseSequence": 66,
+        "recoveryBaseBytes": 2838476,
+        "recoveryJournal": {
+          "base": 66,
+          "candidate": null,
+          "through": 118,
+          "entries": 52,
+          "bytes": 5441530,
+          "entryBytes": 603468,
+          "overheadBytes": 4838062,
+          "capacity": 256,
+          "highWatermark": 128,
+          "maxBytes": 268435456,
+          "highWatermarkBytes": 201326592,
+          "pendingTerrain": false,
+          "saturated": false,
+          "encoderFault": false,
+          "checkpointDeferred": false,
+          "checkpointRetry": false,
+          "closed": false
+        },
+        "recoveryFault": null,
+        "tutorialGuideRevision": null
+      },
+      "notice": ""
+    },
+    "draw": {
+      "frame": {
+        "sequence": 104,
+        "clockElapsed": 40.39889013671911,
+        "presentationElapsed": 40.398887634277344,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "2458f65c-3448-4b8c-94a3-560e7733584e/1",
+          "nativeSession": 1,
+          "ticket": 6,
+          "effectiveTime": 40.37200000000056
+        },
+        "bindings": [
+          {
+            "nativeAnimalCrop": {
+              "version": 1,
+              "kind": 26,
+              "worldBoundary": {
+                "version": 1,
+                "authorityEpoch": "2458f65c-3448-4b8c-94a3-560e7733584e/1",
+                "nativeSession": 1,
+                "ticket": 3,
+                "effectiveTime": 37.77200000000034
+              },
+              "sourceControlSequence": 5,
+              "endTime": 40.82647379008867,
+              "purpose": "center",
+              "actorId": 1000001,
+              "bodyId": 2,
+              "targetId": 2,
+              "centerId": 2,
+              "requestSequence": 4,
+              "slot": 0,
+              "generation": 3,
+              "radius": 1.1,
+              "x": -19,
+              "z": 1.922335925890188,
+              "phase": 12.972000000000726,
+              "yaw": 0,
+              "targetX": -18.954998779296876,
+              "targetZ": 9.5,
+              "centerX": -18.954998779296876,
+              "centerZ": 9.5
+            },
+            "relativeTime": 2.626889944076538,
+            "semantic": "relative",
+            "epoch": 37.77200000000034,
+            "executionEpoch": 37.77200000000034,
+            "elapsed": 40.39888994407688
+          }
+        ]
+      },
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing",
+        "device": "",
+        "description": "",
+        "imageCopyPreparation": {
+          "version": 1,
+          "formats": [
+            "rgba8unorm",
+            "rgba8unorm-srgb"
+          ],
+          "completed": true,
+          "milliseconds": 105.86999998986721
+        }
+      },
+      "errors": []
+    }
+  },
+  "drained": true,
+  "trace": [
+    {
+      "stage": "send",
+      "value": {
+        "id": 1,
+        "kind": "prepareNativeHomeRouteResources",
+        "min": 1,
+        "ticket": 1
+      },
+      "at": 1796347825771.6501
+    },
+    {
+      "stage": "surface-enter",
+      "value": {
+        "kind": "native-home-route-proposal",
+        "ticket": 1,
+        "minSequence": 1,
+        "sequence": 1
+      },
+      "at": 1796347825789.3599
+    },
+    {
+      "stage": "surface-publication",
+      "value": {
+        "sequence": 1
+      },
+      "at": 1796347825789.525
+    },
+    {
+      "stage": "surface-reserve",
+      "value": {
+        "sequence": 1,
+        "ticket": 1
+      },
+      "at": 1796347825789.7048
+    },
+    {
+      "stage": "rig-entry",
+      "value": {
+        "id": "worker-900011",
+        "home": true,
+        "ready": true,
+        "bakePending": false,
+        "bakeLoading": false,
+        "walk": true
+      },
+      "at": 1796347828122.44
+    },
+    {
+      "stage": "rig-model",
+      "value": {
+        "id": "worker-900011",
+        "home": true,
+        "walk": true
+      },
+      "at": 1796347828123.22
+    },
+    {
+      "stage": "rig-walk",
+      "value": {
+        "id": "worker-900011",
+        "home": true,
+        "walk": true
+      },
+      "at": 1796347828123.5898
+    },
+    {
+      "stage": "rig-clips",
+      "value": {
+        "id": "worker-900011",
+        "home": true
+      },
+      "at": 1796347828145.7249
+    },
+    {
+      "stage": "pipeline-start",
+      "value": {
+        "ticket": 1,
+        "admission": {
+          "closed": false,
+          "queued": 0,
+          "active": false,
+          "inflightCompiles": 0,
+          "shadowWaiters": 0,
+          "uploads": 0,
+          "structuralRevision": 1,
+          "compilesStarted": 365,
+          "compilesSettled": 365,
+          "queueHead": [],
+          "queueTail": [],
+          "compiling": []
+        }
+      },
+      "at": 1796347828148.47
+    },
+    {
+      "stage": "capture-start",
+      "value": {
+        "ticket": 1
+      },
+      "at": 1796347831254.575
+    },
+    {
+      "stage": "capture-ready",
+      "value": {
+        "ticket": 1
+      },
+      "at": 1796347831346.5798
+    },
+    {
+      "stage": "submit",
+      "value": {
+        "sequence": 81,
+        "ticket": 2,
+        "elapsed": 37.77200000000034,
+        "bodies": [
+          {
+            "home": 1,
+            "age": 0
+          }
+        ]
+      },
+      "at": 1796347831404.8901
+    },
+    {
+      "stage": "send",
+      "value": {
+        "id": 2,
+        "kind": "prepareNativeAnimalCropRouteResources",
+        "min": 28,
+        "ticket": 3
+      },
+      "at": 1796347831514.4702
+    },
+    {
+      "stage": "surface-enter",
+      "value": {
+        "kind": "native-animal-crop-route-proposal",
+        "ticket": 3,
+        "minSequence": 28,
+        "sequence": 28
+      },
+      "at": 1796347831640.6099
+    },
+    {
+      "stage": "surface-publication",
+      "value": {
+        "sequence": 28
+      },
+      "at": 1796347831640.7148
+    },
+    {
+      "stage": "surface-reserve",
+      "value": {
+        "sequence": 28,
+        "ticket": 3
+      },
+      "at": 1796347831640.835
+    },
+    {
+      "stage": "pipeline-start",
+      "value": {
+        "ticket": 3,
+        "admission": {
+          "closed": false,
+          "queued": 0,
+          "active": false,
+          "inflightCompiles": 0,
+          "shadowWaiters": 0,
+          "uploads": 0,
+          "structuralRevision": 1,
+          "compilesStarted": 370,
+          "compilesSettled": 370,
+          "queueHead": [],
+          "queueTail": [],
+          "compiling": []
+        }
+      },
+      "at": 1796347831684.51
+    },
+    {
+      "stage": "capture-start",
+      "value": {
+        "ticket": 3
+      },
+      "at": 1796347832961.045
+    },
+    {
+      "stage": "capture-ready",
+      "value": {
+        "ticket": 3
+      },
+      "at": 1796347833025.91
+    },
+    {
+      "stage": "submit",
+      "value": {
+        "sequence": 83,
+        "ticket": 4,
+        "elapsed": 37.77200000000034,
+        "bodies": [
+          {
+            "home": 1,
+            "age": 0
+          },
+          {
+            "animal": 2,
+            "age": 0
+          }
+        ]
+      },
+      "at": 1796347833069.0151
+    },
+    {
+      "stage": "send",
+      "value": {
+        "id": 3,
+        "kind": "prepareNativeHomeArrivalResources",
+        "min": 113,
+        "ticket": 5
+      },
+      "at": 1796347836130.9502
+    },
+    {
+      "stage": "surface-enter",
+      "value": {
+        "kind": "native-home-arrival-proposal",
+        "ticket": 5,
+        "minSequence": 113,
+        "sequence": 100
+      },
+      "at": 1796347836131.79
+    },
+    {
+      "stage": "surface-publication",
+      "value": {
+        "sequence": 116
+      },
+      "at": 1796347836343.055
+    },
+    {
+      "stage": "surface-reserve",
+      "value": {
+        "sequence": 116,
+        "ticket": 5
+      },
+      "at": 1796347836343.5798
+    },
+    {
+      "stage": "pipeline-start",
+      "value": {
+        "ticket": 5,
+        "admission": {
+          "closed": false,
+          "queued": 1,
+          "active": true,
+          "inflightCompiles": 0,
+          "shadowWaiters": 0,
+          "uploads": 0,
+          "structuralRevision": 1,
+          "compilesStarted": 459,
+          "compilesSettled": 459,
+          "queueHead": [
+            {
+              "name": "Mesh",
+              "meshCount": 1,
+              "meshes": [
+                {
+                  "name": "Mesh",
+                  "ground": false,
+                  "slot": null,
+                  "material": "MeshStandardNodeMaterial"
+                }
+              ]
+            }
+          ],
+          "queueTail": [
+            {
+              "name": "Mesh",
+              "meshCount": 1,
+              "meshes": [
+                {
+                  "name": "Mesh",
+                  "ground": false,
+                  "slot": null,
+                  "material": "MeshStandardNodeMaterial"
+                }
+              ]
+            }
+          ],
+          "compiling": []
+        }
+      },
+      "at": 1796347836344.765
+    },
+    {
+      "stage": "capture-start",
+      "value": {
+        "ticket": 5
+      },
+      "at": 1796347836371.125
+    },
+    {
+      "stage": "capture-ready",
+      "value": {
+        "ticket": 5
+      },
+      "at": 1796347836453.97
+    },
+    {
+      "stage": "submit",
+      "value": {
+        "sequence": 104,
+        "ticket": 6,
+        "elapsed": 40.37200000000056,
+        "bodies": [
+          {
+            "animal": 2,
+            "age": 2.5999999046325684
+          }
+        ]
+      },
+      "at": 1796347836503.4202
+    }
+  ],
+  "errors": [],
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "httpErrors": [],
+  "consoleNote": "Two generic 404 browser console messages also occur in the acquired checkpoint reference. The page observer reported no HTTP errors or runtime faults."
+}

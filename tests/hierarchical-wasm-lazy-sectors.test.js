@@ -69,6 +69,32 @@ test('cross-sector connectivity preserves directional edges',async()=>{
   assert.notEqual(probe.route({x:13,z:3},{x:2,z:3}).status,'found');
 });
 
+test('a portal can restore a directed path within one weak component',()=>{
+  const walkable=(x,z)=>x>=0&&x<8&&z>=0&&z<8;
+  const nav={
+    walkable,
+    segmentClear:(from,to)=>walkable(from.x,from.z)&&walkable(to.x,to.z)&&
+      !(from.x===3&&to.x===4)
+  };
+  const probe=createLazySectorProbeSync(new WebAssembly.Module(bytes),nav,{sectorSize:8});
+  probe.ensureSector(0,0);
+  const {wasm}=probe;
+  assert.equal(wasm.lazy_route(1,1,6,1),-1);
+
+  const portal=wasm.lazy_add_portal(3,1,4,1);
+  assert(portal>=0);
+  wasm.lazy_commit_portals();
+  const length=wasm.lazy_route(1,1,6,1);
+  assert.equal(length,6);
+  const path=new Int32Array(wasm.memory.buffer,wasm.lazy_route_ptr(),length*2);
+  assert.deepEqual(Array.from(path),[2,1,3,1,-2147483648,portal*2,4,1,5,1,6,1]);
+  assert.deepEqual(probe.route({x:6,z:1},{x:1,z:1}).points,[5,4,3,2,1].map(x=>({x,z:1})));
+
+  wasm.lazy_clear_portals();
+  wasm.lazy_commit_portals();
+  assert.equal(wasm.lazy_route(1,1,6,1),-1);
+});
+
 test('an unsampled one-way entrance cannot be certified as a sealed target',async()=>{
   const walkable=(x,z)=>x>=0&&x<24&&z>=0&&z<8;
   const nav={walkable,segmentClear:(a,b)=>walkable(a.x,a.z)&&walkable(b.x,b.z)&&b.x<=a.x};

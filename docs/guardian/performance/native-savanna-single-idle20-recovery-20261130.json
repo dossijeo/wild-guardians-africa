@@ -1,0 +1,109 @@
+{
+  "baseline": "49cdacf7ce018ff4b65468746bd2fe1c89aa9e49",
+  "scope": "Public Sabana 714 checkpoint for one paid worker after a completed stroll. The first cold Idle21 READY is retained and the original Draw device is destroyed after Idle20 submits.",
+  "baselineRejection": "Native intent production failed: Native resource preparer closed",
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing",
+    "device": "",
+    "description": "",
+    "imageCopyPreparation": {
+      "version": 1,
+      "formats": [
+        "rgba8unorm",
+        "rgba8unorm-srgb"
+      ],
+      "completed": true,
+      "milliseconds": 73.69999998807907
+    }
+  },
+  "save": {
+    "at": 68.75000000000243,
+    "sha256": "25fe2c9022063925f76ef3cef97b280cc8d44681fdba177bec79b7696f139039"
+  },
+  "original": {
+    "frame": 53,
+    "worldTicket": 2,
+    "idle21Request": 2,
+    "cancelledReadyTicket": 3
+  },
+  "recovery": {
+    "holdId": 7,
+    "floor": 69,
+    "publication": 69,
+    "at": 69.00000000000242,
+    "callbacksSettled": true,
+    "originalDrained": true,
+    "replacementFrame": 1,
+    "worldTicket": 2,
+    "bodyId": 1,
+    "age": 0,
+    "picked": "worker-6",
+    "pose": {
+      "x": 84.72858428955078,
+      "z": -5.6585211753845215
+    },
+    "pickFrames": [
+      1,
+      2
+    ],
+    "beforeActivation": true
+  },
+  "resumed": {
+    "at": 69.2500000000024,
+    "bodyId": 1,
+    "idle21Ticket": 5,
+    "frame": 4,
+    "age": 0,
+    "balance": "510",
+    "drainAcknowledgements": 2,
+    "pageErrors": [],
+    "consoleDiagnostics": [
+      {
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:5298/favicon.ico"
+      },
+      {
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:5298/favicon.ico"
+      },
+      {
+        "text": "THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: Device was destroyed.\nReason: destroyed",
+        "url": "http://127.0.0.1:5298/.cache/flee-mixed/vite-menu-phase-cuts/deps/chunk-4LGQLZ6N.js?v=108c2005"
+      }
+    ]
+  },
+  "regression": {
+    "passed": 63,
+    "failed": 0,
+    "skipped": 0,
+    "sha256": "72ade46dd3bcab3593f23359068338332ae41299b7d599e7aa3fbc19e7accea3"
+  },
+  "productionBuild": {
+    "modules": 760,
+    "seconds": 61,
+    "sha256": "5d9c2420dac15c1aaaaeacc0362ee147eacc098369026e89c03ad0c8b299b5a9"
+  },
+  "evidence": {
+    "raw": "native-savanna-single-idle20-ready-loss-20261130-accepted-extended.json",
+    "rawSha256": "4688457980e4e84c5a1d23544e4347f9a996a5c9aec053b8aa30d1555f19e9be",
+    "harnessSha256": "fac5e3f6336d9bbfde1c28ee6bc776671bc755a4c0cb66df94521283a97091b7",
+    "baselineProbeSha256": "b5c7792c53d065dd8e5ae98551235c8c5fa29677e73565b0e9c8122fb3ff22e4",
+    "baselineLogSha256": "b089a765793a169ba71f4e23e476f52ffc2be00658b24c6287569e5f9d196130",
+    "baselineFocalSha256": "74ed39381cde627af08fc88ea945c28cd30fa46d0e121872f10d88d99fdeaf30",
+    "firstThreeHarnessCuts": [
+      {
+        "receipt": "native-savanna-single-idle20-ready-loss-20261130-extended.json",
+        "sha256": "9d154f69c33d15a0b99b5fdd713520a2aa8c52a0dc93d2e94698c3aa3b8a09d7"
+      },
+      {
+        "receipt": "native-savanna-single-idle20-ready-loss-20261130-final-extended.json",
+        "sha256": "cc9f0b999031b1616070887bc289f7b3569878c4bca6980f51b8781a3af304f1"
+      },
+      {
+        "receipt": "native-savanna-single-idle20-ready-loss-20261130-qualified-extended.json",
+        "sha256": "ab2aa607b3ddd1f564d122c4d0093411a87571a1f85ecb5501c81be091f5753f"
+      }
+    ]
+  }
+}

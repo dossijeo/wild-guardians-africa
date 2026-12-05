@@ -3,7 +3,7 @@ import {gateFrameFootprints,gateSwingPolygon} from '../gate-passages.js';
 import {sweptFootprintDistance} from '../footprints.js';
 import {createSpatialPlacement} from './spatial-placement.js';
 import {BIOME_IDS} from '../biome-ids.js';
-import {centerFootprint} from '../centers.js';
+import {spatialStateObstacles} from './spatial-state-obstacles.js';
 import {validActiveBounds} from '../active-region.js';
 
 const animalProfiles=Object.entries(ANIMAL_SPATIAL_PROFILES);
@@ -139,6 +139,37 @@ export function createSpatialNavigationMovement(session,state){
     const ids=[...result.ids].sort((a,b)=>a-b);
     return {key:ids.join('|'),ids};
   };
+  function workerRouteFrontierBeyond(error,length){
+    if(error.details?.routeReason!=='native-graph'||error.missing.length||
+       !session.core?.captureResidentChunks||!session.actorEnclosure)return false;
+    const {start,end}=error;
+    const dx=Math.abs(end.x-start.x),dz=Math.abs(end.z-start.z);
+    const limit=length+1e-8*Math.max(1,length);
+    if(!Number.isFinite(limit)||Math.hypot(dx,dz)>limit)return false;
+
+    // A route no longer than limit must stay within the ellipse whose foci
+    // are the two endpoints. Check its whole bounding box, including room
+    // for the short local connectors and raster sampling at chunk seams.
+    const reachX=Math.sqrt((limit-dz)*(limit+dz))/2+2;
+    const reachZ=Math.sqrt((limit-dx)*(limit+dx))/2+2;
+    const midX=(start.x+end.x)/2,midZ=(start.z+end.z)/2;
+    const chunkIndex=coordinate=>Math.floor((coordinate+24)/48);
+    const minX=chunkIndex(midX-reachX),maxX=chunkIndex(midX+reachX);
+    const minZ=chunkIndex(midZ-reachZ),maxZ=chunkIndex(midZ+reachZ);
+    const keys=session.core.captureResidentChunks().keys;
+    if(![minX,maxX,minZ,maxZ].every(Number.isSafeInteger)||
+       (maxX-minX+1)*(maxZ-minZ+1)>keys.length)return false;
+    const resident=new Set(keys);
+    for(let cz=minZ;cz<=maxZ;cz++)for(let cx=minX;cx<=maxX;cx++){
+      if(!resident.has(`${cx},${cz}`))return false;
+    }
+
+    // Disjoint weak components include all directed edges and portals. A
+    // connection that depends on a missing sector cannot fit inside the box.
+    const from=session.actorEnclosure(start,{worker:true}),to=session.actorEnclosure(end,{worker:true});
+    return from.status!=='unknown'&&to.status!=='unknown'&&from.ids.length>0&&to.ids.length>0&&
+      !from.ids.some(id=>to.ids.includes(id));
+  }
   const regionConnected=(start,end,radius=.28,ignore=null,worker=true)=>{
     validate(start,end);
     const result=session.actorConnectivity(start,end,profile(radius,worker,ignore));
@@ -310,12 +341,7 @@ export function createSpatialNavigationMovement(session,state){
       const version=session.topologySource.revision();
       if(obstacleList===null||obstacleVersion!==version||
         obstacleStructures!==state.structures||obstacleVillages!==state.villages){
-        obstacleList=[
-          ...state.structures.filter(item=>item.status!=='ruined').map(item=>
-            item.kind==='center'?centerFootprint(item,state):{...item,radius:.7}),
-          ...state.villages.flatMap(village=>(village.buildings??[])
-            .filter(item=>item.kind!=='Zona común').map(item=>({...item,radius:item.radius??2.8})))
-        ];
+        obstacleList=spatialStateObstacles(state);
         obstacleVersion=version;obstacleStructures=state.structures;
         obstacleVillages=state.villages;
       }
@@ -330,7 +356,7 @@ export function createSpatialNavigationMovement(session,state){
     gateOverlayClear:session.gateOverlayClear,
     wallLocalOverlay:session.wallLocalOverlay,
     wallWorkerReachability:session.wallWorkerReachability,
-    withVillageEntryPreview,withCenterPreview,
+    withVillageEntryPreview,withCenterPreview,workerRouteFrontierBeyond,
     spatialSectorRevision:(radius,worker=false)=>session.actorSectorRevision(profile(radius,worker,null)),
     requestRaidConnectivity,requestRaidFrontier,
     approachPath:(start,end,radius)=>path(start,end,radius,null,false),
