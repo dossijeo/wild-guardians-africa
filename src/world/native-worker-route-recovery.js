@@ -148,6 +148,16 @@ export function matchesNativeStationaryRefuge(world,refuge){
  return matchesNativeWoundedRefuge(world,refuge)||matchesNativeOrdinaryRefuge(world,refuge);
 }
 
+export function matchesNativeRuinedWallRefuge(world,refuge,wall){
+ const ruin=wall?.binding?.reference,arrival=refuge?.reference;
+ return ruin?.version===8&&!!ruin.collapse&&!!arrival&&
+   matchesNativeOrdinaryRefuge(arrival.worldBoundary,refuge)&&
+   sameNativeWorldBoundary(world,ruin.worldBoundary)&&
+   sameNativeWorldBoundary(wall.previous,ruin.collapse.previous)&&
+   nativeWorldBoundaryCovers(wall.previous,arrival.worldBoundary)&&
+   refuge.retiredSequence<=ruin.sourceControlSequence;
+}
+
 export function copyGatedRefugeOpenings(gates,world,refuge){
  const arrival=refuge?.reference,home=arrival?.sourceHome;
  if(!sameNativeWorldBoundary(world,arrival?.worldBoundary)||!home||home.reference.sourceRequest?.raidSpawnSequence||
@@ -917,9 +927,16 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
       'ruin','pendingRuin','ruinMotors','encounter','guardianFall','cropWave'].some(key=>value[key]!==undefined)))
    throw Error('Recovered gate removal requires its civil cohort');
  if(value.retainedFixedGate!==undefined&&(value.version!==2||
-    ['refuge','refugeGates','nightHomeAt','repairedWall','gateMotion','pendingGateMotion','pendingFlight',
+    ['refugeGates','nightHomeAt','repairedWall','gateMotion','pendingGateMotion','pendingFlight',
       'ruin','pendingRuin','ruinMotors','encounter','guardianFall','cropWave','retainedGateRemoval'].some(key=>value[key]!==undefined)))
    throw Error('Recovered fixed gate requires its civil cohort');
+ if(value.retainedFixedGate!==undefined&&value.refuge!==undefined){
+   if(!Array.isArray(value.members)||value.members.length||value.pendingWorkers!==undefined||value.idleCyclePhases!==undefined)
+     throw Error('Recovered solid wall refuge requires an empty cohort');
+   const refuge=copyNativeHomeArrivalAttestation(value.refuge),retainedFixedGate=copyRecoveredFixedGate(value.retainedFixedGate,world,[]);
+   if(!matchesNativeRuinedWallRefuge(world,refuge,retainedFixedGate))throw Error('Recovered refuge differs from the solid wall ruin');
+   return {members:[],refuge,retainedFixedGate};
+ }
  if(value.refugeGates!==undefined){
    if(value.version!==2||!Array.isArray(value.members)||value.members.length||
       Object.keys(value).some(key=>!['version','holdId','consumerToken','members','refuge','refugeGates','publicationSequence','worldBoundary','terrainManifest'].includes(key)))

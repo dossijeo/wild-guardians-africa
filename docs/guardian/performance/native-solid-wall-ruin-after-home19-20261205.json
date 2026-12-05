@@ -1,0 +1,58 @@
+{
+  "date": "2026-12-05",
+  "scope": "Desierto 983. Una Zarza sólida se derrumba con un civil ya refugiado y sin cuerpos ni portones activos.",
+  "base": "7b6b2b584babc390792c5a8a1bdeede9c1f700dd",
+  "fixture": "tests/fixtures/desierto983-native-idle-solid-wall.json.gz",
+  "target": "structure-749",
+  "worker": "worker-900011",
+  "before": "Game publicaba la ruina por la vía antigua. El siguiente checkpoint rechazaba el cambio de mundo ajeno al ticket. Con kind2 disponible, el primer intento de relevo tras GO no podía acreditar el Home19 del ticket anterior.",
+  "standaloneSHA256": "3e209c00a6ad7b461f7d3319b3530d3ae89d269b323782294e3a7514b4413f83",
+  "threadedSHA256": "495eb697eadec56c7c98453f7ffe2e4e34e82f742cd1824b863eb8d066232c41",
+  "abi": {
+    "standalone": { "imports": 1, "exports": 971 },
+    "threaded": { "imports": 16, "exports": 992 }
+  },
+  "observations": [
+    {
+      "cut": "READY retenido",
+      "adapter": "NVIDIA",
+      "bodyRetired": 1,
+      "homeAt": 55.2,
+      "homeTicket": 8,
+      "preparedRuinTicket": 9,
+      "replacementFrame": 1,
+      "replacementAt": 72.34,
+      "replacementTicket": 8,
+      "ruinFrame": 3,
+      "ruinAt": 72.35,
+      "ruinTicket": 10,
+      "bindings": 0,
+      "ruinEvents": 1,
+      "checkpointOwnerAndProxyAbsent": true,
+      "drawDrained": true,
+      "receipt": ".cache/a6-pending-wall-ruin/home19-wall-ready-loss-browser.json",
+      "harness": ".cache/a6-pending-wall-ruin/browser-home19-wall-ready-recovery.mjs",
+      "verification": "El arnés llegó al drenaje. Tras el drenaje, falló una aserción heredada del caso Home18 por una variable que no existe en este caso. El verificador local check-home19-wall-ready.mjs pasó sobre el recibo retenido y comprobó los dos tickets, los envíos, el checkpoint y el drenaje."
+    },
+    {
+      "cut": "Después de GO, antes del primer submit de la ruina",
+      "adapter": "NVIDIA",
+      "bodyRetired": 1,
+      "homeAt": 54.9,
+      "homeTicket": 8,
+      "ruinAt": 60.35,
+      "ruinTicket": 9,
+      "replacementFrame": 1,
+      "replacementAt": 60.35,
+      "replacementTicket": 9,
+      "ruinTriangles": 3175,
+      "bindings": 0,
+      "ruinEvents": 1,
+      "checkpointOwnerAndProxyAbsent": true,
+      "drawDrained": true,
+      "receipt": ".cache/a6-pending-wall-ruin/home19-wall-go-recovery-browser.json",
+      "harness": ".cache/a6-pending-wall-ruin/browser-home19-wall-go-recovery.mjs"
+    }
+  ],
+  "regression": "tests/native-gate-removal-authority.test.js, terminal Draw loss after automatic Zarzas GO retains the acquired ruin and Home19 refuge"
+}

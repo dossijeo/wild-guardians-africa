@@ -1338,6 +1338,14 @@ presentar la pose final retenida. NVIDIA presentó el ticket original en
 el cuadro 1 del sustituto y confirmó refugio, checkpoint y drenaje.
 [Recibo y alcance](performance/native-solid-wall-ruin-home18-endpoint-20261205.json).
 
+Si Home19 ya ha retirado el último cuerpo, kind2 derrumba la Zarza y
+el relevo de Draw conserva la ausencia acreditada del trabajador. Con
+READY retenido, NVIDIA presentó el mundo anterior en el cuadro 1 y
+consumió el subpaso a t72,35 con un ticket nuevo. Tras GO, el cuadro 1
+presentó el ticket original a t60,35 y la malla de 3.175 triángulos.
+Ambos casos confirmaron un solo derrumbe, checkpoint sin el obstáculo
+y drenaje. [Recibos y alcance](performance/native-solid-wall-ruin-after-home19-20261205.json).
+
 [Recibo de Task14 pendiente](performance/native-solid-wall-ruin-pending-task14-20261204.json).
 [Recibo de Task14 y contraste de arranque](performance/native-solid-wall-ruin-task14-20261204.json).
 [Con READY retenido](performance/native-solid-wall-ruin-ready-loss-20261204.json) ·

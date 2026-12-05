@@ -29,7 +29,7 @@ import {copyNativeResumeReference,sameNativeResumeReference} from '../world/nati
 import {copyNativeSuspendedBodyReference,sameNativeSuspendedBodyReference} from '../world/native-suspended-body-reference.js';
 import {nativeIdleStrollStopCodec,nativeFarmArrivalStopCodec,nativeTaskRouteStopCodec,NATIVE_STOP_POSE_FIELDS} from '../world/native-worker-route-stop-codec.js';
 import {copyNativeWorldBoundary,sameNativeWorldBoundary} from '../world/native-world-boundary.js';
-import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,solidWallRuinHomeEndpoint,copyGatedRefugeOpenings,copyNativeIdleCycleRecoveryPhase,copyRecoveredEncounterPose,matchesNativeOrdinaryRefugeContinuation,matchesNativeRefugeRecovery,matchesNativeStationaryRefuge,nativeAnimalApproachEndpoint,nativeCenterApproachEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeNightHomeEndpoint,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint,woundedHomeEndpoint} from '../world/native-worker-route-recovery.js';
+import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,solidWallRuinHomeEndpoint,copyGatedRefugeOpenings,copyNativeIdleCycleRecoveryPhase,copyRecoveredEncounterPose,matchesNativeOrdinaryRefugeContinuation,matchesNativeRefugeRecovery,matchesNativeStationaryRefuge,matchesNativeRuinedWallRefuge,nativeAnimalApproachEndpoint,nativeCenterApproachEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeNightHomeEndpoint,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint,woundedHomeEndpoint} from '../world/native-worker-route-recovery.js';
 import {copyNativeTaskActionReference,nativeTaskActionActor,nativeRecoverableCompletedTaskActionKind} from '../world/native-task-action-presentation.js';
 import {copyNativeTaskActionRestoreReference,sameNativeTaskActionRestoreReference} from '../world/native-task-action-restore-reference.js';
 import {copyNativeTaskActionAttestation,nativeTaskActionAttestationCovers,sameNativeTaskActionAttestation as sameActionProof} from '../world/native-task-action-attestation.js';
@@ -1621,11 +1621,12 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       }
       return expected.size===0&&finished.size===0;
     },
-    installRecoveredRefuge(value,boundary,workerProof=null,refugeGates=undefined){
+    installRecoveredRefuge(value,boundary,workerProof=null,refugeGates=undefined,retainedFixedGate=undefined){
       const proof=copyNativeHomeArrivalAttestation(value),r=proof.reference;
       const gated=refugeGates!==undefined;
       if(gated)copyGatedRefugeOpenings(refugeGates,boundary,proof);
-      const stationary=!workerProof&&(gated||matchesNativeStationaryRefuge(boundary,proof));
+      const stationary=!workerProof&&(gated||matchesNativeStationaryRefuge(boundary,proof)||
+        matchesNativeRuinedWallRefuge(boundary,proof,retainedFixedGate));
       const ordinary=workerProof&&matchesNativeOrdinaryRefugeContinuation(boundary,proof,workerProof)&&
         actors.size===1&&actors.has(workerProof.reference.actorId);
       if(closed||!clock||retiredRefuge||workerProof&&(!ordinary||gated)||

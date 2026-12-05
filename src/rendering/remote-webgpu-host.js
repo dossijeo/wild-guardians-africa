@@ -1131,7 +1131,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
            matchesRecoveredRuinMotorSamples(motorSamples,motors,recovered.at)&&
            (recovered.pendingWorkers?.version!==5||submittedFrozenIdleMatches(nativeRouteFrame,recovered.pendingWorkers,recovered.members[0].ref))&&
            recoveredWallRepairSampleMatches(wallSample,recovered.repairedWall)){
-          if(recovered.refuge)routeControl.installRecoveredRefuge(recovered.refuge,frameBoundary(active),recovered.refugeWorker,recovered.refugeGates);
+          if(recovered.refuge)routeControl.installRecoveredRefuge(recovered.refuge,frameBoundary(active),recovered.refugeWorker,recovered.refugeGates,recovered.retainedFixedGate);
           if(encounter)routeControl.installRecoveredEncounterPose(encounter);
           if(recovered.guardianFall)routeControl.installRecoveredGuardianInterruption(recovered.guardianFall);
           for(const {profile,ref} of recovered.members)

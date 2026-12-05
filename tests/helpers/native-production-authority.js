@@ -196,7 +196,7 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
   let packet;
   if(barrier&&reference.collapse){
    const {at,end}=reference.collapse;
-   packet=await prepareExistingGroup(graphics,graphics.group,{...metadata,nativeWorldBoundary:resources.worldBoundary,
+   packet=await prepareExistingGroup(graphics,record.emptyWallRuinCohort?[]:graphics.group,{...metadata,nativeWorldBoundary:resources.worldBoundary,
     clock:{...clock,elapsed:at,safeUntil:end,paused:false,segments:[{start:at,end,rate:1,realDuration:end-at}]}},options.signal);
   }else if(crop&&drawCropCohort){
    const at=resources.worldBoundary.effectiveTime;

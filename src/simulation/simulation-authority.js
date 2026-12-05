@@ -1856,6 +1856,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         execution.binding.gateIds.length===0&&ref.endTime>end&&(!pending||nativeTaskRequestMatchesStart(pending,ref));
     };
     const workerCurrent=worker=>{
+      if(worker.status==='home'&&!worker.nativeRouteAdmission)return planner.nativeWorkerHomeInactive(worker.id);
       if(worker.nativeRouteAdmission==='native-idle')return true;
       if(worker.nativeRouteAdmission==='native-action'){
         const action=recoveryExecution({kind:15,actorId:worker.id}),ref=action?.binding.reference;
@@ -2777,7 +2778,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   async function retireCommittedFixedGate(binding,receipt,holdId,owner=null,frozenTask=false){
     const control=owner?.control??nativeIntentControl,resources=owner?.resources??nativeResourcePreparation;
-    const readCut=()=>frozenTask?frozenTaskWallRecovery(planner.nativeRetainedFixedGate()):ordinaryWorkerRecovery();
+    const readCut=()=>frozenTask?frozenTaskWallRecovery(planner.nativeRetainedFixedGate()):
+      retainedWallRefugeRecovery()??ordinaryWorkerRecovery();
     const cut=readCut(),boundary=binding.reference.worldBoundary;
     if(!Number.isSafeInteger(holdId)||holdId<1||fixedGateLoss||owner?.drawLoss||
        !nativeProduction.isQuiesced(receipt)||cut?.retainedFixedGate?.binding!==binding)
@@ -3115,6 +3117,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   function recoverableDeliveryRestoreSource(actorId){
     const delivery=pendingWorkerRecovery()?.pendingWorkers.delivery;
     return delivery&&actorId==='worker-'+delivery.actorId?JSON.stringify(delivery):null;
+  }
+  function retainedWallRefugeRecovery(){
+    if(!nativeWorkerLifecycle||!civilShieldPhysicsAvailable())return null;
+    const retainedFixedGate=planner.nativeRetainedFixedGate();
+    if(retainedFixedGate?.binding.reference.version!==8)return null;
+    const refuge=planner.nativeOrdinaryRefugeRecovery({retainedFixedGate});
+    return refuge?{executions:[],refuge,retainedFixedGate}:null;
   }
   function ordinaryWorkerRecovery(stoppedGateTask=null){
     const count=game.workers.length;
@@ -3484,6 +3493,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       const execution=kind===27?planner.nativeAnimalCropStrikeExecution(animal.id):planner.nativeAnimalCropRouteExecution(animal.id,{allowArrivedApproach:true});
       return execution?{kind,actorId:execution.actorId}:null;
     }
+    if(retainedWallRefugeRecovery())return {version:2,refuge:true,members:[],retainedFixedGate:true};
     if(nativeWorkerLifecycle&&civilShieldPhysicsAvailable()&&planner.nativeOrdinaryRefugeRecovery())
       return {version:2,refuge:true,members:[]};
     const pendingWorkers=frozenTaskWallRecovery()??pendingWorkerRecovery();
@@ -3586,6 +3596,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         pending.members.every(({kind,actorId},i)=>route.members[i].kind===kind&&route.members[i].actorId===actorId)?pending:null;
     }
     if(route.refuge&&route.members.length===0){
+      if(route.retainedFixedGate===true)return retainedWallRefugeRecovery();
       const refuge=civilShieldPhysicsAvailable()&&nativeWorkerLifecycle&&planner.nativeOrdinaryRefugeRecovery();
       return refuge?{executions:[],refuge}:null;
     }
@@ -3874,7 +3885,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       const quiescence=nativeProduction?.quiesce({cancelCrop,cancelHomePreparation:forLostDraw,cancelAnimalPreparation:forLostDraw,cancelCivilSuccessor:forLostDraw,cancelTaskStartPreparation:forLostDraw,cancelDeliveryRestorePreparation:forLostDraw,cancelStoppedHome:forLostDraw,
         ...(frozen?{cancelTask:{actorId:'worker-'+frozen.actorId,taskId:'task-'+frozen.taskId}}:{})})??Promise.resolve(null);
       if(frozen)return quiescence.then(receipt=>retireCommittedFixedGate(ruin,receipt,lossHoldId,null,true));
-      if(ruin?.reference.collapse&&ordinaryWorkerRecovery()?.retainedFixedGate?.binding===ruin)
+      if(ruin?.reference.collapse&&(retainedWallRefugeRecovery()??ordinaryWorkerRecovery())?.retainedFixedGate?.binding===ruin)
         return quiescence.then(receipt=>retireCommittedFixedGate(ruin,receipt,lossHoldId));
       if(source){
         const owner={id:lossHoldId,source:JSON.stringify(source),retirement:null,receipt:null,replacementProved:false};

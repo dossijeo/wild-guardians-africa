@@ -193,7 +193,7 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
             if(cropWave?.intermission&&!nativeWorkerLifecycle)throw Error('Crop wave intermission recovery is unavailable');
             if(cropWave?.waitingBirthAt!==undefined&&!nativeWorkerLifecycle)throw Error('Waiting crop wave recovery is unavailable');
             if(refuge&&members.length===0){
-              if(refugeGates||matchesNativeOrdinaryRefuge(cut,refuge)){
+              if(refugeGates||retainedFixedGate||matchesNativeOrdinaryRefuge(cut,refuge)){
                 if(!nativeWorkerLifecycle)throw Error('Ordinary Home recovery is unavailable');
               }else if(!supportsWoundedRecovery())throw Error('Wounded refuge recovery is unavailable');
             }

@@ -2662,7 +2662,7 @@ int takeCenterRuin(double session,double ticket,double end,SpatialWorldProposalI
   out=std::move(p.worldInput);clearWorldMutationProposal(p);return 1;
 }
 static bool solidWallRuinCivilCohortCurrent(const IntentState& s,uint64_t wall,double end){
-  if(!s.causalClock||s.activeIntents.empty()||!s.suspendedBodies.empty()||
+  if(!s.causalClock||!s.suspendedBodies.empty()||
      s.activeIntents.size()!=size_t(spatial_body_count()))return false;
   std::set<uint64_t> bodies;
   for(const auto& [id,intent]:s.activeIntents){

@@ -3,7 +3,7 @@ import {copyTask25HomeSource,copyTask25RemovalSource,sameTask25RecoverySource} f
 import {copyNativeTaskStartProposal} from '../native-task-start-presentation.js';
 import {classifyWorkerEncounter,prepareWorkerEncounter} from '../../simulation/encounters.js';
 import {guardianImpactTime} from '../../simulation/guardian-timing.js';
-import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyGatedRefugeOpenings,copyNativeRecoveryGroup,copyPendingFlightRecovery,copyRecoveredEncounterPose,matchesNativeRefugeRecovery,matchesNativeOrdinaryRefuge,matchesNativeWoundedRefuge,nativeAnimalApproachEndpoint,nativeNightHomeEndpoint,nativeNightHomeExecutionAtEndpoint,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,samePendingFlightRecovery,sameRecoveredEncounter,woundedHomeExecutionAtEndpoint} from '../native-worker-route-recovery.js';
+import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyGatedRefugeOpenings,copyNativeRecoveryGroup,copyPendingFlightRecovery,copyRecoveredEncounterPose,matchesNativeRefugeRecovery,matchesNativeOrdinaryRefuge,matchesNativeRuinedWallRefuge,matchesNativeWoundedRefuge,nativeAnimalApproachEndpoint,nativeNightHomeEndpoint,nativeNightHomeExecutionAtEndpoint,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,samePendingFlightRecovery,sameRecoveredEncounter,woundedHomeExecutionAtEndpoint} from '../native-worker-route-recovery.js';
 import {sameGuardianPendingRequest} from '../native-guardian-fall-recovery.js';
 import {sameNativeFarmArrivalRouteReference} from '../native-farm-arrival-route.js';
 import {centerRuinRetirements,centerRuinStrikeCompletions,centerSource,verifiesCenter} from '../native-center-ruin-source.js';
@@ -1008,7 +1008,8 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
           throw Error('Held stationary encounter changed before bootstrap');
       }else if(arrival&&members.length===0){
         const gated=refugeGates&&nativeGatedRefugeRecovery();
-        const proof=refugeGates?gated?.refuge:nativeWoundedRefugeRecovery()??nativeOrdinaryRefugeRecovery();
+        const proof=refugeGates?gated?.refuge:retainedFixedGate?nativeOrdinaryRefugeRecovery({retainedFixedGate}):
+          nativeWoundedRefugeRecovery()??nativeOrdinaryRefugeRecovery();
         if(count||strolls.length||farmCount||homes.length||!sameNativeHomeArrivalAttestation(arrival,proof)||
            refugeGates&&JSON.stringify(refugeGates)!==JSON.stringify(gated?.refugeGates))
           throw Error('Held Home absence changed before bootstrap');
@@ -2554,7 +2555,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     if(refuge.worker.hits!==(request?.flightRecoveryHit?1:0))return null;
     return request?.raidSpawnSequence?captureRefugeReturnCheckpoint(owningState,refuge.worker,request.raidSpawnSequence,gates,motors,request.flightRecoveryHit):null;
   }
-  function nativeOrdinaryRefugeRecovery({withActivePeer=false}={}){
+  function nativeOrdinaryRefugeRecovery({withActivePeer=false,retainedFixedGate=null}={}){
     const game=owningState;
     if(!game||game.raid||!ordinaryRefuge||wasm.spatial_body_count()!==(withActivePeer?1:0)||
        game.structures.some(s=>s.gate&&s.status!=='ruined')||
@@ -2563,6 +2564,8 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
          game.workers.some(worker=>!nativeWorkerHomeInactive(worker.id))))return null;
     const issued=currentRefuge(ordinaryRefuge,{wholeRoster:true});
     const cut=withActivePeer?issued?.reference.worldBoundary:nativeWorldBoundary();
+    if(retainedFixedGate)return !withActivePeer&&JSON.stringify(retainedFixedGate)===JSON.stringify(nativeRetainedFixedGate())&&
+      matchesNativeRuinedWallRefuge(cut,issued,retainedFixedGate)?issued:null;
     return matchesNativeOrdinaryRefuge(cut,issued)?issued:null;
   }
   function nativeGatedRefugeRecovery(){

@@ -786,21 +786,24 @@ for(const [atFence,admission] of [[false,'Idle'],[true,'Idle'],[false,'Task14'],
  }
 });
 
-for(const admission of ['Idle','Task14','pending Task14','pending Task14 from failed WALK','Home18 endpoint'])test(`terminal Draw loss after automatic Zarzas GO retains the acquired ruin and ${admission}`,{timeout:30000},async()=>{
+for(const admission of ['Idle','Task14','pending Task14','pending Task14 from failed WALK','Home18 endpoint','Home19 refuge'])test(`terminal Draw loss after automatic Zarzas GO retains the acquired ruin and ${admission}`,{timeout:30000},async()=>{
  const game=deserialize(desertSolidWallSave()),wall=game.structures.find(s=>s.id==='structure-749');
  const moving=admission==='Task14',frozen=admission.startsWith('pending Task14'),failedWalk=admission.endsWith('failed WALK');
  const home=admission==='Home18 endpoint',kind=home?18:moving?14:21;
+ const sheltered=admission==='Home19 refuge';
  const clockField=home?'nativeHome':moving?'nativeStart':'nativeIdleCycle';
  const crop=moving||frozen?ripeWallRuinCrop(game):null;
  if(failedWalk)blockRestoredLocalStroll(game,wall);
- if(home)game.time=249;
+ if(home||sheltered)game.time=249;
  hitStructure(wall,90,game.elapsed,game);
  if(home)wall.collapseRemaining=10.07;
+ if(sheltered)wall.collapseRemaining=10.4;
  const save=serialize(game),ports=new MessageChannel(),holdId=30;
  let ready,releaseReady,replacement,originalTask,postGoTask,attached=false;
  const paused=new Promise(resolve=>{releaseReady=resolve;});
- const chunkKeys=crop||home?wallRuinChunkKeys:undefined;
- const f=await nativeProductionAuthority(deserialize(save),{...(failedWalk?{nativeWorkerLifecycle:true}:savedNativeAuthorityOptions(save)),chunkKeys,observeWorldMotion:!!crop||home,onPrepare(record,{signal}){
+ const chunkKeys=crop||home||sheltered?wallRuinChunkKeys:undefined;
+ const f=await nativeProductionAuthority(deserialize(save),{...(failedWalk?{nativeWorkerLifecycle:true}:savedNativeAuthorityOptions(save)),chunkKeys,observeWorldMotion:!!crop||home||sheltered,onPrepare(record,{signal}){
+  if(sheltered&&record.resources.nativeBarrierAddition?.collapse)record.emptyWallRuinCohort=true;
   if(home&&!attached&&record.kind==='home-arrival'){postGoTask=record;return new Promise(resolve=>signal.addEventListener('abort',resolve,{once:true}));}
   if(!frozen||record.kind!=='task-start')return;
   if(attached){record.retainPriorWorkerClock=true;return;}
@@ -813,14 +816,15 @@ for(const admission of ['Idle','Task14','pending Task14','pending Task14 from fa
   await untilProduction(f,()=>f.records.some(r=>r.kind==='idle-cycle'&&r.committed));
   if(crop)assert.equal(f.command({kind:'harvest',id:'harvest-through-ruin-loss',targetId:crop.id}).value,true);
   let pending;
-  for(let i=0;i<(home?230:60)&&!ready;i++){
-   pending=Promise.resolve(f.command({kind:'advance',seconds:.05,steps:home?1:2,nightFastForward:false,captureClockSegments:true}));
+  for(let i=0;i<(home||sheltered?230:60)&&!ready;i++){
+   pending=Promise.resolve(f.command({kind:'advance',seconds:.05,steps:home||sheltered?1:2,nightFastForward:false,captureClockSegments:true}));
    let completed=false;
    pending.then(()=>{completed=true;},()=>{completed=true;});
    await untilProduction(f,()=>completed||!!ready,{publish:false});
    if(!ready)await pending;
   }
   assert(ready);
+  if(sheltered)assert(f.records.some(row=>row.kind==='home-arrival'&&row.committed));
   const retiringFrame=f.host.inspect().nativeRouteFrame;
   const discarded=assert.rejects(ready.packet.presented);
   discarded.catch(()=>{});
@@ -862,47 +866,59 @@ for(const admission of ['Idle','Task14','pending Task14','pending Task14 from fa
   const {recoveredWorkerRoute:source}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',holdId,hold,route);
   assert.deepEqual(source.worldBoundary,acquired);
   assert.deepEqual(source.retainedFixedGate.binding,binding);
-  const [{execution}]=source.members,ref=execution.binding.reference;
+  const execution=source.members[0]?.execution,ref=execution?.binding.reference;
   if(failedWalk)assertFailedWalkOrigin(ref);
-  const proof={...source,members:[{kind,proof:execution.binding}]};
-  assert.throws(()=>copyNativeRecoveryGroup({...proof,retainedFixedGate:undefined},acquired),
-   moving||home?/Invalid mixed recovery membership/:frozen?/frozen Idle cut/:/acquired world cut/);
+  const proof={...source,members:sheltered?[]:[{kind,proof:execution.binding}]};
+  if(sheltered){
+   assert.deepEqual(source.members,[]);
+   assert(source.refuge);
+   assert.throws(()=>copyNativeRecoveryGroup({...proof,retainedFixedGate:undefined},acquired),/refuge/i);
+   assert.throws(()=>copyNativeRecoveryGroup({...proof,refuge:{...proof.refuge,retiredSequence:proof.refuge.retiredSequence+1}},acquired),/refuge/i);
+  }else{
+   assert.throws(()=>copyNativeRecoveryGroup({...proof,retainedFixedGate:undefined},acquired),
+    moving||home?/Invalid mixed recovery membership/:frozen?/frozen Idle cut/:/acquired world cut/);
+  }
   if(moving)assert.throws(()=>copyNativeRecoveryGroup({...proof,members:[{kind,proof:{...execution.binding,gateIds:[999]}}]},acquired),
    /committed world or its retained workers/);
   assert.throws(()=>copyNativeRecoveryGroup({...proof,retainedFixedGate:{binding,
    previous:{...source.retainedFixedGate.previous,ticket:source.retainedFixedGate.previous.ticket-1}}},acquired),/committed world/);
-  const {client,host,buffer}=replacement,epoch=ref.worldBoundary.effectiveTime,at=execution.executedThrough;
+  const {client,host,buffer}=replacement,epoch=ref?.worldBoundary.effectiveTime,at=execution?.executedThrough??acquired.effectiveTime;
   assert.equal(at,committed.elapsed);
-  const prior=retiringFrame.bindings.find(row=>row[clockField]);
-  assert.equal(ref.bodyId,prior[clockField].bodyId);
-  if(failedWalk)assert(nativeIdleCycleAttestationCovers(execution.binding,prior.nativeIdleCycle));
-  if(moving||home)assert.deepEqual(ref.expectedRouteHandle,prior[clockField].expectedRouteHandle);
-  if(home){
-   assert(execution.arrived&&ref.endTime>binding.reference.collapse.at&&ref.endTime<=acquired.effectiveTime);
-   assert.throws(()=>copyNativeRecoveryGroup({...proof,members:[{kind,proof:{...execution.binding,gateIds:[999]}}]},acquired),
-    /committed world or its retained workers/);
+  if(!sheltered){
+   const prior=retiringFrame.bindings.find(row=>row[clockField]);
+   assert.equal(ref.bodyId,prior[clockField].bodyId);
+   if(failedWalk)assert(nativeIdleCycleAttestationCovers(execution.binding,prior.nativeIdleCycle));
+   if(moving||home)assert.deepEqual(ref.expectedRouteHandle,prior[clockField].expectedRouteHandle);
+   if(home){
+    assert(execution.arrived&&ref.endTime>binding.reference.collapse.at&&ref.endTime<=acquired.effectiveTime);
+    assert.throws(()=>copyNativeRecoveryGroup({...proof,members:[{kind,proof:{...execution.binding,gateIds:[999]}}]},acquired),
+     /committed world or its retained workers/);
+   }
   }
   const frame=(boundary,groups)=>replacement.frame(0,{nativeWorldBoundary:boundary,
    ...(frozen?{recoveredPendingWorkers:source.pendingWorkers}:{}),
    clock:{...f.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}},groups);
-  const missingClock=assert.rejects(frame(acquired,[]),/Replacement requires its bound worker clock/);
-  missingClock.catch(()=>{});
-  await flush();await host.idle();host.present();await missingClock;
-  client.registerClockBinding(buffer,{semantic:'relative',byteOffset:0,epoch,[clockField]:ref,
-   ...(moving||home?{resourceEnd:nativeClockResourceEnd(epoch,ref.endTime)}:{})});
-  if(!moving&&!home)client.registerClockBinding(buffer,{semantic:'idle-offset',byteOffset:4,epoch,period:ref.durations.rest,nativeIdleCycle:ref});
-  if(frozen)client.registerClockBinding(buffer,{semantic:'idle-offset',byteOffset:8,epoch,period:ref.durations.watch,nativeIdleCycle:ref});
+  if(!sheltered){
+   const missingClock=assert.rejects(frame(acquired,[]),/Replacement requires its bound worker clock/);
+   missingClock.catch(()=>{});
+   await flush();await host.idle();host.present();await missingClock;
+   client.registerClockBinding(buffer,{semantic:'relative',byteOffset:0,epoch,[clockField]:ref,
+    ...(moving||home?{resourceEnd:nativeClockResourceEnd(epoch,ref.endTime)}:{})});
+   if(!moving&&!home)client.registerClockBinding(buffer,{semantic:'idle-offset',byteOffset:4,epoch,period:ref.durations.rest,nativeIdleCycle:ref});
+   if(frozen)client.registerClockBinding(buffer,{semantic:'idle-offset',byteOffset:8,epoch,period:ref.durations.watch,nativeIdleCycle:ref});
+  }
   const staleWorld=assert.rejects(frame(binding.reference.collapse.previous),/Native mutation invalidated the prepared frame/);
   staleWorld.catch(()=>{});
   await flush();await host.idle();host.present();await staleWorld;
   assert.equal(host.inspect().nativeRouteFrame,null);
-  const drawing=frame(acquired);
+  const drawing=frame(acquired,sheltered?[]:undefined);
   drawing.catch(()=>{});
   await flush();await host.idle();
   await assert.rejects(f.authority.checkHeldDraw(holdId,hold,route),/Missing submitted/);
   host.present();await drawing;
   const proved=await f.authority.checkHeldDraw(holdId,hold,route);
   assert.deepEqual(proved.worldBoundary,acquired);
+  if(sheltered)assert.deepEqual(host.inspect().nativeRouteFrame.bindings,[]);
   if(moving){
    const rebuilt=host.inspect().nativeRouteFrame.bindings.find(row=>row.nativeStart);
    assert.deepEqual(rebuilt.nativeStart,ref);
@@ -928,6 +944,7 @@ for(const admission of ['Idle','Task14','pending Task14','pending Task14 from fa
   const checkpoint=await f.command({kind:'snapshot',visualTerrain:true,visualRecoveryOnly:true,nativeAuthorityCheckpoint:true});
   const saved=JSON.parse(checkpoint.snapshot);
   assert.equal(saved.structures.find(row=>row.id===wall.id).status,'ruined');
+  if(sheltered)assert.equal(saved.workers[0].status,'home');
   if(home){
    await untilProduction(f,()=>f.records.some(row=>row.kind==='home-arrival'&&row.committed));
    const [arrival,...duplicates]=f.records.filter(row=>row.kind==='home-arrival'&&row.committed);
