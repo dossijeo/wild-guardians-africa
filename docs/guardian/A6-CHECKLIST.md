@@ -1380,8 +1380,13 @@ Si la última Zarza cae primero, la caducidad civil aún adquiere y
 presenta su propio ticket. Al registrar la retirada de la cúpula, el
 coordinador verifica su propietario y que permanezca oculta, sin
 revalidar pipelines para dibujarla. NVIDIA verificó ambos tickets desde
-«Continuar», el checkpoint y el drenaje. Queda la coincidencia entre
-caducidad y cambio de turno del civil. [Recibo](performance/native-wall-before-shield-20261205.json).
+«Continuar», el checkpoint y el drenaje. [Recibo](performance/native-wall-before-shield-20261205.json).
+
+En el cambio de turno a t250, la caducidad conserva la petición de Home18
+del civil que tenía Idle21 adquirido. La autoridad coteja el cuerpo, la
+pose y la secuencia del ciclo con la solicitud nueva antes de retirar el
+Escudo. NVIDIA presentó la caducidad, Home18 y Home19 desde «Continuar».
+[Recibo y alcance](performance/native-shield-workday-home-20261205.json).
 
 [Recibo de Task14 pendiente](performance/native-solid-wall-ruin-pending-task14-20261204.json).
 [Recibo de Task14 y contraste de arranque](performance/native-solid-wall-ruin-task14-20261204.json).

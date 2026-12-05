@@ -1,5 +1,7 @@
 # Objetivo activo: completar la migración integrada Wild Guardians
 
+Si el Escudo vence al terminar el turno, la autoridad retira el Escudo y conserva la solicitud de regreso nacida de Idle21. En Desierto 983, Draw presentó el ticket de caducidad, la marcha Home18 del mismo cuerpo y la retirada Home19. El checkpoint y el drenaje confirmaron el regreso al refugio. [Recibo](performance/native-shield-workday-home-20261205.json).
+
 La retirada civil del Escudo conserva su propio ticket aunque la última Zarza haya caído o no haya derrumbes activos. Desde «Continuar» en Desierto 983, Draw presentó primero la ruina y, 5 ms de simulación después, la retirada del Escudo con el trabajador refugiado. El checkpoint conservó la muralla de control y Draw drenó. [Recibo](performance/native-wall-before-shield-20261205.json).
 
 Cuando un Escudo civil vence antes de dos Zarzas, Hosted publica primero su retirada y conserva el intervalo pendiente de la orden. En Desierto 983, el trabajador ya estaba refugiado. NVIDIA presentó los tres tickets en orden, y el checkpoint dejó fuera el Escudo y los dos obstáculos. [Recibo](performance/native-shield-before-wall-20261205.json).

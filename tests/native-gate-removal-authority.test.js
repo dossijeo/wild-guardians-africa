@@ -520,11 +520,13 @@ const worldExpiryOrders={
  joint:{shield:.705,walls:[.705,.718],ruins:[.705,.72],kinds:[2,2],tail:0},
  'shield-first':{shield:.705,walls:[.718,.738],ruins:[.72,.74],kinds:[4,2,2],tail:0},
  'wall-first':{shield:.725,walls:[.7],ruins:[.7],kinds:[2,4]},
- 'shield-alone':{shield:.725,walls:[],ruins:[],kinds:[4]}
+ 'shield-alone':{shield:.725,walls:[],ruins:[],kinds:[4]},
+ 'workday-home':{shield:.725,walls:[],ruins:[],kinds:[4],workdayHome:true}
 };
 for(const [scenario,order] of Object.entries(worldExpiryOrders))test(`the Hosted clock publishes each world mutation in a single advance (${scenario})`,{timeout:30000},async()=>{
  const fixture=order.shield?await wallShieldExpiryState(order.shield,order.walls[0]??null):null;
  const state=fixture?.state??deserialize(desertSolidWallSave());
+ if(order.workdayHome)state.time=250-order.shield;
  const ids=['structure-749','structure-774'].slice(0,order.walls.length);
  for(const [index,id] of ids.entries()){
   if(fixture&&index===0)continue;
@@ -581,6 +583,31 @@ for(const [scenario,order] of Object.entries(worldExpiryOrders))test(`the Hosted
    assert.deepEqual(expiry.nativeShield,{spell:{...fixture.shield,remaining:0},polygonId:fixture.polygonId});
   }
   assert(Math.abs(runtime.status().confirmedElapsed-start-1)<1e-8);
+  if(order.workdayHome){
+   const shield=f.records.find(row=>row.kind==='shield'&&row.resources.kind===4&&row.committed);
+   assert(shield);
+   await pump(f,shield.packet.presented);
+   for(let i=6;i<=90&&!f.records.some(row=>row.kind==='home-arrival'&&row.committed);i++){
+    time=i*200;wake();
+    await untilProduction(f,()=>runtime.status().fault||!runtime.status().busy&&!runtime.status().pendingSteps,{publish:false});
+    assert.equal(runtime.status().fault,null);
+   }
+   const home=f.records.filter(row=>row.kind==='home-route'&&row.committed);
+   const arrived=f.records.filter(row=>row.kind==='home-arrival'&&row.committed);
+   assert.equal(home.length,1);
+   assert.equal(arrived.length,1);
+   const source=home[0].resources.sourceRequest;
+   const idle=f.records.find(row=>row.kind==='idle-cycle'&&row.committed).resources.nativeIdleCycle;
+   assert.equal(source.actorId,idle.actorId);
+   assert.equal(source.bodyId,idle.bodyId);
+   assert.equal(arrived[0].resources.nativeHomeArrival.bodyId,source.bodyId);
+   assert.equal(source.requestedAt,expiry.worldBoundary.effectiveTime);
+   assert(f.records.indexOf(shield)<f.records.indexOf(home[0]));
+   await pump(f,arrived[0].packet.presented);
+   const snapshot=await f.command({kind:'snapshot',visualTerrain:true,visualRecoveryOnly:true,nativeAuthorityCheckpoint:true});
+   assert.deepEqual(snapshot.nativeAuthorityCheckpoint.shieldOwners,[]);
+   assert.equal(JSON.parse(snapshot.snapshot).workers[0].status,'home');
+  }
   assert.deepEqual(f.faults,[]);
  }finally{runtime.dispose();await f.close();}
 });

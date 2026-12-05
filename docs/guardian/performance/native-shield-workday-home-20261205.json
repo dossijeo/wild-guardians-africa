@@ -1,0 +1,48 @@
+{
+  "date": "2026-12-05",
+  "base": "f171f4e43f0b5bc98d58ed9ae9b840606d86f9a8",
+  "scope": "A6. Civil ya adquirido en Idle21. La caducidad del Escudo coincide con el cambio de turno a los 250 s y con la declaración de Home.",
+  "fixture": "tests/fixtures/desierto983-native-idle-solid-wall.json.gz",
+  "baseline": {
+    "publishedKinds": [],
+    "expectedKinds": [4],
+    "receipt": ".cache/a6-pending-wall-ruin/shield-workday-home-baseline.tap"
+  },
+  "deterministic": {
+    "test": "the Hosted clock publishes each world mutation in a single advance (workday-home)",
+    "testFile": "tests/native-gate-removal-authority.test.js",
+    "shieldExpiryOffset": 0.725,
+    "configuredStepSeconds": 0.2,
+    "fullFirstAdvanceWindowSeconds": 1,
+    "homeStarted": 1,
+    "homeArrived": 1,
+    "receipt": ".cache/a6-pending-wall-ruin/shield-workday-home-focal.tap"
+  },
+  "hardware": {
+    "entry": "Continuar, Edge, WebGPU Worker y Draw remoto en NVIDIA",
+    "preparation": "Escudo adquirido por la vía civil. Se ajusta el temporizador restante y la hora del guardado para alinear los dos sucesos. Las dos Zarzas del guardado de control se conservan.",
+    "wasmSHA256": "8194458428cc8e02798ec7d0d45a0f31b2b8d814451701ff480f7e9e7e5c63d1",
+    "actorId": 900011,
+    "bodyId": 1,
+    "shield": {"time": 43.075, "requestedSeconds": 0.05, "remainingSeconds": 0.025, "ticket": 5, "publication": 134, "firstDraw": 32},
+    "homeRoute": {"requestedAt": 43.075, "requestSequence": 5, "firstDrawAt": 45.15, "firstDraw": 33, "ticket": 7},
+    "homeArrival": {"firstDrawAt": 54.45, "firstDraw": 109, "ticket": 9, "workerClockBindings": 0},
+    "checkpointShieldOwners": 0,
+    "checkpointWallOwners": ["structure-749", "structure-774"],
+    "drainedFrame": 118,
+    "errors": [],
+    "receipt": ".cache/a6-pending-wall-ruin/shield-workday-home-browser.json"
+  },
+  "regression": {
+    "passed": 414,
+    "failed": 0,
+    "skipped": 0,
+    "receipt": ".cache/a6-pending-wall-ruin/shield-workday-home-regression.tap",
+    "webgpuWorkerProductBuild": "passed",
+    "buildReceipt": ".cache/a6-pending-wall-ruin/shield-workday-home-product.log"
+  },
+  "remaining": {
+    "readyLoss": {"error": "Native production is held by a world mutation", "receipt": ".cache/a6-pending-wall-ruin/shield-workday-home-ready-loss-cpu.tap"},
+    "otherCases": "Relevo después de GO, otras cohortes y coincidencia con una frontera de calendario que activa una incursión o un derrumbe."
+  }
+}

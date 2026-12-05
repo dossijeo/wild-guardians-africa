@@ -17,7 +17,7 @@ import {nativeDeliveryProjectionMatches} from '../world/native-task-consequence.
 import {nativeTaskSettlementProjectionMatches} from '../world/native-task-settlement.js';
 import {sameNativeAnimalCropReference,samePendingAnimalCrop} from '../world/native-animal-crop-resource.js';
 import {copyRecoveredEncounterPose,centerRuinApproachEndpoint,centerRuinHomeEndpoint,solidWallRuinHomeEndpoint,copyNativeRecoveryGroup,matchesNativeWorkerEndpointPose,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredFlightGateOpenings,matchesRecoveredGateOpenings,matchesRecoveredRuinMotorSamples,nativeAnimalApproachEndpoint,nativeFarmRecoveryAtEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeNightHomeEndpoint,nativeNightHomeExecutionAtEndpoint,nativeOrdinaryRecoveryKinds,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredRepairWorkerAction,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery,woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recovery.js';
-import {sameNativeHomeRequestReference} from '../world/native-home-request-reference.js';
+import {nativeHomeRequestContinuesIdleCycle,sameNativeHomeRequestReference} from '../world/native-home-request-reference.js';
 import {copyPendingGateMotion,matchesPendingGateDraw,pendingGateDrawSample} from '../world/native-gate-motion-resources.js';
 import {nativeClockResourceEnd} from '../rendering/native-clock-resource-end.js';
 import {sameNativeHomeArrivalAttestation} from '../world/native-home-arrival.js';
@@ -2100,7 +2100,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       return current?.assignmentSequence===binding.assignmentSequence&&sameNativeWorldBoundary(current.worldBoundary,binding.worldBoundary);
     };
   }
-  async function expireNativeShield(spell,advanceToExpiry){
+  async function expireNativeShield(spell,advanceToExpiry,{workdayHome=null}={}){
     if(shieldAdvance)throw Error('Native shield expiry already active');
     const owner={controller:new AbortController(),resources:nativeResourcePreparation,control:nativeIntentControl,receipt:null};
     shieldAdvance=owner;
@@ -2179,8 +2179,16 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     // The current program either passes workers through the shield or was
     // admitted around its boundary. Finish its normal substep and watermark
     // before preparing removal. The enclosing advance owns publication.
-    advanceToExpiry();
+    advanceToExpiry(workdayHome!==null);
     const at=game.elapsed;
+    if(workdayHome){
+      const {worker,cycle}=workdayHome,id=worker.id;
+      const home=planner.nativeHomeRequestReference(id);
+      if(game.time!==250||home?.version!==1||home.requestedAt!==at||!nativeHomeRequestContinuesIdleCycle(home,cycle))
+        throw Error('Native shield expiry lost the Home request at workday end');
+      motion[0]=()=>worker.status==='returning'&&worker.nativeRouteAdmission==='pending-home-resources'&&
+        nativeBodies.id(id)===home.bodyId&&sameNativeHomeRequestReference(home,planner.nativeHomeRequestReference(id));
+    }
     if(expiredImpact())terminalStrike={actorId:held.actor,bodyId:held.body,targetId:held.target,attackId:held.strike.attackId,
       strikeTicket:held.strike.ticket,completionSequence:planner.nativeCausalClock().intentSequence,
       x:held.x,z:held.z,yaw:held.strike.yaw,phase:held.phase};
@@ -4385,7 +4393,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        nativeResourcePreparation&&civilShieldPhysicsAvailable()&&
        game.workers.length>0&&game.workers.every(worker=>captureShieldExpiryWorker(worker)?.());
      if(shieldDue&&(qualifyShieldExpiry||civilShieldClock))
-       options.expireShield=(spell,advanceToExpiry,crossesCalendar)=>{
+       options.expireShield=(spell,advanceToExpiry,{crossesCalendar,workdayEnd})=>{
+         if(civilShieldClock&&workdayEnd&&game.workers.length===1){
+           const worker=game.workers[0],cycle=worker.nativeRouteAdmission==='native-idle'&&planner.nativeIdleCycleBinding(worker.id);
+           if(cycle)return expireNativeShield(spell,advanceToExpiry,{workdayHome:{worker,cycle}});
+         }
          if(crossesCalendar&&!qualifyShieldExpiry&&
             !game.structures.some(row=>row.kind==='wall'&&!row.gate&&row.status==='collapsing'))return null;
          return expireNativeShield(spell,advanceToExpiry);

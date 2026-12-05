@@ -2145,9 +2145,12 @@ export function advanceReal(s,seconds,nav,options={}) {
       const span=real*speed,shield=s.spells.find(spell=>spell.kind==='shield'&&spell.remaining-span<=1e-9);
       if(shield){
         const prefix=Math.min(span,shield.remaining);
-        const crossesCalendar=clockBoundaries(s).some(edge=>edge>s.time&&edge<=s.time+prefix+1e-9);
-        const reachExpiry=solidWallRuin=>{
-          if(!(prefix>0)||crossesCalendar)
+        const calendar=clockBoundaries(s).filter(edge=>edge>s.time&&edge<=s.time+prefix+1e-9);
+        const crossesCalendar=calendar.length>0;
+        const workdayEnd=speed===1&&calendar.length===1&&calendar[0]===250&&
+          !s.structures.some(item=>item.status==='collapsing'&&item.collapseRemaining-prefix<=1e-9);
+        const reachExpiry=(solidWallRuin,allowWorkdayEnd=false)=>{
+          if(!(prefix>0)||crossesCalendar&&!(workdayEnd&&allowWorkdayEnd))
             throw Error('Native shield expiry coincides with another simulation boundary');
           tick(s,prefix,nav,{clockRate:speed,expiringShield:shield,solidWallRuin});
         };
@@ -2156,7 +2159,7 @@ export function advanceReal(s,seconds,nav,options={}) {
           s.structures.filter(item=>item.kind==='wall'&&!item.gate&&item.status==='collapsing'&&item.collapseRemaining-prefix<=1e-9):[];
         const joint=walls.length&&options.prepareSolidWallRuin(walls,prefix,
           consume=>reachExpiry({walls:new Set(walls),consume}),shield);
-        const expiry=joint||expireShield?.(shield,()=>reachExpiry(null),crossesCalendar);
+        const expiry=joint||expireShield?.(shield,allowWorkdayEnd=>reachExpiry(null,allowWorkdayEnd),{crossesCalendar,workdayEnd});
         if(expiry)return expiry.then(result=>{
           if(result?.pendingRuinRecovery)return {...result,remainingSeconds:remainingBeforeSubstep};
           if(joint||result?.phase==='shield-expiry'){
