@@ -110,5 +110,23 @@
     "animalRouteCreated": false,
     "limits": "The existing entry point requires an intact native kind-4 center and sets targetId and centerId to the same value. A wall is kind 3. This probe proves rejection by the existing entry point after the JavaScript filters, independently of the original Game cohort rejection. It does not test separation of a staged wall route."
   },
+  "gatedBirthScopedRouteDraft": {
+    "revision": "73324322a",
+    "scope": "Private standalone WASM and local loader on the ordinary Desert 709 selector scenario. The prototype stops at the original RaidSpawned and never releases a packet or enters this route in a save.",
+    "request": {"target": "structure-5", "mechanism": 1, "paceCenter": "structure-2", "actor": 9, "body": 2, "worker": 7, "homeSourceSequence": 6, "requestSequence": 7, "at": 324.7823808535468, "kind": 26, "state": "pending", "wrongMechanism": -2, "equalTargetAndPaceCenter": -1, "wrongHomeSequence": -2, "wrongPathEndpoint": -2},
+    "geometry": {
+      "ordinarySweep": {"rejection": -2, "zeroBasedRejectedEdges": [58, 59, 60], "alternateServicePoint": null},
+      "authoredMechanismAtBirth": {"clearEdges": 61, "blockedEdges": 0},
+      "ownedMechanismForFullTravel": {"clearEdges": 61, "blockedEdges": 0, "crossingTowardRefuge": 0, "wrongGate": -2, "wrongMechanism": -2},
+      "destination": [72.70186488527321, 2.9073987340277903]
+    },
+    "nativeClock": {"before": {"committedThrough": 324.7499999999997, "intentSequence": 5}, "stageBeforePublication": -2, "afterPrivateCommit": {"committedThrough": 324.7823808535468, "intentSequence": 7}, "stage": 1},
+    "draft": {"ticket": 8, "points": 61, "rows": 62, "start": 324.7823808535468, "end": 345.4906492136291, "cancel": 1, "restage": 1, "mixedPermitBeforeHomeAcquisition": -2, "commitWithoutHomeProof": -2, "stillPending": true},
+    "localReproduction": ".cache/desert-wall-flight/manifest.json",
+    "manifestSha256": "a26533fe3fff7d17e37f2bd55b04bf0c70deab2ae0af2c4b447f993557f11038",
+    "nativeProbeWasmSha256": "f61b98bdc496c6d4ad3d855fd0b5739aeb92f90ac2ff69197791b0018339a5e8",
+    "receiptSha256": "548316ec466d1a55ac2364c3034266e024136c0b7f3755c043b25efe42e67cdb",
+    "limits": "The clock control explicitly calls the existing native commit at the birth time inside the probe. It does not show production publishing at that point. The motor test replaces only the selected envelope with the existing animal fence, fixed mesh geometry and a conservative interval proof over the whole leaf rotation. It shows a route draft that can be cancelled and a rejection of acquisition without the Home witness. Still required are the normal clock handoff, the typed mixed Home/animal admission, Strike27 and the gate outcome, restore and recovery, and a real Draw submit."
+  },
   "acceptanceNeeded": "Keep the exact Game-selected wall and verify a separately admitted approach, strike, hit or miss and successor against that wall's live identity, with the acquired civil corridor still collision-checked and both presentation clocks and consequences accounted for. Physical WebGPU acceptance remains outstanding."
 }

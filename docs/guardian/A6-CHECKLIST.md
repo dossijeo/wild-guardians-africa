@@ -2927,6 +2927,17 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     El caso de la hoja de tipo 3 necesita una admisión propia que conserve
     por separado el blanco, el centro y el Home civil. [Controles de
     recarga y admisión](performance/native-desert-gate-target-at-birth-20261205.json).
+
+    El prototipo WASM declara el Route26 de la hoja con el mismo cuerpo,
+    centro de referencia y mecanismo. En los 61 tramos, los últimos tres
+    entran en la envolvente genérica del portón. La comprobación acotada a
+    su mecanismo valida los 61 durante todo el giro, conserva el punto de
+    ataque y rechaza el cruce al refugio. El borrador pasa al confirmar el
+    reloj nativo dentro de la sonda. También pasa la cancelación, y el
+    intento de adquisición sin la prueba de Home se rechaza. Siguen
+    pendientes el traspaso de reloj ordinario, la admisión gráfica de la
+    pareja, Strike27 y la consecuencia sobre la hoja. [Corte nativo y
+    controles negativos](performance/native-desert-gate-target-at-birth-20261205.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.
