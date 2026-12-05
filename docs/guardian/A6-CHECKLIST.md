@@ -2760,8 +2760,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   mundo retenido, readmite 101 y 102 y llega a las once salidas. En NVIDIA,
   «Continuar» desde el guardado posterior a la revocación también recupera
   Draw con ambas solicitudes pendientes. Dos fences certifican el mundo y
-  el sustituto presenta las dos rutas a edad cero. Queda provocar la
-  revocación en vivo en esa misma sesión física. [Recibo y contraste](performance/native-mixed-crop-wave-terrain-20261130.json).
+  el sustituto presenta las dos rutas a edad cero. Otro control en una sola
+  sesión NVIDIA reproduce el orden de admisión con reloj controlado. El
+  cuadro 470 conserva las dos generaciones anteriores. Game confirma el
+  golpe que destruye dos cultivos a t121,95 y WASM revoca ambos corredores.
+  Los cuadros 477 y 478 presentan las nuevas generaciones a edad cero con
+  los mismos cuerpos, blancos, poses y fases. El control coteja 55 envíos y
+  termina con dos confirmaciones de drenaje. [Recibo y contraste](performance/native-mixed-crop-wave-terrain-20261130.json).
 
   Si un Idle20 o Idle21 vigente ocupa el destino exacto de la entrega, WASM
   conserva la espera antes de planificar el corredor. Al adquirir el paseo

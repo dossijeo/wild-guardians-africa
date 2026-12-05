@@ -1453,7 +1453,23 @@
             "stoppedAt": 62.30, "nextExpected": {"actor": 97, "kind": 27, "request": 30},
             "observed": "La preparación había pedido una nueva captura al descartar el reloj del golpe de 99. Game confirmó la destrucción de plant-73 a t61,92. El arnés agotó la espera con el reloj detenido a t62,30 y con Hosted sin fallo.",
             "receipt": ".cache/native-multi-animal/crop-control-cohort/day44-controlled-revocations-nvidia.json",
-            "receiptSha256": "1479b58dd1fc382c2f0a969ec7be59b3dbcfe83be33a55da869022e80dc72d8e"}
+            "receiptSha256": "1479b58dd1fc382c2f0a969ec7be59b3dbcfe83be33a55da869022e80dc72d8e"},
+          "nvidiaLiveStops": {
+            "scope": "Continuar con la entrada oriental. El arnés controla el reloj y abre cada solicitud en el orden registrado por CPU. Mantiene la preparación y la revalidación de producto, incluidos los fences. Se cotejan actor, cuerpo, solicitud, clase, hora y edad cero en los 55 envíos.",
+            "matchedSubmits": 55, "stopAt": 121.95, "lastOldFrame": 470, "oldGeneration": 3, "newGeneration": 6,
+            "trigger": {"actor": 100, "destroyed": ["plant-23", "plant-35"]},
+            "reacquired": [
+              {"actor": 101, "body": 7, "target": 77, "slot": 6, "request": 112, "at": 122.50, "frame": 477, "age": 0},
+              {"actor": 102, "body": 8, "target": 79, "slot": 7, "request": 111, "at": 122.80, "frame": 478, "age": 0}
+            ],
+            "observedOldGenerationsAfterStop": 0, "drainConfirmations": 2,
+            "retry": "Seis snapshots ordinarios reabren la producción al mismo tiempo lógico. A t103,60 la revalidación de 100 comprueba un corredor de once nudos frente a los doce iniciales. La propuesta anterior se descarta y se somete un paquete nuevo.",
+            "limits": "El mismo Draw presenta las generaciones anteriores y las sustitutas en una sola sesión. La prueba termina tras ambas adquisiciones y el drenaje. La partida ordinaria completa figura en relativeMotionKnots.completeNvidiaWave.",
+            "receipt": ".cache/native-multi-animal/crop-control-cohort/day44-controlled-reprepare-revocations-nvidia.json",
+            "receiptSha256": "6320835f1285450b6d028e4cd2b571dca884b217bc686ee8522986083bd3d637",
+            "verification": ".cache/native-multi-animal/crop-control-cohort/day44-controlled-revocations-check.json",
+            "verificationSha256": "a622d029c0cf68d1b7146fdd9775a06e1d0022e8e73f0e7126b82a6189632e24"
+          }
         }
       },
       "nvidia": {
