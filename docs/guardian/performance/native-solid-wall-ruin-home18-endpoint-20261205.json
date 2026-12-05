@@ -123,6 +123,105 @@
   },
   "limits": [
     "Un trabajador Home18 y un muro fijo. Ruta sin reservas de portón.",
-    "El caso de hardware califica el envío normal de ruina y la llegada al refugio. La pérdida de Draw durante este mismo subpaso queda pendiente."
-  ]
+    "NVIDIA confirma el envío normal y la pérdida de Draw con READY retenido. El corte después de GO rechaza la recuperación con el código publicado."
+  ],
+  "recovery": {
+    "ready": {
+      "test": {
+        "path": ".cache/a6-pending-wall-ruin/home-endpoint-armed-ready-loss-browser.json",
+        "sha256": "832c98de6ae5446fdff0e371c32791a7ddf4fabe9b21f798892394e17de2e79a"
+      },
+      "recipe": {
+        "path": ".cache/a6-pending-wall-ruin/browser-home-endpoint-armed-ready-loss.mjs",
+        "sha256": "b6c3c805d5664d1a2a2296601f0b5be05744d839b4e03b3a61caf07c1675fe1b"
+      },
+      "cut": {
+        "at": 54.7000000000018,
+        "end": 54.720000000001804,
+        "resourceEnd": 54.715255157852084,
+        "route": {
+          "authorityEpoch": "28dea094-9e6e-4bdc-8bd4-a468a201b047/1",
+          "session": 1,
+          "slot": 0,
+          "generation": 2
+        },
+        "body": 1,
+        "inside": true
+      },
+      "firstDraw": 1,
+      "sourceTicket": 7,
+      "committedTicket": 8,
+      "ruinFrame": 3,
+      "refuge": {
+        "id": "worker-900011",
+        "status": "home",
+        "x": -5.800000000000001,
+        "z": 0.2
+      },
+      "owner": false,
+      "proxy": false,
+      "drain": 20
+    },
+    "afterGo": {
+      "test": {
+        "path": ".cache/a6-pending-wall-ruin/home-endpoint-armed-go-loss-browser.json",
+        "sha256": "4473acc3ea85cfc83251064cf74a831f8f09ddd082b5bfc690c00992d9388b2c"
+      },
+      "recipe": {
+        "path": ".cache/a6-pending-wall-ruin/browser-home-endpoint-armed-go-loss.mjs",
+        "sha256": "bf5136affdf561c3fc024c059ef284729228f69f6dfe12d1ec689f40257406e8"
+      },
+      "cut": {
+        "at": 54.95000000000182,
+        "end": 54.970000000001825,
+        "resourceEnd": 54.965255157852106,
+        "route": {
+          "authorityEpoch": "cee3a20a-c67e-4bca-839a-a7f2a9589310/1",
+          "session": 1,
+          "slot": 0,
+          "generation": 2
+        },
+        "body": 1
+      },
+      "acquiredTicket": 7,
+      "acquiredFrame": 107,
+      "replacementSubmissionObserved": false,
+      "runtimeFault": "Native resource preparer closed",
+      "cpu": {
+        "firstFailure": {
+          "path": ".cache/a6-pending-wall-ruin/home-endpoint-go-loss-red.tap",
+          "sha256": "2e9bfdaa061fc56de957d477fb46d09830cfd190c1c62a52bcc7a0f0d363fd11"
+        },
+        "testLoader": {
+          "path": ".cache/a6-pending-wall-ruin/home-endpoint-go-loss-test-loader.mjs",
+          "sha256": "6ba6e25762c7de339d84e921aa0500a3e7e94d39ef60e3145026541a54ad06f4"
+        },
+        "protectionOnly": {
+          "path": ".cache/a6-pending-wall-ruin/home-endpoint-go-loss-preparation-cut.tap",
+          "sha256": "fca48451373f48b21863d5a49c13cca92e7da59d8dbf1b602f9902fd7ebed608"
+        },
+        "preparationLoader": {
+          "path": ".cache/a6-pending-wall-ruin/home-endpoint-go-loss-preparation-loader.mjs",
+          "sha256": "bc812cc423276340ea811f38bf4a1db44ab50b28eb32be85c12287bfd9c733cc"
+        },
+        "cohortOnlyAfterProtection": {
+          "path": ".cache/a6-pending-wall-ruin/home-endpoint-go-loss-cohort-cut.tap",
+          "sha256": "d3fae33ab1635096a3acdd7e5bb444f02ebb46d8685cb12a4524929c1477d69d"
+        },
+        "cohortLoader": {
+          "path": ".cache/a6-pending-wall-ruin/home-endpoint-go-loss-cohort-loader.mjs",
+          "sha256": "ec5e08261b1ce66b068c2bc49858ed380db9d6fd298eaf00a64f6a7332dfee7c"
+        },
+        "authorityAccepted": {
+          "path": ".cache/a6-pending-wall-ruin/home-endpoint-go-loss-world-cut.tap",
+          "sha256": "e9ce67f149e0b90b4d24b684e996c81a0c42e6d1b499e7655ef09a681e199f38"
+        },
+        "worldLoader": {
+          "path": ".cache/a6-pending-wall-ruin/home-endpoint-go-loss-world-loader.mjs",
+          "sha256": "b6a848e57efa5410379cf573b48a14a40c60132a71931984d2a75947929775d6"
+        },
+        "scope": "Las sustituciones privadas aíslan el fallo de Home19 al cerrar el puerto y las dos comprobaciones del Home18 ya llegado en el grupo de recuperación. El positivo acredita que la autoridad vuelve a emitir la ruta retenida. Aún falta validar que los consumidores reconstruyan y dibujen la pose terminal."
+      }
+    }
+  }
 }
