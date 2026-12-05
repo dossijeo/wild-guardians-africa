@@ -1,14 +1,5 @@
 // An animal's prepared approach uses the existing route slot, reservation and mutation ticket.
 // Preparation cannot move the body or publish an execution assignment.
-static bool animalRouteDestinationCurrent(const IntentState& s,const ActiveIntent& intent,const NativeAnimalRouteRequest& q){
- if(intent.retreat)return !intent.lease&&!intent.target&&!q.target&&!q.center&&intent.approachKnown&&
-   intent.approachX==float(q.targetX)&&intent.approachZ==float(q.targetZ);
- const auto target=s.targets.find(q.target),center=s.targets.find(q.center);
- return intent.lease&&target!=s.targets.end()&&target->second.active&&
-   (q.attackCenter?(q.target==q.center&&intactAttackCenter(target->second)):target->second.kind<3)&&
-   target->second.x==q.targetX&&target->second.z==q.targetZ&&center!=s.targets.end()&&center->second.active&&
-   center->second.x==q.centerX&&center->second.z==q.centerZ;
-}
 static bool committedWaveStrikeLostCenter(const IntentState& s,const ActiveIntent& intent,const NativeAnimalRouteRequest& q){
  if(!q.attackCenter||q.target!=q.center||q.target!=intent.target||q.actor!=intent.actor||
     intent.lease||!intent.tacticalPending||intent.state!=PlanningState::ActionActive||
@@ -94,6 +85,7 @@ static int requestAnimalRoute(double actor,double bodyId,double centerId,double 
 EMSCRIPTEN_KEEPALIVE int nav_animal_route_request(double actor,double bodyId,double centerId,double entering,double heading,double phase){
  return requestAnimalRoute(actor,bodyId,centerId,entering,heading,phase,false);
 }
+
 // A save can read only the pending corridor for that actor and purpose.
 static const RouteSlot* pendingAnimalCorridor(double actor,double session,double requestSequence,bool retreat,bool center){
  const auto& s=state();

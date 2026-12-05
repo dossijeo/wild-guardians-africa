@@ -551,7 +551,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         const ref=proof.reference;
         return ref.kind===27||ref.kind===26&&ref.purpose!=='retreat'&&record.revokedState===5||
           ref.purpose==='retreat'&&record.safeUntil>=ref.endTime||
-          !!(record.nativeEncounterExhaustion||record.nativeShieldCropStop||record.waveCollapseStop);
+          !!(record.nativeEncounterExhaustion||record.nativeShieldCropStop||record.waveCollapseStop||record.cropReservationStop);
       },
       hasPendingCropSuccessor(at,requestSequence){
         if(!this.isRevoked())return false;
@@ -596,7 +596,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         if(!next||next.actorId===r.actorId||next.bodyId===r.bodyId||
            cropCohortBodies.get(r.actorId)!==r.bodyId||cropCohortBodies.get(next.actorId)!==next.bodyId||!this.isRevoked())return null;
         const retired=actor.revoked,source=retired.cropBinding.reference;
-        const stopped=retired.waveCollapseStop??retired.waveCropLossStop;
+        const stopped=retired.waveCollapseStop??retired.waveCropLossStop??retired.cropReservationStop;
         const ended=(source.kind===27||source.purpose==='retreat'&&retired.revokedState===5&&actor.closed)&&retired.safeUntil>=source.endTime;
         // The stop keeps a body at its cut, but the buffer for its old route
         // can leave the active packet once a peer's prepared packet omits it.
@@ -621,6 +621,12 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       },
       canQuiesceFor(next){
         const record=actor?.revoked,last=record?.cropBinding,successor=actors.get(r.actorId);
+        const reservationStop=record?.cropReservationStop;
+        if(reservationStop&&this.isRevoked())return next?.kind===26&&!next.purpose&&
+          successor?.state===6&&!successor.current&&successor.cropRequest===reservationStop.request&&
+          record.revokedSequence===next.requestSequence&&next.sourceControlSequence<=clock.intentSequence&&
+          reservationStop.at<=next.worldBoundary.effectiveTime&&next.worldBoundary.effectiveTime<=clock.committedThrough&&
+          sameCropSource(next,successor);
         const stopped=record?.waveCollapseStop??record?.waveCropLossStop;
         if(stopped&&this.isRevoked())return stopped.bodyId===r.bodyId&&stopped.at===record.safeUntil&&
           next?.kind===26&&(!record.waveCollapseStop||next.purpose==='retreat')&&next.actorId===r.actorId&&next.bodyId===r.bodyId&&
@@ -787,6 +793,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     const centerBirth=successor?.purpose==='center'&&!event.pendingAnimalCrop.previousStrike;
     const cropBirth=successor&&!successor.purpose&&!successor.restore&&
       !event.pendingAnimalCrop.previousStrike&&!event.pendingAnimalCrop.previousShieldCrop;
+    const cropReservationStop=cropBirth&&event.type==='RouteInvalidated';
     let startingWaveBirth=null;
     if(event.cropWaveBirth!==undefined){
       const source=event.cropWaveBirth,last=event.sequence+Math.max((source?.requests?.length??0)-1,0);
@@ -828,6 +835,18 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
          [event.nativeAnimalCrop,event.taskRequest,event.actionRequest,event.homeRequest,event.initialIdleRequest,event.idleStrollRequest,
           event.farmArrivalRequest,event.idleCycle,event.idleCycleNext,event.nativeFarmArrival,event.nativeIdleStroll].some(Boolean))
         throw Error('Live crop wave request differs from the born cohort');
+    }else if(cropReservationStop){
+      const prior=current?.cropBinding?.reference,terminal=current?.issuedCrop?.terminal;
+      if(!prior||!terminal||prior.kind!==26||prior.purpose||prior.shieldPolygon||event.state!==6||!revoked||handle||event.taskId||
+         event.nativeAnimalCrop||event.waveCropLoss||event.waveRetreatCut||event.waveApproachCut||shieldStop||birth!==undefined||
+         cohortBody!==prior.bodyId||successor.bodyId!==prior.bodyId||successor.actorId!==event.actorId||
+         event.targetId!==prior.targetId||successor.targetId!==prior.targetId||successor.radius!==prior.radius||
+         successor.centerId!==prior.centerId||successor.centerX!==prior.centerX||successor.centerZ!==prior.centerZ||
+         successor.targetX!==prior.targetX||successor.targetZ!==prior.targetZ||successor.authorityEpoch!==authorityEpoch||
+         successor.nativeSession!==clock?.nativeSession||successor.requestSequence!==event.sequence||
+         event.effectiveTime<current.startTime||event.effectiveTime>=prior.endTime||
+         successor.phase<prior.phase||successor.phase>terminal.phase)
+        throw Error('Crop reservation stop differs from its acquired approach');
     }else if(waitingBody){
       const retreat=successor?.purpose==='retreat'&&!event.pendingAnimalCrop.previousStrike&&!event.pendingAnimalCrop.previousShieldCrop;
       if(!(cropBirth||centerBirth||retreat)||(waitingBody.collapse||waitingBody.retreatOnly)&&!retreat||birth!==undefined||guardianRetreat||actors.has(event.actorId)||current||handle||revoked||event.taskId||
@@ -1180,6 +1199,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       if(movingHomeFlight)current.replacedCivilHome=oldHome;
       if(collapsedApproach)current.waveCollapseStop=Object.freeze(collapsedApproach);
       if(cropLossWait)current.waveCropLossStop=Object.freeze(cropLossWait);
+      if(cropReservationStop)current.cropReservationStop=Object.freeze({at:event.effectiveTime,bodyId:successor.bodyId,request:successor});
       if(exhaustion)current.nativeEncounterExhaustion=Object.freeze({...exhaustion,first:Object.freeze({...exhaustion.first})});
       if(shieldStop){current.nativeShieldCropStop=shieldStop;current.nativeShieldCropPolygon=event.nativeShieldCropPolygon;}
       current.revokedSequence=event.sequence;current.revokedAt=event.effectiveTime;current.revokedState=Number.isInteger(event.state)?event.state:null;

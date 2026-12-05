@@ -10,7 +10,7 @@ import {gunzipSync} from 'node:zlib';
 import {deserialize,serialize} from '../src/persistence/snapshots.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {nativeCropWaveCheckpoint,savedNativeWaveWait,validateNativeCropWaveCheckpoint} from '../src/simulation/native-crop-wave-checkpoint.js';
-import {nativeAnimalCropPublicationMatches,nativeShelteredSavannaCropWave,nativeWaveApproachRetirement,nativeWaveCropLossRetirement,planNight,savedRaidStrike} from '../src/simulation/raids.js';
+import {nativeAnimalCropPublicationMatches,nativeShelteredSavannaCropWave,nativeWaveApproachRetirement,nativeWaveCropLossRetirement,nativeWaveCropReservationRetirement,planNight,savedRaidStrike} from '../src/simulation/raids.js';
 import {ANIMAL_ACTIONS} from '../src/simulation/animal-actions-data.js';
 import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
@@ -98,6 +98,20 @@ test('the crop roster retires a captured approach only after the confirmed loss 
   assert.equal(nativeWaveCropLossRetirement({...state,events:[{...loss,targetId:'plant-35'}]},actor,reference),null);
   assert.equal(nativeWaveCropLossRetirement({...state,elapsed:63.80},actor,reference),null);
   assert.equal(nativeWaveCropLossRetirement(state,actor,{...reference,worldBoundary:{effectiveTime:63.83}}),null);
+});
+
+test('a reservation stop retires only the revoked crop approach while the crop stays leased',()=>{
+  const worldBoundary={authorityEpoch:'wave',nativeSession:1,effectiveTime:63};
+  const reference={kind:26,actorId:67,bodyId:4,targetId:33,radius:1.1,slot:3,generation:5,worldBoundary,endTime:70};
+  const animal={id:'animal-67',species:'warthog',status:'walking',targetId:'plant-33',reservation:'crop:plant-33'};
+  const cut={type:'AnimalCropRouteStopped',targetId:animal.id,species:animal.species,simulationTime:64,
+    cropReservationStop:{bodyId:4,targetId:33,radius:1.1,handle:{authorityEpoch:'wave',session:1,slot:3,generation:5}}};
+  const state={elapsed:65,events:[cut],plants:[{id:animal.targetId,alive:true}],raid:{reservations:{[animal.reservation]:animal.id}}};
+  assert.equal(nativeWaveCropReservationRetirement(state,animal,reference),cut);
+  for(const changed of [{generation:6},{slot:4},{bodyId:5},{targetId:35},{endTime:64},{purpose:'retreat'},
+    {worldBoundary:{...worldBoundary,nativeSession:2}},{worldBoundary:{...worldBoundary,authorityEpoch:'other'}}])
+    assert.equal(nativeWaveCropReservationRetirement(state,animal,{...reference,...changed}),null);
+  assert.equal(nativeWaveCropReservationRetirement({...state,elapsed:63.9},animal,reference),null);
 });
 
 test('an ordinary live crop wave keeps its born bodies stationary through corridor residency and first READY',async()=>{

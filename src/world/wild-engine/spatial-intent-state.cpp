@@ -1417,6 +1417,62 @@ void releaseIntent(IntentState& s,uint64_t actor,PlanningState next,bool notify=
   intent.task=0;intent.target=0;if(notify)s.invalidations++;
 }
 bool executionBindingCoherent(const IntentState&,uint64_t,uint32_t);
+static bool intactAttackCenter(const Target& target){
+ return target.active&&target.kind==4&&target.damageKnown&&target.status==0;
+}
+static bool animalRouteDestinationCurrent(const IntentState& s,const ActiveIntent& intent,const NativeAnimalRouteRequest& q){
+ if(intent.retreat)return !intent.lease&&!intent.target&&!q.target&&!q.center&&intent.approachKnown&&
+   intent.approachX==float(q.targetX)&&intent.approachZ==float(q.targetZ);
+ const auto target=s.targets.find(q.target),center=s.targets.find(q.center);
+ return intent.lease&&target!=s.targets.end()&&target->second.active&&
+   (q.attackCenter?(q.target==q.center&&intactAttackCenter(target->second)):target->second.kind<3)&&
+   target->second.x==q.targetX&&target->second.z==q.targetZ&&center!=s.targets.end()&&center->second.active&&
+   center->second.x==q.centerX&&center->second.z==q.centerZ;
+}
+
+// The stopped disc stays in the body registry. Reuse the leased endpoint and
+// remaining waypoints as input to the normal Route26 sweep and reservation.
+static bool requestStoppedWaveCrop(IntentState& s,ActiveIntent& intent){
+ if(!s.causalClock||!intent.animal||intent.retreat||!intent.lease||!intent.requiresResources||!intent.approachKnown||
+    intent.state!=PlanningState::RouteActive||intent.slot>=s.routeSlots.size())return false;
+ const auto& route=s.routeSlots[intent.slot];
+ const auto& binding=route.animalRouteBinding;
+ const auto& pose=route.executionPose;
+ SpatialBodyView body;
+ if(!binding||!binding->source||binding->flightHome||!route.hasExecution||pose[6]||
+    binding->assignmentSequence!=intent.assignmentSequence||binding->source->body!=route.reservationBody||
+    binding->source->actor!=intent.actor||binding->source->target!=intent.target||
+    binding->source->attackCenter||binding->source->shieldPolygon||
+    !liveAnimalWaveBody(s,intent.actor,route.reservationBody)||
+    !executionBindingCoherent(s,route.reservationBody,intent.slot)||
+    !spatialReadBody(route.reservationBody,body)||body.kind!=1||body.flags!=1||
+    body.x!=pose[0]||body.z!=pose[1]||body.r!=binding->source->radius||
+    !animalRouteDestinationCurrent(s,intent,*binding->source))return false;
+ const size_t cursor=size_t(pose[5])*2;
+ if(cursor>=route.points.size())return false;
+ std::vector<float> remaining(route.points.begin()+cursor,route.points.end());
+ const auto slot=intent.slot;
+ auto request=std::make_shared<NativeAnimalRouteRequest>(*binding->source);
+ request->at=s.effectiveTime;
+ request->x=pose[0];request->z=pose[1];request->heading=pose[4];request->phase=pose[3];
+ request->entering=pose[15]==1;
+ releaseRoute(s,intent);
+ auto& replacement=s.routeSlots[slot];
+ const auto generation=replacement.generation?replacement.generation:1;
+ replacement=RouteSlot{};
+ replacement.points=std::move(remaining);
+ replacement.actor=intent.actor;
+ replacement.originX=request->x;replacement.originZ=request->z;
+ replacement.active=replacement.pendingResources=true;
+ replacement.generation=generation;
+ intent.slot=slot;intent.generation=generation;
+ intent.routeStartX=float(request->x);intent.routeStartZ=float(request->z);intent.routeCursor=0;
+ intent.state=PlanningState::AwaitingResources;
+ intent.animalRouteRequest=request;
+ request->sequence=emitIntentChange(s,intent);
+ s.entityRevision++;
+ return true;
+}
 #include "spatial-route-reservations.h"
 static const RouteSlot* currentTaskResourceRoute(const IntentState& s,const ActiveIntent& intent){
   if(intent.animal||intent.home||!intent.requiresResources||intent.state!=PlanningState::AwaitingResources||
@@ -1435,9 +1491,6 @@ double gateOpening(const NativeGate&,double);
 bool gateStationaryEgressClear(const IntentState&,const NativeGate&,double,double,const std::vector<float>&,const SpatialBodyView&);
 #include "spatial-task-consequence-source.h"
 #include "spatial-idle-cycle.h"
-static bool intactAttackCenter(const Target& target){
- return target.active&&target.kind==4&&target.damageKnown&&target.status==0;
-}
 static const NativeGate* settledCenterEncounterGate(const IntentState&,const RouteSlot&,uint32_t);
 static bool centerEncounterAfterGate(const IntentState&,const RouteSlot&,uint32_t,double,double,double,double,double);
 #include "spatial-route-execution.h"

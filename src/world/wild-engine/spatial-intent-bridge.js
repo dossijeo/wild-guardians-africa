@@ -66,7 +66,7 @@ import {nativeEntityNumericId as numericId} from '../native-entity-id.js';
 import {copyNativeGatePresentation,sameNativeGatePresentations,sampleNativeGateOpening} from '../native-gate-presentation.js';
 import {centerGeometry,centerServicePoint,centerDeliveryPoint} from '../centers.js';
 import {contractExpired,PROFILES} from '../../simulation/workforce.js';
-import {observeGameEvents,idleFarmAnchor,repairCost,prepareHarvestConsequence,harvestConsequenceCurrent,projectNativeHarvestConsequence,prepareNativeCratePickup,projectNativeCratePickup,prepareNativeStationaryTaskConsequence,projectNativeStationaryTaskConsequence,prepareCrateDeliveryConsequence,crateDeliveryConsequenceCurrent,projectNativeCrateDeliveryConsequence,projectNativeHomeRouteExecution,projectNativeFarmArrivalRouteExecution} from '../../simulation/game.js';
+import {emit,observeGameEvents,idleFarmAnchor,repairCost,prepareHarvestConsequence,harvestConsequenceCurrent,projectNativeHarvestConsequence,prepareNativeCratePickup,projectNativeCratePickup,prepareNativeStationaryTaskConsequence,projectNativeStationaryTaskConsequence,prepareCrateDeliveryConsequence,crateDeliveryConsequenceCurrent,projectNativeCrateDeliveryConsequence,projectNativeHomeRouteExecution,projectNativeFarmArrivalRouteExecution} from '../../simulation/game.js';
 import {nativeIdleStrollLiveState,nativeIdleStrollSavedState,nativeIdleStrollShiftEnded,nativeIdleStrollRestoreState as restoredStrollGameState} from '../native-idle-stroll-state.js';
 import {BALANCE} from '../../simulation/balance.js';
 import {activeCrops} from '../../simulation/active-crops.js';
@@ -744,8 +744,10 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         throw Error('Invalid native intent transition order or protocol');
       const pendingTaskCancellation=data[at+1]===7&&data[at+13]===4?readNativePendingTaskCancellation(wasm,epoch(),data[at],data[at+8]):null;
       const crop=readIssuedAnimalCrop(data,at);
-      const pendingCrop=data[at+1]===6&&data[at+13]===4&&owningState?.raid?.animals.some(animal=>numericId(animal.id)===data[at])?
+      const reservationStop=data[at+1]===6&&data[at+13]===2&&!!data[at+12];
+      const pendingCrop=data[at+1]===6&&(data[at+13]===4||reservationStop)&&owningState?.raid?.animals.some(animal=>numericId(animal.id)===data[at])?
         pendingAnimalCropReference(nativeAnimalCropState('animal-'+data[at])):null;
+      const waveCropReplan=reservationStop&&pendingCrop?.requestSequence===data[at+8]&&!pendingCrop.purpose;
       const birth=pendingCrop&&raidFlight?.requestSequence===pendingCrop.requestSequence?raidFlight.birth:null;
       const home=homeRequestReferences.get(data[at]);
       const homeFlight=home?.version===2&&home.requestSequence===data[at+8];
@@ -803,7 +805,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       return {...(waveApproachCut?{waveApproachCut}:{}),...(waveRetreatCut?{waveRetreatCut}:{}),
         ...(waveCropLoss?{waveCropLoss,waveCropLossEventId:cropLoss.lossEventId}:{}),...(exhausted?{nativeEncounterExhaustion:exhausted}:{}),
         ...(guardianRetreat?{pendingAnimalCrop:pendingCrop,previousGuardianInterrupt:guardianRetreatRequest.source.revocation}:{}),
-        ...(waveBirth||waveWaitSuccessor?{pendingAnimalCrop:pendingCrop,...(firstBirth?{cropWaveBirth:liveAnimalWave.cohort}:{})}:{}),
+        ...(waveBirth||waveWaitSuccessor||waveCropReplan?{pendingAnimalCrop:pendingCrop,...(firstBirth?{cropWaveBirth:liveAnimalWave.cohort}:{})}:{}),
         ...(stationaryBirth?{cropWaveBirth:liveAnimalWave.cohort}:{}),
         ...(encounterRetreat?{pendingAnimalCrop:pendingCrop,previousWorkerEncounter:q.hit}:{}),...(strollFlightSequence?{strollFlightSequence}:{}),...(initialIdleFlightSequence?{initialIdleFlightSequence}:{}),...(repairFlightSequence?{repairFlightSequence}:{}),...(shieldCropStop?{nativeShieldCropStop:shieldCropStop,nativeShieldCropPolygon:shieldCropStop.polygonId}:{}),...((pendingCrop?.previousStrike||pendingCrop?.previousShieldCrop||pendingCrop?.purpose==='center'||birth||shelteredCropBirth)&&pendingCrop.requestSequence===data[at+8]?
         {pendingAnimalCrop:pendingCrop,...(birth?{raidFlightBirth:birth}:{})}:{}),...(crop?{nativeAnimalCrop:crop}:{}),actorId:data[at],state:data[at+1],taskId:data[at+2]||null,
@@ -7635,6 +7637,20 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,carr
         continue;
       }
       const animal=animals.get(change.actorId);
+      if(animal&&change.type==='RouteInvalidated'&&change.state===6&&change.pendingAnimalCrop){
+        const request=change.pendingAnimalCrop;
+        if(numericId(animal.targetId)!==request.targetId||animal.radius!==request.radius||
+           (animal.motionPhase??0)>request.phase||!['entering','walking'].includes(animal.status)||
+           state.raid.reservations[animal.reservation]!==animal.id)
+          throw Error('Native wave crop replan lost its stopped pose or reservation');
+        // The attacking peer can stop this body before its turn in updateRaid.
+        animal.x=request.x;animal.z=request.z;animal.heading=request.yaw;animal.motionPhase=request.phase;
+        animal.path=null;pendingAttackRoutes.delete(change.actorId);
+        const {bodyId,targetId,radius,x,z,yaw,phase}=request;
+        emit(state,'AnimalCropRouteStopped',{targetId:animal.id,species:animal.species,
+          cropReservationStop:{bodyId,targetId,radius,x,z,yaw,phase,handle:change.revokedRouteHandle}});
+        continue;
+      }
       if(animal?.status==='retreating'&&retreatRoutes.has(change.actorId)){
         if(change.state===0){
           const replacement=bridge.planRetreatRoute(animal);

@@ -1296,7 +1296,48 @@
         "traceSha256": "dbff30ce15cbabe7eb268f2edf63c8330d4c4b1d5b84ab92f151d43dd5a35424"
       }
     },
-    "next": "Retener un dueño nativo para el cuerpo parado tras la revocación. Revalidar la misma reserva si sigue vigente y preparar otro Route26 desde la pose ejecutada. La muerte del blanco conserva su protocolo de espera existente. El arnés que reproduce el fallo y la pasada de NVIDIA quedan como controles separados.",
+    "reservationReplan": {
+      "scope": "Game, autoridad, WASM standalone, Preparer y Host de Draw con cola determinista. Misma partida del fallo y mismo orden de revocación. Las generaciones antiguas se descartan con el control directo. La pérdida del blanco de 103 conserva su espera de cultivo destruido.",
+      "at": 111.35,
+      "readmissions": [
+        {"actor": 102, "body": 8, "target": "plant-79", "request": 110, "slot": 7, "oldGeneration": 3, "newGeneration": 6, "goAt": 126.4, "draw": 86, "assignmentSequence": 151},
+        {"actor": 101, "body": 7, "target": "plant-77", "request": 111, "slot": 6, "oldGeneration": 3, "newGeneration": 6, "goAt": 169.9, "draw": 102, "assignmentSequence": 180}
+      ],
+      "samePoseAndPhaseAtReadmission": true,
+      "nativeAcquisitions": 93,
+      "hits": 39,
+      "departures": 11,
+      "raidEndedAt": 297.44,
+      "centerHp": 600,
+      "receipt": ".cache/native-multi-animal/crop-control-cohort/day44-reservation-stop-strict-cpu.json",
+      "receiptSha256": "ed6793b0946bf7bcb3d9f768033cc9695cc5d13af2b8a35c9091abeff5c5929e",
+      "standaloneSha256": "60ad3a159911f7bef37097d0965649699728beacead5367719295c3202aa00c0",
+      "threadedSha256": "2062296dc83a45669602f355856933fc2cf3b3e5e5e511f73914548d1448d60d",
+      "checkpoint": {
+        "savedAt": 111.4,
+        "scope": "Checkpoint público durante las dos solicitudes pendientes. Al recrear la autoridad, el baseline conserva ambos blancos, cuerpos y poses. El Host presenta cuadro 1 en una época nueva al mismo reloj.",
+        "restoredActors": [101, 102],
+        "firstDraw": 1,
+        "receipt": ".cache/native-multi-animal/crop-control-cohort/day44-reservation-stop-restore.json"
+      },
+      "nvidia": {
+        "scope": "Mismo guardado desde Continuar, WebGPU Worker y Draw. El orden de admisión de esta ejecución no activó la revocación por reserva.",
+        "nativeSubmissions": 90,
+        "observedReservationStops": 0,
+        "hits": 39,
+        "misses": 0,
+        "retreatsDrawn": 11,
+        "raidEndedAt": 409.62,
+        "centerHp": 600,
+        "absenceDraw": 599,
+        "drainConfirmations": 2,
+        "receipt": ".cache/native-multi-animal/crop-control-cohort/day44-reservation-stop-nvidia.json",
+        "receiptSha256": "339ec7bc364ddebee569085323628958c26d6fe9d4554d1e766ba2ee918c66a3"
+      },
+      "regression": {"passed": 12, "failed": 0, "receipt": ".cache/native-multi-animal/crop-control-cohort/reservation-stop-regression.tap"},
+      "installedBinaries": {"passed": 23, "failed": 0, "receipt": ".cache/native-multi-animal/crop-control-cohort/reservation-stop-published-bins.tap"},
+      "webGpuBuild": ".cache/native-multi-animal/crop-control-cohort/reservation-stop-product-build.log"
+    },
     "sourceReference": "https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/DetourCrowd/Source/DetourCrowd.cpp#L547-L565",
     "referencePattern": "DetourCrowd marca el replanteo sobre el agente y el destino que ya poseía. Wild Engine debe además acreditar el antiguo handle, el disco físico y el reloj de Draw antes de admitir otra marcha."
   }

@@ -1,6 +1,6 @@
 # Objetivo activo: completar la migración integrada Wild Guardians
 
-La oleada de cultivos de Sabana 712, día 44, llegó al amanecer desde «Continuar» en NVIDIA. Draw presentó las once retiradas nativas a edad cero con sus cuerpos originales y drenó tras la salida del último animal. Con otro orden de preparación en CPU, dos rutas revocadas entregan a Game recorridos del sistema anterior y el siguiente paso nativo se detiene. A6-03 sigue abierto por ese relevo. [Recibo](performance/native-mixed-crop-wave-terrain-20261130.json).
+En Sabana 712, día 44, dos animales que pierden su corredor tras la destrucción de otro cultivo conservan cuerpo, pose, fase y reserva. El Host determinista presentó ambos Route26 nuevos y la oleada completó once salidas. En NVIDIA, la misma partida desde «Continuar» completó once retiradas y drenó bajo otro orden de admisión, sin activar ese relevo. Queda provocar el corte en hardware y probar el reemplazo de Draw con la solicitud retenida. [Recibo](performance/native-mixed-crop-wave-terrain-20261130.json).
 
 El Draw recuperado tras la ruina de Zarzas al amanecer continúa el turno nuevo. NVIDIA confirmó la contratación del día 16, Task14 y Action15 a edad cero sobre el mismo cuerpo y un solo riego. La partida guardó y drenó sin recarga intermedia. [Recibo](performance/native-wall-and-shield-expiry-20261205.json).
 

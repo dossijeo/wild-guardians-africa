@@ -1400,6 +1400,18 @@ export function nativeWaveCropLossRetirement(state,animal,reference){
  return state.events.findLast(event=>(event.type==='CropDestroyed'||event.type==='CropPicked')&&event.targetId===targetId&&
    event.simulationTime>=reference.worldBoundary.effectiveTime&&event.simulationTime<=state.elapsed)??null;
 }
+export function nativeWaveCropReservationRetirement(state,animal,reference){
+ if(reference?.kind!==26||reference.purpose||reference.shieldPolygon||animal.id!=='animal-'+reference.actorId)return null;
+ const boundary=reference.worldBoundary;
+ return state.events.findLast(event=>{
+   const stop=event.cropReservationStop;
+   return event.type==='AnimalCropRouteStopped'&&event.targetId===animal.id&&event.species===animal.species&&
+     event.simulationTime>=boundary.effectiveTime&&event.simulationTime<reference.endTime&&event.simulationTime<=state.elapsed&&
+     stop?.bodyId===reference.bodyId&&stop.targetId===reference.targetId&&stop.radius===reference.radius&&
+     stop.handle?.authorityEpoch===boundary.authorityEpoch&&stop.handle.session===boundary.nativeSession&&
+     stop.handle.slot===reference.slot&&stop.handle.generation===reference.generation;
+ })??null;
+}
 export function nativeAnimalCropPublicationMatches(state,{reference,attackId,assignmentSequence}){
  const animal=state.raid?.animals.find(candidate=>candidate.id==='animal-'+reference.actorId);
  const shelteredPurpose=reference.purpose==='center'||reference.purpose==='retreat';
@@ -1418,6 +1430,7 @@ export function nativeAnimalCropPublicationMatches(state,{reference,attackId,ass
  if(reference.purpose==='retreat')return animal.status==='retreating'&&!animal.targetId&&nativeRetreatBudgetAllowed(state,animal)&&
   (animal.exit??animal.spawn)?.x===reference.targetX&&(animal.exit??animal.spawn)?.z===reference.targetZ&&
   !nativeWaveRetreatStop(state,animal,reference,assignmentSequence);
+ if(nativeWaveCropReservationRetirement(state,animal,reference))return false;
  const targetId=(reference.purpose==='center'?'structure-':'plant-')+reference.targetId;
  if(reference.purpose!=='center'&&!state.plants?.some(plant=>plant.id===targetId&&plant.alive)){
    if(!wave||reference.kind!==27||reference.shieldPolygon||!operational(state.structures[0])||state.elapsed>=reference.endTime)return false;
