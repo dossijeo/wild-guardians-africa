@@ -1461,6 +1461,14 @@ usa [Detour TileCache 1.6.0](https://github.com/recastnavigation/recastnavigatio
 en su [bucle de actualización](https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/DetourTileCache/Source/DetourTileCache.cpp#L502-L554).
 [Recibo y alcance](performance/native-wall-and-shield-expiry-20261205.json).
 
+Tras perder Draw después del GO de la Zarza, la misma partida en NVIDIA
+salta la cinemática y contrata a una trabajadora en el día 16. El
+sustituto presenta Task14 y Action15 a edad cero sobre su mismo cuerpo.
+Game registra un cobro de 30 monedas y un solo riego. El guardado y
+drenaje pasan. El Host determinista verifica también el turno nuevo
+tras perder READY.
+[Recibo y alcance](performance/native-wall-and-shield-expiry-20261205.json).
+
 [Recibo de Task14 pendiente](performance/native-solid-wall-ruin-pending-task14-20261204.json).
 [Recibo de Task14 y contraste de arranque](performance/native-solid-wall-ruin-task14-20261204.json).
 [Con READY retenido](performance/native-solid-wall-ruin-ready-loss-20261204.json) ·

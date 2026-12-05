@@ -333,6 +333,20 @@
     },
     "webgpuBuild": ".cache/a6-pending-wall-ruin/standalone-dawn-vite.log"
   },
+  "nextShiftAfterDawn": {
+    "base": "001db27d3",
+    "fixture": "Desierto 983 desde Continuar, con el guardado WASM de la Zarza aislada y pérdida del primer Draw después del GO a t53,925. El sustituto presentó el ticket 1 en su cuadro 1.",
+    "hire": {"day": 16, "time": 53.925, "count": 1, "cost": 30, "balance": 133},
+    "actor": "worker-1000000",
+    "bodyId": 1,
+    "task": {"id": 1000001, "profile": "Task14", "draw": 353, "ticket": 3, "elapsed": 86.175, "age": 0},
+    "action": {"profile": "Action15", "draw": 393, "ticket": 5, "elapsed": 98.575, "age": 0},
+    "water": {"target": "plant-900098", "elapsed": 103.425, "count": 1},
+    "drain": {"draw": 415, "ticket": 7},
+    "hardware": ".cache/a6-pending-wall-ruin/dawn-wall-next-shift-go-final-browser.json",
+    "validation": "Edge con NVIDIA y Draw remoto. El arnés usa los botones del juego para saltar la cinemática y contratar. Sale por la función de menú del producto. El trabajo inicial del guardado es Task14 directo, confirmado por el Host determinista también con la pérdida en READY. La primera sonda buscaba Farm23 y terminó tras el plazo de observación con el reloj avanzando. La segunda leyó el actor y el cuerpo de Action15 fuera de su campo request. La pasada registrada coteja la referencia de acción correcta y llega al guardado.",
+    "regression": {"passed": 10, "failed": 0, "selection": "Casos de amanecer del control de autoridad", "receipt": ".cache/a6-pending-wall-ruin/dawn-next-shift-final-regression.tap"}
+  },
   "followup": {
     "case": "Dos derrumbes en subpasos distintos dentro de una misma orden de avance de 0,2 s",
     "failure": "Native wall ruin cannot share another advance owner",

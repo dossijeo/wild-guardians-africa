@@ -23,6 +23,7 @@ import {copyNativeRecoveryGroup} from '../src/world/native-worker-route-recovery
 import {copyNativeBarrierAdditionAttestation} from '../src/world/native-barrier-addition.js';
 import {nativeIdleCycleAttestationCovers} from '../src/world/native-idle-cycle.js';
 import {nativeTaskActionAttestationCovers} from '../src/world/native-task-action-attestation.js';
+import {nativeWorldBoundaryCovers} from '../src/world/native-world-boundary.js';
 async function pump(f,promise){let done=false,value,error;promise.then(v=>{done=true;value=v;},e=>{done=true;error=e;});for(let i=0;i<2000&&!done;i++)await f.present();assert(done,'removal did not settle');if(error)throw error;return value;}
 async function ordinary({solid=false,blessed=false,legacy=false,nativeWorkerLifecycle=false,removeFromPair,onReady,onCommit}={}){
  const source=nativeFarmArrivalRouteFixture({peer:false}),state=structuredClone(source.state),worker=state.workers[0],center=state.structures.find(s=>s.id===worker.centerId),goal=centerServicePoint(center,state,.8);
@@ -671,6 +672,7 @@ const shelteredExpiryCases=[
 ];
 for(const {label,time,wall,secondWall=false,delay,maturity=false,adjacent=false,fast=false,shieldFirst=false,noShield=false,earlierSpell=false,dawn=false} of shelteredExpiryCases)for(const phase of ['READY','GO'])
 test(`terminal Draw loss during cold sheltered ${label} expiry at ${phase}`,{timeout:30000},async()=>{
+ const continueShift=dawn&&wall&&noShield&&fast;
  const shieldDelay=noShield?null:shieldFirst ? .7 : delay;
  const {state}=await wallShieldExpiryState(shieldDelay,wall?delay:null,true);
  state.time=time;
@@ -745,7 +747,9 @@ test(`terminal Draw loss during cold sheltered ${label} expiry at ${phase}`,{tim
   assert(ack.terminal&&ack.callbacksSettled);
   const route=await f.authority.terminalWorkerRoute({lossHoldId:holdId});
   assert.deepEqual(route,{version:2,pendingWorkers:true,members:[]});
-  replacement=await drawFixture({capabilities:{nativeBarrierAdditionVersion:1,nativeBarrierAdditionClockVersion:1}}, {intentControl:{port:ports.port2,session:'production-control',recoveryHold:holdId}});
+  replacement=await drawFixture({capabilities:{nativeBarrierAdditionVersion:1,nativeBarrierAdditionClockVersion:1,
+    ...(continueShift?{nativeTaskStartVersion:1,nativeTaskActionVersion:1,nativeTaskActionClockVersion:1,
+      nativeInitialIdleBodyVersion:1,nativeIdleCycleVersion:1}:{})}}, {intentControl:{port:ports.port2,session:'production-control',recoveryHold:holdId}});
   const attachedRoute=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',holdId,hold,route)
     .catch(error=>{throw new Error(replacement.host.inspect().errors.join(' / ')||error.message,{cause:error});});
   const proof=attachedRoute.recoveredWorkerRoute,at=result.elapsed;
@@ -825,6 +829,36 @@ test(`terminal Draw loss during cold sheltered ${label} expiry at ${phase}`,{tim
   }else assert.equal(snapshot.workers[0].status,'home');
   assert.equal(checkpoint.nativeAuthorityCheckpoint.shieldOwners.length,0);
   assert(!checkpoint.nativeAuthorityCheckpoint.wallOwners.some(row=>expectedWalls.includes(row.entityId)));
+  if(continueShift){
+   const hire=await f.command({kind:'hire',id:'next-day-after-wall-recovery',selection:{olderFemale:1}});
+   assert.equal(hire.rejection,undefined);
+   assert.deepEqual(hire.events.filter(event=>event.type==='HiringConfirmed')
+     .map(event=>[event.count,event.cost,event.simulationTime]),[[1,30,cut.end]]);
+   const [worker]=JSON.parse(hire.snapshot).workers;
+   assert.equal(worker.contractDay,snapshot.day);
+   assert(!state.workers.some(row=>row.id===worker.id));
+   const watered=[];
+   let route,action;
+   for(let i=0;i<260&&!watered.length;i++){
+    const progress=await pump(f,Promise.resolve(f.command({kind:'advance',seconds:.2,nightFastForward:false})));
+    assert(!progress.events.some(event=>['StructureRuined','Dawn','HiringConfirmed'].includes(event.type)));
+    watered.push(...progress.events.filter(event=>event.type==='WaterSatisfied'));
+    const frame=replacement.host.inspect().nativeRouteFrame;
+    const startDrawn=frame?.bindings.find(row=>row.nativeStart)?.nativeStart;
+    const actionDrawn=frame?.bindings.find(row=>row.nativeAction)?.nativeAction;
+    if(startDrawn||actionDrawn)assert(nativeWorldBoundaryCovers(frame.worldBoundary,resource.worldBoundary));
+    route??=startDrawn;
+    action??=actionDrawn;
+   }
+   assert.deepEqual(watered.map(event=>[event.workerId,event.targetId]),[[worker.id,crop.id]]);
+   assert(route&&action);
+   assert.equal('worker-'+route.actorId,worker.id);
+   assert.equal(action.request.nativeRoute.actorId,route.actorId);
+   assert.equal(action.request.bodyId,route.bodyId);
+   assert.equal(action.request.taskId,route.taskId);
+   assert.equal('plant-'+action.request.targetId,crop.id);
+   assert.equal(action.request.actionKind,'water');
+  }
   assert.deepEqual(f.faults,[]);
  }finally{
   releaseReady();ports.port1.close();ports.port2.close();await f.close();
