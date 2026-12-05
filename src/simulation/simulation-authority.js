@@ -1848,6 +1848,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const task=worker?.nativeRouteAdmission==='pending-resources'&&
       game.tasks.find(row=>row.id===worker.taskId&&row.workerId===worker.id&&row.targetId!==wall.id);
     const pending=task&&planner.nativePendingStationaryTask(game,worker);
+    const finishedAction=worker?.nativeRouteAdmission==='native-action'&&recoveryExecution({kind:15,actorId:worker.id});
     const acquiredTask=()=>{
       const execution=task&&recoveryExecution({kind:14,actorId:worker.id});
       const ref=execution?.binding?.reference;
@@ -1859,7 +1860,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(worker.nativeRouteAdmission==='native-action'){
         const action=recoveryExecution({kind:15,actorId:worker.id}),ref=action?.binding.reference;
         // The acquired body stays at the final pose until its consequence commits.
-        return ref&&action.executedThrough===at&&!action.completed&&
+        return ref&&action.executedThrough===at&&
           'task-'+ref.request.taskId===worker.taskId&&'structure-'+ref.request.targetId!==wall.id;
       }
       if(worker.nativeRouteAdmission==='pending-resources'&&task?.workerId===worker.id){
@@ -1891,7 +1892,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     return (async()=>{
       let draft,prepared,hold;
       try{
-        owner.receipt=await nativeProduction.quiesce(pending?{cancelTask:{actorId:worker.id,taskId:task.id}}:undefined);
+        // An unacquired consequence can be proposed again against the ruined world.
+        const cancelTask=pending?task.id:finishedAction?.completed?worker.taskId:null;
+        owner.receipt=await nativeProduction.quiesce(cancelTask?{cancelTask:{actorId:worker.id,taskId:cancelTask}}:undefined);
         // A Task already acquiring may finish presentation before the hold.
         // Project its real assignment before reserving the same wall substep.
         if(currentCut()&&worker?.nativeRouteAdmission==='pending-resources'&&acquiredTask()){

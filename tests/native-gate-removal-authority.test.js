@@ -892,18 +892,20 @@ for(const admission of ['Idle','Task14','pending Task14','pending Task14 from fa
  }
 });
 
-for(const atCompletion of [false,true])for(const afterGo of [false,true])test(`automatic Zarzas recovers a harvesting Action15 ${afterGo?'after GO':'with READY held'}${atCompletion?' at action completion':''}`,{timeout:30000},async()=>{
+for(const [collapseRemaining,phase] of [[4.2,'during the action'],[5.95,'at action completion'],[5.96,'after action completion']])for(const afterGo of [false,true])test(`automatic Zarzas recovers a harvesting Action15 ${afterGo?'after GO':'with READY held'} ${phase}`,{timeout:30000},async()=>{
  const game=deserialize(desertSolidWallSave()),wall=game.structures.find(s=>s.id==='structure-749'),crop=ripeWallRuinCrop(game);
  // Use a harvest with a clear delivery route to the same center.
  Object.assign(crop,{x:81,z:10});
  Object.assign(game.workers[0],{x:83.4,z:9.5});
  hitStructure(wall,90,game.elapsed,game);
- wall.collapseRemaining=atCompletion?5.95:4.2;
+ wall.collapseRemaining=collapseRemaining;
  const save=serialize(game),ports=new MessageChannel(),holdId=30;
  let ruin,action,releaseReady,replacement,attached=false;
  const holdReady=new Promise(resolve=>{releaseReady=resolve;});
  const f=await nativeProductionAuthority(deserialize(save),{...savedNativeAuthorityOptions(save),
-  chunkKeys:wallRuinChunkKeys,observeWorldMotion:true,onReady(record){
+  chunkKeys:wallRuinChunkKeys,observeWorldMotion:true,onPrepare(record){
+   if(phase==='after action completion'&&record.kind==='task-consequence')record.retainPriorWorkerClock=true;
+  },onReady(record){
    if(record.resources.nativeBarrierAddition?.collapse&&!ruin){ruin=record;return holdReady;}
   },onCommit(record,receipt){if(record.kind==='task-action')action=receipt.nativeTaskActionBinding;}});
  try{
@@ -919,12 +921,14 @@ for(const atCompletion of [false,true])for(const afterGo of [false,true])test(`a
   }
   assert(ruin&&action);
   const {reference:ref}=action,template=ruin.resources.nativeBarrierAddition,{at,end,previous}=template.collapse;
-  assert(ref.startTime<at&&at<ref.endTime);
-  assert.equal(end>=ref.endTime,atCompletion);
-  if(atCompletion)assert(end-ref.endTime<1e-9);
+  assert(ref.startTime<at);
+  assert.equal(at>=ref.endTime,phase==='after action completion');
+  assert.equal(end>=ref.endTime,phase!=='during the action');
+  if(phase==='at action completion')assert(end-ref.endTime<1e-9);
   assert.equal(ref.request.actionKind,'harvest');
   const retiring=f.host.inspect().nativeRouteFrame;
   assert(nativeTaskActionAttestationCovers(action,retiring.bindings.find(row=>row.nativeAction)?.nativeAction));
+  if(phase==='after action completion')assert(f.records.some(row=>row.kind==='task-consequence'&&row.aborted));
   const dropped=assert.rejects(ruin.packet.presented);
   dropped.catch(()=>{});
   let result;
@@ -946,7 +950,10 @@ for(const atCompletion of [false,true])for(const afterGo of [false,true])test(`a
   result??=await pending;
   assert.equal(ruin.committed,afterGo);
   const boundary=afterGo?result.nativeWorldResources[0].worldBoundary:result.pendingRuinRecoveryCut.worldBoundary;
-  assert.equal(result.elapsed,afterGo?end:at);
+  if(afterGo){
+   assert.equal(boundary.effectiveTime,end);
+   assert(result.elapsed>=end&&result.elapsed-end<.05);
+  }else assert.equal(result.elapsed,at);
   if(!afterGo)assert.deepEqual(boundary,previous);
   const route=await f.authority.terminalWorkerRoute({lossHoldId:holdId});
   assert.deepEqual(route.members??[route],[{kind:15,actorId:900011}]);
@@ -958,7 +965,7 @@ for(const atCompletion of [false,true])for(const afterGo of [false,true])test(`a
   const [{execution}]=source.members??[source];
   assert.deepEqual(execution.binding,action);
   assert.equal(execution.executedThrough,result.elapsed);
-  assert.equal(execution.completed,afterGo&&atCompletion);
+  assert.equal(execution.completed,result.elapsed>=ref.endTime);
   if(afterGo){
    const wallTarget=Number(wall.id.slice('structure-'.length));
    const retarget=reference=>({...reference,request:{...reference.request,targetId:wallTarget}});

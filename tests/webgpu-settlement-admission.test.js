@@ -9,6 +9,31 @@ import {createChunkPublicationCoordinator} from '../src/rendering/webgpu-chunk-p
 import {readFile} from 'node:fs/promises';
 
 const turn=()=>new Promise(resolve=>setImmediate(resolve));
+test('a solid wall can reach zero inside its admitted collapse substep',async()=>{
+ const previousFetch=globalThis.fetch;
+ globalThis.fetch=async url=>{
+  const path=String(url).split('?')[0];
+  if(!path.startsWith('/content/')&&!path.endsWith('.bin'))throw Error('texture intentionally unavailable');
+  return new Response(await readFile('public'+path));
+ };
+ const ground=new THREE.Mesh(new THREE.PlaneGeometry(20,20),new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));
+ ground.rotation.x=-Math.PI/2;ground.updateMatrixWorld(true);
+ const wall={id:'structure-17',kind:'wall',material:'zarzas',gate:false,x:0,z:0,yaw:0,hp:1,maxHp:60,status:'collapsing',collapseRemaining:.06};
+ const scene=new THREE.Scene(),state={culture:'mapungubwe',elapsed:.95,villages:[],structures:[wall]};
+ const pipelineAdmission={async prepare(){},async prepareAndPublish(_root,_options,publish){publish();},deferRelease(_root,release){release();}};
+ const view=createWebGpuSettlements({scene,state,residency:{get:()=>ground},renderer:{backend:{isWebGPUBackend:true}},
+  pipelineAdmission,enableStructurePreviews:true,onTextureError:()=>{}});
+ const source={...wall,collapseRemaining:.01},signal=new AbortController().signal;
+ const template={removal:{entityId:wall.id},collapse:{at:1,end:1.02}};
+ try{
+  await view.preparePreview('wall','zarzas');view.sync();await turn();
+  const parts=view.prepareNativeWallRemoval([source],{signal,template});
+  assert(parts[0].valid());parts[0].cancel();
+  assert.throws(()=>view.prepareNativeWallRemoval([{...source,collapseRemaining:.015}],{signal,template}),/published collapse/);
+  assert.throws(()=>view.prepareNativeWallRemoval([source],{signal,template:{...template,collapse:{at:1,end:1.005}}}),/published collapse/);
+ }finally{view.dispose();ground.geometry.dispose();ground.material.dispose();globalThis.fetch=previousFetch;}
+});
+
 test('the progressive center supplies display color only for a linear-output world and preserves an authored output',async()=>{
  const fetchBefore=globalThis.fetch;
  globalThis.fetch=async url=>({ok:true,json:async()=>String(url).includes('destruction')?{buildings:[{culture:'mapungubwe',url:'/center.glb'}]}:[]});

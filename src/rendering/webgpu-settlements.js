@@ -200,9 +200,11 @@ export function createWebGpuSettlements({scene,state,residency,renderer=null,pip
   const current=state.structures.find(e=>e.id===entity.id);if(!current)throw Error('Native wall removal lost its confirmed entity');
   if(template.collapse){
     const {at,end}=template.collapse,published=state.elapsed,stamp=intactWallPlacement(current);
+    const deadline=published+current.collapseRemaining,remaining=entity.collapseRemaining;
     if(current.status!=='collapsing'||current.gate||intactWallPlacement(entity)!==stamp||published>at||
        !Number.isFinite(current.collapseRemaining)||current.collapseRemaining<=0||
-       Math.abs(published+current.collapseRemaining-end)>1e-8)
+       entity.status!=='collapsing'||!Number.isFinite(remaining)||remaining<=0||
+       deadline<=at||deadline>end+1e-9||Math.abs(deadline-(at+remaining))>1e-8)
       throw Error('Native wall ruin differs from its published collapse');
     const ruined={...current,status:'ruined',hp:0,collapseRemaining:0};delete ruined.blessing;
     const part=entry.wall.prepareNativeRuin(ruined,end);

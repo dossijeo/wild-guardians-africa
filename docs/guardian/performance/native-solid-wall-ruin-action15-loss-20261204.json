@@ -337,7 +337,7 @@
     }
   },
   "remaining": [
-    "Otros tipos de acción, cosechas cuya pose terminal ya estaba confirmada antes del subpaso de ruina y la aceptación integrada de A6."
+    "Otros tipos de acción, la ruina al llegar o cambiar de programa un trabajador en movimiento y la aceptación integrada de A6."
   ],
   "liveLoss": {
     "base": "bdb69466a",
@@ -614,7 +614,161 @@
       "checkpointTicket": 10,
       "nativeWallOwner": false,
       "nativeProxy": false,
-      "retainedRuinPrepared": false
+      "retainedRuinPrepared": false,
+      "correction": {
+        "base": "3b8ded64a",
+        "scope": "La pose final de Action15 sigue siendo la propietaria hasta adquirir la consecuencia. Se cancela la preparación pendiente del mismo Task al reservar la ruina. Surface confirma que el contador publicado y el de la autoridad vencen en el mismo instante dentro del subpaso. El retiro y el primer dibujo conservan la hora final del subpaso.",
+        "trace": {
+          "path": ".cache/a6-pending-wall-ruin/following-authority-trace.log",
+          "sha256": "c9032c46e33f4fef70c58051658d3631e1657b533c4c3af5c2a5e2b0354e5ea5"
+        },
+        "failureOnBrowser": {
+          "path": ".cache/a6-pending-wall-ruin/following-grid-preimage-browser.json",
+          "sha256": "971451cc8ba6cb983dc41222cd1e4248caca109847074f453c6e1c839495dffb"
+        },
+        "binaries": [
+          {
+            "path": "src/world/wild-engine/spatial-savanna.wasm",
+            "sha256": "c1e814dd473b89c9400ea49499bdad8df6d1b31afa7dd1a1385c911b6e0eec15"
+          },
+          {
+            "path": "public/wild-engine/spatial-threaded.wasm",
+            "sha256": "61fc09013d8b6a6c11b7276659dae2b92c5cf2ecc946bf578332cca075bb205a"
+          }
+        ],
+        "tests": {
+          "baseline": {
+            "pass": 0,
+            "fail": 2,
+            "skipped": 39,
+            "log": {
+              "path": ".cache/a6-pending-wall-ruin/following-native-preimage.tap",
+              "sha256": "e57416cd752bf8edb9bb8384aaf00efcaa940bfed4838aa5e9aab317886322cb"
+            }
+          },
+          "confirmedRecovery": {
+            "pass": 6,
+            "fail": 0,
+            "skipped": 35,
+            "log": {
+              "path": ".cache/a6-pending-wall-ruin/following-final-cuts.tap",
+              "sha256": "624cf992d1ab73b3fade4d3fba6d779f35d1d734be8130aee6f5f08ea61804da"
+            }
+          },
+          "regression": {
+            "pass": 107,
+            "fail": 0,
+            "skipped": 0,
+            "log": {
+              "path": ".cache/a6-pending-wall-ruin/following-regression.tap",
+              "sha256": "e5f94765299d79573557b275535c5225850afbb01d22a3a7b582fe93fa3e5beb"
+            }
+          }
+        },
+        "build": {
+          "path": ".cache/a6-pending-wall-ruin/following-product.log",
+          "sha256": "81d7181f7ed437b7c5c463e164a364393a822ecd61d565468056dd26be770546"
+        },
+        "physical": {
+          "scope": "Edge/NVIDIA, Draw remoto y Continuar desde el guardado con 0,15 s de cosecha previa. El fixture fija 2,26 s de colapso, que vencen dentro del primer subpaso después de terminar Action15.",
+          "cases": [
+            {
+              "cut": "ready",
+              "report": {
+                "path": ".cache/a6-pending-wall-ruin/following-action-ruin-ready-loss-browser.json",
+                "sha256": "7399cc4781386093d237ae9bfe3cdaf731b4b210ee806b582e409ce161156332"
+              },
+              "recipe": {
+                "path": ".cache/a6-pending-wall-ruin/browser-following-action-ruin-ready.mjs",
+                "sha256": "d7f8c65202af609e4e7a54743bf5555c9c0ddf3ffe67496905a30a41c7d51f2e"
+              },
+              "action": {
+                "start": 46.0500000000013,
+                "end": 48.30000000000128,
+                "loadedAge": 0.1500000000000128,
+                "bodyId": 1,
+                "restoredAge": 2.249999761581421
+              },
+              "ruin": {
+                "preparedTicket": 4,
+                "committedTicket": 5,
+                "sourceAt": 48.30000000000149,
+                "at": 48.32000000000149,
+                "eventId": "event-29210",
+                "triangles": 3175
+              },
+              "replacement": {
+                "holdId": 34,
+                "elapsed": 48.30000000000149,
+                "ticket": 2
+              },
+              "replaySeconds": 0.05,
+              "pick": {
+                "entityId": "structure-749",
+                "sequence": 264
+              },
+              "harvest": {
+                "id": "event-29211",
+                "at": 49.05000000000155
+              },
+              "persisted": {
+                "elapsed": 50.000000000001634,
+                "wallOwner": false,
+                "proxy": false,
+                "picked": true
+              },
+              "drain": 34
+            },
+            {
+              "cut": "go",
+              "report": {
+                "path": ".cache/a6-pending-wall-ruin/following-action-ruin-go-loss-browser.json",
+                "sha256": "b30b8f880ea6c27d8f65c8eb0ef8acc78ad663c00a0596945542214634d76636"
+              },
+              "recipe": {
+                "path": ".cache/a6-pending-wall-ruin/browser-following-action-ruin-go.mjs",
+                "sha256": "7e21a533a0f4075105698a1f12b6bc16e94addd5bd2a28d4578b5e5684a36c37"
+              },
+              "action": {
+                "start": 46.0500000000013,
+                "end": 48.30000000000128,
+                "loadedAge": 0.1500000000000128,
+                "bodyId": 1,
+                "restoredAge": 2.249999761581421
+              },
+              "ruin": {
+                "preparedTicket": 3,
+                "committedTicket": 3,
+                "sourceAt": 48.30000000000149,
+                "at": 48.32000000000149,
+                "eventId": "event-29210",
+                "triangles": 3175
+              },
+              "replacement": {
+                "holdId": 39,
+                "elapsed": 48.350000000001494,
+                "ticket": 3
+              },
+              "replaySeconds": 0,
+              "pick": {
+                "entityId": "structure-749",
+                "sequence": 267
+              },
+              "harvest": {
+                "id": "event-29211",
+                "at": 52.30000000000183
+              },
+              "persisted": {
+                "elapsed": 53.80000000000196,
+                "wallOwner": false,
+                "proxy": false,
+                "picked": true
+              },
+              "drain": 30
+            }
+          ]
+        }
+      }
     }
   }
 }

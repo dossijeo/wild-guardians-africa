@@ -1304,6 +1304,14 @@ y tras GO, además del evento de ruina, una sola cosecha y una sola carga.
 NVIDIA repitió ambos cortes desde un guardado con 0,15 s de cosecha previa.
 La ruina se presentó a t48,30. Ambos recorridos verificaron selección,
 guardado y drenaje.
+Cuando el contador vence en el subpaso siguiente, Action15 aún conserva
+el cuerpo si su consecuencia sigue pendiente. La reserva de la ruina
+cancela esa preparación y la consecuencia se prepara de nuevo después.
+Surface coteja los dos contadores y verifica que vencen dentro del
+subpaso. La ruina conserva la hora final de Game. NVIDIA recuperó la pose
+terminal en READY y tras GO desde el mismo guardado. Ambos envíos de
+ruina se presentaron a t48,32, y cada recorrido verificó una cosecha,
+selección del muro derruido, guardado y drenaje.
 [Recibo de Action15](performance/native-solid-wall-ruin-action15-loss-20261204.json).
 
 [Recibo de Task14 pendiente](performance/native-solid-wall-ruin-pending-task14-20261204.json).
