@@ -2147,19 +2147,29 @@ export function advanceReal(s,seconds,nav,options={}) {
         const prefix=Math.min(span,shield.remaining);
         const calendar=clockBoundaries(s).filter(edge=>edge>s.time&&edge<=s.time+prefix+1e-9);
         const crossesCalendar=calendar.length>0;
-        const workdayEnd=speed===1&&calendar.length===1&&calendar[0]===250&&
-          !s.structures.some(item=>item.status==='collapsing'&&item.collapseRemaining-prefix<=1e-9);
+        const endOfWorkday=speed===1&&calendar.length===1&&calendar[0]===250;
+        const workersSheltered=()=>s.workers.length>0&&s.workers.every(worker=>
+          worker.status==='home'&&nav.intentTaskPlanner?.nativeWorkerHomeInactive?.(worker.id));
+        const shelteredWorkdayEnd=endOfWorkday&&workersSheltered();
+        const dueCollapse=item=>item.status==='collapsing'&&item.collapseRemaining-prefix<=1e-9;
+        const eligibleWall=item=>item.kind==='wall'&&!item.gate&&dueCollapse(item);
+        const workdayEnd=endOfWorkday&&!s.structures.some(dueCollapse);
+        const shelteredWallWorkday=shelteredWorkdayEnd&&s.structures.every(item=>!dueCollapse(item)||eligibleWall(item));
         const reachExpiry=(solidWallRuin,allowWorkdayEnd=false)=>{
-          if(!(prefix>0)||crossesCalendar&&!(workdayEnd&&allowWorkdayEnd))
+          // A sheltered cohort has no new Home request at the end of the shift.
+          const safeWorkday=workdayEnd&&allowWorkdayEnd||
+            shelteredWorkdayEnd&&workersSheltered()&&(workdayEnd||solidWallRuin&&shelteredWallWorkday);
+          if(!(prefix>0)||crossesCalendar&&!safeWorkday)
             throw Error('Native shield expiry coincides with another simulation boundary');
           tick(s,prefix,nav,{clockRate:speed,expiringShield:shield,solidWallRuin});
         };
-        const walls=speed===1&&prefix>0&&options.prepareSolidWallRuin&&!crossesCalendar&&
+        const walls=speed===1&&prefix>0&&options.prepareSolidWallRuin&&(!crossesCalendar||shelteredWallWorkday)&&
           !s.spells.some(spell=>spell!==shield&&spell.remaining>1e-9&&spell.remaining<prefix-1e-9)?
-          s.structures.filter(item=>item.kind==='wall'&&!item.gate&&item.status==='collapsing'&&item.collapseRemaining-prefix<=1e-9):[];
+          s.structures.filter(eligibleWall):[];
         const joint=walls.length&&options.prepareSolidWallRuin(walls,prefix,
           consume=>reachExpiry({walls:new Set(walls),consume}),shield);
-        const expiry=joint||expireShield?.(shield,allowWorkdayEnd=>reachExpiry(null,allowWorkdayEnd),{crossesCalendar,workdayEnd,end:s.elapsed+prefix});
+        const expiry=joint||expireShield?.(shield,allowWorkdayEnd=>reachExpiry(null,allowWorkdayEnd),
+          {crossesCalendar,workdayEnd,shelteredWorkdayEnd,end:s.elapsed+prefix});
         if(expiry)return expiry.then(result=>{
           if(result?.pendingRuinRecovery)return {...result,remainingSeconds:remainingBeforeSubstep};
           if(joint||result?.phase==='shield-expiry'){

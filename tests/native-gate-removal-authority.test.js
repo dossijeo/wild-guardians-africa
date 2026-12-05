@@ -445,8 +445,10 @@ test('a solid Zarzas collapse retains the acquired Task14 at its exact Draw boun
  }finally{releaseReady();await f.close();}
 });
 
-async function wallShieldExpiryState(delay,wallDelay=delay){
- const saved=desertSolidWallSave(),original=await nativeProductionAuthority(deserialize(saved),savedNativeAuthorityOptions(saved));
+async function wallShieldExpiryState(delay,wallDelay=delay,sheltered=false){
+ const saved=desertSolidWallSave(),start=deserialize(saved);
+ if(sheltered)start.time=249;
+ const original=await nativeProductionAuthority(start,savedNativeAuthorityOptions(saved));
  const targetId='structure-749';
  let state,shield,polygonId;
  try{
@@ -455,6 +457,13 @@ async function wallShieldExpiryState(delay,wallDelay=delay){
   await pump(original,original.authority.prepareNativeStructureCommand(command));
   assert.equal((await pump(original,original.structureCommand(command))).value,true);
   await original.authority.finishNativeStructureCommand(command);
+  if(sheltered){
+   for(let i=0;i<80;i++){
+    const advanced=await pump(original,Promise.resolve(original.command({kind:'advance',seconds:.2,nightFastForward:false})));
+    if(JSON.parse(advanced.snapshot).workers[0].status==='home')break;
+   }
+   assert(original.records.some(row=>row.kind==='home-arrival'&&row.committed));
+  }
   const snapshot=await original.command({kind:'snapshot',visualTerrain:true,visualRecoveryOnly:true,nativeAuthorityCheckpoint:true});
   state=deserialize(snapshot.snapshot);
   state.workerNativeAuthorityCheckpoint=snapshot.nativeAuthorityCheckpoint;
@@ -521,12 +530,15 @@ const worldExpiryOrders={
  'shield-first':{shield:.705,walls:[.718,.738],ruins:[.72,.74],kinds:[4,2,2],tail:0},
  'wall-first':{shield:.725,walls:[.7],ruins:[.7],kinds:[2,4]},
  'shield-alone':{shield:.725,walls:[],ruins:[],kinds:[4]},
- 'workday-home':{shield:.725,walls:[],ruins:[],kinds:[4],workdayHome:true}
+ 'workday-home':{shield:.725,walls:[],ruins:[],kinds:[4],workdayHome:true},
+ 'workday-sheltered-shield':{shield:.725,walls:[],ruins:[],kinds:[4],sheltered:true},
+ 'workday-sheltered-wall-shield':{shield:.725,walls:[.725],ruins:[.725],kinds:[2],sheltered:true}
 };
 for(const [scenario,order] of Object.entries(worldExpiryOrders))test(`the Hosted clock publishes each world mutation in a single advance (${scenario})`,{timeout:30000},async()=>{
- const fixture=order.shield?await wallShieldExpiryState(order.shield,order.walls[0]??null):null;
+ const fixture=order.shield?await wallShieldExpiryState(order.shield,order.walls[0]??null,order.sheltered):null;
  const state=fixture?.state??deserialize(desertSolidWallSave());
- if(order.workdayHome)state.time=250-order.shield;
+ if(order.workdayHome||order.sheltered)state.time=250-order.shield;
+ if(order.sheltered)assert.equal(state.workers[0].status,'home');
  const ids=['structure-749','structure-774'].slice(0,order.walls.length);
  for(const [index,id] of ids.entries()){
   if(fixture&&index===0)continue;
@@ -553,7 +565,7 @@ for(const [scenario,order] of Object.entries(worldExpiryOrders))test(`the Hosted
   now:()=>time,schedule:fn=>{wake=fn;return 1;},cancel(){}
  });
  try{
-  await untilProduction(f,()=>f.records.some(row=>row.kind==='idle-cycle'&&row.committed));
+  if(!order.sheltered)await untilProduction(f,()=>f.records.some(row=>row.kind==='idle-cycle'&&row.committed));
   await runtime.start();
   const start=runtime.status().confirmedElapsed;
   for(let i=1;i<=5;i++){
@@ -578,6 +590,26 @@ for(const [scenario,order] of Object.entries(worldExpiryOrders))test(`the Hosted
   }
   for(const [i,pub] of ruins.entries())assert(Math.abs(pub.elapsed-start-order.ruins[i])<1e-8);
   const expiry=resources.find(resource=>resource.kind===4);
+  if(order.sheltered){
+   const [resource]=resources,binding=resource.nativeBarrierAdditionBinding;
+   const retiredShield=resource.nativeShield??binding.reference.shieldExpiry;
+   assert.deepEqual(retiredShield,{spell:{...fixture.shield,remaining:0},polygonId:fixture.polygonId});
+   if(binding)assert.equal(binding.preparedReference.collapse.previous,null);
+   assert(Math.abs(resource.worldBoundary.effectiveTime-start-order.shield)<1e-8);
+   const record=f.records.find(row=>row.committed&&
+     (binding?row.resources.nativeBarrierAddition?.shieldExpiry:row.kind==='shield'&&row.resources.kind===4));
+   assert(record);
+   const draw=await pump(f,record.packet.presented);
+   const sample=f.host.inspect().samples.find(row=>row.sequence===draw.sequence&&!row.replay);
+   assert.deepEqual(sample.nativeWorldBoundary,resource.worldBoundary);
+   assert(!f.records.some(row=>row.kind==='home-route'));
+   const checkpoint=await f.command({kind:'snapshot',visualTerrain:true,visualRecoveryOnly:true,nativeAuthorityCheckpoint:true});
+   const savedState=JSON.parse(checkpoint.snapshot);
+   assert.equal(savedState.workers[0].status,'home');
+   assert(!savedState.spells.some(row=>row.id===fixture.shield.id));
+   assert(!checkpoint.nativeAuthorityCheckpoint.shieldOwners.some(row=>row.polygonId===fixture.polygonId));
+   for(const id of ids)assert(!checkpoint.nativeAuthorityCheckpoint.wallOwners.some(row=>row.entityId===id));
+  }
   if(expiry){
    assert(Math.abs(expiry.worldBoundary.effectiveTime-start-order.shield)<1e-8);
    assert.deepEqual(expiry.nativeShield,{spell:{...fixture.shield,remaining:0},polygonId:fixture.polygonId});

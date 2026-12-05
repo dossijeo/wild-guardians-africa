@@ -62,6 +62,43 @@
     "apiAdditions": ["spatial_solid_wall_shield_expiry_stage", "spatial_solid_wall_shield_expiry_consume"],
     "threadedRuntime": "Edge arrancó el módulo publicado con memoria compartida y un pthread. Ambos nuevos puntos de entrada rechazaron peticiones incompletas."
   },
+  "coldShelteredWorkday": {
+    "base": "9560319b7",
+    "fixture": "Home19 completado en Game/WASM, luego guardado y recargado en Desierto 983. La víspera del corte se ajustan el reloj civil y los dos temporizadores para que coincidan a t250.",
+    "baseline": {
+      "shieldAlone": "La orden termina sin publicar el recurso kind4.",
+      "wallAndShield": "Native shield expiry coincides with another simulation boundary",
+      "receipt": ".cache/a6-pending-wall-ruin/workday-sheltered-baseline.tap"
+    },
+    "deterministic": {
+      "testFile": "tests/native-gate-removal-authority.test.js",
+      "publicationKinds": {"shieldAlone": [4], "wallAndShield": [2]},
+      "priorWorld": null,
+      "receipt": ".cache/a6-pending-wall-ruin/workday-sheltered-candidate.tap"
+    },
+    "hardware": {
+      "entry": "Continuar en Edge con Draw remoto, WebGPU Worker y NVIDIA.",
+      "ticket": 1,
+      "draw": 41,
+      "effectiveTime": 53.87500000000205,
+      "target": "structure-749",
+      "checkpointShieldOwners": 0,
+      "checkpointRemainingWall": "structure-774",
+      "drainedFrame": 56,
+      "receipt": ".cache/a6-pending-wall-ruin/workday-sheltered-wall-shield-browser.json"
+    },
+    "readyLoss": {
+      "result": "Se cancela la propuesta y se conserva la publicación sin ticket anterior. El sustituto aún necesita una prueba de refugio tras la recarga fría.",
+      "receipt": ".cache/a6-pending-wall-ruin/workday-sheltered-ready-loss.tap"
+    },
+    "regression": {
+      "passed": 106,
+      "failed": 0,
+      "receipt": ".cache/a6-pending-wall-ruin/workday-sheltered-regression.tap",
+      "webgpuWorkerProductBuild": "passed",
+      "buildReceipt": ".cache/a6-pending-wall-ruin/workday-sheltered-vite.log"
+    }
+  },
   "followup": {
     "case": "Dos derrumbes en subpasos distintos dentro de una misma orden de avance de 0,2 s",
     "failure": "Native wall ruin cannot share another advance owner",

@@ -1397,6 +1397,13 @@ ticket 6 a t43,075. Home18 y Home19 conservaron el cuerpo 1 y el checkpoint
 confirmó la retirada del Escudo antes del drenaje.
 [Recibo y alcance](performance/native-shield-workday-home-go-recovery-20261205.json).
 
+Si el civil ya está refugiado, la primera mutación de una partida recargada
+puede retirar el Escudo al terminar el turno, también junto con una Zarza que
+vence a la vez. NVIDIA presentó el ticket conjunto, guardó y drenó. La
+pérdida de Draw con READY retenido en ese arranque aún requiere acreditar
+el refugio en la nueva época.
+[Recibo y alcance](performance/native-wall-and-shield-expiry-20261205.json).
+
 [Recibo de Task14 pendiente](performance/native-solid-wall-ruin-pending-task14-20261204.json).
 [Recibo de Task14 y contraste de arranque](performance/native-solid-wall-ruin-task14-20261204.json).
 [Con READY retenido](performance/native-solid-wall-ruin-ready-loss-20261204.json) ·

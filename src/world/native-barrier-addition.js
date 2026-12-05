@@ -100,9 +100,9 @@ function copyWallCollapse(value,boundary){
  const {at,end,clockSequence}=value??{},previous=copyNativeWorldBoundary(value?.previous);
  if(!only(value,['at','end','clockSequence','previous'])||!Number.isFinite(at)||!Number.isFinite(end)||
     end<=at||end-at>.020000001||!Number.isSafeInteger(clockSequence)||clockSequence<1||
-    (boundary.effectiveTime!==at&&boundary.effectiveTime!==end)||!previous||
-    previous.authorityEpoch!==boundary.authorityEpoch||previous.nativeSession!==boundary.nativeSession||
-    previous.ticket>=boundary.ticket||previous.effectiveTime>at)throw TypeError('Invalid native solid wall collapse');
+    (boundary.effectiveTime!==at&&boundary.effectiveTime!==end)||
+    previous&&(previous.authorityEpoch!==boundary.authorityEpoch||previous.nativeSession!==boundary.nativeSession||
+      previous.ticket>=boundary.ticket||previous.effectiveTime>at))throw TypeError('Invalid native solid wall collapse');
  return Object.freeze({at,end,clockSequence,previous});
 }
 export function copyNativeBarrierAdditionReference(value){

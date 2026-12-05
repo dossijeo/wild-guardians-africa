@@ -4422,12 +4422,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        nativeResourcePreparation&&civilShieldPhysicsAvailable()&&
        game.workers.length>0&&game.workers.every(worker=>captureShieldExpiryWorker(worker)?.());
      if(shieldDue&&(qualifyShieldExpiry||civilShieldClock))
-       options.expireShield=(spell,advanceToExpiry,{crossesCalendar,workdayEnd,end})=>{
+       options.expireShield=(spell,advanceToExpiry,{crossesCalendar,workdayEnd,shelteredWorkdayEnd,end})=>{
          if(civilShieldClock&&workdayEnd&&game.workers.length===1){
            const worker=game.workers[0],cycle=worker.nativeRouteAdmission==='native-idle'&&planner.nativeIdleCycleBinding(worker.id);
            if(cycle)return expireNativeShield(spell,advanceToExpiry,{workdayHome:{worker,cycle,end}});
          }
-         if(crossesCalendar&&!qualifyShieldExpiry&&
+         if(crossesCalendar&&!(shelteredWorkdayEnd&&workdayEnd)&&!qualifyShieldExpiry&&
             !game.structures.some(row=>row.kind==='wall'&&!row.gate&&row.status==='collapsing'))return null;
          return expireNativeShield(spell,advanceToExpiry);
        };

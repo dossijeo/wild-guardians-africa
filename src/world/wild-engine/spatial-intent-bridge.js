@@ -3011,6 +3011,9 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
 
   function prepareNativeSolidWallRuin(walls,end,expiringShield=null){
     const state=owningState,previous=nativeWorldResourceBoundary(),at=state.elapsed;
+    // A cold refuge can have authored walls before any resource ticket in this epoch.
+    const coldRefuge=previous===null&&wasm.spatial_body_count()===0&&
+      state.workers.length>0&&state.workers.every(worker=>nativeWorkerHomeInactive(worker.id));
     const shield=expiringShield?copyNativeShieldWorld({
       spell:{...expiringShield,remaining:0},polygonId:session.shieldPolygonId(expiringShield.id)},4):null;
     const shieldCurrent=()=>!shield||state.spells.includes(expiringShield)&&
@@ -3018,7 +3021,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const batch=walls.length>1||!!shield;
     const removals=walls.map(wall=>{
       const nativeIds=session.wallBarrierIds(wall.id);
-      if(!previous||!state.structures.includes(wall)||wall.kind!=='wall'||wall.gate||wall.status!=='collapsing'||
+      if(!previous&&!coldRefuge||!state.structures.includes(wall)||wall.kind!=='wall'||wall.gate||wall.status!=='collapsing'||
          nativeIds.length!==1||wall.collapseRemaining<=0||wall.collapseRemaining-(end-at)>1e-9)
         throw Error('Native wall ruin lost its exact source');
       const [shape]=spatialStructureBarriers(wall);
@@ -3050,8 +3053,8 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const [nativeSession,ticket,intent,time,clockSequence,kind]=row();
     const cancel=()=>wasm.nav_intent_barrier_proposal_cancel(nativeSession,ticket)===1;
     try{
-      if(nativeSession!==previous.nativeSession||time!==at||kind!==2)throw Error('Native wall ruin ticket differs from its source');
-      const worldBoundary=copyNativeWorldBoundary({...previous,ticket,effectiveTime:at});
+      if(nativeSession!==(previous?.nativeSession??wasm.nav_intent_session())||time!==at||kind!==2)throw Error('Native wall ruin ticket differs from its source');
+      const worldBoundary=copyNativeWorldBoundary({version:1,authorityEpoch:epoch(),nativeSession,ticket,effectiveTime:at});
       const resources=copyNativeBarrierAdditionProposal({kind:'native-barrier-addition-proposal',version:1,worldBoundary,
         nativeBarrierAddition:{kind:'native-barrier-addition-reference',version:shield?10:batch?9:8,worldBoundary,sourceControlSequence:intent,
           ...(batch?{removals}:{removal:removals[0]}),...(shield?{shieldExpiry:shield}:{}),collapse:{at,end,clockSequence,previous}},
