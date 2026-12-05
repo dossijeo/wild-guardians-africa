@@ -44,6 +44,25 @@
       "worldChanged": false,
       "consumeResult": "stale",
       "receipt": ".cache/a6-pending-wall-ruin/shield-workday-home-early-ready.tap"
+    },
+    "nativeReservationExperiment": {
+      "base": "ed3c26ef9",
+      "scope": "WASM standalone privado, Game y Host determinista hasta la retención del cuadro. El experimento se detiene antes de proyectar o enviar GO.",
+      "wasmSha256": "e7a5a0a92fe8333d2d0fc2ec861443fc314d053b333121795116cc3d9036b354",
+      "preparedAt": 43.070000000001095,
+      "acquiredAt": 43.07500000000072,
+      "ticket": 5,
+      "removedPolygon": 10,
+      "intentSequence": [4, 5],
+      "bodyId": 1,
+      "nativeFactsDelta": 1,
+      "nativeEntityRevisionDelta": 2,
+      "negativeControls": "Rechaza otro cuerpo, otro ciclo, huella ajena, la admisión ordinaria, el consumo prematuro, un segundo ticket pendiente y el consumo repetido. Cancelar el READY revoca el ticket antes de avanzar Game.",
+      "regression": {"passed": 65, "failed": 0, "receipt": ".cache/a6-pending-wall-ruin/workday-shield-native-regression.tap"},
+      "buildScript": ".cache/a6-pending-wall-ruin/build-workday-shield-native.py",
+      "loader": ".cache/a6-pending-wall-ruin/shield-workday-native-proof-loader.mjs",
+      "checker": ".cache/a6-pending-wall-ruin/check-workday-shield-native.mjs",
+      "pending": "Validar el destino de Home y las revisiones en el consumo, trasladar la prueba de las dos fronteras por los puertos de preparación y Draw, y comprobar la recuperación con el dispositivo real."
     }
   }
 }
