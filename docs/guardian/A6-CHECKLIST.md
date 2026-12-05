@@ -3002,7 +3002,15 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     conserva su consecuencia única y la retirada desde 20 puntos de
     vida completa la incursión sin añadir impactos. Los consumidores
     drenan al cerrar. Game rechaza la baja manual durante la noche
-    en las tres fases. Queda el derrumbe de la hoja por daño.
+    en las tres fases. El derrumbe por daño queda abierto. Con la hoja
+    a 20 puntos, Game aplica el golpe y retira la hoja 1,4 s después.
+    La prueba nativa privada alcanza el final de esos 1,4 s con la
+    retirada ya adquirida. El mirror genérico rechaza los tres proxies
+    que aún pertenecen al mecanismo. WASM puede reservar los mismos
+    tres proxies con cero paradas, pero rechaza usar el commit de baja
+    manual en el tiempo del subpaso futuro. Se conservan el cuerpo y el
+    ticket de Retreat. Quedan la adquisición en el subpaso exacto,
+    su primer dibujo y el sucesor cuando sobra cuota de golpes.
     [Guardado en Strike27 y recorrido continuo](performance/native-desert-civil-home-startup-20261205.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende

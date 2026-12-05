@@ -716,5 +716,70 @@
       "rejection": "Esta acción no está disponible ahora",
       "events": 0
     }
+  },
+  "gateCollapseDiagnostic": {
+    "kind": "Controlled Game and native owner trace with deterministic Draw",
+    "base": "6476e846b",
+    "fixture": "Existing saved Desert gate strikes with gate HP set to 20 for the diagnostic",
+    "legacyGame": {
+      "events": [
+        {
+          "type": "StructureHit",
+          "time": 352.08590468281574
+        },
+        {
+          "type": "AnimalLogicalHit",
+          "time": 352.08590468281574
+        },
+        {
+          "type": "StructureRuined",
+          "time": 353.48590468281606
+        }
+      ],
+      "hitHp": [
+        20,
+        0
+      ],
+      "collapseSeconds": 1.4,
+      "startupRefusal": "Native worker lifecycle cannot bootstrap this roster",
+      "proof": {
+        "local": ".cache/desert-engaged-gate/lethal.json",
+        "sha256": "6be587be0a41b36d707571d67656ecb52ae60a8728e19a391c70f65e1d754fc4"
+      }
+    },
+    "lastStrikePrivateOverlay": {
+      "hitTime": 356.7809046828083,
+      "routeRetainedAt": 358.16090468280703,
+      "collapseEndsAt": 358.180904682807,
+      "actor": 9,
+      "body": 1,
+      "routeTicket": 4,
+      "routeEndTime": 362.7549084333643,
+      "gateMechanism": 1,
+      "gateProxyIds": [
+        1,
+        2,
+        3
+      ],
+      "ordinaryWallMirrorRejects": "Invalid spatial topology transaction; no barrier was changed",
+      "proof": {
+        "local": ".cache/desert-engaged-gate/retreat-removal-stage.log",
+        "sha256": "2ceb923905dc063f35fbb92e5fa310e7dd06d88327013bd752f2264d8f6613b6"
+      }
+    },
+    "existingManualRemovalReservation": {
+      "stopCount": 0,
+      "preparedAt": 358.16090468280703,
+      "kind": 2,
+      "futureCommit": -3,
+      "pendingAfterRejection": 0,
+      "gateIdsAndRouteStillMatch": true
+    },
+    "limits": [
+      "The private overlay allows the lethal strike and retains the settled leaf through the collapse window.",
+      "Controls use altered health and the deterministic Draw queue.",
+      "The terminal substep still needs an exact gate-specific removal and matching rendered packet.",
+      "An attack with remaining quota requires a separate target successor from the same body."
+    ]
   }
 }
