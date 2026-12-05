@@ -55,7 +55,20 @@ export function createChunkPublicationCoordinator({admission,onError=()=>{},boot
   // batch the opportunity to build its shadow node before the first caster;
   // these are the same objects that must be admitted, not extra warmups.
   const preparationOrder=requireShadowTarget?[...parts.filter(part=>part.side==='terrain'),...parts.filter(part=>part.side!=='terrain')]:parts;
-  try{const requests=[];for(const part of preparationOrder){const objects=part.preparationObjects?.()??[part.object],roots=part.eventRoots();if(!Array.isArray(objects)||!objects.length||!objects.includes(part.object)||new Set(objects).size!==objects.length||objects.some(object=>!object?.isObject3D||!roots.includes(object)))throw TypeError('Invalid chunk batch preparation roots');for(const object of objects)requests.push({part,object});}
+  const retiresOnly=(part,selection)=>part.retirementOnly===true&&dependents.includes(part)&&
+   Array.isArray(selection?.show)&&selection.show.length===0&&Array.isArray(selection.hide)&&
+   selection.hide.length===1&&selection.hide[0]===part.object&&
+   (selection.placements===undefined||Array.isArray(selection.placements)&&selection.placements.length===0);
+  try{const requests=[];for(const part of preparationOrder){
+   const roots=part.eventRoots();
+   if(part.retirementOnly===true){
+    if(!retiresOnly(part,part.presentation?.())||!roots.includes(part.object))throw TypeError('Invalid chunk retirement participant');
+    continue;
+   }
+   const objects=part.preparationObjects?.()??[part.object];
+   if(!Array.isArray(objects)||!objects.length||!objects.includes(part.object)||new Set(objects).size!==objects.length||objects.some(object=>!object?.isObject3D||!roots.includes(object)))throw TypeError('Invalid chunk batch preparation roots');
+   for(const object of objects)requests.push({part,object});
+  }
    // This batch is required to publish a confirmed terrain boundary or a
    // requested native mutation. Use the existing bounded visible class;
    // unrelated ordinary preparation retains its FIFO and fairness turns.
@@ -84,7 +97,15 @@ export function createChunkPublicationCoordinator({admission,onError=()=>{},boot
     if(typeof record!=='function'||committing||!valid())throw Error('Chunk presentation capture unavailable');
     assertNoSynchronousObservers(scene,parts);
     const shown=new Set(),hidden=new Set(),allowed=new Set(),placements=new Map();
-    for(const part of parts){for(const root of part.eventRoots())root.traverse(object=>allowed.add(object));const selection=part.presentation?.();if(!selection||!Array.isArray(selection.show)||!Array.isArray(selection.hide))throw Error('Chunk owner has no prepared presentation');for(const object of selection.show)shown.add(object);for(const object of selection.hide)hidden.add(object);for(const placement of selection.placements??[]){if(!placement?.object?.isObject3D||!Array.isArray(placement.position)||placement.position.length!==3||!placement.position.every(Number.isFinite)||placements.has(placement.object))throw Error('Invalid prepared chunk placement');placements.set(placement.object,placement.position.slice());}}
+    for(const part of parts){
+     for(const root of part.eventRoots())root.traverse(object=>allowed.add(object));
+     const selection=part.presentation?.();
+     if(!selection||!Array.isArray(selection.show)||!Array.isArray(selection.hide))throw Error('Chunk owner has no prepared presentation');
+     if(part.retirementOnly===true&&!retiresOnly(part,selection))throw Error('Chunk retirement changed its presentation');
+     for(const object of selection.show)shown.add(object);
+     for(const object of selection.hide)hidden.add(object);
+     for(const placement of selection.placements??[]){if(!placement?.object?.isObject3D||!Array.isArray(placement.position)||placement.position.length!==3||!placement.position.every(Number.isFinite)||placements.has(placement.object))throw Error('Invalid prepared chunk placement');placements.set(placement.object,placement.position.slice());}
+    }
     if([...shown,...hidden,...placements.keys()].some(object=>!object?.isObject3D||!allowed.has(object))||[...shown].some(object=>hidden.has(object)))throw Error('Conflicting prepared chunk presentation');
     const attached=[],visibility=new Map([...shown,...hidden].map(object=>[object,object.visible])),positions=new Map([...placements.keys()].map(object=>[object,object.position.clone()]));let result,failure;
     committing=true;
@@ -107,7 +128,11 @@ export function createChunkPublicationCoordinator({admission,onError=()=>{},boot
     if(committing||!valid()){cancel();throw Error('Chunk batch admission became stale');}
     const attached=[],finalizing=[],notifications=[];
     const assertCurrent=()=>{if(closed||controller.signal.aborted)throw Error('Chunk batch admission became stale');};
-    const assertValid=(afterAttach=false)=>{assertCurrent();if(!ownersCurrent()||!ticketsValid(afterAttach))throw Error('Chunk batch admission became stale');};
+    const assertValid=(afterAttach=false)=>{
+     assertCurrent();
+     if(!ownersCurrent()||!ticketsValid(afterAttach)||afterAttach&&parts.some(part=>part.retirementOnly===true&&part.object.visible))
+      throw Error('Chunk batch admission became stale');
+    };
     committing=true;try{
      assertNoSynchronousObservers(scene,parts);
      // These opt-in owner phases must be synchronous and reversible, without

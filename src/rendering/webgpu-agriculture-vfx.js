@@ -240,7 +240,7 @@ export function createWebGpuAgricultureVfx({scene,state,residency,onError=()=>{}
   const restore=()=>{if(attached){effect.root.visible=originalVisibility;attached=false;}};
   const originalVisibility=previous?.root.visible??false;
   const part={
-   get object(){return effect.root;},signal,
+   get object(){return effect.root;},signal,retirementOnly:removing,
    get include(){return removing?[effect.root]:[effect.root,effect.mesh,effect.shape.mesh];},
    valid,eventRoots:()=>[effect.root],
    presentation:()=>({show:removing?[]:[effect.root],hide:removing?[effect.root]:[]}),

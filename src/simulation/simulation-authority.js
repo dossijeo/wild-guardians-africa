@@ -2200,7 +2200,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       }}
     });
     if(result.status!=='committed')throw Error('Native shield expiry '+result.status+(result.error?': '+result.error:''));
-    return {version:1,kind:4,phase:'shield-expiry',worldBoundary:result.worldBoundary};
+    if(nativeWorkerLifecycle&&!game.raid)
+      return {version:1,kind:4,phase:'shield-expiry',worldBoundary:result.worldBoundary};
   }
   function prepareNativeCommandCommit(owner,operation,{label,rejection}){
     return new Promise((ready,reject)=>{
@@ -4380,11 +4381,15 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      if(mixedFlight&&nativeBodies)options.finishCarryRaid=()=>finishCarryRaid(()=>advanceResult);
      const shieldDue=nativeBodies&&game.spells.some(spell=>spell.kind==='shield'&&
        spell.remaining<=command.seconds*steps*(command.nightFastForward?5:1)+1e-9);
-     const civilWallClock=shieldDue&&nativeWorkerLifecycle&&!game.raid&&civilShieldPhysicsAvailable()&&
-       game.structures.some(row=>row.kind==='wall'&&!row.gate&&row.status==='collapsing')&&
+     const civilShieldClock=shieldDue&&nativeWorkerLifecycle&&!game.raid&&nativeProduction&&nativeIntentControl&&
+       nativeResourcePreparation&&civilShieldPhysicsAvailable()&&
        game.workers.length>0&&game.workers.every(worker=>captureShieldExpiryWorker(worker)?.());
-     if(shieldDue&&(qualifyShieldExpiry||civilWallClock))
-       options.expireShield=expireNativeShield;
+     if(shieldDue&&(qualifyShieldExpiry||civilShieldClock))
+       options.expireShield=(spell,advanceToExpiry,crossesCalendar)=>{
+         if(crossesCalendar&&!qualifyShieldExpiry&&
+            !game.structures.some(row=>row.kind==='wall'&&!row.gate&&row.status==='collapsing'))return null;
+         return expireNativeShield(spell,advanceToExpiry);
+       };
      const restoredAnimal=savedRaidAnimal&&game.raid?.animals[0]===savedRaidAnimal?savedRaidAnimal:null;
      const flight=restoredAnimal&&savedFlight?planner.nativeRaidFlightMember(game,restoredAnimal):null;
      const restoredCenter=restoredAnimal&&nativeCenterCheckpointSite(game,restoredAnimal,flight);

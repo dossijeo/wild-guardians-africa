@@ -1376,6 +1376,13 @@ autoridad conserva al trabajador ya refugiado comprobando su registro
 inactivo en WASM. NVIDIA presentó la caducidad y los dos derrumbes con
 tres tickets distintos. [Recibo](performance/native-shield-before-wall-20261205.json).
 
+Si la última Zarza cae primero, la caducidad civil aún adquiere y
+presenta su propio ticket. Al registrar la retirada de la cúpula, el
+coordinador verifica su propietario y que permanezca oculta, sin
+revalidar pipelines para dibujarla. NVIDIA verificó ambos tickets desde
+«Continuar», el checkpoint y el drenaje. Queda la coincidencia entre
+caducidad y cambio de turno del civil. [Recibo](performance/native-wall-before-shield-20261205.json).
+
 [Recibo de Task14 pendiente](performance/native-solid-wall-ruin-pending-task14-20261204.json).
 [Recibo de Task14 y contraste de arranque](performance/native-solid-wall-ruin-task14-20261204.json).
 [Con READY retenido](performance/native-solid-wall-ruin-ready-loss-20261204.json) ·

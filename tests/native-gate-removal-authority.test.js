@@ -445,7 +445,7 @@ test('a solid Zarzas collapse retains the acquired Task14 at its exact Draw boun
  }finally{releaseReady();await f.close();}
 });
 
-async function wallShieldExpiryState(delay){
+async function wallShieldExpiryState(delay,wallDelay=delay){
  const saved=desertSolidWallSave(),original=await nativeProductionAuthority(deserialize(saved),savedNativeAuthorityOptions(saved));
  const targetId='structure-749';
  let state,shield,polygonId;
@@ -459,8 +459,10 @@ async function wallShieldExpiryState(delay){
   state=deserialize(snapshot.snapshot);
   state.workerNativeAuthorityCheckpoint=snapshot.nativeAuthorityCheckpoint;
   state.workerRaidWaitBindings=snapshot.raidWaitBindings??[];
-  const wall=state.structures.find(row=>row.id===targetId);
-  hitStructure(wall,90,state.elapsed,state);wall.collapseRemaining=delay;
+  if(wallDelay!==null){
+   const wall=state.structures.find(row=>row.id===targetId);
+   hitStructure(wall,90,state.elapsed,state);wall.collapseRemaining=wallDelay;
+  }
   shield=state.spells.find(row=>row.kind==='shield');shield.remaining=delay;
   polygonId=snapshot.nativeAuthorityCheckpoint.shieldOwners.find(row=>row.spellId===shield.id).polygonId;
  }finally{await original.close();}
@@ -513,18 +515,22 @@ test('a solid Zarzas collapse and a concurrent Shield expiry acquire both owners
  }finally{releaseReady();await f.close();}
 });
 
-for(const scenario of ['walls','joint','shield-first'])test(`the Hosted clock publishes each Zarzas substep in a single advance (${scenario})`,{timeout:30000},async()=>{
- const withShield=scenario!=='walls',shieldFirst=scenario==='shield-first';
- const state=withShield?(await wallShieldExpiryState(.705)).state:deserialize(desertSolidWallSave());
- const ids=['structure-749','structure-774'];
+const worldExpiryOrders={
+ walls:{walls:[.7,.71],ruins:[.7,.72],kinds:[2,2]},
+ joint:{shield:.705,walls:[.705,.718],ruins:[.705,.72],kinds:[2,2],tail:0},
+ 'shield-first':{shield:.705,walls:[.718,.738],ruins:[.72,.74],kinds:[4,2,2],tail:0},
+ 'wall-first':{shield:.725,walls:[.7],ruins:[.7],kinds:[2,4]},
+ 'shield-alone':{shield:.725,walls:[],ruins:[],kinds:[4]}
+};
+for(const [scenario,order] of Object.entries(worldExpiryOrders))test(`the Hosted clock publishes each world mutation in a single advance (${scenario})`,{timeout:30000},async()=>{
+ const fixture=order.shield?await wallShieldExpiryState(order.shield,order.walls[0]??null):null;
+ const state=fixture?.state??deserialize(desertSolidWallSave());
+ const ids=['structure-749','structure-774'].slice(0,order.walls.length);
  for(const [index,id] of ids.entries()){
+  if(fixture&&index===0)continue;
   const wall=state.structures.find(row=>row.id===id);
-  if(withShield&&!index){
-   if(shieldFirst)wall.collapseRemaining=.718;
-   continue;
-  }
   hitStructure(wall,90,state.elapsed,state);
-  wall.collapseRemaining=shieldFirst?.738:index?(withShield?.718:.71):.7;
+  wall.collapseRemaining=order.walls[index];
  }
  const save=serialize(state);
  const f=await nativeProductionAuthority(deserialize(save),{...savedNativeAuthorityOptions(save),chunkKeys:wallRuinChunkKeys});
@@ -554,18 +560,26 @@ for(const scenario of ['walls','joint','shield-first'])test(`the Hosted clock pu
    assert.equal(runtime.status().fault,null);
   }
   const ruins=publications.filter(pub=>pub.events.some(event=>event.type==='StructureRuined'));
-  assert.deepEqual(ruins.map(pub=>pub.nativeWorldResources.length),[1,1]);
+  assert.deepEqual(ruins.map(pub=>pub.nativeWorldResources.length),ids.map(()=>1));
   assert.deepEqual(ruins.flatMap(pub=>pub.events.filter(row=>row.type==='StructureRuined').map(row=>row.targetId)),ids);
-  assert.deepEqual(cuts.map(row=>row.kind),shieldFirst?[4,2,2]:[2,2]);
-  assert.deepEqual(publications.flatMap(pub=>pub.nativeWorldResources?.map(resource=>resource.kind)??[]),shieldFirst?[4,2,2]:[2,2]);
-  assert(cuts[0].remainingSeconds>0&&cuts[1].requested<cuts[0].requested);
-  assert(cuts[1].worldBoundary.ticket>cuts[0].worldBoundary.ticket);
-  if(withShield){
-   assert(Math.abs(cuts[0].substepTailSeconds-.015)<1e-8);
-   assert(Math.abs(cuts[1].requested-cuts[0].substepTailSeconds)<1e-8);
+  const resources=publications.flatMap(pub=>pub.nativeWorldResources??[]);
+  assert.deepEqual(resources.map(resource=>resource.kind),order.kinds);
+  assert.deepEqual(cuts.map(row=>row.kind),order.kinds);
+  for(const [i,cut] of cuts.entries()){
+   assert.deepEqual(cut.worldBoundary,resources[i].worldBoundary);
+   if(i)assert(cut.worldBoundary.ticket>cuts[i-1].worldBoundary.ticket&&cut.requested<cuts[0].requested);
   }
-  assert(Math.abs(ruins[0].elapsed-start-(shieldFirst?.72:withShield?.705:.7))<1e-8);
-  assert(Math.abs(ruins[1].elapsed-start-(shieldFirst?.74:.72))<1e-8);
+  if(order.tail!==undefined){
+   const cut=cuts[order.tail];
+   assert(Math.abs(cut.substepTailSeconds-.015)<1e-8);
+   assert(Math.abs(cuts[order.tail+1].requested-cut.substepTailSeconds)<1e-8);
+  }
+  for(const [i,pub] of ruins.entries())assert(Math.abs(pub.elapsed-start-order.ruins[i])<1e-8);
+  const expiry=resources.find(resource=>resource.kind===4);
+  if(expiry){
+   assert(Math.abs(expiry.worldBoundary.effectiveTime-start-order.shield)<1e-8);
+   assert.deepEqual(expiry.nativeShield,{spell:{...fixture.shield,remaining:0},polygonId:fixture.polygonId});
+  }
   assert(Math.abs(runtime.status().confirmedElapsed-start-1)<1e-8);
   assert.deepEqual(f.faults,[]);
  }finally{runtime.dispose();await f.close();}

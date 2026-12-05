@@ -425,11 +425,16 @@ test('a prepared shield batch retains geometry through activation, cancellation 
   age(19.8);assert.equal(buffer.version,formed+2);
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(compiled.length,initialAdmissions);assert.equal(vfx.status().active[0].geometryVertices,5568);
+  const beforeRemovalAdmissions=compiled.length;
   const abortedRemoval=await prepare({removing:true});
   abortedRemoval.batch.capturePresentation(()=>assert.equal(root.visible,false));
   abortedRemoval.batch.abort();assert(root.visible);assert.equal(vfx.status().effects,1);
   const removed=await prepare({removing:true});
-  removed.batch.capturePresentation(()=>assert.equal(root.visible,false));
+  removed.batch.capturePresentation(()=>{
+   assert.equal(root.visible,false);
+   geometry.setAttribute('position',geometry.getAttribute('position').clone());
+  });
+  assert.equal(compiled.length,beforeRemovalAdmissions);
   assert(root.visible);assert.equal(removed.batch.commit(),true);
   vfx.sync();assert.equal(root.visible,false);assert.equal(vfx.status().effects,0);
   state.spells=[];vfx.sync();assert.deepEqual(issues,[]);

@@ -1,0 +1,57 @@
+{
+  "date": "2026-12-05",
+  "base": "88165bc7c2d165ed785545a99a41d059ee52b379",
+  "scope": "A6. Caducidad civil de un Escudo después de la última Zarza en colapso, y sin derrumbes activos.",
+  "fixture": "tests/fixtures/desierto983-native-idle-solid-wall.json.gz",
+  "baseline": {
+    "lastWallThenShield": {"publishedKinds": [2], "expectedKinds": [2, 4], "receipt": ".cache/a6-pending-wall-ruin/wall-before-shield-base-authoritative.tap"},
+    "drawRace": {"routeRevisionChanged": false, "proposalAborted": false, "batchStillValid": false, "receipt": ".cache/a6-pending-wall-ruin/wall-before-shield-diagnostic-browser.log"},
+    "renderRegression": {"error": "Chunk presentation changed while recording", "receipt": ".cache/a6-pending-wall-ruin/shield-retire-only-baseline.tap"}
+  },
+  "deterministic": {
+    "test": "the Hosted clock publishes each world mutation in a single advance",
+    "testFile": "tests/native-gate-removal-authority.test.js",
+    "stepSeconds": 0.2,
+    "elapsedAdvanceSeconds": 1,
+    "wallFirst": {"wallOffsetSeconds": 0.7, "shieldOffsetSeconds": 0.725, "publicationKinds": [2, 4]},
+    "shieldAlone": {"shieldOffsetSeconds": 0.725, "publicationKinds": [4]},
+    "render": "La cúpula permanece oculta durante la grabación. Cambiar su atributo de posición no invalida el lote y la retirada no compila su geometría."
+  },
+  "hardware": {
+    "entry": "Continuar, Edge, WebGPU Worker y Draw remoto en NVIDIA. Desierto 983, civil refugiado y Rapier vacío.",
+    "run": {
+      "receipt": ".cache/a6-pending-wall-ruin/wall-before-shield-retire-1.json",
+      "cuts": [
+        {"kind": 2, "target": "structure-749", "effectiveTime": 60.37, "requestedSeconds": 0.05, "remainingSeconds": 0.03, "ticket": 9, "publication": 560, "firstDraw": 143},
+        {"kind": 4, "effectiveTime": 60.375, "requestedSeconds": 0.03, "remainingSeconds": 0.025, "substepTailSeconds": 0.015, "ticket": 10, "publication": 561, "firstDraw": 145}
+      ],
+      "checkpointShieldOwners": 0,
+      "checkpointRemainingWall": "structure-774",
+      "drainedFrame": 164
+    },
+    "startupTimeoutDuringSecondAttempt": ".cache/a6-pending-wall-ruin/wall-before-shield-retire-2.json",
+    "isolatedRepeat": {
+      "receipt": ".cache/a6-pending-wall-ruin/wall-before-shield-retire-isolated.json",
+      "effectiveTimes": [60.37, 60.375],
+      "publications": [545, 546],
+      "firstDraws": [151, 153],
+      "checkpointShieldOwners": 0,
+      "checkpointRemainingWall": "structure-774",
+      "drainedFrame": 167
+    }
+  },
+  "regression": {
+    "passed": 413,
+    "failed": 0,
+    "skipped": 0,
+    "receipt": ".cache/a6-pending-wall-ruin/wall-before-shield-regression.tap",
+    "webgpuWorkerProductBuild": "passed",
+    "buildReceipt": ".cache/a6-pending-wall-ruin/wall-before-shield-product.log"
+  },
+  "remaining": {
+    "case": "Caducidad de Escudo en el cambio a Home del civil, t250.",
+    "observed": "La hora y el polígono siguen vigentes. Game ya declaró Home, con el mismo cuerpo en la misma posición, y la validación anterior sigue esperando Idle.",
+    "receipt": ".cache/a6-pending-wall-ruin/expiry-calendar-250-observed.tap",
+    "privateControl": ".cache/a6-pending-wall-ruin/expiry-calendar-250-home-arrival.tap"
+  }
+}

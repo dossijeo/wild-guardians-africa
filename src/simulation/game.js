@@ -2145,23 +2145,21 @@ export function advanceReal(s,seconds,nav,options={}) {
       const span=real*speed,shield=s.spells.find(spell=>spell.kind==='shield'&&spell.remaining-span<=1e-9);
       if(shield){
         const prefix=Math.min(span,shield.remaining);
-        const crossesCalendar=()=>clockBoundaries(s).some(edge=>edge>s.time&&edge<=s.time+prefix+1e-9);
+        const crossesCalendar=clockBoundaries(s).some(edge=>edge>s.time&&edge<=s.time+prefix+1e-9);
         const reachExpiry=solidWallRuin=>{
-          if(!(prefix>0)||crossesCalendar())
+          if(!(prefix>0)||crossesCalendar)
             throw Error('Native shield expiry coincides with another simulation boundary');
           tick(s,prefix,nav,{clockRate:speed,expiringShield:shield,solidWallRuin});
         };
-        const walls=speed===1&&prefix>0&&options.prepareSolidWallRuin&&!crossesCalendar()&&
+        const walls=speed===1&&prefix>0&&options.prepareSolidWallRuin&&!crossesCalendar&&
           !s.spells.some(spell=>spell!==shield&&spell.remaining>1e-9&&spell.remaining<prefix-1e-9)?
           s.structures.filter(item=>item.kind==='wall'&&!item.gate&&item.status==='collapsing'&&item.collapseRemaining-prefix<=1e-9):[];
         const joint=walls.length&&options.prepareSolidWallRuin(walls,prefix,
           consume=>reachExpiry({walls:new Set(walls),consume}),shield);
-        const wallAfterExpiry=!joint&&speed===1&&options.prepareSolidWallRuin&&
-          s.structures.some(item=>item.kind==='wall'&&!item.gate&&item.status==='collapsing'&&item.collapseRemaining>prefix+1e-9);
-        const expiry=joint||expireShield?.(shield,()=>reachExpiry(null));
+        const expiry=joint||expireShield?.(shield,()=>reachExpiry(null),crossesCalendar);
         if(expiry)return expiry.then(result=>{
           if(result?.pendingRuinRecovery)return {...result,remainingSeconds:remainingBeforeSubstep};
-          if(joint||wallAfterExpiry){
+          if(joint||result?.phase==='shield-expiry'){
             if(onClockSegment&&s.elapsed>start)onClockSegment({start,end:s.elapsed,realDuration:(s.elapsed-start)/speed,rate:speed});
             if(onTick)onTick();
             const tail=(span-prefix)/speed,remaining=left+tail;
