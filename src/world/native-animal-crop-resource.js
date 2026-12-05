@@ -1,5 +1,5 @@
 import {copyNativeWorldBoundary,sameNativeWorldBoundary} from './native-world-boundary.js';
-import {copyNativePresentationSamples} from './native-presentation-samples.js';
+import {copyNativeMotionAges,copyNativePresentationSamples} from './native-presentation-samples.js';
 import {ceilFloat32} from '../float32-time.js';
 
 const common=['actorId','bodyId','targetId','centerId','requestSequence','slot','generation','radius','x','z','phase','yaw','targetX','targetZ','centerX','centerZ'];
@@ -78,13 +78,14 @@ export function copyNativeAnimalCropProposal(value,kind){
  const base={kind:expected,version:1,worldBoundary:reference.worldBoundary,reference,authorizedAutonomy:false};
  if(kind===27)return Object.freeze(base);
  const rows=copyNativePresentationSamples(value);
+ const motionAges=copyNativeMotionAges(value,rows);
  if(value.startTime!==reference.worldBoundary.effectiveTime||value.endTime!==reference.endTime||
     value.motionMode!=='animal'||value.motionFlags!==0||value.radius!==reference.radius||!Number.isSafeInteger(value.profile)||value.profile<0||
     rows[1]!==reference.x||rows[2]!==reference.z||rows[4]!==reference.phase||rows.at(-9)!==1||
     reference.purpose==='retreat'&&(rows.at(-15)!==Math.fround(reference.targetX)||rows.at(-14)!==Math.fround(reference.targetZ))||
     !Array.isArray(value.gates)||value.gates.length)throw TypeError('Native crop route program lost its source or arrival');
  return Object.freeze({...base,startTime:value.startTime,endTime:value.endTime,rowWidth:16,rows,motionFlags:0,
-   radius:value.radius,profile:value.profile,motionMode:'animal',gates:Object.freeze([])});
+   radius:value.radius,profile:value.profile,motionMode:'animal',...(motionAges?{motionAges}:{}),gates:Object.freeze([])});
 }
 
 export function copyPendingAnimalCrop(value){

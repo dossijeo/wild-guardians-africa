@@ -9,6 +9,8 @@ import {createActorTerrainSampler} from '../src/rendering/webgpu-actor-terrain.j
 import {createConfirmedTerrainSupport} from '../src/rendering/confirmed-terrain-support.js';
 import {createConfirmedMotionFeed} from '../src/rendering/confirmed-motion-feed.js';
 import {prepareAnimalCropGpuTable} from '../src/rendering/native-route-gpu-table.js';
+import {nativeAnimalMotionAges} from '../src/world/native-presentation-samples.js';
+import {nativeMotionPresentationMatches} from '../src/world/native-motion-presentation-match.js';
 
 function chunk(cx=0,cz=0){const positions=new Float32Array(49*49*3),colors=new Float32Array(positions.length),indices=new Uint16Array(48*48*6);for(let z=0;z<49;z++)for(let x=0;x<49;x++){const i=(z*49+x)*3;positions.set([x-24,Math.sin((x+cx*48)*.4)*Math.cos((z+cz*48)*.3)*2,z-24],i);}for(let z=0;z<48;z++)for(let x=0;x<48;x++){const a=z*49+x,k=(z*48+x)*6;indices.set([a,a+49,a+1,a+1,a+49,a+50],k);}return {authority:'spatial-wasm',cx,cz,terrain:{positions,colors,indices}};}
 function preview(x0=.2,z0=.1,x1=2.7,z1=1.7){return {sequence:1,start:0,end:2,safeForAutonomousPlayback:false,reasons:['visual-time-and-support-unverified'],trace:{start:0,end:2,terrainManifest:{epoch:'e',chunks:[{cx:0,cz:0,revision:1}]},actors:[{actorId:'a',continuous:true,timed:true,start:{at:0,x:x0,z:z0},end:{at:2,x:x1,z:z1},segments:[{t0:.25,t1:1.75,x0,z0,x1,z1}]}]}};}
@@ -57,6 +59,44 @@ for(const {startTime,endTime,far,near=[2.299999952316284,-3.122849275568831e-16]
   assert.equal(f.support.prepareAnimalCrop(offer(near,far,startTime+Number.EPSILON*startTime),{terrainManifest}),null);
   f.residency.get(cx,0).visible=false;
   assert.equal(f.support.prepareAnimalCrop(offer(near,far),{terrainManifest}),null);
+ }finally{f.close();}
+});
+
+test('a translated crop route retains the same terrain support and packed motion',()=>{
+ const f=setup(),terrainManifest={epoch:'e',chunks:[{cx:0,cz:0,revision:1}]};
+ function offer(startTime,ticket){
+  const turnDistance=17.625000000000004,endDistance=20.25;
+  const worldBoundary={version:1,authorityEpoch:'test',nativeSession:1,ticket,effectiveTime:startTime};
+  const endTime=startTime+endDistance/1.5,radius=1.1;
+  const rows=Float64Array.of(
+    startTime,.2,.1,0,0,0,0,0,0,0,0,0,0,0,0,1.5,
+    startTime+turnDistance/1.5,17.825,.1,turnDistance,turnDistance/1.5,0,1,0,0,0,0,0,turnDistance,0,0,1.5,
+    endTime,17.825,2.725,endDistance,endDistance/1.5,0,2,1,0,0,0,0,endDistance,0,0,0);
+  const reference={version:1,kind:26,worldBoundary,endTime,sourceControlSequence:52,actorId:68,bodyId:6,
+    targetId:43,centerId:2,requestSequence:49,slot:8,generation:107,radius,x:.2,z:.1,phase:0,yaw:0,
+    targetX:19,targetZ:3,centerX:-12,centerZ:0};
+  return {version:1,kind:'native-animal-crop-route-proposal',worldBoundary,reference,startTime,endTime,
+    rowWidth:16,motionMode:'animal',motionFlags:0,radius,profile:0,authorizedAutonomy:false,gates:[],rows,
+    motionAges:nativeAnimalMotionAges(rows,1.5,0,0)};
+ }
+ try{
+  const prepared=offer(.05,1),acquired=offer(4.949999999999974,2);
+  assert.equal(nativeMotionPresentationMatches({...prepared,motionAges:undefined},{...acquired,motionAges:undefined},[]),false);
+  assert.equal(nativeMotionPresentationMatches(prepared,acquired,[]),true);
+  const a=f.support.prepareAnimalCrop(prepared,{terrainManifest}),b=f.support.prepareAnimalCrop(acquired,{terrainManifest});
+  assert.deepEqual(a.actor.segments,b.actor.segments);
+  assert(a.actor.segments.length>20);
+  const old=prepareAnimalCropGpuTable(a),current=prepareAnimalCropGpuTable(b);
+  assert.deepEqual(old.data,current.data);
+  assert.equal(current.epoch,acquired.startTime);
+  assert.equal(current.end.at,acquired.endTime);
+
+  const detour={...acquired,rows:acquired.rows.slice()};
+  detour.rows[18]+=.25;
+  assert.equal(nativeMotionPresentationMatches(prepared,detour,[]),false);
+  acquired.motionAges[1]+=.001;
+  assert.equal(nativeMotionPresentationMatches(prepared,acquired,[]),false);
+  assert.throws(()=>f.support.prepareAnimalCrop(acquired,{terrainManifest}),/ages differ/);
  }finally{f.close();}
 });
 

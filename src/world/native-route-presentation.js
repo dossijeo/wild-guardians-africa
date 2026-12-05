@@ -1,4 +1,4 @@
-import {copyNativePresentationSamples} from './native-presentation-samples.js';
+import {copyNativeMotionAges,copyNativePresentationSamples} from './native-presentation-samples.js';
 import {copyNativeRouteReference} from './native-route-reference.js';
 import {copyNativeGatePresentation} from './native-gate-presentation.js';
 import {copyNativeWorldBoundary} from './native-world-boundary.js';
@@ -27,9 +27,11 @@ export function copyNativeRoutePresentation(value){
  const nativeRoute=copyNativeRouteReference(value.nativeRoute),worldBoundary=copyNativeWorldBoundary(value.worldBoundary);
  if(worldBoundary&&(worldBoundary.authorityEpoch!==nativeRoute.routeHandle.authorityEpoch||worldBoundary.nativeSession!==nativeRoute.routeHandle.session))throw TypeError('Native presentation belongs to another world');
  const samples=copyNativePresentationSamples(value);
+ const motionAges=copyNativeMotionAges(value,samples);
  const sources=value.gates??[];
  if(!Array.isArray(sources)||sources.length>1024||sources.length&&!value.nativeCrossingAdmitted)throw TypeError('Invalid native route gate resources');
  const gates=sources.map(gate=>copyNativeGatePresentation(gate,{nativeRoute,startTime:value.startTime,endTime:value.endTime}));
  if(new Set(gates.map(gate=>gate.gateId)).size!==gates.length)throw TypeError('Duplicate native route gate resource');
- return Object.freeze({kind:value.kind,version:value.version,rowWidth:width,nativeRoute,worldBoundary,startTime:value.startTime,endTime:value.endTime,motionMode:value.motionMode,motionFlags,profile:value.profile,radius:value.radius,executionScope:value.executionScope,nativeCrossingAdmitted:value.nativeCrossingAdmitted,authorizedAutonomy:false,rows:samples,gates:Object.freeze(gates)});
+ if(motionAges&&(value.executionScope!=='native-animal-crop-route'||gates.length))throw TypeError('Unexpected native motion ages');
+ return Object.freeze({kind:value.kind,version:value.version,rowWidth:width,nativeRoute,worldBoundary,startTime:value.startTime,endTime:value.endTime,motionMode:value.motionMode,motionFlags,profile:value.profile,radius:value.radius,executionScope:value.executionScope,nativeCrossingAdmitted:value.nativeCrossingAdmitted,authorizedAutonomy:false,rows:samples,...(motionAges?{motionAges}:{}),gates:Object.freeze(gates)});
 }

@@ -235,9 +235,18 @@ static double resumeProjectionTime(double value,bool up){
 static bool sameNativeMotionDraft(const PendingNativeMotionDraft& a,const PendingNativeMotionDraft& b,bool projection=false){
   if(a.taskIdentity!=b.taskIdentity||a.slot!=b.slot||a.generation!=b.generation||a.body!=b.body||a.route.points!=b.route.points||a.route.gateReservations!=b.route.gateReservations||a.rows.size()!=b.rows.size())return false;
   for(size_t i=0;i<a.header.size();i++)if(i!=10&&i!=11&&i!=23&&a.header[i]!=b.header[i])return false;
-  const double oldDuration=a.header[11]-a.header[10],newDuration=b.header[11]-b.header[10];
+  // Animal drafts carry no gate waits. A moved origin can round the same
+  // relative knot differently when converted to and from absolute time.
+  const bool animalAges=projection&&a.animalRouteSource&&b.animalRouteSource&&a.route.holds.empty()&&b.route.holds.empty();
+  const double oldDuration=animalAges?routeMotionTimeAtDistance(a.route,a.header[12]):a.header[11]-a.header[10],
+    newDuration=animalAges?routeMotionTimeAtDistance(b.route,b.header[12]):b.header[11]-b.header[10];
   if((projection?resumeProjectionTime(oldDuration,false):oldDuration)!=(projection?resumeProjectionTime(newDuration,false):newDuration))return false;
   for(size_t i=0;i<a.rows.size();i++){
+    if(animalAges&&i%16==0){
+      const double oldAge=routeMotionTimeAtDistance(a.route,a.rows[i+3]),newAge=routeMotionTimeAtDistance(b.route,b.rows[i+3]);
+      if(oldAge!=newAge||a.route.startTime+oldAge!=a.rows[i]||b.route.startTime+newAge!=b.rows[i])return false;
+      continue;
+    }
     const double oldValue=i%16?a.rows[i]:a.rows[i]-a.route.startTime,newValue=i%16?b.rows[i]:b.rows[i]-b.route.startTime;
     if(projection?(i%16?float(oldValue)!=float(newValue):resumeProjectionTime(oldValue,true)!=resumeProjectionTime(newValue,true)):oldValue!=newValue)return false;
   }

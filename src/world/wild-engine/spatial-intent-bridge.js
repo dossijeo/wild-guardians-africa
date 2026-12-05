@@ -78,6 +78,7 @@ import {wallCollisionFrame} from '../wall-collision-frame.js';
 import {readNativeGateStaticWitness} from './spatial-gate-intents.js';
 import {copyNativeWorldBoundary,sameNativeWorldBoundary} from '../native-world-boundary.js';
 import {NATIVE_ROUTE_PRESENTATION_VERSION,NATIVE_ROUTE_PRESENTATION_WIDTH} from '../native-route-presentation.js';
+import {nativeAnimalMotionAges} from '../native-presentation-samples.js';
 import {applyConfirmedTaskAssignments,notifyWorkerPlanningChange,
   observeTaskChanges,releaseTask,replaceTasks} from '../../simulation/tasks.js';
 
@@ -2947,9 +2948,10 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       if(h[1]!==actor||h[2]!==initial.body||h[8]!==initial.x||h[9]!==initial.z||h[7]!==initial.radius||
          h[10]!==t[3]||h[21]!==initial.requestSequence||count!==h[19]||count<1||count>16384)throw Error('Native crop route differs from its resting source');
       const rows=Float64Array.from(new Float64Array(wasm.memory.buffer,call('_rows_ptr'),count*16));
+       const motionAges=nativeShelteredSavannaCropWave(state)?nativeAnimalMotionAges(rows,h[13],h[14],h[15]):null;
       return copyNativeAnimalCropProposal({version:1,kind:'native-animal-crop-route-proposal',reference:{...base,generation:h[4],slot:h[20],endTime:h[11]},
         worldBoundary,startTime:h[10],endTime:h[11],motionMode:'animal',motionFlags:0,radius:h[7],profile:h[5],
-        rowWidth:16,rows,gates:[],authorizedAutonomy:false},kind);
+         rowWidth:16,rows,...(motionAges?{motionAges}:{}),gates:[],authorizedAutonomy:false},kind);
     }
 
     function checkEncounterRetreatDraft(){
@@ -3388,7 +3390,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       speed:data[4],radius:data[5],origin:Object.freeze({x:data[6],z:data[7]}),distance:data[8],
       duration:data[3]-data[2],assignmentSequence:data[11],profile:data[12],points,distances,
       executionScope:animal?'native-animal-crop-route':gateAdmitted?'native-desert-gate-crossing':gateCandidate?'unadmitted-desert-gate-candidate':resumable?'native-desert-worker-suffix':data[10]===2?'static-desert-worker':'static-desert-animal',authorizedAutonomy:false,
-      ...(animal?{nativeAnimalRoute:animal}:{}),
+      ...(animal?{nativeAnimalRoute:animal,runDistance:data[16],runSpeed:data[17]}:{}),
       ...(resumable?{resumable:true,motionOffset:Object.freeze({distance:offsets[0],phase:offsets[1],runPhase:offsets[2],walkPhase:offsets[3],carryPhase:offsets[4],runDistance:offsets[5],walkDistance:offsets[6]})}:{}),
       ...(gateCandidate||gateAdmitted?{holds:Object.freeze(holds),authorizedPassage:false,nativeCrossingAdmitted:gateAdmitted}:{}),
       ...(held?{initialHold:Object.freeze({gateId:hold[0],from:hold[1],until:hold[2]})}:{}),
@@ -4277,9 +4279,11 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         positions:mechanism.positions,leafFlags:mechanism.leafFlags,rows:Float64Array.from(data.slice(21)),authorizedAutonomy:false},
         {nativeRoute,startTime,endTime:plan.endTime});
     });
+    const motionAges=plan.nativeAnimalRoute&&nativeShelteredSavannaCropWave(owningState)?
+      nativeAnimalMotionAges(rows,plan.speed,plan.runDistance,plan.runSpeed):null;
     return Object.freeze({kind:'native-route-presentation',version:NATIVE_ROUTE_PRESENTATION_VERSION,rowWidth:NATIVE_ROUTE_PRESENTATION_WIDTH,
       nativeRoute,
-      worldBoundary,startTime,endTime:plan.endTime,motionMode:plan.motionMode??'animal',motionFlags:plan.motionFlags??0,profile:plan.profile,radius:plan.radius,executionScope:plan.executionScope,nativeCrossingAdmitted:plan.nativeCrossingAdmitted===true,authorizedAutonomy:false,rows,gates:Object.freeze(gates)});
+      worldBoundary,startTime,endTime:plan.endTime,motionMode:plan.motionMode??'animal',motionFlags:plan.motionFlags??0,profile:plan.profile,radius:plan.radius,executionScope:plan.executionScope,nativeCrossingAdmitted:plan.nativeCrossingAdmitted===true,authorizedAutonomy:false,rows,...(motionAges?{motionAges}:{}),gates:Object.freeze(gates)});
   };
   const beginNativeRouteExecution=()=>{
     syncBoundaryTime();const result=wasm.nav_intent_execution_begin();

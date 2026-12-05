@@ -1400,8 +1400,29 @@
           "receiptSha256": "fc972acb8642b49e4f63ba4a5520733b9e6a03eb9a804cd48c5b8fa6aa3b68c0"},
         "comparison": ".cache/native-multi-animal/crop-control-cohort/day44-eastern-admission-comparison.json",
         "comparisonSha256": "e52f58c20e6f3f5218567a2d5f2f7d2eb3c821001c39065a18fd3338abb28484",
-        "limits": "El reloj de Hosted empieza tras el resume confirmado de la revelación. Se elimina el descarte por esa pausa. Persiste la divergencia de orden tras la revalidación temporal y sigue pendiente el corte físico con revocación en vivo. Los tiempos de primera entrega varían entre aperturas y no califican la latencia.",
-        "tests": {"passed": 81, "failed": 0}
+        "limits": "El cambio del arranque elimina el descarte por la pausa de revelación. En ese primer control, la revalidación temporal aún cambiaba el orden. Los tiempos de primera entrega varían entre aperturas y no califican la latencia.",
+        "tests": {"passed": 81, "failed": 0},
+        "relativeMotionKnots": {
+          "cause": "Con la misma ruta al pasar de t0,05 a t4,95, restar la hora absoluta antes de redondear a Float32 movía dos nudos una unidad de representación. Coincidían el cuerpo, el blanco y el corredor recalculado.",
+          "behavior": "La oleada usa edades calculadas desde las distancias y velocidades nativas antes de añadir la hora de publicación. La adquisición conserva el cotejo exacto con los nudos de WASM y las comprobaciones de trayectoria y reserva. El terreno subdivide en el mismo dominio relativo y el reloj de Draw conserva la frontera absoluta adquirida.",
+          "heldCpu": {"actor": 95, "body": 1, "target": 63, "preparedAt": 0.05, "acquiredAt": 4.95, "firstDrawAge": 0,
+            "receipt": ".cache/native-multi-animal/crop-control-cohort/relative-crop-motion/held-cpu.log",
+            "receiptSha256": "16a11b072ed8a7e63df1d6822e6fc60aecc1ea792473fab7359f11240f56c1b9"},
+          "firstNvidiaSubmit": {"frame": 53, "actor": 95, "body": 1, "target": 63, "ticket": 2, "at": 4.6, "age": 0, "drainConfirmations": 2,
+            "receipt": ".cache/native-multi-animal/crop-control-cohort/day44-eastern-relative-motion-nvidia.json",
+            "receiptSha256": "3c34279a89bff5d61d6682970dc8b6fbc9bafcaf632d4e3cc7bd3d1390a68478"},
+          "completeCpuWave": {"end": 286.67, "acquisitions": 89, "hits": 39, "misses": 0, "withdrawals": 11,
+            "receipt": ".cache/native-multi-animal/crop-control-cohort/day44-eastern-relative-motion-cpu.json",
+            "receiptSha256": "b5ef3522a0b77d3b8586446ee9ac61e8385edfec753ae99e108882cadb6f0544"},
+          "regression": {"passed": 115, "failed": 0, "nativeAdmission": "tests/native-terrain-route-adoption.test.js",
+            "packedTerrain": "tests/confirmed-terrain-support.test.js",
+            "baseline": "WASM anterior. El mismo caso termina con el paquete abortado y el test falla en la adquisición.",
+            "candidateLogSha256": "c2c2cffe6f96011c094ce51244adcc5242df0a36cf9f50206beb2dbb41788bd7",
+            "previousBinaryLogSha256": "3586eb229afa6a3957ce8ae7d172c4d6ee862f209fd3e57764061e26093b2060",
+            "webGpuBuild": ".cache/native-multi-animal/crop-control-cohort/relative-crop-motion/product-build.log"},
+          "wasmSha256": {"standalone": "52c3c36027366b66267ede6d3be3371d6f679b5c3a486ebb6c65844132f2fb04",
+            "pthread": "7392ba2f37603c368864c1dad177d19f8f10a6652c12377680f8c6ccc58281c7"}
+        }
       },
       "nvidia": {
         "scope": "Mismo guardado desde Continuar, WebGPU Worker y Draw. El orden de admisión de esta ejecución no activó la revocación por reserva.",

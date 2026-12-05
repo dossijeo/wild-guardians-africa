@@ -54,8 +54,9 @@ export function createConfirmedTerrainSupport({residency,biome,maxPieces=16384,m
  function prepareNativeMotion(presentation,terrainManifest,actorId,kind){
   // Native support depends on the complete corridor, not unrelated regions
   // announced by the authority. The kernel checks all used revisions below.
-  const {rows,startTime:start,endTime:end}=presentation,width=NATIVE_ROUTE_PRESENTATION_WIDTH,segments=[];
-  for(let i=width;i<rows.length;i+=width)segments.push({t0:rows[i-width],t1:rows[i],x0:rows[i-width+1],z0:rows[i-width+2],x1:rows[i+1],z1:rows[i+2]});
+  const {rows,motionAges}=presentation,width=NATIVE_ROUTE_PRESENTATION_WIDTH,segments=[];
+  const knot=i=>motionAges?motionAges[i/width]:rows[i],start=knot(0),end=knot(rows.length-width);
+  for(let i=width;i<rows.length;i+=width)segments.push({t0:knot(i-width),t1:knot(i),x0:rows[i-width+1],z0:rows[i-width+2],x1:rows[i+1],z1:rows[i+2]});
   const trace={start,end,terrainManifest,actors:[{actorId,continuous:true,timed:true,start:{at:start,x:rows[1],z:rows[2]},end:{at:end,x:rows.at(-width+1),z:rows.at(-width+2)},segments}]},result=preparePaths(trace,{wanted:null,sequence:presentation.nativeRoute?.assignmentSequence??null,physicalIds:[],sourceLimit:maxNativeSourceSegments,exactManifest:false,retainReplacement:kind==='native-farm-arrival-terrain-support',nativeWorker:kind!=='native-animal-crop-route-support'});
   return result?Object.freeze({kind,presentation,actor:result.actors[0],valid:result.valid,unchangedBy:result.unchangedBy,...(result.prepareReplacementSupport?{prepareReplacementSupport:result.prepareReplacementSupport}:{})}):null;
  }

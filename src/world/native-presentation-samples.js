@@ -9,3 +9,21 @@ export function copyNativePresentationSamples(value){
  }
  return rows.slice();
 }
+
+export function copyNativeMotionAges(value,rows){
+ const {motionAges:ages,startTime}=value;
+ if(ages===undefined)return undefined;
+ if(!(ages instanceof Float64Array)||ages.length!==rows.length/16||ages[0]!==0||
+    ages.some((age,i)=>!Number.isFinite(age)||i>0&&age<=ages[i-1]||startTime+age!==rows[i*16]))
+  throw TypeError('Native motion ages differ from the route knots');
+ return ages.slice();
+}
+
+// Kind 26 has no holds. Use the same distance schedule as the native route,
+// before adding its publication epoch.
+export function nativeAnimalMotionAges(rows,speed,runDistance,runSpeed){
+ return Float64Array.from({length:rows.length/16},(_,i)=>{
+  const distance=rows[i*16+3],running=Math.min(distance,runDistance);
+  return (running>0?running/runSpeed:0)+(distance-running)/speed;
+ });
+}
