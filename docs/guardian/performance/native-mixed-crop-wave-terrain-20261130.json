@@ -1318,7 +1318,34 @@
         "scope": "Checkpoint público durante las dos solicitudes pendientes. Al recrear la autoridad, el baseline conserva ambos blancos, cuerpos y poses. El Host presenta cuadro 1 en una época nueva al mismo reloj.",
         "restoredActors": [101, 102],
         "firstDraw": 1,
-        "receipt": ".cache/native-multi-animal/crop-control-cohort/day44-reservation-stop-restore.json"
+        "receipt": ".cache/native-multi-animal/crop-control-cohort/day44-reservation-stop-restore.json",
+        "nvidiaContinue": {
+          "scope": "Continuar desde un guardado tomado después de las revocaciones, con el perfil normal WebGPU Worker. El arnés repone la vista del guardado de arranque. La revocación en vivo pertenece al control determinista. Draw acredita las dos rutas restauradas y su primer uso a edad cero.",
+          "firstUse": [
+            {"actor": 102, "body": 8, "target": "plant-79", "draw": 224, "elapsed": 196.95, "age": 0},
+            {"actor": 101, "body": 7, "target": "plant-77", "draw": 233, "elapsed": 207.15, "age": 0}
+          ],
+          "samePoseAndPhase": true,
+          "drainConfirmations": 2,
+          "receipt": ".cache/native-multi-animal/crop-control-cohort/day44-reservation-stop-checkpoint-nvidia.json",
+          "receiptSha256": "7a0b030e8e198f692a4ba5bc48cd30cc6e8284777f911e61d1cddfeea34885e3"
+        },
+        "nvidiaDrawLoss": {
+          "scope": "Mismo guardado tomado tras las revocaciones, abierto desde Continuar. Se pierde el dispositivo NVIDIA Turing con 101 y 102 todavía pendientes en la nueva época. Dos fences certifican el primer cuadro del sustituto. La pérdida del Draw que presenció la revocación en vivo se comprobó aparte con el Host determinista.",
+          "lastOriginalDraw": {"draw": 85, "elapsed": 118.5, "worldTicket": 3},
+          "heldAt": 119.6,
+          "firstReplacementDraw": 1,
+          "fences": [1, 2],
+          "retainedPeerActors": [97],
+          "readmissions": [
+            {"actor": 102, "body": 8, "target": "plant-79", "request": 19, "draw": 57, "elapsed": 157.8, "drawTicket": 29, "age": 0},
+            {"actor": 101, "body": 7, "target": "plant-77", "request": 18, "draw": 79, "elapsed": 173.05, "drawTicket": 35, "age": 0}
+          ],
+          "samePoseAndPhase": true,
+          "drainConfirmations": 2,
+          "receipt": ".cache/native-multi-animal/crop-control-cohort/day44-reservation-stop-checkpoint-loss-nvidia.json",
+          "receiptSha256": "8356bc19850347bd4047fc18f478219488cc28de57f69d35647abc087ec37e23"
+        }
       },
       "drawLossWithBothRequestsPending": {
         "scope": "Game, WASM standalone y puertos de producto con cola determinista. Se pierde el dispositivo de Draw a t111,40 tras publicarse las revocaciones, con ambas solicitudes sin adquirir. El sustituto presenta el mismo mundo confirmado y recupera tres Route26 de otros animales. Las solicitudes se readmiten sin cambiar cuerpo, objetivo, pose, fase ni número de solicitud.",

@@ -2757,8 +2757,11 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   la oleada en NVIDIA con otro orden que no necesitó ese relevo. En el
   Host determinista, la pérdida de Draw a t111,40 conserva ambos pedidos
   pendientes y las tres rutas de otros animales. El sustituto presenta el
-  mundo retenido, readmite 101 y 102 y llega a las once salidas. Queda
-  calificar el mismo corte en hardware. [Recibo y contraste](performance/native-mixed-crop-wave-terrain-20261130.json).
+  mundo retenido, readmite 101 y 102 y llega a las once salidas. En NVIDIA,
+  «Continuar» desde el guardado posterior a la revocación también recupera
+  Draw con ambas solicitudes pendientes. Dos fences certifican el mundo y
+  el sustituto presenta las dos rutas a edad cero. Queda provocar la
+  revocación en vivo en esa misma sesión física. [Recibo y contraste](performance/native-mixed-crop-wave-terrain-20261130.json).
 
   Si un Idle20 o Idle21 vigente ocupa el destino exacto de la entrega, WASM
   conserva la espera antes de planificar el corredor. Al adquirir el paseo
