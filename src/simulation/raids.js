@@ -877,13 +877,35 @@ function desertGateDamageFromFirstNight(state,gate,hp,before){
  return !!pair&&!!first&&pair.damage.simulationTime>=first.simulationTime&&pair.receipt.hp===hp&&
    pair.receipt.previousHp>hp&&first.raidFacts.actors.some(actor=>actor.id===pair.damage.animalId&&actor.species===pair.hit.species);
 }
-export function nativeDesertDamagedGateTarget(state,animal,gate){
- if(!desertSecondNightHyena(state,animal)||!gate?.gate||isFixedGate(gate)||gate.status!=='intact'||
-    !nativeGateModelId(gate.material)||gate.gateOpen!==0||animal.hitsRemaining!==3||
+function desertDamagedGateAtSpawn(state,animal,gate,spawn){
+ if(!spawn||!gate?.gate||isFixedGate(gate)||gate.status!=='intact'||
+    !nativeGateModelId(gate.material)||gate.gateOpen!==0||
     gate.hp>animalStructureDamage(animal)*(1-wallDamageReduction(gate,state)))return false;
- const spawn=desertMovingHomeSpawn(state,animal);
- return !!spawn&&spawn.raidFacts.actors[0].hitsRemaining===3&&
+ return spawn.raidFacts.actors[0].hitsRemaining===3&&
    desertGateDamageFromFirstNight(state,gate,gate.hp,spawn.simulationTime);
+}
+export function nativeDesertDamagedGateTarget(state,animal,gate){
+ return desertSecondNightHyena(state,animal)&&animal.hitsRemaining===3&&
+   desertDamagedGateAtSpawn(state,animal,gate,desertMovingHomeSpawn(state,animal));
+}
+function desertDirectCenterSpentHits(state,animal,spawn){
+ const center=state.structures[0];
+ if(!operational(center)||animal.hitsRemaining<0||animal.hitsRemaining>=3||
+    (animal.targetId?animal.targetId!==center.id:animal.hitsRemaining!==0||animal.reservation))return false;
+ let count=0,last;
+ for(let i=state.events.lastIndexOf(spawn)+1;i<state.events.length;i++){
+   const damage=state.events[i];
+   if(damage.type!=='StructureHit'||damage.animalId!==animal.id)continue;
+   const hit=state.events[i+1];
+   if(damage.targetId!==center.id||damage.structureHit?.kind!=='center'||damage.simulationTime>state.elapsed||
+      hit?.type!=='AnimalLogicalHit'||hit.targetId!==center.id||hit.species!==animal.species||
+      hit.presentation?.target?.kind!=='center'||hit.presentation.shield!==null||hit.attackId===last?.attackId||
+      hit.simulationTime!==damage.simulationTime||hit.presentation.elapsed!==damage.simulationTime)
+     return false;
+   count++;last=hit;
+ }
+ return count===3-animal.hitsRemaining&&
+   (animal.targetId?state.raid.reservations[animal.reservation]===animal.id:last?.attackId===animal.attackId);
 }
 export function nativeDesertDamagedGatePresentation(state,animal,reference){
  if(reference.purpose!=='gate'||animal?.species!=='hyena'||animal.id!=='animal-'+reference.actorId||
@@ -896,11 +918,13 @@ export function nativeDesertDamagedGatePresentation(state,animal,reference){
    subject.center.x===reference.centerX&&subject.center.z===reference.centerZ;
 }
 function nativeDesertMovingHomeCenterRaid(state,animal,requiresGate=false){
- if(!desertMovingHomeSpawn(state,animal))return false;
+ const spawn=desertMovingHomeSpawn(state,animal);
+ if(!spawn)return false;
  const gates=state.structures.filter(wall=>wall.gate);
  const movingGates=gates.filter(wall=>!isFixedGate(wall));
  const wounded=gates.filter(wall=>wall.hp!==wall.maxHp);
- const validHealth=animal.species==='hyena'?wounded.length===1&&nativeDesertDamagedGateTarget(state,animal,wounded[0]):!wounded.length;
+ const validHealth=animal.species==='hyena'?wounded.length===1&&desertDamagedGateAtSpawn(state,animal,wounded[0],spawn)&&
+   (animal.hitsRemaining===3||desertDirectCenterSpentHits(state,animal,spawn)):!wounded.length;
  // Only the second-night pair can nominate a closed peer. The authority
  // still needs Home's exact future crossing before revoking its route.
  const closedPeer=animal.species==='hyena'&&gates.length===2&&movingGates.length===2&&

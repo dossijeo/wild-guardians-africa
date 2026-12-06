@@ -3685,10 +3685,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     huella nativa. El recorrido determinista compró el muro y la segunda
     hoja desde el amanecer original de Desierto 259. El checkpoint que
     produjo se recargó por «Continuar» en NVIDIA y conservó el muro a 100
-    HP hasta el fin de incursión. Otra ubicación probada cambia el punto
-    de entrada y hace que la hiena elija el centro al nacer, un caso que
-    la admisión actual de esa incursión todavía rechaza.
-    [Recibo de colocación individual](performance/native-single-solid-wall-placement-20261206.json).
+    HP hasta el fin de incursión. Con el muro en (55, 20), Game elige el
+    centro al nacer. El control con Game, WASM y Draw determinista
+    acredita Home18/19, los tres golpes al centro y Retreat con el mismo
+    cuerpo y ambos portones intactos. Quedan la recarga y NVIDIA para
+    este segundo recorrido.
+    [Recibo de colocación individual](performance/native-single-solid-wall-placement-20261206.json) ·
+    [Control de ataque directo](performance/native-desert-direct-center-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.

@@ -1,0 +1,31 @@
+{
+  "base": "dcc79bd533bd16570dd1764eafa282de593728fc",
+  "fixture": "tests/fixtures/desierto259-late-peer-dawn.json.gz",
+  "fixtureSha256": "a7916f8094f5c8ea7e734ab723d53da4263818d3febb546cd3a4c82df23bae45",
+  "reproduction": "tests/native-desert-second-night-gate-ruin.test.js: A paid wall can send the second-night hyena directly to the center while Home is moving",
+  "inputs": {
+    "peerGate": {"x": 60, "z": 1.3, "yaw": 0.15},
+    "solidWall": {"x": 55, "z": 20, "yaw": 0},
+    "selectedTarget": "structure-2",
+    "spawnTime": 926.2895194945065
+  },
+  "diagnosis": {
+    "base": "The moving Home admission rejected the center selected by Game when the wounded gate was still intact.",
+    "birthOnlyControl": "WASM accepted the center route. After attack-34 at 948.9, the finished-strike owner failed the cohort check because the hyena had two of its three original hits left.",
+    "candidate": "Verify the wounded gate from the first night's damage receipt and use paired center damage and impact events to account for spent hits. Retain the current native checks for the exact route, gate poses and finished strike."
+  },
+  "result": {
+    "engine": "Game and canonical WASM with the production authority, resource channel and deterministic Draw queue",
+    "programs": ["Approach26", "Strike27", "Approach26", "Strike27", "Approach26", "Strike27", "Retreat26"],
+    "animalBody": 2,
+    "homeArrivalCount": 1,
+    "centerHp": [600, 575, 550, 525],
+    "attacks": ["attack-34", "attack-37", "attack-40"],
+    "gateHp": [20, 60],
+    "solidWallHp": 100,
+    "ruinCount": 0,
+    "raidEndedCount": 1,
+    "raidEndedTime": 961.2999999995857
+  },
+  "remainingValidation": ["public reload inside the direct-center raid", "physical WebGPU presentation and cadence"]
+}

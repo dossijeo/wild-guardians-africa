@@ -701,7 +701,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         motor.target!==1||!(motor.at>=game.elapsed&&motor.endsAt>motor.at)||
         !moving.binding.gateIds.includes(gateId)||!(crossing?.from>=motor.endsAt))return;
     }
-    if(!movingHomeTarget||damagedGateFlight&&!gateAttack||
+    if(!movingHomeTarget||damagedGateFlight&&!gateAttack&&movingHomeTarget.target!==center||
        !(gateAttack||(movingHomeTarget.target===center?centerCohort:movingCrop&&canAttackCrop(game,movingHomeTarget.target)))||
        movingHomeTarget.native||movingHomeTarget.shieldId||!movingHomeTarget.approach.path?.length||
        !planner.requestNativeMovingHomeFlight(moving,raidSpawnSequence))return;
@@ -720,7 +720,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     for(const gate of nativeGateOwners){
      const mechanism=planner.nativeGateMechanismPose(gate.id);
      if(gate.status!=='intact'||gate.hp!==gate.maxHp&&
-        !(gate===movingHomeTarget?.target&&nativeDesertDamagedGateTarget(game,animal,gate))||
+        !(nativeDesertDamagedGateTarget(game,animal,gate)&&
+          (gate===movingHomeTarget?.target||movingHomeTarget?.target===game.structures[0]))||
         !mechanism||mechanism.authorityEpoch!==boundary.authorityEpoch||
         mechanism.nativeSession!==boundary.nativeSession||mechanism.sampledAt!==game.elapsed||mechanism.opening!==gate.gateOpen)return;
      if(!reservations.delete(mechanism.gateId))stationaryGates.push({gate,mechanism});

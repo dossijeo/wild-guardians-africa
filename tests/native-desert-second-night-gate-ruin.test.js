@@ -24,7 +24,7 @@ import {nativeProductionAuthority,untilProduction} from './helpers/native-produc
 import {readClientAssignment,settleReplacementFrame} from './helpers/native-center-ruin-recovery.js';
 import {fixture,flush,pair,preparedWorldDraw} from './helpers/remote-webgpu-fixture.js';
 
-async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHomeCheckpoint=false,delayHomeArrival=false,movingPeer=false,latePeer=false,buySolidWall=false,homeBeforeStrike=false,readyAtRuin=false,holdHomeReady,pauseBeforeRuin=false,retirePendingCenter=false,holdStrikeReadyTurns=0,loseStrikeAtReady=false,delayCenterSuccessor=false}={}){
+async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHomeCheckpoint=false,delayHomeArrival=false,movingPeer=false,latePeer=false,solidWallSite=null,homeBeforeStrike=false,readyAtRuin=false,holdHomeReady,pauseBeforeRuin=false,retirePendingCenter=false,holdStrikeReadyTurns=0,loseStrikeAtReady=false,delayCenterSuccessor=false,directCenter=false}={}){
  const start=deserialize(disk),{port1,port2}=new MessageChannel(),session='desert-second-night';
  const terrain=createTerrainPublication({port:port1,session,epoch:session,retainRevisions:true});
  const restoring=!!start.workerNativeAuthorityCheckpoint;
@@ -361,10 +361,10 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
     assert.equal(peerPurchase.gateOpen,0);
     assert(Object.hasOwn(state.ledger.entries,'late-peer-gate'));
    }
-   if(buySolidWall&&!paidWall&&peerPurchase){
+   if(solidWallSite&&!paidWall&&peerPurchase){
     const id=`structure-${state.nextId}`;
     const paid=await command({kind:'placeStructure',id:'late-solid-wall',
-     structure:{kind:'wall',material:'zarzas',gate:false,x:98,z:-16,yaw:0}},{structure:true});
+     structure:{kind:'wall',material:'zarzas',gate:false,...solidWallSite,yaw:0}},{structure:true});
     assert.equal(paid.value,true);
     assert(Object.hasOwn(state.ledger.entries,'late-solid-wall'));
     paidWall=state.structures.find(wall=>wall.id===id);
@@ -456,7 +456,7 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
       state.structures.find(s=>s.id==='structure-5').status==='collapsing')withHome=await save();
   }
   if(replaceDraw)assert(draw,'Expected to replace Draw at the selected ruin cut');
-  if(latePeer)assert.deepEqual([...gateAdoptions],[26,27]);
+  if(latePeer)assert.deepEqual([...gateAdoptions],directCenter?[]:[26,27]);
   assert.deepEqual([...errors,...world.errors,...world.faults,...(draw?.errors??[])],[]);
   return {state,events,spawnState,shared:await firstCenter,ruined:await ruin,records:world.records,beforeRuin,afterRuin,withHome,gateHomeCut,peerPurchase,paidWall,ruinState,centerRouteCut,openingCut,ruinRetry,heldStrikeTime};
  }finally{
@@ -1084,7 +1084,7 @@ test('Moving peer rejects a solid wall whose saved collision footprint differs f
 
 test('A solid wall paid before the second raid survives the moving gate ruin checkpoint',{timeout:90000},async()=>{
  const disk=gunzipSync(readFileSync(new URL('./fixtures/desierto259-late-peer-dawn.json.gz',import.meta.url))).toString();
- const continuous=await playSecondNight(disk,{latePeer:true,buySolidWall:true,checkpoint:true});
+ const continuous=await playSecondNight(disk,{latePeer:true,solidWallSite:{x:98,z:-16},checkpoint:true});
  const {beforeRuin,paidWall}=continuous;
  assert(beforeRuin);
  const saved=deserialize(beforeRuin),flight=settledMixedFlightStartup(saved);
@@ -1100,6 +1100,38 @@ test('A solid wall paid before the second raid survives the moving gate ruin che
  assert.deepEqual(reloaded.events,continuous.events.filter(event=>event.simulationTime>saved.elapsed));
  assert.deepEqual(reloaded.state.structures.find(wall=>wall.id===paidWall.id),paidWall);
  assert.deepEqual(reloaded.state.ledger,continuous.state.ledger);
+});
+
+test('A paid wall can send the second-night hyena directly to the center while Home is moving',{timeout:90000},async()=>{
+ const disk=gunzipSync(readFileSync(new URL('./fixtures/desierto259-late-peer-dawn.json.gz',import.meta.url))).toString();
+ const {state,events,spawnState,shared,records,paidWall,peerPurchase}=await playSecondNight(disk,
+  {latePeer:true,solidWallSite:{x:55,z:20},directCenter:true});
+ const [animal]=spawnState.raid.animals;
+ assert.equal(animal.targetId,'structure-2');
+ assert.equal(animal.hitsRemaining,3);
+ assert.equal(spawnState.workers[0].status,'fleeing');
+ const approach=shared.bindings.find(row=>row.nativeAnimalCrop)?.nativeAnimalCrop;
+ const home=shared.bindings.find(row=>row.nativeHome)?.nativeHome;
+ assert(approach&&home);
+ assert.equal(approach.targetId,2);
+ assert.notEqual(approach.bodyId,home.bodyId);
+ const programs=records.filter(row=>row.committed&&row.cropBinding).map(row=>row.cropBinding);
+ assert.deepEqual(programs.map(({reference})=>[reference.kind,reference.purpose]),
+  [[26,'center'],[27,'center'],[26,'center'],[27,'center'],[26,'center'],[27,'center'],[26,'retreat']]);
+ assert(programs.every(({reference})=>reference.actorId===approach.actorId&&reference.bodyId===approach.bodyId));
+ const arrivals=records.filter(row=>row.committed&&row.kind==='home-arrival');
+ assert.equal(arrivals.length,1);
+ const hits=events.filter(event=>event.type==='AnimalLogicalHit');
+ assert.deepEqual(hits.map(hit=>hit.attackId),programs.filter(({reference})=>reference.kind===27).map(({attackId})=>'attack-'+attackId));
+ assert.deepEqual(events.filter(event=>event.type==='StructureHit').map(event=>[event.targetId,event.structureHit.hp]),
+  [['structure-2',575],['structure-2',550],['structure-2',525]]);
+ assert.equal(events.filter(event=>event.type==='StructureRuined').length,0);
+ assert.equal(events.filter(event=>event.type==='RaidEnded').length,1);
+ assert.equal(state.structures.find(s=>s.id==='structure-5').hp,20);
+ assert.equal(state.structures.find(s=>s.id===peerPurchase.id).hp,60);
+ assert.equal(state.structures.find(s=>s.id===paidWall.id).hp,100);
+ assert.equal(state.workers[0].status,'home');
+ assert.equal(state.raid,null);
 });
 
 test('A gate bought during the second day opens under its Home lease as the damaged gate collapses',{timeout:90000},async()=>{
