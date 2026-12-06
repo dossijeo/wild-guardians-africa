@@ -341,11 +341,13 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         let home=peer?.pendingHomeRequest;
         const moving=peer?.homeProof?.reference,arrived=retiredRefuge?.reference;
         if(r.purpose==='gate'){
-          const source=arrived?.sourceHome.reference.sourceRequest;
-          return !peer&&arrived?.actorId===birth.workerActor&&arrived.bodyId===birth.workerBody&&
-            !!source?.homeFlightSourceSequence&&source.requestSequence===birth.sourceSequence&&
-            source.raidSpawnSequence===birth.raidSpawnSequence&&retiredRefuge.retiredSequence<=clock.intentSequence&&
-            nativeRecoveryCovers(r.worldBoundary,arrived.worldBoundary)&&animalCropMatchesRequest(r,actor.cropRequest);
+          const live=liveCenterFlightHome(birth)?.reference;
+          const retired=!peer&&arrived?.actorId===birth.workerActor&&arrived.bodyId===birth.workerBody&&
+            retiredRefuge.retiredSequence<=clock.intentSequence?arrived:null;
+          const source=live?.sourceRequest??retired?.sourceHome.reference.sourceRequest;
+          return !!source?.homeFlightSourceSequence&&source.requestSequence===birth.sourceSequence&&
+            source.raidSpawnSequence===birth.raidSpawnSequence&&
+            nativeRecoveryCovers(r.worldBoundary,(live??retired).worldBoundary)&&animalCropMatchesRequest(r,actor.cropRequest);
         }
         if(birth.carryHome){
           if(!home||!homeRequestCurrent(home,peer))home=moving&&homeRecordCurrent(moving,peer)?moving.sourceRequest:

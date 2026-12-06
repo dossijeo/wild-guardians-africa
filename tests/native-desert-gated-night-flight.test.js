@@ -154,8 +154,11 @@ async function advanceDrawing(world,command,publish){
  return result;
 }
 
-for(const view of [null,{bounds:[-24,-120,216,120],eye:{x:81.54427161156724,z:17.470671997662546},target:{x:72,z:0}}])
-test(`a Desert raid takes over a restored Home after its last gate crossing (${view?'Continue camera':'saved camera'})`, {timeout:30000}, async()=>{
+for(const {name,view,gate} of [
+ {name:'saved camera'},
+ {name:'Continue camera',view:{bounds:[-24,-120,216,120],eye:{x:81.54427161156724,z:17.470671997662546},target:{x:72,z:0}}},
+ {name:'gate target',gate:true,view:{bounds:[-24,-72,216,168],eye:{x:65,z:13},target:{x:72,z:0}}}
+])test(`a Desert raid takes over a restored Home after its last gate crossing (${name})`, {timeout:30000}, async()=>{
  const saved=gunzipSync(readFileSync(new URL('./fixtures/desierto709-dune-home-before-raid.json.gz',import.meta.url))).toString();
  const state=deserialize(saved),{port1,port2}=new MessageChannel(),session='desert-dune-home',errors=[];
  const producer=createTerrainPublication({port:port1,session,epoch:session,retainRevisions:true});
@@ -192,7 +195,7 @@ test(`a Desert raid takes over a restored Home after its last gate crossing (${v
    const next=await advanceDrawing(world,step,publish);
    const born=next.events.find(event=>event.type==='RaidSpawned');
    if(born){
-    if(view)assert.notDeepEqual(born.raidFacts.actors[0].spawn,{x:70.36397803178758,z:6.528047877989894},'the Continue camera cannot put the animal on the civil corridor');
+    if(name==='Continue camera')assert.notDeepEqual(born.raidFacts.actors[0].spawn,{x:70.36397803178758,z:6.528047877989894},'the Continue camera cannot put the animal on the civil corridor');
     assert(!next.residency.missing.includes('5,-1'),'a discarded crop search cannot precede the selected center approach');
     spawn=born;
    }
@@ -208,8 +211,14 @@ test(`a Desert raid takes over a restored Home after its last gate crossing (${v
   assert.notEqual(joint.animal.nativeAnimalCrop.bodyId,original.nativeHome.bodyId);
   assert.equal(joint.home.nativeHome.sourceRequest.raidSpawnSequence,Number(spawn.id.slice(6)));
   assert.equal(joint.animal.relativeTime,0);
-  assert.deepEqual(damage.map(row=>[row.targetId,row.structureHit.hp]),[['structure-2',580],['structure-2',560]]);
-  assert(world.snapshot().structures.filter(row=>row.gate).every(row=>row.hp===60));
+  assert.equal(joint.animal.nativeAnimalCrop.purpose,gate?'gate':'center');
+  if(gate){
+   const home=joint.home.nativeHome;
+   assert(joint.home.relativeTime>0&&joint.home.relativeTime<home.endTime-home.worldBoundary.effectiveTime);
+   assert.equal(joint.animal.nativeAnimalCrop.targetId,5);
+  }
+  assert.deepEqual(damage.map(row=>[row.targetId,row.structureHit.hp]),gate?[['structure-5',40],['structure-5',20]]:[['structure-2',580],['structure-2',560]]);
+  assert.deepEqual(world.snapshot().structures.filter(row=>row.gate).map(row=>row.hp),gate?[20,60]:[60,60]);
   assert.equal(world.snapshot().workers[0].status,'home');
   assert.deepEqual(world.snapshot().ledger,state.ledger);
   assert.deepEqual([...world.errors,...world.faults,...errors],[]);

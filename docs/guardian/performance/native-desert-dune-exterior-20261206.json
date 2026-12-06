@@ -201,6 +201,33 @@
       "addedExport": "nav_desert_home_spawn_clear"
     }
   },
+  "gateApproachDuringHome": {
+    "fixture": "tests/fixtures/desierto709-dune-home-before-raid.json.gz",
+    "cameraEyeXZ": [65, 13],
+    "cameraTargetXZ": [72, 0],
+    "priorDrawRejection": "Animal crop preparation lacks its current native source",
+    "focusedSuitePassed": 54,
+    "nvidiaContinue": {
+      "adapter": "NVIDIA Turing",
+      "homeFrame": 31,
+      "jointFrame": 52,
+      "jointDrawElapsed": 331.3359046828315,
+      "bodies": [1, 2],
+      "homeAgeAtJointFrame": 3.6999998092651367,
+      "homeExecutionEpoch": 327.63590468283485,
+      "animalProgramFrames": [52, 118, 147, 150, 190],
+      "animalProgramKinds": [26, 27, 26, 27, 26],
+      "animalProgramAges": [0, 0, 0, 0, 0],
+      "hitTarget": "structure-5",
+      "hitTimes": [342.855904682821, 350.48590468281407],
+      "targetHitPoints": [60, 40, 20],
+      "otherGateHitPoints": 60,
+      "raidEnded": 358.9059046828064,
+      "absenceFrame": 244,
+      "drained": true
+    },
+    "limit": "Both impacts occurred after Home19. This run establishes concurrent approach."
+  },
   "limits": [
     "The working center took the two hits; neither gate collapsed.",
     "The shared flight and retreat completed from the pre-birth Continue checkpoint."

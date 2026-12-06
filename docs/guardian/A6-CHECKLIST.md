@@ -3218,6 +3218,18 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     Pasan 68 pruebas. Los dos portones conservan 60 HP. Sigue abierto el
     derrumbe con un civil en tránsito.
     [Recibo](performance/native-desert-dune-exterior-20261206.json).
+
+    Con el mismo guardado y la cámara orientada al portón oeste, WASM
+    también admite Approach26 hacia la hoja cuando Home18 sigue en
+    ejecución. Draw ya verifica el recibo vigente de ese civil y exige
+    la secuencia exacta de origen, los cuerpos y la misma incursión.
+    Antes, ese caso se rechazaba por falta de un origen nativo vigente.
+    En NVIDIA el cuadro 52 dibuja ambos cuerpos con Home18 a 3,70 s de
+    ejecución y Approach26 a edad cero. Tras Home19, dos golpes dejan
+    la hoja oeste a 20 HP y la otra a 60. La retirada confirma ausencia
+    en el cuadro 244 y drena. Pasan 54 pruebas. Queda por acreditar el
+    golpe y derrumbe mientras el civil sigue en tránsito.
+    [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.
