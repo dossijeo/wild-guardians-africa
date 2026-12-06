@@ -3050,9 +3050,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     golpe y Draw drena. Tras el derrumbe, el guardado conserva el
     corredor restante hacia el centro. Continuar espera el primer
     cuadro del actor en la pose guardada antes de activar el reloj.
-    La autoridad impide escribir un guardado durante el derrumbe en
-    este recorrido. Quedan la recarga desde esa fase y los cortes fuera
-    de este caso de una puerta y un trabajador en casa.
+    Durante el derrumbe, el checkpoint nativo conserva la cuenta
+    regresiva, la hoja inmóvil y los tres proxies. Al recargar se
+    vuelve a acreditar el corredor antes del primer dibujo. El
+    recorrido de Desierto completa una única retirada y un único
+    golpe al centro. Quedan los cortes fuera de este caso de una
+    puerta y un trabajador en casa.
     [Guardado en Strike27 y recorrido continuo](performance/native-desert-civil-home-startup-20261205.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende

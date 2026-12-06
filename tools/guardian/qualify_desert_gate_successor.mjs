@@ -16,7 +16,7 @@ const wasm=new WebAssembly.Module(readFileSync(new URL('../../src/world/wild-eng
 const catalog=JSON.parse(readFileSync(new URL('../../public/content/villages.json',import.meta.url)));
 const altered=JSON.parse(gunzipSync(readFileSync(new URL('../../tests/fixtures/desierto709-gate-strike-two-hits.json.gz',import.meta.url))));
 const lossPhase=process.argv[2]??'ordinary';
-assert(['ordinary','READY','fence','committed','disk'].includes(lossPhase));
+assert(['ordinary','READY','fence','committed','disk','disk-collapsing'].includes(lossPhase));
 altered.structures.find(s=>s.id==='structure-5').hp=20;
 const {initial}=prepareSavedWorkerCheckpoint(JSON.stringify(altered),catalog,{module:wasm,normalizeForStart:true});
 const state=deserialize(initial.snapshot),cut=shelteredCenterStrikeStartup(state);
@@ -67,16 +67,18 @@ async function reloadCenterApproach(frozen){
  const result=await restored.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
  const disk=prepareWorkerCheckpoint(result,diskPolicy);
  assert(disk.saved);
- assert.equal(disk.state.structures.find(wall=>wall.id==='structure-5').status,'ruined');
+ const gate=frozen.structures.find(wall=>wall.id==='structure-5');
+ assert.deepEqual(disk.state.structures.find(wall=>wall.id===gate.id),gate);
  const cut=shelteredGateRouteStartup(disk.state);
  const animal=frozen.raid.animals[0];
  assert.deepEqual(cut,{at:frozen.elapsed,actorId:9,purpose:'center',targetId:2,
    pose:{x:animal.x,z:animal.z,yaw:animal.heading,phase:animal.motionPhase}});
  assert.equal(disk.state.raid.animals[0].attackId,animal.attackId);
  assert.equal(disk.state.raid.animals[0].hitsRemaining,1);
- const withoutRuin=structuredClone(disk.state);
- withoutRuin.events=withoutRuin.events.filter(row=>row.type!=='StructureRuined');
- assert.equal(shelteredGateRouteStartup(withoutRuin),null);
+ const withoutWitness=structuredClone(disk.state);
+ const witness=gate.status==='ruined'?'StructureRuined':'StructureHit';
+ withoutWitness.events=withoutWitness.events.filter(row=>row.type!==witness||row.targetId!==gate.id);
+ assert.equal(shelteredGateRouteStartup(withoutWitness),null);
  const {initial:boot}=prepareSavedWorkerCheckpoint(JSON.stringify(disk.state),catalog,{module:wasm,normalizeForStart:true});
  const saved=deserialize(boot.snapshot);
  saved.pauses.push('loading-reveal');
@@ -87,8 +89,10 @@ async function reloadCenterApproach(frozen){
    client:{async inspect(){await restored.present();return {drawExecution:{consumer:restored.host.inspect()}};}}});
  assert.equal(drawn.relativeTime,0);
  assert.equal(drawn.nativeAnimalCrop.bodyId,1);
+ assert.deepEqual(restored.snapshot().structures.find(wall=>wall.id===gate.id),gate);
  await restored.command({kind:'resume',reason:'loading-reveal'});
- return {at:cut.at,pose:cut.pose,pathPoints:disk.state.raid.animals[0].path.length,firstDraw:drawn,deniedDiskCut};
+ return {at:cut.at,pose:cut.pose,pathPoints:disk.state.raid.animals[0].path.length,firstDraw:drawn,
+  gateStatus:gate.status,collapseRemaining:gate.collapseRemaining,deniedDiskCut};
 }
 if(lossPhase==='fence'){
  const send=restored.controlPort.postMessage;
@@ -238,11 +242,12 @@ try{
     assert.deepEqual(terrainCut.firstDraw.worldBoundary,terrainCut.committed);
     assert.deepEqual(terrainCut.firstDraw.bindings,terrainCut.previous.bindings);
    }
-   if(lossPhase==='disk'&&!deniedDiskCut&&terrainCut&&wall.status==='collapsing'&&wall.collapseRemaining<1){
-    const result=await restored.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+   if(['disk','disk-collapsing'].includes(lossPhase)&&!deniedDiskCut&&terrainCut&&wall.status==='collapsing'&&wall.collapseRemaining<1){
+    const result=await restored.command({kind:'snapshot'});
     assert.equal(result.saveAvailable,false);
     assert.equal(prepareWorkerCheckpoint(result,diskPolicy).saved,false);
     deniedDiskCut=result.elapsed;
+    if(lossPhase==='disk-collapsing')recoveryCut=await reloadCenterApproach(pre);
    }
    if(wall.status==='ruined'&&!firstDraw){
     const record=restored.records.findLast(row=>row.kind==='barrier-addition'&&row.resources.nativeBarrierAddition.version===12);

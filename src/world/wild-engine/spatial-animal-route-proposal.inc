@@ -356,8 +356,11 @@ static int prepareAnimalRouteDraft(IntentState& s,const ActiveIntent& intent,
    const auto& predecessor=s.finishedAnimalStrikes;
    const auto strike=predecessor.find(q->actor);
    const auto wall=s.targets.find(gate->attackGate);
-   if(!q->attackCenter||intent.retreat||strike==predecessor.end()||strike->second.gateSource!=gate||
-      strike->second.body!=q->body||wall==s.targets.end()||wall->second.status!=1||
+   const auto mechanism=s.gates.find(gate->attackGate);
+   const bool source=q->restoredCollapsingGate?
+     mechanism!=s.gates.end()&&mechanism->second.status==0&&mechanism->second.mechanism==gate->attackGateMechanism:
+     strike!=predecessor.end()&&strike->second.gateSource==gate&&strike->second.body==q->body;
+   if(!q->attackCenter||intent.retreat||!source||wall==s.targets.end()||wall->second.status!=1||
       wall->second.kind!=3||!gateFlightHomeRetired(s,*gate))return -2;
  }
  d.route.attackGate=gate?gate->attackGate:q->attackGate;

@@ -15,12 +15,16 @@ export function createSpatialGateIntents(session,state){
  const w=session.core.wasm;
  if(w.nav_gate_version?.()!==1||w.nav_gate_state_width?.()!==14||w.nav_gate_sweep_version?.()!==1)throw Error('Rebuild native gate service');
  const boundary=()=>{if(w.nav_intent_set_time(state.elapsed)!==1)throw Error('Gate boundary must follow native logical execution');};
- function register(gate){
+ function register(gate,{frozenCollapse=false}={}){
   const source=nativeGateLeaves[gate.material],vertices=nativeGateLeafFootprints[gate.material];
   if(!gate.gate||!source||!vertices)throw TypeError('Unsupported authored gate');
   boundary();const ptr=w.nav_gate_input_ptr(vertices.length);
   new Float64Array(w.memory.buffer,ptr,vertices.length*2).set(vertices.flat());
-  const scale=gateScale(gate),status={intact:0,collapsing:1,ruined:2}[gate.status];
+  if(frozenCollapse&&(gate.status!=='collapsing'||gate.hp!==0||![0,1].includes(gate.gateOpen)))
+   throw TypeError('Expected a settled collapsing gate');
+  // The target mirror owns the damage state. The live collapse retains its
+  // installed leaf and proxies until the kind2 removal consumes them.
+  const scale=gateScale(gate),status=frozenCollapse?0:{intact:0,collapsing:1,ruined:2}[gate.status];
   if(status===undefined)throw TypeError('Unsupported gate state');
   return w.nav_gate_register(numeric(gate.id),gate.x,gate.z,gate.yaw??0,scale*(gate.baseScaleX??1),scale,
    ...source.hinge,gate.gateOpen??NaN,status,vertices.length)===1;

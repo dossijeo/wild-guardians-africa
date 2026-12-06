@@ -1218,6 +1218,33 @@
         "menuDrain": true,
         "console404s": 2
       }
+    },
+    "nativeGateCenterSuccessorCollapsingDisk": {
+      "command": "node tools/guardian/qualify_desert_gate_successor.mjs disk-collapsing",
+      "savedAt": 352.4609046828122,
+      "remainingCollapseSeconds": 0.9950000000000013,
+      "remainingPathPoints": 37,
+      "route": {"kind": 26, "purpose": "center", "actorId": 9, "bodyId": 1, "targetId": 2},
+      "firstDrawAge": 0,
+      "deterministic": {
+        "ruinAt": 353.4559046828113,
+        "absenceFrame": 5,
+        "sha256": "c0db2c485bed74bef1040daaeb11338f18719de34b69ae3487609c98f2dc42e6",
+        "cases": ["disk-collapsing", "disk", "ordinary", "READY", "fence", "committed"],
+        "targetedRegression": {"passed": 71, "failed": 0}
+      },
+      "rejected": ["non-native checkpoint during collapse", "unsettled leaf", "missing gate impact", "incompatible route"],
+      "nvidia": {
+        "local": ".cache/desert-engaged-gate/next-target/disk-center-collapsing-installed-nvidia.json",
+        "sha256": "1927e41acb0118b2f4ccbf9adcce613b18a32bea41bf921d10fc2ffc87b7a773",
+        "firstDraw": 29,
+        "ruinFrame": 51,
+        "ruinAt": 353.4609046828113,
+        "centerHp": 580,
+        "absenceFrame": 465,
+        "menuDrain": true,
+        "console404s": 2
+      }
     }
   }
 }

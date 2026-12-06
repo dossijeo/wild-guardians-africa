@@ -2567,7 +2567,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       if(pending?.mode===1&&pending.purpose==='gate'&&pending.executedThrough===state.elapsed&&
          pending.target===numericId(approach.target.id)&&nativeWorkerHomeInactive(approach.worker.id))return 26;
     }
-    const center=animal.path?.length&&shelteredGateCenterApproachSubject(state,animal);
+    const center=animal.path?.length&&shelteredGateCenterApproachSubject(state,animal,{allowCollapsing:true});
     if(center&&state.workers.length===1&&nativeWorkerHomeInactive(state.workers[0].id)){
       const pending=nativeAnimalCropState(animal.id);
       if(pending?.mode===1&&pending.purpose==='center'&&pending.executedThrough===state.elapsed&&

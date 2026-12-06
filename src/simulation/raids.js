@@ -1495,14 +1495,16 @@ export function nativeGateCollapseSuccessor(state,animal){
  const site=nativeGateToCenterOwner(state,animal);
  return animal?.hitsRemaining===1&&site?.gate.status==='collapsing'&&site.gate.collapseRemaining>0?site:null;
 }
-export function shelteredGateCenterApproachSubject(state,animal){
+export function shelteredGateCenterApproachSubject(state,animal,{allowCollapsing=false}={}){
  const site=nativeGateToCenterOwner(state,animal);
- if(!site||site.gate.status!=='ruined'||animal.status!=='walking'||animal.hitsRemaining!==1||
-    !animal.hitApplied||animal.attackId!==site.hit.attackId||
-    !state.events.some(event=>event.type==='StructureRuined'&&event.targetId===site.gate.id&&
-      event.simulationTime>=site.hit.simulationTime))return null;
+ if(!site||animal.status!=='walking'||animal.hitsRemaining!==1||!animal.hitApplied||animal.attackId!==site.hit.attackId)return null;
+ const {gate,hit}=site;
+ const ruined=state.events.some(event=>event.type==='StructureRuined'&&event.targetId===gate.id&&event.simulationTime>=hit.simulationTime);
+ if(gate.status==='ruined'?!ruined:!allowCollapsing||ruined||gate.status!=='collapsing'||
+    !(gate.collapseRemaining>0&&gate.collapseRemaining<=WALL_COLLAPSE_SECONDS)||
+    ![0,1].includes(gate.gateOpen))return null;
  const route=nativeCropRouteSubject(state,animal);
- return route?.purpose==='center'&&route.target===site.center?route:null;
+ return route?.purpose==='center'&&route.target===site.center?{...route,gate}:null;
 }
 export function shelteredGateApproachSubject(state,animal){
  if(!['entering','walking'].includes(animal?.status))return null;

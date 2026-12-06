@@ -322,6 +322,7 @@ struct NativeAnimalRouteRequest {
  std::shared_ptr<const NativeHomeResourceRequest> gateFlightHome;
  uint64_t restoredGateWorker=0,restoredGateCenter=0;
   std::shared_ptr<const NativeAnimalRouteRequest> collapsingGateSource;
+ bool restoredCollapsingGate=false;
 };
 struct NativeAnimalRouteOrigin {std::array<double,24> header{};uint64_t ticket=0;};
 struct NativeAnimalRouteBinding {
@@ -5534,6 +5535,37 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_restore_gate_route(double session,double act
      s.attackRouteInput[size_t(count)*2-2]!=float(approachX))return -2;
   return requestAnimalAttackRoute(actor,targetId,centerId,origin,bodyId,count,approachX,approachZ,
     entering,yaw,phase,false,uint64_t(mechanism),nullptr,uint64_t(worker));
+}
+EMSCRIPTEN_KEEPALIVE int nav_animal_bind_restored_gate_collapse(double session,double actor,double gateId,double mechanism,double worker){
+ auto& s=state();
+ if(session!=double(s.session)||!integer(actor)||!integer(gateId)||!integer(mechanism)||!integer(worker)||actor==worker)return -1;
+ if(s.causalClock||s.executionEnabled||s.proposalOpen||s.barrierProposal.pending||s.worldMutationPreview)return -4;
+ const auto intent=s.activeIntents.find(uint64_t(actor));
+ const auto gate=s.gates.find(uint64_t(gateId));
+ const auto wall=s.targets.find(uint64_t(gateId));
+ if(s.activeIntents.size()!=1||intent==s.activeIntents.end()||s.gates.size()!=1||gate==s.gates.end()||
+    gate->second.mechanism!=uint64_t(mechanism)||gate->second.status!=0||
+    gate->second.from!=gate->second.target||!gate->second.crossings.empty()||
+    wall==s.targets.end()||!wall->second.active||!wall->second.damageKnown||
+    wall->second.kind!=3||wall->second.status!=1||wall->second.hp!=0)return -2;
+ auto& current=intent->second;
+ auto& request=current.animalRouteRequest;
+ if(!request||request->collapsingGateSource||current.retreat||!request->attackCenter||
+    current.slot>=s.routeSlots.size()||!restoredGateHomeCurrent(s,uint64_t(worker),request->center))return -2;
+ const auto& route=s.routeSlots[current.slot];
+ double x=request->x,z=request->z;
+ for(size_t i=0;i<route.points.size();i+=2){
+   const double nx=route.points[i],nz=route.points[i+1];
+   if(attackGateSegmentClear(uint64_t(gateId),uint64_t(mechanism),x,z,nx,nz,request->radius)!=1)return -5;
+   x=nx;z=nz;
+ }
+ auto dependency=std::make_shared<NativeAnimalRouteRequest>();
+ dependency->actor=request->actor;dependency->body=request->body;dependency->center=request->center;
+ dependency->attackGate=uint64_t(gateId);dependency->attackGateMechanism=uint64_t(mechanism);
+ dependency->restoredGateWorker=uint64_t(worker);
+ request->collapsingGateSource=std::move(dependency);
+ request->restoredCollapsingGate=true;
+ return 1;
 }
 EMSCRIPTEN_KEEPALIVE int nav_animal_plan_moving_home_crop(double session,double actor,double targetId,double centerId,
     double bodyId,int count,double approachX,double approachZ,double yaw,double phase,double worker,double sourceSequence){

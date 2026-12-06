@@ -95,7 +95,7 @@ export function civilHomeStartup(state){
 export function shelteredGateRouteStartup(state){
  const checkpoint=state.workerNativeAuthorityCheckpoint,animal=state.raid?.animals[0];
  if(checkpoint?.workerLifecycle!==1||checkpoint.raidFlight||!animal?.path?.length)return null;
- const approach=shelteredGateApproachSubject(state,animal)??shelteredGateCenterApproachSubject(state,animal);
+ const approach=shelteredGateApproachSubject(state,animal)??shelteredGateCenterApproachSubject(state,animal,{allowCollapsing:true});
  const retreat=!approach&&shelteredGateRetreatSubject(state,animal);
  if(!approach&&!retreat)return null;
  return {at:state.elapsed,actorId:nativeEntityNumericId(animal.id),purpose:approach?.purpose??'retreat',
