@@ -644,6 +644,36 @@
         "receiptSha256": "c0a8a57f2c41b0344ee76e5a0c2fbf1d37c65c18c2753fbf2a2ce083de0a97a1",
         "logSha256": "1371c6256f7662c7fe5facf205433cf9b9558dfacb0cbce295f061db1032b665"
       },
+      "firstAdmissionsContrast": {
+        "revision": "afc1071dd",
+        "scope": "A separate short Continue run at the default camera with timing probes on the authority, Surface, roster and Draw. The harness begins draining after the first three successful acquisitions. The deterministic control uses the same saved input and adopts the observed navigation view after birth, with no device loss or physical renderer.",
+        "timedNvidia": {
+          "firstActor": 5377,
+          "firstRequestTicket": 1,
+          "sourceVisibleMs": 275,
+          "rigReadyMs": 8372,
+          "firstTicketReachedReady": false,
+          "retryTicket": 2,
+          "retryDispatchedMs": 10021,
+          "retryWaitingForSourceMs": 5352,
+          "readyElapsedSinceRetryMs": 6517,
+          "nextRequests": [
+            {"ticket": 4, "actor": 5378, "rigWaitMs": 2522, "captureMs": 2020, "requestToReadyMs": 6513},
+            {"ticket": 6, "actor": 5379, "rigWaitMs": 2360, "captureMs": 273, "requestToReadyMs": 5557}
+          ],
+          "firstSubmittedFrames": [86, 90, 94],
+          "pageErrors": 0,
+          "drained": true,
+          "receiptSha256": "c59729df2df6a3e2d633287af6e6ac858925a26b342add8fff229d588c670451"
+        },
+        "deterministicDraw": {
+          "actor": 5379,
+          "actorGoneBy": 3650.24999999754,
+          "animalsStillActiveAt3700": 1,
+          "authorityFaults": 0,
+          "receiptSha256": "31155927494542cbed8cf81a21f7986c01d413ff431354a01b8012e5c6e23150"
+        }
+      },
       "sourceReference": "Detour 1.6.0, DetourNavMeshQuery.cpp:297-442, bounded traversal from a validated start while keeping the native traversal filter."
     },
     "terminalTerrainPacking": {

@@ -4898,6 +4898,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   seguía avanzando sin fallo de autoridad ni rechazo de empaquetado.
   Sigue pendiente comprobar la salida del grupo completo con esta entrada.
   El contrato de guardado y la preparación de entrada pasan 76 pruebas.
+  Con Draw determinista, el facóquero que quedaba en entrada salió antes
+  de 3650,25 s. En el corte NVIDIA de las tres primeras admisiones, el
+  primer rig quedó listo a los 8,37 s y el ticket se reintentó a los
+  10,02 s sin READY. El reintento esperó 5,35 s a la publicación requerida.
+  Las dos siguientes peticiones tardaron 6,51 y 5,56 s hasta READY.
+  El tiempo se repartió entre el rig, la espera de publicación y la captura.
   [Recibo](performance/native-mixed-crop-wave-terrain-20261130.json).
   [Contraste WASM y NVIDIA](performance/native-mixed-crop-wave-terrain-20261130.json).
 - [ ] **A6-09 — Aceptación integrada real.** WASM/WebGPU con animales y
