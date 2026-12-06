@@ -496,6 +496,40 @@ test('independent gate clocks reject uncommitted and foreign native world refere
   const rejected=assert.rejects(f.frame(0,{clock:f.clock,nativeWorldBoundary:committed.worldBoundary}),/applied world and causal clock/);await flush();await f.host.idle();await rejected;assert.equal(f.gpu.submitted.length,0);
  }finally{f.close();}}
 });
+for(const useClock of [false,true])test(`a future animal clock ${useClock?'rejects its submitted draw':'can be uploaded without being read by the submitted draw'}`,async()=>{
+ const f=await nativePreparationFixture({}, {capabilities:{nativeAnimalCropVersion:1}});
+ try{
+  const first=f.frame(1,{clock:f.clock});await flush();await f.host.idle();f.host.present();await first;
+  const {status,worldBoundary}=await f.commit();
+  assert.equal(status,'committed');
+  await assert.rejects(f.frame(2,{clock:f.clock}),error=>error.resourcePreparationsRetained===true);
+  assert.equal(f.host.inspect().stagedOperations,1);
+
+  const origin={...worldBoundary,ticket:worldBoundary.ticket+2};
+  const reference={version:1,kind:27,worldBoundary:origin,endTime:origin.effectiveTime+2,
+    actorId:3,bodyId:2,targetId:4,centerId:5,requestSequence:1,sourceControlSequence:2,
+    slot:0,generation:1,radius:1,x:0,z:0,phase:0,yaw:0,targetX:1,targetZ:0,centerX:2,centerZ:0,
+    routeTicket:origin.ticket-1,routeAssignment:2,clip:1,duration:2};
+  const buffer=f.client.device.createBuffer({size:16,usage:72});
+  f.client.device.queue.writeBuffer(buffer,0,new Uint32Array([123]));
+  f.client.registerClockBinding(buffer,{byteOffset:0,semantic:'relative',epoch:origin.effectiveTime,
+    nativeAnimalCrop:reference,resourceEnd:reference.endTime});
+  await flush();await f.host.idle();
+  assert.equal(f.host.inspect().stagedOperations,2);
+  const uploaded=f.gpu.buffers.at(-1),submissions=f.gpu.canvasSubmissions.length;
+  const group=useClock?f.client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]}):f.group;
+  const next=f.frame(3,{clock:f.clock,nativeWorldBoundary:worldBoundary},[group]);
+  const result=useClock?assert.rejects(next,/Animal crop clock exceeds its declared world/):next;
+  result.catch(()=>{});
+  await flush();await f.host.idle();f.host.present();await result;
+  assert.equal(f.gpu.canvasSubmissions.length,submissions+(useClock?0:1));
+  assert.equal(new Uint32Array(uploaded.data.buffer)[0],useClock?0:123);
+  if(!useClock){
+   assert.equal(f.host.inspect().nativeRouteFrame.bindings.length,0);
+   assert.deepEqual(f.errors,[]);
+  }
+ }finally{f.close();}
+});
 test('native commit cancels an obsolete frame waiting for an unused pipeline, preserving only its uploads',async()=>{
  const f=await nativePreparationFixture();let release;
  try{

@@ -4959,6 +4959,18 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   [Selector de colas de Chromium](https://github.com/chromium/chromium/blob/main/base/task/sequence_manager/task_queue_selector.cc#L155-L196).
   [Recibo](performance/native-mixed-crop-wave-terrain-20261130.json).
   [Contraste WASM y NVIDIA](performance/native-mixed-crop-wave-terrain-20261130.json).
+
+  Un control del Host con WASM reprodujo el rechazo de reloj al
+  cargar un uniforme de un animal ausente del cuadro. Draw conserva
+  la subida y limita la admisión del reloj animal a los comandos
+  sometidos y sus dependencias retenidas. El cuadro del control
+  presenta la escena, conserva el valor subido y deja intacta la
+  guarda si el dibujo llega a leer el reloj futuro. Pasan 295
+  controles. La repetición física de la preimagen sin pérdida
+  provocada llegó a 3910,258 s y se detuvo por el plazo de recursos
+  de Hosted, con cero rechazos del reloj. La atribución del rechazo
+  intermitente de la partida sigue abierta.
+  [Recibos](performance/native-mixed-crop-wave-terrain-20261130.json).
 - [ ] **A6-09 — Aceptación integrada real.** WASM/WebGPU con animales y
   trabajadores: obstáculos, tráfico, puertas, bloqueo síncrono de preparación
   de 500 ms, pausa/velocidad, acciones, guardado/restauración y device loss.

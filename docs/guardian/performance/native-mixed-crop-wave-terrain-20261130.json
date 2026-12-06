@@ -827,6 +827,32 @@
         },
         "sourceReference": "Chromium TaskQueueSelector::SelectWorkQueueToService selects ready work by priority under a bounded scheduling policy. The existing native admission queue retains its guard against starving ordinary work."
       },
+      "cropClockSubmissionScope": {
+        "base": "3c7178881",
+        "scope": "A draw with retained uploads and a new animal uniform failed admission even when none of its GPU commands referenced that uniform. Draw now checks animal clocks in the submitted command buffers and their pinned dependencies. Uploads keep their resource lifetime and replay rules.",
+        "sourceReference": "Installed Three r180 Bindings.js:239–243 updates uniform buffers. WebGPUBackend.js:1470–1475 separately records the bind group for the render pass.",
+        "regression": {
+          "baseUploadWithoutDraw": "Animal crop clock exceeds its declared world",
+          "baseFutureClockUsedByDrawRejected": true,
+          "candidateUploadValue": 123,
+          "candidateDrawsWithUnusedUpload": 1,
+          "candidateAnimalDrawClockCount": 0,
+          "candidateFutureClockUsedByDrawRejected": true,
+          "candidateTestsPassed": 295,
+          "candidateTestsFailed": 0,
+          "baseTapSha256": "519ebb27ffba95ed3ec610269beeb81be2dc3dd1a771b3da32703d9c1252558d",
+          "candidateTapSha256": "05909e69ddbb99f4388439e63b466d5c11526e59a33f812e59b4b77529430d12"
+        },
+        "continuousBaselineNvidia": {
+          "scope": "Day-18 save, default camera, no device-loss injection. The per-operand crop clock diagnostic reported zero refusals before Hosted stopped.",
+          "at": 3910.2579999984855,
+          "confirmedPublication": 4613,
+          "fault": "Native resource preparation timed out",
+          "receipt": ".cache/native-multi-animal/crop-control-cohort/farm-wave-crop-clock-continuous-nvidia.json",
+          "receiptSha256": "e5e53744f9cd03c045691e09e89ef4905cd1f7341fb399b05f443cd5f572e909",
+          "logSha256": "4a3fbbed7caaa9ad09f2eb42167c91a703e0e9c59fbe47cd20ce6ccb3752bbf7"
+        }
+      },
       "sourceReference": "Detour 1.6.0, DetourNavMeshQuery.cpp:297-442, bounded traversal from a validated start while keeping the native traversal filter."
     },
     "terminalTerrainPacking": {

@@ -330,9 +330,9 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
     if (typeof ImageBitmap !== 'undefined' && value instanceof ImageBitmap) return value;
     return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, resolve(child)]));
   }
-  function retainClosure(initial) {
+  function retainClosure(initial, snapshot = resources) {
     const retained = new Set();
-    const visit = (key, entry = resources.get(key)) => {
+    const visit = (key, entry = snapshot.get(key)) => {
       metrics.dependencyVisits++;
       if (retained.has(key)) return;
       retained.add(key);
@@ -1712,7 +1712,8 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
     if(retained.size||seen.size!==expected.size||home&&!hasHome||animal&&!hasAnimal)throw missing();
   }
   function admitClockBindings(packet,preparing=false){
-    const preparedBindings=(packet.preparedClockBindings??Array.from(clockBindings.values())).filter(binding=>packet.resourceSnapshot.has(binding.id));
+    const preparedBindings=(packet.preparedClockBindings??Array.from(clockBindings.values())).filter(binding=>
+      packet.resourceSnapshot.has(binding.id)&&(!binding.nativeAnimalCrop||packet.submittedClockBuffers.has(binding.id)));
     if(preparing)requireCenterRuinClocks(packet,preparedBindings,packet.metadata.preparedCenterRuin);
     if(preparing&&packet.metadata.preparedGateIdleCycle!==undefined){
       const proof=packet.metadata.preparedGateIdleCycle=copyNativeIdleCycleAttestation(packet.metadata.preparedGateIdleCycle),idle=proof.reference;
@@ -2129,7 +2130,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
       }
       case 'prepare-world-frame':
       case 'frame': {
-        if(['preparedClockBindings','preparedCameraBindings','preparedWorldBoundary','preparedUploadsComplete','initializedPreparation','drawnPipelines','firstUseTracked','preparedHomeArrivalLease','admittedActionRecord','admittedWorldBoundary','admittedResumeBinding','admittedMotionBinding','admittedClockBindings','admittedClockCoverageEnd','admittedBarrierAdditionBinding','admittedBarrierClockCoverageEnd','admittedRestoredRepairCoverageEnd','waitingNativeCrop','waitingRecoveryCheckpoint','waitingCenterRuin'].some(key=>Object.hasOwn(message.packet??{},key)))throw Error('A producer cannot supply native execution bindings');
+        if(['preparedClockBindings','preparedCameraBindings','preparedWorldBoundary','preparedUploadsComplete','initializedPreparation','drawnPipelines','firstUseTracked','preparedHomeArrivalLease','admittedActionRecord','admittedWorldBoundary','admittedResumeBinding','admittedMotionBinding','admittedClockBindings','submittedClockBuffers','admittedClockCoverageEnd','admittedBarrierAdditionBinding','admittedBarrierClockCoverageEnd','admittedRestoredRepairCoverageEnd','waitingNativeCrop','waitingRecoveryCheckpoint','waitingCenterRuin'].some(key=>Object.hasOwn(message.packet??{},key)))throw Error('A producer cannot supply native execution bindings');
         if (producerEndedFrames) throw Error('Renderer has ended frame production');
         const preparing=message.type==='prepare-world-frame';
         if(preparing&&message.version!==1)throw Error('Unsupported prepared world frame version');
@@ -2230,6 +2231,28 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
           rejectPreparedFrame({...packet,operations:message.packet.operations},'Native mutation invalidated the prepared frame');break;
         }
         packet.nativeMutationEpoch=message.nativeMutationEpoch;
+        classifyResourceOwnership(packet);
+        {const pause=checkpoint();if(pause)await pause;}
+        const writeCounts = new Map();
+        for (const op of packet.operations) if (op.method === 'writeBuffer') {
+          const key = op.args[0][REF]; writeCounts.set(key, (writeCounts.get(key) || 0) + 1);
+        }
+        // Retained uploads still own their buffers. Only a submitted command
+        // can make an animal clock part of this frame's execution. Use the
+        // same pinned dependencies that determine which writes replay.
+        const written = new Set();
+        packet.submittedClockBuffers = new Set();
+        packet.baselineBuffers = new Set();
+        packet.replayWriteBuffers = new Set([...writeCounts].filter(([, count]) => count > 1).map(([key]) => key));
+        for (const op of packet.operations) {
+          if (op.method === 'writeBuffer') written.add(op.args[0][REF]);
+          else if (op.method === 'submit') for (const key of retainClosure(references(op),packet.resourceSnapshot)) {
+            if (clockBindingKeys.has(key)) packet.submittedClockBuffers.add(key);
+            if (writeCounts.has(key) && !written.has(key)) {
+              packet.baselineBuffers.add(key); packet.replayWriteBuffers.add(key);
+            }
+          }
+        }
         // Resolve permissions after all resource awaits. A direct revocation may
         // have arrived while this generation waited for a model or pipeline.
         try{packet.admittedClockBindings=admitClockBindings(packet,preparing);}catch(error){
@@ -2245,29 +2268,11 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
           }
           break;
         }
-        classifyResourceOwnership(packet);
-        {const pause=checkpoint();if(pause)await pause;}
-
         if(routeControl?.status().clock&&packet.admittedClockBindings.some(binding=>packet.gpuWrittenBuffers.has(binding.id)))throw Error('Native presentation clocks cannot be overwritten by GPU commands');
-        const writeCounts = new Map();
-        for (const op of packet.operations) if (op.method === 'writeBuffer') {
-          const key = op.args[0][REF]; writeCounts.set(key, (writeCounts.get(key) || 0) + 1);
-        }
         // Restore per-pass uniforms when a buffer has several values within the
         // same frame. Single immutable uploads and all texture uploads stay out
         // of replay; clocks/camera are patched immediately before submission.
         if(preparing&&[...writeCounts.keys()].some(key=>packet.gpuWrittenBuffers.has(key)))throw Error('Prepared CPU uploads cannot overlap one-shot GPU outputs');
-        packet.replayWriteBuffers = new Set([...writeCounts].filter(([, count]) => count > 1).map(([key]) => key));
-        const written = new Set();
-        packet.baselineBuffers = new Set();
-        for (const op of packet.operations) {
-          if (op.method === 'writeBuffer') written.add(op.args[0][REF]);
-          else if (op.method === 'submit') for (const key of retainClosure(references(op))) {
-            if (writeCounts.has(key) && !written.has(key)) {
-              packet.baselineBuffers.add(key); packet.replayWriteBuffers.add(key);
-            }
-          }
-        }
         for (const key of packet.baselineBuffers) if (!packet.resourceSnapshot.get(key)?.uniformShadow) throw Error(`Cannot replay an unversioned GPU buffer read before its first write: ${key}`);
         {const pause=checkpoint();if(pause)await pause;}
         packet.drawnPipelines=remoteDrawPipelineEntries(packet.operations,packet.resourceSnapshot,{strict:preparing});
