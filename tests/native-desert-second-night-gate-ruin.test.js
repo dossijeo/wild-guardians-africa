@@ -32,6 +32,7 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
  let heldHomeReady,firstFlight,openingCut,gateApproach,gateStrikePending=false;
  let heldStrike,heldStrikeTime;
  let committedRuinBeforeDraw;
+ let finishRuinFence;
  const loseOnGateApproach=replaceDraw==='damaged-gate-approach'||replaceDraw==='damaged-gate-endpoint';
  const loseAtGateEndpoint=replaceDraw==='damaged-gate-endpoint';
  const loseWhileRuinWaits=replaceDraw==='pending-center-approach';
@@ -76,7 +77,11 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
     heldStrike.release();
     heldStrike=null;
    }
-   if(pendingRuin&&!draw&&!hold)hold=await retireDraw(world);
+   if(pendingRuin&&!draw&&!hold&&(replaceDraw!=='ruin-fence'||finishRuinFence)){
+    const retirement=retireDraw(world);
+    finishRuinFence?.();
+    hold=await retirement;
+   }
    if(releaseApproach&&input.kind==='advance'&&state.structures.find(wall=>wall.id==='structure-5').collapseRemaining<=.05+1e-9&&
       (!(loseOnGateApproach||loseWhileRuinWaits)||world.authority.nativeIntentProductionStatus().phase==='quiescing')){
     if(loseWhileRuinWaits){
@@ -293,9 +298,23 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
       committedRuinBeforeDraw={host,previous:host.inspect().nativeRouteFrame,record,present:host.present};
       host.present=()=>{};
      }
-     if(replaceDraw==='before'&&!pendingRuin){
+     if((replaceDraw==='before'||replaceDraw==='ruin-fence')&&!pendingRuin){
       pendingRuin=record;
-      return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
+      if(replaceDraw==='before')
+       return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
+      const {controlPort,gpu}=world,send=controlPort.postMessage;
+      controlPort.postMessage=message=>{
+       if(message.type==='IntentMutationQuiesce'&&message.preparedBarrierAdditionTemplate?.version===12){
+        controlPort.postMessage=send;
+        const queue=gpu.device.queue,wait=queue.onSubmittedWorkDone;
+        queue.onSubmittedWorkDone=()=>{
+         queue.onSubmittedWorkDone=wait;
+         return new Promise(resolve=>{finishRuinFence=resolve;});
+        };
+       }
+       send(message);
+      };
+      return;
      }
      if(pendingRuin)assert(record.resources.worldBoundary.ticket>pendingRuin.resources.worldBoundary.ticket);
      ruin=observe(record);
@@ -425,6 +444,7 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
   assert.deepEqual([...errors,...world.errors,...world.faults,...(draw?.errors??[])],[]);
   return {state,events,spawnState,shared:await firstCenter,ruined:await ruin,records:world.records,beforeRuin,afterRuin,withHome,gateHomeCut,peerPurchase,ruinState,centerRouteCut,openingCut,ruinRetry,heldStrikeTime};
  }finally{
+  finishRuinFence?.();
   if(committedRuinBeforeDraw)committedRuinBeforeDraw.host.present=committedRuinBeforeDraw.present;
   heldHomeReady?.release();
   gateRig?.close();await world?.close();terrain.dispose();receiver.dispose();
@@ -954,8 +974,9 @@ test('Menu pause freezes both routes, the opening leaf and the pending gate ruin
  assertMovingRuinFrame(result);
 });
 
-test('Moving peer survives replacement during the pending gate ruin', {timeout:90000},async()=>{
- const result=await playSecondNight(movingPeerDisk(),{movingPeer:true,replaceDraw:'before'});
+for(const [replaceDraw,cut] of [['before','READY'],['ruin-fence','the mutation fence']])
+test(`Moving peer survives replacement during the pending gate ruin at ${cut}`, {timeout:90000},async()=>{
+ const result=await playSecondNight(movingPeerDisk(),{movingPeer:true,replaceDraw});
  assert.equal(result.ruinRetry.at,result.centerRouteCut);
  assert(Math.abs(result.ruinRetry.remainingSeconds-.01)<1e-12);
  assert.equal(result.ruined.clockElapsed,result.ruinRetry.at+result.ruinRetry.remainingSeconds);

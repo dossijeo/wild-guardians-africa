@@ -1,0 +1,181 @@
+{
+  "base": "17078db7ac20f9d5626f73e880302033e2fc6db7",
+  "fixture": "tests/fixtures/desierto259-moving-peer-before-ruin.json.gz",
+  "checkpointSha256": "72778d6da7e581ab35d43515f175f5ddcc7c221721bc626f2ef7bd8a660cce0c",
+  "scope": "Continue with the original pre-ruin checkpoint. After the retiring NVIDIA device finishes the real GPU queue fence for the prepared mixed gate ruin, the harness destroys Draw before sending the fence acknowledgement. Game and Hosted run normally. The two captures hold only the automatic tutorial reading and dismissal inputs in common.",
+  "cut": {
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing",
+      "device": "",
+      "description": "",
+      "imageCopyPreparation": {
+        "version": 1,
+        "formats": [
+          "rgba8unorm",
+          "rgba8unorm-srgb"
+        ],
+        "completed": true,
+        "milliseconds": 82.23000000417233
+      }
+    },
+    "holdId": 3,
+    "priorDrawSequence": 95,
+    "preparedSequence": 96,
+    "abandonedWorld": {
+      "version": 1,
+      "authorityEpoch": "4bc8180a-c082-4cf8-be7c-eab45153d4da/1",
+      "nativeSession": 1,
+      "ticket": 5,
+      "effectiveTime": 929.4399999996147
+    },
+    "originalWorld": {
+      "version": 1,
+      "authorityEpoch": "4bc8180a-c082-4cf8-be7c-eab45153d4da/1",
+      "nativeSession": 1,
+      "ticket": 4,
+      "effectiveTime": 929.3999999996147
+    },
+    "proposedEnd": 929.4499999996146
+  },
+  "replacement": {
+    "holdId": 64,
+    "sequence": 1,
+    "elapsed": 929.4399999996147,
+    "world": {
+      "version": 1,
+      "authorityEpoch": "4bc8180a-c082-4cf8-be7c-eab45153d4da/1",
+      "nativeSession": 1,
+      "ticket": 4,
+      "effectiveTime": 929.3999999996147
+    },
+    "bindings": [
+      {
+        "bodyId": 1,
+        "elapsed": 929.4399999987206,
+        "relativeTime": 0.03999999910593033
+      },
+      {
+        "gateId": 6,
+        "elapsed": 929.4399999987206
+      },
+      {
+        "bodyId": 2,
+        "elapsed": 929.4399999987206,
+        "relativeTime": 0.03999999910593033
+      }
+    ]
+  },
+  "retry": {
+    "sequence": 5,
+    "elapsed": 929.4499999996146,
+    "world": {
+      "version": 1,
+      "authorityEpoch": "4bc8180a-c082-4cf8-be7c-eab45153d4da/1",
+      "nativeSession": 1,
+      "ticket": 6,
+      "effectiveTime": 929.4499999996146
+    },
+    "bindings": [
+      {
+        "bodyId": 1,
+        "elapsed": 929.4499999966345,
+        "relativeTime": 0.04999999701976776
+      },
+      {
+        "gateId": 6,
+        "elapsed": 929.4499999966345
+      },
+      {
+        "bodyId": 2,
+        "elapsed": 929.4499999966345,
+        "relativeTime": 0.04999999701976776
+      }
+    ]
+  },
+  "sameGameSequenceMessagesTasksAndFacts": true,
+  "events": [
+    {
+      "id": "event-35",
+      "type": "StructureRuined",
+      "simulationTime": 929.4499999996146,
+      "targetId": "structure-5"
+    },
+    {
+      "id": "event-36",
+      "type": "TutorialMessageStarted",
+      "simulationTime": 929.4499999996146
+    },
+    {
+      "id": "event-38",
+      "type": "StructureHit",
+      "simulationTime": 954.2399999995921,
+      "targetId": "structure-2"
+    },
+    {
+      "id": "event-39",
+      "type": "AnimalLogicalHit",
+      "simulationTime": 954.2399999995921,
+      "targetId": "structure-2",
+      "attackId": "attack-37"
+    },
+    {
+      "id": "event-41",
+      "type": "StructureHit",
+      "simulationTime": 955.7999999995907,
+      "targetId": "structure-2"
+    },
+    {
+      "id": "event-42",
+      "type": "AnimalLogicalHit",
+      "simulationTime": 955.7999999995907,
+      "targetId": "structure-2",
+      "attackId": "attack-40"
+    },
+    {
+      "id": "event-43",
+      "type": "AnimalRetreating",
+      "simulationTime": 955.8199999995907,
+      "targetId": "animal-15"
+    },
+    {
+      "id": "event-44",
+      "type": "RaidEnded",
+      "simulationTime": 961.7199999995853
+    }
+  ],
+  "outcome": {
+    "structures": [
+      {
+        "id": "structure-2",
+        "hp": 550,
+        "status": "intact"
+      },
+      {
+        "id": "structure-5",
+        "hp": 0,
+        "status": "ruined",
+        "gateOpen": 0
+      },
+      {
+        "id": "structure-6",
+        "hp": 60,
+        "status": "intact",
+        "gateOpen": 0
+      }
+    ],
+    "workers": [
+      {
+        "id": "worker-13",
+        "status": "home"
+      }
+    ]
+  },
+  "absentAt": 961.8699999995853,
+  "drains": 2,
+  "sourceDigests": {
+    "loss": "6284bea074e6e72cf29e09e89fa507266ebc124cd207f3e0bca900d29c833e5d",
+    "control": "6760ddd448c8f9c58d269d53d6b155b7bcc35ce6bb8e9e55ac2e1aea6a4271c8"
+  },
+  "regression": "tests/native-desert-second-night-gate-ruin.test.js"
+}

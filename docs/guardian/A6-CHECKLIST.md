@@ -3658,6 +3658,15 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     reemplazo se presentó a t929,55 con el ticket 5 de t929,45. Pasaron
     los 21 controles de la segunda noche y los 41 de tutorial y comparación.
     [Recibo en NVIDIA](performance/native-desert-moving-ruin-first-submit-loss-20261206.json).
+    En el corte anterior a GO, Draw termina la espera de la cola GPU y
+    pierde el dispositivo antes de confirmar el fence. NVIDIA descarta el
+    ticket 5 y presenta ambos cuerpos y el portón 6 en el mundo anterior,
+    en el cuadro 1 a t929,44. El cuadro 5 presenta la ruina a t929,45 con
+    el nuevo ticket 6. Coinciden los ocho hechos, la secuencia, los mensajes
+    y la cola de tareas al igualar las entradas del tutorial. Se verificaron
+    la ausencia final de la hiena y dos drenajes. Pasan los cuatro controles
+    de la partida con la segunda hoja en movimiento.
+    [Recibo del fence](performance/native-desert-moving-ruin-fence-loss-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.
