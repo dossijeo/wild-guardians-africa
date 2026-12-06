@@ -31,6 +31,7 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
  let gateRig,releaseGateAt,releaseGate,releaseApproach,centerRouteCut,ruinRetry;
  let heldHomeReady,firstFlight,openingCut,gateApproach,gateStrikePending=false;
  let heldStrike,heldStrikeTime;
+ let committedRuinBeforeDraw;
  const loseOnGateApproach=replaceDraw==='damaged-gate-approach'||replaceDraw==='damaged-gate-endpoint';
  const loseAtGateEndpoint=replaceDraw==='damaged-gate-endpoint';
  const loseWhileRuinWaits=replaceDraw==='pending-center-approach';
@@ -242,6 +243,10 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
     await gateRig.prepare(record.resources,signal);
    },
    onCommit(record,data){
+    if(replaceDraw==='before-ruin-submit'&&record.kind==='barrier-addition'&&record.resources.nativeBarrierAddition?.home){
+     assert.equal(committedRuinBeforeDraw?.record,record);
+     committedRuinBeforeDraw.boundary=data.worldBoundary;
+    }
     if(gateRig&&record.cropBinding?.reference.purpose==='gate')gateRig.commit(record.cropBinding,data);
     if(holdHomeReady&&record.kind==='home-route'&&record.resources.nativeHome.sourceRequest?.homeFlightSourceSequence)
      firstFlight={proof:data.nativeHomeRouteBinding,presentation:data.resources.presentation,drawn:observe(record)};
@@ -282,6 +287,12 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
     if(!firstCenter&&record.kind==='animal-crop-route'&&record.resources.reference.purpose==='center')firstCenter=observe(record);
     const gate=record.resources.nativeBarrierAddition;
     if(record.kind==='barrier-addition'&&(gate?.retiredHome||gate?.home||homeBeforeStrike&&[12,13].includes(gate?.version))){
+     if(replaceDraw==='before-ruin-submit'&&gate.home){
+      assert.equal(committedRuinBeforeDraw,undefined);
+      const host=world.host;
+      committedRuinBeforeDraw={host,previous:host.inspect().nativeRouteFrame,record,present:host.present};
+      host.present=()=>{};
+     }
      if(replaceDraw==='before'&&!pendingRuin){
       pendingRuin=record;
       return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
@@ -384,11 +395,22 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
     if(!beforeRuin&&target.status==='collapsing')beforeRuin=await save();
     if(!afterRuin&&target.status==='ruined')afterRuin=await save();
    }
-   if(replaceDraw==='after'&&!draw&&result.events.some(event=>event.type==='StructureRuined'&&event.targetId==='structure-5')){
-    await ruin;
+   if((replaceDraw==='after'||replaceDraw==='before-ruin-submit')&&!draw&&result.events.some(event=>event.type==='StructureRuined'&&event.targetId==='structure-5')){
+    if(replaceDraw==='before-ruin-submit'){
+     assert(committedRuinBeforeDraw?.boundary,'Expected GO while the retiring Draw submit was held');
+     const {host,previous,boundary}=committedRuinBeforeDraw;
+     assert.notDeepEqual(previous?.worldBoundary,boundary);
+     assert.deepEqual(host.inspect().nativeRouteFrame,previous);
+    }else await ruin;
     if(movingPeer&&checkpoint)afterRuin=await save();
     const hold=await retireDraw(world);
     draw=movingPeer?await recoverGateApproachWithHome(world,state,hold,{ruined:true}):await recoverGateRuinDraw(world,state,hold);
+    if(committedRuinBeforeDraw){
+     const replacement=draw.host.inspect().nativeRouteFrame;
+     assert.equal(replacement.sequence,1);
+     assert.deepEqual(replacement.worldBoundary,committedRuinBeforeDraw.boundary);
+     ruin=replacement;
+    }
    }
    if(replaceDraw==='with-home'&&!draw&&firstCenter&&state.elapsed>928.15&&state.workers[0].nativeRouteAdmission==='native-home'&&
       state.structures.find(s=>s.id==='structure-5').status==='collapsing'){
@@ -403,6 +425,7 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
   assert.deepEqual([...errors,...world.errors,...world.faults,...(draw?.errors??[])],[]);
   return {state,events,spawnState,shared:await firstCenter,ruined:await ruin,records:world.records,beforeRuin,afterRuin,withHome,gateHomeCut,peerPurchase,ruinState,centerRouteCut,openingCut,ruinRetry,heldStrikeTime};
  }finally{
+  if(committedRuinBeforeDraw)committedRuinBeforeDraw.host.present=committedRuinBeforeDraw.present;
   heldHomeReady?.release();
   gateRig?.close();await world?.close();terrain.dispose();receiver.dispose();
  }
@@ -937,6 +960,14 @@ test('Moving peer survives replacement during the pending gate ruin', {timeout:9
  assert(Math.abs(result.ruinRetry.remainingSeconds-.01)<1e-12);
  assert.equal(result.ruined.clockElapsed,result.ruinRetry.at+result.ruinRetry.remainingSeconds);
  assertMovingRuinFrame(result);
+});
+
+test('Moving peer retains the acquired gate ruin when Draw is lost before its first submit',{timeout:90000},async()=>{
+ const uninterrupted=await playSecondNight(movingPeerDisk(),{movingPeer:true});
+ const replacement=await playSecondNight(movingPeerDisk(),{movingPeer:true,replaceDraw:'before-ruin-submit'});
+ assertMovingRuinFrame(replacement);
+ assert.deepEqual(replacement.events,uninterrupted.events);
+ assert.deepEqual(replacement.state.ledger,uninterrupted.state.ledger);
 });
 
 test('Moving peer and both routes save and recover on both sides of the gate ruin',{timeout:90000},async()=>{

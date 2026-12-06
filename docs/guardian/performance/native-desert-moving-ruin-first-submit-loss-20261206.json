@@ -1,0 +1,276 @@
+{
+  "base": "5dba301707a077b5a4617300756e48db8763c225",
+  "fixture": "tests/fixtures/desierto259-moving-peer-before-ruin.json.gz",
+  "checkpointSha256": "72778d6da7e581ab35d43515f175f5ddcc7c221721bc626f2ef7bd8a660cce0c",
+  "scope": "Continue from the original natural pre-ruin checkpoint. Destroy physical Draw after the consumer accepts the committed version-12 gate ruin, immediately before its first draw submit. The harness freezes initially at the Menu pause and resumes at the ordinary clock. It changes no mutation, tickets, routes or actor data.",
+  "cut": {
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing",
+      "device": "",
+      "description": "",
+      "imageCopyPreparation": {
+        "version": 1,
+        "formats": [
+          "rgba8unorm",
+          "rgba8unorm-srgb"
+        ],
+        "completed": true,
+        "milliseconds": 106.875
+      }
+    },
+    "unsubmittedFrame": 97,
+    "lastSubmittedFrame": 96,
+    "lastSubmittedTime": 929.4399999996147,
+    "previousWorld": {
+      "version": 1,
+      "authorityEpoch": "f743074d-7798-40e3-bbdd-cae1daba9b97/1",
+      "nativeSession": 1,
+      "ticket": 4,
+      "effectiveTime": 929.3999999996147
+    },
+    "world": {
+      "version": 1,
+      "authorityEpoch": "f743074d-7798-40e3-bbdd-cae1daba9b97/1",
+      "nativeSession": 1,
+      "ticket": 5,
+      "effectiveTime": 929.4499999996146
+    }
+  },
+  "replacement": {
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing",
+      "device": "",
+      "description": "",
+      "imageCopyPreparation": {
+        "version": 1,
+        "formats": [
+          "rgba8unorm",
+          "rgba8unorm-srgb"
+        ],
+        "completed": true,
+        "milliseconds": 126.51999999582767
+      }
+    },
+    "sequence": 1,
+    "clockElapsed": 929.4999999996146,
+    "presentationElapsed": 929.4999389648438,
+    "removedGateId": 5,
+    "world": {
+      "version": 1,
+      "authorityEpoch": "f743074d-7798-40e3-bbdd-cae1daba9b97/1",
+      "nativeSession": 1,
+      "ticket": 5,
+      "effectiveTime": 929.4499999996146
+    },
+    "bodyAndMotorBindings": [
+      {
+        "bodyId": 1,
+        "elapsed": 929.4999999936542,
+        "relativeTime": 0.09999999403953552
+      },
+      {
+        "gateId": 6,
+        "elapsed": 929.4999999936542
+      },
+      {
+        "bodyId": 2,
+        "elapsed": 929.4999999936542,
+        "relativeTime": 0.09999999403953552
+      }
+    ]
+  },
+  "facts": [
+    {
+      "id": "event-35",
+      "type": "StructureRuined",
+      "targetId": "structure-5",
+      "structureKind": "wall",
+      "presentation": {
+        "x": 63,
+        "z": 11
+      },
+      "simulationTime": 929.4499999996146
+    },
+    {
+      "id": "event-39",
+      "type": "StructureHit",
+      "animalId": "animal-15",
+      "targetId": "structure-2",
+      "presentation": {
+        "elapsed": 954.2399999995921,
+        "x": 78.51171875,
+        "z": 2.63218092918396
+      },
+      "structureHit": {
+        "kind": "center",
+        "x": 83,
+        "z": 0,
+        "previousHp": 600,
+        "hp": 575,
+        "maxHp": 600,
+        "criticalThreshold": 252,
+        "firstHitThisRaid": true
+      },
+      "simulationTime": 954.2399999995921
+    },
+    {
+      "id": "event-40",
+      "type": "AnimalLogicalHit",
+      "attackId": "attack-38",
+      "targetId": "structure-2",
+      "species": "hyena",
+      "presentation": {
+        "version": 1,
+        "elapsed": 954.2399999995921,
+        "animal": {
+          "x": 78.51171875,
+          "z": 2.63218092918396,
+          "heading": 2.101197716230039
+        },
+        "target": {
+          "x": 83,
+          "z": 0,
+          "kind": "center",
+          "culture": "mapungubwe",
+          "yaw": 0
+        },
+        "shield": null
+      },
+      "simulationTime": 954.2399999995921
+    },
+    {
+      "id": "event-42",
+      "type": "StructureHit",
+      "animalId": "animal-15",
+      "targetId": "structure-2",
+      "presentation": {
+        "elapsed": 955.7999999995907,
+        "x": 78.51171875,
+        "z": 2.63218092918396
+      },
+      "structureHit": {
+        "kind": "center",
+        "x": 83,
+        "z": 0,
+        "previousHp": 575,
+        "hp": 550,
+        "maxHp": 600,
+        "criticalThreshold": 252,
+        "firstHitThisRaid": false
+      },
+      "simulationTime": 955.7999999995907
+    },
+    {
+      "id": "event-43",
+      "type": "AnimalLogicalHit",
+      "attackId": "attack-41",
+      "targetId": "structure-2",
+      "species": "hyena",
+      "presentation": {
+        "version": 1,
+        "elapsed": 955.7999999995907,
+        "animal": {
+          "x": 78.51171875,
+          "z": 2.63218092918396,
+          "heading": 2.101197716230039
+        },
+        "target": {
+          "x": 83,
+          "z": 0,
+          "kind": "center",
+          "culture": "mapungubwe",
+          "yaw": 0
+        },
+        "shield": null
+      },
+      "simulationTime": 955.7999999995907
+    },
+    {
+      "id": "event-46",
+      "type": "RaidEnded",
+      "simulationTime": 961.7199999995853
+    }
+  ],
+  "changesFromUninterrupted": [
+    {
+      "id": "event-46",
+      "type": "RaidEnded",
+      "recovered": {
+        "id": "event-46",
+        "type": "RaidEnded",
+        "simulationTime": 961.7199999995853
+      },
+      "uninterrupted": {
+        "id": "event-45",
+        "type": "RaidEnded",
+        "simulationTime": 961.7199999995853
+      }
+    }
+  ],
+  "finalOutcome": {
+    "structures": [
+      {
+        "id": "structure-2",
+        "hp": 550,
+        "status": "intact"
+      },
+      {
+        "id": "structure-5",
+        "hp": 0,
+        "status": "ruined",
+        "gateOpen": 0
+      },
+      {
+        "id": "structure-6",
+        "hp": 60,
+        "status": "intact",
+        "gateOpen": 0
+      }
+    ],
+    "workers": [
+      {
+        "id": "worker-13",
+        "status": "home"
+      }
+    ]
+  },
+  "absence": {
+    "kind": "absence",
+    "frame": 175,
+    "elapsed": 962.1199999995853,
+    "clock": {
+      "type": "IntentClock",
+      "protocolVersion": 2,
+      "clockVersion": 1,
+      "authorityEpoch": "f743074d-7798-40e3-bbdd-cae1daba9b97/1",
+      "nativeSession": 1,
+      "clockSequence": 1956,
+      "intentSequence": 16,
+      "committedThrough": 962.1199999995853,
+      "rate": 5,
+      "paused": false,
+      "reanchor": false,
+      "anchorLogicalTime": 961.7199999995853,
+      "anchorAbsoluteMs": 1796581420488.31,
+      "session": "5049d307-75db-4c26-ba2c-07239e36e4ff"
+    }
+  },
+  "drains": 1,
+  "raw": {
+    "baselineSha256": "d41a960c64ee565144d6700e759e741c4853a23afc0562093bb28c6a8ddff928",
+    "replacementSha256": "aae7d272de1d50e2f767847a541a850e7a91b172f93f9d1a1a8cc2cae92c96b5",
+    "firstSha256": "f96eb29de2fb42c00fa07048cedaa8b3c6f9ed5545fb4afd05b5e8188b488d8f"
+  },
+  "initialProbe": {
+    "diagnostic": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n+ actual - expected\n\n+ 929.4999999996146\n- 929.4499999996146\n       ^\n    at file:///C:/Users/Gabriel/source/repos/wild-guardians-africa/.cache/desert-engaged-gate/paired-259-moving-ruin-before-submit-nvidia.mjs:507:9",
+    "cutTime": 929.4499999996146,
+    "replacementClock": 929.4999999996146,
+    "limitation": "The initial assertion required the replacement clock to equal the event clock. Draw loss is observed asynchronously, so the replacement must match the quiesced clock and the original acquired world ticket."
+  },
+  "regression": {
+    "file": "tests/native-desert-second-night-gate-ruin.test.js",
+    "scope": "Game and standalone WASM match the full uninterrupted event objects and ledger on the deterministic Host, with the original ruin withheld before presentation."
+  }
+}

@@ -3634,6 +3634,21 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     programas y los hechos de la incursión. Pasaron 192 controles. La
     fiabilidad del arranque en otras cohortes sigue pendiente.
     [Recibo del arranque en frío](performance/native-desert-home-cold-admission-20261206.json).
+    Con el portón 6 todavía en movimiento, el control Game/WASM/Host
+    retiene el primer envío de la ruina del portón 5 y pierde Draw tras
+    adquirirla. El primer cuadro del sustituto presenta el ticket original
+    a t929,45 con Home18, el mismo cuerpo de la hiena y la hoja 6. La ruina
+    ocurre una sola vez. Los hechos posteriores y el saldo coinciden con la
+    partida sin relevo.
+    [Regresión](../../tests/native-desert-second-night-gate-ruin.test.js).
+    En NVIDIA el Host recibió el mismo GO y perdió el dispositivo antes
+    de enviar el cuadro 97. El sustituto presentó la ruina con el ticket 5
+    en su cuadro 1, a t929,50, tras confirmar la caída una sola vez a
+    t929,45. Conservó ambos cuerpos y el portón 6, dibujó la salida de la
+    hiena y drenó. Los cinco hechos de ruina e impacto son idénticos al
+    control continuo. `RaidEnded` mantiene t961,72 y cambia de `event-45`
+    a `event-46`; falta atribuir el consumo adicional de secuencia.
+    [Recibo en NVIDIA](performance/native-desert-moving-ruin-first-submit-loss-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.
