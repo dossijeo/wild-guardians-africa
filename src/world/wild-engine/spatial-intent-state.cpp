@@ -5597,7 +5597,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_bind_restored_gate_collapse(double session,d
     wall->second.kind!=3||wall->second.status!=1||wall->second.hp!=0)return -2;
  for(const auto& [id,peer]:s.gates)if(id!=uint64_t(gateId)){
    const auto target=s.targets.find(id);
-   if(peer.status!=0||peer.from!=0||peer.target!=0||!peer.crossings.empty()||
+   if(peer.status!=0||peer.from!=peer.target||(peer.target!=0&&peer.target!=1)||!peer.crossings.empty()||
       target==s.targets.end()||!target->second.active||!target->second.damageKnown||
       target->second.kind!=3||target->second.status!=0||target->second.hp<=0)return -2;
  }

@@ -1468,7 +1468,7 @@ function shelteredGateTarget(state,animal){
 }
 function shelteredGatePeers(state,center,gate){
  return state.structures.length<=3&&state.structures.every(s=>s===center||s===gate||s.kind==='wall'&&s.gate&&
-   s.status==='intact'&&s.hp>0&&s.gateOpen===0);
+   s.status==='intact'&&s.hp>0&&[0,1].includes(s.gateOpen));
 }
 function shelteredGateCenterSuccessorCanStart(state,animal,center,gate){
  if(!shelteredGatePeers(state,center,gate)||animal.hitsRemaining!==2||!centerSurvivesStrikes(center,animal,1)||

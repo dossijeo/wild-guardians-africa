@@ -1878,5 +1878,124 @@
       "failOnRetest": 0,
       "hostFix": "2e68c268d"
     }
+  },
+  "openPeerIntegration": {
+    "opening": 1,
+    "settledOnly": true,
+    "deterministic": [
+      "ordinary",
+      "READY",
+      "fence",
+      "committed",
+      "disk-collapsing",
+      "disk"
+    ],
+    "nvidia": {
+      "saveSha256": "bc81e0dfefc71875006e379f1874e0376cb581f2f357767ed53aae4ffe17a0cb",
+      "at": 352.4609046828122,
+      "firstFrame": 28,
+      "bodyId": 1,
+      "approachAge": 0,
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing",
+        "device": "",
+        "description": "",
+        "imageCopyPreparation": {
+          "version": 1,
+          "formats": [
+            "rgba8unorm",
+            "rgba8unorm-srgb"
+          ],
+          "completed": true,
+          "milliseconds": 98.41999999433756
+        }
+      },
+      "ruinFrame": 49,
+      "ruinTicket": 3,
+      "ruinAt": 353.4609046828113,
+      "peerMeshUnchangedAtRuin": true,
+      "raidEnded": 413.98090468275626,
+      "openingSamples": [
+        {
+          "kind": "peer-opening",
+          "at": 352.4609046828122,
+          "opening": 1
+        },
+        {
+          "kind": "peer-opening",
+          "at": 414.2309046827563,
+          "opening": 0.8333333333332954
+        },
+        {
+          "kind": "peer-opening",
+          "at": 414.33090468275634,
+          "opening": 0.6666666666665908
+        },
+        {
+          "kind": "peer-opening",
+          "at": 414.38090468275635,
+          "opening": 0.5833333333332386
+        },
+        {
+          "kind": "peer-opening",
+          "at": 414.4809046827564,
+          "opening": 0.41666666666653396
+        },
+        {
+          "kind": "peer-opening",
+          "at": 414.5809046827564,
+          "opening": 0.24999999999982947
+        },
+        {
+          "kind": "peer-opening",
+          "at": 414.6309046827564,
+          "opening": 0.16666666666647711
+        },
+        {
+          "kind": "peer-opening",
+          "at": 414.73090468275643,
+          "opening": 0
+        }
+      ],
+      "peerMeshes": [
+        {
+          "visible": true,
+          "vertices": 17415
+        }
+      ],
+      "newFacts": [
+        {
+          "type": "StructureRuined",
+          "targetId": "structure-5",
+          "simulationTime": 353.4609046828113
+        },
+        {
+          "type": "StructureHit",
+          "targetId": "structure-2",
+          "simulationTime": 392.01090468277624
+        },
+        {
+          "type": "AnimalLogicalHit",
+          "targetId": "structure-2",
+          "simulationTime": 392.01090468277624
+        }
+      ],
+      "absence": 502,
+      "drain": "drain",
+      "console": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    },
+    "rejected": [
+      "peer opening between endpoints",
+      "collapse without StructureHit",
+      "ruin without StructureRuined"
+    ],
+    "wasmSha256": {
+      "src/world/wild-engine/spatial-savanna.wasm": "d56a76090bfb863a2d93392673b3adaaa0aa50c29c8168a58a6be39f4bfed60c",
+      "public/wild-engine/spatial-threaded.wasm": "8c48b1358dcaa956d2de597e3833177cf941c57b5c442e0a7278559357661eaf"
+    }
   }
 }

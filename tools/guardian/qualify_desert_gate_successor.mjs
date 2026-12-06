@@ -18,6 +18,10 @@ const twoGates=process.argv.includes('--two-gates');
 const fixtureName=twoGates?'desierto709-two-gates-first-strike':'desierto709-gate-strike-two-hits';
 const altered=JSON.parse(gunzipSync(readFileSync(new URL('../../tests/fixtures/'+fixtureName+'.json.gz',import.meta.url))));
 const peer=twoGates?altered.structures.find(s=>s.id==='structure-10'):null;
+if(process.argv.includes('--open-peer')){
+ assert(peer);
+ peer.gateOpen=1;
+}
 const lossPhase=process.argv[2]??'ordinary';
 assert(['ordinary','READY','fence','committed','disk','disk-collapsing'].includes(lossPhase));
 altered.structures.find(s=>s.id==='structure-5').hp=20;
@@ -84,9 +88,9 @@ async function reloadCenterApproach(frozen){
  withoutWitness.events=withoutWitness.events.filter(row=>row.type!==witness||row.targetId!==gate.id);
  assert.equal(shelteredGateRouteStartup(withoutWitness),null);
  if(peer){
-  const withOpenPeer=structuredClone(disk.state);
-  withOpenPeer.structures.find(wall=>wall.id===peer.id).gateOpen=1;
-  assert.equal(shelteredGateRouteStartup(withOpenPeer),null);
+  const withMovingPeer=structuredClone(disk.state);
+  withMovingPeer.structures.find(wall=>wall.id===peer.id).gateOpen=.5;
+  assert.equal(shelteredGateRouteStartup(withMovingPeer),null);
  }
  const {initial:boot}=prepareSavedWorkerCheckpoint(JSON.stringify(disk.state),catalog,{module:wasm,normalizeForStart:true});
  const saved=deserialize(boot.snapshot);

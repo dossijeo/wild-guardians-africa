@@ -3134,8 +3134,16 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     Desde 353,8609 s permaneció retirada y se conservó el evento
     guardado. Ambos recorridos causaron un solo daño al centro,
     presentaron la ausencia final y drenaron. El control de disco
-    rechaza un segundo portón abierto o la falta del hecho que
-    acredita el estado de la hoja.
+    rechaza la falta del hecho que acredita el estado de la hoja.
+
+    La misma ruta admite un segundo portón abierto del todo. WASM
+    exige un motor asentado sin cruces y comprueba el corredor contra
+    su envolvente. En NVIDIA, Continuar presentó la misma malla y
+    transformación del segundo portón antes y después de la ruina
+    de la primera hoja. El segundo motor empezó a cerrar tras
+    RaidEnded. El control de disco sigue rechazando una apertura
+    intermedia. Las seis variantes deterministas se pueden repetir
+    con `--two-gates --open-peer` en el mismo arnés.
     [Recibos](performance/native-desert-two-gate-successor-filter-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
