@@ -851,6 +851,33 @@
           "receipt": ".cache/native-multi-animal/crop-control-cohort/farm-wave-crop-clock-continuous-nvidia.json",
           "receiptSha256": "e5e53744f9cd03c045691e09e89ef4905cd1f7341fb399b05f443cd5f572e909",
           "logSha256": "4a3fbbed7caaa9ad09f2eb42167c91a703e0e9c59fbe47cd20ce6ccb3752bbf7"
+        },
+        "continuousCandidateNvidia": {
+          "build": "3df5a14c4",
+          "scope": "Ordinary day-18 Continue at the saved camera, no device-loss injection.",
+          "births": 16,
+          "retreats": 16,
+          "logicalHits": 61,
+          "logicalMisses": 0,
+          "recaptures": 54,
+          "raidEndedAt": 4608.058000010338,
+          "absenceFrame": 1166,
+          "absenceFrameBindings": 0,
+          "drawDrains": 1,
+          "authorityFault": null,
+          "gpuErrors": 0,
+          "pageErrors": 0,
+          "cropClockRefusals": 0,
+          "unsubmittedClocksOutsideWorld": 0,
+          "receipt": ".cache/native-multi-animal/crop-control-cohort/farm-wave-crop-clock-submission-3df5a14c4-nvidia.json",
+          "receiptSha256": "5daa50510cfe9e3b40c5252f9ddc61cc66ac206bc6266bb773c6a325119ca6cf",
+          "logSha256": "996a8be27a74cd213338d89798afd00538d913a7b3319623eeab6e05ae6fd108"
+        },
+        "extendedRegression": {
+          "extraFile": "tests/native-animal-crop-cohort-control.test.mjs",
+          "passed": 370,
+          "failed": 0,
+          "tapSha256": "823d588e5523f3759057181334ae4c1220210ad8db35f56a40e333487939588a"
         }
       },
       "sourceReference": "Detour 1.6.0, DetourNavMeshQuery.cpp:297-442, bounded traversal from a validated start while keeping the native traversal filter."

@@ -4980,6 +4980,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   provocada llegó a 3910,258 s y se detuvo por el plazo de recursos
   de Hosted, con cero rechazos del reloj. La atribución del rechazo
   intermitente de la partida sigue abierta.
+  La pasada con el cambio publicado completó la misma partida sin
+  provocar una pérdida de Draw. Confirmó 16 retiradas, 61 golpes,
+  `RaidEnded` a 4608,058 s, ausencia en el cuadro 1166 y drenaje.
+  Hubo 54 recapturas y cero rechazos de reloj. Tampoco apareció una
+  subida con un reloj futuro ajeno a los comandos dibujados, por lo
+  que esa pasada verifica la finalización de la partida. La selección
+  ampliada de pruebas de Host, cola, escena y oleadas pasa 370/370.
   [Recibos](performance/native-mixed-crop-wave-terrain-20261130.json).
 - [ ] **A6-09 — Aceptación integrada real.** WASM/WebGPU con animales y
   trabajadores: obstáculos, tráfico, puertas, bloqueo síncrono de preparación
