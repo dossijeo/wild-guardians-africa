@@ -1,5 +1,5 @@
 import {isActiveGateMechanism,isFixedGate} from '../world/gate-passages.js';
-import {nativeCropRouteSubject,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredCenterActor,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateRetreatSubject} from '../simulation/raids.js';
+import {nativeCropRouteSubject,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredCenterActor,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateCenterApproachSubject,shelteredGateRetreatSubject} from '../simulation/raids.js';
 import {nativeEntityNumericId} from '../world/native-entity-id.js';
 import {nativeEncounterCheckpointActors} from '../simulation/native-encounter-checkpoint.js';
 import {nativeRaidFlightCheckpointActors} from '../simulation/native-raid-flight-checkpoint.js';
@@ -95,9 +95,10 @@ export function civilHomeStartup(state){
 export function shelteredGateRouteStartup(state){
  const checkpoint=state.workerNativeAuthorityCheckpoint,animal=state.raid?.animals[0];
  if(checkpoint?.workerLifecycle!==1||checkpoint.raidFlight||!animal?.path?.length)return null;
- const approach=shelteredGateApproachSubject(state,animal),retreat=!approach&&shelteredGateRetreatSubject(state,animal);
+ const approach=shelteredGateApproachSubject(state,animal)??shelteredGateCenterApproachSubject(state,animal);
+ const retreat=!approach&&shelteredGateRetreatSubject(state,animal);
  if(!approach&&!retreat)return null;
- return {at:state.elapsed,actorId:nativeEntityNumericId(animal.id),purpose:approach?'gate':'retreat',
+ return {at:state.elapsed,actorId:nativeEntityNumericId(animal.id),purpose:approach?.purpose??'retreat',
   targetId:approach?nativeEntityNumericId(approach.target.id):null,...(retreat?{exit:retreat.exit}:{}),
   pose:{x:animal.x,z:animal.z,yaw:animal.heading,phase:animal.motionPhase}};
 }

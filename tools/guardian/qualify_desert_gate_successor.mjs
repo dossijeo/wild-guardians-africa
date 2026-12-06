@@ -7,15 +7,16 @@ import {nativeClockResourceEnd} from '../../src/rendering/native-clock-resource-
 import {captureNativeRoutePickFrame} from '../../src/rendering/native-route-pick-frame.js';
 import {copyNativeRecoveryGroup} from '../../src/world/native-worker-route-recovery.js';
 import {deserialize} from '../../src/persistence/snapshots.js';
+import {prepareWorkerCheckpoint} from '../../src/persistence/prepare-worker-checkpoint.js';
 import {prepareSavedWorkerCheckpoint} from '../../src/simulation/repair-saved-village.js';
-import {publishShelteredCenterStrikeStartup,shelteredCenterStrikeStartup} from '../../src/app/webgpu-native-startup.js';
+import {publishShelteredCenterStrikeStartup,publishShelteredGateRouteStartup,shelteredCenterStrikeStartup,shelteredGateRouteStartup} from '../../src/app/webgpu-native-startup.js';
 import {nativeProductionAuthority} from '../../tests/helpers/native-production-authority.js';
 
 const wasm=new WebAssembly.Module(readFileSync(new URL('../../src/world/wild-engine/spatial-savanna.wasm',import.meta.url)));
 const catalog=JSON.parse(readFileSync(new URL('../../public/content/villages.json',import.meta.url)));
 const altered=JSON.parse(gunzipSync(readFileSync(new URL('../../tests/fixtures/desierto709-gate-strike-two-hits.json.gz',import.meta.url))));
 const lossPhase=process.argv[2]??'ordinary';
-assert(['ordinary','READY','fence','committed'].includes(lossPhase));
+assert(['ordinary','READY','fence','committed','disk'].includes(lossPhase));
 altered.structures.find(s=>s.id==='structure-5').hp=20;
 const {initial}=prepareSavedWorkerCheckpoint(JSON.stringify(altered),catalog,{module:wasm,normalizeForStart:true});
 const state=deserialize(initial.snapshot),cut=shelteredCenterStrikeStartup(state);
@@ -51,7 +52,7 @@ async function prepareTerrain({resources,proposedWorldBoundary,signal}){
  return {preparedWorldBoundary:packet.preparedWorldBoundary,valid:packet.valid,presented:packet.presented,abort:packet.abort,
   commit(data){terrainCut.committed=data.worldBoundary;return packet.commit(data.worldBoundary);}};
 }
-const restored=await nativeProductionAuthority(state,{...initial,emptyBeastPhysics:true,prepareNativeTerrainResources:prepareTerrain,
+let restored=await nativeProductionAuthority(state,{...initial,emptyBeastPhysics:true,prepareNativeTerrainResources:prepareTerrain,
   onReady(record){
     if(['READY','fence'].includes(lossPhase)&&record.resources.nativeBarrierAddition?.version===12&&!heldRuin){
       heldRuin=record;
@@ -60,7 +61,35 @@ const restored=await nativeProductionAuthority(state,{...initial,emptyBeastPhysi
   }
 });
 const ports=new MessageChannel();
-let replacement,recoveryCut;
+let replacement,recoveryCut,deniedDiskCut;
+const diskPolicy={slotId:state.slotId,policy:{nativeAuthority:true},savedAt:0};
+async function reloadCenterApproach(frozen){
+ const result=await restored.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+ const disk=prepareWorkerCheckpoint(result,diskPolicy);
+ assert(disk.saved);
+ assert.equal(disk.state.structures.find(wall=>wall.id==='structure-5').status,'ruined');
+ const cut=shelteredGateRouteStartup(disk.state);
+ const animal=frozen.raid.animals[0];
+ assert.deepEqual(cut,{at:frozen.elapsed,actorId:9,purpose:'center',targetId:2,
+   pose:{x:animal.x,z:animal.z,yaw:animal.heading,phase:animal.motionPhase}});
+ assert.equal(disk.state.raid.animals[0].attackId,animal.attackId);
+ assert.equal(disk.state.raid.animals[0].hitsRemaining,1);
+ const withoutRuin=structuredClone(disk.state);
+ withoutRuin.events=withoutRuin.events.filter(row=>row.type!=='StructureRuined');
+ assert.equal(shelteredGateRouteStartup(withoutRuin),null);
+ const {initial:boot}=prepareSavedWorkerCheckpoint(JSON.stringify(disk.state),catalog,{module:wasm,normalizeForStart:true});
+ const saved=deserialize(boot.snapshot);
+ saved.pauses.push('loading-reveal');
+ await restored.close();
+ restored=await nativeProductionAuthority(saved,{...boot,emptyBeastPhysics:true});
+ const {animal:drawn}=await publishShelteredGateRouteStartup({cut,isCurrent:()=>true,
+   runtime:{async submit(command){const reply=await restored.command(command);await restored.present();return reply;}},
+   client:{async inspect(){await restored.present();return {drawExecution:{consumer:restored.host.inspect()}};}}});
+ assert.equal(drawn.relativeTime,0);
+ assert.equal(drawn.nativeAnimalCrop.bodyId,1);
+ await restored.command({kind:'resume',reason:'loading-reveal'});
+ return {at:cut.at,pose:cut.pose,pathPoints:disk.state.raid.animals[0].path.length,firstDraw:drawn,deniedDiskCut};
+}
 if(lossPhase==='fence'){
  const send=restored.controlPort.postMessage;
  restored.controlPort.postMessage=message=>{
@@ -209,6 +238,12 @@ try{
     assert.deepEqual(terrainCut.firstDraw.worldBoundary,terrainCut.committed);
     assert.deepEqual(terrainCut.firstDraw.bindings,terrainCut.previous.bindings);
    }
+   if(lossPhase==='disk'&&!deniedDiskCut&&terrainCut&&wall.status==='collapsing'&&wall.collapseRemaining<1){
+    const result=await restored.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+    assert.equal(result.saveAvailable,false);
+    assert.equal(prepareWorkerCheckpoint(result,diskPolicy).saved,false);
+    deniedDiskCut=result.elapsed;
+   }
    if(wall.status==='ruined'&&!firstDraw){
     const record=restored.records.findLast(row=>row.kind==='barrier-addition'&&row.resources.nativeBarrierAddition.version===12);
     if(!record)throw Error('Missing gate ruin preparation');
@@ -223,6 +258,10 @@ try{
     assert(!frame.bindings.some(row=>row.nativeGate?.gateId===5));
     firstDraw={frame,clock:(replacement??restored).host.inspect().nativeCausalClock,proof};
     if(lossPhase==='committed')recoveryCut=await recoverRuin(pre);
+   }
+   if(lossPhase==='disk'&&!recoveryCut&&firstDraw&&pre.elapsed>=firstDraw.proof.collapse.end+.4){
+    assert(deniedDiskCut);
+    recoveryCut=await reloadCenterApproach(pre);
    }
    if(!pre.raid){
     const {client,host}=replacement??restored,{clock}=restored,previous=host.inspect().nativeRouteFrame;

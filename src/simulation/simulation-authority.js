@@ -1449,6 +1449,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    return animal;
   }
   function saveAvailable(refugeReturn=refugeReturnCheckpoint(),flight=null,cropWave=null,gateCut=false){return (cropWave||!activeCropWave||game.raid?.animals!==activeCropWave)&&
+    !(nativeWorkerLifecycle&&nativeGateOwners.some(gate=>gate.status==='collapsing'))&&
     !restoringCivilFarmGate&&!nativeGuardianImpact&&!game.pauses.includes('campaign-cinematic')&&(!savedEncounter||!!nativeBodies)&&
     !planner.encounterCheckpointBlocked(!!refugeReturn,!!flight,!!flight?.homeRecovery,gateCut)&&confirmedStateSaveAvailable(game,{allowNativeRaidFlight:!!flight,allowNativeFarmStop:!!flight?.farmStop});}
   function nativeCivilCheckpointState(){

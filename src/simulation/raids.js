@@ -1495,6 +1495,15 @@ export function nativeGateCollapseSuccessor(state,animal){
  const site=nativeGateToCenterOwner(state,animal);
  return animal?.hitsRemaining===1&&site?.gate.status==='collapsing'&&site.gate.collapseRemaining>0?site:null;
 }
+export function shelteredGateCenterApproachSubject(state,animal){
+ const site=nativeGateToCenterOwner(state,animal);
+ if(!site||site.gate.status!=='ruined'||animal.status!=='walking'||animal.hitsRemaining!==1||
+    !animal.hitApplied||animal.attackId!==site.hit.attackId||
+    !state.events.some(event=>event.type==='StructureRuined'&&event.targetId===site.gate.id&&
+      event.simulationTime>=site.hit.simulationTime))return null;
+ const route=nativeCropRouteSubject(state,animal);
+ return route?.purpose==='center'&&route.target===site.center?route:null;
+}
 export function shelteredGateApproachSubject(state,animal){
  if(!['entering','walking'].includes(animal?.status))return null;
  const entering=animal.status==='entering';

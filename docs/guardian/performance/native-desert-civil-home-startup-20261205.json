@@ -1197,6 +1197,27 @@
         "menuDrain": true,
         "console404sPerRun": 3
       }
+    },
+    "nativeGateCenterSuccessorDisk": {
+      "command": "node tools/guardian/qualify_desert_gate_successor.mjs disk",
+      "savedAt": 353.86090468281094,
+      "remainingPathPoints": 35,
+      "route": {"kind": 26, "purpose": "center", "actorId": 9, "bodyId": 1, "targetId": 2},
+      "firstDrawAge": 0,
+      "deniedDuringCollapseAt": 352.4609046828122,
+      "baselineDuringCollapse": "Saving succeeded but loading refused the unsupported collapsing-gate roster.",
+      "deterministicSha256": "39ef34833d10e5b55c57cfa81254d4c1abb1107ce99605858973b08d3f3cdb94",
+      "targetedRegression": {"passed": 40, "failed": 0},
+      "nvidia": {
+        "local": ".cache/desert-engaged-gate/next-target/disk-center-approach-nvidia.json",
+        "sha256": "12a9522c7dbc808f71524d7a33aafabd94339ba7da615d7328691704a5f17f7a",
+        "firstDraw": 30,
+        "postReloadHit": "attack-20",
+        "centerHp": 580,
+        "absenceFrame": 437,
+        "menuDrain": true,
+        "console404s": 2
+      }
     }
   }
 }

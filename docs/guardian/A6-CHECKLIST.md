@@ -3047,8 +3047,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     derrumbe. Las capturas NVIDIA verifican READY y la ruina
     comprometida desde Continuar. En ambos casos el primer cuadro de
     reemplazo conserva el cuerpo y su fase, el centro recibe un solo
-    golpe y Draw drena. Queda ampliar el guardado en marcha y los
-    cortes fuera de este caso de una puerta y un trabajador en casa.
+    golpe y Draw drena. Tras el derrumbe, el guardado conserva el
+    corredor restante hacia el centro. Continuar espera el primer
+    cuadro del actor en la pose guardada antes de activar el reloj.
+    La autoridad impide escribir un guardado durante el derrumbe en
+    este recorrido. Quedan la recarga desde esa fase y los cortes fuera
+    de este caso de una puerta y un trabajador en casa.
     [Guardado en Strike27 y recorrido continuo](performance/native-desert-civil-home-startup-20261205.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
