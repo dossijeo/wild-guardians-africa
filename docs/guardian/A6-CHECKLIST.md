@@ -3281,7 +3281,19 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     la especie, el radio y la hoja dañada llega a la guarda del motor.
     A esa hora la hoja 6 está abierta y el segmento de la pose es
     transitable, pero la reserva de cruce de Home18 comienza a
-    927,45 s. Queda por acreditar el relevo de ese cruce futuro.
+    927,45 s. Un control de producto con Game, WASM y Host determinista
+    adelanta el relevo del portón 7 a 251,85 s, antes de su reserva
+    de 251,91684 s. La preimagen retrasa la solicitud a 251,95 s.
+    El relevo conserva el cuerpo y adquiere un programa nuevo con
+    su propia reserva. Pasa también la recarga de la incursión.
+    Con la adaptación privada para la hiena y la hoja dañada del
+    seed 259, el relevo ya presenta Home18, Approach26 y Strike27.
+    El impacto letal a 928,05 s deja al civil aún en Home18 y a la
+    otra hoja abierta. Una comprobación privada del recibo de daño
+    permite publicar ese estado vivo. El siguiente subpaso se detiene
+    porque el cohort nativo todavía rechaza al sucesor estacionario
+    de Strike27 con dos golpes restantes. El derrumbe natural en WASM
+    y su prueba en NVIDIA siguen pendientes.
     [Reproducción](../../tools/guardian/replay_desert_gate_ruin_flight.mjs).
     [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una

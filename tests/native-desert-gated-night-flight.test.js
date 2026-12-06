@@ -432,15 +432,21 @@ test('a Desert night raid reissues Home from its completed gate crossing and res
  }finally{await restored.close();}
 });
 
-test('a Desert night raid reissues the occupied open gate crossing from the same Home body',{timeout:90000},async()=>{
+for(const {name,birthAt,beforeCrossing} of [
+ {name:'occupied open gate crossing',birthAt:255.80,beforeCrossing:false},
+ {name:'future open gate crossing',birthAt:251.85,beforeCrossing:true}
+])test('a Desert night raid reissues the '+name+' from the same Home body',{timeout:90000},async()=>{
  const checkpoint=await saveCivilHome(nightFixture());
- // Put the planned spawn at the exact elapsed time when the body crosses the aperture.
- checkpoint.time=checkpoint.nightPlan.at-(255.80-checkpoint.elapsed);
+ // Put the planned spawn at a reproducible point in the acquired corridor.
+ checkpoint.time=checkpoint.nightPlan.at-(birthAt-checkpoint.elapsed);
 
  let held,heldAt,released=false,disk;
  const world=await open(serialize(checkpoint),{onReady(record){
-  if(record.kind==='home-route'&&record.resources.nativeHome.sourceRequest.raidSpawnSequence&&!held)
+  if(record.kind==='home-route'&&record.resources.nativeHome.sourceRequest.raidSpawnSequence&&!held){
+   assert(Math.abs(record.resources.nativeHome.sourceRequest.requestedAt-birthAt)<1e-8,
+    'The raid must reissue Home at the selected point in the open gate corridor');
    return new Promise(release=>{held={record,release};});
+  }
  }});
  try{
   const {events,shared}=await playNight(world,async({current,frame,home,animal})=>{
@@ -466,7 +472,8 @@ test('a Desert night raid reissues the occupied open gate crossing from the same
   assert.equal(source.bodyId,normal.nativeHome.bodyId);
   assert.equal(source.requestedAt,spawn.simulationTime);
   assert.equal(source.raidSpawnSequence,Number(spawn.id.split('-').at(-1)));
-  assert(Math.abs(source.pose.x-gate.x)<.2&&Math.abs(source.pose.z-gate.z)<source.pose.radius,
+  if(beforeCrossing)assert(source.pose.z<gate.z-source.pose.radius);
+  else assert(Math.abs(source.pose.x-gate.x)<.2&&Math.abs(source.pose.z-gate.z)<source.pose.radius,
    `Birth pose (${source.pose.x}, ${source.pose.z}) must overlap the gate plane (${gate.x}, ${gate.z})`);
   assert.deepEqual(normal.gates.map(row=>row.gateId),[7]);
   assert.deepEqual(held.record.resources.gates.map(row=>row.gateId),[7]);

@@ -396,6 +396,33 @@
       "crossingUntil": 931.4819503709952,
       "rejectingCheck": "gatedHomeFlightGateCut",
       "animalProgramAcquired": false
+    },
+    "futureOpenGateHomeReplacement": {
+      "test": "tests/native-desert-gated-night-flight.test.js",
+      "environment": "Game, standalone WASM, production resource ports and deterministic Host",
+      "requestedAt": 251.85,
+      "oldCrossingFrom": 251.91683788039987,
+      "oldCrossingUntil": 258.9577439467038,
+      "baselineRequestedAt": 251.95,
+      "candidateRequestedAt": 251.85,
+      "sameBody": 1,
+      "reacquiredGate": 7,
+      "coldReload": true
+    },
+    "privateNativeHandoff": {
+      "environment": "Private day-two hyena, radius and damage admission trial on the reference dawn, with deterministic Host",
+      "oldCrossingStop": 926.2895194945065,
+      "home": {"readyAt": 926.2999999996175, "oldAssignment": 5, "ticket": 5, "body": 1, "peerGate": 6},
+      "approach": {"at": 926.35, "ticket": 7},
+      "strike": {"at": 926.5, "ticket": 9, "attack": "attack-32"},
+      "lethalImpact": {"at": 928.0499999996159, "target": "structure-5", "hp": 0, "collapseRemaining": 1.4, "peerOpening": 1, "workerAdmission": "native-home"},
+      "firstRejection": "Solicitud de recursos nativa inválida",
+      "afterPrivateLiveReceiptValidation": {
+        "lastPublished": 928.0499999996159,
+        "remainingHits": 2,
+        "nextStepRejection": "Native task game cohort contains an unsupported mover"
+      },
+      "limits": ["The hyena admission trial is private. No native ruin, recovery from impact or physical GPU run for this save."]
     }
   },
   "limits": [

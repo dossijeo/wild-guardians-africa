@@ -649,9 +649,11 @@ static bool gatedHomeFlightGateCut(IntentState& s,const RouteSlot& route,uint32_
   if(!moving&&clearOfGateEnvelope(gate,pose[0],pose[1],route.radius)&&
      (lease==gate.crossings.end()||lease->second.until<=at))continue;
   int mask;
+  // An open leaf can keep its motor ahead of a certified crossing while
+  // Home is stopped. The successor will prove and acquire its own crossing.
   if(gate.target!=1||lease==gate.crossings.end()||
      std::find(route.gateReservations.begin(),route.gateReservations.end(),id)==route.gateReservations.end()||
-     (!moving&&at<lease->second.from)||at>lease->second.until||
+     at>lease->second.until||
      !gateStaticProofCurrent(s)||gateMechanismSegment(gate,body,pose[0],pose[1],pose[0],pose[1],mask)!=1)return false;
   if(moving&&!gateSweepPair(s,gate,{nullptr,pose[0],pose[1]},route.radius,at,
        std::max(at,gateMotionEnd(gate))).clear)return false;
