@@ -4876,6 +4876,18 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   histórico siguen sin recuperarse, y esta pasada completó la oleada con
   una secuencia de ataques distinta.
   [Recibos de Sabana](performance/native-mixed-crop-wave-terrain-20261130.json).
+
+  En el mismo guardado, la cámara inicial quedaba lejos de la finca pese
+  a que las 25 regiones necesarias ya estaban residentes. La selección
+  anterior seguía esperando el nacimiento a 3619,25 s. Cuando fallan las
+  alternativas originales y la finca carece de muros, la búsqueda prueba
+  puntos de vista cerca del poblado. Conserva el grupo entero y verifica
+  el radio de cada cuerpo, su salida y la residencia antes de publicar.
+  NVIDIA confirmó los 16 nacimientos a 3600,01 s con la cámara inicial
+  intacta. El cuadro 60 presentó Route26 a edad cero y Draw drenó. Este
+  control termina tras el primer corredor.
+  [Recibo](performance/native-mixed-crop-wave-terrain-20261130.json) ·
+  [Selección acotada con filtro de paso en Detour 1.6.0](https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/Detour/Source/DetourNavMeshQuery.cpp#L297-L442).
   [Contraste WASM y NVIDIA](performance/native-mixed-crop-wave-terrain-20261130.json).
 - [ ] **A6-09 — Aceptación integrada real.** WASM/WebGPU con animales y
   trabajadores: obstáculos, tráfico, puertas, bloqueo síncrono de preparación

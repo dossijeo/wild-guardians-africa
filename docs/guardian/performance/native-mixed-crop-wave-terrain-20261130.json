@@ -567,6 +567,41 @@
       "receiptSha256": "bb015017df67abc2273dbf3f22a01a0d94cf172fae620ee489c55a5787006794",
       "logSha256": "fa81c4b2960ea7f73cfc7a8f5e749d5c5a79609dbcbd2f1087e0481e4cd19f13"
     },
+    "farmLocalEntryFromDefaultCamera": {
+      "base": "db1ace76e",
+      "scope": "Sabana 712 day 18 via Continue with the original camera, 25 resident regions, no walls and no workers. The browser test ends after the first native route submission and drains.",
+      "adapter": "NVIDIA Turing",
+      "camera": {"eye": [0.5714285714285747, 11.42857142857143], "target": [-12, 0]},
+      "navigationBoundsAtBirth": [-120, -120, 120, 120],
+      "residentChunksBeforeBirth": 25,
+      "center": [83, 0],
+      "baseline": {
+        "elapsed": 3619.249999997357,
+        "raidStillPending": true,
+        "receiptSha256": "a4216d411221feff62208572611501ca06764a0c56ce864c14c4f6379d80410e"
+      },
+      "candidate": {
+        "birthEvent": "event-9551",
+        "birthElapsed": 3600.009999997357,
+        "births": 16,
+        "firstRouteFrame": 60,
+        "firstRouteElapsed": 3605.857999997378,
+        "firstRouteActor": 5377,
+        "firstRouteBody": 1,
+        "firstRouteAge": 0,
+        "gpuErrors": 0,
+        "pageErrors": 0,
+        "drained": true,
+        "receiptSha256": "95b9dd42b468b56932e115322ac6a59bfb62f38c0097c3ca9ce8dd9698ff22cf"
+      },
+      "regression": {
+        "nativeFarmEntryBefore": "no complete candidate",
+        "nativeFarmEntryAfter": "all sixteen with sparse residency gate, native separation and exit checks",
+        "suitePassed": 59,
+        "samePreexistingSnapshotFailures": 13
+      },
+      "sourceReference": "Detour 1.6.0, DetourNavMeshQuery.cpp:297-442, bounded traversal from a validated start while keeping the native traversal filter."
+    },
     "terminalTerrainPacking": {
       "base": "727b0b4444e168cfff77d54fc6b10f1f1ec101ed",
       "scope": "Independent reproducible route packing failure with WASM and canonical terrain. The original rejected rows from the recovered rhino wave are unavailable.",

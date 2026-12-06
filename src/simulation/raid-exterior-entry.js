@@ -96,10 +96,19 @@ export function exteriorRaidEntry(state,specs,bounds,side,nav,base,camera){
   const t=box?Math.min(...positive):Math.max(8,view?distance(view.eye,focus):0);
   const eye={x:focus.x+dx*t,z:focus.z+dz*t};
   const expanded=[Math.min(bounds[0],eye.x-padding),Math.min(bounds[1],eye.z-padding),Math.max(bounds[2],eye.x+padding),Math.max(bounds[3],eye.z+padding)];
-  projected.push({eye,expanded});
+  projected.push({eye,expanded,dx,dz});
   const local=localView(nav,eye,focus),candidate=camera(state,specs,expanded,local,local.raidView,0);
   if(groupWitness(candidate,specs,box,nav))return {...candidate,selectionBounds:expanded};
   const grid=formation(state,specs,expanded,nav,camera,eye,focus,dx,dz,box,radius);if(grid)return grid;
+ }
+ // The farm can be resident while the camera looks elsewhere. For farms
+ // without walls, retry the complete wave from nearby viewpoints.
+ if(!box&&view){
+  for(const {dx,dz} of projected){
+   const eye={x:focus.x+dx*8,z:focus.z+dz*8},local=localView(nav,eye,focus);
+   const candidate=camera(state,specs,bounds,local,local.raidView,0);
+   if(groupWitness(candidate,specs,box,nav))return candidate;
+  }
  }
  // Only after every existing fast candidate failed. One largest-body route
  // can certify smaller neighbors through their own collision-checked edges.
