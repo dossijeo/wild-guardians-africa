@@ -720,7 +720,15 @@
             "firstDrawGateEpochIsPreparedAt": true,
             "shiftedGateRejected": true,
             "legacyProjectionRejectedForSamePacket": true,
-            "testRedWithPreviousBinary": true
+            "testRedWithPreviousBinary": true,
+            "liveDrawReplacementWhileOpening": {
+              "gateId": 14,
+              "sameOpeningAtFloat32Precision": true,
+              "preservesMotorEnd": true,
+              "homeAndAnimalClockWitnessBeforeResume": true,
+              "centerHits": [575, 550],
+              "raidEnded": true
+            }
           },
           "physicalFromHomeCheckpoint": {
             "adapter": "NVIDIA Turing",
@@ -780,7 +788,23 @@
             "drawDrained": true,
             "pageErrors": 0,
             "consoleMissingResourceMessages": 2,
-            "preimageFailsBeforeReady": true
+            "preimageFailsBeforeReady": true,
+            "deviceLossAfterReload": {
+              "cutAt": 935.8499999996088,
+              "holdId": 73,
+              "firstReplacementFrame": 1,
+              "firstReplacementWorkerBody": 1,
+              "firstReplacementAnimalBody": 2,
+              "firstReplacementGateId": 14,
+              "firstReplacementGateClock": 935.8499999966286,
+              "ruinAt": 937.0499999996077,
+              "centerHits": [575, 550],
+              "raidEndedAt": 980.3699999995683,
+              "firstAnimalAbsenceFrame": 239,
+              "drawDrained": true,
+              "pageErrors": 0,
+              "consoleMissingResourceMessages": 3
+            }
           }
         },
         "gatedHomeReplayAcknowledgement": {

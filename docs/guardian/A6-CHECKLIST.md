@@ -3429,8 +3429,15 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     regresión conserva el final a 936,10 s y rechaza desplazar el motor
     guardado. En NVIDIA el primer envío conserva el instante del
     guardado y la incursión termina tras un derrumbe y dos golpes al
-    centro. Quedan la validación de otras configuraciones y los cortes
-    de pérdida de dispositivo de esta variante.
+    centro. El control determinista también sustituye Draw en vuelo,
+    con la adquisición por reloj absoluto y la hoja todavía en curso.
+    El sustituto acredita ambos cuerpos y el motor antes de levantar la
+    suspensión y termina la incursión. También se forzó la pérdida en
+    NVIDIA tras Continuar desde el guardado. A 935,85 s la primera imagen
+    del sustituto presentó ambos cuerpos y el portón, todavía en
+    apertura. Pasó el derrumbe, los dos golpes y la salida con drenaje.
+    Quedan las otras configuraciones y la pérdida física desde el
+    amanecer con la adquisición por reloj absoluto.
     [Reproducción](../../tools/guardian/replay_desert_gate_ruin_flight.mjs).
     [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
