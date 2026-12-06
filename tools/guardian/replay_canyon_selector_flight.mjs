@@ -24,7 +24,8 @@ import {tick} from '../../src/simulation/game.js';
 setPriority(constants.priority.PRIORITY_BELOW_NORMAL);
 const desertGateLoss = process.argv.includes('--desert-gate-loss');
 const desertGateCollapse = process.argv.includes('--desert-gate-collapse');
-const desertGate = desertGateLoss || desertGateCollapse || process.argv.includes('--desert-gate');
+const desertTwoGates = process.argv.includes('--desert-two-gates');
+const desertGate = desertTwoGates || desertGateLoss || desertGateCollapse || process.argv.includes('--desert-gate');
 const desert = desertGate || process.argv.includes('--desert-ungated');
 const scenario = desert ? {
   seed: 709, biome: 'desierto', slotId: 'desert-natural-long-flight',
@@ -201,9 +202,13 @@ try {
     await structure({kind:'placeStructure',id:'desert-natural-gate',
       structure:{kind:'wall',material:'zarzas',gate:true,x:75,z:3,yaw:Math.PI/2}});
   }
+  if(desertTwoGates){
+    await structure({kind:'placeStructure',id:'desert-peer-gate',
+      structure:{kind:'wall',material:'zarzas',gate:true,x:87,z:0,yaw:Math.PI/2}});
+  }
   await advanceTo(5.95);
   await command({kind:'openInitialHiring'});
-  let paused=null;
+  let paused=null,dualGateHome,firstGatedApproach;
   const retreatCuts=new Map();
   const rates=[],shared=[],gateStrikes=new Map(),gateApproaches=new Map();
   for (let turn=0; turn<12000 && state.day===1 && !state.result; turn++) {
@@ -215,6 +220,12 @@ try {
     const frame=authority.host.inspect().nativeRouteFrame;
     const home=frame?.bindings.find(row=>row.nativeHome?.sourceRequest.raidSpawnSequence);
     const animal=frame?.bindings.find(row=>row.nativeAnimalCrop?.kind===26);
+    if(desertTwoGates&&!dualGateHome&&!state.raid){
+      const civil=frame?.bindings.find(row=>row.nativeHome);
+      const gates=frame?.bindings.flatMap(row=>row.nativeGate?[row.nativeGate.gateId]:[]).sort((a,b)=>a-b);
+      if(civil&&gates?.length===2)
+        dualGateHome={frame:frame.sequence,at:frame.clockElapsed,body:civil.nativeHome.bodyId,gates};
+    }
     if(desert&&!desertGate&&!savedFlight&&shared.length&&state.workers[0]?.status==='fleeing'&&state.elapsed>shared[0].elapsed+.05){
       const region=await command({kind:'addChunk',key:'5,1',visualTerrain:true,visualRecoveryOnly:true});
       assert.equal(region.value,true,region.rejection);
@@ -253,6 +264,10 @@ try {
         releaseGateReady();
       }
       const route=frame?.bindings.find(row=>row.nativeAnimalCrop?.kind===26&&row.nativeAnimalCrop.purpose==='gate');
+      if(desertTwoGates&&route&&!firstGatedApproach){
+        assert.equal(state.workers[0].status,'home');
+        firstGatedApproach={frame:frame.sequence,at:frame.clockElapsed,body:route.nativeAnimalCrop.bodyId};
+      }
       const retreatBinding=frame?.bindings.find(row=>row.nativeAnimalCrop?.purpose==='retreat');
       const retreatStage=retreatReady&&!retreatCuts.has('pending-retreat')?'pending-retreat':
         current?.status==='retreating'&&retreatBinding?.relativeTime>.4&&!retreatCuts.has('retreat')?'retreat':null;
@@ -308,6 +323,17 @@ try {
     assert.equal(gateApproaches.size,3);
     assert.deepEqual(events.filter(e=>e.type==='StructureHit').map(e=>[e.targetId,e.structureHit.hp]),[['structure-5',40],['structure-5',20]]);
     assert.equal(new Set(events.filter(e=>e.type==='AnimalLogicalHit').map(e=>e.attackId)).size,2);
+    if(desertTwoGates){
+      assert.deepEqual(dualGateHome?.gates,[5,6]);
+      assert.equal(dualGateHome.body,1);
+      assert.equal(firstGatedApproach?.body,2);
+      const peer=state.structures.find(s=>s.id==='structure-6');
+      assert.equal(peer?.kind,'wall');
+      assert.equal(peer.gate,true);
+      assert.equal(peer.status,'intact');
+      assert.equal(peer.hp,60);
+      boundaries.push({dualGateHome,firstGatedApproach,peer:{id:peer.id,hp:peer.hp}});
+    }
   }else assert(paused,'no concurrent flight and approach submit');
   if(desert&&!desertGate)assert(savedFlight,'no public checkpoint during concurrent flight');
   assert.deepEqual(rates.map(row=>row.rate),[1,5,1,5]);

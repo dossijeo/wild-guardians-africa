@@ -3161,6 +3161,20 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     El motor independiente
     durante una huida con un civil aún en tránsito queda fuera de
     este control.
+
+    El selector de Desierto 709 ejercita dos portones comprados
+    con `node tools/guardian/replay_canyon_selector_flight.mjs --desert-two-gates`.
+    El cuadro 5 presenta Home18 sobre el cuerpo 1 y los motores 5
+    y 6. El facóquero espera a que se retire el civil. Approach26 se
+    presenta con el cuerpo 2 y los dos golpes bajan la primera hoja
+    de 60 a 20 HP. La segunda conserva 60 HP. En NVIDIA, Continuar
+    desde 310,95 s presenta Home18 a edad cero con ambos motores y
+    completa los cinco programas del facóquero, su ausencia y el
+    drenaje. Desde 319,80 s el corredor restante solo vincula el
+    motor 5. Las dos ejecuciones coinciden en los daños y el saldo,
+    con posiciones de acercamiento e instantes de impacto distintos.
+    El caso de derrumbe con un civil aún en tránsito queda abierto.
+    [Recibo y guardado](performance/native-desert-gate-target-at-birth-20261205.json).
     [Recibos](performance/native-desert-two-gate-successor-filter-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende

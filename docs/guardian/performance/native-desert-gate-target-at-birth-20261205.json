@@ -199,5 +199,161 @@
     "receiptSha256": "baad0369224e305aa42d239ae0971642c48c102d885701ef2e1a140874922f92",
     "limits": "The captured cancellation is the loading reveal error on both versions. The probe did not identify its initiating condition. Active save cuts were sampled in a separate deterministic run of the private candidate."
   },
-  "acceptanceNeeded": "Keep the exact Game-selected wall and verify a separately admitted approach, strike, hit or miss and successor against that wall's live identity, with the acquired civil corridor still collision-checked and both presentation clocks and consequences accounted for. Physical WebGPU acceptance remains outstanding."
+  "acceptanceNeeded": "Keep the exact Game-selected wall and verify a separately admitted approach, strike, hit or miss and successor against that wall's live identity, with the acquired civil corridor still collision-checked and both presentation clocks and consequences accounted for. Physical WebGPU acceptance remains outstanding.",
+  "twoPaidGateHomeAndNight": {
+    "command": "node tools/guardian/replay_canyon_selector_flight.mjs --desert-two-gates",
+    "seed": 709,
+    "otherGate": {
+      "id": "structure-6",
+      "x": 87,
+      "z": 0
+    },
+    "fixture": "tests/fixtures/desierto709-paid-two-gates-before-birth.json.gz",
+    "fixtureSha256": "403929522cfd357b6058612ac40531b51f46e3fdd1131ebfe269d2d9ddf9b8da",
+    "deterministic": {
+      "dualGateHome": {
+        "frame": 5,
+        "at": 301.9500000000151,
+        "body": 1,
+        "gates": [
+          5,
+          6
+        ]
+      },
+      "firstGatedApproach": {
+        "frame": 9,
+        "at": 328.0859046828344,
+        "body": 2
+      },
+      "peer": {
+        "id": "structure-6",
+        "hp": 60
+      },
+      "homeArrival": 327.9359046828345,
+      "hits": [
+        {
+          "at": 352.0559046828126,
+          "targetId": "structure-5",
+          "hp": 40
+        },
+        {
+          "at": 356.7359046828083,
+          "targetId": "structure-5",
+          "hp": 20
+        }
+      ],
+      "absence": {
+        "day": 1,
+        "elapsed": 363.1759046828025,
+        "frame": 14
+      },
+      "drained": true
+    },
+    "nvidia": {
+      "saveSha256": "74fa3826ab9c0f74c7dea04e47ac9002f98971b7326b1698ed223650bd1d4c4b",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing",
+        "device": "",
+        "description": "",
+        "imageCopyPreparation": {
+          "version": 1,
+          "formats": [
+            "rgba8unorm",
+            "rgba8unorm-srgb"
+          ],
+          "completed": true,
+          "milliseconds": 78.34500000625849
+        }
+      },
+      "home": {
+        "frame": 31,
+        "at": 310.9500000000069,
+        "bodyId": 1,
+        "relativeTime": 0,
+        "gateIds": [
+          5,
+          6
+        ]
+      },
+      "firstGateOrigin": [
+        72.51907113460979,
+        4.760727492821789
+      ],
+      "programs": [
+        {
+          "frame": 86,
+          "at": 332.6159046828323,
+          "body": 2,
+          "kind": 26,
+          "purpose": "gate",
+          "age": 0
+        },
+        {
+          "frame": 93,
+          "at": 334.56590468283053,
+          "body": 2,
+          "kind": 27,
+          "purpose": "gate",
+          "age": 0
+        },
+        {
+          "frame": 111,
+          "at": 340.26590468282535,
+          "body": 2,
+          "kind": 26,
+          "purpose": "gate",
+          "age": 0
+        },
+        {
+          "frame": 115,
+          "at": 341.765904682824,
+          "body": 2,
+          "kind": 27,
+          "purpose": "gate",
+          "age": 0
+        },
+        {
+          "frame": 139,
+          "at": 347.41590468281885,
+          "body": 2,
+          "kind": 26,
+          "purpose": "retreat",
+          "age": 0
+        }
+      ],
+      "hits": [
+        {
+          "at": 337.7859046828276,
+          "targetId": "structure-5",
+          "hp": 40
+        },
+        {
+          "at": 346.31590468281985,
+          "targetId": "structure-5",
+          "hp": 20
+        }
+      ],
+      "independentGateHp": 60,
+      "absence": 146,
+      "drain": "drain",
+      "console": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    },
+    "laterCheckpoint": {
+      "home": {
+        "frame": 28,
+        "at": 319.7999999999989,
+        "bodyId": 1,
+        "relativeTime": 0,
+        "gateIds": [
+          5
+        ]
+      },
+      "scope": "First cold submission at the saved origin; the route suffix starts past gate 6."
+    },
+    "scope": "Paid two-gate selector replay and ordinary Continue from a live Home18 checkpoint. Collision proof makes the animal wait for Home19 in this layout. No simultaneous collapse, civil movement and live independent gate motor is observed. Presentation and Game hit times differ between the selector and browser replay."
+  }
 }
