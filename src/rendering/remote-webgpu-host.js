@@ -1727,8 +1727,9 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
           !gateIds.every(id=>preparedBindings.some(b=>recoveryGateMatches(b,id,ref.worldBoundary)&&
             b.resourceEnd===nativeClockResourceEnd(b.epoch,ref.endTime)));
       });
+      const gateFinish=recovered.pendingGateRuin??recovered.retainedFixedGate?.binding.reference;
       const missingFinishedBodies=!matchesRecoveredCropWaveFinishedBodies(packet.metadata.recoveredFinishedCropBodies,
-        recoveredCropWaveFinishedBodies(recovered.cropWave,recovered.pendingGateRuin??recovered.retainedFixedGate?.binding.reference));
+        recoveredCropWaveFinishedBodies(recovered.cropWave,gateFinish));
       const stationaryWave=requiresStationaryCropWaveProof(recovered.cropWave);
       const missingWallRepair=recoveredWallRepairs(recovered.repairedWall).map(recoveredWallRepairDeclaration).filter(Boolean).some(wall=>
         !preparedBindings.some(binding=>binding.nativeRestoredWallRepair&&
