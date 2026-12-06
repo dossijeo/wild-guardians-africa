@@ -1611,6 +1611,25 @@ export function nativeDesertGateCenterSuccessor(state,animal,{allowUnboundHome=f
     (animal.status!=='walking'&&!(animal.status==='retreating'&&animal.hitsRemaining===0)))return null;
  return {center,gate,hit:lethal.hit,worker};
 }
+export function nativeDesertFinishedCenterSuccessorMatches(state,wave){
+ const animal=state.raid?.animals[0],site=animal&&nativeDesertGateCenterSuccessor(state,animal);
+ const request=wave?.pending?.[0],finished=wave?.centerSuccessor;
+ if(!request||!finished||!site||site.gate.status!=='ruined'||site.worker.status!=='home'||
+    site.worker.nativeRouteAdmission||state.elapsed!==wave.at||state.raid.id!==wave.raidId||
+    animal.id!=='animal-'+request.actorId||!animal.hitApplied||animal.path!==null||
+    animal.attackId!=='attack-'+finished.proof.attackId||site.center.id!=='structure-'+finished.proof.reference.targetId||
+    animal.heading!==request.yaw||animal.motionPhase!==request.phase||
+    !['x','z','radius'].every(key=>animal[key]===request[key])||
+    !state.events.some(event=>event.type==='AnimalLogicalHit'&&event.attackId===animal.attackId&&
+      event.targetId===site.center.id&&event.simulationTime===finished.at&&event.presentation?.shield===null))return false;
+ if(request.purpose==='retreat'){
+   const exit=animal.exit??animal.spawn;
+   return animal.status==='retreating'&&animal.hitsRemaining===0&&!animal.targetId&&!animal.reservation&&
+     exit?.x===request.targetX&&exit?.z===request.targetZ;
+ }
+ return request.purpose==='center'&&animal.status==='walking'&&animal.hitsRemaining===1&&
+   animal.targetId===site.center.id&&site.center.x===request.targetX&&site.center.z===request.targetZ;
+}
 export function nativeGateCollapseSuccessor(state,animal){
  const live=nativeDesertGateCenterSuccessor(state,animal);
  if(live?.gate.status==='collapsing')return live;

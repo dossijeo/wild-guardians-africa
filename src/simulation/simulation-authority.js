@@ -1985,6 +1985,24 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       ref.actorId===owner.publication.actorId&&ref.endTime===owner.at&&
       sameNativeWorldBoundary(owner.publication.worldBoundary,planner.nativeWorldResourceBoundary())?source:null;
   }
+  function centerStrikeSuccessor(){
+    if(!nativeProduction||closed||game.pauses.length)return null;
+    const source=planner.nativePendingDesertCenterFollowup();
+    if(!source)return null;
+    const [request]=source.pending;
+    const worldBoundary=planner.nativeWorldResourceBoundary();
+    return {actorId:'animal-'+request.actorId,at:source.at,requestSequence:request.requestSequence,source,
+      publication:{version:1,kind:26,phase:'successor',actorId:request.actorId,at:source.at,worldBoundary}};
+  }
+  function heldCenterStrikeSuccessor(owner){
+    if(closed)return null;
+    const live=planner.nativePendingDesertCenterFollowup(),worldBoundary=planner.nativeWorldResourceBoundary();
+    return live&&sameNativeWorldBoundary(owner.publication.worldBoundary,worldBoundary)&&
+      JSON.stringify(live)===JSON.stringify(owner.source)?{executions:[],cropWave:live,worldBoundary}:null;
+  }
+  function heldCenterStrikeAdvance(owner){
+    return owner.source?heldCenterStrikeSuccessor(owner):heldCenterStrikeEndpoint(owner);
+  }
   function recoverUncommittedRuin(owner,cancelled,error){
     if(closed||!owner.uncommitted||!cancelled||
        !owner.lossRequested&&!owner.resources.retirementObserved()&&!owner.consumer.connections().current?.drained)return null;
@@ -3813,6 +3831,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       (!route||JSON.stringify(live.route)===JSON.stringify(route))?live:null;
   }
   function recoveryRoute(){
+    const strike=strikeEndpointAdvance;
+    if(strike?.source&&strike.lossHoldId){
+      const source=heldCenterStrikeSuccessor(strike);
+      return source?{version:2,cropWave:source.cropWave.raidId,members:[]}:null;
+    }
     if(encounterRecoveryLoss)return heldEncounterRecovery()?.route??null;
     if(recoveredHomeLoss){
       const source=heldRecoveredHome();
@@ -4004,7 +4027,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       return execution&&!execution.binding.reference.sourceRequest?.recoveryHit?{executions:[execution]}:null;
     }
     if(route.cropWave){
-      const wave=heldCropWaveGroup();
+      const strike=strikeEndpointAdvance;
+      const wave=strike?.source&&strike.lossHoldId?heldCenterStrikeSuccessor(strike):heldCropWaveGroup();
       return wave?.cropWave.raidId===route.cropWave&&route.members.length===wave.executions.length&&
         route.waitingBirthAt===wave.cropWave.waitingBirthAt&&route.pendingBirthAt===wave.cropWave.pendingBirthAt&&
         route.intermission?.nextWaveIndex===wave.cropWave.intermission?.nextWaveIndex&&
@@ -4334,18 +4358,20 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       }
       const guardian=forLostDraw&&currentGuardianExit(game.raid?.animals[0]?.id);
       const active=forLostDraw&&nativeProduction?.status().active;
-      const strike=forLostDraw&&strikeEndpointAdvance&&
-        (!active||active.kind==='animal-crop-strike'&&active.actorId===strikeEndpointAdvance.actorId)&&strikeEndpointAdvance;
+      const strikeOwner=forLostDraw&&strikeEndpointAdvance;
+      const strikeKind=strikeOwner?.source?'animal-crop-route':'animal-crop-strike';
+      const strike=strikeOwner&&(!active||active.kind===strikeKind&&active.actorId===strikeOwner.actorId)&&strikeOwner;
       if(strike){
-        const source=heldCenterStrikeEndpoint(strike);
+        const source=heldCenterStrikeAdvance(strike);
         if(!source||!Number.isSafeInteger(lossHoldId)||lossHoldId<1||strike.lossHoldId||!strike.done)
           throw Error('Invalid held center strike endpoint');
         strike.lossHoldId=lossHoldId;
         strike.waitingForLossClaim?.();
-        const cancelCrop={kind:'animal-crop-strike',actorId:strike.actorId,requestSequence:source.execution.binding.reference.requestSequence};
+        const cancelCrop={kind:strikeKind,actorId:strike.actorId,
+          requestSequence:strike.requestSequence??source.execution.binding.reference.requestSequence};
         return nativeProduction.quiesce({cancelCrop}).then(async receipt=>{
           const result=await strike.done;
-          if(result.strikeEndpointRecoveryCut?.holdId!==lossHoldId||!heldCenterStrikeEndpoint(strike)||!nativeProduction.isQuiesced(receipt))
+          if(result.strikeEndpointRecoveryCut?.holdId!==lossHoldId||!heldCenterStrikeAdvance(strike)||!nativeProduction.isQuiesced(receipt))
             throw Error('Center strike endpoint changed during retirement');
           strike.receipt=receipt;
           return receipt;
@@ -4421,7 +4447,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(closed)throw Error('Simulation authority is closed');
       if(centerRuinSubmission)throw Error('Center ruin still awaits its submitted frame');
       const strike=strikeEndpointAdvance;
-      if(strike?.lossHoldId&&(strike.receipt!==receipt||!strike.replacementProved||!heldCenterStrikeEndpoint(strike)||
+      if(strike?.lossHoldId&&(strike.receipt!==receipt||!strike.replacementProved||!heldCenterStrikeAdvance(strike)||
          nativeResourcePreparation?.status().phase!=='running'||nativeIntentControl.connections().current?.closed!==false))
         throw Error('Replacement has not submitted the held center strike endpoint');
       if(carryRaidLoss&&(carryRaidLoss.receipt!==receipt||!carryRaidLoss.replacementProved||
@@ -4647,10 +4673,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
          !rows.every((row,i)=>sameHeld(nativeWorkerRouteRecoveryProfile(routes[i].kind),live.executions[i],row,draw.elapsed)))
         throw Error('Missing submitted worker route at recovery cut');
       if(strikeEndpointAdvance?.lossHoldId){
-        const owner=strikeEndpointAdvance,source=heldCenterStrikeEndpoint(owner);
+        const owner=strikeEndpointAdvance,source=heldCenterStrikeAdvance(owner);
         if(owner.lossHoldId!==holdId||owner.receipt!==receipt||!source||
-           !sameNativeHomeArrivalAttestation(source.refuge,live.refuge)||
-           !sameNativeAnimalCropReference(source.execution.binding.reference,live.executions[0]?.binding.reference))
+           (owner.source?!matchesStationaryCropWaveRecovery(draw.stationaryCropWave,source.cropWave,source.worldBoundary):
+             !sameNativeHomeArrivalAttestation(source.refuge,live.refuge)||
+             !sameNativeAnimalCropReference(source.execution.binding.reference,live.executions[0]?.binding.reference)))
           throw Error('Replacement differs from the held center strike endpoint');
         owner.replacementProved=true;
       }
@@ -4936,7 +4963,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        options.prepareGateRuin=!!planner.prepareNativeGateRuin;
      }
      if(nativeBodies&&(mixedFlight||savedFlight||movingCanyon)&&game.raid)options.settleHomeBeforeCenterSuccessor=settleHomeBeforeCenterSuccessor;
-     if(nativeBodies&&game.biome==='desierto'&&game.raid)options.centerStrikeEndpoint=centerStrikeEndpoint;
+     if(nativeBodies&&game.biome==='desierto'&&game.raid){
+       options.centerStrikeEndpoint=centerStrikeEndpoint;
+       options.centerStrikeSuccessor=centerStrikeSuccessor;
+     }
      if(nativeEncounter&&nativeBodies){options.prepareEncounterDraft=prepareEncounterDraft;options.publishEncounterSpawn=publishEncounterSpawn;}
      const completeStep=i=>{
        peerCapture?.checkpoint();worldCapture?.checkpoint();if(trackMicroIncome)trackIncome(game,[]);
@@ -4945,6 +4975,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      };
      let recoveryCut=null,centerMotionPublication=null,pendingRuinRecovery=false,gateMotionRecoveryCut=null,carryRaidRecoveryCut=null,pendingFlightRecoveryCut=null,nightHomeRecoveryCut=null;
      const strike=centerStrikeEndpoint();
+     const successor=centerStrikeSuccessor();
      let strikeEndpointRecoveryCut=null;
      const nightHomeRetirement=publishedNightHomeEndpoint&&nativeProduction.unpublishedHomeArrival(game.workers[0]?.id,sequence);
      const publishNightHomeEndpoint=(home,remainingSeconds)=>{
@@ -5005,7 +5036,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
            }
            if(stopped?.centerMotionPublication){
              if(([2,4,24].includes(stopped.centerMotionPublication.kind)||stopped.centerMotionPublication.phase==='endpoint'&&
-                 stopped.centerMotionPublication.kind===27)&&!stopped.remainingSeconds)completeStep(i);
+                 stopped.centerMotionPublication.kind===27||stopped.centerMotionPublication.phase==='successor'&&
+                 stopped.centerMotionPublication.kind===26)&&!stopped.remainingSeconds)completeStep(i);
              else stepsExecuted=i;
              centerMotionPublication={...stopped.centerMotionPublication,remainingSeconds:stopped.remainingSeconds,
                ...(stopped.substepTailSeconds?{substepTailSeconds:stopped.substepTailSeconds}:{})};
@@ -5114,19 +5146,42 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         owner.idle=closing.idle?.binding;
         owner.previous=planner.nativeWorldResourceBoundary();
         return commitClosingGateMotion(closing.expected,closing.motors,owner);
-       }).then(finishGateMotion):strike?.arrived?advanceCenterStrikeEndpoint(strike):runSteps(0);}catch(error){finishCapture();throw error;}
+       }).then(finishGateMotion):successor?advanceCenterStrikeSuccessor(successor):
+       strike?.arrived?advanceCenterStrikeEndpoint(strike):runSteps(0);}catch(error){finishCapture();throw error;}
+     async function advanceCenterStrikeSuccessor(owner){
+       if(strikeEndpointAdvance)throw Error('Center strike successor already owns the advance');
+       strikeEndpointAdvance=owner;
+       const result=await nativeProduction.wake(owner.actorId);
+       if(parkCancelledCenterStrikeAdvance(owner,result))return;
+       if(result?.status==='cancelled'&&heldCenterStrikeSuccessor(owner)){
+         await waitForAdvanceLossClaim(owner,Error('Center strike successor lost its preparation without a replacement request'));
+         if(parkCancelledCenterStrikeAdvance(owner,result))return;
+       }
+       strikeEndpointAdvance=null;
+       const binding=planner.nativeAnimalRouteBinding(owner.actorId),[request]=owner.source.pending;
+       if(closed||result?.status!=='committed'||binding?.purpose!==request.purpose||binding.bodyId!==request.bodyId||
+          binding.requestSequence!==request.requestSequence||binding.worldBoundary.effectiveTime!==owner.at||
+          !sameNativeWorldBoundary(binding.worldBoundary,planner.nativeWorldResourceBoundary()))
+         throw Error('Center strike successor requires its exact route before advancing');
+       // Give Draw the newly acquired route before Hosted spends the pending step.
+       stepsExecuted=0;
+       centerMotionPublication={version:1,kind:26,phase:'successor-acquired',actorId:binding.actorId,
+         worldBoundary:binding.worldBoundary,remainingSeconds:command.seconds};
+     }
+     function parkCancelledCenterStrikeAdvance(owner,result){
+       if(result?.status!=='cancelled'||!owner.lossHoldId||!heldCenterStrikeAdvance(owner))return false;
+       stepsExecuted=0;
+       strikeEndpointRecoveryCut={version:1,holdId:owner.lossHoldId,pendingAt:owner.at,
+         worldBoundary:owner.publication.worldBoundary,remainingSeconds:command.seconds};
+       return true;
+     }
      function advanceCenterStrikeEndpoint(owner){
        if(strikeEndpointAdvance)throw Error('Center strike endpoint already owns the advance');
        strikeEndpointAdvance=owner;
        return nativeProduction.wake(owner.actorId).then(async result=>{
          if(result?.status==='cancelled'&&!owner.lossHoldId&&heldCenterStrikeEndpoint(owner))
            await waitForAdvanceLossClaim(owner,Error('Center strike endpoint lost its preparation without a replacement request'));
-         if(result?.status==='cancelled'&&owner.lossHoldId&&heldCenterStrikeEndpoint(owner)){
-           stepsExecuted=0;
-           strikeEndpointRecoveryCut={version:1,holdId:owner.lossHoldId,pendingAt:owner.at,
-             worldBoundary:owner.publication.worldBoundary,remainingSeconds:command.seconds};
-           return;
-         }
+         if(parkCancelledCenterStrikeAdvance(owner,result))return;
          strikeEndpointAdvance=null;
          if(closed||result?.status!=='committed'||centerStrikeEndpoint()?.arrived)
            throw Error('Center strike endpoint requires its native attack before advancing');
@@ -5173,7 +5228,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
          done.then(clear,clear);
        }
        if(gateOwner)gateOwner.done=done;
-       if(strike&&strikeEndpointAdvance===strike)strike.done=done;
+       if(strikeEndpointAdvance&&strikeEndpointAdvance===(successor??strike))strikeEndpointAdvance.done=done;
        if(pendingNightHome){
          pendingNightHome.done=done.finally(()=>{nightHomeAdvance=null;});
          return pendingNightHome.done;

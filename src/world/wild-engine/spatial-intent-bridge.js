@@ -20,7 +20,7 @@ import {spatialShieldFootprint} from './spatial-shield-mirror.js';
 import {nativeDesertDamagedGatePresentation,nativeDesertGateCenterSuccessor,nativeGateCollapseSuccessor,canAttackCrop,nativeCenterAttackCohort,nativeCenterAttackSite,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeShelteredCenterActor,nativeShelteredNightCenterTarget,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeRuinedPressureWave,nativeShelteredWaveCenter,nativeShelteredCropCenterSuccessor,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropRouteSubject,nativeCropCohortCurrent,nativeRetreatBudgetAllowed,nativeRetreatSubject,nativeWaveWaitRetreatWitness,reachableApproach,raidTarget,previewRaidStrike,projectAcquiredRaidStrike,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredDesertCarryCrop,savedMovingHomeFlightRetreat,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateCenterApproachSubject,shelteredGateRetreatSubject} from '../../simulation/raids.js';
 import {nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativePressureWaveMembers,nativeWaveCenterCollapseImpact,nativeWaveCollapseHit} from '../../simulation/raids.js';
 import {matchesNativeWaveBirthRetreat,nativeCropWaveCheckpoint,savedNativeWaveBirth,savedNativeWaveWait} from '../../simulation/native-crop-wave-checkpoint.js';
-import {nativePendingNightCenterMatches} from '../../simulation/raids.js';
+import {nativeDesertFinishedCenterSuccessorMatches,nativePendingNightCenterMatches} from '../../simulation/raids.js';
 import {samePendingAnimalCrop} from '../native-animal-crop-resource.js';
 import {captureRefugeReturnCheckpoint,copyRestoredRefugeReturn,nativeDesertRefugeLayout,refugeCheckpointGateFields,refugeWorkerPose,sameRefugePose,validateRefugeReturnState} from '../native-refuge-return.js';
 import {nativeEncounterCheckpointActors} from '../../simulation/native-encounter-checkpoint.js';
@@ -950,6 +950,10 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
            JSON.stringify(pendingGateApproach)!==JSON.stringify(copyNativeRecoveryGroup({version:2,members,
             pendingGateApproach:{version:1,at:owningState.elapsed,pending:live.pending,finishedStrike:live.finishedStrike}},nativeWorldBoundary()).pendingGateApproach))
           throw Error('Held gate approach changed before bootstrap');
+      }else if(cropWave?.centerSuccessor){
+        const live=nativePendingDesertCenterFollowup();
+        if(count||strolls.length||farmCount||homes.length||!live||JSON.stringify(live)!==JSON.stringify(cropWave))
+          throw Error('Held center successor changed before bootstrap');
       }else if(cropWave){
         const live=nativeCropWaveRecoveryCut();
         if(!live||live.at!==cropWave.at||live.raidId!==cropWave.raidId||strolls.length||farmCount||homes.length||
@@ -1227,7 +1231,8 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const pendingDeliveryRestores=owningState.workers.filter(w=>w.nativeRouteAdmission==='pending-delivery-resources')
       .map(w=>restoredDeliveryRequestReference(w.id));
     if(pendingDeliveryRestores.some(request=>!request))throw Error('Native restored delivery has no pending body');
-    const restoredRefugeReturn=restoredRefuge?.raid===owningState?.raid?restoredRefuge?.declaration:null;
+    const restoredRefugeReturn=!recoveredWorkerRoute?.cropWave?.centerSuccessor&&
+      restoredRefuge?.raid===owningState?.raid?restoredRefuge?.declaration:null;
     const recoveredFlightHome=recoveryKind===18&&recoveredWorkerRoute.proof.reference.sourceRequest?.raidSpawnSequence;
 
     const liveHomeBirth=recoveredFlightHome&&nativeRestoredFlightMotion({liveBirth:true})?.liveBirth||
@@ -2356,6 +2361,25 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       target.x===reference.targetX&&target.z===reference.targetZ&&
       live?.center===reference.centerId&&live.centerX===target.x&&live.centerZ===target.z&&
       live.targetX===target.x&&live.targetZ===target.z;
+  }
+  function nativePendingDesertCenterFollowup(){
+    const game=owningState,animal=game?.raid?.animals[0];
+    if(game?.biome!=='desierto'||game.raid?.animals.length!==1||!animal.hitApplied)return null;
+    const motion=nativeAnimalCropState(animal.id),pending=pendingAnimalCropReference(motion);
+    if(motion?.mode!==1||motion.executedThrough!==game.elapsed||!pending?.previousStrike||
+       !['center','retreat'].includes(pending.purpose)||wasm.spatial_body_count()!==1||
+       nativeCausalClock()?.committedThrough!==game.elapsed)return null;
+    const site=nativeDesertGateCenterSuccessor(game,animal);
+    if(!site||!nativeWorkerHomeInactive(site.worker.id))return null;
+    const proof=acquiredAnimals.get(motion.actor),world=nativeWorldBoundary();
+    if(proof?.reference.kind!==27||proof.reference.purpose!=='center'||
+       proof.attackId!==pending.previousStrike.attackId||!sameNativeWorldBoundary(proof.reference.worldBoundary,world))return null;
+    const hit=game.events.findLast(event=>event.type==='AnimalLogicalHit'&&event.attackId===animal.attackId);
+    if(!hit)return null;
+    const cropWave={version:1,raidId:game.raid.id,at:game.elapsed,pending:[pending],finished:[],
+      centerSuccessor:{proof,at:hit.simulationTime}};
+    if(!nativeDesertFinishedCenterSuccessorMatches(game,cropWave))return null;
+    return copyNativeRecoveryGroup({version:2,members:[],cropWave},world).cropWave;
   }
   function nativePendingGateCenterSuccessor(){
     const state=owningState,animal=state?.raid?.animals[0],site=animal&&nativeGateCollapseSuccessor(state,animal);
@@ -6959,7 +6983,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     prepareNativeTaskRouteStopProposal,captureNativeTaskRouteStopProposal,revalidateNativeTaskRouteStopProposal,cancelNativeTaskRouteStopProposal,nativeTaskRouteStopBinding,
     stopNativeTaskRouteAfterGpuQuiescence,stopNativeCarryFlightAfterGpuQuiescence,requestNativeCarryFlightHomeFromStop,
     requestNativeTaskHomeFromCompletion,requestNativeTaskHomeFromStop,requestNativeTaskHomeFromBlocked,restoredWaitingTaskHome,requestNativeRepairFlight,
-    prepareNativeSolidWallRuin,prepareNativeGateRuin,stationaryGateStrike,stationaryGateAfterRuin,nativePendingGateCenterSuccessor,nativeIdleCycleBinding,nativePendingTaskIdleCycle,nativeIdleCycleBindings,nativeIdleCycleNextRequest,nativeIdleCycleExecution,prepareNativeIdleCycleProposal,startNativeIdleCycleAfterGpuQuiescence,captureNativeIdleCycleProposal,revalidateNativeIdleCycleProposal,cancelNativeIdleCycleProposal,
+    prepareNativeSolidWallRuin,prepareNativeGateRuin,stationaryGateStrike,stationaryGateAfterRuin,nativePendingGateCenterSuccessor,nativePendingDesertCenterFollowup,nativeIdleCycleBinding,nativePendingTaskIdleCycle,nativeIdleCycleBindings,nativeIdleCycleNextRequest,nativeIdleCycleExecution,prepareNativeIdleCycleProposal,startNativeIdleCycleAfterGpuQuiescence,captureNativeIdleCycleProposal,revalidateNativeIdleCycleProposal,cancelNativeIdleCycleProposal,
     prepareNativeFarmArrivalContinuationProposal,prepareNativeFarmArrivalRouteProposal,captureNativeFarmArrivalRouteProposal,revalidateNativeFarmArrivalRouteProposal,cancelNativeFarmArrivalRouteProposal,nativeFarmArrivalRouteSourceRequestReference,nativeFarmArrivalRouteBinding,nativeFarmArrivalRouteBindings,nativeFarmArrivalRouteExecution,nativeFarmArrivalHeldExecution,
     nativeFarmArrivalRequestReference,nativeFarmArrivalRequestReferences,nativeFarmArrivalDeclarationReference,nativeFarmArrivalIdleSource,nativeSettlementIdleSource,
     continueNativeFarmArrivalAfterGpuQuiescence,startNativeFarmArrivalAfterGpuQuiescence,nativeInitialIdleRequestReference,nativeInitialIdleRequestReferences,nativeInitialIdleDeclarationReference,requestNativeInitialIdleHome,requestNativeInitialIdleBodyHome,nativeInitialIdleBodyBinding,nativeInitialIdleBodyBindings,nativeInitialIdleBodyState,requestNativeIdleCycleHome,requestNativeIdleStrollHome,requestNativeFarmArrivalHome,prepareNativeInitialIdleBodyProposal,captureNativeInitialIdleBodyProposal,revalidateNativeInitialIdleBodyProposal,cancelNativeInitialIdleBodyProposal,startNativeInitialIdleBodyAfterGpuQuiescence,requestNativeIdleHome,startNativeHomeRouteAfterGpuQuiescence,nativeHomeDeclarationReference,nativeHomeRequestReference,nativeHomeRequestReferences,nativeHomeRouteBinding,nativeHomeRouteBindings,nativeHomeRouteExecution,requestNativeMovingHomeFlight,prepareNativeHomeRouteProposal,captureNativeHomeRouteProposal,revalidateNativeHomeRouteProposal,cancelNativeHomeRouteProposal,
@@ -8517,6 +8541,7 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,carr
     nativeGuardianApproachCurrent:bridge.nativeGuardianApproachCurrent,
     nativePendingAnimalCrop:bridge.nativePendingAnimalCrop,
     nativePendingGateCenterSuccessor:bridge.nativePendingGateCenterSuccessor,
+    nativePendingDesertCenterFollowup:bridge.nativePendingDesertCenterFollowup,
     requestNativeGuardianRetreat(state,animal,source){
       if(pendingWorldEvents.length)flushWorldEvents();
       const result=bridge.requestNativeGuardianRetreat(state,animal,source);

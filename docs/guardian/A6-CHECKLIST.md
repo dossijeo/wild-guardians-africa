@@ -3601,6 +3601,20 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     publicación 1 aplicada a los 8,59 ms y el rig listo a los 7.771,37 ms,
     antes de completar la admisión gráfica.
     [Control y tiempos de ambas fronteras](performance/native-desert-center-successor-ready-20261206.json).
+
+    Tras cada golpe al centro de Desierto 259, Hosted conserva el avance
+    pendiente mientras se admite la siguiente Route26. Si pierde Draw antes
+    de READY, el sustituto acredita el cuerpo inmóvil, la solicitud y el
+    golpe anterior antes de readmitirla. En NVIDIA desde el mismo guardado
+    posterior a Home19 y la ruina, la segunda aproximación y Retreat
+    presentaron el cuerpo 1 en el cuadro 1. Readquirieron a edad cero en
+    los cuadros 2 y 3, respectivamente. Las dos partidas conservaron
+    los cinco programas y terminaron a t961,72 con 550 HP en el centro y
+    dos drenajes. El primer intento de Retreat se rechazó antes de mostrar
+    el reemplazo y quedó registrado. Sigue pendiente el par continuo y
+    recargado desde el guardado anterior a la ruina, cuya apertura aún
+    puede agotar el plazo de Home18.
+    [Recibo de ambos relevos](performance/native-desert-center-successor-recovery-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.

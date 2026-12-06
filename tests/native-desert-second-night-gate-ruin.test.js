@@ -23,7 +23,7 @@ import {nativeProductionAuthority,untilProduction} from './helpers/native-produc
 import {readClientAssignment,settleReplacementFrame} from './helpers/native-center-ruin-recovery.js';
 import {fixture,flush,pair,preparedWorldDraw} from './helpers/remote-webgpu-fixture.js';
 
-async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHomeCheckpoint=false,delayHomeArrival=false,movingPeer=false,latePeer=false,homeBeforeStrike=false,readyAtRuin=false,holdHomeReady,pauseBeforeRuin=false,retirePendingCenter=false,holdStrikeReadyTurns=0,loseStrikeAtReady=false}={}){
+async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHomeCheckpoint=false,delayHomeArrival=false,movingPeer=false,latePeer=false,homeBeforeStrike=false,readyAtRuin=false,holdHomeReady,pauseBeforeRuin=false,retirePendingCenter=false,holdStrikeReadyTurns=0,loseStrikeAtReady=false,delayCenterSuccessor=false}={}){
  const start=deserialize(disk),{port1,port2}=new MessageChannel(),session='desert-second-night';
  const terrain=createTerrainPublication({port:port1,session,epoch:session,retainRevisions:true});
  const restoring=!!start.workerNativeAuthorityCheckpoint;
@@ -121,7 +121,7 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
    assert.equal(result.strikeEndpointRecoveryCut?.pendingAt,heldStrikeTime);
    assert.equal(result.strikeEndpointRecoveryCut.remainingSeconds,input.seconds);
    assert.deepEqual(result.events,[]);
-   draw=await recoverStrikeEndpoint(world,state,strikeHold);
+   draw=delayCenterSuccessor?await recoverCenterSuccessor(world,state,strikeHold):await recoverStrikeEndpoint(world,state,strikeHold);
    return command(input);
   }
   if(hold){
@@ -188,6 +188,14 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
    return command({...input,seconds:cut.remainingSeconds});
   }
   await world.present();
+  if(['successor','successor-acquired'].includes(result.centerMotionPublication?.phase)){
+   const {remainingSeconds}=result.centerMotionPublication;
+   if(result.centerMotionPublication.phase==='successor-acquired'){
+    assert.equal(result.stepsExecuted,0);
+    assert.equal(remainingSeconds,input.seconds);
+   }
+   if(remainingSeconds>1e-9)return command({...input,seconds:remainingSeconds});
+  }
   if(result.centerMotionPublication?.kind===26&&
      (readyAtRuin||movingPeer&&state.structures.find(wall=>wall.id==='structure-5').status==='collapsing')){
    assert.equal(centerRouteCut,undefined);
@@ -239,7 +247,9 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
      firstFlight={proof:data.nativeHomeRouteBinding,presentation:data.resources.presentation,drawn:observe(record)};
    },
    onReady(record,{signal}={}){
-    if(holdStrikeReadyTurns&&heldStrikeTime===undefined&&record.kind==='animal-crop-strike'&&record.resources.reference.purpose==='center'){
+    if(holdStrikeReadyTurns&&heldStrikeTime===undefined&&record.resources.reference?.purpose===(delayCenterSuccessor||'center')&&
+       (delayCenterSuccessor?record.kind==='animal-crop-route'&&world.records.some(row=>
+         row.cropBinding?.reference.kind===27&&row.cropBinding.reference.purpose==='center'):record.kind==='animal-crop-strike')){
      return new Promise(release=>{
       heldStrike={turns:holdStrikeReadyTurns,release};
       signal?.addEventListener('abort',release,{once:true});
@@ -603,7 +613,8 @@ test('Desert second night carries a natural gate collapse and both center hits t
    const forged=structuredClone(saved);
    forged.events.findLast(e=>e.type==='StructureHit'&&e.targetId==='structure-5').structureHit.previousHp++;
    assert.equal(shelteredGateRouteStartup(forged),null);
-   const cold=await playSecondNight(text);
+   const cold=await playSecondNight(text,gateStatus==='ruined'?
+     {holdStrikeReadyTurns:12,delayCenterSuccessor:'center',loseStrikeAtReady:true}:undefined);
    const [walking]=saved.raid.animals;
    const initial=cold.shared.bindings.find(row=>row.nativeAnimalCrop).nativeAnimalCrop;
    assert.deepEqual([initial.x,initial.z,initial.yaw,initial.phase],[walking.x,walking.z,walking.heading,walking.motionPhase]);
@@ -745,11 +756,14 @@ test('Desert second night recovers a gate ruin interrupted before its commit',{t
 test('Desert second night restores Draw with Home18 and the gate successor still active',{timeout:90000},async()=>{
  const disk=gunzipSync(readFileSync(new URL('./fixtures/desierto259-natural-second-dawn.json.gz',import.meta.url))).toString();
  const {events,ruined}=await playSecondNight(disk,{replaceDraw:'with-home'});
+ const uninterrupted=await playSecondNight(disk);
  const [collapse]=events.filter(event=>event.type==='StructureRuined');
  assert.equal(collapse.targetId,'structure-5');
  assert.equal(collapse.simulationTime,929.4499999996146);
  assert.equal(ruined.clockElapsed,collapse.simulationTime);
- assert.deepEqual(events.filter(event=>event.type==='RaidEnded').map(event=>event.simulationTime),[961.8399999995852]);
+ const raidEnded=result=>result.filter(event=>event.type==='RaidEnded');
+ assert.equal(raidEnded(events).length,1);
+ assert.deepEqual(raidEnded(events),raidEnded(uninterrupted.events));
 });
 
 test('Desert second night saves and reloads both routes before the gate collapses',{timeout:90000},async()=>{
@@ -830,6 +844,43 @@ async function recoverStrikeEndpoint(world,state,hold){
  }catch(error){draw.client.dispose();await draw.host.dispose();throw error;}
  finally{rig?.close();}
 }
+async function recoverCenterSuccessor(world,state,hold){
+ const route=await world.authority.terminalWorkerRoute(drawLoss);
+ assert.deepEqual(route,{version:2,cropWave:state.raid.id,members:[]});
+ assert.throws(()=>world.authority.resumeNativeIntentProduction(hold),/has not submitted/);
+ const [authorityPort,drawPort]=pair();
+ const draw=await fixture({capabilities:{nativeAnimalCropVersion:1,nativeHomeArrivalVersion:1}},
+  {intentControl:{port:drawPort,session:'production-control',recoveryHold:drawLoss.lossHoldId},absoluteNow:()=>Number.MAX_SAFE_INTEGER});
+ let rig;
+ try{
+  const {recoveredWorkerRoute:source}=await world.authority.attachHeldWorkerRoute(authorityPort,'production-control',drawLoss.lossHoldId,hold,route);
+  const {cropWave,worldBoundary}=source,[request]=cropWave.pending;
+  assert.equal(cropWave.at,state.elapsed);
+  assert.equal(request.bodyId,cropWave.centerSuccessor.proof.reference.bodyId);
+  assert.equal(request.previousStrike.attackId,cropWave.centerSuccessor.proof.attackId);
+  for(const forged of [
+    {...request,bodyId:request.bodyId+1},
+    {...request,previousStrike:{...request.previousStrike,ticket:request.previousStrike.ticket-1}},
+    {...request,x:request.x+.125}
+  ])assert.throws(()=>copyNativeRecoveryGroup({version:2,members:[],cropWave:{...cropWave,pending:[forged]}},worldBoundary),/differs/);
+  rig=await originalRig(structuredClone(state),source.terrainManifest);
+  const resident=await rig.prepareRecoveredStationaryCrop(request,{isCurrent:()=>true,pending:true});
+  assert(resident.current());
+  await assert.rejects(world.authority.checkHeldDraw(drawLoss.lossHoldId,hold,route),/Missing submitted/);
+  const clock={...world.clock,elapsed:state.elapsed,safeUntil:state.elapsed,paused:true,segments:[]};
+  const submitted=draw.frame(0,{nativeWorldBoundary:worldBoundary,recoveredStationaryCropWave:cropWave,clock},[]);
+  const drawn=await settleReplacementFrame(draw,submitted);
+  if(drawn instanceof Error)throw drawn;
+  const witness=await world.authority.checkHeldDraw(drawLoss.lossHoldId,hold,route);
+  assert.equal(witness.elapsed,state.elapsed);
+  assert.deepEqual(witness.members,[]);
+  assert.deepEqual(witness.stationaryCropWave,cropWave);
+  await world.attachRecoveredResources(draw,{cropGroups:[]});
+  assert(world.authority.resumeNativeIntentProduction(hold));
+  return draw;
+ }catch(error){draw.client.dispose();await draw.host.dispose();throw error;}
+ finally{rig?.close();}
+}
 test('A delayed center Strike READY cannot move the logical approach endpoint',{timeout:90000},async()=>{
  const fast=await playSecondNight(movingPeerDisk(),{movingPeer:true});
  const delayed=await playSecondNight(movingPeerDisk(),{movingPeer:true,holdStrikeReadyTurns:12});
@@ -839,6 +890,31 @@ test('A delayed center Strike READY cannot move the logical approach endpoint',{
  assert.equal(firstStrike.reference.worldBoundary.effectiveTime,endpoint);
  const facts=events=>events.filter(event=>['StructureHit','StructureRuined','AnimalLogicalHit','RaidEnded'].includes(event.type));
  assert.deepEqual(facts(delayed.events),facts(fast.events));
+});
+for(const loseStrikeAtReady of [false,true])test('The second center approach and retreat keep their clocks '+(
+ loseStrikeAtReady?'after Draw loss':'while READY waits'),{timeout:90000},async()=>{
+ const fast=await playSecondNight(movingPeerDisk(),{movingPeer:true});
+ const facts=result=>result.events.filter(event=>['StructureHit','StructureRuined','AnimalLogicalHit','RaidEnded'].includes(event.type));
+ const programs=result=>result.records.filter(row=>row.cropBinding&&['center','retreat'].includes(row.cropBinding.reference.purpose))
+  .map(({cropBinding:{reference:ref,preparedReference}})=>[ref.kind,ref.purpose,ref.bodyId,ref.requestSequence,
+    preparedReference.worldBoundary.effectiveTime,ref.worldBoundary.effectiveTime,ref.endTime]);
+ for(const delayCenterSuccessor of ['center','retreat']){
+  const result=await playSecondNight(movingPeerDisk(),{movingPeer:true,holdStrikeReadyTurns:12,
+    delayCenterSuccessor,loseStrikeAtReady});
+  assert(result.heldStrikeTime>0);
+  assert.deepEqual(facts(result),facts(fast));
+  assert.deepEqual(programs(result),programs(fast));
+  if(loseStrikeAtReady){
+   const retired=result.records.find(row=>row.kind==='animal-crop-route'&&
+     row.resources.reference.purpose===delayCenterSuccessor&&!row.committed);
+   assert(retired);
+   const successor=result.records.find(row=>row.cropBinding?.reference.requestSequence===retired.resources.reference.requestSequence);
+   assert(successor);
+   assert.equal(successor.cropBinding.reference.worldBoundary.effectiveTime,result.heldStrikeTime);
+   assert.equal(successor.cropBinding.reference.bodyId,retired.resources.reference.bodyId);
+   assert.notEqual(successor.cropBinding.reference.worldBoundary.ticket,retired.resources.reference.worldBoundary.ticket);
+  }
+ }
 });
 test('A lost Draw submits the exact center approach endpoint before retrying Strike READY',{timeout:90000},async()=>{
  const fast=await playSecondNight(movingPeerDisk(),{movingPeer:true});

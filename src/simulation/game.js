@@ -2262,6 +2262,8 @@ export function advanceReal(s,seconds,nav,options={}) {
       return Promise.resolve({centerMotionPublication:strikeEndpoint.publication,remainingSeconds:left>1e-9?left:0,
         ...(tail>1e-9?{substepTailSeconds:tail}:{})});
     }
+    const successor=options.centerStrikeSuccessor?.();
+    if(successor)return Promise.resolve({centerMotionPublication:successor.publication,remainingSeconds:left>1e-9?left:0});
     const stopCut=finishCarryRaid()??encounterSpawn();
     if(stopCut)return stopCut;
   }

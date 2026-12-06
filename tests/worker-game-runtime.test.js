@@ -369,7 +369,7 @@ for(const {done,remaining,elapsed,nextCount,kind=4,tail} of [
   assert.equal(runtime.status().pendingSteps,0);
  }finally{runtime.dispose();}
 });
-for(const [kind,name] of [[19,'Night Home'],[27,'center Strike']])test(`Hosted publishes the ${name} endpoint and preserves the partial step ahead of later commands`,async()=>{
+for(const [kind,name] of [[19,'Night Home'],[26,'center successor'],[27,'center Strike']])test(`Hosted publishes the ${name} boundary and preserves the partial step ahead of later commands`,async()=>{
  let now=0,wake;
  const sent=[],accepted=[];
  const client={ready:Promise.resolve(),submit(command){
@@ -391,15 +391,20 @@ for(const [kind,name] of [[19,'Night Home'],[27,'center Strike']])test(`Hosted p
   const started=runtime.start();await flush();await reply(0);await started;
   now=100;wake();assert.equal(sent[1].command.steps,2);
   const pause=runtime.submit({kind:'pause',reason:'menu'});
-  const strike=kind===27;
-  await reply(1,{elapsed:12.02,stepsExecuted:0,centerMotionPublication:{version:1,kind,phase:'endpoint',actorId:7,
-   worldBoundary:{version:1,authorityEpoch:'authority',nativeSession:1,ticket:2,effectiveTime:11},remainingSeconds:.03,
-   ...(strike?{at:12.02,substepTailSeconds:.01}:{})}});
+  const strike=kind===27,successor=kind===26;
+  const worldBoundary={version:1,authorityEpoch:'authority',nativeSession:1,ticket:2,effectiveTime:11};
+  await reply(1,{elapsed:12.02,stepsExecuted:0,centerMotionPublication:{version:1,kind,phase:successor?'successor':'endpoint',actorId:7,
+   worldBoundary,remainingSeconds:.03,...(strike||successor?{at:12.02}:{}),...(strike?{substepTailSeconds:.01}:{})}});
   assert.equal(accepted[1].centerMotionPublication,undefined);
   let head=2;
   if(strike){
    assert.deepEqual(sent[head].command,{kind:'advance',seconds:.01,nightFastForward:true});
    await reply(head++,{elapsed:12.03});
+  }
+  if(successor){
+   assert.deepEqual(sent[head].command,{kind:'advance',seconds:.03,nightFastForward:true});
+   await reply(head++,{elapsed:12.02,stepsExecuted:0,centerMotionPublication:{version:1,kind,phase:'successor-acquired',
+    actorId:7,worldBoundary:{...worldBoundary,ticket:3,effectiveTime:12.02},remainingSeconds:.03}});
   }
   assert.deepEqual(sent[head].command,{kind:'advance',seconds:strike?.03-.01:.03,nightFastForward:true});
   await reply(head++,{elapsed:12.05});

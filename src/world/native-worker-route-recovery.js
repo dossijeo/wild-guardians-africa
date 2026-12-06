@@ -783,6 +783,34 @@ export function recoveredCropWaveEndpoint(proof,at){
 
 function copyCropWaveRecovery(value,world){
  const {cropWave,members}=value;
+ if(cropWave?.centerSuccessor!==undefined){
+   // The finished strike and the pending route attest one stationary body.
+   // Keep the strike as provenance instead of registering a second owner.
+   const {version,raidId,at,pending,finished,centerSuccessor}=cropWave;
+   if(value.version!==2||version!==1||typeof raidId!=='string'||!raidId||!Number.isFinite(at)||!world||
+      !Array.isArray(members)||members.length||!Array.isArray(pending)||pending.length!==1||
+      !Array.isArray(finished)||finished.length||Object.keys(cropWave).length!==6||
+      ['ruin','pendingRuin','ruinMotors','encounter','refuge','refugeGates','idleCyclePhases','pendingFlight','guardianFall',
+       'pendingWorkers','retainedGateRemoval','retainedFixedGate','pendingGateRuin','pendingGateApproach','gateMotion',
+       'pendingGateMotion','repairedWall','nightHomeAt'].some(key=>value[key]!==undefined)||
+      Object.keys(centerSuccessor??{}).length!==2)
+     throw Error('Invalid held center successor');
+   const input=pending[0],request=copyPendingAnimalCrop(input),previous=input.previousStrike;
+   const proof=copyNativeAnimalCropAttestation(centerSuccessor.proof,27),ref=proof.reference;
+   if(!sameNativeWorldBoundary(world,ref.worldBoundary)||ref.purpose!=='center'||ref.targetId!==ref.centerId||
+      proof.assignmentSequence!==ref.sourceControlSequence+1||
+      !['center','retreat'].includes(request.purpose)||request.restore||input.previousShieldCrop||request.restoredWorkerImpact||
+      request.authorityEpoch!==world.authorityEpoch||request.nativeSession!==world.nativeSession||
+      request.requestSequence<=proof.assignmentSequence||previous?.attackId!==proof.attackId||previous.ticket!==world.ticket||
+      !['actorId','bodyId','x','z','yaw','phase','radius'].every(key=>request[key]===ref[key])||
+      request.purpose==='center'&&!['targetId','centerId','targetX','targetZ','centerX','centerZ'].every(key=>request[key]===ref[key])||
+      !Number.isFinite(centerSuccessor.at)||centerSuccessor.at<ref.endTime||centerSuccessor.at>=at)
+     throw Error('Held center successor differs from its finished strike');
+   const successor=Object.freeze({...request,previousStrike:Object.freeze({attackId:proof.attackId,ticket:world.ticket})});
+   return {members:Object.freeze([]),cropWave:Object.freeze({version:1,raidId,at,
+     pending:Object.freeze([successor]),finished:Object.freeze([]),
+     centerSuccessor:Object.freeze({proof,at:centerSuccessor.at})})};
+ }
  const {at,raidId,pending,finished,waiting,unacquired,stationary,waitingBirthAt,pendingBirthAt,raidSpawnSequence,intermission}=cropWave??{};
  const departingBirthWaiters=pendingBirthAt!==undefined&&Array.isArray(pending)&&
    pending.length>0&&pending.every(ref=>ref?.purpose==='retreat');
@@ -869,7 +897,7 @@ function copyCropWaveRecovery(value,world){
 }
 
 export function requiresStationaryCropWaveProof(wave){
- return !!(wave?.unacquired||wave?.stationary||wave?.intermission||wave?.waitingBirthAt!==undefined);
+ return !!(wave?.unacquired||wave?.stationary||wave?.intermission||wave?.centerSuccessor||wave?.waitingBirthAt!==undefined);
 }
 
 export function matchesStationaryCropWaveRecovery(a,b,world){

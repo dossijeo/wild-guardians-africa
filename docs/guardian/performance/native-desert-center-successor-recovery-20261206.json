@@ -1,0 +1,255 @@
+{
+  "base": "761382423069e258376869b84d06c3bd45784481",
+  "scope": "Desierto 259 via Continue on NVIDIA. The same checkpoint was earned and saved after gate ruin and Home19. The receiver holds only the specified later Route26 READY, after Surface recorded that candidate. QA destroys Draw and lets Hosted recover and complete the ordinary raid.",
+  "fixture": {
+    "source": "tests/fixtures/desierto259-natural-second-dawn.json.gz",
+    "at": 929.4499999996146,
+    "savedSha256": "c5aa6f93960a92803f94416f4aea0f78d5e138af536044dc5c45b2b27f71e10a"
+  },
+  "harnessSha256": {
+    "center": "e0b44e76c624c50782b0ff3b4f39a2f9bc4962e14ee297ee372f9dcd2fa29301",
+    "retreat": "db2831b4e99329c9cd091b16900f25e7d9d0633870a8683c67860f189cbcb727"
+  },
+  "binaries": {
+    "standaloneSha256": "186fcca4db62334b0852142d7da405d0f18c7547df67c74e17734e081114098f",
+    "threadedSha256": "5f38471c8152d039563f5ef64f8fc8ecd60f3704cb2495ae1396908151940826"
+  },
+  "interruptedPrototype": {
+    "rawSha256": "d9fe45d1d24aed5498f693273ec9863aaa4328f82fe557e01a778e2342247675",
+    "at": 954.2499999995921,
+    "replacementFrame": 1,
+    "failure": "Hosted refused the acquired route publication because stepsExecuted was omitted"
+  },
+  "earlierOpening": {
+    "rawSha256": "30910f8a0329be009afb723cd8abecf913bdd110816dc3fdfafd7b018561e171",
+    "failure": "The pre-ruin fixture timed out before the initial joint submission of Home18 and Approach26"
+  },
+  "initialRetreatAttempt": {
+    "rawSha256": "65d054510e5e74889af7c3ffdccd9cd8343a8a3c2723e11e2d448028083df70c",
+    "at": 955.8199999995907,
+    "failure": "Attached visual recovery rejected before visible frame without a specific lower-layer cause. The diagnostic rerun completed."
+  },
+  "runs": {
+    "center": {
+      "rawSha256": "5b2ae44539e75d976c107a6fc2034ac969b1c181aa8c29f7779b09a5c375a519",
+      "adapter": "nvidia",
+      "hold": {
+        "at": 954.2499999995921,
+        "oldTicket": 5,
+        "request": 7
+      },
+      "replacement": {
+        "frame": 1,
+        "at": 954.2499999995921,
+        "body": 1,
+        "priorAttack": 38,
+        "openMotionBindings": 0
+      },
+      "acquire": {
+        "frame": 2,
+        "at": 954.2499999995921,
+        "body": 1,
+        "newTicket": 6,
+        "age": 0
+      },
+      "programs": [
+        {
+          "frame": 41,
+          "kind": 26,
+          "purpose": "center",
+          "request": 3,
+          "body": 1,
+          "at": 929.4499999996146,
+          "end": 951.0122749225582,
+          "age": 0
+        },
+        {
+          "frame": 242,
+          "kind": 27,
+          "purpose": "center",
+          "request": 3,
+          "body": 1,
+          "at": 951.0122749225582,
+          "end": 954.2206082546497,
+          "age": 0
+        },
+        {
+          "frame": 2,
+          "kind": 26,
+          "purpose": "center",
+          "request": 7,
+          "body": 1,
+          "at": 954.2499999995921,
+          "end": 954.2499999995921,
+          "age": 0
+        },
+        {
+          "frame": 3,
+          "kind": 27,
+          "purpose": "center",
+          "request": 7,
+          "body": 1,
+          "at": 954.2499999995921,
+          "end": 955.7916667047534,
+          "age": 0
+        },
+        {
+          "frame": 6,
+          "kind": 26,
+          "purpose": "retreat",
+          "request": 11,
+          "body": 1,
+          "at": 955.8199999995907,
+          "end": 961.7020558528861,
+          "age": 0
+        }
+      ],
+      "events": [
+        {
+          "id": "event-39",
+          "type": "StructureHit",
+          "at": 954.2399999995921,
+          "hp": 575
+        },
+        {
+          "id": "event-40",
+          "type": "AnimalLogicalHit",
+          "at": 954.2399999995921
+        },
+        {
+          "id": "event-42",
+          "type": "StructureHit",
+          "at": 955.7999999995907,
+          "hp": 550
+        },
+        {
+          "id": "event-43",
+          "type": "AnimalLogicalHit",
+          "at": 955.7999999995907
+        },
+        {
+          "id": "event-46",
+          "type": "RaidEnded",
+          "at": 961.7199999995853
+        }
+      ],
+      "absence": {
+        "frame": 56,
+        "at": 961.8699999995853
+      },
+      "drains": 2,
+      "pageErrors": 0
+    },
+    "retreat": {
+      "rawSha256": "2e7407f70ab21e4e27091d6887e784722886bca489b63a605d985848adfdebf7",
+      "adapter": "nvidia",
+      "hold": {
+        "at": 955.8199999995907,
+        "oldTicket": 9,
+        "request": 11
+      },
+      "replacement": {
+        "frame": 1,
+        "at": 955.8199999995907,
+        "body": 1,
+        "priorAttack": 41,
+        "openMotionBindings": 0
+      },
+      "acquire": {
+        "frame": 3,
+        "at": 955.8199999995907,
+        "body": 1,
+        "newTicket": 10,
+        "age": 0
+      },
+      "programs": [
+        {
+          "frame": 51,
+          "kind": 26,
+          "purpose": "center",
+          "request": 3,
+          "body": 1,
+          "at": 929.4499999996146,
+          "end": 951.0122749225582,
+          "age": 0
+        },
+        {
+          "frame": 234,
+          "kind": 27,
+          "purpose": "center",
+          "request": 3,
+          "body": 1,
+          "at": 951.0122749225582,
+          "end": 954.2206082546497,
+          "age": 0
+        },
+        {
+          "frame": 239,
+          "kind": 26,
+          "purpose": "center",
+          "request": 7,
+          "body": 1,
+          "at": 954.2499999995921,
+          "end": 954.2499999995921,
+          "age": 0
+        },
+        {
+          "frame": 240,
+          "kind": 27,
+          "purpose": "center",
+          "request": 7,
+          "body": 1,
+          "at": 954.2499999995921,
+          "end": 955.7916667047534,
+          "age": 0
+        },
+        {
+          "frame": 3,
+          "kind": 26,
+          "purpose": "retreat",
+          "request": 11,
+          "body": 1,
+          "at": 955.8199999995907,
+          "end": 961.7020558528861,
+          "age": 0
+        }
+      ],
+      "events": [
+        {
+          "id": "event-39",
+          "type": "StructureHit",
+          "at": 954.2399999995921,
+          "hp": 575
+        },
+        {
+          "id": "event-40",
+          "type": "AnimalLogicalHit",
+          "at": 954.2399999995921
+        },
+        {
+          "id": "event-42",
+          "type": "StructureHit",
+          "at": 955.7999999995907,
+          "hp": 550
+        },
+        {
+          "id": "event-43",
+          "type": "AnimalLogicalHit",
+          "at": 955.7999999995907
+        },
+        {
+          "id": "event-46",
+          "type": "RaidEnded",
+          "at": 961.7199999995853
+        }
+      ],
+      "absence": {
+        "frame": 27,
+        "at": 961.8699999995853
+      },
+      "drains": 2,
+      "pageErrors": 0
+    }
+  },
+  "limits": "This comparison resumes the identical saved checkpoint after Home19 and ruin. Full NVIDIA continuous/reload equivalence from the earlier moving-peer cut still requires qualifying the separate cold startup."
+}

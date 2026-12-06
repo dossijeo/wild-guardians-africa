@@ -7,7 +7,7 @@ import {centerRuinRetirements,centerRuinStrikeCompletions,centerSource,matchesCe
 import {copyNativeRecoveryGroup,copyNativeRuinMotors,copyPendingFlightRecovery,nativeNightHomeEndpoint,nativeNightHomeExecutionAtEndpoint,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredGateRemovalReference,recoveredSharedWorkerGate,requiresStationaryCropWaveProof} from '../world/native-worker-route-recovery.js';
 import {pendingWorkerRecoveryMatches} from '../world/native-pending-worker-recovery.js';
 import {copyNativeAnimalCropReference,copyNativeAnimalCropProposal,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,nativeAnimalCropSuccessor} from '../world/native-animal-crop-resource.js';
-import {nativeAnimalCropPublicationMatches,nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativeGateCollapseSuccessor,nativePendingNightCenterMatches,nativeRaidFlightWorker,nativeShelteredSavannaCropWave,nativeShelteredWaveCenter,savedMovingHomeFlightRetreat,savedRaidStrike} from '../simulation/raids.js';
+import {nativeAnimalCropPublicationMatches,nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativeDesertFinishedCenterSuccessorMatches,nativeGateCollapseSuccessor,nativePendingNightCenterMatches,nativeRaidFlightWorker,nativeShelteredSavannaCropWave,nativeShelteredWaveCenter,savedMovingHomeFlightRetreat,savedRaidStrike} from '../simulation/raids.js';
 import {matchesNativeWaveBirthRetreat,nativeCropWaveCheckpoint,savedNativeWaveBirth,savedNativeWaveWait} from '../simulation/native-crop-wave-checkpoint.js';
 import {nativeMotionPresentationMatches} from '../world/native-motion-presentation-match.js';
 import {copyNativeBarrierAdditionProposal,copyNativeBarrierAdditionReference,copyNativeBarrierAdditionAttestation,nativeBarrierAdditionOwners,nativeBarrierRemovalOwners,nativeBarrierAdditionPresentationMatches} from '../world/native-barrier-addition.js';
@@ -1103,6 +1103,8 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       ...cropWave.finished.map(({proof})=>proof.reference)].find(ref=>ref.purpose==='center');
     const waveCurrent=()=>{
       if(!cropWave)return true;
+      if(cropWave.centerSuccessor)return nativeDesertFinishedCenterSuccessorMatches(state,cropWave)&&
+        state.workers.every(worker=>workers?.get(worker.id)===null);
       if(intermission){
         const checkpoint=nativeCropWaveCheckpoint(state);
         return checkpoint?.version===3&&checkpoint.raidId===cropWave.raidId&&checkpoint.at===cropWave.at&&
@@ -1312,7 +1314,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       stationaryMotors&&sameNativeWorldBoundary(replayed,gateMotion.previousWorldBoundary)||
       unattendedMotors&&gateMotion.heldAt!==undefined&&(!replayed||nativeRecoveryCovers(gateMotion.previousWorldBoundary,replayed))||
       pendingNightApproach&&(!replayed||nativeRecoveryCovers(gateMotion.previousWorldBoundary,replayed))||
-      (pendingGateApproach||pendingGateRuin?.finishedStrike||fixedBarrier?.finishedStrike||stationary||woundedHome||nightHome||pendingFlight||farmArrival||unacquiredFlight||stationaryRefuge||ordinaryWorkers||workerTask||guardianFall||cropWave?.stationary||waitingBirth||pendingBirth||intermission||members.some(member=>member.crop))&&
+      (pendingGateApproach||pendingGateRuin?.finishedStrike||fixedBarrier?.finishedStrike||stationary||woundedHome||nightHome||pendingFlight||farmArrival||unacquiredFlight||stationaryRefuge||ordinaryWorkers||workerTask||guardianFall||cropWave?.stationary||cropWave?.centerSuccessor||waitingBirth||pendingBirth||intermission||members.some(member=>member.crop))&&
       (!replayed||nativeRecoveryCovers(boundary,replayed));
     const recoveredStops=[],recoveredStopMotors=new Set();
     const current=()=>!closed&&timelineRecovering&&firstReplacementFrame===null&&recoveryHold!==null&&recoveryHold===source.holdId&&
@@ -1448,10 +1450,10 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       const finishedRows=recoveredCropWaveFinishedBodies(cropWave,gateFinish);
       const finishedRigs=finishedRows?await Promise.all((gateFinish?.finishedStrike?[gateFinish.finishedStrike]:cropWave.finished).map(({proof})=>roster.prepareRecoveredStationaryCrop(proof.reference,
         {signal:ownerSignal,isCurrent:gateFinish?.finishedStrike?stationaryGateCurrent:waveCurrent}))):[];
-      const stationaryRigs=waitingBirth||pendingBirth?await Promise.all([
+      const stationaryRigs=waitingBirth||pendingBirth||cropWave?.centerSuccessor?await Promise.all([
         ...(cropWave.waiting?.bodies??[]).map(row=>roster.prepareRecoveredStationaryCrop(row,
           {signal:ownerSignal,isCurrent:waveCurrent,waiting:true})),
-        ...(pendingBirth?cropWave.pending.map(req=>roster.prepareRecoveredStationaryCrop(req,
+        ...(pendingBirth||cropWave.centerSuccessor?cropWave.pending.map(req=>roster.prepareRecoveredStationaryCrop(req,
           {signal:ownerSignal,isCurrent:waveCurrent,pending:true})):[])
       ]):null;
       const pendingNightRig=pendingNightApproach?await roster.prepareRecoveredStationaryCrop(pendingNightApproach,
@@ -1464,7 +1466,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       if(!current()||gateOwnersReady&&!gateOwnersReady()||guardianFall&&!guardianPoseCurrent()||finishedRigs.some(rig=>!rig.current())||stationaryRigs?.some(rig=>!rig.current())||
          pendingNightRig&&!pendingNightRig.current())throw Error('Recovered route changed during frame admission');
       preparedNativeWorldBoundary=admitted;
-      if(cropWave)cohortCropWorld={raidId:cropWave.raidId,boundary:admitted};
+      if(cropWave&&!cropWave.centerSuccessor)cohortCropWorld={raidId:cropWave.raidId,boundary:admitted};
       const retained=gateRuinAnimalRoute(fixedBarrier)??pendingGateRuin?.approach??ruin?.prepared.retreat??
         ruin?.prepared.strike??(ruinRefuge?pendingRuin?.retreat:null);
       if(retained)retainedCropWorld={worldBoundary:admitted,reference:retained.reference};
