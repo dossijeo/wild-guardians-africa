@@ -2933,7 +2933,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const control=owner?.control??nativeIntentControl,resources=owner?.resources??nativeResourcePreparation;
     const sheltered=!!shelteredWallRecovery(binding.reference);
     const readCut=()=>frozenTask?frozenTaskWallRecovery(planner.nativeRetainedFixedGate()):
-      sheltered?shelteredWallRecovery(binding.reference):gateRuinRouteRecovery()??retainedWallRefugeRecovery()??ordinaryWorkerRecovery();
+      sheltered?shelteredWallRecovery(binding.reference):stationaryGateRuinRecovery()??gateRuinRouteRecovery()??retainedWallRefugeRecovery()??ordinaryWorkerRecovery();
     const cut=readCut(),boundary=binding.reference.worldBoundary;
     if(!Number.isSafeInteger(holdId)||holdId<1||fixedGateLoss||owner?.drawLoss||
        !nativeProduction.isQuiesced(receipt)||(sheltered?!cut:cut?.retainedFixedGate?.binding!==binding))
@@ -3338,6 +3338,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       members:[{kind:26,proof:execution.binding}]},gate.collapse.previous);
     return {executions:[execution],pendingGateRuin};
   }
+  function stationaryGateRuinRecovery(){
+    const retainedFixedGate=planner.stationaryGateAfterRuin();
+    return retainedFixedGate?{executions:[],retainedFixedGate}:null;
+  }
   function gateRuinRouteRecovery(){
     const retainedFixedGate=planner.nativeRetainedFixedGate();
     const ruin=retainedFixedGate?.binding.reference;
@@ -3711,7 +3715,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         if((savedFlight||movingHomeFlight)&&planner.nativeRestoredPendingFlight())return {version:2,pendingFlight:true,members:[]};
       }
       if(!workersAtRefuge)return null;
-      if(kind===26&&planner.stationaryGateAfterRuin())return {version:2,retainedFixedGate:true,members:[]};
+      if(kind===26&&stationaryGateRuinRecovery())return {version:2,retainedFixedGate:true,members:[]};
       const ruinRoute=kind===26&&gateRuinRouteRecovery();
       if(ruinRoute)return {version:2,retainedFixedGate:true,members:[{kind:26,actorId:ruinRoute.executions[0].actorId}]};
       const gate=kind===27?gateStrikeCheckpoint():animal.status==='retreating'?
@@ -3850,9 +3854,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         route.members.every((member,i)=>member.kind===26&&source.executions[i].actorId===member.actorId)?source:null;
     }
     if(route.retainedFixedGate===true&&!route.refuge&&route.members.length===0){
-      const stationary=planner.stationaryGateAfterRuin();
-      if(stationary&&Object.keys(route).every(key=>['version','retainedFixedGate','members'].includes(key)))
-        return {executions:[],retainedFixedGate:stationary};
+      if(Object.keys(route).every(key=>['version','retainedFixedGate','members'].includes(key)))
+        return stationaryGateRuinRecovery();
     }
     if(route.refuge&&route.members.length===0){
       if(route.retainedFixedGate===true)return retainedWallRefugeRecovery();
@@ -4157,7 +4160,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       }
       if(frozen)return quiescence.then(receipt=>retireCommittedFixedGate(ruin,receipt,lossHoldId,null,true));
       if(ruin?.reference.collapse&&(shelteredWallRecovery(ruin.reference)||
-         (gateRuinRouteRecovery()??retainedWallRefugeRecovery()??ordinaryWorkerRecovery())?.retainedFixedGate?.binding===ruin))
+         (stationaryGateRuinRecovery()??gateRuinRouteRecovery()??retainedWallRefugeRecovery()??ordinaryWorkerRecovery())?.retainedFixedGate?.binding===ruin))
         return quiescence.then(receipt=>retireCommittedFixedGate(ruin,receipt,lossHoldId));
       if(source){
         const owner={id:lossHoldId,source:JSON.stringify(source),retirement:null,receipt:null,replacementProved:false};

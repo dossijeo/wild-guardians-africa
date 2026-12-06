@@ -1626,6 +1626,129 @@
     "wasmSha256": {
       "src/world/wild-engine/spatial-savanna.wasm": "301df9d888b3ced983931d46084afbbd2ffffa6c7a005b31078f03f48c2507ec",
       "public/wild-engine/spatial-threaded.wasm": "9d0c697134214ba7c7decd5ac97d1f2836c8bf2575492d0f1e8cde7cadf378bf"
+    },
+    "stationaryNvidiaFence": {
+      "forcedWait": true,
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing",
+        "device": "",
+        "description": "",
+        "imageCopyPreparation": {
+          "version": 1,
+          "formats": [
+            "rgba8unorm",
+            "rgba8unorm-srgb"
+          ],
+          "completed": true,
+          "milliseconds": 75.6550000011921
+        }
+      },
+      "interruptedTicket": 15,
+      "replacement": {
+        "frame": 1,
+        "clock": 353.4359046828113,
+        "ticket": 14,
+        "finishedBodies": [
+          {
+            "actorId": 9,
+            "bodyId": 1,
+            "x": 72.70186614990234,
+            "z": 2.9073987007141113,
+            "yaw": 1.5305239850828343,
+            "phase": 20.70826836008237,
+            "attackId": 14,
+            "at": 352.0559046828126
+          }
+        ],
+        "motionBindings": 0
+      },
+      "ruin": {
+        "frame": 5,
+        "clock": 353.4559046828113,
+        "ticket": 16
+      },
+      "attacks": [
+        {
+          "attackId": "attack-14",
+          "targetId": "structure-5"
+        },
+        {
+          "attackId": "attack-23",
+          "targetId": "structure-2"
+        }
+      ],
+      "centerHp": 580,
+      "peerMeshUnchanged": true,
+      "absence": 450,
+      "drain": "drain",
+      "console": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: Device was destroyed.\nReason: destroyed"
+      ]
+    },
+    "stationaryNvidiaAfterDraw": {
+      "forcedWait": true,
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing",
+        "device": "",
+        "description": "",
+        "imageCopyPreparation": {
+          "version": 1,
+          "formats": [
+            "rgba8unorm",
+            "rgba8unorm-srgb"
+          ],
+          "completed": true,
+          "milliseconds": 77.12000000476837
+        }
+      },
+      "interruptedTicket": 15,
+      "replacement": {
+        "frame": 1,
+        "clock": 353.73590468281105,
+        "ticket": 15,
+        "finishedBodies": [
+          {
+            "actorId": 9,
+            "bodyId": 1,
+            "x": 72.70186614990234,
+            "z": 2.9073987007141113,
+            "yaw": 1.5305239850828343,
+            "phase": 20.70826836008237,
+            "attackId": 14,
+            "at": 352.0559046828126
+          }
+        ],
+        "motionBindings": 0,
+        "removedGateId": 5
+      },
+      "ruin": {
+        "frame": 132,
+        "clock": 353.4559046828113,
+        "ticket": 15
+      },
+      "attacks": [
+        {
+          "attackId": "attack-14",
+          "targetId": "structure-5"
+        },
+        {
+          "attackId": "attack-23",
+          "targetId": "structure-2"
+        }
+      ],
+      "centerHp": 580,
+      "peerMeshUnchanged": true,
+      "absence": 457,
+      "drain": "drain",
+      "console": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: Device was destroyed.\nReason: destroyed"
+      ]
     }
   },
   "diskIntegration": {
@@ -1748,6 +1871,12 @@
     "wasmSha256": {
       "src/world/wild-engine/spatial-savanna.wasm": "8ec7652b83944900125cde942c835989d4067ef8bc3ae1dbb25406b245d59ef6",
       "public/wild-engine/spatial-threaded.wasm": "08e3860b1df4b63eac19dbfeaa0a3b41128942f31346f70d749b0ba1b0206ad6"
+    },
+    "regression": {
+      "initialPass": 58,
+      "retestedAfterHostFix": 30,
+      "failOnRetest": 0,
+      "hostFix": "2e68c268d"
     }
   }
 }

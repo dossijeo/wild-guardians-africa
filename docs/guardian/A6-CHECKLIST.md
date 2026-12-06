@@ -3118,9 +3118,14 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     inicial del corredor en el arnés, se descarta el ticket 15.
     El cuadro 1 recupera el mundo 14 a 353,4359 s. El ticket 16
     derriba el portón a 353,4559 s, se confirma un solo golpe al
-    centro y se dibuja la ausencia antes del drenaje. Queda por
-    calificar la pérdida estacionaria en fence y después del GO
-    en NVIDIA.
+    centro y se dibuja la ausencia antes del drenaje. NVIDIA también
+    cubre la pérdida con la confirmación del fence retenida. Tras
+    perder Draw después del primer dibujo de ruina, el sustituto
+    presentó a 353,7359 s la misma pose y el ticket 15, adquirido
+    a 353,4559 s. Hosted retiene ese mundo mientras el recibo del
+    golpe y el cuerpo quieto siguen vigentes. No vuelve a retirar
+    la hoja. Los dos recorridos completaron el golpe al centro,
+    presentaron la ausencia final y drenaron.
 
     Continuar recarga el corredor con el segundo portón intacto y
     cerrado. En dos recorridos NVIDIA, el primer envío conservó

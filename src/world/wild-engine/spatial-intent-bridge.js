@@ -1926,7 +1926,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const retained=nativeRetainedFixedGate(),ref=retained?.binding.reference,actor=owningState.raid?.animals[0];
     const gate=stationaryGateRuin?.gate;
     if(!ref?.finishedStrike||!actor||gate?.id!==ref.removal.entityId||gate.status!=='ruined'||
-       owningState.elapsed!==ref.collapse.end||owningState.raid.animals.length!==1||
+       owningState.elapsed<ref.collapse.end||owningState.raid.animals.length!==1||
        owningState.workers.length!==1||!nativeWorkerHomeInactive(owningState.workers[0].id)||
        session.wallBarrierIds(gate.id).length||nativeAnimalCropState(actor.id))return null;
     const witness=nativeFinishedAnimalCrop(owningState,actor);
