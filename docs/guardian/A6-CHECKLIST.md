@@ -3615,6 +3615,18 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     recargado desde el guardado anterior a la ruina, cuya apertura aún
     puede agotar el plazo de Home18.
     [Recibo de ambos relevos](performance/native-desert-center-successor-recovery-20261206.json).
+
+    El par desde el guardado anterior a la ruina ya pasó en NVIDIA.
+    Partida continua y Continuar desde el mismo corte a t929,40
+    reprodujeron la ruina a t929,45, los cinco programas sobre el cuerpo 2
+    a edad cero, los mismos hechos y la economía final. El centro quedó
+    en 550 HP y la incursión terminó a t961,72. La apertura se completó
+    en las tres ocasiones del par. En una apertura adicional, Home18
+    esperó 5.222,56 ms a la admisión histórica previa. Walking ya estaba
+    instalado al salir de esa espera. La admisión nativa de pipelines
+    terminó a los 7.863,38 ms desde la solicitud. Sigue abierto el
+    timeout intermitente de apertura.
+    [Comparación y medidas](performance/native-desert-moving-ruin-exact-reload-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.
