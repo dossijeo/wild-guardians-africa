@@ -3267,6 +3267,19 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     el motor en movimiento, recuperación y NVIDIA. El prototipo queda
     fuera de los binarios y del arranque de producto.
     [Recibo](performance/native-desert-dune-exterior-20261206.json).
+
+    La referencia de juego ya reproduce daño ordinario y apertura de
+    la otra hoja en el mismo cuadro de simulación. En Desierto 259,
+    el facóquero deja el portón 5 a 20 HP la primera noche. La hiena
+    lo derriba la segunda, a 929,35 s. El civil sigue huyendo y la
+    apertura de la hoja 6 avanza de 2/3 a 3/4, con 60 HP. El civil
+    llega a 929,50 s y la incursión termina. Este control usa Game y
+    terreno WASM con el adaptador de movimiento legado. En la prueba
+    nativa desde el amanecer de ese recorrido, la hiena nace a
+    926,29 s mientras Home18 sigue ejecutándose. La autoridad
+    rechaza el cohort antes de emitir Approach26.
+    [Reproducción](../../tools/guardian/replay_desert_gate_ruin_flight.mjs).
+    [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.

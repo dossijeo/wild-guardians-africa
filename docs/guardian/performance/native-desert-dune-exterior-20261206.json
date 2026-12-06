@@ -346,6 +346,42 @@
     "raidEnded": 365.98999999995686,
     "limits": ["The attack damage was injected. The intact peer had a settled motor. No hardware run or recovery qualification. The private implementation includes exploratory Game and transport overlays."]
   },
+  "naturalGateRuinWithCivilAndPeerOpening": {
+    "command": "node tools/guardian/replay_desert_gate_ruin_flight.mjs",
+    "reference": "Canonical Game and terrain WASM with the legacy movement adapter and two paid gates.",
+    "seed": 259,
+    "centerXZ": [83, 0],
+    "plantXZ": [173, 4],
+    "attackedGate": {"id": "structure-5", "xz": [63, 11], "material": "zarzas"},
+    "peerGate": {"id": "structure-6", "xz": [60, 1.3], "yaw": 0.15, "material": "zarzas"},
+    "cameraEyeXZ": [57, 8],
+    "cameraTargetXZ": [60, 0],
+    "firstNight": {"species": "warthog", "hitTimes": [363.20000000001437, 367.8000000000154], "gateHP": [60, 40, 20]},
+    "secondNight": {
+      "species": "hyena",
+      "birth": 926.289519494497,
+      "lethalImpact": 927.9499999996364,
+      "gateHP": 0,
+      "ruin": 929.3499999996351,
+      "workerStatusAtRuin": "fleeing",
+      "workerXZAtRuin": [60.10752784210953, 0],
+      "peerOpeningBeforeAndAfter": [0.6666666666666669, 0.7500000000000002],
+      "peerHP": 60,
+      "workerHome": 929.499999999635,
+      "raidEnded": 965.9499999996018
+    },
+    "nativeAttemptFromReferenceDawn": {
+      "revision": "36d09572d",
+      "dawnSaveSha256": "58a314a86a9eaf1dabe0e5bd84792073b848090155a3ae5aa2561d71c2703782",
+      "bootstrap": "Deterministic authority bootstrapped at dawn from the ordinary Game state, using the reference run's resident chunk keys. Native Farm23 and Home18 acquired.",
+      "homeAcquired": 899.9999999996414,
+      "lastPublished": 926.2499999996176,
+      "birthCallback": 926.2895194945065,
+      "cohortSelected": false,
+      "error": "Native task game cohort contains an unsupported mover",
+      "animalProgramAcquired": false
+    }
+  },
   "limits": [
     "The working center took the two hits; neither gate collapsed.",
     "The shared flight and retreat completed from the pre-birth Continue checkpoint."
