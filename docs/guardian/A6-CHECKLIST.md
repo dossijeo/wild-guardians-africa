@@ -3575,6 +3575,15 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     estado final. La diferencia de calendario depende de cuánto reloj
     consume la preparación; queda resolver su dependencia de READY.
     [Desglose en NVIDIA](performance/native-desert-moving-ruin-strike-stages-20261206.json).
+    Un candidato ensayó la publicación del extremo nativo de la marcha
+    con el civil ya refugiado y conservó el resto del avance. Con READY
+    retenido doce turnos, Game y WASM mantuvieron t951,0122749225582 y
+    produjeron los mismos hechos que sin retención. Una partida continua
+    en NVIDIA adquirió el primer golpe a ese mismo tiempo y drenó tras la
+    incursión. Cerrar el preparador con READY pendiente hizo fallar la
+    autoridad al relevar Draw. El candidato queda fuera de producto hasta
+    conservar el extremo y el resto del avance durante ese relevo.
+    [Ensayo y control negativo](performance/native-desert-moving-ruin-strike-endpoint-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.
