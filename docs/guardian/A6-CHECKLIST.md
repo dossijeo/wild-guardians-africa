@@ -3300,11 +3300,18 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     del civil y tres de sus segmentos fallan el barrido del portón
     atacado. El buscador nativo de sucesores conserva el destino a
     precisión Float32, valida los 35 segmentos de un desvío y eleva
-    esa separación a 11,40 m con ambos radios sumando 1,18 m. Queda
-    por adquirir Approach26 con el recibo de Strike27 y el Home18
-    todavía activo, verificar su continuidad tras Home19 y presentar
-    el derrumbe en NVIDIA. El Home18 del ensayo tiene su último nudo
-    a 928,49 s, por delante del fin nominal del derrumbe a 929,45 s.
+    esa separación a 11,40 m con ambos radios sumando 1,18 m. El
+    siguiente ensayo privado adquiere ese Approach26 a 928,10 s y
+    conserva posición, orientación, fase y cuerpo 2 de Strike27.
+    El Host determinista presenta también el civil y el reloj de la
+    hoja 6. Home19 retira el cuerpo civil a 928,50 s. El derrumbe
+    consume el ticket 15 a 929,45 s y el primer envío conserva el
+    Approach26 adquirido. La hoja 6 ya está abierta y en reposo a
+    esa hora. El ensayo conserva ambos golpes posteriores al centro
+    (600→575→550), adquiere Retreat26 con el mismo cuerpo 2 y
+    publica RaidEnded a 961,84 s. Falta integrar la procedencia de
+    Home19 en el contrato y acreditar el caso con la otra hoja en
+    movimiento y en NVIDIA.
     [Reproducción](../../tools/guardian/replay_desert_gate_ruin_flight.mjs).
     [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una

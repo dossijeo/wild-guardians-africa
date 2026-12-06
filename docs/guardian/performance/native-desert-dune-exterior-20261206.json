@@ -467,7 +467,63 @@
           "routeTerminalAt": 928.4882547270058
         }
       },
-      "limits": ["The hyena admission trial is private. No native ruin, recovery from impact or physical GPU run for this save."]
+      "privateLiveCenterApproachAndGateRuin": {
+        "revision": "3ac6fe6bf",
+        "candidateWasmSha256": "d07cd2c24cc9b347dcccbca7ce30d343a0c18237f1c15a04edd23c5537f9f379",
+        "approach": {
+          "requestedAt": 928.0699999996159,
+          "preparedTicket": 11,
+          "acquiredTicket": 12,
+          "firstSubmission": 6,
+          "at": 928.0999999996159,
+          "assignment": 13,
+          "actor": 15,
+          "body": 2,
+          "inheritsStrike": 32,
+          "homeBodyInFirstPacket": 1,
+          "peerGateClockInFirstPacket": 6
+        },
+        "homeArrival": {
+          "at": 928.4999999996155,
+          "preparedTicket": 13,
+          "acquiredTicket": 14,
+          "workerInactive": true,
+          "bodyRetired": 1,
+          "retainedAnimalTicket": 12
+        },
+        "ruin": {
+          "readyAt": 929.4399999996147,
+          "at": 929.4499999996146,
+          "ticket": 15,
+          "event": "event-35",
+          "entity": "structure-5",
+          "firstSubmission": 8,
+          "retainedAnimalTicket": 12,
+          "animalBodyInFirstPacket": 2,
+          "peerOpeningAtCut": 1,
+          "peerSettledAtCut": true
+        },
+        "controls": [
+          "The old planner returned -2. The private WASM can declare the same successor while the exact Home acquired by the strike is still present. Its preparation and commit reuse the already implemented paired route validation.",
+          "Removing the private Home19 adoption proof leaves the animal in native motion but fails the JavaScript gate ruin selector on tickets 12 and 14. The ordinary wall mirror rejects removing the registered native gate.",
+          "The trial reused the retainedTerrain envelope for the proof of Home19. This shows the substep and Host can complete. The product needs provenance for this Home19 transition."
+        ],
+        "nextCenterStrike": {
+          "preparedAt": 951.049999999595,
+          "preparedTicket": 16,
+          "acquired": true,
+          "firstFollowingStepRejection": "Native task game cohort contains an unsupported mover"
+        },
+        "privateContinuationThroughRaidEnd": {
+          "centerHitTimes": [954.269999999592, 955.8999999995906],
+          "centerHitPoints": [600, 575, 550],
+          "lastAttack": "attack-39",
+          "retreat": {"at": 955.9499999995905, "preparedTicket": 22, "acquiredTicket": 23, "actor": 15, "body": 2},
+          "raidEnded": {"event": "event-43", "at": 961.8399999995852},
+          "reportedFaults": 0
+        }
+      },
+      "limits": ["The hyena birth, route changes and Home19 continuation are private. The Host uses a deterministic device. In this native run the civil has already retired Home18 before the targeted gate collapses, and the peer gate is at a settled open pose. Recovery from the impact and physical GPU remain unqualified."]
     }
   },
   "limits": [
