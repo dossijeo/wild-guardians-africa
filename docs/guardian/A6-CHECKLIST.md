@@ -3667,6 +3667,17 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     la ausencia final de la hiena y dos drenajes. Pasan los cuatro controles
     de la partida con la segunda hoja en movimiento.
     [Recibo del fence](performance/native-desert-moving-ruin-fence-loss-20261206.json).
+    Un muro fijo intacto puede acompañar a las dos hojas del checkpoint de
+    huida. El guardado del mundo conserva y verifica su geometría de
+    colisión. La sección de huida conserva las hojas y sus reservas. Game,
+    WASM y Draw determinista guardan y recargan a ambos lados de la ruina con
+    el mismo identificador de obstáculo. Se rechazan tanto el muro que
+    invade el corredor Home guardado como una huella que difiere del mundo
+    guardado. En NVIDIA, un fixture del mismo guardado con un muro de Zarzas
+    añadido fuera de ambos corredores pasó la recarga desde el menú y
+    conservó el muro a 60 HP. La ruina mantiene t929,45 y la incursión
+    termina con el centro a 550 HP y Draw drenado.
+    [Recibo del guardado con muro fijo](performance/native-desert-moving-ruin-solid-wall-checkpoint-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.

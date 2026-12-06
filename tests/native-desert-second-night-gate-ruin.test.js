@@ -17,6 +17,7 @@ import {createTerrainPublication} from '../src/simulation/terrain-publication.js
 import {matchesRecoveredGateRuinRetry} from '../src/world/native-barrier-addition.js';
 import {sampleNativeGateOpening} from '../src/world/native-gate-presentation.js';
 import {nativeHomeRoutePresentationMatches} from '../src/world/native-home-route.js';
+import {spatialStructureBarriers} from '../src/world/wild-engine/spatial-wall-bridge.js';
 import {copyNativeRecoveryGroup,copyPendingGateApproachRecovery,nativeRaidFlightApproachEndpoint,recoveredCropWaveFinishedBodies} from '../src/world/native-worker-route-recovery.js';
 import {originalRig} from './helpers/native-animal-crop-rig.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
@@ -851,6 +852,20 @@ function assertMovingRuinFrame(result){
   [['structure-2',575],['structure-2',550]]);
  assert.equal(result.events.filter(event=>event.type==='RaidEnded').length,1);
 }
+
+function movingRuinWithSolidWall(x,z){
+ const state=deserialize(movingPeerDisk()),peer=state.structures.find(wall=>wall.id==='structure-6');
+ const {gateOpen,...solid}=peer;
+ const id=`structure-${state.nextId++}`;
+ const wall={...solid,id,created:state.sequence++,gate:false,x,z,yaw:0};
+ state.structures.push(wall);
+ const {spatialState,wallOwners}=state.workerNativeAuthorityCheckpoint;
+ const [shape]=spatialStructureBarriers(wall),barrierId=spatialState.nextBarrierId++;
+ spatialState.barriers.push({id:barrierId,...Object.fromEntries(Object.entries(shape).map(([key,value])=>[key,Math.fround(value)]))});
+ wallOwners.push({entityId:id,ids:[barrierId]});
+ wallOwners.sort((a,b)=>a.entityId<b.entityId?-1:a.entityId>b.entityId?1:0);
+ return {disk:serialize(state),id,barrier:spatialState.barriers.at(-1)};
+}
 async function recoverStrikeEndpoint(world,state,hold){
  const [animal]=state.raid.animals;
  const route=await world.authority.terminalWorkerRoute(drawLoss);
@@ -1023,6 +1038,33 @@ test('Moving peer and both routes save and recover on both sides of the gate rui
  assert.equal(restoredBeforeRuin.shared.clockElapsed,before.elapsed);
  assertMovingRuinFrame(restoredBeforeRuin);
  assert.deepEqual(factsAfter(restoredBeforeRuin.events,before.elapsed),factsAfter(result.events,before.elapsed));
+});
+
+test('Moving peer saves and reloads a gate ruin with an unrelated intact wall',{timeout:90000},async()=>{
+ const {disk,id,barrier}=movingRuinWithSolidWall(55,20);
+ const result=await playSecondNight(disk,{movingPeer:true,checkpoint:true,replaceDraw:'after'});
+ assertMovingRuinFrame(result);
+ for(const saved of [result.beforeRuin,result.afterRuin]){
+  const state=deserialize(saved);
+  assert.equal(state.structures.find(wall=>wall.id===id).hp,60);
+  assert(!settledMixedFlightStartup(state).gates.some(gate=>gate.id===id));
+  const {wallOwners,spatialState}=state.workerNativeAuthorityCheckpoint;
+  assert.deepEqual(wallOwners.find(wall=>wall.entityId===id).ids,[barrier.id]);
+  assert.deepEqual(spatialState.barriers.find(row=>row.id===barrier.id),barrier);
+  const reopened=await playSecondNight(saved,{movingPeer:saved===result.beforeRuin});
+  assert.deepEqual(reopened.events,result.events.filter(event=>event.simulationTime>state.elapsed));
+ }
+});
+
+test('Moving peer rejects a restored solid wall that blocks the recorded Home route',{timeout:30000},async()=>{
+ const {disk}=movingRuinWithSolidWall(60,3.3);
+ await assert.rejects(playSecondNight(disk,{movingPeer:true}),/"kind":"home-route","status":"blocked"/);
+});
+
+test('Moving peer rejects a solid wall whose saved collision footprint differs from Game',async()=>{
+ const {disk,id}=movingRuinWithSolidWall(55,20),state=deserialize(disk);
+ state.structures.find(wall=>wall.id===id).x+=1;
+ await assert.rejects(playSecondNight(serialize(state),{movingPeer:true}),/Native world bootstrap reconstruction mismatch/);
 });
 
 test('A gate bought during the second day opens under its Home lease as the damaged gate collapses',{timeout:90000},async()=>{

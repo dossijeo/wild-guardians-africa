@@ -19,7 +19,10 @@ export function nativeRaidFlightGateSuccessor(state){
  const ruin=collapsing?null:state.events.find(event=>event.type==='StructureRuined'&&event.targetId===site.gate.id&&
    event.simulationTime>=due-1e-8&&event.simulationTime<=due+.020000001&&event.simulationTime<=state.elapsed);
  if(collapsing?(site.gate.collapseRemaining<=0||Math.abs(site.gate.collapseRemaining-(due-state.elapsed))>1e-8):!ruin)return null;
- const gates=state.structures.slice(1).filter(wall=>wall.status!=='ruined');
+ // Intact solid walls restore through the spatial bootstrap. The flight
+ // checkpoint describes the moving gate mechanisms and their reservations.
+ const gates=state.structures.slice(1).filter(wall=>wall.status!=='ruined'&&
+   !(wall.kind==='wall'&&wall.gate===false&&wall.status==='intact'&&wall.hp>0));
  if(gates.length+(ruin?1:0)>2||gates.some(wall=>!isActiveGateMechanism(wall)||wall!==site.gate&&
    (wall.status!=='intact'||wall.hp!==wall.maxHp||!validCheckpointGateOpening({id:wall.id,opening:wall.gateOpen}))))return null;
  return {site,gates,collapse:{gateId:site.gate.id,hitId:site.hit.id,...(ruin?{ruinId:ruin.id}:{})}};
