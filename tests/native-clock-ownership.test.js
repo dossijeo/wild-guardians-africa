@@ -5,6 +5,7 @@ import {createConfirmedHistoricalClock} from '../src/rendering/confirmed-histori
 import {createConfirmedHistoricalMotionGroup} from '../src/rendering/confirmed-historical-motion-group.js';
 import {createConfirmedTimelinePump} from '../src/rendering/confirmed-timeline-pump.js';
 import {scheduleRemoteFrame} from '../src/rendering/remote-frame-scheduler.js';
+import {sameNativeWorldBoundary} from '../src/world/native-world-boundary.js';
 
 // Execute the surface's actual clock selection closures without bootstrapping
 // another renderer. Roster lease inventories are doubles; clock/group/pump and
@@ -15,19 +16,22 @@ const blockers=section('function remotePresentationBlockers(){','\n');
 const nativeLease=section('function nativeResourceLease(){','\n');
 const remoteLease=section('function remoteClockLease(','  function renderScene(');
 const preparation=section('canPrepareInterval:()=>{','},certify:group.certify').slice('canPrepareInterval:'.length)+'}';
-const select=new Function('workers','settlements','crops','roster','visualClock','remoteMotionGroup',`${nativeLease}\n${blockers}\n${remoteLease}\nconst group=remoteMotionGroup,historicalClock=visualClock;return {prepare:${preparation},clock:remoteClockLease,blockers:remotePresentationBlockers};`);
+const select=new Function('workers','settlements','crops','roster','visualClock','remoteMotionGroup',
+ 'firstReplacementFrame','stream','state','nativeRouteResourceRevision','preparedNativeWorldBoundary','sameNativeWorldBoundary',`${nativeLease}\n${blockers}\n${remoteLease}\nconst group=remoteMotionGroup,historicalClock=visualClock;return {prepare:${preparation},clock:remoteClockLease,blockers:remotePresentationBlockers};`);
 
-function fixture({gate=null,worker=null,animal=null,provisional=0}={}){
+function fixture({gate=null,worker=null,animal=null,provisional=0,replacement=null,replacementBoundary=null}={}){
  let now=0,sequence=0,lastElapsed=0,committed=null;
  const clock=createConfirmedHistoricalClock({initialElapsed:0,now:()=>now,timeOrigin:0});
  const support={sequence:1,start:0,end:.1,valid:()=>true,actors:[]};
  const owners={gate,worker,animal};
  const animals={nativeCropLease:()=>owners.animal,historicalActorIds:()=>[],prepareHistoricalMotion:()=>({ok:true,remoteAutonomous:true}),startHistoricalMotion:()=>true,historicalMotionCurrent:()=>true,finishHistoricalMotion(){},abortHistoricalMotion(){}};
  const group=createConfirmedHistoricalMotionGroup({animals,getSupport:()=>support,inputPolicy:'ordered-boundary',diagnostics:true});
- const surface=select({nativeRouteLease:()=>owners.worker},{nativeGateLease:()=>owners.gate,status:()=>({provisional})},null,animals,clock,group);
  const segments={version:1,start:0,end:.1,startPauses:[],endPauses:[],complete:true,segments:[{start:0,end:.1,realDuration:.1,rate:1}]};
  const preview={sequence:1,start:0,end:.1,safeForAutonomousPlayback:false,reasons:['visual-time-and-support-unverified'],trace:{actors:[],spatialEvidence:{},separationEvidence:{},physicsActivity:{samplesComplete:true,observed:false},actorTickStates:{complete:true}},clockSegments:segments};
  const stream={status:()=>({closed:false,sequence,lastElapsed}),timelineStatus:()=>({receivedElapsed:.1}),lastConfirmedClockSegments:()=>committed,nextTimelineBoundary:()=>sequence?null:{sequence:1,elapsed:.1},previewNextMotionBoundary:()=>sequence?null:preview,advanceNextTimelineBoundary(){sequence=1;lastElapsed=.1;committed=segments;return true;}};
+ const state={get elapsed(){return lastElapsed;}};
+ const surface=select({nativeRouteLease:()=>owners.worker},{nativeGateLease:()=>owners.gate,status:()=>({provisional})},null,animals,clock,group,
+  replacement,stream,state,0,replacementBoundary,sameNativeWorldBoundary);
  const pump=createConfirmedTimelinePump({stream,preparedIntervals:true,historicalPlayback:{clock,now:()=>now,certify:group.certify,lastRejection:group.lastRejection,start:group.start,isCurrent:group.isCurrent,finish:group.finish,abort:group.abort,canPrepareInterval:surface.prepare}});
  return {owners,clock,pump,surface,advance(ms){now=ms;return pump.advance();},metadata:()=>({preparedInterval:pump.preparedInterval(),clock:surface.clock()}),close(){pump.dispose();clock.dispose();}};
 }
@@ -80,4 +84,19 @@ test('existing structure preparation blockers remain effective',()=>{
 
 test('scheduler still rejects a forged autonomous interval over native coverage',()=>{
  const f=fixture({gate:{start:0,end:7}});try{f.pump.advance();assert.throws(()=>scheduleRemoteFrame({metadata:{...f.metadata(),preparedInterval:{start:0,end:.1}},receivedAt:0,now:0}),/complete autonomous clock lease/);}finally{f.close();}
+});
+
+test('the first replacement uses its frozen clock and refuses an obsolete source',()=>{
+ const boundary={authorityEpoch:'clock-test',nativeSession:1,ticket:2,effectiveTime:0};
+ const source={at:0,sequence:0,worldBoundary:boundary,revision:0};
+ const valid=fixture({replacement:source,replacementBoundary:boundary,gate:{start:0,end:7}});
+ const obsolete=fixture({replacement:source,replacementBoundary:{...boundary,ticket:3}});
+ try{
+  const {clock}=valid.metadata();
+  assert.equal(clock.elapsed,0);
+  assert.equal(clock.safeUntil,0);
+  assert.equal(clock.paused,true);
+  assert.deepEqual(clock.segments,[]);
+  assert.throws(()=>obsolete.metadata(),/lost its frozen source/);
+ }finally{valid.close();obsolete.close();}
 });
