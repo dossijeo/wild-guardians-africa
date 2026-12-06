@@ -84,5 +84,7 @@ int spatialIntentWorldProposalSnapshot(std::array<double,6>&);
 void spatialRecordMotionResourceBoundary(double session,double ticket,double time,int kind);
 
 int spatialIntentStageGateRemoval(double,std::array<int,3>&);
+int stageGateRuin(double,double,double,double,double,double,double,double,double,std::array<int,3>&);
+int consumeGateRuin(double,double,double,double,double,std::array<int,3>&,int(*)(const SpatialWorldProposalInput&));
 int spatialIntentRevalidateGateRemoval(double,double);
 int spatialIntentCommitGateRemoval(double,double,double,double,double,double,SpatialWorldProposalInput&,std::array<double,5>&,int(*)(const SpatialWorldProposalInput&));

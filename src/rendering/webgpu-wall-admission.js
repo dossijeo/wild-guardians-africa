@@ -31,15 +31,17 @@ export function createWebGpuAdmittedWall({prototypes,entity,elapsed,pipelineAdmi
  function update(value,time){
   if(closed)return;
   const base=slot.active??slot.pending,p=value.wallPresentation;
+  const frozenCollapse=value.gate===true&&value.status==='collapsing'&&value.hp===0&&[0,1].includes(value.gateOpen);
   const damage=base?.nativeGpuGate&&value.gate&&value.status==='intact'&&p?.to===value.hp/value.maxHp&&p.to>0&&p.from>p.to?p:null;
   const target=damage?{...value,wallPresentation:null}:value;
   let key=base?.nextConfirmedStageKey(target,time)??null,first=null;
   if(key===null){first=makeWall(value,time,null);key=first.stageKey;}
+  if(frozenCollapse)key+='|frozen-collapse';
   slot.request(key,previous=>{
    const wall=first??makeWall(target,time,previous);
    try{
     setWallPresentation?.(wall,value);
-    if(previous?.nativeGpuGate){
+    if(previous?.nativeGpuGate&&!frozenCollapse){
      // Same slot/root; the old shape remains visible through admission. Attach
      // the hidden candidate before checking the native mechanism transform.
      wall.visible=false;slot.group.add(wall);
@@ -48,7 +50,7 @@ export function createWebGpuAdmittedWall({prototypes,entity,elapsed,pipelineAdmi
     return wall;
    }catch(error){slot.group.remove(wall);wall.dispose();throw error;}
   });
-  const selected=slot.active?.stageKey===key?slot.active:slot.pending;
+  const selected=slot.activeKey===key?slot.active:slot.pending;
   if(selected!==first)selected?.update(value,undefined,time);if(selected)setWallPresentation?.(selected,value);if(slot.active&&slot.active!==selected)setWallPresentation?.(slot.active,value);
  }
  let initialParticipant=null;
@@ -160,8 +162,8 @@ export function createWebGpuAdmittedWall({prototypes,entity,elapsed,pipelineAdmi
   const current=binding?.captureRemoval(reference)??(()=>wall.nativeGpuGate==null);
   return ()=>!closed&&!gatePreparation&&slot.upToDate&&slot.active===wall&&(wall.nativeGpuGate??null)===binding&&current();
  }
- function prepareNativeRuin(entity,elapsed){
-  if(closed||gatePreparation||!slot.upToDate||slot.active.gate||slot.active.entityId!==entity.id||
+ function prepareNativeRuin(entity,elapsed,template=null){
+  if(closed||gatePreparation||!slot.upToDate||!!slot.active.gate!==(template?.version===11)||slot.active.entityId!==entity.id||
      slot.active.lastStatus!=='collapsing'||entity.status!=='ruined'||entity.hp!==0)
    throw Error('Native wall ruin needs its resident collapsing mesh');
   const wall=makeWall(entity,elapsed,slot.active);

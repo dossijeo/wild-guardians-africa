@@ -1261,7 +1261,7 @@ bool preparedNavigationCurrent(const PreparedChunkNavigation& prepared){
 }
 struct TerrainProposal;
 struct WorldResourcePreview {
-  enum class Collapse {None,Center,SolidWall,SolidWallBatch,WorkdayShield};
+  enum class Collapse {None,Center,SolidWall,SolidWallBatch,WorkdayShield,Gate};
   bool gateAddition=false,gateRemoval=false,staticBarrierRemoval=false;
   Collapse collapse=Collapse::None;
   int fixedGateCount=0;
@@ -3385,6 +3385,27 @@ EMSCRIPTEN_KEEPALIVE int spatial_world_proposal_revalidate_stop(double session,d
   if(result!=1){if(result!=-1)worldResourcePreview.reset();return result;}
   std::array<double,6> identity{};if(spatialIntentWorldProposalSnapshot(identity)!=1){worldResourcePreview.reset();return -2;}
   auto& h=worldResourcePreview->header;h[2]=identity[1];h[3]=identity[3];return 1;
+}
+EMSCRIPTEN_KEEPALIVE int spatial_gate_ruin_stage(double gate,double mechanism,double actor,double body,double slot,double generation,
+                                                   double assignment,double routeTicket,double end){
+ WorldResourcePreview preview;preview.collapse=WorldResourcePreview::Collapse::Gate;
+ const int result=stageGateRuin(gate,mechanism,actor,body,slot,generation,assignment,routeTicket,end,preview.gateRemovalIds);
+ if(result!=1)return result;
+ std::array<double,6> identity{};if(spatialIntentWorldProposalSnapshot(identity)!=1)return -2;
+ preview.header={1,identity[0],identity[1],identity[3],2,0,double(terrainInputRevision),double(overlayRevision),double(residencyRevision)};
+ worldResourcePreview=std::make_shared<WorldResourcePreview>(std::move(preview));return 1;
+}
+EMSCRIPTEN_KEEPALIVE int spatial_gate_ruin_consume(double session,double ticket,double gate,double mechanism,double end){
+ if(!worldResourcePreview||worldResourcePreview->collapse!=WorldResourcePreview::Collapse::Gate||
+    worldResourcePreview->header[1]!=session||worldResourcePreview->header[2]!=ticket)return -1;
+ const auto& h=worldResourcePreview->header;
+ if(h[6]!=double(terrainInputRevision)||h[7]!=double(overlayRevision)||h[8]!=double(residencyRevision))return -2;
+ std::array<int,3> ids{};
+ const int result=consumeGateRuin(session,ticket,gate,mechanism,end,ids,applyWorldProposalInput);
+ if(result!=1)return result;
+ worldProposalResult.assign(ids.begin(),ids.end());
+ spatialRecordMotionResourceBoundary(session,ticket,end,2);
+ return 1;
 }
 EMSCRIPTEN_KEEPALIVE int spatial_world_gate_removal_version(){return 4;}
 EMSCRIPTEN_KEEPALIVE int spatial_world_gate_removal_stage(double id){

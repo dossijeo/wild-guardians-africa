@@ -323,7 +323,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    if(active.length!==nativeGateOwners.length||active.some(gate=>!nativeGateOwners.includes(gate)))throw Error('Native gate projection has another structure owner');
    for(const gate of nativeGateOwners){
     const pose=planner.nativeGateMechanismPose(gate.id);
-    if(!pose||pose.sampledAt!==game.elapsed||pose.openingDirection!==gate.gateOpenDirection||pose.openingDegrees!==gate.gateOpenDegrees||gate.status!=='intact'||!Number.isFinite(gate.maxHp)||!(gate.hp>0&&gate.hp<=gate.maxHp))throw Error('Native gate projection lost its current mechanism');
+    if(!pose||pose.sampledAt!==game.elapsed||pose.openingDirection!==gate.gateOpenDirection||pose.openingDegrees!==gate.gateOpenDegrees||!Number.isFinite(gate.maxHp)||!(gate.status==='intact'&&gate.hp>0&&gate.hp<=gate.maxHp||gate.status==='collapsing'&&gate.hp===0&&[0,1].includes(gate.gateOpen)))throw Error('Native gate projection lost its current mechanism');
     gate.gateOpen=pose.opening;
    }
   }
@@ -1896,6 +1896,16 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   function prepareSolidWallRuin(walls,span,advanceSubstep,expiringShield=null,rate=1){
     const at=game.elapsed,end=at+span;
+    const gate=walls.length===1&&walls[0].gate?walls[0]:null;
+    const animal=game.raid?.animals[0];
+    const gateCurrent=()=>{
+      if(!gate||game.biome!=='desierto'||game.raid?.daytime!==false||game.raid.animals.length!==1||
+         game.raid.animals[0]!==animal||animal?.status!=='retreating'||game.workers.length!==1||
+         nativeGateOwners.length!==1||nativeGateOwners[0]!==gate||rate!==1||expiringShield)return false;
+      const motion=planner.nativeAnimalCropState(animal.id);
+      if(!motion?.gateScoped||motion.executedThrough!==at)return false;
+      return motion.mode===1||motion.mode===2&&planner.nativeAnimalCropRouteExecution(animal.id,{allowInitialTangent:true})?.binding.reference.endTime>end;
+    };
     const targets=new Set(walls.map(wall=>wall.id));
     const wallsCurrent=()=>{
       const ending=game.structures.filter(item=>item.status==='collapsing'&&item.collapseRemaining-span<=1e-9);
@@ -1937,7 +1947,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         !(kind===14&&game.tasks.some(task=>task.id===worker.taskId&&targets.has(task.targetId)));
     };
     if(!nativeWorkerLifecycle||!nativeBodies||!planner.prepareNativeSolidWallRuin||!nativeProduction||
-       !nativeResourcePreparation||!nativeIntentControl||game.raid||!civilShieldPhysicsAvailable()||
+       !nativeResourcePreparation||!nativeIntentControl||(gate?!gateCurrent():!!game.raid)||!civilShieldPhysicsAvailable()||
        !game.workers.length||!(game.workers.every(workerCurrent)||acquiredTask())||
        !wallsCurrent()||expiringShield&&game.spells.filter(spell=>spell.kind==='shield').length!==1)return null;
     if(centerRuinAdvance||shieldAdvance||nativeStructurePreparation||encounterDraftAdvance)
@@ -1948,7 +1958,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const signal=owner.controller.signal;
     const currentCut=()=>!closed&&!signal.aborted&&!owner.lossRequested&&at===game.elapsed&&consumer===nativeIntentControl&&
       resources===nativeResourcePreparation&&centerRuinAdvance===owner;
-    const current=()=>currentCut()&&wallsCurrent()&&game.workers.every(workerCurrent);
+    const current=()=>currentCut()&&wallsCurrent()&&(!gate||gateCurrent())&&game.workers.every(workerCurrent);
     return (async()=>{
       let draft,prepared,hold;
       try{
@@ -1966,7 +1976,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         }
         if(!current())throw Error('Native wall ruin source changed');
         planner.flushTaskEvents();planner.flushNativeIntentControl();
-        draft=planner.prepareNativeSolidWallRuin(walls,end,expiringShield,rate);
+        if(gate){
+          const motion=nativeProduction.unpublishedAnimalMotion(animal.id,sequence);
+          if(motion?.reference.kind===26&&motion.reference.purpose==='retreat')
+            return {version:1,kind:26,actorId:motion.reference.actorId,worldBoundary:motion.reference.worldBoundary};
+        }
+        draft=gate?planner.prepareNativeGateRuin(gate,end):planner.prepareNativeSolidWallRuin(walls,end,expiringShield,rate);
+        if(!draft)throw Error('Native gate ruin awaits its acquired Retreat');
         const template=draft.resources.nativeBarrierAddition;
         owner.uncommitted={at,worldBoundary:template.collapse.previous,
           ...(shelteredWallRecovery(template)?{shelteredWall:template}:{}),
@@ -1988,7 +2004,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
           throw error;
         }finally{finishFence();}
         const dawnSource=owner.uncommitted.shelteredWall&&{day:game.day,completedNights:game.completedNights,eventStart:events.length};
-        owner.uncommitted=null;advanceSubstep(draft.consume);
+        owner.uncommitted=null;advanceSubstep(wall=>{
+          draft.consume(wall);
+          if(gate){nativeGateOwners.splice(0,1);gate.gateOpen=0;}
+        });
         const result=draft.finish();
         const dawn=dawnSource&&shelteredDawnEvidence(dawnSource,result.worldBoundary.effectiveTime);
         if(dawn)shelteredWallDawn={worldBoundary:result.worldBoundary,dawn};
@@ -4583,7 +4602,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      if(nativeBodies&&(qualifyAnimalCrop||restoredCenter||ordinaryCenter||singleCenterRaid||shelteredCenter||
         game.raid&&game.raid.animals===activeCropWave))
        options.prepareCenterRuin=prepareCenterRuin;
-     if(nativeBodies&&planner.prepareNativeSolidWallRuin)options.prepareSolidWallRuin=prepareSolidWallRuin;
+     if(nativeBodies&&planner.prepareNativeSolidWallRuin){
+       options.prepareSolidWallRuin=prepareSolidWallRuin;
+       options.prepareGateRuin=!!planner.prepareNativeGateRuin;
+     }
      if(nativeBodies&&(mixedFlight||savedFlight||movingCanyon)&&game.raid)options.settleHomeBeforeCenterSuccessor=settleHomeBeforeCenterSuccessor;
      if(nativeEncounter&&nativeBodies){options.prepareEncounterDraft=prepareEncounterDraft;options.publishEncounterSpawn=publishEncounterSpawn;}
      const completeStep=i=>{

@@ -3002,20 +3002,16 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     conserva su consecuencia única y la retirada desde 20 puntos de
     vida completa la incursión sin añadir impactos. Los consumidores
     drenan al cerrar. Game rechaza la baja manual durante la noche
-    en las tres fases. El derrumbe por daño queda abierto. Con la hoja
-    a 20 puntos, Game aplica el golpe y retira la hoja 1,4 s después.
-    La prueba nativa privada alcanza el final de esos 1,4 s con la
-    retirada ya adquirida. El mirror genérico rechaza los tres proxies
-    que aún pertenecen al mecanismo. WASM puede reservar los mismos
-    tres proxies con cero paradas, pero rechaza usar el commit de baja
-    manual en el tiempo del subpaso futuro. Un WASM experimental
-    consume el triplete y el mecanismo en el mismo subpaso de
-    StructureRuined, con un único avance del reloj. Comprueba el
-    corredor restante con el barrido ordinario antes de retirar la
-    puerta. El mismo cuerpo y ticket de Retreat cruzan el subpaso y
-    avanzan en el siguiente. Quedan la integración en el flujo
-    ordinario de Surface y Draw, la recuperación y el sucesor con
-    cuota de golpes restante.
+    en las tres fases. Cuando el último golpe derrumba Zarzas, WASM
+    retira el mecanismo y sus tres proxies en el subpaso de StructureRuined.
+    Si Retreat todavía prepara recursos, se publica su adquisición en la
+    frontera anterior y se reintenta el mismo subpaso. El flujo ordinario
+    desde Continuar en NVIDIA dibuja la ruina con el cuerpo y el reloj de
+    Retreat conservados. Tras RaidEnded se dibuja la ausencia y Draw drena.
+    El Host rechaza la preparación que omite el reloj de Retreat.
+    La prueba ajustó a 20 puntos la hoja de un guardado de golpe ya
+    existente. Quedan la recuperación durante o después del derrumbe
+    y el caso en que el animal todavía tiene cuota de golpes.
     [Guardado en Strike27 y recorrido continuo](performance/native-desert-civil-home-startup-20261205.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende

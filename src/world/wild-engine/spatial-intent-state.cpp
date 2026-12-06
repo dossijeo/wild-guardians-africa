@@ -565,6 +565,11 @@ struct PendingBarrierProposal {
     uint64_t waveCenter=0;
   };
   std::optional<CenterCollapse> centerCollapse;
+  struct GateRuin {
+    uint64_t gate,mechanism;
+    CenterCollapse retreat;
+  };
+  std::optional<GateRuin> gateRuin;
   struct SolidWallCollapse {
     std::vector<uint64_t> entities;
     double end,rate;
@@ -2135,6 +2140,7 @@ int spatialIntentStageWorld(const SpatialWorldProposalInput& input,const Spatial
 void clearWorldMutationProposal(PendingBarrierProposal& p){
   p.workdayShield.reset();
   p.solidWallCollapse.reset();
+  p.gateRuin.reset();
   p.pending=false;p.kind=0;p.centerCollapse.reset();p.animalStrike.reset();p.animalRoute.reset();p.farmArrivalRoute.reset();p.resume.reset();p.start.reset();p.home.reset();p.action.reset();p.consequence.reset();p.settlement.reset();p.homeArrival.reset();p.initialIdleBody.reset();p.idleCycle.reset();p.idleStroll.reset();p.workerRouteStop.reset();p.barrierAddition.reset();p.worldInput=SpatialWorldProposalInput{};p.routeEffects.clear();p.gateEffects.clear();
 }
 int takeWorldMutationBoundary(double session,double ticket,double sequence,double time,double clockSequence,int kind){
@@ -2276,7 +2282,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE const double* nav_task_route_stop_proposal_trans
 }
 
 int spatialIntentTakeWorld(double session,double ticket,double sequence,double time,double clockSequence,SpatialWorldProposalInput& out,bool allowGate){
-  if(state().barrierProposal.centerCollapse||state().barrierProposal.solidWallCollapse||state().barrierProposal.workdayShield)return -1;
+  if(state().barrierProposal.centerCollapse||state().barrierProposal.gateRuin||state().barrierProposal.solidWallCollapse||state().barrierProposal.workdayShield)return -1;
   const auto& input=state().barrierProposal.worldInput;
   if(input.kind==25&&input.mode==spatialCarryFlightStopMode)return -1;
   const auto& draft=state().barrierProposal.barrierAddition;
@@ -2489,7 +2495,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE int nav_gate_removal_retained_homes(double sessi
 extern "C" EMSCRIPTEN_KEEPALIVE const double* nav_gate_removal_retained_homes_ptr(){return state().gateResult.data();}
 int spatialIntentRevalidateGateRemoval(double session,double ticket){
  auto& s=state();auto& p=s.barrierProposal;
- if(!integer(session)||!integer(ticket)||!p.pending||p.kind!=2||!p.barrierAddition||!p.barrierAddition->removal||session!=double(p.session)||ticket!=double(p.ticket))return -1;
+ if(!integer(session)||!integer(ticket)||!p.pending||p.gateRuin||p.kind!=2||!p.barrierAddition||!p.barrierAddition->removal||session!=double(p.session)||ticket!=double(p.ticket))return -1;
  if(p.session!=s.session||p.facts!=s.sequence||p.intents!=s.intentSequence||p.gates!=s.gateRevision||p.world!=executionWorldStamp()){clearWorldMutationProposal(p);return -2;}
  const auto origin=*p.barrierAddition;clearWorldMutationProposal(p);std::array<int,3> ids{};
  const int result=spatialIntentStageGateRemoval(double(origin.gateId),ids);if(result!=1)return result;
@@ -2500,7 +2506,7 @@ int spatialIntentRevalidateGateRemoval(double session,double ticket){
 }
 int spatialIntentCommitGateRemoval(double session,double ticket,double sequence,double time,double clockSequence,double preparedTicket,SpatialWorldProposalInput& input,std::array<double,5>& receipt,int(*apply)(const SpatialWorldProposalInput&)){
  auto& s=state();auto& p=s.barrierProposal;
- if(!p.pending||p.kind!=2||!p.barrierAddition||!p.barrierAddition->removal||!apply)return -1;
+ if(!p.pending||p.gateRuin||p.kind!=2||!p.barrierAddition||!p.barrierAddition->removal||!apply)return -1;
  const auto& d=*p.barrierAddition;const auto found=s.gates.find(d.gateId);std::set<uint64_t> actors;PendingBarrierProposal::GateRemovalRoutes retained;
  if(found==s.gates.end()||gateRemovalActors(s,d.gateId,actors,retained)!=1||!actors.empty()||retained!=d.retainedRoutes||found->second.mechanism!=d.gate.at(d.gateId).mechanism||found->second.navigationBarriers!=d.gate.at(d.gateId).navigationBarriers)return -2;
  const auto id=d.gateId;
@@ -2738,6 +2744,78 @@ static bool ruinMotionRevisionsMatch(const IntentState& s,const PendingBarrierPr
   // Execution revises the cohort once, each moved body once, and only the pins crossed by those poses.
   return s.entityRevision==p.entities+(moved!=0)&&spatialBodiesMutationRevision()==p.bodies+moved&&
     s.residencyPinRevision==p.reservations+pinChanges;
+}
+static bool gateFlightHomeRetired(const IntentState&,const NativeAnimalRouteRequest&);
+static bool gateRuinSourceCurrent(IntentState& s,const PendingBarrierProposal::GateRuin& cut){
+ const auto& c=cut.retreat;
+ const auto gate=s.gates.find(cut.gate);
+ const auto target=s.targets.find(cut.gate);
+ if(s.gates.size()!=1||gate==s.gates.end()||gate->second.mechanism!=cut.mechanism||
+    target==s.targets.end()||!target->second.active||target->second.kind!=3||
+    !target->second.damageKnown||target->second.status!=1||
+    !gate->second.crossings.empty()||gateMotionEnd(gate->second)>s.clockThrough||
+    gateOpening(gate->second,s.clockThrough)!=gate->second.target||
+    !centerRuinSourceCurrent(s,c))return false;
+ const auto& source=*c.binding->source;
+ const auto& intent=s.activeIntents.at(c.actor);
+ const auto& route=s.routeSlots[c.slot];
+ if(!intent.retreat||source.attackGate!=cut.gate||source.attackGateMechanism!=cut.mechanism||
+    route.attackGate!=cut.gate||route.attackGateMechanism!=cut.mechanism||
+    !gateFlightHomeRetired(s,source)||intent.routeCursor>route.points.size()/2)return false;
+ // The qualified Desert cut has only this mechanism. Check normal terrain
+ // and collision proxies, including all three of the gate, while omitting
+ // only the registered mechanism envelope that the commit removes.
+ const int profile=lazy_selected_context();
+ if(profile!=intent.profile)spatial_select_nav_profile_index(intent.profile);
+ double x=route.executionPose[0],z=route.executionPose[1];
+ bool clear=spatialGateCandidateSegmentClear(x,z,x,z,route.radius)==1;
+ for(size_t i=size_t(intent.routeCursor)*2;clear&&i<route.points.size();i+=2){
+   const double nx=route.points[i],nz=route.points[i+1];
+   clear=spatialGateCandidateSegmentClear(x,z,nx,nz,route.radius)==1;
+   x=nx;z=nz;
+ }
+ if(profile!=intent.profile)spatial_select_nav_profile_index(profile);
+ return clear;
+}
+int stageGateRuin(double entity,double mechanism,double actor,double body,double slot,double gen,
+                  double assignment,double routeTicket,double end,std::array<int,3>& ids){
+ auto& s=state();
+ if(!integer(entity)||!integer(mechanism)||!integer(actor)||!integer(body)||!integer(slot,true)||
+    slot>=s.routeSlots.size()||!integer(gen)||!integer(assignment)||!integer(routeTicket)||
+    !std::isfinite(end)||end<=s.effectiveTime||end-s.effectiveTime>.020000001)return -1;
+ const auto& binding=s.routeSlots[size_t(slot)].animalRouteBinding;
+ PendingBarrierProposal::GateRuin cut{uint64_t(entity),uint64_t(mechanism),{
+   uint64_t(actor),uint64_t(body),uint64_t(slot),uint64_t(gen),uint64_t(assignment),uint64_t(routeTicket),
+   end,binding,nullptr,nullptr}};
+ if(!gateRuinSourceCurrent(s,cut))return -2;
+ const int result=spatialIntentStageGateRemoval(entity,ids);
+ if(result==1)s.barrierProposal.gateRuin=std::move(cut);
+ return result;
+}
+int consumeGateRuin(double session,double ticket,double gate,double mechanism,double end,std::array<int,3>& ids,
+                    int(*apply)(const SpatialWorldProposalInput&)){
+ auto& s=state();auto& p=s.barrierProposal;
+ if(!p.pending||!p.gateRuin||p.kind!=2||session!=p.session||ticket!=p.ticket||!apply)return -1;
+ const auto& cut=*p.gateRuin;
+ const auto& c=cut.retreat;
+ if(gate!=cut.gate||mechanism!=cut.mechanism||c.end!=end||end!=s.effectiveTime||s.clockThrough!=p.at||
+    s.session!=p.session||s.clockSequence!=p.clock||s.clockIntentSequence!=p.intents||
+    s.intentSequence!=p.intents||s.sequence!=p.facts||s.gateRevision!=p.gates||
+    executionWorldStamp()!=p.world||!gateRuinSourceCurrent(s,cut))return -2;
+ uint64_t moved=0,pinChanges=0;
+ if(!verifyRuinRouteAdvance(s,s.routeSlots[c.slot],p.at,end,moved,pinChanges)||
+    !ruinMotionRevisionsMatch(s,p,moved,pinChanges))return -2;
+ const auto owner=s.gates.find(cut.gate);
+ if(owner->second.navigationBarriers!=p.barrierAddition->gate.at(cut.gate).navigationBarriers)return -2;
+ auto node=s.gates.extract(owner);
+ if(apply(p.worldInput)!=1){s.gates.insert(std::move(node));return -6;}
+ ids=node.mapped().navigationBarriers;
+ auto& route=s.routeSlots[c.slot];
+ route.attackGate=route.attackGateMechanism=0;
+ clearWorldMutationProposal(p);
+ const auto before=executionWorldStamp();s.gateRevision++;cancelGateMotionProposal(s);updateGateStaticDomain(s);acknowledgeGateSupport(s,before);
+ route.staticProofStamp=executionWorldStamp();
+ return 1;
 }
 int takeCenterRuin(double session,double ticket,double end,SpatialWorldProposalInput& out){
   auto& s=state();auto& p=s.barrierProposal;

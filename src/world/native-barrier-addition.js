@@ -1,4 +1,5 @@
 import {copyNativeWorldBoundary,sameNativeWorldBoundary} from './native-world-boundary.js';
+import {copyNativeAnimalCropAttestation} from './native-animal-crop-resource.js';
 import {copyNativeShieldWorld} from './native-shield-world.js';
 
 // Transport identities for additions prepared by the existing world owner.
@@ -106,6 +107,21 @@ function copyWallCollapse(value,boundary){
  return Object.freeze({at,end,clockSequence,previous,...(rate===1?{}:{rate})});
 }
 export function copyNativeBarrierAdditionReference(value){
+ if(value?.version===11){
+  if(!only(value,['kind','version','worldBoundary','sourceControlSequence','removal','collapse','retreat'])||
+     value.kind!=='native-barrier-addition-reference'||!Number.isSafeInteger(value.sourceControlSequence)||value.sourceControlSequence<0)
+    throw TypeError('Invalid native gate ruin reference');
+  const worldBoundary=copyNativeWorldBoundary(value.worldBoundary);
+  if(!worldBoundary)throw TypeError('Missing native gate ruin boundary');
+  const removal=copyPreparedRemoval(value.removal),collapse=copyWallCollapse(value.collapse,worldBoundary);
+  const retreat=copyNativeAnimalCropAttestation(value.retreat,26);
+  if(Object.keys(removal).length!==3||!collapse.previous||collapse.rate||
+     !sameNativeWorldBoundary(retreat.reference.worldBoundary,collapse.previous)||
+     retreat.reference.purpose!=='retreat'||retreat.reference.endTime<=collapse.end||
+     retreat.assignmentSequence>value.sourceControlSequence)
+    throw TypeError('Native gate ruin lost its acquired retreat');
+  return Object.freeze({kind:value.kind,version:11,worldBoundary,sourceControlSequence:value.sourceControlSequence,removal,collapse,retreat});
+ }
  if(value?.version===9||value?.version===10){
   const withShield=value.version===10;
   if(!only(value,['kind','version','worldBoundary','sourceControlSequence','removals','collapse',...(withShield?['shieldExpiry']:[])])||

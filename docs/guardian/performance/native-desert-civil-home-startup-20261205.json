@@ -643,7 +643,8 @@
       "console": "Expected explicit device destruction and two 404 responses. No page errors."
     },
     "open": [
-      "Destruction of the gate by damage during an acquired strike and subsequent topology transition"
+      "Replacement Draw during or after the moving gate ruin",
+      "Gate destruction with attack quota remaining"
     ],
     "verification": {
       "focalTestsPassed": 39,
@@ -830,6 +831,105 @@
         "cancelClearedReservation": true
       },
       "scope": "Private standalone build and Game hooks. The existing route suffix passes the ordinary animal sweep while the gate is still installed. The consumed mutation retires the obsolete clearance dependency while retaining the historical route binding. The prepared Surface packet, GO, recovery and further strikes are unqualified."
+    }
+  },
+  "gateRuinLastStrike": {
+    "scenario": "Desert Zarzas, one sheltered worker, final hit. The existing public save is adjusted to 20 HP to exercise the destructive strike.",
+    "physical": {
+      "adapter": "nvidia",
+      "saveElapsed": 352.685904682812,
+      "hit": {
+        "attackId": "attack-17",
+        "time": 356.7859046828083,
+        "hp": 0
+      },
+      "preparedAt": 358.175904682807,
+      "firstRuinSubmit": 110,
+      "time": 358.185904682807,
+      "ruinTicket": 5,
+      "retreatTicket": 4,
+      "retreatBody": 1,
+      "retreatAge": 0.009999999776482582,
+      "removedProxyIds": [
+        1,
+        2,
+        3
+      ],
+      "retiredMotor": true,
+      "absenceFrame": 158,
+      "drains": 2,
+      "pageErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "proof": {
+        "local": ".cache/desert-engaged-gate/gate-ruin-nvidia.json",
+        "sha256": "c6fb41e25d4b9fe81b70a44bae5f23b2771c7613d0ce343bd87841ce16bc9cef"
+      }
+    },
+    "deterministic": {
+      "command": "node --no-warnings tools/guardian/replay_canyon_selector_flight.mjs --desert-gate-collapse --desert-gate-loss",
+      "heldRetreatPublishedAt": 358.16090468280703,
+      "heldRetreatFirstRuinSubmit": 3,
+      "heldRetreatFirstRuinTime": 358.180904682807,
+      "heldProof": {
+        "local": ".cache/desert-engaged-gate/ordinary-held-retreat-final.log",
+        "sha256": "dba011379d730d824227bcc3819803061cccd207f37f5d77a882bb2b4c961b20"
+      },
+      "missingRetreatRejectedBeforeCommit": true,
+      "missingRetreatProof": {
+        "local": ".cache/desert-engaged-gate/ordinary-omitted-retreat.log",
+        "sha256": "22335f05bd27067a219f5304f4f5ea9365ed1501f3eb86ff18b17bdcaa788df4"
+      },
+      "installedReplay": {
+        "local": ".cache/desert-engaged-gate/installed-replay-final2.log",
+        "sha256": "20d6e60490310f38a66221dbf808bb7231346c67710f6a4d9ee2dea09e8a865f"
+      },
+      "installedHeldRetreat": {
+        "elapsed": 352.63590468281205,
+        "clipAge": 0.4499999999995907,
+        "attack": "attack-17",
+        "damage": [
+          [
+            "structure-5",
+            0
+          ]
+        ],
+        "absence": 4,
+        "drained": true,
+        "ruinFrame": {
+          "sequence": 3,
+          "elapsed": 358.13590468280705,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "5815dd7b-e249-4668-a7a1-68251a0ce79b/1",
+            "nativeSession": 1,
+            "ticket": 5,
+            "effectiveTime": 358.13590468280705
+          }
+        },
+        "retreatPrelude": {
+          "version": 1,
+          "kind": 26,
+          "actorId": 9,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "5815dd7b-e249-4668-a7a1-68251a0ce79b/1",
+            "nativeSession": 1,
+            "ticket": 4,
+            "effectiveTime": 358.12590468280706
+          },
+          "remainingSeconds": 0.01
+        }
+      }
+    },
+    "verification": {
+      "focusedPass": 132,
+      "focusedFail": 0,
+      "webGpuWorkerProductionBuild": "passed",
+      "standaloneSha256": "733a8778f4062c872e9d3ab51db9e585c7fcf066bd3301b78d4c161cc05fb349",
+      "threadedSha256": "061e359363b167d5d857ec07a393da3e1f06e808011ccad9867c1d15c192b432"
     }
   }
 }

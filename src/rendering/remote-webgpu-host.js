@@ -1483,6 +1483,20 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
     for(const entry of pendingRetirement)tryRetire(entry);
     return true;
   }
+  function assertGateRuinRetreat(packet,bindings,ref){
+    const retreat=ref?.retreat;
+    if(!retreat)return;
+    const old=active?.admittedClockBindings.filter(b=>b.nativeAnimalCrop)??[];
+    const next=bindings.filter(b=>b.nativeAnimalCrop);
+    const matches=b=>b.semantic==='relative'&&b.motionRecord?.matchesCenterRuinOwner(retreat);
+    if(!active||!sameNativeWorldBoundary(frameBoundary(active),ref.collapse.previous)||!old.length||old.length!==next.length||
+       old.some(b=>{
+         const replacement=next.find(item=>item.id===b.id&&item.byteOffset===b.byteOffset);
+         const source=active.resourceSnapshot.get(b.id),resource=packet.resourceSnapshot.get(b.id);
+         return !matches(b)||!replacement||replacement.nativeClockKey!==b.nativeClockKey||
+           replacement.resourceEnd!==b.resourceEnd||resource!==source&&(!source?.uniformSource||resource?.uniformSource!==source.uniformSource);
+       }))throw Error('Native gate ruin lacks its exact acquired Retreat clocks');
+  }
   function assertRetainedGateRemoval(removal,bindings,options){
     const gateId=Number(removal.entityId.slice('structure-'.length));
     if(bindings.some(binding=>gateClockId(binding)===gateId))throw Error('Native gate removal still includes its motor clock');
@@ -1754,7 +1768,10 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
     assertTerminalGateClocks(packet.metadata.nativeHomeArrivalTemplate??packet.metadata.nativeTaskSettlementTemplate,preparedBindings);
     const removedGate=packet.metadata.nativeBarrierAdditionTemplate?.removal;
     if(preparedBindings.some(gateClockRemoved))throw Object.assign(Error('Native gate motor was retired'),{code:'native-route-admission-obsolete'});
-    if(removedGate&&preparing)assertRetainedGateRemoval(removedGate,preparedBindings);
+    if(removedGate&&preparing){
+      assertRetainedGateRemoval(removedGate,preparedBindings);
+      assertGateRuinRetreat(packet,preparedBindings,packet.metadata.nativeBarrierAdditionTemplate);
+    }
     if(preparing&&packet.metadata.nativeHomeArrivalTemplate){if(!packet.preparedHomeArrivalLease?.isPrepared())throw Error('Native Home absence lost its current source');const actor=packet.metadata.nativeHomeArrivalTemplate.actorId;if(preparedBindings.some(binding=>binding.nativeHome?.actorId===actor||binding.nativeRoute?.actorId===actor))throw Error('Native Home absence still includes its actor clock');}
     // One synchronous admission pass can share a lease for equal Host-owned
     // binding identities. This map never survives a yield or control event.
@@ -2790,6 +2807,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                   message.nativeAnimalCropRoutes?.length||message.nativeAnimalCropStrikes?.length||
                   !sameNativeWorldBoundary(cut.previous,nativeWorldBoundary)))
                  throw Error('Native wall ruin GO changed its reserved clock or world');
+               assertGateRuinRetreat(pending,pending.preparedClockBindings,binding.reference);
                if(binding.reference.removal)assertRetainedGateRemoval(binding.reference.removal,pending.preparedClockBindings,{committing:true});
                pending.admittedWorldBoundary=boundary;pending.admittedBarrierAdditionBinding=binding;
                for(const clock of clockBindings.values())if(clock.nativeBarrierAddition&&sameNativeBarrierAdditionReference(clock.nativeBarrierAddition,binding.preparedReference)){

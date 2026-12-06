@@ -1461,7 +1461,7 @@ function shelteredGateTarget(state,animal){
  const center=state.structures.find(s=>s.id===worker.centerId);
  const subject=center&&nativeCropRouteSubject(state,animal,null,{purpose:'gate',center:Number(center.id.slice(10))});
  return subject&&(subject.target.gateOpen===0||subject.target.gateOpen===1)&&
-   centerSurvivesStrikes(subject.target,animal,animal.hitsRemaining)?{...subject,worker}:null;
+   (animal.hitsRemaining===1||centerSurvivesStrikes(subject.target,animal,animal.hitsRemaining-1))?{...subject,worker}:null;
 }
 export function shelteredGateApproachSubject(state,animal){
  if(!['entering','walking'].includes(animal?.status))return null;

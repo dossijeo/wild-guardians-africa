@@ -2220,7 +2220,8 @@ export function advanceReal(s,seconds,nav,options={}) {
     });
     if(options.prepareSolidWallRuin&&(speed===1||sheltered)){
       const ending=s.structures.filter(item=>item.status==='collapsing'&&item.collapseRemaining-step<=1e-9);
-      const walls=ending.filter(item=>item.kind==='wall'&&!item.gate);
+      const walls=options.prepareGateRuin&&speed===1&&ending.length===1&&ending[0].kind==='wall'&&ending[0].gate?
+        ending:ending.filter(item=>item.kind==='wall'&&!item.gate);
       const calendar=speed!==1&&walls.length?clockBoundaries(s).filter(edge=>edge>s.time&&edge<=s.time+step+1e-9):null;
       if(walls.length&&(speed===1||walls.length===ending.length&&(!calendar?.length||shelteredDawnAt(sheltered,calendar)))&&
          !s.spells.some(spell=>(!sheltered||spell.kind==='shield')&&spell.remaining>1e-9&&spell.remaining<=step)){
@@ -2228,6 +2229,8 @@ export function advanceReal(s,seconds,nav,options={}) {
           consume=>tick(s,step,nav,{clockRate:speed,solidWallRuin:{walls:new Set(walls),consume}}),null,speed);
         if(pending)return pending.then(result=>{
           if(result?.pendingRuinRecovery)return pendingRuin(result);
+          if(result?.kind===26)return {centerMotionPublication:result,remainingSeconds:remainingBeforeSubstep,
+            ...(continuedSubstep&&budget<remainingBeforeSubstep-1e-9?{substepTailSeconds:budget}:{})};
           if(onClockSegment&&s.elapsed>start)onClockSegment({start,end:s.elapsed,realDuration:(s.elapsed-start)/speed,rate:speed});
           if(onTick)onTick();
           return {centerMotionPublication:result,remainingSeconds:left>1e-9?left:0,
