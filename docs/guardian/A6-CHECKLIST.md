@@ -4947,6 +4947,15 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   de perder Draw porque el Host rechazó el reloj nativo de un animal.
   El mismo rechazo ya aparece en una captura anterior al cambio de
   prioridad. Queda por identificar qué comprobación lo dispara.
+
+  La pasada con prioridad llegó a `RaidEnded` a 4243,148 s, con
+  16 retiradas, 61 golpes y un único impacto de `attack-9617`
+  sobre `plant-5281` después del relevo. El cuadro 723 confirmó
+  la ausencia de relojes de animales y los dos Draw drenaron.
+  En esa pasada no se reprodujo el rechazo de reloj. Los 293
+  controles de admisión, cola y Host pasan. El fin de incursión
+  queda 23,00 s lógicos después de la pasada de la cola original.
+  La medida de cola corresponde al arranque del sustituto.
   [Selector de colas de Chromium](https://github.com/chromium/chromium/blob/main/base/task/sequence_manager/task_queue_selector.cc#L155-L196).
   [Recibo](performance/native-mixed-crop-wave-terrain-20261130.json).
   [Contraste WASM y NVIDIA](performance/native-mixed-crop-wave-terrain-20261130.json).

@@ -787,6 +787,32 @@
           "log": ".cache/native-multi-animal/crop-control-cohort/farm-wave-recovery-priority-clock-cut-nvidia-first-frame.log",
           "logSha256": "85974427a093bfc5508962d6dd93febfeb733bcc4ab1dd3f4105d437b1bae2dd"
         },
+        "priorityNvidiaRaidCompletion": {
+          "scope": "Continuation of the same NVIDIA first-frame run to RaidEnded and return to menu.",
+          "spawns": 16,
+          "retreats": 16,
+          "logicalHits": 61,
+          "logicalMisses": 0,
+          "recoveredStrike": { "attack": "attack-9617", "target": "plant-5281", "hits": 1 },
+          "raidEndedAt": 4243.148000002373,
+          "absenceFrame": 723,
+          "absenceFrameBindings": 0,
+          "drawDrains": 2,
+          "unexpectedGpuErrors": 0,
+          "pageErrors": 0,
+          "authorityFault": null,
+          "cropClockRefusals": 0,
+          "receipt": ".cache/native-multi-animal/crop-control-cohort/farm-wave-recovery-priority-clock-cut-nvidia.json",
+          "receiptSha256": "47b92973b710cae0800dc871f824594f552c89533e222af46228cb7e787accc3",
+          "logSha256": "a65961e61d6925768faf88bda64808d7375dacff8c48dad274dad05756f8d8d0"
+        },
+        "drawRegression": {
+          "files": ["tests/webgpu-native-world-admission.test.js", "tests/webgpu-pipeline-admission.test.js", "tests/remote-webgpu.test.js"],
+          "passed": 293,
+          "failed": 0,
+          "skipped": 0,
+          "tapSha256": "d8b51a9c9c06813b2dd7cf3ea295ce991da394c7c8f3aa4569b9c19d473555b8"
+        },
         "preLossCropClockRefusal": {
           "build": "558859333",
           "at": 3820.557999998159,
