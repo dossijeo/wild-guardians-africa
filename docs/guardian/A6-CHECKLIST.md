@@ -3054,8 +3054,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     regresiva, la hoja inmóvil y los tres proxies. Al recargar se
     vuelve a acreditar el corredor antes del primer dibujo. El
     recorrido de Desierto completa una única retirada y un único
-    golpe al centro. Quedan los cortes fuera de este caso de una
-    puerta y un trabajador en casa.
+    golpe al centro. Para el golpe que agota la cuota, la caída ya
+    conserva un segundo portón inmóvil y sus tres proxies. El control
+    determinista cubre la segunda hoja abierta y cerrada. En NVIDIA,
+    tras perder Draw, la segunda hoja cerrada conserva su malla y
+    transformación, y la retirada conserva el cuerpo y su reloj.
+    Queda el sucesor con cuota restante en presencia de otras puertas,
+    los motores todavía en marcha y las cohortes con más trabajadores.
     [Guardado en Strike27 y recorrido continuo](performance/native-desert-civil-home-startup-20261205.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende

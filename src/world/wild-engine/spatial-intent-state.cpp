@@ -2752,7 +2752,7 @@ static bool gateRuinSourceCurrent(IntentState& s,const PendingBarrierProposal::G
  const auto& c=cut.retreat;
  const auto gate=s.gates.find(cut.gate);
  const auto target=s.targets.find(cut.gate);
- if(s.gates.size()!=1||gate==s.gates.end()||gate->second.mechanism!=cut.mechanism||
+ if(gate==s.gates.end()||gate->second.mechanism!=cut.mechanism||
     target==s.targets.end()||!target->second.active||target->second.kind!=3||
     !target->second.damageKnown||target->second.status!=1||
     !gate->second.crossings.empty()||gateMotionEnd(gate->second)>s.clockThrough||
@@ -2762,20 +2762,28 @@ static bool gateRuinSourceCurrent(IntentState& s,const PendingBarrierProposal::G
  const auto& intent=s.activeIntents.at(c.actor);
  const auto& route=s.routeSlots[c.slot];
  const auto* dependency=intent.retreat?&source:source.collapsingGateSource.get();
- if(!dependency||(!intent.retreat&&!source.attackCenter)||dependency->attackGate!=cut.gate||
+ if(!dependency||(!intent.retreat&&(!source.attackCenter||s.gates.size()!=1))||dependency->attackGate!=cut.gate||
     dependency->attackGateMechanism!=cut.mechanism||dependency->actor!=c.actor||dependency->body!=c.body||
     route.attackGate!=cut.gate||route.attackGateMechanism!=cut.mechanism||
     !gateFlightHomeRetired(s,*dependency)||intent.routeCursor>route.points.size()/2)return false;
- // The qualified Desert cut has only this mechanism. Check normal terrain
- // and collision proxies, including all three of the gate, while omitting
- // only the registered mechanism envelope that the commit removes.
+ for(const auto& [id,peer]:s.gates)if(id!=cut.gate&&(!peer.crossings.empty()||
+    gateMotionPending(peer,s.clockThrough)||gateMotionEnd(peer)>s.clockThrough||
+    gateOpening(peer,s.clockThrough)!=peer.target))return false;
+ // Ignore the envelope of the removed leaf. Every remaining mechanism
+ // still bounds the retained corridor, along with terrain and the proxies.
+ const auto clearSegment=[&](double x,double z,double nx,double nz){
+   return spatialGateCandidateSegmentClear(x,z,nx,nz,route.radius)==1&&
+     std::none_of(s.gates.begin(),s.gates.end(),[&](const auto& entry){
+       return entry.first!=cut.gate&&spatialStaticMutationBlocks(entry.second.unsupported,x,z,nx,nz,route.radius,0,true);
+     });
+ };
  const int profile=lazy_selected_context();
  if(profile!=intent.profile)spatial_select_nav_profile_index(intent.profile);
  double x=route.executionPose[0],z=route.executionPose[1];
- bool clear=spatialGateCandidateSegmentClear(x,z,x,z,route.radius)==1;
+ bool clear=clearSegment(x,z,x,z);
  for(size_t i=size_t(intent.routeCursor)*2;clear&&i<route.points.size();i+=2){
    const double nx=route.points[i],nz=route.points[i+1];
-   clear=spatialGateCandidateSegmentClear(x,z,nx,nz,route.radius)==1;
+   clear=clearSegment(x,z,nx,nz);
    x=nx;z=nz;
  }
  if(profile!=intent.profile)spatial_select_nav_profile_index(profile);

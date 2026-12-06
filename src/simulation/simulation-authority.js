@@ -1129,6 +1129,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    return validGateOpening(gate.gateOpen)&&pose?.sampledAt===game.elapsed&&
     pose.opening===gate.gateOpen&&pose.target===gate.gateOpen&&pose.endsAt<=game.elapsed;
   }
+  function settledGateCohort(owner){
+   return nativeGateOwners.includes(owner)&&nativeGateOwners.every(gate=>
+    (gate===owner||gate.status==='intact')&&settledGateCheckpointPose(gate));
+  }
   function hasNightClosingGate(){
    return nativeWorkerLifecycle&&nativeDesertShelteredCenterRaid(game,game.raid?.animals[0])&&
      nativeGateOwners.some(gate=>{
@@ -1420,8 +1424,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   function gateApproachCheckpoint(){
    if(!nativeWorkerLifecycle||!nativeBodies||!session.core.wasm.nav_animal_pending_gate_points||!civilShieldPhysicsAvailable())return null;
    const animal=game.raid?.animals[0],site=shelteredGateApproachSubject(game,animal);
-   if(!site||nativeGateOwners.length!==1||nativeGateOwners[0]!==site.target||
-      !settledGateCheckpointPose(site.target)||!planner.nativeWorkerHomeInactive(site.worker.id))return null;
+   if(!site||!settledGateCohort(site.target)||!planner.nativeWorkerHomeInactive(site.worker.id))return null;
    const motion=planner.nativeAnimalCropState(animal.id);
    if((motion?.mode!==1&&motion?.mode!==2)||motion.purpose!=='gate'||motion.executedThrough!==game.elapsed||
       motion.body!==nativeBodies.id(animal.id)||motion.target!==Number(site.target.id.slice(10))||
@@ -1432,8 +1435,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   function gateRetreatCheckpoint({allowCollapsing=false}={}){
    if(!nativeWorkerLifecycle||!nativeBodies||!session.core.wasm.nav_animal_restore_gate_retreat||!civilShieldPhysicsAvailable())return null;
    const animal=game.raid?.animals[0],site=shelteredGateRetreatSubject(game,animal,{allowCollapsing});
-   if(!site||nativeGateOwners.length!==1||nativeGateOwners[0]!==site.target||
-      !settledGateCheckpointPose(site.target)||!planner.nativeWorkerHomeInactive(site.worker.id))return null;
+   if(!site||!settledGateCohort(site.target)||!planner.nativeWorkerHomeInactive(site.worker.id))return null;
    const motion=planner.nativeAnimalCropState(animal.id);
    if((motion?.mode!==1&&motion?.mode!==2)||!motion.gateScoped||motion.arrived||
       motion.executedThrough!==game.elapsed||motion.body!==nativeBodies.id(animal.id)||
@@ -1447,8 +1449,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   function gateStrikeCheckpoint(){
    if(!nativeWorkerLifecycle||!civilShieldPhysicsAvailable())return null;
    const animal=game.raid?.animals[0],site=shelteredGateStrikeSubject(game,animal);
-   if(!site||nativeGateOwners.length!==1||nativeGateOwners[0]!==site.target||
-      !settledGateCheckpointPose(site.target)||!planner.nativeWorkerHomeInactive(site.worker.id))return null;
+   if(!site||!settledGateCohort(site.target)||!planner.nativeWorkerHomeInactive(site.worker.id))return null;
    const motion=planner.nativeAnimalCropState(animal.id),strike=motion?.strike;
    if(motion?.mode!==3||motion.purpose!=='gate'||motion.executedThrough!==game.elapsed||
       motion.body!==nativeBodies.id(animal.id)||motion.target!==Number(site.target.id.slice(10))||
@@ -1925,7 +1926,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const gateCurrent=()=>{
       if(!gate||game.biome!=='desierto'||game.raid?.daytime!==false||game.raid.animals.length!==1||
          game.raid.animals[0]!==animal||game.workers.length!==1||
-         nativeGateOwners.length!==1||nativeGateOwners[0]!==gate||rate!==1||expiringShield)return false;
+         !settledGateCohort(gate)||rate!==1||expiringShield)return false;
       const motion=planner.nativeAnimalCropState(animal.id),successor=motion?.purpose==='center'&&nativeGateCollapseSuccessor(game,animal);
       if(!(animal?.status==='retreating'&&motion?.gateScoped||successor?.gate===gate&&animal.targetId===successor.center.id)||
          motion.executedThrough!==at)return false;
@@ -2032,7 +2033,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         const dawnSource=owner.uncommitted.shelteredWall&&{day:game.day,completedNights:game.completedNights,eventStart:events.length};
         owner.uncommitted=null;advanceSubstep(wall=>{
           draft.consume(wall);
-          if(gate){nativeGateOwners.splice(0,1);gate.gateOpen=0;}
+          if(gate){nativeGateOwners.splice(nativeGateOwners.indexOf(gate),1);gate.gateOpen=0;}
         });
         const result=draft.finish();
         const dawn=dawnSource&&shelteredDawnEvidence(dawnSource,result.worldBoundary.effectiveTime);

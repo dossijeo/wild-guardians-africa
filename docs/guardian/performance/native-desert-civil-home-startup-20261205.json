@@ -1245,6 +1245,35 @@
         "menuDrain": true,
         "console404s": 2
       }
+    },
+    "nativeLastGateStrikeWithStationaryPeer": {
+      "fixture": "tests/fixtures/desierto709-two-gates-last-strike.json.gz",
+      "fixtureAdjustment": "The captured last Strike27 targets a 20-HP Zarzas gate. A second gate at (75, 12) was added ahead of it in the structure list and its real proxies were allocated by the spatial wall mirror.",
+      "command": "node tools/guardian/qualify_desert_two_gate_ruin.mjs <0|1>",
+      "removed": {"entityId": "structure-5", "mechanismId": 2, "nativeIds": [1, 2, 3]},
+      "retained": {"entityId": "structure-10", "hp": 60, "nativeIds": [4, 5, 6]},
+      "deterministic": {
+        "peerOpenings": [0, 1],
+        "baseline": "The last strike and Retreat acquired. The following wall mirror update refused the unconditioned topology transaction.",
+        "firstRuinFrame": 3,
+        "worldTicket": 5,
+        "targetedRegression": {"passed": 38, "failed": 0},
+        "singleGateCollapsingDiskReplayPassed": true
+      },
+      "nvidia": {
+        "peerOpening": 0,
+        "firstRuinFrame": 94,
+        "ruinAt": 358.185904682807,
+        "bodyId": 1,
+        "firstReplacementFrame": 1,
+        "replacementAt": 360.0359046828053,
+        "absenceFrame": 39,
+        "peerResidentMeshPartsWithUnchangedMatrix": 1,
+        "menuDrain": true,
+        "console404s": 3,
+        "local": ".cache/desert-engaged-gate/next-target/two-gate-ruin-nvidia.json",
+        "sha256": "390911d4b99ff8d94c32b940c9748afb8d0594cb030252214bf5cb9415d08967"
+      }
     }
   }
 }
