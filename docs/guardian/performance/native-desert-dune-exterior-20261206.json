@@ -554,7 +554,14 @@
           "adjacentControlsPassed": 2,
           "limits": "Qualifies the authority's retirement and interrupted advance receipt. Replacement admission and the replay of the retained substep are pending.",
           "recoveryDeclaration": "pendingGateApproach",
-          "recoveryDeclarationControl": "The authority copies and revalidates the shared declaration at quiescence. From the same production fixture the copier requires exactly one live Home18, the finished gate Strike27 and the exact still-pending center request. Negative controls substitute the body, target, center coordinates, prior attack, prior ticket, held time or hit time. A missing Home or an additional pending gate-ruin declaration is also rejected."
+          "recoveryDeclarationControl": "The authority copies and revalidates the shared declaration at quiescence. From the same production fixture the copier requires exactly one live Home18, the finished gate Strike27 and the exact still-pending center request. Negative controls substitute the body, target, center coordinates, prior attack, prior ticket, held time or hit time. A missing Home or an additional pending gate-ruin declaration is also rejected.",
+          "replacementDrawControl": {
+            "scope": "From the interrupted advance fixture, send the recovery baseline through a test-owned control port to the production Host on a deterministic device.",
+            "negative": "Without the finished body evidence, the first packet is rejected before a canvas submission.",
+            "positive": "Home18 and its peer gate are submitted at the held time. The direct fence returns their recovery receipt and the finished body's exact actor, body, pose, attack and hit time. The finished Strike27 is not an active route binding.",
+            "routeControl": "The pending center approach is eligible for preparation only after Home18 is installed. The old gate Strike27 cannot acquire a draw permit.",
+            "limits": "The test owns the baseline and finished body packet metadata. Authority delivery, Surface preparation of the real rig, replay of the retained substep and hardware validation remain pending."
+          }
         }
       },
       "physicalFromDawnBeforeGatePresentation": {

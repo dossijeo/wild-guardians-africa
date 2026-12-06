@@ -3525,7 +3525,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     Home18, el golpe terminado y la petición pendiente sobre el mismo
     cuerpo animal. El control rechaza cambiar cuerpo, destino, coordenadas,
     ataque, ticket u hora, y mezclar este corte con una ruina ya preparada.
-    Sigue pendiente instalar y validar ese Draw.
+    Con esa base de control entregada por el arnés, el Host determinista
+    rechaza el primer cuadro si omite la prueba de la hiena detenida.
+    El cuadro con Home18, el motor del portón y la pose del golpe
+    terminado obtiene el recibo del fence a la hora retenida. Tras
+    instalar Home18, el control admite preparar la marcha pendiente
+    y sigue rechazando el Strike27 anterior. Sigue pendiente conectar
+    el relevo de Hosted y la preparación gráfica ordinaria.
     [Reproducción](../../tools/guardian/replay_desert_gate_ruin_flight.mjs).
     [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una

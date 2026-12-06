@@ -29,7 +29,7 @@ import {copyNativeResumeReference,sameNativeResumeReference} from '../world/nati
 import {copyNativeSuspendedBodyReference,sameNativeSuspendedBodyReference} from '../world/native-suspended-body-reference.js';
 import {nativeIdleStrollStopCodec,nativeFarmArrivalStopCodec,nativeTaskRouteStopCodec,NATIVE_STOP_POSE_FIELDS} from '../world/native-worker-route-stop-codec.js';
 import {copyNativeWorldBoundary,sameNativeWorldBoundary} from '../world/native-world-boundary.js';
-import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,solidWallRuinHomeEndpoint,copyGatedRefugeOpenings,copyNativeIdleCycleRecoveryPhase,copyRecoveredEncounterPose,matchesNativeOrdinaryRefugeContinuation,matchesNativeRefugeRecovery,matchesNativeStationaryRefuge,matchesNativeRuinedWallRefuge,nativeAnimalApproachEndpoint,nativeCenterApproachEndpoint,nativeDamagedGateFlightApproach,nativeIdleCycleRecoveryPhaseMatches,nativeNightHomeEndpoint,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint,woundedHomeEndpoint} from '../world/native-worker-route-recovery.js';
+import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,solidWallRuinHomeEndpoint,copyGatedRefugeOpenings,copyNativeIdleCycleRecoveryPhase,copyPendingGateApproachRecovery,copyRecoveredEncounterPose,matchesNativeOrdinaryRefugeContinuation,matchesNativeRefugeRecovery,matchesNativeStationaryRefuge,matchesNativeRuinedWallRefuge,nativeAnimalApproachEndpoint,nativeCenterApproachEndpoint,nativeDamagedGateFlightApproach,nativeIdleCycleRecoveryPhaseMatches,nativeNightHomeEndpoint,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint,woundedHomeEndpoint} from '../world/native-worker-route-recovery.js';
 import {copyNativeTaskActionReference,nativeTaskActionActor,nativeRecoverableCompletedTaskActionKind} from '../world/native-task-action-presentation.js';
 import {copyNativeTaskActionRestoreReference,sameNativeTaskActionRestoreReference} from '../world/native-task-action-restore-reference.js';
 import {copyNativeTaskActionAttestation,nativeTaskActionAttestationCovers,sameNativeTaskActionAttestation as sameActionProof} from '../world/native-task-action-attestation.js';
@@ -1755,8 +1755,12 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       worker.state=0;
       worker.encounterRecovery={hit:pose.hit,body:pose.workerBody,at:pose.impactAt};
     },
-    prepareRecoveredWorkerRoute(kind,input,boundary,{cohortSize=1,movingCount=cohortSize,sharedCut=false,ruin=null,pendingRuin=null,retainedFixedGate=null,ordinaryWorkers=false,idleCyclePhase=null,strikeHome=null,approachHome=null,refuge=null,nightHomeAt=undefined}={}) {
+    prepareRecoveredWorkerRoute(kind,input,boundary,{cohortSize=1,movingCount=cohortSize,sharedCut=false,ruin=null,pendingRuin=null,retainedFixedGate=null,ordinaryWorkers=false,idleCyclePhase=null,strikeHome=null,approachHome=null,refuge=null,nightHomeAt=undefined,pendingGateApproach=null}={}) {
       const profile=nativeWorkerRouteRecoveryProfile(kind),proof=profile.copyAttestation(input),ref=proof.reference;
+      const gateApproach=pendingGateApproach===null?null:copyPendingGateApproachRecovery(pendingGateApproach,boundary,proof);
+      if(gateApproach&&(kind!==18||!sharedCut||cohortSize!==1||movingCount!==1||gateApproach.at!==clock?.committedThrough||
+         gateApproach.pending.requestSequence>sequence||actors.has(gateApproach.pending.actorId)))
+        throw Error('Pending gate approach differs from the direct control baseline');
       if(kind===15){
         const actor=actors.get(nativeTaskActionActor(ref.request)),record=actor?.actionRecord,at=clock?.committedThrough;
         const current=()=>!!clock&&clock.committedThrough===at&&clock.intentSequence===sequence&&
@@ -1952,7 +1956,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
          !record||active.get(ref.actorId)!==record||record.lastDrawTime!==null||actor.strollProof||actor.farmArrivalProof||actor.homeProof||
          kind===14&&!profile.sameAttestation(actor.startProof,proof)||
          kind===16&&!profile.sameAttestation(actor.consequenceProof,proof)||
-         kind===18&&Boolean(ref.sourceRequest?.raidSpawnSequence)!==(pendingFlight||cohortSize===2&&!ordinaryWorkers)||
+         kind===18&&Boolean(ref.sourceRequest?.raidSpawnSequence)!==(!!gateApproach||pendingFlight||cohortSize===2&&!ordinaryWorkers)||
          actor.latestSequence!==proof.assignmentSequence||!matches(record,{actorId:ref.actorId,assignmentSequence:proof.assignmentSequence,routeHandle:handle})||
          !(sharedCut?nativeRecoveryCovers(boundary,source):sameNativeWorldBoundary(boundary,source))||record.startTime!==source.effectiveTime||
          clock.nativeSession!==boundary.nativeSession||clock.intentSequence!==sequence||
@@ -1963,6 +1967,8 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       return ()=>{if(closed||actors.get(ref.actorId)!==actor||active.get(ref.actorId)!==record||
         actor.current!==record||actor.latestSequence!==proof.assignmentSequence||record.lastDrawTime!==null)
         throw Error('Recovered worker route was revoked before materialization');
+        if(gateApproach&&(clock.committedThrough!==gateApproach.at||actors.size!==1||active.size!==1))
+          throw Error('Pending gate approach changed before materialization');
         if(kind===26){
           actor.cropRequest=copyPendingAnimalCrop({...ref,authorityEpoch,nativeSession:boundary.nativeSession});
           actor.targetId=ref.targetId;
@@ -1983,7 +1989,16 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         if(kind===18&&ref.sourceRequest)record.sourceHomeRequest=ref.sourceRequest;
         if(endpoint)record.recoveredHomeEndpoint=true;
         if(profile.issuedField)record[profile.issuedField]=proof;
-        if(profile.admittedField)record[profile.admittedField]=true;};
+        if(profile.admittedField)record[profile.admittedField]=true;
+        if(gateApproach){
+          const {pending,finishedStrike}=gateApproach,request=ref.sourceRequest;
+          const animal=actorContext(pending.actorId);
+          animal.state=6;animal.latestSequence=pending.requestSequence;animal.targetId=pending.targetId;
+          animal.cropRequest=pending;animal.cropPredecessor=finishedStrike.proof.reference;
+          animal.raidFlightBirth=Object.freeze({workerActor:ref.actorId,workerBody:ref.bodyId,
+            sourceSequence:request.requestSequence,raidSpawnSequence:request.raidSpawnSequence});
+        }
+      };
     },
     installStrolls(boundary,values=[],{bootstrap=false}={}){
       boundary=copyNativeWorldBoundary(boundary);

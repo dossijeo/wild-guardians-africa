@@ -1134,7 +1134,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
             ...(samples.length===1?samples[0]:samples.length?{nativeGates:samples}:{})};
         });
         const gateFinish=recovered.pendingGateRuin??recovered.retainedFixedGate?.binding.reference;
-        const finishedBodies=recoveredCropWaveFinishedBodies(recovered.cropWave,gateFinish);
+        const finishedBodies=recoveredCropWaveFinishedBodies(recovered.cropWave,gateFinish??recovered.pendingGateApproach);
         const stationaryWave=requiresStationaryCropWaveProof(recovered.cropWave);
         const wallSample=submittedWallRepair(nativeRouteFrame,recovered.repairedWall);
         if((!encounter||recoveredPose)&&
@@ -1164,7 +1164,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
             ...(recovered.repairedWall?{worldBoundary:frameBoundary(active),wallRepair:recovered.repairedWall,
               ...(wallSample?{wallRepairSample:wallSample}:{})}:{}),
             ...(recovered.removedGateId?{removedGateId:recovered.removedGateId,worldBoundary:frameBoundary(active)}:{}),
-            ...(recovered.retainedFixedGate||recovered.pendingGateRuin?{worldBoundary:frameBoundary(active)}:{}),
+            ...(recovered.retainedFixedGate||recovered.pendingGateRuin||recovered.pendingGateApproach?{worldBoundary:frameBoundary(active)}:{}),
             ...(recovered.gateMotion?{gateMotorSamples:motorSamples,worldBoundary:frameBoundary(active)}:{}),
             ...(recovered.gateMotion?.pendingApproach?{pendingNightApproach:recovered.gateMotion.pendingApproach}:{}),
             ...(recovered.pendingGateMotion?{pendingGateMotion:recovered.pendingGateMotion,worldBoundary:frameBoundary(active)}:{}),
@@ -1760,7 +1760,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
           !gateIds.every(id=>preparedBindings.some(b=>recoveryGateMatches(b,id,ref.worldBoundary)&&
             b.resourceEnd===nativeClockResourceEnd(b.epoch,ref.endTime)));
       });
-      const gateFinish=recovered.pendingGateRuin??recovered.retainedFixedGate?.binding.reference;
+      const gateFinish=recovered.pendingGateRuin??recovered.retainedFixedGate?.binding.reference??recovered.pendingGateApproach;
       const missingFinishedBodies=!matchesRecoveredCropWaveFinishedBodies(packet.metadata.recoveredFinishedCropBodies,
         recoveredCropWaveFinishedBodies(recovered.cropWave,gateFinish));
       const stationaryWave=requiresStationaryCropWaveProof(recovered.cropWave);
@@ -3130,6 +3130,12 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
             throw Error('Pending crop cohort requires a fresh draw baseline');
            const recoverySource=recovery?.version===2?
              copyNativeRecoveryGroup(recovery,copyNativeWorldBoundary(message.worldBoundary??null)):null;
+           const pendingGateApproach=recoverySource?.pendingGateApproach;
+           if(pendingGateApproach&&(!samePendingAnimalCrop(message.pendingAnimalCrop,pendingGateApproach.pending)||
+              message.pendingAnimalCrop.previousStrike?.attackId!==pendingGateApproach.pending.previousStrike.attackId||
+              message.pendingAnimalCrop.previousStrike?.ticket!==pendingGateApproach.pending.previousStrike.ticket||
+              pendingGateApproach.at!==message.clock?.committedThrough||message.restoredFlight||message.restoredRefugeReturn))
+             throw Error('Pending gate approach differs from the direct control baseline');
            const recoveryCycles=recoverySource?.members.filter(member=>member.kind===21).map(member=>member.proof)??[];
            const recoveryInitialBodies=recoverySource?.members.filter(member=>member.kind===20).map(member=>member.proof)??[];
            const recoverySettlements=recoverySource?.members.filter(member=>member.kind===17).map(member=>member.proof)??
@@ -3153,7 +3159,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
              recoveredFlightHome:message.restoredFlight&&recovery?.kind===18?recovery.proof:null,
              recoveredPendingFlight:recoverySource?.pendingFlight??null,
              recoveredFlightFarm:message.restoredFlight?.version===3&&recovery?.kind===23?recovery.proof:null,
-             initialSequence:message.sequence,initialTime:message.effectiveTime,routes:message.routes,restoredWallRepairs:message.restoredWallRepairs??[],pendingTaskRequests:message.pendingTaskRequests??[],pendingActionRequests:message.pendingActionRequests??[],pendingHomeRequests:message.pendingHomeRequests??[],pendingInitialIdleRequests:message.pendingInitialIdleRequests??[],pendingIdleStrollRequests:message.pendingIdleStrollRequests??[],pendingAnimalCrop:message.pendingAnimalCrop??null,pendingAnimalCropCohort:message.pendingAnimalCropCohort??null,pendingFarmArrivalRequests:message.pendingFarmArrivalRequests===undefined?[]:message.pendingFarmArrivalRequests,pendingDeliveryRestores:message.pendingDeliveryRestores===undefined?[]:message.pendingDeliveryRestores});
+             initialSequence:message.sequence,initialTime:message.effectiveTime,routes:message.routes,restoredWallRepairs:message.restoredWallRepairs??[],pendingTaskRequests:message.pendingTaskRequests??[],pendingActionRequests:message.pendingActionRequests??[],pendingHomeRequests:message.pendingHomeRequests??[],pendingInitialIdleRequests:message.pendingInitialIdleRequests??[],pendingIdleStrollRequests:message.pendingIdleStrollRequests??[],pendingAnimalCrop:pendingGateApproach?null:message.pendingAnimalCrop??null,pendingAnimalCropCohort:message.pendingAnimalCropCohort??null,pendingFarmArrivalRequests:message.pendingFarmArrivalRequests===undefined?[]:message.pendingFarmArrivalRequests,pendingDeliveryRestores:message.pendingDeliveryRestores===undefined?[]:message.pendingDeliveryRestores});
            uninstalledNativeBaseline=null;
            nativeMutationOpportunityEnabled=message.mutationOpportunityVersion===1;
            if(message.clock)routeControl.acceptClock(message.clock,{baseline:true});
@@ -3240,12 +3246,12 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                install:routeControl.prepareRecoveredWorkerRoute(kind,proof,nativeWorldBoundary,
                  {cohortSize:baselineCount+Number(source.pendingWorkers?.version>1&&source.pendingWorkers.version<5||source.encounter?.version===4),movingCount,sharedCut:grouped,ruin:source.ruin,pendingRuin:source.pendingRuin,retainedFixedGate:source.retainedFixedGate,
                    ordinaryWorkers:source.ordinaryWorkers===true,idleCyclePhase,strikeHome,refuge:source.refuge,
-                   approachHome:kind===26?flightHome:null,nightHomeAt:source.nightHomeAt})
+                   approachHome:kind===26?flightHome:null,nightHomeAt:source.nightHomeAt,pendingGateApproach})
              }));
              recovered={holdId:q.holdId,consumerToken:q.consumerToken,grouped,members,at:message.clock.committedThrough,
                sharedWorkerGate:sharedWorkerGate&&{...sharedWorkerGate,resourceEnd:nativeClockResourceEnd(sharedWorkerGate.worldBoundary.effectiveTime,
                  members.find(({ref})=>ref.actorId===sharedWorkerGate.actorId).ref.endTime)},
-               removedGateId,retainedFixedGate:source.retainedFixedGate,pendingGateRuin:source.pendingGateRuin,
+               removedGateId,retainedFixedGate:source.retainedFixedGate,pendingGateRuin:source.pendingGateRuin,pendingGateApproach,
                refuge,ruinRefuge,refugeGates:source.refugeGates,refugeWorker:source.refuge&&source.ordinaryWorkers?source.members[0].proof:null,
                encounter:source.encounter,ruinMotors:source.ruinMotors,gateMotion:source.gateMotion,
                pendingGateMotion:source.pendingGateMotion?pendingGateDrawSample(source.pendingGateMotion):null,
