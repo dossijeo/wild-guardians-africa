@@ -657,8 +657,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    if(movingHome){
     const moving=planner.nativeHomeRouteExecution(worker.id),center=game.structures[0];
     const hasGateMotors=nativeGateOwners.length>0;
+    // On Desert reload the remaining Home corridor may have no leases.
+    // The native cut still checks the executed pose against every motor.
     if(!civilShieldPhysicsAvailable()||!moving||moving.arrived||moving.executedThrough!==game.elapsed||
-       (estuaryNight?!hasGateMotors:gatedNight?(moving.binding.gateIds.length>0)!==hasGateMotors:hasGateMotors)||
+       (estuaryNight?!hasGateMotors:!gatedNight&&hasGateMotors)||
        worker.status!=='fleeing'||worker.taskId||worker.crateId||worker.incapacitated||worker.recovery||worker.fallRemaining||worker.raidReturn||
        worker.heading!==moving.yaw||['x','z','runPhase','walkPhase','carryPhase','runRemaining'].some(key=>worker[key]!==moving[key])||
        !operational(center)||!((nativeInlandCenterBiome(game.biome)||game.biome==='gran-canon')&&animal.species==='rhino'||

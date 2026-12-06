@@ -1,16 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {MessageChannel} from 'node:worker_threads';
 import {gunzipSync} from 'node:zlib';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
 import {deserialize,serialize} from '../src/persistence/snapshots.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {planNight} from '../src/simulation/raids.js';
+import {createTerrainPublication} from '../src/simulation/terrain-publication.js';
+import {createConfirmedTerrainReceiver} from '../src/rendering/confirmed-terrain-receiver.js';
 import {floorFloat32} from '../src/rendering/float32-time.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
 import {copyNativeRecoveryGroup} from '../src/world/native-worker-route-recovery.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
-import {fixture,flush,pair} from './helpers/remote-webgpu-fixture.js';
+import {fixture,flush,pair,preparedWorldDraw} from './helpers/remote-webgpu-fixture.js';
 
 const gateOf=state=>state.structures.find(s=>s.id==='structure-7');
 
@@ -134,7 +137,7 @@ async function saveCivilHome(initial){
  }finally{await civil.close();}
 }
 
-async function advanceDrawing(world,command){
+async function advanceDrawing(world,command,publish){
  let done=false;
  const pending=Promise.resolve(world.command(command)).finally(()=>{done=true;});
  pending.catch(()=>{});
@@ -142,10 +145,69 @@ async function advanceDrawing(world,command){
  assert(done,'advance must resolve while Draw presents');
  const result=await pending;
  assert.equal(result.rejection,undefined);
+ await publish?.(result);
  await world.present();
- for(const key of result.residency?.missing??[])await world.command({kind:'addChunk',key});
+ for(const key of result.residency?.missing??[]){
+  const added=await world.command({kind:'addChunk',key});
+  await publish?.(added);
+ }
  return result;
 }
+
+test('a Desert raid takes over a restored Home after its last gate crossing', {timeout:30000}, async()=>{
+ const saved=gunzipSync(readFileSync(new URL('./fixtures/desierto709-dune-home-before-raid.json.gz',import.meta.url))).toString();
+ const state=deserialize(saved),{port1,port2}=new MessageChannel(),session='desert-dune-home',errors=[];
+ const producer=createTerrainPublication({port:port1,session,epoch:session,retainRevisions:true});
+ let world;
+ const receiver=createConfirmedTerrainReceiver({port:port2,session,confirmedElapsed:state.elapsed,retainRevisions:true,
+  autoBootstrap:true,residency:{replace(){},remove(){}},onError:error=>errors.push(String(error)),validateRevision(){},
+  prepareGraphicalBatch:async()=>({valid:()=>true,commit:()=>true,abort(){}}),
+  async prepareGraphicalProposal(_messages,{signal,proposedWorldBoundary}){
+   const time=proposedWorldBoundary.effectiveTime;
+   const packet=await preparedWorldDraw({...world,clock:{...world.clock,elapsed:time,safeUntil:time,paused:true,segments:[]}},proposedWorldBoundary,0,signal);
+   packet.presented.catch(()=>{});
+   return {canonicalPropsUnmasked:true,preparedWorldBoundary:packet.preparedWorldBoundary,
+    valid:packet.valid,commit:proof=>packet.commit(proof?.worldBoundary??proposedWorldBoundary),abort:packet.abort};
+  }});
+ try{
+  world=await open(saved,{attach:false,onTerrainChunk:(chunk,at)=>producer.stage(chunk,at),
+   getTerrainManifest:producer.manifest,prepareNativeTerrainResources:producer.prepareNativeWorldResources});
+  const publish=async({sequence,elapsed})=>{
+   producer.commit(sequence);
+   await untilProduction(world,()=>receiver.ready(sequence),{publish:false});
+   receiver.confirm(sequence,elapsed);
+  };
+  producer.commit(0);
+  await world.attach();
+  await publish({sequence:1,elapsed:state.elapsed});
+  const step={kind:'advance',seconds:.05,steps:1,nightFastForward:false};
+  await untilProduction(world,()=>world.records.some(row=>row.kind==='home-route'&&row.committed));
+  const original=world.records.find(row=>row.kind==='home-route').resources;
+  assert.deepEqual(original.gates,[]);
+  let joint,spawn,ended;
+  const damage=[];
+  for(let turn=0;turn<1200&&!ended;turn++){
+   const next=await advanceDrawing(world,step,publish);
+   spawn??=next.events.find(event=>event.type==='RaidSpawned');
+   ended=next.events.find(event=>event.type==='RaidEnded');
+   damage.push(...next.events.filter(event=>event.type==='StructureHit'));
+   const frame=world.host.inspect().nativeRouteFrame;
+   const home=frame?.bindings.find(row=>row.nativeHome?.sourceRequest.homeFlightSourceSequence);
+   const animal=frame?.bindings.find(row=>row.nativeAnimalCrop);
+   if(home&&animal)joint??={home,animal};
+  }
+  assert(spawn&&joint&&ended);
+  assert.equal(joint.home.nativeHome.bodyId,original.nativeHome.bodyId);
+  assert.notEqual(joint.animal.nativeAnimalCrop.bodyId,original.nativeHome.bodyId);
+  assert.equal(joint.home.nativeHome.sourceRequest.raidSpawnSequence,Number(spawn.id.slice(6)));
+  assert.equal(joint.animal.relativeTime,0);
+  assert.deepEqual(damage.map(row=>[row.targetId,row.structureHit.hp]),[['structure-2',580],['structure-2',560]]);
+  assert(world.snapshot().structures.filter(row=>row.gate).every(row=>row.hp===60));
+  assert.equal(world.snapshot().workers[0].status,'home');
+  assert.deepEqual(world.snapshot().ledger,state.ledger);
+  assert.deepEqual([...world.errors,...world.faults,...errors],[]);
+ }finally{await world?.close();producer.dispose();receiver.dispose();}
+});
 
 async function recoverNightClosing(world,state,closing,{gateFirst}){
  const expectedWorld=world.host.inspect().nativeRouteFrame.worldBoundary,at=state.elapsed;

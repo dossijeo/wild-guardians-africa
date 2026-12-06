@@ -3187,6 +3187,16 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     control usa Draw determinista. Queda por calificar en NVIDIA y no
     cubre un derrumbe de portón.
     [Recibo](performance/native-desert-dune-exterior-20261206.json).
+
+    Al recargar ese trazado a 319,80 s, el tramo restaurado de Home18 ya
+    no reserva el portón cruzado. La admisión conserva el mismo cuerpo y
+    comprueba en WASM la pose frente a todos los motores residentes antes
+    de ceder Home a la incursión. Los puertos de producción con Draw
+    determinista confirmaron ambos cuerpos, dos golpes y la salida.
+    En NVIDIA Continuar presenta Home18 a edad cero y publica el nacimiento.
+    La calificación se detiene antes del primer Approach26 por un fallo al
+    preparar la incorporación de terreno a 324,79 s.
+    [Recibo de recarga](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.

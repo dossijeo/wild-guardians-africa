@@ -637,7 +637,9 @@ static bool gatedHomeFlightGateCut(IntentState& s,const RouteSlot& route,uint32_
      gateRouteBindingsCoherent(s,route,slot)&&lease!=gate.crossings.end()&&lease->second.until<=s.effectiveTime;
  }
  if(s.gates.empty())return !route.gateAdmitted&&route.gateReservations.empty();
- if(!gateRouteBindingsCoherent(s,route,slot))return false;
+ // A restored route past its last crossing has no gate lease. Still check
+ // every resident motor against the executed pose before releasing the slot.
+ if(route.gateReservations.empty()?route.gateAdmitted:!gateRouteBindingsCoherent(s,route,slot))return false;
  SpatialBodyView body;if(!spatialReadBody(route.reservationBody,body))return false;
  const auto& pose=route.executionPose;const double at=s.effectiveTime;
  for(const auto& [id,gate]:s.gates){

@@ -82,8 +82,40 @@
     "preexistingCameraFixtureFailures": 4,
     "preexistingCameraFixtureError": "Plan de incursión incoherente"
   },
+  "reloadAfterCrossing": {
+    "fixture": "tests/fixtures/desierto709-dune-home-before-raid.json.gz",
+    "elapsed": 319.7999999999989,
+    "baseline": {
+      "firstHomeFrame": 29,
+      "remainingGateLeases": [],
+      "failedAtRaidSpawn": 324.7823808535468,
+      "error": "Native task game cohort contains an unsupported mover"
+    },
+    "deterministicHost": {
+      "unit": "a Desert raid takes over a restored Home after its last gate crossing",
+      "retainedCivilBody": true,
+      "jointDraw": true,
+      "centerHitPoints": [580, 560],
+      "raidEnded": true,
+      "bothGateHitPoints": [60, 60],
+      "focusedSuitePassed": 49
+    },
+    "nvidia": {
+      "firstHomeFrame": 29,
+      "firstHomeAge": 0,
+      "raidSpawned": 324.7823808535468,
+      "lastConfirmedElapsed": 324.78590468283744,
+      "error": "Native terrain addition control-failed: Prepared world frame unavailable",
+      "approachSubmitted": false
+    },
+    "build": {
+      "standaloneSha256": "2cca2580d319e0f6c481d7e17a41bb86cb2ff939a6cb511c1dbf29fa6764f526",
+      "threadedSha256": "55b239207657053c6dc7b1cfb4162f928688c06f261712f416347dbe2051cba3",
+      "importsAndExportsUnchanged": true
+    }
+  },
   "limits": [
     "The working center took the two hits; neither gate collapsed.",
-    "Hardware presentation was not measured for this layout."
+    "The shared flight and retreat have not completed on hardware for this layout."
   ]
 }
