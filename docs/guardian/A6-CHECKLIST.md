@@ -3691,7 +3691,11 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     cuerpo y ambos portones intactos. Desde el segundo Strike27 con los
     portones en reposo, «Continuar» en NVIDIA recupera el golpe a edad
     cero en el primer cuadro, llega a 525 HP y drena tras la retirada.
-    Queda el guardado con la apertura futura todavía en manos de Home.
+    «Continuar» también conserva el programa de apertura futura y
+    presenta los dos cuerpos y la hoja cerrada a la hora del guardado.
+    El control determinista reproduce los tres impactos y el fin exacto
+    de la incursión. Queda una transición de la presentación de daños
+    tras la retirada, reproducida también en la versión publicada.
     [Recibo de colocación individual](performance/native-single-solid-wall-placement-20261206.json) ·
     [Control de ataque directo](performance/native-desert-direct-center-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una

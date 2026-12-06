@@ -6165,8 +6165,12 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       const saved=raidFlight?.homeOpening;
       if(saved&&(!saved.pending&&(proposal.rows[15]===0)!==saved.waiting||saved.motors.some(motor=>{
         const gate=proposal.gates.find(row=>row.gateId===motor.gateId),opening=saved.gates.find(row=>row.id===gate?.entityId)?.opening;
-        return !gate||gate.rows[1]!==opening||gate.rows[3]!==1||
-          Math.abs(gate.rows[2]-proposal.startTime-(motor.end-saved.at))>1e-9;
+        if(!gate||gate.rows[1]!==opening)return true;
+        const scheduled=motor.start>=saved.at,hasFutureKnot=motor.start>saved.at;
+        const index=hasFutureKnot?4:2;
+        return scheduled&&(proposal.startTime!==saved.at||
+          hasFutureKnot&&(gate.rows[2]!==motor.start||gate.rows[3]!==0))||
+          gate.rows[index+1]!==1||Math.abs(gate.rows[index]-proposal.startTime-(motor.end-saved.at))>1e-9;
       })))return false;
       return (!ids||proposal.gates.length===ids.length&&proposal.gates.every(gate=>ids.includes(gate.gateId)))&&
         flightCandidateClear(proposal.ticket.session,proposal.ticket.ticket);

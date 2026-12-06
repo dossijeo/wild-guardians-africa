@@ -29,7 +29,8 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
  const terrain=createTerrainPublication({port:port1,session,epoch:session,retainRevisions:true});
  const restoring=!!start.workerNativeAuthorityCheckpoint;
  const strikeStartup=restoring?shelteredCenterStrikeStartup(start):null;
- let directCenterStrikeSave,strikeStartupFrame;
+ const openingStartup=start.workerNativeAuthorityCheckpoint?.raidFlight?.homeOpening?.motors.some(motor=>motor.start>=start.elapsed);
+ let directCenterStrikeSave,directCenterFlightSave,strikeStartupFrame;
  let world,draw,state=start,firstCenter,ruin,spawnState,beforeRuin,afterRuin,pendingRuin,withHome,releaseHome,gateHomeCut,peerPurchase,ruinState;
  let gateRig,releaseGateAt,releaseGate,releaseApproach,centerRouteCut,ruinRetry;
  let heldHomeReady,firstFlight,openingCut,gateApproach,gateStrikePending=false;
@@ -334,6 +335,10 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
    strikeStartupFrame=frame;
    return true;
   });
+  else if(openingStartup)await untilProduction(world,()=>{
+   const frame=world.host.inspect().nativeRouteFrame;
+   return frame?.bindings.some(row=>row.nativeHome)&&frame.bindings.some(row=>row.nativeAnimalCrop);
+  });
   else if(restoring&&start.raid)await untilProduction(world,()=>world.records.some(r=>r.kind==='animal-crop-route'&&r.committed));
   else await command({kind:'setNavigationView',view:{bounds:[-120,-168,312,216],eye:{x:57,z:8},target:{x:60,z:0}}});
   if(movingPeer&&checkpoint)beforeRuin=await save();
@@ -413,6 +418,8 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
     assert.equal(pending.committed,false);
     return {retiredPendingCenter:true};
    }
+   if(directCenter&&!directCenterFlightSave&&state.elapsed>=927&&state.workers[0].nativeRouteAdmission==='native-home')
+    directCenterFlightSave=await save();
    if(directCenter&&!directCenterStrikeSave&&state.workers[0].status==='home'){
     const animal=state.raid?.animals[0];
     if(animal?.status==='attacking'&&animal.hitsRemaining===2&&animal.attackRemaining<animal.attackDuration/2)
@@ -471,7 +478,7 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
   if(replaceDraw)assert(draw,'Expected to replace Draw at the selected ruin cut');
   if(latePeer)assert.deepEqual([...gateAdoptions],directCenter?[]:[26,27]);
   assert.deepEqual([...errors,...world.errors,...world.faults,...(draw?.errors??[])],[]);
-  return {state,events,spawnState,shared:await firstCenter,ruined:await ruin,records:world.records,beforeRuin,afterRuin,withHome,gateHomeCut,peerPurchase,paidWall,ruinState,centerRouteCut,openingCut,ruinRetry,heldStrikeTime,directCenterStrikeSave,strikeStartupFrame};
+  return {state,events,spawnState,shared:await firstCenter,ruined:await ruin,records:world.records,beforeRuin,afterRuin,withHome,gateHomeCut,peerPurchase,paidWall,ruinState,centerRouteCut,openingCut,ruinRetry,heldStrikeTime,directCenterStrikeSave,directCenterFlightSave,strikeStartupFrame};
  }finally{
   finishRuinFence?.();
   if(committedRuinBeforeDraw)committedRuinBeforeDraw.host.present=committedRuinBeforeDraw.present;
@@ -1117,7 +1124,7 @@ test('A solid wall paid before the second raid survives the moving gate ruin che
 
 test('A paid wall can send the second-night hyena directly to the center while Home is moving',{timeout:90000},async()=>{
  const disk=gunzipSync(readFileSync(new URL('./fixtures/desierto259-late-peer-dawn.json.gz',import.meta.url))).toString();
- const {state,events,spawnState,shared,records,paidWall,peerPurchase,directCenterStrikeSave}=await playSecondNight(disk,
+ const {state,events,spawnState,shared,records,paidWall,peerPurchase,directCenterStrikeSave,directCenterFlightSave}=await playSecondNight(disk,
   {latePeer:true,solidWallSite:{x:55,z:20},directCenter:true});
  const [animal]=spawnState.raid.animals;
  assert.equal(animal.targetId,'structure-2');
@@ -1162,6 +1169,38 @@ test('A paid wall can send the second-night hyena directly to the center while H
  assert.deepEqual(reloaded.events,events.filter(event=>event.simulationTime>saved.elapsed));
  assert.deepEqual(reloaded.state.structures,state.structures);
  assert.deepEqual(reloaded.state.ledger,state.ledger);
+
+ const flightState=deserialize(directCenterFlightSave),flight=settledMixedFlightStartup(flightState);
+ assert(flight);
+ const [motor]=flight.homeOpening.motors;
+ assert.equal(motor.gateId,14);
+ assert.equal(flightState.structures.find(s=>s.id===peerPurchase.id).gateOpen,0);
+ assert(flight.at<motor.start&&motor.start<motor.end);
+ const invalid=structuredClone(flightState),marker=invalid.workerNativeAuthorityCheckpoint.raidFlight;
+ marker.homeOpening.motors[0].end+=.02;
+ assert.throws(()=>savedNativeAuthorityOptions(serialize(invalid)),/Invalid saved Home gate opening/);
+ marker.homeOpening.motors[0].end=motor.end;
+ marker.gates.find(gate=>gate.id===peerPurchase.id).reservedByHome=false;
+ assert.throws(()=>savedNativeAuthorityOptions(serialize(invalid)),/Invalid saved Home gate opening/);
+ const fromFlight=await playSecondNight(directCenterFlightSave);
+ const resumedHome=fromFlight.records.find(row=>row.kind==='home-route'&&row.committed);
+ const resumedGate=resumedHome.resources.gates.find(row=>row.gateId===motor.gateId);
+ assert.deepEqual(Array.from(resumedGate.rows).slice(0,6),[flight.at,0,motor.start,0,motor.end,1]);
+ assert.equal(fromFlight.shared.clockElapsed,flight.at);
+ const savedHome=fromFlight.shared.bindings.find(row=>row.nativeHome);
+ const savedAnimal=fromFlight.shared.bindings.find(row=>row.nativeAnimalCrop);
+ const savedGate=fromFlight.shared.bindings.find(row=>row.nativeGate?.gateId===motor.gateId);
+ assert.deepEqual(savedGate.nativeGate.worldBoundary,savedHome.nativeHome.worldBoundary);
+ assert.deepEqual([savedGate.epoch,savedGate.elapsed],[flight.at,flight.at]);
+ for(const [key,value] of Object.entries(flight.workerPose))assert.equal(savedHome.nativeHome.sourceRequest.pose[key],value,key);
+ assert.deepEqual(['x','z','yaw','phase'].map(key=>savedAnimal.nativeAnimalCrop[key]),
+  ['x','z','yaw','phase'].map(key=>flight.animalPose[key]));
+ assert.equal(savedHome.relativeTime,0);
+ assert.equal(savedAnimal.relativeTime,0);
+ assert.notEqual(savedHome.nativeHome.bodyId,savedAnimal.nativeAnimalCrop.bodyId);
+ assert.deepEqual(fromFlight.events,events.filter(event=>event.simulationTime>flight.at));
+ assert.deepEqual(fromFlight.state.structures,state.structures);
+ assert.deepEqual(fromFlight.state.ledger,state.ledger);
 });
 
 test('A gate bought during the second day opens under its Home lease as the damaged gate collapses',{timeout:90000},async()=>{

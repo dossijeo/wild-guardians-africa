@@ -44,8 +44,9 @@ static bool restoreHomeOpeningDraft(const IntentState& s,PendingNativeMotionDraf
  std::unordered_set<uint64_t> seen;
  for(size_t i=0;i<input.size();i+=homeOpeningWidth){
   const double id=input[i],from=input[i+1],start=input[i+2],end=input[i+3];
+  const bool scheduled=start>=s.effectiveTime;
   if(!integer(id)||!std::isfinite(from)||from<0||from>=1||!std::isfinite(start)||start<0||
-     start>=s.effectiveTime||!std::isfinite(end)||end<=s.effectiveTime||!seen.insert(uint64_t(id)).second)return false;
+     (scheduled&&from!=0)||!std::isfinite(end)||end<=s.effectiveTime||!seen.insert(uint64_t(id)).second)return false;
   const auto found=s.gates.find(uint64_t(id));
   if(found==s.gates.end()||!found->second.mesh||!found->second.defined||found->second.status!=0||
      !found->second.staticSweepCertified||!found->second.crossings.empty()||
@@ -53,7 +54,8 @@ static bool restoreHomeOpeningDraft(const IntentState& s,PendingNativeMotionDraf
   auto& gate=draft.gates.at(uint64_t(id));
   gate.from=from;gate.target=1;gate.at=start;gate.precedingMotor=false;
   const auto opening=gateOpening(gate,s.effectiveTime);
-  if(gateMotionEnd(gate)!=end||opening<=from||opening>=1||opening!=gateOpening(found->second,s.effectiveTime))return false;
+  if(gateMotionEnd(gate)!=end||(scheduled?opening!=0:opening<=from||opening>=1)||
+     opening!=gateOpening(found->second,s.effectiveTime))return false;
  }
  return true;
 }
@@ -105,8 +107,17 @@ static int stageHomeRoute(double actor,double session,double sourceSequence,cons
  if(openingCut&&!restoreHomeOpeningDraft(s,d,*openingCut))return -2;
  result=proveGateRouteAdmission(s,found->second,d.route,d.body,body,d.gates,d.boundaries,false,nullptr,d.stationarySource.get(),d.homeRequestSource.get());if(result!=1)return result;
  if(openingCut){
-  for(size_t i=0;i<openingCut->size();i+=homeOpeningWidth)
-   if(std::find(d.route.gateReservations.begin(),d.route.gateReservations.end(),uint64_t((*openingCut)[i]))==d.route.gateReservations.end())return -2;
+  for(size_t i=0;i<openingCut->size();i+=homeOpeningWidth){
+   const auto id=uint64_t((*openingCut)[i]);
+   if(std::find(d.route.gateReservations.begin(),d.route.gateReservations.end(),id)==d.route.gateReservations.end())return -2;
+   const double start=(*openingCut)[i+2],end=(*openingCut)[i+3];
+   if(start>=s.effectiveTime){
+    const auto& gate=d.gates.at(id);
+    const auto crossing=std::find_if(d.boundaries.begin(),d.boundaries.end(),[&](const auto& boundary){return boundary.gate==id;});
+    if(gate.from!=0||gate.target!=1||gate.at!=start||gateMotionEnd(gate)!=end||
+       crossing==d.boundaries.end()||routeTimeAtDistance(d.route,crossing->distance)<end)return -2;
+   }
+  }
   d.homeOpeningCut=*openingCut;
  }
  if(d.homeRequestSource&&d.homeRequestSource->flightRecoveryHit){

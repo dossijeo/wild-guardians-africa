@@ -74,6 +74,30 @@ test('startup publishes Home before waiting for the exact age-zero animal on the
  assert.equal(result.frame,8);assert.deepEqual(commands,[{kind:'snapshot'},{kind:'snapshot'}]);
 });
 
+test('a saved scheduled opening waits for the gate clock from the restored Home world',async()=>{
+ const {cut,frame,options,commands}=settledFlight(),[home,animal]=frame.bindings;
+ const workerPose={x:7,z:3,yaw:.5},animalPose={x:12,z:3,yaw:.25,phase:1.75,targetId:'structure-2'};
+ const homeWorld={...home.nativeHome.worldBoundary,ticket:1,effectiveTime:cut.at};
+ const civil={...home,nativeHome:{...home.nativeHome,bodyId:1,worldBoundary:homeWorld,
+  sourceRequest:{...home.nativeHome.sourceRequest,pose:workerPose}}};
+ const approach={...animal,nativeAnimalCrop:{...animal.nativeAnimalCrop,bodyId:2,targetId:2,
+  x:animalPose.x,z:animalPose.z,yaw:animalPose.yaw,phase:animalPose.phase,worldBoundary:{...homeWorld,ticket:2}}};
+ const gate={nativeGate:{gateId:14,worldBoundary:homeWorld},epoch:cut.at,elapsed:cut.at};
+ options.cut={...cut,version:3,workerPose,animalPose,homeOpening:{motors:[{gateId:14,start:cut.at+1}]}};
+ const candidates=[
+  [civil,approach],
+  [civil,approach,{...gate,nativeGate:{...gate.nativeGate,worldBoundary:{...homeWorld,ticket:2}}}],
+  [civil,approach,{...gate,elapsed:cut.at+.05}],
+  [civil,approach,gate],
+ ];
+ const inspect=options.client.inspect;
+ options.client.inspect=()=>{frame.bindings=candidates[commands.length-1];return inspect();};
+ const result=await publishSettledMixedFlightStartup(options);
+ assert.equal(result.home,civil);
+ assert.equal(result.animal,approach);
+ assert.equal(commands.length,candidates.length);
+});
+
 test('a saved mixed crop strike waits for both exact origins from the same Draw',async()=>{
  const {cut,frame,options,commands}=settledFlight(),[home,animal]=frame.bindings;
  const workerPose={x:7,z:3,yaw:.5,runPhase:2,walkPhase:4,carryPhase:0,runRemaining:6};

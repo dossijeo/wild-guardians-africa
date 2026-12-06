@@ -1,8 +1,9 @@
 import {isActiveGateMechanism,isFixedGate} from '../world/gate-passages.js';
 import {nativeCropRouteSubject,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredCenterActor,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateCenterApproachSubject,shelteredGateRetreatSubject} from '../simulation/raids.js';
 import {nativeEntityNumericId} from '../world/native-entity-id.js';
+import {sameNativeWorldBoundary} from '../world/native-world-boundary.js';
 import {nativeEncounterCheckpointActors} from '../simulation/native-encounter-checkpoint.js';
-import {nativeRaidFlightCheckpointActors} from '../simulation/native-raid-flight-checkpoint.js';
+import {nativeRaidFlightCheckpointActors,nativeRaidFlightCheckpointLayout} from '../simulation/native-raid-flight-checkpoint.js';
 
 // Wire the existing resource endpoint once, after native control is attached.
 // The authority's existing handshake, not the transfer, certifies readiness.
@@ -44,6 +45,8 @@ export async function attachWebGpuNativeResources({client,runtime,isCurrent,init
 export function settledMixedFlightStartup(state){
  const cut=state.workerNativeAuthorityCheckpoint?.raidFlight;
  if(cut?.version===5||cut?.version===6||cut?.version===7)return nativeRaidFlightCheckpointActors(state,cut).marker;
+ if([2,3].includes(cut?.version)&&nativeRaidFlightCheckpointLayout(state)?.directCenter)
+  return nativeRaidFlightCheckpointActors(state,cut).marker;
  if(state.raid?.daytime!==false||cut?.version!==1||!cut.homePath?.length||
     cut.homePending||cut.homeOpening||cut.retreat||cut.farmStop)return null;
  if(cut.strike){
@@ -191,19 +194,24 @@ function matchesSavedStrikeOrigin(binding,clock,at,strike,targetId,purpose){
 
 export function publishSettledMixedFlightStartup(options={}){
  return publishSavedStartup(options,'Mixed flight',(bindings,clock,cut)=>{
+  const exactPair=cut.homeRecovery||cut.gateCollapse||[2,3].includes(cut.version);
   const home=bindings.find(r=>r.nativeHome?.actorId===cut.actorId&&r.nativeHome.sourceRequest?.raidSpawnSequence===cut.spawnSequence&&
    isSavedOrigin(r,r.nativeHome,clock,cut.at)&&
-   (!cut.strike&&!cut.homeRecovery&&!cut.gateCollapse||Object.keys(cut.workerPose).every(key=>r.nativeHome.sourceRequest.pose[key]===cut.workerPose[key]))&&
+   (!cut.strike&&!exactPair||Object.keys(cut.workerPose).every(key=>r.nativeHome.sourceRequest.pose[key]===cut.workerPose[key]))&&
    (!cut.homeRecovery||r.nativeHome.worldBoundary.effectiveTime===cut.at&&r.nativeHome.sourceRequest.flightRecoveryHit===cut.homeRecovery.firstImpact&&
     r.nativeHome.sourceRequest.recoveryExit===cut.homeRecovery.exitRemaining));
   const animal=bindings.find(r=>r.nativeAnimalCrop?.actorId===cut.animalId&&(cut.strike?
    matchesSavedStrikeOrigin(r,clock,cut.at,cut.strike,nativeEntityNumericId(cut.animalPose.targetId),undefined)&&
     ['x','z','yaw','phase'].every(key=>r.nativeAnimalCrop[key]===cut.animalPose[key]):
    r.nativeAnimalCrop.kind===26&&r.nativeAnimalCrop.purpose==='center'&&isSavedOrigin(r,r.nativeAnimalCrop,clock,cut.at)&&
-   (!cut.homeRecovery&&!cut.gateCollapse||r.nativeAnimalCrop.worldBoundary.effectiveTime===cut.at&&r.nativeAnimalCrop.targetId===nativeEntityNumericId(cut.animalPose.targetId)&&
+   (!exactPair||r.nativeAnimalCrop.worldBoundary.effectiveTime===cut.at&&r.nativeAnimalCrop.targetId===nativeEntityNumericId(cut.animalPose.targetId)&&
     ['x','z','yaw','phase'].every(key=>r.nativeAnimalCrop[key]===cut.animalPose[key]))));
-  if((cut.homeRecovery||cut.gateCollapse)&&home?.nativeHome.bodyId===animal?.nativeAnimalCrop.bodyId)return null;
-  return home&&animal?{home,animal}:null;
+  if(!home||!animal||exactPair&&home.nativeHome.bodyId===animal.nativeAnimalCrop.bodyId)return null;
+  const scheduled=cut.homeOpening?.motors.filter(motor=>motor.start>=cut.at)??[];
+  if(scheduled.some(motor=>!bindings.some(row=>row.nativeGate?.gateId===motor.gateId&&
+     row.epoch===cut.at&&row.elapsed===cut.at&&
+     sameNativeWorldBoundary(row.nativeGate.worldBoundary,home.nativeHome.worldBoundary))))return null;
+  return {home,animal};
  });
 }
 

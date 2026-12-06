@@ -54,12 +54,40 @@
   },
   "scheduledOpening": {
     "checkpointTime": 927.0499999996168,
+    "checkpointSha256": "1bde6661683136c7fba4b2aa087ef58304adfaaa32a1687d50b73c436b58133a",
     "gate": "structure-14",
     "opening": 0,
     "motorStart": 929.3049226982387,
     "motorEnd": 929.9049226982387,
     "liveOwner": "Home18",
-    "saveAvailable": false
+    "baseSaveAvailable": false,
+    "deterministic": "The resumed gate curve contains zero at the save and at the original start, and one at the original end. Home and the animal first draw at zero relative age with the saved poses and separate bodies. Every remaining Game event, structure and ledger entry matches continuous execution. The loader rejects an altered motor duration or a gate whose Home reservation was removed.",
+    "nvidia": {
+      "adapter": "nvidia/turing",
+      "entry": "Continue using both rebuilt WASM artifacts",
+      "jointFirstSubmit": 62,
+      "jointFirstSubmitTime": 927.0499999996168,
+      "homeAge": 0,
+      "animalAge": 0,
+      "gateWorldMatchesHome": true,
+      "retreatAbsenceSubmit": 350,
+      "raidEndedTime": 968.699999999579,
+      "gateHp": [20, 60],
+      "centerHp": 525
+    },
+    "postRaidFault": {
+      "message": "Native gate requires a prepared geometry or lifecycle transition",
+      "candidateLastConfirmedTime": 974.949999999579,
+      "publishedControl": {
+        "commit": "5b61dc169",
+        "entry": "Continue from the later Strike27 save with the published WASM",
+        "gate": "structure-5",
+        "time": 965.8999999995817,
+        "hp": 20,
+        "maxHp": 60,
+        "presentation": {"from": 0.6666666666666666, "to": 0.3333333333333333, "at": 361.9000000000141}
+      }
+    }
   },
-  "remainingValidation": ["save and reload while Home owns the scheduled gate opening", "physical WebGPU cadence"]
+  "remainingValidation": ["continuous graphical transition after the raid with its old gate damage presentation", "physical WebGPU cadence"]
 }

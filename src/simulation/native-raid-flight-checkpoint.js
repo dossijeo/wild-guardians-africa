@@ -87,6 +87,13 @@ export function nativeRaidFlightCheckpointLayout(state){
  const gateSuccessor=nativeRaidFlightGateSuccessor(state);
  if(gateSuccessor)return gateSuccessor;
  const movingHome=nativeMovingHomeCenterRaid(state,animal);
+ if(movingHome&&state.biome==='desierto'&&animal.species==='hyena'&&center.status==='intact'&&
+    ['entering','walking'].includes(animal.status)&&animal.hitsRemaining===3&&
+    nativeCropRouteSubject(state,animal,worker)?.target===center){
+  const gates=state.structures.filter(isActiveGateMechanism);
+  if(gates.length===2&&gates.every(gate=>validCheckpointGateOpening({id:gate.id,opening:gate.gateOpen})))
+   return {gates,directCenter:true};
+ }
  if(center.status!=='intact'){
   if(!movingHome||state.structures.length!==1||!savedMovingHomeFlightRetreat(state,animal,worker))return null;
   return nativeCenterCollapseImpact(state,animal,center)||completedCenterRuin(state,animal,center)?{gates:[]}:null;
@@ -144,16 +151,20 @@ export function copyNativeRaidFlightCheckpoint(value){
  let opening;
  if(homeOpening){
   const {waiting,motors}=homeOpening;
-  const partial=new Map(gates.filter(row=>(pendingOpening||row.reservedByHome)&&row.opening>0&&row.opening<1).map(row=>[numberFromId(row.id),row]));
-  if(typeof waiting!=='boolean'||!Array.isArray(motors)||!motors.length||motors.length>partial.size||
-     (version===3||gateSuccessor)&&motors.length!==partial.size)
+  const moving=new Map(gates.filter(row=>row.opening<1&&
+    (pendingOpening?row.opening>0:row.reservedByHome&&(version===3||row.opening>0)))
+    .map(row=>[numberFromId(row.id),row]));
+  if(typeof waiting!=='boolean'||!Array.isArray(motors)||!motors.length||motors.length>moving.size||
+     (version===3||gateSuccessor)&&motors.length!==moving.size)
    throw Error('Invalid saved Home gate opening');
   opening={waiting,motors:motors.map(({gateId,from,target,start,end}={})=>{
-   const gate=partial.get(gateId);
-   if(!gate||!validGateOpening(from)||gate.opening<=from||target!==1||!Number.isFinite(start)||start<0||start>=at||
-      end!==start+(1-from)*GATE_MOVE_SECONDS||end<=at||Math.abs(gate.opening-(from+(at-start)/GATE_MOVE_SECONDS))>1e-9)
+   const gate=moving.get(gateId),scheduled=start>=at;
+   if(!gate||!validGateOpening(from)||target!==1||!Number.isFinite(start)||start<0||
+      end!==start+(1-from)*GATE_MOVE_SECONDS||end<=at||
+      (scheduled?version!==3||from!==0||gate.opening!==0:
+        gate.opening<=from||Math.abs(gate.opening-(from+(at-start)/GATE_MOVE_SECONDS))>1e-9))
     throw Error('Invalid saved Home gate opening');
-   partial.delete(gateId);
+   moving.delete(gateId);
    return {gateId,from,target,start,end};
   })};
  }
@@ -189,6 +200,7 @@ export function nativeRaidFlightCheckpointActors(state,marker){
  const exit=value.retreat?savedMovingHomeFlightRetreat(state,animal,worker):null;
  const recovery=value.homeRecovery;
  if(!layout||!sameCheckpointGateOpenings(layout.gates,value)||
+    value.homeOpening?.motors.some(motor=>motor.start>=value.at)&&!layout.directCenter||
     (collapse?value.gateCollapse?.gateId!==collapse.gateId||value.gateCollapse.hitId!==collapse.hitId||value.gateCollapse.ruinId!==collapse.ruinId:!!value.gateCollapse)||
     state.biome==='manglares'&&value.gate?.reservedByHome!==false||
     state.elapsed!==value.at||state.raid?.daytime!==daytime||state.raid.animals.length!==1||

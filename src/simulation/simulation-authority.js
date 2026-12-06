@@ -1467,8 +1467,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      gateIds.push(id);
      if(movingGates.includes(gate)){
       const motor=gateBindings.read(entity);
+      const scheduled=layout.directCenter&&gate.gateOpen===0&&motor?.from===0&&
+        motor.at>=game.elapsed&&crossing.from>=motor.endsAt;
       if(!motor||motor.sampledAt!==game.elapsed||motor.opening!==gate.gateOpen||
-         motor.opening<=0||motor.opening>=1||motor.target!==1||motor.endsAt<=game.elapsed)return null;
+         !scheduled&&motor.opening<=0||motor.opening>=1||motor.target!==1||motor.endsAt<=game.elapsed)return null;
       const saved=worker===savedFlight?.worker?savedFlight.marker:null;
       const inherited=saved?.homeOpening?.motors.find(row=>row.gateId===id);
       // A cold Home starts its program with the saved aperture at the
@@ -1477,7 +1479,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
          saved.gates.some(row=>row.id===entity&&row.opening===motor.from)){
        motors.push(inherited);
       }else{
-       if(motor.opening<=motor.from||motor.at>=game.elapsed)return null;
+       if(!scheduled&&(motor.opening<=motor.from||motor.at>=game.elapsed))return null;
        motors.push({gateId:id,from:motor.from,target:1,start:motor.at,end:motor.endsAt});
       }
      }else if(gate.gateOpen!==1)return null;
