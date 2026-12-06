@@ -3554,9 +3554,19 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     coinciden con la partida continua, incluidos los identificadores,
     tiempos y datos de ruina, golpes al centro y fin de incursión. Desde
     el guardado posterior no se vuelve a emitir la ruina. El par usa
-    Game, WASM y Draw determinista. Queda el contraste equivalente con
-    reloj ordinario en NVIDIA.
+    Game, WASM y Draw determinista.
     [Regresión](../../tests/native-desert-second-night-gate-ruin.test.js).
+    Con reloj ordinario en NVIDIA, continuar desde la pausa o guardar y
+    volver a entrar por «Continuar» conserva la pose, la apertura del
+    portón 6 y la ruina del portón 5 a t929,45. Coinciden los hechos y
+    sus identificadores, los 550 HP del centro, la hoja cerrada y el
+    trabajador refugiado. La igualdad temporal falla después de la ruina.
+    La primera solicitud de Strike27 parte a t951,10 en ambos recorridos;
+    el reloj de ejecución del golpe arranca a t953,90 en continuo y
+    t952,95 tras recargar. Los dos golpes se adelantan 0,95 y 1,70 s
+    tras recargar, y la incursión termina 1,60 s antes. Queda separar
+    preparación, READY, fence y ejecución en ese intervalo.
+    [Par continuo/recarga](performance/native-desert-moving-ruin-live-reload-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.
