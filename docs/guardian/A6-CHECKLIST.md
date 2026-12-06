@@ -4865,7 +4865,17 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   la pose final exacta. Las 88 pruebas pasaron. En NVIDIA el rig original
   usó 2.723 filas, mantuvo el reloj y drenó. Se comprobaron la llegada y la
   velocidad a partir del reloj realmente enviado y su decodificador CPU.
-  El caso es independiente del rechazo no capturado tras recuperar al rinoceronte.
+  La repetición de la oleada de 16 animales del día 18 de Sabana desde
+  Continuar terminó en NVIDIA. Se perdió Draw durante `attack-9633` y
+  los dos fences del sustituto acreditaron el cuadro 1 con diez programas,
+  incluido el golpe del rinoceronte sobre el cuerpo 14 a edad 0,55 s.
+  Game confirmó ese ataque una sola vez. El mismo cuerpo presentó Retreat
+  a edad cero. Hubo 16 retiradas, 61 ataques distintos y `RaidEnded`
+  a 4199,048 s. El cuadro 700 presentó la ausencia y ambos Draw drenaron.
+  El arnés registró cero rechazos de empaquetado. Las filas del rechazo
+  histórico siguen sin recuperarse, y esta pasada completó la oleada con
+  una secuencia de ataques distinta.
+  [Recibos de Sabana](performance/native-mixed-crop-wave-terrain-20261130.json).
   [Contraste WASM y NVIDIA](performance/native-mixed-crop-wave-terrain-20261130.json).
 - [ ] **A6-09 — Aceptación integrada real.** WASM/WebGPU con animales y
   trabajadores: obstáculos, tráfico, puertas, bloqueo síncrono de preparación
