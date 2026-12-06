@@ -1,5 +1,7 @@
 # Objetivo activo: completar la migración integrada Wild Guardians
 
+Desde el selector de Desierto 709, NVIDIA presentó el Home18 de huida sobre el mismo cuerpo civil y con los dos motores de portones comprados. Draw acreditó ×1 → ×5 → ×1 → ×5, cinco programas del facóquero y su ausencia tras `RaidEnded`. La primera hoja quedó a 20 HP y la segunda a 60 HP. La partida volvió al menú con dos confirmaciones de drenaje. [Recibo y alcance](performance/native-desert-gate-target-at-birth-20261205.json).
+
 En Sabana 712, día 44, dos animales que pierden su corredor tras la destrucción de otro cultivo conservan cuerpo, pose, fase y reserva. NVIDIA verificó la revocación en vivo a t121,95 con reloj y orden controlados. Al perder el dispositivo justo después, el sustituto acreditó el ticket 112 y dos corredores vigentes en su cuadro 1. Conservó seis solicitudes pendientes y presentó las dos marchas revocadas con las nuevas generaciones y edad cero en los cuadros 6 y 9. La partida ordinaria completa acredita 39 golpes únicos y once salidas. [Recibos](performance/native-mixed-crop-wave-terrain-20261130.json).
 
 El Draw recuperado tras la ruina de Zarzas al amanecer continúa el turno nuevo. NVIDIA confirmó la contratación del día 16, Task14 y Action15 a edad cero sobre el mismo cuerpo y un solo riego. La partida guardó y drenó sin recarga intermedia. [Recibo](performance/native-wall-and-shield-expiry-20261205.json).

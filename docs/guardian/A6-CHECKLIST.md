@@ -2872,8 +2872,8 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     juego rechaza construir un portón allí. [Gran Cañón desde el selector](performance/native-canyon-first-night-flight-20261128.json).
 
     e-R3 y e-R4 siguen pendientes para el conjunto de intenciones pertinentes.
-    El contraste desde el selector aún debe reunir la huida, los cambios de
-    velocidad y un portón en el corredor, con Draw físico.
+    El contraste físico desde el selector ya reúne la huida, los cambios de
+    velocidad y los portones comprados en Desierto 709, como se detalla abajo.
 
     Desierto 709 reproduce un fallo en ese mismo recorrido. El trabajador
     adquiere Home18 y el portón comprado queda abierto al nacer la incursión
@@ -3176,6 +3176,18 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     El caso de derrumbe con un civil aún en tránsito queda abierto.
     [Recibo y guardado](performance/native-desert-gate-target-at-birth-20261205.json).
     [Recibos](performance/native-desert-two-gate-successor-filter-20261206.json).
+
+    Desde el selector en NVIDIA, Desierto 709 confirmó los ritmos
+    ×1 → ×5 → ×1 → ×5 en Draw. Tras el nacimiento natural a 324,78238 s,
+    el cuadro 2289 presentó el Home18 de huida a edad cero sobre el
+    cuerpo civil 1. Conservó el motor previo 6 y presentó el motor 5 con
+    el ticket del corredor. El cuadro 2316 presentó la retirada de Home18
+    y el 2318 la primera aproximación del facóquero. Los dos golpes
+    dejaron la hoja 5 a 20 HP y la 6 a 60 HP. Draw presentó la ausencia
+    del animal en el cuadro 2449 a ×5 y confirmó dos drenajes al volver
+    al menú. Esta pasada acredita la combinación desde el selector.
+    La pausa y el subpaso de ruina están cubiertos desde «Continuar».
+    [Recibo del selector](performance/native-desert-gate-target-at-birth-20261205.json).
 
     Con hojas compradas en (75,11) y (87,0), una duna dejaba la
     incursión pendiente: ninguna proyección perpendicular certificaba

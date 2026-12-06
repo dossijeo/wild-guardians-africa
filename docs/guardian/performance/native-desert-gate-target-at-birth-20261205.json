@@ -355,5 +355,52 @@
       "scope": "First cold submission at the saved origin; the route suffix starts past gate 6."
     },
     "scope": "Paid two-gate selector replay and ordinary Continue from a live Home18 checkpoint. Collision proof makes the animal wait for Home19 in this layout. No simultaneous collapse, civil movement and live independent gate motor is observed. Presentation and Game hit times differ between the selector and browser replay."
+  },
+  "freshSelectorTwoGatesNvidia": {
+    "revision": "cf53dcf846d834a4abea7a437b6742af353af343",
+    "scope": "New game from the biome selector in Edge, with ordinary Hosted wakeups, the configured WebGPU Worker and remote Draw. QA pins the seed and observes submissions. It places the center through a pointer event, submits the crop and wall purchases through the ordinary authority, and confirms hiring in the menu. The simulation owns the clock, spawn and rate changes.",
+    "adapter": {"vendor": "nvidia", "architecture": "turing"},
+    "standaloneSha256": "186fcca4db62334b0852142d7da405d0f18c7547df67c74e17734e081114098f",
+    "rawReceiptSha256": "23fe74a77670f762e4ce3804322e2ec68f5f9ff35e38d2f03e9165312c545ee5",
+    "seed": 709,
+    "paidGates": [
+      {"targetId": "structure-5", "x": 75, "z": 3, "cost": 10, "finalHp": 20},
+      {"targetId": "structure-6", "x": 87, "z": 0, "cost": 10, "finalHp": 60}
+    ],
+    "hiring": {"workerId": "worker-8", "cost": 30, "at": 4.299999999999988},
+    "ratesAtDraw": [
+      {"rate": 1, "frame": 43, "at": 0.7000000000000004},
+      {"rate": 5, "frame": 2262, "at": 300.1648999023051},
+      {"rate": 1, "frame": 2285, "at": 324.80913598046124},
+      {"rate": 5, "frame": 2449, "at": 391.06590468274}
+    ],
+    "raid": {"eventId": "event-18", "at": 324.78238085350813, "actorId": "animal-10", "species": "warthog"},
+    "civilHome": {"frame": 2265, "ticket": 9, "actorId": 8, "bodyId": 1, "age": 0, "gateIds": [5, 6]},
+    "flightHome": {
+      "frame": 2289, "ticket": 15, "bindingTicket": 14, "at": 332.7259046827927,
+      "actorId": 8, "bodyId": 1, "age": 0, "raidSpawnSequence": 18, "homeFlightSourceSequence": 5,
+      "gateIds": [5, 6], "gateTickets": [14, 8]
+    },
+    "firstFrameWithoutHome": {"frame": 2316, "at": 341.6259046827846},
+    "animalBodyId": 2,
+    "animalProgramsAtDraw": [
+      {"frame": 2318, "kind": 26, "purpose": "gate", "age": 0, "bindingTicket": 18},
+      {"frame": 2399, "kind": 27, "purpose": "gate", "age": 0, "bindingTicket": 20},
+      {"frame": 2408, "kind": 26, "purpose": "gate", "age": 0, "bindingTicket": 22},
+      {"frame": 2412, "kind": 27, "purpose": "gate", "age": 0, "bindingTicket": 24},
+      {"frame": 2425, "kind": 26, "purpose": "retreat", "age": 0, "bindingTicket": 26}
+    ],
+    "hits": [
+      {"attackId": "attack-22", "targetId": "structure-5", "at": 371.7459046827572, "beforeHp": 60, "hp": 40},
+      {"attackId": "attack-25", "targetId": "structure-5", "at": 381.875904682748, "beforeHp": 40, "hp": 20}
+    ],
+    "raidEndedAt": 390.7659046827399,
+    "animalAbsence": {"frame": 2449, "at": 391.06590468274, "rate": 5},
+    "finalCenterHp": 600,
+    "finalCoins": 500,
+    "workerAtRefuge": true,
+    "disposeAcknowledgementsAfterMenu": 2,
+    "diagnostics": {"pageErrors": 0, "httpRequestErrors": 0, "favicon404": 2, "authorityFault": null},
+    "limits": "One hardware pass with one worker and two paid gates. The raid replaces a civil Home on the same body and the pre-existing gate 6 binding remains in the submitted cohort. The first submitted animal route follows the first frame without Home. Covers the natural speed changes; menu pause and collapse are covered by the separate saved-game control. No device loss or simultaneous civil and animal movement is asserted here."
   }
 }
