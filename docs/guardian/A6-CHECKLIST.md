@@ -3335,8 +3335,17 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     conserva las dos asignaciones, sus poses y el reloj de la hoja
     6. El Draw nuevo recupera el vínculo del civil con la hiena y
     valida el Home19 que habilita el derrumbe a 929,45 s.
-    Quedan el guardado con Home18 activo y la prueba en NVIDIA con
-    la otra hoja en movimiento.
+    El guardado del mismo instante identifica el golpe letal y
+    conserva los tramos restantes de Home18 y Approach26. Continuar
+    reconstruye las dos rutas desde las poses guardadas y confirma
+    una sola retirada del portón a la hora original. El control CPU
+    rechaza un identificador de impacto ajeno y reproduce los hechos
+    pendientes hasta RaidEnded. En NVIDIA, Surface necesitó recibir
+    la publicación de Home19 antes de preparar el derrumbe. El avance
+    publica ese estado con el subpaso todavía pendiente y conserva la
+    hora del derrumbe. El recorrido físico llegó a los dos golpes al
+    centro y a la retirada. Queda calificar el derrumbe con la otra
+    hoja en movimiento.
     [Reproducción](../../tools/guardian/replay_desert_gate_ruin_flight.mjs).
     [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una

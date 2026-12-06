@@ -371,8 +371,13 @@ static int prepareAnimalRouteDraft(IntentState& s,const ActiveIntent& intent,
    const bool source=q->restoredCollapsingGate?
      mechanism!=s.gates.end()&&mechanism->second.status==0&&mechanism->second.mechanism==gate->attackGateMechanism:
      strike!=predecessor.end()&&strike->second.gateSource==gate&&strike->second.body==q->body;
+   const auto home=q->restoredCollapsingGate?gate->gateFlightHome:nullptr;
+   const auto worker=home?s.activeIntents.find(home->actor):s.activeIntents.end();
+   const bool restoredPair=worker!=s.activeIntents.end()&&spatial_body_count()==2&&nativeHomeBodyCurrent(s,worker->second)&&
+     s.routeSlots[worker->second.slot].homeBinding->requestSource==home&&
+     s.routeSlots[worker->second.slot].homeBinding->centerFlight.animal==q;
    if(!q->attackCenter||intent.retreat||!source||wall==s.targets.end()||wall->second.status!=1||
-      wall->second.kind!=3||(!gateFlightHomeRetired(s,*gate)&&
+      wall->second.kind!=3||(!restoredPair&&!gateFlightHomeRetired(s,*gate)&&
         (strike==predecessor.end()||!finishedGateFlightHomeCurrent(s,strike->second,*gate))))return -2;
  }
  d.route.attackGate=gate?gate->attackGate:q->attackGate;
@@ -487,8 +492,9 @@ static bool gateFlightHomeRetired(const IntentState& s,const NativeAnimalRouteRe
  const auto& retired=s.retiredGateFlightHome;
  const auto original=retired?retired->centerFlight.animal:nullptr;
  if(!home||!retired||retired->requestSource!=home||!original||
-    original->body!=q.body||original->actor!=q.actor||original->attackGate!=q.attackGate||
-    original->attackGateMechanism!=q.attackGateMechanism||
+    original->body!=q.body||original->actor!=q.actor||
+    (original->collapsingGateSource.get()!=&q&&(original->attackGate!=q.attackGate||
+      original->attackGateMechanism!=q.attackGateMechanism))||
     spatial_body_count()!=1||s.activeIntents.count(home->actor))return false;
  const auto worker=s.workers.find(home->actor);
  return worker!=s.workers.end()&&worker->second.inactiveSequence&&!worker->second.body&&!worker->second.bodyBound;

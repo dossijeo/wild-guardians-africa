@@ -5608,7 +5608,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_bind_restored_gate_collapse(double session,d
  const auto intent=s.activeIntents.find(uint64_t(actor));
  const auto gate=s.gates.find(uint64_t(gateId));
  const auto wall=s.targets.find(uint64_t(gateId));
- if(s.activeIntents.size()!=1||intent==s.activeIntents.end()||s.gates.size()>2||gate==s.gates.end()||
+ if(intent==s.activeIntents.end()||s.gates.size()>2||gate==s.gates.end()||
     gate->second.mechanism!=uint64_t(mechanism)||gate->second.status!=0||
     gate->second.from!=gate->second.target||!gate->second.crossings.empty()||
     wall==s.targets.end()||!wall->second.active||!wall->second.damageKnown||
@@ -5621,8 +5621,12 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_bind_restored_gate_collapse(double session,d
  }
  auto& current=intent->second;
  auto& request=current.animalRouteRequest;
+ const auto home=request?restoredCarryFlightHome(s,uint64_t(actor),request->body):nullptr;
+ const auto civil=s.workers.find(uint64_t(worker));
+ const bool paired=home&&home->actor==uint64_t(worker)&&civil!=s.workers.end()&&civil->second.center==request->center;
  if(!request||request->collapsingGateSource||current.retreat||!request->attackCenter||
-    current.slot>=s.routeSlots.size()||!restoredGateHomeCurrent(s,uint64_t(worker),request->center))return -2;
+    current.slot>=s.routeSlots.size()||(!paired&&(s.activeIntents.size()!=1||
+      !restoredGateHomeCurrent(s,uint64_t(worker),request->center))))return -2;
  const auto& route=s.routeSlots[current.slot];
  double x=request->x,z=request->z;
  for(size_t i=0;i<route.points.size();i+=2){
@@ -5633,7 +5637,10 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_bind_restored_gate_collapse(double session,d
  auto dependency=std::make_shared<NativeAnimalRouteRequest>();
  dependency->actor=request->actor;dependency->body=request->body;dependency->center=request->center;
  dependency->attackGate=uint64_t(gateId);dependency->attackGateMechanism=uint64_t(mechanism);
- dependency->restoredGateWorker=uint64_t(worker);
+ if(paired){
+   dependency->gateFlightHome=home;
+   request->gateFlightHome=home;
+ }else dependency->restoredGateWorker=uint64_t(worker);
  request->collapsingGateSource=std::move(dependency);
  request->restoredCollapsingGate=true;
  return 1;

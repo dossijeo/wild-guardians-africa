@@ -2229,7 +2229,7 @@ export function advanceReal(s,seconds,nav,options={}) {
           consume=>tick(s,step,nav,{clockRate:speed,solidWallRuin:{walls:new Set(walls),consume}}),null,speed);
         if(pending)return pending.then(result=>{
           if(result?.pendingRuinRecovery)return pendingRuin(result);
-          if(result?.kind===26)return {centerMotionPublication:result,remainingSeconds:remainingBeforeSubstep,
+          if(result?.kind===26||result?.kind===19)return {centerMotionPublication:result,remainingSeconds:remainingBeforeSubstep,
             ...(continuedSubstep&&budget<remainingBeforeSubstep-1e-9?{substepTailSeconds:budget}:{})};
           if(onClockSegment&&s.elapsed>start)onClockSegment({start,end:s.elapsed,realDuration:(s.elapsed-start)/speed,rate:speed});
           if(onTick)onTick();

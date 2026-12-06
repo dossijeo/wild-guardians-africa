@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {MessageChannel} from 'node:worker_threads';
 import {gunzipSync} from 'node:zlib';
-import {shelteredGateRouteStartup} from '../src/app/webgpu-native-startup.js';
+import {settledMixedFlightStartup,shelteredGateRouteStartup} from '../src/app/webgpu-native-startup.js';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
 import {deserialize,serialize} from '../src/persistence/snapshots.js';
 import {createConfirmedTerrainReceiver} from '../src/rendering/confirmed-terrain-receiver.js';
@@ -18,11 +18,11 @@ import {nativeProductionAuthority,untilProduction} from './helpers/native-produc
 import {readClientAssignment,settleReplacementFrame} from './helpers/native-center-ruin-recovery.js';
 import {fixture,flush,pair,preparedWorldDraw} from './helpers/remote-webgpu-fixture.js';
 
-async function playSecondNight(disk,{checkpoint=false,replaceDraw=false}={}){
+async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHomeCheckpoint=false,delayHomeArrival=false}={}){
  const start=deserialize(disk),{port1,port2}=new MessageChannel(),session='desert-second-night';
  const terrain=createTerrainPublication({port:port1,session,epoch:session,retainRevisions:true});
  const restoring=!!start.workerNativeAuthorityCheckpoint;
- let world,draw,state=start,firstCenter,ruin,spawnState,beforeRuin,afterRuin,pendingRuin;
+ let world,draw,state=start,firstCenter,ruin,spawnState,beforeRuin,afterRuin,pendingRuin,withHome,releaseHome,gateHomeCut;
  const events=[],errors=[];
  const receiver=createConfirmedTerrainReceiver({port:port2,session,confirmedElapsed:start.elapsed,
   retainRevisions:true,autoBootstrap:true,residency:{replace(){},remove(){}},
@@ -42,13 +42,17 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false}={}){
   receiver.confirm(sequence,elapsed);
  }
  async function command(input){
-  let done=false,hold;
+  let done=false,hold,gateFrames=0;
   const task=Promise.resolve(world.command(input)).finally(()=>{done=true;});
   task.catch(()=>{});
   const deadline=performance.now()+15000;
   while(!done&&performance.now()<deadline){
    await world.present();
    if(pendingRuin&&!draw&&!hold)hold=await retireDraw(world);
+   if(releaseHome&&state.elapsed>929.39&&++gateFrames===3){
+    assert(!done,'The ruin substep must still be waiting for Home19');
+    releaseHome();releaseHome=null;
+   }
   }
   assert(done,JSON.stringify({input,elapsed:state.elapsed,hold:!!hold,recovered:!!draw,
    issues:[...world.errors,...world.faults,...(draw?.errors??[])]}));
@@ -70,6 +74,14 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false}={}){
    return command({...input,seconds:cut.remainingSeconds});
   }
   await world.present();
+  if(result.centerMotionPublication?.phase==='gate-retired'){
+   assert.equal(gateHomeCut,undefined);
+   assert(!result.events.some(event=>event.type==='StructureRuined'));
+   assert.equal(state.workers[0].status,'home');
+   assert.equal(state.structures.find(s=>s.id==='structure-5').status,'collapsing');
+   gateHomeCut=state.elapsed;
+   return command({...input,seconds:result.centerMotionPublication.remainingSeconds});
+  }
   return result;
  }
  function observe(record){
@@ -92,6 +104,8 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false}={}){
   const options=restoring?savedNativeAuthorityOptions(disk):{chunkKeys};
   world=await nativeProductionAuthority(start,{...options,attach:false,nativeWorkerLifecycle:true,emptyBeastPhysics:true,drawFarmGate:true,
    onReady(record,{signal}={}){
+    if(delayHomeArrival&&record.kind==='home-arrival')
+     return new Promise(resolve=>{releaseHome=resolve;});
     if(!firstCenter&&record.kind==='animal-crop-route'&&record.resources.reference.purpose==='center')firstCenter=observe(record);
     if(record.kind==='barrier-addition'&&record.resources.nativeBarrierAddition?.retiredHome){
      if(replaceDraw==='before'&&!pendingRuin){
@@ -125,10 +139,12 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false}={}){
     await firstCenter;
     draw=await recoverGateApproachWithHome(world,state,await retireDraw(world));
    }
+   if(activeHomeCheckpoint&&!withHome&&firstCenter&&state.elapsed>928.15&&state.workers[0].nativeRouteAdmission==='native-home'&&
+      state.structures.find(s=>s.id==='structure-5').status==='collapsing')withHome=await save();
   }
   if(replaceDraw)assert(draw,'Expected to replace Draw at the selected ruin cut');
   assert.deepEqual([...errors,...world.errors,...world.faults,...(draw?.errors??[])],[]);
-  return {state,events,spawnState,shared:await firstCenter,ruined:await ruin,records:world.records,beforeRuin,afterRuin};
+  return {state,events,spawnState,shared:await firstCenter,ruined:await ruin,records:world.records,beforeRuin,afterRuin,withHome,gateHomeCut};
  }finally{
   await world?.close();terrain.dispose();receiver.dispose();
  }
@@ -305,4 +321,28 @@ test('Desert second night restores Draw with Home18 and the gate successor still
  assert.equal(collapse.simulationTime,929.4499999996146);
  assert.equal(ruined.clockElapsed,collapse.simulationTime);
  assert.deepEqual(events.filter(event=>event.type==='RaidEnded').map(event=>event.simulationTime),[961.8399999995852]);
+});
+
+test('Desert second night saves and reloads both routes before the gate collapses',{timeout:90000},async()=>{
+ const disk=gunzipSync(readFileSync(new URL('./fixtures/desierto259-natural-second-dawn.json.gz',import.meta.url))).toString();
+ const {events,withHome}=await playSecondNight(disk,{activeHomeCheckpoint:true});
+ assert(withHome);
+ const saved=deserialize(withHome),marker=settledMixedFlightStartup(saved);
+ assert.equal(marker?.version,7);
+ assert.equal(saved.workers[0].status,'fleeing');
+ assert.equal(saved.structures.find(s=>s.id==='structure-5').status,'collapsing');
+ assert.equal(marker.gateCollapse.gateId,'structure-5');
+ const forged=structuredClone(saved);
+ forged.workerNativeAuthorityCheckpoint.raidFlight.gateCollapse.hitId='event-1';
+ assert.throws(()=>savedNativeAuthorityOptions(serialize(forged)),/checkpoint differs from the saved cohort/);
+ const cold=await playSecondNight(withHome,{delayHomeArrival:true});
+ assert.equal(cold.gateHomeCut,929.4399999996147);
+ const home=cold.shared.bindings.find(row=>row.nativeHome)?.nativeHome;
+ const animal=cold.shared.bindings.find(row=>row.nativeAnimalCrop)?.nativeAnimalCrop;
+ assert.equal(cold.shared.clockElapsed,saved.elapsed);
+ assert.notEqual(home?.bodyId,animal?.bodyId);
+ for(const key of Object.keys(marker.workerPose))assert.equal(home?.sourceRequest.pose[key],marker.workerPose[key]);
+ for(const key of ['x','z','yaw','phase'])assert.equal(animal[key],marker.animalPose[key]);
+ const facts=rows=>rows.filter(event=>['StructureRuined','StructureHit','RaidEnded'].includes(event.type)&&event.simulationTime>saved.elapsed);
+ assert.deepEqual(facts(cold.events),facts(events));
 });

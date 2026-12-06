@@ -43,7 +43,7 @@ export async function attachWebGpuNativeResources({client,runtime,isCurrent,init
 // Restored mixed motion owes both saved origins before the clock runs.
 export function settledMixedFlightStartup(state){
  const cut=state.workerNativeAuthorityCheckpoint?.raidFlight;
- if(cut?.version===5||cut?.version===6)return nativeRaidFlightCheckpointActors(state,cut).marker;
+ if(cut?.version===5||cut?.version===6||cut?.version===7)return nativeRaidFlightCheckpointActors(state,cut).marker;
  if(state.raid?.daytime!==false||cut?.version!==1||!cut.homePath?.length||
     cut.homePending||cut.homeOpening||cut.retreat||cut.farmStop)return null;
  if(cut.strike){
@@ -193,16 +193,16 @@ export function publishSettledMixedFlightStartup(options={}){
  return publishSavedStartup(options,'Mixed flight',(bindings,clock,cut)=>{
   const home=bindings.find(r=>r.nativeHome?.actorId===cut.actorId&&r.nativeHome.sourceRequest?.raidSpawnSequence===cut.spawnSequence&&
    isSavedOrigin(r,r.nativeHome,clock,cut.at)&&
-   (!cut.strike&&!cut.homeRecovery||Object.keys(cut.workerPose).every(key=>r.nativeHome.sourceRequest.pose[key]===cut.workerPose[key]))&&
+   (!cut.strike&&!cut.homeRecovery&&!cut.gateCollapse||Object.keys(cut.workerPose).every(key=>r.nativeHome.sourceRequest.pose[key]===cut.workerPose[key]))&&
    (!cut.homeRecovery||r.nativeHome.worldBoundary.effectiveTime===cut.at&&r.nativeHome.sourceRequest.flightRecoveryHit===cut.homeRecovery.firstImpact&&
     r.nativeHome.sourceRequest.recoveryExit===cut.homeRecovery.exitRemaining));
   const animal=bindings.find(r=>r.nativeAnimalCrop?.actorId===cut.animalId&&(cut.strike?
    matchesSavedStrikeOrigin(r,clock,cut.at,cut.strike,nativeEntityNumericId(cut.animalPose.targetId),undefined)&&
     ['x','z','yaw','phase'].every(key=>r.nativeAnimalCrop[key]===cut.animalPose[key]):
    r.nativeAnimalCrop.kind===26&&r.nativeAnimalCrop.purpose==='center'&&isSavedOrigin(r,r.nativeAnimalCrop,clock,cut.at)&&
-   (!cut.homeRecovery||r.nativeAnimalCrop.worldBoundary.effectiveTime===cut.at&&r.nativeAnimalCrop.targetId===nativeEntityNumericId(cut.animalPose.targetId)&&
+   (!cut.homeRecovery&&!cut.gateCollapse||r.nativeAnimalCrop.worldBoundary.effectiveTime===cut.at&&r.nativeAnimalCrop.targetId===nativeEntityNumericId(cut.animalPose.targetId)&&
     ['x','z','yaw','phase'].every(key=>r.nativeAnimalCrop[key]===cut.animalPose[key]))));
-  if(cut.homeRecovery&&home?.nativeHome.bodyId===animal?.nativeAnimalCrop.bodyId)return null;
+  if((cut.homeRecovery||cut.gateCollapse)&&home?.nativeHome.bodyId===animal?.nativeAnimalCrop.bodyId)return null;
   return home&&animal?{home,animal}:null;
  });
 }

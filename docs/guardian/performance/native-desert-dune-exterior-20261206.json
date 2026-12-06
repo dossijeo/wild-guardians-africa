@@ -383,10 +383,10 @@
       "raidEnded": 961.8399999995852,
       "existingFlightAndRuinCasesPassed": 51,
       "checkpointCuts": {
-        "sharedApproach": {"at": 928.1999999996158, "reason": "physics-active"},
+        "sharedApproach": {"at": 928.1999999996158, "saved": true, "raidFlightVersion": 7, "gateStatus": "collapsing", "coldApproach": true, "coldHome": true},
         "afterHome19": {"at": 928.5999999996154, "saved": true, "gateStatus": "collapsing", "coldApproach": true},
         "afterRuin": {"at": 929.5499999996146, "saved": true, "gateStatus": "ruined", "coldApproach": true},
-        "regression": "Both settled-Home disk reloads preserve the exact starting pose and reproduce only the remaining events. Continuar's route selector refuses an altered lethal hit."
+        "regression": "The shared Home18 and both settled-Home disk reloads preserve the exact starting poses and reproduce only the remaining events. The paired checkpoint refuses a foreign lethal-impact ID."
       },
       "drawLossAfterGateRuin": {
         "backend": "Deterministic GPU with production Host and authority ports, canonical WASM and original hyena rig.",
@@ -408,11 +408,25 @@
         "approach": {"actorId": 15, "ticket": 12},
         "proof": "The replacement presents both existing route clocks at the held time. Home19 then retires the civil. Draw checks that Home receipt for the same Approach26 at gate removal, and the original raid completes."
       },
-      "arch": {
-        "standalone": "46ff9e6c18a10c16835f3fb60e158f0ddf60a1f37f805feccaea620bcd3eef9c",
-        "pthread": "a2d0fe08d9d560997a99447040f27285efc0250bd4c94225d6c96d27fd358c91"
+      "coldHome18Nvidia": {
+        "saveSha256": "94c2f314c69201f6bf797caa7e1a25905edfb26d11344a7d76819ff2fc9e368f",
+        "adapter": "NVIDIA Turing via Edge WebGPU",
+        "entry": "Continuar through the ordinary menu, with observation of Host submissions and the Surface publication waits.",
+        "pairedFirstSubmission": {"frame": 68, "at": 928.1999999996158, "homeBody": 1, "animalBody": 2, "relativeAges": [0,0]},
+        "homePublication": 929.4399999996147,
+        "ruin": {"frame": 90, "at": 929.4499999996146, "entity": "structure-5", "retainedAnimalBody": 2},
+        "centerHitTimes": [956.4699999995901, 960.5499999995864],
+        "raidEnded": 968.2899999995793,
+        "absenceFrame": 313,
+        "drained": true,
+        "before": "The first physical run attempted the ordinary wall mirror during Home19 preparation. Waiting for Home19 without publishing it then left Surface waiting for the Home absence. The final control publishes Home19 before reserving the same ruin substep.",
+        "console": "No page exceptions or runtime fault. Two HTTP 404 messages were reported without resource URLs in the receipt."
       },
-      "limits": ["The second night uses the genuine dawn produced by the legacy movement reference. The native peer gate is at a settled open pose by the collapse. Disk reload with Home18 active and physical GPU remain unqualified."]
+      "arch": {
+        "standalone": "bba70a2c946b61a618a4fb4d01040b6d06befaada48ae1ebfb72c61170412bb6",
+        "pthread": "6d0b2d630077378f05936b6bb0b0c67c73e53f8485734af0c753ca503b8ecf7e"
+      },
+      "limits": ["The second night uses the genuine dawn produced by the legacy movement reference. The native peer gate is at a settled open pose by the collapse, so this receipt does not qualify a moving peer leaf at the ruin."]
     },
     "nativeAttemptFromReferenceDawn": {
       "revision": "36d09572d",

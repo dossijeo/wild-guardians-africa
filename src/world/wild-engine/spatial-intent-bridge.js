@@ -1315,7 +1315,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       farmTicket:farm?.reference.worldBoundary.ticket??null,raidSpawnSequence:marker.spawnSequence};
     const pair={raid:state.raid,animal,worker,event:marker.spawnSequence,animalBody:body,workerBody,
       birth,centerAttack:!!retreat||subject?.purpose==='center',carryCrop:state.biome==='desierto'&&!!subject&&!subject.purpose,
-      cold:true,coldStrike:!!marker.strike,coldRetreat:!!retreat,farmSequence:farm?.assignmentSequence,
+      cold:true,coldStrike:!!marker.strike,coldRetreat:!!retreat,gateAttack:!!marker.gateCollapse,farmSequence:farm?.assignmentSequence,
       ...(marker.homeOpening?{homeOpening:{...marker.homeOpening,at:marker.at,gates:marker.gates,pending:marker.version===4}}:{}),
       ...(marker.homePath?{gateIds:savedRaidFlightHomeGateIds(marker)}:{})};
     raidFlight=pair;

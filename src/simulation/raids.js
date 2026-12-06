@@ -897,8 +897,11 @@ function nativeDesertMovingHomeCenterRaid(state,animal,requiresGate=false){
 // The live snapshot retains the worker while the acquired hit hands off to
 // the next animal route. Save checkpoints use their own route proof.
 export function nativeDesertLiveHomeAfterGateHit(state,worker){
- if(worker.nativeRouteAdmission!=='native-home'||nativeRaidFlightWorker(state)!==worker)return false;
+ if(nativeRaidFlightWorker(state)!==worker)return false;
  const animal=state.raid?.animals?.[0];
+ if(worker.nativeRouteAdmission==='pending-raid-flight-resources')
+   return nativeDesertGateCenterSuccessor(state,animal,{allowUnboundHome:true})?.worker===worker;
+ if(worker.nativeRouteAdmission!=='native-home')return false;
  if(nativeDesertGateCenterSuccessor(state,animal)?.worker===worker)return true;
  const spawn=desertMovingHomeSpawn(state,animal);
  if(!spawn||spawn.raidFacts.actors[0].hitsRemaining!==2||animal.status!=='walking'||!animal.hitApplied||
@@ -1559,11 +1562,13 @@ function nativeGateToCenterOwner(state,animal){
    hit.presentation?.target?.gate===true&&hit.presentation.shield===null&&hit.simulationTime===damage.simulationTime?
    {center,gate,hit}:null;
 }
-export function nativeDesertGateCenterSuccessor(state,animal){
+export function nativeDesertGateCenterSuccessor(state,animal,{allowUnboundHome=false}={}){
  if(!desertSecondNightHyena(state,animal)||state.workers.length!==1||
     animal.magicDown||animal.magicImpact||(animal.magicStunUntil??0)>state.elapsed||
     !['walking','attacking','retreating'].includes(animal.status))return null;
- const worker=state.workers[0],home=worker.nativeRouteAdmission==='native-home'&&nativeRaidFlightWorker(state)===worker;
+ const worker=state.workers[0],home=nativeRaidFlightWorker(state)===worker&&
+   (worker.nativeRouteAdmission==='native-home'||allowUnboundHome&&worker.status==='fleeing'&&
+     [undefined,'pending-raid-flight-resources'].includes(worker.nativeRouteAdmission));
  if(!home&&!shelteredWorker(worker))return null;
  const center=state.structures[0],spawn=state.events.findLast(event=>event.type==='RaidSpawned'&&event.raidFacts?.id===state.raid.id);
  if(center?.kind!=='center'||worker.centerId!==center.id||!operational(center)||spawn?.raidFacts.day!==state.day||
@@ -1655,7 +1660,7 @@ export function nativeCropRouteSubject(state,animal,flightWorker=null,native=nul
  }
  const target=raidTarget(state,animal.targetId);
  if(target?.kind==='center'&&(!native||native.purpose==='center')&&animal?.species==='hyena'){
-   const gate=nativeDesertGateCenterSuccessor(state,animal);
+   const gate=nativeDesertGateCenterSuccessor(state,animal,{allowUnboundHome:!!flightWorker});
    if(gate?.center===target&&!animal.approachShieldId&&!spellAt(state,'shield',target)&&animal.approach&&
       (flightWorker?flightWorker===gate.worker:shelteredWorker(gate.worker))&&
       (!native||native.target===Number(target.id.slice(10))&&native.center===native.target))

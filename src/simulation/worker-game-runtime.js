@@ -111,13 +111,14 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
     const restoredHome=motion?.kind===18,flightStop=motion?.kind===24;
     const spawn=flightStop&&motion.phase==='spawn';
     const nightHome=motion?.kind===19;
-    const retirement=nightHome&&motion.phase==='retired'?copyNativeHomeArrivalAttestation(motion.retirement):null;
+    const gateHome=nightHome&&motion.phase==='gate-retired';
+    const retirement=nightHome&&(motion.phase==='retired'||gateHome)?copyNativeHomeArrivalAttestation(motion.retirement):null;
     const actor=Number.isSafeInteger(motion?.actorId)&&motion.actorId>0;
     const attack=motion?.kind===27?Number.isSafeInteger(motion.attackId)&&motion.attackId>0:motion?.attackId===undefined;
     if(item.kind!=='steps'||motion?.version!==1||![2,4,18,19,24,26,27].includes(motion.kind)||!attack||
        !boundary||!Number.isFinite(result.elapsed)||boundary.effectiveTime>result.elapsed||!Number.isSafeInteger(done)||
        !Number.isFinite(remaining)||remaining>command.seconds||result.unchanged||cut!==undefined||
-       tail!==undefined&&(!(wallReference?.collapse||expiredShield)||!Number.isFinite(tail)||tail<=1e-9||tail>remaining||tail>.020000001)||
+       tail!==undefined&&(!(wallReference?.collapse||expiredShield||gateHome||nightHome&&motion.phase==='endpoint')||!Number.isFinite(tail)||tail<=1e-9||tail>remaining||tail>.020000001)||
        restoredHome&&(done!==0||remaining!==command.seconds||boundary.effectiveTime!==result.elapsed)||
        (ruin||wallRuin?motion.actorId!==undefined||boundary.effectiveTime!==result.elapsed||remaining<0||remaining>=command.seconds||
          done<(remaining?0:1)||done>planned-(remaining?1:0)||!Array.isArray(result.nativeWorldResources)||
@@ -126,7 +127,8 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
            !result.nativeWorldResources.some(resource=>resource.kind===4&&sameNativeWorldBoundary(resource.worldBoundary,boundary)&&
              sameNativeWorldBoundary(resource.nativeCenterRuin?.acquired,boundary))):
          nightHome?!actor||remaining<0||done<(remaining?0:1)||done>planned-(remaining?1:0)||
-           (retirement?done!==0||remaining!==command.seconds||boundary.effectiveTime!==result.elapsed||
+           (retirement?(gateHome?remaining<=0||!retirement.reference.sourceHome.reference.sourceRequest?.raidSpawnSequence:
+             done!==0||remaining!==command.seconds)||boundary.effectiveTime!==result.elapsed||
              retirement.reference.actorId!==motion.actorId||!sameNativeWorldBoundary(retirement.reference.worldBoundary,boundary):
              motion.phase!=='endpoint'||motion.retirement!==undefined):
          flightStop?!actor||remaining<0||done<(remaining?0:1)||done>planned-(remaining?1:0)||
