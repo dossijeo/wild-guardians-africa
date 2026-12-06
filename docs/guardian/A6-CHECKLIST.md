@@ -4888,6 +4888,17 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   control termina tras el primer corredor.
   [Recibo](performance/native-mixed-crop-wave-terrain-20261130.json) ·
   [Selección acotada con filtro de paso en Detour 1.6.0](https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/Detour/Source/DetourNavMeshQuery.cpp#L297-L442).
+
+  La pasada larga con la misma cámara sustituyó Draw tras el cuadro 284.
+  Los dos fences del sustituto acreditaron 12 programas en su cuadro 1,
+  incluido `attack-9624` sobre el cuerpo 14 a edad 1,50 s. Game
+  confirmó ese golpe una sola vez. El rinoceronte adquirió Retreat sobre
+  el mismo cuerpo y salió. Al alcanzar el límite de 710 s del arnés, hubo
+  13 retiradas iniciadas, ocho salidas y ocho animales activos. El reloj
+  seguía avanzando sin fallo de autoridad ni rechazo de empaquetado.
+  Sigue pendiente comprobar la salida del grupo completo con esta entrada.
+  El contrato de guardado y la preparación de entrada pasan 76 pruebas.
+  [Recibo](performance/native-mixed-crop-wave-terrain-20261130.json).
   [Contraste WASM y NVIDIA](performance/native-mixed-crop-wave-terrain-20261130.json).
 - [ ] **A6-09 — Aceptación integrada real.** WASM/WebGPU con animales y
   trabajadores: obstáculos, tráfico, puertas, bloqueo síncrono de preparación
