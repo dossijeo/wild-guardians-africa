@@ -327,6 +327,7 @@ try {
     const lethal={...strike,snapshot:serialize(state),lethal:true};
     boundaries.push({gateCollapse:await verifySavedGateMotion(lethal)});
     boundaries.push({gateCollapseHeldRetreat:await verifySavedGateMotion({...lethal,holdRetreat:true})});
+    boundaries.push({gateCollapseDrawReplacement:await verifySavedGateMotion({...lethal,loseDrawWhileCollapsing:true})});
   }
   boundaries.push({rates,paused,shared,drained:true,restoredGateRetreats,...(cold&&{cold}),...(desertGate&&{restoredGateStrikes,restoredGateApproaches})});
   assert.deepEqual([...authority.faults, ...authority.errors, ...errors], []);
@@ -340,7 +341,7 @@ try {
   receiver.dispose();
 }
 
-async function verifySavedGateMotion({snapshot,epoch,approach=false,retreat=false,lethal=false,holdRetreat=false},loseDraw=false){
+async function verifySavedGateMotion({snapshot,epoch,approach=false,retreat=false,lethal=false,holdRetreat=false,loseDrawWhileCollapsing=false},loseDraw=false){
   const {initial}=prepareSavedWorkerCheckpoint(snapshot,catalog,{module:wasm,normalizeForStart:true});
   const saved=deserialize(initial.snapshot),before=saved.raid.animals[0];
   const cut=approach||retreat?shelteredGateRouteStartup(saved):shelteredCenterStrikeStartup(saved);
@@ -383,6 +384,15 @@ async function verifySavedGateMotion({snapshot,epoch,approach=false,retreat=fals
     let current=saved,checkedRetreat=false,ruinFrame=null,remaining,retreatPrelude=null;
     for(let i=0;i<(holdRetreat ? 1800 : 900)&&current.raid;i++){
       await restored.present();
+      const collapse=current.structures.find(s=>s.id==='structure-5');
+      if(loseDrawWhileCollapsing&&collapse?.status==='collapsing'&&collapse.collapseRemaining>.1&&
+        restored.host.inspect().nativeRouteFrame.bindings.some(row=>row.nativeAnimalCrop?.purpose==='retreat'&&row.relativeTime>.1)){
+        assert.deepEqual(damage,[['structure-5',0]]);
+        assert.equal(hits.length,1);
+        const checkpoint=await restored.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+        assert.equal(checkpoint.saveAvailable,false);
+        return await verifyGateDrawReplacement(restored,{strike:false,retreat:true,whileCollapsing:true});
+      }
       const priorAt=current.elapsed,seconds=remaining??(holdRetreat ? .01 : .05);
       const advance=restored.command({kind:'advance',seconds,steps:1,nightFastForward:true});
       const gate=readyRetreat&&current.structures.find(s=>s.id==='structure-5');
@@ -445,8 +455,8 @@ async function verifySavedGateMotion({snapshot,epoch,approach=false,retreat=fals
   }finally{readyRetreat?.();await restored.close();}
 }
 
-async function verifyGateDrawReplacement(restored,{strike,retreat}){
-  for(let i=0;i<10;i++){
+async function verifyGateDrawReplacement(restored,{strike,retreat,whileCollapsing=false}){
+  for(let i=0;i<(whileCollapsing?0:10);i++){
     await restored.command({kind:'advance',seconds:.05,steps:1,nightFastForward:false});
     await restored.present();
   }
@@ -494,6 +504,7 @@ async function verifyGateDrawReplacement(restored,{strike,retreat}){
 
     restored.authority.resumeNativeIntentProduction(hold);
     const next=await restored.command({kind:'advance',seconds:.05,steps:1,nightFastForward:false});
+    assert(!next.events.some(event=>event.type==='StructureHit'||event.type==='AnimalLogicalHit'));
     const animal=JSON.parse(next.snapshot).raid.animals[0],previous=frozen.raid.animals[0];
     if(strike){
       assert.equal(animal.attackId,previous.attackId);

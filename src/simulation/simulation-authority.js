@@ -1419,9 +1419,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       motion.yaw!==(animal.heading??0)||motion.phase!==(animal.motionPhase??0))return null;
    return animal;
   }
-  function gateRetreatCheckpoint(){
+  function gateRetreatCheckpoint({allowCollapsing=false}={}){
    if(!nativeWorkerLifecycle||!nativeBodies||!session.core.wasm.nav_animal_restore_gate_retreat||!civilShieldPhysicsAvailable())return null;
-   const animal=game.raid?.animals[0],site=shelteredGateRetreatSubject(game,animal);
+   const animal=game.raid?.animals[0],site=shelteredGateRetreatSubject(game,animal,{allowCollapsing});
    if(!site||nativeGateOwners.length!==1||nativeGateOwners[0]!==site.target||
       !settledGateCheckpointPose(site.target)||!planner.nativeWorkerHomeInactive(site.worker.id))return null;
    const motion=planner.nativeAnimalCropState(animal.id);
@@ -3649,7 +3649,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         if((savedFlight||movingHomeFlight)&&planner.nativeRestoredPendingFlight())return {version:2,pendingFlight:true,members:[]};
       }
       if(!workersAtRefuge)return null;
-      const gate=kind===27?gateStrikeCheckpoint():animal.status==='retreating'?gateRetreatCheckpoint():gateApproachCheckpoint();
+      const gate=kind===27?gateStrikeCheckpoint():animal.status==='retreating'?
+        gateRetreatCheckpoint({allowCollapsing:true}):gateApproachCheckpoint();
       if(gate===animal){
         const execution=recoveryExecution({kind,actorId:Number(animal.id.slice(7))});
         const purpose=animal.status==='retreating'?'retreat':'gate';

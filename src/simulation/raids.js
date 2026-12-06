@@ -1478,7 +1478,7 @@ export function shelteredGateStrikeSubject(state,animal){
  const subject=shelteredGateTarget(state,animal);
  return subject?{...subject,saved}:null;
 }
-export function shelteredGateRetreatSubject(state,animal){
+export function shelteredGateRetreatSubject(state,animal,{allowCollapsing=false}={}){
  const owner=shelteredGateRaidWorker(state,animal);
  if(!owner||animal.status!=='retreating'||animal.targetId||animal.reservation||!animal.hitApplied||
     animal.hitsRemaining!==0||animal.magicDown||(animal.magicStunUntil??0)>state.elapsed||
@@ -1487,8 +1487,9 @@ export function shelteredGateRetreatSubject(state,animal){
  const index=state.events.findLastIndex(e=>e.type==='AnimalLogicalHit'&&e.attackId===animal.attackId&&
    e.species===animal.species&&e.presentation?.target?.kind==='wall'&&e.presentation.target.gate===true&&
    e.presentation.shield===null&&e.simulationTime>=spawn.simulationTime&&e.simulationTime<=state.elapsed);
- const hit=state.events[index],damage=state.events[index-1],target=hit&&raidTarget(state,hit.targetId);
- if(!target||target.kind!=='wall'||!target.gate||!nativeGateModelId(target.material)||target.status!=='intact'||
+ const hit=state.events[index],damage=state.events[index-1],target=hit&&state.structures.find(s=>s.id===hit.targetId);
+ const collapsing=allowCollapsing&&target?.status==='collapsing'&&target.hp===0&&target.collapseRemaining>0;
+ if(!target||target.kind!=='wall'||!target.gate||!nativeGateModelId(target.material)||(target.status!=='intact'&&!collapsing)||
     (target.gateOpen!==0&&target.gateOpen!==1)||damage?.type!=='StructureHit'||damage.targetId!==target.id||
     damage.animalId!==animal.id||damage.simulationTime!==hit.simulationTime||damage.structureHit.hp!==target.hp)return null;
  const center=state.structures.find(s=>s.id===worker.centerId),exit=animal.exit??animal.spawn;

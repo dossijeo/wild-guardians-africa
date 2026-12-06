@@ -886,6 +886,21 @@
         "local": ".cache/desert-engaged-gate/installed-replay-final2.log",
         "sha256": "20d6e60490310f38a66221dbf808bb7231346c67710f6a4d9ee2dea09e8a865f"
       },
+      "drawReplacementWhileCollapsing": {
+        "command": "node --no-warnings tools/guardian/replay_canyon_selector_flight.mjs --desert-gate-collapse --desert-gate-loss",
+        "elapsed": 356.9859046828081,
+        "age": 0.14999999105930328,
+        "body": 1,
+        "kind": 26,
+        "purpose": "retreat",
+        "checkpointAvailable": false,
+        "additionalHitsAfterResume": 0,
+        "baselineFailure": "The authority returned no recoverable route while the gate was still collapsing.",
+        "proof": {
+          "local": ".cache/desert-engaged-gate/draw-loss-collapse-first.log",
+          "sha256": "3d48e01d744be4298c313f505e149be16084dfa279aa2aa86a594e89f220186d"
+        }
+      },
       "installedHeldRetreat": {
         "elapsed": 352.63590468281205,
         "clipAge": 0.4499999999995907,

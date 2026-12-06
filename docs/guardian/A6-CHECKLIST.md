@@ -3010,8 +3010,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     Retreat conservados. Tras RaidEnded se dibuja la ausencia y Draw drena.
     El Host rechaza la preparación que omite el reloj de Retreat.
     La prueba ajustó a 20 puntos la hoja de un guardado de golpe ya
-    existente. Quedan la recuperación durante o después del derrumbe
-    y el caso en que el animal todavía tiene cuota de golpes.
+    existente. El replay de pérdida durante la caída, con el mecanismo
+    todavía presente, recupera el cuerpo y la edad ya adquiridos.
+    Reanuda Retreat sin un impacto adicional y sigue rechazando el
+    guardado en esa fase. Quedan la pérdida con la retirada del
+    mecanismo ya en preparación o confirmada, la validación física
+    de estos cortes y el caso en que el animal aún tiene cuota de golpes.
     [Guardado en Strike27 y recorrido continuo](performance/native-desert-civil-home-startup-20261205.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
