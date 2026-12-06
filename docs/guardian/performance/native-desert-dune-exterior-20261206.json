@@ -371,6 +371,56 @@
       "workerHome": 929.499999999635,
       "raidEnded": 965.9499999996018
     },
+    "movingPeerNativeExperiment": {
+      "scope": "Controlled native transaction with both routes acquired through production Game, resource ports and deterministic Host. The probe calls the WASM gate cut directly after driving Game to its pre-step boundary.",
+      "startingPoint": "Desert seed 259, post-lethal-hit checkpoint from the second night. The fixture moves the Home origin to the other side of gate 6 and starts that leaf closed. A loader override admits the synthetic closed reserved leaf in the v7 checkpoint codec.",
+      "simulationTime": [
+        929.4399999996147,
+        929.4499999996146
+      ],
+      "gateEntityRemoved": 5,
+      "gateMechanismRemoved": 1,
+      "peerEntityRetained": 6,
+      "homeBody": 1,
+      "approachBody": 2,
+      "baseStandaloneSha256": "bba70a2c946b61a618a4fb4d01040b6d06befaada48ae1ebfb72c61170412bb6",
+      "trialStandaloneSha256": "7c6bb3cb8458a95484c5ae53246c2a81d2344328fe1050bc56b5e9a3995c0345",
+      "fixtureSha256": "63581fb76b40de821b0496415707f8e2e98ce6e8ec02e0d7d0670bd78f33487d",
+      "baseReservationStatus": -2,
+      "trialReservationStatus": 1,
+      "cancelledReservation": {
+        "status": 1,
+        "barriers": [
+          6,
+          6
+        ]
+      },
+      "rejected": {
+        "wrongBody": -2,
+        "wrongMechanism": -2,
+        "concurrentReservation": -4,
+        "beforeSubstep": -2,
+        "foreignGate": -2,
+        "secondConsumption": -2
+      },
+      "advancedRoutes": 2,
+      "consumptionStatus": 1,
+      "barriers": [
+        6,
+        3
+      ],
+      "peerOpening": {
+        "atReservation": 0.7070014440525559,
+        "beforeConsumption": 0.7236681107192074,
+        "afterConsumption": 0.7236681107192074
+      },
+      "unchangedAcrossConsumption": {
+        "homeExecutionRow": true,
+        "approachExecutionRow": true,
+        "peerGatePoseRow": true
+      },
+      "open": "The trial WASM stays private. The product authority and Draw still need to admit the paired Home, Approach and retained gate motor together. The case needs an ordinary checkpoint and a physical first submit."
+    },
     "nativeSecondNightProduct": {
       "fixture": "tests/fixtures/desierto259-natural-second-dawn.json.gz",
       "dawnSha256": "61321b269122fa971d4eb1c81efb1284fdbadaaedf0f97572622dd70a76393a1",

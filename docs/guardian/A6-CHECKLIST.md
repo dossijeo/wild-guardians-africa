@@ -3345,7 +3345,14 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     publica ese estado con el subpaso todavía pendiente y conserva la
     hora del derrumbe. El recorrido físico llegó a los dos golpes al
     centro y a la retirada. Queda calificar el derrumbe con la otra
-    hoja en movimiento.
+    hoja en movimiento. Un control de CPU desplazó el origen de Home18
+    al otro lado de la hoja sana y partió con esa hoja cerrada. La
+    reserva del derrumbe se rechazó con el WASM publicado. El
+    candidato privado consumió un solo subpaso a 929,45 s con los dos
+    cuerpos activos. La hoja sana avanzó de 70,70 % a 72,37 %. Sus
+    datos de pose y los de ambas rutas se conservaron al retirar las
+    tres barreras de la hoja derruida. Faltan la admisión conjunta
+    desde la autoridad y el primer dibujo de producto.
     [Reproducción](../../tools/guardian/replay_desert_gate_ruin_flight.mjs).
     [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
