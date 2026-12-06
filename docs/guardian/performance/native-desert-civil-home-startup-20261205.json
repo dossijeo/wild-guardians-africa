@@ -1062,6 +1062,40 @@
       "diagnostic": "Bypassing only that admission in a private loader lets Strike27 acquire, then native Game rejects the next mover after the first hit. A canceled or skipped hit is not a valid recovery.",
       "local": ".cache/desert-engaged-gate/first-bite-lethal-gate-probe.log",
       "sha256": "c22b6f0ffc57400004942337b2e6cd371bd76b349be0b93510604f57dc60153b"
+    },
+    "nativeCandidate": {
+      "scope": "Private standalone WASM, actual authority and deterministic Draw. The candidate stops at cancellation of the gate ruin proposal, before any removal or second strike.",
+      "route": {
+        "target": "structure-2",
+        "bodyId": 1,
+        "ticket": 4,
+        "effectiveTime": 352.11090468281253,
+        "firstDraw": 2,
+        "remainingCollapseAtObservation": 1.3200000000000003,
+        "segments": 38,
+        "ordinarySweepUnsupported": 6,
+        "mechanismSweepPassed": 38
+      },
+      "ruin": {
+        "preparedAt": 353.4359046828113,
+        "plannedEnd": 353.4559046828113,
+        "previousTicket": 4,
+        "candidateTicket": 5,
+        "staged": 1,
+        "wrongGeneration": -2,
+        "wrongMechanism": -2,
+        "cancelled": 1
+      },
+      "probe": {
+        "checkCommand": "node .cache/desert-engaged-gate/next-target/check-stage.mjs",
+        "manifest": ".cache/desert-engaged-gate/next-target/successor-stage-probe.manifest.json",
+        "patchSha256": "4132908fea2e6fb700f650aa5d902287a4e4da0c5545cb28e8a548bbe0e53a7b",
+        "standaloneSha256": "3a1d6f295a425d994021698ab579e2b1f4a176b4107579590df47ee68c9529bd",
+        "proof": {
+          "local": ".cache/desert-engaged-gate/next-target/exact-stage.log",
+          "sha256": "aa4cba5692499144ce9672e9b60860fd569c63bade3cb5f9cf0e202120c83e6a"
+        }
+      }
     }
   }
 }

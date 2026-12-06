@@ -3027,8 +3027,14 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     anterior y completa la incursión. El arnés espació los avances
     para alcanzar ese corte con Draw en frío. Si aún queda un golpe,
     Game reserva el centro mientras el portón sigue cayendo y gasta
-    allí el golpe restante. Esa transición queda pendiente en el
-    flujo nativo.
+    allí el golpe restante. En el control nativo privado, el
+    mismo cuerpo adquiere y dibuja la ruta al centro. La envolvente
+    conservadora rechaza seis de sus 38 tramos, aunque los 38 pasan
+    el barrido del mecanismo registrado. Con esa dependencia en
+    la ruta, WASM reserva la retirada en el subpaso de ruina,
+    rechaza un mecanismo o una generación ajenos y permite cancelar
+    conservando el mundo. Quedan la adquisición de esa retirada en
+    el flujo ordinario, el golpe siguiente y su recuperación.
     [Guardado en Strike27 y recorrido continuo](performance/native-desert-civil-home-startup-20261205.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
