@@ -3326,9 +3326,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     reconstruye el rig original a la edad retenida y acredita que
     falta la hoja 5. La autoridad exige ese primer envío para
     reanudar. Los dos golpes al centro y RaidEnded mantienen su
-    orden y hora. Quedan el guardado con Home18 activo, la pérdida
-    de Draw antes del commit del derrumbe y la prueba en NVIDIA con
-    la otra hoja en movimiento.
+    orden y hora. También se pierde Draw con el paquete del derrumbe
+    preparado antes del commit. La hoja sigue en pie durante el
+    relevo. El nuevo Draw acredita el corte con el mismo Approach26
+    y acepta repetir el subpaso solo con un ticket nuevo y el mismo
+    recibo Home19. Se confirma un solo derrumbe y se completa la
+    incursión. Quedan el guardado con Home18 activo y la prueba en
+    NVIDIA con la otra hoja en movimiento.
     [Reproducción](../../tools/guardian/replay_desert_gate_ruin_flight.mjs).
     [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una

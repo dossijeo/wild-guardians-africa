@@ -14,7 +14,7 @@ import {copyAnimalCropClock} from './remote-clock-bindings.js';
 import {copyRestoredWallRepairClock,recoveredWallRepairDeclaration,recoveredWallRepairs,recoveredWallRepairSampleMatches,restoredWallRepairKey} from '../world/restored-wall-repair-reference.js';
 import {WALL_REPAIR_DURATION} from '../simulation/structure-presentation.js';
 import {copyNativeBarrierClock} from './remote-clock-bindings.js';
-import {copyNativeBarrierAdditionReference,sameNativeBarrierAdditionReference,copyNativeBarrierAdditionAttestation} from '../world/native-barrier-addition.js';
+import {copyNativeBarrierAdditionReference,sameNativeBarrierAdditionReference,copyNativeBarrierAdditionAttestation,matchesRecoveredGateRuinRetry} from '../world/native-barrier-addition.js';
 import {nativeFarmIdlePhaseOffset,nativeIdleCyclePhaseOffset} from './native-farm-idle-phase.js';
 import {nativeClockResourceEnd} from './native-clock-resource-end.js';
 import {copyNativeTaskRouteStopReference,copyNativeTaskRouteStopAttestation,sameNativeTaskRouteStopReference} from '../world/native-task-route-stop.js';
@@ -79,6 +79,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
       opportunityId:request.opportunityId,accepted,...(reason?{reason}:{})});
   }
   let recovered=null,recoveredSubmission=null;
+  let recoveredGateRuin=null;
   const submittedWallRepair=(frame,repair)=>{
     const samples=recoveredWallRepairs(repair).map(row=>frame?.bindings.find(binding=>
       binding.nativeRestoredWallRepair?.entityId===row.reference.entityId));
@@ -1136,6 +1137,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
            recoveredWallRepairSampleMatches(wallSample,recovered.repairedWall)){
           if(recovered.refuge)routeControl.installRecoveredRefuge(recovered.refuge,frameBoundary(active),recovered.refugeWorker,recovered.refugeGates,recovered.retainedFixedGate);
           if(gateFinish?.finishedStrike)routeControl.installRecoveredStationaryGateRuin(gateFinish);
+          if(recovered.pendingGateRuin?.retiredHome)recoveredGateRuin=recovered.pendingGateRuin;
           if(encounter)routeControl.installRecoveredEncounterPose(encounter);
           if(recovered.guardianFall)routeControl.installRecoveredGuardianInterruption(recovered.guardianFall);
           for(const {profile,ref} of recovered.members)
@@ -1494,7 +1496,13 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
     }
     const route=gateRuinAnimalRoute(ref);
     if(!route)return;
-    if(ref.approach&&(!routeControl.gateRuinRetiredHomeCurrent(ref)||
+    // At replacement the direct log has the acquired animal but starts after
+    // Home19. Only the exact ruin witnessed in the held cut may use that proof.
+    const restored=ref.approach&&recoveredGateRuin&&
+      sameNativeWorldBoundary(ref.collapse.previous,recoveredGateRuin.collapse.previous);
+    const retiredHomeCurrent=restored?matchesRecoveredGateRuinRetry(recoveredGateRuin,ref):
+      !ref.approach||routeControl.gateRuinRetiredHomeCurrent(ref);
+    if(ref.approach&&(!retiredHomeCurrent||
        ref.retiredHome&&bindings.some(binding=>binding.nativeHome)))
       throw Error('Native gate ruin lacks its exact retired Home');
     const old=active?.admittedClockBindings.filter(b=>b.nativeAnimalCrop)??[];
@@ -2829,6 +2837,8 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                  throw Error('Native wall ruin GO changed its reserved clock or world');
                assertGateRuinRoute(pending,pending.preparedClockBindings,binding.reference);
                if(binding.reference.removal)assertRetainedGateRemoval(binding.reference.removal,pending.preparedClockBindings,{committing:true});
+               if(recoveredGateRuin&&sameNativeWorldBoundary(cut?.previous,recoveredGateRuin.collapse.previous))
+                 recoveredGateRuin=null;
                pending.admittedWorldBoundary=boundary;pending.admittedBarrierAdditionBinding=binding;
                for(const clock of clockBindings.values())if(clock.nativeBarrierAddition&&sameNativeBarrierAdditionReference(clock.nativeBarrierAddition,binding.preparedReference)){
                  if(clock.barrierOrigin.proof){if(clock.barrierOrigin.proof===binding)continue;throw Error('Native solid Repair origin already acquired');}

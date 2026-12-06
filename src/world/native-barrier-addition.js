@@ -198,6 +198,10 @@ export function copyNativeBarrierAdditionReference(value){
  return Object.freeze({...identity,gates:Object.freeze(gates),additions});
 }
 export const sameNativeBarrierAdditionReference=(a,b)=>{try{return JSON.stringify(copyNativeBarrierAdditionReference(a))===JSON.stringify(copyNativeBarrierAdditionReference(b));}catch{return false;}};
+export function matchesRecoveredGateRuinRetry(held,retry){
+ return !!held?.retiredHome&&retry?.worldBoundary?.ticket>held.worldBoundary.ticket&&
+   sameNativeBarrierAdditionReference({...held,worldBoundary:retry.worldBoundary},retry);
+}
 export function nativeBarrierAdditionSuccessor(a,b){
  a=copyNativeBarrierAdditionReference(a);b=copyNativeBarrierAdditionReference(b);const x=a.worldBoundary,y=b.worldBoundary;
  if(a.collapse)return x.effectiveTime===a.collapse.at&&y.effectiveTime===a.collapse.end&&
