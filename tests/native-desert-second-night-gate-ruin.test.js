@@ -8,22 +8,26 @@ import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpo
 import {deserialize,serialize} from '../src/persistence/snapshots.js';
 import {createConfirmedTerrainReceiver} from '../src/rendering/confirmed-terrain-receiver.js';
 import {floorFloat32} from '../src/rendering/float32-time.js';
+import {captureNativeRoutePickFrame} from '../src/rendering/native-route-pick-frame.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
 import {nativeAnimalCropPublicationMatches,nativeDesertDamagedGateTarget} from '../src/simulation/raids.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {createTerrainPublication} from '../src/simulation/terrain-publication.js';
 import {matchesRecoveredGateRuinRetry} from '../src/world/native-barrier-addition.js';
+import {sampleNativeGateOpening} from '../src/world/native-gate-presentation.js';
+import {nativeHomeRoutePresentationMatches} from '../src/world/native-home-route.js';
 import {originalRig} from './helpers/native-animal-crop-rig.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 import {readClientAssignment,settleReplacementFrame} from './helpers/native-center-ruin-recovery.js';
 import {fixture,flush,pair,preparedWorldDraw} from './helpers/remote-webgpu-fixture.js';
 
-async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHomeCheckpoint=false,delayHomeArrival=false,movingPeer=false,latePeer=false,homeBeforeStrike=false,readyAtRuin=false}={}){
+async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHomeCheckpoint=false,delayHomeArrival=false,movingPeer=false,latePeer=false,homeBeforeStrike=false,readyAtRuin=false,holdHomeReady}={}){
  const start=deserialize(disk),{port1,port2}=new MessageChannel(),session='desert-second-night';
  const terrain=createTerrainPublication({port:port1,session,epoch:session,retainRevisions:true});
  const restoring=!!start.workerNativeAuthorityCheckpoint;
  let world,draw,state=start,firstCenter,ruin,spawnState,beforeRuin,afterRuin,pendingRuin,withHome,releaseHome,gateHomeCut,peerPurchase,ruinState;
  let gateRig,releaseGateAt,releaseGate,releaseApproach,centerRouteCut;
+ let heldHomeReady,firstFlight;
  const events=[],errors=[],gateAdoptions=new Set();
  const receiver=createConfirmedTerrainReceiver({port:port2,session,confirmedElapsed:start.elapsed,
   retainRevisions:true,autoBootstrap:true,residency:{replace(){},remove(){}},
@@ -73,6 +77,9 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
   const result=await task;
   assert.equal(result.rejection,undefined);
   if(result.snapshot)state=JSON.parse(result.snapshot);
+  if(heldHomeReady&&state.elapsed+1e-8>=heldHomeReady.at){
+   heldHomeReady.release();heldHomeReady=null;
+  }
   if(releaseGate&&state.elapsed>=releaseGateAt){releaseGate();releaseGate=null;}
   if(latePeer&&state.raid){
    const [animal]=state.raid.animals;
@@ -150,8 +157,16 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
    },
    onCommit(record,data){
     if(gateRig&&record.cropBinding?.reference.purpose==='gate')gateRig.commit(record.cropBinding,data);
+    if(holdHomeReady&&record.kind==='home-route'&&record.resources.nativeHome.sourceRequest?.homeFlightSourceSequence)
+     firstFlight={proof:data.nativeHomeRouteBinding,presentation:data.resources.presentation,drawn:observe(record)};
    },
    onReady(record,{signal}={}){
+    if(holdHomeReady&&record.kind==='home-route'){
+     const at=holdHomeReady(record.resources);
+     if(state.elapsed+1e-8<at)return new Promise(release=>{
+      heldHomeReady={at,release};signal?.addEventListener('abort',release,{once:true});
+     });
+    }
     if(homeBeforeStrike&&record.kind==='animal-crop-route'&&record.resources.reference.purpose==='gate'&&releaseGateAt===undefined){
      const home=world.records.findLast(entry=>entry.kind==='home-route'&&entry.committed);
      assert(home?.resources.nativeHome.sourceRequest.raidSpawnSequence);
@@ -189,7 +204,13 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
     assert.equal(peerPurchase.gateOpen,0);
     assert(Object.hasOwn(state.ledger.entries,'late-peer-gate'));
    }
-   const result=await command({kind:'advance',seconds:state.time>=309?.05:1,steps:1,nightFastForward:false});
+   const fineStep=holdHomeReady?state.elapsed>=899:state.time>=309;
+   const result=await command({kind:'advance',seconds:fineStep?.05:1,steps:1,nightFastForward:false});
+   const peerOpening=firstFlight&&state.structures.find(row=>row.id===peerPurchase?.id)?.gateOpen;
+   if(state.elapsed>=935.75&&peerOpening>0&&peerOpening<1){
+    assert.deepEqual([...errors,...world.errors,...world.faults,...world.host.inspect().errors],[]);
+    return {...firstFlight,frame:await firstFlight.drawn,records:world.records,cut:await save()};
+   }
    for(const key of result.residency?.missing??[])await command({kind:'addChunk',key});
    if(checkpoint&&state.workers[0]?.status==='home'&&state.raid){
     const target=state.structures.find(s=>s.id==='structure-5');
@@ -215,6 +236,7 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
   assert.deepEqual([...errors,...world.errors,...world.faults,...(draw?.errors??[])],[]);
   return {state,events,spawnState,shared:await firstCenter,ruined:await ruin,records:world.records,beforeRuin,afterRuin,withHome,gateHomeCut,peerPurchase,ruinState,centerRouteCut};
  }finally{
+  heldHomeReady?.release();
   gateRig?.close();await world?.close();terrain.dispose();receiver.dispose();
  }
 }
@@ -368,6 +390,55 @@ test('Desert second night carries a natural gate collapse and both center hits t
    assert.deepEqual(cold.events.filter(event=>['StructureRuined','StructureHit','RaidEnded'].includes(event.type)),expected);
    assert.equal(cold.state.structures.find(s=>s.id==='structure-6').hp,60);
   }
+});
+
+test('the delayed Desert Home keeps the inherited opening clock at the first replacement submit',{timeout:90000},async()=>{
+ const disk=gunzipSync(readFileSync(new URL('./fixtures/desierto259-late-peer-dawn.json.gz',import.meta.url))).toString();
+ const delays=[4.55,2.3,.7];
+ const {proof,presentation,frame,records,cut}=await playSecondNight(disk,{latePeer:true,holdHomeReady(resources){
+  if(!resources.nativeHome.sourceRequest.homeFlightSourceSequence)return 906.2;
+  return resources.startTime+(delays.shift()??0);
+ }});
+ const attempts=records.filter(record=>record.kind==='home-route'&&record.resources.nativeHome.sourceRequest.homeFlightSourceSequence);
+ assert.deepEqual(attempts.map(({aborted,committed})=>[aborted,committed]),[[true,false],[true,false],[false,true]]);
+ assert.equal(proof.projectionVersion,2);
+ const prepared=attempts.at(-1).resources,gateOnly=frame.bindings.find(row=>row.nativeGate?.gateId===14);
+ const pick=captureNativeRoutePickFrame({nativeRouteFrame:frame});
+ assert.equal(pick.getHomeElapsed(proof.preparedReference),0);
+ assert.equal(pick.getHomeExecutionTime(proof.preparedReference),proof.reference.worldBoundary.effectiveTime);
+ assert.equal(gateOnly.epoch,prepared.startTime);
+ assert.equal(gateOnly.elapsed,prepared.startTime+floorFloat32(frame.clockElapsed-prepared.startTime));
+ assert(gateOnly.elapsed>prepared.startTime);
+ assert.deepEqual(Array.from(presentation.gates[0].rows).slice(2,6),Array.from(prepared.gates[0].rows).slice(2,6));
+ assert(nativeHomeRoutePresentationMatches(prepared,presentation,proof));
+ const shifted=structuredClone(presentation);
+ shifted.gates[0].rows[2]+=.02;shifted.gates[0].rows[4]+=.02;
+ assert.equal(nativeHomeRoutePresentationMatches(prepared,shifted,proof),false);
+ assert.equal(nativeHomeRoutePresentationMatches(prepared,presentation,{...proof,projectionVersion:1}),false);
+ const restored=deserialize(cut);
+ const gate=restored.structures.find(row=>row.id==='structure-14');
+ assert(gate.gateOpen>0&&gate.gateOpen<1);
+ const {homeOpening}=settledMixedFlightStartup(restored);
+ assert.deepEqual(homeOpening.motors.map(row=>row.gateId),[14]);
+ const wrongClock=structuredClone(restored);
+ for(const row of wrongClock.workerNativeAuthorityCheckpoint.raidFlight.homeOpening.motors){
+  row.start+=.02;row.end+=.02;
+ }
+ assert.throws(()=>savedNativeAuthorityOptions(serialize(wrongClock)),/Invalid saved Home gate opening/);
+ const cold=await playSecondNight(cut);
+ const restoredHome=cold.records.find(row=>row.kind==='home-route'&&row.committed);
+ const resumedGate=restoredHome.resources.gates.find(row=>row.gateId===14);
+ const [motor]=homeOpening.motors;
+ assert.equal(sampleNativeGateOpening(resumedGate,restored.elapsed),gate.gateOpen);
+ assert.deepEqual(Array.from(resumedGate.rows).slice(2,4),[motor.end,1]);
+ assert.deepEqual(cold.shared.bindings.flatMap(row=>row.nativeGate?[row.nativeGate.gateId]:[]),[14]);
+ assert.equal(cold.shared.clockElapsed,restored.elapsed);
+ assert.equal(cold.events.filter(event=>event.type==='RaidSpawned').length,0);
+ assert(restored.events.some(event=>event.type==='StructureHit'&&event.targetId==='structure-5'&&event.structureHit.hp===0));
+ assert.deepEqual(cold.events.filter(event=>event.type==='StructureHit').map(e=>[e.targetId,e.structureHit.hp]),
+  [['structure-2',575],['structure-2',550]]);
+ assert.equal(cold.events.filter(event=>event.type==='StructureRuined').length,1);
+ assert.equal(cold.events.filter(event=>event.type==='RaidEnded').length,1);
 });
 
 test('Desert second night recovers a gate ruin interrupted before its commit',{timeout:90000},async()=>{

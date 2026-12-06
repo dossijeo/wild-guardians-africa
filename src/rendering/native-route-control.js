@@ -2142,7 +2142,17 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         get worldBoundary(){return lease.bodyReference?.worldBoundary??null;},
         value(field){if(field!=='opening'||!lease.isCurrent())throw Error('Native stopped motor projection is obsolete');return actor.stoppedProjection.readGate(reference.gateId,reference.mechanism);}});
     },
-    startGateExecutionEpoch(gate){for(const actor of actors.values()){for(const [proof,current] of [[actor.startProof,startCurrent],[actor.consequenceProof,consequenceCurrent],[actor.homeProof,homeRecordCurrent],[actor.strollProof,strollRecordCurrent],[actor.farmArrivalProof,farmArrivalRecordCurrent]])if(proof&&current(proof.reference,actor)&&proof.gateIds.includes(gate.gateId)&&sameNativeWorldBoundary(proof.preparedReference.worldBoundary,gate.worldBoundary))return (actor.current??actor.revoked).startTime;}return null;},
+    startGateExecutionEpoch(gate){
+      for(const actor of actors.values()){
+        for(const [proof,current] of [[actor.startProof,startCurrent],[actor.consequenceProof,consequenceCurrent],[actor.homeProof,homeRecordCurrent],[actor.strollProof,strollRecordCurrent],[actor.farmArrivalProof,farmArrivalRecordCurrent]]){
+          if(!proof||!current(proof.reference,actor)||!proof.gateIds.includes(gate.gateId)||
+             !sameNativeWorldBoundary(proof.preparedReference.worldBoundary,gate.worldBoundary))continue;
+          if(proof===actor.homeProof&&proof.projectionVersion===2)return gate.worldBoundary.effectiveTime;
+          return (actor.current??actor.revoked).startTime;
+        }
+      }
+      return null;
+    },
     installStartedRoutes(boundary,values=[],{bootstrap=false}={}){
       boundary=copyNativeWorldBoundary(boundary);
       if(closed||!clock||typeof bootstrap!=='boolean'||!Array.isArray(values)||values.length>32768||!bootstrap&&(!boundary||boundary.effectiveTime!==clock.committedThrough)||boundary&&(boundary.authorityEpoch!==authorityEpoch||boundary.nativeSession!==clock.nativeSession))throw Error('Invalid native started route boundary');

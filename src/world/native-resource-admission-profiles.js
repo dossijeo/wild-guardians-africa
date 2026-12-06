@@ -90,7 +90,8 @@ const profiles=Object.freeze({
   }),
   'home-route':Object.freeze({
     proposalKind:'native-home-route-proposal',templateField:'preparedHomeRouteTemplate',bindingField:'nativeHomeRouteBinding',releaseField:'nativeHomes',
-    reference:nativeHomeRouteReferenceFromProposal,sameReference:sameNativeHomeRouteReference,compatible:routeCompatible,
+    reference:nativeHomeRouteReferenceFromProposal,sameReference:sameNativeHomeRouteReference,
+    compatible:translation=>translation.sameFloat32Motion&&(translation.sameFloat32Gates||translation.absoluteGateClock===true),
     receiptCompatible:(receipt,prepared)=>receipt.nativeHomeRouteVersion===1&&sameNativeHomeRouteReference(receipt.preparedHomeRouteTemplate,prepared),
     attest(native,reference,preparedReference){const actual=issuedRoute(native,reference),fact=native.nativeHomeRouteBinding(reference.actorId);if(!fact||!sameNativeHomeRouteReference(fact.reference,reference)||!sameNativeHomeRouteReference(fact.preparedReference,preparedReference)||fact.assignmentSequence!==actual.assignmentSequence)throw Error('Native Home resource association unavailable');return fact;}
   }),

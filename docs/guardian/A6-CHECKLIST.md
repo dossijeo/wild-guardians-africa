@@ -3416,6 +3416,21 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     amanecer lo confirmó en 51 ms y presentó el derrumbe, los dos golpes al
     centro y la retirada. La adquisición de Home todavía tomó 8,73 s en esa
     pasada tras cinco revalidaciones rechazadas por la hoja.
+    Home puede conservar el origen del reloj de la hoja del paquete
+    preparado cuando WASM demuestra la misma curva absoluta y las muestras
+    Float32 del cuerpo siguen siendo compatibles. En el replay con los
+    mismos plazos de READY, se adquiere la tercera propuesta a 933,95 s,
+    antes de que abra la hoja. Las dos primeras siguen caducando por el
+    cambio de marcha. Draw acredita por separado el reloj absoluto de la
+    hoja y la edad cero de Home, incluido picking. Desde el amanecer en
+    NVIDIA, el tercer intento también adquiere y presenta Home con edad
+    cero. Continuar desde 935,80 s, con la hoja 14 a media apertura,
+    reconstruye el tramo restante del motor en el borrador nativo. La
+    regresión conserva el final a 936,10 s y rechaza desplazar el motor
+    guardado. En NVIDIA el primer envío conserva el instante del
+    guardado y la incursión termina tras un derrumbe y dos golpes al
+    centro. Quedan la validación de otras configuraciones y los cortes
+    de pérdida de dispositivo de esta variante.
     [Reproducción](../../tools/guardian/replay_desert_gate_ruin_flight.mjs).
     [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una

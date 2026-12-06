@@ -51,13 +51,15 @@ export function copyNativeHomeRouteProposal(value){
   profile:value.profile,motionFlags:value.motionFlags,radius:value.radius,origin:Object.freeze({x:p.x,z:p.z}),startTime:value.startTime,endTime:value.endTime,distance:value.distance,speed:value.speed,runDistance:value.runDistance,runSpeed:value.runSpeed,runBudget:value.runBudget,motionMode:'worker',rowWidth:16,rows,points:value.points.slice(),gates:Object.freeze(gates),authorizedAutonomy:false,authorizedPassage:false});
 }
 export function copyNativeHomeRouteAttestation(value){
- if(value?.kind!=='native-home-route-attestation'||value.version!==1||value.projectionVersion!==1)throw TypeError('Invalid native Home route attestation');
+ if(value?.kind!=='native-home-route-attestation'||value.version!==1||![1,2].includes(value.projectionVersion))throw TypeError('Invalid native Home route attestation');
  const reference=copyNativeHomeRouteReference(value.reference),preparedReference=copyNativeHomeRouteReference(value.preparedReference),assignmentSequence=value.assignmentSequence,gateIds=value.gateIds;
  if(!id(assignmentSequence)||assignmentSequence<=reference.sourceControlSequence||!sameIdentity(reference,preparedReference)||reference.worldBoundary.ticket<preparedReference.worldBoundary.ticket||reference.worldBoundary.effectiveTime<preparedReference.worldBoundary.effectiveTime||reference.sourceControlSequence<preparedReference.sourceControlSequence||floorFloat32(reference.endTime-reference.worldBoundary.effectiveTime)!==floorFloat32(preparedReference.endTime-preparedReference.worldBoundary.effectiveTime)||!Array.isArray(gateIds)||gateIds.length>1024||gateIds.some(n=>!id(n))||new Set(gateIds).size!==gateIds.length)throw TypeError('Native Home route differs from its prepared source');
- return Object.freeze({kind:value.kind,version:1,projectionVersion:1,reference,preparedReference,assignmentSequence,gateIds:Object.freeze([...gateIds])});
+ if(value.projectionVersion===2&&(!reference.sourceRequest?.homeFlightSourceSequence||!gateIds.length||
+    reference.worldBoundary.ticket<=preparedReference.worldBoundary.ticket))throw TypeError('Invalid absolute Home gate clock');
+ return Object.freeze({kind:value.kind,version:1,projectionVersion:value.projectionVersion,reference,preparedReference,assignmentSequence,gateIds:Object.freeze([...gateIds])});
 }
 export const nativeHomeRouteAttestationCovers=(proof,reference)=>sameNativeHomeRouteReference(proof?.reference,reference)||sameNativeHomeRouteReference(proof?.preparedReference,reference);
-export const sameNativeHomeRouteAttestation=(a,b)=>!!a&&!!b&&a.assignmentSequence===b.assignmentSequence&&
+export const sameNativeHomeRouteAttestation=(a,b)=>!!a&&!!b&&a.assignmentSequence===b.assignmentSequence&&a.projectionVersion===b.projectionVersion&&
  sameNativeHomeRouteReference(a.reference,b.reference)&&sameNativeHomeRouteReference(a.preparedReference,b.preparedReference)&&
  a.gateIds.length===b.gateIds.length&&a.gateIds.every((id,index)=>id===b.gateIds[index]);
 
@@ -81,5 +83,5 @@ export function copyNativeHomeRouteResources(value,cut=null){
 }
 export function nativeHomeRoutePresentationMatches(prepared,actual,value){
  const b=copyNativeHomeRouteAttestation(value),r=b.reference,route=actual?.nativeRoute;
- return sameNativeHomeRouteReference(b.preparedReference,prepared.nativeHome)&&route?.actorId===r.actorId&&route.assignmentSequence===b.assignmentSequence&&sameHandle(route.routeHandle,r.expectedRouteHandle)&&actual.startTime===r.worldBoundary.effectiveTime&&actual.endTime===r.endTime&&nativeMotionPresentationMatches(prepared,actual,b.gateIds);
+ return sameNativeHomeRouteReference(b.preparedReference,prepared.nativeHome)&&route?.actorId===r.actorId&&route.assignmentSequence===b.assignmentSequence&&sameHandle(route.routeHandle,r.expectedRouteHandle)&&actual.startTime===r.worldBoundary.effectiveTime&&actual.endTime===r.endTime&&nativeMotionPresentationMatches(prepared,actual,b.gateIds,{absoluteGateClock:b.projectionVersion===2});
 }

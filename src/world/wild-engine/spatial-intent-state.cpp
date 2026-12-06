@@ -287,6 +287,7 @@ struct CenterFlightClearance {
 };
 struct NativeHomeRouteBinding {
   NativeHomeRouteOrigin prepared,actual;uint64_t assignmentSequence=0;
+  bool absoluteGateClock=false;
   std::shared_ptr<const NativeTaskSettlementBinding> source;
   std::shared_ptr<const NativeHomeResourceRequest> requestSource;
   CenterFlightClearance centerFlight;
@@ -511,6 +512,7 @@ struct PendingNativeMotionDraft {
   std::optional<FarmHarvestYield> farmHarvestYield;
   std::shared_ptr<const NativeTaskSettlementBinding> strollSettlementSource;
   std::shared_ptr<const NativeHomeResourceRequest> homeRequestSource;
+  std::vector<double> homeOpeningCut;
   CenterFlightClearance centerFlight;
   std::shared_ptr<const NativeHomeRouteBinding> animalFlightHome;
   std::shared_ptr<const NativeFarmArrivalResourceRequest> farmArrivalRequestSource;
