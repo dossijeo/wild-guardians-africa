@@ -552,7 +552,7 @@
           "result": "The retired resource endpoint settles the pending approach without committing it. The active advance publishes pendingRuinRecoveryCut with the current native world ticket and exactly 0.01 seconds left. The damaged gate is still collapsing, the independent gate retains 60 HP and the hyena keeps both remaining strikes.",
           "prematureResume": "Interrupted advance still owns native production",
           "adjacentControlsPassed": 2,
-          "limits": "Qualifies the authority's retirement and interrupted advance receipt. Replacement admission and the replay of the retained substep are pending.",
+          "limits": "This control only qualifies the authority's retirement and interrupted advance receipt. Replacement and the retained substep are covered separately below.",
           "recoveryDeclaration": "pendingGateApproach",
           "recoveryDeclarationControl": "The authority copies and revalidates the shared declaration at quiescence. From the same production fixture the copier requires exactly one live Home18, the finished gate Strike27 and the exact still-pending center request. Negative controls substitute the body, target, center coordinates, prior attack, prior ticket, held time or hit time. A missing Home or an additional pending gate-ruin declaration is also rejected.",
           "replacementDrawControl": {
@@ -567,6 +567,32 @@
             "negative": "The replacement frame without the finished body evidence is rejected, with no canvas submission. The authority also rejects resuming before the replacement receipt.",
             "result": "The replacement submits the retained Home18 and peer gate. After the fence, the producer reacquires the center approach. Retrying the 10 ms tail consumes one gate ruin at the original boundary. There is one lethal gate hit, then two center hits (600 to 575 to 550) and one RaidEnded.",
             "limits": "The Surface integration uses the same stationary roster owner. The deterministic control does not run the entire Surface or use a physical GPU."
+          },
+          "physicalContinue": {
+            "receipt": "native-desert-pending-approach-recovery-20261206.nvidia.json.gz",
+            "sourceReceiptSha256": "f3c808556278bf9060315faa7137d40d4104d256a34b267ab18a884c60d0f53c",
+            "entry": "Ordinary Continue from the second dawn of Desierto 259 with the real Hosted, Surface, hyena rig and NVIDIA Turing Draw.",
+            "sourceRevision": "The integration working tree that became f9433f8ee, before the final alternate-group rejection and client normalization edits. The deterministic regression checks the committed code.",
+            "controls": "The harness destroyed Draw once during the initial gate approach, temporarily used 0.30x between the first raid Home and the gate Strike, then restored 1x. It held center READY 17 and destroyed the replacement as the ordinary gate-ruin advance entered quiescence. This observes the selected recovery cut, not unforced cadence or continuous versus disk-reload equivalence.",
+            "peerGatePurchasedAt": 840.999999999749,
+            "firstReplacementAt": 935.2316155955477,
+            "interruptedAt": 938.9216155955444,
+            "heldReadyTicket": 17,
+            "replacementFrame": 1,
+            "replacementWorldTicket": 16,
+            "replacementWorkerBody": 1,
+            "replacementPeerGate": 14,
+            "replacementFinishedAnimalBody": 2,
+            "newApproachFrame": 2,
+            "newApproachTicket": 18,
+            "ruinFrame": 4,
+            "ruinTicket": 20,
+            "ruinAt": 938.9316155955444,
+            "centerHp": [600, 575, 550],
+            "firstAbsentAnimalFrame": 268,
+            "raidEndedAt": 980.3316155955067,
+            "menuDrainReceipts": 2,
+            "pageErrors": 0
           }
         }
       },

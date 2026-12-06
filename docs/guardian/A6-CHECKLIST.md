@@ -3536,8 +3536,16 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     Host determinista, la recuperación por ese puerto readmite la marcha,
     consume los 10 ms pendientes una sola vez, registra la ruina y los dos
     golpes al centro y termina la incursión. El control de rig usa el
-    modelo original de la hiena. Queda la calificación en NVIDIA desde
-    «Continuar».
+    modelo original de la hiena. Desde «Continuar» en NVIDIA, el segundo
+    relevo dibujó al civil en Home18, el motor del portón 14 y a la hiena
+    detenida en su pose de impacto, a t938,9216155955444. La marcha al
+    centro readquirió el mismo cuerpo en el cuadro 2. En el cuadro 4 se
+    dibujó la ruina del portón 5 exactamente 10 ms después del corte,
+    con el civil aún en marcha. Hubo un golpe letal al portón, dos al
+    centro (600 → 575 → 550 HP), una salida de incursión y dos recibos
+    de drenaje al volver al menú. El arnés ralentizó un tramo previo
+    al golpe a ×0,30 para fijar el corte y provocó dos pérdidas de
+    dispositivo. Queda la aceptación del conjunto de e-R3, e-R4 y f-R4.
     [Reproducción](../../tools/guardian/replay_desert_gate_ruin_flight.mjs).
     [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
