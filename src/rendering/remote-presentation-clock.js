@@ -13,7 +13,9 @@ export function evaluateRemoteClock(lease,absoluteNow){
  for(const segment of lease.segments){
   if(remaining<=0||elapsed>=lease.safeUntil)break;
   const used=Math.min(remaining,segment.realDuration);
-  elapsed=Math.min(lease.safeUntil,segment.end,segment.start+used*segment.rate);
+  // Recomputing a completed segment can leave playback below its declared end.
+  const time=used===segment.realDuration?segment.end:segment.start+used*segment.rate;
+  elapsed=Math.min(lease.safeUntil,segment.end,time);
   remaining-=used;
  }
  return Math.max(lease.elapsed,Math.min(lease.safeUntil,elapsed));

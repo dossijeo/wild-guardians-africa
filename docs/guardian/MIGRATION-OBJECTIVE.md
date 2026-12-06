@@ -1,5 +1,7 @@
 # Objetivo activo: completar la migración integrada Wild Guardians
 
+Draw alcanza el extremo exacto del reloj al consumir un tramo completo. En Desierto 983, el redondeo había dejado un paquete ordinario de Approach26 pendiente y había bloqueado el primer Strike27. Con el cambio, NVIDIA completó el relevo de Stop24, dibujó los cuatro primeros cuadros de Strike27 a edad cero y confirmó los cuatro impactos, Retreat, ausencia y drenaje desde el menú. [Recibo](performance/native-desert-approach-clock-horizon-20261207.json).
+
 Adobe y Piedra conservan la frontera de nacimiento al adquirir y recuperar Stop24 y Home18. Si la aproximación sigue bloqueada, el trabajador puede continuar hasta que WASM acredite la separación. En NVIDIA, después de perder Draw con READY retenido, el sustituto dibujó Farm23 a t13,40 y readmitió Home18 en el mismo cuerpo. Una pasada extendida agotó otro plazo de preparación después de presentar Approach26. [Recibo y alcance](performance/native-fixed-passage-stop24-recovery-20261207.json).
 
 En Desierto 983, retener Stop24 con Adobe fijo desplaza Home18 de t13,55 a t16,75 y cambia su pose inicial en CPU, con el mismo nacimiento. El candidato privado reutiliza la frontera nativa de nacimiento. En el Host determinista, ambas cadencias de READY conservan Home18 a t13,40, los cuatro golpes y RaidEnded. Quedan la recuperación durante la espera y la comprobación en NVIDIA. [Contraste](performance/native-fixed-adobe-stop24-determinism-cut-20261206.json).

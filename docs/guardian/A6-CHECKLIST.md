@@ -1594,6 +1594,14 @@ de producto llegó al primer Approach26 y drenó al volver al menú. En la
 pasada extendida Approach26 se presentó a edad cero y una preparación
 posterior agotó su plazo a t96,05. [Recibo y corte posterior](performance/native-fixed-passage-stop24-recovery-20261207.json).
 
+El seguimiento de Desierto 983 aisló un redondeo al agotar un tramo de
+Draw. El cuadro ordinario pendiente retenía la preparación de Strike27
+porque el reloj quedaba una unidad de representación antes del extremo
+autorizado. Con el extremo exacto, el sustituto presentó el primer cuadro
+de cada Strike27 a edad cero, completó la retirada y la ausencia del
+animal, y drenó desde el menú con el civil refugiado.
+[Recibo](performance/native-desert-approach-clock-horizon-20261207.json).
+
 El corredor mixto de Desierto 983 cruza el vano fijo de Adobe en z=11,55 y
 el portón móvil en z=8,2. El guardado público fijó Farm23 entre ambos a
 t10,50, z11,40 y con la hoja al 21,58 %. En NVIDIA, la recarga presentó

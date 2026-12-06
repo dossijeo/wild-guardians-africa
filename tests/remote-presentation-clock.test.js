@@ -28,6 +28,18 @@ test('leases preserve mixed rates, partially consumed segments and distinct work
  close(evaluateRemoteClock(lease,lease.anchorAbsoluteMs-100),10.5);
 });
 
+test('a fully consumed segment reaches its exact native clock horizon',()=>{
+ const start=17.499999999999893,end=93.60000000000115,anchorAbsoluteMs=1796598370000;
+ const realDuration=end-start;
+ const lease={version:1,epoch:0,elapsed:start,anchorAbsoluteMs,safeUntil:end,paused:false,
+  segments:[{start,end,rate:1,realDuration}]};
+ const afterEnd=anchorAbsoluteMs+(realDuration+.001)*1000;
+ assert(evaluateRemoteClock(lease,anchorAbsoluteMs+(realDuration-.001)*1000)<end);
+ assert.equal(evaluateRemoteClock(lease,afterEnd),end);
+ const earlierHorizon=end-.05;
+ assert.equal(evaluateRemoteClock({...lease,safeUntil:earlierHorizon},afterEnd),earlierHorizon);
+});
+
 test('exact event limits hold until explicitly released and retain carried elapsed time',()=>{
  let now=0;const clock=createConfirmedHistoricalClock({initialElapsed:10,now:()=>now,timeOrigin:1000});clock.begin(preview());
  clock.advanceUntil(10.5);const bounded=clock.remoteLease({allowAdvance:true});assert.equal(evaluateRemoteClock(bounded,5000),10.5);
