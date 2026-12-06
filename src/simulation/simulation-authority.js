@@ -2497,7 +2497,16 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       previousStrike:approach.previousStrike}:null;
     const cancelCrop=approach?{actorId:stopped.id,requestSequence:approach.requestSequence,
       kind:approach.binding?'animal-crop-strike':'animal-crop-route'}:null;
+    const civilBodies=nativeWorkerLifecycle&&!game.raid&&!workdayCut?workers.map(worker=>nativeBodies.id(worker.id)):null;
+    const beforeQuiescence=game.elapsed;
     owner.receipt=await nativeProduction.quiesce({cancelCrop});
+    // A civil successor may finish admission while quiescence waits on it.
+    // Take its acquired binding before staging kind4 at this same clock.
+    if(current()&&civilBodies&&game.elapsed===beforeQuiescence&&!game.raid&&
+       workers.length===game.workers.length&&workers.every((worker,index)=>
+         worker===game.workers[index]&&civilBodies[index]===nativeBodies.id(worker.id))){
+      for(const [index,worker] of workers.entries())if(!motion[index]?.())motion[index]=captureShieldExpiryWorker(worker);
+    }
     if(!current()||!cohortCurrent())throw Error('Native shield expiry source changed');
     // The workday cut retains its READY packet before this substep can
     // replace Idle with a Home request. The enclosing advance owns publication.
@@ -2926,20 +2935,25 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       }
     }),{label:first.target.gate?'Native gate removal':'Native wall removal',rejection:'La retirada cambió durante su preparación'});
   }
-  async function prepareNativeShieldCommand(owner){
+  const canPrepareRunningCivilShield=()=>!!nativeBodies&&civilShieldPhysicsAvailable()&&game.workers.length===1&&!game.raid&&
+    ['native-farm-arrival','native-idle'].includes(game.workers[0].nativeRouteAdmission);
+  async function prepareNativeShieldCommand(owner,ordinaryRunning){
     const {command}=owner,{id,x,z,selection=null}=command;
     if(typeof id!=='string'||!id||!Number.isFinite(x)||!Number.isFinite(z))throw TypeError('Invalid shield command');
     owner.receipt=await nativeProduction?.quiesce()??null;
     if(!nativeCommandOwnerCurrent(owner))throw Error('Native shield owner retired');
     const duplicate=()=>game.commandIds.includes(id)||Object.hasOwn(game.ledger.entries,id);
     const rejection=spellRejection(command,'shield');
-    if(duplicate()||rejection||!nativeBodies){owner.rejection=rejection;owner.ready=true;return {version:1};}
+    const cohortChanged=ordinaryRunning&&!canPrepareRunningCivilShield();
+    if(duplicate()||rejection||!nativeBodies||cohortChanged){
+      owner.rejection=rejection??(cohortChanged?'El Escudo cambió durante su preparación':null);
+      owner.ready=true;return {version:1};
+    }
     const nextId=game.nextId,spell={id:'spell-'+nextId,kind:'shield',x,z,radius:spellRadius('shield'),
       remaining:BALANCE.spells.find(item=>item.id==='shield').duration_seconds};
     const minSequence=sequence,validate=()=>nativeCommandOwnerCurrent(owner)&&!duplicate()&&game.nextId===nextId&&
       !game.spells.some(item=>item.id===spell.id)&&!spellRejection(command,'shield');
-    const civil=()=>civilShieldPhysicsAvailable()&&game.workers.length===1&&!game.raid&&['native-farm-arrival','native-idle'].includes(game.workers[0].nativeRouteAdmission);
-    const running=qualifyRunningShield&&civil();
+    const running=ordinaryRunning||qualifyRunningShield&&canPrepareRunningCivilShield();
     const cropCurrent=civilShieldPhysicsAvailable()?captureShieldExpiryCropRoute():null;
     const animal=game.raid?.animals[0],target=animal?game.plants.find(item=>item.id===animal.targetId):null;
     const covered=target&&Math.hypot(x-target.x,z-target.z)<=spell.radius;
@@ -2950,7 +2964,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const stage=(atCommitBoundary,prepareResources)=>planner.mutateNativeWorldAfterGpuQuiescence({
       mutation:{type:'addPolygon',points:spatialShieldFootprint(spell),passMask:1},getPublication:()=>nativeIntentControl,signal:owner.controller.signal,
       prepareResources,
-      shield:{source:{spell,polygonId:null},crop,protectedApproach,nav,validate:()=>validate()&&(!running||civil())&&(!crop||cropCurrent()),atCommitBoundary,project:proof=>{
+      shield:{source:{spell,polygonId:null},crop,protectedApproach,nav,validate:()=>validate()&&(!running||canPrepareRunningCivilShield())&&(!crop||cropCurrent()),atCommitBoundary,project:proof=>{
         const adopt=session.prepareNativeShieldAdditionAdoption(spell,proof),sync=nav.setState;let adopted=false;
         nav.setState=next=>{
           const actual=next.spells.at(-1);
@@ -2969,7 +2983,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       const geometry=await owner.resources.prepareNativeShieldGeometry({spell,polygonId:null},{signal:owner.controller.signal,minSequence});
       try{
         await retain(geometry,owner.controller.signal);
-        if(!validate()||!civil())return {status:'stale'};
+        if(!validate()||!canPrepareRunningCivilShield())return {status:'stale'};
         return await stage(atCommitBoundary,({resources,signal})=>geometry.capture(resources,{signal,minSequence:sequence}));
       }catch(error){
         if(owner.controller.signal.aborted&&error?.name==='AbortError')return {status:'cancelled'};
@@ -2978,13 +2992,15 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     },{label:'Native shield',rejection:'El Escudo cambió durante su preparación'});
   }
   async function prepareNativeStructureCommand(command){
+    const ordinaryShield=command?.kind==='castShield'&&nativeWorkerLifecycle&&!qualifyRunningShield;
+    if(!closed&&ordinaryShield&&!canPrepareRunningCivilShield())return {version:1,shieldPreparationSkipped:true};
     if(centerRuinSubmission)await centerRuinSubmission.presentation;
     if(closed||shieldAdvance||centerRuinAdvance||carryRaidAdvance||carryRaidLoss||nativeStructurePreparation||nativeStructureFailure||nativeResidencyAdvance||cropWaveSubmissionLoss?.retired)throw Error('Native structure preparation unavailable');
     const captured=structuredClone(command),owner={command:captured,identity:structureIdentity(captured),receipt:null,ready:false,controller:new AbortController(),control:nativeIntentControl,resources:nativeResourcePreparation};nativeStructurePreparation=owner;
     try{
       if(captured.kind==='bless')return await prepareNativeBlessingCommand(owner);
       if(captured.kind==='removeWall')return await prepareNativeWallRemovalCommand(owner);
-      if(captured.kind==='castShield')return await prepareNativeShieldCommand(owner);
+      if(captured.kind==='castShield')return await prepareNativeShieldCommand(owner,ordinaryShield);
       // Dispatch is held; authority commands and native execution keep running.
       owner.receipt=await nativeProduction?.quiesce()??null;
       if(closed||nativeStructurePreparation!==owner)throw Error('Native structure preparation retired');

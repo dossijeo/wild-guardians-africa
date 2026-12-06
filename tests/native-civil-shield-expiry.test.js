@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import {deserialize} from '../src/persistence/snapshots.js';
 import {rational} from '../src/simulation/money.js';
 import {advanceReal,newGame,resume} from '../src/simulation/game.js';
 import {createPlant} from '../src/simulation/crops.js';
@@ -14,6 +17,53 @@ import {nativeProductionAuthority,untilProduction} from './helpers/native-produc
 const chunkKeys=[...Array.from({length:9},(_,i)=>[i%3-1,Math.floor(i/3)-1].join(',')),'2,-1','2,0','2,1'];
 const advance={kind:'advance',seconds:.02,steps:2,nightFastForward:false,captureClockSegments:true};
 const checkpoint=f=>f.command({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true});
+
+test('ordinary Shield expiry uses the Idle cycle acquired while its producer settles',async()=>{
+  const fixture=JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/desierto983-gated-flight-input.json.gz',import.meta.url))));
+  const state=deserialize(fixture.snapshot),due=31.925;
+  state.structures=state.structures.filter(item=>!item.gate);
+  state.dayPlan={done:true};
+  state.spells.push({id:'simultaneous-shield',kind:'shield',x:-14,z:8.2,radius:1.95,remaining:due-state.elapsed});
+  let cycles=0,held,release;
+  const wait=new Promise(resolve=>{release=resolve;});
+  const f=await nativeProductionAuthority(state,{chunkKeys:fixture.chunkKeys,navigationView:fixture.navigationView,
+    nativeWorkerLifecycle:true,emptyBeastPhysics:true,onReady(record){
+      if(record.kind==='idle-cycle'&&++cycles===2){held=record;return wait;}
+    }});
+  const step={kind:'advance',steps:1,seconds:.05,nightFastForward:false};
+  try{
+    await untilProduction(f,()=>f.records.some(row=>row.kind==='farm-arrival'&&row.committed));
+    for(let i=0;i<620&&!held;i++){
+      await f.command(step);
+      await f.present();
+    }
+    const before=f.snapshot(),oldCycle=f.host.inspect().nativeRouteFrame.bindings.find(row=>row.nativeIdleCycle).nativeIdleCycle;
+    assert(held&&!held.committed&&before.elapsed<due&&before.elapsed+step.seconds>due);
+    const pending=f.command(step);
+    pending.catch(()=>{});
+    assert.equal(f.authority.nativeIntentProductionStatus().phase,'quiescing');
+    release();
+    let done=false;pending.finally(()=>{done=true;}).catch(()=>{});
+    await pump(f,()=>done);
+    const result=await pending,expiry=result.nativeWorldResources[0],cut=result.centerMotionPublication;
+    assert(held.committed);
+    assert.equal(expiry.kind,4);
+    assert.equal(cut.phase,'shield-expiry');
+    assert(Math.abs(result.elapsed-due)<1e-9);
+    assert(Math.abs(result.elapsed+cut.remainingSeconds-before.elapsed-step.seconds)<1e-9);
+    const row=f.records.find(record=>record.resources.kind===4);
+    await f.present();
+    await row.packet.presented;
+    const drawn=f.host.inspect().nativeRouteFrame;
+    assert.deepEqual(drawn.worldBoundary,expiry.worldBoundary);
+    const acquired=drawn.bindings.find(binding=>binding.nativeIdleCycle).nativeIdleCycle;
+    assert.equal(acquired.bodyId,oldCycle.bodyId);
+    assert.notEqual(acquired.worldBoundary.ticket,oldCycle.worldBoundary.ticket);
+    assert.deepEqual(checkpoint(f).nativeAuthorityCheckpoint.shieldOwners,[]);
+    await f.command({...step,seconds:cut.remainingSeconds});
+    assert(Math.abs(f.snapshot().elapsed-before.elapsed-step.seconds)<1e-9);
+  }finally{release();await f.close();}
+});
 
 test('the real-time advance retains its night rate and its tick samples across an internal shield expiry',async()=>{
   const initial=newGame({seed:712,culture:'mapungubwe',slotId:'shield-time'});

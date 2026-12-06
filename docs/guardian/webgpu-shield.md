@@ -1,5 +1,20 @@
 # WebGPU shield presentation
 
+## Alta y caducidad desde Magias
+
+El perfil WebGPU nativo prepara primero la cúpula cuando hay un solo trabajador
+en Farm23 o Idle y el driver de bestias está vacío. El comando usa el reloj del
+FIFO al capturar kind3. Cuando la caducidad coincide con la admisión de un ciclo
+Idle, kind4 acredita el ciclo adquirido sobre el mismo cuerpo después de
+suspender al productor y antes de preparar la retirada.
+
+Desde Continuar en Desierto 983, un clic desde Magias activó una sola cúpula
+con Farm23 en el cuadro 48 de NVIDIA. Veinte segundos después, el cuadro 196
+retiró el polígono 10 con el mismo cuerpo en Idle. Volver al menú confirmó el
+drenaje. El cruce exacto con la espera de READY se reproduce en CPU. Las
+variantes de incursión y C4 siguen pendientes de aceptación ordinaria.
+[Recibo y alcance](performance/native-ordinary-civil-shield-20261207.json).
+
 The WebGPU world subscribes to the existing `shieldVfxPlans` derived from confirmed spells and `AnimalLogicalHit` events. The existing native VFX composer generates the shield dome, rings and contact sprites; the WebGPU VFX controller shares its atlas with agriculture, combat and guardian aura. A terrain residency miss hides an effect until the terrain is available. Removing or expiring a confirmed spell or contact removes its presentation. The existing WebGL shield remains the fallback and the simulation remains authoritative.
 
 The geometry adapter draws the native vertices in WebGPU with a TSL Fresnel edge, hexagonal pattern and scan. Soft depth and local lights are not yet ported, so this is not established visual parity. Geometry is currently regenerated and uploaded during presentation preparation, with no performance claim. A live game shield cast and matched visual comparison still need verification.

@@ -53,9 +53,13 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
     if(data.kind==='nativeStructureError'){if(item.action==='prepare')nativeStructureHold=null;item.reject(Error(data.message||'Native structure control failed'));return true;}
     if(data.version!==1||data.kind!==(item.action==='prepare'?'nativeStructurePrepared':'nativeStructureFinished')||
        data.recoverableGatePreparation!==undefined&&(data.recoverableGatePreparation!==true||item.action!=='prepare'||
-         !['placeStructure','buildWallChain'].includes(item.command.kind))){const error=Error('Invalid native structure response');item.reject(error);fail(error);return true;}
-    nativeStructureHold=item.action==='prepare'?item.command:null;
-    item.resolve({version:1,...(data.recoverableGatePreparation?{recoverableGatePreparation:true}:{})});return true;
+         !['placeStructure','buildWallChain'].includes(item.command.kind))||
+       data.shieldPreparationSkipped!==undefined&&(data.shieldPreparationSkipped!==true||item.action!=='prepare'||item.command.kind!=='castShield'||!nativeWorkerLifecycle)){
+      const error=Error('Invalid native structure response');item.reject(error);fail(error);return true;
+    }
+    nativeStructureHold=item.action==='prepare'&&!data.shieldPreparationSkipped?item.command:null;
+    item.resolve({version:1,...(data.recoverableGatePreparation?{recoverableGatePreparation:true}:{}),
+      ...(data.shieldPreparationSkipped?{shieldPreparationSkipped:true}:{})});return true;
   }
 
   function rejectNativeProductionControl(error){const item=nativeProductionControl;nativeProductionControl=null;item?.reject(error);}
@@ -222,7 +226,7 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
    }
    pump();return true;
   }
-  const nativeIntentControlApi={qualifiesRunningShield:import.meta.env?.DEV===true&&qualifyRunningShield===true,prepareNativeStructureCommand:command=>nativeStructureRequest('prepare',command),finishNativeStructureCommand:command=>nativeStructureRequest('finish',command),quiesceNativeIntentProduction(id,options){return nativeProductionRequest('quiesce',id,id,options);},resumeNativeIntentProduction(holdId,id){return nativeProductionRequest('resume',id,holdId);},attachNativeResourcePreparation(port,{recoveryHold}={}){
+  const nativeIntentControlApi={preparesNativeShield:nativeWorkerLifecycle||import.meta.env?.DEV===true&&qualifyRunningShield===true,prepareNativeStructureCommand:command=>nativeStructureRequest('prepare',command),finishNativeStructureCommand:command=>nativeStructureRequest('finish',command),quiesceNativeIntentProduction(id,options){return nativeProductionRequest('quiesce',id,id,options);},resumeNativeIntentProduction(holdId,id){return nativeProductionRequest('resume',id,holdId);},attachNativeResourcePreparation(port,{recoveryHold}={}){
    if(state!=='ready'||nativeResourceAttachment||!port||typeof port.postMessage!=='function')return Promise.reject(Error('Native resource attachment unavailable'));
    return new Promise((resolve,reject)=>{nativeResourceAttachment={port,resolve,reject};try{postToAuthority({kind:'attachNativeResourcePreparation',session,port,...(recoveryHold===undefined?{}:{recoveryHold})},[port]);}catch(error){rejectNativeResourceAttachment(error);}});
   },attachNativeIntentControl(port,{recoveryHold}={}){

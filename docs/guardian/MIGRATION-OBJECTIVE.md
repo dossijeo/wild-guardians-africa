@@ -1,5 +1,7 @@
 # Objetivo activo: completar la migración integrada Wild Guardians
 
+El Escudo civil ya usa la preparación nativa desde Magias en el perfil ordinario de WebGPU. En NVIDIA el clic activó una sola cúpula en el cuadro kind3 mientras Farm23 conservaba su cuerpo. Kind4 retiró la cúpula veinte segundos después con el mismo cuerpo en Idle y el menú confirmó el drenaje. CPU también cubre la adquisición de un ciclo Idle durante la espera de la retirada. [Recibo](performance/native-ordinary-civil-shield-20261207.json).
+
 El vano centrado de Piedra de Desierto 983 ya tiene comprobación física con pérdida de Draw durante Stop24. El sustituto readquirió Home18 sobre el mismo cuerpo y el facóquero rodeó las tres barreras. Tras cuatro daños, el trabajador volvió a la finca y llegó a Idle antes del drenaje. En CPU, retener READY durante 65 turnos de Draw conservó la pose, los tiempos y los identificadores de los hechos del control inmediato. [Recibo](performance/native-fixed-piedra-stop24-recovery-20261207.json).
 
 Draw alcanza el extremo exacto del reloj al consumir un tramo completo. En Desierto 983, el redondeo había dejado un paquete ordinario de Approach26 pendiente y había bloqueado el primer Strike27. Con el cambio, NVIDIA completó el relevo de Stop24, dibujó los cuatro primeros cuadros de Strike27 a edad cero y confirmó los cuatro impactos, Retreat, ausencia y drenaje desde el menú. [Recibo](performance/native-desert-approach-clock-horizon-20261207.json).

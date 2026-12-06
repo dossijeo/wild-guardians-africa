@@ -88,11 +88,13 @@ test('a Shield READY for an older native clock cannot commit a polygon or an act
 
 test('a running civil Shield with the empty beast driver keeps geometry private until the actual FIFO head',async()=>{
  let release;const wait=new Promise(resolve=>{release=resolve;});
- const f=await fixture({qualifyRunningShield:true,emptyBeastPhysics:true,onReady:record=>record.kind==='shield-geometry'?wait:undefined});
+ const isShield=record=>record.kind==='shield-geometry'||record.kind==='shield';
+ const f=await fixture({nativeWorkerLifecycle:true,emptyBeastPhysics:true,onReady:record=>isShield(record)?wait:undefined});
  try{
   const before=f.snapshot(),preparing=f.authority.prepareNativeStructureCommand(command);
   preparing.catch(()=>{});
-  await untilProduction(f,()=>f.records.some(item=>item.kind==='shield-geometry'));
+  await untilProduction(f,()=>f.records.some(isShield));
+  assert.equal(f.records.find(isShield).kind,'shield-geometry');
   const first=f.advance(.05),advanced=f.advance(.05);
   assert.notEqual(first.workers[0].z,before.workers[0].z);
   assert(!f.records.some(item=>item.kind==='shield'));
@@ -124,6 +126,20 @@ test('a paid placement before the Shield FIFO head invalidates the reserved spel
   const after=JSON.parse(result.snapshot);
   assert.deepEqual(after.spells,[]);assert.deepEqual(after.ledger,afterPurchase.ledger);
   assert(!f.records.some(record=>record.kind==='shield'));assert(!after.commandIds.includes(command.id));assert.deepEqual(f.faults,[]);
+ }finally{await f.close();}
+});
+
+test('ordinary Shield leaves a world without acquiring a civil route on its existing command path',async()=>{
+ const source=nativeFarmArrivalRouteFixture({peer:false});
+ const state=structuredClone(source.state);source.close();
+ state.workers=[];state.cooldowns.shield=0;
+ const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,emptyBeastPhysics:true});
+ try{
+  assert.deepEqual(await f.authority.prepareNativeStructureCommand(command),{version:1,shieldPreparationSkipped:true});
+  const result=f.command(command);
+  assert.equal(result.value,true,result.rejection);
+  assert.equal(result.events.filter(event=>event.type==='SpellActivated').length,1);
+  assert.equal(f.records.some(record=>record.kind==='shield-geometry'||record.kind==='shield'),false);
  }finally{await f.close();}
 });
 

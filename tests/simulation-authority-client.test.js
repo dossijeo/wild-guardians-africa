@@ -4,6 +4,24 @@ import {createAuthorityDispatchFence} from '../src/simulation/authority-dispatch
 import {createAuthorityResultSlot} from '../src/simulation/authority-result-slot.js';
 function fixture(capacity=2,options={}){const sent=[],worker={postMessage:m=>sent.push(m),terminate(){this.terminated=true;}},client=createSimulationAuthorityClient({snapshot:'{}',chunkKeys:[],session:'s',capacity,...options,workerFactory:()=>worker});return {client,worker,sent,receive:data=>worker.onmessage({data})};}
 
+test('ordinary Shield can omit preparation without retaining a structure hold',async()=>{
+ const f=fixture(2,{nativeWorkerLifecycle:true}),command={kind:'castShield',id:'cast',x:0,z:0};
+ try{
+  f.receive({kind:'ready',session:'s'});await f.client.ready;
+  assert.equal(f.client.preparesNativeShield,true);
+  const respond=extra=>f.receive({kind:'nativeStructurePrepared',session:'s',id:f.sent.at(-1).id,version:1,...extra});
+  const skipped=f.client.prepareNativeStructureCommand(command);
+  respond({shieldPreparationSkipped:true});
+  assert.deepEqual(await skipped,{version:1,shieldPreparationSkipped:true});
+  await assert.rejects(f.client.finishNativeStructureCommand(command),/unavailable/);
+  const prepared=f.client.prepareNativeStructureCommand(command);respond({});
+  assert.deepEqual(await prepared,{version:1});
+  const finish=f.client.finishNativeStructureCommand(command);
+  f.receive({kind:'nativeStructureFinished',session:'s',id:f.sent.at(-1).id,version:1});
+  assert.deepEqual(await finish,{version:1});
+ }finally{f.client.dispose();}
+});
+
 test('a concurrent resource attachment or native producer invalidates a settled command ticket',async()=>{
  const dispatchFence=createAuthorityDispatchFence(),f=fixture(4,{dispatchFence});
  const authority=createAuthorityDispatchFence(f.sent[0].dispatchFence);

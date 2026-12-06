@@ -1,0 +1,27 @@
+{
+  "date": "2026-12-07",
+  "base": "a74db8f970c80b3721f4d80bcfef41b0d88cde5e",
+  "scope": "Desierto 983 desde Continuar en el perfil WebGPU nativo. Un civil en Farm23, sin incursión y con el driver de bestias vacío. Selección de Magias, Escudo y clic real en el canvas. Las sondas observan las fronteras y solicitan un snapshot durante el arranque. No se habilitan qualifyRunningShield ni qualifyShieldExpiry.",
+  "saveSha256": "5e9e8899f17409d4117f343d5cd582cbdb56acb20fa3ae9b0ed8e6507492e9a5",
+  "nvidiaInstalled": {
+    "rawSha256": "29092c83b2f21de75472009849622405115bcb321300a79ea914d5688923f08a",
+    "harnessSha256": "d45b81e1c016e29ddd958cf612dce8d4ffb118c0db33a5690c209ec0d9d6403d",
+    "spellId": "spell-1000001",
+    "geometryRequest": 2,
+    "captureRequest": 2,
+    "activationCount": 1,
+    "addition": { "ticket": 3, "frame": 48, "at": 14.549999999999903, "farmBody": 1, "visibleDomeVertices": 5568 },
+    "removal": { "ticket": 8, "frame": 196, "at": 34.55000000000032, "polygonId": 10, "idleBody": 1, "domeRemoved": true },
+    "drainedAtPublicMenu": true,
+    "errors": 0
+  },
+  "expiryRace": {
+    "rawNvidiaFailureSha256": "9ff0fd901f587f0826b960b923390eb4ca0c4b34d8a24af2428a4df365073d93",
+    "failedBeforePreparingKind4": "Native shield expiry source changed",
+    "deterministicReproduction": "Un ciclo Idle espera READY. La autoridad inicia el paso que cruza la caducidad y suspende al productor. El ciclo se adquiere al liberar READY y se conserva el mismo cuerpo. Antes del cambio se rechaza la fuente de kind4. Después se acredita el ciclo adquirido, se dibuja kind4 a t31,925 y se conserva el resto del paso.",
+    "scope": "El corte competitivo se reproduce en CPU con WASM y Host. En la pasada NVIDIA final el segundo ciclo Idle ya se había adquirido al llegar a la caducidad."
+  },
+  "cpuSelection": { "passed": 95, "failed": 0, "skipped": 0 },
+  "viteWorkerBuild": { "emittedInMemory": 46, "entryChunks": 1 },
+  "compatibility": "Fuera de la cohorte civil de alta preparada, la autoridad devuelve el comando al flujo previo. Las variantes de incursión mantienen su calificación separada."
+}

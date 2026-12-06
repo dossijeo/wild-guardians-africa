@@ -290,7 +290,7 @@ self.onmessage=async({data})=>{
      // clock continue; purchase/placement are revalidated at the later command.
      const kind=data.command?.kind;
      if(nativeResourceAttached&&(['buildWallChain','placeStructure','bless','removeWall'].includes(kind)||
-        kind==='castShield'&&authorityClient.qualifiesRunningShield===true)){
+        kind==='castShield'&&authorityClient.preparesNativeShield===true)){
       if(nativeRecoveryHold||recoveryFrozen)throw Error('Native structure preparation unavailable during recovery');
       if(nativeStructureRelease)await nativeStructureRelease;
       if(nativeStructureBlocksChunks)throw Error('Native structure preparation unavailable');
@@ -303,7 +303,7 @@ self.onmessage=async({data})=>{
       const preparation={command:data.command,recoverable:kind==='removeWall',interrupted:false};nativeStructureCommand=preparation;
       const preparing=authorityClient.prepareNativeStructureCommand(data.command);
       runtime.resumeDispatch();
-      const ready=await preparing;structurePrepared=true;
+      const ready=await preparing;structurePrepared=ready.shieldPreparationSkipped!==true;
       if(ready.recoverableGatePreparation)preparation.recoverable=true;
      }
      if(recoveryFault||structurePrepared&&(recoveryFrozen||nativeStructureCommand?.command===data.command&&nativeStructureCommand.recoverable&&nativeStructureCommand.interrupted))
