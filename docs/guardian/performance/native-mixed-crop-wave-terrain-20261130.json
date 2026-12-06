@@ -570,6 +570,9 @@
     "farmLocalEntryFromDefaultCamera": {
       "base": "db1ace76e",
       "scope": "Sabana 712 day 18 via Continue with the original camera, 25 resident regions, no walls and no workers. The browser test ends after the first native route submission and drains.",
+      "inputFixture": "tests/fixtures/sabana712-d18-farm-rhino-wave.json.gz",
+      "inputFixtureUncompressedSha256": "ebaa773edebda39c4e801849b36052a60b146bad34acb200cc969c0e014cd2cf",
+      "inputProvenance": "Fifty-six yuca purchased through Game from the day-6 fixture. The harness samples a day-18 pressure plan with a single rhino wave and saves just before the scheduled birth.",
       "adapter": "NVIDIA Turing",
       "camera": {"eye": [0.5714285714285747, 11.42857142857143], "target": [-12, 0]},
       "navigationBoundsAtBirth": [-120, -120, 120, 120],

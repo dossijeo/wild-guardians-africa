@@ -4885,7 +4885,10 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   el radio de cada cuerpo, su salida y la residencia antes de publicar.
   NVIDIA confirmó los 16 nacimientos a 3600,01 s con la cámara inicial
   intacta. El cuadro 60 presentó Route26 a edad cero y Draw drenó. Este
-  control termina tras el primer corredor.
+  control termina tras el primer corredor. El guardado del control físico
+  alimenta también la regresión de CPU, que atraviesa la frontera de la
+  noche en Game y conserva las 16 entradas y salidas al guardar y recargar.
+  [Guardado](../../tests/fixtures/sabana712-d18-farm-rhino-wave.json.gz).
   [Recibo](performance/native-mixed-crop-wave-terrain-20261130.json) ·
   [Selección acotada con filtro de paso en Detour 1.6.0](https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/Detour/Source/DetourNavMeshQuery.cpp#L297-L442).
 
