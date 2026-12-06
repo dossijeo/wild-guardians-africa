@@ -3696,9 +3696,14 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     El control determinista reproduce los tres impactos y el fin exacto
     de la incursión. El motor conserva la malla del daño ya asentado.
     Desde ese guardado, NVIDIA dibuja el portón a 20/60 HP al amanecer
-    de t1200 y ambos consumidores drenan al salir. Queda la cadencia.
+    de t1200 y ambos consumidores drenan al salir. Dos aperturas headless
+    independientes llegaron al mismo amanecer. La mediana de envío fue
+    33,33 y 33,32 ms. Los máximos de 594,52 y 527,26 ms ocurrieron al
+    reanudar, con el siguiente paquete ya admitido durante más de
+    480 ms. Quedan por atribuir los saltos y calificar C4 a 60 Hz.
     [Recibo de colocación individual](performance/native-single-solid-wall-placement-20261206.json) ·
-    [Control de ataque directo](performance/native-desert-direct-center-20261206.json).
+    [Control de ataque directo](performance/native-desert-direct-center-20261206.json) ·
+    [Cadencia de Draw](performance/native-desert-direct-center-cadence-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.

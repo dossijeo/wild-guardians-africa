@@ -114,5 +114,6 @@
       "authorityOrDrawErrors": 0
     }
   },
-  "remainingValidation": ["physical WebGPU cadence"]
+  "cadenceReceipt": "native-desert-direct-center-cadence-20261206.json",
+  "remainingValidation": ["physical WebGPU cadence at 60 Hz with qualified presentation timing"]
 }
