@@ -2041,7 +2041,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
           if(!prior||actor.revoked!==admitted||!request||admitted.revokedSequence!==request.requestSequence||
              admitted.safeUntil!==request.requestedAt||request.requestedAt>clock?.committedThrough||
              admitted.lastDrawTime>request.requestedAt||!homeRequestCurrent(request,actor))return null;
-          return {at:request.requestedAt,gateIds:prior.gateIds};
+          return {at:request.requestedAt,gateIds:prior.gateIds,source:prior,request};
         },
         canQuiesceForHomeFlight(next){
           const record=actor?.revoked,prior=record?.replacedCivilHome,request=next?.sourceRequest;

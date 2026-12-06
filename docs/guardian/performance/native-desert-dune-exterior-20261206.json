@@ -672,7 +672,8 @@
                 "failedMotionProofs": 2,
                 "firstStableGatePreparationAt": 936.2999999996084,
                 "firstStableGateAcquisitionAt": 936.9499999996078,
-                "observation": "The original Home still owns the gate's absolute motor schedule. Moving the origin of the replacement route moves the relative knot offsets in its prepared gate data. After the absolute opening ends, both proposals encode a fully open gate and revalidation succeeds."
+                "observation": "The original Home still owns the gate's absolute motor schedule. Moving the origin of the replacement route moves the relative knot offsets in its prepared gate data. After the absolute opening ends, both proposals encode a fully open gate and revalidation succeeds.",
+                "absoluteCurveControl": "The installed predecessor curve and each of the seven revalidated gate curves agree at every absolute knot and each interval midpoint, including the terminal open plateau. A 20 ms shift changes the opening by 0.0333 in every candidate that spans the active motor. A different gate ID is rejected. This compares gate functions only. The first two candidates also change the worker motion."
               }
             }
           },
@@ -691,6 +692,64 @@
             "centerHits": [575, 550],
             "raidEndedAt": 983.9416155954764,
             "firstAnimalAbsenceFrame": 192,
+            "drawDrained": true,
+            "pageErrors": 0,
+            "consoleMissingResourceMessages": 2
+          }
+        },
+        "gatedHomeReplayAcknowledgement": {
+          "baseline": "342304b01",
+          "scope": "A retained Draw submission with the exact revoked Home at its stopped age and an independently advancing gate settles only the obsolete ordinary frame. It grants no replacement movement or frame admission.",
+          "regressionPassed": 241,
+          "build": "Packed WebGPU Worker bundle passed.",
+          "cpuControls": [
+            "The same certified replay clears the matching watchdog whether the receipt arrives before or after rejection. A receipt for an unrelated assignment preserves the watchdog.",
+            "With READY held, the production Host and client deliver a single notice before the pending Home can acquire. The previous Host fails the new assertion. An ordinary revocation without a certified gated flight delivers no notice."
+          ],
+          "physicalFromHomeCheckpoint": {
+            "adapter": "NVIDIA Turing",
+            "startingAt": 915.0499999996277,
+            "rejectedFrame": 72,
+            "drawnReplaySequence": 71,
+            "reportedWorkerExecutionCut": 926.289519494504,
+            "submittedWorkerClock": 926.2895191188904,
+            "submittedGateClock": 926.3033788677308,
+            "retainedGateId": 14,
+            "watchdogArmedToReplayReceiptMs": 22.19,
+            "watchdogArmedToReplacementCommitMs": 5237.61,
+            "gateStrikeFrame": 86,
+            "ruinFrame": 93,
+            "ruinAt": 942.1416155955144,
+            "centerHits": [575, 550],
+            "firstAnimalAbsenceFrame": 198,
+            "drawDrained": true,
+            "pageErrors": 0,
+            "consoleMissingResourceMessages": 2
+          },
+          "physicalFromDawn": {
+            "adapter": "NVIDIA Turing",
+            "seed": 259,
+            "startingAt": 599.9999999999682,
+            "gatePurchasedAt": 840.7999999997492,
+            "rejectedFrame": 1971,
+            "drawnReplaySequence": 1970,
+            "reportedWorkerExecutionCut": 926.2895194945277,
+            "submittedWorkerClock": 926.2895183559917,
+            "submittedGateClock": 926.3244533535503,
+            "retainedGateId": 14,
+            "watchdogArmedToReplayReceiptMs": 50.60,
+            "watchdogArmedToReplacementCommitMs": 8731.47,
+            "rejectedPreparedProposals": 5,
+            "replacementTicket": 18,
+            "gateApproachFrame": 1978,
+            "gateStrikeFrame": 1981,
+            "ruinFrame": 1990,
+            "ruinAt": 943.78161559554,
+            "barrierVersion": 12,
+            "retainedGateOpeningAtRuin": 1,
+            "centerHits": [575, 550],
+            "raidEndedAt": 987.2816155955004,
+            "firstAnimalAbsenceFrame": 2091,
             "drawDrained": true,
             "pageErrors": 0,
             "consoleMissingResourceMessages": 2

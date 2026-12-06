@@ -7,9 +7,9 @@ import {captureNativeRoutePickFrame} from '../src/rendering/native-route-pick-fr
 
 // Actual native source/control/consumer channels and retained packet lifecycle;
 // the GPU queue itself is a deterministic double, not hardware evidence.
-async function setup({admitPeer=true}={}){
+async function setup({admitPeer=true,onRetainedHomeFlight}={}){
  const native=nativeTaskSettlementFixture({admitPeer});native.worker.contractDay=native.state.day-1;
- const [sourcePort,drawPort]=pair(),f=await fixture({capabilities:{width:20,height:10,format:'rgba8unorm',nativeTaskSettlementVersion:1,nativeHomeRouteVersion:1}},{intentControl:{port:drawPort,session:'home-admission'},absoluteNow:()=>Number.MAX_SAFE_INTEGER}),source=createNativeIntentControlPublication({port:sourcePort,session:'home-admission',observe:native.planner.observeNativeIntentControl});await source.ready;
+ const [sourcePort,drawPort]=pair(),f=await fixture({capabilities:{width:20,height:10,format:'rgba8unorm',nativeTaskSettlementVersion:1,nativeHomeRouteVersion:1},onRetainedHomeFlight},{intentControl:{port:drawPort,session:'home-admission'},absoluteNow:()=>Number.MAX_SAFE_INTEGER}),source=createNativeIntentControlPublication({port:sourcePort,session:'home-admission',observe:native.planner.observeNativeIntentControl});await source.ready;
  const at=native.state.elapsed,clock={version:1,epoch:0,elapsed:at,safeUntil:Number.MAX_SAFE_INTEGER,anchorAbsoluteMs:0,paused:true,segments:[]};let stationary;
  const settled=await native.planner.startNativeTaskSettlementAfterGpuQuiescence({actorId:native.actor,getPublication:()=>source,prepareResources:async({resources,proposedWorldBoundary})=>{const r=resources.nativeSettlement;f.client.registerClockBinding(f.buffer,{byteOffset:0,semantic:'relative',epoch:r.worldBoundary.effectiveTime,nativeSettlement:r});stationary=await preparedWorldDraw({...f,clock,settlementTemplate:r},proposedWorldBoundary);return {preparedWorldBoundary:stationary.preparedWorldBoundary,preparedTaskSettlementTemplate:r,valid:stationary.valid,commit:data=>stationary.commit(data.worldBoundary,data.nativeTaskSettlementBinding),abort:stationary.abort};}});
  assert.equal(settled.status,'committed',JSON.stringify({status:settled.status,error:settled.error}));await flush();f.host.present();await stationary.presented;
@@ -61,7 +61,7 @@ test('Home cannot consume or move the stationary body before actual submitted qu
 });
 
 test('an ordinary Home packet admitted before a direct revocation settles at the next draw opportunity',async()=>{
- const f=await setup();
+ const retainedFlights=[],f=await setup({onRetainedHomeFlight:source=>retainedFlights.push(source)});
  try{
   const {result,prepared}=await admit(f);
   assert.equal(result.status,'committed');
@@ -111,6 +111,7 @@ test('an ordinary Home packet admitted before a direct revocation settles at the
   const replacement=f.host.inspect().nativeRouteFrame;
   assert.ok(replacement.sequence>pending);
   assert.equal(replacement.bindings.some(binding=>binding.nativeHome),false);
+  assert.deepEqual(retainedFlights,[]);
   assert.deepEqual(f.errors,[]);
  }finally{await f.close();}
 });

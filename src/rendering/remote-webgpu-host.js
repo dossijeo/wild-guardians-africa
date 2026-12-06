@@ -771,7 +771,19 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
     if(cut.gateIds.length&&!gates.length)return null;
     if(!gates.length&&nativeRouteFrame.clockElapsed>cut.at)return null;
     const ceiling=gates.length?Math.max(...gates.map(binding=>(binding.executionEpoch??binding.epoch)+(binding.resourceEnd-binding.epoch))):cut.at;
-    return {home,gates,ceiling};
+    return {home,gates,ceiling,cut};
+  }
+  function acknowledgeRetainedHomeFlight(packet,replay,frame){
+    if(packet.homeFlightReplayAcknowledged||!replay.gates.length||
+       frame.clockElapsed<=replay.cut.at||!replay.cut.gateIds.every(id=>replay.gates.some(gate=>gate.nativeGate.gateId===id)))return;
+    const body=frame.bindings.find(row=>sameNativeHomeRouteReference(row.nativeHome,replay.home));
+    if(!body||body.relativeTime!==floorFloat32(replay.cut.at-body.executionEpoch)||
+       !frame.bindings.some(row=>row.nativeGate&&replay.gates.some(gate=>row.nativeGate.gateId===gate.nativeGate.gateId&&
+        sameNativeWorldBoundary(row.nativeGate.worldBoundary,gate.nativeGate.worldBoundary)&&
+        (gate.executionEpoch??gate.epoch)+(row.elapsed-row.epoch)>replay.cut.at)))return;
+    packet.homeFlightReplayAcknowledged=true;
+    port.postMessage({type:'retained-home-flight-presented',sequence:frame.sequence,
+      source:replay.cut.source,request:replay.cut.request});
   }
   function patchPresentation(elapsed, camera, nativeTimes, originDraws, homeReplay) {
     if (elapsed !== null) {
@@ -1094,6 +1106,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
         else if(pose?.openingGates)nativeRouteFrame.recoveredEncounterGateOpenings=samples;
         else nativeRouteFrame.recoveredFlightGateOpenings=samples;
       }
+      if(submitted&&homeReplay)acknowledgeRetainedHomeFlight(active,homeReplay,nativeRouteFrame);
       metrics.nativeFrames++;
       if(recovered&&submitted&&nativeRouteFrame?.sequence===active.sequence&&nativeRouteFrame.clockElapsed===recovered.at){
         const motors=recovered.gateMotion??recovered.ruinMotors;

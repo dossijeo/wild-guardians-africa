@@ -15,7 +15,8 @@ import {copyNativeHomeArrivalAttestation,sameNativeHomeArrivalReference} from '.
 import {copyNativeTaskSettlementReference,sameNativeTaskSettlementReference,copyNativeTaskSettlementAttestation} from '../world/native-task-settlement.js';
 import {copyNativeInitialIdleBodyReference,sameNativeInitialIdleBodyReference,copyNativeInitialIdleBodyAttestation} from '../world/native-initial-idle-body.js';
 import {copyNativeFarmArrivalRouteReference,sameNativeFarmArrivalRouteReference,copyNativeFarmArrivalRouteAttestation} from '../world/native-farm-arrival-route.js';
-import {copyNativeHomeRouteReference,sameNativeHomeRouteReference,copyNativeHomeRouteAttestation} from '../world/native-home-route.js';
+import {copyNativeHomeRouteReference,sameNativeHomeRouteReference,copyNativeHomeRouteAttestation,nativeHomeRequestContinuesMovingHome} from '../world/native-home-route.js';
+import {copyNativeHomeRequestReference} from '../world/native-home-request-reference.js';
 import {copyNativeTaskConsequenceReference,sameNativeTaskConsequenceReference,copyNativeTaskConsequenceAttestation} from '../world/native-task-consequence.js';
 import {sameNativeTaskStartReference} from '../world/native-task-start-reference.js';
 import {copyNativeTaskActionReference,sameNativeTaskActionReference} from '../world/native-task-action-presentation.js';
@@ -42,7 +43,7 @@ function copyBytes(data, offset = 0, size) {
   return new Uint8Array(view ? data.buffer : data, (view ? data.byteOffset : 0) + start, count).slice();
 }
 
-export function createRemoteWebGpuClient({ port, capabilities, onError = () => {}, onPresented = () => {}, onNativeWorldBoundary = () => {}, terminate = () => {}, finalizationRegistryFactory = callback => typeof FinalizationRegistry === 'function' ? new FinalizationRegistry(callback) : null }) {
+export function createRemoteWebGpuClient({ port, capabilities, onError = () => {}, onPresented = () => {}, onRetainedHomeFlight = () => {}, onNativeWorldBoundary = () => {}, terminate = () => {}, finalizationRegistryFactory = callback => typeof FinalizationRegistry === 'function' ? new FinalizationRegistry(callback) : null }) {
   let nextId = 0, sequence = 0, frame = null, pendingFrame = null, disposed = false, fatalError = null;
   let outbound = Promise.resolve(),disposalPromise=null;
   // Bound structured-clone/dispatch work BEFORE it reaches the draw event loop.
@@ -474,6 +475,14 @@ export function createRemoteWebGpuClient({ port, capabilities, onError = () => {
         pendingFrame.resolve(message); releaseReferences(pendingFrame.retained); pendingFrame = null;
       }
       onPresented(message);
+    } else if (message.type === 'retained-home-flight-presented') {
+      if(message.sequence!==lastPresentedSequence||lastPresentedSequence===0)return;
+      try{
+        const source=copyNativeHomeRouteAttestation(message.source),request=copyNativeHomeRequestReference(message.request);
+        if(!source.gateIds.length||!nativeHomeRequestContinuesMovingHome(request,source))
+          throw Error('Invalid retained Home flight presentation');
+        onRetainedHomeFlight(source);
+      }catch(error){fail(error);}
     } else if (message.type === 'frame-obsolete') {
       if (pendingFrame?.sequence === message.sequence) {
         const error=Error(message.reason || 'Remote frame invalidated by a native world mutation');
@@ -709,7 +718,7 @@ export function createRemoteWebGpuClient({ port, capabilities, onError = () => {
   return api;
 }
 
-export async function createRemoteWebGpu({ canvas, port: suppliedPort, intentControl = null, onError, onPresented, onNativeWorldBoundary, workerFactory = () => new Worker(new URL('./webgpu-draw-worker.js', import.meta.url), { type: 'module', name: 'wild-guardians-gpu-draw' }) }) {
+export async function createRemoteWebGpu({ canvas, port: suppliedPort, intentControl = null, onError, onPresented, onRetainedHomeFlight, onNativeWorldBoundary, workerFactory = () => new Worker(new URL('./webgpu-draw-worker.js', import.meta.url), { type: 'module', name: 'wild-guardians-gpu-draw' }) }) {
   if(intentControl!==null&&(suppliedPort||!intentControl.port||typeof intentControl.port.postMessage!=='function'))throw TypeError('Native intent control must be attached by the draw Worker owner');
   const worker = suppliedPort ? null : workerFactory();
   const channel = suppliedPort ? null : new MessageChannel();
@@ -725,5 +734,5 @@ export async function createRemoteWebGpu({ canvas, port: suppliedPort, intentCon
       worker.postMessage({ type: 'init', canvas, port: channel.port2, ...(intentControl?{intentControl}:{}) }, [canvas, channel.port2,...(intentControl?[intentControl.port]:[])]);
     }
   });
-  return createRemoteWebGpuClient({ port, capabilities, onError, onPresented, onNativeWorldBoundary, terminate: () => worker?.terminate() });
+  return createRemoteWebGpuClient({ port, capabilities, onError, onPresented, onRetainedHomeFlight, onNativeWorldBoundary, terminate: () => worker?.terminate() });
 }

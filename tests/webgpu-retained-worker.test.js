@@ -51,7 +51,7 @@ for(const matching of [true,false])test(`Strike27 adoption ${matching?'resolves 
  }finally{present?.();await f.dispose();}
 });
 
-for(const mismatch of [null,'source','request','ticket'])test(`submitted Home flight ${mismatch?'preserves an unrelated':'resolves the matching'} ordinary frame watchdog (${mismatch??'exact'})`,async t=>{
+for(const mismatch of [null,'source','request','ticket','retained-before','retained-after','retained-unrelated'])test(`Home flight watchdog (${mismatch??'exact successor'})`,async t=>{
  const f=await fixture();
  t.mock.timers.enable({apis:['setTimeout']});
  const world={version:1,authorityEpoch:'fixture',nativeSession:1,ticket:6,effectiveTime:907};
@@ -64,16 +64,19 @@ for(const mismatch of [null,'source','request','ticket'])test(`submitted Home fl
   worldBoundary:{...world,ticket:mismatch==='ticket'?6:20,effectiveTime:938}};
  const obsolete=Object.assign(Error('Civil Home was revoked'),{code:'remote-frame-native-route-obsolete',resourcePreparationsRetained:true,
   obsoleteHome:mismatch==='source'?{...previous,expectedRouteHandle:{...previous.expectedRouteHandle,generation:4}}:previous});
+ const replaySource=mismatch==='retained-unrelated'?{...previous,expectedRouteHandle:{...previous.expectedRouteHandle,generation:4}}:previous;
  try{
   f.surface.retainRejectedNativeFrame=error=>error===obsolete;
   f.surface.remoteFrameMetadata=()=>({nativeWorldBoundary:world});
   f.drawGate(Promise.reject(obsolete));
+  if(mismatch==='retained-before')f.replayHomeFlight({reference:replaySource,assignmentSequence:5});
   await f.draw();
   t.mock.timers.tick(9950);
   assert.equal(f.messages.some(message=>message.kind==='failure'),false);
-  f.presentHomeFlight({reference:previous,assignmentSequence:5},newHome);
+  if(mismatch==='retained-after'||mismatch==='retained-unrelated')f.replayHomeFlight({reference:replaySource,assignmentSequence:5});
+  else if(mismatch!=='retained-before')f.presentHomeFlight({reference:previous,assignmentSequence:5},newHome);
   t.mock.timers.tick(100);
-  assert.equal(f.messages.some(message=>message.kind==='failure'),!!mismatch);
+  assert.equal(f.messages.some(message=>message.kind==='failure'),['source','request','ticket','retained-unrelated'].includes(mismatch));
  }finally{await f.dispose();}
 });
 
@@ -82,15 +85,15 @@ for(const error of [Error('WebGPU device lost: destroyed'),Error('unrelated term
 });
 async function until(predicate){const end=Date.now()+2000;while(!predicate()){if(Date.now()>end)throw Error('Retained Worker fixture timed out');await flush();}}
 async function fixture(){
- const saved={self:globalThis.self,postMessage:globalThis.postMessage,close:globalThis.close,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame,harness:globalThis.__retainedWorker},messages=[],calls=[],frames=new Map();let nextFrame=0,options,healthGate=null,drawGate=null,checkpointGate=null,resourceGate=null,disposed=0,created=0,sequence=2;
+ const saved={self:globalThis.self,postMessage:globalThis.postMessage,close:globalThis.close,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame,harness:globalThis.__retainedWorker},messages=[],calls=[],frames=new Map();let nextFrame=0,options,gpuOptions,healthGate=null,drawGate=null,checkpointGate=null,resourceGate=null,disposed=0,created=0,sequence=2;
  globalThis.self={};globalThis.postMessage=m=>messages.push(m);globalThis.close=()=>{};globalThis.requestAnimationFrame=fn=>{frames.set(++nextFrame,fn);return nextFrame;};globalThis.cancelAnimationFrame=id=>frames.delete(id);
  const health={failed:false,pendingFrame:null,openFrame:null,consumer:{failed:false,gpuErrors:0}},gpu={canvas:{},setCameraMailbox(){},inspect:()=>health,whenFrameSettled:async()=>{calls.push('settleFrame');if(drawGate)await drawGate;},inspectAsync:async()=>{calls.push('health');if(healthGate)await healthGate;return health;},beginFrame(){calls.push('beginFrame');},endFrame:async()=>{calls.push('endFrame');if(drawGate)await drawGate;},cancelFrame(){calls.push('cancelFrame');}},surface={setQuality(){},setCamera(){},resize(){},stream:{status:()=>({sequence})},terrain:{revisionGeneration:()=>1},selectableGeneration:1,nativeGuardianPickReference:()=>null,nativeFrameReadiness:'ready',timelinePump:{advance:()=>0,status:()=>({})},render:()=>true,remoteFrameMetadata:()=>({}),rebindTimelineRecovery({terrainPort,presentationPort}){calls.push(['rebind',terrainPort,presentationPort]);return cp(sequence);},restoreTimelineCheckpoint:async(checkpoint,opts)=>{calls.push(['checkpoint',checkpoint.sequence,opts.retainCurrent]);if(checkpointGate)await checkpointGate;return true;},applyTimelineRecoveryBoundary:async boundary=>{sequence=boundary.sequence;calls.push(['boundary',sequence]);return true;},finishTimelineRecovery(){calls.push('finish');return true;},prepareNativeGateResources:async()=>{calls.push('prepareResource');if(resourceGate)await resourceGate;return {preparedWorldBoundary:{version:1,authorityEpoch:'fixture',nativeSession:1,ticket:1,effectiveTime:10},commit:()=>true,abort(){calls.push('abortResource');}};},dispose(){disposed++;}};
- globalThis.__retainedWorker={surface,gpu,create(value){created++;options=value;return surface;}};
- const plugin={name:'retained-worker-owners',setup(p){p.onResolve({filter:/webgpu-world-surface\.js$/},()=>({path:'surface',namespace:'retained'}));p.onResolve({filter:/remote-webgpu-client\.js$/},()=>({path:'gpu',namespace:'retained'}));p.onLoad({filter:/.*/,namespace:'retained'},args=>({contents:args.path==='surface'?'export const createWebGpuWorldSurface=async options=>globalThis.__retainedWorker.create(options);':'export const createRemoteWebGpu=async()=>globalThis.__retainedWorker.gpu;',loader:'js'}));}};
+ globalThis.__retainedWorker={surface,gpu(value){gpuOptions=value;return gpu;},create(value){created++;options=value;return surface;}};
+ const plugin={name:'retained-worker-owners',setup(p){p.onResolve({filter:/webgpu-world-surface\.js$/},()=>({path:'surface',namespace:'retained'}));p.onResolve({filter:/remote-webgpu-client\.js$/},()=>({path:'gpu',namespace:'retained'}));p.onLoad({filter:/.*/,namespace:'retained'},args=>({contents:args.path==='surface'?'export const createWebGpuWorldSurface=async options=>globalThis.__retainedWorker.create(options);':'export const createRemoteWebGpu=async options=>globalThis.__retainedWorker.gpu(options);',loader:'js'}));}};
  const built=await build({entryPoints:[resolve('src/rendering/webgpu-world-worker.js')],bundle:true,write:false,platform:'node',format:'esm',define:{'import.meta.env':'{"DEV":false}'},plugins:[plugin]});await import('data:text/javascript;base64,'+Buffer.from(built.outputFiles[0].text).toString('base64')+'#retained-worker-'+generation++);const handler=self.onmessage,send=data=>handler({data});
  await send({kind:'initialize',session:'s',remoteGpuPort:{},presentationRecovery:true,presentationWorkRecovery:true,presentationInputs:true});assert.ok(messages.some(m=>m.kind==='ready'));
  const channels=[];function ports(id){const terrain=new MessageChannel(),presentation=new MessageChannel(),recovery=new MessageChannel();channels.push(terrain,presentation,recovery);return {message:{kind:'recovery-rebind',session:'s',id,terrainPort:terrain.port2,presentationPort:presentation.port2,recoveryPort:recovery.port2},recovery:recovery.port1,terrain,presentation};}
- return {send,messages,calls,surface,health,ports,error:e=>options.onError(e),adoptStrike:reference=>options.onNativeStrikeAdopted?.(reference),presentHomeFlight:(source,reference)=>options.onNativeHomeFlightPresented?.(source,reference),healthGate:value=>{healthGate=value;},drawGate:value=>{drawGate=value;},checkpointGate:value=>{checkpointGate=value;},resourceGate:value=>{resourceGate=value;},counts:()=>({created,disposed}),async draw(){const entry=frames.entries().next().value;assert.ok(entry,'draw is scheduled');frames.delete(entry[0]);await entry[1]();},async dispose(){try{await send({kind:'dispose'});}finally{for(const c of channels){c.port1.close();c.port2.close();}globalThis.self=saved.self;globalThis.postMessage=saved.postMessage;globalThis.close=saved.close;globalThis.requestAnimationFrame=saved.requestAnimationFrame;globalThis.cancelAnimationFrame=saved.cancelAnimationFrame;globalThis.__retainedWorker=saved.harness;}}};
+ return {send,messages,calls,surface,health,ports,error:e=>options.onError(e),adoptStrike:reference=>options.onNativeStrikeAdopted?.(reference),presentHomeFlight:(source,reference)=>options.onNativeHomeFlightPresented?.(source,reference),replayHomeFlight:source=>gpuOptions.onRetainedHomeFlight?.(source),healthGate:value=>{healthGate=value;},drawGate:value=>{drawGate=value;},checkpointGate:value=>{checkpointGate=value;},resourceGate:value=>{resourceGate=value;},counts:()=>({created,disposed}),async draw(){const entry=frames.entries().next().value;assert.ok(entry,'draw is scheduled');frames.delete(entry[0]);await entry[1]();},async dispose(){try{await send({kind:'dispose'});}finally{for(const c of channels){c.port1.close();c.port2.close();}globalThis.self=saved.self;globalThis.postMessage=saved.postMessage;globalThis.close=saved.close;globalThis.requestAnimationFrame=saved.requestAnimationFrame;globalThis.cancelAnimationFrame=saved.cancelAnimationFrame;globalThis.__retainedWorker=saved.harness;}}};
 }
 async function replayCheckpoint(f,p,{wait=true}={}){
  const wire=[];p.recovery.on('message',m=>wire.push(m));p.recovery.postMessage({kind:'recoveryCheckpoint',session:'s',id:1,sequence:2,retainCurrent:true,checkpoint:cp()});if(wait)await until(()=>wire.length);return wire;

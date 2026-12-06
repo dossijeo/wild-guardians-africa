@@ -745,8 +745,8 @@ test('a Desert night raid keeps the civil opening motor while Home18 waits for R
  const checkpoint=await saveCivilHome(nightFixture({closedGate:true}));
  checkpoint.time=checkpoint.nightPlan.at-(252.02-checkpoint.elapsed);
  let held,heldAt,released=false,first,disk,liveHits;
- const opened=[],gateDraws=[];
- const world=await open(serialize(checkpoint),{onReady(record){
+ const opened=[],gateDraws=[],retainedHomeFlights=[];
+ const world=await open(serialize(checkpoint),{onRetainedHomeFlight:source=>retainedHomeFlights.push(source),onReady(record){
   if(record.kind==='home-route'&&record.resources.nativeHome.sourceRequest.raidSpawnSequence&&!held)
    return new Promise(release=>{held={record,release};});
  }});
@@ -769,7 +769,10 @@ test('a Desert night raid keeps the civil opening motor while Home18 waits for R
    if(held&&!released){
     heldAt??=current.elapsed;
     assert.equal(held.record.committed,false);
-    if(current.elapsed-heldAt>.65){released=true;held.release();}
+    if(current.elapsed-heldAt>.65){
+     assert.equal(retainedHomeFlights.length,1,'Draw must acknowledge the retained image before the successor is ready');
+     released=true;held.release();
+    }
    }
   });
   assert(released&&opened.includes(1));
@@ -777,6 +780,9 @@ test('a Desert night raid keeps the civil opening motor while Home18 waits for R
   const normal=world.records.find(row=>row.kind==='home-route'&&row.committed).resources;
   const successor=world.records.findLast(row=>row.kind==='home-route'&&row.committed).resources;
   const spawn=events.find(event=>event.type==='RaidSpawned'),source=shared.home.nativeHome.sourceRequest;
+  assert.equal(retainedHomeFlights.length,1);
+  assert.deepEqual(retainedHomeFlights[0].preparedReference,normal.nativeHome);
+  assert.deepEqual(retainedHomeFlights[0].gateIds,[7]);
   assert.equal(source.bodyId,normal.nativeHome.bodyId);
   assert.equal(source.requestedAt,spawn.simulationTime);
   assert.deepEqual(successor.gates.map(row=>row.gateId),[7]);

@@ -3407,7 +3407,15 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     de la hoja al revalidarse. La séptima se adquirió y el recorrido completo
     presentó el derrumbe a 944,18 s, los dos golpes y la ausencia a 987,03 s,
     con drenaje. La hoja sana ya estaba abierta del todo al derrumbarse la
-    dañada. Queda abierta la fiabilidad del relevo desde el amanecer.
+    dañada.
+    Draw acredita ahora el envío retenido con el cuerpo detenido en el corte
+    y el motor de la misma hoja adelantado. Ese aviso resuelve únicamente
+    el plazo del paquete descartado. La nueva ruta sigue requiriendo su
+    propio READY y el recibo de adquisición. Desde el guardado con Home
+    activo, NVIDIA confirmó el aviso 22 ms después del rechazo. Desde el
+    amanecer lo confirmó en 51 ms y presentó el derrumbe, los dos golpes al
+    centro y la retirada. La adquisición de Home todavía tomó 8,73 s en esa
+    pasada tras cinco revalidaciones rechazadas por la hoja.
     [Reproducción](../../tools/guardian/replay_desert_gate_ruin_flight.mjs).
     [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
