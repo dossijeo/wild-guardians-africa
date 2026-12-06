@@ -180,9 +180,11 @@ test('a native admission can claim queued rig dependencies without starving terr
  }
 });
 
-for(const raid of [true,false])test(raid?
- 'raid Home admits both the worker and its gate before unrelated queued work':
- 'other Home tickets keep the ordinary order',async()=>{
+for(const {raid,motors,expected,name} of [
+ {raid:true,motors:['gate'],expected:['worker','gate','terrain'],name:'raid Home admits the worker and gate before unrelated queued work'},
+ {raid:true,motors:['gate-1','gate-2'],expected:['worker','gate-1','terrain','gate-2'],name:'raid Home admits both gate motors and gives terrain its bounded turn'},
+ {raid:false,motors:['gate'],expected:['terrain','worker','gate'],name:'other Home tickets keep the ordinary order'},
+])test(name,async()=>{
  const source=readFileSync(new URL('../src/rendering/webgpu-world-surface.js',import.meta.url),'utf8');
  const start=source.indexOf('const requests=participants.flatMap(participant=>participant.requests??[participant.request]);');
  const end=source.indexOf('if(!current()||participants.some',start);
@@ -203,7 +205,7 @@ for(const raid of [true,false])test(raid?
  const first=admission.prepare(root('in-flight'));
  await entered;
  const optional=admission.prepare(root('terrain'),{priority:'visible'});
- const waiting=prepare(admission,['worker','gate'].map(name=>({
+ const waiting=prepare(admission,['worker',...motors].map(name=>({
   request:{object:root(name),options:{signal:controller.signal}},
  })),controller,raid?{raidSpawnSequence:5}:{});
  try{
@@ -211,7 +213,7 @@ for(const raid of [true,false])test(raid?
   const tickets=await waiting;
   await Promise.all([first,optional]);
   assert(tickets.every(ticket=>ticket.valid()));
-  assert.deepEqual(order,raid?['in-flight','worker','gate','terrain']:['in-flight','terrain','worker','gate']);
+  assert.deepEqual(order,['in-flight',...expected]);
  }finally{controller.abort();admission.dispose();}
 });
 

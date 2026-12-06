@@ -3640,6 +3640,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     de 5,02 a 1,76 s. Desde «Continuar», la recarga conserva los cinco
     programas, los seis hechos de la incursión y ambos cuerpos.
     [Cola y validación física](performance/native-desert-home-gate-queue-20261206.json).
+    En Sabana 712, Home18 partió a edad cero tras admitir trabajador,
+    Zarzas y Empalizada. Draw conservó el cuerpo de Farm23 y presentó
+    seis cruces, dos impactos al cultivo, la retirada y el regreso a
+    Idle. El control de cola cubre tres tickets y comprueba el turno del
+    terreno antes del último motor. El contraste Game/WASM reproduce
+    exactamente la secuencia de la recarga.
+    [Recorrido y ámbito](performance/native-savanna-two-mobile-gates-20261203.json).
     Con el portón 6 todavía en movimiento, el control Game/WASM/Host
     retiene el primer envío de la ruina del portón 5 y pierde Draw tras
     adquirirla. El primer cuadro del sustituto presenta el ticket original

@@ -209,5 +209,155 @@
         "disposed": true
       }
     }
+  },
+  "raidHomeBundleFollowup": {
+    "source": "6788429854c9f76197481938e3914e32f7bb3e5c",
+    "adapter": "NVIDIA",
+    "scope": "Fresh Edge, public Continue of the same two-gate Sabana 712 save with standalone WASM. The QA clock holds the save until Farm is submitted. The harness forces Draw loss after two 50 ms steps and then resumes the ordinary running clock. Home is a later raid flight across both gates, with a worker ticket and two motor tickets.",
+    "fixture": {
+      "path": ".cache/home-gate-removal/two-motor-62-paid.save.json",
+      "sha256": "ccbc0000bd00833523ff0d8a3b95d6adf62a3b7ab94213fa6f503edab954a873"
+    },
+    "receipts": {
+      "report": "3de69edcf3f493a8dbdb5fa307aa80a34c0c84825acd8b7059112db2056def54",
+      "launcher": "9ac457b8fdac4b6ce35b40695c1bf3ad7c3dec870825170c34a07a3c099fd084",
+      "browser": "0540e15305698e86a6cd6dd633237ed78f9b7dd0b380c90444c96705e46fb49f",
+      "standaloneWasm": "c26f2fbf9456f2a766c40cf49b772e07273ed2a4c277a21149f5105afe704c08"
+    },
+    "recovery": {
+      "saveAt": 600.2999999999897,
+      "lossAt": 600.3999999999896,
+      "replacementFrame": 1,
+      "bodies": [
+        1,
+        1
+      ],
+      "gateIds": [
+        32,
+        33
+      ],
+      "oldDrawRetirementTerminal": true
+    },
+    "home": {
+      "firstFrame": 83,
+      "firstFrameAt": 619.1499999999726,
+      "age": 0,
+      "body": 1,
+      "raidSpawnSequence": 62,
+      "preparedBoundary": 616.9999999999745,
+      "gateClocks": [
+        {
+          "gateId": 32,
+          "elapsed": 616.9999999999745
+        },
+        {
+          "gateId": 33,
+          "elapsed": 616.9999999999745
+        }
+      ],
+      "rigToTicketsMs": 1703.07,
+      "ticketMs": [
+        1512.84,
+        89.985,
+        94.36
+      ]
+    },
+    "crossings": [
+      {
+        "leg": "farm",
+        "gate": 33,
+        "body": 1,
+        "from": 20,
+        "to": 20,
+        "x": 62,
+        "z": 0
+      },
+      {
+        "leg": "farm",
+        "gate": 32,
+        "body": 1,
+        "from": 32,
+        "to": 33,
+        "x": 64,
+        "z": 5.5511036852082697e-17
+      },
+      {
+        "leg": "home",
+        "gate": 32,
+        "body": 1,
+        "from": 109,
+        "to": 110,
+        "x": 64,
+        "z": 5.551103685208267e-17
+      },
+      {
+        "leg": "home",
+        "gate": 33,
+        "body": 1,
+        "from": 120,
+        "to": 120,
+        "x": 62,
+        "z": 2.775559072110223e-17
+      },
+      {
+        "leg": "returnFarm",
+        "gate": 33,
+        "body": 3,
+        "from": 411,
+        "to": 411,
+        "x": 62,
+        "z": 0
+      },
+      {
+        "leg": "returnFarm",
+        "gate": 32,
+        "body": 3,
+        "from": 418,
+        "to": 418,
+        "x": 64,
+        "z": 5.5511036852082715e-17
+      }
+    ],
+    "outcome": {
+      "hits": [
+        {
+          "attackId": "attack-66",
+          "targetId": "plant-5",
+          "at": 678.9499999999182
+        },
+        {
+          "attackId": "attack-70",
+          "targetId": "plant-7",
+          "at": 685.0499999999126
+        }
+      ],
+      "raidEnded": 705.589999999894,
+      "worker": "worker-21",
+      "workerState": "native-idle",
+      "workerHits": 0,
+      "finalAt": 742.2499999998606,
+      "drain": true,
+      "pageErrors": 0,
+      "workerErrors": 0,
+      "networkFailures": [
+        {
+          "kind": "audio",
+          "error": "net::ERR_ABORTED"
+        }
+      ]
+    },
+    "cpu": {
+      "admissionAndClock": 114,
+      "threeTicketOrder": [
+        "in-flight",
+        "worker",
+        "gate-1",
+        "terrain",
+        "gate-2"
+      ],
+      "exactContinueCase": "paid Savanna Zarzas and Palisade carry the same Farm and Home corridors through Continue (both reserved)",
+      "exactContinuePassed": 1
+    },
+    "limits": "This later-revision run qualifies participant ownership and all portal crossings on this save. The observed admission duration is a single sample. There is no paired wall-time claim, general startup reliability claim, or matching of the real-time event clock against the older revision."
   }
 }
