@@ -1,3 +1,4 @@
+import {gateRuinAnimalRoute} from '../world/native-barrier-addition.js';
 import {workdaySource,verifiesWorkday,workdayShieldEnd,workdayShieldRate} from '../world/native-shield-workday.js';
 import {regionalWaterKey} from '../world/river-ground-recipe.js';
 import {createRiverGroundPreparer} from './river-ground-preparer.js';
@@ -448,8 +449,8 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     const direct=acquiredDirectWorldPublication(message,admitted,next),requiresDirect=message.nativeWorldResources?.some(record=>record.kind===2||nativeShieldWorldKind(record.kind)&&record.nativeCenterPlacement===undefined);
     if(requiresDirect?!direct:!sameNativeWorldBoundary(next,admitted?.nativeWorldBoundary)&&!direct)throw Error('Live native terrain did not consume its prepared proposal');
     const acquired=nativeGateProposal?.acquiredWorld,ruin=acquired?.centerRuin;
-    const gateRetreat=acquired?.kind===2&&acquired.proof.reference.version===11?acquired.proof.reference.retreat:null;
-    let reference=direct?(ruin?.retreat??ruin?.strike??gateRetreat)?.reference:null;
+    const gateRoute=acquired?.kind===2?gateRuinAnimalRoute(acquired.proof.reference):null;
+    let reference=direct?(ruin?.retreat??ruin?.strike??gateRoute)?.reference:null;
     if(direct&&ruin?.retreatPeers&&state.raid)cohortCropWorld={raidId:state.raid.id,boundary:next};
     if(message.nativeWorldResources?.length===1&&message.nativeWorldResources[0].kind===6){
      // This terrain proposal already retained the admitted roster and its support.
@@ -1038,10 +1039,18 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     const proofs=members.map(({profile,execution})=>({kind:profile.kind,proof:execution.binding}));
     const retainedFixedGate=source.retainedFixedGate===undefined?null:
       copyNativeRecoveryGroup({...source,members:proofs},boundary).retainedFixedGate;
+    const pendingGateRuin=source.pendingGateRuin===undefined?null:
+      copyNativeRecoveryGroup({...source,members:proofs},boundary).pendingGateRuin;
     const fixedBarrier=retainedFixedGate?.binding.reference;
     const fixedBarrierRemovals=fixedBarrier?nativeBarrierRemovalOwners(fixedBarrier):[];
     const fixedBarrierWall=owner=>state.structures.find(row=>row.id===owner.entityId);
     const fixedBarrierCurrent=()=>{
+      if(pendingGateRuin){
+        const wall=state.structures.find(item=>item.id===pendingGateRuin.removal.entityId);
+        const {at,end}=pendingGateRuin.collapse;
+        if(state.elapsed!==at||wall?.kind!=='wall'||wall.gate!==true||wall.status!=='collapsing'||wall.hp!==0||
+           wall.collapseRemaining<=0||wall.collapseRemaining-(end-at)>1e-9)return false;
+      }
       if(!fixedBarrier)return true;
       if(fixedBarrier.shieldExpiry&&state.spells.some(spell=>spell.id===fixedBarrier.shieldExpiry.spell.id))return false;
       if(!fixedBarrierRemovals.length)return fixedBarrier.additions.every(owner=>
@@ -1424,7 +1433,8 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
          pendingNightRig&&!pendingNightRig.current())throw Error('Recovered route changed during frame admission');
       preparedNativeWorldBoundary=admitted;
       if(cropWave)cohortCropWorld={raidId:cropWave.raidId,boundary:admitted};
-      const retained=fixedBarrier?.retreat??ruin?.prepared.retreat??ruin?.prepared.strike??(ruinRefuge?pendingRuin?.retreat:null);
+      const retained=gateRuinAnimalRoute(fixedBarrier)??pendingGateRuin?.approach??ruin?.prepared.retreat??
+        ruin?.prepared.strike??(ruinRefuge?pendingRuin?.retreat:null);
       if(retained)retainedCropWorld={worldBoundary:admitted,reference:retained.reference};
       if(encounter)recoveredFall={at,sequence,sample:encounter,current:fallCurrent,witness:null,
         ...(encounterGates?{openingWitnesses,gateWitness:null,gateCurrent:refugeGateStateCurrent}:{})};

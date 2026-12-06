@@ -13,7 +13,7 @@ import {warmRaidNavigation} from '../world/raid-navigation-warmth.js';
 import {centerBoundaryPoint,centerCulture,centerDeliveryPoint,centerFootprint} from '../world/centers.js';
 import {footprintDistance,footprintsOverlap} from '../world/footprints.js';
 import {BALANCE as B} from './balance.js';
-import {nextRandom,randomInt,attraction,threatTier,animalSpec,operational,hitStructure,collapseThreshold,CENTER_COLLAPSE_SECONDS} from './rules.js';
+import {nextRandom,randomInt,attraction,threatTier,animalSpec,operational,hitStructure,collapseThreshold,CENTER_COLLAPSE_SECONDS,WALL_COLLAPSE_SECONDS} from './rules.js';
 import {createRaidCompositionIndex} from './raid-composition-index.js';
 import {preparePressureNight,nextPressureWave} from './raid-pressure-plan.js';
 import {eligiblePendingRaidWavePlan} from '../world/raid-entry-data.js';
@@ -29,6 +29,7 @@ import {actorBlockers,actorSegmentClear} from './actor-motion.js';
 import {activeChunkRegion,validActiveBounds} from '../world/active-region.js';
 import {defensiveGroups} from './defensive-groups.js';
 import {wallCollisionFrame} from '../world/wall-collision-frame.js';
+import {wallDamageReduction} from './blessed-walls.js';
 import {isFixedGate,nativeGateModelId} from '../world/gate-passages.js';
 import {targetReservationKey,targetReserved,reservedApproachClear,reconcileTargetReservations} from './raid-target-reservations.js';
 import {applyCropImpact,cropImpactDamage,CROP_HIT_POINTS} from './crop-impact-health.js';
@@ -1072,7 +1073,8 @@ export function nativeShelteredCenterActor(state,animal){
  if(raid?.animals.length!==1||raid.animals[0]!==animal)return false;
  if(state.biome==='desierto'){
   const center=state.structures[0];
-  return nativeDesertShelteredCenterRaid(state,animal)&&(animal.targetId===center.id||
+  const successor=nativeGateToCenterOwner(state,animal);
+  return !!center&&(nativeDesertShelteredCenterRaid(state,animal)||successor?.center===center)&&(animal.targetId===center.id||
    !animal.targetId&&state.events.some(event=>event.type==='AnimalLogicalHit'&&event.attackId===animal.attackId&&
     event.targetId===center.id&&event.presentation?.target?.kind==='center'));
  }
@@ -1461,7 +1463,37 @@ function shelteredGateTarget(state,animal){
  const center=state.structures.find(s=>s.id===worker.centerId);
  const subject=center&&nativeCropRouteSubject(state,animal,null,{purpose:'gate',center:Number(center.id.slice(10))});
  return subject&&(subject.target.gateOpen===0||subject.target.gateOpen===1)&&
-   (animal.hitsRemaining===1||centerSurvivesStrikes(subject.target,animal,animal.hitsRemaining-1))?{...subject,worker}:null;
+   (animal.hitsRemaining===1||centerSurvivesStrikes(subject.target,animal,animal.hitsRemaining-1)||
+    shelteredGateCenterSuccessorCanStart(state,animal,center,subject.target))?{...subject,worker}:null;
+}
+function shelteredGateCenterSuccessorCanStart(state,animal,center,gate){
+ if(state.structures.length!==2||animal.hitsRemaining!==2||!centerSurvivesStrikes(center,animal,1)||
+    gate.hp>animalStructureDamage(animal)*(1-wallDamageReduction(gate,state))||
+    activeCrops(state.plants).some(plant=>canAttackCrop(state,plant)))return false;
+ // This gate cut retains an approach. Every candidate at the center must
+ // still be out of reach from the gate's attack pose at the ruin substep.
+ const point=animal.approach,clearance=animal.radius+.5;
+ return Number.isFinite(point?.x)&&Number.isFinite(point?.z)&&
+   footprintDistance(centerFootprint(center,state).footprint,point.x,point.z)-clearance>
+     (WALL_COLLAPSE_SECONDS+.02)*APPROACH_SPEED;
+}
+function nativeGateToCenterOwner(state,animal){
+ const owner=shelteredGateRaidWorker(state,animal);
+ if(!owner||state.structures.length!==2||animal.hitsRemaining<0||animal.hitsRemaining>1||
+    animal.magicDown||(animal.magicStunUntil??0)>state.elapsed)return null;
+ const [center,gate]=state.structures;
+ if(!operational(center)||center.id!==owner.worker.centerId||gate.kind!=='wall'||!gate.gate||
+    !['collapsing','ruined'].includes(gate.status)||gate.hp!==0)return null;
+ const index=state.events.findLastIndex(event=>event.type==='StructureHit'&&event.targetId===gate.id&&
+   event.animalId===animal.id&&event.structureHit.hp===0&&event.simulationTime>=owner.spawn.simulationTime);
+ const damage=state.events[index],hit=state.events[index+1];
+ return damage&&hit?.type==='AnimalLogicalHit'&&hit.targetId===gate.id&&hit.species===animal.species&&
+   hit.presentation?.target?.gate===true&&hit.presentation.shield===null&&hit.simulationTime===damage.simulationTime?
+   {center,gate,hit}:null;
+}
+export function nativeGateCollapseSuccessor(state,animal){
+ const site=nativeGateToCenterOwner(state,animal);
+ return animal?.hitsRemaining===1&&site?.gate.status==='collapsing'&&site.gate.collapseRemaining>0?site:null;
 }
 export function shelteredGateApproachSubject(state,animal){
  if(!['entering','walking'].includes(animal?.status))return null;

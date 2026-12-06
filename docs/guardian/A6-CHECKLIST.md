@@ -3042,8 +3042,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     Continuar, el primer cuadro de ruina somete el ticket 6 a la hora
     exacta, con el mismo cuerpo en marcha. El centro queda a 580/600
     tras el segundo golpe. El animal desaparece y Draw drena al volver
-    al menú. Quedan la integración en el producto y la recuperación
-    de este recorrido.
+    al menú. La ruta ya está integrada. La recuperación determinista
+    cubre READY, la espera del recibo GPU y el estado después del
+    derrumbe. Las capturas NVIDIA verifican READY y la ruina
+    comprometida desde Continuar. En ambos casos el primer cuadro de
+    reemplazo conserva el cuerpo y su fase, el centro recibe un solo
+    golpe y Draw drena. Queda ampliar el guardado en marcha y los
+    cortes fuera de este caso de una puerta y un trabajador en casa.
     [Guardado en Strike27 y recorrido continuo](performance/native-desert-civil-home-startup-20261205.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende

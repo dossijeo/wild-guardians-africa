@@ -106,21 +106,28 @@ function copyWallCollapse(value,boundary){
       previous.ticket>=boundary.ticket||previous.effectiveTime>at))throw TypeError('Invalid native solid wall collapse');
  return Object.freeze({at,end,clockSequence,previous,...(rate===1?{}:{rate})});
 }
+export const gateRuinAnimalRoute=reference=>reference?.version===11?reference.retreat:reference?.version===12?reference.approach:null;
 export function copyNativeBarrierAdditionReference(value){
- if(value?.version===11){
-  if(!only(value,['kind','version','worldBoundary','sourceControlSequence','removal','collapse','retreat'])||
+ if(value?.version===11||value?.version===12){
+  const approach=value.version===12,field=approach?'approach':'retreat';
+  if(!only(value,['kind','version','worldBoundary','sourceControlSequence','removal','collapse',field,...(approach?['retainedTerrain']:[])])||
      value.kind!=='native-barrier-addition-reference'||!Number.isSafeInteger(value.sourceControlSequence)||value.sourceControlSequence<0)
     throw TypeError('Invalid native gate ruin reference');
   const worldBoundary=copyNativeWorldBoundary(value.worldBoundary);
   if(!worldBoundary)throw TypeError('Missing native gate ruin boundary');
   const removal=copyPreparedRemoval(value.removal),collapse=copyWallCollapse(value.collapse,worldBoundary);
-  const retreat=copyNativeAnimalCropAttestation(value.retreat,26);
-  if(Object.keys(removal).length!==3||!collapse.previous||collapse.rate||
-     !sameNativeWorldBoundary(retreat.reference.worldBoundary,collapse.previous)||
-     retreat.reference.purpose!=='retreat'||retreat.reference.endTime<=collapse.end||
-     retreat.assignmentSequence>value.sourceControlSequence)
-    throw TypeError('Native gate ruin lost its acquired retreat');
-  return Object.freeze({kind:value.kind,version:11,worldBoundary,sourceControlSequence:value.sourceControlSequence,removal,collapse,retreat});
+  const route=copyNativeAnimalCropAttestation(value[field],26);
+  const source=route.reference.worldBoundary,prior=collapse.previous;
+  const retained=value.retainedTerrain===true&&approach&&prior&&prior.authorityEpoch===source.authorityEpoch&&
+    prior.nativeSession===source.nativeSession&&prior.ticket>source.ticket&&prior.effectiveTime>=source.effectiveTime;
+  if(Object.hasOwn(value,'retainedTerrain')&&!retained||
+     Object.keys(removal).length!==3||!prior||collapse.rate||
+     !retained&&!sameNativeWorldBoundary(source,prior)||
+     route.reference.purpose!==(approach?'center':'retreat')||route.reference.endTime<=collapse.end||
+     route.assignmentSequence>value.sourceControlSequence)
+    throw TypeError('Native gate ruin lost its acquired animal route');
+  return Object.freeze({kind:value.kind,version:value.version,worldBoundary,sourceControlSequence:value.sourceControlSequence,
+    removal,collapse,[field]:route,...(retained?{retainedTerrain:true}:{})});
  }
  if(value?.version===9||value?.version===10){
   const withShield=value.version===10;

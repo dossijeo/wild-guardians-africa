@@ -101,7 +101,7 @@ export function fixedBarrierOwnerMatches(wall,owner){
 }
 
 export function solidWallRuinMatches(wall,reference,owner=reference.removal){
-  if(reference.version===11)return owner?.entityId===wall?.id&&wall?.kind==='wall'&&wall.gate===true&&
+  if(reference.version===11||reference.version===12)return owner?.entityId===wall?.id&&wall?.kind==='wall'&&wall.gate===true&&
     wall.status==='ruined'&&wall.hp===0&&wall.gateOpen===0&&wall.collapseRemaining<=1e-9;
   return !!reference.collapse&&!!owner&&wall?.status==='ruined'&&wall.hp===0&&
     Number.isFinite(wall.collapseRemaining)&&wall.collapseRemaining<=1e-9&&

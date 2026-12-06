@@ -321,6 +321,7 @@ struct NativeAnimalRouteRequest {
  uint64_t attackGate=0,attackGateMechanism=0;
  std::shared_ptr<const NativeHomeResourceRequest> gateFlightHome;
  uint64_t restoredGateWorker=0,restoredGateCenter=0;
+  std::shared_ptr<const NativeAnimalRouteRequest> collapsingGateSource;
 };
 struct NativeAnimalRouteOrigin {std::array<double,24> header{};uint64_t ticket=0;};
 struct NativeAnimalRouteBinding {
@@ -2759,9 +2760,11 @@ static bool gateRuinSourceCurrent(IntentState& s,const PendingBarrierProposal::G
  const auto& source=*c.binding->source;
  const auto& intent=s.activeIntents.at(c.actor);
  const auto& route=s.routeSlots[c.slot];
- if(!intent.retreat||source.attackGate!=cut.gate||source.attackGateMechanism!=cut.mechanism||
+ const auto* dependency=intent.retreat?&source:source.collapsingGateSource.get();
+ if(!dependency||(!intent.retreat&&!source.attackCenter)||dependency->attackGate!=cut.gate||
+    dependency->attackGateMechanism!=cut.mechanism||dependency->actor!=c.actor||dependency->body!=c.body||
     route.attackGate!=cut.gate||route.attackGateMechanism!=cut.mechanism||
-    !gateFlightHomeRetired(s,source)||intent.routeCursor>route.points.size()/2)return false;
+    !gateFlightHomeRetired(s,*dependency)||intent.routeCursor>route.points.size()/2)return false;
  // The qualified Desert cut has only this mechanism. Check normal terrain
  // and collision proxies, including all three of the gate, while omitting
  // only the registered mechanism envelope that the commit removes.
@@ -5597,12 +5600,23 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_center_after_collapse(double actor,doub
   const auto& finished=s.finishedAnimalStrikes.at(uint64_t(actor));
   const auto previous=s.targets.find(finished.target),target=s.targets.find(uint64_t(targetId));
   SpatialBodyView origin;
-  if(finished.attack!=attack||finished.target!=finished.center||finished.target==targetId||
-     previous==s.targets.end()||previous->second.kind!=4||previous->second.status!=1||
+  const auto& gateSource=finished.gateSource;
+  const auto gate=s.gates.find(finished.target);
+  const bool gateSuccessor=gateSource&&finished.center==targetId&&s.gates.size()==1&&gate!=s.gates.end()&&
+    gate->second.mechanism==gateSource->attackGateMechanism&&gate->second.crossings.empty()&&
+    gateMotionEnd(gate->second)<=s.clockThrough&&gateFlightHomeRetired(s,*gateSource);
+  const bool previousMatches=previous!=s.targets.end()&&previous->second.active&&previous->second.damageKnown&&
+    previous->second.status==1&&(gateSuccessor?previous->second.kind==3:
+      finished.target==finished.center&&previous->second.kind==4);
+  if(finished.attack!=attack||finished.target==targetId||!previousMatches||
      target==s.targets.end()||!intactAttackCenter(target->second)||
      s.attackRouteInput.size()!=size_t(count)*2||s.attackRouteInput.back()!=float(approachZ)||
      s.attackRouteInput[size_t(count)*2-2]!=float(approachX)||!spatialReadBody(finished.body,origin))return -2;
-  return requestAnimalAttackRoute(actor,targetId,targetId,origin,double(finished.body),count,approachX,approachZ,0,finished.yaw,finished.phase);
+  const auto pendingGate=gateSuccessor?finished.gateSource:nullptr;
+  const int result=requestAnimalAttackRoute(actor,targetId,targetId,origin,double(finished.body),count,
+    approachX,approachZ,0,finished.yaw,finished.phase);
+  if(result==1&&pendingGate)s.activeIntents.at(uint64_t(actor)).animalRouteRequest->collapsingGateSource=pendingGate;
+  return result;
 }
 EMSCRIPTEN_KEEPALIVE int nav_animal_plan_center_after_crop(double actor,double attack,double centerId,
     int count,double approachX,double approachZ){

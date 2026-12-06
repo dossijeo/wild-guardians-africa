@@ -351,8 +351,17 @@ extern "C" EMSCRIPTEN_KEEPALIVE int nav_center_encounter_home(double worker,doub
 static int prepareAnimalRouteDraft(IntentState& s,const ActiveIntent& intent,
     const std::shared_ptr<const NativeAnimalRouteRequest>& q,PendingNativeMotionDraft& d,double at){
  d.animalRouteSource=q;d.body=q->body;d.slot=intent.slot;d.generation=intent.generation;
- d.route.attackGate=q->attackGate;
- d.route.attackGateMechanism=q->attackGateMechanism;
+ const auto& gate=q->collapsingGateSource;
+ if(gate){
+   const auto& predecessor=s.finishedAnimalStrikes;
+   const auto strike=predecessor.find(q->actor);
+   const auto wall=s.targets.find(gate->attackGate);
+   if(!q->attackCenter||intent.retreat||strike==predecessor.end()||strike->second.gateSource!=gate||
+      strike->second.body!=q->body||wall==s.targets.end()||wall->second.status!=1||
+      wall->second.kind!=3||!gateFlightHomeRetired(s,*gate))return -2;
+ }
+ d.route.attackGate=gate?gate->attackGate:q->attackGate;
+ d.route.attackGateMechanism=gate?gate->attackGateMechanism:q->attackGateMechanism;
  const int previous=lazy_selected_context();if(previous!=intent.profile)spatial_select_nav_profile_index(intent.profile);
  int result=prepareRouteTiming(d.route,intent.actor,q->x,q->z,at,q->radius,1,0,0,false,true);d.topology=lazy_route_revision();
  if(previous!=intent.profile)spatial_select_nav_profile_index(previous);recordTimingResult(s,result);if(result!=1)return -7;

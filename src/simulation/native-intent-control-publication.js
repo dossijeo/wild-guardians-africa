@@ -1,3 +1,4 @@
+import {gateRuinAnimalRoute} from '../world/native-barrier-addition.js';
 import {workdaySource,sameWorkday,verifiesWorkday,workdayShieldIntentDelta,workdayShieldRate} from '../world/native-shield-workday.js';
 import {copyNativeShieldCropExpiry,sameNativeShieldCropExpiry} from '../world/native-shield-world.js';
 import {centerRuinClockRevocations,centerSource,sameCenter,verifiesCenter} from '../world/native-center-ruin-source.js';
@@ -170,9 +171,9 @@ export function createNativeIntentControlPublication({port,session,observe,
         const rows=recoveryBaseline?.version===2?draw.members:[draw];
         const ruinRefuge=recoveryBaseline?.ruin?.prepared.refuge??recoveryBaseline?.pendingRuin?.refuge;
         const refuge=ruinRefuge??recoveryBaseline?.refuge;
-        const {pendingFlight,pendingWorkers,guardianFall,cropWave,gateMotion,pendingGateMotion,repairedWall,refugeGates,retainedFixedGate}=recoveryBaseline??{};
+        const {pendingFlight,pendingWorkers,guardianFall,cropWave,gateMotion,pendingGateMotion,repairedWall,refugeGates,retainedFixedGate,pendingGateRuin}=recoveryBaseline??{};
         const gateRuin=retainedFixedGate?.binding.reference;
-        const removal=gateRuin?.version===11?gateRuin:recoveredGateRemovalReference(recoveryBaseline,members);
+        const removal=gateRuinAnimalRoute(gateRuin)?gateRuin:recoveredGateRemovalReference(recoveryBaseline,members);
         const sharedWorkerGate=members&&recoveredSharedWorkerGate(members,worldBoundary,retainedFixedGate);
         const removedGateId=removal?Number(removal.removal.entityId.slice('structure-'.length)):undefined;
         if(!members||draw.holdId!==recoveryBaseline.holdId||draw.consumerToken!==consumerToken||
@@ -187,7 +188,7 @@ export function createNativeIntentControlPublication({port,session,observe,
              !sameNativeWorldBoundary(draw.worldBoundary,worldBoundary):draw.wallRepair!==undefined)||
            !recoveredWallRepairSampleMatches(draw.wallRepairSample,repairedWall)||
            draw.removedGateId!==removedGateId||removedGateId!==undefined&&!sameNativeWorldBoundary(draw.worldBoundary,worldBoundary)||
-           retainedFixedGate&&!sameNativeWorldBoundary(draw.worldBoundary,worldBoundary)||
+           (retainedFixedGate||pendingGateRuin)&&!sameNativeWorldBoundary(draw.worldBoundary,worldBoundary)||
            (recoveryBaseline.encounter?!sameRecoveredEncounter(draw.encounter,recoveryBaseline.encounter):draw.encounter!==undefined)||
            (recoveryBaseline.encounter?.openingGates?(!sameNativeWorldBoundary(draw.worldBoundary,worldBoundary)||
              !matchesRecoveredGateOpenings(draw.encounterGateOpenings,recoveryBaseline.encounter.openingGates)):draw.encounterGateOpenings!==undefined)||
@@ -202,7 +203,7 @@ export function createNativeIntentControlPublication({port,session,observe,
            !matchesStationaryCropWaveRecovery(draw.stationaryCropWave,cropWave,worldBoundary)||
            !matchesRecoveredCropWaveFinishedBodies(draw.finishedCropBodies,recoveredCropWaveFinishedBodies(cropWave))||
            (refuge?(!sameNativeHomeArrivalAttestation(draw.refuge,refuge)||!sameNativeWorldBoundary(draw.worldBoundary,worldBoundary)):
-             draw.refuge!==undefined||!pendingFlight&&!pendingWorkers&&!guardianFall&&!cropWave&&!gateMotion&&!pendingGateMotion&&!repairedWall&&!removal&&!retainedFixedGate&&!recoveryBaseline.encounter?.openingGates&&draw.worldBoundary!==undefined)||
+             draw.refuge!==undefined||!pendingFlight&&!pendingWorkers&&!guardianFall&&!cropWave&&!gateMotion&&!pendingGateMotion&&!repairedWall&&!removal&&!retainedFixedGate&&!pendingGateRuin&&!recoveryBaseline.encounter?.openingGates&&draw.worldBoundary!==undefined)||
            (refugeGates?!matchesRecoveredGateOpenings(draw.refugeGateOpenings,refugeGates):draw.refugeGateOpenings!==undefined)||
            !Array.isArray(rows)||rows.length!==members.length||!members.every(({kind,proof,idleCyclePhase},i)=>{
              const row=rows[i],profile=nativeWorkerRouteRecoveryProfile(kind);

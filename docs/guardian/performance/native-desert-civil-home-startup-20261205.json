@@ -1159,6 +1159,44 @@
         "local": ".cache/desert-engaged-gate/next-target/gate-successor-nvidia-terrain.json",
         "sha256": "31bf2df970f803a471cf41d62acc16bf842dea7e55b067fe1ee1ebbb000fea58"
       }
+    },
+    "nativeGateCenterSuccessorRecovery": {
+      "fixture": "tests/fixtures/desierto709-gate-strike-two-hits.json.gz",
+      "runner": "node tools/guardian/qualify_desert_gate_successor.mjs",
+      "fixtureAdjustment": "Set gate health to 20 before loading the captured two-hit Strike27. The product requires a lethal first strike for this gate path.",
+      "deterministic": {
+        "cases": ["ordinary", "READY", "fence", "committed"],
+        "usesInstalledStandaloneWasm": true,
+        "terrainChunk": [5, 1],
+        "targetedRegression": {"passed": 32, "failed": 0}
+      },
+      "nvidia": {
+        "scope": "Continue with the original rig and a physical device loss. READY used the candidate overlay and committed used the installed sources and binaries with QA observation.",
+        "beforeCommit": {
+          "at": 353.4359046828113,
+          "firstReplacementFrame": 1,
+          "heldWorldTicket": 5,
+          "cancelledRuinTicket": 6,
+          "committedRuinTicket": 7,
+          "ruinAt": 353.4559046828113,
+          "absenceFrame": 403,
+          "local": ".cache/desert-engaged-gate/next-target/gate-successor-recovery-nvidia-READY.json",
+          "sha256": "e916e612883bb92aae5b5cfa2c894f9f1984a2cf4c561e825bd69907475d3910"
+        },
+        "afterCommit": {
+          "at": 353.8859046828109,
+          "firstReplacementFrame": 1,
+          "heldWorldTicket": 6,
+          "removedGateId": 5,
+          "absenceFrame": 390,
+          "local": ".cache/desert-engaged-gate/next-target/gate-successor-committed-nvidia.json",
+          "sha256": "5c793ac70c6d5afeb9ae2151d360bda8c0dcec439a161dc0aff9a5e757300a31"
+        },
+        "bodyId": 1,
+        "centerHp": [600, 580],
+        "menuDrain": true,
+        "console404sPerRun": 3
+      }
     }
   }
 }
