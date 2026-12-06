@@ -24,12 +24,13 @@ import {nativeProductionAuthority,untilProduction} from './helpers/native-produc
 import {readClientAssignment,settleReplacementFrame} from './helpers/native-center-ruin-recovery.js';
 import {fixture,flush,pair,preparedWorldDraw} from './helpers/remote-webgpu-fixture.js';
 
-async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHomeCheckpoint=false,delayHomeArrival=false,movingPeer=false,latePeer=false,solidWallSite=null,homeBeforeStrike=false,readyAtRuin=false,holdHomeReady,pauseBeforeRuin=false,retirePendingCenter=false,holdStrikeReadyTurns=0,loseStrikeAtReady=false,delayCenterSuccessor=false,directCenter=false}={}){
+async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHomeCheckpoint=false,delayHomeArrival=false,movingPeer=false,latePeer=false,solidWallSite=null,homeBeforeStrike=false,readyAtRuin=false,holdHomeReady,pauseBeforeRuin=false,pauseOpeningStartup=false,retirePendingCenter=false,holdStrikeReadyTurns=0,loseStrikeAtReady=false,delayCenterSuccessor=false,directCenter=false}={}){
  const start=deserialize(disk),{port1,port2}=new MessageChannel(),session='desert-second-night';
  const terrain=createTerrainPublication({port:port1,session,epoch:session,retainRevisions:true});
  const restoring=!!start.workerNativeAuthorityCheckpoint;
  const strikeStartup=restoring?shelteredCenterStrikeStartup(start):null;
- const openingStartup=start.workerNativeAuthorityCheckpoint?.raidFlight?.homeOpening?.motors.some(motor=>motor.start>=start.elapsed);
+ const openingStartup=start.workerNativeAuthorityCheckpoint?.raidFlight?.homeOpening?.motors.find(motor=>motor.start>=start.elapsed);
+ let pausedOpeningStartup=false;
  let directCenterStrikeSave,directCenterFlightSave,strikeStartupFrame;
  let world,draw,state=start,firstCenter,ruin,spawnState,beforeRuin,afterRuin,pendingRuin,withHome,releaseHome,gateHomeCut,peerPurchase,ruinState;
  let gateRig,releaseGateAt,releaseGate,releaseApproach,centerRouteCut,ruinRetry;
@@ -342,19 +343,16 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
   else if(restoring&&start.raid)await untilProduction(world,()=>world.records.some(r=>r.kind==='animal-crop-route'&&r.committed));
   else await command({kind:'setNavigationView',view:{bounds:[-120,-168,312,216],eye:{x:57,z:8},target:{x:60,z:0}}});
   if(movingPeer&&checkpoint)beforeRuin=await save();
-  if(pauseBeforeRuin){
-   assert(firstCenter,'Expected the acquired center approach before pausing');
-   await firstCenter;
+  async function pauseOpening(gateId){
    await command({kind:'pause',reason:'menu'});
    assert(state.pauses.includes('menu'));
    const frame=world.host.inspect().nativeRouteFrame;
    assert.equal(frame.clockElapsed,state.elapsed);
    assert.equal(frame.bindings.find(row=>row.nativeHome)?.nativeHome.bodyId,1);
    assert.equal(frame.bindings.find(row=>row.nativeAnimalCrop)?.nativeAnimalCrop.bodyId,2);
-   assert.deepEqual(frame.bindings.flatMap(row=>row.nativeGate?[row.nativeGate.gateId]:[]),[6]);
+   assert.deepEqual(frame.bindings.flatMap(row=>row.nativeGate?[row.nativeGate.gateId]:[]),[gateId]);
    const frozen={elapsed:state.elapsed,workers:state.workers,animals:state.raid.animals,walls:state.structures};
-   assert(frozen.walls.find(row=>row.id==='structure-5').collapseRemaining>0);
-   const opening=frozen.walls.find(row=>row.id==='structure-6').gateOpen;
+   const opening=frozen.walls.find(row=>row.id===`structure-${gateId}`).gateOpen;
    assert(opening>0&&opening<1);
    for(const nightFastForward of [false,true]){
     const paused=await command({kind:'advance',seconds:.5,steps:2,nightFastForward});
@@ -364,6 +362,12 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
    }
    await command({kind:'resume',reason:'menu'});
    assert(!state.pauses.includes('menu'));
+  }
+  if(pauseBeforeRuin){
+   assert(firstCenter,'Expected the acquired center approach before pausing');
+   await firstCenter;
+   assert(state.structures.find(row=>row.id==='structure-5').collapseRemaining>0);
+   await pauseOpening(6);
   }
   for(let turn=0;turn<3000&&state.elapsed<1000&&!events.some(e=>e.type==='RaidEnded');turn++){
    if(state.pauses.includes('hiring'))await command({kind:'hire',id:'native-day2-hire',selection:{olderFemale:1}});
@@ -389,6 +393,11 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
     const {remainingSeconds,substepTailSeconds:tail=0}=result.centerMotionPublication;
     if(tail>1e-9)result=await command({kind:'advance',seconds:tail,nightFastForward:false});
     if(remainingSeconds-tail>1e-9)result=await command({kind:'advance',seconds:remainingSeconds-tail,nightFastForward:false});
+   }
+   if(pauseOpeningStartup&&!pausedOpeningStartup&&openingStartup&&
+      state.elapsed>openingStartup.start&&state.elapsed<openingStartup.end){
+    await pauseOpening(openingStartup.gateId);
+    pausedOpeningStartup=true;
    }
    if(retirePendingCenter&&releaseApproach){
     const [animal]=state.raid.animals,[civil]=state.workers;
@@ -476,6 +485,7 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
       state.structures.find(s=>s.id==='structure-5').status==='collapsing')withHome=await save();
   }
   if(replaceDraw)assert(draw,'Expected to replace Draw at the selected ruin cut');
+  if(pauseOpeningStartup)assert(pausedOpeningStartup,'Expected the restored gate to open while both routes were active');
   if(latePeer)assert.deepEqual([...gateAdoptions],directCenter?[]:[26,27]);
   assert.deepEqual([...errors,...world.errors,...world.faults,...(draw?.errors??[])],[]);
   return {state,events,spawnState,shared:await firstCenter,ruined:await ruin,records:world.records,beforeRuin,afterRuin,withHome,gateHomeCut,peerPurchase,paidWall,ruinState,centerRouteCut,openingCut,ruinRetry,heldStrikeTime,directCenterStrikeSave,directCenterFlightSave,strikeStartupFrame};
@@ -1182,7 +1192,7 @@ test('A paid wall can send the second-night hyena directly to the center while H
  marker.homeOpening.motors[0].end=motor.end;
  marker.gates.find(gate=>gate.id===peerPurchase.id).reservedByHome=false;
  assert.throws(()=>savedNativeAuthorityOptions(serialize(invalid)),/Invalid saved Home gate opening/);
- const fromFlight=await playSecondNight(directCenterFlightSave);
+ const fromFlight=await playSecondNight(directCenterFlightSave,{pauseOpeningStartup:true});
  const resumedHome=fromFlight.records.find(row=>row.kind==='home-route'&&row.committed);
  const resumedGate=resumedHome.resources.gates.find(row=>row.gateId===motor.gateId);
  assert.deepEqual(Array.from(resumedGate.rows).slice(0,6),[flight.at,0,motor.start,0,motor.end,1]);

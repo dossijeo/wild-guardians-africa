@@ -3713,6 +3713,17 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     [Recibo de colocación individual](performance/native-single-solid-wall-placement-20261206.json) ·
     [Control de ataque directo](performance/native-desert-direct-center-20261206.json) ·
     [Cadencia de Draw](performance/native-desert-direct-center-cadence-20261206.json).
+
+    En la recarga de la apertura programada, la pausa del menú se
+    confirmó a t929,45 con la hoja entre los extremos de su recorrido.
+    NVIDIA repitió seis veces el paquete 79 con Home18, Approach26 y el
+    motor en el mismo reloj. Volver a la finca presentó el paquete 81,
+    con avance de los tres y los mismos cuerpos y tickets. Hubo tres
+    golpes al centro y Draw llegó al amanecer y drenó. El control
+    determinista comprobó que la pausa impide avanzar con las dos
+    políticas de velocidad nocturna. Tras reanudar, el guardado conserva
+    la secuencia completa de hechos y la economía.
+    [Pausa del portón 14 desde Continuar](performance/native-desert-scheduled-gate-menu-pause-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.
