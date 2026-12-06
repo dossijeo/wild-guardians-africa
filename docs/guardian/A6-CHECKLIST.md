@@ -3036,11 +3036,14 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     conservando el mundo. El control determinista posterior adquiere
     la retirada, dibuja el mismo cuerpo en marcha hacia el centro,
     confirma una sola vez cada golpe y somete un cuadro sin el animal
-    después de `RaidEnded`. En NVIDIA el cuerpo llega a dibujarse en
-    marcha, pero al vencer el derrumbe la autoridad ya está en el
-    ticket 5 y la ruta conserva el 4. La comprobación de frontera veta
-    la retirada. Quedan acreditar la publicación intermedia y verificar
-    el flujo ordinario y su recuperación.
+    después de `RaidEnded`. El fallo físico se reprodujo al añadir una
+    región con kind6. El candidato conserva la prueba original del
+    cuerpo y la asignación al pasar del ticket 4 al 5. En NVIDIA, desde
+    Continuar, el primer cuadro de ruina somete el ticket 6 a la hora
+    exacta, con el mismo cuerpo en marcha. El centro queda a 580/600
+    tras el segundo golpe. El animal desaparece y Draw drena al volver
+    al menú. Quedan la integración en el producto y la recuperación
+    de este recorrido.
     [Guardado en Strike27 y recorrido continuo](performance/native-desert-civil-home-startup-20261205.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende

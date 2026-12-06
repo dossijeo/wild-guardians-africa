@@ -1128,6 +1128,37 @@
         "boundaryLog": ".cache/desert-engaged-gate/next-target/gate-successor-nvidia-cut.log",
         "boundaryLogSha256": "64ebc726a119eea6768c99b0ec02ccb6c8d9140004013cd921c7b625ce8d1349"
       }
+    },
+    "nativeCandidateRetainedTerrain": {
+      "scope": "Private continuation with a real kind6 proposal from Game and WASM. The original approach keeps its acquisition ticket and Draw verifies the same clock resources across the removal.",
+      "deterministic": {
+        "environment": {"QA_CENTER_STREAM_CHUNK": "5,1"},
+        "command": "node .cache/desert-engaged-gate/check-gate-terrain.mjs (with the same private loader)",
+        "worldTickets": [4, 5, 6],
+        "drawFrames": {"ruin": 4, "absence": 7},
+        "negative": "Before retaining the kind6 source, the same accepted terrain packet is followed by the same topology error as in the original NVIDIA run. The codec also rejects omitted retention, a foreign session and retention without a world change.",
+        "local": ".cache/desert-engaged-gate/next-target/ordinary-stream-final.log",
+        "sha256": "0cb3b02149ff294ae87c19827682e29a4740b69adf2362f25c0fd49a96c36256",
+        "baselineSha256": "8f149ba3ebc01b8ab6468062680c0651544b301404664520824a9835f7b3f495",
+        "targetedRegression": {"passed": 29, "failed": 0}
+      },
+      "nvidia": {
+        "command": "node .cache/desert-engaged-gate/gate-successor-nvidia.mjs",
+        "worldTickets": [4, 5, 6],
+        "terrainChunk": [5, 0],
+        "terrainAt": 352.08590468281255,
+        "ruinAt": 353.4559046828113,
+        "ruinFrame": 92,
+        "bodyId": 1,
+        "attacks": ["attack-14", "attack-22"],
+        "centerHp": [600, 580],
+        "raidEndedAt": 409.35590468276047,
+        "absenceFrame": 492,
+        "drained": true,
+        "console404s": 2,
+        "local": ".cache/desert-engaged-gate/next-target/gate-successor-nvidia-terrain.json",
+        "sha256": "31bf2df970f803a471cf41d62acc16bf842dea7e55b067fe1ee1ebbb000fea58"
+      }
     }
   }
 }
