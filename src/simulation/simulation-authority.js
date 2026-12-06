@@ -91,7 +91,7 @@ import {copyRecoveredGuardianFall,sameGuardianPendingRequest,sameRecoveredGuardi
 import {nativeDesertRefugeLayout,recoveredFlightImpactMatches,sameCheckpointGateOpenings,validateRefugeReturnState} from '../world/native-refuge-return.js';
 import {GATE_MOVE_SECONDS} from './gates.js';
 import {PROFILES,contractExpired} from './workforce.js';
-import {captureNativeRaidFlightCheckpoint,nativeRaidFlightCheckpointActors,nativeRaidFlightCheckpointLayout,nativeRaidFlightGateCollapse} from './native-raid-flight-checkpoint.js';
+import {captureNativeRaidFlightCheckpoint,nativeRaidFlightCheckpointActors,nativeRaidFlightCheckpointLayout,nativeRaidFlightGateSuccessor} from './native-raid-flight-checkpoint.js';
 import {supportsCivilFarmGateCheckpoint,validateNativeCivilFarmGateCheckpoint} from './native-civil-farm-gate-checkpoint.js';
 
 export function parseSimulationChunkKey(key){
@@ -1342,7 +1342,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   function liveRaidFlightCheckpointOwners(){
    const worker=nativeRaidFlightWorker(game),admission=worker?.nativeRouteAdmission;
-   const gateCollapse=nativeWorkerLifecycle&&admission==='native-home'?nativeRaidFlightGateCollapse(game):null;
+   const gateCollapse=nativeWorkerLifecycle&&admission==='native-home'?nativeRaidFlightGateSuccessor(game):null;
    const movingHome=nativeWorkerLifecycle&&(gateCollapse||nativeMovingHomeCenterRaid(game));
    if(!(movingHome||(mixedFlight||savedFlight)&&game.raid?.daytime)||!worker||
       game.workers.some(peer=>peer!==worker&&!planner.nativeWorkerHomeInactive(peer.id))||
@@ -1417,9 +1417,15 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       !savedMovingHomeFlightRetreat(game,game.raid.animals[0],worker))return null;
    if(gateCollapse){
     const collapseAt=game.elapsed+gateCollapse.site.gate.collapseRemaining;
+    const gate=gateCollapse.site.gate,homeEnd=home.binding.reference.endTime;
     if(!owners||strike||animal.arrived||animal.binding.reference.purpose!=='center'||
-       home.binding.reference.endTime>=collapseAt-.02||animal.binding.reference.endTime<=collapseAt+.02||
-       !settledGateCohort(gateCollapse.site.gate))return null;
+       animal.binding.reference.endTime<=collapseAt+.02)return null;
+    if(!gateCollapse.collapse.ruinId){
+      const crossingRetained=homeEnd>collapseAt+.02&&settledGateCheckpointPose(gate)&&
+        !home.binding.gateIds.includes(Number(gate.id.slice('structure-'.length)));
+      const homeRetiresBeforeRuin=homeEnd<collapseAt-.02&&settledGateCohort(gate);
+      if(!crossingRetained&&!homeRetiresBeforeRuin)return null;
+    }
    }
    const request=home.binding.reference.sourceRequest;
    if(request?.flightRecoveryHit){
@@ -1449,9 +1455,19 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      gateIds.push(id);
      if(movingGates.includes(gate)){
       const motor=gateBindings.read(entity);
-      if(!motor||motor.sampledAt!==game.elapsed||motor.opening!==gate.gateOpen||!(motor.opening>motor.from&&motor.opening<1)||
-         motor.target!==1||motor.at>=game.elapsed||motor.endsAt<=game.elapsed)return null;
-      motors.push({gateId:id,from:motor.from,target:1,start:motor.at,end:motor.endsAt});
+      if(!motor||motor.sampledAt!==game.elapsed||motor.opening!==gate.gateOpen||
+         motor.opening<=0||motor.opening>=1||motor.target!==1||motor.endsAt<=game.elapsed)return null;
+      const saved=worker===savedFlight?.worker?savedFlight.marker:null;
+      const inherited=saved?.homeOpening?.motors.find(row=>row.gateId===id);
+      // A cold Home starts its program with the saved aperture at the
+      // checkpoint. Preserve the verified opening's original start on resave.
+      if(inherited&&motor.at===saved.at&&motor.endsAt===inherited.end&&
+         saved.gates.some(row=>row.id===entity&&row.opening===motor.from)){
+       motors.push(inherited);
+      }else{
+       if(motor.opening<=motor.from||motor.at>=game.elapsed)return null;
+       motors.push({gateId:id,from:motor.from,target:1,start:motor.at,end:motor.endsAt});
+      }
      }else if(gate.gateOpen!==1)return null;
     }else if(gate.gateOpen!==1)return null;
    }
@@ -1984,10 +2000,24 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         });
       }
     }
+    const pairedGateRuin=()=>{
+      if(!gate||!settledGateCheckpointPose(gate)||nativeGateCollapseSuccessor(game,animal)?.gate!==gate)return null;
+      const pair=planner.nativeRaidFlightRecoveryExecutions();
+      if(!pair)return null;
+      const [home,approach]=pair,ids=home.binding.gateIds;
+      return home.actorId===Number(worker?.id.slice('worker-'.length))&&
+        sameNativeWorldBoundary(approach.binding.reference.worldBoundary,planner.nativeWorldResourceBoundary())&&
+        home.binding.reference.endTime>end&&approach.binding.reference.endTime>end&&
+        !ids.includes(Number(gate.id.slice('structure-'.length)))&&
+        nativeGateOwners.every(peer=>peer===gate||peer.status==='intact'&&
+          (settledGateCheckpointPose(peer)||ids.includes(Number(peer.id.slice('structure-'.length)))))?pair:null;
+    };
     const gateCurrent=()=>{
       if(!gate||game.biome!=='desierto'||game.raid?.daytime!==false||game.raid.animals.length!==1||
          game.raid.animals[0]!==animal||!game.workers.length||
-         !settledGateCohort(gate)||rate!==1||expiringShield)return false;
+         rate!==1||expiringShield)return false;
+      if(pairedGateRuin())return true;
+      if(!settledGateCohort(gate))return false;
       if(planner.stationaryGateStrike(game,animal,gate))return true;
       const motion=planner.nativeAnimalCropState(animal.id),successor=motion?.purpose==='center'&&nativeGateCollapseSuccessor(game,animal);
       if(!(animal?.status==='retreating'&&motion?.gateScoped||successor?.gate===gate&&animal.targetId===successor.center.id)||
@@ -2027,6 +2057,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       }
       const kind=routeKinds[worker.nativeRouteAdmission];
       if(!kind)return false;
+      if(kind===18&&gate&&pairedGateRuin()?.[0].actorId===Number(worker.id.slice('worker-'.length)))return true;
       const execution=recoveryExecution({kind,actorId:worker.id});
       // Home18 remains the body owner at the endpoint until Home19 commits.
       return execution?.executedThrough===at&&execution.binding.gateIds.length===0&&
@@ -3406,7 +3437,14 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const ruin=retainedFixedGate?.binding.reference;
     const animalRoute=gateRuinAnimalRoute(ruin);
     if(!animalRoute||!civilShieldPhysicsAvailable()||game.raid?.daytime!==false||game.raid.animals.length!==1||
-       !game.workers.length||!game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))return null;
+       !game.workers.length)return null;
+    if(ruin.home){
+      const pair=planner.nativeRaidFlightRecoveryExecutions();
+      return pair&&sameNativeHomeRouteAttestation(ruin.home,pair[0].binding)&&
+        matchesNativeGateRuinRoute(retainedFixedGate,planner.nativeWorldResourceBoundary(),pair[1].binding)?
+        {executions:pair,retainedFixedGate}:null;
+    }
+    if(!game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))return null;
     const {actorId}=animalRoute.reference,execution=recoveryExecution({kind:26,actorId});
     return execution?.executedThrough===game.elapsed&&!execution.arrived&&
       matchesNativeGateRuinRoute(retainedFixedGate,planner.nativeWorldResourceBoundary(),execution.binding)?
@@ -3762,6 +3800,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         return {version:2,[pendingRecovery?'pendingRuin':'ruin']:true,members};
       }
       if(pendingRecovery)return null;
+      const ruinRoute=kind===26&&gateRuinRouteRecovery();
+      if(ruinRoute)return {version:2,retainedFixedGate:true,members:ruinRoute.executions.map(({actorId,binding})=>
+        ({kind:binding.reference.kind===26?26:18,actorId}))};
       const gateSuccessor=kind===26&&nativeGateCollapseSuccessor(game,animal);
       const movingHomeFlight=!workersAtRefuge&&nativeWorkerLifecycle&&(nativeMovingHomeCenterRaid(game)||
         gateSuccessor?.worker?.nativeRouteAdmission==='native-home');
@@ -3777,8 +3818,6 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       }
       if(!workersAtRefuge)return null;
       if(kind===26&&stationaryGateRuinRecovery())return {version:2,retainedFixedGate:true,members:[]};
-      const ruinRoute=kind===26&&gateRuinRouteRecovery();
-      if(ruinRoute)return {version:2,retainedFixedGate:true,members:[{kind:26,actorId:ruinRoute.executions[0].actorId}]};
       const gate=kind===27?gateStrikeCheckpoint():animal.status==='retreating'?
         gateRetreatCheckpoint({allowCollapsing:true}):gateApproachCheckpoint();
       if(gate===animal){
@@ -3903,10 +3942,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       return pending&&!!pending.retainedFixedGate===!!route.retainedFixedGate&&pending.members.length===route.members.length&&
         pending.members.every(({kind,actorId},i)=>route.members[i].kind===kind&&route.members[i].actorId===actorId)?pending:null;
     }
-    if(route.retainedFixedGate===true&&route.members.length===1&&route.members[0].kind===26){
+    if(route.retainedFixedGate===true&&route.members.at(-1)?.kind===26){
       if(Object.keys(route).some(key=>!['version','retainedFixedGate','members'].includes(key)))return null;
       const source=gateRuinRouteRecovery();
-      return source?.executions[0].actorId===route.members[0].actorId?source:null;
+      return source&&source.executions.length===route.members.length&&route.members.every(({actorId,kind},i)=>
+        source.executions[i].actorId===actorId&&(source.executions[i].binding.reference.kind===26?26:18)===kind)?source:null;
     }
     if(route.pendingGateRuin===true){
       if(Object.keys(route).some(key=>!['version','pendingGateRuin','members'].includes(key)))return null;

@@ -1049,6 +1049,12 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         if(count||strolls.length||farmCount||homes.length||members.length||
            JSON.stringify(retainedFixedGate)!==JSON.stringify(stationaryGateAfterRuin()))
           throw Error('Held stationary gate changed after its ruin');
+      }else if(retainedFixedGate?.binding.reference.home){
+        const executions=nativeRaidFlightRecoveryExecutions();
+        if(count!==2||strolls.length||farmCount||homes.length!==1||!executions||
+           JSON.stringify(retainedFixedGate)!==JSON.stringify(nativeRetainedFixedGate())||
+           members.some(({kind,proof},i)=>!nativeWorkerRouteRecoveryProfile(kind).sameAttestation(executions[i].binding,proof)))
+          throw Error('Held Home and Approach changed after the gate ruin');
       }else if(pendingGateRuin||gateRuinAnimalRoute(retainedFixedGate?.binding.reference)){
         const {proof}=members[0],{actorId}=proof.reference;
         const execution=nativeAnimalCropRouteExecution('animal-'+actorId);
@@ -1315,7 +1321,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       farmTicket:farm?.reference.worldBoundary.ticket??null,raidSpawnSequence:marker.spawnSequence};
     const pair={raid:state.raid,animal,worker,event:marker.spawnSequence,animalBody:body,workerBody,
       birth,centerAttack:!!retreat||subject?.purpose==='center',carryCrop:state.biome==='desierto'&&!!subject&&!subject.purpose,
-      cold:true,coldStrike:!!marker.strike,coldRetreat:!!retreat,gateAttack:!!marker.gateCollapse,farmSequence:farm?.assignmentSequence,
+      cold:true,coldStrike:!!marker.strike,coldRetreat:!!retreat,gateAttack:!!marker.gateCollapse&&!marker.gateCollapse.ruinId,farmSequence:farm?.assignmentSequence,
       ...(marker.homeOpening?{homeOpening:{...marker.homeOpening,at:marker.at,gates:marker.gates,pending:marker.version===4}}:{}),
       ...(marker.homePath?{gateIds:savedRaidFlightHomeGateIds(marker)}:{})};
     raidFlight=pair;
@@ -2533,9 +2539,14 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       crop?.binding.reference.purpose==='center'&&home?.binding.gateIds.length===0&&
       home.binding.assignmentSequence<crop.binding.assignmentSequence&&home.bodyId!==crop.bodyId&&
       nativeRecoveryCovers(cropWorld,homeWorld)&&cropWorld.ticket>homeWorld.ticket&&cut?.ticket>cropWorld.ticket;
+    const gate=nativeRetainedFixedGate()?.binding.reference;
+    const retainedPair=kind===26&&gate?.home&&sameNativeWorldBoundary(cut,gate.worldBoundary)&&
+      sameNativeHomeRouteAttestation(gate.home,home?.binding)&&gate.approach.assignmentSequence===crop?.binding.assignmentSequence&&
+      sameNativeAnimalCropReference(gate.approach.reference,crop.binding.reference)&&
+      sameNativeAnimalCropReference(gate.approach.preparedReference,crop.binding.preparedReference);
     if(!home||home.arrived||home.executedThrough!==game.elapsed||!crop||crop.binding.reference.purpose==='retreat'&&!nativeMovingHomeCenterRaid(game,animal)||
        !nativeRecoveryCovers(cut,homeWorld)||!nativeRecoveryCovers(cut,cropWorld)||
-       !rebuildBoth&&sameNativeWorldBoundary(cut,homeWorld)===sameNativeWorldBoundary(cut,cropWorld))return null;
+       !rebuildBoth&&!retainedPair&&sameNativeWorldBoundary(cut,homeWorld)===sameNativeWorldBoundary(cut,cropWorld))return null;
     if(kind===27&&(crop.binding.reference.purpose!=='center'&&!nativeMovingHomeCropRaid(game,animal,worker)||
        crop.binding.reference.restore&&!raidFlight.coldStrike||
        home.binding.assignmentSequence>=crop.binding.assignmentSequence||home.bodyId===crop.bodyId))return null;
@@ -3309,7 +3320,9 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
 
   function prepareNativeGateRuin(gate,end){
     const state=owningState,at=state.elapsed,previous=nativeWorldResourceBoundary(),actor=state.raid?.animals[0];
-    const pose=nativeGateMechanismPose(gate.id),execution=actor&&nativeAnimalCropRouteExecution(actor.id,{allowInitialTangent:true});
+    const pair=nativeGateCollapseSuccessor(state,actor)?.gate===gate?nativeRaidFlightRecoveryExecutions():null;
+    const [home,pairedRoute]=pair??[];
+    const pose=nativeGateMechanismPose(gate.id),execution=pairedRoute??(actor&&nativeAnimalCropRouteExecution(actor.id,{allowInitialTangent:true}));
     const stationary=actor&&stationaryGateStrike(state,actor,gate);
     if(!previous||!pose||pose.sampledAt!==at||pose.opening!==gate.gateOpen||
        !stationary&&(execution?.arrived||execution?.executedThrough!==at||!(execution?.binding.reference.purpose==='retreat'||
@@ -3334,7 +3347,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         nativeBarrierAddition:{kind:'native-barrier-addition-reference',version:stationary?13:approaching?12:11,worldBoundary,sourceControlSequence:intent,
           removal:{entityId:gate.id,mechanismId:pose.mechanism,nativeIds:ids},collapse:{at,end,clockSequence,previous},
           ...(stationary?{finishedStrike:stationary,...(stationaryGateTerrainMatches(stationary.proof,previous)?{retainedTerrain:true}:{})}:
-            approaching?{approach:animalRoute,...(retiredHome?{retiredHome}:gateSuccessorTerrainMatches(animalRoute,previous)?{retainedTerrain:true}:{})}:
+            approaching?{approach:animalRoute,...(home?{home:home.binding}:retiredHome?{retiredHome}:gateSuccessorTerrainMatches(animalRoute,previous)?{retainedTerrain:true}:{})}:
             {retreat:animalRoute})},
         authorizedAutonomy:false,authorizedConsequences:false});
       const preparedReference=resources.nativeBarrierAddition;

@@ -1496,6 +1496,11 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
     }
     const route=gateRuinAnimalRoute(ref);
     if(!route)return;
+    if(ref.home){
+      if(!routeControl.gateRuinActiveHomeCurrent(ref))throw Error('Native gate ruin lacks its exact acquired Home');
+      requireCenterRuinClocks(packet,bindings,{previous:ref.collapse.previous,home:ref.home,approach:route});
+      return;
+    }
     // At replacement the direct log has the acquired animal but starts after
     // Home19. Only the exact ruin witnessed in the held cut may use that proof.
     const restored=ref.approach&&recoveredGateRuin&&

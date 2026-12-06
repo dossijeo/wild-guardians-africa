@@ -2780,9 +2780,17 @@ static bool gateRuinSourceCurrent(IntentState& s,const PendingBarrierProposal::G
     !target->second.damageKnown||target->second.status!=1||
     !gate->second.crossings.empty()||gateMotionEnd(gate->second)>s.clockThrough||
     gateOpening(gate->second,s.clockThrough)!=gate->second.target)return false;
- for(const auto& [id,peer]:s.gates)if(id!=cut.gate&&(!peer.crossings.empty()||
-    gateMotionPending(peer,s.clockThrough)||gateMotionEnd(peer)>s.clockThrough||
-    gateOpening(peer,s.clockThrough)!=peer.target))return false;
+ const auto* home=centerRuinHomeRoute(s,c);
+ if(home&&std::find(home->gateReservations.begin(),home->gateReservations.end(),cut.gate)!=home->gateReservations.end())return false;
+ for(const auto& [id,peer]:s.gates){
+   if(id==cut.gate)continue;
+   const bool unsettled=!peer.crossings.empty()||gateMotionPending(peer,s.clockThrough)||
+     gateMotionEnd(peer)>s.clockThrough||gateOpening(peer,s.clockThrough)!=peer.target;
+   // The center-route cohort proof checks the crossing's actor, body,
+   // slot and generation below. Unowned motors cannot cross this cut.
+   if(unsettled&&(!home||peer.crossings.empty()||
+      std::find(home->gateReservations.begin(),home->gateReservations.end(),id)==home->gateReservations.end()))return false;
+ }
  if(cut.stationaryStrike)return gateRuinFinishedStrike(s,cut.gate,cut.mechanism,c.actor,c.body)==cut.stationaryStrike;
  if(!centerRuinSourceCurrent(s,c))return false;
  const auto& source=*c.binding->source;
@@ -2792,7 +2800,8 @@ static bool gateRuinSourceCurrent(IntentState& s,const PendingBarrierProposal::G
  if(!dependency||(!intent.retreat&&!source.attackCenter)||dependency->attackGate!=cut.gate||
     dependency->attackGateMechanism!=cut.mechanism||dependency->actor!=c.actor||dependency->body!=c.body||
     route.attackGate!=cut.gate||route.attackGateMechanism!=cut.mechanism||
-    !gateFlightHomeRetired(s,*dependency)||intent.routeCursor>route.points.size()/2)return false;
+    (c.home?intent.retreat||!dependency->gateFlightHome||c.home->requestSource!=dependency->gateFlightHome:
+      !gateFlightHomeRetired(s,*dependency))||intent.routeCursor>route.points.size()/2)return false;
  // Ignore the envelope of the removed leaf. Every remaining mechanism
  // still bounds the retained corridor, along with terrain and the proxies.
  const auto clearSegment=[&](double x,double z,double nx,double nz){
@@ -2822,7 +2831,7 @@ int stageGateRuin(double entity,double mechanism,double actor,double body,double
  const auto& binding=s.routeSlots[size_t(slot)].animalRouteBinding;
  PendingBarrierProposal::GateRuin cut{uint64_t(entity),uint64_t(mechanism),{
    uint64_t(actor),uint64_t(body),uint64_t(slot),uint64_t(gen),uint64_t(assignment),uint64_t(routeTicket),
-   end,binding,nullptr,nullptr}};
+   end,binding,nullptr,binding&&spatial_body_count()==2?binding->flightHome:nullptr}};
  if(!gateRuinSourceCurrent(s,cut))return -2;
  const int result=spatialIntentStageGateRemoval(entity,ids);
  if(result==1)s.barrierProposal.gateRuin=std::move(cut);
@@ -2853,8 +2862,9 @@ int consumeGateRuin(double session,double ticket,double gate,double mechanism,do
     s.intentSequence!=p.intents||s.sequence!=p.facts||s.gateRevision!=p.gates||
     executionWorldStamp()!=p.world||!gateRuinSourceCurrent(s,cut))return -2;
  uint64_t moved=0,pinChanges=0;
- if((!cut.stationaryStrike&&!verifyRuinRouteAdvance(s,s.routeSlots[c.slot],p.at,end,moved,pinChanges))||
-    !ruinMotionRevisionsMatch(s,p,moved,pinChanges))return -2;
+ if(!cut.stationaryStrike&&!verifyRuinRouteAdvance(s,s.routeSlots[c.slot],p.at,end,moved,pinChanges))return -2;
+ if(const auto* home=centerRuinHomeRoute(s,c);home&&!verifyRuinRouteAdvance(s,*home,p.at,end,moved,pinChanges))return -2;
+ if(!ruinMotionRevisionsMatch(s,p,moved,pinChanges))return -2;
  const auto owner=s.gates.find(cut.gate);
  if(owner->second.navigationBarriers!=p.barrierAddition->gate.at(cut.gate).navigationBarriers)return -2;
  auto node=s.gates.extract(owner);
@@ -5608,6 +5618,9 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_bind_restored_gate_collapse(double session,d
  const auto intent=s.activeIntents.find(uint64_t(actor));
  const auto gate=s.gates.find(uint64_t(gateId));
  const auto wall=s.targets.find(uint64_t(gateId));
+ const auto home=intent!=s.activeIntents.end()&&intent->second.animalRouteRequest?
+   restoredCarryFlightHome(s,uint64_t(actor),intent->second.animalRouteRequest->body):nullptr;
+ const bool pairedHome=home&&home->actor==uint64_t(worker);
  if(intent==s.activeIntents.end()||s.gates.size()>2||gate==s.gates.end()||
     gate->second.mechanism!=uint64_t(mechanism)||gate->second.status!=0||
     gate->second.from!=gate->second.target||!gate->second.crossings.empty()||
@@ -5615,15 +5628,14 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_bind_restored_gate_collapse(double session,d
     wall->second.kind!=3||wall->second.status!=1||wall->second.hp!=0)return -2;
  for(const auto& [id,peer]:s.gates)if(id!=uint64_t(gateId)){
    const auto target=s.targets.find(id);
-   if(peer.status!=0||peer.from!=peer.target||(peer.target!=0&&peer.target!=1)||!peer.crossings.empty()||
+   if(peer.status!=0||peer.from!=peer.target||(!pairedHome&&peer.target!=0&&peer.target!=1)||!peer.crossings.empty()||
       target==s.targets.end()||!target->second.active||!target->second.damageKnown||
       target->second.kind!=3||target->second.status!=0||target->second.hp<=0)return -2;
  }
  auto& current=intent->second;
  auto& request=current.animalRouteRequest;
- const auto home=request?restoredCarryFlightHome(s,uint64_t(actor),request->body):nullptr;
  const auto civil=s.workers.find(uint64_t(worker));
- const bool paired=home&&home->actor==uint64_t(worker)&&civil!=s.workers.end()&&civil->second.center==request->center;
+ const bool paired=pairedHome&&civil!=s.workers.end()&&civil->second.center==request->center;
  if(!request||request->collapsingGateSource||current.retreat||!request->attackCenter||
     current.slot>=s.routeSlots.size()||(!paired&&(s.activeIntents.size()!=1||
       !restoredGateHomeCurrent(s,uint64_t(worker),request->center))))return -2;

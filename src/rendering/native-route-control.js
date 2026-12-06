@@ -14,7 +14,7 @@ import {copyNativeFarmArrivalRequestReference,sameNativeFarmArrivalRequestRefere
 import {floorFloat32} from './float32-time.js';
 import {isNativeIdleStrollArrivalSource,nativeIdleCycleBodyState,nativeSettledIdleSourceMatches} from '../world/native-idle-cycle-body-source.js';
 import {copyNativeHomeArrivalReference,copyNativeHomeArrivalAttestation,sameNativeHomeArrivalAttestation,sameNativeHomeArrivalReference} from '../world/native-home-arrival.js';
-import {copyNativeHomeRouteReference,copyNativeHomeRouteAttestation,nativeHomeRouteAttestationCovers,nativeHomeRequestContinuesMovingHome,sameNativeHomeRouteReference} from '../world/native-home-route.js';
+import {copyNativeHomeRouteReference,copyNativeHomeRouteAttestation,nativeHomeRouteAttestationCovers,nativeHomeRequestContinuesMovingHome,sameNativeHomeRouteAttestation,sameNativeHomeRouteReference} from '../world/native-home-route.js';
 import {sameNativeTaskSettlementAttestation as sameSettlementProof,sameNativeTaskSettlementReference} from '../world/native-task-settlement.js';
 import {copyNativeHomeRequestReference,sameNativeHomeRequestReference,nativeHomeRequestContinuesIdle,nativeHomeRequestContinuesInitialIdle,nativeHomeRequestContinuesFarmRequest,nativeHomeRequestContinuesIdleCycle,nativeHomeRequestContinuesHeldWorker,nativeHomeRequestContinuesRepairAction} from '../world/native-home-request-reference.js';
 import {copyNativeInitialIdleRequestReference,sameNativeInitialIdleRequestReference} from '../world/native-initial-idle-request-reference.js';
@@ -1636,9 +1636,15 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       return !closed&&clock?.intentSequence===proof.retiredSequence&&sequence===proof.retiredSequence&&
         !actors.has(actor)&&!active.has(actor)&&sameNativeHomeArrivalAttestation(retiredRefuge,proof);
     },
+    gateRuinActiveHomeCurrent({approach,home,sourceControlSequence}){
+      const actor=actors.get(approach.reference.actorId);
+      return !closed&&!!clock&&sourceControlSequence===clock.intentSequence&&
+        sameNativeHomeRouteAttestation(liveCenterFlightHome(actor?.raidFlightBirth),home);
+    },
     gateRuinRetiredHomeCurrent({approach,retiredHome,collapse,sourceControlSequence}){
       const arrival=retiredRefuge?.reference;
       const birth=actors.get(approach.reference.actorId)?.raidFlightBirth;
+      if(liveCenterFlightHome(birth))return false;
       const request=arrival?.sourceHome.reference.sourceRequest;
       const paired=!!birth&&birth.workerActor===arrival?.actorId&&birth.workerBody===arrival.bodyId&&
         birth.raidSpawnSequence===request?.raidSpawnSequence&&birth.sourceSequence<=request.requestSequence&&

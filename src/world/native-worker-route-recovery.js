@@ -973,17 +973,19 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
    return {members:[],retainedFixedGate:Object.freeze({previous,binding})};
  }
  if(gateRuinAnimalRoute(value.retainedFixedGate?.binding?.reference)){
-   if(value.refuge!==undefined||value.pendingWorkers!==undefined||value.idleCyclePhases!==undefined||
-      !Array.isArray(value.members)||value.members.length!==1||value.members[0]?.kind!==26)
-     throw Error('Recovered gate ruin requires its sole animal route');
    const gate=value.retainedFixedGate;
    if(Object.keys(gate).some(key=>key!=='previous'&&key!=='binding'))throw Error('Invalid recovered gate ruin');
    const retainedFixedGate=Object.freeze({previous:copyNativeWorldBoundary(gate.previous),
      binding:copyNativeBarrierAdditionAttestation(gate.binding)});
-   const proof=copyCropAttestation(value.members[0].proof);
+   const home=retainedFixedGate.binding.reference.home;
+   if(value.refuge!==undefined||value.pendingWorkers!==undefined||value.idleCyclePhases!==undefined||
+      !Array.isArray(value.members)||value.members.length!==(home?2:1)||value.members.at(-1)?.kind!==26||
+      home&&(value.members[0].kind!==18||!sameNativeHomeRouteAttestation(home,copyNativeHomeRouteAttestation(value.members[0].proof))))
+     throw Error('Recovered gate ruin requires its exact route owners');
+   const proof=copyCropAttestation(value.members.at(-1).proof);
    if(!matchesNativeGateRuinRoute(retainedFixedGate,world,proof))
      throw Error('Recovered animal route differs from the committed gate ruin');
-   return {members:[{kind:26,proof}],retainedFixedGate};
+   return {members:[...(home?[{kind:18,proof:home}]:[]),{kind:26,proof}],retainedFixedGate};
  }
  if(value.retainedFixedGate!==undefined&&value.refuge!==undefined){
    if(!Array.isArray(value.members)||value.members.length||value.pendingWorkers!==undefined||value.idleCyclePhases!==undefined)

@@ -208,7 +208,8 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
    const retained=reference.retreat??reference.approach;
    const owner=retained&&records.findLast(r=>r.committed&&r.cropGraphics===graphics&&r.cropBinding?.assignmentSequence===retained.assignmentSequence);
    if(retained&&!owner)throw Error('Fixture lacks its acquired animal route');
-   packet=await prepareExistingGroup(graphics,record.emptyWallRuinCohort?[]:owner?.cropGroup??graphics.group,{...metadata,nativeWorldBoundary:resources.worldBoundary,
+   const groups=reference.home?[owner.cropGroup,activeHome.homeGroup??graphics.group,...(record.omitHomeMotor?[]:activeHome.gateGroups??[])]:record.emptyWallRuinCohort?[]:owner?.cropGroup??graphics.group;
+   packet=await prepareExistingGroup(graphics,groups,{...metadata,nativeWorldBoundary:resources.worldBoundary,
     clock:{...clock,elapsed:at,safeUntil:end,paused:false,segments:[{start:at,end,rate,realDuration:(end-at)/rate}]}},options.signal);
   }else if(crop&&drawCropCohort){
    const at=resources.worldBoundary.effectiveTime;

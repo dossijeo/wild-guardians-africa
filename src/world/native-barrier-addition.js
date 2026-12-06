@@ -1,5 +1,6 @@
 import {copyNativeWorldBoundary,sameNativeWorldBoundary} from './native-world-boundary.js';
 import {copyNativeAnimalCropAttestation} from './native-animal-crop-resource.js';
+import {copyNativeHomeRouteAttestation} from './native-home-route.js';
 import {copyNativeHomeArrivalAttestation} from './native-home-arrival.js';
 import {copyNativeShieldWorld} from './native-shield-world.js';
 
@@ -133,7 +134,7 @@ export function copyNativeBarrierAdditionReference(value){
  }
  if(value?.version===11||value?.version===12){
   const approach=value.version===12,field=approach?'approach':'retreat';
-  if(!only(value,['kind','version','worldBoundary','sourceControlSequence','removal','collapse',field,...(approach?['retainedTerrain','retiredHome']:[])])||
+  if(!only(value,['kind','version','worldBoundary','sourceControlSequence','removal','collapse',field,...(approach?['retainedTerrain','retiredHome','home']:[])])||
      value.kind!=='native-barrier-addition-reference'||!Number.isSafeInteger(value.sourceControlSequence)||value.sourceControlSequence<0)
     throw TypeError('Invalid native gate ruin reference');
   const worldBoundary=copyNativeWorldBoundary(value.worldBoundary);
@@ -144,6 +145,17 @@ export function copyNativeBarrierAdditionReference(value){
   const retained=value.retainedTerrain===true&&approach&&prior&&prior.authorityEpoch===source.authorityEpoch&&
     prior.nativeSession===source.nativeSession&&prior.ticket>source.ticket&&prior.effectiveTime>=source.effectiveTime;
   const retiredHome=Object.hasOwn(value,'retiredHome')?copyNativeHomeArrivalAttestation(value.retiredHome):null;
+  const home=Object.hasOwn(value,'home')?copyNativeHomeRouteAttestation(value.home):null;
+  if(home){
+    const worker=home.reference,origin=worker.worldBoundary;
+    if(retained||retiredHome||!sameNativeWorldBoundary(source,prior)||!worker.sourceRequest?.raidSpawnSequence||
+       worker.actorId===route.reference.actorId||worker.bodyId===route.reference.bodyId||
+       origin.authorityEpoch!==source.authorityEpoch||origin.nativeSession!==source.nativeSession||
+       origin.ticket>=source.ticket||origin.effectiveTime>source.effectiveTime||
+       home.assignmentSequence>=route.assignmentSequence||worker.endTime<=collapse.end||
+       home.gateIds.includes(Number(removal.entityId.slice('structure-'.length))))
+      throw TypeError('Native gate ruin lost its acquired Home source');
+  }
   if(retiredHome){
     const arrival=retiredHome.reference,home=arrival.sourceHome,origin=home.reference.worldBoundary;
     if(retained||!home.reference.sourceRequest?.raidSpawnSequence||home.gateIds.includes(Number(removal.entityId.slice(10)))||
@@ -162,7 +174,7 @@ export function copyNativeBarrierAdditionReference(value){
      route.assignmentSequence>value.sourceControlSequence)
     throw TypeError('Native gate ruin lost its acquired animal route');
   return Object.freeze({kind:value.kind,version:value.version,worldBoundary,sourceControlSequence:value.sourceControlSequence,
-    removal,collapse,[field]:route,...(retained?{retainedTerrain:true}:{}),...(retiredHome?{retiredHome}:{})});
+    removal,collapse,[field]:route,...(retained?{retainedTerrain:true}:{}),...(retiredHome?{retiredHome}:{}),...(home?{home}:{})});
  }
  if(value?.version===9||value?.version===10){
   const withShield=value.version===10;

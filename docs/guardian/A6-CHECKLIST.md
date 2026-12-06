@@ -3356,8 +3356,17 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     tres recursos, NVIDIA sometió el cuadro 89 a 929,45 s con ambos
     actores y solo el motor de la hoja 6. La partida completó
     los dos golpes al centro y Draw drenó al volver al menú.
-    Quedan el guardado ordinario y la sustitución de Draw a ambos
-    lados del derrumbe con Home18 activo.
+    El guardado ordinario conserva el motor y su plazo de apertura
+    antes y después del derrumbe. Las dos ranuras pasan por Continuar
+    en NVIDIA. Al perder Draw con READY retenido, el cuadro 1
+    sustituto presenta ambos cuerpos y el motor de la hoja 6 a
+    929,44 s. La retirada vuelve a entrar con el ticket 6. Al perder
+    Draw tras el primer envío de la retirada, el cuadro 1 sustituto
+    acredita la ausencia de la hoja 5 a 929,45 s con el ticket 5
+    original. Ambos recorridos completan la incursión y drenan.
+    Pasan 191 controles y la compilación WebGPU. El escenario parte de una posición
+    preparada para reproducir el cruce; falta observar ese solape
+    desde el amanecer de una partida ordinaria.
     [Reproducción](../../tools/guardian/replay_desert_gate_ruin_flight.mjs).
     [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una

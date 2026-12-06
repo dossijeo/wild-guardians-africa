@@ -18,7 +18,7 @@ import {nativeProductionAuthority,untilProduction} from './helpers/native-produc
 import {readClientAssignment,settleReplacementFrame} from './helpers/native-center-ruin-recovery.js';
 import {fixture,flush,pair,preparedWorldDraw} from './helpers/remote-webgpu-fixture.js';
 
-async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHomeCheckpoint=false,delayHomeArrival=false}={}){
+async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHomeCheckpoint=false,delayHomeArrival=false,movingPeer=false}={}){
  const start=deserialize(disk),{port1,port2}=new MessageChannel(),session='desert-second-night';
  const terrain=createTerrainPublication({port:port1,session,epoch:session,retainRevisions:true});
  const restoring=!!start.workerNativeAuthorityCheckpoint;
@@ -69,7 +69,7 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
    assert.equal(state.structures.find(s=>s.id==='structure-5').status,'collapsing');
    assert.equal(pendingRuin.committed,false);
    await assert.rejects(pendingRuin.packet.presented);
-   draw=await recoverGateRuinDraw(world,state,hold,{pending:true});
+   draw=movingPeer?await recoverGateApproachWithHome(world,state,hold):await recoverGateRuinDraw(world,state,hold,{pending:true});
    assert(cut.remainingSeconds>0);
    return command({...input,seconds:cut.remainingSeconds});
   }
@@ -107,7 +107,8 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
     if(delayHomeArrival&&record.kind==='home-arrival')
      return new Promise(resolve=>{releaseHome=resolve;});
     if(!firstCenter&&record.kind==='animal-crop-route'&&record.resources.reference.purpose==='center')firstCenter=observe(record);
-    if(record.kind==='barrier-addition'&&record.resources.nativeBarrierAddition?.retiredHome){
+    const gate=record.resources.nativeBarrierAddition;
+    if(record.kind==='barrier-addition'&&(gate?.retiredHome||gate?.home)){
      if(replaceDraw==='before'&&!pendingRuin){
       pendingRuin=record;
       return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
@@ -121,6 +122,7 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
   terrain.commit(0);await world.attach();await publish({elapsed:start.elapsed,sequence:1});
   if(restoring)await untilProduction(world,()=>world.records.some(r=>r.kind==='animal-crop-route'&&r.committed));
   else await command({kind:'setNavigationView',view:{bounds:[-120,-168,312,216],eye:{x:57,z:8},target:{x:60,z:0}}});
+  if(movingPeer&&checkpoint)beforeRuin=await save();
   for(let turn=0;turn<3000&&state.elapsed<1000&&!events.some(e=>e.type==='RaidEnded');turn++){
    if(state.pauses.includes('hiring'))await command({kind:'hire',id:'native-day2-hire',selection:{olderFemale:1}});
    const result=await command({kind:'advance',seconds:state.time>=309?.05:1,steps:1,nightFastForward:false});
@@ -132,7 +134,9 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
    }
    if(replaceDraw==='after'&&!draw&&result.events.some(event=>event.type==='StructureRuined'&&event.targetId==='structure-5')){
     await ruin;
-    draw=await recoverGateRuinDraw(world,state,await retireDraw(world));
+    if(movingPeer&&checkpoint)afterRuin=await save();
+    const hold=await retireDraw(world);
+    draw=movingPeer?await recoverGateApproachWithHome(world,state,hold,{ruined:true}):await recoverGateRuinDraw(world,state,hold);
    }
    if(replaceDraw==='with-home'&&!draw&&firstCenter&&state.elapsed>928.15&&state.workers[0].nativeRouteAdmission==='native-home'&&
       state.structures.find(s=>s.id==='structure-5').status==='collapsing'){
@@ -160,10 +164,10 @@ async function retireDraw(world){
  return hold;
 }
 
-async function recoverGateApproachWithHome(world,state,hold){
+async function recoverGateApproachWithHome(world,state,hold,{ruined=false}={}){
  const [worker]=state.workers,[animal]=state.raid.animals;
  const route=await world.authority.terminalWorkerRoute(drawLoss);
- assert.deepEqual(route,{version:2,members:[{kind:18,actorId:Number(worker.id.slice(7))},{kind:26,actorId:Number(animal.id.slice(7))}]});
+ assert.deepEqual(route,{version:2,...(ruined?{retainedFixedGate:true}:{}),members:[{kind:18,actorId:Number(worker.id.slice(7))},{kind:26,actorId:Number(animal.id.slice(7))}]});
  const [authorityPort,drawPort]=pair();
  const draw=await fixture({capabilities:{nativeAnimalCropVersion:1,nativeHomeRouteVersion:1,nativeHomeArrivalVersion:1,
   nativeBarrierAdditionVersion:1,nativeBarrierAdditionClockVersion:1}},
@@ -194,6 +198,7 @@ async function recoverGateApproachWithHome(world,state,hold){
   const witness=await world.authority.checkHeldDraw(drawLoss.lossHoldId,hold,route);
   assert.deepEqual(witness.members.map(row=>row.relativeTime),[floorFloat32(state.elapsed-epoch),floorFloat32(state.elapsed-ref.worldBoundary.effectiveTime)]);
   assert.equal(witness.members[0].nativeGate.gateId,6);
+  assert.equal(witness.removedGateId,ruined?5:undefined);
   const homeRecord=world.records.findLast(row=>row.kind==='home-route'&&row.committed);
   homeRecord.homeGroup=homeGroup;
   await world.attachRecoveredResources(draw,{homeGateGroups,cropGroups:[{ref,group:cropGroup}]});
@@ -345,4 +350,54 @@ test('Desert second night saves and reloads both routes before the gate collapse
  for(const key of ['x','z','yaw','phase'])assert.equal(animal[key],marker.animalPose[key]);
  const facts=rows=>rows.filter(event=>['StructureRuined','StructureHit','RaidEnded'].includes(event.type)&&event.simulationTime>saved.elapsed);
  assert.deepEqual(facts(cold.events),facts(events));
+});
+
+const movingPeerDisk=()=>gunzipSync(readFileSync(new URL('./fixtures/desierto259-moving-peer-before-ruin.json.gz',import.meta.url))).toString();
+
+function assertMovingRuinFrame(result){
+ const [collapse]=result.events.filter(event=>event.type==='StructureRuined');
+ assert.equal(result.events.filter(event=>event.type==='StructureRuined').length,1);
+ assert.equal(collapse.targetId,'structure-5');
+ assert.equal(collapse.simulationTime,929.4499999996146);
+ assert.equal(result.ruined.clockElapsed,collapse.simulationTime);
+ const [home,gate,approach]=result.ruined.bindings;
+ assert.equal(home.nativeHome.bodyId,1);
+ assert.equal(gate.nativeGate.gateId,6);
+ assert.equal(approach.nativeAnimalCrop.bodyId,2);
+ assert.equal(gate.elapsed,home.elapsed);
+ assert.equal(home.elapsed,approach.elapsed);
+ assert.deepEqual(result.events.filter(event=>event.type==='StructureHit').map(e=>[e.targetId,e.structureHit.hp]),
+  [['structure-2',575],['structure-2',550]]);
+ assert.equal(result.events.filter(event=>event.type==='RaidEnded').length,1);
+}
+
+test('Moving peer survives replacement during the pending gate ruin', {timeout:90000},async()=>{
+ const result=await playSecondNight(movingPeerDisk(),{movingPeer:true,replaceDraw:'before'});
+ assertMovingRuinFrame(result);
+});
+
+test('Moving peer and both routes save and recover on both sides of the gate ruin',{timeout:90000},async()=>{
+ const result=await playSecondNight(movingPeerDisk(),{movingPeer:true,checkpoint:true,replaceDraw:'after'});
+ assertMovingRuinFrame(result);
+ assert(result.beforeRuin&&result.afterRuin);
+ const before=deserialize(result.beforeRuin),after=deserialize(result.afterRuin);
+ const beforeFlight=settledMixedFlightStartup(before),afterFlight=settledMixedFlightStartup(after);
+ assert.equal(beforeFlight?.gateCollapse.ruinId,undefined);
+ assert.equal(afterFlight?.gateCollapse.ruinId,result.events.find(event=>event.type==='StructureRuined').id);
+ assert.deepEqual(beforeFlight.homeOpening,afterFlight.homeOpening);
+ assert.deepEqual(beforeFlight.homeOpening.motors.map(row=>row.gateId),[6]);
+ assert.equal(afterFlight.gates[0].opening,0.7236681107192074);
+ assert.deepEqual(afterFlight.gates.map(row=>row.id),['structure-6']);
+ const forged=structuredClone(after);
+ forged.workerNativeAuthorityCheckpoint.raidFlight.gateCollapse.ruinId='event-1';
+ assert.throws(()=>savedNativeAuthorityOptions(serialize(forged)),/checkpoint differs from the saved cohort/);
+ const wrongMotor=structuredClone(before);
+ wrongMotor.workerNativeAuthorityCheckpoint.raidFlight.homeOpening.motors[0].gateId=5;
+ assert.throws(()=>savedNativeAuthorityOptions(serialize(wrongMotor)),/Invalid saved Home gate opening/);
+ const cold=await playSecondNight(result.afterRuin);
+ assert.equal(cold.shared.clockElapsed,after.elapsed);
+ assert.deepEqual(cold.shared.bindings.flatMap(row=>row.nativeGate?[row.nativeGate.gateId]:[]),[6]);
+ assert.equal(cold.events.filter(event=>event.type==='StructureRuined').length,0);
+ assert.deepEqual(cold.events.filter(event=>event.type==='StructureHit').map(event=>event.structureHit.hp),[575,550]);
+ assert.equal(cold.events.filter(event=>event.type==='RaidEnded').length,1);
 });

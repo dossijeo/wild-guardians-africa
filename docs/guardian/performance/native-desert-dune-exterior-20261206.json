@@ -456,6 +456,102 @@
       },
       "open": "The candidate stays private. The physical run uses a controlled checkpoint. Qualification still requires an ordinary checkpoint and Draw replacement with the paired gate ruin prepared and committed."
     },
+    "movingPeerDiskProduct": {
+      "fixture": "tests/fixtures/desierto259-moving-peer-before-ruin.json.gz",
+      "scope": "Desert seed 259, a controlled starting position for Home18 creates an acquired moving peer motor. Both recorded checkpoints were produced by the ordinary save command.",
+      "standaloneSha256": "b459a869647085379237d76c9bc5123e14784d1d46959e8f733ddae2c698df8a",
+      "pthreadSha256": "efd7f6efd77d5ac57a16a73f3c841cd3868a9248b7155cd2dafe4c79b917890d",
+      "savedMotor": {
+        "gate": 6,
+        "start": 929.0157991331831,
+        "end": 929.6157991331831,
+        "before": 0.6403347773859499,
+        "after": 0.7236681107192074
+      },
+      "hardware": {
+        "adapter": "NVIDIA Turing",
+        "entry": "Continue from both ordinary saves, with the production checkpoint codec",
+        "runs": [
+          {
+            "cut": "before",
+            "checkpoint": 929.3999999996147,
+            "checkpointSha256": "72778d6da7e581ab35d43515f175f5ddcc7c221721bc626f2ef7bd8a660cce0c",
+            "firstFrame": 68,
+            "firstMotor": 6,
+            "firstHomeAge": 0,
+            "firstApproachAge": 0,
+            "ruinFrame": 86,
+            "ruinAt": 929.4499999996146,
+            "firstAbsenceFrame": 338,
+            "drained": true,
+            "runtimeErrors": [],
+            "console404s": 2
+          },
+          {
+            "cut": "after",
+            "checkpoint": 929.4499999996146,
+            "checkpointSha256": "2fd2339dcde375d10fecf9a28539cf3fa59edd130c347be91dfa2bc4ac5af89e",
+            "firstFrame": 67,
+            "firstMotor": 6,
+            "firstHomeAge": 0,
+            "firstApproachAge": 0,
+            "firstAbsenceFrame": 327,
+            "drained": true,
+            "runtimeErrors": [],
+            "console404s": 2
+          }
+        ]
+      },
+      "hardwareReplacement": [
+        {
+          "cut": "prepared READY held",
+          "originalTicket": 5,
+          "replacementFrame": 1,
+          "at": 929.4399999996147,
+          "restoredWorldTicket": 4,
+          "removedGateId": null,
+          "motor": 6,
+          "homeBody": 1,
+          "approachBody": 2,
+          "ruinTicket": 6,
+          "ruinFrame": 5,
+          "absence": 261,
+          "drained": true,
+          "runtimeErrors": [],
+          "console404s": 3
+        },
+        {
+          "cut": "device destroyed on first ruin submit",
+          "originalTicket": 5,
+          "replacementFrame": 1,
+          "at": 929.4499999996146,
+          "restoredWorldTicket": 5,
+          "removedGateId": 5,
+          "motor": 6,
+          "homeBody": 1,
+          "approachBody": 2,
+          "ruinTicket": 5,
+          "ruinFrame": 88,
+          "absence": 268,
+          "drained": true,
+          "runtimeErrors": [],
+          "console404s": 3
+        }
+      ],
+      "deterministic": {
+        "test": "tests/native-desert-second-night-gate-ruin.test.js",
+        "relatedTestsPassed": 191,
+        "finalFocusedTestsPassed": 2,
+        "webgpuWorkerBundle": "passed",
+        "pending": "Replacement keeps the two route ages at the held time and uses a new ruin ticket.",
+        "committed": "Replacement proves the removed gate ID and both route ages at the original ruin time.",
+        "forgeriesRejected": [
+          "moving program for the ruined gate",
+          "unrelated ruin event ID"
+        ]
+      },
+      "open": "The starting position is controlled. An ordinary game must still reach a collapse while a separate reserved gate is moving for full gameplay qualification."
+    },
     "nativeSecondNightProduct": {
       "fixture": "tests/fixtures/desierto259-natural-second-dawn.json.gz",
       "dawnSha256": "61321b269122fa971d4eb1c81efb1284fdbadaaedf0f97572622dd70a76393a1",
