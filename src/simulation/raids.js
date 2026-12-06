@@ -960,6 +960,9 @@ export function nativeDesertLiveHomeAfterGateHit(state,worker){
 export function nativeDesertIntroductoryRaid(state,animal){
  return animal?.species==='warthog'&&nativeDesertIntroductoryCohort(state,animal);
 }
+export function nativeFarmFlightUsesBirthCut(state,animal){
+ return animal.hitsRemaining===2||animal.hitsRemaining>0&&state.structures.some(wall=>wall.status==='intact'&&isFixedGate(wall));
+}
 export function nativeDesertShelteredCenterRaid(state,animal){
  return ['warthog','hyena','buffalo','lion','rhino'].includes(animal?.species)&&
    (nativeDesertIntroductoryCohort(state,animal)||state.workers.every(shelteredWorker)&&nativeDesertMovingHomeCenterRaid(state,animal,true));

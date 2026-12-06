@@ -17,7 +17,7 @@ import {nativeMotionPresentationMatches} from '../native-motion-presentation-mat
 import {copyNativeShieldWorld,nativeShieldWorldKind,sameNativeShieldWorld,shieldCropStopFromProposal,copyNativeShieldCropExpiry} from '../native-shield-world.js';
 import {fixedBarrierOwnerMatches,solidWallRuinMatches,spatialStructureBarriers} from './spatial-wall-bridge.js';
 import {spatialShieldFootprint} from './spatial-shield-mirror.js';
-import {nativeDesertDamagedGatePresentation,nativeDesertGateCenterSuccessor,nativeGateCollapseSuccessor,canAttackCrop,nativeCenterAttackCohort,nativeCenterAttackSite,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeShelteredCenterActor,nativeShelteredNightCenterTarget,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeRuinedPressureWave,nativeShelteredWaveCenter,nativeShelteredCropCenterSuccessor,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropRouteSubject,nativeCropCohortCurrent,nativeRetreatBudgetAllowed,nativeRetreatSubject,nativeWaveWaitRetreatWitness,reachableApproach,raidTarget,previewRaidStrike,projectAcquiredRaidStrike,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredDesertCarryCrop,savedMovingHomeFlightRetreat,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateCenterApproachSubject,shelteredGateRetreatSubject} from '../../simulation/raids.js';
+import {nativeFarmFlightUsesBirthCut,nativeDesertDamagedGatePresentation,nativeDesertGateCenterSuccessor,nativeGateCollapseSuccessor,canAttackCrop,nativeCenterAttackCohort,nativeCenterAttackSite,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeShelteredCenterActor,nativeShelteredNightCenterTarget,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeRuinedPressureWave,nativeShelteredWaveCenter,nativeShelteredCropCenterSuccessor,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropRouteSubject,nativeCropCohortCurrent,nativeRetreatBudgetAllowed,nativeRetreatSubject,nativeWaveWaitRetreatWitness,reachableApproach,raidTarget,previewRaidStrike,projectAcquiredRaidStrike,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredDesertCarryCrop,savedMovingHomeFlightRetreat,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateCenterApproachSubject,shelteredGateRetreatSubject} from '../../simulation/raids.js';
 import {nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativePressureWaveMembers,nativeWaveCenterCollapseImpact,nativeWaveCollapseHit} from '../../simulation/raids.js';
 import {matchesNativeWaveBirthRetreat,nativeCropWaveCheckpoint,savedNativeWaveBirth,savedNativeWaveWait} from '../../simulation/native-crop-wave-checkpoint.js';
 import {nativeDesertFinishedCenterSuccessorMatches,nativePendingNightCenterMatches} from '../../simulation/raids.js';
@@ -2644,7 +2644,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     if(!nativeWorkerLifecycle||!qualifyRaidEncounter||!f?.centerAttack||game.biome!=='desierto'||!f.raid.daytime||
        animal.species!=='warthog'||worker?.nativeRouteAdmission!=='pending-farm-flight-stop'||worker.hits)return null;
     const gated=game.structures.some(isActiveGateMechanism);
-    if(gated?!(animal.hitsRemaining>0):animal.hitsRemaining!==2)return null;
+    if(gated?!(animal.hitsRemaining>0):!nativeFarmFlightUsesBirthCut(game,animal))return null;
     const farm=nativeFarmArrivalRouteExecution(worker.id),pending=restoredFlightAnimalPending();
     if(!farm||farm.arrived||!pending||pending.purpose!=='center'||pending.requestSequence<=f.farmSequence||
        farm.bodyId!==f.workerBody||farm.binding.assignmentSequence!==f.farmSequence||
@@ -2657,7 +2657,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
   function nativeRestoredFlightMotion({liveBirth=false}={}){
     const f=raidFlight,game=owningState,animal=f?.animal;
     const birth=liveBirth&&nativeWorkerLifecycle&&qualifyRaidEncounter&&f?.centerAttack&&f.raid.daytime&&
-     game.biome==='desierto'&&animal.species==='warthog'&&animal.hitsRemaining===2&&f.worker.hits===0&&
+     game.biome==='desierto'&&animal.species==='warthog'&&nativeFarmFlightUsesBirthCut(game,animal)&&f.worker.hits===0&&
      f.birth.farmTicket&&f.farmSequence===f.birth.sourceSequence?f.birth:null;
     if(!f?.cold&&!f?.movingHomeWorld&&!birth)return null;
     const worker=nativeRaidFlightMember(game,animal);
@@ -2720,7 +2720,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
   function nativeRestoredPendingFlight({liveBirth=false}={}){
     const f=raidFlight;
     if(liveBirth&&nativeWorkerLifecycle&&qualifyRaidEncounter&&f?.centerAttack&&f.raid.daytime&&owningState.biome==='desierto'&&
-       f.animal.species==='warthog'&&f.animal.hitsRemaining===2&&!f.worker.hits&&f.birth.farmTicket&&
+       f.animal.species==='warthog'&&nativeFarmFlightUsesBirthCut(owningState,f.animal)&&!f.worker.hits&&f.birth.farmTicket&&
        f.farmSequence===f.birth.sourceSequence){
       const worldBoundary=nativeWorldBoundary(),at=owningState.elapsed,home=nativeRaidFlightPendingCheckpoint(),
        animal=home&&readPendingAnimalCrop(),held=home&&nativeFarmArrivalHeldExecution(f.worker.id);

@@ -76,7 +76,7 @@ import {createWorkerTutorial} from './worker-tutorial.js';
 import {dueCinematicAct,finishCinematicAct} from '../app/campaign-cinematics.js';
 import {reserveEvent,settleEvent,disableMicroEconomy,trackIncome,microState,validateMicroState} from '../microevents/economy.js';
 import {centerRuinAnimalOwners,matchesCenterRuinCommit,sameCenter} from '../world/native-center-ruin-source.js';
-import {nativeDesertDamagedGateTarget,nativeDesertGateCenterSuccessor,nativeGateCollapseSuccessor,shelteredGateCenterApproachSubject,assignRaidTarget,targetFor,canAttackCrop,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativeShelteredNightCenterTarget,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeRuinedPressureWave,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativePressureWaveMembers,nativeRetreatSubject,nativeInlandCenterBiome,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredDesertCarryCrop,nativeWaveCenterCollapseImpact,savedMovingHomeFlightRetreat,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateRetreatSubject} from './raids.js';
+import {nativeFarmFlightUsesBirthCut,nativeDesertDamagedGateTarget,nativeDesertGateCenterSuccessor,nativeGateCollapseSuccessor,shelteredGateCenterApproachSubject,assignRaidTarget,targetFor,canAttackCrop,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativeShelteredNightCenterTarget,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeRuinedPressureWave,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativePressureWaveMembers,nativeRetreatSubject,nativeInlandCenterBiome,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredDesertCarryCrop,nativeWaveCenterCollapseImpact,savedMovingHomeFlightRetreat,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateRetreatSubject} from './raids.js';
 import {nativeCropWaveCheckpoint,validateNativeCropWaveCheckpoint} from './native-crop-wave-checkpoint.js';
 import {occupiedEligibleGroup} from './raid-contention.js';
 import {prepareVillageIsolated,applyVillageIsolatedPlan,previewVillageIsolated} from './isolated-village-preflight.js';
@@ -632,7 +632,16 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     cut.phase='approach';
     return {version:1,kind:18,actorId:workerActor,worldBoundary:proof.worldBoundary};
    }
-   if(planner.nativeAnimalCropState(animal.id)?.mode===1){const lost=await waitEncounterFlightReadiness(cut,animal.id);if(lost)return lost;}
+   if(planner.nativeAnimalCropState(animal.id)?.mode===1){
+    // The fixed passage can keep the worker's Home corridor reserved.
+    // Let Home move until the native planner can admit the approach.
+    if(animal.hitsRemaining!==2&&!planner.nativeCenterFlightAnimalReady(game,animal,cut.requestSequence)){
+     encounterFlightCut=null;
+     return null;
+    }
+    const lost=await waitEncounterFlightReadiness(cut,animal.id);
+    if(lost)return lost;
+   }
    const result=nativeProduction.unpublishedAnimalMotion(animal.id,sequence),proof=result?.reference;
    if(!currentEncounterFlight(cut)||!result||proof.purpose!=='center'||proof.worldBoundary.effectiveTime!==at)
     throw Error('Encounter flight requires the paired approach '+JSON.stringify({current:currentEncounterFlight(cut),ticket:proof?.worldBoundary,purpose:proof?.purpose,live:planner.nativeAnimalCropState(animal.id)?.requestSequence,required:cut.requestSequence}));
@@ -781,7 +790,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      assignRaidTarget(game,animal,selected,nav);
      if(nativeEncounter&&nativeWorkerLifecycle&&desertCenter&&!movingHome&&!nativeGateOwners.length&&
         stopRequest&&!stopRequest.task&&!stopRequest.stroll&&worker.nativeRouteAdmission==='pending-farm-flight-stop'&&
-        selected.target.kind==='center'&&worker.hits===0&&animal.hitsRemaining===2){
+        selected.target.kind==='center'&&worker.hits===0&&nativeFarmFlightUsesBirthCut(game,animal)){
       const farm=stopRequest.binding.reference,requestSequence=planner.nativeAnimalCropState(animal.id)?.requestSequence;
       if(requestSequence)encounterFlightCut={phase:'spawn',raid:game.raid,worker,animal,spawn:raidSpawnSequence,
        workerActor:farm.actorId,farm,requestSequence,at:game.elapsed};
@@ -5143,7 +5152,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      const continueEncounterFlight=cut=>{
        flightOwner=cut;
        return advanceEncounterFlightCut(cut).then(motion=>{
-         if(!motion.encounterFlightLoss)return finishGateMotion(motion);
+         if(!motion?.encounterFlightLoss)return finishGateMotion(motion);
          stepsExecuted=0;
          pendingFlightRecoveryCut={...motion.encounterFlightLoss,remainingSeconds:command.seconds};
        });

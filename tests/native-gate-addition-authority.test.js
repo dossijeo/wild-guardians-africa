@@ -81,10 +81,13 @@ async function withFarm(operation,material='zarzas'){
  }finally{await authority?.close();source.close();}
 }
 
-async function withPreparedFrame(f,pending){
+async function withPreparedFrame(f,pending,onPresent){
  let complete=false,result,failure;
  Promise.resolve(pending).then(value=>{result=value;complete=true;},error=>{failure=error;complete=true;});
- for(let index=0;index<500&&!complete;index++)await f.present();
+ for(let index=0;index<500&&!complete;index++){
+  await f.present();
+  onPresent?.();
+ }
  assert(complete,'authority never completed its frame transaction');
  if(failure)throw failure;
  return result;
@@ -431,20 +434,22 @@ for(const [material,x] of [['piedra',-14.15],['adobe',-14]])test(
   nativeWorkerLifecycle:true,emptyBeastPhysics:true,drawFarmGate:true};
  const z=8.2;
  const firstRoute=f=>f.records.find(row=>row.kind==='animal-crop-route'&&row.committed)?.resources;
- async function runRaid(f,finish,onWorker){
+ async function runRaid(f,finish,onPresent){
   const workers=[],events=[];
+  let birth;
   for(let i=0;i<700;i++){
-   const result=await withPreparedFrame(f,f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false}));
+   const result=await withPreparedFrame(f,f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false}),onPresent);
    assert.equal(result.rejection,undefined);
    for(const key of result.residency?.missing??[])await withPreparedFrame(f,f.command({kind:'addChunk',key}));
    const worker=JSON.parse(result.snapshot).workers[0];
    workers.push(worker);
-   onWorker?.(worker,result.elapsed);
+   const spawn=result.events.find(event=>event.type==='RaidSpawned');
+   if(spawn)birth={at:spawn.simulationTime,worker,publication:result.centerMotionPublication};
    events.push(...result.events);
    const route=firstRoute(f);
    if(route&&(!finish||events.some(event=>event.type==='RaidEnded')&&workers.at(-1).nativeRouteAdmission==='native-idle')){
     assert.deepEqual(f.faults,[]);
-    return {route,workers,events};
+    return {route,workers,events,birth};
    }
   }
   assert.fail(`raid did not reach its expected native boundary (${workers.at(-1)?.nativeRouteAdmission})`);
@@ -496,24 +501,32 @@ for(const [material,x] of [['piedra',-14.15],['adobe',-14]])test(
   const ownership=savedNativeAuthorityOptions(serialize(checkpoint.state)).nativeBootstrap.wallOwners;
   assert.deepEqual(ownership.find(row=>row.entityId===owner.entityId)?.ids,binding.nativeIds);
   const farm=restored.records.find(row=>row.kind==='farm-arrival').resources;
-  let endpoint;
-  const replay=await runRaid(restored,true,(worker,elapsed)=>{
-   if(!stop||endpoint||elapsed<farm.endTime+.1)return;
-   assert.equal(worker.nativeRouteAdmission,'pending-farm-flight-stop');
-   assert.deepEqual({x:worker.x,z:worker.z},farm.destination);
+  let readyTurns=0;
+  const replay=await runRaid(restored,true,()=>{
+   if(!stop||readyTurns>=65)return;
+   assert.equal(stop.committed,false);
    assert(!restored.records.some(row=>row.kind==='home-route'||row.kind==='animal-crop-route'));
-   endpoint=worker;
-   releaseStop();
+   if(++readyTurns===65)releaseStop();
   });
-  assert(endpoint);
-  assert.equal(stop.committed,false);
-  assert.equal(stop.aborted,true);
+  assert.equal(readyTurns,65);
+  assert.equal(stop.committed,true);
+  assert.equal(stop.aborted,false);
+  assert.equal(restored.records.filter(row=>row.kind==='farm-arrival-stop').length,1);
   const home=restored.records.find(row=>row.kind==='home-route').resources;
+  const {at,worker,publication}=replay.birth;
+  assert.equal(publication?.phase,'spawn');
+  assert.equal(worker.nativeRouteAdmission,'pending-farm-flight-stop');
+  assert(worker.z<z&&worker.z>farm.destination.z);
   assert.equal(home.bodyId,farm.bodyId);
+  assert.equal(stop.resources.worldBoundary.effectiveTime,at);
+  assert.equal(home.worldBoundary.effectiveTime,at);
   assert.equal(home.sourceRequest.raidSpawnSequence,Number(replay.events.find(event=>event.type==='RaidSpawned').id.split('-').at(-1)));
   assert.deepEqual(home.sourceRequest.pose,{...farm.nativeFarmArrival.sourceRequest.pose,
-   x:endpoint.x,z:endpoint.z,yaw:endpoint.heading,runPhase:endpoint.runPhase,walkPhase:endpoint.walkPhase,
-   carryPhase:endpoint.carryPhase,runRemaining:endpoint.runRemaining});
+   x:worker.x,z:worker.z,yaw:worker.heading,runPhase:worker.runPhase,walkPhase:worker.walkPhase,
+   carryPhase:worker.carryPhase,runRemaining:worker.runRemaining});
+  const raidFacts=result=>result.events.filter(event=>['StructureHit','AnimalLogicalHit','RaidEnded'].includes(event.type))
+   .map(({type,simulationTime,targetId})=>[type,simulationTime,targetId]);
+  assert.deepEqual(raidFacts(replay),raidFacts(original));
   assert.notEqual(farm.worldBoundary.authorityEpoch,binding.reference.worldBoundary.authorityEpoch);
   assert.deepEqual(Array.from(replay.route.rows.slice(1,3)),Array.from(original.route.rows.slice(1,3)));
   if(material==='piedra'){

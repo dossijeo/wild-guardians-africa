@@ -1584,6 +1584,16 @@ retenido coinciden los cuatro impactos y RaidEnded a t55,69. Faltan
 los cortes de pérdida de Draw y el contraste físico del candidato.
 [Contraste de Stop24](performance/native-fixed-adobe-stop24-determinism-cut-20261206.json).
 
+La ruta de producto de los vanos fijos usa esa frontera también al
+recuperar Stop24, Home18 o Approach26. Si la aproximación aún encuentra
+ocupado el corredor, Home18 continúa hasta que WASM lo admite. Los
+controles de Adobe y Piedra retienen READY y conservan la pose y la hora
+de Home18. En NVIDIA el primer cuadro del sustituto volvió a dibujar
+Farm23 a t13,40 y Home18 se adquirió a edad cero en ese corte. El control
+de producto llegó al primer Approach26 y drenó al volver al menú. En la
+pasada extendida Approach26 se presentó a edad cero y una preparación
+posterior agotó su plazo a t96,05. [Recibo y corte posterior](performance/native-fixed-passage-stop24-recovery-20261207.json).
+
 El corredor mixto de Desierto 983 cruza el vano fijo de Adobe en z=11,55 y
 el portón móvil en z=8,2. El guardado público fijó Farm23 entre ambos a
 t10,50, z11,40 y con la hoja al 21,58 %. En NVIDIA, la recarga presentó
