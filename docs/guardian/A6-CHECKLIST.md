@@ -3548,6 +3548,15 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     dispositivo. Queda la aceptación del conjunto de e-R3, e-R4 y f-R4.
     [Reproducción](../../tools/guardian/replay_desert_gate_ruin_flight.mjs).
     [Recibo](performance/native-desert-dune-exterior-20261206.json).
+    Con el portón 6 en movimiento, el control determinista de la misma
+    segunda noche abre los guardados inmediatamente anterior y posterior
+    a la ruina del portón 5. Los hechos posteriores a cada guardado
+    coinciden con la partida continua, incluidos los identificadores,
+    tiempos y datos de ruina, golpes al centro y fin de incursión. Desde
+    el guardado posterior no se vuelve a emitir la ruina. El par usa
+    Game, WASM y Draw determinista. Queda el contraste equivalente con
+    reloj ordinario en NVIDIA.
+    [Regresión](../../tests/native-desert-second-night-gate-ruin.test.js).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.

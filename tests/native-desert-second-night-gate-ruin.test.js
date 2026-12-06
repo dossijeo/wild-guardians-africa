@@ -805,8 +805,16 @@ test('Moving peer and both routes save and recover on both sides of the gate rui
  assert.equal(cold.shared.clockElapsed,after.elapsed);
  assert.deepEqual(cold.shared.bindings.flatMap(row=>row.nativeGate?[row.nativeGate.gateId]:[]),[6]);
  assert.equal(cold.events.filter(event=>event.type==='StructureRuined').length,0);
- assert.deepEqual(cold.events.filter(event=>event.type==='StructureHit').map(event=>event.structureHit.hp),[575,550]);
- assert.equal(cold.events.filter(event=>event.type==='RaidEnded').length,1);
+ const factsAfter=(events,elapsed)=>events.filter(event=>
+  event.simulationTime>elapsed&&['StructureHit','StructureRuined','AnimalLogicalHit','RaidEnded'].includes(event.type));
+ const coldFacts=factsAfter(cold.events,after.elapsed);
+ assert.deepEqual(coldFacts.filter(event=>event.type==='StructureHit').map(event=>event.structureHit.hp),[575,550]);
+ assert.equal(coldFacts.filter(event=>event.type==='RaidEnded').length,1);
+ assert.deepEqual(coldFacts,factsAfter(result.events,after.elapsed));
+ const restoredBeforeRuin=await playSecondNight(result.beforeRuin,{movingPeer:true});
+ assert.equal(restoredBeforeRuin.shared.clockElapsed,before.elapsed);
+ assertMovingRuinFrame(restoredBeforeRuin);
+ assert.deepEqual(factsAfter(restoredBeforeRuin.events,before.elapsed),factsAfter(result.events,before.elapsed));
 });
 
 test('A gate bought during the second day opens under its Home lease as the damaged gate collapses',{timeout:90000},async()=>{
