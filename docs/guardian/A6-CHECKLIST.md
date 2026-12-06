@@ -3501,6 +3501,16 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     golpes al centro, la ausencia del animal y ambos drenajes.
     El control acredita el orden y la continuidad de los cuerpos
     con el solape forzado por el arnés.
+    Una pérdida posterior, inyectada mientras la ruina espera el
+    READY de Approach26 hacia el centro, reproduce un límite distinto.
+    La autoridad ya publicó t937,00 con Home18 en marcha, la hoja 14
+    abierta y la hoja 5 a 0 HP a 0,05 s de caer. El último cuadro
+    muestreado conserva el Strike27 de la hoja. Draw se retira antes de
+    adquirir la marcha al centro y la autoridad rechaza el relevo con
+    `Native production is held by a world mutation`. Aún no se ha
+    reservado la retirada del portón. Queda acreditar el golpe
+    terminado, la petición pendiente y el subpaso que conserva Hosted.
+    Este corte se reprodujo en Draw determinista.
     [Reproducción](../../tools/guardian/replay_desert_gate_ruin_flight.mjs).
     [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una

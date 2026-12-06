@@ -518,6 +518,29 @@
         "firstFailure": "Error: Native task game cohort contains an unsupported mover"
       },
       "checks": "Canonical standalone WASM, real authority and production ports, deterministic Draw, with ordinary hire and paid gate placement. The fold retains both bodies and the gate clock. All 63 selected tests and the packed WebGPU Worker build pass.",
+      "lossWhileRuinWaitsForCenterApproach": {
+        "revision": "6e8c979daaf36bd22fbeec5723a8a2b2bece2e96",
+        "fixture": "tests/fixtures/desierto259-late-peer-dawn.json.gz",
+        "fixtureSha256": "a7916f8094f5c8ea7e734ab723d53da4263818d3febb546cd3a4c82df23bae45",
+        "scope": "Production authority, standalone WASM and Draw ports with a deterministic device. Buy the peer gate in the second day and retain the center Approach26 READY until the first gate-ruin substep enters production quiescence. Destroy the retiring device and close its resource endpoint before allowing the route to acquire. No earlier device loss.",
+        "preparedControl": {
+          "path": ".cache/desert-engaged-gate/moving-peer/pending-approach-loss.patch",
+          "sha256": "e2d61b16cd9d3e71b57550275a3cdcbb681e80d1c98fc56e21a244cf08d37f60",
+          "commandAfterApplying": ["node", "--test", "--test-name-pattern", "recovers Draw while gate ruin waits", "tests/native-desert-second-night-gate-ruin.test.js"],
+          "receiptSha256": "b3bc394a1ef09fcdeac9492b2dc81b1445af468c0f8996e4a9b99992128908d1"
+        },
+        "lastPublishedAt": 936.9999999996078,
+        "production": {"phase": "quiescing", "active": "animal-crop-route", "actorId": "animal-15", "targetId": "structure-2", "quota": 2},
+        "civil": {"actorId": "worker-12", "bodyId": 1, "program": 18, "bindingTicket": 11},
+        "lethalHit": {"eventId": "event-33", "targetId": "structure-5", "hp": 0, "at": 935.649999999609},
+        "collapsingGate": {"targetId": "structure-5", "remainingSeconds": 0.04999999999999891},
+        "peerGate": {"targetId": "structure-14", "opening": 1, "hp": 60, "bindingTicket": 11},
+        "lastSampledDraw": {"frame": 8, "at": 935.599999999609, "worldTicket": 16, "animalBodyId": 2, "animalProgram": 27, "animalBindingTicket": 15},
+        "result": "Native production is held by a world mutation",
+        "adjacentControls": {"passed": 2, "scope": "Publish an acquired center approach before ruin, and replace Draw after the ruin proposal is already retained."},
+        "ownership": "The advance owns the wall-ruin slot and is still awaiting producer quiescence. The barrier draft and its uncommitted recovery source are constructed only after that wait. The loss request therefore hits the generic active-mutation guard. The old Draw frame still names the previous gate Strike27. Recovery cannot infer the pending center route from this frame.",
+        "acceptanceStillNeeded": "Prove the old Draw retirement, the live Home and peer gate, the finished hit and the exact still-pending center request at the authority cut. After the replacement presents the surviving owners, reprepare the same successor, publish its acquired route, and replay precisely the unspent advance. Verify one ruin, no duplicated hit or quota charge, completion of the raid and drain."
+      },
       "physicalFromDawnBeforeGatePresentation": {
         "adapter": "NVIDIA Turing",
         "entry": "Ordinary Continue from the same uncompressed save with the ordinary runtime scheduler and night fast-forward enabled",
