@@ -3457,9 +3457,19 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     Draw a 939,93 s, presentó la marcha sucesora en el cuadro 28 y
     el derrumbe en el 30, a 944,68 s. En esa repetición Home19 ya
     había confirmado el refugio al llegar al derrumbe. La incursión
-    terminó a 986,28 s y ambos consumidores drenaron. El solape
-    exacto entre el derrumbe y Home18 en marcha queda acreditado
-    por el control determinista.
+    terminó a 986,28 s y ambos consumidores drenaron. Una segunda
+    pasada NVIDIA desde el mismo amanecer comprobó el solape exacto.
+    El arnés redujo el ritmo de pared hasta la admisión del primer
+    golpe y retuvo el READY de la aproximación al centro hasta la
+    espera del derrumbe. El primer dibujo del sustituto conservó
+    los cuerpos 1 y 2 y el portón 14. A 939,222 s, la aproximación
+    pasó de pendiente a adquirida dentro del mismo subpaso. El
+    cuadro 23 presentó la nueva marcha y el 26 presentó una única
+    ruina a 939,232 s, con Home18 todavía en ejecución hasta
+    941,252 s y el portón 14 aún dibujado. Se confirmaron los dos
+    golpes al centro, la ausencia del animal y ambos drenajes.
+    El control acredita el orden y la continuidad de los cuerpos
+    con el solape forzado por el arnés.
     [Reproducción](../../tools/guardian/replay_desert_gate_ruin_flight.mjs).
     [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
