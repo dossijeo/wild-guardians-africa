@@ -419,7 +419,42 @@
         "approachExecutionRow": true,
         "peerGatePoseRow": true
       },
-      "open": "The trial WASM stays private. The product authority and Draw still need to admit the paired Home, Approach and retained gate motor together. The case needs an ordinary checkpoint and a physical first submit."
+      "candidateAdmission": {
+        "deterministic": "The timed FIFO uses production Game, authority ports and Draw Host with a deterministic GPU queue. Exactly one gate ruin, two following center hits, RaidEnded.",
+        "missingPeerMotor": "Rejected before commit by Draw. No StructureRuined fact.",
+        "hardware": "NVIDIA Turing, real Surface and Draw in Edge. The candidate runs through the Continue menu with the controlled checkpoint codec override.",
+        "candidatePthreadSha256": "dd0441b969e0d50416726380e409357dc089a2f6e36ee9b6a3fc65ba1ffd51cc",
+        "sameFixtureSha256": "63581fb76b40de821b0496415707f8e2e98ce6e8ec02e0d7d0670bd78f33487d",
+        "firstJointFrame": 64,
+        "firstRuinFrame": 89,
+        "ticket": 5,
+        "clockElapsed": 929.4499999996146,
+        "bindings": [
+          {
+            "body": 1,
+            "elapsed": 929.4499998804065,
+            "relativeTime": 1.2499998807907104
+          },
+          {
+            "gate": 6,
+            "elapsed": 929.4499998804065
+          },
+          {
+            "body": 2,
+            "elapsed": 929.4499998804065,
+            "relativeTime": 1.2499998807907104
+          }
+        ],
+        "confirmedCenterHits": [
+          956.2699999995903,
+          960.6499999995863
+        ],
+        "firstAbsenceFrame": 348,
+        "drained": true,
+        "runtimeErrors": [],
+        "console404s": 2
+      },
+      "open": "The candidate stays private. The physical run uses a controlled checkpoint. Qualification still requires an ordinary checkpoint and Draw replacement with the paired gate ruin prepared and committed."
     },
     "nativeSecondNightProduct": {
       "fixture": "tests/fixtures/desierto259-natural-second-dawn.json.gz",

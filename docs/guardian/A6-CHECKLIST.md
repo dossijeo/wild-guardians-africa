@@ -3351,8 +3351,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     candidato privado consumió un solo subpaso a 929,45 s con los dos
     cuerpos activos. La hoja sana avanzó de 70,70 % a 72,37 %. Sus
     datos de pose y los de ambas rutas se conservaron al retirar las
-    tres barreras de la hoja derruida. Faltan la admisión conjunta
-    desde la autoridad y el primer dibujo de producto.
+    tres barreras de la hoja derruida. En el candidato privado,
+    Draw rechazó el paquete sin el motor de la hoja sana. Con los
+    tres recursos, NVIDIA sometió el cuadro 89 a 929,45 s con ambos
+    actores y solo el motor de la hoja 6. La partida completó
+    los dos golpes al centro y Draw drenó al volver al menú.
+    Quedan el guardado ordinario y la sustitución de Draw a ambos
+    lados del derrumbe con Home18 activo.
     [Reproducción](../../tools/guardian/replay_desert_gate_ruin_flight.mjs).
     [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
