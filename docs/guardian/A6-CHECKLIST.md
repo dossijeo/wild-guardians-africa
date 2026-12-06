@@ -3516,8 +3516,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     de la misma incursión. Si se retira el canal de recursos antes de
     iniciar el subpaso de ruina, la preparación se cancela. La autoridad
     conserva el reloj, ambos actores, la cuota y los portones.
-    Sigue pendiente instalar un Draw sustituto cuando el avance ya
-    espera la marcha dentro del subpaso de ruina.
+    Con el avance ya esperando esa marcha, la retirada del canal
+    cierra la preparación pendiente y entrega el recibo de interrupción
+    de la ruina con los 10 ms que aún faltan. La autoridad permanece
+    suspendida, con el golpe confirmado una sola vez y sin consumir
+    la ruina. El control determinista rechaza reanudar sin la prueba
+    del sustituto. Sigue pendiente instalar y validar ese Draw.
     [Reproducción](../../tools/guardian/replay_desert_gate_ruin_flight.mjs).
     [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una

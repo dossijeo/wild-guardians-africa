@@ -1971,11 +1971,21 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(!owner.lossClaim)await waitForAdvanceLossClaim(owner,error);
       const {at,worldBoundary}=owner.uncommitted;
       await owner.lossClaim.retirement;
-      if(closed||game.elapsed!==at||!sameNativeWorldBoundary(worldBoundary,planner.nativeWorldResourceBoundary()))
+      if(closed||game.elapsed!==at||!sameNativeWorldBoundary(worldBoundary,planner.nativeWorldResourceBoundary())||
+         owner.uncommitted.pendingApproach&&!pendingRuinApproachCurrent(owner))
         throw Error('Pending ruin changed its recovery boundary');
       return {pendingRuinRecovery:{version:1,holdId:owner.lossClaim.holdId,worldBoundary,
         ...(worldBoundary===null&&(owner.uncommitted.shelteredWall||owner.uncommitted.coldRefugeShield)?{coldRefuge:true}:{})}};
     })();
+  }
+  function pendingRuinApproachCurrent(owner){
+    const pending=owner?.uncommitted?.pendingApproach;
+    if(!pending||closed||owner.consumer!==nativeIntentControl||owner.resources!==nativeResourcePreparation||
+       owner.uncommitted.at!==game.elapsed||!sameNativeWorldBoundary(owner.uncommitted.worldBoundary,planner.nativeWorldResourceBoundary()))return false;
+    const live=planner.nativePendingGateCenterSuccessor();
+    return !!live&&samePendingAnimalCrop(pending.pending,live.pending)&&
+      pending.finishedStrike.proof===live.finishedStrike.proof&&pending.finishedStrike.at===live.finishedStrike.at&&
+      sameNativeHomeRouteAttestation(pending.home.binding,live.home.binding);
   }
   function shelteredDawnEvidence({day,completedNights,eventStart},end){
     const type=game.result==='defeat'?'GameOver':game.result==='victory'?'CampaignWon':'Dawn';
@@ -2029,12 +2039,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         approach.binding.reference.endTime>end?pair:null;
     };
     const awaitingPairedGateApproach=()=>{
-      if(!gate||!worker||!settledGateCheckpointPose(gate))return false;
+      if(!gate||!worker||!settledGateCheckpointPose(gate))return null;
       const active=nativeProduction.status().active;
-      if(active?.kind!=='animal-crop-route'||active.actorId!==animal.id)return false;
+      if(active?.kind!=='animal-crop-route'||active.actorId!==animal.id)return null;
       const source=planner.nativePendingGateCenterSuccessor();
       return source?.finishedStrike.proof.reference.targetId===Number(gate.id.slice('structure-'.length))&&
-        gateHomeCurrent(source.home);
+        gateHomeCurrent(source.home)?source:null;
     };
     const gateCurrent=()=>{
       if(!gate||game.biome!=='desierto'||game.raid?.daytime!==false||game.raid.animals.length!==1||
@@ -2097,6 +2107,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       throw Error('Native wall ruin cannot share another advance owner');
     const consumer=nativeIntentControl,resources=nativeResourcePreparation;
     const owner={controller:new AbortController(),consumer,resources,receipt:null};
+    const pendingApproach=awaitingPairedGateApproach();
+    if(pendingApproach)owner.uncommitted={at,worldBoundary:planner.nativeWorldResourceBoundary(),pendingApproach};
     centerRuinAdvance=owner;
     const signal=owner.controller.signal;
     const currentCut=()=>!closed&&!signal.aborted&&!owner.lossRequested&&at===game.elapsed&&consumer===nativeIntentControl&&
@@ -2109,7 +2121,14 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         const cancelTask=pending?task.id:finishedAction?.completed?worker.taskId:null;
         const home=worker?.nativeRouteAdmission==='native-home'&&recoveryExecution({kind:18,actorId:worker.id});
         const cancelHomeArrival=home?.arrived&&!home.binding.gateIds.length?worker.id:null;
-        owner.receipt=await nativeProduction.quiesce({cancelTask:cancelTask?{actorId:worker.id,taskId:cancelTask}:null,cancelHomeArrival});
+        owner.quiescence=nativeProduction.quiesce({cancelTask:cancelTask?{actorId:worker.id,taskId:cancelTask}:null,cancelHomeArrival});
+        owner.receipt=await owner.quiescence;
+        if(owner.uncommitted?.pendingApproach){
+          const recovery=recoverUncommittedRuin(owner,pendingRuinApproachCurrent(owner),
+            Error('Native wall ruin lost its pending center approach'));
+          if(recovery)return recovery;
+          owner.uncommitted=null;
+        }
         // A Task already acquiring may finish presentation before the hold.
         // Project its real assignment before reserving the same wall substep.
         if(currentCut()&&worker?.nativeRouteAdmission==='pending-resources'&&acquiredTask()){
@@ -4211,7 +4230,17 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
           return closing.receipt;
         });
       }
-      if(forLostDraw&&!closed&&centerRuinAdvance?.uncommitted&&centerRuinAdvance.receipt&&!centerRuinAdvance.failure){
+      if(forLostDraw&&centerRuinAdvance?.quiescence&&pendingRuinApproachCurrent(centerRuinAdvance)){
+        const owner=centerRuinAdvance;
+        owner.lossRequested=true;
+        return owner.quiescence.then(receipt=>{
+          if(!pendingRuinApproachCurrent(owner)||!nativeProduction.isQuiesced(receipt))
+            throw Error('Retirement changed the pending center approach');
+          return receipt;
+        });
+      }
+      if(forLostDraw&&!closed&&centerRuinAdvance?.uncommitted&&!centerRuinAdvance.uncommitted.pendingApproach&&
+         centerRuinAdvance.receipt&&!centerRuinAdvance.failure){
         const owner=centerRuinAdvance;
         owner.lossRequested=true;
         if(!owner.fenceSettled)owner.controller.abort();

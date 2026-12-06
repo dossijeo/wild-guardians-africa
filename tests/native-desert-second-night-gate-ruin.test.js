@@ -31,6 +31,7 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
  let heldHomeReady,firstFlight,openingCut,gateApproach,gateStrikePending=false;
  const loseOnGateApproach=replaceDraw==='damaged-gate-approach'||replaceDraw==='damaged-gate-endpoint';
  const loseAtGateEndpoint=replaceDraw==='damaged-gate-endpoint';
+ const loseWhileRuinWaits=replaceDraw==='pending-center-approach';
  const events=[],errors=[],gateAdoptions=new Set();
  const receiver=createConfirmedTerrainReceiver({port:port2,session,confirmedElapsed:start.elapsed,
   retainRevisions:true,autoBootstrap:true,residency:{replace(){},remove(){}},
@@ -68,8 +69,12 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
    await world.present();
    if(pendingRuin&&!draw&&!hold)hold=await retireDraw(world);
    if(releaseApproach&&input.kind==='advance'&&state.structures.find(wall=>wall.id==='structure-5').collapseRemaining<=.05+1e-9&&
-      (!loseOnGateApproach||world.authority.nativeIntentProductionStatus().phase==='quiescing')){
-    releaseApproach();releaseApproach=null;
+      (!(loseOnGateApproach||loseWhileRuinWaits)||world.authority.nativeIntentProductionStatus().phase==='quiescing')){
+    if(loseWhileRuinWaits){
+     assert.equal(world.authority.nativeIntentProductionStatus().active?.kind,'animal-crop-route');
+     hold=await retireDraw(world);
+    }else releaseApproach();
+    releaseApproach=null;
    }
    if(releaseHome&&state.elapsed>929.39&&++gateFrames===3){
     assert(!done,'The ruin substep must still be waiting for Home19');
@@ -109,6 +114,16 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
    assert.equal(cut?.holdId,drawLoss.lossHoldId);
    assert(!result.events.some(event=>event.type==='StructureRuined'));
    assert.equal(state.structures.find(s=>s.id==='structure-5').status,'collapsing');
+   if(loseWhileRuinWaits){
+    assert.equal(state.workers[0].nativeRouteAdmission,'native-home');
+    assert.equal(state.raid.animals[0].hitsRemaining,2);
+    assert.equal(state.raid.animals[0].targetId,'structure-2');
+    assert.equal(events.filter(event=>event.type==='AnimalLogicalHit'&&event.targetId==='structure-5').length,1);
+    assert.equal(world.authority.nativeIntentProductionStatus().phase,'suspended');
+    assert.equal(world.authority.nativeIntentProductionStatus().last.status,'cancelled');
+    assert.throws(()=>world.authority.resumeNativeIntentProduction(hold),/Interrupted advance still owns/);
+    return result;
+   }
    assert.equal(pendingRuin.committed,false);
    await assert.rejects(pendingRuin.packet.presented);
    draw=movingPeer?await recoverGateApproachWithHome(world,state,hold):await recoverGateRuinDraw(world,state,hold,{pending:true});
@@ -242,6 +257,7 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
    }
    const fineStep=holdHomeReady?state.elapsed>=899:state.time>=309;
    const result=await command({kind:'advance',seconds:fineStep?.05:1,steps:1,nightFastForward:false});
+   if(loseWhileRuinWaits&&result.pendingRuinRecoveryCut)return {state,cut:result.pendingRuinRecoveryCut};
    if(retirePendingCenter&&releaseApproach){
     const [animal]=state.raid.animals,[civil]=state.workers;
     const pending=world.records.findLast(row=>row.kind==='animal-crop-route');
@@ -581,6 +597,19 @@ test('Desert second night retains the pending center approach when its preparati
   return resources.startTime+(delays.shift()??0);
  }});
  assert.equal(retiredPendingCenter,true);
+});
+
+test('Desert second night retains the interrupted ruin advance while the center approach is still unacquired',{timeout:90000},async()=>{
+ const disk=gunzipSync(readFileSync(new URL('./fixtures/desierto259-late-peer-dawn.json.gz',import.meta.url))).toString();
+ const delays=[4.55,2.3,.7];
+ const {cut,state}=await playSecondNight(disk,{latePeer:true,replaceDraw:'pending-center-approach',readyAtRuin:true,holdHomeReady(resources){
+  if(!resources.nativeHome.sourceRequest.homeFlightSourceSequence)return 906.2;
+  return resources.startTime+(delays.shift()??0);
+ }});
+ assert.equal(cut.holdId,drawLoss.lossHoldId);
+ assert(cut.worldBoundary.effectiveTime<state.elapsed);
+ assert(Math.abs(cut.remainingSeconds-.01)<1e-12);
+ assert.equal(state.structures.find(s=>s.id==='structure-14').hp,60);
 });
 
 test('Desert second night recovers a gate ruin interrupted before its commit',{timeout:90000},async()=>{

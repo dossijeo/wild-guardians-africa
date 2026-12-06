@@ -544,7 +544,15 @@
           "control": "Retire the actual resource endpoint with the center route held before READY and before the advance enters the ruin substep.",
           "preimageWithoutProtection": "Native resource preparer closed",
           "result": "Pending approach preparation cancelled. Game time, both actors, raid quota and structures unchanged. The acquired source is checked against the actual WASM pending attack, ticket and pose.",
-          "limits": "Deterministic Draw. No replacement is installed in this control. The separate active-advance rejection remains open."
+          "limits": "Deterministic Draw. No replacement is installed in this control."
+        },
+        "interruptedAdvanceOwnership": {
+          "control": "The deterministic Desierto 259 second-night fixture loses the device while the gate-ruin advance is quiescing with Approach26 held before READY.",
+          "preimage": "Native production is held by a world mutation",
+          "result": "The retired resource endpoint settles the pending approach without committing it. The active advance publishes pendingRuinRecoveryCut with the current native world ticket and exactly 0.01 seconds left. The damaged gate is still collapsing, the independent gate retains 60 HP and the hyena keeps both remaining strikes.",
+          "prematureResume": "Interrupted advance still owns native production",
+          "adjacentControlsPassed": 2,
+          "limits": "Qualifies the authority's retirement and interrupted advance receipt. Replacement admission and the replay of the retained substep are pending."
         }
       },
       "physicalFromDawnBeforeGatePresentation": {
