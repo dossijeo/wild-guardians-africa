@@ -106,7 +106,20 @@
       "raidSpawned": 324.7823808535468,
       "lastConfirmedElapsed": 324.78590468283744,
       "error": "Native terrain addition control-failed: Prepared world frame unavailable",
-      "approachSubmitted": false
+      "approachSubmitted": false,
+      "repeatBeforeCapture": {
+        "owner": "prepareNativeTerrainProposal / completePreparation",
+        "error": "A fence cannot cover uncommitted changes to a published frame",
+        "retainedPreparation": true,
+        "pendingPacket": false
+      },
+      "diagnosticWithoutPreCaptureRemoteFence": {
+        "preparedTicket": 4,
+        "effectiveTime": 324.78590468283744,
+        "hostAdmissionCode": "native-home-admission-obsolete",
+        "hostError": "Native Home is obsolete or lacks direct stationary/assignment proof",
+        "productGuardChanged": false
+      }
     },
     "build": {
       "standaloneSha256": "2cca2580d319e0f6c481d7e17a41bb86cb2ff939a6cb511c1dbf29fa6764f526",
