@@ -653,7 +653,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    const carryCrop=!!carryStop&&!!crop&&nativeMovingHomeCropRaid(game,animal,worker)&&
     ['id','species','x','z','radius'].every(key=>animal[key]===crop.animal[key])&&canAttackCrop(game,crop.selection.target);
    if(crop&&!carryCrop||game.biome!=='sabana'&&!desertCenter&&!carryCrop&&!(movingHome&&centerCohort)&&!movingCrop)return;
-   let movingHomeTarget,stoppedHomeAssignment;
+   let movingHomeTarget,stoppedHomeAssignment,newFlightTerrain;
    if(movingHome){
     const moving=planner.nativeHomeRouteExecution(worker.id),center=game.structures[0];
     const hasGateMotors=nativeGateOwners.length>0;
@@ -667,7 +667,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        centerSurvivesStrikes(center,animal,animal.hitsRemaining)))return;
     const handle=moving.nativeRoute.routeHandle;
     if(session.core.wasm.nav_flight_center_origin_clear(handle.session,moving.actorId,moving.nativeRoute.assignmentSequence,animal.x,animal.z,animal.radius)!==1)return;
+    const priorDemand=gatedNight&&!estuaryNight?new Set(nav.raidConnectivityDemand):null;
     movingHomeTarget=targetFor(game,animal,nav);
+    if(priorDemand&&nav.raidConnectivityDemand)newFlightTerrain=[...nav.raidConnectivityDemand].filter(key=>!priorDemand.has(key));
     const gateAttack=game.biome==='desierto'&&centerCohort&&
       nativeGateOwners.includes(movingHomeTarget?.target)&&isActiveGateMechanism(movingHomeTarget.target)&&
       centerSurvivesStrikes(movingHomeTarget.target,animal,animal.hitsRemaining);
@@ -739,6 +741,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      ()=>crop?.selection??movingHomeTarget??targetFor(game,animal,nav,!centerCohort),nav,
      {carryAtGates:!!carryStop&&nativeGateOwners.length>0,carryCrop});
     if(selected){
+     // An alternative crop can request an unloaded frontier during selection.
+     // Once WASM accepts the chosen corridor, that probe must not enqueue a
+     // terrain transaction while Draw still holds the revoked civil Home.
+     if(newFlightTerrain&&selected.target===movingHomeTarget?.target)
+      for(const key of newFlightTerrain)nav.raidConnectivityDemand.delete(key);
      assignRaidTarget(game,animal,selected,nav);
      if(nativeEncounter&&nativeWorkerLifecycle&&desertCenter&&!movingHome&&!nativeGateOwners.length&&
         stopRequest&&!stopRequest.task&&!stopRequest.stroll&&worker.nativeRouteAdmission==='pending-farm-flight-stop'&&

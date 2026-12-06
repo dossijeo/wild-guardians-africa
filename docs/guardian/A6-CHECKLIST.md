@@ -3197,6 +3197,14 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     La calificación se detiene antes del primer Approach26 por un fallo al
     preparar la incorporación de terreno a 324,79 s.
     [Recibo de recarga](performance/native-desert-dune-exterior-20261206.json).
+
+    La región (5,−1) la solicitaba una búsqueda de cultivo abandonada.
+    La autoridad descarta esa demanda nueva cuando WASM acepta el corredor
+    alternativo del facóquero. Conserva solicitudes anteriores y las de una
+    selección sin corredor certificado. En CPU, el mismo guardado completa
+    los dos golpes y la salida sin cargar esa región. En NVIDIA desapareció
+    el error de incorporación de terreno. El primer Approach26 sigue
+    pendiente por el rechazo de Home en un cuadro ordinario de Draw.
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.

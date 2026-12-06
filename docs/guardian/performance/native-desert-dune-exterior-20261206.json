@@ -127,6 +127,30 @@
       "importsAndExportsUnchanged": true
     }
   },
+  "discardedCropFrontier": {
+    "key": "5,-1",
+    "requestedBy": "cropRegionDecision",
+    "selectedTarget": "structure-2",
+    "requestedAt": 324.7823808535468,
+    "deterministicHost": {
+      "baselineRequestsRegionAtSpawn": true,
+      "withRegionWithheld": "Home, Approach26, both center hits and RaidEnded completed",
+      "productKeepsPreviouslyRequestedRegions": true,
+      "focusedSuitePassed": 55
+    },
+    "nvidia": {
+      "pendingChunksAfterDiscard": 0,
+      "lastObservedElapsed": 335.0859046828281,
+      "approachSubmitted": false,
+      "firstSuccessorHomeAuthorityResult": {
+        "status": "blocked",
+        "elapsed": 324.78590468283744,
+        "minimumPublication": 58
+      },
+      "nextFailureCode": "remote-frame-native-route-obsolete",
+      "nextFailure": "Native Home is obsolete or lacks direct stationary/assignment proof"
+    }
+  },
   "limits": [
     "The working center took the two hits; neither gate collapsed.",
     "The shared flight and retreat have not completed on hardware for this layout."

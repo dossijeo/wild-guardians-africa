@@ -188,7 +188,11 @@ test('a Desert raid takes over a restored Home after its last gate crossing', {t
   const damage=[];
   for(let turn=0;turn<1200&&!ended;turn++){
    const next=await advanceDrawing(world,step,publish);
-   spawn??=next.events.find(event=>event.type==='RaidSpawned');
+   const born=next.events.find(event=>event.type==='RaidSpawned');
+   if(born){
+    assert(!next.residency.missing.includes('5,-1'),'a discarded crop search cannot precede the selected center approach');
+    spawn=born;
+   }
    ended=next.events.find(event=>event.type==='RaidEnded');
    damage.push(...next.events.filter(event=>event.type==='StructureHit'));
    const frame=world.host.inspect().nativeRouteFrame;
