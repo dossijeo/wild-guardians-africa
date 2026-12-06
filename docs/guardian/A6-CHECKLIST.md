@@ -3374,6 +3374,15 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     Worker de producto. Repetir los 50 ms originales causaba un
     subpaso de 20 ms y registraba el derrumbe a 929,46 s. Pasan los
     cuatro controles dirigidos.
+    Desde Continuar en NVIDIA, la pausa de menú se aplicó antes de
+    retirar la pausa de carga. Durante 650 ms y diez repeticiones de
+    dibujo, los cuadros 80 y 83 conservaron los dos cuerpos y la
+    apertura de la hoja a 929,40 s. El botón «Volver a la finca»
+    reanudó el reloj. El cuadro 87 presentó la ruina a ×1 en el
+    subpaso previsto. La hiena dio dos golpes al centro y Draw
+    confirmó su ausencia en el cuadro 347, ya a ×5, antes de drenar.
+    La primera apertura agotó el plazo de recursos antes del cuadro
+    conjunto. [Recibo](performance/native-desert-dune-exterior-20261206.json).
     Pasan 191 controles y la compilación WebGPU para el escenario de posición
     preparada. Desde un guardado nativo del segundo amanecer, la compra ordinaria
     de la hoja sana deja ambas puertas cerradas al nacer la hiena. La versión

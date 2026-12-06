@@ -1099,6 +1099,39 @@
           "oldHarnessTraceSha256": "767a634114000e4e7d9c972376a716bb6566f303e59a60466f83a4e0af7f4a6f"
         }
       },
+      "pauseNvidia": {
+        "build": "26db1e09e",
+        "fixture": "tests/fixtures/desierto259-moving-peer-before-ruin.json.gz",
+        "uncompressedSaveSha256": "72778d6da7e581ab35d43515f175f5ddcc7c221721bc626f2ef7bd8a660cce0c",
+        "scope": "Continue from the saved moving gate. The QA harness submits the ordinary menu pause before releasing the loading pause. The player-facing Resume button resumes the simulation.",
+        "frozenAt": 929.3999999996147,
+        "pauseObservationMs": 650,
+        "frames": [80, 83],
+        "replayFramesDuringObservation": 10,
+        "frozenBodies": [1, 2],
+        "peerGateId": 6,
+        "openingAtPause": 0.6403347773859499,
+        "collapseRemainingAtPause": 0.04999999999999891,
+        "ruinAt": 929.4499999996146,
+        "ruinFrame": 87,
+        "ruinTicket": 5,
+        "ruinRate": 1,
+        "centerHpSequence": [575, 550],
+        "raidEndedAt": 967.6899999995799,
+        "absenceFrame": 347,
+        "absenceRate": 5,
+        "drained": true,
+        "pageErrors": 0,
+        "console404s": 2,
+        "receipt": ".cache/desert-engaged-gate/moving-peer/menu-pause-before-ruin-observed.nvidia.json",
+        "receiptSha256": "8bc65983cf0f4680f6d71def1e06573579ab82103f303d5f53e7efe6b1669210",
+        "logSha256": "441a314a04fc810b7fc16966b8c4c52a60d45dfd3743bb7e75d0a1776afbf6b6",
+        "firstLoad": {
+          "stage": "Before the first joint Home18 and Approach26 frame",
+          "issue": "Native resource preparation timed out",
+          "receiptSha256": "ee570f553721b701cd3d4511a9bf38c28b5daa447ab5dbc1bb8ba82634711344"
+        }
+      },
       "open": "The starting position in this physical test is controlled. The movingPeerFromDawn case records the corresponding ordinary campaign path."
     },
     "nativeSecondNightProduct": {
