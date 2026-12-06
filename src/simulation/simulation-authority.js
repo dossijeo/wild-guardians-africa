@@ -16,7 +16,7 @@ import {nativeTaskActionActor,nativeTaskActionRemainingDuration} from '../world/
 import {nativeDeliveryProjectionMatches} from '../world/native-task-consequence.js';
 import {nativeTaskSettlementProjectionMatches} from '../world/native-task-settlement.js';
 import {sameNativeAnimalCropReference,samePendingAnimalCrop} from '../world/native-animal-crop-resource.js';
-import {copyRecoveredEncounterPose,centerRuinApproachEndpoint,centerRuinHomeEndpoint,solidWallRuinHomeEndpoint,copyNativeRecoveryGroup,matchesNativeGateRuinRoute,matchesNativeWorkerEndpointPose,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredFlightGateOpenings,matchesRecoveredGateOpenings,matchesRecoveredRuinMotorSamples,nativeAnimalApproachEndpoint,nativeFarmRecoveryAtEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeNightHomeEndpoint,nativeNightHomeExecutionAtEndpoint,nativeOrdinaryRecoveryKinds,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredRepairWorkerAction,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery,woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recovery.js';
+import {copyRecoveredEncounterPose,centerRuinApproachEndpoint,centerRuinHomeEndpoint,solidWallRuinHomeEndpoint,copyNativeRecoveryGroup,copyPendingGateApproachRecovery,matchesNativeGateRuinRoute,matchesNativeWorkerEndpointPose,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredFlightGateOpenings,matchesRecoveredGateOpenings,matchesRecoveredRuinMotorSamples,nativeAnimalApproachEndpoint,nativeFarmRecoveryAtEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeNightHomeEndpoint,nativeNightHomeExecutionAtEndpoint,nativeOrdinaryRecoveryKinds,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredRepairWorkerAction,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery,woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recovery.js';
 import {nativeHomeRequestContinuesIdleCycle,sameNativeHomeRequestReference} from '../world/native-home-request-reference.js';
 import {copyPendingGateMotion,matchesPendingGateDraw,pendingGateDrawSample} from '../world/native-gate-motion-resources.js';
 import {nativeClockResourceEnd} from '../rendering/native-clock-resource-end.js';
@@ -1983,9 +1983,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(!pending||closed||owner.consumer!==nativeIntentControl||owner.resources!==nativeResourcePreparation||
        owner.uncommitted.at!==game.elapsed||!sameNativeWorldBoundary(owner.uncommitted.worldBoundary,planner.nativeWorldResourceBoundary()))return false;
     const live=planner.nativePendingGateCenterSuccessor();
-    return !!live&&samePendingAnimalCrop(pending.pending,live.pending)&&
-      pending.finishedStrike.proof===live.finishedStrike.proof&&pending.finishedStrike.at===live.finishedStrike.at&&
-      sameNativeHomeRouteAttestation(pending.home.binding,live.home.binding);
+    if(!live||!sameNativeHomeRouteAttestation(pending.home,live.home.binding))return false;
+    const described=copyPendingGateApproachRecovery({version:1,at:game.elapsed,
+      pending:live.pending,finishedStrike:live.finishedStrike},owner.uncommitted.worldBoundary,live.home.binding);
+    return JSON.stringify(described)===JSON.stringify(pending.proof);
   }
   function shelteredDawnEvidence({day,completedNights,eventStart},end){
     const type=game.result==='defeat'?'GameOver':game.result==='victory'?'CampaignWon':'Dawn';
@@ -2108,7 +2109,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const consumer=nativeIntentControl,resources=nativeResourcePreparation;
     const owner={controller:new AbortController(),consumer,resources,receipt:null};
     const pendingApproach=awaitingPairedGateApproach();
-    if(pendingApproach)owner.uncommitted={at,worldBoundary:planner.nativeWorldResourceBoundary(),pendingApproach};
+    if(pendingApproach){
+      const worldBoundary=planner.nativeWorldResourceBoundary(),home=pendingApproach.home.binding;
+      const proof=copyPendingGateApproachRecovery({version:1,at,pending:pendingApproach.pending,
+        finishedStrike:pendingApproach.finishedStrike},worldBoundary,home);
+      owner.uncommitted={at,worldBoundary,pendingApproach:{home,proof}};
+    }
     centerRuinAdvance=owner;
     const signal=owner.controller.signal;
     const currentCut=()=>!closed&&!signal.aborted&&!owner.lossRequested&&at===game.elapsed&&consumer===nativeIntentControl&&

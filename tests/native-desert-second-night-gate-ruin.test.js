@@ -16,7 +16,7 @@ import {createTerrainPublication} from '../src/simulation/terrain-publication.js
 import {matchesRecoveredGateRuinRetry} from '../src/world/native-barrier-addition.js';
 import {sampleNativeGateOpening} from '../src/world/native-gate-presentation.js';
 import {nativeHomeRoutePresentationMatches} from '../src/world/native-home-route.js';
-import {nativeRaidFlightApproachEndpoint} from '../src/world/native-worker-route-recovery.js';
+import {copyNativeRecoveryGroup,copyPendingGateApproachRecovery,nativeRaidFlightApproachEndpoint} from '../src/world/native-worker-route-recovery.js';
 import {originalRig} from './helpers/native-animal-crop-rig.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 import {readClientAssignment,settleReplacementFrame} from './helpers/native-center-ruin-recovery.js';
@@ -122,6 +122,27 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
     assert.equal(world.authority.nativeIntentProductionStatus().phase,'suspended');
     assert.equal(world.authority.nativeIntentProductionStatus().last.status,'cancelled');
     assert.throws(()=>world.authority.resumeNativeIntentProduction(hold),/Interrupted advance still owns/);
+    const finished=world.records.findLast(row=>row.cropBinding?.reference.purpose==='gate'&&row.kind==='animal-crop-strike').cropBinding;
+    const {reference}=world.records.findLast(row=>row.kind==='animal-crop-route'&&row.resources.reference.purpose==='center').resources;
+    const hit=events.find(event=>event.type==='AnimalLogicalHit'&&event.targetId==='structure-5');
+    const {authorityEpoch,nativeSession}=reference.worldBoundary;
+    const source={version:1,at:state.elapsed,pending:{...reference,authorityEpoch,nativeSession,
+     previousStrike:{attackId:finished.attackId,ticket:cut.worldBoundary.ticket}},finishedStrike:{proof:finished,at:hit.simulationTime}};
+    const home=firstFlight.proof,worldBoundary=cut.worldBoundary;
+    const group={version:2,members:[{kind:18,proof:home}],pendingGateApproach:source};
+    const copied=copyNativeRecoveryGroup(group,worldBoundary);
+    assert.deepEqual(copied.pendingGateApproach.pending.previousStrike,source.pending.previousStrike);
+    assert.throws(()=>copyNativeRecoveryGroup({...group,members:[]},worldBoundary),/requires its sole Home/);
+    assert.throws(()=>copyNativeRecoveryGroup({...group,pendingGateRuin:{}},worldBoundary),/requires its sole Home/);
+    for(const forged of [
+     {...source,pending:{...source.pending,bodyId:home.reference.bodyId}},
+     {...source,pending:{...source.pending,targetId:finished.reference.targetId}},
+     {...source,pending:{...source.pending,centerX:source.pending.centerX+1}},
+     {...source,pending:{...source.pending,previousStrike:{...source.pending.previousStrike,ticket:worldBoundary.ticket+1}}},
+     {...source,pending:{...source.pending,previousStrike:{...source.pending.previousStrike,attackId:finished.attackId+1}}},
+     {...source,at:home.reference.endTime},
+     {...source,finishedStrike:{...source.finishedStrike,at:state.elapsed+1}}
+    ])assert.throws(()=>copyPendingGateApproachRecovery(forged,worldBoundary,home),/Pending gate approach|Invalid resting crop request/);
     return result;
    }
    assert.equal(pendingRuin.committed,false);

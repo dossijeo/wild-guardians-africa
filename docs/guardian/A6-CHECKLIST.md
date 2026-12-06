@@ -3521,7 +3521,11 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     de la ruina con los 10 ms que aún faltan. La autoridad permanece
     suspendida, con el golpe confirmado una sola vez y sin consumir
     la ruina. El control determinista rechaza reanudar sin la prueba
-    del sustituto. Sigue pendiente instalar y validar ese Draw.
+    del sustituto. La prueba compartida de recuperación exige un único
+    Home18, el golpe terminado y la petición pendiente sobre el mismo
+    cuerpo animal. El control rechaza cambiar cuerpo, destino, coordenadas,
+    ataque, ticket u hora, y mezclar este corte con una ruina ya preparada.
+    Sigue pendiente instalar y validar ese Draw.
     [Reproducción](../../tools/guardian/replay_desert_gate_ruin_flight.mjs).
     [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una

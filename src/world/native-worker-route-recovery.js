@@ -895,6 +895,33 @@ export function matchesRecoveredCropWaveFinishedBodies(rows,expected){
    Object.keys(row).every(key=>rows[i]?.[key]===row[key]));
 }
 
+export function copyPendingGateApproachRecovery(value,world,homeProof){
+ const {version,at,pending:request,finishedStrike}=value??{};
+ const boundary=copyNativeWorldBoundary(world),home=copyNativeHomeRouteAttestation(homeProof);
+ const pending=copyPendingAnimalCrop(request),strike=copyNativeAnimalCropAttestation(finishedStrike?.proof,27);
+ const source=strike.reference,route=home.reference,prior=request.previousStrike;
+ if(version!==1||Object.keys(value).length!==4||Object.keys(finishedStrike).length!==2||
+    !boundary||!Number.isFinite(at)||at<boundary.effectiveTime||at>=route.endTime||
+    !nativeRecoveryCovers(boundary,route.worldBoundary)||!route.sourceRequest?.raidSpawnSequence||
+    !home.gateIds.length||home.gateIds.includes(source.targetId)||
+    !sameNativeWorldBoundary(source.worldBoundary,boundary)||source.purpose!=='gate'||
+    !Number.isFinite(finishedStrike.at)||finishedStrike.at<source.endTime||finishedStrike.at>at||
+    pending.purpose!=='center'||pending.targetId!==source.centerId||pending.centerId!==source.centerId||
+    pending.targetX!==source.centerX||pending.targetZ!==source.centerZ||
+    pending.centerX!==source.centerX||pending.centerZ!==source.centerZ||
+    pending.authorityEpoch!==boundary.authorityEpoch||pending.nativeSession!==boundary.nativeSession||
+    pending.actorId!==source.actorId||pending.actorId===route.actorId||
+    pending.bodyId!==source.bodyId||pending.bodyId===route.bodyId||
+    pending.requestSequence<=strike.assignmentSequence||pending.requestSequence<=home.assignmentSequence||
+    pending.restore||pending.restoredWorkerImpact||request.previousShieldCrop!==undefined||
+    prior?.attackId!==strike.attackId||prior.ticket!==boundary.ticket||Object.keys(prior).length!==2||
+    !['x','z','yaw','phase','radius'].every(key=>pending[key]===source[key]))
+   throw Error('Pending gate approach differs from its held Home or finished strike');
+ return Object.freeze({version:1,at,
+   pending:Object.freeze({...pending,previousStrike:Object.freeze({attackId:prior.attackId,ticket:prior.ticket})}),
+   finishedStrike:Object.freeze({proof:strike,at:finishedStrike.at})});
+}
+
 export function recoveredGateRemovalReference(source,members=source?.members){
  const stop=members?.find(({kind,proof})=>(kind===24||kind===25)&&proof.removal)?.proof;
  return source?.retainedGateRemoval?.binding.reference??stop?.removal?.reference;
@@ -939,6 +966,15 @@ function copyClosingGateIdle(value,world,retainedIdleCycle,awaitingIdleCyclePhas
 // The current world can include an exact later mutation that retained the
 // moving actor's acquisition. Each surviving clock keeps its origin.
 export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=false}={}){
+ if(value.pendingGateApproach!==undefined){
+   if(value.version!==2||['refuge','refugeGates','nightHomeAt','repairedWall','gateMotion','pendingGateMotion',
+      'pendingWorkers','pendingFlight','ruin','pendingRuin','ruinMotors','pendingGateRuin','encounter','guardianFall','cropWave',
+      'retainedGateRemoval','retainedFixedGate','idleCyclePhases'].some(key=>value[key]!==undefined)||
+      !Array.isArray(value.members)||value.members.length!==1||value.members[0]?.kind!==18)
+     throw Error('Pending gate approach requires its sole Home');
+   const proof=copyNativeHomeRouteAttestation(value.members[0].proof);
+   return {members:[{kind:18,proof}],pendingGateApproach:copyPendingGateApproachRecovery(value.pendingGateApproach,world,proof)};
+ }
  if(value.pendingGateRuin!==undefined){
    if(value.version!==2||['refuge','refugeGates','nightHomeAt','repairedWall','gateMotion','pendingGateMotion',
       'pendingWorkers','pendingFlight','ruin','pendingRuin','ruinMotors','encounter','guardianFall','cropWave',
