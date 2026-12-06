@@ -4938,8 +4938,15 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   nativa existente. Conserva el turno en curso y libera la prioridad
   al resolver o cancelar. Un timeout cancela el trabajo de ese ticket
   y conserva el plazo de 30 s. Pasan 132 controles, incluidos el
-  orden de cola y la cancelación, ambos rojos en la base. Queda el
-  contraste físico del cambio de prioridad.
+  orden de cola y la cancelación, ambos rojos en la base. En NVIDIA,
+  con ocho trabajos pendientes en ambas pasadas, la espera del ticket
+  bajó de 6,11 a 0,95 s y la admisión completa de 24,61 a 19,74 s.
+  El sustituto presentó el cuerpo 14 con edad de golpe de 0,50 s en
+  ambos fences. Las dos pasadas usaron el mismo guardado y cámara,
+  con distintos instantes de pérdida. Otra pasada se detuvo antes
+  de perder Draw porque el Host rechazó el reloj nativo de un animal.
+  El mismo rechazo ya aparece en una captura anterior al cambio de
+  prioridad. Queda por identificar qué comprobación lo dispara.
   [Selector de colas de Chromium](https://github.com/chromium/chromium/blob/main/base/task/sequence_manager/task_queue_selector.cc#L155-L196).
   [Recibo](performance/native-mixed-crop-wave-terrain-20261130.json).
   [Contraste WASM y NVIDIA](performance/native-mixed-crop-wave-terrain-20261130.json).
