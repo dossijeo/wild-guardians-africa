@@ -3255,6 +3255,18 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     siguiente subpaso rechazó el cohort antes de preparar la caída.
     La calificación de la ruina con el civil y el otro motor activos
     sigue abierta. [Recibo](performance/native-desert-dune-exterior-20261206.json).
+
+    El mismo estímulo letal permitió comprobar el subpaso en una copia
+    privada. Con ambos cuerpos presentes, el WASM publicado devuelve
+    −2 al reservar la ruina. El prototipo consume el ticket 9 a 329,57 s
+    con el reloj confirmado todavía a 329,55 s y conserva Home18
+    (cuerpo 1, asignación 6) y la otra hoja abierta. El Host determinista
+    somete el paquete con el reloj exacto de Home18 y acepta después
+    Home19. Omitir el reloj o su prueba rechaza el paquete antes de
+    consumir el ticket. Quedan la calificación con daño de partida,
+    el motor en movimiento, recuperación y NVIDIA. El prototipo queda
+    fuera de los binarios y del arranque de producto.
+    [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.

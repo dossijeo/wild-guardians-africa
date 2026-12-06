@@ -305,6 +305,47 @@
     },
     "limit": "The impact before Home19 is verified on NVIDIA with paced Hosted capture. Ordinary GPU cadence, lethal strike, ruin and a moving independent motor remain open."
   },
+  "gateRuinDuringHomePrototype": {
+    "baseRevision": "68f2e26f2",
+    "scope": "Private lethal stimulus at the first strike, rebuilt standalone WASM, authority and deterministic Draw. Published sources and WASM were used for the negative stage comparison.",
+    "privateWasmSha256": "51660d340d18464c439faae2c8e03f118a1028312970943c1f4bfd68f09750a9",
+    "publishedStage": -2,
+    "candidateStage": 1,
+    "candidateConsume": 1,
+    "targetGate": [5, 1],
+    "removedProxies": [1, 2, 3],
+    "preparedTicket": 9,
+    "preparedAt": 329.54999999999,
+    "consumedAt": 329.56999999999,
+    "confirmedInsideConsume": 329.54999999999,
+    "bodyCountAtConsume": 2,
+    "retainedHome": {
+      "body": 1,
+      "assignment": 6,
+      "preparedTicket": 3,
+      "acquiredTicket": 4,
+      "arrival": 330.26999999998935
+    },
+    "peerGate": {"gate": 6, "mechanism": 2, "hitPoints": 60, "opening": 1, "moving": false},
+    "drawTransport": 5,
+    "drawGateStrikeClocks": 0,
+    "nativeWitnessNegatives": {
+      "wrongAttack": -2,
+      "wrongStrikeTicket": -2,
+      "wrongBody": -2,
+      "wrongMechanism": -2,
+      "pendingTicketAfterNegatives": false
+    },
+    "drawReadyNegatives": {
+      "omittedHomeClock": "Center ruin lacks its acquired animal, Home or crossing clocks",
+      "omittedHomeProof": "Stationary gate ruin lacks its completed strike",
+      "consumedInEitherCase": false
+    },
+    "centerHit": 356.7199999999653,
+    "centerHitPoints": 580,
+    "raidEnded": 365.98999999995686,
+    "limits": ["The attack damage was injected. The intact peer had a settled motor. No hardware run or recovery qualification. The private implementation includes exploratory Game and transport overlays."]
+  },
   "limits": [
     "The working center took the two hits; neither gate collapsed.",
     "The shared flight and retreat completed from the pre-birth Continue checkpoint."
