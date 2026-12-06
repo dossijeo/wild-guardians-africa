@@ -2030,14 +2030,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     };
     const awaitingPairedGateApproach=()=>{
       if(!gate||!worker||!settledGateCheckpointPose(gate))return false;
-      const next=nativeGateCollapseSuccessor(game,animal),active=nativeProduction.status().active;
-      if(next?.gate!==gate||next.worker!==worker||active?.kind!=='animal-crop-route'||active.actorId!==animal.id||
-         !gateHomeCurrent(planner.nativeHomeRouteExecution(worker.id)))return false;
-      const motion=planner.nativeAnimalCropState(animal.id),world=planner.nativeWorldResourceBoundary();
-      return !!world&&motion?.mode===1&&motion.purpose==='center'&&motion.executedThrough===at&&
-        motion.target===Number(next.center.id.slice('structure-'.length))&&
-        motion.previousStrike?.attackId===Number(next.hit.attackId.slice('attack-'.length))&&
-        motion.previousStrike.ticket===world.ticket;
+      const active=nativeProduction.status().active;
+      if(active?.kind!=='animal-crop-route'||active.actorId!==animal.id)return false;
+      const source=planner.nativePendingGateCenterSuccessor();
+      return source?.finishedStrike.proof.reference.targetId===Number(gate.id.slice('structure-'.length))&&
+        gateHomeCurrent(source.home);
     };
     const gateCurrent=()=>{
       if(!gate||game.biome!=='desierto'||game.raid?.daytime!==false||game.raid.animals.length!==1||

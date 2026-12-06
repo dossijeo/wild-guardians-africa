@@ -3511,6 +3511,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     reservado la retirada del portón. Queda acreditar el golpe
     terminado, la petición pendiente y el subpaso que conserva Hosted.
     Este corte se reprodujo en Draw determinista.
+    La preparación de la marcha ya acredita el ataque letal y el
+    ticket previo que conserva WASM, el cuerpo de la hiena y el Home18
+    de la misma incursión. Si se retira el canal de recursos antes de
+    iniciar el subpaso de ruina, la preparación se cancela. La autoridad
+    conserva el reloj, ambos actores, la cuota y los portones.
+    Sigue pendiente instalar un Draw sustituto cuando el avance ya
+    espera la marcha dentro del subpaso de ruina.
     [Reproducción](../../tools/guardian/replay_desert_gate_ruin_flight.mjs).
     [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una

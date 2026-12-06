@@ -22,7 +22,7 @@ import {nativeProductionAuthority,untilProduction} from './helpers/native-produc
 import {readClientAssignment,settleReplacementFrame} from './helpers/native-center-ruin-recovery.js';
 import {fixture,flush,pair,preparedWorldDraw} from './helpers/remote-webgpu-fixture.js';
 
-async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHomeCheckpoint=false,delayHomeArrival=false,movingPeer=false,latePeer=false,homeBeforeStrike=false,readyAtRuin=false,holdHomeReady,pauseBeforeRuin=false}={}){
+async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHomeCheckpoint=false,delayHomeArrival=false,movingPeer=false,latePeer=false,homeBeforeStrike=false,readyAtRuin=false,holdHomeReady,pauseBeforeRuin=false,retirePendingCenter=false}={}){
  const start=deserialize(disk),{port1,port2}=new MessageChannel(),session='desert-second-night';
  const terrain=createTerrainPublication({port:port1,session,epoch:session,retainRevisions:true});
  const restoring=!!start.workerNativeAuthorityCheckpoint;
@@ -180,7 +180,7 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
      releaseGateAt=home.resources.nativeHome.endTime+.2;
      return new Promise(resolve=>{releaseGate=resolve;signal?.addEventListener('abort',resolve,{once:true});});
     }
-    if(readyAtRuin&&!centerRouteCut&&record.kind==='animal-crop-route'&&record.resources.reference.purpose==='center'){
+    if((readyAtRuin||retirePendingCenter)&&!centerRouteCut&&record.kind==='animal-crop-route'&&record.resources.reference.purpose==='center'){
      return new Promise(resolve=>{releaseApproach=resolve;signal?.addEventListener('abort',resolve,{once:true});});
     }
     if(delayHomeArrival&&record.kind==='home-arrival')
@@ -242,6 +242,34 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
    }
    const fineStep=holdHomeReady?state.elapsed>=899:state.time>=309;
    const result=await command({kind:'advance',seconds:fineStep?.05:1,steps:1,nightFastForward:false});
+   if(retirePendingCenter&&releaseApproach){
+    const [animal]=state.raid.animals,[civil]=state.workers;
+    const pending=world.records.findLast(row=>row.kind==='animal-crop-route');
+    assert.equal(pending.resources.reference.purpose,'center');
+    assert.equal(pending.committed,false);
+    assert.equal(civil.nativeRouteAdmission,'native-home');
+    assert.equal(animal.targetId,'structure-2');
+    assert.equal(animal.hitsRemaining,2);
+    const hits=events.filter(event=>event.type==='AnimalLogicalHit'&&event.targetId==='structure-5');
+    assert.equal(hits.length,1);
+    const [hit]=hits;
+    assert.equal(animal.attackId,hit.attackId);
+    assert.equal(state.structures.find(s=>s.id==='structure-5').status,'collapsing');
+    world.gpu.device.destroy();
+    world.retireResourceEndpoint();
+    const production=()=>world.authority.nativeIntentProductionStatus();
+    await untilProduction(world,()=>production().phase!=='preparing',{publish:false});
+    const {phase,fault,active,last}=production();
+    assert.deepEqual({phase,fault,active,last},{phase:'idle',fault:null,active:null,
+     last:{kind:'animal-crop-route',actorId:animal.id,status:'cancelled'}});
+    const unchanged=world.snapshot();
+    assert.equal(unchanged.elapsed,state.elapsed);
+    assert.deepEqual(unchanged.workers,state.workers);
+    assert.deepEqual(unchanged.raid,state.raid);
+    assert.deepEqual(unchanged.structures,state.structures);
+    assert.equal(pending.committed,false);
+    return {retiredPendingCenter:true};
+   }
    const peerOpening=firstFlight&&state.structures.find(row=>row.id===peerPurchase?.id)?.gateOpen;
    if(loseOnGateApproach&&!draw&&firstFlight&&gateApproach&&(!loseAtGateEndpoint||gateStrikePending)&&state.raid?.animals[0]?.targetId==='structure-5'){
     const frame=await firstFlight.drawn,approach=await gateApproach;
@@ -543,6 +571,16 @@ test('Desert second night publishes the center approach before the gate ruin wit
   [['structure-5',0],['structure-2',575],['structure-2',550]]);
  assert.equal(events.filter(event=>event.type==='StructureRuined').length,1);
  assert.equal(events.filter(event=>event.type==='RaidEnded').length,1);
+});
+
+test('Desert second night retains the pending center approach when its preparation endpoint retires',{timeout:90000},async()=>{
+ const disk=gunzipSync(readFileSync(new URL('./fixtures/desierto259-late-peer-dawn.json.gz',import.meta.url))).toString();
+ const delays=[4.55,2.3,.7];
+ const {retiredPendingCenter}=await playSecondNight(disk,{latePeer:true,retirePendingCenter:true,holdHomeReady(resources){
+  if(!resources.nativeHome.sourceRequest.homeFlightSourceSequence)return 906.2;
+  return resources.startTime+(delays.shift()??0);
+ }});
+ assert.equal(retiredPendingCenter,true);
 });
 
 test('Desert second night recovers a gate ruin interrupted before its commit',{timeout:90000},async()=>{

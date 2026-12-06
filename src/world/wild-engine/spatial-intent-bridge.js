@@ -2350,6 +2350,27 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       live?.center===reference.centerId&&live.centerX===target.x&&live.centerZ===target.z&&
       live.targetX===target.x&&live.targetZ===target.z;
   }
+  function nativePendingGateCenterSuccessor(){
+    const state=owningState,animal=state?.raid?.animals[0],site=animal&&nativeGateCollapseSuccessor(state,animal);
+    if(!site||site.worker?.nativeRouteAdmission!=='native-home'||animal.targetId!==site.center.id)return null;
+    const worker=site.worker,home=nativeHomeRouteExecution(worker.id),motion=nativeAnimalCropState(animal.id);
+    const proof=acquiredAnimals.get(numericId(animal.id)),ref=proof?.reference,world=nativeWorldBoundary();
+    // The standstill snapshot is unavailable once WASM has seeded the successor.
+    // Its pending request then carries the attack and ticket verified at seeding.
+    if(!home||home.arrived||home.executedThrough!==state.elapsed||
+       nativeRaidFlightMember(state,animal)!==worker||home.binding.reference.sourceRequest?.raidSpawnSequence!==raidFlight?.event||
+       !world||ref?.kind!==27||ref.purpose!=='gate'||ref.targetId!==numericId(site.gate.id)||!sameNativeWorldBoundary(ref.worldBoundary,world)||
+       motion?.mode!==1||motion.purpose!=='center'||motion.executedThrough!==state.elapsed||
+       motion.previousStrike?.attackId!==proof.attackId||motion.previousStrike.ticket!==world.ticket||
+       proof.attackId!==numericId(site.hit.attackId)||motion.actor!==ref.actorId||motion.body!==ref.bodyId||
+       motion.requestSequence<=proof.assignmentSequence||motion.shieldPolygon||
+       !['x','z','yaw','phase','radius'].every(key=>motion[key]===ref[key])||
+       motion.x!==animal.x||motion.z!==animal.z||motion.radius!==animal.radius||
+       motion.phase!==animal.motionPhase||motion.yaw!==animal.heading||
+       !recoveredCenterCurrent({targetId:motion.target,centerId:motion.center,
+         targetX:motion.targetX,targetZ:motion.targetZ},animal,motion,worker))return null;
+    return {home,pending:pendingAnimalCropReference(motion),finishedStrike:{proof,at:site.hit.simulationTime}};
+  }
   let gateSuccessorTerrain=null;
   function gateSuccessorTerrainMatches(proof,world){
     return !!gateSuccessorTerrain&&sameNativeWorldBoundary(gateSuccessorTerrain.world,world)&&
@@ -6923,7 +6944,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     prepareNativeTaskRouteStopProposal,captureNativeTaskRouteStopProposal,revalidateNativeTaskRouteStopProposal,cancelNativeTaskRouteStopProposal,nativeTaskRouteStopBinding,
     stopNativeTaskRouteAfterGpuQuiescence,stopNativeCarryFlightAfterGpuQuiescence,requestNativeCarryFlightHomeFromStop,
     requestNativeTaskHomeFromCompletion,requestNativeTaskHomeFromStop,requestNativeTaskHomeFromBlocked,restoredWaitingTaskHome,requestNativeRepairFlight,
-    prepareNativeSolidWallRuin,prepareNativeGateRuin,stationaryGateStrike,stationaryGateAfterRuin,nativeIdleCycleBinding,nativePendingTaskIdleCycle,nativeIdleCycleBindings,nativeIdleCycleNextRequest,nativeIdleCycleExecution,prepareNativeIdleCycleProposal,startNativeIdleCycleAfterGpuQuiescence,captureNativeIdleCycleProposal,revalidateNativeIdleCycleProposal,cancelNativeIdleCycleProposal,
+    prepareNativeSolidWallRuin,prepareNativeGateRuin,stationaryGateStrike,stationaryGateAfterRuin,nativePendingGateCenterSuccessor,nativeIdleCycleBinding,nativePendingTaskIdleCycle,nativeIdleCycleBindings,nativeIdleCycleNextRequest,nativeIdleCycleExecution,prepareNativeIdleCycleProposal,startNativeIdleCycleAfterGpuQuiescence,captureNativeIdleCycleProposal,revalidateNativeIdleCycleProposal,cancelNativeIdleCycleProposal,
     prepareNativeFarmArrivalContinuationProposal,prepareNativeFarmArrivalRouteProposal,captureNativeFarmArrivalRouteProposal,revalidateNativeFarmArrivalRouteProposal,cancelNativeFarmArrivalRouteProposal,nativeFarmArrivalRouteSourceRequestReference,nativeFarmArrivalRouteBinding,nativeFarmArrivalRouteBindings,nativeFarmArrivalRouteExecution,nativeFarmArrivalHeldExecution,
     nativeFarmArrivalRequestReference,nativeFarmArrivalRequestReferences,nativeFarmArrivalDeclarationReference,nativeFarmArrivalIdleSource,nativeSettlementIdleSource,
     continueNativeFarmArrivalAfterGpuQuiescence,startNativeFarmArrivalAfterGpuQuiescence,nativeInitialIdleRequestReference,nativeInitialIdleRequestReferences,nativeInitialIdleDeclarationReference,requestNativeInitialIdleHome,requestNativeInitialIdleBodyHome,nativeInitialIdleBodyBinding,nativeInitialIdleBodyBindings,nativeInitialIdleBodyState,requestNativeIdleCycleHome,requestNativeIdleStrollHome,requestNativeFarmArrivalHome,prepareNativeInitialIdleBodyProposal,captureNativeInitialIdleBodyProposal,revalidateNativeInitialIdleBodyProposal,cancelNativeInitialIdleBodyProposal,startNativeInitialIdleBodyAfterGpuQuiescence,requestNativeIdleHome,startNativeHomeRouteAfterGpuQuiescence,nativeHomeDeclarationReference,nativeHomeRequestReference,nativeHomeRequestReferences,nativeHomeRouteBinding,nativeHomeRouteBindings,nativeHomeRouteExecution,requestNativeMovingHomeFlight,prepareNativeHomeRouteProposal,captureNativeHomeRouteProposal,revalidateNativeHomeRouteProposal,cancelNativeHomeRouteProposal,
@@ -8480,6 +8501,7 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,carr
     },
     nativeGuardianApproachCurrent:bridge.nativeGuardianApproachCurrent,
     nativePendingAnimalCrop:bridge.nativePendingAnimalCrop,
+    nativePendingGateCenterSuccessor:bridge.nativePendingGateCenterSuccessor,
     requestNativeGuardianRetreat(state,animal,source){
       if(pendingWorldEvents.length)flushWorldEvents();
       const result=bridge.requestNativeGuardianRetreat(state,animal,source);

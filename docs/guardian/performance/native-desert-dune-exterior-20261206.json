@@ -539,7 +539,13 @@
         "result": "Native production is held by a world mutation",
         "adjacentControls": {"passed": 2, "scope": "Publish an acquired center approach before ruin, and replace Draw after the ruin proposal is already retained."},
         "ownership": "The advance owns the wall-ruin slot and is still awaiting producer quiescence. The barrier draft and its uncommitted recovery source are constructed only after that wait. The loss request therefore hits the generic active-mutation guard. The old Draw frame still names the previous gate Strike27. Recovery cannot infer the pending center route from this frame.",
-        "acceptanceStillNeeded": "Prove the old Draw retirement, the live Home and peer gate, the finished hit and the exact still-pending center request at the authority cut. After the replacement presents the surviving owners, reprepare the same successor, publish its acquired route, and replay precisely the unspent advance. Verify one ruin, no duplicated hit or quota charge, completion of the raid and drain."
+        "acceptanceStillNeeded": "Prove the old Draw retirement, the live Home and peer gate, the finished hit and the exact still-pending center request at the authority cut. After the replacement presents the surviving owners, reprepare the same successor, publish its acquired route, and replay precisely the unspent advance. Verify one ruin, no duplicated hit or quota charge, completion of the raid and drain.",
+        "protectedPreparationBeforeRuinAdvance": {
+          "control": "Retire the actual resource endpoint with the center route held before READY and before the advance enters the ruin substep.",
+          "preimageWithoutProtection": "Native resource preparer closed",
+          "result": "Pending approach preparation cancelled. Game time, both actors, raid quota and structures unchanged. The acquired source is checked against the actual WASM pending attack, ticket and pose.",
+          "limits": "Deterministic Draw. No replacement is installed in this control. The separate active-advance rejection remains open."
+        }
       },
       "physicalFromDawnBeforeGatePresentation": {
         "adapter": "NVIDIA Turing",

@@ -289,6 +289,8 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
   if(kind==='animal-crop-route'){
    const night=planner.nativeRefugeClosingGateRecovery?.({retainedNight:true})?.gateMotion.pendingApproach;
    if(night&&actorId==='animal-'+night.actorId)return night.requestSequence;
+   const gate=planner.nativePendingGateCenterSuccessor?.()?.pending;
+   if(gate&&actorId==='animal-'+gate.actorId)return gate.requestSequence;
    const pending=planner.nativeRestoredFlightMotion?.()?.pending;
    return pending&&actorId==='animal-'+pending.actor?pending.requestSequence:null;
   }
