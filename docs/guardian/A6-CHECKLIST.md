@@ -3059,8 +3059,18 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     determinista cubre la segunda hoja abierta y cerrada. En NVIDIA,
     tras perder Draw, la segunda hoja cerrada conserva su malla y
     transformación, y la retirada conserva el cuerpo y su reloj.
-    Queda el sucesor con cuota restante en presencia de otras puertas,
-    los motores todavía en marcha y las cohortes con más trabajadores.
+    Con un golpe restante, Game y el WASM eligen el centro en el
+    control de semilla 709. El primer golpe destruye el portón a
+    352,06 s, la ruta al centro empieza a 352,09 s y la hoja cae a
+    353,46 s. El segundo golpe deja el centro a 580 HP y el otro
+    portón conserva sus 60 HP. Cuando el otro portón arranca abierto,
+    se cierra a 349,89 s, antes del primer golpe. Se reproduce con
+    `node tools/guardian/verify_desert_two_gate_successor.mjs`.
+    El control usa el selector ordinario de Game y la malla de
+    navegación, con el primer portón ajustado a 20 HP y el segundo
+    insertado antes de cargar. Quedan la admisión nativa de Strike27
+    y la retención del corredor de Approach26 en esta combinación,
+    los motores aún en marcha y las cohortes con más trabajadores.
     [Guardado en Strike27 y recorrido continuo](performance/native-desert-civil-home-startup-20261205.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
