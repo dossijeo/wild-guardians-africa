@@ -307,7 +307,7 @@
   },
   "gateRuinDuringHomePrototype": {
     "baseRevision": "68f2e26f2",
-    "scope": "Private lethal stimulus at the first strike, rebuilt standalone WASM, authority and deterministic Draw. Published sources and WASM were used for the negative stage comparison.",
+    "scope": "Private lethal stimulus at the first strike, authority and deterministic Draw. The stage comparison used the same Game and bridge overlays with the published standalone WASM and the private rebuild.",
     "privateWasmSha256": "51660d340d18464c439faae2c8e03f118a1028312970943c1f4bfd68f09750a9",
     "publishedStage": -2,
     "candidateStage": 1,
