@@ -674,6 +674,26 @@
           "receiptSha256": "31155927494542cbed8cf81a21f7986c01d413ff431354a01b8012e5c6e23150"
         }
       },
+      "firstCropRouteWithBirthRig": {
+        "base": "b85db36a5",
+        "scope": "Matched short NVIDIA cuts from Continue under the default camera. The first request comes before the birth publication. Only its actor can use the existing combined rig ticket for Walking and Running while the crop and born pose still match.",
+        "actor": 5377,
+        "firstRequestTicket": 1,
+        "firstRequestReachedReady": {"before": false, "after": true},
+        "rigReadyMs": {"before": 8372, "after": 3972},
+        "walkingAndRunningInstalledAtRosterAdmission": {"before": false, "after": true},
+        "readyFromFirstRequestMs": {"before": 16538, "after": 6287},
+        "firstSubmitFromFirstRequestMs": {"before": 16614, "after": 6334},
+        "firstSubmit": {"frame": 64, "ticket": 2, "body": 1, "age": 0, "elapsed": 3606.8079999973816},
+        "laterFirstSubmitFrames": [74, 78],
+        "laterActorsUseOrdinaryRigAdmission": true,
+        "regressionsPassed": 243,
+        "drained": true,
+        "pageErrors": 0,
+        "receiptSha256": "8df6072faa6c8c4ca74403f778c61ba57cc5b510770a9c67773b64d8b18e7a6b",
+        "logSha256": "2aff9b382fe62b16fd3c783f8d521bc2f3630b352119fe0224ba6421c5aa6198",
+        "sourceReference": "Installed Three r180 Renderer.compileAsync builds a render list and collects compilation promises in one admission. Reuse the initial rig ticket without reusing the separate native route ticket."
+      },
       "sourceReference": "Detour 1.6.0, DetourNavMeshQuery.cpp:297-442, bounded traversal from a validated start while keeping the native traversal filter."
     },
     "terminalTerrainPacking": {

@@ -157,12 +157,14 @@ for(const readyWithRig of [true,false])test(`sheltered nocturnal Walking uses ${
  }finally{roster.dispose();source.geometry.dispose();source.material.dispose();}
 });
 
-for(const mode of ['ready','late','different pose','cancelled','unrequested'])test(`only the current born route can include locomotion in its first rig ticket (${mode})`,async()=>{
- const animal={id:'animal-21',species:'warthog',status:'entering',targetId:'structure-2',hitsRemaining:1,x:4,z:7};
+for(const target of ['center','crop'])for(const mode of ['ready','late','different pose','cancelled','unrequested',...(target==='crop'?['crop lost','crop moved']:[])])test(`only the current born ${target} route can include locomotion in its first rig ticket (${mode})`,async()=>{
+ const animal={id:'animal-21',species:'warthog',status:'entering',targetId:target==='center'?'structure-2':'plant-3',hitsRemaining:1,x:4,z:7};
  const center={id:'structure-2',kind:'center',status:'intact',hp:600,maxHp:600,x:10,z:10};
- const state={biome:'sabana',structures:[center],plants:[],workers:[],spells:[],elapsed:1,
+ const plant={id:'plant-3',alive:true,x:12,z:14};
+ const state={biome:'sabana',structures:[center],plants:target==='crop'?[plant]:[],workers:[],spells:[],elapsed:1,
   raid:{daytime:false,pressureFacts:{introductory:false},waves:[{}],animals:[animal,{...animal,id:'animal-22'}]}};
- const sourceRequest={kind:26,purpose:'center',actorId:21,targetId:2,targetX:10,targetZ:10,x:4,z:7,phase:0};
+ const sourceRequest={kind:26,actorId:21,centerId:2,centerX:10,centerZ:10,x:4,z:7,phase:0,
+  ...(target==='center'?{purpose:'center',targetId:2,targetX:10,targetZ:10}:{targetId:3,targetX:plant.x,targetZ:plant.z})};
  const abort=new AbortController(),readyWithRig=!['late','cancelled'].includes(mode),initial=['ready','late'].includes(mode);
  const root=new Group(),source=new Mesh(new BoxGeometry(),new MeshBasicMaterial()),walking=new Mesh(source.geometry,source.material),running=new Mesh(source.geometry,source.material);
  root.add(source,walking,running);
@@ -178,9 +180,9 @@ for(const mode of ['ready','late','different pose','cancelled','unrequested'])te
    assert.equal(object,root);assert.equal(root.visible,false);admissions.push(include);
    return new Promise(resolve=>{finishAdmission=()=>resolve({valid:()=>true});});
   }},onError:error=>errors.push(error),async createAnimal({loadInitialBakedLocomotion}){
-   assert.equal(typeof loadInitialBakedLocomotion,'function');
+   if(target==='center'||initial)assert.equal(typeof loadInitialBakedLocomotion,'function');
    await rigReady;
-   const locomotion=await loadInitialBakedLocomotion(),selected=locomotion?.walk??null,selectedRun=locomotion?.run??null;
+   const locomotion=await loadInitialBakedLocomotion?.(),selected=locomotion?.walk??null,selectedRun=locomotion?.run??null;
    assert.equal(selected,initial?baked:null);
    assert.equal(selectedRun,initial?run:null);
    return {root,update(){root.visible=true;},hasBakedWalking:()=>!!selected,bakedRunningMeshes:()=>selectedRun?[running]:[],
@@ -193,8 +195,11 @@ for(const mode of ['ready','late','different pose','cancelled','unrequested'])te
   assert.equal(typeof release,mode==='unrequested'?'object':'function');
   roster.sync();
   await flush();
-  assert.equal(loads,1);assert.equal(runLoads,1);assert.equal(roster.get(animal.id),null);assert.deepEqual(admissions,[]);
+  const started=target==='center'||initial||mode==='cancelled'||mode.startsWith('crop ')?1:0;
+  assert.equal(loads,started);assert.equal(runLoads,started);assert.equal(roster.get(animal.id),null);assert.deepEqual(admissions,[]);
   if(readyWithRig){finishBake(baked);finishRun(run);await flush();}
+  if(mode==='crop lost')plant.alive=false;
+  if(mode==='crop moved')plant.x+=1;
   finishRig();await flush();
   if(!readyWithRig){
    assert.deepEqual(admissions,[]);
@@ -205,8 +210,8 @@ for(const mode of ['ready','late','different pose','cancelled','unrequested'])te
   finishAdmission();await flush();
   assert.equal(roster.get(animal.id).root,root);assert(root.visible);
   if(mode==='cancelled'){finishBake(baked);finishRun(run);await flush();}
-  assert.equal(loads,initial?1:2);assert.equal(lateInstalls,initial?0:1);assert.deepEqual(errors,[]);
-  assert.equal(runLoads,initial?1:2);assert.equal(lateRuns,initial?0:1);
+  assert.equal(loads,initial?1:started+1);assert.equal(lateInstalls,initial?0:1);assert.deepEqual(errors,[]);
+  assert.equal(runLoads,initial?1:started+1);assert.equal(lateRuns,initial?0:1);
   release?.();
  }finally{abort.abort();roster.dispose();source.geometry.dispose();source.material.dispose();}
 });

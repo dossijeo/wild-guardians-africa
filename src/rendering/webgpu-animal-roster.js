@@ -142,12 +142,18 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
   const request=initialCropRigRequests.get(id);
   if(!request||request.signal.aborted||entries.get(id)!==entry)return false;
   const {reference}=request,{entity}=entry,center=state.structures?.[0];
-  return center?.id==='structure-'+reference.targetId&&entity?.status==='entering'&&entity.targetId===center.id&&
-   center.x===reference.targetX&&center.z===reference.targetZ&&entity.x===reference.x&&entity.z===reference.z&&
-   (entity.motionPhase??0)===reference.phase&&nativeShelteredWaveCenter(state,center);
+  if(entity?.status!=='entering'||entity.x!==reference.x||entity.z!==reference.z||
+     (entity.motionPhase??0)!==reference.phase)return false;
+  if(reference.purpose==='center')return center?.id==='structure-'+reference.targetId&&entity.targetId===center.id&&
+   center.x===reference.targetX&&center.z===reference.targetZ&&nativeShelteredWaveCenter(state,center);
+  return reference.purpose===undefined&&center?.id==='structure-'+reference.centerId&&
+   center.x===reference.centerX&&center.z===reference.centerZ&&entity.targetId==='plant-'+reference.targetId&&
+   nativeShelteredSavannaCropWave(state)&&state.plants.some(plant=>
+    plant.id===entity.targetId&&plant.alive&&plant.x===reference.targetX&&plant.z===reference.targetZ);
  }
  function initialCropRouteRig(reference,signal){
-  if(closed||state.biome!=='sabana'||reference.kind!==26||reference.purpose!=='center'||signal.aborted)return null;
+  if(closed||state.biome!=='sabana'||reference.kind!==26||
+     reference.purpose!==undefined&&reference.purpose!=='center'||signal.aborted)return null;
   const id='animal-'+reference.actorId,entry=entries.get(id);
   if(initialCropRigRequests.has(id)||entry?.actor||entry?.pendingActor)return null;
   // This selects the ordinary clip meshes for the original rig ticket. The
@@ -557,14 +563,14 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
     }
     entry.admissionEpoch=(entry.admissionEpoch??0)+1;if(statusChanged){walkRetries.reset(id,entry);runRetries.reset(id,entry);entry.bakeFailed=false;entry.runFailed=false;}if(!historyRun?.entries.has(id))entry.actor?.update();if(entry.actor)retryDeferredActions(id,entry);if(statusChanged&&entry.actor)requestBakedWalk(id,entry);if(entry.actor){requestBakedRun(id,entry);requestBakedAttack(id,entry);prepareLateHistoricalMotion(id,entry);}continue;}entry={species:entity.species,entity,lastStatus:entity.status,controller:new AbortController(),actor:null};entries.set(id,entry);
    entry.ready=Promise.resolve().then(async()=>{const selectedBake=bakedWalk,selected=selectedSet.has(id);if(experimentalHistoricalMotion)entry.phase=createConfirmedGpuAnimationPhase({clock:experimentalHistoricalMotion.clock,resourceRegistry,pool:phasePool});if(closed||entries.get(id)!==entry||entry.controller.signal.aborted)throw new DOMException('Actor preparation cancelled','AbortError');
-    // A born center route can share the first rig ticket with both clip
-    // meshes. Other actors keep the ordinary late admission path.
+    // A requested route at birth can share the first rig ticket with both
+    // clip meshes. Unrequested crop actors keep the late admission path.
     const center=state.structures?.[0];
     const nocturnalLocomotion=!selectedBake&&bakedWalkBank&&(bakedWalkSpecies===null||entry.species===bakedWalkSpecies)&&
      entry.entity.status==='entering'&&state.raid?.daytime===false;
     const prepareWalking=nocturnalLocomotion&&nativeCenterPresentationActor(state,entry.entity);
-    const prepareWaveLocomotion=nocturnalLocomotion&&bakedRunBank&&center?.id===entry.entity.targetId&&
-     nativeShelteredWaveCenter(state,center);
+    const prepareWaveLocomotion=nocturnalLocomotion&&bakedRunBank&&(
+     center?.id===entry.entity.targetId&&nativeShelteredWaveCenter(state,center)||matchesInitialCropRig(id,entry));
     let preparedWalk=null;
     const walking=prepareWalking||prepareWaveLocomotion?Promise.resolve().then(()=>bakedWalkBank.get(entry.species)).catch(()=>null):null;
     if(prepareWalking)void walking.then(bake=>{preparedWalk=bake;});

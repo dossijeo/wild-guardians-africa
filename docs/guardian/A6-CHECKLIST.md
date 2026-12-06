@@ -4905,6 +4905,17 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   Las dos siguientes peticiones tardaron 6,51 y 5,56 s hasta READY.
   El tiempo se repartió entre el rig, la espera de publicación y la captura.
   [Recibo](performance/native-mixed-crop-wave-terrain-20261130.json).
+
+  La solicitud de Route26 que llega antes del nacimiento puede incorporar
+  Walking y Running al primer ticket del rig cuando el actor, la pose y el
+  cultivo confirmado coinciden. El corredor conserva su propia admisión.
+  Los controles rechazan una pose distinta, un cultivo perdido o desplazado
+  y una solicitud cancelada. En un par corto NVIDIA, el primer rig pasó de
+  8,37 a 3,97 s. El primer READY y el primer dibujo llegaron a 6,29 y
+  6,33 s sin reintento, con el cuerpo 1 a edad cero. Los dos actores
+  siguientes usaron la preparación habitual y Draw drenó al acabar el
+  corte. Queda la oleada completa con esta versión.
+  [Recibo](performance/native-mixed-crop-wave-terrain-20261130.json).
   [Contraste WASM y NVIDIA](performance/native-mixed-crop-wave-terrain-20261130.json).
 - [ ] **A6-09 — Aceptación integrada real.** WASM/WebGPU con animales y
   trabajadores: obstáculos, tráfico, puertas, bloqueo síncrono de preparación
