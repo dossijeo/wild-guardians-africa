@@ -29,7 +29,7 @@ import {copyNativeResumeReference,sameNativeResumeReference} from '../world/nati
 import {copyNativeSuspendedBodyReference,sameNativeSuspendedBodyReference} from '../world/native-suspended-body-reference.js';
 import {nativeIdleStrollStopCodec,nativeFarmArrivalStopCodec,nativeTaskRouteStopCodec,NATIVE_STOP_POSE_FIELDS} from '../world/native-worker-route-stop-codec.js';
 import {copyNativeWorldBoundary,sameNativeWorldBoundary} from '../world/native-world-boundary.js';
-import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,solidWallRuinHomeEndpoint,copyGatedRefugeOpenings,copyNativeIdleCycleRecoveryPhase,copyRecoveredEncounterPose,matchesNativeOrdinaryRefugeContinuation,matchesNativeRefugeRecovery,matchesNativeStationaryRefuge,matchesNativeRuinedWallRefuge,nativeAnimalApproachEndpoint,nativeCenterApproachEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeNightHomeEndpoint,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint,woundedHomeEndpoint} from '../world/native-worker-route-recovery.js';
+import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,solidWallRuinHomeEndpoint,copyGatedRefugeOpenings,copyNativeIdleCycleRecoveryPhase,copyRecoveredEncounterPose,matchesNativeOrdinaryRefugeContinuation,matchesNativeRefugeRecovery,matchesNativeStationaryRefuge,matchesNativeRuinedWallRefuge,nativeAnimalApproachEndpoint,nativeCenterApproachEndpoint,nativeDamagedGateFlightApproach,nativeIdleCycleRecoveryPhaseMatches,nativeNightHomeEndpoint,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint,woundedHomeEndpoint} from '../world/native-worker-route-recovery.js';
 import {copyNativeTaskActionReference,nativeTaskActionActor,nativeRecoverableCompletedTaskActionKind} from '../world/native-task-action-presentation.js';
 import {copyNativeTaskActionRestoreReference,sameNativeTaskActionRestoreReference} from '../world/native-task-action-restore-reference.js';
 import {copyNativeTaskActionAttestation,nativeTaskActionAttestationCovers,sameNativeTaskActionAttestation as sameActionProof} from '../world/native-task-action-attestation.js';
@@ -1933,18 +1933,19 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
           routeHandle:peerHome.expectedRouteHandle});
       // The held paired assignment can restore the birth link before Home19
       // arrives in the direct log on this Draw.
-      const flightCenterApproach=peerHomeCurrent&&ref.purpose==='center'&&!!peerHome.sourceRequest?.raidSpawnSequence&&
+      const damagedGateApproach=nativeDamagedGateFlightApproach(proof,approachHome);
+      const flightApproach=peerHomeCurrent&&(ref.purpose==='center'||damagedGateApproach)&&!!peerHome.sourceRequest?.raidSpawnSequence&&
         peerHome.bodyId!==ref.bodyId&&peerHome.actorId!==ref.actorId&&
         approachHome.assignmentSequence<proof.assignmentSequence&&peerHome.sourceRequest.requestSequence<ref.requestSequence&&
         sameNativeWorldBoundary(boundary,source)&&nativeRecoveryCovers(source,peerHome.worldBoundary)&&
         !sameNativeWorldBoundary(source,peerHome.worldBoundary)&&clock?.committedThrough<peerHome.endTime;
-      const flightCropEndpoint=peerHomeCurrent&&!ref.purpose&&
+      const flightEndpoint=peerHomeCurrent&&(!ref.purpose||damagedGateApproach)&&
         nativeRaidFlightApproachEndpoint(boundary,proof,clock?.committedThrough,approachHome);
       const approachEndpoint=kind===26&&(recoveredCropWave?recoveredCropWaveEndpoint(proof,clock?.committedThrough):
         !sharedCut?cohortSize===1&&nativeAnimalApproachEndpoint(boundary,proof,clock?.committedThrough):
         cohortSize===1||ruin||pendingRuin?centerRuinApproachEndpoint(ruin,boundary,proof,clock?.committedThrough,pendingRuin)||
           nativeRefugeApproachEndpoint(boundary,proof,clock?.committedThrough,refuge):
-        flightCropEndpoint||cohortSize===2&&!ordinaryWorkers&&nativeCenterApproachEndpoint(boundary,proof,clock?.committedThrough));
+        flightEndpoint||cohortSize===2&&!ordinaryWorkers&&nativeCenterApproachEndpoint(boundary,proof,clock?.committedThrough));
       const cohortCurrent=recoveredCropWave?kind===26&&sharedCut&&cropCohortBodies.get(ref.actorId)===ref.bodyId:
         actors.size===cohortSize+Number(pendingFlight||pendingFarm)-Number(!!strikeHome)&&active.size===movingCount;
       if(closed||!clock||!cohortCurrent||proof.gateIds.length>profile.maxGates||
@@ -1969,7 +1970,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
           record.cropBinding=proof;
           record.recoveredCrop=true;
           if(approachEndpoint)record.recoveredCropEndpoint=true;
-          if(flightCropEndpoint||flightCenterApproach){
+          if(flightEndpoint||flightApproach){
             const request=peerHome.sourceRequest;
             actor.raidFlightBirth=Object.freeze({workerActor:peerHome.actorId,workerBody:peerHome.bodyId,
               sourceSequence:request.requestSequence,raidSpawnSequence:request.raidSpawnSequence,

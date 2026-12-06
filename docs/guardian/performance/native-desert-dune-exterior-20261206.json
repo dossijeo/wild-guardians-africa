@@ -767,6 +767,34 @@
             "pageErrors": 0,
             "consoleMissingResourceMessages": 2
           },
+          "damagedGateApproachRecovery": {
+            "baseline": "da2cb2611",
+            "regressionPassed": 359,
+            "packedWebGpuWorkerBuildPassed": true,
+            "preimageFromDawn": {
+              "acquiredHomeAt": 935.1816155955478,
+              "firstSharedFrame": 2166,
+              "firstSharedFrameAt": 936.8316155955463,
+              "observedPendingOperation": "markVisualLost",
+              "replacementSubmitted": false
+            },
+            "deterministic": {
+              "acquiredHomeProjectionVersion": 2,
+              "gateMotorId": 14,
+              "animalTargetGateId": 5,
+              "lossBeforeApproachArrival": true,
+              "lossAfterArrivalWithStrikeReadyPending": true,
+              "damagedGateCannotOwnBothRoutes": true,
+              "hits": [["structure-5", 0], ["structure-2", 575], ["structure-2", 550]],
+              "singleRuinAndRaidEnd": true
+            },
+            "candidateFromDawn": {
+              "acquiredHomeAt": 939.6816155955437,
+              "homeProjectionVersion": 2,
+              "lastConfirmedElapsed": 941.331615595542,
+              "outcome": "The harness reached its deadline waiting for the first damaged-gate approach submit. Device loss was not triggered in this run."
+            }
+          },
           "physicalReloadDuringOpening": {
             "adapter": "NVIDIA Turing",
             "saveSha256": "b141b09e8095afb6a4cea60acf297f84e5e0116683eee71dadce7fd20b2dadee",

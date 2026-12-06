@@ -97,9 +97,17 @@ export function nativeAnimalApproachEndpoint(world,binding,at){
    sameNativeWorldBoundary(world,ref.worldBoundary);
 }
 
+export function nativeDamagedGateFlightApproach(binding,home){
+ const ref=binding?.reference,peer=home?.reference;
+ return ref?.kind===26&&ref.purpose==='gate'&&!!peer?.sourceRequest?.homeFlightSourceSequence&&
+   Array.isArray(home.gateIds)&&home.gateIds.length>0&&!home.gateIds.includes(ref.targetId);
+}
+
 export function nativeRaidFlightApproachEndpoint(world,binding,at,home){
  const peer=home?.reference,ref=binding?.reference;
- return nativeAnimalApproachEndpoint(world,binding,at)&&!!peer?.sourceRequest?.raidSpawnSequence&&
+ const gateEndpoint=nativeDamagedGateFlightApproach(binding,home)&&Number.isFinite(at)&&at>=ref.endTime&&
+   sameNativeWorldBoundary(world,ref.worldBoundary);
+ return (gateEndpoint||nativeAnimalApproachEndpoint(world,binding,at))&&!!peer?.sourceRequest?.raidSpawnSequence&&
    (ref.purpose==='center'||home.assignmentSequence<binding.assignmentSequence&&peer.sourceRequest.requestSequence<ref.requestSequence)&&
    peer.actorId!==ref.actorId&&peer.bodyId!==ref.bodyId&&at<peer.endTime&&
    nativeRecoveryCovers(world,peer.worldBoundary)&&!sameNativeWorldBoundary(world,peer.worldBoundary);

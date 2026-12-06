@@ -3438,6 +3438,14 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     apertura. Pasó el derrumbe, los dos golpes y la salida con drenaje.
     Quedan las otras configuraciones y la pérdida física desde el
     amanecer con la adquisición por reloj absoluto.
+    La pérdida durante la aproximación de la hiena al portón dañado
+    descubrió un corte distinto. Home seguía en marcha y Hosted quedó
+    esperando `markVisualLost`. La autoridad ya puede conservar el
+    mismo par de asignaciones durante esa aproximación o al llegar,
+    con Strike27 todavía pendiente. Draw conserva el vínculo del
+    animal con Home tras el relevo. Los dos cortes deterministas
+    completan el golpe al portón, el derrumbe y los dos golpes al
+    centro.
     [Reproducción](../../tools/guardian/replay_desert_gate_ruin_flight.mjs).
     [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
