@@ -17,7 +17,7 @@ import {gatePortalPoints} from '../src/world/gate-passages.js';
 import {WILD_ENGINE_WORLD_VERSION} from '../src/world/wild-engine/world-version.js';
 import {canRestoreWorkerOnly} from '../src/app/worker-navigation-projection.js';
 import {prepareSavedWorkerCheckpoint} from '../src/simulation/repair-saved-village.js';
-import {copyNativeBarrierAdditionReference} from '../src/world/native-barrier-addition.js';
+import {copyNativeBarrierAdditionReference,gateRuinAnimalRoute} from '../src/world/native-barrier-addition.js';
 import {copyNativeRuinMotors,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredGateRemovalReference,recoveredSharedWorkerGate,requiresStationaryCropWaveProof} from '../src/world/native-worker-route-recovery.js';
 import {sameNativeWorldBoundary} from '../src/world/native-world-boundary.js';
 import {recoveredWallRepairs} from '../src/world/restored-wall-repair-reference.js';
@@ -36,7 +36,7 @@ async function assertColdFarmSurfaceRecovery(source,state,motorId){
  const boundary=source.execution.binding.reference.worldBoundary;
  for(const phase of ['foreign-Draw','newer-replay','cold-replay']){
   const calls=[],required=phase==='foreign-Draw'?{...boundary,nativeSession:boundary.nativeSession+1}:boundary;
-  const deps={copyNativeRuinMotors,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,
+  const deps={gateRuinAnimalRoute,copyNativeRuinMotors,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,
    recoveredCropWaveFinishedBodies,recoveredGateRemovalReference,recoveredSharedWorkerGate,requiresStationaryCropWaveProof,
    sameNativeWorldBoundary,recoveredWallRepairs,recoveryHold:source.holdId,state,stream:{status:()=>({sequence:source.publicationSequence})},
    remoteGpu:{requiredNativeWorldBoundary:()=>required},terrainSupport:{},
@@ -89,6 +89,45 @@ async function withPreparedFrame(f,pending){
  if(failure)throw failure;
  return result;
 }
+
+test('one solid wall placement charges only after the prepared world is acquired',async()=>{
+ const opening=await createSpatialCampaignOpening({seed:259,biome:'desierto',culture:'mapungubwe'});
+ const {state,loaded}=opening,chunkKeys=[...loaded.keys()];
+ await opening.dispose();
+ const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true});
+ const command={kind:'placeStructure',id:'place-single-solid-wall',
+  structure:{kind:'wall',material:'zarzas',gate:false,x:55,z:20,yaw:0}};
+ try{
+  const before=f.snapshot();
+  await withPreparedFrame(f,f.authority.prepareNativeStructureCommand(command));
+  const cancelled=f.records.findLast(row=>row.kind==='barrier-addition');
+  assert(cancelled?.packet);
+  assert.equal(cancelled.committed,false);
+  assert.deepEqual(f.snapshot().structures,before.structures);
+  assert.deepEqual(f.snapshot().ledger,before.ledger);
+  await withPreparedFrame(f,f.authority.finishNativeStructureCommand(command));
+  await assert.rejects(cancelled.packet.presented);
+  assert.deepEqual(f.snapshot().ledger,before.ledger);
+
+  await withPreparedFrame(f,f.authority.prepareNativeStructureCommand(command));
+  const acquired=f.records.findLast(row=>row.kind==='barrier-addition');
+  const result=await withPreparedFrame(f,f.structureCommand(command));
+  assert.equal(result.value,true,result.rejection);
+  await withPreparedFrame(f,f.authority.finishNativeStructureCommand(command));
+  await acquired.packet.presented;
+  const after=f.snapshot(),wall=after.structures.at(-1),proof=result.nativeWorldResources[0].nativeBarrierAdditionBinding;
+  const [part]=spatialStructureBarriers(wall);
+  assert.equal(wall.gate,false);
+  assert.deepEqual(after.ledger.entries[command.id],rational(-wall.cost));
+  assert.equal(result.events.filter(row=>row.type==='PlacementCommitted'&&row.targetId===wall.id).length,1);
+  assert.deepEqual(proof.reference.additions,[{entityId:wall.id,...Object.fromEntries(
+   Object.entries(part).map(([key,value])=>[key,Math.fround(value)]))}]);
+  assert.equal(proof.nativeIds.length,1);
+  assert.deepEqual(f.host.inspect().nativeRouteFrame.worldBoundary,proof.reference.worldBoundary);
+  const save=f.command({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true});
+  assert.deepEqual(save.nativeAuthorityCheckpoint.wallOwners.find(owner=>owner.entityId===wall.id).ids,proof.nativeIds);
+ }finally{await f.close();}
+});
 
 for(const [biome,culture,x,z,yaw] of [
  ['gran-rio','mapungubwe',64,0,Math.PI/2],

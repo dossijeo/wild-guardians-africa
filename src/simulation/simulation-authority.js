@@ -1854,11 +1854,20 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const travel=wasm.spatial_world_gate_enclosure_travel(Number(gate.entityId.slice(10)),gate.modelId,gate.x,gate.z,gate.yaw,gate.sx,gate.sz,rows.length);
     return travel?{...(travel<0?{gateOpenDirection:-1}:{}),...(Math.abs(travel)<90?{gateOpenDegrees:Math.abs(travel)}:{})}:null;
   };
+  function nativeSolidWallAddition(wall){
+    const parts=spatialStructureBarriers(wall);
+    if(parts.length!==1||(parts[0].passMask??0)!==0)throw Error('Native solid wall quote changed shape class');
+    const {x,z,halfX,halfZ,yaw}=parts[0];
+    return {entityId:wall.id,x:Math.fround(x),z:Math.fround(z),halfX:Math.fround(halfX),halfZ:Math.fround(halfZ),yaw:Math.fround(yaw),passMask:0};
+  }
   function nativeStructureQuote(quoted){
     const plan=quoted.plan,entity=plan?.entity;
     if(entity){
-      if(!entity.gate||entity.kind!=='wall'||entity.status!=='intact'||!isFixedGate(entity)&&!nativeGateModelId(entity.material)||plan.suppression.some(key=>!game.suppressed.includes(key))||coincidentRuins(game,[entity]).length)return null;
+      if(entity.kind!=='wall'||entity.status!=='intact'||
+         entity.gate&&!isFixedGate(entity)&&!nativeGateModelId(entity.material)||
+         plan.suppression.some(key=>!game.suppressed.includes(key))||coincidentRuins(game,[entity]).length)return null;
       const signature=JSON.stringify({entity,cost:plan.cost,suppression:plan.suppression});
+      if(!entity.gate)return {quoted,gates:[],solids:[entity],additions:[nativeSolidWallAddition(entity)],signature};
       if(isFixedGate(entity))return {quoted,gates:[],solids:[entity],additions:[{entityId:entity.id,proxies:fixedGateProxies(entity)}],signature};
       return {quoted,gates:[nativeGatePlacement(entity)],solids:[],additions:[],signature};
     }
@@ -1868,12 +1877,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const gatePieces=plan.pieces.filter(piece=>piece.gate),arches=gatePieces.filter(isFixedGate),rigid=plan.pieces.filter(piece=>!piece.gate);
     const gates=gatePieces.filter(piece=>!isFixedGate(piece)).map(nativeGatePlacement);
     if(plan.gates!==gatePieces.length||plan.updates.length!==gatePieces.length||plan.updates.some(update=>!gatePieces.some(piece=>piece.id===update.id))||gates.some(gate=>!gate.modelId)||gates.length&&arches.length)return null;
-    const additions=rigid.map(piece=>{
-      const parts=spatialStructureBarriers(piece);
-      if(parts.length!==1||(parts[0].passMask??0)!==0)throw Error('Native solid wall quote changed shape class');
-      const {x,z,halfX,halfZ,yaw}=parts[0];
-      return {entityId:piece.id,x:Math.fround(x),z:Math.fround(z),halfX:Math.fround(halfX),halfZ:Math.fround(halfZ),yaw:Math.fround(yaw),passMask:0};
-    });
+    const additions=rigid.map(nativeSolidWallAddition);
     additions.unshift(...arches.map(piece=>({entityId:piece.id,proxies:fixedGateProxies(piece)})));
     return {quoted,gates,solids:[...arches,...rigid],additions,signature:JSON.stringify({pieces:plan.pieces,cost:plan.cost,updates:plan.updates,suppressed:plan.suppressed,repairableRuins:plan.repairableRuins})};
   }

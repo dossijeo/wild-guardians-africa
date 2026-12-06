@@ -3678,6 +3678,17 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     conservó el muro a 60 HP. La ruina mantiene t929,45 y la incursión
     termina con el centro a 550 HP y Draw drenado.
     [Recibo del guardado con muro fijo](performance/native-desert-moving-ruin-solid-wall-checkpoint-20261206.json).
+    La colocación individual de una Zarza sólida pasa por la misma
+    admisión nativa de colisión y Draw que un tramo. Antes de adquirir la
+    propuesta, cancelar conserva tanto el terreno como el saldo. En
+    NVIDIA se comprobó el primer envío de la compra y el guardado con una
+    huella nativa. El recorrido determinista compró el muro y la segunda
+    hoja desde el amanecer original de Desierto 259. El checkpoint que
+    produjo se recargó por «Continuar» en NVIDIA y conservó el muro a 100
+    HP hasta el fin de incursión. Otra ubicación probada cambia el punto
+    de entrada y hace que la hiena elija el centro al nacer, un caso que
+    la admisión actual de esa incursión todavía rechaza.
+    [Recibo de colocación individual](performance/native-single-solid-wall-placement-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.
