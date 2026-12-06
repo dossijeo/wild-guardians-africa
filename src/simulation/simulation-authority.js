@@ -2107,8 +2107,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         planner.flushTaskEvents();planner.flushNativeIntentControl();
         if(gate){
           const motion=nativeProduction.unpublishedAnimalMotion(animal.id,sequence);
-          if(motion?.reference.kind===26&&motion.reference.purpose==='retreat')
-            return {version:1,kind:26,actorId:motion.reference.actorId,worldBoundary:motion.reference.worldBoundary};
+          const ref=motion?.reference,successor=ref?.purpose==='center'&&nativeGateCollapseSuccessor(game,animal);
+          // A route that finishes acquisition during quiescence needs its
+          // confirmed source before Surface can adopt it and prepare ruin.
+          if(ref?.kind===26&&(ref.purpose==='retreat'||successor?.gate===gate&&
+             planner.nativeWorkerHomeInactive(successor.worker.id)&&
+             successor.center.id==='structure-'+ref.targetId))
+            return {version:1,kind:26,actorId:ref.actorId,worldBoundary:ref.worldBoundary};
         }
         draft=gate?planner.prepareNativeGateRuin(gate,end):planner.prepareNativeSolidWallRuin(walls,end,expiringShield,rate);
         if(!draft)throw Error('Native gate ruin awaits its acquired animal route');

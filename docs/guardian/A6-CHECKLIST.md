@@ -3391,7 +3391,19 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     Desde el amanecer, NVIDIA dibuja también el golpe y la marcha hacia el
     centro. Al preparar el derrumbe, Surface espera incorporar la publicación
     7055 de esa marcha, mientras autoridad espera el paquete de derrumbe.
-    Pasan 219 controles y el build empaquetado. Quedan abiertos ambos cortes.
+    Pasan 219 controles y el build empaquetado en ese incremento.
+    El golpe terminado ahora conserva la pose nativa mientras la hoja cae
+    con el civil refugiado. Si la marcha al centro termina de adquirirse al
+    preparar el derrumbe con el civil refugiado, se publica antes de consumir
+    el mismo subpaso. Pasan los dos controles de este orden y los dos de
+    recuperación con un motor que sigue en movimiento.
+    Desde el guardado con Home activo a 915,05 s, NVIDIA presentó el derrumbe
+    en el cuadro 94 a 942,79 s, con el cuerpo 2 y la hoja 14, tras Home19.
+    El centro bajó de 600 a 575 y luego a 550. La incursión terminó, el cuadro
+    192 mostró la ausencia de la hiena y Draw drenó al volver al menú.
+    La repetición desde el amanecer volvió a agotar el plazo tras descartar
+    el cuadro Home 2037. Surface esperaba el reemplazo y Draw aún no lo había
+    presentado. El recorrido completo desde el amanecer sigue abierto.
     [Reproducción](../../tools/guardian/replay_desert_gate_ruin_flight.mjs).
     [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una

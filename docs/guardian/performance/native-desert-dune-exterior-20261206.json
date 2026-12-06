@@ -606,6 +606,52 @@
             "firstFailure": "Native publication boundary did not arrive",
             "gateRuinSubmitted": false
           }
+        },
+        "refugedGateRuinAndSourcePublication": {
+          "baseline": "09e27e887",
+          "reference": "DetourCrowd 1.6.0 keeps an agent when resetting its target. DetourTileCache revalidates the obstacle reference before processing deferred removal. Wild Guardians keeps the established body owner and checks the exact gate and acquired approach before the existing publication cut.",
+          "referenceSources": [
+            "https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/DetourCrowd/Source/DetourCrowd.cpp#L608-L626",
+            "https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/DetourTileCache/Source/DetourTileCache.cpp#L502-L554"
+          ],
+          "stationaryRegression": "Hold the gate Approach READY until Home arrives, then verify Home19 commits before Strike27. The previous bridge rejects the next tick after the lethal hit. The completed strike now supplies the stationary pose while the gate is collapsing and the worker is natively inactive.",
+          "publicationRegression": "Hold the Approach26 toward the center until quiescence reaches the due ruin substep with the worker already in refuge. The retiring gate needs the exact acquired approach to be published before Surface can adopt it. The cut preserves the unspent substep. Removing this branch leaves the publication test red.",
+          "finalFocusedRegression": {
+            "passed": 4,
+            "includes": "Both Home19 orderings and both moving-peer recovery cuts.",
+            "reasonForScope": "The broader publication cut failed recovery with the peer still moving. Requiring the worker to be natively inactive restores the existing ordering for that case."
+          },
+          "build": "Packed WebGPU Worker bundle passed.",
+          "physicalFromDawn": {
+            "adapter": "NVIDIA Turing",
+            "seed": 259,
+            "rejectedHomeFrame": 2037,
+            "rejectedHomeTicket": 6,
+            "retryDeadlineElapsedMs": 10093.33,
+            "surfaceAppliedSequenceAtFailure": 6815,
+            "authorityConfirmedSequence": 6876,
+            "replacementPresentedBeforeDeadline": false,
+            "outcome": "The original Home retry expired while waiting for the replacement. This run stopped before the first submitted gate approach."
+          },
+          "physicalFromHomeCheckpoint": {
+            "adapter": "NVIDIA Turing",
+            "startingAt": 915.0499999996277,
+            "gateApproachFrame": 75,
+            "gateStrikeFrame": 86,
+            "gateHitAt": 941.3916155955151,
+            "ruinFrame": 94,
+            "ruinAt": 942.7916155955138,
+            "barrierVersion": 12,
+            "retainedGateId": 14,
+            "retainedAnimalBodyId": 2,
+            "workerHasRetired": true,
+            "centerHits": [575, 550],
+            "raidEndedAt": 983.9416155954764,
+            "firstAnimalAbsenceFrame": 192,
+            "drawDrained": true,
+            "pageErrors": 0,
+            "consoleMissingResourceMessages": 2
+          }
         }
       }
     },

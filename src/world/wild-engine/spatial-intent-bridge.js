@@ -1962,15 +1962,18 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const shelteredCrop=peer?nativeMovingHomeCropRaid(state,animal,peer):nativeShelteredSingleCenterNight(state,animal);
     const gateSuccessor=nativeDesertGateCenterSuccessor(state,animal);
     const liveGateFlight=flight&&gateSuccessor?.worker===flight;
-    const shelteredGateCenter=!flight&&gateSuccessor?.gate.status==='ruined'&&nativeWorkerHomeInactive(gateSuccessor.worker.id);
+    const gateStrike=animal&&acquiredAnimals.get(numericId(animal.id));
+    const shelteredGateOwner=!flight&&gateSuccessor&&nativeWorkerHomeInactive(gateSuccessor.worker.id);
+    const shelteredGateCenter=shelteredGateOwner&&gateSuccessor.gate.status==='ruined';
+    const shelteredGateCollapse=shelteredGateOwner&&gateSuccessor.gate.status==='collapsing'&&
+      gateStrike?.reference.kind===27&&gateStrike.reference.purpose==='gate';
     if(state!==owningState||!animal?.hitApplied||animal.status!=='walking'||
        !wave&&(state.raid?.animals.length!==1||state.raid.animals[0]!==animal||
-         animal.species!=='warthog'&&!shelteredCrop&&!liveGateFlight&&!shelteredGateCenter&&
+         animal.species!=='warthog'&&!shelteredCrop&&!liveGateFlight&&!shelteredGateCenter&&!shelteredGateCollapse&&
          !(peer?nativeMovingHomeCenterRaid(state,animal):nativeShelteredCenterActor(state,animal)))||
        animal.magicDown||(animal.magicStunUntil??0)>state.elapsed||
        !state.workers.every(w=>w===flight||w.status==='home'&&!w.raidReturn&&!w.nativeRouteAdmission))return null;
     if(!retreat&&!(animal.hitsRemaining>0)||retreat!==nativeRetreatBudgetAllowed(state,animal))return null;
-    const gateStrike=acquiredAnimals.get(numericId(animal.id));
     if(gateStrike?.reference.kind===27&&gateStrike.reference.purpose==='gate'){
       const {reference,attackId}=gateStrike,gate=state.structures.find(s=>s.id==='structure-'+reference.targetId);
       const collapse=!retreat&&nativeGateCollapseSuccessor(state,animal);
