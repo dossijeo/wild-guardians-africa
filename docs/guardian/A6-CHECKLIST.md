@@ -3700,7 +3700,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     independientes llegaron al mismo amanecer. La mediana de envío fue
     33,33 y 33,32 ms. Los máximos de 594,52 y 527,26 ms ocurrieron al
     reanudar, con el siguiente paquete ya admitido durante más de
-    480 ms. Quedan por atribuir los saltos y calificar C4 a 60 Hz.
+    480 ms. Dos trazas posteriores reprodujeron el salto al volver a
+    dibujar el mismo paquete, junto a un flush de rasterización de Edge
+    de 440 y 434 ms. En el control intermedio, con rasterización por CPU
+    y WebGPU en la misma NVIDIA, el mayor salto fue de 100 ms. Quedan
+    por identificar la capa pintada, el motivo de la espera y la
+    presentación a 60 Hz.
     [Recibo de colocación individual](performance/native-single-solid-wall-placement-20261206.json) ·
     [Control de ataque directo](performance/native-desert-direct-center-20261206.json) ·
     [Cadencia de Draw](performance/native-desert-direct-center-cadence-20261206.json).

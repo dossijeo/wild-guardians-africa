@@ -995,5 +995,128 @@
         }
       ]
     }
-  ]
+  ],
+  "resumeTrace": {
+    "browser": "Microsoft Edge 158.0.4370.61, headless, NVIDIA Turing for WebGPU in all three sessions.",
+    "scenario": "Three independent browser profiles with the same scheduled-opening save and joint frame at saved clock. The middle session alone used --disable-gpu-rasterization. The other flags and viewport matched the two full night recordings. OS and driver caches were uncontrolled.",
+    "window": "From the joint submit through the first submit 15 packet sequence numbers later. Replays are included. CDP returned all three captures without reported data loss.",
+    "timing": "Spans use the CDP monotonic clock. Listed offsets in worst are relative to the preceding submit mark. The two default runs each showed no intervening Draw callback before the callback that submits. The two late Draw callbacks took 5.589 and 4.703 ms from FireAnimationFrame entry to return.",
+    "finding": "With the default browser flags both maxima were replays of the same packet 74. Each overlapped a raster flush in CrGpuMain with much less recorded thread time than elapsed time. The next Viz BeginFrame then reached Draw. In the middle session Chromium raster flushes were absent, WebGPU still used NVIDIA, and the maximum was 100.394 ms. This isolates a rasterization-related contributor to this headless startup stall. It leaves the painted layer, wait mechanism and 60 Hz presentation open.",
+    "closeScope": "The first trace completed before the ordinary menu call. The game stayed open with saveAvailable false and the probe timed out waiting for a drain. The next two probes closed the browser after the trace. Drain evidence comes from the two complete runs through Dawn above.",
+    "runs": [
+      {
+        "tag": "resume-trace-one",
+        "traceHash": "ebfe946a3d24b203f86f9bcaf745e2f76ec943106abbb5b182e42991daf93766",
+        "spanMs": 2090.509,
+        "frameMarks": 39,
+        "joint": 60,
+        "adapter": "turing",
+        "rasterFlushes": 23,
+        "maxRasterFlush": {
+          "atMs": 92.975,
+          "wallMs": 439.841,
+          "threadMs": 38.535
+        },
+        "worst": {
+          "ms": 543.159,
+          "from": 74,
+          "to": 74,
+          "longestRequest": {
+            "atMs": 90.765,
+            "wallMs": 442.088,
+            "threadMs": 40.646
+          },
+          "firstViz": {
+            "atMs": 537.373,
+            "wallMs": 0.15,
+            "threadMs": 0.133
+          },
+          "firstDrawRaf": {
+            "atMs": 537.609,
+            "wallMs": 5.589,
+            "threadMs": 5.016
+          },
+          "drawRafs": [
+            537.649
+          ]
+        },
+        "fullTraceLargestMs": 543.159,
+        "close": "Error: Timed out: Draw drain"
+      },
+      {
+        "tag": "resume-raster-control",
+        "traceHash": "966cf10dea40589be2649a0215e6ace1a7bf7cbbc733e9730610b1bc7aa044c2",
+        "spanMs": 1369.872,
+        "frameMarks": 40,
+        "joint": 60,
+        "adapter": "turing",
+        "rasterFlushes": 0,
+        "maxRasterFlush": null,
+        "worst": {
+          "ms": 100.394,
+          "from": 74,
+          "to": 75,
+          "longestRequest": {
+            "atMs": 95.075,
+            "wallMs": 2.155,
+            "threadMs": 1.315
+          },
+          "firstViz": {
+            "atMs": 14.674,
+            "wallMs": 0.083,
+            "threadMs": 0.078
+          },
+          "firstDrawRaf": {
+            "atMs": 94.374,
+            "wallMs": 6.708,
+            "threadMs": 6.667
+          },
+          "drawRafs": [
+            94.417
+          ]
+        },
+        "fullTraceLargestMs": 100.394,
+        "close": "browser"
+      },
+      {
+        "tag": "resume-raster-repeat",
+        "traceHash": "d85723e05f641c6e7ab54d3e117e91b9bf6a36e7fbb6ffb61e4d13d930cb55b5",
+        "spanMs": 2169.055,
+        "frameMarks": 41,
+        "joint": 60,
+        "adapter": "turing",
+        "rasterFlushes": 24,
+        "maxRasterFlush": {
+          "atMs": 89.562,
+          "wallMs": 433.859,
+          "threadMs": 39.75
+        },
+        "worst": {
+          "ms": 575.783,
+          "from": 74,
+          "to": 74,
+          "longestRequest": {
+            "atMs": 87.922,
+            "wallMs": 435.538,
+            "threadMs": 41.418
+          },
+          "firstViz": {
+            "atMs": 570.839,
+            "wallMs": 0.101,
+            "threadMs": 0.088
+          },
+          "firstDrawRaf": {
+            "atMs": 571.117,
+            "wallMs": 4.703,
+            "threadMs": 4.664
+          },
+          "drawRafs": [
+            571.166
+          ]
+        },
+        "fullTraceLargestMs": 575.783,
+        "close": "browser"
+      }
+    ]
+  }
 }
