@@ -638,6 +638,20 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    encounterFlightCut=null;
    return {version:1,kind:26,actorId:proof.actorId,worldBoundary:proof.worldBoundary};
   }
+  if(nativeWorkerLifecycle&&game.biome==='desierto'&&session.core.wasm.nav_desert_home_spawn_clear){
+   nav.nightHomeSpawnCheck=(state,plan)=>{
+    const worker=nativeRaidFlightWorker(game);
+    if(state!==game||game.raid||plan!==game.nightPlan||plan.introductory!==true||plan.group.length!==1||
+       plan.group[0]!=='warthog'||worker?.nativeRouteAdmission!=='native-home'||worker.status!=='returning'||
+       !nativeGateOwners.length||!nativeGateOwners.some(gate=>gate.gateOpen>0)||
+       !civilShieldPhysicsAvailable())return null;
+    const moving=planner.nativeHomeRouteExecution(worker.id);
+    if(!moving||moving.arrived||moving.executedThrough!==game.elapsed)return null;
+    const {routeHandle,assignmentSequence}=moving.nativeRoute;
+    return (point,radius)=>session.core.wasm.nav_desert_home_spawn_clear(routeHandle.session,moving.actorId,
+      assignmentSequence,point.x,point.z,radius)===1;
+   };
+  }
   function prepareRaidFlightAnimal(event,carryStop=null,crop=null){
    const movingHome=nativeWorkerLifecycle&&nativeMovingHomeCenterRaid(game);
    const estuaryNight=movingHome&&game.biome==='manglares',gatedNight=movingHome&&(game.biome==='desierto'||estuaryNight);

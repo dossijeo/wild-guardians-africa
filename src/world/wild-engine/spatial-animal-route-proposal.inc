@@ -944,3 +944,30 @@ EMSCRIPTEN_KEEPALIVE int nav_flight_center_origin_clear(double session,double wo
  const int biome=spatial_world_biome();
  return flightCropOriginClear(session,worker,sequence,x,z,radius,1,separatedCenterFlightBiome(biome)?biome:1);
 }
+
+// Select the Desert birth before revoking Home. Use the same profile, exact
+// origin and destination as the replacement Home proposal, without issuing it.
+EMSCRIPTEN_KEEPALIVE int nav_desert_home_spawn_clear(double session,double worker,double sequence,double x,double z,double radius){
+ const int origin=flightCropOriginClear(session,worker,sequence,x,z,radius,1,1);
+ if(origin!=1)return origin;
+ const auto& s=state();const auto& intent=s.activeIntents.at(uint64_t(worker));
+ if(!nativeHomeBodyCurrent(s,intent))return -2;
+ const auto& route=s.routeSlots[intent.slot];const auto& pose=route.executionPose;
+ const auto source=homeRouteSourceView(route.homeBinding->source.get(),route.homeBinding->requestSource.get());
+ const int previous=lazy_selected_context();if(previous!=source.profile)spatial_select_nav_profile_index(source.profile);
+ const int count=spatial_world_route_cached(float(pose[0]),float(pose[1]),float(source.homeX),float(source.homeZ));
+ int result=count<0?-6:0;
+ if(count>0){
+  const float* points=spatial_world_route_ptr();
+  const double reach=radius+std::max(1.1,source.radius)+1e-7;
+  FlightPoint from{pose[0],pose[1]};
+  result=points[count*2-2]==float(source.homeX)&&points[count*2-1]==float(source.homeZ)?1:0;
+  for(int i=0;result==1&&i<count;i++){
+   const FlightPoint to{points[i*2],points[i*2+1]};
+   if(pointFlightSegmentDistance({x,z},from,to)<=reach)result=0;
+   from=to;
+  }
+ }
+ if(previous!=source.profile)spatial_select_nav_profile_index(previous);
+ return result;
+}

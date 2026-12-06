@@ -161,8 +161,48 @@
       "nextFailure": "Native Home is obsolete or lacks direct stationary/assignment proof"
     }
   },
+  "continueCameraClearance": {
+    "view": {
+      "bounds": [-24, -120, 216, 120],
+      "eye": [81.54427161156724, 17.470671997662546],
+      "target": [72, 0]
+    },
+    "previousBirth": [70.36397803178758, 6.528047877989894],
+    "selectedBirth": [71.11539211834015, 39.074596566872344],
+    "selectedExit": [68.73362063836005, 40.89864827040308],
+    "nativeCheck": "nav_desert_home_spawn_clear",
+    "deterministicHost": {
+      "spawnAt": 324.7823808535468,
+      "sharedHomeAndApproach": true,
+      "target": "structure-2",
+      "centerHitPoints": [580, 560],
+      "raidEnded": 374.5199999999491,
+      "focusedSuitePassed": 68
+    },
+    "nvidiaContinue": {
+      "adapter": "NVIDIA Turing",
+      "homeFrame": 29,
+      "homeAge": 0,
+      "jointFrame": 59,
+      "jointDrawElapsed": 331.1859046828316,
+      "bodies": [1, 2],
+      "animalProgramFrames": [59, 164, 173, 176, 188],
+      "animalProgramKinds": [26, 27, 26, 27, 26],
+      "animalProgramAges": [0, 0, 0, 0, 0],
+      "centerHitPoints": [580, 560],
+      "gateHitPoints": [60, 60],
+      "raidEnded": 386.7059046827811,
+      "absenceFrame": 223,
+      "drained": true
+    },
+    "build": {
+      "standaloneSha256": "44f26b8243d700e398ebf55eed271747ff3957f98ccf6321644f220d68915f0c",
+      "threadedSha256": "fe237fd32ede7cdb7fc9085376288dd1dd6e5eff6926a899ef40fe57fe5caea4",
+      "addedExport": "nav_desert_home_spawn_clear"
+    }
+  },
   "limits": [
     "The working center took the two hits; neither gate collapsed.",
-    "The shared flight and retreat have not completed on hardware for this layout."
+    "The shared flight and retreat completed from the pre-birth Continue checkpoint."
   ]
 }

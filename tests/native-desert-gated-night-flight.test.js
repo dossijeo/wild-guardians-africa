@@ -154,7 +154,8 @@ async function advanceDrawing(world,command,publish){
  return result;
 }
 
-test('a Desert raid takes over a restored Home after its last gate crossing', {timeout:30000}, async()=>{
+for(const view of [null,{bounds:[-24,-120,216,120],eye:{x:81.54427161156724,z:17.470671997662546},target:{x:72,z:0}}])
+test(`a Desert raid takes over a restored Home after its last gate crossing (${view?'Continue camera':'saved camera'})`, {timeout:30000}, async()=>{
  const saved=gunzipSync(readFileSync(new URL('./fixtures/desierto709-dune-home-before-raid.json.gz',import.meta.url))).toString();
  const state=deserialize(saved),{port1,port2}=new MessageChannel(),session='desert-dune-home',errors=[];
  const producer=createTerrainPublication({port:port1,session,epoch:session,retainRevisions:true});
@@ -184,12 +185,14 @@ test('a Desert raid takes over a restored Home after its last gate crossing', {t
   await untilProduction(world,()=>world.records.some(row=>row.kind==='home-route'&&row.committed));
   const original=world.records.find(row=>row.kind==='home-route').resources;
   assert.deepEqual(original.gates,[]);
+  if(view)await publish(await world.command({kind:'setNavigationView',view}));
   let joint,spawn,ended;
   const damage=[];
   for(let turn=0;turn<1200&&!ended;turn++){
    const next=await advanceDrawing(world,step,publish);
    const born=next.events.find(event=>event.type==='RaidSpawned');
    if(born){
+    if(view)assert.notDeepEqual(born.raidFacts.actors[0].spawn,{x:70.36397803178758,z:6.528047877989894},'the Continue camera cannot put the animal on the civil corridor');
     assert(!next.residency.missing.includes('5,-1'),'a discarded crop search cannot precede the selected center approach');
     spawn=born;
    }

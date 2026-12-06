@@ -5537,6 +5537,24 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_flight_center(double session,double act
      target==s.targets.end()||!intactAttackCenter(target->second)||
      !spatialReadBody(uint64_t(bodyId),origin)||origin.kind!=1||origin.flags!=1||
      flightCropOriginClear(session,worker,sourceSequence,origin.x,origin.z,origin.r,2,biome)!=1)return -2;
+  if(biome==1&&!s.gates.empty()&&s.attackRouteInput.size()==size_t(count)*2){
+    // The coarse path can cut a moving gate envelope when it approaches
+    // the center from the other side. Keep the chosen service point and
+    // use the existing swept search before publishing the pending corridor.
+    double x=origin.x,z=origin.z;
+    for(int i=0;i<count;i++){
+      const float nx=s.attackRouteInput[i*2],nz=s.attackRouteInput[i*2+1];
+      if(spatial_animal_attack_segment_clear(x,z,nx,nz,origin.r)!=1){
+        const int swept=spatial_world_animal_retreat_route(float(origin.x),float(origin.z),float(approachX),float(approachZ),origin.r);
+        if(swept<=0||swept>4096)break;
+        const float* points=spatial_world_route_ptr();
+        if(points[swept*2-2]!=float(approachX)||points[swept*2-1]!=float(approachZ))break;
+        s.attackRouteInput.assign(points,points+size_t(swept)*2);count=swept;
+        break;
+      }
+      x=nx;z=nz;
+    }
+  }
   return requestAnimalAttackRoute(actor,targetId,targetId,origin,bodyId,count,approachX,approachZ,1,yaw,phase);
 }
 EMSCRIPTEN_KEEPALIVE int nav_animal_plan_flight_gate(double session,double actor,double targetId,double mechanism,

@@ -259,6 +259,7 @@ export function cameraRaidEntry(s,specs,bounds,nav,view=nav.raidView,maxSearches
         if(!nav.walkable(point.x,point.z,radius,null,false)||!nav.walkable(exit.x,exit.z,radius,null,false))continue;
         if(points.some((p,j)=>dist(p,point)<=specs[j].radius+radius+1))continue;
         if(nav.segmentClear?!nav.segmentClear(point,exit,radius,null,false):!nav.path(point,exit,radius,null,false))continue;
+        if(nav.raidSpawnAllowed&&!nav.raidSpawnAllowed(point,radius))continue;
         const targets=[...centers,...walls].sort((a,b)=>dist(a,point)-dist(b,point)).slice(0,2);
         let reachable=!targets.length;
         for(const target of targets){
@@ -328,7 +329,7 @@ function baseRaidEntry(s,specs,bounds,preferredSide,nav){
             {x:along+offset,z:side===3?maxZ-inset:minZ+inset};
           const point={x:exit.x+(side===0?3:side===1?-3:0),z:exit.z+(side===2?3:side===3?-3:0)};
           const clear=()=>nav.segmentClear?nav.segmentClear(point,exit,radius,null,false):!!nav.path(point,exit,radius,null,false);
-          if(point.x-radius>=minX&&point.x+radius<=maxX&&point.z-radius>=minZ&&point.z+radius<=maxZ&&nav.walkable(point.x,point.z,radius,null,false)&&nav.walkable(exit.x,exit.z,radius,null,false)&&points.every((p,j)=>dist(p,point)>specs[j].radius+radius+1)&&clear()){
+          if(point.x-radius>=minX&&point.x+radius<=maxX&&point.z-radius>=minZ&&point.z+radius<=maxZ&&nav.walkable(point.x,point.z,radius,null,false)&&nav.walkable(exit.x,exit.z,radius,null,false)&&points.every((p,j)=>dist(p,point)>specs[j].radius+radius+1)&&clear()&&(!nav.raidSpawnAllowed||nav.raidSpawnAllowed(point,radius))){
             spawn=point;retreats.push(exit);break;
           }
         }
@@ -365,14 +366,19 @@ export function spawnRaid(s,plan,nav,daytime=false) {
   const focus=s.structures.find(operational)??s.villages[0];
   const specs=group.map(id=>({spec:animalSpec(id),radius:ANIMAL_ACTIONS.animals[id].presentation.footprint.radius}));
   const bounds=validActiveBounds(nav.activeBounds)?[...nav.activeBounds]:activeChunkRegion(focus).bounds;
-  const prepared=nav.preparedRaidEntry?.(s,group,bounds);
+  const homeSpawnCheck=nav.nightHomeSpawnCheck?.(s,plan);
+  const prepared=homeSpawnCheck?null:nav.preparedRaidEntry?.(s,group,bounds);
   if(prepared)warmRaidNavigation(nav,prepared.warmth);
   const preferredSide=randomInt({rng:s.rng},0,3);
   const selectionKey=raidEntryKey(s,nav,group,bounds)??JSON.stringify([s.rng,nav.version,group,bounds,nav.raidView,s.structures.map(t=>[t.id,t.status,t.hp>0])]);
   if(nav.raidEntryDemand?.key!==selectionKey)delete nav.raidEntryDemand;
   let cache=entrySelections.get(nav);if(!cache){cache=new Map();entrySelections.set(nav,cache);}let cached=cache.get(selectionKey);
-  if(!prepared&&!cached){cached={key:selectionKey,entry:chooseRaidEntry(s,specs,bounds,preferredSide,nav)};if(cache.size>=4)cache.delete(cache.keys().next().value);cache.set(selectionKey,cached);}
-  const entry=prepared?prepared.entry:cached.entry;
+  if(!prepared&&!cached&&!homeSpawnCheck){cached={key:selectionKey,entry:chooseRaidEntry(s,specs,bounds,preferredSide,nav)};if(cache.size>=4)cache.delete(cache.keys().next().value);cache.set(selectionKey,cached);}
+  // The civil pose moves while the night is pending. A cached layout cannot
+  // certify this tick's swept corridor, even when its terrain is unchanged.
+  const entry=homeSpawnCheck?chooseRaidEntry(s,specs,bounds,preferredSide,
+    Object.assign(Object.create(nav),{raidSpawnAllowed:homeSpawnCheck})):prepared?prepared.entry:cached.entry;
+  if(!entry&&homeSpawnCheck)delete nav.raidEntryDemand;
   const entries=entry?.entries,exits=entry?.exits;
   if(!entries){if(nav.raidEntryFailure?.key!==selectionKey){nav.raidEntryFailure={key:selectionKey,version:nav.version,group:[...group],bounds:[...bounds]};if(!s.messages.at(-1)?.text.includes('incursión espera una entrada físicamente exterior'))notice(s,'La incursión espera una entrada físicamente exterior transitable para su grupo completo.');}return false;}
   nav.raidEntryDemand={entry,radii:specs.map(v=>v.radius),key:selectionKey};

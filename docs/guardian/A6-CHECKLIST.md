@@ -3203,8 +3203,21 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     alternativo del facóquero. Conserva solicitudes anteriores y las de una
     selección sin corredor certificado. En CPU, el mismo guardado completa
     los dos golpes y la salida sin cargar esa región. En NVIDIA desapareció
-    el error de incorporación de terreno. El primer Approach26 sigue
-    pendiente por el rechazo de Home en un cuadro ordinario de Draw.
+    el error de incorporación de terreno. En ese primer control, el
+    rechazo de Home todavía precedía a Approach26.
+
+    En la cámara de Continuar, la primera entrada del facóquero se solapaba
+    con el corredor de regreso. La selección ya comprueba en WASM el
+    corredor de Home desde la pose ejecutada y conserva la primera entrada
+    exterior que lo despeja. El trazado animal usa el barrido nativo y
+    conserva el punto de ataque elegido cuando la ruta inicial pasa por la
+    envolvente de una hoja. El control determinista con la cámara capturada
+    presenta los dos cuerpos y termina la incursión. En NVIDIA, Continuar
+    dibuja Home18 a edad cero, presenta a los dos cuerpos en el cuadro 59
+    y completa dos golpes, retirada, ausencia en el cuadro 223 y drenaje.
+    Pasan 68 pruebas. Los dos portones conservan 60 HP. Sigue abierto el
+    derrumbe con un civil en tránsito.
+    [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.

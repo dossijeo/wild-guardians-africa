@@ -8,7 +8,8 @@ export function detourRaidFormation(proof,specs,bounds,nav){
   let selected=null;
   for(let i=0;i<proof.points.length&&!selected;i++){
    const point=proof.points[i];
-   if(!nav.walkable(point.x,point.z,radius,null,false)||entries.some((p,k)=>Math.hypot(p.x-point.x,p.z-point.z)<=specs[k].radius+radius+1))continue;
+   if(!nav.walkable(point.x,point.z,radius,null,false)||entries.some((p,k)=>Math.hypot(p.x-point.x,p.z-point.z)<=specs[k].radius+radius+1)||
+      nav.raidSpawnAllowed&&!nav.raidSpawnAllowed(point,radius))continue;
    for(let j=i+1;j<proof.points.length;j++){
     const exit=proof.points[j],distance=Math.hypot(point.x-exit.x,point.z-exit.z);
     if(distance<3)continue;if(distance>6)break;
