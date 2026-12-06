@@ -3724,6 +3724,17 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     políticas de velocidad nocturna. Tras reanudar, el guardado conserva
     la secuencia completa de hechos y la economía.
     [Pausa del portón 14 desde Continuar](performance/native-desert-scheduled-gate-menu-pause-20261206.json).
+
+    Con pérdida de Draw durante esa pausa, la prueba roja encontró
+    los dos cuerpos en el paquete del sustituto, con el portón fuera
+    de cámara y sin su reloj. Surface conserva para ese primer
+    paquete las hojas requeridas por la recuperación. El mismo
+    guardado en NVIDIA presenta el portón 14 y los dos cuerpos en el
+    cuadro 1, con el reloj de la pausa y los tickets del relevo.
+    «Volver a la finca» reanuda el motor y las dos rutas. El recorrido
+    termina con el centro a 525 HP y dos recibos de drenaje al salir
+    después del amanecer.
+    [Relevo durante la pausa](performance/native-desert-paused-gate-draw-recovery-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.

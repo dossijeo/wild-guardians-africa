@@ -218,6 +218,10 @@ export function createWebGpuAdmittedWall({prototypes,entity,elapsed,pipelineAdmi
   const current=()=>!closed&&!finished&&!signal?.aborted&&gatePreparation===participant&&slot.upToDate&&slot.active===wall&&(activated?binding.current():binding.canActivate());
   const retire=value=>{if(!value)return;const release=()=>value.dispose();if(typeof pipelineAdmission.deferRelease==='function')pipelineAdmission.deferRelease(wall,release);else release();};
   const participant={request:{object:wall,options:{signal,include:binding.materialAlternatives.map(r=>r.mesh),materialAlternatives:binding.materialAlternatives}},valid:current,
+   recoveryMesh(){
+    if(closed||!finished||!activated||slot.active!==wall||!binding.current())throw Error('Recovered gate motor is no longer resident');
+    return binding.mesh;
+   },
    ...(recoveredOpening?{openingWitness:{gateId:presentation.gateId,mesh:binding.mesh,openingNode:motion.openingNode,current:binding.current}}:{}),
    rollback(){if(!current())throw Error('Native gate rollback unavailable');if(activated){binding.rollback();activated=false;}},
    retarget(presentation,options){if(!current()||activated)throw Error('Native gate retarget unavailable');return binding.retarget(presentation,options);},

@@ -346,7 +346,7 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
   async function pauseOpening(gateId){
    await command({kind:'pause',reason:'menu'});
    assert(state.pauses.includes('menu'));
-   const frame=world.host.inspect().nativeRouteFrame;
+   let frame=world.host.inspect().nativeRouteFrame;
    assert.equal(frame.clockElapsed,state.elapsed);
    assert.equal(frame.bindings.find(row=>row.nativeHome)?.nativeHome.bodyId,1);
    assert.equal(frame.bindings.find(row=>row.nativeAnimalCrop)?.nativeAnimalCrop.bodyId,2);
@@ -354,11 +354,25 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
    const frozen={elapsed:state.elapsed,workers:state.workers,animals:state.raid.animals,walls:state.structures};
    const opening=frozen.walls.find(row=>row.id===`structure-${gateId}`).gateOpen;
    assert(opening>0&&opening<1);
+   if(replaceDraw==='paused-opening'){
+    draw=await recoverGateApproachWithHome(world,state,await retireDraw(world),{gateId,openingEnd:openingStartup.end});
+    const replacement=draw.host.inspect().nativeRouteFrame;
+    assert.equal(replacement.sequence,1);
+    assert.equal(replacement.clockElapsed,frame.clockElapsed);
+    for(const key of ['nativeHome','nativeAnimalCrop','nativeGate']){
+     const before=frame.bindings.find(row=>row[key]);
+     const after=replacement.bindings.find(row=>row[key]);
+     assert.notEqual(after[key].worldBoundary.ticket,before[key].worldBoundary.ticket);
+     assert.deepEqual({...after,[key]:{...after[key],worldBoundary:{
+      ...after[key].worldBoundary,ticket:before[key].worldBoundary.ticket}}},before);
+    }
+    frame=replacement;
+   }
    for(const nightFastForward of [false,true]){
     const paused=await command({kind:'advance',seconds:.5,steps:2,nightFastForward});
     assert.deepEqual(paused.events,[]);
     assert.deepEqual({elapsed:state.elapsed,workers:state.workers,animals:state.raid.animals,walls:state.structures},frozen);
-    assert.deepEqual(world.host.inspect().nativeRouteFrame,frame);
+    assert.deepEqual((draw?.host??world.host).inspect().nativeRouteFrame,frame);
    }
    await command({kind:'resume',reason:'menu'});
    assert(!state.pauses.includes('menu'));
@@ -1192,7 +1206,7 @@ test('A paid wall can send the second-night hyena directly to the center while H
  marker.homeOpening.motors[0].end=motor.end;
  marker.gates.find(gate=>gate.id===peerPurchase.id).reservedByHome=false;
  assert.throws(()=>savedNativeAuthorityOptions(serialize(invalid)),/Invalid saved Home gate opening/);
- const fromFlight=await playSecondNight(directCenterFlightSave,{pauseOpeningStartup:true});
+ const fromFlight=await playSecondNight(directCenterFlightSave,{pauseOpeningStartup:true,replaceDraw:'paused-opening'});
  const resumedHome=fromFlight.records.find(row=>row.kind==='home-route'&&row.committed);
  const resumedGate=resumedHome.resources.gates.find(row=>row.gateId===motor.gateId);
  assert.deepEqual(Array.from(resumedGate.rows).slice(0,6),[flight.at,0,motor.start,0,motor.end,1]);

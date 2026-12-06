@@ -1,5 +1,15 @@
 const resourceKey='__remoteGpuId';
 
+export function withUnculledRecoveryMeshes(meshes,render){
+ const culled=new Map(meshes.map(mesh=>[mesh,mesh.frustumCulled]));
+ try{
+  for(const mesh of culled.keys())mesh.frustumCulled=false;
+  return render();
+ }finally{
+  for(const [mesh,value] of culled)mesh.frustumCulled=value;
+ }
+}
+
 export function captureRemoteRecoveryPose(backend,meshes,camera,render){
  const original=backend.draw;
  let witness=null;
@@ -22,8 +32,7 @@ export function captureRemoteRecoveryPose(backend,meshes,camera,render){
 }
 
 export function captureRecoveredGateOpenings(backend,gates,camera,render){
- const draw=backend.draw,witness=new Map(),meshes=new Map(gates.map(gate=>[gate.mesh,{...gate,culled:gate.mesh.frustumCulled}]));
- for(const mesh of meshes.keys())mesh.frustumCulled=false;
+ const draw=backend.draw,witness=new Map(),meshes=new Map(gates.map(gate=>[gate.mesh,gate]));
  backend.draw=function(object,...args){
   const result=draw.call(this,object,...args);
   const gate=object.camera===camera&&meshes.get(object.object);
@@ -39,9 +48,9 @@ export function captureRecoveredGateOpenings(backend,gates,camera,render){
   return result;
  };
  try{
-  const rendered=render();
+  const rendered=withUnculledRecoveryMeshes([...meshes.keys()],render);
   return {rendered,witness:witness.size===gates.length?gates.map(gate=>witness.get(gate.gateId)):null};
- }finally{backend.draw=draw;for(const [mesh,gate] of meshes)mesh.frustumCulled=gate.culled;}
+ }finally{backend.draw=draw;}
 }
 
 export function captureRemoteGuardianPose(backend,root,camera,render){

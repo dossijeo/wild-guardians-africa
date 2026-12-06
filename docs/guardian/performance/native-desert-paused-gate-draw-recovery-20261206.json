@@ -1,0 +1,118 @@
+{
+  "sourceBaseline": "9f8cdceefb3a19a1b47fc5350521b757f777f87d",
+  "savedWorldSha256": "1bde6661683136c7fba4b2aa087ef58304adfaaa32a1687d50b73c436b58133a",
+  "scenario": "Desierto 259, scheduled Home opening of gate 14 while the recovered hyena approaches the center. Pause via the existing menu handler during the swing, then destroy the current Draw device while the menu is open.",
+  "baseline": {
+    "rawSha256": "79ae7d58bab9e372fa6a4ab2856e2d2f043129c2a527b2377cd2b5e6d1be0e70",
+    "clock": 929.3999999996147,
+    "expectedWorkerKind": 18,
+    "gateId": 14,
+    "bothBodiesBound": true,
+    "motorBound": false,
+    "worldAndClockMatched": true,
+    "firstReplacementSubmit": false
+  },
+  "frustumControl": {
+    "rawSha256": "a4d1751616a48dd0dc9aadf51a220df98a1293ed970bc461fe1287fb2220185a",
+    "mesh": {
+      "gateId": 14,
+      "visible": true,
+      "meshVisible": true,
+      "culled": true,
+      "inFrustum": false,
+      "valid": true
+    },
+    "firstReplacementSubmit": 1,
+    "limit": "The probe disabled culling for the diagnostic frame, then tried to read the snapshot before the new Surface had published. It ended at the runtime dispatch guard."
+  },
+  "production": {
+    "rawSha256": "72268f60c2d7eab39df89a136e4e4120d2897bd8c1cffbf889b1966dca8f9efb",
+    "adapter": "nvidia/turing",
+    "oldPacket": 81,
+    "pausedSubmits": 6,
+    "heldClock": 929.6499999996145,
+    "heldBy": [
+      "menu"
+    ],
+    "oldBindings": {
+      "nativeHome": {
+        "body": 1,
+        "actor": 12,
+        "ticket": 1,
+        "elapsed": 929.6499999042494,
+        "relativeTime": 2.5999999046325684
+      },
+      "nativeAnimalCrop": {
+        "body": 2,
+        "actor": 16,
+        "ticket": 3,
+        "elapsed": 929.6499999042494,
+        "relativeTime": 2.5999999046325684
+      },
+      "nativeGate": {
+        "gate": 14,
+        "ticket": 1,
+        "elapsed": 929.6499999042494
+      }
+    },
+    "replacementFrame": 1,
+    "replacementBindings": {
+      "nativeHome": {
+        "body": 1,
+        "actor": 12,
+        "ticket": 2,
+        "elapsed": 929.6499999042494,
+        "relativeTime": 2.5999999046325684
+      },
+      "nativeAnimalCrop": {
+        "body": 2,
+        "actor": 16,
+        "ticket": 4,
+        "elapsed": 929.6499999042494,
+        "relativeTime": 2.5999999046325684
+      },
+      "nativeGate": {
+        "gate": 14,
+        "ticket": 2,
+        "elapsed": 929.6499999042494
+      }
+    },
+    "firstFrameMotor": {
+      "gateId": 14,
+      "visible": true,
+      "meshVisible": true,
+      "culled": false,
+      "inFrustum": false,
+      "valid": true
+    },
+    "resumeFrame": 7,
+    "resumedGateClock": 929.6708798881514,
+    "centerHp": [
+      575,
+      550,
+      525
+    ],
+    "attackIds": [
+      "attack-37",
+      "attack-40",
+      "attack-43"
+    ],
+    "raidEnded": 970.7499999995771,
+    "firstAbsence": 237,
+    "dawn": {
+      "packet": 372,
+      "elapsed": 1199.999999999417
+    },
+    "drainMessages": 2,
+    "expectedDeviceLosses": 1,
+    "authorityFailures": 0
+  },
+  "regression": {
+    "adjacentTestsPassed": 58,
+    "desertFocalTestsPassed": 2,
+    "desertTestsExcludedByName": 25,
+    "deterministicReplayPreservedAuthoritativeSuffix": true,
+    "productionWorkerBundleBuiltInMemory": true
+  },
+  "scope": "One physical headless replay with temporary device loss at a confirmed menu pause. Draw certifies the off-camera gate binding at the held clock. No framebuffer angle, post-resume wall-clock determinism, or cadence claim."
+}

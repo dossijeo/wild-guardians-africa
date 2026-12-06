@@ -58,7 +58,7 @@ import {webGpuWorldRenderOptions} from './webgpu-world-render-options.js';
 import {guardianGeometryDependencies} from '../simulation/guardian-geometry-dependencies.js';
 import {guardianImpactTime} from '../simulation/guardian-timing.js';
 import {copyRecoveredGuardianFall} from '../world/native-guardian-fall-recovery.js';
-import {captureRecoveredGateOpenings,captureRecoveredStationaryBodies,captureRemoteGuardianPose} from './remote-recovery-pose.js';
+import {captureRecoveredGateOpenings,captureRecoveredStationaryBodies,captureRemoteGuardianPose,withUnculledRecoveryMeshes} from './remote-recovery-pose.js';
 import {createWebGpuResourceRegistry} from './webgpu-resource-registry.js';
 import * as THREE from 'three';
 import {WebGPURenderer,MeshBasicNodeMaterial} from 'three/webgpu';
@@ -1335,6 +1335,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     nativeRoutePreparations++;
     try{
       let openingWitnesses;
+      const movingGates=[];
       if(gateOwnersReady)await waitNativePublication(sequence,ownerSignal??new AbortController().signal,gateOwnersReady);
       if(openingOwners){
         await waitNativePublication(sequence,ownerSignal??new AbortController().signal,openingOwners.current);
@@ -1423,8 +1424,12 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
             ...(sharedWorkerGate?{gateCount:gates.length}:{})},{signal:ownerSignal,isCurrent:current,
             getPickTime:()=>nativePickFrame[home?'getHomeTime':farm?'getFarmArrivalTime':task?'getStartTime':carry?'getConsequenceTime':'getStrollTime'](ref,ref.worldBoundary.effectiveTime),
             ...(home||task||carry?{}:{getPickIdleOffset:duration=>nativePickFrame[farm?'getFarmArrivalIdleOffset':'getStrollIdleOffset'](ref,ref.worldBoundary.effectiveTime,duration)}),
-            prepareGateParticipants:({signal})=>settlements.prepareNativeGateMotors({gates},{signal,
-              getPickTime:(gate,epoch)=>nativePickFrame.getGateTime(gate,epoch)})});
+            prepareGateParticipants:({signal})=>{
+              const parts=settlements.prepareNativeGateMotors({gates},{signal,
+                getPickTime:(gate,epoch)=>nativePickFrame.getGateTime(gate,epoch)});
+              movingGates.push(...parts);
+              return parts;
+            }});
         }
       }
       if(motors){
@@ -1439,6 +1444,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
             for(const part of parts)part.activate();
             for(const part of parts)part.finalize();
           });
+          movingGates.push(...parts);
         }catch(error){for(const part of parts.reverse())part.cancel();throw error;}
       }
       if(!current()||!members.every(({crop,actorId,resources,profile,ref})=>
@@ -1485,7 +1491,8 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
         recoveredGuardian={proof:guardianFall,current:guardianPoseCurrent,rig:guardianRig,witness:null};
       }
       nativeRouteResourceRevision++;nativeRouteRejected=false;
-      firstReplacementFrame={at:state.elapsed,sequence,worldBoundary:preparedNativeWorldBoundary,revision:nativeRouteResourceRevision};
+      firstReplacementFrame={at:state.elapsed,sequence,worldBoundary:preparedNativeWorldBoundary,revision:nativeRouteResourceRevision,
+        ...(movingGates.length?{movingGates}:{})};
     }finally{nativeRoutePreparations--;onPresentationReady();}
   }
   function remoteClockLease(preparedNative=null){
@@ -1562,6 +1569,12 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     ...(guardian?{recoveredGuardianFall:guardian.proof,guardianPoseWitness:guardian.witness}:{}),
     ...(pose?.witness?{recoveryPoseWitness:pose.witness}:{}),...(pose?.gateWitness?{recoveredEncounterGateWitness:pose.gateWitness}:{}),nativeRouteResourceRevision,preparedInterval:timelinePump?.preparedInterval?.()??null,clock:remoteClockLease(preparedNative),cameraSafe:cameraBlockers.length===0,cameraBlockers,cameraEnvelope:remoteEnvelope};}
   function renderCurrentScene(){
+   // The replacement receipt requires these motor bindings even when the
+   // current camera cannot see their gates. Ordinary frames keep frustum culling.
+   const movingGates=firstReplacementFrame?.movingGates;
+   return movingGates?withUnculledRecoveryMeshes(movingGates.map(gate=>gate.recoveryMesh()),renderRecoveryScene):renderRecoveryScene();
+  }
+  function renderRecoveryScene(){
    retireRecoveredPose();
    const opening=firstReplacementFrame&&recoveredGatedRefuge||recoveredPendingFlight;
    if(opening?.openingWitnesses&&opening.sequence===stream?.status().sequence&&opening.current()){
