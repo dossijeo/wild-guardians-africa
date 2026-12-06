@@ -13,12 +13,17 @@ function world(walkable=()=>true){
     path(start,end,radius,ignore){assert.equal(ignore,null);return walkable(end.x,end.z,radius)?[{x:end.x,z:end.z}]:null;}};
 }
 function ready(nav){const s=Game.newGame({seed:712,slotId:'raid-route'});Game.resume(s,'intro');Game.placeStructure(s,'center',{x:0,z:0},nav);s.time=400;s.initialPreparation=false;return s;}
+function spawnScheduledNight(state,group,nav){
+ state.nightPlan={at:state.time,group,done:false};
+ assert.equal(spawnRaid(state,state.nightPlan,nav),true);
+ state.nightPlan.done=true;
+}
 
 for(const [species,library] of Object.entries(ANIMAL_ACTIONS.animals))test(`${species}: native body radius controls entry, approach, shield exclusion and survives reload`,()=>{
   const expected=library.presentation.footprint.radius,calls=[],nav=world(),s=ready(nav);
   nav.walkable=(_x,_z,r)=>{calls.push(r);return true;};
   nav.path=(_a,b,r)=>{calls.push(r);return [{x:b.x,z:b.z}];};
-  spawnRaid(s,{group:[species]},nav);const animal=s.raid.animals[0];
+  spawnScheduledNight(s,[species],nav);const animal=s.raid.animals[0];
   assert.equal(animal.radius,expected);assert.ok(calls.length>0);assert.ok(calls.every(r=>r===expected));
   const shield={id:'shield',x:0,z:0,radius:4};
   const approach=reachableApproach(animal,s.structures[0],nav,shield);
@@ -47,7 +52,7 @@ test('Approach selection tries another side when the direct contact point is blo
   assert.ok(result);assert.ok(result.point.z>1);assert.ok(footprintDistance(centerFootprint(target).footprint,result.point.x,result.point.z)>=.45);
 });
 test('The selected contact point persists while walking and across an active-raid save/load',()=>{
-  const nav=world(),s=ready(nav);spawnRaid(s,{group:['warthog']},nav);updateRaid(s,.1,nav);
+  const nav=world(),s=ready(nav);spawnScheduledNight(s,['warthog'],nav);updateRaid(s,.1,nav);
   const approach={...s.raid.animals[0].approach};
   for(let i=0;i<5;i++){updateRaid(s,.1,nav);assert.deepEqual(s.raid.animals[0].approach,approach);}
   const loaded=deserialize(serialize(s));nav.setState(loaded);updateRaid(loaded,.1,nav);
