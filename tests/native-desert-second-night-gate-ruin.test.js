@@ -15,7 +15,7 @@ import {createTerrainPublication} from '../src/simulation/terrain-publication.js
 import {matchesRecoveredGateRuinRetry} from '../src/world/native-barrier-addition.js';
 import {originalRig} from './helpers/native-animal-crop-rig.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
-import {readClientAssignment} from './helpers/native-center-ruin-recovery.js';
+import {readClientAssignment,settleReplacementFrame} from './helpers/native-center-ruin-recovery.js';
 import {fixture,flush,pair,preparedWorldDraw} from './helpers/remote-webgpu-fixture.js';
 
 async function playSecondNight(disk,{checkpoint=false,replaceDraw=false}={}){
@@ -120,6 +120,11 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false}={}){
     await ruin;
     draw=await recoverGateRuinDraw(world,state,await retireDraw(world));
    }
+   if(replaceDraw==='with-home'&&!draw&&firstCenter&&state.elapsed>928.15&&state.workers[0].nativeRouteAdmission==='native-home'&&
+      state.structures.find(s=>s.id==='structure-5').status==='collapsing'){
+    await firstCenter;
+    draw=await recoverGateApproachWithHome(world,state,await retireDraw(world));
+   }
   }
   if(replaceDraw)assert(draw,'Expected to replace Draw at the selected ruin cut');
   assert.deepEqual([...errors,...world.errors,...world.faults,...(draw?.errors??[])],[]);
@@ -137,6 +142,50 @@ async function retireDraw(world){
  const retirement=await world.authority.flushNativeResourcePreparation({...drawLoss,allowRetired:true});
  assert(retirement.terminal&&retirement.callbacksSettled);
  return hold;
+}
+
+async function recoverGateApproachWithHome(world,state,hold){
+ const [worker]=state.workers,[animal]=state.raid.animals;
+ const route=await world.authority.terminalWorkerRoute(drawLoss);
+ assert.deepEqual(route,{version:2,members:[{kind:18,actorId:Number(worker.id.slice(7))},{kind:26,actorId:Number(animal.id.slice(7))}]});
+ const [authorityPort,drawPort]=pair();
+ const draw=await fixture({capabilities:{nativeAnimalCropVersion:1,nativeHomeRouteVersion:1,nativeHomeArrivalVersion:1,
+  nativeBarrierAdditionVersion:1,nativeBarrierAdditionClockVersion:1}},
+  {intentControl:{port:drawPort,session:'production-control',recoveryHold:drawLoss.lossHoldId},absoluteNow:()=>Number.MAX_SAFE_INTEGER});
+ try{
+  const {recoveredWorkerRoute:source}=await world.authority.attachHeldWorkerRoute(authorityPort,'production-control',drawLoss.lossHoldId,hold,route);
+  const [civil,beast]=source.members,{reference:home}=civil.execution.binding,{reference:ref}=beast.execution.binding;
+  assert.deepEqual((await readClientAssignment(source)).members.map(member=>member.execution),[civil.execution,beast.execution]);
+  assert.deepEqual([civil.execution.x,civil.execution.z,civil.execution.yaw],[worker.x,worker.z,worker.heading]);
+  assert.deepEqual([beast.execution.x,beast.execution.z,beast.execution.yaw,beast.execution.phase],[animal.x,animal.z,animal.heading,animal.motionPhase]);
+  const {client}=draw;
+  const clockGroup=(declaration,epoch,end)=>{
+   const buffer=client.device.createBuffer({size:16,usage:72});
+   client.device.queue.writeBuffer(buffer,0,new Float32Array(4));
+   client.registerClockBinding(buffer,{...declaration,epoch,byteOffset:0,semantic:'relative',resourceEnd:nativeClockResourceEnd(epoch,end)});
+   return client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]});
+  };
+  const epoch=home.worldBoundary.effectiveTime;
+  const homeGroup=clockGroup({nativeHome:home},epoch,home.endTime);
+  const homeGateGroups=civil.resources.presentation.gates.map(gate=>
+   clockGroup({nativeGate:{gateId:gate.gateId,worldBoundary:home.worldBoundary}},epoch,home.endTime));
+  const cropGroup=clockGroup({nativeAnimalCrop:ref},ref.worldBoundary.effectiveTime,ref.endTime);
+  const metadata={nativeWorldBoundary:source.worldBoundary,
+   clock:{...world.clock,elapsed:state.elapsed,safeUntil:state.elapsed,paused:true,segments:[]}};
+  const submitted=draw.frame(0,metadata,[homeGroup,...homeGateGroups,cropGroup]);
+  const receipt=await settleReplacementFrame(draw,submitted);
+  if(receipt instanceof Error)throw receipt;
+  const witness=await world.authority.checkHeldDraw(drawLoss.lossHoldId,hold,route);
+  assert.deepEqual(witness.members.map(row=>row.relativeTime),[floorFloat32(state.elapsed-epoch),floorFloat32(state.elapsed-ref.worldBoundary.effectiveTime)]);
+  assert.equal(witness.members[0].nativeGate.gateId,6);
+  const homeRecord=world.records.findLast(row=>row.kind==='home-route'&&row.committed);
+  homeRecord.homeGroup=homeGroup;
+  await world.attachRecoveredResources(draw,{homeGateGroups,cropGroups:[{ref,group:cropGroup}]});
+  assert(world.authority.resumeNativeIntentProduction(hold));
+  return draw;
+ }catch(error){
+  draw.client.dispose();await draw.host.dispose();throw error;
+ }
 }
 async function recoverGateRuinDraw(world,state,hold,{pending=false}={}){
  const [animal]=state.raid.animals;
@@ -246,4 +295,14 @@ test('Desert second night recovers a gate ruin interrupted before its commit',{t
  assert.deepEqual(events.filter(event=>event.type==='StructureHit').map(e=>[e.targetId,e.structureHit.hp]),
   [['structure-5',0],['structure-2',575],['structure-2',550]]);
  assert.equal(events.filter(event=>event.type==='RaidEnded').length,1);
+});
+
+test('Desert second night restores Draw with Home18 and the gate successor still active',{timeout:90000},async()=>{
+ const disk=gunzipSync(readFileSync(new URL('./fixtures/desierto259-natural-second-dawn.json.gz',import.meta.url))).toString();
+ const {events,ruined}=await playSecondNight(disk,{replaceDraw:'with-home'});
+ const [collapse]=events.filter(event=>event.type==='StructureRuined');
+ assert.equal(collapse.targetId,'structure-5');
+ assert.equal(collapse.simulationTime,929.4499999996146);
+ assert.equal(ruined.clockElapsed,collapse.simulationTime);
+ assert.deepEqual(events.filter(event=>event.type==='RaidEnded').map(event=>event.simulationTime),[961.8399999995852]);
 });

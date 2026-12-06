@@ -1922,10 +1922,18 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         cohortSize===2&&centerRuinHomeEndpoint(ruin,boundary,proof,clock?.committedThrough,pendingRuin)||
         sharedCut&&ordinaryWorkers&&solidWallRuinHomeEndpoint(retainedFixedGate,boundary,proof,clock?.committedThrough));
       const peerHome=approachHome?.reference;
-      const flightCropEndpoint=kind===26&&!ref.purpose&&sharedCut&&cohortSize===2&&!ordinaryWorkers&&peerHome&&
-        nativeRaidFlightApproachEndpoint(boundary,proof,clock?.committedThrough,approachHome)&&
+      const peerHomeCurrent=kind===26&&sharedCut&&cohortSize===2&&!ordinaryWorkers&&peerHome&&
         matches(active.get(peerHome.actorId),{actorId:peerHome.actorId,assignmentSequence:approachHome.assignmentSequence,
           routeHandle:peerHome.expectedRouteHandle});
+      // The held paired assignment can restore the birth link before Home19
+      // arrives in the direct log on this Draw.
+      const flightCenterApproach=peerHomeCurrent&&ref.purpose==='center'&&!!peerHome.sourceRequest?.raidSpawnSequence&&
+        peerHome.bodyId!==ref.bodyId&&peerHome.actorId!==ref.actorId&&
+        approachHome.assignmentSequence<proof.assignmentSequence&&peerHome.sourceRequest.requestSequence<ref.requestSequence&&
+        sameNativeWorldBoundary(boundary,source)&&nativeRecoveryCovers(source,peerHome.worldBoundary)&&
+        !sameNativeWorldBoundary(source,peerHome.worldBoundary)&&clock?.committedThrough<peerHome.endTime;
+      const flightCropEndpoint=peerHomeCurrent&&!ref.purpose&&
+        nativeRaidFlightApproachEndpoint(boundary,proof,clock?.committedThrough,approachHome);
       const approachEndpoint=kind===26&&(recoveredCropWave?recoveredCropWaveEndpoint(proof,clock?.committedThrough):
         !sharedCut?cohortSize===1&&nativeAnimalApproachEndpoint(boundary,proof,clock?.committedThrough):
         cohortSize===1||ruin||pendingRuin?centerRuinApproachEndpoint(ruin,boundary,proof,clock?.committedThrough,pendingRuin)||
@@ -1955,7 +1963,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
           record.cropBinding=proof;
           record.recoveredCrop=true;
           if(approachEndpoint)record.recoveredCropEndpoint=true;
-          if(flightCropEndpoint){
+          if(flightCropEndpoint||flightCenterApproach){
             const request=peerHome.sourceRequest;
             actor.raidFlightBirth=Object.freeze({workerActor:peerHome.actorId,workerBody:peerHome.bodyId,
               sourceSequence:request.requestSequence,raidSpawnSequence:request.raidSpawnSequence,

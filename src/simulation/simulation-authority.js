@@ -3731,7 +3731,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         return {version:2,[pendingRecovery?'pendingRuin':'ruin']:true,members};
       }
       if(pendingRecovery)return null;
-      const movingHomeFlight=!workersAtRefuge&&nativeWorkerLifecycle&&nativeMovingHomeCenterRaid(game);
+      const gateSuccessor=kind===26&&nativeGateCollapseSuccessor(game,animal);
+      const movingHomeFlight=!workersAtRefuge&&nativeWorkerLifecycle&&(nativeMovingHomeCenterRaid(game)||
+        gateSuccessor?.worker?.nativeRouteAdmission==='native-home');
       if(workersAtRefuge){
         const sheltered=planner.nativeRefugeCropRecovery(kind);
         if(sheltered)return {version:2,refuge:true,members:[{kind,actorId:sheltered.execution.actorId}]};

@@ -3331,8 +3331,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     relevo. El nuevo Draw acredita el corte con el mismo Approach26
     y acepta repetir el subpaso solo con un ticket nuevo y el mismo
     recibo Home19. Se confirma un solo derrumbe y se completa la
-    incursión. Quedan el guardado con Home18 activo y la prueba en
-    NVIDIA con la otra hoja en movimiento.
+    incursión. El relevo a 928,20 s, con Home18 todavía activo,
+    conserva las dos asignaciones, sus poses y el reloj de la hoja
+    6. El Draw nuevo recupera el vínculo del civil con la hiena y
+    valida el Home19 que habilita el derrumbe a 929,45 s.
+    Quedan el guardado con Home18 activo y la prueba en NVIDIA con
+    la otra hoja en movimiento.
     [Reproducción](../../tools/guardian/replay_desert_gate_ruin_flight.mjs).
     [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una

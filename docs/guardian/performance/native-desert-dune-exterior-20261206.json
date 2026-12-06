@@ -401,6 +401,13 @@
         "proof": "The held prefix still has the collapsing leaf. The replacement submits the same Approach26 at the held time. A new ticket repeats the same substep and exact Home19 proof. The first removal submission uses the event time, followed by both center hits and RaidEnded.",
         "negative": "A packet using the abandoned ticket is rejected by Draw. Draw's retry predicate also rejects a different gate mechanism or substitution of retained terrain for the exact Home19 proof."
       },
+      "drawLossWithHome18": {
+        "backend": "Canonical WASM, production authority, client and Host with a deterministic GPU.",
+        "at": 928.1999999996158,
+        "home": {"actorId": 13, "ticket": 6, "gateClock": 6},
+        "approach": {"actorId": 15, "ticket": 12},
+        "proof": "The replacement presents both existing route clocks at the held time. Home19 then retires the civil. Draw checks that Home receipt for the same Approach26 at gate removal, and the original raid completes."
+      },
       "arch": {
         "standalone": "46ff9e6c18a10c16835f3fb60e158f0ddf60a1f37f805feccaea620bcd3eef9c",
         "pthread": "a2d0fe08d9d560997a99447040f27285efc0250bd4c94225d6c96d27fd358c91"

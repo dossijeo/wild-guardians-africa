@@ -185,7 +185,7 @@ export async function recoverRouteAfterRuin(world,proof,at,state=null,{endpoint=
  finally{rig?.close();}
 }
 
-async function settleReplacementFrame(draw,pending){
+export async function settleReplacementFrame(draw,pending){
  let settled=false,result;
  const finish=value=>{settled=true;result=value;};
  pending.then(finish,finish);
