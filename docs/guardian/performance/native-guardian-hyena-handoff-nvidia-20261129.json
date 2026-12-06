@@ -1,0 +1,408 @@
+{
+  "artifact": "native-guardian-hyena-handoff-20261129.json",
+  "sha256": "52aa95050e1165e0b8ad0d39dd1758196b2825eedf69949fc9616af82690c685",
+  "profile": "Hosted, authority worker and WorldSurface with the original rig, Edge WebGPU NVIDIA Turing. The harness issues castAttack through Hosted from the authentic paid-crop save. It does not exercise the pointer UI.",
+  "fixture": "tests/fixtures/sabana714-d2-before-hyena-paid-crop-raid.json.gz",
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing",
+    "device": "",
+    "description": "",
+    "imageCopyPreparation": {
+      "version": 1,
+      "formats": [
+        "rgba8unorm",
+        "rgba8unorm-srgb"
+      ],
+      "completed": true,
+      "milliseconds": 85.90000000596046
+    }
+  },
+  "initialElapsed": 951.9999999996617,
+  "elapsed": 1047.9094285575065,
+  "balance": {
+    "n": "290",
+    "d": "1"
+  },
+  "guardian": {
+    "hit": {
+      "id": "event-43",
+      "type": "GuardianMagicHit",
+      "targetId": "animal-21",
+      "species": "hyena",
+      "damage": 28,
+      "health": 28,
+      "presentation": {
+        "x": 72,
+        "y": 8.71728982925415,
+        "z": 32.72436718747982,
+        "elapsed": 957.6694285575885,
+        "cueAt": 957.9094285575885,
+        "direction": {
+          "x": 0.6666666666666666,
+          "y": -0.3333333333333333,
+          "z": -0.6666666666666666
+        },
+        "origin": {
+          "x": 70,
+          "y": 9.71728982925415,
+          "z": 34.72436718747982
+        }
+      },
+      "simulationTime": 957.6694285575885
+    },
+    "detach": 957.6694285575885,
+    "oldFrame": 35,
+    "invalidated": {
+      "kind": "guardian-approach-absence",
+      "ticket": 2,
+      "frame": 44,
+      "at": 957.8694285575883
+    },
+    "physics": [
+      {
+        "kind": "guardian-confirmed-pose",
+        "id": "animal-21",
+        "phase": "physical",
+        "at": 957.9694285575882,
+        "x": 72.07532512365798,
+        "z": 32.668322494314026
+      },
+      {
+        "kind": "guardian-confirmed-pose",
+        "id": "animal-21",
+        "phase": "recovery-exit",
+        "at": 967.2094285575798,
+        "x": 73.41993345147144,
+        "z": 31.203291015966183
+      }
+    ],
+    "visualWait": {
+      "kind": "guardian-visual-wait",
+      "ticket": 3,
+      "at": 967.2094285575798
+    },
+    "visualRelease": {
+      "kind": "guardian-visual-release",
+      "ticket": 3,
+      "at": 967.5694285575795
+    }
+  },
+  "programs": [
+    {
+      "kind": 26,
+      "purpose": null,
+      "targetId": 14,
+      "actorId": 21,
+      "bodyId": 1,
+      "ticket": 2,
+      "frame": 35,
+      "elapsed": 956.5094285575896,
+      "x": 76.0852572496455,
+      "z": 32.898746487946624,
+      "yaw": 0,
+      "phase": 0,
+      "relativeTime": 0
+    },
+    {
+      "kind": 26,
+      "purpose": null,
+      "targetId": 14,
+      "actorId": 21,
+      "bodyId": 1,
+      "ticket": 4,
+      "frame": 98,
+      "elapsed": 968.2094285575789,
+      "x": 73.41993345147144,
+      "z": 31.203291015966183,
+      "yaw": 0.5684192967916895,
+      "phase": 1.159999999998945,
+      "relativeTime": 0
+    },
+    {
+      "kind": 27,
+      "purpose": null,
+      "targetId": 14,
+      "actorId": 21,
+      "bodyId": 1,
+      "ticket": 6,
+      "frame": 394,
+      "elapsed": 1013.9294285575373,
+      "x": 88.43356323242188,
+      "z": -5.6110615730285645,
+      "yaw": 2.75436319084238,
+      "phase": 45.81754700857909,
+      "relativeTime": 0
+    },
+    {
+      "kind": 26,
+      "purpose": "center",
+      "targetId": 2,
+      "actorId": 21,
+      "bodyId": 1,
+      "ticket": 8,
+      "frame": 405,
+      "elapsed": 1016.3094285575352,
+      "x": 88.43356323242188,
+      "z": -5.6110615730285645,
+      "yaw": 2.75436319084238,
+      "phase": 45.81754700857909,
+      "relativeTime": 0
+    },
+    {
+      "kind": 27,
+      "purpose": "center",
+      "targetId": 2,
+      "actorId": 21,
+      "bodyId": 1,
+      "ticket": 10,
+      "frame": 434,
+      "elapsed": 1020.5694285575313,
+      "x": 85.9406509399414,
+      "z": -3.036716938018799,
+      "yaw": -0.7693279247685734,
+      "phase": 49.5857072992351,
+      "relativeTime": 0
+    },
+    {
+      "kind": 26,
+      "purpose": "center",
+      "targetId": 2,
+      "actorId": 21,
+      "bodyId": 1,
+      "ticket": 12,
+      "frame": 446,
+      "elapsed": 1022.8094285575293,
+      "x": 85.9406509399414,
+      "z": -3.036716938018799,
+      "yaw": -0.7693279247685734,
+      "phase": 49.5857072992351,
+      "relativeTime": 0
+    },
+    {
+      "kind": 27,
+      "purpose": "center",
+      "targetId": 2,
+      "actorId": 21,
+      "bodyId": 1,
+      "ticket": 14,
+      "frame": 449,
+      "elapsed": 1023.4294285575287,
+      "x": 85.9406509399414,
+      "z": -3.036716938018799,
+      "yaw": -0.7693279247685734,
+      "phase": 49.5857072992351,
+      "relativeTime": 0
+    },
+    {
+      "kind": 26,
+      "purpose": "retreat",
+      "targetId": null,
+      "actorId": 21,
+      "bodyId": 1,
+      "ticket": 16,
+      "frame": 461,
+      "elapsed": 1025.7694285575267,
+      "x": 85.9406509399414,
+      "z": -3.036716938018799,
+      "yaw": -0.7693279247685734,
+      "phase": 49.5857072992351,
+      "relativeTime": 0
+    }
+  ],
+  "events": [
+    {
+      "id": "event-43",
+      "type": "GuardianMagicHit",
+      "targetId": "animal-21",
+      "species": "hyena",
+      "damage": 28,
+      "health": 28,
+      "presentation": {
+        "x": 72,
+        "y": 8.71728982925415,
+        "z": 32.72436718747982,
+        "elapsed": 957.6694285575885,
+        "cueAt": 957.9094285575885,
+        "direction": {
+          "x": 0.6666666666666666,
+          "y": -0.3333333333333333,
+          "z": -0.6666666666666666
+        },
+        "origin": {
+          "x": 70,
+          "y": 9.71728982925415,
+          "z": 34.72436718747982
+        }
+      },
+      "simulationTime": 957.6694285575885
+    },
+    {
+      "id": "event-44",
+      "type": "SpellActivated",
+      "commandId": "guardian-paid-hyena-probe",
+      "kind": "attack",
+      "x": 72,
+      "z": 32.72436718747982,
+      "targetId": "animal-21",
+      "presentation": {
+        "elapsed": 957.6694285575885,
+        "cueAt": 957.8094285575885,
+        "origin": {
+          "x": 70,
+          "y": 9.71728982925415,
+          "z": 34.72436718747982
+        },
+        "contact": {
+          "x": 72,
+          "y": 8.71728982925415,
+          "z": 32.72436718747982
+        }
+      },
+      "simulationTime": 957.6694285575885
+    },
+    {
+      "id": "event-47",
+      "type": "CropDestroyed",
+      "targetId": "plant-14",
+      "simulationTime": 1015.4894285575359,
+      "presentation": {
+        "x": 89,
+        "z": -7
+      }
+    },
+    {
+      "id": "event-48",
+      "type": "AnimalLogicalHit",
+      "attackId": "attack-45",
+      "targetId": "plant-14",
+      "species": "hyena",
+      "presentation": {
+        "version": 1,
+        "elapsed": 1015.4894285575359,
+        "animal": {
+          "x": 88.43356323242188,
+          "z": -5.6110615730285645,
+          "heading": 2.75436319084238
+        },
+        "target": {
+          "x": 89,
+          "z": -7
+        },
+        "shield": null
+      },
+      "simulationTime": 1015.4894285575359
+    },
+    {
+      "id": "event-50",
+      "type": "StructureHit",
+      "animalId": "animal-21",
+      "targetId": "structure-2",
+      "presentation": {
+        "elapsed": 1022.1294285575299,
+        "x": 85.9406509399414,
+        "z": -3.036716938018799
+      },
+      "structureHit": {
+        "kind": "center",
+        "x": 83,
+        "z": 0,
+        "previousHp": 560,
+        "hp": 535,
+        "maxHp": 600,
+        "criticalThreshold": 252,
+        "firstHitThisRaid": true
+      },
+      "simulationTime": 1022.1294285575299
+    },
+    {
+      "id": "event-51",
+      "type": "AnimalLogicalHit",
+      "attackId": "attack-49",
+      "targetId": "structure-2",
+      "species": "hyena",
+      "presentation": {
+        "version": 1,
+        "elapsed": 1022.1294285575299,
+        "animal": {
+          "x": 85.9406509399414,
+          "z": -3.036716938018799,
+          "heading": -0.7693279247685734
+        },
+        "target": {
+          "x": 83,
+          "z": 0,
+          "kind": "center",
+          "culture": "mapungubwe",
+          "yaw": 0
+        },
+        "shield": null
+      },
+      "simulationTime": 1022.1294285575299
+    },
+    {
+      "id": "event-53",
+      "type": "StructureHit",
+      "animalId": "animal-21",
+      "targetId": "structure-2",
+      "presentation": {
+        "elapsed": 1024.9894285575274,
+        "x": 85.9406509399414,
+        "z": -3.036716938018799
+      },
+      "structureHit": {
+        "kind": "center",
+        "x": 83,
+        "z": 0,
+        "previousHp": 535,
+        "hp": 510,
+        "maxHp": 600,
+        "criticalThreshold": 252,
+        "firstHitThisRaid": false
+      },
+      "simulationTime": 1024.9894285575274
+    },
+    {
+      "id": "event-54",
+      "type": "AnimalLogicalHit",
+      "attackId": "attack-52",
+      "targetId": "structure-2",
+      "species": "hyena",
+      "presentation": {
+        "version": 1,
+        "elapsed": 1024.9894285575274,
+        "animal": {
+          "x": 85.9406509399414,
+          "z": -3.036716938018799,
+          "heading": -0.7693279247685734
+        },
+        "target": {
+          "x": 83,
+          "z": 0,
+          "kind": "center",
+          "culture": "mapungubwe",
+          "yaw": 0
+        },
+        "shield": null
+      },
+      "simulationTime": 1024.9894285575274
+    },
+    {
+      "id": "event-56",
+      "type": "RaidEnded",
+      "simulationTime": 1046.9094285575075
+    }
+  ],
+  "absence": {
+    "kind": "night-animal-absence",
+    "ticket": 16,
+    "frame": 601,
+    "at": 1046.9094285575075
+  },
+  "drain": [
+    {
+      "kind": "drained"
+    }
+  ],
+  "errors": []
+}

@@ -1,0 +1,74 @@
+{
+  "save": "docs/qa/visual-parity-20261203/saves/gran-canon.json.gz",
+  "sha256": "21e1413aab9087fee26d36ab9d2df74c469fbb15d586f5339ddd2cd31723fdf2",
+  "pose": {
+    "position": [
+      -27.935836791992188,
+      24.359999895095825,
+      115
+    ],
+    "target": [
+      -43.93583679199219,
+      5.359999895095825,
+      78
+    ],
+    "biome": "gran-canon",
+    "quality": "media",
+    "clock": 300.3,
+    "elapsed": 366.9999999999766,
+    "pauses": [
+      "visual-comparison"
+    ],
+    "backend": "gpu"
+  },
+  "state": {
+    "position": [
+      -27.935836791992188,
+      24.359999895095825,
+      115
+    ],
+    "target": [
+      -43.93583679199219,
+      5.359999895095825,
+      78
+    ],
+    "time": 300.3,
+    "elapsed": 366.9999999999766,
+    "backend": "WebGPU",
+    "sky": {
+      "closed": false,
+      "ready": true,
+      "night": 0.5132477440400416,
+      "failure": null
+    },
+    "resident": 25,
+    "ground": {
+      "experimental": true,
+      "error": null,
+      "chunks": 25,
+      "horizon": {
+        "region": {
+          "cx": -1,
+          "cz": 3,
+          "range": 2,
+          "bounds": [
+            -168,
+            24,
+            72,
+            264
+          ]
+        },
+        "revision": 11,
+        "pending": false,
+        "failed": null
+      }
+    },
+    "lighting": {
+      "night": 0.5132477440400416,
+      "sun": 1.6655558654958917,
+      "ambient": 1.5380770303639626
+    },
+    "quality": "media"
+  },
+  "errors": []
+}

@@ -1,0 +1,29 @@
+{
+  "integrationBase": "212d3c41d6c2960489894eee4b0f214badda52ba",
+  "candidatePatchSha256": "936f45036d56acdb0dc671bd04f52b12607a0a94df3df86b687ef445b8b44fa2",
+  "deterministicControl": {
+    "scope": "Authentic Desert fifth-night save and original rhino rig, with the production WASM, terrain ports, and Draw Host on a deterministic queue.",
+    "baseline": "After terrain admission and the real Strike27 retirement, Surface stayed waiting even though Draw rejected the obsolete packet.",
+    "candidate": "Only the exact retiring program that the current world retained wakes Surface. An unrelated generation, absent retained proof, a duplicate callback and a stale rejection cannot take ownership. The next packet without the old strike draws on the retained world.",
+    "checkoutRegression": {"passed": 133, "failed": 0, "skipped": 0}
+  },
+  "nvidia": {
+    "scope": "Edge and NVIDIA Turing from the authentic Desert 712 save 0.3 seconds into the first hyena strike. After presentation of the restored source, the harness requests one initially absent region through the normal hosted residency FIFO while the clock is still held.",
+    "adapter": {"vendor": "nvidia", "architecture": "turing"},
+    "timeAtRegionAdmission": 1070.1365619665696,
+    "demandSequence": 4,
+    "regionCommitSequence": 5,
+    "region": [-1, 1],
+    "regionKind": 6,
+    "regionTicket": 3,
+    "strike": {"actor": "animal-33", "body": 1, "preparedTicket": 1, "acquiredTicket": 2, "firstDraw": 28, "restoredClipAge": 0.30000001192092896, "drawWithRegion": 31, "bindingTimeBeforeAndAfterRegion": 0},
+    "retirement": {"oldWorld": 2, "retainedWorld": 3, "rejectedBeforeWake": true, "surfaceRevisionBeforeAndAfter": [1, 2], "replacementDraw": 46, "replacementClock": 1071.3865619665685, "replacementBindings": 0, "completedAttack": "attack-56"},
+    "remainingRaid": {"centerHp": [560, 535, 510, 485], "nativeMotionTickets": [2, 5, 7, 9, 11, 13], "absenceDraw": 333, "livingCrops": ["plant-3", "plant-5"], "defenseOwners": 13, "drawDrained": true, "errors": []},
+    "evidence": {
+      "authenticSnapshotSha256": "5a09aec053cf4bcf62a4610e81c196aa273850e2651248e94fff0ccf8ad4d851",
+      "night-two-hyena-strike-residency-nvidia-20261128-demand.json": "afb35cf802f383c6d6989bc75b6393cbfcd9be510b9276bb368720aede9e3565",
+      "night-two-hyena-strike-residency-nvidia-20261128-candidate.failure.json": "edba41d4f4e5410e0c94cd14f536e1e0ade4f26db5baed46e024acf19f61798b"
+    },
+    "harnessCorrection": "The first browser run had a valid restored strike but neither observation nor delivery of the injected residency demand. The successful run uses a Vite transform in the authority Worker and directly observes the demand before waiting for the real hosted command. The first run is not a counterexample to the product change."
+  }
+}

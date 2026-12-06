@@ -1,0 +1,763 @@
+{
+  "profile": {
+    "biome": "manglares",
+    "seed": 712,
+    "culture": "suajili",
+    "mangroveNetwork": true,
+    "mangroveSettlementVersion": 2
+  },
+  "controls": {
+    "movingHomeAtFourthSpawn": {
+      "hiringProfile": "olderFemale",
+      "preSpawnStepsSeconds": [0.05, 1],
+      "beforeFix": "unsupported mover in both controls",
+      "day": 4,
+      "elapsed": 2132.678094768564,
+      "worker": {
+        "id": "worker-11",
+        "before": "returning with native-home",
+        "atSpawn": "fleeing without nativeRouteAdmission",
+        "x": 77.83918187550893,
+        "z": 2
+      },
+      "animal": {"id": "animal-12", "species": "lion", "status": "entering", "targetId": null},
+      "gate": {"id": "structure-3", "opening": 1, "hp": 120},
+      "dynamicBodies": false,
+      "control": "youngMale completed all five nights with one-second advances before each spawn",
+      "continuousMovingHome": {
+        "draw": "deterministic",
+        "civilHomeAssignment": 104,
+        "homeAndAnimalBindings": "Distinct bodies in one submit, same civil body before and after the handoff",
+        "retainedReady": "Both poses and phases held while the new Home18 waits",
+        "confirmedDamage": {"hits": 4, "centerHpBefore": 345, "centerHpAfter": 185, "palisadeHpAfter": 120},
+        "completion": "One Home19, one retreat and one RaidEnded"
+      },
+      "preSpawnReload": {
+        "fixture": "tests/fixtures/native-estuary-pre-lion-home.json.gz",
+        "elapsed": 2132.4999999985102,
+        "draw": "deterministic",
+        "civilBody": 1,
+        "animalBody": 2,
+        "firstAnimalElapsed": 0,
+        "firstAnimalElapsedForPicking": 0,
+        "scope": "Reload immediately before RaidSpawned."
+      },
+      "physicalPreSpawnReload": {
+        "adapter": "nvidia",
+        "worldVersion": 1,
+        "elapsed": 2132.4999999985107,
+        "lastConfirmedSequence": 2,
+        "civilHomeSubmit": {"frameSequence": 34, "ticket": 1, "bodyId": 1, "relativeTime": 0},
+        "pause": "loading-reveal",
+        "firstFailure": "Native publication boundary did not arrive",
+        "scope": "The QA harness suppressed elapsed batches. Public Continue passed compatibility and the initial Home18 was submitted, then loading stopped before RaidSpawned."
+      },
+      "physicalNormalClock": {
+        "adapter": "nvidia",
+        "worldVersion": 1,
+        "savedAtElapsed": 2132.4999999985107,
+        "beforeAutosaveFix": {
+          "surfacePublications": [1, 2],
+          "homeProjection": ["pending-home-resources", "native-home"],
+          "civilHomeSubmit": 34,
+          "flightHomeSubmit": 39,
+          "firstNotice": "No se pudo guardar la partida: espera a que termine la caída física.",
+          "saveAvailable": false
+        },
+        "withConfirmedAutosave": {
+          "civilHomeSubmit": {"frameSequence": 33, "bodyId": 1, "relativeTime": 0},
+          "flightHomeSubmit": {"frameSequence": 38, "bodyId": 1, "relativeTime": 0, "sourceAssignment": 3},
+          "animalBodyId": 2,
+          "ageAtEachAnimalAdmission": 0,
+          "sharedHomeAndAnimalSubmit": false,
+          "attackIds": ["attack-62", "attack-65", "attack-69", "attack-73"],
+          "centerHp": [345, 305, 265, 225, 185],
+          "gate": {"id": "structure-3", "opening": 1, "hp": 120},
+          "retreatSubmit": 200,
+          "absenceSubmit": 236,
+          "raidEndedAt": 2205.242475814817,
+          "saveAvailableAtEnd": true,
+          "drains": [{"disposed": true}],
+          "notices": [],
+          "errors": []
+        }
+      },
+      "physicalSharedApproachReload": {
+        "adapter": "nvidia",
+        "worldVersion": 1,
+        "savedAtElapsed": 2132.892475814554,
+        "spawnSequence": 59,
+        "gate": {"id": "structure-3", "opening": 1, "reservedByHome": false},
+        "firstJointSubmit": {
+          "frameSequence": 63,
+          "elapsed": 2132.892475814554,
+          "home": {"actorId": 11, "bodyId": 1, "ticket": 1, "relativeTime": 0},
+          "approach": {"actorId": 12, "bodyId": 2, "ticket": 3, "relativeTime": 0}
+        },
+        "animalPose": {"x": 112.99554743900322, "z": 36.002364928406536, "phase": 0.1000000000003638},
+        "resumedAttackIds": ["attack-62", "attack-65", "attack-68", "attack-71"],
+        "duplicatedBirths": 0,
+        "retreatSubmit": 164,
+        "absenceSubmit": 202,
+        "raidEndedAt": 2195.4924758147818,
+        "drains": [{"disposed": true}],
+        "notices": [],
+        "errors": [],
+        "scope": "Cold Continue with both actors saved during their separated approach. Deterministic Draw also validated both picker ages. Live device loss and mixed strikes are outside this run."
+      },
+      "sharedApproachDeviceLoss": {
+        "deterministicDraw": {
+          "holdAt": 2133.142475814555,
+          "missingHomeSubmitRejected": true,
+          "replacementAges": {"home": 0.25, "animal": 0.25},
+          "preparerRetiredBeforeQuiescenceAlsoPassed": true,
+          "hitsAfterReplacement": 4
+        },
+        "nvidia": {
+          "lastValidDrawSequence": 110,
+          "clockElapsed": 2133.0924758145547,
+          "bodyIds": {"home": 1, "animal": 2},
+          "faultInjection": "WebGPU device destroyed",
+          "observedNotice": "Native resource preparer closed",
+          "noticeCount": 4,
+          "replacementSubmissionObserved": false,
+          "scope": "The harness aborted on the resource preparer notices. This does not distinguish an interrupted recovery from one that would have completed after the notices."
+        },
+        "nvidiaObservedReplacement": {
+          "requestedWhileBothVisible": {"frameSequence": 67, "elapsed": 2133.0924758145547},
+          "firstFencedSubmit": {
+            "frameSequence": 1,
+            "clockElapsed": 2134.1424758145586,
+            "home": {"bodyId": 1, "relativeTime": 1.25},
+            "animal": {"bodyId": 2, "relativeTime": 1.25}
+          },
+          "hitsAfterReplacement": 4,
+          "raidEndedAt": 2188.942475814758,
+          "absenceSubmit": 168,
+          "drains": [{"disposed": true}],
+          "deviceDestroyedNotice": true,
+          "retirementNotices": [],
+          "otherNotices": [],
+          "errors": [],
+          "scope": "Live replacement from the saved mixed approach. The second probe retained preparer notices instead of exiting on them. None occurred in this run. No cadence result."
+        }
+      }
+    },
+    "previousBranch": {
+      "last": {
+        "day": 2,
+        "time": 420.0000000000273,
+        "elapsed": 1019.9999999996637,
+        "paused": [],
+        "worker": [
+          [
+            "worker-7",
+            "home",
+            null
+          ]
+        ],
+        "gate": [
+          "structure-3",
+          0,
+          120
+        ],
+        "center": 560
+      },
+      "firstFailure": "Native task game cohort contains an unsupported mover",
+      "plannedAnimal": "hyena"
+    },
+    "fixedCohortWithPreviousCodec": {
+      "last": {
+        "day": 5,
+        "time": 367.1357055864961,
+        "elapsed": 2767.1357055847357,
+        "paused": [],
+        "worker": [
+          [
+            "worker-13",
+            "home",
+            null
+          ]
+        ],
+        "gate": [
+          "structure-3",
+          0,
+          120
+        ],
+        "center": 125,
+        "animal": [
+          "animal-14",
+          "rhino",
+          "retreating",
+          null
+        ]
+      },
+      "firstFailure": "Invalid center removal evidence",
+      "footprintFloats": 58,
+      "previousExpectedFloats": 48
+    },
+    "continuousAuthority": {
+      "scenario": "Paid Palisade and initial worker in the public checkpoint before the first night. Ordinary hiring and night advances to the fifth RaidEnded. Game/WASM and deterministic Draw.",
+      "hires": [
+        599.999999999963,
+        1199.999999999482,
+        1799.9999999988654,
+        2399.999999998455
+      ],
+      "raids": [
+        {
+          "id": "raid-1-night",
+          "spawnAt": 370.50227023610876,
+          "animals": [
+            {
+              "id": "animal-6",
+              "species": "warthog"
+            }
+          ],
+          "hits": [
+            {
+              "attackId": "attack-9",
+              "at": 399.4518161888565,
+              "targetId": "structure-2"
+            },
+            {
+              "attackId": "attack-12",
+              "at": 404.3018161888521,
+              "targetId": "structure-2"
+            }
+          ],
+          "endedAt": 413.8018161888435
+        },
+        {
+          "id": "raid-2-night",
+          "spawnAt": 1022.6082024586937,
+          "animals": [
+            {
+              "id": "animal-8",
+              "species": "hyena"
+            }
+          ],
+          "hits": [
+            {
+              "attackId": "attack-23",
+              "at": 1048.636561966864,
+              "targetId": "structure-2"
+            },
+            {
+              "attackId": "attack-26",
+              "at": 1052.1565619668609,
+              "targetId": "structure-2"
+            },
+            {
+              "attackId": "attack-29",
+              "at": 1055.0365619668582,
+              "targetId": "structure-2"
+            }
+          ],
+          "endedAt": 1064.5365619668496
+        },
+        {
+          "id": "raid-3-night",
+          "spawnAt": 1644.4979135421263,
+          "animals": [
+            {
+              "id": "animal-10",
+              "species": "buffalo"
+            }
+          ],
+          "hits": [
+            {
+              "attackId": "attack-40",
+              "at": 1670.4483308334823,
+              "targetId": "structure-2"
+            },
+            {
+              "attackId": "attack-43",
+              "at": 1673.968330833479,
+              "targetId": "structure-2"
+            },
+            {
+              "attackId": "attack-46",
+              "at": 1677.9683308334754,
+              "targetId": "structure-2"
+            },
+            {
+              "attackId": "attack-49",
+              "at": 1679.7983308334738,
+              "targetId": "structure-2"
+            }
+          ],
+          "endedAt": 1689.2983308334651
+        },
+        {
+          "id": "raid-4-night",
+          "spawnAt": 2132.6780947685647,
+          "animals": [
+            {
+              "id": "animal-12",
+              "species": "lion"
+            }
+          ],
+          "hits": [
+            {
+              "attackId": "attack-60",
+              "at": 2158.692475814649,
+              "targetId": "structure-2"
+            },
+            {
+              "attackId": "attack-63",
+              "at": 2162.7124758146633,
+              "targetId": "structure-2"
+            },
+            {
+              "attackId": "attack-66",
+              "at": 2164.54247581467,
+              "targetId": "structure-2"
+            },
+            {
+              "attackId": "attack-69",
+              "at": 2168.062475814683,
+              "targetId": "structure-2"
+            }
+          ],
+          "endedAt": 2177.5424758147174
+        },
+        {
+          "id": "raid-5-night",
+          "spawnAt": 2735.9821319812513,
+          "animals": [
+            {
+              "id": "animal-14",
+              "species": "rhino"
+            }
+          ],
+          "hits": [
+            {
+              "attackId": "attack-80",
+              "at": 2763.955705584724,
+              "targetId": "structure-2"
+            }
+          ],
+          "endedAt": 2773.4857055847588
+        }
+      ],
+      "last": {
+        "day": 5,
+        "time": 373.4857055864903,
+        "elapsed": 2773.4857055847588,
+        "paused": [],
+        "worker": [
+          [
+            "worker-13",
+            "home",
+            null
+          ]
+        ],
+        "gate": [
+          "structure-3",
+          0,
+          120
+        ],
+        "center": 0
+      },
+      "faults": []
+    }
+  },
+  "physicalFifthNight": {
+    "adapter": "nvidia",
+    "continuedAt": 2734.999999998106,
+    "residentChunks": 25,
+    "saveSHA256": "8015601fac324537ae63fb8a46c485d5f04ffb63adb81f298db9b0bc9dd7d160",
+    "worker": "worker-13",
+    "closedGate": {
+      "id": "structure-3",
+      "created": 3,
+      "kind": "wall",
+      "material": "empalizada",
+      "gate": true,
+      "x": 86,
+      "z": 2,
+      "yaw": 1.5707963267948966,
+      "maxHp": 120,
+      "hp": 120,
+      "status": "intact",
+      "villageId": "village-1",
+      "cost": 20,
+      "collapseRemaining": 0,
+      "gateOpen": 0
+    },
+    "draws": [
+      {
+        "sequence": 36,
+        "clockElapsed": 2740.0857055846373,
+        "ref": {
+          "version": 1,
+          "kind": 26,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "6c74c721-047d-40af-b63b-543f1a9f9578/1",
+            "nativeSession": 1,
+            "ticket": 1,
+            "effectiveTime": 2736.0357055846225
+          },
+          "sourceControlSequence": 2,
+          "endTime": 2742.685442782227,
+          "purpose": "center",
+          "actorId": 14,
+          "bodyId": 1,
+          "targetId": 2,
+          "centerId": 2,
+          "requestSequence": 2,
+          "slot": 0,
+          "generation": 3,
+          "radius": 1.55,
+          "x": 99.62625073271863,
+          "z": 12.322591984299228,
+          "phase": 0,
+          "yaw": 0,
+          "targetX": 94.59110991546882,
+          "targetZ": 3.105828541230249,
+          "centerX": 94.59110991546882,
+          "centerZ": 3.105828541230249
+        },
+        "age": 0,
+        "executionEpoch": 2740.0857055846373
+      },
+      {
+        "sequence": 56,
+        "clockElapsed": 2751.535705584679,
+        "ref": {
+          "version": 1,
+          "kind": 27,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "6c74c721-047d-40af-b63b-543f1a9f9578/1",
+            "nativeSession": 1,
+            "ticket": 3,
+            "effectiveTime": 2746.7857055846616
+          },
+          "sourceControlSequence": 3,
+          "endTime": 2749.994038916753,
+          "purpose": "center",
+          "actorId": 14,
+          "bodyId": 1,
+          "targetId": 2,
+          "centerId": 2,
+          "requestSequence": 2,
+          "slot": 0,
+          "generation": 3,
+          "radius": 1.55,
+          "x": 97.4057846069336,
+          "z": 8.258060455322266,
+          "phase": 6.649737197604062,
+          "yaw": -2.641593017041847,
+          "targetX": 94.59110991546882,
+          "targetZ": 3.105828541230249,
+          "centerX": 94.59110991546882,
+          "centerZ": 3.105828541230249,
+          "routeTicket": 2,
+          "routeAssignment": 3,
+          "clip": 1,
+          "duration": 3.20833333209157
+        },
+        "age": 0,
+        "executionEpoch": 2751.535705584679
+      },
+      {
+        "sequence": 66,
+        "clockElapsed": 2754.835705584691,
+        "ref": null
+      },
+      {
+        "sequence": 67,
+        "clockElapsed": 2756.0857055846955,
+        "ref": {
+          "version": 1,
+          "kind": 26,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "6c74c721-047d-40af-b63b-543f1a9f9578/1",
+            "nativeSession": 1,
+            "ticket": 5,
+            "effectiveTime": 2754.835705584691
+          },
+          "sourceControlSequence": 6,
+          "endTime": 2756.8547652140574,
+          "purpose": "retreat",
+          "actorId": 14,
+          "bodyId": 1,
+          "targetId": null,
+          "centerId": null,
+          "requestSequence": 6,
+          "slot": 0,
+          "generation": 7,
+          "radius": 1.55,
+          "x": 97.4057846069336,
+          "z": 8.258060455322266,
+          "phase": 6.649737197604062,
+          "yaw": -2.641593017041847,
+          "targetX": 101.06452734853124,
+          "targetZ": 14.955339669970346,
+          "centerX": null,
+          "centerZ": null
+        },
+        "age": 0,
+        "executionEpoch": 2756.0857055846955
+      },
+      {
+        "sequence": 77,
+        "clockElapsed": 2758.1057055847027,
+        "ref": null
+      }
+    ],
+    "ruin": {
+      "submission": {
+        "version": 1,
+        "sequence": 76,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "6c74c721-047d-40af-b63b-543f1a9f9578/1",
+          "nativeSession": 1,
+          "ticket": 7,
+          "effectiveTime": 2757.955705584702
+        },
+        "elapsed": 2757.955705584702
+      },
+      "center": "structure-2",
+      "footprint": [
+        90.28007507324219,
+        0.11865665018558502,
+        90.30691528320312,
+        -0.12553785741329193,
+        90.33796691894531,
+        -0.19658564031124115,
+        90.40007019042969,
+        -0.22763632237911224,
+        90.46217346191406,
+        -0.25447675585746765,
+        90.92424774169922,
+        -0.40130898356437683,
+        91.00424194335938,
+        -0.4055192172527313,
+        96.13021850585938,
+        -0.44551679491996765,
+        96.90332794189453,
+        -0.4234127700328827,
+        97.17857360839844,
+        -0.4097296893596649,
+        97.24540710449219,
+        -0.4055192172527313,
+        97.4185562133789,
+        -0.3655218780040741,
+        98.69794464111328,
+        0.1054995208978653,
+        98.8268814086914,
+        0.19391490519046783,
+        98.84899139404297,
+        0.5228404998779297,
+        98.90214538574219,
+        1.495408296585083,
+        98.90214538574219,
+        3.330024480819702,
+        98.87530517578125,
+        3.725787878036499,
+        98.86214447021484,
+        3.787889003753662,
+        98.8579330444336,
+        3.8057825565338135,
+        96.90753936767578,
+        6.377718448638916,
+        95.24185943603516,
+        6.657174110412598,
+        92.53677368164062,
+        6.626123428344727,
+        91.03529357910156,
+        6.4971842765808105,
+        90.94635009765625,
+        6.488763809204102,
+        90.66215515136719,
+        6.412979602813721,
+        90.40901947021484,
+        6.306671142578125,
+        90.30691528320312,
+        6.230885982513428,
+        90.28007507324219,
+        3.059515953063965
+      ],
+      "retreat": {
+        "nativeAnimalCrop": {
+          "version": 1,
+          "kind": 26,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "6c74c721-047d-40af-b63b-543f1a9f9578/1",
+            "nativeSession": 1,
+            "ticket": 5,
+            "effectiveTime": 2754.835705584691
+          },
+          "sourceControlSequence": 6,
+          "endTime": 2756.8547652140574,
+          "purpose": "retreat",
+          "actorId": 14,
+          "bodyId": 1,
+          "targetId": null,
+          "centerId": null,
+          "requestSequence": 6,
+          "slot": 0,
+          "generation": 7,
+          "radius": 1.55,
+          "x": 97.4057846069336,
+          "z": 8.258060455322266,
+          "phase": 6.649737197604062,
+          "yaw": -2.641593017041847,
+          "targetX": 101.06452734853124,
+          "targetZ": 14.955339669970346,
+          "centerX": null,
+          "centerZ": null
+        },
+        "relativeTime": 1.869999885559082,
+        "semantic": "relative",
+        "epoch": 2754.835705584691,
+        "executionEpoch": 2756.0857055846955,
+        "elapsed": 2756.70570547025
+      }
+    },
+    "events": [
+      {
+        "id": "event-80",
+        "type": "RaidSpawned",
+        "raidFacts": {
+          "id": "raid-5-night",
+          "day": 5,
+          "daytime": false,
+          "elapsed": 2735.9821319812513,
+          "waveIndex": 0,
+          "pressureFacts": {
+            "night": 5,
+            "observedValue": 0,
+            "capturedValue": 0,
+            "effectiveValue": 0,
+            "pressure": 0.01818181818181818,
+            "targetAnimals": 1,
+            "areaCap": 1,
+            "introductory": true,
+            "candidateVersion": 5,
+            "experimentId": "v1-pressure",
+            "experimentSignature": "[1500,[0.35,0.6],[0.75,0.18],[0.8,0.15]]",
+            "budget": 5,
+            "potential": 5,
+            "composition": {
+              "rhino": 1
+            },
+            "referenceEnvelope": null,
+            "compositionAdjustments": [],
+            "qRaisedForRangeSafety": false
+          },
+          "exposedLiving": 0,
+          "exposedWounded": 0,
+          "actors": [
+            {
+              "id": "animal-14",
+              "species": "rhino",
+              "hitsRemaining": 5,
+              "spawn": {
+                "x": 99.62625073271863,
+                "z": 12.322591984299228
+              },
+              "exit": {
+                "x": 101.06452734853124,
+                "z": 14.955339669970346
+              }
+            }
+          ]
+        },
+        "simulationTime": 2735.9821319812513
+      },
+      {
+        "id": "event-83",
+        "type": "StructureHit",
+        "animalId": "animal-14",
+        "targetId": "structure-2",
+        "presentation": {
+          "elapsed": 2754.7557055846905,
+          "x": 97.4057846069336,
+          "z": 8.258060455322266
+        },
+        "structureHit": {
+          "kind": "center",
+          "x": 94.59110991546882,
+          "z": 3.105828541230249,
+          "previousHp": 185,
+          "hp": 125,
+          "maxHp": 600,
+          "criticalThreshold": 252,
+          "firstHitThisRaid": true
+        },
+        "simulationTime": 2754.7557055846905
+      },
+      {
+        "id": "event-84",
+        "type": "AnimalLogicalHit",
+        "attackId": "attack-81",
+        "targetId": "structure-2",
+        "species": "rhino",
+        "presentation": {
+          "version": 1,
+          "elapsed": 2754.7557055846905,
+          "animal": {
+            "x": 97.4057846069336,
+            "z": 8.258060455322266,
+            "heading": -2.641593017041847
+          },
+          "target": {
+            "x": 94.59110991546882,
+            "z": 3.105828541230249,
+            "kind": "center",
+            "culture": "suajili",
+            "yaw": 0
+          },
+          "shield": null
+        },
+        "simulationTime": 2754.7557055846905
+      },
+      {
+        "id": "event-86",
+        "type": "AnimalRetreating",
+        "targetId": "animal-14",
+        "species": "rhino",
+        "hitsRemaining": 4,
+        "reason": "no-reachable-unleased-target",
+        "simulationTime": 2754.7757055846905
+      },
+      {
+        "id": "event-87",
+        "type": "StructureRuined",
+        "targetId": "structure-2",
+        "structureKind": "center",
+        "presentation": {
+          "x": 94.59110991546882,
+          "z": 3.105828541230249
+        },
+        "simulationTime": 2757.955705584702
+      },
+      {
+        "id": "event-88",
+        "type": "RaidEnded",
+        "simulationTime": 2758.1057055847027
+      },
+      {
+        "id": "event-90",
+        "type": "GameOver",
+        "simulationTime": 2758.1057055847027
+      }
+    ],
+    "drawDrains": [
+      {
+        "disposed": true
+      }
+    ],
+    "notices": [],
+    "errors": []
+  },
+  "scope": "The closed-gate introductory cohort already at its refuge. The fifth night alone was replayed on physical hardware. The gate and all ordinary selection rules were retained. No device loss or cadence qualification."
+}

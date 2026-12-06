@@ -1,0 +1,381 @@
+{
+  "scope": "Original Desierto 712 fixed Piedra public save. Edge WebGPU in separate worlds on NVIDIA GTX 1660, desktop 4K60, viewport 1024x768. Eligibility at Draw deliberately held for 140 ms after arrival of the first ordinary valid-clock packet behind the revoked strike. Submit cadence only.",
+  "baselineRevision": "f82e909579f6f4df74f11cf0c7557a32f9c9bed6",
+  "save": {
+    "path": ".cache/home-gate-removal/fixed-night-occupied-save.json",
+    "sha256": "4ec7176477c96ab0372de86f7215d8adb804f10e2d14073596b5080849bc02a2"
+  },
+  "hardware": {
+    "adapter": "NVIDIA GeForce GTX 1660",
+    "viewport": [
+      1024,
+      768
+    ],
+    "display": [
+      3840,
+      2160,
+      60
+    ],
+    "restoredDisplayHz": 30
+  },
+  "tests": {
+    "negative": {
+      "path": ".cache/home-gate-removal/post-strike-slot-before.tap",
+      "sha256": "9655786faf8fd7016dc1306196c0d20eaa09428270f1ddc1b1057e3fa351e5ef"
+    },
+    "before": {
+      "pass": 1,
+      "fail": 3
+    },
+    "focal": {
+      "path": ".cache/home-gate-removal/post-strike-slot-after.tap",
+      "sha256": "24cdf8c36fa251e026d44b08f4c6eb5bc574cb751cb0a60ae01a16304f805f5c"
+    },
+    "after": {
+      "pass": 4,
+      "fail": 0
+    },
+    "regression": {
+      "path": ".cache/home-gate-removal/post-strike-slot-impact.tap",
+      "sha256": "346cbca2fcd3155857c2f2c4f02f71bf4c6e40c7c7e31824878851977986729b"
+    },
+    "regressionTotal": {
+      "pass": 252,
+      "fail": 0,
+      "skipped": 0
+    }
+  },
+  "instrumentation": {
+    "builder": {
+      "path": ".cache/home-gate-removal/build-retreat-slot-nvidia.mjs",
+      "sha256": "9007c460cf4c6c1371ee69d3770dc6419620cc25289dbc06de67377eb2c0e681"
+    },
+    "extractor": {
+      "path": ".cache/home-gate-removal/extract-retreat-slot-nvidia.mjs",
+      "sha256": "284da0951210677059391a5c35b873ef7f233c3a50b0ecb440f725cf81b510eb"
+    },
+    "apply": {
+      "path": ".cache/native-60hz-retreat-slot-v2-apply-receipt.json",
+      "sha256": "11ef4968a4b5b3601c0f56392f6f0dd893a3acc031e41e022303a9f8c888bc35"
+    },
+    "restore": {
+      "path": ".cache/native-60hz-retreat-slot-v2-restore-receipt.json",
+      "sha256": "83cc4e7b9ec8c5be90ec1bd23a50598c1ad29ceaef44e806b479fc2d56f17894"
+    }
+  },
+  "base": {
+    "path": "D:/wild-guardians-qa/native-desert-fixed-night-retreat-slot-base-v2-60hz-20261203-extended.json",
+    "sha256": "df8c2f1212936c2172d3a33fb97dc000d880d4f8f514da3184694797099d9f05",
+    "bodyId": 2,
+    "hits": [
+      {
+        "id": "attack-41",
+        "at": 303.0399999999564,
+        "target": "structure-2"
+      },
+      {
+        "id": "attack-44",
+        "at": 309.58999999995046,
+        "target": "structure-2"
+      }
+    ],
+    "targetHp": 560,
+    "drains": 2,
+    "lastStrike": {
+      "sequence": 329,
+      "logicalTime": 309.41096484374907
+    },
+    "firstRetreat": {
+      "sequence": 332,
+      "atMs": 683.145,
+      "age": 0,
+      "logicalTime": 310.1899999999499
+    },
+    "lag": {
+      "sequence": 331,
+      "atMs": 183.28,
+      "elapsed": 309.6399999999504,
+      "causalTimeBeforeInjection": 309.59402490234277,
+      "durationMs": 140,
+      "draw": null,
+      "reject": {
+        "atMs": 183.345,
+        "reason": "Ordinary frame yielded to the native crop successor",
+        "cropHandoff": true
+      }
+    },
+    "stationary": [],
+    "delay": {
+      "stale": 40,
+      "worstIntervalMs": 683.145
+    },
+    "events": {
+      "host": [
+        {
+          "stage": "rejected",
+          "sequence": 330,
+          "reason": "The acquired animal clock was revoked before this frame arrived",
+          "wasPending": false,
+          "cause": "native-route",
+          "clockRejection": null,
+          "cropHandoff": false,
+          "atMs": 82.365
+        },
+        {
+          "stage": "controlled-clock-lag",
+          "sequence": 331,
+          "elapsed": 309.6399999999504,
+          "atBeforeLag": 309.59402490234277,
+          "lagMs": 140,
+          "atMs": 183.28
+        },
+        {
+          "stage": "rejected",
+          "sequence": 331,
+          "reason": "Ordinary frame yielded to the native crop successor",
+          "wasPending": true,
+          "cause": "native-route",
+          "clockRejection": null,
+          "cropHandoff": true,
+          "atMs": 183.345
+        }
+      ],
+      "surface": [
+        {
+          "stage": "proposal-received",
+          "kind": 26,
+          "purpose": "retreat",
+          "ticket": 15,
+          "minSequence": 1717,
+          "atMs": 54.755
+        },
+        {
+          "stage": "proposal-source-ready",
+          "kind": 26,
+          "purpose": "retreat",
+          "ticket": 15,
+          "source": 1718,
+          "atMs": 126.085
+        },
+        {
+          "stage": "source-held",
+          "kind": 26,
+          "purpose": "retreat",
+          "ticket": 15,
+          "source": 1718,
+          "atMs": 126.165
+        },
+        {
+          "stage": "rig-ready",
+          "kind": 26,
+          "purpose": "retreat",
+          "ticket": 15,
+          "atMs": 134.49
+        },
+        {
+          "stage": "pipelines-ready",
+          "kind": 26,
+          "purpose": "retreat",
+          "ticket": 15,
+          "atMs": 534.265
+        },
+        {
+          "stage": "capture-start",
+          "kind": 26,
+          "purpose": "retreat",
+          "ticket": 15,
+          "atMs": 541.135
+        },
+        {
+          "stage": "ready",
+          "kind": 26,
+          "purpose": "retreat",
+          "ticket": 15,
+          "atMs": 656.99
+        }
+      ],
+      "pipeline": [
+        {
+          "stage": "pipeline-start",
+          "root": 1012,
+          "label": "",
+          "shadow": true,
+          "alternatives": 4,
+          "atMs": 135.355
+        },
+        {
+          "stage": "pipeline-yield",
+          "root": 1012,
+          "label": "",
+          "shadow": true,
+          "alternatives": 4,
+          "atMs": 381.325
+        }
+      ]
+    }
+  },
+  "candidate": {
+    "path": "D:/wild-guardians-qa/native-desert-fixed-night-retreat-slot-candidate-v2-60hz-20261203-extended.json",
+    "sha256": "b8bc2bf3c38199cd2bf810d6bc335cbc697cf349bd188ac9183c88457385d601",
+    "bodyId": 2,
+    "hits": [
+      {
+        "id": "attack-41",
+        "at": 301.03999999995824,
+        "target": "structure-2"
+      },
+      {
+        "id": "attack-44",
+        "at": 307.7899999999521,
+        "target": "structure-2"
+      }
+    ],
+    "targetHp": 560,
+    "drains": 2,
+    "lastStrike": {
+      "sequence": 406,
+      "logicalTime": 307.6899999999522
+    },
+    "firstRetreat": {
+      "sequence": 410,
+      "atMs": 1019.165,
+      "age": 0,
+      "logicalTime": 308.7899999999512
+    },
+    "lag": {
+      "sequence": 408,
+      "atMs": 116.59,
+      "elapsed": 307.7899999999521,
+      "causalTimeBeforeInjection": 307.7899999999521,
+      "durationMs": 140,
+      "draw": {
+        "atMs": 266.225,
+        "sequence": 408,
+        "logicalTime": 307.7899999999521
+      },
+      "reject": null
+    },
+    "stationary": [
+      {
+        "sequence": 408,
+        "firstSubmitAtMs": 266.225,
+        "logicalTime": 307.7899999999521
+      },
+      {
+        "sequence": 409,
+        "firstSubmitAtMs": 399.6,
+        "logicalTime": 308.0399999999519
+      }
+    ],
+    "delay": {
+      "stale": 15,
+      "worstIntervalMs": 266.225
+    },
+    "events": {
+      "host": [
+        {
+          "stage": "rejected",
+          "sequence": 407,
+          "reason": "The acquired animal clock was revoked before this frame arrived",
+          "wasPending": false,
+          "cause": "native-route",
+          "clockRejection": null,
+          "cropHandoff": false,
+          "atMs": 11.55
+        },
+        {
+          "stage": "controlled-clock-lag",
+          "sequence": 408,
+          "elapsed": 307.7899999999521,
+          "atBeforeLag": 307.7899999999521,
+          "lagMs": 140,
+          "atMs": 116.59
+        },
+        {
+          "stage": "controlled-clock-lag-ended",
+          "sequence": 408,
+          "elapsed": 307.7899999999521,
+          "atBeforeLag": 307.7899999999521,
+          "atMs": 266.33
+        }
+      ],
+      "surface": [
+        {
+          "stage": "proposal-received",
+          "kind": 26,
+          "purpose": "retreat",
+          "ticket": 15,
+          "minSequence": 1608,
+          "atMs": 60.995
+        },
+        {
+          "stage": "proposal-source-ready",
+          "kind": 26,
+          "purpose": "retreat",
+          "ticket": 15,
+          "source": 1614,
+          "atMs": 338.485
+        },
+        {
+          "stage": "source-held",
+          "kind": 26,
+          "purpose": "retreat",
+          "ticket": 15,
+          "source": 1614,
+          "atMs": 338.55
+        },
+        {
+          "stage": "rig-ready",
+          "kind": 26,
+          "purpose": "retreat",
+          "ticket": 15,
+          "atMs": 345.925
+        },
+        {
+          "stage": "pipelines-ready",
+          "kind": 26,
+          "purpose": "retreat",
+          "ticket": 15,
+          "atMs": 824.69
+        },
+        {
+          "stage": "capture-start",
+          "kind": 26,
+          "purpose": "retreat",
+          "ticket": 15,
+          "atMs": 832.105
+        },
+        {
+          "stage": "ready",
+          "kind": 26,
+          "purpose": "retreat",
+          "ticket": 15,
+          "atMs": 959.18
+        }
+      ],
+      "pipeline": [
+        {
+          "stage": "pipeline-start",
+          "root": 994,
+          "label": "",
+          "shadow": true,
+          "alternatives": 4,
+          "atMs": 346.34
+        },
+        {
+          "stage": "pipeline-yield",
+          "root": 994,
+          "label": "",
+          "shadow": true,
+          "alternatives": 4,
+          "atMs": 639.725
+        }
+      ]
+    }
+  },
+  "limits": [
+    "The synthetic lag applied only to the Draw eligibility check for one ordinary frame. The authoritative clock, simulation, source and submitted age validations ran normally.",
+    "Logical times and publication numbers differ between the two runs. The comparison qualifies packet ownership in the imposed ordering. It does not estimate a general 60 Hz performance improvement.",
+    "The older 846.46 ms trace lacked the typed rejection. The controlled reproduction does not establish that it was the same rejection."
+  ]
+}

@@ -1,0 +1,120 @@
+{
+  "revision": "e4a4263df12dc66c51cbcfb69e828993d57a57d6",
+  "baselineRevision": "eae7ab6e5b219ce622a1edfc4f68306e2b33fb92",
+  "mechanism": {
+    "quietMs": 2000,
+    "unansweredMs": 20000,
+    "transport": "Existing dedicated-Worker message channel",
+    "scope": "Ready child authority in Hosted. Actual simulation messages defer probing. Probe replies are separately identified and consume no Game or Draw sequence.",
+    "lateLocalTimer": "Renew the response window after a local timer delay of at least the quiet interval.",
+    "browserContract": "WorkerGlobalScope.close discards future tasks. The Chromium MessagePort close event is a test feature in the referenced source.",
+    "sources": [
+      "https://html.spec.whatwg.org/multipage/workers.html#dom-dedicatedworkerglobalscope-close-dev",
+      "https://chromium.googlesource.com/chromium/src/+/e459c1e7c797c2bade8d35ed20c9cbff9b4837a6/third_party/blink/renderer/platform/runtime_enabled_features.json5"
+    ]
+  },
+  "scenario": {
+    "browser": "Edge",
+    "vendor": "nvidia",
+    "architecture": "turing",
+    "biome": "desierto",
+    "seed": 983,
+    "checkpointElapsed": 22.89999999999997,
+    "profile": "DEV nativeWorkerLifecycle, standalone WASM",
+    "oldClock": "Hosted startup clock held by the auditor",
+    "trigger": "The auditor calls close() inside the actual dedicated authority Worker without sending a terminal message or throwing an exception."
+  },
+  "baseline": {
+    "observationMs": 24000,
+    "fault": null,
+    "dialogCount": 0,
+    "running": true,
+    "postFaultCommands": 0
+  },
+  "candidate": {
+    "healthyProbe": {
+      "id": 1,
+      "roundTripMs": 0.179931640625
+    },
+    "unansweredProbe": {
+      "id": 7,
+      "sentAfterCloseMs": 583.534912109375,
+      "failedAfterSendMs": 20004.965087890625
+    },
+    "fault": "Simulation authority stopped responding",
+    "observedInMainAfterCloseMs": 20669.22998046875,
+    "observation": "Main state sampled by Playwright polling, bounds the observed notification time.",
+    "postFaultCommands": 0,
+    "storedSnapshotUnchanged": true,
+    "restored": {
+      "oldEpoch": "e5fe0fdd-dd99-47a5-b98e-5a1008b7f85c/1",
+      "newEpoch": "8240ed31-1623-4b80-8889-363573396936/1",
+      "elapsed": 22.89999999999997,
+      "age": 0,
+      "body": 1,
+      "worker": "worker-900011",
+      "task": "task-1000004"
+    },
+    "cropPicked": {
+      "id": "event-29210",
+      "type": "CropPicked",
+      "workerId": "worker-900011",
+      "targetId": "plant-1000003",
+      "crateId": "crate-1000005",
+      "simulationTime": 28.150000000000045,
+      "presentation": {
+        "x": -14,
+        "z": 11.8
+      }
+    },
+    "crateDelivered": {
+      "id": "event-29211",
+      "type": "CrateDelivered",
+      "workerId": "worker-900011",
+      "targetId": "crate-1000005",
+      "species": "mijo",
+      "multiplyIncome": {
+        "n": "0",
+        "d": "1"
+      },
+      "simulationTime": 39.40000000000073
+    },
+    "deliveries": 1,
+    "credit": {
+      "n": "14",
+      "d": "1"
+    },
+    "balance": {
+      "n": "177",
+      "d": "1"
+    },
+    "retiredDrawDrained": true,
+    "newDrawDrained": true,
+    "pageErrors": [],
+    "httpErrors": []
+  },
+  "node": {
+    "hostRegressionWithVirtualTimers": {
+      "pass": 139,
+      "fail": 0
+    },
+    "hostedAuthorityWire": {
+      "pass": 3,
+      "fail": 0,
+      "filtered": 40
+    }
+  },
+  "productionBuild": {
+    "backend": "webgpu-worker with remote Draw",
+    "result": "passed",
+    "bundleSeconds": 52.44
+  },
+  "remaining": "Authority before ready, termination of Hosted itself, a live Worker whose operation cannot finish, browser background behavior, and continuous authority replacement remain separate acceptance cases.",
+  "sha256": {
+    "harness": "35e087a7c4c309207b55898d20cd42bc068cd75ae86b85e2ae5067efbb3d2a97",
+    "baseline": "7d5ced756a6a0e4a754ea2cfc8401be35910e06a2df3fbb51da87a83993c104b",
+    "candidate": "8acadc3a41eddad127514b5d43144c746b2cd62104e4b16af0ca2859d45ba688",
+    "nodeHostRegression": "77427a7b2fe8cc5db57f60f2cbf8f08b3c8e09228c21d690ab46f51c6bd2e7cb",
+    "nodeHostedAuthority": "d45261d353a54752fd9c7bbac5e36aeb6e50dc8a606dc0032bac466a5364afe7"
+  }
+}

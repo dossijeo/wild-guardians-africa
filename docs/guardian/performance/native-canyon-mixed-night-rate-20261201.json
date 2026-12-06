@@ -1,0 +1,45 @@
+{
+  "scope": "A6-09 native worker and warthog in Canyon 712. The public pre-raid save was captured after buying two plants and hiring worker-8 through Game, WASM and a deterministic Draw. Continue loaded the file from IndexedDB with the normal Hosted clock in Edge, with microevents disabled in settings.",
+  "sourceCommit": "c954850e2174b681bbb8dc2d89d0a9186683050c",
+  "checkoutHadUnrelatedLocalChanges": true,
+  "save": {
+    "file": ".cache/canyon-night-rate-early.save.json",
+    "sha256": "21e1413aab9087fee26d36ab9d2df74c469fbb15d586f5339ddd2cd31723fdf2",
+    "elapsed": 366.9999999999766,
+    "worker": "worker-8",
+    "admission": "native-home",
+    "plants": ["plant-3", "plant-5"]
+  },
+  "browser": {
+    "file": "D:/wild-guardians-qa/native-canyon-mixed-night-rate-20261201-extended.json",
+    "sha256": "f0b6411a460059ff47a0ac50c51ea177b79cec417812a24a8ab609f32c7a7633",
+    "adapter": { "vendor": "nvidia", "architecture": "turing" },
+    "homeBody": 1,
+    "animalBody": 2,
+    "nightPolicy": "Rate 5 applies only outside an active raid. Both requested settings are exercised during the mixed raid.",
+    "beforeRaid": { "frame": 37, "rate": 5, "elapsed": 367.9999999999768, "committedThrough": 367.9999999999768 },
+    "raidSpawned": { "eventId": "event-23", "clockSequence": 49, "rate": 1, "anchoredAt": 370.50227023610705 },
+    "firstCombinedSubmit": { "frame": 52, "elapsed": 378.00181618887433 },
+    "duringRaid": [
+      { "requestedFastForward": false, "frame": 57, "rate": 1, "elapsed": 378.2116503630602, "committedThrough": 378.7018161888737, "homeAge": 3.6098339557647705, "animalAge": 0.20983417332172394 },
+      { "requestedFastForward": true, "frame": 57, "rate": 1, "elapsed": 378.41163034352894, "committedThrough": 378.95181618887347, "homeAge": 3.809813976287842, "animalAge": 0.40981414914131165 }
+    ],
+    "observedInRaidAtRateOne": 128,
+    "raidEnded": { "clockSequence": 2176, "rate": 5, "anchoredAt": 405.821816188849 },
+    "afterRaid": { "frame": 136, "rate": 5, "elapsed": 405.97181618884906, "committedThrough": 406.4718161888492, "animalPresent": false },
+    "hits": [
+      { "attackId": "attack-24", "targetId": "plant-3", "elapsed": 384.6018161888683 },
+      { "attackId": "attack-29", "targetId": "structure-2", "elapsed": 402.0018161888525 }
+    ],
+    "centerHp": 580,
+    "ledgerUnchanged": true,
+    "drained": true,
+    "pageErrors": [],
+    "console404s": ["favicon.ico", "favicon.ico"]
+  },
+  "cpu": {
+    "eventTimePartitionDifferenceSeconds": 1.136590821460004e-14,
+    "regression": { "passed": 17, "failed": 0, "skipped": 0 },
+    "scope": "The frame-partition test compares simulationTime with the existing clock tolerance and keeps event order and non-time fields exact. The Canyon control checks clock segment and direct reanchor alignment at both raid boundaries."
+  }
+}

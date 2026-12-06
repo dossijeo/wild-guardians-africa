@@ -1,0 +1,330 @@
+{
+  "schemaVersion": 1,
+  "integrationBase": "ab81e4e1518ad1ab7ede58650a1e0639e27ae91d",
+  "snapshotSha256": "45434c37168505fff180f70d3c205f3b94fc118f003e1d4600aa0ef9603322a7",
+  "receivedReportSha256": "d92bd5b69efbb6d99879a372c2d9a977e42a789d4f6a615ec1dc7ddc0aade19d",
+  "scenario": {
+    "biome": "desierto",
+    "gateId": 1000000,
+    "bodyId": 1,
+    "at": 25.70000000000001,
+    "carrier": "worker-900011",
+    "peer": "worker-900012",
+    "crate": "crate-1000005",
+    "activation": "DEV nativeWorkerLifecycle for Desert"
+  },
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "retired": {
+    "holdId": 7,
+    "publicationFloor": 3,
+    "terminal": true,
+    "callbacksSettled": true,
+    "drained": true
+  },
+  "heldReady": {
+    "kind": "pending-cold-carry-idle-ready",
+    "at": 1796099072343.225,
+    "id": 2,
+    "ticket": 3,
+    "atGame": 25.70000000000001
+  },
+  "prior": {
+    "sequence": 20,
+    "boundary": {
+      "version": 1,
+      "authorityEpoch": "4a9458e7-ec25-4a5f-a3c9-376afd7c5d28/1",
+      "nativeSession": 1,
+      "ticket": 2,
+      "effectiveTime": 25.70000000000001
+    },
+    "clockElapsed": 25.70000000000001,
+    "carryAge": 0
+  },
+  "replacement": {
+    "sequence": 1,
+    "at": 1796099088717.535,
+    "nativeBoundary": {
+      "version": 1,
+      "authorityEpoch": "4a9458e7-ec25-4a5f-a3c9-376afd7c5d28/1",
+      "nativeSession": 1,
+      "ticket": 2,
+      "effectiveTime": 25.70000000000001
+    },
+    "clockElapsed": 25.70000000000001,
+    "carry": {
+      "nativeConsequence": {
+        "kind": "native-task-consequence-reference",
+        "version": 1,
+        "actorId": 900011,
+        "bodyId": 1,
+        "crateId": 1000005,
+        "centerId": 2,
+        "sourceRestore": {
+          "kind": "native-restored-delivery-request",
+          "version": 1,
+          "actorId": 900011,
+          "bodyId": 1,
+          "crateId": 1000005,
+          "centerId": 2,
+          "plantId": 1000003,
+          "nativeSession": 1,
+          "requestSequence": 3,
+          "requestedAt": 25.70000000000001,
+          "authorityEpoch": "4a9458e7-ec25-4a5f-a3c9-376afd7c5d28/1",
+          "profile": 1,
+          "workerProfile": 2,
+          "bodyFlags": 1,
+          "pose": {
+            "x": -13.997251811934236,
+            "z": 11.69203516184886,
+            "yaw": 3.116143720892157,
+            "radius": 0.28,
+            "runPhase": 23.25,
+            "walkPhase": 19.070768976570378,
+            "carryPhase": 9.650000000000002,
+            "runRemaining": 40
+          },
+          "destination": {
+            "x": -14,
+            "z": 1.039076566696167
+          }
+        },
+        "destination": {
+          "x": -14,
+          "z": 1.039076566696167
+        },
+        "sourceControlSequence": 3,
+        "endTime": 35.564600772497776,
+        "expectedRouteHandle": {
+          "authorityEpoch": "4a9458e7-ec25-4a5f-a3c9-376afd7c5d28/1",
+          "session": 1,
+          "slot": 0,
+          "generation": 2
+        },
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "4a9458e7-ec25-4a5f-a3c9-376afd7c5d28/1",
+          "nativeSession": 1,
+          "ticket": 2,
+          "effectiveTime": 25.70000000000001
+        }
+      },
+      "relativeTime": 0,
+      "semantic": "relative",
+      "epoch": 25.70000000000001,
+      "executionEpoch": 25.70000000000001,
+      "elapsed": 25.70000000000001
+    },
+    "gate": {
+      "nativeGate": {
+        "gateId": 1000000,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "4a9458e7-ec25-4a5f-a3c9-376afd7c5d28/1",
+          "nativeSession": 1,
+          "ticket": 2,
+          "effectiveTime": 25.70000000000001
+        }
+      },
+      "semantic": "relative",
+      "epoch": 25.70000000000001,
+      "elapsed": 25.70000000000001
+    },
+    "pending": {
+      "version": 2,
+      "at": 25.70000000000001,
+      "idle": {
+        "kind": "native-initial-idle-request-reference",
+        "version": 1,
+        "authorityEpoch": "4a9458e7-ec25-4a5f-a3c9-376afd7c5d28/1",
+        "nativeSession": 1,
+        "actorId": 900012,
+        "bodyId": 2,
+        "bodyFlags": 1,
+        "requestSequence": 2,
+        "requestedAt": 25.70000000000001,
+        "centerId": 1000001,
+        "profile": 1,
+        "workerProfile": "youngMale",
+        "pose": {
+          "x": -12.585786819458008,
+          "z": 10.514213562011719,
+          "yaw": 0.7321926315466253,
+          "radius": 0.28,
+          "runPhase": 23.25,
+          "walkPhase": 10.935300528873755,
+          "carryPhase": 9.5,
+          "runRemaining": 40
+        },
+        "idleState": {
+          "anchorId": "farm-plant-1000002",
+          "mode": "watch",
+          "elapsed": 1.6000000953675553,
+          "remaining": 2.44166688919055,
+          "rng": 1210119364,
+          "approachRetry": 0
+        }
+      },
+      "gates": [
+        {
+          "gateId": 1000000,
+          "opening": 1
+        }
+      ]
+    },
+    "attachedCratePieces": [
+      {
+        "index": 3,
+        "actorId": "worker-900011",
+        "crateId": "crate-1000005",
+        "geometry": 235,
+        "triangles": 960
+      },
+      {
+        "index": 2,
+        "actorId": "worker-900011",
+        "crateId": "crate-1000005",
+        "geometry": 234,
+        "triangles": 480
+      },
+      {
+        "index": 5,
+        "actorId": "worker-900011",
+        "crateId": "crate-1000005",
+        "geometry": 237,
+        "triangles": 864
+      },
+      {
+        "index": 4,
+        "actorId": "worker-900011",
+        "crateId": "crate-1000005",
+        "geometry": 236,
+        "triangles": 1296
+      },
+      {
+        "index": 1,
+        "actorId": "worker-900011",
+        "crateId": "crate-1000005",
+        "geometry": 233,
+        "triangles": 1296
+      },
+      {
+        "index": 7,
+        "actorId": "worker-900011",
+        "crateId": "crate-1000005",
+        "geometry": 239,
+        "triangles": 5184
+      },
+      {
+        "index": 0,
+        "actorId": "worker-900011",
+        "crateId": "crate-1000005",
+        "geometry": 232,
+        "triangles": 640
+      },
+      {
+        "index": 8,
+        "actorId": "worker-900011",
+        "crateId": "crate-1000005",
+        "geometry": 240,
+        "triangles": 1728
+      },
+      {
+        "index": 6,
+        "actorId": "worker-900011",
+        "crateId": "crate-1000005",
+        "geometry": 238,
+        "triangles": 432
+      }
+    ],
+    "activationRequestedAt": 1796099088864.155
+  },
+  "retry": {
+    "boundary": {
+      "version": 1,
+      "authorityEpoch": "4a9458e7-ec25-4a5f-a3c9-376afd7c5d28/1",
+      "nativeSession": 1,
+      "ticket": 5,
+      "effectiveTime": 25.70000000000001
+    },
+    "readySource": {
+      "kind": "native-initial-idle-request-reference",
+      "version": 1,
+      "authorityEpoch": "4a9458e7-ec25-4a5f-a3c9-376afd7c5d28/1",
+      "nativeSession": 1,
+      "actorId": 900012,
+      "bodyId": 2,
+      "bodyFlags": 1,
+      "requestSequence": 2,
+      "requestedAt": 25.70000000000001,
+      "centerId": 1000001,
+      "profile": 1,
+      "workerProfile": "youngMale",
+      "pose": {
+        "x": -12.585786819458008,
+        "z": 10.514213562011719,
+        "yaw": 0.7321926315466253,
+        "radius": 0.28,
+        "runPhase": 23.25,
+        "walkPhase": 10.935300528873755,
+        "carryPhase": 9.5,
+        "runRemaining": 40
+      },
+      "idleState": {
+        "anchorId": "farm-plant-1000002",
+        "mode": "watch",
+        "elapsed": 1.6000000953675553,
+        "remaining": 2.44166688919055,
+        "rng": 1210119364,
+        "approachRetry": 0
+      }
+    }
+  },
+  "resumed": {
+    "picks": [
+      "worker-900011",
+      "worker-900012"
+    ],
+    "frame": 4,
+    "gameEvent": {
+      "id": "event-29213",
+      "type": "CrateDelivered",
+      "workerId": "worker-900011",
+      "targetId": "crate-1000005",
+      "species": "mijo",
+      "multiplyIncome": {
+        "n": "0",
+        "d": "1"
+      },
+      "simulationTime": 35.80000000000042
+    },
+    "drawSequence": 419,
+    "ledgerEntry": "deliver:crate-1000005",
+    "drained": true
+  },
+  "errors": {
+    "page": [],
+    "console": [
+      {
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:5298/favicon.ico"
+      },
+      {
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:5298/favicon.ico"
+      },
+      {
+        "text": "THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: Device was destroyed.\nReason: destroyed",
+        "url": "http://127.0.0.1:5298/.cache/flee-mixed/vite-menu-phase-cuts/deps/chunk-4LGQLZ6N.js?v=108c2005"
+      }
+    ],
+    "network": []
+  },
+  "limits": [
+    "Real WebGPU device destruction at the final reload of the chained harvest, with the peer Idle20 READY held.",
+    "Other loss cuts and display cadence are outside this receipt."
+  ]
+}

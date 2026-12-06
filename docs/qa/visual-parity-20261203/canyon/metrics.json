@@ -1,0 +1,67 @@
+{
+  "regions": {
+    "wall": [
+      40,
+      22,
+      250,
+      70
+    ],
+    "sand": [
+      775,
+      278,
+      33,
+      57
+    ],
+    "full": [
+      0,
+      0,
+      832,
+      512
+    ]
+  },
+  "metric": "Mean absolute sRGB byte difference to aligned WebGL. Each pair is previous WebGPU, then canyon wall and sand.",
+  "results": {
+    "day": {
+      "wall": [
+        19.9431,
+        4.5624
+      ],
+      "sand": [
+        19.8561,
+        6.3229
+      ],
+      "full": [
+        35.2668,
+        18.6685
+      ]
+    },
+    "twilight": {
+      "wall": [
+        18.5289,
+        1.8526
+      ],
+      "sand": [
+        19.9887,
+        5.0455
+      ],
+      "full": [
+        34.1757,
+        12.0781
+      ]
+    },
+    "night": {
+      "wall": [
+        14.9509,
+        0.5512
+      ],
+      "sand": [
+        17.79,
+        2.6872
+      ],
+      "full": [
+        34.3804,
+        6.9155
+      ]
+    }
+  }
+}

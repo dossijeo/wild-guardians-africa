@@ -1,0 +1,118 @@
+{
+  "scope": "The same public Desierto 712 save with acquired Home18 and Route26 loaded through Continue on Edge. Fixed Piedra, one worker and one warthog.",
+  "input": {
+    "sha256": "1c6242aba3a3ccf150634cbc964fbb0cfc61cff3e8947bc40fe47c255b47315e",
+    "clock": 273.20000000001255,
+    "worker": 21,
+    "animal": 29,
+    "spawnSequence": 38,
+    "gate": "structure-28",
+    "workerPose": {
+      "x": 87.3293391296924,
+      "z": 0,
+      "yaw": 1.5707963267948966,
+      "runPhase": 0.1999999999998181,
+      "walkPhase": 111.0199217831094,
+      "carryPhase": 0,
+      "runRemaining": 105.80409353316266
+    },
+    "animalPose": {
+      "x": 112.96949767243096,
+      "z": 33,
+      "yaw": -1.5707963267948966,
+      "phase": 0.09999999999990905,
+      "targetId": "structure-2",
+      "reservation": "center:structure-2:animal-29"
+    }
+  },
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "before": {
+    "home": {
+      "sequence": 61,
+      "ticket": 1,
+      "clock": 273.40000000001237,
+      "age": 0,
+      "epoch": 273.40000000001237,
+      "bodyId": 1,
+      "actorId": 21
+    },
+    "approach": {
+      "sequence": 76,
+      "ticket": 6,
+      "clock": 276.30000000000973,
+      "age": 0,
+      "epoch": 276.30000000000973,
+      "bodyId": 2,
+      "actorId": 29
+    },
+    "homeRetiredAt": 274.5500000000113
+  },
+  "after": {
+    "home": {
+      "sequence": 54,
+      "ticket": 1,
+      "clock": 273.20000000001255,
+      "age": 0,
+      "epoch": 273.20000000001255,
+      "bodyId": 1,
+      "actorId": 21
+    },
+    "approach": {
+      "sequence": 56,
+      "ticket": 3,
+      "clock": 273.20000000001255,
+      "age": 0,
+      "epoch": 273.20000000001255,
+      "bodyId": 2,
+      "actorId": 29
+    },
+    "sharedFrame": 56,
+    "sharedClock": 273.20000000001255,
+    "homeRetired": true,
+    "absenceFrame": 583,
+    "nightRate": 5,
+    "endedAt": 345.86999999994646,
+    "hits": [
+      {
+        "id": "attack-41",
+        "target": "structure-2",
+        "time": 316.3499999999733
+      },
+      {
+        "id": "attack-44",
+        "target": "structure-2",
+        "time": 322.7499999999675
+      }
+    ],
+    "centerHp": 560,
+    "drained": true,
+    "errors": [],
+    "consoleErrors": [
+      {
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:5298/favicon.ico"
+      },
+      {
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:5298/favicon.ico"
+      }
+    ]
+  },
+  "logs": {
+    "before": {
+      "name": "native-desert-fixed-night-shared-before-20261203-extended.json",
+      "sha256": "c018d76467608e4b7c1ba16c21cec70cbba2404b442b6b91ff61b365ac4db1c1"
+    },
+    "after": {
+      "name": "native-desert-fixed-night-shared-after-20261203-extended.json",
+      "sha256": "9077a58742d5917baf1f5445cab7ac6cd54a01ec2920e7ff6eb683300cf58cdc"
+    }
+  },
+  "limits": [
+    "The two runs compare readmission and gameplay at one saved cut.",
+    "The data do not establish cadence or a wait before the first acquisition."
+  ]
+}

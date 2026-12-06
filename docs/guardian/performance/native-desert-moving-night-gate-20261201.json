@@ -1,0 +1,43 @@
+{
+  "revision": "d3c83ded904f03d752b241de29c5e0dbac277f27",
+  "scope": "Desert 712, configured ordinary native worker profile. The authored Continue checkpoint begins at elapsed 250.25 and day time 321.50 with a closed paid gate and a civil Home. Game spawns the first-night raid as the gate opens.",
+  "test": "tests/native-desert-gated-night-flight.test.js",
+  "cpu": {
+    "regressionTestsPassed": 61,
+    "nightFlightTestsPassed": 3,
+    "raidSpawnAt": 251.75000000002646,
+    "bodyId": 1,
+    "pose": {"x": 98.19047595948908, "z": -8},
+    "motor": {"from": 0, "target": 1, "start": 251.66683788039987, "end": 252.26683788039986, "openingAtSpawn": 0.13860353271098802},
+    "retainedReady": {"from": 251.80000000002647, "through": 252.45000000002662, "poseAndProgramUnchanged": true, "expiredPreparationAborted": true, "newHomeReservesGate7": true}
+  },
+  "browser": {
+    "adapter": {"vendor": "nvidia", "architecture": "turing"},
+    "civilHomeAndGate": {"sequence": 28, "rate": 5, "bodyId": 1, "gateId": 7},
+    "flightHome": {"preparedTicket": 5, "acquiredTicket": 6, "acquiredAt": 257.20000000002636, "bodyId": 1, "gateIds": [7]},
+    "shared": {"sequence": 42, "elapsed": 259.20000000002454, "rate": 1, "homeBodyId": 1, "animalBodyId": 2, "animalFirstAge": 0},
+    "home19At": 268.0500000000165,
+    "centerHits": [{"attackId": "attack-38", "at": 300.9499999999866, "hp": 580}, {"attackId": "attack-41", "at": 308.24999999997993, "hp": 560}],
+    "raidEndedAt": 323.539999999966,
+    "absence": {"sequence": 375, "elapsed": 323.58999999996604, "rate": 5},
+    "survivingCrops": ["plant-3", "plant-5"],
+    "ledgerBalance": 230,
+    "drained": true,
+    "pageErrors": [],
+    "consoleDiagnostics": ["favicon.ico HTTP 404 in the menu", "favicon.ico HTTP 404 in the game"]
+  },
+  "openingPresentation": {
+    "lastGateSampleBeforeSpawn": {"sequence": 37, "elapsed": 251.7000000000268},
+    "qualifyingGateSamplesBeforeMotorEndAfterSpawn": 0,
+    "firstSampleAfterSpawn": {"sequence": 40, "elapsed": 257.20000000002636, "gateElapsed": 253.3000000000268},
+    "wallMillisecondsBetweenRecordedSamples": 5534.344970703125,
+    "scope": "This is the interval between recorded gate draws. The receipt contains no qualifying gate sample during the remaining opening interval. It does not instrument all RAF opportunities or assign this interval to GPU work. Continuity of the visible opening at this handoff remains open."
+  },
+  "sha256": {
+    "native-desert-moving-night-gate-20261201-extended.json": "7f8fbff37fbf8a5ec28b66901353ee08ed4180ecc533d9700a732a48e9614e71",
+    "result.json": "0062899005f4297defbf8602ac7bbb36522704a5e5d9d74601d9e9825b686fb4",
+    "focal.tap": "19581690b0aa896daf904789d305c36678013b9f97b5ced284e1009293a03de7",
+    "regression.tap": "93073c3706125d944117e2dfbefcc89521243c0e970f34e49311966a643e6bd2",
+    "moving-night.save.json": "010c279da111253066d1f441f2ba12e8f3e4c34729ddd88958eed6d2cde522ab"
+  }
+}

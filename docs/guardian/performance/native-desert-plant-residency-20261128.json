@@ -1,0 +1,58 @@
+{
+  "integrationBase": "c29cd2588e0891e4767e5c86e7be10a85e5605a1",
+  "reviewedPatchSha256": "4fbf1d9c6bc866eb8fb8cecc182d354691fe56c3abe14c47381faaa8ca6f5770",
+  "scope": "Desert 712 from the menu on Edge and NVIDIA Turing, with the development native worker lifecycle selected by the harness, two existing banana crops, and the paid center and enclosure. The harness uses the product runtime and crop-preview entry point, holds the native terrain READY on its existing channel, and observes the real crop instance and the original Draw.",
+  "failureBeforeCropPreparation": {
+    "result": "The authority published CropPlaced and the prop removal, but Surface failed before activating the terrain batch.",
+    "missingProof": "A dependent crop participant had captured the two previous plants. Reconciliation appended the third plant before committing the same terrain batch, invalidating the participant. All four retained pipeline tickets remained valid.",
+    "error": "Chunk batch admission became stale",
+    "receiptSha256": "a0c87cbc9f789a68c3f8fb18bff8e91c23104dcc6934284796a9516b79071238",
+    "operandTraceSha256": "72bd937b46d091876ef89f95eea33004cdb6111bfd9ee73d975fee0437c700f6"
+  },
+  "qualifiedPlanting": {
+    "commandId": "qa-paid-cold-crop",
+    "region": [5, 1],
+    "regionRequestSequence": 143,
+    "regionAdmittedSequence": 144,
+    "regionKind": 6,
+    "regionTicket": 5,
+    "regionFirstSubmit": 64,
+    "plantSequence": 145,
+    "plantKind": 9,
+    "plantTicket": 6,
+    "nativeElapsed": 4.399999999999986,
+    "prop": "spatial:3:15:2",
+    "crop": "plant-20",
+    "center": "structure-2",
+    "species": "platano",
+    "capturedInstanceTranslation": [233.25, 10.400395393371582, 36],
+    "preparedInstanceCount": 3,
+    "coinsWhileReadyHeld": 270,
+    "plantsWhileReadyHeld": 2,
+    "coinsAfterPurchaseAndDuplicate": 120,
+    "confirmedPlantsAtInspection": 3,
+    "provisionalPlantsAtInspection": 0,
+    "cropPlacedEvents": 1,
+    "duplicateAccepted": false,
+    "checkpointSequence": 158,
+    "samePropRemovalCountInNativeCheckpoint": 1,
+    "firstSubmit": 66,
+    "drawInstance": "43a3f9b7-faa7-47ac-bfdc-0b85c9bede27",
+    "originalDrainCount": 1,
+    "drainedDraw": 68,
+    "drawErrors": [],
+    "consoleDiagnostics": ["Two favicon console 404s"]
+  },
+  "regression": {
+    "checkoutSelection": {"passed": 103, "failed": 0, "conditionallySkipped": 3},
+    "withTrackedSpatialServicesWasm": {"passed": 10, "failed": 0, "skipped": 0, "includesAllThreePreviouslySkipped": true},
+    "rejectedReady": ["absent suppression proof", "substituted prop identity", "substituted crop position"],
+    "fifo": "A pending purchase admits its missing region without consuming the input receipt, and only the previously prepared world owner can pass while admission is blocked."
+  },
+  "evidence": {
+    "native-desert-menu-712-cold-plant-candidate-20261128-exact-crop-extended.json": "62a89ed850d5d8e31772e55684afe8741994d06cb5ae8100b096219fe8664bdb",
+    "cold-plant-nvidia-exact-crop.log": "b0a98ed2677e7861ec262335cb910b52d1a43fcc5121a2565125d52f6e78007e",
+    "qualify-cold-plant-nvidia.mjs": "e0df3a7f013118f402c98923b2aef49088bac1dbb5a4fbdc0704780d70021773"
+  },
+  "scopeLimits": ["The producer probe observes the instance encoded for the acquired packet. This is not a pixel readback or picking comparison.", "The hardware control ends after planting and drain. The new crop's later watering and harvest and the other biomes are not qualified by this receipt."]
+}

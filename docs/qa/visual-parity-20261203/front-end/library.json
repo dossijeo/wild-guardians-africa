@@ -1,0 +1,56 @@
+{
+  "gl-crops": [
+    {
+      "id": "",
+      "width": 1024,
+      "height": 633,
+      "api": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+      "draws": 30
+    }
+  ],
+  "gl-walls": [
+    {
+      "id": "world",
+      "width": 772,
+      "height": 557,
+      "api": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+      "draws": 142
+    }
+  ],
+  "gl-destruction": [
+    {
+      "id": "canvas",
+      "width": 674,
+      "height": 633,
+      "api": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+      "draws": 25
+    }
+  ],
+  "gpu-crops": [
+    {
+      "id": "",
+      "width": 1024,
+      "height": 633,
+      "api": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+      "draws": 30
+    }
+  ],
+  "gpu-walls": [
+    {
+      "id": "world",
+      "width": 772,
+      "height": 557,
+      "api": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+      "draws": 142
+    }
+  ],
+  "gpu-destruction": [
+    {
+      "id": "canvas",
+      "width": 674,
+      "height": 633,
+      "api": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+      "draws": 25
+    }
+  ]
+}

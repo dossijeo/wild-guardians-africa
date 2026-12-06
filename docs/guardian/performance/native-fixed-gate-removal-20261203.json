@@ -1,0 +1,52 @@
+{
+  "base": "02319d54d820baad270057de1d8f1e6447ba8020",
+  "artifacts": {
+    "standalone": "b6552691bf9b17fd176dba3b832816211e10d1135ad114fc7f81655317091fcd",
+    "pthread": "6a89cf3afef6cb8f50649d57d29e7dd2d165c96ab38f967d1292153c6e8bbea8",
+    "pthreadModule": "1a93abfc64d82c9cba0eeed619247b76cc0c4c4553bef042487859610a1983d5"
+  },
+  "scope": "Two public Continue loads of the same Desert 983 checkpoint in Edge on NVIDIA. The probe holds automatic Hosted clock intake, places the passage through the ordinary command, and retains the actual removal READY before delivery to the authority. Both acquired worker routes and the original moving gate remain in the submitted packet. Public menu closure is observed, with no cadence claim.",
+  "before": "On the parent revision an ordinary removal of the restored Adobe or Piedra passage could succeed without any prepared draw.",
+  "at": 10.900000000000013,
+  "adapter": "nvidia",
+  "removedWall": "structure-1000003",
+  "retiredIds": [119, 120, 121],
+  "retainedWorkers": [900011, 900012],
+  "retainedMotor": 1000000,
+  "runs": [
+    {
+      "material": "adobe",
+      "rawSha256": "e664a04018653494232e13d8ec39b852ee31778b6496308d09849e9f098772fb",
+      "visibleDuringReadyDraw": 35,
+      "readyHeldMilliseconds": 813.090087890625,
+      "preparedTicket": 8,
+      "acquiredTicket": 9,
+      "firstAbsenceDraw": 36,
+      "closed": true
+    },
+    {
+      "material": "piedra",
+      "rawSha256": "5ba3fa5a5b1abb7172203121c9064b60c6fb7a4a9f17104a2eb023d1dea956bb",
+      "visibleDuringReadyDraw": 35,
+      "readyHeldMilliseconds": 801.205078125,
+      "preparedTicket": 8,
+      "acquiredTicket": 9,
+      "firstAbsenceDraw": 36,
+      "closed": true
+    }
+  ],
+  "deterministic": {
+    "standaloneAndPthread": "Reject an altered frame footprint, exchanged wall part, foreign ticket and generic commit even after the resource preview was released. Revalidate at a later clock, remove the exact triplet, preserve the next ID, and reopen the same segment to the warthog.",
+    "ordinaryAuthority": "READY leaves the original triplet and ledger intact. Cancelling Adobe preserves both and allows a new attempt. Each committed removal issues one refund, retains Farm23, and restores the absence and allocation cursor from the next public checkpoint."
+  },
+  "remainingRecoveryCut": {
+    "scope": "Real Game and native standalone with deterministic Draw, same saved Task14 and Home18 at 10.90 seconds. Terminal Draw loss after both the purchase and the removal have been presented.",
+    "oldRouteWorldTicket": 4,
+    "worldTicketAfterPurchase": 7,
+    "worldTicketAfterRemoval": 9,
+    "terminalCallbacksSettled": true,
+    "terminalWorkerRoute": null,
+    "validator": "Mixed recovery requires two current assignments at one world cut",
+    "comparison": "The original two attestations validate under ticket 4. Both newer worlds fail that same check with the same acquired routes still active."
+  }
+}

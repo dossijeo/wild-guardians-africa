@@ -1,0 +1,171 @@
+{
+  "revision": "ed5a2acb80beb6af6fece7e7381530c2492fc387",
+  "files": [
+    {
+      "path": "src/simulation/simulation-authority.js",
+      "sha256": "2563d786d2b046fffa01399df89920086b66e1d22a6fc22ad56cd5de4992fee1"
+    },
+    {
+      "path": "src/rendering/native-route-control.js",
+      "sha256": "d51feb39ab5051df5bd10d793b6febe33d19e1ba1571dc722d5e88e6eb4d397d"
+    }
+  ],
+  "environment": "Public Continue in Edge on NVIDIA using the ordinary hosted WebGPU configuration. A QA clock adds two ordinary 50 ms steps before GPUDevice.destroy. The capture checks ownership and the consequences of the raid.",
+  "input": {
+    "path": ".cache/home-gate-removal/all-off-route-paid.save.json",
+    "sha256": "6d287fee4eff3078b290d05fdd986847e3745644b30b0e3ab486a4d1aa695c8b"
+  },
+  "standalone": {
+    "path": "src/world/wild-engine/spatial-savanna.wasm",
+    "sha256": "641b05e0b97f8ef59671bdac15ddc4fd5049dcc37342346a18196c70dc75bcbe"
+  },
+  "pthread": {
+    "path": "public/wild-engine/spatial-threaded.wasm",
+    "sha256": "f2d5530d08024286c65d655c89467c06c3b4a06a0bb63c2238a3320c366537d4"
+  },
+  "harness": [
+    {
+      "path": ".cache/home-gate-removal/savanna-all-off-route-menu.mjs",
+      "sha256": "1d5ee12068f793239e9ced9dc9a090ba716ef1de762b866037a286a591985fd8"
+    },
+    {
+      "path": ".cache/home-gate-removal/run-savanna-all-off-route-menu.mjs",
+      "sha256": "140119b24963939b91097f82754d9a56253bc9df9c2b48d39dae93b0884b05c4"
+    }
+  ],
+  "cpu": {
+    "priorAuthority": {
+      "path": ".cache/home-gate-removal/all-off-route-base.json",
+      "sha256": "ba35d231f71f4c578ba903da35979ff1993e8f7c8bf98d82522f7f3767b5fd03"
+    },
+    "priorDraw": {
+      "path": ".cache/home-gate-removal/all-off-route-draw-before.tap",
+      "sha256": "133ab31554aff45398132ee9ff2154bc8322a2232486e3db9de7e8c9416fc95c"
+    },
+    "liveHome": {
+      "path": ".cache/home-gate-removal/all-off-route-active-home.json",
+      "sha256": "559ed451ee53e3d4ca1a4b89054120406bdcf3f5dc28e2e06c60e005c4b43c36"
+    },
+    "retiredHome": {
+      "path": ".cache/home-gate-removal/all-off-route-paid.json",
+      "sha256": "7c5fb89ec60415f06eb9f804f81e75963b4f9ddc02caacac82b5fff0e092b314"
+    },
+    "regressions": {
+      "path": ".cache/home-gate-removal/all-off-route-regression.tap",
+      "sha256": "f8b48583553383066d3d2c88cc579a08bf947feda93e74f210a13025dff9fd96"
+    },
+    "control": {
+      "path": ".cache/home-gate-removal/all-off-route-control.tap",
+      "sha256": "9f08c6703574a88287f17a9328bdc1a41ab5cfefa0a945b6fba212e16174f7b0"
+    }
+  },
+  "hardware": {
+    "raw": {
+      "path": ".cache/home-gate-removal/all-off-route-paid-nvidia.json",
+      "sha256": "c0f208f5736da290e2e9385a70d69e553683ac891583ca02acf57e117a8ce22e"
+    },
+    "cold": {
+      "at": 600.8999999999892,
+      "frame": 73,
+      "parkedId": "structure-32",
+      "opening": 0
+    },
+    "replacement": {
+      "hold": 22,
+      "base": 1,
+      "authorityFloor": 20,
+      "frame": 1,
+      "at": 600.9999999999891,
+      "age": 0.09999999403953552,
+      "body": 1,
+      "gateClocks": [],
+      "world": {
+        "version": 1,
+        "authorityEpoch": "a6e9b077-6922-49d6-be54-0cd8401b0182/1",
+        "nativeSession": 1,
+        "ticket": 2,
+        "effectiveTime": 600.8999999999892
+      },
+      "oldConsumerDrained": true,
+      "oldCallbacksSettled": true
+    },
+    "homeArrival": {
+      "ticket": 163,
+      "at": 628.4999999999641,
+      "retiredSequence": 8,
+      "body": 1
+    },
+    "animalApproach": {
+      "preparedAt": 628.599999999964,
+      "ticket": 164,
+      "body": 2,
+      "submittedFrame": 100,
+      "submittedAt": 630.2499999999625
+    },
+    "passingOutsideAperture": [
+      {
+        "leg": "farm",
+        "gate": 32,
+        "body": 1,
+        "from": 7,
+        "to": 8,
+        "x": 62,
+        "z": 0
+      },
+      {
+        "leg": "home",
+        "gate": 32,
+        "body": 1,
+        "from": 90,
+        "to": 90,
+        "x": 62,
+        "z": 1
+      },
+      {
+        "leg": "returnFarm",
+        "gate": 32,
+        "body": 3,
+        "from": 336,
+        "to": 336,
+        "x": 62,
+        "z": 0
+      }
+    ],
+    "parkedProjection": [
+      {
+        "at": 600.8999999999892,
+        "opening": 0
+      }
+    ],
+    "hits": [
+      {
+        "attackId": "attack-64",
+        "targetId": "plant-5",
+        "simulationTime": 679.7499999999175
+      },
+      {
+        "attackId": "attack-68",
+        "targetId": "plant-7",
+        "simulationTime": 685.5999999999121
+      }
+    ],
+    "audioRequestCancellations": [
+      {
+        "path": "/assets/audio/419dd42ea4cf8a3aa5b8b5b62d8315a7ff49217b3061a61d071daf671fb78bf5.opus",
+        "error": "net::ERR_ABORTED"
+      }
+    ],
+    "terminal": {
+      "raidEndedAt": 706.4399999998932,
+      "goneAt": 706.4399999998932,
+      "absenceFrame": 330,
+      "idleFrame": 432,
+      "worker": "worker-21",
+      "hits": 0,
+      "parkedOpening": 0,
+      "publicMenuDrain": {
+        "disposed": true
+      }
+    }
+  }
+}

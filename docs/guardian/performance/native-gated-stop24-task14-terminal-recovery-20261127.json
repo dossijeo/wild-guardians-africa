@@ -1,0 +1,320 @@
+{
+  "base": "7b874fc8a8b702fbc93f6e0024daf52119100513",
+  "regressions": {
+    "passed": 74,
+    "failed": 0,
+    "skipped": 0,
+    "sha256": "8373a4017a00c845e19dcd42982579b0497742cae8b30ce7c98f1ecc9db10954"
+  },
+  "captures": [
+    {
+      "gateCount": 1,
+      "device": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "publicSave": {
+        "sha256": "d4b89637f26440a6733fb6b9dee3102f7609fcfcf48ed6dafe82542c8360397c",
+        "biome": "desierto",
+        "elapsed": 10,
+        "workerLifecycle": 1
+      },
+      "raw": {
+        "filename": "nvidia-one-native-profile.json",
+        "sha256": "b931a3f40d58f1392e80057a282cb718b91fff66f87ce2ccccab57965ec134cb"
+      },
+      "loss": {
+        "priorFrame": 52,
+        "boundary": {
+          "version": 1,
+          "authorityEpoch": "5dbdf111-a4ed-48b8-8e79-05c6a5b9c8e2/1",
+          "nativeSession": 1,
+          "ticket": 4,
+          "effectiveTime": 12.549999999999946
+        },
+        "body": 1,
+        "task": {
+          "stage": "Task14 held",
+          "id": 3,
+          "ticket": 5
+        },
+        "aborted": {
+          "stage": "Task14 cancelled",
+          "id": 3
+        }
+      },
+      "replacement": {
+        "holdId": 36,
+        "at": 13.149999999999933,
+        "frame": 1,
+        "ordinaryFrameBetweenFences": 4,
+        "publication": 201,
+        "fences": [
+          {
+            "id": 1,
+            "frame": 1,
+            "body": 1
+          },
+          {
+            "id": 2,
+            "frame": 1,
+            "body": 1
+          }
+        ],
+        "motors": [
+          {
+            "gateId": 1000000,
+            "mechanism": 1,
+            "opening": 1
+          }
+        ],
+        "picking": {
+          "stage": "replacement held pick",
+          "actorId": "worker-900011",
+          "pose": {
+            "x": -13.949600219726562,
+            "z": 9.694641344984092,
+            "yaw": 3.141592653589793,
+            "radius": 0.28,
+            "runPhase": 23.25,
+            "walkPhase": 10.049999999999919,
+            "carryPhase": 9.5,
+            "runRemaining": 40
+          },
+          "ground": 17.507015228271484,
+          "publication": 201,
+          "frameSequence": 4,
+          "attempts": [
+            {
+              "height": 1,
+              "coordinate": {
+                "x": 0,
+                "y": -3.0251356919237974e-16
+              },
+              "entityId": "worker-900011",
+              "hitPoint": {
+                "x": -13.875991965417116,
+                "y": 18.591138947482396,
+                "z": 9.810311458899063
+              }
+            }
+          ]
+        }
+      },
+      "resumed": {
+        "at": 13.399999999999928,
+        "ticket": 7,
+        "taskBody": 1,
+        "idleAt": 36.050000000000445,
+        "exitDrained": true,
+        "unexpectedErrors": []
+      }
+    },
+    {
+      "gateCount": 2,
+      "device": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "publicSave": {
+        "sha256": "3ff7fac09f4ad38eec39a3e6ce4eeb8e7005bb27ce33a89f235005b392989c25",
+        "biome": "desierto",
+        "elapsed": 10,
+        "workerLifecycle": 1
+      },
+      "raw": {
+        "filename": "nvidia-two-blocked.json",
+        "sha256": "a3c19da7b87e2973aa94aba88efbb9543f5d56ea03b449a61af8d951f4dd2249"
+      },
+      "loss": {
+        "priorFrame": 54,
+        "boundary": {
+          "version": 1,
+          "authorityEpoch": "948a181b-148b-4830-aca1-14d21e486ff4/1",
+          "nativeSession": 1,
+          "ticket": 4,
+          "effectiveTime": 12.599999999999945
+        },
+        "body": 1,
+        "task": {
+          "stage": "Task14 blocked before READY",
+          "elapsed": 12.699999999999942,
+          "source": "[{\"kind\":\"native-task-route-request-handle\",\"authorityEpoch\":\"948a181b-148b-4830-aca1-14d21e486ff4/1\",\"session\":1,\"slot\":0,\"generation\":5},5,{\"bodyId\":1,\"radius\":0.28,\"urgent\":false,\"runRemaining\":40,\"runPhase\":23.25,\"walkPhase\":10.124999999999918,\"carryPhase\":9.5}]"
+        }
+      },
+      "replacement": {
+        "holdId": 36,
+        "at": 13.049999999999935,
+        "frame": 1,
+        "ordinaryFrameBetweenFences": 6,
+        "publication": 203,
+        "fences": [
+          {
+            "id": 1,
+            "frame": 1,
+            "body": 1
+          },
+          {
+            "id": 2,
+            "frame": 1,
+            "body": 1
+          }
+        ],
+        "motors": [
+          {
+            "gateId": 1000000,
+            "mechanism": 1,
+            "opening": 1
+          },
+          {
+            "gateId": 1000001,
+            "mechanism": 2,
+            "opening": 0
+          }
+        ],
+        "picking": {
+          "stage": "replacement held pick",
+          "actorId": "worker-900011",
+          "pose": {
+            "x": -13.949600219726562,
+            "z": 9.640641344984093,
+            "yaw": 3.141592653589793,
+            "radius": 0.28,
+            "runPhase": 23.25,
+            "walkPhase": 10.124999999999918,
+            "carryPhase": 9.5,
+            "runRemaining": 40
+          },
+          "ground": 17.507015228271484,
+          "publication": 203,
+          "frameSequence": 6,
+          "attempts": [
+            {
+              "height": 1,
+              "coordinate": {
+                "x": 0,
+                "y": 0
+              },
+              "entityId": "worker-900011",
+              "hitPoint": {
+                "x": -13.875854535560476,
+                "y": 18.5912960101757,
+                "z": 9.756527420102357
+              }
+            }
+          ]
+        }
+      },
+      "resumed": {
+        "at": 13.24999999999993,
+        "ticket": 4,
+        "taskBody": null,
+        "idleAt": null,
+        "exitDrained": true,
+        "unexpectedErrors": []
+      }
+    }
+  ],
+  "initialProfileContrast": {
+    "raw": "nvidia-one-diagnostic.json",
+    "sha256": "2dc396ff399fa313d46c49fb37592cb67c520e447d20d9e68afa2a0f069a33c7",
+    "lastStage": "Native resource preparer closed",
+    "configuration": "ordinary-start seed without saved native worker lifecycle flag"
+  },
+  "taskReadinessRecheck": {
+    "productRevision": "f2a79f871527c6f030def2f4d61c287918a9672a",
+    "fixture": "Two gates in Desert. The first is fully open and the second is still at zero when Stop24 takes over the Farm body. The millet matures 2.1 seconds into the run.",
+    "diagnosis": "The former test waited for a blocked Task14 after it had already intercepted and held the prepared ticket 5. Stop24 had committed and submitted successfully; the pending Task14 named body 1 and only gate 1000000. The test now requires cancellation, retains the existing replacement Draw and picking checks, then requires a fresh Task14 ticket for the same body and gate selection.",
+    "focused": {"passed": 4, "failed": 0},
+    "regression": {"passed": 123, "failed": 0, "skipped": 0},
+    "evidence": {
+      "stop24-task-inspect.tap": "6b12c90e52e705d3a45f63ab80fced374e9bd6356633ef30eb1c79d5cb8ae1e6",
+      "stop24-task-current-oracle.tap": "b7346b8c996e582d5838f849e842d550b025f4ea8775b2932533785870f5750f",
+      "two-gate-ready-regression.tap": "3dc0dd5c531b73463113c9a6a63dd4b7e09d5a1c39d5ced0a31283cf38265866"
+    }
+  },
+  "hardwareReadinessRecheck": {
+    "productRevision": "a1477e696d3972881c4a964afcd6c5ff7dc5d487",
+    "device": {"vendor": "nvidia", "architecture": "turing"},
+    "scope": "Continue loaded the two-gate Farm23 save with a 2.1-second millet maturity delay. The test held the prepared Task14 before returning READY to authority and explicitly destroyed the Draw device. This receipt proves replacement and Task14 reacquisition. The later harvest could not admit Carry16 and no successful exit drain was observed in this run.",
+    "loss": {
+      "priorFrame": 48,
+      "stopTime": 13.74999999999992,
+      "stopTicket": 4,
+      "gateOpenings": [{"id": 1000000, "opening": 1}, {"id": 1000001, "opening": 0.15580516027768593}],
+      "stoppedUniform": 0.15580515563488007,
+      "cancelledTask": {"request": 3, "ticket": 5, "body": 1, "gates": [1000000]}
+    },
+    "replacement": {
+      "hold": 61,
+      "firstFrame": 1,
+      "clock": 15.099999999999891,
+      "stopTicket": 4,
+      "sameBodyAndProjection": true,
+      "sameStoppedGateUniform": true,
+      "picked": "worker-900011",
+      "activatedPublication": 205,
+      "task": {"ticket": 7, "firstFrame": 5, "clock": 15.249999999999888, "age": 0, "body": 1}
+    },
+    "carryBlocker": {
+      "hardwareObservedThrough": 85.30000000000162,
+      "deterministicReproductionWithoutDeviceLossAt": 20.949999999999804,
+      "action": "harvest",
+      "start": {"x": -10.600000381469727, "z": 5.300000190734863},
+      "authoredDeliveryPoint": {"x": -14.233679632493326, "z": 4.8916696066412415},
+      "nativeStageResult": -6,
+      "plannerEndConnectorReason": 2,
+      "obstructingGate": 1000001,
+      "endpointCollisionMask": 8,
+      "deliveredCrates": 0
+    },
+    "evidence": {
+      "native-desert-stop24-two-gates-ready-reacquired-20261201-extended.json": "3209858318749d0e2e9711f2a7c24f91dce6904635879cc9ced6d332cdbc5c5d",
+      "desert-stop24-two-ready-nvidia.mjs": "6c2ffbb475a954a12a002e67135248efc6be8f5e38da294368a190fde65ac7b0",
+      "gates-2-settled-future-ready.save.json": "33ffed25ec1b4872292d91fdf36c600ac3fb43999d2f58cc0910e81c375ecd69",
+      "harvest-consequence-geometry.log": "839c4e7ba85b67e3ef883624446de635bde0a27b87e97719f6f533a0961e36ad"
+    }
+  },
+  "deliveryThroughServiceAccess": {
+    "revision": "2200de380c022daed7e62eec5a7d10d691d8ece6",
+    "policy": "The nearest authored delivery point has priority. The service access of the same center is tried only when the native route lacks its end connector and a certified gate mechanism physically obstructs that point. The alternative must pass the complete native route and graphics admission. An acquired destination is preserved on restoration.",
+    "baseline": "The same two-gate test with the four source modules from 7d0f95d08 leaves the completed harvest in Action15 and never prepares Carry16.",
+    "regression": {"passed": 112, "failed": 0, "todo": 2, "focusedFinalPassed": 3},
+    "deterministic": "With READY held, the crop, crate list and ledger stay unchanged. Live and restored Carry16 settle once at the same authored service point. A forged coordinate is rejected. Loose crate pickup retains its own original source for either accepted center access.",
+    "device": {"vendor": "nvidia", "architecture": "turing"},
+    "live": {
+      "gateOpeningsAtStop": [{"id": 1000000, "opening": 1}, {"id": 1000001, "opening": 0}],
+      "stopTicket": 4,
+      "cancelledTaskTicket": 5,
+      "replacementFirstFrame": 1,
+      "replacementClock": 14.6999999999999,
+      "picked": "worker-900011",
+      "task": {"ticket": 7, "frame": 5, "age": 0, "body": 1},
+      "carry": {"ticket": 11, "clock": 29.10000000000006, "age": 0, "body": 1, "destination": {"x": -14, "z": 3.2}},
+      "delivery": {"event": "event-29214", "crate": "crate-1000004", "at": 33.950000000000266, "credits": 1, "delta": 14, "balance": 177},
+      "idleFrame": 117,
+      "drained": true,
+      "pageErrors": 0
+    },
+    "cold": {
+      "checkpoint": 21.249999999999787,
+      "firstCarry": {"ticket": 2, "frame": 19, "age": 0, "destination": {"x": -14, "z": 3.2}},
+      "retainedPose": {"x": -10.85920023315415, "z": 5.105599992980949, "yaw": -2.214298198527925, "carryPhase": 9.949999999999974},
+      "delivery": {"event": "event-29212", "crate": "crate-1000004", "at": 25.949999999999854, "credits": 1, "delta": 14, "balance": 177},
+      "idleFrame": 52,
+      "drained": true,
+      "pageErrors": 0
+    },
+    "evidence": {
+      "native-desert-stop24-two-gates-service-delivery-20261201-extended.json": "f185664d789277d92c3780bac8531392790b245c884b9e62c1130e786076b3f6",
+      "native-desert-gated-service-carry-reload-20261201-extended.json": "0d4c67f28789c78e3cab1d485fd8a0263b6b20a74c44efcda28d35ba3f792239",
+      "desert-stop24-two-ready-nvidia.mjs": "38a37558bbda0b8cc6800c2dfb0157cb082d9e2507f33ebe15732a877de512b4",
+      "desert-service-carry-reload-nvidia.mjs": "acca41addf691654980adc0edb79c1506580e0e6ff40a0d358c4985b8dc83528",
+      "service-carry-midroute.save.json": "f48e5d24ee44382fd4bfcf8898c96faaa493c4cea2c594a07eabf1a1291b66c2",
+      "service-delivery-baseline.tap": "32c86831ce8a8381249bcdf39efa1b9fda207cf59a0366dcfe50e1dc25506262",
+      "service-delivery-regression.tap": "e77504f24007b2f5b0ec9c5e11db6d16672ac163394e98510916aa9ee6d6160c",
+      "service-delivery-final-focus.tap": "409c0f7aa201236e16fff41795c2f35e4a8a62590965cca466b1714adb07c081"
+    }
+  },
+  "limits": "The original hardware captures cover one gate with a held request and two gates with Task14 blocked before READY. The later runs qualify one specific two-gate Desert layout through delivery, live replacement and cold reload. They do not qualify the remaining gate and traffic combinations."
+}

@@ -1,0 +1,311 @@
+{
+  "method": "Matched ordinary Continue captures; same saved state, camera, fixed simulation time and confirmed near bounds. Whole boxes in RGB8. Changed subset uses sum of channel differences above 2 between the two WebGPU images within the box; near-zero changes are excluded from this subset. First image row per hour is at native resolution; detail below is enlarged twofold without interpolation.",
+  "boxes": {
+    "frame": [
+      0,
+      0,
+      832,
+      512
+    ],
+    "river": [
+      0,
+      0,
+      275,
+      68
+    ],
+    "pond": [
+      275,
+      24,
+      112,
+      48
+    ],
+    "village": [
+      100,
+      100,
+      620,
+      382
+    ]
+  },
+  "rows": [
+    {
+      "phase": "day",
+      "time": 100,
+      "elapsed": 612.8999999999783,
+      "pose": {
+        "position": [
+          76,
+          28.668869972229004,
+          23
+        ],
+        "target": [
+          60,
+          9.668869972229004,
+          0
+        ],
+        "biome": "sabana",
+        "quality": "media",
+        "clock": 100,
+        "elapsed": 612.8999999999783,
+        "pauses": [
+          "qa-refuge-disk-cut",
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "save": "docs/qa/visual-parity-20261203/saves/sabana-fases.json.gz",
+      "saveSHA256": "3fe4fed72fb4ddc06975ea194a22859cd70294696f2ab3a1a72967ea799c2cc2",
+      "nearBounds": [
+        -24,
+        -120,
+        216,
+        120
+      ],
+      "gpuDraws": [
+        [
+          255,
+          256
+        ],
+        [
+          268,
+          269
+        ]
+      ],
+      "coverage": [
+        25,
+        168
+      ],
+      "metrics": {
+        "frame": {
+          "pixels": 425984,
+          "maeBefore": 2.105927296173878,
+          "maeAfter": 1.9944293682391827,
+          "changedPixels": 1453,
+          "changedMAEBefore": 37.874283092452394,
+          "changedMAEAfter": 5.196145905024088,
+          "changedWithin4": 1170
+        },
+        "river": {
+          "pixels": 18700,
+          "maeBefore": 6.558627450980392,
+          "maeAfter": 4.2552762923351155,
+          "changedPixels": 1166,
+          "changedMAEBefore": 38.038021726700975,
+          "changedMAEAfter": 1.1057747284162378,
+          "changedWithin4": 1084
+        },
+        "pond": {
+          "pixels": 5376,
+          "maeBefore": 14.817894345238095,
+          "maeAfter": 14.415922619047619,
+          "changedPixels": 212,
+          "changedMAEBefore": 37.7751572327044,
+          "changedMAEAfter": 27.59433962264151,
+          "changedWithin4": 41
+        },
+        "village": {
+          "pixels": 236840,
+          "maeBefore": 1.6047739683612003,
+          "maeAfter": 1.6047739683612003,
+          "changedPixels": 0,
+          "changedMAEBefore": null,
+          "changedMAEAfter": null,
+          "changedWithin4": 0
+        }
+      },
+      "pngSHA256": [
+        "9fca0fa3becb802002fefbdaba6eb20304699d464ad35cffee13c53058758d4c",
+        "d6335b1f3b8d97fe92cc13047e18cc53bf0e736f822fece7758f8adbbb7f92c5",
+        "a100ef630637ad3d549c60d718bf06111f48ad660aac93b5b602400ed96dc2f4"
+      ]
+    },
+    {
+      "phase": "twilight",
+      "time": 300.3,
+      "elapsed": 612.8999999999783,
+      "pose": {
+        "position": [
+          76,
+          28.668869972229004,
+          23
+        ],
+        "target": [
+          60,
+          9.668869972229004,
+          0
+        ],
+        "biome": "sabana",
+        "quality": "media",
+        "clock": 300.3,
+        "elapsed": 612.8999999999783,
+        "pauses": [
+          "qa-refuge-disk-cut",
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "save": "docs/qa/visual-parity-20261203/saves/sabana-fases.json.gz",
+      "saveSHA256": "3fe4fed72fb4ddc06975ea194a22859cd70294696f2ab3a1a72967ea799c2cc2",
+      "nearBounds": [
+        -24,
+        -120,
+        216,
+        120
+      ],
+      "gpuDraws": [
+        [
+          263,
+          264
+        ],
+        [
+          257,
+          259
+        ]
+      ],
+      "coverage": [
+        25,
+        168
+      ],
+      "metrics": {
+        "frame": {
+          "pixels": 425984,
+          "maeBefore": 1.7732191819411058,
+          "maeAfter": 1.6717255421173878,
+          "changedPixels": 1441,
+          "changedMAEBefore": 34.80499653018737,
+          "changedMAEAfter": 4.80823502197548,
+          "changedWithin4": 1183
+        },
+        "river": {
+          "pixels": 18700,
+          "maeBefore": 5.478609625668449,
+          "maeAfter": 3.3824064171122994,
+          "changedPixels": 1165,
+          "changedMAEBefore": 34.55937052932761,
+          "changedMAEAfter": 0.9167381974248927,
+          "changedWithin4": 1093
+        },
+        "pond": {
+          "pixels": 5376,
+          "maeBefore": 14.243675595238095,
+          "maeAfter": 13.89000496031746,
+          "changedPixels": 201,
+          "changedMAEBefore": 36.87728026533997,
+          "changedMAEAfter": 27.429519071310118,
+          "changedWithin4": 45
+        },
+        "village": {
+          "pixels": 236840,
+          "maeBefore": 1.343483645780555,
+          "maeAfter": 1.343483645780555,
+          "changedPixels": 0,
+          "changedMAEBefore": null,
+          "changedMAEAfter": null,
+          "changedWithin4": 0
+        }
+      },
+      "pngSHA256": [
+        "eee282d8bf7e0f426f1aa9d43434cde278c369be05a0ffbda61fd9dbab1db6a4",
+        "26e020542cdbbca90f2e8dab3687c7e91fc48ac11fda06b32c985858bdf3796d",
+        "97a01f6d7f1dc9c86e26a575ec7622706947c2b23dff26d0a2e9d1c5c3765ee3"
+      ]
+    },
+    {
+      "phase": "night",
+      "time": 400,
+      "elapsed": 612.8999999999783,
+      "pose": {
+        "position": [
+          76,
+          28.668869972229004,
+          23
+        ],
+        "target": [
+          60,
+          9.668869972229004,
+          0
+        ],
+        "biome": "sabana",
+        "quality": "media",
+        "clock": 400,
+        "elapsed": 612.8999999999783,
+        "pauses": [
+          "qa-refuge-disk-cut",
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "save": "docs/qa/visual-parity-20261203/saves/sabana-fases.json.gz",
+      "saveSHA256": "3fe4fed72fb4ddc06975ea194a22859cd70294696f2ab3a1a72967ea799c2cc2",
+      "nearBounds": [
+        -24,
+        -120,
+        216,
+        120
+      ],
+      "gpuDraws": [
+        [
+          253,
+          254
+        ],
+        [
+          251,
+          252
+        ]
+      ],
+      "coverage": [
+        25,
+        168
+      ],
+      "metrics": {
+        "frame": {
+          "pixels": 425984,
+          "maeBefore": 1.121902857071314,
+          "maeAfter": 1.062205779246795,
+          "changedPixels": 1395,
+          "changedMAEBefore": 21.735244922341696,
+          "changedMAEAfter": 3.514695340501792,
+          "changedWithin4": 1223
+        },
+        "river": {
+          "pixels": 18700,
+          "maeBefore": 3.1076827094474155,
+          "maeAfter": 1.8806595365418894,
+          "changedPixels": 1151,
+          "changedMAEBefore": 20.469736461048363,
+          "changedMAEAfter": 0.5453229076165653,
+          "changedWithin4": 1105
+        },
+        "pond": {
+          "pixels": 5376,
+          "maeBefore": 12.47439236111111,
+          "maeAfter": 12.236483134920634,
+          "changedPixels": 170,
+          "changedMAEBefore": 31.53921568627451,
+          "changedMAEAfter": 24.00980392156863,
+          "changedWithin4": 60
+        },
+        "village": {
+          "pixels": 236840,
+          "maeBefore": 0.8260457129989304,
+          "maeAfter": 0.8260457129989304,
+          "changedPixels": 0,
+          "changedMAEBefore": null,
+          "changedMAEAfter": null,
+          "changedWithin4": 0
+        }
+      },
+      "pngSHA256": [
+        "8d0b536659a581171e85ad5e56a7f1f760225408dfa3d25cd648dc084760a495",
+        "9a2f450a7b795268dede98b53ef6cf7dd65e88c9439b9a4cd081430cfb2ec6b8",
+        "61e0380b65038b1ea9d22062a1c9c8c0f7417076e2746b9f2037e965163c52bf"
+      ]
+    }
+  ],
+  "workerReference": {
+    "wetRegions": 15,
+    "residentRegions": 25,
+    "textureBytes": 104368,
+    "oneCpuPassMs": 82.53189999999987,
+    "note": "One ungated CPU fixture run generating the reference beds. These bytes count RGBA8 water-bed texels only. No frame-time or end-to-end startup claim."
+  }
+}

@@ -1,0 +1,266 @@
+{
+  "save": "3fe4fed72fb4ddc06975ea194a22859cd70294696f2ab3a1a72967ea799c2cc2",
+  "rows": [
+    {
+      "gl": {
+        "x": 76,
+        "t": 612.8999999999783,
+        "clock": 100,
+        "region": {
+          "region": {
+            "bounds": [
+              -24,
+              -72,
+              216,
+              168
+            ]
+          }
+        }
+      },
+      "gpu": {
+        "farCoverage": {
+          "closed": false,
+          "sequence": 94,
+          "revision": null,
+          "wanted": 170,
+          "offered": 0,
+          "deferred": 1,
+          "pending": null,
+          "pendingPhase": null,
+          "pendingAgeMs": null,
+          "swaps": 0,
+          "nonresident": 0,
+          "modes": {
+            "near": 0,
+            "transition": 0,
+            "far": 0,
+            "fallback": 0
+          }
+        },
+        "farDiagnostic": {
+          "requested": true,
+          "phase": "ready",
+          "error": null,
+          "detail": null,
+          "hasState": true,
+          "hasBiome": true,
+          "shadows": true
+        },
+        "sent": {
+          "version": 47,
+          "pose": {
+            "x": 76,
+            "y": 28.668869972229004,
+            "z": 37,
+            "targetX": 60,
+            "targetY": 9.668869972229004,
+            "targetZ": 0,
+            "fov": 42,
+            "near": 0.1,
+            "far": 500
+          }
+        },
+        "x": 76,
+        "t": 612.8999999999783,
+        "clock": 100,
+        "region": {
+          "region": {
+            "cx": 2,
+            "cz": 0,
+            "bounds": [
+              -24,
+              -120,
+              216,
+              120
+            ]
+          },
+          "revision": 3,
+          "pending": false,
+          "failed": null
+        },
+        "seq": 69,
+        "cam": 47,
+        "errors": null
+      },
+      "pairWholeRgb8Mae": 15.646941356169872,
+      "changeFromFirst": [
+        0,
+        0
+      ]
+    },
+    {
+      "gl": {
+        "x": 21,
+        "t": 612.8999999999783,
+        "clock": 100,
+        "region": {
+          "region": {
+            "bounds": [
+              -120,
+              -72,
+              120,
+              168
+            ]
+          }
+        }
+      },
+      "gpu": {
+        "farCoverage": {
+          "closed": false,
+          "sequence": 119,
+          "revision": null,
+          "wanted": 170,
+          "offered": 0,
+          "deferred": 0,
+          "pending": "0,2",
+          "pendingPhase": "admission",
+          "pendingAgeMs": 1165.3199999928474,
+          "swaps": 1,
+          "nonresident": 0,
+          "modes": {
+            "near": 0,
+            "transition": 0,
+            "far": 0,
+            "fallback": 0
+          }
+        },
+        "farDiagnostic": {
+          "requested": true,
+          "phase": "ready",
+          "error": null,
+          "detail": null,
+          "hasState": true,
+          "hasBiome": true,
+          "shadows": true
+        },
+        "sent": {
+          "version": 63,
+          "pose": {
+            "x": 21,
+            "y": 28.668869972229004,
+            "z": 37,
+            "targetX": 5,
+            "targetY": 9.668869972229004,
+            "targetZ": 0,
+            "fov": 42,
+            "near": 0.1,
+            "far": 500
+          }
+        },
+        "x": 21,
+        "t": 612.8999999999783,
+        "clock": 100,
+        "region": {
+          "region": {
+            "cx": 2,
+            "cz": 0,
+            "bounds": [
+              -24,
+              -120,
+              216,
+              120
+            ]
+          },
+          "revision": 3,
+          "pending": false,
+          "failed": null
+        },
+        "seq": 76,
+        "cam": 63,
+        "errors": null
+      },
+      "pairWholeRgb8Mae": 26.667520376352165,
+      "changeFromFirst": [
+        41.28601621970152,
+        49.05604905348558
+      ]
+    },
+    {
+      "gl": {
+        "x": 76,
+        "t": 612.8999999999783,
+        "clock": 100,
+        "region": {
+          "region": {
+            "bounds": [
+              -24,
+              -72,
+              216,
+              168
+            ]
+          }
+        }
+      },
+      "gpu": {
+        "farCoverage": {
+          "closed": false,
+          "sequence": 147,
+          "revision": null,
+          "wanted": 170,
+          "offered": 0,
+          "deferred": 0,
+          "pending": "2,2",
+          "pendingPhase": "admission",
+          "pendingAgeMs": 1514.3250000029802,
+          "swaps": 1,
+          "nonresident": 0,
+          "modes": {
+            "near": 0,
+            "transition": 0,
+            "far": 0,
+            "fallback": 0
+          }
+        },
+        "farDiagnostic": {
+          "requested": true,
+          "phase": "ready",
+          "error": null,
+          "detail": null,
+          "hasState": true,
+          "hasBiome": true,
+          "shadows": true
+        },
+        "sent": {
+          "version": 79,
+          "pose": {
+            "x": 76,
+            "y": 28.668869972229004,
+            "z": 37,
+            "targetX": 60,
+            "targetY": 9.668869972229004,
+            "targetZ": 0,
+            "fov": 42,
+            "near": 0.1,
+            "far": 500
+          }
+        },
+        "x": 76,
+        "t": 612.8999999999783,
+        "clock": 100,
+        "region": {
+          "region": {
+            "cx": 2,
+            "cz": 0,
+            "bounds": [
+              -24,
+              -120,
+              216,
+              120
+            ]
+          },
+          "revision": 3,
+          "pending": false,
+          "failed": null
+        },
+        "seq": 83,
+        "cam": 79,
+        "errors": null
+      },
+      "pairWholeRgb8Mae": 15.85957766801883,
+      "changeFromFirst": [
+        0.44291413136017627,
+        0
+      ]
+    }
+  ]
+}

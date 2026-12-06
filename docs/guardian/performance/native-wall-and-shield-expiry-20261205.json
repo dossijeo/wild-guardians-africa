@@ -1,0 +1,356 @@
+{
+  "date": "2026-12-05",
+  "scope": "Desierto 983. La Zarza structure-749 y el Escudo spell-1000000 vencen en el mismo subpaso civil.",
+  "base": "30f6e59c8158e3c771d5fb9d2aca503cd6bda98a",
+  "fixture": "tests/fixtures/desierto983-native-idle-solid-wall.json.gz",
+  "preparation": "Escudo adquirido por el comando civil. Se guarda el checkpoint nativo y se ajustan solo los temporizadores para hacer coincidir los dos vencimientos.",
+  "baseline": {
+    "eventAt": 43.1,
+    "clockInWallEvent": 43.09,
+    "wallAlreadyAbsent": true,
+    "shieldPolygonStillPresent": 10,
+    "rawWorldSnapshotAfterWall": -1,
+    "publishedKinds": [4],
+    "receipt": ".cache/a6-pending-wall-ruin/same-wall-and-shield-order.tap"
+  },
+  "candidate": {
+    "eventAt": 43.1,
+    "clockInWallEvent": 43.09,
+    "shieldPolygonAtWallEvent": 10,
+    "clockAtShieldRemoval": 43.1,
+    "shieldRemainingAtRemoval": 0,
+    "publishedKinds": [2],
+    "wrongShieldOwner": -2,
+    "wrongShieldFootprint": -2,
+    "shieldRemovalBeforeClock": -2,
+    "repeatShieldRemoval": -1,
+    "rawWorldSnapshotBetweenOwners": -1,
+    "receipt": ".cache/a6-pending-wall-ruin/wall-shield-native-negative.tap"
+  },
+  "nvidia": {
+    "entry": "Continuar con qualifyShieldExpiry apagado en ambos cortes",
+    "readyLoss": {
+      "abandonedTicket": 9,
+      "firstReplacementFrame": 1,
+      "firstReplacementAt": 60.34,
+      "firstReplacementTicket": 8,
+      "acquiredFrame": 3,
+      "acquiredAt": 60.35,
+      "acquiredTicket": 10,
+      "shieldPolygonAbsentInCheckpoint": 10,
+      "drainedAtFrame": 22,
+      "receipt": ".cache/a6-pending-wall-ruin/wall-shield-ready-browser.json"
+    },
+    "goLoss": {
+      "firstReplacementFrame": 1,
+      "acquiredAt": 60.35,
+      "acquiredTicket": 9,
+      "ruinTriangles": 3175,
+      "shieldVisibleInOldSurfaceDuringReady": true,
+      "shieldVisibleInRetainedCapture": false,
+      "receipt": ".cache/a6-pending-wall-ruin/wall-shield-go-browser.json"
+    },
+    "both": "Un evento de derrumbe, refugio conservado, checkpoint sin los dos dueños y drenaje de Draw."
+  },
+  "standaloneSHA256": "8194458428cc8e02798ec7d0d45a0f31b2b8d814451701ff480f7e9e7e5c63d1",
+  "threadedSHA256": "aac2d3a73c4dcaa01d11ef097ab37040acca1e91444210ee8879eb2db83bdf96",
+  "validation": {
+    "passed": 327,
+    "failed": 0,
+    "skipped": 0,
+    "webgpuBuild": "passed",
+    "apiAdditions": ["spatial_solid_wall_shield_expiry_stage", "spatial_solid_wall_shield_expiry_consume"],
+    "threadedRuntime": "Edge arrancó el módulo publicado con memoria compartida y un pthread. Ambos nuevos puntos de entrada rechazaron peticiones incompletas."
+  },
+  "coldShelteredWorkday": {
+    "base": "9560319b7",
+    "fixture": "Home19 completado en Game/WASM, luego guardado y recargado en Desierto 983. La víspera del corte se ajustan el reloj civil y los dos temporizadores para que coincidan a t250.",
+    "baseline": {
+      "shieldAlone": "La orden termina sin publicar el recurso kind4.",
+      "wallAndShield": "Native shield expiry coincides with another simulation boundary",
+      "receipt": ".cache/a6-pending-wall-ruin/workday-sheltered-baseline.tap"
+    },
+    "deterministic": {
+      "testFile": "tests/native-gate-removal-authority.test.js",
+      "publicationKinds": {"shieldAlone": [4], "wallAndShield": [2]},
+      "priorWorld": null,
+      "receipt": ".cache/a6-pending-wall-ruin/workday-sheltered-candidate.tap"
+    },
+    "hardware": {
+      "entry": "Continuar en Edge con Draw remoto, WebGPU Worker y NVIDIA.",
+      "ticket": 1,
+      "draw": 41,
+      "effectiveTime": 53.87500000000205,
+      "target": "structure-749",
+      "checkpointShieldOwners": 0,
+      "checkpointRemainingWall": "structure-774",
+      "drainedFrame": 56,
+      "receipt": ".cache/a6-pending-wall-ruin/workday-sheltered-wall-shield-browser.json"
+    },
+    "readyLoss": {
+      "baseline": ".cache/a6-pending-wall-ruin/workday-sheltered-ready-loss.tap",
+      "firstReplacement": {"draw": 1, "effectiveTime": 53.87000000000223, "worldBoundary": null},
+      "readmitted": {"ticket": 2, "draw": 3, "effectiveTime": 53.87500000000205},
+      "drainedFrame": 24,
+      "receipt": ".cache/a6-pending-wall-ruin/workday-sheltered-ready-replacement-browser.json"
+    },
+    "goLoss": {
+      "firstReplacement": {"draw": 1, "ticket": 1, "effectiveTime": 53.87500000000205},
+      "originalSubmitted": false,
+      "drainedFrame": 16,
+      "receipt": ".cache/a6-pending-wall-ruin/workday-sheltered-go-replacement-browser.json"
+    },
+    "recoveryChecks": {
+      "test": "terminal Draw loss during cold sheltered wall and Shield expiry at READY / GO",
+      "focal": ".cache/a6-pending-wall-ruin/workday-cold-both-installed.tap",
+      "negative": "El sustituto rechaza un censo de refugio que cambia el ID de un civil. La autoridad exige el primer cuadro antes de reanudar.",
+      "hardware": "Ambos reemplazos en NVIDIA conservan el civil refugiado, publican un único derrumbe y guardan sin el Escudo ni la Zarza retirada.",
+      "regression": {"passed": 186, "failed": 0, "receipt": ".cache/a6-pending-wall-ruin/workday-cold-both-regression.tap"},
+      "webgpuBuild": ".cache/a6-pending-wall-ruin/workday-cold-both-vite.log"
+    },
+    "shieldOnlyRecovery": {
+      "baseline": {
+        "error": "Native production is held by a world mutation",
+        "receipt": ".cache/a6-pending-wall-ruin/workday-cold-shield-alone-ready.tap"
+      },
+      "fixtureSHA256": "6b64bec608b91a75503a11f5b9c589ef6d3859f2857592c0fd86687f3dc545c7",
+      "standaloneSHA256": "fd6b0eb550cc3d6c63b717abba3aaa170e7671e94813e7daa14c4df5eef39e62",
+      "threadedSHA256": "d8427116d17760cefd71fdb2219132f5da5d93e3b9274ae7ffaa9716faea82a2",
+      "readyLoss": {
+        "firstReplacement": {"draw": 1, "elapsed": 53.87, "worldBoundary": null},
+        "readmitted": {"draw": 2, "ticket": 2, "effectiveTime": 53.875},
+        "drainedFrame": 17,
+        "receipt": ".cache/a6-pending-wall-ruin/workday-sheltered-shield-ready-browser.json"
+      },
+      "goLoss": {
+        "firstReplacement": {"draw": 1, "ticket": 1, "effectiveTime": 53.875, "elapsed": 53.9},
+        "originalSubmitted": false,
+        "drainedFrame": 16,
+        "receipt": ".cache/a6-pending-wall-ruin/workday-sheltered-shield-go-browser.json"
+      },
+      "checks": "Edge con NVIDIA y entrada por Continuar. El avance conserva el subpaso de caducidad; tras GO el reloj del reemplazo incluye los 25 ms restantes. Ambos checkpoints mantienen las estructuras 749 y 774 y excluyen el Escudo. La regresión rechaza un civil ajeno y exige el primer envío antes de liberar el relevo.",
+      "regression": {"passed": 364, "failed": 0, "skipped": 0, "receipt": ".cache/a6-pending-wall-ruin/sheltered-shield-regression.tap"},
+      "webgpuBuild": ".cache/a6-pending-wall-ruin/sheltered-shield-vite.log",
+      "threadedRuntime": ".cache/a6-pending-wall-ruin/sheltered-shield-pthread.json"
+    },
+    "regression": {
+      "passed": 106,
+      "failed": 0,
+      "receipt": ".cache/a6-pending-wall-ruin/workday-sheltered-regression.tap",
+      "webgpuWorkerProductBuild": "passed",
+      "buildReceipt": ".cache/a6-pending-wall-ruin/workday-sheltered-vite.log"
+    }
+  },
+  "shelteredStandaloneBetweenCalendarBoundaries": {
+    "base": "bc01f2f2c",
+    "fixture": "Desierto 983, recarga tras Home19. Los controles parten a hora civil 275 o 310, con un Escudo activo y dos murallas intactas. En la primera partida se ajustan el fin de Multiplicar y la madurez del mijo de la ranura.",
+    "baseline": ".cache/a6-pending-wall-ruin/sheltered-shield-night-baseline.tap",
+    "maturityWithoutCropTaskAllowance": ".cache/a6-pending-wall-ruin/sheltered-shield-crop-maturity-red.tap",
+    "nearSimultaneousSpellsBeforeClockFix": ".cache/a6-pending-wall-ruin/sheltered-shield-clock-adjacent-red.tap",
+    "standaloneSHA256": "c00d4ec77d08be0d7fc3956319b918c6a67a0a19f2b1872b4cecb1ba33d2cc3e",
+    "threadedSHA256": "b2955671d6b89bd624071b70e1d70e1410604fb2b0d693b6d5f7a5ea0d2a63c1",
+    "hardware": {
+      "entry": "Continuar en Edge con Draw remoto, WebGPU Worker y NVIDIA.",
+      "eveningReady": {
+        "firstReplacement": {"draw": 1, "elapsed": 53.872, "worldBoundary": null},
+        "readmitted": {"draw": 2, "ticket": 2, "effectiveTime": 53.875},
+        "drainedFrame": 20,
+        "receipt": ".cache/a6-pending-wall-ruin/sheltered-shield-evening-ready-browser.json"
+      },
+      "eveningGo": {
+        "firstReplacement": {"draw": 1, "elapsed": 53.875, "ticket": 1, "effectiveTime": 53.875},
+        "originalSubmitted": false,
+        "drainedFrame": 15,
+        "receipt": ".cache/a6-pending-wall-ruin/sheltered-shield-evening-go-browser.json"
+      },
+      "fastReady": {
+        "firstReplacement": {"draw": 1, "elapsed": 53.9, "worldBoundary": null},
+        "readmitted": {"draw": 3, "ticket": 2, "effectiveTime": 53.925},
+        "drainedFrame": 20,
+        "receipt": ".cache/a6-pending-wall-ruin/sheltered-shield-fast-ready-browser.json"
+      },
+      "fastGo": {
+        "firstReplacement": {"draw": 1, "elapsed": 54, "ticket": 1, "effectiveTime": 53.925},
+        "originalSubmitted": false,
+        "drainedFrame": 29,
+        "receipt": ".cache/a6-pending-wall-ruin/sheltered-shield-fast-go-browser.json"
+      }
+    },
+    "events": "En cada relevo de la tarde, AgriculturalSpellEnded se confirma una vez a t53,872 y CropMatured y HarvestRequested se confirman una vez a t53,875. Los cuatro checkpoints excluyen el Escudo y conservan ambas murallas. A ×5 se reservaron 25 ms de simulación, equivalentes a 5 ms reales.",
+    "scope": "Civil refugiado, sin cuerpos nativos ni motores de portón. El control de tolerancia usa Game, WASM y Draw determinista.",
+    "validation": {
+      "regression": {"passed": 460, "failed": 5, "receipt": ".cache/a6-pending-wall-ruin/sheltered-shield-clock-regression.tap"},
+      "preexistingFailures": "Las cinco culturas fallan QA-100 al esperar dos impactos sobre el trabajador y recibir uno. Se reprodujo el mismo resultado con Game de bc01f2f2c.",
+      "baselineRaidMotion": ".cache/a6-pending-wall-ruin/sheltered-shield-clock-baseline-raid-motion.tap",
+      "webgpuBuild": ".cache/a6-pending-wall-ruin/sheltered-shield-clock-vite.log",
+      "threadedRuntime": ".cache/a6-pending-wall-ruin/sheltered-shield-clock-pthread.json"
+    },
+    "simultaneousFastWall": {
+      "baseline": {
+        "result": "Game emite StructureRuined junto con un recurso kind4 de Escudo y no prepara el paquete combinado kind2. Activar solo la llamada de Game hace que WASM rechace la reserva.",
+        "receipt": ".cache/a6-pending-wall-ruin/sheltered-fast-wall-shield-cut.tap",
+        "nativeStageRejection": ".cache/a6-pending-wall-ruin/sheltered-fast-wall-shield-stage.tap"
+      },
+      "fixture": "Desierto 983 desde Continuar. Civil refugiado, inicio a la hora civil 310, una Zarza en colapso, muralla de control y Escudo activo. Ambos contadores se ajustan a 0,775 s.",
+      "standaloneSHA256": "168e698bc587323e7fcc56e5c0e5f12f60a3f93c38df2377cd2153ea79ac2c3a",
+      "threadedSHA256": "373936602c869f45fbf95f4090e8bea818d34f5adb25a42e7b6fa029a64795d3",
+      "readyLoss": {
+        "firstReplacement": {"draw": 1, "elapsed": 53.9, "worldBoundary": null},
+        "readmitted": {"draw": 3, "ticket": 2, "effectiveTime": 53.925},
+        "drainedFrame": 20,
+        "receipt": ".cache/a6-pending-wall-ruin/sheltered-fast-wall-shield-ready-browser.json"
+      },
+      "goLoss": {
+        "firstReplacement": {"draw": 1, "ticket": 1, "effectiveTime": 53.925},
+        "originalSubmitted": false,
+        "originalPreparedFrame": {"draw": 49, "ruinTriangles": 3175, "oldWallVisible": false, "shieldVisible": false},
+        "drainedFrame": 18,
+        "receipt": ".cache/a6-pending-wall-ruin/sheltered-fast-wall-shield-go-browser.json"
+      },
+      "checks": "Edge con NVIDIA y Draw remoto. Se reservan 25 ms de simulación y 5 ms reales. Los dos relevos conservan el refugio, publican un resultado kind2 y un evento de ruina, guardan la muralla de control sin Escudo, y drenan. Game, WASM y Draw determinista cubren además dos Zarzas con un único ticket.",
+      "regression": {"passed": 414, "failed": 0, "skipped": 0, "receipt": ".cache/a6-pending-wall-ruin/fast-wall-shield-regression.tap"},
+      "webgpuBuild": ".cache/a6-pending-wall-ruin/fast-wall-shield-vite.log",
+      "threadedRuntime": ".cache/a6-pending-wall-ruin/fast-wall-shield-pthread.json",
+      "nextBaseline": ".cache/a6-pending-wall-ruin/fast-wall-after-shield-next-baseline.tap"
+    }
+  },
+  "fastWallAfterShield": {
+    "base": "677dcfcb3",
+    "fixture": "Desierto 983 desde Continuar, civil refugiado y hora civil 310. El Escudo vence después de 0,7 s de simulación y la Zarza tiene un contador de 0,775 s.",
+    "baseline": {
+      "result": "El Escudo publica kind4. La ruina posterior publica StructureRuined sin un recurso kind2.",
+      "receipt": ".cache/a6-pending-wall-ruin/fast-wall-after-shield-next-baseline.tap"
+    },
+    "standaloneSHA256": "63ddfa6b37ecfd2214b72735c66bdee036383d7c55ca7ab56cf5ae89984188a6",
+    "threadedSHA256": "bf0b1cbac3488d7926b9bff5c135611e71b1df81f80e8433637f535a844fccef",
+    "shield": {"ticket": 1, "kind": 4, "effectiveTime": 53.85},
+    "readyLoss": {
+      "firstReplacement": {"draw": 1, "ticket": 1, "elapsed": 53.9},
+      "readmitted": {"draw": 3, "ticket": 3, "kind": 2, "effectiveTime": 54},
+      "drainedFrame": 33,
+      "receipt": ".cache/a6-pending-wall-ruin/fast-wall-after-shield-ready-browser.json"
+    },
+    "goLoss": {
+      "firstReplacement": {"draw": 1, "ticket": 2, "kind": 2, "elapsed": 54, "effectiveTime": 54},
+      "originalSubmitted": false,
+      "originalPreparedFrame": {"draw": 41, "ruinTriangles": 3175, "oldWallVisible": false, "shieldVisible": false},
+      "drainedFrame": 25,
+      "receipt": ".cache/a6-pending-wall-ruin/fast-wall-after-shield-go-browser.json"
+    },
+    "checks": "Edge con NVIDIA y Draw remoto. El derrumbe conserva el subpaso de 100 ms de simulación a ×5. Los dos relevos confirman una ruina, mantienen la muralla de control, guardan sin Escudo y drenan. Game, WASM y Draw determinista cubren una y dos Zarzas con kind4 previo y una Zarza en la primera mutación de una partida sin Escudo.",
+    "regression": {"passed": 420, "failed": 0, "skipped": 0, "receipt": ".cache/a6-pending-wall-ruin/fast-wall-cut-regression.tap"},
+    "webgpuBuild": ".cache/a6-pending-wall-ruin/fast-wall-cut-vite.log",
+    "threadedRuntime": ".cache/a6-pending-wall-ruin/fast-wall-cut-pthread.json",
+    "followingMagicExpiryBaseline": {
+      "case": "Si un hechizo agrícola vence 3 ms antes de una Zarza y un Escudo que vencen juntos a ×5, el recorrido todavía publica solo kind4 con el evento de ruina.",
+      "receipt": ".cache/a6-pending-wall-ruin/fast-wall-shield-after-magic-next.tap",
+      "privateControl": ".cache/a6-pending-wall-ruin/fast-wall-shield-earliest-magic-proof-final.tap"
+    }
+  },
+  "jointExpiryAfterMultiply": {
+    "base": "3a984a595",
+    "fixture": "Desierto 983 desde Continuar. Civil refugiado, hora civil 310, una Zarza en colapso, muralla de control, Escudo y Multiplicar sobre el mijo.",
+    "events": {
+      "AgriculturalSpellEnded": {"time": 53.922, "countPerRun": 1},
+      "StructureRuined": {"time": 53.925, "countPerRun": 1}
+    },
+    "interval": {"rate": 5, "simulationStep": 0.003, "replayedRealSubstep": 0.0156, "realTailAfterAcquisition": 0.015},
+    "readyLoss": {
+      "firstReplacement": {"draw": 1, "elapsed": 53.922, "worldBoundary": null},
+      "readmitted": {"draw": 3, "ticket": 2, "kind": 2, "effectiveTime": 53.925},
+      "drainedFrame": 22,
+      "receipt": ".cache/a6-pending-wall-ruin/magic-wall-shield-ready-browser.json"
+    },
+    "goLoss": {
+      "firstReplacement": {"draw": 1, "ticket": 1, "kind": 2, "elapsed": 53.925, "effectiveTime": 53.925},
+      "originalSubmitted": false,
+      "originalPreparedFrame": {"draw": 35, "ruinTriangles": 3175, "oldWallVisible": false, "shieldVisible": false},
+      "drainedFrame": 16,
+      "receipt": ".cache/a6-pending-wall-ruin/magic-wall-shield-go-browser.json"
+    },
+    "validation": "Edge con NVIDIA y Draw remoto. Ambos relevos mantienen la muralla de control y guardan sin el Escudo. La regresión del runtime acredita que la cola ejecuta primero el resto del subpaso interrumpido y después el resto de la orden.",
+    "regression": {"passed": 424, "failed": 0, "skipped": 0, "receipt": ".cache/a6-pending-wall-ruin/magic-wall-shield-regression.tap"},
+    "webgpuBuild": ".cache/a6-pending-wall-ruin/magic-wall-shield-vite.log",
+    "followup": {
+      "case": "La preimagen rechazaba la caducidad de Escudo y el derrumbe justo al amanecer antes de admitir el paquete. Véase jointExpiryAtDawn.",
+      "error": "Native shield expiry coincides with another simulation boundary",
+      "receipt": ".cache/a6-pending-wall-ruin/wall-shield-dawn-next-baseline.tap",
+      "privateControl": "Admitir la reserva justo al amanecer en un control privado produce StructureRuined, AwakeningDayEvaluated y Dawn en ese orden, con kind2. READY se recupera. Después de GO la fuente de relevo sigue siendo nula al desaparecer los civiles del turno anterior.",
+      "privateNormalReceipt": ".cache/a6-pending-wall-ruin/wall-shield-dawn-native-cut-probe.tap",
+      "privateRecoveryReceipt": ".cache/a6-pending-wall-ruin/wall-shield-dawn-native-go-probe.tap"
+    }
+  },
+  "jointExpiryAtDawn": {
+    "base": "e846cc21d",
+    "fixture": "Continuar en Desierto 983. Civil refugiado, plan nocturno terminado, reloj civil 599,225 y ambos efectos programados para el amanecer a ×5.",
+    "eventsInOrder": ["StructureRuined", "Dawn"],
+    "effectiveTime": 53.925,
+    "readyLoss": {
+      "firstReplacement": {"draw": 1, "elapsed": 53.9, "worldBoundary": null},
+      "readmitted": {"draw": 3, "ticket": 2, "kind": 2, "effectiveTime": 53.925},
+      "drainedFrame": 28,
+      "receipt": ".cache/a6-pending-wall-ruin/sheltered-dawn-wall-shield-ready-browser.json"
+    },
+    "goLoss": {
+      "firstReplacement": {"draw": 1, "ticket": 1, "kind": 2, "elapsed": 53.925},
+      "oldDrawSubmitted": false,
+      "originalPreparedFrame": {"draw": 42, "ruinTriangles": 3175, "oldWallVisible": false, "shieldVisible": false},
+      "drainedFrame": 28,
+      "receipt": ".cache/a6-pending-wall-ruin/sheltered-dawn-wall-shield-go-browser.json"
+    },
+    "validation": "Edge con NVIDIA y Draw remoto. Ambos recorridos conservan la muralla de control, comprueban la contratación del día 16 con cero trabajadores tras saltar la cinemática, guardan y drenan. El arnés sale usando la función de menú del producto. La prueba determinista rechaza un día ajeno en el primer paquete de sustitución y verifica que pedir de nuevo el mismo acto no añade otra pausa.",
+    "regression": {"passed": 451, "failed": 0, "skipped": 0, "receipt": ".cache/a6-pending-wall-ruin/dawn-regression.tap"},
+    "webgpuBuild": ".cache/a6-pending-wall-ruin/dawn-vite.log",
+    "followup": {
+      "case": "La preimagen no emitía READY para la Zarza sin Escudo ni para el Escudo sin derrumbe al amanecer. Véase standaloneExpiryAtDawn.",
+      "receipt": ".cache/a6-pending-wall-ruin/standalone-dawn-next-baseline.tap"
+    }
+  },
+  "standaloneExpiryAtDawn": {
+    "base": "62e4c3f8e",
+    "fixture": "Dos guardados de Desierto 983 con el civil refugiado y el plan nocturno terminado. El primero conserva dos murallas y programa la caducidad de un Escudo. El segundo se genera sin Escudo con WASM y programa únicamente el derrumbe de structure-749. Reloj civil 599,225, a ×5 en NVIDIA.",
+    "effectiveTime": 53.925,
+    "shield": {
+      "kind": 4,
+      "events": ["Dawn"],
+      "wallOwners": ["structure-749", "structure-774"],
+      "readyLoss": {"firstReplacementDraw": 1, "readmittedDraw": 3, "ticket": 2, "drainedFrame": 36, "receipt": ".cache/a6-pending-wall-ruin/sheltered-dawn-shield-only-ready-browser.json"},
+      "goLoss": {"firstReplacementDraw": 1, "ticket": 1, "originalSubmitted": false, "drainedFrame": 26, "receipt": ".cache/a6-pending-wall-ruin/sheltered-dawn-shield-only-go-browser.json"}
+    },
+    "wall": {
+      "kind": 2,
+      "events": ["StructureRuined", "Dawn"],
+      "wallOwners": ["structure-774"],
+      "readyLoss": {"firstReplacementDraw": 1, "readmittedDraw": 3, "ticket": 2, "drainedFrame": 30, "receipt": ".cache/a6-pending-wall-ruin/sheltered-dawn-wall-only-ready-browser.json"},
+      "goLoss": {"firstReplacementDraw": 1, "ticket": 1, "originalSubmitted": false, "ruinTriangles": 3175, "drainedFrame": 27, "receipt": ".cache/a6-pending-wall-ruin/sheltered-dawn-wall-only-go-browser.json"}
+    },
+    "validation": "En las cuatro pasadas se abrió Continuar, el primer Draw del sustituto acreditó el turno correspondiente, se saltó la cinemática y se abrió la contratación del día 16 a reloj civil cero. Se verificaron los obstáculos en el checkpoint, el guardado y el drenaje. El arnés sale usando la función de menú del producto. La pasada descartada de la Zarza conservaba el polígono del Escudo en el fixture y falló correctamente la reconstrucción. Se repitió desde un checkpoint creado por la autoridad sin ese polígono.",
+    "regression": {"passed": 459, "failed": 0, "skipped": 0, "receipt": ".cache/a6-pending-wall-ruin/standalone-dawn-regression.tap"},
+    "sequentialControl": {
+      "case": "En CPU, un primer ticket ya adquirido a t53,850 precede a la otra retirada al amanecer. Los dos órdenes se recuperan en READY y GO. Si la Zarza cae primero y se pierde READY del Escudo, el primer cuadro recupera el ticket anterior de la Zarza y el FIFO admite después el Escudo.",
+      "passed": 4,
+      "receipt": ".cache/a6-pending-wall-ruin/sequence-at-dawn-authorized-world.tap"
+    },
+    "webgpuBuild": ".cache/a6-pending-wall-ruin/standalone-dawn-vite.log"
+  },
+  "nextShiftAfterDawn": {
+    "base": "001db27d3",
+    "fixture": "Desierto 983 desde Continuar, con el guardado WASM de la Zarza aislada y pérdida del primer Draw después del GO a t53,925. El sustituto presentó el ticket 1 en su cuadro 1.",
+    "hire": {"day": 16, "time": 53.925, "count": 1, "cost": 30, "balance": 133},
+    "actor": "worker-1000000",
+    "bodyId": 1,
+    "task": {"id": 1000001, "profile": "Task14", "draw": 353, "ticket": 3, "elapsed": 86.175, "age": 0},
+    "action": {"profile": "Action15", "draw": 393, "ticket": 5, "elapsed": 98.575, "age": 0},
+    "water": {"target": "plant-900098", "elapsed": 103.425, "count": 1},
+    "drain": {"draw": 415, "ticket": 7},
+    "hardware": ".cache/a6-pending-wall-ruin/dawn-wall-next-shift-go-final-browser.json",
+    "validation": "Edge con NVIDIA y Draw remoto. El arnés usa los botones del juego para saltar la cinemática y contratar. Sale por la función de menú del producto. El trabajo inicial del guardado es Task14 directo, confirmado por el Host determinista también con la pérdida en READY. La primera sonda buscaba Farm23 y terminó tras el plazo de observación con el reloj avanzando. La segunda leyó el actor y el cuerpo de Action15 fuera de su campo request. La pasada registrada coteja la referencia de acción correcta y llega al guardado.",
+    "regression": {"passed": 10, "failed": 0, "selection": "Casos de amanecer del control de autoridad", "receipt": ".cache/a6-pending-wall-ruin/dawn-next-shift-final-regression.tap"}
+  },
+  "followup": {
+    "case": "Dos derrumbes en subpasos distintos dentro de una misma orden de avance de 0,2 s",
+    "failure": "Native wall ruin cannot share another advance owner",
+    "receipt": ".cache/a6-pending-wall-ruin/two-wall-publications-in-advance.tap",
+    "partitionedControl": ".cache/a6-pending-wall-ruin/two-wall-partitioned.tap"
+  }
+}

@@ -19,45 +19,54 @@ function environment({audioOn=true,play=async()=>true,nativeAudio=false}={}){
  document.createElement=tag=>new Element(tag);document.body=new Element('body');
  const panel=new Element('section'),alreadyInert=new Element('div'),trigger=new Element('button');alreadyInert.inert=true;panel.append(trigger);document.body.append(panel,alreadyInert);
  const music={currentTime:17,volume:.72,pauses:0,plays:0,pause(){this.pauses++;},play(){this.plays++;return play();}},gestures=new Map();
- const context=createContext({document,performance:{now:()=>100},lastFrame:0,back:()=>{},Array,queueMicrotask,audioOn,menuMusic:music,musicGestureArmed:true,syncAudioUI(){},toast(){},window:{addEventListener:(name,handler)=>gestures.set(name,handler)},startMenuMusic:async()=>{if(!context.audioOn)return false;return music.play();}});
+ const messages=[];
+ const context=createContext({document,performance:{now:()=>100},lastFrame:0,back:()=>{},Array,queueMicrotask,audioOn,menuMusic:music,musicGestureArmed:true,syncAudioUI(){},toast(){},sendProduction:action=>messages.push(action),window:{addEventListener:(name,handler)=>gestures.set(name,handler)},startMenuMusic:async()=>{if(!context.audioOn)return false;return music.play();}});
  const starter=nativeAudio?native.slice(native.indexOf('async function startMenuMusic('),native.indexOf('function front(y)')):'';
  runInContext(extract(native)+starter,context);
- return {context,document,panel,trigger,alreadyInert,music,gestures,open:(key='crops')=>runInContext(`openProductionLab('${key}','Cultivos',document.body.children[0].children[0])`,context),close:()=>runInContext('closeProductionLab()',context)};
+ const button='document.body.children[0].children[0]';
+ return {context,document,panel,trigger,alreadyInert,music,gestures,messages,
+  open:(key='crops')=>runInContext(`openProductionLab('${key}','Cultivos',${button})`,context),
+  openGallery:()=>runInContext(`openProductionCinematics(${button})`,context),
+  close:()=>runInContext('closeProductionLab()',context),
+  closeGallery:()=>runInContext('closeProductionCinematics()',context)};
 }
 
-test('SFX viewer pauses menu music, blocks gesture/visibility starts and resumes without changing preference or position',async()=>{
- const env=environment();env.open('sfx');assert.equal(env.music.pauses,1);
+test('cinematic gallery pauses menu music and resumes without changing preference or position',async()=>{
+ const env=environment();env.openGallery();assert.equal(env.music.pauses,1);
  assert.equal(await runInContext('startMenuMusic(true)',env.context),false);assert.equal(env.music.plays,0);
- env.close();await Promise.resolve();assert.equal(env.music.plays,1);assert.equal(env.context.audioOn,true);
+ env.closeGallery();await Promise.resolve();assert.equal(env.music.plays,1);assert.equal(env.context.audioOn,true);
  assert.equal(env.music.currentTime,17);assert.equal(env.music.volume,.72);
+ assert.equal(env.document.activeElement,env.trigger);
 });
 
-test('closing SFX respects muted music and hidden documents; unrelated labs do not change music',async()=>{
+test('closing the gallery respects muted music and hidden documents; labs do not change music',async()=>{
  for(const options of [{audioOn:false},{}]){
   const env=environment(options);if(options.audioOn!==false)env.document.hidden=true;
-  env.open('sfx');env.close();await Promise.resolve();assert.equal(env.music.plays,0);assert.equal(env.context.audioOn,options.audioOn??true);
+  env.openGallery();env.closeGallery();await Promise.resolve();assert.equal(env.music.plays,0);assert.equal(env.context.audioOn,options.audioOn??true);
  }
  const env=environment();env.open('crops');env.open('walls');env.close();assert.equal(env.music.pauses,0);assert.equal(env.music.plays,0);
 });
 
-test('replacing SFX with SFX does not restart music; replacing it with another lab restores once',async()=>{
- const env=environment();env.open('sfx');env.open('sfx');assert.equal(env.music.plays,0);
- env.open('crops');await Promise.resolve();assert.equal(env.music.plays,1);env.close();assert.equal(env.music.plays,1);
+test('the gallery opens once and the old sound lab key is no longer admitted',async()=>{
+ const env=environment();env.open('sfx');assert.equal(env.document.body.children.length,2);
+ env.openGallery();env.openGallery();assert.equal(env.music.plays,0);
+ assert.deepEqual(env.messages,['open-cinematics']);
+ env.closeGallery();env.closeGallery();await Promise.resolve();assert.equal(env.music.plays,1);
 });
 
-test('late play resolution cannot reactivate menu music inside SFX; rejected autoplay remains handled',async()=>{
+test('late play resolution cannot reactivate menu music in the gallery; rejected autoplay remains handled',async()=>{
  let resolve;const env=environment({play:()=>new Promise(done=>resolve=done)});
- const pending=runInContext('startMenuMusic(true)',env.context);env.open('sfx');resolve(true);
+ const pending=runInContext('startMenuMusic(true)',env.context);env.openGallery();resolve(true);
  assert.equal(await pending,false);assert.equal(env.music.plays,1);assert.equal(env.music.pauses,2);
  // The native starter handles browser autoplay rejection and returns false.
- const blocked=environment({nativeAudio:true,play:async()=>{throw Error('Autoplay blocked');}});blocked.open('sfx');blocked.close();await Promise.resolve();assert.equal(blocked.music.plays,1);assert.equal(blocked.context.audioOn,true);
+ const blocked=environment({nativeAudio:true,play:async()=>{throw Error('Autoplay blocked');}});blocked.openGallery();blocked.closeGallery();await Promise.resolve();assert.equal(blocked.music.plays,1);assert.equal(blocked.context.audioOn,true);
 });
 
-test('actual native starter and gesture handlers retain the SFX guard despite later function declarations',async()=>{
- const env=environment({nativeAudio:true});env.open('sfx');
+test('actual native starter and gesture handlers retain the gallery guard despite later function declarations',async()=>{
+ const env=environment({nativeAudio:true});env.openGallery();
  for(const name of ['pointerdown','keydown','touchstart'])env.gestures.get(name)();
  await Promise.resolve();assert.equal(env.music.plays,0);assert.equal(env.context.musicGestureArmed,true);
- env.close();await new Promise(resolve=>setImmediate(resolve));assert.equal(env.music.plays,1);assert.equal(env.context.musicGestureArmed,false);
+ env.closeGallery();await new Promise(resolve=>setImmediate(resolve));assert.equal(env.music.plays,1);assert.equal(env.context.musicGestureArmed,false);
 });
 
 test('actual sanctuary buttons use the full-screen controller, including regenerated menu',()=>{
@@ -66,8 +75,8 @@ test('actual sanctuary buttons use the full-screen controller, including regener
   assert.match(source,/button\.onclick=\(\)=>openProductionLab\(button\.dataset\.productionLab/);
   assert.doesNotMatch(source,/production-library'\)\.innerHTML=sectionFrame/);
  }
- assert.match(native,/if\(productionLabViewer\|\|!ready/);
- assert.match(read('tools/prepare_menu.py'),/if\(productionLabViewer\|\|!ready/);
+ assert.match(native,/if\(productionLabViewer\|\|cinematicGalleryTrigger\|\|!ready/);
+ assert.match(read('tools/prepare_menu.py'),/if\(productionLabViewer\|\|cinematicGalleryTrigger\|\|!ready/);
  const css=read('public/ui-theme.css');assert.match(css,/\.production-lab-viewer\{position:fixed;inset:0/);assert.match(css,/\.production-lab-frame\{[^}]*flex:1;min-height:0/);
 });
 

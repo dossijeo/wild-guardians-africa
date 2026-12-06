@@ -1,0 +1,346 @@
+{
+  "method": "Continue, medium quality, same save, fixed camera and time, no visual labs. GL marker uses the same opaque shaders with the final RGB overridden for a second capture. Opaque interior requires the marked center and four cardinal neighbors on both GL masks, and identical color on each pair of ordinary frames in all three series. Errors are absolute channel differences on the 0–255 display scale. Lower and higher count pixels whose summed error decreases or increases.",
+  "comparison": "Rows Savanna and Grand River. Columns WebGL, WebGPU before, WebGPU after. Images are lossless crops. Mask is from WebGL and includes differences of representation between backends.",
+  "metrics": {
+    "sabana": {
+      "biome": "sabana",
+      "phase": "day",
+      "sha": "3fe4fed72fb4ddc06975ea194a22859cd70294696f2ab3a1a72967ea799c2cc2",
+      "rows": [
+        [
+          {
+            "position": [
+              76,
+              28.668869972229004,
+              37
+            ],
+            "target": [
+              60,
+              9.668869972229004,
+              0
+            ],
+            "clock": 100,
+            "elapsed": 612.8999999999783
+          },
+          {
+            "position": [
+              76,
+              28.668869972229004,
+              37
+            ],
+            "target": [
+              60,
+              9.668869972229004,
+              0
+            ],
+            "clock": 100,
+            "elapsed": 612.8999999999783
+          }
+        ],
+        [
+          {
+            "position": [
+              76,
+              28.668869972229004,
+              37
+            ],
+            "target": [
+              60,
+              9.668869972229004,
+              0
+            ],
+            "clock": 100,
+            "elapsed": 612.8999999999783,
+            "draw": {
+              "seq": 257,
+              "cam": 49,
+              "clock": 612.8999999999783
+            }
+          },
+          {
+            "position": [
+              76,
+              28.668869972229004,
+              37
+            ],
+            "target": [
+              60,
+              9.668869972229004,
+              0
+            ],
+            "clock": 100,
+            "elapsed": 612.8999999999783,
+            "draw": {
+              "seq": 261,
+              "cam": 51,
+              "clock": 612.8999999999783
+            }
+          }
+        ],
+        [
+          {
+            "position": [
+              76,
+              28.668869972229004,
+              37
+            ],
+            "target": [
+              60,
+              9.668869972229004,
+              0
+            ],
+            "clock": 100,
+            "elapsed": 612.8999999999783,
+            "draw": {
+              "seq": 260,
+              "cam": 48,
+              "clock": 612.8999999999783
+            }
+          },
+          {
+            "position": [
+              76,
+              28.668869972229004,
+              37
+            ],
+            "target": [
+              60,
+              9.668869972229004,
+              0
+            ],
+            "clock": 100,
+            "elapsed": 612.8999999999783,
+            "draw": {
+              "seq": 264,
+              "cam": 50,
+              "clock": 612.8999999999783
+            }
+          }
+        ]
+      ],
+      "maskPixels": 21941,
+      "maskBounds": [
+        0,
+        0,
+        827,
+        104
+      ],
+      "frame": {
+        "pixels": 425984,
+        "before": 7.482004801432292,
+        "after": 7.009459666716746,
+        "priorWithinOne": 289585,
+        "withinOne": 309838,
+        "exact": 282456,
+        "lower": 22936,
+        "higher": 2065
+      },
+      "opaqueInterior": {
+        "pixels": 16839,
+        "before": 8.558109151374785,
+        "after": 0.57109487895164,
+        "priorWithinOne": 605,
+        "withinOne": 15930,
+        "exact": 15650,
+        "lower": 16032,
+        "higher": 521
+      },
+      "changedOpaqueInterior": {
+        "pixels": 16610,
+        "before": 8.34878587196468,
+        "after": 0.25165562913907286,
+        "priorWithinOne": 599,
+        "withinOne": 15924,
+        "exact": 15648,
+        "lower": 16032,
+        "higher": 521
+      },
+      "outsideOpaqueMarker": {
+        "pixels": 404043,
+        "before": 7.3866981154646085,
+        "after": 7.34926810595242,
+        "priorWithinOne": 288857,
+        "withinOne": 289230,
+        "exact": 262220,
+        "lower": 2159,
+        "higher": 1324
+      },
+      "crop": {
+        "left": 0,
+        "top": 0,
+        "width": 832,
+        "height": 140
+      }
+    },
+    "gran-rio": {
+      "biome": "gran-rio",
+      "phase": "day",
+      "sha": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+      "rows": [
+        [
+          {
+            "position": [
+              76,
+              28.668869972229004,
+              37
+            ],
+            "target": [
+              60,
+              9.668869972229004,
+              0
+            ],
+            "clock": 100,
+            "elapsed": 370.4999999999774
+          },
+          {
+            "position": [
+              76,
+              28.668869972229004,
+              37
+            ],
+            "target": [
+              60,
+              9.668869972229004,
+              0
+            ],
+            "clock": 100,
+            "elapsed": 370.4999999999774
+          }
+        ],
+        [
+          {
+            "position": [
+              76,
+              28.668869972229004,
+              37
+            ],
+            "target": [
+              60,
+              9.668869972229004,
+              0
+            ],
+            "clock": 100,
+            "elapsed": 370.4999999999774,
+            "draw": {
+              "seq": 251,
+              "cam": 48,
+              "clock": 370.4999999999774
+            }
+          },
+          {
+            "position": [
+              76,
+              28.668869972229004,
+              37
+            ],
+            "target": [
+              60,
+              9.668869972229004,
+              0
+            ],
+            "clock": 100,
+            "elapsed": 370.4999999999774,
+            "draw": {
+              "seq": 255,
+              "cam": 50,
+              "clock": 370.4999999999774
+            }
+          }
+        ],
+        [
+          {
+            "position": [
+              76,
+              28.668869972229004,
+              37
+            ],
+            "target": [
+              60,
+              9.668869972229004,
+              0
+            ],
+            "clock": 100,
+            "elapsed": 370.4999999999774,
+            "draw": {
+              "seq": 245,
+              "cam": 47,
+              "clock": 370.4999999999774
+            }
+          },
+          {
+            "position": [
+              76,
+              28.668869972229004,
+              37
+            ],
+            "target": [
+              60,
+              9.668869972229004,
+              0
+            ],
+            "clock": 100,
+            "elapsed": 370.4999999999774,
+            "draw": {
+              "seq": 249,
+              "cam": 49,
+              "clock": 370.4999999999774
+            }
+          }
+        ]
+      ],
+      "maskPixels": 27886,
+      "maskBounds": [
+        0,
+        0,
+        826,
+        105
+      ],
+      "frame": {
+        "pixels": 425984,
+        "before": 5.390009953425481,
+        "after": 4.7235271747295675,
+        "priorWithinOne": 253511,
+        "withinOne": 279411,
+        "exact": 240708,
+        "lower": 30681,
+        "higher": 2299
+      },
+      "opaqueInterior": {
+        "pixels": 22807,
+        "before": 9.23077710059777,
+        "after": 0.1582701217462475,
+        "priorWithinOne": 1187,
+        "withinOne": 22136,
+        "exact": 21670,
+        "lower": 22190,
+        "higher": 328
+      },
+      "changedOpaqueInterior": {
+        "pixels": 22675,
+        "before": 9.218287394340315,
+        "after": 0.09296582138919515,
+        "priorWithinOne": 1185,
+        "withinOne": 22134,
+        "exact": 21670,
+        "lower": 22190,
+        "higher": 328
+      },
+      "outsideOpaqueMarker": {
+        "pixels": 398098,
+        "before": 5.074266470400086,
+        "after": 5.036115060445753,
+        "priorWithinOne": 252078,
+        "withinOne": 252440,
+        "exact": 214406,
+        "lower": 3662,
+        "higher": 1865
+      },
+      "crop": {
+        "left": 0,
+        "top": 0,
+        "width": 832,
+        "height": 140
+      }
+    }
+  }
+}

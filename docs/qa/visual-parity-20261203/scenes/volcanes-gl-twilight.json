@@ -1,0 +1,41 @@
+{
+  "save": ".cache/inland-crop-night-volcanes.save.json",
+  "sha256": "a2afd47a3bccf51503135600e2fd214395d23b6bf71b9a10aab4648f87a0c4ba",
+  "pose": {
+    "position": [
+      76,
+      28.668869972229004,
+      37
+    ],
+    "target": [
+      60,
+      9.668869972229004,
+      0
+    ],
+    "y": 6.668869972229004,
+    "biome": "volcanes",
+    "quality": "media",
+    "clock": 300.3,
+    "elapsed": 370.4999999999774,
+    "pauses": [
+      "visual-comparison"
+    ],
+    "backend": "gl"
+  },
+  "state": {
+    "position": [
+      76,
+      28.668869972229004,
+      37
+    ],
+    "target": [
+      60,
+      9.668869972229004,
+      0
+    ],
+    "time": 300.3,
+    "elapsed": 370.4999999999774,
+    "quality": "media"
+  },
+  "errors": []
+}

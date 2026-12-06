@@ -1,0 +1,64 @@
+{
+  "date": "2026-12-02",
+  "baseCommit": "06e267870c85afe2a5d26e814e433304a39f5266",
+  "scope": "Two civil workers in Desierto. A Harvest Task14 retains its Stop25 pose and the other worker retains its acquired Idle21 through terminal Draw recovery.",
+  "checks": {
+    "regression": {"passed": 250, "failed": 0, "skipped": 0, "logSha256": "1433163ba81e5007257d6e2ad4be05f9be713c936cab30d3ce7c47fa702480be"},
+    "gateAndStopSelection": {"passed": 25, "failed": 0, "outsideFilter": 31, "logSha256": "c404cea1d99307063444f62eec0a8dd327398f725ca9992ef3fa137ac635ad13"},
+    "viteProductionBuild": {"passed": true, "logSha256": "31948cf8973122ec7ff396fb5776097eae4682b421901b13c729cc11e4798f0e"}
+  },
+  "deterministic": {
+    "test": "node --test --test-name-pattern=\"with an Idle21 peer after Stop25\" tests/native-terminal-worker-task-recovery.test.js",
+    "orders": ["Before FIFO with READY", "After removal GO before first submit"],
+    "negativeChecks": ["Omitted member from the hold", "Omitted Idle21 from the submitted frame", "Wrong hold", "No submit before fence", "Earlier Task14 request generation", "Stale committed world and retired motor"],
+    "baselineLogSha256": "ae50326df6db6f4e3801f14d048bddf9adc486ba9c91304be52849b21af20ec4"
+  },
+  "physical": {
+    "entryPoint": "Continue through main, Hosted, SimulationAuthority Worker, WorldWorker and remote Draw in Edge",
+    "adapter": {"vendor": "nvidia", "architecture": "turing"},
+    "saveElapsedSeconds": 10.599999999999987,
+    "taskWorker": {"id": "worker-900011", "body": 1, "taskId": "task-1000005", "pickedByReplacement": true},
+    "idlePeer": {"id": "worker-1000004", "body": 2, "sourceCycleSequence": 0},
+    "checksInBothRuns": ["Device was destroyed", "Two fences attest Stop25 and Idle21", "Ordinary draw between fences retains Idle21 at the same age", "Task14 is reacquired by the original body", "One CrateDelivered and successful replacement drain", "Zero unexpected browser errors"],
+    "runs": [
+      {
+        "order": "READY withheld before FIFO and delivered late",
+        "oldWorldTicket": 8,
+        "oldFrame": 58,
+        "heldSeconds": 14.24999999999991,
+        "firstReplacementFrame": 1,
+        "ordinaryFrameBetweenFences": 3,
+        "idlePeerAge": 3.6499998569488525,
+        "provedStoppedGateId": 1000001,
+        "reacquiredTaskTicket": 10,
+        "removalRefundCoins": 0,
+        "delivery": {"event": "event-29213", "crate": "crate-1000006", "elapsedSeconds": 37.40000000000056, "coins": 14},
+        "rawSha256": "5ff123653692db1396290a39855c5160262e6b5e373832ce56c6a36d2c72e290"
+      },
+      {
+        "order": "After removal GO before first submit",
+        "oldWorldTicket": 8,
+        "oldFrame": 47,
+        "removalWorldTicket": 10,
+        "removalAtSeconds": 12.899999999999938,
+        "unsubmittedFrame": 48,
+        "heldSeconds": 13.399999999999928,
+        "firstReplacementFrame": 1,
+        "ordinaryFrameBetweenFences": 3,
+        "idlePeerAge": 2.799999952316284,
+        "provedStoppedGateId": 1000001,
+        "provedRemovedGateId": 1000000,
+        "reacquiredTaskTicket": 12,
+        "removalRefundCoins": 10,
+        "delivery": {"event": "event-29214", "crate": "crate-1000006", "elapsedSeconds": 37.700000000000585, "coins": 14},
+        "rawSha256": "e331c5b7d48cd028c6d305ff006923a0b0f6cd19ef7c43a34b824b96991cba4b"
+      }
+    ],
+    "artifacts": {
+      "task25-idle-peer-save.json": "a776481af6a1c8842b30673935475af332ffcc11bcc3d689a947a565e71e71b1",
+      "task25-idle-peer-ready-device-loss.mjs": "e29d97a5f68cff3ae6c448def4f6c8596b609db9fd2b2faad05089dcc146cf7c",
+      "task25-idle-peer-go-device-loss.mjs": "6294e8f1a04e67a03e2cca114e151540b8ced21583d400976f3260b25713fbd1"
+    }
+  },
+  "outsideScope": ["A gate removal that stops several active Tasks", "Other peer locomotion states", "Physical picking for the Idle21 peer"]
+}

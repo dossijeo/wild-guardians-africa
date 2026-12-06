@@ -1,0 +1,220 @@
+{
+  "scope": "Desert seed 712, same public fixed Piedra passage checkpoint, headless Edge WebGPU Worker on NVIDIA GTX 1660, desktop 4K/60 Hz and 1024×768 renderer viewport. Submit timing, no scanout measurement.",
+  "revision": "404d2d34dd055182fcfc27527a98bdecda963fea",
+  "source": {
+    "path": "D:/wild-guardians-qa/native-desert-fixed-night-retreat-owner-60hz-20261203-extended.json",
+    "sha256": "64c43353938c89e0ad405c789dfdb1c44791d51efa3ede7c13a96fc657fe2776"
+  },
+  "baseline": {
+    "source": {
+      "path": "D:/wild-guardians-qa/native-desert-fixed-night-replay-cadence-60hz-20261203-extended.json",
+      "sha256": "73b9888088050a90b70e0ab90c55f14c2d22e7bc10fef81195c3d146d4ec4079",
+      "viewport": [
+        1024,
+        768
+      ]
+    },
+    "gapMs": 846.4599609375,
+    "lastStrikeFrame": 375,
+    "firstRetreatFrame": 378,
+    "staleOpportunities": 50,
+    "ordinarySource": 1745,
+    "ordinaryAcknowledged": null,
+    "ordinaryQueuedMs": 71.295,
+    "pipelinePumpAtMs": 78.7,
+    "pipelinePumpWallMs": 288.311,
+    "preparedFrameEndMs": 710.945,
+    "hostResourceWaitMs": 0.0048828125
+  },
+  "contrast": {
+    "hit": {
+      "id": "attack-44",
+      "targetId": "structure-2",
+      "clock": 310.1899999999499
+    },
+    "lastStrike": {
+      "sequence": 400,
+      "clock": 310.0734702148428,
+      "bodyId": 2,
+      "ticket": 13
+    },
+    "firstStationary": 128.735,
+    "stationaryPackets": [
+      {
+        "sequence": 402,
+        "clock": 310.1899999999499,
+        "firstSubmitAtMs": 128.735,
+        "submits": 11,
+        "animalClock": null
+      },
+      {
+        "sequence": 403,
+        "clock": 310.2899999999498,
+        "firstSubmitAtMs": 312.305,
+        "submits": 44,
+        "animalClock": null
+      }
+    ],
+    "retreat": {
+      "sequence": 404,
+      "atMs": 1047.91,
+      "clock": 311.189999999949,
+      "ticket": 16,
+      "bodyId": 2,
+      "firstAge": 0
+    },
+    "staleOpportunities": 7,
+    "longestIntervalMs": 128.735,
+    "transport": {
+      "sequence": 404,
+      "endFrameCalledAt": 908.545,
+      "workerReceivedAt": 926.895,
+      "admissionStartedAt": 943.15,
+      "resourcesWaitStartedAt": 973.65,
+      "resourcesReadyAt": 973.65,
+      "admittedAt": 1010.035,
+      "firstDrawStartedAt": 1047.91,
+      "firstDrawCompletedAt": 1055.77
+    },
+    "ordinary": [
+      {
+        "source": 1640,
+        "clock": 310.1899999999499,
+        "ticket": 14,
+        "startedMs": 28.775,
+        "queuedMs": 72.19,
+        "ackMs": 137.705,
+        "submittedSequence": 402
+      },
+      {
+        "source": 1642,
+        "clock": 310.2899999999498,
+        "ticket": 14,
+        "startedMs": 145.35,
+        "queuedMs": 206.855,
+        "ackMs": 622.28,
+        "submittedSequence": 403
+      }
+    ],
+    "ownerRows": {
+      "src/rendering/webgpu-pipeline-admission.js": [
+        {
+          "atMs": 217.795,
+          "stage": "pipeline-start",
+          "root": 1011,
+          "label": "",
+          "shadow": true,
+          "alternatives": 4
+        },
+        {
+          "atMs": 611.255,
+          "stage": "pipeline-yield",
+          "root": 1011,
+          "label": "",
+          "shadow": true,
+          "alternatives": 4
+        }
+      ],
+      "src/rendering/remote-webgpu-host.js": [
+        {
+          "atMs": 12.125,
+          "stage": "rejected",
+          "sequence": 401,
+          "reason": "Acquired native program ended before its first presentation",
+          "wasPending": true,
+          "cause": "native-route",
+          "clockRejection": null,
+          "cropHandoff": false
+        }
+      ],
+      "src/rendering/webgpu-world-surface.js": [
+        {
+          "atMs": 109.16,
+          "stage": "proposal-received",
+          "kind": 26,
+          "purpose": "retreat",
+          "ticket": 15,
+          "minSequence": 1641
+        },
+        {
+          "atMs": 207.005,
+          "stage": "proposal-source-ready",
+          "kind": 26,
+          "purpose": "retreat",
+          "ticket": 15,
+          "source": 1642
+        },
+        {
+          "atMs": 207.12,
+          "stage": "source-held",
+          "kind": 26,
+          "purpose": "retreat",
+          "ticket": 15,
+          "source": 1642
+        },
+        {
+          "atMs": 216.995,
+          "stage": "rig-ready",
+          "kind": 26,
+          "purpose": "retreat",
+          "ticket": 15
+        },
+        {
+          "atMs": 861.3,
+          "stage": "pipelines-ready",
+          "kind": 26,
+          "purpose": "retreat",
+          "ticket": 15
+        },
+        {
+          "atMs": 869.575,
+          "stage": "capture-start",
+          "kind": 26,
+          "purpose": "retreat",
+          "ticket": 15
+        },
+        {
+          "atMs": 1025.025,
+          "stage": "ready",
+          "kind": 26,
+          "purpose": "retreat",
+          "ticket": 15
+        }
+      ],
+      "src/rendering/webgpu-world-worker.js": [
+        {
+          "atMs": 13.745,
+          "stage": "ordinary-rejected",
+          "code": "remote-frame-native-route-obsolete",
+          "rejection": null,
+          "ticket": 14,
+          "source": 1637,
+          "cropHandoff": false
+        }
+      ]
+    },
+    "completion": {
+      "raidStarted": 255.39999999999904,
+      "raidEnded": 325.67999999993583,
+      "hitIds": [
+        "attack-41",
+        "attack-44"
+      ],
+      "targetHp": 560,
+      "drainMessages": 1
+    }
+  },
+  "limits": [
+    "The instrumented contrast has the same public checkpoint and strike order but different ordinary publication sequences and logical hit time. It is an observed scheduling alternative, not a paired optimization measurement.",
+    "The stationary package was already submitted before the Retreat pipeline callback and was replayed during preparation. Its confirmed scene had no acquired animal clock.",
+    "The prior trace has no typed ordinary rejection or confirmation at the hit. It cannot distinguish an obsolete ordinary package from a valid stationary package that missed submission, or identify its exact actor clocks.",
+    "The contrast contains registered intervals above 16.667 ms. The migration cadence criterion remains open."
+  ],
+  "capture": {
+    "script": ".cache/carry-disk/desert-fixed-night-retreat-owner.mjs",
+    "sha256": "dd41df8c8e04029722a7d7ef97d93e7ca11057fb6a2c3fd74b34d50bce4a8455",
+    "extractor": ".cache/home-gate-removal/extract-retreat-owner.mjs",
+    "extractorSha256": "f6aee2c5f79eaca6832b0b3ea611f6f3bfa91f52045eb777283903e4964d6434",
+    "restoredDisplayHz": 30
+  }
+}

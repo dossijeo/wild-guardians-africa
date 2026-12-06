@@ -1,0 +1,311 @@
+{
+  "sourceSave": "../../../saves/manglares.json.gz",
+  "imageSize": [
+    832,
+    512
+  ],
+  "biome": "manglares",
+  "initialEye": [
+    76,
+    25.319999933242798,
+    37
+  ],
+  "reference": "approved WebGL smooth-far-transitions",
+  "beforeFarCode": "ae015debf",
+  "roi": {
+    "frontPalms": [
+      470,
+      30,
+      810,
+      127
+    ],
+    "skyline": [
+      0,
+      0,
+      832,
+      146
+    ],
+    "canvas": [
+      0,
+      0,
+      832,
+      512
+    ]
+  },
+  "metric": "Mean absolute mixed 2x2 difference per RGB channel on 8-bit display samples. MAE is channel mean absolute difference to WebGL. Changed counts use RGB absolute difference sum > 5.",
+  "hours": {
+    "day": {
+      "paths": {
+        "webgl": "../../../scenes/manglares-gl-day.png",
+        "before": "../atlas/after-day.png",
+        "after": "after-day.png"
+      },
+      "hashes": {
+        "webgl": "42712c7e2aef491fada32619eda5a3d20ae5613ced774ca3ebcbc66d140c7504",
+        "before": "b73b20153da87b97e7853d445b313946f85f301dc7db840a19474a18d4b8c1a7",
+        "after": "5ccd08f6e79aed55f7c43b646914d01d6c5615ca5791d8b7dbc57e6b9355c88e"
+      },
+      "saveHash": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+      "time": 100,
+      "target": [
+        60,
+        6.319999933242798,
+        0
+      ],
+      "resident": 25,
+      "draw": 214,
+      "firstDraw": 212,
+      "coverage": {
+        "closed": false,
+        "sequence": 321,
+        "revision": 3,
+        "wanted": 170,
+        "offered": 170,
+        "deferred": 0,
+        "pending": null,
+        "pendingPhase": null,
+        "pendingAgeMs": null,
+        "swaps": 168,
+        "nonresident": 147,
+        "modes": {
+          "near": 15,
+          "transition": 27,
+          "far": 288,
+          "fallback": 0
+        }
+      },
+      "errors": [],
+      "metrics": {
+        "canvas": {
+          "n": 425984,
+          "changed": 10602,
+          "glBefore": 19.436920165996607,
+          "glAfter": 19.335798997126414,
+          "gridBefore": 7.442793638238786,
+          "gridAfter": 6.708325385449296,
+          "gridWebgl": 5.984422135404726
+        },
+        "skyline": {
+          "n": 121472,
+          "changed": 10602,
+          "glBefore": 29.874720100106853,
+          "glAfter": 29.520103398315577,
+          "gridBefore": 8.455529275082295,
+          "gridAfter": 5.8671618462773525,
+          "gridWebgl": 5.174660082715237
+        },
+        "frontPalms": {
+          "n": 32980,
+          "changed": 7549,
+          "glBefore": 31.340661006670818,
+          "glAfter": 30.316858702244218,
+          "gridBefore": 14.618618895440171,
+          "gridAfter": 7.204389954115294,
+          "gridWebgl": 6.145751392987268
+        }
+      }
+    },
+    "twilight": {
+      "paths": {
+        "webgl": "../../../scenes/manglares-gl-twilight.png",
+        "before": "../atlas/after-twilight.png",
+        "after": "after-twilight.png"
+      },
+      "hashes": {
+        "webgl": "49b2b9c9455da137ec92e0358fb020321d5bf8d28cd2fb61d2d2f5e6cb11ebb2",
+        "before": "dfdfd9448ac98da4bfb79a6cf1061dedfd0273b8d8b58c0e01d7ed87e04927bd",
+        "after": "93df3b63d0c9ef13454dc2c379438b05fbbf920c81c4731fd1969be435b9f918"
+      },
+      "saveHash": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+      "time": 300.3,
+      "target": [
+        60,
+        6.319999933242798,
+        0
+      ],
+      "resident": 25,
+      "draw": 213,
+      "firstDraw": 211,
+      "coverage": {
+        "closed": false,
+        "sequence": 364,
+        "revision": 3,
+        "wanted": 170,
+        "offered": 170,
+        "deferred": 0,
+        "pending": null,
+        "pendingPhase": null,
+        "pendingAgeMs": null,
+        "swaps": 168,
+        "nonresident": 147,
+        "modes": {
+          "near": 15,
+          "transition": 27,
+          "far": 288,
+          "fallback": 0
+        }
+      },
+      "errors": [],
+      "metrics": {
+        "canvas": {
+          "n": 425984,
+          "changed": 11188,
+          "glBefore": 15.362285907434291,
+          "glAfter": 15.270947578608814,
+          "gridBefore": 6.1887311870558985,
+          "gridAfter": 5.5286646053189825,
+          "gridWebgl": 5.011906528097881
+        },
+        "skyline": {
+          "n": 121472,
+          "changed": 11188,
+          "glBefore": 22.76404164471531,
+          "glAfter": 22.44373463294895,
+          "gridBefore": 7.118419851454637,
+          "gridAfter": 4.792248641021479,
+          "gridWebgl": 4.150681217749975
+        },
+        "frontPalms": {
+          "n": 32980,
+          "changed": 7950,
+          "glBefore": 23.886163331312325,
+          "glAfter": 22.963371740449244,
+          "gridBefore": 12.506452802356003,
+          "gridAfter": 5.8776835463798225,
+          "gridWebgl": 4.816812110783893
+        }
+      }
+    },
+    "night": {
+      "paths": {
+        "webgl": "../../../scenes/manglares-gl-night.png",
+        "before": "../atlas/after-night.png",
+        "after": "after-night.png"
+      },
+      "hashes": {
+        "webgl": "198dc58069b0abb37654f852753e996605cb5cd5a572c152215ab589e45eacf7",
+        "before": "8a0fbab8029781fff5db3a48d7cde9a51448d99ae31fa046cd669b346685fdfe",
+        "after": "c141b1d81365fae6062c7c768c5dde9ee49c97d8ba8a8feaa3ca9461c91fdbf0"
+      },
+      "saveHash": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+      "time": 400,
+      "target": [
+        60,
+        6.319999933242798,
+        0
+      ],
+      "resident": 25,
+      "draw": 213,
+      "firstDraw": 211,
+      "coverage": {
+        "closed": false,
+        "sequence": 353,
+        "revision": 3,
+        "wanted": 170,
+        "offered": 170,
+        "deferred": 0,
+        "pending": null,
+        "pendingPhase": null,
+        "pendingAgeMs": null,
+        "swaps": 168,
+        "nonresident": 147,
+        "modes": {
+          "near": 15,
+          "transition": 27,
+          "far": 288,
+          "fallback": 0
+        }
+      },
+      "errors": [],
+      "metrics": {
+        "canvas": {
+          "n": 425984,
+          "changed": 10925,
+          "glBefore": 10.070849296412812,
+          "glAfter": 9.99122580508094,
+          "gridBefore": 4.185833052697907,
+          "gridAfter": 3.6478193736887747,
+          "gridWebgl": 3.5069529320002553
+        },
+        "skyline": {
+          "n": 121472,
+          "changed": 10925,
+          "glBefore": 13.61024488496498,
+          "glAfter": 13.331017298909744,
+          "gridBefore": 5.336196522683532,
+          "gridAfter": 3.440162109072114,
+          "gridWebgl": 3.0615848513729795
+        },
+        "frontPalms": {
+          "n": 32980,
+          "changed": 7891,
+          "glBefore": 14.821336163330903,
+          "glAfter": 14.035021224984437,
+          "gridBefore": 9.594712799079906,
+          "gridAfter": 4.19824442805546,
+          "gridWebgl": 3.5526159455902118
+        }
+      }
+    }
+  },
+  "nightTrack": [
+    {
+      "eyeX": 76,
+      "sequence": 213,
+      "cameraVersion": 45,
+      "time": 400,
+      "elapsed": 533.5000000000095,
+      "wanted": 170,
+      "offered": 170,
+      "diagnosticError": null,
+      "groundError": null
+    },
+    {
+      "eyeX": 21,
+      "sequence": 222,
+      "cameraVersion": 61,
+      "time": 400,
+      "elapsed": 533.5000000000095,
+      "wanted": 170,
+      "offered": 143,
+      "diagnosticError": null,
+      "groundError": null
+    },
+    {
+      "eyeX": 76,
+      "sequence": 231,
+      "cameraVersion": 77,
+      "time": 400,
+      "elapsed": 533.5000000000095,
+      "wanted": 170,
+      "offered": 141,
+      "diagnosticError": null,
+      "groundError": null
+    }
+  ],
+  "drawCost": {
+    "method": "One sequential matched pair after 170/170 regions, day, 5.6 seconds with paused game and a fixed camera. Draw wall time from the remote WebGPU Host. This is not a hardware GPU timer or full gameplay frame time.",
+    "samples": {
+      "before": {
+        "count": 169,
+        "replays": 145,
+        "drawP50Ms": 8.8349609375,
+        "drawP95Ms": 11.72998046875,
+        "intervalP50Ms": 33.3349609375,
+        "intervalP95Ms": 38.090087890625,
+        "wanted": 170,
+        "offered": 170
+      },
+      "after": {
+        "count": 171,
+        "replays": 138,
+        "drawP50Ms": 6.81494140625,
+        "drawP95Ms": 10.184814453125,
+        "intervalP50Ms": 33.335205078125,
+        "intervalP95Ms": 39.75,
+        "wanted": 170,
+        "offered": 170
+      }
+    }
+  }
+}

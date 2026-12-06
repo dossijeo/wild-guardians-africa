@@ -1,0 +1,178 @@
+{
+  "revision": "6f4fd76cf8ca2455daf5e88dd64328af385a2982",
+  "fixture": "tests/fixtures/sabana714-d2-before-hyena-paid-crop-raid.json.gz",
+  "fixtureSha256": "66f0c73497b280293a1e71a7fbe85a7190f1c350952b75366ab17674adcc8577",
+  "scope": "Game, WASM, Worker Rapier on CPU, deterministic remote Draw. Source is the exact native pose just before casting. The comparison boots that pose on the legacy path.",
+  "native": {
+    "rawSha256": "509df488daae163701d3e5784494b770bad836bb417b6c8b6fa0fc9e859085fd",
+    "precast": {
+      "target": "plant-14",
+      "x": 74.61236718747719,
+      "z": 33,
+      "status": "entering",
+      "balance": {
+        "n": "290",
+        "d": "1"
+      }
+    },
+    "afterCast": {
+      "target": null,
+      "status": "entering",
+      "balance": {
+        "n": "290",
+        "d": "1"
+      },
+      "pose": [
+        74.61236718747719,
+        33
+      ]
+    },
+    "cast": 954.0999999996598,
+    "scheduledImpact": 954.3399999996598,
+    "health": 28,
+    "events": [
+      [
+        "GuardianMagicHit",
+        "animal-21",
+        954.0999999996598
+      ],
+      [
+        "SpellActivated",
+        "animal-21",
+        954.0999999996598
+      ]
+    ],
+    "oldFrame": {
+      "sequence": 1,
+      "rejection": "stale-binding"
+    },
+    "physical": null,
+    "phases": [],
+    "firstPath": null,
+    "elapsed": 954.0999999996598,
+    "error": "Error: Native task game cohort contains an unsupported mover"
+  },
+  "legacy": {
+    "rawSha256": "8f4ed099cc1e573396c3910099f72680a0e3a84ae1bf87476e8c88353bb3014c",
+    "precast": {
+      "target": "plant-14",
+      "x": 74.61236718747719,
+      "z": 33,
+      "status": "entering",
+      "balance": {
+        "n": "290",
+        "d": "1"
+      }
+    },
+    "afterCast": {
+      "target": null,
+      "status": "entering",
+      "balance": {
+        "n": "290",
+        "d": "1"
+      },
+      "pose": [
+        74.61236718747719,
+        33
+      ]
+    },
+    "cast": 954.0999999996598,
+    "scheduledImpact": 954.3399999996598,
+    "health": 28,
+    "events": [
+      [
+        "GuardianMagicHit",
+        "animal-21",
+        954.0999999996598
+      ],
+      [
+        "SpellActivated",
+        "animal-21",
+        954.0999999996598
+      ]
+    ],
+    "oldFrame": null,
+    "physical": {
+      "at": 954.3499999996595,
+      "actor": "animal-21"
+    },
+    "phases": [
+      {
+        "at": 954.1499999996597,
+        "phase": [
+          "entering",
+          false,
+          false,
+          false,
+          null
+        ],
+        "x": 74.61236718747719,
+        "z": 33
+      },
+      {
+        "at": 954.3499999996595,
+        "phase": [
+          "entering",
+          true,
+          false,
+          true,
+          null
+        ],
+        "x": 74.612364204874,
+        "z": 32.99999899321583
+      },
+      {
+        "at": 963.0499999996516,
+        "phase": [
+          "entering",
+          false,
+          false,
+          true,
+          "plant-14"
+        ],
+        "x": 75.85973124158068,
+        "z": 31.73727163644609
+      },
+      {
+        "at": 963.3499999996513,
+        "phase": [
+          "entering",
+          false,
+          false,
+          false,
+          "plant-14"
+        ],
+        "x": 75.15782800003394,
+        "z": 32
+      },
+      {
+        "at": 966.6999999996483,
+        "phase": [
+          "walking",
+          false,
+          false,
+          false,
+          "plant-14"
+        ],
+        "x": 72,
+        "z": 22.439328000034095
+      }
+    ],
+    "firstPath": {
+      "at": 963.0499999996516,
+      "target": "plant-14",
+      "path": [
+        {
+          "x": 76,
+          "z": 32
+        },
+        {
+          "x": 75,
+          "z": 32
+        }
+      ]
+    },
+    "elapsed": 974.0999999996416,
+    "error": null
+  }
+}

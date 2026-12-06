@@ -1,4 +1,6 @@
-// Optional visual laboratory recipe; existing textures and meshes only.
+// Layered rock uses the same authored tile dimensions in both renderers.
+export const volcanicRockTile=Object.freeze({scale:.06,relief:.44});
+
 export function volcanicRockEnabled(search=globalThis.location?.search??''){
  const q=new URLSearchParams(search);return q.get('visualLab')==='global-lighting'&&q.get('volcanicRock')==='layered';
 }

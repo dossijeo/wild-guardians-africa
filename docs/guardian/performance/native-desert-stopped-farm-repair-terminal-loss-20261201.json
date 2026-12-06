@@ -1,0 +1,204 @@
+{
+  "baseline": "b4393d57b282650459cfb982dcec89f7cc2a1617",
+  "scope": "One repairer and one affected civil Farm arrival in Desert. The public save predates Repair and Stop24. After acquired Stop24, QA retains the original solid wall addition before READY and explicitly destroys Draw. No raid or gate exercises in this run.",
+  "deterministic": {
+    "bothRetirementOrders": true,
+    "bothWorkersRequired": true,
+    "unsubmittedReplacementRejected": true,
+    "alteredPoseRejected": true,
+    "baselineFailure": "Native resource preparer closed",
+    "baselineTapSha256": "1de944306a53d14f50216b33ba1b6b2ef3d391593af167bc8e2dee3ee51da8f1",
+    "withoutRetryOrderingStopCount": 2,
+    "orderingTapSha256": "4db89c13a22a3fce9c93439ead85929a80b18c04d3f92749dca0db387d190dc2"
+  },
+  "nvidia": {
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing"
+    },
+    "wall": "structure-749",
+    "abandoned": {
+      "ticket": 15,
+      "at": 11.349999999999971,
+      "minPublication": 73
+    },
+    "retiredFloor": 84,
+    "heldAt": 11.349999999999971,
+    "firstReplacementFrame": 1,
+    "action": {
+      "ticket": 10,
+      "bodyId": 1,
+      "actor": "worker-900011",
+      "age": 0,
+      "sampledFrame": 1
+    },
+    "stoppedFarm": {
+      "ticket": 13,
+      "bodyId": 2,
+      "actor": "worker-900012",
+      "projection": {
+        "age": 1.3499999046325684,
+        "x": -14,
+        "z": 10.342000007629395,
+        "yaw": 3.1415927410125732,
+        "phase": 1.350000023841858,
+        "runPhase": 23.25,
+        "walkPhase": 9.149999618530273,
+        "carryPhase": 9.5,
+        "arrived": 0
+      },
+      "retiredHandle": {
+        "authorityEpoch": "30f1943d-aa7d-4a25-9e22-987a72a13c2a/1",
+        "session": 1,
+        "slot": 0,
+        "generation": 2
+      },
+      "resumeGeneration": 3,
+      "stopCount": 1
+    },
+    "addition": {
+      "ticket": 19,
+      "at": 11.349999999999971,
+      "firstFrame": 9,
+      "obstaclesBefore": 114,
+      "obstaclesAfter": 115
+    },
+    "continuation": {
+      "ticket": 21,
+      "at": 11.499999999999968,
+      "bodyId": 2,
+      "sourceHeld": {
+        "kind": "native-farm-arrival-held-source",
+        "version": 1,
+        "sourceSequence": 6,
+        "resumeHandle": {
+          "authorityEpoch": "30f1943d-aa7d-4a25-9e22-987a72a13c2a/1",
+          "session": 1,
+          "slot": 0,
+          "generation": 3
+        },
+        "suspendedAt": 11.349999999999971,
+        "pose": {
+          "x": -14,
+          "z": 10.34200000000003,
+          "yaw": 3.141592653589793,
+          "radius": 0.28,
+          "runPhase": 23.25,
+          "walkPhase": 9.149999999999958,
+          "carryPhase": 9.5,
+          "runRemaining": 40
+        }
+      }
+    },
+    "repair": {
+      "id": "event-29211",
+      "type": "RepairApplied",
+      "workerId": "worker-900011",
+      "targetId": "structure-749",
+      "repair": {
+        "taskId": "task-1000000",
+        "paymentId": "repair:task-1000000",
+        "paidCoins": 10,
+        "previousHp": 0,
+        "previousStatus": "ruined",
+        "restoredHp": 100,
+        "maxHp": 100
+      },
+      "presentation": {
+        "elapsed": 11.349999999999971,
+        "x": -12.553333282470703,
+        "z": 8.199999809265137,
+        "yaw": -1.5707965799827845,
+        "structure": {
+          "x": -14,
+          "z": 8.2
+        }
+      },
+      "simulationTime": 11.349999999999971
+    },
+    "wallHp": 100,
+    "balance": {
+      "n": "99990",
+      "d": "1"
+    },
+    "idleTicket": 23,
+    "drainCount": 2,
+    "pageErrors": [],
+    "httpErrors": [],
+    "consoleDiagnostics": [
+      {
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:5298/favicon.ico"
+      },
+      {
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:5298/favicon.ico"
+      },
+      {
+        "text": "THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: Device was destroyed.\nReason: destroyed",
+        "url": "http://127.0.0.1:5298/.cache/flee-mixed/vite-menu-phase-cuts/deps/chunk-4LGQLZ6N.js?v=108c2005"
+      }
+    ]
+  },
+  "nextCut": {
+    "elapsed": 11.039999999999978,
+    "workers": [
+      [
+        "worker-900011",
+        "native-action",
+        -12.553333282470703,
+        8.199999809265137
+      ],
+      [
+        "worker-900012",
+        "native-farm-arrival-held",
+        -14,
+        10.806400000000021
+      ]
+    ],
+    "wall": {
+      "id": "structure-749",
+      "hp": 100
+    },
+    "balance": {
+      "n": "99990",
+      "d": "1"
+    },
+    "world": {
+      "version": 1,
+      "authorityEpoch": "1fcc1c1c-33dc-4310-a321-58791e54eb54/1",
+      "nativeSession": 1,
+      "ticket": 15,
+      "effectiveTime": 10.999999999999979
+    },
+    "ticket": 16,
+    "failure": "Native resource preparer closed",
+    "sha256": "3f98febec0964f5d29ac63538c0d564ad18e3af7a0f4d6ff5513909c3a35ab2a"
+  },
+  "regression": {
+    "passed": 364,
+    "failed": 2,
+    "skipped": 0,
+    "sha256": "0343aa7b505d556c9603d6b242d861db45d4c903952ed43f6fb4ed07429a61c9",
+    "preexistingFailures": {
+      "file": "tests/native-terminal-farm-stop-task.test.js",
+      "message": "Native terrain addition requires the world resource owner",
+      "baselineSha256": "e321b8cf2a2612b8d78a9fb9b28599dafcf788cff0df1124ae0995e3da5673b5"
+    }
+  },
+  "productionBuild": {
+    "modules": 760,
+    "seconds": 64,
+    "sha256": "ffc842d0242b21d5afac34b019649e9d14745048237de39534255c213c057b00"
+  },
+  "evidence": {
+    "raw": "native-desert-stopped-farm-repair-terminal-loss-20261201-r2-extended.json",
+    "rawSha256": "d9a43fcfacde1c9a5214e2e5e26ab1f1bf4d2247f64412c37192d9b52e432ae8",
+    "harnessSha256": "0ff7e381d807ada6c0b9c4b65b16d5b4f270b5e687fe1eb0b5f6c10b930576f7",
+    "archiveSha256": "45a2c560db92a111ac4b0133041f40457c07b4caa70f6aca6f473a853cb8cfa8",
+    "initialAttempt": {
+      "result": "Grouped stopped Farm rejected at the authority client before Surface",
+      "sha256": "b54031abb5de0d747737561afe25d107e9f257279eac38f76668a4a5f7f210dc"
+    }
+  }
+}

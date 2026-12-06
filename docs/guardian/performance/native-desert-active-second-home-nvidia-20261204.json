@@ -1,0 +1,253 @@
+{
+  "version": 1,
+  "sourceCommit": "47d54bdda09925ad2a7231e89261c1f7428758b3",
+  "scope": "Desierto 983, un facóquero y un trabajador. Zarzas asentado, fuera del corredor del segundo Home. Hosted y WebGPU con pasos virtuales de 0,02 s y pérdida de dispositivo de QA.",
+  "worktreeSources": [
+    "src/rendering/character-preload.js",
+    "src/rendering/mangrove-mud-edge-data.js",
+    "src/rendering/scene.js",
+    "src/rendering/webgpu-mangrove-cache.js",
+    "src/rendering/webgpu-mangrove-ground.js",
+    "src/rendering/webgpu-mangrove-substrate.js",
+    "src/rendering/webgpu-mud-preparer.js",
+    "src/rendering/webgpu-terrain-residency.js",
+    "src/rendering/webgpu-world-surface.js"
+  ],
+  "wasmSha256": {
+    "src/world/wild-engine/spatial-savanna.wasm": "99daaf948783ead1e8aa330934e9dfd151625f2401fed7d824aace5580a7033d",
+    "public/wild-engine/spatial-threaded.wasm": "646969a17307070dea53617ea3178ce07a983bb538c4754de3fc628a3e6e543f"
+  },
+  "rawSha256": {
+    "active-home-replay-nvidia.json": "1275a82720b5fd4ad0375d19d47f4b09ef1b40560e742df11375dc8ba8401ac7",
+    "active-home-installed-nvidia.json": "6389712efc7832ca96572c5ceb1d5d265f5e798f6fe2f2baa3d4003091769b99",
+    "active-home-snapshot-nvidia.json": "79cdf8d9119d02c8016e5442d60eb5b1f39bee9232736520e480a1168cc23da0",
+    "active-home-installed-cpu.json": "cabc4519ee2504b15594d2eccf34064d3bc40b308431a03f37e1dbdc798317da"
+  },
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing",
+    "device": "",
+    "description": "",
+    "imageCopyPreparation": {
+      "version": 1,
+      "formats": [
+        "rgba8unorm",
+        "rgba8unorm-srgb"
+      ],
+      "completed": true,
+      "milliseconds": 98.59999999403954
+    }
+  },
+  "observationControls": {
+    "stoppedWithoutPublication": {
+      "elapsed": 37.80000000000044,
+      "sequence": 1399,
+      "error": "Error: Error: Native publication boundary did not arrive"
+    },
+    "publishedWithoutAdvancing": {
+      "elapsed": 37.80000000000044,
+      "sequence": 1400,
+      "draw": 547,
+      "preparedTicket": 10,
+      "acquiredTicket": 11,
+      "relativeTime": 0
+    }
+  },
+  "loss": {
+    "elapsed": 37.90000000000045,
+    "sequence": 1405,
+    "lastDraw": {
+      "sequence": 427,
+      "elapsed": 37.90000000000045,
+      "ticket": 11,
+      "bindings": [
+        {
+          "kind": 21,
+          "gateId": 1000000,
+          "ticket": 6
+        },
+        {
+          "kind": 26,
+          "actorId": 1000001,
+          "bodyId": 2,
+          "ticket": 8,
+          "relativeTime": 12.819999694824219,
+          "executionEpoch": 25.07999999999968
+        },
+        {
+          "kind": 18,
+          "actorId": 900011,
+          "bodyId": 1,
+          "ticket": 10,
+          "relativeTime": 0.09999999403953552,
+          "executionEpoch": 37.80000000000044
+        }
+      ]
+    },
+    "firstHomeDraw": {
+      "sequence": 425,
+      "elapsed": 37.80000000000044,
+      "ticket": 11,
+      "bindings": [
+        {
+          "kind": 21,
+          "gateId": 1000000,
+          "ticket": 6
+        },
+        {
+          "kind": 26,
+          "actorId": 1000001,
+          "bodyId": 2,
+          "ticket": 8,
+          "relativeTime": 12.719999313354492,
+          "executionEpoch": 25.07999999999968
+        },
+        {
+          "kind": 18,
+          "actorId": 900011,
+          "bodyId": 1,
+          "ticket": 10,
+          "relativeTime": 0,
+          "executionEpoch": 37.80000000000044
+        }
+      ]
+    },
+    "home": {
+      "actorId": 900011,
+      "bodyId": 1,
+      "assignmentSequence": 11,
+      "slot": 0,
+      "generation": 6,
+      "preparedTicket": 10,
+      "acquiredTicket": 11,
+      "activatedAt": 37.80000000000044,
+      "endsAt": 39.90630374849739
+    },
+    "approach": {
+      "actorId": 1000001,
+      "bodyId": 2,
+      "assignmentSequence": 8,
+      "slot": 1,
+      "generation": 3,
+      "preparedTicket": 8,
+      "acquiredTicket": 9,
+      "activatedAt": 25.07999999999968,
+      "endsAt": 41.106473790088735
+    },
+    "exitRemaining": 0.13999999999998436,
+    "pendingSteps": 0,
+    "expectedDeviceLossDiagnostics": [
+      "THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: Device was destroyed.\nReason: destroyed",
+      "Error: WebGPU device lost: destroyed: Device was destroyed.\n    at port.onmessage (http://127.0.0.1:5289/src/rendering/remote-webgpu-client.js:492:20)"
+    ]
+  },
+  "replacement": {
+    "base": 1366,
+    "publication": 1405,
+    "frame": {
+      "sequence": 1,
+      "elapsed": 37.90000000000045,
+      "ticket": 11,
+      "bindings": [
+        {
+          "kind": 18,
+          "actorId": 900011,
+          "bodyId": 1,
+          "ticket": 11,
+          "relativeTime": 0.09999999403953552,
+          "executionEpoch": 37.80000000000044
+        },
+        {
+          "kind": 26,
+          "actorId": 1000001,
+          "bodyId": 2,
+          "ticket": 9,
+          "relativeTime": 12.819999694824219,
+          "executionEpoch": 25.07999999999968
+        }
+      ]
+    },
+    "workerPose": {
+      "x": -20.932046126868585,
+      "z": -2.5323880548011464,
+      "yaw": -2.0169893215491803,
+      "recoveryExitRemaining": 0.13999999999998436
+    },
+    "animalPose": {
+      "x": -19,
+      "z": 1.694335925890261,
+      "phase": 12.820000000000775
+    },
+    "resumed": {
+      "at": 37.92000000000046,
+      "exitRemaining": 0.11999999999998123
+    }
+  },
+  "arrival": {
+    "sourceAssignment": 11,
+    "sourceBody": 1,
+    "retiredSequence": 12,
+    "frame": {
+      "sequence": 31,
+      "elapsed": 40.1000000000008,
+      "ticket": 13,
+      "bindings": [
+        {
+          "kind": 26,
+          "actorId": 1000001,
+          "bodyId": 2,
+          "ticket": 9,
+          "relativeTime": 15.019999504089355,
+          "executionEpoch": 25.07999999999968
+        }
+      ]
+    },
+    "elapsed": 40.1000000000008,
+    "drained": true
+  },
+  "events": [
+    {
+      "id": "event-29208",
+      "type": "RaidSpawned",
+      "simulationTime": 23.9999999999997
+    },
+    {
+      "id": "event-29209",
+      "type": "WorkerHit",
+      "simulationTime": 31.05999999999955,
+      "targetId": "worker-900011",
+      "animalId": "animal-1000001"
+    }
+  ],
+  "cpu": {
+    "checkpoint": {
+      "elapsed": 37.872000000000355,
+      "saveAvailable": false,
+      "saved": false,
+      "nativeAuthorityCheckpoint": false,
+      "exitRemaining": 0.13999999999998436,
+      "ordinarySnapshotAcceptsPose": true
+    },
+    "elapsed": 37.872000000000355,
+    "advance": 37.89200000000036,
+    "frame": 1,
+    "members": [
+      {
+        "kind": 18,
+        "assignmentSequence": 11,
+        "bodyId": 1,
+        "relativeTime": 0.09999999403953552
+      },
+      {
+        "kind": 26,
+        "assignmentSequence": 8,
+        "bodyId": 2,
+        "relativeTime": 13.071999549865723
+      }
+    ],
+    "controls": [
+      "Reject an incorrect GetUp exit phase",
+      "Reject the replacement before submit"
+    ]
+  }
+}

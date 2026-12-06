@@ -1,0 +1,104 @@
+{
+  "revision": "71fa3c7fc198a6532e163c91a34ebe0f7681c629",
+  "case": "Desert 983 public Harvest15 reload, with the original gated delivery path",
+  "browser": "Microsoft Edge, WebGPU Worker and remote Draw",
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "fixtureSha256": "f8c9b05cb6f5dc7d55e70ee580dbce0cf0459a205dedef89261e8a0ece963ece",
+  "fault": "An exception in the nested authority Worker; the real Worker error channel notified the surviving scheduler.",
+  "setup": "The probe opened the normal Continue flow, advanced the active harvest, paused the game, parked real clock capture and stopped tutorial scheduling for the old owner at the checkpoint. It requested the same native snapshot used by saves, without writing the slot. The failure and recovery used the application path. The probe did not command a restart.",
+  "exact": {
+    "sha256": "ba4eefc288f175633bd814b18fe72866be56569e718273f7cca438692a284f11",
+    "storedElapsedAtFault": 22.89999999999997,
+    "checkpoint": {
+      "sequence": 186,
+      "elapsed": 23.249999999999975
+    },
+    "worker": "worker-900011",
+    "task": "task-1000004",
+    "pose": {
+      "x": -14,
+      "z": 11.800000190734863,
+      "heading": -0.025448932697636185,
+      "walkPhase": 19.070768976570378,
+      "runPhase": 23.25,
+      "carryPhase": 9.5,
+      "actionRemaining": 1.9499999999999935
+    },
+    "originalDraw": {
+      "sequence": 18,
+      "elapsed": 22.89999999999997,
+      "epoch": "7d70eb0a-2e0d-4d9b-9b77-ab94dc8943e9/1",
+      "ticket": 2,
+      "bodyId": 1,
+      "age": 0
+    },
+    "replacementDraw": {
+      "sequence": 16,
+      "elapsed": 23.249999999999975,
+      "epoch": "c736b07c-da54-4083-9841-b077564ff9bb/1",
+      "ticket": 2,
+      "bodyId": 1,
+      "age": 0
+    },
+    "restoredMenuPause": true,
+    "timeFromFailureToReplacementDrawMs": 15462.66015625,
+    "oldDrawDrainedBeforeReplacement": true,
+    "replacementDrained": true,
+    "settlement": {
+      "picks": [
+        {
+          "id": "event-29211",
+          "simulationTime": 28.350000000000048
+        }
+      ],
+      "deliveries": [
+        {
+          "id": "event-29213",
+          "simulationTime": 39.50000000000074,
+          "targetId": "crate-1000005"
+        }
+      ],
+      "credit": {
+        "n": "14",
+        "d": "1"
+      },
+      "balance": {
+        "n": "177",
+        "d": "1"
+      }
+    },
+    "pageErrors": [],
+    "httpErrors": []
+  },
+  "stale": {
+    "sha256": "c46f174f012b4065ade66c708ec83d49ae4538668440a4622631022d7704897a",
+    "capturedSequence": 191,
+    "laterPublication": {
+      "sequence": 192,
+      "elapsed": 23.249999999999975
+    },
+    "authorityCut": {
+      "sequence": 192,
+      "elapsed": 23.249999999999975
+    },
+    "showedSavedGameFallback": true,
+    "durableSaveUnchanged": true,
+    "pageErrors": [],
+    "httpErrors": []
+  },
+  "checks": {
+    "passed": 177,
+    "failed": 1,
+    "skipped": 0,
+    "checkpointSpecificPassed": 8,
+    "checkpointSpecificLogSha256": "724fdf2164ace322c91267b6cdfff7d0a3616ce1f8ddd73fe6340859d4eff128",
+    "testLogSha256": "35b2bc09e8a08dc475957eb4d42dbda52f23159f9cb38b0feb37a9b5af2a03b9",
+    "productionBuild": true,
+    "buildLogSha256": "8f455c0db8f19c315372a41f01208ea1da0e272547d871f7d0959e55a68c044e",
+    "knownBaselineFailure": "The preimage of hidden-world-resume.test.js also rejects the fixture \"an active saved incursion and shield\" with Plan de incursión incoherente. The broad regression result includes that existing failure. The checkpoint-specific selection excludes it."
+  },
+  "scope": "Recovery requires a surviving Hosted scheduler, a restorable native checkpoint, the exact latest publication and drained command queues. There is no replay of unconfirmed commands. The proof does not cover replacement from an older checkpoint, failure during active commands, Hosted loss, or a full campaign."
+}

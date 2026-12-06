@@ -1,0 +1,166 @@
+{
+  "biome": "gran-canon",
+  "webGpuHead": "c368b7244",
+  "solarSampler": "2fc29f1d7",
+  "method": "Whole unmasked canvas at fixed hour in medium quality. Both renderers must share the source save, simulation age, camera and actual near extent. Capture after stable submitted terrain and far trees. Errors in RGB8; linear luminance uses IEC sRGB and Rec.709 weights. Thumbnails at 50%; differences calculated on the full-resolution images.",
+  "reference": "WebGL approved profile pinned to 80330ab6f and the 3 previously recorded source pins",
+  "drawAtCapture": "Sequences bracketing the canvas read. Before reading, the capture requires two observations with increasing draw sequences and the same admitted coverage.",
+  "rows": [
+    {
+      "phase": "day",
+      "label": "Día",
+      "biome": "gran-canon",
+      "save": "docs/qa/visual-parity-20261203/saves/gran-canon.json.gz",
+      "sourceSaveSHA256": "21e1413aab9087fee26d36ab9d2df74c469fbb15d586f5339ddd2cd31723fdf2",
+      "camera": [
+        -27.935836791992188,
+        24.359999895095825,
+        121
+      ],
+      "target": [
+        -43.93583679199219,
+        5.359999895095825,
+        78
+      ],
+      "elapsed": 366.9999999999766,
+      "time": 100,
+      "nearBounds": [
+        -168,
+        24,
+        72,
+        264
+      ],
+      "regions": 25,
+      "farCells": 168,
+      "drawAtCapture": [
+        241,
+        245
+      ],
+      "quality": "media",
+      "rgbMAE": 0.7431828425480769,
+      "linearLuminanceMAE": 0.0021847163226735066,
+      "p95Channel": 2,
+      "pctPixelsWithin2_4_12_32": [
+        94.0326397235577,
+        95.2465350811298,
+        97.53253643329327,
+        99.05184232271634
+      ],
+      "largestTile": {
+        "left": 728,
+        "top": 0,
+        "width": 52,
+        "height": 32,
+        "rgbMAE": 13.689102564102564
+      },
+      "pngSHA256": [
+        "386d0fb291c56fba6cb02abe6da3731a7c30cdc89a4a1bed4229e85931b39b67",
+        "cb0125390a9255ff71b9d48f61762ce547545d3bb0b210a83221f9499872e341"
+      ]
+    },
+    {
+      "phase": "twilight",
+      "label": "Atardecer",
+      "biome": "gran-canon",
+      "save": "docs/qa/visual-parity-20261203/saves/gran-canon.json.gz",
+      "sourceSaveSHA256": "21e1413aab9087fee26d36ab9d2df74c469fbb15d586f5339ddd2cd31723fdf2",
+      "camera": [
+        -27.935836791992188,
+        24.359999895095825,
+        121
+      ],
+      "target": [
+        -43.93583679199219,
+        5.359999895095825,
+        78
+      ],
+      "elapsed": 366.9999999999766,
+      "time": 300.3,
+      "nearBounds": [
+        -168,
+        24,
+        72,
+        264
+      ],
+      "regions": 25,
+      "farCells": 168,
+      "drawAtCapture": [
+        236,
+        240
+      ],
+      "quality": "media",
+      "rgbMAE": 0.7163946689703525,
+      "linearLuminanceMAE": 0.0018957877986125833,
+      "p95Channel": 2,
+      "pctPixelsWithin2_4_12_32": [
+        94.86083984375,
+        96.173095703125,
+        98.00790640024039,
+        98.9593505859375
+      ],
+      "largestTile": {
+        "left": 728,
+        "top": 0,
+        "width": 52,
+        "height": 32,
+        "rgbMAE": 30.494991987179485
+      },
+      "pngSHA256": [
+        "5ed8f94db691eb653492087d4d3fbff3abb972f7e8df829e1fe5369f3a11eb42",
+        "307c0135422c9c48ce0d4f05ca711116e9d35979772d7648fc6482e87ae7e86d"
+      ]
+    },
+    {
+      "phase": "night",
+      "label": "Noche",
+      "biome": "gran-canon",
+      "save": "docs/qa/visual-parity-20261203/saves/gran-canon.json.gz",
+      "sourceSaveSHA256": "21e1413aab9087fee26d36ab9d2df74c469fbb15d586f5339ddd2cd31723fdf2",
+      "camera": [
+        -27.935836791992188,
+        24.359999895095825,
+        121
+      ],
+      "target": [
+        -43.93583679199219,
+        5.359999895095825,
+        78
+      ],
+      "elapsed": 366.9999999999766,
+      "time": 400,
+      "nearBounds": [
+        -168,
+        24,
+        72,
+        264
+      ],
+      "regions": 25,
+      "farCells": 168,
+      "drawAtCapture": [
+        234,
+        238
+      ],
+      "quality": "media",
+      "rgbMAE": 0.578208727714343,
+      "linearLuminanceMAE": 0.0007561551503658206,
+      "p95Channel": 1,
+      "pctPixelsWithin2_4_12_32": [
+        96.00853553185097,
+        97.10975060096153,
+        98.4710693359375,
+        99.12273700420673
+      ],
+      "largestTile": {
+        "left": 728,
+        "top": 0,
+        "width": 52,
+        "height": 32,
+        "rgbMAE": 35.90865384615385
+      },
+      "pngSHA256": [
+        "b36e97bd190c907ac8ba2d510aea67722c12909652aee52b4c5238560919e5b9",
+        "49e7f1ec3a483351478bb95e21c02501b6e3bb623fbb38453e858aafa549552b"
+      ]
+    }
+  ]
+}

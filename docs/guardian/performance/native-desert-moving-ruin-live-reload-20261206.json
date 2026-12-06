@@ -1,0 +1,398 @@
+{
+  "revision": "8ea24413bbbb3d9e25c436e61647c211b7ac8358",
+  "adapter": "NVIDIA Turing",
+  "fixture": "tests/fixtures/desierto259-moving-peer-before-ruin.json.gz",
+  "harnessSha256": "1347dff921b5a0db9118ae9d137c5459bf107cb0c1dabbc17718197d130eee5b",
+  "controls": "Ordinary Continue uses actual Hosted and Draw. The harness keeps the initial menu pause at t929.40 in both cases and confirms a 650 ms frozen interval. Continuous resumes the current authority. Reloaded uses the ordinary save on return to menu, waits for Draw drains, and selects the same slot again. The clock after resume uses the standard scheduler. The browser contexts are independent. There is one matched pair.",
+  "continuous": {
+    "rawSha256": "37f5b0756777d39c0862f4cf28d49b5bc622f8a1b548ee880db13f92577eda2e",
+    "fixtureSha256": "72778d6da7e581ab35d43515f175f5ddcc7c221721bc626f2ef7bd8a660cce0c",
+    "openedAt": 929.3999999996147,
+    "firstFrame": 92,
+    "first": {
+      "worker": {
+        "actor": 13,
+        "body": 1,
+        "age": 0,
+        "end": 931.4967271807548,
+        "pose": {
+          "x": 60.47820170220866,
+          "z": 4.464067508130119,
+          "yaw": -2.991592240195401,
+          "radius": 0.28,
+          "runPhase": 2.7157991335656604,
+          "walkPhase": 86.65720479932821,
+          "carryPhase": 0,
+          "runRemaining": 105.80409353316266
+        }
+      },
+      "animal": {
+        "actor": 15,
+        "body": 2,
+        "age": 0,
+        "end": 951.0122749225582,
+        "pose": [
+          61.21178357555084,
+          14,
+          1.5707963267948966,
+          1.4454682155941239
+        ]
+      },
+      "gates": [
+        6
+      ]
+    },
+    "firstGateOpening": 0.6403347773859499,
+    "ruin": {
+      "frame": 115,
+      "at": 929.4499999996146,
+      "ticket": 5,
+      "gates": [
+        6
+      ]
+    },
+    "programs": [
+      {
+        "kind": 26,
+        "purpose": "center",
+        "request": 4,
+        "preparedAt": 929.3999999996147,
+        "executedAt": 929.3999999996147,
+        "firstDraw": {
+          "frame": 92,
+          "clock": 929.3999999996147,
+          "age": 0
+        },
+        "body": 2
+      },
+      {
+        "kind": 27,
+        "purpose": "center",
+        "request": 4,
+        "preparedAt": 951.099999999595,
+        "executedAt": 953.8999999995924,
+        "firstDraw": {
+          "frame": 268,
+          "clock": 953.8999999995924,
+          "age": 0
+        },
+        "body": 2
+      },
+      {
+        "kind": 26,
+        "purpose": "center",
+        "request": 10,
+        "preparedAt": 957.1999999995894,
+        "executedAt": 958.799999999588,
+        "firstDraw": {
+          "frame": 294,
+          "clock": 958.799999999588,
+          "age": 0
+        },
+        "body": 2
+      },
+      {
+        "kind": 27,
+        "purpose": "center",
+        "request": 10,
+        "preparedAt": 958.8499999995879,
+        "executedAt": 960.1999999995867,
+        "firstDraw": {
+          "frame": 296,
+          "clock": 960.1999999995867,
+          "age": 0
+        },
+        "body": 2
+      },
+      {
+        "kind": 26,
+        "purpose": "retreat",
+        "request": 14,
+        "preparedAt": 961.7999999995852,
+        "executedAt": 962.9499999995842,
+        "firstDraw": {
+          "frame": 310,
+          "clock": 962.9499999995842,
+          "age": 0
+        },
+        "body": 2
+      }
+    ],
+    "facts": [
+      {
+        "id": "event-35",
+        "type": "StructureRuined",
+        "targetId": "structure-5",
+        "simulationTime": 929.4499999996146
+      },
+      {
+        "id": "event-39",
+        "type": "StructureHit",
+        "targetId": "structure-2",
+        "simulationTime": 957.1199999995895,
+        "hp": 575
+      },
+      {
+        "id": "event-40",
+        "type": "AnimalLogicalHit",
+        "targetId": "structure-2",
+        "simulationTime": 957.1199999995895,
+        "attackId": "attack-38"
+      },
+      {
+        "id": "event-42",
+        "type": "StructureHit",
+        "targetId": "structure-2",
+        "simulationTime": 961.7499999995853,
+        "hp": 550
+      },
+      {
+        "id": "event-43",
+        "type": "AnimalLogicalHit",
+        "targetId": "structure-2",
+        "simulationTime": 961.7499999995853,
+        "attackId": "attack-41"
+      },
+      {
+        "id": "event-45",
+        "type": "RaidEnded",
+        "simulationTime": 968.8399999995788
+      }
+    ],
+    "outcome": {
+      "structures": [
+        {
+          "id": "structure-2",
+          "hp": 550,
+          "status": "intact"
+        },
+        {
+          "id": "structure-5",
+          "hp": 0,
+          "status": "ruined",
+          "gateOpen": 0
+        },
+        {
+          "id": "structure-6",
+          "hp": 60,
+          "status": "intact",
+          "gateOpen": 0
+        }
+      ],
+      "workers": [
+        {
+          "id": "worker-13",
+          "status": "home"
+        }
+      ]
+    },
+    "firstAbsence": {
+      "frame": 348,
+      "at": 969.1399999995788
+    },
+    "drains": 2,
+    "pageErrors": 0
+  },
+  "reloaded": {
+    "rawSha256": "9153d33038d42dc0ef7ac4a4b95852d05cd971d742a53e4c825b9ccc6b6c14d5",
+    "fixtureSha256": "72778d6da7e581ab35d43515f175f5ddcc7c221721bc626f2ef7bd8a660cce0c",
+    "openedAt": 929.3999999996147,
+    "firstFrame": 70,
+    "first": {
+      "worker": {
+        "actor": 13,
+        "body": 1,
+        "age": 0,
+        "end": 931.4967271807548,
+        "pose": {
+          "x": 60.47820170220866,
+          "z": 4.464067508130119,
+          "yaw": -2.991592240195401,
+          "radius": 0.28,
+          "runPhase": 2.7157991335656604,
+          "walkPhase": 86.65720479932821,
+          "carryPhase": 0,
+          "runRemaining": 105.80409353316266
+        }
+      },
+      "animal": {
+        "actor": 15,
+        "body": 2,
+        "age": 0,
+        "end": 951.0122749225582,
+        "pose": [
+          61.21178357555084,
+          14,
+          1.5707963267948966,
+          1.4454682155941239
+        ]
+      },
+      "gates": [
+        6
+      ]
+    },
+    "firstGateOpening": 0.6403347773859499,
+    "additionalMenuCheckpointAt": 929.3999999996147,
+    "ruin": {
+      "frame": 99,
+      "at": 929.4499999996146,
+      "ticket": 5,
+      "gates": [
+        6
+      ]
+    },
+    "programs": [
+      {
+        "kind": 26,
+        "purpose": "center",
+        "request": 4,
+        "preparedAt": 929.3999999996147,
+        "executedAt": 929.3999999996147,
+        "firstDraw": {
+          "frame": 70,
+          "clock": 929.3999999996147,
+          "age": 0
+        },
+        "body": 2
+      },
+      {
+        "kind": 27,
+        "purpose": "center",
+        "request": 4,
+        "preparedAt": 951.099999999595,
+        "executedAt": 952.9499999995933,
+        "firstDraw": {
+          "frame": 274,
+          "clock": 952.9499999995933,
+          "age": 0
+        },
+        "body": 2
+      },
+      {
+        "kind": 26,
+        "purpose": "center",
+        "request": 10,
+        "preparedAt": 956.1999999995903,
+        "executedAt": 957.3999999995892,
+        "firstDraw": {
+          "frame": 298,
+          "clock": 957.4000019069379,
+          "age": 0
+        },
+        "body": 2
+      },
+      {
+        "kind": 27,
+        "purpose": "center",
+        "request": 10,
+        "preparedAt": 957.4999999995891,
+        "executedAt": 958.4999999995882,
+        "firstDraw": {
+          "frame": 300,
+          "clock": 958.4999999995882,
+          "age": 0
+        },
+        "body": 2
+      },
+      {
+        "kind": 26,
+        "purpose": "retreat",
+        "request": 14,
+        "preparedAt": 960.0999999995868,
+        "executedAt": 961.3499999995856,
+        "firstDraw": {
+          "frame": 314,
+          "clock": 961.3499999995856,
+          "age": 0
+        },
+        "body": 2
+      }
+    ],
+    "facts": [
+      {
+        "id": "event-35",
+        "type": "StructureRuined",
+        "targetId": "structure-5",
+        "simulationTime": 929.4499999996146
+      },
+      {
+        "id": "event-39",
+        "type": "StructureHit",
+        "targetId": "structure-2",
+        "simulationTime": 956.1699999995903,
+        "hp": 575
+      },
+      {
+        "id": "event-40",
+        "type": "AnimalLogicalHit",
+        "targetId": "structure-2",
+        "simulationTime": 956.1699999995903,
+        "attackId": "attack-38"
+      },
+      {
+        "id": "event-42",
+        "type": "StructureHit",
+        "targetId": "structure-2",
+        "simulationTime": 960.0499999995868,
+        "hp": 550
+      },
+      {
+        "id": "event-43",
+        "type": "AnimalLogicalHit",
+        "targetId": "structure-2",
+        "simulationTime": 960.0499999995868,
+        "attackId": "attack-41"
+      },
+      {
+        "id": "event-45",
+        "type": "RaidEnded",
+        "simulationTime": 967.2399999995803
+      }
+    ],
+    "outcome": {
+      "structures": [
+        {
+          "id": "structure-2",
+          "hp": 550,
+          "status": "intact"
+        },
+        {
+          "id": "structure-5",
+          "hp": 0,
+          "status": "ruined",
+          "gateOpen": 0
+        },
+        {
+          "id": "structure-6",
+          "hp": 60,
+          "status": "intact",
+          "gateOpen": 0
+        }
+      ],
+      "workers": [
+        {
+          "id": "worker-13",
+          "status": "home"
+        }
+      ]
+    },
+    "firstAbsence": {
+      "frame": 356,
+      "at": 967.5399999995802
+    },
+    "drains": 4,
+    "pageErrors": 0
+  },
+  "checks": {
+    "sameInitialPosesAndGates": true,
+    "sameRuinTime": true,
+    "sameFactsAndAttackIdsIgnoringTime": true,
+    "sameTerminalStructuresAndWorker": true,
+    "exactTemporalParity": false,
+    "firstStrikeExecutionDeltaMs": -950,
+    "firstHitDeltaMs": -950,
+    "secondHitDeltaMs": -1700,
+    "raidEndDeltaMs": -1600
+  },
+  "limits": "This localizes the first logical divergence to the window from the browser-independent prepared boundary to Strike27 execution. The receipt does not distinguish Surface preparation, pipeline admission, READY transport or fences within that window. The queue and renderer cache state were not equalized."
+}

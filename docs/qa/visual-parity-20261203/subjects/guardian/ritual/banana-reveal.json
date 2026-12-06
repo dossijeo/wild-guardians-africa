@@ -1,0 +1,202 @@
+{
+  "subject": "Hojas del plátano bendecido al abrir por Continuar a la misma hora que la bendición",
+  "save": "../../../saves/gran-rio.json.gz",
+  "saveSHA256": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+  "target": "plant-3",
+  "height": 1.4070448875427246,
+  "previous": "6edfee7ba",
+  "roi": {
+    "left": 345,
+    "top": 82,
+    "width": 198,
+    "height": 154
+  },
+  "image": "Recortes alineados, ampliación 2× con vecino más próximo.",
+  "mask": "Píxeles RGB 255/255/255 en un dibujo de identificación del mismo lote de cultivo. Se usa el mismo recorte y la misma máscara para todas las comparaciones.",
+  "maskPixels": 9577,
+  "rgbMeanAbsoluteError": {
+    "previous": 23.80655041592705,
+    "corrected": 3.8030002436392745,
+    "repeat": 3.8030002436392745,
+    "flatColor": 55.6921791792837
+  },
+  "afterRepeatMeanAbsoluteDifference": 0,
+  "gate": {
+    "black": 3075,
+    "white": 5546,
+    "intermediate": 956,
+    "blackWithFlatInterpolationOnly": 9577
+  },
+  "clock": 370.4999694824219,
+  "originalPerInstanceReveal": [
+    370.5,
+    0
+  ],
+  "confirmedElapsed": 370.4999999999774,
+  "sourceDraws": {
+    "before": {
+      "name": "near",
+      "eye": [
+        92.9,
+        10.413296508789063,
+        7.8
+      ],
+      "look": [
+        90,
+        7.338423690795898,
+        5
+      ],
+      "frames": [
+        {
+          "layer": "ground",
+          "draw": {
+            "seq": 54,
+            "cam": 47,
+            "clock": 370.4999999999774,
+            "sent": 47
+          }
+        },
+        {
+          "layer": "bare",
+          "draw": {
+            "seq": 60,
+            "cam": 49,
+            "clock": 370.4999999999774,
+            "sent": 49
+          }
+        },
+        {
+          "layer": "ground-repeat",
+          "draw": {
+            "seq": 64,
+            "cam": 51,
+            "clock": 370.4999999999774,
+            "sent": 51
+          }
+        }
+      ]
+    },
+    "after": {
+      "name": "near",
+      "eye": [
+        92.9,
+        10.413296508789063,
+        7.8
+      ],
+      "look": [
+        90,
+        7.338423690795898,
+        5
+      ],
+      "frames": [
+        {
+          "layer": "ground",
+          "draw": {
+            "seq": 57,
+            "cam": 47,
+            "clock": 370.4999999999774,
+            "sent": 47
+          }
+        },
+        {
+          "layer": "bare",
+          "draw": {
+            "seq": 63,
+            "cam": 49,
+            "clock": 370.4999999999774,
+            "sent": 49
+          }
+        },
+        {
+          "layer": "ground-repeat",
+          "draw": {
+            "seq": 68,
+            "cam": 51,
+            "clock": 370.4999999999774,
+            "sent": 51
+          }
+        }
+      ]
+    },
+    "gate": {
+      "name": "near",
+      "eye": [
+        92.9,
+        10.413296508789063,
+        7.8
+      ],
+      "look": [
+        90,
+        7.338423690795898,
+        5
+      ],
+      "frames": [
+        {
+          "layer": "base",
+          "draw": {
+            "seq": 55,
+            "cam": 47,
+            "clock": 370.4999999999774,
+            "sent": 47
+          }
+        },
+        {
+          "layer": "gate",
+          "draw": {
+            "seq": 59,
+            "cam": 49,
+            "clock": 370.4999999999774,
+            "sent": 49
+          }
+        },
+        {
+          "layer": "flatGate",
+          "draw": {
+            "seq": 63,
+            "cam": 51,
+            "clock": 370.4999999999774,
+            "sent": 51
+          }
+        },
+        {
+          "layer": "flatColor",
+          "draw": {
+            "seq": 68,
+            "cam": 53,
+            "clock": 370.4999999999774,
+            "sent": 53
+          }
+        },
+        {
+          "layer": "floorFlatGate",
+          "draw": {
+            "seq": 74,
+            "cam": 55,
+            "clock": 370.4999999999774,
+            "sent": 55
+          }
+        },
+        {
+          "layer": "floorFlatColor",
+          "draw": {
+            "seq": 82,
+            "cam": 57,
+            "clock": 370.4999999999774,
+            "sent": 57
+          }
+        },
+        {
+          "layer": "repeat",
+          "draw": {
+            "seq": 89,
+            "cam": 59,
+            "clock": 370.4999999999774,
+            "sent": 59
+          }
+        }
+      ]
+    }
+  },
+  "errors": [],
+  "notes": "La medición incluye las hojas visibles en el recorte. El control de máscara elimina el fondo. Un cambio diagnóstico del atributo en caliente tampoco consiguió recuperar el color. La toma corregida abre desde cero con los datos del material preparados antes del dibujo."
+}

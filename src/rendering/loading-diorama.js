@@ -22,6 +22,7 @@ import {mountainBackdropProfile} from './mountain-backdrop-profile.js';
 import {withScreenTarget} from './screen-target.js';
 import {AfricanToon} from './african-toon.js';
 import {skyNight} from './sky.js';
+import {loadingMountainLayout} from './loading-mountain-layout.js';
 import {renderScreenPreload,renderScreenPreloadBatched,waitForGpuPreload} from './screen-preload.js';
 
 // Borrows the world renderer, sky and asset collection. Only local geometries,
@@ -74,7 +75,7 @@ export class LoadingDiorama {
     // loading-only Source local, including cleanup of arrivals after abort.
     const atlasPending=this.loadBackdropTexture(atlasUrl);
     const mountainTexture=await phase('diorama-prepare-mountain-atlas',()=>world.loadReady(atlasPending));
-    const diffuse=loadingDiffuseEnabled(),layout=diffuse?mountains.arcLayout.slice(1,2).map(arc=>({...arc,angle:Math.atan2(-4.8,-6.4),height:7,aspect:2.47,uv:[.06,.515625,.35,.984375],baseY:-2.6})):mountains.arcLayout.slice(0,3).map((arc,index)=>({...arc,angle:Math.atan2(-4.8,-6.4)+(index-1)*.45,height:index===1?6.5:4.6,baseY:-1.4}));
+    const diffuse=loadingDiffuseEnabled(),layout=loadingMountainLayout(mountains,{diffuse});
     const backdropOwner={scene:this.scene,camera:this.camera,nav:{config:{biome:'savanna'},field:{surface:()=>0}},toon:this.toon};
     this.backdrop=createBiomeBackdrop(backdropOwner,mountainTexture,{radius:35,arcLayout:layout,stableAltitude:false,parallax:0,fogMix:diffuse?.45:.2,fogBaseMix:diffuse?.85:.8,fogDayColor:'#decba6',fogNightColor:'#26364a'});
     // Feather only this presentation's atlas foot into the analytic haze.
@@ -115,7 +116,7 @@ export class LoadingDiorama {
     const {world}=this;world.resize();this.camera.aspect=world.camera.aspect;if(!world.cinematic){const portrait=this.camera.aspect<.8,distance=portrait?1.65:1,height=portrait?1.45:1,angle=this.orbit.step(dt),sin=Math.sin(angle),cos=Math.cos(angle);this.camera.position.set((4.8*cos+6.4*sin)*distance,3.1*height,(6.4*cos-4.8*sin)*distance);this.camera.lookAt(this.focus);}this.camera.updateProjectionMatrix();this.diffuseBeam?.update();this.plants.update(dt,progress,{ready});this.batch.update(this.plants.plants,this.orbit.reducedMotion?0:this.plants.time,()=>0);
     const night=skyNight(this.state);this.night=night;this.focusLight.update(world.renderer,this.camera,this.focus,night);this.toon.update(night,this.sun,this.state.biome);this.toon.uniforms.uNightLight.value=1.8;this.sun.intensity=3-2.6*night;this.ambient.intensity=2-.9*night;this.scene.fog.color.copy(this.mist.day).lerp(this.mist.night,night);this.backdrop?.update();this.sparkles.update(this.plants.time,night,this.orbit.reducedMotion);
     const shadow=world.renderer.shadowMap.enabled,autoClear=world.renderer.autoClear;
-    try{world.renderer.shadowMap.enabled=Boolean(this.diffuseBeam);world.renderer.autoClear=false;withScreenTarget(world.renderer,()=>{world.renderer.clear();(this.loadingSky??world.sky).render(world.renderer,this.camera,this.state);if(!skyOnly){this.mist.render(world.renderer,this.camera,night);world.renderer.render(this.scene,this.camera);}});}
+    try{world.renderer.shadowMap.enabled=Boolean(this.diffuseBeam);world.renderer.autoClear=false;withScreenTarget(world.renderer,()=>{world.renderer.clear();if(world.onLoadingSpan){loadingSyncWitness(world.onLoadingSpan,'diorama-sky-render',()=>(this.loadingSky??world.sky).render(world.renderer,this.camera,this.state));if(!skyOnly){loadingSyncWitness(world.onLoadingSpan,'diorama-mist-render',()=>this.mist.render(world.renderer,this.camera,night));loadingSyncWitness(world.onLoadingSpan,'diorama-scene-render',()=>world.renderer.render(this.scene,this.camera));}}else{(this.loadingSky??world.sky).render(world.renderer,this.camera,this.state);if(!skyOnly){this.mist.render(world.renderer,this.camera,night);world.renderer.render(this.scene,this.camera);}}});}
     finally{world.renderer.shadowMap.enabled=shadow;world.renderer.autoClear=autoClear;}
   }
   async freezeForCinematic({nextFrame,timeout=30000}={}) {

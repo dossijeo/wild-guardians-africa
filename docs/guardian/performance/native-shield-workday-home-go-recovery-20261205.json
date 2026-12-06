@@ -1,0 +1,98 @@
+{
+  "date": "2026-12-05",
+  "base": "dec9c0b4606f4a7ee7de02166b0acafe4840669a",
+  "scope": "A6. Relevo con READY retenido y después del GO de caducidad del Escudo con un único civil, Home aún pendiente y sin motores activos.",
+  "baseline": {
+    "error": "Native intent production failed: Native resource preparer closed",
+    "receipt": ".cache/a6-pending-wall-ruin/shield-workday-home-go-recovery-baseline.tap",
+    "controlWithOnlyHomeProtected": "La solicitud nativa sigue pendiente y coincide con el ticket 5. Sin el grupo de recuperación no se obtiene una ruta terminal.",
+    "controlReceipt": ".cache/a6-pending-wall-ruin/shield-workday-home-go-protected-home.log"
+  },
+  "deterministic": {
+    "test": "terminal Draw loss after workday Shield GO retains the original pending Home request",
+    "testFile": "tests/native-gate-removal-authority.test.js",
+    "receipt": ".cache/a6-pending-wall-ruin/shield-workday-home-go-recovery-focal.tap",
+    "behavior": "El sustituto necesita someter el cuadro y recibir el fence antes de reanudar. Se vetan otro cuerpo y un ticket de Escudo obsoleto. Home18 se adquiere una vez con la solicitud original."
+  },
+  "hardware": {
+    "entry": "Continuar, Edge, WebGPU Worker y Draw remoto en NVIDIA. Mismo guardado y ajuste de hora que el recibo de caducidad al terminar el turno.",
+    "receipt": ".cache/a6-pending-wall-ruin/shield-workday-home-go-recovery-browser.json",
+    "lost": {"preparedSequence": 41, "acquiredTicket": 5, "oldDrawLastPresentedTicket": 4, "cutPublication": 124, "effectiveTime": 43.075},
+    "firstReplacement": {"draw": 1, "clock": 43.075, "ticket": 5, "typedPendingHome": 6, "homeRequestSequence": 5},
+    "home": {"actorId": 900011, "bodyId": 1, "requestedAt": 43.075, "firstDraw": 2, "ticket": 8},
+    "homeArrival": {"actorId": 900011, "retiredBodyId": 1, "firstDraw": 81, "ticket": 10},
+    "checkpointShieldOwners": 0,
+    "checkpointWallOwners": ["structure-749", "structure-774"],
+    "drainedFrame": 89,
+    "errors": []
+  },
+  "regression": {
+    "passed": 427,
+    "failed": 0,
+    "skipped": 0,
+    "receipt": ".cache/a6-pending-wall-ruin/shield-workday-home-go-recovery-regression.tap",
+    "webgpuWorkerProductBuild": "passed",
+    "buildReceipt": ".cache/a6-pending-wall-ruin/shield-workday-home-go-recovery-product.log"
+  },
+  "preGo": {
+    "regression": {
+      "passed": 136,
+      "failed": 0,
+      "receipt": ".cache/a6-pending-wall-ruin/workday-shield-product-regression.tap",
+      "webgpuWorkerProductBuild": "passed",
+      "buildReceipt": ".cache/a6-pending-wall-ruin/workday-shield-product-vite.log"
+    },
+    "deterministic": {
+      "test": "terminal Draw loss with workday Shield READY retained publishes the uncommitted Idle cut",
+      "receipt": ".cache/a6-pending-wall-ruin/workday-shield-installed-focal.tap",
+      "oldWorldTicket": 4,
+      "cancelledTicket": 5,
+      "retryTicket": 6,
+      "bodyId": 1,
+      "homeRequestSequence": 5
+    },
+    "hardware": {
+      "entry": "Continuar en Desierto 983, Edge, WebGPU Worker con Draw remoto y NVIDIA.",
+      "receipt": ".cache/a6-pending-wall-ruin/shield-workday-home-ready-product-browser.json",
+      "harness": ".cache/a6-pending-wall-ruin/browser-shield-workday-home-ready-product.mjs",
+      "firstReplacement": {"draw": 1, "ticket": 4, "clock": 43.070000000001045, "bodyId": 1},
+      "expiry": {"draw": 3, "ticket": 6, "clock": 43.07500000000087, "cancelledTicket": 5},
+      "home": {"draw": 4, "bodyId": 1, "sourceRequestSequence": 5},
+      "homeArrival": {"draw": 65, "bodyId": 1},
+      "checkpointShieldOwners": 0,
+      "drainedFrame": 75,
+      "errors": []
+    }
+  },
+  "earlierExperiments": {
+    "case": "Pérdida de Draw con READY retenido antes de que exista el ticket adquirido.",
+    "earlyReadyControl": {
+      "preparedAt": 43.07,
+      "workdayCut": 43.075,
+      "nativeClockSequence": [39, 40],
+      "homeRequestSequence": 5,
+      "worldChanged": false,
+      "consumeResult": "stale",
+      "receipt": ".cache/a6-pending-wall-ruin/shield-workday-home-early-ready.tap"
+    },
+    "nativeReservationExperiment": {
+      "base": "ed3c26ef9",
+      "scope": "WASM standalone privado, Game y Host determinista hasta la retención del cuadro. El experimento se detiene antes de proyectar o enviar GO.",
+      "wasmSha256": "e7a5a0a92fe8333d2d0fc2ec861443fc314d053b333121795116cc3d9036b354",
+      "preparedAt": 43.070000000001095,
+      "acquiredAt": 43.07500000000072,
+      "ticket": 5,
+      "removedPolygon": 10,
+      "intentSequence": [4, 5],
+      "bodyId": 1,
+      "nativeFactsDelta": 1,
+      "nativeEntityRevisionDelta": 2,
+      "negativeControls": "Rechaza otro cuerpo, otro ciclo, huella ajena, la admisión ordinaria, el consumo prematuro, un segundo ticket pendiente y el consumo repetido. Cancelar el READY revoca el ticket antes de avanzar Game.",
+      "regression": {"passed": 65, "failed": 0, "receipt": ".cache/a6-pending-wall-ruin/workday-shield-native-regression.tap"},
+      "buildScript": ".cache/a6-pending-wall-ruin/build-workday-shield-native.py",
+      "loader": ".cache/a6-pending-wall-ruin/shield-workday-native-proof-loader.mjs",
+      "checker": ".cache/a6-pending-wall-ruin/check-workday-shield-native.mjs",
+      "followUp": "El consumo comprueba también el destino de Home y las revisiones. El recibo preGo acredita las dos fronteras y la recuperación con el dispositivo real."
+    }
+  }
+}

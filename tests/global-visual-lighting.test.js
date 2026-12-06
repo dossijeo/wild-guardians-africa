@@ -18,7 +18,7 @@ test('dry roughness is opt-in and limited to mapped Savanna, River and Canyon gr
   const material=new THREE.MeshStandardMaterial();Object.assign(material.userData,{toonGround:true,groundBiome});
   if(mapped)material.userData.biomeGround={uGroundLayered:{value:0}};
   toon.material(material);const shader={...THREE.ShaderLib.standard,uniforms:{}};material.onBeforeCompile(shader,{});
-  assert.equal(shader.fragmentShader.includes('baseRough=max(baseRough,.86)'),enabled&&mapped&&['savanna','grand_river','canyons'].includes(groundBiome),`${enabled}/${groundBiome}/${mapped}`);
+  assert.equal(shader.fragmentShader.includes('baseRough=max(baseRough,0.86)'),enabled&&mapped&&['savanna','grand_river','canyons'].includes(groundBiome),`${enabled}/${groundBiome}/${mapped}`);
   material.dispose();toon.shadowUniforms.fallback.dispose();
  }
 });

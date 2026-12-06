@@ -17,7 +17,7 @@ code=code.replace("function initSurface(){const bytes=decode64($('#surfacedata')
 code=code.replace('initSurface();','await initSurface();')
 integration=(root/'src/ui/menu-integration.js').read_text(encoding='utf-8')
 code=code.replace('function libraryTab(tab){',integration+'\nfunction libraryTab(tab){')
-code=code.replace('if(!ready||paused||document.hidden||manualPreview)return;', 'if(productionLabViewer||!ready||paused||document.hidden||manualPreview)return;')
+code=code.replace('if(!ready||paused||document.hidden||manualPreview)return;', 'if(productionLabViewer||cinematicGalleryTrigger||!ready||paused||document.hidden||manualPreview)return;')
 # Production landscape layers replace the old photographic relief without changing navigation.
 landscape=(root/'src/ui/menu-landscape.js').read_text(encoding='utf-8')
 code=code.replace('const progress=(p,text)=>',landscape+'\nconst progress=(p,text)=>',1)

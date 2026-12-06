@@ -1,0 +1,253 @@
+{
+  "scope": "First center Route26; not a full raid or cadence test",
+  "resumedMinusControl": {
+    "dispatch": -0.040000000000020464,
+    "prepared": -0.040000000000020464,
+    "ready": -0.18999999999988404,
+    "acquired": -0.3399999999997476,
+    "firstDraw": -0.3399999999997476,
+    "prepareToReadySeconds": -0.14999999999986358,
+    "readyToAcquiredSeconds": -0.14999999999986358,
+    "prepareToReadyMs": -445.93017578125,
+    "readyToResultMs": -16.294921875,
+    "preparedStart": -0.040000000000020464,
+    "preparedEnd": -0.040000000000020464,
+    "preparedDuration": 0
+  },
+  "cases": [
+    {
+      "mode": "gate",
+      "revision": "2e4e3e02eda8e0f230c4b2e74943a9715e91b0b0",
+      "fixtureSha256": "bd5f354468e615f750e71b597eb5f93af084969a9f02cb8aa94002188b3dd050",
+      "rawSha256": "30fad4f176300967069f35350ed25bcdcf05dd1787d2608134e0f0bf42373304",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "source": {
+        "actor": 28,
+        "body": 1,
+        "target": 2,
+        "center": 2,
+        "x": 106.03049078124027,
+        "z": 20.191177939522696,
+        "targetX": 95,
+        "targetZ": 0
+      },
+      "prepared": {
+        "start": 370.5518161888811,
+        "end": 407.7271180465143,
+        "duration": 37.1753018576332
+      },
+      "timing": {
+        "dispatch": 370.5518161888811,
+        "prepared": 370.5518161888811,
+        "ready": 372.4018161888794,
+        "acquired": 372.60181618887924,
+        "firstDraw": 372.60181618887924,
+        "prepareToReadySeconds": 1.8499999999983174,
+        "readyToAcquiredSeconds": 0.1999999999998181,
+        "prepareToReadyMs": 4630.900146484375,
+        "readyToResultMs": 550.169921875
+      },
+      "stages": [
+        {
+          "kind": "route-stage",
+          "stage": "dispatch",
+          "actorId": "animal-28",
+          "requestSequence": 2,
+          "sequence": 1708,
+          "elapsed": 370.5518161888811,
+          "at": 1796199312524.6199
+        },
+        {
+          "kind": "route-stage",
+          "stage": "prepare",
+          "actorId": "animal-28",
+          "requestSequence": 2,
+          "sequence": 1708,
+          "elapsed": 370.5518161888811,
+          "at": 1796199312536.3599,
+          "boundary": {
+            "version": 1,
+            "authorityEpoch": "016afab9-c401-423c-980d-622231595e33/1",
+            "nativeSession": 1,
+            "ticket": 2,
+            "effectiveTime": 370.5518161888811
+          }
+        },
+        {
+          "kind": "route-stage",
+          "stage": "ready",
+          "actorId": "animal-28",
+          "requestSequence": 2,
+          "sequence": 1811,
+          "elapsed": 372.4018161888794,
+          "at": 1796199317167.26,
+          "boundary": {
+            "version": 1,
+            "authorityEpoch": "016afab9-c401-423c-980d-622231595e33/1",
+            "nativeSession": 1,
+            "ticket": 2,
+            "effectiveTime": 370.5518161888811
+          }
+        },
+        {
+          "kind": "route-stage",
+          "stage": "admission-result",
+          "actorId": "animal-28",
+          "requestSequence": 2,
+          "sequence": 1818,
+          "elapsed": 372.60181618887924,
+          "at": 1796199317717.43,
+          "status": "committed",
+          "boundary": {
+            "version": 1,
+            "authorityEpoch": "016afab9-c401-423c-980d-622231595e33/1",
+            "nativeSession": 1,
+            "ticket": 3,
+            "effectiveTime": 372.60181618887924
+          },
+          "preparedBoundary": {
+            "version": 1,
+            "authorityEpoch": "016afab9-c401-423c-980d-622231595e33/1",
+            "nativeSession": 1,
+            "ticket": 2,
+            "effectiveTime": 370.5518161888811
+          }
+        }
+      ],
+      "drain": {
+        "kind": "draw-drained",
+        "harvestEpochs": [],
+        "gateEpochs": [
+          "016afab9-c401-423c-980d-622231595e33/1"
+        ],
+        "maxElapsed": 372.60181618887924,
+        "maxSequence": 888,
+        "maxHarvestAge": null
+      },
+      "errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    },
+    {
+      "mode": "gate-resume",
+      "revision": "2e4e3e02eda8e0f230c4b2e74943a9715e91b0b0",
+      "fixtureSha256": "bd5f354468e615f750e71b597eb5f93af084969a9f02cb8aa94002188b3dd050",
+      "rawSha256": "0171fc9f9e440f8ea16e7857dd5594c22b364007dc624fc62fdafd502f238879",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "source": {
+        "actor": 28,
+        "body": 1,
+        "target": 2,
+        "center": 2,
+        "x": 106.03049078124027,
+        "z": 20.191177939522696,
+        "targetX": 95,
+        "targetZ": 0
+      },
+      "prepared": {
+        "start": 370.5118161888811,
+        "end": 407.6871180465143,
+        "duration": 37.1753018576332
+      },
+      "timing": {
+        "dispatch": 370.5118161888811,
+        "prepared": 370.5118161888811,
+        "ready": 372.21181618887954,
+        "acquired": 372.2618161888795,
+        "firstDraw": 372.2618161888795,
+        "prepareToReadySeconds": 1.6999999999984539,
+        "readyToAcquiredSeconds": 0.049999999999954525,
+        "prepareToReadyMs": 4184.969970703125,
+        "readyToResultMs": 533.875
+      },
+      "stages": [
+        {
+          "kind": "route-stage",
+          "stage": "dispatch",
+          "actorId": "animal-28",
+          "requestSequence": 2,
+          "sequence": 1714,
+          "elapsed": 370.5118161888811,
+          "at": 1796199474285.7
+        },
+        {
+          "kind": "route-stage",
+          "stage": "prepare",
+          "actorId": "animal-28",
+          "requestSequence": 2,
+          "sequence": 1714,
+          "elapsed": 370.5118161888811,
+          "at": 1796199474297.64,
+          "boundary": {
+            "version": 1,
+            "authorityEpoch": "939a131e-5b18-4594-a6a7-97c84e1c0c67/1",
+            "nativeSession": 1,
+            "ticket": 2,
+            "effectiveTime": 370.5118161888811
+          }
+        },
+        {
+          "kind": "route-stage",
+          "stage": "ready",
+          "actorId": "animal-28",
+          "requestSequence": 2,
+          "sequence": 1817,
+          "elapsed": 372.21181618887954,
+          "at": 1796199478482.6099,
+          "boundary": {
+            "version": 1,
+            "authorityEpoch": "939a131e-5b18-4594-a6a7-97c84e1c0c67/1",
+            "nativeSession": 1,
+            "ticket": 2,
+            "effectiveTime": 370.5118161888811
+          }
+        },
+        {
+          "kind": "route-stage",
+          "stage": "admission-result",
+          "actorId": "animal-28",
+          "requestSequence": 2,
+          "sequence": 1818,
+          "elapsed": 372.2618161888795,
+          "at": 1796199479016.4849,
+          "status": "committed",
+          "boundary": {
+            "version": 1,
+            "authorityEpoch": "939a131e-5b18-4594-a6a7-97c84e1c0c67/1",
+            "nativeSession": 1,
+            "ticket": 3,
+            "effectiveTime": 372.2618161888795
+          },
+          "preparedBoundary": {
+            "version": 1,
+            "authorityEpoch": "939a131e-5b18-4594-a6a7-97c84e1c0c67/1",
+            "nativeSession": 1,
+            "ticket": 2,
+            "effectiveTime": 370.5118161888811
+          }
+        }
+      ],
+      "drain": {
+        "kind": "draw-drained",
+        "harvestEpochs": [],
+        "gateEpochs": [
+          "939a131e-5b18-4594-a6a7-97c84e1c0c67/1"
+        ],
+        "maxElapsed": 372.2618161888795,
+        "maxSequence": 876,
+        "maxHarvestAge": null
+      },
+      "errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,222 @@
+{
+  "revision": "99aed936bd21cadb0375fd2a9df8b03763198b94",
+  "baselineRevision": "2447710ba751272af7167e13d5e064c402a6bbcc",
+  "runtime": {
+    "browser": "Edge",
+    "vendor": "nvidia",
+    "architecture": "turing",
+    "biome": "desierto",
+    "seed": 983,
+    "authority": "Hosted simulation Worker and nested WASM authority Worker",
+    "profile": "DEV nativeWorkerLifecycle with standalone WASM",
+    "persistence": "BrowserSaveRepository and IndexedDB"
+  },
+  "checkpoint": {
+    "slot": "spatial-campaign",
+    "elapsed": 22.89999999999997,
+    "worker": "worker-900011",
+    "target": "plant-1000003",
+    "task": "task-1000004",
+    "gate": 1000000,
+    "peer": "worker-900012"
+  },
+  "fault": {
+    "injection": "Uncaught Error: QA Harvest authority fault",
+    "source": "An uncaught exception in the actual authority Worker. A real snapshot request observes its terminal status while the clock is paused."
+  },
+  "baseline": {
+    "normalMenuAction": "Guardar y volver al menú",
+    "screenAfterClick": "game",
+    "menuFrameCount": 0,
+    "storedSnapshotUnchanged": true
+  },
+  "replacement": {
+    "dialog": "La simulación se ha detenido\n\nVuelve al menú para continuar desde el último guardado. Se perderán los cambios posteriores a ese guardado.\n\nVolver al menú",
+    "storedSnapshotUnchanged": true,
+    "before": {
+      "workerSession": "7ca498fe-a1c8-417c-abdb-5542f93cad41",
+      "epoch": "b306e78f-6c70-4257-b75f-1a87a5a09ada/1",
+      "sequence": 17,
+      "ticket": 2,
+      "elapsed": 22.89999999999997,
+      "age": 0,
+      "actorId": 900011,
+      "taskId": 1000004,
+      "targetId": 1000003,
+      "bodyId": 1,
+      "position": {
+        "x": -14,
+        "z": 11.800000190734863
+      },
+      "heading": -0.025448932697636185,
+      "walkPhase": 19.070768976570378,
+      "runPhase": 23.25,
+      "carryPhase": 9.5,
+      "initialActionElapsed": 0.10000000000000142,
+      "actionEnd": 25.199999999999967
+    },
+    "unsaved": {
+      "time": 23.149999999999974,
+      "remaining": 2.049999999999995
+    },
+    "after": {
+      "workerSession": "123bbbe7-e342-4c5a-ad0b-e5f985638a1d",
+      "epoch": "1058bed9-8c24-4767-97f5-c11600b549be/1",
+      "sequence": 16,
+      "ticket": 2,
+      "elapsed": 22.89999999999997,
+      "age": 0,
+      "actorId": 900011,
+      "taskId": 1000004,
+      "targetId": 1000003,
+      "bodyId": 1,
+      "position": {
+        "x": -14,
+        "z": 11.800000190734863
+      },
+      "heading": -0.025448932697636185,
+      "walkPhase": 19.070768976570378,
+      "runPhase": 23.25,
+      "carryPhase": 9.5,
+      "initialActionElapsed": 0.10000000000000142,
+      "actionEnd": 25.199999999999967
+    },
+    "restoredRemaining": 2.2999999999999985,
+    "retiredDrawDrainedBeforeReplacement": true,
+    "carry": {
+      "sequence": 54,
+      "ticket": 8,
+      "elapsed": 28.150000000000045,
+      "gates": [
+        1000000
+      ]
+    },
+    "settlement": {
+      "sequence": 128,
+      "ticket": 12,
+      "elapsed": 39.350000000000726,
+      "gates": [
+        1000000
+      ]
+    },
+    "cropPicked": {
+      "id": "event-29210",
+      "type": "CropPicked",
+      "workerId": "worker-900011",
+      "targetId": "plant-1000003",
+      "crateId": "crate-1000005",
+      "simulationTime": 28.150000000000045,
+      "presentation": {
+        "x": -14,
+        "z": 11.8
+      }
+    },
+    "crateDelivered": {
+      "id": "event-29211",
+      "type": "CrateDelivered",
+      "workerId": "worker-900011",
+      "targetId": "crate-1000005",
+      "species": "mijo",
+      "multiplyIncome": {
+        "n": "0",
+        "d": "1"
+      },
+      "simulationTime": 39.350000000000726
+    },
+    "repetitions": {
+      "cropPicked": 1,
+      "crateDelivered": 1
+    },
+    "settlementCredit": {
+      "n": "14",
+      "d": "1"
+    },
+    "balance": {
+      "n": "177",
+      "d": "1"
+    },
+    "finalWorkerStatus": "idle",
+    "replacementDrawDrained": true,
+    "pageErrors": [],
+    "httpErrors": []
+  },
+  "otherPhysicalControl": {
+    "failureAtSavedTime": true,
+    "originalDraw": {
+      "workerSession": "101a1687-bc6c-4c15-8fc0-b47d93bd45c1",
+      "epoch": "f1689cb8-c49e-4a57-a685-e8d22f698e2c/1",
+      "sequence": 17,
+      "ticket": 2,
+      "elapsed": 22.89999999999997,
+      "age": 0,
+      "actorId": 900011,
+      "taskId": 1000004,
+      "targetId": 1000003,
+      "bodyId": 1,
+      "position": {
+        "x": -14,
+        "z": 11.800000190734863
+      },
+      "heading": -0.025448932697636185,
+      "walkPhase": 19.070768976570378,
+      "runPhase": 23.25,
+      "carryPhase": 9.5,
+      "initialActionElapsed": 0.10000000000000142,
+      "actionEnd": 25.199999999999967
+    },
+    "restoredDraw": {
+      "workerSession": "90a592d3-251a-4b1a-b3fe-cb52a0855264",
+      "epoch": "dba4da05-2c56-4012-83af-b21ac4f72446/1",
+      "sequence": 16,
+      "ticket": 2,
+      "elapsed": 22.89999999999997,
+      "age": 0,
+      "actorId": 900011,
+      "taskId": 1000004,
+      "targetId": 1000003,
+      "bodyId": 1,
+      "position": {
+        "x": -14,
+        "z": 11.800000190734863
+      },
+      "heading": -0.025448932697636185,
+      "walkPhase": 19.070768976570378,
+      "runPhase": 23.25,
+      "carryPhase": 9.5,
+      "initialActionElapsed": 0.10000000000000142,
+      "actionEnd": 25.199999999999967
+    },
+    "deliveries": 1,
+    "balance": {
+      "n": "177",
+      "d": "1"
+    },
+    "drained": true
+  },
+  "node": {
+    "authorityFailureWorkerSaveAndRaidExit": {
+      "pass": 26,
+      "fail": 0
+    },
+    "paidGateTrafficAndCheckpointReplays": {
+      "pass": 2,
+      "fail": 0,
+      "filtered": 11
+    }
+  },
+  "productionBuild": {
+    "command": "vite build",
+    "backend": "webgpu-worker with remote Draw",
+    "result": "passed",
+    "bundleSeconds": 49.69
+  },
+  "scope": "Manual return and Continue from the existing checkpoint. Continuous authority replacement, other failure phases, default lifecycle activation and C4 remain open.",
+  "sha256": {
+    "checkpoint": "f8c9b05cb6f5dc7d55e70ee580dbce0cf0459a205dedef89261e8a0ece963ece",
+    "finalAuditor": "38924543c9368dc2a27d8c7470a959b3498335540dea7cb00e92f2592273f7dd",
+    "baselineAuditor": "95c0f368b724b710440a716a745660984c9a1a634f10bd7d681ebbbea99f2603",
+    "baseline": "10d227c4018fadedfabde5f0d9c520246d5e5f92446ea829ac0a2dd07bc2bf24",
+    "savedTimeCandidate": "172d9ce445ee97930f3df526532f9749d2c274591914f684090b4d0df92f78f1",
+    "unsavedProgressCandidate": "675f065849fbe2f27c865104c95c9ddca63417fe3b959e45e573d876e3418ad7"
+  }
+}

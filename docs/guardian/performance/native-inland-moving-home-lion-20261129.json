@@ -1,0 +1,463 @@
+{
+  "baseline": "5141ad7bb3ef417058c92cfe5d6014c73e295341",
+  "profile": "nativeWorkerLifecycle",
+  "seed": 712,
+  "scope": "Introductory nocturnal lion, single incumbent native Home, one intact center without gates, worker and animal corridors independent of clock retiming.",
+  "nativeWasm": {
+    "standalone": "d45d61e78bddf08c5bfdd6db7ae22e66b15c0aeacfbe5decd6ae625f7f3949f7",
+    "pthread": "1f3fb7063316c0018c54efc321cfd756af6a5e5c3dda063955cf1483c63c46b9"
+  },
+  "biomes": {
+    "gran-rio": {
+      "spawn": {
+        "event": "event-57",
+        "at": 2132.6780947685575,
+        "worker": "worker-10",
+        "workerBeforeFlight": [
+          61.6481640494292,
+          3
+        ],
+        "oldAssignment": 3,
+        "animal": "animal-11",
+        "radius": 0.85,
+        "origin": [
+          96.15437575867854,
+          35.75956931348054
+        ],
+        "target": "structure-2",
+        "navApproachXLowerBound": 84,
+        "retargetOriginProof": 1,
+        "overlapOriginRejected": 0,
+        "foreignRadiusRejected": -2,
+        "foreignGenerationRejected": -2
+      },
+      "originalRun": {
+        "heldReady": true,
+        "homeRelease": {
+          "newRequest": 4,
+          "body": 1
+        },
+        "shared": {
+          "sequence": 3,
+          "homeBody": 1,
+          "homeAge": 0.14999999105930328,
+          "animalBody": 2,
+          "animalAge": 0
+        },
+        "firstAgeZeroSubmissions": 9,
+        "hp": [
+          345,
+          305,
+          265,
+          225,
+          185
+        ],
+        "refuge": {
+          "id": "worker-10",
+          "elapsed": 2135.192475814556,
+          "x": 60,
+          "z": 0,
+          "hits": 0
+        },
+        "absence": {
+          "sequence": 13,
+          "elapsed": 2174.6824758146995
+        },
+        "dawn": 2399.999999998431
+      },
+      "restoredRun": {
+        "savedAt": 2133.042475814548,
+        "homeBody": 1,
+        "animalBody": 2,
+        "checkpointFirstAge": 0,
+        "oneHit": "attack-58",
+        "hp": 305
+      },
+      "evidence": {
+        "inland-gran-rio-night-4-flight-source.json": "4a1737664f723cbda7d39328fec9db31f2b3d837cd65dd641d85259fa6b8f478",
+        "inland-gran-rio-night-4-candidate.json": "a34821f79f1c3626f2adc6877b1ce0eda7b437bd41439850ff87f85e640f6a57",
+        "inland-gran-rio-night-4-cold-save-replay.json": "5a05d65f9ddaaad7e1864f30af98962214b3dcf8ff0dabd667c02140773a5133",
+        "inland-gran-rio-night-4-home-public.json": "1d1e4bbe0202d6e4e2bbeb1d946c3730b625a6494ae246db96bd8d6e6bb1fd1a",
+        "inland-gran-rio-night-4-dual-save.json": "608fea63faf9423c905ddd3a9fc48888f272d8b2a7534aaf345bfa7728ea8f40",
+        "inland-night4-cold-gran-rio-nvidia.json": "34d6178684b59a7dad525b4dd6b6e2566316b715c7043ba95077cf649e21ebef"
+      },
+      "restoredHardware": {
+        "adapter": {
+          "vendor": "nvidia",
+          "architecture": "turing"
+        },
+        "saveTime": 2133.042475814548,
+        "firstBoth": {
+          "sequence": 100,
+          "clock": 2133.042475814548,
+          "homeBody": 1,
+          "animalBody": 2,
+          "homeAge": 0,
+          "animalAge": 0
+        },
+        "firstSubmissions": [
+          {
+            "sequence": 100,
+            "kind": 26,
+            "age": 0,
+            "body": 2
+          },
+          {
+            "sequence": 249,
+            "kind": 27,
+            "age": 0,
+            "body": 2
+          },
+          {
+            "sequence": 261,
+            "kind": 26,
+            "age": 0,
+            "body": 2
+          },
+          {
+            "sequence": 264,
+            "kind": 27,
+            "age": 0,
+            "body": 2
+          },
+          {
+            "sequence": 293,
+            "kind": 26,
+            "age": 0,
+            "body": 2
+          },
+          {
+            "sequence": 296,
+            "kind": 27,
+            "age": 0,
+            "body": 2
+          },
+          {
+            "sequence": 310,
+            "kind": 26,
+            "age": 0,
+            "body": 2
+          },
+          {
+            "sequence": 313,
+            "kind": 27,
+            "age": 0,
+            "body": 2
+          },
+          {
+            "sequence": 339,
+            "kind": 26,
+            "age": 0,
+            "body": 2
+          }
+        ],
+        "picked": {
+          "entity": "worker-10",
+          "y": 7
+        },
+        "hits": [
+          "attack-58",
+          "attack-61",
+          "attack-64",
+          "attack-67"
+        ],
+        "hp": [
+          345,
+          305,
+          265,
+          225,
+          185
+        ],
+        "refuge": {
+          "kind": "home-absence",
+          "actor": 10,
+          "sequence": 120,
+          "clockElapsed": 2135.492475814557
+        },
+        "absence": {
+          "kind": "animal-absence",
+          "actor": 11,
+          "sequence": 412,
+          "clockElapsed": 2183.2324758147306
+        },
+        "dawn": 2399.999999998697,
+        "drain": {
+          "kind": "draw-drained",
+          "draw": 3347,
+          "sequence": 24
+        },
+        "browserDiagnostics": [
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ]
+      }
+    },
+    "volcanes": {
+      "spawn": {
+        "event": "event-57",
+        "at": 2132.678094768564,
+        "worker": "worker-10",
+        "workerBeforeFlight": [
+          61.6481640494292,
+          3
+        ],
+        "oldAssignment": 3,
+        "animal": "animal-11",
+        "radius": 0.85,
+        "origin": [
+          96.15437575867854,
+          35.75956931348054
+        ],
+        "target": "structure-2",
+        "navApproachXLowerBound": 84,
+        "retargetOriginProof": 1,
+        "overlapOriginRejected": 0,
+        "foreignRadiusRejected": -2,
+        "foreignGenerationRejected": -2
+      },
+      "originalRun": {
+        "heldReady": true,
+        "homeRelease": {
+          "newRequest": 4,
+          "body": 1
+        },
+        "shared": {
+          "sequence": 3,
+          "homeBody": 1,
+          "homeAge": 0.14999999105930328,
+          "animalBody": 2,
+          "animalAge": 0
+        },
+        "firstAgeZeroSubmissions": 9,
+        "hp": [
+          345,
+          305,
+          265,
+          225,
+          185
+        ],
+        "refuge": {
+          "id": "worker-10",
+          "elapsed": 2135.1924758145624,
+          "x": 60,
+          "z": 0,
+          "hits": 0
+        },
+        "absence": {
+          "sequence": 13,
+          "elapsed": 2177.3324758147155
+        },
+        "dawn": 2399.999999998453
+      },
+      "restoredRun": {
+        "savedAt": 2133.0424758145546,
+        "homeBody": 1,
+        "animalBody": 2,
+        "checkpointFirstAge": 0,
+        "oneHit": "attack-58",
+        "hp": 305
+      },
+      "evidence": {
+        "inland-volcanes-night-4-flight-source.json": "6a331a98597ec7eef91609e5ea22a00958f3ad934b3e3593a4248aba51fb5a76",
+        "inland-volcanes-night-4-candidate.json": "1b0585c9ddcf5817e9c63b8116536d16be8ffdbc85219c1994388cf8dd56097f",
+        "inland-volcanes-night-4-cold-save-replay.json": "d96992137c0f1218f960d9974e5879ed6e203599cf52c84a68f7b6d83a9c9bf6",
+        "inland-volcanes-night-4-home-public.json": "763bcb01a62761ec7c39abc932139a689fc40ea29139077659e2f309521c2c4d",
+        "inland-volcanes-night-4-dual-save.json": "7c0020d3bca327c823838aec904a68ca9d252a2c08065919533ed7133c17c228",
+        "inland-night4-cold-volcanes-nvidia.json": "6b9e54836bd7dd91d01e69a4ab3840874729c7ff6ea0032747ff8a9a622d280e"
+      },
+      "restoredHardware": {
+        "adapter": {
+          "vendor": "nvidia",
+          "architecture": "turing"
+        },
+        "saveTime": 2133.0424758145546,
+        "firstBoth": {
+          "sequence": 104,
+          "clock": 2133.0424758145546,
+          "homeBody": 1,
+          "animalBody": 2,
+          "homeAge": 0,
+          "animalAge": 0
+        },
+        "firstSubmissions": [
+          {
+            "sequence": 104,
+            "kind": 26,
+            "age": 0,
+            "body": 2
+          },
+          {
+            "sequence": 244,
+            "kind": 27,
+            "age": 0,
+            "body": 2
+          },
+          {
+            "sequence": 254,
+            "kind": 26,
+            "age": 0,
+            "body": 2
+          },
+          {
+            "sequence": 256,
+            "kind": 27,
+            "age": 0,
+            "body": 2
+          },
+          {
+            "sequence": 280,
+            "kind": 26,
+            "age": 0,
+            "body": 2
+          },
+          {
+            "sequence": 282,
+            "kind": 27,
+            "age": 0,
+            "body": 2
+          },
+          {
+            "sequence": 294,
+            "kind": 26,
+            "age": 0,
+            "body": 2
+          },
+          {
+            "sequence": 296,
+            "kind": 27,
+            "age": 0,
+            "body": 2
+          },
+          {
+            "sequence": 317,
+            "kind": 26,
+            "age": 0,
+            "body": 2
+          }
+        ],
+        "picked": {
+          "entity": "worker-10",
+          "y": 7
+        },
+        "hits": [
+          "attack-58",
+          "attack-61",
+          "attack-64",
+          "attack-67"
+        ],
+        "hp": [
+          345,
+          305,
+          265,
+          225,
+          185
+        ],
+        "refuge": {
+          "kind": "home-absence",
+          "actor": 10,
+          "sequence": 122,
+          "clockElapsed": 2135.5424758145637
+        },
+        "absence": {
+          "kind": "animal-absence",
+          "actor": 11,
+          "sequence": 377,
+          "clockElapsed": 2187.032475814748
+        },
+        "dawn": 2399.9999999987176,
+        "drain": {
+          "kind": "draw-drained",
+          "draw": 3490,
+          "sequence": 24
+        },
+        "browserDiagnostics": [
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ]
+      }
+    }
+  },
+  "firstHomeOrigin": {
+    "scope": "The first submitted replacement Home samples age zero while the common clock keeps advancing. The later samples progress. The recovery of an already moving Draw uses its acquired age.",
+    "retainedRafCPU": {
+      "before": {
+        "relativeTime": 0.04999999701976776,
+        "clockElapsed": 2132.8424758145475,
+        "executionEpoch": 2132.7924758145473
+      },
+      "after": {
+        "relativeTime": 0,
+        "clockElapsed": 2132.8424758145475,
+        "executionEpoch": 2132.7924758145473
+      }
+    },
+    "originalHardware": {
+      "sequence": 91,
+      "body": 1,
+      "clock": 2135.2399999985228,
+      "executionEpoch": 2135.199999998523,
+      "firstAge": 0.03999999910593033
+    },
+    "evidence": {
+      "inland-night4-first-home-before.tap": "d6fb874c966233fcf76e3f927351882cd0e9ace059be992e7e6d470f8f621fa9",
+      "inland-night4-first-home-after.tap": "1ab3f65ed54e5bb12cdc9882d5f5d689fb9f2b0bb9675bdcd6bdc3ec3e68b6d4",
+      "inland-night4-live-order-gran-rio-nvidia-failure.json": "4e0c5515d07596f403ea4e5a7eb62262e6c767e654ef2d3618d4eea008489ebd",
+      "inland-night4-first-origin-gran-rio-nvidia.json": "2ccad0c1d3a031503e8d85f7560186316e35f450e694dd4e54fb802c483547a9"
+    },
+    "correctedHardware": {
+      "sequence": 98,
+      "body": 1,
+      "clock": 2135.499999998524,
+      "executionEpoch": 2135.499999998524,
+      "firstAge": 0,
+      "refugeBeforeApproach": true,
+      "hp": [
+        345,
+        305,
+        265,
+        225,
+        185
+      ],
+      "dawn": 2399.9999999987513,
+      "drain": {
+        "kind": "draw-drained",
+        "draw": 3340,
+        "sequence": 25
+      },
+      "diagnostics": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    }
+  },
+  "nextUnresolved": {
+    "biome": "gran-rio",
+    "day": 5,
+    "event": "event-77",
+    "at": 2735.9821319812545,
+    "animal": "rhino",
+    "radius": 1.55,
+    "hitsAvailable": 5,
+    "workerAtExactSpawn": "home",
+    "centerHp": 185,
+    "firstOrdinaryHitHp": 125,
+    "collapseThreshold": 126,
+    "evidence": {
+      "inland-gran-rio-night-5-flight-source.json": "d96098365f91034fb7d0ddf18f207d42b4a9df033601a138997223727d3ba643"
+    }
+  },
+  "verification": {
+    "inland-night4-regression-final.tap": {
+      "pass": 21,
+      "fail": 0,
+      "sha256": "57cd02f1920584e77442d724fac12a713f6002327f5bec2995c98b741e871302"
+    },
+    "inland-night4-origin-final.tap": {
+      "pass": 25,
+      "fail": 0,
+      "sha256": "3af4915fe57471043616fff4c1d0adad09733e7b4512833ae481d346d8630231"
+    },
+    "inland-night4-canyon-origin-recovery.tap": {
+      "pass": 1,
+      "fail": 0,
+      "sha256": "2ae39e420302d289c5431d8921a80c8c6bd7990aee2a68e17ea6ad79be3b045e"
+    }
+  }
+}

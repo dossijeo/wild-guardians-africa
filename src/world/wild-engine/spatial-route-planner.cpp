@@ -1,3 +1,4 @@
+#include <functional>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -5,6 +6,7 @@
 #include <limits>
 #include <cstring>
 #include <vector>
+#include "spatial-gate-intents.h"
 
 // Experimental whole-world route entry point. The existing sector graph and
 // physical predicates remain authoritative; no JavaScript geometry callback is
@@ -12,10 +14,14 @@
 extern "C" {
 int spatial_walkable(int x,int z);
 int spatial_local_clear(float x,float z,float nx,float nz);
+int spatial_animal_attack_segment_clear(double x,double z,double nx,double nz,double radius);
 int lazy_route(int fromX,int fromZ,int toX,int toZ);
+int lazy_route_filtered(int fromX,int fromZ,int toX,int toZ,const std::function<bool(double,double,double,double,double)>& clear,double radius);
 int32_t* lazy_route_ptr();
 int lazy_connected_reason();
 int lazy_portal_world_points(int encoded,float* out);
+int lazy_portal_count();
+uint64_t spatial_execution_revision(int);
 int lazy_add_portal_world(int fromX,int fromZ,int toX,int toZ,
   float fromWorldX,float fromWorldZ,float toWorldX,float toWorldZ);
 int lazy_selected_context();
@@ -32,7 +38,11 @@ struct WorldRoute {
   const float* view=nullptr;
   int reason=0,graphReason=0;
 };
-struct RouteKey {uint32_t x,z,tx,tz,revision;int profile;};
+struct RouteKey {
+  uint32_t x,z,tx,tz,revision;
+  int profile;
+  uint64_t world,animalRadius,terrain,residency;
+};
 struct CacheEntry {
   RouteKey key{};
   std::vector<float> points;
@@ -51,6 +61,7 @@ struct RouteBatch {
 };
 RouteBatch& batch(){static RouteBatch* value=new RouteBatch();return *value;}
 uint32_t bits(float value){uint32_t result;std::memcpy(&result,&value,sizeof(result));return result;}
+uint64_t bits(double value){uint64_t result;std::memcpy(&result,&value,sizeof(result));return result;}
 uint64_t mix(uint64_t x){
   x^=x>>30;x*=0xbf58476d1ce4e5b9ULL;
   x^=x>>27;x*=0x94d049bb133111ebULL;
@@ -60,11 +71,15 @@ size_t slotFor(const RouteKey& key){
   uint64_t h=mix((uint64_t(key.x)<<32)|key.z);
   h^=mix((uint64_t(key.tx)<<32)|key.tz);
   h^=mix((uint64_t(key.revision)<<32)|uint32_t(key.profile));
+  h^=mix(key.world);
+  h^=mix(key.animalRadius)^mix(key.terrain)^mix(key.residency);
   return size_t(h)&(cacheCapacity-1);
 }
 bool equal(const RouteKey& a,const RouteKey& b){return a.x==b.x&&a.z==b.z&&
-  a.tx==b.tx&&a.tz==b.tz&&a.revision==b.revision&&a.profile==b.profile;}
+  a.tx==b.tx&&a.tz==b.tz&&a.revision==b.revision&&a.profile==b.profile&&a.world==b.world&&
+  a.animalRadius==b.animalRadius&&a.terrain==b.terrain&&a.residency==b.residency;}
 bool clearWorld(Point a,Point b){
+  if(!spatialGatePlanningClear(a.x,a.z,b.x,b.z))return false;
   const float length=distance(a,b);
   const int steps=std::max(1,int(std::ceil(length/1.25f)));
   for(int i=0;i<steps;i++){
@@ -74,18 +89,23 @@ bool clearWorld(Point a,Point b){
   }
   return true;
 }
-bool gateAnchor(Point point,Point& chosen){
+bool gateAnchor(Point point,Point opposite,Point& chosen){
   const int cx=int(std::floor(point.x+0.5f)),cz=int(std::floor(point.z+0.5f));
   float best=std::numeric_limits<float>::infinity();
-  bool found=false;
+  bool found=false,outward=false;
   for(int dz=-1;dz<=1;dz++)for(int dx=-1;dx<=1;dx++){
     const Point candidate{float(cx+dx),float(cz+dz)};
     if(!spatial_walkable(int(candidate.x),int(candidate.z))||
        !clearWorld(point,candidate))continue;
+    // Prefer a grid cell beyond this endpoint. A cell inside the crossing
+    // can connect to the portal and still have no clear grid leg out.
+    const bool outside=(candidate.x-point.x)*(point.x-opposite.x)+
+      (candidate.z-point.z)*(point.z-opposite.z)>=-1e-6f;
+    if(outward&&!outside)continue;
     const float d=distance(point,candidate);
-    if(!found||d<best||(d==best&&
+    if(!found||(outside&&!outward)||d<best||(d==best&&
        (candidate.x<chosen.x||(candidate.x==chosen.x&&candidate.z<chosen.z)))){
-      chosen=candidate;best=d;found=true;
+      chosen=candidate;best=d;found=true;outward=outside;
     }
   }
   return found;
@@ -106,7 +126,8 @@ std::array<Anchor,9> anchors(Point point,int& count){
   }
   bool hasConnector=false;
   for(int i=0;i<count;i++)if(spatial_walkable(rows[i].x,rows[i].z)&&
-    spatial_local_clear(point.x,point.z,float(rows[i].x),float(rows[i].z))){
+    spatial_local_clear(point.x,point.z,float(rows[i].x),float(rows[i].z))&&
+    spatialGatePlanningClear(point.x,point.z,rows[i].x,rows[i].z)){
     hasConnector=true;break;
   }
   // A continuous position can be legal while its four floor/ceil cells are
@@ -132,6 +153,17 @@ void append(Point p){result().points.push_back(p.x);result().points.push_back(p.
 Point last(Point fallback){
   const auto& points=result().points;
   return points.empty()?fallback:Point{points[points.size()-2],points.back()};
+}
+bool appendSectorRoute(int count){
+  const int32_t* route=lazy_route_ptr();
+  for(int k=0;k<count;k++){
+    if(route[k*2]==std::numeric_limits<int32_t>::min()){
+      float crossing[4];
+      if(!lazy_portal_world_points(route[k*2+1],crossing))return false;
+      append({crossing[0],crossing[1]});append({crossing[2],crossing[3]});
+    }else append({float(route[k*2]),float(route[k*2+1])});
+  }
+  return true;
 }
 // A sector path can wrap a building through many grid cells even when one
 // validated corner joins the continuous endpoints. Test only the points on
@@ -190,18 +222,40 @@ int spatial_add_gate_portal(float fromX,float fromZ,float toX,float toZ){
   const Point from{fromX,fromZ},to{toX,toZ};
   if(!finite(from)||!finite(to)||!clearWorld(from,to)||!clearWorld(to,from))return -1;
   Point a{},b{};
-  if(!gateAnchor(from,a)||!gateAnchor(to,b))return -1;
+  if(!gateAnchor(from,to,a)||!gateAnchor(to,from,b))return -1;
   return lazy_add_portal_world(int(a.x),int(a.z),int(b.x),int(b.z),
     fromX,fromZ,toX,toZ);
 }
 // >0 number of world-space points; 0 blocked; -1 unknown. The route buffer is
 // valid until the next route call or a memory-growing topology operation.
-int spatial_world_route(float fromX,float fromZ,float toX,float toZ){
+static int findWorldRoute(float fromX,float fromZ,float toX,float toZ,double animalRadius,const std::function<bool(double,double,double,double,double)>& extra={}){
   WorldRoute& out=result();out.points.clear();out.view=nullptr;out.reason=0;out.graphReason=0;
   const Point start{fromX,fromZ},end{toX,toZ};
   if(!finite(start)||!finite(end)){out.reason=4;return -1;}
-  if(spatial_local_clear(fromX,fromZ,toX,toZ)){
+  const auto clearance=[&](double x,double z,double nx,double nz,double radius){
+    return spatialGatePlanningClear(x,z,nx,nz)&&
+      (extra?extra(x,z,nx,nz,radius):radius==0||spatial_animal_attack_segment_clear(x,z,nx,nz,radius)==1);
+  };
+  const auto permitted=[&](Point a,Point b){
+    return clearance(a.x,a.z,b.x,b.z,animalRadius);
+  };
+  if(permitted(start,end)&&spatial_local_clear(fromX,fromZ,toX,toZ)){
     append(end);out.view=out.points.data();return 1;
+  }
+  // A coarse grid edge can cut the opened leaf even though its frame proxies
+  // are passable. Reuse registered sub-grid connectors before accepting that
+  // shortcut. Their original endpoints remain in the returned native route.
+  if(!spatialGatePlanningClear(fromX,fromZ,toX,toZ)){
+    std::vector<float> connector;float best=std::numeric_limits<float>::infinity();
+    for(int id=0;id<lazy_portal_count();id++)for(int reverse=0;reverse<2;reverse++){
+      float p[4];if(!lazy_portal_world_points(id*2+reverse,p))continue;
+      const Point a{p[0],p[1]},b{p[2],p[3]};
+      const float length=distance(start,a)+distance(a,b)+distance(b,end);
+      if(length>=best||!clearWorld(start,a)||!clearWorld(a,b)||!clearWorld(b,end)||
+         (animalRadius>0&&(!permitted(start,a)||!permitted(a,b)||!permitted(b,end))))continue;
+      connector={a.x,a.z,b.x,b.z,end.x,end.z};best=length;
+    }
+    if(!connector.empty()){out.points=std::move(connector);out.view=out.points.data();return int(out.points.size()/2);}
   }
   int startCount=0,endCount=0;
   const auto starts=anchors(start,startCount),ends=anchors(end,endCount);
@@ -212,43 +266,63 @@ int spatial_world_route(float fromX,float fromZ,float toX,float toZ){
   for(int i=0;i<startCount;i++){
     const Anchor& from=starts[i];
     if(!spatial_walkable(from.x,from.z)||
-       !spatial_local_clear(fromX,fromZ,float(from.x),float(from.z)))continue;
+       !spatial_local_clear(fromX,fromZ,float(from.x),float(from.z))||
+       !permitted(start,{float(from.x),float(from.z)}))continue;
     startReachable=true;
     for(int j=0;j<endCount;j++){
       const Anchor& to=ends[j];
       if(!spatial_walkable(to.x,to.z)||
-         !spatial_local_clear(toX,toZ,float(to.x),float(to.z)))continue;
+         !spatial_local_clear(toX,toZ,float(to.x),float(to.z))||
+         !permitted({float(to.x),float(to.z)},end))continue;
       endReachable=true;
-      const int count=lazy_route(from.x,from.z,to.x,to.z);
-      if(count<0){unknown=true;out.graphReason=lazy_connected_reason();continue;}
-      if(!count)continue;
-      if(from.distance>1e-6f)append({float(from.x),float(from.z)});
-      const int32_t* route=lazy_route_ptr();
-      bool valid=true;
-      for(int k=0;k<count;k++){
-        if(route[k*2]==std::numeric_limits<int32_t>::min()){
-          float crossing[4];
-          if(!lazy_portal_world_points(route[k*2+1],crossing)){
-            valid=false;break;
+      int count=lazy_route(from.x,from.z,to.x,to.z);
+      for(int attempt=0;attempt<2;attempt++){
+        if(count<0){unknown=true;out.graphReason=lazy_connected_reason();break;}
+        if(!count)break;
+        if(from.distance>1e-6f)append({float(from.x),float(from.z)});
+        if(!appendSectorRoute(count)){out.points.clear();unknown=true;out.graphReason=11;break;}
+        if(distance(last({float(from.x),float(from.z)}),end)>1e-6f)append(end);
+        if(animalRadius==0)shortenOneCorner(start,end);
+        float length=0;Point previous=start;
+        bool valid=true;
+        for(size_t at=0;at<out.points.size();at+=2){
+          const Point next{out.points[at],out.points[at+1]};
+          if(!permitted(previous,next)){valid=false;break;}
+          length+=distance(previous,next);previous=next;
+        }
+        if(valid){
+          if(length<bestLength){bestLength=length;bestRoute=out.points;}
+          if(bestLength<=acceptable){
+            out.points=std::move(bestRoute);out.view=out.points.data();
+            return int(out.points.size()/2);
           }
-          append({crossing[0],crossing[1]});append({crossing[2],crossing[3]});
-        }else append({float(route[k*2]),float(route[k*2+1])});
+        }
+        out.points.clear();
+        if(valid||attempt)break;
+        // Reuse the graph with this query's exact clearance filter when an
+        // approximate grid leg intersects a moving gate or unproved terrain.
+        count=lazy_route_filtered(from.x,from.z,to.x,to.z,clearance,animalRadius);
       }
-      if(!valid){out.points.clear();unknown=true;out.graphReason=11;continue;}
-      if(distance(last({float(from.x),float(from.z)}),end)>1e-6f)append(end);
-      shortenOneCorner(start,end);
-      float length=0;Point previous=start;
-      for(size_t at=0;at<out.points.size();at+=2){
-        const Point next{out.points[at],out.points[at+1]};
-        length+=distance(previous,next);previous=next;
-      }
-      if(length<bestLength){bestLength=length;bestRoute=out.points;}
-      if(bestLength<=acceptable){
-        out.points=std::move(bestRoute);out.view=out.points.data();
-        return int(out.points.size()/2);
-      }
-      out.points.clear();
     }
+  }
+  if(!bestRoute.empty()){
+    out.points=std::move(bestRoute);out.view=out.points.data();
+    return int(out.points.size()/2);
+  }
+  // A saved body can resume from between a portal's original waypoints.
+  // If the grid has no clear connector, certify the remaining sub-grid leg
+  // directly, without forcing the body to go back through the entrance.
+  for(int id=0;id<lazy_portal_count();id++)for(int reverse=0;reverse<2;reverse++){
+    float p[4];if(!lazy_portal_world_points(id*2+reverse,p))continue;
+    const Point a{p[0],p[1]},b{p[2],p[3]};
+    const double dx=double(b.x)-a.x,dz=double(b.z)-a.z;
+    const double along=(double(start.x)-a.x)*dx+(double(start.z)-a.z)*dz;
+    const float full=distance(a,b),remaining=distance(start,b);
+    if(along<=0||along>=dx*dx+dz*dz||remaining>=full)continue;
+    const float length=remaining+distance(b,end);
+    if(length>=bestLength||!clearWorld(start,b)||!clearWorld(b,end)||
+       (animalRadius>0&&(!permitted(start,b)||!permitted(b,end))))continue;
+    bestLength=length;bestRoute={b.x,b.z,end.x,end.z};
   }
   if(!bestRoute.empty()){
     out.points=std::move(bestRoute);out.view=out.points.data();
@@ -261,13 +335,18 @@ int spatial_world_route(float fromX,float fromZ,float toX,float toZ){
   }
   return 0;
 }
+int spatial_world_route(float fromX,float fromZ,float toX,float toZ){
+  return findWorldRoute(fromX,fromZ,toX,toZ,0);
+}
 const float* spatial_world_route_ptr(){return result().view;}
 // 1 start connector, 2 end connector, 3 graph, 4 invalid coordinates.
 int spatial_world_route_reason(){return result().reason;}
 int spatial_world_route_graph_reason(){return result().graphReason;}
-int spatial_world_route_cached(float fromX,float fromZ,float toX,float toZ){
+static int findCachedWorldRoute(float fromX,float fromZ,float toX,float toZ,double animalRadius){
+  const bool swept=animalRadius>0;
   const RouteKey key{bits(fromX),bits(fromZ),bits(toX),bits(toZ),
-    lazy_route_revision(),lazy_selected_context()};
+    lazy_route_revision(),lazy_selected_context(),spatial_execution_revision(2),bits(animalRadius),
+    swept?spatial_execution_revision(0):0,swept?spatial_execution_revision(1):0};
   CacheEntry& entry=cache().entries[slotFor(key)];
   if(entry.valid&&equal(entry.key,key)){
     cache().hits++;
@@ -276,16 +355,28 @@ int spatial_world_route_cached(float fromX,float fromZ,float toX,float toZ){
     return entry.outcome;
   }
   cache().misses++;
-  const int outcome=spatial_world_route(fromX,fromZ,toX,toZ);
-  // Unknown means incomplete connectivity or an invalid connector. It is
-  // deliberately never retained as a negative physical proof.
-  if(outcome<0)return outcome;
+  const int outcome=findWorldRoute(fromX,fromZ,toX,toZ,animalRadius);
+  // Never keep an unknown result. Cache swept paths only when the search
+  // proved a complete route through the resident terrain.
+  if(outcome<0||(swept&&outcome==0))return outcome;
   if(entry.valid)cache().evictions++;
   entry.key=key;entry.valid=true;entry.outcome=outcome;
   entry.reason=result().reason;entry.graphReason=result().graphReason;
   entry.points=result().points;
   result().view=entry.points.data();
   return outcome;
+}
+int spatial_world_route_cached(float fromX,float fromZ,float toX,float toZ){
+  return findCachedWorldRoute(fromX,fromZ,toX,toZ,0);
+}
+int spatialWorldGateSuccessorRoute(float fromX,float fromZ,float toX,float toZ,double radius,
+    const std::function<bool(double,double,double,double,double)>& clear){
+  return findWorldRoute(fromX,fromZ,toX,toZ,radius,clear);
+}
+// Cache the static swept path. The route proposal performs its own current
+// body, time and reservation checks on every attempt.
+int spatial_world_animal_retreat_route(float fromX,float fromZ,float toX,float toZ,double radius){
+  return findCachedWorldRoute(fromX,fromZ,toX,toZ,radius);
 }
 uint64_t spatial_route_cache_hits(){return cache().hits;}
 uint64_t spatial_route_cache_misses(){return cache().misses;}

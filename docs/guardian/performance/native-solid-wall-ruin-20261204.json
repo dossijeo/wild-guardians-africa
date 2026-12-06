@@ -1,0 +1,86 @@
+{
+  "scope": "Derrumbe automático de un módulo sólido de Zarzas con un trabajador Idle adquirido en Desierto 983",
+  "fixture": "tests/fixtures/desierto983-native-idle-solid-wall.json.gz",
+  "setup": "Se aplican 90 puntos de daño con hitStructure antes de guardar. Se abre desde Continuar, se retiene READY y luego se deja continuar el reloj ordinario.",
+  "profile": {
+    "backend": "webgpu-worker",
+    "nativeWorkerLifecycle": true,
+    "remoteDraw": true,
+    "browser": "Edge",
+    "adapter": "nvidia",
+    "wasm": "standalone"
+  },
+  "wall": "structure-749",
+  "proxy": 1,
+  "ticket": 5,
+  "clock": {
+    "before": 43.7400000000011,
+    "ruined": 43.7500000000011,
+    "heldClockSequence": 88,
+    "confirmedLater": 44.30000000000115
+  },
+  "ready": {
+    "valid": true,
+    "oldVisible": true,
+    "stagedVisible": false
+  },
+  "captured": {
+    "sequence": 37,
+    "old": false,
+    "ruin": true,
+    "sameRoot": true,
+    "stage": "zarzas_destruido>null",
+    "triangles": 3175
+  },
+  "submitted": {
+    "sequence": 37,
+    "held": 37,
+    "elapsed": 43.7500000000011,
+    "actor": 900011,
+    "body": 1
+  },
+  "adoption": {
+    "sequence": 162,
+    "structureStatus": "ruined",
+    "retainedRoot": true,
+    "retainedMesh": true
+  },
+  "checkpoint": {
+    "elapsed": 44.30000000000115,
+    "proxyPresent": false,
+    "wallOwnerPresent": false
+  },
+  "event": {
+    "id": "event-29208",
+    "type": "StructureRuined",
+    "targetId": "structure-749",
+    "structureKind": "wall",
+    "presentation": {
+      "x": 73.06666666666666,
+      "z": -12
+    },
+    "simulationTime": 43.7500000000011
+  },
+  "pick": {
+    "entityId": "structure-749",
+    "sequence": 180
+  },
+  "drained": true,
+  "errors": [],
+  "regression": {
+    "passed": 72,
+    "failed": 0,
+    "skipped": 0,
+    "files": [
+      "tests/native-gate-removal-authority.test.js",
+      "tests/native-build-surface-entry.test.js",
+      "tests/native-wall-adoption.test.js",
+      "tests/native-damaged-gate.test.js",
+      "tests/native-gate-repair-morph.test.js"
+    ],
+    "pthread": "Compila, abre memoria compartida y exporta la reserva y el consumo de la ruina.",
+    "webGpuWorkerBuildAndAssetBanks": "passed"
+  },
+  "reportSha256": "29c35ebc75b8e91077ba27ff5b5b809d3743b9710f25a6d4967cd95c2cf091aa",
+  "scopePending": "Derrumbes con actores en marcha, incursión activa, portones, ruinas simultáneas y pérdida de Draw durante la preparación."
+}

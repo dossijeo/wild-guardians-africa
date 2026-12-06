@@ -1,0 +1,233 @@
+{
+  "save": "../saves/sabana.json.gz",
+  "scene": "Continue, medium quality, day (time 100), perspective camera centered on nearest resident tree with authored near texture. Production instance, streaming, material, geometry and backend. Distance uses author bounds. Clocks record the actual draw; samples include small amounts of world animation. Independent normal run contains no material intervention.",
+  "camera": {
+    "eye": [
+      104.84574890136719,
+      12.765744967758655,
+      44.03282790780067
+    ],
+    "focus": [
+      102.84574890136719,
+      12.265679676830768,
+      34.781620025634766
+    ],
+    "fov": 39,
+    "framebuffer": [
+      832,
+      512
+    ]
+  },
+  "tree": {
+    "p": {
+      "id": "spatial:0:7:2",
+      "slot": 0,
+      "x": 102.84574890136719,
+      "z": 34.781620025634766,
+      "y": 9.202779769897461,
+      "radius": 3.1670801639556885,
+      "yaw": 5.578388214111328,
+      "scale": 0.8334421515464783,
+      "sx": 0.8334421515464783,
+      "sy": 0.8334421515464783,
+      "sz": 0.8334421515464783,
+      "tint": 1,
+      "priority": 0
+    },
+    "slot": 0,
+    "name": "Acacia paraguas",
+    "baseColor": "content/trees-near/savanna/tree_01/baseColor.webp",
+    "min": [
+      -4.204583644866943,
+      0,
+      -3.2740094661712646
+    ],
+    "max": [
+      4.204583644866943,
+      7.5,
+      3.2740094661712646
+    ],
+    "distance": 5.2523291750514325,
+    "start": 18,
+    "end": 26
+  },
+  "normal": {
+    "label": "normal",
+    "hit": {
+      "mesh": 2254,
+      "geo": 1902,
+      "mat": 210,
+      "texture": 92,
+      "size": [
+        1024,
+        1024
+      ],
+      "colorSpace": "srgb",
+      "channel": 1,
+      "uv1": 6412,
+      "depth": 7.72289718630144,
+      "clock": 600.7999877929688,
+      "start": 599.9999389648438,
+      "calls": 12
+    },
+    "draw": {
+      "sent": 45,
+      "active": 45,
+      "seq": 88,
+      "last": 88
+    }
+  },
+  "contrast": "QA temporarily selects the original RGB atlas and returns to HD on the same admitted geometry. No change to lighting or normals. Samples include 0.00002 m camera nudges for distinct submissions. The last column of the evidence sheet uses the independent unmodified material.",
+  "draws": [
+    {
+      "label": "hd",
+      "hit": {
+        "mesh": 2254,
+        "geo": 1902,
+        "mat": 210,
+        "texture": 92,
+        "size": [
+          1024,
+          1024
+        ],
+        "colorSpace": "srgb",
+        "channel": 1,
+        "uv1": 6412,
+        "depth": 7.72289718630144,
+        "clock": 600.6499633789062,
+        "start": 599.9999389648438,
+        "calls": 10
+      },
+      "draw": {
+        "sent": 45,
+        "active": 45,
+        "seq": 92,
+        "last": 92
+      }
+    },
+    {
+      "label": "original",
+      "hit": {
+        "mesh": 2254,
+        "geo": 1902,
+        "mat": 210,
+        "texture": 92,
+        "size": [
+          1024,
+          1024
+        ],
+        "colorSpace": "srgb",
+        "channel": 1,
+        "uv1": 6412,
+        "depth": 7.72289718630144,
+        "clock": 601.1499633789062,
+        "start": 599.9999389648438,
+        "calls": 16
+      },
+      "draw": {
+        "sent": 46,
+        "active": 46,
+        "seq": 96,
+        "last": 96
+      }
+    },
+    {
+      "label": "repeat",
+      "hit": {
+        "mesh": 2254,
+        "geo": 1902,
+        "mat": 210,
+        "texture": 92,
+        "size": [
+          1024,
+          1024
+        ],
+        "colorSpace": "srgb",
+        "channel": 1,
+        "uv1": 6412,
+        "depth": 7.72289718630144,
+        "clock": 601.699951171875,
+        "start": 599.9999389648438,
+        "calls": 22
+      },
+      "draw": {
+        "sent": 47,
+        "active": 47,
+        "seq": 102,
+        "last": 102
+      }
+    }
+  ],
+  "meanAbsoluteDisplayRgbError": {
+    "bark": {
+      "rect": [
+        404,
+        350,
+        12,
+        40
+      ],
+      "originalVsHD": 13.28,
+      "hdRepeat": 0,
+      "ordinaryVsHD": 0
+    },
+    "crown": {
+      "rect": [
+        365,
+        32,
+        70,
+        20
+      ],
+      "originalVsHD": 41.304,
+      "hdRepeat": 0.012,
+      "ordinaryVsHD": 0
+    },
+    "sky": {
+      "rect": [
+        20,
+        25,
+        80,
+        40
+      ],
+      "originalVsHD": 0,
+      "hdRepeat": 0,
+      "ordinaryVsHD": 0
+    }
+  },
+  "catalog": {
+    "savanna": [
+      "/content/trees-near/savanna/tree_01/baseColor.webp",
+      "/content/trees-near/savanna/tree_02/baseColor.webp",
+      "/content/trees-near/savanna/tree_03/baseColor.webp",
+      "/content/trees-near/savanna/tree_04/baseColor.webp"
+    ],
+    "mangrove": [
+      "/content/trees-near/mangrove/tree_01/baseColor.webp",
+      "/content/trees-near/mangrove/tree_02/baseColor.webp",
+      "/content/trees-near/mangrove/tree_03/baseColor.webp",
+      "/content/trees-near/mangrove/tree_04/baseColor.webp",
+      "/content/trees-near/mangrove/shrub_01/baseColor.webp"
+    ],
+    "canyons": [
+      "/content/trees-near/canyons/tree_01/baseColor.webp",
+      "/content/trees-near/canyons/tree_02/baseColor.webp",
+      "/content/trees-near/canyons/tree_03/baseColor.webp",
+      "/content/trees-near/canyons/tree_04/baseColor.webp",
+      "/content/trees-near/canyons/shrub_01/baseColor.webp"
+    ],
+    "volcanoes": [
+      "/content/trees-near/volcanoes/tree_01/baseColor.webp",
+      "/content/trees-near/volcanoes/tree_02/baseColor.webp",
+      "/content/trees-near/volcanoes/tree_03/baseColor.webp",
+      "/content/trees-near/volcanoes/tree_04/baseColor.webp",
+      "/content/trees-near/volcanoes/shrub_01/baseColor.webp"
+    ],
+    "grand_river": [
+      "/content/trees-near/grand_river/tree_01/baseColor.webp",
+      "/content/trees-near/grand_river/tree_02/baseColor.webp",
+      "/content/trees-near/grand_river/tree_03/baseColor.webp",
+      "/content/trees-near/grand_river/tree_04/baseColor.webp",
+      "/content/trees-near/grand_river/shrub_01/baseColor.webp"
+    ],
+    "desert": []
+  }
+}

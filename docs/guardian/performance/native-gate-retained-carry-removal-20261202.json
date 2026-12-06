@@ -1,0 +1,201 @@
+{
+  "baseline": "86e22b883e737ae1cf08e17447dea5dd25c0f0b8",
+  "scope": "Native kind2 removal during an acquired Carry16. Preserve the existing timetable, cargo, rig, and surviving gate until ordinary settlement.",
+  "fixture": {
+    "actorId": 900011,
+    "gateId": 1000001,
+    "otherGateId": 1000000,
+    "crateId": 1000004,
+    "mechanismId": 2,
+    "nativeIds": [
+      119,
+      120,
+      121
+    ]
+  },
+  "deterministic": {
+    "priorRejections": {
+      "passed": 0,
+      "failed": 3,
+      "skipped": 30,
+      "sha256": "c32875abeac5cec1fdaf13b555f595be57a46b25e91259daa8279f5f05b8af91"
+    },
+    "integration": {
+      "passed": 78,
+      "failed": 0,
+      "skipped": 0,
+      "sha256": "fb77065f91b89900e618653d03e7285dffaaf1e298ccc3a7e8039780680d79a3"
+    },
+    "rendering": {
+      "passed": 228,
+      "failed": 0,
+      "skipped": 0,
+      "sha256": "b3e037f24971cc9e038be55da4a01400f33bad2ecd07713e6a68c508e927e3e7"
+    },
+    "olderWallProjection": {
+      "before": {
+        "passed": 0,
+        "failed": 1,
+        "skipped": 18,
+        "sha256": "2efa3ea154b30331660ce4a517c78565ff432e074b4dbb4fc8a1567c5d21cbd0"
+      },
+      "after": {
+        "passed": 29,
+        "failed": 0,
+        "skipped": 0,
+        "sha256": "48da88cbc13f9e60e9a88bc7a1a20311059edaa403cfe6a7187847f0634bf0df"
+      }
+    },
+    "originalAcquiredAt": 14.499999999999904,
+    "openingAtRequest": 0.33333333333332626,
+    "removalAt": [
+      14.6999999999999,
+      14.799999999999898,
+      14.6999999999999
+    ],
+    "carryAge": [
+      0.19999998807907104,
+      0.29999998211860657,
+      0.19999998807907104
+    ],
+    "cases": [
+      "same cut",
+      "retimed READY",
+      "cancel then retry",
+      "forged body rejected",
+      "missing Carry clock rejected",
+      "late retired motor rejected",
+      "restored Carry rig prepares Settlement17"
+    ],
+    "publicSaveAfterRemoval": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 35,
+      "sha256": "831fe9a8abc0f44fe8020d9af4f0cbacea7d90678bfd1513cc2562885f602970",
+      "retainsCargoPoseAndPhases": true,
+      "firstDrawAge": 0,
+      "gateIds": [
+        1000000
+      ]
+    },
+    "deliveryAt": 24.39999999999999,
+    "bodyId": 1,
+    "assignmentSequence": 7,
+    "slot": 0,
+    "generation": 6
+  },
+  "abi": {
+    "standalone": {
+      "hash": "a911ae3d7a190dab0dd19af0a6718328eabb107d6ab9f8d5a5528dbcaea7c921",
+      "importsUnchanged": true,
+      "exports": [
+        953,
+        955
+      ],
+      "versions": [
+        1,
+        2
+      ]
+    },
+    "pthread": {
+      "hash": "bbd171ecbceecf1125c744474ed28fb6c87f0f78d84f141289b48c78e588871f",
+      "importsUnchanged": true,
+      "exports": [
+        974,
+        976
+      ],
+      "versions": [
+        1,
+        2
+      ],
+      "publicCounts": [
+        959,
+        961
+      ]
+    },
+    "loaderHash": "56a4cacdd0023e6f881669d4ceeebe4155b64c16bd217d44b17e4b855ec22198",
+    "added": [
+      "nav_gate_removal_retained_deliveries",
+      "nav_gate_removal_retained_deliveries_ptr"
+    ]
+  },
+  "build": {
+    "format": "webgpu-worker with remote Draw and native worker lifecycle",
+    "viteLogSha256": "e23f634a36e43eae674dc6d95cd82d464214924afd94b001c56464520fd5a3a8"
+  },
+  "nvidia": {
+    "sha256": "ac1483276f203786b6fc723e72387b78850600c54f3691b92ac07a45fda6295c",
+    "adapter": "nvidia turing",
+    "viewport": [
+      640,
+      480
+    ],
+    "quality": "muy_baja",
+    "removalRequestedAt": 20.599999999999937,
+    "opening": 0.08333333333333452,
+    "configuredReadyHoldMs": 600,
+    "prepared": {
+      "ticket": 11,
+      "effectiveTime": 20.599999999999937,
+      "owner": {
+        "actorId": 900011,
+        "assignmentSequence": 8,
+        "slot": 0,
+        "generation": 10,
+        "bodyId": 1
+      }
+    },
+    "capturedRoot": {
+      "id": 521,
+      "visible": false
+    },
+    "rootVisibleBetweenReadyAndGo": true,
+    "rootAtFirstInspection": null,
+    "submitted": {
+      "ticket": 12,
+      "effectiveTime": 21.799999999999955,
+      "firstFrameSequence": 92,
+      "inspectedSequence": 92,
+      "retainedGateIds": [
+        1000000
+      ]
+    },
+    "carry": {
+      "ticket": 10,
+      "bodyId": 1,
+      "epoch": 20.549999999999937,
+      "heldAge": 1.1999999284744263,
+      "submittedAge": 1.2999999523162842
+    },
+    "settlement": {
+      "ticket": 14,
+      "effectiveTime": 31.100000000000087,
+      "sequence": 181,
+      "bodyId": 1,
+      "sourceGateIds": [
+        1000000
+      ]
+    },
+    "refund": {
+      "n": "10",
+      "d": "1"
+    },
+    "delivery": {
+      "n": "14",
+      "d": "1"
+    },
+    "drained": true,
+    "gpuErrors": 0,
+    "worstInspectedIntervalMs": 78.599853515625,
+    "interimGraphBeforeFix": {
+      "sha256": "c154364abb27b7900b52f29c459f4dbe3265cead830717c531458ae977092827",
+      "recreatedRoot": 763,
+      "removedRoot": 401
+    }
+  },
+  "open": [
+    "Active Idle22 gate removal",
+    "Device loss during this Carry16 removal",
+    "Full A6-04.e-R4/f-R4 and cadence acceptance"
+  ]
+}

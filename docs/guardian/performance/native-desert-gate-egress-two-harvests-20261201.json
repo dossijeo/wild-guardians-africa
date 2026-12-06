@@ -1,0 +1,322 @@
+{
+  "schemaVersion": 1,
+  "integrationBase": "ab81e4e1518ad1ab7ede58650a1e0639e27ae91d",
+  "snapshotSha256": "cf8ef691130345b0bdbf9bce907732b43d8e35191386d1115a9dc771bb92b282",
+  "receivedReportSha256": "8bc7d75945b1637d6df5d74ccb5564cec1c06e39fed422f130fd232a0eee0c41",
+  "wasm": {
+    "standaloneSha256": "b0779c36ef31eeda6f0adf770f7bc2d2d39439c9cb2d33af00ad52adeedd1af7",
+    "threadedSha256": "2271d0016d63bd30f61006f9a869ce2414c2b3eee53f91ca2af92f11af766b94"
+  },
+  "scenario": {
+    "biome": "desierto",
+    "gateId": 1000000,
+    "harvester": "worker-900011",
+    "yieldingWorker": "worker-900012",
+    "viewport": [
+      640,
+      480
+    ],
+    "quality": "muy_baja",
+    "browser": "Edge",
+    "execution": "Hosted Web Worker, standalone WASM, WebGPU remote Draw"
+  },
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "actorRoots": [
+    {
+      "root": 714,
+      "retainedMeshes": 28
+    },
+    {
+      "root": 715,
+      "retainedMeshes": 28
+    }
+  ],
+  "heldReady": {
+    "at": 14.149999999999912,
+    "parked": [
+      -14,
+      9.1,
+      0.37,
+      7.125,
+      23.25,
+      9.5,
+      40
+    ],
+    "harvester": [
+      -14,
+      3.2,
+      0.37,
+      7.125,
+      23.25,
+      9.5,
+      40
+    ],
+    "taskId": "task-1000005",
+    "opening": 1
+  },
+  "idleYield": {
+    "reference": {
+      "kind": "native-idle-stroll-reference",
+      "version": 1,
+      "actorId": 900012,
+      "bodyId": 2,
+      "centerId": 1000001,
+      "profile": 1,
+      "workerProfile": "youngMale",
+      "bodyFlags": 1,
+      "pose": {
+        "x": -14,
+        "z": 9.1,
+        "yaw": 0.37,
+        "radius": 0.28,
+        "runPhase": 23.25,
+        "walkPhase": 7.125,
+        "carryPhase": 9.5,
+        "runRemaining": 40
+      },
+      "anchor": {
+        "kind": 1,
+        "id": 1000002,
+        "x": -14,
+        "z": 9.1,
+        "radius": 3
+      },
+      "sourceCycleSequence": 8,
+      "sourceDecisionSequence": 9,
+      "requestedAt": 12.84999999999994,
+      "walkRng": 2274908837,
+      "approachRetry": 0,
+      "idleSeconds": 3.799999952316284,
+      "destination": {
+        "x": -12.585786819458008,
+        "z": 10.514213562011719
+      },
+      "expectedRouteHandle": {
+        "authorityEpoch": "841a473d-ff3c-4e91-88e5-d5577f7fcc16/1",
+        "session": 1,
+        "slot": 1,
+        "generation": 2
+      },
+      "sourceControlSequence": 9,
+      "worldBoundary": {
+        "version": 1,
+        "authorityEpoch": "841a473d-ff3c-4e91-88e5-d5577f7fcc16/1",
+        "nativeSession": 1,
+        "ticket": 9,
+        "effectiveTime": 14.499999999999904
+      },
+      "endTime": 17.961486167851852
+    }
+  },
+  "pause": {
+    "at": 30.500000000000078,
+    "pose": [
+      -13.998625905967117,
+      11.746017676291862,
+      3.116143720892157,
+      19.070768976570374,
+      23.25,
+      9.575000000000001,
+      40
+    ],
+    "opening": 1,
+    "world": {
+      "version": 1,
+      "authorityEpoch": "841a473d-ff3c-4e91-88e5-d5577f7fcc16/1",
+      "nativeSession": 1,
+      "ticket": 17,
+      "effectiveTime": 30.450000000000077
+    }
+  },
+  "harvests": [
+    {
+      "submissions": [
+        {
+          "name": "Task14",
+          "body": 1,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "841a473d-ff3c-4e91-88e5-d5577f7fcc16/1",
+            "nativeSession": 1,
+            "ticket": 11,
+            "effectiveTime": 16.949999999999886
+          },
+          "sequence": 58,
+          "gateIds": [
+            1000000
+          ],
+          "relativeTime": 0,
+          "clockElapsed": 16.949999999999886
+        },
+        {
+          "name": "Harvest15",
+          "body": 1,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "841a473d-ff3c-4e91-88e5-d5577f7fcc16/1",
+            "nativeSession": 1,
+            "ticket": 15,
+            "effectiveTime": 25.900000000000013
+          },
+          "sequence": 146,
+          "gateIds": [
+            1000000
+          ],
+          "relativeTime": 0,
+          "clockElapsed": 25.900000000000013
+        },
+        {
+          "name": "Carry16",
+          "body": 1,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "841a473d-ff3c-4e91-88e5-d5577f7fcc16/1",
+            "nativeSession": 1,
+            "ticket": 17,
+            "effectiveTime": 30.450000000000077
+          },
+          "sequence": 178,
+          "gateIds": [
+            1000000
+          ],
+          "relativeTime": 0,
+          "clockElapsed": 30.450000000000077
+        },
+        {
+          "name": "Settle17",
+          "body": 1,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "841a473d-ff3c-4e91-88e5-d5577f7fcc16/1",
+            "nativeSession": 1,
+            "ticket": 21,
+            "effectiveTime": 41.3500000000009
+          },
+          "sequence": 283,
+          "gateIds": [
+            1000000
+          ],
+          "relativeTime": null,
+          "clockElapsed": 41.3500000000009
+        }
+      ],
+      "delivery": {
+        "id": "event-29212",
+        "type": "CrateDelivered",
+        "workerId": "worker-900011",
+        "targetId": "crate-1000007",
+        "species": "mijo",
+        "multiplyIncome": {
+          "n": "0",
+          "d": "1"
+        },
+        "simulationTime": 41.3500000000009
+      },
+      "ledgerEntry": "deliver:crate-1000007"
+    },
+    {
+      "submissions": [
+        {
+          "name": "Task14",
+          "body": 1,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "841a473d-ff3c-4e91-88e5-d5577f7fcc16/1",
+            "nativeSession": 1,
+            "ticket": 23,
+            "effectiveTime": 42.500000000000995
+          },
+          "sequence": 284,
+          "gateIds": [
+            1000000
+          ],
+          "relativeTime": 0,
+          "clockElapsed": 42.500000000000995
+        },
+        {
+          "name": "Harvest15",
+          "body": 1,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "841a473d-ff3c-4e91-88e5-d5577f7fcc16/1",
+            "nativeSession": 1,
+            "ticket": 27,
+            "effectiveTime": 57.150000000002244
+          },
+          "sequence": 444,
+          "gateIds": [
+            1000000
+          ],
+          "relativeTime": 0,
+          "clockElapsed": 57.150000000002244
+        },
+        {
+          "name": "Carry16",
+          "body": 1,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "841a473d-ff3c-4e91-88e5-d5577f7fcc16/1",
+            "nativeSession": 1,
+            "ticket": 29,
+            "effectiveTime": 60.30000000000251
+          },
+          "sequence": 477,
+          "gateIds": [
+            1000000
+          ],
+          "relativeTime": 0,
+          "clockElapsed": 60.30000000000251
+        },
+        {
+          "name": "Settle17",
+          "body": 1,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "841a473d-ff3c-4e91-88e5-d5577f7fcc16/1",
+            "nativeSession": 1,
+            "ticket": 33,
+            "effectiveTime": 74.85000000000221
+          },
+          "sequence": 620,
+          "gateIds": [
+            1000000
+          ],
+          "relativeTime": null,
+          "clockElapsed": 74.85000000000221
+        }
+      ],
+      "delivery": {
+        "id": "event-29215",
+        "type": "CrateDelivered",
+        "workerId": "worker-900011",
+        "targetId": "crate-1000008",
+        "species": "mijo",
+        "multiplyIncome": {
+          "n": "0",
+          "d": "1"
+        },
+        "simulationTime": 74.85000000000221
+      },
+      "ledgerEntry": "deliver:crate-1000008"
+    }
+  ],
+  "final": {
+    "sequence": 620,
+    "failed": false,
+    "gpuErrors": 0,
+    "drawErrors": [],
+    "drained": true
+  },
+  "errors": {
+    "page": [],
+    "console": [],
+    "resource": []
+  },
+  "limits": [
+    "Both workers are already hired in the input; the audit does not combine the new hire with the two harvests.",
+    "No save/recovery or display-cadence qualification."
+  ]
+}

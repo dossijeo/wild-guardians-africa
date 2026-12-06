@@ -1,0 +1,199 @@
+{
+  "schemaVersion": 1,
+  "featureCommit": "f1c3e8b0547ddbfa7df2dd3e12c58d7a47501986",
+  "snapshotSha256": "b569c35d60a6d4ed950e73aa42a2a68de9393ce5cbdeee422874741e06844cbd",
+  "receivedReportSha256": "9986be1c4c7f29851a6fb5a2c8e60396c173b0cff973d6ea183dafe9611ff4bd",
+  "wasm": {
+    "standaloneSha256": "9a6359e92db5b2a937b92c2921189d24a6fe6e7e23536a11abbe5c693be463cf",
+    "threadedSha256": "44255fe03ee8e346b1c647db3556a98ba3545c8d7ef4e234fa08161eee4dd11e"
+  },
+  "scenario": {
+    "biome": "desierto",
+    "gateId": 1000000,
+    "worker": "worker-900011",
+    "parkedWorker": "worker-900012",
+    "viewport": [
+      640,
+      480
+    ],
+    "quality": "muy_baja",
+    "browser": "Edge",
+    "execution": "Hosted Web Worker, standalone WASM, WebGPU remote Draw"
+  },
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "actorRoots": [
+    {
+      "root": 754,
+      "meshes": 28,
+      "retained": 28
+    },
+    {
+      "root": 755,
+      "meshes": 28,
+      "retained": 28
+    }
+  ],
+  "body": 1,
+  "task": {
+    "targetId": 1000003,
+    "ticket": 9,
+    "effectiveTime": 13.499999999999925
+  },
+  "action": {
+    "ticket": 11,
+    "effectiveTime": 23.149999999999974,
+    "firstPickedFrame": 114
+  },
+  "carry": {
+    "ticket": 15,
+    "effectiveTime": 28.350000000000048,
+    "gateIds": [
+      1000000
+    ]
+  },
+  "settlement": {
+    "ticket": 19,
+    "effectiveTime": 39.25000000000072,
+    "gameEvent": {
+      "id": "event-29210",
+      "type": "CrateDelivered",
+      "workerId": "worker-900011",
+      "targetId": "crate-1000005",
+      "species": "mijo",
+      "multiplyIncome": {
+        "n": "0",
+        "d": "1"
+      },
+      "simulationTime": 39.25000000000072
+    },
+    "confirmedLedgerEntryId": "deliver:crate-1000005"
+  },
+  "bypass": {
+    "parkedPose": [
+      -14,
+      5.1,
+      0.37,
+      7.125,
+      23.25,
+      9.5,
+      40
+    ],
+    "closest": {
+      "at": 15.949999999999873,
+      "x": -13.410596796215744,
+      "z": 5.107857242468437,
+      "opening": 1,
+      "admission": "native-task",
+      "peer": [
+        -14,
+        5.1,
+        0.37,
+        7.125,
+        23.25,
+        9.5,
+        40
+      ]
+    },
+    "lateralDistance": 0.589403203784256
+  },
+  "approachGate": {
+    "at": 18.69999999999991,
+    "x": -13.949600219726562,
+    "z": 8.01165316119706,
+    "opening": 1,
+    "admission": "native-task",
+    "peer": [
+      -14,
+      5.1,
+      0.37,
+      7.125,
+      23.25,
+      9.5,
+      40
+    ]
+  },
+  "returnGate": {
+    "at": 31.500000000000092,
+    "x": -13.949600219726562,
+    "z": 8.398641535657088,
+    "opening": 1
+  },
+  "picked": {
+    "actorId": "worker-900011",
+    "picks": [
+      "plant-1000003",
+      "plant-1000003",
+      "worker-900011"
+    ],
+    "height": 12.458118438720703,
+    "projection": [
+      -3,
+      28.42777156829834,
+      23
+    ]
+  },
+  "physicalSubmissions": [
+    {
+      "kind": "physical-task-detour-draw",
+      "ticket": 9,
+      "sequence": 25,
+      "elapsed": 13.499999999999925,
+      "start": true,
+      "carry": false,
+      "settled": false,
+      "gates": [
+        1000000
+      ],
+      "body": 1,
+      "relativeTime": 0
+    },
+    {
+      "kind": "physical-task-detour-draw",
+      "ticket": 15,
+      "sequence": 143,
+      "elapsed": 28.350000000000048,
+      "start": false,
+      "carry": true,
+      "settled": false,
+      "gates": [
+        1000000
+      ],
+      "body": 1,
+      "relativeTime": 0
+    },
+    {
+      "kind": "physical-task-detour-draw",
+      "ticket": 19,
+      "sequence": 240,
+      "elapsed": 39.30000000000072,
+      "start": false,
+      "carry": false,
+      "settled": true,
+      "gates": [
+        1000000
+      ],
+      "body": null,
+      "relativeTime": null
+    }
+  ],
+  "final": {
+    "sequence": 240,
+    "failed": false,
+    "gpuErrors": 0,
+    "drawErrors": [],
+    "drained": true
+  },
+  "errors": {
+    "page": [],
+    "console": [],
+    "resource": []
+  },
+  "limits": [
+    "Single authored Desert crossing and two workers",
+    "Stock simulation and Draw, instrumentation observes receipts and triggers a harvest command",
+    "No display-cadence qualification"
+  ]
+}

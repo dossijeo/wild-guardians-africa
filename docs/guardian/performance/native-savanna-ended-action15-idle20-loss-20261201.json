@@ -1,0 +1,131 @@
+{
+  "baseline": "c31dc39b11a0eef26bb6d0857cc03ab7e638d81b",
+  "scope": "Three paid Sabana 714 workers, completed Action15 with an unacquired watering consequence, retained Farm23 at its endpoint, and Idle21 with inherited phase. The archived public checkpoint was loaded with wildEngineWorldVersion 1. The QA harness holds only the original Idle20 callback before READY and explicitly destroys the device. No raid or gate.",
+  "deterministic": {
+    "at": 78.90000000000128,
+    "members": [
+      {
+        "kind": 23,
+        "actorId": 8
+      },
+      {
+        "kind": 15,
+        "actorId": 10
+      },
+      {
+        "kind": 21,
+        "actorId": 6
+      }
+    ],
+    "bothRetirementOrders": true,
+    "rejectsUnsubmittedFrame": true,
+    "rejectsFalsifiedActionCompletion": true,
+    "oldSuccessorCancelled": true,
+    "repreparedIdle20": true,
+    "wateredOnce": true,
+    "baselineTapSha256": "80eb278418b7b66cb0fde7eb98a13dfd3f5abab854d8dc76ab58774d9c4b7691",
+    "probeSha256": "e32db97de754a9c9c469b192f70cdd815f19722e48151c6c1eeb7c3bbfc08506"
+  },
+  "physical": {
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing"
+    },
+    "holdId": 334,
+    "publicationFloor": 940,
+    "at": 79.95000000000127,
+    "originalRetired": true,
+    "callbacksSettled": true,
+    "oldFrame": 323,
+    "actionEnd": 79.80000000000155,
+    "abandonedIdle": {
+      "ticket": 13,
+      "at": 79.90000000000127,
+      "minimumPublication": 938
+    },
+    "firstReplacementFrame": 1,
+    "worldTicket": 12,
+    "clocks": [
+      {
+        "actor": 6,
+        "kind": "nativeIdleCycle",
+        "ticket": 10,
+        "bodyId": 1,
+        "age": 17.099998474121094
+      },
+      {
+        "actor": 8,
+        "kind": "nativeFarmArrival",
+        "ticket": 4,
+        "bodyId": 2,
+        "age": 30.582008361816406
+      },
+      {
+        "actor": 10,
+        "kind": "nativeAction",
+        "ticket": 12,
+        "bodyId": 3,
+        "age": 4.799999713897705
+      }
+    ],
+    "picks": [
+      "worker-8",
+      "worker-10",
+      "worker-6"
+    ],
+    "pickedBeforeActivation": true,
+    "successor": {
+      "ticket": 15,
+      "bodyId": 3,
+      "at": 81.75000000000117,
+      "firstFrame": 9
+    },
+    "watering": {
+      "id": "event-8",
+      "type": "WaterSatisfied",
+      "workerId": "worker-10",
+      "targetId": "plant-3",
+      "simulationTime": 81.75000000000117,
+      "count": 1
+    },
+    "balance": {
+      "n": "450",
+      "d": "1"
+    },
+    "ledgerPreserved": true,
+    "drained": true,
+    "pageErrors": [],
+    "httpErrors": [],
+    "consoleDiagnostics": [
+      {
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:5298/favicon.ico"
+      },
+      {
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:5298/favicon.ico"
+      },
+      {
+        "text": "THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: Device was destroyed.\nReason: destroyed",
+        "url": "http://127.0.0.1:5298/.cache/flee-mixed/vite-menu-phase-cuts/deps/chunk-4LGQLZ6N.js?v=108c2005"
+      }
+    ]
+  },
+  "regression": {
+    "passed": 357,
+    "failed": 0,
+    "skipped": 0,
+    "sha256": "a455e8b0b4dd4600169fc5257c43eefa1e9f1f0b272817424845c9a9a2358b3b"
+  },
+  "productionBuild": {
+    "modules": 760,
+    "seconds": 61,
+    "sha256": "027258377219f36a7d90ebc5e22cf1762ea14578fd0b49d9fee5edf3c15a577b"
+  },
+  "evidence": {
+    "raw": "native-savanna-ended-action15-idle20-loss-20261201-extended.json",
+    "rawSha256": "244376212f80ebca9f5f6e4ca6111d3b1e894b41957d2c027a54bec9becfd63c",
+    "harnessSha256": "cf094a4a0f61bfe17ba9ee367b58cdd4ccfb1f8ca9322d76627407ee0883a572",
+    "saveSha256": "4014dc987a63412bd716ea0e2efc898e7b976bc0a4e9b51bd860a32fa89da0e0"
+  }
+}

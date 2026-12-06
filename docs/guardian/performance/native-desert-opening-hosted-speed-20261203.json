@@ -1,0 +1,171 @@
+{
+  "scope": "Desert 712, genuine paid-gate Continue save with adjusted night time for the controlled boundary. External QA stages 50 ms Hosted wakeups through the speed switch. The remaining raid runs with the regular Hosted scheduler. Selected WebGPU submissions are observed.",
+  "revision": "b964a27695455b83d8cfef0c38d4397ef6421f9f",
+  "authorityEpoch": "1b57a36c-a207-44c6-8006-87fcb4354653/1",
+  "nativeSession": 1,
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing",
+    "device": "",
+    "description": "",
+    "imageCopyPreparation": {
+      "version": 1,
+      "formats": [
+        "rgba8unorm",
+        "rgba8unorm-srgb"
+      ],
+      "completed": true,
+      "milliseconds": 82.9400000013411
+    }
+  },
+  "fixture": {
+    "sha256": "010c279da111253066d1f441f2ba12e8f3e4c34729ddd88958eed6d2cde522ab",
+    "elapsed": 250.2500000000268,
+    "originalTime": 321.5,
+    "time": 321.1000000000268,
+    "scheduledBirth": 252.15,
+    "wildEngineWorldVersion": 1
+  },
+  "civil": {
+    "bodyId": 1,
+    "ticket": 1,
+    "gateId": 7,
+    "gateTicket": 1,
+    "normal": {
+      "sequence": 44,
+      "rate": 1,
+      "elapsed": 251.70000000002713,
+      "committedThrough": 251.70000000002713,
+      "gateElapsed": 251.69999992850123,
+      "homeElapsed": 251.69999992850123,
+      "homeRelativeTime": 1.4499999284744263
+    },
+    "accelerated": {
+      "sequence": 45,
+      "rate": 5,
+      "elapsed": 251.86107543948026,
+      "committedThrough": 251.95000000002713,
+      "gateElapsed": 251.86107540133295,
+      "homeElapsed": 251.86107540133295,
+      "homeRelativeTime": 1.6110754013061523
+    },
+    "realStepMs": 50,
+    "confirmedStepMs": 250
+  },
+  "raid": {
+    "spawnAt": 252.15000000000157,
+    "continuedOpening": [
+      {
+        "sequence": 48,
+        "rate": 1,
+        "elapsed": 252.16000000000668,
+        "committedThrough": 252.16000000000668,
+        "gateElapsed": 252.1599999666482,
+        "homeElapsed": 252.14999997618494,
+        "homeRelativeTime": 1.899999976158142
+      },
+      {
+        "sequence": 48,
+        "rate": 1,
+        "elapsed": 252.2118752441422,
+        "committedThrough": 252.3100000000067,
+        "gateElapsed": 252.2118752002984,
+        "homeElapsed": 252.14999997618494,
+        "homeRelativeTime": 1.899999976158142
+      },
+      {
+        "sequence": 48,
+        "rate": 1,
+        "elapsed": 252.24092529297033,
+        "committedThrough": 252.36000000000672,
+        "gateElapsed": 252.24092519285975,
+        "homeElapsed": 252.14999997618494,
+        "homeRelativeTime": 1.899999976158142
+      }
+    ],
+    "flightHome": {
+      "sequence": 51,
+      "rate": 1,
+      "elapsed": 257.21000000000646,
+      "committedThrough": 257.21000000000646,
+      "gateElapsed": 255.06000000000734,
+      "homeElapsed": 255.06000000000734,
+      "homeRelativeTime": 0
+    },
+    "sharedSubmission": {
+      "sequence": 53,
+      "rate": 1,
+      "elapsed": 258.9100000000049,
+      "committedThrough": 258.9100000000049,
+      "gateElapsed": 256.75999992848176,
+      "homeElapsed": 256.75999992848176,
+      "homeRelativeTime": 1.6999999284744263,
+      "animalBodyId": 2,
+      "animalTicket": 7
+    },
+    "home19": {
+      "ticket": 10,
+      "at": 267.75999999999686
+    },
+    "hits": [
+      {
+        "attackId": "attack-38",
+        "targetId": "structure-2",
+        "at": 300.30999999996726
+      },
+      {
+        "attackId": "attack-41",
+        "targetId": "structure-2",
+        "at": 307.25999999996094
+      }
+    ],
+    "centerHp": 560,
+    "refuge": "home",
+    "endedAt": 322.39999999994717,
+    "absence": 454,
+    "afterRaid": {
+      "sequence": 454,
+      "rate": 5,
+      "elapsed": 322.4499999999472,
+      "committedThrough": 322.4499999999472,
+      "gateElapsed": 265.1794858551099
+    },
+    "ledgerUnchanged": true,
+    "drained": true
+  },
+  "diagnostics": {
+    "pageErrors": 0,
+    "nativeFaults": 0,
+    "favicon404": 2
+  },
+  "deterministicReplay": {
+    "sourceRevision": "f87afb627",
+    "command": "node tools/guardian/replay_desert_opening_rate.mjs",
+    "fixture": "tests/fixtures/desierto712-d1-moving-night-home.json.gz",
+    "scope": "Production Game and WASM, control and preparation ports, deterministic Draw device. The saved night clock gets the same alignment as the physical run. The replay sends directed authority advances and does not measure Hosted scheduling or GPU performance.",
+    "switchedRuns": 2,
+    "matches": {
+      "gameEvents": 7,
+      "nativeAcquisitions": 8,
+      "drawSamples": 39,
+      "distinctDrawPackages": 8,
+      "finalSnapshotSha256": "ca7d7d413f9fbb9b6c1517a38f8891d03e7058752c3d0e799e542d2aa68d96bf",
+      "drawComparisonExcludes": ["authorityEpoch"]
+    },
+    "fixedRateControl": {
+      "sameEventIdsAndPayloadsApartFromTimestamps": true,
+      "sameLedgerAndFinalWorkerPose": true,
+      "birthAt": [252.15000000000157, 252.15000000000217],
+      "flightAcquiredAt": [252.16000000000668, 252.15000000000217],
+      "hitTimes": [[293.50999999997345, 298.1599999999692], [293.49999999996896, 298.14999999996473]],
+      "homeAcquiredAt": [262.41000000000173, 262.39999999999725],
+      "raidEndedAt": [320.6299999999488, 320.6199999999443],
+      "timeArrayOrder": ["switched", "fixed"]
+    },
+    "drainedRuns": 3
+  },
+  "artifacts": {
+    "raw": "native-desert-opening-hosted-speed-20261203-policy-extended.json",
+    "rawSha256": "4ebfb62e02ed7b9eaf1fcaaac01a3fd42303abbf6fd68f13c98a6eaf32335ea1"
+  }
+}

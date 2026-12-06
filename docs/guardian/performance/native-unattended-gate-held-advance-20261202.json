@@ -1,0 +1,107 @@
+{
+  "ok": true,
+  "revision": "7f47b432469ee128bf2998cbd27f3afc3f867f58",
+  "fixtureSha256": "bd5f354468e615f750e71b597eb5f93af084969a9f02cb8aa94002188b3dd050",
+  "rawSha256": "ad0cb961cec8ed3a19ef9b86b6362f205f34eab85c5e03b1ce102c0216085a68",
+  "addedWorldVersion": 1,
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing",
+    "device": "",
+    "description": "",
+    "imageCopyPreparation": {
+      "version": 1,
+      "formats": [
+        "rgba8unorm",
+        "rgba8unorm-srgb"
+      ],
+      "completed": true,
+      "milliseconds": 78.92500001192093
+    }
+  },
+  "gate": {
+    "id": "structure-7",
+    "opening": 0.6666666666669698,
+    "held": {
+      "kind": "mutation-drained-held",
+      "boundary": {
+        "version": 1,
+        "authorityEpoch": "1cc74a83-600c-4317-891e-9261e638dc9b/1",
+        "nativeSession": 1,
+        "ticket": 1,
+        "effectiveTime": 274.79999999998427
+      },
+      "holdId": 1,
+      "at": 1796195767518.665
+    },
+    "ack": {
+      "kind": "mutation-ack",
+      "boundary": {
+        "version": 1,
+        "authorityEpoch": "1cc74a83-600c-4317-891e-9261e638dc9b/1",
+        "nativeSession": 1,
+        "ticket": 1,
+        "effectiveTime": 274.79999999998427
+      },
+      "holdId": 1,
+      "at": 1796195768034.2551
+    },
+    "release": {
+      "kind": "mutation-release",
+      "boundary": {
+        "version": 1,
+        "authorityEpoch": "1cc74a83-600c-4317-891e-9261e638dc9b/1",
+        "nativeSession": 1,
+        "ticket": 1,
+        "effectiveTime": 274.79999999998427
+      },
+      "holdId": 1,
+      "at": 1796195768038.8901
+    },
+    "submission": {
+      "kind": "gate-submitted",
+      "receipt": {
+        "version": 1,
+        "sequence": 30,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "1cc74a83-600c-4317-891e-9261e638dc9b/1",
+          "nativeSession": 1,
+          "ticket": 1,
+          "effectiveTime": 274.79999999998427
+        },
+        "elapsed": 274.79999999998427,
+        "gateIds": [
+          7
+        ]
+      },
+      "at": 1796195768044.0552
+    },
+    "awaiting": {
+      "kind": "advance-await",
+      "sequence": 15,
+      "at": 1796195766584.01
+    },
+    "result": {
+      "kind": "advance-result",
+      "sequence": 15,
+      "elapsed": 274.8499999999842,
+      "at": 1796195768068.065
+    },
+    "closed": {
+      "opening": 0,
+      "elapsed": 275.24999999998386
+    },
+    "drained": {
+      "kind": "draw-drained",
+      "harvestEpochs": [],
+      "maxElapsed": 275.24999999998386,
+      "maxSequence": 32,
+      "maxHarvestAge": null
+    }
+  },
+  "errors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ]
+}

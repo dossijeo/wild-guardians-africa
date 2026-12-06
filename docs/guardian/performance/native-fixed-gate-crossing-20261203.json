@@ -1,0 +1,138 @@
+{
+  "scenario": "Desierto 983, a paid Piedra passage installed over an acquired Farm23",
+  "source": "tests/fixtures/desierto983-gated-flight-input.json.gz",
+  "gate": {"x": -14.15, "z": 8.2, "yaw": 0, "nativeIds": [116, 117, 118]},
+  "wasm": {
+    "standaloneSha256": "ca4a8a0468f230cc0c1f61d25a0013878ac83b2ba40fe356a19e4b26210bf7a5",
+    "pthreadSha256": "90feffc75feb523862806c760d61f7bb08b8f9aa57671f9c264455b93e45a325"
+  },
+  "regressions": {
+    "passed": 114,
+    "failed": 0,
+    "skipped": 0,
+    "spatialSelectionPassed": 90,
+    "oldStandalone": "Both acquired fixed passage cases returned -2 instead of certifying the worker segment.",
+    "standaloneAndPthread": "An acquired Adobe or Piedra triple certifies worker passage while an unowned envelope with the same pass mask returns -2. Neither installed pylon nor the envelope can be changed individually.",
+    "ordinaryAuthority": "Farm stays admitted through the purchase. Home reuses the body. Public save and cold authority restore keep the triple, and both scenarios reach four center hits, one RaidEnded, and the original worker back in Idle.",
+    "pairedAnimal": {"origin": [-6.7, 20.1], "target": "structure-2", "ungatedXAtZ8_2": -17, "fixedGateXAtZ8_2": -11}
+  },
+  "nvidia": {
+    "device": "NVIDIA GeForce GTX 1660",
+    "path": "Edge, public Continue, native authority checkpoint after the paid gate was acquired",
+    "actorId": 900011,
+    "bodyId": 1,
+    "ticket": 1,
+    "sampledSubmits": 90,
+    "first": {"sequence": 21, "clockElapsed": 10, "relativeTime": 0, "routePosition": [-14, 11.8]},
+    "last": {"sequence": 60, "clockElapsed": 16.149999999999874, "relativeTime": 6.1111226081848145, "routeEndpoint": [-14, 5.199999809265137]},
+    "limit": "RaidSpawned was observed. Neither Home18 nor Route26 was observed when the harness stopped at elapsed 110.1. This run certifies the submitted Farm crossing only. It does not provide a mixed-render, cadence or public drain receipt."
+  },
+  "lateStopFollowUp": {
+    "baseline": "At RaidSpawned (13.40), authority selected the same center, sourced Stop24 from Farm23 assignment 3 and retained the animal at its origin. READY3 was stale at 14.65. The subsequent attempt was blocked at 16.50, after Farm23 ended at 16.1111113. The worker remained pending-farm-flight-stop at the executed endpoint.",
+    "cpu": "The fixed Piedra public restore holds the first Stop READY past Farm's endpoint. It observes the discarded proposal and a Home request carrying the original spawn sequence, body and endpoint pose. The run continues through the raid and civil return. The original authority stalls in pending-farm-flight-stop.",
+    "nvidia": {
+      "device": "NVIDIA GeForce GTX 1660",
+      "route": "Edge, public Continue, native authority checkpoint, first Stop READY held about 3513 ms",
+      "spawnSequence": 29211,
+      "farmEndpoint": {"frameSequence": 68, "bodyId": 1, "position": [-14, 5.199999809265137]},
+      "homeRequest": {"requestedAt": 19.849999999999927, "bodyId": 1, "position": [-14, 5.199999809265137]},
+      "homeSubmissions": {"first": 80, "last": 102, "preparedTicket": 5, "firstAge": 0, "endPosition": [-14, 11.799999809265135]},
+      "animalSubmissions": {"first": 105, "firstAge": 0, "preparedTicket": 9, "acquiredTicket": 10, "bodyId": 2, "crossingFrame": 268, "positionAfterGate": [-11, 8.064187721478909]},
+      "drainedAtPublicMenu": true,
+      "errors": 0,
+      "receiptSha256": "c348d50ec4bf2a083724869f0bd811b9f635dcdcb1a17fd379bd2f7f7e2e23c1",
+      "scope": "This hardware observation ends during the approach, after the animal has passed the plane of the gate. Full raid runs are recorded below."
+    }
+  },
+  "fullDayNvidia": {
+    "sourceCommit": "bd19bc6f5e013e4edbadc581112ace9128cea1df",
+    "entry": "Edge public Continue, Desert 983 paid Piedra checkpoint, explicit native Worker profile, NVIDIA GeForce GTX 1660",
+    "invariants": {
+      "spawn": "event-29211",
+      "animal": "animal-1000002",
+      "animalBody": 2,
+      "animalXAtGatePlane": -11,
+      "hitIds": ["attack-29214", "attack-29217", "attack-29220", "attack-29223"],
+      "center": "structure-2",
+      "centerHpAfterEachHit": [580, 560, 540, 520],
+      "worker": "worker-900011",
+      "person": "person-5",
+      "contractDay": 15,
+      "workerHits": 0,
+      "outboundFarmAndHomeBody": 1,
+      "returnFarmAndIdleBody": 3,
+      "goneEvents": 1,
+      "raidEndedEvents": 1
+    },
+    "completedFarmHandoff": {
+      "homeSourceTime": 19.549999999999923,
+      "homeSourcePosition": [-14, 5.199999809265137],
+      "homeFrame": 72,
+      "animalCrossingFrame": 262,
+      "strikeFrames": [335, 348, 363, 398],
+      "firstStrikeAges": [0, 0, 0, 0],
+      "retreatFrame": 425,
+      "raidEndedAt": 94.62000000000108,
+      "firstFrameWithoutAnimal": 521,
+      "civilReturnFrame": 522,
+      "idleFrame": 556,
+      "idleAt": 105.25000000000048,
+      "scope": "Offline verification of actual Draw and Game facts through Idle. The harness selected the terminal zero-duration approach for its motion assertion and exited before the public menu drain.",
+      "receiptSha256": "1af6f2bf0b7292401117f0cc3c5b70b7d2a4f1d6cfae50267b9ccb060a844669"
+    },
+    "acquiredStopHandoff": {
+      "stopReadyHeldMs": 3505.48,
+      "stopCommittedAt": 15.549999999999882,
+      "homeSourcePosition": [-14, 5.806000000000126],
+      "homeFrame": 58,
+      "animalCrossingFrame": 253,
+      "strikeFrames": [323, 337, 352, 389],
+      "firstStrikeAges": [0, 0, 0, 0],
+      "retreatFrame": 416,
+      "raidEndedAt": 92.42000000000121,
+      "firstFrameWithoutAnimal": 513,
+      "civilReturnFrame": 514,
+      "idleFrame": 556,
+      "idleAt": 103.50000000000058,
+      "drainedAtPublicMenu": true,
+      "errors": 0,
+      "receiptSha256": "5c9856b24188acadcde4bfdd93ab6c888d579852102e13abe7119fd05df83771"
+    },
+    "logicalTimeHold": {
+      "heldAt": 14.549999999999903,
+      "releaseCondition": "Farm endpoint plus 0.1 simulation seconds",
+      "farmEndpointAt": 16.111111287717463,
+      "lastSimulatedTime": 15.399999999999885,
+      "lastDrawSequence": 55,
+      "journal": {"base": 66, "candidate": 131, "through": 193, "entries": 127, "highWatermark": 128},
+      "receiptSha256": "31cde69dac3cfeef9c2549cc907cbc0e1ed317d324d139a6aab55e0a1f3c84a3",
+      "outcome": "Authority's ordinary preparation deadline elapsed while the logical release condition was still pending. The checkpoint candidate had no acknowledgement in the final Hosted sample. This ordering requires a separate control before attributing the unacknowledged checkpoint to Stop24."
+    },
+    "scope": "Functional hardware results from the public reload. Pause and speed coverage comes from the separately recorded moving-gate scenarios. Cadence remains open."
+  },
+  "stopDeadlineRecovery": {
+    "baseline": "With the first READY retained until Farm's endpoint plus 0.1 simulation seconds, Hosted remained at 15.40 while candidate checkpoint 131 awaited acknowledgement. The 10 s preparation deadline faulted the authority.",
+    "cpu": "The two controls advance the real transport timer. Both reproduce a fault on the first timeout in the baseline. The candidate rejects the old packet and admits a fresh ticket for the same Farm source. A second timeout remains terminal even after the old callback is released.",
+    "nvidia": {
+      "firstPreparedTicket": 3,
+      "firstReadyWithheldAt": 14.899999999999896,
+      "retryAt": 15.799999999999876,
+      "firstStageToRetryMs": 10012.87,
+      "retryPreparedTicket": 4,
+      "retryOutcome": "The second stop proposal became stale after Farm reached its endpoint. The original spawn 29211 and body 1 supplied Home18 from the executed pose.",
+      "homeRequestedAt": 19.799999999999926,
+      "homePosition": [-14, 5.199999809265137],
+      "homeFrame": 63,
+      "strikeFrames": [329, 341, 355, 390],
+      "centerHpAfterEachHit": [580, 560, 540, 520],
+      "raidEndedAt": 100.22000000000077,
+      "firstFrameWithoutAnimal": 517,
+      "idleFrame": 557,
+      "idleAt": 111.40000000000013,
+      "lastConfirmedJournalBase": 2276,
+      "drainedAtPublicMenu": true,
+      "errors": 0,
+      "receiptSha256": "196a9fc37006ff08d2f6f262c42a9340fb995232c4d4bf4780c3166109d2bc54"
+    }
+  }
+}

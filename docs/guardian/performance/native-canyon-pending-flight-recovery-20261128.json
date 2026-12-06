@@ -1,0 +1,56 @@
+{
+  "base": "d2536ce93b7c218ecedb7e6a397bd044d25062d1",
+  "scenario": {
+    "biome": "gran-canon",
+    "seed": 712,
+    "profile": "nativeWorkerLifecycle",
+    "sourceElapsed": 369.99999999997897,
+    "raidSpawnedAt": 370.50227023610876,
+    "cut": "Live night raid with the first flight Home18 READY held, before the worker or the animal acquires its flight motion. The original Home route had already been revoked."
+  },
+  "hardware": {
+    "vendor": "nvidia",
+    "architecture": "turing",
+    "heldElapsed": 370.54999999997847,
+    "hold": 16,
+    "checkpointPublication": 1,
+    "replayedThroughPublication": 14,
+    "firstReplacementDraw": 1,
+    "committedWorldTicket": 2,
+    "retiredReadyTicket": 3,
+    "replacementReadyTicket": 4,
+    "stationaryDrawRouteBindingCount": 0,
+    "requests": [
+      {"kind": 18, "entity": "worker-4", "body": 1, "requestSequence": 4},
+      {"kind": 26, "entity": "animal-5", "body": 2, "requestSequence": 5}
+    ],
+    "pickedBeforeActivation": ["worker-4", "animal-5"],
+    "jointRouteDraw": 5,
+    "firstAges": [0, 0],
+    "workerAbsenceDraw": 64,
+    "animalAbsenceDraw": 230,
+    "hits": ["attack-7", "attack-10"],
+    "centerHp": [600, 580, 560],
+    "ledgerPreserved": true,
+    "dawnElapsed": 599.999999999963,
+    "replacementDrained": true,
+    "replacementDrawErrors": [],
+    "browserConsole": ["Expected device destruction", "HTTP 404 with URL unavailable in the capture"]
+  },
+  "controls": {
+    "baseline": "Retiring the original preparer with READY held failed native production.",
+    "candidate": "The fence rejects the missing witness and the substituted world ticket. The valid replacement keeps both declarations and positions and uses fresh preparations.",
+    "recoverySelection": {"passed": 10, "failed": 0, "filteredOut": 24},
+    "worldAdmissionSuite": {"passed": 6, "failed": 0}
+  },
+  "limits": "The test fixes the cut using manual 50 ms steps. Recovery when the flight Home is already acquired and the approach still pending, and recovery during a strike with the worker still moving, remain separate cuts in Canyon.",
+  "evidenceSha256": {
+    "canyon-mixed-public-save.json": "a93a85b0e362a30136eb71a158a3ccd8b8519afd298d5c94f744aa1cb6ae75e5",
+    "canyon-pending-nvidia.json": "ba86c8ecfcd2943b4cb3574261482cc587db3cafab8fa5fbb7f3048013324f28",
+    "canyon-pending-red.tap": "180ce657b4924c78e71386680691ef2ce44a2ea22c4eb18415381cd50e536eec",
+    "canyon-pending-regression.tap": "4cee081a972dc82a909c099ba49628a9e798695ba5a77cbd98b1eed98183cd32",
+    "canyon-pending-world-admission.tap": "7fdf64b611b177327193dd1612760624be4516b5a437525b019b3245a086bed2",
+    "canyon-pending-generate.mjs": "20f86eee55bc84fc18edcb8cdc34c76418739a629936abd41739c688a568f65b",
+    "canyon-pending-physical-run.mjs": "b35f02e706c9e27296da21d7eeebe821c5e79a2dbbeff08e96631c60e820abe3"
+  }
+}

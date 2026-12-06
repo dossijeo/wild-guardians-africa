@@ -1,0 +1,166 @@
+{
+  "biome": "manglares",
+  "webGpuHead": "c368b7244",
+  "solarSampler": "2fc29f1d7",
+  "method": "Whole unmasked canvas at fixed hour in medium quality. Both renderers must share the source save, simulation age, camera and actual near extent. Capture after stable submitted terrain and far trees. Errors in RGB8; linear luminance uses IEC sRGB and Rec.709 weights. Thumbnails at 50%; differences calculated on the full-resolution images.",
+  "reference": "WebGL approved profile pinned to 80330ab6f and the 3 previously recorded source pins",
+  "drawAtCapture": "Sequences bracketing the canvas read. Before reading, the capture requires two observations with increasing draw sequences and the same admitted coverage.",
+  "rows": [
+    {
+      "phase": "day",
+      "label": "Día",
+      "biome": "manglares",
+      "save": "docs/qa/visual-parity-20261203/saves/manglares.json.gz",
+      "sourceSaveSHA256": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+      "camera": [
+        76,
+        25.319999933242798,
+        23
+      ],
+      "target": [
+        60,
+        6.319999933242798,
+        0
+      ],
+      "elapsed": 533.5000000000095,
+      "time": 100,
+      "nearBounds": [
+        -24,
+        -120,
+        216,
+        120
+      ],
+      "regions": 25,
+      "farCells": 168,
+      "drawAtCapture": [
+        213,
+        215
+      ],
+      "quality": "media",
+      "rgbMAE": 1.5580491286057692,
+      "linearLuminanceMAE": 0.003973855981463516,
+      "p95Channel": 11,
+      "pctPixelsWithin2_4_12_32": [
+        85.8562762920673,
+        88.36106520432692,
+        93.414306640625,
+        98.69408240685097
+      ],
+      "largestTile": {
+        "left": 780,
+        "top": 480,
+        "width": 52,
+        "height": 32,
+        "rgbMAE": 14.917467948717949
+      },
+      "pngSHA256": [
+        "a3ccf1d05b9d41521e35a562a88754f9ac2956c037fd6a16d3fcaa253a3545bc",
+        "ac5e69a99798af7240186b6d228f03d1f23f7aa2a3cb0c7b607cef9199f873c6"
+      ]
+    },
+    {
+      "phase": "twilight",
+      "label": "Atardecer",
+      "biome": "manglares",
+      "save": "docs/qa/visual-parity-20261203/saves/manglares.json.gz",
+      "sourceSaveSHA256": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+      "camera": [
+        76,
+        25.319999933242798,
+        23
+      ],
+      "target": [
+        60,
+        6.319999933242798,
+        0
+      ],
+      "elapsed": 533.5000000000095,
+      "time": 300.3,
+      "nearBounds": [
+        -24,
+        -120,
+        216,
+        120
+      ],
+      "regions": 25,
+      "farCells": 168,
+      "drawAtCapture": [
+        224,
+        226
+      ],
+      "quality": "media",
+      "rgbMAE": 1.17997311323117,
+      "linearLuminanceMAE": 0.002543905954157152,
+      "p95Channel": 8,
+      "pctPixelsWithin2_4_12_32": [
+        86.4727313701923,
+        89.55430250901442,
+        95.49654447115384,
+        99.44082406850961
+      ],
+      "largestTile": {
+        "left": 780,
+        "top": 480,
+        "width": 52,
+        "height": 32,
+        "rgbMAE": 10.487379807692308
+      },
+      "pngSHA256": [
+        "8c3e17e38515687b63def621665ac7ba6a4451ea0ae1375a8c7cf7227d1a7cca",
+        "af3a4b360d42b5f5288c0063b551a33e7da5f0c1cbfaa55a68df5d60bab8ad10"
+      ]
+    },
+    {
+      "phase": "night",
+      "label": "Noche",
+      "biome": "manglares",
+      "save": "docs/qa/visual-parity-20261203/saves/manglares.json.gz",
+      "sourceSaveSHA256": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+      "camera": [
+        76,
+        25.319999933242798,
+        23
+      ],
+      "target": [
+        60,
+        6.319999933242798,
+        0
+      ],
+      "elapsed": 533.5000000000095,
+      "time": 400,
+      "nearBounds": [
+        -24,
+        -120,
+        216,
+        120
+      ],
+      "regions": 25,
+      "farCells": 168,
+      "drawAtCapture": [
+        214,
+        216
+      ],
+      "quality": "media",
+      "rgbMAE": 0.7843807905148237,
+      "linearLuminanceMAE": 0.0011852966926212717,
+      "p95Channel": 4,
+      "pctPixelsWithin2_4_12_32": [
+        89.49350210336539,
+        93.45327524038461,
+        97.86705603966347,
+        99.6868426983173
+      ],
+      "largestTile": {
+        "left": 780,
+        "top": 480,
+        "width": 52,
+        "height": 32,
+        "rgbMAE": 9.025240384615385
+      },
+      "pngSHA256": [
+        "73ff341336e87a562d78abf3c8cbe6b744808626cb12b4fb52504e4541d841d8",
+        "a628da89c54eee6ca7e576943df1202ec542c88bdf2b6ad03ebd4f7bedf33751"
+      ]
+    }
+  ]
+}

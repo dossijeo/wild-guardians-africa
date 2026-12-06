@@ -1,0 +1,720 @@
+{
+  "lightingProbeBeforeDryRoughness": {
+    "ordinary": {
+      "gl": [
+        198.849,
+        175.937,
+        134.354
+      ],
+      "gpu": [
+        205.877,
+        183.493,
+        142.752
+      ],
+      "mae": 7.75165
+    },
+    "direct": {
+      "gl": [
+        64.189,
+        38.805,
+        19.561
+      ],
+      "gpu": [
+        75.947,
+        49.462,
+        28.54
+      ],
+      "mae": 10.46464
+    },
+    "ambient-term": {
+      "gl": [
+        51.205,
+        34.708,
+        16.301
+      ],
+      "gpu": [
+        51.205,
+        34.708,
+        16.302
+      ],
+      "mae": 0.00707
+    },
+    "lit": {
+      "gl": [
+        116.901,
+        75.312,
+        38.35
+      ],
+      "gpu": [
+        129.027,
+        86.419,
+        48.002
+      ],
+      "mae": 10.96228
+    },
+    "ao-contact-rough": {
+      "gl": [
+        247.418,
+        255,
+        237.046
+      ],
+      "gpu": [
+        247.419,
+        255,
+        200.342
+      ],
+      "mae": 12.23642
+    },
+    "sun-dir": {
+      "gl": [
+        25,
+        192,
+        166
+      ],
+      "gpu": [
+        25,
+        192,
+        166
+      ],
+      "mae": 0
+    },
+    "night-expo-vis": {
+      "gl": [
+        0,
+        255,
+        255
+      ],
+      "gpu": [
+        0,
+        255,
+        255
+      ],
+      "mae": 0
+    },
+    "albedo-linear": {
+      "gl": [
+        96.083,
+        56.873,
+        25.121
+      ],
+      "gpu": [
+        96.083,
+        56.873,
+        25.122
+      ],
+      "mae": 0.01321
+    },
+    "ambient-color": {
+      "gl": [
+        140,
+        161,
+        171
+      ],
+      "gpu": [
+        140,
+        161,
+        171
+      ],
+      "mae": 0
+    },
+    "sun-color": {
+      "gl": [
+        116,
+        105,
+        89
+      ],
+      "gpu": [
+        116,
+        105,
+        89
+      ],
+      "mae": 0
+    },
+    "restore": {
+      "gl": [
+        198.849,
+        175.937,
+        134.354
+      ],
+      "gpu": [
+        205.877,
+        183.493,
+        142.752
+      ],
+      "mae": 7.75165
+    }
+  },
+  "save": "../saves/gran-canon.json.gz",
+  "viewport": [
+    832,
+    512
+  ],
+  "fov": 38,
+  "quality": "media",
+  "crop": {
+    "left": 32,
+    "top": 26,
+    "width": 192,
+    "height": 84
+  },
+  "runs": {
+    "previous": {
+      "saveSha256": "21e1413aab9087fee26d36ab9d2df74c469fbb15d586f5339ddd2cd31723fdf2",
+      "time": 100.64999999999996,
+      "elapsed": 367.649999999976,
+      "camera": [
+        -91,
+        80,
+        134
+      ],
+      "target": [
+        -181,
+        24,
+        112
+      ],
+      "sequence": 116,
+      "cameraVersion": 175,
+      "plateau": {
+        "pixels": 16128,
+        "above2": 15239,
+        "above12": 5527,
+        "maxDelta": 53,
+        "gl": {
+          "meanLuma": 177.8055,
+          "meanHorizontalNeighborDifference": 1.0656
+        },
+        "gpu": {
+          "meanLuma": 185.1909,
+          "meanHorizontalNeighborDifference": 6.9511
+        },
+        "meanAbsRgb8": 8.7848
+      },
+      "fullFrame": {
+        "pixels": 425984,
+        "above2": 303798,
+        "above12": 131731,
+        "maxDelta": 181,
+        "gl": {
+          "meanLuma": 164.6386,
+          "meanHorizontalNeighborDifference": 3.944
+        },
+        "gpu": {
+          "meanLuma": 165.0117,
+          "meanHorizontalNeighborDifference": 9.4282
+        },
+        "meanAbsRgb8": 8.5505
+      }
+    },
+    "intermediate": {
+      "saveSha256": "21e1413aab9087fee26d36ab9d2df74c469fbb15d586f5339ddd2cd31723fdf2",
+      "time": 100.59999999999997,
+      "elapsed": 367.59999999997603,
+      "camera": [
+        -91,
+        80,
+        134
+      ],
+      "target": [
+        -181,
+        24,
+        112
+      ],
+      "sequence": 94,
+      "cameraVersion": 166,
+      "plateau": {
+        "pixels": 16128,
+        "above2": 15239,
+        "above12": 5527,
+        "maxDelta": 53,
+        "gl": {
+          "meanLuma": 177.8055,
+          "meanHorizontalNeighborDifference": 1.0656
+        },
+        "gpu": {
+          "meanLuma": 185.1909,
+          "meanHorizontalNeighborDifference": 6.9511
+        },
+        "meanAbsRgb8": 8.7848
+      },
+      "fullFrame": {
+        "pixels": 425984,
+        "above2": 313692,
+        "above12": 136327,
+        "maxDelta": 181,
+        "gl": {
+          "meanLuma": 164.6386,
+          "meanHorizontalNeighborDifference": 3.944
+        },
+        "gpu": {
+          "meanLuma": 164.8301,
+          "meanHorizontalNeighborDifference": 10.0081
+        },
+        "meanAbsRgb8": 8.8662
+      }
+    },
+    "filtered": {
+      "saveSha256": "21e1413aab9087fee26d36ab9d2df74c469fbb15d586f5339ddd2cd31723fdf2",
+      "time": 100.69999999999996,
+      "elapsed": 367.69999999997594,
+      "camera": [
+        -91,
+        80,
+        134
+      ],
+      "target": [
+        -181,
+        24,
+        112
+      ],
+      "sequence": 98,
+      "cameraVersion": 165,
+      "plateau": {
+        "pixels": 16128,
+        "above2": 16128,
+        "above12": 4518,
+        "maxDelta": 29,
+        "gl": {
+          "meanLuma": 177.8055,
+          "meanHorizontalNeighborDifference": 1.0656
+        },
+        "gpu": {
+          "meanLuma": 185.3107,
+          "meanHorizontalNeighborDifference": 1.0569
+        },
+        "meanAbsRgb8": 7.7517
+      },
+      "fullFrame": {
+        "pixels": 425984,
+        "above2": 240287,
+        "above12": 93759,
+        "maxDelta": 181,
+        "gl": {
+          "meanLuma": 164.6386,
+          "meanHorizontalNeighborDifference": 3.944
+        },
+        "gpu": {
+          "meanLuma": 165.8826,
+          "meanHorizontalNeighborDifference": 4.6419
+        },
+        "meanAbsRgb8": 6.5231
+      }
+    },
+    "dry": {
+      "saveSha256": "21e1413aab9087fee26d36ab9d2df74c469fbb15d586f5339ddd2cd31723fdf2",
+      "time": 100.69999999999996,
+      "elapsed": 367.69999999997594,
+      "camera": [
+        -91,
+        80,
+        134
+      ],
+      "target": [
+        -181,
+        24,
+        112
+      ],
+      "sequence": 88,
+      "cameraVersion": 166,
+      "plateau": {
+        "pixels": 16128,
+        "above2": 16127,
+        "above12": 854,
+        "maxDelta": 15,
+        "gl": {
+          "meanLuma": 177.8055,
+          "meanHorizontalNeighborDifference": 1.0656
+        },
+        "gpu": {
+          "meanLuma": 177.4511,
+          "meanHorizontalNeighborDifference": 1.1932
+        },
+        "meanAbsRgb8": 3.3129
+      },
+      "fullFrame": {
+        "pixels": 425984,
+        "above2": 148589,
+        "above12": 36911,
+        "maxDelta": 181,
+        "gl": {
+          "meanLuma": 164.6386,
+          "meanHorizontalNeighborDifference": 3.944
+        },
+        "gpu": {
+          "meanLuma": 162.7751,
+          "meanHorizontalNeighborDifference": 4.6037
+        },
+        "meanAbsRgb8": 3.6021
+      }
+    },
+    "corrected": {
+      "saveSha256": "21e1413aab9087fee26d36ab9d2df74c469fbb15d586f5339ddd2cd31723fdf2",
+      "time": 100.59999999999997,
+      "elapsed": 367.59999999997603,
+      "camera": [
+        -91,
+        80,
+        134
+      ],
+      "target": [
+        -181,
+        24,
+        112
+      ],
+      "sequence": 93,
+      "cameraVersion": 166,
+      "plateau": {
+        "pixels": 16128,
+        "above2": 0,
+        "above12": 0,
+        "maxDelta": 1,
+        "gl": {
+          "meanLuma": 177.8055,
+          "meanHorizontalNeighborDifference": 1.0656
+        },
+        "gpu": {
+          "meanLuma": 177.8064,
+          "meanHorizontalNeighborDifference": 1.0628
+        },
+        "meanAbsRgb8": 0.0112
+      },
+      "fullFrame": {
+        "pixels": 425984,
+        "above2": 50135,
+        "above12": 21761,
+        "maxDelta": 181,
+        "gl": {
+          "meanLuma": 164.6386,
+          "meanHorizontalNeighborDifference": 3.944
+        },
+        "gpu": {
+          "meanLuma": 162.9493,
+          "meanHorizontalNeighborDifference": 4.567
+        },
+        "meanAbsRgb8": 2.7385
+      }
+    },
+    "dusk": {
+      "saveSha256": "21e1413aab9087fee26d36ab9d2df74c469fbb15d586f5339ddd2cd31723fdf2",
+      "time": 303.0000000000007,
+      "elapsed": 369.99999999997726,
+      "camera": [
+        -91,
+        80,
+        134
+      ],
+      "target": [
+        -181,
+        24,
+        112
+      ],
+      "sequence": 112,
+      "cameraVersion": 166,
+      "plateau": {
+        "pixels": 16128,
+        "above2": 0,
+        "above12": 0,
+        "maxDelta": 1,
+        "gl": {
+          "meanLuma": 84.3098,
+          "meanHorizontalNeighborDifference": 1.1401
+        },
+        "gpu": {
+          "meanLuma": 84.3093,
+          "meanHorizontalNeighborDifference": 1.137
+        },
+        "meanAbsRgb8": 0.0112
+      },
+      "fullFrame": {
+        "pixels": 425984,
+        "above2": 39610,
+        "above12": 12638,
+        "maxDelta": 108,
+        "gl": {
+          "meanLuma": 81.4984,
+          "meanHorizontalNeighborDifference": 3.0066
+        },
+        "gpu": {
+          "meanLuma": 80.8046,
+          "meanHorizontalNeighborDifference": 3.2272
+        },
+        "meanAbsRgb8": 1.3499
+      }
+    },
+    "night": {
+      "saveSha256": "21e1413aab9087fee26d36ab9d2df74c469fbb15d586f5339ddd2cd31723fdf2",
+      "time": 371.6518161889156,
+      "elapsed": 368.65181618889216,
+      "camera": [
+        -91,
+        80,
+        134
+      ],
+      "target": [
+        -181,
+        24,
+        112
+      ],
+      "sequence": 89,
+      "cameraVersion": 166,
+      "plateau": {
+        "pixels": 16128,
+        "above2": 0,
+        "above12": 0,
+        "maxDelta": 1,
+        "gl": {
+          "meanLuma": 84.171,
+          "meanHorizontalNeighborDifference": 1.1411
+        },
+        "gpu": {
+          "meanLuma": 84.1725,
+          "meanHorizontalNeighborDifference": 1.1384
+        },
+        "meanAbsRgb8": 0.0115
+      },
+      "fullFrame": {
+        "pixels": 425984,
+        "above2": 39634,
+        "above12": 12651,
+        "maxDelta": 108,
+        "gl": {
+          "meanLuma": 81.3767,
+          "meanHorizontalNeighborDifference": 3.0035
+        },
+        "gpu": {
+          "meanLuma": 80.6845,
+          "meanHorizontalNeighborDifference": 3.223
+        },
+        "meanAbsRgb8": 1.3478
+      }
+    }
+  },
+  "shaderProbe": {
+    "description": "Separate GPU/GL instrumented returns in the same game and region. Additional reads in the diagnostic graph changed Three scheduling of the atlas coordinates. Judge the correction on the independent ordinary material draws above.",
+    "atlasMetadata": [
+      {
+        "url": "assets/images/673850b7d00a20b69d38102370a537c71d46abad1376980ce3504634f660c87a.webp",
+        "width": 1024,
+        "height": 1024,
+        "anisotropy": 8,
+        "levels": 11
+      },
+      {
+        "url": "assets/8d860446c06bc548b750cdbd8ed5a25f0132a72ca9de22d738571e36242a8da9.jpg",
+        "width": 1024,
+        "height": 1024,
+        "anisotropy": 8,
+        "levels": 11
+      },
+      {
+        "url": "assets/images/04f16b5b2e422b9144ac5da463ea0952bf506569cc3c927af80aa31b509d2216.webp",
+        "width": 1024,
+        "height": 1024,
+        "anisotropy": 8,
+        "levels": 11
+      },
+      {
+        "url": "/assets/visual-lab/cliff_side-Diffuse.jpg",
+        "width": 1024,
+        "height": 1024,
+        "anisotropy": 8,
+        "levels": 11
+      },
+      {
+        "url": "/assets/visual-lab/aerial_beach_01-normal.png",
+        "width": 1024,
+        "height": 1024,
+        "anisotropy": 8,
+        "levels": 11
+      },
+      {
+        "url": "/assets/visual-lab/aerial_beach_01-color.png",
+        "width": 1024,
+        "height": 1024,
+        "anisotropy": 8,
+        "levels": 11
+      }
+    ],
+    "outputs": {
+      "ordinary": {
+        "gl": {
+          "mean": 177.80548,
+          "neighbor": 1.06557,
+          "std": 5.01965
+        },
+        "gpu": {
+          "mean": 185.31067,
+          "neighbor": 1.05689,
+          "std": 8.35573
+        },
+        "mae": 7.75165
+      },
+      "base-grad": {
+        "gl": {
+          "mean": 154.0137,
+          "neighbor": 2.62859,
+          "std": 3.20847
+        },
+        "gpu": {
+          "mean": 154.01394,
+          "neighbor": 2.62393,
+          "std": 3.20552
+        },
+        "mae": 0.02346
+      },
+      "base-4": {
+        "gl": {
+          "mean": 153.99104,
+          "neighbor": 4.48425,
+          "std": 5.01888
+        },
+        "gpu": {
+          "mean": 153.99233,
+          "neighbor": 4.48355,
+          "std": 5.01805
+        },
+        "mae": 0.00599
+      },
+      "sand-grad": {
+        "gl": {
+          "mean": 134.92989,
+          "neighbor": 0.87084,
+          "std": 1.80048
+        },
+        "gpu": {
+          "mean": 134.9304,
+          "neighbor": 0.87088,
+          "std": 1.80097
+        },
+        "mae": 0.00583
+      },
+      "albedo": {
+        "gl": {
+          "mean": 133.30365,
+          "neighbor": 1.35496,
+          "std": 5.02746
+        },
+        "gpu": {
+          "mean": 133.30483,
+          "neighbor": 1.35078,
+          "std": 5.02656
+        },
+        "mae": 0.01213
+      },
+      "normal": {
+        "gl": {
+          "mean": 218.97652,
+          "neighbor": 0.01015,
+          "std": 0.40675
+        },
+        "gpu": {
+          "mean": 218.9766,
+          "neighbor": 0.01009,
+          "std": 0.40667
+        },
+        "mae": 0.00023
+      },
+      "footprint": {
+        "gl": {
+          "mean": 211.32341,
+          "neighbor": 0.35777,
+          "std": 37.6644
+        },
+        "gpu": {
+          "mean": 211.32323,
+          "neighbor": 0.35845,
+          "std": 37.66509
+        },
+        "mae": 0.12258
+      },
+      "visibility": {
+        "gl": {
+          "mean": 255,
+          "neighbor": 0,
+          "std": 0
+        },
+        "gpu": {
+          "mean": 255,
+          "neighbor": 0,
+          "std": 0
+        },
+        "mae": 0
+      },
+      "base-0": {
+        "gl": {
+          "mean": 154.5198,
+          "neighbor": 19.78851,
+          "std": 18.11838
+        },
+        "gpu": {
+          "mean": 154.52626,
+          "neighbor": 19.7777,
+          "std": 18.11108
+        },
+        "mae": 0.13153
+      },
+      "sand-4": {
+        "gl": {
+          "mean": 134.81545,
+          "neighbor": 0.61689,
+          "std": 1.74048
+        },
+        "gpu": {
+          "mean": 134.81557,
+          "neighbor": 0.61705,
+          "std": 1.74064
+        },
+        "mae": 0.0006
+      },
+      "restore": {
+        "gl": {
+          "mean": 177.80548,
+          "neighbor": 1.06557,
+          "std": 5.01965
+        },
+        "gpu": {
+          "mean": 185.31067,
+          "neighbor": 1.05689,
+          "std": 8.35573
+        },
+        "mae": 7.75165
+      }
+    }
+  },
+  "fogControl": {
+    "glOffComparedToGpu": {
+      "pixels": 16128,
+      "above2": 16128,
+      "above12": 8374,
+      "maxDelta": 34,
+      "gl": {
+        "meanLuma": 177.4509,
+        "meanHorizontalNeighborDifference": 1.1964
+      },
+      "gpu": {
+        "meanLuma": 185.3107,
+        "meanHorizontalNeighborDifference": 1.0569
+      },
+      "meanAbsRgb8": 9.2931
+    },
+    "dryGroundVsGlFogOff": {
+      "pixels": 16128,
+      "above2": 0,
+      "above12": 0,
+      "maxDelta": 1,
+      "gl": {
+        "meanLuma": 177.4509,
+        "meanHorizontalNeighborDifference": 1.1964
+      },
+      "gpu": {
+        "meanLuma": 177.4511,
+        "meanHorizontalNeighborDifference": 1.1932
+      },
+      "meanAbsRgb8": 0.0129
+    },
+    "range": [
+      90,
+      480
+    ]
+  },
+  "coverage": "Four material variants checked from the real generated WGSL. The physical A/B is Canyon. Stages are previous, lazy gradient intermediate, explicit outer gradients, approved dry roughness, then the approved scene fog. The last stage also ran at dusk and night. Lighting diagnostics precede dry roughness and do not replace ordinary material draws. Clocks paired within each run; startup clocks differ slightly between runs. Geometry and texture configuration unchanged."
+}

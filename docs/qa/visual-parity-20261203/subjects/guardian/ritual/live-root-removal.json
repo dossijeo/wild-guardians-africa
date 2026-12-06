@@ -1,0 +1,297 @@
+{
+  "purpose": "Wall blessing disappearance in a running game. Frames joined by Draw sequence. Shipped shader uses the resident red channel until the 0.65 s fade expires.",
+  "scope": {
+    "desert": "Same camera and save. GL and preimage full. live-wall-gpu-final is the intermediate implementation after synchronous last-source removal and before advance mask preparation. Accepted Desert onset is recorded separately.",
+    "estuary": "Canonical estuary-farm.save.json loaded from Continue. The real gate is removed after native civil Idle in WebGPU. WebGL removal occurs earlier; this pair compares relative lifetimes only. The first submitted packet after removal in this WebGPU run samples past expiry."
+  },
+  "runs": [
+    {
+      "run": "live-wall-gl-final",
+      "saveHash": "a58e1b58248a669940c10866130d065340296d6682d6f93afe01edac276208a8",
+      "target": "structure-749",
+      "paidRemoval": true,
+      "workerAtRemoval": null,
+      "removed": 45.75015500000131,
+      "expiry": 46.400155000001305,
+      "previous": {
+        "seq": null,
+        "t": 45.75015500000131,
+        "base": 45.75015500000131,
+        "tiles": [
+          {
+            "id": "2,0",
+            "change": 43.85013500000113,
+            "mode": 1,
+            "sources": [
+              "structure-749"
+            ]
+          },
+          {
+            "id": "1,0",
+            "change": 43.85013500000113,
+            "mode": 1,
+            "sources": [
+              "structure-749"
+            ]
+          }
+        ]
+      },
+      "firstPacketWithRemoval": {
+        "seq": null,
+        "t": 45.78352000000131,
+        "base": 45.78352000000131,
+        "tiles": [
+          {
+            "id": "2,0",
+            "change": 45.78352000000131,
+            "mode": 1,
+            "sources": []
+          },
+          {
+            "id": "1,0",
+            "change": 45.78352000000131,
+            "mode": 1,
+            "sources": []
+          }
+        ]
+      },
+      "firstEmpty": {
+        "seq": null,
+        "t": 46.4501950000014,
+        "base": 46.4501950000014,
+        "tiles": []
+      },
+      "intermediateFrames": 19,
+      "errors": []
+    },
+    {
+      "run": "live-wall-gpu-preimage",
+      "saveHash": "a58e1b58248a669940c10866130d065340296d6682d6f93afe01edac276208a8",
+      "target": "structure-749",
+      "paidRemoval": true,
+      "workerAtRemoval": null,
+      "removed": 46.20000000000131,
+      "expiry": 46.85000000000131,
+      "previous": {
+        "seq": 65,
+        "t": 46.500000000001336,
+        "base": 46.20000000000131,
+        "tiles": [
+          {
+            "id": "1,0",
+            "sources": [
+              "structure-749"
+            ],
+            "mode": 1,
+            "change": 44.600000000001174
+          },
+          {
+            "id": "2,0",
+            "sources": [
+              "structure-749"
+            ],
+            "mode": 1,
+            "change": 44.600000000001174
+          }
+        ]
+      },
+      "firstPacketWithRemoval": {
+        "seq": 66,
+        "t": 46.600000000001344,
+        "base": 46.40000000000133,
+        "tiles": [
+          {
+            "id": "1,0",
+            "sources": [],
+            "mode": 1,
+            "change": 46.20000000000131
+          },
+          {
+            "id": "2,0",
+            "sources": [],
+            "mode": 1,
+            "change": 46.20000000000131
+          }
+        ]
+      },
+      "firstEmpty": {
+        "seq": 69,
+        "t": 47.200000000001396,
+        "base": 47.05000000000138,
+        "tiles": []
+      },
+      "intermediateFrames": 7,
+      "errors": []
+    },
+    {
+      "run": "live-wall-gpu-final",
+      "saveHash": "a58e1b58248a669940c10866130d065340296d6682d6f93afe01edac276208a8",
+      "target": "structure-749",
+      "paidRemoval": true,
+      "workerAtRemoval": null,
+      "removed": 45.30000000000123,
+      "expiry": 45.95000000000123,
+      "previous": {
+        "seq": 72,
+        "t": 45.50000000000125,
+        "base": 45.15000000000122,
+        "tiles": [
+          {
+            "id": "1,0",
+            "sources": [
+              "structure-749"
+            ],
+            "mode": 1,
+            "change": 43.900000000001114
+          },
+          {
+            "id": "2,0",
+            "sources": [
+              "structure-749"
+            ],
+            "mode": 1,
+            "change": 43.900000000001114
+          }
+        ]
+      },
+      "firstPacketWithRemoval": {
+        "seq": 73,
+        "t": 45.59334497070411,
+        "base": 45.450000000001246,
+        "tiles": [
+          {
+            "id": "1,0",
+            "sources": [],
+            "mode": 2,
+            "change": 45.30000000000123
+          },
+          {
+            "id": "2,0",
+            "sources": [],
+            "mode": 2,
+            "change": 45.30000000000123
+          }
+        ]
+      },
+      "firstEmpty": {
+        "seq": 77,
+        "t": 46.1000000000013,
+        "base": 46.00000000000129,
+        "tiles": []
+      },
+      "intermediateFrames": 12,
+      "errors": []
+    },
+    {
+      "run": "live-estuary-gl-final",
+      "saveHash": "1934847881e56ba4a2f0a0f7036f5dddc4b6bfe8e0a62fc125ac5b15ce8f4604",
+      "target": "structure-5",
+      "paidRemoval": true,
+      "workerAtRemoval": [
+        [
+          "arriving",
+          "worker-7"
+        ]
+      ],
+      "removed": 13.90009499999982,
+      "expiry": 14.55009499999982,
+      "previous": {
+        "seq": null,
+        "t": 13.90009499999982,
+        "base": 13.90009499999982,
+        "tiles": [
+          {
+            "id": "2,0",
+            "change": 11.966659999999843,
+            "mode": 1,
+            "sources": [
+              "structure-5"
+            ]
+          }
+        ]
+      },
+      "firstPacketWithRemoval": {
+        "seq": null,
+        "t": 13.933414999999826,
+        "base": 13.933414999999826,
+        "tiles": [
+          {
+            "id": "2,0",
+            "change": 13.933414999999826,
+            "mode": 1,
+            "sources": []
+          }
+        ]
+      },
+      "firstEmpty": {
+        "seq": null,
+        "t": 14.600104999999806,
+        "base": 14.600104999999806,
+        "tiles": []
+      },
+      "intermediateFrames": 19,
+      "errors": []
+    },
+    {
+      "run": "live-estuary-gpu",
+      "saveHash": "1934847881e56ba4a2f0a0f7036f5dddc4b6bfe8e0a62fc125ac5b15ce8f4604",
+      "target": "structure-5",
+      "paidRemoval": true,
+      "workerAtRemoval": [
+        [
+          "idle",
+          "worker-7",
+          null
+        ]
+      ],
+      "removed": 49.75000000000148,
+      "expiry": 50.40000000000148,
+      "previous": {
+        "seq": 202,
+        "t": 51.099998474121094,
+        "base": 44.85000000000106,
+        "tiles": [
+          {
+            "id": "2,0",
+            "sources": [
+              "structure-5"
+            ],
+            "mode": 1,
+            "change": 12.19999999999985
+          }
+        ]
+      },
+      "firstPacketWithRemoval": {
+        "seq": 203,
+        "t": 51.14999771118164,
+        "base": 50.0000000000015,
+        "tiles": [
+          {
+            "id": "2,0",
+            "sources": [],
+            "mode": 2,
+            "change": 49.75000000000148
+          }
+        ]
+      },
+      "firstEmpty": {
+        "seq": 204,
+        "t": 51.79999923706055,
+        "base": 50.50000000000154,
+        "tiles": []
+      },
+      "intermediateFrames": 0,
+      "errors": []
+    }
+  ],
+  "gaps": [
+    "A separate Desert removal of non-gate structure-749 can return true and later report Native world changed outside its committed resource boundary. That run supplies onset evidence only.",
+    "The first final-stage opening of the Desert save timed out on native resource preparation before the ritual.",
+    "The initial WebGL estuary harness waited for a native civil Idle classification and timed out. The WebGL reference uses the ordinary permitted removal."
+  ],
+  "verification": {
+    "tests": 207,
+    "passed": 207,
+    "productionBuild": "WebGPU Worker, remote Draw, native lifecycle; Vite 6.4.3; packaged."
+  }
+}

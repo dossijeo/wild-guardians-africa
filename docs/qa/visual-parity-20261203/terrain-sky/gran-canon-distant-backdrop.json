@@ -1,0 +1,371 @@
+{
+  "labels": [
+    "WebGL",
+    "WebGPU before",
+    "WebGPU with the Canyon atlas"
+  ],
+  "crop": {
+    "left": 700,
+    "top": 0,
+    "width": 132,
+    "height": 76
+  },
+  "bend": {
+    "left": 728,
+    "top": 0,
+    "width": 52,
+    "height": 32
+  },
+  "rows": [
+    {
+      "phase": "day",
+      "referenceSave": "docs/qa/visual-parity-20261203/saves/gran-canon.json.gz",
+      "saveSHA256": "21e1413aab9087fee26d36ab9d2df74c469fbb15d586f5339ddd2cd31723fdf2",
+      "pose": {
+        "position": [
+          -27.935836791992188,
+          24.359999895095825,
+          121
+        ],
+        "target": [
+          -43.93583679199219,
+          5.359999895095825,
+          78
+        ],
+        "biome": "gran-canon",
+        "quality": "media",
+        "clock": 100,
+        "elapsed": 366.9999999999766,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "bounds": [
+        -168,
+        24,
+        72,
+        264
+      ],
+      "farTrees": 168,
+      "draw": [
+        237,
+        241
+      ],
+      "screenshots": [
+        "f62f3653654cdc6cb6b0c12f219cb6f146c6052461745d3c8d2236e8cd560d00",
+        "5749479748dbe06282a90d489b7b2a6aeb822b6a01e4ad5eeddb692964eadf9d",
+        "b0337df0e3389f86ffa74096d6ffcdc78e357c99748075fe1b123e9039562f44"
+      ],
+      "full": {
+        "pixels": 425984,
+        "changed": 2192,
+        "previouslyWithinOne": 399315,
+        "newlyOutsideOne": 0,
+        "mae": [
+          0.6943468925280448,
+          0.611519055488782
+        ]
+      },
+      "bend": {
+        "pixels": 1664,
+        "changed": 1278,
+        "previouslyWithinOne": 369,
+        "newlyOutsideOne": 0,
+        "mae": [
+          13.287259615384615,
+          0.2093349358974359
+        ]
+      },
+      "crop": {
+        "pixels": 10032,
+        "changed": 2080,
+        "previouslyWithinOne": 7147,
+        "newlyOutsideOne": 0,
+        "mae": [
+          5.52837586390218,
+          2.1356658692185007
+        ]
+      }
+    },
+    {
+      "phase": "twilight",
+      "referenceSave": "docs/qa/visual-parity-20261203/saves/gran-canon.json.gz",
+      "saveSHA256": "21e1413aab9087fee26d36ab9d2df74c469fbb15d586f5339ddd2cd31723fdf2",
+      "pose": {
+        "position": [
+          -27.935836791992188,
+          24.359999895095825,
+          121
+        ],
+        "target": [
+          -43.93583679199219,
+          5.359999895095825,
+          78
+        ],
+        "biome": "gran-canon",
+        "quality": "media",
+        "clock": 300.3,
+        "elapsed": 366.9999999999766,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "bounds": [
+        -168,
+        24,
+        72,
+        264
+      ],
+      "farTrees": 168,
+      "draw": [
+        236,
+        239
+      ],
+      "screenshots": [
+        "8384c7c97a3984d254d82677fb37d353e835a6ac5a7b2628a3ea65606da05c97",
+        "4e3d8261b1075c1de9c4957581cb287337ac6d163682abc51121086491707348",
+        "3b51619d0129ba0bd1a882753f6822a43e38885df11c56881ec8e96f98b707a9"
+      ],
+      "full": {
+        "pixels": 425984,
+        "changed": 2194,
+        "previouslyWithinOne": 401939,
+        "newlyOutsideOne": 0,
+        "mae": [
+          0.6759033203125,
+          0.47536996694711536
+        ]
+      },
+      "bend": {
+        "pixels": 1664,
+        "changed": 1278,
+        "previouslyWithinOne": 369,
+        "newlyOutsideOne": 0,
+        "mae": [
+          30.127604166666668,
+          0.21634615384615385
+        ]
+      },
+      "crop": {
+        "pixels": 10032,
+        "changed": 2080,
+        "previouslyWithinOne": 7149,
+        "newlyOutsideOne": 0,
+        "mae": [
+          10.215742955874536,
+          2.0585792131844762
+        ]
+      }
+    },
+    {
+      "phase": "night",
+      "referenceSave": "docs/qa/visual-parity-20261203/saves/gran-canon.json.gz",
+      "saveSHA256": "21e1413aab9087fee26d36ab9d2df74c469fbb15d586f5339ddd2cd31723fdf2",
+      "pose": {
+        "position": [
+          -27.935836791992188,
+          24.359999895095825,
+          121
+        ],
+        "target": [
+          -43.93583679199219,
+          5.359999895095825,
+          78
+        ],
+        "biome": "gran-canon",
+        "quality": "media",
+        "clock": 400,
+        "elapsed": 366.9999999999766,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "bounds": [
+        -168,
+        24,
+        72,
+        264
+      ],
+      "farTrees": 168,
+      "draw": [
+        226,
+        230
+      ],
+      "screenshots": [
+        "00f1a241ff5728aa5d0eb1f8b350ca55c42aff42cdd6f480d1cc7bf06a1302b4",
+        "bd0c4ef3036b69b063b3ced844b62984c48100ff4286a59b5898f79daccb6eee",
+        "c75d0167df4ceaa979d5033ea5fcfdbbf5a514d7a2cc1da1c4ca90cb91729393"
+      ],
+      "full": {
+        "pixels": 425984,
+        "changed": 2191,
+        "previouslyWithinOne": 406905,
+        "newlyOutsideOne": 0,
+        "mae": [
+          0.5439820900941507,
+          0.30547234950921476
+        ]
+      },
+      "bend": {
+        "pixels": 1664,
+        "changed": 1278,
+        "previouslyWithinOne": 369,
+        "newlyOutsideOne": 0,
+        "mae": [
+          35.55428685897436,
+          0.15104166666666666
+        ]
+      },
+      "crop": {
+        "pixels": 10032,
+        "changed": 2080,
+        "previouslyWithinOne": 7161,
+        "newlyOutsideOne": 0,
+        "mae": [
+          11.00461855396066,
+          1.3255582137161084
+        ]
+      }
+    }
+  ],
+  "capture": "Windows Edge, NVIDIA, Continue from the original Canyon save. Matched camera, paused clock and terrain bounds; two increasing draws with stable admitted horizon and far trees.",
+  "webGpuBefore": "a99de957f",
+  "atlas": {
+    "name": "assets/far-vegetation/canyons-hq-backdrop.webp",
+    "bytes": 826140,
+    "sha256": "ff8bf010ed3bc84eeaf86b464a7cabff99cba656121d198d300232a7bd151ed1"
+  },
+  "motion": {
+    "viewport": {
+      "left": 700,
+      "top": 0,
+      "width": 132,
+      "height": 76
+    },
+    "positions": [
+      {
+        "label": "start",
+        "x": -27.935836791992188,
+        "elapsed": 366.9999999999766,
+        "clock": 300.3,
+        "bounds": [
+          -168,
+          24,
+          72,
+          264
+        ],
+        "sequence": 243,
+        "cameraVersion": 45,
+        "pose": {
+          "x": -27.935836791992188,
+          "y": 24.359999895095825,
+          "z": 121,
+          "targetX": -43.93583679199219,
+          "targetY": 5.359999895095825,
+          "targetZ": 78,
+          "fov": 42,
+          "near": 0.1,
+          "far": 500
+        },
+        "horizonRevision": 11,
+        "backdrop": true,
+        "pngs": [
+          "8384c7c97a3984d254d82677fb37d353e835a6ac5a7b2628a3ea65606da05c97",
+          "3b51619d0129ba0bd1a882753f6822a43e38885df11c56881ec8e96f98b707a9"
+        ],
+        "compared": {
+          "mae": 2.0585792131844762,
+          "max": 100,
+          "pixels": 10032
+        }
+      },
+      {
+        "label": "west",
+        "x": -35.93583679199219,
+        "elapsed": 366.9999999999766,
+        "clock": 300.3,
+        "bounds": [
+          -168,
+          24,
+          72,
+          264
+        ],
+        "sequence": 251,
+        "cameraVersion": 61,
+        "pose": {
+          "x": -35.93583679199219,
+          "y": 24.359999895095825,
+          "z": 121,
+          "targetX": -51.93583679199219,
+          "targetY": 5.359999895095825,
+          "targetZ": 78,
+          "fov": 42,
+          "near": 0.1,
+          "far": 500
+        },
+        "horizonRevision": 11,
+        "backdrop": true,
+        "pngs": [
+          "cf87b32cc641d207f04a737fd327475328c089fc821865c65d21ba0709f9f11e",
+          "6d84ba42b81ac57bb56c11b4c1d8c8f5fe0835cb697cc0a77aff163990fa69db"
+        ],
+        "compared": {
+          "mae": 1.4669391281233386,
+          "max": 87,
+          "pixels": 10032
+        }
+      },
+      {
+        "label": "return",
+        "x": -27.935836791992188,
+        "elapsed": 366.9999999999766,
+        "clock": 300.3,
+        "bounds": [
+          -168,
+          24,
+          72,
+          264
+        ],
+        "sequence": 260,
+        "cameraVersion": 77,
+        "pose": {
+          "x": -27.935836791992188,
+          "y": 24.359999895095825,
+          "z": 121,
+          "targetX": -43.93583679199219,
+          "targetY": 5.359999895095825,
+          "targetZ": 78,
+          "fov": 42,
+          "near": 0.1,
+          "far": 500
+        },
+        "horizonRevision": 11,
+        "backdrop": true,
+        "pngs": [
+          "5ed8f94db691eb653492087d4d3fbff3abb972f7e8df829e1fe5369f3a11eb42",
+          "9b712e81df91282313f6edfe133560e9e5578de542859c6c8d15c52211b3d99c"
+        ],
+        "compared": {
+          "mae": 2.0585792131844762,
+          "max": 100,
+          "pixels": 10032
+        }
+      }
+    ],
+    "returnDifference": [
+      {
+        "mae": 0,
+        "max": 0,
+        "pixels": 10032
+      },
+      {
+        "mae": 0,
+        "max": 0,
+        "pixels": 10032
+      }
+    ]
+  }
+}

@@ -1,0 +1,195 @@
+{
+  "baseline": "5d599ff8fecadef19c53f5730a81becfa442ed0f",
+  "scope": "Three paid Sabana 714 workers, inherited Idle21, completed but still owned Farm23 and in-progress Action15. Warm continuation from a public checkpoint taken while Task14 was moving, with wildEngineWorldVersion 1 supplied to the archived input. Explicit destruction of the WebGPU device. No raid or gate.",
+  "deterministic": {
+    "priorCut": 73.95000000000297,
+    "baselineMissingDescriptor": true,
+    "requiresAllThreeClocks": true,
+    "requiresInheritedIdlePhase": true,
+    "rejectsUnsubmittedFrame": true,
+    "rejectsWrongFarmEndpoint": true,
+    "clampsTerminalFarmAge": true,
+    "reusesFarmIdlePhase": true,
+    "wateringCount": 1,
+    "baselineTapSha256": "5e195c75d7a5a11ba27b6006810598b9672cd395975258b4b75740a303e51084",
+    "priorCutSha256": "f082cea35370cbb159a5b48df5decabd9c65a7142d38c3081da32f100ba51067"
+  },
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "physical": {
+    "oldFrame": 270,
+    "holdId": 289,
+    "publicationFloor": 833,
+    "originalDrained": true,
+    "callbacksSettled": true,
+    "at": 75.45000000000152,
+    "firstReplacementFrame": 1,
+    "worldTicket": 12,
+    "farmEnd": 64.93195037135314,
+    "actionEnd": 80.10000000000153,
+    "idleCyclePhases": [
+      {
+        "sourceCycleSequence": 9,
+        "period": 3.799999952316284,
+        "phaseDelay": 0,
+        "phaseOffset": 0
+      },
+      {
+        "sourceCycleSequence": 9,
+        "period": 4.0416669845581055,
+        "phaseDelay": 0,
+        "phaseOffset": 0
+      }
+    ],
+    "farmIdlePhases": [
+      {
+        "period": 3.799999952316284,
+        "phaseOffset": 3.068030595779419
+      }
+    ],
+    "clocks": [
+      {
+        "actor": 6,
+        "kind": "nativeIdleCycle",
+        "ticket": 10,
+        "bodyId": 1,
+        "age": 11.699999809265137
+      },
+      {
+        "actor": 8,
+        "kind": "nativeFarmArrival",
+        "ticket": 4,
+        "bodyId": 2,
+        "age": 30.582008361816406
+      },
+      {
+        "actor": 10,
+        "kind": "nativeAction",
+        "ticket": 12,
+        "bodyId": 3,
+        "age": 0.14999999105930328
+      }
+    ],
+    "picks": [
+      "worker-8",
+      "worker-10",
+      "worker-6"
+    ],
+    "positions": [
+      {
+        "actorId": "worker-8",
+        "atCut": {
+          "x": 88,
+          "z": 1.9994935989379883
+        },
+        "afterResume": {
+          "x": 88,
+          "z": 1.9994935989379883
+        }
+      },
+      {
+        "actorId": "worker-10",
+        "atCut": {
+          "x": 86.11516571044922,
+          "z": -7.527220726013184
+        },
+        "afterResume": {
+          "x": 86.11516571044922,
+          "z": -7.527220726013184
+        }
+      },
+      {
+        "actorId": "worker-6",
+        "atCut": {
+          "x": 87,
+          "z": -7
+        },
+        "afterResume": {
+          "x": 87,
+          "z": -7
+        }
+      }
+    ],
+    "beforeActivation": true,
+    "resumed": {
+      "at": 75.60000000000151,
+      "frame": 6,
+      "actionElapsed": 0.29999999999998295
+    },
+    "watering": {
+      "id": "event-8",
+      "type": "WaterSatisfied",
+      "workerId": "worker-10",
+      "targetId": "plant-3",
+      "simulationTime": 82.35000000000113,
+      "observedAt": 82.65000000000111,
+      "count": 1
+    },
+    "ledgerPreserved": true,
+    "balance": {
+      "n": "450",
+      "d": "1"
+    },
+    "replacementDrained": true,
+    "pageErrors": [],
+    "httpErrors": [],
+    "consoleDiagnostics": [
+      {
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:5298/favicon.ico"
+      },
+      {
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:5298/favicon.ico"
+      },
+      {
+        "text": "THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: Device was destroyed.\nReason: destroyed",
+        "url": "http://127.0.0.1:5298/.cache/flee-mixed/vite-menu-phase-cuts/deps/chunk-4LGQLZ6N.js?v=108c2005"
+      }
+    ]
+  },
+  "separateCuts": [
+    {
+      "raw": "native-savanna-action15-completed-farm23-idle21-terminal-20261201-extended.json",
+      "sha256": "8c916e6026564f6d7d2be709c660bb3ab77c8f04b02a54695a86ec8e53a1f7fb",
+      "result": "The source submitted all three clocks. The audit used the wrong Idle21 commit field and stopped before the device loss."
+    },
+    {
+      "raw": "native-savanna-action15-completed-farm23-idle21-terminal-20261201-r2-extended.json",
+      "sha256": "0c001d5bfa0ef0e47fb190ee60ff1075fd81d1d4f7932985990acb8c556c59f7",
+      "at": 85.5,
+      "pendingProgram": "Idle20",
+      "requestedPublication": 827,
+      "surfacePublication": 781,
+      "result": "The draw was destroyed after Action15 had reached its end while advances were still queued. The resource transport closed and authority stopped before preparing a replacement.",
+      "deterministicReproduction": {
+        "at": 78.90000000000128,
+        "sha256": "b1ef544f7adef71b15d6a0dccd6fe26bfa6abc2abfc7253832c346c9ed0109d9"
+      }
+    }
+  ],
+  "regression": {
+    "passed": 384,
+    "failed": 0,
+    "skipped": 0,
+    "sha256": "5666cb3e030f52934700fee725e642bb94afb20bd5d34c5ccb1c83be236a20f7",
+    "finalFenceRepeat": {
+      "passed": 1,
+      "failed": 0,
+      "sha256": "b46b814360a6a49b6d87e4016dd132a9b2f22b3bd153aa49822c38f82f6f51dd"
+    }
+  },
+  "productionBuild": {
+    "modules": 760,
+    "seconds": 58.58,
+    "sha256": "b3d833055acb0931d7718d3e5ac29bcbf3c204842b56f6e27cd00f3505fd76e6"
+  },
+  "evidence": {
+    "raw": "native-savanna-action15-completed-farm23-idle21-terminal-20261201-r3-extended.json",
+    "rawSha256": "1640b5c9056cc129a7cf817842c57b1f6bcb39cba92f377e4becd07161438a88",
+    "saveSha256": "4014dc987a63412bd716ea0e2efc898e7b976bc0a4e9b51bd860a32fa89da0e0",
+    "harnessSha256": "873390989ed8f098ab0518da0fa12121f3f1331d69435ea13e75dc96358ed368"
+  }
+}
