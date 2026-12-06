@@ -147,6 +147,31 @@ test('real Host reports the actual clamped global uniform, pause, and failed sub
 test('the real Repair event can begin without replacing the admitted damage owner',async()=>{
  const f=await fixture();try{const p=f.bind();p.activate();p.finalize();const entity={...f.entity,hp:60};recordWallPresentation(entity,.5,17.4);f.view.update(entity,17.45);assert.equal(f.view.parts.length,2);assert(f.wall.nativeGpuGate.current());}finally{f.close();}
 });
+test('a motor acquired on a settled damaged gate accepts its historical damage without replaying it',async()=>{
+ const f=await fixture('zarzas',false,20);
+ try{
+  const damage={...f.entity,wallPresentation:{from:2/3,to:1/3,at:9}};
+  f.view.update(damage,10);
+  const p=f.bind();p.activate();p.finalize();
+  const binding=f.wall.nativeGpuGate,before=versions(f.wall);
+  const meshes=f.wall.parts.map(part=>part.mesh),materials=meshes.map(mesh=>mesh.material);
+  assert.throws(()=>binding.checkEntity(damage,9.47),/prepared geometry/);
+  assert.throws(()=>binding.checkEntity({...damage,wallPresentation:{...damage.wallPresentation,to:.4}},10),/prepared geometry/);
+  assert.throws(()=>binding.checkEntity({...damage,wallPresentation:{...damage.wallPresentation,from:1.1}},10),/prepared geometry/);
+  f.view.update(damage,10);
+  f.view.update(damage,17);
+  assert.equal(binding.repairLayer.policy.event,null);
+  assert.equal(binding.repairLayer.sample(17),1/3);
+  assert.deepEqual(versions(f.wall),before);
+  assert.deepEqual(meshes.map(mesh=>mesh.material),materials);
+  assert.equal(f.requests.length,1);
+  const repair={...damage,hp:60};
+  recordWallPresentation(repair,1/3,17.4);
+  f.view.update(repair,17.45);
+  assert(binding.current());
+  assert.deepEqual(binding.repairLayer.policy.event,repair.wallPresentation);
+ }finally{f.close();}
+});
 test('a new motor binding borrows the same Repair policy, rollback and retirement preserve the live owner',async()=>{
  const f=await fixture();try{
   const first=f.bind();first.activate();first.finalize();const old=f.wall.nativeGpuGate,entity={...f.entity,hp:60};recordWallPresentation(entity,.5,17.4);f.view.update(entity,17.5);

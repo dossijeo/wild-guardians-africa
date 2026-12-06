@@ -266,7 +266,13 @@ export function createWallRepairLayer({parts,material,opening,pivot,presentation
     policy.node.value.set(p.from,p.to,p.at);
     return true;
    }
-   if(!policy.event&&ratio===visual)return !p||p.to===visual&&p.from===visual;
+   if(!policy.event&&ratio===visual){
+    if(!p||p.to!==visual)return !p;
+    // A cold wall can already contain the final damaged geometry. Its
+    // saved stamp does not start a new morph when a motor is acquired.
+    return p.from===visual||p.from>visual&&p.from<=1&&Number.isFinite(p.at)&&p.at>=0&&
+      Number.isFinite(at)&&at>=p.at+WALL_REPAIR_DURATION;
+   }
    if(ratio!==1||!Number.isFinite(at))return false;
    if(policy.event){
     const event=policy.event;

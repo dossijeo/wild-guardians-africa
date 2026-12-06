@@ -89,5 +89,30 @@
       }
     }
   },
-  "remainingValidation": ["continuous graphical transition after the raid with its old gate damage presentation", "physical WebGPU cadence"]
+  "settledDamagePresentation": {
+    "cause": "The motor was acquired on geometry already matching 20 of 60 HP. Its new binding rejected the older, fully elapsed damage stamp once that entity was republished.",
+    "rule": "Accept the elapsed damage stamp when its terminal fraction matches the resident damage. Keep the motor, geometry and morph clock, with no replay of the impact.",
+    "regression": {
+      "baseline": "The first publication of the historical stamp after motor binding throws.",
+      "passed": 55,
+      "coverage": "The old stamp is accepted with no morph or additional admission. An active stamp or different damage remains rejected, and an actual repair still starts its own curve."
+    },
+    "nvidia": {
+      "adapter": "nvidia/turing",
+      "entry": "Continue from the scheduled-opening save using the installed WASM, then let Hosted run through the next dawn",
+      "firstJointSubmit": 60,
+      "firstJointTime": 927.0499999996168,
+      "retreatAbsenceSubmit": 349,
+      "raidEndedTime": 967.9999999995798,
+      "nextDawnSubmit": 684,
+      "nextDawnTime": 1199.9999999994197,
+      "damagedGateId": 5,
+      "damagedGateTicket": 19,
+      "gateHp": [20, 60],
+      "centerHpAfterRaid": 525,
+      "drains": 2,
+      "authorityOrDrawErrors": 0
+    }
+  },
+  "remainingValidation": ["physical WebGPU cadence"]
 }

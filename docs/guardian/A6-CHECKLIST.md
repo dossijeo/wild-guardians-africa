@@ -3694,8 +3694,9 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     «Continuar» también conserva el programa de apertura futura y
     presenta los dos cuerpos y la hoja cerrada a la hora del guardado.
     El control determinista reproduce los tres impactos y el fin exacto
-    de la incursión. Queda una transición de la presentación de daños
-    tras la retirada, reproducida también en la versión publicada.
+    de la incursión. El motor conserva la malla del daño ya asentado.
+    Desde ese guardado, NVIDIA dibuja el portón a 20/60 HP al amanecer
+    de t1200 y ambos consumidores drenan al salir. Queda la cadencia.
     [Recibo de colocación individual](performance/native-single-solid-wall-placement-20261206.json) ·
     [Control de ataque directo](performance/native-desert-direct-center-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
