@@ -3634,6 +3634,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     programas y los hechos de la incursión. Pasaron 192 controles. La
     fiabilidad del arranque en otras cohortes sigue pendiente.
     [Recibo del arranque en frío](performance/native-desert-home-cold-admission-20261206.json).
+    La prioridad nativa durante Home18 de huida cubre todos los recursos
+    del mismo paquete, incluidos los motores de sus portones. En el arranque
+    de Desierto, el tramo desde el rig preparado hasta ambos tickets baja
+    de 5,02 a 1,76 s. Desde «Continuar», la recarga conserva los cinco
+    programas, los seis hechos de la incursión y ambos cuerpos.
+    [Cola y validación física](performance/native-desert-home-gate-queue-20261206.json).
     Con el portón 6 todavía en movimiento, el control Game/WASM/Host
     retiene el primer envío de la ruina del portón 5 y pierde Draw tras
     adquirirla. El primer cuadro del sustituto presenta el ticket original

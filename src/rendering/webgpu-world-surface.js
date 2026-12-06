@@ -908,7 +908,16 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     async function prepareFrame(){
     for(;;){
      if(!current()||participants.some(participant=>!participant.valid()))throw new DOMException('Native gate resources changed','AbortError');
-     const requests=participants.flatMap(participant=>participant.requests??[participant.request]);for(let i=0;i<requests.length;i++)if(!tickets[i]?.valid())tickets[i]=await pipelineAdmission.prepareTicket(requests[i].object,requests[i].options);
+     const requests=participants.flatMap(participant=>participant.requests??[participant.request]);
+     const raidHome=home&&motionRef(resources).sourceRequest?.raidSpawnSequence;
+     for(let i=0;i<requests.length;i++){
+      if(tickets[i]?.valid())continue;
+      const {object,options}=requests[i];
+      // The worker and its gate motors are prerequisites of the same raid
+      // flight. Give each a turn through the existing bounded priority queue.
+      const release=raidHome?pipelineAdmission.prioritizeNativeDependency(object,controller.signal):null;
+      try{tickets[i]=await pipelineAdmission.prepareTicket(object,options);}finally{release?.();}
+     }
      if(!current()||participants.some(participant=>!participant.valid()))throw new DOMException('Native gate resources changed','AbortError');
      if(tickets.every(ticket=>ticket.valid()))break;
     }

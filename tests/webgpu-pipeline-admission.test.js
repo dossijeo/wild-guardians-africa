@@ -1,6 +1,7 @@
 import test from 'node:test';
 import {createRemoteWebGpuClient} from '../src/rendering/remote-webgpu-client.js';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import * as THREE from 'three';
 import {MeshStandardNodeMaterial} from 'three/webgpu';
 import {uniform} from 'three/tsl';
@@ -177,6 +178,41 @@ test('a native admission can claim queued rig dependencies without starving terr
   controller.abort();expired.abort();admission.dispose();for(const finish of finishes)finish();
   await Promise.allSettled(queue);
  }
+});
+
+for(const raid of [true,false])test(raid?
+ 'raid Home admits both the worker and its gate before unrelated queued work':
+ 'other Home tickets keep the ordinary order',async()=>{
+ const source=readFileSync(new URL('../src/rendering/webgpu-world-surface.js',import.meta.url),'utf8');
+ const start=source.indexOf('const requests=participants.flatMap(participant=>participant.requests??[participant.request]);');
+ const end=source.indexOf('if(!current()||participants.some',start);
+ assert(start>=0&&end>start,'Expected the Surface native frame ticket loop');
+ const prepare=new Function('pipelineAdmission','participants','controller','sourceRequest',`
+  const tickets=[],home=true,resources={sourceRequest},motionRef=value=>value;
+  return (async()=>{${source.slice(start,end)}return tickets;})();
+ `);
+ const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(),order=[];
+ let releaseCompile,compileEntered;
+ const gate=new Promise(resolve=>{releaseCompile=resolve;}),entered=new Promise(resolve=>{compileEntered=resolve;}),controller=new AbortController();
+ const renderer={backend:{isWebGPUBackend:true},async compileAsync(object){
+  order.push(object.name);
+  if(object.name==='in-flight'){compileEntered();await gate;}
+ }};
+ const admission=createWebGpuPipelineAdmission({scene,camera,renderer});
+ const root=name=>Object.assign(new THREE.Group(),{name});
+ const first=admission.prepare(root('in-flight'));
+ await entered;
+ const optional=admission.prepare(root('terrain'),{priority:'visible'});
+ const waiting=prepare(admission,['worker','gate'].map(name=>({
+  request:{object:root(name),options:{signal:controller.signal}},
+ })),controller,raid?{raidSpawnSequence:5}:{});
+ try{
+  releaseCompile();
+  const tickets=await waiting;
+  await Promise.all([first,optional]);
+  assert(tickets.every(ticket=>ticket.valid()));
+  assert.deepEqual(order,raid?['in-flight','worker','gate','terrain']:['in-flight','terrain','worker','gate']);
+ }finally{controller.abort();admission.dispose();}
 });
 
 test('admission diagnostics identify active and queued mesh owners without publishing them',async()=>{

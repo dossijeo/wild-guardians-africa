@@ -1,0 +1,101 @@
+{
+  "base": "8dca2a4fc5c21617806327ad2871e197b1ccef45",
+  "adapter": "NVIDIA Turing",
+  "fixture": "tests/fixtures/desierto259-moving-peer-before-ruin.json.gz",
+  "fixtureSha256": "8e8037d3cd38f41f0fe93086134fb07fad52ce19c653a22f03240ca4af80f5c3",
+  "harnessSha256": "9da50f7997e6667021033d5ff9404bfdc51b8dce5194984fdf33320b721a21c7",
+  "scope": "Fresh Edge contexts, actual Continue, same saved Home18 and Approach26, and the same admission deadline. The first three runs stop after their first joint Draw submit. The final run saves through the menu, drains, reloads and completes the raid. The probes add observations and hold the menu clock until resume.",
+  "mechanism": "Surface claims the existing bounded native pipeline priority for each required participant of a raid Home proposal. The active compile finishes normally. Each claim ends when its ticket settles, including rejection. No scheduling change for an ordinary Home proposal.",
+  "metrics": {
+    "baseline": {
+      "rawSha256": "9966fde5c5062c6b25ab8f4ebde9a958659d3ac066793a7ab6255951635e0505",
+      "workerQueueMs": 3283.3,
+      "gateQueueMs": 0.055,
+      "rigToTicketsMs": 5020.655,
+      "homeReadyMs": 5173.99,
+      "approachReadyFromHomeRequestMs": 7060.775
+    },
+    "workerPriorityOnly": {
+      "rawSha256": "f9736ca5607775974df677e3a0bde32c4574e370aa694d221a7d770e32dc67f5",
+      "workerQueueMs": 33.01,
+      "gateQueueMs": 3485.26,
+      "rigToTicketsMs": 5300.67,
+      "homeReadyMs": 5454.915
+    },
+    "workerAndGatePriority": {
+      "rawSha256": "28f3b0df189f537dad6da3a9c2d364b147557ea386044a89f8a430ae777b0505",
+      "workerQueueMs": 24.46,
+      "gateQueueMs": 0.09,
+      "rigToTicketsMs": 1762.465,
+      "homeReadyMs": 2060.335,
+      "approachReadyFromHomeRequestMs": 3631.88,
+      "workerColor": {
+        "beforeAwaitMs": 351.44,
+        "afterAwaitMs": 532.295
+      },
+      "workerShadow": {
+        "beforeAwaitMs": 110.11,
+        "afterAwaitMs": 321.27
+      }
+    }
+  },
+  "reload": {
+    "rawSha256": "85ff9f5674c178bbc77aae63b7e810d0035615115400aadf10aba8865f78b579",
+    "homeReadyMs": [
+      2117.96,
+      2135.47
+    ],
+    "jointFrames": [
+      68,
+      66
+    ],
+    "jointClock": 929.3999999996147,
+    "bodies": [
+      1,
+      2
+    ],
+    "ages": [
+      0,
+      0
+    ],
+    "gateRuin": 929.4499999996146,
+    "centerHp": 550,
+    "raidEnded": 961.7199999995853,
+    "animalAbsent": 962.1199999995853,
+    "exactPrograms": 5,
+    "exactFacts": 6,
+    "comparison": "native-desert-moving-ruin-exact-reload-20261206.json",
+    "drains": 4,
+    "pageErrors": 0
+  },
+  "implementationReferences": [
+    "Three r180 Renderer.js compileAsync collects asynchronous pipeline promises after constructing the render tree using the current renderer context.",
+    "Three r180 WebGPUPipelineUtils.js createRenderPipeline chooses device.createRenderPipelineAsync when promises are collected. The Surface reuses serial admission and scoped priority instead of issuing overlapping compiles."
+  ],
+  "limits": "Three startup-only observations and one menu reload of one mixed fixture. Existing color and shadow compile costs remain. This sample does not quantify ongoing frame cadence or establish a failure rate for other cohorts.",
+  "regression": {
+    "selectionPassed": 186,
+    "beforeOrder": [
+      "in-flight",
+      "terrain",
+      "worker",
+      "gate"
+    ],
+    "raidHomeOrder": [
+      "in-flight",
+      "worker",
+      "gate",
+      "terrain"
+    ],
+    "ordinaryHomeOrder": [
+      "in-flight",
+      "terrain",
+      "worker",
+      "gate"
+    ],
+    "workerBundle": {
+      "emittedInMemory": 46,
+      "entryChunks": 1
+    }
+  }
+}
