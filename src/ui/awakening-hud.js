@@ -7,8 +7,7 @@ export function awakeningHudState(state,{selecting=false,blocked=false}={}){
   const progress=clamp(state.awakenings?.progress??0,0,100),ready=progress>=100;
   const available=ready&&state.awakenings?.enabled!==false&&permission(state,'awakening')&&!blocked;
   return {progress,ready,available,selecting,disabled:!selecting&&!available,
-    label:selecting?'Cancelar selección de Despertar':ready?'Despertar disponible: bendecir una planta o muralla':`Energía de Despertar: ${Math.floor(progress)} de 100`,
-    caption:'Despertar'};
+    label:selecting?'Cancelar selección de Despertar':ready?'Despertar disponible: bendecir una planta o muralla':`Energía de Despertar: ${Math.floor(progress)} de 100`};
 }
 export function awakeningHudPlacement(dims,{statsRight=0,menuLeft=dims.w,safeBottom=0}={}){
   const {w,h,header,headerCenterY,portrait,aw,actionBottom,actionGap}=dims;
@@ -33,17 +32,28 @@ export class AwakeningHud {
   }
   render(state,options={}){
     const view=awakeningHudState(state,options);
-    this.button.disabled=view.disabled;this.button.setAttribute('aria-label',view.label);this.button.setAttribute('aria-pressed',String(view.selecting));
     const last=state.awakenings?.history?.at(-1);
-    this.button.title=last?`${view.label} · Última jornada: agricultura ${last.agriculture.toFixed(1)}, economía ${last.economy.toFixed(1)}, defensa ${last.defense.toFixed(1)}, acontecimientos ${last.events.toFixed(1)}`:view.label;
-    this.element.classList.toggle('is-ready',view.available);this.element.classList.toggle('is-selecting',view.selecting);
-    this.stage.classList.toggle('awakening-selecting',view.selecting);
-    this.element.style.setProperty('--awakening-progress',view.progress/100);
-    this.element.style.setProperty('--awakening-arc',String(282.7433*(1-view.progress/100)));
-    this.element.querySelector('[role="progressbar"]').setAttribute('aria-valuenow',String(Math.floor(view.progress)));
-    this.element.querySelector('.awakening-caption').textContent=view.caption;
-    this.element.querySelector('.awakening-short-caption').textContent=view.caption;
-    this.element.querySelector('.awakening-value').textContent=`${Math.floor(view.progress)} / 100`;
+    const title=last?`${view.label} · Última jornada: agricultura ${last.agriculture.toFixed(1)}, economía ${last.economy.toFixed(1)}, defensa ${last.defense.toFixed(1)}, acontecimientos ${last.events.toFixed(1)}`:view.label;
+    const previous=this.presentation;
+    if(previous?.disabled!==view.disabled)this.button.disabled=view.disabled;
+    if(previous?.label!==view.label)this.button.setAttribute('aria-label',view.label);
+    if(previous?.title!==title)this.button.title=title;
+    if(previous?.available!==view.available)this.element.classList.toggle('is-ready',view.available);
+    if(previous?.selecting!==view.selecting){
+      this.button.setAttribute('aria-pressed',String(view.selecting));
+      this.element.classList.toggle('is-selecting',view.selecting);
+      this.stage.classList.toggle('awakening-selecting',view.selecting);
+    }
+    if(previous?.progress!==view.progress){
+      this.element.style.setProperty('--awakening-progress',view.progress/100);
+      this.element.style.setProperty('--awakening-arc',String(282.7433*(1-view.progress/100)));
+      const integer=Math.floor(view.progress);
+      if(!previous||Math.floor(previous.progress)!==integer){
+        this.element.querySelector('[role="progressbar"]').setAttribute('aria-valuenow',String(integer));
+        this.element.querySelector('.awakening-value').textContent=`${integer} / 100`;
+      }
+    }
+    this.presentation={...view,title};
   }
   layout(dims){
     const days=this.stage.querySelector('#days'),menu=this.stage.querySelector('#menuButton');

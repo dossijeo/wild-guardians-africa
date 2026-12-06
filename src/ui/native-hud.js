@@ -4,6 +4,25 @@ export {ASSETS};
 export const hudMarkup="<div id=\"hud\">\n<div class=\"stat clock\" id=\"clock\"><img data-sprite=\"clock\" alt=\"Reloj solar\"><span class=\"value\" id=\"clockValue\">07:05</span></div>\n<div class=\"stat money\" id=\"money\"><img data-sprite=\"money\" alt=\"Dinero\"><span class=\"value\" id=\"moneyValue\">1.000</span></div>\n<div class=\"stat days\" id=\"days\"><img data-sprite=\"days\" alt=\"Supervivencia\"><span class=\"value\" id=\"dayValue\">Día 1</span></div>\n<button id=\"menuButton\" aria-label=\"Abrir menú de pausa\" title=\"Menú · Escape\"><img data-sprite=\"menu\" alt=\"\"></button>\n<nav id=\"actions\" aria-label=\"Acciones de la granja\">\n<button data-menu=\"home\" title=\"Volver al centro de trabajo · 1\"><img class=\"landscape-art\" data-sprite=\"home_landscape\" alt=\"\"><img class=\"portrait-art\" data-sprite=\"home_portrait\" alt=\"\"><span class=\"action-label\">Volver</span></button>\n<button data-menu=\"build\" title=\"Construir · 2\"><img class=\"landscape-art\" data-sprite=\"build_landscape\" alt=\"\"><img class=\"portrait-art\" data-sprite=\"build_portrait\" alt=\"\"><span class=\"action-label\">Construir</span></button>\n<button data-menu=\"grow\" title=\"Cultivar · 3\"><img class=\"landscape-art\" data-sprite=\"grow_landscape\" alt=\"\"><img class=\"portrait-art\" data-sprite=\"grow_portrait\" alt=\"\"><span class=\"action-label\">Cultivar</span></button>\n<button data-menu=\"magic\" class=\"magic-ready\" title=\"Magia · 4\"><img class=\"landscape-art\" data-sprite=\"magic_landscape\" alt=\"\"><img class=\"portrait-art\" data-sprite=\"magic_portrait\" alt=\"\"><span class=\"action-label\">Magia</span></button>\n</nav></div>";
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const CLOCK_FACE_CENTER=.77;
+const hudCounterSources=new WeakMap();
+
+export function renderHudCounters(document,{clock,money,day,completedNights}){
+  const setText=(id,value)=>{
+    const node=document.getElementById(id);
+    if(hudCounterSources.get(node)===value)return;
+    hudCounterSources.set(node,value);
+    if(node.textContent!==value)node.textContent=value;
+  };
+  setText('clockValue',clock);
+  setText('moneyValue',money);
+  setText('dayValue',`Día ${day}`);
+  const days=document.getElementById('days'),title=`${completedNights}/100 noches superadas`;
+  if(hudCounterSources.get(days)!==title){
+    hudCounterSources.set(days,title);
+    days.title=title;
+  }
+}
+
 const HIRING_RULES={dawnMinute:425,maxPerType:Number.MAX_SAFE_INTEGER};
 const fmt=n=>n.toLocaleString(globalThis.WildGuardiansLanguage?.locale()??'es-ES');const hhmm=n=>`${String(Math.floor(n/60)%24).padStart(2,'0')}:${String(Math.floor(n%60)).padStart(2,'0')}`;const image=id=>`<img src="${ASSETS[id].src}" alt="">`;
 const NPC_TYPES=[['youngMale','young_man','Hombre joven',true,true],['youngFemale','young_woman','Mujer joven',true,false],['olderMale','older_man','Hombre mayor',false,true],['olderFemale','older_woman','Mujer mayor',false,false]].map(([id,key,name,young,male])=>({id,key,name,young,male,wage:PROFILES.find(p=>p.id===id).wage,speed:young?1.5:1,shiftMinutes:male?600:720,start:425,end:male?1025:1145}));export {NPC_TYPES};

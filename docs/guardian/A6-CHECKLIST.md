@@ -3704,8 +3704,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     dibujar el mismo paquete, junto a un flush de rasterización de Edge
     de 440 y 434 ms. En el control intermedio, con rasterización por CPU
     y WebGPU en la misma NVIDIA, el mayor salto fue de 100 ms. Quedan
-    por identificar la capa pintada, el motivo de la espera y la
-    presentación a 60 Hz.
+    por identificar el motivo de la espera y la presentación a 60 Hz.
+    El cruce del ID de rasterización con la capa CDP confirmó un tile
+    del HUD. El HUD evita reescribir los contadores sin cambios y
+    conserva su idioma. El mayor salto de la nueva traza completa
+    fue de 497,75 ms, con otro flush de ese mismo dueño.
+    [Cruce, controles y medida del código final](native-desert-hud-paint-20261206.md).
     [Recibo de colocación individual](performance/native-single-solid-wall-placement-20261206.json) ·
     [Control de ataque directo](performance/native-desert-direct-center-20261206.json) ·
     [Cadencia de Draw](performance/native-desert-direct-center-cadence-20261206.json).

@@ -2,7 +2,7 @@ import {projectConfirmedHud} from '../src/simulation/confirmed-hud-projection.js
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {AwakeningHud,awakeningHudState,awakeningHudPlacement} from '../src/ui/awakening-hud.js';
-import {layoutHud} from '../src/ui/native-hud.js';
+import {layoutHud,renderHudCounters} from '../src/ui/native-hud.js';
 import {newGame} from '../src/simulation/game.js';
 import {awakeningState} from '../src/simulation/awakenings.js';
 
@@ -101,4 +101,67 @@ test('the actual HUD renders compact Worker awakening state and retains the last
  render({...compact,awakenings:{progress:0,enabled:true}});
  awakeningState(state).history=[{day:1,agriculture:1,economy:2,defense:3,events:4},{day:2,agriculture:5,economy:6,defense:7,events:8}];
  const projected=projectConfirmedHud(state,2).rules;assert.equal(projected.awakenings.history.length,1);assert.notEqual(projected.awakenings.history[0],state.awakenings.history[1]);render(projected);assert.match(hud.button.title,/agricultura 5.0/);
+});
+
+test('HUD counters preserve localized DOM on repeat and update a replacement HUD',()=>{
+ const nodes=new Map();
+ const document={getElementById:id=>nodes.get(id)};
+ const fresh=()=>{for(const id of ['clockValue','moneyValue','dayValue','days'])nodes.set(id,{textContent:'',title:''});};
+ fresh();
+ const first={clock:'07:05',money:'163',day:15,completedNights:14};
+ renderHudCounters(document,first);
+ assert.equal(nodes.get('clockValue').textContent,'07:05');
+ assert.equal(nodes.get('dayValue').textContent,'Día 15');
+ nodes.get('dayValue').textContent='Day 15';
+ nodes.get('days').title='14/100 nights survived';
+ renderHudCounters(document,{...first,money:'162'});
+ assert.equal(nodes.get('moneyValue').textContent,'162');
+ assert.equal(nodes.get('dayValue').textContent,'Day 15');
+ assert.equal(nodes.get('days').title,'14/100 nights survived');
+ fresh();
+ renderHudCounters(document,first);
+ assert.equal(nodes.get('dayValue').textContent,'Día 15');
+ renderHudCounters(document,{...first,clock:'07:06',day:16,completedNights:15});
+ assert.equal(nodes.get('clockValue').textContent,'07:06');
+ assert.equal(nodes.get('dayValue').textContent,'Día 16');
+ assert.equal(nodes.get('days').title,'15/100 noches superadas');
+});
+
+test('awakening keeps localization and writes the meter only when the displayed charge changes',()=>{
+ const attributes=new Map(),values=new Map(),classes=new Map(),visualWrites=[];
+ const meter={setAttribute:(name,value)=>attributes.set('meter:'+name,value)};
+ const value={set textContent(text){values.set('value',text);visualWrites.push(text);}};
+ const hud={
+  button:{setAttribute:(name,value)=>attributes.set(name,value)},
+  element:{
+   classList:{toggle:(name,on)=>classes.set(name,on)},
+   style:{setProperty:(name,value)=>visualWrites.push([name,value])},
+   querySelector(selector){
+    if(selector==='[role="progressbar"]')return meter;
+    assert.equal(selector,'.awakening-value');
+    return value;
+   }
+  },
+  stage:{classList:{toggle:(name,on)=>classes.set(name,on)}}
+ };
+ const state=newGame({seed:712});
+ const render=(progress,options)=>{
+  awakeningState(state).progress=progress;
+  AwakeningHud.prototype.render.call(hud,state,options);
+ };
+ render(17);
+ assert.equal(values.get('value'),'17 / 100');
+ attributes.set('aria-label','Awakening energy: 17 of 100');
+ const before=visualWrites.length;
+ render(17);
+ assert.equal(visualWrites.length,before);
+ assert.equal(attributes.get('aria-label'),'Awakening energy: 17 of 100');
+ render(17.5);
+ assert.equal(visualWrites.length,before+2);
+ assert.equal(attributes.get('meter:aria-valuenow'),'17');
+ render(18,{selecting:true});
+ assert.equal(attributes.get('meter:aria-valuenow'),'18');
+ assert.equal(attributes.get('aria-pressed'),'true');
+ assert.equal(classes.get('awakening-selecting'),true);
+ assert.equal(values.get('value'),'18 / 100');
 });
