@@ -3241,10 +3241,20 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     retirada completan la incursión. Desde Continuar en NVIDIA, el
     cuadro 52 presentó el primer Strike27 a edad cero junto a Home18.
     El impacto físico llegó después del extremo de Home. La incursión
-    terminó, el cuadro 142 confirmó ausencia y Draw drenó. Queda la
-    prueba física del impacto anterior a Home19 y la del derrumbe con
-    el civil en movimiento.
+    terminó, el cuadro 142 confirmó ausencia y Draw drenó.
     [Recibo](performance/native-desert-dune-exterior-20261206.json).
+
+    Con el mismo guardado y reloj continuo de Hosted a 0,19× en el
+    arnés, NVIDIA presentó Strike27 a edad cero en el cuadro 105.
+    El impacto ocurrió a 329,21 s, antes del extremo de Home18 a
+    330,75 s y de Home19 confirmado a 330,84 s. La repetición, la
+    retirada, el cuadro 531 sin el animal y el drenaje completaron el
+    recorrido. Sigue pendiente acreditar ese orden con la cadencia
+    ordinaria. Un control distinto, con daño letal inyectado en el
+    primer golpe, registró la hoja a 0 HP y el civil en Home18. El
+    siguiente subpaso rechazó el cohort antes de preparar la caída.
+    La calificación de la ruina con el civil y el otro motor activos
+    sigue abierta. [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.

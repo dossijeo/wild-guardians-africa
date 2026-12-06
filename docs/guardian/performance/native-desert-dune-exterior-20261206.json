@@ -258,7 +258,52 @@
       "absenceFrame": 142,
       "drained": true
     },
-    "limit": "Hardware establishes joint strike presentation. The first hit preceded Home19 in the deterministic control."
+    "nvidiaPacedHostedClock": {
+      "revision": "2820cf38f",
+      "fixtureSha256": "9d7eb51661eb074fd13a31f36c6a46eed258dc103e8b569e491c6668121469bb",
+      "adapter": "NVIDIA Turing",
+      "hostedClockCaptureRate": 0.19,
+      "animalProgramFrames": [100, 105, 294, 298, 480],
+      "animalProgramAges": [0, 0, 0, 0, 0],
+      "strikeFrameElapsed": 325.98590468283635,
+      "strikeFrameBodies": [1, 2],
+      "homeAgeAtStrikeFrame": 0.699999988079071,
+      "hitTimes": [329.2059046828334, 335.7359046828275],
+      "homeExecutionEndpoint": 330.7454892737835,
+      "home19Commit": 330.83590468283194,
+      "home19MinimumPublication": 325,
+      "gateHitPoints": [60, 40, 20],
+      "otherGateHitPoints": 60,
+      "raidEnded": 337.30590468282605,
+      "absenceFrame": 531,
+      "drained": true,
+      "pageErrors": 0,
+      "unidentifiedConsoleResource404s": 2
+    },
+    "nvidiaSingleStepDiagnostic": {
+      "method": "Suspend automatic Hosted clock capture and enqueue 0.05 s through the normal step queue, stopping after the birth.",
+      "revokedOrdinaryFrameElapsed": 321.849999999997,
+      "revokedHomeTicket": 1,
+      "ordinaryFrameWorldTicket": 2,
+      "retainedUploadPreparations": true,
+      "operationKinds": ["writeBuffer", "beginRenderPass"],
+      "replacementHomeCommitted": 324.7999999999943,
+      "surfaceWorldTicketAtFailure": 4,
+      "result": "The ordinary predecessor was rejected. The preparer retry expired while the stepped clock remained held."
+    },
+    "forcedLethalDeterministicDiagnostic": {
+      "method": "In the existing gate strike case, replace only the damage passed to hitStructure on the first hit with the target's current HP.",
+      "firstHit": 328.16999999999126,
+      "attack": "attack-16",
+      "gate": "structure-5",
+      "gateHitPoints": [60, 0],
+      "workerPoseXZ": [72, 5.0630029896703075],
+      "workerAdmission": "native-home",
+      "remainingAnimalHits": 1,
+      "nextTickRejection": "Native task game cohort contains an unsupported mover",
+      "nextRuinProposalReached": false
+    },
+    "limit": "The impact before Home19 is verified on NVIDIA with paced Hosted capture. Ordinary GPU cadence, lethal strike, ruin and a moving independent motor remain open."
   },
   "limits": [
     "The working center took the two hits; neither gate collapsed.",
