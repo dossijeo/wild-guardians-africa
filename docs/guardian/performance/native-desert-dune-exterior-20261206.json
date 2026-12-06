@@ -633,6 +633,38 @@
             "replacementPresentedBeforeDeadline": false,
             "outcome": "The original Home retry expired while waiting for the replacement. This run stopped before the first submitted gate approach."
           },
+          "physicalFromDawnInstrumented": {
+            "revision": "fac62f069",
+            "adapter": "NVIDIA Turing",
+            "seed": 259,
+            "startingAt": 599.9999999999682,
+            "gatePurchasedAt": 840.5499999997494,
+            "gateApproachFrame": 2304,
+            "gateStrikeFrame": 2307,
+            "gateHitAt": 942.781615595541,
+            "ruinFrame": 2317,
+            "ruinAt": 944.1816155955396,
+            "barrierVersion": 12,
+            "retainedGateId": 14,
+            "retainedGateOpeningAtRuin": 1,
+            "workerHasRetired": true,
+            "centerHits": [575, 550],
+            "raidEndedAt": 987.0316155955006,
+            "firstAnimalAbsenceFrame": 2422,
+            "drawDrained": true,
+            "pageErrors": 0,
+            "consoleMissingResourceMessages": 2,
+            "homeRetry": {
+              "rejectedFrame": 2296,
+              "disposition": "Six candidates reached READY and obtained a Draw hold. Native revalidation reported incompatible gate data for all six, and incompatible motion data for the first two. Every rejected candidate released its hold without committing. The next candidate committed.",
+              "rejectedPreparationTickets": [7, 9, 11, 13, 15, 17],
+              "acceptedPreparationTicket": 19,
+              "acceptedWorldTicket": 20,
+              "firstRequestToReadyMs": 3802.28,
+              "retryArmedToCommittedMs": 9678.38,
+              "scope": "A complete ordinary-clock run with private observation only. The previous failure remains evidence of limited wall-clock margin."
+            }
+          },
           "physicalFromHomeCheckpoint": {
             "adapter": "NVIDIA Turing",
             "startingAt": 915.0499999996277,

@@ -3401,9 +3401,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     en el cuadro 94 a 942,79 s, con el cuerpo 2 y la hoja 14, tras Home19.
     El centro bajó de 600 a 575 y luego a 550. La incursión terminó, el cuadro
     192 mostró la ausencia de la hiena y Draw drenó al volver al menú.
-    La repetición desde el amanecer volvió a agotar el plazo tras descartar
-    el cuadro Home 2037. Surface esperaba el reemplazo y Draw aún no lo había
-    presentado. El recorrido completo desde el amanecer sigue abierto.
+    Una repetición desde el amanecer agotó el plazo tras descartar el cuadro
+    Home 2037. En una segunda repetición con trazas por etapa, seis propuestas
+    de Home alcanzaron READY y el turno de Draw, pero no conservaron la curva
+    de la hoja al revalidarse. La séptima se adquirió y el recorrido completo
+    presentó el derrumbe a 944,18 s, los dos golpes y la ausencia a 987,03 s,
+    con drenaje. La hoja sana ya estaba abierta del todo al derrumbarse la
+    dañada. Queda abierta la fiabilidad del relevo desde el amanecer.
     [Reproducción](../../tools/guardian/replay_desert_gate_ruin_flight.mjs).
     [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
