@@ -3321,9 +3321,14 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     después del derrumbe reconstruyen Approach26 desde su pose,
     orientación y fase. Ambos repiten los hechos aún pendientes
     hasta RaidEnded y el arranque de Continuar rechaza un recibo de
-    daño alterado. Quedan el guardado con Home18 activo, el relevo de
-    Draw tras pérdida y la prueba en NVIDIA con la otra hoja en
-    movimiento.
+    daño alterado. Tras presentar el derrumbe, el control pierde
+    Draw. El Host de reemplazo conserva el cuerpo y el Approach26,
+    reconstruye el rig original a la edad retenida y acredita que
+    falta la hoja 5. La autoridad exige ese primer envío para
+    reanudar. Los dos golpes al centro y RaidEnded mantienen su
+    orden y hora. Quedan el guardado con Home18 activo, la pérdida
+    de Draw antes del commit del derrumbe y la prueba en NVIDIA con
+    la otra hoja en movimiento.
     [Reproducción](../../tools/guardian/replay_desert_gate_ruin_flight.mjs).
     [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
