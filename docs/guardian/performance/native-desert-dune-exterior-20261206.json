@@ -371,6 +371,28 @@
       "workerHome": 929.499999999635,
       "raidEnded": 965.9499999996018
     },
+    "nativeSecondNightProduct": {
+      "fixture": "tests/fixtures/desierto259-natural-second-dawn.json.gz",
+      "dawnSha256": "61321b269122fa971d4eb1c81efb1284fdbadaaedf0f97572622dd70a76393a1",
+      "generator": "node tools/guardian/replay_desert_gate_ruin_flight.mjs <new-save-path>",
+      "regression": "node --test tests/native-desert-second-night-gate-ruin.test.js",
+      "environment": "Product Game selectors, canonical standalone WASM, production resource ports and deterministic Host.",
+      "gatedCohort": "One second-night hyena with three natural strikes and authenticated damage to its gate during the first raid.",
+      "lifeSequence": [["structure-5", 0], ["structure-2", 575], ["structure-2", 550]],
+      "ruinAt": 929.4499999996146,
+      "raidEnded": 961.8399999995852,
+      "existingFlightAndRuinCasesPassed": 51,
+      "checkpointCuts": {
+        "sharedApproach": {"at": 928.1999999996158, "reason": "physics-active"},
+        "afterHome19": {"at": 928.5999999996154, "reason": "physics-active"},
+        "afterRuin": {"at": 929.5499999996146, "reason": "physics-active"}
+      },
+      "arch": {
+        "standalone": "46ff9e6c18a10c16835f3fb60e158f0ddf60a1f37f805feccaea620bcd3eef9c",
+        "pthread": "a2d0fe08d9d560997a99447040f27285efc0250bd4c94225d6c96d27fd358c91"
+      },
+      "limits": ["The second night uses the genuine dawn produced by the legacy movement reference. The native peer gate is at a settled open pose by the collapse. Physical GPU and recovery of this path remain unqualified."]
+    },
     "nativeAttemptFromReferenceDawn": {
       "revision": "36d09572d",
       "dawnSaveSha256": "61321b269122fa971d4eb1c81efb1284fdbadaaedf0f97572622dd70a76393a1",

@@ -808,6 +808,7 @@ EMSCRIPTEN_KEEPALIVE double nav_qa_wall_ready_at(double worker,double animal){
 }
 static bool flightAnimalRadius(int biome,double radius){
  if(biome==8)return radius==.85;
+ if(biome==1)return radius==1.1||radius==.9;
  const bool lateRaid=radius==.85||radius==1.55;
  return (biome==2||biome==3)?lateRaid:radius==1.1||(biome==5&&lateRaid);
 }

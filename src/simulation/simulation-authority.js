@@ -76,7 +76,7 @@ import {createWorkerTutorial} from './worker-tutorial.js';
 import {dueCinematicAct,finishCinematicAct} from '../app/campaign-cinematics.js';
 import {reserveEvent,settleEvent,disableMicroEconomy,trackIncome,microState,validateMicroState} from '../microevents/economy.js';
 import {centerRuinAnimalOwners,matchesCenterRuinCommit,sameCenter} from '../world/native-center-ruin-source.js';
-import {nativeGateCollapseSuccessor,shelteredGateCenterApproachSubject,assignRaidTarget,targetFor,canAttackCrop,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativeShelteredNightCenterTarget,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeRuinedPressureWave,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativePressureWaveMembers,nativeRetreatSubject,nativeInlandCenterBiome,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredDesertCarryCrop,nativeWaveCenterCollapseImpact,savedMovingHomeFlightRetreat,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateRetreatSubject} from './raids.js';
+import {nativeDesertDamagedGateTarget,nativeGateCollapseSuccessor,shelteredGateCenterApproachSubject,assignRaidTarget,targetFor,canAttackCrop,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativeShelteredNightCenterTarget,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeRuinedPressureWave,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativePressureWaveMembers,nativeRetreatSubject,nativeInlandCenterBiome,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredDesertCarryCrop,nativeWaveCenterCollapseImpact,savedMovingHomeFlightRetreat,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateRetreatSubject} from './raids.js';
 import {nativeCropWaveCheckpoint,validateNativeCropWaveCheckpoint} from './native-crop-wave-checkpoint.js';
 import {occupiedEligibleGroup} from './raid-contention.js';
 import {prepareVillageIsolated,applyVillageIsolatedPlan,previewVillageIsolated} from './isolated-village-preflight.js';
@@ -684,10 +684,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const priorDemand=gatedNight&&!estuaryNight?new Set(nav.raidConnectivityDemand):null;
     movingHomeTarget=targetFor(game,animal,nav);
     if(priorDemand&&nav.raidConnectivityDemand)newFlightTerrain=[...nav.raidConnectivityDemand].filter(key=>!priorDemand.has(key));
+    const damagedGateFlight=game.biome==='desierto'&&animal.species==='hyena';
     const gateAttack=game.biome==='desierto'&&centerCohort&&
       nativeGateOwners.includes(movingHomeTarget?.target)&&isActiveGateMechanism(movingHomeTarget.target)&&
-      centerSurvivesStrikes(movingHomeTarget.target,animal,animal.hitsRemaining);
-    if(!movingHomeTarget||!(gateAttack||(movingHomeTarget.target===center?centerCohort:movingCrop&&canAttackCrop(game,movingHomeTarget.target)))||
+      (damagedGateFlight?nativeDesertDamagedGateTarget(game,animal,movingHomeTarget.target):
+       centerSurvivesStrikes(movingHomeTarget.target,animal,animal.hitsRemaining));
+    if(!movingHomeTarget||damagedGateFlight&&!gateAttack||
+       !(gateAttack||(movingHomeTarget.target===center?centerCohort:movingCrop&&canAttackCrop(game,movingHomeTarget.target)))||
        movingHomeTarget.native||movingHomeTarget.shieldId||!movingHomeTarget.approach.path?.length||
        !planner.requestNativeMovingHomeFlight(moving,raidSpawnSequence))return;
     if(gatedNight)stoppedHomeAssignment=moving.nativeRoute.assignmentSequence;
@@ -704,7 +707,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const reservations=new Set(source.gateIds??[]),stationaryGates=[];
     for(const gate of nativeGateOwners){
      const mechanism=planner.nativeGateMechanismPose(gate.id);
-     if(gate.status!=='intact'||gate.hp!==gate.maxHp||!mechanism||mechanism.authorityEpoch!==boundary.authorityEpoch||
+     if(gate.status!=='intact'||gate.hp!==gate.maxHp&&
+        !(gate===movingHomeTarget?.target&&nativeDesertDamagedGateTarget(game,animal,gate))||
+        !mechanism||mechanism.authorityEpoch!==boundary.authorityEpoch||
         mechanism.nativeSession!==boundary.nativeSession||mechanism.sampledAt!==game.elapsed||mechanism.opening!==gate.gateOpen)return;
      if(!reservations.delete(mechanism.gateId))stationaryGates.push({gate,mechanism});
     }

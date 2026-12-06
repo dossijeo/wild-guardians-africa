@@ -3313,9 +3313,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     ahora el Approach26 ligado al Home19 exacto, con comprobación
     independiente en Draw. WASM puede preparar el sucesor desde el
     Home18 adquirido por el golpe y conserva las validaciones de
-    trayectoria y reserva. El recorrido con la hiena todavía usa
-    selectores privados de Game. Quedan su integración, la
-    recuperación y la prueba en NVIDIA con la otra hoja en movimiento.
+    trayectoria y reserva. Game admite ahora ese recorrido desde el
+    amanecer de la segunda noche con los binarios canónicos. El
+    control exige el daño registrado de la primera noche, rechaza
+    un recibo alterado y presenta el derrumbe y ambos golpes al
+    centro antes de RaidEnded. Quedan la recuperación y la prueba
+    en NVIDIA con la otra hoja en movimiento.
     [Reproducción](../../tools/guardian/replay_desert_gate_ruin_flight.mjs).
     [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
