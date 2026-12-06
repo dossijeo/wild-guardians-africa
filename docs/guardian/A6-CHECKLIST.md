@@ -1565,6 +1565,15 @@ de todo el corredor animal, la identidad de los tres IDs al recargar y el
 relevo tras cancelar un Stop24 retenido. Pasaron 25 pruebas.
 [Recibos de Adobe](performance/native-fixed-adobe-day-flight-20261203.json).
 
+La repetición norte con el árbitro de fin de turno corregido confirmó el
+cierre por el menú en NVIDIA. Farm23 y Home18 cruzaron el vano con el
+cuerpo 1. El disco de radio 1,1 m del facóquero rodeó las tres barreras,
+con una distancia mínima de 1,322 m medida desde el centro del cuerpo.
+Hubo cuatro impactos en el centro, que quedó a 520 HP. A t178,15 el
+cuadro 807 ya presentaba la ausencia del animal. El trabajador seguía
+refugiado e ileso, con el reloj del día a 268,35 s y el turno acabado.
+[Ausencia y acuse de cierre](performance/native-fixed-adobe-north-shift-drain-20261206.json).
+
 El corredor mixto de Desierto 983 cruza el vano fijo de Adobe en z=11,55 y
 el portón móvil en z=8,2. El guardado público fijó Farm23 entre ambos a
 t10,50, z11,40 y con la hoja al 21,58 %. En NVIDIA, la recarga presentó
