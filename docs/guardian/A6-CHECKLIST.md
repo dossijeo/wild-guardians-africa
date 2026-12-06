@@ -1574,6 +1574,16 @@ cuadro 807 ya presentaba la ausencia del animal. El trabajador seguía
 refugiado e ileso, con el reloj del día a 268,35 s y el turno acabado.
 [Ausencia y acuse de cierre](performance/native-fixed-adobe-north-shift-drain-20261206.json).
 
+El contraste de ambas capturas norte situó la primera diferencia de pose
+en Home18. En la primera, el primer Stop24 quedó obsoleto y Home18 partió
+del extremo de Farm23. Con Game, WASM y Host determinista, retener READY
+reproduce la desviación con la misma versión y el mismo evento de
+nacimiento. El candidato privado reutiliza la frontera exacta del
+nacimiento y conserva la pose de Home18 a t13,40. Con READY directo y
+retenido coinciden los cuatro impactos y RaidEnded a t55,69. Faltan
+los cortes de pérdida de Draw y el contraste físico del candidato.
+[Contraste de Stop24](performance/native-fixed-adobe-stop24-determinism-cut-20261206.json).
+
 El corredor mixto de Desierto 983 cruza el vano fijo de Adobe en z=11,55 y
 el portón móvil en z=8,2. El guardado público fijó Farm23 entre ambos a
 t10,50, z11,40 y con la hoja al 21,58 %. En NVIDIA, la recarga presentó
