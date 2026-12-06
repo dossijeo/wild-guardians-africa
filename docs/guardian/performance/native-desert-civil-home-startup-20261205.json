@@ -1096,6 +1096,38 @@
           "sha256": "aa4cba5692499144ce9672e9b60860fd569c63bade3cb5f9cf0e202120c83e6a"
         }
       }
+    },
+    "nativeCandidateFollowup": {
+      "scope": "Private continuation with the production authority, standalone WASM and deterministic device queue. The NVIDIA run used the actual menu, Surface and Draw.",
+      "standaloneSha256": "3a1d6f295a425d994021698ab579e2b1f4a176b4107579590df47ee68c9529bd",
+      "deterministic": {
+        "command": "node --no-warnings --experimental-loader ./.cache/desert-engaged-gate/next-target-loader.mjs .cache/desert-engaged-gate/verify-gate-successor.mjs 2",
+        "environment": {
+          "QA_BARRIER_WASM": ".cache/desert-engaged-gate/next-target/spatial-savanna.wasm"
+        },
+        "attacks": ["attack-14", "attack-18"],
+        "ruinAt": 353.4559046828113,
+        "ruinFrame": 3,
+        "retainedBodyId": 1,
+        "secondHitAt": 381.1809046827861,
+        "centerHp": [600, 580],
+        "raidEndedAt": 406.010904682764,
+        "firstAbsentFrame": 6,
+        "local": ".cache/desert-engaged-gate/next-target/ordinary-second-absence.log",
+        "sha256": "0ab87e56d953409314f6cdd4f5d595716c6dbd95695f2786d2c4e93dcb03db0f"
+      },
+      "nvidia": {
+        "result": "The center approach draws. At the gate removal check the authority boundary differs from the original route acquisition. The typed cut is refused and the fallback wall mirror raises Invalid spatial topology transaction; no barrier was changed.",
+        "route": {"ticket": 4, "bodyId": 1, "slot": 0, "generation": 3},
+        "currentWorldTicket": 5,
+        "boundaryEffectiveTime": 352.08590468281255,
+        "lastConfirmedElapsed": 353.4359046828113,
+        "interveningMutation": "The physical trace has no typed receipt for ticket 5. Pending chunk demand identifies a candidate to reproduce through the terrain command.",
+        "local": ".cache/desert-engaged-gate/next-target/gate-successor-nvidia.json",
+        "sha256": "35ca1905ae9fcf003408649761806c5d7d4489f440376a249b85e7cd3e5e273f",
+        "boundaryLog": ".cache/desert-engaged-gate/next-target/gate-successor-nvidia-cut.log",
+        "boundaryLogSha256": "64ebc726a119eea6768c99b0ec02ccb6c8d9140004013cd921c7b625ce8d1349"
+      }
     }
   }
 }

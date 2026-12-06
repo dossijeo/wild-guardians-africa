@@ -3033,8 +3033,14 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     el barrido del mecanismo registrado. Con esa dependencia en
     la ruta, WASM reserva la retirada en el subpaso de ruina,
     rechaza un mecanismo o una generación ajenos y permite cancelar
-    conservando el mundo. Quedan la adquisición de esa retirada en
-    el flujo ordinario, el golpe siguiente y su recuperación.
+    conservando el mundo. El control determinista posterior adquiere
+    la retirada, dibuja el mismo cuerpo en marcha hacia el centro,
+    confirma una sola vez cada golpe y somete un cuadro sin el animal
+    después de `RaidEnded`. En NVIDIA el cuerpo llega a dibujarse en
+    marcha, pero al vencer el derrumbe la autoridad ya está en el
+    ticket 5 y la ruta conserva el 4. La comprobación de frontera veta
+    la retirada. Quedan acreditar la publicación intermedia y verificar
+    el flujo ordinario y su recuperación.
     [Guardado en Strike27 y recorrido continuo](performance/native-desert-civil-home-startup-20261205.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
