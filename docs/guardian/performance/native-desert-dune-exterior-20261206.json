@@ -412,15 +412,60 @@
     "privateNativeHandoff": {
       "environment": "Private day-two hyena, radius and damage admission trial on the reference dawn, with deterministic Host",
       "oldCrossingStop": 926.2895194945065,
-      "home": {"readyAt": 926.2999999996175, "oldAssignment": 5, "ticket": 5, "body": 1, "peerGate": 6},
-      "approach": {"at": 926.35, "ticket": 7},
-      "strike": {"at": 926.5, "ticket": 9, "attack": "attack-32"},
+      "home": {"readyAt": 926.2999999996175, "oldAssignment": 5, "preparedTicket": 5, "acquiredTicket": 6, "body": 1, "peerGate": 6},
+      "approach": {"at": 926.35, "preparedTicket": 7},
+      "strike": {"at": 926.5, "preparedTicket": 9, "acquiredTicket": 10, "attack": "attack-32"},
       "lethalImpact": {"at": 928.0499999996159, "target": "structure-5", "hp": 0, "collapseRemaining": 1.4, "peerOpening": 1, "workerAdmission": "native-home"},
       "firstRejection": "Solicitud de recursos nativa inválida",
       "afterPrivateLiveReceiptValidation": {
         "lastPublished": 928.0499999996159,
         "remainingHits": 2,
         "nextStepRejection": "Native task game cohort contains an unsupported mover"
+      },
+      "stationarySuccessorCut": {
+        "revision": "a33ff33b4",
+        "at": 928.0699999996159,
+        "wasmFinishedStrike": {
+          "result": 1,
+          "session": 1,
+          "actor": 15,
+          "body": 2,
+          "attack": 32,
+          "target": 5,
+          "xz": [61.58985137939453, 12.556109428405762],
+          "radius": 0.9,
+          "phase": 0.14546821559530618,
+          "yaw": 2.4053618821164804,
+          "home": {"assignment": 8, "ticket": 6, "actor": 13, "body": 1, "spawnSequence": 31}
+        },
+        "nativeRaidFlightMember": "worker-13",
+        "nativeMovingHomeCenterRaid": false,
+        "nativeGateCollapseSuccessor": false,
+        "privateSuccessorSelection": {
+          "target": "structure-2",
+          "endpoint": [78.51171595964982, 2.6321809603024717],
+          "waypoints": 36,
+          "planResult": -2,
+          "gateSweepBlockedEdgesZeroBased": [7, 8, 9],
+          "continuousMinimumDistanceToRemainingHome": 11.191043815343296,
+          "combinedBodyRadii": 1.18,
+          "nativeSweptAlternative": {
+            "planner": "spatialWorldGateSuccessorRoute with attackGateSegmentClear",
+            "probeWasmSha256": "b9fc21a8c52bc91ceee7b54b1bd0120fe084f5b6d79b7e8e1e95d19d5c7da1f0",
+            "waypoints": 35,
+            "clearSegments": 35,
+            "endpointFloat32": [78.51171875, 2.63218092918396],
+            "continuousMinimumDistanceToRemainingHome": 11.40194888069808,
+            "admitted": false
+          }
+        },
+        "home": {
+          "gate": "structure-6",
+          "openingAtCut": 1,
+          "leaseFrom": 926.2999999996175,
+          "leaseUntil": 928.4882547270058,
+          "routeTerminalAt": 928.4882547270058
+        }
       },
       "limits": ["The hyena admission trial is private. No native ruin, recovery from impact or physical GPU run for this save."]
     }

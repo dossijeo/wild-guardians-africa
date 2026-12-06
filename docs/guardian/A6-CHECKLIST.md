@@ -3292,8 +3292,19 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     otra hoja abierta. Una comprobación privada del recibo de daño
     permite publicar ese estado vivo. El siguiente subpaso se detiene
     porque el cohort nativo todavía rechaza al sucesor estacionario
-    de Strike27 con dos golpes restantes. El derrumbe natural en WASM
-    y su prueba en NVIDIA siguen pendientes.
+    de Strike27 con dos golpes restantes. El recibo WASM contiene el
+    ataque 32, el cuerpo 2 y el Home18 exacto (asignación 8, ticket 6,
+    cuerpo 1). Al admitir en privado ese recibo, Game selecciona el
+    centro a 928,07 s y el plan nativo devuelve −2 mientras Home18
+    sigue activo. El trazado inicial mantiene 11,19 m de separación
+    del civil y tres de sus segmentos fallan el barrido del portón
+    atacado. El buscador nativo de sucesores conserva el destino a
+    precisión Float32, valida los 35 segmentos de un desvío y eleva
+    esa separación a 11,40 m con ambos radios sumando 1,18 m. Queda
+    por adquirir Approach26 con el recibo de Strike27 y el Home18
+    todavía activo, verificar su continuidad tras Home19 y presentar
+    el derrumbe en NVIDIA. El Home18 del ensayo tiene su último nudo
+    a 928,49 s, por delante del fin nominal del derrumbe a 929,45 s.
     [Reproducción](../../tools/guardian/replay_desert_gate_ruin_flight.mjs).
     [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
