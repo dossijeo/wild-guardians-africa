@@ -518,7 +518,7 @@
         "firstFailure": "Error: Native task game cohort contains an unsupported mover"
       },
       "checks": "Canonical standalone WASM, real authority and production ports, deterministic Draw, with ordinary hire and paid gate placement. The fold retains both bodies and the gate clock. All 63 selected tests and the packed WebGPU Worker build pass.",
-      "physicalFromDawn": {
+      "physicalFromDawnBeforeGatePresentation": {
         "adapter": "NVIDIA Turing",
         "entry": "Ordinary Continue from the same uncompressed save with the ordinary runtime scheduler and night fast-forward enabled",
         "farmFrame": 41,
@@ -531,7 +531,35 @@
         "lastConfirmedAt": 936.6316155955465,
         "firstFailure": "Animal crop source or original clip bank unavailable",
         "gateRuinSubmitted": false,
-        "diagnostic": "The journal was not saturated. The wait for the ruin timed out after the runtime reported the Surface preparation failure."
+        "diagnostic": "The journal was not saturated. The wait for the ruin timed out after the runtime reported the Surface preparation failure. The night clock accelerated before the raid and returned to rate 1 at the raid."
+      },
+      "gatePresentation": {
+        "baseline": "89d25c40b",
+        "physicalRejectionAt": 937.5816155955456,
+        "physicalRejectionTicket": 19,
+        "physicalRejectionKind": 26,
+        "actorId": 15,
+        "bodyId": 2,
+        "gateId": 5,
+        "centerId": 2,
+        "terrainSupportValid": true,
+        "clipBankHandlesPresent": ["Walking", "Running", "Strike"],
+        "cause": "The roster treated the hyena's gate request as a crop route and rejected the source. The post-submit adoption predicate had the same classification.",
+        "checks": "The candidate accepts the captured reference and rejects the same reference without its target reservation. The Dawn regression now prepares and commits both Approach26 and Strike27 with the original hyena rig and checks their confirmed adoption. Foreign target coordinates and missing reservation remain rejected. The regression selection passes 78 tests, the final two-rig-admissions focal passes, and the packed WebGPU Worker build passes.",
+        "physicalCandidateFromDawn": {
+          "adapter": "NVIDIA Turing",
+          "purchaseAt": 840.7999999997492,
+          "homeFrame": 2114,
+          "firstGateApproachFrame": 2163,
+          "firstGateApproachAt": 937.9316155955453,
+          "homeAndApproachSubmittedTogether": true,
+          "firstGraphicsFailure": "Native Home is obsolete or lacks direct stationary/assignment proof",
+          "lastConfirmedAt": 948.2316155955359,
+          "lastConfirmedSequence": 7018,
+          "pendingRecovery": "markVisualLost",
+          "gateStrikeSubmitted": false,
+          "gateRuinSubmitted": false
+        }
       }
     },
     "movingPeerDiskProduct": {

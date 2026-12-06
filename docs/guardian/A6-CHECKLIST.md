@@ -3373,9 +3373,15 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     derrumbe a 929,40 s con ambos cuerpos y la hoja sana al 15,85 %. La hiena
     asesta dos golpes al centro y la incursión termina. Pasan 63 pruebas y la
     compilación WebGPU empaquetada. En NVIDIA, desde la misma ranura por Continuar,
-    pasan la compra y el primer Home18. Con el reloj nocturno a 5×, Surface
-    rechaza la preparación de la marcha animal a 936,63 s. Queda por acreditar
-    el derrumbe en ese recorrido físico desde el amanecer.
+    pasan la compra y el primer Home18. La marcha animal fallaba al tratarse como
+    una acción contra cultivos. La sonda confirmó el rechazo de Approach26 con
+    terreno válido y el actor, el portón y la reserva presentes. Surface verifica
+    ahora el mismo portón al preparar y al adoptar la acción. El control con el
+    rig original confirma Approach26 y Strike27. Rechaza cambiar las coordenadas
+    del blanco o quitar la reserva. Pasan 78 pruebas y la compilación empaquetada.
+    En NVIDIA el cuadro 2163 presenta Home18 y Approach26 juntos a 937,93 s.
+    El cliente recibe aparte un rechazo por un Home obsoleto y entra en recuperación
+    antes de Strike27. Queda por acreditar el derrumbe en ese recorrido físico.
     [Reproducción](../../tools/guardian/replay_desert_gate_ruin_flight.mjs).
     [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una

@@ -885,6 +885,16 @@ export function nativeDesertDamagedGateTarget(state,animal,gate){
  return !!spawn&&spawn.raidFacts.actors[0].hitsRemaining===3&&
    desertGateDamageFromFirstNight(state,gate,gate.hp,spawn.simulationTime);
 }
+export function nativeDesertDamagedGatePresentation(state,animal,reference){
+ if(reference.purpose!=='gate'||animal?.species!=='hyena'||animal.id!=='animal-'+reference.actorId||
+    animal.targetId!=='structure-'+reference.targetId||!nativeDesertMovingHomeCenterRaid(state,animal,true))return false;
+ const worker=nativeRaidFlightWorker(state);
+ const flight=worker?.status==='fleeing'&&['native-home','pending-raid-flight-resources'].includes(worker.nativeRouteAdmission)?worker:null;
+ const subject=nativeCropRouteSubject(state,animal,flight,{purpose:'gate',center:reference.centerId});
+ if(!subject||subject.center!==state.structures[0]||!nativeDesertDamagedGateTarget(state,animal,subject.target))return false;
+ return subject.target.x===reference.targetX&&subject.target.z===reference.targetZ&&
+   subject.center.x===reference.centerX&&subject.center.z===reference.centerZ;
+}
 function nativeDesertMovingHomeCenterRaid(state,animal,requiresGate=false){
  if(!desertMovingHomeSpawn(state,animal))return false;
  const gates=state.structures.filter(wall=>wall.gate);
@@ -1498,7 +1508,8 @@ export function nativeAnimalCropPublicationMatches(state,{reference,attackId,ass
  }
  if(!animal||(wave?!nativeShelteredSavannaCropWave(state)||reference.purpose==='center'&&!nativeShelteredWaveCenter(state,state.structures[0]):
    animal.species!=='warthog'&&!(reference.purpose!=='center'&&nativeShelteredSingleCenterNight(state,animal)||
-     (shelteredPurpose?nativeCenterPresentationActor(state,animal):nativeShelteredSavannaCropRaid(state,animal)))))return false;
+     (reference.purpose==='gate'?nativeDesertDamagedGatePresentation(state,animal,reference):
+      shelteredPurpose?nativeCenterPresentationActor(state,animal):nativeShelteredSavannaCropRaid(state,animal)))))return false;
  if(reference.purpose==='retreat')return animal.status==='retreating'&&!animal.targetId&&nativeRetreatBudgetAllowed(state,animal)&&
   (animal.exit??animal.spawn)?.x===reference.targetX&&(animal.exit??animal.spawn)?.z===reference.targetZ&&
   !nativeWaveRetreatStop(state,animal,reference,assignmentSequence);

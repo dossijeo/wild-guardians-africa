@@ -9,7 +9,7 @@ import {deserialize,serialize} from '../src/persistence/snapshots.js';
 import {createConfirmedTerrainReceiver} from '../src/rendering/confirmed-terrain-receiver.js';
 import {floorFloat32} from '../src/rendering/float32-time.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
-import {nativeDesertDamagedGateTarget} from '../src/simulation/raids.js';
+import {nativeAnimalCropPublicationMatches,nativeDesertDamagedGateTarget} from '../src/simulation/raids.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {createTerrainPublication} from '../src/simulation/terrain-publication.js';
 import {matchesRecoveredGateRuinRetry} from '../src/world/native-barrier-addition.js';
@@ -23,7 +23,8 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
  const terrain=createTerrainPublication({port:port1,session,epoch:session,retainRevisions:true});
  const restoring=!!start.workerNativeAuthorityCheckpoint;
  let world,draw,state=start,firstCenter,ruin,spawnState,beforeRuin,afterRuin,pendingRuin,withHome,releaseHome,gateHomeCut,peerPurchase,ruinState;
- const events=[],errors=[];
+ let gateRig;
+ const events=[],errors=[],gateAdoptions=new Set();
  const receiver=createConfirmedTerrainReceiver({port:port2,session,confirmedElapsed:start.elapsed,
   retainRevisions:true,autoBootstrap:true,residency:{replace(){},remove(){}},
   onError:error=>errors.push(error),validateRevision(){},
@@ -69,6 +70,20 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
   const result=await task;
   assert.equal(result.rejection,undefined);
   if(result.snapshot)state=JSON.parse(result.snapshot);
+  if(latePeer&&state.raid){
+   const [animal]=state.raid.animals;
+   const gate=world.records.findLast(record=>record.cropBinding?.reference.purpose==='gate');
+   const binding=gate?.cropBinding;
+   if(binding&&!gateAdoptions.has(binding.reference.kind)&&animal.targetId==='structure-5'&&
+      (binding.reference.kind===26?animal.status==='walking':animal.status==='attacking'&&!animal.hitApplied)){
+    assert(nativeAnimalCropPublicationMatches(state,binding),'The gate packet must adopt its confirmed animal');
+    const {reference}=binding;
+    assert(!nativeAnimalCropPublicationMatches(state,{...binding,reference:{...reference,targetX:reference.targetX+1}}));
+    const unreserved={...state,raid:{...state.raid,reservations:{}}};
+    assert(!nativeAnimalCropPublicationMatches(unreserved,binding));
+    gateAdoptions.add(binding.reference.kind);
+   }
+  }
   if(result.events.some(event=>event.type==='StructureRuined'&&event.targetId==='structure-5'))ruinState=state;
   if(structure)await world.authority.finishNativeStructureCommand(input);
   events.push(...result.events);
@@ -115,6 +130,16 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
   const chunkKeys=Array.from({length:90},(_,i)=>`${Math.floor(i/9)-3},${i%9-4}`);
   const options=restoring?savedNativeAuthorityOptions(disk):{chunkKeys};
   world=await nativeProductionAuthority(start,{...options,attach:false,nativeWorkerLifecycle:true,emptyBeastPhysics:true,drawFarmGate:true,
+   async onPrepare(record,{signal}={}){
+    if(!latePeer||!record.kind.startsWith('animal-crop-')||record.resources.reference.purpose!=='gate')return;
+    const source=structuredClone(state);
+    if(gateRig)gateRig.update(source);
+    else gateRig=await originalRig(source,record.terrainManifest??terrain.manifest());
+    await gateRig.prepare(record.resources,signal);
+   },
+   onCommit(record,data){
+    if(gateRig&&record.cropBinding?.reference.purpose==='gate')gateRig.commit(record.cropBinding,data);
+   },
    onReady(record,{signal}={}){
     if(delayHomeArrival&&record.kind==='home-arrival')
      return new Promise(resolve=>{releaseHome=resolve;});
@@ -166,10 +191,11 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
       state.structures.find(s=>s.id==='structure-5').status==='collapsing')withHome=await save();
   }
   if(replaceDraw)assert(draw,'Expected to replace Draw at the selected ruin cut');
+  if(latePeer)assert.deepEqual([...gateAdoptions],[26,27]);
   assert.deepEqual([...errors,...world.errors,...world.faults,...(draw?.errors??[])],[]);
   return {state,events,spawnState,shared:await firstCenter,ruined:await ruin,records:world.records,beforeRuin,afterRuin,withHome,gateHomeCut,peerPurchase,ruinState};
  }finally{
-  await world?.close();terrain.dispose();receiver.dispose();
+  gateRig?.close();await world?.close();terrain.dispose();receiver.dispose();
  }
 }
 
