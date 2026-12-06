@@ -67,7 +67,8 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
   while(!done&&performance.now()<deadline){
    await world.present();
    if(pendingRuin&&!draw&&!hold)hold=await retireDraw(world);
-   if(releaseApproach&&input.kind==='advance'&&state.structures.find(wall=>wall.id==='structure-5').collapseRemaining<=.05+1e-9){
+   if(releaseApproach&&input.kind==='advance'&&state.structures.find(wall=>wall.id==='structure-5').collapseRemaining<=.05+1e-9&&
+      (!loseOnGateApproach||world.authority.nativeIntentProductionStatus().phase==='quiescing')){
     releaseApproach();releaseApproach=null;
    }
    if(releaseHome&&state.elapsed>929.39&&++gateFrames===3){
@@ -493,6 +494,25 @@ for(const endpoint of [false,true])test(
   if(!resources.nativeHome.sourceRequest.homeFlightSourceSequence)return 906.2;
   return resources.startTime+(delays.shift()??0);
  }});
+ assert.deepEqual(events.filter(event=>event.type==='StructureHit').map(e=>[e.targetId,e.structureHit.hp]),
+  [['structure-5',0],['structure-2',575],['structure-2',550]]);
+ assert.equal(events.filter(event=>event.type==='StructureRuined').length,1);
+ assert.equal(events.filter(event=>event.type==='RaidEnded').length,1);
+});
+
+test('Desert second night publishes the center approach before the gate ruin with recovered Home in motion',{timeout:90000},async()=>{
+ const disk=gunzipSync(readFileSync(new URL('./fixtures/desierto259-late-peer-dawn.json.gz',import.meta.url))).toString();
+ const delays=[4.55,2.3,.7];
+ const {events,centerRouteCut,ruinState,ruined}=await playSecondNight(disk,
+  {latePeer:true,replaceDraw:'damaged-gate-approach',readyAtRuin:true,holdHomeReady(resources){
+   if(!resources.nativeHome.sourceRequest.homeFlightSourceSequence)return 906.2;
+   return resources.startTime+(delays.shift()??0);
+  }});
+ const [collapse]=events.filter(event=>event.type==='StructureRuined');
+ assert.equal(collapse.targetId,'structure-5');
+ assert(centerRouteCut<collapse.simulationTime);
+ assert.equal(ruinState.workers[0].nativeRouteAdmission,'native-home');
+ assert.equal(ruined.clockElapsed,collapse.simulationTime);
  assert.deepEqual(events.filter(event=>event.type==='StructureHit').map(e=>[e.targetId,e.structureHit.hp]),
   [['structure-5',0],['structure-2',575],['structure-2',550]]);
  assert.equal(events.filter(event=>event.type==='StructureRuined').length,1);

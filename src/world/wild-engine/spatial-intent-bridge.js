@@ -2377,11 +2377,14 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     }
     const animal=owningState?.raid?.animals.find(row=>row.id===actorId);
     const live=animal&&nativeAnimalCropState(actorId),binding=live&&nativeAnimalRouteBinding(actorId);
+    const gateWorker=r.purpose==='center'&&nativeDesertGateCenterSuccessor(owningState,animal)?.worker;
+    const sharedGateSuccessor=sharedCut&&flightWorker&&flightHome&&flightWorker===gateWorker;
     const sharedDamagedGate=sharedCut&&flightWorker&&flightHome&&live?.purpose==='gate'&&
       nativeDesertDamagedGatePresentation(owningState,animal,r);
     const collapsingGateOrigin=allowCollapsingGateOrigin&&r.purpose==='retreat'&&live?.gateScoped&&
       shelteredGateRetreatSubject(owningState,animal,{allowCollapsing:true})?.target.status==='collapsing';
-    const origin=(wave||allowInitialTangent||collapsingGateOrigin||sharedDamagedGate)&&!live?.arrived&&live?.executedThrough===r.worldBoundary.effectiveTime;
+    const origin=(wave||allowInitialTangent||collapsingGateOrigin||sharedDamagedGate||sharedGateSuccessor)&&
+      !live?.arrived&&live?.executedThrough===r.worldBoundary.effectiveTime;
     const defaultPose=origin&&(wave||sharedDamagedGate)?0:undefined;
     const heading=animal?.heading??defaultPose,phase=animal?.motionPhase??defaultPose;
     const arrived=live?.arrived&&(refuge?nativeRefugeApproachEndpoint(world,proof,live.executedThrough,refuge):
@@ -2400,7 +2403,6 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       ['entering','walking'].includes(animal?.status)&&(r.purpose==='center'?
         recoveredCenterCurrent(r,animal,live,flightWorker):r.purpose==='gate'?
         nativeCropRouteSubject(owningState,animal,flightWorker,live)?.target.id==='structure-'+r.targetId:animal.targetId==='plant-'+r.targetId);
-    const gateWorker=r.purpose==='center'&&nativeDesertGateCenterSuccessor(owningState,animal)?.worker;
     const sheltered=sharedDamagedGate||gateWorker&&(flightWorker?flightWorker===gateWorker:nativeWorkerHomeInactive(gateWorker.id))||
       wave||!flightWorker&&r.purpose!=='center'&&nativeShelteredSingleCenterNight(owningState,animal)||
       (r.purpose==='center'||r.purpose==='retreat'?

@@ -2011,17 +2011,33 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         });
       }
     }
+    const gateHomeCurrent=home=>{
+      if(!home||home.arrived||home.executedThrough!==at||home.binding.reference.endTime<=end||
+         home.actorId!==Number(worker?.id.slice('worker-'.length)))return false;
+      const ids=home.binding.gateIds;
+      return !ids.includes(Number(gate.id.slice('structure-'.length)))&&
+        nativeGateOwners.every(peer=>peer===gate||peer.status==='intact'&&
+          (settledGateCheckpointPose(peer)||ids.includes(Number(peer.id.slice('structure-'.length)))));
+    };
     const pairedGateRuin=()=>{
       if(!gate||!settledGateCheckpointPose(gate)||nativeGateCollapseSuccessor(game,animal)?.gate!==gate)return null;
       const pair=planner.nativeRaidFlightRecoveryExecutions();
       if(!pair)return null;
-      const [home,approach]=pair,ids=home.binding.gateIds;
-      return home.actorId===Number(worker?.id.slice('worker-'.length))&&
+      const [home,approach]=pair;
+      return gateHomeCurrent(home)&&
         sameNativeWorldBoundary(approach.binding.reference.worldBoundary,planner.nativeWorldResourceBoundary())&&
-        home.binding.reference.endTime>end&&approach.binding.reference.endTime>end&&
-        !ids.includes(Number(gate.id.slice('structure-'.length)))&&
-        nativeGateOwners.every(peer=>peer===gate||peer.status==='intact'&&
-          (settledGateCheckpointPose(peer)||ids.includes(Number(peer.id.slice('structure-'.length)))))?pair:null;
+        approach.binding.reference.endTime>end?pair:null;
+    };
+    const awaitingPairedGateApproach=()=>{
+      if(!gate||!worker||!settledGateCheckpointPose(gate))return false;
+      const next=nativeGateCollapseSuccessor(game,animal),active=nativeProduction.status().active;
+      if(next?.gate!==gate||next.worker!==worker||active?.kind!=='animal-crop-route'||active.actorId!==animal.id||
+         !gateHomeCurrent(planner.nativeHomeRouteExecution(worker.id)))return false;
+      const motion=planner.nativeAnimalCropState(animal.id),world=planner.nativeWorldResourceBoundary();
+      return !!world&&motion?.mode===1&&motion.purpose==='center'&&motion.executedThrough===at&&
+        motion.target===Number(next.center.id.slice('structure-'.length))&&
+        motion.previousStrike?.attackId===Number(next.hit.attackId.slice('attack-'.length))&&
+        motion.previousStrike.ticket===world.ticket;
     };
     const gateCurrent=()=>{
       if(!gate||game.biome!=='desierto'||game.raid?.daytime!==false||game.raid.animals.length!==1||
@@ -2051,7 +2067,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       return ref&&'task-'+ref.taskId===task.id&&execution.executedThrough===at&&!execution.arrived&&
         execution.binding.gateIds.length===0&&ref.endTime>end&&(!pending||nativeTaskRequestMatchesStart(pending,ref));
     };
-    const workerCurrent=worker=>{
+    const workerCurrent=(worker,allowPending=false)=>{
       if(worker.status==='home'&&!worker.nativeRouteAdmission)return planner.nativeWorkerHomeInactive(worker.id);
       if(worker.nativeRouteAdmission==='native-idle')return true;
       if(worker.nativeRouteAdmission==='native-action'){
@@ -2068,7 +2084,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       }
       const kind=routeKinds[worker.nativeRouteAdmission];
       if(!kind)return false;
-      if(kind===18&&gate&&pairedGateRuin()?.[0].actorId===Number(worker.id.slice('worker-'.length)))return true;
+      if(kind===18&&gate&&(pairedGateRuin()?.[0].actorId===Number(worker.id.slice('worker-'.length))||
+         allowPending&&awaitingPairedGateApproach()))return true;
       const execution=recoveryExecution({kind,actorId:worker.id});
       // Home18 remains the body owner at the endpoint until Home19 commits.
       return execution?.executedThrough===at&&execution.binding.gateIds.length===0&&
@@ -2077,7 +2094,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     };
     if(!nativeWorkerLifecycle||!nativeBodies||!planner.prepareNativeSolidWallRuin||!nativeProduction||
        !nativeResourcePreparation||!nativeIntentControl||(gate?!gateCurrent():!!game.raid)||!civilShieldPhysicsAvailable()||
-       !game.workers.length||!(game.workers.every(workerCurrent)||acquiredTask())||
+       !game.workers.length||!(game.workers.every(worker=>workerCurrent(worker,true))||acquiredTask())||
        !wallsCurrent()||expiringShield&&game.spells.filter(spell=>spell.kind==='shield').length!==1)return null;
     if(centerRuinAdvance||shieldAdvance||nativeStructurePreparation||encounterDraftAdvance)
       throw Error('Native wall ruin cannot share another advance owner');
@@ -2087,7 +2104,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const signal=owner.controller.signal;
     const currentCut=()=>!closed&&!signal.aborted&&!owner.lossRequested&&at===game.elapsed&&consumer===nativeIntentControl&&
       resources===nativeResourcePreparation&&centerRuinAdvance===owner;
-    const current=()=>currentCut()&&wallsCurrent()&&(!gate||gateCurrent())&&game.workers.every(workerCurrent);
+    const current=()=>currentCut()&&wallsCurrent()&&(!gate||gateCurrent())&&game.workers.every(worker=>workerCurrent(worker));
     return (async()=>{
       let draft,prepared,hold;
       try{
@@ -2111,7 +2128,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
           // A route that finishes acquisition during quiescence needs its
           // confirmed source before Surface can adopt it and prepare ruin.
           if(ref?.kind===26&&(ref.purpose==='retreat'||successor?.gate===gate&&
-             planner.nativeWorkerHomeInactive(successor.worker.id)&&
+             (planner.nativeWorkerHomeInactive(successor.worker.id)||pairedGateRuin())&&
              successor.center.id==='structure-'+ref.targetId))
             return {version:1,kind:26,actorId:ref.actorId,worldBoundary:ref.worldBoundary};
         }

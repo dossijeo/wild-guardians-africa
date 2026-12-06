@@ -3436,8 +3436,7 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     NVIDIA tras Continuar desde el guardado. A 935,85 s la primera imagen
     del sustituto presentó ambos cuerpos y el portón, todavía en
     apertura. Pasó el derrumbe, los dos golpes y la salida con drenaje.
-    Quedan las otras configuraciones y la pérdida física desde el
-    amanecer con la adquisición por reloj absoluto.
+    Quedan las otras configuraciones.
     La pérdida durante la aproximación de la hiena al portón dañado
     descubrió un corte distinto. Home seguía en marcha y Hosted quedó
     esperando `markVisualLost`. La autoridad ya puede conservar el
@@ -3445,7 +3444,22 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     con Strike27 todavía pendiente. Draw conserva el vínculo del
     animal con Home tras el relevo. Los dos cortes deterministas
     completan el golpe al portón, el derrumbe y los dos golpes al
-    centro.
+    centro. Desde el amanecer en NVIDIA, el cuadro 1 del sustituto
+    presentó a 938,03 s el Home readquirido, el portón 14 y la hiena
+    detenida al final de la aproximación. El cuadro 2 presentó su
+    golpe, aplicado una vez. A continuación se reprodujo el fallo
+    del derrumbe con Home todavía en marcha y la ruta sucesora
+    pendiente. La regresión reproduce ese rechazo del espejo de
+    muros. Con la corrección, el subpaso espera la preparación,
+    publica la nueva marcha y vuelve al mismo instante de derrumbe
+    con el par ya acreditado. El control completa el derrumbe y los
+    dos golpes al centro. La repetición completa en NVIDIA repuso
+    Draw a 939,93 s, presentó la marcha sucesora en el cuadro 28 y
+    el derrumbe en el 30, a 944,68 s. En esa repetición Home19 ya
+    había confirmado el refugio al llegar al derrumbe. La incursión
+    terminó a 986,28 s y ambos consumidores drenaron. El solape
+    exacto entre el derrumbe y Home18 en marcha queda acreditado
+    por el control determinista.
     [Reproducción](../../tools/guardian/replay_desert_gate_ruin_flight.mjs).
     [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
