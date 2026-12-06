@@ -3080,7 +3080,15 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     retirada a 353,46 s, también al reemplazar Draw antes de READY,
     durante el fence y después del commit. Los cuatro recorridos acaban
     con los dos golpes esperados y la ausencia del animal en Draw.
-    Quedan la gestión de un sucesor sin corredor y la calificación en GPU.
+    En NVIDIA Turing, el cuadro 86 de Continuar presenta la caída a
+    353,46 s. Tras perder el dispositivo, el cuadro 1 del sustituto
+    conserva ese ticket y el cuerpo 1. La malla y la transformación
+    del segundo portón cerrado son iguales antes y después de ambos
+    envíos. El centro recibe un golpe, el animal desaparece y Draw
+    drena. Un control que retiene el sucesor conserva el recibo del
+    golpe, cuerpo 1 inmóvil y cuota 1 en la frontera anterior a la
+    caída. Queda adquirir la retirada con ese recibo y replanificar
+    si el corredor falta. La implementación sigue en prototipo.
     [Recibo del prototipo](performance/native-desert-two-gate-successor-filter-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende

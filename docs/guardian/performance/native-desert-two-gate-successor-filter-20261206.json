@@ -271,5 +271,334 @@
       ],
       "raidEnded": 1
     }
-  ]
+  ],
+  "physical": {
+    "scope": "Private prototype. Edge from Continue, NVIDIA Turing, second gate closed. Real device loss after ruin submission.",
+    "saveSha256": "f01bc35d5982a7697b6e81df10a68c1b653200eb2c8a16f1b65da7676240b275",
+    "standaloneSha256": "cf61b3a008bec29932b28bd313d4d0cab981709267cfe3c5245238849e7a1cd4",
+    "threadedSha256": "87f3dcd81a49aa4108dad37c89d5355be30b8322242501ed38cc4985ef818f0a",
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing",
+      "device": "",
+      "description": "",
+      "imageCopyPreparation": {
+        "version": 1,
+        "formats": [
+          "rgba8unorm",
+          "rgba8unorm-srgb"
+        ],
+        "completed": true,
+        "milliseconds": 83.96000000089407
+      }
+    },
+    "ruin": {
+      "sequence": 86,
+      "clockElapsed": 353.4559046828113,
+      "presentationElapsed": 353.4559020996094,
+      "worldBoundary": {
+        "version": 1,
+        "authorityEpoch": "5acc8328-63a0-4bfb-84f0-7fd7d69f8daf/1",
+        "nativeSession": 1,
+        "ticket": 6,
+        "effectiveTime": 353.4559046828113
+      },
+      "bindings": [
+        {
+          "nativeAnimalCrop": {
+            "version": 1,
+            "kind": 26,
+            "worldBoundary": {
+              "version": 1,
+              "authorityEpoch": "5acc8328-63a0-4bfb-84f0-7fd7d69f8daf/1",
+              "nativeSession": 1,
+              "ticket": 3,
+              "effectiveTime": 352.08590468281255
+            },
+            "sourceControlSequence": 6,
+            "endTime": 385.46644674425823,
+            "purpose": "center",
+            "actorId": 9,
+            "bodyId": 1,
+            "targetId": 2,
+            "centerId": 2,
+            "requestSequence": 6,
+            "slot": 0,
+            "generation": 3,
+            "radius": 1.1,
+            "x": 72.70186614990234,
+            "z": 2.9073987007141113,
+            "phase": 20.70826836008237,
+            "yaw": 1.5305239850828343,
+            "targetX": 95,
+            "targetZ": 0,
+            "centerX": 95,
+            "centerZ": 0
+          },
+          "relativeTime": 1.369999885559082,
+          "semantic": "relative",
+          "epoch": 352.08590468281255,
+          "executionEpoch": 352.08590468281255,
+          "elapsed": 353.45590456837164
+        }
+      ]
+    },
+    "recovered": {
+      "kind": "recovered-draw",
+      "frame": {
+        "sequence": 1,
+        "clockElapsed": 356.2359046828088,
+        "presentationElapsed": 356.23590087890625,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "5acc8328-63a0-4bfb-84f0-7fd7d69f8daf/1",
+          "nativeSession": 1,
+          "ticket": 6,
+          "effectiveTime": 353.4559046828113
+        },
+        "bindings": [
+          {
+            "nativeAnimalCrop": {
+              "version": 1,
+              "kind": 26,
+              "worldBoundary": {
+                "version": 1,
+                "authorityEpoch": "5acc8328-63a0-4bfb-84f0-7fd7d69f8daf/1",
+                "nativeSession": 1,
+                "ticket": 4,
+                "effectiveTime": 352.08590468281255
+              },
+              "sourceControlSequence": 6,
+              "endTime": 385.46644674425823,
+              "purpose": "center",
+              "actorId": 9,
+              "bodyId": 1,
+              "targetId": 2,
+              "centerId": 2,
+              "requestSequence": 6,
+              "slot": 0,
+              "generation": 3,
+              "radius": 1.1,
+              "x": 72.70186614990234,
+              "z": 2.9073987007141113,
+              "phase": 20.70826836008237,
+              "yaw": 1.5305239850828343,
+              "targetX": 95,
+              "targetZ": 0,
+              "centerX": 95,
+              "centerZ": 0
+            },
+            "relativeTime": 4.149999618530273,
+            "semantic": "relative",
+            "epoch": 352.08590468281255,
+            "executionEpoch": 352.08590468281255,
+            "elapsed": 356.2359043013428
+          }
+        ]
+      },
+      "holdId": 67,
+      "at": 356.2359046828088,
+      "adapterInfo": {
+        "vendor": "nvidia",
+        "architecture": "turing",
+        "device": "",
+        "description": "",
+        "imageCopyPreparation": {
+          "version": 1,
+          "formats": [
+            "rgba8unorm",
+            "rgba8unorm-srgb"
+          ],
+          "completed": true,
+          "milliseconds": 73.90999999642372
+        }
+      },
+      "members": [
+        {
+          "assignmentSequence": 7,
+          "kind": 26,
+          "nativeAnimalCrop": {
+            "version": 1,
+            "kind": 26,
+            "worldBoundary": {
+              "version": 1,
+              "authorityEpoch": "5acc8328-63a0-4bfb-84f0-7fd7d69f8daf/1",
+              "nativeSession": 1,
+              "ticket": 4,
+              "effectiveTime": 352.08590468281255
+            },
+            "sourceControlSequence": 6,
+            "endTime": 385.46644674425823,
+            "purpose": "center",
+            "actorId": 9,
+            "bodyId": 1,
+            "targetId": 2,
+            "centerId": 2,
+            "requestSequence": 6,
+            "slot": 0,
+            "generation": 3,
+            "radius": 1.1,
+            "x": 72.70186614990234,
+            "z": 2.9073987007141113,
+            "phase": 20.70826836008237,
+            "yaw": 1.5305239850828343,
+            "targetX": 95,
+            "targetZ": 0,
+            "centerX": 95,
+            "centerZ": 0
+          },
+          "relativeTime": 4.149999618530273
+        }
+      ],
+      "removedGateId": 5
+    },
+    "peerMesh": [
+      {
+        "visible": true,
+        "vertices": 17415,
+        "matrix": [
+          2.220446049250313E-16,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0,
+          0,
+          1,
+          0,
+          2.220446049250313E-16,
+          0,
+          75,
+          7.205195331573487,
+          12,
+          1
+        ]
+      }
+    ],
+    "peerMeshAndTransformEqualAfterRuinAndReplacement": true,
+    "hits": [
+      {
+        "target": "structure-5",
+        "attack": "attack-14",
+        "elapsed": 352.0559046828126
+      },
+      {
+        "target": "structure-2",
+        "attack": "attack-23",
+        "elapsed": 392.1859046827761
+      }
+    ],
+    "damage": [
+      {
+        "target": "structure-5",
+        "hp": 0
+      },
+      {
+        "target": "structure-2",
+        "hp": 580
+      }
+    ],
+    "absence": {
+      "kind": "absence",
+      "frame": 436,
+      "elapsed": 414.85590468275564,
+      "clock": {
+        "type": "IntentClock",
+        "protocolVersion": 2,
+        "clockVersion": 1,
+        "authorityEpoch": "5acc8328-63a0-4bfb-84f0-7fd7d69f8daf/1",
+        "nativeSession": 1,
+        "clockSequence": 3944,
+        "intentSequence": 12,
+        "committedThrough": 415.6059046827558,
+        "rate": 5,
+        "paused": false,
+        "reanchor": false,
+        "anchorLogicalTime": 414.7059046827556,
+        "anchorAbsoluteMs": 1796523629401.52,
+        "session": "0726b915-4f0c-4da4-aec0-2570ed0f1aac"
+      }
+    },
+    "drain": {
+      "kind": "drain"
+    },
+    "console": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: Device was destroyed.\nReason: destroyed"
+    ]
+  },
+  "stationaryProbe": {
+    "scope": "Deterministic CPU control. Withhold the successor on purpose and stop before acquiring any ruin resources or mutating the world.",
+    "boundary": {
+      "at": 353.4359046828113,
+      "end": 353.4559046828113,
+      "witness": {
+        "body": 1,
+        "attackId": 14,
+        "phase": 20.70826836008237,
+        "purpose": "gate",
+        "collapsed": true
+      },
+      "event": {
+        "id": "event-16",
+        "type": "AnimalLogicalHit",
+        "attackId": "attack-14",
+        "targetId": "structure-5",
+        "species": "warthog",
+        "presentation": {
+          "version": 1,
+          "elapsed": 352.0559046828126,
+          "animal": {
+            "x": 72.70186614990234,
+            "z": 2.9073987007141113,
+            "heading": 1.5305239850828343
+          },
+          "target": {
+            "x": 75,
+            "z": 3,
+            "kind": "wall",
+            "material": "zarzas",
+            "gate": true,
+            "yaw": 1.5707963267948966
+          },
+          "shield": null
+        },
+        "simulationTime": 352.0559046828126
+      },
+      "animal": {
+        "status": "walking",
+        "x": 72.70186614990234,
+        "z": 2.9073987007141113,
+        "yaw": 1.5305239850828343,
+        "phase": 20.70826836008237,
+        "target": null,
+        "reservation": null,
+        "quota": 1
+      },
+      "world": {
+        "version": 1,
+        "authorityEpoch": "3ac8ee29-005c-44fe-805a-993af6366c31/1",
+        "nativeSession": 1,
+        "ticket": 2,
+        "effectiveTime": 349.2859046828151
+      },
+      "clock": {
+        "protocolVersion": 2,
+        "clockVersion": 1,
+        "authorityEpoch": "3ac8ee29-005c-44fe-805a-993af6366c31/1",
+        "nativeSession": 1,
+        "clockSequence": 325,
+        "intentSequence": 5,
+        "committedThrough": 353.4359046828113,
+        "rate": 1,
+        "paused": false,
+        "reanchor": false
+      },
+      "settled": true,
+      "route": null,
+      "bodyCount": 1
+    }
+  }
 }
