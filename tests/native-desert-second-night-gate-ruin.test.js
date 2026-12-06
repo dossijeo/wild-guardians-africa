@@ -23,13 +23,14 @@ import {nativeProductionAuthority,untilProduction} from './helpers/native-produc
 import {readClientAssignment,settleReplacementFrame} from './helpers/native-center-ruin-recovery.js';
 import {fixture,flush,pair,preparedWorldDraw} from './helpers/remote-webgpu-fixture.js';
 
-async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHomeCheckpoint=false,delayHomeArrival=false,movingPeer=false,latePeer=false,homeBeforeStrike=false,readyAtRuin=false,holdHomeReady,pauseBeforeRuin=false,retirePendingCenter=false}={}){
+async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHomeCheckpoint=false,delayHomeArrival=false,movingPeer=false,latePeer=false,homeBeforeStrike=false,readyAtRuin=false,holdHomeReady,pauseBeforeRuin=false,retirePendingCenter=false,holdStrikeReadyTurns=0,loseStrikeAtReady=false}={}){
  const start=deserialize(disk),{port1,port2}=new MessageChannel(),session='desert-second-night';
  const terrain=createTerrainPublication({port:port1,session,epoch:session,retainRevisions:true});
  const restoring=!!start.workerNativeAuthorityCheckpoint;
  let world,draw,state=start,firstCenter,ruin,spawnState,beforeRuin,afterRuin,pendingRuin,withHome,releaseHome,gateHomeCut,peerPurchase,ruinState;
  let gateRig,releaseGateAt,releaseGate,releaseApproach,centerRouteCut,ruinRetry;
  let heldHomeReady,firstFlight,openingCut,gateApproach,gateStrikePending=false;
+ let heldStrike,heldStrikeTime;
  const loseOnGateApproach=replaceDraw==='damaged-gate-approach'||replaceDraw==='damaged-gate-endpoint';
  const loseAtGateEndpoint=replaceDraw==='damaged-gate-endpoint';
  const loseWhileRuinWaits=replaceDraw==='pending-center-approach';
@@ -62,12 +63,18 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
  }
  async function command(input,{structure=false}={}){
   if(structure)await prepareStructure(input);
-  let done=false,hold,gateFrames=0;
+  let done=false,hold,strikeHold,gateFrames=0;
   const task=Promise.resolve(structure?world.structureCommand(input):world.command(input)).finally(()=>{done=true;});
   task.catch(()=>{});
   const deadline=performance.now()+15000;
   while(!done&&performance.now()<deadline){
    await world.present();
+   if(heldStrike&&input.kind==='advance'&&--heldStrike.turns===0){
+    heldStrikeTime=state.elapsed;
+    if(loseStrikeAtReady)strikeHold=await retireDraw(world);
+    heldStrike.release();
+    heldStrike=null;
+   }
    if(pendingRuin&&!draw&&!hold)hold=await retireDraw(world);
    if(releaseApproach&&input.kind==='advance'&&state.structures.find(wall=>wall.id==='structure-5').collapseRemaining<=.05+1e-9&&
       (!(loseOnGateApproach||loseWhileRuinWaits)||world.authority.nativeIntentProductionStatus().phase==='quiescing')){
@@ -110,6 +117,13 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
   events.push(...result.events);
   if(result.events.some(event=>event.type==='RaidSpawned'))spawnState=structuredClone(state);
   await publish(result);
+  if(strikeHold){
+   assert.equal(result.strikeEndpointRecoveryCut?.pendingAt,heldStrikeTime);
+   assert.equal(result.strikeEndpointRecoveryCut.remainingSeconds,input.seconds);
+   assert.deepEqual(result.events,[]);
+   draw=await recoverStrikeEndpoint(world,state,strikeHold);
+   return command(input);
+  }
   if(hold){
    const cut=result.pendingRuinRecoveryCut;
    assert.equal(cut?.holdId,drawLoss.lossHoldId);
@@ -225,6 +239,12 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
      firstFlight={proof:data.nativeHomeRouteBinding,presentation:data.resources.presentation,drawn:observe(record)};
    },
    onReady(record,{signal}={}){
+    if(holdStrikeReadyTurns&&heldStrikeTime===undefined&&record.kind==='animal-crop-strike'&&record.resources.reference.purpose==='center'){
+     return new Promise(release=>{
+      heldStrike={turns:holdStrikeReadyTurns,release};
+      signal?.addEventListener('abort',release,{once:true});
+     });
+    }
     if(holdHomeReady&&record.kind==='home-route'){
      const at=holdHomeReady(record.resources);
      if(state.elapsed+1e-8<at)return new Promise(release=>{
@@ -299,7 +319,12 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
     assert(Object.hasOwn(state.ledger.entries,'late-peer-gate'));
    }
    const fineStep=holdHomeReady?state.elapsed>=899:state.time>=309;
-   const result=await command({kind:'advance',seconds:fineStep?.05:1,steps:1,nightFastForward:false});
+   let result=await command({kind:'advance',seconds:fineStep?.05:1,steps:1,nightFastForward:false});
+   if(result.centerMotionPublication?.kind===27&&result.centerMotionPublication.phase==='endpoint'){
+    const {remainingSeconds,substepTailSeconds:tail=0}=result.centerMotionPublication;
+    if(tail>1e-9)result=await command({kind:'advance',seconds:tail,nightFastForward:false});
+    if(remainingSeconds-tail>1e-9)result=await command({kind:'advance',seconds:remainingSeconds-tail,nightFastForward:false});
+   }
    if(retirePendingCenter&&releaseApproach){
     const [animal]=state.raid.animals,[civil]=state.workers;
     const pending=world.records.findLast(row=>row.kind==='animal-crop-route');
@@ -366,7 +391,7 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
   if(replaceDraw)assert(draw,'Expected to replace Draw at the selected ruin cut');
   if(latePeer)assert.deepEqual([...gateAdoptions],[26,27]);
   assert.deepEqual([...errors,...world.errors,...world.faults,...(draw?.errors??[])],[]);
-  return {state,events,spawnState,shared:await firstCenter,ruined:await ruin,records:world.records,beforeRuin,afterRuin,withHome,gateHomeCut,peerPurchase,ruinState,centerRouteCut,openingCut,ruinRetry};
+  return {state,events,spawnState,shared:await firstCenter,ruined:await ruin,records:world.records,beforeRuin,afterRuin,withHome,gateHomeCut,peerPurchase,ruinState,centerRouteCut,openingCut,ruinRetry,heldStrikeTime};
  }finally{
   heldHomeReady?.release();
   gateRig?.close();await world?.close();terrain.dispose();receiver.dispose();
@@ -769,6 +794,61 @@ function assertMovingRuinFrame(result){
   [['structure-2',575],['structure-2',550]]);
  assert.equal(result.events.filter(event=>event.type==='RaidEnded').length,1);
 }
+async function recoverStrikeEndpoint(world,state,hold){
+ const [animal]=state.raid.animals;
+ const route=await world.authority.terminalWorkerRoute(drawLoss);
+ assert.deepEqual(route,{version:2,refuge:true,members:[{kind:26,actorId:Number(animal.id.slice(7))}]});
+ assert.throws(()=>world.authority.resumeNativeIntentProduction(hold),/has not submitted the held center strike endpoint/);
+ const [authorityPort,drawPort]=pair();
+ const draw=await fixture({capabilities:{nativeAnimalCropVersion:1,nativeHomeArrivalVersion:1}},
+  {intentControl:{port:drawPort,session:'production-control',recoveryHold:drawLoss.lossHoldId},absoluteNow:()=>Number.MAX_SAFE_INTEGER});
+ let rig;
+ try{
+  const {recoveredWorkerRoute:source}=await world.authority.attachHeldWorkerRoute(authorityPort,'production-control',drawLoss.lossHoldId,hold,route);
+  const [member]=(await readClientAssignment(source)).members;
+  const {execution}=member,ref=execution.binding.reference;
+  assert.equal(execution.arrived,true);
+  assert.equal(execution.executedThrough,state.elapsed);
+  assert.deepEqual([execution.x,execution.z,execution.yaw,execution.phase],[animal.x,animal.z,animal.heading,animal.motionPhase]);
+  rig=await originalRig(structuredClone(state),source.terrainManifest);
+  const requests=await rig.recover({...member,terrainManifest:source.terrainManifest,recoveryCut:source.worldBoundary,refuge:source.refuge});
+  assert(requests.some(count=>count>0));
+  const epoch=ref.worldBoundary.effectiveTime;
+  draw.client.registerClockBinding(draw.buffer,{byteOffset:0,epoch,semantic:'relative',nativeAnimalCrop:ref,
+   resourceEnd:nativeClockResourceEnd(epoch,ref.endTime)});
+  await assert.rejects(world.authority.checkHeldDraw(drawLoss.lossHoldId,hold,route),/Missing submitted/);
+  const submitted=draw.frame(0,{nativeWorldBoundary:source.worldBoundary,
+   clock:{...world.clock,elapsed:state.elapsed,safeUntil:state.elapsed,paused:true,segments:[]}});
+  const drawn=await settleReplacementFrame(draw,submitted);
+  if(drawn instanceof Error)throw drawn;
+  const witness=await world.authority.checkHeldDraw(drawLoss.lossHoldId,hold,route);
+  assert.equal(witness.elapsed,execution.executedThrough);
+  assert.deepEqual(witness.members.map(row=>row.nativeAnimalCrop),[ref]);
+  await world.attachRecoveredResources(draw,{cropGroups:[{ref,group:draw.group}]});
+  assert(world.authority.resumeNativeIntentProduction(hold));
+  return draw;
+ }catch(error){draw.client.dispose();await draw.host.dispose();throw error;}
+ finally{rig?.close();}
+}
+test('A delayed center Strike READY cannot move the logical approach endpoint',{timeout:90000},async()=>{
+ const fast=await playSecondNight(movingPeerDisk(),{movingPeer:true});
+ const delayed=await playSecondNight(movingPeerDisk(),{movingPeer:true,holdStrikeReadyTurns:12});
+ const firstStrike=delayed.records.find(row=>row.cropBinding?.reference.kind===27).cropBinding;
+ const endpoint=delayed.shared.bindings.find(row=>row.nativeAnimalCrop).nativeAnimalCrop.endTime;
+ assert.equal(delayed.heldStrikeTime,endpoint);
+ assert.equal(firstStrike.reference.worldBoundary.effectiveTime,endpoint);
+ const facts=events=>events.filter(event=>['StructureHit','StructureRuined','AnimalLogicalHit','RaidEnded'].includes(event.type));
+ assert.deepEqual(facts(delayed.events),facts(fast.events));
+});
+test('A lost Draw submits the exact center approach endpoint before retrying Strike READY',{timeout:90000},async()=>{
+ const fast=await playSecondNight(movingPeerDisk(),{movingPeer:true});
+ const replaced=await playSecondNight(movingPeerDisk(),{movingPeer:true,holdStrikeReadyTurns:12,loseStrikeAtReady:true});
+ const facts=events=>events.filter(event=>['StructureHit','StructureRuined','AnimalLogicalHit','RaidEnded'].includes(event.type));
+ assert.deepEqual(facts(replaced.events),facts(fast.events));
+ const strikes=replaced.records.filter(row=>row.kind==='animal-crop-strike'&&row.resources.reference.purpose==='center');
+ assert.equal(strikes[0].committed,false);
+ assert.equal(strikes[1].cropBinding.reference.worldBoundary.effectiveTime,replaced.heldStrikeTime);
+});
 
 test('Menu pause freezes both routes, the opening leaf and the pending gate ruin',{timeout:90000},async()=>{
  const result=await playSecondNight(movingPeerDisk(),{movingPeer:true,pauseBeforeRuin:true});

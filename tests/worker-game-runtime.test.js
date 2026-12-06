@@ -251,6 +251,8 @@ for(const [field,done,elapsed,remaining,batch=3,substepRemaining] of [
  ['gateMotionRecoveryCut',0,0,.05,1],
  ['pendingFlightRecoveryCut',0,0,.05],
  ['pendingFlightRecoveryCut',0,0,.05,1],
+ ['strikeEndpointRecoveryCut',0,.02,.05],
+ ['strikeEndpointRecoveryCut',0,.02,.05,1],
  ['carryRaidRecoveryCut',1,.07,.03],
  ['carryRaidRecoveryCut',1,.05,0],
 ])test(`${field} preserves the interrupted timestep and later FIFO work (${remaining}s remaining in a ${batch}-step batch${substepRemaining?' with a retained substep':''})`,async()=>{
@@ -282,7 +284,8 @@ for(const [field,done,elapsed,remaining,batch=3,substepRemaining] of [
   const pause=runtime.submit({kind:'pause',reason:'menu'});
   const worldBoundary={version:1,authorityEpoch:'authority',nativeSession:1,ticket:11,effectiveTime:field==='encounterRecoveryCut'?elapsed:0};
   await complete(1,{elapsed,...(batch===1?{}:{stepsExecuted:done}),[field]:{version:1,holdId:7,
-   ...(field==='pendingFlightRecoveryCut'?{pendingAt:elapsed,worldBoundary:null}:{worldBoundary}),
+   ...(field==='pendingFlightRecoveryCut'?{pendingAt:elapsed,worldBoundary:null}:
+     field==='strikeEndpointRecoveryCut'?{pendingAt:elapsed,worldBoundary}:{worldBoundary}),
    ...(field==='carryRaidRecoveryCut'?{at:elapsed}:{}),remainingSeconds:remaining,
    ...(substepRemaining?{substepRemainingSeconds:substepRemaining}:{})}});
   assert.equal(runtime.status().confirmedElapsed,elapsed);
@@ -366,7 +369,7 @@ for(const {done,remaining,elapsed,nextCount,kind=4,tail} of [
   assert.equal(runtime.status().pendingSteps,0);
  }finally{runtime.dispose();}
 });
-test('Hosted publishes the Night Home endpoint and preserves the partial step ahead of later commands',async()=>{
+for(const [kind,name] of [[19,'Night Home'],[27,'center Strike']])test(`Hosted publishes the ${name} endpoint and preserves the partial step ahead of later commands`,async()=>{
  let now=0,wake;
  const sent=[],accepted=[];
  const client={ready:Promise.resolve(),submit(command){
@@ -388,15 +391,22 @@ test('Hosted publishes the Night Home endpoint and preserves the partial step ah
   const started=runtime.start();await flush();await reply(0);await started;
   now=100;wake();assert.equal(sent[1].command.steps,2);
   const pause=runtime.submit({kind:'pause',reason:'menu'});
-  await reply(1,{elapsed:12.02,stepsExecuted:0,centerMotionPublication:{version:1,kind:19,phase:'endpoint',actorId:7,
-   worldBoundary:{version:1,authorityEpoch:'authority',nativeSession:1,ticket:2,effectiveTime:11},remainingSeconds:.03}});
+  const strike=kind===27;
+  await reply(1,{elapsed:12.02,stepsExecuted:0,centerMotionPublication:{version:1,kind,phase:'endpoint',actorId:7,
+   worldBoundary:{version:1,authorityEpoch:'authority',nativeSession:1,ticket:2,effectiveTime:11},remainingSeconds:.03,
+   ...(strike?{at:12.02,substepTailSeconds:.01}:{})}});
   assert.equal(accepted[1].centerMotionPublication,undefined);
-  assert.deepEqual(sent[2].command,{kind:'advance',seconds:.03,nightFastForward:true});
-  await reply(2,{elapsed:12.05});
-  assert.deepEqual(sent[3].command,{kind:'advance',seconds:.05,nightFastForward:true});
-  await reply(3,{elapsed:12.10});
-  assert.deepEqual(sent[4].command,{kind:'pause',reason:'menu'});
-  await reply(4,{elapsed:12.10});await pause;
+  let head=2;
+  if(strike){
+   assert.deepEqual(sent[head].command,{kind:'advance',seconds:.01,nightFastForward:true});
+   await reply(head++,{elapsed:12.03});
+  }
+  assert.deepEqual(sent[head].command,{kind:'advance',seconds:strike?.03-.01:.03,nightFastForward:true});
+  await reply(head++,{elapsed:12.05});
+  assert.deepEqual(sent[head].command,{kind:'advance',seconds:.05,nightFastForward:true});
+  await reply(head++,{elapsed:12.10});
+  assert.deepEqual(sent[head].command,{kind:'pause',reason:'menu'});
+  await reply(head,{elapsed:12.10});await pause;
   assert.equal(runtime.status().fault,null);
  }finally{runtime.dispose();}
 });

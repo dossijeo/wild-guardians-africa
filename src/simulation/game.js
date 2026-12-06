@@ -2148,7 +2148,10 @@ export function advanceReal(s,seconds,nav,options={}) {
     const speed=nightFastForward&&s.time>=300&&!s.raid?5:1;
     const untilBoundary=Math.min(...clockBoundaries(s).filter(t=>t>s.time+1e-9).map(t=>(t-s.time)/speed));
     const remainingBeforeSubstep=left,continuedSubstep=substepTail>1e-9;
-    const budget=Math.min(left,continuedSubstep?substepTail:.02,untilBoundary),span=budget*speed;
+    const naturalBudget=Math.min(left,continuedSubstep?substepTail:.02,untilBoundary);
+    const strikeEndpoint=options.centerStrikeEndpoint?.();
+    const strikeBudget=strikeEndpoint?(strikeEndpoint.at-s.elapsed)/speed:Infinity;
+    const budget=Math.min(naturalBudget,strikeBudget>1e-9?strikeBudget:Infinity),span=budget*speed;
     const sheltered=nativeShelteredCut();
     // Reserve mutations against the very same spell boundary that tick uses.
     const step=sheltered?firstSpellExpiry(s.spells,span):span;
@@ -2253,6 +2256,12 @@ export function advanceReal(s,seconds,nav,options={}) {
     if(onClockSegment&&s.elapsed>start)onClockSegment({start,end:s.elapsed,realDuration:(s.elapsed-start)/speed,rate:speed});
     if(onTick)onTick();
     if(stopped)return Promise.resolve({nightHome:stopped.nightHome,remainingSeconds:left+stopped.remainingSeconds/speed});
+    if(strikeBudget>1e-9&&strikeBudget<=naturalBudget&&step===span&&
+       options.centerStrikeEndpoint?.()?.arrived===true){
+      const tail=naturalBudget-budget;
+      return Promise.resolve({centerMotionPublication:strikeEndpoint.publication,remainingSeconds:left>1e-9?left:0,
+        ...(tail>1e-9?{substepTailSeconds:tail}:{})});
+    }
     const stopCut=finishCarryRaid()??encounterSpawn();
     if(stopCut)return stopCut;
   }

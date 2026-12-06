@@ -1,0 +1,107 @@
+{
+  "base": "9396af0f3537c8bf0a5fde213477fe06d3e8a147",
+  "fixtureSha256": "72778d6da7e581ab35d43515f175f5ddcc7c221721bc626f2ef7bd8a660cce0c",
+  "scope": "Desierto 259 via ordinary Continue. The QA receiver holds only the first center Strike27 READY after Surface sealed the packet. QA destroys the Draw device at that point. Game, Hosted, the client, the replacement Surface and the first submits otherwise run in the ordinary path.",
+  "rawSha256": "c0e0749accccc2e013b30ace1f678ee69e1bfe6bd8bd19a9bb7b7891b1bedf30",
+  "harnessSha256": "6eda5dc5773bde192e17f9121ede0cf84e09266bde6ebfafa7499c70e24a29a8",
+  "binaries": {
+    "standaloneSha256": "186fcca4db62334b0852142d7da405d0f18c7547df67c74e17734e081114098f",
+    "threadedSha256": "5f38471c8152d039563f5ef64f8fc8ecd60f3704cb2495ae1396908151940826"
+  },
+  "held": {
+    "ticket": 8,
+    "at": 951.0122749225582
+  },
+  "replacement": {
+    "adapter": "NVIDIA Turing",
+    "frame": 1,
+    "at": 951.0122749225582,
+    "worldTicket": 7,
+    "kind": 26,
+    "body": 2,
+    "routeTicket": 4
+  },
+  "acquired": {
+    "frame": 15,
+    "at": 951.0122749225582,
+    "kind": 27,
+    "body": 2,
+    "ticket": 9,
+    "age": 0
+  },
+  "events": [
+    {
+      "id": "event-35",
+      "type": "StructureRuined",
+      "targetId": "structure-5",
+      "simulationTime": 929.4499999996146
+    },
+    {
+      "id": "event-39",
+      "type": "StructureHit",
+      "targetId": "structure-2",
+      "simulationTime": 954.2399999995921,
+      "hp": 575
+    },
+    {
+      "id": "event-40",
+      "type": "AnimalLogicalHit",
+      "targetId": "structure-2",
+      "simulationTime": 954.2399999995921,
+      "attackId": "attack-38"
+    },
+    {
+      "id": "event-43",
+      "type": "StructureHit",
+      "targetId": "structure-2",
+      "simulationTime": 956.6499999995899,
+      "hp": 550
+    },
+    {
+      "id": "event-44",
+      "type": "AnimalLogicalHit",
+      "targetId": "structure-2",
+      "simulationTime": 956.6499999995899,
+      "attackId": "attack-41"
+    },
+    {
+      "id": "event-46",
+      "type": "RaidEnded",
+      "simulationTime": 964.6399999995826
+    }
+  ],
+  "final": {
+    "structures": [
+      {
+        "id": "structure-2",
+        "hp": 550,
+        "status": "intact"
+      },
+      {
+        "id": "structure-5",
+        "hp": 0,
+        "status": "ruined",
+        "gateOpen": 0
+      },
+      {
+        "id": "structure-6",
+        "hp": 60,
+        "status": "intact",
+        "gateOpen": 0
+      }
+    ],
+    "workers": [
+      {
+        "id": "worker-13",
+        "status": "home"
+      }
+    ]
+  },
+  "firstAbsence": {
+    "frame": 72,
+    "at": 964.6899999995826
+  },
+  "drains": 2,
+  "pageErrors": 0,
+  "limits": "The NVIDIA run predates the final equivalent shared-match refactor and the explicit disposal and proof reset guards. The branch regression tests the final implementation. This is the loss before READY at the first approach endpoint with the worker sheltered, not an ordinary-clock continuous/reload equivalence for all later strikes, attacks or retreat."
+}

@@ -3580,10 +3580,16 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     retenido doce turnos, Game y WASM mantuvieron t951,0122749225582 y
     produjeron los mismos hechos que sin retención. Una partida continua
     en NVIDIA adquirió el primer golpe a ese mismo tiempo y drenó tras la
-    incursión. Cerrar el preparador con READY pendiente hizo fallar la
-    autoridad al relevar Draw. El candidato queda fuera de producto hasta
-    conservar el extremo y el resto del avance durante ese relevo.
-    [Ensayo y control negativo](performance/native-desert-moving-ruin-strike-endpoint-20261206.json).
+    incursión. El primer ensayo falló al cerrar el preparador con READY
+    pendiente. La ruta integrada conserva el extremo y devuelve a Hosted
+    el avance pendiente para ejecutarlo después del relevo. En NVIDIA el
+    sustituto presentó Approach26 en el cuadro 1, con cuerpo 2 y mundo 7.
+    Descartó el READY 8 y adquirió Strike27 con ticket 9 en el cuadro 15,
+    a t951,0122749225582 y edad cero. Terminaron ambos golpes al centro y
+    el drenaje. Queda la equivalencia física de partida continua y recarga
+    para toda la incursión, incluidas las admisiones siguientes.
+    [Ensayo inicial](performance/native-desert-moving-ruin-strike-endpoint-20261206.json) ·
+    [Relevo en NVIDIA](performance/native-desert-strike-endpoint-recovery-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.

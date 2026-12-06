@@ -5,7 +5,7 @@ import {copyTask25HomeSource,copyTask25RemovalSource,sameTask25RecoverySource} f
 import {copyNativeTaskStartProposal} from '../native-task-start-presentation.js';
 import {classifyWorkerEncounter,prepareWorkerEncounter} from '../../simulation/encounters.js';
 import {guardianImpactTime} from '../../simulation/guardian-timing.js';
-import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyGatedRefugeOpenings,copyNativeRecoveryGroup,copyPendingFlightRecovery,copyRecoveredEncounterPose,matchesNativeRefugeRecovery,matchesNativeOrdinaryRefuge,matchesNativeRuinedWallRefuge,matchesNativeWoundedRefuge,nativeAnimalApproachEndpoint,nativeNightHomeEndpoint,nativeNightHomeExecutionAtEndpoint,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,samePendingFlightRecovery,sameRecoveredEncounter,woundedHomeExecutionAtEndpoint} from '../native-worker-route-recovery.js';
+import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyGatedRefugeOpenings,copyNativeRecoveryGroup,copyPendingFlightRecovery,copyRecoveredEncounterPose,matchesNativeGateRuinRoute,matchesNativeRefugeRecovery,matchesNativeOrdinaryRefuge,matchesNativeRuinedWallRefuge,matchesNativeWoundedRefuge,nativeAnimalApproachEndpoint,nativeNightHomeEndpoint,nativeNightHomeExecutionAtEndpoint,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,samePendingFlightRecovery,sameRecoveredEncounter,woundedHomeExecutionAtEndpoint} from '../native-worker-route-recovery.js';
 import {sameGuardianPendingRequest} from '../native-guardian-fall-recovery.js';
 import {sameNativeFarmArrivalRouteReference} from '../native-farm-arrival-route.js';
 import {centerRuinRetirements,centerRuinStrikeCompletions,centerSource,verifiesCenter} from '../native-center-ruin-source.js';
@@ -2840,14 +2840,18 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
   }
   function nativeRefugeCropRecovery(kind){
     const game=owningState,raid=game?.raid,animal=raid?.animals[0];
+    const gateSuccessor=kind===26?nativeDesertGateCenterSuccessor(game,animal):null;
+    const cut=nativeWorldBoundary(),proof=gateSuccessor?acquiredAnimals.get(numericId(animal.id)):null;
+    const retiredGateHome=gateSuccessor?.gate.status==='ruined'&&proof?.reference.kind===26&&
+      proof.reference.purpose==='center'&&gateSuccessorRetiredHome(proof,cut);
     if(raid?.animals.length!==1||
-       (raid.daytime?!qualifyFarmFlee:!nativeWorkerLifecycle||!nativeMovingHomeCenterRaid(game,animal)||
-         !nativeShelteredSingleCenterNight(game,animal)||wasm.spatial_body_count()!==1))return null;
+       (raid.daytime?!qualifyFarmFlee:!nativeWorkerLifecycle||wasm.spatial_body_count()!==1||
+         !retiredGateHome&&(!nativeMovingHomeCenterRaid(game,animal)||!nativeShelteredSingleCenterNight(game,animal))))return null;
     const issued=currentRefuge();
     if(!issued)return null;
     const execution=kind===27?nativeAnimalCropStrikeExecution(animal.id,{sharedCut:true}):
       nativeAnimalCropRouteExecution(animal.id,{sharedCut:true,refuge:issued});
-    return execution&&matchesNativeRefugeRecovery(nativeWorldBoundary(),issued,execution.binding)?{execution,refuge:issued}:null;
+    return execution&&matchesNativeRefugeRecovery(cut,issued,execution.binding)?{execution,refuge:issued}:null;
   }
   function nativeCenterRuinRouteRecovery(){
     const game=owningState,ruin=committedCenterRuin,cut=nativeWorldBoundary();
@@ -6060,13 +6064,17 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       capture(boundary){prepared=candidate=captureNativeHomeArrivalProposal({kind:'native-home-arrival-proposal-ticket',authorityEpoch:boundary.authorityEpoch,session:boundary.nativeSession,ticket:boundary.ticket});if(!candidate)throw Error('Native Home arrival resources unavailable');return candidate;}};
     return commitNativeWorldProposal(getPublication,()=>{if(!current())return -2;const p=prepareNativeHomeArrivalProposal(source);return p.status==='proposed'?1:p.status==='busy'?-4:-2;},(mark,...boundary)=>{
       if(!current())return {status:-2};
-      const flight=raidFlight?.worker===worker&&raidFlight.gateAttack?raidFlight:null;
-      const gateApproach=flight&&nativeGateCollapseSuccessor(state,flight.animal)&&acquiredAnimals.get(numericId(flight.animal.id));
+      const flight=raidFlight?.worker===worker?raidFlight:null;
+      const gateRuin=flight&&nativeDesertGateCenterSuccessor(state,flight.animal)?.gate.status==='ruined'&&nativeRetainedFixedGate();
+      const retained=gateRuinAnimalRoute(gateRuin?.binding?.reference);
+      const gateApproach=flight&&(retained||flight.gateAttack&&nativeGateCollapseSuccessor(state,flight.animal))&&acquiredAnimals.get(numericId(flight.animal.id));
       const live=gateApproach&&nativeAnimalRouteBinding(flight.animal.id);
-      const retainApproach=gateApproach?.reference.kind===26&&gateApproach.reference.purpose==='center'&&
+      const retainApproach=gateApproach?.reference?.kind===26&&gateApproach.reference.purpose==='center'&&
         gateApproach.reference.bodyId===flight.animalBody&&live?.assignmentSequence===gateApproach.assignmentSequence&&
         live.bodyId===flight.animalBody&&sameNativeWorldBoundary(live.worldBoundary,gateApproach.reference.worldBoundary)&&
-        sameNativeWorldBoundary(nativeWorldBoundary(),gateApproach.reference.worldBoundary);
+        (sameNativeWorldBoundary(nativeWorldBoundary(),gateApproach.reference.worldBoundary)||
+         retained&&sameNativeHomeRouteAttestation(gateRuin.binding.reference.home,source)&&
+         matchesNativeGateRuinRoute(gateRuin,nativeWorldBoundary(),gateApproach));
       const status=wasm.nav_home_arrival_proposal_commit_bound(...boundary,prepared.ticket.ticket);if(status!==1)return {status};mark();
       const a=Array.from(new Float64Array(wasm.memory.buffer,wasm.nav_home_arrival_result_ptr(),52));if(a[0]!==1||!a.every(Number.isFinite)||a[1]!==wasm.nav_intent_transition_sequence()||a[2]!==prepared.ticket.ticket||a[3]!==candidate.ticket.ticket||wasm.nav_intent_actor(actor)!==0||wasm.nav_intent_worker_inactive(actor)!==1||wasm.spatial_body_has_blockers(source.reference.bodyId,0)!==-1)throw Error('Native Home arrival did not retire its issued body');
       issued=copyNativeHomeArrivalAttestation({kind:'native-home-arrival-attestation',version:1,projectionVersion:1,retiredSequence:a[1],preparedReference:homeArrivalReference(a.slice(4,28),a[2],source),reference:homeArrivalReference(a.slice(28,52),a[3],source)});

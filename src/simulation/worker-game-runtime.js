@@ -94,12 +94,14 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
    const gateMotionCut=result.gateMotionRecoveryCut;
    const openingHomeCut=result.pendingFlightRecoveryCut;
    const nightHomeCut=result.nightHomeRecoveryCut;
+   const strikeEndpointCut=result.strikeEndpointRecoveryCut;
    const taskCut=result.taskRecoveryCut;
    if(carryRaid&&(pendingRuin||result.encounterRecoveryCut!==undefined)||pendingRuin&&result.encounterRecoveryCut!==undefined||cropWaveCut!==undefined&&(cut!==undefined||motion!==undefined)||
       gateMotionCut!==undefined&&(cut!==undefined||motion!==undefined||cropWaveCut!==undefined)||
       openingHomeCut!==undefined&&(cut!==undefined||motion!==undefined||cropWaveCut!==undefined||gateMotionCut!==undefined)||
       nightHomeCut!==undefined&&(cut!==undefined||motion!==undefined||cropWaveCut!==undefined||gateMotionCut!==undefined||openingHomeCut!==undefined)||
-      (taskCut!==undefined||item.recoverySnapshot==='task')&&[cut,motion,cropWaveCut,gateMotionCut,openingHomeCut,nightHomeCut].some(value=>value!==undefined))
+      strikeEndpointCut!==undefined&&[cut,motion,cropWaveCut,gateMotionCut,openingHomeCut,nightHomeCut].some(value=>value!==undefined)||
+      (taskCut!==undefined||item.recoverySnapshot==='task')&&[cut,motion,cropWaveCut,gateMotionCut,openingHomeCut,nightHomeCut,strikeEndpointCut].some(value=>value!==undefined))
     throw Error('Conflicting native advance recovery cuts');
    if(motion!==undefined){
     const boundary=copyNativeWorldBoundary(motion?.worldBoundary),remaining=motion?.remainingSeconds,done=result.stepsExecuted;
@@ -114,11 +116,12 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
     const gateHome=nightHome&&motion.phase==='gate-retired';
     const retirement=nightHome&&(motion.phase==='retired'||gateHome)?copyNativeHomeArrivalAttestation(motion.retirement):null;
     const actor=Number.isSafeInteger(motion?.actorId)&&motion.actorId>0;
-    const attack=motion?.kind===27?Number.isSafeInteger(motion.attackId)&&motion.attackId>0:motion?.attackId===undefined;
+    const strikeEndpoint=motion?.kind===27&&motion.phase==='endpoint';
+    const attack=motion?.kind===27&&!strikeEndpoint?Number.isSafeInteger(motion.attackId)&&motion.attackId>0:motion?.attackId===undefined;
     if(item.kind!=='steps'||motion?.version!==1||![2,4,18,19,24,26,27].includes(motion.kind)||!attack||
        !boundary||!Number.isFinite(result.elapsed)||boundary.effectiveTime>result.elapsed||!Number.isSafeInteger(done)||
        !Number.isFinite(remaining)||remaining>command.seconds||result.unchanged||cut!==undefined||
-       tail!==undefined&&(!(wallReference?.collapse||expiredShield||gateHome||nightHome&&motion.phase==='endpoint')||!Number.isFinite(tail)||tail<=1e-9||tail>remaining||tail>.020000001)||
+       tail!==undefined&&(!(wallReference?.collapse||expiredShield||gateHome||nightHome&&motion.phase==='endpoint'||strikeEndpoint)||!Number.isFinite(tail)||tail<=1e-9||tail>remaining||tail>.020000001)||
        restoredHome&&(done!==0||remaining!==command.seconds||boundary.effectiveTime!==result.elapsed)||
        (ruin||wallRuin?motion.actorId!==undefined||boundary.effectiveTime!==result.elapsed||remaining<0||remaining>=command.seconds||
          done<(remaining?0:1)||done>planned-(remaining?1:0)||!Array.isArray(result.nativeWorldResources)||
@@ -134,6 +137,8 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
          flightStop?!actor||remaining<0||done<(remaining?0:1)||done>planned-(remaining?1:0)||
            (spawn?!result.events?.some(event=>event.type==='RaidSpawned'&&event.simulationTime===result.elapsed):
              motion.phase!=='stopped'||done!==0||remaining!==command.seconds||boundary.effectiveTime!==result.elapsed):
+         strikeEndpoint?!actor||motion.at!==result.elapsed||remaining<0||done<(remaining?0:1)||done>planned-(remaining?1:0)||
+           result.nativeWorldResources?.length&&!sameNativeWorldBoundary(copyPublishedNativeWorldBoundary(result),boundary):
          !actor||done<0||done>=planned||remaining<=0))
      throw Error(wallRuin?'Invalid wall ruin publication boundary':'Invalid center motion publication boundary');
     if(remaining===command.seconds)queue.unshift({kind:'steps',count:planned-done,seconds:item.seconds,fast:item.fast});
@@ -170,13 +175,13 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
      }else if(remaining)queue.unshift({kind:'steps',count:1,seconds:remaining,fast:item.fast});
     }
     delete result[carryRaid?'carryRaidRecoveryCut':pendingRuin?'pendingRuinRecoveryCut':'encounterRecoveryCut'];
-   }else if(cropWaveCut!==undefined||gateMotionCut!==undefined||openingHomeCut!==undefined||nightHomeCut!==undefined){
-    const cut=cropWaveCut??gateMotionCut??openingHomeCut??nightHomeCut,boundary=copyNativeWorldBoundary(cut?.worldBoundary);
+   }else if(cropWaveCut!==undefined||gateMotionCut!==undefined||openingHomeCut!==undefined||nightHomeCut!==undefined||strikeEndpointCut!==undefined){
+    const cut=cropWaveCut??gateMotionCut??openingHomeCut??nightHomeCut??strikeEndpointCut,boundary=copyNativeWorldBoundary(cut?.worldBoundary);
     const snapshot=cropWaveCut!==undefined&&item.recoverySnapshot==='crop'&&command.nativeCropLossHold===cut?.holdId;
-    const pending=openingHomeCut!==undefined||nightHomeCut!==undefined||gateMotionCut!==undefined&&cut?.pendingAt!==undefined;
+    const pending=openingHomeCut!==undefined||nightHomeCut!==undefined||strikeEndpointCut!==undefined||gateMotionCut!==undefined&&cut?.pendingAt!==undefined;
     if((!snapshot&&item.kind!=='steps')||cut?.version!==1||!Number.isSafeInteger(cut.holdId)||cut.holdId<1||
        openingHomeCut!==undefined&&cut.worldBoundary!==null&&!boundary||
-       nightHomeCut!==undefined&&(!boundary||result.events?.length)||
+       (nightHomeCut!==undefined||strikeEndpointCut!==undefined)&&(!boundary||result.events?.length)||
        (pending?!Number.isFinite(cut.pendingAt)||cut.pendingAt<0||cut.pendingAt!==result.elapsed||boundary&&boundary.effectiveTime>cut.pendingAt:
         !boundary||boundary.effectiveTime!==result.elapsed)||result.unchanged||
        (snapshot?cut.remainingSeconds!==0||result.stepsExecuted!==undefined:
@@ -185,7 +190,8 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
       throw Error(nightHomeCut!==undefined?'Invalid night Home loss publication':openingHomeCut!==undefined?'Invalid opening Home loss publication':
         gateMotionCut===undefined?'Invalid acquired crop loss publication':'Invalid closing gate loss publication');
     if(!snapshot)queue.unshift({kind:'steps',count:planned,seconds:item.seconds,fast:item.fast});
-    delete result[nightHomeCut!==undefined?'nightHomeRecoveryCut':openingHomeCut!==undefined?'pendingFlightRecoveryCut':gateMotionCut!==undefined?'gateMotionRecoveryCut':'cropWaveRecoveryCut'];
+    delete result[strikeEndpointCut!==undefined?'strikeEndpointRecoveryCut':nightHomeCut!==undefined?'nightHomeRecoveryCut':
+      openingHomeCut!==undefined?'pendingFlightRecoveryCut':gateMotionCut!==undefined?'gateMotionRecoveryCut':'cropWaveRecoveryCut'];
    }else if(taskCut!==undefined||item.recoverySnapshot==='task'){
     const boundary=copyNativeWorldBoundary(taskCut?.worldBoundary);
     if(item.recoverySnapshot!=='task'||command.kind!=='snapshot'||taskCut?.version!==1||
@@ -215,7 +221,9 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
     publication=copyPublication(publication,{omit:['authorityRecovery','hostedDispatchTicket']});
    }
    const accepted=publication.unchanged===true?receiver.acceptUnchanged(publication,meta):receiver.accept(publication,meta);if(!accepted.accepted)throw Error('Confirmed scene publication rejected: '+accepted.reason);
-   if(motion===undefined&&cut===undefined&&cropWaveCut===undefined&&gateMotionCut===undefined&&openingHomeCut===undefined&&nightHomeCut===undefined&&planned>1&&result.stepsExecuted<planned)queue.unshift({kind:'steps',count:planned-result.stepsExecuted,fast:item.fast});
+   if(motion===undefined&&cut===undefined&&cropWaveCut===undefined&&gateMotionCut===undefined&&openingHomeCut===undefined&&
+      nightHomeCut===undefined&&strikeEndpointCut===undefined&&planned>1&&result.stepsExecuted<planned)
+     queue.unshift({kind:'steps',count:planned-result.stepsExecuted,fast:item.fast});
    if(placementDeferred)queue.unshift(item);
    if(diagnostics&&!placementDeferred){const label=command.kind==='tutorialCommand'?`${command.kind}:${command.action}`:command.kind;completedKinds[label]=(completedKinds[label]??0)+1;if(result.diagnostics?.kind==='castAttack')lastAttackDiagnostic=result.diagnostics;}
    confirmed=publication;if(onConfirmedState)try{onConfirmedState(result.sequence);}catch(error){try{onPresentationError(error instanceof Error?error:Error(String(error)));}catch{}}if(onConfirmedEvents&&result.events?.length)try{onConfirmedEvents(result.events);}catch(error){try{onPresentationError(error instanceof Error?error:Error(String(error)));}catch{}}
