@@ -1627,5 +1627,127 @@
       "src/world/wild-engine/spatial-savanna.wasm": "301df9d888b3ced983931d46084afbbd2ffffa6c7a005b31078f03f48c2507ec",
       "public/wild-engine/spatial-threaded.wasm": "9d0c697134214ba7c7decd5ac97d1f2836c8bf2575492d0f1e8cde7cadf378bf"
     }
+  },
+  "diskIntegration": {
+    "deterministic": [
+      "disk-collapsing --two-gates",
+      "disk --two-gates"
+    ],
+    "rejected": [
+      "collapse without StructureHit",
+      "ruin without StructureRuined",
+      "second gate open"
+    ],
+    "checkpoints": [
+      {
+        "state": "collapsing",
+        "saveSha256": "03d3e12776e2556efe30812b80f09489a96f0672c3e49f12b6767ac5c3e0179b",
+        "at": 352.4609046828122,
+        "firstFrame": 49,
+        "pose": [
+          72.14419888503002,
+          2.980974999134501,
+          -1.4396181291081724,
+          21.08326836008203
+        ],
+        "bodyId": 1,
+        "approachAge": 0,
+        "adapter": {
+          "vendor": "nvidia",
+          "architecture": "turing",
+          "device": "",
+          "description": "",
+          "imageCopyPreparation": {
+            "version": 1,
+            "formats": [
+              "rgba8unorm",
+              "rgba8unorm-srgb"
+            ],
+            "completed": true,
+            "milliseconds": 87.85000000149012
+          }
+        },
+        "ruinTicket": 3,
+        "ruinFrame": 77,
+        "ruinAt": 353.4609046828113,
+        "newFacts": [
+          {
+            "type": "StructureRuined",
+            "targetId": "structure-5",
+            "simulationTime": 353.4609046828113
+          },
+          {
+            "type": "StructureHit",
+            "targetId": "structure-2",
+            "simulationTime": 393.21090468277515
+          },
+          {
+            "type": "AnimalLogicalHit",
+            "targetId": "structure-2",
+            "simulationTime": 393.21090468277515
+          }
+        ],
+        "peerUnchanged": true,
+        "absence": 434,
+        "drain": "drain",
+        "console": [
+          "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ]
+      },
+      {
+        "state": "after",
+        "saveSha256": "b8460be59c360f5fab06510915425126ee849b4a6c698ba28c46f2a202b1d002",
+        "at": 353.86090468281094,
+        "firstFrame": 36,
+        "pose": [
+          72,
+          4.954551489858477,
+          0,
+          22.483268360080757
+        ],
+        "bodyId": 1,
+        "approachAge": 0,
+        "adapter": {
+          "vendor": "nvidia",
+          "architecture": "turing",
+          "device": "",
+          "description": "",
+          "imageCopyPreparation": {
+            "version": 1,
+            "formats": [
+              "rgba8unorm",
+              "rgba8unorm-srgb"
+            ],
+            "completed": true,
+            "milliseconds": 122.14500000327826
+          }
+        },
+        "ruinAt": 353.4559046828113,
+        "newFacts": [
+          {
+            "type": "StructureHit",
+            "targetId": "structure-2",
+            "simulationTime": 392.86090468277547
+          },
+          {
+            "type": "AnimalLogicalHit",
+            "targetId": "structure-2",
+            "simulationTime": 392.86090468277547
+          }
+        ],
+        "peerUnchanged": true,
+        "absence": 399,
+        "drain": "drain",
+        "console": [
+          "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ]
+      }
+    ],
+    "wasmSha256": {
+      "src/world/wild-engine/spatial-savanna.wasm": "8ec7652b83944900125cde942c835989d4067ef8bc3ae1dbb25406b245d59ef6",
+      "public/wild-engine/spatial-threaded.wasm": "08e3860b1df4b63eac19dbfeaa0a3b41128942f31346f70d749b0ba1b0206ad6"
+    }
   }
 }

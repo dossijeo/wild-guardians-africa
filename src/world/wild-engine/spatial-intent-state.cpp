@@ -5590,11 +5590,17 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_bind_restored_gate_collapse(double session,d
  const auto intent=s.activeIntents.find(uint64_t(actor));
  const auto gate=s.gates.find(uint64_t(gateId));
  const auto wall=s.targets.find(uint64_t(gateId));
- if(s.activeIntents.size()!=1||intent==s.activeIntents.end()||s.gates.size()!=1||gate==s.gates.end()||
+ if(s.activeIntents.size()!=1||intent==s.activeIntents.end()||s.gates.size()>2||gate==s.gates.end()||
     gate->second.mechanism!=uint64_t(mechanism)||gate->second.status!=0||
     gate->second.from!=gate->second.target||!gate->second.crossings.empty()||
     wall==s.targets.end()||!wall->second.active||!wall->second.damageKnown||
     wall->second.kind!=3||wall->second.status!=1||wall->second.hp!=0)return -2;
+ for(const auto& [id,peer]:s.gates)if(id!=uint64_t(gateId)){
+   const auto target=s.targets.find(id);
+   if(peer.status!=0||peer.from!=0||peer.target!=0||!peer.crossings.empty()||
+      target==s.targets.end()||!target->second.active||!target->second.damageKnown||
+      target->second.kind!=3||target->second.status!=0||target->second.hp<=0)return -2;
+ }
  auto& current=intent->second;
  auto& request=current.animalRouteRequest;
  if(!request||request->collapsingGateSource||current.retreat||!request->attackCenter||

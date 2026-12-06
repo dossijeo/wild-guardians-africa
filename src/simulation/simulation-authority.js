@@ -120,6 +120,7 @@ function nativeCenterCheckpointSite(state,animal,flightWorker=null){
 }
 function shelteredCenterApproach(state){
  const animal=state.raid?.animals[0];
+ if(shelteredGateCenterApproachSubject(state,animal,{allowCollapsing:true}))return animal;
  if(!nativeCenterCheckpointSite(state,animal)||!['entering','walking'].includes(animal.status)||
     nativeCropRouteSubject(state,animal)?.purpose!=='center')return null;
  return animal;
@@ -1463,7 +1464,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(!nativeWorkerLifecycle||!nativeBodies||!session.core.wasm.nav_animal_bind_restored_gate_collapse||
        !civilShieldPhysicsAvailable())return false;
     const animal=game.raid?.animals[0],site=animal&&shelteredGateCenterApproachSubject(game,animal,{allowCollapsing:true});
-    if(site?.gate.status!=='collapsing'||nativeGateOwners.length!==1||nativeGateOwners[0]!==site.gate||!settledGateCheckpointPose(site.gate)||
+    if(site?.gate.status!=='collapsing'||!settledGateCohort(site.gate)||
        !planner.nativeWorkerHomeInactive(game.workers[0].id))return false;
     const route=planner.nativeAnimalCropRouteExecution(animal.id,{allowInitialTangent:true});
     return route?.binding.reference.purpose==='center'&&!route.arrived&&route.executedThrough===game.elapsed&&

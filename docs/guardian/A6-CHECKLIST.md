@@ -3118,9 +3118,19 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     inicial del corredor en el arnés, se descarta el ticket 15.
     El cuadro 1 recupera el mundo 14 a 353,4359 s. El ticket 16
     derriba el portón a 353,4559 s, se confirma un solo golpe al
-    centro y se dibuja la ausencia antes del drenaje. Quedan por
+    centro y se dibuja la ausencia antes del drenaje. Queda por
     calificar la pérdida estacionaria en fence y después del GO
-    en NVIDIA y la recarga de disco con dos portones.
+    en NVIDIA.
+
+    Continuar recarga el corredor con el segundo portón intacto y
+    cerrado. En dos recorridos NVIDIA, el primer envío conservó
+    pose, fase y cuerpo, con Approach26 a edad cero. Desde 352,4609 s
+    se retiró la primera hoja en un solo subpaso a 353,4609 s.
+    Desde 353,8609 s permaneció retirada y se conservó el evento
+    guardado. Ambos recorridos causaron un solo daño al centro,
+    presentaron la ausencia final y drenaron. El control de disco
+    rechaza un segundo portón abierto o la falta del hecho que
+    acredita el estado de la hoja.
     [Recibos](performance/native-desert-two-gate-successor-filter-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende

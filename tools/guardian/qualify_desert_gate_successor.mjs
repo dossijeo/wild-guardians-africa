@@ -72,6 +72,7 @@ async function reloadCenterApproach(frozen){
  assert(disk.saved);
  const gate=frozen.structures.find(wall=>wall.id==='structure-5');
  assert.deepEqual(disk.state.structures.find(wall=>wall.id===gate.id),gate);
+ if(peer)assert.deepEqual(disk.state.structures.find(wall=>wall.id===peer.id),peer);
  const cut=shelteredGateRouteStartup(disk.state);
  const animal=frozen.raid.animals[0];
  assert.deepEqual(cut,{at:frozen.elapsed,actorId:9,purpose:'center',targetId:2,
@@ -82,6 +83,11 @@ async function reloadCenterApproach(frozen){
  const witness=gate.status==='ruined'?'StructureRuined':'StructureHit';
  withoutWitness.events=withoutWitness.events.filter(row=>row.type!==witness||row.targetId!==gate.id);
  assert.equal(shelteredGateRouteStartup(withoutWitness),null);
+ if(peer){
+  const withOpenPeer=structuredClone(disk.state);
+  withOpenPeer.structures.find(wall=>wall.id===peer.id).gateOpen=1;
+  assert.equal(shelteredGateRouteStartup(withOpenPeer),null);
+ }
  const {initial:boot}=prepareSavedWorkerCheckpoint(JSON.stringify(disk.state),catalog,{module:wasm,normalizeForStart:true});
  const saved=deserialize(boot.snapshot);
  saved.pauses.push('loading-reveal');
@@ -93,6 +99,7 @@ async function reloadCenterApproach(frozen){
  assert.equal(drawn.relativeTime,0);
  assert.equal(drawn.nativeAnimalCrop.bodyId,1);
  assert.deepEqual(restored.snapshot().structures.find(wall=>wall.id===gate.id),gate);
+ if(peer)assert.deepEqual(restored.snapshot().structures.find(wall=>wall.id===peer.id),peer);
  await restored.command({kind:'resume',reason:'loading-reveal'});
  return {at:cut.at,pose:cut.pose,pathPoints:disk.state.raid.animals[0].path.length,firstDraw:drawn,
   gateStatus:gate.status,collapseRemaining:gate.collapseRemaining,deniedDiskCut};
