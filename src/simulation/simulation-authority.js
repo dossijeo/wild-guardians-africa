@@ -690,6 +690,17 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       nativeGateOwners.includes(movingHomeTarget?.target)&&isActiveGateMechanism(movingHomeTarget.target)&&
       (damagedGateFlight?nativeDesertDamagedGateTarget(game,animal,movingHomeTarget.target):
        centerSurvivesStrikes(movingHomeTarget.target,animal,animal.hitsRemaining));
+    if(damagedGateFlight&&gateAttack&&nativeGateOwners.every(gate=>gate.gateOpen===0)){
+     const peer=nativeGateOwners.find(gate=>gate!==movingHomeTarget.target);
+     const motor=peer&&gateBindings.read(peer.id);
+     const gateId=peer&&Number(peer.id.slice('structure-'.length));
+     const crossing=motor&&planner.nativeGateCrossings(peer.id)?.find(row=>row.actorId===moving.actorId&&
+       row.bodyId===moving.bodyId&&row.routeHandle.session===handle.session&&row.routeHandle.slot===handle.slot&&
+       row.routeHandle.generation===handle.generation);
+     if(nativeGateOwners.length!==2||!motor||motor.sampledAt!==game.elapsed||motor.opening!==0||
+        motor.target!==1||!(motor.at>=game.elapsed&&motor.endsAt>motor.at)||
+        !moving.binding.gateIds.includes(gateId)||!(crossing?.from>=motor.endsAt))return;
+    }
     if(!movingHomeTarget||damagedGateFlight&&!gateAttack||
        !(gateAttack||(movingHomeTarget.target===center?centerCohort:movingCrop&&canAttackCrop(game,movingHomeTarget.target)))||
        movingHomeTarget.native||movingHomeTarget.shieldId||!movingHomeTarget.approach.path?.length||

@@ -3364,9 +3364,18 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     Draw tras el primer envío de la retirada, el cuadro 1 sustituto
     acredita la ausencia de la hoja 5 a 929,45 s con el ticket 5
     original. Ambos recorridos completan la incursión y drenan.
-    Pasan 191 controles y la compilación WebGPU. El escenario parte de una posición
-    preparada para reproducir el cruce; falta observar ese solape
-    desde el amanecer de una partida ordinaria.
+    Pasan 191 controles y la compilación WebGPU para el escenario de posición
+    preparada. Desde un guardado nativo del segundo amanecer, la compra ordinaria
+    de la hoja sana deja ambas puertas cerradas al nacer la hiena. La versión
+    anterior falla al enlazar la incursión. La autoridad ahora comprueba el cruce
+    reservado por el Home vigente y su programa de apertura antes de revocar la
+    ruta. Con WASM y los puertos de producción, Draw determinista presenta el
+    derrumbe a 929,40 s con ambos cuerpos y la hoja sana al 15,85 %. La hiena
+    asesta dos golpes al centro y la incursión termina. Pasan 63 pruebas y la
+    compilación WebGPU empaquetada. En NVIDIA, desde la misma ranura por Continuar,
+    pasan la compra y el primer Home18. Con el reloj nocturno a 5×, Surface
+    rechaza la preparación de la marcha animal a 936,63 s. Queda por acreditar
+    el derrumbe en ese recorrido físico desde el amanecer.
     [Reproducción](../../tools/guardian/replay_desert_gate_ruin_flight.mjs).
     [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una

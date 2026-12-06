@@ -456,6 +456,84 @@
       },
       "open": "The candidate stays private. The physical run uses a controlled checkpoint. Qualification still requires an ordinary checkpoint and Draw replacement with the paired gate ruin prepared and committed."
     },
+    "movingPeerFromDawn": {
+      "fixture": "tests/fixtures/desierto259-late-peer-dawn.json.gz",
+      "fixtureSha256": "a7916f8094f5c8ea7e734ab723d53da4263818d3febb546cd3a4c82df23bae45",
+      "uncompressedSaveSha256": "798bcfd18e3677f92e747709dca95f60ce8b7c5bdb98a76c22eb9425934eb470",
+      "initial": "Day 2 dawn saved by the native authority. The first night used Game with the canonical terrain and legacy movement, including the two recorded hits on structure-5. The second center is at x85.",
+      "purchase": {
+        "at": 840.999999999749,
+        "placed": true,
+        "spec": {
+          "kind": "wall",
+          "material": "zarzas",
+          "gate": true,
+          "x": 60,
+          "z": 1.3,
+          "yaw": 0.15
+        },
+        "gates": [
+          [
+            "structure-5",
+            20,
+            0
+          ],
+          [
+            "structure-14",
+            60,
+            0
+          ]
+        ],
+        "worker": [
+          [
+            "worker-12",
+            "arriving",
+            "native-farm-arrival",
+            90,
+            1.9994935989379883
+          ]
+        ]
+      },
+      "birthAt": 926.2895194945065,
+      "openingAt": 929.3049226982387,
+      "fullyOpenAt": 929.9049226982387,
+      "collapseAt": 929.3999999996147,
+      "apertureAtCollapse": 0.15846216896003779,
+      "civilAdmissionAtCollapse": "native-home",
+      "subsequentHits": [
+        {
+          "at": 955.469999999591,
+          "hp": 575
+        },
+        {
+          "at": 958.1999999995885,
+          "hp": 550
+        }
+      ],
+      "raidEndedAt": 964.5199999995828,
+      "baseline": {
+        "revision": "85dd0a0bd",
+        "observedThrough": 926.2499999996176,
+        "paidPlacement": true,
+        "firstFailure": "Error: Native task game cohort contains an unsupported mover"
+      },
+      "checks": "Canonical standalone WASM, real authority and production ports, deterministic Draw, with ordinary hire and paid gate placement. The fold retains both bodies and the gate clock. All 63 selected tests and the packed WebGPU Worker build pass.",
+      "physicalFromDawn": {
+        "adapter": "NVIDIA Turing",
+        "entry": "Ordinary Continue from the same uncompressed save with the ordinary runtime scheduler and night fast-forward enabled",
+        "farmFrame": 41,
+        "purchaseAt": 840.7999999997492,
+        "homeFrame": 1951,
+        "homeFrameAt": 905.2499999996685,
+        "nightRate": 5,
+        "lastSurfaceSequence": 6869,
+        "lastConfirmedSequence": 6871,
+        "lastConfirmedAt": 936.6316155955465,
+        "firstFailure": "Animal crop source or original clip bank unavailable",
+        "gateRuinSubmitted": false,
+        "diagnostic": "The journal was not saturated. The wait for the ruin timed out after the runtime reported the Surface preparation failure."
+      }
+    },
     "movingPeerDiskProduct": {
       "fixture": "tests/fixtures/desierto259-moving-peer-before-ruin.json.gz",
       "scope": "Desert seed 259, a controlled starting position for Home18 creates an acquired moving peer motor. Both recorded checkpoints were produced by the ordinary save command.",
@@ -550,7 +628,7 @@
           "unrelated ruin event ID"
         ]
       },
-      "open": "The starting position is controlled. An ordinary game must still reach a collapse while a separate reserved gate is moving for full gameplay qualification."
+      "open": "The starting position in this physical test is controlled. The movingPeerFromDawn case records the corresponding ordinary campaign path."
     },
     "nativeSecondNightProduct": {
       "fixture": "tests/fixtures/desierto259-natural-second-dawn.json.gz",

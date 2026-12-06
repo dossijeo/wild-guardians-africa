@@ -891,8 +891,12 @@ function nativeDesertMovingHomeCenterRaid(state,animal,requiresGate=false){
  const movingGates=gates.filter(wall=>!isFixedGate(wall));
  const wounded=gates.filter(wall=>wall.hp!==wall.maxHp);
  const validHealth=animal.species==='hyena'?wounded.length===1&&nativeDesertDamagedGateTarget(state,animal,wounded[0]):!wounded.length;
+ // Only the second-night pair can nominate a closed peer. The authority
+ // still needs Home's exact future crossing before revoking its route.
+ const closedPeer=animal.species==='hyena'&&gates.length===2&&movingGates.length===2&&
+   movingGates.every(wall=>wall.gateOpen===0);
  return (!requiresGate||gates.length>0)&&validHealth&&
-   (!movingGates.length||movingGates.some(wall=>wall.gateOpen>0));
+   (!movingGates.length||movingGates.some(wall=>wall.gateOpen>0)||closedPeer);
 }
 // The live snapshot retains the worker while the acquired hit hands off to
 // the next animal route. Save checkpoints use their own route proof.
