@@ -697,6 +697,31 @@
         "logSha256": "2aff9b382fe62b16fd3c783f8d521bc2f3630b352119fe0224ba6421c5aa6198",
         "sourceReference": "Installed Three r180 Renderer.compileAsync builds a render list and collects compilation promises in one admission. Reuse the initial rig ticket without reusing the separate native route ticket."
       },
+      "birthRigExtendedDeviceLossNvidia": {
+        "revision": "14dea4fb4",
+        "scope": "Continue from the same pressure sample with the default camera and the initial rig change. The harness forces one Draw loss during the rhino strike.",
+        "birthElapsed": 3600.009999997357,
+        "firstRouteFrame": 65,
+        "firstRouteElapsed": 3606.0079999973786,
+        "firstRouteBody": 1,
+        "firstRouteAge": 0,
+        "originalStrikeFrame": 298,
+        "originalStrikeTicket": 96,
+        "strikeBody": 14,
+        "strikeAgeAtFirstSubmit": 0,
+        "lossTriggeredAt": 3823.1079999981685,
+        "heldElapsed": 3823.9079999981714,
+        "nativeSubmissionsBeforeCut": 42,
+        "failedDuring": "cold temporal checkpoint scene ticket",
+        "ticketDeadlineMs": 30000,
+        "failure": "Native world presentation dependencies did not become ready",
+        "replacementOfferObserved": false,
+        "replacementFrameObserved": false,
+        "authorityFault": null,
+        "pageErrors": 0,
+        "receiptSha256": "f7311d8fc3754c68760e47c121117cd48ae8233d4e6e6fd3c879468fd0c09a91",
+        "logSha256": "2a652ce5f036f55e6491595f51db17d99544d053d9e87a39a6e4cb697dc3a281"
+      },
       "sourceReference": "Detour 1.6.0, DetourNavMeshQuery.cpp:297-442, bounded traversal from a validated start while keeping the native traversal filter."
     },
     "terminalTerrainPacking": {

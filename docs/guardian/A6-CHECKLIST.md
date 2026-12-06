@@ -4919,6 +4919,16 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   siguientes usaron la preparación habitual y Draw drenó al acabar el
   corte. Queda la oleada completa con esta versión.
   [Recibo](performance/native-mixed-crop-wave-terrain-20261130.json).
+
+  En la pasada larga con el rig inicial, el primer Route26 volvió a
+  empezar a edad cero sobre el cuerpo 1. La pérdida de Draw durante
+  el golpe del rinoceronte dejó el reloj retenido a 3823,908 s. La
+  reconstrucción agotó el plazo al esperar el ticket gráfico de escena
+  del checkpoint, antes de la oferta y del primer cuadro del sustituto.
+  La traza distingue esa espera de la comprobación previa de propietarios.
+  Queda por localizar si el tiempo transcurre en cola, compilación o
+  readmisión de la escena.
+  [Recibo](performance/native-mixed-crop-wave-terrain-20261130.json).
   [Contraste WASM y NVIDIA](performance/native-mixed-crop-wave-terrain-20261130.json).
 - [ ] **A6-09 — Aceptación integrada real.** WASM/WebGPU con animales y
   trabajadores: obstáculos, tráfico, puertas, bloqueo síncrono de preparación
