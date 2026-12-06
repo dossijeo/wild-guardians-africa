@@ -22,12 +22,12 @@ import {nativeProductionAuthority,untilProduction} from './helpers/native-produc
 import {readClientAssignment,settleReplacementFrame} from './helpers/native-center-ruin-recovery.js';
 import {fixture,flush,pair,preparedWorldDraw} from './helpers/remote-webgpu-fixture.js';
 
-async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHomeCheckpoint=false,delayHomeArrival=false,movingPeer=false,latePeer=false,homeBeforeStrike=false,readyAtRuin=false,holdHomeReady}={}){
+async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHomeCheckpoint=false,delayHomeArrival=false,movingPeer=false,latePeer=false,homeBeforeStrike=false,readyAtRuin=false,holdHomeReady,pauseBeforeRuin=false}={}){
  const start=deserialize(disk),{port1,port2}=new MessageChannel(),session='desert-second-night';
  const terrain=createTerrainPublication({port:port1,session,epoch:session,retainRevisions:true});
  const restoring=!!start.workerNativeAuthorityCheckpoint;
  let world,draw,state=start,firstCenter,ruin,spawnState,beforeRuin,afterRuin,pendingRuin,withHome,releaseHome,gateHomeCut,peerPurchase,ruinState;
- let gateRig,releaseGateAt,releaseGate,releaseApproach,centerRouteCut;
+ let gateRig,releaseGateAt,releaseGate,releaseApproach,centerRouteCut,ruinRetry;
  let heldHomeReady,firstFlight,openingCut,gateApproach,gateStrikePending=false;
  const loseOnGateApproach=replaceDraw==='damaged-gate-approach'||replaceDraw==='damaged-gate-endpoint';
  const loseAtGateEndpoint=replaceDraw==='damaged-gate-endpoint';
@@ -113,13 +113,16 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
    await assert.rejects(pendingRuin.packet.presented);
    draw=movingPeer?await recoverGateApproachWithHome(world,state,hold):await recoverGateRuinDraw(world,state,hold,{pending:true});
    assert(cut.remainingSeconds>0);
+   ruinRetry={at:state.elapsed,remainingSeconds:cut.remainingSeconds};
    return command({...input,seconds:cut.remainingSeconds});
   }
   await world.present();
-  if(readyAtRuin&&result.centerMotionPublication?.kind===26){
+  if(result.centerMotionPublication?.kind===26&&
+     (readyAtRuin||movingPeer&&state.structures.find(wall=>wall.id==='structure-5').status==='collapsing')){
    assert.equal(centerRouteCut,undefined);
    assert.equal(state.structures.find(wall=>wall.id==='structure-5').status,'collapsing');
    assert(!result.events.some(event=>event.type==='StructureRuined'));
+   // Like the Worker runtime, retry only the unspent part of the advance.
    centerRouteCut=state.elapsed;
    return command({...input,seconds:result.centerMotionPublication.remainingSeconds});
   }
@@ -205,6 +208,29 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
   if(restoring&&start.raid)await untilProduction(world,()=>world.records.some(r=>r.kind==='animal-crop-route'&&r.committed));
   else await command({kind:'setNavigationView',view:{bounds:[-120,-168,312,216],eye:{x:57,z:8},target:{x:60,z:0}}});
   if(movingPeer&&checkpoint)beforeRuin=await save();
+  if(pauseBeforeRuin){
+   assert(firstCenter,'Expected the acquired center approach before pausing');
+   await firstCenter;
+   await command({kind:'pause',reason:'menu'});
+   assert(state.pauses.includes('menu'));
+   const frame=world.host.inspect().nativeRouteFrame;
+   assert.equal(frame.clockElapsed,state.elapsed);
+   assert.equal(frame.bindings.find(row=>row.nativeHome)?.nativeHome.bodyId,1);
+   assert.equal(frame.bindings.find(row=>row.nativeAnimalCrop)?.nativeAnimalCrop.bodyId,2);
+   assert.deepEqual(frame.bindings.flatMap(row=>row.nativeGate?[row.nativeGate.gateId]:[]),[6]);
+   const frozen={elapsed:state.elapsed,workers:state.workers,animals:state.raid.animals,walls:state.structures};
+   assert(frozen.walls.find(row=>row.id==='structure-5').collapseRemaining>0);
+   const opening=frozen.walls.find(row=>row.id==='structure-6').gateOpen;
+   assert(opening>0&&opening<1);
+   for(const nightFastForward of [false,true]){
+    const paused=await command({kind:'advance',seconds:.5,steps:2,nightFastForward});
+    assert.deepEqual(paused.events,[]);
+    assert.deepEqual({elapsed:state.elapsed,workers:state.workers,animals:state.raid.animals,walls:state.structures},frozen);
+    assert.deepEqual(world.host.inspect().nativeRouteFrame,frame);
+   }
+   await command({kind:'resume',reason:'menu'});
+   assert(!state.pauses.includes('menu'));
+  }
   for(let turn=0;turn<3000&&state.elapsed<1000&&!events.some(e=>e.type==='RaidEnded');turn++){
    if(state.pauses.includes('hiring'))await command({kind:'hire',id:'native-day2-hire',selection:{olderFemale:1}});
    if(latePeer&&!peerPurchase&&state.elapsed>=840){
@@ -254,7 +280,7 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
   if(replaceDraw)assert(draw,'Expected to replace Draw at the selected ruin cut');
   if(latePeer)assert.deepEqual([...gateAdoptions],[26,27]);
   assert.deepEqual([...errors,...world.errors,...world.faults,...(draw?.errors??[])],[]);
-  return {state,events,spawnState,shared:await firstCenter,ruined:await ruin,records:world.records,beforeRuin,afterRuin,withHome,gateHomeCut,peerPurchase,ruinState,centerRouteCut,openingCut};
+  return {state,events,spawnState,shared:await firstCenter,ruined:await ruin,records:world.records,beforeRuin,afterRuin,withHome,gateHomeCut,peerPurchase,ruinState,centerRouteCut,openingCut,ruinRetry};
  }finally{
   heldHomeReady?.release();
   gateRig?.close();await world?.close();terrain.dispose();receiver.dispose();
@@ -585,8 +611,16 @@ function assertMovingRuinFrame(result){
  assert.equal(result.events.filter(event=>event.type==='RaidEnded').length,1);
 }
 
+test('Menu pause freezes both routes, the opening leaf and the pending gate ruin',{timeout:90000},async()=>{
+ const result=await playSecondNight(movingPeerDisk(),{movingPeer:true,pauseBeforeRuin:true});
+ assertMovingRuinFrame(result);
+});
+
 test('Moving peer survives replacement during the pending gate ruin', {timeout:90000},async()=>{
  const result=await playSecondNight(movingPeerDisk(),{movingPeer:true,replaceDraw:'before'});
+ assert.equal(result.ruinRetry.at,result.centerRouteCut);
+ assert(Math.abs(result.ruinRetry.remainingSeconds-.01)<1e-12);
+ assert.equal(result.ruined.clockElapsed,result.ruinRetry.at+result.ruinRetry.remainingSeconds);
  assertMovingRuinFrame(result);
 });
 

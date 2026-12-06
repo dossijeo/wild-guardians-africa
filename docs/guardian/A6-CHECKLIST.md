@@ -3364,6 +3364,16 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     Draw tras el primer envío de la retirada, el cuadro 1 sustituto
     acredita la ausencia de la hoja 5 a 929,45 s con el ticket 5
     original. Ambos recorridos completan la incursión y drenan.
+    El control determinista de la pausa de menú congela ambos cuerpos
+    y el motor de la hoja 6 al 64,03 % en el guardado de 929,40 s.
+    Dos solicitudes de avance en pausa mantienen el reloj, las poses
+    y el derrumbe pendiente, con y sin avance nocturno rápido.
+    Al reanudar, el derrumbe se confirma a 929,45 s. En el control
+    separado con pérdida antes del commit, el arnés conserva los
+    10 ms pendientes después de publicar Approach26, como hace el
+    Worker de producto. Repetir los 50 ms originales causaba un
+    subpaso de 20 ms y registraba el derrumbe a 929,46 s. Pasan los
+    cuatro controles dirigidos.
     Pasan 191 controles y la compilación WebGPU para el escenario de posición
     preparada. Desde un guardado nativo del segundo amanecer, la compra ordinaria
     de la hoja sana deja ambas puertas cerradas al nacer la hiena. La versión

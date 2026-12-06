@@ -1082,7 +1082,22 @@
         "forgeriesRejected": [
           "moving program for the ruined gate",
           "unrelated ruin event ID"
-        ]
+        ],
+        "pauseAndPendingSubstep": {
+          "fixture": "tests/fixtures/desierto259-moving-peer-before-ruin.json.gz",
+          "pausedAt": 929.3999999996147,
+          "frozenBodies": [1, 2],
+          "movingGateId": 6,
+          "openingAtPause": 0.6403347773859499,
+          "pausedAdvanceRequests": [{"seconds":0.5,"steps":2,"nightFastForward":false},{"seconds":0.5,"steps":2,"nightFastForward":true}],
+          "ruinCommitAt": 929.4499999996146,
+          "heldRecoveryAt": 929.4399999996147,
+          "retrySeconds": 0.010000000000000002,
+          "scope": "The deterministic fixture now consumes the remainder of the advance after publishing the approaching animal, as the production Worker runtime does. Reissuing the full 50 ms had caused the next substep to overshoot the original ruin time by 10 ms.",
+          "focusedCasesPassed": 4,
+          "tapSha256": "2b57b271ffb8d54c3e05738d82760fa19be66c048c3b102d5034a0d61e07bded",
+          "oldHarnessTraceSha256": "767a634114000e4e7d9c972376a716bb6566f303e59a60466f83a4e0af7f4a6f"
+        }
       },
       "open": "The starting position in this physical test is controlled. The movingPeerFromDawn case records the corresponding ordinary campaign path."
     },
