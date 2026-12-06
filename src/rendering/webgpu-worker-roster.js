@@ -253,6 +253,12 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
  // Prepare the alternate materials on the existing rig. Its mixer, bones and
  // expressions remain owned by the published actor throughout the wait.
  function prepareLateHistoricalMotion(id,entry){
+  const worker=entry.entity;
+  // A stopped raid worker already owes a native Home admission. Keep its
+  // resident rig until that admission supplies the next motion materials.
+  if(worker?.nativeRouteAdmission==='pending-raid-flight-resources'&&worker.status==='fleeing'&&
+     worker.gateWaiting===false&&worker.running===false&&worker.path===null&&!worker.taskId&&!worker.crateId&&
+     !worker.raidReturn&&!worker.incapacitated&&!worker.recovery&&!worker.recoveryExitRemaining&&!worker.fallRemaining)return;
   if(!experimentalHistoricalMotion||!pipelineAdmission?.prepareAndPublish||closed||historyRun||!selected.has(id)||entries.get(id)!==entry||!entry.actor||!entry.actor.root?.visible||entry.motion||entry.bakePending||entry.bakeLoading||entry.runPending||entry.harvestPending||entry.idlePending||entry.waterPending||entry.plantPending||entry.carryPending||entry.alertPending||entry.getUpPending||entry.fallPending||entry.motionPreparing||entry.nativePending)return;
   const actor=entry.actor,controller=new AbortController(),pending={controller};entry.motionPreparing=pending;
   const current=()=>!closed&&!historyRun&&selected.has(id)&&entries.get(id)===entry&&entry.actor===actor&&entry.motionPreparing===pending&&!controller.signal.aborted;

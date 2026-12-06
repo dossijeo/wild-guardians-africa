@@ -217,6 +217,40 @@ test('late selection prepares GPU motion on the published worker without replaci
  finally{roster.dispose();admission.dispose();clock.dispose();geometry.dispose();material.dispose();}
 });
 
+test('a stopped raid Home request keeps its rig without a late historical ticket',async()=>{
+ const scene=new THREE.Scene(),clock=createConfirmedHistoricalClock({initialElapsed:5});
+ const geometry=new BoxGeometry(),material=new MeshBasicNodeMaterial(),root=new Group(),mesh=new Mesh(geometry,material);
+ const worker={id:'worker-6',profile:'olderFemale',status:'fleeing',nativeRouteAdmission:'pending-raid-flight-resources',
+  x:0,z:0,path:null,running:false,gateWaiting:false};
+ const state={workers:[worker],tasks:[],elapsed:5};
+ root.add(mesh);scene.add(root);
+ const actor={root,update(){root.visible=true;},async installBakedWalk(){return true;},dispose(){root.removeFromParent();}};
+ const errors=[];
+ let initialTickets=0,historicalTickets=0;
+ const roster=createWebGpuWorkerRoster({scene,residency:{},state,
+  renderer:{backend:{isWebGPUBackend:true},library:{fromMaterial:value=>value.clone()}},
+  experimentalHistoricalMotion:{actorIds:[],clock},assetBank:{dispose(){}},bakedWalkBank:{async get(){return {};}},
+  createWorker:async()=>actor,onBakedWalkError:(_profile,error)=>errors.push(error),
+  pipelineAdmission:{prepare(){throw Error('Expected the rig ticket');},async prepareTicket(){initialTickets++;return {valid:()=>true};},
+   async prepareAndPublish(_root,_options,publish){historicalTickets++;publish();}}});
+ try{
+  roster.sync();await flush();
+  assert.equal(roster.get(worker.id),actor);
+  assert.equal(initialTickets,1);
+  roster.setHistoricalActors([worker.id]);await flush();
+  assert.equal(historicalTickets,0);
+  assert.equal(mesh.material,material);
+  assert.equal(roster.get(worker.id),actor);
+  delete worker.nativeRouteAdmission;
+  worker.status='walking';
+  roster.sync();await flush();
+  assert.equal(historicalTickets,1);
+  assert.notEqual(mesh.material,material);
+  assert.equal(roster.get(worker.id),actor);
+  assert.deepEqual(errors,[]);
+ }finally{roster.dispose();clock.dispose();geometry.dispose();material.dispose();}
+});
+
 test('late worker binding cancellation leaves the same actor and material published',async()=>{
  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(),clock=createConfirmedHistoricalClock({initialElapsed:5}),geometry=new THREE.BoxGeometry(),material=new MeshBasicNodeMaterial(),state={workers:[{id:'late',profile:'unsupported',status:'walking',x:0,z:0,walkPhase:0}]},root=new THREE.Group(),mesh=new THREE.Mesh(geometry,material);root.position.set(0,2.025,0);root.add(mesh);scene.add(root);let finish,calls=0;
  const renderer={backend:{isWebGPUBackend:true},library:{fromMaterial:m=>m.clone()},compileAsync(){return ++calls===1?Promise.resolve():new Promise(resolve=>{finish=resolve;});}},admission=createWebGpuPipelineAdmission({renderer,scene,camera}),roster=createWebGpuWorkerRoster({scene,residency:{},state,renderer,assetBank:{dispose(){}},pipelineAdmission:admission,bakedWalkBank:{get:async()=>({})},experimentalHistoricalMotion:{actorIds:[],clock},createWorker:async()=>({root,update(){root.visible=true;},isBakedWalking:()=>false,dispose(){root.removeFromParent();}})});

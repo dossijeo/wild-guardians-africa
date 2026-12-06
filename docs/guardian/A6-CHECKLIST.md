@@ -3627,6 +3627,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     terminó a los 7.863,38 ms desde la solicitud. Sigue abierto el
     timeout intermitente de apertura.
     [Comparación y medidas](performance/native-desert-moving-ruin-exact-reload-20261206.json).
+    El trabajador detenido que espera Home18 conserva el rig residente y
+    omite la admisión histórica redundante. En dos arranques integrados
+    en NVIDIA, Home18 llegó a READY en 5.173,58 y 5.509,31 ms, con sus
+    pipelines nativos admitidos. La recarga por menú conservó los cinco
+    programas y los hechos de la incursión. Pasaron 192 controles. La
+    fiabilidad del arranque en otras cohortes sigue pendiente.
+    [Recibo del arranque en frío](performance/native-desert-home-cold-admission-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.
