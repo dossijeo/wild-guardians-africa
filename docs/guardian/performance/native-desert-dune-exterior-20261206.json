@@ -147,6 +147,16 @@
         "elapsed": 324.78590468283744,
         "minimumPublication": 58
       },
+      "nativeClearanceCut": {
+        "check": "nav_flight_crop_proposal_clear",
+        "result": 0,
+        "proposedHomeTicket": 3,
+        "civilBody": 1,
+        "animalBody": 2,
+        "civilPose": [75.896997010337, 9],
+        "animalBirth": [70.36397803178758, 6.528047877989894],
+        "selectedTarget": "structure-2"
+      },
       "nextFailureCode": "remote-frame-native-route-obsolete",
       "nextFailure": "Native Home is obsolete or lacks direct stationary/assignment proof"
     }
