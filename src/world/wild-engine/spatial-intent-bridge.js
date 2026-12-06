@@ -942,8 +942,15 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const nativeStartedRoutes=activeActors.map(nativeTaskStartBinding).filter(Boolean);
     const nativeConsequences=activeActors.map(nativeTaskConsequenceBinding).filter(Boolean);
     if(recoveredWorkerRoute?.version===2){
-      const {members,refuge:arrival,refugeGates,ruin,pendingRuin,pendingGateRuin,ruinMotors,gateMotion,pendingGateMotion,encounter,ordinaryWorkers,pendingFlight,pendingWorkers,guardianFall,cropWave,repairedWall,retainedGateRemoval,retainedFixedGate}=copyNativeRecoveryGroup(recoveredWorkerRoute,nativeWorldBoundary());
-      if(cropWave){
+      const {members,refuge:arrival,refugeGates,ruin,pendingRuin,pendingGateRuin,pendingGateApproach,ruinMotors,gateMotion,pendingGateMotion,encounter,ordinaryWorkers,pendingFlight,pendingWorkers,guardianFall,cropWave,repairedWall,retainedGateRemoval,retainedFixedGate}=copyNativeRecoveryGroup(recoveredWorkerRoute,nativeWorldBoundary());
+      if(pendingGateApproach){
+        const live=nativePendingGateCenterSuccessor();
+        if(!live||count!==1||strolls.length||farmCount||homes.length!==1||
+           !sameNativeHomeRouteAttestation(live.home.binding,members[0].proof)||
+           JSON.stringify(pendingGateApproach)!==JSON.stringify(copyNativeRecoveryGroup({version:2,members,
+            pendingGateApproach:{version:1,at:owningState.elapsed,pending:live.pending,finishedStrike:live.finishedStrike}},nativeWorldBoundary()).pendingGateApproach))
+          throw Error('Held gate approach changed before bootstrap');
+      }else if(cropWave){
         const live=nativeCropWaveRecoveryCut();
         if(!live||live.at!==cropWave.at||live.raidId!==cropWave.raidId||strolls.length||farmCount||homes.length||
            count!==members.filter(member=>member.kind===26).length||live.executions.length!==members.length||

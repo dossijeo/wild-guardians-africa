@@ -1980,13 +1980,19 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   function pendingRuinApproachCurrent(owner){
     const pending=owner?.uncommitted?.pendingApproach;
-    if(!pending||closed||owner.consumer!==nativeIntentControl||owner.resources!==nativeResourcePreparation||
+    if(!pending||closed||
        owner.uncommitted.at!==game.elapsed||!sameNativeWorldBoundary(owner.uncommitted.worldBoundary,planner.nativeWorldResourceBoundary()))return false;
     const live=planner.nativePendingGateCenterSuccessor();
     if(!live||!sameNativeHomeRouteAttestation(pending.home,live.home.binding))return false;
     const described=copyPendingGateApproachRecovery({version:1,at:game.elapsed,
       pending:live.pending,finishedStrike:live.finishedStrike},owner.uncommitted.worldBoundary,live.home.binding);
     return JSON.stringify(described)===JSON.stringify(pending.proof);
+  }
+  function heldPendingRuinApproach(){
+    const owner=centerRuinAdvance;
+    if(!owner?.published||!pendingRuinApproachCurrent(owner))return null;
+    const home=planner.nativePendingGateCenterSuccessor().home;
+    return {executions:[home],pendingGateApproach:owner.uncommitted.pendingApproach.proof};
   }
   function shelteredDawnEvidence({day,completedNights,eventStart},end){
     const type=game.result==='defeat'?'GameOver':game.result==='victory'?'CampaignWon':'Dawn';
@@ -3846,6 +3852,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(closing)return {version:2,gateMotion:true,members:closing.execution?[{kind:26,actorId:closing.execution.actorId}]:[]};
       if(workersAtRefuge&&hasNightClosingGate())return null;
       const gatePending=kind===26&&pendingGateRuinRecovery();
+      const gateApproach=heldPendingRuinApproach();
+      if(gateApproach)return {version:2,pendingGateApproach:true,members:[{kind:18,actorId:gateApproach.executions[0].actorId}]};
       if(gatePending)return {version:2,pendingGateRuin:true,members:gatePending.executions.map(({actorId})=>({kind:26,actorId}))};
       const pending=centerRuinAdvance?.published&&centerRuinAdvance.uncommitted?.source;
       const pendingRecovery=pending?.home||workersAtRefuge&&(pending?.retainedGateIds||pending?.refuge);
@@ -4008,6 +4016,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       const source=pendingGateRuinRecovery();
       return source&&route.members.length===source.executions.length&&
         route.members.every((member,i)=>member.kind===26&&source.executions[i].actorId===member.actorId)?source:null;
+    }
+    if(route.pendingGateApproach===true){
+      if(Object.keys(route).some(key=>!['version','pendingGateApproach','members'].includes(key)))return null;
+      const source=heldPendingRuinApproach();
+      return source&&route.members.length===1&&route.members[0]?.kind===18&&
+        route.members[0].actorId===source.executions[0].actorId?source:null;
     }
     if(route.retainedFixedGate===true&&!route.refuge&&route.members.length===0){
       if(Object.keys(route).every(key=>['version','retainedFixedGate','members'].includes(key)))
@@ -4236,7 +4250,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
           return closing.receipt;
         });
       }
-      if(forLostDraw&&centerRuinAdvance?.quiescence&&pendingRuinApproachCurrent(centerRuinAdvance)){
+      if(forLostDraw&&centerRuinAdvance?.quiescence&&centerRuinAdvance.consumer===nativeIntentControl&&
+         centerRuinAdvance.resources===nativeResourcePreparation&&pendingRuinApproachCurrent(centerRuinAdvance)){
         const owner=centerRuinAdvance;
         owner.lossRequested=true;
         return owner.quiescence.then(receipt=>{
@@ -4415,7 +4430,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         if(replannedStoppedTask)stoppedTaskProjectionUnpublished=true;
         // The replacement still displays Stop25. The next publication must
         // establish the pending Task14 before its rig can prepare that route.
-        const resumed=nativeProduction.resume(receipt,{deferWake:!!replannedStoppedTask||!!carryRaidLoss||owner===centerRuinAdvance&&!!owner});
+        const resumed=nativeProduction.resume(receipt,{deferWake:!!replannedStoppedTask||!!carryRaidLoss||
+          owner===centerRuinAdvance&&!!owner&&!owner.uncommitted?.pendingApproach});
         if(resumed&&stoppedGateTask)stoppedGateTaskLoss=null;
         if(resumed&&owner)encounterDraftAdvance=centerRuinAdvance=null;
         if(resumed&&cropLoss)cropWaveSubmissionLoss=null;
@@ -4463,7 +4479,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
          recoveredHomeLoss&&(recoveredHomeLoss.id!==holdId||recoveredHomeLoss.receipt!==receipt||route.encounter!=='pending-recovered-home')||
          encounterRecoveryLoss&&(encounterRecoveryLoss.id!==holdId||encounterRecoveryLoss.receipt!==receipt||!heldEncounterRecovery(route))||
          route.encounter===true&&encounterDraftAdvance?.published?.holdId!==holdId||
-         centerRuinAdvance?.published&&centerRuinAdvance.published.holdId!==holdId||
+         centerRuinAdvance?.published&&(centerRuinAdvance.published.holdId!==holdId||
+           centerRuinAdvance.uncommitted?.pendingApproach&&route.pendingGateApproach!==true)||
          carryRaidLoss&&(carryRaidLoss.lossHoldId!==holdId||carryRaidLoss.receipt!==receipt||
            route.kind!==carryRecoveryKind(carryRaidLoss)||route.actorId!==carryRaidLoss.nativeRoute.actorId||!carrySpawnRecoveryCurrent(carryRaidLoss))||
          gateMotionLoss&&(gateMotionLoss.lossHoldId!==holdId||gateMotionLoss.receipt!==receipt||!!gateMotionLoss.acquired!==!!route.gateMotion||
@@ -4493,6 +4510,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         ...(group.retainedFixedGate?{retainedFixedGate:group.retainedFixedGate}:{}),
         ...(group.pendingRuin?{pendingRuin:group.pendingRuin}:{}),
         ...(group.pendingGateRuin?{pendingGateRuin:group.pendingGateRuin}:{}),
+        ...(group.pendingGateApproach?{pendingGateApproach:group.pendingGateApproach}:{}),
         ...(group.pendingFlight?{pendingFlight:group.pendingFlight}:{}),...(group.pendingWorkers?{pendingWorkers:group.pendingWorkers}:{}),...(group.guardianFall?{guardianFall:group.guardianFall}:{}),
         ...(group.ruinMotors?{ruinMotors:group.ruinMotors}:{}),...(group.gateMotion?{gateMotion:group.gateMotion}:{}),...(group.cropWave?{cropWave:group.cropWave}:{}),
         ...(group.pendingGateMotion?{pendingGateMotion:group.pendingGateMotion}:{}),
@@ -4551,13 +4569,15 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
            !recoveredWallRepairSampleMatches(draw.wallRepairSample,live.repairedWall))||
          live.retainedGateRemoval&&!sameNativeWorldBoundary(draw.worldBoundary,live.retainedGateRemoval.binding.reference.worldBoundary)||
          live.retainedFixedGate&&!sameNativeWorldBoundary(draw.worldBoundary,live.retainedFixedGate.binding.reference.worldBoundary)||
+         live.pendingGateApproach&&(!sameNativeWorldBoundary(draw.worldBoundary,planner.nativeWorldResourceBoundary())||draw.removedGateId!==undefined)||
          live.pendingGateRuin&&(!sameNativeWorldBoundary(draw.worldBoundary,live.pendingGateRuin.collapse.previous)||
            draw.removedGateId!==undefined)||
          (gateRuinAnimalRoute(live.retainedFixedGate?.binding.reference)||live.retainedFixedGate?.binding.reference.finishedStrike)&&
            draw.removedGateId!==Number(live.retainedFixedGate.binding.reference.removal.entityId.slice('structure-'.length))||
          live.cropWave&&(!sameNativeWorldBoundary(draw.worldBoundary,live.worldBoundary)||draw.cropWaveId!==route.cropWave)||
          !matchesStationaryCropWaveRecovery(draw.stationaryCropWave,live.cropWave,live.worldBoundary)||
-         !matchesRecoveredCropWaveFinishedBodies(draw.finishedCropBodies,recoveredCropWaveFinishedBodies(live.cropWave,live.pendingGateRuin??live.retainedFixedGate?.binding.reference))||
+         !matchesRecoveredCropWaveFinishedBodies(draw.finishedCropBodies,recoveredCropWaveFinishedBodies(live.cropWave,
+           live.pendingGateRuin??live.retainedFixedGate?.binding.reference??live.pendingGateApproach))||
          !matchesRecoveredRuinMotorSamples(draw.ruinMotorSamples,live.ruinMotors,draw.elapsed)||
          !matchesRecoveredRuinMotorSamples(draw.gateMotorSamples,live.gateMotion,draw.elapsed)||
          !samePendingAnimalCrop(draw.pendingNightApproach,live.gateMotion?.pendingApproach)||

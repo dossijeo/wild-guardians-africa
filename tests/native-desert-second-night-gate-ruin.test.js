@@ -162,8 +162,9 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
     assert.equal(admit().isCurrent(),false);
     assert.throws(()=>control.admitAnimalCrop(finished.reference),/lacks its current native source/);
     control.dispose();
-    await checkPendingApproachDraw(copied,worldBoundary,routes,clock,world.clock);
-    return result;
+    draw=await recoverPendingApproachDraw(world,hold,copied,worldBoundary,state);
+    ruinRetry={at:state.elapsed,remainingSeconds:cut.remainingSeconds};
+    return command({...input,seconds:cut.remainingSeconds});
    }
    assert.equal(pendingRuin.committed,false);
    await assert.rejects(pendingRuin.packet.presented);
@@ -236,7 +237,8 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
      releaseGateAt=home.resources.nativeHome.endTime+.2;
      return new Promise(resolve=>{releaseGate=resolve;signal?.addEventListener('abort',resolve,{once:true});});
     }
-    if((readyAtRuin||retirePendingCenter)&&!centerRouteCut&&record.kind==='animal-crop-route'&&record.resources.reference.purpose==='center'){
+    if((readyAtRuin||retirePendingCenter)&&!centerRouteCut&&!(loseWhileRuinWaits&&draw)&&
+       record.kind==='animal-crop-route'&&record.resources.reference.purpose==='center'){
      return new Promise(resolve=>{releaseApproach=resolve;signal?.addEventListener('abort',resolve,{once:true});});
     }
     if(delayHomeArrival&&record.kind==='home-arrival')
@@ -298,7 +300,6 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
    }
    const fineStep=holdHomeReady?state.elapsed>=899:state.time>=309;
    const result=await command({kind:'advance',seconds:fineStep?.05:1,steps:1,nightFastForward:false});
-   if(loseWhileRuinWaits&&result.pendingRuinRecoveryCut)return {state,cut:result.pendingRuinRecoveryCut};
    if(retirePendingCenter&&releaseApproach){
     const [animal]=state.raid.animals,[civil]=state.workers;
     const pending=world.records.findLast(row=>row.kind==='animal-crop-route');
@@ -373,20 +374,26 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
 }
 
 const drawLoss={forLostDraw:true,lossHoldId:30};
-async function checkPendingApproachDraw(group,worldBoundary,routes,clock,presentationClock){
- const [authorityPort,drawPort]=pair(),session='pending-gate-approach',consumerToken='replacement-gate-approach',messages=[];
- authorityPort.onmessage=({data})=>messages.push(data);
- const draw=await fixture({capabilities:{nativeHomeRouteVersion:1,nativeAnimalCropVersion:1}},
-  {intentControl:{port:drawPort,session,recoveryHold:drawLoss.lossHoldId}});
+async function recoverPendingApproachDraw(world,hold,group,worldBoundary,state){
+ const route=await world.authority.terminalWorkerRoute(drawLoss);
+ const home=group.members[0].proof,{reference}=home,epoch=reference.worldBoundary.effectiveTime;
+ assert.deepEqual(route,{version:2,pendingGateApproach:true,members:[{kind:18,actorId:reference.actorId}]});
+ const [authorityPort,drawPort]=pair();
+ const draw=await fixture({capabilities:{nativeHomeRouteVersion:1,nativeHomeArrivalVersion:1,nativeAnimalCropVersion:1,
+  nativeBarrierAdditionVersion:1,nativeBarrierAdditionClockVersion:1}},
+  {intentControl:{port:drawPort,session:'production-control',recoveryHold:drawLoss.lossHoldId},absoluteNow:()=>Number.MAX_SAFE_INTEGER});
+ let rig;
  try{
-  const {authorityEpoch,intentSequence:sequence,committedThrough:effectiveTime}=clock;
-  const identity={session,protocolVersion:2,authorityEpoch,sequence,effectiveTime};
-  authorityPort.postMessage({type:'IntentBaseline',...identity,consumerToken,clock,routes,worldBoundary,worldBoundaryVersion:1,
-   pendingAnimalCrop:group.pendingGateApproach.pending,
-   recoveredWorkerRoute:{version:2,...group,consumerToken,holdId:drawLoss.lossHoldId}});
-  await flush();await draw.host.idle();
-  assert(messages.some(row=>row.type==='intent-control-applied'&&row.accepted),draw.errors.map(e=>e.message).join('\n'));
-  const home=group.members[0].proof,{reference}=home,epoch=reference.worldBoundary.effectiveTime;
+  const {recoveredWorkerRoute:source}=await world.authority.attachHeldWorkerRoute(authorityPort,'production-control',drawLoss.lossHoldId,hold,route);
+  const attached=await readClientAssignment(source,{nativeWorkerLifecycle:true});
+  assert.deepEqual(attached.pendingGateApproach,group.pendingGateApproach);
+  assert.deepEqual(attached.worldBoundary,worldBoundary);
+  const effectiveTime=source.members[0].execution.executedThrough;
+  assert.equal(effectiveTime,state.elapsed);
+  rig=await originalRig(structuredClone(state),source.terrainManifest);
+  const stationary=await rig.prepareRecoveredStationaryCrop(group.pendingGateApproach.finishedStrike.proof.reference,
+   {signal:new AbortController().signal,isCurrent:()=>state.elapsed===effectiveTime});
+  assert(stationary.current());
   const register=source=>{
    const buffer=draw.client.device.createBuffer({size:16,usage:72});
    draw.client.registerClockBinding(buffer,{...source,epoch,byteOffset:0,semantic:'relative',
@@ -394,22 +401,25 @@ async function checkPendingApproachDraw(group,worldBoundary,routes,clock,present
    return draw.client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]});
   };
   const groups=[register({nativeHome:reference}),...home.gateIds.map(gateId=>register({nativeGate:{gateId,worldBoundary:reference.worldBoundary}}))];
-  const metadata={nativeWorldBoundary:worldBoundary,clock:{...presentationClock,elapsed:effectiveTime,safeUntil:effectiveTime,paused:true,segments:[]}};
+  const metadata={nativeWorldBoundary:worldBoundary,clock:{...world.clock,elapsed:effectiveTime,safeUntil:effectiveTime,paused:true,segments:[]}};
   const finishedRows=recoveredCropWaveFinishedBodies(null,group.pendingGateApproach);
   const invalid=await settleReplacementFrame(draw,draw.frame(0,metadata,groups));
   assert.match(invalid?.message??'',/Replacement requires its bound worker clock/);
   assert.equal(draw.gpu.canvasSubmissions.length,0);
   const result=await settleReplacementFrame(draw,draw.frame(0,{...metadata,recoveredFinishedCropBodies:finishedRows},groups));
   if(result instanceof Error)throw result;
-  authorityPort.postMessage({type:'IntentControlFence',...identity,fenceVersion:1,fenceId:1,clockSequence:clock.clockSequence});
-  await flush();await draw.host.idle();
-  const receipt=messages.find(row=>row.type==='intent-control-fenced')?.recoveredSubmission;
+  const receipt=await world.authority.checkHeldDraw(drawLoss.lossHoldId,hold,route);
   assert.deepEqual(receipt?.finishedCropBodies,finishedRows);
   assert.deepEqual(receipt.worldBoundary,worldBoundary);
   assert.equal(receipt.elapsed,effectiveTime);
   assert.equal(receipt.members[0].nativeHome.actorId,reference.actorId);
   assert.equal(draw.host.inspect().nativeRouteFrame.bindings.some(row=>row.nativeAnimalCrop),false);
- }finally{draw.client.dispose();await draw.host.dispose();}
+  world.records.findLast(row=>row.kind==='home-route'&&row.committed).homeGroup=groups[0];
+  await world.attachRecoveredResources(draw,{homeGateGroups:groups.slice(1)});
+  assert(world.authority.resumeNativeIntentProduction(hold));
+  return draw;
+ }catch(error){draw.client.dispose();await draw.host.dispose();throw error;}
+ finally{rig?.close();}
 }
 async function retireDraw(world){
  world.gpu.device.destroy();
@@ -678,16 +688,19 @@ test('Desert second night retains the pending center approach when its preparati
  assert.equal(retiredPendingCenter,true);
 });
 
-test('Desert second night retains the interrupted ruin advance while the center approach is still unacquired',{timeout:90000},async()=>{
+test('Desert second night replaces Draw while the gate ruin waits for the center approach',{timeout:90000},async()=>{
  const disk=gunzipSync(readFileSync(new URL('./fixtures/desierto259-late-peer-dawn.json.gz',import.meta.url))).toString();
  const delays=[4.55,2.3,.7];
- const {cut,state}=await playSecondNight(disk,{latePeer:true,replaceDraw:'pending-center-approach',readyAtRuin:true,holdHomeReady(resources){
+ const {events,ruinRetry,ruined,state}=await playSecondNight(disk,{latePeer:true,replaceDraw:'pending-center-approach',readyAtRuin:true,holdHomeReady(resources){
   if(!resources.nativeHome.sourceRequest.homeFlightSourceSequence)return 906.2;
   return resources.startTime+(delays.shift()??0);
  }});
- assert.equal(cut.holdId,drawLoss.lossHoldId);
- assert(cut.worldBoundary.effectiveTime<state.elapsed);
- assert(Math.abs(cut.remainingSeconds-.01)<1e-12);
+ assert(Math.abs(ruinRetry.remainingSeconds-.01)<1e-12);
+ assert.equal(ruined.clockElapsed,ruinRetry.at+ruinRetry.remainingSeconds);
+ assert.deepEqual(events.filter(e=>e.type==='StructureRuined').map(e=>[e.targetId,e.simulationTime]),[['structure-5',ruined.clockElapsed]]);
+ assert.deepEqual(events.filter(e=>e.type==='StructureHit').map(e=>[e.targetId,e.structureHit.hp]),
+  [['structure-5',0],['structure-2',575],['structure-2',550]]);
+ assert.equal(events.filter(e=>e.type==='RaidEnded').length,1);
  assert.equal(state.structures.find(s=>s.id==='structure-14').hp,60);
 });
 

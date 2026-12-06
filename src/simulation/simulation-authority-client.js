@@ -177,7 +177,7 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
           let evidence={};
           if(grouped){
             const proofs=members.map(({execution,resources})=>({kind:resources.kind,proof:execution.binding}));
-            const {refuge,refugeGates,ruin,pendingRuin,pendingGateRuin,ruinMotors,gateMotion,pendingGateMotion,encounter,ordinaryWorkers,idleCyclePhases,pendingFlight,pendingWorkers,cropWave,repairedWall,retainedGateRemoval,retainedFixedGate}=copyNativeRecoveryGroup({...q,members:proofs},cut);
+            const {refuge,refugeGates,ruin,pendingRuin,pendingGateRuin,pendingGateApproach,ruinMotors,gateMotion,pendingGateMotion,encounter,ordinaryWorkers,idleCyclePhases,pendingFlight,pendingWorkers,cropWave,repairedWall,retainedGateRemoval,retainedFixedGate}=copyNativeRecoveryGroup({...q,members:proofs},cut);
             const preparedGate=pendingGateMotion?.proposal.worldBoundary;
             if(preparedGate&&(!nativeWorkerLifecycle||preparedGate.authorityEpoch!==data.authorityEpoch))
               throw Error('Pending closing gates belong to another authority');
@@ -202,10 +202,14 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
             if(retainedGateRemoval)evidence.retainedGateRemoval=retainedGateRemoval;
             if(retainedFixedGate)evidence.retainedFixedGate=retainedFixedGate;
             if(pendingGateRuin)evidence.pendingGateRuin=pendingGateRuin;
+            if(pendingGateApproach){
+              if(!nativeWorkerLifecycle)throw Error('Pending gate approach recovery is unavailable');
+              evidence.pendingGateApproach=pendingGateApproach;
+            }
             const at=members[0]?.execution.executedThrough??encounter?.at??pendingFlight?.at??pendingWorkers?.at??cropWave?.at??
               gateMotion?.heldAt??pendingGateRuin?.collapse.at??preparedGate?.effectiveTime??cut?.effectiveTime;
             if(cut&&at<cut.effectiveTime||pendingRuin&&at!==pendingRuin.boundary.effectiveTime||
-               pendingGateRuin&&at!==pendingGateRuin.collapse.at||cropWave&&at!==cropWave.at||
+               pendingGateRuin&&at!==pendingGateRuin.collapse.at||pendingGateApproach&&at!==pendingGateApproach.at||cropWave&&at!==cropWave.at||
                pendingWorkers?.version===5&&at!==pendingWorkers.at||
                gateMotion&&at!==(gateMotion.heldAt??gateMotion.worldBoundary.effectiveTime)||recoveredWallRepairs(repairedWall).some(row=>at!==row.at)||
                !members.every(member=>member.execution.executedThrough===at))

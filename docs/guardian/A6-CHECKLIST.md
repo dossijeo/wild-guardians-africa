@@ -3530,8 +3530,14 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     El cuadro con Home18, el motor del portón y la pose del golpe
     terminado obtiene el recibo del fence a la hora retenida. Tras
     instalar Home18, el control admite preparar la marcha pendiente
-    y sigue rechazando el Strike27 anterior. Sigue pendiente conectar
-    el relevo de Hosted y la preparación gráfica ordinaria.
+    y sigue rechazando el Strike27 anterior. La autoridad entrega ya
+    esa declaración por el puerto ordinario. El cliente coteja el tiempo
+    y Surface prepara el Home18, el motor y el rig estacionario. Con el
+    Host determinista, la recuperación por ese puerto readmite la marcha,
+    consume los 10 ms pendientes una sola vez, registra la ruina y los dos
+    golpes al centro y termina la incursión. El control de rig usa el
+    modelo original de la hiena. Queda la calificación en NVIDIA desde
+    «Continuar».
     [Reproducción](../../tools/guardian/replay_desert_gate_ruin_flight.mjs).
     [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
