@@ -3688,8 +3688,10 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     HP hasta el fin de incursión. Con el muro en (55, 20), Game elige el
     centro al nacer. El control con Game, WASM y Draw determinista
     acredita Home18/19, los tres golpes al centro y Retreat con el mismo
-    cuerpo y ambos portones intactos. Quedan la recarga y NVIDIA para
-    este segundo recorrido.
+    cuerpo y ambos portones intactos. Desde el segundo Strike27 con los
+    portones en reposo, «Continuar» en NVIDIA recupera el golpe a edad
+    cero en el primer cuadro, llega a 525 HP y drena tras la retirada.
+    Queda el guardado con la apertura futura todavía en manos de Home.
     [Recibo de colocación individual](performance/native-single-solid-wall-placement-20261206.json) ·
     [Control de ataque directo](performance/native-desert-direct-center-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una

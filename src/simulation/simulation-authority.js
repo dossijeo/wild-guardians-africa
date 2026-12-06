@@ -1525,6 +1525,15 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       Math.abs(strike.endTime-game.elapsed-site.saved.remaining)>1e-8)return null;
    return animal;
   }
+  function directCenterStrikeCheckpoint(){
+   if(!nativeWorkerLifecycle||!nativeBodies||!civilShieldPhysicsAvailable())return null;
+   const animal=shelteredCenterStrike(game);
+   if(animal?.species!=='hyena'||!nativeDesertShelteredCenterRaid(game,animal)||
+      !nativeGateOwners.every(gate=>gate.status==='intact'&&settledGateCheckpointPose(gate))||
+      !game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))return null;
+   const execution=planner.nativeAnimalCropStrikeExecution(animal.id,{sharedCut:true});
+   return execution?.binding.reference.purpose==='center'&&execution.bodyId===nativeBodies.id(animal.id)?animal:null;
+  }
   function gateCollapseCheckpoint(){
     if(!nativeWorkerLifecycle||!nativeBodies||!session.core.wasm.nav_animal_bind_restored_gate_collapse||
        !civilShieldPhysicsAvailable())return false;
@@ -5617,12 +5626,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     function checkpointState(requested,native=command.nativeAuthorityCheckpoint===true,topology=null){
      const encounter=requested?planner.encounterCheckpoint(native):null;
      const gateStrike=requested&&native?gateStrikeCheckpoint():null;
+     const directCenterStrike=requested&&native?directCenterStrikeCheckpoint():null;
      const gateApproach=requested&&native?gateApproachCheckpoint():null;
      const gateRetreat=requested&&native?gateRetreatCheckpoint():null;
      const gateCollapse=requested&&native&&(!!flight?.gateCollapse||gateCollapseCheckpoint());
      const gateSuccessor=requested&&native?nativeDesertGateCenterSuccessor(game,game.raid?.animals[0]):null;
      const ruinedGateApproach=gateSuccessor?.gate.status==='ruined'&&gateRuinRouteRecovery();
-     const gateCut=!!(gateStrike||gateApproach||gateRetreat||gateCollapse||ruinedGateApproach);
+     const gateCut=!!(gateStrike||directCenterStrike||gateApproach||gateRetreat||gateCollapse||ruinedGateApproach);
      const captureNativeCheckpoint=requested&&native&&
        !planner.encounterCheckpointBlocked(!!refugeReturn,!!flight,!!flight?.homeRecovery,gateCut);
      const civilCheckpoint=captureNativeCheckpoint?nativeCivilCheckpointState():game;

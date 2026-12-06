@@ -27,5 +27,39 @@
     "raidEndedCount": 1,
     "raidEndedTime": 961.2999999995857
   },
-  "remainingValidation": ["public reload inside the direct-center raid", "physical WebGPU presentation and cadence"]
+  "restoredStrike": {
+    "checkpointTime": 950.6499999995954,
+    "checkpointSha256": "148d0f8307bbdea83c6e7cc936ee6490f33e00dd22398e1b3788237efd7aafe1",
+    "actor": 16,
+    "target": "structure-2",
+    "attackId": "attack-37",
+    "clip": 1,
+    "remaining": 1.5583333320930706,
+    "deterministic": "The first Draw frame has relative age zero at the saved clock, with the exact native Strike27 pose and remaining clip. All subsequent events, structure state and ledger match the uninterrupted control.",
+    "nvidia": {
+      "adapter": "nvidia/turing",
+      "entry": "Continue from the local save repository, ordinary WebGPU lifecycle with visual microevents disabled in QA",
+      "firstSubmit": 34,
+      "firstSubmitTime": 950.6499999995954,
+      "firstSubmitAge": 0,
+      "restoredAttackHitTime": 952.2199999995939,
+      "nextAttackId": "attack-41",
+      "nextAttackHitTime": 956.6499999995899,
+      "retreatAbsenceSubmit": 147,
+      "raidEndedTime": 965.0999999995822,
+      "drains": 2,
+      "errors": 0,
+      "comparison": "The same two remaining hits bring the center to 525 HP. Both gates, the wall and the ledger are retained. The next attack ID and the end time differ from the deterministic control."
+    }
+  },
+  "scheduledOpening": {
+    "checkpointTime": 927.0499999996168,
+    "gate": "structure-14",
+    "opening": 0,
+    "motorStart": 929.3049226982387,
+    "motorEnd": 929.9049226982387,
+    "liveOwner": "Home18",
+    "saveAvailable": false
+  },
+  "remainingValidation": ["save and reload while Home owns the scheduled gate opening", "physical WebGPU cadence"]
 }

@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {MessageChannel} from 'node:worker_threads';
 import {gunzipSync} from 'node:zlib';
-import {settledMixedFlightStartup,shelteredGateRouteStartup} from '../src/app/webgpu-native-startup.js';
+import {settledMixedFlightStartup,shelteredCenterStrikeStartup,shelteredGateRouteStartup} from '../src/app/webgpu-native-startup.js';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
 import {deserialize,serialize} from '../src/persistence/snapshots.js';
 import {createConfirmedTerrainReceiver} from '../src/rendering/confirmed-terrain-receiver.js';
@@ -28,6 +28,8 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
  const start=deserialize(disk),{port1,port2}=new MessageChannel(),session='desert-second-night';
  const terrain=createTerrainPublication({port:port1,session,epoch:session,retainRevisions:true});
  const restoring=!!start.workerNativeAuthorityCheckpoint;
+ const strikeStartup=restoring?shelteredCenterStrikeStartup(start):null;
+ let directCenterStrikeSave,strikeStartupFrame;
  let world,draw,state=start,firstCenter,ruin,spawnState,beforeRuin,afterRuin,pendingRuin,withHome,releaseHome,gateHomeCut,peerPurchase,ruinState;
  let gateRig,releaseGateAt,releaseGate,releaseApproach,centerRouteCut,ruinRetry;
  let heldHomeReady,firstFlight,openingCut,gateApproach,gateStrikePending=false;
@@ -326,7 +328,13 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
    onTerrainChunk:(data,time)=>terrain.stage(data,time),getTerrainManifest:terrain.manifest,
    prepareNativeTerrainResources:terrain.prepareNativeWorldResources});
   terrain.commit(0);await world.attach();await publish({elapsed:start.elapsed,sequence:1});
-  if(restoring&&start.raid)await untilProduction(world,()=>world.records.some(r=>r.kind==='animal-crop-route'&&r.committed));
+  if(strikeStartup)await untilProduction(world,()=>{
+   const frame=world.host.inspect().nativeRouteFrame;
+   if(!frame?.bindings.some(row=>row.nativeAnimalCrop?.restore?.attackId===strikeStartup.strike.attackId))return false;
+   strikeStartupFrame=frame;
+   return true;
+  });
+  else if(restoring&&start.raid)await untilProduction(world,()=>world.records.some(r=>r.kind==='animal-crop-route'&&r.committed));
   else await command({kind:'setNavigationView',view:{bounds:[-120,-168,312,216],eye:{x:57,z:8},target:{x:60,z:0}}});
   if(movingPeer&&checkpoint)beforeRuin=await save();
   if(pauseBeforeRuin){
@@ -405,6 +413,11 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
     assert.equal(pending.committed,false);
     return {retiredPendingCenter:true};
    }
+   if(directCenter&&!directCenterStrikeSave&&state.workers[0].status==='home'){
+    const animal=state.raid?.animals[0];
+    if(animal?.status==='attacking'&&animal.hitsRemaining===2&&animal.attackRemaining<animal.attackDuration/2)
+     directCenterStrikeSave=await save();
+   }
    const peerOpening=firstFlight&&state.structures.find(row=>row.id===peerPurchase?.id)?.gateOpen;
    if(loseOnGateApproach&&!draw&&firstFlight&&gateApproach&&(!loseAtGateEndpoint||gateStrikePending)&&state.raid?.animals[0]?.targetId==='structure-5'){
     const frame=await firstFlight.drawn,approach=await gateApproach;
@@ -458,7 +471,7 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
   if(replaceDraw)assert(draw,'Expected to replace Draw at the selected ruin cut');
   if(latePeer)assert.deepEqual([...gateAdoptions],directCenter?[]:[26,27]);
   assert.deepEqual([...errors,...world.errors,...world.faults,...(draw?.errors??[])],[]);
-  return {state,events,spawnState,shared:await firstCenter,ruined:await ruin,records:world.records,beforeRuin,afterRuin,withHome,gateHomeCut,peerPurchase,paidWall,ruinState,centerRouteCut,openingCut,ruinRetry,heldStrikeTime};
+  return {state,events,spawnState,shared:await firstCenter,ruined:await ruin,records:world.records,beforeRuin,afterRuin,withHome,gateHomeCut,peerPurchase,paidWall,ruinState,centerRouteCut,openingCut,ruinRetry,heldStrikeTime,directCenterStrikeSave,strikeStartupFrame};
  }finally{
   finishRuinFence?.();
   if(committedRuinBeforeDraw)committedRuinBeforeDraw.host.present=committedRuinBeforeDraw.present;
@@ -1104,7 +1117,7 @@ test('A solid wall paid before the second raid survives the moving gate ruin che
 
 test('A paid wall can send the second-night hyena directly to the center while Home is moving',{timeout:90000},async()=>{
  const disk=gunzipSync(readFileSync(new URL('./fixtures/desierto259-late-peer-dawn.json.gz',import.meta.url))).toString();
- const {state,events,spawnState,shared,records,paidWall,peerPurchase}=await playSecondNight(disk,
+ const {state,events,spawnState,shared,records,paidWall,peerPurchase,directCenterStrikeSave}=await playSecondNight(disk,
   {latePeer:true,solidWallSite:{x:55,z:20},directCenter:true});
  const [animal]=spawnState.raid.animals;
  assert.equal(animal.targetId,'structure-2');
@@ -1132,6 +1145,23 @@ test('A paid wall can send the second-night hyena directly to the center while H
  assert.equal(state.structures.find(s=>s.id===paidWall.id).hp,100);
  assert.equal(state.workers[0].status,'home');
  assert.equal(state.raid,null);
+ const saved=deserialize(directCenterStrikeSave),cut=shelteredCenterStrikeStartup(saved);
+ assert(cut);
+ assert.equal(cut.targetId,2);
+ assert.equal(cut.strike.attackId,Number(hits[1].attackId.slice(7)));
+ const reloaded=await playSecondNight(directCenterStrikeSave);
+ const restored=reloaded.strikeStartupFrame.bindings.find(row=>row.nativeAnimalCrop?.actorId===cut.actorId);
+ assert.equal(reloaded.strikeStartupFrame.clockElapsed,saved.elapsed);
+ assert.equal(restored.relativeTime,0);
+ const {nativeAnimalCrop:ref}=restored,pose=saved.raid.animals[0];
+ assert.deepEqual([ref.kind,ref.purpose,ref.targetId,ref.x,ref.z,ref.yaw,ref.phase],
+  [27,'center',cut.targetId,pose.x,pose.z,pose.heading,pose.motionPhase]);
+ const {requestedAt,...strike}=ref.restore;
+ assert.equal(requestedAt,saved.elapsed);
+ assert.deepEqual(strike,cut.strike);
+ assert.deepEqual(reloaded.events,events.filter(event=>event.simulationTime>saved.elapsed));
+ assert.deepEqual(reloaded.state.structures,state.structures);
+ assert.deepEqual(reloaded.state.ledger,state.ledger);
 });
 
 test('A gate bought during the second day opens under its Home lease as the damaged gate collapses',{timeout:90000},async()=>{
