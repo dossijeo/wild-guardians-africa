@@ -173,7 +173,7 @@ export function createNativeIntentControlPublication({port,session,observe,
         const refuge=ruinRefuge??recoveryBaseline?.refuge;
         const {pendingFlight,pendingWorkers,guardianFall,cropWave,gateMotion,pendingGateMotion,repairedWall,refugeGates,retainedFixedGate,pendingGateRuin}=recoveryBaseline??{};
         const gateRuin=retainedFixedGate?.binding.reference;
-        const removal=gateRuinAnimalRoute(gateRuin)?gateRuin:recoveredGateRemovalReference(recoveryBaseline,members);
+        const removal=(gateRuinAnimalRoute(gateRuin)||gateRuin?.finishedStrike)?gateRuin:recoveredGateRemovalReference(recoveryBaseline,members);
         const sharedWorkerGate=members&&recoveredSharedWorkerGate(members,worldBoundary,retainedFixedGate);
         const removedGateId=removal?Number(removal.removal.entityId.slice('structure-'.length)):undefined;
         if(!members||draw.holdId!==recoveryBaseline.holdId||draw.consumerToken!==consumerToken||
@@ -201,7 +201,7 @@ export function createNativeIntentControlPublication({port,session,observe,
            (cropWave?draw.cropWaveId!==cropWave.raidId||draw.elapsed!==cropWave.at||
              !sameNativeWorldBoundary(draw.worldBoundary,worldBoundary):draw.cropWaveId!==undefined)||
            !matchesStationaryCropWaveRecovery(draw.stationaryCropWave,cropWave,worldBoundary)||
-           !matchesRecoveredCropWaveFinishedBodies(draw.finishedCropBodies,recoveredCropWaveFinishedBodies(cropWave))||
+           !matchesRecoveredCropWaveFinishedBodies(draw.finishedCropBodies,recoveredCropWaveFinishedBodies(cropWave,pendingGateRuin??gateRuin))||
            (refuge?(!sameNativeHomeArrivalAttestation(draw.refuge,refuge)||!sameNativeWorldBoundary(draw.worldBoundary,worldBoundary)):
              draw.refuge!==undefined||!pendingFlight&&!pendingWorkers&&!guardianFall&&!cropWave&&!gateMotion&&!pendingGateMotion&&!repairedWall&&!removal&&!retainedFixedGate&&!pendingGateRuin&&!recoveryBaseline.encounter?.openingGates&&draw.worldBoundary!==undefined)||
            (refugeGates?!matchesRecoveredGateOpenings(draw.refugeGateOpenings,refugeGates):draw.refugeGateOpenings!==undefined)||

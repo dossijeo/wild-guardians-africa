@@ -872,9 +872,10 @@ export function matchesStationaryCropWaveRecovery(a,b,world){
  }catch{return false;}
 }
 
-export function recoveredCropWaveFinishedBodies(wave){
- if(!wave?.finished?.length)return undefined;
- return wave.finished.map(({proof:{reference,attackId},at})=>{
+export function recoveredCropWaveFinishedBodies(wave,gate){
+ const rows=gate?.finishedStrike?[gate.finishedStrike]:wave?.finished;
+ if(!rows?.length)return undefined;
+ return rows.map(({proof:{reference,attackId},at})=>{
    const {actorId,bodyId,x,z,yaw,phase}=reference;
    return {actorId,bodyId,x,z,yaw,phase,attackId,at};
  });
@@ -934,9 +935,17 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
    if(value.version!==2||['refuge','refugeGates','nightHomeAt','repairedWall','gateMotion','pendingGateMotion',
       'pendingWorkers','pendingFlight','ruin','pendingRuin','ruinMotors','encounter','guardianFall','cropWave',
       'retainedGateRemoval','retainedFixedGate','idleCyclePhases'].some(key=>value[key]!==undefined)||
-      !Array.isArray(value.members)||value.members.length!==1||value.members[0]?.kind!==26)
-     throw Error('Pending gate ruin requires its sole approach');
-   const gate=copyNativeBarrierAdditionReference(value.pendingGateRuin),proof=copyCropAttestation(value.members[0].proof);
+      !Array.isArray(value.members))
+     throw Error('Pending gate ruin requires its exact cohort');
+   const gate=copyNativeBarrierAdditionReference(value.pendingGateRuin);
+   if(gate.version===13){
+     if(value.members.length||gate.worldBoundary.effectiveTime!==gate.collapse.at||
+        !sameNativeWorldBoundary(gate.collapse.previous,world))
+       throw Error('Pending stationary gate ruin differs from its held world');
+     return {members:[],pendingGateRuin:gate};
+   }
+   if(value.members.length!==1||value.members[0]?.kind!==26)throw Error('Pending gate ruin requires its sole approach');
+   const proof=copyCropAttestation(value.members[0].proof);
    if(gate.version!==12||gate.worldBoundary.effectiveTime!==gate.collapse.at||
       !sameNativeWorldBoundary(gate.collapse.previous,world)||proof.assignmentSequence!==gate.approach.assignmentSequence||
       !sameNativeAnimalCropReference(proof.reference,gate.approach.reference)||
@@ -952,6 +961,17 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
     ['refugeGates','nightHomeAt','repairedWall','gateMotion','pendingGateMotion','pendingFlight',
       'ruin','pendingRuin','ruinMotors','encounter','guardianFall','cropWave','retainedGateRemoval'].some(key=>value[key]!==undefined)))
    throw Error('Recovered fixed gate requires its civil cohort');
+ if(value.retainedFixedGate?.binding?.reference?.version===13){
+   const gate=value.retainedFixedGate;
+   if(value.refuge!==undefined||value.pendingWorkers!==undefined||value.idleCyclePhases!==undefined||
+      !Array.isArray(value.members)||value.members.length||Object.keys(gate).some(key=>key!=='previous'&&key!=='binding'))
+     throw Error('Recovered stationary gate requires its exact cohort');
+   const binding=copyNativeBarrierAdditionAttestation(gate.binding),previous=copyNativeWorldBoundary(gate.previous);
+   if(!sameNativeWorldBoundary(previous,binding.reference.collapse.previous)||
+      !sameNativeWorldBoundary(world,binding.reference.worldBoundary)||world.effectiveTime!==binding.reference.collapse.end)
+     throw Error('Recovered stationary gate differs from its committed world');
+   return {members:[],retainedFixedGate:Object.freeze({previous,binding})};
+ }
  if(gateRuinAnimalRoute(value.retainedFixedGate?.binding?.reference)){
    if(value.refuge!==undefined||value.pendingWorkers!==undefined||value.idleCyclePhases!==undefined||
       !Array.isArray(value.members)||value.members.length!==1||value.members[0]?.kind!==26)

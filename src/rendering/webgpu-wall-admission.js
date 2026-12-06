@@ -1,3 +1,4 @@
+import {isNativeGateRuin} from '../world/native-barrier-addition.js';
 import {createPreparedRuinedWallRepair,createRestoredSolidWallRepair} from './webgpu-wall-repair.js';
 import {restoredWallRepairKey} from '../world/restored-wall-repair-reference.js';
 import {copyNativeHomeArrivalProposal,copyNativeHomeArrivalAttestation,sameNativeHomeArrivalReference,nativeHomeArrivalSuccessor} from '../world/native-home-arrival.js';
@@ -163,7 +164,7 @@ export function createWebGpuAdmittedWall({prototypes,entity,elapsed,pipelineAdmi
   return ()=>!closed&&!gatePreparation&&slot.upToDate&&slot.active===wall&&(wall.nativeGpuGate??null)===binding&&current();
  }
  function prepareNativeRuin(entity,elapsed,template=null){
-  if(closed||gatePreparation||!slot.upToDate||!!slot.active.gate!==([11,12].includes(template?.version))||slot.active.entityId!==entity.id||
+  if(closed||gatePreparation||!slot.upToDate||!!slot.active.gate!==isNativeGateRuin(template)||slot.active.entityId!==entity.id||
      slot.active.lastStatus!=='collapsing'||entity.status!=='ruined'||entity.hp!==0)
    throw Error('Native wall ruin needs its resident collapsing mesh');
   const wall=makeWall(entity,elapsed,slot.active);

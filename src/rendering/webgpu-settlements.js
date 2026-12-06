@@ -1,3 +1,4 @@
+import {isNativeGateRuin} from '../world/native-barrier-addition.js';
 import * as THREE from 'three';
 import {copyNativeBarrierAdditionAttestation,nativeBarrierAdditionGates,nativeBarrierRemovalOwners,sameNativeBarrierAdditionReference} from '../world/native-barrier-addition.js';
 import {recoveredWallRepairDeclaration,recoveredWallRepairProjectionMatches} from '../world/restored-wall-repair-reference.js';
@@ -210,7 +211,7 @@ export function createWebGpuSettlements({scene,state,residency,renderer=null,pip
   if(template.collapse){
     const {at,end}=template.collapse,published=state.elapsed,stamp=intactWallPlacement(current);
     const deadline=published+current.collapseRemaining,remaining=entity.collapseRemaining;
-    if(current.status!=='collapsing'||!!current.gate!==([11,12].includes(template.version))||intactWallPlacement(entity)!==stamp||published>at||
+    if(current.status!=='collapsing'||!!current.gate!==isNativeGateRuin(template)||intactWallPlacement(entity)!==stamp||published>at||
        !Number.isFinite(current.collapseRemaining)||current.collapseRemaining<=0||
        entity.status!=='collapsing'||!Number.isFinite(remaining)||remaining<=0||
        deadline<=at||deadline>end+1e-9||Math.abs(deadline-(at+remaining))>1e-8)

@@ -1927,6 +1927,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(!gate||game.biome!=='desierto'||game.raid?.daytime!==false||game.raid.animals.length!==1||
          game.raid.animals[0]!==animal||game.workers.length!==1||
          !settledGateCohort(gate)||rate!==1||expiringShield)return false;
+      if(planner.stationaryGateStrike(game,animal,gate))return true;
       const motion=planner.nativeAnimalCropState(animal.id),successor=motion?.purpose==='center'&&nativeGateCollapseSuccessor(game,animal);
       if(!(animal?.status==='retreating'&&motion?.gateScoped||successor?.gate===gate&&animal.targetId===successor.center.id)||
          motion.executedThrough!==at)return false;
@@ -2011,7 +2012,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         if(!draft)throw Error('Native gate ruin awaits its acquired animal route');
         const template=draft.resources.nativeBarrierAddition;
         owner.uncommitted={at,worldBoundary:template.collapse.previous,
-          ...(template.version===12?{gateApproach:template}:{}),
+          ...([12,13].includes(template.version)?{gateApproach:template}:{}),
           ...(shelteredWallRecovery(template)?{shelteredWall:template}:{}),
           ...(pending&&worker.nativeRouteAdmission==='pending-resources'?{pendingTask:pending}:{})};
         prepared=await resources.prepareNativeBarrierAdditionResources(draft.resources,{
@@ -3321,9 +3322,15 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(!gate||!civilShieldPhysicsAvailable()||game.elapsed!==gate.collapse.at||game.workers.length!==1||
        !planner.nativeWorkerHomeInactive(game.workers[0].id)||
        !sameNativeWorldBoundary(gate.collapse.previous,planner.nativeWorldResourceBoundary()))return null;
-    const {actorId}=gate.approach.reference;
+    const {actorId}=(gate.approach??gate.finishedStrike.proof).reference;
     const animal=game.raid?.animals[0],site=animal&&nativeGateCollapseSuccessor(game,animal);
     if(!site||site.gate.id!==gate.removal.entityId||animal.id!=='animal-'+actorId)return null;
+    if(gate.finishedStrike){
+      const witness=planner.stationaryGateStrike(game,animal,site.gate);
+      if(!witness||JSON.stringify(gate.finishedStrike)!==JSON.stringify(witness))return null;
+      const {pendingGateRuin}=copyNativeRecoveryGroup({version:2,pendingGateRuin:gate,members:[]},gate.collapse.previous);
+      return {executions:[],pendingGateRuin};
+    }
     const execution=recoveryExecution({kind:26,actorId});
     if(!execution||execution.arrived||execution.executedThrough!==game.elapsed)return null;
     const {pendingGateRuin}=copyNativeRecoveryGroup({version:2,pendingGateRuin:gate,
@@ -3682,7 +3689,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(closing)return {version:2,gateMotion:true,members:closing.execution?[{kind:26,actorId:closing.execution.actorId}]:[]};
       if(workersAtRefuge&&hasNightClosingGate())return null;
       const gatePending=kind===26&&pendingGateRuinRecovery();
-      if(gatePending)return {version:2,pendingGateRuin:true,members:[{kind:26,actorId:gatePending.executions[0].actorId}]};
+      if(gatePending)return {version:2,pendingGateRuin:true,members:gatePending.executions.map(({actorId})=>({kind:26,actorId}))};
       const pending=centerRuinAdvance?.published&&centerRuinAdvance.uncommitted?.source;
       const pendingRecovery=pending?.home||workersAtRefuge&&(pending?.retainedGateIds||pending?.refuge);
       const source=pendingRecovery?planner.nativePendingCenterRuinRecovery(pending):planner.nativeCenterRuinRouteRecovery();
@@ -3703,6 +3710,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         if((savedFlight||movingHomeFlight)&&planner.nativeRestoredPendingFlight())return {version:2,pendingFlight:true,members:[]};
       }
       if(!workersAtRefuge)return null;
+      if(kind===26&&planner.stationaryGateAfterRuin())return {version:2,retainedFixedGate:true,members:[]};
       const ruinRoute=kind===26&&gateRuinRouteRecovery();
       if(ruinRoute)return {version:2,retainedFixedGate:true,members:[{kind:26,actorId:ruinRoute.executions[0].actorId}]};
       const gate=kind===27?gateStrikeCheckpoint():animal.status==='retreating'?
@@ -3835,10 +3843,15 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       return source?.executions[0].actorId===route.members[0].actorId?source:null;
     }
     if(route.pendingGateRuin===true){
-      if(route.members.length!==1||route.members[0].kind!==26||
-         Object.keys(route).some(key=>!['version','pendingGateRuin','members'].includes(key)))return null;
+      if(Object.keys(route).some(key=>!['version','pendingGateRuin','members'].includes(key)))return null;
       const source=pendingGateRuinRecovery();
-      return source?.executions[0].actorId===route.members[0].actorId?source:null;
+      return source&&route.members.length===source.executions.length&&
+        route.members.every((member,i)=>member.kind===26&&source.executions[i].actorId===member.actorId)?source:null;
+    }
+    if(route.retainedFixedGate===true&&!route.refuge&&route.members.length===0){
+      const stationary=planner.stationaryGateAfterRuin();
+      if(stationary&&Object.keys(route).every(key=>['version','retainedFixedGate','members'].includes(key)))
+        return {executions:[],retainedFixedGate:stationary};
     }
     if(route.refuge&&route.members.length===0){
       if(route.retainedFixedGate===true)return retainedWallRefugeRecovery();
@@ -4370,11 +4383,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
          live.retainedFixedGate&&!sameNativeWorldBoundary(draw.worldBoundary,live.retainedFixedGate.binding.reference.worldBoundary)||
          live.pendingGateRuin&&(!sameNativeWorldBoundary(draw.worldBoundary,live.pendingGateRuin.collapse.previous)||
            draw.removedGateId!==undefined)||
-         gateRuinAnimalRoute(live.retainedFixedGate?.binding.reference)&&
+         (gateRuinAnimalRoute(live.retainedFixedGate?.binding.reference)||live.retainedFixedGate?.binding.reference.finishedStrike)&&
            draw.removedGateId!==Number(live.retainedFixedGate.binding.reference.removal.entityId.slice('structure-'.length))||
          live.cropWave&&(!sameNativeWorldBoundary(draw.worldBoundary,live.worldBoundary)||draw.cropWaveId!==route.cropWave)||
          !matchesStationaryCropWaveRecovery(draw.stationaryCropWave,live.cropWave,live.worldBoundary)||
-         !matchesRecoveredCropWaveFinishedBodies(draw.finishedCropBodies,recoveredCropWaveFinishedBodies(live.cropWave))||
+         !matchesRecoveredCropWaveFinishedBodies(draw.finishedCropBodies,recoveredCropWaveFinishedBodies(live.cropWave,live.pendingGateRuin??live.retainedFixedGate?.binding.reference))||
          !matchesRecoveredRuinMotorSamples(draw.ruinMotorSamples,live.ruinMotors,draw.elapsed)||
          !matchesRecoveredRuinMotorSamples(draw.gateMotorSamples,live.gateMotion,draw.elapsed)||
          !samePendingAnimalCrop(draw.pendingNightApproach,live.gateMotion?.pendingApproach)||

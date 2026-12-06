@@ -1466,8 +1466,12 @@ function shelteredGateTarget(state,animal){
    (animal.hitsRemaining===1||centerSurvivesStrikes(subject.target,animal,animal.hitsRemaining-1)||
     shelteredGateCenterSuccessorCanStart(state,animal,center,subject.target))?{...subject,worker}:null;
 }
+function shelteredGatePeers(state,center,gate){
+ return state.structures.length<=3&&state.structures.every(s=>s===center||s===gate||s.kind==='wall'&&s.gate&&
+   s.status==='intact'&&s.hp>0&&s.gateOpen===0);
+}
 function shelteredGateCenterSuccessorCanStart(state,animal,center,gate){
- if(state.structures.length!==2||animal.hitsRemaining!==2||!centerSurvivesStrikes(center,animal,1)||
+ if(!shelteredGatePeers(state,center,gate)||animal.hitsRemaining!==2||!centerSurvivesStrikes(center,animal,1)||
     gate.hp>animalStructureDamage(animal)*(1-wallDamageReduction(gate,state))||
     activeCrops(state.plants).some(plant=>canAttackCrop(state,plant)))return false;
  // This gate cut retains an approach. Every candidate at the center must
@@ -1479,14 +1483,15 @@ function shelteredGateCenterSuccessorCanStart(state,animal,center,gate){
 }
 function nativeGateToCenterOwner(state,animal){
  const owner=shelteredGateRaidWorker(state,animal);
- if(!owner||state.structures.length!==2||animal.hitsRemaining<0||animal.hitsRemaining>1||
+ if(!owner||animal.hitsRemaining<0||animal.hitsRemaining>1||
     animal.magicDown||(animal.magicStunUntil??0)>state.elapsed)return null;
- const [center,gate]=state.structures;
- if(!operational(center)||center.id!==owner.worker.centerId||gate.kind!=='wall'||!gate.gate||
-    !['collapsing','ruined'].includes(gate.status)||gate.hp!==0)return null;
- const index=state.events.findLastIndex(event=>event.type==='StructureHit'&&event.targetId===gate.id&&
-   event.animalId===animal.id&&event.structureHit.hp===0&&event.simulationTime>=owner.spawn.simulationTime);
+ const center=state.structures.find(s=>s.id===owner.worker.centerId);
+ const index=state.events.findLastIndex(event=>event.type==='StructureHit'&&event.animalId===animal.id&&
+   event.structureHit.hp===0&&event.simulationTime>=owner.spawn.simulationTime);
  const damage=state.events[index],hit=state.events[index+1];
+ const gate=state.structures.find(s=>s.id===damage?.targetId);
+ if(!operational(center)||gate?.kind!=='wall'||!gate.gate||
+    !['collapsing','ruined'].includes(gate.status)||gate.hp!==0||!shelteredGatePeers(state,center,gate))return null;
  return damage&&hit?.type==='AnimalLogicalHit'&&hit.targetId===gate.id&&hit.species===animal.species&&
    hit.presentation?.target?.gate===true&&hit.presentation.shield===null&&hit.simulationTime===damage.simulationTime?
    {center,gate,hit}:null;

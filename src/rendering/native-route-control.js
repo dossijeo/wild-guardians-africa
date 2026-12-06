@@ -1634,6 +1634,22 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       return !closed&&clock?.intentSequence===proof.retiredSequence&&sequence===proof.retiredSequence&&
         !actors.has(actor)&&!active.has(actor)&&sameNativeHomeArrivalAttestation(retiredRefuge,proof);
     },
+    installRecoveredStationaryGateRuin(ref){
+      const {proof,at}=ref.finishedStrike;
+      if(closed||!clock||actors.size||active.size||finishedCrop||
+         at>clock.committedThrough||clock.intentSequence!==ref.sourceControlSequence||sequence!==ref.sourceControlSequence)
+        throw Error('Stationary gate ruin differs from its recovery baseline');
+      finishedCrop={...proof,retiredSequence:ref.sourceControlSequence,retiredAt:at};
+    },
+    stationaryGateRuinCurrent(ref){
+      const {proof,at}=ref.finishedStrike;
+      const id=proof.reference.actorId,last=finishedCrop;
+      return !closed&&!!clock&&!!last&&last.retiredAt===at&&last.retiredSequence===ref.sourceControlSequence&&
+        last.retiredSequence<=clock.intentSequence&&!actors.has(id)&&!active.has(id)&&
+        last.assignmentSequence===proof.assignmentSequence&&last.attackId===proof.attackId&&
+        sameNativeAnimalCropReference(last.reference,proof.reference)&&
+        sameNativeAnimalCropReference(last.preparedReference,proof.preparedReference);
+    },
     centerRuinStationaryMembersCurrent(ruin){
       if(closed||!clock||liveWaveWaiting.size)return false;
       const expected=new Map((ruin.pendingRetreats??[]).map(request=>[request.actorId,request]));

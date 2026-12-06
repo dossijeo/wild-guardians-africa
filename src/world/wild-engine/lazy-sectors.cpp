@@ -1,3 +1,4 @@
+#include <functional>
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -295,9 +296,9 @@ void appendPoint(const Sector& sector,int cell){
   routePoints.push_back(sector.sx*sectorSize+cell%sectorSize);
   routePoints.push_back(sector.sz*sectorSize+cell/sectorSize);
 }
-using RouteEdgeClear=bool(*)(double,double,double,double,double);
+using RouteEdgeClear=std::function<bool(double,double,double,double,double)>;
 
-bool portalEdgeClear(const Sector& from,const Sector& to,const Arc& arc,RouteEdgeClear clear,double radius){
+bool portalEdgeClear(const Sector& from,const Sector& to,const Arc& arc,const RouteEdgeClear& clear,double radius){
   if(!clear)return true;
   float points[4];
   if(!lazy_portal_world_points(arc.portal,points))return false;
@@ -310,7 +311,7 @@ bool portalEdgeClear(const Sector& from,const Sector& to,const Arc& arc,RouteEdg
     clear(points[2],points[3],nx,nz,radius);
 }
 
-bool localPath(const Sector& sector,int from,int to,RouteEdgeClear clear,double radius,bool usePortals=false){
+bool localPath(const Sector& sector,int from,int to,const RouteEdgeClear& clear,double radius,bool usePortals=false){
 #ifdef WILD_ROUTE_TRACE
   localSearchTrace.insert(localSearchTrace.end(),{sector.sx,sector.sz,from,to,int32_t(localRouteTrace.size()/2)});
 #endif
@@ -879,7 +880,7 @@ int lazy_local_crop_cut_cells(){return active().cutCells;}
 #define sectorSize (active().sectorSize)
 #define portals (active().portals)
 // -1: unloaded/uncertain; 0: known impossible; positive: coordinate pairs.
-int lazy_route_filtered(int fromX,int fromZ,int toX,int toZ,RouteEdgeClear clear,double radius){
+int lazy_route_filtered(int fromX,int fromZ,int toX,int toZ,const RouteEdgeClear& clear,double radius){
   routePoints.clear();
   connectivityReason=0;
   if(!sectorSize){connectivityReason=1;return -1;}

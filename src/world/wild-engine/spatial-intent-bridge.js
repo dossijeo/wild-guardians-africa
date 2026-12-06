@@ -1037,6 +1037,18 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         if(count||strolls.length||farmCount||homes.length||!sameNativeHomeArrivalAttestation(arrival,proof)||
            refugeGates&&JSON.stringify(refugeGates)!==JSON.stringify(gated?.refugeGates))
           throw Error('Held Home absence changed before bootstrap');
+      }else if(pendingGateRuin?.finishedStrike){
+        const animal=owningState?.raid?.animals[0],site=nativeGateCollapseSuccessor(owningState,animal);
+        const witness=site&&stationaryGateStrike(owningState,animal,site.gate);
+        if(count||strolls.length||farmCount||homes.length||members.length||!site||
+           site.gate.id!==pendingGateRuin.removal.entityId||owningState.elapsed!==pendingGateRuin.collapse.at||
+           owningState.workers.length!==1||!nativeWorkerHomeInactive(owningState.workers[0].id)||JSON.stringify(witness)!==JSON.stringify(pendingGateRuin.finishedStrike)||
+           JSON.stringify(session.wallBarrierIds(site.gate.id))!==JSON.stringify(pendingGateRuin.removal.nativeIds))
+          throw Error('Held stationary gate ruin changed before bootstrap');
+      }else if(retainedFixedGate?.binding.reference.finishedStrike){
+        if(count||strolls.length||farmCount||homes.length||members.length||
+           JSON.stringify(retainedFixedGate)!==JSON.stringify(stationaryGateAfterRuin()))
+          throw Error('Held stationary gate changed after its ruin');
       }else if(pendingGateRuin||gateRuinAnimalRoute(retainedFixedGate?.binding.reference)){
         const {proof}=members[0],{actorId}=proof.reference;
         const execution=nativeAnimalCropRouteExecution('animal-'+actorId);
@@ -1906,6 +1918,30 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     return gate?nativeWorkerHomeInactive(gate.worker.id)&&wasm.nav_animal_gate_strike_restore_request?.(...args,numericId(gate.worker.id))===1:
       wasm.nav_animal_strike_restore_request(...args)===1;
   };
+  let stationaryGateRuin=null,stationaryGateTerrain=null;
+  function stationaryGateTerrainMatches(proof,world){
+    return stationaryGateTerrain?.proof===proof&&sameNativeWorldBoundary(stationaryGateTerrain.world,world);
+  }
+  function stationaryGateAfterRuin(){
+    const retained=nativeRetainedFixedGate(),ref=retained?.binding.reference,actor=owningState.raid?.animals[0];
+    const gate=stationaryGateRuin?.gate;
+    if(!ref?.finishedStrike||!actor||gate?.id!==ref.removal.entityId||gate.status!=='ruined'||
+       owningState.elapsed!==ref.collapse.end||owningState.raid.animals.length!==1||
+       owningState.workers.length!==1||!nativeWorkerHomeInactive(owningState.workers[0].id)||
+       session.wallBarrierIds(gate.id).length||nativeAnimalCropState(actor.id))return null;
+    const witness=nativeFinishedAnimalCrop(owningState,actor);
+    return witness?.collapsed&&witness.body===ref.finishedStrike.proof.reference.bodyId&&witness.attackId===ref.finishedStrike.proof.attackId?
+      retained:null;
+  }
+  function stationaryGateStrike(state,animal,gate){
+    if(!gate||gate.status!=='collapsing'||!nativeGateCollapseSuccessor(state,animal))return null;
+    const finished=nativeFinishedAnimalCrop(state,animal),proof=acquiredAnimals.get(numericId(animal.id));
+    if(!finished?.collapsed||proof?.reference.kind!==27||proof.reference.purpose!=='gate'||
+       proof.attackId!==finished.attackId||proof.reference.bodyId!==finished.body||numericId(gate.id)!==proof.reference.targetId||
+       wasm.nav_animal_finished_strike_snapshot(proof.reference.actorId)!==1)return null;
+    const at=new Float64Array(wasm.memory.buffer,wasm.nav_animal_strike_snapshot_ptr(),13)[10];
+    return {proof,at};
+  }
   const finishedAnimalStrike=(state,animal,retreat)=>{
     const carryCrop=raidFlight?.carryCrop;
     const peer=(carryCrop||!retreat||nativeMovingHomeCenterRaid(state,animal))&&
@@ -1924,7 +1960,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     if(gateStrike?.reference.kind===27&&gateStrike.reference.purpose==='gate'){
       const {reference,attackId}=gateStrike,gate=state.structures.find(s=>s.id==='structure-'+reference.targetId);
       const collapse=!retreat&&nativeGateCollapseSuccessor(state,animal);
-      const retarget=collapse?.gate===gate&&collapse?.hit.attackId===animal.attackId;
+      const retarget=collapse?.gate===gate&&collapse?.hit.attackId===animal.attackId||!retreat&&gate?.status==='ruined'&&stationaryGateRuin?.gate===gate&&stationaryGateRuin.proof===gateStrike;
       if(state.biome!=='desierto'||flight||!gate?.gate||gate.kind!=='wall'||
          gate.status!=='intact'&&!(retarget||retreat&&gate.status==='collapsing'&&gate.hp===0)||
          (retreat||retarget?animal.targetId||animal.reservation:
@@ -2006,12 +2042,13 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       return result===-4?'busy':result===1;
     }
     if(finished.collapsed){
+      if(stationaryGateRuin?.advancing||finished.purpose==='gate'&&(!selected||selected.unknown))return 'busy';
       const approach=selected?.approach;
       if(!nativeCenterAttackSite(state,selected?.target)||selected.native||selected.shieldId||!approach?.path?.length)return false;
       writeAttackRouteInput(animal,approach.path);
       const next=wasm.nav_animal_plan_center_after_collapse(numericId(animal.id),finished.attackId,numericId(selected.target.id),
         approach.path.length,approach.point.x,approach.point.z);
-      return next===1;
+      return next===-6&&finished.purpose==='gate'?'busy':next===1;
     }
     const result=wasm.nav_animal_plan_finished_center(numericId(animal.id),finished.attackId,numericId(animal.targetId),
       animal.approach.x,animal.approach.z);
@@ -3255,15 +3292,18 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
   function prepareNativeGateRuin(gate,end){
     const state=owningState,at=state.elapsed,previous=nativeWorldResourceBoundary(),actor=state.raid?.animals[0];
     const pose=nativeGateMechanismPose(gate.id),execution=actor&&nativeAnimalCropRouteExecution(actor.id,{allowInitialTangent:true});
-    if(!previous||!pose||pose.sampledAt!==at||pose.opening!==gate.gateOpen||execution?.arrived||
-       execution?.executedThrough!==at||!(execution?.binding.reference.purpose==='retreat'||
-         execution?.binding.reference.purpose==='center'&&nativeGateCollapseSuccessor(state,actor)?.gate===gate)||
+    const stationary=actor&&stationaryGateStrike(state,actor,gate);
+    if(!previous||!pose||pose.sampledAt!==at||pose.opening!==gate.gateOpen||
+       !stationary&&(execution?.arrived||execution?.executedThrough!==at||!(execution?.binding.reference.purpose==='retreat'||
+         execution?.binding.reference.purpose==='center'&&nativeGateCollapseSuccessor(state,actor)?.gate===gate))||
        gate.status!=='collapsing'||gate.hp!==0||gate.collapseRemaining<=0||gate.collapseRemaining-(end-at)>1e-9)return null;
-    const {reference,preparedReference,assignmentSequence}=execution.binding;
-    const animalRoute={version:1,reference,preparedReference,assignmentSequence},approaching=reference.purpose==='center';
+    const {reference,preparedReference,assignmentSequence}=stationary?.proof??execution.binding;
+    const animalRoute=!stationary&&{version:1,reference,preparedReference,assignmentSequence},approaching=reference.purpose==='center';
     const ids=session.wallBarrierIds(gate.id);
-    const status=wasm.spatial_gate_ruin_stage(pose.gateId,pose.mechanism,reference.actorId,reference.bodyId,reference.slot,
-      reference.generation,assignmentSequence,reference.worldBoundary.ticket,end);
+    const status=stationary?wasm.spatial_gate_ruin_stationary_stage(pose.gateId,pose.mechanism,reference.actorId,reference.bodyId,
+      stationary.proof.attackId,reference.worldBoundary.ticket,end):
+      wasm.spatial_gate_ruin_stage(pose.gateId,pose.mechanism,reference.actorId,reference.bodyId,reference.slot,
+        reference.generation,assignmentSequence,reference.worldBoundary.ticket,end);
     if(status!==1||wasm.nav_intent_barrier_proposal_ticket()!==1)throw Error('Native gate ruin could not reserve its substep: '+status);
     const row=()=>Array.from(new Float64Array(wasm.memory.buffer,wasm.nav_intent_barrier_proposal_ticket_ptr(),6));
     const [nativeSession,ticket,intent,time,clockSequence,kind]=row();
@@ -3272,9 +3312,9 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       if(time!==at||kind!==2||nativeSession!==previous.nativeSession)throw Error('Native gate ruin ticket lost its source');
       const worldBoundary=copyNativeWorldBoundary({version:1,authorityEpoch:epoch(),nativeSession,ticket,effectiveTime:at});
       const resources=copyNativeBarrierAdditionProposal({kind:'native-barrier-addition-proposal',version:1,worldBoundary,
-        nativeBarrierAddition:{kind:'native-barrier-addition-reference',version:approaching?12:11,worldBoundary,sourceControlSequence:intent,
+        nativeBarrierAddition:{kind:'native-barrier-addition-reference',version:stationary?13:approaching?12:11,worldBoundary,sourceControlSequence:intent,
           removal:{entityId:gate.id,mechanismId:pose.mechanism,nativeIds:ids},collapse:{at,end,clockSequence,previous},
-          ...(approaching?{approach:animalRoute,...(gateSuccessorTerrainMatches(animalRoute,previous)?{retainedTerrain:true}:{})}:{retreat:animalRoute})},
+          ...(stationary?{finishedStrike:stationary,...(stationaryGateTerrainMatches(stationary.proof,previous)?{retainedTerrain:true}:{})}:approaching?{approach:animalRoute,...(gateSuccessorTerrainMatches(animalRoute,previous)?{retainedTerrain:true}:{})}:{retreat:animalRoute})},
         authorizedAutonomy:false,authorizedConsequences:false});
       const preparedReference=resources.nativeBarrierAddition;
       const source=()=>owningState===state&&state.structures.includes(gate)&&gate.status==='collapsing'&&gate.hp===0&&
@@ -3292,12 +3332,14 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
           binding=copyNativeBarrierAdditionAttestation({kind:'native-barrier-addition-attestation',version:1,preparedReference,
             reference:{...preparedReference,worldBoundary:actual},nativeIds:ids});
           session.prepareNativeWallRemovalAdoption(gate,{worldBoundary:actual,ids,nativeBarrierAdditionBinding:binding})();
+          if(stationary)stationaryGateRuin={gate,proof:stationary.proof,advancing:true};
           committedWorldBoundary=actual;
         },
         finish(){
           const clock=nativeCausalClock();
           if(!binding||gate.status!=='ruined'||gate.hp!==0||clock?.committedThrough!==end||clock.clockSequence!==clockSequence+1||
              clock.intentSequence!==intent||clock.rate!==1)throw Error('Native gate ruin lost its committed clock');
+          if(stationary)stationaryGateRuin.advancing=false;
           const boundary=binding.reference.worldBoundary;
           const committed=copyNativeBarrierAdditionResources({...session.publishNativeWorldResources(boundary),phase:'committed',
             worldBoundary:boundary,nativeBarrierAdditionBinding:binding});
@@ -3988,12 +4030,18 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       };
       kind=12;integers=nativeWorkerRouteStopInput(stopSourceRoute(binding));
     }else throw TypeError('Unsupported native world mutation');
-    let retainedApproach=null;
+    let retainedApproach=null,retainedGateStrike=null;
     if(kind===6&&prepareResources){
       const prepare=prepareResources;
       prepareResources=options=>{
         const {resources}=options,actor=owningState.raid?.animals[0];
         const gate=actor&&nativeGateCollapseSuccessor(owningState,actor)?.gate;
+        const proof=actor&&acquiredAnimals.get(numericId(actor.id));
+        const source=proof?.reference,previous=nativeWorldBoundary();
+        if(source?.kind===27&&source.purpose==='gate'&&resources.retainsNativeAssignments===true&&
+           !resources.routeEffects.rows.length&&!resources.gateEffects.rows.length&&
+           (sameNativeWorldBoundary(source.worldBoundary,previous)||stationaryGateTerrainMatches(proof,previous)))
+          retainedGateStrike=proof;
         if(gate?.status==='collapsing'&&resources.retainsNativeAssignments===true&&
            !resources.routeEffects.rows.length&&!resources.gateEffects.rows.length){
           const execution=nativeAnimalCropRouteExecution(actor.id,{allowInitialTangent:true});
@@ -4186,6 +4234,10 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       return {status:1,value:{ids,...(proof?{acquiredWorkdayShield:proof}:{}),resources:cropStop?{...resources,nativeShieldCropStop:cropStop}:
         cropExpiry?{...resources,nativeShieldCropExpiry:cropExpiry}:resources}};
     },prepareResources,signal,protocol).then(outcome=>{
+      if(retainedGateStrike&&outcome.status==='committed'&&outcome.resources.kind===6&&
+         acquiredAnimals.get(retainedGateStrike.reference.actorId)===retainedGateStrike&&
+         sameNativeWorldBoundary(outcome.worldBoundary,nativeWorldBoundary()))
+        stationaryGateTerrain={proof:retainedGateStrike,world:outcome.worldBoundary};
       if(retainedApproach&&outcome.status==='committed'&&outcome.resources.kind===6&&
          sameNativeWorldBoundary(outcome.worldBoundary,nativeWorldBoundary())){
         const route=nativeAnimalRouteBinding('animal-'+retainedApproach.reference.actorId);
@@ -6802,7 +6854,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     prepareNativeTaskRouteStopProposal,captureNativeTaskRouteStopProposal,revalidateNativeTaskRouteStopProposal,cancelNativeTaskRouteStopProposal,nativeTaskRouteStopBinding,
     stopNativeTaskRouteAfterGpuQuiescence,stopNativeCarryFlightAfterGpuQuiescence,requestNativeCarryFlightHomeFromStop,
     requestNativeTaskHomeFromCompletion,requestNativeTaskHomeFromStop,requestNativeTaskHomeFromBlocked,restoredWaitingTaskHome,requestNativeRepairFlight,
-    prepareNativeSolidWallRuin,prepareNativeGateRuin,nativeIdleCycleBinding,nativePendingTaskIdleCycle,nativeIdleCycleBindings,nativeIdleCycleNextRequest,nativeIdleCycleExecution,prepareNativeIdleCycleProposal,startNativeIdleCycleAfterGpuQuiescence,captureNativeIdleCycleProposal,revalidateNativeIdleCycleProposal,cancelNativeIdleCycleProposal,
+    prepareNativeSolidWallRuin,prepareNativeGateRuin,stationaryGateStrike,stationaryGateAfterRuin,nativeIdleCycleBinding,nativePendingTaskIdleCycle,nativeIdleCycleBindings,nativeIdleCycleNextRequest,nativeIdleCycleExecution,prepareNativeIdleCycleProposal,startNativeIdleCycleAfterGpuQuiescence,captureNativeIdleCycleProposal,revalidateNativeIdleCycleProposal,cancelNativeIdleCycleProposal,
     prepareNativeFarmArrivalContinuationProposal,prepareNativeFarmArrivalRouteProposal,captureNativeFarmArrivalRouteProposal,revalidateNativeFarmArrivalRouteProposal,cancelNativeFarmArrivalRouteProposal,nativeFarmArrivalRouteSourceRequestReference,nativeFarmArrivalRouteBinding,nativeFarmArrivalRouteBindings,nativeFarmArrivalRouteExecution,nativeFarmArrivalHeldExecution,
     nativeFarmArrivalRequestReference,nativeFarmArrivalRequestReferences,nativeFarmArrivalDeclarationReference,nativeFarmArrivalIdleSource,nativeSettlementIdleSource,
     continueNativeFarmArrivalAfterGpuQuiescence,startNativeFarmArrivalAfterGpuQuiescence,nativeInitialIdleRequestReference,nativeInitialIdleRequestReferences,nativeInitialIdleDeclarationReference,requestNativeInitialIdleHome,requestNativeInitialIdleBodyHome,nativeInitialIdleBodyBinding,nativeInitialIdleBodyBindings,nativeInitialIdleBodyState,requestNativeIdleCycleHome,requestNativeIdleStrollHome,requestNativeFarmArrivalHome,prepareNativeInitialIdleBodyProposal,captureNativeInitialIdleBodyProposal,revalidateNativeInitialIdleBodyProposal,cancelNativeInitialIdleBodyProposal,startNativeInitialIdleBodyAfterGpuQuiescence,requestNativeIdleHome,startNativeHomeRouteAfterGpuQuiescence,nativeHomeDeclarationReference,nativeHomeRequestReference,nativeHomeRequestReferences,nativeHomeRouteBinding,nativeHomeRouteBindings,nativeHomeRouteExecution,requestNativeMovingHomeFlight,prepareNativeHomeRouteProposal,captureNativeHomeRouteProposal,revalidateNativeHomeRouteProposal,cancelNativeHomeRouteProposal,
@@ -8581,6 +8633,8 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,carr
       typeof session.core.wasm.spatial_solid_wall_ruin_consume==='function'
       ?bridge.prepareNativeSolidWallRuin:null,
     prepareNativeGateRuin:typeof session.core.wasm.spatial_gate_ruin_stage==='function'?bridge.prepareNativeGateRuin:null,
+    stationaryGateStrike:bridge.stationaryGateStrike,
+    stationaryGateAfterRuin:bridge.stationaryGateAfterRuin,
     observeNativeIntentControl:bridge.observeNativeIntentControl,
     flushNativeIntentControl:bridge.flushNativeIntentControl,
     stoppedTaskHomeRecovery:bridge.stoppedTaskHomeRecovery,stoppedStrollTaskRecovery:bridge.stoppedStrollTaskRecovery,stoppedFarmTaskRecovery:bridge.stoppedFarmTaskRecovery,stoppedFarmArrivalRecovery:bridge.stoppedFarmArrivalRecovery,intentChanges:bridge.intentChanges,pendingTaskRoute:bridge.pendingTaskRoute,nativeTaskStartBinding:bridge.nativeTaskStartBinding,

@@ -1,3 +1,4 @@
+#include <functional>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -15,7 +16,7 @@ int spatial_walkable(int x,int z);
 int spatial_local_clear(float x,float z,float nx,float nz);
 int spatial_animal_attack_segment_clear(double x,double z,double nx,double nz,double radius);
 int lazy_route(int fromX,int fromZ,int toX,int toZ);
-int lazy_route_filtered(int fromX,int fromZ,int toX,int toZ,bool (*clear)(double,double,double,double,double),double radius);
+int lazy_route_filtered(int fromX,int fromZ,int toX,int toZ,const std::function<bool(double,double,double,double,double)>& clear,double radius);
 int32_t* lazy_route_ptr();
 int lazy_connected_reason();
 int lazy_portal_world_points(int encoded,float* out);
@@ -227,13 +228,16 @@ int spatial_add_gate_portal(float fromX,float fromZ,float toX,float toZ){
 }
 // >0 number of world-space points; 0 blocked; -1 unknown. The route buffer is
 // valid until the next route call or a memory-growing topology operation.
-static int findWorldRoute(float fromX,float fromZ,float toX,float toZ,double animalRadius){
+static int findWorldRoute(float fromX,float fromZ,float toX,float toZ,double animalRadius,const std::function<bool(double,double,double,double,double)>& extra={}){
   WorldRoute& out=result();out.points.clear();out.view=nullptr;out.reason=0;out.graphReason=0;
   const Point start{fromX,fromZ},end{toX,toZ};
   if(!finite(start)||!finite(end)){out.reason=4;return -1;}
-  const auto permitted=[animalRadius](Point a,Point b){
-    return spatialGatePlanningClear(a.x,a.z,b.x,b.z)&&
-      (animalRadius==0||spatial_animal_attack_segment_clear(a.x,a.z,b.x,b.z,animalRadius)==1);
+  const auto clearance=[&](double x,double z,double nx,double nz,double radius){
+    return spatialGatePlanningClear(x,z,nx,nz)&&
+      (extra?extra(x,z,nx,nz,radius):radius==0||spatial_animal_attack_segment_clear(x,z,nx,nz,radius)==1);
+  };
+  const auto permitted=[&](Point a,Point b){
+    return clearance(a.x,a.z,b.x,b.z,animalRadius);
   };
   if(permitted(start,end)&&spatial_local_clear(fromX,fromZ,toX,toZ)){
     append(end);out.view=out.points.data();return 1;
@@ -297,10 +301,7 @@ static int findWorldRoute(float fromX,float fromZ,float toX,float toZ,double ani
         if(valid||attempt)break;
         // Reuse the graph with this query's exact clearance filter when an
         // approximate grid leg intersects a moving gate or unproved terrain.
-        count=lazy_route_filtered(from.x,from.z,to.x,to.z,[](double x,double z,double nx,double nz,double radius){
-          return spatialGatePlanningClear(x,z,nx,nz)&&
-            (radius==0||spatial_animal_attack_segment_clear(x,z,nx,nz,radius)==1);
-        },animalRadius);
+        count=lazy_route_filtered(from.x,from.z,to.x,to.z,clearance,animalRadius);
       }
     }
   }
@@ -367,6 +368,10 @@ static int findCachedWorldRoute(float fromX,float fromZ,float toX,float toZ,doub
 }
 int spatial_world_route_cached(float fromX,float fromZ,float toX,float toZ){
   return findCachedWorldRoute(fromX,fromZ,toX,toZ,0);
+}
+int spatialWorldGateSuccessorRoute(float fromX,float fromZ,float toX,float toZ,double radius,
+    const std::function<bool(double,double,double,double,double)>& clear){
+  return findWorldRoute(fromX,fromZ,toX,toZ,radius,clear);
 }
 // Cache the static swept path. The route proposal performs its own current
 // body, time and reservation checks on every attempt.

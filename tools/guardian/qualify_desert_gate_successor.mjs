@@ -14,7 +14,10 @@ import {nativeProductionAuthority} from '../../tests/helpers/native-production-a
 
 const wasm=new WebAssembly.Module(readFileSync(new URL('../../src/world/wild-engine/spatial-savanna.wasm',import.meta.url)));
 const catalog=JSON.parse(readFileSync(new URL('../../public/content/villages.json',import.meta.url)));
-const altered=JSON.parse(gunzipSync(readFileSync(new URL('../../tests/fixtures/desierto709-gate-strike-two-hits.json.gz',import.meta.url))));
+const twoGates=process.argv.includes('--two-gates');
+const fixtureName=twoGates?'desierto709-two-gates-first-strike':'desierto709-gate-strike-two-hits';
+const altered=JSON.parse(gunzipSync(readFileSync(new URL('../../tests/fixtures/'+fixtureName+'.json.gz',import.meta.url))));
+const peer=twoGates?altered.structures.find(s=>s.id==='structure-10'):null;
 const lossPhase=process.argv[2]??'ordinary';
 assert(['ordinary','READY','fence','committed','disk','disk-collapsing'].includes(lossPhase));
 altered.structures.find(s=>s.id==='structure-5').hp=20;
@@ -228,6 +231,7 @@ try{
   try{
    await restored.present();
    const pre=restored.snapshot(),wall=pre.structures.find(s=>s.id==='structure-5');
+   if(peer)assert.deepEqual(pre.structures.find(s=>s.id===peer.id),peer);
    prior={at:pre.elapsed,animal:pre.raid?.animals[0],gate:wall};
    if(streamedKey&&!terrainCut&&wall.status==='collapsing'&&restored.records.some(record=>record.committed&&record.cropBinding?.reference.purpose==='center')){
     let finished=false;

@@ -3104,9 +3104,24 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     la misma pose a 353,4859 s; su primer dibujo, a 360,6359 s del
     reloj de presentación, empieza a edad cero. Hay un golpe al
     centro, un dibujo sin el animal y drenaje. El arnés fuerza la
-    espera inicial para entrar en esta rama. Permanecen la pérdida de
-    Draw durante el caso estacionario y la integración del prototipo.
-    [Recibo del prototipo](performance/native-desert-two-gate-successor-filter-20261206.json).
+    espera inicial para entrar en esta rama.
+
+    La ruta ordinaria integra el segundo portón cerrado, con un civil
+    en refugio. En NVIDIA el facóquero siguió por el corredor filtrado
+    y el sustituto retomó el mismo cuerpo tras perder Draw después
+    del derrumbe. Terminó el golpe al centro y Draw drenó.
+
+    En la rama estacionaria, el Host determinista recupera antes de
+    READY, durante el fence y después del derrumbe confirmado. El
+    primer cuadro del sustituto conserva la pose y el recibo del
+    golpe 14 sin relojes de movimiento. En NVIDIA, forzando la espera
+    inicial del corredor en el arnés, se descarta el ticket 15.
+    El cuadro 1 recupera el mundo 14 a 353,4359 s. El ticket 16
+    derriba el portón a 353,4559 s, se confirma un solo golpe al
+    centro y se dibuja la ausencia antes del drenaje. Quedan por
+    calificar la pérdida estacionaria en fence y después del GO
+    en NVIDIA y la recarga de disco con dos portones.
+    [Recibos](performance/native-desert-two-gate-successor-filter-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.

@@ -1,3 +1,4 @@
+#include <functional>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -37,6 +38,7 @@ int nav_animal_crop_state(double);
 int spatial_world_route_cached(float,float,float,float);
 int spatial_world_animal_retreat_route(float,float,float,float,double);
 const float* spatial_world_route_ptr();
+int spatialWorldGateSuccessorRoute(float,float,float,float,double,const std::function<bool(double,double,double,double,double)>&);
 int spatial_world_route_reason();
 float* spatial_region_batch_input_ptr(int);
 int spatial_region_batch(int);
@@ -570,6 +572,7 @@ struct PendingBarrierProposal {
   struct GateRuin {
     uint64_t gate,mechanism;
     CenterCollapse retreat;
+    std::optional<std::array<double,13>> stationaryStrike;
   };
   std::optional<GateRuin> gateRuin;
   struct SolidWallCollapse {
@@ -646,6 +649,7 @@ struct FinishedAnimalStrike {
   std::shared_ptr<const NativeAnimalRouteRequest> covered;
   std::shared_ptr<const NativeHomeRouteBinding> flightHome;
   std::shared_ptr<const NativeAnimalRouteRequest> gateSource;
+ uint64_t retiredGateTicket=0;
 };
 struct GuardianApproachInterrupt {
   uint64_t actor,body,revocation;
@@ -2748,6 +2752,25 @@ static bool ruinMotionRevisionsMatch(const IntentState& s,const PendingBarrierPr
     s.residencyPinRevision==p.reservations+pinChanges;
 }
 static bool gateFlightHomeRetired(const IntentState&,const NativeAnimalRouteRequest&);
+static std::optional<std::array<double,13>> gateRuinFinishedStrike(const IntentState& s,
+    uint64_t gate,uint64_t mechanism,uint64_t actor,uint64_t body){
+ const auto* strike=finishedAnimalStrikeFor(s,actor);
+ SpatialBodyView pose;
+ if(!strike||strike->session!=s.session||strike->actor!=actor||strike->body!=body||strike->target!=gate||
+    !strike->gateSource||strike->gateSource->attackGate!=gate||strike->gateSource->attackGateMechanism!=mechanism||
+    strike->gateSource->actor!=actor||strike->gateSource->body!=body||strike->covered||
+    !gateFlightHomeRetired(s,*strike->gateSource)||strike->at>s.clockThrough||!s.causalClock||spatial_world_biome()!=1||strike->radius!=1.1||
+    spatial_body_count()!=1||!s.activeIntents.empty()||s.reservedBodies.count(body)||s.suspendedBodies.count(body)||
+    !spatialReadBody(body,pose)||pose.kind!=1||pose.flags!=1||pose.x!=strike->x||pose.z!=strike->z||pose.r!=strike->radius)
+   return std::nullopt;
+ const int profile=lazy_selected_context();
+ if(profile!=0)spatial_select_nav_profile_index(0);
+ const bool clear=attackGateSegmentClear(gate,mechanism,pose.x,pose.z,pose.x,pose.z,pose.r)==1;
+ if(profile!=0)spatial_select_nav_profile_index(profile);
+ if(!clear)return std::nullopt;
+ return std::array<double,13>{double(s.session),double(actor),double(body),double(strike->center),double(gate),
+   double(strike->attack),double(strike->ticket),strike->x,strike->z,strike->radius,strike->phase,strike->yaw,strike->at};
+}
 static bool gateRuinSourceCurrent(IntentState& s,const PendingBarrierProposal::GateRuin& cut){
  const auto& c=cut.retreat;
  const auto gate=s.gates.find(cut.gate);
@@ -2756,19 +2779,20 @@ static bool gateRuinSourceCurrent(IntentState& s,const PendingBarrierProposal::G
     target==s.targets.end()||!target->second.active||target->second.kind!=3||
     !target->second.damageKnown||target->second.status!=1||
     !gate->second.crossings.empty()||gateMotionEnd(gate->second)>s.clockThrough||
-    gateOpening(gate->second,s.clockThrough)!=gate->second.target||
-    !centerRuinSourceCurrent(s,c))return false;
+    gateOpening(gate->second,s.clockThrough)!=gate->second.target)return false;
+ for(const auto& [id,peer]:s.gates)if(id!=cut.gate&&(!peer.crossings.empty()||
+    gateMotionPending(peer,s.clockThrough)||gateMotionEnd(peer)>s.clockThrough||
+    gateOpening(peer,s.clockThrough)!=peer.target))return false;
+ if(cut.stationaryStrike)return gateRuinFinishedStrike(s,cut.gate,cut.mechanism,c.actor,c.body)==cut.stationaryStrike;
+ if(!centerRuinSourceCurrent(s,c))return false;
  const auto& source=*c.binding->source;
  const auto& intent=s.activeIntents.at(c.actor);
  const auto& route=s.routeSlots[c.slot];
  const auto* dependency=intent.retreat?&source:source.collapsingGateSource.get();
- if(!dependency||(!intent.retreat&&(!source.attackCenter||s.gates.size()!=1))||dependency->attackGate!=cut.gate||
+ if(!dependency||(!intent.retreat&&!source.attackCenter)||dependency->attackGate!=cut.gate||
     dependency->attackGateMechanism!=cut.mechanism||dependency->actor!=c.actor||dependency->body!=c.body||
     route.attackGate!=cut.gate||route.attackGateMechanism!=cut.mechanism||
     !gateFlightHomeRetired(s,*dependency)||intent.routeCursor>route.points.size()/2)return false;
- for(const auto& [id,peer]:s.gates)if(id!=cut.gate&&(!peer.crossings.empty()||
-    gateMotionPending(peer,s.clockThrough)||gateMotionEnd(peer)>s.clockThrough||
-    gateOpening(peer,s.clockThrough)!=peer.target))return false;
  // Ignore the envelope of the removed leaf. Every remaining mechanism
  // still bounds the retained corridor, along with terrain and the proxies.
  const auto clearSegment=[&](double x,double z,double nx,double nz){
@@ -2804,6 +2828,20 @@ int stageGateRuin(double entity,double mechanism,double actor,double body,double
  if(result==1)s.barrierProposal.gateRuin=std::move(cut);
  return result;
 }
+int stageStationaryGateRuin(double entity,double mechanism,double actor,double body,double attack,double strikeTicket,
+                           double end,std::array<int,3>& ids){
+ auto& s=state();
+ if(!integer(entity)||!integer(mechanism)||!integer(actor)||!integer(body)||!integer(attack)||!integer(strikeTicket)||
+    !std::isfinite(end)||end<=s.effectiveTime||end-s.effectiveTime>.020000001)return -1;
+ auto witness=gateRuinFinishedStrike(s,uint64_t(entity),uint64_t(mechanism),uint64_t(actor),uint64_t(body));
+ if(!witness||(*witness)[5]!=attack||(*witness)[6]!=strikeTicket)return -2;
+ PendingBarrierProposal::GateRuin cut{uint64_t(entity),uint64_t(mechanism),{
+   uint64_t(actor),uint64_t(body),0,0,0,0,end,nullptr,nullptr,nullptr},witness};
+ if(!gateRuinSourceCurrent(s,cut))return -2;
+ const int result=spatialIntentStageGateRemoval(entity,ids);
+ if(result==1)s.barrierProposal.gateRuin=std::move(cut);
+ return result;
+}
 int consumeGateRuin(double session,double ticket,double gate,double mechanism,double end,std::array<int,3>& ids,
                     int(*apply)(const SpatialWorldProposalInput&)){
  auto& s=state();auto& p=s.barrierProposal;
@@ -2815,18 +2853,19 @@ int consumeGateRuin(double session,double ticket,double gate,double mechanism,do
     s.intentSequence!=p.intents||s.sequence!=p.facts||s.gateRevision!=p.gates||
     executionWorldStamp()!=p.world||!gateRuinSourceCurrent(s,cut))return -2;
  uint64_t moved=0,pinChanges=0;
- if(!verifyRuinRouteAdvance(s,s.routeSlots[c.slot],p.at,end,moved,pinChanges)||
+ if((!cut.stationaryStrike&&!verifyRuinRouteAdvance(s,s.routeSlots[c.slot],p.at,end,moved,pinChanges))||
     !ruinMotionRevisionsMatch(s,p,moved,pinChanges))return -2;
  const auto owner=s.gates.find(cut.gate);
  if(owner->second.navigationBarriers!=p.barrierAddition->gate.at(cut.gate).navigationBarriers)return -2;
  auto node=s.gates.extract(owner);
  if(apply(p.worldInput)!=1){s.gates.insert(std::move(node));return -6;}
  ids=node.mapped().navigationBarriers;
- auto& route=s.routeSlots[c.slot];
- route.attackGate=route.attackGateMechanism=0;
+ auto* route=cut.stationaryStrike?nullptr:&s.routeSlots[c.slot];
+ if(route)route->attackGate=route->attackGateMechanism=0;
+ if(cut.stationaryStrike)s.finishedAnimalStrikes.at(c.actor).retiredGateTicket=p.ticket;
  clearWorldMutationProposal(p);
  const auto before=executionWorldStamp();s.gateRevision++;cancelGateMotionProposal(s);updateGateStaticDomain(s);acknowledgeGateSupport(s,before);
- route.staticProofStamp=executionWorldStamp();
+ if(route)route->staticProofStamp=executionWorldStamp();
  return 1;
 }
 int takeCenterRuin(double session,double ticket,double end,SpatialWorldProposalInput& out){
@@ -5642,17 +5681,39 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_center_after_collapse(double actor,doub
   SpatialBodyView origin;
   const auto& gateSource=finished.gateSource;
   const auto gate=s.gates.find(finished.target);
-  const bool gateSuccessor=gateSource&&finished.center==targetId&&s.gates.size()==1&&gate!=s.gates.end()&&
+  const bool gateSuccessor=gateSource&&finished.center==targetId&&gate!=s.gates.end()&&
     gate->second.mechanism==gateSource->attackGateMechanism&&gate->second.crossings.empty()&&
     gateMotionEnd(gate->second)<=s.clockThrough&&gateFlightHomeRetired(s,*gateSource);
-  const bool previousMatches=previous!=s.targets.end()&&previous->second.active&&previous->second.damageKnown&&
+  const bool gateRetired=gateSource&&finished.retiredGateTicket>finished.ticket&&finished.center==targetId&&
+    gate==s.gates.end()&&gateSource->attackGate==finished.target&&gateFlightHomeRetired(s,*gateSource)&&
+    (previous==s.targets.end()||(previous->second.kind==3&&previous->second.damageKnown&&previous->second.status==2));
+  const bool previousMatches=gateRetired||(previous!=s.targets.end()&&previous->second.active&&previous->second.damageKnown&&
     previous->second.status==1&&(gateSuccessor?previous->second.kind==3:
-      finished.target==finished.center&&previous->second.kind==4);
+      finished.target==finished.center&&previous->second.kind==4));
   if(finished.attack!=attack||finished.target==targetId||!previousMatches||
      target==s.targets.end()||!intactAttackCenter(target->second)||
      s.attackRouteInput.size()!=size_t(count)*2||s.attackRouteInput.back()!=float(approachZ)||
      s.attackRouteInput[size_t(count)*2-2]!=float(approachX)||!spatialReadBody(finished.body,origin))return -2;
   const auto pendingGate=gateSuccessor?finished.gateSource:nullptr;
+  if((pendingGate&&s.gates.size()>1)||gateRetired){
+    const auto clear=[&](double x,double z,double nx,double nz,double radius){
+      return pendingGate?attackGateSegmentClear(finished.target,pendingGate->attackGateMechanism,x,z,nx,nz,radius)==1:
+        spatial_animal_attack_segment_clear(x,z,nx,nz,radius)==1;
+    };
+    double x=origin.x,z=origin.z;
+    for(int i=0;i<count;i++){
+      const double nx=s.attackRouteInput[size_t(i)*2],nz=s.attackRouteInput[size_t(i)*2+1];
+      if(!clear(x,z,nx,nz,origin.r)){
+        const int alternative=spatialWorldGateSuccessorRoute(origin.x,origin.z,approachX,approachZ,origin.r,clear);
+        const float* points=spatial_world_route_ptr();
+        if(alternative<=0||alternative>4096||!points)return -6;
+        s.attackRouteInput.assign(points,points+size_t(alternative)*2);
+        count=alternative;
+        break;
+      }
+      x=nx;z=nz;
+    }
+  }
   const int result=requestAnimalAttackRoute(actor,targetId,targetId,origin,double(finished.body),count,
     approachX,approachZ,0,finished.yaw,finished.phase);
   if(result==1&&pendingGate)s.activeIntents.at(uint64_t(actor)).animalRouteRequest->collapsingGateSource=pendingGate;

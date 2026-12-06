@@ -106,8 +106,30 @@ function copyWallCollapse(value,boundary){
       previous.ticket>=boundary.ticket||previous.effectiveTime>at))throw TypeError('Invalid native solid wall collapse');
  return Object.freeze({at,end,clockSequence,previous,...(rate===1?{}:{rate})});
 }
+export const isNativeGateRuin=reference=>[11,12,13].includes(reference?.version);
 export const gateRuinAnimalRoute=reference=>reference?.version===11?reference.retreat:reference?.version===12?reference.approach:null;
 export function copyNativeBarrierAdditionReference(value){
+ if(value?.version===13){
+  if(!only(value,['kind','version','worldBoundary','sourceControlSequence','removal','collapse','finishedStrike','retainedTerrain'])||
+     value.kind!=='native-barrier-addition-reference'||!Number.isSafeInteger(value.sourceControlSequence)||value.sourceControlSequence<1)
+    throw TypeError('Invalid stationary gate ruin reference');
+  const worldBoundary=copyNativeWorldBoundary(value.worldBoundary);
+  if(!worldBoundary)throw TypeError('Missing stationary gate ruin boundary');
+  const removal=copyPreparedRemoval(value.removal),collapse=copyWallCollapse(value.collapse,worldBoundary);
+  const finished=value.finishedStrike;
+  if(!only(finished,['proof','at'])||!Number.isFinite(finished.at))throw TypeError('Missing finished gate strike');
+  const proof=copyNativeAnimalCropAttestation(finished.proof,27),source=proof.reference;
+  const previous=collapse.previous,original=source.worldBoundary;
+  const retained=value.retainedTerrain===true&&previous&&previous.authorityEpoch===original.authorityEpoch&&
+    previous.nativeSession===original.nativeSession&&previous.ticket>original.ticket&&previous.effectiveTime>=original.effectiveTime;
+  if(Object.keys(removal).length!==3||!previous||collapse.rate||
+     source.purpose!=='gate'||removal.entityId!=='structure-'+source.targetId||
+     Object.hasOwn(value,'retainedTerrain')&&!retained||!retained&&!sameNativeWorldBoundary(original,previous)||
+     proof.assignmentSequence>=value.sourceControlSequence||finished.at<source.endTime||finished.at>collapse.at)
+    throw TypeError('Stationary gate ruin lost its finished strike');
+  return Object.freeze({kind:value.kind,version:13,worldBoundary,sourceControlSequence:value.sourceControlSequence,
+    removal,collapse,finishedStrike:Object.freeze({proof,at:finished.at}),...(retained?{retainedTerrain:true}:{})});
+ }
  if(value?.version===11||value?.version===12){
   const approach=value.version===12,field=approach?'approach':'retreat';
   if(!only(value,['kind','version','worldBoundary','sourceControlSequence','removal','collapse',field,...(approach?['retainedTerrain']:[])])||

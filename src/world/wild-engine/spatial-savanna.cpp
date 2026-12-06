@@ -3395,6 +3395,15 @@ EMSCRIPTEN_KEEPALIVE int spatial_gate_ruin_stage(double gate,double mechanism,do
  preview.header={1,identity[0],identity[1],identity[3],2,0,double(terrainInputRevision),double(overlayRevision),double(residencyRevision)};
  worldResourcePreview=std::make_shared<WorldResourcePreview>(std::move(preview));return 1;
 }
+EMSCRIPTEN_KEEPALIVE int spatial_gate_ruin_stationary_stage(double gate,double mechanism,double actor,double body,
+                                                            double attack,double strikeTicket,double end){
+ WorldResourcePreview preview;preview.collapse=WorldResourcePreview::Collapse::Gate;
+ const int result=stageStationaryGateRuin(gate,mechanism,actor,body,attack,strikeTicket,end,preview.gateRemovalIds);
+ if(result!=1)return result;
+ std::array<double,6> identity{};if(spatialIntentWorldProposalSnapshot(identity)!=1)return -2;
+ preview.header={1,identity[0],identity[1],identity[3],2,0,double(terrainInputRevision),double(overlayRevision),double(residencyRevision)};
+ worldResourcePreview=std::make_shared<WorldResourcePreview>(std::move(preview));return 1;
+}
 EMSCRIPTEN_KEEPALIVE int spatial_gate_ruin_consume(double session,double ticket,double gate,double mechanism,double end){
  if(!worldResourcePreview||worldResourcePreview->collapse!=WorldResourcePreview::Collapse::Gate||
     worldResourcePreview->header[1]!=session||worldResourcePreview->header[2]!=ticket)return -1;

@@ -1,3 +1,4 @@
+import {isNativeGateRuin} from '../native-barrier-addition.js';
 import {wallCollisionFrame} from '../wall-collision-frame.js';
 import {gateFrameFootprints,gateScale,isFixedGate,nativeGateModelId} from '../gate-passages.js';
 
@@ -101,7 +102,7 @@ export function fixedBarrierOwnerMatches(wall,owner){
 }
 
 export function solidWallRuinMatches(wall,reference,owner=reference.removal){
-  if(reference.version===11||reference.version===12)return owner?.entityId===wall?.id&&wall?.kind==='wall'&&wall.gate===true&&
+  if(isNativeGateRuin(reference))return owner?.entityId===wall?.id&&wall?.kind==='wall'&&wall.gate===true&&
     wall.status==='ruined'&&wall.hp===0&&wall.gateOpen===0&&wall.collapseRemaining<=1e-9;
   return !!reference.collapse&&!!owner&&wall?.status==='ruined'&&wall.hp===0&&
     Number.isFinite(wall.collapseRemaining)&&wall.collapseRemaining<=1e-9&&

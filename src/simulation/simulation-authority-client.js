@@ -203,7 +203,7 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
             if(retainedFixedGate)evidence.retainedFixedGate=retainedFixedGate;
             if(pendingGateRuin)evidence.pendingGateRuin=pendingGateRuin;
             const at=members[0]?.execution.executedThrough??encounter?.at??pendingFlight?.at??pendingWorkers?.at??cropWave?.at??
-              gateMotion?.heldAt??preparedGate?.effectiveTime??cut?.effectiveTime;
+              gateMotion?.heldAt??pendingGateRuin?.collapse.at??preparedGate?.effectiveTime??cut?.effectiveTime;
             if(cut&&at<cut.effectiveTime||pendingRuin&&at!==pendingRuin.boundary.effectiveTime||
                pendingGateRuin&&at!==pendingGateRuin.collapse.at||cropWave&&at!==cropWave.at||
                pendingWorkers?.version===5&&at!==pendingWorkers.at||

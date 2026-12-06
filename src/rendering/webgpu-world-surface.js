@@ -244,6 +244,17 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    if(nativeShieldProposal&&(barrierTemplate||stopTemplate||messages.length||!retainsNativeAssignments&&!nativeShieldProposal.nativeShieldCropStop))throw Error('Native shield requires its retained geometry-only proposal');
    if(nativeCenterRuin&&(nativeShieldProposal||barrierTemplate||stopTemplate||messages.length||!retainsNativeAssignments||
       !sameNativeWorldBoundary(nativeCenterRuin.boundary,proposedWorldBoundary)))throw Error('Native center ruin requires its own geometry-only proposal');
+   if(barrierTemplate?.finishedStrike){
+    const {proof,at}=barrierTemplate.finishedStrike,ref=proof.reference,id='animal-'+ref.actorId;
+    const animal=state.raid?.animals.find(row=>row.id===id),target=state.structures.find(row=>row.id===barrierTemplate.removal.entityId);
+    if(animal?.status!=='walking'||animal.attackId!=='attack-'+proof.attackId||!animal.hitApplied||
+       animal.targetId||animal.reservation||animal.x!==ref.x||animal.z!==ref.z||animal.heading!==ref.yaw||
+       animal.motionPhase!==ref.phase||target?.status!=='collapsing'||target.hp!==0||
+       !state.events.some(event=>event.type==='AnimalLogicalHit'&&event.attackId===animal.attackId&&
+         event.targetId===target.id&&event.simulationTime===at&&event.presentation?.target?.gate===true)||
+       !roster?.get(id)?.root.visible||roster.nativeCropReference(ref.actorId))
+      throw Error('Stationary gate ruin lacks its confirmed body and finished strike');
+   }
    if(nativeCenterRuin?.finishedStrikes?.some(row=>{
       const actorId=row.proof.reference.actorId;
       return !nativeCenterRuinPriorStrikeMatches(state,row)||!roster?.get('animal-'+actorId)?.root.visible||
@@ -1190,6 +1201,17 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     const stationary=encounter?.version===3,at=members[0]?.execution.executedThrough??encounter?.at??
       unacquiredFlight?.at??pendingWorkers?.at??guardianFall?.at??cropWave?.at??pendingGateMotion?.proposal.worldBoundary.effectiveTime??
       (refugeGates?boundary.effectiveTime:state.elapsed);
+    const stationaryGate=(pendingGateRuin??fixedBarrier)?.finishedStrike;
+    const stationaryGateCurrent=()=>{
+      if(!stationaryGate)return true;
+      const {proof,at:finishedAt}=stationaryGate,ref=proof.reference;
+      const actor=state.raid?.animals.find(row=>row.id==='animal-'+ref.actorId);
+      return state.elapsed===at&&fixedBarrierCurrent()&&actor?.status==='walking'&&actor.hitApplied&&
+        actor.attackId==='attack-'+proof.attackId&&actor.hitsRemaining===1&&!actor.targetId&&!actor.reservation&&
+        actor.x===ref.x&&actor.z===ref.z&&actor.heading===ref.yaw&&actor.motionPhase===ref.phase&&
+        state.events.some(event=>event.type==='AnimalLogicalHit'&&event.attackId===actor.attackId&&
+          event.targetId==='structure-'+ref.targetId&&event.simulationTime===finishedAt&&event.presentation?.target?.gate===true);
+    };
     const fallCurrent=()=>workers?.get('worker-'+encounter.workerId)?.recoveredFallCurrent(encounter)===true;
     const retreatPoseCurrent=fact=>fact.presentation?.elapsed===encounter.impactAt&&
       fact.presentation.x===encounter.x&&fact.presentation.z===encounter.z&&state.events.some(origin=>{
@@ -1281,7 +1303,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       stationaryMotors&&sameNativeWorldBoundary(replayed,gateMotion.previousWorldBoundary)||
       unattendedMotors&&gateMotion.heldAt!==undefined&&(!replayed||nativeRecoveryCovers(gateMotion.previousWorldBoundary,replayed))||
       pendingNightApproach&&(!replayed||nativeRecoveryCovers(gateMotion.previousWorldBoundary,replayed))||
-      (stationary||woundedHome||nightHome||pendingFlight||farmArrival||unacquiredFlight||stationaryRefuge||ordinaryWorkers||workerTask||guardianFall||cropWave?.stationary||waitingBirth||pendingBirth||intermission||members.some(member=>member.crop))&&
+      (pendingGateRuin?.finishedStrike||fixedBarrier?.finishedStrike||stationary||woundedHome||nightHome||pendingFlight||farmArrival||unacquiredFlight||stationaryRefuge||ordinaryWorkers||workerTask||guardianFall||cropWave?.stationary||waitingBirth||pendingBirth||intermission||members.some(member=>member.crop))&&
       (!replayed||nativeRecoveryCovers(boundary,replayed));
     const recoveredStops=[],recoveredStopMotors=new Set();
     const current=()=>!closed&&timelineRecovering&&firstReplacementFrame===null&&recoveryHold!==null&&recoveryHold===source.holdId&&
@@ -1413,9 +1435,10 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
           profile.kind===17?workers.recoveredTaskSettlementCurrent(actorId,ref):profile.stopProjectionMatches?workers.recoveredStoppedWorkerCurrent(actorId,ref,profile):profile.kind===21?workers.recoveredIdleCycleCurrent(actorId,ref):
           profile.kind===20?workers.recoveredInitialIdleBodyCurrent(actorId,ref):workers.nativeRouteCurrent(actorId,resources.nativeRoute)))
         throw Error('Replayed rig is no longer current');
-      const finishedRows=recoveredCropWaveFinishedBodies(cropWave);
-      const finishedRigs=finishedRows?await Promise.all(cropWave.finished.map(({proof})=>roster.prepareRecoveredStationaryCrop(proof.reference,
-        {signal:ownerSignal,isCurrent:waveCurrent}))):[];
+      const gateFinish=pendingGateRuin??fixedBarrier;
+      const finishedRows=recoveredCropWaveFinishedBodies(cropWave,gateFinish);
+      const finishedRigs=finishedRows?await Promise.all((gateFinish?.finishedStrike?[gateFinish.finishedStrike]:cropWave.finished).map(({proof})=>roster.prepareRecoveredStationaryCrop(proof.reference,
+        {signal:ownerSignal,isCurrent:gateFinish?.finishedStrike?stationaryGateCurrent:waveCurrent}))):[];
       const stationaryRigs=waitingBirth||pendingBirth?await Promise.all([
         ...(cropWave.waiting?.bodies??[]).map(row=>roster.prepareRecoveredStationaryCrop(row,
           {signal:ownerSignal,isCurrent:waveCurrent,waiting:true})),
