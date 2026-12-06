@@ -1428,7 +1428,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    if((motion?.mode!==1&&motion?.mode!==2)||!motion.gateScoped||motion.arrived||
       motion.executedThrough!==game.elapsed||motion.body!==nativeBodies.id(animal.id)||
       motion.targetX!==site.exit.x||motion.targetZ!==site.exit.z||motion.x!==animal.x||motion.z!==animal.z||
-      motion.yaw!==animal.heading||motion.phase!==animal.motionPhase)return null;
+      motion.phase!==animal.motionPhase)return null;
+   // A just-acquired retreat can reach the ruin substep before its first movement.
+   if(motion.yaw!==animal.heading&&!(allowCollapsing&&motion.mode===2&&site.target.status==='collapsing'&&
+      planner.nativeAnimalCropRouteExecution(animal.id,{allowCollapsingGateOrigin:true})))return null;
    return animal;
   }
   function gateStrikeCheckpoint(){
@@ -3128,7 +3131,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       return {kind:'native-initial-idle-body-execution',...body};
     }
     return kind===27?planner.nativeAnimalCropStrikeExecution('animal-'+actorId):
-      kind===26?planner.nativeAnimalCropRouteExecution('animal-'+actorId,{allowArrivedApproach:true}):
+      kind===26?planner.nativeAnimalCropRouteExecution('animal-'+actorId,{allowArrivedApproach:true,allowCollapsingGateOrigin:true}):
       kind===18?planner.nativeHomeRouteExecution(actorId):kind===21?planner.nativeIdleCycleExecution(actorId):
       kind===22?planner.nativeIdleStrollExecution(actorId):planner.nativeFarmArrivalRouteExecution(actorId);
   }

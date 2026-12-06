@@ -1125,7 +1125,8 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       const execution=action?nativeTaskActionExecution(nativeTaskActionActor(recoveredWorkerRoute.proof.reference.request)):
         settlement?nativeSettledWorkerExecution(recoveredWorkerRoute.proof.reference.actorId):
         strike?nativeAnimalCropStrikeExecution('animal-'+recoveredWorkerRoute.proof?.reference?.actorId):
-        crop?nativeAnimalCropRouteExecution('animal-'+data[0],{allowArrivedApproach:true}):profile.kind===18?nativeHomeRouteExecution(data[0]):
+        crop?nativeAnimalCropRouteExecution('animal-'+data[0],{allowArrivedApproach:true,allowCollapsingGateOrigin:true}):
+        profile.kind===18?nativeHomeRouteExecution(data[0]):
         profile.kind===22?nativeIdleStrollExecution(data[0]):task?nativeTaskExecution(data[0]):
         carry?nativeDeliveryExecution(data[0]):nativeFarmArrivalRouteExecution(data[0]);
       const binding=task?nativeTaskStartBinding(data[0]):execution?.binding;
@@ -2285,7 +2286,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       live?.center===reference.centerId&&live.centerX===target.x&&live.centerZ===target.z&&
       live.targetX===target.x&&live.targetZ===target.z;
   }
-  function nativeAnimalCropRouteExecution(actorId,{sharedCut=false,flightWorker=null,flightHome=null,refuge=null,ruin=null,pendingRuin=null,allowArrivedApproach=false,allowInitialTangent=false,wave=false}={}){
+  function nativeAnimalCropRouteExecution(actorId,{sharedCut=false,flightWorker=null,flightHome=null,refuge=null,ruin=null,pendingRuin=null,allowArrivedApproach=false,allowInitialTangent=false,allowCollapsingGateOrigin=false,wave=false}={}){
     const proof=acquiredAnimals.get(numericId(actorId)),r=proof?.reference;
     if(r?.kind!==26||actorId!=='animal-'+r.actorId)return null;
     const world=nativeWorldBoundary();
@@ -2296,7 +2297,9 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     }
     const animal=owningState?.raid?.animals.find(row=>row.id===actorId);
     const live=animal&&nativeAnimalCropState(actorId),binding=live&&nativeAnimalRouteBinding(actorId);
-    const origin=(wave||allowInitialTangent)&&!live?.arrived&&live?.executedThrough===r.worldBoundary.effectiveTime;
+    const collapsingGateOrigin=allowCollapsingGateOrigin&&r.purpose==='retreat'&&live?.gateScoped&&
+      shelteredGateRetreatSubject(owningState,animal,{allowCollapsing:true})?.target.status==='collapsing';
+    const origin=(wave||allowInitialTangent||collapsingGateOrigin)&&!live?.arrived&&live?.executedThrough===r.worldBoundary.effectiveTime;
     const heading=animal?.heading??(wave&&origin?0:undefined),phase=animal?.motionPhase??(wave&&origin?0:undefined);
     const arrived=live?.arrived&&(refuge?nativeRefugeApproachEndpoint(world,proof,live.executedThrough,refuge):
       allowArrivedApproach&&nativeAnimalApproachEndpoint(world,proof,live.executedThrough));

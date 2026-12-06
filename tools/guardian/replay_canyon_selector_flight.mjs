@@ -3,6 +3,7 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {constants, setPriority} from 'node:os';
 import {MessageChannel} from 'node:worker_threads';
+import {floorFloat32} from '../../src/float32-time.js';
 import {deserialize,serialize} from '../../src/persistence/snapshots.js';
 import {prepareWorkerCheckpoint} from '../../src/persistence/prepare-worker-checkpoint.js';
 import {prepareSavedWorkerCheckpoint} from '../../src/simulation/repair-saved-village.js';
@@ -330,6 +331,9 @@ try {
     boundaries.push({gateCollapseHeldRetreat:await verifySavedGateMotion({...lethal,holdRetreat:true})});
     boundaries.push({gateCollapseDrawReplacement:await verifySavedGateMotion({...lethal,loseDrawAtGate:'collapsing'})});
     boundaries.push({gateRuinDrawReplacement:await verifySavedGateMotion({...lethal,loseDrawAtGate:'ruined'})});
+    for(const phase of ['READY','fence']){
+      boundaries.push({gateRuinInterrupted:await verifySavedGateMotion({...lethal,interruptRuinAt:phase,holdRetreat:phase==='READY'})});
+    }
   }
   boundaries.push({rates,paused,shared,drained:true,restoredGateRetreats,...(cold&&{cold}),...(desertGate&&{restoredGateStrikes,restoredGateApproaches})});
   assert.deepEqual([...authority.faults, ...authority.errors, ...errors], []);
@@ -343,7 +347,7 @@ try {
   receiver.dispose();
 }
 
-async function verifySavedGateMotion({snapshot,epoch,approach=false,retreat=false,lethal=false,holdRetreat=false,loseDrawAtGate=null},loseDraw=false){
+async function verifySavedGateMotion({snapshot,epoch,approach=false,retreat=false,lethal=false,holdRetreat=false,loseDrawAtGate=null,interruptRuinAt=null},loseDraw=false){
   const {initial}=prepareSavedWorkerCheckpoint(snapshot,catalog,{module:wasm,normalizeForStart:true});
   const saved=deserialize(initial.snapshot),before=saved.raid.animals[0];
   const cut=approach||retreat?shelteredGateRouteStartup(saved):shelteredCenterStrikeStartup(saved);
@@ -358,11 +362,15 @@ async function verifySavedGateMotion({snapshot,epoch,approach=false,retreat=fals
     assert.equal(shelteredGateRouteStartup(changed),null);
   }
   saved.pauses.push('loading-reveal');
-  let heldRetreat,readyRetreat;
+  let heldRetreat,readyRetreat,abandonedRuin,releaseRuinReady,finishRuinFence,ruinRelease;
   const restored=await nativeProductionAuthority(saved,{...initial,emptyBeastPhysics:true,onReady(record){
     if(holdRetreat&&record.kind==='animal-crop-route'&&!heldRetreat){
       heldRetreat=record;
       return new Promise(resolve=>{readyRetreat=resolve;});
+    }
+    if(interruptRuinAt&&record.resources.nativeBarrierAddition?.version===11&&!abandonedRuin){
+      abandonedRuin=record;
+      if(interruptRuinAt==='READY')return new Promise(resolve=>{releaseRuinReady=resolve;});
     }
   }});
   try{
@@ -382,6 +390,20 @@ async function verifySavedGateMotion({snapshot,epoch,approach=false,retreat=fals
     assert.deepEqual([reference.x,reference.z,reference.yaw,reference.phase],[before.x,before.z,before.heading,before.motionPhase]);
     assert.equal((await restored.command({kind:'resume',reason:'loading-reveal'})).elapsed,cut.at);
     if(loseDraw)return await verifyGateDrawReplacement(restored,{strike:!approach&&!retreat,retreat});
+    if(interruptRuinAt==='fence'){
+      const send=restored.controlPort.postMessage;
+      restored.controlPort.postMessage=message=>{
+        if(message.type==='IntentMutationQuiesce'&&message.preparedBarrierAdditionTemplate?.version===11&&!finishRuinFence){
+          const queue=restored.gpu.device.queue,wait=queue.onSubmittedWorkDone;
+          queue.onSubmittedWorkDone=()=>{
+            queue.onSubmittedWorkDone=wait;
+            return new Promise(resolve=>{finishRuinFence=resolve;});
+          };
+        }
+        if(message.type==='IntentMutationRelease'&&finishRuinFence&&!ruinRelease)ruinRelease=message;
+        send(message);
+      };
+    }
     const hits=[],damage=[];
     let current=saved,checkedRetreat=false,ruinFrame=null,remaining,retreatPrelude=null;
     for(let i=0;i<(holdRetreat ? 1800 : 900)&&current.raid;i++){
@@ -402,6 +424,23 @@ async function verifySavedGateMotion({snapshot,epoch,approach=false,retreat=fals
         await flush();
         readyRetreat();
         readyRetreat=null;
+      }
+      if(interruptRuinAt){
+        let finished=false;
+        Promise.resolve(advance).then(()=>{finished=true;},()=>{finished=true;});
+        const reachedCut=()=>interruptRuinAt==='READY'?!!releaseRuinReady:!!finishRuinFence;
+        await presentUntil(restored,()=>finished||reachedCut());
+        if(reachedCut()){
+          const settleOldDraw=async()=>{
+            if(finishRuinFence){
+              finishRuinFence();
+              await presentUntil(restored,()=>!!ruinRelease);
+              assert.equal(ruinRelease.committed,false);
+            }
+          };
+          return await verifyGateDrawReplacement(restored,{strike:false,retreat:true,gateState:'collapsing',
+            interruption:{phase:interruptRuinAt,advance,record:abandonedRuin,settleOldDraw,releaseReady:releaseRuinReady}});
+        }
       }
       const result=await advance;
       if(result.centerMotionPublication?.kind===26&&holdRetreat){
@@ -442,7 +481,7 @@ async function verifySavedGateMotion({snapshot,epoch,approach=false,retreat=fals
       }
     }
     assert.equal(current.raid,null);
-    assert.equal(loseDrawAtGate,null,'Requested gate loss cut was never drawn');
+    assert(!loseDrawAtGate&&!interruptRuinAt,'Requested gate loss cut was never reached');
     assert(lethal?ruinFrame:checkedRetreat||retreat);
     if(holdRetreat)assert(retreatPrelude&&heldRetreat.committed);
     assert.equal(current.workers[0].status,'home');
@@ -455,10 +494,18 @@ async function verifySavedGateMotion({snapshot,epoch,approach=false,retreat=fals
     assert.deepEqual([...restored.faults,...restored.errors],[]);
     assert.equal((await restored.client.disposeAsync()).disposed,true);
     return {elapsed:cut.at,clipAge,attack:before.attackId,damage,absence:absence.sequence,drained:true,...(lethal&&{ruinFrame}),...(holdRetreat&&{retreatPrelude})};
-  }finally{readyRetreat?.();await restored.close();}
+  }finally{readyRetreat?.();releaseRuinReady?.();await restored.close();}
 }
 
-async function verifyGateDrawReplacement(restored,{strike,retreat,gateState=null}){
+async function presentUntil(restored,condition){
+  const deadline=Date.now()+15000;
+  while(!condition()){
+    assert(Date.now()<deadline,'Missing gate ruin preparation transition');
+    await restored.present();
+  }
+}
+
+async function verifyGateDrawReplacement(restored,{strike,retreat,gateState=null,interruption=null}){
   for(let i=0;i<(gateState?0:10);i++){
     await restored.command({kind:'advance',seconds:.05,steps:1,nightFastForward:false});
     await restored.present();
@@ -467,16 +514,28 @@ async function verifyGateDrawReplacement(restored,{strike,retreat,gateState=null
   const lastFrame=restored.host.inspect().nativeRouteFrame;
   const last=lastFrame.bindings.find(row=>row.nativeAnimalCrop?.purpose===purpose);
   assert.equal(last.nativeAnimalCrop.kind,kind);
-  assert(last.relativeTime>.1);
-  const frozen=restored.snapshot();
+  assert(last.relativeTime>.1||interruption&&last.relativeTime>=0);
+  const recoveryHold=30,loss={forLostDraw:true,lossHoldId:recoveryHold};
+  const template=interruption?.record.resources.nativeBarrierAddition;
+  const before=interruption?null:restored.snapshot();
+  const losing=interruption?restored.authority.quiesceNativeIntentProduction(loss):null;
+  losing?.catch(()=>{});
+  await interruption?.settleOldDraw();
   restored.gpu.device.destroy();
   restored.retireResourceEndpoint();
-  const recoveryHold=30,loss={forLostDraw:true,lossHoldId:recoveryHold};
-  const hold=await restored.authority.quiesceNativeIntentProduction(loss);
+  interruption?.releaseReady?.();
+  const hold=await (losing??restored.authority.quiesceNativeIntentProduction(loss));
   const retired=await restored.authority.flushNativeResourcePreparation({...loss,allowRetired:true});
   assert(retired.terminal&&retired.callbacksSettled);
+  const stopped=interruption&&await interruption.advance,resumeCut=stopped?.pendingRuinRecoveryCut;
+  if(interruption){
+    assert(resumeCut&&!interruption.record.committed&&!stopped.events.some(event=>event.type==='StructureRuined'));
+    assert.equal(stopped.elapsed,template.collapse.at);
+    assert.deepEqual(resumeCut.worldBoundary,template.collapse.previous);
+  }
+  const frozen=before??JSON.parse(stopped.snapshot);
   const route=await restored.authority.terminalWorkerRoute(loss);
-  assert.deepEqual(restored.snapshot().raid.animals,frozen.raid.animals);
+  if(!interruption)assert.deepEqual(restored.snapshot().raid.animals,frozen.raid.animals);
   const ruined=gateState==='ruined',member={kind,actorId:last.nativeAnimalCrop.actorId};
   assert.deepEqual(route,ruined?{version:2,retainedFixedGate:true,members:[member]}:member);
 
@@ -484,7 +543,9 @@ async function verifyGateDrawReplacement(restored,{strike,retreat,gateState=null
   const session='production-control';
   let replacement;
   try{
-    replacement=await fixture({capabilities:{nativeAnimalCropVersion:1}},{intentControl:{port:port2,session,recoveryHold}});
+    replacement=await fixture({capabilities:{nativeAnimalCropVersion:1,
+      ...(interruption?{nativeBarrierAdditionVersion:1,nativeBarrierAdditionClockVersion:1}:{})}},
+      {intentControl:{port:port2,session,recoveryHold}});
     const {recoveredWorkerRoute:recovery}=await restored.authority.attachHeldWorkerRoute(port1,session,recoveryHold,hold,route)
       .catch(error=>{throw new Error(replacement.host.inspect().errors.join('\n')||error.message,{cause:error});});
     const source=ruined?recovery.members[0]:recovery;
@@ -516,7 +577,13 @@ async function verifyGateDrawReplacement(restored,{strike,retreat,gateState=null
     await submission;
     const draw=await restored.authority.checkHeldDraw(recoveryHold,hold,route);
     const age=captureNativeRoutePickFrame(replacement.host.inspect()).getAnimalCropAge(reference);
-    assert.equal(age,last.relativeTime);
+    if(interruption){
+      assert.deepEqual(reference,template.retreat.reference);
+      assert.equal(age,floorFloat32(frozen.elapsed-epoch));
+      if(interruption.phase==='READY')assert.equal(age,0);
+      const animal=frozen.raid.animals[0],{x,z,yaw,phase}=source.execution;
+      assert.deepEqual([x,z,yaw,phase],[animal.x,animal.z,animal.heading,animal.motionPhase]);
+    }else assert.equal(age,last.relativeTime);
     const drawn=ruined?draw.members[0]:draw;
     assert.equal(age,drawn.relativeTime);
     assert.deepEqual(drawn.nativeAnimalCrop,reference);
@@ -525,6 +592,27 @@ async function verifyGateDrawReplacement(restored,{strike,retreat,gateState=null
       assert.equal(draw.removedGateId,5);
       assert.throws(()=>restored.authority.resumeNativeIntentProduction(hold),/held fixed gate world/);
       await restored.attachRecoveredResources(replacement);
+    }
+    if(interruption){
+      assert.throws(()=>restored.authority.resumeNativeIntentProduction(hold),/still owns native production/);
+      await restored.attachRecoveredResources(replacement,{cropGroups:[{ref:reference,group:replacement.group}]});
+      assert(restored.authority.resumeNativeIntentProduction(hold));
+      const replay=restored.command({kind:'advance',seconds:resumeCut.remainingSeconds,steps:1,nightFastForward:false});
+      let complete=false;
+      Promise.resolve(replay).then(()=>{complete=true;},()=>{complete=true;});
+      await presentUntil(restored,()=>complete);
+      const result=await replay;
+      assert.equal(result.elapsed,template.collapse.end);
+      assert.deepEqual(result.events.filter(event=>['StructureHit','AnimalLogicalHit','StructureRuined'].includes(event.type))
+        .map(event=>[event.type,event.targetId]),[['StructureRuined','structure-5']]);
+      const retry=restored.records.findLast(record=>record.resources.nativeBarrierAddition?.version===11);
+      const actual=retry.resources.nativeBarrierAddition;
+      assert(actual.worldBoundary.ticket>template.worldBoundary.ticket);
+      assert.deepEqual(actual.retreat,template.retreat);
+      await presentUntil(restored,()=>retry.committed&&
+        replacement.host.inspect().nativeRouteFrame.worldBoundary.ticket===actual.worldBoundary.ticket);
+      return {phase:interruption.phase,elapsed:frozen.elapsed,age,body:reference.bodyId,discarded:template.worldBoundary.ticket,
+        acquired:actual.worldBoundary.ticket,ruinedAt:result.elapsed};
     }
 
     assert(restored.authority.resumeNativeIntentProduction(hold));

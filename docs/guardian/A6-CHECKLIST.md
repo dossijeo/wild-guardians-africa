@@ -3017,9 +3017,14 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     NVIDIA acredita el primer cuadro del Draw nuevo con el mundo de
     ruina, la ruta anterior y su edad de picking. El portón carece
     de motor, la incursión termina tras un único impacto y el Draw
-    nuevo drena. Quedan la pérdida durante la preparación de la
-    retirada, la validación física antes de retirar el mecanismo y
-    el caso en que el animal aún tiene cuota de golpes.
+    nuevo drena. NVIDIA también acredita la pérdida con READY
+    retenido y durante la espera de la GPU antes del GO. En ambos
+    casos el primer cuadro recupera la retirada a edad cero, con la
+    frontera anterior a la retirada del mecanismo. Se descarta el
+    ticket preparado y se repite solo el subpaso de ruina al mismo
+    tiempo, con el mismo cuerpo.
+    Quedan la prueba física durante la caída antes de iniciar la
+    preparación y el caso en que el animal aún tiene cuota de golpes.
     [Guardado en Strike27 y recorrido continuo](performance/native-desert-civil-home-startup-20261205.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende

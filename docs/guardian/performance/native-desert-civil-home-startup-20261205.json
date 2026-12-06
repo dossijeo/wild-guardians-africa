@@ -936,6 +936,48 @@
           }
         }
       },
+      "drawReplacementBeforeRuinGo": {
+        "command": "node --no-warnings tools/guardian/replay_canyon_selector_flight.mjs --desert-gate-collapse --desert-gate-loss",
+        "preimageFailure": "The just-acquired Retreat had a native tangent and a confirmed Game heading. The authority returned no route while the mechanism was still present.",
+        "deterministic": {
+          "readyAge": 0,
+          "fenceAge": 1.3399999141693115,
+          "elapsed": 358.12590468280706,
+          "ruinAt": 358.13590468280705,
+          "discardedTicket": 5,
+          "replayedTicket": 6,
+          "proof": {
+            "local": ".cache/desert-engaged-gate/draw-loss-ruin-pending-final.log",
+            "sha256": "fd933e3da99110ad15647c4cb0b5b65d50122deaf7780f7039c2c9898d8338a9"
+          }
+        },
+        "nvidia": {
+          "scope": "Two Continue runs from the existing final strike save with 20 HP. READY held after Surface prepared its packet. The mutation fence was held in Draw before sending its acknowledgement. The old device was then destroyed.",
+          "replacementFrame": 1,
+          "replacementAt": 358.175904682807,
+          "age": 0,
+          "bodyId": 1,
+          "previousTicket": 4,
+          "discardedTicket": 5,
+          "replayedTicket": 6,
+          "ruinAt": 358.185904682807,
+          "hits": 1,
+          "ruins": 1,
+          "drained": true,
+          "ready": {
+            "ruinFrame": 4,
+            "absenceFrame": 45,
+            "local": ".cache/desert-engaged-gate/gate-ruin-pending-loss-nvidia-READY.json",
+            "sha256": "5678668d1846286474f394496f0975eb25ade0751d76a2e7f8a12e36061de011"
+          },
+          "fence": {
+            "ruinFrame": 5,
+            "absenceFrame": 49,
+            "local": ".cache/desert-engaged-gate/gate-ruin-pending-loss-nvidia-fence.json",
+            "sha256": "8436d05fc9fe5962ed8ba25da950f687abf3522d085096d9c20b02f6d9e69c33"
+          }
+        }
+      },
       "installedHeldRetreat": {
         "elapsed": 352.63590468281205,
         "clipAge": 0.4499999999995907,
