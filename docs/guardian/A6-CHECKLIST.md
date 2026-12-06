@@ -3647,7 +3647,16 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     t929,45. Conservó ambos cuerpos y el portón 6, dibujó la salida de la
     hiena y drenó. Los cinco hechos de ruina e impacto son idénticos al
     control continuo. `RaidEnded` mantiene t961,72 y cambia de `event-45`
-    a `event-46`; falta atribuir el consumo adicional de secuencia.
+    a `event-46`. Un par instrumentado confirmó que el aviso de defensas
+    consumió el número adicional. Conserva los dos ataques, las poses de
+    impacto, la retirada y el cierre en los mismos tiempos. El reloj del
+    primer cuadro de reemplazo sigue el corte confirmado al detenerse la
+    autoridad y puede quedar por delante del instante de la ruina.
+    Al retener en ambos recorridos del arnés el avance de lectura y el
+    cierre al terminar la narración, coinciden completos los ocho hechos,
+    la secuencia, los mensajes y la cola de tareas. El cuadro 1 del
+    reemplazo se presentó a t929,55 con el ticket 5 de t929,45. Pasaron
+    los 21 controles de la segunda noche y los 41 de tutorial y comparación.
     [Recibo en NVIDIA](performance/native-desert-moving-ruin-first-submit-loss-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
