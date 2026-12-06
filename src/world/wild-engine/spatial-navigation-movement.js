@@ -371,7 +371,7 @@ export function createSpatialNavigationMovement(session,state){
   // prove a native route to an inset of the already resident camera boundary.
   // This remains conservative: the whole actor must first lie outside the
   // constructed envelope, and an unknown/blocked native route is rejected.
-  view.spatialExteriorWitness=(point,radius,wallBox)=>{
+  view.spatialExteriorWitness=(point,radius,wallBox,sampleBoundary=false)=>{
     const bounds=view.activeBounds;
     if(!bounds||!(point.x-radius>wallBox[2]||point.x+radius<wallBox[0]||
       point.z-radius>wallBox[3]||point.z+radius<wallBox[1]))return false;
@@ -394,6 +394,16 @@ export function createSpatialNavigationMovement(session,state){
         if(edgeX-radius>=x0&&edgeX+radius<=x1)
           edges.push({x:edgeX,z:boundaryZ});
       }
+    if(sampleBoundary){
+      // Take half-chunk samples on either side of the projected edge points.
+      // A dune can leave the perpendicular projection outside the actor's sector.
+      const step=24,count=7;
+      for(let offset=-count;offset<=count;offset++){
+        const sx=(Math.round(x/step)+offset)*step,sz=(Math.round(z/step)+offset)*step;
+        if(sx>=x0+inset&&sx<=x1-inset)edges.push({x:sx,z:z0+inset},{x:sx,z:z1-inset});
+        if(sz>=z0+inset&&sz<=z1-inset)edges.push({x:x0+inset,z:sz},{x:x1-inset,z:sz});
+      }
+    }
     edges.sort((a,b)=>Math.hypot(point.x-a.x,point.z-a.z)-
       Math.hypot(point.x-b.x,point.z-b.z));
     const options=profile(radius,false,null);

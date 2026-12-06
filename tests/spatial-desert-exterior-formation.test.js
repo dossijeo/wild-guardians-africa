@@ -3,12 +3,47 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {deserialize,serialize} from '../src/persistence/snapshots.js';
+import {prepareSavedWorkerCheckpoint} from '../src/simulation/repair-saved-village.js';
 import {createSpatialGameSession} from '../src/world/wild-engine/spatial-game-session.js';
 import {createSpatialNavigationMovement} from '../src/world/wild-engine/spatial-navigation-movement.js';
 import {chooseRaidEntry,spawnRaid} from '../src/simulation/raids.js';
 import {raidWallEnvelope,exteriorRaidWitness} from '../src/simulation/raid-exterior-entry.js';
 import {animalSpec,operational} from '../src/simulation/rules.js';
 import {ANIMAL_ACTIONS} from '../src/simulation/animal-actions-data.js';
+
+test('Desert night with two paid gates finds a route around the dune to the resident boundary',()=>{
+  const saved=gunzipSync(readFileSync(new URL('fixtures/desierto709-two-gates-pending-night.json.gz',import.meta.url))).toString();
+  const module=new WebAssembly.Module(readFileSync(new URL('../src/world/wild-engine/spatial-savanna.wasm',import.meta.url)));
+  const catalog=JSON.parse(readFileSync(new URL('../public/content/villages.json',import.meta.url)));
+  const {initial}=prepareSavedWorkerCheckpoint(saved,catalog,{module,normalizeForStart:true});
+  const state=deserialize(initial.snapshot),loaded=new Map();
+  const session=createSpatialGameSession(module,state,{loaded:()=>loaded,nativeBootstrap:initial.nativeBootstrap});
+  try{
+    for(const key of initial.chunkKeys){
+      const [x,z]=key.split(',').map(Number);
+      if(session.core.selectChunk(x,z)<0)assert(session.core.addChunk(x,z)>=0);
+      loaded.set(key,session.core.chunkPayload());
+    }
+    const nav=createSpatialNavigationMovement(session,state),{bounds,eye,target}=initial.navigationView;
+    nav.setActiveBounds(bounds);
+    nav.setRaidView(eye,target);
+    assert.deepEqual(state.nightPlan.group,['warthog']);
+    const radius=ANIMAL_ACTIONS.animals.warthog.presentation.footprint.radius;
+    const specs=[{spec:animalSpec('warthog'),radius}];
+    const before=serialize(state),entry=chooseRaidEntry(state,specs,bounds,0,nav);
+    assert(entry,'the dune leaves a reachable boundary point away from the perpendicular projections');
+    assert.equal(serialize(state),before);
+    const box=raidWallEnvelope(state,nav),[birth,exit]=[entry.entries[0],entry.exits[0]];
+    assert(nav.segmentClear(birth,exit,radius,null,false));
+    for(const point of [birth,exit]){
+      assert(!nav.spatialExteriorWitness(point,radius,box));
+      assert(nav.spatialExteriorWitness(point,radius,box,true));
+    }
+    state.nightPlan.done=spawnRaid(state,state.nightPlan,nav);
+    assert(state.nightPlan.done);
+    assert.deepEqual(state.raid.animals.map(animal=>[animal.species,animal.hitsRemaining]),[['warthog',2]]);
+  }finally{session.dispose()}
+});
 
 test('Desert day-nine five-animal wave finds separated exterior births without changing the pending night',async()=>{
   const saved=gunzipSync(readFileSync(new URL('fixtures/desierto123-d9-exterior-formation.json.gz',import.meta.url))).toString();
@@ -37,7 +72,8 @@ test('Desert day-nine five-animal wave finds separated exterior births without c
       assert(exteriorRaidWitness(point,radius,box,nav));
       for(let j=0;j<i;j++)assert(Math.hypot(point.x-entry.entries[j].x,point.z-entry.entries[j].z)>radius+specs[j].radius+1);
     }
-    assert(spawnRaid(state,state.nightPlan,nav));
+    state.nightPlan.done=spawnRaid(state,state.nightPlan,nav);
+    assert(state.nightPlan.done);
     assert.deepEqual(state.raid.animals.map(animal=>animal.species),state.nightPlan.group);
     assert.equal(state.raid.animals.length,5);
     assert.equal(serialize(deserialize(serialize(state))),serialize(state));

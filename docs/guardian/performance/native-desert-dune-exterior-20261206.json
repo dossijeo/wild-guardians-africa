@@ -1,0 +1,89 @@
+{
+  "biome": "desierto",
+  "seed": 709,
+  "fixture": "tests/fixtures/desierto709-two-gates-pending-night.json.gz",
+  "setup": {
+    "paidGates": [
+      [
+        75,
+        11
+      ],
+      [
+        87,
+        0
+      ]
+    ],
+    "residentBounds": [
+      -24,
+      -72,
+      216,
+      168
+    ],
+    "regions": 25,
+    "checkpoint": 342.45
+  },
+  "baseline": {
+    "birth": null,
+    "missingRegions": [],
+    "failure": "None of the original exterior formations certified both endpoints."
+  },
+  "witness": {
+    "exampleInsetPoint": [
+      168,
+      -68.9
+    ],
+    "birth": {
+      "x": 93.08471694415393,
+      "z": 31.712077660375723
+    },
+    "exit": {
+      "x": 94.52299355996654,
+      "z": 34.34482534604684
+    },
+    "requiredNativeStatus": "found"
+  },
+  "hosted": {
+    "draw": "deterministic",
+    "raidSpawned": 324.7823808535468,
+    "overlap": {
+      "frame": 7,
+      "time": 324.7859046828374,
+      "homeBody": 1,
+      "approachBody": 2,
+      "age": [
+        0,
+        0
+      ]
+    },
+    "damages": [
+      {
+        "time": 352.9059046828118,
+        "target": "structure-2",
+        "hp": 580
+      },
+      {
+        "time": 357.58590468280755,
+        "target": "structure-2",
+        "hp": 560
+      }
+    ],
+    "raidEnded": 365.72590468280015,
+    "absence": {
+      "day": 1,
+      "elapsed": 365.77590468280016,
+      "frame": 14
+    },
+    "drained": true
+  },
+  "regression": {
+    "file": "tests/spatial-desert-exterior-formation.test.js",
+    "baselineHasNoEntry": true,
+    "focusedSuitePassed": 70,
+    "preexistingCameraFixtureFailures": 4,
+    "preexistingCameraFixtureError": "Plan de incursión incoherente"
+  },
+  "limits": [
+    "The working center took the two hits; neither gate collapsed.",
+    "Hardware presentation was not measured for this layout."
+  ]
+}

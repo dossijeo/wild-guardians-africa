@@ -3176,6 +3176,17 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     El caso de derrumbe con un civil aún en tránsito queda abierto.
     [Recibo y guardado](performance/native-desert-gate-target-at-birth-20261205.json).
     [Recibos](performance/native-desert-two-gate-successor-filter-20261206.json).
+
+    Con hojas compradas en (75,11) y (87,0), una duna dejaba la
+    incursión pendiente: ninguna proyección perpendicular certificaba
+    conexión exterior. Tras agotar la selección previa, se comprueban
+    muestras intermedias del borde residente mediante rutas completas
+    en WASM para el nacimiento y la retirada. Game y el Host de prueba
+    presentaron Home18 y Approach26 juntos a 324,79 s, dos golpes a la
+    casa de trabajo y la retirada. Ambas hojas conservaron 60 HP. Este
+    control usa Draw determinista. Queda por calificar en NVIDIA y no
+    cubre un derrumbe de portón.
+    [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.

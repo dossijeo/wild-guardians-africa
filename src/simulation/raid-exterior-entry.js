@@ -131,5 +131,10 @@ export function exteriorRaidEntry(state,specs,bounds,side,nav,base,camera){
    const along=detourRaidFormation(proof,specs,expanded,nav);if(along)return along;
   }
  }
- return distributedExteriorFormation(state,specs,bounds,nav,camera,focus,box);
+ const distributed=distributedExteriorFormation(state,specs,bounds,nav,camera,focus,box);
+ if(distributed||state.biome!=='desierto'||!box||!nav.spatialExteriorWitness)return distributed;
+ // Recheck the original candidate after the ordinary exterior formations.
+ // The actor still needs a native route to the resident boundary.
+ return exteriorGroupWitness(entry,specs,box,nav,(point,radius,envelope)=>
+  nav.spatialExteriorWitness(point,radius,envelope,true))?entry:null;
 }
