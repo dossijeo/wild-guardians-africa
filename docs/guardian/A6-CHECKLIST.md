@@ -3013,9 +3013,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     existente. El replay de pérdida durante la caída, con el mecanismo
     todavía presente, recupera el cuerpo y la edad ya adquiridos.
     Reanuda Retreat sin un impacto adicional y sigue rechazando el
-    guardado en esa fase. Quedan la pérdida con la retirada del
-    mecanismo ya en preparación o confirmada, la validación física
-    de estos cortes y el caso en que el animal aún tiene cuota de golpes.
+    guardado en esa fase. Tras confirmar la retirada del mecanismo,
+    NVIDIA acredita el primer cuadro del Draw nuevo con el mundo de
+    ruina, la ruta anterior y su edad de picking. El portón carece
+    de motor, la incursión termina tras un único impacto y el Draw
+    nuevo drena. Quedan la pérdida durante la preparación de la
+    retirada, la validación física antes de retirar el mecanismo y
+    el caso en que el animal aún tiene cuota de golpes.
     [Guardado en Strike27 y recorrido continuo](performance/native-desert-civil-home-startup-20261205.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende

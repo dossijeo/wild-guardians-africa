@@ -1424,7 +1424,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
          pendingNightRig&&!pendingNightRig.current())throw Error('Recovered route changed during frame admission');
       preparedNativeWorldBoundary=admitted;
       if(cropWave)cohortCropWorld={raidId:cropWave.raidId,boundary:admitted};
-      const retained=ruin?.prepared.retreat??ruin?.prepared.strike??(ruinRefuge?pendingRuin?.retreat:null);
+      const retained=fixedBarrier?.retreat??ruin?.prepared.retreat??ruin?.prepared.strike??(ruinRefuge?pendingRuin?.retreat:null);
       if(retained)retainedCropWorld={worldBoundary:admitted,reference:retained.reference};
       if(encounter)recoveredFall={at,sequence,sample:encounter,current:fallCurrent,witness:null,
         ...(encounterGates?{openingWitnesses,gateWitness:null,gateCurrent:refugeGateStateCurrent}:{})};

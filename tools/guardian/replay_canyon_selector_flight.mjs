@@ -15,6 +15,7 @@ import {nativeProductionAuthority} from '../../tests/helpers/native-production-a
 import {fixture,flush,preparedWorldDraw} from '../../tests/helpers/remote-webgpu-fixture.js';
 import {nativeClockResourceEnd} from '../../src/rendering/native-clock-resource-end.js';
 import {captureNativeRoutePickFrame} from '../../src/rendering/native-route-pick-frame.js';
+import {copyNativeRecoveryGroup} from '../../src/world/native-worker-route-recovery.js';
 
 setPriority(constants.priority.PRIORITY_BELOW_NORMAL);
 const desertGateLoss = process.argv.includes('--desert-gate-loss');
@@ -327,7 +328,8 @@ try {
     const lethal={...strike,snapshot:serialize(state),lethal:true};
     boundaries.push({gateCollapse:await verifySavedGateMotion(lethal)});
     boundaries.push({gateCollapseHeldRetreat:await verifySavedGateMotion({...lethal,holdRetreat:true})});
-    boundaries.push({gateCollapseDrawReplacement:await verifySavedGateMotion({...lethal,loseDrawWhileCollapsing:true})});
+    boundaries.push({gateCollapseDrawReplacement:await verifySavedGateMotion({...lethal,loseDrawAtGate:'collapsing'})});
+    boundaries.push({gateRuinDrawReplacement:await verifySavedGateMotion({...lethal,loseDrawAtGate:'ruined'})});
   }
   boundaries.push({rates,paused,shared,drained:true,restoredGateRetreats,...(cold&&{cold}),...(desertGate&&{restoredGateStrikes,restoredGateApproaches})});
   assert.deepEqual([...authority.faults, ...authority.errors, ...errors], []);
@@ -341,7 +343,7 @@ try {
   receiver.dispose();
 }
 
-async function verifySavedGateMotion({snapshot,epoch,approach=false,retreat=false,lethal=false,holdRetreat=false,loseDrawWhileCollapsing=false},loseDraw=false){
+async function verifySavedGateMotion({snapshot,epoch,approach=false,retreat=false,lethal=false,holdRetreat=false,loseDrawAtGate=null},loseDraw=false){
   const {initial}=prepareSavedWorkerCheckpoint(snapshot,catalog,{module:wasm,normalizeForStart:true});
   const saved=deserialize(initial.snapshot),before=saved.raid.animals[0];
   const cut=approach||retreat?shelteredGateRouteStartup(saved):shelteredCenterStrikeStartup(saved);
@@ -385,13 +387,13 @@ async function verifySavedGateMotion({snapshot,epoch,approach=false,retreat=fals
     for(let i=0;i<(holdRetreat ? 1800 : 900)&&current.raid;i++){
       await restored.present();
       const collapse=current.structures.find(s=>s.id==='structure-5');
-      if(loseDrawWhileCollapsing&&collapse?.status==='collapsing'&&collapse.collapseRemaining>.1&&
+      if(loseDrawAtGate===collapse?.status&&(loseDrawAtGate==='ruined'||collapse.collapseRemaining>.1)&&
         restored.host.inspect().nativeRouteFrame.bindings.some(row=>row.nativeAnimalCrop?.purpose==='retreat'&&row.relativeTime>.1)){
         assert.deepEqual(damage,[['structure-5',0]]);
         assert.equal(hits.length,1);
         const checkpoint=await restored.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
         assert.equal(checkpoint.saveAvailable,false);
-        return await verifyGateDrawReplacement(restored,{strike:false,retreat:true,whileCollapsing:true});
+        return await verifyGateDrawReplacement(restored,{strike:false,retreat:true,gateState:loseDrawAtGate});
       }
       const priorAt=current.elapsed,seconds=remaining??(holdRetreat ? .01 : .05);
       const advance=restored.command({kind:'advance',seconds,steps:1,nightFastForward:true});
@@ -440,6 +442,7 @@ async function verifySavedGateMotion({snapshot,epoch,approach=false,retreat=fals
       }
     }
     assert.equal(current.raid,null);
+    assert.equal(loseDrawAtGate,null,'Requested gate loss cut was never drawn');
     assert(lethal?ruinFrame:checkedRetreat||retreat);
     if(holdRetreat)assert(retreatPrelude&&heldRetreat.committed);
     assert.equal(current.workers[0].status,'home');
@@ -455,41 +458,56 @@ async function verifySavedGateMotion({snapshot,epoch,approach=false,retreat=fals
   }finally{readyRetreat?.();await restored.close();}
 }
 
-async function verifyGateDrawReplacement(restored,{strike,retreat,whileCollapsing=false}){
-  for(let i=0;i<(whileCollapsing?0:10);i++){
+async function verifyGateDrawReplacement(restored,{strike,retreat,gateState=null}){
+  for(let i=0;i<(gateState?0:10);i++){
     await restored.command({kind:'advance',seconds:.05,steps:1,nightFastForward:false});
     await restored.present();
   }
   const purpose=retreat?'retreat':'gate',kind=strike?27:26;
-  const last=restored.host.inspect().nativeRouteFrame.bindings.find(row=>row.nativeAnimalCrop?.purpose===purpose);
+  const lastFrame=restored.host.inspect().nativeRouteFrame;
+  const last=lastFrame.bindings.find(row=>row.nativeAnimalCrop?.purpose===purpose);
   assert.equal(last.nativeAnimalCrop.kind,kind);
   assert(last.relativeTime>.1);
   const frozen=restored.snapshot();
   restored.gpu.device.destroy();
   restored.retireResourceEndpoint();
-  const hold=await restored.authority.quiesceNativeIntentProduction();
-  const retired=await restored.authority.flushNativeResourcePreparation({allowRetired:true});
+  const recoveryHold=30,loss={forLostDraw:true,lossHoldId:recoveryHold};
+  const hold=await restored.authority.quiesceNativeIntentProduction(loss);
+  const retired=await restored.authority.flushNativeResourcePreparation({...loss,allowRetired:true});
   assert(retired.terminal&&retired.callbacksSettled);
-  const route=await restored.authority.terminalWorkerRoute();
+  const route=await restored.authority.terminalWorkerRoute(loss);
   assert.deepEqual(restored.snapshot().raid.animals,frozen.raid.animals);
-  assert.deepEqual(route,{kind,actorId:last.nativeAnimalCrop.actorId});
+  const ruined=gateState==='ruined',member={kind,actorId:last.nativeAnimalCrop.actorId};
+  assert.deepEqual(route,ruined?{version:2,retainedFixedGate:true,members:[member]}:member);
 
   const {port1,port2}=new MessageChannel();
-  const session='production-control',recoveryHold=30;
+  const session='production-control';
   let replacement;
   try{
     replacement=await fixture({capabilities:{nativeAnimalCropVersion:1}},{intentControl:{port:port2,session,recoveryHold}});
-    const {recoveredWorkerRoute:recovery}=await restored.authority.attachHeldWorkerRoute(port1,session,recoveryHold,hold,route);
-    const proof=recovery.resources[strike?'nativeAnimalCropStrikeBinding':'nativeAnimalCropRouteBinding'];
+    const {recoveredWorkerRoute:recovery}=await restored.authority.attachHeldWorkerRoute(port1,session,recoveryHold,hold,route)
+      .catch(error=>{throw new Error(replacement.host.inspect().errors.join('\n')||error.message,{cause:error});});
+    const source=ruined?recovery.members[0]:recovery;
+    const proof=source.resources[strike?'nativeAnimalCropStrikeBinding':'nativeAnimalCropRouteBinding'];
     const reference=proof.reference,epoch=reference.worldBoundary.effectiveTime;
     const committed=restored.records.find(record=>record.kind===(strike?'animal-crop-strike':'animal-crop-route')&&record.committed);
     assert.deepEqual(reference,committed.cropBinding.reference);
     assert.deepEqual(proof.preparedReference,last.nativeAnimalCrop);
-    assert.equal(recovery.execution.executedThrough,frozen.elapsed);
+    assert.equal(source.execution.executedThrough,frozen.elapsed);
+    const boundary=ruined?recovery.worldBoundary:reference.worldBoundary;
+    if(ruined){
+      assert.deepEqual(boundary,lastFrame.worldBoundary);
+      assert.deepEqual(recovery.retainedFixedGate.previous,reference.worldBoundary);
+      assert(!lastFrame.bindings.some(row=>row.nativeGate?.gateId===5));
+      const evidence={...recovery,members:[{kind,proof}]};
+      assert.throws(()=>copyNativeRecoveryGroup(evidence,reference.worldBoundary),/differs from the committed gate ruin/);
+      assert.throws(()=>copyNativeRecoveryGroup({...evidence,members:[{kind,proof:{...proof,assignmentSequence:proof.assignmentSequence+1}}]},boundary),
+        /differs from the committed gate ruin/);
+    }
     replacement.client.registerClockBinding(replacement.buffer,{byteOffset:0,epoch,semantic:'relative',
       nativeAnimalCrop:reference,resourceEnd:strike?reference.endTime:nativeClockResourceEnd(epoch,reference.endTime)});
     await assert.rejects(restored.authority.checkHeldDraw(recoveryHold,hold,route),/Missing submitted/);
-    const submission=replacement.frame(0,{nativeWorldBoundary:reference.worldBoundary,
+    const submission=replacement.frame(0,{nativeWorldBoundary:boundary,
       clock:{version:1,epoch:0,elapsed:frozen.elapsed,safeUntil:frozen.elapsed,anchorAbsoluteMs:0,paused:true,segments:[]}});
     submission.catch(()=>{});
     await flush();
@@ -499,10 +517,17 @@ async function verifyGateDrawReplacement(restored,{strike,retreat,whileCollapsin
     const draw=await restored.authority.checkHeldDraw(recoveryHold,hold,route);
     const age=captureNativeRoutePickFrame(replacement.host.inspect()).getAnimalCropAge(reference);
     assert.equal(age,last.relativeTime);
-    assert.equal(age,draw.relativeTime);
-    assert.deepEqual(draw.nativeAnimalCrop,reference);
+    const drawn=ruined?draw.members[0]:draw;
+    assert.equal(age,drawn.relativeTime);
+    assert.deepEqual(drawn.nativeAnimalCrop,reference);
+    if(ruined){
+      assert.deepEqual(draw.worldBoundary,boundary);
+      assert.equal(draw.removedGateId,5);
+      assert.throws(()=>restored.authority.resumeNativeIntentProduction(hold),/held fixed gate world/);
+      await restored.attachRecoveredResources(replacement);
+    }
 
-    restored.authority.resumeNativeIntentProduction(hold);
+    assert(restored.authority.resumeNativeIntentProduction(hold));
     const next=await restored.command({kind:'advance',seconds:.05,steps:1,nightFastForward:false});
     assert(!next.events.some(event=>event.type==='StructureHit'||event.type==='AnimalLogicalHit'));
     const animal=JSON.parse(next.snapshot).raid.animals[0],previous=frozen.raid.animals[0];
@@ -510,7 +535,8 @@ async function verifyGateDrawReplacement(restored,{strike,retreat,whileCollapsin
       assert.equal(animal.attackId,previous.attackId);
       assert(animal.attackRemaining<previous.attackRemaining);
     }else assert.notDeepEqual([animal.x,animal.z],[previous.x,previous.z]);
-    return {elapsed:frozen.elapsed,age,body:reference.bodyId,target:reference.targetId,purpose,kind};
+    return {elapsed:frozen.elapsed,age,body:reference.bodyId,target:reference.targetId,purpose,kind,
+      ...(ruined?{worldTicket:boundary.ticket,routeTicket:reference.worldBoundary.ticket,removedGateId:draw.removedGateId}:{})};
   }finally{
     await replacement?.host.dispose();
     port1.close();

@@ -171,7 +171,8 @@ export function createNativeIntentControlPublication({port,session,observe,
         const ruinRefuge=recoveryBaseline?.ruin?.prepared.refuge??recoveryBaseline?.pendingRuin?.refuge;
         const refuge=ruinRefuge??recoveryBaseline?.refuge;
         const {pendingFlight,pendingWorkers,guardianFall,cropWave,gateMotion,pendingGateMotion,repairedWall,refugeGates,retainedFixedGate}=recoveryBaseline??{};
-        const removal=recoveredGateRemovalReference(recoveryBaseline,members);
+        const gateRuin=retainedFixedGate?.binding.reference;
+        const removal=gateRuin?.version===11?gateRuin:recoveredGateRemovalReference(recoveryBaseline,members);
         const sharedWorkerGate=members&&recoveredSharedWorkerGate(members,worldBoundary,retainedFixedGate);
         const removedGateId=removal?Number(removal.removal.entityId.slice('structure-'.length)):undefined;
         if(!members||draw.holdId!==recoveryBaseline.holdId||draw.consumerToken!==consumerToken||

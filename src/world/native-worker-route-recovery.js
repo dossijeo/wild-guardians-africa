@@ -206,6 +206,14 @@ function sameCropAttestation(a,b){
    !!a.terminal&&!!b.terminal&&['x','z','phase'].every(key=>a.terminal[key]===b.terminal[key])&&
    sameNativeAnimalCropReference(a.reference,b.reference)&&sameNativeAnimalCropReference(a.preparedReference,b.preparedReference);
 }
+export function matchesNativeGateRuinRetreat(gate,world,proof){
+ const ruin=gate?.binding?.reference,retreat=ruin?.retreat;
+ return ruin?.version===11&&sameNativeWorldBoundary(world,ruin.worldBoundary)&&
+   world.effectiveTime===ruin.collapse.end&&sameNativeWorldBoundary(gate.previous,ruin.collapse.previous)&&
+   proof?.assignmentSequence===retreat.assignmentSequence&&
+   sameNativeAnimalCropReference(proof.reference,retreat.reference)&&
+   sameNativeAnimalCropReference(proof.preparedReference,retreat.preparedReference);
+}
 function copyCropResources(value,cut=null){
  const worldBoundary=copyNativeWorldBoundary(value?.worldBoundary);
  const binding=copyCropAttestation(value?.nativeAnimalCropRouteBinding),r=binding.reference;
@@ -930,6 +938,19 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
     ['refugeGates','nightHomeAt','repairedWall','gateMotion','pendingGateMotion','pendingFlight',
       'ruin','pendingRuin','ruinMotors','encounter','guardianFall','cropWave','retainedGateRemoval'].some(key=>value[key]!==undefined)))
    throw Error('Recovered fixed gate requires its civil cohort');
+ if(value.retainedFixedGate?.binding?.reference?.version===11){
+   if(value.refuge!==undefined||value.pendingWorkers!==undefined||value.idleCyclePhases!==undefined||
+      !Array.isArray(value.members)||value.members.length!==1||value.members[0]?.kind!==26)
+     throw Error('Recovered gate ruin requires its sole Retreat');
+   const gate=value.retainedFixedGate;
+   if(Object.keys(gate).some(key=>key!=='previous'&&key!=='binding'))throw Error('Invalid recovered gate ruin');
+   const retainedFixedGate=Object.freeze({previous:copyNativeWorldBoundary(gate.previous),
+     binding:copyNativeBarrierAdditionAttestation(gate.binding)});
+   const proof=copyCropAttestation(value.members[0].proof);
+   if(!matchesNativeGateRuinRetreat(retainedFixedGate,world,proof))
+     throw Error('Recovered Retreat differs from the committed gate ruin');
+   return {members:[{kind:26,proof}],retainedFixedGate};
+ }
  if(value.retainedFixedGate!==undefined&&value.refuge!==undefined){
    if(!Array.isArray(value.members)||value.members.length||value.pendingWorkers!==undefined||value.idleCyclePhases!==undefined)
      throw Error('Recovered solid wall refuge requires an empty cohort');

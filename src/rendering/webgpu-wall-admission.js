@@ -176,7 +176,8 @@ export function createWebGpuAdmittedWall({prototypes,entity,elapsed,pipelineAdmi
  function recoveredRuinReady(entity){
   const wall=slot.active;
   return !closed&&slot.upToDate&&wall?.entityId===entity.id&&wall.parent===slot.group&&wall.visible&&
-    !wall.gate&&wall.lastStatus==='ruined'&&wall.visual===0&&wall.parts.some(part=>part.mesh.visible);
+    Boolean(wall.gate)===Boolean(entity.gate)&&!wall.nativeGpuGate&&
+    wall.lastStatus==='ruined'&&wall.visual===0&&wall.parts.some(part=>part.mesh.visible);
  }
  function recoveredStoppedGateCurrent(presentation,opening){
   const wall=slot.active,part=wall?.parts[0],mesh=part?.mesh;

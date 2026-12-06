@@ -16,7 +16,7 @@ import {nativeTaskActionActor,nativeTaskActionRemainingDuration} from '../world/
 import {nativeDeliveryProjectionMatches} from '../world/native-task-consequence.js';
 import {nativeTaskSettlementProjectionMatches} from '../world/native-task-settlement.js';
 import {sameNativeAnimalCropReference,samePendingAnimalCrop} from '../world/native-animal-crop-resource.js';
-import {copyRecoveredEncounterPose,centerRuinApproachEndpoint,centerRuinHomeEndpoint,solidWallRuinHomeEndpoint,copyNativeRecoveryGroup,matchesNativeWorkerEndpointPose,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredFlightGateOpenings,matchesRecoveredGateOpenings,matchesRecoveredRuinMotorSamples,nativeAnimalApproachEndpoint,nativeFarmRecoveryAtEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeNightHomeEndpoint,nativeNightHomeExecutionAtEndpoint,nativeOrdinaryRecoveryKinds,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredRepairWorkerAction,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery,woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recovery.js';
+import {copyRecoveredEncounterPose,centerRuinApproachEndpoint,centerRuinHomeEndpoint,solidWallRuinHomeEndpoint,copyNativeRecoveryGroup,matchesNativeGateRuinRetreat,matchesNativeWorkerEndpointPose,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredFlightGateOpenings,matchesRecoveredGateOpenings,matchesRecoveredRuinMotorSamples,nativeAnimalApproachEndpoint,nativeFarmRecoveryAtEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeNightHomeEndpoint,nativeNightHomeExecutionAtEndpoint,nativeOrdinaryRecoveryKinds,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredRepairWorkerAction,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery,woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recovery.js';
 import {nativeHomeRequestContinuesIdleCycle,sameNativeHomeRequestReference} from '../world/native-home-request-reference.js';
 import {copyPendingGateMotion,matchesPendingGateDraw,pendingGateDrawSample} from '../world/native-gate-motion-resources.js';
 import {nativeClockResourceEnd} from '../rendering/native-clock-resource-end.js';
@@ -2904,7 +2904,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const control=owner?.control??nativeIntentControl,resources=owner?.resources??nativeResourcePreparation;
     const sheltered=!!shelteredWallRecovery(binding.reference);
     const readCut=()=>frozenTask?frozenTaskWallRecovery(planner.nativeRetainedFixedGate()):
-      sheltered?shelteredWallRecovery(binding.reference):retainedWallRefugeRecovery()??ordinaryWorkerRecovery();
+      sheltered?shelteredWallRecovery(binding.reference):gateRuinRetreatRecovery()??retainedWallRefugeRecovery()??ordinaryWorkerRecovery();
     const cut=readCut(),boundary=binding.reference.worldBoundary;
     if(!Number.isSafeInteger(holdId)||holdId<1||fixedGateLoss||owner?.drawLoss||
        !nativeProduction.isQuiesced(receipt)||(sheltered?!cut:cut?.retainedFixedGate?.binding!==binding))
@@ -3289,6 +3289,16 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const delivery=pendingWorkerRecovery()?.pendingWorkers.delivery;
     return delivery&&actorId==='worker-'+delivery.actorId?JSON.stringify(delivery):null;
   }
+  function gateRuinRetreatRecovery(){
+    const retainedFixedGate=planner.nativeRetainedFixedGate();
+    const ruin=retainedFixedGate?.binding.reference;
+    if(ruin?.version!==11||!civilShieldPhysicsAvailable()||game.raid?.daytime!==false||game.raid.animals.length!==1||
+       game.workers.length!==1||!planner.nativeWorkerHomeInactive(game.workers[0].id))return null;
+    const {actorId}=ruin.retreat.reference,execution=recoveryExecution({kind:26,actorId});
+    return execution?.executedThrough===game.elapsed&&!execution.arrived&&
+      matchesNativeGateRuinRetreat(retainedFixedGate,planner.nativeWorldResourceBoundary(),execution.binding)?
+      {executions:[execution],retainedFixedGate}:null;
+  }
   function retainedWallRefugeRecovery(){
     if(!nativeWorkerLifecycle||!civilShieldPhysicsAvailable())return null;
     const retainedFixedGate=planner.nativeRetainedFixedGate();
@@ -3649,6 +3659,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         if((savedFlight||movingHomeFlight)&&planner.nativeRestoredPendingFlight())return {version:2,pendingFlight:true,members:[]};
       }
       if(!workersAtRefuge)return null;
+      const ruinRetreat=kind===26&&gateRuinRetreatRecovery();
+      if(ruinRetreat)return {version:2,retainedFixedGate:true,members:[{kind:26,actorId:ruinRetreat.executions[0].actorId}]};
       const gate=kind===27?gateStrikeCheckpoint():animal.status==='retreating'?
         gateRetreatCheckpoint({allowCollapsing:true}):gateApproachCheckpoint();
       if(gate===animal){
@@ -3772,6 +3784,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       const pending=frozenTaskWallRecovery()??pendingWorkerRecovery();
       return pending&&!!pending.retainedFixedGate===!!route.retainedFixedGate&&pending.members.length===route.members.length&&
         pending.members.every(({kind,actorId},i)=>route.members[i].kind===kind&&route.members[i].actorId===actorId)?pending:null;
+    }
+    if(route.retainedFixedGate===true&&route.members.length===1&&route.members[0].kind===26){
+      if(Object.keys(route).some(key=>!['version','retainedFixedGate','members'].includes(key)))return null;
+      const source=gateRuinRetreatRecovery();
+      return source?.executions[0].actorId===route.members[0].actorId?source:null;
     }
     if(route.refuge&&route.members.length===0){
       if(route.retainedFixedGate===true)return retainedWallRefugeRecovery();
@@ -4076,7 +4093,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       }
       if(frozen)return quiescence.then(receipt=>retireCommittedFixedGate(ruin,receipt,lossHoldId,null,true));
       if(ruin?.reference.collapse&&(shelteredWallRecovery(ruin.reference)||
-         (retainedWallRefugeRecovery()??ordinaryWorkerRecovery())?.retainedFixedGate?.binding===ruin))
+         (gateRuinRetreatRecovery()??retainedWallRefugeRecovery()??ordinaryWorkerRecovery())?.retainedFixedGate?.binding===ruin))
         return quiescence.then(receipt=>retireCommittedFixedGate(ruin,receipt,lossHoldId));
       if(source){
         const owner={id:lossHoldId,source:JSON.stringify(source),retirement:null,receipt:null,replacementProved:false};
@@ -4300,6 +4317,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
            !recoveredWallRepairSampleMatches(draw.wallRepairSample,live.repairedWall))||
          live.retainedGateRemoval&&!sameNativeWorldBoundary(draw.worldBoundary,live.retainedGateRemoval.binding.reference.worldBoundary)||
          live.retainedFixedGate&&!sameNativeWorldBoundary(draw.worldBoundary,live.retainedFixedGate.binding.reference.worldBoundary)||
+         live.retainedFixedGate?.binding.reference.version===11&&
+           draw.removedGateId!==Number(live.retainedFixedGate.binding.reference.removal.entityId.slice('structure-'.length))||
          live.cropWave&&(!sameNativeWorldBoundary(draw.worldBoundary,live.worldBoundary)||draw.cropWaveId!==route.cropWave)||
          !matchesStationaryCropWaveRecovery(draw.stationaryCropWave,live.cropWave,live.worldBoundary)||
          !matchesRecoveredCropWaveFinishedBodies(draw.finishedCropBodies,recoveredCropWaveFinishedBodies(live.cropWave))||

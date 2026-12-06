@@ -901,6 +901,41 @@
           "sha256": "3d48e01d744be4298c313f505e149be16084dfa279aa2aa86a594e89f220186d"
         }
       },
+      "drawReplacementAfterRuin": {
+        "deterministic": {
+          "elapsed": 358.13590468280705,
+          "age": 1.2999999523162842,
+          "worldTicket": 5,
+          "routeTicket": 4,
+          "removedGateId": 5,
+          "negativeChecks": ["prior world", "changed assignment sequence", "resume without replacement resource endpoint"],
+          "proof": {
+            "local": ".cache/desert-engaged-gate/draw-loss-after-ruin-final.log",
+            "sha256": "9df7df4619c580730cc9c7762ac4877d8805b66edf40fc9d2e4821598432e8da"
+          }
+        },
+        "nvidia": {
+          "entry": "Continue from the same existing final strike save with 20 HP on the gate",
+          "gateRuinFrame": 116,
+          "gateRuinAt": 358.185904682807,
+          "replacementFrame": 1,
+          "replacementAt": 359.43590468280587,
+          "relativeTime": 1.2599999904632568,
+          "bodyId": 1,
+          "worldTicket": 5,
+          "routeTicket": 4,
+          "removedGateId": 5,
+          "absenceFrame": 42,
+          "absenceAt": 364.25590468280166,
+          "structureHits": 1,
+          "structureRuins": 1,
+          "drained": true,
+          "proof": {
+            "local": ".cache/desert-engaged-gate/gate-ruin-draw-loss-nvidia.json",
+            "sha256": "26184c7efb66e9ee2508308a8c1394a60460b36673cccd3063564a8a0b85bbe5"
+          }
+        }
+      },
       "installedHeldRetreat": {
         "elapsed": 352.63590468281205,
         "clipAge": 0.4499999999995907,

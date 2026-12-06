@@ -1036,6 +1036,17 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         if(count||strolls.length||farmCount||homes.length||!sameNativeHomeArrivalAttestation(arrival,proof)||
            refugeGates&&JSON.stringify(refugeGates)!==JSON.stringify(gated?.refugeGates))
           throw Error('Held Home absence changed before bootstrap');
+      }else if(retainedFixedGate?.binding.reference.version===11){
+        const {proof}=members[0],{actorId}=proof.reference;
+        const execution=nativeAnimalCropRouteExecution('animal-'+actorId);
+        const worker=owningState?.workers[0];
+        if(count!==1||activeActors[0]!==actorId||strolls.length||farmCount||homes.length||
+           JSON.stringify(retainedFixedGate)!==JSON.stringify(nativeRetainedFixedGate())||
+           owningState?.raid?.animals.length!==1||owningState.raid.animals[0].status!=='retreating'||
+           owningState.workers.length!==1||!nativeWorkerHomeInactive(worker.id)||
+           execution?.executedThrough!==owningState.elapsed||execution.arrived||
+           !nativeWorkerRouteRecoveryProfile(26).sameAttestation(execution.binding,proof))
+          throw Error('Held Retreat changed after the gate ruin');
       }else if(ordinaryWorkers){
         const cycles=nativeIdleCycleBindings(),initialBodies=members.filter(member=>member.kind===20)
           .map(({proof})=>nativeInitialIdleBodyState(proof.reference.actorId)?.binding).filter(Boolean);

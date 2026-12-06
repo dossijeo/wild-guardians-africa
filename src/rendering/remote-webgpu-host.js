@@ -3116,7 +3116,8 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                 q.holdId!==intentControl.recoveryHold||!nativeConsumerToken||q.consumerToken!==nativeConsumerToken||
                 !worldBoundaryRequired||!message.clock)throw Error('Invalid recovered worker route attachment');
              const grouped=q.version===2,source=recoverySource??copyNativeRecoveryGroup(q,nativeWorldBoundary);
-             const removal=recoveredGateRemovalReference(source);
+             const retainedRuin=source.retainedFixedGate?.binding.reference;
+             const removal=retainedRuin?.version===11?retainedRuin:recoveredGateRemovalReference(source);
              if(removal&&removal.sourceControlSequence>message.sequence)throw Error('Gate removal is newer than the control baseline');
              const removedGateId=removal&&Number(removal.removal.entityId.slice('structure-'.length));
              const ruinRefuge=source.ruin?.prepared.refuge??source.pendingRuin?.refuge,refuge=source.refuge??ruinRefuge;
