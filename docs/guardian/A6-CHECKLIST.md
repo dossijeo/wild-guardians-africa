@@ -3590,6 +3590,17 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     para toda la incursión, incluidas las admisiones siguientes.
     [Ensayo inicial](performance/native-desert-moving-ruin-strike-endpoint-20261206.json) ·
     [Relevo en NVIDIA](performance/native-desert-strike-endpoint-recovery-20261206.json).
+
+    El control de la segunda marcha al centro por Game, WASM y Host fija
+    el primer golpe. Retener doce turnos su READY desplaza 0,55 s la
+    adquisición, el siguiente golpe y el fin de incursión. Otra partida
+    continua en NVIDIA conserva el extremo del primer golpe, pero la segunda
+    marcha y Retreat consumen reloj mientras esperan. El segundo Continuar
+    del par agotó el plazo antes del primer envío conjunto. Una apertura
+    inicial instrumentada también agotó el plazo en Home18, con la
+    publicación 1 aplicada a los 8,59 ms y el rig listo a los 7.771,37 ms,
+    antes de completar la admisión gráfica.
+    [Control y tiempos de ambas fronteras](performance/native-desert-center-successor-ready-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.
