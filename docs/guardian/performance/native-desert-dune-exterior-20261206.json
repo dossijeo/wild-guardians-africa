@@ -662,7 +662,18 @@
               "acceptedWorldTicket": 20,
               "firstRequestToReadyMs": 3802.28,
               "retryArmedToCommittedMs": 9678.38,
-              "scope": "A complete ordinary-clock run with private observation only. The previous failure remains evidence of limited wall-clock margin."
+              "scope": "A complete ordinary-clock run with private observation only. The previous failure remains evidence of limited wall-clock margin.",
+              "controlledReadyReplay": {
+                "productPath": "Game, WASM and Draw with a deterministic GPU queue. The test delayed READY with the observed stage lengths rounded to the normal test step.",
+                "gateId": 14,
+                "absoluteOpeningStart": 935.504922698233,
+                "absoluteOpeningEnd": 936.104922698233,
+                "failedGateProofs": 6,
+                "failedMotionProofs": 2,
+                "firstStableGatePreparationAt": 936.2999999996084,
+                "firstStableGateAcquisitionAt": 936.9499999996078,
+                "observation": "The original Home still owns the gate's absolute motor schedule. Moving the origin of the replacement route moves the relative knot offsets in its prepared gate data. After the absolute opening ends, both proposals encode a fully open gate and revalidation succeeds."
+              }
             }
           },
           "physicalFromHomeCheckpoint": {
