@@ -592,7 +592,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       },
       canQuiesceForHomeArrival(next,at){
         const retired=actor?.revoked,completed=finishedCrop,flight=completed?.flight,home=next?.sourceHome;
-        return r.kind===27&&!r.purpose&&!!flight&&!!home&&this.isRevoked()&&!actors.has(r.actorId)&&!active.has(r.actorId)&&
+        return r.kind===27&&(!r.purpose||r.purpose==='gate')&&!!flight&&!!home&&this.isRevoked()&&!actors.has(r.actorId)&&!active.has(r.actorId)&&
           completed?.reference===retired.cropBinding.reference&&completed.retiredSequence===retired.revokedSequence&&
           retired.safeUntil>=completed.reference.endTime&&retired.safeUntil<=next?.worldBoundary.effectiveTime&&
           next.worldBoundary.effectiveTime<=at&&retired.revokedSequence<=next.sourceControlSequence&&
@@ -1203,7 +1203,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       if(cohortBody!==undefined)finishedCohortCrops.set(event.actorId,finished);
       else finishedCrop=finished;
     }else if(!successor&&(cropLossWait||!(event.type==='IntentChanged'&&actor?.cropRequest&&event.state===5))&&
-      !(finishedCrop?.flight?.home&&!finishedCrop.reference.purpose&&actor?.homeProof===finishedCrop.flight.home&&
+      !(finishedCrop?.flight?.home&&(!finishedCrop.reference.purpose||finishedCrop.reference.purpose==='gate')&&actor?.homeProof===finishedCrop.flight.home&&
         event.type==='RouteInvalidated'&&event.state===5&&revoked&&current?.assignmentSequence===finishedCrop.flight.home.assignmentSequence)){
       if(cohortBody!==undefined)finishedCohortCrops.delete(event.actorId);
       else finishedCrop=null;

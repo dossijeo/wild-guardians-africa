@@ -3230,6 +3230,21 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     en el cuadro 244 y drena. Pasan 54 pruebas. Queda por acreditar el
     golpe y derrumbe mientras el civil sigue en tránsito.
     [Recibo](performance/native-desert-dune-exterior-20261206.json).
+
+    Con la cámara más cerca de la hoja oeste, WASM admite el primer
+    Strike27 junto a Home18. En el control determinista el golpe reduce
+    la hoja de 60 a 40 HP a 328,17 s, antes de Home19 a 330,30 s. La
+    publicación conserva al civil y el golpe acreditado. Rechaza un
+    recibo ajeno y el guardado persistente conserva su validación.
+    Draw puede retirar el reloj del golpe terminado en el relevo de
+    Home19 por la prueba exacta de ambos dueños. El segundo golpe y la
+    retirada completan la incursión. Desde Continuar en NVIDIA, el
+    cuadro 52 presentó el primer Strike27 a edad cero junto a Home18.
+    El impacto físico llegó después del extremo de Home. La incursión
+    terminó, el cuadro 142 confirmó ausencia y Draw drenó. Queda la
+    prueba física del impacto anterior a Home19 y la del derrumbe con
+    el civil en movimiento.
+    [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.

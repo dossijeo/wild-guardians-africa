@@ -848,17 +848,40 @@ function nativeDesertIntroductoryLayout(state,animal,allowOpenGate=false){
 function nativeDesertIntroductoryCohort(state,animal){
  return nativeDesertIntroductoryLayout(state,animal)&&state.workers.every(shelteredWorker);
 }
-function nativeDesertMovingHomeCenterRaid(state,animal,requiresGate=false){
+function desertMovingHomeSpawn(state,animal){
  const worker=nativeRaidFlightWorker(state)??(state.workers.every(shelteredWorker)?state.workers[0]:null);
  if(animal?.species!=='warthog'||!nativeDesertIntroductoryLayout(state,animal,true)||
-    worker?.centerId!==state.structures[0].id)return false;
- const gates=state.structures.filter(wall=>wall.gate);
- const movingGates=gates.filter(wall=>!isFixedGate(wall));
- if((requiresGate&&!gates.length)||gates.some(wall=>wall.hp!==wall.maxHp)||
-    movingGates.length&&!movingGates.some(wall=>wall.gateOpen>0))return false;
+    worker?.centerId!==state.structures[0].id)return null;
  const spawn=state.events.findLast(event=>event.type==='RaidSpawned'&&event.raidFacts?.id===state.raid.id);
  return spawn?.raidFacts.day===state.day&&spawn.raidFacts.daytime===false&&spawn.simulationTime<=state.elapsed&&
-   spawn.raidFacts.actors?.some(actor=>actor.id===animal.id&&actor.species===animal.species)===true;
+   spawn.raidFacts.actors?.some(actor=>actor.id===animal.id&&actor.species===animal.species)===true?spawn:null;
+}
+function nativeDesertMovingHomeCenterRaid(state,animal,requiresGate=false){
+ if(!desertMovingHomeSpawn(state,animal))return false;
+ const gates=state.structures.filter(wall=>wall.gate);
+ const movingGates=gates.filter(wall=>!isFixedGate(wall));
+ return (!requiresGate||gates.length>0)&&gates.every(wall=>wall.hp===wall.maxHp)&&
+   (!movingGates.length||movingGates.some(wall=>wall.gateOpen>0));
+}
+// Live publications can carry the stationary first hit until the worker
+// retires Home. The birth and saved-Home selectors still require intact HP.
+export function nativeDesertLiveHomeAfterGateHit(state,worker){
+ if(worker.nativeRouteAdmission!=='native-home'||nativeRaidFlightWorker(state)!==worker)return false;
+ const animal=state.raid?.animals?.[0],spawn=desertMovingHomeSpawn(state,animal);
+ if(!spawn||spawn.raidFacts.actors[0].hitsRemaining!==2||animal.status!=='walking'||!animal.hitApplied||
+    animal.hitsRemaining!==1||!animal.attackId||animal.magicDown||(animal.magicStunUntil??0)>state.elapsed||
+    state.raid.reservations[animal.reservation]!==animal.id)return false;
+ const gate=state.structures.find(wall=>wall.id===animal.targetId);
+ if(!gate?.gate||gate.gateOpen!==0||!(gate.hp>0&&gate.hp<gate.maxHp)||
+    animal.reservation!==targetReservationKey(gate,animal)||
+    state.structures.some(wall=>wall.gate&&wall!==gate&&wall.hp!==wall.maxHp))return false;
+ const index=state.events.findLastIndex(event=>event.type==='AnimalLogicalHit'&&event.attackId===animal.attackId),
+   hit=state.events[index],damage=state.events[index-1],receipt=damage?.structureHit,wall=hit?.presentation?.target;
+ return !!hit&&hit.targetId===gate.id&&hit.species===animal.species&&hit.presentation?.shield===null&&
+   wall?.kind==='wall'&&wall.gate===true&&wall.material===gate.material&&wall.x===gate.x&&wall.z===gate.z&&
+   hit.simulationTime>=spawn.simulationTime&&hit.simulationTime<=state.elapsed&&
+   damage?.type==='StructureHit'&&damage.targetId===gate.id&&damage.animalId===animal.id&&damage.simulationTime===hit.simulationTime&&
+   receipt?.previousHp===gate.maxHp&&receipt.maxHp===gate.maxHp&&receipt.hp===gate.hp&&gate.hp===gate.maxHp-animalStructureDamage(animal);
 }
 export function nativeDesertIntroductoryRaid(state,animal){
  return animal?.species==='warthog'&&nativeDesertIntroductoryCohort(state,animal);

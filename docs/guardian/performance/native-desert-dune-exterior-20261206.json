@@ -228,6 +228,38 @@
     },
     "limit": "Both impacts occurred after Home19. This run establishes concurrent approach."
   },
+  "gateStrikeDuringHome": {
+    "fixture": "tests/fixtures/desierto709-dune-home-before-raid.json.gz",
+    "cameraEyeXZ": [70, 8],
+    "cameraTargetXZ": [72, 0],
+    "priorRegression": "Draw must present the acquired first strike alongside Home18",
+    "focusedSuitePassed": 71,
+    "deterministicHost": {
+      "firstStrike": 324.9499999999942,
+      "firstHit": 328.16999999999126,
+      "homeArrival": 330.2999999999893,
+      "secondHit": 334.9499999999851,
+      "gateHitPoints": [60, 40, 20],
+      "otherGateHitPoints": 60,
+      "forgedDamageOwnerRejected": true,
+      "ordinarySaveRejectedDuringSharedHit": true
+    },
+    "nvidiaContinue": {
+      "adapter": "NVIDIA Turing",
+      "animalProgramFrames": [48, 52, 84, 87, 130],
+      "animalProgramKinds": [26, 27, 26, 27, 26],
+      "animalProgramAges": [0, 0, 0, 0, 0],
+      "strikeFrameElapsed": 332.4359046828305,
+      "strikeFrameBodies": [1, 2],
+      "homeAgeAtStrikeFrame": 4.899999618530273,
+      "homeExecutionEndpoint": 332.99548964332644,
+      "hitTimes": [335.65590468282755, 343.4359046828205],
+      "raidEnded": 345.9559046828182,
+      "absenceFrame": 142,
+      "drained": true
+    },
+    "limit": "Hardware establishes joint strike presentation. The first hit preceded Home19 in the deterministic control."
+  },
   "limits": [
     "The working center took the two hits; neither gate collapsed.",
     "The shared flight and retreat completed from the pre-birth Continue checkpoint."

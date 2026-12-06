@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {MessageChannel} from 'node:worker_threads';
 import {gunzipSync} from 'node:zlib';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
-import {deserialize,serialize} from '../src/persistence/snapshots.js';
+import {deserialize,serialize,validateSnapshot} from '../src/persistence/snapshots.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {planNight} from '../src/simulation/raids.js';
 import {createTerrainPublication} from '../src/simulation/terrain-publication.js';
@@ -154,10 +154,11 @@ async function advanceDrawing(world,command,publish){
  return result;
 }
 
-for(const {name,view,gate} of [
+for(const {name,view,gate,sharedStrike} of [
  {name:'saved camera'},
  {name:'Continue camera',view:{bounds:[-24,-120,216,120],eye:{x:81.54427161156724,z:17.470671997662546},target:{x:72,z:0}}},
- {name:'gate target',gate:true,view:{bounds:[-24,-72,216,168],eye:{x:65,z:13},target:{x:72,z:0}}}
+ {name:'gate target',gate:true,view:{bounds:[-24,-72,216,168],eye:{x:65,z:13},target:{x:72,z:0}}},
+ {name:'gate strike before Home19',gate:true,sharedStrike:true,view:{bounds:[-24,-72,216,168],eye:{x:70,z:8},target:{x:72,z:0}}}
 ])test(`a Desert raid takes over a restored Home after its last gate crossing (${name})`, {timeout:30000}, async()=>{
  const saved=gunzipSync(readFileSync(new URL('./fixtures/desierto709-dune-home-before-raid.json.gz',import.meta.url))).toString();
  const state=deserialize(saved),{port1,port2}=new MessageChannel(),session='desert-dune-home',errors=[];
@@ -189,7 +190,7 @@ for(const {name,view,gate} of [
   const original=world.records.find(row=>row.kind==='home-route').resources;
   assert.deepEqual(original.gates,[]);
   if(view)await publish(await world.command({kind:'setNavigationView',view}));
-  let joint,spawn,ended;
+  let joint,sharedAttack,firstGateDamage,spawn,ended;
   const damage=[];
   for(let turn=0;turn<1200&&!ended;turn++){
    const next=await advanceDrawing(world,step,publish);
@@ -200,11 +201,16 @@ for(const {name,view,gate} of [
     spawn=born;
    }
    ended=next.events.find(event=>event.type==='RaidEnded');
-   damage.push(...next.events.filter(event=>event.type==='StructureHit'));
+   const hits=next.events.filter(event=>event.type==='StructureHit');
+   if(sharedStrike&&!firstGateDamage&&hits.length)firstGateDamage=JSON.parse(next.snapshot);
+   damage.push(...hits);
    const frame=world.host.inspect().nativeRouteFrame;
    const home=frame?.bindings.find(row=>row.nativeHome?.sourceRequest.homeFlightSourceSequence);
    const animal=frame?.bindings.find(row=>row.nativeAnimalCrop);
-   if(home&&animal)joint??={home,animal};
+   if(home&&animal){
+    joint??={home,animal};
+    if(animal.nativeAnimalCrop.kind===27)sharedAttack??={home,animal};
+   }
   }
   assert(spawn&&joint&&ended);
   assert.equal(joint.home.nativeHome.bodyId,original.nativeHome.bodyId);
@@ -216,6 +222,21 @@ for(const {name,view,gate} of [
    const home=joint.home.nativeHome;
    assert(joint.home.relativeTime>0&&joint.home.relativeTime<home.endTime-home.worldBoundary.effectiveTime);
    assert.equal(joint.animal.nativeAnimalCrop.targetId,5);
+  }
+  if(sharedStrike){
+   assert(sharedAttack,'Draw must present the acquired first strike alongside Home18');
+   assert.equal(sharedAttack.animal.relativeTime,0);
+   assert.equal(sharedAttack.animal.nativeAnimalCrop.targetId,5);
+   assert.equal(sharedAttack.home.nativeHome.bodyId,joint.home.nativeHome.bodyId);
+   const arrival=world.records.find(row=>row.kind==='home-arrival'&&row.committed);
+   assert(arrival&&damage[0].simulationTime<arrival.resources.worldBoundary.effectiveTime);
+   assert(damage[1].simulationTime>arrival.resources.worldBoundary.effectiveTime);
+   assert.equal(firstGateDamage.workers[0].nativeRouteAdmission,'native-home');
+   assert.doesNotThrow(()=>validateSnapshot(firstGateDamage,{livePhysics:true}));
+   assert.throws(()=>serialize(firstGateDamage),/Solicitud de recursos nativa inválida/);
+   const forged=structuredClone(firstGateDamage);
+   forged.events.findLast(event=>event.type==='StructureHit').animalId='animal-999';
+   assert.throws(()=>validateSnapshot(forged,{livePhysics:true}),/Solicitud de recursos nativa inválida/);
   }
   assert.deepEqual(damage.map(row=>[row.targetId,row.structureHit.hp]),gate?[['structure-5',40],['structure-5',20]]:[['structure-2',580],['structure-2',560]]);
   assert.deepEqual(world.snapshot().structures.filter(row=>row.gate).map(row=>row.hp),gate?[20,60]:[60,60]);
