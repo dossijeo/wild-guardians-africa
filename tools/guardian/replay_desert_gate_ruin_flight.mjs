@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import {deserialize} from '../../src/persistence/snapshots.js';
+import {readFileSync,writeFileSync} from 'node:fs';
+import {deserialize,serialize} from '../../src/persistence/snapshots.js';
 import {hire,openInitialHiring,placeStructure,plant,tick} from '../../src/simulation/game.js';
 import {prepareFreshWorkerBootstrapFromOptions} from '../../src/simulation/fresh-worker-bootstrap.js';
 import {createSpatialGameSession} from '../../src/world/wild-engine/spatial-game-session.js';
@@ -11,6 +11,7 @@ import {createSpatialNavigationMovement} from '../../src/world/wild-engine/spati
 const module=new WebAssembly.Module(readFileSync(new URL('../../src/world/wild-engine/spatial-savanna.wasm',import.meta.url)));
 const catalog=JSON.parse(readFileSync(new URL('../../public/content/villages.json',import.meta.url)));
 const options={seed:259,biome:'desierto',culture:'mapungubwe',slotId:'desert-gate-ruin-flight'};
+const dawnOutput=process.argv[2];
 const {initial}=await prepareFreshWorkerBootstrapFromOptions(module,options,catalog.find(row=>row.id===options.culture));
 const state=deserialize(initial.snapshot),loaded=new Map();
 const spatial=createSpatialGameSession(module,state,{
@@ -36,7 +37,7 @@ try{
   const readWorker=()=>state.workers.map(({id,status,x,z})=>({id,status,x,z}));
   openInitialHiring(state);
   const hits=[],spawns=[];
-  let eventIndex=state.events.length,ruin,home,ended;
+  let eventIndex=state.events.length,dawn,ruin,home,ended;
   for(let turn=0;turn<24000&&!ended;turn++){
     if(state.pauses.includes('hiring'))hire(state,`reference-hire-${state.day}`,{olderFemale:1});
     assert.deepEqual(state.pauses,[]);
@@ -46,6 +47,7 @@ try{
       if(event.type==='RaidSpawned')spawns.push({
         at:event.simulationTime,day:state.day,actor:event.raidFacts.actors[0],workers:readWorker()
       });
+      if(event.type==='Dawn'&&state.day===2&&dawnOutput)dawn=serialize(state);
       if(event.type==='StructureHit')hits.push({
         at:event.simulationTime,day:state.day,target:event.targetId,hp:event.structureHit.hp,workers:readWorker()
       });
@@ -66,6 +68,10 @@ try{
   assert.equal(ruin.peerHP,peerGate.maxHp);
   assert.equal(targetGate.status,'ruined');
   assert(home?.at>ruin.at&&ended>home.at);
+  if(dawnOutput){
+    assert(dawn,'The reference must pass the second dawn');
+    writeFileSync(dawnOutput,dawn,{flag:'wx'});
+  }
   console.log(JSON.stringify({reference:'Game with legacy movement',options,view,hits,spawns,ruin,home,ended},null,2));
 }finally{
   spatial.dispose();

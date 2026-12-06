@@ -3277,7 +3277,11 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     terreno WASM con el adaptador de movimiento legado. En la prueba
     nativa desde el amanecer de ese recorrido, la hiena nace a
     926,29 s mientras Home18 sigue ejecutándose. La autoridad
-    rechaza el cohort antes de emitir Approach26.
+    rechaza el cohort antes de emitir Approach26. La sonda que adapta
+    la especie, el radio y la hoja dañada llega a la guarda del motor.
+    A esa hora la hoja 6 está abierta y el segmento de la pose es
+    transitable, pero la reserva de cruce de Home18 comienza a
+    927,45 s. Queda por acreditar el relevo de ese cruce futuro.
     [Reproducción](../../tools/guardian/replay_desert_gate_ruin_flight.mjs).
     [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una

@@ -348,6 +348,7 @@
   },
   "naturalGateRuinWithCivilAndPeerOpening": {
     "command": "node tools/guardian/replay_desert_gate_ruin_flight.mjs",
+    "exportReferenceDawn": "node tools/guardian/replay_desert_gate_ruin_flight.mjs <new-save-path>",
     "reference": "Canonical Game and terrain WASM with the legacy movement adapter and two paid gates.",
     "seed": 259,
     "centerXZ": [83, 0],
@@ -372,13 +373,28 @@
     },
     "nativeAttemptFromReferenceDawn": {
       "revision": "36d09572d",
-      "dawnSaveSha256": "58a314a86a9eaf1dabe0e5bd84792073b848090155a3ae5aa2561d71c2703782",
+      "dawnSaveSha256": "61321b269122fa971d4eb1c81efb1284fdbadaaedf0f97572622dd70a76393a1",
       "bootstrap": "Deterministic authority bootstrapped at dawn from the ordinary Game state, using the reference run's resident chunk keys. Native Farm23 and Home18 acquired.",
       "homeAcquired": 899.9999999996414,
       "lastPublished": 926.2499999996176,
       "birthCallback": 926.2895194945065,
       "cohortSelected": false,
       "error": "Native task game cohort contains an unsupported mover",
+      "animalProgramAcquired": false
+    },
+    "privateNativeBirthCut": {
+      "changes": "Permit the day-two hyena, its 0.9 m radius and the previously damaged gate during birth selection, with diagnostic return codes in standalone WASM.",
+      "at": 926.2895194945065,
+      "workerBody": 1,
+      "homeGateIds": [6],
+      "peerGateOpening": 1,
+      "peerGateCurrentPoseSegment": "clear",
+      "crossingActor": 13,
+      "crossingSlot": 0,
+      "crossingGeneration": 5,
+      "crossingFrom": 927.4530708463868,
+      "crossingUntil": 931.4819503709952,
+      "rejectingCheck": "gatedHomeFlightGateCut",
       "animalProgramAcquired": false
     }
   },
