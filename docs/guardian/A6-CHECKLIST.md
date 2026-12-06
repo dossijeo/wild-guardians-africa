@@ -3094,8 +3094,18 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     filtro WASM encuentra un corredor y prepara Approach26 desde
     la misma pose, fase y cuota. Se rechazaron cinco cambios al
     recibo nativo y cinco alteraciones de su formato de transporte.
-    Quedan READY, GO y Draw para la variante estacionaria. La
-    implementación sigue en prototipo.
+    El control determinista de la variante estacionaria pasó por READY,
+    GO y Draw. Alterar la hora del golpe durante el fence o en GO
+    mantiene como último ticket dibujado el 2. En la partida NVIDIA,
+    el recibo del golpe (ticket 2) atraviesa las publicaciones de
+    terreno hasta el 14. El cuadro 118 dibuja el derrumbe a 353,4559 s
+    con el ticket 15 y sin el reloj del golpe. El segundo portón
+    conserva su malla y transformación. Approach26 se prepara desde
+    la misma pose a 353,4859 s; su primer dibujo, a 360,6359 s del
+    reloj de presentación, empieza a edad cero. Hay un golpe al
+    centro, un dibujo sin el animal y drenaje. El arnés fuerza la
+    espera inicial para entrar en esta rama. Permanecen la pérdida de
+    Draw durante el caso estacionario y la integración del prototipo.
     [Recibo del prototipo](performance/native-desert-two-gate-successor-filter-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende

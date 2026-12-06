@@ -774,5 +774,665 @@
       "provenStrike": 14,
       "negativeCount": 5
     }
+  },
+  "stationaryDraw": {
+    "scope": "Private prototype. The harness forces the initial successor to wait so the stationary cut is exercised. CPU sees the production Host on a deterministic GPU queue. Edge uses the real scene and NVIDIA Turing. No device loss in the stationary variant.",
+    "deterministic": {
+      "firstDraw": {
+        "sequence": 2,
+        "clockElapsed": 353.4559046828113,
+        "presentationElapsed": 353.4559020996094,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "043a9657-9089-4069-81f0-d6517b985f9b/1",
+          "nativeSession": 1,
+          "ticket": 3,
+          "effectiveTime": 353.4559046828113
+        },
+        "bindings": []
+      },
+      "prepared": {
+        "kind": "native-barrier-addition-reference",
+        "version": 13,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "043a9657-9089-4069-81f0-d6517b985f9b/1",
+          "nativeSession": 1,
+          "ticket": 3,
+          "effectiveTime": 353.4359046828113
+        },
+        "sourceControlSequence": 5,
+        "removal": {
+          "entityId": "structure-5",
+          "mechanismId": 2,
+          "nativeIds": [
+            1,
+            2,
+            3
+          ]
+        },
+        "collapse": {
+          "at": 353.4359046828113,
+          "end": 353.4559046828113,
+          "clockSequence": 325,
+          "previous": {
+            "version": 1,
+            "authorityEpoch": "043a9657-9089-4069-81f0-d6517b985f9b/1",
+            "nativeSession": 1,
+            "ticket": 2,
+            "effectiveTime": 349.2859046828151
+          }
+        },
+        "finishedStrike": {
+          "proof": {
+            "version": 1,
+            "reference": {
+              "version": 1,
+              "kind": 27,
+              "worldBoundary": {
+                "version": 1,
+                "authorityEpoch": "043a9657-9089-4069-81f0-d6517b985f9b/1",
+                "nativeSession": 1,
+                "ticket": 2,
+                "effectiveTime": 349.2859046828151
+              },
+              "sourceControlSequence": 3,
+              "endTime": 352.0442380149071,
+              "purpose": "gate",
+              "restore": {
+                "attackId": 14,
+                "clip": 1,
+                "duration": 3.20833333209157,
+                "remaining": 2.758333332091979,
+                "requestedAt": 349.2859046828151
+              },
+              "clip": 1,
+              "duration": 3.20833333209157,
+              "actorId": 9,
+              "bodyId": 1,
+              "targetId": 5,
+              "centerId": 2,
+              "requestSequence": 3,
+              "radius": 1.1,
+              "x": 72.70186614990234,
+              "z": 2.9073987007141113,
+              "phase": 20.70826836008237,
+              "yaw": 1.5305239850828343,
+              "targetX": 75,
+              "targetZ": 3,
+              "centerX": 95,
+              "centerZ": 0
+            },
+            "preparedReference": {
+              "version": 1,
+              "kind": 27,
+              "worldBoundary": {
+                "version": 1,
+                "authorityEpoch": "043a9657-9089-4069-81f0-d6517b985f9b/1",
+                "nativeSession": 1,
+                "ticket": 1,
+                "effectiveTime": 349.2859046828151
+              },
+              "sourceControlSequence": 3,
+              "endTime": 352.0442380149071,
+              "purpose": "gate",
+              "restore": {
+                "attackId": 14,
+                "clip": 1,
+                "duration": 3.20833333209157,
+                "remaining": 2.758333332091979,
+                "requestedAt": 349.2859046828151
+              },
+              "clip": 1,
+              "duration": 3.20833333209157,
+              "actorId": 9,
+              "bodyId": 1,
+              "targetId": 5,
+              "centerId": 2,
+              "requestSequence": 3,
+              "radius": 1.1,
+              "x": 72.70186614990234,
+              "z": 2.9073987007141113,
+              "phase": 20.70826836008237,
+              "yaw": 1.5305239850828343,
+              "targetX": 75,
+              "targetZ": 3,
+              "centerX": 95,
+              "centerZ": 0
+            },
+            "assignmentSequence": 4,
+            "attackId": 14
+          },
+          "at": 352.0559046828126
+        }
+      },
+      "absence": {
+        "sequence": 6,
+        "clockElapsed": 411.9359046827581,
+        "presentationElapsed": 411.9358825683594,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "043a9657-9089-4069-81f0-d6517b985f9b/1",
+          "nativeSession": 1,
+          "ticket": 9,
+          "effectiveTime": 391.56090468277665
+        },
+        "bindings": []
+      },
+      "hits": [
+        "structure-5",
+        "structure-2"
+      ],
+      "negativeTimeTampering": [
+        {
+          "phase": "hold",
+          "lastSubmittedTicket": 2,
+          "error": "Error: Invalid or unsafe native mutation quiescence boundary"
+        },
+        {
+          "phase": "go",
+          "lastSubmittedTicket": 2,
+          "error": "Error: Native solid addition differs from its retained frame"
+        }
+      ]
+    },
+    "physical": {
+      "saveSha256": "f01bc35d5982a7697b6e81df10a68c1b653200eb2c8a16f1b65da7676240b275",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing",
+        "device": "",
+        "description": "",
+        "imageCopyPreparation": {
+          "version": 1,
+          "formats": [
+            "rgba8unorm",
+            "rgba8unorm-srgb"
+          ],
+          "completed": true,
+          "milliseconds": 100.08499999344349
+        }
+      },
+      "firstDraw": {
+        "sequence": 118,
+        "clockElapsed": 353.4559046828113,
+        "presentationElapsed": 353.4559020996094,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "b24f798e-7acc-4407-ab49-bb8f3f01f786/1",
+          "nativeSession": 1,
+          "ticket": 15,
+          "effectiveTime": 353.4559046828113
+        },
+        "bindings": []
+      },
+      "proof": {
+        "kind": "native-barrier-addition-attestation",
+        "version": 1,
+        "reference": {
+          "kind": "native-barrier-addition-reference",
+          "version": 13,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "b24f798e-7acc-4407-ab49-bb8f3f01f786/1",
+            "nativeSession": 1,
+            "ticket": 15,
+            "effectiveTime": 353.4559046828113
+          },
+          "sourceControlSequence": 5,
+          "removal": {
+            "entityId": "structure-5",
+            "mechanismId": 2,
+            "nativeIds": [
+              1,
+              2,
+              3
+            ]
+          },
+          "collapse": {
+            "at": 353.4359046828113,
+            "end": 353.4559046828113,
+            "clockSequence": 253,
+            "previous": {
+              "version": 1,
+              "authorityEpoch": "b24f798e-7acc-4407-ab49-bb8f3f01f786/1",
+              "nativeSession": 1,
+              "ticket": 14,
+              "effectiveTime": 352.63590468281205
+            }
+          },
+          "finishedStrike": {
+            "proof": {
+              "version": 1,
+              "reference": {
+                "version": 1,
+                "kind": 27,
+                "worldBoundary": {
+                  "version": 1,
+                  "authorityEpoch": "b24f798e-7acc-4407-ab49-bb8f3f01f786/1",
+                  "nativeSession": 1,
+                  "ticket": 2,
+                  "effectiveTime": 349.2859046828151
+                },
+                "sourceControlSequence": 3,
+                "endTime": 352.0442380149071,
+                "purpose": "gate",
+                "restore": {
+                  "attackId": 14,
+                  "clip": 1,
+                  "duration": 3.20833333209157,
+                  "remaining": 2.758333332091979,
+                  "requestedAt": 349.2859046828151
+                },
+                "clip": 1,
+                "duration": 3.20833333209157,
+                "actorId": 9,
+                "bodyId": 1,
+                "targetId": 5,
+                "centerId": 2,
+                "requestSequence": 3,
+                "radius": 1.1,
+                "x": 72.70186614990234,
+                "z": 2.9073987007141113,
+                "phase": 20.70826836008237,
+                "yaw": 1.5305239850828343,
+                "targetX": 75,
+                "targetZ": 3,
+                "centerX": 95,
+                "centerZ": 0
+              },
+              "preparedReference": {
+                "version": 1,
+                "kind": 27,
+                "worldBoundary": {
+                  "version": 1,
+                  "authorityEpoch": "b24f798e-7acc-4407-ab49-bb8f3f01f786/1",
+                  "nativeSession": 1,
+                  "ticket": 1,
+                  "effectiveTime": 349.2859046828151
+                },
+                "sourceControlSequence": 3,
+                "endTime": 352.0442380149071,
+                "purpose": "gate",
+                "restore": {
+                  "attackId": 14,
+                  "clip": 1,
+                  "duration": 3.20833333209157,
+                  "remaining": 2.758333332091979,
+                  "requestedAt": 349.2859046828151
+                },
+                "clip": 1,
+                "duration": 3.20833333209157,
+                "actorId": 9,
+                "bodyId": 1,
+                "targetId": 5,
+                "centerId": 2,
+                "requestSequence": 3,
+                "radius": 1.1,
+                "x": 72.70186614990234,
+                "z": 2.9073987007141113,
+                "phase": 20.70826836008237,
+                "yaw": 1.5305239850828343,
+                "targetX": 75,
+                "targetZ": 3,
+                "centerX": 95,
+                "centerZ": 0
+              },
+              "assignmentSequence": 4,
+              "attackId": 14
+            },
+            "at": 352.0559046828126
+          },
+          "retainedTerrain": true
+        },
+        "preparedReference": {
+          "kind": "native-barrier-addition-reference",
+          "version": 13,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "b24f798e-7acc-4407-ab49-bb8f3f01f786/1",
+            "nativeSession": 1,
+            "ticket": 15,
+            "effectiveTime": 353.4359046828113
+          },
+          "sourceControlSequence": 5,
+          "removal": {
+            "entityId": "structure-5",
+            "mechanismId": 2,
+            "nativeIds": [
+              1,
+              2,
+              3
+            ]
+          },
+          "collapse": {
+            "at": 353.4359046828113,
+            "end": 353.4559046828113,
+            "clockSequence": 253,
+            "previous": {
+              "version": 1,
+              "authorityEpoch": "b24f798e-7acc-4407-ab49-bb8f3f01f786/1",
+              "nativeSession": 1,
+              "ticket": 14,
+              "effectiveTime": 352.63590468281205
+            }
+          },
+          "finishedStrike": {
+            "proof": {
+              "version": 1,
+              "reference": {
+                "version": 1,
+                "kind": 27,
+                "worldBoundary": {
+                  "version": 1,
+                  "authorityEpoch": "b24f798e-7acc-4407-ab49-bb8f3f01f786/1",
+                  "nativeSession": 1,
+                  "ticket": 2,
+                  "effectiveTime": 349.2859046828151
+                },
+                "sourceControlSequence": 3,
+                "endTime": 352.0442380149071,
+                "purpose": "gate",
+                "restore": {
+                  "attackId": 14,
+                  "clip": 1,
+                  "duration": 3.20833333209157,
+                  "remaining": 2.758333332091979,
+                  "requestedAt": 349.2859046828151
+                },
+                "clip": 1,
+                "duration": 3.20833333209157,
+                "actorId": 9,
+                "bodyId": 1,
+                "targetId": 5,
+                "centerId": 2,
+                "requestSequence": 3,
+                "radius": 1.1,
+                "x": 72.70186614990234,
+                "z": 2.9073987007141113,
+                "phase": 20.70826836008237,
+                "yaw": 1.5305239850828343,
+                "targetX": 75,
+                "targetZ": 3,
+                "centerX": 95,
+                "centerZ": 0
+              },
+              "preparedReference": {
+                "version": 1,
+                "kind": 27,
+                "worldBoundary": {
+                  "version": 1,
+                  "authorityEpoch": "b24f798e-7acc-4407-ab49-bb8f3f01f786/1",
+                  "nativeSession": 1,
+                  "ticket": 1,
+                  "effectiveTime": 349.2859046828151
+                },
+                "sourceControlSequence": 3,
+                "endTime": 352.0442380149071,
+                "purpose": "gate",
+                "restore": {
+                  "attackId": 14,
+                  "clip": 1,
+                  "duration": 3.20833333209157,
+                  "remaining": 2.758333332091979,
+                  "requestedAt": 349.2859046828151
+                },
+                "clip": 1,
+                "duration": 3.20833333209157,
+                "actorId": 9,
+                "bodyId": 1,
+                "targetId": 5,
+                "centerId": 2,
+                "requestSequence": 3,
+                "radius": 1.1,
+                "x": 72.70186614990234,
+                "z": 2.9073987007141113,
+                "phase": 20.70826836008237,
+                "yaw": 1.5305239850828343,
+                "targetX": 75,
+                "targetZ": 3,
+                "centerX": 95,
+                "centerZ": 0
+              },
+              "assignmentSequence": 4,
+              "attackId": 14
+            },
+            "at": 352.0559046828126
+          },
+          "retainedTerrain": true
+        },
+        "nativeIds": [
+          1,
+          2,
+          3
+        ]
+      },
+      "scenePeer": [
+        {
+          "visible": true,
+          "vertices": 17415,
+          "matrix": [
+            2.220446049250313E-16,
+            0,
+            -1,
+            0,
+            0,
+            1,
+            0,
+            0,
+            1,
+            0,
+            2.220446049250313E-16,
+            0,
+            75,
+            7.205195331573487,
+            12,
+            1
+          ]
+        }
+      ],
+      "samePeerBeforeAndAfter": true,
+      "programs": [
+        {
+          "frame": 30,
+          "clock": 349.2859046828151,
+          "relativeTime": 0,
+          "reference": {
+            "version": 1,
+            "kind": 27,
+            "worldBoundary": {
+              "version": 1,
+              "authorityEpoch": "b24f798e-7acc-4407-ab49-bb8f3f01f786/1",
+              "nativeSession": 1,
+              "ticket": 1,
+              "effectiveTime": 349.2859046828151
+            },
+            "sourceControlSequence": 3,
+            "endTime": 352.0442380149071,
+            "purpose": "gate",
+            "restore": {
+              "attackId": 14,
+              "clip": 1,
+              "duration": 3.20833333209157,
+              "remaining": 2.758333332091979,
+              "requestedAt": 349.2859046828151
+            },
+            "clip": 1,
+            "duration": 3.20833333209157,
+            "actorId": 9,
+            "bodyId": 1,
+            "targetId": 5,
+            "centerId": 2,
+            "requestSequence": 3,
+            "radius": 1.1,
+            "x": 72.70186614990234,
+            "z": 2.9073987007141113,
+            "phase": 20.70826836008237,
+            "yaw": 1.5305239850828343,
+            "targetX": 75,
+            "targetZ": 3,
+            "centerX": 95,
+            "centerZ": 0
+          }
+        },
+        {
+          "frame": 123,
+          "clock": 360.6359046828048,
+          "relativeTime": 0,
+          "reference": {
+            "version": 1,
+            "kind": 26,
+            "worldBoundary": {
+              "version": 1,
+              "authorityEpoch": "b24f798e-7acc-4407-ab49-bb8f3f01f786/1",
+              "nativeSession": 1,
+              "ticket": 16,
+              "effectiveTime": 353.4859046828113
+            },
+            "sourceControlSequence": 6,
+            "endTime": 386.86644674425696,
+            "purpose": "center",
+            "actorId": 9,
+            "bodyId": 1,
+            "targetId": 2,
+            "centerId": 2,
+            "requestSequence": 6,
+            "slot": 0,
+            "generation": 3,
+            "radius": 1.1,
+            "x": 72.70186614990234,
+            "z": 2.9073987007141113,
+            "phase": 20.70826836008237,
+            "yaw": 1.5305239850828343,
+            "targetX": 95,
+            "targetZ": 0,
+            "centerX": 95,
+            "centerZ": 0
+          }
+        },
+        {
+          "frame": 357,
+          "clock": 396.0359046827726,
+          "relativeTime": 0,
+          "reference": {
+            "version": 1,
+            "kind": 27,
+            "worldBoundary": {
+              "version": 1,
+              "authorityEpoch": "b24f798e-7acc-4407-ab49-bb8f3f01f786/1",
+              "nativeSession": 1,
+              "ticket": 18,
+              "effectiveTime": 394.0359046827744
+            },
+            "sourceControlSequence": 7,
+            "endTime": 398.577571507145,
+            "purpose": "center",
+            "actorId": 9,
+            "bodyId": 1,
+            "targetId": 2,
+            "centerId": 2,
+            "requestSequence": 6,
+            "slot": 0,
+            "generation": 3,
+            "radius": 1.1,
+            "x": 89.2613296508789,
+            "z": 0.7482510805130005,
+            "phase": 54.08881042152803,
+            "yaw": 1.7004524063647806,
+            "targetX": 95,
+            "targetZ": 0,
+            "centerX": 95,
+            "centerZ": 0,
+            "routeTicket": 17,
+            "routeAssignment": 7,
+            "clip": 3,
+            "duration": 4.541666824370623
+          }
+        },
+        {
+          "frame": 393,
+          "clock": 402.43590468276676,
+          "relativeTime": 0,
+          "reference": {
+            "version": 1,
+            "kind": 26,
+            "worldBoundary": {
+              "version": 1,
+              "authorityEpoch": "b24f798e-7acc-4407-ab49-bb8f3f01f786/1",
+              "nativeSession": 1,
+              "ticket": 20,
+              "effectiveTime": 400.6359046827684
+            },
+            "sourceControlSequence": 10,
+            "endTime": 421.00351029869677,
+            "purpose": "retreat",
+            "actorId": 9,
+            "bodyId": 1,
+            "targetId": null,
+            "centerId": null,
+            "requestSequence": 10,
+            "slot": 0,
+            "generation": 7,
+            "radius": 1.1,
+            "x": 89.2613296508789,
+            "z": 0.7482510805130005,
+            "phase": 54.08881042152803,
+            "yaw": 1.7004524063647806,
+            "targetX": 50.69043384240229,
+            "targetZ": 3.2302378623595387,
+            "centerX": null,
+            "centerZ": null
+          }
+        }
+      ],
+      "hits": [
+        {
+          "target": "structure-5",
+          "attack": "attack-14",
+          "elapsed": 352.0559046828126
+        },
+        {
+          "target": "structure-2",
+          "attack": "attack-23",
+          "elapsed": 400.58590468276844
+        }
+      ],
+      "damage": [
+        {
+          "target": "structure-5",
+          "hp": 0
+        },
+        {
+          "target": "structure-2",
+          "hp": 580
+        }
+      ],
+      "absence": {
+        "kind": "absence",
+        "frame": 540,
+        "elapsed": 422.95590468274827,
+        "clock": {
+          "type": "IntentClock",
+          "protocolVersion": 2,
+          "clockVersion": 1,
+          "authorityEpoch": "b24f798e-7acc-4407-ab49-bb8f3f01f786/1",
+          "nativeSession": 1,
+          "clockSequence": 4430,
+          "intentSequence": 12,
+          "committedThrough": 423.70590468274844,
+          "rate": 5,
+          "paused": false,
+          "reanchor": false,
+          "anchorLogicalTime": 422.80590468274823,
+          "anchorAbsoluteMs": 1796525106044.99,
+          "session": "929fb21f-e3f3-4e67-aabc-1ffc5a56ab7c"
+        }
+      },
+      "drain": "drain",
+      "console": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    }
   }
 }
