@@ -18,7 +18,17 @@ export async function prepareNativeWorldFrameBoundary({worldBoundary,scene,admis
   check();let resolveReady;const ready=new Promise(resolve=>{resolveReady=resolve;});
   if(isReady())resolveReady();
   await waitGpuPreparation(ready,{signal,nextFrame:nextTask,check(){check();if(isReady())resolveReady();}});
-  let ticket;await waitGpuPreparation(Promise.resolve().then(()=>admission.prepareTicket(scene,{signal,requireShadowTarget:true})).then(value=>{ticket=value;}),{signal,check,nextFrame:nextTask});
+  // The checkpoint cannot publish until this scene ticket is ready. Give it
+  // a native turn in the existing queue, without interrupting active work.
+  const controller=new AbortController();
+  const ticketSignal=signal?AbortSignal.any([signal,controller.signal]):controller.signal;
+  const release=admission.prioritizeNativeDependency?.(scene,ticketSignal);
+  let ticket;
+  try{
+   const preparing=Promise.resolve().then(()=>admission.prepareTicket(scene,{signal:ticketSignal,requireShadowTarget:true}));
+   await waitGpuPreparation(preparing.then(value=>{ticket=value;}),{signal:ticketSignal,check,nextFrame:nextTask});
+  }catch(error){controller.abort();throw error;}
+  finally{release?.();}
   check();if(typeof ticket?.valid!=='function')throw TypeError('Native world admission lacks a resource ticket');
   if(ticket.valid()&&isReady())return Object.freeze({worldBoundary:boundary,valid(){try{current();return ticket.valid()&&isReady();}catch{return false;}}});
   // Let material/resource publication finish before another structural attempt.

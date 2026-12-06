@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Scene} from 'three';
+import {Group,PerspectiveCamera,Scene} from 'three';
 import {prepareNativeWorldFrameBoundary} from '../src/rendering/webgpu-native-world-admission.js';
+import {createWebGpuPipelineAdmission} from '../src/rendering/webgpu-pipeline-admission.js';
 
 const worldBoundary={version:1,authorityEpoch:'native/1',nativeSession:1,ticket:2,effectiveTime:10};
 function fixture(){let time=0,ready=true,current=true,issued=0;const f={
@@ -18,6 +19,53 @@ test('native world admission waits for existing owners, then prepares their actu
 test('stale structural tickets cause another admission, without publishing the stale identity',async()=>{
  const f=fixture();let issued=0;f.options.admission.prepareTicket=async()=>{const valid=++issued>1;return {valid:()=>valid};};
  const prepared=await prepareNativeWorldFrameBoundary(f.options);assert.equal(issued,2);assert.equal(prepared.valid(),true);
+});
+
+test('checkpoint scene admission takes the next native turn without interrupting an active compile',async()=>{
+ const f=fixture(),scene=f.options.scene,started=[];
+ const active=new Group(),background=new Group();
+ let finishActive;
+ const renderer={backend:{isWebGPUBackend:true},compileAsync(object){
+  started.push(object);
+  if(object===active)return new Promise(resolve=>{finishActive=resolve;});
+ }};
+ const admission=createWebGpuPipelineAdmission({scene,camera:new PerspectiveCamera(),renderer,includeShadowPass:false});
+ f.options.admission=admission;
+ f.options.nextTask=()=>new Promise(resolve=>setImmediate(resolve));
+ const compiling=admission.prepare(active);
+ try{
+  await f.options.nextTask();
+  assert.deepEqual(started.map(object=>object.id),[active.id]);
+  const queued=admission.prepare(background,{priority:'visible'});
+  const recovered=prepareNativeWorldFrameBoundary(f.options);
+  const completed=Promise.all([recovered,compiling,queued]);
+  void completed.catch(()=>{});
+  await f.options.nextTask();
+  assert.deepEqual(started.map(object=>object.id),[active.id],'the checkpoint cannot interrupt a driver compile');
+  finishActive();
+  const [ticket]=await completed;
+  assert.deepEqual(started.map(object=>object.id),[active.id,scene.id,background.id]);
+  assert.equal(ticket.valid(),true);
+ }finally{finishActive?.();admission.dispose();}
+});
+
+test('timing out a scene ticket cancels only its own job and releases priority',async()=>{
+ const f=fixture(),controller=new AbortController();
+ f.options.signal=controller.signal;
+ let held=false,ticketSignal;
+ f.options.admission.prioritizeNativeDependency=(scene,signal)=>{
+  assert.equal(scene,f.options.scene);held=true;ticketSignal=signal;
+  return ()=>{held=false;};
+ };
+ f.options.admission.prepareTicket=(_scene,{signal})=>{
+  assert.equal(signal,ticketSignal);
+  assert.equal(held,true);
+  return new Promise(()=>{});
+ };
+ await assert.rejects(prepareNativeWorldFrameBoundary(f.options),/did not become ready/);
+ assert.equal(ticketSignal.aborted,true);
+ assert.equal(controller.signal.aborted,false);
+ assert.equal(held,false);
 });
 
 test('dependency timeout, source change and cancellation remain responsive with unresolved driver work',async()=>{

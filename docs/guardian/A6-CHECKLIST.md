@@ -4926,8 +4926,21 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   reconstrucción agotó el plazo al esperar el ticket gráfico de escena
   del checkpoint, antes de la oferta y del primer cuadro del sustituto.
   La traza distingue esa espera de la comprobación previa de propietarios.
-  Queda por localizar si el tiempo transcurre en cola, compilación o
-  readmisión de la escena.
+  La pasada instrumentada con la cola original midió 18,09 s hasta
+  la disponibilidad de los propietarios. El ticket de escena esperó
+  otros 6,11 s detrás de ocho trabajos y se resolvió 0,42 s después
+  de salir de la cola. El sustituto presentó el cuerpo 14 con edad
+  0,70 s en ambos fences. Hubo un solo impacto recuperado, 16 retiradas
+  y `RaidEnded` a 4220,148 s. El cuadro 629 presentó la ausencia y
+  ambos Draw drenaron.
+
+  El ticket de escena del checkpoint pide ahora un turno en la cola
+  nativa existente. Conserva el turno en curso y libera la prioridad
+  al resolver o cancelar. Un timeout cancela el trabajo de ese ticket
+  y conserva el plazo de 30 s. Pasan 132 controles, incluidos el
+  orden de cola y la cancelación, ambos rojos en la base. Queda el
+  contraste físico del cambio de prioridad.
+  [Selector de colas de Chromium](https://github.com/chromium/chromium/blob/main/base/task/sequence_manager/task_queue_selector.cc#L155-L196).
   [Recibo](performance/native-mixed-crop-wave-terrain-20261130.json).
   [Contraste WASM y NVIDIA](performance/native-mixed-crop-wave-terrain-20261130.json).
 - [ ] **A6-09 — Aceptación integrada real.** WASM/WebGPU con animales y

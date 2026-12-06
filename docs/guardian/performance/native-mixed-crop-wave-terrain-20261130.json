@@ -722,6 +722,53 @@
         "receiptSha256": "f7311d8fc3754c68760e47c121117cd48ae8233d4e6e6fd3c879468fd0c09a91",
         "logSha256": "2a652ce5f036f55e6491595f51db17d99544d053d9e87a39a6e4cb697dc3a281"
       },
+      "coldCheckpointAdmissionContrast": {
+        "revision": "612aaef1d",
+        "scope": "A separate diagnostic pass with the original preparation queue. Continue from the same pressure sample without moving the default camera. Force one Draw loss and observe through raid completion.",
+        "adapter": "NVIDIA Turing",
+        "originalStrikeFrame": 316,
+        "heldElapsed": 3821.2079999981615,
+        "checkpointWorldTicket": 77,
+        "dependencyReadinessMs": 18087,
+        "jobsQueuedBeforeScene": 8,
+        "sceneTicketQueueMs": 6110,
+        "sceneTicketAfterDequeueMs": 418,
+        "checkpointAdmissionTotalMs": 24615,
+        "acquiredWorldTicket": 80,
+        "replacementFrame": 1,
+        "acceptedFences": [1, 2],
+        "replacementPrograms": 6,
+        "rhino": {
+          "actor": 5390,
+          "body": 14,
+          "attack": "attack-9617",
+          "ageOnReplacement": 0.699999988079071,
+          "hitCount": 1,
+          "hitAt": 3824.2279999981724,
+          "retreatFrame": 462,
+          "retreatAt": 4131.007999999925
+        },
+        "submissions": 140,
+        "logicalHits": 61,
+        "retreats": 16,
+        "raidEndedAt": 4220.148000001871,
+        "absenceFrame": 629,
+        "animalBindingsAtAbsence": 0,
+        "authorityFault": null,
+        "gpuErrors": 0,
+        "pageErrors": 0,
+        "drains": 2,
+        "receiptSha256": "9ebaa929983a3238a240c4bd4600004c4ccaf52e9668e4863cd3a02a1c3d247b",
+        "logSha256": "445a1f1f3b82ace70973fbb0c47585ec15a28219be123824d993982094698e5a"
+      },
+      "checkpointTicketPriority": {
+        "scope": "Use the existing native dependency turn for the exact scene ticket only after the presentation owners become ready. The claim is released on settlement or cancellation.",
+        "deadlineMs": 30000,
+        "baselineRegressionsFailed": 2,
+        "candidateTestsPassed": 132,
+        "physicalContrast": "Pending with the priority change. The previous instrumented run measured the original queue.",
+        "sourceReference": "Chromium TaskQueueSelector::SelectWorkQueueToService selects ready work by priority under a bounded scheduling policy. The existing native admission queue retains its guard against starving ordinary work."
+      },
       "sourceReference": "Detour 1.6.0, DetourNavMeshQuery.cpp:297-442, bounded traversal from a validated start while keeping the native traversal filter."
     },
     "terminalTerrainPacking": {
