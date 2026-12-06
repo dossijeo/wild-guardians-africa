@@ -3317,8 +3317,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     amanecer de la segunda noche con los binarios canónicos. El
     control exige el daño registrado de la primera noche, rechaza
     un recibo alterado y presenta el derrumbe y ambos golpes al
-    centro antes de RaidEnded. Quedan la recuperación y la prueba
-    en NVIDIA con la otra hoja en movimiento.
+    centro antes de RaidEnded. Tras Home19, los guardados antes y
+    después del derrumbe reconstruyen Approach26 desde su pose,
+    orientación y fase. Ambos repiten los hechos aún pendientes
+    hasta RaidEnded y el arranque de Continuar rechaza un recibo de
+    daño alterado. Quedan el guardado con Home18 activo, el relevo de
+    Draw tras pérdida y la prueba en NVIDIA con la otra hoja en
+    movimiento.
     [Reproducción](../../tools/guardian/replay_desert_gate_ruin_flight.mjs).
     [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una

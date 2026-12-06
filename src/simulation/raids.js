@@ -1598,8 +1598,10 @@ export function nativeGateCollapseSuccessor(state,animal){
  return animal?.hitsRemaining===1&&site?.gate.status==='collapsing'&&site.gate.collapseRemaining>0?site:null;
 }
 export function shelteredGateCenterApproachSubject(state,animal,{allowCollapsing=false}={}){
- const site=nativeGateToCenterOwner(state,animal);
- if(!site||animal.status!=='walking'||animal.hitsRemaining!==1||!animal.hitApplied||animal.attackId!==site.hit.attackId)return null;
+ const successor=nativeDesertGateCenterSuccessor(state,animal);
+ const site=successor??nativeGateToCenterOwner(state,animal);
+ if(!site||successor&&(!shelteredWorker(site.worker)||!shelteredGatePeers(state,site.center,site.gate))||
+    animal.status!=='walking'||animal.hitsRemaining!==(successor?2:1)||!animal.hitApplied||animal.attackId!==site.hit.attackId)return null;
  const {gate,hit}=site;
  const ruined=state.events.some(event=>event.type==='StructureRuined'&&event.targetId===gate.id&&event.simulationTime>=hit.simulationTime);
  if(gate.status==='ruined'?!ruined:!allowCollapsing||ruined||gate.status!=='collapsing'||
