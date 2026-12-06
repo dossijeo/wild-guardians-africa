@@ -1,0 +1,275 @@
+{
+  "baseline": "43ae19eba",
+  "scope": "Private prototype. Actual Game, native WASM, Hosted preparation and Draw Host with deterministic GPU queue. No physical GPU.",
+  "fixture": {
+    "seed": 709,
+    "struck": "structure-5",
+    "struckHP": 20,
+    "peer": "structure-10",
+    "peerX": 75,
+    "peerZ": 12,
+    "peerInitialOpening": 0,
+    "shelteredWorkers": 1
+  },
+  "baselineStartup": "Lethal gate Strike27 with a blow remaining is outside the saved startup scope.",
+  "unfilteredSuccessor": {
+    "mechanism": 2,
+    "count": 50,
+    "rejected": [
+      [
+        72,
+        12,
+        73,
+        12,
+        -2
+      ],
+      [
+        73,
+        12,
+        73,
+        13,
+        -2
+      ],
+      [
+        73,
+        13,
+        73,
+        14,
+        -2
+      ],
+      [
+        73,
+        14,
+        73,
+        15,
+        -2
+      ],
+      [
+        73,
+        15,
+        74,
+        15,
+        -2
+      ],
+      [
+        74,
+        15,
+        75,
+        15,
+        -2
+      ],
+      [
+        75,
+        15,
+        76,
+        15,
+        -2
+      ],
+      [
+        76,
+        15,
+        77,
+        15,
+        -2
+      ],
+      [
+        77,
+        15,
+        77,
+        14,
+        -2
+      ],
+      [
+        77,
+        14,
+        77,
+        13,
+        -2
+      ],
+      [
+        77,
+        13,
+        77,
+        12,
+        -2
+      ],
+      [
+        77,
+        12,
+        77,
+        11,
+        -2
+      ],
+      [
+        77,
+        11,
+        78,
+        11,
+        -2
+      ]
+    ]
+  },
+  "probeWasmSha256": "cf61b3a008bec29932b28bd313d4d0cab981709267cfe3c5245238849e7a1cd4",
+  "runs": [
+    {
+      "mode": "ordinary",
+      "routeRevision": 584,
+      "routeBodyId": 1,
+      "collapse": {
+        "at": 353.4359046828113,
+        "end": 353.4559046828113,
+        "clockSequence": 326,
+        "previous": {
+          "version": 1,
+          "authorityEpoch": "73be7a0f-259a-492f-a5e3-1814311f13ef/1",
+          "nativeSession": 1,
+          "ticket": 5,
+          "effectiveTime": 352.1359046828125
+        }
+      },
+      "removedProxyIds": [
+        1,
+        2,
+        3
+      ],
+      "firstDrawSequence": 4,
+      "firstDrawElapsed": 353.4559046828113,
+      "replacement": false,
+      "absenceSequence": 7,
+      "absenceElapsed": 410.5359046827594,
+      "hits": [
+        {
+          "target": "structure-5",
+          "attack": "attack-14",
+          "elapsed": 352.0559046828126
+        },
+        {
+          "target": "structure-2",
+          "attack": "attack-18",
+          "elapsed": 390.105904682778
+        }
+      ],
+      "raidEnded": 1
+    },
+    {
+      "mode": "READY",
+      "routeRevision": 584,
+      "routeBodyId": 1,
+      "collapse": {
+        "at": 353.4359046828113,
+        "end": 353.4559046828113,
+        "clockSequence": 326,
+        "previous": {
+          "version": 1,
+          "authorityEpoch": "42dbb2aa-6561-4412-ac6a-6858aaaeb06f/1",
+          "nativeSession": 1,
+          "ticket": 5,
+          "effectiveTime": 352.08590468281255
+        }
+      },
+      "removedProxyIds": [
+        1,
+        2,
+        3
+      ],
+      "firstDrawSequence": 2,
+      "firstDrawElapsed": 353.4559046828113,
+      "replacement": true,
+      "absenceSequence": 5,
+      "absenceElapsed": 410.6109046827593,
+      "hits": [
+        {
+          "target": "structure-5",
+          "attack": "attack-14",
+          "elapsed": 352.0559046828126
+        },
+        {
+          "target": "structure-2",
+          "attack": "attack-18",
+          "elapsed": 390.13090468277795
+        }
+      ],
+      "raidEnded": 1
+    },
+    {
+      "mode": "fence",
+      "routeRevision": 584,
+      "routeBodyId": 1,
+      "collapse": {
+        "at": 353.4359046828113,
+        "end": 353.4559046828113,
+        "clockSequence": 326,
+        "previous": {
+          "version": 1,
+          "authorityEpoch": "09a2d2e9-807f-445f-a925-4fc3da507040/1",
+          "nativeSession": 1,
+          "ticket": 5,
+          "effectiveTime": 352.08590468281255
+        }
+      },
+      "removedProxyIds": [
+        1,
+        2,
+        3
+      ],
+      "firstDrawSequence": 2,
+      "firstDrawElapsed": 353.4559046828113,
+      "replacement": true,
+      "absenceSequence": 5,
+      "absenceElapsed": 410.6109046827593,
+      "hits": [
+        {
+          "target": "structure-5",
+          "attack": "attack-14",
+          "elapsed": 352.0559046828126
+        },
+        {
+          "target": "structure-2",
+          "attack": "attack-18",
+          "elapsed": 390.13090468277795
+        }
+      ],
+      "raidEnded": 1
+    },
+    {
+      "mode": "committed",
+      "routeRevision": 584,
+      "routeBodyId": 1,
+      "collapse": {
+        "at": 353.4359046828113,
+        "end": 353.4559046828113,
+        "clockSequence": 326,
+        "previous": {
+          "version": 1,
+          "authorityEpoch": "4aab308c-a289-4d73-963c-822fab35de37/1",
+          "nativeSession": 1,
+          "ticket": 5,
+          "effectiveTime": 352.1359046828125
+        }
+      },
+      "removedProxyIds": [
+        1,
+        2,
+        3
+      ],
+      "firstDrawSequence": 4,
+      "firstDrawElapsed": 353.4559046828113,
+      "replacement": true,
+      "absenceSequence": 4,
+      "absenceElapsed": 410.6359046827593,
+      "hits": [
+        {
+          "target": "structure-5",
+          "attack": "attack-14",
+          "elapsed": 352.0559046828126
+        },
+        {
+          "target": "structure-2",
+          "attack": "attack-18",
+          "elapsed": 390.15590468277793
+        }
+      ],
+      "raidEnded": 1
+    }
+  ]
+}

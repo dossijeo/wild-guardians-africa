@@ -3072,6 +3072,16 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     y la retención del corredor de Approach26 en esta combinación,
     los motores aún en marcha y las cohortes con más trabajadores.
     [Guardado en Strike27 y recorrido continuo](performance/native-desert-civil-home-startup-20261205.json).
+    En el prototipo del sucesor, la malla ordinaria propone 50 tramos.
+    El barrido de movimiento rechaza 13 junto al segundo portón. El
+    buscador WASM encuentra un rodeo para el mismo punto de ataque con
+    ese barrido aplicado solo a la consulta. La revisión del grafo
+    permanece en 584. El Host determinista mantiene cuerpo 1 durante la
+    retirada a 353,46 s, también al reemplazar Draw antes de READY,
+    durante el fence y después del commit. Los cuatro recorridos acaban
+    con los dos golpes esperados y la ausencia del animal en Draw.
+    Quedan la gestión de un sucesor sin corredor y la calificación en GPU.
+    [Recibo del prototipo](performance/native-desert-two-gate-successor-filter-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.
