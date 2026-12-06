@@ -1602,6 +1602,14 @@ de cada Strike27 a edad cero, completó la retirada y la ausencia del
 animal, y drenó desde el menú con el civil refugiado.
 [Recibo](performance/native-desert-approach-clock-horizon-20261207.json).
 
+Con el vano fijo de Piedra en el mismo centro de Desierto 983, el sustituto
+de NVIDIA dibujó Farm23 en el corte de Stop24 y readquirió Home18 en el
+mismo cuerpo. El facóquero de radio 1,1 m rodeó las tres barreras con una
+distancia mínima de 1,122 m. El centro quedó a 520 HP y el trabajador
+volvió a Farm e Idle sin heridas. El menú confirmó el drenaje. En CPU,
+retener READY 65 turnos conservó la pose de Home18 y los hechos de la
+incursión. [Recibo](performance/native-fixed-piedra-stop24-recovery-20261207.json).
+
 El corredor mixto de Desierto 983 cruza el vano fijo de Adobe en z=11,55 y
 el portón móvil en z=8,2. El guardado público fijó Farm23 entre ambos a
 t10,50, z11,40 y con la hoja al 21,58 %. En NVIDIA, la recarga presentó

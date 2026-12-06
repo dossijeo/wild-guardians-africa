@@ -1,0 +1,59 @@
+{
+  "date": "2026-12-07",
+  "revision": "8a9f100a1ecc1e94ed34acce4d0917798ce42859",
+  "scope": "Desierto 983, día 15, facóquero al norte del vano de Piedra. Compra por el comando de Game y guardado público a t10. El arnés selecciona el perfil WebGPU nativo de producto, abre Continuar e induce pérdida real de Draw con READY de Stop24 retenido.",
+  "fixture": {
+    "sha256": "369ddfc903696b6bebf2bd6881b50bd11cc10c67b94fcb0572a4a9daa3e0880b",
+    "generationSha256": "7c4b69e838cfea92799e8850c89a107133681cb6efa0dc6ef8e58fe9984678d1",
+    "structure": "structure-1000001",
+    "center": [-14, 8.2],
+    "yaw": 0,
+    "coinsCharged": 80,
+    "nativeIds": [116, 117, 118],
+    "passMasks": [0, 0, 1]
+  },
+  "deterministicHost": {
+    "rawSha256": "26247d74c461d575c599713782c2f09ece0b80595e9ca1cba821955f6ca87306",
+    "harnessSha256": "8d3e77740b6d9458c105d74a206b5d714e40d77550c4fed7ca769fcc67a1e504",
+    "readyHoldDrawTurns": [0, 65],
+    "stopAcquisitionsPerRun": 1,
+    "home": { "at": 13.399999999999928, "body": 1, "x": -14, "z": 8.128000000000076 },
+    "exactEventIdTimeAndTargetMatch": true,
+    "centerHitTimes": [37.30000000000055, 38.95000000000069, 43.60000000000109, 47.420000000001416],
+    "raidEndedAt": 55.29000000000209,
+    "scope": "Mismo guardado y misma autoridad instalada, reloj por pasos y cola GPU determinista. Coinciden los hechos entre estas dos ejecuciones. La partida NVIDIA tiene su propia cadencia y verifica el ciclo público de pérdida y cierre."
+  },
+  "cpuSelection": { "suite": "native-gate-addition-authority", "passed": 18, "failed": 0, "skipped": 0 },
+  "nvidia": {
+    "rawSha256": "e901cdcec3927c49fc2a9f624352815aa7a468102cd6d5420ca0127f34f7e70e",
+    "harnessSha256": "e9553ede0d55776ffe5b4bfe79f8934218eefed2829ed406506d9c3dc0d1ed30",
+    "heldStopAt": 13.399999999999928,
+    "recoveryHold": 51,
+    "recoveryPublicationFloor": 101,
+    "firstReplacement": { "frame": 1, "at": 13.399999999999928, "farmBody": 1 },
+    "home": { "frame": 5, "at": 13.399999999999928, "body": 1, "age": 0 },
+    "farmSamples": [{ "frame": 28, "z": 11.799999999999999 }, { "frame": 60, "z": 8.128000154495238 }],
+    "homeSamples": [{ "frame": 5, "z": 8.128000000000076 }, { "frame": 13, "z": 11.799999931335526 }],
+    "animalClearance": {
+      "body": 2,
+      "radius": 1.1,
+      "minimumSweptDistanceAcrossAllThreeProxies": 1.1217823028564453,
+      "positiveMargin": 0.021782302856445224,
+      "crossingX": -11,
+      "frameAfterCrossing": 174
+    },
+    "strikeFirstFrames": [239, 247, 260, 292],
+    "strikeFirstFrameAges": [0, 0, 0, 0],
+    "attackIds": ["attack-29214", "attack-29217", "attack-29220", "attack-29223"],
+    "centerHpAfterHits": [580, 560, 540, 520],
+    "retreat": { "frame": 317, "body": 2, "age": 0 },
+    "raidEndedAt": 92.4200000000012,
+    "absentFrame": 387,
+    "returnToFarmFrame": 388,
+    "idleFrame": 418,
+    "worker": { "id": "worker-900011", "personId": "person-5", "hits": 0 },
+    "wallFinalHp": 300,
+    "menuDrainReceipts": { "before": 1, "after": 2 },
+    "errors": 0
+  }
+}

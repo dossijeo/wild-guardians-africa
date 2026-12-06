@@ -1,5 +1,7 @@
 # Objetivo activo: completar la migración integrada Wild Guardians
 
+El vano centrado de Piedra de Desierto 983 ya tiene comprobación física con pérdida de Draw durante Stop24. El sustituto readquirió Home18 sobre el mismo cuerpo y el facóquero rodeó las tres barreras. Tras cuatro daños, el trabajador volvió a la finca y llegó a Idle antes del drenaje. En CPU, retener READY durante 65 turnos de Draw conservó la pose, los tiempos y los identificadores de los hechos del control inmediato. [Recibo](performance/native-fixed-piedra-stop24-recovery-20261207.json).
+
 Draw alcanza el extremo exacto del reloj al consumir un tramo completo. En Desierto 983, el redondeo había dejado un paquete ordinario de Approach26 pendiente y había bloqueado el primer Strike27. Con el cambio, NVIDIA completó el relevo de Stop24, dibujó los cuatro primeros cuadros de Strike27 a edad cero y confirmó los cuatro impactos, Retreat, ausencia y drenaje desde el menú. [Recibo](performance/native-desert-approach-clock-horizon-20261207.json).
 
 Adobe y Piedra conservan la frontera de nacimiento al adquirir y recuperar Stop24 y Home18. Si la aproximación sigue bloqueada, el trabajador puede continuar hasta que WASM acredite la separación. En NVIDIA, después de perder Draw con READY retenido, el sustituto dibujó Farm23 a t13,40 y readmitió Home18 en el mismo cuerpo. Una pasada extendida agotó otro plazo de preparación después de presentar Approach26. [Recibo y alcance](performance/native-fixed-passage-stop24-recovery-20261207.json).
