@@ -50,6 +50,57 @@ for(const instanceContract of ['native','attributes'])test(`camera LOD replaceme
  const admission={prepare(){},prepareAndPublish(object,{signal},publish){return new Promise((resolve,reject)=>{signal.addEventListener('abort',()=>reject(new DOMException('cancelled','AbortError')),{once:true});jobs.push({object,signal,finish(){try{publish();resolve();}catch(error){reject(error);}}});});}},props=createWebGpuBiomeProps({scene,state,instanceContract,pipelineAdmission:admission,initialSlots:[0],imageLoader:async()=>({close(){}}),onCameraTreeChunk:value=>trees.push(value),onError:error=>errors.push(error.message)}),instances=Array.from({length:20},()=>[]),camera=new PerspectiveCamera();instances[0].push({id:'near',slot:0,x:0,y:0,z:0,yaw:0,sx:1,sy:1,sz:1},{id:'far',slot:0,x:20,y:0,z:0,yaw:0,sx:1,sy:1,sz:1});camera.position.set(-25,0,0);
  try{props.updateCamera(camera);props.replace({cx:0,cz:0,instances},1,{epoch:'e',sequence:1});assert.equal(await props.ready,true);await turn();assert.equal(jobs.length,1);assert.equal(jobs[0].object.children.length,2);jobs[0].finish();await turn();const initial=scene.children[0],meshes=initial.children;assert.equal(meshes.length,2);assert.ok(meshes.every(mesh=>mesh.castShadow&&mesh.receiveShadow));assert.notEqual(meshes[0].geometry,meshes[1].geometry);scene.updateMatrixWorld(true);for(const x of [0,20])assert.ok(new Raycaster(new Vector3(x+.2,.2,5),new Vector3(0,0,-1)).intersectObject(initial,true).length>0);assert.deepEqual(trees.at(-1).slots.flatMap(slot=>slot.instances.map(item=>item.id)).sort(),['far','near']);camera.position.set(0,0,0);props.updateCamera(camera);await turn();assert.equal(jobs.length,2);assert.equal(scene.children[0],initial);assert.equal(jobs[1].object.children.length,1);jobs[1].finish();await turn();assert.notEqual(scene.children[0],initial);assert.equal(scene.children[0].children.length,1);assert.deepEqual(errors,[]);}finally{props.dispose();globalThis.fetch=previous;}
 });
+test('checkpoint priority follows the actual queued biome groups and ends with the recovery',async()=>{
+ const previous=globalThis.fetch,{buffer,manifest}=pack(),scene=new Scene(),jobs=[],claims=[];
+ const turn=()=>new Promise(resolve=>setImmediate(resolve)),recovery=new AbortController();
+ globalThis.fetch=async()=>({ok:true,json:async()=>manifest,arrayBuffer:async()=>buffer});
+ const admission={
+  prepare(){},
+  prepareAndPublish(object,{signal},publish){return new Promise((resolve,reject)=>{
+   signal.addEventListener('abort',()=>reject(new DOMException('cancelled','AbortError')),{once:true});
+   jobs.push({object,signal,finish(){publish();resolve();}});
+  });},
+  prioritizeNativeDependency(object,signal){claims.push({object,signal});},
+ };
+ const props=createWebGpuBiomeProps({scene,state:{biome:'sabana',suppressed:[]},pipelineAdmission:admission,
+  initialSlots:[0],imageLoader:async()=>({close(){}})});
+ function stage(cx,revision=1){
+  const instances=Array.from({length:20},()=>[]);
+  instances[0].push({id:'tree-'+cx,x:cx*48,y:0,z:0,yaw:0,sx:1,sy:1,sz:1});
+  props.replace({cx,cz:0,instances},revision);
+ }
+ let release;
+ try{
+  await props.ready;stage(0);await turn();
+  assert.equal(claims.length,0);
+  release=props.prioritizeCheckpointAdmission(recovery.signal);
+  assert.equal(claims[0].object,jobs[0].object);
+  stage(1);await turn();
+  assert.equal(claims[1].object,jobs[1].object);
+  stage(0,2);await turn();
+  assert.equal(claims[0].signal.aborted,true);
+  assert.equal(claims[2].object,jobs[2].object);
+  assert.equal(props.status().selectableReady,false);
+  recovery.abort();
+  assert(claims.every(({signal})=>signal.aborted));
+  assert.equal(jobs[1].signal.aborted,false);
+  jobs[1].finish();jobs[2].finish();await turn();
+  assert.equal(props.status().selectableReady,true);
+  const previousRelease=release;
+  previousRelease();
+  stage(2);await turn();
+  assert.equal(claims.length,3);
+  release=props.prioritizeCheckpointAdmission(new AbortController().signal);
+  previousRelease();
+  stage(3);await turn();
+  assert.equal(claims.length,5);
+  assert.equal(claims[4].object,jobs[4].object);
+  assert.equal(claims[4].signal.aborted,false);
+  release();release=null;
+  assert.equal(claims[4].signal.aborted,true);
+ }finally{release?.();props.dispose();globalThis.fetch=previous;}
+});
+
 test('camera movement cancels an obsolete LOD admission without replacing the visible trees',async()=>{
  const previous=globalThis.fetch,{buffer,manifest}=pack(),asset=manifest.assets[0],scene=new Scene(),jobs=[],turn=()=>new Promise(resolve=>setImmediate(resolve));manifest.assets[0]={...asset,lods:[asset.lods[0],asset.lods[0],asset.lods[0]]};globalThis.fetch=async()=>({ok:true,json:async()=>manifest,arrayBuffer:async()=>buffer});const admission={prepare(){},prepareAndPublish(object,{signal},publish){return new Promise((resolve,reject)=>{signal.addEventListener('abort',()=>reject(new DOMException('cancelled','AbortError')),{once:true});jobs.push({object,signal,finish(){try{publish();resolve();}catch(error){reject(error);}}});});}},props=createWebGpuBiomeProps({scene,state:{biome:'sabana',suppressed:[]},pipelineAdmission:admission,initialSlots:[0],imageLoader:async()=>({close(){}})}),instances=Array.from({length:20},()=>[]),camera=new PerspectiveCamera();instances[0].push({id:'tree',slot:0,x:0,y:0,z:0,yaw:0,sx:1,sy:1,sz:1});
  try{camera.position.set(0,0,0);props.updateCamera(camera);props.replace({cx:0,cz:0,instances},1);await props.ready;await turn();jobs[0].finish();await turn();const initial=scene.children[0];camera.position.set(100,0,0);props.updateCamera(camera);await turn();assert.equal(jobs.length,2);camera.position.set(0,0,0);props.updateCamera(camera);await turn();assert.equal(jobs[1].signal.aborted,true);assert.equal(scene.children[0],initial);assert.equal(jobs.length,2);jobs[1].finish();await turn();assert.equal(scene.children[0],initial);}finally{props.dispose();globalThis.fetch=previous;}

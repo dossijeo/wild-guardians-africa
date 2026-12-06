@@ -5232,6 +5232,16 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   El mismo rechazo ya aparece en una captura anterior al cambio de
   prioridad. Queda por identificar qué comprobación lo dispara.
 
+  En otro corte del guardado de Sabana, con 16 animales y 149 cultivos,
+  la decoración regional fue el último dueño pendiente. La cola
+  nativa le cede turnos cuando los demás dueños están listos y
+  la admisión sigue exigiendo todos los recursos. En NVIDIA, dos
+  cortes del mismo golpe situaron el primer ticket de escena a 19,17 y
+  18,14 s. El sustituto certificó 11 programas en el cuadro 1 y, en
+  el candidato, reanudó el reloj, confirmó un único impacto recuperado
+  y drenó ambos Draw. Pasaron 359 controles y el build del Worker.
+  [Recibo](performance/native-savanna-checkpoint-biome-admission-20261206.json).
+
   La pasada con prioridad llegó a `RaidEnded` a 4243,148 s, con
   16 retiradas, 61 golpes y un único impacto de `attack-9617`
   sobre `plant-5281` después del relevo. El cuadro 723 confirmó

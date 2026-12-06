@@ -180,10 +180,21 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
   // Retain the existing full-scene admission proof, not a cached native permit.
   // Its own owner, readiness, material, geometry and pass read sets stay live.
   if(nativeWorldFrameAdmission?.valid()&&sameNativeWorldBoundary(boundary,nativeWorldFrameAdmission.worldBoundary))return nativeWorldFrameAdmission.worldBoundary;
-  const prepared=await prepareNativeWorldFrameBoundary({worldBoundary:boundary,scene,admission:pipelineAdmission,signal:recoverySignal,unacquiredFlight:unacquired,
-   assertCurrent:current,isReady:()=>webGpuPickerReady(presentationState,{animals:roster?.status(),workers:workers?.status(),settlements:settlements?.status(),
-    crops:crops?.status(),crates:crates?.status(),biome:biomeProps?.status(),terrain:terrain.status()})});
-  if(!prepared.valid())throw Error('Native world frame admission became stale');nativeWorldFrameAdmission=prepared;return prepared.worldBoundary;
+  let releaseBiomePriority=null;
+  try{
+   const prepared=await prepareNativeWorldFrameBoundary({worldBoundary:boundary,scene,admission:pipelineAdmission,signal:recoverySignal,unacquiredFlight:unacquired,
+    assertCurrent:current,isReady:()=>{
+     const statuses={animals:roster?.status(),workers:workers?.status(),settlements:settlements?.status(),
+      crops:crops?.status(),crates:crates?.status(),biome:biomeProps?.status(),terrain:terrain.status()};
+     const ready=webGpuPickerReady(presentationState,statuses);
+     // Claim the remaining decoration jobs once the other checkpoint owners
+     // are ready. Keep the complete picking predicate as the admission gate.
+     if(!ready&&!releaseBiomePriority&&statuses.biome?.selectableReady===false&&webGpuPickerReady(presentationState,{...statuses,biome:null}))
+      releaseBiomePriority=biomeProps.prioritizeCheckpointAdmission(recoverySignal);
+     return ready;
+    }});
+   if(!prepared.valid())throw Error('Native world frame admission became stale');nativeWorldFrameAdmission=prepared;return prepared.worldBoundary;
+  }finally{releaseBiomePriority?.();}
  }
  function remotePresentationBlockers(){const blockers=[],crop=crops?.status(),structure=settlements?.status();if(crop?.provisional>0)blockers.push('crop-provisional-transition');if(structure?.provisional>0)blockers.push('structure-provisional-transition');for(const type of ['center','wall','village'])if(structure?.[type+'Previews']>structure?.[type+'Textured'])blockers.push(type+'-texture-transition');return blockers;}
  function remoteCameraBlockers(){const reasons=remotePresentationBlockers(),vfx=agricultureVfx?.status(),guardian=guardianAttack?.status(),structure=settlements?.status();if(!remoteCameraCompatible)reasons.push('unsupported-camera-binding');if(!vfx?.cameraAutonomous&&(vfx?.effects||vfx?.aura||vfx?.locomotion?.steps||vfx?.locomotion?.ripples))reasons.push(vfx?.cameraAutonomyBlocker??'cpu-sorted-native-vfx');if(guardian?.active||guardianAttack?.guideVisible())reasons.push('guardian-transparent-order');if(structure?.damagedCenters)reasons.push('cpu-oriented-destruction');return reasons;}
