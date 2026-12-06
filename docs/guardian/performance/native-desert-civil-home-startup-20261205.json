@@ -896,6 +896,24 @@
         "checkpointAvailable": false,
         "additionalHitsAfterResume": 0,
         "baselineFailure": "The authority returned no recoverable route while the gate was still collapsing.",
+        "nvidia": {
+          "scope": "Continue from the final strike save with the gate adjusted to 20 HP. The harness slowed only Hosted clock input near the hit to obtain a submitted retreat before the destruction proposal. Game substeps and resource deadlines were unchanged.",
+          "oldFrame": 141,
+          "replacementFrame": 1,
+          "elapsed": 357.1859046828079,
+          "age": 0.14999999105930328,
+          "bodyId": 1,
+          "replacementWorldTicket": 4,
+          "ruinFrame": 98,
+          "ruinAt": 358.185904682807,
+          "ruinWorldTicket": 5,
+          "absenceFrame": 134,
+          "drained": true,
+          "proof": {
+            "local": ".cache/desert-engaged-gate/gate-collapse-early-loss-nvidia.json",
+            "sha256": "7f373b1872f2c867e679dc99587e35914742bffab0686d9fda7cec66e4d97f36"
+          }
+        },
         "proof": {
           "local": ".cache/desert-engaged-gate/draw-loss-collapse-first.log",
           "sha256": "3d48e01d744be4298c313f505e149be16084dfa279aa2aa86a594e89f220186d"
@@ -1022,6 +1040,28 @@
       "webGpuWorkerProductionBuild": "passed",
       "standaloneSha256": "733a8778f4062c872e9d3ab51db9e585c7fcf066bd3301b78d4c161cc05fb349",
       "threadedSha256": "061e359363b167d5d857ec07a393da3e1f06e808011ccad9867c1d15c192b432"
+    }
+  },
+  "gateRuinWithRemainingQuota": {
+    "command": "node --no-warnings tools/guardian/replay_canyon_selector_flight.mjs --desert-gate-collapse --desert-gate-loss",
+    "scope": "Game and WASM spatial navigation reference. The saved first strike starts with two hits and the gate is set to 20 HP.",
+    "firstHitAt": 352.0609046828126,
+    "gate": "structure-5",
+    "successorAt": 352.08590468281255,
+    "successor": "structure-2",
+    "quotaOnSuccessor": 1,
+    "ruinAt": 353.4609046828113,
+    "secondHitAt": 381.0859046827862,
+    "centerHealthAfterSecondHit": 580,
+    "proof": {
+      "local": ".cache/desert-engaged-gate/draw-loss-early-and-next-target.log",
+      "sha256": "bc7f210ed9cdfb76387ac30da9a4af2ea0b44e74ae258aef16a4c57fe98f145d"
+    },
+    "native": {
+      "startup": "The ordinary admission rejects the restored strike against this damaged gate with two hits remaining.",
+      "diagnostic": "Bypassing only that admission in a private loader lets Strike27 acquire, then native Game rejects the next mover after the first hit. A canceled or skipped hit is not a valid recovery.",
+      "local": ".cache/desert-engaged-gate/first-bite-lethal-gate-probe.log",
+      "sha256": "c22b6f0ffc57400004942337b2e6cd371bd76b349be0b93510604f57dc60153b"
     }
   }
 }

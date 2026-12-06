@@ -17,6 +17,9 @@ import {fixture,flush,preparedWorldDraw} from '../../tests/helpers/remote-webgpu
 import {nativeClockResourceEnd} from '../../src/rendering/native-clock-resource-end.js';
 import {captureNativeRoutePickFrame} from '../../src/rendering/native-route-pick-frame.js';
 import {copyNativeRecoveryGroup} from '../../src/world/native-worker-route-recovery.js';
+import {createSpatialGameSession} from '../../src/world/wild-engine/spatial-game-session.js';
+import {createSpatialNavigationMovement} from '../../src/world/wild-engine/spatial-navigation-movement.js';
+import {tick} from '../../src/simulation/game.js';
 
 setPriority(constants.priority.PRIORITY_BELOW_NORMAL);
 const desertGateLoss = process.argv.includes('--desert-gate-loss');
@@ -323,6 +326,8 @@ try {
     for(const entry of cuts)boundaries.push({drawReplacement:await verifySavedGateMotion(entry,true)});
   }
   if(desertGateCollapse){
+    const firstStrike=gateStrikes.values().next().value;
+    boundaries.push({gateCollapseSuccessorSelection:verifyGateCollapseSuccessorSelection(firstStrike)});
     const strike=Array.from(gateStrikes.values()).at(-1),state=deserialize(strike.snapshot);
     assert.equal(state.raid.animals[0].hitsRemaining,1);
     state.structures.find(s=>s.id==='structure-5').hp=20;
@@ -345,6 +350,50 @@ try {
   await authority?.close();
   producer.dispose();
   receiver.dispose();
+}
+
+function verifyGateCollapseSuccessorSelection({snapshot}){
+  const saved=deserialize(snapshot),actor=saved.raid.animals[0],gateId=actor.targetId;
+  assert.equal(actor.hitsRemaining,2);
+  saved.structures.find(s=>s.id===gateId).hp=20;
+  const {initial}=prepareSavedWorkerCheckpoint(serialize(saved),catalog,{module:wasm,normalizeForStart:true});
+  const state=deserialize(initial.snapshot),from=state.events.length,loaded=new Map();
+  const engine=createSpatialGameSession(wasm,state,{loaded:()=>loaded,onData:data=>loaded.set(`${data.cx},${data.cz}`,data)});
+  try{
+    for(const key of initial.chunkKeys){
+      const [x,z]=key.split(',').map(Number);
+      if(engine.core.selectChunk(x,z)<0)engine.core.addChunk(x,z);
+      loaded.set(key,engine.core.chunkPayload());
+    }
+    const nav=createSpatialNavigationMovement(engine,state),{bounds,eye,target}=initial.navigationView;
+    nav.setActiveBounds(bounds);nav.setRaidView(eye,target);
+    let successor=null;
+    for(let i=0;i<3200&&state.raid;i++){
+      tick(state,.025,nav);
+      const animal=state.raid?.animals[0],gate=state.structures.find(s=>s.id===gateId);
+      if(!successor&&animal?.targetId&&animal.targetId!==gateId){
+        assert.equal(gate.status,'collapsing');
+        assert.equal(animal.id,actor.id);
+        assert.equal(animal.hitsRemaining,1);
+        assert.equal(state.raid.reservations[animal.reservation],actor.id);
+        assert(animal.path?.length);
+        successor={at:state.elapsed,target:animal.targetId,quota:animal.hitsRemaining,position:[animal.x,animal.z]};
+      }
+    }
+    assert.equal(state.raid,null);
+    assert.equal(successor?.target,state.workers[0].centerId);
+    const events=state.events.slice(from);
+    const ruins=events.filter(event=>event.type==='StructureRuined');
+    const hits=events.filter(event=>event.type==='AnimalLogicalHit');
+    const damage=events.filter(event=>event.type==='StructureHit');
+    assert.deepEqual(ruins.map(event=>event.targetId),[gateId]);
+    assert.deepEqual(damage.map(e=>[e.targetId,e.structureHit.hp]),[[gateId,0],[successor.target,580]]);
+    assert.deepEqual(hits.map(e=>e.targetId),[gateId,successor.target]);
+    assert.equal(hits[0].attackId,actor.attackId);
+    assert.notEqual(hits[0].attackId,hits[1].attackId);
+    assert(hits[0].simulationTime<successor.at&&successor.at<ruins[0].simulationTime&&ruins[0].simulationTime<hits[1].simulationTime);
+    return {successor,ruinedAt:ruins[0].simulationTime,hits:hits.map(event=>({at:event.simulationTime,target:event.targetId,attack:event.attackId}))};
+  }finally{engine.dispose();}
 }
 
 async function verifySavedGateMotion({snapshot,epoch,approach=false,retreat=false,lethal=false,holdRetreat=false,loseDrawAtGate=null,interruptRuinAt=null},loseDraw=false){

@@ -3022,9 +3022,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     casos el primer cuadro recupera la retirada a edad cero, con la
     frontera anterior a la retirada del mecanismo. Se descarta el
     ticket preparado y se repite solo el subpaso de ruina al mismo
-    tiempo, con el mismo cuerpo.
-    Quedan la prueba física durante la caída antes de iniciar la
-    preparación y el caso en que el animal aún tiene cuota de golpes.
+    tiempo, con el mismo cuerpo. Antes de iniciar la preparación,
+    NVIDIA también recupera la retirada a los 0,15 s con la frontera
+    anterior y completa la incursión. El arnés espació los avances
+    para alcanzar ese corte con Draw en frío. Si aún queda un golpe,
+    Game reserva el centro mientras el portón sigue cayendo y gasta
+    allí el golpe restante. Esa transición queda pendiente en el
+    flujo nativo.
     [Guardado en Strike27 y recorrido continuo](performance/native-desert-civil-home-startup-20261205.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
