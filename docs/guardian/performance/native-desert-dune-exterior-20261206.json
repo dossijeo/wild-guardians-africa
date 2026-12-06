@@ -559,6 +559,23 @@
           "pendingRecovery": "markVisualLost",
           "gateStrikeSubmitted": false,
           "gateRuinSubmitted": false
+        },
+        "ordinaryHomeFrameRejection": {
+          "revision": "33827d910",
+          "frame": 2274,
+          "activeFrame": 2273,
+          "homeWorldTicket": 6,
+          "homeWorldAt": 906.7499999996685,
+          "revocationObservedThrough": 926.3316155955558,
+          "cause": "native-route",
+          "reason": "Acquired native program ended before its first presentation",
+          "wasPending": true,
+          "preparedWorldFrame": false,
+          "resourcePreparationsRetained": true,
+          "subsequentFault": "Native resource preparation timed out",
+          "lastConfirmedAt": 938.0816155955451,
+          "lastConfirmedSequence": 6958,
+          "controls": "All 34 cases pass in the selected Home and gated Desert tests. They do not reproduce the producer-side failure after this physical rejection."
         }
       }
     },
