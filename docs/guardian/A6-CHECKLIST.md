@@ -3382,6 +3382,16 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     En NVIDIA el cuadro 2163 presenta Home18 y Approach26 juntos a 937,93 s.
     El cliente recibe aparte un rechazo por un Home obsoleto y entra en recuperación
     antes de Strike27. Queda por acreditar el derrumbe en ese recorrido físico.
+    Otra traza precisó que el Home sustituto ya había llegado a Draw cuando
+    venció el temporizador del cuadro revocado. Draw identifica la referencia
+    rechazada y Surface retira ese temporizador tras presentar su sustituto
+    acreditado. Desde un guardado con Home activo a 915,05 s, NVIDIA ya muestra
+    la marcha y el golpe de la hiena. Con el civil refugiado, el avance falla
+    tras registrar el golpe letal. Este es un corte distinto del rechazo gráfico.
+    Desde el amanecer, NVIDIA dibuja también el golpe y la marcha hacia el
+    centro. Al preparar el derrumbe, Surface espera incorporar la publicación
+    7055 de esa marcha, mientras autoridad espera el paquete de derrumbe.
+    Pasan 219 controles y el build empaquetado. Quedan abiertos ambos cortes.
     [Reproducción](../../tools/guardian/replay_desert_gate_ruin_flight.mjs).
     [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una

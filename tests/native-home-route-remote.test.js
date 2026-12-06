@@ -69,7 +69,13 @@ test('an ordinary Home packet admitted before a direct revocation settles at the
   const {reference}=f.planner.nativeHomeRouteBinding(f.native.actor);
   const worldBoundary=reference.worldBoundary,metadata={clock:f.clock,nativeWorldBoundary:worldBoundary};
   const active=f.host.inspect().nativeRouteFrame.sequence;
-  const retired=assert.rejects(f.frame(7,metadata),{code:'remote-frame-native-route-obsolete'});
+  const rejectsHome=error=>{
+   assert.equal(error.code,'remote-frame-native-route-obsolete');
+   assert.equal(error.resourcePreparationsRetained,true);
+   assert.deepEqual(error.obsoleteHome,f.planner.nativeHomeRouteBinding(f.native.actor).preparedReference);
+   return true;
+  };
+  const retired=assert.rejects(f.frame(7,metadata),rejectsHome);
   retired.catch(()=>{});
   await flush();await f.host.idle();
   const pending=f.host.inspect().pendingSequence;
@@ -88,6 +94,10 @@ test('an ordinary Home packet admitted before a direct revocation settles at the
   assert.equal(stopped.nativeRouteFrame.sequence,active);
   assert.equal(f.gpu.canvasSubmissions.length,before);
   await retired;
+
+  const late=assert.rejects(f.frame(7,metadata),rejectsHome);
+  await flush();await f.host.idle();await late;
+  assert.equal(f.gpu.canvasSubmissions.length,before);
 
   const clean=f.client.device.createBuffer({size:16,usage:72});
   const group=f.client.device.createBindGroup({entries:[{binding:0,resource:{buffer:clean}}]});

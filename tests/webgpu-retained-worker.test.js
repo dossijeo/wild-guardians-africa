@@ -51,6 +51,32 @@ for(const matching of [true,false])test(`Strike27 adoption ${matching?'resolves 
  }finally{present?.();await f.dispose();}
 });
 
+for(const mismatch of [null,'source','request','ticket'])test(`submitted Home flight ${mismatch?'preserves an unrelated':'resolves the matching'} ordinary frame watchdog (${mismatch??'exact'})`,async t=>{
+ const f=await fixture();
+ t.mock.timers.enable({apis:['setTimeout']});
+ const world={version:1,authorityEpoch:'fixture',nativeSession:1,ticket:6,effectiveTime:907};
+ const request={kind:'native-home-request-reference',version:1,actorId:12,bodyId:1,bodyFlags:1,profile:1,authorityEpoch:'fixture',nativeSession:1,
+  home:{villageId:1,x:60,z:0},pose:{x:90,z:3,yaw:0,radius:.28,walkPhase:0,runPhase:0,carryPhase:0,runRemaining:10},requestSequence:4,requestedAt:900};
+ const previous={actorId:12,bodyId:1,sourceRequest:request,expectedRouteHandle:{authorityEpoch:'fixture',session:1,slot:0,generation:5},
+  worldBoundary:world,sourceControlSequence:4,endTime:941};
+ const newHome={sourceRequest:{...request,version:2,requestSequence:6,raidSpawnSequence:32,
+  homeFlightSourceSequence:mismatch==='request'?4:5,requestedAt:926},
+  worldBoundary:{...world,ticket:mismatch==='ticket'?6:20,effectiveTime:938}};
+ const obsolete=Object.assign(Error('Civil Home was revoked'),{code:'remote-frame-native-route-obsolete',resourcePreparationsRetained:true,
+  obsoleteHome:mismatch==='source'?{...previous,expectedRouteHandle:{...previous.expectedRouteHandle,generation:4}}:previous});
+ try{
+  f.surface.retainRejectedNativeFrame=error=>error===obsolete;
+  f.surface.remoteFrameMetadata=()=>({nativeWorldBoundary:world});
+  f.drawGate(Promise.reject(obsolete));
+  await f.draw();
+  t.mock.timers.tick(9950);
+  assert.equal(f.messages.some(message=>message.kind==='failure'),false);
+  f.presentHomeFlight({reference:previous,assignmentSequence:5},newHome);
+  t.mock.timers.tick(100);
+  assert.equal(f.messages.some(message=>message.kind==='failure'),!!mismatch);
+ }finally{await f.dispose();}
+});
+
 for(const error of [Error('WebGPU device lost: destroyed'),Error('unrelated terminal failure')])test('terminal Worker cannot acknowledge resource drain: '+error.message,async()=>{
  const f=await fixture();try{f.error(error);await until(()=>f.counts().disposed===1);const start=f.messages.length;await f.send({kind:'flushNativeResources',id:1});assert.equal(f.messages.slice(start).some(m=>m.kind==='nativeResourcesFlushed'),false);assert.equal(f.counts().created,1);}finally{await f.dispose();}
 });
@@ -64,7 +90,7 @@ async function fixture(){
  const built=await build({entryPoints:[resolve('src/rendering/webgpu-world-worker.js')],bundle:true,write:false,platform:'node',format:'esm',define:{'import.meta.env':'{"DEV":false}'},plugins:[plugin]});await import('data:text/javascript;base64,'+Buffer.from(built.outputFiles[0].text).toString('base64')+'#retained-worker-'+generation++);const handler=self.onmessage,send=data=>handler({data});
  await send({kind:'initialize',session:'s',remoteGpuPort:{},presentationRecovery:true,presentationWorkRecovery:true,presentationInputs:true});assert.ok(messages.some(m=>m.kind==='ready'));
  const channels=[];function ports(id){const terrain=new MessageChannel(),presentation=new MessageChannel(),recovery=new MessageChannel();channels.push(terrain,presentation,recovery);return {message:{kind:'recovery-rebind',session:'s',id,terrainPort:terrain.port2,presentationPort:presentation.port2,recoveryPort:recovery.port2},recovery:recovery.port1,terrain,presentation};}
- return {send,messages,calls,surface,health,ports,error:e=>options.onError(e),adoptStrike:reference=>options.onNativeStrikeAdopted?.(reference),healthGate:value=>{healthGate=value;},drawGate:value=>{drawGate=value;},checkpointGate:value=>{checkpointGate=value;},resourceGate:value=>{resourceGate=value;},counts:()=>({created,disposed}),async draw(){const entry=frames.entries().next().value;assert.ok(entry,'draw is scheduled');frames.delete(entry[0]);await entry[1]();},async dispose(){try{await send({kind:'dispose'});}finally{for(const c of channels){c.port1.close();c.port2.close();}globalThis.self=saved.self;globalThis.postMessage=saved.postMessage;globalThis.close=saved.close;globalThis.requestAnimationFrame=saved.requestAnimationFrame;globalThis.cancelAnimationFrame=saved.cancelAnimationFrame;globalThis.__retainedWorker=saved.harness;}}};
+ return {send,messages,calls,surface,health,ports,error:e=>options.onError(e),adoptStrike:reference=>options.onNativeStrikeAdopted?.(reference),presentHomeFlight:(source,reference)=>options.onNativeHomeFlightPresented?.(source,reference),healthGate:value=>{healthGate=value;},drawGate:value=>{drawGate=value;},checkpointGate:value=>{checkpointGate=value;},resourceGate:value=>{resourceGate=value;},counts:()=>({created,disposed}),async draw(){const entry=frames.entries().next().value;assert.ok(entry,'draw is scheduled');frames.delete(entry[0]);await entry[1]();},async dispose(){try{await send({kind:'dispose'});}finally{for(const c of channels){c.port1.close();c.port2.close();}globalThis.self=saved.self;globalThis.postMessage=saved.postMessage;globalThis.close=saved.close;globalThis.requestAnimationFrame=saved.requestAnimationFrame;globalThis.cancelAnimationFrame=saved.cancelAnimationFrame;globalThis.__retainedWorker=saved.harness;}}};
 }
 async function replayCheckpoint(f,p,{wait=true}={}){
  const wire=[];p.recovery.on('message',m=>wire.push(m));p.recovery.postMessage({kind:'recoveryCheckpoint',session:'s',id:1,sequence:2,retainCurrent:true,checkpoint:cp()});if(wait)await until(()=>wire.length);return wire;

@@ -576,6 +576,36 @@
           "lastConfirmedAt": 938.0816155955451,
           "lastConfirmedSequence": 6958,
           "controls": "All 34 cases pass in the selected Home and gated Desert tests. They do not reproduce the producer-side failure after this physical rejection."
+        },
+        "homeFlightRetryWatchdog": {
+          "baseline": "5dcca4980",
+          "oldFrame": 2295,
+          "oldWorldTicket": 6,
+          "replacementWorldTicket": 20,
+          "bodyId": 1,
+          "replacementSubmittedAfterRejectionMs": 9909.7001953125,
+          "watchdogFailedAfterReplacementSubmissionMs": 323.69482421875,
+          "correction": "Draw identifies the rejected Home reference when the ordinary packet has retained resources. A submitted Home flight clears the old frame retry only when its verified predecessor covers that reference and its issued request continues that predecessor.",
+          "verification": "All 219 selected controls pass, including the late-packet and already-pending rejections on the two ports and the matching and mismatched acknowledgements at the old deadline. The packed WebGPU Worker build passes.",
+          "checkpointPhysical": {
+            "startingAt": 915.0499999996277,
+            "firstGateApproachFrame": 77,
+            "firstGateStrikeFrame": 86,
+            "gateHitAt": 942.1416155955144,
+            "civilStatus": "home",
+            "firstFailureAfterGateHit": "Native task game cohort contains an unsupported mover"
+          },
+          "dawnPhysical": {
+            "rejectedHomeFrame": 2071,
+            "gateApproachFrame": 2078,
+            "gateStrikeFrame": 2081,
+            "centerApproachFrame": 2088,
+            "wallRuinSourceAt": 945.3216155955386,
+            "surfaceSourceSequence": 7054,
+            "waitingForApproachAdoptionSequence": 7055,
+            "firstFailure": "Native publication boundary did not arrive",
+            "gateRuinSubmitted": false
+          }
         }
       }
     },

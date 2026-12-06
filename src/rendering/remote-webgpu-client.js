@@ -484,6 +484,8 @@ export function createRemoteWebGpuClient({ port, capabilities, onError = () => {
         if(message.cause==='native-route'&&message.cropHandoff===true)error.cropHandoff=true;
         if(message.cause==='native-route'&&message.centerRuinHandoff)
           error.centerRuinHandoff=copyNativeWorldBoundary(message.centerRuinHandoff);
+        if(message.cause==='native-route'&&error.resourcePreparationsRetained&&message.obsoleteHome)
+          error.obsoleteHome=copyNativeHomeRouteReference(message.obsoleteHome);
         if(message.cause==='native-clock')error.clockRejection=message.clockRejection;
         pendingFrame.reject(error);releaseReferences(pendingFrame.retained);pendingFrame=null;
       }

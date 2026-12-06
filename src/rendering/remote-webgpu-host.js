@@ -855,10 +855,13 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
     item.cancel();
   }
   function rejectRevokedPendingMotion(){
-    if(pending&&!pending.preparedWorldBoundary&&pending.admittedClockBindings.some(b=>
-        (b.nativeAnimalCrop||b.nativeHome)&&b.motionRecord?.isRevoked())){
+    if(!pending||pending.preparedWorldBoundary)return;
+    const revoked=pending.admittedClockBindings.filter(b=>(b.nativeAnimalCrop||b.nativeHome)&&b.motionRecord?.isRevoked());
+    if(revoked.length){
       const obsolete=pending;pending=null;
-      rejectPreparedFrame(obsolete,'Acquired native program ended before its first presentation',true,'native-route');
+      const home=revoked[0].nativeHome;
+      const obsoleteHome=home&&revoked.every(b=>sameNativeHomeRouteReference(b.nativeHome,home))?home:null;
+      rejectPreparedFrame(obsolete,'Acquired native program ended before its first presentation',true,'native-route',null,false,null,obsoleteHome);
       releaseSnapshot(obsolete.resourceSnapshot);
     }
   }
@@ -1302,7 +1305,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
     if(closeImages)closePreparationImages(stagedOperations);stagedOperations=[];retainedPreparationOperationCount=0;releaseSnapshot(old);
     for(const entry of pendingRetirement)tryRetire(entry);
   }
-  function rejectPreparedFrame(packet,reason,wasPending=false,cause='native-world',clockRejection=null,cropHandoff=false,yieldProof=null){
+  function rejectPreparedFrame(packet,reason,wasPending=false,cause='native-world',clockRejection=null,cropHandoff=false,yieldProof=null,obsoleteHome=null){
     if(!wasPending)validateOperations(packet.operations);
     const groups=wasPending?[{operations:packet.operations,source:packet.resourceSnapshot},{operations:stagedOperations,source:retainedPreparationSnapshot}]:
       [{operations:stagedOperations,source:retainedPreparationSnapshot},{operations:packet.operations,source:null}];
@@ -1326,7 +1329,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
       discardRetainedPreparations(false);
     }
     port.postMessage({type:'frame-obsolete',sequence:packet.sequence,reason,cause,resourcePreparationsRetained:retained,
-      ...(clockRejection?{clockRejection}:{}),...(cropHandoff?{cropHandoff:true}:{}),
+      ...(clockRejection?{clockRejection}:{}),...(cropHandoff?{cropHandoff:true}:{}),...(retained&&obsoleteHome?{obsoleteHome}:{}),
       ...yieldProof});
     return retained;
   }
@@ -1918,7 +1921,9 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
       }
       if(binding.nativeHome){
         if(!routeControl?.status().clock||!packet.metadata?.clock||!worldBoundaryRequired||!nativeHomeRouteReferenceCovered(binding.nativeHome,packet.metadata.nativeWorldBoundary)||!preparing&&!nativeHomeRouteReferenceCovered(binding.nativeHome,nativeWorldBoundary))throw Error('Native Home requires its exact template and causal world');
-        const motionRecord=admitMotion(original,'admitHome',binding.nativeHome);
+        let motionRecord;
+        try{motionRecord=admitMotion(original,'admitHome',binding.nativeHome);}
+        catch(error){if(!preparing&&error?.code==='native-home-admission-obsolete')error.obsoleteHome=binding.nativeHome;throw error;}
         if(preparing&&!motionRecord.isCurrent()&&!checkMotion(original,'template',()=>sameNativeHomeRouteReference(binding.nativeHome,packet.metadata.nativeHomeRouteTemplate)))throw Error('Pending Home clock differs from its retained template');
         if(packet.metadata.clock.safeUntil<binding.nativeHome.worldBoundary.effectiveTime)throw Error('Prepared clock does not cover native Home');
         return {...binding,motionRecord,...(!preparing?{routeRecord:motionRecord.routeRecord}:{})};
@@ -2219,7 +2224,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
           // The same healthy-device preparation retention applies when direct
           // route control overtakes a packet on the resource channel. It grants
           // no route/time and does not turn this into a physical world change.
-          const retained=rejectPreparedFrame({...packet,operations:message.packet.operations},error.message,false,'native-route');
+          const retained=rejectPreparedFrame({...packet,operations:message.packet.operations},error.message,false,'native-route',null,false,null,error.obsoleteHome);
           if(preparing&&retained&&error.retiredCropPeer){
             reply(message,{version:1,sequence:packet.sequence,worldBoundary:boundary,retiredCropPeer:error.retiredCropPeer,
               retiredCropPeerAt:error.retiredCropPeerAt});
