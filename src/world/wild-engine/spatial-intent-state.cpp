@@ -5707,7 +5707,8 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_center_after_collapse(double actor,doub
   const auto gate=s.gates.find(finished.target);
   const bool gateSuccessor=gateSource&&finished.center==targetId&&gate!=s.gates.end()&&
     gate->second.mechanism==gateSource->attackGateMechanism&&gate->second.crossings.empty()&&
-    gateMotionEnd(gate->second)<=s.clockThrough&&gateFlightHomeRetired(s,*gateSource);
+    gateMotionEnd(gate->second)<=s.clockThrough&&(gateFlightHomeRetired(s,*gateSource)||
+      finishedGateFlightHomeCurrent(s,finished,*gateSource));
   const bool gateRetired=gateSource&&finished.retiredGateTicket>finished.ticket&&finished.center==targetId&&
     gate==s.gates.end()&&gateSource->attackGate==finished.target&&gateFlightHomeRetired(s,*gateSource)&&
     (previous==s.targets.end()||(previous->second.kind==3&&previous->second.damageKnown&&previous->second.status==2));

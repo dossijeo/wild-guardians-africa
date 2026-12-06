@@ -41,6 +41,17 @@ static bool finishedCenterFlightSource(const IntentState& s,const NativeAnimalRo
    h->at<=q.at&&h->x==q.x&&h->z==q.z&&h->radius==q.radius&&h->yaw==q.heading&&h->phase==q.phase&&
    (q.attackCenter||flightCrop||flightRetreat)&&!q.entering;
 }
+static bool finishedGateFlightHomeCurrent(const IntentState& s,const FinishedAnimalStrike& strike,
+    const NativeAnimalRouteRequest& gate){
+ if(spatial_world_biome()!=1||spatial_body_count()!=2||!strike.flightHome||
+    !gate.attackGateMechanism||strike.gateSource.get()!=&gate||strike.target!=gate.attackGate||
+    !gate.gateFlightHome||strike.flightHome->requestSource!=gate.gateFlightHome||
+    strike.actor!=gate.actor||strike.body!=gate.body||gate.gateFlightHome->body==strike.body||
+    strike.session!=s.session||strike.at>s.clockThrough)return false;
+ const auto worker=s.activeIntents.find(gate.gateFlightHome->actor);
+ return worker!=s.activeIntents.end()&&nativeHomeBodyCurrent(s,worker->second)&&
+    s.routeSlots[worker->second.slot].homeBinding==strike.flightHome;
+}
 static std::shared_ptr<const NativeHomeResourceRequest> restoredCarryFlightHome(const IntentState& s,uint64_t actor,uint64_t body){
  if(s.causalClock||spatial_world_biome()!=1||s.activeIntents.size()!=2||spatial_body_count()!=2)return nullptr;
  for(const auto& [key,peer]:s.activeIntents){
@@ -361,7 +372,8 @@ static int prepareAnimalRouteDraft(IntentState& s,const ActiveIntent& intent,
      mechanism!=s.gates.end()&&mechanism->second.status==0&&mechanism->second.mechanism==gate->attackGateMechanism:
      strike!=predecessor.end()&&strike->second.gateSource==gate&&strike->second.body==q->body;
    if(!q->attackCenter||intent.retreat||!source||wall==s.targets.end()||wall->second.status!=1||
-      wall->second.kind!=3||!gateFlightHomeRetired(s,*gate))return -2;
+      wall->second.kind!=3||(!gateFlightHomeRetired(s,*gate)&&
+        (strike==predecessor.end()||!finishedGateFlightHomeCurrent(s,strike->second,*gate))))return -2;
  }
  d.route.attackGate=gate?gate->attackGate:q->attackGate;
  d.route.attackGateMechanism=gate?gate->attackGateMechanism:q->attackGateMechanism;

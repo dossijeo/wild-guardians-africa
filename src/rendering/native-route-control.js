@@ -1636,6 +1636,18 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       return !closed&&clock?.intentSequence===proof.retiredSequence&&sequence===proof.retiredSequence&&
         !actors.has(actor)&&!active.has(actor)&&sameNativeHomeArrivalAttestation(retiredRefuge,proof);
     },
+    gateRuinRetiredHomeCurrent({approach,retiredHome,collapse,sourceControlSequence}){
+      const arrival=retiredRefuge?.reference;
+      const birth=actors.get(approach.reference.actorId)?.raidFlightBirth;
+      const request=arrival?.sourceHome.reference.sourceRequest;
+      const paired=!!birth&&birth.workerActor===arrival?.actorId&&birth.workerBody===arrival.bodyId&&
+        birth.raidSpawnSequence===request?.raidSpawnSequence&&birth.sourceSequence<=request.requestSequence&&
+        sameNativeWorldBoundary(arrival.worldBoundary,collapse.previous);
+      if(!paired)return !retiredHome;
+      return !closed&&!!clock&&sameNativeHomeArrivalAttestation(retiredRefuge,retiredHome)&&
+        !actors.has(arrival.actorId)&&!active.has(arrival.actorId)&&retiredHome.retiredSequence<=sourceControlSequence&&
+        sourceControlSequence<=clock.intentSequence;
+    },
     installRecoveredStationaryGateRuin(ref){
       const {proof,at}=ref.finishedStrike;
       if(closed||!clock||actors.size||active.size||finishedCrop||

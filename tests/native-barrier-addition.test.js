@@ -72,6 +72,47 @@ test('solid reference owns its ordered Float32 shapes and rejects incompatible a
  for(const change of [r=>r.additions[0].passMask=1,r=>r.additions.push({...r.additions[0]}),r=>r.additions[0].x=.1,r=>r.actorId=42]){const r=reference();change(r);assert.throws(()=>copyNativeBarrierAdditionReference(r));}
  assert.equal(sameNativeBarrierAdditionReference(copy,input),false);
 });
+test('gate collapse requires the Home arrival that advanced its approach world',()=>{
+ const boundary=(ticket,time)=>reference(ticket,time).worldBoundary;
+ const pose={x:2,z:0,yaw:0,radius:.28,runPhase:0,walkPhase:0,carryPhase:0,runRemaining:0};
+ const request={kind:'native-home-request-reference',version:2,authorityEpoch:'epoch',nativeSession:1,
+  actorId:1,bodyId:1,bodyFlags:1,requestSequence:3,requestedAt:10,profile:0,raidSpawnSequence:2,
+  home:{villageId:1,x:0,z:0},pose};
+ const home={kind:'native-home-route-reference',version:1,sourceRequest:request,actorId:1,bodyId:1,
+  expectedRouteHandle:{authorityEpoch:'epoch',session:1,slot:0,generation:1},worldBoundary:boundary(1,10),
+  sourceControlSequence:3,endTime:12};
+ const arrival={kind:'native-home-arrival-reference',version:1,actorId:1,bodyId:1,bodyFlags:1,profile:0,
+  sourceHome:{kind:'native-home-route-attestation',version:1,projectionVersion:1,reference:home,
+   preparedReference:home,assignmentSequence:4,gateIds:[6]},worldBoundary:boundary(3,12),sourceControlSequence:6,
+  pose:{...pose,x:0}};
+ const route={kind:26,version:1,worldBoundary:boundary(2,11),sourceControlSequence:5,endTime:14,
+  purpose:'center',actorId:2,bodyId:2,targetId:4,centerId:4,requestSequence:5,slot:1,generation:1,
+  radius:.9,x:5,z:5,phase:0,yaw:0,targetX:10,targetZ:10,centerX:10,centerZ:10};
+ const template={kind:'native-barrier-addition-reference',version:12,worldBoundary:boundary(4,13),sourceControlSequence:7,
+  collapse:{at:13,end:13.01,clockSequence:9,previous:arrival.worldBoundary},
+  removal:{entityId:'structure-5',mechanismId:2,nativeIds:[11,12,13]},
+  approach:{version:1,reference:route,preparedReference:route,assignmentSequence:6},
+  retiredHome:{kind:'native-home-arrival-attestation',version:1,projectionVersion:1,retiredSequence:7,
+   reference:arrival,preparedReference:arrival}};
+ const ready=copyNativeBarrierAdditionReference(template);
+ assert(Object.isFrozen(ready.retiredHome.reference.pose));
+ const go={...ready,worldBoundary:boundary(4,13.01)};
+ assert(copyNativeBarrierAdditionAttestation({kind:'native-barrier-addition-attestation',version:1,
+  reference:go,preparedReference:ready,nativeIds:[11,12,13]}));
+ for(const change of [
+  r=>delete r.retiredHome,
+  r=>r.retainedTerrain=true,
+  r=>r.collapse.previous.ticket--,
+  r=>{
+   r.retiredHome.reference.sourceHome.gateIds=[5];
+   r.retiredHome.preparedReference.sourceHome.gateIds=[5];
+  },
+  r=>r.retiredHome.retiredSequence++
+ ]){
+  const forged=structuredClone(ready);change(forged);
+  assert.throws(()=>copyNativeBarrierAdditionReference(forged),/Native gate ruin lost/);
+ }
+});
 test('solid binding rejects changed shapes, entity ownership, control and origin epochs',()=>{
  const binding=()=>({kind:'native-barrier-addition-attestation',version:1,reference:reference(2,11),preparedReference:reference(),nativeIds:[8]});assert(copyNativeBarrierAdditionAttestation(binding()));
  for(const change of [b=>b.reference.additions[0].x=1,b=>b.reference.additions[0].entityId='wall-2',b=>b.reference.sourceControlSequence++,b=>b.reference.worldBoundary.authorityEpoch='other',b=>b.reference.worldBoundary.ticket=1,b=>b.nativeIds=[],b=>b.nativeIds=[0],b=>b.reference.worldBoundary.effectiveTime=9]){const b=binding();change(b);assert.throws(()=>copyNativeBarrierAdditionAttestation(b));}

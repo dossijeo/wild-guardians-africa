@@ -1494,6 +1494,9 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
     }
     const route=gateRuinAnimalRoute(ref);
     if(!route)return;
+    if(ref.approach&&(!routeControl.gateRuinRetiredHomeCurrent(ref)||
+       ref.retiredHome&&bindings.some(binding=>binding.nativeHome)))
+      throw Error('Native gate ruin lacks its exact retired Home');
     const old=active?.admittedClockBindings.filter(b=>b.nativeAnimalCrop)??[];
     const next=bindings.filter(b=>b.nativeAnimalCrop);
     const matches=b=>b.semantic==='relative'&&b.motionRecord?.matchesCenterRuinOwner(route);

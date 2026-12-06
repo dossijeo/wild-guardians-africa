@@ -3309,9 +3309,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     Approach26 adquirido. La hoja 6 ya está abierta y en reposo a
     esa hora. El ensayo conserva ambos golpes posteriores al centro
     (600→575→550), adquiere Retreat26 con el mismo cuerpo 2 y
-    publica RaidEnded a 961,84 s. Falta integrar la procedencia de
-    Home19 en el contrato y acreditar el caso con la otra hoja en
-    movimiento y en NVIDIA.
+    publica RaidEnded a 961,84 s. El contrato de producto conserva
+    ahora el Approach26 ligado al Home19 exacto, con comprobación
+    independiente en Draw. WASM puede preparar el sucesor desde el
+    Home18 adquirido por el golpe y conserva las validaciones de
+    trayectoria y reserva. El recorrido con la hiena todavía usa
+    selectores privados de Game. Quedan su integración, la
+    recuperación y la prueba en NVIDIA con la otra hoja en movimiento.
     [Reproducción](../../tools/guardian/replay_desert_gate_ruin_flight.mjs).
     [Recibo](performance/native-desert-dune-exterior-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
