@@ -3087,8 +3087,15 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     envíos. El centro recibe un golpe, el animal desaparece y Draw
     drena. Un control que retiene el sucesor conserva el recibo del
     golpe, cuerpo 1 inmóvil y cuota 1 en la frontera anterior a la
-    caída. Queda adquirir la retirada con ese recibo y replanificar
-    si el corredor falta. La implementación sigue en prototipo.
+    caída. Un segundo control consume la retirada en ese subpaso
+    con los proxies 1–3 y conserva 4–6. El reloj confirmado sigue
+    en 353,4359 s dentro del callback y avanza una sola vez a
+    353,4559 s al final del tick. Con la huella ya retirada, el
+    filtro WASM encuentra un corredor y prepara Approach26 desde
+    la misma pose, fase y cuota. Se rechazaron cinco cambios al
+    recibo nativo y cinco alteraciones de su formato de transporte.
+    Quedan READY, GO y Draw para la variante estacionaria. La
+    implementación sigue en prototipo.
     [Recibo del prototipo](performance/native-desert-two-gate-successor-filter-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
