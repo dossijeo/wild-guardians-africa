@@ -3564,9 +3564,17 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     La primera solicitud de Strike27 parte a t951,10 en ambos recorridos;
     el reloj de ejecución del golpe arranca a t953,90 en continuo y
     t952,95 tras recargar. Los dos golpes se adelantan 0,95 y 1,70 s
-    tras recargar, y la incursión termina 1,60 s antes. Queda separar
-    preparación, READY, fence y ejecución en ese intervalo.
+    tras recargar, y la incursión termina 1,60 s antes.
     [Par continuo/recarga](performance/native-desert-moving-ruin-live-reload-20261206.json).
+    El par instrumentado confirma que la hora lógica de READY ya es la
+    hora del commit en los cuatro golpes. Esta vez la primera ejecución
+    tras recargar se retrasa 250 ms. La preparación del centro dura
+    731/843 ms de pared, la admisión del material del golpe 817/841 ms
+    y del paquete listo a READY en autoridad pasan 22/209 ms. Los fences
+    duran 9–13 ms de pared. Coinciden la ruina, los identificadores y el
+    estado final. La diferencia de calendario depende de cuánto reloj
+    consume la preparación; queda resolver su dependencia de READY.
+    [Desglose en NVIDIA](performance/native-desert-moving-ruin-strike-stages-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.
