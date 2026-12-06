@@ -1042,7 +1042,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         const witness=site&&stationaryGateStrike(owningState,animal,site.gate);
         if(count||strolls.length||farmCount||homes.length||members.length||!site||
            site.gate.id!==pendingGateRuin.removal.entityId||owningState.elapsed!==pendingGateRuin.collapse.at||
-           owningState.workers.length!==1||!nativeWorkerHomeInactive(owningState.workers[0].id)||JSON.stringify(witness)!==JSON.stringify(pendingGateRuin.finishedStrike)||
+           !owningState.workers.every(worker=>nativeWorkerHomeInactive(worker.id))||JSON.stringify(witness)!==JSON.stringify(pendingGateRuin.finishedStrike)||
            JSON.stringify(session.wallBarrierIds(site.gate.id))!==JSON.stringify(pendingGateRuin.removal.nativeIds))
           throw Error('Held stationary gate ruin changed before bootstrap');
       }else if(retainedFixedGate?.binding.reference.finishedStrike){
@@ -1052,7 +1052,6 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       }else if(pendingGateRuin||gateRuinAnimalRoute(retainedFixedGate?.binding.reference)){
         const {proof}=members[0],{actorId}=proof.reference;
         const execution=nativeAnimalCropRouteExecution('animal-'+actorId);
-        const worker=owningState?.workers[0];
         const animal=owningState?.raid?.animals[0],site=pendingGateRuin&&nativeGateCollapseSuccessor(owningState,animal);
         const gateCurrent=pendingGateRuin?
           site?.gate.id===pendingGateRuin.removal.entityId&&owningState.elapsed===pendingGateRuin.collapse.at&&
@@ -1061,7 +1060,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         if(count!==1||activeActors[0]!==actorId||strolls.length||farmCount||homes.length||
            !gateCurrent||
            owningState?.raid?.animals.length!==1||owningState.raid.animals[0].status!==(proof.reference.purpose==='retreat'?'retreating':'walking')||
-           owningState.workers.length!==1||!nativeWorkerHomeInactive(worker.id)||
+           !owningState.workers.length||!owningState.workers.every(worker=>nativeWorkerHomeInactive(worker.id))||
            execution?.executedThrough!==owningState.elapsed||execution.arrived||
            !nativeWorkerRouteRecoveryProfile(26).sameAttestation(execution.binding,proof))
           throw Error('Held animal route changed after the gate ruin');
@@ -1927,7 +1926,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const gate=stationaryGateRuin?.gate;
     if(!ref?.finishedStrike||!actor||gate?.id!==ref.removal.entityId||gate.status!=='ruined'||
        owningState.elapsed<ref.collapse.end||owningState.raid.animals.length!==1||
-       owningState.workers.length!==1||!nativeWorkerHomeInactive(owningState.workers[0].id)||
+       !owningState.workers.length||!owningState.workers.every(worker=>nativeWorkerHomeInactive(worker.id))||
        session.wallBarrierIds(gate.id).length||nativeAnimalCropState(actor.id))return null;
     const witness=nativeFinishedAnimalCrop(owningState,actor);
     return witness?.collapsed&&witness.body===ref.finishedStrike.proof.reference.bodyId&&witness.attackId===ref.finishedStrike.proof.attackId?
@@ -2605,7 +2604,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
          pending.target===numericId(approach.target.id)&&nativeWorkerHomeInactive(approach.worker.id))return 26;
     }
     const center=animal.path?.length&&shelteredGateCenterApproachSubject(state,animal,{allowCollapsing:true});
-    if(center&&state.workers.length===1&&nativeWorkerHomeInactive(state.workers[0].id)){
+    if(center&&state.workers.every(worker=>nativeWorkerHomeInactive(worker.id))){
       const pending=nativeAnimalCropState(animal.id);
       if(pending?.mode===1&&pending.purpose==='center'&&pending.executedThrough===state.elapsed&&
          pending.target===numericId(center.target.id)&&pending.x===animal.x&&pending.z===animal.z&&

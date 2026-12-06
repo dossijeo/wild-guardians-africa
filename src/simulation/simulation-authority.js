@@ -1425,7 +1425,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   function gateApproachCheckpoint(){
    if(!nativeWorkerLifecycle||!nativeBodies||!session.core.wasm.nav_animal_pending_gate_points||!civilShieldPhysicsAvailable())return null;
    const animal=game.raid?.animals[0],site=shelteredGateApproachSubject(game,animal);
-   if(!site||!settledGateCohort(site.target)||!planner.nativeWorkerHomeInactive(site.worker.id))return null;
+   if(!site||!settledGateCohort(site.target)||!game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))return null;
    const motion=planner.nativeAnimalCropState(animal.id);
    if((motion?.mode!==1&&motion?.mode!==2)||motion.purpose!=='gate'||motion.executedThrough!==game.elapsed||
       motion.body!==nativeBodies.id(animal.id)||motion.target!==Number(site.target.id.slice(10))||
@@ -1436,7 +1436,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   function gateRetreatCheckpoint({allowCollapsing=false}={}){
    if(!nativeWorkerLifecycle||!nativeBodies||!session.core.wasm.nav_animal_restore_gate_retreat||!civilShieldPhysicsAvailable())return null;
    const animal=game.raid?.animals[0],site=shelteredGateRetreatSubject(game,animal,{allowCollapsing});
-   if(!site||!settledGateCohort(site.target)||!planner.nativeWorkerHomeInactive(site.worker.id))return null;
+   if(!site||!settledGateCohort(site.target)||!game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))return null;
    const motion=planner.nativeAnimalCropState(animal.id);
    if((motion?.mode!==1&&motion?.mode!==2)||!motion.gateScoped||motion.arrived||
       motion.executedThrough!==game.elapsed||motion.body!==nativeBodies.id(animal.id)||
@@ -1450,7 +1450,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   function gateStrikeCheckpoint(){
    if(!nativeWorkerLifecycle||!civilShieldPhysicsAvailable())return null;
    const animal=game.raid?.animals[0],site=shelteredGateStrikeSubject(game,animal);
-   if(!site||!settledGateCohort(site.target)||!planner.nativeWorkerHomeInactive(site.worker.id))return null;
+   if(!site||!settledGateCohort(site.target)||!game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))return null;
    const motion=planner.nativeAnimalCropState(animal.id),strike=motion?.strike;
    if(motion?.mode!==3||motion.purpose!=='gate'||motion.executedThrough!==game.elapsed||
       motion.body!==nativeBodies.id(animal.id)||motion.target!==Number(site.target.id.slice(10))||
@@ -1465,7 +1465,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        !civilShieldPhysicsAvailable())return false;
     const animal=game.raid?.animals[0],site=animal&&shelteredGateCenterApproachSubject(game,animal,{allowCollapsing:true});
     if(site?.gate.status!=='collapsing'||!settledGateCohort(site.gate)||
-       !planner.nativeWorkerHomeInactive(game.workers[0].id))return false;
+       !game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))return false;
     const route=planner.nativeAnimalCropRouteExecution(animal.id,{allowInitialTangent:true});
     return route?.binding.reference.purpose==='center'&&!route.arrived&&route.executedThrough===game.elapsed&&
       route.binding.reference.endTime>game.elapsed+site.gate.collapseRemaining+.02;
@@ -1926,7 +1926,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const animal=game.raid?.animals[0];
     const gateCurrent=()=>{
       if(!gate||game.biome!=='desierto'||game.raid?.daytime!==false||game.raid.animals.length!==1||
-         game.raid.animals[0]!==animal||game.workers.length!==1||
+         game.raid.animals[0]!==animal||!game.workers.length||
          !settledGateCohort(gate)||rate!==1||expiringShield)return false;
       if(planner.stationaryGateStrike(game,animal,gate))return true;
       const motion=planner.nativeAnimalCropState(animal.id),successor=motion?.purpose==='center'&&nativeGateCollapseSuccessor(game,animal);
@@ -3320,8 +3320,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   function pendingGateRuinRecovery(){
     const owner=centerRuinAdvance,gate=owner?.published&&owner.uncommitted?.gateApproach;
-    if(!gate||!civilShieldPhysicsAvailable()||game.elapsed!==gate.collapse.at||game.workers.length!==1||
-       !planner.nativeWorkerHomeInactive(game.workers[0].id)||
+    if(!gate||!civilShieldPhysicsAvailable()||game.elapsed!==gate.collapse.at||
+       !game.workers.length||!game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id))||
        !sameNativeWorldBoundary(gate.collapse.previous,planner.nativeWorldResourceBoundary()))return null;
     const {actorId}=(gate.approach??gate.finishedStrike.proof).reference;
     const animal=game.raid?.animals[0],site=animal&&nativeGateCollapseSuccessor(game,animal);
@@ -3347,7 +3347,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const ruin=retainedFixedGate?.binding.reference;
     const animalRoute=gateRuinAnimalRoute(ruin);
     if(!animalRoute||!civilShieldPhysicsAvailable()||game.raid?.daytime!==false||game.raid.animals.length!==1||
-       game.workers.length!==1||!planner.nativeWorkerHomeInactive(game.workers[0].id))return null;
+       !game.workers.length||!game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))return null;
     const {actorId}=animalRoute.reference,execution=recoveryExecution({kind:26,actorId});
     return execution?.executedThrough===game.elapsed&&!execution.arrived&&
       matchesNativeGateRuinRoute(retainedFixedGate,planner.nativeWorldResourceBoundary(),execution.binding)?

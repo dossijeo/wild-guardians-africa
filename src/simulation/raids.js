@@ -1450,8 +1450,8 @@ function shelteredGateRaidWorker(state,animal){
  const raid=state.raid,worker=state.workers[0];
  if(state.biome!=='desierto'||raid?.daytime!==false||raid.animals.length!==1||raid.animals[0]!==animal||
     animal?.species!=='warthog'||state.spells.length||
-    state.workers.length!==1||worker.status!=='home'||worker.hits||worker.incapacitated||worker.recovery||
-    worker.fallRemaining||worker.raidReturn||worker.nativeRouteAdmission||animal.magicImpact)return null;
+    !worker||!state.workers.every(peer=>shelteredWorker(peer)&&peer.centerId===worker.centerId&&
+      !peer.hits&&!peer.incapacitated&&!peer.recovery&&!peer.fallRemaining)||animal.magicImpact)return null;
  const spawn=state.events.findLast(e=>e.type==='RaidSpawned');
  if(spawn?.raidFacts?.id!==raid.id||!spawn.raidFacts.actors.some(row=>row.id===animal.id&&row.species===animal.species))return null;
  return {worker,spawn};

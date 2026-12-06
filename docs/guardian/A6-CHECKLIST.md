@@ -3144,6 +3144,23 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     RaidEnded. El control de disco sigue rechazando una apertura
     intermedia. Las seis variantes deterministas se pueden repetir
     con `--two-gates --open-peer` en el mismo arnés.
+
+    El golpe y la caída del portón admiten varios trabajadores
+    inactivos en el mismo refugio. WASM comprueba todo el registro
+    de civiles y exige un solo cuerpo móvil. El control de Desierto
+    combina el guardado del facóquero y los dos portones con un
+    trabajador procedente de otro guardado tras Home19. Con
+    `--two-gates --two-workers` pasan los seis modos deterministas
+    con ambos contratos y saldo intactos. El control que marca al
+    segundo trabajador como todavía en regreso rechaza la admisión
+    del golpe. NVIDIA completó el derrumbe y la sustitución del
+    dispositivo tras perder Draw después del primer dibujo. En
+    otra apertura, Continuar retomó Approach26 a edad cero mientras
+    la primera hoja caía. Ambas partidas completaron un solo golpe
+    al centro, presentaron la ausencia del facóquero y drenaron.
+    El motor independiente
+    durante una huida con un civil aún en tránsito queda fuera de
+    este control.
     [Recibos](performance/native-desert-two-gate-successor-filter-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende

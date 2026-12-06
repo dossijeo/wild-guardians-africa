@@ -462,8 +462,10 @@ static bool carryFlightHomeRetired(const IntentState& s,const NativeAnimalRouteR
 }
 static bool restoredGateHomeCurrent(const IntentState& s,uint64_t actor,uint64_t center){
  const auto worker=s.workers.find(actor);
- return actor&&spatial_world_biome()==1&&s.workers.size()==1&&spatial_body_count()==1&&
-   worker!=s.workers.end()&&worker->second.center==center&&nav_intent_worker_inactive(double(actor))==1;
+ return actor&&spatial_world_biome()==1&&spatial_body_count()==1&&worker!=s.workers.end()&&
+   std::all_of(s.workers.begin(),s.workers.end(),[&](const auto& peer){
+     return peer.second.center==center&&nav_intent_worker_inactive(double(peer.first))==1;
+   });
 }
 static bool gateFlightHomeRetired(const IntentState& s,const NativeAnimalRouteRequest& q){
  if(q.restoredGateWorker){

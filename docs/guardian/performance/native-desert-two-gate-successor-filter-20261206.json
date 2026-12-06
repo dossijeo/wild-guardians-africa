@@ -1997,5 +1997,122 @@
       "src/world/wild-engine/spatial-savanna.wasm": "d56a76090bfb863a2d93392673b3adaaa0aa50c29c8168a58a6be39f4bfed60c",
       "public/wild-engine/spatial-threaded.wasm": "8c48b1358dcaa956d2de597e3833177cf941c57b5c442e0a7278559357661eaf"
     }
+  },
+  "twoShelteredWorkersIntegration": {
+    "fixture": "Desierto 709 gate strike and second gate with a second Home19 worker from Desierto 712",
+    "inputs": [
+      "tests/fixtures/desierto709-two-gates-first-strike.json.gz",
+      "tests/fixtures/desierto712-d1-two-workers-refuge-before-night.json.gz"
+    ],
+    "deterministic": [
+      "ordinary",
+      "READY",
+      "fence",
+      "committed",
+      "disk-collapsing",
+      "disk",
+      "old-fixture",
+      "open-peer-canonical"
+    ],
+    "stationary": {
+      "ticket": 3,
+      "drawAt": 353.5559046828112,
+      "ruinAt": 353.4559046828113
+    },
+    "invalid": "Second worker marked returning",
+    "regression": {
+      "tests": [
+        "native-barrier-addition",
+        "native-gate-corridor",
+        "native-barrier-quiescence"
+      ],
+      "pass": 37,
+      "fail": 0
+    },
+    "lossNvidia": {
+      "saveSha256": "29fcf686683ec3c6c920579ea4a7382f2c5fe3ccb29b83b8b74989fe08632848",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing",
+        "device": "",
+        "description": "",
+        "imageCopyPreparation": {
+          "version": 1,
+          "formats": [
+            "rgba8unorm",
+            "rgba8unorm-srgb"
+          ],
+          "completed": true,
+          "milliseconds": 81.30000000447035
+        }
+      },
+      "workers": [
+        {
+          "id": "worker-7",
+          "status": "home"
+        },
+        {
+          "id": "worker-12",
+          "status": "home"
+        }
+      ],
+      "ruinFrame": 86,
+      "ruinAt": 353.4559046828113,
+      "ticket": 6,
+      "replacementFrame": 1,
+      "replacementAt": 356.28590468280873,
+      "body": 1,
+      "absence": 443,
+      "drain": "drain",
+      "console": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: Device was destroyed.\nReason: destroyed"
+      ]
+    },
+    "diskNvidia": {
+      "saveSha256": "ee310bbdc57082b55c1b600fe8de0d0164c506fe7731f910f888b82c1607638b",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing",
+        "device": "",
+        "description": "",
+        "imageCopyPreparation": {
+          "version": 1,
+          "formats": [
+            "rgba8unorm",
+            "rgba8unorm-srgb"
+          ],
+          "completed": true,
+          "milliseconds": 90.7199999988079
+        }
+      },
+      "workers": [
+        {
+          "id": "worker-7",
+          "status": "home"
+        },
+        {
+          "id": "worker-12",
+          "status": "home"
+        }
+      ],
+      "restoredAt": 352.4609046828122,
+      "firstFrame": 32,
+      "body": 1,
+      "age": 0,
+      "ruinFrame": 54,
+      "ruinAt": 353.4609046828113,
+      "absence": 496,
+      "drain": "drain",
+      "console": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    },
+    "wasmSha256": {
+      "src/world/wild-engine/spatial-savanna.wasm": "aab4e9649d51ef39d1e7da09ac63dd46676285d26a9463bd6d81e66f040d3ae8",
+      "public/wild-engine/spatial-threaded.wasm": "388043630aa0f4c012d3dadc2e1718709765cdafae7d345c67698352259d6f4d"
+    }
   }
 }

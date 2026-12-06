@@ -25,9 +25,25 @@ if(process.argv.includes('--open-peer')){
 const lossPhase=process.argv[2]??'ordinary';
 assert(['ordinary','READY','fence','committed','disk','disk-collapsing'].includes(lossPhase));
 altered.structures.find(s=>s.id==='structure-5').hp=20;
+const twoWorkers=process.argv.includes('--two-workers');
+if(twoWorkers){
+ // Keep an actual Home19 worker and bind its contract to this fixture's refuge.
+ const donor=JSON.parse(gunzipSync(readFileSync(new URL('../../tests/fixtures/desierto712-d1-two-workers-refuge-before-night.json.gz',import.meta.url))));
+ const worker=donor.workers[1],home=altered.workers[0];
+ assert.equal(worker.status,'home');
+ const person={...donor.people.find(row=>row.id===worker.personId),id:'person-'+altered.nextId++};
+ altered.people.push(person);
+ altered.workers.push({...worker,id:'worker-'+altered.nextId++,personId:person.id,contractDay:home.contractDay,
+   centerId:home.centerId,villageId:home.villageId,x:home.x,z:home.z});
+}
 const {initial}=prepareSavedWorkerCheckpoint(JSON.stringify(altered),catalog,{module:wasm,normalizeForStart:true});
 const state=deserialize(initial.snapshot),cut=shelteredCenterStrikeStartup(state);
 assert(cut,'Expected the lethal gate strike with one hit to follow');
+if(twoWorkers){
+ const activePeer=structuredClone(state);
+ activePeer.workers[1].status='returning';
+ assert(!shelteredCenterStrikeStartup(activePeer),'A worker still returning cannot join the sheltered gate strike');
+}
 const woundedGate=structuredClone(state);
 woundedGate.structures.find(s=>s.id==='structure-5').hp=21;
 assert(!shelteredCenterStrikeStartup(woundedGate),'Unsupported partial-HP collapse must stay outside this admission');
@@ -339,6 +355,11 @@ try{
    const hits=observed.filter(row=>row.type==='AnimalLogicalHit').map(row=>row.attackId);
    assert.equal(hits.length,2);
    assert.equal(new Set(hits).size,hits.length);
+   if(twoWorkers){
+    const final=restored.snapshot();
+    assert.deepEqual(final.workers,state.workers);
+    assert.deepEqual(final.ledger,state.ledger);
+   }
    assert.deepEqual([...restored.faults,...restored.errors],[]);
    return null;
   }catch(error){return error.stack;}
