@@ -114,5 +114,54 @@
     "deterministicReplayPreservedAuthoritativeSuffix": true,
     "productionWorkerBundleBuiltInMemory": true
   },
-  "scope": "One physical headless replay with temporary device loss at a confirmed menu pause. Draw certifies the off-camera gate binding at the held clock. No framebuffer angle, post-resume wall-clock determinism, or cadence claim."
+  "offCameraBodyControl": {
+    "source": "5199889adcb82c649290caeff3af92d23cae892f",
+    "rawSha256": "dd1be94388713dbe1016a89e630f62db38fb9964e2899b83365218b54c1f8c56",
+    "camera": "The probe points the first replacement camera away from both bodies and the gate. It leaves per-mesh culling flags to production.",
+    "outsideFrustum": {"Home18Meshes": 3, "Approach26Meshes": 4, "movingGates": 1},
+    "bodyMeshesAlreadyUnculled": true,
+    "replacementFrame": 1,
+    "heldClock": 929.5499999996146,
+    "resumeFrame": 4,
+    "firstAbsence": 271,
+    "dawnFrame": 417,
+    "drainMessages": 2
+  },
+  "earlyMenuInputControl": {
+    "adapter": "NVIDIA Turing",
+    "input": "Trusted click on Volver a la finca followed by Escape, after visualDispatchBlocked and before the first replacement submit.",
+    "reference": {
+      "rawSha256": "4c3b69e08a4b50d48de6a0e2f90c0518654f97ddd9a488c751a26b51336a6903",
+      "menuRemainedOpen": false,
+      "confirmedClock": 929.4499999996146,
+      "dispatchBlocked": true
+    },
+    "candidate": {
+      "rawSha256": "bfec221e8f810d3bb98c6ef7b5b27c02a2e95eda38a7172d496d3811e44450b4",
+      "menuRemainedOpen": true,
+      "resumeDisabled": true,
+      "dispatchBlocked": true,
+      "confirmedClock": 929.6499999996145,
+      "firstReplacementFrame": 1,
+      "pauseAfterRecovery": [
+        "menu"
+      ],
+      "resumeFrame": 4,
+      "resumedGateClock": 929.6801100250227,
+      "centerHp": [
+        575,
+        550,
+        525
+      ],
+      "firstAbsence": 273,
+      "dawn": {
+        "packet": 610,
+        "elapsed": 1199.9999999994488
+      },
+      "drainMessages": 2,
+      "authorityFailures": 0
+    },
+    "adjacentTestsPassed": 27
+  },
+  "scope": "Physical headless replays with temporary device loss at a confirmed menu pause. Draw certifies the off-camera gate binding at the held clock. The evidence covers native bindings and game state, with no framebuffer angle, post-resume wall-clock determinism, or cadence measurement."
 }

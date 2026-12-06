@@ -775,7 +775,11 @@ function openSurface(kind,key=kind){
   if(kind!=='modal')changeSimulationPause(false,'menu',{sound:true});
   uiAudio.surface(kind,key);return true;
 }
+function menuResumeFenced(){
+  return world?.workerRuntime?.status().visualDispatchBlocked===true;
+}
 function closeSurface(){
+  if(surfaces.active==='modal'&&menuResumeFenced())return;
   cropSelectionGeneration++;dialogVoice.stop();
   if(surfaces.mandatory&&confirmedUiState().pauses.includes('hiring'))return;
   const kind=surfaces.close({resolved:!confirmedUiState().pauses.includes('hiring')});uiAudio.close();
@@ -841,6 +845,11 @@ function renderResultAvailability(){
 function updateUI(force=false) {
   if(world?.hudOnlyConfirmed)confirmedUiState();
   if(screen!=='game'||!state)return;
+  const resumeButton=document.getElementById('resume');
+  if(resumeButton){
+    const disabled=menuResumeFenced();
+    if(resumeButton.disabled!==disabled)resumeButton.disabled=disabled;
+  }
   if(document.getElementById('authority-failure-dialog')?.open||campaignCinema||startDueCinematic())return;
   if(world?.workerGpuOnly){const now=performance.now(),hud=world.confirmedHud??{time:state.time,day:state.day,completedNights:state.completedNights,balance:state.ledger.balance},hudState=hud.rules??state;openInitialHiringWhenReady();if(!hudState.pauses.includes('hiring'))surfaces.deferred.delete('hiring');if(hudState.pauses.includes('hiring')&&surfaces.shouldOpen('hiring',{mandatory:true}))hiringDialog();world.wallDrawing.setEnabled(tool?.kind==='wall'&&!tool.gate&&permission(hudState,'wall'));if(!force&&now-lastUI<200)return;lastUI=now;if(tool?.kind==='awakening'&&(hudState.awakenings?.progress??0)<100)cancelTool();if(tool&&(['plant','center','wall'].includes(tool.kind)||tool.kind==='spell'&&tool.spell!=='shield')&&toolSession.expired(now/1000,tool.kind==='wall'&&world.wallDrawing.active))cancelTool();awakeningHud?.render(hudState,{selecting:tool?.kind==='awakening',blocked:!!surfaces.active||!world.authoritativeGuardianPlacement});refreshSpellCards(document,hudState);refreshCommandFeedback();renderHudCounters(document,{clock:Game.clockLabel(hud),money:localMoney(hud.balance),day:hud.day,completedNights:hud.completedNights});manualMagicActivity.update(world.actorAudio??state);const balance=numberOf(hud.balance);if(balance>lastBudgetBalance&&balance>BUDGET_WARNING_THRESHOLD)reserveWarningShown=false;if(balance<=BUDGET_WARNING_THRESHOLD&&lastBudgetBalance>BUDGET_WARNING_THRESHOLD&&!reserveWarningShown){reserveWarningShown=true;budgetWarningUntil=now+18000;}lastBudgetBalance=balance;refreshBuildPermissions(document,hudState);contextPanel();const activeTutorial=world.qaEarlyTutorial?narrator():null;renderConfirmedNotices(activeTutorial,now);renderResultAvailability();refreshCommandFeedback();return;}
   const now=performance.now();if(!force&&now-lastUI<200)return;lastUI=now;
@@ -1045,7 +1054,7 @@ function libraryScreen() {
 }
 document.addEventListener('visibilitychange',()=>{world?.webGpuWorld?.client?.setPresentationVisibility?.(document.hidden);if(state){if(document.hidden){changeSimulationPause(true,'hidden');guardian?.hide({immediate:true});dialogVoice.stop();campaignCinema?.voice.pause();audio.suspend();}else {changeSimulationPause(false,'hidden');lastFrame=performance.now();audio.resume();if(campaignCinema?.active)campaignCinema.voice.play().catch(()=>{});else narrateResultDialog();}}});
 document.addEventListener('keydown',e=>hudShortcut(e,document,{enabled:screen==='game'&&!!state&&!starting&&!campaignCinema?.active&&!document.getElementById('authority-failure-dialog')?.open&&!tutorial?.presentation({record:false})?.blocking&&!document.querySelector('#modal')?.children.length}));
-document.addEventListener('keydown',e=>{if(leaving)return;if(e.key==='Escape'&&document.getElementById('authority-failure-dialog')?.open){e.preventDefault();return;}if(e.key==='Escape'&&campaignCinema?.active){e.preventDefault();campaignCinema.finish();return;}if(e.key==='Escape'&&state&&screen==='game'&&!starting){if(tutorial?.presentation({record:false})?.blocking){tutorial.dismiss({automatic:true});save();}else if(surfaces.active){closeSurface();}else if(tool){world?.cancelTutorialFocus?.();tool=null;commandFeedback='';hideHudPanel();}else if(confirmedUiState().pauses.includes('menu')){changeSimulationPause(false,'menu');document.querySelector('#modal').innerHTML='';}else pauseDialog();updateUI(true);}});
+document.addEventListener('keydown',e=>{if(leaving)return;if(e.key==='Escape'&&document.getElementById('authority-failure-dialog')?.open){e.preventDefault();return;}if(e.key==='Escape'&&campaignCinema?.active){e.preventDefault();campaignCinema.finish();return;}if(e.key==='Escape'&&state&&screen==='game'&&!starting){if(tutorial?.presentation({record:false})?.blocking){tutorial.dismiss({automatic:true});save();}else if(surfaces.active){closeSurface();}else if(tool){world?.cancelTutorialFocus?.();tool=null;commandFeedback='';hideHudPanel();}else if(confirmedUiState().pauses.includes('menu')){if(!menuResumeFenced()){changeSimulationPause(false,'menu');document.querySelector('#modal').innerHTML='';}}else pauseDialog();updateUI(true);}});
 document.addEventListener('pointerdown',()=>{if(campaignCinema?.active)return;audio.unlock().then(()=>screen==='loading'?loadingAudio?.start():screen==='menu'?audio.menu():state?audio.gameplay(confirmedUiState().day):null).catch(()=>{});});
 window.addEventListener('pagehide',()=>{guardian?.voice?.dispose();dialogVoice.dispose();});
 window.addEventListener('wild-guardians:language-change',()=>{if(state){dialogVoice.stop();if(guardian){guardian.voice?.stop();guardian.key=null;}updateUI(true);narrateResultDialog();}const draft=document.querySelector('#hireConfirm');if(draft){document.querySelector('#crewCount0').dispatchEvent(new Event('input'));for(const [i,profile] of NPC_TYPES.entries()){const pace=document.querySelector(`[data-crew-card="${i}"] .hire-stats b`);if(pace)pace.textContent='×'+profile.speed.toLocaleString(moneyLocale(),{minimumFractionDigits:2,maximumFractionDigits:2});}}});

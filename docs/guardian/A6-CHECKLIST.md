@@ -3735,6 +3735,14 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     termina con el centro a 525 HP y dos recibos de drenaje al salir
     después del amanecer.
     [Relevo durante la pausa](performance/native-desert-paused-gate-draw-recovery-20261206.json).
+
+    El clic y Escape durante el bloqueo de comandos conservan abierto
+    el menú y deshabilitan «Volver a la finca». La espera conserva el
+    reloj confirmado. Al terminar el relevo, el mismo botón reanuda la
+    partida. Un control de cámara independiente dejó además las tres
+    mallas del civil y las cuatro de la hiena fuera del encuadre, con
+    los dos relojes presentes en el primer cuadro.
+    [Controles de interfaz y cuerpos](performance/native-desert-paused-gate-draw-recovery-20261206.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.
