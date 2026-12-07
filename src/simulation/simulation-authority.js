@@ -2415,9 +2415,14 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(binding?.reference.bodyId!==bodyId)return null;
     return ()=>worker.status===status&&worker.nativeRouteAdmission===admission&&nativeBodies.id(id)===bodyId&&same(binding,read());
   }
+  function ordinaryShieldRaid(){
+    const animal=game.raid?.animals[0];
+    return nativeWorkerLifecycle&&!!nativeBodies&&nativeShelteredSavannaCropRaid(game,animal)&&
+      game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id));
+  }
   function captureShieldExpiryCropRoute(purpose=null){
     const raid=game.raid,animal=raid?.animals[0];
-    if(!qualifyAnimalCrop||game.biome!=='sabana'||!animal)return null;
+    if((!qualifyAnimalCrop&&!ordinaryShieldRaid())||game.biome!=='sabana'||!animal)return null;
     const read=()=>{
       if(game.raid!==raid||raid.animals[0]!==animal||!game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id))||
          !nativeCropCohortCurrent(game,planner))return null;
@@ -2444,7 +2449,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const civil=()=>!game.raid&&(dawn?game.workers.length===0&&session.core.wasm.spatial_body_count()===0:
       workers.length>0&&game.workers.length===workers.length&&
       workers.every((worker,index)=>game.workers[index]===worker&&motion[index]?.()));
-    const raid=game.raid,stopped=raid&&qualifyAnimalCrop?raid.animals[0]:null;
+    const raid=game.raid,stopped=raid&&(qualifyAnimalCrop||ordinaryShieldRaid())?raid.animals[0]:null;
     const guardian=nativeGuardianImpactCurrent(game)?nativeGuardianImpact:null;
     const guardianExit=!guardian&&stopped?currentGuardianExit(stopped.id):null;
     const guardianExitCurrent=()=>!!guardianExit&&currentGuardianExit(stopped.id)===guardianExit&&
@@ -3003,6 +3008,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   const canPrepareRunningCivilShield=()=>!!nativeBodies&&civilShieldPhysicsAvailable()&&game.workers.length===1&&!game.raid&&
     ['native-farm-arrival','native-idle'].includes(game.workers[0].nativeRouteAdmission);
+  const canPrepareRaidShield=()=>ordinaryShieldRaid()&&
+    (civilShieldPhysicsAvailable()||shieldSettledGuardianPhysics(game.raid.animals[0]))&&
+    !game.spells.some(spell=>spell.kind==='shield')&&!!captureShieldExpiryCropRoute();
+  const canPrepareOrdinaryShield=()=>canPrepareRunningCivilShield()||canPrepareRaidShield();
   async function prepareNativeShieldCommand(owner,ordinaryRunning){
     const {command}=owner,{id,x,z,selection=null}=command;
     if(typeof id!=='string'||!id||!Number.isFinite(x)||!Number.isFinite(z))throw TypeError('Invalid shield command');
@@ -3010,7 +3019,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(!nativeCommandOwnerCurrent(owner))throw Error('Native shield owner retired');
     const duplicate=()=>game.commandIds.includes(id)||Object.hasOwn(game.ledger.entries,id);
     const rejection=spellRejection(command,'shield');
-    const cohortChanged=ordinaryRunning&&!canPrepareRunningCivilShield();
+    const cohortChanged=ordinaryRunning&&!canPrepareOrdinaryShield();
     if(duplicate()||rejection||!nativeBodies||cohortChanged){
       owner.rejection=rejection??(cohortChanged?'El Escudo cambió durante su preparación':null);
       owner.ready=true;return {version:1};
@@ -3019,7 +3028,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       remaining:BALANCE.spells.find(item=>item.id==='shield').duration_seconds};
     const minSequence=sequence,validate=()=>nativeCommandOwnerCurrent(owner)&&!duplicate()&&game.nextId===nextId&&
       !game.spells.some(item=>item.id===spell.id)&&!spellRejection(command,'shield');
-    const cropCurrent=civilShieldPhysicsAvailable()?captureShieldExpiryCropRoute():null;
+    const cropCurrent=civilShieldPhysicsAvailable()||shieldSettledGuardianPhysics(game.raid?.animals[0])?
+      captureShieldExpiryCropRoute():null;
     const animal=game.raid?.animals[0],target=animal?game.plants.find(item=>item.id===animal.targetId):null;
     const covered=target&&Math.hypot(x-target.x,z-target.z)<=spell.radius;
     const protectedApproach=covered&&session.core.wasm.spatial_shield_protected_crop_stage_resources&&
@@ -3060,7 +3070,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   async function prepareNativeStructureCommand(command){
     const ordinaryShield=command?.kind==='castShield'&&nativeWorkerLifecycle&&!qualifyRunningShield;
-    if(!closed&&ordinaryShield&&!canPrepareRunningCivilShield())return {version:1,shieldPreparationSkipped:true};
+    if(!closed&&ordinaryShield&&!canPrepareOrdinaryShield())return {version:1,shieldPreparationSkipped:true};
     if(centerRuinSubmission)await centerRuinSubmission.presentation;
     if(closed||shieldAdvance||centerRuinAdvance||carryRaidAdvance||carryRaidLoss||nativeStructurePreparation||nativeStructureFailure||nativeResidencyAdvance||cropWaveSubmissionLoss?.retired)throw Error('Native structure preparation unavailable');
     const captured=structuredClone(command),owner={command:captured,identity:structureIdentity(captured),receipt:null,ready:false,controller:new AbortController(),control:nativeIntentControl,resources:nativeResourcePreparation};nativeStructurePreparation=owner;
@@ -5043,7 +5053,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      if(nativeWorkerLifecycle&&nativeBodies&&nativeProduction&&nativeIntentControl&&nativeResourcePreparation)
        options.allowShelteredWorldCut=()=>civilShieldPhysicsAvailable()&&
          nativeGateOwners.length===0&&session.core.wasm.spatial_body_count()===0;
-     if(shieldDue&&(qualifyShieldExpiry||civilShieldClock))
+     if(shieldDue&&(qualifyShieldExpiry||civilShieldClock||ordinaryShieldRaid()))
        options.expireShield=(spell,advanceToExpiry,{crossesCalendar,workdayEnd,shelteredWorkdayEnd,shelteredCut,shelteredDawn,end,rate})=>{
          if(civilShieldClock&&workdayEnd&&game.workers.length===1){
            const worker=game.workers[0],cycle=worker.nativeRouteAdmission==='native-idle'&&planner.nativeIdleCycleBinding(worker.id);

@@ -1,6 +1,6 @@
 # Objetivo activo: completar la migración integrada Wild Guardians
 
-En la calificación de Escudo durante una incursión de Sabana, Surface compone la cúpula ya admitida con la pose de parada al llegar el comando al FIFO. NVIDIA confirmó avance durante la preparación privada, una sola activación, el primer dibujo sin el corredor revocado y el ataque protegido a edad cero. Quedan la entrada ordinaria durante incursiones y su recorrido completo hasta caducidad. [Recibo](performance/native-running-raid-shield-20261207.json).
+Escudo ya entra por Magias en el perfil ordinario de una incursión de Sabana con los civiles refugiados y un animal en una aproximación nativa a un cultivo. Desde Continuar, NVIDIA presentó el alta, protegió el cultivo en tres golpes y retiró la cúpula conservando el cuerpo en Retreat. El menú confirmó el drenaje. Quedan las demás cohortes de incursión y C4. [Recibo](performance/native-ordinary-raid-shield-20261207.json).
 
 El Escudo civil ya usa la preparación nativa desde Magias en el perfil ordinario de WebGPU. En NVIDIA el clic activó una sola cúpula en el cuadro kind3 mientras Farm23 conservaba su cuerpo. Kind4 retiró la cúpula veinte segundos después con el mismo cuerpo en Idle y el menú confirmó el drenaje. CPU también cubre la adquisición de un ciclo Idle durante la espera de la retirada. [Recibo](performance/native-ordinary-civil-shield-20261207.json).
 

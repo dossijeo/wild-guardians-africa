@@ -241,7 +241,7 @@ for(const {label,castAt,offset,kind,purpose,status,terminal=false,pendingKind=nu
  // fractional WASM clip endpoint. The half-step below aligns the approach.
  {label:'completed crop strike cut',castAt:981.8499999996345,offset:12,kind:27,purpose:null,status:'walking',terminal:true},
  {label:'completed center strike cut',castAt:987.9499999996291,offset:12,kind:27,purpose:'center',status:'walking',terminal:true},
-])test('Shield expiry keeps the acquired '+label+' in a sheltered Sabana raid',async()=>{
+])test('Ordinary Shield expiry keeps the acquired '+label+' in a sheltered Sabana raid',async()=>{
  const source=gunzipSync(readFileSync(new URL('./fixtures/sabana714-d2-before-hyena-paid-crop-raid.json.gz',import.meta.url))).toString();
  const initial=deserialize(source),options=savedNativeAuthorityOptions(source);
  const manifest={epoch:'shield-expiry',chunks:options.chunkKeys.map(key=>{
@@ -249,8 +249,7 @@ for(const {label,castAt,offset,kind,purpose,status,terminal=false,pendingKind=nu
   return {cx,cz,revision:1};
  })};
  let rig,stop,terminalFrame,pending,releasePending,heldAtExpiry;
- const f=await nativeProductionAuthority(initial,{...options,nativeWorkerLifecycle:true,qualifyAnimalCrop:true,
-  qualifyRunningShield:true,qualifyShieldExpiry:true,getTerrainManifest:()=>manifest,
+ const f=await nativeProductionAuthority(initial,{...options,nativeWorkerLifecycle:true,getTerrainManifest:()=>manifest,
   async onPrepare(record){
    if(record.kind.startsWith('animal-crop-')){
     const snapshot=f.snapshot();
@@ -385,8 +384,8 @@ for(const variant of ['held strike','submitted fall','forged revocation','retain
  })};
  const pendingExit=variant==='pending exit';
  let rig,lastStep,attackSubmitted=false,pending,staleAborted=false,expiryFrame;
- const f=await nativeProductionAuthority(initial,{...options,nativeWorkerLifecycle:true,qualifyAnimalCrop:true,
-  qualifyRunningShield:true,qualifyShieldExpiry:true,drawCropCohort:true,getTerrainManifest:()=>manifest,
+ const f=await nativeProductionAuthority(initial,{...options,nativeWorkerLifecycle:true,
+  drawCropCohort:true,getTerrainManifest:()=>manifest,
   async onPrepare(record,{signal}={}){
    if(record.kind.startsWith('animal-crop-')){
     const snapshot=f.snapshot();

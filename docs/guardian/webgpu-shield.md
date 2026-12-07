@@ -242,6 +242,22 @@ centro continúa. Quedan la presentación de este relevo en WebGPU físico y
 su uso desde el menú ordinario durante una incursión.
 [Pruebas reproducibles](../../tests/native-raid-shield-reroute.test.js).
 
+## Magias durante una incursión ordinaria de Sabana
+
+Desde Continuar en Sabana 714, el clic en Magias → Escudo sobre el cultivo
+reservado preparó la cúpula y adquirió kind3 a 997,40 s. El cuadro 100
+mostró la cúpula sin el corredor revocado. La hiena golpeó tres veces el
+Escudo sin dañar el cultivo. Kind4 retiró el polígono 10 a 1017,40 s.
+El cuadro 176 conservó el cuerpo 1 durante Retreat. El menú confirmó el
+drenaje de Draw y hubo una sola activación.
+
+El recorrido usa el perfil ordinario WebGPU de la rama y un checkpoint
+preparado en CPU con una hiena y los civiles refugiados. Las pruebas sin
+flags de calificación cubren también el Escudo fuera del corredor, el READY
+pendiente y la caída y salida del Guardián. Quedan las demás cohortes de
+incursión, Recovery en esta combinación y C4.
+[Pruebas](../../tests/native-raid-shield-reroute.test.js) · [Recibo físico](performance/native-ordinary-raid-shield-20261207.json).
+
 ## Caducidad con una caída del Guardián
 
 En Sabana, kind4 puede retirar el Escudo mientras Rapier ejecuta la caída del
