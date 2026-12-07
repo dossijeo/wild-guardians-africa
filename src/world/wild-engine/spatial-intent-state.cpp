@@ -688,8 +688,10 @@ struct FarmBirthContact {
   std::array<uint64_t,3> world;
   uint64_t hit=0;
   std::shared_ptr<const NativeAnimalRouteRequest> approach;
+  std::shared_ptr<const NativeAnimalRouteRequest> firstRepeat;
   std::array<float,2> approachGoal{};
   double fallEnd=0;
+  uint64_t firstAttack=0,firstStrikeTicket=0;
 };
 struct EncounterRetreatCut {
   uint64_t worker=0,workerBody=0,animal=0,animalBody=0,assignment=0,spawn=0,hit=0,retreatRequest=0;
@@ -1533,6 +1535,18 @@ static double farmBirthApproachFallDeadline(const IntentState& s,const RouteSlot
     route.distances.size()!=1||routeTimeAtDistance(route,route.distances.back())>=contact->fallEnd)
   return 0;
  return contact->fallEnd;
+}
+static double farmBirthRepeatFallDeadline(const IntentState& s,const RouteSlot& route,uint64_t blocker){
+ const auto& birth=s.farmBirthContact;
+ if(!birth||!birth->firstRepeat||blocker!=birth->home->body||route.actor!=birth->animal||
+    !route.animalAttackSweep||route.attackGateMechanism||!route.points.empty()||!route.distances.empty()||
+    executionWorldStamp()!=birth->world||spatial_body_count()!=2||
+    nav_farm_birth_contact_current(double(birth->home->actor),double(blocker),double(birth->hit))!=1)return 0;
+ const auto intent=s.activeIntents.find(birth->animal);
+ if(intent==s.activeIntents.end()||intent->second.retreat)return 0;
+ const auto source=route.animalRouteBinding?route.animalRouteBinding->source:intent->second.animalRouteRequest;
+ if(source!=birth->firstRepeat||route.originX!=source->x||route.originZ!=source->z||route.startTime!=source->at)return 0;
+ return birth->fallEnd;
 }
 #include "spatial-route-reservations.h"
 static const RouteSlot* currentTaskResourceRoute(const IntentState& s,const ActiveIntent& intent){
@@ -5853,8 +5867,18 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_finished_center(double actorId,double a
      finished.x!=float(approachX)||finished.z!=float(approachZ))return -2;
   SpatialBodyView origin;
   if(!spatialReadBody(finished.body,origin))return -2;
-  return requestAnimalAttackRoute(actorId,targetId,targetId,origin,double(finished.body),0,
+  auto& birth=s.farmBirthContact;
+  const bool birthRepeat=birth&&birth->approach&&birth->animal==uint64_t(actorId);
+  if(birthRepeat&&(birth->firstRepeat||finished.attack!=birth->firstAttack||finished.ticket!=birth->firstStrikeTicket||
+     finished.body!=birth->animalBody||finished.target!=birth->approach->target||finished.flightHome||finished.covered||
+     finished.x!=birth->approachGoal[0]||finished.z!=birth->approachGoal[1]||s.clockThrough!=finished.at||
+     s.effectiveTime<=finished.at||s.effectiveTime-finished.at>.021||s.effectiveTime>=birth->fallEnd||
+     executionWorldStamp()!=birth->world||spatial_body_count()!=2||
+     nav_farm_birth_contact_current(double(birth->home->actor),double(birth->home->body),double(birth->hit))!=1))return -2;
+  const int result=requestAnimalAttackRoute(actorId,targetId,targetId,origin,double(finished.body),0,
     approachX,approachZ,0,finished.yaw,finished.phase);
+  if(result==1&&birthRepeat)birth->firstRepeat=s.activeIntents.at(birth->animal).animalRouteRequest;
+  return result;
 }
 EMSCRIPTEN_KEEPALIVE int nav_animal_plan_finished_gate(double actorId,double attackId,double targetId){
   auto& s=state();

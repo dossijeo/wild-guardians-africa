@@ -152,6 +152,28 @@ for(const threaded of [false,true])test(`Desert Farm birth consumes the Game hit
     assert.equal(active.strike.attackId,attack);
     assert.equal(active.strike.endTime,binding.endTime+duration);
     assert.ok(active.strike.endTime<fallEnd);
+    assert.ok(w.nav_intent_execution_advance(active.strike.endTime)>=0);
+    assert.ok(w.nav_intent_attack_finished(animalId)>=0);
+    const repeat=(previous=attack,target=center)=>w.nav_animal_plan_finished_center(animalId,previous,target,goalX,z);
+    assert.equal(repeat(),-2);
+    assert.ok(w.nav_intent_clock_commit(1,0)>=0);
+    const repeatAt=active.strike.endTime+.02;
+    assert.ok(w.nav_intent_execution_advance(repeatAt)>=0);
+    assert.equal(repeat(attack+1),-2);
+    assert.equal(repeat(attack,center+1),-2);
+    assert.equal(repeat(),1);
+    assert.notEqual(repeat(),1);
+    assert.ok(w.nav_intent_clock_commit(1,0)>=0);
+    const repeated=planner.nativeAnimalCropState(animal.id);
+    assert.equal(repeated.body,body);
+    assert.equal(repeated.phase,active.phase);
+    assert.equal(w.nav_animal_route_proposal_stage(animalId,home.nativeSession,repeated.requestSequence),1);
+    const route=f.tuple();
+    assert.equal(w.nav_animal_route_proposal_commit_bound(...route.slice(0,5),route[1]),1);
+    const stationary=planner.nativeAnimalRouteBinding(animal.id);
+    assert.equal(stationary.endTime,repeatAt);
+    assert.equal(stationary.bodyId,body);
+    assert.deepEqual(f.body(body),{...before,x:Math.fround(goalX),z:Math.fround(z)});
   }finally{stopObserving?.();await f?.close();await runtime?.dispose();}
 });
 

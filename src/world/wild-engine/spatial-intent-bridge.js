@@ -2015,6 +2015,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       ref.actorId===actor&&ref.bodyId===body&&ref.sourceRequest?.raidSpawnSequence===spawn&&spawn===raidFlight.event;
   }
   const finishedAnimalStrike=(state,animal,retreat)=>{
+    const birthWorker=!retreat&&animal?.hitApplied&&farmBirthWorkerFor?.(state,animal);
     const carryCrop=raidFlight?.carryCrop;
     const peer=(carryCrop||!retreat||nativeMovingHomeCenterRaid(state,animal))&&
       (carryCrop||raidFlight?.centerAttack||raidFlight?.movingHomeWorld||raidFlight?.cold)?
@@ -2034,7 +2035,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
          animal.species!=='warthog'&&!shelteredCrop&&!liveGateFlight&&!shelteredGateCenter&&!shelteredGateCollapse&&
          !(peer?nativeMovingHomeCenterRaid(state,animal):nativeShelteredCenterActor(state,animal)))||
        animal.magicDown||(animal.magicStunUntil??0)>state.elapsed||
-       !state.workers.every(w=>w===flight||w.status==='home'&&!w.raidReturn&&!w.nativeRouteAdmission))return null;
+       !state.workers.every(w=>w===flight||w===birthWorker||w.status==='home'&&!w.raidReturn&&!w.nativeRouteAdmission))return null;
     if(!retreat&&!(animal.hitsRemaining>0)||retreat!==nativeRetreatBudgetAllowed(state,animal))return null;
     if(gateStrike?.reference.kind===27&&gateStrike.reference.purpose==='gate'){
       const {reference,attackId}=gateStrike,gate=state.structures.find(s=>s.id==='structure-'+reference.targetId);
@@ -2058,7 +2059,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
          hit.presentation.target.gate!==true||hit.presentation.shield!==null||damage?.structureHit?.hp!==gate.hp)return null;
       return {body,attackId,phase,purpose:'gate',...(retarget?{collapsed:true}:{})};
     }
-    const centerCohort=animalRouteV2&&(shelteredGateCenter||wave&&nativeShelteredWaveCenter(state,state.structures[0])||
+    const centerCohort=animalRouteV2&&(birthWorker||shelteredGateCenter||wave&&nativeShelteredWaveCenter(state,state.structures[0])||
       nativeCenterAttackCohort(state,flight)||!flight&&nativeShelteredCenterActor(state,animal));
     if(state.biome!=='sabana'&&!centerCohort&&!shelteredCrop&&!nativeDesertIntroductoryRaid(state,animal)||
        wasm.nav_animal_finished_strike_snapshot?.(numericId(animal.id))!==1)return null;
@@ -2066,7 +2067,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       homeAssignment,homeTicket,homeActor,homeBody,spawn]=
       new Float64Array(wasm.memory.buffer,wasm.nav_animal_strike_snapshot_ptr(),flight?18:wasm.nav_animal_repeat_protected_strike?13:11);
     if(flight&&!finishedStrikeHomeMatches(flight,homeAssignment,homeTicket,homeActor,homeBody,spawn))return null;
-    const subject=centerCohort&&nativeCropRouteSubject(state,animal,flight);
+    const subject=centerCohort&&nativeCropRouteSubject(state,animal,flight||birthWorker||null);
     const center=centerCohort&&(subject?.purpose==='center'&&subject.target.id==='structure-'+target||
       !animal.targetId&&state.events.some(event=>event.type==='AnimalLogicalHit'&&event.attackId===animal.attackId&&
         event.targetId==='structure-'+target&&event.presentation?.target?.kind==='center'));
@@ -2091,6 +2092,9 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     if(version!==1||nativeSession!==wasm.nav_intent_session()||actor!==numericId(animal.id)||
        animal.attackId!=='attack-'+attackId||animal.x!==x||animal.z!==z||animal.heading!==yaw||
        animal.motionPhase!==phase||animal.radius!==radius||state.elapsed<at)return null;
+    if(birthWorker&&(!center||polygon||!state.events.some(event=>event.type==='AnimalLogicalHit'&&
+       event.attackId===animal.attackId&&event.targetId==='structure-'+target&&event.simulationTime===at&&
+       event.presentation?.target?.kind==='center'&&event.presentation.shield===null)))return null;
     return {body,attackId,phase,...(covered||expired?{shieldPolygon:polygon,shieldExpired:expired}:{}),...(center?{purpose:'center'}:{}),...(collapsed?{collapsed:true}:{})};
   };
   const nativeFinishedAnimalCrop=(state,animal)=>finishedAnimalStrike(state,animal,false);

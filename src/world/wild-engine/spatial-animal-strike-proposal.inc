@@ -256,6 +256,9 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_strike_proposal_commit_bound(double session,
  const auto& target=s.targets.at(uint64_t(h[3]));if(target.x!=h[9]||target.z!=h[10])return -2;
  if(preparedTicket==ticket)draft.prepared=h;
  draft.attackId=uint64_t(attackId);
+ if(auto& birth=s.farmBirthContact;birth&&draft.source()==birth->approach){
+  birth->firstAttack=draft.attackId;birth->firstStrikeTicket=uint64_t(ticket);
+ }
  clearWorldMutationProposal(p);intent.animalStrike=std::make_shared<NativeAnimalStrike>(std::move(draft));
  intent.state=PlanningState::ActionActive;emitIntentChange(s,intent);
  spatialRecordMotionResourceBoundary(session,ticket,time,27);return 1;

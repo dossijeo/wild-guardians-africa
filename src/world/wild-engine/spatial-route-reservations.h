@@ -167,6 +167,7 @@ bool reserveRouteClear(IntentState& s,const ActiveIntent& intent,const RouteSlot
       auto& q=*static_cast<Query*>(context);
       if(id==q.body||q.movingAnimalBodies.count(id)||!reservationParticipates(q.physical,b))return;
       if(farmBirthApproachFallDeadline(q.s,q.route,id)>q.s.effectiveTime)return;
+      if(farmBirthRepeatFallDeadline(q.s,q.route,id)>q.s.effectiveTime)return;
       const auto& encounter=q.route.centerEncounter;
       if(encounter&&encounter->animal==q.route.actor&&encounter->animalBody==q.body&&encounter->workerBody==id){
         const auto peer=q.s.reservedBodies.find(id);
