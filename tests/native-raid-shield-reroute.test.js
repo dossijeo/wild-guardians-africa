@@ -337,7 +337,7 @@ for(const {label,castAt,offset,kind,purpose,status,terminal=false,pendingKind=nu
   assert.equal(removal.resources.retainsNativeAssignments,true);
   assert.equal(removal.resources.routeEffects.rows.length,0);
   assert.equal(removal.resources.nativeShield.polygonId,polygonId);
-  assert(Math.abs(removal.resources.effectiveTime-cast.resources.effectiveTime-20)<1e-8);
+  assert(Math.abs(removal.commit.worldBoundary.effectiveTime-cast.commit.worldBoundary.effectiveTime-20)<1e-8);
   assert.deepEqual(state.spells,[]);
   await settle(f,removal.packet.presented);
   const frame=terminal?terminalFrame:f.host.inspect().nativeRouteFrame;
@@ -352,12 +352,12 @@ for(const {label,castAt,offset,kind,purpose,status,terminal=false,pendingKind=nu
    assert.equal(proof.strikeTicket,acquired.acquiredReference.worldBoundary.ticket);
    const hits=()=>state.events.filter(event=>event.type==='AnimalLogicalHit'&&event.attackId==='attack-'+proof.attackId);
    assert.deepEqual(hits().map(hit=>[hit.targetId,hit.simulationTime]),
-    [[(purpose==='center'?'structure-':'plant-')+proof.targetId,removal.resources.effectiveTime]]);
+    [[(purpose==='center'?'structure-':'plant-')+proof.targetId,removal.commit.worldBoundary.effectiveTime]]);
    state=await step();
    assert.equal(hits().length,1);
   }else{
    assert.deepEqual(draw.nativeAnimalCrop,acquired.cropBinding.preparedReference);
-   if(pendingKind)assert(Math.abs(removal.resources.effectiveTime-acquired.acquiredReference.worldBoundary.effectiveTime)<=.02000001);
+   if(pendingKind)assert(Math.abs(removal.commit.worldBoundary.effectiveTime-acquired.acquiredReference.worldBoundary.effectiveTime)<=.02000001);
    else assert(draw.relativeTime>0);
   }
   if(!terminal&&kind===27){
@@ -712,7 +712,7 @@ for(const {biome,variant,fixture,castAt} of [
   }
   assert(removal);
   assert.equal(removal.resources.nativeShield.polygonId,owner.polygonId);
-  assert(Math.abs(removal.resources.effectiveTime-cast.resources.effectiveTime-20)<1e-8);
+  assert(Math.abs(removal.commit.worldBoundary.effectiveTime-cast.commit.worldBoundary.effectiveTime-20)<1e-8);
   assert.deepEqual(state.spells,[]);
   assert.deepEqual(checkpoint(reload.f).nativeAuthorityCheckpoint.shieldOwners,[]);
   if(desert){

@@ -4251,6 +4251,14 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         }
         if(shield.workdayCut){
           const {cycle,end,rate}=shield.workdayCut,clock=nativeCausalClock();
+
+          if(shield.workdayCut.strike){
+            const strike=shield.workdayCut.strike;
+            workday=workdaySource({version:3,boundary:worldBoundary,previous:nativeWorldBoundary(),initialClock:clock.clockSequence,
+              intent:clock.intentSequence,end,strike,shield:pendingShield});
+            shieldStrikeProposal={version:1,worldBoundary:{...worldBoundary,effectiveTime:end},previous:workday.previous,strike};
+            return {...captured,preparedWorkdayShield:workday};
+          }
           if(!cycle){
             workday=workdaySource({version:2,boundary:worldBoundary,previous:nativeWorldBoundary(),initialClock:clock.clockSequence,
               intent:clock.intentSequence,end,rate,shield:pendingShield});
@@ -4304,6 +4312,13 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       const ip=wasm.spatial_world_proposal_int_ptr(integers.length);if(integers.length&&!ip)throw Error('Native proposal allocation failed');
       if(integers.length)new Int32Array(wasm.memory.buffer,ip,integers.length).set(integers);
 
+
+      if(shield?.workdayCut?.strike){
+        const {strike,end}=shield.workdayCut,r=strike.reference;
+        const {x,z,radius}=pendingShield.spell;
+        return wasm.spatial_protected_strike_shield_expiry_stage(pendingShield.polygonId,x,z,radius,
+          r.actorId,r.bodyId,strike.assignmentSequence,r.worldBoundary.ticket,strike.attackId,end);
+      }
       if(shield?.workdayCut){
         const {cycle,end,rate}=shield.workdayCut,{x,z,radius}=pendingShield.spell;
         if(!cycle)return wasm.spatial_workday_shield_expiry_stage(pendingShield.polygonId,x,z,radius,0,0,0,end,0,0,0,rate);

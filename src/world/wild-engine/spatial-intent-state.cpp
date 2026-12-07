@@ -597,6 +597,7 @@ struct PendingBarrierProposal {
     uint64_t village;
     double homeX,homeZ;
     uint64_t cropTaskBatches=0;
+    std::shared_ptr<const NativeAnimalStrike> strike;
   };
   std::optional<WorkdayShield> workdayShield;
   std::optional<NativeAnimalStrike> animalStrike;
@@ -3050,6 +3051,39 @@ int stageWorkdayShieldExpiry(const SpatialWorldProposalInput& input,const Spatia
   if(result==1)s.barrierProposal.workdayShield=PendingBarrierProposal::WorkdayShield{shield,binding,end,rate,uint64_t(village),homeX,homeZ};
   return result;
 }
+static bool protectedStrikeExpiryCurrent(const IntentState& s,const std::shared_ptr<const NativeAnimalStrike>& strike,
+    const SpatialWallShieldExpiry& shield,double end){
+  if(!strike||s.activeIntents.size()!=1||!s.suspendedBodies.empty()||spatial_body_count()!=1)return false;
+  const auto& q=*strike->source();
+  const auto& h=strike->header;
+  const auto it=s.activeIntents.find(q.actor);
+  SpatialBodyView body;
+  if(it==s.activeIntents.end()||it->second.animalStrike!=strike||nav_animal_strike_snapshot(double(q.actor))!=1||
+     q.attackCenter||q.attackGateMechanism||q.shieldPolygon!=shield.polygon||q.shieldX!=shield.x||q.shieldZ!=shield.z||
+     q.shieldRadius!=shield.radius||h[15]>s.effectiveTime||s.effectiveTime>end||end>=h[16]||
+     !spatialReadBody(q.body,body)||body.kind!=1||body.flags!=1||body.r!=q.radius||body.x!=h[11]||body.z!=h[12])return false;
+  if(strike->restored)return !strike->restored->shieldExpired&&s.reservedBodies.empty();
+  const auto& intent=it->second;
+  return s.reservedBodies.size()==1&&intent.slot<s.routeSlots.size()&&
+    s.routeSlots[intent.slot].gateReservations.empty()&&executionBindingCoherent(s,q.body,intent.slot)&&
+    s.routeSlots[intent.slot].executionPose[6]==1;
+}
+int stageProtectedStrikeShieldExpiry(const SpatialWorldProposalInput& input,const SpatialStaticMutation& shape,
+    SpatialWallShieldExpiry shield,double actor,double body,double assignment,double strikeTicket,double attack,double end){
+  auto& s=state();
+  if(!integer(actor)||!integer(body)||!integer(assignment)||!integer(strikeTicket)||!integer(attack)||
+     !std::isfinite(end)||end<=s.effectiveTime||end-s.effectiveTime>.020000001||
+     !s.causalClock||s.clockThrough!=s.effectiveTime||s.clockIntentSequence!=s.intentSequence||s.intentSequence!=assignment||
+     !spatialShieldFootprintCurrent(shield.polygon,shield.x,shield.z,shield.radius))return -2;
+  const auto it=s.activeIntents.find(uint64_t(actor));
+  if(it==s.activeIntents.end())return -2;
+  const auto strike=it->second.animalStrike;
+  if(!protectedStrikeExpiryCurrent(s,strike,shield,end)||strike->source()->body!=body||strike->header[17]!=strikeTicket||
+     strike->attackId!=attack)return -2;
+  const int result=spatialIntentStageWorld(input,&shape,1,true);
+  if(result==1)s.barrierProposal.workdayShield=PendingBarrierProposal::WorkdayShield{shield,nullptr,end,1,0,0,0,0,strike};
+  return result;
+}
 int takeWorkdayShieldExpiry(double session,double ticket,double end,SpatialWorldProposalInput& out){
   auto& s=state();
   auto& p=s.barrierProposal;
@@ -3062,6 +3096,12 @@ int takeWorkdayShieldExpiry(double session,double ticket,double end,SpatialWorld
      s.gateRevision!=p.gates||executionWorldStamp()!=p.world||s.residencyPinRevision!=p.reservations||
      spatialBodiesMutationRevision()!=p.bodies)return -2;
   if(!spatialShieldFootprintCurrent(cut.shield.polygon,cut.shield.x,cut.shield.z,cut.shield.radius))return -6;
+  if(cut.strike){
+    if(!protectedStrikeExpiryCurrent(s,cut.strike,cut.shield,end))return -3;
+    out=std::move(p.worldInput);
+    clearWorldMutationProposal(p);
+    return 1;
+  }
   if(!startsHome){
     if(!s.activeIntents.empty()||spatial_body_count()!=0||!s.reservedBodies.empty()||!s.suspendedBodies.empty())return -3;
     out=std::move(p.worldInput);
@@ -3587,7 +3627,7 @@ int nav_intent_apply_changes(double sequence,int count){
   auto& barrier=s.barrierProposal;
   auto& shield=barrier.workdayShield;
   const bool shelteredCropTasks=shield&&!shield->idle&&s.effectiveTime==shield->end&&s.clockThrough==barrier.at&&
-    s.activeIntents.empty()&&!parsed.empty()&&std::all_of(parsed.begin(),parsed.end(),[&](const Change& change){
+    (shield->strike?protectedStrikeExpiryCurrent(s,shield->strike,shield->shield,shield->end):s.activeIntents.empty())&&!parsed.empty()&&std::all_of(parsed.begin(),parsed.end(),[&](const Change& change){
       if(change.kind!=3||!change.op||change.assigned||change.x>1||s.tasks.count(change.id))return false;
       const auto crop=s.targets.find(change.target),center=s.targets.find(change.center);
       return crop!=s.targets.end()&&crop->second.active&&(crop->second.kind==1||crop->second.kind==2)&&

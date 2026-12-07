@@ -3631,12 +3631,7 @@ EMSCRIPTEN_KEEPALIVE int spatial_solid_wall_shield_expiry_consume(double session
   return 1;
 }
 
-EMSCRIPTEN_KEEPALIVE int spatial_workday_shield_expiry_stage(int polygon,double x,double z,double radius,
-    double actor,double body,double cycle,double end,double village,double homeX,double homeZ,double rate){
-  const auto it=polygonIndex().byId.find(polygon);
-  if(it==polygonIndex().byId.end()||it->second.passMask!=1)return -2;
-  const SpatialWorldProposalInput input{4,0,{}, {polygon},std::nullopt,true};
-  const int status=stageWorkdayShieldExpiry(input,polygonMutation(it->second),{polygon,x,z,radius},actor,body,cycle,end,village,homeX,homeZ,rate);
+static int publishReservedShieldExpiry(int status){
   if(status!=1)return status;
   std::array<double,6> id{};
   if(spatialIntentWorldProposalSnapshot(id)!=1)return -2;
@@ -3645,6 +3640,22 @@ EMSCRIPTEN_KEEPALIVE int spatial_workday_shield_expiry_stage(int polygon,double 
   preview.header={1,id[0],id[1],id[3],4,0,double(terrainInputRevision),double(overlayRevision),double(residencyRevision)};
   worldResourcePreview=std::make_shared<WorldResourcePreview>(std::move(preview));
   return 1;
+}
+EMSCRIPTEN_KEEPALIVE int spatial_workday_shield_expiry_stage(int polygon,double x,double z,double radius,
+    double actor,double body,double cycle,double end,double village,double homeX,double homeZ,double rate){
+  const auto it=polygonIndex().byId.find(polygon);
+  if(it==polygonIndex().byId.end()||it->second.passMask!=1)return -2;
+  const SpatialWorldProposalInput input{4,0,{}, {polygon},std::nullopt,true};
+  const int status=stageWorkdayShieldExpiry(input,polygonMutation(it->second),{polygon,x,z,radius},actor,body,cycle,end,village,homeX,homeZ,rate);
+  return publishReservedShieldExpiry(status);
+}
+EMSCRIPTEN_KEEPALIVE int spatial_protected_strike_shield_expiry_stage(int polygon,double x,double z,double radius,
+    double actor,double body,double assignment,double strikeTicket,double attack,double end){
+  const auto it=polygonIndex().byId.find(polygon);
+  if(it==polygonIndex().byId.end()||it->second.passMask!=1)return -2;
+  const SpatialWorldProposalInput input{4,0,{}, {polygon},std::nullopt,true};
+  const int status=stageProtectedStrikeShieldExpiry(input,polygonMutation(it->second),{polygon,x,z,radius},actor,body,assignment,strikeTicket,attack,end);
+  return publishReservedShieldExpiry(status);
 }
 EMSCRIPTEN_KEEPALIVE int spatial_workday_shield_expiry_consume(double session,double ticket,double end){
   return commitWorldProposal(session,ticket,0,end,0,false,0,false,false,false,WorldResourcePreview::Collapse::WorkdayShield);

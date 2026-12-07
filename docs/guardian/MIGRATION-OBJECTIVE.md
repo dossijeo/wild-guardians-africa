@@ -1,6 +1,8 @@
 # Objetivo activo: completar la migración integrada Wild Guardians
 
-En Desierto 712, NVIDIA recuperó el Strike27 protegido después de confirmar kind4, tanto antes como después del primer dibujo de la retirada. Continuar esperó a que Draw presentara el golpe guardado antes de activar el reloj. El nuevo Draw presentó el mismo cuerpo y la edad del golpe bajo el ticket de la retirada. El golpe acabó una sola vez por Escudo vencido y el mismo cuerpo inició Route26. Queda por recuperar la pérdida durante la preparación, antes de READY. [Recibo](performance/native-shield-strike-draw-recovery-20261207.json).
+En Desierto 712, NVIDIA recuperó la caducidad de Escudo tras perder Draw antes de READY durante un Strike27 protegido. El reemplazo presentó el golpe en la frontera anterior, con el Escudo todavía vigente. El reintento usó un ticket nuevo y retiró el polígono en el mismo subpaso previsto. Game confirmó un único fallo por Escudo vencido y el mismo cuerpo retomó la marcha. Las demás cohortes y C4 siguen abiertos. [Recibo](performance/native-shield-expiry-before-ready-20261207.json).
+
+En Desierto 712, NVIDIA recuperó el Strike27 protegido después de confirmar kind4, tanto antes como después del primer dibujo de la retirada. Continuar esperó a que Draw presentara el golpe guardado antes de activar el reloj. El nuevo Draw presentó el mismo cuerpo y la edad del golpe bajo el ticket de la retirada. El golpe acabó una sola vez por Escudo vencido y el mismo cuerpo inició Route26. [Recibo](performance/native-shield-strike-draw-recovery-20261207.json).
 
 Un Strike27 en curso puede guardarse después de que venza su Escudo. En Desierto 712, Continuar recuperó la pose y los 0,60 s de clip ya consumidos, y produjo otro checkpoint mientras el golpe seguía activo. Game confirmó un único fallo y Draw presentó la marcha sucesora con el mismo cuerpo. El polígono retirado siguió ausente. [Recibo](performance/native-expired-shield-strike-reload-20261207.json).
 

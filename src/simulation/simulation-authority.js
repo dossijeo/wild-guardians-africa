@@ -2449,8 +2449,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       return current?.assignmentSequence===binding.assignmentSequence&&sameNativeWorldBoundary(current.worldBoundary,binding.worldBoundary);
     };
   }
-  async function expireNativeShield(spell,advanceToExpiry,{workdayHome=null,shelteredCut=null}={}){
-    const workdayCut=workdayHome?{cycle:workdayHome.cycle,end:workdayHome.end}:shelteredCut;
+  async function expireNativeShield(spell,advanceToExpiry,{workdayHome=null,shelteredCut=null,strikeCut=null}={}){
+    const workdayCut=workdayHome?{cycle:workdayHome.cycle,end:workdayHome.end}:shelteredCut??strikeCut;
     if(shieldAdvance||centerRuinAdvance)throw Error('Native shield expiry already active');
     const owner={controller:new AbortController(),resources:nativeResourcePreparation,control:nativeIntentControl,receipt:null};
     if(workdayCut){owner.consumer=owner.control;centerRuinAdvance=owner;}else shieldAdvance=owner;
@@ -2646,7 +2646,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       prepared:result.acquiredWorkdayShield.prepared,acquired:result.worldBoundary,...(dawn?{dawn}:{})};
     if(workdayRequest)shieldWorkdayHome=copyPendingWorkerRecovery({version:6,at,home:workdayRequest,
       idleCycle:workdayHome.cycle,worldBoundary:result.worldBoundary,shield:result.resources.nativeShield});
-    if(nativeWorkerLifecycle&&!game.raid)
+    if(strikeCut||nativeWorkerLifecycle&&!game.raid)
       return {version:1,kind:4,phase:'shield-expiry',worldBoundary:result.worldBoundary};
   }
   function prepareNativeCommandCommit(owner,operation,{label,rejection}){
@@ -5112,6 +5112,15 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
            return expireNativeShield(spell,advanceToExpiry,{shelteredCut:{end,rate,dawn:shelteredDawn}});
          if(crossesCalendar&&!(shelteredWorkdayEnd&&workdayEnd)&&!qualifyShieldExpiry&&
             !game.structures.some(row=>row.kind==='wall'&&!row.gate&&row.status==='collapsing'))return null;
+
+         const actor=!crossesCalendar&&rate===1&&typeof session.core.wasm.spatial_protected_strike_shield_expiry_stage==='function'&&
+           civilShieldPhysicsAvailable()&&ordinaryShieldRaid()&&game.raid?.animals[0];
+         const strike=actor?.status==='attacking'&&actor.approachShieldId===spell.id&&
+           planner.nativeAnimalCropStrikeExecution(actor.id,{sharedCut:true})?.binding;
+         if(strike&&sameNativeWorldBoundary(strike.reference.worldBoundary,planner.nativeWorldResourceBoundary())&&
+            end<strike.reference.endTime&&end-game.elapsed<=.020000001&&
+            !game.structures.some(row=>row.status==='collapsing'&&row.collapseRemaining<=end-game.elapsed+1e-9))
+           return expireNativeShield(spell,advanceToExpiry,{strikeCut:{end,rate,strike}});
          return expireNativeShield(spell,advanceToExpiry);
        };
      const restoredAnimal=savedRaidAnimal&&game.raid?.animals[0]===savedRaidAnimal?savedRaidAnimal:null;

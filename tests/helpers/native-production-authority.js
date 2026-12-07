@@ -113,7 +113,12 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
    const lastActorPacket=records.findLast(item=>item.committed&&item.kind!=='shield');
    const stopped=records.findLastIndex(item=>item.committed&&item.resources.nativeShieldCropStop)>records.indexOf(lastActorPacket);
    const recoveryExit=lastActorPacket?.cropBinding&&confirmedRecoveryExit==='animal-'+lastActorPacket.cropBinding.reference.actorId;
-   const packet=resources.preparedWorkdayShield?
+
+   const workday=resources.preparedWorkdayShield;
+   const strikeClock=workday?.version===3?{preparedWorkdayShield:workday,nativeWorldBoundary:workday.boundary,
+     clock:{...clock,elapsed:workday.boundary.effectiveTime,safeUntil:workday.end,paused:false,
+      segments:[{start:workday.boundary.effectiveTime,end:workday.end,rate:1,realDuration:workday.end-workday.boundary.effectiveTime}]}}:null;
+   const packet=strikeClock?await prepareExistingGroup(graphics,lastActorPacket.cropGroup,strikeClock,options.signal):resources.preparedWorkdayShield?
       await preparedWorldDraw({...graphics,clock},resources.worldBoundary,0,options.signal,(()=>{
        const start=resources.worldBoundary.effectiveTime,end=resources.preparedWorkdayShield.home?.requestedAt??resources.preparedWorkdayShield.end;
        const rate=resources.preparedWorkdayShield.rate??1;
@@ -131,7 +136,7 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
    packet.presented.catch(()=>{});record.packet=packet;
    try{await onReady(record);}catch(error){packet.abort();throw error;}
    return {preparedWorldBoundary:packet.preparedWorldBoundary,valid:packet.valid,...(resources.preparedWorkdayShield?{preparedWorkdayShield:resources.preparedWorkdayShield}:{}),
-    commit(data){record.committed=packet.commit(data.worldBoundary,data.acquiredWorkdayShield);if(record.committed)onCommit?.(record,data);return record.committed;},
+    commit(data){record.committed=packet.commit(data.worldBoundary,data.acquiredWorkdayShield);if(record.committed){record.commit=data;onCommit?.(record,data);}return record.committed;},
     abort(){record.aborted=true;packet.abort();}};
   }
   const barrier=method==='prepareNativeBarrierAdditionResources';
