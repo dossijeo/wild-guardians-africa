@@ -62,8 +62,10 @@ static std::shared_ptr<const NativeHomeResourceRequest> restoredCarryFlightHome(
  return nullptr;
 }
 EMSCRIPTEN_KEEPALIVE int nav_animal_route_version(){return 2;}
+struct SavedCropShield {int polygon;double x,z,radius,approachX,approachZ;};
 static int requestAnimalRoute(double actor,double bodyId,double centerId,double entering,double heading,double phase,bool deferRequest,
-    uint64_t attackGateMechanism=0,std::shared_ptr<const NativeHomeResourceRequest> gateFlightHome=nullptr,uint64_t restoredGateWorker=0){
+    uint64_t attackGateMechanism=0,std::shared_ptr<const NativeHomeResourceRequest> gateFlightHome=nullptr,uint64_t restoredGateWorker=0,
+    const SavedCropShield* shield=nullptr){
  auto& s=state();if(!integer(actor)||!integer(bodyId)||!integer(centerId)||(entering!=0&&entering!=1)||!std::isfinite(heading)||!std::isfinite(phase)||phase<0)return -1;
  if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -4;
  if(deferRequest!=(!s.animalBirthBodies.empty()||s.animalWaveWaits.count(uint64_t(actor))!=0))return -2;
@@ -74,7 +76,10 @@ static int requestAnimalRoute(double actor,double bodyId,double centerId,double 
   const auto& request=*intent.animalRouteRequest;
   return animalRouteRequestCurrent(s,intent)&&bodyId==double(request.body)&&centerId==double(request.center)&&
     (entering==1)==request.entering&&heading==request.heading&&phase==request.phase&&
-    attackGateMechanism==request.attackGateMechanism&&gateFlightHome==request.gateFlightHome&&restoredGateWorker==request.restoredGateWorker?1:-2;
+    attackGateMechanism==request.attackGateMechanism&&gateFlightHome==request.gateFlightHome&&restoredGateWorker==request.restoredGateWorker&&
+    (shield?request.shieldPolygon==shield->polygon&&request.shieldX==shield->x&&request.shieldZ==shield->z&&
+      request.shieldRadius==shield->radius&&intent.approachX==float(shield->approachX)&&intent.approachZ==float(shield->approachZ):
+      !request.shieldPolygon)?1:-2;
  }
  const bool attackCenter=target!=s.targets.end()&&target->first==uint64_t(centerId)&&intactAttackCenter(target->second);
  if(!intent.animal||intent.retreat||intent.home||intent.requiresResources||!intent.lease||intent.state!=PlanningState::RouteActive||intent.slot>=s.routeSlots.size()||
@@ -88,12 +93,21 @@ static int requestAnimalRoute(double actor,double bodyId,double centerId,double 
      heading!=h->yaw||phase!=h->phase||entering!=0))return -2;
  auto& route=s.routeSlots[intent.slot];
  if(!route.active||route.pendingResources||route.reserved||route.suspended||route.actor!=intent.actor||route.generation!=intent.generation||route.originX!=body.x||route.originZ!=body.z||s.reservedBodies.count(uint64_t(bodyId))||s.suspendedBodies.count(uint64_t(bodyId)))return -3;
+ if(shield&&(!intent.approachKnown||attackCenter||attackGateMechanism||spatial_body_count()!=1||
+    !spatialShieldFootprintCurrent(shield->polygon,shield->x,shield->z,shield->radius)||
+    std::hypot(target->second.x-shield->x,target->second.z-shield->z)>shield->radius||
+    std::abs(std::hypot(shield->approachX-shield->x,shield->approachZ-shield->z)-(shield->radius+body.r+.1))>1e-8||
+    intent.approachX!=float(shield->approachX)||intent.approachZ!=float(shield->approachZ)))return -2;
  auto request=std::make_shared<NativeAnimalRouteRequest>();
  *request={intent.actor,intent.target,uint64_t(bodyId),uint64_t(centerId),0,s.effectiveTime,body.x,body.z,heading,body.r,phase,center->second.x,center->second.z,entering==1,target->second.x,target->second.z,attackCenter};
  request->attackGateMechanism=attackGateMechanism;
  request->attackGate=attackGateMechanism?request->target:0;
  request->gateFlightHome=std::move(gateFlightHome);
  request->restoredGateWorker=restoredGateWorker;
+ if(shield){
+  request->shieldPolygon=shield->polygon;
+  request->shieldX=shield->x;request->shieldZ=shield->z;request->shieldRadius=shield->radius;
+ }
  if(!attackCenter)request->carryFlightHome=restoredCarryFlightHome(s,intent.actor,request->body);
  intent.animalRouteRequest=request;intent.requiresResources=true;intent.state=PlanningState::AwaitingResources;route.pendingResources=true;intent.resourceRequestedAt=s.effectiveTime;
  if(!deferRequest){
@@ -103,6 +117,14 @@ static int requestAnimalRoute(double actor,double bodyId,double centerId,double 
 }
 EMSCRIPTEN_KEEPALIVE int nav_animal_route_request(double actor,double bodyId,double centerId,double entering,double heading,double phase){
  return requestAnimalRoute(actor,bodyId,centerId,entering,heading,phase,false);
+}
+EMSCRIPTEN_KEEPALIVE int nav_animal_restore_protected_crop(double session,double actor,double bodyId,double centerId,
+    double entering,double heading,double phase,int polygon,double x,double z,double radius,double approachX,double approachZ){
+ const auto& s=state();
+ if(session!=s.session||s.causalClock||s.executionEnabled||spatial_world_biome()!=0||
+    polygon<=0||!coordinate(approachX)||!coordinate(approachZ))return -1;
+ const SavedCropShield shield{polygon,x,z,radius,approachX,approachZ};
+ return requestAnimalRoute(actor,bodyId,centerId,entering,heading,phase,false,0,nullptr,0,&shield);
 }
 
 // A save can read only the pending corridor for that actor and purpose.
@@ -114,7 +136,7 @@ static const RouteSlot* pendingAnimalCorridor(double actor,double session,double
  const auto& intent=found->second;
  const auto& q=intent.animalRouteRequest;
  if(!q||intent.retreat!=retreat||q->attackCenter!=center||
-    (!retreat&&bool(q->attackGateMechanism)!=gate)||q->shieldPolygon||q->sequence!=requestSequence||
+    (!retreat&&bool(q->attackGateMechanism)!=gate)||q->sequence!=requestSequence||
     !animalRouteRequestCurrent(s,intent))return nullptr;
  const auto& route=s.routeSlots[intent.slot];
  if(route.points.empty()&&(q->x!=intent.approachX||q->z!=intent.approachZ))return nullptr;

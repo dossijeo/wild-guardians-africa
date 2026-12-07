@@ -1708,7 +1708,16 @@ export function shelteredGateRetreatSubject(state,animal,{allowCollapsing=false}
  const center=state.structures.find(s=>s.id===worker.centerId),exit=animal.exit??animal.spawn;
  return operational(center)&&Number.isFinite(exit?.x)&&Number.isFinite(exit?.z)?{worker,target,center,exit}:null;
 }
-export function nativeCropRouteSubject(state,animal,flightWorker=null,native=null){
+export function nativeProtectedCropCheckpoint(state,animal){
+ if(!nativeShelteredSavannaCropRaid(state,animal)||!['entering','walking'].includes(animal.status)||
+    !Number.isFinite(animal.approach?.x)||!Number.isFinite(animal.approach?.z)||state.spells.length!==1)return null;
+ const [shield]=state.spells;
+ if(shield.kind!=='shield'||shield.remaining<=0||shield.id!==animal.approachShieldId)return null;
+ const subject=nativeCropRouteSubject(state,animal,null,null,shield);
+ return subject?{...subject,shield}:null;
+}
+
+export function nativeCropRouteSubject(state,animal,flightWorker=null,native=null,checkpointShield=null){
  const raid=state.raid;
  if(!animal?.targetId)return null;
  const wave=!flightWorker&&nativeShelteredSavannaCropWave(state)&&raid.animals.includes(animal);
@@ -1754,7 +1763,7 @@ export function nativeCropRouteSubject(state,animal,flightWorker=null,native=nul
     animal.hitsRemaining<=0)return null;
  if((centerAttack?!nativeCenterAttackSite(state,target):!target?.alive)||animal.reservation!==targetReservationKey(target,animal)||
     raid.reservations[animal.reservation]!==animal.id)return null;
- const shield=spellAt(state,'shield',target),contact=native?.shieldContact;
+ const shield=spellAt(state,'shield',target),contact=native?.shieldContact??checkpointShield;
  const pendingRemoval=!shield&&contact&&state.spells.some(spell=>spell.kind==='shield'&&spell.id===contact.id&&spell.remaining<=1e-9&&
    spell.x===contact.x&&spell.z===contact.z&&spell.radius===contact.radius&&Math.hypot(spell.x-target.x,spell.z-target.z)<=spell.radius);
  const expiredStrike=!shield&&!centerAttack&&!flightWorker&&native?.mode===3&&native.shieldPolygon>0&&contact&&animal.approachShieldId===contact.id&&
@@ -1763,7 +1772,8 @@ export function nativeCropRouteSubject(state,animal,flightWorker=null,native=nul
    native.shieldPolygon>0&&animal.approachShieldId===contact.id;
  if((shield||animal.approachShieldId)&&!expiredStrike&&!expiringApproach){
    if(centerAttack||flightWorker||!contact||shield?.id!==contact.id||shield.x!==contact.x||shield.z!==contact.z||
-      shield.radius!==contact.radius||native.mode!==4&&(!native.shieldPolygon||animal.approachShieldId!==shield.id))return null;
+      shield.radius!==contact.radius||(checkpointShield?shield!==checkpointShield||animal.approachShieldId!==shield.id:
+       native.mode!==4&&(!native.shieldPolygon||animal.approachShieldId!==shield.id)))return null;
  }
  return centerAttack?{target,center:target,purpose:'center'}:{target,center:state.structures.find(operational)??target};
 }

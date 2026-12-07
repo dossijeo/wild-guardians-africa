@@ -77,6 +77,7 @@ import {dueCinematicAct,finishCinematicAct} from '../app/campaign-cinematics.js'
 import {reserveEvent,settleEvent,disableMicroEconomy,trackIncome,microState,validateMicroState} from '../microevents/economy.js';
 import {centerRuinAnimalOwners,matchesCenterRuinCommit,sameCenter} from '../world/native-center-ruin-source.js';
 import {nativeFarmFlightUsesBirthCut,nativeDesertDamagedGateTarget,nativeDesertGateCenterSuccessor,nativeGateCollapseSuccessor,shelteredGateCenterApproachSubject,assignRaidTarget,targetFor,canAttackCrop,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativeShelteredNightCenterTarget,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeRuinedPressureWave,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativePressureWaveMembers,nativeRetreatSubject,nativeInlandCenterBiome,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredDesertCarryCrop,nativeWaveCenterCollapseImpact,savedMovingHomeFlightRetreat,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateRetreatSubject} from './raids.js';
+import {nativeProtectedCropCheckpoint} from './raids.js';
 import {nativeCropWaveCheckpoint,validateNativeCropWaveCheckpoint} from './native-crop-wave-checkpoint.js';
 import {occupiedEligibleGroup} from './raid-contention.js';
 import {prepareVillageIsolated,applyVillageIsolatedPlan,previewVillageIsolated} from './isolated-village-preflight.js';
@@ -146,17 +147,18 @@ function shelteredCropCheckpointAnimal(state,daytimeRefuge=false){
  const desertCarry=daytimeRefuge&&nativeShelteredDesertCarryCrop(state,animal);
  const supported=savannaNight||nativeShelteredSingleCenterNight(state,animal)||
   animal?.species==='warthog'&&(savannaDay||desertCarry||nativeDesertIntroductoryRaid(state,animal));
+ const protectedCrop=nativeProtectedCropCheckpoint(state,animal);
  const unrelatedShield=savannaNight&&!animal.approachShieldId&&state.spells.length===1&&state.spells[0].kind==='shield';
  if(!supported||state.raid.animals.length!==1||
     state.workers.some(worker=>worker.status!=='home'||worker.hits!==0||worker.incapacitated)||
-    (savannaDay&&state.structures.length!==1)||!operational(state.structures[0])||state.spells.length&&!unrelatedShield)return null;
+    (savannaDay&&state.structures.length!==1)||!operational(state.structures[0])||state.spells.length&&!unrelatedShield&&!protectedCrop)return null;
  if(animal.status==='retreating'){
   const spawn=state.events.findLast(event=>event.type==='RaidSpawned');
   return spawn?.raidFacts?.id===state.raid.id&&nativeRetreatSubject(state,animal)&&state.events.some(event=>
     event.type==='AnimalLogicalHit'&&event.attackId===animal.attackId&&event.targetId?.startsWith('plant-')&&
     event.simulationTime>=spawn.simulationTime)?animal:null;
  }
- const subject=nativeCropRouteSubject(state,animal);
+ const subject=protectedCrop??nativeCropRouteSubject(state,animal);
  const restorable=['entering','walking'].includes(animal.status)||savedRaidStrike(animal);
  return restorable&&subject?.target.id.startsWith('plant-')?animal:null;
 }
@@ -367,7 +369,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const body=nativeBodies.publish(id,{x,z,radius,kind:1,flags:1});
     const requested=restoringFarmFlight|| (savedFlight?planner.restoreRaidFlightPair(game,savedFlight,nativeBodies.id(savedFlight.worker.id),body):
      savedStrike?planner.requestRestoredAnimalStrike(game,savedStrike,body):
-     savedRetreat?planner.requestRestoredAnimalRetreat(game,savedRetreat,body,null,{restoreGate:!!savedGateRetreat}):planner.requestNativeAnimalCropRoute(game,savedApproach,body,{restoreGate:!!savedGateApproach}));
+     savedRetreat?planner.requestRestoredAnimalRetreat(game,savedRetreat,body,null,{restoreGate:!!savedGateRetreat}):
+      planner.requestNativeAnimalCropRoute(game,savedApproach,body,{restoreGate:!!savedGateApproach,
+       restoreShield:savedApproach===savedCrop&&!!savedApproach.approachShieldId}));
     if(!requested)throw Error('Saved native animal request rejected');
     if(savedGateCollapse){
      session.actorSectorRevision({worker:false,species:savedRaidAnimal.species});

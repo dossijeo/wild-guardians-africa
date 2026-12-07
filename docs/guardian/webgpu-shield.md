@@ -178,8 +178,16 @@ su polígono y su plazo al guardar y recargar. La ruta recargada usa el
 cuerpo, el objetivo, la pose, la fase y el final del corredor que se
 guardaron. Draw adquiere un ticket nuevo a edad cero. El control de
 calificación verifica la retirada 20 s después del alta original y una sola
-activación. Recargar una ruta cuyo objetivo está protegido requiere
-reconstruir también el vínculo del ataque con el borde de la cúpula.
+activación.
+
+La recarga de esa marcha protegida reconstruye la reserva desde el corredor
+guardado. WASM comprueba la huella y la distancia al borde antes de pedir el
+ticket gráfico. Un guardado con el extremo desplazado 15 cm falla en esa
+comprobación. En NVIDIA el cuadro 45 presentó la misma pose a edad cero, el
+251 retiró la cúpula a los 20 s del alta original y el 252 presentó la nueva
+ruta al mismo cultivo desde la pose de parada. El relevo tardó 0,667 s de
+pared entre esos dos cuadros. El control corresponde a una recarga durante
+la marcha, antes de llegar al borde. [Recibo](performance/native-protected-shield-approach-reload-20261207.json).
 
 ## Golpes al borde y caducidad del Escudo
 
