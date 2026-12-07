@@ -1,5 +1,6 @@
 {
   "revision": "1be43c006d89e9da2d835b89396f6075c1902b9c",
+  "consequenceRevision": "93a4b837fc51684a3deb97d3652dff43f082fd4b",
   "scope": "CPU reproduction using the ordinary native worker lifecycle, product Game and WASM, resource ports, and deterministic Draw.",
   "fixture": {
     "factory": "tests/helpers/native-farm-arrival-route.js#nativeFarmArrivalRouteFixture",
@@ -8,6 +9,36 @@
     "residency": "The 25 chunk keys from -2,-2 through 2,2.",
     "navigationView": {"bounds": [-48, -48, 48, 48], "eye": {"x": -14, "z": 0}, "target": {"x": -10, "z": 0}},
     "advanceSecondsUntilBirth": 0.02
+  },
+  "contactAndOwnership": {
+    "birthEvent": "event-29208",
+    "committedClockAtBirthObserver": 10.779999999999983,
+    "movingOriginResultAtBirth": 0,
+    "bodyUpsertWhileFarmOwnsTheCorridor": "Rejected by real WASM after bypassing only the outer origin check in a private probe.",
+    "stop": {"time": 10.799999999999983, "pendingHomeRequestSequence": 5, "stationaryBodyUpsert": 1, "movingOriginResult": 0},
+    "ordinaryGameCounterfactual": {
+      "method": "Clone the confirmed Game immediately after Stop24 and execute its ordinary encounter and raid update for one 20 ms substep against the same native terrain. The native authority state is not changed by the gameplay reference.",
+      "event": "event-29209",
+      "type": "WorkerHit",
+      "time": 10.819999999999983,
+      "collision": true,
+      "pushMetres": 1.5174424631986767,
+      "workerResult": {"x": -15.443178661924875, "z": 9.291655277232673e-17, "hits": 1, "fallSecondsAtImpact": 3.5416665077209473},
+      "rngBefore": 4090165029,
+      "rngAfter": 149829618,
+      "quotaBefore": 4,
+      "quotaAfter": 3,
+      "additionalHitOnRepeatedStationarySample": false,
+      "animalAfterSameRaidUpdate": {"targetId": "structure-2", "status": "walking", "x": -17.024037727383806, "z": 0.002394397415349087}
+    },
+    "nativePushProbe": {
+      "staticWorkerSweep": 1,
+      "directWorkerBodyUpsertWithPendingHome": 0,
+      "pendingHomeRequestAfterRejectedUpsert": 5,
+      "postPushGapFromFixedAnimalOriginMetres": 1.656821338075126,
+      "workerCollisionThresholdMetres": 1.38,
+      "movingPairOriginThresholdMetres": 2.2
+    }
   },
   "observation": {
     "birthTime": 10.799999999999983,
@@ -23,5 +54,25 @@
     {"navigationEye": {"x": -16, "z": 1.4}, "case": "Origin outside the remaining Farm corridor", "result": "Stop24 preparation holds the animal origin while Farm still executes."},
     {"navigationEye": {"x": -16, "z": 1}, "case": "Origin clear of the active suffix after retiring the Farm prefix", "result": "Stop24 preparation holds the animal origin while Farm still executes."}
   ],
-  "boundary": "The existing origin check protects moving pairs. An already overlapping birth needs a stationary contact owner, with the original Game encounter consequence and a native successor for the worker and animal. Acquiring Stop24 alone does not establish that owner."
+  "regression": {
+    "tests": ["tests/encounters.test.js", "tests/native-farm-raid-flight-source.test.js", "tests/native-raid-encounter.test.js"],
+    "passed": 98,
+    "failed": 0,
+    "skipped": 0
+  },
+  "privateNativeTransfer": {
+    "scope": "Standalone WASM and the actual live Stop24/Home source. The probe invokes the proposed transition directly using the Game counterfactual's input. It does not drive Game, Draw, or the animal's next motion through the transition.",
+    "wasmSha256": "c3c81543b82434978d2535644dc5bc4ed8f947cc8cc43d879cde97d4fb44e46e",
+    "body": 1,
+    "stationaryAnimalBody": 2,
+    "rejectedPrepare": {"foreignHomeRequest": -2, "foreignBody": -2, "duplicatePreparation": -4},
+    "rejectedConsume": {"beforeExecution": -2, "differentPush": -2, "duplicateConsumption": -2},
+    "preparedClock": 10.799999999999983,
+    "consumedClock": 10.799999999999983,
+    "committedClock": 10.819999999999983,
+    "oldHomeRequestAfterConsume": null,
+    "retainsSameWorkerBodyAtGamePush": true,
+    "canonicalBinariesInstalled": false
+  },
+  "boundary": "After Stop24, the stationary body can be registered but the moving-pair check still rejects the origin. Pending Home owns the worker pose and rejects the push despite a clear terrain sweep. The real hit clears the physical overlap but does not reach the 2.2 m moving-pair threshold. Establish contact from the stationary sources, transfer the exact worker owner for the push, and qualify the animal's post-contact motion separately. This receipt does not implement that handoff."
 }
