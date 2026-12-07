@@ -18,7 +18,13 @@ static int requestFarmArrival(double retired,double actor,double workerProfile,d
  if(s.worldMutationPreview||s.proposalOpen)return -4;
  const auto found=s.workers.find(uint64_t(actor));if(found==s.workers.end())return 0;
  const auto& worker=found->second;const auto center=s.targets.find(worker.center);SpatialBodyView body;
- if(retired){
+ const auto& birth=s.farmBirthContact;
+ const auto* returning=birth&&birth->civilReturn?&*birth->civilReturn:nullptr;
+ const bool liveReturn=retired&&returning&&returning->sequence==uint64_t(retired)&&
+   actor==double(birth->flightHome->actor)&&worker.bodyBound&&worker.body==birth->flightHome->body&&
+   !worker.eligible&&!worker.inactiveSequence&&worker.x==returning->x&&worker.z==returning->z&&
+   s.effectiveTime==returning->at&&s.clockThrough==returning->from&&s.activeIntents.empty()&&spatial_body_count()==1;
+ if(retired&&!liveReturn){
   // Both cold absence and live arrival are specific to one worker and epoch.
   const auto& h=s.homeArrivalResult;
   const auto& restored=s.restoredRefugeReturn;
@@ -31,7 +37,7 @@ static int requestFarmArrival(double retired,double actor,double workerProfile,d
   if(!integer(retired)||(biome!=0&&biome!=1)||(!live&&!cold)||
      worker.inactiveSequence!=uint64_t(retired)||worker.eligible||worker.body||worker.bodyBound||
      !s.activeIntents.empty()||spatial_body_count()!=0)return -2;
- }else if(!worker.eligible||worker.inactiveSequence)return -2;
+ }else if(!liveReturn&&(!worker.eligible||worker.inactiveSequence))return -2;
  if(worker.actionActive||!worker.center||center==s.targets.end()||!center->second.active||center->second.kind!=4||center->second.status!=0||!center->second.serviceKnown)return -2;
  if(worker.bodyBound&&(!worker.body||!spatialReadBody(worker.body,body)||body.kind!=0||!(body.flags&1)||(body.flags&2)||body.x!=worker.x||body.z!=worker.z||body.r<=0||body.r>2||s.reservedBodies.count(worker.body)||s.suspendedBodies.count(worker.body)))return -2;
  // A bodyless declaration is semantic only. It cannot appear in executable

@@ -19,6 +19,23 @@ static bool farmArrivalApproachClear(const NativeFarmArrivalResourceRequest& r,d
  if(usesWadingWorkerProof())return spatial_worker_wading_segment_clear(x,z,r.targetX,r.targetZ,r.radius)==1;
  return (savannaWorker?spatialWorkerFlightSegmentClear:spatial_execution_segment_clear)(x,z,r.targetX,r.targetZ,r.radius)==1;
 }
+EMSCRIPTEN_KEEPALIVE int nav_farm_birth_return_corridor(double session,double actor,double sequence,int count){
+ auto& s=state();auto& birth=s.farmBirthContact;
+ if(!birth||!birth->civilReturn||session!=double(s.session)||!integer(actor)||!integer(sequence)||
+    count<1||count>4096||s.attackRouteInput.size()!=size_t(count)*2||s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -2;
+ auto& returning=*birth->civilReturn;
+ const auto intent=s.activeIntents.find(uint64_t(actor));
+ if(!returning.sequence||returning.request||intent==s.activeIntents.end()||!nativeFarmArrivalRequestBodyCurrent(s,intent->second))return -2;
+ const auto& request=intent->second.farmArrivalRequest;
+ if(request->body!=birth->flightHome->body||request->refugeSequence!=returning.sequence||request->sequence!=uint64_t(sequence)||
+    request->x!=returning.x||request->z!=returning.z||request->at!=returning.at||
+    s.effectiveTime!=returning.at||s.clockThrough!=returning.from)return -2;
+ const auto& points=s.attackRouteInput;
+ if(!std::all_of(points.begin(),points.end(),[](float v){return coordinate(v);})||
+    !farmArrivalApproachClear(*request,points[points.size()-2],points.back(),false))return -3;
+ returning.request=request;returning.path=points;
+ return 1;
+}
 static int trimFarmArrivalApproach(RouteSlot& route,const NativeFarmArrivalResourceRequest& r,bool savannaWorker){
  // The original nearEntrance rule needs a clear tail to the service point.
  // Already in that zone: preserve the exact double pose and orientation.
@@ -258,11 +275,25 @@ static int stageFarmArrivalRoute(double actor,double session,double sourceSequen
   const int proof=proveColdFarmGateCut(s,found->second,*coldGateCut,d,savannaWorker);if(proof!=1)return proof;
   d.farmArrivalColdGateCut=*coldGateCut;
  }else{
-  int result=planFarmArrival(d.route,r,s.effectiveTime,int(urgent),savannaWorker,d.topology);if(result!=1)return result;
+  const auto& birth=s.farmBirthContact;
+  const auto* returning=birth&&birth->civilReturn?&*birth->civilReturn:nullptr;
+  const bool retainedReturn=returning&&returning->sequence&&r.refugeSequence==returning->sequence;
+  int result;
+  if(retainedReturn){
+   if(urgent||held||returning->request!=d.farmArrivalRequestSource)return -2;
+   const auto& points=returning->path;
+   if(!farmArrivalApproachClear(r,points[points.size()-2],points.back(),savannaWorker))return -2;
+   d.route.points=points;
+   const int previous=lazy_selected_context();
+   if(previous!=r.profile)spatial_select_nav_profile_index(r.profile);
+   result=timeFarmArrival(d.route,r,s.effectiveTime,0,savannaWorker);d.topology=lazy_route_revision();
+   if(previous!=r.profile)spatial_select_nav_profile_index(previous);
+  }else result=planFarmArrival(d.route,r,s.effectiveTime,int(urgent),savannaWorker,d.topology);
+  if(result!=1)return result;
   SpatialBodyView body;if(!spatialReadBody(d.body,body))return -3;d.gates=s.gates;
   result=proveGateRouteAdmission(s,found->second,d.route,d.body,body,d.gates,d.boundaries,false,nullptr,nullptr,nullptr,nullptr,nullptr,held?nullptr:d.farmArrivalRequestSource.get(),d.farmArrivalHeldBinding.get());
-  if(result==1){if(!held){joinFarmArrivalPastStartAnchor(s,found->second,d,body);clearOpposedFarmEgress(s,found->second,d,body);}}
-  else if(result!=0||held||!detourFarmGateApproach(s,found->second,d,body))return result;
+  if(result==1){if(!held&&!retainedReturn){joinFarmArrivalPastStartAnchor(s,found->second,d,body);clearOpposedFarmEgress(s,found->second,d,body);}}
+  else if(result!=0||held||retainedReturn||!detourFarmGateApproach(s,found->second,d,body))return result;
  }
  const int result=stageWorldMutationBoundary(nullptr,0);if(result!=1)return result;
  auto& p=s.barrierProposal;p.kind=23;
@@ -322,6 +353,8 @@ EMSCRIPTEN_KEEPALIVE int nav_farm_arrival_route_proposal_commit_bound(double ses
  auto draft=std::move(*s.barrierProposal.farmArrivalRoute);clearWorldMutationProposal(s.barrierProposal);auto& intent=s.activeIntents.at(draft.route.actor);const auto& r=*draft.farmArrivalRequestSource;
  intent.approachKnown=true;intent.approachX=float(r.targetX);intent.approachZ=float(r.targetZ);intent.approachRadius=2;
  if(draft.slot==s.routeSlots.size())s.routeSlots.emplace_back();publishGateRouteAdmission(s,intent,draft.slot,draft.route,draft.body,draft.gates,draft.boundaries);intent.farmArrivalRequest.reset();
+ if(s.farmBirthContact&&s.farmBirthContact->civilReturn&&s.farmBirthContact->civilReturn->request==draft.farmArrivalRequestSource)
+  s.farmBirthContact.reset();
  binding->assignmentSequence=intent.assignmentSequence;s.routeSlots[intent.slot].farmArrivalBinding=std::move(binding);s.entityRevision++;spatialRecordMotionResourceBoundary(session,ticket,time,23);return 1;
 }
 static const NativeFarmArrivalRouteBinding* currentFarmArrivalRoute(double actor){const auto& s=state();if(!integer(actor))return nullptr;const auto found=s.activeIntents.find(uint64_t(actor));return found!=s.activeIntents.end()&&nativeFarmArrivalBodyCurrent(s,found->second)?s.routeSlots[found->second.slot].farmArrivalBinding.get():nullptr;}

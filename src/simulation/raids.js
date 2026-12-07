@@ -2330,7 +2330,10 @@ export function updateRaid(s,dt,nav) {
     for(const w of s.workers) {
       if(w.incapacitated||contractExpired(w,s)||s.time>=PROFILES_END(w.profile))continue;
       const center=s.structures.find(c=>c.id===w.centerId&&operational(c));
-      if(center){w.status='arriving';w.raidReturn=true;w.path=null;}
+      if(center){
+        w.status='arriving';w.raidReturn=true;w.path=null;
+        nav.nativeFarmBirthContact?.finishCivilReturn(s,w,endedRaid,endEvent);
+      }
       else {w.displacedDay=s.day;w.status='returning';w.path=null;}
       notifyWorkerPlanningChange(s,w);
     }

@@ -555,5 +555,22 @@
       "installedGameDrawHomeAndFarmFlight": "117/117",
       "withoutPrivateCivilReturn": "Native Home restoration requires a fresh physical world, after the last confirmed sample at 22.00 s."}
   },
-  "boundary": "The installed WASM, Game, authority and Draw own WorkerHit, all three strikes, Home18 and the direct Retreat once the overlapping birth is selected. Private selection and the civilian handoff at RaidEnded preserve the original civil return and the first Idle draw. The terminal civil checkpoint restores and draws in a new session. Ordinary selection, civil handoff, active checkpoints and real GPU remain open."
+  "gameAndDrawFarmBirthCivilReturn": {
+    "scope": "Production Game, WASM, authority and Draw from the exact selected birth through Idle. The harness selects the birth and controls readiness on the deterministic Draw queue.",
+    "standaloneSha256": "f08109c2f0f5994c26acf13e8c0950a92ec51a1f92740bf233c6f011479f0f78",
+    "pthreadSha256": "f8b67c570e54aa1b9fd872844f095a94edb62a9c4cb4bb2e9d00254e03c021ad",
+    "pthreadLoaderSha256": "06ba71921ac474fd19b0ee144716ee1a7a13b0a411a024fd0fd74ca3440b23b3",
+    "raidEnd": {"at": 22.019999999999744, "event": "event-29220", "workerBody": 1, "x": -8.7138449325629, "z": 3, "centerHp": 540, "workerHits": 1},
+    "farmDraw": {"at": 22.019999999999744, "revocationSequence": 24, "requestSequence": 25, "ticket": 22, "age": 0, "body": 1},
+    "nextFarmStep": {"at": 22.039999999999743, "x": -8.7354449325629, "z": 3, "walkPhase": 8.384999999999973},
+    "farmPoints": [[-9,3],[-8,3],[-7,3],[-6,3],[-6,2.182155132293701]],
+    "idleDraw": {"at": 25.819999999999663, "ticket": 24, "body": 1, "age": 0, "x": -6, "z": 2.182155132293701, "walkPhase": 14.054999909921362},
+    "checkpoint": {"activeFarm": "saveAvailable=false", "idle": "New authority restores the worker pose, phases and exact idle state, then submits Idle at age zero."},
+    "controls": {
+      "installedGameDrawHomeAndFarmFlight": "117/117",
+      "native": "Rejects altered Home ticket, altered Retreat assignment, repeat consumption, another Farm request and a corridor ending outside the arrival zone.",
+      "draw": "Altering the retired Retreat assignment on the control port rejects the handoff before Farm acquisition."
+    }
+  },
+  "boundary": "Production WASM, Game, authority and Draw deterministically reproduce WorkerHit, the three center impacts, Home18, direct Retreat, the civil return and Idle after the harness selects this overlapping birth. The terminal civil checkpoint restores and draws in a new session. Ordinary selection, active checkpoints and real GPU remain open."
 }

@@ -516,6 +516,12 @@ int advanceRouteExecution(IntentState& s,double at){
     const auto& route=s.routeSlots[slot];SpatialBodyView physical;
     if(!spatialReadBody(body,physical))return -3;
     if(heldAtOrigin(body))continue;
+    if(const auto& birth=s.farmBirthContact;birth&&birth->civilReturn&&body==birth->flightHome->body){
+      const auto& cut=*birth->civilReturn;
+      if(at!=cut.at||s.effectiveTime!=cut.from||s.clockSequence!=cut.clock||
+         farmBirthRetreatHome(s,*birth)!=&route)return -6;
+      continue;
+    }
     if(const auto& birth=s.farmBirthContact;birth&&route.animalRouteBinding&&
        birth->retreat==route.animalRouteBinding->source&&!farmBirthRetreatHome(s,*birth))return -6;
     if(const auto& birth=s.farmBirthContact;birth&&route.animalRouteBinding&&

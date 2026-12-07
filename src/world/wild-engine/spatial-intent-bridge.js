@@ -7786,6 +7786,8 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,carr
   const projectNativeFarmArrivalRequest=(state,worker)=>projectFarmArrivalSource(state,worker,true),projectNativeFarmArrivalDeclaration=(state,worker)=>projectFarmArrivalSource(state,worker,false);
   const requestNativeFarmArrivalResources=(state,worker,options)=>{
     if(state!==sourceState&&state!==observedTaskState)throw Error('Native farm arrival belongs to another game');const semantic=bridge.declareNativeFarmArrivalRequest(worker,options),p=semantic.pose;
+    if(options?.retiredSequence&&semantic.request?.refugeSequence===options.retiredSequence)
+      projectedPositions.set(semantic.request.actorId,[p.x,p.z]);
     Object.assign(worker,{heading:p.yaw,runPhase:p.runPhase,walkPhase:p.walkPhase,carryPhase:p.carryPhase,nativeRouteAdmission:'pending-farm-arrival-resources',running:false,gateWaiting:false,destinationId:null,idleState:null});notifyWorkerPlanningChange(state,worker);pendingNativeChanges=true;
     return {status:'requested',request:semantic.request,declaration:semantic.declaration};
   };

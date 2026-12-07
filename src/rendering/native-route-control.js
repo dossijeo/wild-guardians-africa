@@ -684,7 +684,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       get executionEnd(){return current()?actor.current.cropBinding.reference.endTime:null;}});
   }
 
-  let retiredRefuge=null,cancelledCrop=null;
+  let retiredRefuge=null,cancelledCrop=null,retiredFarmBirthRetreat=null;
   function accept(event){
     if(closed)throw Error('Native route control is closed');
     if(event?.authorityEpoch!==authorityEpoch){counters.oldEpoch++;return false;}
@@ -1077,6 +1077,32 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
            recovery.body!==homeRequest.bodyId||event.effectiveTime<=recovery.at:actor?.latestSequence!==0))
         throw Error('Recovered Home request differs from its encounter body');
     }
+    const returning=event.farmBirthReturn;
+    if(returning){
+      const home=actor?.homeProof,h=home?.reference,retreat=retiredFarmBirthRetreat,r=retreat?.binding.reference;
+      if(event.type!=='RouteInvalidated'||event.state!==5||!clock||!current||!revoked||handle||assigned||
+         !h?.sourceRequest||!actor.farmBirthFlight||!homeRecordCurrent(h,actor)||!sameHandle(current.handle,revoked)||
+         !sameNativeHomeRouteAttestation(home,returning.home)||returning.sequence!==event.sequence||
+         returning.at!==event.effectiveTime||clock.committedThrough!==returning.from||
+         returning.at-returning.from<=0||returning.at-returning.from>.021||
+         !r||r.actorId!==returning.retreat?.actorId||r.bodyId!==returning.retreat.bodyId||
+         !sameNativeWorldBoundary(r.worldBoundary,returning.retreat.worldBoundary)||
+         retreat.binding.assignmentSequence!==returning.retreat.assignmentSequence||retreat.at!==returning.at||
+         retreat.sequence!==event.sequence-1||r.purpose!=='retreat'||r.endTime>returning.at||r.endTime<=returning.from||
+         !sameHandle(retreat.handle,returning.retreat.routeHandle)||active.has(r.actorId)||active.size!==1||
+         !sameNativeHomeRequestReference(actor.farmBirthFlight.home,h.sourceRequest)||
+         actor.farmBirthContact?.animal!==r.actorId||!id(returning.raidEnd)||!id(returning.center)||
+         ![returning.fromX,returning.fromZ,returning.pose?.x,returning.pose?.z,returning.pose?.yaw].every(Number.isFinite)||
+         Math.hypot(returning.pose.x-returning.fromX,returning.pose.z-returning.fromZ)>.04)
+        throw Error('Farm birth return lacks its exact retired Home and exhausted animal');
+    }
+    const homeReturn=farmArrivalRequest?.version===2&&actor?.farmBirthReturn;
+    const retainedFarm=homeReturn&&actor.state===5&&actor.revoked?.revokedSequence===homeReturn.sequence&&
+      actor.revoked.safeUntil===homeReturn.at&&event.effectiveTime===homeReturn.at&&
+      farmArrivalRequest.refugeSequence===homeReturn.sequence&&farmArrivalRequest.requestSequence===homeReturn.sequence+1&&
+      farmArrivalRequest.bodyId===homeReturn.home.reference.bodyId&&farmArrivalRequest.actorId===homeReturn.home.reference.actorId&&
+      farmArrivalRequest.centerId===homeReturn.center&&farmArrivalRequest.requestedAt===homeReturn.at&&
+      Object.keys(farmArrivalRequest.pose).every(key=>farmArrivalRequest.pose[key]===homeReturn.pose[key]);
     if(farmArrivalRequest?.version===2){
       const previous=retiredRefuge?.reference,goal=previous?.sourceHome.reference.sourceRequest?.home;
       const live=goal&&retiredRefuge.retiredSequence===farmArrivalRequest.refugeSequence&&
@@ -1089,10 +1115,10 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         restoredRefuge.authorityEpoch===farmArrivalRequest.authorityEpoch&&restoredRefuge.nativeSession===farmArrivalRequest.nativeSession&&
         restoredRefuge.actorId===farmArrivalRequest.actorId&&restoredRefuge.at<=farmArrivalRequest.requestedAt&&
         !actors.has(restoredRefuge.animalId)&&sameRefugePose(restoredRefuge.pose,farmArrivalRequest.pose);
-      if(!live&&!cold)
+      if(!live&&!cold&&!retainedFarm)
         throw Error('Civil Farm request lacks its acquired Home absence');
     }
-    if(farmArrivalRequest&&(current||actor.closed||actor.taskId||actor.targetId||actor.state!==null&&actor.state!==6||actor.pendingFarmArrivalRequest||actor.pendingIdleStrollRequest||actor.pendingInitialIdleRequest||actor.pendingTaskRequest||actor.pendingActionRequest||actor.pendingHomeRequest||actor.idleCycleSource||actor.strollProof||actor.revoked||actor.initialIdleBodySource||actor.settlementSource||actor.actionProof))throw Error('Native farm arrival request cannot replace an existing owner');
+    if(farmArrivalRequest&&(current||actor.closed||actor.taskId||actor.targetId||actor.state!==null&&actor.state!==6&&!retainedFarm||actor.pendingFarmArrivalRequest||actor.pendingIdleStrollRequest||actor.pendingInitialIdleRequest||actor.pendingTaskRequest||actor.pendingActionRequest||actor.pendingHomeRequest||actor.idleCycleSource||actor.strollProof||actor.revoked&&!retainedFarm||actor.initialIdleBodySource||actor.settlementSource||actor.actionProof))throw Error('Native farm arrival request cannot replace an existing owner');
     if(farmArrivalRequest&&[...actors.values()].some(other=>other!==actor&&[other.pendingFarmArrivalRequest,other.pendingInitialIdleRequest,other.pendingIdleStrollRequest,other.pendingHomeRequest,other.idleCycleSource?.binding.reference].some(q=>q?.bodyId===farmArrivalRequest.bodyId)))throw Error('Native farm arrival request aliases an existing body');
     // Route acquisition, Idle and Home from this source still require their
     // own prepared native/graphical handoff. A genuine pending Task may claim it.
@@ -1339,6 +1365,10 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       if(cropReservationStop)current.cropReservationStop=Object.freeze({at:event.effectiveTime,bodyId:successor.bodyId,request:successor});
       if(exhaustion)current.nativeEncounterExhaustion=Object.freeze({...exhaustion,first:Object.freeze({...exhaustion.first})});
       if(shieldStop){current.nativeShieldCropStop=shieldStop;current.nativeShieldCropPolygon=event.nativeShieldCropPolygon;}
+      if(current.cropBinding?.reference.purpose==='retreat'&&current.cropBinding.reference.endTime<=event.effectiveTime&&
+         [...actors.values()].some(peer=>peer.farmBirthContact?.animal===event.actorId&&peer.farmBirthFlight&&peer.homeProof))
+        retiredFarmBirthRetreat={at:event.effectiveTime,sequence:event.sequence,binding:current.cropBinding,handle:current.handle};
+      if(returning)actor.farmBirthReturn=Object.freeze({...returning,pose:Object.freeze({...returning.pose})});
       current.revokedSequence=event.sequence;current.revokedAt=event.effectiveTime;current.revokedState=Number.isInteger(event.state)?event.state:null;
       if(actor){actor.revoked=current;actor.current=null;actor.proof=null;}
       current.safeUntil=Math.min(current.safeUntil,completedTaskHome?current.issuedStart.reference.endTime:completedStrollHome?current.issuedStroll.reference.endTime:completedFarmGoal||completedFarmCycle||completedFarmStroll?current.issuedFarmArrival.reference.endTime:event.effectiveTime,cancelledFarm?current.issuedFarmArrival.reference.endTime:Infinity);
@@ -1382,7 +1412,8 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       if(!keepSettlement){if(actor.settlementRecord)actor.settlementRecord.safeUntil=Math.min(actor.settlementRecord.safeUntil,event.effectiveTime);actor.settlementProof=null;actor.settlementRecord=null;actor.settlementSource=event.type==='RouteCompleted'&&event.state===7&&retiringCarry?{proof:retiringCarry,record:current}:null;}
       if(actor.actionRecord)actor.actionRecord.safeUntil=Math.min(actor.actionRecord.safeUntil,event.effectiveTime);actor.actionSourceRequest=event.state===2?actor.pendingActionRequest:null;actor.pendingActionRequest=actionRequest;actor.actionProof=null;actor.actionRecord=null;if(!completedTaskHome)actor.startProof=null;actor.consequenceProof=null;actor.homeProof=null;if(!completedStrollHome)actor.strollProof=null;if(!completedFarmGoal)actor.farmArrivalProof=null;actor.pendingTaskRequest=taskRequest;actor.resumeProof=null;if(!keepStoppedBody)actor.stoppedProjection=null;actor.latestSequence=event.sequence;actor.state=assigned?1:Number.isInteger(event.state)?event.state:null;
       // NeedsPlan retains its existing intent and revoked record, never a draw clock.
-      if(!actor.current&&actor.state!==0&&actor.state!==2&&actor.state!==4&&actor.state!==6&&actor.state!==7){actor.closed=true;actors.delete(event.actorId);}}
+      if(!returning&&!actor.current&&actor.state!==0&&actor.state!==2&&actor.state!==4&&actor.state!==6&&actor.state!==7){actor.closed=true;actors.delete(event.actorId);}}
+    if(retainedFarm){actor.revoked=null;delete actor.farmBirthReturn;retiredFarmBirthRetreat=null;}
     if(farmArrivalRequest&&retiredRefuge?.reference.actorId===event.actorId)retiredRefuge=null;
     if(farmArrivalRequest?.version===2&&restoredRefuge?.actorId===event.actorId)restoredRefuge=null;
     if(actor){actor.pendingTaskCancellation=pendingTaskCancellation;actor.pendingHomeRequest=homeRequest;actor.pendingInitialIdleRequest=initialIdleRequest;actor.pendingIdleStrollRequest=idleStrollRequest;actor.pendingFarmArrivalRequest=farmArrivalRequest;actor.taskId=event.taskId??null;actor.targetId=event.targetId??null;}

@@ -1,6 +1,7 @@
 import {classifyWorkerEncounter,prepareWorkerEncounter} from './encounters.js';
-import {walkTo} from './game.js';
+import {advanceWorkerFarmArrival,walkTo} from './game.js';
 import {assignRaidTarget,targetFor} from './raids.js';
+import {operational} from './rules.js';
 import {WORKER_RECOVERY,prepareWorkerRecovery,workerGetUpMatchesProfile} from './worker-recovery.js';
 import {nativeEntityNumericId} from '../world/native-entity-id.js';
 import {nativeHomeRequestContinuesHeldFarmArrival,sameNativeHomeRequestReference} from '../world/native-home-request-reference.js';
@@ -12,7 +13,7 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
   // The candidate spans Farm's Stop24 admission and a single Game substep.
   let retained=null;
   let falling=null;
-  let publishedContact=null,publishedApproach=null;
+  let publishedContact=null,publishedApproach=null,publishedReturn=null;
 
   function retain(state,worker,animal,spawn,farm){
     if(retained||!farm||state.biome!=='desierto'||state.raid?.daytime!==true||state.raid.animals.length!==1||
@@ -21,7 +22,7 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
        farm.actorId!==nativeEntityNumericId(worker.id)||Math.hypot(worker.x-animal.x,worker.z-animal.z)>=animal.radius+.28)
       return false;
     retained={state,raid:state.raid,worker,animal,spawn,farm,from:state.elapsed};
-    publishedContact=publishedApproach=null;
+    publishedContact=publishedApproach=publishedReturn=null;
     return true;
   }
 
@@ -46,6 +47,7 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
 
   function prepare(state,at){
     prepareGetUpExit(state,at);
+    prepareCivilReturn(state,at);
     const home=pending(state);
     if(!home)return null;
     const {worker,animal,spawn}=retained;
@@ -142,6 +144,82 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
     return true;
   }
 
+  function prepareCivilReturn(state,at){
+    const owner=falling;
+    if(!owner?.retreat?.started||owner.state!==state||owner.raid!==state.raid||owner.civilReturn||
+       owner.animal.status!=='retreating'||owner.worker.nativeRouteAdmission!=='native-home')return;
+    const retreat=planner.nativeAnimalRouteBinding(owner.animal.id);
+    if(!retreat||retreat.endTime>at||retreat.endTime<=state.elapsed)return;
+    const worker=owner.worker,home=planner.nativeHomeRouteBinding(worker.id);
+    const center=state.structures.find(s=>s.id===worker.centerId&&operational(s));
+    if(!home||!center)throw Error('Farm birth return lost its active Home or center');
+    const from=state.elapsed,dt=at-from;
+    const next={...worker,status:'arriving',raidReturn:true,path:null};
+    delete next.nativeRouteAdmission;
+    const preview={...state,elapsed:at,time:state.time+dt,raid:null,events:[],workers:[next]};
+    const statics=createSpatialNavigationMovement(session,preview);
+    statics.setActiveBounds(nav.activeBounds);
+    if(advanceWorkerFarmArrival(preview,next,center,dt,statics))
+      throw Error('Farm birth return reached the farm during the first step');
+    const corridor=civilReturnCorridor(preview,next,center,dt,statics);
+    if(wasm.nav_farm_birth_return_prepare(home.reference.worldBoundary.nativeSession,at,home.assignmentSequence,
+         home.reference.worldBoundary.ticket,retreat.assignmentSequence,next.x,next.z)!==1)
+      throw Error('Farm birth could not reserve the first civil step');
+    owner.civilReturn={at,from,home,retreat,next,fromX:worker.x,fromZ:worker.z,center,corridor};
+  }
+
+  function civilReturnCorridor(preview,first,center,dt,statics){
+    if(!first.path?.length)throw Error('Farm birth return has no civil corridor');
+    const walker={...first,path:first.path.map(point=>({...point}))};
+    const projected={...preview,workers:[walker]};
+    // Keep the original corridor through the first ordinary arrival sample.
+    // No Game ticks, events or actor changes leave this isolated projection.
+    const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+    for(let i=0;i<500;i++){
+      projected.elapsed+=dt;
+      projected.time+=dt;
+      if(!advanceWorkerFarmArrival(projected,walker,center,dt,statics))continue;
+      const last=first.path.findIndex((point,index)=>{
+        const from=index?first.path[index-1]:first;
+        return Math.abs(distance(from,walker)+distance(walker,point)-distance(from,point))<1e-8;
+      });
+      if(last>=0)return [...first.path.slice(0,last),{x:walker.x,z:walker.z}];
+      break;
+    }
+    throw Error('Farm birth could not retain the ordinary arrival sample');
+  }
+
+  function finishCivilReturn(state,worker,endedRaid,event){
+    const owner=falling,cut=owner?.civilReturn;
+    if(!cut||owner.state!==state||owner.raid!==endedRaid||owner.worker!==worker)return false;
+    const {at,from,home,retreat,next,fromX,fromZ,center,corridor}=cut;
+    if(cut.consumed||state.raid||state.elapsed!==at||event.type!=='RaidEnded'||event.simulationTime!==at||
+       planner.nativeCausalClock().committedThrough!==from||
+       wasm.nav_farm_birth_return_consume(home.reference.worldBoundary.nativeSession,at,next.x,next.z)!==1)
+      throw Error('Farm birth lost the exact RaidEnded substep');
+    cut.consumed=true;
+    for(const key of ['x','z','heading','runPhase','walkPhase','carryPhase','runRemaining','running','path','destinationId','pathVersion'])
+      worker[key]=next[key];
+    delete worker.nativeRouteAdmission;
+    worker.path=null;worker.destinationId=null;
+    const sequence=wasm.nav_intent_transition_sequence();
+    const {request}=planner.requestNativeFarmArrivalResources(state,worker,{canonical:true,retiredSequence:sequence});
+    if(request?.requestSequence!==sequence+1||request.bodyId!==home.reference.bodyId||
+       request.refugeSequence!==sequence||request.centerId!==nativeEntityNumericId(center.id)||
+       request.pose.x!==next.x||request.pose.z!==next.z)
+      throw Error('Farm birth return lost its retained body');
+    const size=corridor.length,pointer=wasm.nav_intent_attack_route_input_ptr(size);
+    if(!pointer)throw Error('Farm birth could not allocate its return corridor');
+    const points=new Float32Array(wasm.memory.buffer,pointer,size*2);
+    corridor.forEach(({x,z},i)=>{points[i*2]=x;points[i*2+1]=z;});
+    if(wasm.nav_farm_birth_return_corridor(request.nativeSession,request.actorId,request.requestSequence,size)!==1)
+      throw Error('Farm birth return corridor differs from its Farm request');
+    worker.nativeRefugeSequence=sequence;
+    publishedReturn=Object.freeze({at,from,home,retreat,fromX,fromZ,sequence,
+      raidEnd:nativeEntityNumericId(event.id),center:request.centerId,pose:request.pose});
+    return true;
+  }
+
   function consume(state,worker,animal,{collision,pushed,presentation}){
     const owner=retained;
     if(!owner||owner.worker!==worker||owner.animal!==animal||owner.raid!==state.raid)return null;
@@ -209,6 +287,8 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
   }
 
   function verify(state){
+    if(falling?.state===state&&falling.civilReturn&&!falling.civilReturn.consumed)
+      throw Error('Farm birth reserved a civil step without ending the raid');
     if(falling?.state===state&&falling.raid!==state.raid)falling=null;
     if(retained?.state!==state)return;
     if(retained.impact&&!retained.impact.consumed)throw Error('Farm birth contact was reserved without its Game hit');
@@ -247,6 +327,8 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
   function controlEvent(actor,sequence,at){
     const proof=publishedContact;
     if(!proof||wasm.nav_intent_session()!==proof.home.nativeSession)return null;
+    if(publishedReturn&&actor===publishedReturn.home.reference.actorId&&sequence===publishedReturn.sequence&&at===publishedReturn.at)
+      return {farmBirthReturn:publishedReturn};
     const flight=falling?.flight;
     if(flight&&actor===flight.home.actorId&&sequence===flight.home.requestSequence&&at===flight.at)return {farmBirthFlight:flight};
     if(proof.at!==at)return null;
@@ -255,5 +337,5 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
     return null;
   }
 
-  return {retain,ready:state=>!!pending(state),prepare,consume,approach,verify,workerFor,controlEvent,finishGetUp,requestHome,planRetreat,beginRetreat};
+  return {retain,ready:state=>!!pending(state),prepare,consume,approach,verify,workerFor,controlEvent,finishGetUp,requestHome,planRetreat,beginRetreat,finishCivilReturn};
 }

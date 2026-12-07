@@ -703,6 +703,14 @@ struct FarmBirthContact {
   std::shared_ptr<const NativeHomeResourceRequest> flightHome;
   std::shared_ptr<const NativeAnimalRouteRequest> retreat;
   std::shared_ptr<const NativeHomeRouteBinding> retreatHome;
+  struct CivilReturn {
+    uint64_t assignment,ticket,clock;
+    double from,at,x,z;
+    uint64_t sequence=0;
+    std::shared_ptr<const NativeFarmArrivalResourceRequest> request;
+    std::vector<float> path;
+  };
+  std::optional<CivilReturn> civilReturn;
 };
 struct EncounterRetreatCut {
   uint64_t worker=0,workerBody=0,animal=0,animalBody=0,assignment=0,spawn=0,hit=0,retreatRequest=0;
@@ -1571,6 +1579,52 @@ static const RouteSlot* farmBirthRetreatHome(const IntentState& s,const FarmBirt
     route.executionPose[7]!=s.effectiveTime||!route.gateReservations.empty()||
     (birth.retreatHome&&route.homeBinding!=birth.retreatHome))return nullptr;
  return &route;
+}
+
+extern "C" EMSCRIPTEN_KEEPALIVE int nav_farm_birth_return_prepare(double session,double at,
+    double homeAssignment,double homeTicket,double retreatAssignment,double x,double z){
+ auto& s=state();auto& birth=s.farmBirthContact;
+ if(!birth||!birth->retreat||!birth->retreatHome||!birth->flightHome||birth->civilReturn||session!=double(s.session)||
+    s.clockThrough!=s.effectiveTime||!integer(homeAssignment)||!integer(homeTicket)||!integer(retreatAssignment)||
+    !coordinate(x)||!coordinate(z)||!std::isfinite(at)||at<=s.effectiveTime||at-s.effectiveTime>.021||
+    s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -2;
+ const auto* home=farmBirthRetreatHome(s,*birth);
+ const auto worker=s.activeIntents.find(birth->flightHome->actor),animal=s.activeIntents.find(birth->animal);
+ if(!home||worker->second.assignmentSequence!=uint64_t(homeAssignment)||home->homeBinding->actual.ticket!=uint64_t(homeTicket)||
+    animal==s.activeIntents.end()||animal->second.assignmentSequence!=uint64_t(retreatAssignment)||
+    !animal->second.retreat||animal->second.slot>=s.routeSlots.size())return -2;
+ const auto& retreat=s.routeSlots[animal->second.slot];
+ if(!retreat.animalRouteBinding||retreat.animalRouteBinding->source!=birth->retreat||!retreat.hasExecution||
+    retreat.executionPose[6]||retreat.executionPose[7]!=s.effectiveTime)return -2;
+ if(sampleRouteTiming(retreat,at)[6]!=1)return 0;
+ const double oldX=home->executionPose[0],oldZ=home->executionPose[1],distance=std::hypot(x-oldX,z-oldZ);
+ if(distance<=0||distance>.04||spatial_execution_segment_clear(oldX,oldZ,x,z,home->radius)!=1||
+    spatial_body_segment_clear(double(birth->flightHome->body),oldX,oldZ,x,z,-1)!=1)return -3;
+ birth->civilReturn=FarmBirthContact::CivilReturn{uint64_t(homeAssignment),uint64_t(homeTicket),s.clockSequence,s.effectiveTime,at,x,z};
+ return 1;
+}
+
+extern "C" EMSCRIPTEN_KEEPALIVE int nav_farm_birth_return_consume(double session,double at,double x,double z){
+ auto& s=state();auto& birth=s.farmBirthContact;
+ if(!birth||!birth->civilReturn||session!=double(s.session)||s.activeIntents.count(birth->animal)||
+    spatial_body_count()!=1||executionWorldStamp()!=birth->world||s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -2;
+ auto& cut=*birth->civilReturn;
+ if(cut.sequence||at!=cut.at||at!=s.effectiveTime||s.clockThrough!=cut.from||s.clockSequence!=cut.clock||x!=cut.x||z!=cut.z)return -2;
+ const uint64_t id=birth->flightHome->actor,body=birth->flightHome->body;
+ const auto worker=s.activeIntents.find(id);
+ const auto row=s.workers.find(id);
+ if(worker==s.activeIntents.end()||row==s.workers.end()||worker->second.assignmentSequence!=cut.assignment||
+    !nativeHomeBodyCurrent(s,worker->second))return -2;
+ const auto& route=s.routeSlots[worker->second.slot];
+ if(route.homeBinding!=birth->retreatHome||route.homeBinding->actual.ticket!=cut.ticket||
+    route.executionPose[7]!=cut.from||route.executionPose[6])return -2;
+ SpatialBodyView before;
+ if(!spatialReadBody(body,before)||!spatialMoveBodyFromIntent(body,x,z))return -3;
+ auto after=before;after.x=x;after.z=z;updateResidencyPinRevision(s,&before,&after);
+ row->second.x=x;row->second.z=z;
+ releaseIntent(s,id,PlanningState::Cancelled);s.activeIntents.erase(worker);
+ cut.sequence=s.intentSequence;s.executionBodyUpdates++;s.entityRevision++;
+ return 1;
 }
 static const RouteSlot* currentTaskResourceRoute(const IntentState& s,const ActiveIntent& intent){
   if(intent.animal||intent.home||!intent.requiresResources||intent.state!=PlanningState::AwaitingResources||
