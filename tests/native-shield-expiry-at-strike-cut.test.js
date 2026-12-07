@@ -1,4 +1,5 @@
 import {workdayShieldCompletedStrike} from '../src/world/native-shield-workday.js';
+import {copyNativeRecoveryGroup,recoveredCropWaveFinishedBodies} from '../src/world/native-worker-route-recovery.js';
 import assert from 'node:assert/strict';
 import {MessageChannel} from 'node:worker_threads';
 import {fixture,flush} from './helpers/remote-webgpu-fixture.js';
@@ -21,9 +22,8 @@ async function settle(f,promise){
  assert(settled);
  return promise;
 }
-for(const loseDraw of [false,true])test(loseDraw?
- 'Shield expiry replays a protected strike from before READY when it finishes in the same substep':
- 'Shield expiry prepares the stationary body before the protected strike finishes in the same substep',async()=>{
+for(const cut of ['normal','before READY','after GO','after submit'])test(`Terminal Shield expiry: ${cut}`,async()=>{
+ const loseDraw=cut==='before READY';
  const initial=deserialize(input),manifest={epoch:'crop',chunks:chunkKeys.map(key=>{
   const [cx,cz]=key.split(',').map(Number);return {cx,cz,revision:1};
  })};
@@ -57,12 +57,7 @@ for(const loseDraw of [false,true])test(loseDraw?
     if(removal){retry=record;return;}
     removal=record;
     if(loseDraw){
-     f.gpu.device.destroy();f.retireResourceEndpoint();
-     lossRecovery=f.authority.quiesceNativeIntentProduction(loss).then(async hold=>{
-      const retired=await f.authority.flushNativeResourcePreparation({...loss,allowRetired:true});
-      assert(retired.terminal&&retired.callbacksSettled);
-      return hold;
-     });
+     lossRecovery=retireDraw();
      lossRecovery.catch(()=>{});
     }
     return new Promise(resolve=>{releaseRemoval=resolve;});
@@ -109,6 +104,15 @@ for(const loseDraw of [false,true])test(loseDraw?
   assert.equal(proof.attackId,strikes[0].attackId);
   for(const k of ['bodyId','targetId','x','z','yaw','phase'])assert.equal(proof[k],expected[k],k);
   assert(Math.abs(proof.worldBoundary.effectiveTime-due)<1e-8);
+  if(cut==='after GO'){
+   const port=f.controlPort,post=port.postMessage.bind(port);
+   port.postMessage=(message,...transfer)=>{
+    if(message.type==='IntentMutationRelease'&&message.committed){
+     port.postMessage=post;f.host.setVisibility(true);
+    }
+    return post(message,...transfer);
+   };
+  }
   releaseRemoval();
   let crossed,committed=removal;
   if(loseDraw){
@@ -118,8 +122,13 @@ for(const loseDraw of [false,true])test(loseDraw?
    assert.notEqual(retry.resources.ticket,reservation.boundary.ticket);
    assert.equal(expiry(retry).worldBoundary.effectiveTime,proof.worldBoundary.effectiveTime);
   }else crossed=await settle(f,crossing);
-  await settle(f,committed.packet.presented);
+  if(cut!=='after GO')await settle(f,committed.packet.presented);
   await untilProduction(f,()=>committed.committed&&!stop);
+  if(cut==='after GO'||cut==='after submit'){
+   const old=f.host.inspect().nativeRouteFrame;
+   assert.equal(old.worldBoundary.ticket,cut==='after GO'?visible.worldBoundary.ticket:committed.resources.ticket);
+   await recoverCompleted(JSON.parse(crossed.snapshot),proof,reservation,expected);
+  }
   await observe(crossed);
   const frame=(replacement??f).host.inspect().nativeRouteFrame;
   assert.equal(frame.worldBoundary.ticket,committed.resources.ticket);
@@ -133,7 +142,8 @@ for(const loseDraw of [false,true])test(loseDraw?
   assert.equal(state.raid.animals[0].hitsRemaining,1);
   assert.equal(state.raid.animals[0].reservation,before.raid.animals[0].reservation);
   assert.deepEqual(state.ledger,before.ledger);
-  await step(crossed.centerMotionPublication.remainingSeconds);
+  const following=await step(crossed.centerMotionPublication.remainingSeconds);
+  assert(!following.events.some(event=>event.attackId==='attack-'+proof.attackId));
   await untilProduction(f,()=>routes.length===3);
   const successor=routes[2].reference;
   for(const k of ['bodyId','targetId','x','z','yaw','phase'])assert.equal(successor[k],proof[k],k);
@@ -144,6 +154,58 @@ for(const loseDraw of [false,true])test(loseDraw?
  }finally{
   release?.();releaseRemoval?.();await f.close();stop?.abort();rig.close();
   if(replacement&&!attached){replacement.client.dispose();await replacement.host.dispose();}
+ }
+
+ async function retireDraw(){
+  f.gpu.device.destroy();f.retireResourceEndpoint();
+  const hold=await f.authority.quiesceNativeIntentProduction(loss);
+  const retired=await f.authority.flushNativeResourcePreparation({...loss,allowRetired:true});
+  assert(retired.terminal&&retired.callbacksSettled);
+  return hold;
+ }
+
+ async function recoverCompleted(current,proof,reservation,expected){
+  const hold=await retireDraw();
+  if(f.authority.needsCropWaveLossPublication(hold)){
+   const captured=f.command({kind:'snapshot',nativeCropLossHold:loss.lossHoldId,visualTerrain:true});
+   assert.equal(captured.cropWaveRecoveryCut.holdId,loss.lossHoldId);
+  }
+  const route=await f.authority.terminalWorkerRoute(loss);
+  assert.deepEqual(route,{version:2,cropWave:current.raid.id,members:[]});
+  await assert.rejects(f.authority.terminalWorkerRoute({...loss,lossHoldId:31}),/Exact retained Shield strike loss hold/);
+  assert.throws(()=>f.authority.resumeNativeIntentProduction(hold),/has not submitted/);
+  const {port1,port2}=new MessageChannel();
+  replacement=await fixture({capabilities:{nativeAnimalCropVersion:1}},
+    {intentControl:{port:port2,session:'production-control',recoveryHold:loss.lossHoldId},absoluteNow:()=>Number.MAX_SAFE_INTEGER});
+  const {recoveredWorkerRoute:source}=await f.authority.attachHeldWorkerRoute(port1,'production-control',loss.lossHoldId,hold,route);
+  const {worldBoundary,cropWave}=source;
+  assert.deepEqual(worldBoundary,proof.worldBoundary);
+  assert.equal(cropWave.at,current.elapsed);
+  assert.deepEqual(cropWave.finished,[{proof:reservation.strike,at:current.elapsed}]);
+  assert.equal(cropWave.completedShield.shield.spell.remaining,0);
+  const forged=structuredClone(cropWave);
+  forged.finished[0].proof.reference.bodyId++;
+  assert.throws(()=>copyNativeRecoveryGroup({version:2,members:[],cropWave:forged},worldBoundary));
+  rig.close();
+  rig=await originalRig(structuredClone(current),manifest);
+  const resident=await rig.prepareRecoveredStationaryCrop(expected,{isCurrent:()=>true});
+  assert(resident.current());
+  assert.equal(rig.nativeCropLease(),null);
+  await assert.rejects(f.authority.checkHeldDraw(loss.lossHoldId,hold,route),/Missing submitted/);
+  const finishedRows=recoveredCropWaveFinishedBodies(cropWave);
+  const clock={...f.clock,elapsed:current.elapsed,safeUntil:current.elapsed,paused:true,segments:[]};
+  const submitted=replacement.frame(0,{nativeWorldBoundary:worldBoundary,recoveredStationaryCropWave:cropWave,
+   recoveredFinishedCropBodies:finishedRows,clock},[]);
+  submitted.catch(()=>{});
+  await flush();await replacement.host.idle();replacement.host.present();await submitted;
+  const witness=await f.authority.checkHeldDraw(loss.lossHoldId,hold,route);
+  assert.equal(witness.elapsed,current.elapsed);
+  assert.deepEqual(witness.finishedCropBodies,finishedRows);
+  assert.deepEqual(witness.members,[]);
+  assert.deepEqual(replacement.host.inspect().nativeRouteFrame.bindings,[]);
+  await f.attachRecoveredResources(replacement,{cropGroups:[]});
+  attached=true;
+  assert(f.authority.resumeNativeIntentProduction(hold));
  }
 
  async function recover(crossing,before,expected,reservation){

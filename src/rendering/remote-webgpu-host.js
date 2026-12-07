@@ -1203,6 +1203,11 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
         const centerRuinSubmission=submitted&&active.initializedPreparation&&ruin&&
           clockElapsed===ruin.end&&world?.effectiveTime===ruin.end&&sameNativeWorldBoundary(world,active.admittedWorldBoundary)?
           {version:1,sequence:active.sequence,worldBoundary:world,elapsed:clockElapsed}:null;
+        const shieldCompletion=active.metadata?.preparedWorkdayShield;
+        const shieldCompletionSubmission=submitted&&active.initializedPreparation&&shieldCompletion?.version===4&&
+          clockElapsed===shieldCompletion.end&&world?.effectiveTime===shieldCompletion.end&&
+          sameNativeWorldBoundary(world,active.admittedWorldBoundary)&&!nativeRouteFrame.bindings.length?
+          {version:1,sequence:active.sequence,worldBoundary:world,elapsed:clockElapsed}:null;
         const gateMotionSubmission=submitted&&world&&clockElapsed===world.effectiveTime&&Array.isArray(gateIds)&&gateIds.length&&
           (!idle||nativeRouteFrame.bindings.some(row=>row.semantic==='relative'&&nativeIdleCycleAttestationCovers(idle,row.nativeIdleCycle)&&
             row.executionEpoch===idle.reference.worldBoundary.effectiveTime&&row.relativeTime===floorFloat32(clockElapsed-row.executionEpoch)))&&
@@ -1220,6 +1225,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
         port.postMessage({ type: 'presented', ...(nativeSubmission?{nativeSubmission}:{}), ...(gateMotionSubmission?{gateMotionSubmission}:{}),
           ...(stoppedCarrySubmission?{stoppedCarrySubmission}:{}),
           ...(centerRuinSubmission?{centerRuinSubmission}:{}),
+          ...(shieldCompletionSubmission?{shieldCompletionSubmission}:{}),
           ...(guardianPointerSource?{guardianPointerSource:true}:{}),...(original?{guardianPointerOriginal:original,guardianPointerFrame:guardianPointerSource}:{}),
           sequence: active.sequence, metadata: active.metadata, transportTiming: active.transportTiming, absoluteTime: absoluteNow(), backend: 'webgpu', replayFrames: metrics.replayFrames });
         releaseSnapshot(previous?.resourceSnapshot);

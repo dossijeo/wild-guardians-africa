@@ -1,5 +1,5 @@
 import {gateRuinAnimalRoute} from '../world/native-barrier-addition.js';
-import {workdaySource,verifiesWorkday,workdayShieldEnd,workdayShieldRate,workdayShieldCompletedStrike} from '../world/native-shield-workday.js';
+import {workdaySource,verifiesWorkday,workdayShieldEnd,workdayShieldRate,workdayShieldCompletedStrike,completedShieldStrikeMatches} from '../world/native-shield-workday.js';
 import {regionalWaterKey} from '../world/river-ground-recipe.js';
 import {createRiverGroundPreparer} from './river-ground-preparer.js';
 import {nativeHomeWorkerStatus,sameNativeHomeRequestReference} from '../world/native-home-request-reference.js';
@@ -728,7 +728,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
      ...(ruin?{nativeCenterRuin:ruin}:shield?{nativeShieldProposal:proposal,shieldGeometry}:barrier?{nativeBarrierAdditionTemplate:template,nativeBarrierWallEntities}:{stopEffects:proposal,[stop.wireTemplateField]:template}),proposalOwner:item});
     if(!current()||!raw.valid()){raw.abort();throw Error('Direct native resources became stale');}
     item.descriptor.phase='ready';
-    return {canonicalPropsUnmasked:true,preparedWorldBoundary:raw.preparedWorldBoundary,...(workday?{preparedWorkdayShield:workday}:{}),...(ruin||template?.carryFlight?{preparedFrameSequence:raw.preparedFrameSequence,presented:raw.presented}:{}),...(preparedField?{[preparedField]:template}:{}),valid:()=>current()&&item.descriptor.phase==='ready'&&raw.valid(),abort:cancel,
+    return {canonicalPropsUnmasked:true,preparedWorldBoundary:raw.preparedWorldBoundary,...(workday?{preparedWorkdayShield:workday}:{}),...(ruin||template?.carryFlight||workday?.version===4?{preparedFrameSequence:raw.preparedFrameSequence,presented:raw.presented}:{}),...(preparedField?{[preparedField]:template}:{}),valid:()=>current()&&item.descriptor.phase==='ready'&&raw.valid(),abort:cancel,
      commit(data){
       if(!current()||!raw.valid())throw Error('Direct native resources not retained');
       if(hasOtherTerrainStopField(data,'bindingField',stop))throw Error('Native stopped Surface mixes final source families');
@@ -1141,6 +1141,8 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       ...cropWave.finished.map(({proof})=>proof.reference)].find(ref=>ref.purpose==='center');
     const waveCurrent=()=>{
       if(!cropWave)return true;
+      if(cropWave.completedShield)return completedShieldStrikeMatches(state,cropWave)&&
+        state.workers.every(worker=>workers?.get(worker.id)===null);
       if(cropWave.centerSuccessor)return nativeDesertFinishedCenterSuccessorMatches(state,cropWave)&&
         state.workers.every(worker=>workers?.get(worker.id)===null);
       if(intermission){
@@ -1352,7 +1354,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       stationaryMotors&&sameNativeWorldBoundary(replayed,gateMotion.previousWorldBoundary)||
       unattendedMotors&&gateMotion.heldAt!==undefined&&(!replayed||nativeRecoveryCovers(gateMotion.previousWorldBoundary,replayed))||
       pendingNightApproach&&(!replayed||nativeRecoveryCovers(gateMotion.previousWorldBoundary,replayed))||
-      (pendingGateApproach||pendingGateRuin?.finishedStrike||fixedBarrier?.finishedStrike||stationary||woundedHome||nightHome||pendingFlight||farmArrival||unacquiredFlight||stationaryRefuge||ordinaryWorkers||workerTask||guardianFall||cropWave?.stationary||cropWave?.centerSuccessor||waitingBirth||pendingBirth||intermission||members.some(member=>member.crop))&&
+      (pendingGateApproach||pendingGateRuin?.finishedStrike||fixedBarrier?.finishedStrike||stationary||woundedHome||nightHome||pendingFlight||farmArrival||unacquiredFlight||stationaryRefuge||ordinaryWorkers||workerTask||guardianFall||cropWave?.stationary||cropWave?.centerSuccessor||cropWave?.completedShield||waitingBirth||pendingBirth||intermission||members.some(member=>member.crop))&&
       (!replayed||nativeRecoveryCovers(boundary,replayed));
     const recoveredStops=[],recoveredStopMotors=new Set();
     const current=()=>!closed&&timelineRecovering&&firstReplacementFrame===null&&recoveryHold!==null&&recoveryHold===source.holdId&&
@@ -1510,7 +1512,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       if(!current()||gateOwnersReady&&!gateOwnersReady()||guardianFall&&!guardianPoseCurrent()||finishedRigs.some(rig=>!rig.current())||stationaryRigs?.some(rig=>!rig.current())||
          pendingNightRig&&!pendingNightRig.current())throw Error('Recovered route changed during frame admission');
       preparedNativeWorldBoundary=admitted;
-      if(cropWave&&!cropWave.centerSuccessor)cohortCropWorld={raidId:cropWave.raidId,boundary:admitted};
+      if(cropWave&&!cropWave.centerSuccessor&&!cropWave.completedShield)cohortCropWorld={raidId:cropWave.raidId,boundary:admitted};
       const retained=gateRuinAnimalRoute(fixedBarrier)??pendingGateRuin?.approach??ruin?.prepared.retreat??
         ruin?.prepared.strike??retainedShieldStrike?.strike??(ruinRefuge?pendingRuin?.retreat:null);
       if(retained)retainedCropWorld={worldBoundary:admitted,reference:retained.reference};

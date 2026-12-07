@@ -58,6 +58,20 @@ export function workdayShieldCompletedStrike(cut){
   polygonId:cut.shield.polygonId,actorId:r.actorId,bodyId:r.bodyId,targetId:r.targetId,attackId,
   strikeTicket:r.worldBoundary.ticket,completionSequence:cut.intent+1,x:r.x,z:r.z,yaw:r.yaw,phase:r.phase});
 }
+export function matchesShieldCompletionSubmission(value,sequence,boundary){
+ return value?.version===1&&value.sequence===sequence&&value.elapsed===boundary.effectiveTime&&sameWorld(value.worldBoundary,boundary);
+}
+export function completedShieldStrikeMatches(state,wave){
+ const cut=wave?.completedShield?.prepared;
+ if(cut?.version!==4||state.elapsed!==cut.end||state.raid?.id!==wave.raidId||
+    state.raid.animals.length!==1||state.spells.some(spell=>spell.id===cut.shield.spell.id)||
+    !state.workers.every(worker=>worker.status==='home'&&!worker.nativeRouteAdmission&&!worker.raidReturn))return false;
+ const {reference:r,attackId}=cut.strike,[animal]=state.raid.animals;
+ return animal.id==='animal-'+r.actorId&&animal.status==='walking'&&animal.hitApplied&&animal.attackId==='attack-'+attackId&&
+   animal.x===r.x&&animal.z===r.z&&animal.heading===r.yaw&&animal.motionPhase===r.phase&&animal.radius===r.radius&&
+   state.events.some(event=>event.type==='AnimalLogicalMiss'&&event.reason==='shield-expired'&&
+     event.attackId===animal.attackId&&event.targetId==='plant-'+r.targetId&&event.simulationTime===cut.end);
+}
 export function sameWorkday(a,b){
  try{return JSON.stringify(workdaySource(a))===JSON.stringify(workdaySource(b));}catch{return false;}
 }

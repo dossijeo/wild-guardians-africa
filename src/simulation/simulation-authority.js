@@ -2374,7 +2374,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     owner.presentation=owner.submitted.then(async()=>{
       // A terminal recovery claim owns the hold even if Draw submitted just
       // before it was lost. It must still prove the replacement.
-      if(cropWaveSubmissionLoss?.data===owner.commit){
+      if(cropWaveSubmissionLoss?.data===owner.commit||owner.commit.acquiredWorkdayShield?.prepared.version===4&&
+        (owner.resources.retirementObserved()||owner.consumer.connections().current?.drained)){
         if(!await recoverCropWaveSubmission(owner.commit,Error('Center ruin Draw retired'),owner.consumer,owner.resources))
           throw Error('Center ruin loss did not secure its committed frame');
       }else if(!closed)nativeProduction.resume(owner.receipt);
@@ -2643,6 +2644,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       const recovery=workdayCut&&recoverUncommittedRuin(owner,session.core.wasm.nav_intent_barrier_proposal_ticket()!==1,error);
       if(recovery)return recovery;
       throw error;
+    }
+    if(result.submitted&&result.acquiredWorkdayShield?.prepared.version===4){
+      owner.commit=result;
+      owner.submitted=result.submitted;
+      owner.submitted.catch(()=>{});
     }
     if(shelteredCut)shelteredWorkdayShield={
       prepared:result.acquiredWorkdayShield.prepared,acquired:result.worldBoundary,...(dawn?{dawn}:{})};
@@ -3891,9 +3897,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   function cropWaveSubmissionSource(data){
     if(!data)return null;
-    const group=heldCropWaveGroup(),proof=data.nativeAnimalCropRouteBinding??data.nativeAnimalCropStrikeBinding;
+    const completed=data.acquiredWorkdayShield?.prepared.version===4;
+    const group=completed?planner.nativeCompletedShieldStrike():heldCropWaveGroup(),
+      proof=data.nativeAnimalCropRouteBinding??data.nativeAnimalCropStrikeBinding;
     if(!group||!sameNativeWorldBoundary(group.worldBoundary,data.worldBoundary)||group.cropWave.at!==data.worldBoundary.effectiveTime)
       return null;
+    if(completed)return (centerRuinSubmission?.commit===data||cropWaveSubmissionLoss?.data===data)&&
+      JSON.stringify(group.cropWave.completedShield)===JSON.stringify(data.acquiredWorkdayShield)?group:null;
     if(data.nativeCenterRuin)return (centerRuinSubmission?.commit===data||cropWaveSubmissionLoss?.data===data)&&
       matchesCenterRuinCommit(data.nativeCenterRuin.prepared,data)?group:null;
     if(!proof||!sameNativeWorldBoundary(proof.reference.worldBoundary,data.worldBoundary))
@@ -3961,6 +3971,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       (!route||JSON.stringify(live.route)===JSON.stringify(route))?live:null;
   }
   function recoveryRoute(){
+    if(retainedShieldStrikeLoss?.completed){
+      const completed=planner.nativeCompletedShieldStrike();
+      return completed?{version:2,cropWave:completed.cropWave.raidId,members:[]}:null;
+    }
     const strike=strikeEndpointAdvance;
     if(strike?.source&&strike.lossHoldId){
       const source=heldCenterStrikeSuccessor(strike);
@@ -4168,7 +4182,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     }
     if(route.cropWave){
       const strike=strikeEndpointAdvance;
-      const wave=strike?.source&&strike.lossHoldId?heldCenterStrikeSuccessor(strike):heldCropWaveGroup();
+      const wave=retainedShieldStrikeLoss?.completed?planner.nativeCompletedShieldStrike():
+        strike?.source&&strike.lossHoldId?heldCenterStrikeSuccessor(strike):heldCropWaveGroup();
       return wave?.cropWave.raidId===route.cropWave&&route.members.length===wave.executions.length&&
         route.waitingBirthAt===wave.cropWave.waitingBirthAt&&route.pendingBirthAt===wave.cropWave.pendingBirthAt&&
         route.intermission?.nextWaveIndex===wave.cropWave.intermission?.nextWaveIndex&&
@@ -4528,7 +4543,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       const source=forLostDraw&&nativeEncounter&&!encounterDraftAdvance&&civilShieldPhysicsAvailable()&&encounterRecoverySource();
       if(source&&(!Number.isSafeInteger(lossHoldId)||lossHoldId<1))
         return Promise.reject(Error('Encounter recovery needs a loss hold'));
-      const retainedStrike=forLostDraw&&civilShieldPhysicsAvailable()&&planner.nativeRetainedShieldStrike();
+      const completedShield=forLostDraw&&civilShieldPhysicsAvailable()&&planner.nativeCompletedShieldStrike();
+      const retainedStrike=completedShield||forLostDraw&&civilShieldPhysicsAvailable()&&planner.nativeRetainedShieldStrike();
       if(retainedStrike&&(!Number.isSafeInteger(lossHoldId)||lossHoldId<1||retainedShieldStrikeLoss))
         return Promise.reject(Error('Retained Shield strike needs its own loss hold'));
       const retainedRuin=forLostDraw?planner.nativeRetainedFixedGate():null,ruin=retainedRuin?.binding;
@@ -4536,10 +4552,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       const quiescence=nativeProduction?.quiesce({cancelCrop,cancelHomePreparation:forLostDraw,cancelAnimalPreparation:forLostDraw,cancelCivilSuccessor:forLostDraw,cancelTaskStartPreparation:forLostDraw,cancelDeliveryRestorePreparation:forLostDraw,cancelStoppedHome:forLostDraw,
         ...(frozen?{cancelTask:{actorId:'worker-'+frozen.actorId,taskId:'task-'+frozen.taskId}}:{})})??Promise.resolve(null);
       if(retainedStrike){
-        const loss={holdId:lossHoldId,receipt:null,replacementProved:false};
+        const loss={holdId:lossHoldId,receipt:null,replacementProved:false,completed:!!completedShield};
         retainedShieldStrikeLoss=loss;
         return quiescence.then(receipt=>{
-          if(!receipt||JSON.stringify(planner.nativeRetainedShieldStrike())!==JSON.stringify(retainedStrike))
+          if(!receipt||JSON.stringify(loss.completed?planner.nativeCompletedShieldStrike():planner.nativeRetainedShieldStrike())!==JSON.stringify(retainedStrike))
             throw Error('Retained Shield strike changed before retirement');
           loss.receipt=receipt;
           return receipt;
@@ -4626,7 +4642,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(taskLossPublication&&(!taskLossPublication.replacementProved||!nativeProduction.isQuiesced(receipt)||
          nativeResourcePreparation?.status().phase!=='running'))throw Error('Replacement has not submitted the acquired Task frame');
       if(retainedShieldStrikeLoss&&(retainedShieldStrikeLoss.receipt!==receipt||!retainedShieldStrikeLoss.replacementProved||
-         !planner.nativeRetainedShieldStrike()||nativeResourcePreparation?.status().phase!=='running'||
+         !(retainedShieldStrikeLoss.completed?planner.nativeCompletedShieldStrike():planner.nativeRetainedShieldStrike())||nativeResourcePreparation?.status().phase!=='running'||
          nativeIntentControl.connections().current?.closed!==false))
         throw Error('Replacement has not submitted the held Shield strike');
       if(shelteredShieldLoss&&(shelteredShieldLoss.receipt!==receipt||!shelteredShieldLoss.replacementProved||
@@ -4699,7 +4715,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     },
     async attachHeldWorkerRoute(port,transportSession,holdId,receipt,route){
       if(!Number.isSafeInteger(holdId)||holdId<1||closed||nativeProduction?.status().phase!=='suspended'||
-         retainedShieldStrikeLoss&&(retainedShieldStrikeLoss.holdId!==holdId||retainedShieldStrikeLoss.receipt!==receipt||route.retainedShieldStrike!==true)||
+         retainedShieldStrikeLoss&&(retainedShieldStrikeLoss.holdId!==holdId||retainedShieldStrikeLoss.receipt!==receipt||(retainedShieldStrikeLoss.completed?!route.cropWave:route.retainedShieldStrike!==true))||
          shelteredShieldLoss&&(shelteredShieldLoss.holdId!==holdId||shelteredShieldLoss.receipt!==receipt||route.pendingWorkers!==true)||
          fixedGateLoss&&(fixedGateLoss.holdId!==holdId||fixedGateLoss.receipt!==receipt||
            (fixedGateLoss.sheltered?route.pendingWorkers!==true:route.retainedFixedGate!==true))||
@@ -4861,7 +4877,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         encounterDraftAdvance.replacementProved=true;
       }
       if(retainedShieldStrikeLoss){
-        if(retainedShieldStrikeLoss.holdId!==holdId||retainedShieldStrikeLoss.receipt!==receipt||!live.retainedShieldStrike)
+        if(retainedShieldStrikeLoss.holdId!==holdId||retainedShieldStrikeLoss.receipt!==receipt||!(retainedShieldStrikeLoss.completed?live.cropWave?.completedShield:live.retainedShieldStrike))
           throw Error('Replacement differs from the held Shield strike');
         retainedShieldStrikeLoss.replacementProved=true;
       }

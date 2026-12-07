@@ -242,6 +242,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     if(waiting)installWaitingWave(waiting);
     else if(raidSpawnSequence)lastCropWaveSpawn=raidSpawnSequence;
   }
+  let finishedCrop=null;
   if(recoveredCropWave){
     const {members,cropWave}=recoveredCropWave;
     const moving=members.filter(member=>member.kind===26);
@@ -271,6 +272,12 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       const ref=proof.reference;
       if(proof.assignmentSequence>=initialSequence||actors.has(ref.actorId))
         throw Error('Held crop wave has another retired assignment');
+      if(cropWave.completedShield){
+        if(finishedCrop||at!==initialTime||initialSequence!==cropWave.completedShield.prepared.intent+1)
+          throw Error('Held Shield completion has another causal baseline');
+        finishedCrop={...proof,retiredAt:at,retiredSequence:initialSequence};
+        continue;
+      }
       const actor=actorContext(ref.actorId);
       actor.state=5;actor.latestSequence=proof.assignmentSequence;
       recoverCohortOwner(ref);
@@ -663,7 +670,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       get executionEnd(){return current()?actor.current.cropBinding.reference.endTime:null;}});
   }
 
-  let finishedCrop=null,retiredRefuge=null,cancelledCrop=null;
+  let retiredRefuge=null,cancelledCrop=null;
   function accept(event){
     if(closed)throw Error('Native route control is closed');
     if(event?.authorityEpoch!==authorityEpoch){counters.oldEpoch++;return false;}

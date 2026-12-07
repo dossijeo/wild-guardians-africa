@@ -108,6 +108,7 @@ export function createNativeResourceAdmission({wasm,isReady,simulationTime,epoch
          receipt.effectiveTime!==quiescence.sentTime||receipt.clockSequence!==quiescence.clockSequence||!Number.isSafeInteger(receipt.holdId)||receipt.holdId<1||
          preparedWorldBoundary&&(!sameNativeWorldBoundary(receipt.preparedWorldBoundary,preparedWorldBoundary)||!Number.isSafeInteger(receipt.preparedFrameSequence)||receipt.preparedFrameSequence<1)||
          preparedShieldCropExpiry&&!sameNativeShieldCropExpiry(preparedShieldCropExpiry,receipt.preparedShieldCropExpiry)||
+         preparedWorkdayShield?.version===4&&receipt.preparedFrameSequence!==preparedResources.preparedFrameSequence||
          motion.receiptCompatible&&motion.receiptCompatible(receipt,preparedMotionTemplate)!==true)
         answer=outcome('invalid-receipt');
       else{
@@ -137,7 +138,7 @@ export function createNativeResourceAdmission({wasm,isReady,simulationTime,epoch
         if(committed.status===1&&committed.value.acquiredWorkdayShield)committedValue=committed.value;
         if(committed.status===1&&preparedResources){
           const data={worldBoundary:nativeWorldBoundary(),resources:committed.value.resources,...(committed.value.acquiredWorkdayShield?{acquiredWorkdayShield:committed.value.acquiredWorkdayShield}:{}),...(preparedMotionTemplate?{[bindingField]:motionRoutes[0]}:{})};
-          if(protocol?.confirmCropMotion||protocol?.confirmCarryStop){
+          if(protocol?.confirmCropMotion||protocol?.confirmCarryStop||preparedWorkdayShield?.version===4){
             submission=preparedResources.commitAndWaitForSubmission(data);
             submission.catch(()=>{});
           }else if(preparedResources.commit(data)!==true)throw Error('Native prepared resources were not retained for publication');
@@ -163,7 +164,7 @@ export function createNativeResourceAdmission({wasm,isReady,simulationTime,epoch
     }catch(error){commitFailed=commitAttempted;answer=stoppedCommit!==null&&error===stoppedCommit?stoppedCommit:outcome(physicalCommitted?'committed-control-failed':'control-failed',{...committedValue,error:String(error?.message??error)});}
     finally{finalizeAdmission();}
     if(submission){
-      if(protocol?.confirmCarryStop&&answer.status==='committed')
+      if((protocol?.confirmCarryStop||committedValue.acquiredWorkdayShield?.prepared.version===4)&&answer.status==='committed')
         return {...answer,submitted:submission.finally(cleanupPreparation)};
       try{if(answer.status==='committed')await submission;}
       catch(error){answer=outcome('committed-control-failed',{...committedValue,error:String(error?.message??error)});}

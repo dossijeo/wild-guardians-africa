@@ -1,4 +1,4 @@
-import {workdaySource,sameWorkday,verifiesWorkday} from '../world/native-shield-workday.js';
+import {workdaySource,sameWorkday,verifiesWorkday,matchesShieldCompletionSubmission} from '../world/native-shield-workday.js';
 import {copyNativeAnimalCropAttestation,sameNativeAnimalCropReference} from '../world/native-animal-crop-resource.js';
 import {centerSource,sameCenter,matchesCenterRuinCommit,matchesCenterRuinSubmission} from '../world/native-center-ruin-source.js';
 import {copyNativeShieldWorld,sameNativeShieldWorld} from '../world/native-shield-world.js';
@@ -19,7 +19,7 @@ export function createNativeResourcePreparationReceiver({prepare,isRunning,canFl
  function abortHandle(item){try{item.controller.abort();item.handle?.abort();}catch(cause){closed=true;const error=Error('Native resource cleanup failed: '+String(cause?.message??cause),{cause});onError(error);throw error;}}
  function cancel(){const old=entry;entry=null;if(old)abortHandle(old);}
  function accept(data){
-  if(!prepareKinds.has(data?.kind)&&!refreshKinds.has(data?.kind)&&!['captureNativeShieldResources','commitNativeGateResources','commitEncounterRetreatResources','commitGateMotionWithSubmission','commitCropMotionWithSubmission','commitCenterRuinWithSubmission','commitCarryStopWithSubmission','abortNativeGateResources','flushNativeResources'].includes(data?.kind))return false;
+  if(!prepareKinds.has(data?.kind)&&!refreshKinds.has(data?.kind)&&!['captureNativeShieldResources','commitNativeGateResources','commitEncounterRetreatResources','commitGateMotionWithSubmission','commitCropMotionWithSubmission','commitCenterRuinWithSubmission','commitCarryStopWithSubmission','commitShieldCompletionWithSubmission','abortNativeGateResources','flushNativeResources'].includes(data?.kind))return false;
   if(!Number.isSafeInteger(data.id)||data.id<1)throw TypeError('Invalid native resource request');
   if(data.kind==='flushNativeResources'){
    // A retained failed renderer can drain the original endpoint while new
@@ -120,18 +120,21 @@ export function createNativeResourcePreparationReceiver({prepare,isRunning,canFl
    if(!!item.cropMotion!==(data.kind==='commitCropMotionWithSubmission'))throw Error('Crop submission commit class mismatch');
    if(!!item.confirmCenterRuin!==(data.kind==='commitCenterRuinWithSubmission'))throw Error('Center ruin submission commit class mismatch');
    if(!!item.confirmCarryStop!==(data.kind==='commitCarryStopWithSubmission'))throw Error('Carry stop submission commit class mismatch');
-   if(item.encounter||item.gateMotion||item.cropMotion||item.confirmCenterRuin||item.confirmCarryStop){
-    const label=item.confirmCarryStop?'Carry stop':item.confirmCenterRuin?'Center ruin':item.gateMotion?'Gate motor':item.cropMotion?'Crop':'Encounter';
+   const shieldCompletion=item.workday?.version===4;
+   if(shieldCompletion!==(data.kind==='commitShieldCompletionWithSubmission'))throw Error('Shield completion commit class mismatch');
+   if(item.encounter||item.gateMotion||item.cropMotion||item.confirmCenterRuin||item.confirmCarryStop||shieldCompletion){
+    const label=shieldCompletion?'Shield completion':item.confirmCarryStop?'Carry stop':item.confirmCenterRuin?'Center ruin':item.gateMotion?'Gate motor':item.cropMotion?'Crop':'Encounter';
     const cropKind=item.cropMotion||(item.encounter?26:0);
     const binding=cropKind&&copyNativeAnimalCropAttestation(cropKind===26?data.commit.nativeAnimalCropRouteBinding:data.commit.nativeAnimalCropStrikeBinding,cropKind);
     if(item.confirmCenterRuin&&!matchesCenterRuinCommit(item.center,data.commit))throw Error('Center ruin commit differs from retained template');
     const carry=item.confirmCarryStop?nativeTaskRouteStopCodec.copyAttestation(data.commit.nativeTaskRouteStopBinding):null;
     if(carry&&(!carry.projection||!nativeTaskRouteStopCodec.sameReference(carry.preparedReference,item.resources.nativeStop)||
        hasOtherTerrainStopField(data.commit,'bindingField',item.stop)))throw Error('Carry stop commit differs from retained template');
-    const boundary=carry?carry.reference.worldBoundary:item.confirmCenterRuin?data.commit.worldBoundary:
+    const boundary=carry?carry.reference.worldBoundary:item.confirmCenterRuin||shieldCompletion?data.commit.worldBoundary:
       binding?binding.reference.worldBoundary:item.gateMotion.worldBoundary;
     const sequence=item.handle.preparedFrameSequence;
-    if(!sameNativeWorldBoundary(boundary,data.commit.worldBoundary)||binding&&(item.encounter&&boundary.effectiveTime!==item.encounter.source.at||
+    if(shieldCompletion&&!verifiesWorkday(item.workday,boundary,data.commit.acquiredWorkdayShield)||
+       !sameNativeWorldBoundary(boundary,data.commit.worldBoundary)||binding&&(item.encounter&&boundary.effectiveTime!==item.encounter.source.at||
        !sameNativeAnimalCropReference(binding.preparedReference,item.resources.reference))||
        !Number.isSafeInteger(sequence)||sequence<1||!item.handle.presented?.then)
       throw Error(label+' commit lacks the retained consumer packet');
@@ -147,8 +150,8 @@ export function createNativeResourcePreparationReceiver({prepare,isRunning,canFl
     inflight++;onCommit();
     return Promise.race([item.handle.presented,cancelled]).then(draw=>{
       if(draw===null||closed)return;
-      const value=carry?draw.stoppedCarrySubmission:item.confirmCenterRuin?draw.centerRuinSubmission:item.gateMotion?draw.gateMotionSubmission:draw.nativeSubmission;
-      if(draw.sequence!==sequence||(carry?!matchesCarryStopSubmission(value,sequence,carry):item.confirmCenterRuin?!matchesCenterRuinSubmission(value,sequence,boundary):item.gateMotion?!matchesNativeGateMotionSubmission(value,item.gateMotion,sequence):
+      const value=shieldCompletion?draw.shieldCompletionSubmission:carry?draw.stoppedCarrySubmission:item.confirmCenterRuin?draw.centerRuinSubmission:item.gateMotion?draw.gateMotionSubmission:draw.nativeSubmission;
+      if(draw.sequence!==sequence||(shieldCompletion?!matchesShieldCompletionSubmission(value,sequence,boundary):carry?!matchesCarryStopSubmission(value,sequence,carry):item.confirmCenterRuin?!matchesCenterRuinSubmission(value,sequence,boundary):item.gateMotion?!matchesNativeGateMotionSubmission(value,item.gateMotion,sequence):
          value?.version!==1||value.sequence!==sequence||value.assignment!==binding.assignmentSequence||
          value.elapsed!==boundary.effectiveTime||!sameNativeWorldBoundary(value.worldBoundary,boundary)))
         throw Error(item.gateMotion?'Draw did not submit the acquired gate motor packet':label+' draw did not submit the acquired packet');
@@ -172,7 +175,7 @@ export function createNativeResourcePreparationReceiver({prepare,isRunning,canFl
   if(!!item.center!==(item.handle.preparedCenterRuin!==undefined)||item.center&&(!sameCenter(item.center,item.handle.preparedCenterRuin)||
      !sameNativeWorldBoundary(item.center.boundary,item.handle.preparedWorldBoundary)))throw Error('Center ruin resource receipt differs from retained template');
   if(item.workday&&!sameWorkday(item.workday,item.handle.preparedWorkdayShield))throw Error('Workday Shield resource READY lacks its source');
-  return {...(item.workday?{preparedWorkdayShield:item.handle.preparedWorkdayShield}:{}),...(item.encounter||item.gateMotion||item.cropMotion||item.confirmCenterRuin||item.confirmCarryStop?{preparedFrameSequence:item.handle.preparedFrameSequence}:{}),...(item.center?{preparedCenterRuin:item.handle.preparedCenterRuin}:{}),...(item.handle.preparedAnimalCropRouteTemplate?{preparedAnimalCropRouteTemplate:item.handle.preparedAnimalCropRouteTemplate}:{}),...(item.handle.preparedAnimalCropStrikeTemplate?{preparedAnimalCropStrikeTemplate:item.handle.preparedAnimalCropStrikeTemplate}:{}),...(item.barrier?{preparedBarrierAdditionTemplate:item.handle.preparedBarrierAdditionTemplate}:{}),...(field&&item.handle[field]?{[field]:item.handle[field]}:{}),...(item.handle.preparedFarmArrivalTemplate?{preparedFarmArrivalTemplate:item.handle.preparedFarmArrivalTemplate}:{}),...(item.handle.preparedIdleStrollTemplate?{preparedIdleStrollTemplate:item.handle.preparedIdleStrollTemplate}:{}),...(item.handle.preparedHomeArrivalTemplate?{preparedHomeArrivalTemplate:item.handle.preparedHomeArrivalTemplate}:{}),...(item.handle.preparedHomeRouteTemplate?{preparedHomeRouteTemplate:item.handle.preparedHomeRouteTemplate}:{}),worldBoundary:item.resources.worldBoundary,preparedWorldBoundary:item.handle.preparedWorldBoundary,...(item.handle.preparedResumeTemplate?{preparedResumeTemplate:item.handle.preparedResumeTemplate}:{}),...(item.handle.preparedTaskStartTemplate?{preparedTaskStartTemplate:item.handle.preparedTaskStartTemplate}:{}),...(item.handle.preparedTaskActionTemplate?{preparedTaskActionTemplate:item.handle.preparedTaskActionTemplate}:{}),...(item.handle.preparedTaskSettlementTemplate?{preparedTaskSettlementTemplate:item.handle.preparedTaskSettlementTemplate}:{}),...(item.handle.preparedInitialIdleBodyTemplate?{preparedInitialIdleBodyTemplate:item.handle.preparedInitialIdleBodyTemplate}:{}),...(item.handle.preparedIdleCycleTemplate?{preparedIdleCycleTemplate:item.handle.preparedIdleCycleTemplate}:{}),...(item.handle.preparedTaskConsequenceTemplate?{preparedTaskConsequenceTemplate:item.handle.preparedTaskConsequenceTemplate}:{})};}
+  return {...(item.workday?{preparedWorkdayShield:item.handle.preparedWorkdayShield}:{}),...(item.encounter||item.gateMotion||item.cropMotion||item.confirmCenterRuin||item.confirmCarryStop||item.workday?.version===4?{preparedFrameSequence:item.handle.preparedFrameSequence}:{}),...(item.center?{preparedCenterRuin:item.handle.preparedCenterRuin}:{}),...(item.handle.preparedAnimalCropRouteTemplate?{preparedAnimalCropRouteTemplate:item.handle.preparedAnimalCropRouteTemplate}:{}),...(item.handle.preparedAnimalCropStrikeTemplate?{preparedAnimalCropStrikeTemplate:item.handle.preparedAnimalCropStrikeTemplate}:{}),...(item.barrier?{preparedBarrierAdditionTemplate:item.handle.preparedBarrierAdditionTemplate}:{}),...(field&&item.handle[field]?{[field]:item.handle[field]}:{}),...(item.handle.preparedFarmArrivalTemplate?{preparedFarmArrivalTemplate:item.handle.preparedFarmArrivalTemplate}:{}),...(item.handle.preparedIdleStrollTemplate?{preparedIdleStrollTemplate:item.handle.preparedIdleStrollTemplate}:{}),...(item.handle.preparedHomeArrivalTemplate?{preparedHomeArrivalTemplate:item.handle.preparedHomeArrivalTemplate}:{}),...(item.handle.preparedHomeRouteTemplate?{preparedHomeRouteTemplate:item.handle.preparedHomeRouteTemplate}:{}),worldBoundary:item.resources.worldBoundary,preparedWorldBoundary:item.handle.preparedWorldBoundary,...(item.handle.preparedResumeTemplate?{preparedResumeTemplate:item.handle.preparedResumeTemplate}:{}),...(item.handle.preparedTaskStartTemplate?{preparedTaskStartTemplate:item.handle.preparedTaskStartTemplate}:{}),...(item.handle.preparedTaskActionTemplate?{preparedTaskActionTemplate:item.handle.preparedTaskActionTemplate}:{}),...(item.handle.preparedTaskSettlementTemplate?{preparedTaskSettlementTemplate:item.handle.preparedTaskSettlementTemplate}:{}),...(item.handle.preparedInitialIdleBodyTemplate?{preparedInitialIdleBodyTemplate:item.handle.preparedInitialIdleBodyTemplate}:{}),...(item.handle.preparedIdleCycleTemplate?{preparedIdleCycleTemplate:item.handle.preparedIdleCycleTemplate}:{}),...(item.handle.preparedTaskConsequenceTemplate?{preparedTaskConsequenceTemplate:item.handle.preparedTaskConsequenceTemplate}:{})};}
  return {accept,whenCallbacksSettled,dispose(){if(closed)return;closed=true;submission?.cancel();cancel();},status:()=>({closed,pending:entry?.id??null,lastId,inflight,flushing:flushId})};
 }
 

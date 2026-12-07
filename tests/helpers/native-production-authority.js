@@ -135,7 +135,9 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
     await preparedWorldDraw({...graphics,clock},resources.worldBoundary,0,options.signal);
    packet.presented.catch(()=>{});record.packet=packet;
    try{await onReady(record);}catch(error){packet.abort();throw error;}
-   return {preparedWorldBoundary:packet.preparedWorldBoundary,valid:packet.valid,...(resources.preparedWorkdayShield?{preparedWorkdayShield:resources.preparedWorkdayShield}:{}),
+   return {preparedWorldBoundary:packet.preparedWorldBoundary,valid:packet.valid,
+    ...(workday?.version===4?{preparedFrameSequence:packet.sequence,presented:packet.presented}:{}),
+    ...(resources.preparedWorkdayShield?{preparedWorkdayShield:resources.preparedWorkdayShield}:{}),
     commit(data){record.committed=packet.commit(data.worldBoundary,data.acquiredWorkdayShield);if(record.committed){record.commit=data;onCommit?.(record,data);}return record.committed;},
     abort(){record.aborted=true;packet.abort();}};
   }

@@ -15,6 +15,7 @@ import {copyNativeRoutePresentation,NATIVE_ROUTE_PRESENTATION_FIELDS,NATIVE_ROUT
 import {copyNativeWorldBoundary,nativeWorldBoundaryCovers,sameNativeWorldBoundary} from './native-world-boundary.js';
 import {copyNativeBarrierAdditionAttestation,copyNativeBarrierAdditionReference,gateRuinAnimalRoute,nativeBarrierAdditionOwners,nativeBarrierRemovalOwners,nativeGateRemovalMatchesRoute} from './native-barrier-addition.js';
 import {copyRetainedShieldStrike} from './native-shield-world.js';
+import {workdaySource,verifiesWorkday} from './native-shield-workday.js';
 import {centerSource,verifiesCenter} from './native-center-ruin-source.js';
 import {copyNativeGateMotionResources,copyPendingGateMotion} from './native-gate-motion-resources.js';
 import {nativeClockResourceEnd} from '../rendering/native-clock-resource-end.js';
@@ -784,6 +785,20 @@ export function recoveredCropWaveEndpoint(proof,at){
 
 function copyCropWaveRecovery(value,world){
  const {cropWave,members}=value;
+ if(cropWave?.completedShield!==undefined){
+   const {version,raidId,at,pending,finished,completedShield}=cropWave;
+   const cut=workdaySource(completedShield.prepared);
+   if(value.version!==2||version!==1||typeof raidId!=='string'||!raidId||!world||at!==cut.end||cut.version!==4||
+      !verifiesWorkday(cut,world,completedShield)||!Array.isArray(members)||members.length||
+      !Array.isArray(pending)||pending.length||!Array.isArray(finished)||finished.length!==1||
+      Object.keys(value).some(key=>!['version','members','cropWave','holdId','consumerToken','publicationSequence','worldBoundary','terrainManifest'].includes(key))||
+      Object.keys(cropWave).length!==6||finished[0]?.at!==at||
+      JSON.stringify(copyNativeAnimalCropAttestation(finished[0].proof,27))!==JSON.stringify(cut.strike))
+     throw Error('Held Shield expiry differs from its completed crop strike');
+   return {members:Object.freeze([]),cropWave:Object.freeze({version:1,raidId,at,pending:Object.freeze([]),
+     finished:Object.freeze([Object.freeze({proof:cut.strike,at})]),completedShield:Object.freeze({version:1,prepared:cut,
+       acquired:world,home:null,shield:Object.freeze({...cut.shield,spell:Object.freeze({...cut.shield.spell,remaining:0})})})})};
+ }
  if(cropWave?.centerSuccessor!==undefined){
    // The finished strike and the pending route attest one stationary body.
    // Keep the strike as provenance instead of registering a second owner.
@@ -898,7 +913,7 @@ function copyCropWaveRecovery(value,world){
 }
 
 export function requiresStationaryCropWaveProof(wave){
- return !!(wave?.unacquired||wave?.stationary||wave?.intermission||wave?.centerSuccessor||wave?.waitingBirthAt!==undefined);
+ return !!(wave?.unacquired||wave?.stationary||wave?.intermission||wave?.centerSuccessor||wave?.completedShield||wave?.waitingBirthAt!==undefined);
 }
 
 export function matchesStationaryCropWaveRecovery(a,b,world){
