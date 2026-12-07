@@ -26,25 +26,29 @@ import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
 import {originalRig} from './helpers/native-animal-crop-rig.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 
-for(const [phase,holdFirst,shieldLoss,desert,queuedTutorial,shieldAtExit,waitForRoute] of [
+for(const [phase,holdFirst,shieldLoss,desert,queuedTutorial,shieldAtExit,waitForRoute,shieldAtContact] of [
  ['before-impact',false],['falling',false],['rolling',false],['recovering',false],['recovery-exit',false],['recovery-exit',true],
  ['falling',false,'in READY'],['falling',false,'after GO'],['falling',false,'after submit'],
  ...['before-impact','falling','rolling','recovering','recovery-exit'].map(phase=>[phase,false,null,true]),
- ...['falling','rolling','recovering'].flatMap(phase=>
+ ...['before-impact','falling','rolling','recovering'].flatMap(phase=>
   ['in READY','after GO','after submit'].map(cut=>[phase,false,cut,true])),
+ ['falling',false,'after GO',true,false,false,false,true],
  ['recovering',false,'after GO',true,true],
  ['recovering',false,'in READY',true,false,true],
  ['recovery-exit',false,'after GO',true,false,true],
  ['recovery-exit',false,'after submit',true,false,true],
  ['recovery-exit',false,'after GO',true,false,true,true]
 ])
-test(`the held Guardian fall in ${phase} in ${desert?'Desert':'Savanna'} replays and resumes after the skinned submit (${shieldLoss?`Shield ${shieldLoss}`:holdFirst?'hold first':'retirement first'}${queuedTutorial?', tutorial in flight':''}${shieldAtExit?', expiry at exit':''}${waitForRoute?', route unavailable':''})`,{timeout:20000},async()=>{
+test(`the held Guardian fall in ${phase} in ${desert?'Desert':'Savanna'} replays and resumes after the skinned submit (${shieldLoss?`Shield ${shieldLoss}`:holdFirst?'hold first':'retirement first'}${queuedTutorial?', tutorial in flight':''}${shieldAtExit?', expiry at exit':''}${waitForRoute?', route unavailable':''}${shieldAtContact?', expiry at contact':''})`,{timeout:20000},async()=>{
  const fixture=desert?(shieldLoss?'desierto712-d1-guardian-shield-acquired-strike':'desierto712-d1-guardian-crop-acquired-strike'):
   'sabana714-d2-before-hyena-paid-crop-raid';
  const file=gunzipSync(readFileSync(new URL(`./fixtures/${fixture}.json.gz`,import.meta.url))).toString();
  const initial=deserialize(file);
  // Let the real clock expire this Shield in each phase of the restored actor's fall.
- if(desert&&shieldLoss)initial.spells[0].remaining=shieldAtExit?12.05:{falling:.85,rolling:6.1,recovering:9}[phase];
+ if(desert&&shieldLoss){
+  const duration={'before-impact':.15,falling:shieldAtContact ? .25 : .85,rolling:6.1,recovering:9}[phase];
+  initial.spells[0].remaining=shieldAtExit?12.05:duration;
+ }
  const source=desert&&shieldLoss?serialize(initial):file;
  const beforeImpact=phase==='before-impact',exiting=phase==='recovery-exit';
  let state=deserialize(source),active,journal,roster,stream,clock,draw,ports,initialPrepared=false,retiredAttempt;
@@ -176,9 +180,10 @@ test(`the held Guardian fall in ${phase} in ${desert?'Desert':'Savanna'} replays
     return post(message,...transfer);
    };
   }
-  for(let step=0;!beforeImpact&&step<150&&!active;step++){
+  for(let step=0;(!beforeImpact||shieldLoss)&&step<150&&!active&&!interrupted;step++){
    const result=await advance(),pose=confirmedAnimalPoses(result,state).get(animal.id);
    if(result.pendingRuinRecoveryCut)interrupted=result;
+   if(beforeImpact&&shieldLoss&&(!state.spells.length||interrupted))break;
    if((!shieldLoss||!state.spells.length||interrupted)&&pose&&(pose.visualTransition??state.raid.animals[0].magicDown?.phase)===phase)active=pose;
   }
   if(beforeImpact){
@@ -202,6 +207,11 @@ test(`the held Guardian fall in ${phase} in ${desert?'Desert':'Savanna'} replays
    assert(shieldRemoval);
    assert.equal((shieldRemoval.resources.preparedWorkdayShield?.guardian??shieldRemoval.resources.nativeShieldCropExpiry).version,2);
    assert(Math.abs(shieldRemoval.commit.worldBoundary.effectiveTime-shieldDue)<1e-8);
+   if(shieldAtContact){
+    const prepared=shieldRemoval.resources.preparedWorkdayShield;
+    assert(prepared.boundary.effectiveTime<impactAt&&impactAt<=prepared.end);
+    assert.equal(state.elapsed,prepared.end);
+   }
    if(shieldLoss==='after submit'){
     await settle(shieldRemoval.packet.presented);
     assert.deepEqual(f.host.inspect().nativeRouteFrame.worldBoundary,shieldRemoval.commit.worldBoundary);

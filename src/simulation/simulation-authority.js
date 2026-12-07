@@ -5182,11 +5182,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
             !game.structures.some(row=>row.kind==='wall'&&!row.gate&&row.status==='collapsing'))return null;
 
          const ordinaryRaid=ordinaryShieldRaid();
+         const guardian=nativeGuardianImpactCurrent(game)?nativeGuardianImpact:null;
+         const guardianPrelude=guardian&&!guardian.animal.magicDown&&game.elapsed<guardianImpactTime(guardian.impact);
          if(!crossesCalendar&&rate===1&&end-game.elapsed<=.020000001&&
             typeof session.core.wasm.spatial_guardian_shield_expiry_stage==='function'&&
-            nativeGuardianImpactCurrent(game)&&nativeGuardianImpact.animal.magicDown&&
+            guardian&&(guardian.animal.magicDown||guardianPrelude)&&
             !game.structures.some(row=>row.status==='collapsing'&&row.collapseRemaining<=end-game.elapsed+1e-9)){
-           const retains=physics.manager.retainsFallThrough(nativeGuardianImpact.animal.id,duration);
+           const retains=guardianPrelude||physics.manager.retainsFallThrough(guardian.animal.id,duration);
            if(retains!==null)return expireNativeShield(spell,advanceToExpiry,{guardianCut:{end,rate,exits:!retains}});
          }
          const actor=!crossesCalendar&&rate===1&&typeof session.core.wasm.spatial_protected_strike_shield_expiry_stage==='function'&&

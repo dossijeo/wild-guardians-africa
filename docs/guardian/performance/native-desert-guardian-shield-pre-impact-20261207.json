@@ -1,0 +1,313 @@
+{
+  "preimage": "9f60362c629348564d30caeedbcbfeccf5610c95",
+  "fixture": "tests/fixtures/desierto712-d1-guardian-shield-acquired-strike.json.gz",
+  "sha256": "09098aadad87b7221f45e946c76daafc6d7ad17221276a1cdb7b617e5aee2bf3",
+  "wasmSha256": {
+    "standalone": "ed54204d74abfe56c2d7722710ad7aeca3266daf82af5ea6d34e6bc966ec2055",
+    "pthread": "d99508f66dbbb0a2dc34bb79f380b053e3b59accb44fe96df5300587181dbbd5"
+  },
+  "scenario": "Continue in Desert 712 from an acquired protected Strike27. For hardware the harness pins the cast clock and sets remaining Shield time in the save so expiry precedes projectile contact. Game, Rapier, native authority and Draw own the usual clocks and poses.",
+  "cpu": {
+    "passed": 242,
+    "passedInCombinedRun": 241,
+    "isolatedRetry": "Paused Harvest reached a fixture timeout in the combined run and passed in isolation on the same source.",
+    "baselineFailure": "Native shield expiry control-failed: Native resource preparer closed",
+    "cuts": [
+      "READY retained",
+      "after GO",
+      "after submit"
+    ],
+    "expiryBeforeContact": true,
+    "additionalContactControl": "With contact inside the reserved substep, CPU recovers the first active fall pose after GO on the same body.",
+    "preserves": "The cast produces one logical event. The replacement provides the frozen inactive pose, and the physics pose is never active before contact."
+  },
+  "build": "Packaged Vite WebGPU Worker with the canonical standalone and pthread binaries. The build and probes pinned unrelated local rendering changes to HEAD.",
+  "runs": [
+    {
+      "loss": "before READY",
+      "source": "Product source",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "fixtureTiming": {
+        "originalRemaining": 0.4000000000002064,
+        "adjustedRemaining": 2.7,
+        "attackRemaining": 4.3416668243708045
+      },
+      "castAt": 425.1499999999798,
+      "contactAt": 425.3899999999798,
+      "reserved": {
+        "version": 5,
+        "boundary": {
+          "version": 1,
+          "authorityEpoch": "aa2bb2a7-5edf-44d8-8752-db76966c95e9/1",
+          "nativeSession": 1,
+          "ticket": 3,
+          "effectiveTime": 425.28999999997967
+        },
+        "previous": {
+          "version": 1,
+          "authorityEpoch": "aa2bb2a7-5edf-44d8-8752-db76966c95e9/1",
+          "nativeSession": 1,
+          "ticket": 2,
+          "effectiveTime": 422.5999999999821
+        },
+        "initialClock": 166,
+        "intent": 6,
+        "end": 425.29999999997966,
+        "shield": {
+          "spell": {
+            "id": "spell-19",
+            "kind": "shield",
+            "x": 99,
+            "z": -7,
+            "radius": 1.95,
+            "remaining": 0.010000000000001133
+          },
+          "polygonId": 10
+        },
+        "guardian": {
+          "version": 2,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "aa2bb2a7-5edf-44d8-8752-db76966c95e9/1",
+            "nativeSession": 1,
+            "ticket": 3,
+            "effectiveTime": 425.28999999997967
+          },
+          "polygonId": 10,
+          "revocation": 6,
+          "hitAt": 425.1499999999798,
+          "reference": {
+            "version": 1,
+            "kind": 27,
+            "worldBoundary": {
+              "version": 1,
+              "authorityEpoch": "aa2bb2a7-5edf-44d8-8752-db76966c95e9/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 422.5999999999821
+            },
+            "sourceControlSequence": 4,
+            "endTime": 426.9416668243529,
+            "restore": {
+              "attackId": 25,
+              "clip": 3,
+              "duration": 4.541666824370623,
+              "remaining": 4.3416668243708045,
+              "requestedAt": 422.5999999999821
+            },
+            "clip": 3,
+            "duration": 4.541666824370623,
+            "actorId": 18,
+            "bodyId": 1,
+            "targetId": 3,
+            "centerId": 2,
+            "requestSequence": 4,
+            "radius": 1.1,
+            "x": 97.11923217773438,
+            "z": -4.473104953765869,
+            "phase": 51.680396402981465,
+            "yaw": 2.5017495777021943,
+            "targetX": 99,
+            "targetZ": -7,
+            "centerX": 95,
+            "centerZ": 0
+          }
+        }
+      },
+      "lastOriginalDraw": {
+        "sequence": 73,
+        "ticket": 2
+      },
+      "firstReplacement": {
+        "sequence": 1,
+        "at": 425.28999999997967,
+        "worldTicket": 2,
+        "body": 1,
+        "revocation": 6,
+        "quota": 2,
+        "phase": "before-impact",
+        "physicalPoseActive": false
+      },
+      "retry": {
+        "sequence": 6,
+        "version": 1,
+        "authorityEpoch": "aa2bb2a7-5edf-44d8-8752-db76966c95e9/1",
+        "nativeSession": 1,
+        "ticket": 4,
+        "effectiveTime": 425.29999999997966
+      },
+      "successor": {
+        "sequence": 94,
+        "at": 439.69999999996656,
+        "body": 1,
+        "age": 0
+      },
+      "hits": [
+        {
+          "attackId": "attack-30",
+          "targetId": "plant-3",
+          "simulationTime": 447.7999999999592
+        },
+        {
+          "attackId": "attack-35",
+          "targetId": "structure-2",
+          "simulationTime": 458.1499999999498
+        }
+      ],
+      "raidEnded": 490.6499999999202,
+      "gate": {
+        "id": "structure-7",
+        "open": 0,
+        "hp": 60
+      },
+      "absence": 288,
+      "drawDrains": 2
+    },
+    {
+      "loss": "after GO before submit",
+      "source": "Equivalent candidate loaded in the authority Worker by the harness",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "fixtureTiming": {
+        "originalRemaining": 0.4000000000002064,
+        "adjustedRemaining": 2.7,
+        "attackRemaining": 4.3416668243708045
+      },
+      "castAt": 425.1499999999798,
+      "contactAt": 425.3899999999798,
+      "reserved": {
+        "version": 5,
+        "boundary": {
+          "version": 1,
+          "authorityEpoch": "30348d7a-e6d6-4cf5-8978-2ca95248ee4f/1",
+          "nativeSession": 1,
+          "ticket": 3,
+          "effectiveTime": 425.28999999997967
+        },
+        "previous": {
+          "version": 1,
+          "authorityEpoch": "30348d7a-e6d6-4cf5-8978-2ca95248ee4f/1",
+          "nativeSession": 1,
+          "ticket": 2,
+          "effectiveTime": 422.5999999999821
+        },
+        "initialClock": 166,
+        "intent": 6,
+        "end": 425.29999999997966,
+        "shield": {
+          "spell": {
+            "id": "spell-19",
+            "kind": "shield",
+            "x": 99,
+            "z": -7,
+            "radius": 1.95,
+            "remaining": 0.010000000000001133
+          },
+          "polygonId": 10
+        },
+        "guardian": {
+          "version": 2,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "30348d7a-e6d6-4cf5-8978-2ca95248ee4f/1",
+            "nativeSession": 1,
+            "ticket": 3,
+            "effectiveTime": 425.28999999997967
+          },
+          "polygonId": 10,
+          "revocation": 6,
+          "hitAt": 425.1499999999798,
+          "reference": {
+            "version": 1,
+            "kind": 27,
+            "worldBoundary": {
+              "version": 1,
+              "authorityEpoch": "30348d7a-e6d6-4cf5-8978-2ca95248ee4f/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 422.5999999999821
+            },
+            "sourceControlSequence": 4,
+            "endTime": 426.9416668243529,
+            "restore": {
+              "attackId": 25,
+              "clip": 3,
+              "duration": 4.541666824370623,
+              "remaining": 4.3416668243708045,
+              "requestedAt": 422.5999999999821
+            },
+            "clip": 3,
+            "duration": 4.541666824370623,
+            "actorId": 18,
+            "bodyId": 1,
+            "targetId": 3,
+            "centerId": 2,
+            "requestSequence": 4,
+            "radius": 1.1,
+            "x": 97.11923217773438,
+            "z": -4.473104953765869,
+            "phase": 51.680396402981465,
+            "yaw": 2.5017495777021943,
+            "targetX": 99,
+            "targetZ": -7,
+            "centerX": 95,
+            "centerZ": 0
+          }
+        }
+      },
+      "lastOriginalDraw": {
+        "sequence": 71,
+        "ticket": 2
+      },
+      "firstReplacement": {
+        "sequence": 1,
+        "at": 425.29999999997966,
+        "worldTicket": 3,
+        "body": 1,
+        "revocation": 6,
+        "quota": 2,
+        "phase": "before-impact",
+        "physicalPoseActive": false
+      },
+      "acquired": {
+        "version": 1,
+        "authorityEpoch": "30348d7a-e6d6-4cf5-8978-2ca95248ee4f/1",
+        "nativeSession": 1,
+        "ticket": 3,
+        "effectiveTime": 425.29999999997966
+      },
+      "successor": {
+        "sequence": 93,
+        "at": 439.04999999996716,
+        "body": 1,
+        "age": 0
+      },
+      "hits": [
+        {
+          "attackId": "attack-30",
+          "targetId": "plant-3",
+          "simulationTime": 447.09999999995983
+        },
+        {
+          "attackId": "attack-35",
+          "targetId": "structure-2",
+          "simulationTime": 456.0499999999517
+        }
+      ],
+      "raidEnded": 488.699999999922,
+      "gate": {
+        "id": "structure-7",
+        "open": 0,
+        "hp": 60
+      },
+      "absence": 301,
+      "drawDrains": 2
+    }
+  ],
+  "limits": "Hardware qualifies expiry before projectile contact. The same-substep contact check is CPU only. C4 cadence remains outside these tests."
+}
