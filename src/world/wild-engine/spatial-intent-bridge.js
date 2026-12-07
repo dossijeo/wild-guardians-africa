@@ -1293,7 +1293,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
   // Session-local provenance for the two actual bodies in the admitted spawn.
   // Resetting or replacing the Game, raid or actor invalidates this declaration.
   const nativeRaidFlightMember=(state,animal)=>{
-    const birthWorker=farmBirthWorkerFor?.(state,animal);
+    const birthWorker=farmBirthWorkerFor?.(state,animal,{includeGetUp:true});
     if(birthWorker)return birthWorker;
     const f=raidFlight;
     if(!f||state!==owningState||state.raid!==f.raid||state.raid?.animals.length!==1||animal!==f.animal||
@@ -1618,7 +1618,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     return animal.id;
   }
   function encounterRecoveryCurrent(state,w){
-    if(w.fallRemaining>0&&farmBirthWorkerFor?.(state,state.raid?.animals[0])===w)return true;
+    if(farmBirthWorkerFor?.(state,state.raid?.animals[0],{includeGetUp:true})===w)return true;
     if(restoredEncounter&&state===owningState&&w===restoredEncounter.worker){
       const fallingBeforeSecond=restoredEncounter.marker.version>=3&&!encounterExhaustion?.confirmed;
       const matches=fallingBeforeSecond?w.status==='fleeing'&&!w.incapacitated&&w.hits===1:

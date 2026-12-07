@@ -492,5 +492,24 @@
       "nativeRepeat": "Reject same substep, wrong attack, wrong target and duplicate request. Commit the exact stationary route on the next substep."
     }
   },
-  "boundary": "The installed WASM, Game, authority and Draw own WorkerHit, the first Route26 and first Strike27, and the stationary Route26 for the next attack once the overlapping birth is selected. Private selection and successors preserve all three impacts, wounded flight, retreat, RaidEnded and civil return through the first Idle draw. The terminal civil checkpoint restores and draws in a new session. Ordinary selection, integration from the second Strike27, active checkpoints and real GPU remain open."
+  "gameAndDrawFarmBirthSecondStrike": {
+    "scope": "Production WildEngine, Game and Draw acquire the second strike against the stationary Route26 before Fall ends. Both physical bodies retain their positions as the authored GetUp animation begins. Admission and execution use the recorded GetUp endpoint. Private birth selection and successors from the third attack remain in the integrated control.",
+    "standaloneSha256": "7120c2dcad74227332015c6dc31cffee9a6c2005760bd4812b74a9606e84ccf3",
+    "pthreadSha256": "49a74100ff058f31b421daa6596176a0e9a4f1159222660c07c69fd5b961c694",
+    "pthreadLoaderSha256": "7a734796868ac6afc53f237b822556df89569ea65fc06edb85c8cd805396bb17",
+    "privateWasmSha256": "31bda3c749e09442a52098fce0f68c5da73209d7c1d430c57597a8b430884bba",
+    "stationaryRouteTicket": 10,
+    "firstDraw": {"at": 12.759999999999941, "relativeTime": 0, "ticket": 12, "body": 2, "clip": 3, "duration": 4.541666824370623},
+    "getUp": {"firstObservedAt": 14.359999999999907, "body": 1, "duration": 3.1999999999999997},
+    "impact": {"at": 17.319999999999844, "attackId": "attack-29213", "target": "structure-2", "hpBefore": 580, "hpAfter": 560, "workerHits": 1, "remainingQuota": 1},
+    "controls": {
+      "privateOverlapAndClearCorridor": "2/2",
+      "alteredDrawGetUpDeadlineAndClearCorridor": "2/2",
+      "installedWasmContactAndApproach": "4/4",
+      "installedGameDrawHomeAndFarmFlight": "117/117",
+      "withoutPrivateThirdOwner": "The second impact still finishes at 17.32 s. The next step is rejected by the Game cohort guard.",
+      "nativeDeadline": "Reject missing GetUp duration, attempt to advance an unconsumed stationary approach into GetUp, strike past the deadline and advance across the GetUp endpoint with the strike still acquired."
+    }
+  },
+  "boundary": "The installed WASM, Game, authority and Draw own WorkerHit, both approaches and both strikes up to the second impact once the overlapping birth is selected. Private selection and the later successors preserve all three impacts, wounded flight, retreat, RaidEnded and civil return through the first Idle draw. The terminal civil checkpoint restores and draws in a new session. Ordinary selection, integration from the third attack and the GetUp root displacement, active checkpoints and real GPU remain open."
 }

@@ -305,7 +305,9 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     if(!approach)return true;
     const worker=actors.get(approach.worker);
     return worker?.farmBirthContact===approach.proof&&worker.state===0&&worker.latestSequence===approach.proof.sequence&&
-      !worker.current&&!worker.pendingHomeRequest&&strike.endTime<approach.fallEnd;
+      !worker.current&&!worker.pendingHomeRequest&&(approach.stationaryRepeat?
+        (strike.worldBoundary?.effectiveTime??strike.at)<approach.fallEnd&&strike.endTime+.021<approach.getUpEnd:
+        strike.endTime<approach.fallEnd);
   }
   function validateCropChange(event,current){
     const issued=event.nativeAnimalCrop,actor=actors.get(event.actorId),q=actor?.cropRequest;
@@ -837,7 +839,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     if(successor?.restoredWorkerImpact)throw Error('Restored worker impact requires a fresh baseline');
     const cohortBody=cropCohortBodies.get(event.actorId);
     const previousCrop=cohortBody===undefined?finishedCrop:finishedCohortCrops.get(event.actorId);
-    let continuedEncounter=false,continuedFlight=null;
+    let continuedEncounter=false,continuedFlight=null,birthRepeatOwner=null;
     const birth=event.raidFlightBirth;
     let carryHomeBirth=null;
     const guardianRetreat=event.previousGuardianInterrupt!==undefined;
@@ -961,6 +963,8 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
          successor.authorityEpoch!==authorityEpoch||successor.nativeSession!==clock?.nativeSession||
          !Number.isFinite(birthApproach.fallEnd)||birthApproach.fallEnd<proof.from+.5||
          birthApproach.fallEnd>proof.from+8||birthApproach.fallEnd<=proof.at||
+         !Number.isFinite(birthApproach.getUpEnd)||birthApproach.getUpEnd<birthApproach.fallEnd+.5||
+         birthApproach.getUpEnd>birthApproach.fallEnd+5||
          !sample||!['x','z','yaw','phase'].every(key=>Number.isFinite(sample[key])&&sample[key]===successor[key])||
          Math.abs(sample.phase-(proof.at-proof.from))>=1e-10||
          Math.abs(Math.hypot(sample.x-proof.animalX,sample.z-proof.animalZ)-3.8*sample.phase)>=1e-10||
@@ -1016,6 +1020,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         previousCrop.retiredAt===clock?.committedThrough&&event.effectiveTime>previousCrop.retiredAt&&
         event.effectiveTime-previousCrop.retiredAt<=.021&&
         ['targetId','centerId','targetX','targetZ','centerX','centerZ'].every(key=>previous[key]===successor[key]);
+      if(birthRepeat)birthRepeatOwner=heldWorker;
       const pairedRetreat=successor.purpose==='retreat'&&previousCrop?.reference.purpose==='center';
       const pairedCrop=!successor.purpose&&(flight?.birth.restored||flight?.home.reference.sourceRequest?.homeFlightSourceSequence);
       if((successor.purpose==='center'||pairedCrop||pairedRetreat)&&flight&&actors.size===1&&active.size===1&&liveCenterFlightHome(flight.birth)===flight.home)
@@ -1244,9 +1249,14 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     if(homeRequest?.recoveryHit)delete actor.encounterRecovery;
     if(farmBirthContact)actor.farmBirthContact=farmBirthContact;
     if(successor){
-      const peer=birthApproach&&actors.get(birthApproach.worker);
-      if(peer)peer.farmBirthFallEnd=birthApproach.fallEnd;
-      actor.farmBirthApproach=peer?Object.freeze({worker:birthApproach.worker,proof:peer.farmBirthContact,fallEnd:birthApproach.fallEnd}):null;
+      const peer=birthApproach?actors.get(birthApproach.worker):birthRepeatOwner;
+      if(birthApproach){
+        peer.farmBirthFallEnd=birthApproach.fallEnd;
+        peer.farmBirthGetUpEnd=birthApproach.getUpEnd;
+      }
+      const proof=peer?.farmBirthContact;
+      actor.farmBirthApproach=proof?Object.freeze({worker:proof.home.actorId,proof,fallEnd:peer.farmBirthFallEnd,
+        getUpEnd:peer.farmBirthGetUpEnd,stationaryRepeat:!!birthRepeatOwner}):null;
     }
     if(successor){actor.cropRequest=successor;actor.encounterRetreatRequest=continuedEncounter?successor:null;actor.cropPredecessor=birth||centerBirth||cropBirth||waitingBody||continuedEncounter||guardianRetreat||event.pendingAnimalCrop.previousShieldCrop?null:previousCrop.reference;if(birth)actor.raidFlightBirth=Object.freeze({...birth,carryHome:carryHomeBirth});else if(continuedFlight)actor.raidFlightBirth=continuedFlight;}
     if(waveBirth){

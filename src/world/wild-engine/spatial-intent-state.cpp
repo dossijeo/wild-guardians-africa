@@ -690,7 +690,7 @@ struct FarmBirthContact {
   std::shared_ptr<const NativeAnimalRouteRequest> approach;
   std::shared_ptr<const NativeAnimalRouteRequest> firstRepeat;
   std::array<float,2> approachGoal{};
-  double fallEnd=0;
+  double fallEnd=0,getUpEnd=0;
   uint64_t firstAttack=0,firstStrikeTicket=0;
 };
 struct EncounterRetreatCut {
@@ -5506,11 +5506,12 @@ static int requestAnimalAttackRoute(double actor,double target,double center,con
 }
 
 EMSCRIPTEN_KEEPALIVE int nav_farm_birth_contact_approach(double session,double hit,double actor,double body,double center,
-    double goalX,double goalZ,double fall,double firstX,double firstZ,double yaw,double phase){
+    double goalX,double goalZ,double fall,double firstX,double firstZ,double yaw,double phase,double getUp){
   auto& s=state();auto& contact=s.farmBirthContact;
   if(!contact||!contact->hit||contact->approach||hit!=double(contact->hit)||session!=double(s.session)||
      actor!=double(contact->animal)||body!=double(contact->animalBody)||s.effectiveTime!=contact->at||s.clockThrough!=contact->from||
      !integer(center)||!coordinate(goalX)||!coordinate(goalZ)||!std::isfinite(fall)||fall<.5||fall>8||
+     !std::isfinite(getUp)||getUp<.5||getUp>5||
      !std::isfinite(yaw)||!std::isfinite(phase)||s.activeIntents.count(contact->animal)||spatial_body_count()!=2||
      executionWorldStamp()!=contact->world||s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen||
      nav_farm_birth_contact_current(double(contact->home->actor),double(contact->home->body),hit)!=1)return -2;
@@ -5540,6 +5541,7 @@ EMSCRIPTEN_KEEPALIVE int nav_farm_birth_contact_approach(double session,double h
   contact->approachGoal={float(goalX),float(goalZ)};
   // The Fall clock starts in the same substep as the hit.
   contact->fallEnd=contact->from+fall;
+  contact->getUpEnd=contact->fallEnd+getUp;
   updateResidencyPinRevision(s,&before,&animal);s.entityRevision++;
   return 1;
 }

@@ -519,6 +519,12 @@ int advanceRouteExecution(IntentState& s,double at){
     if(const auto& birth=s.farmBirthContact;birth&&route.animalRouteBinding&&
        birth->approach==route.animalRouteBinding->source&&
        at>=farmBirthApproachFallDeadline(s,route,birth->home->body))return -6;
+    if(const auto& birth=s.farmBirthContact;birth&&route.animalRouteBinding&&
+       birth->firstRepeat==route.animalRouteBinding->source){
+      const auto fallEnd=farmBirthRepeatFallDeadline(s,route,birth->home->body);
+      const auto& strike=s.activeIntents.at(route.actor).animalStrike;
+      if(!fallEnd||at>=(strike&&strike->route==route.animalRouteBinding?birth->getUpEnd:fallEnd))return -6;
+    }
     if(const auto& encounter=route.centerEncounter;encounter){
       const auto& permit=*encounter;const auto& step=s.centerEncounterStep;
       const auto& impact=s.homeEncounterImpact;

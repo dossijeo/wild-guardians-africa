@@ -20,8 +20,19 @@ static bool farmBirthStrikeSource(const IntentState& s,const RouteSlot& route){
  return birth&&route.animalRouteBinding&&birth->approach==route.animalRouteBinding->source;
 }
 
-static bool farmBirthStrikeFitsFall(const IntentState& s,const RouteSlot& route,double end){
- return end<farmBirthApproachFallDeadline(s,route,s.farmBirthContact->home->body);
+static bool farmBirthRepeatStrikeSource(const IntentState& s,const RouteSlot& route){
+ const auto& birth=s.farmBirthContact;
+ return birth&&route.animalRouteBinding&&birth->firstRepeat==route.animalRouteBinding->source;
+}
+
+static bool farmBirthStrikeFits(const IntentState& s,const RouteSlot& route,double end){
+ if(farmBirthStrikeSource(s,route))
+  return end<farmBirthApproachFallDeadline(s,route,s.farmBirthContact->home->body);
+ if(farmBirthRepeatStrikeSource(s,route)){
+  const auto& birth=*s.farmBirthContact;
+  return s.effectiveTime<farmBirthRepeatFallDeadline(s,route,birth.home->body)&&end+.021<birth.getUpEnd;
+ }
+ return true;
 }
 
 // A shared strike retains the Home route that admitted its approach during
@@ -31,7 +42,8 @@ static bool centerStrikeCohort(const IntentState& s,const RouteSlot& crop,
     std::shared_ptr<const NativeHomeRouteBinding>& home){
  const auto& animal=crop.animalRouteBinding->source;
  const int biome=spatial_world_biome();
- if(farmBirthStrikeSource(s,crop))return farmBirthStrikeFitsFall(s,crop,s.effectiveTime);
+ if(farmBirthStrikeSource(s,crop)||farmBirthRepeatStrikeSource(s,crop))
+  return farmBirthStrikeFits(s,crop,s.effectiveTime);
  if(animal->attackGate&&spatial_body_count()==1)return gateFlightHomeRetired(s,*animal);
  if(animal->carryFlightHome&&spatial_body_count()==1)return carryFlightHomeRetired(s,*animal);
  if((!animal->attackCenter&&!animal->carryFlightHome&&!animal->gateFlightHome&&biome!=5)||spatial_body_count()==1)return true;
@@ -61,7 +73,7 @@ EMSCRIPTEN_KEEPALIVE int nav_center_flight_strike_ready(double actor,double sess
  if(!route||(!route->animalRouteBinding->source->attackCenter&&!route->animalRouteBinding->source->carryFlightHome&&
     !route->animalRouteBinding->source->gateFlightHome&&spatial_world_biome()!=5))return 0;
  std::shared_ptr<const NativeHomeRouteBinding> home;
- return centerStrikeCohort(s,*route,home)&&(home||farmBirthStrikeSource(s,*route))?1:0;
+ return centerStrikeCohort(s,*route,home)&&(home||farmBirthStrikeSource(s,*route)||farmBirthRepeatStrikeSource(s,*route))?1:0;
 }
 static bool restoredAnimalStrikeCurrent(const IntentState& s,const ActiveIntent& intent,bool acquired){
  const auto& restored=intent.restoredAnimalStrike;
@@ -213,7 +225,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_strike_proposal_stage(double actor,double se
  const auto& target=s.targets.at(binding->source->target);
  const double dx=target.x-body[0],dz=target.z-body[1];
  if(!std::isfinite(dx)||!std::isfinite(dz)||(dx==0&&dz==0)||!(s.effectiveTime+duration>s.effectiveTime))return -2;
- if(farmBirthStrikeSource(s,*route)&&!farmBirthStrikeFitsFall(s,*route,s.effectiveTime+duration))return -2;
+ if(!farmBirthStrikeFits(s,*route,s.effectiveTime+duration))return -2;
  NativeAnimalStrike draft;draft.route=binding;
  if(!centerStrikeCohort(s,*route,draft.flightHome))return -2;
  const int result=stageWorldMutationBoundary(nullptr,0);if(result!=1)return result;
@@ -251,7 +263,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_strike_proposal_commit_bound(double session,
   const auto* route=animalStrikeRoute(s,uint64_t(h[1]),uint64_t(h[4]));
   std::shared_ptr<const NativeHomeRouteBinding> home;
   if(!route||route->animalRouteBinding!=draft.route||!centerStrikeCohort(s,*route,home)||home!=draft.flightHome)return -2;
-  if(farmBirthStrikeSource(s,*route)&&!farmBirthStrikeFitsFall(s,*route,h[16]))return -2;
+  if(!farmBirthStrikeFits(s,*route,h[16]))return -2;
  }
  const auto& target=s.targets.at(uint64_t(h[3]));if(target.x!=h[9]||target.z!=h[10])return -2;
  if(preparedTicket==ticket)draft.prepared=h;

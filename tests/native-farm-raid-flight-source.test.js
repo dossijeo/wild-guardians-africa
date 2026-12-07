@@ -17,6 +17,7 @@ import {nativeResourceAdmissionProfile} from '../src/world/native-resource-admis
 import {centerServicePoint} from '../src/world/centers.js';
 import {LOCOMOTION} from '../src/simulation/locomotion-calibration.js';
 import {ANIMAL_ACTIONS} from '../src/simulation/animal-actions-data.js';
+import {WORKER_RECOVERY} from '../src/simulation/worker-recovery.js';
 import {updateWorkerEncounters} from '../src/simulation/encounters.js';
 import {observeGameEvents} from '../src/simulation/game-event-observers.js';
 import {createNativeFarmBirthContact} from '../src/simulation/native-farm-birth-contact.js';
@@ -112,11 +113,13 @@ for(const threaded of [false,true])test(`Desert Farm birth consumes the Game hit
 
     const center=Number(worker.centerId.split('-').at(-1)),animalId=1000000,body=bodies.id(animal.id);
     const step=at-from,goalX=x+.35,firstX=animal.x+3.8*step;
-    const approach=[w.nav_intent_session(),hit,animalId,body,center,goalX,z,worker.fallRemaining,firstX,z,Math.PI/2,step];
+    const getUp=WORKER_RECOVERY[worker.profile].duration;
+    const approach=[w.nav_intent_session(),hit,animalId,body,center,goalX,z,worker.fallRemaining,firstX,z,Math.PI/2,step,getUp];
     const falseSample=approach.slice();
     falseSample[9]+=.001;
     const before=f.body(body);
     session.actorSectorRevision({worker:false,species:animal.species});
+    assert.equal(w.nav_farm_birth_contact_approach(...approach.slice(0,-1),Number.NaN),-2);
     assert.equal(w.nav_farm_birth_contact_approach(...falseSample),-3);
     assert.deepEqual(f.body(body),before);
     assert.equal(w.spatial_body_segment_clear(body,animal.x,animal.z,firstX,z,-1),1,
@@ -174,6 +177,24 @@ for(const threaded of [false,true])test(`Desert Farm birth consumes the Game hit
     assert.equal(stationary.endTime,repeatAt);
     assert.equal(stationary.bodyId,body);
     assert.deepEqual(f.body(body),{...before,x:Math.fround(goalX),z:Math.fround(z)});
+    assert.equal(w.nav_intent_execution_begin(),1);
+    assert.ok(w.nav_intent_clock_commit(1,0)>=0);
+    const getUpEnd=fallEnd+getUp;
+    assert.equal(w.nav_intent_execution_advance(fallEnd),-6);
+    assert.equal(w.nav_center_flight_strike_ready(animalId,home.nativeSession,stationary.assignmentSequence),1);
+    const repeatStrike=seconds=>w.nav_animal_strike_proposal_stage(animalId,home.nativeSession,stationary.assignmentSequence,3,seconds);
+    assert.equal(repeatStrike(getUpEnd-repeatAt),-2);
+    assert.equal(w.nav_intent_barrier_proposal_ticket(),0);
+    const secondDuration=ANIMAL_ACTIONS.animals.warthog.clips.Weapon_Combo_2.duration;
+    assert.ok(repeatAt+secondDuration>fallEnd);
+    assert.equal(repeatStrike(secondDuration),1);
+    const second=f.tuple();
+    assert.equal(w.nav_animal_strike_proposal_commit_bound(...second.slice(0,5),second[1],attack+1),1);
+    assert.ok(w.nav_intent_clock_commit(1,0)>=0);
+    assert.ok(w.nav_intent_execution_advance(fallEnd+.02)>=0);
+    assert.deepEqual(f.body(body),{...before,x:Math.fround(goalX),z:Math.fround(z)});
+    assert.equal(planner.nativeAnimalCropState(animal.id).strike.attackId,attack+1);
+    assert.equal(w.nav_intent_execution_advance(getUpEnd),-6);
   }finally{stopObserving?.();await f?.close();await runtime?.dispose();}
 });
 

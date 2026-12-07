@@ -1,6 +1,7 @@
 import {classifyWorkerEncounter,prepareWorkerEncounter} from './encounters.js';
 import {walkTo} from './game.js';
 import {assignRaidTarget,targetFor} from './raids.js';
+import {WORKER_RECOVERY,workerGetUpMatchesProfile} from './worker-recovery.js';
 import {nativeEntityNumericId} from '../world/native-entity-id.js';
 import {nativeHomeRequestContinuesHeldFarmArrival} from '../world/native-home-request-reference.js';
 import {sameNativeFarmArrivalRouteReference} from '../world/native-farm-arrival-route.js';
@@ -119,8 +120,9 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
 
     session.actorSectorRevision({worker:false,species:animal.species});
     const {x,z,heading:yaw,motionPhase:phase}=moving,fall=worker.fallRemaining;
+    const getUp=WORKER_RECOVERY[worker.profile].duration,fallEnd=from+fall;
     if(wasm.nav_farm_birth_contact_approach(impact.home.nativeSession,impact.hit,impact.animalId,impact.body,
-       nativeEntityNumericId(target.id),point.x,point.z,fall,x,z,yaw,phase)!==1)
+       nativeEntityNumericId(target.id),point.x,point.z,fall,x,z,yaw,phase,getUp)!==1)
       throw Error('Farm birth could not admit the first Game approach');
     Object.assign(animal,{x,z,heading:yaw,motionPhase:phase,status:'walking'});
     assignRaidTarget(state,animal,{...selection,approach:{point,path:null}},nav);
@@ -129,7 +131,7 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
        request.x!==x||request.z!==z||request.yaw!==yaw||request.phase!==phase)
       throw Error('Farm birth approach has another native request');
     const first=Object.freeze({x,z,yaw,phase});
-    publishedApproach=Object.freeze({worker:impact.home.actorId,sequence:publishedContact.sequence,first,fallEnd:from+fall});
+    publishedApproach=Object.freeze({worker:impact.home.actorId,sequence:publishedContact.sequence,first,fallEnd,getUpEnd:fallEnd+getUp});
     owner.approach={first,point,request:request.requestSequence};
     return owner.approach;
   }
@@ -141,13 +143,16 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
     if(retained.impact||retained.raid!==state.raid)retained=null;
   }
 
-  function workerFor(state,animal,{includePending=false}={}){
+  function workerFor(state,animal,{includePending=false,includeGetUp=false}={}){
     if(includePending&&retained?.animal===animal&&pending(state))return retained.worker;
     const owner=falling;
     if(!owner||owner.state!==state||owner.raid!==state.raid||owner.animal!==animal||
        state.workers.length!==1||state.workers[0]!==owner.worker)return null;
     const {worker,impact}=owner;
-    return worker.status==='fleeing'&&worker.hits===1&&!worker.incapacitated&&worker.fallRemaining>0&&
+    const recovery=worker.recovery;
+    const stationary=worker.fallRemaining>0||includeGetUp&&recovery&&recovery.elapsed<recovery.duration&&
+      workerGetUpMatchesProfile(worker,recovery);
+    return worker.status==='fleeing'&&worker.hits===1&&!worker.incapacitated&&stationary&&
       worker.x===impact.plan.push.x&&worker.z===impact.plan.push.z&&
       wasm.nav_farm_birth_contact_current(impact.home.actorId,impact.home.bodyId,impact.hit)===1?worker:null;
   }
