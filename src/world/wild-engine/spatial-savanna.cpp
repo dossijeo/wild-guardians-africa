@@ -3657,6 +3657,14 @@ EMSCRIPTEN_KEEPALIVE int spatial_protected_strike_shield_expiry_stage(int polygo
   const int status=stageProtectedStrikeShieldExpiry(input,polygonMutation(it->second),{polygon,x,z,radius},actor,body,assignment,strikeTicket,attack,end);
   return publishReservedShieldExpiry(status);
 }
+EMSCRIPTEN_KEEPALIVE int spatial_guardian_shield_expiry_stage(int polygon,double x,double z,double radius,
+    double actor,double body,double revocation,double end){
+  const auto it=polygonIndex().byId.find(polygon);
+  if(it==polygonIndex().byId.end()||it->second.passMask!=1)return -2;
+  const SpatialWorldProposalInput input{4,0,{}, {polygon},std::nullopt,true};
+  return publishReservedShieldExpiry(stageGuardianShieldExpiry(input,polygonMutation(it->second),
+    {polygon,x,z,radius},actor,body,revocation,end));
+}
 EMSCRIPTEN_KEEPALIVE int spatial_workday_shield_expiry_consume(double session,double ticket,double end){
   return commitWorldProposal(session,ticket,0,end,0,false,0,false,false,false,WorldResourcePreview::Collapse::WorkdayShield);
 }

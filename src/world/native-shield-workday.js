@@ -11,6 +11,19 @@ export const workdayShieldIntentDelta=cut=>Number(cut.version===1||cut.version==
 export function workdaySource(value){
  const boundary=copyNativeWorldBoundary(value?.boundary),previous=copyNativeWorldBoundary(value?.previous);
  const shield=copyNativeShieldWorld(value?.shield,4,{proposal:true});
+ if(value?.version===5){
+   const {initialClock,intent,end}=value,guardian=copyNativeShieldCropExpiry(value.guardian);
+   if(!boundary||!previous||!Number.isSafeInteger(initialClock)||initialClock<1||
+      guardian.version!==2||guardian.revocation!==intent||guardian.polygonId!==shield.polygonId||
+      !sameWorld(guardian.worldBoundary,boundary)||
+      !sameWorld({...boundary,ticket:previous.ticket,effectiveTime:previous.effectiveTime},previous)||
+      boundary.ticket<=previous.ticket||previous.effectiveTime>boundary.effectiveTime||
+      !Number.isFinite(end)||end<=boundary.effectiveTime||end-boundary.effectiveTime>.020000001||
+      shield.spell.remaining<=0||Math.abs(shield.spell.remaining-(end-boundary.effectiveTime))>1e-9||
+      Object.keys(value).some(key=>!['version','boundary','previous','initialClock','intent','end','shield','guardian'].includes(key)))
+     throw Error('Invalid prepared Guardian Shield source');
+   return Object.freeze({version:5,boundary,previous,initialClock,intent,end,shield,guardian});
+ }
  if(value?.version===3||value?.version===4){
    const finishes=value.version===4;
    const {initialClock,intent,end}=value,strike=copyNativeAnimalCropAttestation(value.strike,27);

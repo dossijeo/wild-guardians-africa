@@ -78,6 +78,8 @@ int stageWorkdayShieldExpiry(const SpatialWorldProposalInput&,const SpatialStati
   SpatialWallShieldExpiry,double,double,double,double,double,double,double,double);
 int stageProtectedStrikeShieldExpiry(const SpatialWorldProposalInput&,const SpatialStaticMutation&,
   SpatialWallShieldExpiry,double,double,double,double,double,double);
+int stageGuardianShieldExpiry(const SpatialWorldProposalInput&,const SpatialStaticMutation&,
+  SpatialWallShieldExpiry,double,double,double,double);
 int takeWorkdayShieldExpiry(double,double,double,SpatialWorldProposalInput&);
 
 int spatialIntentWorldProposalSnapshot(std::array<double,6>&);

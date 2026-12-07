@@ -599,6 +599,7 @@ struct PendingBarrierProposal {
     uint64_t cropTaskBatches=0;
     std::shared_ptr<const NativeAnimalStrike> strike;
     uint64_t terminalPinChanges=0;
+    uint64_t guardianRevocation=0;
   };
   std::optional<WorkdayShield> workdayShield;
   std::optional<NativeAnimalStrike> animalStrike;
@@ -3052,6 +3053,23 @@ int stageWorkdayShieldExpiry(const SpatialWorldProposalInput& input,const Spatia
   if(result==1)s.barrierProposal.workdayShield=PendingBarrierProposal::WorkdayShield{shield,binding,end,rate,uint64_t(village),homeX,homeZ};
   return result;
 }
+extern "C" int nav_animal_guardian_interrupt_current(double,double,double,double);
+int stageGuardianShieldExpiry(const SpatialWorldProposalInput& input,const SpatialStaticMutation& shape,
+    SpatialWallShieldExpiry shield,double actor,double body,double revocation,double end){
+  auto& s=state();
+  if(!integer(revocation)||!s.causalClock||s.clockThrough!=s.effectiveTime||s.clockIntentSequence!=s.intentSequence||
+     s.intentSequence!=revocation||!std::isfinite(end)||end<=s.effectiveTime||end-s.effectiveTime>.020000001||
+     !s.reservedBodies.empty()||!s.suspendedBodies.empty()||
+     !nav_animal_guardian_interrupt_current(double(s.session),actor,body,revocation)||
+     !spatialShieldFootprintCurrent(shield.polygon,shield.x,shield.z,shield.radius))return -2;
+  const int result=spatialIntentStageWorld(input,&shape,1,true);
+  if(result==1){
+    auto& cut=s.barrierProposal.workdayShield;
+    cut=PendingBarrierProposal::WorkdayShield{shield,nullptr,end,1,0,0,0};
+    cut->guardianRevocation=uint64_t(revocation);
+  }
+  return result;
+}
 static bool protectedStrikeExpiryCurrent(const IntentState& s,const std::shared_ptr<const NativeAnimalStrike>& strike,
     const SpatialWallShieldExpiry& shield,double end){
   if(!strike||s.activeIntents.size()!=1||!s.suspendedBodies.empty()||spatial_body_count()!=1)return false;
@@ -3123,7 +3141,11 @@ int takeWorkdayShieldExpiry(double session,double ticket,double end,SpatialWorld
     return 1;
   }
   if(!startsHome){
-    if(!s.activeIntents.empty()||spatial_body_count()!=0||!s.reservedBodies.empty()||!s.suspendedBodies.empty())return -3;
+    if(!s.reservedBodies.empty()||!s.suspendedBodies.empty())return -3;
+    if(cut.guardianRevocation){
+      const auto& source=s.guardianApproachInterrupt;
+      if(!source||!nav_animal_guardian_interrupt_current(session,double(source->actor),double(source->body),double(cut.guardianRevocation)))return -3;
+    }else if(!s.activeIntents.empty()||spatial_body_count()!=0)return -3;
     out=std::move(p.worldInput);
     clearWorldMutationProposal(p);
     return 1;

@@ -7,6 +7,7 @@ import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpo
 import {loadAuthoredCenterTemplates} from '../src/simulation/authored-center-templates.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {nativeAnimalStrikeClipAge} from '../src/world/native-animal-crop-resource.js';
+import {workdaySource} from '../src/world/native-shield-workday.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 import {originalRig} from './helpers/native-animal-crop-rig.js';
 
@@ -393,8 +394,11 @@ for(const variant of ['held strike','submitted fall','forged revocation','retain
     rig.update(snapshot);
     await rig.prepare(record.resources,signal);
    }else if(record.resources.kind===4&&variant==='forged revocation'){
-    const proof=record.resources.nativeShieldCropExpiry;
-    record.resources.nativeShieldCropExpiry={...proof,revocation:proof.revocation+1};
+    const workday=record.resources.preparedWorkdayShield;
+    const proof=workday?.guardian??record.resources.nativeShieldCropExpiry;
+    const forged={...proof,revocation:proof.revocation+1};
+    if(workday?.guardian)record.resources.preparedWorkdayShield=workdaySource({...workday,guardian:forged});
+    else record.resources.nativeShieldCropExpiry=forged;
    }
   },
   onCommit(record,data){
@@ -465,7 +469,7 @@ for(const variant of ['held strike','submitted fall','forged revocation','retain
    while(state.spells.length&&state.elapsed<due+.1)state=await step();
   };
   if(variant==='forged revocation'){
-   await assert.rejects(expire(),/Invalid retained Shield expiry|Native shield expiry control-failed/);
+   await assert.rejects(expire(),/Invalid retained Shield expiry|Native shield expiry control-failed|Invalid prepared Guardian Shield source/);
    assert(f.records.some(record=>record.resources.kind===4&&!record.committed));
    assert.equal(state.spells.length,1);
    assert.equal(f.host.inspect().nativeRouteFrame.worldBoundary.ticket,before.worldBoundary.ticket);
@@ -475,12 +479,12 @@ for(const variant of ['held strike','submitted fall','forged revocation','retain
   assert.deepEqual(state.spells,[]);
   const removal=f.records.find(record=>record.resources.kind===4&&record.committed);
   assert(removal);
-  const proof=removal.resources.nativeShieldCropExpiry;
+  const proof=removal.resources.preparedWorkdayShield?.guardian??removal.resources.nativeShieldCropExpiry;
   assert.equal(removal.resources.nativeShield.polygonId,polygonId);
-  assert(Math.abs(removal.resources.worldBoundary.effectiveTime-due)<1e-8);
+  assert(Math.abs(removal.commit.worldBoundary.effectiveTime-due)<1e-8);
   await settle(f,removal.packet.presented);
   const frame=expiryFrame;
-  assert.deepEqual(frame.worldBoundary,removal.resources.worldBoundary);
+  assert.deepEqual(frame.worldBoundary,removal.commit.worldBoundary);
   assert.equal(lastStep.physicsPose.actorId,animal.id);
   if(pendingExit){
    assert(pending&&staleAborted);

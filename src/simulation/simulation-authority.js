@@ -2047,9 +2047,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        !owner.lossRequested&&!owner.resources.retirementObserved()&&!owner.consumer.connections().current?.drained)return null;
     return (async()=>{
       if(!owner.lossClaim)await waitForAdvanceLossClaim(owner,error);
-      const {at,worldBoundary}=owner.uncommitted;
+      const {at,worldBoundary,guardian}=owner.uncommitted;
       await owner.lossClaim.retirement;
       if(closed||game.elapsed!==at||!sameNativeWorldBoundary(worldBoundary,planner.nativeWorldResourceBoundary())||
+         guardian&&(nativeGuardianImpact!==guardian||!nativeGuardianImpactCurrent(game))||
          owner.uncommitted.pendingApproach&&!pendingRuinApproachCurrent(owner))
         throw Error('Pending ruin changed its recovery boundary');
       return {pendingRuinRecovery:{version:1,holdId:owner.lossClaim.holdId,worldBoundary,
@@ -2450,8 +2451,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       return current?.assignmentSequence===binding.assignmentSequence&&sameNativeWorldBoundary(current.worldBoundary,binding.worldBoundary);
     };
   }
-  async function expireNativeShield(spell,advanceToExpiry,{workdayHome=null,shelteredCut=null,strikeCut=null}={}){
-    const workdayCut=workdayHome?{cycle:workdayHome.cycle,end:workdayHome.end}:shelteredCut??strikeCut;
+  async function expireNativeShield(spell,advanceToExpiry,{workdayHome=null,shelteredCut=null,strikeCut=null,guardianCut=null}={}){
+    const workdayCut=workdayHome?{cycle:workdayHome.cycle,end:workdayHome.end}:shelteredCut??strikeCut??guardianCut;
     if(shieldAdvance||centerRuinAdvance)throw Error('Native shield expiry already active');
     const owner={controller:new AbortController(),resources:nativeResourcePreparation,control:nativeIntentControl,receipt:null};
     if(workdayCut){owner.consumer=owner.control;centerRuinAdvance=owner;}else shieldAdvance=owner;
@@ -2586,10 +2587,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       }
     }
     if(!current()||!cohortCurrent())throw Error('Native shield expiry source changed');
+    if(guardianCut&&!guardianCurrent())throw Error('Native Shield expiry lost the falling Guardian actor');
     // The workday cut retains its READY packet before this substep can
     // replace Idle with a Home request. The enclosing advance owns publication.
     let at=game.elapsed,workdayRequest=null;
-    if(workdayCut)owner.uncommitted={at,worldBoundary:planner.nativeWorldResourceBoundary()};
+    if(workdayCut)owner.uncommitted={at,worldBoundary:planner.nativeWorldResourceBoundary(),...(guardianCut?{guardian}:{})};
     const advanceBoundary=()=>{
       const dawnSource=shelteredCut?.dawn&&{day:game.day,completedNights:game.completedNights,eventStart:events.length};
       advanceToExpiry(workdayCut!==null);
@@ -2654,7 +2656,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       prepared:result.acquiredWorkdayShield.prepared,acquired:result.worldBoundary,...(dawn?{dawn}:{})};
     if(workdayRequest)shieldWorkdayHome=copyPendingWorkerRecovery({version:6,at,home:workdayRequest,
       idleCycle:workdayHome.cycle,worldBoundary:result.worldBoundary,shield:result.resources.nativeShield});
-    if(strikeCut||nativeWorkerLifecycle&&!game.raid)
+    if(strikeCut||guardianCut||nativeWorkerLifecycle&&!game.raid)
       return {version:1,kind:4,phase:'shield-expiry',worldBoundary:result.worldBoundary};
   }
   function prepareNativeCommandCommit(owner,operation,{label,rejection}){
@@ -4725,7 +4727,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
          encounterRecoveryLoss&&(encounterRecoveryLoss.id!==holdId||encounterRecoveryLoss.receipt!==receipt||!heldEncounterRecovery(route))||
          route.encounter===true&&encounterDraftAdvance?.published?.holdId!==holdId||
          centerRuinAdvance?.published&&(centerRuinAdvance.published.holdId!==holdId||
-           centerRuinAdvance.uncommitted?.pendingApproach&&route.pendingGateApproach!==true)||
+           centerRuinAdvance.uncommitted?.pendingApproach&&route.pendingGateApproach!==true||
+           centerRuinAdvance.uncommitted?.guardian&&route.guardianFall!==true)||
          carryRaidLoss&&(carryRaidLoss.lossHoldId!==holdId||carryRaidLoss.receipt!==receipt||
            route.kind!==carryRecoveryKind(carryRaidLoss)||route.actorId!==carryRaidLoss.nativeRoute.actorId||!carrySpawnRecoveryCurrent(carryRaidLoss))||
          gateMotionLoss&&(gateMotionLoss.lossHoldId!==holdId||gateMotionLoss.receipt!==receipt||!!gateMotionLoss.acquired!==!!route.gateMotion||
@@ -4887,7 +4890,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         shelteredShieldLoss.replacementProved=true;
       }
       if(centerRuinAdvance?.published){
-        if(centerRuinAdvance.published.holdId!==holdId||centerRuinAdvance.receipt!==receipt)
+        if(centerRuinAdvance.published.holdId!==holdId||centerRuinAdvance.receipt!==receipt||
+           centerRuinAdvance.uncommitted?.guardian&&!live.guardianFall)
           throw Error('Invalid pending ruin replacement proof');
         centerRuinAdvance.replacementProved=true;
       }
@@ -5132,6 +5136,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
             !game.structures.some(row=>row.kind==='wall'&&!row.gate&&row.status==='collapsing'))return null;
 
          const ordinaryRaid=ordinaryShieldRaid();
+         if(!crossesCalendar&&rate===1&&end-game.elapsed<=.020000001&&
+            typeof session.core.wasm.spatial_guardian_shield_expiry_stage==='function'&&
+            nativeGuardianImpactCurrent(game)&&nativeGuardianImpact.animal.magicDown?.phase==='falling'&&
+            !game.structures.some(row=>row.status==='collapsing'&&row.collapseRemaining<=end-game.elapsed+1e-9))
+           return expireNativeShield(spell,advanceToExpiry,{guardianCut:{end,rate}});
          const actor=!crossesCalendar&&rate===1&&typeof session.core.wasm.spatial_protected_strike_shield_expiry_stage==='function'&&
            civilShieldPhysicsAvailable()&&(ordinaryRaid||qualifyAnimalCrop&&qualifyShieldExpiry)&&game.raid?.animals[0];
          const strike=actor?.status==='attacking'&&actor.approachShieldId===spell.id&&

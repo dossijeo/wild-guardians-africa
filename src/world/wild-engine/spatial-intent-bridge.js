@@ -4266,7 +4266,14 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         if(shield.guardian){
           if(kind!==4||!captured.retainsNativeAssignments||captured.routeEffects.rows.length||captured.gateEffects.rows.length)
             throw Error('Shield expiry changed the interrupted Guardian actor');
-          cropExpiry=copyNativeShieldCropExpiry({version:2,worldBoundary,polygonId:pendingShield.polygonId,...shield.guardian});
+          const expiry=copyNativeShieldCropExpiry({version:2,worldBoundary,polygonId:pendingShield.polygonId,...shield.guardian});
+          if(shield.workdayCut){
+            const clock=nativeCausalClock();
+            workday=workdaySource({version:5,boundary:worldBoundary,previous:nativeWorldBoundary(),initialClock:clock.clockSequence,
+              intent:clock.intentSequence,end:shield.workdayCut.end,shield:pendingShield,guardian:expiry});
+            return {...captured,preparedWorkdayShield:workday};
+          }
+          cropExpiry=expiry;
           return {...captured,nativeShieldCropExpiry:cropExpiry};
         }
         if(shield.workdayCut){
@@ -4338,6 +4345,12 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         const {x,z,radius}=pendingShield.spell;
         return wasm.spatial_protected_strike_shield_expiry_stage(pendingShield.polygonId,x,z,radius,
           r.actorId,r.bodyId,strike.assignmentSequence,r.worldBoundary.ticket,strike.attackId,end);
+      }
+      if(shield?.workdayCut&&shield.guardian){
+        const {reference,revocation}=shield.guardian;
+        const {x,z,radius}=pendingShield.spell;
+        return wasm.spatial_guardian_shield_expiry_stage(pendingShield.polygonId,x,z,radius,
+          reference.actorId,reference.bodyId,revocation,shield.workdayCut.end);
       }
       if(shield?.workdayCut){
         const {cycle,end,rate}=shield.workdayCut,{x,z,radius}=pendingShield.spell;

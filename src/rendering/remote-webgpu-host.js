@@ -1600,7 +1600,8 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
       if(packet.metadata.preparedCenterRuin||packet.metadata.preparedShieldCropStop||packet.metadata.preparedShieldCropExpiry||
          Object.keys(packet.metadata).some(key=>key.endsWith('Template'))||!sameNativeWorldBoundary(cut.boundary,boundary)||
          clock.elapsed!==boundary.effectiveTime||clock.safeUntil!==end||clock.paused!==false||clock.segments?.length!==1||
-         segment?.start!==clock.elapsed||segment.end!==end||segment.rate!==rate||segment.realDuration!==(end-clock.elapsed)/rate)
+         segment?.start!==clock.elapsed||segment.end!==end||segment.rate!==rate||segment.realDuration!==(end-clock.elapsed)/rate||
+         cut.guardian&&!routeControl.shieldCropExpirySource(cut.guardian)?.retired())
         throw Error('Prepared Shield clock differs from its reserved substep');
       packet.metadata.preparedWorkdayShield=cut;
     }
@@ -2627,6 +2628,9 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
            const status=routeControl?.status();
            const cropExpiry=message.preparedShieldCropExpiry&&copyNativeShieldCropExpiry(message.preparedShieldCropExpiry);
            const expirySource=cropExpiry&&routeControl?.shieldCropExpirySource(cropExpiry);
+           const workdayPacket=pending?.metadata?.preparedWorkdayShield;
+           const guardianExpiry=workdayPacket?.guardian&&sameWorkday(workdayPacket,message.preparedWorkdayShield)&&workdayPacket.guardian;
+           const guardianExpirySource=guardianExpiry&&routeControl?.shieldCropExpirySource(guardianExpiry);
            const cropTemplate=message.preparedAnimalCropRouteTemplate??message.preparedAnimalCropStrikeTemplate;
            const encounterDraft=pending?.metadata?.encounterRetreatDraft;
            function replacesEncounterHome(binding){
@@ -2668,6 +2672,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                 !sameNativeShieldCropExpiry(cropExpiry,pending?.metadata?.preparedShieldCropExpiry))||
               active?.clockBindings?.some(binding=>binding.routeRecord&&binding.routeRecord.safeUntil<message.effectiveTime&&!retainedCompletedEndpoint(binding,message.effectiveTime)&&
                 !expirySource?.matches(binding.nativeAnimalCrop)&&
+                !guardianExpirySource?.matches(binding.nativeAnimalCrop)&&
                 !binding.motionRecord?.canQuiesceForHomeFlight?.(message.preparedHomeRouteTemplate)&&
                 !binding.motionRecord?.canQuiesceFor?.(message.preparedAnimalCropRouteTemplate)&&
                 !binding.motionRecord?.canQuiesceForRefugeReturn?.(message.preparedFarmArrivalTemplate)&&
@@ -2689,6 +2694,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                 !sameNativeWorldBoundary(cut.previous,nativeWorldBoundary)||cut.initialClock!==message.clockSequence||
                 cut.intent!==message.sequence||(cut.version===4?
                   quiescenceBindings().some(binding=>binding.nativeClockKey)||!protectedShieldStrikeClock(active?.admittedClockBindings??[],cut.strike):cut.version===3?!protectedShieldStrikeClock(quiescenceBindings(),cut.strike):cut.version===2?quiescenceBindings().some(binding=>binding.nativeClockKey):
+                  cut.version===5?quiescenceBindings().some(binding=>binding.nativeClockKey)||!guardianExpirySource?.retired():
                   !routeControl.workdayIdleCurrent(cut.idle)||!quiescenceBindings().some(binding=>binding.semantic==='relative'&&
                     nativeIdleCycleAttestationCovers(cut.idle,binding.nativeIdleCycle))))
                throw Error('Workday Shield hold differs from the civil cohort');
@@ -2845,6 +2851,8 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                   (cut.version===4?pending.preparedClockBindings.some(binding=>binding.nativeClockKey)||
                     !routeControl.shieldCropExpirySource(workdayShieldCompletedStrike(cut))?.retired():
                     cut.version===3?!protectedShieldStrikeClock(pending.preparedClockBindings,cut.strike):cut.version===2?pending.preparedClockBindings.some(binding=>binding.nativeClockKey):
+                    cut.version===5?pending.preparedClockBindings.some(binding=>binding.nativeClockKey)||
+                      !routeControl.shieldCropExpirySource({...cut.guardian,worldBoundary:boundary})?.retired():
                     !routeControl.workdayHomeCurrent(cut.home)||!pending.preparedClockBindings.some(binding=>binding.semantic==='relative'&&
                       nativeIdleCycleAttestationCovers(cut.idle,binding.nativeIdleCycle))))throw Error('Workday Shield GO differs from the civil cohort');
                pending.admittedWorldBoundary=boundary;

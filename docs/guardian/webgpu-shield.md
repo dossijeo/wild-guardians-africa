@@ -352,10 +352,22 @@ pierde Draw en dos puntos, antes y después de su primer envío con el
 ticket nuevo. En los dos, el sustituto conserva ese ticket, el cuerpo,
 la pose de la caída y la cuota. El primer envío válido prueba las cuatro
 mallas con los datos de sus huesos antes de reanudar. Al salir de la
-caída, el Route26 vuelve a usar el mismo cuerpo. Queda la calificación en
-hardware de este relevo. Si la pérdida ocurre con READY todavía retenido,
-el control reproduce el rechazo «Native production is held by a world
-mutation». Esa fase requiere conservar el corte anterior a la retirada.
+caída, el Route26 vuelve a usar el mismo cuerpo.
+
+Con READY retenido durante la caída, WASM reserva la retirada antes de
+ejecutar su subpaso de hasta 20 ms. La propuesta conserva el polígono y
+la revocación del cuerpo interrumpido hasta que Draw confirma el paquete.
+Si se pierde Draw, la autoridad cancela el ticket y conserva el reloj,
+el Escudo vigente y la pose para el primer dibujo del sustituto. La
+prueba verifica que el nuevo ticket retira el mismo polígono en el
+instante reservado originalmente. El corte se verificó con Game, los
+dos puertos y el Host determinista. Desde Continuar en NVIDIA, el cuadro
+1 del sustituto presentó la caída a 1.008,94 s con el ticket 2. El cuadro
+3 retiró el Escudo a 1.008,95 s con el ticket 4, y el 56 presentó Route26
+con el mismo cuerpo. El arnés fijó 0,85 s restantes de Escudo y lanzó
+el ataque mediante Hosted antes de activar el reloj. Los dos cortes
+posteriores a GO se comprobaron con el Host determinista.
+[Recibo NVIDIA](performance/native-guardian-shield-ready-loss-20261207.json).
 [Pruebas](../../tests/native-guardian-route-handoff.test.js).
 
 ## Golpe y caducidad en el mismo subpaso

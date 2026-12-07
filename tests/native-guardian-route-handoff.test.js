@@ -27,19 +27,34 @@ import {nativeProductionAuthority,untilProduction} from './helpers/native-produc
 
 for(const [phase,holdFirst,shieldLoss] of [
  ['before-impact',false],['falling',false],['rolling',false],['recovering',false],['recovery-exit',false],['recovery-exit',true],
- ['falling',false,'after GO'],['falling',false,'after submit']
+ ['falling',false,'in READY'],['falling',false,'after GO'],['falling',false,'after submit']
 ])
 test(`the held Guardian fall in ${phase} replays and resumes after the skinned submit (${shieldLoss?`Shield ${shieldLoss}`:holdFirst?'hold first':'retirement first'})`,{timeout:20000},async()=>{
  const source=gunzipSync(readFileSync(new URL('./fixtures/sabana714-d2-before-hyena-paid-crop-raid.json.gz',import.meta.url))).toString();
  const beforeImpact=phase==='before-impact',exiting=phase==='recovery-exit';
  let state=deserialize(source),active,journal,roster,stream,clock,draw,ports,initialPrepared=false,retiredAttempt;
- let awaitingSuccessor=false,successor,releaseSuccessor,rig,shieldDue,oldDrawBoundary;
+ let awaitingSuccessor=false,successor,releaseSuccessor,rig,shieldDue,oldDrawBoundary,heldShield,shieldHold,interrupted;
+ const loss={forLostDraw:true,lossHoldId:60};
  const options=savedNativeAuthorityOptions(source);
  const shieldAuthority=shieldLoss?{
   nativeWorkerLifecycle:true,drawCropCohort:true,
   getTerrainManifest:()=>manifest,
   onCommit(record,data){
    if(record.kind.startsWith('animal-crop-'))rig.commit(data.nativeAnimalCropRouteBinding??data.nativeAnimalCropStrikeBinding,data);
+  },
+  async onReady(record){
+   if(shieldLoss!=='in READY'||record.resources.kind!==4||heldShield)return;
+   heldShield=record;
+   shieldHold=(async()=>{
+    f.gpu.device.destroy();
+    f.retireResourceEndpoint();
+    const hold=await f.authority.quiesceNativeIntentProduction(loss);
+    await f.host.dispose();
+    const retired=await f.authority.flushNativeResourcePreparation({...loss,allowRetired:true});
+    assert(retired.terminal&&retired.callbacksSettled);
+    return hold;
+   })();
+   shieldHold.catch(()=>{});
   }
  }:{};
  const manifest={epoch:'guardian-shield-expiry',chunks:options.chunkKeys.map(key=>{
@@ -125,7 +140,8 @@ test(`the held Guardian fall in ${phase} replays and resumes after the skinned s
   }
   for(let step=0;!beforeImpact&&step<150&&!active;step++){
    const result=await advance(),pose=confirmedAnimalPoses(result,state).get(animal.id);
-   if((!shieldLoss||!state.spells.length)&&pose&&(pose.visualTransition??state.raid.animals[0].magicDown?.phase)===phase)active=pose;
+   if(result.pendingRuinRecoveryCut)interrupted=result;
+   if((!shieldLoss||!state.spells.length||interrupted)&&pose&&(pose.visualTransition??state.raid.animals[0].magicDown?.phase)===phase)active=pose;
   }
   if(beforeImpact){
    assert(state.elapsed<impactAt);
@@ -136,14 +152,21 @@ test(`the held Guardian fall in ${phase} replays and resumes after the skinned s
   }
   if(exiting)assert(retiredAttempt&&!retiredAttempt.committed);
   let shieldRemoval;
-  if(shieldLoss){
+  if(interrupted){
+   const cut=interrupted.pendingRuinRecoveryCut,prepared=heldShield.resources.preparedWorkdayShield;
+   assert.equal(cut.holdId,loss.lossHoldId);
+   assert.deepEqual(cut.worldBoundary,prepared.previous);
+   assert.equal(state.elapsed,prepared.boundary.effectiveTime);
+   assert.deepEqual(state.spells,[prepared.shield.spell]);
+   assert.equal(heldShield.committed,false);
+  }else if(shieldLoss){
    shieldRemoval=f.records.find(record=>record.resources.kind===4&&record.committed);
    assert(shieldRemoval);
-   assert.equal(shieldRemoval.resources.nativeShieldCropExpiry.version,2);
-   assert(Math.abs(shieldRemoval.resources.worldBoundary.effectiveTime-shieldDue)<1e-8);
+   assert.equal((shieldRemoval.resources.preparedWorkdayShield?.guardian??shieldRemoval.resources.nativeShieldCropExpiry).version,2);
+   assert(Math.abs(shieldRemoval.commit.worldBoundary.effectiveTime-shieldDue)<1e-8);
    if(shieldLoss==='after submit'){
     await settle(shieldRemoval.packet.presented);
-    assert.deepEqual(f.host.inspect().nativeRouteFrame.worldBoundary,shieldRemoval.resources.worldBoundary);
+    assert.deepEqual(f.host.inspect().nativeRouteFrame.worldBoundary,shieldRemoval.commit.worldBoundary);
    }else{
     assert(oldDrawBoundary.ticket<shieldRemoval.resources.worldBoundary.ticket);
     assert.deepEqual(f.host.inspect().nativeRouteFrame.worldBoundary,oldDrawBoundary);
@@ -151,12 +174,15 @@ test(`the held Guardian fall in ${phase} replays and resumes after the skinned s
   }
   const at=state.elapsed;
   const earlyHold=holdFirst?await f.authority.quiesceNativeIntentProduction({forLostDraw:true}):null;
-  f.gpu.device.destroy();f.retireResourceEndpoint();await f.host.dispose();
-  const hold=earlyHold??await f.authority.quiesceNativeIntentProduction({forLostDraw:true});
+  if(!interrupted){f.gpu.device.destroy();f.retireResourceEndpoint();await f.host.dispose();}
+  const hold=interrupted?await shieldHold:earlyHold??await f.authority.quiesceNativeIntentProduction({forLostDraw:true});
   assert(hold);
-  const retirement=await f.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true,lossHoldId:60});
-  assert(retirement.terminal&&retirement.callbacksSettled);
-  for(let i=0;i<2;i++){
+  if(interrupted)assert.throws(()=>f.authority.resumeNativeIntentProduction(hold),/Interrupted advance still owns native production/);
+  else{
+   const retirement=await f.authority.flushNativeResourcePreparation({...loss,allowRetired:true});
+   assert(retirement.terminal&&retirement.callbacksSettled);
+  }
+  for(let i=0;!interrupted&&i<2;i++){
    const held=f.command({kind:'snapshot'}),snapshot=JSON.parse(held.snapshot);
    assert.equal(held.elapsed,at);
    assert.deepEqual(confirmedAnimalPoses(held,snapshot).get(animal.id),active);
@@ -187,7 +213,7 @@ test(`the held Guardian fall in ${phase} replays and resumes after the skinned s
   for(let i=0;i<100&&!actor;i++){await new Promise(resolve=>setImmediate(resolve));actor=roster.get(animal.id);}
   assert.deepEqual(failures,[]);
 
-  const route=await f.authority.terminalWorkerRoute();
+  const route=await f.authority.terminalWorkerRoute(interrupted?loss:undefined);
   assert.deepEqual(route,{version:2,guardianFall:true,actorId:Number(animal.id.slice(7)),members:[]});
   ports=new MessageChannel();
   draw=await drawFixture({capabilities:{width:20,height:10,format:'rgba8unorm',nativeAnimalCropVersion:1}},
@@ -195,8 +221,12 @@ test(`the held Guardian fall in ${phase} replays and resumes after the skinned s
   const {recoveredWorkerRoute:replacement}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',60,hold,route);
   const {guardianFall,worldBoundary}=replacement;
   if(shieldRemoval){
-   assert.deepEqual(worldBoundary,shieldRemoval.resources.worldBoundary);
+   assert.deepEqual(worldBoundary,shieldRemoval.commit.worldBoundary);
    assert.deepEqual(visible.spells,[]);
+  }
+  if(interrupted){
+   assert.deepEqual(worldBoundary,interrupted.pendingRuinRecoveryCut.worldBoundary);
+   assert.equal(visible.spells[0].id,heldShield.resources.nativeShield.spell.id);
   }
   if(beforeImpact){
    assert.equal(guardianFall.pose.active,false);
@@ -270,9 +300,23 @@ test(`the held Guardian fall in ${phase} replays and resumes after the skinned s
   assert.deepEqual((await f.authority.checkHeldDraw(60,hold,route)).guardianFall,guardianFall);
   await f.attachRecoveredResources(draw);
   assert.equal(f.authority.resumeNativeIntentProduction(hold),true);
+  let continuedAt=at;
+  if(interrupted){
+   const cut=interrupted.pendingRuinRecoveryCut;
+   const retried=await settle(Promise.resolve(f.command({kind:'advance',
+    seconds:cut.substepRemainingSeconds??cut.remainingSeconds,steps:1,nightFastForward:false})));
+   await untilProduction(f,()=>f.records.some(record=>record.resources.kind===4&&record.committed));
+   const removal=f.records.find(record=>record.resources.kind===4&&record.committed);
+   assert.notEqual(removal.resources.ticket,heldShield.resources.ticket);
+   assert.equal(removal.commit.worldBoundary.effectiveTime,heldShield.resources.preparedWorkdayShield.end);
+   assert.deepEqual(JSON.parse(retried.snapshot).spells,[]);
+   await settle(removal.packet.presented);
+   assert.deepEqual(draw.host.inspect().nativeRouteFrame.worldBoundary,removal.commit.worldBoundary);
+   continuedAt=retried.elapsed;
+  }
   awaitingSuccessor=true;
   const resumed=await f.command({kind:'advance',seconds:.05,steps:1,nightFastForward:false});
-  assert.equal(resumed.elapsed,at+.05);
+  assert.equal(resumed.elapsed,continuedAt+.05);
   assert.equal(resumed.events.some(event=>event.type==='GuardianMagicHit'),false);
   assert.notDeepEqual(confirmedAnimalPoses(resumed,JSON.parse(resumed.snapshot)).get(animal.id),active);
   if(beforeImpact){

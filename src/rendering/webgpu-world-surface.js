@@ -242,7 +242,8 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    const completingStrikes=centerRuinStrikeCompletions(nativeCenterRuin);
    const shieldExpiry=nativeShieldProposal?.nativeShieldCropExpiry;
    const workdayStrike=workdayShieldCompletedStrike(nativeShieldProposal?.preparedWorkdayShield);
-   const terminalCrop=!!workdayStrike||shieldExpiry?.version===2||shieldExpiry?.completionSequence!==undefined||completingStrikes.length>0;
+   const terminalCrop=!!workdayStrike||!!nativeShieldProposal?.preparedWorkdayShield?.guardian||
+     shieldExpiry?.version===2||shieldExpiry?.completionSequence!==undefined||completingStrikes.length>0;
    const strikeParts=[];
    const stopProtocol=terrainStopWireProtocol(options,'Native stopped Surface mixes source families');
    const stopTemplate=stopProtocol?stopProtocol.codec.copyReference(options[stopProtocol.wireTemplateField]):null;
