@@ -516,6 +516,9 @@ int advanceRouteExecution(IntentState& s,double at){
     const auto& route=s.routeSlots[slot];SpatialBodyView physical;
     if(!spatialReadBody(body,physical))return -3;
     if(heldAtOrigin(body))continue;
+    if(const auto& birth=s.farmBirthContact;birth&&route.animalRouteBinding&&
+       birth->approach==route.animalRouteBinding->source&&
+       at>=farmBirthApproachFallDeadline(s,route,birth->home->body))return -6;
     if(const auto& encounter=route.centerEncounter;encounter){
       const auto& permit=*encounter;const auto& step=s.centerEncounterStep;
       const auto& impact=s.homeEncounterImpact;

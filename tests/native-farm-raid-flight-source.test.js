@@ -31,6 +31,18 @@ function mixedDesertRaid() {
   return {state,chunkKeys};
 }
 
+function standaloneSpatial(){
+  return createSpatialWorld(new WebAssembly.Module(readFileSync(process.env.QA_BARRIER_WASM ??
+    new URL('../src/world/wild-engine/spatial-savanna.wasm',import.meta.url))));
+}
+
+async function openThreadedSpatial(){
+  const url=process.env.QA_SPATIAL_THREADED?pathToFileURL(resolve(process.env.QA_SPATIAL_THREADED)):
+    new URL('../public/wild-engine/spatial-threaded.mjs',import.meta.url);
+  const {default:factory}=await import(url.href);
+  return createThreadedSpatialWorld(factory);
+}
+
 function requestHomeFromStoppedFarm(f,spawn){
   const {w,actor,planner,state,worker}=f;
   const held=planner.nativeFarmArrivalHeldExecution(actor);
@@ -41,22 +53,22 @@ function requestHomeFromStoppedFarm(f,spawn){
   return planner.nativeHomeRequestReference(actor);
 }
 
-test('Desert Farm birth consumes the Game hit before WorkerHit publication', async () => {
-  let bodies;
-  const f=await farmStopAdmission({peer:false,configureWorld(state,{session}){
-    bodies=createSpatialDynamicBodies(session.core.wasm);
-    const worker=state.workers[0];
-    assert.equal(bodies.publish(worker.id,{x:worker.x,z:worker.z,radius:.28,kind:0,flags:1}),1);
-  }});
-  const {session,planner,state,worker,w}=f;
-  let stopObserving;
+for(const threaded of [false,true])test(`Desert Farm birth consumes the Game hit and admits the first approach inside Fall (${threaded?'pthread':'standalone'})`,async () => {
+  let runtime,f,bodies,stopObserving;
   try{
+    if(threaded)runtime=await openThreadedSpatial();
+    f=await farmStopAdmission({core:runtime?.core??standaloneSpatial(),peer:false,configureWorld(state,{session}){
+      bodies=createSpatialDynamicBodies(session.core.wasm);
+      const worker=state.workers[0];
+      assert.equal(bodies.publish(worker.id,{x:worker.x,z:worker.z,radius:.28,kind:0,flags:1}),1);
+    }});
+    const {session,planner,state,worker,w}=f;
     assert.equal((await f.run()).status,'committed');
     assert.equal((await f.waitRelease()).committed,true);
     const spawn=29208,hit=spawn+1,home=requestHomeFromStoppedFarm(f,spawn);
-    const {x,z}=home.pose,at=state.elapsed+.02;
+    const {x,z}=home.pose,from=state.elapsed,at=from+.02;
     Object.assign(worker,{x,z,heading:home.pose.yaw,hits:0,status:'fleeing',nativeRouteAdmission:'pending-farm-flight-stop'});
-    const animal={id:'animal-1000000',species:'warthog',status:'walking',x,z:z+.5,radius:1.1,hitsRemaining:4};
+    const animal={id:'animal-1000000',species:'warthog',status:'walking',x:x-.5,z,radius:1.1,hitsRemaining:4};
     state.raid={daytime:true,animals:[animal]};
     state.sequence=hit;
     const nav=createSpatialNavigationMovement(session,state);
@@ -90,20 +102,40 @@ test('Desert Farm birth consumes the Game hit before WorkerHit publication', asy
     assert.equal(animal.hitsRemaining,3);
     updateWorkerEncounters(state,nav);
     assert.equal(state.events.at(-1),event);
-  }finally{stopObserving?.();await f.close();}
+
+    const center=Number(worker.centerId.split('-').at(-1)),animalId=1000000,body=bodies.id(animal.id);
+    const step=at-from,goalX=x+.35,firstX=animal.x+3.8*step;
+    const approach=[w.nav_intent_session(),hit,animalId,body,center,goalX,z,worker.fallRemaining,firstX,z,Math.PI/2,step];
+    const falseSample=approach.slice();
+    falseSample[9]+=.001;
+    const before=f.body(body);
+    session.actorSectorRevision({worker:false,species:animal.species});
+    assert.equal(w.nav_farm_birth_contact_approach(...falseSample),-3);
+    assert.deepEqual(f.body(body),before);
+    assert.equal(w.spatial_body_segment_clear(body,animal.x,animal.z,firstX,z,-1),1,
+      JSON.stringify({animal:before,worker:f.body(home.bodyId),firstX,z}));
+    assert.equal(w.nav_farm_birth_contact_approach(...approach),1);
+    assert.equal(w.nav_farm_birth_contact_approach(...approach),-2);
+    assert.deepEqual(f.body(body),{...before,x:firstX});
+    assert.ok(w.nav_intent_clock_commit(1,0)>=0);
+    const pending=planner.nativeAnimalCropState(animal.id);
+    assert.equal(pending.requestSequence>home.requestSequence,true);
+    assert.equal(w.nav_animal_route_proposal_stage(animalId,w.nav_intent_session(),pending.requestSequence),1);
+    const tuple=f.tuple();
+    assert.equal(w.nav_animal_route_proposal_commit_bound(...tuple.slice(0,5),tuple[1]),1);
+    assert.equal(w.nav_intent_execution_begin(),1);
+    assert.equal(w.nav_intent_game_execution_state(),1);
+    assert.ok(w.nav_intent_execution_advance(at+.02)>=0);
+    assert.ok(f.body(body).x>firstX);
+    assert.equal(w.nav_intent_execution_advance(from+worker.fallRemaining),-6);
+  }finally{stopObserving?.();await f?.close();await runtime?.dispose();}
 });
 
 for(const threaded of [false,true])test(`Desert Farm birth consumes one overlapping contact at the exact Stop24 substep (${threaded?'pthread':'standalone'})`,async () => {
   let runtime,f;
   try {
-    if(threaded){
-      const url=process.env.QA_SPATIAL_THREADED?pathToFileURL(resolve(process.env.QA_SPATIAL_THREADED)):
-        new URL('../public/wild-engine/spatial-threaded.mjs',import.meta.url);
-      const {default:factory}=await import(url.href);
-      runtime=await createThreadedSpatialWorld(factory);
-    }
-    const core=runtime?.core??createSpatialWorld(new WebAssembly.Module(readFileSync(process.env.QA_BARRIER_WASM ??
-      new URL('../src/world/wild-engine/spatial-savanna.wasm',import.meta.url))));
+    if(threaded)runtime=await openThreadedSpatial();
+    const core=runtime?.core??standaloneSpatial();
     f=nativeFarmArrivalStopSourceFixture({core,peer:false});
     const {w,actor} = f;
     const session = w.nav_intent_session(), animal = 1000000, body = 2, spawn = 29208, hit = spawn + 1;

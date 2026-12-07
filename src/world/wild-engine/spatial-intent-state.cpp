@@ -35,6 +35,7 @@ int spatial_body_remove(double);
 int spatial_body_count();
 int nav_animal_strike_snapshot(double);
 int nav_animal_crop_state(double);
+int nav_farm_birth_contact_current(double,double,double);
 int spatial_world_route_cached(float,float,float,float);
 int spatial_world_animal_retreat_route(float,float,float,float,double);
 const float* spatial_world_route_ptr();
@@ -686,6 +687,9 @@ struct FarmBirthContact {
   double from,at,animalX,animalZ,animalRadius,resultX,resultZ;
   std::array<uint64_t,3> world;
   uint64_t hit=0;
+  std::shared_ptr<const NativeAnimalRouteRequest> approach;
+  std::array<float,2> approachGoal{};
+  double fallEnd=0;
 };
 struct EncounterRetreatCut {
   uint64_t worker=0,workerBody=0,animal=0,animalBody=0,assignment=0,spawn=0,hit=0,retreatRequest=0;
@@ -1514,6 +1518,21 @@ static bool requestStoppedWaveCrop(IntentState& s,ActiveIntent& intent){
  request->sequence=emitIntentChange(s,intent);
  s.entityRevision++;
  return true;
+}
+static double farmBirthApproachFallDeadline(const IntentState& s,const RouteSlot& route,uint64_t blocker){
+ const auto& contact=s.farmBirthContact;
+ if(!contact||!contact->approach||contact->home->body!=blocker||route.actor!=contact->animal||
+    !route.animalAttackSweep||route.attackGateMechanism||executionWorldStamp()!=contact->world||
+    spatial_body_count()!=2||nav_farm_birth_contact_current(double(contact->home->actor),double(blocker),double(contact->hit))!=1)
+  return 0;
+ const auto intent=s.activeIntents.find(route.actor);
+ if(intent==s.activeIntents.end()||intent->second.retreat)return 0;
+ const auto& source=route.animalRouteBinding?route.animalRouteBinding->source:intent->second.animalRouteRequest;
+ if(source!=contact->approach||route.originX!=source->x||route.originZ!=source->z||route.startTime!=contact->at||
+    route.points.size()!=2||route.points[0]!=contact->approachGoal[0]||route.points[1]!=contact->approachGoal[1]||
+    route.distances.size()!=1||routeTimeAtDistance(route,route.distances.back())>=contact->fallEnd)
+  return 0;
+ return contact->fallEnd;
 }
 #include "spatial-route-reservations.h"
 static const RouteSlot* currentTaskResourceRoute(const IntentState& s,const ActiveIntent& intent){
@@ -5470,6 +5489,45 @@ static int requestAnimalAttackRoute(double actor,double target,double center,con
     s.activeIntents.erase(uint64_t(actor));
   }
   return request;
+}
+
+EMSCRIPTEN_KEEPALIVE int nav_farm_birth_contact_approach(double session,double hit,double actor,double body,double center,
+    double goalX,double goalZ,double fall,double firstX,double firstZ,double yaw,double phase){
+  auto& s=state();auto& contact=s.farmBirthContact;
+  if(!contact||!contact->hit||contact->approach||hit!=double(contact->hit)||session!=double(s.session)||
+     actor!=double(contact->animal)||body!=double(contact->animalBody)||s.effectiveTime!=contact->at||s.clockThrough!=contact->from||
+     !integer(center)||!coordinate(goalX)||!coordinate(goalZ)||!std::isfinite(fall)||fall<.5||fall>8||
+     !std::isfinite(yaw)||!std::isfinite(phase)||s.activeIntents.count(contact->animal)||spatial_body_count()!=2||
+     executionWorldStamp()!=contact->world||s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen||
+     nav_farm_birth_contact_current(double(contact->home->actor),double(contact->home->body),hit)!=1)return -2;
+  const auto target=s.targets.find(uint64_t(center));
+  SpatialBodyView animal;
+  if(target==s.targets.end()||!intactAttackCenter(target->second)||!spatialReadBody(contact->animalBody,animal)||
+     animal.kind!=1||animal.flags!=1||animal.x!=contact->animalX||animal.z!=contact->animalZ||animal.r!=contact->animalRadius)return -2;
+
+  const double dt=contact->at-contact->from,length=std::hypot(goalX-animal.x,goalZ-animal.z),metres=3.8*dt;
+  if(!(length>metres)||!std::isfinite(firstX)||!std::isfinite(firstZ)||
+     std::abs(firstX-(animal.x+(goalX-animal.x)*metres/length))>1e-10||
+     std::abs(firstZ-(animal.z+(goalZ-animal.z)*metres/length))>1e-10||
+     std::abs(yaw-std::atan2(firstX-animal.x,firstZ-animal.z))>1e-10||std::abs(phase-dt)>1e-10||
+     spatial_animal_attack_segment_clear(animal.x,animal.z,goalX,goalZ,animal.r)!=1||
+     spatial_body_segment_clear(body,animal.x,animal.z,firstX,firstZ,-1)!=1)return -3;
+
+  const auto before=animal;
+  if(!spatialMoveBodyFromIntent(contact->animalBody,firstX,firstZ))return -2;
+  animal.x=firstX;animal.z=firstZ;
+  s.attackRouteInput={float(goalX),float(goalZ)};
+  const int result=requestAnimalAttackRoute(actor,center,center,animal,body,1,goalX,goalZ,0,yaw,phase);
+  if(result!=1){
+    spatialMoveBodyFromIntent(contact->animalBody,before.x,before.z);
+    return result;
+  }
+  contact->approach=s.activeIntents.at(contact->animal).animalRouteRequest;
+  contact->approachGoal={float(goalX),float(goalZ)};
+  // The Fall clock starts in the same substep as the hit.
+  contact->fallEnd=contact->from+fall;
+  updateResidencyPinRevision(s,&before,&animal);s.entityRevision++;
+  return 1;
 }
 static bool guardianInterruptBoundary(const IntentState& s,double session){
   const int biome=spatial_world_biome();
