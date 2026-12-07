@@ -1931,6 +1931,7 @@ export function updateRaid(s,dt,nav) {
     if(a.magicDown){if(s.elapsed<a.magicDown.until)continue;delete a.magicDown;}
     if((a.magicStunUntil??0)>s.elapsed)continue;
     if(nav.resumeNativeGuardianImpact?.(s,a))continue;
+    if(nav.nativeFarmBirthContact?.approach(s,a))continue;
     const centerApproachStop=nav.intentTaskPlanner?.claimNativeWaveApproach?.(s,a);
     if(centerApproachStop){
       release(s,a);

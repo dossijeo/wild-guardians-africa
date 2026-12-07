@@ -1,12 +1,16 @@
 import {classifyWorkerEncounter,prepareWorkerEncounter} from './encounters.js';
+import {walkTo} from './game.js';
+import {assignRaidTarget,targetFor} from './raids.js';
 import {nativeEntityNumericId} from '../world/native-entity-id.js';
 import {nativeHomeRequestContinuesHeldFarmArrival} from '../world/native-home-request-reference.js';
 import {sameNativeFarmArrivalRouteReference} from '../world/native-farm-arrival-route.js';
+import {createSpatialNavigationMovement} from '../world/wild-engine/spatial-navigation-movement.js';
 
 export function createNativeFarmBirthContact({session,planner,nav,bodies}){
   const {wasm}=session.core;
   // The candidate spans Farm's Stop24 admission and a single Game substep.
   let retained=null;
+  let publishedContact=null,publishedApproach=null;
 
   function retain(state,worker,animal,spawn,farm){
     if(retained||!farm||state.biome!=='desierto'||state.raid?.daytime!==true||state.raid.animals.length!==1||
@@ -15,6 +19,7 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
        farm.actorId!==nativeEntityNumericId(worker.id)||Math.hypot(worker.x-animal.x,worker.z-animal.z)>=animal.radius+.28)
       return false;
     retained={state,raid:state.raid,worker,animal,spawn,farm,from:state.elapsed};
+    publishedContact=publishedApproach=null;
     return true;
   }
 
@@ -47,6 +52,7 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
     if(!hit?.push||hit.incapacitated||registry.id(animal.id)!==undefined)
       throw Error('Farm birth lost its first contact');
     const animalId=nativeEntityNumericId(animal.id);
+    const world=planner.nativeWorldResourceBoundary();
     const body=registry.publish(animal.id,{x:animal.x,z:animal.z,radius:animal.radius,kind:1,flags:1});
     const args=[home.nativeSession,home.actorId,home.requestSequence,spawn,animalId,body,at,worker.x,worker.z,hit.push.x,hit.push.z];
     try{
@@ -56,7 +62,8 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
       registry.remove(animal.id);
       throw error;
     }
-    const impact={home,body,animalId,at,hit:state.sequence,rng,plan:hit,args,remaining:animal.hitsRemaining-1};
+    const impact={home,body,animalId,at,hit:state.sequence,rng,plan:hit,args,remaining:animal.hitsRemaining-1,
+      world,animalX:animal.x,animalZ:animal.z,animalRadius:animal.radius};
     retained.impact=impact;
     return {home,body,at};
   }
@@ -75,9 +82,54 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
     if(wasm.nav_farm_birth_contact_consume(...impact.args,impact.hit)!==1||
        wasm.nav_farm_birth_contact_current(impact.home.actorId,impact.home.bodyId,impact.hit)!==1)
       throw Error('Farm birth could not consume the exact Stop24 contact');
+    const sequence=wasm.nav_intent_transition_sequence();
+    if(sequence!==impact.home.requestSequence+1)throw Error('Farm birth contact has another native sequence');
+    publishedContact=Object.freeze({home:impact.home,world:impact.world,from,at:impact.at,hit:impact.hit,sequence,
+      animal:impact.animalId,animalBody:impact.body,animalX:impact.animalX,animalZ:impact.animalZ,animalRadius:impact.animalRadius});
     impact.consumed=true;
     delete worker.nativeRouteAdmission;
     return {home:impact.home,body:impact.body,animalId:impact.animalId,hit:impact.hit,from,at:impact.at};
+  }
+
+  function approach(state,animal){
+    const owner=retained,impact=owner?.impact;
+    if(!impact?.consumed||owner.state!==state||owner.raid!==state.raid||owner.animal!==animal)return null;
+    const {worker,from}=owner;
+    const event=state.events.at(-1);
+    if(state.elapsed!==impact.at||owner.approach||event?.type!=='WorkerHit'||event.targetId!==worker.id||
+       event.animalId!==animal.id||event.id!==`event-${impact.hit}`||event.simulationTime!==impact.at||
+       animal.status!=='entering'||animal.path||animal.targetId||animal.reservation||!worker.fallRemaining)
+      throw Error('Farm birth lost the Game boundary for the first approach');
+
+    const selection=targetFor(state,animal,{...nav,intentTaskPlanner:null});
+    const {target,shieldId,approach:route}=selection??{};
+    if(target?.kind!=='center'||shieldId||route?.path?.length!==1||Math.hypot(animal.x-target.x,animal.z-target.z)>=25)
+      throw Error('Farm birth has no direct center approach from Game');
+    const {point,path}=route;
+    const moving={...animal,path:path.map(node=>({...node})),destinationId:point.id};
+    const preview={...state,events:[],raid:{...state.raid,animals:[moving]}};
+    const movement=createSpatialNavigationMovement(session,preview);
+    movement.setActiveBounds(nav.activeBounds);
+    moving.pathVersion=movement.version;
+    const step=impact.at-from;
+    if(walkTo(preview,moving,point,step,movement,{speed:3.8,worker:false,externallyPlanned:true})||!moving.path?.length)
+      throw Error('Farm birth approach has no first interior step');
+
+    session.actorSectorRevision({worker:false,species:animal.species});
+    const {x,z,heading:yaw,motionPhase:phase}=moving;
+    if(wasm.nav_farm_birth_contact_approach(impact.home.nativeSession,impact.hit,impact.animalId,impact.body,
+       nativeEntityNumericId(target.id),point.x,point.z,worker.fallRemaining,x,z,yaw,phase)!==1)
+      throw Error('Farm birth could not admit the first Game approach');
+    Object.assign(animal,{x,z,heading:yaw,motionPhase:phase,status:'walking'});
+    assignRaidTarget(state,animal,{...selection,approach:{point,path:null}},nav);
+    const request=planner.nativeAnimalCropState(animal.id);
+    if(request?.requestSequence!==publishedContact.sequence+1||request.body!==impact.body||
+       request.x!==x||request.z!==z||request.yaw!==yaw||request.phase!==phase)
+      throw Error('Farm birth approach has another native request');
+    const first=Object.freeze({x,z,yaw,phase});
+    publishedApproach=Object.freeze({worker:impact.home.actorId,sequence:publishedContact.sequence,first});
+    owner.approach={first,point,request:request.requestSequence};
+    return owner.approach;
   }
 
   function verify(state){
@@ -86,5 +138,13 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
     if(retained.impact||retained.raid!==state.raid)retained=null;
   }
 
-  return {retain,ready:state=>!!pending(state),prepare,consume,verify};
+  function controlEvent(actor,sequence,at){
+    const proof=publishedContact;
+    if(!proof||proof.at!==at||wasm.nav_intent_session()!==proof.home.nativeSession)return null;
+    if(actor===proof.home.actorId&&sequence===proof.sequence)return {farmBirthContact:proof};
+    if(publishedApproach&&actor===proof.animal&&sequence===proof.sequence+1)return {farmBirthApproach:publishedApproach};
+    return null;
+  }
+
+  return {retain,ready:state=>!!pending(state),prepare,consume,approach,verify,controlEvent};
 }

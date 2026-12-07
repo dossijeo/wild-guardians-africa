@@ -808,6 +808,24 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         throw Error('Worker encounter exhaustion lacks its exact live approach and held worker');
     }
     const successor=event.pendingAnimalCrop==null?null:copyPendingAnimalCrop(event.pendingAnimalCrop);
+    const contact=event.farmBirthContact;
+    const birthApproach=event.farmBirthApproach;
+    let farmBirthContact=null;
+    if(contact!==undefined){
+      const owner=actors.get(event.actorId),home=owner?.pendingHomeRequest,stop=owner?.revoked?.stopProof;
+      if(!contact||!home||!homeRequestCurrent(home,owner)||!sameNativeHomeRequestReference(contact.home,home)||home.version!==2||
+         !stop||!sameNativeWorldBoundary(stop.reference.worldBoundary,contact.world)||contact.world.effectiveTime!==home.requestedAt||
+         clock?.committedThrough!==contact.from||contact.from!==home.requestedAt||contact.at!==event.effectiveTime||
+         !(contact.at>contact.from&&contact.at-contact.from<=.021)||event.sequence!==contact.sequence||event.sequence!==home.requestSequence+1||
+         event.type!=='IntentChanged'||event.state!==0||current||handle||revoked||event.taskId||event.targetId||successor||event.homeRequest||
+         birthApproach!==undefined||!id(contact.hit)||contact.hit<=home.raidSpawnSequence||!id(contact.animal)||!id(contact.animalBody)||
+         contact.animalBody===home.bodyId||contact.animal===home.actorId||!Number.isFinite(contact.animalX)||!Number.isFinite(contact.animalZ)||
+         contact.animalRadius!==1.1||Math.hypot(contact.animalX-home.pose.x,contact.animalZ-home.pose.z)>=home.pose.radius+contact.animalRadius)
+        throw Error('Birth contact does not attest the current stopped Home and overlapping peer');
+      farmBirthContact=Object.freeze({home:copyNativeHomeRequestReference(home),world:copyNativeWorldBoundary(contact.world),
+        from:contact.from,at:contact.at,hit:contact.hit,sequence:contact.sequence,animal:contact.animal,animalBody:contact.animalBody,
+        animalX:contact.animalX,animalZ:contact.animalZ,animalRadius:contact.animalRadius});
+    }
     if(successor?.restoredWorkerImpact)throw Error('Restored worker impact requires a fresh baseline');
     const cohortBody=cropCohortBodies.get(event.actorId);
     const previousCrop=cohortBody===undefined?finishedCrop:finishedCohortCrops.get(event.actorId);
@@ -852,6 +870,9 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     const bornWave=startingWaveBirth??cropWaveBirth;
     const waveBirth=bornWave?.requests[bornWave.index];
     const waitingBody=liveWaveWaiting.get(event.actorId);
+    if(birthApproach!==undefined&&(waveBirth||waitingBody||guardianRetreat||birth!==undefined||cropReservationStop||
+       event.previousWorkerEncounter!==undefined||event.nativeAnimalCrop||event.homeRequest))
+      throw Error('Farm birth approach cannot declare another route owner');
     if(waveBirth){
       if(!(cropBirth||centerBirth)||birth!==undefined||guardianRetreat||current||handle||revoked||event.taskId||
          event.type!=='IntentChanged'||event.state!==6||event.effectiveTime!==bornWave.at||
@@ -921,6 +942,20 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       // Reuse the Home request already proved by the committed Carry stop.
       if(!successor.purpose&&peer.revoked?.stoppedHomeRequest===home&&
          peer.revoked.stopProof?.reference.carryFlight?.raidSpawnSequence===birth.raidSpawnSequence)carryHomeBirth=home;
+    }else if(birthApproach!==undefined){
+      const peer=actors.get(birthApproach?.worker),proof=peer?.farmBirthContact;
+      const sample=birthApproach?.first;
+      if(!proof||actors.size!==1||active.size||peer.state!==0||peer.latestSequence!==proof.sequence||peer.pendingHomeRequest||
+         birthApproach.sequence!==proof.sequence||event.sequence!==proof.sequence+1||event.effectiveTime!==proof.at||
+         !centerBirth||current||handle||revoked||event.taskId||successor.actorId!==event.actorId||successor.actorId!==proof.animal||
+         successor.bodyId!==proof.animalBody||successor.radius!==proof.animalRadius||event.targetId!==successor.targetId||
+         event.type!=='IntentChanged'||event.state!==6||successor.requestSequence!==event.sequence||
+         successor.authorityEpoch!==authorityEpoch||successor.nativeSession!==clock?.nativeSession||
+         !sample||!['x','z','yaw','phase'].every(key=>Number.isFinite(sample[key])&&sample[key]===successor[key])||
+         Math.abs(sample.phase-(proof.at-proof.from))>=1e-10||
+         Math.abs(Math.hypot(sample.x-proof.animalX,sample.z-proof.animalZ)-3.8*sample.phase)>=1e-10||
+         sample.yaw!==Math.atan2(sample.x-proof.animalX,sample.z-proof.animalZ))
+        throw Error('Center approach does not follow its exact birth contact');
     }else if(centerBirth||cropBirth){
       if(!clock||finishedCrop||actors.size||active.size||event.type!=='IntentChanged'||event.state!==6||
          revoked||handle||event.taskId||event.targetId!==successor.targetId||event.sequence!==successor.requestSequence||
@@ -1187,6 +1222,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       worker.encounterRecovery={hit:exhaustion.hit,body:exhaustion.workerBody,at:exhaustion.at};
     }
     if(homeRequest?.recoveryHit)delete actor.encounterRecovery;
+    if(farmBirthContact)actor.farmBirthContact=farmBirthContact;
     if(successor){actor.cropRequest=successor;actor.encounterRetreatRequest=continuedEncounter?successor:null;actor.cropPredecessor=birth||centerBirth||cropBirth||waitingBody||continuedEncounter||guardianRetreat||event.pendingAnimalCrop.previousShieldCrop?null:previousCrop.reference;if(birth)actor.raidFlightBirth=Object.freeze({...birth,carryHome:carryHomeBirth});else if(continuedFlight)actor.raidFlightBirth=continuedFlight;}
     if(waveBirth){
       cropCohortBodies.set(waveBirth.actorId,waveBirth.bodyId);

@@ -98,6 +98,12 @@ for(const threaded of [false,true])test(`Desert Farm birth consumes the Game hit
     assert.equal(event.simulationTime,at);
     assert.deepEqual(impacts,[{event,current:1,clock:home.requestedAt,
       pose:{x:worker.x,z:worker.z,radius:home.pose.radius,kind:0,flags:1}}]);
+    const controlSequence=w.nav_intent_transition_sequence();
+    const proof=contact.controlEvent(f.actor,controlSequence,at)?.farmBirthContact;
+    assert.deepEqual([proof.home.actorId,proof.home.bodyId,proof.hit,proof.sequence,proof.from,proof.at],
+      [f.actor,home.bodyId,hit,controlSequence,from,at]);
+    assert.equal(contact.controlEvent(f.actor,controlSequence+1,at),null);
+    assert.equal(contact.controlEvent(f.actor,controlSequence,from),null);
     assert.equal(worker.nativeRouteAdmission,undefined);
     assert.equal(animal.hitsRemaining,3);
     updateWorkerEncounters(state,nav);

@@ -216,7 +216,7 @@ function heldFarmMatchesGame(state,worker,held){
     Object.keys(pose).every(key=>pose[key]===held.pose[key])&&Object.keys(goal).every(key=>goal[key]===request.goal[key]);
 }
 
-export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRaidFlight=false,nativeWorkerLifecycle=false,qualifyRaidEncounter=false,authorityEpoch=globalThis.crypto.randomUUID(),onNativeWorldResources=null}={}){
+export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRaidFlight=false,nativeWorkerLifecycle=false,qualifyRaidEncounter=false,authorityEpoch=globalThis.crypto.randomUUID(),onNativeWorldResources=null,farmBirthControlFor=null}={}){
   if(onNativeWorldResources!==null&&typeof onNativeWorldResources!=='function')throw TypeError('Invalid native world resource observer');
   if(typeof authorityEpoch!=='string'||!authorityEpoch||authorityEpoch.length>256)
     throw TypeError('Expected an authority epoch for native route handles');
@@ -806,6 +806,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         stoppedRetreat?.bodyId===pendingCrop.bodyId&&pendingCrop.purpose==='retreat'||
         liveAnimalWave?.raid===owningState.raid&&liveAnimalWave.cohort.waiting?.some(q=>q.actorId===pendingCrop.actorId&&q.bodyId===pendingCrop.bodyId));
       return {...(waveApproachCut?{waveApproachCut}:{}),...(waveRetreatCut?{waveRetreatCut}:{}),
+        ...farmBirthControlFor?.(data[at],data[at+8],data[at+9]),
         ...(waveCropLoss?{waveCropLoss,waveCropLossEventId:cropLoss.lossEventId}:{}),...(exhausted?{nativeEncounterExhaustion:exhausted}:{}),
         ...(guardianRetreat?{pendingAnimalCrop:pendingCrop,previousGuardianInterrupt:guardianRetreatRequest.source.revocation}:{}),
         ...(waveBirth||waveWaitSuccessor||waveCropReplan?{pendingAnimalCrop:pendingCrop,...(firstBirth?{cropWaveBirth:liveAnimalWave.cohort}:{})}:{}),
@@ -7186,10 +7187,10 @@ function structureCondition(structure){
 // deliver committed deltas at action boundaries; ordinary movement never
 // invokes the native planner. A pending physical result gets one bounded
 // recovery retry in case a dynamic obstruction produced no reliable event.
-export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,carryRaidFlight=false,nativeWorkerLifecycle=false,qualifyRaidEncounter=false,retrySeconds=8,authorityEpoch,onNativeWorldResources=null,onNativeAnimalDeparted=null,onNativeRefugeReturn=null,repairFlightTicket=()=>0}={}){
+export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,carryRaidFlight=false,nativeWorkerLifecycle=false,qualifyRaidEncounter=false,retrySeconds=8,authorityEpoch,onNativeWorldResources=null,onNativeAnimalDeparted=null,onNativeRefugeReturn=null,repairFlightTicket=()=>0,farmBirthControlFor=null}={}){
   if(!Number.isFinite(retrySeconds)||retrySeconds<=0)
     throw RangeError('retrySeconds must be positive');
-  const bridge=createSpatialIntentBridge(session,{qualifyFarmFlee,carryRaidFlight,nativeWorkerLifecycle,qualifyRaidEncounter,authorityEpoch,onNativeWorldResources});
+  const bridge=createSpatialIntentBridge(session,{qualifyFarmFlee,carryRaidFlight,nativeWorkerLifecycle,qualifyRaidEncounter,authorityEpoch,onNativeWorldResources,farmBirthControlFor});
   const eligible=new Set(),requests=new Map(),animalRequests=new Map(),
     workerPlanCounts=new Map(),animalPlanCounts=new Map(),
     workerPeakPerMinute=new Map(),animalPeakPerMinute=new Map(),

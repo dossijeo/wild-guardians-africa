@@ -451,5 +451,15 @@
       "overlapAndClearCorridor": "2/2"
     }
   },
-  "boundary": "The installed WASM and Game own the first contact once selected. The native Route26 first step and reservation are installed. Private selection and successors preserve the original approach, three impacts, wounded flight, retreat, RaidEnded and civil return through the first Idle draw. The terminal civil checkpoint restores and draws in a new session. Ordinary selection and Draw integration, active checkpoints and real GPU remain open."
+  "gameAndDrawFarmBirthApproach": {
+    "scope": "Production Game selects the approach after the consumed WorkerHit. The authority publishes the two native intent receipts and the production Draw control validates their Stop24, body, sequence and sample. The test selects the overlapping birth and supplies the successors after Route26 in a private overlay.",
+    "privateWasmSha256": "3bc7249df153cb0b3e6c2d3dba37cd411090d362130efc4e2df04af62f7bbff5",
+    "originalApproach": {"target": "structure-2", "request": 7, "firstStepAt": 10.819999999999983,
+      "firstDraw": {"at": 10.819999999999983, "ticket": 6, "body": 2, "relativeTime": 0},
+      "secondStepAt": 10.839999999999982, "firstIdleDraw": 25.819999999999663},
+    "controls": {"installedNativeAndGame": "4/4", "ordinaryGameDrawAndHome": "73/73",
+      "privateOverlapAndClearCorridor": "2/2", "foreignContactSequenceAndClearCorridor": "2/2",
+      "alteredSamplePhaseAndClearCorridor": "2/2"}
+  },
+  "boundary": "The installed WASM, Game, authority and Draw own WorkerHit and the first Route26 once the overlapping birth is selected. Private selection and successors preserve the original approach, three impacts, wounded flight, retreat, RaidEnded and civil return through the first Idle draw. The terminal civil checkpoint restores and draws in a new session. Ordinary selection, successor integration from Strike27, active checkpoints and real GPU remain open."
 }

@@ -296,7 +296,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   // Binding never republishes or upserts a body after native execution owns it.
   if(nativeRosterSupported)nativeBodies=createSpatialDynamicBodies(session.core.wasm);
   if(restoringFarmFlight)savedFlight.worker.nativeRouteAdmission='pending-farm-flight-restore';
+  let nativeFarmBirthContact=null;
   const planner=createEventDrivenTaskPlanner(session,{qualifyFarmFlee:qualifyFarmFlee||ordinaryRaidFlight||!!savedFlight||!!savedRefuge,carryRaidFlight:mixedFlight,nativeWorkerLifecycle,
+    farmBirthControlFor:nativeEncounter?(...args)=>nativeFarmBirthContact?.controlEvent(...args):null,
     qualifyRaidEncounter:nativeEncounter,repairFlightTicket:source=>{
     const repair=repairFlightProposal;
     return repair?.actorId===source.actorId&&repair.actionSequence===source.sourceSequence&&repair.targetId===source.targetId&&
@@ -330,7 +332,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   nativeIntentControl=createNativeIntentControlCohort({observe:planner.observeNativeIntentControl,
     publicationOptions:{advanceDrawClock},onError:error=>onNativeIntentControlError?.(error)});
   const nav=createSpatialNavigationMovement(session,game);stopTasks=planner.observeTasks(game);stopWorld=planner.observeWorld(game);nav.intentTaskPlanner=planner;nav.raidEntryResident=(entry,radii)=>[...raidEntryChunks(entry,radii)].every(key=>loaded.has(key));if(raidWaitBindings!==null||savedWaitBindings!==null)restoreRaidWaitBindings(game,nav,raidWaitBindings??savedWaitBindings);
-  if(nativeEncounter)nav.nativeFarmBirthContact=createNativeFarmBirthContact({session,planner,nav,bodies:()=>nativeBodies});
+  if(nativeEncounter)nav.nativeFarmBirthContact=nativeFarmBirthContact=createNativeFarmBirthContact({session,planner,nav,bodies:()=>nativeBodies});
   if((savedWorkerLifecycle===1||savedCropWave)&&game.workers.some(worker=>worker.status==='home'&&!planner.nativeWorkerHomeInactive(worker.id)))
    throw Error('Saved native worker is not inactive at home');
   function projectNativeGateLeaves(){
