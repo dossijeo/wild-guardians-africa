@@ -1724,6 +1724,22 @@ export function workerAtVillageEntry(worker,entry,nav){
     nav.segmentClear?.(worker,entry,radius,null,true)??false;
 }
 const taskActionDuration=(kind,speed)=>(kind==='initial'?7.2:kind==='water'?3.4:kind==='harvest'?3.6:kind==='repair'?3.8:1)/speed;
+
+export function advanceWorkerFarmArrival(s,w,center,dt,nav,{urgent=false,workerProfile=null}={}){
+  let mark=workerProfile?performance.now():0;
+  const arrival={...center,...centerServicePoint(center,s,.8),id:`arrival-${center.id}`};
+  if(workerProfile){workerProfile.arrivalPoint+=performance.now()-mark;mark=performance.now();}
+  const reached=walkTo(s,w,arrival,dt,nav,{motion:{urgent}});
+  if(workerProfile){workerProfile.arrivalWalk+=performance.now()-mark;mark=performance.now();}
+  // Several paid workers share one authored center entrance. Reaching its
+  // clear approach zone is sufficient when a coworker occupies the exact point.
+  const nearEntrance=w.path?.length>0&&w.destinationId===arrival.id&&
+    w.pathVersion===nav.version&&dist(w,arrival)<=2&&
+    (nav.segmentClear?.(w,arrival,w.radius??.28,null,true)??false);
+  if(workerProfile)workerProfile.arrivalEntrance+=performance.now()-mark;
+  return reached||nearEntrance;
+}
+
 function updateWorkers(s,dt,nav) {
   nav.dynamicBodies?.sync(s);
   const reserve=()=>{if(!nav.tickProfile)return reserveAvailableTasks(s,nav);const started=performance.now();try{return reserveAvailableTasks(s,nav);}finally{nav.tickProfile.reservations+=performance.now()-started;}};
@@ -1835,20 +1851,8 @@ function updateWorkers(s,dt,nav) {
          nav.intentTaskPlanner.nativePendingTaskHomeSource?.(s,w)?.restoredHome)continue;
       if(ended&&!['acting','carrying'].includes(w.status)) {cancelIdle(w);releaseTask(s,w);w.status='returning';w.path=null;notifyWorkerPlanningChange(s,w);continue;}
       if(w.status==='arriving') {
-        let arrivalMark=workerProfile?performance.now():0;
-        const arrival={...center,...centerServicePoint(center,s,.8),id:`arrival-${center.id}`};
-        if(workerProfile){workerProfile.arrivalPoint+=performance.now()-arrivalMark;arrivalMark=performance.now();}
-        const reached=walkTo(s,w,arrival,dt,nav,
-          {motion:{urgent:!w.raidReturn&&(urgency?urgency.urgent(w):urgentWork(s,w))}});
-        if(workerProfile){workerProfile.arrivalWalk+=performance.now()-arrivalMark;arrivalMark=performance.now();}
-        // Several paid workers share one authored center entrance. Reaching
-        // its clear approach zone is sufficient; insisting on the occupied
-        // exact point can strand later arrivals behind an idle coworker.
-        const nearEntrance=w.path?.length>0&&w.destinationId===arrival.id&&
-          w.pathVersion===nav.version&&dist(w,arrival)<=2&&
-          (nav.segmentClear?.(w,arrival,w.radius??.28,null,true)??false);
-        if(workerProfile)workerProfile.arrivalEntrance+=performance.now()-arrivalMark;
-        if(reached||nearEntrance){
+        const urgent=!w.raidReturn&&(urgency?urgency.urgent(w):urgentWork(s,w));
+        if(advanceWorkerFarmArrival(s,w,center,dt,nav,{urgent,workerProfile})){
           w.path=null;w.destinationId=null;w.status='idle';w.raidReturn=false;
           notifyWorkerPlanningChange(s,w);
         }

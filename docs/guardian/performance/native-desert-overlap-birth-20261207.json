@@ -400,7 +400,17 @@
     "idleRestore": {"at": 25.819999999999663, "worker": "worker-900011", "worldTicket": 4, "bodyInNewSession": 1,
       "relativeTime": 0, "acquisitions": ["initial-idle-body","idle-cycle"], "savedPoseAndIdleStatePreserved": true},
     "negativeControls": {"farTerminal": -3, "foreignRequest": -2, "duplicateCorridorBinding": -2, "runningFarmSaveAvailable": false},
-    "controls": {"retainedCorridorIdleDrawAndReload": "2/2", "ordinaryFarmArrivedHomeControl": "23/23"},
+    "controls": {
+      "retainedCorridorIdleDrawAndReload": "2/2",
+      "ordinaryFarmArrivedHomeControl": "23/23",
+      "ordinaryGameAndFarmArrival": "94/94",
+      "isolatedFarmArrivalAgainstFullGameTick": {
+        "substeps": 190,
+        "stepSeconds": 0.02,
+        "identical": ["elapsed", "x", "z", "heading", "walkPhase", "runPhase", "arrived"],
+        "overlapAndClearCorridor": "2/2"
+      }
+    },
     "canonicalBinariesInstalled": false
   },
   "boundary": "The private run now preserves the original approach, three impacts, wounded flight, retreat, RaidEnded and civil return through the first Idle draw. The terminal civil checkpoint restores and draws in a new session. Checkpoints during the encounter and active return are not qualified by this test. Production integration and real GPU remain open."
