@@ -2446,6 +2446,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       workers.every((worker,index)=>game.workers[index]===worker&&motion[index]?.()));
     const raid=game.raid,stopped=raid&&qualifyAnimalCrop?raid.animals[0]:null;
     const guardian=nativeGuardianImpactCurrent(game)?nativeGuardianImpact:null;
+    const guardianExit=!guardian&&stopped?currentGuardianExit(stopped.id):null;
+    const guardianExitCurrent=()=>!!guardianExit&&currentGuardianExit(stopped.id)===guardianExit&&
+      !restoringPhysics&&!physicsInitializing&&physics?.actorIds.length===1&&physics.actorIds[0]===stopped.id;
     const guardianCurrent=()=>!!guardian&&nativeGuardianImpact===guardian&&
       !restoringPhysics&&!physicsInitializing&&physics?.actorIds.length===1&&physics.actorIds[0]===guardian.animal.id&&
       nativeGuardianImpactCurrent(game);
@@ -2519,7 +2522,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       return !!impact&&finished?.body===held.body&&finished.attackId===held.strike.attackId&&finished.purpose===held.purpose;
     };
     let terminalStrike=null;
-    const cohortCurrent=()=>guardian?guardianCurrent():
+    const cohortCurrent=()=>guardian?guardianCurrent():guardianExit?guardianExitCurrent():
       (civilShieldPhysicsAvailable()||shieldSettledGuardianPhysics(stopped))&&
       (terminalStrike?completedImpact():subject?.()===true);
     if(closed||nativeStructurePreparation||!nativeProduction||!nativeResourcePreparation||
@@ -2533,11 +2536,14 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       game.spells.includes(spell)&&session.shieldPolygonId(spell.id)===polygonId;
     const expiredRequest=approach&&!approach.binding?{actorId:stopped.id,requestSequence:approach.requestSequence,
       previousStrike:approach.previousStrike}:null;
-    const cancelCrop=approach?{actorId:stopped.id,requestSequence:approach.requestSequence,
+    // Surface cannot adopt this pending route until the visual exit is over.
+    // Retire its preparation at this cut and keep the request for the new world.
+    const cancelCrop=guardianExit?{actorId:stopped.id,requestSequence:guardianExit.pending.requestSequence,kind:'animal-crop-route'}:
+      approach?{actorId:stopped.id,requestSequence:approach.requestSequence,
       kind:approach.binding?'animal-crop-strike':'animal-crop-route'}:null;
     const civilBodies=nativeWorkerLifecycle&&!game.raid&&!workdayCut?workers.map(worker=>nativeBodies.id(worker.id)):null;
     const beforeQuiescence=game.elapsed;
-    if(pendingKind){
+    if(pendingKind&&!guardianExit){
       // An unrelated Shield can wait for the pending action to acquire at the
       // current clock. No other request may supply that acquired pose.
       if(nativeProduction.status().phase==='idle')nativeProduction.wake(stopped.id);
@@ -2553,7 +2559,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
          worker===game.workers[index]&&civilBodies[index]===nativeBodies.id(worker.id))){
       for(const [index,worker] of workers.entries())if(!motion[index]?.())motion[index]=captureShieldExpiryWorker(worker);
     }
-    if(pendingKind&&current()&&game.elapsed===beforeQuiescence){
+    if(pendingKind&&!guardianExit&&current()&&game.elapsed===beforeQuiescence){
       const next=readAnimal();
       subject=null;
       if(next&&sameAdmissionOrigin(next,pending)){

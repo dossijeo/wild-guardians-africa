@@ -263,8 +263,18 @@ En NVIDIA, el cuadro 117 presentó la ruta retomada a 990,95 s con edad cero.
 El cuadro 171 retiró el polígono 10 a 996,30 s y presentó la misma referencia
 con 5,45 s de edad. El READY retenido conservó el Escudo y Draw drenó al
 cerrar. El ensayo partió de un guardado de calificación con 14 s restantes
-de Escudo. La caducidad dentro de la transición de salida sigue pendiente.
+de Escudo.
 [Recibo físico](performance/native-shield-after-guardian-20261207.json).
+
+Si la caducidad cae durante la transición de salida, la autoridad cancela
+la preparación pendiente de Route26 y conserva su solicitud en WASM.
+Kind4 retira Escudo en el instante previsto. Surface vuelve a preparar
+la marcha para el nuevo mundo cuando termina la transición. Con 7,8 s
+restantes en el mismo guardado de calificación, NVIDIA dibujó la retirada
+en el cuadro 125 a 990,10 s y la marcha en el 126 a 991,45 s, con el mismo
+cuerpo y edad inicial cero. El control CPU retiene el primer READY y
+verifica la cancelación, la misma secuencia, el destino y la fase.
+[Recibo y contraste de base](performance/native-shield-pending-guardian-exit-20261207.json).
 
 NVIDIA presentó el Strike27 restaurado en el cuadro 58 a 991,10 s, con el
 cuerpo 1 y 0,20 s del clip ya transcurridos. La prueba fijó 0,85 s restantes

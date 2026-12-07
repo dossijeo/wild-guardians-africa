@@ -25,7 +25,7 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
  let graphics=await fixture({capabilities:{nativeAnimalCropVersion:1,width:20,height:10,format:'rgba8unorm',nativeTaskRouteStopVersion:1,nativeTaskRouteStopClockVersion:1,nativeTaskRouteStopGateVersion:1,nativeBarrierAdditionVersion:1,nativeBarrierAdditionClockVersion:1,nativeRestoredWallRepairVersion:1,nativeFarmArrivalVersion:1,nativeFarmArrivalStopVersion:1,nativeFarmArrivalStopClockVersion:1,nativeFarmArrivalStopGateVersion:1,nativeTaskStartVersion:1,nativeTaskSettlementVersion:1,nativeInitialIdleBodyVersion:1,nativeIdleCycleVersion:1,nativeTaskConsequenceVersion:1,nativeDeferredResumeVersion:1,nativeTaskActionVersion:1,nativeTaskActionRestoreVersion:1,nativeTaskActionClockVersion:1,nativeResumeVersion:1,nativeSuspendedVersion:1,nativeHomeRouteVersion:1,nativeIdleStrollVersion:1,nativeIdleStrollStopVersion:1,nativeIdleStrollStopClockVersion:1,nativeIdleStrollStopGateVersion:1,nativeHomeArrivalVersion:1},onRetainedHomeFlight},{intentControl:{port:drawPort,session:controlSession},absoluteNow:drawNow});
  const originalGraphics=graphics,records=[];
  let resourcePorts=new MessageChannel();
- let confirmed=state;
+ let confirmed=state,confirmedRecoveryExit=null;
  function cropCohortGroups(exclude){
   const latest=new Map();
   for(const record of records)if(record.cropBinding&&record.cropGraphics===graphics)
@@ -112,6 +112,7 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
    if(options.signal.aborted)throw new DOMException('Preparation cancelled','AbortError');
    const lastActorPacket=records.findLast(item=>item.committed&&item.kind!=='shield');
    const stopped=records.findLastIndex(item=>item.committed&&item.resources.nativeShieldCropStop)>records.indexOf(lastActorPacket);
+   const recoveryExit=lastActorPacket?.cropBinding&&confirmedRecoveryExit==='animal-'+lastActorPacket.cropBinding.reference.actorId;
    const packet=resources.preparedWorkdayShield?
       await preparedWorldDraw({...graphics,clock},resources.worldBoundary,0,options.signal,(()=>{
        const start=resources.worldBoundary.effectiveTime,end=resources.preparedWorkdayShield.home?.requestedAt??resources.preparedWorkdayShield.end;
@@ -124,7 +125,7 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
       })()):resources.nativeShieldCropStop?
     await prepareExistingGroup(graphics,[],{clock,nativeWorldBoundary:resources.worldBoundary,preparedShieldCropStop:resources.nativeShieldCropStop},options.signal):
     resources.nativeShieldCropExpiry?await prepareExistingGroup(graphics,[],{clock,nativeWorldBoundary:resources.worldBoundary,preparedShieldCropExpiry:resources.nativeShieldCropExpiry},options.signal):
-    stopped?await prepareExistingGroup(graphics,[],{clock,nativeWorldBoundary:resources.worldBoundary},options.signal):lastActorPacket?.cropGroup?await prepareExistingGroup(graphics,lastActorPacket.cropGroup,{clock,nativeWorldBoundary:resources.worldBoundary},options.signal):drawAllFarmActors?await prepareExistingGroup(graphics,[...farmGroups.values()],{clock,nativeWorldBoundary:resources.worldBoundary},options.signal):lastActorPacket?.kind==='home-arrival'?
+    stopped||recoveryExit?await prepareExistingGroup(graphics,[],{clock,nativeWorldBoundary:resources.worldBoundary},options.signal):lastActorPacket?.cropGroup?await prepareExistingGroup(graphics,lastActorPacket.cropGroup,{clock,nativeWorldBoundary:resources.worldBoundary},options.signal):drawAllFarmActors?await prepareExistingGroup(graphics,[...farmGroups.values()],{clock,nativeWorldBoundary:resources.worldBoundary},options.signal):lastActorPacket?.kind==='home-arrival'?
     await prepareExistingGroup(graphics,[],{clock,nativeWorldBoundary:resources.worldBoundary},options.signal):
     await preparedWorldDraw({...graphics,clock},resources.worldBoundary,0,options.signal);
    packet.presented.catch(()=>{});record.packet=packet;
@@ -258,7 +259,13 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
   command(command){
    const response=authority.execute({...command,sequence:++sequence});
    if(drawCropCohort){
-    const remember=value=>{if(typeof value?.snapshot==='string')confirmed=JSON.parse(value.snapshot);return value;};
+    const remember=value=>{
+     if(typeof value?.snapshot==='string'){
+      confirmed=JSON.parse(value.snapshot);
+      confirmedRecoveryExit=value.physicsPose?.visualTransition==='recovery-exit'?value.physicsPose.actorId:null;
+     }
+     return value;
+    };
     return response instanceof Promise?response.then(remember):remember(response);
    }
    return response;
