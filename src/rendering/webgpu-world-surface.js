@@ -1224,6 +1224,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
          animal?.targetId===(pending.purpose==='center'?'structure-':'plant-')+pending.targetId)&&
         animal.x===pending.x&&animal.z===pending.z&&animal.heading===pending.yaw&&animal.motionPhase===pending.phase:
         beforeGuardianImpact?!animal?.magicDown&&animal?.targetId===null&&state.elapsed<guardianFall.impactAt:
+        guardianFall.awaitingRoute?!animal?.magicDown&&animal?.targetId===null&&animal.reservation===null:
         animal?.magicDown?.phase===guardianFall.phase;
       return state.raid?.animals.length===1&&animal.id===guardianFall.pose.actorId&&phaseCurrent&&
         animal.hitsRemaining===guardianFall.quota&&animal.magicImpact?.at===guardianFall.hitAt&&

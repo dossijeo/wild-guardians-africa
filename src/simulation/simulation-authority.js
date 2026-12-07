@@ -2677,6 +2677,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(!resumeNativeGuardianImpact(game,guardian.animal)||
          !['committed','unchanged'].includes(planner.commitNativeCausalClock({rate:guardianCut.rate,paused:!!game.pauses.length||!!game.result}).status))
         throw Error('Guardian exit lost its owner after Shield removal');
+      if(nativeGuardianImpact===guardian)guardian.shieldExitBoundary=result.worldBoundary;
     }
     if(shelteredCut)shelteredWorkdayShield={
       prepared:result.acquiredWorkdayShield.prepared,acquired:result.worldBoundary,...(dawn?{dawn}:{})};
@@ -3893,13 +3894,16 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const {animal,impact,interrupted,remaining,reference,assignmentSequence,terminalPhase,pending}=record;
     const at=game.elapsed,impactAt=guardianImpactTime(impact),clock=planner.nativeCausalClock(),world=planner.nativeWorldResourceBoundary();
     const beforeImpact=!pending&&!animal.magicDown&&at>=impact.at&&at<impactAt;
-    const phase=pending?'recovery-exit':beforeImpact?'before-impact':animal.magicDown?.phase;
+    const awaitingRoute=!pending&&!animal.magicDown&&!beforeImpact&&record.shieldExitBoundary?.effectiveTime===at&&
+      sameNativeWorldBoundary(record.shieldExitBoundary,world)&&!planner.nativePendingAnimalCrop();
+    const exiting=!!pending||awaitingRoute;
+    const phase=exiting?'recovery-exit':beforeImpact?'before-impact':animal.magicDown?.phase;
     if(!phase||clock?.committedThrough!==at||!world)return null;
     const pose=beforeImpact?physics.pendingImpactPose(animal.id):physics.poses({activeOnly:true})?.find(sample=>sample.actorId===animal.id&&sample.active&&
-      sample.visualTransition===(pending?'recovery-exit':undefined));
+      sample.visualTransition===(exiting?'recovery-exit':undefined));
     if(!pose)return null;
     return copyRecoveredGuardianFall({version:1,...interrupted,at,phase,quota:remaining,hitAt:impact.at,
-      impactAt,reference,assignmentSequence,terminalPhase,pose,...(pending?{pending}:{})},world);
+      impactAt,reference,assignmentSequence,terminalPhase,pose,...(pending?{pending}:awaitingRoute?{awaitingRoute:true}:{})},world);
   }
   function recoverableCropWaveRequest(kind,actorId){
     if(!game.raid||game.raid.animals!==activeCropWave||!civilShieldPhysicsAvailable()||

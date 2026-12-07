@@ -1,5 +1,7 @@
 # Objetivo activo: completar la migración integrada Wild Guardians
 
+En Desierto 712, el relevo de Draw al vencer Escudo y terminar la caída conserva la pose de salida aunque el planificador todavía no pueda solicitar Route26. El facóquero mantiene su cuota y vuelve a planificar sobre el mundo adquirido cuando se libera una trayectoria. [Recibo](performance/native-desert-guardian-shield-exit-wait-20261207.json).
+
 En Desierto 712, la retirada de Escudo y la salida de Rapier ya comparten un subpaso. GO adquiere la retirada antes de que Route26 elija el cultivo. El relevo de Draw mantiene la solicitud y la pose del cuerpo original, y el sucesor se presenta a edad cero. [Recibo del corte exacto](performance/native-desert-guardian-shield-exit-20261207.json).
 
 El build WebGPU empaqueta el juego. La verificación de tamaño para itch.io sigue abierta desde la revisión anterior, con 1.251 archivos y unos 790 MB frente a los límites del verificador de 1.000 archivos y 500 MB. [Medición de ambos paquetes](performance/native-desert-guardian-shield-exit-20261207.json).

@@ -981,8 +981,10 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       }else if(guardianFall){
         const animal=owningState?.raid?.animals[0];
         const beforeImpact=guardianFall.phase==='before-impact',pending=guardianFall.pending;
-        const phaseCurrent=beforeImpact?!animal?.magicDown&&animal?.targetId===null&&animal?.magicImpact?.at===guardianFall.hitAt&&
-          guardianImpactTime(animal.magicImpact)===guardianFall.impactAt:animal?.magicDown?.phase===guardianFall.phase;
+        const unassigned=!animal?.magicDown&&animal?.targetId===null&&animal?.magicImpact?.at===guardianFall.hitAt&&
+          guardianImpactTime(animal.magicImpact)===guardianFall.impactAt;
+        const phaseCurrent=beforeImpact?unassigned:guardianFall.awaitingRoute?
+          unassigned&&animal.reservation===null&&!readPendingAnimalCrop(false):animal?.magicDown?.phase===guardianFall.phase;
         const sourceCurrent=pending?
           !animal?.magicDown&&sameGuardianPendingRequest(readPendingAnimalCrop(false)??undefined,pending):
           phaseCurrent&&nativeGuardianApproachCurrent(guardianFall);

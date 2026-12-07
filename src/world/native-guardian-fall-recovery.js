@@ -8,6 +8,7 @@ export function copyRecoveredGuardianFall(value,world){
  const reference=copyNativeAnimalCropReference(value?.reference,value?.reference?.kind);
  const beforeImpact=phase==='before-impact',exiting=phase==='recovery-exit';
  const pending=value?.pending===undefined?null:copyPendingAnimalCrop(value.pending);
+ const awaitingRoute=value?.awaitingRoute===true;
  if(version!==1||![actor,body,session,revocation].every(n=>Number.isSafeInteger(n)&&n>0)||
     !Number.isSafeInteger(quota)||quota<0||typeof retreat!=='boolean'||!beforeImpact&&!exiting&&!['falling','rolling','recovering'].includes(phase)||
     ![at,hitAt,impactAt,terminalPhase].every(Number.isFinite)||at<hitAt||impactAt<hitAt||beforeImpact!==(at<impactAt)||
@@ -18,7 +19,9 @@ export function copyRecoveredGuardianFall(value,world){
     world.authorityEpoch!==reference.worldBoundary.authorityEpoch||world.nativeSession!==session||
     world.ticket<reference.worldBoundary.ticket||world.effectiveTime<reference.worldBoundary.effectiveTime||
     world.ticket===reference.worldBoundary.ticket&&world.effectiveTime!==reference.worldBoundary.effectiveTime||
-    exiting!==!!pending||pending&&(pending.actorId!==actor||pending.bodyId!==body||pending.nativeSession!==session||
+    value.awaitingRoute!==undefined&&!awaitingRoute||exiting!==(!!pending||awaitingRoute)||
+    awaitingRoute&&(pending||world.effectiveTime!==at||world.ticket<=reference.worldBoundary.ticket)||
+    pending&&(pending.actorId!==actor||pending.bodyId!==body||pending.nativeSession!==session||
       pending.authorityEpoch!==world.authorityEpoch||pending.requestSequence!==revocation+1||pending.restore||pending.restoredWorkerImpact||
       (pending.purpose==='retreat')!==retreat||pending.radius!==reference.radius||pending.phase<reference.phase||pending.phase>terminalPhase)||
     pose?.actorId!=='animal-'+actor||pose.active!==!beforeImpact||pose.visualTransition!==(exiting?'recovery-exit':undefined)||
@@ -27,7 +30,7 @@ export function copyRecoveredGuardianFall(value,world){
     new Set(pose.bones.map(bone=>bone.name)).size!==pose.bones.length)
   throw Error('Invalid held Guardian fall');
  const bones=pose.bones.map(({name,transform})=>({name,transform:[...transform]}));
- return {version,...Object.fromEntries(fields.map(key=>[key,value[key]])),reference,...(pending?{pending}:{}),
+ return {version,...Object.fromEntries(fields.map(key=>[key,value[key]])),reference,...(pending?{pending}:awaitingRoute?{awaitingRoute:true}:{}),
   pose:{actorId:pose.actorId,active:pose.active,...(exiting?{visualTransition:'recovery-exit'}:{}),root:[...pose.root],model:[...pose.model],bones}};
 }
 
@@ -45,6 +48,7 @@ export function sameRecoveredGuardianPose(a,b){
 
 export function sameRecoveredGuardianFall(a,b){
  return a?.version===1&&b?.version===1&&fields.every(key=>a[key]===b[key])&&
+  a.awaitingRoute===b.awaitingRoute&&
   !!a.reference?.worldBoundary&&!!b.reference?.worldBoundary&&sameNativeAnimalCropReference(a.reference,b.reference)&&
   sameGuardianPendingRequest(a.pending,b.pending)&&sameRecoveredGuardianPose(a.pose,b.pose);
 }

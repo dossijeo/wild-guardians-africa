@@ -4,6 +4,7 @@ import {createConfirmedPresentationClock} from '../src/rendering/confirmed-prese
 import {createConfirmedPresentationStream} from '../src/rendering/confirmed-presentation-stream.js';
 import {normalizeConfirmedAnimalPose,validateConfirmedAnimalPose} from '../src/rendering/confirmed-animal-pose.js';
 import {createWebGpuAnimalRoster} from '../src/rendering/webgpu-animal-roster.js';
+import {BeastCombatPhysics} from '../src/rendering/beast-combat-physics.js';
 import {prepareAnimalClips} from '../src/rendering/animal-actions.js';
 import {ANIMAL_ACTIONS} from '../src/simulation/animal-actions-data.js';
 import {createPresentationRecoveryJournal} from '../src/simulation/presentation-recovery-journal.js';
@@ -25,7 +26,7 @@ import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
 import {originalRig} from './helpers/native-animal-crop-rig.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 
-for(const [phase,holdFirst,shieldLoss,desert,queuedTutorial,shieldAtExit] of [
+for(const [phase,holdFirst,shieldLoss,desert,queuedTutorial,shieldAtExit,waitForRoute] of [
  ['before-impact',false],['falling',false],['rolling',false],['recovering',false],['recovery-exit',false],['recovery-exit',true],
  ['falling',false,'in READY'],['falling',false,'after GO'],['falling',false,'after submit'],
  ...['before-impact','falling','rolling','recovering','recovery-exit'].map(phase=>[phase,false,null,true]),
@@ -34,9 +35,10 @@ for(const [phase,holdFirst,shieldLoss,desert,queuedTutorial,shieldAtExit] of [
  ['recovering',false,'after GO',true,true],
  ['recovering',false,'in READY',true,false,true],
  ['recovery-exit',false,'after GO',true,false,true],
- ['recovery-exit',false,'after submit',true,false,true]
+ ['recovery-exit',false,'after submit',true,false,true],
+ ['recovery-exit',false,'after GO',true,false,true,true]
 ])
-test(`the held Guardian fall in ${phase} in ${desert?'Desert':'Savanna'} replays and resumes after the skinned submit (${shieldLoss?`Shield ${shieldLoss}`:holdFirst?'hold first':'retirement first'}${queuedTutorial?', tutorial in flight':''}${shieldAtExit?', expiry at exit':''})`,{timeout:20000},async()=>{
+test(`the held Guardian fall in ${phase} in ${desert?'Desert':'Savanna'} replays and resumes after the skinned submit (${shieldLoss?`Shield ${shieldLoss}`:holdFirst?'hold first':'retirement first'}${queuedTutorial?', tutorial in flight':''}${shieldAtExit?', expiry at exit':''}${waitForRoute?', route unavailable':''})`,{timeout:20000},async()=>{
  const fixture=desert?(shieldLoss?'desierto712-d1-guardian-shield-acquired-strike':'desierto712-d1-guardian-crop-acquired-strike'):
   'sabana714-d2-before-hyena-paid-crop-raid';
  const file=gunzipSync(readFileSync(new URL(`./fixtures/${fixture}.json.gz`,import.meta.url))).toString();
@@ -47,6 +49,8 @@ test(`the held Guardian fall in ${phase} in ${desert?'Desert':'Savanna'} replays
  const beforeImpact=phase==='before-impact',exiting=phase==='recovery-exit';
  let state=deserialize(source),active,journal,roster,stream,clock,draw,ports,initialPrepared=false,retiredAttempt;
  let awaitingSuccessor=false,successor,releaseSuccessor,rig,shieldDue,oldDrawBoundary,heldShield,shieldHold,interrupted;
+ let restorePlanner,waitedAt;
+ const ordinaryPhysicsStep=BeastCombatPhysics.prototype.step;
  const loss={forLostDraw:true,lossHoldId:60};
  const options=savedNativeAuthorityOptions(source);
  if(shieldAtExit)options.chunkKeys=[...new Set([...options.chunkKeys,...Array.from({length:6},(_,cx)=>`${cx},-2`)])];
@@ -81,7 +85,7 @@ test(`the held Guardian fall in ${phase} in ${desert?'Desert':'Savanna'} replays
    if(!signal.aborted)return new Promise(resolve=>signal.addEventListener('abort',resolve,{once:true}));
   }
   if(shieldLoss&&record.kind.startsWith('animal-crop-')){
-   const snapshot=shieldAtExit&&!interrupted?state:f.snapshot();
+   const snapshot=shieldAtExit&&!interrupted&&!waitForRoute?state:f.snapshot();
    rig??=await originalRig(snapshot,manifest);
    rig.update(snapshot);
    await rig.prepare(record.resources,signal);
@@ -113,6 +117,20 @@ test(`the held Guardian fall in ${phase} in ${desert?'Desert':'Savanna'} replays
  const fetchBefore=globalThis.fetch;
  const fetchAsset=async path=>new Response(readFileSync(new URL('../public'+path,import.meta.url)));
  try{
+  if(waitForRoute)BeastCombatPhysics.prototype.step=function(game,dt){
+   const actor=game.raid?.animals[0],recovering=actor&&this.entries.get(actor.id)?.recovery;
+   ordinaryPhysicsStep.call(this,game,dt);
+   if(recovering&&!this.entries.has(actor.id)&&!restorePlanner){
+    const planner=this.world.nav.intentTaskPlanner,original=planner.planAttackCrop;
+    planner.planAttackCrop=(state,animal)=>{
+     assert.equal(animal,actor);
+     assert.deepEqual(state.spells,[]);
+     waitedAt=state.elapsed;
+     return {status:'occupied'};
+    };
+    restorePlanner=()=>{planner.planAttackCrop=original;};
+   }
+  };
   globalThis.fetch=fetchAsset;
   try{await f.authority.enableBeastPhysics(undefined,{allowEmpty:true,structureTemplates:await loadAuthoredCenterTemplates(state)});}
   finally{globalThis.fetch=fetchBefore;}
@@ -293,15 +311,24 @@ test(`the held Guardian fall in ${phase} in ${desert?'Desert':'Savanna'} replays
   assert.equal(guardianFall.quota,animal.hitsRemaining);
   assert.equal(replacement.publicationSequence,retained.through);
   if(exiting){
-   if(shieldAtExit){
+   if(waitForRoute){
+    assert.equal(waitedAt,worldBoundary.effectiveTime);
+    assert.equal(visible.raid.animals[0].targetId,null);
+    assert.equal(guardianFall.pending,undefined);
+    assert.equal(guardianFall.awaitingRoute,true);
+    assert.throws(()=>copyRecoveredGuardianFall({...guardianFall,awaitingRoute:undefined},worldBoundary),/Invalid held Guardian fall/);
+    assert.throws(()=>copyRecoveredGuardianFall({...guardianFall,at:guardianFall.at+.05},worldBoundary),/Invalid held Guardian fall/);
+   }else if(shieldAtExit){
     assert.equal(guardianFall.pending.targetId,3);
     assert.equal(guardianFall.pending.bodyId,guardianFall.body);
     assert.equal(guardianFall.pending.requestSequence,guardianFall.revocation+1);
     assert.equal(guardianFall.at,worldBoundary.effectiveTime);
    }else assert(sameGuardianPendingRequest(guardianFall.pending,{
     ...retiredAttempt.resources.reference,authorityEpoch:worldBoundary.authorityEpoch,nativeSession:worldBoundary.nativeSession}));
-   assert.throws(()=>copyRecoveredGuardianFall({...guardianFall,pending:{...guardianFall.pending,bodyId:guardianFall.body+1}},worldBoundary),/Invalid held Guardian fall/);
-   assert.throws(()=>copyRecoveredGuardianFall({...guardianFall,pending:undefined},worldBoundary),/Invalid held Guardian fall/);
+   if(guardianFall.pending){
+    assert.throws(()=>copyRecoveredGuardianFall({...guardianFall,pending:{...guardianFall.pending,bodyId:guardianFall.body+1}},worldBoundary),/Invalid held Guardian fall/);
+    assert.throws(()=>copyRecoveredGuardianFall({...guardianFall,pending:undefined},worldBoundary),/Invalid held Guardian fall/);
+   }
   }
   const altered=structuredClone(guardianFall);altered.pose.root[0]+=1;
   assert.throws(()=>roster.restoreGuardianInterruption(altered),/lost its recovered actor/);
@@ -343,6 +370,17 @@ test(`the held Guardian fall in ${phase} in ${desert?'Desert':'Savanna'} replays
   await f.attachRecoveredResources(draw);
   assert.equal(f.authority.resumeNativeIntentProduction(hold),true);
   let continuedAt=at;
+  if(waitForRoute){
+   const waiting=await f.command({kind:'advance',seconds:.05,steps:1,nightFastForward:false});
+   const current=JSON.parse(waiting.snapshot);
+   assert(Math.abs(waiting.elapsed-(at+.05))<1e-10);
+   assert.equal(current.raid.animals[0].targetId,null);
+   assert.equal(current.raid.animals[0].hitsRemaining,guardianFall.quota);
+   assert.equal(waiting.events.some(event=>event.type==='GuardianMagicHit'),false);
+   assert.equal(confirmedAnimalPoses(waiting,current).get(animal.id)?.visualTransition,'recovery-exit');
+   continuedAt=waiting.elapsed;
+   restorePlanner();
+  }
   if(interrupted){
    const cut=interrupted.pendingRuinRecoveryCut;
    if(shieldAtExit)awaitingSuccessor=true;
@@ -403,7 +441,7 @@ test(`the held Guardian fall in ${phase} in ${desert?'Desert':'Savanna'} replays
   }
   assert.equal(roster.guardianRecoveryExitPending(ref),false);
   if(exiting||shieldAtExit){
-   if(exiting)assert.equal(ref.requestSequence,guardianFall.pending.requestSequence);
+   if(exiting)assert.equal(ref.requestSequence,guardianFall.revocation+1);
    if(retiredAttempt)assert.notEqual(ref.worldBoundary.ticket,retiredAttempt.resources.reference.worldBoundary.ticket);
    if(shieldAtExit)assert(ref.worldBoundary.ticket>worldBoundary.ticket);
    releaseSuccessor();
@@ -414,6 +452,8 @@ test(`the held Guardian fall in ${phase} in ${desert?'Desert':'Savanna'} replays
   }
   assert.deepEqual([...draw.errors,...f.faults],[]);
  }finally{
+  BeastCombatPhysics.prototype.step=ordinaryPhysicsStep;
+  restorePlanner?.();
   releaseSuccessor?.();
   roster?.dispose();stream?.dispose();clock?.dispose();journal?.dispose();await f.close();rig?.close();
   draw?.client.dispose();await draw?.host.dispose();ports?.port1.close();ports?.port2.close();
