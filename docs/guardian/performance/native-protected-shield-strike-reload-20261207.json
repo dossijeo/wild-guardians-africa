@@ -1,0 +1,25 @@
+{
+  "date": "2026-12-07",
+  "base": "7c0de35ce7c945d6c71a9b384770eb5d3a76e294",
+  "scope": "Sabana 714, hiena y trabajador refugiado. Guardado durante el primer ataque en el borde, recargado en Hosted con Edge y NVIDIA. Las opciones de calificación de Escudo siguen activas. La caducidad durante el clip restaurado se comprobó por separado con Draw determinista.",
+  "fixture": "tests/fixtures/sabana714-d2-before-hyena-paid-crop-raid.json.gz",
+  "sha256": {
+    "checkpoint": "d33ac1b3e18fb310491369363d5b4e78447cafa0972c8e5530a9b7bc40cddec4",
+    "standalone": "05799b959c81e8ce0dd98401161ab012a305aa002b59c4c6828a9d968ae221cd",
+    "threaded": "06ac5975b8670163037ca93cef555614462e88b84d0daa0262f392d77fec79c2",
+    "raw": "ebaef93cba4cd3ce7d6ae72da1f107887dcfbcf44a3cc45c8f18fc91a4cc57e0",
+    "launcher": "12f157fe312d00faf914942439e1ed0e6addea81c7b8897ecaa27259d5172b4d",
+    "browser": "0c2ed2d2f942ce538392c726537cd386ba28ec2b1307abb8874e1fb84b13efa4"
+  },
+  "nvidia": {
+    "architecture": "turing",
+    "bodyId": 1,
+    "targetId": 14,
+    "shield": "spell-22",
+    "polygonId": 10,
+    "reload": { "frame": 51, "ticket": 2, "at": 991.0999999996261, "clipAge": 0.20000000298023224, "relativeAge": 0, "remaining": 1.341666705161515 },
+    "impact": { "type": "AnimalLogicalHit", "attackId": "attack-44", "at": 992.4499999996249, "count": 1 },
+    "successor": { "frame": 71, "ticket": 6, "at": 994.6999999996228, "relativeAge": 0 },
+    "drained": true
+  }
+}

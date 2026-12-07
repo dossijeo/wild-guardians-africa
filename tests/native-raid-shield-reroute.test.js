@@ -5,6 +5,7 @@ import {gunzipSync} from 'node:zlib';
 import {deserialize,serialize} from '../src/persistence/snapshots.js';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
+import {nativeAnimalStrikeClipAge} from '../src/world/native-animal-crop-resource.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 import {originalRig} from './helpers/native-animal-crop-rig.js';
 
@@ -348,16 +349,18 @@ for(const {label,castAt,offset,kind,purpose,status,terminal=false} of [
  }finally{await f.close();stop?.abort();rig?.close();}
 });
 
-for(const covered of [false,true])test('a sheltered Sabana crop corridor reloads and expires its Shield '+(covered?'at the crop border':'away from the crop'),async()=>{
+for(const variant of ['away from the crop','approaching the crop border','after a saved protected strike','during a saved protected strike'])test('a sheltered Sabana raid reloads and expires its Shield '+variant,async()=>{
+ const covered=variant!=='away from the crop',striking=variant.includes('saved protected strike');
+ const expiresBeforeHit=variant.startsWith('during');
  const source=gunzipSync(readFileSync(new URL('./fixtures/sabana714-d2-before-hyena-paid-crop-raid.json.gz',import.meta.url))).toString();
- const capture=async (input,options)=>{
+ const capture=async (input,options,onReady)=>{
   const manifest={epoch:'shield-checkpoint',chunks:options.chunkKeys.map(key=>{
    const [cx,cz]=key.split(',').map(Number);
    return {cx,cz,revision:1};
   })};
   let rig,stop;
   const f=await nativeProductionAuthority(input,{...options,qualifyAnimalCrop:true,qualifyRunningShield:true,
-   qualifyShieldExpiry:true,getTerrainManifest:()=>manifest,
+   qualifyShieldExpiry:true,getTerrainManifest:()=>manifest,onReady,
    async onPrepare(record){
     if(record.kind.startsWith('animal-crop-')){
      const observed=f.snapshot();
@@ -385,7 +388,13 @@ for(const covered of [false,true])test('a sheltered Sabana crop corridor reloads
    return observation;
   },async close(){await f.close();stop?.abort();rig?.close();}};
  };
- const initial=deserialize(source),live=await capture(initial,{...savedNativeAuthorityOptions(source),nativeWorkerLifecycle:true});
+ let heldStrike,releaseStrike;
+ const initial=deserialize(source),live=await capture(initial,{...savedNativeAuthorityOptions(source),nativeWorkerLifecycle:true},record=>{
+  if(expiresBeforeHit&&!heldStrike&&record.kind==='animal-crop-strike'){
+   heldStrike=record;
+   return new Promise(resolve=>{releaseStrike=resolve;});
+  }
+ });
  let stored,oldRoute,cast;
  try{
   for(let i=0;i<60&&!oldRoute;i++){
@@ -394,26 +403,40 @@ for(const covered of [false,true])test('a sheltered Sabana crop corridor reloads
   }
   assert(oldRoute);
   await settle(live.f,oldRoute.packet.presented);
-  const state=await live.step(),plant=state.plants.find(plant=>plant.id===state.raid.animals[0].targetId);
+  let state=await live.step();
+  for(let i=0;striking&&i<400&&state.elapsed<988.8-1e-8;i++)state=await live.step();
+  const plant=state.plants.find(plant=>plant.id===state.raid.animals[0].targetId);
   const command={kind:'castShield',id:'sheltered-shield-checkpoint',x:plant.x+(covered?0:12),z:plant.z};
   await settle(live.f,live.f.authority.prepareNativeStructureCommand(command));
   assert.equal((await settle(live.f,live.f.structureCommand(command))).value,true);
   await settle(live.f,live.f.authority.finishNativeStructureCommand(command));
   cast=live.f.records.find(row=>row.resources.kind===3&&row.committed);
   assert(cast);
-  for(let i=0;i<5;i++)await live.step();
-  if(covered)oldRoute=live.f.records.findLast(row=>row.kind==='animal-crop-route'&&row.committed);
-  stored=prepareWorkerCheckpoint(checkpoint(live.f),{slotId:initial.slotId,policy:{nativeAuthority:true},savedAt:0});
+  const firstKind=striking?'animal-crop-strike':'animal-crop-route';
+  for(let i=0;i<(striking?220:5);i++){
+   state=await live.step();
+   if(releaseStrike&&state.spells[0].remaining<=.95){
+    releaseStrike();
+    releaseStrike=null;
+    await untilProduction(live.f,()=>heldStrike.committed);
+   }
+   const animal=state.raid.animals[0];
+   if(striking&&animal.status==='attacking'&&animal.attackRemaining<animal.attackDuration-.15)break;
+  }
+  if(covered)oldRoute=live.f.records.findLast(row=>row.kind===firstKind&&row.committed);
+  assert(oldRoute);
+  const receipt=checkpoint(live.f);
+  stored=prepareWorkerCheckpoint(receipt,{slotId:initial.slotId,policy:{nativeAuthority:true},savedAt:0});
   assert.equal(stored.saved,true);
   assert.equal(stored.state.workerNativeAuthorityCheckpoint.workerLifecycle,1);
   assert.deepEqual(live.f.faults,[]);
- }finally{await live.close();}
+ }finally{releaseStrike?.();await live.close();}
 
  const saved=serialize(stored.state),restored=deserialize(saved),options=savedNativeAuthorityOptions(saved);
  const savedAnimal=restored.raid.animals[0],savedSpell=restored.spells[0];
  const [owner]=options.nativeBootstrap.shieldOwners;
  if(covered){
-  const invalid=structuredClone(restored),animal=invalid.raid.animals[0],tip=animal.path.at(-1);
+  const invalid=structuredClone(restored),animal=invalid.raid.animals[0],tip=striking?animal:animal.path.at(-1);
   const dx=animal.approach.x-savedSpell.x,dz=animal.approach.z-savedSpell.z,radius=Math.hypot(dx,dz);
   animal.approach.x+=.15*dx/radius;
   animal.approach.z+=.15*dz/radius;
@@ -427,8 +450,10 @@ for(const covered of [false,true])test('a sheltered Sabana crop corridor reloads
   assert.equal(!!savedAnimal.approachShieldId,covered);
   assert.deepEqual(checkpoint(reload.f).nativeAuthorityCheckpoint.shieldOwners,[owner]);
   const acquiredRoute=()=>reload.f.records.find(row=>row.kind==='animal-crop-route'&&row.committed);
-  await untilProduction(reload.f,acquiredRoute);
-  const first=acquiredRoute();
+  const restoredStrike=()=>reload.f.records.find(row=>row.kind==='animal-crop-strike'&&row.committed);
+  const acquired=striking?restoredStrike:acquiredRoute;
+  await untilProduction(reload.f,acquired);
+  const first=acquired();
   await settle(reload.f,first.packet.presented);
   const ref=first.acquiredReference,old=oldRoute.acquiredReference;
   assert.notEqual(ref.worldBoundary.authorityEpoch,old.worldBoundary.authorityEpoch);
@@ -436,11 +461,17 @@ for(const covered of [false,true])test('a sheltered Sabana crop corridor reloads
   assert.deepEqual([ref.bodyId,ref.actorId,ref.targetId,ref.x,ref.z,ref.yaw,ref.phase],
    [old.bodyId,old.actorId,old.targetId,savedAnimal.x,savedAnimal.z,savedAnimal.heading,savedAnimal.motionPhase]);
   assert(Math.abs(ref.endTime-old.endTime)<1e-8);
-  const firstDraw=qualifiedDraw(reload.f);
+  const firstDraw=reload.f.host.inspect().nativeRouteFrame.bindings.find(row=>row.nativeAnimalCrop?.kind===(striking?27:26)&&row.semantic==='relative');
   assert.deepEqual(firstDraw.nativeAnimalCrop,first.cropBinding.preparedReference);
   assert.equal(firstDraw.relativeTime,0);
   let state=await reload.step();
-  assert(state.raid.animals[0].motionPhase>savedAnimal.motionPhase);
+  if(striking){
+   assert.equal('attack-'+first.cropBinding.attackId,savedAnimal.attackId);
+   assert.equal(nativeAnimalStrikeClipAge(ref,firstDraw.relativeTime),Math.fround(savedAnimal.attackDuration-savedAnimal.attackRemaining));
+   assert(state.raid.animals[0].attackRemaining<savedAnimal.attackRemaining);
+   assert.equal(state.rng,restored.rng);
+   assert.equal(savedSpell.remaining<savedAnimal.attackRemaining,expiresBeforeHit);
+  }else assert(state.raid.animals[0].motionPhase>savedAnimal.motionPhase);
   assert.equal(state.raid.reservations[savedAnimal.reservation],savedAnimal.id);
   let removal;
   for(let i=0;i<230&&!removal;i++){
@@ -452,7 +483,23 @@ for(const covered of [false,true])test('a sheltered Sabana crop corridor reloads
   assert(Math.abs(removal.resources.effectiveTime-cast.resources.effectiveTime-20)<1e-8);
   assert.deepEqual(state.spells,[]);
   assert.deepEqual(checkpoint(reload.f).nativeAuthorityCheckpoint.shieldOwners,[]);
-  if(covered){
+  if(striking){
+   const impacts=()=>state.events.filter(event=>['AnimalLogicalHit','AnimalLogicalMiss'].includes(event.type)&&event.attackId===savedAnimal.attackId);
+   if(expiresBeforeHit){
+    await settle(reload.f,removal.packet.presented);
+    const draw=reload.f.host.inspect().nativeRouteFrame.bindings.find(row=>row.nativeAnimalCrop?.kind===27&&row.semantic==='relative');
+    assert.deepEqual(draw.nativeAnimalCrop,first.cropBinding.preparedReference);
+    assert.equal(state.raid.animals[0].hitsRemaining,savedAnimal.hitsRemaining);
+    assert.deepEqual(impacts(),[]);
+    for(let i=0;i<30&&!impacts().length;i++)state=await reload.step();
+    assert.equal(state.raid.animals[0].hitsRemaining,savedAnimal.hitsRemaining-1);
+    assert.deepEqual(impacts().map(event=>[event.type,event.targetId,event.reason]),
+     [['AnimalLogicalMiss',savedAnimal.targetId,'shield-expired']]);
+   }else assert.deepEqual(impacts().map(event=>[event.type,event.targetId,event.presentation?.shield?.id]),
+    [['AnimalLogicalHit',savedAnimal.targetId,savedSpell.id]]);
+   assert.equal(state.plants.find(plant=>plant.id===savedAnimal.targetId).attackHits,
+    restored.plants.find(plant=>plant.id===savedAnimal.targetId).attackHits);
+  }else if(covered){
    assert(removal.resources.nativeShieldCropStop?.removal);
    assert.equal(state.raid.animals[0].approachShieldId,null);
    await settle(reload.f,removal.packet.presented);

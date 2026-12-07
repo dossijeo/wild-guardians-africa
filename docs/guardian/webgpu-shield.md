@@ -189,6 +189,14 @@ ruta al mismo cultivo desde la pose de parada. El relevo tardó 0,667 s de
 pared entre esos dos cuadros. El control corresponde a una recarga durante
 la marcha, antes de llegar al borde. [Recibo](performance/native-protected-shield-approach-reload-20261207.json).
 
+Un guardado de Sabana 714 durante el golpe protegido recupera el ID del
+ataque, la pose, el clip, su tiempo restante y el polígono del Escudo. Draw
+adquiere un ticket nuevo con los 0,20 s de animación ya transcurridos y Game
+publica el impacto una sola vez. Si el mismo Escudo caduca antes del impacto
+en la partida recargada, Kind4 conserva el golpe adquirido hasta que Game
+registra `shield-expired`. En el control CPU de ese cruce el cultivo conserva
+sus puntos de ataque. [Recibo](performance/native-protected-shield-strike-reload-20261207.json).
+
 ## Golpes al borde y caducidad del Escudo
 
 Cuando el Escudo cubre el cultivo reservado, Game selecciona su punto de ataque en el borde. WASM comprueba que el círculo corresponde a la huella del ticket y revoca la asignación al adquirir el alta. La revocación también ocurre si el corredor está despejado pero el cultivo queda cubierto, como en (90, 5,6). El relevo conserva cuerpo, reserva y fase. Kind26 acredita el punto ordinario y el corredor con el barrido del mismo cuerpo.

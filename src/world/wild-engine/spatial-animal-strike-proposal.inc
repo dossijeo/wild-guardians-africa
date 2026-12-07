@@ -67,13 +67,14 @@ static bool restoredAnimalStrikeCurrent(const IntentState& s,const ActiveIntent&
      restoredGateHomeCurrent(s,q.restoredGateWorker,q.center)):q.attackCenter?(q.target==q.center&&target->second.kind==4&&(acquired||intactAttackCenter(target->second))):
     (target->second.kind<3&&(acquired||target->second.active)))&&target->second.x==q.targetX&&target->second.z==q.targetZ&&
    center!=s.targets.end()&&(acquired||center->second.active)&&center->second.x==q.centerX&&center->second.z==q.centerZ&&
+   (acquired||!q.shieldPolygon||spatialShieldFootprintCurrent(q.shieldPolygon,q.shieldX,q.shieldZ,q.shieldRadius))&&
    spatialReadBody(q.body,body)&&body.kind==1&&body.flags==1&&body.r==q.radius&&body.x==q.x&&body.z==q.z&&
    !s.reservedBodies.count(q.body)&&!s.suspendedBodies.count(q.body);
 }
 // Declare a saved action on this session's stationary body. A restored
 // attack has no route ticket, and declaration cannot issue its effect.
 static int requestRestoredAnimalStrike(double actor,double session,double bodyId,double centerId,
- double attackId,double clip,double duration,double remaining,double phase,double yaw,uint64_t gateWorker){
+ double attackId,double clip,double duration,double remaining,double phase,double yaw,uint64_t gateWorker,const SavedCropShield* shield=nullptr){
  auto& s=state();
  if(session!=double(s.session)||!integer(actor)||!integer(bodyId)||!integer(centerId)||!integer(attackId)||
     !integer(clip,true)||clip>=4||!std::isfinite(duration)||duration<=0||duration>120||
@@ -110,10 +111,12 @@ static int requestRestoredAnimalStrike(double actor,double session,double bodyId
     !spatialReadBody(uint64_t(bodyId),body)||body.kind!=1||body.flags!=1||!(body.r>0&&body.r<=2)||
     body.x!=intent.approachX||body.z!=intent.approachZ||float(body.r)!=intent.approachRadius||
     !s.reservedBodies.empty()||!s.suspendedBodies.empty())return -2;
+ if(shield&&(attackCenter||attackGate||!savedCropShieldMatches(*shield,intent,target->second,body.r)))return -2;
  const auto q=std::make_shared<NativeAnimalRouteRequest>(NativeAnimalRouteRequest{
   intent.actor,intent.target,uint64_t(bodyId),uint64_t(centerId),0,s.effectiveTime,body.x,body.z,yaw,body.r,phase,
   center->second.x,center->second.z,false,target->second.x,target->second.z,attackCenter});
  q->carryFlightHome=carryHome;
+ if(shield)restoreCropShieldSource(*q,*shield);
  if(attackGate){
    q->attackGate=intent.target;
    q->attackGateMechanism=gate->second.mechanism;
@@ -128,6 +131,15 @@ static int requestRestoredAnimalStrike(double actor,double session,double bodyId
 EMSCRIPTEN_KEEPALIVE int nav_animal_strike_restore_request(double actor,double session,double bodyId,double centerId,
  double attackId,double clip,double duration,double remaining,double phase,double yaw){
  return requestRestoredAnimalStrike(actor,session,bodyId,centerId,attackId,clip,duration,remaining,phase,yaw,0);
+}
+EMSCRIPTEN_KEEPALIVE int nav_animal_restore_protected_strike(double actor,double session,double bodyId,double centerId,
+ double attackId,double clip,double duration,double remaining,double phase,double yaw,
+ int polygon,double x,double z,double radius,double approachX,double approachZ){
+ const auto& s=state();
+ if(s.causalClock||s.executionEnabled||spatial_world_biome()!=0||
+    polygon<=0||!coordinate(approachX)||!coordinate(approachZ))return -1;
+ const SavedCropShield shield{polygon,x,z,radius,approachX,approachZ};
+ return requestRestoredAnimalStrike(actor,session,bodyId,centerId,attackId,clip,duration,remaining,phase,yaw,0,&shield);
 }
 EMSCRIPTEN_KEEPALIVE int nav_animal_gate_strike_restore_request(double actor,double session,double bodyId,double centerId,
  double attackId,double clip,double duration,double remaining,double phase,double yaw,double worker){

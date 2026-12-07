@@ -1934,7 +1934,8 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
   const requestRestoredAnimalStrike=(state,animal,bodyId,flightWorker=null)=>{
     if(state!==owningState||!wasm.nav_animal_strike_restore_request||!Number.isSafeInteger(bodyId)||bodyId<1)return false;
     const gate=!flightWorker&&shelteredGateStrikeSubject(state,animal);
-    const subject=gate||nativeCropRouteSubject(state,animal,flightWorker),saved=savedRaidStrike(animal);
+    const protectedCrop=!flightWorker&&!gate&&nativeProtectedCropCheckpoint(state,animal);
+    const subject=gate||protectedCrop||nativeCropRouteSubject(state,animal,flightWorker),saved=savedRaidStrike(animal);
     const refugeOwnsAnimal=restoredRefuge?.raid===state.raid&&restoredRefuge?.saved.animalId===numericId(animal.id);
     if(!subject||subject.purpose==='center'&&!refugeOwnsAnimal&&!flightWorker&&!nativeShelteredCenterActor(state,animal)&&
        !nativeShelteredWaveCenter(state,subject.target)||!saved||saved.attackId>=state.sequence||
@@ -1942,6 +1943,13 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     syncBoundaryTime();
     const args=[numericId(animal.id),wasm.nav_intent_session(),bodyId,numericId(subject.center.id),
       saved.attackId,saved.clip,saved.duration,saved.remaining,animal.motionPhase,animal.heading];
+    if(protectedCrop){
+      const {shield}=protectedCrop,polygonId=session.shieldPolygonId(shield.id);
+      if(!polygonId||restoredShieldCrop||wasm.nav_animal_restore_protected_strike?.(...args,polygonId,shield.x,shield.z,
+        shield.radius,animal.approach.x,animal.approach.z)!==1)return false;
+      restoredShieldCrop={actorId:args[0],polygonId,spell:shield};
+      return true;
+    }
     return gate?nativeWorkerHomeInactive(gate.worker.id)&&wasm.nav_animal_gate_strike_restore_request?.(...args,numericId(gate.worker.id))===1:
       wasm.nav_animal_strike_restore_request(...args)===1;
   };

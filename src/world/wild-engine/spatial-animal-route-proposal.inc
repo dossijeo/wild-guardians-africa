@@ -63,6 +63,17 @@ static std::shared_ptr<const NativeHomeResourceRequest> restoredCarryFlightHome(
 }
 EMSCRIPTEN_KEEPALIVE int nav_animal_route_version(){return 2;}
 struct SavedCropShield {int polygon;double x,z,radius,approachX,approachZ;};
+static bool savedCropShieldMatches(const SavedCropShield& shield,const ActiveIntent& intent,const Target& target,double radius){
+ return intent.approachKnown&&target.kind<3&&spatial_body_count()==1&&
+   spatialShieldFootprintCurrent(shield.polygon,shield.x,shield.z,shield.radius)&&
+   std::hypot(target.x-shield.x,target.z-shield.z)<=shield.radius&&
+   std::abs(std::hypot(shield.approachX-shield.x,shield.approachZ-shield.z)-(shield.radius+radius+.1))<=1e-8&&
+   intent.approachX==float(shield.approachX)&&intent.approachZ==float(shield.approachZ);
+}
+static void restoreCropShieldSource(NativeAnimalRouteRequest& request,const SavedCropShield& shield){
+ request.shieldPolygon=shield.polygon;
+ request.shieldX=shield.x;request.shieldZ=shield.z;request.shieldRadius=shield.radius;
+}
 static int requestAnimalRoute(double actor,double bodyId,double centerId,double entering,double heading,double phase,bool deferRequest,
     uint64_t attackGateMechanism=0,std::shared_ptr<const NativeHomeResourceRequest> gateFlightHome=nullptr,uint64_t restoredGateWorker=0,
     const SavedCropShield* shield=nullptr){
@@ -93,21 +104,14 @@ static int requestAnimalRoute(double actor,double bodyId,double centerId,double 
      heading!=h->yaw||phase!=h->phase||entering!=0))return -2;
  auto& route=s.routeSlots[intent.slot];
  if(!route.active||route.pendingResources||route.reserved||route.suspended||route.actor!=intent.actor||route.generation!=intent.generation||route.originX!=body.x||route.originZ!=body.z||s.reservedBodies.count(uint64_t(bodyId))||s.suspendedBodies.count(uint64_t(bodyId)))return -3;
- if(shield&&(!intent.approachKnown||attackCenter||attackGateMechanism||spatial_body_count()!=1||
-    !spatialShieldFootprintCurrent(shield->polygon,shield->x,shield->z,shield->radius)||
-    std::hypot(target->second.x-shield->x,target->second.z-shield->z)>shield->radius||
-    std::abs(std::hypot(shield->approachX-shield->x,shield->approachZ-shield->z)-(shield->radius+body.r+.1))>1e-8||
-    intent.approachX!=float(shield->approachX)||intent.approachZ!=float(shield->approachZ)))return -2;
+ if(shield&&(attackCenter||attackGateMechanism||!savedCropShieldMatches(*shield,intent,target->second,body.r)))return -2;
  auto request=std::make_shared<NativeAnimalRouteRequest>();
  *request={intent.actor,intent.target,uint64_t(bodyId),uint64_t(centerId),0,s.effectiveTime,body.x,body.z,heading,body.r,phase,center->second.x,center->second.z,entering==1,target->second.x,target->second.z,attackCenter};
  request->attackGateMechanism=attackGateMechanism;
  request->attackGate=attackGateMechanism?request->target:0;
  request->gateFlightHome=std::move(gateFlightHome);
  request->restoredGateWorker=restoredGateWorker;
- if(shield){
-  request->shieldPolygon=shield->polygon;
-  request->shieldX=shield->x;request->shieldZ=shield->z;request->shieldRadius=shield->radius;
- }
+ if(shield)restoreCropShieldSource(*request,*shield);
  if(!attackCenter)request->carryFlightHome=restoredCarryFlightHome(s,intent.actor,request->body);
  intent.animalRouteRequest=request;intent.requiresResources=true;intent.state=PlanningState::AwaitingResources;route.pendingResources=true;intent.resourceRequestedAt=s.effectiveTime;
  if(!deferRequest){
@@ -686,7 +690,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_crop_state(double actor){
   if(!restoredAnimalStrikeCurrent(s,intent,mode==3))return -1;
   s.animalCropState={1,double(mode),actor,double(q.body),double(q.target),double(q.center),q.centerX,q.centerZ,
    q.radius,q.x,q.z,q.heading,q.phase,double(mode==3),0,0,s.effectiveTime,q.targetX,q.targetZ,double(q.sequence),
-   0,0,q.attackGate?2.:q.attackCenter?1.:0.,0,double(restored->attackId),double(restored->clip),restored->duration,restored->remaining,q.at};
+   0,0,q.attackGate?2.:q.attackCenter?1.:0.,double(q.shieldPolygon),double(restored->attackId),double(restored->clip),restored->duration,restored->remaining,q.at};
   return mode;
  }
  if(intent.stoppedShieldCrop&&intent.state==PlanningState::NeedsPlan){
