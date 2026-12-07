@@ -1,5 +1,6 @@
 import {isActiveGateMechanism,isFixedGate} from '../world/gate-passages.js';
-import {nativeCropRouteSubject,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredCenterActor,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateCenterApproachSubject,shelteredGateRetreatSubject} from '../simulation/raids.js';
+import {nativeCropRouteSubject,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredCenterActor,nativeShelteredShieldCropRaid,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateCenterApproachSubject,shelteredGateRetreatSubject} from '../simulation/raids.js';
+import {expiredShieldStrikeSubject} from '../simulation/expired-shield-strike-checkpoint.js';
 import {nativeEntityNumericId} from '../world/native-entity-id.js';
 import {sameNativeWorldBoundary} from '../world/native-world-boundary.js';
 import {nativeEncounterCheckpointActors} from '../simulation/native-encounter-checkpoint.js';
@@ -74,10 +75,16 @@ export function shelteredCenterStrikeStartup(state){
  const strike=savedRaidStrike(animal);
  if(!strike)return null;
  const gate=shelteredGateStrikeSubject(state,animal);
- const subject=gate??(nativeShelteredCenterActor(state,animal)?nativeCropRouteSubject(state,animal):null);
+ const shield=animal.approachShieldId&&nativeShelteredShieldCropRaid(state,animal)&&
+  state.spells.find(spell=>spell.kind==='shield'&&spell.id===animal.approachShieldId&&spell.remaining>0&&
+    checkpoint.shieldOwners?.some(owner=>owner.spellId===spell.id));
+ const expired=checkpoint.expiredShieldStrike;
+ const crop=shield?nativeCropRouteSubject(state,animal,null,null,shield):
+  expired?expiredShieldStrikeSubject(state,animal,expired):null;
+ const subject=gate??crop??(nativeShelteredCenterActor(state,animal)?nativeCropRouteSubject(state,animal):null);
  if(!subject)return null;
  return {at:state.elapsed,actorId:nativeEntityNumericId(animal.id),targetId:nativeEntityNumericId(subject.target.id),strike,
-  ...(gate?{purpose:'gate'}:{})};
+  ...(gate?{purpose:'gate'}:crop?{crop:true}:{})};
 }
 
 export function civilHomeStartup(state){
@@ -218,7 +225,7 @@ export function publishSettledMixedFlightStartup(options={}){
 export function publishShelteredCenterStrikeStartup(options={}){
  return publishSavedStartup(options,'Sheltered strike',(bindings,clock,cut)=>{
   const animal=bindings.find(r=>r.nativeAnimalCrop?.actorId===cut.actorId&&
-   matchesSavedStrikeOrigin(r,clock,cut.at,cut.strike,cut.targetId,cut.purpose??'center'));
+   matchesSavedStrikeOrigin(r,clock,cut.at,cut.strike,cut.targetId,cut.crop?undefined:cut.purpose??'center'));
   return animal?{animal}:null;
  });
 }

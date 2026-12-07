@@ -1,6 +1,6 @@
 import {BALANCE} from '../simulation/balance.js';
-import {copyNativeAnimalCropReference,sameNativeAnimalCropReference} from './native-animal-crop-resource.js';
-import {copyNativeWorldBoundary,sameNativeWorldBoundary} from './native-world-boundary.js';
+import {copyNativeAnimalCropAttestation,copyNativeAnimalCropReference,sameNativeAnimalCropReference} from './native-animal-crop-resource.js';
+import {copyNativeWorldBoundary,nativeWorldBoundaryCovers,sameNativeWorldBoundary} from './native-world-boundary.js';
 
 const duration=BALANCE.spells.find(spell=>spell.id==='shield').duration_seconds;
 
@@ -65,6 +65,20 @@ export function shieldCropStopFromProposal(resources,source,running){
  return copyNativeShieldCropStop({version:1,worldBoundary:resources.worldBoundary,actorId:row[0],assignmentSequence:row[1],
   ...(resources.kind===4?{removal:true,running}:{}),
   slot:row[2],generation:row[3],bodyId:row[4],x:row[8],z:row[9],phase:row[11],yaw:row[12],targetId:source.targetId,routeTicket:source.worldBoundary.ticket});
+}
+
+export function copyRetainedShieldStrike(value,world,strike){
+ const boundary=copyNativeWorldBoundary(value?.worldBoundary),previous=copyNativeWorldBoundary(value?.previous);
+ const shield=copyNativeShieldWorld(value?.shield,4),proof=copyNativeAnimalCropAttestation(value?.strike,27);
+ const ref=proof.reference;
+ if(value.version!==1||shield.spell.remaining!==0||ref.purpose||
+    !sameNativeWorldBoundary(boundary,world)||!nativeWorldBoundaryCovers(boundary,previous)||
+    boundary.ticket<=previous.ticket||!nativeWorldBoundaryCovers(previous,ref.worldBoundary)||
+    boundary.effectiveTime>=ref.endTime||!strike||proof.assignmentSequence!==strike.assignmentSequence||
+    proof.attackId!==strike.attackId||!sameNativeAnimalCropReference(ref,strike.reference)||
+    !sameNativeAnimalCropReference(proof.preparedReference,strike.preparedReference))
+   throw Error('Retained Shield strike differs from its acquired removal');
+ return Object.freeze({version:1,worldBoundary:boundary,previous,shield,strike:proof});
 }
 export function nativeShieldWorldKind(kind){return kind===3||kind===4;}
 

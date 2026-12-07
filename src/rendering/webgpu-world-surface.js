@@ -7,6 +7,7 @@ import {centerRuinRetirements,centerRuinStrikeCompletions,centerSource,matchesCe
 import {copyNativeRecoveryGroup,copyNativeRuinMotors,copyPendingFlightRecovery,nativeNightHomeEndpoint,nativeNightHomeExecutionAtEndpoint,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredGateRemovalReference,recoveredSharedWorkerGate,requiresStationaryCropWaveProof} from '../world/native-worker-route-recovery.js';
 import {pendingWorkerRecoveryMatches} from '../world/native-pending-worker-recovery.js';
 import {copyNativeAnimalCropReference,copyNativeAnimalCropProposal,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,nativeAnimalCropSuccessor} from '../world/native-animal-crop-resource.js';
+import {expiredShieldStrikeSubject} from '../simulation/expired-shield-strike-checkpoint.js';
 import {nativeAnimalCropPublicationMatches,nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativeDesertFinishedCenterSuccessorMatches,nativeGateCollapseSuccessor,nativePendingNightCenterMatches,nativeRaidFlightWorker,nativeShelteredSavannaCropWave,nativeShelteredWaveCenter,savedMovingHomeFlightRetreat,savedRaidStrike} from '../simulation/raids.js';
 import {matchesNativeWaveBirthRetreat,nativeCropWaveCheckpoint,savedNativeWaveBirth,savedNativeWaveWait} from '../simulation/native-crop-wave-checkpoint.js';
 import {nativeMotionPresentationMatches} from '../world/native-motion-presentation-match.js';
@@ -1081,6 +1082,16 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       copyNativeRecoveryGroup({...source,members:proofs},boundary).pendingGateRuin;
     const pendingGateApproach=source.pendingGateApproach===undefined?null:
       copyNativeRecoveryGroup({...source,members:proofs},boundary).pendingGateApproach;
+
+    const retainedShieldStrike=source.retainedShieldStrike===undefined?null:
+      copyNativeRecoveryGroup({...source,members:proofs},boundary).retainedShieldStrike;
+    const shieldStrikeCurrent=()=>{
+      if(!retainedShieldStrike)return true;
+      const {strike,shield}=retainedShieldStrike,ref=strike.reference;
+      return !!expiredShieldStrikeSubject(state,state.raid?.animals[0],{...shield,
+        actorId:ref.actorId,bodyId:ref.bodyId,targetId:ref.targetId,attackId:strike.attackId,
+        strikeStartedAt:ref.restore?ref.endTime-ref.duration:ref.worldBoundary.effectiveTime,expiredAt:boundary.effectiveTime});
+    };
     const fixedBarrier=retainedFixedGate?.binding.reference;
     const fixedBarrierRemovals=fixedBarrier?nativeBarrierRemovalOwners(fixedBarrier):[];
     const fixedBarrierWall=owner=>state.structures.find(row=>row.id===owner.entityId);
@@ -1344,7 +1355,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       (!replayed||nativeRecoveryCovers(boundary,replayed));
     const recoveredStops=[],recoveredStopMotors=new Set();
     const current=()=>!closed&&timelineRecovering&&firstReplacementFrame===null&&recoveryHold!==null&&recoveryHold===source.holdId&&
-      stream.status().sequence===sequence&&state.elapsed===at&&refugeCurrent()&&refugeGateStateCurrent()&&ruinCurrent()&&motorsCurrent()&&encounterCurrent()&&unacquiredFlightCurrent()&&pendingWorkersCurrent()&&guardianCurrent()&&waveCurrent()&&
+      stream.status().sequence===sequence&&state.elapsed===at&&shieldStrikeCurrent()&&refugeCurrent()&&refugeGateStateCurrent()&&ruinCurrent()&&motorsCurrent()&&encounterCurrent()&&unacquiredFlightCurrent()&&pendingWorkersCurrent()&&guardianCurrent()&&waveCurrent()&&
       (!pendingNightApproach||pendingNightCurrent())&&stationaryGateCurrent()&&
       (!nightHome||nativeNightHomeExecutionAtEndpoint(state,state.workers[0],members[0].execution))&&
       (!(unattendedMotors||pendingGateMotion||gateMotion?.previousWorldBoundary&&members[0]?.profile.kind===21)||
@@ -1500,7 +1511,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       preparedNativeWorldBoundary=admitted;
       if(cropWave&&!cropWave.centerSuccessor)cohortCropWorld={raidId:cropWave.raidId,boundary:admitted};
       const retained=gateRuinAnimalRoute(fixedBarrier)??pendingGateRuin?.approach??ruin?.prepared.retreat??
-        ruin?.prepared.strike??(ruinRefuge?pendingRuin?.retreat:null);
+        ruin?.prepared.strike??retainedShieldStrike?.strike??(ruinRefuge?pendingRuin?.retreat:null);
       if(retained)retainedCropWorld={worldBoundary:admitted,reference:retained.reference};
       if(encounter)recoveredFall={at,sequence,sample:encounter,current:fallCurrent,witness:null,
         ...(encounterGates?{openingWitnesses,gateWitness:null,gateCurrent:refugeGateStateCurrent}:{})};

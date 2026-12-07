@@ -181,7 +181,7 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
           let evidence={};
           if(grouped){
             const proofs=members.map(({execution,resources})=>({kind:resources.kind,proof:execution.binding}));
-            const {refuge,refugeGates,ruin,pendingRuin,pendingGateRuin,pendingGateApproach,ruinMotors,gateMotion,pendingGateMotion,encounter,ordinaryWorkers,idleCyclePhases,pendingFlight,pendingWorkers,cropWave,repairedWall,retainedGateRemoval,retainedFixedGate}=copyNativeRecoveryGroup({...q,members:proofs},cut);
+            const {refuge,refugeGates,ruin,pendingRuin,pendingGateRuin,pendingGateApproach,ruinMotors,gateMotion,pendingGateMotion,encounter,ordinaryWorkers,idleCyclePhases,pendingFlight,pendingWorkers,cropWave,repairedWall,retainedGateRemoval,retainedFixedGate,retainedShieldStrike}=copyNativeRecoveryGroup({...q,members:proofs},cut);
             const preparedGate=pendingGateMotion?.proposal.worldBoundary;
             if(preparedGate&&(!nativeWorkerLifecycle||preparedGate.authorityEpoch!==data.authorityEpoch))
               throw Error('Pending closing gates belong to another authority');
@@ -205,6 +205,11 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
             evidence={...(refuge?{refuge}:{}),...(refugeGates?{refugeGates}:{}),...(ruin?{ruin}:{}),...(pendingRuin?{pendingRuin}:{}),...(ruinMotors?{ruinMotors}:{}),...(gateMotion?{gateMotion}:{}),...(pendingGateMotion?{pendingGateMotion}:{}),...(encounter?{encounter}:{}),...(idleCyclePhases?{idleCyclePhases}:{}),...(pendingFlight?{pendingFlight}:{}),...(pendingWorkers?{pendingWorkers}:{}),...(cropWave?{cropWave}:{}),...(repairedWall?{repairedWall}:{})};
             if(retainedGateRemoval)evidence.retainedGateRemoval=retainedGateRemoval;
             if(retainedFixedGate)evidence.retainedFixedGate=retainedFixedGate;
+
+            if(retainedShieldStrike){
+              if(!nativeWorkerLifecycle)throw Error('Retained Shield strike recovery is unavailable');
+              evidence.retainedShieldStrike=retainedShieldStrike;
+            }
             if(pendingGateRuin)evidence.pendingGateRuin=pendingGateRuin;
             if(pendingGateApproach){
               if(!nativeWorkerLifecycle)throw Error('Pending gate approach recovery is unavailable');

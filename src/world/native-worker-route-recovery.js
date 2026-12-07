@@ -14,6 +14,7 @@ import {copyAnimalWaveWaiting,copyNativeAnimalCropAttestation,copyPendingAnimalC
 import {copyNativeRoutePresentation,NATIVE_ROUTE_PRESENTATION_FIELDS,NATIVE_ROUTE_PRESENTATION_WIDTH} from './native-route-presentation.js';
 import {copyNativeWorldBoundary,nativeWorldBoundaryCovers,sameNativeWorldBoundary} from './native-world-boundary.js';
 import {copyNativeBarrierAdditionAttestation,copyNativeBarrierAdditionReference,gateRuinAnimalRoute,nativeBarrierAdditionOwners,nativeBarrierRemovalOwners,nativeGateRemovalMatchesRoute} from './native-barrier-addition.js';
+import {copyRetainedShieldStrike} from './native-shield-world.js';
 import {centerSource,verifiesCenter} from './native-center-ruin-source.js';
 import {copyNativeGateMotionResources,copyPendingGateMotion} from './native-gate-motion-resources.js';
 import {nativeClockResourceEnd} from '../rendering/native-clock-resource-end.js';
@@ -994,6 +995,13 @@ function copyClosingGateIdle(value,world,retainedIdleCycle,awaitingIdleCyclePhas
 // The current world can include an exact later mutation that retained the
 // moving actor's acquisition. Each surviving clock keeps its origin.
 export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=false}={}){
+ if(value.retainedShieldStrike!==undefined){
+   if(value.version!==2||!Array.isArray(value.members)||value.members.length!==1||value.members[0]?.kind!==27||
+      Object.keys(value).some(key=>!['version','members','retainedShieldStrike','holdId','consumerToken','publicationSequence','worldBoundary','terrainManifest'].includes(key)))
+     throw Error('Shield expiry recovery requires its sole strike');
+   const proof=copyStrikeAttestation(value.members[0].proof);
+   return {members:[{kind:27,proof}],retainedShieldStrike:copyRetainedShieldStrike(value.retainedShieldStrike,world,proof)};
+ }
  if(value.pendingGateApproach!==undefined){
    if(value.version!==2||['refuge','refugeGates','nightHomeAt','repairedWall','gateMotion','pendingGateMotion',
       'pendingWorkers','pendingFlight','ruin','pendingRuin','ruinMotors','pendingGateRuin','encounter','guardianFall','cropWave',

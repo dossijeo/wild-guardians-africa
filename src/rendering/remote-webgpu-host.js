@@ -1164,7 +1164,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
             ...(recovered.repairedWall?{worldBoundary:frameBoundary(active),wallRepair:recovered.repairedWall,
               ...(wallSample?{wallRepairSample:wallSample}:{})}:{}),
             ...(recovered.removedGateId?{removedGateId:recovered.removedGateId,worldBoundary:frameBoundary(active)}:{}),
-            ...(recovered.retainedFixedGate||recovered.pendingGateRuin||recovered.pendingGateApproach?{worldBoundary:frameBoundary(active)}:{}),
+            ...(recovered.retainedFixedGate||recovered.pendingGateRuin||recovered.pendingGateApproach||recovered.retainedShieldStrike?{worldBoundary:frameBoundary(active)}:{}),
             ...(recovered.gateMotion?{gateMotorSamples:motorSamples,worldBoundary:frameBoundary(active)}:{}),
             ...(recovered.gateMotion?.pendingApproach?{pendingNightApproach:recovered.gateMotion.pendingApproach}:{}),
             ...(recovered.pendingGateMotion?{pendingGateMotion:recovered.pendingGateMotion,worldBoundary:frameBoundary(active)}:{}),
@@ -3202,6 +3202,11 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
              if(source.pendingGateRuin&&(source.pendingGateRuin.collapse.at!==message.clock.committedThrough||
                 source.pendingGateRuin.sourceControlSequence!==message.sequence))
                throw Error('Pending gate ruin differs from the held control clock');
+
+             if(source.retainedShieldStrike&&(message.routes.length||
+                source.retainedShieldStrike.strike.assignmentSequence!==message.sequence||
+                message.clock.committedThrough>=source.retainedShieldStrike.strike.reference.endTime))
+               throw Error('Shield expiry recovery differs from the direct control baseline');
              const gateWorld=source.pendingGateMotion?.proposal.worldBoundary??source.gateMotion?.worldBoundary;
              const pendingNightApproach=source.gateMotion?.pendingApproach;
              if(gateWorld&&((source.gateMotion?.heldAt??gateWorld.effectiveTime)!==message.clock.committedThrough||gateWorld.authorityEpoch!==message.authorityEpoch||
@@ -3254,7 +3259,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                removedGateId,retainedFixedGate:source.retainedFixedGate,pendingGateRuin:source.pendingGateRuin,pendingGateApproach,
                refuge,ruinRefuge,refugeGates:source.refugeGates,refugeWorker:source.refuge&&source.ordinaryWorkers?source.members[0].proof:null,
                encounter:source.encounter,ruinMotors:source.ruinMotors,gateMotion:source.gateMotion,
-               pendingGateMotion:source.pendingGateMotion?pendingGateDrawSample(source.pendingGateMotion):null,
+               retainedShieldStrike:source.retainedShieldStrike,pendingGateMotion:source.pendingGateMotion?pendingGateDrawSample(source.pendingGateMotion):null,
                pendingFlight:source.pendingFlight,pendingWorkers:source.pendingWorkers,guardianFall:source.guardianFall,cropWave:source.cropWave,repairedWall:source.repairedWall};
              if(removedGateId)removedGateClocks.add(removedGateId);
            }
