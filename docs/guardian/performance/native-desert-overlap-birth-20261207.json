@@ -228,9 +228,41 @@
       "referenceImpact": 21.059999999999764,
       "rootSweep": {"terrain": 1, "ordinaryBodyClearance": 0, "fromGapMetres": 1.064124646085568, "toGapMetres": 0.7691716210695261},
       "referenceWorkerAtRaidEnd": {"at": 22.019999999999744, "status": "arriving", "x": -8.713844932562667, "z": 3},
-      "privateResult": "The finished second strike projects correctly during GetUp. The successor is rejected at 17.339999999999844. The third strike must span the transition from the held worker to its recovered root and flight without a change of rank, damage timing, or contact quota."
+      "privateResult": "This earlier control projects the finished second strike during GetUp, then rejects the third request at 17.339999999999844."
     },
     "canonicalBinariesInstalled": false
   },
-  "boundary": "The private original leg and the first two center impacts match the Game reference, with the terminal navigation position quantized to Float32. The third impact, exact GetUp-to-flight handoff, simultaneous presentation, save/reload and real GPU remain open."
+  "privateThirdStrikeRoot": {
+    "revision": "f6faf952c62a494f916993b2a828b478f40faa93",
+    "scope": "Private continuation with ordinary Game substeps, production admission ports and deterministic Draw. The third attack and the worker root advance together until the native flight declaration. The active strike binds the two-body exception and the GetUp exit can consume its reserved pose only once.",
+    "wasmSha256": "e1a958242f61234591c458058c99484c49ac35e5749ec269fb0ebec53ff5f7e5",
+    "thirdStrike": {
+      "attackId": "attack-29216", "body": 2, "stationaryRouteTicket": 14,
+      "start": 17.339999999999844, "duration": 3.70833333209157, "clip": 2,
+      "phase": 0.36477016314939387, "firstSubmittedAge": 0,
+      "preparedTicket": 15, "acquiredTicket": 16, "clockBindingTicket": 15,
+      "rngUnchangedWhileReadyWithheld": true
+    },
+    "rootExit": {
+      "at": 17.55999999999984, "committedClockDuringConsume": 17.53999999999984,
+      "body": 1, "x": -15.78023040184108, "z": 0.2701404389954406, "heading": 1.5707963267948966,
+      "workerHits": 1, "animalQuota": 1, "retainedStrikeTicket": 16,
+      "flightRequestSequence": 18, "flightRecoveryHit": 29209, "flightSpawnSequence": 29208, "recoveryExit": 0.24
+    },
+    "negativeControls": {"foreignStrikeTicket": -2, "changedRootPose": -2, "duplicateRootCommit": -2},
+    "firstFlight": {
+      "referenceAt": 17.57999999999984,
+      "referencePose": {"x": -15.810522129660349, "z": 0.23290589554821478, "heading": -2.458650983014641, "runPhase": 23.27},
+      "nativeProductionStatus": "unsupported",
+      "homeResourceRequests": 0,
+      "privateDirectStageProbe": {
+        "status": "unknown",
+        "stationaryConflictWitness": [1, 2, 0, 17.55999999999984, 0, 0],
+        "note": "The original corridor reports the stationary animal disc at the start. The private fallback search cannot certify a route from that overlap. The probe leaves the acquired world intact."
+      },
+      "nextAdvanceError": "Native task execution rejected: -6"
+    },
+    "canonicalBinariesInstalled": false
+  },
+  "boundary": "The private run matches the reference through the start of the third strike and exact GetUp exit, with the animal position quantized to Float32. Home18 is declared but has not acquired. The first flight step, third impact, simultaneous presentation, save/reload and real GPU remain open."
 }
