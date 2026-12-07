@@ -98,5 +98,59 @@
     "timingDifference": "The private candidate retains the same initial collision, Game RNG and target. The animal stays at its birth pose while Route26 is prepared and takes the safe alternate point. The legacy counterfactual starts towards the obstructed point in the hit substep.",
     "canonicalBinariesInstalled": false
   },
-  "boundary": "After Stop24, the stationary body can be registered but the moving-pair check still rejects the origin. Pending Home owns the worker pose and rejects the push despite a clear terrain sweep. The real hit clears the physical overlap but does not reach the 2.2 m moving-pair threshold. Establish contact from the stationary sources, transfer the exact worker owner for the push, and qualify the animal's post-contact motion separately. This receipt does not implement that handoff."
+  "privateWoundedHome": {
+    "revision": "ca6517960c576ea6bee8c2ff715f1c7307e39793",
+    "scope": "Private continuation with ordinary Game substeps, standalone WASM instrumentation, and the same deterministic Host. Live projection admits this witnessed daytime recovery in the experiment. Public save and restoration are outside the control.",
+    "getUp": {
+      "firstSubstep": 14.359999999999907,
+      "exit": 17.55999999999984,
+      "clockDuringExit": 17.53999999999984,
+      "workerBody": 1,
+      "pose": {"x": -15.78023040184108, "z": 0.2701404389954406, "heading": 1.5707963267948966},
+      "animalBody": 2,
+      "animalQuota": 2,
+      "animalRouteTicket": 6,
+      "terminalAnimalPose": {"x": -14.093259811401367, "z": 3.3342416286468506}
+    },
+    "homeRequest": {"version": 3, "sequence": 10, "body": 1, "recoveryHit": 29210, "exitRemaining": 0.24},
+    "filteredHomeCorridor": {
+      "wasmSha256": "2b71ae04818d4821da23ecbedb0a90595b4abda26a088a2ccad420f8a987559a",
+      "method": "Retry the same Home destination in the existing filtered route search after the reservation witnesses the single arrived animal. Both static sweeps and the usual reservation check still apply.",
+      "home18": {"ticket": 8, "acquiredAt": 17.55999999999984, "points": 20, "firstSubmittedAge": 0, "body": 1, "animalQuota": 2, "animalBindingInFirstPacket": false},
+      "home19": {"ticket": 10, "observedAt": 40.920000000000925, "registeredBodiesAfterWorkerRetirement": 1, "animalQuota": 2},
+      "clearCorridorControlPassed": true
+    },
+    "negativeControls": {
+      "terminalPoseTimestampComparedToCurrentClock": "Native GetUp refused the root shift. The arrived route retains its original arrival stamp. The private control instead verifies the exact terminal sample and its physical body at the current clock.",
+      "ordinaryLiveProjection": "The unmodified validator rejected wounded Home with a live raid. Save admission was left intact.",
+      "cachedHomeCorridor": {
+        "wasmSha256": "7cd29aa998d054c56a54a6037be8bc4e836f63a7fe39f2d29d68f46eb2a1c483",
+        "nativeStage": "proveGateRouteAdmission",
+        "witness": [1, 2, 0, 22.22199293747152, 0, 0],
+        "meaning": "Stationary disc conflict with the arrived animal body 2 at 22.22199293747152. Ordinary Home18 issues no resource request."
+      },
+      "staleDrawStop24": "With the native detour, Draw still rejects wounded Home if its former Stop24 pose remains the owner. The private control retires Stop24 only after it accepts the exact birth-contact transition."
+    },
+    "completionControl": {
+      "mode": "The private detour holds Route26 at its endpoint until Home19. The reference starts from an independent clone of the same state after Stop24 and ticks Game with the ordinary legacy movement and the same terrain.",
+      "privateDetour": {
+        "workerHits": [10.819999999999983, 12.679999999999943],
+        "centerHits": [45.520000000001644, 49.360000000002245],
+        "raidEnded": 51.44000000000257,
+        "centerHp": 560
+      },
+      "legacyReference": {
+        "workerHits": [10.819999999999983],
+        "firstMotion": {"at": 10.819999999999983, "x": -17.024037727383806, "z": 0.002394397415349087, "phase": 0.02},
+        "firstOverlapSample": {"at": 10.95999999999998, "gapMetres": 1.3709929220699992, "workerFallRemaining": 3.381666507720947},
+        "firstStrikeStart": {"at": 11.179999999999975, "x": -16.50713846493331, "z": 0.018687515240570968, "gapMetres": 1.0641239052119877, "workerFallRemaining": 3.161666507720947},
+        "centerHits": [12.739999999999942, 17.319999999999844, 21.059999999999764],
+        "raidEnded": 22.019999999999744,
+        "centerHp": 540
+      },
+      "disposition": "The native detour changes which actor receives one of the four hits and delays the first center strike. The complete private run is a diagnostic control and fails gameplay parity."
+    },
+    "canonicalBinariesInstalled": false
+  },
+  "boundary": "The moving-pair admission rejects the birth origin. The private detour establishes the native worker recovery and the stop-to-Home ownership handoff, but it does not preserve the raid mechanics. The next control must qualify the original approach and contact with the fallen worker, permit strikes at the Game-owned cut, and retain every live presentation owner. Save/reload and physical GPU remain open."
 }
