@@ -319,5 +319,27 @@
     "controls": {"lateStageAndDrawRejection": "2/2", "earlyGridDraft": "2/2", "earlyDirectDraft": "2/2"},
     "canonicalBinariesInstalled": false
   },
-  "boundary": "The private run matches all three center impact times and the worker's flight up to the final impact. Deterministic Draw submits Home18 with the third Strike27 still bound. The subsequent retreat request matches the reference event and time. The direct prepared route matches the reference's first pose within one micrometre, before Draw acquisition or Game execution. Retreat acquisition and exact substep consumption, raid completion on the original corridor, save/reload and real GPU remain open."
+  "privateRetreatAdmission": {
+    "scope": "Game, private WASM, production admission ports and deterministic Draw with both existing fixture groups in the prepared packet. The current Home is independently checked against the exact GetUp and completed Strike27. WASM rechecks the exact Home binding and tests the two reserved corridors for conflict before acquiring.",
+    "wasmSha256": "667e415402b305cccde08284ff5f1eba154a8db400f6500ff293ee5855a42f58",
+    "retiredStrike": {"attackId": 29216, "ticket": 16, "body": 2},
+    "firstSharedSubmit": {"at": 21.079999999999764, "publication": 549, "worldTicket": 20,
+      "home": {"body": 1, "acquiredTicket": 18, "clockBindingTicket": 17, "relativeTime": 3.5199999809265137},
+      "retreat": {"body": 2, "request": 21, "preparedTicket": 19, "relativeTime": 0, "nominalArrival": 22.02550257231665}},
+    "readyWithheldPreservesTimeAndPendingRoute": true,
+    "drawWithoutMatchingHome": "Crop successor lacks the completed strike body",
+    "withoutNativeAcquisitionOwner": "Draw accepts the successor control. Native acquisition remains stale and the prepared packet is aborted.",
+    "withoutNativeExecutionOwner": "The acquired route draws. The next .02 step returns Native task execution rejected: -6.",
+    "executionControl": {
+      "wasmSha256": "b307ccaaa1de3d1cfa21969fe9af5f36b847f97cbea33e16c798635dc5393d79",
+      "firstStepAt": 21.099999999999763, "referenceFirstStepAt": 21.079999999999764,
+      "animal": {"x": -16.583138177923416, "z": 0.018292221859578357, "yaw": -1.5759975703602758, "phase": 0.38477016314939344},
+      "worker": {"x": -10.852244932562854, "z": 3, "phase": 26.789999999999925},
+      "lastConfirmedAt": 22.019999999999744, "centerHp": 540, "workerHits": 1,
+      "nextError": "Native Home restoration requires a fresh physical world"
+    },
+    "controls": {"wrongHomeAndClearCorridor": "2/2", "nativeExecutionGuardAndClearCorridor": "2/2", "executedRouteAndClearCorridor": "2/2"},
+    "canonicalBinariesInstalled": false
+  },
+  "boundary": "The private run matches all three center impact times and the worker's flight up to the final impact. Deterministic Draw submits Home18 first with Strike27 and later with the direct Retreat26. The retreat event is on time, but the first submitted retreat age is zero, one substep behind the reference pose. Exact substep consumption, raid completion on the original corridor, save/reload and real GPU remain open."
 }
