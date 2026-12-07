@@ -1,5 +1,7 @@
 # Objetivo activo: completar la migración integrada Wild Guardians
 
+En Desierto 712, NVIDIA presentó el Escudo lanzado desde Magias en la primera incursión con el portón pagado y los trabajadores refugiados. La cúpula protegió el primer golpe y venció durante el segundo, que terminó en fallo por Escudo vencido. El portón quedó cerrado a 60 HP y Draw drenó tras RaidEnded. Dos controles de recarga conservaron el Escudo y el mismo cuerpo. Quedan el guardado tras caducar durante el golpe, el relevo de Draw y C4. [Recibo](performance/native-desert-paid-gate-shield-20261207.json).
+
 Escudo ya entra por Magias en el perfil ordinario de una incursión de Sabana con los civiles refugiados y un animal en una aproximación nativa a un cultivo. Desde Continuar, NVIDIA presentó el alta, protegió el cultivo en tres golpes y retiró la cúpula conservando el cuerpo en Retreat. El menú confirmó el drenaje. Quedan las demás cohortes de incursión y C4. [Recibo](performance/native-ordinary-raid-shield-20261207.json).
 
 El Escudo civil ya usa la preparación nativa desde Magias en el perfil ordinario de WebGPU. En NVIDIA el clic activó una sola cúpula en el cuadro kind3 mientras Farm23 conservaba su cuerpo. Kind4 retiró la cúpula veinte segundos después con el mismo cuerpo en Idle y el menú confirmó el drenaje. CPU también cubre la adquisición de un ciclo Idle durante la espera de la retirada. [Recibo](performance/native-ordinary-civil-shield-20261207.json).

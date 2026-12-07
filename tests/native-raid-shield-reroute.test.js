@@ -528,17 +528,24 @@ for(const variant of ['held strike','submitted fall','forged revocation','retain
  }finally{await f.close();rig?.close();}
 });
 
-for(const variant of ['away from the crop','approaching the crop border','after a saved protected strike','during a saved protected strike'])test('an ordinary sheltered Sabana raid reloads and expires its Shield '+variant,async()=>{
+for(const {biome,variant,fixture,castAt} of [
+ ...['away from the crop','approaching the crop border','after a saved protected strike','during a saved protected strike']
+  .map(variant=>({biome:'Sabana',variant,fixture:'sabana714-d2-before-hyena-paid-crop-raid',castAt:variant.includes('saved protected strike')?988.8:null})),
+ ...['approaching the crop border','after a saved protected strike']
+  .map(variant=>({biome:'Desert',variant,fixture:'desierto712-d1-paid-gate-before-night',castAt:406})),
+])test('an ordinary sheltered '+biome+' raid reloads and expires its Shield '+variant,async()=>{
+ const desert=biome==='Desert';
  const covered=variant!=='away from the crop',striking=variant.includes('saved protected strike');
  const expiresBeforeHit=variant.startsWith('during');
- const source=gunzipSync(readFileSync(new URL('./fixtures/sabana714-d2-before-hyena-paid-crop-raid.json.gz',import.meta.url))).toString();
+ const source=gunzipSync(readFileSync(new URL('./fixtures/'+fixture+'.json.gz',import.meta.url))).toString();
  const capture=async (input,options,onReady)=>{
   const manifest={epoch:'shield-checkpoint',chunks:options.chunkKeys.map(key=>{
    const [cx,cz]=key.split(',').map(Number);
    return {cx,cz,revision:1};
   })};
   let rig,stop;
-  const f=await nativeProductionAuthority(input,{...options,nativeWorkerLifecycle:true,getTerrainManifest:()=>manifest,onReady,
+  const f=await nativeProductionAuthority(input,{...options,nativeWorkerLifecycle:true,emptyBeastPhysics:desert&&!input.raid,
+   getTerrainManifest:()=>manifest,onReady,
    async onPrepare(record){
     if(record.kind.startsWith('animal-crop-')){
      const observed=f.snapshot();
@@ -555,13 +562,14 @@ for(const variant of ['away from the crop','approaching the crop border','after 
     else if(record.resources.nativeShieldCropStop){stop.commit(data);stop=null;}
    },
   });
-  return {f,async step(){
-   const advance=await settle(f,Promise.resolve(f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false})));
+  if(desert&&!input.raid)f.command({kind:'setNavigationView',view:options.navigationView});
+  return {f,async step(seconds=.05,steps=2){
+   const advance=await settle(f,Promise.resolve(f.command({kind:'advance',seconds,steps,nightFastForward:desert&&!input.raid})));
    for(const key of advance.residency?.missing??[])f.command({kind:'addChunk',key});
    const observation=JSON.parse(advance.snapshot);
    const retirement=f.records.findLast(record=>record.resources.kind===4&&record.resources.nativeShieldCropStop);
    if(retirement)await settle(f,retirement.packet.presented);
-   rig?.update(observation);
+   if(rig)rig.update(desert?f.snapshot():observation);
    await f.present();
    return observation;
   },async close(){await f.close();stop?.abort();rig?.close();}};
@@ -575,21 +583,24 @@ for(const variant of ['away from the crop','approaching the crop border','after 
  });
  let stored,oldRoute,cast;
  try{
-  for(let i=0;i<60&&!oldRoute;i++){
+  for(let i=0;i<(desert?950:60)&&!oldRoute;i++){
    await live.step();
    oldRoute=live.f.records.find(row=>row.kind==='animal-crop-route'&&row.committed);
   }
   assert(oldRoute);
   await settle(live.f,oldRoute.packet.presented);
   let state=await live.step();
-  for(let i=0;striking&&i<400&&state.elapsed<988.8-1e-8;i++)state=await live.step();
+  for(let i=0;castAt&&i<400&&state.elapsed<(desert?castAt-.100001:castAt-1e-8);i++)state=await live.step();
+  if(desert&&state.elapsed<castAt)state=await live.step(castAt-state.elapsed,1);
   const plant=state.plants.find(plant=>plant.id===state.raid.animals[0].targetId);
   const command={kind:'castShield',id:'sheltered-shield-checkpoint',x:plant.x+(covered?0:12),z:plant.z};
   await settle(live.f,live.f.authority.prepareNativeStructureCommand(command));
-  assert.equal((await settle(live.f,live.f.structureCommand(command))).value,true);
+  const activation=await settle(live.f,live.f.structureCommand(command));
+  assert.equal(activation.value,true,activation.rejection);
   await settle(live.f,live.f.authority.finishNativeStructureCommand(command));
   cast=live.f.records.find(row=>row.resources.kind===3&&row.committed);
   assert(cast);
+  assert.equal(cast.resources.gateEffects.rows.length,0);
   const firstKind=striking?'animal-crop-strike':'animal-crop-route';
   for(let i=0;i<(striking?220:5);i++){
    state=await live.step();
@@ -661,7 +672,19 @@ for(const variant of ['away from the crop','approaching the crop border','after 
   assert(Math.abs(removal.resources.effectiveTime-cast.resources.effectiveTime-20)<1e-8);
   assert.deepEqual(state.spells,[]);
   assert.deepEqual(checkpoint(reload.f).nativeAuthorityCheckpoint.shieldOwners,[]);
-  if(striking){
+  if(desert){
+   const hits=state.events.filter(event=>event.type==='AnimalLogicalHit'&&event.targetId===savedAnimal.targetId);
+   assert.equal(hits.length,2);
+   assert(hits.every(hit=>hit.presentation?.shield?.id===savedSpell.id));
+   const gate=state.structures.find(s=>s.id==='structure-7');
+   assert(gate?.gate);
+   assert.deepEqual([gate.gateOpen,gate.hp,gate.status],[0,60,'intact']);
+   assert.equal(state.plants.find(plant=>plant.id===savedAnimal.targetId).attackHits,
+    restored.plants.find(plant=>plant.id===savedAnimal.targetId).attackHits);
+   await settle(reload.f,removal.packet.presented);
+   const draw=reload.f.host.inspect().nativeRouteFrame.bindings.find(row=>row.nativeAnimalCrop?.purpose==='retreat');
+   assert.equal(draw?.nativeAnimalCrop.bodyId,ref.bodyId);
+  }else if(striking){
    const impacts=()=>state.events.filter(event=>['AnimalLogicalHit','AnimalLogicalMiss'].includes(event.type)&&event.attackId===savedAnimal.attackId);
    if(expiresBeforeHit){
     await settle(reload.f,removal.packet.presented);

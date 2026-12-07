@@ -77,7 +77,7 @@ import {dueCinematicAct,finishCinematicAct} from '../app/campaign-cinematics.js'
 import {reserveEvent,settleEvent,disableMicroEconomy,trackIncome,microState,validateMicroState} from '../microevents/economy.js';
 import {centerRuinAnimalOwners,matchesCenterRuinCommit,sameCenter} from '../world/native-center-ruin-source.js';
 import {nativeFarmFlightUsesBirthCut,nativeDesertDamagedGateTarget,nativeDesertGateCenterSuccessor,nativeGateCollapseSuccessor,shelteredGateCenterApproachSubject,assignRaidTarget,targetFor,canAttackCrop,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativeShelteredNightCenterTarget,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeRuinedPressureWave,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativePressureWaveMembers,nativeRetreatSubject,nativeInlandCenterBiome,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredDesertCarryCrop,nativeWaveCenterCollapseImpact,savedMovingHomeFlightRetreat,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateRetreatSubject} from './raids.js';
-import {nativeProtectedCropCheckpoint} from './raids.js';
+import {nativeProtectedCropCheckpoint,nativeShelteredShieldCropRaid} from './raids.js';
 import {nativeCropWaveCheckpoint,validateNativeCropWaveCheckpoint} from './native-crop-wave-checkpoint.js';
 import {occupiedEligibleGroup} from './raid-contention.js';
 import {prepareVillageIsolated,applyVillageIsolatedPlan,previewVillageIsolated} from './isolated-village-preflight.js';
@@ -148,7 +148,7 @@ function shelteredCropCheckpointAnimal(state,daytimeRefuge=false){
  const supported=savannaNight||nativeShelteredSingleCenterNight(state,animal)||
   animal?.species==='warthog'&&(savannaDay||desertCarry||nativeDesertIntroductoryRaid(state,animal));
  const protectedCrop=nativeProtectedCropCheckpoint(state,animal);
- const unrelatedShield=savannaNight&&!animal.approachShieldId&&state.spells.length===1&&state.spells[0].kind==='shield';
+ const unrelatedShield=nativeShelteredShieldCropRaid(state,animal)&&!animal.approachShieldId&&state.spells.length===1&&state.spells[0].kind==='shield';
  if(!supported||state.raid.animals.length!==1||
     state.workers.some(worker=>worker.status!=='home'||worker.hits!==0||worker.incapacitated)||
     (savannaDay&&state.structures.length!==1)||!operational(state.structures[0])||state.spells.length&&!unrelatedShield&&!protectedCrop)return null;
@@ -2417,12 +2417,15 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   function ordinaryShieldRaid(){
     const animal=game.raid?.animals[0];
-    return nativeWorkerLifecycle&&!!nativeBodies&&nativeShelteredSavannaCropRaid(game,animal)&&
+    return nativeWorkerLifecycle&&!!nativeBodies&&nativeShelteredShieldCropRaid(game,animal)&&
       game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id));
+  }
+  function shieldRaidResourcesAvailable(){
+    return ordinaryShieldRaid()||(qualifyAnimalCrop&&game.biome==='sabana');
   }
   function captureShieldExpiryCropRoute(purpose=null){
     const raid=game.raid,animal=raid?.animals[0];
-    if((!qualifyAnimalCrop&&!ordinaryShieldRaid())||game.biome!=='sabana'||!animal)return null;
+    if(!animal||!shieldRaidResourcesAvailable())return null;
     const read=()=>{
       if(game.raid!==raid||raid.animals[0]!==animal||!game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id))||
          !nativeCropCohortCurrent(game,planner))return null;
@@ -2466,7 +2469,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const stoppedCurrent=()=>readAnimal()?.mode===4;
     const polygonId=session.shieldPolygonId(spell.id);
     const readStrike=()=>{
-      if(stopped?.status!=='attacking'||game.biome!=='sabana')return null;
+      if(stopped?.status!=='attacking'||!shieldRaidResourcesAvailable())return null;
       const q=readAnimal();
       if(q?.mode!==3||stopped.attackId!=='attack-'+q.strike.attackId)return null;
       if(!stopped.approachShieldId)return !q.shieldContact&&q.shieldPolygon===0?q:null;
@@ -2474,7 +2477,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     };
     let held=readStrike();
     const readProtectedApproach=()=>{
-      if(game.biome!=='sabana'||stopped?.approachShieldId!==spell.id)return null;
+      if(stopped?.approachShieldId!==spell.id||!shieldRaidResourcesAvailable())return null;
       const q=readAnimal();
       if(!q||q.shieldContact?.id!==spell.id||q.shieldPolygon!==polygonId)return null;
       if(q.mode===1){
@@ -2504,7 +2507,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     // At Route26 acquisition, WASM may select the heading of the first tangent.
     const sameAdmissionOrigin=(a,b)=>a.actor===b.actor&&a.body===b.body&&a.target===b.target&&
       a.purpose===b.purpose&&a.requestSequence===b.requestSequence&&a.x===b.x&&a.z===b.z&&a.phase===b.phase;
-    const pending=game.biome==='sabana'&&!approach&&!held?readAnimal():null;
+    const pending=!approach&&!held&&shieldRaidResourcesAvailable()?readAnimal():null;
     const pendingKind=pending&&!pending.shieldContact&&pending.shieldPolygon===0?
       pending.mode===1?'animal-crop-route':pending.mode===2&&pending.arrived&&!pending.retreat?'animal-crop-strike':null:null;
     const pendingCurrent=()=>{

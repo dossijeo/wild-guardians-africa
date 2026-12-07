@@ -1198,6 +1198,9 @@ export function nativeShelteredCenterActor(state,animal){
 export function nativeShelteredSavannaCropRaid(state,animal){
  return state.biome==='sabana'&&state.raid?.daytime===false&&nativeShelteredCenterActor(state,animal);
 }
+export function nativeShelteredShieldCropRaid(state,animal){
+ return nativeShelteredSavannaCropRaid(state,animal)||nativeDesertIntroductoryRaid(state,animal);
+}
 function nativeShelteredWaveSpecies(species,hasRhino){
  return ['warthog','hyena','buffalo','lion'].includes(species)||hasRhino&&species==='rhino';
 }
@@ -1709,7 +1712,7 @@ export function shelteredGateRetreatSubject(state,animal,{allowCollapsing=false}
  return operational(center)&&Number.isFinite(exit?.x)&&Number.isFinite(exit?.z)?{worker,target,center,exit}:null;
 }
 export function nativeProtectedCropCheckpoint(state,animal){
- if(!nativeShelteredSavannaCropRaid(state,animal)||(!['entering','walking'].includes(animal.status)&&!savedRaidStrike(animal))||
+ if(!nativeShelteredShieldCropRaid(state,animal)||(!['entering','walking'].includes(animal.status)&&!savedRaidStrike(animal))||
     !Number.isFinite(animal.approach?.x)||!Number.isFinite(animal.approach?.z)||state.spells.length!==1)return null;
  const [shield]=state.spells;
  if(shield.kind!=='shield'||shield.remaining<=0||shield.id!==animal.approachShieldId)return null;

@@ -125,7 +125,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_route_request(double actor,double bodyId,dou
 EMSCRIPTEN_KEEPALIVE int nav_animal_restore_protected_crop(double session,double actor,double bodyId,double centerId,
     double entering,double heading,double phase,int polygon,double x,double z,double radius,double approachX,double approachZ){
  const auto& s=state();
- if(session!=s.session||s.causalClock||s.executionEnabled||spatial_world_biome()!=0||
+ if(session!=s.session||s.causalClock||s.executionEnabled||!shieldCropBiome()||
     polygon<=0||!coordinate(approachX)||!coordinate(approachZ))return -1;
  const SavedCropShield shield{polygon,x,z,radius,approachX,approachZ};
  return requestAnimalRoute(actor,bodyId,centerId,entering,heading,phase,false,0,nullptr,0,&shield);

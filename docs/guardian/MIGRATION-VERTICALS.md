@@ -29,7 +29,9 @@ pasaron en el perfil WebGPU nativo con un civil en Desierto 983. La cúpula se
 admitió durante Farm23 y se retiró con el mismo cuerpo en Idle. En Sabana 714,
 la entrada ordinaria durante una incursión de un solo animal protegió un
 cultivo en tres golpes y retiró el Escudo conservando Retreat.
-[Recibo civil](performance/native-ordinary-civil-shield-20261207.json) · [Recibo de incursión](performance/native-ordinary-raid-shield-20261207.json).
+En Desierto 712 el portón cerrado conservó sus 60 HP. La retirada
+conservó el segundo Strike27, que terminó en fallo por Escudo vencido.
+[Recibo civil](performance/native-ordinary-civil-shield-20261207.json) · [Sabana](performance/native-ordinary-raid-shield-20261207.json) · [Desierto](performance/native-desert-paid-gate-shield-20261207.json).
 
 | Familia | Recorrido ordinario demostrado | Siguiente comportamiento verificable |
 |---|---|---|

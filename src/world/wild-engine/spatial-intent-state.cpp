@@ -78,6 +78,10 @@ bool usesWadingWorkerProof(){
   return biome==4||biome==5||biome==7||biome==8;
 }
 bool separatedCenterFlightBiome(int biome){return biome==2||biome==3||biome==5||biome==8;}
+bool shieldCropBiome(){
+  const int biome=spatial_world_biome();
+  return biome==0||biome==1;
+}
 constexpr int changeWidth=10,resultWidth=8,maxChangeBatch=4096;
 constexpr int intentProtocolVersion=2,intentChangeWidth=15;
 enum class IntentEvent:int {RouteAssigned=1,RouteInvalidated=2,RouteReplaced=3,
@@ -3105,7 +3109,7 @@ int spatialIntentStageShieldCrop(const SpatialWorldProposalInput& input,const Sp
   auto& s=state();
   const bool expiry=input.kind==4;
   if((expiry?input.mode||!crop.protection||input.integers.size()!=1:input.kind!=3||input.mode!=1||!shape)||
-     spatial_world_biome()!=0||!s.executionEnabled||!integer(crop.actor)||
+     !shieldCropBiome()||!s.executionEnabled||!integer(crop.actor)||
      !integer(crop.body)||!integer(crop.slot,true)||crop.slot>=s.routeSlots.size()||!integer(crop.generation)||
      !integer(crop.assignment)||!integer(crop.ticket)||s.reservedBodies.size()!=1||spatial_body_count()!=1)return -2;
   const auto it=s.activeIntents.find(uint64_t(crop.actor));
@@ -3115,7 +3119,7 @@ int spatialIntentStageShieldCrop(const SpatialWorldProposalInput& input,const Sp
   const auto& binding=slot.animalRouteBinding;
   if(!intent.animal||intent.retreat||intent.animalStrike||!intent.approachKnown||!intent.lease||
      intent.state!=PlanningState::RouteActive||intent.slot!=crop.slot||intent.generation!=crop.generation||
-     !binding||binding->source->attackCenter||binding->actual.ticket!=crop.ticket||
+     !binding||binding->source->attackCenter||binding->source->attackGateMechanism||binding->actual.ticket!=crop.ticket||
      binding->assignmentSequence!=crop.assignment||slot.reservationBody!=crop.body||
      (!expiry&&slot.executionPose[6])||!slot.hasExecution||!executionBindingCoherent(s,uint64_t(crop.body),intent.slot))return -2;
   if(crop.protection){

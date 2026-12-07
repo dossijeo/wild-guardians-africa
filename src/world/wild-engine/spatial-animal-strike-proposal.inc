@@ -136,7 +136,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_restore_protected_strike(double actor,double
  double attackId,double clip,double duration,double remaining,double phase,double yaw,
  int polygon,double x,double z,double radius,double approachX,double approachZ){
  const auto& s=state();
- if(s.causalClock||s.executionEnabled||spatial_world_biome()!=0||
+ if(s.causalClock||s.executionEnabled||!shieldCropBiome()||
     polygon<=0||!coordinate(approachX)||!coordinate(approachZ))return -1;
  const SavedCropShield shield{polygon,x,z,radius,approachX,approachZ};
  return requestRestoredAnimalStrike(actor,session,bodyId,centerId,attackId,clip,duration,remaining,phase,yaw,0,&shield);

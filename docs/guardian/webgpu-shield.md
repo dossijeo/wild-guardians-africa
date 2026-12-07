@@ -260,6 +260,32 @@ retiran el polígono en el plazo original. Quedan las demás cohortes de
 incursión, el relevo de Draw en esta combinación y C4.
 [Pruebas](../../tests/native-raid-shield-reroute.test.js) · [Recibo físico](performance/native-ordinary-raid-shield-20261207.json).
 
+## Magias con el portón pagado de Desierto
+
+En la primera noche de Desierto 712 los trabajadores están refugiados y
+el facóquero tiene un corredor nativo hacia el plátano. Escudo puede
+detener ese corredor y preparar otro desde la pose y el cuerpo adquiridos.
+WASM exige el mismo ticket y la misma generación de la ruta de cultivo,
+y rechaza las rutas de ataque al portón en esta operación.
+
+Las dos recargas en CPU guardan el mismo polígono y readmiten Route26 o
+Strike27 con su pose y su tiempo de origen. Ambas protegen el plátano en
+dos golpes, mantienen el portón cerrado a 60 HP y retiran la cúpula en el
+plazo original con el mismo cuerpo en Retreat.
+
+Desde Continuar en NVIDIA, Magias adquirió el Escudo a 414,552 s y
+Draw mostró la cúpula en el cuadro 88. El primer golpe quedó protegido.
+A 434,552 s el cuadro 203 retiró el polígono 10 con el segundo Strike27
+todavía adquirido sobre el cuerpo 1. Game confirmó el fallo por Escudo
+vencido y Draw presentó Retreat. El plátano siguió vivo, el portón se
+mantuvo cerrado e intacto a 60 HP y la salida tras RaidEnded drenó Draw.
+El arnés colocó la cámara sobre el plátano y pausó el reloj hasta que
+estuvo disponible su selección. El clic y la caducidad usaron el reloj
+en marcha. Una salida anterior durante el golpe recién desprotegido
+quedó esperando el guardado. Falta acreditar ese punto de guardado y
+el relevo de Draw con el Escudo adquirido.
+[Pruebas reproducibles](../../tests/native-raid-shield-reroute.test.js) · [Recibo físico](performance/native-desert-paid-gate-shield-20261207.json).
+
 ## Caducidad con una caída del Guardián
 
 En Sabana, kind4 puede retirar el Escudo mientras Rapier ejecuta la caída del
