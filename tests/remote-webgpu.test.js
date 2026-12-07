@@ -2050,6 +2050,24 @@ test('failed disposal RPC rejects without fabricating a successful close acknowl
  assert.equal(terminated,1);
 });
 
+test('one acknowledged remote close sends one disposal request to Draw',async()=>{
+ const [producerPort,consumerPort]=pair();
+ const post=producerPort.postMessage,requests=[];
+ producerPort.postMessage=message=>{if(message.type==='dispose')requests.push(message);post(message);};
+ let terminated=0;
+ const f=await fixture({port:producerPort,terminate:()=>{terminated++;}},{port:consumerPort});
+ try{
+  const closing=f.client.disposeAsync();
+  assert.equal(f.client.disposeAsync(),closing);
+  assert.deepEqual(await closing,{disposed:true});
+  f.client.dispose();
+  await flush();
+  assert.equal(requests.length,1);
+  assert.equal(terminated,1);
+  assert.deepEqual(f.errors,[]);
+ }finally{f.client.dispose();await f.host.dispose();}
+});
+
 
 test('a close RPC joins an already stopped host and survives expected device loss until its receipt',async()=>{
  const f=await fixture();let releaseDrain,drains=0,settled=false;

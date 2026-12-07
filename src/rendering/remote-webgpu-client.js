@@ -512,6 +512,17 @@ export function createRemoteWebGpuClient({ port, capabilities, onError = () => {
     else if (message.type === 'error') fail(Error(message.error));
   };
   port.start?.();
+  function finishDisposal(){
+    if(disposed)return;
+    disposed=true;wakeRetirements();
+    const error=Error('Remote GPU disposed');
+    stopTransport(error);
+    closeUnsentImages(frame);frame=null;
+    pendingFrame?.reject(error);pendingFrame=null;
+    retainedCounts.clear();weakResources.clear();deferredFinalizations.clear();
+    for(const entry of pending.values())entry.reject(error);
+    pending.clear();terminate();port.close?.();
+  }
   const api = {
     device, context, canvas,
     get recordingSequence(){return frame?.sequence??null;},
@@ -702,17 +713,11 @@ export function createRemoteWebGpuClient({ port, capabilities, onError = () => {
     inspectAsync: () => request({ type: 'inspect' }).then(consumer => ({ ...api.inspect(), consumer })),
     // Stop/drain happens at the draw owner. A preparer closing its own port
     // cannot certify that the independent queue stopped submitting.
-    disposeAsync(){if(disposalPromise)return disposalPromise;if(disposed)return Promise.reject(Error('Remote GPU already disposed without a drain receipt'));if(fatalError)return Promise.reject(fatalError);disposalPromise=request({type:'dispose'}).then(result=>{if(result?.disposed!==true)throw Error('Remote GPU close lacks its drain receipt');api.dispose();return result;});return disposalPromise;},
+    disposeAsync(){if(disposalPromise)return disposalPromise;if(disposed)return Promise.reject(Error('Remote GPU already disposed without a drain receipt'));if(fatalError)return Promise.reject(fatalError);disposalPromise=request({type:'dispose'}).then(result=>{if(result?.disposed!==true)throw Error('Remote GPU close lacks its drain receipt');finishDisposal();return result;});return disposalPromise;},
     dispose() {
       if (disposed) return;
-      port.postMessage({ type: 'dispose' }); disposed = true; wakeRetirements();
-      const error = Error('Remote GPU disposed');
-      stopTransport(error);
-      closeUnsentImages(frame);frame=null;
-      pendingFrame?.reject(error); pendingFrame = null;
-      retainedCounts.clear(); weakResources.clear(); deferredFinalizations.clear();
-      for (const entry of pending.values()) entry.reject(error);
-      pending.clear(); terminate(); port.close?.();
+      port.postMessage({ type: 'dispose' });
+      finishDisposal();
     },
   };
   return api;
