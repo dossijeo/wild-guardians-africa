@@ -591,5 +591,23 @@
       "rootExitHomeRetreat": "The checkpoint is unavailable with the pending or acquired Home source."
     }
   },
-  "boundary": "Production WASM, Game, authority and Draw deterministically reproduce WorkerHit, the three center impacts, Home18, direct Retreat, the civil return and Idle after the harness selects this overlapping birth. Civil checkpoints restore at first Farm submission, in motion and at Idle. Ordinary selection, active encounter checkpoints and real GPU remain open."
+  "farmBirthApproachCheckpoint": {
+    "scope": "A production checkpoint and a fresh authority restore the first acquired approach in motion and at its endpoint. The fixture originated in the harness-selected Desert birth. The tracked replay opens the save without source overlays and uses deterministic Draw.",
+    "standaloneSha256": "f4913650fd8f0a80aaab8233fb59f4f4df93d37ad1d234a8d23645b5bda836a1",
+    "pthreadSha256": "1ab92d6550066498ce3fcb5249fcbbc72e857d6f224da88ce85224a5d236052e",
+    "pthreadLoaderSha256": "f90158709afe7f1457e9b25e37bebbc1812d87e059221b991f792b8404529212",
+    "fixture": "tests/fixtures/desert-farm-birth-approach.json.gz",
+    "fixtureSha256": "5abdfdbf73e9c0b0c139c065f3c9ca4c16994c7bca96312d7f5ccbadc8fd18df",
+    "movingCut": 10.839999999999982,
+    "endpointCut": 11.179999999999975,
+    "fallEnd": 14.34166650772093,
+    "getUpEnd": 17.54166650772093,
+    "strikeImpacts": [12.739999999999942,17.319999999999844,21.059999999999764],
+    "retreat": 21.079999999999764,
+    "raidEnd": 22.019999999999744,
+    "idleDraw": 25.819999999999663,
+    "regression": {"installedGameAndDraw": "121/121", "existingEncounters": "58/58", "finalCheckpointCases": "2/2"},
+    "controls": "READY holds the restored clock at both cuts. The first draw is at age zero. An altered Fall deadline and a foreign spawn/impact pair fail checkpoint validation. Later encounter cuts without an exact saved native owner remain unavailable."
+  },
+  "boundary": "Production WASM, Game, authority and Draw deterministically reproduce WorkerHit, the three center impacts, Home18, direct Retreat, the civil return and Idle after the harness selects this overlapping birth. Checkpoints restore its first acquired approach, the acquired Farm return and Idle. Ordinary selection, later encounter checkpoints and real GPU remain open."
 }

@@ -5765,6 +5765,53 @@ EMSCRIPTEN_KEEPALIVE int nav_restore_encounter_approach(double session,double wo
     double actor,double targetId,double bodyId,int count,double approachX,double approachZ,double entering,double yaw,double phase){
   return restoreEncounterApproach(session,worker,hit,spawn,actor,targetId,bodyId,count,approachX,approachZ,entering,yaw,phase,std::nullopt);
 }
+// Recreate the first overlapping approach from the saved poses and the
+// original Fall/GetUp deadlines. Historic Home tickets and handles are absent.
+EMSCRIPTEN_KEEPALIVE int nav_restore_farm_birth_approach(double session,double worker,double hit,double spawn,
+    double actor,double targetId,double bodyId,double approachX,double approachZ,double yaw,double phase,
+    double fallEnd,double getUpEnd,double village,double homeX,double homeZ){
+  auto& s=state();const auto& source=s.restoredEncounterWorker;
+  if(spatial_world_biome()!=1||session!=double(s.session)||!integer(worker)||!integer(hit)||!integer(spawn)||hit!=spawn+1||
+     !integer(actor)||actor==worker||!integer(targetId)||!integer(bodyId)||!integer(village)||
+     !coordinate(approachX)||!coordinate(approachZ)||!coordinate(homeX)||!coordinate(homeZ)||
+     !std::isfinite(yaw)||!std::isfinite(phase)||phase<0||
+     !std::isfinite(fallEnd)||!std::isfinite(getUpEnd)||fallEnd<=s.effectiveTime||fallEnd-s.effectiveTime>8||
+     getUpEnd-fallEnd<.5||getUpEnd-fallEnd>5)return -1;
+  if(s.causalClock||s.executionEnabled||s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen||
+     s.farmBirthContact||!s.activeIntents.empty()||!s.finishedAnimalStrikes.empty()||s.encounterRetreat||
+     !s.gates.empty()||spatial_body_count()!=2||spatial_execution_profile_kind()!=1)return -4;
+  const auto target=s.targets.find(uint64_t(targetId));
+  const auto person=s.workers.find(uint64_t(worker));
+  SpatialBodyView origin;
+  if(!source||source->recovered||source->approach||nav_restored_encounter_worker_current(worker,hit)!=1||
+     bodyId==double(source->body)||person==s.workers.end()||person->second.actionActive||person->second.inactiveSequence||
+     person->second.x!=source->x||person->second.z!=source->z||
+     target==s.targets.end()||!intactAttackCenter(target->second)||!spatialReadBody(uint64_t(bodyId),origin)||
+     origin.kind!=1||origin.flags!=1)return -2;
+  const float goalX=float(approachX),goalZ=float(approachZ);
+  if(spatial_animal_attack_segment_clear(origin.x,origin.z,goalX,goalZ,origin.r)!=1||
+     std::hypot(double(goalX)-origin.x,double(goalZ)-origin.z)>3.8*(fallEnd-s.effectiveTime))return -3;
+  s.attackRouteInput={goalX,goalZ};
+  const int requested=requestAnimalAttackRoute(actor,targetId,targetId,origin,bodyId,1,approachX,approachZ,0,yaw,phase);
+  if(requested!=1)return requested;
+  auto home=std::make_shared<NativeHomeResourceRequest>();
+  home->actor=source->actor;home->body=source->body;home->session=s.session;home->raidSpawnSequence=uint64_t(spawn);
+  home->village=uint64_t(village);home->homeX=homeX;home->homeZ=homeZ;home->profile=1;
+  home->yaw=source->yaw;
+  home->runPhase=source->runPhase;home->walkPhase=source->walkPhase;home->carryPhase=source->carryPhase;home->runRemaining=source->runRemaining;
+  ActiveIntent stopped;
+  stopped.actor=source->actor;stopped.profile=home->profile;stopped.state=PlanningState::NeedsPlan;
+  s.activeIntents.emplace(stopped.actor,std::move(stopped));
+  person->second.eligible=false;
+  FarmBirthContact birth{};
+  birth.home=home;birth.animal=uint64_t(actor);birth.animalBody=uint64_t(bodyId);birth.hit=uint64_t(hit);
+  birth.at=birth.from=s.effectiveTime;birth.resultX=source->x;birth.resultZ=source->z;birth.world=executionWorldStamp();
+  birth.approach=s.activeIntents.at(birth.animal).animalRouteRequest;birth.approachGoal={goalX,goalZ};
+  birth.fallEnd=fallEnd;birth.getUpEnd=getUpEnd;
+  s.farmBirthContact=std::move(birth);
+  s.restoredEncounterWorker.reset();
+  return 1;
+}
 extern "C" EMSCRIPTEN_KEEPALIVE int nav_restore_gated_first_fall_approach(double session,double worker,double hit,double spawn,
     double actor,double targetId,double bodyId,int count,double approachX,double approachZ,double entering,double yaw,double phase,
     double gate,double village,double homeX,double homeZ){

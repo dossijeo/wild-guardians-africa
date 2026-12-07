@@ -98,10 +98,12 @@ export function copyPendingAnimalCrop(value){
  if(restore&&!validDestination(value,27))throw TypeError('A restored strike requires a crop or center destination');
  const impact=value.restoredWorkerImpact;
  const nextHome=impact?.nextHome;
- if(impact!==undefined&&(!impact||![1,2].includes(impact.version)||
-    Object.keys(impact).length!==(impact.version===2?7:6)||value.purpose!=='center'||
-    (impact.version===2?(!nextHome||Object.keys(nextHome).length!==4||!id(nextHome.villageId)||
+ if(impact!==undefined&&(!impact||![1,2,3].includes(impact.version)||
+    Object.keys(impact).length!==(impact.version===3?9:impact.version===2?7:6)||value.purpose!=='center'||
+    (impact.version>=2?(!nextHome||Object.keys(nextHome).length!==4||!id(nextHome.villageId)||
       ![nextHome.x,nextHome.z].every(Number.isFinite)||!Number.isSafeInteger(nextHome.profile)||nextHome.profile<0):nextHome!==undefined)||
+    impact.version===3&&(!Number.isFinite(impact.fallEnd)||!Number.isFinite(impact.getUpEnd)||impact.fallEnd<=impact.at||
+      impact.getUpEnd-impact.fallEnd<.5||impact.getUpEnd-impact.fallEnd>5)||
     ![impact.actorId,impact.bodyId,impact.spawn,impact.hit].every(id)||impact.hit!==impact.spawn+1||
     impact.actorId===value.actorId||impact.bodyId===value.bodyId||!Number.isFinite(impact.at)||impact.at<0))
    throw TypeError('Invalid restored worker impact source');

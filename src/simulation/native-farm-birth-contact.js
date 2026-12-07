@@ -7,6 +7,7 @@ import {nativeEntityNumericId} from '../world/native-entity-id.js';
 import {nativeHomeRequestContinuesHeldFarmArrival,sameNativeHomeRequestReference} from '../world/native-home-request-reference.js';
 import {sameNativeFarmArrivalRouteReference} from '../world/native-farm-arrival-route.js';
 import {createSpatialNavigationMovement} from '../world/wild-engine/spatial-navigation-movement.js';
+import {nativeEncounterCheckpointActors} from './native-encounter-checkpoint.js';
 
 export function createNativeFarmBirthContact({session,planner,nav,bodies}){
   const {wasm}=session.core;
@@ -282,7 +283,7 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
       throw Error('Farm birth approach has another native request');
     const first=Object.freeze({x,z,yaw,phase});
     publishedApproach=Object.freeze({worker:impact.home.actorId,sequence:publishedContact.sequence,first,fallEnd,getUpEnd:fallEnd+getUp});
-    owner.approach={first,point,request:request.requestSequence};
+    owner.approach={first,point,request:request.requestSequence,fallEnd,getUpEnd:fallEnd+getUp};
     return owner.approach;
   }
 
@@ -326,16 +327,47 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
 
   function controlEvent(actor,sequence,at){
     const proof=publishedContact;
-    if(!proof||wasm.nav_intent_session()!==proof.home.nativeSession)return null;
-    if(publishedReturn&&actor===publishedReturn.home.reference.actorId&&sequence===publishedReturn.sequence&&at===publishedReturn.at)
+    const nativeSession=wasm.nav_intent_session();
+    if(publishedReturn&&nativeSession===publishedReturn.home.reference.worldBoundary.nativeSession&&
+       actor===publishedReturn.home.reference.actorId&&sequence===publishedReturn.sequence&&at===publishedReturn.at)
       return {farmBirthReturn:publishedReturn};
+    if(nativeSession!==(proof?.home??falling?.impact.home)?.nativeSession)return null;
     const flight=falling?.flight;
     if(flight&&actor===flight.home.actorId&&sequence===flight.home.requestSequence&&at===flight.at)return {farmBirthFlight:flight};
-    if(proof.at!==at)return null;
+    if(proof?.at!==at)return null;
     if(actor===proof.home.actorId&&sequence===proof.sequence)return {farmBirthContact:proof};
     if(publishedApproach&&actor===proof.animal&&sequence===proof.sequence+1)return {farmBirthApproach:publishedApproach};
     return null;
   }
 
-  return {retain,ready:state=>!!pending(state),prepare,consume,approach,verify,workerFor,controlEvent,finishGetUp,requestHome,planRetreat,beginRetreat,finishCivilReturn};
+  function active(state){
+    return falling?.state===state&&falling.raid===state.raid;
+  }
+
+  function checkpoint(state){
+    if(!active(state))return null;
+    const {worker,animal,impact,spawn,approach:source}=falling;
+    const route=planner.nativeAnimalCropState(animal.id);
+    if(!source||falling.flight||worker.fallRemaining<=0||worker.recovery||animal.hitsRemaining!==3||
+       animal.attackId||route?.mode!==2||route.requestSequence!==source.request||route.executedThrough!==state.elapsed)
+      return null;
+    const marker={version:6,workerId:impact.home.actorId,animalId:impact.animalId,hit:impact.hit,spawn,
+      fallEnd:source.fallEnd,getUpEnd:source.getUpEnd};
+    try{return nativeEncounterCheckpointActors(state,marker).marker;}
+    catch{return null;}
+  }
+
+  function restore(state,source,workerBody,animalBody){
+    const {worker,animal,marker}=source;
+    const home={nativeSession:wasm.nav_intent_session(),actorId:marker.workerId,bodyId:workerBody};
+    const route=planner.nativeAnimalCropState(animal.id);
+    if(falling||route?.mode!==1||route.body!==animalBody||
+       wasm.nav_farm_birth_contact_current(marker.workerId,workerBody,marker.hit)!==1)
+      throw Error('Restored Farm birth has no retained worker or approach');
+    falling={state,raid:state.raid,worker,animal,spawn:marker.spawn,
+      impact:{home,hit:marker.hit,animalId:marker.animalId,body:animalBody,plan:{push:{x:worker.x,z:worker.z}}},
+      approach:{request:route.requestSequence,fallEnd:marker.fallEnd,getUpEnd:marker.getUpEnd}};
+  }
+
+  return {retain,ready:state=>!!pending(state),prepare,consume,approach,verify,workerFor,controlEvent,finishGetUp,requestHome,planRetreat,beginRetreat,finishCivilReturn,active,checkpoint,restore};
 }

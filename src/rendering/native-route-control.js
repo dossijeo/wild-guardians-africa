@@ -208,8 +208,16 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     else if(restoredFlight!==null)actor.raidFlightBirth=Object.freeze({workerActor:home.actorId,workerBody:home.bodyId,
       sourceSequence:home.requestSequence,farmTicket:null,raidSpawnSequence:home.raidSpawnSequence,restored:true});
     if(q.restoredWorkerImpact){
-      const worker=actorContext(q.restoredWorkerImpact.actorId);
-      worker.state=0;worker.restoredWorkerImpact=q.restoredWorkerImpact;
+      const impact=q.restoredWorkerImpact,worker=actorContext(impact.actorId);
+      worker.state=0;worker.restoredWorkerImpact=impact;
+      if(impact.version===3){
+        if(impact.fallEnd<=initialTime)throw Error('Restored Farm birth approach has passed its Fall boundary');
+        const home=Object.freeze({actorId:impact.actorId,bodyId:impact.bodyId,raidSpawnSequence:impact.spawn,
+          profile:impact.nextHome.profile,home:impact.nextHome});
+        const proof=Object.freeze({home,sequence:worker.latestSequence,hit:impact.hit,animal:q.actorId,animalBody:q.bodyId});
+        worker.farmBirthContact=proof;worker.farmBirthFallEnd=impact.fallEnd;worker.farmBirthGetUpEnd=impact.getUpEnd;
+        actor.farmBirthApproach=Object.freeze({worker:impact.actorId,proof,fallEnd:impact.fallEnd,getUpEnd:impact.getUpEnd,repeat:0});
+      }
     }
   }
   const cropCohortBodies=new Map();
