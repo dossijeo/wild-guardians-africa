@@ -152,5 +152,50 @@
     },
     "canonicalBinariesInstalled": false
   },
-  "boundary": "The moving-pair admission rejects the birth origin. The private detour establishes the native worker recovery and the stop-to-Home ownership handoff, but it does not preserve the raid mechanics. The next control must qualify the original approach and contact with the fallen worker, permit strikes at the Game-owned cut, and retain every live presentation owner. Save/reload and physical GPU remain open."
+  "privateOriginalApproach": {
+    "revision": "ed0ae3806196b672d3457764caa666ba5e05e1f9",
+    "scope": "Private Game/standalone WASM and production ports with deterministic Draw. The selected direct approach matches the legacy Game reference. The exact two-body control authorizes the same post-hit stationary worker only for this native leg. Terrain and other reservation checks still run.",
+    "routeWasmSha256": "1224768e3b720e5edce79acf6e56f3a870488d15362111150d7d5c0aeb2a8add",
+    "strikeWasmSha256": "179eb3fe02e09cba19529caa0740eab9864c1ef917058d6734d259e128ec06d1",
+    "firstMotion": {"at": 10.819999999999983, "x": -17.024037727383806, "z": 0.002394397415349036, "phase": 0.019999999999999574},
+    "route26": {
+      "request": 7,
+      "ticket": 6,
+      "body": 2,
+      "firstSubmittedAge": 0,
+      "firstOverlapSampleAt": 10.95999999999998,
+      "arrivalSubstep": 11.179999999999975,
+      "terminalPose": {"x": -16.507139205932617, "z": 0.01868751458823681, "phase": 0.36477016314939387},
+      "workerBody": 1,
+      "workerHits": 1,
+      "remainingQuota": 3
+    },
+    "strike27": {
+      "ticket": 8,
+      "inheritsRouteBody": 2,
+      "firstSubmittedAge": 0,
+      "start": 11.179999999999975,
+      "clip": 0,
+      "duration": 1.541666705161333,
+      "attackId": "attack-29210",
+      "impact": 12.739999999999942,
+      "centerHp": 580,
+      "workerHits": 1,
+      "remainingQuota": 2
+    },
+    "negativeControls": {
+      "firstMotionAlteredByMillimetre": -3,
+      "foreignBirthSequence": "Draw rejects the source before Route26 READY.",
+      "strikeExtendingPastTheHeldFall": -2
+    },
+    "repeat": {
+      "finishedNativeReceipt": {"attackId": 29210, "body": 2, "target": 2, "at": 12.739999999999942},
+      "ordinaryProjection": "Game rejects the next tick as an unsupported mover. The finished native receipt is present, while the finished-strike projection expects the worker at home or on an acquired Home route.",
+      "projectedHeldFallControl": {"at": 12.759999999999941, "newRouteRequest": 11, "proposalStatus": 0, "stationaryConflictWithBody": 1},
+      "legacySecondStrikeStartsAt": 12.759999999999941,
+      "open": "A stationary repeat must reuse the finished action's identity while preserving the original Game clock and current owner of the worker through GetUp."
+    },
+    "canonicalBinariesInstalled": false
+  },
+  "boundary": "Ordinary moving-pair admission rejects the birth origin. The private original leg matches the Game reference through the first center hit, with the terminal navigation position quantized to Float32. The second hit and subsequent worker/animal successors, simultaneous presentation, save/reload and real GPU remain open."
 }
