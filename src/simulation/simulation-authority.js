@@ -2401,14 +2401,14 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(binding?.reference.bodyId!==bodyId)return null;
     return ()=>worker.status===status&&worker.nativeRouteAdmission===admission&&nativeBodies.id(id)===bodyId&&same(binding,read());
   }
-  function captureShieldExpiryCropRoute(){
+  function captureShieldExpiryCropRoute(purpose=null){
     const raid=game.raid,animal=raid?.animals[0];
     if(!qualifyAnimalCrop||game.biome!=='sabana'||!animal)return null;
     const read=()=>{
       if(game.raid!==raid||raid.animals[0]!==animal||!game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id))||
          !nativeCropCohortCurrent(game,planner))return null;
       const execution=planner.nativeAnimalCropState(animal.id);
-      if(execution?.mode!==2||execution.arrived||execution.purpose||execution.body!==nativeBodies.id(animal.id))return null;
+      if(execution?.mode!==2||execution.arrived||(execution.purpose??null)!==purpose||execution.body!==nativeBodies.id(animal.id))return null;
       const binding=planner.nativeAnimalRouteBinding(animal.id);
       return binding?.bodyId===execution.body&&binding.requestSequence===execution.requestSequence&&
         binding.endTime>game.elapsed?binding:null;
@@ -2474,7 +2474,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         q.x===held.x&&q.z===held.z&&q.phase===held.phase&&q.yaw===held.yaw&&
         q.strike.ticket===held.strike.ticket&&q.strike.at===held.strike.at&&q.strike.endTime===held.strike.endTime;
     };
-    const subject=game.raid?(approach?approachCurrent:captureShieldExpiryCropRoute()??(held?strikeCurrent:stoppedCurrent)):civil;
+    const routePurpose=stopped?.status==='retreating'?'retreat':null;
+    const subject=game.raid?(approach?approachCurrent:captureShieldExpiryCropRoute(routePurpose)??(held?strikeCurrent:stoppedCurrent)):civil;
     const expiredImpact=()=>held&&stopped.status==='walking'&&stopped.hitApplied&&stopped.attackId==='attack-'+held.strike.attackId&&
       held.strike.endTime<=game.elapsed&&stopped.hitsRemaining===remainingHits-1&&
       ['x','z'].every(k=>stopped[k]===held[k])&&stopped.heading===held.strike.yaw&&stopped.motionPhase===held.phase&&

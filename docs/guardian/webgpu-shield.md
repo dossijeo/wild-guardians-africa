@@ -155,6 +155,12 @@ comando sin tocar la topología, el saldo ni la ruta adquirida. El control
 usa el guardado previo a la incursión, sin flags de calificación, y comprueba
 que la ruta sigue avanzando tras el rechazo.
 
+Con la misma hiena bajo calificación, Kind4 también retira la huella cuando el
+animal ya está en Retreat. La prueba con Game, WASM, el rig original y Draw
+determinista verifica los 20 s de Escudo y que el primer cuadro sin la cúpula
+conserva el cuerpo y la generación del corredor, con una edad mayor que cero.
+El siguiente paso sigue avanzando por ese corredor.
+
 ## Golpes al borde y caducidad del Escudo
 
 Cuando el Escudo cubre el cultivo reservado, Game selecciona su punto de ataque en el borde. WASM comprueba que el círculo corresponde a la huella del ticket y revoca la asignación al adquirir el alta. La revocación también ocurre si el corredor está despejado pero el cultivo queda cubierto, como en (90, 5,6). El relevo conserva cuerpo, reserva y fase. Kind26 acredita el punto ordinario y el corredor con el barrido del mismo cuerpo.

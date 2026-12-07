@@ -226,3 +226,71 @@ test('ordinary sheltered Sabana rejects an unprepared Shield while keeping its a
   assert.deepEqual(f.faults,[]);
  }finally{await f.close();}
 });
+
+test('Shield expiry keeps the acquired Retreat after a sheltered Sabana raid strikes its crop',async()=>{
+ const source=gunzipSync(readFileSync(new URL('./fixtures/sabana714-d2-before-hyena-paid-crop-raid.json.gz',import.meta.url))).toString();
+ const initial=deserialize(source),options=savedNativeAuthorityOptions(source);
+ const manifest={epoch:'shield-retreat',chunks:options.chunkKeys.map(key=>{
+  const [cx,cz]=key.split(',').map(Number);
+  return {cx,cz,revision:1};
+ })};
+ let rig,stop;
+ const f=await nativeProductionAuthority(initial,{...options,nativeWorkerLifecycle:true,qualifyAnimalCrop:true,
+  qualifyRunningShield:true,qualifyShieldExpiry:true,getTerrainManifest:()=>manifest,
+  async onPrepare(record){
+   if(record.kind.startsWith('animal-crop-')){
+    const snapshot=f.snapshot();
+    rig??=await originalRig(snapshot,manifest);
+    rig.update(snapshot);
+    await rig.prepare(record.resources);
+   }else if(record.resources.nativeShieldCropStop)stop=await rig.prepareStop(record.resources);
+  },
+  onCommit(record,data){
+   if(record.kind.startsWith('animal-crop-'))rig.commit(data.nativeAnimalCropRouteBinding??data.nativeAnimalCropStrikeBinding,data);
+   else if(record.resources.nativeShieldCropStop){stop.commit(data);stop=null;}
+  },
+ });
+ async function step(){
+  const result=await settle(f,Promise.resolve(f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false})));
+  for(const key of result.residency?.missing??[])f.command({kind:'addChunk',key});
+  const snapshot=JSON.parse(result.snapshot);
+  rig?.update(snapshot);
+  await f.present();
+  await f.present();
+  return snapshot;
+ }
+ try{
+  let state=initial;
+  for(let i=0;i<420&&state.elapsed<988.8-1e-8;i++)state=await step();
+  const plant=state.plants.find(plant=>plant.id===state.raid.animals[0].targetId);
+  const command={kind:'castShield',id:'protected-hyena-retreat-expiry',x:plant.x,z:plant.z};
+  await settle(f,f.authority.prepareNativeStructureCommand(command));
+  assert.equal((await settle(f,f.structureCommand(command))).value,true);
+  await settle(f,f.authority.finishNativeStructureCommand(command));
+  const cast=f.records.find(record=>record.resources.kind===3&&record.committed);
+  assert(cast);
+  const {polygonId}=checkpoint(f).nativeAuthorityCheckpoint.shieldOwners[0];
+  let removal;
+  for(let i=0;i<230&&!removal;i++){
+   state=await step();
+   removal=f.records.find(record=>record.resources.kind===4&&record.committed);
+  }
+  const retreat=f.records.find(record=>record.acquiredReference?.purpose==='retreat');
+  assert(removal&&retreat);
+  assert.equal(state.raid.animals[0].status,'retreating');
+  assert.equal(removal.resources.retainsNativeAssignments,true);
+  assert.equal(removal.resources.routeEffects.rows.length,0);
+  assert.equal(removal.resources.nativeShield.polygonId,polygonId);
+  assert(Math.abs(removal.resources.effectiveTime-cast.resources.effectiveTime-20)<1e-8);
+  assert.deepEqual(state.spells,[]);
+  await settle(f,removal.packet.presented);
+  const frame=f.host.inspect().nativeRouteFrame,draw=qualifiedDraw(f);
+  assert.deepEqual(frame.worldBoundary,removal.resources.worldBoundary);
+  assert.deepEqual(draw.nativeAnimalCrop,retreat.cropBinding.preparedReference);
+  assert(draw.relativeTime>0);
+  const phase=state.raid.animals[0].motionPhase;
+  state=await step();
+  assert(state.raid.animals[0].motionPhase>phase);
+  assert.deepEqual(f.faults,[]);
+ }finally{await f.close();stop?.abort();rig?.close();}
+});
