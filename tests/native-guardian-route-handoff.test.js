@@ -25,13 +25,34 @@ import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
 import {originalRig} from './helpers/native-animal-crop-rig.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 
-for(const [phase,holdFirst] of [['before-impact',false],['falling',false],['rolling',false],['recovering',false],['recovery-exit',false],['recovery-exit',true]])
-test(`the held Guardian fall in ${phase} replays and resumes after the skinned submit (${holdFirst?'hold first':'retirement first'})`,{timeout:20000},async()=>{
+for(const [phase,holdFirst,shieldLoss] of [
+ ['before-impact',false],['falling',false],['rolling',false],['recovering',false],['recovery-exit',false],['recovery-exit',true],
+ ['falling',false,'after GO'],['falling',false,'after submit']
+])
+test(`the held Guardian fall in ${phase} replays and resumes after the skinned submit (${shieldLoss?`Shield ${shieldLoss}`:holdFirst?'hold first':'retirement first'})`,{timeout:20000},async()=>{
  const source=gunzipSync(readFileSync(new URL('./fixtures/sabana714-d2-before-hyena-paid-crop-raid.json.gz',import.meta.url))).toString();
  const beforeImpact=phase==='before-impact',exiting=phase==='recovery-exit';
  let state=deserialize(source),active,journal,roster,stream,clock,draw,ports,initialPrepared=false,retiredAttempt;
- let awaitingSuccessor=false,successor,releaseSuccessor;
- const f=await nativeProductionAuthority(state,{...savedNativeAuthorityOptions(source),onPrepare(record,{signal}){
+ let awaitingSuccessor=false,successor,releaseSuccessor,rig,shieldDue,oldDrawBoundary;
+ const options=savedNativeAuthorityOptions(source);
+ const shieldAuthority=shieldLoss?{
+  nativeWorkerLifecycle:true,drawCropCohort:true,
+  getTerrainManifest:()=>manifest,
+  onCommit(record,data){
+   if(record.kind.startsWith('animal-crop-'))rig.commit(data.nativeAnimalCropRouteBinding??data.nativeAnimalCropStrikeBinding,data);
+  }
+ }:{};
+ const manifest={epoch:'guardian-shield-expiry',chunks:options.chunkKeys.map(key=>{
+  const [cx,cz]=key.split(',').map(Number);
+  return {cx,cz,revision:1};
+ })};
+ const f=await nativeProductionAuthority(state,{...options,...shieldAuthority,async onPrepare(record,{signal}={}){
+  if(shieldLoss&&record.kind.startsWith('animal-crop-')){
+   const snapshot=f.snapshot();
+   rig??=await originalRig(snapshot,manifest);
+   rig.update(snapshot);
+   await rig.prepare(record.resources,signal);
+  }
   if(exiting&&initialPrepared&&!awaitingSuccessor){
    retiredAttempt=record;
    if(!signal.aborted)return new Promise(resolve=>signal.addEventListener('abort',resolve,{once:true}));
@@ -45,9 +66,20 @@ test(`the held Guardian fall in ${phase} replays and resumes after the skinned s
   const result=await f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false});
   state=JSON.parse(result.snapshot);
   journal?.append(publication(result),true);
-  assert.deepEqual(result.residency?.missing??[],[]);
+  if(shieldLoss){
+   for(const key of result.residency?.missing??[])f.command({kind:'addChunk',key});
+   rig?.update(state);
+   await f.present();
+  }else assert.deepEqual(result.residency?.missing??[],[]);
   await f.present();
   return result;
+ }
+ async function settle(op){
+  let settled=false;
+  op.finally(()=>settled=true).catch(()=>{});
+  for(let i=0;i<500&&!settled;i++)await f.present();
+  assert(settled);
+  return op;
  }
  const fetchBefore=globalThis.fetch;
  const fetchAsset=async path=>new Response(readFileSync(new URL('../public'+path,import.meta.url)));
@@ -56,8 +88,19 @@ test(`the held Guardian fall in ${phase} replays and resumes after the skinned s
   try{await f.authority.enableBeastPhysics(undefined,{allowEmpty:true,structureTemplates:await loadAuthoredCenterTemplates(state)});}
   finally{globalThis.fetch=fetchBefore;}
   for(let step=0;step<400&&!(state.raid?.animals[0]?.status==='walking'&&f.records[0]?.committed);step++)await advance();
+  if(shieldLoss){
+   while(state.elapsed<981.8-1e-8)await advance();
+   const crop=state.plants.find(plant=>plant.id===state.raid.animals[0].targetId);
+   const shield={kind:'castShield',id:'guardian-shield-replay',x:crop.x+12,z:crop.z};
+   await settle(f.authority.prepareNativeStructureCommand(shield));
+   const cast=await settle(f.structureCommand(shield));
+   assert.equal(cast.value,true,cast.rejection);
+   await settle(f.authority.finishNativeStructureCommand(shield));
+   shieldDue=cast.elapsed+20;
+   while(state.elapsed+.1<shieldDue-.75)await advance();
+  }
   const animal=state.raid.animals[0],base=f.command({kind:'snapshot'});
-  assert.equal(animal.status,'walking');
+  assert.equal(animal.status,shieldLoss?'attacking':'walking');
   journal=createPresentationRecoveryJournal({strictBoundaries:true,incrementalSnapshots:true});
   journal.begin(base.sequence,publication(base));journal.confirm(base.sequence);
   const command={kind:'castAttack',id:'guardian-fall-replay',targetId:animal.id,x:animal.x,z:animal.z};
@@ -69,9 +112,20 @@ test(`the held Guardian fall in ${phase} replays and resumes after the skinned s
   journal.append(publication(hit),false);
   state=JSON.parse(hit.snapshot);
   const impactAt=state.raid.animals[0].magicImpact.impactAt;
+  if(shieldLoss==='after GO'){
+   const port=f.controlPort,post=port.postMessage.bind(port);
+   port.postMessage=(message,...transfer)=>{
+    if(message.type==='IntentMutationRelease'&&message.committed){
+     port.postMessage=post;
+     oldDrawBoundary=f.host.inspect().nativeRouteFrame.worldBoundary;
+     f.host.setVisibility(true);
+    }
+    return post(message,...transfer);
+   };
+  }
   for(let step=0;!beforeImpact&&step<150&&!active;step++){
    const result=await advance(),pose=confirmedAnimalPoses(result,state).get(animal.id);
-   if(pose&&(pose.visualTransition??state.raid.animals[0].magicDown?.phase)===phase)active=pose;
+   if((!shieldLoss||!state.spells.length)&&pose&&(pose.visualTransition??state.raid.animals[0].magicDown?.phase)===phase)active=pose;
   }
   if(beforeImpact){
    assert(state.elapsed<impactAt);
@@ -81,6 +135,20 @@ test(`the held Guardian fall in ${phase} replays and resumes after the skinned s
    assert.equal(active.visualTransition??state.raid.animals[0].magicDown?.phase,phase);
   }
   if(exiting)assert(retiredAttempt&&!retiredAttempt.committed);
+  let shieldRemoval;
+  if(shieldLoss){
+   shieldRemoval=f.records.find(record=>record.resources.kind===4&&record.committed);
+   assert(shieldRemoval);
+   assert.equal(shieldRemoval.resources.nativeShieldCropExpiry.version,2);
+   assert(Math.abs(shieldRemoval.resources.worldBoundary.effectiveTime-shieldDue)<1e-8);
+   if(shieldLoss==='after submit'){
+    await settle(shieldRemoval.packet.presented);
+    assert.deepEqual(f.host.inspect().nativeRouteFrame.worldBoundary,shieldRemoval.resources.worldBoundary);
+   }else{
+    assert(oldDrawBoundary.ticket<shieldRemoval.resources.worldBoundary.ticket);
+    assert.deepEqual(f.host.inspect().nativeRouteFrame.worldBoundary,oldDrawBoundary);
+   }
+  }
   const at=state.elapsed;
   const earlyHold=holdFirst?await f.authority.quiesceNativeIntentProduction({forLostDraw:true}):null;
   f.gpu.device.destroy();f.retireResourceEndpoint();await f.host.dispose();
@@ -126,6 +194,10 @@ test(`the held Guardian fall in ${phase} replays and resumes after the skinned s
    {intentControl:{port:ports.port2,session:'production-control',recoveryHold:60}});
   const {recoveredWorkerRoute:replacement}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',60,hold,route);
   const {guardianFall,worldBoundary}=replacement;
+  if(shieldRemoval){
+   assert.deepEqual(worldBoundary,shieldRemoval.resources.worldBoundary);
+   assert.deepEqual(visible.spells,[]);
+  }
   if(beforeImpact){
    assert.equal(guardianFall.pose.active,false);
    assert.equal(guardianFall.impactAt,impactAt);
@@ -248,7 +320,7 @@ test(`the held Guardian fall in ${phase} replays and resumes after the skinned s
   assert.deepEqual([...draw.errors,...f.faults],[]);
  }finally{
   releaseSuccessor?.();
-  roster?.dispose();stream?.dispose();clock?.dispose();journal?.dispose();await f.close();
+  roster?.dispose();stream?.dispose();clock?.dispose();journal?.dispose();await f.close();rig?.close();
   draw?.client.dispose();await draw?.host.dispose();ports?.port1.close();ports?.port2.close();
  }
 });

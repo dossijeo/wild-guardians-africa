@@ -1,5 +1,7 @@
 # Objetivo activo: completar la migración integrada Wild Guardians
 
+Game, WASM, Rapier y el Host determinista verificaron en Sabana 714 la pérdida de Draw durante la caída del Guardián tras adquirir la retirada de Escudo. Antes y después del primer envío, el sustituto conservó el nuevo ticket y presentó la misma pose antes de reanudar Route26 con el mismo cuerpo. Con READY todavía retenido se reprodujo el rechazo de la autoridad. Quedan ese corte anterior y la verificación en NVIDIA de los dos cortes posteriores. [Pruebas y alcance](webgpu-shield.md#caducidad-con-una-caída-del-guardián).
+
 En Desierto 712, la caducidad que termina el Strike27 protegido también se recuperó al perder Draw después de GO, tanto antes como después del primer envío. El sustituto presentó al animal en reposo a los 426,9437 s bajo el mismo ticket de retirada. Game confirmó un único fallo por Escudo vencido y el Route26 siguiente conservó el cuerpo. Queda la validación integrada de cadencia. [Recibo](performance/native-shield-terminal-after-go-20261207.json).
 
 Si Escudo vence en el subpaso que termina el Strike27 protegido, la autoridad reserva la retirada mientras el golpe sigue vigente. En Desierto 712, perder Draw antes de READY conservó el ataque y su edad en el primer cuadro del sustituto. El reintento retiró la cúpula en el subpaso original, presentó al animal sin el binding anterior y confirmó un único fallo por Escudo vencido. Route26 retomó el mismo cuerpo. [Recibo](performance/native-shield-terminal-before-ready-20261207.json).

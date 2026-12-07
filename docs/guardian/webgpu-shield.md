@@ -343,10 +343,20 @@ cuerpo 1 y 0,20 s del clip ya transcurridos. La prueba fijó 0,85 s restantes
 de Escudo en el guardado de calificación. El READY retenido conservó el
 Escudo, y el cuadro 65 retiró el polígono 10 a 991,95 s con la hiena en
 caída y sin el permiso del golpe interrumpido. Se confirmó un solo golpe
-del Guardián, la cuota original del animal y el drenaje de Draw. Quedan
-la combinación con pérdida del dispositivo durante esta retirada y la
-activación ordinaria durante incursiones.
+del Guardián, la cuota original del animal y el drenaje de Draw.
 [Pruebas](../../tests/native-raid-shield-reroute.test.js) · [Recibo físico](performance/native-shield-guardian-expiry-20261207.json).
+
+En Sabana 714, Game, WASM, Rapier y el Host determinista verifican el relevo
+durante la caída después de adquirir la retirada de Escudo. La prueba
+pierde Draw en dos puntos, antes y después de su primer envío con el
+ticket nuevo. En los dos, el sustituto conserva ese ticket, el cuerpo,
+la pose de la caída y la cuota. El primer envío válido prueba las cuatro
+mallas con los datos de sus huesos antes de reanudar. Al salir de la
+caída, el Route26 vuelve a usar el mismo cuerpo. Queda la calificación en
+hardware de este relevo. Si la pérdida ocurre con READY todavía retenido,
+el control reproduce el rechazo «Native production is held by a world
+mutation». Esa fase requiere conservar el corte anterior a la retirada.
+[Pruebas](../../tests/native-guardian-route-handoff.test.js).
 
 ## Golpe y caducidad en el mismo subpaso
 
