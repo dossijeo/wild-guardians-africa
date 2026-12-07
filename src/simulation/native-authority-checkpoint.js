@@ -11,6 +11,7 @@ import {copyNativeRaidFlightCheckpoint,nativeRaidFlightCheckpointActors} from '.
 import {validateNativeCropWaveCheckpoint} from './native-crop-wave-checkpoint.js';
 import {nativeDesertShelteredCenterRaid} from './raids.js';
 import {copyNativeCivilFarmGateCheckpoint,validateNativeCivilFarmGateCheckpoint} from './native-civil-farm-gate-checkpoint.js';
+import {copyExpiredShieldStrike,validateExpiredShieldStrike} from './expired-shield-strike-checkpoint.js';
 
 function copyNightGateClosing(value){
  const {version,at,gates,motors,animalId,spawnId}=value??{};
@@ -77,6 +78,11 @@ export function validateNativeAuthorityCheckpoint(checkpoint){
    throw Error('Civil Farm gate has another checkpoint owner');
   copyNativeCivilFarmGateCheckpoint(checkpoint.civilFarmGate);
  }
+ if(checkpoint.expiredShieldStrike!==undefined){
+  if(checkpoint.workerLifecycle!==1||['encounter','refugeReturn','raidFlight','cropWave','nightGateClosing','civilFarmGate']
+     .some(key=>checkpoint[key]!==undefined))throw Error('Expired Shield strike has another checkpoint owner');
+  copyExpiredShieldStrike(checkpoint.expiredShieldStrike,checkpoint.spatialState);
+ }
  const v=checkpoint.navigationView;
  if(v!==null&&(!v||!Array.isArray(v.bounds)||v.bounds.length!==4||!v.bounds.every(Number.isFinite)||![v.eye?.x,v.eye?.z,v.target?.x,v.target?.z].every(Number.isFinite)))throw TypeError('Invalid native navigation view');
  return checkpoint;
@@ -101,6 +107,10 @@ export function savedNativeAuthorityOptions(snapshot){
  if(checkpoint.civilFarmGate!==undefined){
   if(raw.workerPhysicsCheckpoint)throw Error('Civil Farm gate does not restore beast physics');
   validateNativeCivilFarmGateCheckpoint(state,checkpoint.civilFarmGate);
+ }
+ if(checkpoint.expiredShieldStrike!==undefined){
+  if(raw.workerPhysicsCheckpoint)throw Error('Expired Shield strike does not restore beast physics');
+  validateExpiredShieldStrike(state,checkpoint.expiredShieldStrike,checkpoint.spatialState);
  }
  const nativeBootstrap={version:checkpoint.version,chunkKeys:[...checkpoint.chunkKeys],spatialState:structuredClone(checkpoint.spatialState)};
  if(checkpoint.version>=2)nativeBootstrap.wallOwners=structuredClone(checkpoint.wallOwners);

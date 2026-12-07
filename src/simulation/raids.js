@@ -1769,8 +1769,9 @@ export function nativeCropRouteSubject(state,animal,flightWorker=null,native=nul
  const shield=spellAt(state,'shield',target),contact=native?.shieldContact??checkpointShield;
  const pendingRemoval=!shield&&contact&&state.spells.some(spell=>spell.kind==='shield'&&spell.id===contact.id&&spell.remaining<=1e-9&&
    spell.x===contact.x&&spell.z===contact.z&&spell.radius===contact.radius&&Math.hypot(spell.x-target.x,spell.z-target.z)<=spell.radius);
- const expiredStrike=!shield&&!centerAttack&&!flightWorker&&native?.mode===3&&native.shieldPolygon>0&&contact&&animal.approachShieldId===contact.id&&
-   animal.status==='attacking'&&animal.attackId==='attack-'+native.strike.attackId&&(pendingRemoval||native.shieldExpired&&!state.spells.some(s=>s.id===contact.id));
+ const expiredStrike=!shield&&!centerAttack&&!flightWorker&&native?.shieldPolygon>0&&contact&&animal.approachShieldId===contact.id&&
+   animal.status==='attacking'&&animal.attackId==='attack-'+(native.mode===3?native.strike.attackId:native.restore?.attackId)&&
+   (native.mode===3&&pendingRemoval||[3,5].includes(native.mode)&&native.shieldExpired&&!state.spells.some(s=>s.id===contact.id));
  const expiringApproach=pendingRemoval&&!centerAttack&&!flightWorker&&[1,2].includes(native?.mode)&&
    native.shieldPolygon>0&&animal.approachShieldId===contact.id;
  if((shield||animal.approachShieldId)&&!expiredStrike&&!expiringApproach){

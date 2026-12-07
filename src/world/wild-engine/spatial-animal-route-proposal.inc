@@ -62,10 +62,13 @@ static std::shared_ptr<const NativeHomeResourceRequest> restoredCarryFlightHome(
  return nullptr;
 }
 EMSCRIPTEN_KEEPALIVE int nav_animal_route_version(){return 2;}
-struct SavedCropShield {int polygon;double x,z,radius,approachX,approachZ;};
+struct SavedCropShield {int polygon;double x,z,radius,approachX,approachZ;bool expired=false;};
+static bool retiredCropShield(int polygon){
+ return polygon<spatial_next_polygon_id()&&spatialShieldPolygonAbsent(polygon);
+}
 static bool savedCropShieldMatches(const SavedCropShield& shield,const ActiveIntent& intent,const Target& target,double radius){
  return intent.approachKnown&&target.kind<3&&spatial_body_count()==1&&
-   spatialShieldFootprintCurrent(shield.polygon,shield.x,shield.z,shield.radius)&&
+   (shield.expired?retiredCropShield(shield.polygon):spatialShieldFootprintCurrent(shield.polygon,shield.x,shield.z,shield.radius))&&
    std::hypot(target.x-shield.x,target.z-shield.z)<=shield.radius&&
    std::abs(std::hypot(shield.approachX-shield.x,shield.approachZ-shield.z)-(shield.radius+radius+.1))<=1e-8&&
    intent.approachX==float(shield.approachX)&&intent.approachZ==float(shield.approachZ);

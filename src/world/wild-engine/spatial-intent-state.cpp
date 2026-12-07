@@ -66,6 +66,7 @@ int spatial_crop_placement_valid(float,float);
 float spatial_surface_anywhere(float,float);
 float spatial_fluid_surface_level();
 int spatial_world_biome();
+int spatial_next_polygon_id();
 }
 
 namespace {
@@ -343,6 +344,7 @@ struct RestoredAnimalStrike {
  int clip=0;
  double duration=0,remaining=0;
  std::shared_ptr<const NativeHomeResourceRequest> flightHome;
+ bool shieldExpired=false;
 };
 struct NativeAnimalStrike {
  std::shared_ptr<const NativeAnimalRouteBinding> route;

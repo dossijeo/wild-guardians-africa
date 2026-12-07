@@ -78,6 +78,7 @@ import {reserveEvent,settleEvent,disableMicroEconomy,trackIncome,microState,vali
 import {centerRuinAnimalOwners,matchesCenterRuinCommit,sameCenter} from '../world/native-center-ruin-source.js';
 import {nativeFarmFlightUsesBirthCut,nativeDesertDamagedGateTarget,nativeDesertGateCenterSuccessor,nativeGateCollapseSuccessor,shelteredGateCenterApproachSubject,assignRaidTarget,targetFor,canAttackCrop,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativeShelteredNightCenterTarget,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeRuinedPressureWave,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativePressureWaveMembers,nativeRetreatSubject,nativeInlandCenterBiome,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredDesertCarryCrop,nativeWaveCenterCollapseImpact,savedMovingHomeFlightRetreat,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateRetreatSubject} from './raids.js';
 import {nativeProtectedCropCheckpoint,nativeShelteredShieldCropRaid} from './raids.js';
+import {copyExpiredShieldStrike,expiredShieldStrikeSubject,validateExpiredShieldStrike} from './expired-shield-strike-checkpoint.js';
 import {nativeCropWaveCheckpoint,validateNativeCropWaveCheckpoint} from './native-crop-wave-checkpoint.js';
 import {occupiedEligibleGroup} from './raid-contention.js';
 import {prepareVillageIsolated,applyVillageIsolatedPlan,previewVillageIsolated} from './isolated-village-preflight.js';
@@ -214,7 +215,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   // An encounter checkpoint names the worker and any animal explicitly. It
   // must be restored by that owner instead of a generic sheltered route.
   const savedCivilLifecycle=savedWorkerLifecycle===1&&!savedEncounter;
-  const savedCrop=savedCivilLifecycle?shelteredCropCheckpointAnimal(game,savedRefuge!==undefined):null;
+  const savedExpiredShield=savedCheckpoint?.expiredShieldStrike===undefined?null:
+   validateExpiredShieldStrike(game,savedCheckpoint.expiredShieldStrike,savedCheckpoint.spatialState);
+  if(savedExpiredShield&&(!savedCivilLifecycle||savedFlight||savedRefuge!==undefined||restoringPhysics))
+   throw Error('Expired Shield strike requires a sheltered native checkpoint');
+  const savedCrop=savedExpiredShield?game.raid.animals[0]:
+   savedCivilLifecycle?shelteredCropCheckpointAnimal(game,savedRefuge!==undefined):null;
   const savedGateRetreat=savedCivilLifecycle&&shelteredGateRetreatSubject(game,game.raid?.animals[0])?game.raid.animals[0]:null;
   const savedRetreat=savedCivilLifecycle?(savedFlight?.marker.retreat?savedFlight.animal:null)??shelteredCenterRetreat(game)??savedGateRetreat??(savedCrop?.status==='retreating'?savedCrop:null):null;
   if(savedRetreat&&!savedRetreat.path?.length)throw Error('Saved native Retreat has no restorable corridor');
@@ -368,7 +374,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const {id,x,z,radius}=savedRaidAnimal;
     const body=nativeBodies.publish(id,{x,z,radius,kind:1,flags:1});
     const requested=restoringFarmFlight|| (savedFlight?planner.restoreRaidFlightPair(game,savedFlight,nativeBodies.id(savedFlight.worker.id),body):
-     savedStrike?planner.requestRestoredAnimalStrike(game,savedStrike,body):
+     savedStrike?planner.requestRestoredAnimalStrike(game,savedStrike,body,null,savedExpiredShield):
      savedRetreat?planner.requestRestoredAnimalRetreat(game,savedRetreat,body,null,{restoreGate:!!savedGateRetreat}):
       planner.requestNativeAnimalCropRoute(game,savedApproach,body,{restoreGate:!!savedGateApproach,
        restoreShield:savedApproach===savedCrop&&!!savedApproach.approachShieldId}));
@@ -5745,7 +5751,20 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      const civilCheckpoint=captureNativeCheckpoint?nativeCivilCheckpointState():game;
      const snapshotState=captureNativeCheckpoint&&civilCheckpoint===game?nativeAnimalCheckpointState(refugeReturn,flight,gateApproach,gateRetreat):civilCheckpoint??game;
      const raidFlight=captureNativeCheckpoint&&flight?captureRaidFlightCheckpoint(snapshotState,flight):null;
-     const crop=nativeWorkerLifecycle||refugeReturn?shelteredCropCheckpointAnimal(snapshotState,!!refugeReturn):null;
+     const animal=snapshotState.raid?.animals[0];
+     const animalSource=captureNativeCheckpoint&&nativeWorkerLifecycle&&!encounter&&!flight&&!refugeReturn&&
+       animal?.status==='attacking'&&civilShieldPhysicsAvailable()?planner.nativeAnimalCropState(animal.id):null;
+     let expiredShieldStrike=null;
+     if(animalSource?.shieldExpired&&animalSource.body===nativeBodies.id(animal.id)&&
+        game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id))){
+       const cut=copyExpiredShieldStrike({version:1,actorId:animalSource.actor,bodyId:animalSource.body,
+         targetId:animalSource.target,attackId:(animalSource.strike??animalSource.restore).attackId,
+         strikeStartedAt:animalSource.shieldStrikeStartedAt,expiredAt:animalSource.shieldExpiredAt,
+         spell:{...animalSource.shieldContact,remaining:0},polygonId:animalSource.shieldPolygon});
+       if(expiredShieldStrikeSubject(snapshotState,animal,cut))expiredShieldStrike=cut;
+     }
+     const crop=expiredShieldStrike?animal:
+       nativeWorkerLifecycle||refugeReturn?shelteredCropCheckpointAnimal(snapshotState,!!refugeReturn):null;
      const raidAnimal=captureNativeCheckpoint&&(nativeWorkerLifecycle||refugeReturn)&&civilShieldPhysicsAvailable()?
        shelteredCenterRetreat(snapshotState)??shelteredCenterApproach(snapshotState)??((gateApproach||gateRetreat)?snapshotState.raid.animals[0]:null)??(crop?.status!=='attacking'?crop:null):null;
      const restorableRaidRoute=raidAnimal&&(snapshotState!==game||raidAnimal===savedRaidRoute&&
@@ -5791,7 +5810,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      const [farmWorker]=game.workers;
      const civilFarmGate=workerLifecycle&&supportsCivilFarmGateCheckpoint(game.biome)&&!game.raid&&game.workers.length===1&&
        farmWorker?.nativeRouteAdmission==='native-farm-arrival'&&!farmWorker.raidReturn?planner.captureCivilFarmGateCut(farmWorker,settledGateCheckpointPose):null;
-     const nativeAuthorityCheckpoint=captureNativeCheckpoint?{...(topology?.world??captureNativeTopology()),...(encounter?{encounter}:{}),...(workerLifecycle?{workerLifecycle:1}:{}),...(refugeReturn?{refugeReturn}:{}),...(raidFlight?{raidFlight}:{}),...(civilFarmGate?{civilFarmGate}:{}),...(workerLifecycle&&nightGateClosing?{nightGateClosing}:{}),...(workerLifecycle&&cropWave?{cropWave}:{}),chunkKeys:topology?.chunkKeys??session.core.captureResidentChunks().keys,navigationView:topology?topology.navigationView:nav.activeBounds&&nav.raidView?{bounds:[...nav.activeBounds],eye:{...nav.raidView.eye},target:{...nav.raidView.target}}:null}:null;
+     const nativeAuthorityCheckpoint=captureNativeCheckpoint?{...(topology?.world??captureNativeTopology()),...(encounter?{encounter}:{}),...(workerLifecycle?{workerLifecycle:1}:{}),...(refugeReturn?{refugeReturn}:{}),...(raidFlight?{raidFlight}:{}),...(civilFarmGate?{civilFarmGate}:{}),...(workerLifecycle&&nightGateClosing?{nightGateClosing}:{}),...(workerLifecycle&&cropWave?{cropWave}:{}),...(workerLifecycle&&expiredShieldStrike?{expiredShieldStrike}:{}),chunkKeys:topology?.chunkKeys??session.core.captureResidentChunks().keys,navigationView:topology?topology.navigationView:nav.activeBounds&&nav.raidView?{bounds:[...nav.activeBounds],eye:{...nav.raidView.eye},target:{...nav.raidView.target}}:null}:null;
      return {encounter,captureNativeCheckpoint,gateCut,gateCollapse,civilCheckpoint,snapshotState,activeNightClosing,workerLifecycle,nativeAuthorityCheckpoint};
     }
     let checkpoint;

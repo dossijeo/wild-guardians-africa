@@ -531,12 +531,15 @@ for(const variant of ['held strike','submitted fall','forged revocation','retain
 for(const {biome,variant,fixture,castAt} of [
  ...['away from the crop','approaching the crop border','after a saved protected strike','during a saved protected strike']
   .map(variant=>({biome:'Sabana',variant,fixture:'sabana714-d2-before-hyena-paid-crop-raid',castAt:variant.includes('saved protected strike')?988.8:null})),
+ {biome:'Sabana',variant:'after expiry during a saved protected strike',fixture:'sabana714-d2-before-hyena-paid-crop-raid',castAt:988.8},
  ...['approaching the crop border','after a saved protected strike']
   .map(variant=>({biome:'Desert',variant,fixture:'desierto712-d1-paid-gate-before-night',castAt:406})),
+ {biome:'Desert',variant:'after expiry during a saved protected strike',fixture:'desierto712-d1-paid-gate-before-night',castAt:403},
 ])test('an ordinary sheltered '+biome+' raid reloads and expires its Shield '+variant,async()=>{
  const desert=biome==='Desert';
  const covered=variant!=='away from the crop',striking=variant.includes('saved protected strike');
- const expiresBeforeHit=variant.startsWith('during');
+ const alreadyExpired=variant.startsWith('after expiry');
+ const expiresBeforeHit=variant.startsWith('during')||alreadyExpired&&!desert;
  const source=gunzipSync(readFileSync(new URL('./fixtures/'+fixture+'.json.gz',import.meta.url))).toString();
  const capture=async (input,options,onReady)=>{
   const manifest={epoch:'shield-checkpoint',chunks:options.chunkKeys.map(key=>{
@@ -581,7 +584,7 @@ for(const {biome,variant,fixture,castAt} of [
    return new Promise(resolve=>{releaseStrike=resolve;});
   }
  });
- let stored,oldRoute,cast;
+ let stored,oldRoute,cast,retiredPolygonId;
  try{
   for(let i=0;i<(desert?950:60)&&!oldRoute;i++){
    await live.step();
@@ -612,6 +615,14 @@ for(const {biome,variant,fixture,castAt} of [
    const animal=state.raid.animals[0];
    if(striking&&animal.status==='attacking'&&animal.attackRemaining<animal.attackDuration-.15)break;
   }
+  if(alreadyExpired){
+   for(let i=0;i<20&&state.spells.length;i++)state=await live.step();
+   assert.deepEqual(state.spells,[]);
+   assert.equal(state.raid.animals[0].status,'attacking');
+   const removal=live.f.records.find(row=>row.resources.kind===4&&row.committed);
+   await settle(live.f,removal.packet.presented);
+   retiredPolygonId=removal.resources.nativeShield.polygonId;
+  }
   if(covered)oldRoute=live.f.records.findLast(row=>row.kind===firstKind&&row.committed);
   assert(oldRoute);
   const receipt=checkpoint(live.f);
@@ -624,7 +635,17 @@ for(const {biome,variant,fixture,castAt} of [
  const saved=serialize(stored.state),restored=deserialize(saved),options=savedNativeAuthorityOptions(saved);
  const savedAnimal=restored.raid.animals[0],savedSpell=restored.spells[0];
  const [owner]=options.nativeBootstrap.shieldOwners;
- if(covered){
+ const expired=restored.workerNativeAuthorityCheckpoint.expiredShieldStrike;
+ if(alreadyExpired){
+  assert.equal(expired.spell.id,savedAnimal.approachShieldId);
+  assert.equal(expired.polygonId,retiredPolygonId);
+  assert.equal(owner,undefined);
+  for(const changed of [{attackId:expired.attackId+1},{expiredAt:restored.elapsed+1},{polygonId:options.nativeBootstrap.spatialState.polygons[0].id}]){
+   const invalid=structuredClone(restored);
+   Object.assign(invalid.workerNativeAuthorityCheckpoint.expiredShieldStrike,changed);
+   assert.throws(()=>savedNativeAuthorityOptions(serialize(invalid)),/Expired Shield strike|expired Shield strike/);
+  }
+ }else if(covered){
   const invalid=structuredClone(restored),animal=invalid.raid.animals[0],tip=striking?animal:animal.path.at(-1);
   const dx=animal.approach.x-savedSpell.x,dz=animal.approach.z-savedSpell.z,radius=Math.hypot(dx,dz);
   animal.approach.x+=.15*dx/radius;
@@ -635,9 +656,11 @@ for(const {biome,variant,fixture,castAt} of [
  }
  const reload=await capture(restored,options);
  try{
-  assert.equal(owner.spellId,savedSpell.id);
+  if(!alreadyExpired)assert.equal(owner.spellId,savedSpell.id);
   assert.equal(!!savedAnimal.approachShieldId,covered);
-  assert.deepEqual(checkpoint(reload.f).nativeAuthorityCheckpoint.shieldOwners,[owner]);
+  const pendingCheckpoint=checkpoint(reload.f).nativeAuthorityCheckpoint;
+  assert.deepEqual(pendingCheckpoint.shieldOwners,alreadyExpired?[]:[owner]);
+  if(alreadyExpired)assert.deepEqual(pendingCheckpoint.expiredShieldStrike,expired);
   const acquiredRoute=()=>reload.f.records.find(row=>row.kind==='animal-crop-route'&&row.committed);
   const restoredStrike=()=>reload.f.records.find(row=>row.kind==='animal-crop-strike'&&row.committed);
   const acquired=striking?restoredStrike:acquiredRoute;
@@ -654,6 +677,26 @@ for(const {biome,variant,fixture,castAt} of [
   assert.deepEqual(firstDraw.nativeAnimalCrop,first.cropBinding.preparedReference);
   assert.equal(firstDraw.relativeTime,0);
   let state=await reload.step();
+  if(alreadyExpired){
+   assert.equal(nativeAnimalStrikeClipAge(ref,firstDraw.relativeTime),Math.fround(savedAnimal.attackDuration-savedAnimal.attackRemaining));
+   const outcomes=()=>state.events.filter(event=>['AnimalLogicalHit','AnimalLogicalMiss'].includes(event.type)&&event.attackId===savedAnimal.attackId);
+   for(let i=0;i<65&&!outcomes().length;i++)state=await reload.step();
+   assert.deepEqual(outcomes().map(event=>[event.type,event.targetId,event.reason]),
+    [['AnimalLogicalMiss',savedAnimal.targetId,'shield-expired']]);
+   assert.equal(state.raid.animals[0].hitsRemaining,savedAnimal.hitsRemaining-1);
+   assert.equal(state.plants.find(plant=>plant.id===savedAnimal.targetId).attackHitPoints,
+    restored.plants.find(plant=>plant.id===savedAnimal.targetId).attackHitPoints);
+   const nextRoute=()=>reload.f.records.find(row=>row.kind==='animal-crop-route'&&row.committed);
+   await untilProduction(reload.f,nextRoute);
+   assert.equal(nextRoute().acquiredReference.bodyId,ref.bodyId);
+   assert.equal(nextRoute().acquiredReference.targetId,ref.targetId);
+   const after=checkpoint(reload.f).nativeAuthorityCheckpoint;
+   assert.deepEqual(after.shieldOwners,[]);
+   assert(!after.spatialState.polygons.some(polygon=>polygon.id===expired.polygonId));
+   assert.equal(after.expiredShieldStrike,undefined);
+   assert.deepEqual(reload.f.faults,[]);
+   return;
+  }
   if(striking){
    assert.equal('attack-'+first.cropBinding.attackId,savedAnimal.attackId);
    assert.equal(nativeAnimalStrikeClipAge(ref,firstDraw.relativeTime),Math.fround(savedAnimal.attackDuration-savedAnimal.attackRemaining));

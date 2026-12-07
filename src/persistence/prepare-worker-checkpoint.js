@@ -7,6 +7,7 @@ import {validateRefugeReturnState} from '../world/native-refuge-return.js';
 import {nativeRaidFlightCheckpointActors} from '../simulation/native-raid-flight-checkpoint.js';
 import {validateNativeCropWaveCheckpoint} from '../simulation/native-crop-wave-checkpoint.js';
 import {validateNativeCivilFarmGateCheckpoint} from '../simulation/native-civil-farm-gate-checkpoint.js';
+import {validateExpiredShieldStrike} from '../simulation/expired-shield-strike-checkpoint.js';
 
 // This runs next to the storage transaction when an IndexedDB Worker owns
 // persistence. It is also used by the compatibility path on the main thread.
@@ -20,6 +21,8 @@ export function prepareWorkerCheckpoint(result,{slotId,policy,savedAt}){
   throw Error('Night gate closing requires a native checkpoint policy');
  if(!policy.nativeAuthority&&result.nativeAuthorityCheckpoint?.civilFarmGate!==undefined)
   throw Error('Civil Farm gate requires a native checkpoint policy');
+ if(!policy.nativeAuthority&&result.nativeAuthorityCheckpoint?.expiredShieldStrike!==undefined)
+  throw Error('Expired Shield strike requires a native checkpoint policy');
  const checkpoint=policy.nativeAuthority?validateNativeAuthorityCheckpoint(result.nativeAuthorityCheckpoint):null;
  const encounterHome=checkpoint?.encounter?.version===2;
  const flight=checkpoint?.raidFlight;
@@ -28,6 +31,10 @@ export function prepareWorkerCheckpoint(result,{slotId,policy,savedAt}){
  if(checkpoint?.civilFarmGate!==undefined){
   if(physical)throw Error('Civil Farm gate cannot store beast physics');
   validateNativeCivilFarmGateCheckpoint(state,checkpoint.civilFarmGate);
+ }
+ if(checkpoint?.expiredShieldStrike!==undefined){
+  if(physical)throw Error('Expired Shield strike does not store beast physics');
+  validateExpiredShieldStrike(state,checkpoint.expiredShieldStrike,checkpoint.spatialState);
  }
  if(encounterHome){
   const worker=state.workers[0];

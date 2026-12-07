@@ -1,6 +1,8 @@
 # Objetivo activo: completar la migración integrada Wild Guardians
 
-En Desierto 712, NVIDIA presentó el Escudo lanzado desde Magias en la primera incursión con el portón pagado y los trabajadores refugiados. La cúpula protegió el primer golpe y venció durante el segundo, que terminó en fallo por Escudo vencido. El portón quedó cerrado a 60 HP y Draw drenó tras RaidEnded. Dos controles de recarga conservaron el Escudo y el mismo cuerpo. Quedan el guardado tras caducar durante el golpe, el relevo de Draw y C4. [Recibo](performance/native-desert-paid-gate-shield-20261207.json).
+Un Strike27 en curso puede guardarse después de que venza su Escudo. En Desierto 712, Continuar recuperó la pose y los 0,60 s de clip ya consumidos, y produjo otro checkpoint mientras el golpe seguía activo. Game confirmó un único fallo y Draw presentó la marcha sucesora con el mismo cuerpo. El polígono retirado siguió ausente. [Recibo](performance/native-expired-shield-strike-reload-20261207.json).
+
+En Desierto 712, NVIDIA presentó el Escudo lanzado desde Magias en la primera incursión con el portón pagado y los trabajadores refugiados. La cúpula protegió el primer golpe y venció durante el segundo, que terminó en fallo por Escudo vencido. El portón quedó cerrado a 60 HP y Draw drenó tras RaidEnded. Dos controles de recarga conservaron el Escudo y el mismo cuerpo. Quedan el relevo de Draw y C4. [Recibo](performance/native-desert-paid-gate-shield-20261207.json).
 
 Escudo ya entra por Magias en el perfil ordinario de una incursión de Sabana con los civiles refugiados y un animal en una aproximación nativa a un cultivo. Desde Continuar, NVIDIA presentó el alta, protegió el cultivo en tres golpes y retiró la cúpula conservando el cuerpo en Retreat. El menú confirmó el drenaje. Quedan las demás cohortes de incursión y C4. [Recibo](performance/native-ordinary-raid-shield-20261207.json).
 

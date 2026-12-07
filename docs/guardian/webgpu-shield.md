@@ -282,9 +282,27 @@ mantuvo cerrado e intacto a 60 HP y la salida tras RaidEnded drenó Draw.
 El arnés colocó la cámara sobre el plátano y pausó el reloj hasta que
 estuvo disponible su selección. El clic y la caducidad usaron el reloj
 en marcha. Una salida anterior durante el golpe recién desprotegido
-quedó esperando el guardado. Falta acreditar ese punto de guardado y
-el relevo de Draw con el Escudo adquirido.
+quedó esperando el guardado. La prueba siguiente cubre esa recarga.
+Falta el relevo de Draw en el corte de caducidad.
 [Pruebas reproducibles](../../tests/native-raid-shield-reroute.test.js) · [Recibo físico](performance/native-desert-paid-gate-shield-20261207.json).
+
+## Recarga de un Strike27 después de vencer su Escudo
+
+El guardado conserva el cuerpo y el golpe junto al recibo de caducidad.
+El polígono retirado queda fuera de la topología y el Escudo queda fuera
+de los hechizos activos. WASM coteja el cuerpo, el blanco, la pose, el
+borde de contacto y la ausencia del polígono antes de recuperar Strike27.
+El control de CPU de Sabana y Desierto comprueba que el mismo ataque
+produce un solo fallo por Escudo vencido y continúa hacia el cultivo.
+
+En Desierto 712, NVIDIA cargó a 423 s desde Continuar. El cuadro 41
+recuperó la pose guardada y 0,60 s de edad del clip. El reloj global
+alcanzó 426,25 s antes de autorizar su ejecución, que conservó 3,94 s
+restantes. La autoridad volvió a producir un checkpoint válido a 426,30 s.
+Game registró el fallo de `attack-25` a 430,20 s y Draw presentó la marcha
+del mismo cuerpo en el cuadro 81. El plátano siguió vivo y el portón
+cerrado conservó sus 60 HP.
+[Pruebas reproducibles](../../tests/native-raid-shield-reroute.test.js) · [Recibo físico](performance/native-expired-shield-strike-reload-20261207.json).
 
 ## Caducidad con una caída del Guardián
 

@@ -67,7 +67,8 @@ static bool restoredAnimalStrikeCurrent(const IntentState& s,const ActiveIntent&
      restoredGateHomeCurrent(s,q.restoredGateWorker,q.center)):q.attackCenter?(q.target==q.center&&target->second.kind==4&&(acquired||intactAttackCenter(target->second))):
     (target->second.kind<3&&(acquired||target->second.active)))&&target->second.x==q.targetX&&target->second.z==q.targetZ&&
    center!=s.targets.end()&&(acquired||center->second.active)&&center->second.x==q.centerX&&center->second.z==q.centerZ&&
-   (acquired||!q.shieldPolygon||spatialShieldFootprintCurrent(q.shieldPolygon,q.shieldX,q.shieldZ,q.shieldRadius))&&
+   (acquired||!q.shieldPolygon||(restored->shieldExpired?retiredCropShield(q.shieldPolygon):
+     spatialShieldFootprintCurrent(q.shieldPolygon,q.shieldX,q.shieldZ,q.shieldRadius)))&&
    spatialReadBody(q.body,body)&&body.kind==1&&body.flags==1&&body.r==q.radius&&body.x==q.x&&body.z==q.z&&
    !s.reservedBodies.count(q.body)&&!s.suspendedBodies.count(q.body);
 }
@@ -123,7 +124,7 @@ static int requestRestoredAnimalStrike(double actor,double session,double bodyId
    q->restoredGateWorker=gateWorker;
  }
  intent.restoredAnimalStrike=std::make_shared<RestoredAnimalStrike>(RestoredAnimalStrike{
-  q,uint64_t(attackId),int(clip),duration,remaining,flightHome});
+  q,uint64_t(attackId),int(clip),duration,remaining,flightHome,shield&&shield->expired});
  intent.state=PlanningState::AwaitingResources;intent.requiresResources=true;
  q->sequence=emitIntentChange(s,intent);
  s.entityRevision++;return 1;
@@ -139,6 +140,17 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_restore_protected_strike(double actor,double
  if(s.causalClock||s.executionEnabled||!shieldCropBiome()||
     polygon<=0||!coordinate(approachX)||!coordinate(approachZ))return -1;
  const SavedCropShield shield{polygon,x,z,radius,approachX,approachZ};
+ return requestRestoredAnimalStrike(actor,session,bodyId,centerId,attackId,clip,duration,remaining,phase,yaw,0,&shield);
+}
+EMSCRIPTEN_KEEPALIVE int nav_animal_restore_expired_shield_strike(double actor,double session,double bodyId,double centerId,
+ double attackId,double clip,double duration,double remaining,double phase,double yaw,
+ int polygon,double x,double z,double radius,double approachX,double approachZ,double strikeStartedAt,double expiredAt){
+ const auto& s=state();
+ if(s.causalClock||s.executionEnabled||!shieldCropBiome()||!retiredCropShield(polygon)||
+    !coordinate(x)||!coordinate(z)||!std::isfinite(radius)||radius<=0||!coordinate(approachX)||!coordinate(approachZ)||
+    !std::isfinite(strikeStartedAt)||strikeStartedAt<0||strikeStartedAt>s.effectiveTime-(duration-remaining)+1e-8||
+    !std::isfinite(expiredAt)||expiredAt<strikeStartedAt||expiredAt>=strikeStartedAt+duration||expiredAt>s.effectiveTime)return -1;
+ const SavedCropShield shield{polygon,x,z,radius,approachX,approachZ,true};
  return requestRestoredAnimalStrike(actor,session,bodyId,centerId,attackId,clip,duration,remaining,phase,yaw,0,&shield);
 }
 EMSCRIPTEN_KEEPALIVE int nav_animal_gate_strike_restore_request(double actor,double session,double bodyId,double centerId,
