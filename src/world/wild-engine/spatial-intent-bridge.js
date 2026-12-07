@@ -1586,16 +1586,18 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     return true;
   }
   function restoreEncounterApproach(state,animal,body){
-    const source=restoredEncounter,{marker,worker,target,refuge}=source??{};
+    const source=restoredEncounter,{marker,worker,target,refuge,savedStrike}=source??{};
     if(state!==owningState||!marker||marker.version<3||source.animal!==animal||encounterImpact||raidFlight||
        !Number.isSafeInteger(body)||body<=0)return false;
     const workerBody=source.workerBody;
     const identity=[wasm.nav_intent_session(),marker.workerId,marker.hit,marker.spawn,marker.animalId,numericId(target.id),body];
     let status;
-    if(marker.version===6){
+    if(marker.version>=6){
       session.actorSectorRevision({worker:false,species:animal.species});
-      status=wasm.nav_restore_farm_birth_approach?.(...identity,animal.approach.x,animal.approach.z,animal.heading,animal.motionPhase,
-        marker.fallEnd,marker.getUpEnd,numericId(worker.villageId),refuge.x,refuge.z);
+      const args=[...identity,animal.approach.x,animal.approach.z,animal.heading,animal.motionPhase,
+        marker.fallEnd,marker.getUpEnd,numericId(worker.villageId),refuge.x,refuge.z];
+      status=savedStrike?wasm.nav_restore_farm_birth_first_strike?.(...args,savedStrike.attackId,savedStrike.clip,
+        savedStrike.duration,savedStrike.remaining):wasm.nav_restore_farm_birth_approach?.(...args);
     }else{
       writeAttackRouteInput(animal,marker.approachPath);
       const args=[...identity,marker.approachPath.length,animal.approach.x,animal.approach.z,
@@ -1605,17 +1607,17 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     }
     if(status!==1)return false;
     const pending=nativeAnimalCropState(animal.id);
-    if(pending?.mode!==1||pending.purpose!=='center'||pending.body!==body||pending.target!==numericId(target.id))
-      throw Error('Restored encounter lost its stationary approach source');
+    if(pending?.mode!==(savedStrike?5:1)||pending.purpose!=='center'||pending.body!==body||pending.target!==numericId(target.id))
+      throw Error('Restored encounter lost its animal action source');
     const impact=state.events.find(event=>event.id==='event-'+marker.hit);
-    const restoredWorkerImpact={version:marker.version===6?3:marker.gate?2:1,actorId:marker.workerId,bodyId:workerBody,spawn:marker.spawn,hit:marker.hit,at:impact.simulationTime,
-      ...(marker.version===6?{fallEnd:marker.fallEnd,getUpEnd:marker.getUpEnd,
+    const restoredWorkerImpact={version:marker.version>=6?3:marker.gate?2:1,actorId:marker.workerId,bodyId:workerBody,spawn:marker.spawn,hit:marker.hit,at:impact.simulationTime,
+      ...(marker.version>=6?{fallEnd:marker.fallEnd,getUpEnd:marker.getUpEnd,
         nextHome:{villageId:numericId(worker.villageId),x:refuge.x,z:refuge.z,profile:WORKER_SPATIAL_PROFILE.index}}:{}),
       ...(marker.gate?{nextHome:{villageId:numericId(worker.villageId),x:refuge.x,z:refuge.z,
         profile:impact.nativeHomeImpact.home.reference.sourceRequest.profile}}:{})};
     raidFlight={raid:state.raid,animal,worker,event:marker.spawn,animalBody:body,workerBody,centerAttack:true,
       requestSequence:pending.requestSequence,restoredWorkerImpact};
-    if(marker.version!==6)encounterImpact={worker:marker.workerId,animal:marker.animalId,body:workerBody,consumed:true,hit:marker.hit,
+    if(marker.version<6)encounterImpact={worker:marker.workerId,animal:marker.animalId,body:workerBody,consumed:true,hit:marker.hit,
       result:{x:worker.x,z:worker.z}};
     return true;
   }
@@ -1624,7 +1626,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     if(!source||source.at!==state.elapsed)return null;
     if(source.home&&source.worker.nativeRouteAdmission==='pending-home-resources')return source.worker.id;
     const animal=source.animal;
-    if(!animal||state.raid?.animals[0]!==animal||nativeAnimalCropState(animal.id)?.mode!==1)return null;
+    if(!animal||state.raid?.animals[0]!==animal||nativeAnimalCropState(animal.id)?.mode!==(source.savedStrike?5:1))return null;
     return animal.id;
   }
   function encounterRecoveryCurrent(state,w){
@@ -2778,7 +2780,8 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       if(pending?.mode===5&&pending.purpose==='gate'&&pending.restore?.requestedAt===state.elapsed&&
          pending.restore.attackId===gate.saved.attackId&&nativeWorkerHomeInactive(gate.worker.id))return 27;
     }
-    if(state.biome==='desierto'&&restoredEncounter?.animal===animal&&pendingRestoredEncounterActor()===animal.id)return 26;
+    if(state.biome==='desierto'&&restoredEncounter?.animal===animal&&pendingRestoredEncounterActor()===animal.id)
+      return restoredEncounter.savedStrike?27:26;
     if(state.biome==='desierto'&&raidFlight?.cold&&raidFlight.animal===animal){
       const flight=nativeRestoredFlightMotion(),home=flight?.home.binding.reference.sourceRequest;
       return home?.flightRecoveryHit&&home.requestedAt===state.elapsed&&flight.pending.mode===1&&flight.pending.purpose==='center'?26:0;
@@ -3367,10 +3370,6 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
            binding.targetId!==ref.targetId||binding.requestSequence!==ref.requestSequence||binding.purpose!==ref.purpose)
           throw Error('Native crop route acquired a different resource '+JSON.stringify({binding,ref,live:nativeAnimalCropState(actorId)}));
         attestation=copyNativeAnimalCropAttestation({version:1,reference:ref,preparedReference:prepared.reference,assignmentSequence:binding.assignmentSequence},kind);
-        if(raidFlight?.restoredWorkerImpact?.version===3&&raidFlight.requestSequence===binding.requestSequence){
-          restoredEncounter=null;
-          raidFlight=null;
-        }
       }else{
         if(wasm.nav_animal_strike_snapshot(actor)!==1)throw Error('Native strike did not acquire its terminal source');
         const a=new Float64Array(wasm.memory.buffer,wasm.nav_animal_strike_snapshot_ptr(),animalRouteV2?25:24);
@@ -3380,6 +3379,10 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
           targetX:a[9],targetZ:a[10],x:a[11],z:a[12],yaw:a[14],at:a[15],attackId});
         attestation=copyNativeAnimalCropAttestation({version:1,reference:ref,preparedReference:prepared.reference,attackId,
           assignmentSequence:wasm.nav_intent_transition_sequence()},kind);
+      }
+      if(raidFlight?.restoredWorkerImpact?.version===3&&raidFlight.requestSequence===ref.requestSequence){
+        restoredEncounter=null;
+        raidFlight=null;
       }
       acquiredAnimals.set(ref.actorId,attestation);
       if(nativeShelteredSavannaCropWave(state))cropWaveWorld={raid:state.raid,boundary:ref.worldBoundary};

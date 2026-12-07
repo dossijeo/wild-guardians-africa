@@ -84,6 +84,10 @@ static bool restoredAnimalStrikeCurrent(const IntentState& s,const ActiveIntent&
  if(!restored||!intent.animal||intent.generation||
     intent.state!=(acquired?PlanningState::ActionActive:PlanningState::AwaitingResources))return false;
  const auto& q=*restored->source;
+ const auto& birth=s.farmBirthContact;
+ if(!acquired&&birth&&birth->approach==restored->source&&
+    (s.effectiveTime!=q.at||s.effectiveTime+restored->remaining>=birth->fallEnd||
+     nav_farm_birth_contact_current(double(birth->home->actor),double(birth->home->body),double(birth->hit))!=1))return false;
  if(!intent.lease&&(!acquired||!committedWaveStrikeLostCenter(s,intent,q)))return false;
  const auto target=s.targets.find(q.target),center=s.targets.find(q.center);
  SpatialBodyView body;
@@ -101,7 +105,8 @@ static bool restoredAnimalStrikeCurrent(const IntentState& s,const ActiveIntent&
 // Declare a saved action on this session's stationary body. A restored
 // attack has no route ticket, and declaration cannot issue its effect.
 static int requestRestoredAnimalStrike(double actor,double session,double bodyId,double centerId,
- double attackId,double clip,double duration,double remaining,double phase,double yaw,uint64_t gateWorker,const SavedCropShield* shield=nullptr){
+ double attackId,double clip,double duration,double remaining,double phase,double yaw,uint64_t gateWorker,
+ const SavedCropShield* shield=nullptr,bool farmBirth=false){
  auto& s=state();
  if(session!=double(s.session)||!integer(actor)||!integer(bodyId)||!integer(centerId)||!integer(attackId)||
     !integer(clip,true)||clip>=4||!std::isfinite(duration)||duration<=0||duration>120||
@@ -121,7 +126,10 @@ static int requestRestoredAnimalStrike(double actor,double session,double bodyId
  std::shared_ptr<const NativeHomeResourceRequest> flightHome;
  const int biome=spatial_world_biome();
  const auto carryHome=attackCenter?nullptr:restoredCarryFlightHome(s,uint64_t(actor),uint64_t(bodyId));
- if(carryHome)flightHome=carryHome;
+ if(farmBirth){
+  if(!attackCenter||gateWorker||shield||biome!=1||s.executionEnabled||s.causalClock||
+     s.activeIntents.size()!=1||spatial_body_count()!=2||!s.restoredEncounterWorker)return -2;
+ }else if(carryHome)flightHome=carryHome;
  else if(s.activeIntents.size()==2&&spatial_body_count()==2&&(attackCenter||biome==5)&&(biome==1||separatedCenterFlightBiome(biome))){
   for(const auto& [key,peer]:s.activeIntents){
    if(key==uint64_t(actor))continue;

@@ -5765,11 +5765,13 @@ EMSCRIPTEN_KEEPALIVE int nav_restore_encounter_approach(double session,double wo
     double actor,double targetId,double bodyId,int count,double approachX,double approachZ,double entering,double yaw,double phase){
   return restoreEncounterApproach(session,worker,hit,spawn,actor,targetId,bodyId,count,approachX,approachZ,entering,yaw,phase,std::nullopt);
 }
-// Recreate the first overlapping approach from the saved poses and the
-// original Fall/GetUp deadlines. Historic Home tickets and handles are absent.
-EMSCRIPTEN_KEEPALIVE int nav_restore_farm_birth_approach(double session,double worker,double hit,double spawn,
+struct FarmBirthSavedStrike {
+  double attack,clip,duration,remaining;
+};
+// Recreate the stopped worker and its peer in a fresh native epoch.
+static int restoreFarmBirth(double session,double worker,double hit,double spawn,
     double actor,double targetId,double bodyId,double approachX,double approachZ,double yaw,double phase,
-    double fallEnd,double getUpEnd,double village,double homeX,double homeZ){
+    double fallEnd,double getUpEnd,double village,double homeX,double homeZ,const FarmBirthSavedStrike* strike){
   auto& s=state();const auto& source=s.restoredEncounterWorker;
   if(spatial_world_biome()!=1||session!=double(s.session)||!integer(worker)||!integer(hit)||!integer(spawn)||hit!=spawn+1||
      !integer(actor)||actor==worker||!integer(targetId)||!integer(bodyId)||!integer(village)||
@@ -5791,9 +5793,25 @@ EMSCRIPTEN_KEEPALIVE int nav_restore_farm_birth_approach(double session,double w
   const float goalX=float(approachX),goalZ=float(approachZ);
   if(spatial_animal_attack_segment_clear(origin.x,origin.z,goalX,goalZ,origin.r)!=1||
      std::hypot(double(goalX)-origin.x,double(goalZ)-origin.z)>3.8*(fallEnd-s.effectiveTime))return -3;
-  s.attackRouteInput={goalX,goalZ};
-  const int requested=requestAnimalAttackRoute(actor,targetId,targetId,origin,bodyId,1,approachX,approachZ,0,yaw,phase);
-  if(requested!=1)return requested;
+  if(strike&&(origin.x!=goalX||origin.z!=goalZ||!(s.effectiveTime+strike->remaining<fallEnd)))return -3;
+  if(strike){
+    ActiveIntent action{uint64_t(actor),0,uint64_t(targetId),PlanningState::ActionActive,
+      0,0,lazy_route_revision(),true,false};
+    action.profile=lazy_selected_context();
+    action.approachX=goalX;action.approachZ=goalZ;action.approachRadius=float(origin.r);action.approachKnown=true;
+    s.activeIntents.emplace(action.actor,action);
+    s.byTarget[action.target].insert(action.actor);
+  }else s.attackRouteInput={goalX,goalZ};
+  const int requested=strike?requestRestoredAnimalStrike(actor,session,bodyId,targetId,strike->attack,strike->clip,
+    strike->duration,strike->remaining,phase,yaw,0,nullptr,true):
+    requestAnimalAttackRoute(actor,targetId,targetId,origin,bodyId,1,approachX,approachZ,0,yaw,phase);
+  if(requested!=1){
+    if(strike){
+      releaseIntent(s,uint64_t(actor),PlanningState::Cancelled,false);
+      s.activeIntents.erase(uint64_t(actor));
+    }
+    return requested;
+  }
   auto home=std::make_shared<NativeHomeResourceRequest>();
   home->actor=source->actor;home->body=source->body;home->session=s.session;home->raidSpawnSequence=uint64_t(spawn);
   home->village=uint64_t(village);home->homeX=homeX;home->homeZ=homeZ;home->profile=1;
@@ -5806,11 +5824,27 @@ EMSCRIPTEN_KEEPALIVE int nav_restore_farm_birth_approach(double session,double w
   FarmBirthContact birth{};
   birth.home=home;birth.animal=uint64_t(actor);birth.animalBody=uint64_t(bodyId);birth.hit=uint64_t(hit);
   birth.at=birth.from=s.effectiveTime;birth.resultX=source->x;birth.resultZ=source->z;birth.world=executionWorldStamp();
-  birth.approach=s.activeIntents.at(birth.animal).animalRouteRequest;birth.approachGoal={goalX,goalZ};
+  const auto& animalIntent=s.activeIntents.at(birth.animal);
+  birth.approach=strike?animalIntent.restoredAnimalStrike->source:animalIntent.animalRouteRequest;
+  birth.approachGoal={goalX,goalZ};
   birth.fallEnd=fallEnd;birth.getUpEnd=getUpEnd;
   s.farmBirthContact=std::move(birth);
   s.restoredEncounterWorker.reset();
   return 1;
+}
+EMSCRIPTEN_KEEPALIVE int nav_restore_farm_birth_approach(double session,double worker,double hit,double spawn,
+    double actor,double targetId,double bodyId,double approachX,double approachZ,double yaw,double phase,
+    double fallEnd,double getUpEnd,double village,double homeX,double homeZ){
+  return restoreFarmBirth(session,worker,hit,spawn,actor,targetId,bodyId,approachX,approachZ,yaw,phase,
+    fallEnd,getUpEnd,village,homeX,homeZ,nullptr);
+}
+EMSCRIPTEN_KEEPALIVE int nav_restore_farm_birth_first_strike(double session,double worker,double hit,double spawn,
+    double actor,double targetId,double bodyId,double approachX,double approachZ,double yaw,double phase,
+    double fallEnd,double getUpEnd,double village,double homeX,double homeZ,
+    double attack,double clip,double duration,double remaining){
+  const FarmBirthSavedStrike strike{attack,clip,duration,remaining};
+  return restoreFarmBirth(session,worker,hit,spawn,actor,targetId,bodyId,approachX,approachZ,yaw,phase,
+    fallEnd,getUpEnd,village,homeX,homeZ,&strike);
 }
 extern "C" EMSCRIPTEN_KEEPALIVE int nav_restore_gated_first_fall_approach(double session,double worker,double hit,double spawn,
     double actor,double targetId,double bodyId,int count,double approachX,double approachZ,double entering,double yaw,double phase,

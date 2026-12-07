@@ -211,7 +211,8 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       const impact=q.restoredWorkerImpact,worker=actorContext(impact.actorId);
       worker.state=0;worker.restoredWorkerImpact=impact;
       if(impact.version===3){
-        if(impact.fallEnd<=initialTime)throw Error('Restored Farm birth approach has passed its Fall boundary');
+        if(impact.fallEnd<=(q.restore?initialTime+q.restore.remaining:initialTime))
+          throw Error('Restored Farm birth action has passed its Fall boundary');
         const home=Object.freeze({actorId:impact.actorId,bodyId:impact.bodyId,raidSpawnSequence:impact.spawn,
           profile:impact.nextHome.profile,home:impact.nextHome});
         const proof=Object.freeze({home,sequence:worker.latestSequence,hit:impact.hit,animal:q.actorId,animalBody:q.bodyId});
@@ -342,7 +343,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
            actor.raidFlightBirth&&!liveCenterFlightHome(actor.raidFlightBirth)||
            event.type!=='IntentChanged'||event.state!==2||event.routeHandle||issued.routeAssignment||issued.routeTicket||issued.generation||
            issued.at!==event.effectiveTime||issued.session!==q.nativeSession||issued.attackId!==q.restore.attackId||issued.clip!==q.restore.clip||
-           issued.duration!==q.restore.duration||issued.endTime!==issued.at+q.restore.remaining||
+           issued.duration!==q.restore.duration||issued.endTime!==issued.at+q.restore.remaining||!farmBirthStrikeCurrent(issued,actor)||
            !['x','z','phase','yaw','targetX','targetZ'].every(k=>issued[k]===q[k]))
           throw Error('Restored crop strike differs from its saved action');
         return;
@@ -358,7 +359,8 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
   }
   function sameCropSource(r,actor){
     if(!actor?.cropRequest)return false;
-    if(r.restore)return animalCropMatchesRequest(r,actor.cropRequest)&&(!actor.raidFlightBirth||!!liveCenterFlightHome(actor.raidFlightBirth));
+    if(r.restore)return animalCropMatchesRequest(r,actor.cropRequest)&&(!actor.raidFlightBirth||!!liveCenterFlightHome(actor.raidFlightBirth))&&
+      farmBirthStrikeCurrent(r,actor);
 
     if(r.kind===26){
       if(r.purpose==='retreat'&&actor.encounterRetreatRequest===actor.cropRequest)

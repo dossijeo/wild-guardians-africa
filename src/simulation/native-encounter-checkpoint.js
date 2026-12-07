@@ -3,9 +3,10 @@ import {LOCOMOTION} from './locomotion-calibration.js';
 import {RECOVERY_EXIT_SECONDS,WORKER_RECOVERY,workerGetUpMatchesProfile} from './worker-recovery.js';
 import {copyNativeHomeRouteAttestation} from '../world/native-home-route.js';
 import {nativeDesertRefugeLayout,recoveredFlightImpactMatches,sameCheckpointGateOpenings} from '../world/native-refuge-return.js';
+import {savedRaidStrike} from './raids.js';
 
 function validateFarmBirthApproach(state,marker){
- const {workerId,animalId,hit,spawn,fallEnd,getUpEnd}=marker,[worker]=state.workers,raid=state.raid,animal=raid?.animals[0];
+ const {workerId,animalId,hit,spawn,fallEnd,getUpEnd,strike}=marker,[worker]=state.workers,raid=state.raid,animal=raid?.animals[0];
  const first=state.events.find(event=>event.id==='event-'+hit),birth=state.events.find(event=>event.id==='event-'+spawn);
  const village=state.villages.find(item=>item.id===worker?.villageId),home=village?.entry??village;
  const center=state.structures.find(item=>item.id===worker?.centerId);
@@ -17,8 +18,9 @@ function validateFarmBirthApproach(state,marker){
     !home||!coord(home.x)||!coord(home.z)||birth?.type!=='RaidSpawned'||
     birth.raidFacts?.id!==raid?.id||birth.raidFacts?.actors.length!==1||birth.raidFacts.actors[0].id!==animal?.id||
     birth.raidFacts.actors[0].hitsRemaining!==4||!raid?.daytime||raid.animals.length!==1||animal.id!=='animal-'+animalId||
-    animal.species!=='warthog'||animal.status!=='walking'||animal.hitsRemaining!==3||animal.hitApplied!==false||
-    animal.attackId||animal.attackRemaining||animal.magicDown||animal.magicStunUntil>state.elapsed||
+    animal.species!=='warthog'||animal.hitsRemaining!==3||animal.hitApplied!==false||
+    (!strike&&(animal.status!=='walking'||animal.attackId||animal.attackRemaining))||
+    animal.approachShieldId||animal.magicDown||animal.magicStunUntil>state.elapsed||
     (animal.path!==null&&(!validPath(animal.path)||animal.path.length!==1||
       animal.path[0].x!==Math.fround(animal.approach?.x)||animal.path[0].z!==Math.fround(animal.approach?.z)))||
     !['x','z','heading','motionPhase'].every(key=>Number.isFinite(animal[key]))||
@@ -32,7 +34,16 @@ function validateFarmBirthApproach(state,marker){
     fallEnd<=state.elapsed||Math.abs(fallEnd-state.elapsed-worker.fallRemaining)>1e-8||
     getUpEnd!==fallEnd+WORKER_RECOVERY[worker.profile]?.duration)
   throw Error('Saved Farm birth differs from its first impact or approach');
- return {marker,worker,animal,target:center,refuge:home};
+ const savedStrike=strike?savedRaidStrike(animal):null;
+ if(strike&&(!savedStrike||strike.attackId!==savedStrike.attackId||strike.attackId<=hit||strike.attackId>=state.sequence||
+    strike.start<first.simulationTime||strike.start>state.elapsed||strike.end>=fallEnd||
+    Math.abs(strike.end-strike.start-savedStrike.duration)>1e-8||
+    strike.end!==state.elapsed+savedStrike.remaining||
+    animal.x!==Math.fround(animal.approach.x)||animal.z!==Math.fround(animal.approach.z)||
+    state.events.some(event=>['AnimalLogicalHit','AnimalLogicalMiss'].includes(event.type)&&
+      event.species===animal.species&&event.simulationTime>=first.simulationTime)))
+   throw Error('Saved first Farm birth strike differs from its confirmed action');
+ return {marker,worker,animal,target:center,refuge:home,savedStrike};
 }
 
 function validateApproachCheckpoint(state,marker){
@@ -91,13 +102,19 @@ function validateApproachCheckpoint(state,marker){
 
 export function copyNativeEncounterCheckpoint(value){
  const {version,workerId,animalId,hit,home,spawn,approachPath,gate,getUp}=value??{};
- if(version===6){
-  const {fallEnd,getUpEnd}=value;
-  if(Object.keys(value).length!==7||![workerId,animalId,hit,spawn].every(id=>Number.isSafeInteger(id)&&id>0)||
+ if(version===6||version===7){
+  const {fallEnd,getUpEnd,strike}=value;
+  if(Object.keys(value).length!==(version===6?7:8)||![workerId,animalId,hit,spawn].every(id=>Number.isSafeInteger(id)&&id>0)||
      workerId===animalId||hit!==spawn+1||!Number.isFinite(fallEnd)||!Number.isFinite(getUpEnd)||
      fallEnd<0||getUpEnd-fallEnd<.5||getUpEnd-fallEnd>5)
    throw Error('Invalid saved Farm birth approach');
-  return Object.freeze({version,workerId,animalId,hit,spawn,fallEnd,getUpEnd});
+  const base={version,workerId,animalId,hit,spawn,fallEnd,getUpEnd};
+  if(version===6)return Object.freeze(base);
+  const {attackId,start,end}=strike??{};
+  if(!strike||Object.keys(strike).length!==3||!Number.isSafeInteger(attackId)||attackId<=hit||
+     !Number.isFinite(start)||!Number.isFinite(end)||start<0||end<=start||end>=fallEnd)
+   throw Error('Invalid saved first Farm birth strike');
+  return Object.freeze({...base,strike:Object.freeze({attackId,start,end})});
  }
  if(![1,2,3,4,5].includes(version)||![workerId,animalId,hit].every(id=>Number.isSafeInteger(id)&&id>0)||
     workerId===animalId||Object.keys(value).length!==3+version)
@@ -136,7 +153,7 @@ const freezePath=path=>Object.freeze(path.map(({x,z})=>Object.freeze({x,z})));
 
 export function nativeEncounterCheckpointActors(state,value){
  const marker=copyNativeEncounterCheckpoint(value);
- if(marker.version===6)return validateFarmBirthApproach(state,marker);
+ if(marker.version>=6)return validateFarmBirthApproach(state,marker);
  if(marker.version>=3)return validateApproachCheckpoint(state,marker);
  const {workerId,animalId,hit,home}=marker;
  const worker=state.workers[0],animal=state.raid?.animals[0];

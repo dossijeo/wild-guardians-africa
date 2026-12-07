@@ -349,10 +349,14 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
     const {worker,animal,impact,spawn,approach:source}=falling;
     const route=planner.nativeAnimalCropState(animal.id);
     if(!source||falling.flight||worker.fallRemaining<=0||worker.recovery||animal.hitsRemaining!==3||
-       animal.attackId||route?.mode!==2||route.requestSequence!==source.request||route.executedThrough!==state.elapsed)
+       ![2,3].includes(route?.mode)||route.requestSequence!==source.request||route.executedThrough!==state.elapsed)
       return null;
-    const marker={version:6,workerId:impact.home.actorId,animalId:impact.animalId,hit:impact.hit,spawn,
+    const marker={version:route.strike?7:6,workerId:impact.home.actorId,animalId:impact.animalId,hit:impact.hit,spawn,
       fallEnd:source.fallEnd,getUpEnd:source.getUpEnd};
+    if(route.strike){
+      const {attackId,at,endTime}=route.strike;
+      marker.strike={attackId,start:source.strikeStart??at,end:endTime};
+    }
     try{return nativeEncounterCheckpointActors(state,marker).marker;}
     catch{return null;}
   }
@@ -361,12 +365,12 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
     const {worker,animal,marker}=source;
     const home={nativeSession:wasm.nav_intent_session(),actorId:marker.workerId,bodyId:workerBody};
     const route=planner.nativeAnimalCropState(animal.id);
-    if(falling||route?.mode!==1||route.body!==animalBody||
+    if(falling||route?.mode!==(marker.strike?5:1)||route.body!==animalBody||
        wasm.nav_farm_birth_contact_current(marker.workerId,workerBody,marker.hit)!==1)
       throw Error('Restored Farm birth has no retained worker or approach');
     falling={state,raid:state.raid,worker,animal,spawn:marker.spawn,
       impact:{home,hit:marker.hit,animalId:marker.animalId,body:animalBody,plan:{push:{x:worker.x,z:worker.z}}},
-      approach:{request:route.requestSequence,fallEnd:marker.fallEnd,getUpEnd:marker.getUpEnd}};
+      approach:{request:route.requestSequence,fallEnd:marker.fallEnd,getUpEnd:marker.getUpEnd,strikeStart:marker.strike?.start}};
   }
 
   return {retain,ready:state=>!!pending(state),prepare,consume,approach,verify,workerFor,controlEvent,finishGetUp,requestHome,planRetreat,beginRetreat,finishCivilReturn,active,checkpoint,restore};

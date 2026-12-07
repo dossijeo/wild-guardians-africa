@@ -6,6 +6,8 @@ import {nativeProductionAuthority,untilProduction} from './helpers/native-produc
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {serialize} from '../src/persistence/snapshots.js';
+import {nativeAnimalStrikeClipAge} from '../src/world/native-animal-crop-resource.js';
+import {encounterMotionStartup,publishEncounterMotionStartup} from '../src/app/webgpu-native-startup.js';
 
 const load=()=>JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/desert-farm-birth-approach.json.gz',import.meta.url))));
 const advance=world=>world.command({kind:'advance',seconds:.02,steps:1,nightFastForward:false});
@@ -22,34 +24,55 @@ const stages=[
 
 async function restore(state){
  const options=savedNativeAuthorityOptions(serialize(state));
+ const {strike}=state.workerNativeAuthorityCheckpoint.encounter;
+ const kind=strike?'animal-crop-strike':'animal-crop-route';
  let ready,release;
  const held=new Promise(resolve=>{release=resolve;});
- const world=await nativeProductionAuthority(state,{...options,emptyBeastPhysics:true,drawCropCohort:true,
-  async onReady(record){if(!ready&&record.kind==='animal-crop-route'){ready=record;await held;}}});
+ const world=await nativeProductionAuthority(state,{...options,attach:!strike,emptyBeastPhysics:true,drawCropCohort:true,
+  async onReady(record){if(!ready&&record.kind===kind){ready=record;await held;}}});
  try{
+  if(strike){
+   await world.command({kind:'pause',reason:'loading-reveal'});
+   await world.attach();
+  }
   await untilProduction(world,()=>!!ready);
   assert.equal(ready.committed,false);
   const waiting=await advance(world);
   assert.equal(waiting.stepsExecuted,0);
   assert.equal(waiting.elapsed,state.elapsed);
   release();
-  await untilProduction(world,()=>admitted(world,'animal-crop-route').length===1);
-  const first=admitted(world,'animal-crop-route')[0];
+  await untilProduction(world,()=>admitted(world,kind).length===1);
+  const first=admitted(world,kind)[0];
   await world.present();await first.packet.presented;
   const frame=world.host.inspect().nativeRouteFrame,animal=frame.bindings.find(row=>row.nativeAnimalCrop);
   assert.equal(frame.worldBoundary.effectiveTime,state.elapsed);
   assert.equal(animal.nativeAnimalCrop.actorId,1000000);
   assert.equal(animal.relativeTime,0);
+  if(strike){
+   const action=animal.nativeAnimalCrop;
+   assert.equal(action.kind,27);
+   assert.equal(action.restore.attackId,strike.attackId);
+   assert.equal(action.endTime,strike.end);
+   assert.equal(action.restore.remaining,state.raid.animals[0].attackRemaining);
+   assert(Math.abs(nativeAnimalStrikeClipAge(action,animal.relativeTime)-(state.elapsed-strike.start))<1e-7);
+   const startup=await publishEncounterMotionStartup({
+    cut:encounterMotionStartup(state),runtime:{submit:world.command},isCurrent:()=>true,
+    client:{inspect:()=>({drawExecution:{consumer:world.host.inspect()}})},
+   });
+   assert.equal(startup.animal.nativeAnimalCrop.restore.attackId,strike.attackId);
+   await world.command({kind:'resume',reason:'loading-reveal'});
+  }
   return world;
  }catch(error){release();await world.close();throw error;}
 }
 
-async function play(world,at,{checkpointAtArrival=false}={}){
+async function play(world,at,{checkpointAtArrival=false,resumedStrike=false}={}){
  const events=[];
  let checkpoint;
  for(let i=0;i<800&&world.snapshot().elapsed<at;i++){
   const elapsed=world.snapshot().elapsed,stage=stages.find(([time])=>time===elapsed);
-  if(stage)await untilProduction(world,()=>admitted(world,stage[1]).length>=stage[2]);
+  if(stage)await untilProduction(world,()=>admitted(world,stage[1]).length>=stage[2]-
+   (resumedStrike&&stage[1]==='animal-crop-route'?1:0));
   if(world.authority.nativeIntentProductionStatus().active)
    await untilProduction(world,()=>!world.authority.nativeIntentProductionStatus().active);
   const result=await advance(world);
@@ -95,6 +118,43 @@ test('Desert reload during the first approach resumes the same three impacts, Ho
    assert.deepEqual(world.faults,[]);
   }
  }finally{await arrived?.close();await moving?.close();}
+});
+
+test('Desert reload in the first Strike27 preserves the attack and its remaining damage window',async()=>{
+ const origin=load();
+ let live,restored;
+ try{
+  live=await restore(origin);
+  let at=stages[0][0];
+  for(let i=0;i<10;i++)at+=.02;
+  const {checkpoint}=await play(live,at,{checkpointAtArrival:true});
+  const stored=prepareWorkerCheckpoint(checkpoint,{slotId:origin.slotId,policy:{nativeAuthority:true},savedAt:123});
+  assert.equal(stored.saved,true);
+  const cut=stored.state.workerNativeAuthorityCheckpoint.encounter;
+  assert.equal(cut.version,7);
+  assert.equal(cut.strike.attackId,29210);
+  assert.equal(cut.strike.start,stages[0][0]);
+  assert.equal(stored.state.structures[0].hp,600);
+  for(const change of [strike=>strike.attackId++,strike=>strike.end+=.02]){
+   const invalid=structuredClone(stored.state);
+   change(invalid.workerNativeAuthorityCheckpoint.encounter.strike);
+   assert.throws(()=>savedNativeAuthorityOptions(serialize(invalid)),/differs from its confirmed action/);
+  }
+  restored=await restore(stored.state);
+  assert.equal(restored.snapshot().rng,stored.state.rng);
+  const resaved=await restored.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+  assert.equal(resaved.saveAvailable,true);
+  assert.deepEqual(resaved.nativeAuthorityCheckpoint.encounter,cut);
+  const {events}=await play(restored,stages.at(-1)[0],{resumedStrike:true});
+  assert.deepEqual(events.filter(e=>e.type==='AnimalLogicalHit').map(e=>[e.attackId,e.simulationTime]),[
+   ['attack-29210',12.739999999999942],['attack-29213',17.319999999999844],['attack-29216',21.059999999999764],
+  ]);
+  assert.equal(events.filter(e=>e.type==='RaidEnded').length,1);
+  assert.equal(events.filter(e=>e.type==='WorkerHit').length,0);
+  assert.equal(restored.snapshot().workers[0].hits,1);
+  assert.equal(restored.snapshot().structures[0].hp,540);
+  assert.deepEqual(restored.faults,[]);
+ }finally{await restored?.close();await live?.close();}
 });
 
 test('the first approach checkpoint rejects a different Fall clock or spawn identity',()=>{

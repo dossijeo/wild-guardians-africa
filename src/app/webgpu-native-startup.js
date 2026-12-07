@@ -116,8 +116,9 @@ export function shelteredGateRouteStartup(state){
 export function encounterMotionStartup(state){
  const cut=state.workerNativeAuthorityCheckpoint?.encounter;
  if(!cut)return null;
- const {marker,worker,animal,home}=nativeEncounterCheckpointActors(state,cut);
+ const {marker,worker,animal,home,target,savedStrike}=nativeEncounterCheckpointActors(state,cut);
  if(animal)return {at:state.elapsed,actorId:marker.animalId,purpose:marker.version>=3?'center':'retreat',
+  ...(savedStrike?{strike:savedStrike,targetId:nativeEntityNumericId(target.id)}:{}),
   pose:{x:animal.x,z:animal.z,yaw:animal.heading,phase:animal.motionPhase}};
  if(home)return {at:state.elapsed,actorId:marker.workerId,recoveryHit:marker.hit,exitRemaining:home.exitRemaining,
   pose:{x:worker.x,z:worker.z,yaw:worker.heading,runPhase:worker.runPhase,walkPhase:worker.walkPhase,
@@ -261,8 +262,9 @@ export function publishEncounterMotionStartup(options={}){
   if(cut.purpose){
    const animal=bindings.find(binding=>{
     const r=binding.nativeAnimalCrop;
-    return r?.kind===26&&r.actorId===cut.actorId&&r.purpose===cut.purpose&&r.worldBoundary.effectiveTime===cut.at&&
-     Object.keys(cut.pose).every(key=>r[key]===cut.pose[key])&&isSavedOrigin(binding,r,clock,cut.at);
+    if(r?.actorId!==cut.actorId||!Object.keys(cut.pose).every(key=>r[key]===cut.pose[key]))return false;
+    return cut.strike?matchesSavedStrikeOrigin(binding,clock,cut.at,cut.strike,cut.targetId,cut.purpose):
+     r.kind===26&&r.purpose===cut.purpose&&r.worldBoundary.effectiveTime===cut.at&&isSavedOrigin(binding,r,clock,cut.at);
    });
    return animal?{animal}:null;
   }

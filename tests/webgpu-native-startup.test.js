@@ -192,6 +192,26 @@ for(const purpose of ['center','retreat',null])test(`an encounter restores its e
  assert.deepEqual(commands,frames.map(()=>({kind:'snapshot'})));
 });
 
+test('a saved encounter strike completes startup only after Draw submits the same action and pose',async()=>{
+ const {options,frame,commands,consumer}=settledFlight();
+ const pose={x:-3,z:2,yaw:1,phase:3},strike={attackId:75,clip:1,duration:3.2,remaining:3};
+ options.cut={at:17,actorId:21,targetId:2,purpose:'center',pose,strike};
+ const worldBoundary={...consumer.nativeCausalClock,effectiveTime:17,ticket:12};
+ const reference={kind:27,actorId:21,targetId:2,purpose:'center',worldBoundary,...pose,restore:{...strike,requestedAt:17}};
+ const exact={semantic:'relative',relativeTime:0,executionEpoch:17,nativeAnimalCrop:reference};
+ const frames=[
+  [{...exact,nativeAnimalCrop:{...reference,kind:26,restore:undefined}}],
+  [{...exact,nativeAnimalCrop:{...reference,restore:{...reference.restore,remaining:2.9}}}],
+  [{...exact,nativeAnimalCrop:{...reference,x:-4}}],
+  [exact],
+ ];
+ const inspect=options.client.inspect;
+ options.client.inspect=()=>{assert(commands.length<=frames.length);frame.bindings=frames[commands.length-1];return inspect();};
+ const result=await publishEncounterMotionStartup(options);
+ assert.equal(result.animal,exact);
+ assert.equal(commands.length,frames.length);
+});
+
 test('a civil Farm gate resumes only after Draw submits every reserved motor with the saved route',async()=>{
  const {options,frame,commands,consumer}=settledFlight(),pose={x:7,z:3,yaw:0.5};
  options.cut={at:17,workerId:'worker-21',pose,gates:[{id:'structure-3',opening:.5},{id:'structure-4',opening:0},{id:'structure-5',opening:0}],
