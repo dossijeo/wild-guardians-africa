@@ -257,6 +257,15 @@ y conservar Route26. El Guardián usa ese mismo permiso todavía vigente en
 WASM. El control interrumpe la marcha antes de que llegue al cultivo y
 retira el Escudo durante la recuperación de la hiena.
 
+Tras la transición de salida, la caducidad también conserva la nueva Route26
+si el único registro de Rapier pertenece a ese cuerpo y ya está inactivo.
+En NVIDIA, el cuadro 117 presentó la ruta retomada a 990,95 s con edad cero.
+El cuadro 171 retiró el polígono 10 a 996,30 s y presentó la misma referencia
+con 5,45 s de edad. El READY retenido conservó el Escudo y Draw drenó al
+cerrar. El ensayo partió de un guardado de calificación con 14 s restantes
+de Escudo. La caducidad dentro de la transición de salida sigue pendiente.
+[Recibo físico](performance/native-shield-after-guardian-20261207.json).
+
 NVIDIA presentó el Strike27 restaurado en el cuadro 58 a 991,10 s, con el
 cuerpo 1 y 0,20 s del clip ya transcurridos. La prueba fijó 0,85 s restantes
 de Escudo en el guardado de calificación. El READY retenido conservó el

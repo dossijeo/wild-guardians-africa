@@ -2377,6 +2377,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     owner.presentation.catch(error=>{if(!closed)onNativeIntentControlError?.(error);});
   }
   function civilShieldPhysicsAvailable(){return !restoringPhysics&&!physicsInitializing&&!physics?.actorIds.length;}
+  function shieldSettledGuardianPhysics(animal){
+    const exit=nativeGuardianExit,impact=animal?.magicImpact;
+    return !!impact&&exit?.animal===animal&&exit.impact===impact&&
+      exit.pending.bodyId===nativeBodies?.id(animal.id)&&game.elapsed>=guardianImpactTime(impact)&&!animal.magicDown&&
+      !restoringPhysics&&!physicsInitializing&&physics?.actorIds.length===1&&physics.actorIds[0]===animal.id&&
+      !workerPhysicsActivity(physics);
+  }
   function captureShieldExpiryWorker(worker){
     const {id,nativeRouteAdmission:admission}=worker,bodyId=nativeBodies.id(id);
     if(worker.status==='home'&&!admission)
@@ -2513,7 +2520,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     };
     let terminalStrike=null;
     const cohortCurrent=()=>guardian?guardianCurrent():
-      civilShieldPhysicsAvailable()&&(terminalStrike?completedImpact():subject?.()===true);
+      (civilShieldPhysicsAvailable()||shieldSettledGuardianPhysics(stopped))&&
+      (terminalStrike?completedImpact():subject?.()===true);
     if(closed||nativeStructurePreparation||!nativeProduction||!nativeResourcePreparation||
        !nativeIntentControl||!cohortCurrent()||
        game.spells.filter(item=>item.kind==='shield').length!==1||

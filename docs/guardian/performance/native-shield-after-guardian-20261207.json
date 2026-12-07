@@ -1,0 +1,366 @@
+{
+  "sourceCommitBeforeChange": "5cf0ae1ba0f12008b7fc38a1032432426a704cca",
+  "scenario": "Sabana seed 714, directly Hosted, restored from a CPU-generated save with the Shield outside the crop corridor. The probe set Shield remaining to 14 s and submitted Guardian Attack before activating the clock.",
+  "fixtureSha256": "74d3df0e350e11a2aa31cd04d6c720bb929e0000b17f2960fe64321c57585d3d",
+  "qualification": [
+    "qualifyAnimalCrop",
+    "qualifyRunningShield",
+    "qualifyShieldExpiry"
+  ],
+  "wasmSha256": {
+    "src/world/wild-engine/spatial-savanna.wasm": "05799b959c81e8ce0dd98401161ab012a305aa002b59c4c6828a9d968ae221cd",
+    "public/wild-engine/spatial-threaded.wasm": "06ac5975b8670163037ca93cef555614462e88b84d0daa0262f392d77fec79c2"
+  },
+  "guards": [
+    "actual NVIDIA submit witness",
+    "retained kind4 READY with Shield still active and no GO",
+    "same Shield polygon",
+    "same native body on the resumed route",
+    "exact prepared route reference and execution epoch retained at expiry",
+    "relative age increased from zero",
+    "one GuardianMagicHit",
+    "Shield effect absent after adoption",
+    "Draw drained"
+  ],
+  "result": {
+    "body": 1,
+    "first": {
+      "sequence": 41,
+      "at": 1796607840938.4,
+      "clockElapsed": 982.2999999996341,
+      "worldBoundary": {
+        "version": 1,
+        "authorityEpoch": "e0dd0b25-0986-4727-b848-2558d5ae670d/1",
+        "nativeSession": 1,
+        "ticket": 2,
+        "effectiveTime": 982.2999999996341
+      },
+      "intervalMs": 33.699951171875,
+      "bindings": [
+        {
+          "reference": {
+            "version": 1,
+            "kind": 26,
+            "worldBoundary": {
+              "version": 1,
+              "authorityEpoch": "e0dd0b25-0986-4727-b848-2558d5ae670d/1",
+              "nativeSession": 1,
+              "ticket": 1,
+              "effectiveTime": 982.2999999996341
+            },
+            "sourceControlSequence": 3,
+            "endTime": 1000.2831763378211,
+            "actorId": 21,
+            "bodyId": 1,
+            "targetId": 14,
+            "centerId": 2,
+            "requestSequence": 3,
+            "slot": 0,
+            "generation": 3,
+            "radius": 0.9,
+            "x": 77.65436244240989,
+            "z": -3,
+            "phase": 28.59999999997398,
+            "yaw": 1.5707963267948966,
+            "targetX": 89,
+            "targetZ": -7,
+            "centerX": 83,
+            "centerZ": 0
+          },
+          "executionEpoch": 982.2999999996341,
+          "relativeTime": 0
+        }
+      ]
+    },
+    "ref": {
+      "version": 1,
+      "kind": 26,
+      "worldBoundary": {
+        "version": 1,
+        "authorityEpoch": "e0dd0b25-0986-4727-b848-2558d5ae670d/1",
+        "nativeSession": 1,
+        "ticket": 2,
+        "effectiveTime": 982.2999999996341
+      },
+      "sourceControlSequence": 3,
+      "endTime": 1000.2831763378211,
+      "actorId": 21,
+      "bodyId": 1,
+      "targetId": 14,
+      "centerId": 2,
+      "requestSequence": 3,
+      "slot": 0,
+      "generation": 3,
+      "radius": 0.9,
+      "x": 77.65436244240989,
+      "z": -3,
+      "phase": 28.59999999997398,
+      "yaw": 1.5707963267948966,
+      "targetX": 89,
+      "targetZ": -7,
+      "centerX": 83,
+      "centerZ": 0
+    },
+    "resumed": {
+      "version": 1,
+      "reference": {
+        "version": 1,
+        "kind": 26,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "e0dd0b25-0986-4727-b848-2558d5ae670d/1",
+          "nativeSession": 1,
+          "ticket": 4,
+          "effectiveTime": 990.9499999996262
+        },
+        "sourceControlSequence": 6,
+        "endTime": 1005.4655219043437,
+        "actorId": 21,
+        "bodyId": 1,
+        "targetId": 14,
+        "centerId": 2,
+        "requestSequence": 6,
+        "slot": 0,
+        "generation": 7,
+        "radius": 0.9,
+        "x": 79.18124900217464,
+        "z": -4.893038223222327,
+        "phase": 28.59999999997398,
+        "yaw": 4.872424143963845,
+        "targetX": 89,
+        "targetZ": -7,
+        "centerX": 83,
+        "centerZ": 0
+      },
+      "preparedReference": {
+        "version": 1,
+        "kind": 26,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "e0dd0b25-0986-4727-b848-2558d5ae670d/1",
+          "nativeSession": 1,
+          "ticket": 3,
+          "effectiveTime": 989.7999999996273
+        },
+        "sourceControlSequence": 6,
+        "endTime": 1004.3155219043448,
+        "actorId": 21,
+        "bodyId": 1,
+        "targetId": 14,
+        "centerId": 2,
+        "requestSequence": 6,
+        "slot": 0,
+        "generation": 7,
+        "radius": 0.9,
+        "x": 79.18124900217464,
+        "z": -4.893038223222327,
+        "phase": 28.59999999997398,
+        "yaw": 4.872424143963845,
+        "targetX": 89,
+        "targetZ": -7,
+        "centerX": 83,
+        "centerZ": 0
+      },
+      "assignmentSequence": 7
+    },
+    "resumedDraw": {
+      "sequence": 117,
+      "at": 1796607849971.5,
+      "clockElapsed": 990.9499999996262,
+      "worldBoundary": {
+        "version": 1,
+        "authorityEpoch": "e0dd0b25-0986-4727-b848-2558d5ae670d/1",
+        "nativeSession": 1,
+        "ticket": 4,
+        "effectiveTime": 990.9499999996262
+      },
+      "intervalMs": 33.300048828125,
+      "bindings": [
+        {
+          "reference": {
+            "version": 1,
+            "kind": 26,
+            "worldBoundary": {
+              "version": 1,
+              "authorityEpoch": "e0dd0b25-0986-4727-b848-2558d5ae670d/1",
+              "nativeSession": 1,
+              "ticket": 3,
+              "effectiveTime": 989.7999999996273
+            },
+            "sourceControlSequence": 6,
+            "endTime": 1004.3155219043448,
+            "actorId": 21,
+            "bodyId": 1,
+            "targetId": 14,
+            "centerId": 2,
+            "requestSequence": 6,
+            "slot": 0,
+            "generation": 7,
+            "radius": 0.9,
+            "x": 79.18124900217464,
+            "z": -4.893038223222327,
+            "phase": 28.59999999997398,
+            "yaw": 4.872424143963845,
+            "targetX": 89,
+            "targetZ": -7,
+            "centerX": 83,
+            "centerZ": 0
+          },
+          "executionEpoch": 990.9499999996262,
+          "relativeTime": 0
+        }
+      ]
+    },
+    "guard": {
+      "id": "event-44",
+      "type": "GuardianMagicHit",
+      "targetId": "animal-21",
+      "species": "hyena",
+      "damage": 28,
+      "health": 28,
+      "presentation": {
+        "x": 77.65436244240989,
+        "y": 7.641475582122803,
+        "z": -3,
+        "elapsed": 982.2999999996341,
+        "cueAt": 982.5399999996341,
+        "direction": {
+          "x": 0.6666666666666666,
+          "y": -0.3333333333333333,
+          "z": -0.6666666666666666
+        },
+        "origin": {
+          "x": 75.65436244240989,
+          "y": 8.641475582122803,
+          "z": -1
+        }
+      },
+      "simulationTime": 982.2999999996341
+    },
+    "ready": {
+      "kind": "shield-expiry-ready-held",
+      "id": 3,
+      "boundary": {
+        "version": 1,
+        "authorityEpoch": "e0dd0b25-0986-4727-b848-2558d5ae670d/1",
+        "nativeSession": 1,
+        "ticket": 5,
+        "effectiveTime": 996.2999999996214
+      },
+      "at": 1796607855468.5
+    },
+    "committed": {
+      "kind": "shield-expiry-commit",
+      "id": 3,
+      "data": {
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "e0dd0b25-0986-4727-b848-2558d5ae670d/1",
+          "nativeSession": 1,
+          "ticket": 5,
+          "effectiveTime": 996.2999999996214
+        },
+        "resources": {
+          "version": 1,
+          "nativeSession": 1,
+          "ticket": 5,
+          "effectiveTime": 996.2999999996214,
+          "kind": 4,
+          "chunks": [],
+          "removed": [],
+          "phase": "committed",
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "e0dd0b25-0986-4727-b848-2558d5ae670d/1",
+            "nativeSession": 1,
+            "ticket": 5,
+            "effectiveTime": 996.2999999996214
+          },
+          "nativeShield": {
+            "spell": {
+              "id": "spell-22",
+              "kind": "shield",
+              "x": 101,
+              "z": -7,
+              "radius": 1.95,
+              "remaining": 0
+            },
+            "polygonId": 10
+          }
+        }
+      },
+      "at": 1796607855724.6
+    },
+    "expiry": {
+      "sequence": 171,
+      "at": 1796607855738.2,
+      "clockElapsed": 996.3999999996213,
+      "worldBoundary": {
+        "version": 1,
+        "authorityEpoch": "e0dd0b25-0986-4727-b848-2558d5ae670d/1",
+        "nativeSession": 1,
+        "ticket": 5,
+        "effectiveTime": 996.2999999996214
+      },
+      "intervalMs": 33.199951171875,
+      "bindings": [
+        {
+          "reference": {
+            "version": 1,
+            "kind": 26,
+            "worldBoundary": {
+              "version": 1,
+              "authorityEpoch": "e0dd0b25-0986-4727-b848-2558d5ae670d/1",
+              "nativeSession": 1,
+              "ticket": 3,
+              "effectiveTime": 989.7999999996273
+            },
+            "sourceControlSequence": 6,
+            "endTime": 1004.3155219043448,
+            "actorId": 21,
+            "bodyId": 1,
+            "targetId": 14,
+            "centerId": 2,
+            "requestSequence": 6,
+            "slot": 0,
+            "generation": 7,
+            "radius": 0.9,
+            "x": 79.18124900217464,
+            "z": -4.893038223222327,
+            "phase": 28.59999999997398,
+            "yaw": 4.872424143963845,
+            "targetX": 89,
+            "targetZ": -7,
+            "centerX": 83,
+            "centerZ": 0
+          },
+          "executionEpoch": 990.9499999996262,
+          "relativeTime": 5.449999809265137
+        }
+      ]
+    },
+    "elapsedWhileHeld": 996.2499999996214,
+    "drained": {
+      "kind": "drained",
+      "receipt": {
+        "disposed": true
+      }
+    },
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing",
+      "device": "",
+      "description": "",
+      "imageCopyPreparation": {
+        "version": 1,
+        "formats": [
+          "rgba8unorm",
+          "rgba8unorm-srgb"
+        ],
+        "completed": true,
+        "milliseconds": 98.09999999403954
+      }
+    },
+    "errors": []
+  }
+}

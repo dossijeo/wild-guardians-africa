@@ -273,9 +273,9 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
    encodeExistingGroup(graphics,[graphics.group,carry.gateGroups[index]],metadata);
    return graphics.client.endFrame(metadata);
   },
-  drawCropCohort(at=confirmed.elapsed){
+  drawCropCohort(at=confirmed.elapsed,worldBoundary=null){
    const latest=records.findLast(record=>record.cropBinding||record.kind==='center-ruin'&&record.committed);
-   const metadata={nativeWorldBoundary:latest.cropBinding?.reference.worldBoundary??latest.commit.worldBoundary,
+   const metadata={nativeWorldBoundary:worldBoundary??latest.cropBinding?.reference.worldBoundary??latest.commit.worldBoundary,
     clock:{...clock,elapsed:at,safeUntil:at,paused:true,segments:[]}};
    encodeExistingGroup(graphics,cropCohortGroups(),metadata);
    return graphics.client.endFrame(metadata);
