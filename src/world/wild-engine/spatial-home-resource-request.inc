@@ -618,6 +618,71 @@ static const NativeHomeResourceRequest* currentHomeFlightSource(double actor,dou
  return request&&double(request->sequence)==sequence&&double(request->raidSpawnSequence)==event&&
    nativeHomeRequestBodyCurrent(s,found->second)?request.get():nullptr;
 }
+
+static bool farmBirthContactSources(const IntentState& s,const FarmBirthContact& proof){
+ const auto worker=s.activeIntents.find(proof.home->actor);
+ if(worker==s.activeIntents.end()||worker->second.homeRequest!=proof.home||
+    !nativeHomeRequestBodyCurrent(s,worker->second)||s.activeIntents.count(proof.animal)||
+    spatial_body_count()!=2||executionWorldStamp()!=proof.world)return false;
+ SpatialBodyView animal;
+ return spatialReadBody(proof.animalBody,animal)&&animal.kind==1&&animal.flags==1&&
+    animal.x==proof.animalX&&animal.z==proof.animalZ&&animal.r==proof.animalRadius&&
+    std::hypot(proof.home->x-animal.x,proof.home->z-animal.z)<proof.home->radius+animal.r;
+}
+
+// Stop24 already holds the Farm body. Bind the overlapping birth and its push
+// to the upcoming substep while that Home request still owns the worker.
+EMSCRIPTEN_KEEPALIVE int nav_farm_birth_contact_prepare(double session,double worker,double request,double spawn,double animal,double body,
+    double at,double x,double z,double resultX,double resultZ){
+ auto& s=state();
+ if(session!=double(s.session)||!integer(worker)||!integer(request)||!integer(spawn)||!integer(animal)||animal==worker||!integer(body)||
+    !std::isfinite(at)||at<=s.effectiveTime||at-s.effectiveTime>.021||!coordinate(resultX)||!coordinate(resultZ))return -1;
+ if(s.farmBirthContact||s.homeEncounterImpact||s.restoredEncounterWorker||s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -4;
+ if(spatial_world_biome()!=1||!s.gates.empty()||s.workers.size()!=1||s.activeIntents.size()!=1||!s.causalClock||s.clockPaused||
+    s.clockThrough!=s.effectiveTime||s.clockIntentSequence!=s.intentSequence)return -2;
+ const auto* home=currentHomeFlightSource(worker,request,spawn);
+ if(!home||!home->farmArrivalSourceSequence||home->completedFarmArrival||home->at!=s.effectiveTime||
+    home->x!=x||home->z!=z||home->body==uint64_t(body))return -2;
+ SpatialBodyView peer;
+ if(!spatialReadBody(uint64_t(body),peer)||peer.r!=1.1)return -2;
+ const FarmBirthContact proof{s.activeIntents.at(uint64_t(worker)).homeRequest,uint64_t(animal),uint64_t(body),
+   s.intentSequence,s.clockSequence,s.effectiveTime,at,peer.x,peer.z,peer.r,resultX,resultZ,executionWorldStamp()};
+ if(!farmBirthContactSources(s,proof))return -2;
+ if(spatial_execution_segment_clear(x,z,resultX,resultZ,home->radius)!=1)return -3;
+ s.farmBirthContact=proof;
+ return 1;
+}
+
+EMSCRIPTEN_KEEPALIVE int nav_farm_birth_contact_consume(double session,double worker,double request,double spawn,double animal,double body,
+    double at,double x,double z,double resultX,double resultZ,double hit){
+ auto& s=state();auto& proof=s.farmBirthContact;
+ if(!proof||proof->hit||!integer(hit)||hit<=spawn||session!=double(s.session)||worker!=double(proof->home->actor)||
+    request!=double(proof->home->sequence)||spawn!=double(proof->home->raidSpawnSequence)||animal!=double(proof->animal)||
+    body!=double(proof->animalBody)||at!=proof->at||x!=proof->home->x||z!=proof->home->z||resultX!=proof->resultX||resultZ!=proof->resultZ||
+    s.effectiveTime!=at||s.clockThrough!=proof->from||s.clockSequence!=proof->clockSequence||s.intentSequence!=proof->intentSequence||
+    s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen||!farmBirthContactSources(s,*proof))return -2;
+ SpatialBodyView before;
+ if(!spatialReadBody(proof->home->body,before)||spatial_execution_segment_clear(x,z,resultX,resultZ,before.r)!=1)return -3;
+ if(!spatialMoveBodyFromIntent(proof->home->body,resultX,resultZ))return -2;
+ auto after=before;after.x=resultX;after.z=resultZ;
+ updateResidencyPinRevision(s,&before,&after);
+ auto& nativeWorker=s.workers.at(proof->home->actor);nativeWorker.x=resultX;nativeWorker.z=resultZ;
+ auto& intent=s.activeIntents.at(proof->home->actor);
+ releaseRoute(s,intent);intent.homeRequest.reset();intent.state=PlanningState::NeedsPlan;
+ proof->hit=uint64_t(hit);emitIntentChange(s,intent);s.entityRevision++;
+ return 1;
+}
+
+EMSCRIPTEN_KEEPALIVE int nav_farm_birth_contact_current(double worker,double body,double hit){
+ const auto& s=state();const auto& proof=s.farmBirthContact;
+ if(!proof||!proof->hit||worker!=double(proof->home->actor)||body!=double(proof->home->body)||hit!=double(proof->hit))return 0;
+ const auto found=s.activeIntents.find(proof->home->actor);
+ SpatialBodyView physical;
+ return found!=s.activeIntents.end()&&found->second.state==PlanningState::NeedsPlan&&!found->second.generation&&!found->second.homeRequest&&
+    !s.reservedBodies.count(proof->home->body)&&!s.suspendedBodies.count(proof->home->body)&&
+    spatialReadBody(proof->home->body,physical)&&physical.kind==0&&physical.x==proof->resultX&&physical.z==proof->resultZ?1:-2;
+}
+
 // Freeze the body at the executed pose while the next Home is prepared. This
 // proves the existing motor against the stationary body before releasing the
 // crossing reservation. Releasing it must preserve that exact motor program.

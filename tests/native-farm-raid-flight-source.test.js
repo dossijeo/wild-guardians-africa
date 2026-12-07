@@ -6,7 +6,10 @@ import {nativeProductionAuthority, untilProduction} from './helpers/native-produ
 import {serialize,deserialize} from '../src/persistence/snapshots.js';
 import {confirmedStateSaveAvailable} from '../src/simulation/confirmed-live-state.js';
 import {readFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {createSpatialWorld} from '../src/world/wild-engine/spatial-world.js';
+import {createThreadedSpatialWorld} from '../src/world/wild-engine/spatial-thread-runtime.js';
 import {nativeFarmArrivalStopSourceFixture} from './helpers/native-farm-arrival-stop-source.js';
 import {copyNativeHomeRequestReference, sameNativeHomeRequestReference} from '../src/world/native-home-request-reference.js';
 import {nativeResourceAdmissionProfile} from '../src/world/native-resource-admission-profiles.js';
@@ -21,6 +24,67 @@ function mixedDesertRaid() {
   const chunkKeys = Array.from({length:25}, (_,i)=>[i%5-2,Math.floor(i/5)-2].join(','));
   return {state,chunkKeys};
 }
+
+for(const threaded of [false,true])test(`Desert Farm birth consumes one overlapping contact at the exact Stop24 substep (${threaded?'pthread':'standalone'})`,async () => {
+  let runtime,f;
+  try {
+    if(threaded){
+      const url=process.env.QA_SPATIAL_THREADED?pathToFileURL(resolve(process.env.QA_SPATIAL_THREADED)):
+        new URL('../public/wild-engine/spatial-threaded.mjs',import.meta.url);
+      const {default:factory}=await import(url.href);
+      runtime=await createThreadedSpatialWorld(factory);
+    }
+    const core=runtime?.core??createSpatialWorld(new WebAssembly.Module(readFileSync(process.env.QA_BARRIER_WASM ??
+      new URL('../src/world/wild-engine/spatial-savanna.wasm',import.meta.url))));
+    f=nativeFarmArrivalStopSourceFixture({core,peer:false});
+    const {w,actor} = f;
+    const session = w.nav_intent_session(), animal = 1000000, body = 2, spawn = 29208, hit = spawn + 1;
+    assert.equal(f.commitStop(f.stop()),1);
+    assert.ok(w.nav_intent_clock_commit(1,0)>=0);
+    const held = f.planner.nativeFarmArrivalHeldExecution(actor);
+    const village = f.state.villages.find(v => v.id === f.worker.villageId);
+    assert.equal(w.nav_intent_farm_flight_request(actor,session,held.assignmentSequence,held.resumeHandle.generation,
+      Number(village.id.split('-').at(-1)),village.entry.x,village.entry.z,spawn),1);
+    const home = f.planner.nativeHomeRequestReference(actor);
+    const {x,z} = home.pose, from = f.state.elapsed, at = from + .02;
+    assert.ok(w.nav_intent_clock_commit(1,0)>=0);
+    const args = [session,actor,home.requestSequence,spawn,animal,body,at,x,z,x+.01,z];
+    assert.equal(w.spatial_body_upsert(body,x,z+4,1.1,1,1),1);
+    assert.equal(w.nav_farm_birth_contact_prepare(...args),-2);
+    assert.equal(w.spatial_body_upsert(body,x,z+.5,1.1,1,1),1);
+    const workerBefore=f.body(home.bodyId),animalBefore=f.body(body);
+    const wrongRequest = args.slice();
+    wrongRequest[2]++;
+    const wrongPush = args.slice();
+    wrongPush[9]+=.001;
+    assert.equal(w.nav_farm_birth_contact_prepare(...wrongRequest),-2);
+    assert.equal(w.nav_farm_birth_contact_prepare(...args),1);
+    assert.equal(w.nav_farm_birth_contact_prepare(...args),-4);
+    assert.equal(w.nav_farm_birth_contact_consume(...args,hit),-2);
+    assert.ok(w.nav_intent_execution_advance(at)>=0);
+    const revision = w.spatial_bodies_mutation_revision();
+    assert.equal(w.nav_farm_birth_contact_consume(...wrongPush,hit),-2);
+    assert.equal(w.spatial_bodies_mutation_revision(),revision);
+    assert.equal(w.nav_farm_birth_contact_consume(...args,hit),1);
+    assert.equal(w.nav_farm_birth_contact_current(actor,home.bodyId,hit),1);
+    assert.equal(w.nav_farm_birth_contact_consume(...args,hit),-2);
+    assert.equal(w.nav_farm_birth_contact_current(actor,home.bodyId,hit+1),0);
+    assert.equal(w.spatial_body_count(),2);
+    assert.deepEqual(f.body(home.bodyId),{...workerBefore,x:x+.01});
+    assert.deepEqual(f.body(body),animalBefore);
+    assert.equal(f.planner.nativeHomeRequestReference(actor),null);
+    assert.equal(w.nav_intent_clock_snapshot(),1);
+    assert.equal(f.read('nav_intent_clock_ptr',8)[4],from);
+    assert.equal(w.nav_intent_clock_commit(1,0),1);
+    assert.equal(w.nav_intent_clock_snapshot(),1);
+    assert.equal(f.read('nav_intent_clock_ptr',8)[4],at);
+    w.nav_intent_reset();
+    assert.equal(w.nav_farm_birth_contact_current(actor,home.bodyId,hit),0);
+  } finally {
+    f?.close();
+    await runtime?.dispose();
+  }
+});
 
 for(const retryTimesOut of [false,true])test(`Farm flight abandons a timed-out Stop24 ${retryTimesOut?'once only':'and admits a fresh stop'}`,async t=>{
   const {state,chunkKeys}=mixedDesertRaid();

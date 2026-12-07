@@ -680,6 +680,13 @@ struct HomeEncounterImpact {
   uint64_t hit=0;
   std::shared_ptr<const NativeHomeResourceRequest> priorHome;
 };
+struct FarmBirthContact {
+  std::shared_ptr<const NativeHomeResourceRequest> home;
+  uint64_t animal,animalBody,intentSequence,clockSequence;
+  double from,at,animalX,animalZ,animalRadius,resultX,resultZ;
+  std::array<uint64_t,3> world;
+  uint64_t hit=0;
+};
 struct EncounterRetreatCut {
   uint64_t worker=0,workerBody=0,animal=0,animalBody=0,assignment=0,spawn=0,hit=0,retreatRequest=0;
   uint32_t slot=0,generation=0;
@@ -710,6 +717,7 @@ struct RestoredEncounterWorker {
 struct IntentState {
  std::optional<EncounterRetreatCut> encounterRetreat;
   std::optional<HomeEncounterImpact> homeEncounterImpact;
+  std::optional<FarmBirthContact> farmBirthContact;
   std::optional<RestoredEncounterWorker> restoredEncounterWorker;
   std::optional<CenterEncounterStep> centerEncounterStep;
   std::array<double,14> centerEncounterWitness{};
@@ -3421,6 +3429,7 @@ void nav_intent_reset(){
   s.gateSweepPairs=s.gateSweepEvaluations=s.gateSweepRejected=0;s.gateSweepResult.fill(0);
   s.session++;
   if(!s.session)s.session=1;
+  s.farmBirthContact.reset();
   s.finishedAnimalStrikes.clear();s.guardianApproachInterrupt.reset();s.activeIntents.clear();s.byTarget.clear();s.byTask.clear();
   s.routeSubscribers.clear();s.changedRouteActors.clear();
   for(auto& actors:s.profileParticipants)actors.clear();
