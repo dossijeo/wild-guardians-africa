@@ -229,11 +229,13 @@ test('ordinary sheltered Sabana rejects an unprepared Shield while keeping its a
  }finally{await f.close();}
 });
 
-for(const {label,castAt,offset,kind,purpose,status,terminal=false} of [
+for(const {label,castAt,offset,kind,purpose,status,terminal=false,pendingKind=null} of [
  {label:'retreat',castAt:988.8,offset:0,kind:26,purpose:'retreat',status:'retreating'},
  {label:'crop strike',castAt:980.8,offset:12,kind:27,purpose:null,status:'attacking'},
  {label:'center approach',castAt:983.8,offset:12,kind:26,purpose:'center',status:'walking'},
  {label:'center strike',castAt:986.8,offset:12,kind:27,purpose:'center',status:'attacking'},
+ {label:'pending crop strike',castAt:981.8,offset:12,kind:27,purpose:null,status:'attacking',pendingKind:'animal-crop-strike'},
+ {label:'pending center approach',castAt:983.8,offset:12,kind:26,purpose:'center',status:'walking',pendingKind:'animal-crop-route'},
  // Expire at the first Game substep that consumes the strike, after its
  // fractional WASM clip endpoint. The half-step below aligns the approach.
  {label:'completed crop strike cut',castAt:981.8499999996345,offset:12,kind:27,purpose:null,status:'walking',terminal:true},
@@ -245,7 +247,7 @@ for(const {label,castAt,offset,kind,purpose,status,terminal=false} of [
   const [cx,cz]=key.split(',').map(Number);
   return {cx,cz,revision:1};
  })};
- let rig,stop,terminalFrame;
+ let rig,stop,terminalFrame,pending,releasePending,heldAtExpiry;
  const f=await nativeProductionAuthority(initial,{...options,nativeWorkerLifecycle:true,qualifyAnimalCrop:true,
   qualifyRunningShield:true,qualifyShieldExpiry:true,getTerrainManifest:()=>manifest,
   async onPrepare(record){
@@ -265,9 +267,24 @@ for(const {label,castAt,offset,kind,purpose,status,terminal=false} of [
    if(record.kind.startsWith('animal-crop-'))rig.commit(data.nativeAnimalCropRouteBinding??data.nativeAnimalCropStrikeBinding,data);
    else if(record.resources.nativeShieldCropStop||record.resources.nativeShieldCropExpiry?.completionSequence){stop.commit(data);stop=null;}
   },
+  onReady(record){
+   if(pendingKind===record.kind&&(record.resources.reference.purpose??null)===purpose&&!pending){
+    pending=record;
+    return new Promise(resolve=>{releasePending=resolve;});
+   }
+  },
  });
  async function step(seconds=.05,steps=2){
-  const result=await settle(f,Promise.resolve(f.command({kind:'advance',seconds,steps,nightFastForward:false})));
+  const advancing=Promise.resolve(f.command({kind:'advance',seconds,steps,nightFastForward:false}));
+  advancing.catch(()=>{});
+  if(releasePending&&f.authority.nativeIntentProductionStatus().phase==='quiescing'){
+   assert.equal(pending.committed,false);
+   assert(!f.records.some(record=>record.resources.kind===4));
+   heldAtExpiry=pending.resources.reference;
+   releasePending();
+   releasePending=null;
+  }
+  const result=await settle(f,advancing);
   for(const key of result.residency?.missing??[])f.command({kind:'addChunk',key});
   const snapshot=JSON.parse(result.snapshot);
   // Surface holds publication while a native world packet is prepared and adopted.
@@ -309,6 +326,14 @@ for(const {label,castAt,offset,kind,purpose,status,terminal=false} of [
   assert.equal(animal.status,status);
   assert.equal(acquired.acquiredReference.kind,kind);
   assert.equal(acquired.acquiredReference.purpose??null,purpose);
+  if(pendingKind){
+   assert(heldAtExpiry);
+   assert.equal(acquired,pending);
+   const acquiredReference=acquired.acquiredReference;
+   assert.equal(heldAtExpiry.requestSequence,acquiredReference.requestSequence);
+   assert.deepEqual([heldAtExpiry.bodyId,heldAtExpiry.targetId,heldAtExpiry.x,heldAtExpiry.z,heldAtExpiry.phase],
+    [acquiredReference.bodyId,acquiredReference.targetId,acquiredReference.x,acquiredReference.z,acquiredReference.phase]);
+  }
   assert.equal(removal.resources.retainsNativeAssignments,true);
   assert.equal(removal.resources.routeEffects.rows.length,0);
   assert.equal(removal.resources.nativeShield.polygonId,polygonId);
@@ -332,7 +357,8 @@ for(const {label,castAt,offset,kind,purpose,status,terminal=false} of [
    assert.equal(hits().length,1);
   }else{
    assert.deepEqual(draw.nativeAnimalCrop,acquired.cropBinding.preparedReference);
-   assert(draw.relativeTime>0);
+   if(pendingKind)assert(Math.abs(removal.resources.effectiveTime-acquired.acquiredReference.worldBoundary.effectiveTime)<=.02000001);
+   else assert(draw.relativeTime>0);
   }
   if(!terminal&&kind===27){
    assert.equal(animal.attackId,'attack-'+acquired.cropBinding.attackId);
@@ -346,7 +372,7 @@ for(const {label,castAt,offset,kind,purpose,status,terminal=false} of [
    assert(state.raid.animals[0].motionPhase>animal.motionPhase);
   }
   assert.deepEqual(f.faults,[]);
- }finally{await f.close();stop?.abort();rig?.close();}
+ }finally{releasePending?.();await f.close();stop?.abort();rig?.close();}
 });
 
 for(const variant of ['away from the crop','approaching the crop border','after a saved protected strike','during a saved protected strike'])test('a sheltered Sabana raid reloads and expires its Shield '+variant,async()=>{

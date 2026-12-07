@@ -225,6 +225,23 @@ NVIDIA GTX 1660 y Edge 158 confirmaron en el guardado de Sabana un impacto prote
 
 La captura a 30 Hz registró 1.474 intervalos por encima de 16,667 ms. Los dibujos 241 y 242 llegaron tras 33,30 ms cada uno. El máximo de 133,40 ms fue el primer dibujo sin el actor. Hubo tres oportunidades vetadas por el binding de Retreat ya revocado. El reemplazo se envió a +93,40 ms, se admitió a +119,20 ms y registró 0 ms de espera de recursos. C4 y el menú ordinario siguen pendientes. El control de retirada presupone que la solicitud sucesora ya existe al vencer.
 
+## Caducidad con una admisión ajena al Escudo pendiente
+
+En la calificación de Sabana, un Escudo que queda fuera de la acción del animal
+puede caducar mientras Draw retiene el READY de Strike27 hacia un cultivo o
+de Route26 hacia el centro. La autoridad espera la solicitud exacta en la
+misma frontera de reloj. Después coteja cuerpo, destino, secuencia, posición y
+fase con la admisión adquirida, y prepara kind4 conservando ese permiso. El
+comienzo de Route26 toma la orientación de la primera tangente en WASM.
+
+Los dos controles con Game, WASM, el rig original y el Host determinista
+retienen READY hasta que la autoridad espera la admisión. Kind4 conserva
+el binding adquirido y el cambio se presenta dentro del mismo subpaso de
+hasta 0,020 s. El golpe al cultivo se aplica una sola vez y la marcha al
+centro continúa. Quedan la presentación de este relevo en WebGPU físico y
+su uso desde el menú ordinario durante una incursión.
+[Pruebas reproducibles](../../tests/native-raid-shield-reroute.test.js).
+
 ## Golpe y caducidad en el mismo subpaso
 
 El control de Sabana termina el clip en t=394,995 y corta el subpaso por la caducidad a t=395. Game aplica su orden habitual de caducidad y después actualiza la incursión. Registra un solo fallo por Escudo vencido en t=395, consume una oportunidad y conserva la reserva y el resto del avance. WASM confirma la misma pose y fase. La retirada enlaza la finalización ya publicada por el canal directo con la pose terminal del kind27. Surface prepara el rig estacionario junto a la retirada y Draw exige que el permiso anterior ya se haya revocado antes de presentar el nuevo paquete. Pasaron 231 pruebas dirigidas y el build de producción. Los dos binarios WASM se reutilizaron. En el primer ensayo el fence global rechazó escrituras retenidas de un fotograma obsoleto. La retirada terminal delega ese trabajo en el paquete que Draw ya exige para READY. El control de recursos comprueba que el reemplazo conserve los bytes publicados y someta su propia generación, y que el fence global siga rechazando las mismas escrituras. [Control reproducible en CPU](../../tests/native-shield-expiry-at-strike-cut.test.js).

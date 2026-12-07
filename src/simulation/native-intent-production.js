@@ -369,6 +369,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
   last?.status==='committed'&&last.actorId===actor&&last.publicationSequence===sequence?lastAnimalMotion:null,
  unpublishedHomeArrival:(actor,sequence)=>last?.status==='committed'&&last.kind==='home-arrival'&&
   last.actorId===actor&&last.publicationSequence===sequence?lastHomeArrival:null,
- status:()=>({phase:closed?'closed':fault?'failed':quiescence?quiescence.settled?'suspended':'quiescing':active?'preparing':'idle',fault,active:active?{actorId:active.actorId,kind:active.kind}:null,last:last&&{...last}}),
+ status:()=>({phase:closed?'closed':fault?'failed':quiescence?quiescence.settled?'suspended':'quiescing':active?'preparing':'idle',fault,
+  active:active?{actorId:active.actorId,kind:active.kind,...(active.requestSequence!==undefined?{requestSequence:active.requestSequence}:{})}:null,last:last&&{...last}}),
   dispose(){if(closed)return;closed=true;active?.controller.abort();}};
 }

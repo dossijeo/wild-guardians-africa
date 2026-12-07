@@ -2435,29 +2435,27 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const civil=()=>!game.raid&&(dawn?game.workers.length===0&&session.core.wasm.spatial_body_count()===0:
       workers.length>0&&game.workers.length===workers.length&&
       workers.every((worker,index)=>game.workers[index]===worker&&motion[index]?.()));
-    const stopped=game.raid&&qualifyAnimalCrop?game.raid.animals[0]:null;
-    const stoppedCurrent=()=>{
-      if(!stopped||game.raid?.animals.length!==1||game.raid.animals[0]!==stopped||
-         !game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id))||!nativeCropCohortCurrent(game,planner))return false;
-      const q=planner.nativeAnimalCropState(stopped.id);
-      return q?.mode===4&&q.body===nativeBodies.id(stopped.id);
+    const raid=game.raid,stopped=raid&&qualifyAnimalCrop?raid.animals[0]:null;
+    const readAnimal=()=>{
+      if(!stopped||game.raid!==raid||raid.animals.length!==1||raid.animals[0]!==stopped||
+         !game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id))||!nativeCropCohortCurrent(game,planner))return null;
+      const current=planner.nativeAnimalCropState(stopped.id);
+      return current?.body===nativeBodies.id(stopped.id)?current:null;
     };
+    const stoppedCurrent=()=>readAnimal()?.mode===4;
     const polygonId=session.shieldPolygonId(spell.id);
     const readStrike=()=>{
-      if(!stopped||stopped.status!=='attacking'||game.biome!=='sabana'||game.raid?.animals.length!==1||
-         !game.workers.every(w=>planner.nativeWorkerHomeInactive(w.id))||
-         !nativeCropCohortCurrent(game,planner))return null;
-      const q=planner.nativeAnimalCropState(stopped.id);
-      if(q?.mode!==3||q.body!==nativeBodies.id(stopped.id)||stopped.attackId!=='attack-'+q.strike.attackId)return null;
+      if(stopped?.status!=='attacking'||game.biome!=='sabana')return null;
+      const q=readAnimal();
+      if(q?.mode!==3||stopped.attackId!=='attack-'+q.strike.attackId)return null;
       if(!stopped.approachShieldId)return !q.shieldContact&&q.shieldPolygon===0?q:null;
       return stopped.approachShieldId===spell.id&&q.shieldContact?.id===spell.id&&q.shieldPolygon===polygonId?q:null;
     };
-    const held=readStrike();
+    let held=readStrike();
     const readProtectedApproach=()=>{
-      if(!stopped||game.biome!=='sabana'||game.raid?.animals.length!==1||stopped.approachShieldId!==spell.id||
-         !game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id))||!nativeCropCohortCurrent(game,planner))return null;
-      const q=planner.nativeAnimalCropState(stopped.id);
-      if(!q||q.shieldContact?.id!==spell.id||q.shieldPolygon!==polygonId||q.body!==nativeBodies.id(stopped.id))return null;
+      if(game.biome!=='sabana'||stopped?.approachShieldId!==spell.id)return null;
+      const q=readAnimal();
+      if(!q||q.shieldContact?.id!==spell.id||q.shieldPolygon!==polygonId)return null;
       if(q.mode===1){
         if(q.previousStrike&&(!stopped.hitApplied||stopped.attackId!=='attack-'+q.previousStrike.attackId))return null;
         return {requestSequence:q.requestSequence,binding:null,previousStrike:q.previousStrike};
@@ -2482,7 +2480,18 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         q.strike.ticket===held.strike.ticket&&q.strike.at===held.strike.at&&q.strike.endTime===held.strike.endTime;
     };
     const routePurpose=stopped?.status==='retreating'?'retreat':stopped?.targetId?.startsWith('structure-')?'center':null;
-    const subject=game.raid?(approach?approachCurrent:captureShieldExpiryCropRoute(routePurpose)??(held?strikeCurrent:stoppedCurrent)):civil;
+    // At Route26 acquisition, WASM may select the heading of the first tangent.
+    const sameAdmissionOrigin=(a,b)=>a.actor===b.actor&&a.body===b.body&&a.target===b.target&&
+      a.purpose===b.purpose&&a.requestSequence===b.requestSequence&&a.x===b.x&&a.z===b.z&&a.phase===b.phase;
+    const pending=game.biome==='sabana'&&!approach&&!held?readAnimal():null;
+    const pendingKind=pending&&!pending.shieldContact&&pending.shieldPolygon===0?
+      pending.mode===1?'animal-crop-route':pending.mode===2&&pending.arrived&&!pending.retreat?'animal-crop-strike':null:null;
+    const pendingCurrent=()=>{
+      const q=readAnimal();
+      return !!q&&q.mode===pending.mode&&q.arrived===pending.arrived&&q.yaw===pending.yaw&&sameAdmissionOrigin(q,pending);
+    };
+    let subject=raid?(pendingKind?pendingCurrent:approach?approachCurrent:
+      captureShieldExpiryCropRoute(routePurpose)??(held?strikeCurrent:stoppedCurrent)):civil;
     const remainingHits=stopped?.hitsRemaining;
     const completedImpact=()=>{
       if(!held||held.purpose&&held.purpose!=='center'||stopped.status!=='walking'||!stopped.hitApplied||
@@ -2513,6 +2522,14 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       kind:approach.binding?'animal-crop-strike':'animal-crop-route'}:null;
     const civilBodies=nativeWorkerLifecycle&&!game.raid&&!workdayCut?workers.map(worker=>nativeBodies.id(worker.id)):null;
     const beforeQuiescence=game.elapsed;
+    if(pendingKind){
+      // An unrelated Shield can wait for the pending action to acquire at the
+      // current clock. No other request may supply that acquired pose.
+      if(nativeProduction.status().phase==='idle')nativeProduction.wake(stopped.id);
+      const active=nativeProduction.status().active;
+      if(active?.kind!==pendingKind||active.actorId!==stopped.id||active.requestSequence!==pending.requestSequence)
+        throw Error('Native shield expiry lacks its pending animal admission');
+    }
     owner.receipt=await nativeProduction.quiesce({cancelCrop});
     // A civil successor may finish admission while quiescence waits on it.
     // Take its acquired binding before staging kind4 at this same clock.
@@ -2520,6 +2537,16 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        workers.length===game.workers.length&&workers.every((worker,index)=>
          worker===game.workers[index]&&civilBodies[index]===nativeBodies.id(worker.id))){
       for(const [index,worker] of workers.entries())if(!motion[index]?.())motion[index]=captureShieldExpiryWorker(worker);
+    }
+    if(pendingKind&&current()&&game.elapsed===beforeQuiescence){
+      const next=readAnimal();
+      subject=null;
+      if(next&&sameAdmissionOrigin(next,pending)){
+        if(pendingKind==='animal-crop-strike'){
+          const strike=readStrike();
+          if(strike?.strike.at===beforeQuiescence){held=strike;subject=strikeCurrent;}
+        }else subject=captureShieldExpiryCropRoute(routePurpose);
+      }
     }
     if(!current()||!cohortCurrent())throw Error('Native shield expiry source changed');
     // The workday cut retains its READY packet before this substep can
