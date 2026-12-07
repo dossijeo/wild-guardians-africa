@@ -1,5 +1,5 @@
 import {gateRuinAnimalRoute} from '../world/native-barrier-addition.js';
-import {workdaySource,verifiesWorkday,workdayShieldEnd,workdayShieldRate,workdayShieldCompletedStrike,completedShieldStrikeMatches} from '../world/native-shield-workday.js';
+import {workdaySource,verifiesWorkday,workdayShieldEnd,workdayShieldRate,workdayShieldCompletedStrike,completedShieldStrikeMatches,shieldExpiryRequiresSubmission} from '../world/native-shield-workday.js';
 import {regionalWaterKey} from '../world/river-ground-recipe.js';
 import {createRiverGroundPreparer} from './river-ground-preparer.js';
 import {nativeHomeWorkerStatus,sameNativeHomeRequestReference} from '../world/native-home-request-reference.js';
@@ -729,7 +729,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
      ...(ruin?{nativeCenterRuin:ruin}:shield?{nativeShieldProposal:proposal,shieldGeometry}:barrier?{nativeBarrierAdditionTemplate:template,nativeBarrierWallEntities}:{stopEffects:proposal,[stop.wireTemplateField]:template}),proposalOwner:item});
     if(!current()||!raw.valid()){raw.abort();throw Error('Direct native resources became stale');}
     item.descriptor.phase='ready';
-    return {canonicalPropsUnmasked:true,preparedWorldBoundary:raw.preparedWorldBoundary,...(workday?{preparedWorkdayShield:workday}:{}),...(ruin||template?.carryFlight||workday?.version===4?{preparedFrameSequence:raw.preparedFrameSequence,presented:raw.presented}:{}),...(preparedField?{[preparedField]:template}:{}),valid:()=>current()&&item.descriptor.phase==='ready'&&raw.valid(),abort:cancel,
+    return {canonicalPropsUnmasked:true,preparedWorldBoundary:raw.preparedWorldBoundary,...(workday?{preparedWorkdayShield:workday}:{}),...(ruin||template?.carryFlight||shieldExpiryRequiresSubmission(workday)?{preparedFrameSequence:raw.preparedFrameSequence,presented:raw.presented}:{}),...(preparedField?{[preparedField]:template}:{}),valid:()=>current()&&item.descriptor.phase==='ready'&&raw.valid(),abort:cancel,
      commit(data){
       if(!current()||!raw.valid())throw Error('Direct native resources not retained');
       if(hasOtherTerrainStopField(data,'bindingField',stop))throw Error('Native stopped Surface mixes final source families');

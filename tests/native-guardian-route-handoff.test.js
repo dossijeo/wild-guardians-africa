@@ -173,14 +173,30 @@ test(`the held Guardian fall in ${phase} replays and resumes after the skinned s
    }
   }
   const at=state.elapsed;
+  let queuedAdvance;
+  if(shieldLoss==='after GO'){
+   let advanced=false;
+   queuedAdvance=Promise.resolve(f.command({kind:'advance',seconds:.05,steps:1,nightFastForward:false}));
+   queuedAdvance.then(()=>advanced=true,()=>advanced=true);
+   await f.present();
+   assert.equal(advanced,false);
+  }
   const earlyHold=holdFirst?await f.authority.quiesceNativeIntentProduction({forLostDraw:true}):null;
   if(!interrupted){f.gpu.device.destroy();f.retireResourceEndpoint();await f.host.dispose();}
-  const hold=interrupted?await shieldHold:earlyHold??await f.authority.quiesceNativeIntentProduction({forLostDraw:true});
+  const hold=interrupted?await shieldHold:earlyHold??await f.authority.quiesceNativeIntentProduction(shieldRemoval?loss:{forLostDraw:true});
   assert(hold);
   if(interrupted)assert.throws(()=>f.authority.resumeNativeIntentProduction(hold),/Interrupted advance still owns native production/);
   else{
    const retirement=await f.authority.flushNativeResourcePreparation({...loss,allowRetired:true});
    assert(retirement.terminal&&retirement.callbacksSettled);
+  }
+  if(queuedAdvance||f.authority.needsCropWaveLossPublication(hold)){
+   const held=queuedAdvance?await queuedAdvance:f.command({kind:'snapshot',nativeCropLossHold:loss.lossHoldId});
+   assert.deepEqual(held.cropWaveRecoveryCut,{version:1,holdId:loss.lossHoldId,worldBoundary:shieldRemoval.commit.worldBoundary,
+    remainingSeconds:queuedAdvance ? .05 : 0});
+   assert.equal(held.elapsed,at);
+   assert.deepEqual(confirmedAnimalPoses(held,JSON.parse(held.snapshot)).get(animal.id),active);
+   journal.append(publication(held),false);
   }
   for(let i=0;!interrupted&&i<2;i++){
    const held=f.command({kind:'snapshot'}),snapshot=JSON.parse(held.snapshot);
@@ -213,7 +229,7 @@ test(`the held Guardian fall in ${phase} replays and resumes after the skinned s
   for(let i=0;i<100&&!actor;i++){await new Promise(resolve=>setImmediate(resolve));actor=roster.get(animal.id);}
   assert.deepEqual(failures,[]);
 
-  const route=await f.authority.terminalWorkerRoute(interrupted?loss:undefined);
+  const route=await f.authority.terminalWorkerRoute(interrupted||shieldRemoval?loss:undefined);
   assert.deepEqual(route,{version:2,guardianFall:true,actorId:Number(animal.id.slice(7)),members:[]});
   ports=new MessageChannel();
   draw=await drawFixture({capabilities:{width:20,height:10,format:'rgba8unorm',nativeAnimalCropVersion:1}},

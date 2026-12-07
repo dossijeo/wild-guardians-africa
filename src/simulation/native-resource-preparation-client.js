@@ -1,4 +1,4 @@
-import {sameWorkday,verifiesWorkday,matchesShieldCompletionSubmission} from '../world/native-shield-workday.js';
+import {sameWorkday,verifiesWorkday,matchesShieldCompletionSubmission,shieldExpiryRequiresSubmission} from '../world/native-shield-workday.js';
 import {copyNativeAnimalCropAttestation,sameNativeAnimalCropReference} from '../world/native-animal-crop-resource.js';
 import {centerSource,sameCenter,matchesCenterRuinCommit,matchesCenterRuinSubmission} from '../world/native-center-ruin-source.js';
 import {copyNativeShieldWorld,sameNativeShieldWorld} from '../world/native-shield-world.js';
@@ -76,7 +76,7 @@ export function createNativeResourcePreparationClient({allocateId,pending,postMe
     throw Error('Submission confirmation requires a shared center ruin proposal');
   if(typeof confirmCarryStop!=='boolean'||confirmCarryStop&&(!preparedStop?.carryFlight||confirmGateMotion||confirmCropMotion||confirmCenterRuin||encounterRetreat))
     throw Error('Submission confirmation requires a Carry flight stop');
-  const shieldCompletion=resources.preparedWorkdayShield?.version===4;
+  const shieldCompletion=shieldExpiryRequiresSubmission(resources.preparedWorkdayShield);
   const submission=encounterRetreat||confirmGateMotion||confirmCropMotion||confirmCenterRuin||confirmCarryStop||shieldCompletion;
   const submissionOwner=shieldCompletion?'Shield completion':confirmCarryStop?'Carry stop':confirmCenterRuin?'Center ruin':confirmGateMotion?'Gate motor':confirmCropMotion?'Crop':'Encounter';
   const id=geometryId??allocateId();let stage='preparing';

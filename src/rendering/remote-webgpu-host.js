@@ -1,5 +1,5 @@
 import {gateRuinAnimalRoute} from '../world/native-barrier-addition.js';
-import {workdaySource,sameWorkday,verifiesWorkday,workdayShieldEnd,workdayShieldIntentDelta,workdayShieldRate,workdayShieldCompletedStrike} from '../world/native-shield-workday.js';
+import {workdaySource,sameWorkday,verifiesWorkday,workdayShieldEnd,workdayShieldIntentDelta,workdayShieldRate,workdayShieldCompletedStrike,shieldExpiryRequiresSubmission} from '../world/native-shield-workday.js';
 import {sameNativeHomeRequestReference} from '../world/native-home-request-reference.js';
 import {recoveredStoppedGates,recoveredStoppedGateSamplesMatch,stopFields} from "../world/native-stop24-task-recovery.js";
 import {carryStopSubmission,nativeStoppedGateClockMatches} from '../world/native-worker-route-stop-codec.js';
@@ -1204,7 +1204,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
           clockElapsed===ruin.end&&world?.effectiveTime===ruin.end&&sameNativeWorldBoundary(world,active.admittedWorldBoundary)?
           {version:1,sequence:active.sequence,worldBoundary:world,elapsed:clockElapsed}:null;
         const shieldCompletion=active.metadata?.preparedWorkdayShield;
-        const shieldCompletionSubmission=submitted&&active.initializedPreparation&&shieldCompletion?.version===4&&
+        const shieldCompletionSubmission=submitted&&active.initializedPreparation&&shieldExpiryRequiresSubmission(shieldCompletion)&&
           clockElapsed===shieldCompletion.end&&world?.effectiveTime===shieldCompletion.end&&
           sameNativeWorldBoundary(world,active.admittedWorldBoundary)&&!nativeRouteFrame.bindings.length?
           {version:1,sequence:active.sequence,worldBoundary:world,elapsed:clockElapsed}:null;

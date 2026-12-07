@@ -365,9 +365,19 @@ dos puertos y el Host determinista. Desde Continuar en NVIDIA, el cuadro
 1 del sustituto presentó la caída a 1.008,94 s con el ticket 2. El cuadro
 3 retiró el Escudo a 1.008,95 s con el ticket 4, y el 56 presentó Route26
 con el mismo cuerpo. El arnés fijó 0,85 s restantes de Escudo y lanzó
-el ataque mediante Hosted antes de activar el reloj. Los dos cortes
-posteriores a GO se comprobaron con el Host determinista.
-[Recibo NVIDIA](performance/native-guardian-shield-ready-loss-20261207.json).
+el ataque mediante Hosted antes de activar el reloj.
+[Recibo NVIDIA con READY retenido](performance/native-guardian-shield-ready-loss-20261207.json).
+
+Después de GO, el envío del paquete adquirido confirma el corte antes
+de reabrir el reloj. En NVIDIA, al perder Draw antes de ese envío o con
+el envío hecho y su recibo retenido, el primer cuadro del sustituto
+mostró la caída en el instante exacto de la retirada y con el ticket
+ya adquirido. Cuando el envío sí se confirmó, el sustituto conservó
+el mismo ticket y mostró la pose correspondiente al reloj ya avanzado.
+El control determinista encola un avance mientras el
+primer envío sigue pendiente y verifica que ese intervalo se conserva
+para después del relevo.
+[Recibos tras GO](performance/native-guardian-shield-after-go-20261207.json).
 [Pruebas](../../tests/native-guardian-route-handoff.test.js).
 
 ## Golpe y caducidad en el mismo subpaso

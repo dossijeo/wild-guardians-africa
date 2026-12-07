@@ -7,6 +7,7 @@ import {copyNativeIdleCycleAttestation} from './native-idle-cycle.js';
 export const workdayShieldEnd=cut=>cut.home?.requestedAt??cut.end;
 export const workdayShieldRate=cut=>cut.version===2?cut.rate:1;
 export const workdayShieldIntentDelta=cut=>Number(cut.version===1||cut.version===4);
+export const shieldExpiryRequiresSubmission=cut=>cut?.version===4||cut?.version===5;
 
 export function workdaySource(value){
  const boundary=copyNativeWorldBoundary(value?.boundary),previous=copyNativeWorldBoundary(value?.previous);

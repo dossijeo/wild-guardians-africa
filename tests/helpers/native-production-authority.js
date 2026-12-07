@@ -11,6 +11,7 @@ import {prepareHomeAbsenceDraw} from './native-home-arrival-remote.js';
 import {nativeGateStopCodec,NATIVE_STOP_POSE_FIELDS} from '../../src/world/native-worker-route-stop-codec.js';
 import {nativeClockResourceEnd} from '../../src/rendering/native-clock-resource-end.js';
 import {nativeAnimalCropPublicationMatches} from '../../src/simulation/raids.js';
+import {shieldExpiryRequiresSubmission} from '../../src/world/native-shield-workday.js';
 
 const module=new WebAssembly.Module(readFileSync(process.env.QA_BARRIER_WASM??new URL('../../src/world/wild-engine/spatial-savanna.wasm',import.meta.url)));
 const kinds={prepareNativeAnimalCropRouteResources:['animal-crop-route'],prepareNativeAnimalCropStrikeResources:['animal-crop-strike'],prepareNativeFarmArrivalResources:['farm-arrival','farmArrivalTemplate','nativeFarmArrival'],prepareNativeIdleStrollResources:['idle-stroll','strollTemplate','nativeStroll'],prepareNativeIdleCycleResources:['idle-cycle','cycleTemplate','nativeIdleCycle'],prepareNativeInitialIdleBodyResources:['initial-idle-body','initialBodyTemplate','nativeInitialIdleBody'],prepareNativeHomeRouteResources:['home-route','homeTemplate','nativeHome'],prepareNativeHomeArrivalResources:['home-arrival'],prepareNativeTaskStartResources:['task-start','startTemplate','nativeStart'],prepareNativeTaskActionResources:['task-action','actionTemplate','nativeAction'],prepareNativeTaskConsequenceResources:['task-consequence','consequenceTemplate','nativeConsequence'],prepareNativeTaskSettlementResources:['task-settlement','settlementTemplate','nativeSettlement']};
@@ -136,7 +137,7 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
    packet.presented.catch(()=>{});record.packet=packet;
    try{await onReady(record);}catch(error){packet.abort();throw error;}
    return {preparedWorldBoundary:packet.preparedWorldBoundary,valid:packet.valid,
-    ...(workday?.version===4?{preparedFrameSequence:packet.sequence,presented:packet.presented}:{}),
+    ...(shieldExpiryRequiresSubmission(workday)?{preparedFrameSequence:packet.sequence,presented:packet.presented}:{}),
     ...(resources.preparedWorkdayShield?{preparedWorkdayShield:resources.preparedWorkdayShield}:{}),
     commit(data){record.committed=packet.commit(data.worldBoundary,data.acquiredWorkdayShield);if(record.committed){record.commit=data;onCommit?.(record,data);}return record.committed;},
     abort(){record.aborted=true;packet.abort();}};

@@ -1,5 +1,7 @@
 # Objetivo activo: completar la migración integrada Wild Guardians
 
+Tras GO de la retirada de Escudo durante la caída del Guardián, Hosted espera el recibo del primer envío. Desde Continuar en NVIDIA, el relevo anterior a ese recibo conservó el ticket 3 y la pose a 1.008,95 s. El control de la revisión anterior había dejado avanzar un paso adicional de 50 ms antes del primer envío. La nueva prueba encola ese paso y comprueba que se conserva al relevar Draw. [Recibos tras GO](performance/native-guardian-shield-after-go-20261207.json).
+
 En Sabana 714, NVIDIA verificó desde Continuar el relevo de Draw con READY de Escudo retenido durante la caída del Guardián. El sustituto presentó la pose y el ticket 2 a 1.008,94 s, retiró el Escudo con un ticket nuevo a 1.008,95 s y dibujó Route26 con el mismo cuerpo. Hubo un solo golpe del Guardián. El arnés fijó el tiempo restante del Escudo y lanzó el ataque por Hosted. Pasaron 269 pruebas y el build de WebGPU Worker. [Recibo y alcance](performance/native-guardian-shield-ready-loss-20261207.json).
 
 Game, WASM, Rapier y el Host determinista verificaron en Sabana 714 la pérdida de Draw durante la caída del Guardián. Con READY retenido, el sustituto conserva Escudo y pose en el reloj anterior. La nueva propuesta retira el polígono en el instante reservado. Tras adquirir la retirada, antes y después del primer envío, el sustituto conserva el nuevo ticket y presenta la misma pose antes de reanudar Route26 con el mismo cuerpo. [Pruebas y alcance](webgpu-shield.md#caducidad-con-una-caída-del-guardián).

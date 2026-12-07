@@ -31,6 +31,7 @@ import {spatialShieldFootprint} from '../world/wild-engine/spatial-shield-mirror
 import {sortSpatialPolygonOwners} from '../world/wild-engine/spatial-polygon-owners.js';
 import {copyNativeVillageFoundation} from '../world/native-village-foundation.js';
 import {sameNativeShieldWorld} from '../world/native-shield-world.js';
+import {shieldExpiryRequiresSubmission} from '../world/native-shield-workday.js';
 import {sameNativeFarmArrivalRouteAttestation} from '../world/native-farm-arrival-route.js';
 import {copyRecoveredWallRepair,recoveredWallRepairDeclaration,recoveredWallRepairProjectionMatches,recoveredWallRepairSampleMatches,restoredWallRepairReference} from '../world/restored-wall-repair-reference.js';
 import {BALANCE} from './balance.js';
@@ -2375,7 +2376,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     owner.presentation=owner.submitted.then(async()=>{
       // A terminal recovery claim owns the hold even if Draw submitted just
       // before it was lost. It must still prove the replacement.
-      if(cropWaveSubmissionLoss?.data===owner.commit||owner.commit.acquiredWorkdayShield?.prepared.version===4&&
+      if(cropWaveSubmissionLoss?.data===owner.commit||shieldExpiryRequiresSubmission(owner.commit.acquiredWorkdayShield?.prepared)&&
         (owner.resources.retirementObserved()||owner.consumer.connections().current?.drained)){
         if(!await recoverCropWaveSubmission(owner.commit,Error('Center ruin Draw retired'),owner.consumer,owner.resources))
           throw Error('Center ruin loss did not secure its committed frame');
@@ -2647,7 +2648,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(recovery)return recovery;
       throw error;
     }
-    if(result.submitted&&result.acquiredWorkdayShield?.prepared.version===4){
+    if(result.submitted&&shieldExpiryRequiresSubmission(result.acquiredWorkdayShield?.prepared)){
       owner.commit=result;
       owner.submitted=result.submitted;
       owner.submitted.catch(()=>{});
@@ -3899,6 +3900,14 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   function cropWaveSubmissionSource(data){
     if(!data)return null;
+    const guardian=data.acquiredWorkdayShield?.prepared.guardian;
+    if(guardian){
+      const fall=guardianFallRecovery();
+      return (centerRuinSubmission?.commit===data||cropWaveSubmissionLoss?.data===data)&&fall&&
+        fall.at===data.worldBoundary.effectiveTime&&fall.body===guardian.reference.bodyId&&fall.revocation===guardian.revocation&&
+        fall.hitAt===guardian.hitAt&&sameNativeAnimalCropReference(fall.reference,guardian.reference)&&
+        sameNativeWorldBoundary(data.worldBoundary,planner.nativeWorldResourceBoundary())?{executions:[],guardianFall:fall}:null;
+    }
     const completed=data.acquiredWorkdayShield?.prepared.version===4;
     const group=completed?planner.nativeCompletedShieldStrike():heldCropWaveGroup(),
       proof=data.nativeAnimalCropRouteBinding??data.nativeAnimalCropStrikeBinding;
@@ -4733,7 +4742,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
            route.kind!==carryRecoveryKind(carryRaidLoss)||route.actorId!==carryRaidLoss.nativeRoute.actorId||!carrySpawnRecoveryCurrent(carryRaidLoss))||
          gateMotionLoss&&(gateMotionLoss.lossHoldId!==holdId||gateMotionLoss.receipt!==receipt||!!gateMotionLoss.acquired!==!!route.gateMotion||
            (gateMotionLoss.unattended===true&&!gateMotionLoss.acquired)!==!!route.pendingGateMotion)||
-         cropWaveSubmissionLoss?.retired&&(cropWaveSubmissionLoss.holdId!==holdId||cropWaveSubmissionLoss.publishedSequence===null)||
+         cropWaveSubmissionLoss?.retired&&(cropWaveSubmissionLoss.holdId!==holdId||cropWaveSubmissionLoss.publishedSequence===null||
+           cropWaveSubmissionLoss.data.acquiredWorkdayShield?.prepared.guardian&&route.guardianFall!==true)||
          await nativeProduction.quiesce()!==receipt)throw Error('Exact active native hold required');
       const terminal=await nativeResourcePreparation.settleForRecovery();
       const {current,pending,cohort}=nativeIntentControl.connections();

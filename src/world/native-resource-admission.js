@@ -1,4 +1,4 @@
-import {sameWorkday,workdayShieldEnd} from './native-shield-workday.js';
+import {sameWorkday,shieldExpiryRequiresSubmission,workdayShieldEnd} from './native-shield-workday.js';
 import {copyNativeWorldBoundary,sameNativeWorldBoundary} from './native-world-boundary.js';
 import {nativeSuspendedBodiesFromProposal} from './native-suspended-body-reference.js';
 import {nativeResourceAdmissionProfile} from './native-resource-admission-profiles.js';
@@ -108,7 +108,7 @@ export function createNativeResourceAdmission({wasm,isReady,simulationTime,epoch
          receipt.effectiveTime!==quiescence.sentTime||receipt.clockSequence!==quiescence.clockSequence||!Number.isSafeInteger(receipt.holdId)||receipt.holdId<1||
          preparedWorldBoundary&&(!sameNativeWorldBoundary(receipt.preparedWorldBoundary,preparedWorldBoundary)||!Number.isSafeInteger(receipt.preparedFrameSequence)||receipt.preparedFrameSequence<1)||
          preparedShieldCropExpiry&&!sameNativeShieldCropExpiry(preparedShieldCropExpiry,receipt.preparedShieldCropExpiry)||
-         preparedWorkdayShield?.version===4&&receipt.preparedFrameSequence!==preparedResources.preparedFrameSequence||
+         shieldExpiryRequiresSubmission(preparedWorkdayShield)&&receipt.preparedFrameSequence!==preparedResources.preparedFrameSequence||
          motion.receiptCompatible&&motion.receiptCompatible(receipt,preparedMotionTemplate)!==true)
         answer=outcome('invalid-receipt');
       else{
@@ -138,7 +138,7 @@ export function createNativeResourceAdmission({wasm,isReady,simulationTime,epoch
         if(committed.status===1&&committed.value.acquiredWorkdayShield)committedValue=committed.value;
         if(committed.status===1&&preparedResources){
           const data={worldBoundary:nativeWorldBoundary(),resources:committed.value.resources,...(committed.value.acquiredWorkdayShield?{acquiredWorkdayShield:committed.value.acquiredWorkdayShield}:{}),...(preparedMotionTemplate?{[bindingField]:motionRoutes[0]}:{})};
-          if(protocol?.confirmCropMotion||protocol?.confirmCarryStop||preparedWorkdayShield?.version===4){
+          if(protocol?.confirmCropMotion||protocol?.confirmCarryStop||shieldExpiryRequiresSubmission(preparedWorkdayShield)){
             submission=preparedResources.commitAndWaitForSubmission(data);
             submission.catch(()=>{});
           }else if(preparedResources.commit(data)!==true)throw Error('Native prepared resources were not retained for publication');
@@ -164,7 +164,7 @@ export function createNativeResourceAdmission({wasm,isReady,simulationTime,epoch
     }catch(error){commitFailed=commitAttempted;answer=stoppedCommit!==null&&error===stoppedCommit?stoppedCommit:outcome(physicalCommitted?'committed-control-failed':'control-failed',{...committedValue,error:String(error?.message??error)});}
     finally{finalizeAdmission();}
     if(submission){
-      if((protocol?.confirmCarryStop||committedValue.acquiredWorkdayShield?.prepared.version===4)&&answer.status==='committed')
+      if((protocol?.confirmCarryStop||shieldExpiryRequiresSubmission(committedValue.acquiredWorkdayShield?.prepared))&&answer.status==='committed')
         return {...answer,submitted:submission.finally(cleanupPreparation)};
       try{if(answer.status==='committed')await submission;}
       catch(error){answer=outcome('committed-control-failed',{...committedValue,error:String(error?.message??error)});}
