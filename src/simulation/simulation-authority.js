@@ -95,6 +95,7 @@ import {nativeDesertRefugeLayout,recoveredFlightImpactMatches,sameCheckpointGate
 import {GATE_MOVE_SECONDS} from './gates.js';
 import {PROFILES,contractExpired} from './workforce.js';
 import {captureNativeRaidFlightCheckpoint,nativeRaidFlightCheckpointActors,nativeRaidFlightCheckpointLayout,nativeRaidFlightGateSuccessor} from './native-raid-flight-checkpoint.js';
+import {createNativeFarmBirthContact} from './native-farm-birth-contact.js';
 import {supportsCivilFarmGateCheckpoint,validateNativeCivilFarmGateCheckpoint} from './native-civil-farm-gate-checkpoint.js';
 
 export function parseSimulationChunkKey(key){
@@ -329,6 +330,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   nativeIntentControl=createNativeIntentControlCohort({observe:planner.observeNativeIntentControl,
     publicationOptions:{advanceDrawClock},onError:error=>onNativeIntentControlError?.(error)});
   const nav=createSpatialNavigationMovement(session,game);stopTasks=planner.observeTasks(game);stopWorld=planner.observeWorld(game);nav.intentTaskPlanner=planner;nav.raidEntryResident=(entry,radii)=>[...raidEntryChunks(entry,radii)].every(key=>loaded.has(key));if(raidWaitBindings!==null||savedWaitBindings!==null)restoreRaidWaitBindings(game,nav,raidWaitBindings??savedWaitBindings);
+  if(nativeEncounter)nav.nativeFarmBirthContact=createNativeFarmBirthContact({session,planner,nav,bodies:()=>nativeBodies});
   if((savedWorkerLifecycle===1||savedCropWave)&&game.workers.some(worker=>worker.status==='home'&&!planner.nativeWorkerHomeInactive(worker.id)))
    throw Error('Saved native worker is not inactive at home');
   function projectNativeGateLeaves(){

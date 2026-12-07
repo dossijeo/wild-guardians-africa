@@ -426,5 +426,15 @@
       "overlapAndClearCorridor": "2/2"
     }
   },
-  "boundary": "The installed WASM owns first contact when called. The private run uses that implementation and preserves the original approach, three impacts, wounded flight, retreat, RaidEnded and civil return through the first Idle draw. The terminal civil checkpoint restores and draws in a new session. Ordinary producer and Draw integration, active checkpoints and real GPU remain open."
+  "gameFarmBirthContact": {
+    "scope": "The Game substep prepares first contact after Stop24 has admitted the exact held Farm and pending Home. It consumes the shared Game consequence before WorkerHit emission. A synchronous observer reads the moved native body while the confirmation clock is still on the previous substep.",
+    "installedNativeAndGameControls": "3/3",
+    "ordinaryGameAndFarmRegression": "117/117",
+    "privateSelectionAndSuccessors": {
+      "overlapAndClearCorridor": "2/2",
+      "contact": {"event": 29209, "from": 10.799999999999983, "at": 10.819999999999983, "workerBody": 1, "animalBody": 2},
+      "firstIdleDraw": 25.819999999999663
+    }
+  },
+  "boundary": "The installed WASM and Game own the first contact once selected. Private selection and successors preserve the original approach, three impacts, wounded flight, retreat, RaidEnded and civil return through the first Idle draw. The terminal civil checkpoint restores and draws in a new session. Ordinary selection and Draw integration, active checkpoints and real GPU remain open."
 }

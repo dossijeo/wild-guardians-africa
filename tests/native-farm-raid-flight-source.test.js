@@ -11,10 +11,16 @@ import {pathToFileURL} from 'node:url';
 import {createSpatialWorld} from '../src/world/wild-engine/spatial-world.js';
 import {createThreadedSpatialWorld} from '../src/world/wild-engine/spatial-thread-runtime.js';
 import {nativeFarmArrivalStopSourceFixture} from './helpers/native-farm-arrival-stop-source.js';
+import {farmStopAdmission} from './helpers/native-farm-arrival-stop-admission.js';
 import {copyNativeHomeRequestReference, sameNativeHomeRequestReference} from '../src/world/native-home-request-reference.js';
 import {nativeResourceAdmissionProfile} from '../src/world/native-resource-admission-profiles.js';
 import {centerServicePoint} from '../src/world/centers.js';
 import {LOCOMOTION} from '../src/simulation/locomotion-calibration.js';
+import {updateWorkerEncounters} from '../src/simulation/encounters.js';
+import {observeGameEvents} from '../src/simulation/game-event-observers.js';
+import {createNativeFarmBirthContact} from '../src/simulation/native-farm-birth-contact.js';
+import {createSpatialNavigationMovement} from '../src/world/wild-engine/spatial-navigation-movement.js';
+import {createSpatialDynamicBodies} from '../src/world/wild-engine/spatial-dynamic-bodies.js';
 
 function mixedDesertRaid() {
   const fixture = nativeFarmArrivalRouteFixture({peer:false});
@@ -24,6 +30,68 @@ function mixedDesertRaid() {
   const chunkKeys = Array.from({length:25}, (_,i)=>[i%5-2,Math.floor(i/5)-2].join(','));
   return {state,chunkKeys};
 }
+
+function requestHomeFromStoppedFarm(f,spawn){
+  const {w,actor,planner,state,worker}=f;
+  const held=planner.nativeFarmArrivalHeldExecution(actor);
+  const village=state.villages.find(v=>v.id===worker.villageId);
+  assert.equal(w.nav_intent_farm_flight_request(actor,w.nav_intent_session(),held.assignmentSequence,held.resumeHandle.generation,
+    Number(village.id.split('-').at(-1)),village.entry.x,village.entry.z,spawn),1);
+  assert.ok(w.nav_intent_clock_commit(1,0)>=0);
+  return planner.nativeHomeRequestReference(actor);
+}
+
+test('Desert Farm birth consumes the Game hit before WorkerHit publication', async () => {
+  let bodies;
+  const f=await farmStopAdmission({peer:false,configureWorld(state,{session}){
+    bodies=createSpatialDynamicBodies(session.core.wasm);
+    const worker=state.workers[0];
+    assert.equal(bodies.publish(worker.id,{x:worker.x,z:worker.z,radius:.28,kind:0,flags:1}),1);
+  }});
+  const {session,planner,state,worker,w}=f;
+  let stopObserving;
+  try{
+    assert.equal((await f.run()).status,'committed');
+    assert.equal((await f.waitRelease()).committed,true);
+    const spawn=29208,hit=spawn+1,home=requestHomeFromStoppedFarm(f,spawn);
+    const {x,z}=home.pose,at=state.elapsed+.02;
+    Object.assign(worker,{x,z,heading:home.pose.yaw,hits:0,status:'fleeing',nativeRouteAdmission:'pending-farm-flight-stop'});
+    const animal={id:'animal-1000000',species:'warthog',status:'walking',x,z:z+.5,radius:1.1,hitsRemaining:4};
+    state.raid={daytime:true,animals:[animal]};
+    state.sequence=hit;
+    const nav=createSpatialNavigationMovement(session,state);
+    const contact=nav.nativeFarmBirthContact=createNativeFarmBirthContact({session,planner,nav,bodies:()=>bodies});
+    assert.equal(contact.retain(state,worker,animal,spawn,f.binding.reference),true);
+    assert.equal(contact.ready(state),false);
+    worker.nativeRouteAdmission='pending-raid-flight-resources';
+    assert.equal(contact.ready(state),true);
+    const prepared=contact.prepare(state,at);
+    assert.equal(prepared.home.bodyId,home.bodyId);
+    assert.ok(w.nav_intent_execution_advance(at)>=0);
+    state.elapsed=at;
+    const impacts=[];
+    stopObserving=observeGameEvents(state,event=>{
+      if(event.type==='WorkerHit')impacts.push({
+        event,current:w.nav_farm_birth_contact_current(f.actor,home.bodyId,hit),
+        clock:planner.nativeCausalClock().committedThrough,pose:f.body(home.bodyId)
+      });
+    });
+    updateWorkerEncounters(state,nav);
+    contact.verify(state);
+    const event=state.events.at(-1);
+    assert.equal(event.id,'event-'+hit);
+    assert.equal(event.type,'WorkerHit');
+    assert.equal(event.targetId,worker.id);
+    assert.equal(event.animalId,animal.id);
+    assert.equal(event.simulationTime,at);
+    assert.deepEqual(impacts,[{event,current:1,clock:home.requestedAt,
+      pose:{x:worker.x,z:worker.z,radius:home.pose.radius,kind:0,flags:1}}]);
+    assert.equal(worker.nativeRouteAdmission,undefined);
+    assert.equal(animal.hitsRemaining,3);
+    updateWorkerEncounters(state,nav);
+    assert.equal(state.events.at(-1),event);
+  }finally{stopObserving?.();await f.close();}
+});
 
 for(const threaded of [false,true])test(`Desert Farm birth consumes one overlapping contact at the exact Stop24 substep (${threaded?'pthread':'standalone'})`,async () => {
   let runtime,f;
@@ -41,13 +109,8 @@ for(const threaded of [false,true])test(`Desert Farm birth consumes one overlapp
     const session = w.nav_intent_session(), animal = 1000000, body = 2, spawn = 29208, hit = spawn + 1;
     assert.equal(f.commitStop(f.stop()),1);
     assert.ok(w.nav_intent_clock_commit(1,0)>=0);
-    const held = f.planner.nativeFarmArrivalHeldExecution(actor);
-    const village = f.state.villages.find(v => v.id === f.worker.villageId);
-    assert.equal(w.nav_intent_farm_flight_request(actor,session,held.assignmentSequence,held.resumeHandle.generation,
-      Number(village.id.split('-').at(-1)),village.entry.x,village.entry.z,spawn),1);
-    const home = f.planner.nativeHomeRequestReference(actor);
+    const home = requestHomeFromStoppedFarm(f,spawn);
     const {x,z} = home.pose, from = f.state.elapsed, at = from + .02;
-    assert.ok(w.nav_intent_clock_commit(1,0)>=0);
     const args = [session,actor,home.requestSequence,spawn,animal,body,at,x,z,x+.01,z];
     assert.equal(w.spatial_body_upsert(body,x,z+4,1.1,1,1),1);
     assert.equal(w.nav_farm_birth_contact_prepare(...args),-2);

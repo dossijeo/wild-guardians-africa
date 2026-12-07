@@ -99,8 +99,10 @@ export function updateWorkerEncounters(state,nav){
       }else{
         notifyWorkerPlanningChange(state,worker);
 
+        const consequence={collision,pushed,presentation};
+        nav.nativeFarmBirthContact?.consume(state,worker,animal,consequence);
         const nativeHomeImpact=worker.nativeRouteAdmission==='native-home'?
-          nav.intentTaskPlanner?.consumeHomeEncounterImpact?.(state,worker,animal,{collision,pushed,presentation}):null;
+          nav.intentTaskPlanner?.consumeHomeEncounterImpact?.(state,worker,animal,consequence):null;
         emit(state,'WorkerHit',{targetId:worker.id,animalId:animal.id,collision,pushed,presentation,...(nativeHomeImpact?{nativeHomeImpact}:{})});
       }
       if(distance(animal,worker)>=contact.range)active.delete(pair);
