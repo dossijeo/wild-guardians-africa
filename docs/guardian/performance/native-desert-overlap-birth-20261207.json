@@ -264,5 +264,32 @@
     },
     "canonicalBinariesInstalled": false
   },
-  "boundary": "The private run matches the reference through the start of the third strike and exact GetUp exit, with the animal position quantized to Float32. Home18 is declared but has not acquired. The first flight step, third impact, simultaneous presentation, save/reload and real GPU remain open."
+  "privateConcurrentFlight": {
+    "revision": "c6401abcb5467ee8ef383b85845483a730d0cf79",
+    "scope": "Ordinary Game substeps with private standalone WASM, production admission ports and deterministic Draw. The exact flight and strike receipts authorize the starting overlap and preserve clearance against the stationary animal at and after the strike deadline. The Draw fixture supplies the already acquired strike alongside Home18.",
+    "wasmSha256": "c888c7090501967c31abc4214add018f80a9e7a3909f9a9163a4d67b05bf0ab9",
+    "firstSharedSubmit": {
+      "at": 17.55999999999984,
+      "worker": {"body": 1, "homeTicket": 18, "age": 0},
+      "animal": {"body": 2, "strikeTicket": 16, "clockBindingTicket": 15, "attackId": "attack-29216", "age": 0.2199999988079071},
+      "readyWithheldPreservesWorldAndClock": true
+    },
+    "firstFlightStep": {"at": 17.57999999999984, "x": -15.810522129660349, "z": 0.23290589554821559, "heading": -2.4586509830146306, "runPhase": 23.27},
+    "centerImpacts": [12.739999999999942, 17.319999999999844, 21.059999999999764],
+    "lastImpact": {
+      "eventId": "event-29218", "attackId": "attack-29216", "centerHp": 540, "animalQuota": 0, "workerHits": 1,
+      "worker": {"status": "fleeing", "admission": "native-home", "x": -10.948244932562853, "z": 3, "runPhase": 26.749999999999925}
+    },
+    "nextSubstep": {
+      "at": 21.079999999999764,
+      "nativeError": "Native task game cohort contains an unsupported mover",
+      "referenceEvent": "event-29219/AnimalRetreating",
+      "referenceAnimal": {"x": -16.583137436924243, "z": 0.01829222253766919, "heading": -1.5759975700213675, "phase": 0.3847706569173878},
+      "referenceExit": {"x": -20.1, "z": 0}
+    },
+    "referenceRaidEnd": {"eventId": "event-29220", "at": 22.019999999999744, "workerStatus": "arriving", "workerX": -8.713844932562667, "workerZ": 3},
+    "controls": {"concurrentFlightAndClearCorridor": "2/2", "thirdImpactAndClearCorridor": "2/2", "retreatBoundaryAndClearCorridor": "2/2", "separateGameReference": "1/1"},
+    "canonicalBinariesInstalled": false
+  },
+  "boundary": "The private run matches all three center impact times and the worker's flight up to the final impact. Deterministic Draw submits Home18 with the third Strike27 still bound. The retreat substep, raid completion on the original corridor, save/reload and real GPU remain open."
 }
