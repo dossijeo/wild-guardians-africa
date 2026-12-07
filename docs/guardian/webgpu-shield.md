@@ -254,8 +254,10 @@ drenaje de Draw y hubo una sola activación.
 El recorrido usa el perfil ordinario WebGPU de la rama y un checkpoint
 preparado en CPU con una hiena y los civiles refugiados. Las pruebas sin
 flags de calificación cubren también el Escudo fuera del corredor, el READY
-pendiente y la caída y salida del Guardián. Quedan las demás cohortes de
-incursión, Recovery en esta combinación y C4.
+pendiente y la caída y salida del Guardián. Con el Host determinista, cuatro
+guardados recuperan la aproximación o el golpe con su cuerpo y pose, y
+retiran el polígono en el plazo original. Quedan las demás cohortes de
+incursión, el relevo de Draw en esta combinación y C4.
 [Pruebas](../../tests/native-raid-shield-reroute.test.js) · [Recibo físico](performance/native-ordinary-raid-shield-20261207.json).
 
 ## Caducidad con una caída del Guardián

@@ -528,7 +528,7 @@ for(const variant of ['held strike','submitted fall','forged revocation','retain
  }finally{await f.close();rig?.close();}
 });
 
-for(const variant of ['away from the crop','approaching the crop border','after a saved protected strike','during a saved protected strike'])test('a sheltered Sabana raid reloads and expires its Shield '+variant,async()=>{
+for(const variant of ['away from the crop','approaching the crop border','after a saved protected strike','during a saved protected strike'])test('an ordinary sheltered Sabana raid reloads and expires its Shield '+variant,async()=>{
  const covered=variant!=='away from the crop',striking=variant.includes('saved protected strike');
  const expiresBeforeHit=variant.startsWith('during');
  const source=gunzipSync(readFileSync(new URL('./fixtures/sabana714-d2-before-hyena-paid-crop-raid.json.gz',import.meta.url))).toString();
@@ -538,8 +538,7 @@ for(const variant of ['away from the crop','approaching the crop border','after 
    return {cx,cz,revision:1};
   })};
   let rig,stop;
-  const f=await nativeProductionAuthority(input,{...options,qualifyAnimalCrop:true,qualifyRunningShield:true,
-   qualifyShieldExpiry:true,getTerrainManifest:()=>manifest,onReady,
+  const f=await nativeProductionAuthority(input,{...options,nativeWorkerLifecycle:true,getTerrainManifest:()=>manifest,onReady,
    async onPrepare(record){
     if(record.kind.startsWith('animal-crop-')){
      const observed=f.snapshot();
