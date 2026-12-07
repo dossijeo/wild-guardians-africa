@@ -299,6 +299,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   let nativeFarmBirthContact=null;
   const planner=createEventDrivenTaskPlanner(session,{qualifyFarmFlee:qualifyFarmFlee||ordinaryRaidFlight||!!savedFlight||!!savedRefuge,carryRaidFlight:mixedFlight,nativeWorkerLifecycle,
     farmBirthControlFor:nativeEncounter?(...args)=>nativeFarmBirthContact?.controlEvent(...args):null,
+    farmBirthWorkerFor:nativeEncounter?(state,animal,options)=>nativeFarmBirthContact?.workerFor(state,animal,options):null,
     qualifyRaidEncounter:nativeEncounter,repairFlightTicket:source=>{
     const repair=repairFlightProposal;
     return repair?.actorId===source.actorId&&repair.actionSequence===source.sourceSequence&&repair.targetId===source.targetId&&

@@ -16,6 +16,7 @@ import {copyNativeHomeRequestReference, sameNativeHomeRequestReference} from '..
 import {nativeResourceAdmissionProfile} from '../src/world/native-resource-admission-profiles.js';
 import {centerServicePoint} from '../src/world/centers.js';
 import {LOCOMOTION} from '../src/simulation/locomotion-calibration.js';
+import {ANIMAL_ACTIONS} from '../src/simulation/animal-actions-data.js';
 import {updateWorkerEncounters} from '../src/simulation/encounters.js';
 import {observeGameEvents} from '../src/simulation/game-event-observers.js';
 import {createNativeFarmBirthContact} from '../src/simulation/native-farm-birth-contact.js';
@@ -134,6 +135,23 @@ for(const threaded of [false,true])test(`Desert Farm birth consumes the Game hit
     assert.ok(w.nav_intent_execution_advance(at+.02)>=0);
     assert.ok(f.body(body).x>firstX);
     assert.equal(w.nav_intent_execution_advance(from+worker.fallRemaining),-6);
+    const binding=planner.nativeAnimalRouteBinding(animal.id),fallEnd=from+worker.fallRemaining;
+    assert.ok(w.nav_intent_execution_advance(binding.endTime)>=0);
+    assert.ok(w.nav_intent_clock_commit(1,0)>=0);
+    assert.equal(w.nav_center_flight_strike_ready(animalId,home.nativeSession,binding.assignmentSequence),1);
+    const stage=duration=>w.nav_animal_strike_proposal_stage(animalId,home.nativeSession,binding.assignmentSequence,0,duration);
+    assert.equal(stage(fallEnd-binding.endTime+.02),-2);
+    assert.equal(w.nav_intent_barrier_proposal_ticket(),0);
+    const duration=ANIMAL_ACTIONS.animals.warthog.clips.Right_Hand_Sword_Slash.duration;
+    assert.equal(stage(duration),1);
+    const strike=f.tuple(),attack=hit+1;
+    assert.equal(w.nav_animal_strike_proposal_commit_bound(...strike.slice(0,5),strike[1],attack),1);
+    const active=planner.nativeAnimalCropState(animal.id);
+    assert.equal(active.mode,3);
+    assert.equal(active.body,body);
+    assert.equal(active.strike.attackId,attack);
+    assert.equal(active.strike.endTime,binding.endTime+duration);
+    assert.ok(active.strike.endTime<fallEnd);
   }finally{stopObserving?.();await f?.close();await runtime?.dispose();}
 });
 

@@ -300,6 +300,13 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
   const farmArrivalRequestCurrent=(request,actor)=>!closed&&!!clock&&!!actor&&!actor.closed&&actors.get(request.actorId)===actor&&actor.state===6&&actor.current===null&&actor.latestSequence===request.requestSequence&&request.authorityEpoch===authorityEpoch&&request.nativeSession===clock.nativeSession&&request.requestSequence<=clock.intentSequence&&actor.pendingFarmArrivalRequest===request;
   const strollSelectedSourceMatches=(reference,next,request)=>reference.sourceRequest?sameNativeIdleStrollRequestReference(reference.sourceRequest,request):nativeIdleStrollContinuesNext(reference,next);
   const strollIssuedSourceMatches=(reference,record)=>reference.sourceSettlement?!!record.sourceSettledApproach&&JSON.stringify(reference.sourceSettlement)===JSON.stringify(record.sourceSettledApproach):reference.sourceFarm?!!record.sourceFarmApproach?.admitted&&completedFarmStrollSourceMatches(reference,{issuedFarmArrival:record.sourceFarmApproach.proof,assignmentSequence:record.sourceFarmApproach.proof.assignmentSequence}):reference.sourceRequest?sameNativeIdleStrollRequestReference(reference.sourceRequest,record.sourceStrollRequest):record.sourceIdleCycleAdmitted&&nativeIdleStrollContinuesNext(reference,record.sourceIdleCycleNext);
+  function farmBirthStrikeCurrent(strike,actor){
+    const approach=actor.farmBirthApproach;
+    if(!approach)return true;
+    const worker=actors.get(approach.worker);
+    return worker?.farmBirthContact===approach.proof&&worker.state===0&&worker.latestSequence===approach.proof.sequence&&
+      !worker.current&&!worker.pendingHomeRequest&&strike.endTime<approach.fallEnd;
+  }
   function validateCropChange(event,current){
     const issued=event.nativeAnimalCrop,actor=actors.get(event.actorId),q=actor?.cropRequest;
     if(!q||event.actorId!==issued.actorId||event.taskId||event.targetId!==q.targetId||
@@ -331,7 +338,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
          !r||current.issuedCrop.kind!==26||event.effectiveTime<r.endTime||event.effectiveTime!==issued.at||
          issued.session!==q.nativeSession||r.worldBoundary.ticket!==issued.routeTicket||route.assignmentSequence!==issued.routeAssignment||
          issued.generation!==current.handle.generation||!['x','z','phase'].every(k=>issued[k]===t[k])||
-         issued.targetX!==q.targetX||issued.targetZ!==q.targetZ||!id(issued.attackId))
+         issued.targetX!==q.targetX||issued.targetZ!==q.targetZ||!id(issued.attackId)||!farmBirthStrikeCurrent(issued,actor))
         throw Error('Crop strike must acquire its installed terminal body');
     }
   }
@@ -380,7 +387,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       return animalCropMatchesRequest(r,actor.cropRequest);
     }
     const rec=actor.current;
-    return sameStrikeApproach(r,rec?.cropBinding,rec?.issuedCrop?.terminal);
+    return sameStrikeApproach(r,rec?.cropBinding,rec?.issuedCrop?.terminal)&&farmBirthStrikeCurrent(r,actor);
   }
   function sameStrikeApproach(r,b,t){
     const source=b?.reference;
@@ -416,7 +423,8 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       if(actor.state!==2||prev?.kind!==26||route.assignmentSequence!==r.routeAssignment||prev.worldBoundary.ticket!==r.routeTicket||
          !['actorId','bodyId','targetId','clip','duration','generation','routeTicket','routeAssignment','phase','x','z','yaw','targetX','targetZ','endTime'].every(k=>e[k]===r[k])||
          !['slot','requestSequence','centerId','centerX','centerZ','radius'].every(k=>r[k]===prev[k])||
-         e.ticket!==boundary.ticket||e.preparedTicket!==p.worldBoundary.ticket||e.preparedAt!==p.worldBoundary.effectiveTime||proof.attackId!==e.attackId)
+         e.ticket!==boundary.ticket||e.preparedTicket!==p.worldBoundary.ticket||e.preparedAt!==p.worldBoundary.effectiveTime||
+         proof.attackId!==e.attackId||!farmBirthStrikeCurrent(r,actor))
         throw Error('Crop strike acquisition changed its prepared action');
     }
     rec.cropBinding=proof;
@@ -951,6 +959,8 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
          successor.bodyId!==proof.animalBody||successor.radius!==proof.animalRadius||event.targetId!==successor.targetId||
          event.type!=='IntentChanged'||event.state!==6||successor.requestSequence!==event.sequence||
          successor.authorityEpoch!==authorityEpoch||successor.nativeSession!==clock?.nativeSession||
+         !Number.isFinite(birthApproach.fallEnd)||birthApproach.fallEnd<proof.from+.5||
+         birthApproach.fallEnd>proof.from+8||birthApproach.fallEnd<=proof.at||
          !sample||!['x','z','yaw','phase'].every(key=>Number.isFinite(sample[key])&&sample[key]===successor[key])||
          Math.abs(sample.phase-(proof.at-proof.from))>=1e-10||
          Math.abs(Math.hypot(sample.x-proof.animalX,sample.z-proof.animalZ)-3.8*sample.phase)>=1e-10||
@@ -1223,6 +1233,10 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     }
     if(homeRequest?.recoveryHit)delete actor.encounterRecovery;
     if(farmBirthContact)actor.farmBirthContact=farmBirthContact;
+    if(successor){
+      const peer=birthApproach&&actors.get(birthApproach.worker);
+      actor.farmBirthApproach=peer?Object.freeze({worker:birthApproach.worker,proof:peer.farmBirthContact,fallEnd:birthApproach.fallEnd}):null;
+    }
     if(successor){actor.cropRequest=successor;actor.encounterRetreatRequest=continuedEncounter?successor:null;actor.cropPredecessor=birth||centerBirth||cropBirth||waitingBody||continuedEncounter||guardianRetreat||event.pendingAnimalCrop.previousShieldCrop?null:previousCrop.reference;if(birth)actor.raidFlightBirth=Object.freeze({...birth,carryHome:carryHomeBirth});else if(continuedFlight)actor.raidFlightBirth=continuedFlight;}
     if(waveBirth){
       cropCohortBodies.set(waveBirth.actorId,waveBirth.bodyId);

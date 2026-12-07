@@ -10,6 +10,7 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
   const {wasm}=session.core;
   // The candidate spans Farm's Stop24 admission and a single Game substep.
   let retained=null;
+  let falling=null;
   let publishedContact=null,publishedApproach=null;
 
   function retain(state,worker,animal,spawn,farm){
@@ -87,6 +88,7 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
     publishedContact=Object.freeze({home:impact.home,world:impact.world,from,at:impact.at,hit:impact.hit,sequence,
       animal:impact.animalId,animalBody:impact.body,animalX:impact.animalX,animalZ:impact.animalZ,animalRadius:impact.animalRadius});
     impact.consumed=true;
+    falling=owner;
     delete worker.nativeRouteAdmission;
     return {home:impact.home,body:impact.body,animalId:impact.animalId,hit:impact.hit,from,at:impact.at};
   }
@@ -116,9 +118,9 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
       throw Error('Farm birth approach has no first interior step');
 
     session.actorSectorRevision({worker:false,species:animal.species});
-    const {x,z,heading:yaw,motionPhase:phase}=moving;
+    const {x,z,heading:yaw,motionPhase:phase}=moving,fall=worker.fallRemaining;
     if(wasm.nav_farm_birth_contact_approach(impact.home.nativeSession,impact.hit,impact.animalId,impact.body,
-       nativeEntityNumericId(target.id),point.x,point.z,worker.fallRemaining,x,z,yaw,phase)!==1)
+       nativeEntityNumericId(target.id),point.x,point.z,fall,x,z,yaw,phase)!==1)
       throw Error('Farm birth could not admit the first Game approach');
     Object.assign(animal,{x,z,heading:yaw,motionPhase:phase,status:'walking'});
     assignRaidTarget(state,animal,{...selection,approach:{point,path:null}},nav);
@@ -127,15 +129,27 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
        request.x!==x||request.z!==z||request.yaw!==yaw||request.phase!==phase)
       throw Error('Farm birth approach has another native request');
     const first=Object.freeze({x,z,yaw,phase});
-    publishedApproach=Object.freeze({worker:impact.home.actorId,sequence:publishedContact.sequence,first});
+    publishedApproach=Object.freeze({worker:impact.home.actorId,sequence:publishedContact.sequence,first,fallEnd:from+fall});
     owner.approach={first,point,request:request.requestSequence};
     return owner.approach;
   }
 
   function verify(state){
+    if(falling?.state===state&&falling.raid!==state.raid)falling=null;
     if(retained?.state!==state)return;
     if(retained.impact&&!retained.impact.consumed)throw Error('Farm birth contact was reserved without its Game hit');
     if(retained.impact||retained.raid!==state.raid)retained=null;
+  }
+
+  function workerFor(state,animal,{includePending=false}={}){
+    if(includePending&&retained?.animal===animal&&pending(state))return retained.worker;
+    const owner=falling;
+    if(!owner||owner.state!==state||owner.raid!==state.raid||owner.animal!==animal||
+       state.workers.length!==1||state.workers[0]!==owner.worker)return null;
+    const {worker,impact}=owner;
+    return worker.status==='fleeing'&&worker.hits===1&&!worker.incapacitated&&worker.fallRemaining>0&&
+      worker.x===impact.plan.push.x&&worker.z===impact.plan.push.z&&
+      wasm.nav_farm_birth_contact_current(impact.home.actorId,impact.home.bodyId,impact.hit)===1?worker:null;
   }
 
   function controlEvent(actor,sequence,at){
@@ -146,5 +160,5 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
     return null;
   }
 
-  return {retain,ready:state=>!!pending(state),prepare,consume,approach,verify,controlEvent};
+  return {retain,ready:state=>!!pending(state),prepare,consume,approach,verify,workerFor,controlEvent};
 }

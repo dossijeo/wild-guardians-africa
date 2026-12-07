@@ -461,5 +461,21 @@
       "privateOverlapAndClearCorridor": "2/2", "foreignContactSequenceAndClearCorridor": "2/2",
       "alteredSamplePhaseAndClearCorridor": "2/2"}
   },
-  "boundary": "The installed WASM, Game, authority and Draw own WorkerHit and the first Route26 once the overlapping birth is selected. Private selection and successors preserve the original approach, three impacts, wounded flight, retreat, RaidEnded and civil return through the first Idle draw. The terminal civil checkpoint restores and draws in a new session. Ordinary selection, successor integration from Strike27, active checkpoints and real GPU remain open."
+  "gameAndDrawFarmBirthStrike": {
+    "scope": "Production Game and resource ports acquire the first center Strike27. The installed standalone and pthread kernels check its exact arrived approach and the fallen worker's deadline. Deterministic Draw checks the same worker's control provenance and deadline at preparation, issue and acquisition. The live test uses private birth selection and private successors after this strike.",
+    "standaloneSha256": "c55910383b63e4b406866fe94f3262b0fab800f12b90ebb4209f0257faf2b29e",
+    "pthreadSha256": "2e5747af920b33217eebb92870679b42242f9dce3e158af898773c1996888b17",
+    "privateWasmSha256": "aed2e5a47ae86d7fbfe78dae8ab3f12137914e18a4f4a8d188071f22f0bc9b77",
+    "approachTicket": 6,
+    "firstDraw": {"at": 11.179999999999975, "ticket": 8, "body": 2, "relativeTime": 0, "clip": 0, "duration": 1.541666705161333},
+    "impact": {"at": 12.739999999999942, "attackId": "attack-29210", "target": "structure-2", "hpBefore": 600, "hpAfter": 580, "workerHits": 1, "remainingQuota": 2},
+    "controls": {
+      "installedNativeAndGame": "4/4",
+      "ordinaryGameDrawAndHome": "73/73",
+      "privateOverlapAndClearCorridor": "2/2",
+      "alteredDrawFallDeadlineAndClearCorridor": "2/2",
+      "lateNativeStrike": "Stage returns -2 without reserving a ticket."
+    }
+  },
+  "boundary": "The installed WASM, Game, authority and Draw own WorkerHit, the first Route26 and the first Strike27 once the overlapping birth is selected. Private selection and successors preserve the original approach, three impacts, wounded flight, retreat, RaidEnded and civil return through the first Idle draw. The terminal civil checkpoint restores and draws in a new session. Ordinary selection, successor integration from the second attack, active checkpoints and real GPU remain open."
 }
