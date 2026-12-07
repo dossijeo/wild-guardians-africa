@@ -1,7 +1,7 @@
 import {classifyWorkerEncounter,prepareWorkerEncounter} from './encounters.js';
 import {walkTo} from './game.js';
 import {assignRaidTarget,targetFor} from './raids.js';
-import {WORKER_RECOVERY,workerGetUpMatchesProfile} from './worker-recovery.js';
+import {WORKER_RECOVERY,prepareWorkerRecovery,workerGetUpMatchesProfile} from './worker-recovery.js';
 import {nativeEntityNumericId} from '../world/native-entity-id.js';
 import {nativeHomeRequestContinuesHeldFarmArrival} from '../world/native-home-request-reference.js';
 import {sameNativeFarmArrivalRouteReference} from '../world/native-farm-arrival-route.js';
@@ -45,6 +45,7 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
   }
 
   function prepare(state,at){
+    prepareGetUpExit(state,at);
     const home=pending(state);
     if(!home)return null;
     const {worker,animal,spawn}=retained;
@@ -68,6 +69,32 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
       world,animalX:animal.x,animalZ:animal.z,animalRadius:animal.radius};
     retained.impact=impact;
     return {home,body,at};
+  }
+
+  function prepareGetUpExit(state,at){
+    const owner=falling;
+    if(!owner||owner.rootExit||!owner.worker.recovery||workerFor(state,owner.animal,{includeGetUp:true})!==owner.worker)return;
+    const {worker,animal,impact}=owner;
+    const destination=prepareWorkerRecovery(worker,at-state.elapsed,nav)?.destination;
+    if(!destination)return;
+    const strike=planner.nativeAnimalCropState(animal.id)?.strike;
+    if(!strike||animal.hitsRemaining!==1)throw Error('Farm birth GetUp exit lacks its active last strike');
+    session.actorSectorRevision({worker:true});
+    const args=[impact.home.nativeSession,impact.home.actorId,impact.hit,strike.attackId,strike.ticket,
+      at,destination.x,destination.z,destination.heading];
+    if(wasm.nav_farm_birth_get_up_prepare(...args)!==1)throw Error('Farm birth could not reserve the GetUp exit');
+    owner.rootExit={args,destination,at,attack:strike.attackId,ticket:strike.ticket,from:state.elapsed};
+  }
+
+  function finishGetUp(state,worker,prepared){
+    const owner=falling;
+    if(!owner||owner.state!==state||owner.raid!==state.raid||owner.worker!==worker)return null;
+    const exit=owner.rootExit,dest=prepared.destination;
+    if(!exit||exit.consumed||exit.at!==state.elapsed||planner.nativeCausalClock().committedThrough!==exit.from||
+       !['x','z','heading'].every(key=>dest[key]===exit.destination[key])||
+       wasm.nav_farm_birth_get_up_commit(...exit.args)!==1)throw Error('Farm birth could not consume the exact GetUp exit');
+    exit.consumed=true;
+    return {at:exit.at,dest,attack:exit.attack,ticket:exit.ticket,consumeClock:exit.from};
   }
 
   function consume(state,worker,animal,{collision,pushed,presentation}){
@@ -165,5 +192,5 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
     return null;
   }
 
-  return {retain,ready:state=>!!pending(state),prepare,consume,approach,verify,workerFor,controlEvent};
+  return {retain,ready:state=>!!pending(state),prepare,consume,approach,verify,workerFor,controlEvent,finishGetUp};
 }

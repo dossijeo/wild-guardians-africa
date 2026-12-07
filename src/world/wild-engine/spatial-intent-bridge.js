@@ -1914,7 +1914,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     return !check||verdict===1||verdict===0&&raidFlight.centerAttack&&!!centerPermitSource(state,animal,requestSequence);
   }
   function nativeCenterFlightStrikeReady(state,animal,requestSequence){
-    if(farmBirthWorkerFor?.(state,animal)?.fallRemaining>0){
+    if(farmBirthWorkerFor?.(state,animal,{includeGetUp:true})){
       const route=nativeAnimalRouteBinding(animal.id);
       return route?.purpose==='center'&&route.requestSequence===requestSequence&&
         wasm.nav_center_flight_strike_ready(route.actorId,route.worldBoundary.nativeSession,route.assignmentSequence)===1;
@@ -2015,7 +2015,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       ref.actorId===actor&&ref.bodyId===body&&ref.sourceRequest?.raidSpawnSequence===spawn&&spawn===raidFlight.event;
   }
   const finishedAnimalStrike=(state,animal,retreat)=>{
-    const birthWorker=!retreat&&animal?.hitApplied&&farmBirthWorkerFor?.(state,animal);
+    const birthWorker=!retreat&&animal?.hitApplied&&farmBirthWorkerFor?.(state,animal,{includeGetUp:true});
     const carryCrop=raidFlight?.carryCrop;
     const peer=(carryCrop||!retreat||nativeMovingHomeCenterRaid(state,animal))&&
       (carryCrop||raidFlight?.centerAttack||raidFlight?.movingHomeWorld||raidFlight?.cold)?

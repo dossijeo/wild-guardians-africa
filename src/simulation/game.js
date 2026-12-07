@@ -1784,7 +1784,8 @@ function updateWorkers(s,dt,nav) {
       const planner=nav.intentTaskPlanner;
       const ownedRecovery=planner?.encounterRecoveryCurrent?.(s,w);
       const preparedRecovery=ownedRecovery?prepareWorkerRecovery(w,dt,nav):null;
-      if(preparedRecovery?.destination)planner.finishEncounterRecovery(s,w,preparedRecovery);
+      if(preparedRecovery?.destination&&!nav.nativeFarmBirthContact?.finishGetUp(s,w,preparedRecovery))
+        planner.finishEncounterRecovery(s,w,preparedRecovery);
       const woundedHome=w.incapacitated&&['pending-home-resources','native-home'].includes(w.nativeRouteAdmission)||
         w.recoveryExitRemaining>0&&['pending-raid-flight-resources','native-home'].includes(w.nativeRouteAdmission)&&planner?.nativeHomeRequestReference?.(w.id)?.flightRecoveryHit;
       if(!woundedHome&&(ownedRecovery?applyWorkerRecovery(w,preparedRecovery):advanceWorkerRecovery(w,dt,nav))){

@@ -627,7 +627,8 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_route_proposal_commit_bound(double session,d
  const auto& source=*pending.animalRouteSource;
  if(const auto& birth=s.farmBirthContact;birth&&
     ((birth->approach==pending.animalRouteSource&&farmBirthApproachFallDeadline(s,pending.route,birth->home->body)<=s.effectiveTime)||
-     (birth->firstRepeat==pending.animalRouteSource&&farmBirthRepeatFallDeadline(s,pending.route,birth->home->body)<=s.effectiveTime))){
+     ((birth->firstRepeat==pending.animalRouteSource||birth->getUpRepeat==pending.animalRouteSource)&&
+      farmBirthStationaryDeadline(s,pending.route,birth->home->body)<=s.effectiveTime))){
   clearWorldMutationProposal(s.barrierProposal);return -2;
  }
  const auto& home=pending.animalFlightHome;

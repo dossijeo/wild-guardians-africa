@@ -511,5 +511,23 @@
       "nativeDeadline": "Reject missing GetUp duration, attempt to advance an unconsumed stationary approach into GetUp, strike past the deadline and advance across the GetUp endpoint with the strike still acquired."
     }
   },
-  "boundary": "The installed WASM, Game, authority and Draw own WorkerHit, both approaches and both strikes up to the second impact once the overlapping birth is selected. Private selection and the later successors preserve all three impacts, wounded flight, retreat, RaidEnded and civil return through the first Idle draw. The terminal civil checkpoint restores and draws in a new session. Ordinary selection, integration from the third attack and the GetUp root displacement, active checkpoints and real GPU remain open."
+  "gameAndDrawFarmBirthThirdStrikeAndGetUpExit": {
+    "scope": "Production Game, WildEngine and Draw acquire the third center strike from the second impact and the exact stationary Route26 during GetUp. Game previews the root before native advance and commits the same pose before applying its recovery result. The test selects the overlapping birth privately and uses the private Home declaration, first flight and later return.",
+    "standaloneSha256": "ecd66cbf75116a40a9236e80bd657aebf7296567024d5cbb3f116972c4f7512d",
+    "pthreadSha256": "b6d0b565aa39a7b583742951f2eb2ffbb9a795829e5dff0d6c2d0bf98258a4a1",
+    "pthreadLoaderSha256": "95611bb0d2b09faeb055c3f4ae82ef0e073be708c85831c22ae8a5ffc71e6176",
+    "privateWasmSha256": "9a1823e4e027aef73dd444aa681a741a75e221335bfcb34e38e7254f75e45728",
+    "firstDraw": {"at": 17.339999999999844, "relativeTime": 0, "stationaryRouteTicket": 14, "preparedTicket": 15, "acquiredTicket": 16,
+      "attackId": "attack-29216", "body": 2, "clip": 2, "duration": 3.70833333209157},
+    "rootExit": {"at": 17.55999999999984, "committedThroughDuringConsume": 17.53999999999984, "body": 1,
+      "x": -15.78023040184108, "z": 0.2701404389954406, "yaw": 1.5707963267948966, "retainedStrikeTicket": 16, "workerHits": 1, "quota": 1},
+    "controls": {
+      "privateOverlapAndClearCorridor": "2/2",
+      "installedWasmContactAndApproach": "4/4",
+      "rootReceipt": "Reject a missing reservation at the crossing, a foreign ticket, changed pose and early or duplicate consumption.",
+      "installedGameDrawHomeAndFarmFlight": "117/117",
+      "withoutPrivateHomeOwner": "The original root shift still commits at 17.56 s, and the next step stops because no Home18 source was declared."
+    }
+  },
+  "boundary": "The installed WASM, Game, authority and Draw own WorkerHit, three approaches and three strikes through the GetUp root displacement once the overlapping birth is selected. Private selection, Home declaration and later successors preserve the third impact, wounded flight, retreat, RaidEnded and civil return through the first Idle draw. The terminal civil checkpoint restores and draws in a new session. Ordinary selection, integration from Home18, active checkpoints and real GPU remain open."
 }

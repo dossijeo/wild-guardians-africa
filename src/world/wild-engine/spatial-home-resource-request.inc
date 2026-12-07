@@ -683,6 +683,57 @@ EMSCRIPTEN_KEEPALIVE int nav_farm_birth_contact_current(double worker,double bod
     spatialReadBody(proof->home->body,physical)&&physical.kind==0&&physical.x==proof->resultX&&physical.z==proof->resultZ?1:-2;
 }
 
+static const NativeAnimalStrike* farmBirthGetUpStrike(const IntentState& s,const FarmBirthContact& birth,
+    uint64_t attack,uint64_t ticket,double at){
+ const auto intent=s.activeIntents.find(birth.animal);
+ if(!birth.getUpRepeat||intent==s.activeIntents.end()||intent->second.retreat||
+    !executionBindingCoherent(s,birth.animalBody,intent->second.slot))return nullptr;
+ const auto& route=s.routeSlots[intent->second.slot];
+ const auto& strike=intent->second.animalStrike;
+ if(!strike||strike->route!=route.animalRouteBinding||strike->source()!=birth.getUpRepeat||
+    strike->attackId!=attack||strike->header[17]!=double(ticket)||at<strike->header[15]||at>=strike->header[16]||
+    farmBirthStationaryDeadline(s,route,birth.home->body)!=birth.getUpEnd)return nullptr;
+ SpatialBodyView body;
+ if(!spatialReadBody(birth.animalBody,body)||body.x!=strike->header[11]||body.z!=strike->header[12])return nullptr;
+ return strike.get();
+}
+
+EMSCRIPTEN_KEEPALIVE int nav_farm_birth_get_up_prepare(double session,double worker,double hit,double attack,
+    double ticket,double at,double x,double z,double yaw){
+ auto& s=state();auto& birth=s.farmBirthContact;
+ if(!birth||birth->rootExit||session!=double(s.session)||worker!=double(birth->home->actor)||
+    hit!=double(birth->hit)||!integer(attack)||!integer(ticket)||!std::isfinite(at)||!coordinate(x)||!coordinate(z)||yaw!=birth->home->yaw||
+    !farmBirthGetUpStrike(s,*birth,uint64_t(attack),uint64_t(ticket),at))return -2;
+ if(s.effectiveTime>=birth->getUpEnd||at<birth->getUpEnd||at<=s.effectiveTime||at-s.effectiveTime>.021||
+    s.clockThrough!=s.effectiveTime||s.clockIntentSequence!=s.intentSequence||
+    s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -4;
+ SpatialBodyView body;
+ if(!spatialReadBody(birth->home->body,body)||std::hypot(x-body.x,z-body.z)>.7||
+    spatial_execution_segment_clear(body.x,body.z,x,z,body.r)!=1)return -3;
+ const auto& animal=s.activeIntents.at(birth->animal);
+ birth->rootExit=FarmBirthContact::RootExit{uint64_t(attack),uint64_t(ticket),animal.assignmentSequence,
+    s.clockSequence,s.intentSequence,at,x,z,yaw};
+ return 1;
+}
+
+EMSCRIPTEN_KEEPALIVE int nav_farm_birth_get_up_commit(double session,double worker,double hit,double attack,
+    double ticket,double at,double x,double z,double yaw){
+ auto& s=state();auto& birth=s.farmBirthContact;
+ if(!birth||!birth->rootExit||session!=double(s.session)||worker!=double(birth->home->actor)||hit!=double(birth->hit))return -2;
+ auto& root=*birth->rootExit;
+ if(root.consumed||attack!=double(root.attack)||ticket!=double(root.ticket)||at!=root.at||at!=s.effectiveTime||
+    s.clockThrough>=at||s.clockSequence!=root.clock||s.intentSequence!=root.intents||x!=root.x||z!=root.z||yaw!=root.yaw||
+    s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen||
+    !farmBirthGetUpStrike(s,*birth,root.attack,root.ticket,at)||s.activeIntents.at(birth->animal).assignmentSequence!=root.assignment)return -2;
+ SpatialBodyView before;
+ if(!spatialReadBody(birth->home->body,before)||spatial_execution_segment_clear(before.x,before.z,x,z,before.r)!=1)return -3;
+ if(!spatialMoveBodyFromIntent(birth->home->body,x,z))return -2;
+ SpatialBodyView after=before;after.x=x;after.z=z;updateResidencyPinRevision(s,&before,&after);
+ auto& person=s.workers.at(birth->home->actor);person.x=x;person.z=z;
+ birth->resultX=x;birth->resultZ=z;root.consumed=true;s.entityRevision++;
+ return 1;
+}
+
 // Freeze the body at the executed pose while the next Home is prepared. This
 // proves the existing motor against the stationary body before releasing the
 // crossing reservation. Releasing it must preserve that exact motor program.

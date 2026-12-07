@@ -521,9 +521,23 @@ int advanceRouteExecution(IntentState& s,double at){
        at>=farmBirthApproachFallDeadline(s,route,birth->home->body))return -6;
     if(const auto& birth=s.farmBirthContact;birth&&route.animalRouteBinding&&
        birth->firstRepeat==route.animalRouteBinding->source){
-      const auto fallEnd=farmBirthRepeatFallDeadline(s,route,birth->home->body);
+      const auto fallEnd=farmBirthStationaryDeadline(s,route,birth->home->body);
       const auto& strike=s.activeIntents.at(route.actor).animalStrike;
       if(!fallEnd||at>=(strike&&strike->route==route.animalRouteBinding?birth->getUpEnd:fallEnd))return -6;
+    }
+    if(const auto& birth=s.farmBirthContact;birth&&route.animalRouteBinding&&
+       birth->getUpRepeat==route.animalRouteBinding->source){
+      if(at<birth->getUpEnd){
+        if(farmBirthStationaryDeadline(s,route,birth->home->body)<=at)return -6;
+      }else{
+        const auto& root=birth->rootExit;
+        const auto& intent=s.activeIntents.at(route.actor);
+        const auto& strike=intent.animalStrike;
+        if(!root||!strike||strike->route!=route.animalRouteBinding||root->attack!=strike->attackId||
+           root->ticket!=uint64_t(strike->header[17])||root->assignment!=intent.assignmentSequence||
+           at>strike->header[16]+.021||(!root->consumed&&(root->at!=at||root->clock!=s.clockSequence||
+           root->intents!=s.intentSequence||farmBirthStationaryDeadline(s,route,birth->home->body)!=birth->getUpEnd)))return -6;
+      }
     }
     if(const auto& encounter=route.centerEncounter;encounter){
       const auto& permit=*encounter;const auto& step=s.centerEncounterStep;

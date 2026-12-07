@@ -22,7 +22,8 @@ static bool farmBirthStrikeSource(const IntentState& s,const RouteSlot& route){
 
 static bool farmBirthRepeatStrikeSource(const IntentState& s,const RouteSlot& route){
  const auto& birth=s.farmBirthContact;
- return birth&&route.animalRouteBinding&&birth->firstRepeat==route.animalRouteBinding->source;
+ return birth&&route.animalRouteBinding&&
+   (birth->firstRepeat==route.animalRouteBinding->source||birth->getUpRepeat==route.animalRouteBinding->source);
 }
 
 static bool farmBirthStrikeFits(const IntentState& s,const RouteSlot& route,double end){
@@ -30,7 +31,10 @@ static bool farmBirthStrikeFits(const IntentState& s,const RouteSlot& route,doub
   return end<farmBirthApproachFallDeadline(s,route,s.farmBirthContact->home->body);
  if(farmBirthRepeatStrikeSource(s,route)){
   const auto& birth=*s.farmBirthContact;
-  return s.effectiveTime<farmBirthRepeatFallDeadline(s,route,birth.home->body)&&end+.021<birth.getUpEnd;
+  if(s.effectiveTime>=farmBirthStationaryDeadline(s,route,birth.home->body))return false;
+  if(route.animalRouteBinding->source==birth.firstRepeat)return end+.021<birth.getUpEnd;
+  return s.effectiveTime>=birth.fallEnd&&
+    (end==s.effectiveTime||end>birth.getUpEnd&&end-s.effectiveTime<=5);
  }
  return true;
 }
@@ -270,6 +274,9 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_strike_proposal_commit_bound(double session,
  draft.attackId=uint64_t(attackId);
  if(auto& birth=s.farmBirthContact;birth&&draft.source()==birth->approach){
   birth->firstAttack=draft.attackId;birth->firstStrikeTicket=uint64_t(ticket);
+ }
+ if(auto& birth=s.farmBirthContact;birth&&draft.source()==birth->firstRepeat){
+  birth->secondAttack=draft.attackId;birth->secondStrikeTicket=uint64_t(ticket);
  }
  clearWorldMutationProposal(p);intent.animalStrike=std::make_shared<NativeAnimalStrike>(std::move(draft));
  intent.state=PlanningState::ActionActive;emitIntentChange(s,intent);
