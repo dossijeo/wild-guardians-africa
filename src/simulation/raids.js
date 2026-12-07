@@ -1848,6 +1848,8 @@ function nativeCropActorCurrent(state,animal,planner){
     planner?.nativeFinishedAnimalRetreat?.(state,animal):planner?.nativeFinishedAnimalCrop?.(state,animal)))return true;
 
  if(!native&&planner?.encounterRetreatOwner?.(state,animal,null))return true;
+ if(native?.retreat&&animal?.status==='walking'&&planner?.encounterRetreatOwner?.(state,animal,native)?.early)
+  return native.executedThrough===state.elapsed&&animal.x===native.x&&animal.z===native.z&&animal.motionPhase===native.phase;
  if(!subject&&animal?.status!=='retreating')return false;
  if(native?.retreat)return native.executedThrough===state.elapsed&&nativeRetreatOwnersMatch(state,animal,native,planner)&&
    animal.x===native.x&&animal.z===native.z&&animal.motionPhase===native.phase;
@@ -2005,6 +2007,7 @@ export function updateRaid(s,dt,nav) {
       continue;
     }
     if(crop?.retreat){
+      if(nav.nativeFarmBirthContact?.beginRetreat(s,a,crop,dt))publishRetreat(s,a,'budget-exhausted');
       if(!nativeRetreatOwnersMatch(s,a,crop,nav.intentTaskPlanner)||crop.executedThrough!==s.elapsed)throw Error('Native retreat changed its exit or actor');
       if(crop.mode===1){
         if(a.x!==crop.x||a.z!==crop.z||a.motionPhase!==crop.phase)throw Error('Pending retreat moved before acquisition');
@@ -2129,6 +2132,7 @@ export function updateRaid(s,dt,nav) {
         peer.raidWait.epoch=waitEpoch(s,nav,peer);
         peer.raidWait.retryAt=s.elapsed+8;
       }
+      nav.nativeFarmBirthContact?.planRetreat(s,a,crop);
       // Finish the committed animation before spending another hit or retreating.
       continue;
     }

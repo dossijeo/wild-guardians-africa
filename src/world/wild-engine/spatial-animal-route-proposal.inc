@@ -636,6 +636,17 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_route_proposal_commit_bound(double session,d
   clearWorldMutationProposal(s.barrierProposal);return -2;
  }
  const auto* finished=finishedAnimalStrikeFor(s,source.actor);
+ if(const auto& birth=s.farmBirthContact;birth&&birth->retreat==pending.animalRouteSource){
+  const auto* worker=farmBirthRetreatHome(s,*birth);
+  const auto& root=birth->rootExit;
+  double overlap;
+  if(!worker||!root||!found->second.retreat||source.body!=birth->animalBody||
+     !finished||finished->attack!=root->attack||finished->ticket!=root->ticket||finished->at!=source.at||
+     source.x!=finished->x||source.z!=finished->z||source.heading!=finished->yaw||source.phase!=finished->phase||
+     reservationConflict({worker},{&pending.route},worker->radius+source.radius,s.effectiveTime,overlap)){
+   clearWorldMutationProposal(s.barrierProposal);return -2;
+  }
+ }
  if(source.carryFlightHome&&(home?home->requestSource!=source.carryFlightHome:!carryFlightHomeRetired(s,source))){
   clearWorldMutationProposal(s.barrierProposal);return -2;
  }

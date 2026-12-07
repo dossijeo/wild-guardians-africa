@@ -542,5 +542,18 @@
       "installedGameDrawHomeAndFarmFlight": "117/117",
       "withoutPrivateRetreatOwner": "Home and the third impact complete, then the next substep rejects the unsupported animal successor."}
   },
-  "boundary": "The installed WASM, Game, authority and Draw own WorkerHit, all three strikes and Home18 during the third attack once the overlapping birth is selected. Private selection and successors from Retreat preserve RaidEnded and civil return through the first Idle draw. The terminal civil checkpoint restores and draws in a new session. Ordinary selection, integration from Retreat, active checkpoints and real GPU remain open."
+  "gameAndDrawFarmBirthRetreat": {
+    "scope": "Production Game, WildEngine, authority and Draw acquire the original direct Retreat from the finished third strike while Home18 remains active. The native commit verifies the exact shared Home and rejects any intersection of the timed routes. Game emits the retreat on its first executed substep. The live test uses private birth selection and the private civil return at RaidEnded.",
+    "standaloneSha256": "584ad375f24c64105b0a37b90bf6942b3f151d633016288633b76ebb38927018",
+    "pthreadSha256": "d8924736b205decddba31010b0ba98bdb7df2cc6931b178c4dd2c73e50ecef5d",
+    "privateWasmSha256": "52af81e9377a22abd17432537d57f386d5a712ac37f563ef2e43363afb66009b",
+    "firstDraw": {"at": 21.059999999999764, "ticket": 20, "animalBody": 2, "relativeTime": 0, "workerBody": 1, "workerAge": 3.499999761581421},
+    "firstStep": {"at": 21.079999999999764, "event": "event-29219", "animalX": -16.583138177923416, "animalZ": 0.018292221859578357, "animalPhase": 0.38477016314939344,
+      "workerX": -10.900244932562854, "workerZ": 3, "workerPhase": 26.769999999999925},
+    "raidEndedWithPrivateCivilReturn": {"at": 22.019999999999744, "event": "event-29220", "workerX": -8.7138449325629, "workerZ": 3, "workerHits": 1},
+    "controls": {"privateOverlapAndClearCorridor": "2/2", "alteredDrawStrikeTicketAndClearCorridor": "2/2",
+      "installedGameDrawHomeAndFarmFlight": "117/117",
+      "withoutPrivateCivilReturn": "Native Home restoration requires a fresh physical world, after the last confirmed sample at 22.00 s."}
+  },
+  "boundary": "The installed WASM, Game, authority and Draw own WorkerHit, all three strikes, Home18 and the direct Retreat once the overlapping birth is selected. Private selection and the civilian handoff at RaidEnded preserve the original civil return and the first Idle draw. The terminal civil checkpoint restores and draws in a new session. Ordinary selection, civil handoff, active checkpoints and real GPU remain open."
 }

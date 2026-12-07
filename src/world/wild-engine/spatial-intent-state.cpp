@@ -701,6 +701,8 @@ struct FarmBirthContact {
   };
   std::optional<RootExit> rootExit;
   std::shared_ptr<const NativeHomeResourceRequest> flightHome;
+  std::shared_ptr<const NativeAnimalRouteRequest> retreat;
+  std::shared_ptr<const NativeHomeRouteBinding> retreatHome;
 };
 struct EncounterRetreatCut {
   uint64_t worker=0,workerBody=0,animal=0,animalBody=0,assignment=0,spawn=0,hit=0,retreatRequest=0;
@@ -1560,6 +1562,16 @@ static double farmBirthStationaryDeadline(const IntentState& s,const RouteSlot& 
 }
 static bool farmBirthFlightRouteClear(const IntentState&,const RouteSlot&,const NativeHomeResourceRequest*,uint64_t);
 #include "spatial-route-reservations.h"
+static const RouteSlot* farmBirthRetreatHome(const IntentState& s,const FarmBirthContact& birth){
+ if(!birth.flightHome||executionWorldStamp()!=birth.world||spatial_body_count()!=2)return nullptr;
+ const auto worker=s.activeIntents.find(birth.flightHome->actor);
+ if(worker==s.activeIntents.end()||!nativeHomeBodyCurrent(s,worker->second))return nullptr;
+ const auto& route=s.routeSlots[worker->second.slot];
+ if(route.homeBinding->requestSource!=birth.flightHome||!route.hasExecution||route.executionPose[6]||
+    route.executionPose[7]!=s.effectiveTime||!route.gateReservations.empty()||
+    (birth.retreatHome&&route.homeBinding!=birth.retreatHome))return nullptr;
+ return &route;
+}
 static const RouteSlot* currentTaskResourceRoute(const IntentState& s,const ActiveIntent& intent){
   if(intent.animal||intent.home||!intent.requiresResources||intent.state!=PlanningState::AwaitingResources||
      !intent.resourceRequestSequence||intent.slot>=s.routeSlots.size())return nullptr;
@@ -5266,6 +5278,25 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_finished_retreat(double actor,double at
     request->gateFlightHome=source.gateSource->gateFlightHome;
     request->restoredGateWorker=source.gateSource->restoredGateWorker;
     request->restoredGateCenter=source.gateSource->center;
+  }
+  auto& birth=s.farmBirthContact;
+  if(birth&&birth->flightHome&&source.actor==birth->animal){
+    const auto& root=birth->rootExit;
+    const auto* home=farmBirthRetreatHome(s,*birth);
+    if(birth->retreat||!root||!root->consumed||!home||source.body!=birth->animalBody||source.attack!=root->attack||
+       source.ticket!=root->ticket||source.at!=s.effectiveTime||!source.target||source.target!=source.center||
+       source.covered||source.gateSource||source.flightHome)return -2;
+    const std::array<float,2> direct={float(exitX),float(exitZ)};
+    const int clear=validateNativeRetreatPath(*request,direct.data(),1);
+    if(clear!=1)return clear;
+    const auto homeBinding=home->homeBinding;
+    const int result=installAnimalRetreat(s,request,source.actor,source.x,source.z,exitX,exitZ,
+      std::vector<float>(direct.begin(),direct.end()));
+    if(result==1){
+      birth->retreat=request;
+      birth->retreatHome=homeBinding;
+    }
+    return result;
   }
   return planAnimalRetreat(request,actor,source.x,source.z,exitX,exitZ);
 }

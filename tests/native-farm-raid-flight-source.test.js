@@ -252,6 +252,28 @@ for(const threaded of [false,true])test(`Desert Farm birth consumes the Game hit
     assert.ok(w.nav_intent_execution_advance(getUpEnd+.02)>=0);
     assert.notDeepEqual(f.body(home.bodyId),{...workerBody,x:args[6]});
     assert.equal(planner.nativeAnimalCropState(animal.id).strike.ticket,third[1]);
+    const thirdEnd=thirdAt+thirdDuration;
+    assert.ok(w.nav_intent_execution_advance(thirdEnd)>=0);
+    const escaping=planner.nativeHomeRouteExecution(worker.id);
+    assert.equal(escaping.arrived,false);
+    assert.ok(w.nav_intent_attack_finished(animalId)>=0);
+    const origin=f.body(body);
+    const exitX=origin.x-1,exitZ=origin.z;
+    session.actorSectorRevision({worker:false,species:animal.species});
+    assert.equal(w.nav_animal_plan_finished_retreat(animalId,attack+3,exitX,exitZ),-2);
+    assert.equal(w.nav_animal_plan_finished_retreat(animalId,attack+2,exitX,exitZ),1);
+    const departure=planner.nativeAnimalCropState(animal.id);
+    assert.equal(departure.body,body);
+    assert.equal(departure.retreat,true);
+    assert.equal(w.nav_animal_route_proposal_stage(animalId,home.nativeSession,departure.requestSequence),-2);
+    assert.ok(w.nav_intent_clock_commit(1,0)>=0);
+    assert.equal(w.nav_animal_route_proposal_stage(animalId,home.nativeSession,departure.requestSequence),1);
+    const retreatRoute=f.tuple();
+    assert.equal(w.nav_animal_route_proposal_commit_bound(...retreatRoute.slice(0,5),retreatRoute[1]),1);
+    assert.ok(w.nav_intent_clock_commit(1,0)>=0);
+    assert.ok(w.nav_intent_execution_advance(thirdEnd+.02)>=0);
+    assert.ok(f.body(body).x<origin.x);
+    assert.equal(planner.nativeHomeRouteExecution(worker.id).binding.assignmentSequence,escaping.binding.assignmentSequence);
   }finally{stopObserving?.();await f?.close();await runtime?.dispose();}
 });
 

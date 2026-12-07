@@ -1874,6 +1874,11 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     q.confirmed=true;
   }
   function encounterRetreatOwner(state,animal,native){
+    if(state===owningState&&native?.retreat&&farmBirthWorkerFor?.(state,animal,{retreat:native})){
+      const exit=animal.exit??animal.spawn;
+      if(native.targetX===exit?.x&&native.targetZ===exit?.z&&!animal.magicDown&&!(animal.magicStunUntil>state.elapsed))
+        return {exit,early:animal.status==='walking'};
+    }
     if(restoredEncounter?.marker.version===1&&restoredEncounter.animal===animal&&animal&&state===owningState&&state.raid?.animals[0]===animal){
       const {worker,exit}=restoredEncounter;
       return native?.retreat&&native.actor===restoredEncounter.marker.animalId&&
@@ -2015,7 +2020,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       ref.actorId===actor&&ref.bodyId===body&&ref.sourceRequest?.raidSpawnSequence===spawn&&spawn===raidFlight.event;
   }
   const finishedAnimalStrike=(state,animal,retreat)=>{
-    const birthWorker=!retreat&&animal?.hitApplied&&farmBirthWorkerFor?.(state,animal,{includeGetUp:true});
+    const birthWorker=animal?.hitApplied&&farmBirthWorkerFor?.(state,animal,{includeGetUp:true,retreat});
     const carryCrop=raidFlight?.carryCrop;
     const peer=(carryCrop||!retreat||nativeMovingHomeCenterRaid(state,animal))&&
       (carryCrop||raidFlight?.centerAttack||raidFlight?.movingHomeWorld||raidFlight?.cold)?

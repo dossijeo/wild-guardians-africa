@@ -1273,6 +1273,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     }
     if(homeRequest?.recoveryHit)delete actor.encounterRecovery;
     if(farmBirthContact)actor.farmBirthContact=farmBirthContact;
+    if(birthFlight)actor.farmBirthFlight=birthFlight;
     if(successor){
       const peer=birthApproach?actors.get(birthApproach.worker):birthRepeatOwner;
       if(birthApproach){
@@ -1308,7 +1309,17 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
        at:event.effectiveTime,preparedReference:current.cropBinding.preparedReference,terminalPhase:current.issuedCrop.terminal?.phase}:null;
     if(current?.cropBinding?.reference.kind===27&&(restoredStrikeRetirement||revoked&&event.type==='RouteInvalidated')&&
         event.effectiveTime>=current.cropBinding.reference.endTime){
-      const birth=current.actor.raidFlightBirth;
+      let birth=current.actor.raidFlightBirth;
+      if(!birth&&current.cropBinding.reference.purpose==='center'&&actors.size===2&&active.size===2){
+        const source=current.actor.farmBirthApproach,worker=source&&actors.get(source.worker);
+        const root=worker?.farmBirthFlight,home=worker?.homeProof?.reference,contact=worker?.farmBirthContact;
+        if(root&&home&&contact===source.proof&&source.repeat===2&&homeRecordCurrent(home,worker)&&
+           sameNativeHomeRequestReference(home.sourceRequest,root.home)&&home.worldBoundary.effectiveTime===root.at&&
+           current.cropBinding.reference.worldBoundary.ticket===root.ticket&&current.cropBinding.attackId===root.attack){
+          birth=Object.freeze({workerActor:home.actorId,workerBody:home.bodyId,sourceSequence:root.home.requestSequence,
+            raidSpawnSequence:root.home.raidSpawnSequence});
+        }
+      }
       const peerHome=liveCenterFlightHome(birth);
       const home=peerHome&&(current.cropBinding.reference.purpose==='center'||birth?.restored||birth?.carryHome||
         peerHome.reference.sourceRequest?.homeFlightSourceSequence)?peerHome:null;

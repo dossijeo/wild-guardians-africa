@@ -115,6 +115,33 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
     return true;
   }
 
+  function planRetreat(state,animal,strike){
+    const owner=falling,flight=owner?.flight;
+    if(!flight||owner.state!==state||owner.raid!==state.raid||owner.animal!==animal||
+       strike?.strike?.attackId!==flight.attack||animal.hitsRemaining!==0)return false;
+    if(owner.retreat||strike.strike.ticket!==flight.ticket||planner.requestNativeRetreat(state,animal)!=='pending')
+      throw Error('Farm birth lost the retreat from its final strike');
+    const route=planner.nativeAnimalCropState(animal.id);
+    if(route?.mode!==1||!route.retreat||route.previousStrike?.attackId!==flight.attack||
+       route.previousStrike.ticket!==flight.ticket||route.body!==owner.impact.body)
+      throw Error('Farm birth retreat has another native source');
+    owner.retreat={at:state.elapsed,sequence:route.requestSequence,x:route.x,z:route.z,phase:route.phase};
+    return true;
+  }
+
+  function beginRetreat(state,animal,route,dt){
+    const owner=falling,retreat=owner?.retreat;
+    if(!retreat||retreat.started||owner.state!==state||owner.raid!==state.raid||owner.animal!==animal)return false;
+    if(animal.status!=='walking'||animal.targetId||animal.reservation||animal.hitsRemaining||
+       route.mode!==2||route.requestSequence!==retreat.sequence||route.body!==owner.impact.body||
+       route.executedThrough!==state.elapsed||state.elapsed!==retreat.at+dt||dt<=0||dt>.021||
+       retreat.x!==animal.x||retreat.z!==animal.z||retreat.phase!==animal.motionPhase||
+       Math.abs(route.phase-(retreat.phase+dt))>1e-10)
+      throw Error('Farm birth retreat lost its first executed step');
+    retreat.started=true;
+    return true;
+  }
+
   function consume(state,worker,animal,{collision,pushed,presentation}){
     const owner=retained;
     if(!owner||owner.worker!==worker||owner.animal!==animal||owner.raid!==state.raid)return null;
@@ -188,7 +215,7 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
     if(retained.impact||retained.raid!==state.raid)retained=null;
   }
 
-  function workerFor(state,animal,{includePending=false,includeGetUp=false,home=null}={}){
+  function workerFor(state,animal,{includePending=false,includeGetUp=false,home=null,retreat=null}={}){
     if(includePending&&retained?.animal===animal&&pending(state))return retained.worker;
     const owner=falling;
     if(!owner||owner.state!==state||owner.raid!==state.raid||owner.animal!==animal||
@@ -197,11 +224,18 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
     if(owner.flight){
       if(worker.status!=='fleeing'||worker.hits!==1||worker.incapacitated||worker.recovery||worker.fallRemaining||
          home&&!sameNativeHomeRequestReference(owner.flight.home,home))return null;
+      const execution=worker.nativeRouteAdmission==='native-home'?planner.nativeHomeRouteExecution(worker.id):null;
+      if(retreat){
+        if(!execution||execution.arrived||execution.executedThrough!==state.elapsed||animal.hitsRemaining!==0||
+           animal.targetId||animal.reservation||animal.attackId!=='attack-'+owner.flight.attack)return null;
+        if(retreat!==true&&(!owner.retreat||!retreat.retreat||retreat.requestSequence!==owner.retreat.sequence||
+           retreat.body!==impact.body||!(animal.status==='retreating'||animal.status==='walking'&&!owner.retreat.started)))return null;
+      }
       const current=worker.nativeRouteAdmission==='pending-raid-flight-resources'?planner.nativeHomeRequestReference(worker.id):
-        worker.nativeRouteAdmission==='native-home'?planner.nativeHomeRouteExecution(worker.id)?.binding.reference.sourceRequest:null;
+        execution?.binding.reference.sourceRequest;
       return sameNativeHomeRequestReference(owner.flight.home,current)?worker:null;
     }
-    if(home)return null;
+    if(home||retreat)return null;
     const recovery=worker.recovery;
     const stationary=worker.fallRemaining>0||includeGetUp&&recovery&&recovery.elapsed<recovery.duration&&
       workerGetUpMatchesProfile(worker,recovery);
@@ -221,5 +255,5 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
     return null;
   }
 
-  return {retain,ready:state=>!!pending(state),prepare,consume,approach,verify,workerFor,controlEvent,finishGetUp,requestHome};
+  return {retain,ready:state=>!!pending(state),prepare,consume,approach,verify,workerFor,controlEvent,finishGetUp,requestHome,planRetreat,beginRetreat};
 }

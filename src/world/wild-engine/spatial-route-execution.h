@@ -517,6 +517,8 @@ int advanceRouteExecution(IntentState& s,double at){
     if(!spatialReadBody(body,physical))return -3;
     if(heldAtOrigin(body))continue;
     if(const auto& birth=s.farmBirthContact;birth&&route.animalRouteBinding&&
+       birth->retreat==route.animalRouteBinding->source&&!farmBirthRetreatHome(s,*birth))return -6;
+    if(const auto& birth=s.farmBirthContact;birth&&route.animalRouteBinding&&
        birth->approach==route.animalRouteBinding->source&&
        at>=farmBirthApproachFallDeadline(s,route,birth->home->body))return -6;
     if(const auto& birth=s.farmBirthContact;birth&&route.animalRouteBinding&&
