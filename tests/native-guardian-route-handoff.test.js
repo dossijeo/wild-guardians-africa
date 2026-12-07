@@ -25,12 +25,14 @@ import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
 import {originalRig} from './helpers/native-animal-crop-rig.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 
-for(const [phase,holdFirst,shieldLoss] of [
+for(const [phase,holdFirst,shieldLoss,desert] of [
  ['before-impact',false],['falling',false],['rolling',false],['recovering',false],['recovery-exit',false],['recovery-exit',true],
- ['falling',false,'in READY'],['falling',false,'after GO'],['falling',false,'after submit']
+ ['falling',false,'in READY'],['falling',false,'after GO'],['falling',false,'after submit'],
+ ...['before-impact','falling','rolling','recovering','recovery-exit'].map(phase=>[phase,false,null,true])
 ])
-test(`the held Guardian fall in ${phase} replays and resumes after the skinned submit (${shieldLoss?`Shield ${shieldLoss}`:holdFirst?'hold first':'retirement first'})`,{timeout:20000},async()=>{
- const source=gunzipSync(readFileSync(new URL('./fixtures/sabana714-d2-before-hyena-paid-crop-raid.json.gz',import.meta.url))).toString();
+test(`the held Guardian fall in ${phase} in ${desert?'Desert':'Savanna'} replays and resumes after the skinned submit (${shieldLoss?`Shield ${shieldLoss}`:holdFirst?'hold first':'retirement first'})`,{timeout:20000},async()=>{
+ const fixture=desert?'desierto712-d1-guardian-crop-acquired-strike':'sabana714-d2-before-hyena-paid-crop-raid';
+ const source=gunzipSync(readFileSync(new URL(`./fixtures/${fixture}.json.gz`,import.meta.url))).toString();
  const beforeImpact=phase==='before-impact',exiting=phase==='recovery-exit';
  let state=deserialize(source),active,journal,roster,stream,clock,draw,ports,initialPrepared=false,retiredAttempt;
  let awaitingSuccessor=false,successor,releaseSuccessor,rig,shieldDue,oldDrawBoundary,heldShield,shieldHold,interrupted;
@@ -102,7 +104,12 @@ test(`the held Guardian fall in ${phase} replays and resumes after the skinned s
   globalThis.fetch=fetchAsset;
   try{await f.authority.enableBeastPhysics(undefined,{allowEmpty:true,structureTemplates:await loadAuthoredCenterTemplates(state)});}
   finally{globalThis.fetch=fetchBefore;}
-  for(let step=0;step<400&&!(state.raid?.animals[0]?.status==='walking'&&f.records[0]?.committed);step++)await advance();
+  if(desert){
+   await untilProduction(f,()=>f.records[0]?.committed&&f.host.inspect().nativeRouteFrame?.bindings[0]?.nativeAnimalCrop?.restore);
+   state=JSON.parse(f.command({kind:'snapshot'}).snapshot);
+  }else{
+   for(let step=0;step<400&&!(state.raid?.animals[0]?.status==='walking'&&f.records[0]?.committed);step++)await advance();
+  }
   if(shieldLoss){
    while(state.elapsed<981.8-1e-8)await advance();
    const crop=state.plants.find(plant=>plant.id===state.raid.animals[0].targetId);
@@ -115,7 +122,7 @@ test(`the held Guardian fall in ${phase} replays and resumes after the skinned s
    while(state.elapsed+.1<shieldDue-.75)await advance();
   }
   const animal=state.raid.animals[0],base=f.command({kind:'snapshot'});
-  assert.equal(animal.status,shieldLoss?'attacking':'walking');
+  assert.equal(animal.status,shieldLoss||desert?'attacking':'walking');
   journal=createPresentationRecoveryJournal({strictBoundaries:true,incrementalSnapshots:true});
   journal.begin(base.sequence,publication(base));journal.confirm(base.sequence);
   const command={kind:'castAttack',id:'guardian-fall-replay',targetId:animal.id,x:animal.x,z:animal.z};
@@ -332,7 +339,9 @@ test(`the held Guardian fall in ${phase} replays and resumes after the skinned s
   }
   awaitingSuccessor=true;
   const resumed=await f.command({kind:'advance',seconds:.05,steps:1,nightFastForward:false});
-  assert.equal(resumed.elapsed,continuedAt+.05);
+  // The Desert save resumes through the fixed-size subticks at this clock.
+  if(desert)assert(Math.abs(resumed.elapsed-(continuedAt+.05))<1e-10);
+  else assert.equal(resumed.elapsed,continuedAt+.05);
   assert.equal(resumed.events.some(event=>event.type==='GuardianMagicHit'),false);
   assert.notDeepEqual(confirmedAnimalPoses(resumed,JSON.parse(resumed.snapshot)).get(animal.id),active);
   if(beforeImpact){

@@ -3846,6 +3846,14 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   restaurado. La prueba sin esa espera falló antes de readquirir el golpe.
   [Recibo, negativo y alcance](performance/native-desert-guardian-crop-strike-20261207.json).
 
+  En esa misma partida, la pérdida real de Draw en `falling` y en
+  `recovery-exit` conservó el cuerpo y la cuota en el primer cuadro del
+  sustituto. NVIDIA verificó los cuatro buffers de piel y Route26 a edad cero.
+  La salida conservó la solicitud 7. Llegaron los dos golpes restantes,
+  RaidEnded, la ausencia y el drenaje de ambos Draw en los dos cortes. CPU
+  cubre también la pérdida antes del impacto, en `rolling` y en `recovering`.
+  [Recibos y controles](performance/native-desert-guardian-crop-strike-20261207.json).
+
   En Desierto, el avance ordinario retiene Stop25 exactamente en RaidSpawned. Los casos con el portón en apertura y ya abierto completan los tres pasos originales después de declarar Home, con una sola caída de caja y el saldo intacto. Cancelar READY impide que se publique el estado parcial. Surface prepara en el mismo lote el trabajador sin la caja en las manos y una sola caja en el suelo. Ambas entradas de la cohorte de ataque a centro conservan los cuatro golpes y llegan a RaidEnded tras Retreat26 en CPU. En NVIDIA, la entrada norte usa la aproximación alternativa al mismo centro y confirma Stop25→Home18→Home19, cuatro golpes, Retreat26, RaidEnded a t61,42, primer dibujo sin el animal y drenaje. La entrada sur tiene evidencia física hasta Retreat en marcha.
 
   La pérdida de Draw con READY de Stop25 aún retenido se recupera justo antes de RaidSpawned. En NVIDIA, el sustituto presentó Carry16 a t15,25 sobre el mismo cuerpo, con la caja y los dos motores, y seleccionó al trabajador por picking. El reintento confirmó una sola caída de caja y el saldo intacto, seguidos de Home19, cuatro golpes, Retreat26, RaidEnded a t61,47 y drenaje. [Cortes de autoridad, Draw y caja](performance/native-desert-carry-flight-cut-20261201.json).

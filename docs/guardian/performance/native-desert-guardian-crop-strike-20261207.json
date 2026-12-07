@@ -202,7 +202,7 @@
   },
   "limits": [
     "The accelerated checkpoint probe submitted before the saved Strike27 was acquired by Draw and faulted on the first advance. The qualifying restored run below submitted after the first actual draw with that Strike27.",
-    "No device-loss run, GPU drain, cadence claim or combined Shield and Guardian qualification for this Desert case."
+    "No cadence claim or combined Shield and Guardian qualification for this Desert case. The loss qualification checks the body and skin submissions, with visual comparison of rebuilt textures still outside its coverage."
   ],
   "coldProbe": {
     "firstDraw": {
@@ -323,5 +323,154 @@
         "equalToSaved": true
       }
     }
+  },
+  "drawLoss": {
+    "trigger": "Destroy the real Draw device using the existing QA entry point when Hosted reports the selected Guardian phase. Take Continue from the tested Strike27 checkpoint and wait for its first acquired submit before casting. No synthetic change to the simulation clock.",
+    "cpuPhases": [
+      "before-impact",
+      "falling",
+      "rolling",
+      "recovering",
+      "recovery-exit"
+    ],
+    "cpuNegatives": "A replacement packet with altered skin data or missing a skinned draw supplies no receipt. Recovery exit also rejects a changed body in the pending request.",
+    "runs": [
+      {
+        "phase": "falling",
+        "adapter": {
+          "vendor": "nvidia",
+          "architecture": "turing"
+        },
+        "castAt": 437.70181618882003,
+        "originalStrikeSequence": 39,
+        "cutAt": 438.00181618881976,
+        "hold": {
+          "id": 53,
+          "publicationFloor": 161,
+          "terminalRoute": {
+            "version": 2,
+            "guardianFall": true,
+            "actorId": 18,
+            "members": []
+          }
+        },
+        "replacement": {
+          "sequence": 1,
+          "elapsed": 438.10181618881967,
+          "ticket": 3,
+          "actor": 18,
+          "body": 1,
+          "revocation": 6,
+          "quota": 2,
+          "phase": "falling",
+          "skinnedBuffers": 4,
+          "oldBindings": 0,
+          "pending": null
+        },
+        "successor": {
+          "sequence": 75,
+          "elapsed": 448.6018161888101,
+          "ticket": 4,
+          "body": 1,
+          "requestSequence": 7,
+          "relativeTime": 0
+        },
+        "hits": [
+          {
+            "attackId": "attack-29",
+            "targetId": "plant-3",
+            "simulationTime": 455.301816188804
+          },
+          {
+            "attackId": "attack-33",
+            "targetId": "structure-2",
+            "simulationTime": 462.20181618879775
+          }
+        ],
+        "raidEnded": 494.0218161887688,
+        "absenceSequence": 303,
+        "drained": 2,
+        "gate": {
+          "id": "structure-7",
+          "open": 0,
+          "hp": 60,
+          "equalToSaved": true
+        },
+        "gltfTextureMessages": {
+          "beforeFirstReplacementSubmit": 3,
+          "afterFirstReplacementSubmit": 0
+        }
+      },
+      {
+        "phase": "recovery-exit",
+        "adapter": {
+          "vendor": "nvidia",
+          "architecture": "turing"
+        },
+        "castAt": 433.95181618882344,
+        "originalStrikeSequence": 60,
+        "cutAt": 442.65181618881553,
+        "hold": {
+          "id": 96,
+          "publicationFloor": 282,
+          "terminalRoute": {
+            "version": 2,
+            "guardianFall": true,
+            "actorId": 18,
+            "members": []
+          }
+        },
+        "replacement": {
+          "sequence": 1,
+          "elapsed": 442.7018161888155,
+          "ticket": 3,
+          "actor": 18,
+          "body": 1,
+          "revocation": 6,
+          "quota": 2,
+          "phase": "recovery-exit",
+          "skinnedBuffers": 4,
+          "oldBindings": 0,
+          "pending": {
+            "requestSequence": 7,
+            "body": 1
+          }
+        },
+        "successor": {
+          "sequence": 6,
+          "elapsed": 446.50181618881203,
+          "ticket": 5,
+          "body": 1,
+          "requestSequence": 7,
+          "relativeTime": 0
+        },
+        "hits": [
+          {
+            "attackId": "attack-29",
+            "targetId": "plant-3",
+            "simulationTime": 454.0018161888052
+          },
+          {
+            "attackId": "attack-33",
+            "targetId": "structure-2",
+            "simulationTime": 462.6018161887974
+          }
+        ],
+        "raidEnded": 494.97181618876795,
+        "absenceSequence": 249,
+        "drained": 2,
+        "gate": {
+          "id": "structure-7",
+          "open": 0,
+          "hp": 60,
+          "equalToSaved": true
+        },
+        "gltfTextureMessages": {
+          "beforeFirstReplacementSubmit": 0,
+          "afterFirstReplacementSubmit": 0
+        }
+      }
+    ],
+    "firstAttempt": "The first falling pass stopped at the GLTF blob texture errors after the loss and saved the hold evidence. The repeat recorded those messages separately and continued to verify the replacement and downstream submissions. The messages were not attributed to a specific asset."
   }
 }
