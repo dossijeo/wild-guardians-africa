@@ -1,5 +1,7 @@
 # Objetivo activo: completar la migración integrada Wild Guardians
 
+En Desierto 712 la retirada de Escudo y el contacto del proyectil del Guardián ya tienen evidencia NVIDIA en el mismo subpaso. El primer envío del reemplazo conserva el cuerpo y el ticket correspondiente al corte. Los tres recorridos llegan a la ausencia final. Quedan por acreditar la limpieza del Draw perdido por identidad y el contacto inicial con el trabajador cuando nace un facóquero sobre su corredor Farm. [Escudo y contacto](performance/native-desert-guardian-shield-contact-20261207.json) · [Nacimiento superpuesto](performance/native-desert-overlap-birth-20261207.json).
+
 La retirada de Escudo en Desierto 712 puede reservarse antes de que el proyectil del Guardián haga contacto. El relevo antes de READY conserva la cúpula y reintenta la retirada en el instante reservado. El relevo después de GO conserva el mundo adquirido. En ambos controles NVIDIA, la caída arranca después del primer dibujo de reemplazo y Route26 retoma el cuerpo original. [Recibo](performance/native-desert-guardian-shield-pre-impact-20261207.json).
 
 En Desierto 712, el relevo de Draw al vencer Escudo y terminar la caída conserva la pose de salida aunque el planificador todavía no pueda solicitar Route26. El facóquero mantiene su cuota y vuelve a planificar sobre el mundo adquirido cuando se libera una trayectoria. [Recibo](performance/native-desert-guardian-shield-exit-wait-20261207.json).

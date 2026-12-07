@@ -1,0 +1,27 @@
+{
+  "revision": "1be43c006d89e9da2d835b89396f6075c1902b9c",
+  "scope": "CPU reproduction using the ordinary native worker lifecycle, product Game and WASM, resource ports, and deterministic Draw.",
+  "fixture": {
+    "factory": "tests/helpers/native-farm-arrival-route.js#nativeFarmArrivalRouteFixture",
+    "peer": false,
+    "dayPlan": {"done": false, "offsetSeconds": 0.8, "group": ["warthog"]},
+    "residency": "The 25 chunk keys from -2,-2 through 2,2.",
+    "navigationView": {"bounds": [-48, -48, 48, 48], "eye": {"x": -14, "z": 0}, "target": {"x": -10, "z": 0}},
+    "advanceSecondsUntilBirth": 0.02
+  },
+  "observation": {
+    "birthTime": 10.799999999999983,
+    "animal": {"id": "animal-1000000", "x": -17.1, "z": 0, "radius": 1.1, "targetId": null, "hitsRemaining": 4},
+    "worker": {"id": "worker-900011", "x": -16.960621125123552, "z": 0, "hits": 0, "admission": "pending-farm-flight-stop"},
+    "gapMetres": 0.1393788748764493,
+    "gameEncounter": {"range": 2.2, "close": true, "collision": true, "eligible": true, "behind": false},
+    "stopBeforeAdvance": {"ticket": 3, "body": 1, "assignmentSequence": 3, "slot": 0, "generation": 2, "routeState": 4, "time": 10.799999999999983, "workerStatus": "fleeing", "workerAdmission": "pending-raid-flight-resources"},
+    "animalRoutesPrepared": 0,
+    "nextAdvance": {"seconds": 0.025, "steps": 2, "error": "Native task game cohort contains an unsupported mover"}
+  },
+  "controls": [
+    {"navigationEye": {"x": -16, "z": 1.4}, "case": "Origin outside the remaining Farm corridor", "result": "Stop24 preparation holds the animal origin while Farm still executes."},
+    {"navigationEye": {"x": -16, "z": 1}, "case": "Origin clear of the active suffix after retiring the Farm prefix", "result": "Stop24 preparation holds the animal origin while Farm still executes."}
+  ],
+  "boundary": "The existing origin check protects moving pairs. An already overlapping birth needs a stationary contact owner, with the original Game encounter consequence and a native successor for the worker and animal. Acquiring Stop24 alone does not establish that owner."
+}
