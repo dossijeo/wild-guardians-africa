@@ -388,5 +388,20 @@
     "controls": {"farmDrawMovementAndClearCorridor": "2/2", "foreignRetreatAndClearCorridor": "2/2", "separateGameReference": "1/1"},
     "canonicalBinariesInstalled": false
   },
-  "boundary": "The private run matches all three center impact times and the worker's flight. Deterministic Draw submits Home18 with Strike27 and with direct Retreat26. The first retreat step aligns with Game. RaidEnded and the first Game farm step publish at the reference time, and deterministic Draw submits Farm23 with the original worker body. The later Farm corridor and arrival differ from Game. Their parity, save/reload and real GPU remain open."
+  "privateFarmReturnCorridor": {
+    "scope": "Game generates the retained path and determines its first arrived substep. The private WASM attaches the resulting corridor to the exact pending request and admits it through the ordinary swept reservation and Farm23 program. It keeps the original prefix when this request is prepared again. The standard Idle cycle takes the completed route as its source.",
+    "wasmSha256": "fdf2a8807bf24d9ca3714f04d96ac4334b2344bfc14e54d83bc97f740eb248e7",
+    "nativePoints": [[-9,3],[-8,3],[-7,3],[-6,3],[-6,2.182155132293701]],
+    "firstFarmStep": {"at": 22.039999999999743, "x": -8.7354449325629, "z": 3, "heading": -1.5707963267948966, "walkPhase": 8.384999999999973},
+    "terminal": {"at": 25.819999999999663, "nominalRouteEnd": 25.819999939947337, "x": -6, "z": 2.182155132293701,
+      "referenceZ": 2.182155067437348, "heading": 3.141592653589793, "walkPhase": 14.054999909921362},
+    "idleDraw": {"at": 25.819999999999663, "farmAssignment": 26, "preparedTicket": 23, "worldTicket": 24, "body": 1,
+      "relativeTime": 0, "status": "idle", "farmAndHomeBindingsAbsent": true},
+    "idleRestore": {"at": 25.819999999999663, "worker": "worker-900011", "worldTicket": 4, "bodyInNewSession": 1,
+      "relativeTime": 0, "acquisitions": ["initial-idle-body","idle-cycle"], "savedPoseAndIdleStatePreserved": true},
+    "negativeControls": {"farTerminal": -3, "foreignRequest": -2, "duplicateCorridorBinding": -2, "runningFarmSaveAvailable": false},
+    "controls": {"retainedCorridorIdleDrawAndReload": "2/2", "ordinaryFarmArrivedHomeControl": "23/23"},
+    "canonicalBinariesInstalled": false
+  },
+  "boundary": "The private run now preserves the original approach, three impacts, wounded flight, retreat, RaidEnded and civil return through the first Idle draw. The terminal civil checkpoint restores and draws in a new session. Checkpoints during the encounter and active return are not qualified by this test. Production integration and real GPU remain open."
 }
