@@ -165,8 +165,13 @@ En ese guardado también se probó la caducidad de un Escudo colocado lejos del
 cultivo mientras la hiena golpea el cultivo, marcha hacia el centro o golpea
 el centro. Las tres retiradas conservan el ticket del animal en el primer
 dibujo tras Kind4. Los dos golpes en curso producen un solo impacto cada uno
-contra el objetivo original. El caso en que el impacto y la caducidad caen
-en el mismo subpaso requiere su propio control.
+contra el objetivo original.
+
+Si el impacto termina en el mismo subpaso que la caducidad, Kind4 acredita el
+recibo del golpe acabado y presenta la pose final con el rig original. Los
+controles de cultivo y centro verifican el impacto único a la hora de
+caducidad y la ausencia del Strike27 anterior en el primer dibujo. El rig
+rechaza un recibo que intercambia los dos tipos de objetivo.
 
 ## Golpes al borde y caducidad del Escudo
 

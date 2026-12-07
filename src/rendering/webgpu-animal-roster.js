@@ -240,7 +240,7 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
   const id='animal-'+stop.actorId,entry=entries.get(id),previous=entry?.cropOwner;
   const ref=previous?.proof.reference;
   const at=stop.worldBoundary.effectiveTime;
-  if(!ref||ref.kind!==(completed?27:26)||ref.purpose||ref.bodyId!==stop.bodyId||ref.targetId!==stop.targetId||
+  if(!ref||ref.kind!==(completed?27:26)||ref.purpose!==(completed?stop.purpose:undefined)||ref.bodyId!==stop.bodyId||ref.targetId!==stop.targetId||
      ref.worldBoundary.ticket!==(completed?stop.strikeTicket:stop.routeTicket)||!support?.valid()||signal.aborted||
      (completed?previous.proof.attackId!==stop.attackId||ref.endTime>at||!['x','z','yaw','phase'].every(k=>ref[k]===stop[k]):
        ref.slot!==stop.slot||ref.generation!==stop.generation||previous.proof.assignmentSequence!==stop.assignmentSequence))
@@ -254,7 +254,7 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
     (completed?entity.status==='attacking'&&entity.attackId==='attack-'+stop.attackId:stop.removal&&entity.motionPhase<=stop.phase);
   const current=()=>!closed&&!signal.aborted&&entries.get(id)===entry&&entry.entity===entity&&
    entry.cropOwner===previous&&!entry.cropPending&&(stoppedPose()||retainedPose())&&
-   entity.targetId==='plant-'+stop.targetId&&!historyRun&&!poses.has(id)&&support.valid();
+   entity.targetId===(stop.purpose==='center'?'structure-':'plant-')+stop.targetId&&!historyRun&&!poses.has(id)&&support.valid();
   const clip=!completed&&(stop.removal?stop.running:entity.status==='entering')?'Running':'Walking';
   return prepareStationaryCrop({entry,previous,stop,support,clip,signal,stillCurrent:current,
    accepts:proof=>same(copy(proof),stop),label:'shield crop stop'});

@@ -442,7 +442,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
   function shieldCropExpirySource(proof){
     const actor=actors.get(proof.actorId),last=finishedCrop,ref=last?.reference,request=actor?.cropRequest;
     const preparedSequence=proof.requestSequence??proof.completionSequence;
-    if(closed||!clock||active.size||!ref||ref.kind!==27||ref.purpose||
+    if(closed||!clock||active.size||!ref||ref.kind!==27||ref.purpose!==proof.purpose||
        !['actorId','bodyId','targetId'].every(k=>ref[k]===proof[k])||
        last.attackId!==proof.attackId||ref.worldBoundary.ticket!==proof.strikeTicket||
        clock.intentSequence!==preparedSequence||proof.worldBoundary.authorityEpoch!==authorityEpoch||

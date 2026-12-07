@@ -227,11 +227,15 @@ test('ordinary sheltered Sabana rejects an unprepared Shield while keeping its a
  }finally{await f.close();}
 });
 
-for(const {label,castAt,offset,kind,purpose,status} of [
+for(const {label,castAt,offset,kind,purpose,status,terminal=false} of [
  {label:'retreat',castAt:988.8,offset:0,kind:26,purpose:'retreat',status:'retreating'},
  {label:'crop strike',castAt:980.8,offset:12,kind:27,purpose:null,status:'attacking'},
  {label:'center approach',castAt:983.8,offset:12,kind:26,purpose:'center',status:'walking'},
  {label:'center strike',castAt:986.8,offset:12,kind:27,purpose:'center',status:'attacking'},
+ // Expire at the first Game substep that consumes the strike, after its
+ // fractional WASM clip endpoint. The half-step below aligns the approach.
+ {label:'completed crop strike cut',castAt:981.8499999996345,offset:12,kind:27,purpose:null,status:'walking',terminal:true},
+ {label:'completed center strike cut',castAt:987.9499999996291,offset:12,kind:27,purpose:'center',status:'walking',terminal:true},
 ])test('Shield expiry keeps the acquired '+label+' in a sheltered Sabana raid',async()=>{
  const source=gunzipSync(readFileSync(new URL('./fixtures/sabana714-d2-before-hyena-paid-crop-raid.json.gz',import.meta.url))).toString();
  const initial=deserialize(source),options=savedNativeAuthorityOptions(source);
@@ -239,7 +243,7 @@ for(const {label,castAt,offset,kind,purpose,status} of [
   const [cx,cz]=key.split(',').map(Number);
   return {cx,cz,revision:1};
  })};
- let rig,stop;
+ let rig,stop,terminalFrame;
  const f=await nativeProductionAuthority(initial,{...options,nativeWorkerLifecycle:true,qualifyAnimalCrop:true,
   qualifyRunningShield:true,qualifyShieldExpiry:true,getTerrainManifest:()=>manifest,
   async onPrepare(record){
@@ -248,25 +252,40 @@ for(const {label,castAt,offset,kind,purpose,status} of [
     rig??=await originalRig(snapshot,manifest);
     rig.update(snapshot);
     await rig.prepare(record.resources);
-   }else if(record.resources.nativeShieldCropStop)stop=await rig.prepareStop(record.resources);
+   }else if(record.resources.nativeShieldCropStop||record.resources.nativeShieldCropExpiry?.completionSequence){
+    const completed=record.resources.nativeShieldCropExpiry;
+    if(completed)await assert.rejects(rig.prepareStop({...record.resources,
+     nativeShieldCropExpiry:{...completed,purpose:completed.purpose?undefined:'center'}}),/lacks its admitted animal crop/);
+    stop=await rig.prepareStop(record.resources);
+   }
   },
   onCommit(record,data){
    if(record.kind.startsWith('animal-crop-'))rig.commit(data.nativeAnimalCropRouteBinding??data.nativeAnimalCropStrikeBinding,data);
-   else if(record.resources.nativeShieldCropStop){stop.commit(data);stop=null;}
+   else if(record.resources.nativeShieldCropStop||record.resources.nativeShieldCropExpiry?.completionSequence){stop.commit(data);stop=null;}
   },
  });
- async function step(){
-  const result=await settle(f,Promise.resolve(f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false})));
+ async function step(seconds=.05,steps=2){
+  const result=await settle(f,Promise.resolve(f.command({kind:'advance',seconds,steps,nightFastForward:false})));
   for(const key of result.residency?.missing??[])f.command({kind:'addChunk',key});
   const snapshot=JSON.parse(result.snapshot);
+  // Surface holds publication while a native world packet is prepared and adopted.
+  const completed=f.records.findLast(record=>record.resources.nativeShieldCropExpiry?.completionSequence);
+  if(completed&&!terminalFrame){
+   await settle(f,completed.packet.presented);
+   terminalFrame=f.host.inspect().nativeRouteFrame;
+  }
   rig?.update(snapshot);
   await f.present();
   await f.present();
+  const reference=f.records.findLast(record=>record.acquiredReference)?.acquiredReference;
+  if(terminal&&reference?.kind===26&&reference.purpose!=='retreat'&&reference.endTime<=snapshot.elapsed&&snapshot.raid?.animals[0].targetId)
+   await untilProduction(f,()=>f.records.some(record=>record.acquiredReference?.routeTicket===reference.worldBoundary.ticket));
   return snapshot;
  }
  try{
   let state=initial;
-  for(let i=0;i<420&&state.elapsed<castAt-1e-8;i++)state=await step();
+  for(let i=0;i<420&&state.elapsed<castAt-(terminal ? .100001 : 1e-8);i++)state=await step();
+  if(terminal&&state.elapsed<castAt)state=await step(castAt-state.elapsed,1);
   const plant=state.plants.find(plant=>plant.id===state.raid.animals[0].targetId);
   const command={kind:'castShield',id:'sheltered-hyena-shield-expiry',x:plant.x+offset,z:plant.z};
   await settle(f,f.authority.prepareNativeStructureCommand(command));
@@ -275,12 +294,14 @@ for(const {label,castAt,offset,kind,purpose,status} of [
   const cast=f.records.find(record=>record.resources.kind===3&&record.committed);
   assert(cast);
   const {polygonId}=checkpoint(f).nativeAuthorityCheckpoint.shieldOwners[0];
+  if(terminal)await step(.05,1);
   let removal;
   for(let i=0;i<230&&!removal;i++){
    state=await step();
    removal=f.records.find(record=>record.resources.kind===4&&record.committed);
   }
-  const acquired=f.records.findLast(record=>record.acquiredReference);
+  const acquired=f.records.findLast(record=>record.acquiredReference&&
+   record.acquiredReference.worldBoundary.ticket<removal?.resources.ticket);
   assert(removal&&acquired);
   const animal=state.raid.animals[0];
   assert.equal(animal.status,status);
@@ -292,19 +313,33 @@ for(const {label,castAt,offset,kind,purpose,status} of [
   assert(Math.abs(removal.resources.effectiveTime-cast.resources.effectiveTime-20)<1e-8);
   assert.deepEqual(state.spells,[]);
   await settle(f,removal.packet.presented);
-  const frame=f.host.inspect().nativeRouteFrame;
+  const frame=terminal?terminalFrame:f.host.inspect().nativeRouteFrame;
   const draw=frame.bindings.find(row=>row.nativeAnimalCrop?.kind===kind&&row.semantic==='relative');
   assert.deepEqual(frame.worldBoundary,removal.resources.worldBoundary);
-  assert.deepEqual(draw.nativeAnimalCrop,acquired.cropBinding.preparedReference);
-  assert(draw.relativeTime>0);
-  if(kind===27){
+  if(terminal){
+   assert.equal(draw,undefined);
+   const proof=removal.resources.nativeShieldCropExpiry;
+   assert.equal(proof.attackId,acquired.cropBinding.attackId);
+   assert.equal(proof.purpose??null,purpose);
+   assert.equal(proof.bodyId,acquired.acquiredReference.bodyId);
+   assert.equal(proof.strikeTicket,acquired.acquiredReference.worldBoundary.ticket);
+   const hits=()=>state.events.filter(event=>event.type==='AnimalLogicalHit'&&event.attackId==='attack-'+proof.attackId);
+   assert.deepEqual(hits().map(hit=>[hit.targetId,hit.simulationTime]),
+    [[(purpose==='center'?'structure-':'plant-')+proof.targetId,removal.resources.effectiveTime]]);
+   state=await step();
+   assert.equal(hits().length,1);
+  }else{
+   assert.deepEqual(draw.nativeAnimalCrop,acquired.cropBinding.preparedReference);
+   assert(draw.relativeTime>0);
+  }
+  if(!terminal&&kind===27){
    assert.equal(animal.attackId,'attack-'+acquired.cropBinding.attackId);
    const impacts=()=>state.events.filter(event=>['AnimalLogicalHit','AnimalLogicalMiss'].includes(event.type)&&event.attackId===animal.attackId);
    assert.deepEqual(impacts(),[]);
    for(let i=0;i<30&&!impacts().length;i++)state=await step();
    assert.deepEqual(impacts().map(event=>[event.type,event.targetId,event.presentation.shield]),
     [['AnimalLogicalHit',animal.targetId,null]]);
-  }else{
+  }else if(!terminal){
    state=await step();
    assert(state.raid.animals[0].motionPhase>animal.motionPhase);
   }

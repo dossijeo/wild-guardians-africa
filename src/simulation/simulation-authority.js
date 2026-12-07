@@ -2478,15 +2478,21 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     };
     const routePurpose=stopped?.status==='retreating'?'retreat':stopped?.targetId?.startsWith('structure-')?'center':null;
     const subject=game.raid?(approach?approachCurrent:captureShieldExpiryCropRoute(routePurpose)??(held?strikeCurrent:stoppedCurrent)):civil;
-    const expiredImpact=()=>held?.shieldContact?.id===spell.id&&stopped.status==='walking'&&stopped.hitApplied&&stopped.attackId==='attack-'+held.strike.attackId&&
-      held.strike.endTime<=game.elapsed&&stopped.hitsRemaining===remainingHits-1&&
-      ['x','z'].every(k=>stopped[k]===held[k])&&stopped.heading===held.strike.yaw&&stopped.motionPhase===held.phase&&
-      game.events.some(e=>e.type==='AnimalLogicalMiss'&&e.reason==='shield-expired'&&e.targetId==='plant-'+held.target&&
-        e.attackId===stopped.attackId&&e.simulationTime===game.elapsed)&&
-      (stopped.hitsRemaining?planner.nativeFinishedAnimalCrop(game,stopped):planner.nativeFinishedAnimalRetreat(game,stopped))?.body===held.body;
     const remainingHits=stopped?.hitsRemaining;
+    const completedImpact=()=>{
+      if(!held||held.purpose&&held.purpose!=='center'||stopped.status!=='walking'||!stopped.hitApplied||
+         stopped.attackId!=='attack-'+held.strike.attackId||held.strike.endTime>game.elapsed||
+         stopped.hitsRemaining!==remainingHits-1||stopped.x!==held.x||stopped.z!==held.z||
+         stopped.heading!==held.strike.yaw||stopped.motionPhase!==held.phase)return false;
+      const targetId=(held.purpose==='center'?'structure-':'plant-')+held.target;
+      const protectedStrike=held.shieldContact?.id===spell.id;
+      const impact=game.events.findLast(e=>e.targetId===targetId&&e.attackId===stopped.attackId&&e.simulationTime===game.elapsed&&
+        (protectedStrike?e.type==='AnimalLogicalMiss'&&e.reason==='shield-expired':e.type==='AnimalLogicalHit'&&e.presentation?.shield===null));
+      const finished=stopped.hitsRemaining?planner.nativeFinishedAnimalCrop(game,stopped):planner.nativeFinishedAnimalRetreat(game,stopped);
+      return !!impact&&finished?.body===held.body&&finished.attackId===held.strike.attackId&&finished.purpose===held.purpose;
+    };
     let terminalStrike=null;
-    const cohortCurrent=()=>civilShieldPhysicsAvailable()&&(terminalStrike?expiredImpact():subject?.()===true);
+    const cohortCurrent=()=>civilShieldPhysicsAvailable()&&(terminalStrike?completedImpact():subject?.()===true);
     if(closed||nativeStructurePreparation||!nativeProduction||!nativeResourcePreparation||
        !nativeIntentControl||!cohortCurrent()||
        game.spells.filter(item=>item.kind==='shield').length!==1||
@@ -2529,7 +2535,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         motion[0]=()=>worker.status==='returning'&&worker.nativeRouteAdmission==='pending-home-resources'&&
           nativeBodies.id(id)===home.bodyId&&sameNativeHomeRequestReference(home,planner.nativeHomeRequestReference(id));
       }
-      if(expiredImpact())terminalStrike={actorId:held.actor,bodyId:held.body,targetId:held.target,attackId:held.strike.attackId,
+      if(completedImpact())terminalStrike={actorId:held.actor,bodyId:held.body,targetId:held.target,attackId:held.strike.attackId,
+        ...(held.purpose?{purpose:held.purpose}:{}),
         strikeTicket:held.strike.ticket,completionSequence:planner.nativeCausalClock().intentSequence,
         x:held.x,z:held.z,yaw:held.strike.yaw,phase:held.phase};
     };
