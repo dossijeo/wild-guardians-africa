@@ -2437,16 +2437,17 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       const q=planner.nativeAnimalCropState(stopped.id);
       return q?.mode===4&&q.body===nativeBodies.id(stopped.id);
     };
+    const polygonId=session.shieldPolygonId(spell.id);
     const readStrike=()=>{
       if(!stopped||stopped.status!=='attacking'||game.biome!=='sabana'||game.raid?.animals.length!==1||
-         stopped.approachShieldId!==spell.id||!game.workers.every(w=>planner.nativeWorkerHomeInactive(w.id))||
+         !game.workers.every(w=>planner.nativeWorkerHomeInactive(w.id))||
          !nativeCropCohortCurrent(game,planner))return null;
       const q=planner.nativeAnimalCropState(stopped.id);
-      return q?.mode===3&&q.body===nativeBodies.id(stopped.id)&&q.shieldContact?.id===spell.id&&
-        q.shieldPolygon===session.shieldPolygonId(spell.id)&&stopped.attackId==='attack-'+q.strike.attackId?q:null;
+      if(q?.mode!==3||q.body!==nativeBodies.id(stopped.id)||stopped.attackId!=='attack-'+q.strike.attackId)return null;
+      if(!stopped.approachShieldId)return !q.shieldContact&&q.shieldPolygon===0?q:null;
+      return stopped.approachShieldId===spell.id&&q.shieldContact?.id===spell.id&&q.shieldPolygon===polygonId?q:null;
     };
     const held=readStrike();
-    const polygonId=session.shieldPolygonId(spell.id);
     const readProtectedApproach=()=>{
       if(!stopped||game.biome!=='sabana'||game.raid?.animals.length!==1||stopped.approachShieldId!==spell.id||
          !game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id))||!nativeCropCohortCurrent(game,planner))return null;
@@ -2471,12 +2472,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const strikeCurrent=()=>{
       const q=readStrike();
       return !!q&&q.body===held.body&&q.requestSequence===held.requestSequence&&q.target===held.target&&
+        q.purpose===held.purpose&&q.shieldPolygon===held.shieldPolygon&&
         q.x===held.x&&q.z===held.z&&q.phase===held.phase&&q.yaw===held.yaw&&
         q.strike.ticket===held.strike.ticket&&q.strike.at===held.strike.at&&q.strike.endTime===held.strike.endTime;
     };
-    const routePurpose=stopped?.status==='retreating'?'retreat':null;
+    const routePurpose=stopped?.status==='retreating'?'retreat':stopped?.targetId?.startsWith('structure-')?'center':null;
     const subject=game.raid?(approach?approachCurrent:captureShieldExpiryCropRoute(routePurpose)??(held?strikeCurrent:stoppedCurrent)):civil;
-    const expiredImpact=()=>held&&stopped.status==='walking'&&stopped.hitApplied&&stopped.attackId==='attack-'+held.strike.attackId&&
+    const expiredImpact=()=>held?.shieldContact?.id===spell.id&&stopped.status==='walking'&&stopped.hitApplied&&stopped.attackId==='attack-'+held.strike.attackId&&
       held.strike.endTime<=game.elapsed&&stopped.hitsRemaining===remainingHits-1&&
       ['x','z'].every(k=>stopped[k]===held[k])&&stopped.heading===held.strike.yaw&&stopped.motionPhase===held.phase&&
       game.events.some(e=>e.type==='AnimalLogicalMiss'&&e.reason==='shield-expired'&&e.targetId==='plant-'+held.target&&

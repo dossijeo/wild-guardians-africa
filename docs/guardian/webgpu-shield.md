@@ -161,6 +161,13 @@ determinista verifica los 20 s de Escudo y que el primer cuadro sin la cúpula
 conserva el cuerpo y la generación del corredor, con una edad mayor que cero.
 El siguiente paso sigue avanzando por ese corredor.
 
+En ese guardado también se probó la caducidad de un Escudo colocado lejos del
+cultivo mientras la hiena golpea el cultivo, marcha hacia el centro o golpea
+el centro. Las tres retiradas conservan el ticket del animal en el primer
+dibujo tras Kind4. Los dos golpes en curso producen un solo impacto cada uno
+contra el objetivo original. El caso en que el impacto y la caducidad caen
+en el mismo subpaso requiere su propio control.
+
 ## Golpes al borde y caducidad del Escudo
 
 Cuando el Escudo cubre el cultivo reservado, Game selecciona su punto de ataque en el borde. WASM comprueba que el círculo corresponde a la huella del ticket y revoca la asignación al adquirir el alta. La revocación también ocurre si el corredor está despejado pero el cultivo queda cubierto, como en (90, 5,6). El relevo conserva cuerpo, reserva y fase. Kind26 acredita el punto ordinario y el corredor con el barrido del mismo cuerpo.

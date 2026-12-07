@@ -227,10 +227,15 @@ test('ordinary sheltered Sabana rejects an unprepared Shield while keeping its a
  }finally{await f.close();}
 });
 
-test('Shield expiry keeps the acquired Retreat after a sheltered Sabana raid strikes its crop',async()=>{
+for(const {label,castAt,offset,kind,purpose,status} of [
+ {label:'retreat',castAt:988.8,offset:0,kind:26,purpose:'retreat',status:'retreating'},
+ {label:'crop strike',castAt:980.8,offset:12,kind:27,purpose:null,status:'attacking'},
+ {label:'center approach',castAt:983.8,offset:12,kind:26,purpose:'center',status:'walking'},
+ {label:'center strike',castAt:986.8,offset:12,kind:27,purpose:'center',status:'attacking'},
+])test('Shield expiry keeps the acquired '+label+' in a sheltered Sabana raid',async()=>{
  const source=gunzipSync(readFileSync(new URL('./fixtures/sabana714-d2-before-hyena-paid-crop-raid.json.gz',import.meta.url))).toString();
  const initial=deserialize(source),options=savedNativeAuthorityOptions(source);
- const manifest={epoch:'shield-retreat',chunks:options.chunkKeys.map(key=>{
+ const manifest={epoch:'shield-expiry',chunks:options.chunkKeys.map(key=>{
   const [cx,cz]=key.split(',').map(Number);
   return {cx,cz,revision:1};
  })};
@@ -261,9 +266,9 @@ test('Shield expiry keeps the acquired Retreat after a sheltered Sabana raid str
  }
  try{
   let state=initial;
-  for(let i=0;i<420&&state.elapsed<988.8-1e-8;i++)state=await step();
+  for(let i=0;i<420&&state.elapsed<castAt-1e-8;i++)state=await step();
   const plant=state.plants.find(plant=>plant.id===state.raid.animals[0].targetId);
-  const command={kind:'castShield',id:'protected-hyena-retreat-expiry',x:plant.x,z:plant.z};
+  const command={kind:'castShield',id:'sheltered-hyena-shield-expiry',x:plant.x+offset,z:plant.z};
   await settle(f,f.authority.prepareNativeStructureCommand(command));
   assert.equal((await settle(f,f.structureCommand(command))).value,true);
   await settle(f,f.authority.finishNativeStructureCommand(command));
@@ -275,22 +280,34 @@ test('Shield expiry keeps the acquired Retreat after a sheltered Sabana raid str
    state=await step();
    removal=f.records.find(record=>record.resources.kind===4&&record.committed);
   }
-  const retreat=f.records.find(record=>record.acquiredReference?.purpose==='retreat');
-  assert(removal&&retreat);
-  assert.equal(state.raid.animals[0].status,'retreating');
+  const acquired=f.records.findLast(record=>record.acquiredReference);
+  assert(removal&&acquired);
+  const animal=state.raid.animals[0];
+  assert.equal(animal.status,status);
+  assert.equal(acquired.acquiredReference.kind,kind);
+  assert.equal(acquired.acquiredReference.purpose??null,purpose);
   assert.equal(removal.resources.retainsNativeAssignments,true);
   assert.equal(removal.resources.routeEffects.rows.length,0);
   assert.equal(removal.resources.nativeShield.polygonId,polygonId);
   assert(Math.abs(removal.resources.effectiveTime-cast.resources.effectiveTime-20)<1e-8);
   assert.deepEqual(state.spells,[]);
   await settle(f,removal.packet.presented);
-  const frame=f.host.inspect().nativeRouteFrame,draw=qualifiedDraw(f);
+  const frame=f.host.inspect().nativeRouteFrame;
+  const draw=frame.bindings.find(row=>row.nativeAnimalCrop?.kind===kind&&row.semantic==='relative');
   assert.deepEqual(frame.worldBoundary,removal.resources.worldBoundary);
-  assert.deepEqual(draw.nativeAnimalCrop,retreat.cropBinding.preparedReference);
+  assert.deepEqual(draw.nativeAnimalCrop,acquired.cropBinding.preparedReference);
   assert(draw.relativeTime>0);
-  const phase=state.raid.animals[0].motionPhase;
-  state=await step();
-  assert(state.raid.animals[0].motionPhase>phase);
+  if(kind===27){
+   assert.equal(animal.attackId,'attack-'+acquired.cropBinding.attackId);
+   const impacts=()=>state.events.filter(event=>['AnimalLogicalHit','AnimalLogicalMiss'].includes(event.type)&&event.attackId===animal.attackId);
+   assert.deepEqual(impacts(),[]);
+   for(let i=0;i<30&&!impacts().length;i++)state=await step();
+   assert.deepEqual(impacts().map(event=>[event.type,event.targetId,event.presentation.shield]),
+    [['AnimalLogicalHit',animal.targetId,null]]);
+  }else{
+   state=await step();
+   assert(state.raid.animals[0].motionPhase>animal.motionPhase);
+  }
   assert.deepEqual(f.faults,[]);
  }finally{await f.close();stop?.abort();rig?.close();}
 });
