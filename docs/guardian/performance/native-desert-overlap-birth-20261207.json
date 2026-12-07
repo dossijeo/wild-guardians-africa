@@ -371,5 +371,22 @@
     "controls": {"exactPublishedRaidEndAndClearCorridor": "2/2", "sameBodyFarmRequestAndClearCorridor": "2/2"},
     "canonicalBinariesInstalled": false
   },
-  "boundary": "The private run matches all three center impact times and the worker's flight. Deterministic Draw submits Home18 with Strike27 and with direct Retreat26. The first retreat step aligns with the Game reference. RaidEnded publishes at the reference time with the original worker body, the first Game farm step and a prepared Farm continuation. Draw still expects the separate Home19 body-absence receipt for this Farm request. The post-RaidEnded Draw submission, Farm acquisition, save/reload and real GPU remain open."
+  "privateFarmReturnAdmission": {
+    "scope": "Same private WASM as the return Farm probe. The private Draw control checks the terminal Retreat26 binding, then the active Home18 binding and their two ordered revocations. It accepts a single matching Farm request for the retained worker body. The separate Home19 absence path keeps its existing checks.",
+    "retiredRetreat": {"ticket": 20, "assignment": 22, "body": 2, "revocationSequence": 23},
+    "retiredHome": {"ticket": 18, "assignment": 19, "body": 1, "revocationSequence": 24},
+    "firstFarmSubmit": {"request": 25, "preparedTicket": 21, "worldTicket": 22, "at": 22.019999999999744, "body": 1,
+      "relativeTime": 0, "homeAndAnimalBindingsAbsent": true, "readyWithheldPreservesTimeAndBody": true},
+    "foreignRetreatAssignment": "Farm return lacks its exact retired Home and exhausted animal",
+    "movementComparison": {
+      "firstStepAt": 22.039999999999743,
+      "native": {"x": -8.693577114812557, "z": 2.9925316960667843, "yaw": 1.9238394174922646},
+      "gameReference": {"x": -8.735444932562666, "z": 3, "yaw": -1.5707963267948966},
+      "nativeTerminal": {"at": 24.379999999999693, "status": "arriving", "x": -6.340672969818115, "z": 2.1255314350128174},
+      "gameReferenceTerminal": {"at": 25.819999999999663, "status": "idle", "x": -6, "z": 2.182155067437348}
+    },
+    "controls": {"farmDrawMovementAndClearCorridor": "2/2", "foreignRetreatAndClearCorridor": "2/2", "separateGameReference": "1/1"},
+    "canonicalBinariesInstalled": false
+  },
+  "boundary": "The private run matches all three center impact times and the worker's flight. Deterministic Draw submits Home18 with Strike27 and with direct Retreat26. The first retreat step aligns with Game. RaidEnded and the first Game farm step publish at the reference time, and deterministic Draw submits Farm23 with the original worker body. The later Farm corridor and arrival differ from Game. Their parity, save/reload and real GPU remain open."
 }
