@@ -1,0 +1,198 @@
+{
+  "preimage": "8e28e0a2b8d7e46bb37618822d0948dae8bcb3fa",
+  "fixture": "tests/fixtures/desierto712-d1-guardian-shield-acquired-strike.json.gz",
+  "fixtureSha256": "09098aadad87b7221f45e946c76daafc6d7ad17221276a1cdb7b617e5aee2bf3",
+  "scenario": "Desierto 712. Continue from a saved protected crop Strike27, with both civilians at home and the paid gate closed. Wait for the acquired restored strike to draw before casting Guardian Attack through Hosted. The harness changes the saved Shield duration and chooses the action time, using the ordinary game clock and the real GPU.",
+  "wasmSha256": {
+    "standalone": "ed54204d74abfe56c2d7722710ad7aeca3266daf82af5ea6d34e6bc966ec2055",
+    "pthread": "d99508f66dbbb0a2dc34bb79f380b053e3b59accb44fe96df5300587181dbbd5"
+  },
+  "cpu": {
+    "passed": 278,
+    "originalFailure": "Native task game cohort contains an unsupported mover on first advance after the cast.",
+    "shieldCuts": [
+      "before READY",
+      "after GO",
+      "after submit"
+    ],
+    "activeShield": "With 19 seconds remaining at the cast, the resumed animal acquires Route26 to another target while the Shield is still active and all attack quota is preserved."
+  },
+  "build": "Vite WebGPU Worker and product packaging passed with the existing standalone and pthread binaries.",
+  "runs": [
+    {
+      "cut": "after GO before submit",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "fixtureTiming": {
+        "originalRemaining": 0.4000000000002064,
+        "adjustedRemaining": 3.5,
+        "attackRemaining": 4.3416668243708045
+      },
+      "castAt": 425.29999999997966,
+      "originalStrike": {
+        "sequence": 31,
+        "body": 1
+      },
+      "prepared": {
+        "ticket": 3,
+        "previous": 2,
+        "from": 426.08999999997894,
+        "end": 426.09999999997893,
+        "polygon": 10
+      },
+      "committed": {
+        "version": 1,
+        "authorityEpoch": "7bbabd2d-04f8-4219-84d1-189b04c6ab89/1",
+        "nativeSession": 1,
+        "ticket": 3,
+        "effectiveTime": 426.09999999997893
+      },
+      "lastOriginalDraw": {
+        "sequence": 71,
+        "ticket": 2
+      },
+      "replacement": {
+        "sequence": 1,
+        "elapsed": 426.09999999997893,
+        "ticket": 3,
+        "body": 1,
+        "phase": "falling",
+        "quota": 2,
+        "revocation": 6
+      },
+      "successor": {
+        "sequence": 84,
+        "elapsed": 440.5499999999658,
+        "body": 1,
+        "relativeTime": 0
+      },
+      "guardianHit": {
+        "id": "event-27",
+        "type": "GuardianMagicHit",
+        "targetId": "animal-18",
+        "species": "warthog",
+        "damage": 28,
+        "health": 56,
+        "presentation": {
+          "x": 97.11923217773438,
+          "y": 14.115148162841797,
+          "z": -4.473104953765869,
+          "elapsed": 425.29999999997966,
+          "cueAt": 425.53999999997967,
+          "direction": {
+            "x": 0.6666666666666666,
+            "y": -0.3333333333333333,
+            "z": -0.6666666666666666
+          },
+          "origin": {
+            "x": 95.11923217773438,
+            "y": 15.115148162841797,
+            "z": -2.473104953765869
+          }
+        },
+        "simulationTime": 425.29999999997966
+      },
+      "textureMessages": 0
+    },
+    {
+      "cut": "after submit before ACK",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "fixtureTiming": {
+        "originalRemaining": 0.4000000000002064,
+        "adjustedRemaining": 3.5,
+        "attackRemaining": 4.3416668243708045
+      },
+      "castAt": 425.4499999999795,
+      "originalStrike": {
+        "sequence": 35,
+        "body": 1
+      },
+      "prepared": {
+        "ticket": 3,
+        "previous": 2,
+        "from": 426.08999999997894,
+        "end": 426.09999999997893,
+        "polygon": 10
+      },
+      "committed": {
+        "version": 1,
+        "authorityEpoch": "d19fd522-5872-4422-bb47-e97d5507f7c7/1",
+        "nativeSession": 1,
+        "ticket": 3,
+        "effectiveTime": 426.09999999997893
+      },
+      "lastOriginalDraw": {
+        "sequence": 78,
+        "ticket": 3
+      },
+      "replacement": {
+        "sequence": 1,
+        "elapsed": 426.09999999997893,
+        "ticket": 3,
+        "body": 1,
+        "phase": "falling",
+        "quota": 2,
+        "revocation": 6
+      },
+      "successor": {
+        "sequence": 89,
+        "elapsed": 440.349999999966,
+        "body": 1,
+        "relativeTime": 0
+      },
+      "guardianHit": {
+        "id": "event-27",
+        "type": "GuardianMagicHit",
+        "targetId": "animal-18",
+        "species": "warthog",
+        "damage": 28,
+        "health": 56,
+        "presentation": {
+          "x": 97.11923217773438,
+          "y": 14.115148162841797,
+          "z": -4.473104953765869,
+          "elapsed": 425.4499999999795,
+          "cueAt": 425.68999999997953,
+          "direction": {
+            "x": 0.6666666666666666,
+            "y": -0.3333333333333333,
+            "z": -0.6666666666666666
+          },
+          "origin": {
+            "x": 95.11923217773438,
+            "y": 15.115148162841797,
+            "z": -2.473104953765869
+          }
+        },
+        "simulationTime": 425.4499999999795
+      },
+      "raidEnded": 488.3899999999223,
+      "absence": 301,
+      "hits": [
+        {
+          "attackId": "attack-30",
+          "targetId": "plant-3",
+          "simulationTime": 447.4499999999595
+        },
+        {
+          "attackId": "attack-35",
+          "targetId": "structure-2",
+          "simulationTime": 455.8499999999519
+        }
+      ],
+      "gate": {
+        "id": "structure-7",
+        "open": 0,
+        "hp": 60
+      },
+      "drains": 2,
+      "textureMessages": 0
+    }
+  ],
+  "limits": "Physical before-READY recovery, Shield expiry in other Guardian phases, and C4 remain outside this evidence."
+}

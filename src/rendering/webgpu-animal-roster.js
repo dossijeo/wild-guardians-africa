@@ -4,7 +4,7 @@ import {attachNativeSourcePresentation} from './native-source-presentation.js';
 import {createAnimalCropGpuMotion} from './native-gpu-motion.js';
 import {markRemoteAnimalCropNode} from './remote-clock-bindings.js';
 import {createNativeStationaryGpuTransform} from './native-stationary-gpu-transform.js';
-import {centerSurvivesStrikes,guardianRetreatWitness,nativeAnimalCropPublicationMatches,nativeRetreatBudgetAllowed,nativeCenterPresentationActor,nativeDesertDamagedGatePresentation,nativeDesertIntroductoryRaid,nativePendingNightCenterMatches,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredGuardianRaid,nativeShelteredSavannaCropWave,nativeShelteredWaveCenter,nativeWaveApproachRetirement,nativeWaveCropLossRetirement,nativeWaveCropReservationRetirement,nativeWaveRetreatStop,raidStrikeClips} from '../simulation/raids.js';
+import {centerSurvivesStrikes,guardianRetreatWitness,nativeAnimalCropPublicationMatches,nativeRetreatBudgetAllowed,nativeCenterPresentationActor,nativeDesertDamagedGatePresentation,nativeDesertIntroductoryRaid,nativePendingNightCenterMatches,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredShieldCropRaid,nativeShelteredSavannaCropWave,nativeShelteredWaveCenter,nativeWaveApproachRetirement,nativeWaveCropLossRetirement,nativeWaveCropReservationRetirement,nativeWaveRetreatStop,raidStrikeClips} from '../simulation/raids.js';
 import {copyNativeAnimalCropReference,copyNativeAnimalCropProposal,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,nativeAnimalCropSuccessor,nativeAnimalStrikeClipAge} from '../world/native-animal-crop-resource.js';
 import {centerRuinStrikeCompletions,verifiesCenter} from '../world/native-center-ruin-source.js';
 import {centerRuinApproachEndpoint,matchesNativeAnimalEndpointPose,nativeAnimalApproachEndpoint,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint} from '../world/native-worker-route-recovery.js';
@@ -461,7 +461,7 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
     requestBakedWalk(id,entry);await entry.walkLoad;await entry.walkReady;check();
     // A cold restore can start at a stationary strike with no prior Running
     // admission. Its later terminal hit can publish Retreat before another GO.
-    if(shelteredWave()||nativeShelteredGuardianRaid(state,entry.entity)||nativeShelteredSingleCenterNight(state,entry.entity)||
+    if(shelteredWave()||nativeShelteredShieldCropRaid(state,entry.entity)||nativeShelteredSingleCenterNight(state,entry.entity)||
        travel&&center&&entry.entity.status==='entering'&&nativeCenterPresentationActor(state,entry.entity)){
      requestBakedRun(id,entry,pending);await entry.runReady;check();
      if(!entry.runInstalled)throw Error('Native raid lacks its original running rig');
@@ -552,7 +552,7 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
     const interruptible=route?.kind===26?!['retreat','gate'].includes(route.purpose):
       route?.kind===27&&route.purpose!=='gate'&&entity.attackId==='attack-'+proof.attackId&&(entity.status==='walking'||retreat)&&entity.hitApplied===true;
     if(entry.cropOwner&&interruptible&&impact&&(entity.magicHealth>0||retreat)&&
-       !entity.targetId&&!entity.reservation&&nativeShelteredGuardianRaid(state,entity)&&
+       !entity.targetId&&!entity.reservation&&nativeShelteredShieldCropRaid(state,entity)&&
        impact.at>=route.worldBoundary.effectiveTime&&impact.at<route.endTime&&
        state.events.some(event=>event.type==='GuardianMagicHit'&&event.targetId===id&&event.species===entity.species&&
          event.simulationTime===impact.at&&event.health===impact.health&&event.presentation?.cueAt===impact.impactAt&&

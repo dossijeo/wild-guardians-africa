@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {gunzipSync} from 'node:zlib';
-import {deserialize} from '../src/persistence/snapshots.js';
+import {deserialize,serialize} from '../src/persistence/snapshots.js';
 import {confirmedAnimalPoses} from '../src/rendering/confirmed-animal-poses.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {loadAuthoredCenterTemplates} from '../src/simulation/authored-center-templates.js';
@@ -28,11 +28,17 @@ import {nativeProductionAuthority,untilProduction} from './helpers/native-produc
 for(const [phase,holdFirst,shieldLoss,desert] of [
  ['before-impact',false],['falling',false],['rolling',false],['recovering',false],['recovery-exit',false],['recovery-exit',true],
  ['falling',false,'in READY'],['falling',false,'after GO'],['falling',false,'after submit'],
- ...['before-impact','falling','rolling','recovering','recovery-exit'].map(phase=>[phase,false,null,true])
+ ...['before-impact','falling','rolling','recovering','recovery-exit'].map(phase=>[phase,false,null,true]),
+ ...['in READY','after GO','after submit'].map(cut=>['falling',false,cut,true])
 ])
 test(`the held Guardian fall in ${phase} in ${desert?'Desert':'Savanna'} replays and resumes after the skinned submit (${shieldLoss?`Shield ${shieldLoss}`:holdFirst?'hold first':'retirement first'})`,{timeout:20000},async()=>{
- const fixture=desert?'desierto712-d1-guardian-crop-acquired-strike':'sabana714-d2-before-hyena-paid-crop-raid';
- const source=gunzipSync(readFileSync(new URL(`./fixtures/${fixture}.json.gz`,import.meta.url))).toString();
+ const fixture=desert?(shieldLoss?'desierto712-d1-guardian-shield-acquired-strike':'desierto712-d1-guardian-crop-acquired-strike'):
+  'sabana714-d2-before-hyena-paid-crop-raid';
+ const file=gunzipSync(readFileSync(new URL(`./fixtures/${fixture}.json.gz`,import.meta.url))).toString();
+ const initial=deserialize(file);
+ // Let the real clock expire this Shield while the restored strike's actor is falling.
+ if(desert&&shieldLoss)initial.spells[0].remaining=.85;
+ const source=desert&&shieldLoss?serialize(initial):file;
  const beforeImpact=phase==='before-impact',exiting=phase==='recovery-exit';
  let state=deserialize(source),active,journal,roster,stream,clock,draw,ports,initialPrepared=false,retiredAttempt;
  let awaitingSuccessor=false,successor,releaseSuccessor,rig,shieldDue,oldDrawBoundary,heldShield,shieldHold,interrupted;
@@ -110,7 +116,8 @@ test(`the held Guardian fall in ${phase} in ${desert?'Desert':'Savanna'} replays
   }else{
    for(let step=0;step<400&&!(state.raid?.animals[0]?.status==='walking'&&f.records[0]?.committed);step++)await advance();
   }
-  if(shieldLoss){
+  if(desert&&shieldLoss)shieldDue=state.elapsed+state.spells[0].remaining;
+  else if(shieldLoss){
    while(state.elapsed<981.8-1e-8)await advance();
    const crop=state.plants.find(plant=>plant.id===state.raid.animals[0].targetId);
    const shield={kind:'castShield',id:'guardian-shield-replay',x:crop.x+12,z:crop.z};
@@ -672,17 +679,21 @@ test('Guardian exhaustion leaves through the native Retreat without spending the
  }finally{releaseReady?.();surface.close();rig?.close();await f.close();}
 });
 
-for(const [target,fixture] of [
+for(const [target,fixture,shieldRemains] of [
  ['Savanna center','sabana714-d5-center-acquired-strike'],
- ['Desert crop','desierto712-d1-guardian-crop-acquired-strike']
+ ['Desert crop','desierto712-d1-guardian-crop-acquired-strike'],
+ ['Desert crop with active Shield','desierto712-d1-guardian-shield-acquired-strike',true]
 ])test(`Guardian cancels a disk-restored ${target} strike without issuing its completed-strike receipt`,async()=>{
- const source=gunzipSync(readFileSync(new URL(`./fixtures/${fixture}.json.gz`,import.meta.url))).toString();
- const initial=deserialize(source),animal=initial.raid.animals[0],options=savedNativeAuthorityOptions(source);
+ const file=gunzipSync(readFileSync(new URL(`./fixtures/${fixture}.json.gz`,import.meta.url))).toString();
+ const initial=deserialize(file),animal=initial.raid.animals[0];
+ if(shieldRemains)initial.spells[0].remaining=19;
+ const options=savedNativeAuthorityOptions(shieldRemains?serialize(initial):file);
+ if(shieldRemains)options.chunkKeys=[...new Set([...options.chunkKeys,...Array.from({length:6},(_,cx)=>`${cx},-2`)])];
  const f=await nativeProductionAuthority(initial,options);
  const fetchAsset=async path=>new Response(readFileSync(new URL('../public'+path,import.meta.url)));
  const events=[];
  async function advance(){
-  const result=await f.command({kind:'advance',seconds:.02,steps:2,nightFastForward:false});
+  const result=await f.command({kind:'advance',seconds:shieldRemains ? .05 : .02,steps:2,nightFastForward:false});
   events.push(...result.events);
   for(const key of result.residency?.missing??[])f.command({kind:'addChunk',key});
   await f.present();
@@ -716,6 +727,13 @@ for(const [target,fixture] of [
   for(let i=0;i<800&&!f.records[1]?.committed;i++)await advance();
   assert.equal(f.records[1].kind,'animal-crop-route');
   assert.equal(f.records[1].acquiredReference.bodyId,restored.acquiredReference.bodyId);
+  if(shieldRemains){
+   const snapshot=f.snapshot(),selected=snapshot.raid.animals[0];
+   assert(snapshot.spells[0].remaining>0);
+   assert.notEqual(selected.targetId,animal.targetId);
+   assert.equal(selected.approachShieldId,null);
+   assert.equal(selected.hitsRemaining,animal.hitsRemaining);
+  }
   assert(!events.some(event=>event.attackId===animal.attackId));
   assert.deepEqual(f.faults,[]);
   assert.deepEqual(f.host.inspect().errors,[]);
