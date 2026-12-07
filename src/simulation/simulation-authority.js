@@ -985,7 +985,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     installNativeProduction();
    }finally{if(nativeBodies!==bodies)bodies.dispose();}
   }
-  let nativeGuardianImpact=null,nativeGuardianExit=null;
+  let nativeGuardianImpact=null,nativeGuardianExit=null,guardianShieldExit=null;
   function interruptNativeGuardianMotion(state,animal){
    if(state!==game||!nativeBodies||
       !nativeShelteredShieldCropRaid(game,animal)||session.core.wasm.spatial_body_count()!==1||
@@ -1018,6 +1018,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    if(!nativeGuardianImpactCurrent(state)||animal.magicDown||animal.recovery||
       !record.interrupted.retreat&&!['entering','walking'].includes(animal.status))
     throw Error('Invalid current Guardian impact owner');
+   if(guardianShieldExit?.record===record){
+    if(guardianShieldExit.end!==state.elapsed||guardianShieldExit.reached)
+     throw Error('Guardian exit changed the reserved Shield substep');
+    guardianShieldExit.reached=true;
+    return true;
+   }
    const selected=record.interrupted.retreat?null:targetFor(game,animal,nav);
    if(!record.interrupted.retreat){
     if(!selected?.target||selected.unknown)return true;
@@ -2601,9 +2607,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     // replace Idle with a Home request. The enclosing advance owns publication.
     let at=game.elapsed,workdayRequest=null;
     if(workdayCut)owner.uncommitted={at,worldBoundary:planner.nativeWorldResourceBoundary(),...(guardianCut?{guardian}:{})};
+    let shieldExit=null;
     const advanceBoundary=()=>{
       const dawnSource=shelteredCut?.dawn&&{day:game.day,completedNights:game.completedNights,eventStart:events.length};
-      advanceToExpiry(workdayCut!==null);
+      if(guardianCut?.exits)guardianShieldExit=shieldExit={record:guardian,end:guardianCut.end,reached:false};
+      try{advanceToExpiry(workdayCut!==null);}
+      finally{if(shieldExit)guardianShieldExit=null;}
+      if(shieldExit&&!shieldExit.reached)throw Error('Guardian did not leave Rapier at the reserved Shield substep');
       at=game.elapsed;
       if(dawnSource)dawn=shelteredDawnEvidence(dawnSource,shelteredCut.end);
       if(workdayHome){
@@ -2660,6 +2670,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       owner.commit=result;
       owner.submitted=result.submitted;
       owner.submitted.catch(()=>{});
+    }
+    // Release GO with the interrupted intent still current. The successor
+    // can then pick its route against the acquired world at this same clock.
+    if(shieldExit){
+      if(!resumeNativeGuardianImpact(game,guardian.animal)||
+         !['committed','unchanged'].includes(planner.commitNativeCausalClock({rate:guardianCut.rate,paused:!!game.pauses.length||!!game.result}).status))
+        throw Error('Guardian exit lost its owner after Shield removal');
     }
     if(shelteredCut)shelteredWorkdayShield={
       prepared:result.acquiredWorkdayShield.prepared,acquired:result.worldBoundary,...(dawn?{dawn}:{})};
@@ -5163,9 +5180,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
          const ordinaryRaid=ordinaryShieldRaid();
          if(!crossesCalendar&&rate===1&&end-game.elapsed<=.020000001&&
             typeof session.core.wasm.spatial_guardian_shield_expiry_stage==='function'&&
-            nativeGuardianImpactCurrent(game)&&physics.manager.retainsFallThrough(nativeGuardianImpact.animal.id,duration)&&
-            !game.structures.some(row=>row.status==='collapsing'&&row.collapseRemaining<=end-game.elapsed+1e-9))
-           return expireNativeShield(spell,advanceToExpiry,{guardianCut:{end,rate}});
+            nativeGuardianImpactCurrent(game)&&nativeGuardianImpact.animal.magicDown&&
+            !game.structures.some(row=>row.status==='collapsing'&&row.collapseRemaining<=end-game.elapsed+1e-9)){
+           const retains=physics.manager.retainsFallThrough(nativeGuardianImpact.animal.id,duration);
+           if(retains!==null)return expireNativeShield(spell,advanceToExpiry,{guardianCut:{end,rate,exits:!retains}});
+         }
          const actor=!crossesCalendar&&rate===1&&typeof session.core.wasm.spatial_protected_strike_shield_expiry_stage==='function'&&
            civilShieldPhysicsAvailable()&&(ordinaryRaid||qualifyAnimalCrop&&qualifyShieldExpiry)&&game.raid?.animals[0];
          const strike=actor?.status==='attacking'&&actor.approachShieldId===spell.id&&

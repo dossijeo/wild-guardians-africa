@@ -100,7 +100,7 @@ export class BeastCombatPhysics{
  }
  retainsFallThrough(id,dt){
   const entry=this.entries.get(id);
-  return !!entry&&(!entry.recovery||entry.recoveryAge+dt<entry.recovery.duration);
+  return entry?(!entry.recovery||entry.recoveryAge+dt<entry.recovery.duration):null;
  }
  step(state,dt){
   const started=performance.now();this.stats.recoveryFollowMs=0;this.stats.solverMs=this.stats.solverSteps=this.stats.bindingMs=this.stats.recoverySetupMs=this.stats.creationMs=0;

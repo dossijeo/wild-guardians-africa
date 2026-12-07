@@ -1,5 +1,9 @@
 # Objetivo activo: completar la migración integrada Wild Guardians
 
+En Desierto 712, la retirada de Escudo y la salida de Rapier ya comparten un subpaso. GO adquiere la retirada antes de que Route26 elija el cultivo. El relevo de Draw mantiene la solicitud y la pose del cuerpo original, y el sucesor se presenta a edad cero. [Recibo del corte exacto](performance/native-desert-guardian-shield-exit-20261207.json).
+
+El build WebGPU empaqueta el juego. La verificación de tamaño para itch.io sigue abierta desde la revisión anterior, con 1.251 archivos y unos 790 MB frente a los límites del verificador de 1.000 archivos y 500 MB. [Medición de ambos paquetes](performance/native-desert-guardian-shield-exit-20261207.json).
+
 La retirada de Escudo durante el rodamiento y la recuperación del facóquero de Desierto 712 comparte el corte reservado de la caída. El sustituto de Draw retoma el cuerpo y el tiempo del corte. Si una orden del tutorial ya espera respuesta, Hosted registra el corte congelado y conserva la orden para después del relevo. [Pruebas de Game, WASM, Hosted y NVIDIA](performance/native-desert-guardian-shield-active-phases-20261207.json).
 
 La autoridad rechaza un Ataque del Guardián si el Strike27 restaurado aún espera sus recursos. La prueba retuvo la preparación, verificó la misma incursión y el mismo saldo y reenvió el mismo ID tras adquirir Strike27. Desde Continuar en NVIDIA, el primer intento fue rechazado a 432,10 s. El reintento confirmó un solo golpe del Guardián y Route26 retomó el cuerpo 1. Pasaron 271 pruebas. [Recibo](performance/native-desert-guardian-crop-strike-20261207.json).

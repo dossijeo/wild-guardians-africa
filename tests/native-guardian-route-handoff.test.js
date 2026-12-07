@@ -25,27 +25,31 @@ import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
 import {originalRig} from './helpers/native-animal-crop-rig.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 
-for(const [phase,holdFirst,shieldLoss,desert,queuedTutorial] of [
+for(const [phase,holdFirst,shieldLoss,desert,queuedTutorial,shieldAtExit] of [
  ['before-impact',false],['falling',false],['rolling',false],['recovering',false],['recovery-exit',false],['recovery-exit',true],
  ['falling',false,'in READY'],['falling',false,'after GO'],['falling',false,'after submit'],
  ...['before-impact','falling','rolling','recovering','recovery-exit'].map(phase=>[phase,false,null,true]),
  ...['falling','rolling','recovering'].flatMap(phase=>
   ['in READY','after GO','after submit'].map(cut=>[phase,false,cut,true])),
- ['recovering',false,'after GO',true,true]
+ ['recovering',false,'after GO',true,true],
+ ['recovering',false,'in READY',true,false,true],
+ ['recovery-exit',false,'after GO',true,false,true],
+ ['recovery-exit',false,'after submit',true,false,true]
 ])
-test(`the held Guardian fall in ${phase} in ${desert?'Desert':'Savanna'} replays and resumes after the skinned submit (${shieldLoss?`Shield ${shieldLoss}`:holdFirst?'hold first':'retirement first'}${queuedTutorial?', tutorial in flight':''})`,{timeout:20000},async()=>{
+test(`the held Guardian fall in ${phase} in ${desert?'Desert':'Savanna'} replays and resumes after the skinned submit (${shieldLoss?`Shield ${shieldLoss}`:holdFirst?'hold first':'retirement first'}${queuedTutorial?', tutorial in flight':''}${shieldAtExit?', expiry at exit':''})`,{timeout:20000},async()=>{
  const fixture=desert?(shieldLoss?'desierto712-d1-guardian-shield-acquired-strike':'desierto712-d1-guardian-crop-acquired-strike'):
   'sabana714-d2-before-hyena-paid-crop-raid';
  const file=gunzipSync(readFileSync(new URL(`./fixtures/${fixture}.json.gz`,import.meta.url))).toString();
  const initial=deserialize(file);
  // Let the real clock expire this Shield in each phase of the restored actor's fall.
- if(desert&&shieldLoss)initial.spells[0].remaining={falling:.85,rolling:6.1,recovering:9}[phase];
+ if(desert&&shieldLoss)initial.spells[0].remaining=shieldAtExit?12.05:{falling:.85,rolling:6.1,recovering:9}[phase];
  const source=desert&&shieldLoss?serialize(initial):file;
  const beforeImpact=phase==='before-impact',exiting=phase==='recovery-exit';
  let state=deserialize(source),active,journal,roster,stream,clock,draw,ports,initialPrepared=false,retiredAttempt;
  let awaitingSuccessor=false,successor,releaseSuccessor,rig,shieldDue,oldDrawBoundary,heldShield,shieldHold,interrupted;
  const loss={forLostDraw:true,lossHoldId:60};
  const options=savedNativeAuthorityOptions(source);
+ if(shieldAtExit)options.chunkKeys=[...new Set([...options.chunkKeys,...Array.from({length:6},(_,cx)=>`${cx},-2`)])];
  const shieldAuthority=shieldLoss?{
   nativeWorkerLifecycle:true,drawCropCohort:true,
   getTerrainManifest:()=>manifest,
@@ -72,18 +76,18 @@ test(`the held Guardian fall in ${phase} in ${desert?'Desert':'Savanna'} replays
   return {cx,cz,revision:1};
  })};
  const f=await nativeProductionAuthority(state,{...options,...shieldAuthority,async onPrepare(record,{signal}={}){
+  if(exiting&&initialPrepared&&!awaitingSuccessor&&record.kind==='animal-crop-route'){
+   retiredAttempt=record;
+   if(!signal.aborted)return new Promise(resolve=>signal.addEventListener('abort',resolve,{once:true}));
+  }
   if(shieldLoss&&record.kind.startsWith('animal-crop-')){
-   const snapshot=f.snapshot();
+   const snapshot=shieldAtExit&&!interrupted?state:f.snapshot();
    rig??=await originalRig(snapshot,manifest);
    rig.update(snapshot);
    await rig.prepare(record.resources,signal);
   }
-  if(exiting&&initialPrepared&&!awaitingSuccessor){
-   retiredAttempt=record;
-   if(!signal.aborted)return new Promise(resolve=>signal.addEventListener('abort',resolve,{once:true}));
-  }
   initialPrepared=true;
-  if(!awaitingSuccessor||successor)return;
+  if(!awaitingSuccessor||successor||record.kind!=='animal-crop-route')return;
   successor=record;return new Promise(resolve=>{releaseSuccessor=resolve;});
  }});
  const session='guardian-fall-replay',publication=result=>({...result,kind:'result',session});
@@ -166,7 +170,7 @@ test(`the held Guardian fall in ${phase} in ${desert?'Desert':'Savanna'} replays
    assert(active);
    assert.equal(active.visualTransition??state.raid.animals[0].magicDown?.phase,phase);
   }
-  if(exiting)assert(retiredAttempt&&!retiredAttempt.committed);
+  if(exiting&&!shieldAtExit)assert(retiredAttempt&&!retiredAttempt.committed);
   let shieldRemoval;
   if(interrupted){
    const cut=interrupted.pendingRuinRecoveryCut,prepared=heldShield.resources.preparedWorkdayShield;
@@ -289,7 +293,12 @@ test(`the held Guardian fall in ${phase} in ${desert?'Desert':'Savanna'} replays
   assert.equal(guardianFall.quota,animal.hitsRemaining);
   assert.equal(replacement.publicationSequence,retained.through);
   if(exiting){
-   assert(sameGuardianPendingRequest(guardianFall.pending,{
+   if(shieldAtExit){
+    assert.equal(guardianFall.pending.targetId,3);
+    assert.equal(guardianFall.pending.bodyId,guardianFall.body);
+    assert.equal(guardianFall.pending.requestSequence,guardianFall.revocation+1);
+    assert.equal(guardianFall.at,worldBoundary.effectiveTime);
+   }else assert(sameGuardianPendingRequest(guardianFall.pending,{
     ...retiredAttempt.resources.reference,authorityEpoch:worldBoundary.authorityEpoch,nativeSession:worldBoundary.nativeSession}));
    assert.throws(()=>copyRecoveredGuardianFall({...guardianFall,pending:{...guardianFall.pending,bodyId:guardianFall.body+1}},worldBoundary),/Invalid held Guardian fall/);
    assert.throws(()=>copyRecoveredGuardianFall({...guardianFall,pending:undefined},worldBoundary),/Invalid held Guardian fall/);
@@ -336,6 +345,7 @@ test(`the held Guardian fall in ${phase} in ${desert?'Desert':'Savanna'} replays
   let continuedAt=at;
   if(interrupted){
    const cut=interrupted.pendingRuinRecoveryCut;
+   if(shieldAtExit)awaitingSuccessor=true;
    const retried=await settle(Promise.resolve(f.command({kind:'advance',
     seconds:cut.substepRemainingSeconds??cut.remainingSeconds,steps:1,nightFastForward:false})));
    await untilProduction(f,()=>f.records.some(record=>record.resources.kind===4&&record.committed));
@@ -343,6 +353,11 @@ test(`the held Guardian fall in ${phase} in ${desert?'Desert':'Savanna'} replays
    assert.notEqual(removal.resources.ticket,heldShield.resources.ticket);
    assert.equal(removal.commit.worldBoundary.effectiveTime,heldShield.resources.preparedWorkdayShield.end);
    assert.deepEqual(JSON.parse(retried.snapshot).spells,[]);
+   if(shieldAtExit){
+    state=JSON.parse(retried.snapshot);
+    assert.equal(state.raid.animals[0].targetId,'plant-3');
+    assert.equal(confirmedAnimalPoses(retried,state).get(animal.id)?.visualTransition,'recovery-exit');
+   }
    await settle(removal.packet.presented);
    assert.deepEqual(draw.host.inspect().nativeRouteFrame.worldBoundary,removal.commit.worldBoundary);
    continuedAt=retried.elapsed;
@@ -387,14 +402,15 @@ test(`the held Guardian fall in ${phase} in ${desert?'Desert':'Savanna'} replays
    roster.setPoses(confirmedAnimalPoses(released,visible));roster.sync();
   }
   assert.equal(roster.guardianRecoveryExitPending(ref),false);
-  if(exiting){
-   assert.equal(ref.requestSequence,guardianFall.pending.requestSequence);
-   assert.notEqual(ref.worldBoundary.ticket,retiredAttempt.resources.reference.worldBoundary.ticket);
+  if(exiting||shieldAtExit){
+   if(exiting)assert.equal(ref.requestSequence,guardianFall.pending.requestSequence);
+   if(retiredAttempt)assert.notEqual(ref.worldBoundary.ticket,retiredAttempt.resources.reference.worldBoundary.ticket);
+   if(shieldAtExit)assert(ref.worldBoundary.ticket>worldBoundary.ticket);
    releaseSuccessor();
    await untilProduction(f,()=>successor.committed);
-   assert.equal(successor.acquiredReference.requestSequence,guardianFall.pending.requestSequence);
+   assert.equal(successor.acquiredReference.requestSequence,ref.requestSequence);
    assert.equal(successor.acquiredReference.bodyId,guardianFall.body);
-   assert.equal(retiredAttempt.committed,false);
+   if(retiredAttempt)assert.equal(retiredAttempt.committed,false);
   }
   assert.deepEqual([...draw.errors,...f.faults],[]);
  }finally{
