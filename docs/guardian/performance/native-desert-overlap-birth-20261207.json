@@ -291,5 +291,19 @@
     "controls": {"concurrentFlightAndClearCorridor": "2/2", "thirdImpactAndClearCorridor": "2/2", "retreatBoundaryAndClearCorridor": "2/2", "separateGameReference": "1/1"},
     "canonicalBinariesInstalled": false
   },
-  "boundary": "The private run matches all three center impact times and the worker's flight up to the final impact. Deterministic Draw submits Home18 with the third Strike27 still bound. The retreat substep, raid completion on the original corridor, save/reload and real GPU remain open."
+  "privateRetreatRequest": {
+    "scope": "Same private WASM. A bridge projection checks the active Home binding against the exact GetUp request and the consumed center strike against the logical hit. It keeps both receipts independent because Home was acquired after the strike.",
+    "strike": {"attackId": 29216, "ticket": 16, "body": 2, "finishedAt": 21.059999999999764, "recordedHomeAssignment": 0},
+    "activeHome": {"assignment": 19, "ticket": 18, "body": 1, "spawnSequence": 29208, "recoveryHit": 29209},
+    "ordinaryProjection": "Finished native strike exists. The bridge returns null, and Game rejects its next cohort before the substep.",
+    "exactHomeProjection": {
+      "nativePlanResult": 1, "eventId": "event-29219", "eventAt": 21.079999999999764,
+      "requestSequence": 21, "executionMode": 1, "productionStatus": "unsupported",
+      "pose": {"x": -16.507139205932617, "z": 0.01868751458823681, "heading": 1.5392858873522324, "phase": 0.36477016314939387},
+      "firstStepExecuted": false
+    },
+    "controls": {"ordinaryProjectionAndClearCorridor": "2/2", "exactHomeProjectionAndClearCorridor": "2/2"},
+    "canonicalBinariesInstalled": false
+  },
+  "boundary": "The private run matches all three center impact times and the worker's flight up to the final impact. Deterministic Draw submits Home18 with the third Strike27 still bound. The subsequent retreat request matches the reference event and time, while the animal remains at the impact pose. Retreat acquisition, first movement, raid completion on the original corridor, save/reload and real GPU remain open."
 }
