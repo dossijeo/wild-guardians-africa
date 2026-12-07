@@ -376,7 +376,7 @@ for(const {label,castAt,offset,kind,purpose,status,terminal=false,pendingKind=nu
  }finally{releasePending?.();await f.close();stop?.abort();rig?.close();}
 });
 
-for(const variant of ['held strike','submitted fall','forged revocation'])test('Shield expiry during a Guardian fall: '+variant,async()=>{
+for(const variant of ['held strike','submitted fall','forged revocation','retained approach'])test('Shield expiry during a Guardian fall: '+variant,async()=>{
  const source=gunzipSync(readFileSync(new URL('./fixtures/sabana714-d2-before-hyena-paid-crop-raid.json.gz',import.meta.url))).toString();
  const initial=deserialize(source),options=savedNativeAuthorityOptions(source);
  const manifest={epoch:'guardian-shield-expiry',chunks:options.chunkKeys.map(key=>{
@@ -428,11 +428,13 @@ for(const variant of ['held strike','submitted fall','forged revocation'])test('
   await settle(f,f.authority.finishNativeStructureCommand(shield));
   const {polygonId}=checkpoint(f).nativeAuthorityCheckpoint.shieldOwners[0];
   const due=cast.elapsed+20;
-  while(state.elapsed+.1<due-.75)state=await step();
+  const approach=variant==='retained approach',lead=approach?8:.75;
+  while(state.elapsed+.1<due-lead)state=await step();
   const animal=state.raid.animals[0],sourceSequence=f.command({kind:'snapshot'}).sequence;
   const attack={kind:'castAttack',id:'guardian-interrupts-shield-strike',targetId:animal.id,x:animal.x,z:animal.z};
-  const strike=f.records.findLast(record=>record.kind==='animal-crop-strike'&&record.committed);
-  assert(strike);
+  const motion=f.records.findLast(record=>record.kind===(approach?'animal-crop-route':'animal-crop-strike')&&record.committed);
+  assert(motion);
+  if(approach)assert(motion.acquiredReference.worldBoundary.ticket<f.records.find(record=>record.resources.kind===3).resources.worldBoundary.ticket);
   await withAuthoredAssets(()=>f.authority.prepareBeastAttack({...attack,sequence:sourceSequence+1}));
   const impact=f.command(attack);
   assert.equal(impact.value,true,impact.rejection);
@@ -440,7 +442,7 @@ for(const variant of ['held strike','submitted fall','forged revocation'])test('
   assert.equal(state.raid.animals[0].magicDown.phase,'falling');
   if(variant==='submitted fall')await settle(f,f.drawCropCohort(state.elapsed));
   const before=f.host.inspect().nativeRouteFrame;
-  assert.equal(before.bindings.some(row=>row.nativeAnimalCrop?.kind===27),variant!=='submitted fall');
+  assert.equal(before.bindings.some(row=>row.nativeAnimalCrop?.kind===(approach?26:27)),variant!=='submitted fall');
   const expire=async()=>{
    while(state.spells.length&&state.elapsed<due+.1)state=await step();
   };
@@ -458,7 +460,7 @@ for(const variant of ['held strike','submitted fall','forged revocation'])test('
   const proof=removal.resources.nativeShieldCropExpiry;
   assert.equal(proof.version,2);
   assert.equal(proof.hitAt,impact.elapsed);
-  assert.deepEqual(proof.reference,strike.acquiredReference);
+  assert.deepEqual(proof.reference,motion.acquiredReference);
   assert.equal(proof.polygonId,polygonId);
   assert(Math.abs(proof.worldBoundary.effectiveTime-due)<1e-8);
   await settle(f,removal.packet.presented);
@@ -467,6 +469,7 @@ for(const variant of ['held strike','submitted fall','forged revocation'])test('
   assert.deepEqual(frame.bindings,[]);
   assert.equal(lastStep.physicsPose.actorId,animal.id);
   assert.equal(lastStep.physicsPose.active,true);
+  if(approach)assert.equal(state.raid.animals[0].magicDown.phase,'recovering');
   assert.equal(state.raid.animals[0].hitsRemaining,animal.hitsRemaining);
   assert.equal(state.plants.find(plant=>plant.id===crop.id).attackHitPoints,crop.attackHitPoints);
   assert.equal(state.events.filter(event=>event.type==='GuardianMagicHit'&&event.targetId===animal.id).length,1);

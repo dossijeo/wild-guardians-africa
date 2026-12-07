@@ -983,8 +983,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    if(state!==game||!nativeBodies||
       !nativeShelteredSavannaCropRaid(game,animal)||session.core.wasm.spatial_body_count()!==1||
       !game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))return false;
-   const motion=animal.status==='attacking'?planner.nativeAnimalCropStrikeExecution(animal.id):
-    planner.nativeAnimalCropRouteExecution(animal.id);
+   // A Shield that missed this route can advance the world ticket while
+   // WASM continues to own the exact same acquired animal binding.
+   const motion=animal.status==='attacking'?planner.nativeAnimalCropStrikeExecution(animal.id,{sharedCut:true}):
+    planner.nativeAnimalCropRouteExecution(animal.id,{sharedCut:true});
    if(!motion||motion.bodyId!==nativeBodies.id(animal.id)||motion.binding.reference.purpose==='retreat')return false;
    const interrupted=planner.interruptNativeGuardianMotion(animal,motion);
    if(!interrupted)throw Error('Guardian hit did not release the acquired animal motion');

@@ -252,6 +252,11 @@ preparado carece del permiso anterior. Los controles pasan con el último
 Strike27 todavía retenido y con la caída ya presentada. Una revocación
 adulterada se rechaza antes de adquirir kind4.
 
+El alta de un Escudo fuera del corredor puede cambiar el ticket del mundo
+y conservar Route26. El Guardián usa ese mismo permiso todavía vigente en
+WASM. El control interrumpe la marcha antes de que llegue al cultivo y
+retira el Escudo durante la recuperación de la hiena.
+
 NVIDIA presentó el Strike27 restaurado en el cuadro 58 a 991,10 s, con el
 cuerpo 1 y 0,20 s del clip ya transcurridos. La prueba fijó 0,85 s restantes
 de Escudo en el guardado de calificación. El READY retenido conservó el
