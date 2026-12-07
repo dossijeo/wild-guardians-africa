@@ -341,5 +341,20 @@
     "controls": {"wrongHomeAndClearCorridor": "2/2", "nativeExecutionGuardAndClearCorridor": "2/2", "executedRouteAndClearCorridor": "2/2"},
     "canonicalBinariesInstalled": false
   },
-  "boundary": "The private run matches all three center impact times and the worker's flight up to the final impact. Deterministic Draw submits Home18 first with Strike27 and later with the direct Retreat26. The retreat event is on time, but the first submitted retreat age is zero, one substep behind the reference pose. Exact substep consumption, raid completion on the original corridor, save/reload and real GPU remain open."
+  "privateExactRetreat": {
+    "scope": "Game, the existing private execution WASM, production admission ports and deterministic Draw. The test schedules the verified direct route when the final strike finishes. Pending and acquired resources retain the standing semantic pose until the next Game substep. The ordinary retreat fact is emitted when that substep consumes the first native sample.",
+    "wasmSha256": "b307ccaaa1de3d1cfa21969fe9af5f36b847f97cbea33e16c798635dc5393d79",
+    "retreatAcquisition": {"worldTicket": 20, "at": 21.059999999999764, "relativeTime": 0, "homeRelativeTime": 3.499999761581421},
+    "firstStep": {"at": 21.079999999999764, "event": "event-29219/AnimalRetreating", "drawnRetreatAge": 0.019999999552965164,
+      "animal": {"x": -16.583138177923416, "z": 0.018292221859578357, "phase": 0.38477016314939344, "yaw": -1.5759975703602758},
+      "worker": {"x": -10.900244932562854, "z": 3, "phase": 26.769999999999925}},
+    "raidEnd": {"lastPublishedAt": 21.999999999999744, "eventAt": 22.019999999999744, "event": "event-29220/RaidEnded", "published": false,
+      "worker": {"status": "arriving", "raidReturn": true, "retainedAdmission": "native-home", "body": 1,
+        "deltaOriginX": -8.6922449325629, "executedHomeX": -8.644244932562902, "referenceFarmX": -8.713844932562667, "z": 3},
+      "primaryError": "Native intent delta was rejected; rebuild from a saved state",
+      "resetError": "Native Home restoration requires a fresh physical world"},
+    "controls": {"exactFirstStepAndClearCorridor": "2/2", "wrongHomeAndClearCorridor": "2/2"},
+    "canonicalBinariesInstalled": false
+  },
+  "boundary": "The private run matches all three center impact times and the worker's flight. Deterministic Draw submits Home18 with Strike27 and then with direct Retreat26. The first retreat step, submitted clock age and exhaustion event align with the Game reference. At RaidEnded the worker changes semantic owner while Home18 advances its old corridor, so the resulting publication is rejected. The Home-to-Farm handoff, save/reload and real GPU remain open."
 }
