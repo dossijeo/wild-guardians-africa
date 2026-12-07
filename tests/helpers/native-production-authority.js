@@ -115,10 +115,10 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
    const recoveryExit=lastActorPacket?.cropBinding&&confirmedRecoveryExit==='animal-'+lastActorPacket.cropBinding.reference.actorId;
 
    const workday=resources.preparedWorkdayShield;
-   const strikeClock=workday?.version===3?{preparedWorkdayShield:workday,nativeWorldBoundary:workday.boundary,
+   const strikeClock=workday?.strike?{preparedWorkdayShield:workday,nativeWorldBoundary:workday.boundary,
      clock:{...clock,elapsed:workday.boundary.effectiveTime,safeUntil:workday.end,paused:false,
       segments:[{start:workday.boundary.effectiveTime,end:workday.end,rate:1,realDuration:workday.end-workday.boundary.effectiveTime}]}}:null;
-   const packet=strikeClock?await prepareExistingGroup(graphics,lastActorPacket.cropGroup,strikeClock,options.signal):resources.preparedWorkdayShield?
+   const packet=strikeClock?await prepareExistingGroup(graphics,workday.version===3?lastActorPacket.cropGroup:[],strikeClock,options.signal):resources.preparedWorkdayShield?
       await preparedWorldDraw({...graphics,clock},resources.worldBoundary,0,options.signal,(()=>{
        const start=resources.worldBoundary.effectiveTime,end=resources.preparedWorkdayShield.home?.requestedAt??resources.preparedWorkdayShield.end;
        const rate=resources.preparedWorkdayShield.rate??1;

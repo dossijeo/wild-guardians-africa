@@ -1,5 +1,5 @@
 import {gateRuinAnimalRoute} from '../world/native-barrier-addition.js';
-import {workdaySource,verifiesWorkday,workdayShieldEnd,workdayShieldRate} from '../world/native-shield-workday.js';
+import {workdaySource,verifiesWorkday,workdayShieldEnd,workdayShieldRate,workdayShieldCompletedStrike} from '../world/native-shield-workday.js';
 import {regionalWaterKey} from '../world/river-ground-recipe.js';
 import {createRiverGroundPreparer} from './river-ground-preparer.js';
 import {nativeHomeWorkerStatus,sameNativeHomeRequestReference} from '../world/native-home-request-reference.js';
@@ -241,7 +241,8 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    const {signal:proposalSignal,proposedWorldBoundary,retainsNativeAssignments=false,stopEffects=null,proposalOwner=null,nativeShieldProposal=null,nativeCenterRuin=null}=options;
    const completingStrikes=centerRuinStrikeCompletions(nativeCenterRuin);
    const shieldExpiry=nativeShieldProposal?.nativeShieldCropExpiry;
-   const terminalCrop=shieldExpiry?.version===2||shieldExpiry?.completionSequence!==undefined||completingStrikes.length>0;
+   const workdayStrike=workdayShieldCompletedStrike(nativeShieldProposal?.preparedWorkdayShield);
+   const terminalCrop=!!workdayStrike||shieldExpiry?.version===2||shieldExpiry?.completionSequence!==undefined||completingStrikes.length>0;
    const strikeParts=[];
    const stopProtocol=terrainStopWireProtocol(options,'Native stopped Surface mixes source families');
    const stopTemplate=stopProtocol?stopProtocol.codec.copyReference(options[stopProtocol.wireTemplateField]):null;
@@ -319,7 +320,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       strikeParts.push(part);parts.push(part);
      }
      const cropExpiry=nativeShieldProposal?.nativeShieldCropExpiry;
-     const shieldStop=nativeShieldProposal?.nativeShieldCropStop??(cropExpiry?.completionSequence===undefined?null:cropExpiry);
+     const shieldStop=workdayStrike??nativeShieldProposal?.nativeShieldCropStop??(cropExpiry?.completionSequence===undefined?null:cropExpiry);
      if(shieldStop){
       terrainSupport??=createConfirmedTerrainSupport({residency,biome:state.biome});
       const support=terrainSupport.prepareShieldCropStop(shieldStop);
@@ -392,7 +393,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       if(!sameNativeVillageFoundation(village,final)||!sameNativeWorldBoundary(proposedWorldBoundary,worldBoundary))throw Error('Native village lost its final boundary');
       villagePart.acceptVillageFoundation(final);
      }catch(error){raw?.abort();preparedFrame?.abort();unblock();throw error;}
-     try{if(hasOtherTerrainStopField(data,'bindingField',stopProtocol))throw Error('Native stopped Surface mixes final source families');const proof=data.acquiredWorkdayShield??(nativeCenterRuin?data.nativeCenterRuin:barrierTemplate?copyNativeBarrierAdditionAttestation(data.nativeBarrierAdditionBinding):stopTemplate?stopProtocol.codec.copyAttestation(data[stopProtocol.bindingField]):null);if(barrierTemplate&&!sameNativeWorldBoundary(proof.reference.worldBoundary,worldBoundary))throw Error('Native solid additions lost their final boundary');if(stopTemplate&&proof){if(!proof.projection||!stopProtocol.codec.sameReference(proof.preparedReference,stopTemplate)||!sameNativeWorldBoundary(proof.reference.worldBoundary,worldBoundary))throw Error('Native stopped Surface lost its final source');for(const part of stoppedParts)part.acceptNativeStopBinding?.(proof);}if(barrierTemplate)for(const part of stoppedParts)part.acceptNativeBarrierBinding?.(proof);if(nativeCenterRuin){if(!verifiesCenter(nativeCenterRuin,worldBoundary,proof))throw Error('Native center ruin lost its final boundary');stoppedParts[0].acceptCenterRuin(worldBoundary,proof);for(const part of strikeParts)part.accept(proof);}if(shieldCropPart)shieldCropPart.accept(data.resources.nativeShieldCropStop??data.resources.nativeShieldCropExpiry);if(plant){if(!plantPart)throw Error('Native plant lacks its prepared crop mesh');plantPart.acceptPlantPlacement();}const result=raw?.commit()??true;if(result!==true)throw Error('Native prepared terrain batch not retained');if(preparedFrame){if(!preparedFrame.commit(worldBoundary,proof))throw Error('Native prepared terrain commands not retained');void preparedFrame.presented.then(unblock,error=>{unblock();if(!closed&&!proposalOwner)onError(error);});}else unblock();plantPart?.committed();return true;}catch(error){plantPart?.rollbackPlacement();preparedFrame?.abort();unblock();throw error;}},
+     try{if(hasOtherTerrainStopField(data,'bindingField',stopProtocol))throw Error('Native stopped Surface mixes final source families');const proof=data.acquiredWorkdayShield??(nativeCenterRuin?data.nativeCenterRuin:barrierTemplate?copyNativeBarrierAdditionAttestation(data.nativeBarrierAdditionBinding):stopTemplate?stopProtocol.codec.copyAttestation(data[stopProtocol.bindingField]):null);if(barrierTemplate&&!sameNativeWorldBoundary(proof.reference.worldBoundary,worldBoundary))throw Error('Native solid additions lost their final boundary');if(stopTemplate&&proof){if(!proof.projection||!stopProtocol.codec.sameReference(proof.preparedReference,stopTemplate)||!sameNativeWorldBoundary(proof.reference.worldBoundary,worldBoundary))throw Error('Native stopped Surface lost its final source');for(const part of stoppedParts)part.acceptNativeStopBinding?.(proof);}if(barrierTemplate)for(const part of stoppedParts)part.acceptNativeBarrierBinding?.(proof);if(nativeCenterRuin){if(!verifiesCenter(nativeCenterRuin,worldBoundary,proof))throw Error('Native center ruin lost its final boundary');stoppedParts[0].acceptCenterRuin(worldBoundary,proof);for(const part of strikeParts)part.accept(proof);}if(shieldCropPart)shieldCropPart.accept(workdayShieldCompletedStrike(data.acquiredWorkdayShield?.prepared)??data.resources.nativeShieldCropStop??data.resources.nativeShieldCropExpiry);if(plant){if(!plantPart)throw Error('Native plant lacks its prepared crop mesh');plantPart.acceptPlantPlacement();}const result=raw?.commit()??true;if(result!==true)throw Error('Native prepared terrain batch not retained');if(preparedFrame){if(!preparedFrame.commit(worldBoundary,proof))throw Error('Native prepared terrain commands not retained');void preparedFrame.presented.then(unblock,error=>{unblock();if(!closed&&!proposalOwner)onError(error);});}else unblock();plantPart?.committed();return true;}catch(error){plantPart?.rollbackPlacement();preparedFrame?.abort();unblock();throw error;}},
     abort(){if(!active)return false;active=false;preparedFrame?.abort();unblock();return raw?.abort()??true;},identityFor:payload=>raw?.identityFor?.(payload)??null};
   }
   const nativePublicationWaiters=new Set();
@@ -745,7 +746,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       finished=true;callerSignal?.removeEventListener('abort',abort);item.descriptor={phase:'adopting',worldBoundary:actual};item.acquiredWorld={kind:ruin?4:shield?proposal.kind:barrier?2:stop.codec.kind,proof,worldBoundary:actual,centerRuin:ruin};
       // The actual empty terrain publication must adopt this exact acquired
       // packet. It cannot borrow a motor boundary or bypass terrain history.
-      if(stop||shieldStop||cropExpiry)nativeRouteResourceRevision++;nativeRouteRejected=false;nativePickPresentation=raw.presented;onSelectableChange();
+      if(stop||shieldStop||cropExpiry||workday?.version===4)nativeRouteResourceRevision++;nativeRouteRejected=false;nativePickPresentation=raw.presented;onSelectableChange();
       void raw.presented.then(async()=>{
        if(nativePickPresentation===raw.presented)nativePickPresentation=null;
        const adoptPublication=async()=>{

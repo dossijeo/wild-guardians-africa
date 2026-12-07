@@ -4254,9 +4254,9 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
 
           if(shield.workdayCut.strike){
             const strike=shield.workdayCut.strike;
-            workday=workdaySource({version:3,boundary:worldBoundary,previous:nativeWorldBoundary(),initialClock:clock.clockSequence,
+            workday=workdaySource({version:end>=strike.reference.endTime?4:3,boundary:worldBoundary,previous:nativeWorldBoundary(),initialClock:clock.clockSequence,
               intent:clock.intentSequence,end,strike,shield:pendingShield});
-            shieldStrikeProposal={version:1,worldBoundary:{...worldBoundary,effectiveTime:end},previous:workday.previous,strike};
+            if(workday.version===3)shieldStrikeProposal={version:1,worldBoundary:{...worldBoundary,effectiveTime:end},previous:workday.previous,strike};
             return {...captured,preparedWorkdayShield:workday};
           }
           if(!cycle){

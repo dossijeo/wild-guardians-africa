@@ -1,5 +1,5 @@
 import {gateRuinAnimalRoute} from '../world/native-barrier-addition.js';
-import {workdaySource,sameWorkday,verifiesWorkday,workdayShieldEnd,workdayShieldIntentDelta,workdayShieldRate} from '../world/native-shield-workday.js';
+import {workdaySource,sameWorkday,verifiesWorkday,workdayShieldEnd,workdayShieldIntentDelta,workdayShieldRate,workdayShieldCompletedStrike} from '../world/native-shield-workday.js';
 import {sameNativeHomeRequestReference} from '../world/native-home-request-reference.js';
 import {recoveredStoppedGates,recoveredStoppedGateSamplesMatch,stopFields} from "../world/native-stop24-task-recovery.js";
 import {carryStopSubmission,nativeStoppedGateClockMatches} from '../world/native-worker-route-stop-codec.js';
@@ -2681,7 +2681,8 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
              const cut=workdaySource(message.preparedWorkdayShield);
              if(!sameWorkday(cut,pending?.metadata?.preparedWorkdayShield)||!sameNativeWorldBoundary(cut.boundary,preparedWorldBoundary)||
                 !sameNativeWorldBoundary(cut.previous,nativeWorldBoundary)||cut.initialClock!==message.clockSequence||
-                cut.intent!==message.sequence||(cut.version===3?!protectedShieldStrikeClock(quiescenceBindings(),cut.strike):cut.version===2?quiescenceBindings().some(binding=>binding.nativeClockKey):
+                cut.intent!==message.sequence||(cut.version===4?
+                  quiescenceBindings().some(binding=>binding.nativeClockKey)||!protectedShieldStrikeClock(active?.admittedClockBindings??[],cut.strike):cut.version===3?!protectedShieldStrikeClock(quiescenceBindings(),cut.strike):cut.version===2?quiescenceBindings().some(binding=>binding.nativeClockKey):
                   !routeControl.workdayIdleCurrent(cut.idle)||!quiescenceBindings().some(binding=>binding.semantic==='relative'&&
                     nativeIdleCycleAttestationCovers(cut.idle,binding.nativeIdleCycle))))
                throw Error('Workday Shield hold differs from the civil cohort');
@@ -2835,7 +2836,9 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                   !sameNativeWorldBoundary(cut.previous,nativeWorldBoundary)||!verifiesWorkday(cut,boundary,message.acquiredWorkdayShield)||
                   status.sequence!==hold.sequence+workdayShieldIntentDelta(cut)||status.clock.clockSequence!==hold.clockSequence+1||
                   status.clock.rate!==workdayShieldRate(cut)||
-                  (cut.version===3?!protectedShieldStrikeClock(pending.preparedClockBindings,cut.strike):cut.version===2?pending.preparedClockBindings.some(binding=>binding.nativeClockKey):
+                  (cut.version===4?pending.preparedClockBindings.some(binding=>binding.nativeClockKey)||
+                    !routeControl.shieldCropExpirySource(workdayShieldCompletedStrike(cut))?.retired():
+                    cut.version===3?!protectedShieldStrikeClock(pending.preparedClockBindings,cut.strike):cut.version===2?pending.preparedClockBindings.some(binding=>binding.nativeClockKey):
                     !routeControl.workdayHomeCurrent(cut.home)||!pending.preparedClockBindings.some(binding=>binding.semantic==='relative'&&
                       nativeIdleCycleAttestationCovers(cut.idle,binding.nativeIdleCycle))))throw Error('Workday Shield GO differs from the civil cohort');
                pending.admittedWorldBoundary=boundary;
