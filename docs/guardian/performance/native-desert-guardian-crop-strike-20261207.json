@@ -472,5 +472,84 @@
       }
     ],
     "firstAttempt": "The first falling pass stopped at the GLTF blob texture errors after the loss and saved the hold evidence. The repeat recorded those messages separately and continued to verify the replacement and downstream submissions. The messages were not attributed to a specific asset."
+  },
+  "pendingStrikeAttack": {
+    "scope": "Guardian Attack entered before the native resource handoff of a restored Strike27.",
+    "original": "The early command returned true and invalidated the pending strike source. The browser then stopped at the first advance with unsupported mover.",
+    "protection": "The authority rejects the command while the restored strike still awaits acquisition. No fact, ledger entry, raid mutation or command ID is consumed. The same command ID succeeds after the strike acquires its resources.",
+    "cpu": {
+      "passed": 271,
+      "diskFixtures": [
+        "Savanna center",
+        "Desert crop",
+        "Desert crop with active Shield"
+      ]
+    },
+    "nvidia": {
+      "vendor": "nvidia",
+      "architecture": "turing",
+      "early": {
+        "kind": "earlyAttack",
+        "value": false,
+        "rejection": "El animal todavía está recuperando su movimiento",
+        "elapsed": 432.1018161888251,
+        "events": []
+      },
+      "firstRestoredStrike": {
+        "sequence": 42,
+        "body": 1
+      },
+      "acceptedAt": 437.0518161888206,
+      "guardianHit": {
+        "id": "event-26",
+        "type": "GuardianMagicHit",
+        "targetId": "animal-18",
+        "species": "warthog",
+        "damage": 28,
+        "health": 56,
+        "presentation": {
+          "x": 99.56463623046875,
+          "y": 14.115148162841797,
+          "z": -5.396507263183594,
+          "elapsed": 437.0518161888206,
+          "cueAt": 437.29181618882063,
+          "direction": {
+            "x": 0.6666666666666666,
+            "y": -0.3333333333333333,
+            "z": -0.6666666666666666
+          },
+          "origin": {
+            "x": 97.56463623046875,
+            "y": 15.115148162841797,
+            "z": -3.3965072631835938
+          }
+        },
+        "simulationTime": 437.0518161888206
+      },
+      "successor": {
+        "sequence": 124,
+        "body": 1,
+        "relativeTime": 0
+      },
+      "remainingHits": [
+        {
+          "attackId": "attack-28",
+          "targetId": "plant-3",
+          "simulationTime": 454.6518161888046
+        },
+        {
+          "attackId": "attack-33",
+          "targetId": "structure-2",
+          "simulationTime": 464.6518161887955
+        }
+      ],
+      "raidEnded": 497.0218161887661,
+      "gate": {
+        "id": "structure-7",
+        "open": 0,
+        "hp": 60
+      }
+    },
+    "build": "WebGPU Worker Vite build and packaging passed with the current native binaries."
   }
 }

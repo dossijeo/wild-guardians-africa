@@ -3845,7 +3845,10 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   cuerpo a edad cero. Game confirmó dos golpes y un solo RaidEnded, con el
   portón cerrado e intacto. Continuar desde el guardado en mitad del golpe
   confirmó la misma secuencia al esperar el primer envío con Strike27
-  restaurado. La prueba sin esa espera falló antes de readquirir el golpe.
+  restaurado. La autoridad ahora rechaza el comando anticipado durante esa
+  espera y conserva la solicitud de Strike27. Los controles de Sabana y
+  Desierto verifican que el mismo ID de comando puede aplicarse después de
+  adquirir el golpe. NVIDIA acredita un solo ataque aplicado tras el reintento.
   [Recibo, negativo y alcance](performance/native-desert-guardian-crop-strike-20261207.json).
 
   En esa misma partida, la pérdida real de Draw en `falling` y en

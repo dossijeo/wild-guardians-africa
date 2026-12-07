@@ -1709,6 +1709,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    if(game.commandIds.includes(command.id)||Object.hasOwn(game.ledger.entries,command.id))return null;
    const draft=previewSpell(game,kind,command.x,command.z,nav,kind==='attack'?command.targetId:command.selection?.targetId);
    if(!draft.valid)return draft.reason;
+   // A restored strike has no acquired motion to revoke until its resource handoff.
+   if(kind==='attack'&&nativeBodies?.id(command.targetId)&&planner.nativeAnimalCropState(command.targetId)?.mode===5)
+    return 'El animal todavía está recuperando su movimiento';
    for(const p of [command.selection?.origin,command.selection?.contact])if(p&&![p.x,p.y,p.z].every(Number.isFinite))return 'Impacto mágico inválido';
    return null;
   }

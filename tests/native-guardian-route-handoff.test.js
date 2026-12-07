@@ -689,7 +689,12 @@ for(const [target,fixture,shieldRemains] of [
  if(shieldRemains)initial.spells[0].remaining=19;
  const options=savedNativeAuthorityOptions(shieldRemains?serialize(initial):file);
  if(shieldRemains)options.chunkKeys=[...new Set([...options.chunkKeys,...Array.from({length:6},(_,cx)=>`${cx},-2`)])];
- const f=await nativeProductionAuthority(initial,options);
+ let held,release;
+ const f=await nativeProductionAuthority(initial,{...options,onReady(record){
+  if(record.kind!=='animal-crop-strike'||held)return;
+  held=record;
+  return new Promise(resolve=>{release=resolve;});
+ }});
  const fetchAsset=async path=>new Response(readFileSync(new URL('../public'+path,import.meta.url)));
  const events=[];
  async function advance(){
@@ -704,12 +709,26 @@ for(const [target,fixture,shieldRemains] of [
    globalThis.fetch=fetchAsset;
    await f.authority.enableBeastPhysics(undefined,{allowEmpty:true,structureTemplates:await loadAuthoredCenterTemplates(initial)});
   }finally{globalThis.fetch=fetchBefore;}
+  const command={kind:'castAttack',id:'guardian-restored-strike',targetId:animal.id,x:animal.x,z:animal.z};
+  await untilProduction(f,()=>held);
+  assert.equal(held.committed,false);
+  const pending=f.command({kind:'snapshot'}),pendingState=JSON.parse(pending.snapshot);
+  globalThis.fetch=fetchAsset;
+  try{assert.equal(await f.authority.prepareBeastAttack({...command,sequence:pending.sequence+1}),false);}
+  finally{globalThis.fetch=fetchBefore;}
+  const early=f.command(command),unchanged=JSON.parse(early.snapshot);
+  assert.equal(early.value,false);
+  assert.deepEqual(early.events,[]);
+  assert.deepEqual(unchanged.raid,pendingState.raid);
+  assert.deepEqual(unchanged.ledger,pendingState.ledger);
+  assert(!unchanged.commandIds.includes(command.id));
+
+  release();
   await untilProduction(f,()=>f.records[0]?.committed&&f.host.inspect().nativeRouteFrame?.bindings[0]?.nativeAnimalCrop?.restore);
   const [restored]=f.records;
   assert.equal(restored.acquiredReference.restore.attackId,Number(animal.attackId.slice(7)));
   const worldBoundary=restored.acquiredReference.worldBoundary;
   const at=f.command({kind:'snapshot'});
-  const command={kind:'castAttack',id:'guardian-restored-strike',targetId:animal.id,x:animal.x,z:animal.z};
   const originalFetch=globalThis.fetch;
   try{
    globalThis.fetch=fetchAsset;
@@ -737,7 +756,7 @@ for(const [target,fixture,shieldRemains] of [
   assert(!events.some(event=>event.attackId===animal.attackId));
   assert.deepEqual(f.faults,[]);
   assert.deepEqual(f.host.inspect().errors,[]);
- }finally{await f.close();}
+ }finally{release?.();await f.close();}
 });
 
 test('Surface recaptures a crop proposal only after the exact retired peer leaves its confirmed roster',async()=>{
