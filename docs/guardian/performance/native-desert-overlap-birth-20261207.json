@@ -305,5 +305,19 @@
     "controls": {"ordinaryProjectionAndClearCorridor": "2/2", "exactHomeProjectionAndClearCorridor": "2/2"},
     "canonicalBinariesInstalled": false
   },
-  "boundary": "The private run matches all three center impact times and the worker's flight up to the final impact. Deterministic Draw submits Home18 with the third Strike27 still bound. The subsequent retreat request matches the reference event and time, while the animal remains at the impact pose. Retreat acquisition, first movement, raid completion on the original corridor, save/reload and real GPU remain open."
+  "privateRetreatDraft": {
+    "scope": "Ordinary native staging and deterministic Draw on the private cohort, plus an isolated native draft contrast. The draft contrast ends after cancelling the proposal. It advances the internal intent watermark at the same clock time, with no control or world publication from that branch.",
+    "lateAdmission": {"at": 21.079999999999764, "preparedTicket": 19, "body": 2, "request": 21, "stageStatus": 1,
+      "reservationConflict": [0,0,0,0,0,0], "nominalArrival": 22.02558298159912,
+      "drawRejection": "Crop successor lacks the completed strike body", "productionStatus": "control-failed", "committed": false},
+    "earlyDraft": {"at": 21.059999999999764, "worldTicket": 18, "preparedTicket": 19, "foreignStrike": -2, "beforeIntentWatermark": -2,
+      "reservationConflict": [0,0,0,0,0,0], "firstSampleAt": 21.079999999999764,
+      "grid": {"firstWaypoint": [-17,0], "x": -16.5830846338943, "z": 0.015807936196067542, "heading": -1.6086945875881842, "arrival": 22.00558298159912},
+      "direct": {"waypointsAfterOrigin": 1, "x": -16.583138177923416, "z": 0.018292221859578357, "heading": -1.5759975703602758,
+        "phase": 0.3847701631493935, "arrival": 22.00550257231665,
+        "wasmSha256": "43923a8752593d9b3f7f10669b85b04b942deee6d8ca007ab4e150a11ba7c301"}},
+    "controls": {"lateStageAndDrawRejection": "2/2", "earlyGridDraft": "2/2", "earlyDirectDraft": "2/2"},
+    "canonicalBinariesInstalled": false
+  },
+  "boundary": "The private run matches all three center impact times and the worker's flight up to the final impact. Deterministic Draw submits Home18 with the third Strike27 still bound. The subsequent retreat request matches the reference event and time. The direct prepared route matches the reference's first pose within one micrometre, before Draw acquisition or Game execution. Retreat acquisition and exact substep consumption, raid completion on the original corridor, save/reload and real GPU remain open."
 }
