@@ -25,19 +25,21 @@ import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
 import {originalRig} from './helpers/native-animal-crop-rig.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 
-for(const [phase,holdFirst,shieldLoss,desert] of [
+for(const [phase,holdFirst,shieldLoss,desert,queuedTutorial] of [
  ['before-impact',false],['falling',false],['rolling',false],['recovering',false],['recovery-exit',false],['recovery-exit',true],
  ['falling',false,'in READY'],['falling',false,'after GO'],['falling',false,'after submit'],
  ...['before-impact','falling','rolling','recovering','recovery-exit'].map(phase=>[phase,false,null,true]),
- ...['in READY','after GO','after submit'].map(cut=>['falling',false,cut,true])
+ ...['falling','rolling','recovering'].flatMap(phase=>
+  ['in READY','after GO','after submit'].map(cut=>[phase,false,cut,true])),
+ ['recovering',false,'after GO',true,true]
 ])
-test(`the held Guardian fall in ${phase} in ${desert?'Desert':'Savanna'} replays and resumes after the skinned submit (${shieldLoss?`Shield ${shieldLoss}`:holdFirst?'hold first':'retirement first'})`,{timeout:20000},async()=>{
+test(`the held Guardian fall in ${phase} in ${desert?'Desert':'Savanna'} replays and resumes after the skinned submit (${shieldLoss?`Shield ${shieldLoss}`:holdFirst?'hold first':'retirement first'}${queuedTutorial?', tutorial in flight':''})`,{timeout:20000},async()=>{
  const fixture=desert?(shieldLoss?'desierto712-d1-guardian-shield-acquired-strike':'desierto712-d1-guardian-crop-acquired-strike'):
   'sabana714-d2-before-hyena-paid-crop-raid';
  const file=gunzipSync(readFileSync(new URL(`./fixtures/${fixture}.json.gz`,import.meta.url))).toString();
  const initial=deserialize(file);
- // Let the real clock expire this Shield while the restored strike's actor is falling.
- if(desert&&shieldLoss)initial.spells[0].remaining=.85;
+ // Let the real clock expire this Shield in each phase of the restored actor's fall.
+ if(desert&&shieldLoss)initial.spells[0].remaining={falling:.85,rolling:6.1,recovering:9}[phase];
  const source=desert&&shieldLoss?serialize(initial):file;
  const beforeImpact=phase==='before-impact',exiting=phase==='recovery-exit';
  let state=deserialize(source),active,journal,roster,stream,clock,draw,ports,initialPrepared=false,retiredAttempt;
@@ -187,11 +189,12 @@ test(`the held Guardian fall in ${phase} in ${desert?'Desert':'Savanna'} replays
    }
   }
   const at=state.elapsed;
-  let queuedAdvance;
+  let queuedCommand;
   if(shieldLoss==='after GO'){
    let advanced=false;
-   queuedAdvance=Promise.resolve(f.command({kind:'advance',seconds:.05,steps:1,nightFastForward:false}));
-   queuedAdvance.then(()=>advanced=true,()=>advanced=true);
+   queuedCommand=Promise.resolve(f.command(queuedTutorial?{kind:'tutorialCommand',action:'update',narrating:'mechanic.first-raid'}:
+    {kind:'advance',seconds:.05,steps:1,nightFastForward:false}));
+   queuedCommand.then(()=>advanced=true,()=>advanced=true);
    await f.present();
    assert.equal(advanced,false);
   }
@@ -204,10 +207,10 @@ test(`the held Guardian fall in ${phase} in ${desert?'Desert':'Savanna'} replays
    const retirement=await f.authority.flushNativeResourcePreparation({...loss,allowRetired:true});
    assert(retirement.terminal&&retirement.callbacksSettled);
   }
-  if(queuedAdvance||f.authority.needsCropWaveLossPublication(hold)){
-   const held=queuedAdvance?await queuedAdvance:f.command({kind:'snapshot',nativeCropLossHold:loss.lossHoldId});
+  if(queuedCommand||f.authority.needsCropWaveLossPublication(hold)){
+   const held=queuedCommand?await queuedCommand:f.command({kind:'snapshot',nativeCropLossHold:loss.lossHoldId});
    assert.deepEqual(held.cropWaveRecoveryCut,{version:1,holdId:loss.lossHoldId,worldBoundary:shieldRemoval.commit.worldBoundary,
-    remainingSeconds:queuedAdvance ? .05 : 0});
+    remainingSeconds:queuedCommand&&!queuedTutorial ? .05 : 0,...(queuedTutorial?{retryCommand:true}:{})});
    assert.equal(held.elapsed,at);
    assert.deepEqual(confirmedAnimalPoses(held,JSON.parse(held.snapshot)).get(animal.id),active);
    journal.append(publication(held),false);

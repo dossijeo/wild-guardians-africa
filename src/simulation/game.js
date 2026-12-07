@@ -2190,7 +2190,7 @@ export function advanceReal(s,seconds,nav,options={}) {
         const joint=walls.length&&options.prepareSolidWallRuin(walls,prefix,
           consume=>reachExpiry({walls:new Set(walls),consume}),shield,speed);
         const expiry=joint||expireShield?.(shield,allowPreparedCalendarCut=>reachExpiry(null,allowPreparedCalendarCut),
-          {crossesCalendar,workdayEnd,shelteredWorkdayEnd,shelteredCut,shelteredDawn,end:s.elapsed+prefix,rate:speed});
+          {crossesCalendar,workdayEnd,shelteredWorkdayEnd,shelteredCut,shelteredDawn,end:s.elapsed+prefix,duration:prefix,rate:speed});
         if(expiry)return expiry.then(result=>{
           if(result?.pendingRuinRecovery)return pendingRuin(result);
           if(joint||result?.phase==='shield-expiry'){

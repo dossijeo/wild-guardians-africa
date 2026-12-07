@@ -2596,7 +2596,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       }
     }
     if(!current()||!cohortCurrent())throw Error('Native shield expiry source changed');
-    if(guardianCut&&!guardianCurrent())throw Error('Native Shield expiry lost the falling Guardian actor');
+    if(guardianCut&&!guardianCurrent())throw Error('Native Shield expiry lost the Guardian impact owner');
     // The workday cut retains its READY packet before this substep can
     // replace Idle with a Home request. The enclosing advance owns publication.
     let at=game.elapsed,workdayRequest=null;
@@ -5065,6 +5065,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const homeAtNight=command.kind==='advance'&&!game.pauses.length&&nightHomeEndpoint();
     const pendingNightHome=homeAtNight&&publishedNightHomeCurrent(game.workers[0],homeAtNight)?nightHomeRecoveryOwner(homeAtNight):null;
     const cropLoss=cropWaveSubmissionLoss?.retired?cropWaveSubmissionLoss:null;
+    // An ordinary command may already be in flight when Hosted learns Draw
+    // has retired. Use its sequence for the frozen cut and retry the command
+    // after replacement instead of executing it against that cut.
+    const deferGuardianCommand=cropLoss?.publishedSequence===null&&
+      !!cropLoss.data.acquiredWorkdayShield?.prepared.guardian&&command.kind!=='advance'&&
+      command.nativeCropLossHold===undefined&&command.nativeTaskLossHold===undefined;
+    if(deferGuardianCommand)command={kind:'snapshot',sequence:command.sequence,nativeCropLossHold:cropLoss.holdId};
     const publishesCropLoss=cropLoss&&cropLoss.publishedSequence===null&&
       (command.kind==='advance'||command.kind==='snapshot'&&command.nativeCropLossHold===cropLoss.holdId);
     if(!publishesCropLoss&&(command.nativeCropLossHold!==undefined||
@@ -5143,7 +5150,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        options.allowShelteredWorldCut=()=>civilShieldPhysicsAvailable()&&
          nativeGateOwners.length===0&&session.core.wasm.spatial_body_count()===0;
      if(shieldDue&&(qualifyShieldExpiry||civilShieldClock||ordinaryShieldRaid()))
-       options.expireShield=(spell,advanceToExpiry,{crossesCalendar,workdayEnd,shelteredWorkdayEnd,shelteredCut,shelteredDawn,end,rate})=>{
+       options.expireShield=(spell,advanceToExpiry,{crossesCalendar,workdayEnd,shelteredWorkdayEnd,shelteredCut,shelteredDawn,end,duration,rate})=>{
          if(civilShieldClock&&workdayEnd&&game.workers.length===1){
            const worker=game.workers[0],cycle=worker.nativeRouteAdmission==='native-idle'&&planner.nativeIdleCycleBinding(worker.id);
            if(cycle)return expireNativeShield(spell,advanceToExpiry,{workdayHome:{worker,cycle,end}});
@@ -5156,7 +5163,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
          const ordinaryRaid=ordinaryShieldRaid();
          if(!crossesCalendar&&rate===1&&end-game.elapsed<=.020000001&&
             typeof session.core.wasm.spatial_guardian_shield_expiry_stage==='function'&&
-            nativeGuardianImpactCurrent(game)&&nativeGuardianImpact.animal.magicDown?.phase==='falling'&&
+            nativeGuardianImpactCurrent(game)&&physics.manager.retainsFallThrough(nativeGuardianImpact.animal.id,duration)&&
             !game.structures.some(row=>row.status==='collapsing'&&row.collapseRemaining<=end-game.elapsed+1e-9))
            return expireNativeShield(spell,advanceToExpiry,{guardianCut:{end,rate}});
          const actor=!crossesCalendar&&rate===1&&typeof session.core.wasm.spatial_protected_strike_shield_expiry_stage==='function'&&
@@ -5936,7 +5943,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(villageTerrainRetry)result.villageTerrainRetry=villageTerrainRetry;
     if(publishesCropLoss){
       const {holdId,data:{worldBoundary}}=cropLoss;
-      result.cropWaveRecoveryCut={version:1,holdId,worldBoundary,remainingSeconds:command.kind==='advance'?command.seconds:0};
+      result.cropWaveRecoveryCut={version:1,holdId,worldBoundary,remainingSeconds:command.kind==='advance'?command.seconds:0,
+        ...(deferGuardianCommand?{retryCommand:true}:{})};
       cropLoss.publishedSequence=sequence;
     }
     if(publishesTaskLoss){

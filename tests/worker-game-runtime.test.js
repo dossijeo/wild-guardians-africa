@@ -463,6 +463,54 @@ for(const [kind,badHold] of [['crop',false],['Task',false],['Task',true]])test(
   complete(2);await pause;
  }finally{runtime.dispose();}
 });
+test('Hosted retries the tutorial command that journaled Guardian loss and skips the redundant snapshot',async()=>{
+ const pending=[];
+ const received=[];
+ const client={ready:Promise.resolve(),submit(command){
+  let resolve;
+  const result=new Promise(done=>{resolve=done;});
+  pending.push({command,resolve});
+  return {accepted:true,result};
+ },dispose(){}};
+ const world={createConfirmedReceiver(){return {
+  accept(publication,meta){received.push({publication,meta});return {accepted:true};},
+  status(){return {sequence:received.length,lastElapsed:10};}
+ };}};
+ const tutorial={kind:'tutorialCommand',action:'update',narrating:'mechanic.first-raid'};
+ const cut={version:1,holdId:7,worldBoundary:{version:1,authorityEpoch:'authority',nativeSession:1,ticket:6,effectiveTime:10},
+  remainingSeconds:0,retryCommand:true};
+ let allow=true,journaled=false;
+ const runtime=createWorkerGameRuntime({client,world,session:'s',startupSuspended:true,canDispatch:()=>allow,
+  acceptNativeRecoveryCut(actual,sequence){
+   assert.deepEqual(actual,cut);
+   assert.equal(sequence,2);
+   journaled=true;
+   return true;
+  }});
+ const complete=(index,extra={})=>pending[index].resolve({sequence:index+1,elapsed:10,events:[],residency:{missing:[]},...extra});
+ try{
+  const started=runtime.start();await flush();complete(0);await started;
+  const command=runtime.submit(tutorial);command.catch(()=>{});
+  const next=runtime.submit({kind:'pause',reason:'menu'});next.catch(()=>{});
+  assert.deepEqual(pending[1].command,tutorial);
+  allow=false;
+  const captured=runtime.captureNativeCropLoss(7,()=>!journaled);captured.catch(()=>{});
+  complete(1,{cropWaveRecoveryCut:cut,value:null});
+  await captured;
+  assert.equal(received[1].meta.kind,'snapshot');
+  assert.equal(received[1].publication.cropWaveRecoveryCut,undefined);
+  assert.equal(pending.length,2);
+  allow=true;
+  runtime.resumeDispatch();
+  assert.deepEqual(pending[2].command,tutorial);
+  complete(2);
+  assert.equal((await command).sequence,3);
+  assert.equal(pending[3].command.kind,'pause');
+  complete(3);
+  await next;
+  assert.equal(runtime.status().fault,null);
+ }finally{runtime.dispose();}
+});
 test('batch window groups elapsed steps and commands flush earlier without losing order',async()=>{
  let time=0,seq=0,wake,delay;const sent=[],client={ready:Promise.resolve(),submit(command){let resolve;const result=new Promise(r=>{resolve=r;});sent.push({command,resolve,sequence:++seq});return {accepted:true,result};},dispose(){}};
  const world={createConfirmedReceiver(){let sequence=0;return {accept(message){sequence=message.sequence;return {accepted:true};},status(){return {sequence,lastElapsed:0};}};}};

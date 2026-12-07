@@ -43,6 +43,9 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
   }
   if(index<0)return;
   const item=queue[index];if(item.kind==='barrier'){queue.splice(index,1);item.resolve();return;}const planned=item.kind==='steps'?Math.min(item.count,maxBatchSteps):0,command=item.kind==='steps'?{kind:'advance',seconds:item.seconds??stepSeconds,nightFastForward:item.fast,...(captureClockSegments?{captureClockSegments:true}:{}),...(planned>1?{steps:planned}:{})}:item.kind==='chunk'?{kind:'addChunk',key:item.key}:item.kind==='chunks'?{kind:'addChunks',keys:item.keys}:item.command;
+  if(item.recoveryNeeded&&!item.recoveryNeeded()){
+   queue.splice(index,1);item.resolve();pump();return;
+  }
   if(!item.recoverySnapshot&&!canDispatch(command))return;
    if(item.kind==='steps'){item.count-=planned;if(!item.count)queue.splice(index,1);}else{queue.splice(index,1);delete item.undispatchedHostId;}
   let request;try{request=client.submit(command);if(!request.accepted)throw request.error??Error('Worker command not admitted: '+request.reason);busy=true;activeItem=item;activeSteps=planned;}
@@ -75,6 +78,8 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
     delete result.plantPlacementRegions;delete result.villagePlacementRegions;
    }
    const placementDeferred=placementRegions!==undefined||placementRetry!==undefined;
+   const cropWaveCut=result.cropWaveRecoveryCut;
+   const retryCropCommand=cropWaveCut?.retryCommand===true;
    const deferredChunk=result.deferredTerrainChunk;
    if(deferredChunk!==undefined){
     if(item.kind!=='chunk'||deferredChunk!==item.key||result.value!==false||result.unchanged===true)
@@ -86,11 +91,10 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
     if(item.kind!=='chunks'||deferredBatch!==true||result.value!==false||result.unchanged===true)
      throw Error('Invalid deferred terrain batch');
     delete result.deferredTerrainBatch;
-   }else if(item.kind==='chunks'&&(result.value!==true||result.unchanged===true||
+   }else if(item.kind==='chunks'&&!retryCropCommand&&(result.value!==true||result.unchanged===true||
       item.keys.some(key=>result.residency?.missing?.includes(key))))throw Error('Incomplete terrain batch');
    const pendingRuin=result.pendingRuinRecoveryCut!==undefined,carryRaid=result.carryRaidRecoveryCut!==undefined;
    const cut=carryRaid?result.carryRaidRecoveryCut:pendingRuin?result.pendingRuinRecoveryCut:result.encounterRecoveryCut,motion=result.centerMotionPublication;
-   const cropWaveCut=result.cropWaveRecoveryCut;
    const gateMotionCut=result.gateMotionRecoveryCut;
    const openingHomeCut=result.pendingFlightRecoveryCut;
    const nightHomeCut=result.nightHomeRecoveryCut;
@@ -181,18 +185,21 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
    }else if(cropWaveCut!==undefined||gateMotionCut!==undefined||openingHomeCut!==undefined||nightHomeCut!==undefined||strikeEndpointCut!==undefined){
     const cut=cropWaveCut??gateMotionCut??openingHomeCut??nightHomeCut??strikeEndpointCut,boundary=copyNativeWorldBoundary(cut?.worldBoundary);
     const snapshot=cropWaveCut!==undefined&&item.recoverySnapshot==='crop'&&command.nativeCropLossHold===cut?.holdId;
+    const deferred=retryCropCommand&&!item.recoverySnapshot&&item.kind!=='steps'&&!placementDeferred&&result.value===null;
     const pending=openingHomeCut!==undefined||nightHomeCut!==undefined||strikeEndpointCut!==undefined||gateMotionCut!==undefined&&cut?.pendingAt!==undefined;
-    if((!snapshot&&item.kind!=='steps')||cut?.version!==1||!Number.isSafeInteger(cut.holdId)||cut.holdId<1||
+    if((!snapshot&&!deferred&&item.kind!=='steps')||cut?.retryCommand!==undefined&&!deferred||
+       cut?.version!==1||!Number.isSafeInteger(cut.holdId)||cut.holdId<1||
        openingHomeCut!==undefined&&cut.worldBoundary!==null&&!boundary||
        (nightHomeCut!==undefined||strikeEndpointCut!==undefined)&&(!boundary||result.events?.length)||
        (pending?!Number.isFinite(cut.pendingAt)||cut.pendingAt<0||cut.pendingAt!==result.elapsed||boundary&&boundary.effectiveTime>cut.pendingAt:
         !boundary||boundary.effectiveTime!==result.elapsed)||result.unchanged||
-       (snapshot?cut.remainingSeconds!==0||result.stepsExecuted!==undefined:
+       (snapshot||deferred?cut.remainingSeconds!==0||result.stepsExecuted!==undefined:
         cut.remainingSeconds!==command.seconds||(command.steps===undefined?result.stepsExecuted!==undefined:result.stepsExecuted!==0))||
        acceptNativeRecoveryCut?.(cut,result.sequence)!==true)
       throw Error(nightHomeCut!==undefined?'Invalid night Home loss publication':openingHomeCut!==undefined?'Invalid opening Home loss publication':
         gateMotionCut===undefined?'Invalid acquired crop loss publication':'Invalid closing gate loss publication');
-    if(!snapshot)queue.unshift({kind:'steps',count:planned,seconds:item.seconds,fast:item.fast});
+    if(!snapshot)queue.splice(queue[0]?.recoverySnapshot?1:0,0,
+     deferred?item:{kind:'steps',count:planned,seconds:item.seconds,fast:item.fast});
     delete result[strikeEndpointCut!==undefined?'strikeEndpointRecoveryCut':nightHomeCut!==undefined?'nightHomeRecoveryCut':
       openingHomeCut!==undefined?'pendingFlightRecoveryCut':gateMotionCut!==undefined?'gateMotionRecoveryCut':'cropWaveRecoveryCut'];
    }else if(taskCut!==undefined||item.recoverySnapshot==='task'){
@@ -207,7 +214,11 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
    }else if(planned>1&&(!Number.isSafeInteger(result.stepsExecuted)||result.stepsExecuted<1||result.stepsExecuted>planned||result.stepsExecuted<planned&&!result.residency?.missing?.length)){
     throw Error('Invalid worker batch result');
    }
-   const quiet=result.pausedQuiescent===true;if(result.pausedQuiescent!==undefined&&(result.pausedQuiescent!==true||!Array.isArray(result.pauses)||!result.pauses.length))throw TypeError('Invalid paused quiescence certificate');delete result.pausedQuiescent;if(result.unchanged===true&&command.kind!=='setNavigationView'&&!(command.kind==='advance'&&result.pausedAdvance===true))throw Error('Unexpected unchanged publication');const meta={kind:command.kind,backgroundView:item.backgroundView===true,...(item.presentationInput===undefined||placementDeferred?{}:{presentationInput:item.presentationInput})};let publication=result;
+   const quiet=result.pausedQuiescent===true;if(result.pausedQuiescent!==undefined&&(result.pausedQuiescent!==true||!Array.isArray(result.pauses)||!result.pauses.length))throw TypeError('Invalid paused quiescence certificate');delete result.pausedQuiescent;if(result.unchanged===true&&command.kind!=='setNavigationView'&&!(command.kind==='advance'&&result.pausedAdvance===true))throw Error('Unexpected unchanged publication');
+   const commandDeferred=placementDeferred||retryCropCommand;
+   const meta=retryCropCommand?{kind:'snapshot',backgroundView:false}:{kind:command.kind,backgroundView:item.backgroundView===true,
+    ...(item.presentationInput===undefined||commandDeferred?{}:{presentationInput:item.presentationInput})};
+   let publication=result;
    if(result.liveSnapshot!==undefined){
     const checkpoint=command.nativeAuthorityCheckpoint===true&&(command.kind==='snapshot'||command.kind==='pause'&&command.reason==='menu');
     if(!checkpoint||typeof result.liveSnapshot!=='string'||result.unchanged===true)
@@ -228,14 +239,14 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
       nightHomeCut===undefined&&strikeEndpointCut===undefined&&planned>1&&result.stepsExecuted<planned)
      queue.unshift({kind:'steps',count:planned-result.stepsExecuted,fast:item.fast});
    if(placementDeferred)queue.unshift(item);
-   if(diagnostics&&!placementDeferred){const label=command.kind==='tutorialCommand'?`${command.kind}:${command.action}`:command.kind;completedKinds[label]=(completedKinds[label]??0)+1;if(result.diagnostics?.kind==='castAttack')lastAttackDiagnostic=result.diagnostics;}
+   if(diagnostics&&!commandDeferred){const label=command.kind==='tutorialCommand'?`${command.kind}:${command.action}`:command.kind;completedKinds[label]=(completedKinds[label]??0)+1;if(result.diagnostics?.kind==='castAttack')lastAttackDiagnostic=result.diagnostics;}
    confirmed=publication;if(onConfirmedState)try{onConfirmedState(result.sequence);}catch(error){try{onPresentationError(error instanceof Error?error:Error(String(error)));}catch{}}if(onConfirmedEvents&&result.events?.length)try{onConfirmedEvents(result.events);}catch(error){try{onPresentationError(error instanceof Error?error:Error(String(error)));}catch{}}
-   if(item.kind==='chunk'&&deferredChunk===undefined)pendingChunks.delete(item.key);
-   if(item.kind==='chunks'&&!deferredBatch)for(const key of item.keys)pendingChunks.delete(key);
+   if(item.kind==='chunk'&&deferredChunk===undefined&&!retryCropCommand)pendingChunks.delete(item.key);
+   if(item.kind==='chunks'&&!deferredBatch&&!retryCropCommand)for(const key of item.keys)pendingChunks.delete(key);
    addDemands(result,placementRegions);
    if(deferredChunk!==undefined)queue.unshift(item);
    if(deferredBatch)queue.unshift(...item.keys.map(key=>({kind:'chunk',key})));
-   if(item.kind==='command'&&!placementDeferred)item.resolve(result);busy=false;activeItem=null;activeSteps=0;if(quiet&&!queue.some(queued=>queued.kind==='command')&&!pendingChunks.size)pausedQuiescent=true;
+   if(item.kind==='command'&&!commandDeferred)item.resolve(result);busy=false;activeItem=null;activeSteps=0;if(quiet&&!queue.some(queued=>queued.kind==='command')&&!pendingChunks.size)pausedQuiescent=true;
    if(dispatchTicket!==undefined)
     onAuthorityPublication?.(dispatchTicket,meta.authorityRecovery.running===true?publication:null,!queue.length&&!pendingChunks.size);
    pump();
@@ -280,14 +291,14 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
   const [item]=queue.splice(index,1);item.reject(error);return true;
  }
  function queueBarrier({signal}={}){if(!running||closed||fault)return Promise.reject(fault??Error('Worker runtime is not running'));if(signal!==undefined&&typeof signal?.addEventListener!=='function')return Promise.reject(TypeError('Invalid barrier signal'));if(signal?.aborted)return Promise.reject(new DOMException('Queue barrier cancelled','AbortError'));return new Promise((resolve,reject)=>{let item;const cleanup=()=>signal?.removeEventListener('abort',abort),abort=()=>{const index=queue.indexOf(item);if(index>=0){queue.splice(index,1);cleanup();reject(new DOMException('Queue barrier cancelled','AbortError'));}};item={kind:'barrier',resolve(){cleanup();resolve();},reject(error){cleanup();reject(error);}};queue.push(item);signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();else pump();});}
- function captureNativeLoss(holdId,kind){
+ function captureNativeLoss(holdId,kind,recoveryNeeded){
   if(!running||closed||fault||!Number.isSafeInteger(holdId)||holdId<1)
    return Promise.reject(fault??Error('Native recovery snapshot unavailable'));
   return new Promise((resolve,reject)=>{
    const field=kind==='task'?'nativeTaskLossHold':'nativeCropLossHold';
-   queue.unshift({kind:'command',command:{kind:'snapshot',[field]:holdId},recoverySnapshot:kind,resolve,reject});
+   queue.unshift({kind:'command',command:{kind:'snapshot',[field]:holdId},recoverySnapshot:kind,recoveryNeeded,resolve,reject});
    pump();
   });
  }
- return {discardUndispatchedHostCommands,cancelQueuedNativeStructureCommand,confirmedEventDelivery:onConfirmedEvents!==null,start,submit,queueBarrier,captureNativeCropLoss:holdId=>captureNativeLoss(holdId,'crop'),captureNativeTaskLoss:holdId=>captureNativeLoss(holdId,'task'),hasPauseReason(reason){return !!confirmed?.pauses?.includes(reason);},canDispatchFarQuery(){return !queue.some(item=>item.kind!=='steps');},farQueryBlockers(){const counts={};for(const item of queue){if(item.kind==='steps')continue;const key=item.kind==='command'?(item.backgroundView?'background-view':item.command.kind):item.kind;counts[key]=(counts[key]??0)+1;}return counts;},activateClock(){if(!startupSuspended||clockArmed||!running||closed||fault)throw Error('Worker clock cannot activate');clockArmed=true;last=now();fraction=0;timer=schedule(wake,stepSeconds*batchWindowSteps*1000);},rejectQueuedCommands(error){if(!(error instanceof Error))throw TypeError('Expected command rejection error');for(let i=queue.length-1;i>=0;i--)if(queue[i].kind==='command'||queue[i].kind==='barrier'){const [item]=queue.splice(i,1);item.reject(error);}},resumeDispatch(){if(!closed&&!fault)pump();},suspendClockCapture(){if(!running||closed||fault)throw Error('Runtime clock unavailable');if(clockCaptureSuspended)return false;if(clockArmed&&!pausedQuiescent)enqueueElapsed(now());clockCaptureSuspended=true;return true;},resumeClockCapture(){if(!running||closed||fault)throw Error('Runtime clock unavailable');if(!clockCaptureSuspended)return false;const at=now();if(!Number.isFinite(at)||last!==null&&at<last)throw RangeError('Runtime clock must be monotonic');last=at;clockCaptureSuspended=false;return true;},setNightFastForward(value){if(typeof value!=='boolean'||!running||closed||fault)throw TypeError('Invalid runtime speed policy');if(clockArmed&&!clockCaptureSuspended&&!pausedQuiescent)enqueueElapsed(now());fast=value;pump();},status(){return {running,closed,fault:fault?.message??null,busy,...(clockCaptureSuspended?{clockCaptureSuspended:true}:{}),...(pausedQuiescent?{pausedQuiescent:true}:{}),queued:queue.length,pendingSteps:queue.reduce((sum,item)=>sum+(item.kind==='steps'?item.count:0),activeSteps),pendingChunks:pendingChunks.size,confirmedSequence:receiver.status().sequence,confirmedElapsed:receiver.status().lastElapsed,tutorialUpdate:confirmed?.tutorialUpdate??null,saveAvailable:confirmed?.saveAvailable??false,...(diagnostics?{lastAttackDiagnostic,completedKinds:{...completedKinds},queuedKinds:queue.reduce((counts,item)=>{const kind=item.kind==='command'?item.command.kind:item.kind;counts[kind]=(counts[kind]??0)+1;return counts;},{})}:{})};},dispose(){if(closed)return;closed=true;running=false;if(timer!==null)cancel(timer);timer=null;const error=Error('Worker runtime disposed');if(activeItem?.kind==='command')activeItem.reject(error);for(const item of queue)if(item.kind==='command'||item.kind==='barrier')item.reject(error);queue.length=0;client.dispose();}};
+ return {discardUndispatchedHostCommands,cancelQueuedNativeStructureCommand,confirmedEventDelivery:onConfirmedEvents!==null,start,submit,queueBarrier,captureNativeCropLoss:(holdId,needed)=>captureNativeLoss(holdId,'crop',needed),captureNativeTaskLoss:holdId=>captureNativeLoss(holdId,'task'),hasPauseReason(reason){return !!confirmed?.pauses?.includes(reason);},canDispatchFarQuery(){return !queue.some(item=>item.kind!=='steps');},farQueryBlockers(){const counts={};for(const item of queue){if(item.kind==='steps')continue;const key=item.kind==='command'?(item.backgroundView?'background-view':item.command.kind):item.kind;counts[key]=(counts[key]??0)+1;}return counts;},activateClock(){if(!startupSuspended||clockArmed||!running||closed||fault)throw Error('Worker clock cannot activate');clockArmed=true;last=now();fraction=0;timer=schedule(wake,stepSeconds*batchWindowSteps*1000);},rejectQueuedCommands(error){if(!(error instanceof Error))throw TypeError('Expected command rejection error');for(let i=queue.length-1;i>=0;i--)if(queue[i].kind==='command'||queue[i].kind==='barrier'){const [item]=queue.splice(i,1);item.reject(error);}},resumeDispatch(){if(!closed&&!fault)pump();},suspendClockCapture(){if(!running||closed||fault)throw Error('Runtime clock unavailable');if(clockCaptureSuspended)return false;if(clockArmed&&!pausedQuiescent)enqueueElapsed(now());clockCaptureSuspended=true;return true;},resumeClockCapture(){if(!running||closed||fault)throw Error('Runtime clock unavailable');if(!clockCaptureSuspended)return false;const at=now();if(!Number.isFinite(at)||last!==null&&at<last)throw RangeError('Runtime clock must be monotonic');last=at;clockCaptureSuspended=false;return true;},setNightFastForward(value){if(typeof value!=='boolean'||!running||closed||fault)throw TypeError('Invalid runtime speed policy');if(clockArmed&&!clockCaptureSuspended&&!pausedQuiescent)enqueueElapsed(now());fast=value;pump();},status(){return {running,closed,fault:fault?.message??null,busy,...(clockCaptureSuspended?{clockCaptureSuspended:true}:{}),...(pausedQuiescent?{pausedQuiescent:true}:{}),queued:queue.length,pendingSteps:queue.reduce((sum,item)=>sum+(item.kind==='steps'?item.count:0),activeSteps),pendingChunks:pendingChunks.size,confirmedSequence:receiver.status().sequence,confirmedElapsed:receiver.status().lastElapsed,tutorialUpdate:confirmed?.tutorialUpdate??null,saveAvailable:confirmed?.saveAvailable??false,...(diagnostics?{lastAttackDiagnostic,completedKinds:{...completedKinds},queuedKinds:queue.reduce((counts,item)=>{const kind=item.kind==='command'?item.command.kind:item.kind;counts[kind]=(counts[kind]??0)+1;return counts;},{})}:{})};},dispose(){if(closed)return;closed=true;running=false;if(timer!==null)cancel(timer);timer=null;const error=Error('Worker runtime disposed');if(activeItem?.kind==='command')activeItem.reject(error);for(const item of queue)if(item.kind==='command'||item.kind==='barrier')item.reject(error);queue.length=0;client.dispose();}};
 }

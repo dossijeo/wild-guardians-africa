@@ -353,6 +353,26 @@ test('closing the full hosted chain during quiescence rejects the request and ca
 
 async function initializeSource(f){await f.source.self.onmessage({data:{kind:'initialize',session:'s',snapshot:f.snapshot,chunkKeys:[]}});assert(f.source.messages.some(m=>m.kind==='ready'));}
 async function sendSource(f,data){await f.source.self.onmessage({data:{session:'s',...data}});}
+for(const needsPublication of [true,false])
+test(`the authority Worker reports a lost Guardian draw whose publication is ${needsPublication?'still pending':'already journaled'}`,async()=>{
+ const f=await sourceFixture();
+ try{
+  await initializeSource(f);
+  const source=f.native.authority;
+  source.flushNativeResourcePreparation=async()=>({terminal:true,callbacksSettled:true});
+  source.terminalWorkerRoute=async()=>({version:2,guardianFall:true,actorId:18,members:[]});
+  source.needsCropWaveLossPublication=receipt=>{
+   assert(receipt);
+   return needsPublication;
+  };
+  await sendSource(f,{kind:'quiesceNativeIntentProduction',id:10,withPublicationFloor:true,forLostDraw:true});
+  const reply=f.source.messages.at(-1);
+  assert.equal(reply.kind,'nativeIntentProductionQuiesced');
+  assert.equal(reply.terminal,true);
+  assert.equal(reply.cropWavePublication,needsPublication?true:undefined);
+ }finally{await f.close();}
+});
+
 test('a source whose native resource drain failed retains its unsettled hold until disposal and cannot issue a replacement witness',async()=>{
  const f=await sourceFixture();try{
   await initializeSource(f);await f.native.attach();await until(()=>f.native.records.some(r=>r.committed),()=>f.native.present());const send=f.native.resourcePort.postMessage.bind(f.native.resourcePort);f.native.resourcePort.postMessage=message=>send(message.kind==='flushNativeResources'?{...message,session:'rejected-resource-session'}:message);

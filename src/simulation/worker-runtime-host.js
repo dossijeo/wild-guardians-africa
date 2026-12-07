@@ -110,12 +110,18 @@ function prepareNativeRecoveryCheckpoint(data){
   if(!Number.isSafeInteger(record.floor)||record.floor<0||!presentationTimeline||concurrentRecovery||!channel?.active||channel.detached&&!record.interruptionSequence||channel.recoveryFailure)throw Error('Native recovery requires a live checkpoint channel');
 
   if(data.kind==='markVisualLost'&&receipt.terminal===true){
-    if(receipt.cropWavePublication||receipt.taskRecoveryPublication){
+    if(receipt.cropWavePublication&&record.interruptionSequence!==undefined){
+      // The reply can cross the result of the command that published the cut.
+      if(record.interruptionSequence!==sequence||record.floor+1!==sequence)
+        throw Error('Invalid acquired crop loss publication floor');
+      record.floor=sequence;
+    }else if(receipt.cropWavePublication||receipt.taskRecoveryPublication){
       if(record.interruptionSequence!==undefined||record.floor!==sequence)
         throw Error('Invalid native loss publication floor');
       record.floor++;
       suspendRecoveryClock();
-      await (receipt.taskRecoveryPublication?runtime.captureNativeTaskLoss(record.holdId):runtime.captureNativeCropLoss(record.holdId));
+      await (receipt.taskRecoveryPublication?runtime.captureNativeTaskLoss(record.holdId):
+        runtime.captureNativeCropLoss(record.holdId,()=>record.interruptionSequence===undefined));
       if(nativeRecoveryHold!==record||record.interruptionSequence!==record.floor||sequence!==record.floor)
         throw Error('Native loss publication did not reach the recovery journal');
     }

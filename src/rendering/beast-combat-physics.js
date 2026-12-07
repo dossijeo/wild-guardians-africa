@@ -98,6 +98,10 @@ export class BeastCombatPhysics{
    this.entries.set(animal.id,{animal,data,root,binding,solver,actor,offset,accumulator:0,hitAt:animal.magicImpact.impactAt??-Infinity,settledAt:null,recovery:null});this.stats.startMs=performance.now()-started;return true;
   }catch(error){solver.remove(animal.id);if(!this.entries.size){solver.dispose();this.solver=null;this.environment=null;}throw error;}
  }
+ retainsFallThrough(id,dt){
+  const entry=this.entries.get(id);
+  return !!entry&&(!entry.recovery||entry.recoveryAge+dt<entry.recovery.duration);
+ }
  step(state,dt){
   const started=performance.now();this.stats.recoveryFollowMs=0;this.stats.solverMs=this.stats.solverSteps=this.stats.bindingMs=this.stats.recoverySetupMs=this.stats.creationMs=0;
   for(const id of this.seen.keys())if(!state.raid?.animals.some(a=>a.id===id))this.seen.delete(id);

@@ -1,5 +1,7 @@
 # Objetivo activo: completar la migración integrada Wild Guardians
 
+La retirada de Escudo durante el rodamiento y la recuperación del facóquero de Desierto 712 comparte el corte reservado de la caída. El sustituto de Draw retoma el cuerpo y el tiempo del corte. Si una orden del tutorial ya espera respuesta, Hosted registra el corte congelado y conserva la orden para después del relevo. [Pruebas de Game, WASM, Hosted y NVIDIA](performance/native-desert-guardian-shield-active-phases-20261207.json).
+
 La autoridad rechaza un Ataque del Guardián si el Strike27 restaurado aún espera sus recursos. La prueba retuvo la preparación, verificó la misma incursión y el mismo saldo y reenvió el mismo ID tras adquirir Strike27. Desde Continuar en NVIDIA, el primer intento fue rechazado a 432,10 s. El reintento confirmó un solo golpe del Guardián y Route26 retomó el cuerpo 1. Pasaron 271 pruebas. [Recibo](performance/native-desert-guardian-crop-strike-20261207.json).
 
 En Desierto 712, la pérdida antes de READY de la retirada de Escudo durante el derribo del facóquero pasó en NVIDIA. El sustituto presentó la caída a 426,09 s con el mundo anterior y el reintento retiró la cúpula a 426,10 s con un ticket nuevo. Route26 retomó el mismo cuerpo a edad cero. La incursión confirmó los dos golpes restantes, la ausencia, el portón cerrado a 60 HP y ambos drenajes. [Recibo](performance/native-desert-guardian-shield-fall-20261207.json).

@@ -104,7 +104,8 @@ self.onmessage=async ({data})=>{
         createdHold.terminalRoute=await source.terminalWorkerRoute({lossHoldId:data.id});
       if(authority!==source||nativeProductionHold!==createdHold)return;
       createdHold.settled=true;
-      const cropWavePublication=createdHold.terminalRoute?.cropWave&&source.needsCropWaveLossPublication(receipt);
+      const cropWavePublication=(createdHold.terminalRoute?.cropWave||createdHold.terminalRoute?.guardianFall)&&
+        source.needsCropWaveLossPublication(receipt);
       const taskRecoveryPublication=createdHold.terminalRoute?.pendingWorkers&&source.needsTaskLossPublication(receipt);
       postMessage({kind:'nativeIntentProductionQuiesced',session,id:data.id,version:1,holdId:createdHold.id,...(createdHold.terminalRoute?{terminal:true}:{}),
         ...(cropWavePublication?{cropWavePublication:true}:{}),...(taskRecoveryPublication?{taskRecoveryPublication:true}:{}),
