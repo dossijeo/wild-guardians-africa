@@ -1,0 +1,218 @@
+{
+  "preimage": "3cadd0af1d28d1dc7dd60ff81bd9646defc7acdd",
+  "scenario": "Desierto 712. Introductory night with two sheltered workers, an intact paid closed gate and no Shield. The ordinary Continue flow loaded the save before nightfall. QA set the save generator version for Continue and submitted a real Guardian Attack command through Hosted when Draw reported the newly acquired Strike27. The simulation clock was not modified.",
+  "fixture": "tests/fixtures/desierto712-d1-paid-gate-before-night.json.gz",
+  "fixtureSha256": "2917627df7793e24e2a98b57241ad223eccdd1245fb95424ec4bd53176cf7724",
+  "wasmSha256": {
+    "standalone": "ed54204d74abfe56c2d7722710ad7aeca3266daf82af5ea6d34e6bc966ec2055",
+    "pthread": "d99508f66dbbb0a2dc34bb79f380b053e3b59accb44fe96df5300587181dbbd5"
+  },
+  "build": {
+    "profile": "WebGPU Worker, native lifecycle and remote Draw",
+    "result": "Vite and product asset packaging passed"
+  },
+  "cpu": {
+    "tests": 268,
+    "passed": 268,
+    "originalFailure": "A confirmed Guardian hit left Strike27 acquired in Surface.",
+    "landingControl": {
+      "coarseOrigin": [
+        100.07739469065781,
+        -5.837342084581276
+      ],
+      "coarseNavAccepted": true,
+      "nativeStandingSweep": 0,
+      "nativeDirectApproach": 0,
+      "targetSweep": 1,
+      "nativeStage": -7,
+      "timingRejection": 1
+    },
+    "verified": "The exact WASM attack sweep certifies each accepted logical root displacement. The original Rapier rig still supplies the solved bone transforms. The test rejects the obsolete Strike27 packet, mismatched successor proof inputs, a repeated command and a hit from the original attack."
+  },
+  "nvidia": {
+    "vendor": "nvidia",
+    "architecture": "turing",
+    "castAt": 433.351816188824,
+    "originalStrike": {
+      "sequence": 404,
+      "clockElapsed": 433.1018161888242,
+      "presentationElapsed": 433.101806640625,
+      "ticket": 4,
+      "bindings": [
+        {
+          "kind": 27,
+          "body": 1,
+          "actor": 18,
+          "purpose": null,
+          "relativeTime": 0
+        }
+      ]
+    },
+    "guardianHit": {
+      "id": "event-28",
+      "type": "GuardianMagicHit",
+      "targetId": "animal-18",
+      "species": "warthog",
+      "damage": 28,
+      "health": 56,
+      "presentation": {
+        "x": 99.42555236816406,
+        "y": 14.115148162841797,
+        "z": -5.354125022888184,
+        "elapsed": 433.351816188824,
+        "cueAt": 433.591816188824,
+        "direction": {
+          "x": 0.6666666666666666,
+          "y": -0.3333333333333333,
+          "z": -0.6666666666666666
+        },
+        "origin": {
+          "x": 97.42555236816406,
+          "y": 15.115148162841797,
+          "z": -3.3541250228881836
+        }
+      },
+      "simulationTime": 433.351816188824
+    },
+    "firstDrawWithoutStrike": {
+      "sequence": 409,
+      "clockElapsed": 433.5518161888238,
+      "presentationElapsed": 433.5517883300781,
+      "ticket": 4,
+      "bindings": []
+    },
+    "firstSuccessor": {
+      "sequence": 459,
+      "clockElapsed": 444.70181618881367,
+      "presentationElapsed": 444.4866027832031,
+      "ticket": 6,
+      "bindings": [
+        {
+          "kind": 26,
+          "body": 1,
+          "actor": 18,
+          "purpose": null,
+          "relativeTime": 0
+        }
+      ]
+    },
+    "continuedDraws": [
+      {
+        "sequence": 466,
+        "clockElapsed": 446.15181618881235,
+        "presentationElapsed": 446.15179443359375,
+        "ticket": 8,
+        "bindings": [
+          {
+            "kind": 27,
+            "body": 1,
+            "actor": 18,
+            "purpose": null,
+            "relativeTime": 0
+          }
+        ]
+      },
+      {
+        "sequence": 496,
+        "clockElapsed": 450.7018161888082,
+        "presentationElapsed": 450.7018127441406,
+        "ticket": 8,
+        "bindings": []
+      },
+      {
+        "sequence": 498,
+        "clockElapsed": 451.7018161888073,
+        "presentationElapsed": 451.7018127441406,
+        "ticket": 10,
+        "bindings": [
+          {
+            "kind": 26,
+            "body": 1,
+            "actor": 18,
+            "purpose": "center",
+            "relativeTime": 0
+          }
+        ]
+      },
+      {
+        "sequence": 521,
+        "clockElapsed": 457.70181618880184,
+        "presentationElapsed": 456.04345703125,
+        "ticket": 12,
+        "bindings": [
+          {
+            "kind": 27,
+            "body": 1,
+            "actor": 18,
+            "purpose": "center",
+            "relativeTime": 0
+          }
+        ]
+      },
+      {
+        "sequence": 528,
+        "clockElapsed": 459.25181618880043,
+        "presentationElapsed": 459.2518005371094,
+        "ticket": 12,
+        "bindings": []
+      },
+      {
+        "sequence": 530,
+        "clockElapsed": 460.801816188799,
+        "presentationElapsed": 460.8017883300781,
+        "ticket": 14,
+        "bindings": [
+          {
+            "kind": 26,
+            "body": 1,
+            "actor": 18,
+            "purpose": "retreat",
+            "relativeTime": 0
+          }
+        ]
+      }
+    ],
+    "hits": [
+      {
+        "type": "AnimalLogicalHit",
+        "id": "event-33",
+        "attackId": "attack-30",
+        "targetId": "plant-3",
+        "simulationTime": 450.7018161888082
+      },
+      {
+        "type": "AnimalLogicalHit",
+        "id": "event-36",
+        "attackId": "attack-34",
+        "targetId": "structure-2",
+        "simulationTime": 459.25181618880043
+      }
+    ],
+    "raidEnded": {
+      "id": "event-38",
+      "type": "RaidEnded",
+      "simulationTime": 483.3918161887785
+    },
+    "gate": {
+      "id": "structure-7",
+      "open": 0,
+      "hp": 60,
+      "equalToSaved": true
+    }
+  },
+  "limits": [
+    "The accelerated checkpoint probe submitted before the saved Strike27 was acquired by Draw and faulted on the first advance. The live path proved only a strike acquired in the ongoing raid. A new qualifying restore must wait for the acquired strike before attempting the cut.",
+    "No device-loss run, GPU drain, cadence claim or combined Shield and Guardian qualification for this Desert case."
+  ],
+  "coldProbe": {
+    "firstDraw": {
+      "sequence": 1,
+      "clockElapsed": 432.1018161888251,
+      "presentationElapsed": 432.101806640625,
+      "ticket": null,
+      "bindings": []
+    },
+    "castAt": 432.1018161888251,
+    "error": "Native task game cohort contains an unsupported mover"
+  }
+}

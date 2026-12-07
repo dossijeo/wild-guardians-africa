@@ -14,6 +14,23 @@ import {createWorkerStructureObjects} from './worker-structure-geometry.js';
 import {BakedBeastFallbacks,loadBakedFalls} from '../rendering/baked-beast-fallbacks.js';
 import {snapshotWorkerRapierPoses} from './worker-physics-pose-snapshot.js';
 
+function retainStandingFootprint(nav,animal,start){
+ if(animal.x===start.x&&animal.z===start.z)return;
+ const {x,z}=animal;
+ const clearTo=point=>nav.guardianLandingClear(animal,start,point);
+ if(clearTo({x,z}))return;
+ // Constrain the logical root to the clear prefix of this physics step.
+ // The Rapier links keep their solved transforms for the falling rig.
+ let safe=start,clear=0,blocked=1;
+ for(let i=0;i<8;i++){
+  const fraction=(clear+blocked)/2;
+  const point={x:start.x+(x-start.x)*fraction,z:start.z+(z-start.z)*fraction};
+  if(clearTo(point)){safe=point;clear=fraction;}
+  else blocked=fraction;
+ }
+ animal.x=safe.x;animal.z=safe.z;
+}
+
 // Experimental registry; the shared Rapier world retains its existing capacity.
 // Unknown bodies and missing obstacle data fail closed.
 export async function createWorkerBeastPhysics(game,nav,{actorId,actorIds=actorId===undefined?[]:[actorId],structureTemplates=null,allowEmpty=false,checkpoint=null,shareSpeciesClips=false,shareSpeciesRigs=false,shareAdmissionSource=false}={}){
@@ -62,7 +79,11 @@ export async function createWorkerBeastPhysics(game,nav,{actorId,actorIds=actorI
   for(const {animal,root,rig} of loaded)if(state.raid?.animals.includes(animal)){
    manager.before(animal.id);sampleBaseRig(animal,root,rig,state.elapsed);manager.render(animal.id);if(!animal.magicDown)supportAnimalOnTerrain(rig,(x,z)=>nav.actorSurface(x,z));
   }
-  const result=rawStep(state,dt);lastCompletedStep=state.elapsed;completedSteps++;return result;
+  const guardian=state.biome==='desierto'&&nav.nativeGuardianImpactCurrent?.(state)?state.raid.animals[0]:null;
+  const start=guardian&&{x:guardian.x,z:guardian.z};
+  const result=rawStep(state,dt);
+  if(guardian)retainStandingFootprint(nav,guardian,start);
+  lastCompletedStep=state.elapsed;completedSteps++;return result;
  };
  function sampleBaseRig(animal,root,rig,at){
   restoreAnimalImpact(rig);captureAnimalImpact(rig,animal,at);

@@ -78,7 +78,7 @@ import {dueCinematicAct,finishCinematicAct} from '../app/campaign-cinematics.js'
 import {reserveEvent,settleEvent,disableMicroEconomy,trackIncome,microState,validateMicroState} from '../microevents/economy.js';
 import {centerRuinAnimalOwners,matchesCenterRuinCommit,sameCenter} from '../world/native-center-ruin-source.js';
 import {nativeFarmFlightUsesBirthCut,nativeDesertDamagedGateTarget,nativeDesertGateCenterSuccessor,nativeGateCollapseSuccessor,shelteredGateCenterApproachSubject,assignRaidTarget,targetFor,canAttackCrop,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativeShelteredNightCenterTarget,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeRuinedPressureWave,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativePressureWaveMembers,nativeRetreatSubject,nativeInlandCenterBiome,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredDesertCarryCrop,nativeWaveCenterCollapseImpact,savedMovingHomeFlightRetreat,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateRetreatSubject} from './raids.js';
-import {nativeProtectedCropCheckpoint,nativeShelteredShieldCropRaid} from './raids.js';
+import {nativeProtectedCropCheckpoint,nativeShelteredShieldCropRaid,nativeShelteredGuardianRaid} from './raids.js';
 import {copyExpiredShieldStrike,expiredShieldStrikeSubject,validateExpiredShieldStrike} from './expired-shield-strike-checkpoint.js';
 import {nativeCropWaveCheckpoint,validateNativeCropWaveCheckpoint} from './native-crop-wave-checkpoint.js';
 import {occupiedEligibleGroup} from './raid-contention.js';
@@ -988,13 +988,14 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   let nativeGuardianImpact=null,nativeGuardianExit=null;
   function interruptNativeGuardianMotion(state,animal){
    if(state!==game||!nativeBodies||
-      !nativeShelteredSavannaCropRaid(game,animal)||session.core.wasm.spatial_body_count()!==1||
+      !nativeShelteredGuardianRaid(game,animal)||session.core.wasm.spatial_body_count()!==1||
       !game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))return false;
    // A Shield that missed this route can advance the world ticket while
    // WASM continues to own the exact same acquired animal binding.
    const motion=animal.status==='attacking'?planner.nativeAnimalCropStrikeExecution(animal.id,{sharedCut:true}):
     planner.nativeAnimalCropRouteExecution(animal.id,{sharedCut:true});
-   if(!motion||motion.bodyId!==nativeBodies.id(animal.id)||motion.binding.reference.purpose==='retreat')return false;
+   if(!motion||motion.bodyId!==nativeBodies.id(animal.id)||
+      ['retreat','gate'].includes(motion.binding.reference.purpose))return false;
    const interrupted=planner.interruptNativeGuardianMotion(animal,motion);
    if(!interrupted)throw Error('Guardian hit did not release the acquired animal motion');
    const {reference,terminal,assignmentSequence}=motion.binding;
@@ -1005,7 +1006,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   function nativeGuardianImpactCurrent(state){
    const record=nativeGuardianImpact,animal=state.raid?.animals[0];
-   return state===game&&!!record&&animal===record.animal&&nativeShelteredSavannaCropRaid(game,animal)&&
+   return state===game&&!!record&&animal===record.animal&&nativeShelteredGuardianRaid(game,animal)&&
     animal.magicImpact===record.impact&&animal.targetId===null&&animal.reservation===null&&animal.hitsRemaining===record.remaining&&
     (record.interrupted.retreat?animal.magicHealth===0&&animal.status==='retreating':animal.magicHealth>0)&&
     nativeBodies.id(animal.id)===record.interrupted.body&&physics?.supports(animal.id)&&
@@ -1049,6 +1050,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   nav.interruptNativeGuardianMotion=interruptNativeGuardianMotion;
   nav.nativeGuardianImpactCurrent=nativeGuardianImpactCurrent;
+  nav.guardianLandingClear=(animal,from,to)=>{
+   session.actorSectorRevision({worker:false,species:animal.species});
+   return session.core.wasm.spatial_animal_attack_segment_clear(from.x,from.z,to.x,to.z,animal.radius)===1;
+  };
   nav.resumeNativeGuardianImpact=resumeNativeGuardianImpact;
   function prepareShelteredRaidAttack(event){
    const animal=game.raid?.animals[0],center=game.structures[0];
@@ -3856,7 +3861,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   function currentGuardianExit(actorId){
     const r=nativeGuardianExit,animal=game.raid?.animals[0];
     if(!r||animal!==r.animal||actorId!==animal.id||animal.magicDown||animal.magicImpact!==r.impact||
-       animal.hitsRemaining!==r.remaining||!nativeShelteredSavannaCropRaid(game,animal)||!physics?.supports(actorId)||
+       animal.hitsRemaining!==r.remaining||!nativeShelteredGuardianRaid(game,animal)||!physics?.supports(actorId)||
        !game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id))||nativeBodies?.id(actorId)!==r.pending.bodyId||
        !sameGuardianPendingRequest(planner.nativePendingAnimalCrop()??undefined,r.pending))return null;
     return r;

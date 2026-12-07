@@ -1,5 +1,7 @@
 # Objetivo activo: completar la migración integrada Wild Guardians
 
+En Desierto 712, NVIDIA presentó el Ataque del Guardián sobre el facóquero durante su primer golpe a un cultivo. Draw dejó de usar Strike27 y readquirió Route26 a edad cero sobre el cuerpo original. Game confirmó los dos golpes restantes y el final de la incursión, con el portón cerrado e intacto. Pasaron 268 pruebas. Quedan la recarga en ese golpe, el relevo de Draw y C4 para este recorrido. [Control de CPU y NVIDIA](performance/native-desert-guardian-crop-strike-20261207.json).
+
 Tras GO de la retirada de Escudo durante la caída del Guardián, Hosted espera el recibo del primer envío. Desde Continuar en NVIDIA, el relevo anterior a ese recibo conservó el ticket 3 y la pose a 1.008,95 s. El control de la revisión anterior había dejado avanzar un paso adicional de 50 ms antes del primer envío. La nueva prueba encola ese paso y comprueba que se conserva al relevar Draw. [Recibos tras GO](performance/native-guardian-shield-after-go-20261207.json).
 
 En Sabana 714, NVIDIA verificó desde Continuar el relevo de Draw con READY de Escudo retenido durante la caída del Guardián. El sustituto presentó la pose y el ticket 2 a 1.008,94 s, retiró el Escudo con un ticket nuevo a 1.008,95 s y dibujó Route26 con el mismo cuerpo. Hubo un solo golpe del Guardián. El arnés fijó el tiempo restante del Escudo y lanzó el ataque por Hosted. Pasaron 269 pruebas y el build de WebGPU Worker. [Recibo y alcance](performance/native-guardian-shield-ready-loss-20261207.json).

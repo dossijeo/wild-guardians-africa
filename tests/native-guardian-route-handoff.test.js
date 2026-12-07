@@ -385,10 +385,14 @@ test(`the held Guardian fall in ${phase} replays and resumes after the skinned s
  }
 });
 
-for(const posture of ['entering','walking','attacking'])test(`Guardian impact hands the acquired ${posture} animal through Rapier and back to the same native body`,async()=>{
- const source=gunzipSync(readFileSync(new URL('./fixtures/sabana714-d2-before-hyena-paid-crop-raid.json.gz',import.meta.url))).toString();
+for(const [posture,desert] of [['entering',false],['walking',false],['attacking',false],['attacking',true]])test(
+ `Guardian impact hands the acquired ${posture} ${desert?'Desert warthog':'Savanna hyena'} through Rapier and back to the same native body`,async()=>{
+ const file=desert?'desierto712-d1-paid-gate-before-night':'sabana714-d2-before-hyena-paid-crop-raid';
+ const source=gunzipSync(readFileSync(new URL(`./fixtures/${file}.json.gz`,import.meta.url))).toString();
  const options=savedNativeAuthorityOptions(source);
- const manifest={epoch:'sheltered-guardian-impact',chunks:options.chunkKeys.map(key=>{
+ // Include the northern edge of this raid fixture before the first route can acquire it.
+ const fringe=desert?Array.from({length:6},(_,cx)=>`${cx},-2`):[];
+ const manifest={epoch:'sheltered-guardian-impact',chunks:[...new Set([...options.chunkKeys,...fringe])].map(key=>{
   const [cx,cz]=key.split(',').map(Number);return {cx,cz,revision:1};
  })};
  const events=new Map(),requests=new Map(),acquired=[];
@@ -403,7 +407,7 @@ for(const posture of ['entering','walking','attacking'])test(`Guardian impact ha
   },
   readiness(){replacementRequested=true;}
  });
- const f=await nativeProductionAuthority(state,{...options,getTerrainManifest:()=>manifest,
+ const f=await nativeProductionAuthority(state,{...options,...(desert?{nativeWorkerLifecycle:true}:{}),getTerrainManifest:()=>manifest,
   onPrepare(record,opts){
    requests.set(record.resources.worldBoundary.ticket,{at:state.elapsed,poses,minSequence:record.minSequence,reference:record.resources.reference});
    return surface.prepare(record.resources,record.resources.reference.kind,opts);
@@ -424,7 +428,8 @@ for(const posture of ['entering','walking','attacking'])test(`Guardian impact ha
   surface.publish(sequence);
  }
  async function advance(){
-  const reply=await f.command({kind:'advance',seconds:.025,steps:2,nightFastForward:false});
+  const attack=state.raid?.animals[0]?.status==='attacking';
+  const reply=await f.command({kind:'advance',seconds:desert&&!attack ? .05 : .025,steps:2,nightFastForward:desert&&!state.raid});
   for(const key of reply.residency?.missing??[])f.command({kind:'addChunk',key});
   publish(reply);
   await f.present();
@@ -434,6 +439,10 @@ for(const posture of ['entering','walking','attacking'])test(`Guardian impact ha
  const fetchAsset=async path=>new Response(readFileSync(new URL('../public'+path,import.meta.url)));
  let outstanding;
  try{
+  if(desert){
+   f.command({kind:'setNavigationView',view:options.navigationView});
+   for(const key of fringe)await f.command({kind:'addChunk',key});
+  }
   const fetchBefore=globalThis.fetch;
   try{
    globalThis.fetch=fetchAsset;
@@ -451,16 +460,18 @@ for(const posture of ['entering','walking','attacking'])test(`Guardian impact ha
   const first=acquired.at(-1),animal=state.raid.animals[0],record=f.records.find(entry=>entry.acquiredReference?.worldBoundary.ticket===first.reference.worldBoundary.ticket),
    {worldBoundary}=first.reference,budget=animal.hitsRemaining;
   const balance=structuredClone(state.ledger.balance);
-  assert.equal(first.reference.kind,interruptStrike?27:26);assert.equal(animal.species,'hyena');
+  assert.equal(first.reference.kind,interruptStrike?27:26);assert.equal(animal.species,desert?'warthog':'hyena');
   assert.equal(animal.status,posture);
-  assert.equal(animal.targetId,'plant-14');
+  assert.equal(animal.targetId,desert?'plant-3':'plant-14');
+  const gate=desert?state.structures.find(item=>item.gate===true):null;
+  if(desert){assert(gate);assert.equal(gate.gateOpen,0);assert.equal(first.reference.purpose,undefined);}
   surface.adopting(first.reference);
   outstanding=f.frame(0,{nativeWorldBoundary:worldBoundary,clock:clock()},[record.cropGroup]);
   const obsolete=assert.rejects(outstanding,{code:'remote-frame-native-route-obsolete'});
   obsolete.catch(()=>{});
   for(let tick=0;tick<100&&f.host.inspect().pendingSequence===null;tick++)await new Promise(resolve=>setImmediate(resolve));
   assert.notEqual(f.host.inspect().pendingSequence,null);
-  const command={kind:'castAttack',id:'paid-hyena-native-guardian',x:animal.x,z:animal.z,targetId:animal.id};
+  const command={kind:'castAttack',id:'paid-native-guardian',x:animal.x,z:animal.z,targetId:animal.id};
   const checkpoint=f.command({kind:'snapshot'}),previousFetch=globalThis.fetch;
   try{
    globalThis.fetch=fetchAsset;
@@ -472,8 +483,9 @@ for(const posture of ['entering','walking','attacking'])test(`Guardian impact ha
   assert.deepEqual(hit.events.map(event=>event.type),['GuardianMagicHit','SpellActivated']);
   assert.equal(state.raid.animals[0].targetId,null);
   assert.equal(state.raid.animals[0].hitsRemaining,budget);
-  assert.equal(state.raid.animals[0].magicHealth,28);
+  assert.equal(state.raid.animals[0].magicHealth,desert?56:28);
   assert.deepEqual(state.ledger.balance,balance);
+  if(gate)assert.deepEqual(state.structures.find(item=>item.id===gate.id),gate);
   assert.equal(rig.nativeCropLease(),null);
   assert.equal(surface.revision(),2);
   assert.equal(surface.adoptionWasInterrupted(),true);
@@ -516,7 +528,9 @@ for(const posture of ['entering','walking','attacking'])test(`Guardian impact ha
   assert(request.prepared.at>request.at);
   assert(request.prepared.sequence>=request.minSequence);
   assert.equal(state.raid,null);
-  assert.deepEqual(acquired.map(proof=>proof.reference.kind),[26,...(interruptStrike?[27]:[]),26,27,26,27,26,27,26]);
+  if(gate)assert.deepEqual(state.structures.find(item=>item.id===gate.id),gate);
+  assert.deepEqual(acquired.map(proof=>proof.reference.kind),
+   [26,...(interruptStrike?[27]:[]),...Array.from({length:budget},()=>[26,27]).flat(),26]);
   assert(acquired.every(proof=>proof.reference.bodyId===first.reference.bodyId));
   const types=[...events.values()].map(event=>event.type);
   assert.equal(types.filter(type=>type==='GuardianMagicHit').length,1);

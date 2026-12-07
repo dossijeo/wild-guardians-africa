@@ -3834,6 +3834,17 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
 - [ ] **A6-05 — Todas las intenciones, perfiles y biomas.** Completar animales
   (entrada, ataque, objetivo, retirada) y trabajadores (tareas, entrega/carga,
   regreso/huida, recuperación), además de impactos/ragdoll delimitados.
+
+  En la primera incursión de Desierto 712 con los trabajadores refugiados, el
+  facóquero conserva su cuerpo y su cuota si el Guardián interrumpe Strike27.
+  Rapier conserva sus transformaciones de huesos. El desplazamiento de la raíz
+  lógica se limita por el mismo barrido WASM que admite la marcha siguiente.
+  En NVIDIA, Draw retiró el binding anterior y presentó el Route26 del mismo
+  cuerpo a edad cero. Game confirmó dos golpes y un solo RaidEnded, con el
+  portón cerrado e intacto. El control de guardado lanzado antes del primer
+  envío de Strike27 queda pendiente de una comparación con ese envío acreditado.
+  [Recibo, negativo y alcance](performance/native-desert-guardian-crop-strike-20261207.json).
+
   En Desierto, el avance ordinario retiene Stop25 exactamente en RaidSpawned. Los casos con el portón en apertura y ya abierto completan los tres pasos originales después de declarar Home, con una sola caída de caja y el saldo intacto. Cancelar READY impide que se publique el estado parcial. Surface prepara en el mismo lote el trabajador sin la caja en las manos y una sola caja en el suelo. Ambas entradas de la cohorte de ataque a centro conservan los cuatro golpes y llegan a RaidEnded tras Retreat26 en CPU. En NVIDIA, la entrada norte usa la aproximación alternativa al mismo centro y confirma Stop25→Home18→Home19, cuatro golpes, Retreat26, RaidEnded a t61,42, primer dibujo sin el animal y drenaje. La entrada sur tiene evidencia física hasta Retreat en marcha.
 
   La pérdida de Draw con READY de Stop25 aún retenido se recupera justo antes de RaidSpawned. En NVIDIA, el sustituto presentó Carry16 a t15,25 sobre el mismo cuerpo, con la caja y los dos motores, y seleccionó al trabajador por picking. El reintento confirmó una sola caída de caja y el saldo intacto, seguidos de Home19, cuatro golpes, Retreat26, RaidEnded a t61,47 y drenaje. [Cortes de autoridad, Draw y caja](performance/native-desert-carry-flight-cut-20261201.json).

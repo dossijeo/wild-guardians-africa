@@ -5463,7 +5463,8 @@ static int requestAnimalAttackRoute(double actor,double target,double center,con
   return request;
 }
 static bool guardianInterruptBoundary(const IntentState& s,double session){
-  return session==double(s.session)&&spatial_world_biome()==0&&
+  const int biome=spatial_world_biome();
+  return session==double(s.session)&&(biome==0||biome==1)&&
     !s.guardianApproachInterrupt&&!s.proposalOpen&&!s.barrierProposal.pending&&!s.worldMutationPreview&&
     s.causalClock&&s.clockThrough==s.effectiveTime&&s.clockIntentSequence==s.intentSequence&&
     s.activeIntents.size()==1&&spatial_body_count()==1;
@@ -5489,7 +5490,7 @@ EMSCRIPTEN_KEEPALIVE double nav_animal_guardian_interrupt(double session,double 
   const auto& route=s.routeSlots[size_t(slot)];
   const auto& binding=route.animalRouteBinding;
   if(!intent.animal||intent.retreat||intent.state!=PlanningState::RouteActive||intent.slot!=slot||
-     intent.generation!=generation||!binding||binding->assignmentSequence!=assignment||
+     intent.generation!=generation||!binding||binding->assignmentSequence!=assignment||binding->source->attackGateMechanism||
      !route.hasExecution||route.executionPose[6]!=0||route.executionPose[15]!=entering||
      !executionBindingCoherent(s,uint64_t(body),uint32_t(slot)))return 0;
   return retainGuardianInterruption(s,uint64_t(actor),uint64_t(body),route.executionPose[3],binding->source->radius,
@@ -5504,7 +5505,7 @@ EMSCRIPTEN_KEEPALIVE double nav_animal_guardian_interrupt_strike(double session,
   const auto& header=strike.header;
   const auto& source=*strike.source();
   SpatialBodyView held;
-  if(source.body!=body||header[17]!=ticket||strike.attackId!=attack||
+  if(source.body!=body||header[17]!=ticket||strike.attackId!=attack||source.attackGateMechanism||
      s.effectiveTime<header[15]||s.effectiveTime>=header[16]||
      !spatialReadBody(source.body,held)||held.kind!=1||held.flags!=1||
      held.x!=header[11]||held.z!=header[12]||held.r!=source.radius)return 0;

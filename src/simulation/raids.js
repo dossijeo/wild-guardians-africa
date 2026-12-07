@@ -1201,6 +1201,10 @@ export function nativeShelteredSavannaCropRaid(state,animal){
 export function nativeShelteredShieldCropRaid(state,animal){
  return nativeShelteredSavannaCropRaid(state,animal)||nativeDesertIntroductoryRaid(state,animal);
 }
+export function nativeShelteredGuardianRaid(state,animal){
+ return nativeShelteredSavannaCropRaid(state,animal)||nativeDesertIntroductoryRaid(state,animal)&&
+   !state.spells.some(spell=>spell.kind==='shield'&&spell.remaining>0);
+}
 function nativeShelteredWaveSpecies(species,hasRhino){
  return ['warthog','hyena','buffalo','lion'].includes(species)||hasRhino&&species==='rhino';
 }
@@ -1461,7 +1465,7 @@ export function guardianRetreatWitness(state,animal){
    event.simulationTime===impact.at&&event.reason==='magic-resilience-exhausted'&&event.hitsRemaining===animal.hitsRemaining);
 }
 export function nativeRetreatBudgetAllowed(state,animal){
- return animal.hitsRemaining===0||nativeShelteredSavannaCropRaid(state,animal)&&guardianRetreatWitness(state,animal)||
+ return animal.hitsRemaining===0||nativeShelteredGuardianRaid(state,animal)&&guardianRetreatWitness(state,animal)||
   (nativeCenterPresentationActor(state,animal)||
    nativeShelteredSavannaCropWave(state)&&state.raid.animals.includes(animal))&&centerCollapseRetreatWitness(state,animal)||
   nativeWaveWaitRetreatWitness(state,animal)||nativeWaveCenterMissRetreat(state,animal);
