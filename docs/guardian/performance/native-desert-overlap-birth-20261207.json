@@ -193,9 +193,44 @@
       "ordinaryProjection": "Game rejects the next tick as an unsupported mover. The finished native receipt is present, while the finished-strike projection expects the worker at home or on an acquired Home route.",
       "projectedHeldFallControl": {"at": 12.759999999999941, "newRouteRequest": 11, "proposalStatus": 0, "stationaryConflictWithBody": 1},
       "legacySecondStrikeStartsAt": 12.759999999999941,
-      "open": "A stationary repeat must reuse the finished action's identity while preserving the original Game clock and current owner of the worker through GetUp."
+      "disposition": "This red control predates the stationary repeat proof below."
     },
     "canonicalBinariesInstalled": false
   },
-  "boundary": "Ordinary moving-pair admission rejects the birth origin. The private original leg matches the Game reference through the first center hit, with the terminal navigation position quantized to Float32. The second hit and subsequent worker/animal successors, simultaneous presentation, save/reload and real GPU remain open."
+  "privateStationaryRepeat": {
+    "revision": "2b6a42568419c334ff5e9a05c3fe249b58d43244",
+    "scope": "Game, private standalone WASM, production admission ports and deterministic Draw. The completed strike supplies the exact body, phase, approach point and target to the native zero-distance request. The paired authorization covers only the witnessed stationary worker and ends before its GetUp root displacement. No change to public save admission.",
+    "wasmSha256": "617baa0960b3afd6f7c1325af498a9ad2b6c2e8f4e2125950b583a39317bd6be",
+    "stationaryRoute": {"request": 11, "ticket": 10, "previousStrikeTicket": 8, "body": 2, "startAndArrival": 12.759999999999941, "phase": 0.36477016314939387},
+    "secondStrike": {
+      "ticket": 12,
+      "attackId": "attack-29213",
+      "clip": 3,
+      "duration": 4.541666824370623,
+      "start": 12.759999999999941,
+      "firstSubmittedAge": 0,
+      "impact": 17.319999999999844,
+      "centerHp": 560,
+      "workerHits": 1,
+      "remainingQuota": 1,
+      "rngAndQuotaUnchangedWhileReadyWithheld": true
+    },
+    "workerDuringStrike": {"body": 1, "getUpStartedAt": 14.359999999999907, "rootStationaryThroughImpact": true},
+    "negativeControls": {
+      "ordinaryDrawCohort": "Native admits the zero-distance route, but Draw rejects the completed-strike successor while it lacks the corresponding held worker.",
+      "foreignStrikeTicket": "Draw rejects the requested successor before the second Strike27 reaches READY, even when the held-worker exception is available.",
+      "strikeExtendingPastTheAuthorizedWorkerBoundary": -2
+    },
+    "thirdStrikeBoundary": {
+      "finishedNativeReceipt": {"attackId": 29213, "body": 2, "at": 17.319999999999844},
+      "referenceStart": {"at": 17.339999999999844, "attackId": "attack-29216", "duration": 3.70833333209157, "worker": "fleeing during GetUp"},
+      "referenceRootExit": {"at": 17.55999999999984, "x": -15.78023040184108, "z": 0.2701404389954406},
+      "referenceImpact": 21.059999999999764,
+      "rootSweep": {"terrain": 1, "ordinaryBodyClearance": 0, "fromGapMetres": 1.064124646085568, "toGapMetres": 0.7691716210695261},
+      "referenceWorkerAtRaidEnd": {"at": 22.019999999999744, "status": "arriving", "x": -8.713844932562667, "z": 3},
+      "privateResult": "The finished second strike projects correctly during GetUp. The successor is rejected at 17.339999999999844. The third strike must span the transition from the held worker to its recovered root and flight without a change of rank, damage timing, or contact quota."
+    },
+    "canonicalBinariesInstalled": false
+  },
+  "boundary": "The private original leg and the first two center impacts match the Game reference, with the terminal navigation position quantized to Float32. The third impact, exact GetUp-to-flight handoff, simultaneous presentation, save/reload and real GPU remain open."
 }
