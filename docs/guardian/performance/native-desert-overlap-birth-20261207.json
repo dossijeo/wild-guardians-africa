@@ -356,5 +356,20 @@
     "controls": {"exactFirstStepAndClearCorridor": "2/2", "wrongHomeAndClearCorridor": "2/2"},
     "canonicalBinariesInstalled": false
   },
-  "boundary": "The private run matches all three center impact times and the worker's flight. Deterministic Draw submits Home18 with Strike27 and then with direct Retreat26. The first retreat step, submitted clock age and exhaustion event align with the Game reference. At RaidEnded the worker changes semantic owner while Home18 advances its old corridor, so the resulting publication is rejected. The Home-to-Farm handoff, save/reload and real GPU remain open."
+  "privateRaidEndReturn": {
+    "scope": "Game, a private standalone and production admission ports. With the verified terminal animal sample due next, the test reserves the ordinary Game farm step from the last Home18 pose. Native holds Home while the animal completes its route. The consumed return retires Home and moves the existing worker body once during the same substep as RaidEnded.",
+    "wasmSha256": "a7a9e3022ea522c87706f9c6ff137839a377a75381c6be8a54c50e2bb397dc24",
+    "retiredHome": {"ticket": 18, "assignment": 19, "body": 1, "lastPoseAt": 21.999999999999744, "x": -8.6922449325629, "z": 3},
+    "publishedReturn": {"at": 22.019999999999744, "event": "event-29220/RaidEnded", "raid": null, "bodies": 1,
+      "worker": {"body": 1, "status": "arriving", "raidReturn": true, "x": -8.7138449325629, "z": 3,
+        "heading": -1.5707963267948966, "runPhase": 27.689999999999905, "walkPhase": 8.354999999999974, "hits": 1}, "centerHp": 540},
+    "negativeControls": {"foreignHomeTicket": -2, "changedFirstFarmPose": -2, "duplicateCommit": -2},
+    "farmContinuationProbe": {"wasmSha256": "57d5e5cfa76ee574caa4aa5bcb72edc46057650eace5d56e01eb1cab2c35b924",
+      "homeRevocationSequence": 24, "farmRequestSequence": 25, "eventPublication": 596,
+      "body": 1, "requestedAt": 22.019999999999744,
+      "drawRejection": "Civil Farm request lacks its acquired Home absence", "committed": false},
+    "controls": {"exactPublishedRaidEndAndClearCorridor": "2/2", "sameBodyFarmRequestAndClearCorridor": "2/2"},
+    "canonicalBinariesInstalled": false
+  },
+  "boundary": "The private run matches all three center impact times and the worker's flight. Deterministic Draw submits Home18 with Strike27 and with direct Retreat26. The first retreat step aligns with the Game reference. RaidEnded publishes at the reference time with the original worker body, the first Game farm step and a prepared Farm continuation. Draw still expects the separate Home19 body-absence receipt for this Farm request. The post-RaidEnded Draw submission, Farm acquisition, save/reload and real GPU remain open."
 }
