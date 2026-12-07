@@ -11,6 +11,7 @@ import {copyNativeRaidFlightCheckpoint,nativeRaidFlightCheckpointActors} from '.
 import {validateNativeCropWaveCheckpoint} from './native-crop-wave-checkpoint.js';
 import {nativeDesertShelteredCenterRaid} from './raids.js';
 import {copyNativeCivilFarmGateCheckpoint,validateNativeCivilFarmGateCheckpoint} from './native-civil-farm-gate-checkpoint.js';
+import {copyNativeCivilFarmReturnCheckpoint,validateNativeCivilFarmReturnCheckpoint} from './native-civil-farm-return-checkpoint.js';
 import {copyExpiredShieldStrike,validateExpiredShieldStrike} from './expired-shield-strike-checkpoint.js';
 
 function copyNightGateClosing(value){
@@ -78,6 +79,12 @@ export function validateNativeAuthorityCheckpoint(checkpoint){
    throw Error('Civil Farm gate has another checkpoint owner');
   copyNativeCivilFarmGateCheckpoint(checkpoint.civilFarmGate);
  }
+ if(checkpoint.civilFarmReturn!==undefined){
+  if(checkpoint.workerLifecycle!==1||
+     ['encounter','refugeReturn','raidFlight','cropWave','nightGateClosing','civilFarmGate','expiredShieldStrike'].some(key=>checkpoint[key]!==undefined))
+   throw Error('Civil Farm return has another checkpoint owner');
+  copyNativeCivilFarmReturnCheckpoint(checkpoint.civilFarmReturn);
+ }
  if(checkpoint.expiredShieldStrike!==undefined){
   if(checkpoint.workerLifecycle!==1||['encounter','refugeReturn','raidFlight','cropWave','nightGateClosing','civilFarmGate']
      .some(key=>checkpoint[key]!==undefined))throw Error('Expired Shield strike has another checkpoint owner');
@@ -107,6 +114,10 @@ export function savedNativeAuthorityOptions(snapshot){
  if(checkpoint.civilFarmGate!==undefined){
   if(raw.workerPhysicsCheckpoint)throw Error('Civil Farm gate does not restore beast physics');
   validateNativeCivilFarmGateCheckpoint(state,checkpoint.civilFarmGate);
+ }
+ if(checkpoint.civilFarmReturn!==undefined){
+  if(raw.workerPhysicsCheckpoint)throw Error('Civil Farm return does not restore beast physics');
+  validateNativeCivilFarmReturnCheckpoint(state,checkpoint.civilFarmReturn);
  }
  if(checkpoint.expiredShieldStrike!==undefined){
   if(raw.workerPhysicsCheckpoint)throw Error('Expired Shield strike does not restore beast physics');

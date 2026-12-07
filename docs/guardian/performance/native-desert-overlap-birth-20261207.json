@@ -572,5 +572,24 @@
       "draw": "Altering the retired Retreat assignment on the control port rejects the handoff before Farm acquisition."
     }
   },
-  "boundary": "Production WASM, Game, authority and Draw deterministically reproduce WorkerHit, the three center impacts, Home18, direct Retreat, the civil return and Idle after the harness selects this overlapping birth. The terminal civil checkpoint restores and draws in a new session. Ordinary selection, active checkpoints and real GPU remain open."
+  "civilFarmReturnCheckpoint": {
+    "scope": "Native authority and deterministic Draw reload the acquired Desert return at GO and in motion. The disk checkpoint carries the original route program as values and reacquires the route in a new authority epoch.",
+    "standaloneSha256": "a1b85078dcd055b81939c8a295d4b84863702add051458b55c8e5038aec27b54",
+    "pthreadSha256": "3ebcebb95a937331b3fbf39f4f30347f03007f131055b15fc8c096122f781734",
+    "pthreadLoaderSha256": "f4251176136debd4b49ba824a32d52f0986c998d145516a54cea7224097152d5",
+    "fixture": "tests/fixtures/desert-farm-return.json.gz",
+    "fixtureSha256": "710869db7a256ec3baffd13bcc3e5a22d78a6df6b4f37096db67ab1d93ff41d7",
+    "atGo": 22.019999999999744,
+    "movingCut": 22.039999999999743,
+    "programEnd": 25.819999939947337,
+    "arrivalSubstep": 25.819999999999663,
+    "installedCheckpointFarmGateAndRouteRegression": "134/134",
+    "comparison": "The tracked regression also restores after 35 substeps, holds READY at both cuts and compares every subsequent position, angle, motion phase and event through Idle21.",
+    "negative": "Changed saved pose fails disk validation. Changed corridor end time fails native staging with no Farm acquisition.",
+    "remainingEncounter": {
+      "firstHitApproachFirstImpact": "The checkpoint can be written but contains no worker lifecycle or encounter owner. Loading without the selection harness advances in legacy mode with zero native acquisitions.",
+      "rootExitHomeRetreat": "The checkpoint is unavailable with the pending or acquired Home source."
+    }
+  },
+  "boundary": "Production WASM, Game, authority and Draw deterministically reproduce WorkerHit, the three center impacts, Home18, direct Retreat, the civil return and Idle after the harness selects this overlapping birth. Civil checkpoints restore at first Farm submission, in motion and at Idle. Ordinary selection, active encounter checkpoints and real GPU remain open."
 }
