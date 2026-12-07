@@ -106,6 +106,7 @@ export async function originalRig(state,manifest,{contention=null,actorId=null,o
     return {commit,abort:()=>batcher.dispose()};
    }
    return {setPoses:roster.setPoses,guardianRecoveryExitPending:roster.guardianRecoveryExitPending,hasNativeCropOwner:roster.hasNativeCropOwner,prepareStop,nativeCropLease:roster.nativeCropLease,nativeCropReference:roster.nativeCropReference,
+    waitInitialCenterRouteRig:roster.waitInitialCenterRouteRig,
     async prepareRecoveredStationaryCrop(ref,options){const result=await roster.prepareRecoveredStationaryCrop(ref,options);intact();return result;},
     async prepare(proposal,signal=new AbortController().signal){if(proposal.reference.kind===26)assert.equal(roster.nativeCropLease(),null);const support=terrain.prepareAnimalCrop(proposal,{terrainManifest:manifest});assert(support.valid());
    await assert.rejects(roster.prepareAnimalCrop(proposal,support,{signal:AbortSignal.abort(),getPickAge:()=>0}));
