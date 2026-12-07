@@ -23,16 +23,18 @@ function checkpoint(f){
  return f.command({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true});
 }
 
-for(const variant of ['clear','intersecting','blocked','expired READY','covered','covered-offset'])test('acquired crop and '+variant+' Shield',async()=>{
- const intersects=variant!=='clear',blocked=variant==='blocked',stale=variant==='expired READY';
- let allowShield,allowDetour;
+for(const variant of ['clear','intersecting','blocked','expired READY','covered','covered-offset','running covered'])test('acquired crop and '+variant+' Shield',async()=>{
+ const intersects=variant!=='clear',blocked=variant==='blocked',stale=variant==='expired READY',running=variant==='running covered';
+ const covered=running||variant.startsWith('covered');
+ let allowShield,allowDetour,allowGeometry;
  const holdShield=new Promise(resolve=>allowShield=resolve),holdDetour=new Promise(resolve=>allowDetour=resolve);
+ const holdGeometry=new Promise(resolve=>allowGeometry=resolve);
  let count=0;
   const initial=deserialize(input),manifest={epoch:'crop',chunks:chunkKeys.map(key=>{
    const [cx,cz]=key.split(',').map(Number);return {cx,cz,revision:1};
   })};
   const rig=await originalRig(structuredClone(initial),manifest);let preparedStop;
-  const f=await nativeProductionAuthority(initial,{chunkKeys,qualifyAnimalCrop:true,qualifyShieldExpiry:true,getTerrainManifest:()=>manifest,
+  const f=await nativeProductionAuthority(initial,{chunkKeys,qualifyAnimalCrop:true,qualifyShieldExpiry:true,qualifyRunningShield:running,getTerrainManifest:()=>manifest,
   async onPrepare(r){
    if(r.kind==='animal-crop-route')await rig.prepare(r.resources);
    else if(r.kind==='shield'&&r.resources.routeEffects.rows.length)preparedStop=await rig.prepareStop(r.resources);
@@ -42,6 +44,7 @@ for(const variant of ['clear','intersecting','blocked','expired READY','covered'
    else if(r.resources.nativeShieldCropStop&&preparedStop){preparedStop.commit(data);preparedStop=null;}
   },
   onReady(row){
+   if(running&&row.kind==='shield-geometry')return holdGeometry;
    if(row.resources.kind===3)return holdShield;
    if(row.kind==='animal-crop-route'&&++count===2)return holdDetour;
   }
@@ -49,12 +52,25 @@ for(const variant of ['clear','intersecting','blocked','expired READY','covered'
  try{
   await untilProduction(f,()=>f.records.some(r=>r.kind==='animal-crop-route'&&r.committed));await f.present();
   const old=qualifiedDraw(f).nativeAnimalCrop;
-  const a=checkpoint(f),before=JSON.parse(a.snapshot),animal=before.raid.animals[0];
+  const a=checkpoint(f);let before=JSON.parse(a.snapshot),animal=before.raid.animals[0];
   rig.update(structuredClone(before));
-  const [x,z]=variant==='covered-offset'?[90,5.6]:variant==='covered'?[90,7.5]:blocked?[91.25,10.55]:intersects?[84,21]:[62,0];
+  const [x,z]=variant==='covered-offset'?[90,5.6]:covered?[90,7.5]:blocked?[91.25,10.55]:intersects?[84,21]:[62,0];
   const command={kind:'castShield',id:'shield-crop-host',x,z};
   let prepareError;
   const prepare=f.authority.prepareNativeStructureCommand(command);prepare.catch(error=>prepareError=error);
+  let submit;
+  if(running){
+   await untilProduction(f,()=>f.records.some(r=>r.kind==='shield-geometry'));
+   const advanced=await f.command({kind:'advance',seconds:.05,steps:3,nightFastForward:false});
+   before=JSON.parse(advanced.snapshot);
+   assert(before.raid.animals[0].motionPhase>animal.motionPhase);
+   assert.deepEqual(before.spells,[]);
+   assert(!f.records.some(r=>r.kind==='shield'));
+   animal=before.raid.animals[0];
+   rig.update(structuredClone(before));
+   allowGeometry();await settle(f,prepare);
+   submit=f.structureCommand(command);submit.catch(()=>{});
+  }
   for(let i=0;i<500&&!prepareError&&!f.records.some(r=>r.kind==='shield'&&r.packet);i++)await f.present();
   if(prepareError)throw prepareError;
   const shield=f.records.find(r=>r.kind==='shield'&&r.packet);
@@ -62,9 +78,12 @@ for(const variant of ['clear','intersecting','blocked','expired READY','covered'
   assert.equal(shield.committed,false);
   assert.equal(shield.resources.retainsNativeAssignments,!intersects);
   assert.equal(shield.resources.routeEffects.rows.length,intersects?26:0);
+  if(running)assert.equal(shield.resources.worldBoundary.effectiveTime,before.elapsed);
   assert.deepEqual(qualifiedDraw(f).nativeAnimalCrop,old);
-  assert.deepEqual(f.snapshot().spells,[]);
-  assert.deepEqual(f.snapshot().ledger,before.ledger);
+  if(!running){
+   assert.deepEqual(f.snapshot().spells,[]);
+   assert.deepEqual(f.snapshot().ledger,before.ledger);
+  }
   if(stale){
    const step=await f.command({kind:'advance',seconds:.05,steps:1,nightFastForward:false});
    assert(step.elapsed>shield.resources.effectiveTime);
@@ -82,7 +101,7 @@ for(const variant of ['clear','intersecting','blocked','expired READY','covered'
   }
   allowShield();
   await settle(f,prepare);
-  const result=await settle(f,Promise.resolve(f.structureCommand(command)));
+  const result=await settle(f,submit??f.structureCommand(command));
   assert.equal(result.value,true);
   await settle(f,f.authority.finishNativeStructureCommand(command));
   await settle(f,shield.packet.presented);
@@ -129,7 +148,7 @@ for(const variant of ['clear','intersecting','blocked','expired READY','covered'
    await untilProduction(f,()=>detour.committed);
    await settle(f,detour.packet.presented);
    const next=qualifiedDraw(f).nativeAnimalCrop;
-   if(variant.startsWith('covered')){
+   if(covered){
     assert.equal(detour.resources.reference.phase,stopped.motionPhase);
     const rows=detour.resources.rows,last=rows.length-16;
     const end={x:rows[last+1],z:rows[last+2]};
@@ -142,7 +161,7 @@ for(const variant of ['clear','intersecting','blocked','expired READY','covered'
    }
    assert.equal(next.bodyId,old.bodyId);
    assert.equal(next.targetId,old.targetId);
-   assert.equal(next.phase,old.phase);
+   assert.equal(next.phase,running?stopped.motionPhase:old.phase);
    assert.notEqual(next.generation,old.generation);
    assert(next.worldBoundary.ticket>shield.resources.ticket);
    for(let i=0;i<80;i++){
@@ -154,7 +173,7 @@ for(const variant of ['clear','intersecting','blocked','expired READY','covered'
    assert(f.snapshot().raid.animals[0].motionPhase>stopped.motionPhase);
   }
   assert.deepEqual(f.faults,[]);
- }finally{allowShield();allowDetour();await f.close();preparedStop?.abort();rig.close();}
+ }finally{allowGeometry();allowShield();allowDetour();await f.close();preparedStop?.abort();rig.close();}
 });
 
 test('unprepared native raid Shield cannot revoke a drawn approach',async()=>{

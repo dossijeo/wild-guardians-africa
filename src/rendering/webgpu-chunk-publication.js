@@ -11,6 +11,7 @@ function assertNoSynchronousObservers(scene,parts){
 export function createChunkPublicationCoordinator({admission,onError=()=>{},bootstrapTerrain=false}={}){
  if(typeof admission?.prepareManyAndPublish!=='function'||typeof onError!=='function'||typeof bootstrapTerrain!=='boolean')throw TypeError('Invalid chunk publication coordinator');
  const entries=new Map(),published=new Map(),latestOrders=new Map(),reservations=new Map();let closed=false,nextOrder=0;
+ const takePreparedDependent=Symbol('takePreparedDependent');
  const identity=(key,epoch,revision,order)=>JSON.stringify([key,epoch,revision,order]);
  function cancelRun(entry){if(entry.run){entry.run.abort();entry.run=null;}}
  function remove(entry,side,participant){if(entry[side]!==participant)return;entry[side]=null;participant.signal.removeEventListener('abort',participant.aborted);cancelRun(entry);if(!entry.terrain&&!entry.biome)entries.delete(entry.id);else start(entry);}
@@ -41,7 +42,7 @@ export function createChunkPublicationCoordinator({admission,onError=()=>{},boot
  // Compile all members while their chunks are reserved; commit remains a
  // synchronous operation so no render or unrelated task observes a prefix.
  // Owners must provide genuinely reversible activation and finalization.
- async function prepareBatch(parts,{signal,scene,requireShadowTarget=false,dependents=[],groupDetached=false}={}){
+ async function prepareBatch(parts,{signal,scene,requireShadowTarget=false,dependents=[],groupDetached=false,retainedDependentBatch=null}={}){
   if(closed||typeof admission.prepareTicket!=='function'||!scene?.isScene||!Array.isArray(parts)||!parts.length&&(!Array.isArray(dependents)||!dependents.length)||typeof requireShadowTarget!=='boolean'||signal!==undefined&&(typeof signal?.addEventListener!=='function'||typeof signal?.removeEventListener!=='function'))throw TypeError('Invalid chunk batch preparation');
   const groups=new Map();for(const part of parts){if(typeof part?.key!=='string'||!part.key||!Number.isSafeInteger(part.revision)||part.revision<1||part.epoch!==null&&(typeof part.epoch!=='string'||!part.epoch)||!Number.isSafeInteger(part.publicationOrder)||part.publicationOrder<1||!['terrain','biome'].includes(part.side)||!part.object?.isObject3D||!part.signal||typeof part.signal.addEventListener!=='function'||['activate','attach','rollback','finalize','rollbackFinalized','cancel','eventRoots'].some(name=>typeof part[name]!=='function'))throw TypeError('Invalid chunk batch participant');let group=groups.get(part.key);if(!group){group={epoch:part.epoch,revision:part.revision,order:part.publicationOrder,sides:new Set()};groups.set(part.key,group);}if(group.epoch!==part.epoch||group.revision!==part.revision||group.order!==part.publicationOrder||group.sides.has(part.side))throw Error('Conflicting chunk batch participants');group.sides.add(part.side);}
   for(const [key,group] of groups){const previous=published.get(key),seen=latestOrders.get(key);if(group.sides.size!==2||reservations.has(key)||[...entries.values()].some(entry=>entry.key===key)||seen&&group.order<=seen.order||previous?.explicit&&group.order<=previous.order)throw Error('Chunk batch unavailable');}
@@ -76,13 +77,17 @@ export function createChunkPublicationCoordinator({admission,onError=()=>{},boot
    const detached=groupDetached&&!dependents.length&&typeof admission.prepareDetachedWorldTicket==='function'&&
     requests.length===parts.length&&requests.every(({part,object})=>object===part.object&&object.isGroup&&object.parent===null&&
      object.visible&&!part.include?.length&&!part.materialAlternatives?.length&&!part.capturePresentation);
+   const retained=retainedDependentBatch?.[takePreparedDependent]?.(dependents,scene,requireShadowTarget);
+   if(retainedDependentBatch&&!retained)throw Error('Prepared dependent batch unavailable');
    let batchTicket=null;
    if(detached){
     assertNoSynchronousObservers(scene,parts);
     batchTicket=await admission.prepareDetachedWorldTicket(requests.map(({object})=>object),{signal:controller.signal,requireShadowTarget});
    }else for(const {part,object} of requests){
     if(!active||controller.signal.aborted)throw new DOMException('Chunk batch cancelled','AbortError');
-    tickets.push(await admission.prepareTicket(object,{signal:controller.signal,priority:'visible',include:part.include??[],
+    const admitted=part===retained?.part?retained.tickets.get(object):null;
+    if(part===retained?.part&&!admitted)throw Error('Prepared dependent roots changed');
+    tickets.push(admitted??await admission.prepareTicket(object,{signal:controller.signal,priority:'visible',include:part.include??[],
      ...(part.hideOnPublish?{hideOnPublish:part.hideOnPublish}:{}),...(part.materialAlternatives?{materialAlternatives:part.materialAlternatives}:{}),
      ...(requireShadowTarget?{requireShadowTarget:true}:{})}));
    }
@@ -124,7 +129,12 @@ export function createChunkPublicationCoordinator({admission,onError=()=>{},boot
     finally{for(const [object,position] of positions)object.position.copy(position);for(const [object,visible] of visibility)object.visible=visible;for(const object of attached.reverse())object.removeFromParent();for(const object of positions.keys())object.updateWorldMatrix(true,true);committing=false;}
     if(failure||!valid()){cancel();throw failure??Error('Chunk presentation changed while recording');}return result;
    }
-   return {valid,capturePresentation,commit(){
+   return {valid,capturePresentation,[takePreparedDependent](next,ownerScene,shadowTarget){
+    if(groups.size||parts.length!==1||!dependents.length||batchTicket||!tickets.length||committing||
+       !next.includes(parts[0])||ownerScene!==scene||shadowTarget!==requireShadowTarget||!valid())return null;
+    active=false;release();
+    return {part:parts[0],tickets:new Map(requests.map(({object},index)=>[object,tickets[index]]))};
+   },commit(){
     if(committing||!valid()){cancel();throw Error('Chunk batch admission became stale');}
     const attached=[],finalizing=[],notifications=[];
     const assertCurrent=()=>{if(closed||controller.signal.aborted)throw Error('Chunk batch admission became stale');};

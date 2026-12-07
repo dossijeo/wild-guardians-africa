@@ -2953,7 +2953,6 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       remaining:BALANCE.spells.find(item=>item.id==='shield').duration_seconds};
     const minSequence=sequence,validate=()=>nativeCommandOwnerCurrent(owner)&&!duplicate()&&game.nextId===nextId&&
       !game.spells.some(item=>item.id===spell.id)&&!spellRejection(command,'shield');
-    const running=ordinaryRunning||qualifyRunningShield&&canPrepareRunningCivilShield();
     const cropCurrent=civilShieldPhysicsAvailable()?captureShieldExpiryCropRoute():null;
     const animal=game.raid?.animals[0],target=animal?game.plants.find(item=>item.id===animal.targetId):null;
     const covered=target&&Math.hypot(x-target.x,z-target.z)<=spell.radius;
@@ -2961,10 +2960,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       !game.spells.some(item=>item.kind==='shield')&&!animal.approachShieldId;
     const crop=cropCurrent?.()&&target&&(!covered||protectedApproach)&&!animal.approachShieldId?
       planner.nativeAnimalRouteBinding(animal.id):null;
+    const running=ordinaryRunning||qualifyRunningShield&&(!!crop||canPrepareRunningCivilShield());
+    const runningSource=()=>crop?cropCurrent():canPrepareRunningCivilShield();
     const stage=(atCommitBoundary,prepareResources)=>planner.mutateNativeWorldAfterGpuQuiescence({
       mutation:{type:'addPolygon',points:spatialShieldFootprint(spell),passMask:1},getPublication:()=>nativeIntentControl,signal:owner.controller.signal,
       prepareResources,
-      shield:{source:{spell,polygonId:null},crop,protectedApproach,nav,validate:()=>validate()&&(!running||canPrepareRunningCivilShield())&&(!crop||cropCurrent()),atCommitBoundary,project:proof=>{
+      shield:{source:{spell,polygonId:null},crop,protectedApproach,nav,validate:()=>validate()&&(!running||runningSource())&&(!crop||cropCurrent()),atCommitBoundary,project:proof=>{
         const adopt=session.prepareNativeShieldAdditionAdoption(spell,proof),sync=nav.setState;let adopted=false;
         nav.setState=next=>{
           const actual=next.spells.at(-1);
@@ -2983,7 +2984,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       const geometry=await owner.resources.prepareNativeShieldGeometry({spell,polygonId:null},{signal:owner.controller.signal,minSequence});
       try{
         await retain(geometry,owner.controller.signal);
-        if(!validate()||!canPrepareRunningCivilShield())return {status:'stale'};
+        if(!validate()||!runningSource())return {status:'stale'};
         return await stage(atCommitBoundary,({resources,signal})=>geometry.capture(resources,{signal,minSequence:sequence}));
       }catch(error){
         if(owner.controller.signal.aborted&&error?.name==='AbortError')return {status:'cancelled'};

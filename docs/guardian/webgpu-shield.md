@@ -134,6 +134,20 @@ Los casos CPU con Host determinista y el rig original cubren cuatro órdenes pre
 
 NVIDIA GTX 1660, Edge 158, validó el recorrido de desvío con **qualifyAnimalCrop** y **qualifyRunningShield**. El runtime Hosted retuvo READY 300 ms con el reloj suspendido. El ticket 3 instaló el polígono 10 a t=375 s y el dibujo 50 presentó la parada sin la asociación de la ruta anterior. El dibujo 51 presentó el ticket 5 con el cuerpo 1, el cultivo plant-373 y la fase de origen 4,49772976. El checkpoint 87 a t=379,05 conservó un solo SpellActivated y el ledger, con 5.568 vértices en la cúpula ya abierta. El cierre drenó. A 30 Hz se midieron 471 intervalos, con máximo 39,20 ms. La preparación hasta READY tomó 1.771,70 ms de pared durante la puesta en marcha. Siguen pendientes el alta con reloj en marcha, el ataque al borde, el menú ordinario y C4. [Recibo físico](performance/native-shield-raid-crop-reroute-nvidia-20261126.json).
 
+## Alta con el reloj de la incursión en marcha
+
+La calificación de Sabana conserva el ticket de la cúpula y lo incorpora al
+lote final con la pose de parada del facóquero. La parada se acredita con el
+corredor vigente al llegar el comando al FIFO. La captura y el commit consumen
+ambos participantes juntos.
+
+En NVIDIA, el facóquero avanzó 0,20 s simulados mientras se retenía solo la
+cúpula. Kind3 presentó la parada en el cuadro 55 sin el binding revocado. La
+marcha del cuadro 56 y el primer Strike27 del 199 preservaron cuerpo y cultivo
+reservado y partieron a edad cero. Draw drenó tras adquirir ese ataque. Quedan
+la conexión con la partida ordinaria de incursión y su validación hasta la
+caducidad. [Recibo](performance/native-running-raid-shield-20261207.json).
+
 ## Golpes al borde y caducidad del Escudo
 
 Cuando el Escudo cubre el cultivo reservado, Game selecciona su punto de ataque en el borde. WASM comprueba que el círculo corresponde a la huella del ticket y revoca la asignación al adquirir el alta. La revocación también ocurre si el corredor está despejado pero el cultivo queda cubierto, como en (90, 5,6). El relevo conserva cuerpo, reserva y fase. Kind26 acredita el punto ordinario y el corredor con el barrido del mismo cuerpo.

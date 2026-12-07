@@ -324,7 +324,10 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       shieldCropPart=await roster.prepareShieldCropStop(shieldStop,support,{signal:proposalSignal});
       parts.push(shieldCropPart);
      }
-     assertNativeTerrainPresentationSupport({state,residency,view,participants:parts});raw=options.shieldGeometry?.batch??await chunkCoordinator.prepareBatch([],{signal:proposalSignal,scene,dependents:parts});}
+     assertNativeTerrainPresentationSupport({state,residency,view,participants:parts});
+     const retained=options.shieldGeometry?.batch;
+     raw=retained&&!shieldCropPart?retained:await chunkCoordinator.prepareBatch([],{signal:proposalSignal,scene,
+      dependents:parts,retainedDependentBatch:retained});}
     catch(error){for(const part of parts.reverse())try{part.cancel();}catch{}throw error;}
    }
    try{
@@ -663,7 +666,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    }
    if(shieldStop){
     const row=proposal.routeEffects?.rows;
-    if(shieldGeometry||!!shieldStop.removal!==(proposal.kind===4)||!sameNativeWorldBoundary(boundary,shieldStop.worldBoundary)||
+    if(!!shieldStop.removal!==(proposal.kind===4)||!sameNativeWorldBoundary(boundary,shieldStop.worldBoundary)||
        proposal.retainsNativeAssignments!==false||!(row instanceof Float64Array)||row.length!==26||
        ![shieldStop.actorId,shieldStop.assignmentSequence,shieldStop.slot,shieldStop.generation,shieldStop.bodyId,0,boundary.effectiveTime,0]
          .every((value,i)=>value===row[i])||!['x','z','phase','yaw'].every((key,i)=>shieldStop[key]===row[[8,9,11,12][i]]))

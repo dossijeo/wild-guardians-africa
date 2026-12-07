@@ -8,6 +8,40 @@ import {createConfirmedTerrainReceiver} from '../src/rendering/confirmed-terrain
 import {createTerrainAdmission} from '../src/rendering/webgpu-terrain-admission.js';
 
 const turn=()=>new Promise(resolve=>setImmediate(resolve));
+test('a retained dependent shares its admission with the final batch and changes owners once',async()=>{
+ const scene=new Scene(),prepared=[],cancelled=[],retired=[];
+ const coordinator=createChunkPublicationCoordinator({admission:{
+  prepareManyAndPublish(){},async prepareTicket(object){prepared.push(object);return {valid:()=>true};}
+ }});
+ const part=name=>{
+  const object=new Group(),controller=new AbortController();
+  return {object,signal:controller.signal,valid:()=>!controller.signal.aborted,eventRoots:()=>[object],
+   presentation:()=>({show:[object],hide:[]}),activate:()=>true,attach:()=>scene.add(object),rollback:()=>object.removeFromParent(),
+   finalize:()=>({retire:()=>retired.push(name),notify(){}}),rollbackFinalized(){},
+   cancel(){cancelled.push(name);controller.abort();}};
+ };
+ try{
+  const dome=part('dome'),pose=part('pose');
+  const retained=await coordinator.prepareBatch([],{scene,dependents:[dome]});
+  const final=await coordinator.prepareBatch([],{scene,dependents:[dome,pose],retainedDependentBatch:retained});
+  assert.deepEqual(prepared,[dome.object,pose.object]);
+  assert.equal(retained.valid(),false);
+  retained.abort();
+  assert.deepEqual(scene.children,[]);
+  assert.equal(final.capturePresentation(()=>scene.children.length),2);
+  assert.deepEqual(scene.children,[]);
+  assert.equal(final.commit(),true);
+  assert.deepEqual(scene.children,[dome.object,pose.object]);
+  assert.deepEqual(retired,['dome','pose']);
+  const otherDome=part('other dome'),otherPose=part('other pose');
+  const held=await coordinator.prepareBatch([],{scene,dependents:[otherDome]});
+  const replacement=await coordinator.prepareBatch([],{scene,dependents:[otherDome,otherPose],retainedDependentBatch:held});
+  held.abort();replacement.abort();
+  assert.deepEqual(cancelled,['other pose','other dome']);
+  assert.deepEqual(scene.children,[dome.object,pose.object]);
+ }finally{coordinator.dispose();}
+});
+
 function fixture(options={}){
  const jobs=[],events=[],errors=[],admission={prepareManyAndPublish(requests,publish){return new Promise((resolve,reject)=>{const signal=requests[0].options.signal,job={publish:()=>{try{publish();resolve();}catch(error){reject(error);}}};signal.addEventListener('abort',()=>reject(new DOMException('cancelled','AbortError')),{once:true});jobs.push(job);});}},coordinator=createChunkPublicationCoordinator({admission,onError:error=>errors.push(error.message),...options});
  function part(side,revision=1,extra={}){const controller=new AbortController(),p={key:'0,0',epoch:'e',revision,side,object:new Group(),signal:controller.signal,attach:()=>events.push('attach '+side),rollback:()=>events.push('rollback '+side),finalize:()=>{events.push('finalize '+side);return ()=>events.push('notify '+side);},onError:error=>errors.push(error.message),...extra};return {controller,withdraw:coordinator.offer(p)};}
