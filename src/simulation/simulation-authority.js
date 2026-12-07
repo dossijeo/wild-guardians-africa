@@ -146,9 +146,10 @@ function shelteredCropCheckpointAnimal(state,daytimeRefuge=false){
  const desertCarry=daytimeRefuge&&nativeShelteredDesertCarryCrop(state,animal);
  const supported=savannaNight||nativeShelteredSingleCenterNight(state,animal)||
   animal?.species==='warthog'&&(savannaDay||desertCarry||nativeDesertIntroductoryRaid(state,animal));
+ const unrelatedShield=savannaNight&&!animal.approachShieldId&&state.spells.length===1&&state.spells[0].kind==='shield';
  if(!supported||state.raid.animals.length!==1||
     state.workers.some(worker=>worker.status!=='home'||worker.hits!==0||worker.incapacitated)||
-    (savannaDay&&state.structures.length!==1)||!operational(state.structures[0])||state.spells.length)return null;
+    (savannaDay&&state.structures.length!==1)||!operational(state.structures[0])||state.spells.length&&!unrelatedShield)return null;
  if(animal.status==='retreating'){
   const spawn=state.events.findLast(event=>event.type==='RaidSpawned');
   return spawn?.raidFacts?.id===state.raid.id&&nativeRetreatSubject(state,animal)&&state.events.some(event=>

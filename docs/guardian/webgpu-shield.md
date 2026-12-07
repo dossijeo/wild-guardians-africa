@@ -173,6 +173,14 @@ controles de cultivo y centro verifican el impacto único a la hora de
 caducidad y la ausencia del Strike27 anterior en el primer dibujo. El rig
 rechaza un recibo que intercambia los dos tipos de objetivo.
 
+En un checkpoint de Sabana 714, el Escudo colocado lejos del cultivo conserva
+su polígono y su plazo al guardar y recargar. La ruta recargada usa el
+cuerpo, el objetivo, la pose, la fase y el final del corredor que se
+guardaron. Draw adquiere un ticket nuevo a edad cero. El control de
+calificación verifica la retirada 20 s después del alta original y una sola
+activación. Recargar una ruta cuyo objetivo está protegido requiere
+reconstruir también el vínculo del ataque con el borde de la cúpula.
+
 ## Golpes al borde y caducidad del Escudo
 
 Cuando el Escudo cubre el cultivo reservado, Game selecciona su punto de ataque en el borde. WASM comprueba que el círculo corresponde a la huella del ticket y revoca la asignación al adquirir el alta. La revocación también ocurre si el corredor está despejado pero el cultivo queda cubierto, como en (90, 5,6). El relevo conserva cuerpo, reserva y fase. Kind26 acredita el punto ordinario y el corredor con el barrido del mismo cuerpo.
