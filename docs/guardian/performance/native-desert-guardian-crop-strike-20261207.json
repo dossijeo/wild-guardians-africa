@@ -201,7 +201,7 @@
     }
   },
   "limits": [
-    "The accelerated checkpoint probe submitted before the saved Strike27 was acquired by Draw and faulted on the first advance. The live path proved only a strike acquired in the ongoing raid. A new qualifying restore must wait for the acquired strike before attempting the cut.",
+    "The accelerated checkpoint probe submitted before the saved Strike27 was acquired by Draw and faulted on the first advance. The qualifying restored run below submitted after the first actual draw with that Strike27.",
     "No device-loss run, GPU drain, cadence claim or combined Shield and Guardian qualification for this Desert case."
   ],
   "coldProbe": {
@@ -214,5 +214,114 @@
     },
     "castAt": 432.1018161888251,
     "error": "Native task game cohort contains an unsupported mover"
+  },
+  "restored": {
+    "fixture": "tests/fixtures/desierto712-d1-guardian-crop-acquired-strike.json.gz",
+    "fixtureSha256": "8ed29c4a4593fa828231d9e5de9678607c88b8e3613364fb24b5d96efe78dd96",
+    "provenance": "Worker checkpoint taken with the acquired crop strike in the deterministic run of the pre-night fixture, using the same generator and then the standard checkpoint serializer.",
+    "scenario": "Ordinary Continue with the CPU checkpoint and original game clock. QA waited for the first submit which carried the admitted restored strike, then submitted Guardian Attack through Hosted.",
+    "cpuRestoredTestsPassed": 2,
+    "nvidia": {
+      "vendor": "nvidia",
+      "architecture": "turing",
+      "castAt": 433.9018161888235,
+      "originalStrike": {
+        "sequence": 59,
+        "clockElapsed": 433.8018161888236,
+        "presentationElapsed": 433.8017883300781,
+        "ticket": 3,
+        "bindings": [
+          {
+            "kind": 27,
+            "body": 1,
+            "actor": 18,
+            "purpose": null,
+            "relativeTime": 0
+          }
+        ]
+      },
+      "strikeSource": {
+        "attackId": 24,
+        "clip": 3,
+        "duration": 4.541666824370623,
+        "remaining": 4.3416668243708045,
+        "requestedAt": 432.1018161888251
+      },
+      "guardianHit": {
+        "id": "event-26",
+        "type": "GuardianMagicHit",
+        "targetId": "animal-18",
+        "species": "warthog",
+        "damage": 28,
+        "health": 56,
+        "presentation": {
+          "x": 99.56463623046875,
+          "y": 14.115148162841797,
+          "z": -5.396507263183594,
+          "elapsed": 433.9018161888235,
+          "cueAt": 434.1418161888235,
+          "direction": {
+            "x": 0.6666666666666666,
+            "y": -0.3333333333333333,
+            "z": -0.6666666666666666
+          },
+          "origin": {
+            "x": 97.56463623046875,
+            "y": 15.115148162841797,
+            "z": -3.3965072631835938
+          }
+        },
+        "simulationTime": 433.9018161888235
+      },
+      "firstDrawWithoutStrike": {
+        "sequence": 63,
+        "clockElapsed": 434.0018161888234,
+        "presentationElapsed": 434.0018005371094,
+        "ticket": 3,
+        "bindings": []
+      },
+      "firstSuccessor": {
+        "sequence": 136,
+        "clockElapsed": 444.4518161888139,
+        "presentationElapsed": 443.44287109375,
+        "ticket": 5,
+        "bindings": [
+          {
+            "kind": 26,
+            "body": 1,
+            "actor": 18,
+            "purpose": null,
+            "relativeTime": 0
+          }
+        ]
+      },
+      "hits": [
+        {
+          "type": "AnimalLogicalHit",
+          "id": "event-31",
+          "attackId": "attack-28",
+          "targetId": "plant-3",
+          "simulationTime": 450.75181618880816
+        },
+        {
+          "type": "AnimalLogicalHit",
+          "id": "event-35",
+          "attackId": "attack-33",
+          "targetId": "structure-2",
+          "simulationTime": 458.8518161888008
+        }
+      ],
+      "raidEnded": {
+        "id": "event-38",
+        "type": "RaidEnded",
+        "simulationTime": 491.1718161887714
+      },
+      "gate": {
+        "id": "structure-7",
+        "open": 0,
+        "hp": 60,
+        "equalToSaved": true
+      }
+    }
   }
 }

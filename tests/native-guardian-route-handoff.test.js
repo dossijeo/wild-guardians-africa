@@ -663,8 +663,11 @@ test('Guardian exhaustion leaves through the native Retreat without spending the
  }finally{releaseReady?.();surface.close();rig?.close();await f.close();}
 });
 
-test('Guardian cancels a disk-restored strike without issuing its completed-strike receipt',async()=>{
- const source=gunzipSync(readFileSync(new URL('./fixtures/sabana714-d5-center-acquired-strike.json.gz',import.meta.url))).toString();
+for(const [target,fixture] of [
+ ['Savanna center','sabana714-d5-center-acquired-strike'],
+ ['Desert crop','desierto712-d1-guardian-crop-acquired-strike']
+])test(`Guardian cancels a disk-restored ${target} strike without issuing its completed-strike receipt`,async()=>{
+ const source=gunzipSync(readFileSync(new URL(`./fixtures/${fixture}.json.gz`,import.meta.url))).toString();
  const initial=deserialize(source),animal=initial.raid.animals[0],options=savedNativeAuthorityOptions(source);
  const f=await nativeProductionAuthority(initial,options);
  const fetchAsset=async path=>new Response(readFileSync(new URL('../public'+path,import.meta.url)));
@@ -686,7 +689,7 @@ test('Guardian cancels a disk-restored strike without issuing its completed-stri
   assert.equal(restored.acquiredReference.restore.attackId,Number(animal.attackId.slice(7)));
   const worldBoundary=restored.acquiredReference.worldBoundary;
   const at=f.command({kind:'snapshot'});
-  const command={kind:'castAttack',id:'guardian-restored-center-strike',targetId:animal.id,x:animal.x,z:animal.z};
+  const command={kind:'castAttack',id:'guardian-restored-strike',targetId:animal.id,x:animal.x,z:animal.z};
   const originalFetch=globalThis.fetch;
   try{
    globalThis.fetch=fetchAsset;

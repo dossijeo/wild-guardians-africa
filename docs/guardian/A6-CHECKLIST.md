@@ -3841,8 +3841,9 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   lógica se limita por el mismo barrido WASM que admite la marcha siguiente.
   En NVIDIA, Draw retiró el binding anterior y presentó el Route26 del mismo
   cuerpo a edad cero. Game confirmó dos golpes y un solo RaidEnded, con el
-  portón cerrado e intacto. El control de guardado lanzado antes del primer
-  envío de Strike27 queda pendiente de una comparación con ese envío acreditado.
+  portón cerrado e intacto. Continuar desde el guardado en mitad del golpe
+  confirmó la misma secuencia al esperar el primer envío con Strike27
+  restaurado. La prueba sin esa espera falló antes de readquirir el golpe.
   [Recibo, negativo y alcance](performance/native-desert-guardian-crop-strike-20261207.json).
 
   En Desierto, el avance ordinario retiene Stop25 exactamente en RaidSpawned. Los casos con el portón en apertura y ya abierto completan los tres pasos originales después de declarar Home, con una sola caída de caja y el saldo intacto. Cancelar READY impide que se publique el estado parcial. Surface prepara en el mismo lote el trabajador sin la caja en las manos y una sola caja en el suelo. Ambas entradas de la cohorte de ataque a centro conservan los cuatro golpes y llegan a RaidEnded tras Retreat26 en CPU. En NVIDIA, la entrada norte usa la aproximación alternativa al mismo centro y confirma Stop25→Home18→Home19, cuatro golpes, Retreat26, RaidEnded a t61,42, primer dibujo sin el animal y drenaje. La entrada sur tiene evidencia física hasta Retreat en marcha.
