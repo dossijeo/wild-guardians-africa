@@ -440,6 +440,15 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     return null;
   }
   function shieldCropExpirySource(proof){
+    if(proof.version===2){
+      const last=cancelledCrop,ref=proof.reference,boundary=proof.worldBoundary;
+      const retired=()=>!closed&&cancelledCrop===last&&!actors.size&&!active.size&&clock?.intentSequence===proof.revocation;
+      if(!last||!retired()||last.sequence!==proof.revocation||last.at!==proof.hitAt||
+         !sameNativeAnimalCropReference(ref,last.reference)||boundary.authorityEpoch!==authorityEpoch||
+         boundary.nativeSession!==clock.nativeSession||boundary.effectiveTime!==clock.committedThrough)return null;
+      return Object.freeze({matches:previous=>sameNativeAnimalCropReference(previous,last.preparedReference)||
+        sameNativeAnimalCropReference(previous,last.reference),retired});
+    }
     const actor=actors.get(proof.actorId),last=finishedCrop,ref=last?.reference,request=actor?.cropRequest;
     const preparedSequence=proof.requestSequence??proof.completionSequence;
     if(closed||!clock||active.size||!ref||ref.kind!==27||ref.purpose!==proof.purpose||
@@ -872,7 +881,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     }else if(guardianRetreat){
       const previous=cancelledCrop?.reference;
       if(!previous||!clock||birth!==undefined||event.previousWorkerEncounter!==undefined||finishedCrop||actors.size||active.size||
-         event.previousGuardianInterrupt!==cancelledCrop.sequence||event.sequence!==cancelledCrop.sequence+1||
+         cancelledCrop.retreat===false||event.previousGuardianInterrupt!==cancelledCrop.sequence||event.sequence!==cancelledCrop.sequence+1||
          event.type!=='IntentChanged'||event.state!==6||handle||revoked||event.taskId||event.targetId||
          !successor||successor.purpose!=='retreat'||successor.restore||successor.actorId!==event.actorId||
          successor.authorityEpoch!==authorityEpoch||successor.nativeSession!==clock.nativeSession||
@@ -1192,7 +1201,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     cancelledCrop=cancelledReference&&cancelledReference.purpose!=='retreat'&&event.state===5&&
       (restoredStrikeRetirement||revoked&&event.type==='RouteInvalidated')&&event.effectiveTime===clock?.committedThrough&&
       event.effectiveTime<cancelledReference.endTime?{reference:cancelledReference,sequence:event.sequence,
-       at:event.effectiveTime,terminalPhase:current.issuedCrop.terminal?.phase}:null;
+       at:event.effectiveTime,preparedReference:current.cropBinding.preparedReference,terminalPhase:current.issuedCrop.terminal?.phase}:null;
     if(current?.cropBinding?.reference.kind===27&&(restoredStrikeRetirement||revoked&&event.type==='RouteInvalidated')&&
         event.effectiveTime>=current.cropBinding.reference.endTime){
       const birth=current.actor.raidFlightBirth;
@@ -1719,7 +1728,8 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       if(closed||!current||active.size||clock?.committedThrough!==fall.at||sequence!==(pending?.requestSequence??fall.revocation)||
          clock.nativeSession!==fall.session||authorityEpoch!==fall.reference.worldBoundary.authorityEpoch)
         throw Error('Recovered Guardian pose conflicts with the fresh baseline');
-      if(fall.retreat&&!pending)cancelledCrop={reference:fall.reference,sequence:fall.revocation,at:fall.hitAt,terminalPhase:fall.terminalPhase};
+      if(!pending)cancelledCrop={reference:fall.reference,sequence:fall.revocation,at:fall.hitAt,
+        terminalPhase:fall.terminalPhase,retreat:fall.retreat};
     },
     installRecoveredEncounterPose(value){
       const pose=copyRecoveredEncounterPose(value);

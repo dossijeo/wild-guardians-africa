@@ -239,7 +239,8 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
   async function prepareNativeTerrainProposal(messages,options){
    const {signal:proposalSignal,proposedWorldBoundary,retainsNativeAssignments=false,stopEffects=null,proposalOwner=null,nativeShieldProposal=null,nativeCenterRuin=null}=options;
    const completingStrikes=centerRuinStrikeCompletions(nativeCenterRuin);
-   const terminalCrop=nativeShieldProposal?.nativeShieldCropExpiry?.completionSequence!==undefined||completingStrikes.length>0;
+   const shieldExpiry=nativeShieldProposal?.nativeShieldCropExpiry;
+   const terminalCrop=shieldExpiry?.version===2||shieldExpiry?.completionSequence!==undefined||completingStrikes.length>0;
    const strikeParts=[];
    const stopProtocol=terrainStopWireProtocol(options,'Native stopped Surface mixes source families');
    const stopTemplate=stopProtocol?stopProtocol.codec.copyReference(options[stopProtocol.wireTemplateField]):null;
@@ -708,6 +709,8 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     if(ruin&&!sameNativeWorldBoundary(ruin.previous,preparedNativeWorldBoundary))throw Error('Center ruin lost its previous Surface boundary');
     if(barrier&&template.collapse&&!sameNativeWorldBoundary(template.collapse.previous,preparedNativeWorldBoundary))
      throw Error('Native wall ruin lost its previous Surface boundary');
+    if(cropExpiry?.version===2&&!roster?.currentGuardianInterruption(cropExpiry))
+     throw Error('Shield expiry lacks its confirmed Guardian presentation');
     nativeGateProposal=item;stream.holdPresentation({releaseOnInput:false});publicationHeld=true;preparedSequence=stream.status().sequence;
    };
    try{

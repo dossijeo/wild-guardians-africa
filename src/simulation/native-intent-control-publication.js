@@ -382,7 +382,7 @@ export function createNativeIntentControlPublication({port,session,observe,
     if(preparedShieldCropExpiry){
       preparedShieldCropExpiry=copyNativeShieldCropExpiry(preparedShieldCropExpiry);
       if(!sameNativeWorldBoundary(preparedShieldCropExpiry.worldBoundary,preparedWorldBoundary)||
-         (preparedShieldCropExpiry.requestSequence??preparedShieldCropExpiry.completionSequence)!==sentSequence)
+         (preparedShieldCropExpiry.requestSequence??preparedShieldCropExpiry.completionSequence??preparedShieldCropExpiry.revocation)!==sentSequence)
         throw Error('Shield expiry differs from the issued crop boundary');
     }
     const holdId=++nextMutationFence,sequence=sentSequence,effectiveTime=sentTime,clockSequence=clock.clockSequence;

@@ -1,4 +1,5 @@
 import {BALANCE} from '../simulation/balance.js';
+import {copyNativeAnimalCropReference,sameNativeAnimalCropReference} from './native-animal-crop-resource.js';
 import {copyNativeWorldBoundary,sameNativeWorldBoundary} from './native-world-boundary.js';
 
 const duration=BALANCE.spells.find(spell=>spell.id==='shield').duration_seconds;
@@ -23,6 +24,17 @@ export function sameNativeShieldCropStop(a,b){
 const cropExpiryFields=['actorId','bodyId','targetId','attackId','strikeTicket','polygonId'];
 export function copyNativeShieldCropExpiry(value){
  const worldBoundary=copyNativeWorldBoundary(value?.worldBoundary);
+ if(value?.version===2){
+  const reference=copyNativeAnimalCropReference(value.reference,value.reference?.kind);
+  const {polygonId,revocation,hitAt}=value,previous=reference.worldBoundary;
+  if(!worldBoundary||!Number.isSafeInteger(polygonId)||polygonId<1||polygonId>0x7fffffff||
+     !Number.isSafeInteger(revocation)||revocation<=reference.sourceControlSequence||
+     previous.nativeSession!==worldBoundary.nativeSession||previous.authorityEpoch!==worldBoundary.authorityEpoch||
+     previous.ticket>=worldBoundary.ticket||reference.purpose==='retreat'||!Number.isFinite(hitAt)||
+     hitAt<previous.effectiveTime||hitAt>=reference.endTime||hitAt>worldBoundary.effectiveTime)
+    throw Error('Invalid native Shield expiry during a Guardian interruption');
+  return Object.freeze({version:2,worldBoundary,polygonId,revocation,hitAt,reference});
+ }
  const completed=value?.completionSequence!==undefined;
  const sequence=completed?value.completionSequence:value?.requestSequence;
  if(!worldBoundary||value.version!==1||!cropExpiryFields.every(k=>Number.isSafeInteger(value[k])&&value[k]>0)||
@@ -36,6 +48,9 @@ export function copyNativeShieldCropExpiry(value){
    ...Object.fromEntries(cropStopPose.map(k=>[k,value[k]]))}:{requestSequence:sequence})});
 }
 export function sameNativeShieldCropExpiry(a,b){
+ if(a?.version===2||b?.version===2)return a?.version===2&&b?.version===2&&
+  sameNativeWorldBoundary(a.worldBoundary,b.worldBoundary)&&a.polygonId===b.polygonId&&
+  a.revocation===b.revocation&&a.hitAt===b.hitAt&&sameNativeAnimalCropReference(a.reference,b.reference);
  return a?.version===1&&b?.version===1&&sameNativeWorldBoundary(a.worldBoundary,b.worldBoundary)&&
   a.requestSequence===b.requestSequence&&a.completionSequence===b.completionSequence&&a.purpose===b.purpose&&
   [...cropExpiryFields,...cropStopPose].every(k=>a[k]===b[k]);

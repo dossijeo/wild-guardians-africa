@@ -4207,6 +4207,12 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
        get preparedShieldCropExpiry(){return cropExpiry;}, get preparedWorkdayShield(){return workday;},
        capture:worldBoundary=>{
         const captured={...session.core.captureNativeWorldProposalResources(worldBoundary,shield.crop),worldBoundary,nativeShield:pendingShield};
+        if(shield.guardian){
+          if(kind!==4||!captured.retainsNativeAssignments||captured.routeEffects.rows.length||captured.gateEffects.rows.length)
+            throw Error('Shield expiry changed the interrupted Guardian actor');
+          cropExpiry=copyNativeShieldCropExpiry({version:2,worldBoundary,polygonId:pendingShield.polygonId,...shield.guardian});
+          return {...captured,nativeShieldCropExpiry:cropExpiry};
+        }
         if(shield.workdayCut){
           const {cycle,end,rate}=shield.workdayCut,clock=nativeCausalClock();
           if(!cycle){

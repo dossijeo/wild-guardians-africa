@@ -2436,6 +2436,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       workers.length>0&&game.workers.length===workers.length&&
       workers.every((worker,index)=>game.workers[index]===worker&&motion[index]?.()));
     const raid=game.raid,stopped=raid&&qualifyAnimalCrop?raid.animals[0]:null;
+    const guardian=nativeGuardianImpactCurrent(game)?nativeGuardianImpact:null;
+    const guardianCurrent=()=>!!guardian&&nativeGuardianImpact===guardian&&
+      !restoringPhysics&&!physicsInitializing&&physics?.actorIds.length===1&&physics.actorIds[0]===guardian.animal.id&&
+      nativeGuardianImpactCurrent(game);
     const readAnimal=()=>{
       if(!stopped||game.raid!==raid||raid.animals.length!==1||raid.animals[0]!==stopped||
          !game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id))||!nativeCropCohortCurrent(game,planner))return null;
@@ -2506,7 +2510,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       return !!impact&&finished?.body===held.body&&finished.attackId===held.strike.attackId&&finished.purpose===held.purpose;
     };
     let terminalStrike=null;
-    const cohortCurrent=()=>civilShieldPhysicsAvailable()&&(terminalStrike?completedImpact():subject?.()===true);
+    const cohortCurrent=()=>guardian?guardianCurrent():
+      civilShieldPhysicsAvailable()&&(terminalStrike?completedImpact():subject?.()===true);
     if(closed||nativeStructurePreparation||!nativeProduction||!nativeResourcePreparation||
        !nativeIntentControl||!cohortCurrent()||
        game.spells.filter(item=>item.kind==='shield').length!==1||
@@ -2575,7 +2580,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(!workdayCut)advanceBoundary();
     const validate=()=>current()&&(workdayCut||spell.remaining<=1e-9)&&game.elapsed===at&&
       cohortCurrent()&&
-      planner.nativeCausalClock()?.committedThrough===at;
+      planner.nativeCausalClock()?.committedThrough===at&&
+      (!guardian||planner.nativeCausalClock().intentSequence===guardian.interrupted.revocation);
     if(!validate())throw Error('Native shield expiry lost its clock or polygon at the cut');
     const result=await planner.mutateNativeWorldAfterGpuQuiescence({
       mutation:{type:'removePolygon',id:polygonId},getPublication:()=>nativeIntentControl,signal:owner.controller.signal,
@@ -2583,7 +2589,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         if(shelteredCut)owner.uncommitted.coldRefugeShield={prepared:resources.preparedWorkdayShield,acquired:null};
         return owner.resources.prepareNativeGateResources(resources,{signal,minSequence:sequence});
       },
-      shield:{source:{spell,polygonId},crop:approach?.binding,expiredRequest,terminalStrike,nav,validate,workdayCut,atCommitBoundary:consume=>{
+      shield:{source:{spell,polygonId},crop:approach?.binding,expiredRequest,terminalStrike,
+       guardian:guardian?{reference:guardian.reference,revocation:guardian.interrupted.revocation,hitAt:guardian.impact.at}:null,
+       nav,validate,workdayCut,atCommitBoundary:consume=>{
         if(!workdayCut)return consume();
         if(owner.lossRequested||owner.controller.signal.aborted)return;
         owner.uncommitted=null;

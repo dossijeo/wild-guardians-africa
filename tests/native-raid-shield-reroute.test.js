@@ -4,6 +4,7 @@ import test from 'node:test';
 import {gunzipSync} from 'node:zlib';
 import {deserialize,serialize} from '../src/persistence/snapshots.js';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
+import {loadAuthoredCenterTemplates} from '../src/simulation/authored-center-templates.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {nativeAnimalStrikeClipAge} from '../src/world/native-animal-crop-resource.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
@@ -373,6 +374,104 @@ for(const {label,castAt,offset,kind,purpose,status,terminal=false,pendingKind=nu
   }
   assert.deepEqual(f.faults,[]);
  }finally{releasePending?.();await f.close();stop?.abort();rig?.close();}
+});
+
+for(const variant of ['held strike','submitted fall','forged revocation'])test('Shield expiry during a Guardian fall: '+variant,async()=>{
+ const source=gunzipSync(readFileSync(new URL('./fixtures/sabana714-d2-before-hyena-paid-crop-raid.json.gz',import.meta.url))).toString();
+ const initial=deserialize(source),options=savedNativeAuthorityOptions(source);
+ const manifest={epoch:'guardian-shield-expiry',chunks:options.chunkKeys.map(key=>{
+  const [cx,cz]=key.split(',').map(Number);
+  return {cx,cz,revision:1};
+ })};
+ let rig,lastStep;
+ const f=await nativeProductionAuthority(initial,{...options,nativeWorkerLifecycle:true,qualifyAnimalCrop:true,
+  qualifyRunningShield:true,qualifyShieldExpiry:true,drawCropCohort:true,getTerrainManifest:()=>manifest,
+  async onPrepare(record){
+   if(record.kind.startsWith('animal-crop-')){
+    const snapshot=f.snapshot();
+    rig??=await originalRig(snapshot,manifest);
+    rig.update(snapshot);
+    await rig.prepare(record.resources);
+   }else if(record.resources.kind===4&&variant==='forged revocation'){
+    const proof=record.resources.nativeShieldCropExpiry;
+    record.resources.nativeShieldCropExpiry={...proof,revocation:proof.revocation+1};
+   }
+  },
+  onCommit(record,data){
+   if(record.kind.startsWith('animal-crop-'))rig.commit(data.nativeAnimalCropRouteBinding??data.nativeAnimalCropStrikeBinding,data);
+  }
+ });
+ async function step(){
+  lastStep=await settle(f,Promise.resolve(f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false})));
+  for(const key of lastStep.residency?.missing??[])f.command({kind:'addChunk',key});
+  const state=JSON.parse(lastStep.snapshot);
+  rig?.update(state);
+  await f.present();
+  await f.present();
+  return state;
+ }
+ async function withAuthoredAssets(callback){
+  const previous=globalThis.fetch;
+  globalThis.fetch=async path=>new Response(readFileSync(new URL('../public'+path,import.meta.url)));
+  try{return await callback();}finally{globalThis.fetch=previous;}
+ }
+ try{
+  await withAuthoredAssets(async()=>f.authority.enableBeastPhysics(undefined,
+   {allowEmpty:true,structureTemplates:await loadAuthoredCenterTemplates(initial)}));
+  let state=initial;
+  while(state.elapsed<981.8-1e-8)state=await step();
+  const crop=state.plants.find(plant=>plant.id===state.raid.animals[0].targetId);
+  const shield={kind:'castShield',id:'guardian-fall-shield',x:crop.x+12,z:crop.z};
+  await settle(f,f.authority.prepareNativeStructureCommand(shield));
+  const cast=await settle(f,f.structureCommand(shield));
+  assert.equal(cast.value,true);
+  await settle(f,f.authority.finishNativeStructureCommand(shield));
+  const {polygonId}=checkpoint(f).nativeAuthorityCheckpoint.shieldOwners[0];
+  const due=cast.elapsed+20;
+  while(state.elapsed+.1<due-.75)state=await step();
+  const animal=state.raid.animals[0],sourceSequence=f.command({kind:'snapshot'}).sequence;
+  const attack={kind:'castAttack',id:'guardian-interrupts-shield-strike',targetId:animal.id,x:animal.x,z:animal.z};
+  const strike=f.records.findLast(record=>record.kind==='animal-crop-strike'&&record.committed);
+  assert(strike);
+  await withAuthoredAssets(()=>f.authority.prepareBeastAttack({...attack,sequence:sourceSequence+1}));
+  const impact=f.command(attack);
+  assert.equal(impact.value,true,impact.rejection);
+  while(!state.raid.animals[0].magicDown&&state.elapsed<due-.05)state=await step();
+  assert.equal(state.raid.animals[0].magicDown.phase,'falling');
+  if(variant==='submitted fall')await settle(f,f.drawCropCohort(state.elapsed));
+  const before=f.host.inspect().nativeRouteFrame;
+  assert.equal(before.bindings.some(row=>row.nativeAnimalCrop?.kind===27),variant!=='submitted fall');
+  const expire=async()=>{
+   while(state.spells.length&&state.elapsed<due+.1)state=await step();
+  };
+  if(variant==='forged revocation'){
+   await assert.rejects(expire(),/Invalid retained Shield expiry|Native shield expiry control-failed/);
+   assert(f.records.some(record=>record.resources.kind===4&&!record.committed));
+   assert.equal(state.spells.length,1);
+   assert.equal(f.host.inspect().nativeRouteFrame.worldBoundary.ticket,before.worldBoundary.ticket);
+   return;
+  }
+  await expire();
+  assert.deepEqual(state.spells,[]);
+  const removal=f.records.find(record=>record.resources.kind===4&&record.committed);
+  assert(removal);
+  const proof=removal.resources.nativeShieldCropExpiry;
+  assert.equal(proof.version,2);
+  assert.equal(proof.hitAt,impact.elapsed);
+  assert.deepEqual(proof.reference,strike.acquiredReference);
+  assert.equal(proof.polygonId,polygonId);
+  assert(Math.abs(proof.worldBoundary.effectiveTime-due)<1e-8);
+  await settle(f,removal.packet.presented);
+  const frame=f.host.inspect().nativeRouteFrame;
+  assert.deepEqual(frame.worldBoundary,proof.worldBoundary);
+  assert.deepEqual(frame.bindings,[]);
+  assert.equal(lastStep.physicsPose.actorId,animal.id);
+  assert.equal(lastStep.physicsPose.active,true);
+  assert.equal(state.raid.animals[0].hitsRemaining,animal.hitsRemaining);
+  assert.equal(state.plants.find(plant=>plant.id===crop.id).attackHitPoints,crop.attackHitPoints);
+  assert.equal(state.events.filter(event=>event.type==='GuardianMagicHit'&&event.targetId===animal.id).length,1);
+  assert.deepEqual(f.faults,[]);
+ }finally{await f.close();rig?.close();}
 });
 
 for(const variant of ['away from the crop','approaching the crop border','after a saved protected strike','during a saved protected strike'])test('a sheltered Sabana raid reloads and expires its Shield '+variant,async()=>{
