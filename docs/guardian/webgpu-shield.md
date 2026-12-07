@@ -148,6 +148,13 @@ reservado y partieron a edad cero. Draw drenó tras adquirir ese ataque. Quedan
 la conexión con la partida ordinaria de incursión y su validación hasta la
 caducidad. [Recibo](performance/native-running-raid-shield-20261207.json).
 
+En un guardado ordinario de Sabana 714, el comando directo sobre el cultivo
+reservado por la hiena antes aceptaba el Escudo sin preparación y el siguiente
+avance fallaba al proyectar su intención. La autoridad ahora rechaza el
+comando sin tocar la topología, el saldo ni la ruta adquirida. El control
+usa el guardado previo a la incursión, sin flags de calificación, y comprueba
+que la ruta sigue avanzando tras el rechazo.
+
 ## Golpes al borde y caducidad del Escudo
 
 Cuando el Escudo cubre el cultivo reservado, Game selecciona su punto de ataque en el borde. WASM comprueba que el círculo corresponde a la huella del ticket y revoca la asignación al adquirir el alta. La revocación también ocurre si el corredor está despejado pero el cultivo queda cubierto, como en (90, 5,6). El relevo conserva cuerpo, reserva y fase. Kind26 acredita el punto ordinario y el corredor con el barrido del mismo cuerpo.

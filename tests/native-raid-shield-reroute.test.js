@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {gunzipSync} from 'node:zlib';
 import {deserialize} from '../src/persistence/snapshots.js';
+import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 import {originalRig} from './helpers/native-animal-crop-rig.js';
 
@@ -190,6 +191,38 @@ test('unprepared native raid Shield cannot revoke a drawn approach',async()=>{
   assert.deepEqual(after.nativeAuthorityCheckpoint.spatialState,before.nativeAuthorityCheckpoint.spatialState);
   assert.deepEqual(JSON.parse(after.snapshot).spells,[]);
   assert.deepEqual(qualifiedDraw(f).nativeAnimalCrop,old);
+  assert.deepEqual(f.faults,[]);
+ }finally{await f.close();}
+});
+
+test('ordinary sheltered Sabana rejects an unprepared Shield while keeping its acquired crop approach',async()=>{
+ const source=gunzipSync(readFileSync(new URL('./fixtures/sabana714-d2-before-hyena-paid-crop-raid.json.gz',import.meta.url))).toString();
+ const f=await nativeProductionAuthority(deserialize(source),{...savedNativeAuthorityOptions(source),nativeWorkerLifecycle:true});
+ try{
+  let route;
+  for(let i=0;i<60&&!route;i++){
+   const step=await f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false});
+   for(const key of step.residency?.missing??[])f.command({kind:'addChunk',key});
+   await f.present();
+   await f.present();
+   route=f.records.find(record=>record.kind==='animal-crop-route'&&record.committed);
+  }
+  assert.equal(route?.resources.reference.targetId,14);
+  await settle(f,route.packet.presented);
+  const before=checkpoint(f),snapshot=JSON.parse(before.snapshot);
+  const animal=snapshot.raid.animals[0],plant=snapshot.plants.find(plant=>plant.id===animal.targetId);
+  const binding=qualifiedDraw(f).nativeAnimalCrop;
+  assert.equal(animal.species,'hyena');
+  const result=await f.command({kind:'castShield',id:'unprepared-ordinary-crop-shield',x:plant.x,z:plant.z});
+  assert.equal(result.value,false);
+  assert.match(result.rejection,/preparar la presentación/);
+  const after=checkpoint(f),rejected=JSON.parse(after.snapshot);
+  assert.deepEqual(after.nativeAuthorityCheckpoint.spatialState,before.nativeAuthorityCheckpoint.spatialState);
+  assert.deepEqual(rejected.spells,[]);
+  assert.deepEqual(rejected.ledger,snapshot.ledger);
+  assert.deepEqual(qualifiedDraw(f).nativeAnimalCrop,binding);
+  const next=await f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false});
+  assert(JSON.parse(next.snapshot).raid.animals[0].motionPhase>animal.motionPhase);
   assert.deepEqual(f.faults,[]);
  }finally{await f.close();}
 });

@@ -5347,7 +5347,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(owner.identity!==structureIdentity(command)||!owner.ready||!nativeCommandOwnerCurrent(owner)){value=false;rejection='El Escudo tiene otra preparación pendiente';}
       else if(owner.consume){const result=owner.consume();value=result.status==='committed';if(!value)rejection='El Escudo cambió durante su preparación: '+result.status;}
       else{value=false;rejection=owner.rejection??null;}
-     }else if(nativeBodies&&(qualifyAnimalCrop||game.raid?.animals===activeCropWave)&&game.raid?.animals.some(animal=>planner.nativeAnimalCropState(animal.id))){
+     }else if(nativeBodies&&game.raid?.animals.some(animal=>planner.nativeAnimalCropState(animal.id))){
       value=false;rejection='El Escudo necesita preparar la presentación de la incursión';
      }else{rejection=spellRejection(command,'shield');value=rejection?false:cast(game,command.id,'shield',command.x,command.z,nav,command.selection??null);}
     }else if(command.kind==='castAgricultural'){
