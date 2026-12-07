@@ -160,14 +160,16 @@ bool reserveRouteClear(IntentState& s,const ActiveIntent& intent,const RouteSlot
     uint64_t body;
     const SpatialBodyView& physical;
     const std::set<uint64_t>& movingAnimalBodies;
+    const NativeHomeResourceRequest* homeRequest;
   };
-  Query query{s,route,body,physical,movingAnimalBodies};
+  Query query{s,route,body,physical,movingAnimalBodies,homeRequestFrom};
   spatialVisitBodiesBox(minX-route.radius,minZ-route.radius,maxX+route.radius,maxZ+route.radius,
     [](uint64_t id,const SpatialBodyView& b,void* context){
       auto& q=*static_cast<Query*>(context);
       if(id==q.body||q.movingAnimalBodies.count(id)||!reservationParticipates(q.physical,b))return;
       if(farmBirthApproachFallDeadline(q.s,q.route,id)>q.s.effectiveTime)return;
       if(farmBirthStationaryDeadline(q.s,q.route,id)>q.s.effectiveTime)return;
+      if(farmBirthFlightRouteClear(q.s,q.route,q.homeRequest,id))return;
       const auto& encounter=q.route.centerEncounter;
       if(encounter&&encounter->animal==q.route.actor&&encounter->animalBody==q.body&&encounter->workerBody==id){
         const auto peer=q.s.reservedBodies.find(id);

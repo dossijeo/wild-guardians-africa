@@ -529,5 +529,18 @@
       "withoutPrivateHomeOwner": "The original root shift still commits at 17.56 s, and the next step stops because no Home18 source was declared."
     }
   },
-  "boundary": "The installed WASM, Game, authority and Draw own WorkerHit, three approaches and three strikes through the GetUp root displacement once the overlapping birth is selected. Private selection, Home declaration and later successors preserve the third impact, wounded flight, retreat, RaidEnded and civil return through the first Idle draw. The terminal civil checkpoint restores and draws in a new session. Ordinary selection, integration from Home18, active checkpoints and real GPU remain open."
+  "gameAndDrawFarmBirthHome": {
+    "scope": "Production WildEngine, Game, Authority and Draw declare and acquire Home18 from the consumed GetUp exit. The shared admission keeps the exact third strike, while the timed Home corridor clears that body by the strike deadline. The live test uses private birth selection and successors from Retreat.",
+    "standaloneSha256": "4f1040add4a29a6b2cb8eee23328543c488bce489172bf6dd58dff8a9f54636a",
+    "pthreadSha256": "9ccef16a24f97cc1c9a928beda833eed563a7dcda3010e2a3379aebda2067604",
+    "pthreadLoaderSha256": "61f03d82ac7d2d548dab51d970e6534d89bda42eb2524f969ba739551dc9bb01",
+    "privateWasmSha256": "eb9a0716d923a7dfe58ea475f3f188bb6db58c1f28bb5ae22a4b5e3af982efe3",
+    "firstDraw": {"at": 17.55999999999984, "homeTicket": 18, "workerBody": 1, "workerAge": 0, "animalBody": 2, "animalAge": 0.2199999988079071, "retainedStrikeTicket": 16},
+    "firstExecutedStep": {"at": 17.57999999999984, "x": -15.810522129660349, "z": 0.23290589554821559, "yaw": -2.4586509830146306, "runPhase": 23.27},
+    "impact": {"at": 21.059999999999764, "attackId": "attack-29216", "target": "structure-2", "hpBefore": 560, "hpAfter": 540, "workerHits": 1, "remainingQuota": 0},
+    "controls": {"privateOverlapAndClearCorridor": "2/2", "alteredDrawStrikeTicketAndClearCorridor": "2/2", "installedWasmContactAndApproach": "4/4",
+      "installedGameDrawHomeAndFarmFlight": "117/117",
+      "withoutPrivateRetreatOwner": "Home and the third impact complete, then the next substep rejects the unsupported animal successor."}
+  },
+  "boundary": "The installed WASM, Game, authority and Draw own WorkerHit, all three strikes and Home18 during the third attack once the overlapping birth is selected. Private selection and successors from Retreat preserve RaidEnded and civil return through the first Idle draw. The terminal civil checkpoint restores and draws in a new session. Ordinary selection, integration from Retreat, active checkpoints and real GPU remain open."
 }

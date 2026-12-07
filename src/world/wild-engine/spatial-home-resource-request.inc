@@ -692,6 +692,8 @@ static const NativeAnimalStrike* farmBirthGetUpStrike(const IntentState& s,const
  const auto& strike=intent->second.animalStrike;
  if(!strike||strike->route!=route.animalRouteBinding||strike->source()!=birth.getUpRepeat||
     strike->attackId!=attack||strike->header[17]!=double(ticket)||at<strike->header[15]||at>=strike->header[16]||
+    executionWorldStamp()!=birth.world||spatial_body_count()!=2)return nullptr;
+ if((!birth.rootExit||!birth.rootExit->consumed)&&
     farmBirthStationaryDeadline(s,route,birth.home->body)!=birth.getUpEnd)return nullptr;
  SpatialBodyView body;
  if(!spatialReadBody(birth.animalBody,body)||body.x!=strike->header[11]||body.z!=strike->header[12])return nullptr;
@@ -732,6 +734,21 @@ EMSCRIPTEN_KEEPALIVE int nav_farm_birth_get_up_commit(double session,double work
  auto& person=s.workers.at(birth->home->actor);person.x=x;person.z=z;
  birth->resultX=x;birth->resultZ=z;root.consumed=true;s.entityRevision++;
  return 1;
+}
+
+EMSCRIPTEN_KEEPALIVE int nav_farm_birth_get_up_home(double session,double worker,double hit,double at){
+ auto& s=state();auto& birth=s.farmBirthContact;
+ if(!birth||!birth->rootExit||!birth->rootExit->consumed||birth->flightHome||
+    session!=double(s.session)||worker!=double(birth->home->actor)||hit!=double(birth->hit))return -2;
+ const auto& root=*birth->rootExit;const auto& home=*birth->home;
+ if(at!=root.at||at!=s.effectiveTime||s.clockThrough>=at||
+    nav_farm_birth_contact_current(worker,double(home.body),hit)!=1||
+    !farmBirthGetUpStrike(s,*birth,root.attack,root.ticket,at))return -2;
+ const RestoredEncounterWorker source{home.actor,home.body,birth->hit,root.x,root.z,root.yaw,
+   home.runPhase,home.walkPhase,home.carryPhase,home.runRemaining,true};
+ const int status=declareEncounterHome(s,source,home.village,home.homeX,home.homeZ,home.profile,.24,{},home.raidSpawnSequence);
+ if(status==1)birth->flightHome=s.activeIntents.at(home.actor).homeRequest;
+ return status;
 }
 
 // Freeze the body at the executed pose while the next Home is prepared. This

@@ -700,6 +700,7 @@ struct FarmBirthContact {
     bool consumed=false;
   };
   std::optional<RootExit> rootExit;
+  std::shared_ptr<const NativeHomeResourceRequest> flightHome;
 };
 struct EncounterRetreatCut {
   uint64_t worker=0,workerBody=0,animal=0,animalBody=0,assignment=0,spawn=0,hit=0,retreatRequest=0;
@@ -1557,6 +1558,7 @@ static double farmBirthStationaryDeadline(const IntentState& s,const RouteSlot& 
  if(source==birth->firstRepeat)return birth->fallEnd;
  return source==birth->getUpRepeat?birth->getUpEnd:0;
 }
+static bool farmBirthFlightRouteClear(const IntentState&,const RouteSlot&,const NativeHomeResourceRequest*,uint64_t);
 #include "spatial-route-reservations.h"
 static const RouteSlot* currentTaskResourceRoute(const IntentState& s,const ActiveIntent& intent){
   if(intent.animal||intent.home||!intent.requiresResources||intent.state!=PlanningState::AwaitingResources||

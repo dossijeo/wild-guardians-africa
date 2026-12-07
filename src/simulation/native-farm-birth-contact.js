@@ -3,7 +3,7 @@ import {walkTo} from './game.js';
 import {assignRaidTarget,targetFor} from './raids.js';
 import {WORKER_RECOVERY,prepareWorkerRecovery,workerGetUpMatchesProfile} from './worker-recovery.js';
 import {nativeEntityNumericId} from '../world/native-entity-id.js';
-import {nativeHomeRequestContinuesHeldFarmArrival} from '../world/native-home-request-reference.js';
+import {nativeHomeRequestContinuesHeldFarmArrival,sameNativeHomeRequestReference} from '../world/native-home-request-reference.js';
 import {sameNativeFarmArrivalRouteReference} from '../world/native-farm-arrival-route.js';
 import {createSpatialNavigationMovement} from '../world/wild-engine/spatial-navigation-movement.js';
 
@@ -97,6 +97,24 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
     return {at:exit.at,dest,attack:exit.attack,ticket:exit.ticket,consumeClock:exit.from};
   }
 
+  function requestHome(state,worker){
+    const owner=falling,exit=owner?.rootExit;
+    if(!exit?.consumed||owner.state!==state||owner.raid!==state.raid||owner.worker!==worker)return false;
+    const {impact}=owner;
+    if(owner.flight||exit.at!==state.elapsed||worker.hits!==1||worker.recovery||worker.incapacitated||
+       worker.x!==exit.destination.x||worker.z!==exit.destination.z||worker.heading!==exit.destination.heading||
+       wasm.nav_farm_birth_get_up_home(impact.home.nativeSession,impact.home.actorId,impact.hit,exit.at)!==1)
+      throw Error('Farm birth could not declare Home from its GetUp exit');
+    const home=planner.nativeHomeRequestReference(worker.id);
+    if(!home||home.flightRecoveryHit!==impact.hit||home.raidSpawnSequence!==owner.spawn||
+       home.bodyId!==impact.home.bodyId||home.requestedAt!==exit.at)
+      throw Error('Farm birth Home lost its original worker');
+    owner.flight=Object.freeze({home,attack:exit.attack,ticket:exit.ticket,at:exit.at,from:exit.from,destination:exit.destination});
+    Object.assign(worker,{nativeRouteAdmission:'pending-raid-flight-resources',running:false,gateWaiting:false});
+    if(!planner.projectNativeHomeExecution(state,worker))throw Error('Farm birth Home could not project its pending pose');
+    return true;
+  }
+
   function consume(state,worker,animal,{collision,pushed,presentation}){
     const owner=retained;
     if(!owner||owner.worker!==worker||owner.animal!==animal||owner.raid!==state.raid)return null;
@@ -170,12 +188,20 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
     if(retained.impact||retained.raid!==state.raid)retained=null;
   }
 
-  function workerFor(state,animal,{includePending=false,includeGetUp=false}={}){
+  function workerFor(state,animal,{includePending=false,includeGetUp=false,home=null}={}){
     if(includePending&&retained?.animal===animal&&pending(state))return retained.worker;
     const owner=falling;
     if(!owner||owner.state!==state||owner.raid!==state.raid||owner.animal!==animal||
        state.workers.length!==1||state.workers[0]!==owner.worker)return null;
     const {worker,impact}=owner;
+    if(owner.flight){
+      if(worker.status!=='fleeing'||worker.hits!==1||worker.incapacitated||worker.recovery||worker.fallRemaining||
+         home&&!sameNativeHomeRequestReference(owner.flight.home,home))return null;
+      const current=worker.nativeRouteAdmission==='pending-raid-flight-resources'?planner.nativeHomeRequestReference(worker.id):
+        worker.nativeRouteAdmission==='native-home'?planner.nativeHomeRouteExecution(worker.id)?.binding.reference.sourceRequest:null;
+      return sameNativeHomeRequestReference(owner.flight.home,current)?worker:null;
+    }
+    if(home)return null;
     const recovery=worker.recovery;
     const stationary=worker.fallRemaining>0||includeGetUp&&recovery&&recovery.elapsed<recovery.duration&&
       workerGetUpMatchesProfile(worker,recovery);
@@ -186,11 +212,14 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
 
   function controlEvent(actor,sequence,at){
     const proof=publishedContact;
-    if(!proof||proof.at!==at||wasm.nav_intent_session()!==proof.home.nativeSession)return null;
+    if(!proof||wasm.nav_intent_session()!==proof.home.nativeSession)return null;
+    const flight=falling?.flight;
+    if(flight&&actor===flight.home.actorId&&sequence===flight.home.requestSequence&&at===flight.at)return {farmBirthFlight:flight};
+    if(proof.at!==at)return null;
     if(actor===proof.home.actorId&&sequence===proof.sequence)return {farmBirthContact:proof};
     if(publishedApproach&&actor===proof.animal&&sequence===proof.sequence+1)return {farmBirthApproach:publishedApproach};
     return null;
   }
 
-  return {retain,ready:state=>!!pending(state),prepare,consume,approach,verify,workerFor,controlEvent,finishGetUp};
+  return {retain,ready:state=>!!pending(state),prepare,consume,approach,verify,workerFor,controlEvent,finishGetUp,requestHome};
 }

@@ -234,6 +234,24 @@ for(const threaded of [false,true])test(`Desert Farm birth consumes the Game hit
     assert.equal(consume(...args),-2);
     assert.deepEqual(f.body(home.bodyId),{...workerBody,x:args[6]});
     assert.equal(planner.nativeAnimalCropState(animal.id).strike.ticket,third[1]);
+    const declare=w.nav_farm_birth_get_up_home;
+    assert.equal(declare(home.nativeSession,f.actor,hit+1,getUpEnd),-2);
+    assert.equal(declare(home.nativeSession,f.actor,hit,getUpEnd),1);
+    assert.equal(declare(home.nativeSession,f.actor,hit,getUpEnd),-2);
+    const flight=planner.nativeHomeRequestReference(worker.id);
+    assert.equal(flight.bodyId,home.bodyId);
+    assert.equal(flight.flightRecoveryHit,hit);
+    assert.equal(flight.requestedAt,getUpEnd);
+    assert.ok(w.nav_intent_clock_commit(1,0)>=0);
+    assert.equal(w.nav_home_route_proposal_stage(f.actor,home.nativeSession,flight.requestSequence),1);
+    const flightRoute=f.tuple();
+    assert.equal(w.nav_home_route_proposal_commit_bound(...flightRoute.slice(0,5),flightRoute[1]),1);
+    assert.equal(planner.nativeHomeRouteExecution(worker.id).bodyId,home.bodyId);
+    assert.equal(planner.nativeAnimalCropState(animal.id).strike.ticket,third[1]);
+    assert.ok(w.nav_intent_clock_commit(1,0)>=0);
+    assert.ok(w.nav_intent_execution_advance(getUpEnd+.02)>=0);
+    assert.notDeepEqual(f.body(home.bodyId),{...workerBody,x:args[6]});
+    assert.equal(planner.nativeAnimalCropState(animal.id).strike.ticket,third[1]);
   }finally{stopObserving?.();await f?.close();await runtime?.dispose();}
 });
 

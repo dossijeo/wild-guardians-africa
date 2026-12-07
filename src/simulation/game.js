@@ -1789,7 +1789,7 @@ function updateWorkers(s,dt,nav) {
       const woundedHome=w.incapacitated&&['pending-home-resources','native-home'].includes(w.nativeRouteAdmission)||
         w.recoveryExitRemaining>0&&['pending-raid-flight-resources','native-home'].includes(w.nativeRouteAdmission)&&planner?.nativeHomeRequestReference?.(w.id)?.flightRecoveryHit;
       if(!woundedHome&&(ownedRecovery?applyWorkerRecovery(w,preparedRecovery):advanceWorkerRecovery(w,dt,nav))){
-        if(preparedRecovery?.destination)planner.requestEncounterHome?.(s,w);
+        if(preparedRecovery?.destination&&!nav.nativeFarmBirthContact?.requestHome(s,w))planner.requestEncounterHome?.(s,w);
         if(!w.fallRemaining&&!w.recovery)notifyWorkerPlanningChange(s,w);
         continue;
       }

@@ -1185,7 +1185,25 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     const oldHome=actor?.homeProof;
     const movingHomeFlight=!!oldHome&&event.type==='RouteInvalidated'&&event.state===6&&!!revoked&&!handle&&
       !event.taskId&&!event.targetId&&homeRecordCurrent(oldHome.reference,actor)&&nativeHomeRequestContinuesMovingHome(homeRequest,oldHome);
+    const birthFlight=event.farmBirthFlight;
+    if(birthFlight!==undefined&&!homeRequest?.flightRecoveryHit)throw Error('Farm birth flight requires a recovered Home request');
     if(homeRequest?.flightRecoveryHit){
+      const contact=actor?.farmBirthContact,animal=contact&&actors.get(contact.animal);
+      const strike=animal?.current?.cropBinding,reference=strike?.reference,previous=contact?.home;
+      const root=birthFlight&&previous&&actor.latestSequence===contact.sequence&&
+        sameNativeHomeRequestReference(homeRequest,birthFlight.home)&&homeRequest.flightRecoveryHit===contact.hit&&
+        homeRequest.raidSpawnSequence===previous.raidSpawnSequence&&homeRequest.bodyId===previous.bodyId&&
+        homeRequest.profile===previous.profile&&['villageId','x','z'].every(key=>homeRequest.home[key]===previous.home[key])&&
+        actor.farmBirthRepeat===2&&animal?.farmBirthApproach?.proof===contact&&active.get(contact.animal)===animal.current&&
+        reference?.kind===27&&reference.purpose==='center'&&reference.bodyId===contact.animalBody&&
+        strike.attackId===birthFlight.attack&&reference.worldBoundary.ticket===birthFlight.ticket&&
+        birthFlight.at===event.effectiveTime&&birthFlight.at===homeRequest.requestedAt&&
+        birthFlight.from===clock.committedThrough&&birthFlight.at>birthFlight.from&&birthFlight.at-birthFlight.from<=.021&&
+        birthFlight.from<actor.farmBirthGetUpEnd&&birthFlight.at>=actor.farmBirthGetUpEnd&&
+        birthFlight.at>reference.worldBoundary.effectiveTime&&birthFlight.at<reference.endTime&&
+        homeRequest.pose.x===birthFlight.destination?.x&&homeRequest.pose.z===birthFlight.destination?.z&&
+        homeRequest.pose.yaw===birthFlight.destination?.heading;
+      if(birthFlight!==undefined&&!root)throw Error('Farm birth Home lacks the exact GetUp exit and active strike');
       const prior=actor?.revoked,source=prior?.sourceHomeRequest;
       const restored=actor?.restoredWorkerImpact;
       const firstImpact=actor?.recoveredWorkerImpact;
@@ -1211,7 +1229,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         return birth?.workerActor===event.actorId&&birth.raidSpawnSequence===homeRequest.raidSpawnSequence&&birth.workerBody===homeRequest.bodyId;
       });
       if(current||revoked||handle||assigned||event.type!=='IntentChanged'||event.state!==6||actor?.state!==0||
-         !sameSource||!approach)
+         !root&&(!sameSource||!approach))
         throw Error('Recovered flight Home lacks its impact source and live approach');
     }
     if(homeRequest?.homeFlightSourceSequence!==undefined&&!movingHomeFlight)throw Error('Native Home flight lacks its acquired Home source');
