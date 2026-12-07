@@ -74,5 +74,29 @@
     "retainsSameWorkerBodyAtGamePush": true,
     "canonicalBinariesInstalled": false
   },
+  "privateLiveGameAndDraw": {
+    "revision": "963a110cb05679d1e954e05f4b91239d9a2baec4",
+    "scope": "Ordinary authority advance and real Game encounter functions, private JS hooks and WASM, production admission ports and deterministic Draw Host. The control completes the second encounter with quota remaining. It does not complete worker recovery, raid termination, save/reload, or physical GPU qualification.",
+    "wasmSha256": "8ce2bd2c9b55f9f6c8c1b07e577cd8b1150072cd624999564c4f5de31335b41c",
+    "firstHit": {"event": "event-29209", "at": 10.819999999999983, "clockDuringConsume": 10.799999999999983, "x": -15.443178661924875, "pushMetres": 1.5174424631986767, "rng": 149829618, "remainingQuota": 3, "workerBody": 1},
+    "blockedOriginalServicePoint": {"x": -16.50713846493331, "z": 0.018687515240570968, "gapFromWorkerMetres": 1.0641239052119877, "nativeStageStatus": 0, "conflictingBody": 1, "forecastConflictAt": 11.004657553129539},
+    "route26": {
+      "target": "structure-2",
+      "servicePoint": {"x": -14.09325941759592, "z": 3.3342416915804787},
+      "points": 9,
+      "requestSequence": 7,
+      "body": 2,
+      "acquiredTicket": 6,
+      "at": 10.819999999999983,
+      "visibleWhileReadyWithheld": false,
+      "firstSubmittedAge": 0,
+      "firstExecutedPose": {"at": 10.839999999999982, "x": -17.07, "z": 0, "phase": 0.019999999999999574}
+    },
+    "secondHit": {"event": "event-29210", "kind": "WorkerIncapacitated", "at": 12.679999999999943, "collision": false, "pushMetres": 0, "remainingQuota": 2, "workerBody": 1, "animalBody": 2, "existingRouteTicket": 6, "remainingFallAfterSubstep": 1.6616665077209456},
+    "negativeControls": ["The original service point fails the unchanged native reservation check.", "The usual center birth message fails on a nonempty cohort.", "Changing the sequence of the contact named by the approach is rejected at Draw before READY.", "Without the nonterminal incapacitation transition, the longer control loses the crop owner immediately after the second hit."],
+    "controlWithoutOverlap": "Still follows the clear Farm/Stop24 path with no contact owner.",
+    "timingDifference": "The private candidate retains the same initial collision, Game RNG and target. The animal stays at its birth pose while Route26 is prepared and takes the safe alternate point. The legacy counterfactual starts towards the obstructed point in the hit substep.",
+    "canonicalBinariesInstalled": false
+  },
   "boundary": "After Stop24, the stationary body can be registered but the moving-pair check still rejects the origin. Pending Home owns the worker pose and rejects the push despite a clear terrain sweep. The real hit clears the physical overlap but does not reach the 2.2 m moving-pair threshold. Establish contact from the stationary sources, transfer the exact worker owner for the push, and qualify the animal's post-contact motion separately. This receipt does not implement that handoff."
 }
