@@ -119,6 +119,10 @@ export function encounterMotionStartup(state){
  const {marker,worker,animal,home,target,savedStrike}=nativeEncounterCheckpointActors(state,cut);
  if(animal)return {at:state.elapsed,actorId:marker.animalId,purpose:marker.version>=3?'center':'retreat',
   ...(savedStrike?{strike:savedStrike,targetId:nativeEntityNumericId(target.id)}:{}),
+  ...(marker.homeProgram?{home:{actorId:marker.workerId,hit:marker.hit,spawn:marker.spawn,
+    endTime:marker.homeProgram.endTime,exitRemaining:marker.homeProgram.exitRemaining,
+    pose:{x:worker.x,z:worker.z,yaw:worker.heading,runPhase:worker.runPhase,
+      walkPhase:worker.walkPhase,carryPhase:worker.carryPhase,runRemaining:worker.runRemaining}}}:{}),
   pose:{x:animal.x,z:animal.z,yaw:animal.heading,phase:animal.motionPhase}};
  if(home)return {at:state.elapsed,actorId:marker.workerId,recoveryHit:marker.hit,exitRemaining:home.exitRemaining,
   pose:{x:worker.x,z:worker.z,yaw:worker.heading,runPhase:worker.runPhase,walkPhase:worker.walkPhase,
@@ -266,7 +270,17 @@ export function publishEncounterMotionStartup(options={}){
     return cut.strike?matchesSavedStrikeOrigin(binding,clock,cut.at,cut.strike,cut.targetId,cut.purpose):
      r.kind===26&&r.purpose===cut.purpose&&r.worldBoundary.effectiveTime===cut.at&&isSavedOrigin(binding,r,clock,cut.at);
    });
-   return animal?{animal}:null;
+   if(!animal)return null;
+   if(!cut.home)return {animal};
+   const home=bindings.find(binding=>{
+    const r=binding.nativeHome,q=r?.sourceRequest;
+    return r?.actorId===cut.home.actorId&&r.bodyId!==animal.nativeAnimalCrop.bodyId&&
+     q?.flightRecoveryHit===cut.home.hit&&q.raidSpawnSequence===cut.home.spawn&&q.recoveryExit===cut.home.exitRemaining&&
+     r.endTime===cut.home.endTime&&r.worldBoundary.effectiveTime===cut.at&&
+     Object.keys(cut.home.pose).every(key=>q.pose[key]===cut.home.pose[key])&&
+     isSavedOrigin(binding,r,clock,cut.at);
+   });
+   return home?{animal,home}:null;
   }
   const home=bindings.find(binding=>{
    const r=binding.nativeHome,q=r?.sourceRequest;

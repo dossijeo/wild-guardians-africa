@@ -86,14 +86,20 @@ const profiles=Object.freeze({
     proposalKind:'native-farm-arrival-route-proposal',templateField:'preparedFarmArrivalTemplate',bindingField:'nativeFarmArrivalBinding',releaseField:'nativeFarmArrivals',
     reference:nativeFarmArrivalRouteReferenceFromProposal,sameReference:sameNativeFarmArrivalRouteReference,compatible:routeCompatible,
     receiptCompatible:(receipt,prepared)=>receipt.nativeFarmArrivalVersion===1&&sameNativeFarmArrivalRouteReference(receipt.preparedFarmArrivalTemplate,prepared),
-    attest(native,reference,preparedReference){const actual=issuedRoute(native,reference,{farmPublication:true}),fact=native.nativeFarmArrivalRouteBinding(reference.actorId);if(!fact||!sameNativeFarmArrivalRouteReference(fact.reference,reference)||!sameNativeFarmArrivalRouteReference(fact.preparedReference,preparedReference)||fact.assignmentSequence!==actual.assignmentSequence)throw Error('Native farm arrival resource association unavailable');return fact;}
+    attest(native,reference,preparedReference){const actual=issuedRoute(native,reference,{publicationCut:true}),fact=native.nativeFarmArrivalRouteBinding(reference.actorId);if(!fact||!sameNativeFarmArrivalRouteReference(fact.reference,reference)||!sameNativeFarmArrivalRouteReference(fact.preparedReference,preparedReference)||fact.assignmentSequence!==actual.assignmentSequence)throw Error('Native farm arrival resource association unavailable');return fact;}
   }),
   'home-route':Object.freeze({
     proposalKind:'native-home-route-proposal',templateField:'preparedHomeRouteTemplate',bindingField:'nativeHomeRouteBinding',releaseField:'nativeHomes',
     reference:nativeHomeRouteReferenceFromProposal,sameReference:sameNativeHomeRouteReference,
     compatible:translation=>translation.sameFloat32Motion&&(translation.sameFloat32Gates||translation.absoluteGateClock===true),
     receiptCompatible:(receipt,prepared)=>receipt.nativeHomeRouteVersion===1&&sameNativeHomeRouteReference(receipt.preparedHomeRouteTemplate,prepared),
-    attest(native,reference,preparedReference){const actual=issuedRoute(native,reference),fact=native.nativeHomeRouteBinding(reference.actorId);if(!fact||!sameNativeHomeRouteReference(fact.reference,reference)||!sameNativeHomeRouteReference(fact.preparedReference,preparedReference)||fact.assignmentSequence!==actual.assignmentSequence)throw Error('Native Home resource association unavailable');return fact;}
+    attest(native,reference,preparedReference){
+      const fact=native.nativeHomeRouteBinding(reference.actorId);
+      if(!fact||!sameNativeHomeRouteReference(fact.reference,reference)||!sameNativeHomeRouteReference(fact.preparedReference,preparedReference)||
+         fact.assignmentSequence!==issuedRoute(native,reference,{publicationCut:true,homeBinding:fact}).assignmentSequence)
+        throw Error('Native Home resource association unavailable');
+      return fact;
+    }
   }),
   'task-settlement':Object.freeze({
     proposalKind:'native-task-settlement-proposal',templateField:'preparedTaskSettlementTemplate',bindingField:'nativeTaskSettlementBinding',releaseField:'nativeSettlements',
@@ -156,9 +162,9 @@ const profiles=Object.freeze({
   })
 });
 
-function issuedRoute(native,reference,{farmPublication=false}={}){
-  const actual=native.nativeRouteTiming(reference.expectedRouteHandle);
-  if(!actual||actual.actorId!==reference.actorId||(farmPublication?(actual.publicationStartTime??actual.startTime):actual.startTime)!==reference.worldBoundary.effectiveTime||
+function issuedRoute(native,reference,{publicationCut=false,homeBinding=null}={}){
+  const actual=native.nativeRouteTiming(reference.expectedRouteHandle,homeBinding);
+  if(!actual||actual.actorId!==reference.actorId||(publicationCut?(actual.publicationStartTime??actual.startTime):actual.startTime)!==reference.worldBoundary.effectiveTime||
     actual.endTime!==reference.endTime||actual.assignmentSequence<=reference.sourceControlSequence||
     native.nativeSuspendedGateRoute(reference.actorId)!==null)
     throw Error('Committed native resume differs from its proposed assignment');

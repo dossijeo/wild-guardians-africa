@@ -82,6 +82,7 @@ EMSCRIPTEN_KEEPALIVE int nav_center_flight_strike_ready(double actor,double sess
 static bool farmBirthSavedStrikeWindow(int repeat,double at,double duration,double remaining,double fallEnd,double getUpEnd){
  const double end=at+remaining;
  const double start=end-duration;
+ if(repeat==3)return start>=fallEnd&&start<getUpEnd&&at>=getUpEnd&&end>at&&duration<=5;
  if(repeat==2)return start>=fallEnd&&at<getUpEnd&&end>getUpEnd&&duration<=5;
  if(repeat==1)return start<fallEnd&&end+.021<getUpEnd;
  return end<fallEnd;
@@ -93,7 +94,7 @@ static bool restoredAnimalStrikeCurrent(const IntentState& s,const ActiveIntent&
  const auto& q=*restored->source;
  const auto& birth=s.farmBirthContact;
  if(!acquired&&birth&&(birth->approach==restored->source||birth->firstRepeat==restored->source||birth->getUpRepeat==restored->source)&&
-    (s.effectiveTime!=q.at||!farmBirthSavedStrikeWindow(birth->getUpRepeat==restored->source?2:birth->firstRepeat==restored->source?1:0,s.effectiveTime,
+    (s.effectiveTime!=q.at||!farmBirthSavedStrikeWindow(birth->getUpRepeat==restored->source?(birth->restoredHome?3:2):birth->firstRepeat==restored->source?1:0,s.effectiveTime,
       restored->duration,restored->remaining,birth->fallEnd,birth->getUpEnd)||
      executionWorldStamp()!=birth->world||spatial_body_count()!=2||
      nav_farm_birth_contact_current(double(birth->home->actor),double(birth->home->body),double(birth->hit))!=1))return false;

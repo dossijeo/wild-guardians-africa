@@ -211,7 +211,8 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       const impact=q.restoredWorkerImpact,worker=actorContext(impact.actorId);
       worker.state=0;worker.restoredWorkerImpact=impact;
       if(impact.version===3){
-        const repeat=impact.thirdStrike?2:impact.secondStrike?1:0,window={fallEnd:impact.fallEnd,getUpEnd:impact.getUpEnd,repeat};
+        const repeat=impact.thirdStrike?2:impact.secondStrike?1:0,window={fallEnd:impact.fallEnd,getUpEnd:impact.getUpEnd,repeat,
+          restoredHomeAt:impact.restoredHomeAt};
         if(q.restore?!farmBirthStrikeWindow({at:initialTime,endTime:initialTime+q.restore.remaining,restore:q.restore},window):
            impact.fallEnd<=initialTime)throw Error('Restored Farm birth action is outside its recovery window');
         const home=Object.freeze({actorId:impact.actorId,bodyId:impact.bodyId,raidSpawnSequence:impact.spawn,
@@ -318,8 +319,10 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     return worker?.farmBirthContact===approach.proof&&worker.state===0&&worker.latestSequence===approach.proof.sequence&&
       !worker.current&&!worker.pendingHomeRequest&&farmBirthStrikeWindow(strike,approach);
   }
-  function farmBirthStrikeWindow(strike,{repeat,fallEnd,getUpEnd}){
+  function farmBirthStrikeWindow(strike,{repeat,fallEnd,getUpEnd,restoredHomeAt}){
     const start=strike.restore?strike.endTime-strike.restore.duration:strike.worldBoundary?.effectiveTime??strike.at;
+    if(restoredHomeAt!==undefined&&(!strike.restore||strike.restore.requestedAt<restoredHomeAt||
+       strike.restore.requestedAt>=strike.endTime))return false;
     if(repeat===1)return start<fallEnd&&strike.endTime+.021<getUpEnd;
     if(repeat===2)return start>=fallEnd&&start<getUpEnd&&strike.endTime>getUpEnd&&(strike.restore?.duration??strike.duration)<=5;
     return strike.endTime<fallEnd;
@@ -1228,6 +1231,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     if(homeRequest?.flightRecoveryHit){
       const contact=actor?.farmBirthContact,animal=contact&&actors.get(contact.animal);
       const strike=animal?.current?.cropBinding,reference=strike?.reference,previous=contact?.home;
+      const restoredBirth=actor?.restoredWorkerImpact?.restoredHomeAt;
       const root=birthFlight&&previous&&actor.latestSequence===contact.sequence&&
         sameNativeHomeRequestReference(homeRequest,birthFlight.home)&&homeRequest.flightRecoveryHit===contact.hit&&
         homeRequest.raidSpawnSequence===previous.raidSpawnSequence&&homeRequest.bodyId===previous.bodyId&&
@@ -1236,11 +1240,13 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         reference?.kind===27&&reference.purpose==='center'&&reference.bodyId===contact.animalBody&&
         strike.attackId===birthFlight.attack&&reference.worldBoundary.ticket===birthFlight.ticket&&
         birthFlight.at===event.effectiveTime&&birthFlight.at===homeRequest.requestedAt&&
+        (birthFlight.restored===true?restoredBirth!==undefined&&clock.paused&&birthFlight.at===clock.committedThrough&&
+         reference.restore?.requestedAt===birthFlight.at&&reference.worldBoundary.effectiveTime===birthFlight.at:
         birthFlight.from===clock.committedThrough&&birthFlight.at>birthFlight.from&&birthFlight.at-birthFlight.from<=.021&&
         birthFlight.from<actor.farmBirthGetUpEnd&&birthFlight.at>=actor.farmBirthGetUpEnd&&
-        birthFlight.at>reference.worldBoundary.effectiveTime&&birthFlight.at<reference.endTime&&
+        birthFlight.at>reference.worldBoundary.effectiveTime&&
         homeRequest.pose.x===birthFlight.destination?.x&&homeRequest.pose.z===birthFlight.destination?.z&&
-        homeRequest.pose.yaw===birthFlight.destination?.heading;
+        homeRequest.pose.yaw===birthFlight.destination?.heading)&&birthFlight.at<reference.endTime;
       if(birthFlight!==undefined&&!root)throw Error('Farm birth Home lacks the exact GetUp exit and active strike');
       const prior=actor?.revoked,source=prior?.sourceHomeRequest;
       const restored=actor?.restoredWorkerImpact;

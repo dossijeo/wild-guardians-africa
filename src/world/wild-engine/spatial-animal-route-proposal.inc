@@ -638,10 +638,10 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_route_proposal_commit_bound(double session,d
  const auto* finished=finishedAnimalStrikeFor(s,source.actor);
  if(const auto& birth=s.farmBirthContact;birth&&birth->retreat==pending.animalRouteSource){
   const auto* worker=farmBirthRetreatHome(s,*birth);
-  const auto& root=birth->rootExit;
+  const auto [attack,ticket]=farmBirthHomeStrikeIdentity(*birth);
   double overlap;
-  if(!worker||!root||!found->second.retreat||source.body!=birth->animalBody||
-     !finished||finished->attack!=root->attack||finished->ticket!=root->ticket||finished->at!=source.at||
+  if(!worker||!attack||!found->second.retreat||source.body!=birth->animalBody||
+     !finished||finished->attack!=attack||finished->ticket!=ticket||finished->at!=source.at||
      source.x!=finished->x||source.z!=finished->z||source.heading!=finished->yaw||source.phase!=finished->phase||
      reservationConflict({worker},{&pending.route},worker->radius+source.radius,s.effectiveTime,overlap)){
    clearWorldMutationProposal(s.barrierProposal);return -2;
@@ -875,6 +875,10 @@ EMSCRIPTEN_KEEPALIVE int nav_flight_crop_proposal_clear(double session,double ti
  const auto w=s.activeIntents.find(uint64_t(worker)),a=s.activeIntents.find(uint64_t(animal));
  if(w==s.activeIntents.end()||a==s.activeIntents.end()||!w->second.home||w->second.animal||!a->second.animal)return -2;
  const auto& wi=w->second;const auto& ai=a->second;
+ if(const auto& birth=s.farmBirthContact;birth&&birth->restoredHome&&p.kind==18&&
+    birth->animal==uint64_t(animal)&&wi.homeRequest&&birth->flightHome==wi.homeRequest&&p.home&&
+    p.home->homeRequestSource==wi.homeRequest&&event==double(wi.homeRequest->raidSpawnSequence))
+  return farmBirthFlightRouteClear(s,p.home->route,wi.homeRequest.get(),birth->animalBody)?1:0;
  const auto& routeRequest=ai.animalRouteRequest;
  const auto restoredRetreat=routeRequest?routeRequest->restoredFlightHome:nullptr;
  const bool retreat=separated&&ai.retreat&&(p.kind==26||restoredRetreat);

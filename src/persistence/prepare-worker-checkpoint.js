@@ -27,7 +27,7 @@ export function prepareWorkerCheckpoint(result,{slotId,policy,savedAt}){
  if(!policy.nativeAuthority&&result.nativeAuthorityCheckpoint?.expiredShieldStrike!==undefined)
   throw Error('Expired Shield strike requires a native checkpoint policy');
  const checkpoint=policy.nativeAuthority?validateNativeAuthorityCheckpoint(result.nativeAuthorityCheckpoint):null;
- const encounterHome=checkpoint?.encounter?.version===2;
+ const encounterHome=[2,10].includes(checkpoint?.encounter?.version);
  const flight=checkpoint?.raidFlight;
  const state=physical||encounterHome||flight?deserializeConfirmedState(result.snapshot):deserialize(result.snapshot);
  if(state.slotId!==slotId)throw Error('Worker checkpoint slot mismatch');

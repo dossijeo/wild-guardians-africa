@@ -46,7 +46,10 @@ bool nativeHomeBodyCurrent(const IntentState& s,const ActiveIntent& intent){
  const int expectedFlags=homeMotionFlags(b->requestSource.get());
  if(route.motionFlags!=expectedFlags||b->actual.header[6]!=expectedFlags)return false;
  const auto source=homeRouteSourceView(b->source.get(),b->requestSource.get());if(!source.village||source.actor!=intent.actor)return false;const auto& h=b->actual.header;
- return b->assignmentSequence==intent.assignmentSequence&&double(route.generation)==h[4]&&double(intent.slot)==h[20]&&route.startTime==h[10]&&
+ const auto& birth=s.farmBirthContact;
+ const bool start=birth&&birth->restoredHome&&b->requestSource==birth->flightHome?
+   route.startTime==birth->restoredHome->at&&h[10]==source.at:route.startTime==h[10];
+ return b->assignmentSequence==intent.assignmentSequence&&double(route.generation)==h[4]&&double(intent.slot)==h[20]&&start&&
   intent.approachKnown&&intent.approachX==float(source.homeX)&&intent.approachZ==float(source.homeZ)&&worker->second.bodyBound&&!worker->second.eligible&&
   worker->second.body==route.reservationBody&&double(route.reservationBody)==h[2]&&executionBindingCoherent(s,route.reservationBody,intent.slot)&&
   spatialReadBody(route.reservationBody,body)&&body.kind==0&&body.flags==source.bodyFlags&&body.x==route.executionPose[0]&&body.z==route.executionPose[1]&&body.r==route.radius&&
@@ -114,9 +117,12 @@ int beginRouteExecution(IntentState& s){
     const auto& route=s.routeSlots[slot];SpatialBodyView physical;
     if(route.staticProofStamp!=executionWorldStamp())return -4;
     const auto& farm=route.farmArrivalBinding;
-    const bool cold=farm&&farm->coldGateCut;
-    const double start=cold?farm->actual.header[10]:route.startTime;
-    const double x=cold?farm->actual.header[8]:route.originX,z=cold?farm->actual.header[9]:route.originZ;
+    const auto& birth=s.farmBirthContact;
+    const auto& home=route.homeBinding;
+    const bool coldHome=home&&birth&&birth->restoredHome&&home->requestSource==birth->flightHome;
+    const auto* cut=coldHome?&home->actual.header:farm&&farm->coldGateCut?&farm->actual.header:nullptr;
+    const double start=cut?(*cut)[10]:route.startTime;
+    const double x=cut?(*cut)[8]:route.originX,z=cut?(*cut)[9]:route.originZ;
     if(start!=s.effectiveTime||!spatialReadBody(body,physical)||physical.x!=x||physical.z!=z)return -3;
   }
   s.executionWorldStamp=executionWorldStamp();s.executionEnabled=s.bodyDomainActive=true;s.residencyPinRevision++;

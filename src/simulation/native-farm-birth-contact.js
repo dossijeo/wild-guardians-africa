@@ -118,6 +118,25 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
     return true;
   }
 
+  function requestRestoredHome(state){
+    const owner=falling;
+    if(!owner?.restoredHome||owner.state!==state||owner.raid!==state.raid||owner.flight)return false;
+    const {worker,animal,impact}=owner;
+    const strike=planner.nativeAnimalCropState(animal.id)?.strike;
+    if(!strike||strike.at!==state.elapsed||strike.attackId!==owner.restoredHome.attackId||
+       wasm.nav_farm_birth_restored_home_request(impact.home.nativeSession,impact.home.actorId,impact.hit,
+         strike.attackId,strike.ticket,worker.recoveryExitRemaining)!==1)
+      throw Error('Restored Farm birth Home lacks its acquired strike');
+    const home=planner.nativeHomeRequestReference(worker.id);
+    if(!home||home.requestedAt!==state.elapsed||home.bodyId!==impact.home.bodyId||
+       home.flightRecoveryHit!==impact.hit||home.raidSpawnSequence!==owner.spawn)
+      throw Error('Restored Farm birth Home has another native owner');
+    owner.flight=Object.freeze({home,attack:strike.attackId,ticket:strike.ticket,at:state.elapsed,restored:true});
+    Object.assign(worker,{nativeRouteAdmission:'pending-raid-flight-resources',running:false,gateWaiting:false});
+    if(!planner.projectNativeHomeExecution(state,worker))throw Error('Restored Farm birth Home lost its saved pose');
+    return true;
+  }
+
   function planRetreat(state,animal,strike){
     const owner=falling,flight=owner?.flight;
     if(!flight||owner.state!==state||owner.raid!==state.raid||owner.animal!==animal||
@@ -318,7 +337,9 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
     }
     if(home||retreat)return null;
     const recovery=worker.recovery;
-    const stationary=worker.fallRemaining>0||includeGetUp&&recovery&&recovery.elapsed<recovery.duration&&
+    const restored=owner.restoredHome&&(includeGetUp||includePending)&&!recovery&&!worker.fallRemaining&&
+      animal.attackId==='attack-'+owner.restoredHome.attackId&&state.elapsed===owner.restoredHome.at;
+    const stationary=restored||worker.fallRemaining>0||includeGetUp&&recovery&&recovery.elapsed<recovery.duration&&
       workerGetUpMatchesProfile(worker,recovery);
     return worker.status==='fleeing'&&worker.hits===1&&!worker.incapacitated&&stationary&&
       worker.x===impact.plan.push.x&&worker.z===impact.plan.push.z&&
@@ -348,7 +369,7 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
     if(!active(state))return null;
     const {worker,animal,impact,spawn,approach:source}=falling;
     const route=planner.nativeAnimalCropState(animal.id);
-    if(!source||falling.flight||route?.executedThrough!==state.elapsed||route.body!==impact.body||
+    if(!source||route?.executedThrough!==state.elapsed||route.body!==impact.body||
        route.purpose!=='center'||route.target!==nativeEntityNumericId(worker.centerId))return null;
     const repeat=3-animal.hitsRemaining;
     if(repeat===1||repeat===2?route.mode!==3:repeat!==0||![2,3].includes(route.mode)||route.requestSequence!==source.request)
@@ -363,7 +384,26 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
       if(repeat&&!previous)return null;
       marker.strike={attackId,start,end:endTime,...(previous?{previousImpact:nativeEntityNumericId(previous.id)}:{})};
     }
-    try{return nativeEncounterCheckpointActors(state,marker).marker;}
+    let disk=state;
+    if(falling.flight){
+      const {home,attack,ticket}=falling.flight;
+      const execution=worker.nativeRouteAdmission==='native-home'&&planner.nativeHomeRouteExecution(worker.id);
+      if(repeat!==2||route.strike?.attackId!==attack||route.strike.ticket!==ticket||!execution||execution.arrived||
+         execution.executedThrough!==state.elapsed||execution.bodyId!==impact.home.bodyId||execution.binding.gateIds.length||
+         !sameNativeHomeRequestReference(execution.binding.reference.sourceRequest,home))return null;
+      const handle=execution.nativeRoute.routeHandle,timing=planner.nativeRouteTiming(handle);
+      const origin=timing&&planner.sampleNativeRoute(handle,timing.startTime);
+      if(!origin||timing.holds?.length||timing.endTime!==execution.binding.reference.endTime)return null;
+      const path=[];
+      for(let i=0;i<timing.points.length;i+=2)path.push({x:timing.points[i],z:timing.points[i+1]});
+      marker.version=10;
+      marker.homeProgram={startTime:timing.startTime,endTime:timing.endTime,x:origin.x,z:origin.z,yaw:origin.yaw,
+        runPhase:origin.runPhase,walkPhase:origin.walkPhase,carryPhase:origin.carryPhase,runRemaining:origin.runRemaining,
+        exitRemaining:worker.recoveryExitRemaining,path};
+      const savedWorker={...worker};delete savedWorker.nativeRouteAdmission;
+      disk={...state,workers:[savedWorker]};
+    }
+    try{return nativeEncounterCheckpointActors(disk,marker).marker;}
     catch{return null;}
   }
 
@@ -376,8 +416,9 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
       throw Error('Restored Farm birth has no retained worker or approach');
     falling={state,raid:state.raid,worker,animal,spawn:marker.spawn,
       impact:{home,hit:marker.hit,animalId:marker.animalId,body:animalBody,plan:{push:{x:worker.x,z:worker.z}}},
-      approach:{request:route.requestSequence,fallEnd:marker.fallEnd,getUpEnd:marker.getUpEnd,strikeStart:marker.strike?.start}};
+      approach:{request:route.requestSequence,fallEnd:marker.fallEnd,getUpEnd:marker.getUpEnd,strikeStart:marker.strike?.start},
+      ...(marker.homeProgram?{restoredHome:{attackId:marker.strike.attackId,at:state.elapsed}}:{})};
   }
 
-  return {retain,ready:state=>!!pending(state),prepare,consume,approach,verify,workerFor,controlEvent,finishGetUp,requestHome,planRetreat,beginRetreat,finishCivilReturn,active,checkpoint,restore};
+  return {retain,ready:state=>!!pending(state),prepare,consume,approach,verify,workerFor,controlEvent,finishGetUp,requestHome,requestRestoredHome,planRetreat,beginRetreat,finishCivilReturn,active,checkpoint,restore};
 }

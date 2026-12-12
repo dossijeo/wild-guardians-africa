@@ -14,20 +14,24 @@ static bool coldRecoveredFlightHome(const NativeHomeResourceRequest& source){
 }
 static const NativeAnimalStrike* farmBirthFlightStrike(const IntentState& s,const NativeHomeResourceRequest* source){
  const auto& birth=s.farmBirthContact;
- if(!source||!birth||birth->flightHome.get()!=source||!birth->rootExit||!birth->rootExit->consumed||
-    source->at!=birth->rootExit->at||s.effectiveTime!=source->at)return nullptr;
+ if(!source||!birth||birth->flightHome.get()!=source||s.effectiveTime!=source->at)return nullptr;
+ if(!birth->restoredHome&&(!birth->rootExit||!birth->rootExit->consumed||source->at!=birth->rootExit->at))return nullptr;
  const auto worker=s.activeIntents.find(source->actor);
  if(worker==s.activeIntents.end()||worker->second.homeRequest.get()!=source||!nativeHomeRequestBodyCurrent(s,worker->second))return nullptr;
- return farmBirthGetUpStrike(s,*birth,birth->rootExit->attack,birth->rootExit->ticket,s.effectiveTime);
+ const auto [attack,ticket]=farmBirthHomeStrikeIdentity(*birth);
+ return attack?farmBirthGetUpStrike(s,*birth,attack,ticket,s.effectiveTime):nullptr;
 }
 namespace {
 bool farmBirthFlightRouteClear(const IntentState& s,const RouteSlot& route,const NativeHomeResourceRequest* source,uint64_t blocker){
  const auto& birth=s.farmBirthContact;
  if(!birth||blocker!=birth->animalBody||!source||birth->flightHome.get()!=source||route.actor!=source->actor||
-    route.startTime!=source->at||route.originX!=source->x||route.originZ!=source->z||route.radius!=source->radius||
+    route.radius!=source->radius||
     route.motionFlags!=homeMotionFlags(source)||route.hasExecution||!route.gateReservations.empty()||route.distances.empty())return false;
  const auto* strike=farmBirthFlightStrike(s,source);
  if(!strike)return false;
+ const auto at=sampleRouteTiming(route,source->at);
+ if(birth->restoredHome?route.startTime!=birth->restoredHome->at||at[0]!=source->x||at[1]!=source->z:
+    route.startTime!=source->at||route.originX!=source->x||route.originZ!=source->z)return false;
  // The confirmed strike owns the only body that may overlap this departure.
  // The worker must be clear when that strike ends and throughout the suffix.
  double contact;
@@ -89,6 +93,58 @@ static bool restoreHomeOpeningDraft(const IntentState& s,PendingNativeMotionDraf
  }
  return true;
 }
+// Verify the original program in the active world before recreating any
+// resources. The saved pose is a sample of the program at this authority's
+// clock; only the renderer's rows may start at the cut.
+static int proveFarmBirthSavedHome(const IntentState& s,const RestoredEncounterWorker& worker,
+    uint64_t animalBody,double homeX,double homeZ,double getUpEnd,double strikeEnd,
+    const FarmBirthSavedHomeProgram& saved,RouteSlot& route){
+ if(spatial_world_biome()!=1||!s.gates.empty()||spatial_body_count()!=2||
+    worker.body==animalBody||!coordinate(homeX)||!coordinate(homeZ)||
+    !coordinate(saved.x)||!coordinate(saved.z)||!std::isfinite(saved.yaw)||
+    !std::isfinite(saved.at)||saved.at<getUpEnd||saved.at-getUpEnd>.020000001||
+    saved.at>s.effectiveTime||s.effectiveTime>=strikeEnd||strikeEnd>=saved.end||
+    !std::isfinite(saved.end)||!std::isfinite(saved.runPhase)||saved.runPhase<0||
+    !std::isfinite(saved.walkPhase)||saved.walkPhase<0||
+    !std::isfinite(saved.carryPhase)||saved.carryPhase<0||
+    !std::isfinite(saved.runRemaining)||saved.runRemaining<0||
+    saved.points.empty()||saved.points.size()%2||saved.points.size()>8192||
+    !std::all_of(saved.points.begin(),saved.points.end(),[](float n){return coordinate(n);})||
+    saved.points[saved.points.size()-2]!=float(homeX)||saved.points.back()!=float(homeZ))
+  return -1;
+
+ SpatialBodyView person,animal;
+ if(!spatialReadBody(worker.body,person)||person.kind!=0||person.flags!=1||
+    person.x!=worker.x||person.z!=worker.z||
+    !spatialReadBody(animalBody,animal)||animal.kind!=1||animal.flags!=1)
+  return -2;
+
+ const int previous=lazy_selected_context();
+ if(previous!=1)spatial_select_nav_profile_index(1);
+ const int count=spatial_world_route_cached(float(saved.x),float(saved.z),float(homeX),float(homeZ));
+ int status=-3;
+ if(count>0&&size_t(count)*2==saved.points.size()&&
+    std::equal(saved.points.begin(),saved.points.end(),spatial_world_route_ptr())){
+  route.points=saved.points;
+  status=prepareRouteTiming(route,worker.actor,saved.x,saved.z,saved.at,person.r,2,2,saved.runRemaining,true,false,true);
+ }
+ if(previous!=1)spatial_select_nav_profile_index(previous);
+ if(status!=1)return status;
+
+ route.originYaw=saved.yaw;route.preserveOriginYaw=true;
+ route.motionOffset[2]=saved.runPhase;route.motionOffset[3]=saved.walkPhase;route.motionOffset[4]=saved.carryPhase;
+ const auto pose=sampleRouteTiming(route,s.effectiveTime);
+ if(routeTimeAtDistance(route,route.distances.back())!=saved.end||pose[6]!=0||
+    pose[0]!=worker.x||pose[1]!=worker.z||pose[4]!=worker.yaw||
+    pose[9]!=worker.runPhase||pose[10]!=worker.walkPhase||pose[11]!=worker.carryPhase||
+    pose[14]!=worker.runRemaining)return -4;
+
+ double contact;
+ if(reservationConflict({&route},{nullptr,animal.x,animal.z},person.r+animal.r,strikeEnd,contact))
+  return -5;
+ return 1;
+}
+
 static int stageHomeRoute(double actor,double session,double sourceSequence,const std::vector<double>* openingCut=nullptr){
  auto& s=state();if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -4;
  if(!integer(actor)||session!=double(s.session)||!integer(sourceSequence))return -1;
@@ -100,8 +156,14 @@ static int stageHomeRoute(double actor,double session,double sourceSequence,cons
  for(uint32_t i=0;i<s.routeSlots.size();i++)if(!s.routeSlots[i].active){d.slot=i;break;}
  d.generation=d.slot<s.routeSlots.size()?s.routeSlots[d.slot].generation:0;
  const int previous=lazy_selected_context();if(previous!=h.profile)spatial_select_nav_profile_index(h.profile);
+ const auto& birth=s.farmBirthContact;
+ const auto* saved=birth&&birth->restoredHome&&birth->flightHome==d.homeRequestSource?&*birth->restoredHome:nullptr;
  int result=1;
- if(d.homeRequestSource&&!d.homeRequestSource->restoredHomePath.empty())
+ if(saved){
+  const auto* strike=farmBirthFlightStrike(s,d.homeRequestSource.get());
+  const RestoredEncounterWorker worker{h.body?uint64_t(actor):0,h.body,birth->hit,h.x,h.z,h.yaw,h.runPhase,h.walkPhase,h.carryPhase,h.runRemaining,true};
+  result=strike?proveFarmBirthSavedHome(s,worker,birth->animalBody,h.homeX,h.homeZ,birth->getUpEnd,strike->header[16],*saved,d.route):-2;
+ }else if(d.homeRequestSource&&!d.homeRequestSource->restoredHomePath.empty())
   d.route.points=d.homeRequestSource->restoredHomePath;
  else{
   const int count=spatial_world_route_cached(float(h.x),float(h.z),float(h.homeX),float(h.homeZ));
@@ -109,7 +171,7 @@ static int stageHomeRoute(double actor,double session,double sourceSequence,cons
   if(result==1){const float* points=spatial_world_route_ptr();d.route.points.assign(points,points+size_t(count)*2);}
  }
  if(result==1&&(d.route.points[d.route.points.size()-2]!=float(h.homeX)||d.route.points.back()!=float(h.homeZ)))result=0;
- if(result==1){
+ if(result==1&&!saved){
   const int motionFlags=homeMotionFlags(d.homeRequestSource.get());
   result=prepareRouteTiming(d.route,uint64_t(actor),h.x,h.z,s.effectiveTime,h.radius,2,
     motionFlags,h.runRemaining,true,false,motionFlags!=0||usesInlandWorkerProof());
@@ -159,10 +221,12 @@ static int stageHomeRoute(double actor,double session,double sourceSequence,cons
   }else if(!proveRecoveredFlightHome(s,d))return 0;
  }
  result=stageWorldMutationBoundary(nullptr,0);if(result!=1)return result;
- auto& p=s.barrierProposal;p.kind=18;captureNativeMotionRows(d);const auto& route=d.route;
+ auto& p=s.barrierProposal;p.kind=18;captureNativeMotionRows(d,saved?std::optional<double>{p.at}:std::nullopt);const auto& route=d.route;
+ const auto cut=saved?sampleRouteTiming(route,p.at):std::array<double,18>{};
+ const double remaining=route.distances.back()-cut[2];
  d.header={1,actor,double(d.body),double(d.generation),double(nextGateRouteGeneration(d.generation)),double(route.profile),double(route.motionFlags),route.radius,
-  route.originX,route.originZ,route.startTime,routeTimeAtDistance(route,route.distances.back()),route.distances.back(),route.speed,route.runDistance,route.runSpeed,route.runBudget,double(route.timingMode),
-  double(route.points.size()/2),double(d.rows.size()/16),double(d.slot),sourceSequence,h.at,double(p.intents)};
+  saved?h.x:route.originX,saved?h.z:route.originZ,saved?p.at:route.startTime,routeTimeAtDistance(route,route.distances.back()),remaining,route.speed,saved?remaining:route.runDistance,route.runSpeed,route.runBudget,double(route.timingMode),
+  double(route.points.size()/2)-cut[5],double(d.rows.size()/16),double(d.slot),sourceSequence,h.at,double(p.intents)};
  p.home=std::move(d);return 1;
 }
 EMSCRIPTEN_KEEPALIVE int nav_home_route_proposal_version(){return 1;}
@@ -176,8 +240,8 @@ EMSCRIPTEN_KEEPALIVE int nav_home_route_proposal_stage_restored_opening(double a
 }
 EMSCRIPTEN_KEEPALIVE int nav_home_route_proposal_snapshot(double session,double ticket){const auto& p=state().barrierProposal;if(!p.pending||p.kind!=18||!p.home)return -1;return takeWorldMutationBoundary(session,ticket,double(p.intents),p.at,double(p.clock),18);}
 EMSCRIPTEN_KEEPALIVE const double* nav_home_route_proposal_header_ptr(){const auto& p=state().barrierProposal;return p.pending&&p.kind==18&&p.home?p.home->header.data():nullptr;}
-EMSCRIPTEN_KEEPALIVE int nav_home_route_proposal_points(double session,double ticket){const int valid=nav_home_route_proposal_snapshot(session,ticket);return valid==1?int(state().barrierProposal.home->route.points.size()/2):valid;}
-EMSCRIPTEN_KEEPALIVE const float* nav_home_route_proposal_points_ptr(){const auto& p=state().barrierProposal;return p.pending&&p.kind==18&&p.home?p.home->route.points.data():nullptr;}
+EMSCRIPTEN_KEEPALIVE int nav_home_route_proposal_points(double session,double ticket){const int valid=nav_home_route_proposal_snapshot(session,ticket);return valid==1?int(state().barrierProposal.home->header[18]):valid;}
+EMSCRIPTEN_KEEPALIVE const float* nav_home_route_proposal_points_ptr(){const auto& p=state().barrierProposal;return p.pending&&p.kind==18&&p.home?p.home->route.points.data()+p.home->route.points.size()-size_t(p.home->header[18])*2:nullptr;}
 EMSCRIPTEN_KEEPALIVE int nav_home_route_proposal_rows(double session,double ticket){const int valid=nav_home_route_proposal_snapshot(session,ticket);return valid==1?int(state().barrierProposal.home->rows.size()/16):valid;}
 EMSCRIPTEN_KEEPALIVE const double* nav_home_route_proposal_rows_ptr(){const auto& p=state().barrierProposal;return p.pending&&p.kind==18&&p.home?p.home->rows.data():nullptr;}
 EMSCRIPTEN_KEEPALIVE int nav_home_route_proposal_gates(double session,double ticket){const int valid=nav_home_route_proposal_snapshot(session,ticket);if(valid!=1)return valid;auto& s=state();s.gateResult.clear();for(uint64_t id:s.barrierProposal.home->route.gateReservations)s.gateResult.push_back(double(id));return int(s.gateResult.size());}

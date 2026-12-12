@@ -100,13 +100,16 @@ export function copyPendingAnimalCrop(value){
  const nextHome=impact?.nextHome;
  const repeat=impact?.secondStrike!==undefined||impact?.thirdStrike!==undefined;
  if(impact!==undefined&&(!impact||![1,2,3].includes(impact.version)||
-    Object.keys(impact).length!==(impact.version===3?9+Number(repeat):impact.version===2?7:6)||value.purpose!=='center'||
+    Object.keys(impact).length!==(impact.version===3?9+Number(repeat)+Number(impact.restoredHomeAt!==undefined):impact.version===2?7:6)||value.purpose!=='center'||
     repeat&&(impact.version!==3||!restore||
       !(impact.secondStrike===true&&impact.thirdStrike===undefined||impact.thirdStrike===true&&impact.secondStrike===undefined))||
     (impact.version>=2?(!nextHome||Object.keys(nextHome).length!==4||!id(nextHome.villageId)||
       ![nextHome.x,nextHome.z].every(Number.isFinite)||!Number.isSafeInteger(nextHome.profile)||nextHome.profile<0):nextHome!==undefined)||
     impact.version===3&&(!Number.isFinite(impact.fallEnd)||!Number.isFinite(impact.getUpEnd)||impact.fallEnd<=impact.at||
       impact.getUpEnd-impact.fallEnd<.5||impact.getUpEnd-impact.fallEnd>5)||
+    impact.restoredHomeAt!==undefined&&(impact.version!==3||impact.thirdStrike!==true||!restore||
+      !Number.isFinite(impact.restoredHomeAt)||impact.restoredHomeAt<impact.getUpEnd||
+      impact.restoredHomeAt-impact.getUpEnd>.020000001||impact.restoredHomeAt>restore.requestedAt)||
     ![impact.actorId,impact.bodyId,impact.spawn,impact.hit].every(id)||impact.hit!==impact.spawn+1||
     impact.actorId===value.actorId||impact.bodyId===value.bodyId||!Number.isFinite(impact.at)||impact.at<0))
    throw TypeError('Invalid restored worker impact source');

@@ -1430,6 +1430,11 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       const a=nativeAnimalCropState(f.animal.id),q=encounterRetreatOwner(owningState,f.animal,a);
       if(q&&a?.retreat)return wasm.nav_encounter_retreat_proposal(session,ticket,q.animal,q.hit)===1;
     }
+    if(f.restoredWorkerImpact?.restoredHomeAt!==undefined&&wasm.nav_intent_barrier_proposal_ticket()===1){
+      const live=new Float64Array(wasm.memory.buffer,wasm.nav_intent_barrier_proposal_ticket_ptr(),6);
+      if(live[0]===session&&live[1]===ticket&&live[5]===18)
+        return wasm.nav_flight_crop_proposal_clear(session,ticket,numericId(f.worker.id),numericId(f.animal.id),f.event)===1;
+    }
     if(f.restoredWorkerImpact&&!encounterImpact?.recovered){
       const a=nativeAnimalCropState(f.animal.id);
       return a?.mode===1&&a.purpose==='center'&&a.requestSequence===f.requestSequence&&a.body===f.animalBody&&
@@ -1570,7 +1575,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     syncBoundaryTime();
     session.actorSectorRevision({worker:true});
     if(wasm.nav_restore_encounter_worker?.(wasm.nav_intent_session(),marker.workerId,body,marker.hit,
-       worker.x,worker.z,home?worker.heading:worker.downHeading,worker.runPhase,worker.walkPhase,worker.carryPhase,
+       worker.x,worker.z,home||marker.homeProgram?worker.heading:worker.downHeading,worker.runPhase,worker.walkPhase,worker.carryPhase,
        worker.runRemaining)!==1)throw Error('Native encounter worker restoration rejected');
     if(home){
       const pointer=wasm.nav_intent_attack_route_input_ptr(home.path.length);
@@ -1596,7 +1601,13 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       session.actorSectorRevision({worker:false,species:animal.species});
       const args=[...identity,animal.approach.x,animal.approach.z,animal.heading,animal.motionPhase,
         marker.fallEnd,marker.getUpEnd,numericId(worker.villageId),refuge.x,refuge.z];
-      const restoreStrike=marker.version===9?wasm.nav_restore_farm_birth_third_strike:
+      if(marker.homeProgram){
+        const p=marker.homeProgram,input=[p.startTime,p.x,p.z,p.yaw,p.runPhase,p.walkPhase,p.carryPhase,p.runRemaining,p.endTime,
+          ...p.path.flatMap(({x,z})=>[x,z])],pointer=wasm.nav_farm_birth_restored_home_input?.(input.length);
+        if(!pointer)throw Error('Saved Farm birth Home program input unavailable');
+        new Float64Array(wasm.memory.buffer,pointer,input.length).set(input);
+      }
+      const restoreStrike=marker.version===10?wasm.nav_restore_farm_birth_home_strike:marker.version===9?wasm.nav_restore_farm_birth_third_strike:
         marker.version===8?wasm.nav_restore_farm_birth_second_strike:wasm.nav_restore_farm_birth_first_strike;
       status=savedStrike?restoreStrike?.(...args,savedStrike.attackId,savedStrike.clip,
         savedStrike.duration,savedStrike.remaining):wasm.nav_restore_farm_birth_approach?.(...args);
@@ -1615,7 +1626,8 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const restoredWorkerImpact={version:marker.version>=6?3:marker.gate?2:1,actorId:marker.workerId,bodyId:workerBody,spawn:marker.spawn,hit:marker.hit,at:impact.simulationTime,
       ...(marker.version>=6?{fallEnd:marker.fallEnd,getUpEnd:marker.getUpEnd,
         ...(marker.version===8?{secondStrike:true}:{}),
-        ...(marker.version===9?{thirdStrike:true}:{}),
+        ...(marker.version>=9?{thirdStrike:true}:{}),
+        ...(marker.homeProgram?{restoredHomeAt:marker.homeProgram.startTime}:{}),
         nextHome:{villageId:numericId(worker.villageId),x:refuge.x,z:refuge.z,profile:WORKER_SPATIAL_PROFILE.index}}:{}),
       ...(marker.gate?{nextHome:{villageId:numericId(worker.villageId),x:refuge.x,z:refuge.z,
         profile:impact.nativeHomeImpact.home.reference.sourceRequest.profile}}:{})};
@@ -3384,7 +3396,8 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         attestation=copyNativeAnimalCropAttestation({version:1,reference:ref,preparedReference:prepared.reference,attackId,
           assignmentSequence:wasm.nav_intent_transition_sequence()},kind);
       }
-      if(raidFlight?.restoredWorkerImpact?.version===3&&raidFlight.requestSequence===ref.requestSequence){
+      if(raidFlight?.restoredWorkerImpact?.version===3&&raidFlight.restoredWorkerImpact.restoredHomeAt===undefined&&
+         raidFlight.requestSequence===ref.requestSequence){
         restoredEncounter=null;
         raidFlight=null;
       }
@@ -3791,7 +3804,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       preparedWorldBoundary:world(h[14],h[15]),preparedEndTime:h[16],routeHandle:routeHandle(h[1],h[2],h[3]),
       center:Object.freeze({x:h[7]?h[17]:null,z:h[7]?h[18]:null}),radius:h[19],origin:Object.freeze({x:h[20],z:h[21],phase:h[22],yaw:h[23]})});
   };
-  const nativeRouteTiming=handle=>{
+  const nativeRouteTiming=(handle,homeBinding=null)=>{
     if(handle?.authorityEpoch!==epoch()||
        wasm.nav_intent_route_timing(handle.session,handle.slot,handle.generation)!==1)return null;
     const data=Array.from(new Float64Array(wasm.memory.buffer,wasm.nav_intent_route_timing_ptr(),20)),
@@ -3819,9 +3832,14 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const animal=data[10]===1?nativeAnimalRouteBinding(handle):null;
     const farm=wasm.nav_farm_arrival_route_proposal_stage_cold_gate&&(gateAdmitted||resumable)&&data[10]===2?
       nativeFarmArrivalRouteBinding(data[1])?.reference:null;
-    const publicationStart=farm&&farm.expectedRouteHandle.slot===handle.slot&&farm.expectedRouteHandle.generation===handle.generation?
+    const home=homeBinding?.reference,expected=home?.expectedRouteHandle;
+    const homeCut=home?.sourceRequest?.flightRecoveryHit&&expected.authorityEpoch===handle.authorityEpoch&&
+      expected.session===handle.session&&expected.slot===handle.slot&&expected.generation===handle.generation&&
+      home.actorId===data[1]&&homeBinding.assignmentSequence===data[11]&&home.endTime===data[3];
+    const publicationStart=homeCut?home.worldBoundary.effectiveTime:
+      farm&&farm.expectedRouteHandle.slot===handle.slot&&farm.expectedRouteHandle.generation===handle.generation?
       farm.worldBoundary.effectiveTime:data[2];
-    if(publicationStart<data[2]||publicationStart>data[3])throw Error('Invalid native Farm publication start');
+    if(publicationStart<data[2]||publicationStart>data[3])throw Error('Invalid native route publication start');
     return Object.freeze({actorId:data[1],routeHandle:handle,startTime:data[2],endTime:data[3],
       ...(publicationStart!==data[2]?{publicationStartTime:publicationStart}:{}),
       speed:data[4],radius:data[5],origin:Object.freeze({x:data[6],z:data[7]}),distance:data[8],
@@ -4771,13 +4789,13 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
   const sampleNativeRoute=(handle,at)=>readNativeRouteSample(handle,at,!!nativeAnimalRouteBinding(handle));
   // Copy once for a route assignment. This is not a position publication or
   // another solver: native reservation knots define every affine interval.
-  const captureNativeRoutePresentation=handle=>{
-    const plan=nativeRouteTiming(handle),originalKnots=plan?nativeRouteTimeKnots(handle):null;
+  const captureNativeRoutePresentation=(handle,homeBinding=null)=>{
+    const plan=nativeRouteTiming(handle,homeBinding),originalKnots=plan?nativeRouteTimeKnots(handle):null;
     if(!plan||!originalKnots)return null;
     if(originalKnots[0]!==plan.startTime||originalKnots.at(-1)!==plan.endTime||originalKnots.some((at,i)=>!Number.isFinite(at)||i>0&&at<=originalKnots[i-1]))throw Error('Invalid native presentation knots');
     const startTime=plan.publicationStartTime??plan.startTime;
     const clipped=startTime!==plan.startTime;
-    if(clipped&&(startTime<plan.startTime||startTime>=plan.endTime))throw Error('Invalid native Farm presentation cut');
+    if(clipped&&(startTime<plan.startTime||startTime>=plan.endTime))throw Error('Invalid native route presentation cut');
     const knots=clipped?[startTime,...originalKnots.filter(at=>at>startTime)]:originalKnots;
     const origin=clipped?readNativeRouteSample(handle,startTime,false):{};
     if(!origin)return null;
@@ -6393,7 +6411,10 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       // The preceding settlement may have released the last moving reservation.
       if(beginNativeRouteExecution().status!=='started')throw Error('Native Home could not establish its execution boundary');
       projectNativeHomeRouteExecution(state,worker,{nativeHomeRouteExecution});
-      const binding=nativeHomeRouteBinding(actor),nativeRoute=Object.freeze({actorId:actor,routeHandle:binding.reference.expectedRouteHandle,assignmentSequence:binding.assignmentSequence}),resources=Object.freeze({version:1,kind:18,phase:'committed',worldBoundary:nativeWorldBoundary(),nativeRoute,nativeHomeRouteBinding:binding,presentation:captureNativeRoutePresentation(binding.reference.expectedRouteHandle)});mark({resources,nativeRoute,nativeHomeRouteBinding:binding});return {status:1,value:{resources,nativeRoute,nativeHomeRouteBinding:binding}};
+      if(raidFlight?.restoredWorkerImpact?.restoredHomeAt!==undefined&&raidFlight.worker===worker){
+        restoredEncounter=null;raidFlight=null;
+      }
+      const binding=nativeHomeRouteBinding(actor),nativeRoute=Object.freeze({actorId:actor,routeHandle:binding.reference.expectedRouteHandle,assignmentSequence:binding.assignmentSequence}),resources=Object.freeze({version:1,kind:18,phase:'committed',worldBoundary:nativeWorldBoundary(),nativeRoute,nativeHomeRouteBinding:binding,presentation:captureNativeRoutePresentation(binding.reference.expectedRouteHandle,binding)});mark({resources,nativeRoute,nativeHomeRouteBinding:binding});return {status:1,value:{resources,nativeRoute,nativeHomeRouteBinding:binding}};
     },prepareResources,signal,protocol);
   };
   const startNativeIdleStrollAfterGpuQuiescence=({actorId,getPublication,prepareResources,signal=null}={},isCurrent=()=>true)=>{

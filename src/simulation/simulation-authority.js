@@ -1599,7 +1599,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     (gateCollapse||!nativeWorkerLifecycle||!nativeGateOwners.some(gate=>gate.status==='collapsing'))&&
     !restoringCivilFarm&&!nativeGuardianImpact&&!game.pauses.includes('campaign-cinematic')&&(!savedEncounter||!!nativeBodies)&&
     (birthCheckpoint||!nativeFarmBirthContact?.active(game))&&
-    !planner.encounterCheckpointBlocked(!!refugeReturn,!!flight,!!flight?.homeRecovery,gateCut)&&confirmedStateSaveAvailable(saveState,{allowNativeRaidFlight:!!flight,allowNativeFarmStop:!!flight?.farmStop});}
+    (birthCheckpoint||!planner.encounterCheckpointBlocked(!!refugeReturn,!!flight,!!flight?.homeRecovery,gateCut))&&
+    confirmedStateSaveAvailable(saveState,{allowNativeRaidFlight:!!flight||birthCheckpoint,allowNativeFarmStop:!!flight?.farmStop});}
   function nativeCivilCheckpointState(){
    if(!nativeWorkerLifecycle)return game;
    let workers=null;
@@ -5157,7 +5158,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       throw Error('Restored civil Farm did not regain its native clock');
      restoringCivilFarm=false;
     }
-    if(restoringFarmBirth&&lastNative?.kind===(savedEncounter.strike?'animal-crop-strike':'animal-crop-route')&&lastNative.status==='committed'){
+    if(restoringFarmBirth&&savedEncounter.homeProgram&&lastNative?.kind==='animal-crop-strike'&&lastNative.status==='committed'&&
+       nativeFarmBirthContact.requestRestoredHome(game)&&planner.commitNativeCausalClock({paused:true}).status!=='committed')
+     throw Error('Restored Farm birth Home lacks its paused declaration clock');
+    if(restoringFarmBirth&&lastNative?.kind===(savedEncounter.homeProgram?'home-route':savedEncounter.strike?'animal-crop-strike':'animal-crop-route')&&lastNative.status==='committed'){
      if(!['committed','unchanged'].includes(planner.commitNativeCausalClock({paused:!!game.pauses.length||!!game.result}).status))
       throw Error('Restored Farm birth did not regain its native clock');
      restoringFarmBirth=false;
@@ -5894,8 +5898,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      const gateSuccessor=requested&&native?nativeDesertGateCenterSuccessor(game,game.raid?.animals[0]):null;
      const ruinedGateApproach=gateSuccessor?.gate.status==='ruined'&&gateRuinRouteRecovery();
      const gateCut=!!(gateStrike||directCenterStrike||gateApproach||gateRetreat||gateCollapse||ruinedGateApproach);
-     const captureNativeCheckpoint=requested&&native&&
-       !planner.encounterCheckpointBlocked(!!refugeReturn,!!flight,!!flight?.homeRecovery,gateCut);
+     const captureNativeCheckpoint=requested&&native&&(encounter?.version>=6||
+       !planner.encounterCheckpointBlocked(!!refugeReturn,!!flight,!!flight?.homeRecovery,gateCut));
      let civilCheckpoint=captureNativeCheckpoint?nativeCivilCheckpointState():game;
      let civilFarmReturn=null;
      const [farmWorker]=game.workers;
