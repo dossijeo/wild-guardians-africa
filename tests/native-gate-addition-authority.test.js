@@ -433,8 +433,10 @@ test('the first Great River night uses the resident terrain with the default cam
  }finally{await restored.close();}
 });
 
-test('a pending first Great River center approach survives Draw loss before READY',async()=>{
- const name='./fixtures/gran-rio712-palisade-before-first-night.json.gz';
+for(const [purpose,name] of [
+ ['center','./fixtures/gran-rio712-palisade-before-first-night.json.gz'],
+ ['gate','./fixtures/gran-rio712-direct-palisade-before-night.json.gz'],
+])test(`a pending first Great River ${purpose} approach survives Draw loss before READY`,async()=>{
  const saved=gunzipSync(readFileSync(new URL(name,import.meta.url))).toString();
  const catalog=JSON.parse(readFileSync(new URL('../public/content/villages.json',import.meta.url),'utf8'));
  const {initial}=prepareSavedWorkerCheckpoint(saved,catalog,{normalizeForStart:true});
@@ -458,6 +460,7 @@ test('a pending first Great River center approach survives Draw loss before READ
    assert(pending);
    assert.equal(pending.committed,false);
    const before=f.snapshot(),animal=before.raid.animals[0],source=pending.resources.reference;
+   assert.equal(source.purpose,purpose);
    const retire=()=>{f.gpu.device.destroy();f.retireResourceEndpoint();};
    if(retireFirst)retire();
    const holding=f.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:holdId});
@@ -492,7 +495,7 @@ test('a pending first Great River center approach survives Draw loss before READ
    await untilProduction(f,()=>f.records.some(row=>row.kind===pending.kind&&row.committed));
    const retry=f.records.find(row=>row.kind===pending.kind&&row.committed).cropBinding;
    assert.notEqual(retry.preparedReference.worldBoundary.ticket,source.worldBoundary.ticket);
-   for(const key of ['actorId','bodyId','requestSequence','targetId','x','z','yaw','phase'])
+   for(const key of ['actorId','bodyId','requestSequence','purpose','targetId','x','z','yaw','phase'])
     assert.equal(retry.reference[key],source[key],key);
    const drawn=draw.host.inspect().nativeRouteFrame;
    assert(drawn.bindings.some(row=>row.nativeAnimalCrop?.bodyId===source.bodyId&&row.relativeTime===0));

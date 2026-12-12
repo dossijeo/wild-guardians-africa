@@ -1934,6 +1934,10 @@ int spatialGateCandidateSegmentClear(double x,double z,double nx,double nz,doubl
   const bool wadingWorker=workerNow&&std::isfinite(workerTravelFloor());
   return executionSegmentClear(x,z,nx,nz,radius,true,false,inlandWorker,wadingWorker);
 }
+int spatialPalisadeAnimalSegmentClear(double x,double z,double nx,double nz,double radius){
+  if(workerNow||worldBiome!=2)return -2;
+  return executionSegmentClear(x,z,nx,nz,radius,true,true);
+}
 #include "spatial-gate-world.inc"
 #include "spatial-gate-route-ranges.inc"
 static int gateTerrainRange(double minX,double minZ,double maxX,double maxZ,double* out){

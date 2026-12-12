@@ -1690,6 +1690,12 @@ static const NativeAnimalStrike* farmBirthGetUpStrike(const IntentState& s,const
 #include "spatial-gate-controller.h"
 #include "spatial-gate-mechanism.h"
 #include "spatial-gate-sweep.h"
+static bool shelteredAttackPalisade(const IntentState& s,uint64_t target,uint64_t mechanism){
+ if(spatial_world_biome()!=2||s.gates.size()!=1)return false;
+ const auto gate=s.gates.find(target);
+ return gate!=s.gates.end()&&gate->second.mesh&&gate->second.mesh->id==2&&gate->second.status==0&&
+   gate->second.mechanism==mechanism&&gate->second.target==0&&gateOpening(gate->second,s.effectiveTime)==0;
+}
 static int attackGateSegmentClear(uint64_t target,uint64_t mechanism,double x,double z,double nx,double nz,double radius){
   auto& s=state();const auto found=s.gates.find(target);
   if(found==s.gates.end()||!found->second.mesh||found->second.status!=0||
@@ -1697,7 +1703,9 @@ static int attackGateSegmentClear(uint64_t target,uint64_t mechanism,double x,do
   for(const auto& [id,gate]:s.gates){
     if(id!=target&&gate.status!=2&&spatialStaticMutationBlocks(gate.unsupported,x,z,nx,nz,radius,0,true))return -2;
   }
-  const int clearance=spatialGateCandidateSegmentClear(x,z,nx,nz,radius);if(clearance!=1)return clearance;
+  const int clearance=shelteredAttackPalisade(s,target,mechanism)?
+    spatialPalisadeAnimalSegmentClear(x,z,nx,nz,radius):spatialGateCandidateSegmentClear(x,z,nx,nz,radius);
+  if(clearance!=1)return clearance;
   const auto& gate=found->second;
   SpatialBodyView body{};body.kind=1;body.flags=1;body.r=radius;
   int mask=0;const int fixed=gateMechanismSegment(gate,body,x,z,nx,nz,mask,7);
@@ -5246,7 +5254,14 @@ static int planAnimalRetreat(const std::shared_ptr<NativeAnimalRouteRequest>& re
   if(request){
     int result=validateNativeRetreatPath(*request,points,count);
     if(result==0){
-      count=spatial_world_animal_retreat_route(float(startX),float(startZ),float(exitX),float(exitZ),request->radius);
+      if(shelteredAttackPalisade(s,request->attackGate,request->attackGateMechanism)){
+        const auto clear=[&](double x,double z,double nx,double nz,double radius){
+          return attackGateSegmentClear(request->attackGate,request->attackGateMechanism,x,z,nx,nz,radius)==1;
+        };
+        count=spatialWorldGateSuccessorRoute(float(startX),float(startZ),float(exitX),float(exitZ),request->radius,clear);
+      }else{
+        count=spatial_world_animal_retreat_route(float(startX),float(startZ),float(exitX),float(exitZ),request->radius);
+      }
       if(count<=0)return count<0?3:0;
       points=spatial_world_route_ptr();result=validateNativeRetreatPath(*request,points,count);
     }
@@ -5446,7 +5461,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_restore_gate_retreat(double session,double a
   if(s.proposalOpen||s.barrierProposal.pending||s.worldMutationPreview)return -4;
   const auto gate=s.targets.find(uint64_t(gateId)),center=s.targets.find(uint64_t(centerId));
   if(s.causalClock||s.executionEnabled||!s.activeIntents.empty()||
-     !restoredGateHomeCurrent(s,uint64_t(worker),uint64_t(centerId))||
+     !restoredGateHomeCurrent(s,uint64_t(worker),uint64_t(centerId),shelteredAttackPalisade(s,uint64_t(gateId),uint64_t(mechanism)))||
      gate==s.targets.end()||!intactAttackGate(s,gate->second,uint64_t(mechanism))||
      center==s.targets.end()||!intactAttackCenter(center->second)||
      !spatialReadBody(uint64_t(bodyId),body)||body.kind!=1||body.flags!=1||!(body.r>0&&body.r<=2)||
@@ -5977,6 +5992,50 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_center_birth(double session,double acto
      !spatialReadBody(uint64_t(bodyId),origin)||origin.kind!=1||origin.flags!=1)return -2;
   return requestAnimalAttackRoute(actor,targetId,targetId,origin,bodyId,count,approachX,approachZ,1,yaw,phase);
 }
+EMSCRIPTEN_KEEPALIVE int nav_animal_plan_sheltered_gate_birth(double session,double actor,double targetId,double mechanism,
+    double centerId,double bodyId,int count,double approachX,double approachZ,double yaw,double phase,double worker){
+  auto& s=state();
+  if(session!=double(s.session)||!integer(actor)||!integer(targetId)||!integer(mechanism)||!integer(centerId)||
+     !integer(bodyId)||!integer(worker)||actor==worker||targetId==centerId||count<1||count>4096||
+     !coordinate(approachX)||!coordinate(approachZ)||!std::isfinite(yaw)||!std::isfinite(phase)||phase<0)return -1;
+  if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -4;
+  const auto target=s.targets.find(uint64_t(targetId)),center=s.targets.find(uint64_t(centerId));
+  SpatialBodyView origin;
+  const bool palisade=shelteredAttackPalisade(s,uint64_t(targetId),uint64_t(mechanism));
+  const float goalX=float(approachX),goalZ=float(approachZ);
+  if(!palisade||!s.causalClock||!s.activeIntents.empty()||!s.finishedAnimalStrikes.empty()||
+     !restoredGateHomeCurrent(s,uint64_t(worker),uint64_t(centerId),palisade)||
+     target==s.targets.end()||!intactAttackGate(s,target->second,uint64_t(mechanism))||
+     center==s.targets.end()||!intactAttackCenter(center->second)||
+     !spatialReadBody(uint64_t(bodyId),origin)||origin.kind!=1||origin.flags!=1||
+     s.attackRouteInput.size()!=size_t(count)*2||s.attackRouteInput.back()!=goalZ||
+     s.attackRouteInput[size_t(count)*2-2]!=goalX)return -2;
+  const int previous=lazy_selected_context();
+  if(previous!=0)spatial_select_nav_profile_index(0);
+  const auto clear=[&](double x,double z,double nx,double nz,double radius){
+    return attackGateSegmentClear(uint64_t(targetId),uint64_t(mechanism),x,z,nx,nz,radius)==1;
+  };
+  // Keep the service point chosen by Game. Only replace the corridor when
+  // a coarse segment fails the continuous gate and body sweep.
+  int certifiedCount=clear(goalX,goalZ,goalX,goalZ,origin.r)?count:0;
+  double x=origin.x,z=origin.z;
+  for(int i=0;i<certifiedCount;i++){
+    const double nx=s.attackRouteInput[size_t(i)*2],nz=s.attackRouteInput[size_t(i)*2+1];
+    if(!clear(x,z,nx,nz,origin.r)){
+      const int alternative=spatialWorldGateSuccessorRoute(float(origin.x),float(origin.z),goalX,goalZ,origin.r,clear);
+      const float* points=spatial_world_route_ptr();
+      certifiedCount=alternative>0&&alternative<=4096&&points&&points[alternative*2-2]==goalX&&
+        points[alternative*2-1]==goalZ?alternative:0;
+      if(certifiedCount)s.attackRouteInput.assign(points,points+size_t(certifiedCount)*2);
+      break;
+    }
+    x=nx;z=nz;
+  }
+  if(previous!=0)spatial_select_nav_profile_index(previous);
+  if(!certifiedCount)return -6;
+  return requestAnimalAttackRoute(actor,targetId,centerId,origin,bodyId,certifiedCount,approachX,approachZ,
+    1,yaw,phase,false,uint64_t(mechanism),nullptr,uint64_t(worker));
+}
 EMSCRIPTEN_KEEPALIVE int nav_animal_plan_crop_birth(double session,double actor,double targetId,double centerId,
     double bodyId,int count,double approachX,double approachZ,double yaw,double phase){
   auto& s=state();
@@ -6064,7 +6123,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_restore_gate_route(double session,double act
   const auto target=s.targets.find(uint64_t(targetId)),center=s.targets.find(uint64_t(centerId));
   SpatialBodyView origin;
   if(s.causalClock||s.executionEnabled||!s.activeIntents.empty()||
-     !restoredGateHomeCurrent(s,uint64_t(worker),uint64_t(centerId))||
+     !restoredGateHomeCurrent(s,uint64_t(worker),uint64_t(centerId),shelteredAttackPalisade(s,uint64_t(targetId),uint64_t(mechanism)))||
      target==s.targets.end()||!intactAttackGate(s,target->second,uint64_t(mechanism))||
      center==s.targets.end()||!intactAttackCenter(center->second)||
      !spatialReadBody(uint64_t(bodyId),origin)||origin.kind!=1||origin.flags!=1||

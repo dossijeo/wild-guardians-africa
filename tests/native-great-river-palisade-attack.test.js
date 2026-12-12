@@ -1,0 +1,142 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import test from 'node:test';
+import {MessageChannel} from 'node:worker_threads';
+import {gunzipSync} from 'node:zlib';
+import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
+import {deserialize,serialize} from '../src/persistence/snapshots.js';
+import {prepareSavedWorkerCheckpoint} from '../src/simulation/repair-saved-village.js';
+import {floorFloat32} from '../src/rendering/float32-time.js';
+import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
+import {sweptFootprintDistance} from '../src/world/footprints.js';
+import {gateFrameFootprints} from '../src/world/gate-passages.js';
+import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
+import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
+
+const catalog=JSON.parse(readFileSync(new URL('../public/content/villages.json',import.meta.url),'utf8'));
+const preNight=gunzipSync(readFileSync(new URL('./fixtures/gran-rio712-direct-palisade-before-night.json.gz',import.meta.url))).toString();
+
+async function recoverApproach(f,record,snapshot){
+ const age=floorFloat32(snapshot.elapsed-record.acquiredReference.worldBoundary.effectiveTime);
+ assert(age>0);
+ const holdId=30,ref=record.acquiredReference,{port1,port2}=new MessageChannel();
+ let draw,attached=false;
+ try{
+  f.gpu.device.destroy();
+  f.retireResourceEndpoint();
+  const hold=await f.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:holdId});
+  const closed=await f.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true,lossHoldId:holdId});
+  assert(closed.terminal&&closed.callbacksSettled);
+  const route=await f.authority.terminalWorkerRoute({lossHoldId:holdId});
+  assert.deepEqual(route,{kind:26,actorId:ref.actorId});
+  draw=await drawFixture({capabilities:{nativeAnimalCropVersion:1}},{
+   intentControl:{port:port2,session:'production-control',recoveryHold:holdId},
+  });
+  const {recoveredWorkerRoute:{execution}}=await f.authority.attachHeldWorkerRoute(port1,'production-control',holdId,hold,route);
+  assert.deepEqual(execution.binding.reference,ref);
+  assert.equal(execution.executedThrough,snapshot.elapsed);
+  const animal=snapshot.raid.animals[0],epoch=ref.worldBoundary.effectiveTime;
+  assert.deepEqual([execution.x,execution.z,execution.yaw,execution.phase],[animal.x,animal.z,animal.heading,animal.motionPhase]);
+  draw.client.registerClockBinding(draw.buffer,{byteOffset:0,semantic:'relative',epoch,
+   resourceEnd:nativeClockResourceEnd(epoch,ref.endTime),nativeAnimalCrop:ref});
+  await assert.rejects(f.authority.checkHeldDraw(holdId,hold,route),/Missing submitted/);
+  const frame=draw.frame(0,{nativeWorldBoundary:ref.worldBoundary,
+   clock:{...f.clock,elapsed:snapshot.elapsed,safeUntil:snapshot.elapsed,paused:true,segments:[]}});
+  frame.catch(()=>{});
+  await flush();await draw.host.idle();draw.host.present();await frame;
+  assert.equal((await f.authority.checkHeldDraw(holdId,hold,route)).relativeTime,age);
+  await f.attachRecoveredResources(draw,{cropGroups:[{ref,group:draw.group}]});
+  attached=true;
+  assert(f.authority.resumeNativeIntentProduction(hold));
+ }finally{
+  if(!attached){draw?.client.dispose();await draw?.host.dispose();port1.close();port2.close();}
+ }
+ return ()=>{port1.close();port2.close();};
+}
+
+async function play(disk,{savePhases=false}={}){
+ const initialState=deserialize(disk),{initial}=prepareSavedWorkerCheckpoint(disk,catalog,{normalizeForStart:true});
+ const authority=await nativeProductionAuthority(deserialize(initial.snapshot),{...initial,drawFarmGate:true});
+ const events=[],saves=new Map();
+ let closeReplacementPorts;
+ try{
+  for(let turn=0;turn<65&&!events.some(e=>e.type==='RaidEnded');turn++){
+   let completed=false;
+   const operation=Promise.resolve(authority.command({kind:'advance',seconds:.1,steps:16,nightFastForward:true}))
+    .finally(()=>{completed=true;});
+   operation.catch(()=>{});
+   await untilProduction(authority,()=>completed,{publish:false});
+   const result=await operation;
+   assert.equal(result.rejection,undefined);
+   assert.deepEqual(result.residency?.missing??[],[]);
+   events.push(...result.events);
+   if(savePhases){
+    const snapshot=JSON.parse(result.snapshot),animal=snapshot.raid?.animals[0],phase=animal?.status;
+    if(['walking','attacking','retreating'].includes(phase)&&!saves.has(phase)&&
+       (phase==='retreating'||animal.hitsRemaining===2)){
+     const receipt=authority.command({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true});
+     const saved=prepareWorkerCheckpoint(receipt,{slotId:initialState.slotId,policy:{nativeAuthority:true},savedAt:1});
+     if(saved.saved){
+      saves.set(phase,serialize(saved.state));
+      const approach=phase==='walking'&&!closeReplacementPorts&&authority.records.find(r=>r.kind==='animal-crop-route'&&r.committed);
+      if(approach)closeReplacementPorts=await recoverApproach(authority,approach,snapshot);
+     }
+    }
+   }
+  }
+  const final=authority.snapshot(),gate=final.structures.find(wall=>wall.gate);
+  assert.equal(events.filter(e=>e.type==='RaidEnded').length,1);
+  assert.equal(final.raid,null);
+  assert.equal(gate.gateOpen,0);
+  assert.equal(gate.hp,80);
+  assert.deepEqual(final.structures.filter(s=>s.id!==gate.id),initialState.structures.filter(s=>s.id!==gate.id));
+  assert.deepEqual(final.ledger,initialState.ledger);
+  assert.equal(final.workers[0].status,'home');
+  assert.deepEqual(authority.faults,[]);
+  assert.equal(authority.authority.nativeIntentProductionStatus().phase,'idle');
+  const records=authority.records.filter(record=>record.committed&&record.acquiredReference);
+  const footprints=gateFrameFootprints(gate,0);
+  for(const record of records.filter(row=>row.kind==='animal-crop-route')){
+   const {rows,rowWidth,radius,gates}=record.resources;
+   assert.deepEqual(gates,[]);
+   for(let i=rowWidth;i<rows.length;i+=rowWidth){
+    const from={x:rows[i-rowWidth+1],z:rows[i-rowWidth+2]},to={x:rows[i+1],z:rows[i+2]};
+    assert(footprints.every(part=>sweptFootprintDistance(from,to,part)>=radius));
+   }
+  }
+  let presented=false;
+  const firstDraws=Promise.all(records.map(record=>record.packet.presented)).finally(()=>{presented=true;});
+  firstDraws.catch(()=>{});
+  await untilProduction(authority,()=>presented,{publish:false});
+  assert((await firstDraws).every(draw=>draw.type==='presented'));
+  return {events,references:records.map(record=>record.acquiredReference),saves,recovered:!!closeReplacementPorts};
+ }finally{await authority.close();closeReplacementPorts?.();}
+}
+
+test('the first Great River warthog strikes the paid Palisade and restores approach, strike and retreat',async()=>{
+ const opening=deserialize(preNight),gate=opening.structures.find(wall=>wall.gate);
+ const live=await play(preNight,{savePhases:true});
+ assert(live.recovered);
+ assert.equal(live.events.filter(e=>e.type==='RaidSpawned').length,1);
+ const hits=live.events.filter(e=>e.type==='StructureHit');
+ assert.deepEqual(hits.map(e=>[e.animalId,e.targetId,e.structureHit.previousHp,e.structureHit.hp]),
+  [['animal-22',gate.id,120,100],['animal-22',gate.id,100,80]]);
+ const strikes=live.events.filter(e=>e.type==='AnimalLogicalHit');
+ assert.deepEqual(strikes.map(e=>[e.targetId,e.presentation.target.gate,e.presentation.shield]),[[gate.id,true,null],[gate.id,true,null]]);
+ assert.equal(new Set(strikes.map(e=>e.attackId)).size,2);
+ assert.deepEqual(live.references.map(r=>[r.kind,r.purpose,r.bodyId,r.targetId]),
+  [[26,'gate',1,5],[27,'gate',1,5],[26,'gate',1,5],[27,'gate',1,5],[26,'retreat',1,null]]);
+ for(const [phase,kind,purpose] of [['walking',26,'gate'],['attacking',27,'gate'],['retreating',26,'retreat']]){
+  assert(live.saves.has(phase),`Expected a safe ${phase} checkpoint`);
+  const disk=live.saves.get(phase),saved=deserialize(disk),animal=saved.raid.animals[0];
+  const restored=await play(disk),[first]=restored.references;
+  assert.deepEqual([first.kind,first.purpose,first.bodyId,first.x,first.z,first.phase],
+   [kind,purpose,1,animal.x,animal.z,animal.motionPhase]);
+  if(kind===27){
+   assert.equal('attack-'+first.restore.attackId,animal.attackId);
+   assert.equal(first.restore.requestedAt,saved.elapsed);
+  }
+  assert.deepEqual(restored.events.filter(e=>e.type==='StructureHit').map(e=>[e.targetId,e.structureHit.hp]),
+   hits.slice(2-animal.hitsRemaining).map(e=>[e.targetId,e.structureHit.hp]));
+ }
+});

@@ -98,6 +98,209 @@
     "deterministicDraw": "The Great River regression checks both the prepared and acquired attestation, assignment sequence, native pose and the exact submitted age after device replacement. It also checks that the first unacquired request survives both callback retirement orders using a replacement that submits the same stationary body before the request can acquire a fresh ticket.",
     "regression": {"selectedTestsPassed":12,"failed":0,"webGpuWorkerPackagedBuild":"passed"}
   },
+  "directGateAttack": {
+    "scope": "Gran Río 712, first nocturnal warthog, one sheltered worker, paid closed Palisade 5 in a sealed banana enclosure. The ordinary Game selector must choose the gate. The approach preserves its service point and admits only a certified continuous sweep. The same gate sweep can search for the exit.",
+    "fixture": {
+      "path": "tests/fixtures/gran-rio712-direct-palisade-before-night.json.gz",
+      "sha256": "ce7f3f1a0d55f2fc09075e54564c484bdcf6028247bcf2a39bc3084f01cdee0b"
+    },
+    "beforeNight": {
+      "viewCommandAt": 368.24999999997857,
+      "view": {
+        "bounds": [
+          24,
+          -72,
+          168,
+          72
+        ],
+        "eye": {
+          "x": 99.70247532024266,
+          "z": 30.57367599590944
+        },
+        "target": {
+          "x": 83,
+          "z": 0
+        }
+      },
+      "frames": [
+        {
+          "sequence": 46,
+          "clock": 373.8518161888798,
+          "age": 0,
+          "actor": 22,
+          "body": 1,
+          "kind": 26,
+          "purpose": "gate",
+          "ticket": 1,
+          "target": 5
+        },
+        {
+          "sequence": 103,
+          "clock": 390.65181618886453,
+          "age": 0,
+          "actor": 22,
+          "body": 1,
+          "kind": 27,
+          "purpose": "gate",
+          "ticket": 3,
+          "target": 5
+        },
+        {
+          "sequence": 126,
+          "clock": 397.90181618885794,
+          "age": 0,
+          "actor": 22,
+          "body": 1,
+          "kind": 26,
+          "purpose": "gate",
+          "ticket": 5,
+          "target": 5
+        },
+        {
+          "sequence": 129,
+          "clock": 399.1518161888568,
+          "age": 0,
+          "actor": 22,
+          "body": 1,
+          "kind": 27,
+          "purpose": "gate",
+          "ticket": 7,
+          "target": 5
+        },
+        {
+          "sequence": 153,
+          "clock": 405.9518161888506,
+          "age": 0,
+          "actor": 22,
+          "body": 1,
+          "kind": 26,
+          "purpose": "retreat",
+          "ticket": 9,
+          "target": null
+        }
+      ],
+      "hits": [
+        {
+          "at": 395.2018161888604,
+          "id": "structure-5",
+          "before": 120,
+          "after": 100
+        },
+        {
+          "at": 403.70181618885266,
+          "id": "structure-5",
+          "before": 100,
+          "after": 80
+        }
+      ],
+      "raidEndedAt": 414.8718161888425,
+      "menuExitDrainAcknowledged": true,
+      "sha256": "4c0f25884ae87b5138e1ca4b1a1696b1ffe874f2652bb23973a2b5a9cae30e53"
+    },
+    "savedApproach": {
+      "frames": [
+        {
+          "sequence": 39,
+          "clock": 379.6018161888746,
+          "age": 0,
+          "actor": 22,
+          "body": 1,
+          "kind": 26,
+          "purpose": "gate",
+          "ticket": 1,
+          "target": 5
+        },
+        {
+          "sequence": 100,
+          "clock": 389.1518161888659,
+          "age": 0,
+          "actor": 22,
+          "body": 1,
+          "kind": 27,
+          "purpose": "gate",
+          "ticket": 3,
+          "target": 5
+        },
+        {
+          "sequence": 128,
+          "clock": 395.2018161888604,
+          "age": 0,
+          "actor": 22,
+          "body": 1,
+          "kind": 26,
+          "purpose": "gate",
+          "ticket": 5,
+          "target": 5
+        },
+        {
+          "sequence": 131,
+          "clock": 396.3018161888594,
+          "age": 0,
+          "actor": 22,
+          "body": 1,
+          "kind": 27,
+          "purpose": "gate",
+          "ticket": 7,
+          "target": 5
+        },
+        {
+          "sequence": 157,
+          "clock": 402.50181618885375,
+          "age": 0,
+          "actor": 22,
+          "body": 1,
+          "kind": 26,
+          "purpose": "retreat",
+          "ticket": 9,
+          "target": null
+        }
+      ],
+      "hits": [
+        {
+          "at": 393.70181618886176,
+          "id": "structure-5",
+          "before": 120,
+          "after": 100
+        },
+        {
+          "at": 400.85181618885525,
+          "id": "structure-5",
+          "before": 100,
+          "after": 80
+        }
+      ],
+      "raidEndedAt": 411.42181618884564,
+      "menuExitDrainAcknowledged": true,
+      "sha256": "da32713b93c18c05edd8fdb54f125d58c177d34532310295f6ce7754ee45f67e"
+    },
+    "deterministic": {
+      "lostBeforeReady": "Both orders of retirement and authority hold preserve request, pose and body through the replacement submission and a fresh ticket.",
+      "lostDuringApproach": "The replacement submits the acquired ticket, original pose and age at the held clock before production resumes.",
+      "savedPhases": [
+        "approach",
+        "strike",
+        "retreat"
+      ],
+      "gateHp": [
+        120,
+        100,
+        80
+      ],
+      "bodyId": 1,
+      "centerHp": 600
+    },
+    "regression": {
+      "installedBinaryTestsPassed": 38,
+      "closedGateFootprintFollowup": "passed",
+      "webGpuWorkerPackagedBuild": "passed",
+      "neighboringSabanaWave": "The wider prototype run reported one mismatch in the saved wave. In isolated controls the installed candidate and the original standalone WASM both passed that case."
+    },
+    "binaries": {
+      "standaloneSha256": "6753e92dabe39990cfec5e23e12ce0a8e9ac6aa441f8fcd840393b3bbfe04aa3",
+      "pthreadSha256": "74c6990059f3f612ee49db784d9a9a573ccb18435b0bb4c409ef6a14d37124fc"
+    },
+    "limits": "In this new fixture the default opening view changes the spawn and selects fixed segment 6. That baseline stops with an unsupported mover. The pre-night direct-gate run restored the saved navigation view via the authority before the spawn. The run from the acquired approach used the ordinary Continue camera and no view command. Device replacement for the gate was verified on deterministic Draw. Integrated cadence and the fixed-wall target are open."
+  },
   "saveSha256": "1a9449fccfd2205248755bc0f6d03c705e100e963406743949e081c56e2a985f",
-  "limitations": "The animal bypasses the closed Palisade and attacks the center. A direct attack on the gate and cadence remain unverified. The replacement drain acknowledgements do not account for the lost device's resources by identity."
+  "limitations": "The animal bypasses the closed Palisade and attacks the center. The directGateAttack entry qualifies a separate fixture. Cadence remains unverified. The replacement drain acknowledgements do not account for the lost device's resources by identity."
 }

@@ -104,7 +104,8 @@ static bool restoredAnimalStrikeCurrent(const IntentState& s,const ActiveIntent&
  return q.actor==intent.actor&&q.target==intent.target&&q.sequence==intent.resourceRequestSequence&&
    q.at==intent.resourceRequestedAt&&target!=s.targets.end()&&
    (q.attackGate?(q.target==q.attackGate&&intactAttackGate(s,target->second,q.attackGateMechanism)&&
-     restoredGateHomeCurrent(s,q.restoredGateWorker,q.center)):q.attackCenter?(q.target==q.center&&target->second.kind==4&&(acquired||intactAttackCenter(target->second))):
+     restoredGateHomeCurrent(s,q.restoredGateWorker,q.center,shelteredAttackPalisade(s,q.attackGate,q.attackGateMechanism))):
+    q.attackCenter?(q.target==q.center&&target->second.kind==4&&(acquired||intactAttackCenter(target->second))):
     (target->second.kind<3&&(acquired||target->second.active)))&&target->second.x==q.targetX&&target->second.z==q.targetZ&&
    center!=s.targets.end()&&(acquired||center->second.active)&&center->second.x==q.centerX&&center->second.z==q.centerZ&&
    (acquired||!q.shieldPolygon||(restored->shieldExpired?retiredCropShield(q.shieldPolygon):
@@ -129,7 +130,8 @@ static int requestRestoredAnimalStrike(double actor,double session,double bodyId
  const auto center=s.targets.find(uint64_t(centerId)),target=s.targets.find(intent.target);
  const auto gate=s.gates.find(intent.target);
  const bool attackGate=gateWorker&&target!=s.targets.end()&&gate!=s.gates.end()&&
-   !s.executionEnabled&&!s.causalClock&&restoredGateHomeCurrent(s,gateWorker,uint64_t(centerId))&&
+   !s.executionEnabled&&!s.causalClock&&restoredGateHomeCurrent(s,gateWorker,uint64_t(centerId),
+     shelteredAttackPalisade(s,intent.target,gate->second.mechanism))&&
    intactAttackGate(s,target->second,gate->second.mechanism);
  if(gateWorker&&!attackGate)return -2;
  const bool attackCenter=target!=s.targets.end()&&target->first==uint64_t(centerId)&&intactAttackCenter(target->second);
