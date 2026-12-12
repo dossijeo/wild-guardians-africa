@@ -15,6 +15,7 @@ import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
 
 const catalog=JSON.parse(readFileSync(new URL('../public/content/villages.json',import.meta.url),'utf8'));
 const preNight=gunzipSync(readFileSync(new URL('./fixtures/gran-rio712-direct-palisade-before-night.json.gz',import.meta.url))).toString();
+const initialContinueView={bounds:[-24,-120,216,120],eye:{x:92.54427161156724,z:17.470671997662542},target:{x:83,z:0}};
 
 async function recoverApproach(f,record,snapshot){
  const age=floorFloat32(snapshot.elapsed-record.acquiredReference.worldBoundary.effectiveTime);
@@ -54,12 +55,13 @@ async function recoverApproach(f,record,snapshot){
  return ()=>{port1.close();port2.close();};
 }
 
-async function play(disk,{savePhases=false}={}){
+async function play(disk,{savePhases=false,purpose='gate'}={}){
  const initialState=deserialize(disk),{initial}=prepareSavedWorkerCheckpoint(disk,catalog,{normalizeForStart:true});
  const authority=await nativeProductionAuthority(deserialize(initial.snapshot),{...initial,drawFarmGate:true});
  const events=[],saves=new Map();
  let closeReplacementPorts;
  try{
+  if(savePhases&&purpose==='wall')await authority.command({kind:'setNavigationView',view:initialContinueView});
   for(let turn=0;turn<65&&!events.some(e=>e.type==='RaidEnded');turn++){
    let completed=false;
    const operation=Promise.resolve(authority.command({kind:'advance',seconds:.1,steps:16,nightFastForward:true}))
@@ -88,8 +90,9 @@ async function play(disk,{savePhases=false}={}){
   assert.equal(events.filter(e=>e.type==='RaidEnded').length,1);
   assert.equal(final.raid,null);
   assert.equal(gate.gateOpen,0);
-  assert.equal(gate.hp,80);
-  assert.deepEqual(final.structures.filter(s=>s.id!==gate.id),initialState.structures.filter(s=>s.id!==gate.id));
+  const targetId=purpose==='gate'?gate.id:'structure-6';
+  assert.equal(final.structures.find(s=>s.id===targetId).hp,purpose==='gate'?80:160);
+  assert.deepEqual(final.structures.filter(s=>s.id!==targetId),initialState.structures.filter(s=>s.id!==targetId));
   assert.deepEqual(final.ledger,initialState.ledger);
   assert.equal(final.workers[0].status,'home');
   assert.deepEqual(authority.faults,[]);
@@ -113,25 +116,27 @@ async function play(disk,{savePhases=false}={}){
  }finally{await authority.close();closeReplacementPorts?.();}
 }
 
-test('the first Great River warthog strikes the paid Palisade and restores approach, strike and retreat',async()=>{
- const opening=deserialize(preNight),gate=opening.structures.find(wall=>wall.gate);
- const live=await play(preNight,{savePhases:true});
+for(const purpose of ['gate','wall'])test(`the first Great River warthog strikes the paid Palisade ${purpose} and restores approach, strike and retreat`,async()=>{
+ const opening=deserialize(preNight),target=opening.structures.find(wall=>purpose==='gate'?wall.gate:wall.id==='structure-6');
+ const live=await play(preNight,{savePhases:true,purpose});
  assert(live.recovered);
  assert.equal(live.events.filter(e=>e.type==='RaidSpawned').length,1);
  const hits=live.events.filter(e=>e.type==='StructureHit');
  assert.deepEqual(hits.map(e=>[e.animalId,e.targetId,e.structureHit.previousHp,e.structureHit.hp]),
-  [['animal-22',gate.id,120,100],['animal-22',gate.id,100,80]]);
+  [['animal-22',target.id,target.hp,target.hp-20],['animal-22',target.id,target.hp-20,target.hp-40]]);
  const strikes=live.events.filter(e=>e.type==='AnimalLogicalHit');
- assert.deepEqual(strikes.map(e=>[e.targetId,e.presentation.target.gate,e.presentation.shield]),[[gate.id,true,null],[gate.id,true,null]]);
+ assert.deepEqual(strikes.map(e=>[e.targetId,e.presentation.target.gate,e.presentation.shield]),
+  [[target.id,purpose==='gate',null],[target.id,purpose==='gate',null]]);
  assert.equal(new Set(strikes.map(e=>e.attackId)).size,2);
+ const targetId=Number(target.id.slice(10));
  assert.deepEqual(live.references.map(r=>[r.kind,r.purpose,r.bodyId,r.targetId]),
-  [[26,'gate',1,5],[27,'gate',1,5],[26,'gate',1,5],[27,'gate',1,5],[26,'retreat',1,null]]);
- for(const [phase,kind,purpose] of [['walking',26,'gate'],['attacking',27,'gate'],['retreating',26,'retreat']]){
+  [[26,purpose,1,targetId],[27,purpose,1,targetId],[26,purpose,1,targetId],[27,purpose,1,targetId],[26,'retreat',1,null]]);
+ for(const [phase,kind] of [['walking',26],['attacking',27],['retreating',26]]){
   assert(live.saves.has(phase),`Expected a safe ${phase} checkpoint`);
   const disk=live.saves.get(phase),saved=deserialize(disk),animal=saved.raid.animals[0];
-  const restored=await play(disk),[first]=restored.references;
+  const restored=await play(disk,{purpose}),[first]=restored.references;
   assert.deepEqual([first.kind,first.purpose,first.bodyId,first.x,first.z,first.phase],
-   [kind,purpose,1,animal.x,animal.z,animal.motionPhase]);
+   [kind,phase==='retreating'?'retreat':purpose,1,animal.x,animal.z,animal.motionPhase]);
   if(kind===27){
    assert.equal('attack-'+first.restore.attackId,animal.attackId);
    assert.equal(first.restore.requestedAt,saved.elapsed);

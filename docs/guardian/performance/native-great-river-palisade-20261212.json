@@ -299,7 +299,82 @@
       "standaloneSha256": "6753e92dabe39990cfec5e23e12ce0a8e9ac6aa441f8fcd840393b3bbfe04aa3",
       "pthreadSha256": "74c6990059f3f612ee49db784d9a9a573ccb18435b0bb4c409ef6a14d37124fc"
     },
-    "limits": "In this new fixture the default opening view changes the spawn and selects fixed segment 6. That baseline stops with an unsupported mover. The pre-night direct-gate run restored the saved navigation view via the authority before the spawn. The run from the acquired approach used the ordinary Continue camera and no view command. Device replacement for the gate was verified on deterministic Draw. Integrated cadence and the fixed-wall target are open."
+    "limits": "In this new fixture the default opening view changes the spawn and selects fixed segment 6. That preimage stopped with an unsupported mover; see solidWallAttack for the subsequent qualification. The pre-night direct-gate run restored the saved navigation view via the authority before the spawn. The run from the acquired approach used the ordinary Continue camera. Device replacement for the gate was verified on deterministic Draw. Integrated cadence is open."
+  },
+  "solidWallAttack": {
+    "scope": "Gran Río 712, first nocturnal warthog, same paid Palisade enclosure and the ordinary initial Continue camera. The selector chooses the rigid part 6. Every one of the original 12 segments passes the animal sweep, with the original service point. Route26 and Strike27 attest the solid target; WASM retains the actual barrier registry ID and footprint without a gate motor.",
+    "originalFailure": {
+      "at": 370.50227023610876,
+      "actorId": 22,
+      "targetId": 6,
+      "barrierId": 4,
+      "error": "Native task game cohort contains an unsupported mover",
+      "origin": [
+        94.03049078124027,
+        20.191177939522696
+      ],
+      "service": [
+        90.18308767769352,
+        14.01902596587275
+      ]
+    },
+    "nativeNegative": {
+      "foreignBarrierId": 5,
+      "status": -2,
+      "intentSequenceUnchanged": true
+    },
+    "defaultContinue": {
+      "frames": [
+        {"sequence":46,"clock":373.4518161888802,"age":0,"actor":22,"body":1,"kind":26,"purpose":"wall","ticket":1,"target":6},
+        {"sequence":66,"clock":383.1018161888714,"age":0,"actor":22,"body":1,"kind":27,"purpose":"wall","ticket":3,"target":6},
+        {"sequence":93,"clock":390.5518161888646,"age":0,"actor":22,"body":1,"kind":26,"purpose":"wall","ticket":5,"target":6},
+        {"sequence":97,"clock":392.4518161888629,"age":0,"actor":22,"body":1,"kind":27,"purpose":"wall","ticket":7,"target":6},
+        {"sequence":121,"clock":399.95181618885607,"age":0,"actor":22,"body":1,"kind":26,"purpose":"retreat","ticket":9,"target":null}
+      ],
+      "hits": [
+        {"at":387.65181618886726,"id":"structure-6","before":200,"after":180},
+        {"at":397.00181618885875,"id":"structure-6","before":180,"after":160}
+      ],
+      "raidEndedAt": 403.82181618885255,
+      "menuExitDrainAcknowledged": true,
+      "sha256": "b1b61a6d0b311242037c75aea96a1443bce184ab2092cf32a285cb720710f145"
+    },
+    "savedStrike": {
+      "frames": [
+        {"sequence":28,"clock":382.80181618887167,"age":0,"actor":22,"body":1,"kind":27,"purpose":"wall","ticket":1,"target":6},
+        {"sequence":49,"clock":388.55181618886644,"age":0,"actor":22,"body":1,"kind":26,"purpose":"wall","ticket":3,"target":6},
+        {"sequence":53,"clock":390.20181618886494,"age":0,"actor":22,"body":1,"kind":27,"purpose":"wall","ticket":5,"target":6},
+        {"sequence":85,"clock":396.55181618885916,"age":0,"actor":22,"body":1,"kind":26,"purpose":"retreat","ticket":7,"target":null}
+      ],
+      "hits": [
+        {"at":385.751816188869,"id":"structure-6","before":200,"after":180},
+        {"at":394.6518161888609,"id":"structure-6","before":180,"after":160}
+      ],
+      "raidEndedAt": 400.42181618885564,
+      "menuExitDrainAcknowledged": true,
+      "sha256": "26b08a62a940750e20205d49f53e39106d9e48d6f2a38aae9608fbae8c8284d8",
+      "savedAt": 382.80181618887167,
+      "attackId": "attack-28",
+      "saveSha256": "b8b1d17c6f41e40600ab5e207c93c13044909844f7dec24759bbd0e6c4640a33"
+    },
+    "deterministic": {
+      "recapturedPhases": [
+        "approach",
+        "strike",
+        "retreat"
+      ],
+      "lostBeforeReady": "Both callback retirement orders pass with the same pending request, body, pose and a fresh ticket.",
+      "lostDuringApproach": "The replacement first submits the original world, age and pose before resuming the same attack.",
+      "gateHp": 120,
+      "solidHp": 160,
+      "centerHp": 600
+    },
+    "regression": {"nativeTestsPassed": 63, "startupAndRosterTestsPassed": 34, "failed": 0, "webGpuWorkerPackagedBuild": "passed"},
+    "binaries": {
+      "standaloneSha256": "42d611f07918fc3cdfb075ee775a577024a48e692240c4c2b038097abdca5191",
+      "pthreadSha256": "da77538f4d1957bd54dd7825a8714c689bdaf7227d207ae9ab53fc4ca0ec58ea"
+    },
+    "limits": "This qualification covers the surviving fixed Palisade piece with the civil worker sheltered. The lethal blow with overlapping topology retirement, other materials and integrated cadence are open."
   },
   "saveSha256": "1a9449fccfd2205248755bc0f6d03c705e100e963406743949e081c56e2a985f",
   "limitations": "The animal bypasses the closed Palisade and attacks the center. The directGateAttack entry qualifies a separate fixture. Cadence remains unverified. The replacement drain acknowledgements do not account for the lost device's resources by identity."

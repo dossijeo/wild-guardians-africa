@@ -874,7 +874,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     let carryHomeBirth=null;
     const guardianRetreat=event.previousGuardianInterrupt!==undefined;
     const centerBirth=successor?.purpose==='center'&&!event.pendingAnimalCrop.previousStrike;
-    const gateBirth=successor?.purpose==='gate'&&!successor.restore&&!birth&&!event.pendingAnimalCrop.previousStrike;
+    const barrierBirth=(successor?.purpose==='gate'||successor?.purpose==='wall')&&!successor.restore&&!birth&&!event.pendingAnimalCrop.previousStrike;
     const cropBirth=successor&&!successor.purpose&&!successor.restore&&
       !event.pendingAnimalCrop.previousStrike&&!event.pendingAnimalCrop.previousShieldCrop;
     const cropReservationStop=cropBirth&&event.type==='RouteInvalidated';
@@ -1001,13 +1001,13 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
          Math.abs(Math.hypot(sample.x-proof.animalX,sample.z-proof.animalZ)-3.8*sample.phase)>=1e-10||
          sample.yaw!==Math.atan2(sample.x-proof.animalX,sample.z-proof.animalZ))
         throw Error('Center approach does not follow its exact birth contact');
-    }else if(centerBirth||cropBirth||gateBirth){
+    }else if(centerBirth||cropBirth||barrierBirth){
       if(!clock||finishedCrop||actors.size||active.size||event.type!=='IntentChanged'||event.state!==6||
          revoked||handle||event.taskId||event.targetId!==successor.targetId||event.sequence!==successor.requestSequence||
          successor.actorId!==event.actorId||successor.authorityEpoch!==authorityEpoch||successor.nativeSession!==clock.nativeSession||
          [event.nativeAnimalCrop,event.taskRequest,event.actionRequest,event.homeRequest,event.initialIdleRequest,event.idleStrollRequest,
           event.farmArrivalRequest,event.idleCycle,event.idleCycleNext,event.nativeFarmArrival,event.nativeIdleStroll].some(Boolean))
-        throw Error(gateBirth?'Gate birth requires an empty causal cohort':centerBirth?
+        throw Error(barrierBirth?'Barrier birth requires an empty causal cohort':centerBirth?
           'Center birth requires an empty causal cohort':'Crop birth requires an empty causal cohort');
 
     }else if(event.previousWorkerEncounter!==undefined){
@@ -1072,7 +1072,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
           ![...actors].some(([id,owner])=>id!==event.actorId&&owner.targetId===successor.targetId)));
       if(!previousCrop||event.pendingAnimalCrop.previousStrike?.attackId!==previousCrop.attackId||
          event.pendingAnimalCrop.previousStrike?.ticket!==previousCrop.reference.worldBoundary.ticket||current||
-         successor.purpose==='gate'&&(previousCrop.reference.purpose!=='gate'||
+         (successor.purpose==='gate'||successor.purpose==='wall')&&(previousCrop.reference.purpose!==successor.purpose||
            ['targetId','centerId','targetX','targetZ','centerX','centerZ'].some(key=>successor[key]!==previousCrop.reference[key]))||
          (cohortBody===undefined?!continuedFlight&&!birthRepeat&&(active.size||actors.size||completedSharedCrop&&!completedHome):!cohort)||event.type!=='IntentChanged'||event.state!==6||
          revoked||handle||event.taskId||event.targetId!==successor.targetId||event.sequence!==successor.requestSequence||
@@ -1349,7 +1349,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       actor.farmBirthApproach=proof?Object.freeze({worker:proof.home.actorId,proof,fallEnd:peer.farmBirthFallEnd,
         getUpEnd:peer.farmBirthGetUpEnd,repeat:peer.farmBirthRepeat??0}):null;
     }
-    if(successor){actor.cropRequest=successor;actor.encounterRetreatRequest=continuedEncounter?successor:null;actor.cropPredecessor=birth||centerBirth||cropBirth||gateBirth||waitingBody||continuedEncounter||guardianRetreat||event.pendingAnimalCrop.previousShieldCrop?null:previousCrop.reference;if(birth)actor.raidFlightBirth=Object.freeze({...birth,carryHome:carryHomeBirth});else if(continuedFlight)actor.raidFlightBirth=continuedFlight;}
+    if(successor){actor.cropRequest=successor;actor.encounterRetreatRequest=continuedEncounter?successor:null;actor.cropPredecessor=birth||centerBirth||cropBirth||barrierBirth||waitingBody||continuedEncounter||guardianRetreat||event.pendingAnimalCrop.previousShieldCrop?null:previousCrop.reference;if(birth)actor.raidFlightBirth=Object.freeze({...birth,carryHome:carryHomeBirth});else if(continuedFlight)actor.raidFlightBirth=continuedFlight;}
     if(waveBirth){
       cropCohortBodies.set(waveBirth.actorId,waveBirth.bodyId);
       const {centerId,centerX,centerZ}=waveBirth;

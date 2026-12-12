@@ -384,7 +384,7 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
  }
  async function prepareAnimalCrop(packet,support,{signal,getPickAge,recovery=null,encounterRetreat=null}){
   const ref=packet.reference,id='animal-'+ref.actorId,entry=entries.get(id),previous=entry?.cropOwner,travel=ref.kind===26;
-  const center=ref.purpose==='center',gate=ref.purpose==='gate',targetId=(center||gate?'structure-':'plant-')+ref.targetId;
+  const center=ref.purpose==='center',gate=ref.purpose==='gate',wall=ref.purpose==='wall',targetId=(center||gate||wall?'structure-':'plant-')+ref.targetId;
   const names=travel?['Walking','Running']:[raidStrikeClips[ref.clip]],key=travel?'nativeAnimalCropRouteBinding':'nativeAnimalCropStrikeBinding';
   const heldApproach=encounterRetreat?.approach;
   const recoveredWaveStrike=()=>center&&!travel&&recovery?.cropWaveId&&recovery.cropWaveId===state.raid?.id&&
@@ -410,8 +410,8 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
     (entry.entity.status==='retreating'||nativeFarmBirthRetreatAtOrigin(state,entry.entity,ref))&&
     nativeRetreatBudgetAllowed(state,entry.entity)&&!entry.entity.targetId&&
     (entry.entity.exit??entry.entity.spawn)?.x===ref.targetX&&(entry.entity.exit??entry.entity.spawn)?.z===ref.targetZ:
-    entry.entity.targetId===targetId&&(!(center||gate)||recoveredWaveStrike()||state.structures.some(target=>target.id===targetId&&
-      (gate?target.kind==='wall'&&target.gate:target.kind==='center')&&target.status==='intact'&&target.x===ref.targetX&&target.z===ref.targetZ)))&&
+    entry.entity.targetId===targetId&&(!(center||gate||wall)||recoveredWaveStrike()||state.structures.some(target=>target.id===targetId&&
+      (gate||wall?target.kind==='wall'&&Boolean(target.gate)===gate:target.kind==='center')&&target.status==='intact'&&target.x===ref.targetX&&target.z===ref.targetZ)))&&
     !entry.entity.magicDown&&!poses.has(id)&&!provisional.byTarget.has(id)&&!historyRun&&
     (recovery?!previous&&recovery.isCurrent()&&state.elapsed===recovery.execution.executedThrough&&
       nativeAnimalCropPublicationMatches(state,{reference:ref,attackId:recovery.attackId})&&entry.entity.heading===recovery.execution.yaw&&
@@ -550,8 +550,8 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
      }
     }
     const retreat=!!route&&entity.magicHealth===0&&guardianRetreatWitness(state,entity);
-    const interruptible=route?.kind===26?!['retreat','gate'].includes(route.purpose):
-      route?.kind===27&&route.purpose!=='gate'&&entity.attackId==='attack-'+proof.attackId&&(entity.status==='walking'||retreat)&&entity.hitApplied===true;
+    const interruptible=route?.kind===26?!['retreat','gate','wall'].includes(route.purpose):
+      route?.kind===27&&!['gate','wall'].includes(route.purpose)&&entity.attackId==='attack-'+proof.attackId&&(entity.status==='walking'||retreat)&&entity.hitApplied===true;
     if(entry.cropOwner&&interruptible&&impact&&(entity.magicHealth>0||retreat)&&
        !entity.targetId&&!entity.reservation&&nativeShelteredShieldCropRaid(state,entity)&&
        impact.at>=route.worldBoundary.effectiveTime&&impact.at<route.endTime&&

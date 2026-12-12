@@ -88,7 +88,7 @@ export function shelteredCenterStrikeStartup(state){
  const subject=gate??crop??(nativeShelteredCenterActor(state,animal)?nativeCropRouteSubject(state,animal):null);
  if(!subject)return null;
  return {at:state.elapsed,actorId:nativeEntityNumericId(animal.id),targetId:nativeEntityNumericId(subject.target.id),strike,
-  ...(gate?{purpose:'gate'}:crop?{crop:true}:{})};
+  ...(gate?{purpose:gate.purpose}:crop?{crop:true}:{})};
 }
 
 export function civilHomeStartup(state){

@@ -105,7 +105,7 @@ static bool restoredAnimalStrikeCurrent(const IntentState& s,const ActiveIntent&
    q.at==intent.resourceRequestedAt&&target!=s.targets.end()&&
    (q.attackGate?(q.target==q.attackGate&&intactAttackGate(s,target->second,q.attackGateMechanism)&&
      restoredGateHomeCurrent(s,q.restoredGateWorker,q.center,shelteredAttackPalisade(s,q.attackGate,q.attackGateMechanism))):
-    q.attackCenter?(q.target==q.center&&target->second.kind==4&&(acquired||intactAttackCenter(target->second))):
+    q.wallBarrier?intactAttackSolidWall(s,target->second,q.wallBarrier)&&shelteredRiverWallCohort(s,q.center):q.attackCenter?(q.target==q.center&&target->second.kind==4&&(acquired||intactAttackCenter(target->second))):
     (target->second.kind<3&&(acquired||target->second.active)))&&target->second.x==q.targetX&&target->second.z==q.targetZ&&
    center!=s.targets.end()&&(acquired||center->second.active)&&center->second.x==q.centerX&&center->second.z==q.centerZ&&
    (acquired||!q.shieldPolygon||(restored->shieldExpired?retiredCropShield(q.shieldPolygon):
@@ -117,7 +117,7 @@ static bool restoredAnimalStrikeCurrent(const IntentState& s,const ActiveIntent&
 // attack has no route ticket, and declaration cannot issue its effect.
 static int requestRestoredAnimalStrike(double actor,double session,double bodyId,double centerId,
  double attackId,double clip,double duration,double remaining,double phase,double yaw,uint64_t gateWorker,
- const SavedCropShield* shield=nullptr,bool farmBirth=false){
+ const SavedCropShield* shield=nullptr,bool farmBirth=false,int wallBarrier=0){
  auto& s=state();
  if(session!=double(s.session)||!integer(actor)||!integer(bodyId)||!integer(centerId)||!integer(attackId)||
     !integer(clip,true)||clip>=4||!std::isfinite(duration)||duration<=0||duration>120||
@@ -134,6 +134,10 @@ static int requestRestoredAnimalStrike(double actor,double session,double bodyId
      shelteredAttackPalisade(s,intent.target,gate->second.mechanism))&&
    intactAttackGate(s,target->second,gate->second.mechanism);
  if(gateWorker&&!attackGate)return -2;
+ const bool attackWall=wallBarrier>0&&!gateWorker&&!s.executionEnabled&&!s.causalClock&&
+   target!=s.targets.end()&&intactAttackSolidWall(s,target->second,wallBarrier)&&
+   shelteredRiverWallCohort(s,uint64_t(centerId));
+ if(wallBarrier&&!attackWall)return -2;
  const bool attackCenter=target!=s.targets.end()&&target->first==uint64_t(centerId)&&intactAttackCenter(target->second);
  std::shared_ptr<const NativeHomeResourceRequest> flightHome;
  const int biome=spatial_world_biome();
@@ -154,16 +158,17 @@ static int requestRestoredAnimalStrike(double actor,double session,double bodyId
  SpatialBodyView body;
  if(!intent.animal||!intent.lease||!intent.approachKnown||intent.state!=PlanningState::ActionActive||
     intent.generation||intent.requiresResources||intent.restoredAnimalStrike||intent.animalStrike||
-    target==s.targets.end()||!target->second.active||(!attackCenter&&!attackGate&&target->second.kind>=3)||center==s.targets.end()||!center->second.active||
+    target==s.targets.end()||!target->second.active||(!attackCenter&&!attackGate&&!attackWall&&target->second.kind>=3)||center==s.targets.end()||!center->second.active||
     !spatialReadBody(uint64_t(bodyId),body)||body.kind!=1||body.flags!=1||!(body.r>0&&body.r<=2)||
     body.x!=intent.approachX||body.z!=intent.approachZ||float(body.r)!=intent.approachRadius||
     !s.reservedBodies.empty()||!s.suspendedBodies.empty())return -2;
- if(shield&&(attackCenter||attackGate||!savedCropShieldMatches(*shield,intent,target->second,body.r)))return -2;
+ if(shield&&(attackCenter||attackGate||attackWall||!savedCropShieldMatches(*shield,intent,target->second,body.r)))return -2;
  const auto q=std::make_shared<NativeAnimalRouteRequest>(NativeAnimalRouteRequest{
   intent.actor,intent.target,uint64_t(bodyId),uint64_t(centerId),0,s.effectiveTime,body.x,body.z,yaw,body.r,phase,
   center->second.x,center->second.z,false,target->second.x,target->second.z,attackCenter});
  q->carryFlightHome=carryHome;
  if(shield)restoreCropShieldSource(*q,*shield);
+ q->wallBarrier=wallBarrier;
  if(attackGate){
    q->attackGate=intent.target;
    q->attackGateMechanism=gate->second.mechanism;
@@ -312,7 +317,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_strike_snapshot(double actor){
  const double initial=strike.restored?h[8]-strike.restored->remaining:0;
  s.animalStrikeResult[19]=double(strike.attackId);s.animalStrikeResult[20]=std::clamp(initial+(s.effectiveTime-h[15]),initial,h[8]);
  s.animalStrikeResult[21]=s.effectiveTime;s.animalStrikeResult[22]=(*strike.prepared)[17];s.animalStrikeResult[23]=(*strike.prepared)[15];
- s.animalStrikeResult[24]=strike.source()->attackGateMechanism?2.:strike.source()->attackCenter?1.:0.;return 1;
+ s.animalStrikeResult[24]=animalAttackPurpose(*strike.source());return 1;
 }
 // Standstill only. This receipt authorizes no route, clock or further damage.
 EMSCRIPTEN_KEEPALIVE int nav_animal_finished_strike_snapshot(double actor){

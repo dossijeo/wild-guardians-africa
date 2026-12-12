@@ -332,6 +332,7 @@ struct NativeAnimalRouteRequest {
  uint64_t restoredGateWorker=0,restoredGateCenter=0;
   std::shared_ptr<const NativeAnimalRouteRequest> collapsingGateSource;
  bool restoredCollapsingGate=false;
+ int wallBarrier=0;
 };
 struct NativeAnimalRouteOrigin {std::array<double,24> header{};uint64_t ticket=0;};
 struct NativeAnimalRouteBinding {
@@ -663,6 +664,7 @@ struct FinishedAnimalStrike {
   std::shared_ptr<const NativeHomeRouteBinding> flightHome;
   std::shared_ptr<const NativeAnimalRouteRequest> gateSource;
  uint64_t retiredGateTicket=0;
+ int wallBarrier=0;
 };
 struct GuardianApproachInterrupt {
   uint64_t actor,body,revocation;
@@ -1502,13 +1504,20 @@ static bool intactAttackGate(const IntentState& s,const Target& target,uint64_t 
  const auto gate=s.gates.find(target.id);
  return gate!=s.gates.end()&&gate->second.mesh&&gate->second.status==0&&gate->second.mechanism==mechanism;
 }
+static bool intactAttackSolidWall(const IntentState& s,const Target& target,int barrier){
+ return barrier>0&&target.active&&target.kind==3&&target.damageKnown&&target.status==0&&!s.gates.count(target.id)&&
+   spatialGateProxyBarrierMatches(barrier,target.x,target.z,target.shape*1.09,.22*target.wallDepthScale,target.yaw,0);
+}
+static double animalAttackPurpose(const NativeAnimalRouteRequest& request){
+ return request.wallBarrier?3.:request.attackGateMechanism?2.:request.attackCenter?1.:0.;
+}
 static bool animalRouteDestinationCurrent(const IntentState& s,const ActiveIntent& intent,const NativeAnimalRouteRequest& q){
  if(intent.retreat)return !intent.lease&&!intent.target&&!q.target&&!q.center&&intent.approachKnown&&
    intent.approachX==float(q.targetX)&&intent.approachZ==float(q.targetZ);
  const auto target=s.targets.find(q.target),center=s.targets.find(q.center);
  return intent.lease&&target!=s.targets.end()&&target->second.active&&
    (q.attackGateMechanism?intactAttackGate(s,target->second,q.attackGateMechanism):
-    q.attackCenter?(q.target==q.center&&intactAttackCenter(target->second)):target->second.kind<3)&&
+    q.wallBarrier?intactAttackSolidWall(s,target->second,q.wallBarrier):q.attackCenter?(q.target==q.center&&intactAttackCenter(target->second)):target->second.kind<3)&&
    target->second.x==q.targetX&&target->second.z==q.targetZ&&center!=s.targets.end()&&center->second.active&&
    center->second.x==q.centerX&&center->second.z==q.centerZ;
 }
@@ -4701,7 +4710,13 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_cold_cohort_declare(double session,int count
  return 1;
 }
 #include "spatial-animal-route-proposal.inc"
+static bool shelteredRiverWallCohort(const IntentState&,uint64_t);
 #include "spatial-animal-strike-proposal.inc"
+EMSCRIPTEN_KEEPALIVE int nav_animal_restore_sheltered_wall_strike(double actor,double session,double body,double center,
+ double attack,double clip,double duration,double remaining,double phase,double yaw,int barrier){
+ if(barrier<=0)return -1;
+ return requestRestoredAnimalStrike(actor,session,body,center,attack,clip,duration,remaining,phase,yaw,0,nullptr,false,barrier);
+}
 EMSCRIPTEN_KEEPALIVE double nav_intent_execution_advances(){return double(state().executionAdvances);}
 EMSCRIPTEN_KEEPALIVE double nav_intent_execution_evaluations(){return double(state().executionEvaluations);}
 EMSCRIPTEN_KEEPALIVE double nav_intent_execution_body_updates(){return double(state().executionBodyUpdates);}
@@ -5644,11 +5659,11 @@ int nav_intent_register_attack_site(double actorId,double targetId,
 static int requestAnimalAttackRoute(double actor,double target,double center,const SpatialBodyView& origin,
                                    double body,int count,double approachX,double approachZ,
                                    double entering,double yaw,double phase,bool deferRequest=false,uint64_t attackGateMechanism=0,
-                                   std::shared_ptr<const NativeHomeResourceRequest> gateFlightHome=nullptr,uint64_t restoredGateWorker=0){
+                                   std::shared_ptr<const NativeHomeResourceRequest> gateFlightHome=nullptr,uint64_t restoredGateWorker=0,int wallBarrier=0){
   const int site=registerAttackSite(actor,target,origin.x,origin.z,count,
     approachX,approachZ,origin.r,0,false);
   if(site!=1)return site;
-  const int request=requestAnimalRoute(actor,body,center,entering,yaw,phase,deferRequest,attackGateMechanism,std::move(gateFlightHome),restoredGateWorker);
+  const int request=requestAnimalRoute(actor,body,center,entering,yaw,phase,deferRequest,attackGateMechanism,std::move(gateFlightHome),restoredGateWorker,nullptr,wallBarrier);
   if(request!=1){
     auto& s=state();
     releaseIntent(s,uint64_t(actor),PlanningState::Cancelled,false);
@@ -6036,6 +6051,52 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_sheltered_gate_birth(double session,dou
   return requestAnimalAttackRoute(actor,targetId,centerId,origin,bodyId,certifiedCount,approachX,approachZ,
     1,yaw,phase,false,uint64_t(mechanism),nullptr,uint64_t(worker));
 }
+static bool shelteredRiverWallCohort(const IntentState& s,uint64_t center){
+ return spatial_world_biome()==2&&s.workers.size()==1&&spatial_body_count()==1&&
+   s.workers.begin()->second.center==center&&nav_intent_worker_inactive(double(s.workers.begin()->first))==1;
+}
+static int shelteredWallRoute(double session,double actor,double targetId,int barrier,
+    double centerId,double bodyId,int count,double approachX,double approachZ,double yaw,double phase,int entering,bool cold){
+ auto& s=state();
+ if(session!=double(s.session)||!integer(actor)||!integer(targetId)||!integer(centerId)||
+    !integer(bodyId)||targetId==centerId||count<1||count>4096||(entering!=0&&entering!=1)||
+    !coordinate(approachX)||!coordinate(approachZ)||!std::isfinite(yaw)||!std::isfinite(phase)||phase<0)return -1;
+ if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -4;
+ const auto wall=s.targets.find(uint64_t(targetId)),center=s.targets.find(uint64_t(centerId));
+ SpatialBodyView origin;
+ if((cold?s.causalClock||s.executionEnabled:!s.causalClock)||!shelteredRiverWallCohort(s,uint64_t(centerId))||s.workers.count(uint64_t(actor))||
+    !s.activeIntents.empty()||!s.finishedAnimalStrikes.empty()||
+    wall==s.targets.end()||!intactAttackSolidWall(s,wall->second,barrier)||
+    center==s.targets.end()||!intactAttackCenter(center->second)||
+    !spatialReadBody(uint64_t(bodyId),origin)||origin.kind!=1||origin.flags!=1||origin.r!=1.1||
+    s.attackRouteInput.size()!=size_t(count)*2||s.attackRouteInput.back()!=float(approachZ)||
+    s.attackRouteInput[size_t(count)*2-2]!=float(approachX))return -2;
+ return requestAnimalAttackRoute(actor,targetId,centerId,origin,bodyId,count,approachX,approachZ,entering,yaw,phase,
+   false,0,nullptr,0,barrier);
+}
+EMSCRIPTEN_KEEPALIVE int nav_animal_plan_sheltered_wall_birth(double session,double actor,double targetId,int barrier,
+    double centerId,double bodyId,int count,double approachX,double approachZ,double yaw,double phase){
+ return shelteredWallRoute(session,actor,targetId,barrier,centerId,bodyId,count,approachX,approachZ,yaw,phase,1,false);
+}
+EMSCRIPTEN_KEEPALIVE int nav_animal_restore_sheltered_wall_route(double session,double actor,double targetId,int barrier,
+    double centerId,double bodyId,int count,double approachX,double approachZ,double yaw,double phase,int entering){
+ return shelteredWallRoute(session,actor,targetId,barrier,centerId,bodyId,count,approachX,approachZ,yaw,phase,entering,true);
+}
+EMSCRIPTEN_KEEPALIVE int nav_animal_plan_finished_wall(double actor,double attack,double targetId){
+ auto& s=state();
+ if(!integer(actor)||!integer(attack)||!integer(targetId))return -1;
+ if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -4;
+ if(nav_animal_finished_strike_snapshot(actor)!=1)return -2;
+ const auto& finished=s.finishedAnimalStrikes.at(uint64_t(actor));
+ const auto wall=s.targets.find(finished.target),center=s.targets.find(finished.center);
+ SpatialBodyView origin;
+ if(!s.causalClock||!shelteredRiverWallCohort(s,finished.center)||finished.attack!=attack||finished.target!=targetId||
+    wall==s.targets.end()||!intactAttackSolidWall(s,wall->second,finished.wallBarrier)||
+    center==s.targets.end()||!intactAttackCenter(center->second)||!spatialReadBody(finished.body,origin))return -2;
+ return requestAnimalAttackRoute(actor,targetId,double(finished.center),origin,double(finished.body),0,finished.x,finished.z,
+   0,finished.yaw,finished.phase,false,0,nullptr,0,finished.wallBarrier);
+}
+
 EMSCRIPTEN_KEEPALIVE int nav_animal_plan_crop_birth(double session,double actor,double targetId,double centerId,
     double bodyId,int count,double approachX,double approachZ,double yaw,double phase){
   auto& s=state();
@@ -7210,7 +7271,7 @@ int nav_intent_attack_finished(double actorId){
     if(s.effectiveTime<h[16]||nav_animal_strike_snapshot(actorId)!=1)return -1;
     s.finishedAnimalStrikes.insert_or_assign(actor,FinishedAnimalStrike{s.session,actor,source.body,source.target,source.center,
       strike.attackId,uint64_t(h[17]),h[11],h[12],source.radius,h[13],h[14],s.effectiveTime,
-      source.shieldPolygon?strike.source():nullptr,strike.flightHome,source.attackGateMechanism?strike.source():nullptr});
+      source.shieldPolygon?strike.source():nullptr,strike.flightHome,source.attackGateMechanism?strike.source():nullptr,0,source.wallBarrier});
   }
   const int tactical=found->second.tacticalPending?1:0;
 #ifdef WILD_DECLARATIVE_ATTACK

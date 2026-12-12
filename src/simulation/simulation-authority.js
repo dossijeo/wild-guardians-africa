@@ -78,7 +78,7 @@ import {dueCinematicAct,finishCinematicAct} from '../app/campaign-cinematics.js'
 import {reserveEvent,settleEvent,disableMicroEconomy,trackIncome,microState,validateMicroState} from '../microevents/economy.js';
 import {centerRuinAnimalOwners,matchesCenterRuinCommit,sameCenter} from '../world/native-center-ruin-source.js';
 import {nativeFarmFlightUsesBirthCut,nativeDesertDamagedGateTarget,nativeDesertGateCenterSuccessor,nativeGateCollapseSuccessor,shelteredGateCenterApproachSubject,assignRaidTarget,targetFor,canAttackCrop,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativePendingClosedGateApproachMatches,nativeShelteredNightCenterTarget,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeRuinedPressureWave,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativePressureWaveMembers,nativeRetreatSubject,nativeInlandCenterBiome,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredDesertCarryCrop,nativeWaveCenterCollapseImpact,savedMovingHomeFlightRetreat,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateRetreatSubject} from './raids.js';
-import {nativeShelteredPalisadeBirthTarget} from './raids.js';
+import {nativeShelteredPalisadeBirthTarget,nativeShelteredSolidWallTarget} from './raids.js';
 import {nativeProtectedCropCheckpoint,nativeShelteredShieldCropRaid} from './raids.js';
 import {copyExpiredShieldStrike,expiredShieldStrikeSubject,validateExpiredShieldStrike} from './expired-shield-strike-checkpoint.js';
 import {nativeCropWaveCheckpoint,validateNativeCropWaveCheckpoint} from './native-crop-wave-checkpoint.js';
@@ -395,7 +395,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const body=nativeBodies.publish(id,{x,z,radius,kind:1,flags:1});
     const requested=restoringFarmFlight|| (savedFlight?planner.restoreRaidFlightPair(game,savedFlight,nativeBodies.id(savedFlight.worker.id),body):
      savedStrike?planner.requestRestoredAnimalStrike(game,savedStrike,body,null,savedExpiredShield):
-     savedRetreat?planner.requestRestoredAnimalRetreat(game,savedRetreat,body,null,{restoreGate:!!savedGateRetreat}):
+     savedRetreat?planner.requestRestoredAnimalRetreat(game,savedRetreat,body,null,{restoreGate:!!savedGateRetreat&&shelteredGateRetreatSubject(game,savedGateRetreat).target.gate}):
       planner.requestNativeAnimalCropRoute(game,savedApproach,body,{restoreGate:!!savedGateApproach,
        restoreShield:savedApproach===savedCrop&&!!savedApproach.approachShieldId}));
     if(!requested)throw Error('Saved native animal request rejected');
@@ -1155,14 +1155,15 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    if(!selected?.target||selected.native||selected.shieldId||!selected.approach.path?.length)return;
    const centerAttack=selected.target===center;
    const gateAttack=nativeShelteredPalisadeBirthTarget(game,animal,selected.target);
-   if((game.biome==='manglares'||game.biome==='gran-rio')&&game.structures.length>1&&(!(centerAttack||gateAttack)||nativeGateOwners.length!==1||
+   const wallAttack=nativeShelteredSolidWallTarget(game,animal,selected.target);
+   if((game.biome==='manglares'||game.biome==='gran-rio')&&game.structures.length>1&&(!(centerAttack||gateAttack||wallAttack)||nativeGateOwners.length!==1||
       !nativeGateOwners.every(gate=>gate.gateOpen===0&&settledGateCheckpointPose(gate))))return;
-   if(!centerAttack&&!gateAttack&&(!(desertIntroductory||nativeShelteredSavannaCropRaid(game,animal)||
+   if(!centerAttack&&!gateAttack&&!wallAttack&&(!(desertIntroductory||nativeShelteredSavannaCropRaid(game,animal)||
       nativeShelteredSingleCenterNight(game,animal))||!selected.target.alive))return;
    const body=nativeBodies.publish(animal.id,{x:animal.x,z:animal.z,radius:animal.radius,kind:1,flags:1});
    let declared=false;
    try{
-    declared=centerAttack||gateAttack?planner.requestNativeCenterBirth(game,animal,selected,body):
+    declared=centerAttack||gateAttack||wallAttack?planner.requestNativeCenterBirth(game,animal,selected,body):
       planner.requestNativeCropBirth(game,animal,selected,body);
     if(declared)assignRaidTarget(game,animal,{...selected,approach:{point:selected.approach.point,path:null}},nav);
    }finally{if(!declared)nativeBodies.remove(animal.id);}
@@ -1604,12 +1605,16 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    return {home,gates,gateIds,...(motors.length?{homeOpening:{waiting:worker.gateWaiting,motors}}:{}),...(strike&&owners?{strike}:{}),
      ...(gateCollapse?{gateCollapse:gateCollapse.collapse}:{})};
   }
+  function settledAttackBarrier(owner){
+   return owner.gate?settledGateCohort(owner):session.wallBarrierIds(owner.id).length===1&&
+     nativeGateOwners.length===1&&settledGateCheckpointPose(nativeGateOwners[0]);
+  }
   function gateApproachCheckpoint(){
    if(!nativeWorkerLifecycle||!nativeBodies||!session.core.wasm.nav_animal_pending_gate_points||!civilShieldPhysicsAvailable())return null;
    const animal=game.raid?.animals[0],site=shelteredGateApproachSubject(game,animal);
-   if(!site||!settledGateCohort(site.target)||!game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))return null;
+   if(!site||!settledAttackBarrier(site.target)||!game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))return null;
    const motion=planner.nativeAnimalCropState(animal.id);
-   if((motion?.mode!==1&&motion?.mode!==2)||motion.purpose!=='gate'||motion.executedThrough!==game.elapsed||
+   if((motion?.mode!==1&&motion?.mode!==2)||motion.purpose!==site.purpose||site.purpose==='wall'&&motion.mode!==2||motion.executedThrough!==game.elapsed||
       motion.body!==nativeBodies.id(animal.id)||motion.target!==Number(site.target.id.slice(10))||
       motion.center!==Number(site.center.id.slice(10))||motion.x!==animal.x||motion.z!==animal.z||
       motion.yaw!==(animal.heading??0)||motion.phase!==(animal.motionPhase??0))return null;
@@ -1618,9 +1623,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   function gateRetreatCheckpoint({allowCollapsing=false}={}){
    if(!nativeWorkerLifecycle||!nativeBodies||!session.core.wasm.nav_animal_restore_gate_retreat||!civilShieldPhysicsAvailable())return null;
    const animal=game.raid?.animals[0],site=shelteredGateRetreatSubject(game,animal,{allowCollapsing});
-   if(!site||!settledGateCohort(site.target)||!game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))return null;
+   if(!site||!settledAttackBarrier(site.target)||!game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))return null;
    const motion=planner.nativeAnimalCropState(animal.id);
-   if((motion?.mode!==1&&motion?.mode!==2)||!motion.gateScoped||motion.arrived||
+   if((motion?.mode!==1&&motion?.mode!==2)||site.target.gate&&!motion.gateScoped||motion.arrived||
       motion.executedThrough!==game.elapsed||motion.body!==nativeBodies.id(animal.id)||
       motion.targetX!==site.exit.x||motion.targetZ!==site.exit.z||motion.x!==animal.x||motion.z!==animal.z||
       motion.phase!==animal.motionPhase)return null;
@@ -1632,9 +1637,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   function gateStrikeCheckpoint(){
    if(!nativeWorkerLifecycle||!civilShieldPhysicsAvailable())return null;
    const animal=game.raid?.animals[0],site=shelteredGateStrikeSubject(game,animal);
-   if(!site||!settledGateCohort(site.target)||!game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))return null;
+   if(!site||!settledAttackBarrier(site.target)||!game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))return null;
    const motion=planner.nativeAnimalCropState(animal.id),strike=motion?.strike;
-   if(motion?.mode!==3||motion.purpose!=='gate'||motion.executedThrough!==game.elapsed||
+   if(motion?.mode!==3||motion.purpose!==site.purpose||motion.executedThrough!==game.elapsed||
       motion.body!==nativeBodies.id(animal.id)||motion.target!==Number(site.target.id.slice(10))||
       motion.center!==Number(site.center.id.slice(10))||motion.x!==animal.x||motion.z!==animal.z||
       motion.phase!==animal.motionPhase||strike.yaw!==animal.heading||strike.attackId!==site.saved.attackId||
@@ -4215,7 +4220,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         gateRetreatCheckpoint({allowCollapsing:true}):gateApproachCheckpoint();
       if(gate===animal){
         const execution=recoveryExecution({kind,actorId:Number(animal.id.slice(7))});
-        const purpose=animal.status==='retreating'?'retreat':'gate';
+        const target=game.structures.find(row=>row.id===animal.targetId);
+        const purpose=animal.status==='retreating'?'retreat':target?.gate?'gate':'wall';
         return execution?.binding.reference.purpose===purpose?{kind,actorId:execution.actorId}:null;
       }
       if(!qualifyAnimalCrop){
@@ -6097,7 +6103,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      const strike=captureNativeCheckpoint&&(nativeWorkerLifecycle||refugeReturn)&&civilShieldPhysicsAvailable()?
        gateStrike??shelteredCenterStrike(game)??(crop?.status==='attacking'?crop:null):null;
      const strikeSource=strike&&planner.nativeAnimalCropState(strike.id);
-     const restorableStrike=strikeSource&&(strikeSource.purpose==='center'||gateStrike===strike&&strikeSource.purpose==='gate'||crop===strike&&!strikeSource.purpose)&&
+     const restorableStrike=strikeSource&&(strikeSource.purpose==='center'||gateStrike===strike&&['gate','wall'].includes(strikeSource.purpose)||crop===strike&&!strikeSource.purpose)&&
        (strikeSource.mode===3&&strike.attackId==='attack-'+strikeSource.strike.attackId||
        strike===savedStrike&&strikeSource.mode===5&&strike.attackId==='attack-'+strikeSource.restore.attackId);
      let cropWave=null;

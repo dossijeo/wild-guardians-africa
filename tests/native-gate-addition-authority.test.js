@@ -433,9 +433,11 @@ test('the first Great River night uses the resident terrain with the default cam
  }finally{await restored.close();}
 });
 
-for(const [purpose,name] of [
+for(const [purpose,name,view] of [
  ['center','./fixtures/gran-rio712-palisade-before-first-night.json.gz'],
  ['gate','./fixtures/gran-rio712-direct-palisade-before-night.json.gz'],
+ ['wall','./fixtures/gran-rio712-direct-palisade-before-night.json.gz',
+  {bounds:[-24,-120,216,120],eye:{x:92.54427161156724,z:17.470671997662542},target:{x:83,z:0}}],
 ])test(`a pending first Great River ${purpose} approach survives Draw loss before READY`,async()=>{
  const saved=gunzipSync(readFileSync(new URL(name,import.meta.url))).toString();
  const catalog=JSON.parse(readFileSync(new URL('../public/content/villages.json',import.meta.url),'utf8'));
@@ -450,6 +452,7 @@ for(const [purpose,name] of [
   const ports=new MessageChannel(),holdId=30;
   let draw,attached=false;
   try{
+   if(view)await f.command({kind:'setNavigationView',view});
    for(let i=0;i<32&&!pending;i++){
     let done=false;
     const advance=Promise.resolve(f.command({kind:'advance',seconds:.1,steps:16,nightFastForward:true}));

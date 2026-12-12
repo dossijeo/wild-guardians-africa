@@ -79,7 +79,7 @@ static void restoreCropShieldSource(NativeAnimalRouteRequest& request,const Save
 }
 static int requestAnimalRoute(double actor,double bodyId,double centerId,double entering,double heading,double phase,bool deferRequest,
     uint64_t attackGateMechanism=0,std::shared_ptr<const NativeHomeResourceRequest> gateFlightHome=nullptr,uint64_t restoredGateWorker=0,
-    const SavedCropShield* shield=nullptr){
+    const SavedCropShield* shield=nullptr,int wallBarrier=0){
  auto& s=state();if(!integer(actor)||!integer(bodyId)||!integer(centerId)||(entering!=0&&entering!=1)||!std::isfinite(heading)||!std::isfinite(phase)||phase<0)return -1;
  if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -4;
  if(deferRequest!=(!s.animalBirthBodies.empty()||s.animalWaveWaits.count(uint64_t(actor))!=0))return -2;
@@ -90,7 +90,7 @@ static int requestAnimalRoute(double actor,double bodyId,double centerId,double 
   const auto& request=*intent.animalRouteRequest;
   return animalRouteRequestCurrent(s,intent)&&bodyId==double(request.body)&&centerId==double(request.center)&&
     (entering==1)==request.entering&&heading==request.heading&&phase==request.phase&&
-    attackGateMechanism==request.attackGateMechanism&&gateFlightHome==request.gateFlightHome&&restoredGateWorker==request.restoredGateWorker&&
+    wallBarrier==request.wallBarrier&&attackGateMechanism==request.attackGateMechanism&&gateFlightHome==request.gateFlightHome&&restoredGateWorker==request.restoredGateWorker&&
     (shield?request.shieldPolygon==shield->polygon&&request.shieldX==shield->x&&request.shieldZ==shield->z&&
       request.shieldRadius==shield->radius&&intent.approachX==float(shield->approachX)&&intent.approachZ==float(shield->approachZ):
       !request.shieldPolygon)?1:-2;
@@ -98,7 +98,7 @@ static int requestAnimalRoute(double actor,double bodyId,double centerId,double 
  const bool attackCenter=target!=s.targets.end()&&target->first==uint64_t(centerId)&&intactAttackCenter(target->second);
  if(!intent.animal||intent.retreat||intent.home||intent.requiresResources||!intent.lease||intent.state!=PlanningState::RouteActive||intent.slot>=s.routeSlots.size()||
     target==s.targets.end()||!target->second.active||
-    (attackGateMechanism?!intactAttackGate(s,target->second,attackGateMechanism):!attackCenter&&target->second.kind>=3)||
+    (attackGateMechanism?!intactAttackGate(s,target->second,attackGateMechanism):wallBarrier?!intactAttackSolidWall(s,target->second,wallBarrier):!attackCenter&&target->second.kind>=3)||
     center==s.targets.end()||!center->second.active||
     !(center->second.kind==4&&center->second.status==0||center->first==intent.target)||
     !spatialReadBody(uint64_t(bodyId),body)||body.kind!=1||body.flags!=1||!std::isfinite(body.r)||body.r<=0||body.r>2)return -2;
@@ -107,9 +107,10 @@ static int requestAnimalRoute(double actor,double bodyId,double centerId,double 
      heading!=h->yaw||phase!=h->phase||entering!=0))return -2;
  auto& route=s.routeSlots[intent.slot];
  if(!route.active||route.pendingResources||route.reserved||route.suspended||route.actor!=intent.actor||route.generation!=intent.generation||route.originX!=body.x||route.originZ!=body.z||s.reservedBodies.count(uint64_t(bodyId))||s.suspendedBodies.count(uint64_t(bodyId)))return -3;
- if(shield&&(attackCenter||attackGateMechanism||!savedCropShieldMatches(*shield,intent,target->second,body.r)))return -2;
+ if(shield&&(attackCenter||attackGateMechanism||wallBarrier||!savedCropShieldMatches(*shield,intent,target->second,body.r)))return -2;
  auto request=std::make_shared<NativeAnimalRouteRequest>();
  *request={intent.actor,intent.target,uint64_t(bodyId),uint64_t(centerId),0,s.effectiveTime,body.x,body.z,heading,body.r,phase,center->second.x,center->second.z,entering==1,target->second.x,target->second.z,attackCenter};
+ request->wallBarrier=wallBarrier;
  request->attackGateMechanism=attackGateMechanism;
  request->attackGate=attackGateMechanism?request->target:0;
  request->gateFlightHome=std::move(gateFlightHome);
@@ -714,7 +715,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_route_binding(double session,double slot,dou
  s.animalRouteResult={1,session,slot,generation,double(q.actor),double(q.body),double(q.target),double(q.center),
    double(q.sequence),q.at,double(binding->assignmentSequence),double(actual.ticket),actual.header[10],actual.header[11],
    double(ready.ticket),ready.header[10],ready.header[11],q.centerX,q.centerZ,q.radius,q.x,q.z,q.phase,q.heading,
-   q.attackGateMechanism?2.:q.attackCenter?1.:0.};
+   animalAttackPurpose(q)};
  return 1;
 }
 EMSCRIPTEN_KEEPALIVE const double* nav_animal_route_binding_ptr(){return state().animalRouteResult.data();}
@@ -731,7 +732,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_crop_state(double actor){
   if(!restoredAnimalStrikeCurrent(s,intent,mode==3))return -1;
   s.animalCropState={1,double(mode),actor,double(q.body),double(q.target),double(q.center),q.centerX,q.centerZ,
    q.radius,q.x,q.z,q.heading,q.phase,double(mode==3),0,0,s.effectiveTime,q.targetX,q.targetZ,double(q.sequence),
-   0,0,q.attackGate?2.:q.attackCenter?1.:0.,double(q.shieldPolygon),double(restored->attackId),double(restored->clip),restored->duration,restored->remaining,q.at};
+   0,0,animalAttackPurpose(q),double(q.shieldPolygon),double(restored->attackId),double(restored->clip),restored->duration,restored->remaining,q.at};
   return mode;
  }
  if(intent.stoppedShieldCrop&&intent.state==PlanningState::NeedsPlan){
@@ -766,7 +767,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_crop_state(double actor){
      s.animalCropState[21]=double(finished->ticket);
    }
  }
- s.animalCropState[22]=source->attackGateMechanism?2.:source->attackCenter?1.:0.;
+ s.animalCropState[22]=animalAttackPurpose(*source);
  s.animalCropState[23]=double(source->shieldPolygon);
  return mode;
 }
