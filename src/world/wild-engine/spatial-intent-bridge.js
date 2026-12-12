@@ -2859,6 +2859,14 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
 
   function nativeRestoredPendingFlight({liveBirth=false}={}){
     const f=raidFlight;
+    if(f?.farmBirthRetreat){
+      const {at,marker}=restoredEncounter??{};
+      const home=nativeRaidFlightPendingCheckpoint(),pending=restoredFlightAnimalPending();
+      if(!marker||nativeWorldBoundary()||!home||!pending||home.requestedAt!==at||home.flightRecoveryHit!==marker.hit||
+         home.raidSpawnSequence!==marker.spawn||home.bodyId!==f.workerBody||pending.requestSequence<=home.requestSequence)
+        return null;
+      return copyPendingFlightRecovery({version:1,at,home,animal:pendingAnimalCropReference(pending)});
+    }
     if(liveBirth&&nativeWorkerLifecycle&&qualifyRaidEncounter&&f?.centerAttack&&f.raid.daytime&&owningState.biome==='desierto'&&
        f.animal.species==='warthog'&&nativeFarmFlightUsesBirthCut(owningState,f.animal)&&!f.worker.hits&&f.birth.farmTicket&&
        f.farmSequence===f.birth.sourceSequence){

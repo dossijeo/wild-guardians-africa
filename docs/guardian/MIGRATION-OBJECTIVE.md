@@ -1,5 +1,7 @@
 # Objetivo activo: completar la migración integrada Wild Guardians
 
+Continuar en Desierto conserva también las dos solicitudes si Draw se pierde antes de READY de Home18. NVIDIA verificó los guardados a 21,06 y 21,36 s. El sustituto dibujó al reloj pausado antes de adquirir los corredores. Home18 conservó su solicitud y obtuvo otro ticket. El envío conjunto presentó los dos cuerpos a edad cero y Game volvió a Farm23 e Idle21. [Recibo](performance/native-desert-overlap-birth-20261207.json).
+
 Continuar en Desierto recupera Home18 si Draw se pierde después de su primer envío, con Retreat26 todavía pendiente. Usa el mismo corredor de Home y vuelve a preparar la solicitud de Retreat sin avanzar el reloj del guardado. NVIDIA verificó el envío conjunto a edad cero y la vuelta a Idle21. [Recibo](performance/native-desert-overlap-birth-20261207.json).
 
 En Desierto también se verificó un relevo de Draw con Home18 y Retreat26 en marcha. El sustituto mantuvo las dos asignaciones y su ticket al avanzar del último envío a 21,16 s al corte retenido de 21,21 s. Después, Game cerró la incursión una vez y el nuevo Draw presentó Farm23 e Idle21. [Recibo del corte en marcha](performance/native-desert-overlap-birth-20261207.json).

@@ -408,8 +408,8 @@ async function replaceRetreatDraw(world,startup,marker,releaseObsoletePreparatio
  assert(retired.terminal&&retired.callbacksSettled);
  const route=await world.authority.terminalWorkerRoute({lossHoldId:holdId});
  const homeRoute={kind:18,actorId:marker.workerId};
- assert.deepEqual(route,startup.animal?
-  {version:2,members:[homeRoute,{kind:26,actorId:marker.animalId}]}:homeRoute);
+ assert.deepEqual(route,startup.animal?{version:2,members:[homeRoute,{kind:26,actorId:marker.animalId}]}:
+  startup.home?homeRoute:{version:2,pendingFlight:true,members:[]});
  const publishHome=startup.unpublishedHome===true;
  assert.equal(world.authority.needsTaskLossPublication(hold),publishHome);
  if(publishHome){
@@ -429,16 +429,18 @@ async function replaceRetreatDraw(world,startup,marker,releaseObsoletePreparatio
  let attached=false;
  try{
   const {recoveredWorkerRoute:source}=await world.authority.attachHeldWorkerRoute(ports.port1,'production-control',holdId,hold,route);
-  const [home,retreat]=source.members??[source],worldBoundary=source.worldBoundary??home.resources.worldBoundary;
-  const homeRef=home.resources.nativeHomeRouteBinding.reference,retreatRef=retreat?.resources.nativeAnimalCropRouteBinding.reference;
-  assert(nativeHomeRouteAttestationCovers(home.execution.binding,startup.home.nativeHome));
-  assert.equal(home.execution.executedThrough,at);
-  const homeEpoch=homeRef.worldBoundary.effectiveTime;
-  replacement.client.registerClockBinding(replacement.buffer,{byteOffset:0,semantic:'relative',epoch:homeEpoch,
-   resourceEnd:nativeClockResourceEnd(homeEpoch,homeRef.endTime),nativeHome:homeRef});
-  const groups=[replacement.group],cropGroups=[];
-  const expected=[[home.execution.binding.assignmentSequence,homeRef,0]];
+  const [home,retreat]=source.members??[source],worldBoundary=source.members?source.worldBoundary:home.resources.worldBoundary;
+  const groups=[],cropGroups=[],expected=[];
+  if(home){
+   const homeRef=home.resources.nativeHomeRouteBinding.reference,epoch=homeRef.worldBoundary.effectiveTime;
+   assert(nativeHomeRouteAttestationCovers(home.execution.binding,startup.home.nativeHome));
+   assert.equal(home.execution.executedThrough,at);
+   replacement.client.registerClockBinding(replacement.buffer,{byteOffset:0,semantic:'relative',epoch,
+    resourceEnd:nativeClockResourceEnd(epoch,homeRef.endTime),nativeHome:homeRef});
+   groups.push(replacement.group);expected.push([home.execution.binding.assignmentSequence,homeRef,0]);
+  }
   if(retreat){
+   const retreatRef=retreat.resources.nativeAnimalCropRouteBinding.reference;
    assert([retreatRef,retreat.execution.binding.preparedReference].some(ref=>sameNativeAnimalCropReference(ref,startup.animal.nativeAnimalCrop)));
    assert.equal(retreat.execution.executedThrough,at);
    const buffer=replacement.client.device.createBuffer({size:16,usage:72});
@@ -451,6 +453,16 @@ async function replaceRetreatDraw(world,startup,marker,releaseObsoletePreparatio
   }
   await assert.rejects(world.authority.checkHeldDraw(holdId,hold,route),/Missing submitted worker route/);
   const metadata={nativeWorldBoundary:worldBoundary,clock:{...world.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}};
+  if(!home){
+   assert.equal(source.pendingFlight.home.actorId,marker.workerId);
+   assert.equal(source.pendingFlight.animal.actorId,marker.animalId);
+   assert.equal(source.pendingFlight.animal.purpose,'retreat');
+   assert.equal(source.pendingFlight.at,at);
+   const foreign={...source.pendingFlight,animal:{...source.pendingFlight.animal,targetX:source.pendingFlight.animal.targetX+.125}};
+   await assert.rejects(replacement.frame(0,{...metadata,recoveredPendingFlight:foreign},groups),
+    /Replacement requires its bound worker clock/);
+   metadata.recoveredPendingFlight=source.pendingFlight;
+  }
   const submitted=replacement.frame(0,metadata,groups);
   await flush();await replacement.host.idle();replacement.host.present();await submitted;
   const witness=await world.authority.checkHeldDraw(holdId,hold,route);
@@ -466,12 +478,12 @@ async function replaceRetreatDraw(world,startup,marker,releaseObsoletePreparatio
  }
 }
 
-test('Desert reload during Retreat recovers acquired corridors on either side of Retreat admission',async()=>{
+test('Desert reload during Retreat recovers before Home and on either side of Retreat admission',async()=>{
  const origin=load(),retreatAt=stages[4][0],idleAt=stages.at(-1)[0];
  let live,loaded,releaseHome,releaseRetreat,releaseFarm,replacement;
  try{
   live=await restore(origin,{drawCropCohort:false});
-  for(const [cutAt,loss] of [[retreatAt,'pair'],[retreatAt,'retreat-ready'],[retreatAt,'unpublished-home'],[21.999999999999744,'pair']]){
+  for(const [cutAt,loss] of [[retreatAt,'pair'],[retreatAt,'home-ready'],[retreatAt,'retreat-ready'],[retreatAt,'unpublished-home'],[21.999999999999744,'pair']]){
    const unpublishedHome=loss==='unpublished-home';
    await play(live,cutAt);
    await untilProduction(live,()=>admitted(live,'animal-crop-route').length===4);
@@ -500,11 +512,19 @@ test('Desert reload during Retreat recovers acquired corridors on either side of
    assert.equal(admitted(loaded,'animal-crop-route').length,0);
    assert.equal((await advance(loaded)).stepsExecuted,0);
    assert.equal(loaded.snapshot().elapsed,cutAt);
+   if(loss==='home-ready'){
+    const obsolete=home;
+    replacement=await replaceRetreatDraw(loaded,{clock:{committedThrough:cutAt}},cut,releaseHome);
+    await untilProduction(loaded,()=>home!==obsolete);
+    assert.equal(obsolete.committed,false);
+    assert.equal(home.resources.sourceRequest.requestSequence,obsolete.resources.sourceRequest.requestSequence);
+    assert(home.resources.worldBoundary.ticket>obsolete.resources.worldBoundary.ticket);
+   }
    releaseHome();
    await untilProduction(loaded,()=>home.committed,{publish:!unpublishedHome});
    await loaded.present();await home.packet.presented;
    if(!unpublishedHome)await untilProduction(loaded,()=>!!retreat);
-   if(loss!=='pair'){
+   if(loss==='retreat-ready'||unpublishedHome){
     const obsolete=retreat,frame=loaded.host.inspect().nativeRouteFrame;
     const home=frame.bindings.find(row=>row.nativeHome&&row.semantic==='relative');
     assert(home&&!frame.bindings.some(row=>row.nativeAnimalCrop));

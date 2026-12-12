@@ -1082,5 +1082,29 @@
     "regression": {"passed": 33, "failed": 0, "skippedByNameFilter": 97, "webGpuWorkerBuild": "passed", "previousWiderSelectionBeforeLostHomePublicationChange": 301},
     "limitations": "Loss before acquiring Home and the lost device's destruction accounting by resource identity are outside this receipt."
   },
-  "boundary": "Production WASM, Game, authority and Draw reproduce one WorkerHit, three center impacts, Home18, direct Retreat, the civil return and Idle. Checkpoints restore the first acquired approach, all three Strike27 actions before Home18, Home18 with the third strike still active, the acquired Farm return and Idle. Separate Continue receipts cover Retreat and the pending civilian Farm. Draw replacement is verified around Stop24 acquisition, during the first joint Home18 and Retreat26 submit on Continue, and at one unpaused submit with both routes advancing."
+  "retreatContinueBeforeHomeReady": {
+    "scope": "Product Continue on the Desert Farm birth Retreat checkpoint. The harness destroys Draw after preparing the Home18 packet, before its READY can reach authority. The harness lets the actual device loss reach the port before retiring the old response.",
+    "ownership": "Hosted holds the unchanged clock and the two native requests as a pending-flight recovery group with no acquired members. Draw checks the saved impact or departure, worker pose and exact animal exit. The replacement verifies both resident rigs before reopening the timed resource endpoint. Home18 reuses the original request and receives a new proposal ticket.",
+    "negativeControls": {
+      "drawBeforePendingCohortAdoption": {"outcome": "Rejected the exact terminal pending group with Invalid restored Farm birth retreat cohort", "sha256": "02f52eb02c8320535c5160587c6a63ec1e90c6e569ef67d295be74d03c8277f7"},
+      "missingRecoveryExitInRigCheck": {"outcome": "Reached intent attachment on the replacement but timed out during handoff because the rig readiness query omitted recoveryExit", "sha256": "05519f05e9a50e7631117c8e34d350a41bded9b588d2769b90040bec73ef3473"},
+      "changedExit": "The deterministic replacement rejects a pending source with its animal exit shifted by 0.125 m."
+    },
+    "nvidia": {
+      "backend": "WebGPU",
+      "adapter": "NVIDIA GeForce GTX 1660 (Turing)",
+      "oldHomeTicket": 1,
+      "newHomeTicket": 2,
+      "retreatTicket": 4,
+      "bodies": [1, 2],
+      "firstPairedRouteAges": [0, 0],
+      "cases": [
+        {"savedAt": 21.059999999999764, "discardedPreparedPacket": 95, "observedReplacementFrameWithoutRoutes": 45, "firstCertifiedPairFrame": 48, "retreating": 21.079999999999764, "raidEnded": 22.009999999999778, "farmFence": 22.009999999999778, "observedIdleFrame": 77, "sha256": "6ad9360647edf8b70023cdfd580512b52616a35a760ff35f9d89e6141d96b7ed"},
+        {"savedAt": 21.359999999999758, "discardedPreparedPacket": 84, "observedReplacementFrameWithoutRoutes": 28, "firstCertifiedPairFrame": 32, "retreating": null, "raidEnded": 22.009999999999767, "farmFence": 22.009999999999767, "observedIdleFrame": 59, "sha256": "79dd0a3b6655ce85696ae700275cc09d1c82b8b1c217ea9fc24d8d601378093e"}
+      ]
+    },
+    "regression": {"passed": 251, "failed": 0, "skipped": 0, "webGpuWorkerBuild": "passed"},
+    "limitations": "The replacement frame is sampled at handoff confirmation before activation. These runs cover this saved encounter and do not measure cadence or account for lost GPU resource destruction by identity."
+  },
+  "boundary": "Production WASM, Game, authority and Draw reproduce one WorkerHit, three center impacts, Home18, direct Retreat, the civil return and Idle. Checkpoints restore the first acquired approach, all three Strike27 actions before Home18, Home18 with the third strike still active, the acquired Farm return and Idle. Separate Continue receipts cover Retreat and the pending civilian Farm. Draw replacement is verified around Stop24 acquisition, before Home18 READY on Continue, after the Home-only submit, during the first joint Home18 and Retreat26 submit, and at one unpaused submit with both routes advancing."
 }

@@ -164,9 +164,13 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     const coldRetreat=q.purpose==='retreat'&&!home?.homeFlightSourceSequence&&!q.restore;
     const farmBirthHit=restoredFlight?.farmBirthHit;
     const liveHome=flightRef&&!flightHome.gateIds.length&&flightRef.worldBoundary.effectiveTime===initialTime;
+    const pendingRetreatRecovery=recoveredPendingFlight?.version===1&&!flightHome&&
+      recoveredPendingFlight.at===initialTime&&recoveredPendingFlight.worldBoundary===undefined&&
+      sameNativeHomeRequestReference(home,recoveredPendingFlight.home)&&samePendingAnimalCrop(q,recoveredPendingFlight.animal);
     if(farmBirthHit!==undefined&&(!coldRetreat||restoredFlight.version!==1||
        Object.keys(restoredFlight).length!==5||!id(farmBirthHit)||farmBirthHit!==restoredFlight.raidSpawnSequence+1||
-       home?.flightRecoveryHit!==farmBirthHit||home.requestedAt!==initialTime||flightHome&&!liveHome||recoveredPendingFlight))
+       home?.flightRecoveryHit!==farmBirthHit||home.requestedAt!==initialTime||flightHome&&!liveHome||
+       recoveredPendingFlight&&!pendingRetreatRecovery))
       throw Error('Invalid restored Farm birth retreat cohort');
 
     const gatedHome=restoredFlight?.version===4&&flightRef&&flightHome.gateIds.length>0&&recoveredPendingFlight===null&&

@@ -4189,9 +4189,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       }else if(mixedFlight||savedFlight||movingHomeFlight){
         const pair=planner.nativeRaidFlightRecoveryExecutions(kind);
         if(pair)return {version:2,members:pair.map(({actorId},i)=>({kind:i===0?18:kind,actorId}))};
-        const waiting=(savedFlight||movingHomeFlight||savedEncounter?.retreat)&&planner.nativeRestoredFlightMotion();
+        const restoredFlight=savedFlight||movingHomeFlight||savedEncounter?.retreat;
+        const waiting=restoredFlight&&planner.nativeRestoredFlightMotion();
         if(waiting)return {kind:18,actorId:waiting.home.actorId};
-        if((savedFlight||movingHomeFlight)&&planner.nativeRestoredPendingFlight())return {version:2,pendingFlight:true,members:[]};
+        if(restoredFlight&&planner.nativeRestoredPendingFlight())return {version:2,pendingFlight:true,members:[]};
       }
       if(!workersAtRefuge)return null;
       if(kind===26&&stationaryGateRuinRecovery())return {version:2,retainedFixedGate:true,members:[]};

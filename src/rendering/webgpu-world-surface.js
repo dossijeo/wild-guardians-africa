@@ -6,6 +6,7 @@ import {nativeHomeWorkerStatus,sameNativeHomeRequestReference} from '../world/na
 import {centerRuinRetirements,centerRuinStrikeCompletions,centerSource,matchesCenterRuinCommit,verifiesCenter} from '../world/native-center-ruin-source.js';
 import {copyNativeRecoveryGroup,copyNativeRuinMotors,copyPendingFlightRecovery,nativeNightHomeEndpoint,nativeNightHomeExecutionAtEndpoint,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredGateRemovalReference,recoveredSharedWorkerGate,requiresStationaryCropWaveProof} from '../world/native-worker-route-recovery.js';
 import {pendingWorkerRecoveryMatches} from '../world/native-pending-worker-recovery.js';
+import {flightRecoveryHomeCurrent} from '../simulation/worker-recovery.js';
 import {copyNativeAnimalCropReference,copyNativeAnimalCropProposal,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,nativeAnimalCropSuccessor} from '../world/native-animal-crop-resource.js';
 import {expiredShieldStrikeSubject} from '../simulation/expired-shield-strike-checkpoint.js';
 import {nativeAnimalCropPublicationMatches,nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativeDesertFinishedCenterSuccessorMatches,nativeGateCollapseSuccessor,nativePendingNightCenterMatches,nativeRaidFlightWorker,nativeShelteredSavannaCropWave,nativeShelteredWaveCenter,savedMovingHomeFlightRetreat,savedRaidStrike} from '../simulation/raids.js';
@@ -1330,7 +1331,22 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     const unacquiredFlightCurrent=()=>{
       if(!unacquiredFlight)return true;
       const {home,animal}=unacquiredFlight,worker=nativeRaidFlightWorker(state),beast=state.raid?.animals[0];
-      const retreat=animal.purpose==='retreat'&&savedMovingHomeFlightRetreat(state,beast,worker);
+      let retreat=animal.purpose==='retreat'&&savedMovingHomeFlightRetreat(state,beast,worker);
+      if(!retreat&&animal.purpose==='retreat'&&home.flightRecoveryHit){
+        const index=state.events.findLastIndex(event=>event.type==='AnimalLogicalHit'&&event.attackId===beast?.attackId&&
+          event.targetId===worker?.centerId&&event.presentation?.target?.kind==='center'&&event.presentation.shield===null);
+        const hit=state.events[index],damage=state.events[index-1],departure=state.events[index+1];
+        if(state.biome!=='desierto'||!state.pauses.includes('loading-reveal')||home.flightRecoveryHit!==home.raidSpawnSequence+1||
+           !flightRecoveryHomeCurrent(state,worker,home,0)||home.requestedAt!==state.elapsed||
+           beast?.species!=='warthog'||!beast.hitApplied||beast.hitsRemaining!==0||beast.attackRemaining!==0||
+           beast.targetId||beast.reservation||beast.approach||beast.path||beast.magicDown||beast.magicStunUntil>state.elapsed||
+           hit?.species!==beast.species||damage?.type!=='StructureHit'||damage.targetId!==worker.centerId||
+           damage.animalId!==beast.id||damage.simulationTime!==hit.simulationTime||
+           !(beast.status==='walking'&&hit.simulationTime===state.elapsed||beast.status==='retreating'&&
+             departure?.type==='AnimalRetreating'&&departure.targetId===beast.id&&departure.reason==='budget-exhausted'&&
+             departure.simulationTime>hit.simulationTime&&departure.simulationTime<=state.elapsed))return false;
+        retreat=beast.exit;
+      }
       return state.elapsed===unacquiredFlight.at&&!!worker&&state.raid?.animals.length===1&&
         (unacquiredFlight.openingGates??[]).every(gate=>state.structures.some(row=>row.id==='structure-'+gate.gateId&&row.gateOpen===gate.opening))&&
         worker.id==='worker-'+home.actorId&&worker.nativeRouteAdmission==='pending-raid-flight-resources'&&
