@@ -2741,6 +2741,17 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const f=raidFlight,game=owningState,animal=f?.animal,worker=animal&&nativeRaidFlightMember(game,animal);
     if(!worker)return null;
     const pending=nativeAnimalCropState(animal.id),strike=f.coldStrike?savedRaidStrike(animal):null;
+    // Continue may already have acquired Home while the saved Retreat still owns a request.
+    if(f.farmBirthRetreat){
+      const source=restoredEncounter;
+      if(source?.worker!==worker||source.animal!==animal||!source.marker.retreat||source.at!==game.elapsed||
+         !game.pauses.includes('loading-reveal')||pending?.mode!==1||pending.purpose!=='retreat'||
+         pending.body!==f.animalBody||pending.requestSequence!==f.requestSequence||pending.executedThrough!==game.elapsed||
+         pending.shieldPolygon||pending.previousStrike||pending.restore||
+         pending.x!==animal.x||pending.z!==animal.z||pending.yaw!==animal.heading||pending.phase!==animal.motionPhase||
+         pending.targetX!==source.exit.x||pending.targetZ!==source.exit.z)return null;
+      return pending;
+    }
     if(f.coldRetreat){
       const exit=savedMovingHomeFlightRetreat(game,animal,worker);
       if(!exit||pending?.mode!==1||pending.purpose!=='retreat'||pending.body!==f.animalBody||pending.requestSequence!==f.requestSequence||
@@ -2793,6 +2804,10 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
        !sameNativeWorldBoundary(nativeWorldBoundary(),ref.worldBoundary)||
        home.yaw!==worker.heading||home.running!==worker.running||
        ['x','z','runPhase','walkPhase','carryPhase','runRemaining'].some(key=>home[key]!==worker[key]))return null;
+    if(f.farmBirthRetreat&&(request?.flightRecoveryHit!==restoredEncounter.marker.hit||
+       request.raidSpawnSequence!==restoredEncounter.marker.spawn||request.requestedAt!==game.elapsed||
+       home.binding.gateIds.length||pending.requestSequence<=request.requestSequence||
+       pending.requestSequence>=home.binding.assignmentSequence))return null;
     if(birth){
       if(!request||pending.purpose!=='center'||pending.requestSequence<=birth.sourceSequence||
          pending.requestSequence>=request.requestSequence||request.raidSpawnSequence!==birth.raidSpawnSequence)return null;

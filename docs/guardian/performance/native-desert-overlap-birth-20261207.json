@@ -1057,5 +1057,30 @@
     "firstCaseSha256": "cdf4daca153f84cd1bd620e527d17f7553aec03f14574d58e85722b67fc349e7",
     "outcome": "Hosted enters ordinary checkpoint renewal after the authority returns no terminal route. markVisualLost is still pending at the end of both harness observations, with the save clock unchanged and Continue still loading. No replacement frame was observed."
   },
+  "retreatContinueHomeOnlyRecovery": {
+    "scope": "Continue keeps the saved clock paused if Draw is lost after the Home18 submit and before the first Retreat26 submit. The same routes are also tested with both assignments already acquired.",
+    "ownership": "Uses the existing acquired Home recovery with a pending animal request. WASM must still own the saved Retreat pose, request and exit. If Home was acquired after the previous snapshot, the held worker loss publication records the acquired worker at the same clock before replay. The replacement proves the same acquired Home while its world boundary remains current, then admits the pending Retreat by its original request sequence.",
+    "deterministicDraw": {
+      "lossBeforeRetreatReady": true,
+      "oldPreparationCommitted": false,
+      "publishesAcquiredHomeWhenPreviousSnapshotIsPending": true,
+      "rejectsPublicationWithDifferentLossHold": true,
+      "reusesRetreatRequestSequence": true,
+      "requiresSubmittedHomeBeforeResume": true,
+      "returnsToIdleWithoutNewHit": true
+    },
+    "nvidia": {
+      "adapter": "NVIDIA GeForce GTX 1660 (Turing)",
+      "firstHomeBeforeRetreat": {"savedAt": 21.059999999999764, "oldFrame": 91, "replacementFrame": 1, "homeTicket": 2, "firstPairFrame": 3, "retreatTicket": 3, "retreating": 21.079999999999764, "raidEnded": 22.009999999999778, "idleFrame": 29, "sha256": "c59bf122fffcbba05e52449fe1aa528ceeddf3ea727dd2e59a6083731a9c74b1"},
+      "midRetreatSave": {"savedAt": 21.359999999999758, "oldFrame": 87, "replacementFrame": 1, "homeTicket": 2, "firstPairFrame": 3, "retreatTicket": 3, "retreating": null, "raidEnded": 22.009999999999767, "idleFrame": 27, "sha256": "70bf68253aba21c6f633984d507b19730c9f6fbdb787b1bcf523ff9362d1a99e"},
+      "homeAcquiredBeforePublication": {"savedAt": 21.359999999999758, "oldFrame": 81, "replacementFrame": 1, "homeTicket": 2, "firstPairFrame": 3, "retreatTicket": 3, "heldPublicationFloor": 3, "replayedHomePublication": 4, "raidEnded": 22.009999999999767, "idleFrame": 27, "sha256": "60a3bec4b65af79ac648ddc694eeb654c0938c7918039879557ec346dea69019", "harness": "Delays the ordinary startup polling snapshots until device loss so the first replacement must consume the held Home publication. It leaves the authority's original startup snapshot and the resource handshake in place."},
+      "staleProjectionNegativeControl": {"savedAt": 21.359999999999758, "projection": "pending-raid-flight-resources", "acquiredExecution": "native-home-route-execution", "sha256": "28c92e9200d960f039ba3ad8af70e2aaf656fbf5515c47fdc16f55399108d3a5"},
+      "home": {"actorId": 900011, "bodyId": 1, "slot": 1, "generation": 2},
+      "retreat": {"actorId": 1000000, "bodyId": 2, "slot": 0, "generation": 3},
+      "pairedRouteAges": [0, 0]
+    },
+    "regression": {"passed": 33, "failed": 0, "skippedByNameFilter": 97, "webGpuWorkerBuild": "passed", "previousWiderSelectionBeforeLostHomePublicationChange": 301},
+    "limitations": "Loss before acquiring Home and the lost device's destruction accounting by resource identity are outside this receipt."
+  },
   "boundary": "Production WASM, Game, authority and Draw reproduce one WorkerHit, three center impacts, Home18, direct Retreat, the civil return and Idle. Checkpoints restore the first acquired approach, all three Strike27 actions before Home18, Home18 with the third strike still active, the acquired Farm return and Idle. Separate Continue receipts cover Retreat and the pending civilian Farm. Draw replacement is verified around Stop24 acquisition, during the first joint Home18 and Retreat26 submit on Continue, and at one unpaused submit with both routes advancing."
 }

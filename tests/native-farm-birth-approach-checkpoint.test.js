@@ -398,16 +398,30 @@ test('Desert reload in Home18 admits the saved corridor and last Strike27 togeth
  }
 });
 
-async function replacePairedRetreatDraw(world,startup,marker){
+async function replaceRetreatDraw(world,startup,marker,releaseObsoletePreparation){
  const holdId=30,at=startup.clock.committedThrough;
  const holding=world.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:holdId});
  holding.catch(()=>{});
- world.retireResourceEndpoint();await world.host.dispose();
+ world.retireResourceEndpoint();releaseObsoletePreparation?.();await world.host.dispose();
  const hold=await holding;
  const retired=await world.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true,lossHoldId:holdId});
  assert(retired.terminal&&retired.callbacksSettled);
  const route=await world.authority.terminalWorkerRoute({lossHoldId:holdId});
- assert.deepEqual(route,{version:2,members:[{kind:18,actorId:marker.workerId},{kind:26,actorId:marker.animalId}]});
+ const homeRoute={kind:18,actorId:marker.workerId};
+ assert.deepEqual(route,startup.animal?
+  {version:2,members:[homeRoute,{kind:26,actorId:marker.animalId}]}:homeRoute);
+ const publishHome=startup.unpublishedHome===true;
+ assert.equal(world.authority.needsTaskLossPublication(hold),publishHome);
+ if(publishHome){
+  const sequence=world.authority.nativeIntentProductionStatus().publicationSequence+1;
+  assert.throws(()=>world.authority.execute({kind:'snapshot',sequence,nativeTaskLossHold:holdId-1}),/Acquired Home is held/);
+  const cut=await world.command({kind:'snapshot',nativeTaskLossHold:holdId});
+  assert.deepEqual(cut.taskRecoveryCut,{version:1,holdId,worldBoundary:startup.worldBoundary});
+  assert.equal(cut.elapsed,at);
+  const [worker]=JSON.parse(cut.snapshot).workers;
+  assert.equal(worker.nativeRouteAdmission,'native-home');
+  assert.equal(world.authority.needsTaskLossPublication(hold),false);
+ }
 
  const ports=new MessageChannel();
  const replacement=await drawFixture({capabilities:{nativeHomeRouteVersion:1,nativeAnimalCropVersion:1,nativeFarmArrivalVersion:1,nativeIdleCycleVersion:1}},
@@ -415,31 +429,36 @@ async function replacePairedRetreatDraw(world,startup,marker){
  let attached=false;
  try{
   const {recoveredWorkerRoute:source}=await world.authority.attachHeldWorkerRoute(ports.port1,'production-control',holdId,hold,route);
-  const {members:[home,retreat],worldBoundary}=source;
-  const homeRef=home.resources.nativeHomeRouteBinding.reference,retreatRef=retreat.resources.nativeAnimalCropRouteBinding.reference;
+  const [home,retreat]=source.members??[source],worldBoundary=source.worldBoundary??home.resources.worldBoundary;
+  const homeRef=home.resources.nativeHomeRouteBinding.reference,retreatRef=retreat?.resources.nativeAnimalCropRouteBinding.reference;
   assert(nativeHomeRouteAttestationCovers(home.execution.binding,startup.home.nativeHome));
-  assert([retreatRef,retreat.execution.binding.preparedReference].some(ref=>sameNativeAnimalCropReference(ref,startup.animal.nativeAnimalCrop)));
   assert.equal(home.execution.executedThrough,at);
-  assert.equal(retreat.execution.executedThrough,at);
-
-  const buffer=replacement.client.device.createBuffer({size:16,usage:72});
-  const cropGroup=replacement.client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]});
-  for(const [binding,ref,resource] of [['nativeHome',homeRef,replacement.buffer],['nativeAnimalCrop',retreatRef,buffer]]){
-   const epoch=ref.worldBoundary.effectiveTime;
-   replacement.client.registerClockBinding(resource,{byteOffset:0,semantic:'relative',epoch,
-    resourceEnd:nativeClockResourceEnd(epoch,ref.endTime),[binding]:ref});
+  const homeEpoch=homeRef.worldBoundary.effectiveTime;
+  replacement.client.registerClockBinding(replacement.buffer,{byteOffset:0,semantic:'relative',epoch:homeEpoch,
+   resourceEnd:nativeClockResourceEnd(homeEpoch,homeRef.endTime),nativeHome:homeRef});
+  const groups=[replacement.group],cropGroups=[];
+  const expected=[[home.execution.binding.assignmentSequence,homeRef,0]];
+  if(retreat){
+   assert([retreatRef,retreat.execution.binding.preparedReference].some(ref=>sameNativeAnimalCropReference(ref,startup.animal.nativeAnimalCrop)));
+   assert.equal(retreat.execution.executedThrough,at);
+   const buffer=replacement.client.device.createBuffer({size:16,usage:72});
+   const cropGroup=replacement.client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]});
+   const epoch=retreatRef.worldBoundary.effectiveTime;
+   replacement.client.registerClockBinding(buffer,{byteOffset:0,semantic:'relative',epoch,
+    resourceEnd:nativeClockResourceEnd(epoch,retreatRef.endTime),nativeAnimalCrop:retreatRef});
+   groups.push(cropGroup);cropGroups.push({ref:retreatRef,group:cropGroup});
+   expected.push([retreat.execution.binding.assignmentSequence,retreatRef,0]);
   }
   await assert.rejects(world.authority.checkHeldDraw(holdId,hold,route),/Missing submitted worker route/);
   const metadata={nativeWorldBoundary:worldBoundary,clock:{...world.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}};
-  const submitted=replacement.frame(0,metadata,[replacement.group,cropGroup]);
+  const submitted=replacement.frame(0,metadata,groups);
   await flush();await replacement.host.idle();replacement.host.present();await submitted;
   const witness=await world.authority.checkHeldDraw(holdId,hold,route);
-  assert.deepEqual(witness.members.map(row=>[row.assignmentSequence,row.nativeHome??row.nativeAnimalCrop,row.relativeTime]),
-   [[home.execution.binding.assignmentSequence,homeRef,0],[retreat.execution.binding.assignmentSequence,retreatRef,0]]);
-  await world.attachRecoveredResources(replacement,{cropGroups:[{ref:retreatRef,group:cropGroup}]});
+  assert.deepEqual((witness.members??[witness]).map(row=>[row.assignmentSequence,row.nativeHome??row.nativeAnimalCrop,row.relativeTime]),expected);
+  await world.attachRecoveredResources(replacement,{cropGroups});
   assert(world.authority.resumeNativeIntentProduction(hold));
   attached=true;
-  return {close(){ports.port1.close();ports.port2.close();},uploadRetiredHomeClock(){
+  return {host:replacement.host,close(){ports.port1.close();ports.port2.close();},uploadRetiredHomeClock(){
    replacement.client.device.queue.writeBuffer(replacement.buffer,0,new Float32Array([0]));
   }};
  }finally{
@@ -447,12 +466,13 @@ async function replacePairedRetreatDraw(world,startup,marker){
  }
 }
 
-test('Desert reload during Retreat replaces both acquired corridors and returns to Idle without another hit',async()=>{
+test('Desert reload during Retreat recovers acquired corridors on either side of Retreat admission',async()=>{
  const origin=load(),retreatAt=stages[4][0],idleAt=stages.at(-1)[0];
  let live,loaded,releaseHome,releaseRetreat,releaseFarm,replacement;
  try{
   live=await restore(origin,{drawCropCohort:false});
-  for(const cutAt of [retreatAt,21.999999999999744]){
+  for(const [cutAt,loss] of [[retreatAt,'pair'],[retreatAt,'retreat-ready'],[retreatAt,'unpublished-home'],[21.999999999999744,'pair']]){
+   const unpublishedHome=loss==='unpublished-home';
    await play(live,cutAt);
    await untilProduction(live,()=>admitted(live,'animal-crop-route').length===4);
    const snapshot=await live.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
@@ -481,23 +501,36 @@ test('Desert reload during Retreat replaces both acquired corridors and returns 
    assert.equal((await advance(loaded)).stepsExecuted,0);
    assert.equal(loaded.snapshot().elapsed,cutAt);
    releaseHome();
-   await untilProduction(loaded,()=>home.committed);
+   await untilProduction(loaded,()=>home.committed,{publish:!unpublishedHome});
    await loaded.present();await home.packet.presented;
-   await untilProduction(loaded,()=>!!retreat);
-   assert.equal((await advance(loaded)).stepsExecuted,0);
-   assert.equal(loaded.snapshot().elapsed,cutAt);
+   if(!unpublishedHome)await untilProduction(loaded,()=>!!retreat);
+   if(loss!=='pair'){
+    const obsolete=retreat,frame=loaded.host.inspect().nativeRouteFrame;
+    const home=frame.bindings.find(row=>row.nativeHome&&row.semantic==='relative');
+    assert(home&&!frame.bindings.some(row=>row.nativeAnimalCrop));
+    if(unpublishedHome)assert.equal(obsolete,undefined);
+    replacement=await replaceRetreatDraw(loaded,{home,clock:{committedThrough:cutAt},worldBoundary:frame.worldBoundary,unpublishedHome},cut,releaseRetreat);
+    await untilProduction(loaded,()=>retreat!==obsolete);
+    if(obsolete){
+     assert.equal(obsolete.committed,false);
+     assert.equal(retreat.resources.reference.requestSequence,obsolete.resources.reference.requestSequence);
+    }
+   }else{
+    assert.equal((await advance(loaded)).stepsExecuted,0);
+    assert.equal(loaded.snapshot().elapsed,cutAt);
+   }
    releaseRetreat();
    await untilProduction(loaded,()=>retreat.committed);
    await loaded.present();await retreat.packet.presented;
    const startup=await publishEncounterMotionStartup({cut:encounterMotionStartup(state),runtime:{submit:loaded.command},isCurrent:()=>true,
-    client:{inspect:()=>({drawExecution:{consumer:loaded.host.inspect()}})}});
+    client:{inspect:()=>({drawExecution:{consumer:(replacement?.host??loaded.host).inspect()}})}});
    assert.equal(startup.animal.nativeAnimalCrop.endTime,cut.retreat.endTime);
    assert.equal(startup.home.nativeHome.endTime,cut.homeProgram.endTime);
    assert.equal(startup.animal.relativeTime,0);
    assert.equal(startup.home.relativeTime,0);
    const repeat=await loaded.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
    assert.deepEqual(repeat.nativeAuthorityCheckpoint.encounter,cut);
-   replacement=await replacePairedRetreatDraw(loaded,startup,cut);
+   if(!replacement)replacement=await replaceRetreatDraw(loaded,startup,cut);
    assert.equal(loaded.snapshot().elapsed,cutAt);
 
    await loaded.command({kind:'resume',reason:'loading-reveal'});

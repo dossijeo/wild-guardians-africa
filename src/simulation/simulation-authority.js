@@ -4189,7 +4189,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       }else if(mixedFlight||savedFlight||movingHomeFlight){
         const pair=planner.nativeRaidFlightRecoveryExecutions(kind);
         if(pair)return {version:2,members:pair.map(({actorId},i)=>({kind:i===0?18:kind,actorId}))};
-        const waiting=(savedFlight||movingHomeFlight)&&planner.nativeRestoredFlightMotion();
+        const waiting=(savedFlight||movingHomeFlight||savedEncounter?.retreat)&&planner.nativeRestoredFlightMotion();
         if(waiting)return {kind:18,actorId:waiting.home.actorId};
         if((savedFlight||movingHomeFlight)&&planner.nativeRestoredPendingFlight())return {version:2,pendingFlight:true,members:[]};
       }
@@ -4454,9 +4454,15 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         throw Error('Native assignments changed while waiting for terminal draw');
       const idleCyclePhases=retiredCyclePhases(inheritedRecoveryCycles(live,route),retirement);
       if(!idleCyclePhases)return null;
-      if(unpublished){
-        if(taskLossPublication||publication!==sequence)throw Error('Acquired Task loss publication changed before retirement');
-        taskLossPublication={holdId:lossHoldId,publication,at:game.elapsed,worldBoundary:cut,group,published:false,replacementProved:false};
+      const last=nativeProduction.status().last;
+      // Draw can submit Home before a snapshot publishes the acquired worker pose.
+      const unpublishedHome=route.kind===18&&group.pendingApproach?.purpose==='retreat'&&savedEncounter?.retreat&&
+        game.pauses.includes('loading-reveal')&&last?.kind==='home-route'&&last.status==='committed'&&
+        last.publicationSequence===publication;
+      if(unpublished||unpublishedHome){
+        if(taskLossPublication||publication!==sequence)throw Error('Acquired worker route loss publication changed before retirement');
+        taskLossPublication={holdId:lossHoldId,publication,at:game.elapsed,worldBoundary:cut,group,
+          ...(unpublishedHome?{route}:{}),published:false,replacementProved:false};
       }
       return idleCyclePhases.length?{...route,idleCyclePhases}:route;
     },
@@ -5075,10 +5081,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         cropLoss.replacementProved=true;
       }
       if(taskLossPublication){
+        const boundary=taskLossPublication.route?live.executions[0].binding.reference.worldBoundary:draw.worldBoundary;
         if(taskLossPublication.holdId!==holdId||!taskLossPublication.published||
-           !sameNativeWorldBoundary(draw.worldBoundary,taskLossPublication.worldBoundary)||
+           !sameNativeWorldBoundary(boundary,taskLossPublication.worldBoundary)||
            JSON.stringify(live)!==JSON.stringify(taskLossPublication.group))
-          throw Error('Invalid replacement proof for the acquired Task');
+          throw Error('Invalid replacement proof for the acquired worker route');
         taskLossPublication.replacementProved=true;
       }
 
@@ -5199,9 +5206,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const publishesTaskLoss=taskLoss&&!taskLoss.published&&command.kind==='snapshot'&&command.nativeTaskLossHold===taskLoss.holdId&&
       sequence===taskLoss.publication&&nativeProduction.status().phase==='suspended'&&
       sameNativeWorldBoundary(planner.nativeWorldResourceBoundary(),taskLoss.worldBoundary)&&
-      JSON.stringify(pendingWorkerRecovery({unpublishedTask:true}))===JSON.stringify(taskLoss.group);
+      JSON.stringify(taskLoss.route?recoveryGroup(taskLoss.route):pendingWorkerRecovery({unpublishedTask:true}))===JSON.stringify(taskLoss.group);
     if(!publishesTaskLoss&&(command.nativeTaskLossHold!==undefined||taskLoss&&(!taskLoss.published||command.kind!=='snapshot')))
-      throw Error('Acquired Task is held for visual recovery');
+      throw Error(taskLoss?.route?'Acquired Home is held for visual recovery':'Acquired Task is held for visual recovery');
     if(savedEncounter&&!nativeBodies&&command.kind==='advance')
       throw Error('Saved encounter requires native control before advancing');
     const pendingEncounterActor=command.kind==='advance'&&!restoringFarmBirth&&!game.pauses.length&&planner.pendingRestoredEncounterActor();
@@ -5957,8 +5964,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      const restoredTaskSnapshot=command.kind==='snapshot'&&deferSavedTaskRoutes;
      if((game.pauses.length||restoredTaskSnapshot)&&!worldMotionTrace&&!motionTrace&&game.workers.some(worker=>worker.nativeRouteAdmission==='pending-resources'&&
         planner.nativeTaskExecution(worker.id)?.executedThrough===game.elapsed))planner.reconcileWorkerRoutes(game,{navVersion:nav.version});
-     if(publishesTaskLoss&&(game.elapsed!==taskLoss.at||JSON.stringify(pendingWorkerRecovery())!==JSON.stringify(taskLoss.group)))
-       throw Error('Acquired Task changed during recovery publication');
+     if(publishesTaskLoss&&(game.elapsed!==taskLoss.at||
+        JSON.stringify(taskLoss.route?recoveryGroup(taskLoss.route):pendingWorkerRecovery())!==JSON.stringify(taskLoss.group)))
+       throw Error('Acquired worker route changed during recovery publication');
      if(command.kind==='pause'||command.kind==='resume'){
       const clock=planner.nativeCausalClock(),paused=game.pauses.length>0||!!game.result;
       // The command runs without a simulation step. Publish its policy at

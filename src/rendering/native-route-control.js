@@ -163,12 +163,12 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
 
     const coldRetreat=q.purpose==='retreat'&&!home?.homeFlightSourceSequence&&!q.restore;
     const farmBirthHit=restoredFlight?.farmBirthHit;
+    const liveHome=flightRef&&!flightHome.gateIds.length&&flightRef.worldBoundary.effectiveTime===initialTime;
     if(farmBirthHit!==undefined&&(!coldRetreat||restoredFlight.version!==1||
        Object.keys(restoredFlight).length!==5||!id(farmBirthHit)||farmBirthHit!==restoredFlight.raidSpawnSequence+1||
-       home?.flightRecoveryHit!==farmBirthHit||home.requestedAt!==initialTime||flightHome||recoveredPendingFlight))
+       home?.flightRecoveryHit!==farmBirthHit||home.requestedAt!==initialTime||flightHome&&!liveHome||recoveredPendingFlight))
       throw Error('Invalid restored Farm birth retreat cohort');
 
-    const liveHome=flightRef&&!flightHome.gateIds.length&&flightRef.worldBoundary.effectiveTime===initialTime;
     const gatedHome=restoredFlight?.version===4&&flightRef&&flightHome.gateIds.length>0&&recoveredPendingFlight===null&&
       flightRef.worldBoundary.authorityEpoch===authorityEpoch&&flightRef.worldBoundary.nativeSession===initialNativeSession&&
       home?.requestedAt<=flightRef.worldBoundary.effectiveTime&&flightRef.worldBoundary.effectiveTime<=initialTime&&initialTime<flightRef.endTime;
