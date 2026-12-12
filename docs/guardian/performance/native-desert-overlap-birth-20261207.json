@@ -1013,7 +1013,28 @@
       "retiredHomeBuffersUsedByFarmDraw": 0
     },
     "regression": {"passed": 174, "failed": 0, "skipped": 0, "webGpuWorkerBuild": "passed", "uploadOnlyHomeNegativeControl": "Rejected the prepared Farm packet when restoring the old Home admission predicate"},
-    "limitations": "The two runs inject loss at the first joint submit during Continue. Earlier loss with either route still preparing, loss during subsequent unpaused play, performance and destruction accounting by device identity are outside these receipts."
+    "limitations": "The two runs inject loss at the first joint submit during Continue. Earlier loss with either route still preparing, performance and destruction accounting by device identity are outside these receipts. The unpaused run is recorded separately below."
   },
-  "boundary": "Production WASM, Game, authority and Draw reproduce one WorkerHit, three center impacts, Home18, direct Retreat, the civil return and Idle. Checkpoints restore the first acquired approach, all three Strike27 actions before Home18, Home18 with the third strike still active, the acquired Farm return and Idle. Separate Continue receipts cover Retreat and the pending civilian Farm. Draw replacement is verified around Stop24 acquisition and during the first joint Home18 and Retreat26 submit on Continue."
+  "pairedRetreatUnpausedLoss": {
+    "scope": "Game has resumed after the public Continue flow. The harness destroys Draw's device immediately after a GPU queue submit containing both moving routes. The replacement uses the newer held authority clock and the same route identities.",
+    "backend": "WebGPU",
+    "adapter": "NVIDIA GeForce GTX 1660 (Turing)",
+    "savedAt": 21.059999999999764,
+    "loss": {"frameSequence": 109, "clock": 21.159999999999766, "routeAges": [0.09999999403953552, 0.09999999403953552]},
+    "replacement": {"frameSequence": 1, "clock": 21.209999999999766, "routeAges": [0.14999999105930328, 0.14999999105930328]},
+    "ticket": 4,
+    "routes": [
+      {"kind": 18, "actorId": 900011, "bodyId": 1, "slot": 1, "generation": 2},
+      {"kind": 26, "actorId": 1000000, "bodyId": 2, "slot": 0, "generation": 3}
+    ],
+    "retreating": 21.079999999999764,
+    "raidEnded": 22.009999999999778,
+    "farmFence": 22.009999999999778,
+    "idle": {"frameSequence": 22, "clock": 27.559999999999857, "bodyId": 1},
+    "retiredHomeUploadBuffersInFarmPacket": 8,
+    "retiredHomeBuffersUsedByFarmDraw": 0,
+    "sha256": "fb9290f875c4b8279160fb97886d3abcb115ffad1c6e5c2ae5f5e4f37b2b5383",
+    "limitations": "Single qualifying unpaused injection. A second save completed the encounter but no joint frame was submitted within the harness's injection window. The receipt does not measure cadence or account for resource destruction by device identity."
+  },
+  "boundary": "Production WASM, Game, authority and Draw reproduce one WorkerHit, three center impacts, Home18, direct Retreat, the civil return and Idle. Checkpoints restore the first acquired approach, all three Strike27 actions before Home18, Home18 with the third strike still active, the acquired Farm return and Idle. Separate Continue receipts cover Retreat and the pending civilian Farm. Draw replacement is verified around Stop24 acquisition, during the first joint Home18 and Retreat26 submit on Continue, and at one unpaused submit with both routes advancing."
 }

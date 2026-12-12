@@ -1,5 +1,7 @@
 # Objetivo activo: completar la migración integrada Wild Guardians
 
+En Desierto también se verificó un relevo de Draw con Home18 y Retreat26 en marcha. El sustituto mantuvo las dos asignaciones y su ticket al avanzar del último envío a 21,16 s al corte retenido de 21,21 s. Después, Game cerró la incursión una vez y el nuevo Draw presentó Farm23 e Idle21. [Recibo del corte en marcha](performance/native-desert-overlap-birth-20261207.json).
+
 La recarga conjunta de Home18 y Retreat26 en Desierto ya tolera perder Draw al enviar el primer cuadro. NVIDIA verificó dos guardados v11, con el facóquero a punto de retirarse y ya en marcha. El sustituto mostró los mismos corredores, ambos a edad cero y al reloj pausado del guardado. Las dos partidas confirmaron un solo `RaidEnded`, readmitieron Farm23 y dibujaron la vuelta a Idle21. [Recibo de la recarga y el relevo](performance/native-desert-overlap-birth-20261207.json).
 
 El nacimiento diurno que se solapa con Farm23 ya pasa por el flujo ordinario de Desierto. Continuar presenta el Farm pendiente al reloj del guardado. NVIDIA verificó tres pérdidas de Draw durante Stop24. Con READY retenido, el sustituto presenta Farm y Stop24 se reintenta con un ticket nuevo. Tras GO, tanto antes del envío como con el acuse retenido, el sustituto presenta el Stop24 adquirido con el mismo ticket, pose y reloj. Game confirma un único golpe y el recorrido termina en Idle21. [Nacimiento superpuesto y relevo de Stop24](performance/native-desert-overlap-birth-20261207.json).
