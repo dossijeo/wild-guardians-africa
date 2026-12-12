@@ -577,7 +577,206 @@
         "clock": 393.8918161888616, "routeAge": 0, "firstRuinFrame": 4, "ruinAt": 393.9018161888616, "raidEndedAt": 398.2418161888576},
       "scope": "The frame proof checks the prepared template identity and the acquired route clock separately. The deterministic Host restores both disk cuts at the saved clock and emits the ruin only when still due. Physical reload remains untested."
     },
-    "limits": "The gate must survive until the animal spends its last hit. The 40 HP case still needs a successor after the first gate ruin. At the collision-certified attack pose, the ordinary Game control chooses wall 6 instead of wall 16 from the rejected pose. Both controls select their own target through the unchanged Game rules."
+    "firstHitGateRuin": {
+      "saveSha256": "3078c21dac5a29935ec172926dcede92df440f532df7a3976aa43eddc0abdebd",
+      "standaloneSha256": "9b4bb7e5a6ef4a3a0aefd82a946ab8764145098450d523b214f04997cc1dec77",
+      "pthreadSha256": "c0ecc372fa68110544c1864978c88521a27eb8cf0711bf1550a49d3560a7fca0",
+      "entry": "Continue, Gran Río seed 712, one sheltered worker, closed Palisade at 40 HP, fixed Palisade walls at 60 HP. The harness fixes the navigation view at 85 degrees and samples first submits on NVIDIA Turing.",
+      "validation": {
+        "testsPassed": 42,
+        "workerBuild": true,
+        "diskReloads": [
+          "wall approach while the gate is collapsing",
+          "wall approach after the gate is ruined"
+        ]
+      },
+      "ordinaryGameAtCertifiedGatePose": {
+        "point": [
+          87.86982891764548,
+          14.847584568127317
+        ],
+        "hits": [
+          [
+            5,
+            20
+          ],
+          [
+            6,
+            40
+          ]
+        ],
+        "ruins": [
+          5,
+          6
+        ]
+      },
+      "body": 1,
+      "removedGateProxies": [
+        1,
+        2,
+        3
+      ],
+      "disposed": true,
+      "ordinary": {
+        "programs": [
+          {
+            "kind": 26,
+            "purpose": "gate",
+            "target": 5,
+            "ticket": 1,
+            "age": 0
+          },
+          {
+            "kind": 27,
+            "purpose": "gate",
+            "target": 5,
+            "ticket": 3,
+            "age": 0
+          },
+          {
+            "kind": 26,
+            "purpose": "wall",
+            "target": 6,
+            "ticket": 5,
+            "age": 0
+          },
+          {
+            "kind": 27,
+            "purpose": "wall",
+            "target": 6,
+            "ticket": 8,
+            "age": 0
+          },
+          {
+            "kind": 26,
+            "purpose": "retreat",
+            "target": null,
+            "ticket": 10,
+            "age": 0
+          }
+        ],
+        "firstGateRuin": {
+          "sequence": 93,
+          "ticket": 7,
+          "clock": 388.4018161888666,
+          "routeEpoch": 387.02181618886783,
+          "routeAge": 1.3799999952316284
+        },
+        "events": [
+          {
+            "type": "StructureHit",
+            "id": "structure-5",
+            "time": 387.00181618886785,
+            "hp": 20
+          },
+          {
+            "type": "StructureRuined",
+            "id": "structure-5",
+            "time": 388.4018161888666
+          },
+          {
+            "type": "StructureHit",
+            "id": "structure-6",
+            "time": 393.8418161888616,
+            "hp": 40
+          },
+          {
+            "type": "StructureRuined",
+            "id": "structure-6",
+            "time": 395.24181618886035
+          },
+          {
+            "type": "RaidEnded",
+            "time": 398.5918161888573
+          }
+        ]
+      },
+      "lossBeforeReady": {
+        "discardedRuinTicket": 7,
+        "replacement": {
+          "sequence": 1,
+          "ticket": 6,
+          "clock": 387.09181618886777,
+          "routeEpoch": 385.721816188869,
+          "routeAge": 1.369999885559082
+        },
+        "retriedGateRuin": {
+          "sequence": 4,
+          "ticket": 8,
+          "clock": 387.10181618886776,
+          "routeEpoch": 385.721816188869,
+          "routeAge": 1.3799999952316284
+        },
+        "events": [
+          {
+            "type": "StructureHit",
+            "id": "structure-5",
+            "time": 385.70181618886903,
+            "hp": 20
+          },
+          {
+            "type": "StructureRuined",
+            "id": "structure-5",
+            "time": 387.10181618886776
+          },
+          {
+            "type": "StructureHit",
+            "id": "structure-6",
+            "time": 392.5418161888628,
+            "hp": 40
+          },
+          {
+            "type": "StructureRuined",
+            "id": "structure-6",
+            "time": 393.94181618886154
+          },
+          {
+            "type": "RaidEnded",
+            "time": 397.2718161888585
+          }
+        ]
+      },
+      "lossAfterGoBeforeSubmit": {
+        "acquiredRuinTicket": 7,
+        "replacement": {
+          "sequence": 1,
+          "ticket": 7,
+          "clock": 388.45181618886653,
+          "routeEpoch": 386.9718161888679,
+          "routeAge": 1.4799998998641968
+        },
+        "events": [
+          {
+            "type": "StructureHit",
+            "id": "structure-5",
+            "time": 386.9518161888679,
+            "hp": 20
+          },
+          {
+            "type": "StructureRuined",
+            "id": "structure-5",
+            "time": 388.3518161888666
+          },
+          {
+            "type": "StructureHit",
+            "id": "structure-6",
+            "time": 393.7918161888617,
+            "hp": 40
+          },
+          {
+            "type": "StructureRuined",
+            "id": "structure-6",
+            "time": 395.1918161888604
+          },
+          {
+            "type": "RaidEnded",
+            "time": 398.4718161888574
+          }
+        ]
+      },
+      "scope": "The deterministic Host verifies reloads from both sides of the gate removal and draws each acquired program. The hardware runs verify the first gate ruin and the two Draw replacement cuts, with no cadence claim or physical disk reload. The gate service-point admission is limited to a route to an eligible fixed Palisade after the first hit."
+    },
+    "limits": "At the collision-certified attack pose, ordinary Game selects wall 6. At the rejected service point it selects wall 16. The same Game rules select the targets in both controls. Other first-hit successors and gate motion remain outside this qualification."
   },
   "saveSha256": "1a9449fccfd2205248755bc0f6d03c705e100e963406743949e081c56e2a985f",
   "limitations": "The animal bypasses the closed Palisade and attacks the center. The directGateAttack entry qualifies a separate fixture. Cadence remains unverified. The replacement drain acknowledgements do not account for the lost device's resources by identity."

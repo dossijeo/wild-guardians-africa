@@ -196,10 +196,12 @@ export function copyNativeBarrierAdditionReference(value){
        retiredHome.retiredSequence>value.sourceControlSequence)
       throw TypeError('Native gate ruin lost its retired Home source');
   }
+  const wallApproach=approach&&route.reference.purpose==='wall'&&!home&&!retiredHome&&!retained&&
+    removal.entityId!=='structure-'+route.reference.targetId;
   if(Object.hasOwn(value,'retainedTerrain')&&!retained||
      Object.keys(removal).length!==3||!prior||collapse.rate||
      !retained&&!retiredHome&&!sameNativeWorldBoundary(source,prior)||
-     route.reference.purpose!==(approach?'center':'retreat')||route.reference.endTime<=collapse.end||
+     !wallApproach&&route.reference.purpose!==(approach?'center':'retreat')||route.reference.endTime<=collapse.end||
      route.assignmentSequence>value.sourceControlSequence)
     throw TypeError('Native gate ruin lost its acquired animal route');
   return Object.freeze({kind:value.kind,version:value.version,worldBoundary,sourceControlSequence:value.sourceControlSequence,

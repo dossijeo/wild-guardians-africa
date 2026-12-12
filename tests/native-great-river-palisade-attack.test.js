@@ -363,3 +363,64 @@ test('Great River retains Retreat through the terminal Palisade gate ruin and re
   assert.deepEqual(facts(resumed.events),facts(live.events).slice(phase==='collapsing'?2:3));
  }
 });
+
+test('Great River keeps the next fixed-wall approach through an early Palisade gate ruin and reload',async()=>{
+ const {disk,view}=damagedPalisadeEnclosure(85,40);
+ const facts=events=>events.filter(event=>['StructureHit','StructureRuined'].includes(event.type))
+   .map(event=>[event.type,event.targetId,event.structureHit?.hp??null]);
+ const expected=[['StructureHit','structure-5',20],['StructureRuined','structure-5',null],
+   ['StructureHit','structure-6',40],['StructureRuined','structure-6',null]];
+ async function run(source,capture){
+  const {initial}=prepareSavedWorkerCheckpoint(source,catalog,{normalizeForStart:true});
+  const state=deserialize(initial.snapshot),authority=await nativeProductionAuthority(state,{
+   ...initial,drawFarmGate:true,drawCropCohort:true,onCommit(record,data){record.commit=data;},
+  });
+  const events=[],saves=new Map();
+  try{
+   await authority.command({kind:'setNavigationView',view});
+   if(state.raid)await untilProduction(authority,()=>authority.records.some(record=>record.committed&&record.acquiredReference),{publish:false});
+   for(let turn=0;turn<520&&!events.some(e=>e.type==='RaidEnded');turn++){
+    let completed=false;
+    const advance=Promise.resolve(authority.command({kind:'advance',seconds:.1,steps:capture?2:16,nightFastForward:true}))
+      .finally(()=>{completed=true;});
+    advance.catch(()=>{});
+    await untilProduction(authority,()=>completed,{publish:false});
+    const result=await advance;
+    assert.equal(result.rejection,undefined);
+    events.push(...result.events);
+    if(!capture)continue;
+    const snapshot=JSON.parse(result.snapshot),animal=snapshot.raid?.animals[0];
+    const gate=snapshot.structures.find(wall=>wall.gate);
+    if(animal?.status!=='walking'||animal.targetId!=='structure-6'||saves.has(gate.status))continue;
+    const checkpoint=authority.command({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true});
+    const saved=prepareWorkerCheckpoint(checkpoint,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:1});
+    if(saved.saved&&saved.state.workerNativeAuthorityCheckpoint?.workerLifecycle===1)saves.set(gate.status,serialize(saved.state));
+   }
+   assert.equal(events.filter(e=>e.type==='RaidEnded').length,1);
+   assert.deepEqual(authority.faults,[]);
+   const records=authority.records.filter(record=>record.committed);
+   let presented=false;
+   const draws=Promise.all(records.map(record=>record.packet.presented)).finally(()=>{presented=true;});
+   draws.catch(()=>{});
+   await untilProduction(authority,()=>presented,{publish:false});
+   assert((await draws).every(draw=>draw.type==='presented'));
+   return {events,records,saves};
+  }finally{await authority.close();}
+ }
+ const live=await run(disk,true);
+ assert.deepEqual(facts(live.events),expected);
+ const approach=live.records.find(row=>row.acquiredReference?.kind===26&&row.acquiredReference.targetId===6).cropBinding;
+ const removed=live.records.find(row=>row.commit?.nativeBarrierAdditionBinding?.reference.version===12).commit.nativeBarrierAdditionBinding;
+ assert.deepEqual(removed.reference.approach,approach);
+ assert.deepEqual(removed.nativeIds,[1,2,3]);
+ assert(approach.reference.endTime>removed.reference.collapse.end);
+ for(const phase of ['collapsing','ruined']){
+  const checkpoint=live.saves.get(phase);
+  assert(checkpoint,`Expected a saved fixed-wall approach with the gate ${phase}`);
+  const saved=deserialize(checkpoint),animal=saved.raid.animals[0];
+  const resumed=await run(checkpoint,false),route=resumed.records.find(row=>row.acquiredReference).acquiredReference;
+  assert.deepEqual([route.kind,route.purpose,route.targetId,route.bodyId,route.x,route.z,route.phase,route.worldBoundary.effectiveTime],
+   [26,'wall',6,1,animal.x,animal.z,animal.motionPhase,saved.elapsed]);
+  assert.deepEqual(facts(resumed.events),expected.slice(phase==='collapsing'?1:2));
+ }
+});

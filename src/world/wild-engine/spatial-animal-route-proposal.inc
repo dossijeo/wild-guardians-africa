@@ -413,7 +413,10 @@ static int prepareAnimalRouteDraft(IntentState& s,const ActiveIntent& intent,
    const bool restoredPair=worker!=s.activeIntents.end()&&spatial_body_count()==2&&nativeHomeBodyCurrent(s,worker->second)&&
      s.routeSlots[worker->second.slot].homeBinding->requestSource==home&&
      s.routeSlots[worker->second.slot].homeBinding->centerFlight.animal==q;
-   if(!q->attackCenter||intent.retreat||!source||wall==s.targets.end()||wall->second.status!=1||
+   const auto target=s.targets.find(q->target);
+   const bool palisadeWall=q->wallBarrier&&shelteredAttackPalisade(s,gate->attackGate,gate->attackGateMechanism)&&
+     target!=s.targets.end()&&intactAttackSolidWall(s,target->second,q->wallBarrier);
+   if((!q->attackCenter&&!palisadeWall)||intent.retreat||!source||wall==s.targets.end()||wall->second.status!=1||
       wall->second.kind!=3||(!restoredPair&&!gateFlightHomeRetired(s,*gate)&&
         (strike==predecessor.end()||!finishedGateFlightHomeCurrent(s,strike->second,*gate))))return -2;
  }

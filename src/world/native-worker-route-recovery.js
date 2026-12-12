@@ -816,7 +816,8 @@ function copyCropWaveRecovery(value,world){
      throw Error('Invalid held strike successor');
    const input=pending[0],request=copyPendingAnimalCrop(input),previous=input.previousStrike;
    const proof=copyNativeAnimalCropAttestation(completion.proof,27),ref=proof.reference;
-   const destination=palisade?ref.purpose==='wall'&&['gate','wall'].includes(request.purpose)&&ref.targetId!==request.targetId&&
+   const palisadePair=ref.purpose==='wall'&&['gate','wall'].includes(request.purpose)||ref.purpose==='gate'&&request.purpose==='wall';
+   const destination=palisade?palisadePair&&ref.targetId!==request.targetId&&
      ['centerId','centerX','centerZ'].every(field=>request[field]===ref[field]):
      ref.purpose==='center'&&ref.targetId===ref.centerId&&['center','retreat'].includes(request.purpose);
    if(!sameNativeWorldBoundary(world,ref.worldBoundary)||!destination||

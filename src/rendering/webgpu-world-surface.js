@@ -1103,7 +1103,11 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       if(pendingGateRuin){
         const wall=state.structures.find(item=>item.id===pendingGateRuin.removal.entityId);
         const {at,end}=pendingGateRuin.collapse;
-        if(state.elapsed!==at||wall?.kind!=='wall'||wall.gate!==true||wall.status!=='collapsing'||wall.hp!==0||
+        const route=pendingGateRuin.approach?.reference;
+        const actor=route?.purpose==='wall'&&state.raid?.animals.find(row=>row.id==='animal-'+route.actorId);
+        const successor=actor&&nativeGateCollapseSuccessor(state,actor);
+        const palisade=successor&&successor.gate===wall&&successor.target?.id==='structure-'+route.targetId;
+        if(state.elapsed!==at||wall?.kind!=='wall'||wall.gate!==true||wall.status!=='collapsing'||wall.hp!==0&&!palisade||
            wall.collapseRemaining<=0||wall.collapseRemaining-(end-at)>1e-9)return false;
       }
       if(!fixedBarrier)return true;

@@ -1069,7 +1069,9 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         sameNativeHomeRouteReference(afterHome.reference,flight.home.reference)&&
         retiredRefuge.retiredSequence>previousCrop.retiredSequence&&retiredRefuge.retiredSequence<event.sequence;
       const handoff=event.solidWallToPalisade;
-      const solidWallToPalisade=handoff?.version===1&&Object.keys(handoff).length===5&&previous?.purpose==='wall'&&['gate','wall'].includes(successor.purpose)&&
+      const palisadePair=previous?.purpose==='wall'&&['gate','wall'].includes(successor.purpose)||
+        previous?.purpose==='gate'&&successor.purpose==='wall';
+      const solidWallToPalisade=handoff?.version===1&&Object.keys(handoff).length===5&&palisadePair&&
         handoff.actorId===event.actorId&&handoff.attackId===previousCrop.attackId&&
         handoff.wallId===previous.targetId&&handoff.gateId===successor.targetId&&handoff.wallId!==handoff.gateId&&
         ['centerId','centerX','centerZ'].every(key=>previous[key]===successor[key])&&

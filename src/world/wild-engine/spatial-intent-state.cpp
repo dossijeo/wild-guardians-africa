@@ -2988,19 +2988,22 @@ static bool gateRuinSourceCurrent(IntentState& s,const PendingBarrierProposal::G
       std::find(home->gateReservations.begin(),home->gateReservations.end(),id)==home->gateReservations.end()))return false;
  }
  if(cut.stationaryStrike)return gateRuinFinishedStrike(s,cut.gate,cut.mechanism,c.actor,c.body)==cut.stationaryStrike;
- if(!centerRuinSourceCurrent(s,c))return false;
+ const bool palisade=shelteredAttackPalisade(s,cut.gate,cut.mechanism);
+ if(!centerRuinSourceCurrent(s,c,palisade))return false;
  const auto& source=*c.binding->source;
  const auto& intent=s.activeIntents.at(c.actor);
  const auto& route=s.routeSlots[c.slot];
  const auto* dependency=intent.retreat?&source:source.collapsingGateSource.get();
- if(!dependency||(!intent.retreat&&!source.attackCenter)||dependency->attackGate!=cut.gate||
+ const auto destination=s.targets.find(source.target);
+ const bool wallApproach=palisade&&source.wallBarrier&&destination!=s.targets.end()&&
+   intactAttackSolidWall(s,destination->second,source.wallBarrier);
+ if(!dependency||(!intent.retreat&&!source.attackCenter&&!wallApproach)||dependency->attackGate!=cut.gate||
     dependency->attackGateMechanism!=cut.mechanism||dependency->actor!=c.actor||dependency->body!=c.body||
     route.attackGate!=cut.gate||route.attackGateMechanism!=cut.mechanism||
     (c.home?intent.retreat||!dependency->gateFlightHome||c.home->requestSource!=dependency->gateFlightHome:
       !gateFlightHomeRetired(s,*dependency))||intent.routeCursor>route.points.size()/2)return false;
  // Ignore the envelope of the removed leaf. Every remaining mechanism
  // still bounds the retained corridor, along with terrain and the proxies.
- const bool palisade=shelteredAttackPalisade(s,cut.gate,cut.mechanism);
  const auto clearSegment=[&](double x,double z,double nx,double nz){
    const int clear=palisade?spatialPalisadeAnimalSegmentClear(x,z,nx,nz,route.radius):
      spatialGateCandidateSegmentClear(x,z,nx,nz,route.radius);
@@ -6306,6 +6309,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_bind_restored_palisade_after_wall(double ses
  const auto intent=s.activeIntents.find(uint64_t(actor));
  const auto gate=s.gates.find(uint64_t(gateId));
  const auto wall=s.targets.find(uint64_t(gateId));
+ const bool palisade=shelteredAttackPalisade(s,uint64_t(gateId),uint64_t(mechanism));
  const auto home=intent!=s.activeIntents.end()&&intent->second.animalRouteRequest?
    restoredCarryFlightHome(s,uint64_t(actor),intent->second.animalRouteRequest->body):nullptr;
  const bool pairedHome=home&&home->actor==uint64_t(worker);
@@ -6313,7 +6317,8 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_bind_restored_palisade_after_wall(double ses
     gate->second.mechanism!=uint64_t(mechanism)||gate->second.status!=0||
     gate->second.from!=gate->second.target||!gate->second.crossings.empty()||
     wall==s.targets.end()||!wall->second.active||!wall->second.damageKnown||
-    wall->second.kind!=3||wall->second.status!=1||wall->second.hp!=0)return -2;
+    wall->second.kind!=3||wall->second.status!=1||
+    (palisade?wall->second.hp<0||wall->second.hp>wall->second.maxHp*.2+1e-9:wall->second.hp!=0))return -2;
  for(const auto& [id,peer]:s.gates)if(id!=uint64_t(gateId)){
    const auto target=s.targets.find(id);
    if(peer.status!=0||peer.from!=peer.target||(!pairedHome&&peer.target!=0&&peer.target!=1)||!peer.crossings.empty()||
@@ -6324,9 +6329,9 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_bind_restored_palisade_after_wall(double ses
  auto& request=current.animalRouteRequest;
  const auto civil=s.workers.find(uint64_t(worker));
  const bool paired=pairedHome&&civil!=s.workers.end()&&civil->second.center==request->center;
- if(!request||request->collapsingGateSource||current.retreat||!request->attackCenter||
+ if(!request||request->collapsingGateSource||current.retreat||!(request->attackCenter||palisade&&request->wallBarrier)||
     current.slot>=s.routeSlots.size()||(!paired&&(s.activeIntents.size()!=1||
-      !restoredGateHomeCurrent(s,uint64_t(worker),request->center))))return -2;
+      !restoredGateHomeCurrent(s,uint64_t(worker),request->center,palisade))))return -2;
  const auto& route=s.routeSlots[current.slot];
  double x=request->x,z=request->z;
  for(size_t i=0;i<route.points.size();i+=2){
@@ -6461,28 +6466,43 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_wall_after_wall(double actor,double att
   const uint64_t oldWall=finished.target;
   const int oldBarrier=finished.wallBarrier;
   const auto wall=s.targets.find(oldWall),target=s.targets.find(uint64_t(targetId));
+  const auto& gate=finished.gateSource;
+  const bool palisade=gate&&gate->attackGate==oldWall&&shelteredAttackPalisade(s,oldWall,gate->attackGateMechanism)&&
+    s.gates.at(oldWall).crossings.empty()&&gateMotionEnd(s.gates.at(oldWall))<=s.clockThrough&&gateFlightHomeRetired(s,*gate);
+  const bool fixed=oldBarrier&&oldBarrier!=targetBarrier&&wall!=s.targets.end()&&!s.gates.count(oldWall)&&
+    spatialGateProxyBarrierMatches(oldBarrier,wall->second.x,wall->second.z,wall->second.shape*1.09,
+      .22*wall->second.wallDepthScale,wall->second.yaw,0);
   SpatialBodyView origin;
-  if(finished.attack!=attack||!oldBarrier||oldBarrier==targetBarrier||oldWall==targetId||
+  if(finished.attack!=attack||!(fixed||palisade)||oldWall==targetId||
      !shelteredRiverWallCohort(s,finished.center)||wall==s.targets.end()||
      !wall->second.active||!wall->second.damageKnown||wall->second.kind!=3||wall->second.status!=1||
-     s.gates.count(oldWall)||!spatialGateProxyBarrierMatches(oldBarrier,wall->second.x,wall->second.z,wall->second.shape*1.09,
-       .22*wall->second.wallDepthScale,wall->second.yaw,0)||
      target==s.targets.end()||!intactAttackSolidWall(s,target->second,targetBarrier)||
      !spatialReadBody(finished.body,origin)||origin.kind!=1||origin.flags!=1||origin.r!=1.1||
      s.attackRouteInput.size()!=size_t(count)*2||s.attackRouteInput.back()!=float(approachZ)||
      s.attackRouteInput[size_t(count)*2-2]!=float(approachX))return -2;
   double x=origin.x,z=origin.z;
+  const auto clear=[&](double fromX,double fromZ,double toX,double toZ,double radius){
+    return (palisade?attackGateSegmentClear(oldWall,gate->attackGateMechanism,fromX,fromZ,toX,toZ,radius):
+      spatial_animal_attack_segment_clear(fromX,fromZ,toX,toZ,radius))==1;
+  };
   for(int index=0;index<count;++index){
     const double nx=s.attackRouteInput[size_t(index)*2],nz=s.attackRouteInput[size_t(index)*2+1];
-    if(spatial_animal_attack_segment_clear(x,z,nx,nz,origin.r)!=1)return -6;
+    if(!clear(x,z,nx,nz,origin.r)){
+      if(!palisade)return -6;
+      const int swept=spatialWorldGateSuccessorRoute(origin.x,origin.z,approachX,approachZ,origin.r,clear);
+      const float* points=spatial_world_route_ptr();
+      if(swept<=0||swept>4096||!points||points[swept*2-2]!=float(approachX)||points[swept*2-1]!=float(approachZ))return -6;
+      s.attackRouteInput.assign(points,points+size_t(swept)*2);count=swept;
+      break;
+    }
     x=nx;z=nz;
   }
   const int result=requestAnimalAttackRoute(actor,targetId,double(finished.center),origin,double(finished.body),count,
     approachX,approachZ,0,finished.yaw,finished.phase,false,0,nullptr,0,targetBarrier);
   if(result==1){
     auto& request=s.activeIntents.at(uint64_t(actor)).animalRouteRequest;
-    request->sourceCollapseWall=oldWall;
-    request->sourceCollapseBarrier=oldBarrier;
+    if(palisade)request->collapsingGateSource=gate;
+    else{request->sourceCollapseWall=oldWall;request->sourceCollapseBarrier=oldBarrier;}
   }
   return result;
 }
