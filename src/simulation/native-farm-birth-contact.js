@@ -1,3 +1,5 @@
+import {LOCOMOTION} from './locomotion-calibration.js';
+import {WORKER_SPEED_MULTIPLIER} from './locomotion.js';
 import {classifyWorkerEncounter,prepareWorkerEncounter} from './encounters.js';
 import {advanceWorkerFarmArrival,walkTo} from './game.js';
 import {assignRaidTarget,targetFor} from './raids.js';
@@ -213,10 +215,20 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
     // Keep the original corridor through the first ordinary arrival sample.
     // No Game ticks, events or actor changes leave this isolated projection.
     const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
-    for(let i=0;i<500;i++){
+    // Bound the projection by the actual ungated walk, not a frame count.
+    // Reducing the simulation step must not shorten the admissible path.
+    const metres=first.path.reduce((sum,p,i)=>sum+distance(i?first.path[i-1]:first,p),0);
+    const step=LOCOMOTION.walkMetresPerSecond*WORKER_SPEED_MULTIPLIER*dt;
+    const steps=Math.ceil(metres/step)+first.path.length;
+    if(!(step>0)||!Number.isSafeInteger(steps))throw Error('Invalid Farm return clock or path');
+    for(let i=0;i<steps;i++){
+      const x=walker.x,z=walker.z;
       projected.elapsed+=dt;
       projected.time+=dt;
-      if(!advanceWorkerFarmArrival(projected,walker,center,dt,statics))continue;
+      if(!advanceWorkerFarmArrival(projected,walker,center,dt,statics)){
+        if(walker.x===x&&walker.z===z)break;
+        continue;
+      }
       const last=first.path.findIndex((point,index)=>{
         const from=index?first.path[index-1]:first;
         return Math.abs(distance(from,walker)+distance(walker,point)-distance(from,point))<1e-8;
@@ -447,10 +459,15 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
     const {worker,animal,impact,spawn,approach:source}=falling;
     const route=planner.nativeAnimalCropState(animal.id);
     if(!source||route?.executedThrough!==state.elapsed||route.body!==impact.body)return null;
-    const repeat=3-animal.hitsRemaining;
+    const born=state.events.find(event=>event.id==='event-'+spawn&&event.type==='RaidSpawned')?.raidFacts?.actors
+      .find(actor=>actor.id===animal.id);
+    // The collision consumed one hit. Count only the center impacts that
+    // followed it and cross-check them against Game's event history below.
+    if(!born||!Number.isSafeInteger(born.hitsRemaining))return null;
+    const repeat=born.hitsRemaining-1-animal.hitsRemaining;
     const retreat=route.purpose==='retreat'?capturedRetreatProgram(state,route):null;
     if(!retreat&&(route.purpose!=='center'||route.target!==nativeEntityNumericId(worker.centerId)||
-       (repeat===1||repeat===2?route.mode!==3:repeat!==0||![2,3].includes(route.mode)||route.requestSequence!==source.request)))return null;
+       (repeat>0?route.mode!==3:repeat!==0||![2,3].includes(route.mode)||route.requestSequence!==source.request)))return null;
     const marker={version:FARM_BIRTH_FORMAT,confirmedCenterHits:repeat,workerId:impact.home.actorId,animalId:impact.animalId,hit:impact.hit,spawn,
       fallEnd:source.fallEnd,getUpEnd:source.getUpEnd};
     if(route.strike){
@@ -464,7 +481,7 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
     let disk=state;
     if(falling.flight){
       const {attack,ticket}=falling.flight;
-      if(!retreat&&(repeat!==2||route.strike?.attackId!==attack||route.strike.ticket!==ticket))return null;
+      if(!retreat&&(animal.hitsRemaining!==1||route.strike?.attackId!==attack||route.strike.ticket!==ticket))return null;
       const homeProgram=capturedHomeProgram(state);
       if(!homeProgram)return null;
       marker.homeProgram=homeProgram;

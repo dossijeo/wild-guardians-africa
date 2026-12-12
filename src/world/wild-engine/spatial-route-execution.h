@@ -498,10 +498,10 @@ int advanceRouteExecution(IntentState& s,double at){
   // Untracked terrain edits and whole-world resets still fail closed: one
   // mutation-counter check per cohort, never route collision/validity queries.
   if(s.executionEnabled&&s.executionWorldStamp!=executionWorldStamp()||!gateStaticProofCurrent(s))return -4;
-  if(const auto& birth=s.farmBirthContact;birth&&birth->getUpRepeat&&s.effectiveTime<birth->getUpEnd&&at>=birth->getUpEnd){
+  if(const auto& birth=s.farmBirthContact;birth&&birth->stationary&&s.effectiveTime<birth->getUpEnd&&at>=birth->getUpEnd){
     const auto animal=s.activeIntents.find(birth->animal);
     if(animal!=s.activeIntents.end()&&animal->second.restoredAnimalStrike&&
-       animal->second.restoredAnimalStrike->source==birth->getUpRepeat){
+       animal->second.restoredAnimalStrike->source==birth->stationary){
       const auto& root=birth->rootExit;
       if(!root||root->consumed||root->at!=at||root->clock!=s.clockSequence||root->intents!=s.intentSequence||
          root->assignment!=animal->second.assignmentSequence||!farmBirthGetUpStrike(s,*birth,root->attack,root->ticket,at))return -6;
@@ -543,13 +543,7 @@ int advanceRouteExecution(IntentState& s,double at){
        birth->approach==route.animalRouteBinding->source&&
        at>=farmBirthApproachFallDeadline(s,route,birth->home->body))return -6;
     if(const auto& birth=s.farmBirthContact;birth&&route.animalRouteBinding&&
-       birth->firstRepeat==route.animalRouteBinding->source){
-      const auto fallEnd=farmBirthStationaryDeadline(s,route,birth->home->body);
-      const auto& strike=s.activeIntents.at(route.actor).animalStrike;
-      if(!fallEnd||at>=(strike&&strike->route==route.animalRouteBinding?birth->getUpEnd:fallEnd))return -6;
-    }
-    if(const auto& birth=s.farmBirthContact;birth&&route.animalRouteBinding&&
-       birth->getUpRepeat==route.animalRouteBinding->source){
+       birth->stationary==route.animalRouteBinding->source){
       if(at<birth->getUpEnd){
         if(farmBirthStationaryDeadline(s,route,birth->home->body)<=at)return -6;
       }else{

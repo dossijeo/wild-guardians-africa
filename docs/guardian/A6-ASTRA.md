@@ -339,3 +339,50 @@ y Desierto coinciden con el piloto previo. La regresión ampliada que
 arrancó sobre cdeda2afb terminó 253/253 en 2062,45 s. Cargó también
 archivos posteriores durante la ejecución, así que no se atribuye
 íntegramente a una revisión.
+
+### G5 · El punto de servicio y los dos relojes
+
+Se retiraron `firstRepeat/getUpRepeat` y los dos pares de tickets
+ordinales. Wild Engine conserva una fuente estacionaria y la identidad
+del golpe adquirido. En cada entrega coteja cuerpo, dueño, reloj, fase
+del trabajador y frontera. En el acercamiento hay que poder terminar
+antes del final de la caída. En el punto de servicio el ataque puede
+dejar tiempo para otra petición o seguir adquirido en la salida de
+GetUp. El margen de 21 ms protege el subpaso de hasta 20 ms y se
+conserva el tope de 5 s del contrato de solape. El lector y Draw
+comprueban la misma ventana con los datos propios. El regreso civil
+proyecta el recorrido ordinario según distancia, velocidad y paso, con
+rechazo si no avanza. Antes se cortaba al llegar a 500 iteraciones,
+independientemente del tiempo transcurrido.
+
+Reproducción desde el primer ataque histórico de centro. Se fija el
+estado del generador en 58 para elegir dos clips del catálogo, sin
+alterar duración, cuota ni eventos. Paso 10 ms. Antes se perdía el
+sucesor a 14,30 s, aunque el golpe siguiente ya cabía antes de terminar
+Fall a 14,341667 s. Tras corregirlo apareció el segundo corte del
+regreso a 19,82 s. Con ambos cambios, impactos a 12,73, 14,30 y 18,87,
+retirada a 18,88, fin a 19,82 e Idle a 28,05. Recarga a 14,32 y
+continuo dan exactamente los mismos eventos pendientes, posición, fase
+de marcha y RNG 3918426367. Una lesión, centro a 540, animal ausente.
+
+El control Game independiente consume el mismo estado lógico sin la
+autoridad de rutas guardada. Tras el primer impacto vuelve a pedir una
+ruta, recibe AnimalRouteUnavailable a 12,74 y espera hasta 20,74.
+Los dos impactos restantes llegan a 22,62 y 27,18 y la retirada a
+27,19. A 28,13 termina la incursión en Idle. Coinciden los efectos,
+el destino y el RNG. Difieren los puntos de servicio, los IDs
+posteriores y los instantes porque el nativo conserva el punto ya
+certificado. La ejecución de referencia no produjo recursos nativos.
+El ensayo de referencia se ejecutó por separado del lote siguiente.
+
+```powershell
+& .cache/tooling/node20.exe --test --test-concurrency=2 tests/native-farm-birth-approach-checkpoint.test.js tests/native-farm-raid-flight-source.test.js tests/native-raid-encounter.test.js
+& .cache/tooling/node20.exe --test --test-name-pattern 'Game reference with' tests/native-farm-birth-approach-checkpoint.test.js
+```
+
+Vite Worker con ambos binarios recompilados y hashes SHA-256 cotejados
+entre instalación y paquete. Standalone
+`02417f6300d017c22634db31dec06d556ceaf4fc7256aaab24a7fc5f396dfe15`,
+pthread `8c0e30f766b77da6d132309f950f40c8428fb4bc561de76344e62b3c43273bee`.
+
+Regresión instalada 104/104 en 526,99 s. Control Game 1/1 adicional.

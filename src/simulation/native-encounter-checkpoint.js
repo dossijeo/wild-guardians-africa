@@ -1,3 +1,4 @@
+import {nativeRecoveryStrikeWindow} from '../world/native-animal-crop-resource.js';
 import {nativeEntityNumericId} from '../world/native-entity-id.js';
 import {LOCOMOTION} from './locomotion-calibration.js';
 import {RECOVERY_EXIT_SECONDS,WORKER_RECOVERY,workerGetUpMatchesProfile,workerRecoveryExitRemaining} from './worker-recovery.js';
@@ -13,7 +14,7 @@ function validateFarmBirthApproach(state,marker){
  const center=state.structures.find(item=>item.id===worker?.centerId);
  const claim='center:'+center?.id+':'+animal?.id;
  const getUp=worker?.recovery;
- const inRecovery=repeat>0&&state.elapsed>=fallEnd;
+ const inRecovery=state.elapsed>=fallEnd;
  const recoveryMatches=homeProgram?worker?.fallRemaining===0&&!getUp&&homeProgram.startTime<=state.elapsed&&state.elapsed<homeProgram.endTime&&
   homeProgram.endTime>(retreat?.endTime??strike.end)&&homeProgram.exitRemaining===worker.recoveryExitRemaining&&
   Math.abs(homeProgram.exitRemaining-workerRecoveryExitRemaining(state.elapsed-homeProgram.startTime))<1e-10&&
@@ -31,7 +32,7 @@ function validateFarmBirthApproach(state,marker){
     animal.species!=='warthog'||(retreat?animal.hitsRemaining!==0||animal.hitApplied!==true||animal.attackRemaining!==0||
       animal.status!==(retreat.departure?'retreating':'walking')||animal.targetId||animal.reservation||animal.approach||animal.path||
       Object.keys(raid.reservations).length:
-      animal.hitsRemaining!==3-repeat||animal.hitApplied!==false||!strike&&(animal.status!=='walking'||animal.attackId||animal.attackRemaining))||
+      animal.hitsRemaining!==birth.raidFacts.actors[0].hitsRemaining-1-repeat||animal.hitApplied!==false||!strike&&(animal.status!=='walking'||animal.attackId||animal.attackRemaining))||
     animal.approachShieldId||animal.magicDown||animal.magicStunUntil>state.elapsed||
     (animal.path!==null&&(!validPath(animal.path)||animal.path.length!==1||
       animal.path[0].x!==Math.fround(animal.approach?.x)||animal.path[0].z!==Math.fround(animal.approach?.z)))||
@@ -83,7 +84,7 @@ function validateFarmBirthRetreat(state,marker,worker,animal,center,refuge,birth
  if(species!==animal.species||!coord(exit?.x)||!coord(exit?.z)||
     exit.x!==animal.exit?.x||exit.z!==animal.exit?.z||spawn?.x!==animal.spawn?.x||spawn?.z!==animal.spawn?.z||
     retreat.startTime<=homeProgram.startTime||retreat.startTime>state.elapsed||state.elapsed>=retreat.endTime||
-    resolved.length!==3||last.id!=='event-'+retreat.impact||last.attackId!==animal.attackId||last.simulationTime!==retreat.startTime||
+    resolved.length!==marker.confirmedCenterHits||last.id!=='event-'+retreat.impact||last.attackId!==animal.attackId||last.simulationTime!==retreat.startTime||
     (retreat.departure?departures.length!==1||departure.id!=='event-'+retreat.departure||
       departure.id!=='event-'+(retreat.impact+1)||departure.species!==species||departure.hitsRemaining!==0||
       departure.reason!=='budget-exhausted'||departure.simulationTime<=retreat.startTime||
@@ -205,10 +206,8 @@ export function copyNativeEncounterCheckpoint(value){
      retreat:Object.freeze({startTime,endTime,x,z,yaw,phase,impact,departure})});
   }
   const {attackId,start,end,previousImpact}=strike;
-  const window=repeat===2?start>=fallEnd&&start<getUpEnd&&end>getUpEnd&&end-start<=5:
-   repeat===1?start<fallEnd&&end+.021<getUpEnd:end<fallEnd;
+  const window=nativeRecoveryStrikeWindow(strike,fallEnd,getUpEnd,repeat>0,!!homeProgram);
   if(!strike||Object.keys(strike).length!==(repeat?4:3)||!Number.isSafeInteger(attackId)||attackId<=hit||
-     !Number.isFinite(start)||!Number.isFinite(end)||start<0||end<=start||
      !window||repeat&&(!Number.isSafeInteger(previousImpact)||previousImpact<=hit||previousImpact>=attackId))
    throw Error('Invalid saved Farm birth strike');
   return Object.freeze({...base,strike:Object.freeze({attackId,start,end,...(repeat?{previousImpact}:{})}),

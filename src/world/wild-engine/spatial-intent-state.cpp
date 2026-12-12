@@ -705,12 +705,12 @@ struct FarmBirthContact {
   std::array<uint64_t,3> world;
   uint64_t hit=0;
   std::shared_ptr<const NativeAnimalRouteRequest> approach;
-  std::shared_ptr<const NativeAnimalRouteRequest> firstRepeat;
-  std::shared_ptr<const NativeAnimalRouteRequest> getUpRepeat;
+  // A repeated attack holds its service point. Its authorization belongs
+  // to the current source, not a particular turn in the attack sequence.
+  std::shared_ptr<const NativeAnimalRouteRequest> stationary;
   std::array<float,2> approachGoal{};
   double fallEnd=0,getUpEnd=0;
-  uint64_t firstAttack=0,firstStrikeTicket=0;
-  uint64_t secondAttack=0,secondStrikeTicket=0;
+  uint64_t acquiredAttack=0,acquiredTicket=0;
   struct RootExit {
     uint64_t attack,ticket,assignment,clock,intents;
     double at,x,z,yaw;
@@ -1588,7 +1588,7 @@ static double farmBirthApproachFallDeadline(const IntentState& s,const RouteSlot
 }
 static double farmBirthStationaryDeadline(const IntentState& s,const RouteSlot& route,uint64_t blocker){
  const auto& birth=s.farmBirthContact;
- if(!birth||!birth->firstRepeat||blocker!=birth->home->body||route.actor!=birth->animal||
+ if(!birth||!birth->stationary||blocker!=birth->home->body||route.actor!=birth->animal||
     !route.animalAttackSweep||route.attackGateMechanism||!route.points.empty()||!route.distances.empty()||
     executionWorldStamp()!=birth->world||spatial_body_count()!=2||
     nav_farm_birth_contact_current(double(birth->home->actor),double(blocker),double(birth->hit))!=1)return 0;
@@ -1596,8 +1596,11 @@ static double farmBirthStationaryDeadline(const IntentState& s,const RouteSlot& 
  if(intent==s.activeIntents.end()||intent->second.retreat)return 0;
  const auto source=route.animalRouteBinding?route.animalRouteBinding->source:intent->second.animalRouteRequest;
  if(!source||route.originX!=source->x||route.originZ!=source->z||route.startTime!=source->at)return 0;
- if(source==birth->firstRepeat)return birth->fallEnd;
- return source==birth->getUpRepeat?birth->getUpEnd:0;
+ if(source!=birth->stationary)return 0;
+ // An unacquired pose cannot carry a worker across a recovery boundary.
+ // The committed stationary strike remains valid through Fall until GetUp.
+ const auto& strike=intent->second.animalStrike;
+ return source->at<birth->fallEnd&&(!strike||strike->source()!=source)?birth->fallEnd:birth->getUpEnd;
 }
 static bool farmBirthFlightRouteClear(const IntentState&,const RouteSlot&,const NativeHomeResourceRequest*,uint64_t);
 #include "spatial-route-reservations.h"
@@ -1679,9 +1682,9 @@ static bool centerEncounterAfterGate(const IntentState&,const RouteSlot&,uint32_
 static const NativeAnimalStrike* farmBirthGetUpStrike(const IntentState& s,const FarmBirthContact& birth,
     uint64_t attack,uint64_t ticket,double at){
  const auto intent=s.activeIntents.find(birth.animal);
- if(!birth.getUpRepeat||intent==s.activeIntents.end()||intent->second.retreat)return nullptr;
+ if(!birth.stationary||intent==s.activeIntents.end()||intent->second.retreat)return nullptr;
  const auto& strike=intent->second.animalStrike;
- if(!strike||strike->source()!=birth.getUpRepeat||
+ if(!strike||strike->source()!=birth.stationary||
     strike->attackId!=attack||strike->header[17]!=double(ticket)||at<strike->header[15]||at>=strike->header[16]||
     executionWorldStamp()!=birth.world||spatial_body_count()!=2)return nullptr;
  const bool hasExited=(birth.rootExit&&birth.rootExit->consumed)||(birth.restoredHome&&birth.flightHome);
@@ -5925,7 +5928,7 @@ static int restoreFarmBirth(double session,double worker,double hit,double spawn
      !coordinate(approachX)||!coordinate(approachZ)||!coordinate(homeX)||!coordinate(homeZ)||
      !std::isfinite(yaw)||!std::isfinite(phase)||phase<0||
      !std::isfinite(fallEnd)||!std::isfinite(getUpEnd)||(!repeat&&fallEnd<=s.effectiveTime)||fallEnd-s.effectiveTime>8||
-     (repeat==2&&!savedHome&&s.effectiveTime>=getUpEnd)||
+     (!savedHome&&s.effectiveTime>=getUpEnd)||
      getUpEnd-fallEnd<.5||getUpEnd-fallEnd>5)return -1;
   if(s.causalClock||s.executionEnabled||s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen||
      s.farmBirthContact||!s.activeIntents.empty()||!s.finishedAnimalStrikes.empty()||s.encounterRetreat||
@@ -5981,8 +5984,7 @@ static int restoreFarmBirth(double session,double worker,double hit,double spawn
   birth.animalRadius=origin.r;
   birth.at=birth.from=s.effectiveTime;birth.resultX=source->x;birth.resultZ=source->z;birth.world=executionWorldStamp();
   const auto& animalIntent=s.activeIntents.at(birth.animal);
-  if(repeat==2)birth.getUpRepeat=animalIntent.restoredAnimalStrike->source;
-  else if(repeat==1)birth.firstRepeat=animalIntent.restoredAnimalStrike->source;
+  if(repeat)birth.stationary=animalIntent.restoredAnimalStrike->source;
   else birth.approach=strike?animalIntent.restoredAnimalStrike->source:animalIntent.animalRouteRequest;
   birth.approachGoal={goalX,goalZ};
   if(savedHome)birth.restoredHome=*savedHome;
@@ -6384,19 +6386,23 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_finished_center(double actorId,double a
   SpatialBodyView origin;
   if(!spatialReadBody(finished.body,origin))return -2;
   auto& birth=s.farmBirthContact;
-  const bool birthRepeat=birth&&(birth->approach||birth->firstRepeat)&&birth->animal==uint64_t(actorId);
-  const bool inGetUp=birthRepeat&&birth->firstRepeat;
-  if(birthRepeat&&(birth->getUpRepeat||finished.attack!=(inGetUp?birth->secondAttack:birth->firstAttack)||
-     finished.ticket!=(inGetUp?birth->secondStrikeTicket:birth->firstStrikeTicket)||
-     finished.body!=birth->animalBody||finished.target!=(inGetUp?birth->firstRepeat:birth->approach)->target||finished.flightHome||finished.covered||
-     finished.x!=birth->approachGoal[0]||finished.z!=birth->approachGoal[1]||s.clockThrough!=finished.at||
-     s.effectiveTime<=finished.at||s.effectiveTime-finished.at>.021||
-     (inGetUp?(s.effectiveTime<birth->fallEnd||s.effectiveTime>=birth->getUpEnd):s.effectiveTime>=birth->fallEnd)||
-     executionWorldStamp()!=birth->world||spatial_body_count()!=2||
-     nav_farm_birth_contact_current(double(birth->home->actor),double(birth->home->body),double(birth->hit))!=1))return -2;
+  const bool birthRepeat=birth&&birth->animal==uint64_t(actorId);
+  if(birthRepeat){
+    const auto& predecessor=birth->stationary?birth->stationary:birth->approach;
+    if(!predecessor||finished.attack!=birth->acquiredAttack||finished.ticket!=birth->acquiredTicket||
+       finished.body!=birth->animalBody||finished.target!=predecessor->target||finished.flightHome||finished.covered||
+       finished.x!=birth->approachGoal[0]||finished.z!=birth->approachGoal[1]||s.clockThrough!=finished.at||
+       s.effectiveTime<=finished.at||s.effectiveTime-finished.at>.021||s.effectiveTime>=birth->getUpEnd||
+       birth->rootExit||birth->flightHome||executionWorldStamp()!=birth->world||spatial_body_count()!=2||
+       nav_farm_birth_contact_current(double(birth->home->actor),double(birth->home->body),double(birth->hit))!=1)return -2;
+  }
   const int result=requestAnimalAttackRoute(actorId,targetId,targetId,origin,double(finished.body),0,
     approachX,approachZ,0,finished.yaw,finished.phase);
-  if(result==1&&birthRepeat)(inGetUp?birth->getUpRepeat:birth->firstRepeat)=s.activeIntents.at(birth->animal).animalRouteRequest;
+  if(result==1&&birthRepeat){
+    birth->stationary=s.activeIntents.at(birth->animal).animalRouteRequest;
+    birth->approach.reset();
+    birth->acquiredAttack=birth->acquiredTicket=0;
+  }
   return result;
 }
 EMSCRIPTEN_KEEPALIVE int nav_animal_plan_palisade_after_wall(double actor,double attack,double targetId,double mechanism,

@@ -352,6 +352,55 @@ test('Desert reload in the third Strike27 keeps that strike through GetUp and Ho
  }finally{await restored?.close();await live?.close();}
 });
 
+
+// Both clips come from the normal RNG. With a 10 ms step the stationary
+// strike starts before Fall ends, then spans GetUp and the Home handoff.
+test('a short center clip can leave another attack inside Fall, including a cold restart',async t=>{
+ const start=structuredClone(historical[1]);
+ start.rng=58;
+ let live,loaded;
+ const advanceTo=async(world,done)=>{
+  const facts=[];
+  for(let i=0;i<1650;i++){
+   await untilProduction(world,()=>!world.authority.nativeIntentProductionStatus().active);
+   const state=world.snapshot();
+   if(done(state))return {state,facts};
+   const reply=await world.command({kind:'advance',seconds:.01,steps:1,nightFastForward:false});
+   await world.present();
+   for(const e of reply.events)if(['WorkerHit','AnimalLogicalHit','AnimalRetreating','RaidEnded'].includes(e.type))
+    facts.push([e.type,e.attackId,e.simulationTime]);
+  }
+  assert.fail('Encounter made no progress');
+ };
+ try{
+  live=await restore(start);
+  const first=await advanceTo(live,state=>state.raid?.animals[0].attackId==='attack-29216');
+  assert.deepEqual(first.facts.map(e=>e[1]),['attack-29210','attack-29213']);
+  const checkpoint=await live.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+  const stored=prepareWorkerCheckpoint(checkpoint,{slotId:start.slotId,policy:{nativeAuthority:true},savedAt:123});
+  assert.equal(stored.saved,true);
+  const cut=stored.state.workerNativeAuthorityCheckpoint.encounter;
+  assert.equal(cut.confirmedCenterHits,2);
+  assert(stored.state.elapsed<cut.fallEnd&&cut.strike.end>cut.getUpEnd);
+  loaded=await restore(stored.state);
+  const idle=state=>state.workers[0].nativeRouteAdmission==='native-idle';
+  let reference;
+  for(const world of [live,loaded]){
+   const {facts,state}=await advanceTo(world,idle);
+   assert.deepEqual(facts.map(([kind,id])=>[kind,id]),[['AnimalLogicalHit','attack-29216'],['AnimalRetreating',undefined],['RaidEnded',undefined]]);
+   assert(!state.raid);
+   assert.equal(state.structures[0].hp,540);
+   assert.equal(state.workers[0].hits,1);
+   const {x,z,walkPhase}=state.workers[0];
+   const outcome={facts,at:state.elapsed,x,z,walkPhase,rng:state.rng};
+   if(reference)assert.deepEqual(outcome,reference);
+   else reference=outcome;
+   assert.deepEqual(world.faults,[]);
+  }
+  t.diagnostic(JSON.stringify({before:first.facts,cut:stored.state.elapsed,fallEnd:cut.fallEnd,...reference}));
+ }finally{await loaded?.close();await live?.close();}
+});
+
 test('the first approach checkpoint rejects a different Fall clock or spawn identity',()=>{
  for(const change of [cut=>cut.fallEnd+=.1,cut=>{cut.hit+=10;cut.spawn+=10;}]){
   const state=load();
@@ -615,4 +664,34 @@ test('Desert reload during Retreat recovers before Home and on either side of Re
    await loaded.close();loaded=null;replacement.close();replacement=null;
   }
  }finally{releaseHome?.();releaseRetreat?.();releaseFarm?.();await loaded?.close();replacement?.close();await live?.close();}
+});
+
+test('Game reference with the same short clip closes the raid and resumes civil life',async t=>{
+ const state=structuredClone(historical[1]);
+ state.rng=58;
+ const {chunkKeys}=state.workerNativeAuthorityCheckpoint;
+ delete state.workerNativeAuthorityCheckpoint;
+ const w=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:false,emptyBeastPhysics:true});
+ try {
+  const events=[];
+  for(let i=0;i<2000;i++){
+   const reply=await w.command({kind:'advance',seconds:.01,steps:1,nightFastForward:false});
+   events.push(...reply.events);
+   const v=JSON.parse(reply.snapshot);
+   if(!v.raid&&v.workers[0].status==='idle')break;
+   for(const key of reply.residency?.missing??[])await w.command({kind:'addChunk',key});
+  }
+  const v=w.snapshot();
+  assert(!v.raid);
+  assert.equal(v.workers[0].status,'idle');
+  assert.equal(v.workers[0].hits,1);
+  assert.equal(v.structures[0].hp,540);
+  const hits=events.filter(e=>e.type==='AnimalLogicalHit');
+  assert.equal(new Set(hits.map(e=>e.attackId)).size,3);
+  assert(hits.every(e=>e.targetId===v.structures[0].id));
+  const facts=events.filter(e=>['WorkerHit','AnimalLogicalHit','AnimalRetreating','RaidEnded'].includes(e.type));
+  assert.deepEqual(facts.map(e=>e.type),[...Array(3).fill('AnimalLogicalHit'),'AnimalRetreating','RaidEnded']);
+  assert.equal(w.records.length,0);
+  t.diagnostic(JSON.stringify({reference:facts.map(e=>[e.type,e.simulationTime]),at:v.elapsed,rng:v.rng}));
+ }finally{await w.close();}
 });

@@ -23,18 +23,21 @@ static bool farmBirthStrikeSource(const IntentState& s,const RouteSlot& route){
 static bool farmBirthRepeatStrikeSource(const IntentState& s,const RouteSlot& route){
  const auto& birth=s.farmBirthContact;
  return birth&&route.animalRouteBinding&&
-   (birth->firstRepeat==route.animalRouteBinding->source||birth->getUpRepeat==route.animalRouteBinding->source);
+   birth->stationary==route.animalRouteBinding->source;
 }
 
+// A stationary strike must leave time for another request before the
+// worker exits, or still be live when the exit is certified by both clocks.
+static bool stationaryStrikeWindow(double start,double end,double getUpEnd){
+ return start<getUpEnd&&(end+.021<getUpEnd||(end>getUpEnd&&end-start<=5));
+}
 static bool farmBirthStrikeFits(const IntentState& s,const RouteSlot& route,double end){
  if(farmBirthStrikeSource(s,route))
   return end<farmBirthApproachFallDeadline(s,route,s.farmBirthContact->home->body);
  if(farmBirthRepeatStrikeSource(s,route)){
   const auto& birth=*s.farmBirthContact;
   if(s.effectiveTime>=farmBirthStationaryDeadline(s,route,birth.home->body))return false;
-  if(route.animalRouteBinding->source==birth.firstRepeat)return end+.021<birth.getUpEnd;
-  return s.effectiveTime>=birth.fallEnd&&
-    (end==s.effectiveTime||end>birth.getUpEnd&&end-s.effectiveTime<=5);
+  return end==s.effectiveTime||stationaryStrikeWindow(s.effectiveTime,end,birth.getUpEnd);
  }
  return true;
 }
@@ -79,14 +82,11 @@ EMSCRIPTEN_KEEPALIVE int nav_center_flight_strike_ready(double actor,double sess
  std::shared_ptr<const NativeHomeRouteBinding> home;
  return centerStrikeCohort(s,*route,home)&&(home||farmBirthStrikeSource(s,*route)||farmBirthRepeatStrikeSource(s,*route))?1:0;
 }
-static bool farmBirthSavedStrikeWindow(int repeat,bool home,double at,double duration,double remaining,double fallEnd,double getUpEnd){
+static bool farmBirthSavedStrikeWindow(bool repeat,bool home,double at,double duration,double remaining,double fallEnd,double getUpEnd){
  const double end=at+remaining;
  const double start=end-duration;
- if(home&&repeat!=2)return false;
- if(repeat==2)return start>=fallEnd&&start<getUpEnd&&end>getUpEnd&&duration<=5&&
-     (home?at>=getUpEnd&&end>at:at<getUpEnd);
- if(repeat==1)return start<fallEnd&&end+.021<getUpEnd;
- return end<fallEnd;
+ if(!repeat)return !home&&end<fallEnd;
+ return stationaryStrikeWindow(start,end,getUpEnd)&&(home?at>=getUpEnd&&end>at:at<getUpEnd);
 }
 static bool restoredAnimalStrikeCurrent(const IntentState& s,const ActiveIntent& intent,bool acquired){
  const auto& restored=intent.restoredAnimalStrike;
@@ -94,8 +94,8 @@ static bool restoredAnimalStrikeCurrent(const IntentState& s,const ActiveIntent&
     intent.state!=(acquired?PlanningState::ActionActive:PlanningState::AwaitingResources))return false;
  const auto& q=*restored->source;
  const auto& birth=s.farmBirthContact;
- if(!acquired&&birth&&(birth->approach==restored->source||birth->firstRepeat==restored->source||birth->getUpRepeat==restored->source)&&
-    (s.effectiveTime!=q.at||!farmBirthSavedStrikeWindow(birth->getUpRepeat==restored->source?2:birth->firstRepeat==restored->source?1:0,
+ if(!acquired&&birth&&(birth->approach==restored->source||birth->stationary==restored->source)&&
+    (s.effectiveTime!=q.at||!farmBirthSavedStrikeWindow(birth->stationary==restored->source,
       bool(birth->restoredHome),s.effectiveTime,
       restored->duration,restored->remaining,birth->fallEnd,birth->getUpEnd)||
      executionWorldStamp()!=birth->world||spatial_body_count()!=2||
@@ -298,11 +298,9 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_strike_proposal_commit_bound(double session,
  const auto& target=s.targets.at(uint64_t(h[3]));if(target.x!=h[9]||target.z!=h[10])return -2;
  if(preparedTicket==ticket)draft.prepared=h;
  draft.attackId=uint64_t(attackId);
- if(auto& birth=s.farmBirthContact;birth&&draft.source()==birth->approach){
-  birth->firstAttack=draft.attackId;birth->firstStrikeTicket=uint64_t(ticket);
- }
- if(auto& birth=s.farmBirthContact;birth&&draft.source()==birth->firstRepeat){
-  birth->secondAttack=draft.attackId;birth->secondStrikeTicket=uint64_t(ticket);
+ if(auto& birth=s.farmBirthContact;birth&&draft.source()&&
+    (draft.source()==birth->approach||draft.source()==birth->stationary)){
+  birth->acquiredAttack=draft.attackId;birth->acquiredTicket=uint64_t(ticket);
  }
  clearWorldMutationProposal(p);intent.animalStrike=std::make_shared<NativeAnimalStrike>(std::move(draft));
  intent.state=PlanningState::ActionActive;emitIntentChange(s,intent);

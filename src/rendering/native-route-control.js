@@ -1,4 +1,4 @@
-import {samePendingAnimalCrop,nativeBarrierRetarget} from '../world/native-animal-crop-resource.js';
+import {samePendingAnimalCrop,nativeBarrierRetarget,nativeRecoveryStrikeWindow} from '../world/native-animal-crop-resource.js';
 import {nativeGateRemovalMatchesRoute} from '../world/native-barrier-addition.js';
 import {copyNativeShieldCropStop,sameNativeShieldCropStop} from '../world/native-shield-world.js';
 import {copyPendingAnimalCrop,copyPendingAnimalCropCohort,copyLiveAnimalWaveBirth,animalCropMatchesRequest,copyNativeAnimalCropReference,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,sameRestoredAnimalStrike} from '../world/native-animal-crop-resource.js';
@@ -333,9 +333,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     const start=strike.restore?strike.endTime-strike.restore.duration:strike.worldBoundary?.effectiveTime??strike.at;
     if(restoredHomeAt!==undefined&&(!strike.restore||strike.restore.requestedAt<restoredHomeAt||
        strike.restore.requestedAt>=strike.endTime))return false;
-    if(repeat===1)return start<fallEnd&&strike.endTime+.021<getUpEnd;
-    if(repeat===2)return start>=fallEnd&&start<getUpEnd&&strike.endTime>getUpEnd&&(strike.restore?.duration??strike.duration)<=5;
-    return strike.endTime<fallEnd;
+    return nativeRecoveryStrikeWindow({start,end:strike.endTime},fallEnd,getUpEnd,repeat>0,restoredHomeAt!==undefined);
   }
   function validateCropChange(event,current){
     const issued=event.nativeAnimalCrop,actor=actors.get(event.actorId),q=actor?.cropRequest;
@@ -1056,13 +1054,11 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       const previous=previousCrop?.reference;
       const heldWorker=actors.size===1&&!active.size&&actors.values().next().value;
       const contact=heldWorker?.farmBirthContact;
-      const repeat=heldWorker?.farmBirthRepeat??0;
       const birthRepeat=contact?.animal===event.actorId&&heldWorker.state===0&&!heldWorker.current&&
         !heldWorker.pendingHomeRequest&&!heldWorker.encounterRecovery&&heldWorker.latestSequence===contact.sequence&&
         previous?.kind===27&&previous.purpose==='center'&&successor.purpose==='center'&&!successor.restore&&
         previous.bodyId===contact.animalBody&&
-        (repeat===0?event.effectiveTime<heldWorker.farmBirthFallEnd:repeat===1&&event.effectiveTime>=heldWorker.farmBirthFallEnd&&
-          event.effectiveTime<heldWorker.farmBirthGetUpEnd)&&
+        event.effectiveTime<heldWorker.farmBirthGetUpEnd&&
         previousCrop.retiredAt===clock?.committedThrough&&event.effectiveTime>previousCrop.retiredAt&&
         event.effectiveTime-previousCrop.retiredAt<=.021&&
         ['targetId','centerId','targetX','targetZ','centerX','centerZ'].every(key=>previous[key]===successor[key]);
@@ -1269,7 +1265,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         sameNativeHomeRequestReference(homeRequest,birthFlight.home)&&homeRequest.flightRecoveryHit===contact.hit&&
         homeRequest.raidSpawnSequence===previous.raidSpawnSequence&&homeRequest.bodyId===previous.bodyId&&
         homeRequest.profile===previous.profile&&['villageId','x','z'].every(key=>homeRequest.home[key]===previous.home[key])&&
-        actor.farmBirthRepeat===2&&animal?.farmBirthApproach?.proof===contact&&active.get(contact.animal)===animal.current&&
+        actor.farmBirthRepeat>0&&animal?.farmBirthApproach?.proof===contact&&active.get(contact.animal)===animal.current&&
         reference?.kind===27&&reference.purpose==='center'&&reference.bodyId===contact.animalBody&&
         strike.attackId===birthFlight.attack&&reference.worldBoundary.ticket===birthFlight.ticket&&
         birthFlight.at===event.effectiveTime&&birthFlight.at===homeRequest.requestedAt&&
@@ -1394,7 +1390,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       if(!birth&&current.cropBinding.reference.purpose==='center'&&actors.size===2&&active.size===2){
         const source=current.actor.farmBirthApproach,worker=source&&actors.get(source.worker);
         const root=worker?.farmBirthFlight,home=worker?.homeProof?.reference,contact=worker?.farmBirthContact;
-        if(root&&home&&contact===source.proof&&source.repeat===2&&homeRecordCurrent(home,worker)&&
+        if(root&&home&&contact===source.proof&&source.repeat>0&&homeRecordCurrent(home,worker)&&
            sameNativeHomeRequestReference(home.sourceRequest,root.home)&&home.worldBoundary.effectiveTime===root.at&&
            current.cropBinding.reference.worldBoundary.ticket===root.ticket&&current.cropBinding.attackId===root.attack){
           birth=Object.freeze({workerActor:home.actorId,workerBody:home.bodyId,sourceSequence:root.home.requestSequence,

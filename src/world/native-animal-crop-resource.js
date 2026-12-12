@@ -127,6 +127,14 @@ export function copyPendingAnimalCrop(value){
    ...(impact?{restoredWorkerImpact:Object.freeze({...impact,...(nextHome?{nextHome:Object.freeze({...nextHome})}:{})})}:{}),
    ...Object.fromEntries(requestFields.map(key=>[key,value[key]]))});
 }
+// Before the animal reaches its service point it can only retain a
+// moving corridor through Fall. Subsequent strikes hold the point. They
+// either finish with a substep to spare or cover the exact GetUp exit.
+export function nativeRecoveryStrikeWindow({start,end},fallEnd,getUpEnd,stationary,home){
+ if(!Number.isFinite(start)||!Number.isFinite(end)||start<0||end<=start)return false;
+ if(!stationary)return !home&&end<fallEnd;
+ return start<getUpEnd&&(!home&&end+.021<getUpEnd||end>getUpEnd&&end-start<=5);
+}
 export function samePendingAnimalCrop(a,b){
  if(!a||!b)return !a&&!b;
  try{return JSON.stringify(copyPendingAnimalCrop(a))===JSON.stringify(copyPendingAnimalCrop(b));}
