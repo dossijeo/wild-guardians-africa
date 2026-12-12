@@ -420,7 +420,7 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
             id:flight.id,at:flight.simulationTime,raid:flight.raidFacts.id,animal:flight.raidFacts.actors[0].id}}:{})}:task?
           {taskHomePolicy:farmTaskPolicy(entry.entity)}:{strollHomePolicy:farmTaskPolicy(entry.entity)})}});
     }
-    function prepareRecoveredStoppedWorker({resources,execution,terrain,terrainManifest},options){
+    function prepareRecoveredStoppedWorker({resources,execution,terrain,terrainManifest,flightFarm},options){
       const profile=nativeWorkerRouteRecoveryProfile(resources.kind),validated=profile.copyResources(resources),
         proof=validated[profile.bindingField],ref=proof.reference,farm=proof.farm,stroll=proof.stroll,
         heldFarm=farm&&proof.held,pendingTask=proof.request&&(farm??stroll),q=farm?.reference.sourceRequest??stroll?.reference;
@@ -429,6 +429,16 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
         const worker=entry?.entity,task=tasks.get(worker?.taskId);
         if(proof.cancellation)return options.isCurrent()&&execution.executedThrough===state.elapsed&&stoppedTaskRemovalPublicationMatches(state,proof);
         if(proof.carry)return options.isCurrent()&&execution.executedThrough===state.elapsed&&stoppedCarryPublicationMatches(state,proof);
+        if(flightFarm){
+          const spawn=confirmedFlightSpawn(state,event=>event.id==='event-'+flightFarm.raidSpawnSequence&&event.simulationTime===flightFarm.at);
+          return !!worker&&!!heldFarm&&flightFarm.version===1&&flightFarm.at===state.elapsed&&execution.executedThrough===state.elapsed&&
+            flightFarm.workerActor===ref.actorId&&flightFarm.bodyId===ref.bodyId&&ref.worldBoundary.effectiveTime===state.elapsed&&
+            q.version===1&&worker.status==='fleeing'&&worker.nativeRouteAdmission==='pending-farm-flight-stop'&&worker.hits===0&&
+            worker.profile===q.workerProfile&&worker.centerId==='structure-'+q.centerId&&worker.path===null&&
+            !worker.incapacitated&&!worker.recovery&&!worker.raidReturn&&!worker.taskId&&!worker.crateId&&
+            spawn?.raidFacts.actors[0].id==='animal-'+flightFarm.animalActor&&options.isCurrent()&&
+            worker.heading===pose.yaw&&['x','z','runPhase','walkPhase','carryPhase','runRemaining'].every(key=>worker[key]===pose[key]);
+        }
         const admission=heldFarm?'native-farm-arrival-held':profile.admission;
         return !!worker&&options.isCurrent()&&execution.executedThrough===state.elapsed&&worker.nativeRouteAdmission===admission&&
           !worker.crateId&&!worker.recovery&&!worker.incapacitated&&!worker.raidReturn&&worker.path===null&&worker.running===false&&worker.gateWaiting===false&&

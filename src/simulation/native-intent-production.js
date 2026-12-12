@@ -13,7 +13,7 @@ const flightStopMarkers=new Set(['pending-farm-flight-stop','pending-idle-flight
 // Dispatch existing native requests at authority boundaries. Like DetourCrowd's
 // updateMoveRequest, requests stay on their agents and results revalidate their
 // source. There is no copied request queue, movement clock or retry timer here.
-export function createNativeIntentProduction({state,planner,bodyId,getPublication,getResources,publicationSequence,terrainManifest=()=>null,stationaryTaskNavigation=null,restoreRuinedWall=null,ruinedWallWakeKey=null,recoverableCivilSuccessorSource=()=>null,recoverableTaskStartSource=()=>null,recoverableDeliveryRestoreSource=()=>null,recoverableStoppedHomeSource=()=>null,recoverablePendingCivilHomeSource=()=>null,recoverableEncounterFlightSource=()=>null,recoverableNightHomeArrivalSource=()=>null,recoverableGuardianExitSource=()=>null,recoverableCropWaveRequest=()=>null,recoverCropWaveSubmission=null,canPrepareAnimal=()=>true,confirmFarmBirthStop=()=>false,beforeDispatch=null,onError=()=>{}}){
+export function createNativeIntentProduction({state,planner,bodyId,getPublication,getResources,publicationSequence,terrainManifest=()=>null,stationaryTaskNavigation=null,restoreRuinedWall=null,ruinedWallWakeKey=null,recoverableCivilSuccessorSource=()=>null,recoverableTaskStartSource=()=>null,recoverableDeliveryRestoreSource=()=>null,recoverableStoppedHomeSource=()=>null,recoverablePendingCivilHomeSource=()=>null,recoverableEncounterFlightSource=()=>null,recoverableNightHomeArrivalSource=()=>null,recoverableGuardianExitSource=()=>null,recoverableCropWaveRequest=()=>null,recoverCropWaveSubmission=null,canPrepareAnimal=()=>true,confirmFarmBirthStop=()=>false,recoverFarmBirthStopSubmission=null,awaitingFarmBirthImpact=()=>false,beforeDispatch=null,onError=()=>{}}){
  if(!state||!planner||[bodyId,getPublication,getResources,publicationSequence,terrainManifest,onError].some(f=>typeof f!=='function')||beforeDispatch!==null&&typeof beforeDispatch!=='function')throw TypeError('Invalid native intent production');
  let closed=false,fault=null,active=null,last=null,lastAnimalMotion=null,lastHomeArrival=null,quiescence=null;
  let retiredEncounterFlight=null;
@@ -89,7 +89,10 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
     if(failedStroll)return {actorId,kind:'idle-cycle',operation:'startNativeIdleCycleAfterGpuQuiescence',prepare:'prepareNativeIdleCycleResources',failedStroll};
     return {actorId,kind:'idle-stroll',operation:'startNativeIdleStrollAfterGpuQuiescence',prepare:'prepareNativeIdleStrollResources'};
    }
-   if((marker==='pending-home-resources'||marker==='pending-raid-flight-resources'&&planner.nativeRaidFlightMember?.(state,state.raid?.animals[0])===worker)&&planner.nativeHomeRequestReference(actorId)||!marker&&worker.status==='returning'&&planner.nativeTaskSettlementBinding(actorId)?.reference.home)return {actorId,kind:'home-route',operation:'startNativeHomeRouteAfterGpuQuiescence',prepare:'prepareNativeHomeRouteResources'};
+   if((marker==='pending-home-resources'||marker==='pending-raid-flight-resources'&&
+       !awaitingFarmBirthImpact(actorId)&&planner.nativeRaidFlightMember?.(state,state.raid?.animals[0])===worker)&&planner.nativeHomeRequestReference(actorId)||
+      !marker&&worker.status==='returning'&&planner.nativeTaskSettlementBinding(actorId)?.reference.home)
+    return {actorId,kind:'home-route',operation:'startNativeHomeRouteAfterGpuQuiescence',prepare:'prepareNativeHomeRouteResources'};
    if(marker==='native-home'&&planner.nativeHomeRouteExecution(actorId)?.arrived)return {actorId,kind:'home-arrival',operation:'startNativeHomeArrivalAfterGpuQuiescence',prepare:'prepareNativeHomeArrivalResources'};
    if(marker==='native-idle'&&!contractExpired(worker,state)&&state.time<profileEnd.get(worker.profile)){
     const cycle=planner.nativeIdleCycleExecution(actorId),request=cycle&&planner.nativeIdleCycleNextRequest(actorId);
@@ -200,8 +203,10 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
        return Object.assign(Object.create(handle),{commitAndWaitForSubmission(data){
         transaction.awaitingPresentation=true;
         if(confirmCropMotion)transaction.cropSubmission=data;
+        else if(confirmFarmStop)transaction.farmStopSubmission=data;
         return handle.commitAndWaitForSubmission(data).catch(error=>{
          if(confirmCropMotion)transaction.cropSubmissionError=error;
+         else if(confirmFarmStop)transaction.farmStopSubmissionFailed=true;
          throw error;
         });
        }});
@@ -237,6 +242,13 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
       lastAnimalMotion=null;
       return {status:'retrying-preparation'};
      }
+    }
+    if(result.status==='committed-control-failed'&&transaction.farmStopSubmissionFailed&&
+       recoverFarmBirthStopSubmission?.(request.actorId,transaction.farmStopSubmission,publication,resources)){
+     const {actorId,kind,source}=transaction;
+     retiredEncounterFlight={actorId,kind,source,resources};
+     last={actorId,kind,status:'cancelled'};
+     return {status:'cancelled'};
     }
     if(result.status==='committed-control-failed'&&transaction.cropSubmissionError&&recoverCropWaveSubmission&&
        await recoverCropWaveSubmission(transaction.cropSubmission,transaction.cropSubmissionError,publication,resources)){

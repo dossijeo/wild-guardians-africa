@@ -1439,7 +1439,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
             await waitNativePublication(sequence,ownerSignal??new AbortController().signal,gates.current);
             recoveredStops.push(gates.current);
           }
-          await workers.prepareRecoveredStoppedWorker({...input,terrain:terrainSupport},{signal:ownerSignal,isCurrent:current,
+          await workers.prepareRecoveredStoppedWorker({...input,terrain:terrainSupport,flightFarm:source.flightFarm},{signal:ownerSignal,isCurrent:current,
             ...(gates?{prepareGateParticipants:gates.prepare,gateCount:gates.gateCount}:{}),
             getProjection:(selector,epoch)=>nativePickFrame.getStoppedBody(selector,epoch)});
         }else if(profile.kind===20){

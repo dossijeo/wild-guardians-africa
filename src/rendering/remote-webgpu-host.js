@@ -868,7 +868,8 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
   }
   function rejectRevokedPendingMotion(){
     if(!pending||pending.preparedWorldBoundary)return;
-    const revoked=pending.admittedClockBindings.filter(b=>(b.nativeAnimalCrop||b.nativeHome)&&b.motionRecord?.isRevoked());
+    const revoked=pending.admittedClockBindings.filter(b=>(b.nativeAnimalCrop||b.nativeHome)&&b.motionRecord?.isRevoked()||
+      b.nativeStopped&&b.motionRecord?.retiredByBirthContact?.());
     if(revoked.length){
       const obsolete=pending;pending=null;
       const home=revoked[0].nativeHome;

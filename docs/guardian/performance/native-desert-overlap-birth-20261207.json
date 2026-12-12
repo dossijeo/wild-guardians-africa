@@ -955,7 +955,40 @@
       "observedIdleFrame": 68,
       "sha256": "22428e0312d3536760939e15331bd402028e22ee2225849dbe2d6092cf72af4b"
     },
-    "limitations": "The browser uses the fixed camera view for the overlap. Loss after GO and before the submitted Stop24 acknowledgement remains open. The browser does not independently inspect destruction of the old device by identity."
+    "limitations": "The browser uses the fixed camera view for the overlap. The browser does not independently inspect destruction of the old device by identity."
   },
-  "boundary": "Production WASM, Game, authority and Draw reproduce one WorkerHit, three center impacts, Home18, direct Retreat, the civil return and Idle. Checkpoints restore the first acquired approach, all three Strike27 actions before Home18, Home18 with the third strike still active, the acquired Farm return and Idle. Separate Continue receipts cover Retreat and the pending civilian Farm. Device replacement with Stop24 READY retained is verified. Recovery of an acquired Stop24 still awaiting its first submission acknowledgement remains open."
+  "acquiredStopLoss": {
+    "scope": "Product Continue on the overlapping Desert fixture with its fixed navigation view and automatic Draw replacement. Loss was injected after acquisition, once before the first GPU submit and once after that submit with its result withheld from authority.",
+    "deterministicDraw": {
+      "heldAdvanceSeconds": 0.02,
+      "replacementKind": 24,
+      "rejectsPreviousWorld": true,
+      "retiresOrdinaryStopWithoutRaf": true,
+      "nextRouteKind": 26,
+      "negativeControl": "With the Host retirement predicate removed, the previously admitted ordinary Stop24 packet stays pending after the validated contact."
+    },
+    "nvidia": {
+      "backend": "WebGPU",
+      "adapter": "nvidia turing",
+      "replacement": {"frameSequence": 1, "ticket": 4, "bodyId": 1, "elapsed": 10.8, "x": -16.960620880126953, "z": 0, "yaw": 1.5707963705062866},
+      "beforeSubmit": {
+        "heldFrame": 44,
+        "obsoleteOrdinaryFrameRejected": 2,
+        "observedIdleFrame": 68,
+        "sha256": "161af732b24f4a292cd7a8d3adc4d35e806198142bb1112d66d5ea57972cc1d2"
+      },
+      "ackRetained": {
+        "submittedFrame": 35,
+        "observedIdleFrame": 65,
+        "sha256": "8fea2a4cb803a8424805ffcbbbaccd902e3d8b157d2b3729d0949b08bfedc137"
+      },
+      "workerHit": 10.82,
+      "centerHits": [12.72, 17.29, 21.02],
+      "retreat": 21.04,
+      "raidEnded": 21.97
+    },
+    "regression": {"passed": 280, "failed": 0, "skipped": 0, "webGpuWorkerBuild": "passed"},
+    "limitations": "The receipts cover this Desert encounter and draw recovery. They do not measure cadence or independently account for GPU resources by device identity."
+  },
+  "boundary": "Production WASM, Game, authority and Draw reproduce one WorkerHit, three center impacts, Home18, direct Retreat, the civil return and Idle. Checkpoints restore the first acquired approach, all three Strike27 actions before Home18, Home18 with the third strike still active, the acquired Farm return and Idle. Separate Continue receipts cover Retreat and the pending civilian Farm. Draw replacement is verified with Stop24 READY retained, after GO before its first submit, and after the first submit before authority receives its acknowledgement."
 }

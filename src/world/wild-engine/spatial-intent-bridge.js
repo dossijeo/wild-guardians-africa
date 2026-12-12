@@ -217,7 +217,7 @@ function heldFarmMatchesGame(state,worker,held){
     Object.keys(pose).every(key=>pose[key]===held.pose[key])&&Object.keys(goal).every(key=>goal[key]===request.goal[key]);
 }
 
-export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRaidFlight=false,nativeWorkerLifecycle=false,qualifyRaidEncounter=false,authorityEpoch=globalThis.crypto.randomUUID(),onNativeWorldResources=null,farmBirthControlFor=null,farmBirthWorkerFor=null}={}){
+export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRaidFlight=false,nativeWorkerLifecycle=false,qualifyRaidEncounter=false,authorityEpoch=globalThis.crypto.randomUUID(),onNativeWorldResources=null,farmBirthControlFor=null,farmBirthWorkerFor=null,farmBirthStopFor=null}={}){
   if(onNativeWorldResources!==null&&typeof onNativeWorldResources!=='function')throw TypeError('Invalid native world resource observer');
   if(typeof authorityEpoch!=='string'||!authorityEpoch||authorityEpoch.length>256)
     throw TypeError('Expected an authority epoch for native route handles');
@@ -4710,7 +4710,15 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     if(!settledGates)return null;
     try{
       const worker=owningState.workers.find(item=>item.id==='worker-'+held.actorId);
-      if(!heldFarmMatchesGame(owningState,worker,held))return null;
+      const birth=farmBirthStopFor?.(owningState,worker);
+      if(birth){
+        const {pose,goal,centerId}=nativeFarmFlightState(owningState,worker,{executing:true});
+        const request=held.sourceReference.sourceRequest;
+        if(value.farm.gateIds.length||!sameNativeWorldBoundary(world,stopped)||held.suspendedAt!==birth.from||
+           !sameNativeFarmArrivalRouteReference(held.sourceReference,birth.farm)||centerId!==request.centerId||
+           worker.profile!==request.workerProfile||!Object.keys(pose).every(key=>pose[key]===held.pose[key])||
+           !Object.keys(goal).every(key=>goal[key]===request.goal[key]))return null;
+      }else if(!heldFarmMatchesGame(owningState,worker,held))return null;
       return {...copyStop24Source({...value,held,settledGates,...(removal?{removal}:{})}),farmTemplate:value.farmTemplate};
     }
     catch{return null;}
@@ -7302,10 +7310,10 @@ function structureCondition(structure){
 // deliver committed deltas at action boundaries; ordinary movement never
 // invokes the native planner. A pending physical result gets one bounded
 // recovery retry in case a dynamic obstruction produced no reliable event.
-export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,carryRaidFlight=false,nativeWorkerLifecycle=false,qualifyRaidEncounter=false,retrySeconds=8,authorityEpoch,onNativeWorldResources=null,onNativeAnimalDeparted=null,onNativeRefugeReturn=null,repairFlightTicket=()=>0,farmBirthControlFor=null,farmBirthWorkerFor=null}={}){
+export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,carryRaidFlight=false,nativeWorkerLifecycle=false,qualifyRaidEncounter=false,retrySeconds=8,authorityEpoch,onNativeWorldResources=null,onNativeAnimalDeparted=null,onNativeRefugeReturn=null,repairFlightTicket=()=>0,farmBirthControlFor=null,farmBirthWorkerFor=null,farmBirthStopFor=null}={}){
   if(!Number.isFinite(retrySeconds)||retrySeconds<=0)
     throw RangeError('retrySeconds must be positive');
-  const bridge=createSpatialIntentBridge(session,{qualifyFarmFlee,carryRaidFlight,nativeWorkerLifecycle,qualifyRaidEncounter,authorityEpoch,onNativeWorldResources,farmBirthControlFor,farmBirthWorkerFor});
+  const bridge=createSpatialIntentBridge(session,{qualifyFarmFlee,carryRaidFlight,nativeWorkerLifecycle,qualifyRaidEncounter,authorityEpoch,onNativeWorldResources,farmBirthControlFor,farmBirthWorkerFor,farmBirthStopFor});
   const eligible=new Set(),requests=new Map(),animalRequests=new Map(),
     workerPlanCounts=new Map(),animalPlanCounts=new Map(),
     workerPeakPerMinute=new Map(),animalPeakPerMinute=new Map(),
@@ -8645,23 +8653,31 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,carr
          pending.worker.status==='fleeing'&&pending.worker.nativeRouteAdmission===pending.marker&&
          (held?held.assignmentSequence===pending.binding.assignmentSequence&&matchesHeld(held.sourceReference,pending.binding.reference):
            arrived?.arrived&&arrived.executedThrough===observedTaskState.elapsed&&matchesArrival(arrived.binding,pending.binding))){
-        const source=held??arrived,pose=source.pose??source;
-        Object.assign(pending.worker,{x:pose.x,z:pose.z,heading:pose.yaw,runPhase:pose.runPhase,
-          walkPhase:pose.walkPhase,carryPhase:pose.carryPhase,runRemaining:pose.runRemaining,running:false,gateWaiting:false});
-        const request=requestRaidRefuge(observedTaskState,pending.worker,source,pending.eventId);
-        if(request){
-          delete pending.worker[pending.sample];
-          raidFlightStop=null;
-          // Publish the refuge declaration at the stop or arrival clock,
-          // including while paused.
-          const clock=bridge.nativeCausalClock();
-          const receipt=bridge.commitNativeCausalClock({rate:clock.rate,paused:clock.paused});
-          if(!['committed','unchanged'].includes(receipt.status)||receipt.clock.intentSequence<request.requestSequence)
-            throw Error('Native flight request lacks its causal clock');
-        }
+        completeRaidFlightStop(pending,held??arrived);
       }
     }
     return result;
+  }
+  function completeRaidFlightStop(pending,source){
+    const pose=source.pose??source;
+    Object.assign(pending.worker,{x:pose.x,z:pose.z,heading:pose.yaw,runPhase:pose.runPhase,
+      walkPhase:pose.walkPhase,carryPhase:pose.carryPhase,runRemaining:pose.runRemaining,running:false,gateWaiting:false});
+    const request=requestRaidRefuge(observedTaskState,pending.worker,source,pending.eventId);
+    if(!request)return false;
+    delete pending.worker[pending.sample];
+    raidFlightStop=null;
+    const clock=bridge.nativeCausalClock();
+    const receipt=bridge.commitNativeCausalClock({rate:clock.rate,paused:clock.paused});
+    if(!['committed','unchanged'].includes(receipt.status)||receipt.clock.intentSequence<request.requestSequence)
+      throw Error('Native flight request lacks its causal clock');
+    return true;
+  }
+  function finishRecoveredRaidFarmStop(source){
+    const pending=raidFlightStop,state=observedTaskState;
+    if(!pending||pending.task||pending.stroll||pending.raid!==state?.raid||!farmBirthStopFor?.(state,pending.worker))return false;
+    const live=bridge.stoppedFarmArrivalRecovery(pending.worker.id);
+    return sameStop24Source(source,live)&&sameNativeFarmArrivalRouteAttestation(live.farm,pending.binding)&&
+      completeRaidFlightStop(pending,live.held);
   }
   function finishCarryRaidSpawn(state,worker,event,proof){
     const ref=proof?.reference,flight=ref?.carryFlight,crateId='crate-'+flight?.crateId;
@@ -8767,7 +8783,7 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,carr
     flushTaskEvents,flushWorldEvents,reconcileNavigationRevision,requestReroute,
     reconcileWorkerRoutes,planIfNeeded,
     hasPendingAt,needsReconciliation,metrics,
-    commitTaskBatchToState,returnFromRaidRefuge,projectRaidFlightStop,nativeRaidFlightStopRequest,stopForRaidFlight,finishCarryRaidSpawn,nativeFarmArrivalContinuationSource,nativeFarmArrivalStopRequest,nativeIdleStrollStopRequest,nativeWorkerTaskEligible:actorId=>eligible.has(typeof actorId==='number'?actorId:numericId(actorId)),
+    commitTaskBatchToState,returnFromRaidRefuge,projectRaidFlightStop,nativeRaidFlightStopRequest,stopForRaidFlight,finishRecoveredRaidFarmStop,finishCarryRaidSpawn,nativeFarmArrivalContinuationSource,nativeFarmArrivalStopRequest,nativeIdleStrollStopRequest,nativeWorkerTaskEligible:actorId=>eligible.has(typeof actorId==='number'?actorId:numericId(actorId)),
     registerAttackIntent:(...args)=>{
       const result=bridge.registerAttackIntent(...args);
       pendingNativeChanges=true;

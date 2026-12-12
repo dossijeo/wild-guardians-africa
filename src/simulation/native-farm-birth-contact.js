@@ -60,6 +60,10 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
     return {version:1,kind:24,phase:'spawn',actorId:owner.farm.actorId,worldBoundary:owner.farm.worldBoundary};
   }
 
+  function waitingForImpact(state,actorId){
+    return retained?.spawnPublished===true&&retained.worker.id===actorId&&!!pending(state);
+  }
+
   function prepare(state,at){
     prepareGetUpExit(state,at);
     prepareCivilReturn(state,at);
@@ -501,5 +505,5 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
       ...(marker.homeProgram?{restoredHome:{attackId:marker.strike.attackId,at:state.elapsed}}:{})};
   }
 
-  return {retain,waitingForStop,publishSpawn,ready:state=>!!pending(state),prepare,consume,approach,verify,workerFor,controlEvent,finishGetUp,requestHome,requestRestoredHome,planRetreat,beginRetreat,finishCivilReturn,pendingMotion,pendingCivilReturn,active,checkpoint,restore};
+  return {retain,waitingForStop,publishSpawn,waitingForImpact,ready:state=>!!pending(state),prepare,consume,approach,verify,workerFor,controlEvent,finishGetUp,requestHome,requestRestoredHome,planRetreat,beginRetreat,finishCivilReturn,pendingMotion,pendingCivilReturn,active,checkpoint,restore};
 }

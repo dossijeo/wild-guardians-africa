@@ -845,7 +845,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     const successor=event.pendingAnimalCrop==null?null:copyPendingAnimalCrop(event.pendingAnimalCrop);
     const contact=event.farmBirthContact;
     const birthApproach=event.farmBirthApproach;
-    let farmBirthContact=null;
+    let farmBirthContact=null,farmBirthRetiredStop=null;
     if(contact!==undefined){
       const owner=actors.get(event.actorId),home=owner?.pendingHomeRequest,stop=owner?.revoked?.stopProof;
       if(!contact||!home||!homeRequestCurrent(home,owner)||!sameNativeHomeRequestReference(contact.home,home)||home.version!==2||
@@ -860,6 +860,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       farmBirthContact=Object.freeze({home:copyNativeHomeRequestReference(home),world:copyNativeWorldBoundary(contact.world),
         from:contact.from,at:contact.at,hit:contact.hit,sequence:contact.sequence,animal:contact.animal,animalBody:contact.animalBody,
         animalX:contact.animalX,animalZ:contact.animalZ,animalRadius:contact.animalRadius});
+      farmBirthRetiredStop=stop;
     }
     if(successor?.restoredWorkerImpact)throw Error('Restored worker impact requires a fresh baseline');
     const cohortBody=cropCohortBodies.get(event.actorId);
@@ -1327,6 +1328,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     if(homeRequest?.recoveryHit)delete actor.encounterRecovery;
     if(farmBirthContact){
       actor.farmBirthContact=farmBirthContact;
+      actor.farmBirthRetiredStop=farmBirthRetiredStop;
       actor.revoked=null;actor.proof=null;actor.stoppedProjection=null;
     }
     if(birthFlight)actor.farmBirthFlight=birthFlight;
@@ -1717,10 +1719,17 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     let observed=null,covers=false,body=null;
     const current=()=>{const proof=record?.stopProof??null;if(proof!==observed){observed=proof;covers=!!proof&&family.codec.attestationCovers(proof,reference.stop);body=covers?stopBody(proof.reference,owner):null;}
       return covers&&actor?.stoppedProjection?.proof===observed&&(stoppedRecordCurrent(owner,observed.reference.worldBoundary,actor,record)&&suspendedCurrent(body,record,actor)||stoppedHomeCurrent(actor,record,body)||stoppedTaskCurrent(actor,record,body));};
+    const retiredByBirthContact=()=>family===farmStopFamily&&!!actor?.farmBirthRetiredStop&&
+      family.codec.attestationCovers(actor.farmBirthRetiredStop,reference.stop);
+    if(retiredByBirthContact()){
+      const error=Error('Farm birth contact has retired its stopped body');
+      error.code=family.errorCode;
+      throw error;
+    }
     const bundle=current()?null:admitRouteStop(family,reference.stop,{preparingWorldBoundary});
     const pending=()=>!!bundle&&bundle.isPrepared()&&actor?.current===record&&active.get(reference.actorId)===record&&actor.state===1&&matches(record,owner.nativeRoute);
     if(!current()&&!pending())throw Error('Native stopped body lacks its acquired final projection');
-    return Object.freeze({reference,isCurrent:current,isPrepared:()=>current()||pending(),get bodyReference(){return current()?body:null;},value(field){if(!current())throw Error('Native stopped body projection is obsolete');return field==='age'?observed.reference.worldBoundary.effectiveTime-record.startTime:actor.stoppedProjection.read(field);}});
+    return Object.freeze({reference,isCurrent:current,isPrepared:()=>current()||pending(),retiredByBirthContact,get bodyReference(){return current()?body:null;},value(field){if(!current())throw Error('Native stopped body projection is obsolete');return field==='age'?observed.reference.worldBoundary.effectiveTime-record.startTime:actor.stoppedProjection.read(field);}});
   }
   return {
     admitRestoredWallRepair(reference){
