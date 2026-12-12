@@ -696,6 +696,14 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_route_proposal_commit_bound(double session,d
  releaseRoute(s,intent);s.routeSlots[d.slot]=std::move(d.route);s.reservedBodies.emplace(d.body,d.slot);s.residencyPinRevision++;
  auto& route=s.routeSlots[d.slot];intent.slot=d.slot;intent.generation=route.generation;intent.state=PlanningState::RouteActive;intent.topology=d.topology;intent.timingMode=1;intent.timingRadius=route.radius;intent.routeCursor=0;intent.routeStartX=float(route.originX);intent.routeStartZ=float(route.originZ);
  if(s.executionEnabled){s.executionEvaluations++;projectExecutedPose(s,route,sampleRouteTiming(route,s.effectiveTime));}
+ // Keep the struck wall identity after the finished action is retired.
+ if(intent.retreat&&finished&&finished->wallBarrier){
+  binding->retreatWall=finished->target;
+  binding->retreatWallBarrier=finished->wallBarrier;
+ }else if(intent.retreat&&source.restoredRetreatWall){
+  binding->retreatWall=source.restoredRetreatWall;
+  binding->retreatWallBarrier=source.restoredRetreatBarrier;
+ }
  s.finishedAnimalStrikes.erase(intent.actor);
  binding->assignmentSequence=emitIntentChange(s,intent);route.animalRouteBinding=std::move(binding);intent.animalRouteRequest.reset();spatialRecordMotionResourceBoundary(session,ticket,time,26);return 1;
 }

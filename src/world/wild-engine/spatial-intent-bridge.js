@@ -18,7 +18,7 @@ import {copyNativeShieldWorld,nativeShieldWorldKind,sameNativeShieldWorld,shield
 import {fixedBarrierOwnerMatches,solidWallRuinMatches,spatialStructureBarriers} from './spatial-wall-bridge.js';
 import {spatialShieldFootprint} from './spatial-shield-mirror.js';
 import {nativeFarmFlightUsesBirthCut,nativeDesertDamagedGatePresentation,nativeDesertGateCenterSuccessor,nativeGateCollapseSuccessor,canAttackCrop,nativeCenterAttackCohort,nativeCenterAttackSite,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeShelteredCenterActor,nativeShelteredNightCenterTarget,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeRuinedPressureWave,nativeShelteredWaveCenter,nativeShelteredCropCenterSuccessor,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropRouteSubject,nativeCropCohortCurrent,nativeRetreatBudgetAllowed,nativeRetreatSubject,nativeWaveWaitRetreatWitness,reachableApproach,raidTarget,previewRaidStrike,projectAcquiredRaidStrike,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredDesertCarryCrop,savedMovingHomeFlightRetreat,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateCenterApproachSubject,shelteredGateRetreatSubject} from '../../simulation/raids.js';
-import {nativeShelteredPalisadeBirthTarget,nativeShelteredPalisadeRaid,nativeShelteredSolidWallTarget} from '../../simulation/raids.js';
+import {nativeShelteredPalisadeBirthTarget,nativeShelteredPalisadeRaid,nativeShelteredSolidWallTarget,nativeShelteredSolidWallTerminalHit} from '../../simulation/raids.js';
 import {nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativePressureWaveMembers,nativeWaveCenterCollapseImpact,nativeWaveCollapseHit,nativeProtectedCropCheckpoint} from '../../simulation/raids.js';
 import {expiredShieldStrikeSubject} from '../../simulation/expired-shield-strike-checkpoint.js';
 import {matchesNativeWaveBirthRetreat,nativeCropWaveCheckpoint,savedNativeWaveBirth,savedNativeWaveWait} from '../../simulation/native-crop-wave-checkpoint.js';
@@ -2126,7 +2126,8 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       const {reference,attackId}=gateStrike,wall=state.structures.find(s=>s.id==='structure-'+reference.targetId);
       const hit=state.events.findLast(e=>e.type==='AnimalLogicalHit'&&e.attackId===animal.attackId&&e.targetId===wall?.id);
       const damage=hit&&state.events.findLast(e=>e.type==='StructureHit'&&e.simulationTime===hit.simulationTime&&e.targetId===wall.id);
-      if(flight||!nativeShelteredSolidWallTarget(state,animal,wall)||
+      if(flight||!(nativeShelteredSolidWallTarget(state,animal,wall)||
+         retreat&&nativeShelteredSolidWallTerminalHit(state,animal,wall,hit,damage))||
          (retreat?animal.targetId||animal.reservation:animal.targetId!==wall.id||state.raid.reservations[animal.reservation]!==animal.id)||
          !hit||hit.presentation?.target?.kind!=='wall'||hit.presentation.target.gate!==false||hit.presentation.shield!==null||
          damage?.animalId!==animal.id||damage.structureHit.hp!==wall.hp||wasm.nav_animal_finished_strike_snapshot?.(reference.actorId)!==1)return null;
@@ -2289,6 +2290,13 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     if(!exit)return false;
     syncBoundaryTime();
     session.actorSectorRevision({worker:false,species:animal.species});
+    const site=!encounter&&!flightWorker&&shelteredGateRetreatSubject(state,animal);
+    if(site&&site.target.gate===false&&site.target.status==='collapsing'){
+      const ids=session.wallBarrierIds(site.target.id);
+      return ids.length===1&&wasm.nav_animal_restore_solid_wall_retreat?.(
+        wasm.nav_intent_session(),numericId(animal.id),body,numericId(site.target.id),ids[0],
+        numericId(site.center.id),exit.x,exit.z,animal.motionPhase,animal.heading)===1;
+    }
     return wasm.nav_animal_restore_retreat_request(numericId(animal.id),wasm.nav_intent_session(),body,
       exit.x,exit.z,animal.motionPhase,animal.heading)===1;
   };
@@ -2594,8 +2602,9 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const sharedGateSuccessor=sharedCut&&flightWorker&&flightHome&&flightWorker===gateWorker;
     const sharedDamagedGate=sharedCut&&flightWorker&&flightHome&&live?.purpose==='gate'&&
       nativeDesertDamagedGatePresentation(owningState,animal,r);
-    const collapsingGateOrigin=allowCollapsingGateOrigin&&r.purpose==='retreat'&&live?.gateScoped&&
-      shelteredGateRetreatSubject(owningState,animal,{allowCollapsing:true})?.target.status==='collapsing';
+    const collapsingWall=allowCollapsingGateOrigin&&r.purpose==='retreat'&&
+      shelteredGateRetreatSubject(owningState,animal,{allowCollapsing:true})?.target;
+    const collapsingGateOrigin=collapsingWall?.status==='collapsing'&&(!collapsingWall.gate||live?.gateScoped);
     const origin=(wave||allowInitialTangent||collapsingGateOrigin||sharedDamagedGate||sharedGateSuccessor)&&
       !live?.arrived&&live?.executedThrough===r.worldBoundary.effectiveTime;
     const defaultPose=origin&&(wave||sharedDamagedGate)?0:undefined;
@@ -3516,8 +3525,9 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     },prepareResources,signal,protocol);
   }
 
-  function prepareNativeSolidWallRuin(walls,end,expiringShield=null,rate=1){
+  function prepareNativeSolidWallRuin(walls,end,expiringShield=null,rate=1,retreat=null){
     const state=owningState,previous=nativeWorldResourceBoundary(),at=state.elapsed;
+    if(state.raid&&!retreat)throw Error('Native wall ruin requires its acquired Retreat');
     // A cold refuge can have authored walls before any resource ticket in this epoch.
     const coldRefuge=previous===null&&wasm.spatial_body_count()===0&&
       state.workers.length>0&&state.workers.every(worker=>nativeWorkerHomeInactive(worker.id));
@@ -3563,8 +3573,9 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       if(nativeSession!==(previous?.nativeSession??wasm.nav_intent_session())||time!==at||kind!==2)throw Error('Native wall ruin ticket differs from its source');
       const worldBoundary=copyNativeWorldBoundary({version:1,authorityEpoch:epoch(),nativeSession,ticket,effectiveTime:at});
       const resources=copyNativeBarrierAdditionProposal({kind:'native-barrier-addition-proposal',version:1,worldBoundary,
-        nativeBarrierAddition:{kind:'native-barrier-addition-reference',version:shield?10:batch?9:8,worldBoundary,sourceControlSequence:intent,
-          ...(batch?{removals}:{removal:removals[0]}),...(shield?{shieldExpiry:shield}:{}),collapse:{at,end,clockSequence,previous,rate}},
+        nativeBarrierAddition:{kind:'native-barrier-addition-reference',version:retreat?14:shield?10:batch?9:8,worldBoundary,sourceControlSequence:intent,
+          ...(batch?{removals}:{removal:removals[0]}),...(shield?{shieldExpiry:shield}:{}),...(retreat?{retreat}:{}),
+          collapse:{at,end,clockSequence,previous,rate}},
         authorizedAutonomy:false,authorizedConsequences:false});
       const preparedReference=resources.nativeBarrierAddition;
       const adoption=batch?session.prepareNativeWallRuinBatchAdoption(walls,preparedReference):null;

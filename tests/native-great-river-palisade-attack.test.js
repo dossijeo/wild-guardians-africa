@@ -6,8 +6,10 @@ import {gunzipSync} from 'node:zlib';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
 import {deserialize,serialize} from '../src/persistence/snapshots.js';
 import {prepareSavedWorkerCheckpoint} from '../src/simulation/repair-saved-village.js';
+import {hitStructure} from '../src/simulation/rules.js';
 import {floorFloat32} from '../src/rendering/float32-time.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
+import {copyNativeBarrierAdditionAttestation} from '../src/world/native-barrier-addition.js';
 import {sweptFootprintDistance} from '../src/world/footprints.js';
 import {gateFrameFootprints} from '../src/world/gate-passages.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
@@ -55,9 +57,11 @@ async function recoverApproach(f,record,snapshot){
  return ()=>{port1.close();port2.close();};
 }
 
-async function play(disk,{savePhases=false,purpose='gate'}={}){
+async function play(disk,{savePhases=false,purpose='gate',lethal=false}={}){
  const initialState=deserialize(disk),{initial}=prepareSavedWorkerCheckpoint(disk,catalog,{normalizeForStart:true});
- const authority=await nativeProductionAuthority(deserialize(initial.snapshot),{...initial,drawFarmGate:true});
+ const authority=await nativeProductionAuthority(deserialize(initial.snapshot),{
+  ...initial,drawFarmGate:true,drawCropCohort:lethal,onCommit(record,data){record.commit=data;}
+ });
  const events=[],saves=new Map();
  let closeReplacementPorts;
  try{
@@ -80,7 +84,7 @@ async function play(disk,{savePhases=false,purpose='gate'}={}){
      const saved=prepareWorkerCheckpoint(receipt,{slotId:initialState.slotId,policy:{nativeAuthority:true},savedAt:1});
      if(saved.saved){
       saves.set(phase,serialize(saved.state));
-      const approach=phase==='walking'&&!closeReplacementPorts&&authority.records.find(r=>r.kind==='animal-crop-route'&&r.committed);
+      const approach=!lethal&&phase==='walking'&&!closeReplacementPorts&&authority.records.find(r=>r.kind==='animal-crop-route'&&r.committed);
       if(approach)closeReplacementPorts=await recoverApproach(authority,approach,snapshot);
      }
     }
@@ -91,13 +95,33 @@ async function play(disk,{savePhases=false,purpose='gate'}={}){
   assert.equal(final.raid,null);
   assert.equal(gate.gateOpen,0);
   const targetId=purpose==='gate'?gate.id:'structure-6';
-  assert.equal(final.structures.find(s=>s.id===targetId).hp,purpose==='gate'?80:160);
+  const wall=final.structures.find(s=>s.id===targetId);
+  assert.equal(wall.hp,lethal?0:purpose==='gate'?80:160);
   assert.deepEqual(final.structures.filter(s=>s.id!==targetId),initialState.structures.filter(s=>s.id!==targetId));
   assert.deepEqual(final.ledger,initialState.ledger);
   assert.equal(final.workers[0].status,'home');
   assert.deepEqual(authority.faults,[]);
   assert.equal(authority.authority.nativeIntentProductionStatus().phase,'idle');
   const records=authority.records.filter(record=>record.committed&&record.acquiredReference);
+  const collapse=authority.records.filter(record=>record.committed&&record.commit?.nativeBarrierAdditionBinding?.reference.collapse);
+  if(lethal){
+   assert.equal(wall.status,'ruined');
+   assert.equal(collapse.length,1);
+   const [record]=collapse,{nativeBarrierAdditionBinding:proof}=record.commit;
+   const [ruined]=events.filter(e=>e.type==='StructureRuined');
+   assert.equal(events.filter(e=>e.type==='StructureRuined').length,1);
+   assert.deepEqual([ruined.targetId,ruined.simulationTime],[targetId,proof.reference.collapse.end]);
+   assert.deepEqual(proof.nativeIds,[4]);
+   assert.equal(proof.preparedReference.worldBoundary.effectiveTime,proof.reference.collapse.at);
+   const retreat=records.find(r=>r.acquiredReference.purpose==='retreat').cropBinding;
+   assert.deepEqual(proof.reference.retreat,retreat);
+   assert.equal(retreat.reference.bodyId,1);
+   assert(retreat.reference.endTime>ruined.simulationTime);
+   const foreign=structuredClone(proof);
+   foreign.reference.retreat.reference.bodyId++;
+   foreign.reference.retreat.preparedReference.bodyId++;
+   assert.throws(()=>copyNativeBarrierAdditionAttestation(foreign),/differs from its preparation/);
+  }
   const footprints=gateFrameFootprints(gate,0);
   for(const record of records.filter(row=>row.kind==='animal-crop-route')){
    const {rows,rowWidth,radius,gates}=record.resources;
@@ -108,7 +132,7 @@ async function play(disk,{savePhases=false,purpose='gate'}={}){
    }
   }
   let presented=false;
-  const firstDraws=Promise.all(records.map(record=>record.packet.presented)).finally(()=>{presented=true;});
+  const firstDraws=Promise.all([...records,...collapse].map(record=>record.packet.presented)).finally(()=>{presented=true;});
   firstDraws.catch(()=>{});
   await untilProduction(authority,()=>presented,{publish:false});
   assert((await firstDraws).every(draw=>draw.type==='presented'));
@@ -144,4 +168,23 @@ for(const purpose of ['gate','wall'])test(`the first Great River warthog strikes
   assert.deepEqual(restored.events.filter(e=>e.type==='StructureHit').map(e=>[e.targetId,e.structureHit.hp]),
    hits.slice(2-animal.hitsRemaining).map(e=>[e.targetId,e.structureHit.hp]));
  }
+});
+
+test('the last Great River Palisade hit removes only its fixed barrier during the acquired Retreat',async()=>{
+ const state=deserialize(preNight),wall=state.structures.find(row=>row.id==='structure-6');
+ assert(hitStructure(wall,120,state.elapsed,state));
+ const options={savePhases:true,purpose:'wall',lethal:true};
+ const live=await play(serialize(state),options);
+ assert.deepEqual(live.events.filter(e=>e.type==='StructureHit').map(e=>[e.structureHit.previousHp,e.structureHit.hp]),
+  [[80,60],[60,40]]);
+ const disk=live.saves.get('retreating');
+ assert(disk,'Expected a checkpoint with the wall still collapsing');
+ const saved=deserialize(disk);
+ assert.equal(saved.structures.find(row=>row.id===wall.id).status,'collapsing');
+ const restored=await play(disk,{purpose:'wall',lethal:true});
+ assert.equal(restored.events.filter(e=>e.type==='StructureHit').length,0);
+ const liveRuin=live.events.find(e=>e.type==='StructureRuined');
+ const restoredRuin=restored.events.find(e=>e.type==='StructureRuined');
+ assert.equal(restoredRuin.targetId,liveRuin.targetId);
+ assert(Math.abs(restoredRuin.simulationTime-liveRuin.simulationTime)<.020000001);
 });

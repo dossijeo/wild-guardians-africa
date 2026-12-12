@@ -109,8 +109,21 @@ function copyWallCollapse(value,boundary){
  return Object.freeze({at,end,clockSequence,previous,...(rate===1?{}:{rate})});
 }
 export const isNativeGateRuin=reference=>[11,12,13].includes(reference?.version);
-export const gateRuinAnimalRoute=reference=>reference?.version===11?reference.retreat:reference?.version===12?reference.approach:null;
+export const gateRuinAnimalRoute=reference=>[11,14].includes(reference?.version)?reference.retreat:reference?.version===12?reference.approach:null;
 export function copyNativeBarrierAdditionReference(value){
+ if(value?.version===14){
+  if(!only(value,['kind','version','worldBoundary','sourceControlSequence','removal','collapse','retreat'])||
+     value.kind!=='native-barrier-addition-reference'||!Number.isSafeInteger(value.sourceControlSequence)||value.sourceControlSequence<1)
+    throw TypeError('Invalid solid wall ruin with Retreat');
+  const worldBoundary=copyNativeWorldBoundary(value.worldBoundary);
+  if(!worldBoundary)throw TypeError('Missing solid wall ruin boundary');
+  const removal=copySolidWallRemoval(value.removal),collapse=copyWallCollapse(value.collapse,worldBoundary);
+  const retreat=copyNativeAnimalCropAttestation(value.retreat,26),source=retreat.reference;
+  if(!sameNativeWorldBoundary(collapse.previous,source.worldBoundary)||collapse.rate||
+     source.purpose!=='retreat'||source.endTime<=collapse.end||retreat.assignmentSequence>value.sourceControlSequence)
+    throw TypeError('Solid wall ruin lost its acquired Retreat');
+  return Object.freeze({kind:value.kind,version:14,worldBoundary,sourceControlSequence:value.sourceControlSequence,removal,collapse,retreat});
+ }
  if(value?.version===13){
   if(!only(value,['kind','version','worldBoundary','sourceControlSequence','removal','collapse','finishedStrike','retainedTerrain'])||
      value.kind!=='native-barrier-addition-reference'||!Number.isSafeInteger(value.sourceControlSequence)||value.sourceControlSequence<1)

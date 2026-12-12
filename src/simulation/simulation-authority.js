@@ -78,7 +78,7 @@ import {dueCinematicAct,finishCinematicAct} from '../app/campaign-cinematics.js'
 import {reserveEvent,settleEvent,disableMicroEconomy,trackIncome,microState,validateMicroState} from '../microevents/economy.js';
 import {centerRuinAnimalOwners,matchesCenterRuinCommit,sameCenter} from '../world/native-center-ruin-source.js';
 import {nativeFarmFlightUsesBirthCut,nativeDesertDamagedGateTarget,nativeDesertGateCenterSuccessor,nativeGateCollapseSuccessor,shelteredGateCenterApproachSubject,assignRaidTarget,targetFor,canAttackCrop,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativePendingClosedGateApproachMatches,nativeShelteredNightCenterTarget,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeRuinedPressureWave,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativePressureWaveMembers,nativeRetreatSubject,nativeInlandCenterBiome,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredDesertCarryCrop,nativeWaveCenterCollapseImpact,savedMovingHomeFlightRetreat,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateRetreatSubject} from './raids.js';
-import {nativeShelteredPalisadeBirthTarget,nativeShelteredSolidWallTarget} from './raids.js';
+import {nativeShelteredPalisadeBirthTarget,nativeShelteredPalisadeRaid,nativeShelteredSolidWallTarget} from './raids.js';
 import {nativeProtectedCropCheckpoint,nativeShelteredShieldCropRaid} from './raids.js';
 import {copyExpiredShieldStrike,expiredShieldStrikeSubject,validateExpiredShieldStrike} from './expired-shield-strike-checkpoint.js';
 import {nativeCropWaveCheckpoint,validateNativeCropWaveCheckpoint} from './native-crop-wave-checkpoint.js';
@@ -1144,9 +1144,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   function prepareShelteredRaidAttack(event){
    const animal=game.raid?.animals[0],center=game.structures[0];
    const desertIntroductory=nativeDesertIntroductoryRaid(game,animal);
+   const sheltered=nativeDesertShelteredCenterRaid(game,animal)||nativeShelteredCenterActor(game,animal)||
+     nativeShelteredNightCenterTarget(game,animal,center);
    if(!nativeWorkerLifecycle||!nativeBodies||game.raid?.daytime!==false||
-      (!nativeDesertShelteredCenterRaid(game,animal)&&!nativeShelteredCenterActor(game,animal)&&
-       !nativeShelteredNightCenterTarget(game,animal,center))||
+      !sheltered&&!nativeShelteredPalisadeRaid(game,animal)||
       restoringPhysics||physicsInitializing||physics?.actorIds.length||
       game.raid.id!==event.raidFacts?.id||event.simulationTime!==game.elapsed||
       !game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id))||session.core.wasm.spatial_body_count()!==0)return;
@@ -1156,6 +1157,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    const centerAttack=selected.target===center;
    const gateAttack=nativeShelteredPalisadeBirthTarget(game,animal,selected.target);
    const wallAttack=nativeShelteredSolidWallTarget(game,animal,selected.target);
+   if(!sheltered&&!wallAttack)return;
    if((game.biome==='manglares'||game.biome==='gran-rio')&&game.structures.length>1&&(!(centerAttack||gateAttack||wallAttack)||nativeGateOwners.length!==1||
       !nativeGateOwners.every(gate=>gate.gateOpen===0&&settledGateCheckpointPose(gate))))return;
    if(!centerAttack&&!gateAttack&&!wallAttack&&(!(desertIntroductory||nativeShelteredSavannaCropRaid(game,animal)||
@@ -1623,7 +1625,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   function gateRetreatCheckpoint({allowCollapsing=false}={}){
    if(!nativeWorkerLifecycle||!nativeBodies||!session.core.wasm.nav_animal_restore_gate_retreat||!civilShieldPhysicsAvailable())return null;
    const animal=game.raid?.animals[0],site=shelteredGateRetreatSubject(game,animal,{allowCollapsing});
-   if(!site||!settledAttackBarrier(site.target)||!game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))return null;
+   const ruinedSolid=site?.target.gate===false&&site.target.status==='ruined'&&
+     !session.wallBarrierIds(site.target.id).length&&nativeGateOwners.length===1&&settledGateCheckpointPose(nativeGateOwners[0]);
+   if(!site||!(ruinedSolid||settledAttackBarrier(site.target))||!game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))return null;
    const motion=planner.nativeAnimalCropState(animal.id);
    if((motion?.mode!==1&&motion?.mode!==2)||site.target.gate&&!motion.gateScoped||motion.arrived||
       motion.executedThrough!==game.elapsed||motion.body!==nativeBodies.id(animal.id)||
@@ -2247,6 +2251,15 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
          motion.executedThrough!==at)return false;
       return motion.mode===1||motion.mode===2&&planner.nativeAnimalCropRouteExecution(animal.id,{allowInitialTangent:true})?.binding.reference.endTime>end;
     };
+    const solidRaidWall=()=>!gate&&walls.length===1&&rate===1&&!expiringShield&&animal&&
+      walls[0].status==='collapsing'&&walls[0].material==='empalizada'&&
+      shelteredGateRetreatSubject(game,animal)?.target===walls[0]&&
+      nativeGateOwners.length===1&&settledGateCheckpointPose(nativeGateOwners[0])&&
+      game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id));
+    const retreatCurrent=()=>{
+      const route=solidRaidWall()&&planner.nativeAnimalCropRouteExecution(animal.id,{allowInitialTangent:true});
+      return route?.executedThrough===at&&route.binding.reference.endTime>end?route.binding:null;
+    };
     const targets=new Set(walls.map(wall=>wall.id));
     const wallsCurrent=()=>{
       const ending=game.structures.filter(item=>item.status==='collapsing'&&item.collapseRemaining-span<=1e-9);
@@ -2289,11 +2302,25 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         !(kind===14&&game.tasks.some(task=>task.id===worker.taskId&&targets.has(task.targetId)));
     };
     if(!nativeWorkerLifecycle||!nativeBodies||!planner.prepareNativeSolidWallRuin||!nativeProduction||
-       !nativeResourcePreparation||!nativeIntentControl||(gate?!gateCurrent():!!game.raid)||!civilShieldPhysicsAvailable()||
+       !nativeResourcePreparation||!nativeIntentControl||(gate?!gateCurrent():game.raid&&!solidRaidWall())||!civilShieldPhysicsAvailable()||
        !game.workers.length||!(game.workers.every(worker=>workerCurrent(worker,true))||acquiredTask())||
        !wallsCurrent()||expiringShield&&game.spells.filter(spell=>spell.kind==='shield').length!==1)return null;
     if(centerRuinAdvance||shieldAdvance||nativeStructurePreparation||encounterDraftAdvance)
       throw Error('Native wall ruin cannot share another advance owner');
+    const retreat=retreatCurrent(),queued=solidRaidWall()&&planner.nativeAnimalCropState(animal.id);
+    if(queued?.mode===1&&queued.retreat&&queued.executedThrough===at){
+      // Publish the exact acquired Retreat before preparing the wall's next
+      // packet. Game will retry the same unspent substep after that publication.
+      return nativeProduction.wake(animal.id).then(result=>{
+        const route=retreatCurrent(),motion=nativeProduction.unpublishedAnimalMotion(animal.id,sequence);
+        if(game.elapsed!==at||!route||route.reference.bodyId!==queued.body||
+           route.reference.requestSequence!==queued.requestSequence||motion?.reference.kind!==26||
+           !sameNativeWorldBoundary(motion.reference.worldBoundary,route.reference.worldBoundary))
+          throw Error('Solid wall ruin awaits its exact Retreat: '+result?.status);
+        return {version:1,kind:26,actorId:route.reference.actorId,worldBoundary:route.reference.worldBoundary};
+      });
+    }
+    if(queued&&!retreat)throw Error('Solid wall ruin has no live Retreat through its substep');
     const consumer=nativeIntentControl,resources=nativeResourcePreparation;
     const owner={controller:new AbortController(),consumer,resources,receipt:null};
     const pendingApproach=awaitingPairedGateApproach();
@@ -2307,7 +2334,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const signal=owner.controller.signal;
     const currentCut=()=>!closed&&!signal.aborted&&!owner.lossRequested&&at===game.elapsed&&consumer===nativeIntentControl&&
       resources===nativeResourcePreparation&&centerRuinAdvance===owner;
-    const current=()=>currentCut()&&wallsCurrent()&&(!gate||gateCurrent())&&game.workers.every(worker=>workerCurrent(worker));
+    const current=()=>currentCut()&&wallsCurrent()&&(!gate||gateCurrent())&&
+      (!retreat||retreatCurrent()?.assignmentSequence===retreat.assignmentSequence)&&game.workers.every(worker=>workerCurrent(worker));
     return (async()=>{
       let draft,prepared,hold;
       try{
@@ -2332,7 +2360,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         }
         if(!current())throw Error('Native wall ruin source changed');
         planner.flushTaskEvents();planner.flushNativeIntentControl();
-        if(gate){
+        if(gate||retreat){
           const motion=nativeProduction.unpublishedAnimalMotion(animal.id,sequence);
           const ref=motion?.reference,successor=ref?.purpose==='center'&&nativeGateCollapseSuccessor(game,animal);
           // A route that finishes acquisition during quiescence needs its
@@ -2342,8 +2370,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
              successor.center.id==='structure-'+ref.targetId))
             return {version:1,kind:26,actorId:ref.actorId,worldBoundary:ref.worldBoundary};
         }
-        draft=gate?planner.prepareNativeGateRuin(gate,end):planner.prepareNativeSolidWallRuin(walls,end,expiringShield,rate);
-        if(!draft)throw Error('Native gate ruin awaits its acquired animal route');
+        draft=gate?planner.prepareNativeGateRuin(gate,end):planner.prepareNativeSolidWallRuin(walls,end,expiringShield,rate,retreat);
+        if(!draft)throw Error('Native wall ruin awaits its acquired animal route');
         const template=draft.resources.nativeBarrierAddition;
         owner.uncommitted={at,worldBoundary:template.collapse.previous,
           ...([12,13].includes(template.version)?{gateApproach:template}:{}),

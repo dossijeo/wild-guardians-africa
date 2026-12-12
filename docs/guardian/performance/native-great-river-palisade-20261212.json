@@ -374,7 +374,31 @@
       "standaloneSha256": "42d611f07918fc3cdfb075ee775a577024a48e692240c4c2b038097abdca5191",
       "pthreadSha256": "da77538f4d1957bd54dd7825a8714c689bdaf7227d207ae9ab53fc4ca0ec58ea"
     },
-    "limits": "This qualification covers the surviving fixed Palisade piece with the civil worker sheltered. The lethal blow with overlapping topology retirement, other materials and integrated cadence are open."
+    "limits": "This qualification covers the surviving fixed Palisade piece with the civil worker sheltered. See solidWallRuin for the terminal hit."
+  },
+  "solidWallRuin": {
+    "base": "66b774a82765f687c2c3676c66c003895f2ce5c5",
+    "fixture": "The real Gran Río 712 paid-enclosure checkpoint starts before the raid. The test applies 120 prior damage to structure-6 using hitStructure, leaving 80 of 200 HP. The browser uses its ordinary initial camera and public Continue. The two raid hits deal 20 each.",
+    "source": {"wallId": "structure-6", "proxy": 4, "actor": "animal-22", "body": 1, "protectedGate": "structure-5", "wallHpAtCollapse": 40},
+    "deterministicHost": {
+      "test": "tests/native-great-river-palisade-attack.test.js",
+      "savedCollapse": "Restores the live Retreat from a saved collapsing wall, spends the same wall substep, and emits no extra hit.",
+      "retreatPending": "Consumes the new Retreat publication before retrying the same unspent 20 ms substep. The admitted wall-removal packet then keeps that exact route.",
+      "lossBeforeReady": {"cancelledTicket": 11, "replacementSourceTicket": 10, "newRemovalTicket": 12, "cut": 398.34181618885754, "ruined": 398.3618161888575},
+      "lossAfterFirstSubmit": {"removalTicket": 11, "replacementWallHp": 0, "body": 1, "newHits": 0}
+    },
+    "nvidia": {
+      "adapterVendor": "nvidia",
+      "ordinaryContinue": {"strikeTimes": [386.3018161888685, 395.0518161888605], "ruined": 396.45181618885925, "firstRemovalFrame": 125, "removalTicket": 11, "acquiredRetreatTicket": 10, "drawUniformTicket": 9, "firstRemovalRetreatAge": 0.00999999977648258, "raidEnded": 400.32181618885573, "drained": true},
+      "lossBeforeReady": {"lostPacket": 135, "cancelledTicket": 11, "replacementFrame": 1, "replacementSourceTicket": 10, "replacementClock": 395.4918161888601, "retryFrame": 4, "newRemovalTicket": 12, "ruined": 395.5018161888601, "body": 1, "raidEnded": 399.3718161888566, "drained": true},
+      "lossAfterGoBeforeSubmit": {"lostPreparedFrame": 117, "oldRemovalFrameSubmitted": false, "ruined": 397.851816188858, "retainedRemovalTicket": 11, "replacementFrame": 1, "replacementClock": 398.0518161888578, "replacementRetreatAge": 0.209999993443489, "body": 1, "raidEnded": 401.72181618885446, "drained": true}
+    },
+    "packagedWebGpuWorkerBuild": "passed",
+    "binaries": {
+      "standaloneSha256": "6464d8dfa9a24ef19aa7656892212d2676aed35a58fc641432d0647b8c1ba7ff",
+      "pthreadSha256": "7f7c9cb35a1d613ca7f8e83043d4f9a5ea8459d8350deecca3a72cf91e633ac0"
+    },
+    "limits": "The fatal second hit exhausts the attack budget. An earlier collapse with a live target successor and the integrated cadence campaign remain open. The drain receipt is for the renderer that reaches the menu."
   },
   "saveSha256": "1a9449fccfd2205248755bc0f6d03c705e100e963406743949e081c56e2a985f",
   "limitations": "The animal bypasses the closed Palisade and attacks the center. The directGateAttack entry qualifies a separate fixture. Cadence remains unverified. The replacement drain acknowledgements do not account for the lost device's resources by identity."

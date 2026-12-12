@@ -333,10 +333,14 @@ struct NativeAnimalRouteRequest {
   std::shared_ptr<const NativeAnimalRouteRequest> collapsingGateSource;
  bool restoredCollapsingGate=false;
  int wallBarrier=0;
+ uint64_t restoredRetreatWall=0;
+ int restoredRetreatBarrier=0;
 };
 struct NativeAnimalRouteOrigin {std::array<double,24> header{};uint64_t ticket=0;};
 struct NativeAnimalRouteBinding {
  NativeAnimalRouteOrigin prepared,actual;uint64_t assignmentSequence=0;
+ uint64_t retreatWall=0;
+ int retreatWallBarrier=0;
  std::shared_ptr<const NativeAnimalRouteRequest> source;
  std::shared_ptr<const NativeHomeRouteBinding> flightHome;
 };
@@ -591,6 +595,7 @@ struct PendingBarrierProposal {
     double end,rate;
     std::optional<SpatialWallShieldExpiry> shield;
     size_t next=0;
+    std::optional<CenterCollapse> retreat;
   };
   std::optional<SolidWallCollapse> solidWallCollapse;
   struct WorkdayShield {
@@ -3133,8 +3138,31 @@ static bool solidWallRuinCivilCohortCurrent(const IntentState& s,uint64_t wall,d
   }
   return true;
 }
-static bool solidWallRuinOwnerCurrent(const IntentState& s,uint64_t entity,const float* shape,double end){
-  if(!solidWallRuinCivilCohortCurrent(s,entity,end))return false;
+extern "C" int nav_intent_worker_inactive(double actor);
+static bool solidWallRuinRetreatCurrent(IntentState& s,const PendingBarrierProposal::CenterCollapse& route,
+    uint64_t wall,int barrier){
+  if(spatial_world_biome()!=2||!route.binding||route.binding->retreatWall!=wall||
+     route.binding->retreatWallBarrier!=barrier||s.workers.size()!=1||
+     nav_intent_worker_inactive(double(s.workers.begin()->first))!=1||
+     !centerRuinSourceCurrent(s,route))return false;
+  const auto& intent=s.activeIntents.at(route.actor);
+  SpatialBodyView body;
+  return intent.retreat&&spatialReadBody(route.body,body)&&body.kind==1&&body.flags==1&&
+    body.r==route.binding->source->radius;
+}
+static std::optional<PendingBarrierProposal::CenterCollapse> solidWallRuinRetreat(IntentState& s,
+    uint64_t wall,int barrier,double end){
+  if(s.activeIntents.size()!=1)return {};
+  const auto& [actor,intent]=*s.activeIntents.begin();
+  if(!intent.animal||!intent.retreat||intent.slot>=s.routeSlots.size())return {};
+  const auto& route=s.routeSlots[intent.slot];
+  const auto& binding=route.animalRouteBinding;
+  if(!binding)return {};
+  PendingBarrierProposal::CenterCollapse source{actor,route.reservationBody,intent.slot,intent.generation,
+    binding->assignmentSequence,binding->actual.ticket,end,binding,nullptr,nullptr};
+  return solidWallRuinRetreatCurrent(s,source,wall,barrier)?std::make_optional(source):std::nullopt;
+}
+static bool solidWallRuinOwnerCurrent(const IntentState& s,uint64_t entity,const float* shape){
   const auto found=s.targets.find(entity);
   if(found==s.targets.end())return false;
   const auto& wall=found->second;
@@ -3149,14 +3177,17 @@ int stageSolidWallRuinBatch(const SpatialWorldProposalInput& input,const std::ve
      entities.empty()||entities.size()>1024||!std::isfinite(end)||end<=s.effectiveTime||end-s.effectiveTime>.02*rate+1e-9||
      input.kind!=2||input.mode!=int(entities.size())||input.integers.size()!=entities.size())return -2;
   if(shield&&!spatialShieldFootprintCurrent(shield->polygon,shield->x,shield->z,shield->radius))return -2;
+  const auto retreat=entities.size()==1&&!shield&&rate==1?
+    solidWallRuinRetreat(s,entities.front(),input.integers.front(),end):std::nullopt;
   std::set<uint64_t> unique;
   for(size_t i=0;i<entities.size();++i)
-    if(!unique.insert(entities[i]).second||!solidWallRuinOwnerCurrent(s,entities[i],shapes+i*6,end))return -2;
+    if(!unique.insert(entities[i]).second||!solidWallRuinOwnerCurrent(s,entities[i],shapes+i*6)||
+       (!retreat&&!solidWallRuinCivilCohortCurrent(s,entities[i],end)))return -2;
   const int result=spatialIntentStageWorld(input,nullptr,0,true);
   if(result==1){
     auto& p=s.barrierProposal;
     p.barrierAddition.reset();
-    p.solidWallCollapse=PendingBarrierProposal::SolidWallCollapse{entities,end,rate,shield};
+    p.solidWallCollapse=PendingBarrierProposal::SolidWallCollapse{entities,end,rate,shield,0,retreat};
   }
   return result;
 }
@@ -3182,7 +3213,8 @@ int takeSolidWallRuin(double session,double ticket,double entity,double end,Spat
   if(!p.pending||!p.solidWallCollapse||p.kind!=2||session!=p.session||ticket!=p.ticket)return -1;
   const auto& cut=*p.solidWallCollapse;
   if(cut.shield||cut.entities.size()!=1||entity!=double(cut.entities.front())||!solidWallRuinCutCurrent(s,p,end)||
-     !solidWallRuinCivilCohortCurrent(s,cut.entities.front(),end)||!solidWallRuinMotionCurrent(s,p,end))return -2;
+     !(cut.retreat?solidWallRuinRetreatCurrent(s,*cut.retreat,cut.entities.front(),p.worldInput.integers.front()):
+       solidWallRuinCivilCohortCurrent(s,cut.entities.front(),end))||!solidWallRuinMotionCurrent(s,p,end))return -2;
   out=std::move(p.worldInput);clearWorldMutationProposal(p);return 1;
 }
 int takeSolidWallRuinBatchStep(double session,double ticket,double entity,double end,int32_t& proxy){
@@ -6054,6 +6086,24 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_sheltered_gate_birth(double session,dou
 static bool shelteredRiverWallCohort(const IntentState& s,uint64_t center){
  return spatial_world_biome()==2&&s.workers.size()==1&&spatial_body_count()==1&&
    s.workers.begin()->second.center==center&&nav_intent_worker_inactive(double(s.workers.begin()->first))==1;
+}
+EMSCRIPTEN_KEEPALIVE int nav_animal_restore_solid_wall_retreat(double session,double actor,double body,double entity,int barrier,
+    double center,double exitX,double exitZ,double phase,double yaw){
+ auto& s=state();
+ if(session!=double(s.session)||!integer(actor)||!integer(body)||!integer(entity)||!integer(center)||barrier<=0)return -1;
+ const auto wall=s.targets.find(uint64_t(entity));
+ if(!shelteredRiverWallCohort(s,uint64_t(center))||wall==s.targets.end()||
+    !wall->second.active||!wall->second.damageKnown||wall->second.kind!=3||wall->second.status!=1||
+    s.gates.count(uint64_t(entity))||
+    !spatialGateProxyBarrierMatches(barrier,wall->second.x,wall->second.z,wall->second.shape*1.09,
+      .22*wall->second.wallDepthScale,wall->second.yaw,0))return -2;
+ const int restored=nav_animal_restore_retreat_request(actor,session,body,exitX,exitZ,phase,yaw);
+ if(restored==1){
+   auto& request=s.activeIntents.at(uint64_t(actor)).animalRouteRequest;
+   request->restoredRetreatWall=uint64_t(entity);
+   request->restoredRetreatBarrier=barrier;
+ }
+ return restored;
 }
 static int shelteredWallRoute(double session,double actor,double targetId,int barrier,
     double centerId,double bodyId,int count,double approachX,double approachZ,double yaw,double phase,int entering,bool cold){
