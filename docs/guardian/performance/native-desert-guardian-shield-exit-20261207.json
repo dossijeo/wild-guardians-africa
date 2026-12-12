@@ -1,0 +1,290 @@
+{
+  "preimage": "67449ad33fe0e7019999877721a1c166a32238e4",
+  "fixture": "tests/fixtures/desierto712-d1-guardian-shield-acquired-strike.json.gz",
+  "sha256": "09098aadad87b7221f45e946c76daafc6d7ad17221276a1cdb7b617e5aee2bf3",
+  "wasmSha256": {
+    "standalone": "ed54204d74abfe56c2d7722710ad7aeca3266daf82af5ea6d34e6bc966ec2055",
+    "pthread": "d99508f66dbbb0a2dc34bb79f380b053e3b59accb44fe96df5300587181dbbd5"
+  },
+  "cpu": {
+    "passed": 238,
+    "focusedPassed": 3,
+    "focusedRanOnFinalSource": true,
+    "release": {
+      "at": 434.64999999997116,
+      "dt": 0.010000000000000002,
+      "age": 4.049999999999994,
+      "duration": 4.05,
+      "remaining": 0,
+      "targets": [
+        [
+          "plant-3",
+          99,
+          -7
+        ],
+        [
+          "plant-5",
+          99,
+          -10
+        ]
+      ]
+    },
+    "red": "Native shield expiry lost its clock or polygon at the cut",
+    "shieldStillPresentTarget": "structure-2",
+    "exactExpiryTarget": "plant-3",
+    "cases": [
+      "cancel held READY and retry at exact time",
+      "loss after GO before submit",
+      "loss after submit"
+    ]
+  },
+  "packageCheck": {
+    "before": {
+      "files": 1251,
+      "bytes": 789976107
+    },
+    "after": {
+      "files": 1251,
+      "bytes": 789976740
+    },
+    "verifierLimits": {
+      "files": 1000,
+      "bytes": 500000000
+    }
+  },
+  "build": "Packaged Vite WebGPU Worker. Physical probes and build pin unrelated local edits in character-preload.js, destruction-native.js and scene.js to their HEAD versions.",
+  "nvidia": {
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing"
+    },
+    "scenario": "Continue in Desert 712 with the original protected strike, two sheltered civilians and a paid closed gate. QA sets remaining Shield time in the fixture, serializes the 50-ms batches and chooses a fixed attack clock. The release itself runs through real Game, Rapier, WASM and GPU Draw. The first submit ACK is withheld before device destruction.",
+    "fixtureTiming": {
+      "originalRemaining": 0.4000000000002064,
+      "adjustedRemaining": 14.19,
+      "attackRemaining": 4.3416668243708045
+    },
+    "castAt": 425.1499999999798,
+    "afterGoBeforeSubmit": {
+      "lastOriginalDraw": {
+        "sequence": 134,
+        "ticket": 2
+      },
+      "acquired": {
+        "version": 1,
+        "authorityEpoch": "584be5eb-c4b4-4bc4-985d-e29f83dfc7c4/1",
+        "nativeSession": 1,
+        "ticket": 3,
+        "effectiveTime": 436.7899999999692
+      },
+      "routeRequest": {
+        "version": 1,
+        "authorityEpoch": "584be5eb-c4b4-4bc4-985d-e29f83dfc7c4/1",
+        "nativeSession": 1,
+        "actorId": 18,
+        "bodyId": 1,
+        "targetId": 3,
+        "centerId": 2,
+        "requestSequence": 7,
+        "radius": 1.1,
+        "x": 97.19407982917114,
+        "z": -4.541946380236252,
+        "yaw": 7.577443419648217,
+        "phase": 51.680396402981465,
+        "centerX": 95,
+        "centerZ": 0,
+        "targetX": 99,
+        "targetZ": -7
+      },
+      "lossPublication": {
+        "kind": "lossJournal",
+        "cut": {
+          "version": 1,
+          "holdId": 163,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "584be5eb-c4b4-4bc4-985d-e29f83dfc7c4/1",
+            "nativeSession": 1,
+            "ticket": 3,
+            "effectiveTime": 436.7899999999692
+          },
+          "remainingSeconds": 0
+        },
+        "publicationSequence": 473,
+        "sequence": 472
+      },
+      "replacement": {
+        "sequence": 1,
+        "at": 436.7899999999692,
+        "phase": "recovery-exit",
+        "body": 1,
+        "quota": 2
+      },
+      "successor": {
+        "sequence": 4,
+        "body": 1,
+        "age": 0
+      },
+      "raidEnded": 489.4999999999213,
+      "absence": 224,
+      "drawDrains": 2
+    },
+    "lateControl": {
+      "fixtureTiming": {
+        "originalRemaining": 0.4000000000002064,
+        "adjustedRemaining": 14.6,
+        "attackRemaining": 4.3416668243708045
+      },
+      "castAt": 425.1499999999798,
+      "exitAt": 436.7899999999692,
+      "target": "structure-2",
+      "worldTicket": 2
+    },
+    "prepared": {
+      "version": 5,
+      "boundary": {
+        "version": 1,
+        "authorityEpoch": "a629ad45-7511-4f7f-8dae-fb43dd99f603/1",
+        "nativeSession": 1,
+        "ticket": 3,
+        "effectiveTime": 436.76999999996923
+      },
+      "previous": {
+        "version": 1,
+        "authorityEpoch": "a629ad45-7511-4f7f-8dae-fb43dd99f603/1",
+        "nativeSession": 1,
+        "ticket": 2,
+        "effectiveTime": 422.5999999999821
+      },
+      "initialClock": 855,
+      "intent": 6,
+      "end": 436.7899999999692,
+      "shield": {
+        "spell": {
+          "id": "spell-19",
+          "kind": "shield",
+          "x": 99,
+          "z": -7,
+          "radius": 1.95,
+          "remaining": 0.020000000000222253
+        },
+        "polygonId": 10
+      },
+      "guardian": {
+        "version": 2,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "a629ad45-7511-4f7f-8dae-fb43dd99f603/1",
+          "nativeSession": 1,
+          "ticket": 3,
+          "effectiveTime": 436.76999999996923
+        },
+        "polygonId": 10,
+        "revocation": 6,
+        "hitAt": 425.1499999999798,
+        "reference": {
+          "version": 1,
+          "kind": 27,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "a629ad45-7511-4f7f-8dae-fb43dd99f603/1",
+            "nativeSession": 1,
+            "ticket": 2,
+            "effectiveTime": 422.5999999999821
+          },
+          "sourceControlSequence": 4,
+          "endTime": 426.9416668243529,
+          "restore": {
+            "attackId": 25,
+            "clip": 3,
+            "duration": 4.541666824370623,
+            "remaining": 4.3416668243708045,
+            "requestedAt": 422.5999999999821
+          },
+          "clip": 3,
+          "duration": 4.541666824370623,
+          "actorId": 18,
+          "bodyId": 1,
+          "targetId": 3,
+          "centerId": 2,
+          "requestSequence": 4,
+          "radius": 1.1,
+          "x": 97.11923217773438,
+          "z": -4.473104953765869,
+          "phase": 51.680396402981465,
+          "yaw": 2.5017495777021943,
+          "targetX": 99,
+          "targetZ": -7,
+          "centerX": 95,
+          "centerZ": 0
+        }
+      }
+    },
+    "acquired": {
+      "version": 1,
+      "authorityEpoch": "a629ad45-7511-4f7f-8dae-fb43dd99f603/1",
+      "nativeSession": 1,
+      "ticket": 3,
+      "effectiveTime": 436.7899999999692
+    },
+    "routeRequest": {
+      "version": 1,
+      "authorityEpoch": "a629ad45-7511-4f7f-8dae-fb43dd99f603/1",
+      "nativeSession": 1,
+      "actorId": 18,
+      "bodyId": 1,
+      "targetId": 3,
+      "centerId": 2,
+      "requestSequence": 7,
+      "radius": 1.1,
+      "x": 97.19407982917114,
+      "z": -4.541946380236252,
+      "yaw": 7.577443419648217,
+      "phase": 51.680396402981465,
+      "centerX": 95,
+      "centerZ": 0,
+      "targetX": 99,
+      "targetZ": -7
+    },
+    "lostDraw": {
+      "sequence": 142,
+      "ticket": 3
+    },
+    "firstReplacement": {
+      "sequence": 1,
+      "elapsed": 436.7899999999692,
+      "ticket": 3,
+      "body": 1,
+      "phase": "recovery-exit",
+      "quota": 2,
+      "request": 7
+    },
+    "successor": {
+      "sequence": 4,
+      "elapsed": 440.1999999999661,
+      "body": 1,
+      "age": 0
+    },
+    "hits": [
+      {
+        "attackId": "attack-30",
+        "targetId": "plant-3",
+        "simulationTime": 448.29999999995874
+      },
+      {
+        "attackId": "attack-34",
+        "targetId": "structure-2",
+        "simulationTime": 457.6999999999502
+      }
+    ],
+    "raidEnded": 490.19999999992064,
+    "gate": {
+      "id": "structure-7",
+      "open": 0,
+      "hp": 60
+    },
+    "absence": 227,
+    "drawDrains": 2
+  },
+  "limitations": "Exact exit is qualified here for one protected crop approach in Desert with a reachable successor. Other targets and C4 cadence are outside the evidence."
+}

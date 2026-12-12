@@ -1,0 +1,100 @@
+{
+  "revision": "771ce98bf9ae2b03c2500f57385e00f743650a19",
+  "comparisonRevision": "d3c83ded904f03d752b241de29c5e0dbac277f27",
+  "scope": "Desert 712, configured ordinary native worker profile. The same Continue save starts at 250.25 with a closed paid gate and a civil Home. The browser probes record selected WebGPU submissions, without capturing all RAF opportunities or establishing scene-wide cadence.",
+  "cpu": {
+    "test": "tests/native-desert-gated-night-flight.test.js",
+    "baselineFailure": "Draw must advance the leaf under pending Home18",
+    "regressionTestsPassed": 277
+  },
+  "openingPresentation": {
+    "raidSpawnAt": 251.75000000002646,
+    "motorEnd": 252.26683788039986,
+    "gateId": 7,
+    "bodyId": 1,
+    "executedPoseAtSpawn": {
+      "x": 98.19047595948908,
+      "z": -8,
+      "walkPhase": 79.02017860369007
+    },
+    "lastGateSampleBeforeSpawn": {
+      "sequence": 41,
+      "clockElapsed": 251.7000000000268,
+      "gateElapsed": 251.69999992850123
+    },
+    "baselineQualifyingSamples": 0,
+    "samples": [
+      {
+        "sequence": 41,
+        "clockElapsed": 251.8900000000265,
+        "gateElapsed": 251.8899999857217,
+        "homeElapsed": 251.7499998808175,
+        "homeAge": 1.4999998807907104,
+        "wallMillisecondsSinceLastPreSpawnSample": 398.565185546875
+      },
+      {
+        "sequence": 41,
+        "clockElapsed": 252.1710051269796,
+        "gateElapsed": 252.17100501063166,
+        "homeElapsed": 251.7499998808175,
+        "homeAge": 1.4999998807907104,
+        "wallMillisecondsSinceLastPreSpawnSample": 541.81005859375
+      }
+    ]
+  },
+  "browser": {
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing"
+    },
+    "flightHome": {
+      "sequence": 44,
+      "elapsed": 258.2500000000254,
+      "bodyId": 1,
+      "gateId": 7
+    },
+    "shared": {
+      "sequence": 45,
+      "elapsed": 259.95000000002386,
+      "rate": 1,
+      "animalBodyId": 2,
+      "animalFirstAge": 0
+    },
+    "home19At": 268.8000000000158,
+    "hits": [
+      {
+        "attackId": "attack-38",
+        "at": 301.6999999999859,
+        "hp": 580
+      },
+      {
+        "attackId": "attack-41",
+        "at": 308.7499999999795,
+        "hp": 560
+      }
+    ],
+    "raidEndedAt": 324.1399999999655,
+    "absence": {
+      "sequence": 394,
+      "elapsed": 324.43999999996555,
+      "rate": 5
+    },
+    "survivingCrops": [
+      "plant-3",
+      "plant-5"
+    ],
+    "ledgerBalance": 230,
+    "drained": true,
+    "pageErrors": [],
+    "consoleDiagnostics": [
+      "/favicon.ico Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "/favicon.ico Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  "sha256": {
+    "native-desert-moving-gate-visible-replay-20261201-extended.json": "b69e523dda99cf463c4d8e7fc3108c6db5239b8f048915e43329aa7fb6276560",
+    "replay-before.tap": "90b2cb1f5fa4a7de5bd662c7089c795bd3c30de34bad9c3f6a2ad8fbef0288b9",
+    "replay-regression.tap": "8f878e43697eca84f04ee142568686dab7cc6a0ee088d60425d94ee8a0dcaf07",
+    "moving-night.save.json": "010c279da111253066d1f441f2ba12e8f3e4c34729ddd88958eed6d2cde522ab"
+  }
+}

@@ -1,0 +1,612 @@
+{
+  "canvas": [
+    832,
+    512
+  ],
+  "sampling": "Common material-ID interiors eroded by four axial neighbours. RGB MAE in sRGB bytes and linear Rec.709 luminance. Palette IDs on the rendered WebGPU animal: magenta body, green mane, cyan oral, red eyelid. Antialiased edges are separate.",
+  "subjects": {
+    "warthog": {
+      "rect": {
+        "left": 280,
+        "top": 70,
+        "width": 260,
+        "height": 330
+      },
+      "save": "../warthog/estuary-warthog-strike.json.gz",
+      "saveSha256": "52d25ad34fbb89829c7d45bf236eb120b266715934836044ea206f0cbd23b467",
+      "camera": {
+        "position": [
+          100.29004821777343,
+          6.019999933242798,
+          12.663148212432862
+        ],
+        "target": [
+          97.19004821777344,
+          4.369999933242798,
+          7.863148212432861
+        ],
+        "biome": "manglares",
+        "quality": "media",
+        "clock": 395.3999999999928,
+        "elapsed": 395.39999999995587,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "draws": [
+        77,
+        70
+      ],
+      "stats": {
+        "subject": "warthog",
+        "gl": 27677,
+        "gpu": 27592,
+        "common": 26780,
+        "interior": 25710,
+        "bounds": [
+          306,
+          90,
+          516,
+          375
+        ],
+        "warthog-after": {
+          "mae": 9.522131466355503,
+          "p95": 26.666666666666668,
+          "Y": 0.01559029885494853,
+          "refY": 0.018354715223608646,
+          "draw": 77
+        },
+        "warthog-copy-final": {
+          "mae": 8.593219240243744,
+          "p95": 25,
+          "Y": 0.012869434893191178,
+          "refY": 0.018354715223608646,
+          "draw": 70
+        }
+      },
+      "groups": {
+        "body": {
+          "pixels": 25537,
+          "error": [
+            8.639137982796658,
+            8.60533082716621
+          ],
+          "luminance": [
+            0.018426018886952486,
+            0.012901489976239517,
+            0.012922925588134002
+          ],
+          "bright": [
+            0,
+            0,
+            0
+          ],
+          "atLeast20Different": 0
+        },
+        "all": {
+          "pixels": 25710,
+          "error": [
+            9.522131466356486,
+            8.593219240244164
+          ],
+          "luminance": [
+            0.018354715223608646,
+            0.01559029885494853,
+            0.012869434893191178
+          ],
+          "bright": [
+            0,
+            101,
+            0
+          ],
+          "atLeast20Different": 173
+        },
+        "edge": {
+          "pixels": 72,
+          "error": [
+            82.0925925925926,
+            7.16203703703703
+          ],
+          "luminance": [
+            0.006879893989578159,
+            0.16185601276223602,
+            0.003936851712239029
+          ],
+          "bright": [
+            0,
+            0,
+            0
+          ],
+          "atLeast20Different": 72
+        },
+        "mane": {
+          "pixels": 101,
+          "error": [
+            181.04620462046216,
+            6.551155115511554
+          ],
+          "luminance": [
+            0.008506254610129839,
+            0.5911643675110555,
+            0.0057125449157014565
+          ],
+          "bright": [
+            0,
+            101,
+            0
+          ],
+          "atLeast20Different": 101
+        }
+      },
+      "vertexColorsOnly": {
+        "pixels": 25710,
+        "error": [
+          9.522131466356486,
+          9.522131466356486
+        ],
+        "luminance": [
+          0.018354715223608646,
+          0.01559029885494853,
+          0.01559029885494853
+        ],
+        "bright": [
+          0,
+          101,
+          101
+        ],
+        "atLeast20Different": 0
+      },
+      "frame": [
+        {
+          "sequence": 77,
+          "clockElapsed": 395.39999999995587,
+          "presentationElapsed": 395.3999938964844,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "ebaecf14-03ad-45ba-a761-8a5af85e8c28/1",
+            "nativeSession": 1,
+            "ticket": 2,
+            "effectiveTime": 395.39999999995587
+          },
+          "bindings": [
+            {
+              "nativeAnimalCrop": {
+                "version": 1,
+                "kind": 27,
+                "worldBoundary": {
+                  "version": 1,
+                  "authorityEpoch": "ebaecf14-03ad-45ba-a761-8a5af85e8c28/1",
+                  "nativeSession": 1,
+                  "ticket": 1,
+                  "effectiveTime": 395.39999999995587
+                },
+                "sourceControlSequence": 3,
+                "endTime": 399.54166682432685,
+                "purpose": "center",
+                "restore": {
+                  "attackId": 9,
+                  "clip": 3,
+                  "duration": 4.541666824370623,
+                  "remaining": 4.141666824370986,
+                  "requestedAt": 395.39999999995587
+                },
+                "clip": 3,
+                "duration": 4.541666824370623,
+                "actorId": 6,
+                "bodyId": 1,
+                "targetId": 2,
+                "centerId": 2,
+                "requestSequence": 3,
+                "radius": 1.1,
+                "x": 97.19004821777344,
+                "z": 7.863148212432861,
+                "phase": 24.166281727587283,
+                "yaw": -2.641592213102789,
+                "targetX": 94.59110991546882,
+                "targetZ": 3.105828541230249,
+                "centerX": 94.59110991546882,
+                "centerZ": 3.105828541230249
+              },
+              "relativeTime": 0,
+              "semantic": "relative",
+              "epoch": 395.39999999995587,
+              "executionEpoch": 395.39999999995587,
+              "elapsed": 395.39999999995587
+            }
+          ]
+        },
+        {
+          "sequence": 70,
+          "clockElapsed": 395.39999999995587,
+          "presentationElapsed": 395.3999938964844,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "de8237a0-da47-49d6-a9a1-eb9425be4ddb/1",
+            "nativeSession": 1,
+            "ticket": 2,
+            "effectiveTime": 395.39999999995587
+          },
+          "bindings": [
+            {
+              "nativeAnimalCrop": {
+                "version": 1,
+                "kind": 27,
+                "worldBoundary": {
+                  "version": 1,
+                  "authorityEpoch": "de8237a0-da47-49d6-a9a1-eb9425be4ddb/1",
+                  "nativeSession": 1,
+                  "ticket": 1,
+                  "effectiveTime": 395.39999999995587
+                },
+                "sourceControlSequence": 3,
+                "endTime": 399.54166682432685,
+                "purpose": "center",
+                "restore": {
+                  "attackId": 9,
+                  "clip": 3,
+                  "duration": 4.541666824370623,
+                  "remaining": 4.141666824370986,
+                  "requestedAt": 395.39999999995587
+                },
+                "clip": 3,
+                "duration": 4.541666824370623,
+                "actorId": 6,
+                "bodyId": 1,
+                "targetId": 2,
+                "centerId": 2,
+                "requestSequence": 3,
+                "radius": 1.1,
+                "x": 97.19004821777344,
+                "z": 7.863148212432861,
+                "phase": 24.166281727587283,
+                "yaw": -2.641592213102789,
+                "targetX": 94.59110991546882,
+                "targetZ": 3.105828541230249,
+                "centerX": 94.59110991546882,
+                "centerZ": 3.105828541230249
+              },
+              "relativeTime": 0,
+              "semantic": "relative",
+              "epoch": 395.39999999995587,
+              "executionEpoch": 395.39999999995587,
+              "elapsed": 395.39999999995587
+            }
+          ]
+        }
+      ]
+    },
+    "hyena": {
+      "rect": {
+        "left": 340,
+        "top": 130,
+        "width": 240,
+        "height": 270
+      },
+      "save": "../savanna-hyena-strike.json.gz",
+      "saveSha256": "b3ac17cfddb1fdf7a40cee1aa92ce81bdad54f284db26ba5dd8b84e2f06189f4",
+      "camera": {
+        "position": [
+          86.1,
+          9.368869972229003,
+          8.2390766620636
+        ],
+        "target": [
+          83,
+          7.718869972229004,
+          3.4390766620635986
+        ],
+        "biome": "sabana",
+        "quality": "media",
+        "clock": 496.6755832075921,
+        "elapsed": 1096.6755832072004,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "draws": [
+        92,
+        93
+      ],
+      "stats": {
+        "subject": "hyena",
+        "gl": 16690,
+        "gpu": 16652,
+        "common": 16042,
+        "interior": 15162,
+        "bounds": [
+          393,
+          163,
+          531,
+          380
+        ],
+        "hyena-after": {
+          "mae": 15.125379237567603,
+          "p95": 45,
+          "Y": 0.030085735468391384,
+          "refY": 0.030571643608143406,
+          "draw": 92
+        },
+        "hyena-copy-final": {
+          "mae": 13.268851954447522,
+          "p95": 39.666666666666664,
+          "Y": 0.025086104037876547,
+          "refY": 0.030571643608143406,
+          "draw": 93
+        }
+      },
+      "groups": {
+        "mane": {
+          "pixels": 117,
+          "error": [
+            156.014245014245,
+            15.438746438746428
+          ],
+          "luminance": [
+            0.011614048499266096,
+            0.4460958809104016,
+            0.008446654660288232
+          ],
+          "bright": [
+            0,
+            69,
+            0
+          ],
+          "atLeast20Different": 117
+        },
+        "all": {
+          "pixels": 15162,
+          "error": [
+            15.125379237568536,
+            13.268851954448103
+          ],
+          "luminance": [
+            0.030571643608143406,
+            0.030085735468391384,
+            0.025086104037876547
+          ],
+          "bright": [
+            0,
+            71,
+            2
+          ],
+          "atLeast20Different": 324
+        },
+        "edge": {
+          "pixels": 207,
+          "error": [
+            71.05152979066018,
+            14.879227053140095
+          ],
+          "luminance": [
+            0.01517027782589492,
+            0.12610082674006398,
+            0.006076120004294091
+          ],
+          "bright": [
+            0,
+            0,
+            0
+          ],
+          "atLeast20Different": 207
+        },
+        "body": {
+          "pixels": 14838,
+          "error": [
+            13.2342409129717,
+            13.22927618277446
+          ],
+          "luminance": [
+            0.030935986602122652,
+            0.025465954439280243,
+            0.025482510714795927
+          ],
+          "bright": [
+            0,
+            2,
+            2
+          ],
+          "atLeast20Different": 0
+        }
+      },
+      "vertexColorsOnly": {
+        "pixels": 15162,
+        "error": [
+          15.125379237568536,
+          15.123818317725071
+        ],
+        "luminance": [
+          0.030571643608143406,
+          0.030085735468391384,
+          0.03008155464069099
+        ],
+        "bright": [
+          0,
+          71,
+          71
+        ],
+        "atLeast20Different": 2
+      },
+      "frame": [
+        {
+          "sequence": 92,
+          "clockElapsed": 1096.6755832072004,
+          "presentationElapsed": 1096.675537109375,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "64851066-daeb-484b-9199-ea6160443d86/1",
+            "nativeSession": 1,
+            "ticket": 2,
+            "effectiveTime": 1096.6755832072004
+          },
+          "bindings": [
+            {
+              "nativeAnimalCrop": {
+                "version": 1,
+                "kind": 27,
+                "worldBoundary": {
+                  "version": 1,
+                  "authorityEpoch": "64851066-daeb-484b-9199-ea6160443d86/1",
+                  "nativeSession": 1,
+                  "ticket": 1,
+                  "effectiveTime": 1096.6755832072004
+                },
+                "sourceControlSequence": 3,
+                "endTime": 1099.683916539292,
+                "purpose": "center",
+                "restore": {
+                  "attackId": 75,
+                  "clip": 1,
+                  "duration": 3.20833333209157,
+                  "remaining": 3.008333332091752,
+                  "requestedAt": 1096.6755832072004
+                },
+                "clip": 1,
+                "duration": 3.20833333209157,
+                "actorId": 36,
+                "bodyId": 1,
+                "targetId": 2,
+                "centerId": 2,
+                "requestSequence": 3,
+                "radius": 0.9,
+                "x": 83,
+                "z": 3.4390766620635986,
+                "phase": 24.71111636023194,
+                "yaw": 3.141592653589793,
+                "targetX": 83,
+                "targetZ": 0,
+                "centerX": 83,
+                "centerZ": 0
+              },
+              "relativeTime": 0,
+              "semantic": "relative",
+              "epoch": 1096.6755832072004,
+              "executionEpoch": 1096.6755832072004,
+              "elapsed": 1096.6755832072004
+            }
+          ]
+        },
+        {
+          "sequence": 93,
+          "clockElapsed": 1096.6755832072004,
+          "presentationElapsed": 1096.675537109375,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "4758183b-63d9-43bc-b90e-e05403d810a4/1",
+            "nativeSession": 1,
+            "ticket": 2,
+            "effectiveTime": 1096.6755832072004
+          },
+          "bindings": [
+            {
+              "nativeAnimalCrop": {
+                "version": 1,
+                "kind": 27,
+                "worldBoundary": {
+                  "version": 1,
+                  "authorityEpoch": "4758183b-63d9-43bc-b90e-e05403d810a4/1",
+                  "nativeSession": 1,
+                  "ticket": 1,
+                  "effectiveTime": 1096.6755832072004
+                },
+                "sourceControlSequence": 3,
+                "endTime": 1099.683916539292,
+                "purpose": "center",
+                "restore": {
+                  "attackId": 75,
+                  "clip": 1,
+                  "duration": 3.20833333209157,
+                  "remaining": 3.008333332091752,
+                  "requestedAt": 1096.6755832072004
+                },
+                "clip": 1,
+                "duration": 3.20833333209157,
+                "actorId": 36,
+                "bodyId": 1,
+                "targetId": 2,
+                "centerId": 2,
+                "requestSequence": 3,
+                "radius": 0.9,
+                "x": 83,
+                "z": 3.4390766620635986,
+                "phase": 24.71111636023194,
+                "yaw": 3.141592653589793,
+                "targetX": 83,
+                "targetZ": 0,
+                "centerX": 83,
+                "centerZ": 0
+              },
+              "relativeTime": 0,
+              "semantic": "relative",
+              "epoch": 1096.6755832072004,
+              "executionEpoch": 1096.6755832072004,
+              "elapsed": 1096.6755832072004
+            }
+          ]
+        }
+      ]
+    },
+    "worker": {
+      "rect": {
+        "left": 340,
+        "top": 145,
+        "width": 190,
+        "height": 246
+      },
+      "save": "../desert-millet-harvest.json.gz",
+      "saveSha256": "5eec424feb5b75dd3f9f1cc3ba63ec3443c17dd7e4d994801396eefb6fb1c1fd",
+      "camera": {
+        "position": [
+          -10.9,
+          19.628699493408202,
+          18.600000190734864
+        ],
+        "target": [
+          -14,
+          17.978699493408204,
+          13.800000190734863
+        ],
+        "biome": "desierto",
+        "quality": "media",
+        "clock": 109.39999999999947,
+        "elapsed": 19.39999999999992,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "draws": [
+        62,
+        69
+      ],
+      "stats": {
+        "subject": "worker",
+        "gl": 5529,
+        "gpu": 5657,
+        "common": 3861,
+        "interior": 3198,
+        "bounds": [
+          389,
+          194,
+          440,
+          354
+        ],
+        "worker-after": {
+          "mae": 30.655722326454033,
+          "p95": 78.33333333333333,
+          "Y": 0.05831866897939758,
+          "refY": 0.08812001298218931,
+          "draw": 62
+        },
+        "worker-copy-final": {
+          "mae": 28.62810089639358,
+          "p95": 75.33333333333333,
+          "Y": 0.060603135307825844,
+          "refY": 0.08812001298218931,
+          "draw": 69
+        }
+      }
+    }
+  }
+}

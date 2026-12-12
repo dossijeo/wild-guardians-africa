@@ -1,0 +1,90 @@
+{
+  "baseline": "53477937cfbe40f441e6dc5f3c2ac83607d96f44",
+  "scope": "A civil planting task requests the stop of an acquired Idle22 stroll. Draw is lost before Stop12 GO. The wall is still animating in the physical run.",
+  "deterministic": {
+    "newCases": 4,
+    "retirementOrders": 2,
+    "withoutWall": true,
+    "idle21Peer": true,
+    "retainsStrollAndWallClocks": true,
+    "usesNewStopTicket": true,
+    "keepsBodyAndSingleWaterEvent": true,
+    "baseline": {
+      "failed": 4,
+      "sha256": "c4af185e30d451234e7a16383e81f87013a6168259617ac1699564dbebb63a8b"
+    }
+  },
+  "nvidia": {
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing"
+    },
+    "heldAt": 15.769999999999877,
+    "firstFrame": 1,
+    "retiredFloor": 529,
+    "acquiredStroll": {
+      "ticket": 18,
+      "bodyId": 1,
+      "assignment": 11,
+      "age": 0.03999999910593033
+    },
+    "wall": {
+      "id": "structure-749",
+      "origin": 15.64999999999988,
+      "age": 0.11999999731779099,
+      "ticket": 12,
+      "obstacle": 115,
+      "paymentId": "repair:task-1000000",
+      "coins": 10
+    },
+    "discardedStopTicket": 19,
+    "recoveredStopTicket": 21,
+    "recoveredTaskTicket": 23,
+    "resumedAt": 33.47000000000208,
+    "water": {
+      "targetId": "plant-1000001",
+      "actor": "worker-900011",
+      "at": 33.3600000000021
+    },
+    "balance": {
+      "n": "99985",
+      "d": "1"
+    },
+    "drains": 2,
+    "pageErrors": [],
+    "httpErrors": [],
+    "raw": "native-desert-pending-stop12-wall-loss-20261201-r2-extended.json",
+    "rawSha256": "d4d034b4082c55f8c1d635398a825f79a04912b101c2ddd10132261d749fde78"
+  },
+  "regression": {
+    "passed": 320,
+    "failedAfterRerun": 0,
+    "aggregate": {
+      "passed": 319,
+      "failed": 1,
+      "skipped": 0,
+      "sha256": "9ab1194a38f20616bd91fdd53cb30dc87949ebd6e85c6ac993b9324922466865"
+    },
+    "focusedTimeoutRerun": {
+      "name": "paused ordinary Harvest discards late Carry READY and settles the original crop once after resume",
+      "passed": 1,
+      "sha256": "f1e4af33b2b7e33008c010a4af35799d512a245ca9ad387b5c181ef125761107",
+      "baselinePassed": 1,
+      "baselineSha256": "d6403ced9471cbaad2c5c5a3c02db877a1931591b96aff6b667311fda56907e0"
+    }
+  },
+  "productionBuild": {
+    "modules": 760,
+    "seconds": 130,
+    "sha256": "3fd3e083a0fdda70ab190f3678b4885180f03e907f50ea40aa58259aa56b2304"
+  },
+  "evidence": {
+    "harnessSha256": "de10c842bfbfaa0978d596fddbf6721c2316bcea2053ddc2ffb9db21a6d3662b",
+    "saveSha256": "81dea82050877d506a566150ecf20eafe00a521534bd89837b11b31b80b4cdbf",
+    "firstRun": {
+      "raw": "native-desert-pending-stop12-wall-loss-20261201-extended.json",
+      "sha256": "26ffd467c5efc628b5a37adaa4abd7911b3329439ab6a7371e60953a5f041737",
+      "result": "The replacement presented Idle22 and the wall. The harness also withheld the new Stop12 READY on the replacement."
+    }
+  }
+}

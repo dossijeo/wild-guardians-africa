@@ -1,0 +1,145 @@
+{
+  "hardware": {
+    "path": ".cache/regional-gate-close/mangrove-retired-reservation-nvidia.json",
+    "sha256": "4fd64f0059ffe1ccbb4584cfca447b9c91f45b562de02a5e57e6651cab8a15e4"
+  },
+  "input": {
+    "path": ".cache/regional-gate-support/mangrove-farm.save.json",
+    "sha256": "269a395e9c93ccf1ecf6981d6c457f87d1d42b0d49ae1fac7b2ead46040ed6f0"
+  },
+  "harness": {
+    "path": ".cache/regional-gate-close/browser.mjs",
+    "sha256": "625bf36862e9072c9b3b93925b4c79f53faa4560ee581ffade4ec7d5e9fbf545"
+  },
+  "standalone": {
+    "path": "src/world/wild-engine/spatial-savanna.wasm",
+    "sha256": "1875bf107bceb687c15669c33feb9ab8818ee54f0b997d02cf552cef332a7315"
+  },
+  "pthread": {
+    "path": "public/wild-engine/spatial-threaded.wasm",
+    "sha256": "605798c099c2dd545edb1d67aecd88055a448162d55f562ef06b71fd26e51db9"
+  },
+  "sources": [
+    {
+      "path": "src/world/wild-engine/spatial-gate-crossings.h",
+      "sha256": "1a2867da3d88bd6261ec86cf03d8aa1c76be89febdb877a9dba50204a5b55d7d"
+    },
+    {
+      "path": "src/world/wild-engine/spatial-intent-state.cpp",
+      "sha256": "16452819f7e6ea902f5c54b6ed5362f8488c2a45f89085fd7f0b844d6268cac0"
+    }
+  ],
+  "cpuSuite": {
+    "path": ".cache/regional-gate-close/impact.tap",
+    "sha256": "d3ba50b2530d33f7a1891523de54ecbb5d972bc8557c540f5292008f38d96ba2"
+  },
+  "automaticCloseExperiment": {
+    "enabledInProduct": false,
+    "source": {
+      "t": 41.60000000000078,
+      "x": 87,
+      "z": -7,
+      "id": "worker-7",
+      "admission": "native-idle",
+      "gate": 1,
+      "workerState": "idle",
+      "hits": 0
+    },
+    "curve": [
+      41.60000000000078,
+      1,
+      42.200000000000784,
+      0
+    ],
+    "readyLoss": {
+      "version": 2,
+      "pendingGateMotion": true,
+      "members": []
+    },
+    "goLoss": "Error: Cold gate loss changed its held source"
+  },
+  "comparison": {
+    "base": {
+      "path": ".cache/regional-gate-close/removal-base.tap",
+      "sha256": "e102d89dd24b6898ee586f595fb09e7aefe4b73f35d5b1f022f8b7a534cac8f0"
+    },
+    "candidate": {
+      "path": ".cache/regional-gate-close/removal-after.tap",
+      "sha256": "992ccafb7be389b2c59877fca666f07df917ff3ce8af57d67651092e76941b40"
+    },
+    "heldGateBefore": [
+      [
+        "structure-5",
+        [
+          {
+            "actorId": 7,
+            "bodyId": 1,
+            "routeHandle": {
+              "authorityEpoch": "28ca35fc-42af-428f-beb6-69ccc9ec3360/1",
+              "session": 1,
+              "slot": 0,
+              "generation": 2
+            },
+            "from": 1.1987097825531499,
+            "until": 6.156736367784662
+          }
+        ]
+      ]
+    ],
+    "releasedGateAfter": [
+      [
+        "structure-5",
+        []
+      ]
+    ]
+  },
+  "environment": "Public Continue in Edge on NVIDIA, classic Mangrove recipe. The QA clock holds the save time through the first submitted frame then runs ordinary advancement. Removal runs with normal command permissions after the Idle acquisition.",
+  "before": {
+    "frame": 490,
+    "at": 43.850000000000975,
+    "boundary": {
+      "version": 1,
+      "authorityEpoch": "4613ed5c-2cda-48ac-81da-301e1351c3b1/1",
+      "nativeSession": 1,
+      "ticket": 6,
+      "effectiveTime": 43.65000000000096
+    },
+    "worker": "worker-7",
+    "body": 1,
+    "gate": "structure-5",
+    "opening": 1
+  },
+  "after": {
+    "frame": 494,
+    "at": 44.50000000000103,
+    "boundary": {
+      "version": 1,
+      "authorityEpoch": "4613ed5c-2cda-48ac-81da-301e1351c3b1/1",
+      "nativeSession": 1,
+      "ticket": 8,
+      "effectiveTime": 44.30000000000101
+    },
+    "worker": "worker-7",
+    "body": 1,
+    "gate": null,
+    "gateBindings": [],
+    "event": {
+      "id": "event-11",
+      "type": "WallRemoved",
+      "targetId": "structure-5",
+      "refund": 20,
+      "presentation": {
+        "x": 64,
+        "z": 0
+      },
+      "simulationTime": 44.30000000000101
+    },
+    "refund": {
+      "n": "20",
+      "d": "1"
+    }
+  },
+  "drain": {
+    "disposed": true
+  }
+}

@@ -1,0 +1,119 @@
+{
+  "base": "dcc79bd533bd16570dd1764eafa282de593728fc",
+  "fixture": "tests/fixtures/desierto259-late-peer-dawn.json.gz",
+  "fixtureSha256": "a7916f8094f5c8ea7e734ab723d53da4263818d3febb546cd3a4c82df23bae45",
+  "reproduction": "tests/native-desert-second-night-gate-ruin.test.js: A paid wall can send the second-night hyena directly to the center while Home is moving",
+  "inputs": {
+    "peerGate": {"x": 60, "z": 1.3, "yaw": 0.15},
+    "solidWall": {"x": 55, "z": 20, "yaw": 0},
+    "selectedTarget": "structure-2",
+    "spawnTime": 926.2895194945065
+  },
+  "diagnosis": {
+    "base": "The moving Home admission rejected the center selected by Game when the wounded gate was still intact.",
+    "birthOnlyControl": "WASM accepted the center route. After attack-34 at 948.9, the finished-strike owner failed the cohort check because the hyena had two of its three original hits left.",
+    "candidate": "Verify the wounded gate from the first night's damage receipt and use paired center damage and impact events to account for spent hits. Retain the current native checks for the exact route, gate poses and finished strike."
+  },
+  "result": {
+    "engine": "Game and canonical WASM with the production authority, resource channel and deterministic Draw queue",
+    "programs": ["Approach26", "Strike27", "Approach26", "Strike27", "Approach26", "Strike27", "Retreat26"],
+    "animalBody": 2,
+    "homeArrivalCount": 1,
+    "centerHp": [600, 575, 550, 525],
+    "attacks": ["attack-34", "attack-37", "attack-40"],
+    "gateHp": [20, 60],
+    "solidWallHp": 100,
+    "ruinCount": 0,
+    "raidEndedCount": 1,
+    "raidEndedTime": 961.2999999995857
+  },
+  "restoredStrike": {
+    "checkpointTime": 950.6499999995954,
+    "checkpointSha256": "148d0f8307bbdea83c6e7cc936ee6490f33e00dd22398e1b3788237efd7aafe1",
+    "actor": 16,
+    "target": "structure-2",
+    "attackId": "attack-37",
+    "clip": 1,
+    "remaining": 1.5583333320930706,
+    "deterministic": "The first Draw frame has relative age zero at the saved clock, with the exact native Strike27 pose and remaining clip. All subsequent events, structure state and ledger match the uninterrupted control.",
+    "nvidia": {
+      "adapter": "nvidia/turing",
+      "entry": "Continue from the local save repository, ordinary WebGPU lifecycle with visual microevents disabled in QA",
+      "firstSubmit": 34,
+      "firstSubmitTime": 950.6499999995954,
+      "firstSubmitAge": 0,
+      "restoredAttackHitTime": 952.2199999995939,
+      "nextAttackId": "attack-41",
+      "nextAttackHitTime": 956.6499999995899,
+      "retreatAbsenceSubmit": 147,
+      "raidEndedTime": 965.0999999995822,
+      "drains": 2,
+      "errors": 0,
+      "comparison": "The same two remaining hits bring the center to 525 HP. Both gates, the wall and the ledger are retained. The next attack ID and the end time differ from the deterministic control."
+    }
+  },
+  "scheduledOpening": {
+    "checkpointTime": 927.0499999996168,
+    "checkpointSha256": "1bde6661683136c7fba4b2aa087ef58304adfaaa32a1687d50b73c436b58133a",
+    "gate": "structure-14",
+    "opening": 0,
+    "motorStart": 929.3049226982387,
+    "motorEnd": 929.9049226982387,
+    "liveOwner": "Home18",
+    "baseSaveAvailable": false,
+    "deterministic": "The resumed gate curve contains zero at the save and at the original start, and one at the original end. Home and the animal first draw at zero relative age with the saved poses and separate bodies. Every remaining Game event, structure and ledger entry matches continuous execution. The loader rejects an altered motor duration or a gate whose Home reservation was removed.",
+    "nvidia": {
+      "adapter": "nvidia/turing",
+      "entry": "Continue using both rebuilt WASM artifacts",
+      "jointFirstSubmit": 62,
+      "jointFirstSubmitTime": 927.0499999996168,
+      "homeAge": 0,
+      "animalAge": 0,
+      "gateWorldMatchesHome": true,
+      "retreatAbsenceSubmit": 350,
+      "raidEndedTime": 968.699999999579,
+      "gateHp": [20, 60],
+      "centerHp": 525
+    },
+    "postRaidFault": {
+      "message": "Native gate requires a prepared geometry or lifecycle transition",
+      "candidateLastConfirmedTime": 974.949999999579,
+      "publishedControl": {
+        "commit": "5b61dc169",
+        "entry": "Continue from the later Strike27 save with the published WASM",
+        "gate": "structure-5",
+        "time": 965.8999999995817,
+        "hp": 20,
+        "maxHp": 60,
+        "presentation": {"from": 0.6666666666666666, "to": 0.3333333333333333, "at": 361.9000000000141}
+      }
+    }
+  },
+  "settledDamagePresentation": {
+    "cause": "The motor was acquired on geometry already matching 20 of 60 HP. Its new binding rejected the older, fully elapsed damage stamp once that entity was republished.",
+    "rule": "Accept the elapsed damage stamp when its terminal fraction matches the resident damage. Keep the motor, geometry and morph clock, with no replay of the impact.",
+    "regression": {
+      "baseline": "The first publication of the historical stamp after motor binding throws.",
+      "passed": 55,
+      "coverage": "The old stamp is accepted with no morph or additional admission. An active stamp or different damage remains rejected, and an actual repair still starts its own curve."
+    },
+    "nvidia": {
+      "adapter": "nvidia/turing",
+      "entry": "Continue from the scheduled-opening save using the installed WASM, then let Hosted run through the next dawn",
+      "firstJointSubmit": 60,
+      "firstJointTime": 927.0499999996168,
+      "retreatAbsenceSubmit": 349,
+      "raidEndedTime": 967.9999999995798,
+      "nextDawnSubmit": 684,
+      "nextDawnTime": 1199.9999999994197,
+      "damagedGateId": 5,
+      "damagedGateTicket": 19,
+      "gateHp": [20, 60],
+      "centerHpAfterRaid": 525,
+      "drains": 2,
+      "authorityOrDrawErrors": 0
+    }
+  },
+  "cadenceReceipt": "native-desert-direct-center-cadence-20261206.json",
+  "remainingValidation": ["physical WebGPU cadence at 60 Hz with qualified presentation timing"]
+}

@@ -1,0 +1,1279 @@
+{
+  "revision": "eba42c870",
+  "scenario": {
+    "biome": "desierto",
+    "seed": 709,
+    "nativeWorldVersion": 1,
+    "entry": "Continuar"
+  },
+  "civilHome": {
+    "saveSha256": "a4610ae0f9d2e2b425ba395a61ba468c95475429b1e1b7f351be4d885a314e23",
+    "savedAt": 319.7999999999989,
+    "baseline": {
+      "diagnosis": "Home acquisition packet submitted. Surface remained at publication 1 with worker-7 pending-home-resources while waiting for the acquired worker projection. Main confirmed through 3. Surface timed out and closed during the reveal."
+    },
+    "fixed": {
+      "edgeVendor": "nvidia",
+      "architecture": "turing",
+      "firstSubmittedFrame": 27,
+      "drawAt": 319.7999999999989,
+      "executionAge": 0,
+      "committedThrough": 319.7999999999989,
+      "actor": 7,
+      "home": {
+        "villageId": 1,
+        "x": 72,
+        "z": 0
+      },
+      "pose": {
+        "x": 82.64250640108052,
+        "z": 3,
+        "yaw": -1.5707963267948966,
+        "radius": 0.28,
+        "runPhase": 0,
+        "walkPhase": 75.49792555700486,
+        "carryPhase": 0,
+        "runRemaining": 105.80409353316266
+      },
+      "screenAfterReveal": "game",
+      "drained": true,
+      "pageErrors": [],
+      "http404ConsoleCount": 2,
+      "evidence": {
+        "local": ".cache/desert-wall-save/nvidia-civil-home-origin.json",
+        "sha256": "d464b41e058856a0bc75a453e0d9415da5d5ef756fb30968596bff661e96d354"
+      }
+    },
+    "deterministic": {
+      "local": ".cache/desert-wall-save/restore-home-final.log",
+      "sha256": "3bdd9686767c82362cfa8160b7606150f60165b3e3d903a9640827990133bcd4"
+    }
+  },
+  "gateStrikeCheckpointCandidate": {
+    "installed": false,
+    "deterministic": [
+      {
+        "savedAt": 349.2859046828151,
+        "clipAge": 0.4499999999995907,
+        "savedAttack": "attack-14",
+        "hits": [
+          "attack-14",
+          "attack-17"
+        ],
+        "gateHp": [
+          40,
+          20
+        ],
+        "endedAt": 362.95590468280267,
+        "drained": true
+      },
+      {
+        "savedAt": 352.685904682812,
+        "clipAge": 0.4499999999995907,
+        "savedAttack": "attack-17",
+        "hits": [
+          "attack-17"
+        ],
+        "gateHp": [
+          20
+        ],
+        "endedAt": 362.85590468280276,
+        "drained": true
+      }
+    ],
+    "physicalSecondStrike": {
+      "savedAt": 352.685904682812,
+      "firstSubmit": 31,
+      "attack": "attack-17",
+      "hp": 20,
+      "retreat": 80,
+      "absence": 139,
+      "drained": true,
+      "evidence": {
+        "local": ".cache/desert-wall-save/gate-continue-nvidia-direct-candidate.json",
+        "sha256": "f918d19dd1071e57a29827282ab1f1b1d4cc5b77b5299d910aae333849c53d0e"
+      }
+    },
+    "limits": "Private JS/WASM overlays. The replay starts with an intact gate and a sheltered civil worker. It covers neither gate destruction nor device loss. The prebirth physical diagnostic documented separately reached the first hit after publishing Home and then stopped during successor admission."
+  },
+  "continuousIntactGateCandidate": {
+    "installed": false,
+    "cutAt": 319.7999999999989,
+    "seed": 709,
+    "adapter": "nvidia",
+    "baselineFirstFault": "The first damage update tried to replace the native gate with a partial stage. The old prepareReplacement accepted health 100% only. Surface closed, followed by Native resource preparer closed in Hosted.",
+    "programs": [
+      {
+        "frame": 71,
+        "at": 332.8359046828301,
+        "body": 2,
+        "kind": 26,
+        "purpose": "gate",
+        "age": 0
+      },
+      {
+        "frame": 112,
+        "at": 340.2359046828234,
+        "body": 2,
+        "kind": 27,
+        "purpose": "gate",
+        "age": 0
+      },
+      {
+        "frame": 133,
+        "at": 345.4859046828186,
+        "body": 2,
+        "kind": 26,
+        "purpose": "gate",
+        "age": 0
+      },
+      {
+        "frame": 136,
+        "at": 346.4859046828177,
+        "body": 2,
+        "kind": 27,
+        "purpose": "gate",
+        "age": 0
+      },
+      {
+        "frame": 164,
+        "at": 352.28590468281243,
+        "body": 2,
+        "kind": 26,
+        "purpose": "retreat",
+        "age": 0
+      }
+    ],
+    "hits": [
+      {
+        "id": "attack-15",
+        "targetId": "structure-5",
+        "at": 343.45590468282046,
+        "hp": 40
+      },
+      {
+        "id": "attack-19",
+        "targetId": "structure-5",
+        "at": 351.03590468281357,
+        "hp": 20
+      }
+    ],
+    "raidEnded": 353.90590468281096,
+    "absence": {
+      "frame": 175,
+      "at": 354.055904682811
+    },
+    "drained": true,
+    "proof": {
+      "local": ".cache/desert-wall-save/nvidia-budget-0-candidate.json",
+      "sha256": "a8f9226ae3ca4057b846d0b9936d91ade048f4f4f23a6d29a523ecc4646acfd8"
+    },
+    "negative": {
+      "local": ".cache/desert-wall-save/nvidia-budget-0-lost-motor.json",
+      "sha256": "83d9165ee2ac9a596ae851a4328b6e75af4aa21d52844164c913f92f98cf6e74"
+    },
+    "localFocal": {
+      "local": ".cache/desert-wall-save/gate-damage.tap",
+      "sha256": "6388815f8456866b23bd36b35ba1a4c3a9d82db4ab74be0462de58254d2711c6"
+    },
+    "limits": "Private raid code and WASM from a genuine prebirth Continue. Strike preparation delays are not measured here. No hardware pick or collapse, device-loss, or game save during approach or retreat claim."
+  },
+  "installedGateScope": {
+    "sourceBase": "4a257861a",
+    "command": "node tools/guardian/replay_canyon_selector_flight.mjs --desert-gate",
+    "wasm": {
+      "src/world/wild-engine/spatial-savanna.wasm": "c56600812d9d4f0b5f744c3ecfee038cdaf51ce198c42d81db26657f9af90536",
+      "public/wild-engine/spatial-threaded.wasm": "ac7c798a49492590b02e9479585bf68d73bad538befb89531c870605b8d4a3b9"
+    },
+    "physical": [
+      {
+        "scope": "prebirth",
+        "cutAt": 319.7999999999989,
+        "adapter": "nvidia",
+        "programs": [
+          {
+            "frame": 67,
+            "at": 332.23590468283066,
+            "body": 2,
+            "kind": 26,
+            "purpose": "gate",
+            "age": 0
+          },
+          {
+            "frame": 123,
+            "at": 339.73590468282384,
+            "body": 2,
+            "kind": 27,
+            "purpose": "gate",
+            "age": 0
+          },
+          {
+            "frame": 152,
+            "at": 344.9359046828191,
+            "body": 2,
+            "kind": 26,
+            "purpose": "gate",
+            "age": 0
+          },
+          {
+            "frame": 155,
+            "at": 346.0359046828181,
+            "body": 2,
+            "kind": 27,
+            "purpose": "gate",
+            "age": 0
+          },
+          {
+            "frame": 189,
+            "at": 351.685904682813,
+            "body": 2,
+            "kind": 26,
+            "purpose": "retreat",
+            "age": 0
+          }
+        ],
+        "hits": [
+          {
+            "id": "attack-15",
+            "targetId": "structure-5",
+            "at": 342.9559046828209,
+            "hp": 40
+          },
+          {
+            "id": "attack-19",
+            "targetId": "structure-5",
+            "at": 350.585904682814,
+            "hp": 20
+          }
+        ],
+        "raidEnded": 353.3059046828115,
+        "absence": {
+          "frame": 201,
+          "at": 353.45590468281154
+        },
+        "drained": true,
+        "proof": {
+          "local": ".cache/desert-wall-save/nvidia-budget-0-baseline.json",
+          "sha256": "8ab30fcbda70ef443a75976c460066255ad3a81aa727a1831462fa92a9287a69"
+        }
+      },
+      {
+        "scope": "first saved strike",
+        "cutAt": 349.2859046828151,
+        "adapter": "nvidia",
+        "programs": [
+          {
+            "frame": 29,
+            "at": 349.2859046828151,
+            "body": 1,
+            "kind": 27,
+            "purpose": "gate",
+            "age": 0
+          },
+          {
+            "frame": 73,
+            "at": 354.5359046828103,
+            "body": 1,
+            "kind": 26,
+            "purpose": "gate",
+            "age": 0
+          },
+          {
+            "frame": 76,
+            "at": 355.83590468280914,
+            "body": 1,
+            "kind": 27,
+            "purpose": "gate",
+            "age": 0
+          },
+          {
+            "frame": 122,
+            "at": 361.5859046828039,
+            "body": 1,
+            "kind": 26,
+            "purpose": "retreat",
+            "age": 0
+          }
+        ],
+        "hits": [
+          {
+            "id": "attack-14",
+            "targetId": "structure-5",
+            "at": 352.0559046828126,
+            "hp": 40
+          },
+          {
+            "id": "attack-20",
+            "targetId": "structure-5",
+            "at": 360.2859046828051,
+            "hp": 20
+          }
+        ],
+        "raidEnded": 367.50590468279853,
+        "absence": {
+          "frame": 167,
+          "at": 367.65590468279856
+        },
+        "drained": true,
+        "proof": {
+          "local": ".cache/desert-wall-save/nvidia-budget-2-baseline.json",
+          "sha256": "6b66d1161540648ed052bde8832c330056503b318c20de82308f8fd228e1201b"
+        },
+        "clipAge": 0.4499999999995907
+      }
+    ],
+    "open": [
+      "Save and resume during gate approach and retreat",
+      "Gate breakage or removal while the animal owns an action"
+    ]
+  },
+  "acquiredGateApproachCheckpoint": {
+    "sourceBase": "57600318a",
+    "scope": "A sheltered civil worker and one intact native gate. The acquired suffix reacquires the exact gate in a fresh session.",
+    "deterministic": [
+      {
+        "elapsed": 328.485904682834,
+        "clipAge": null,
+        "attack": null,
+        "damage": [
+          [
+            "structure-5",
+            40
+          ],
+          [
+            "structure-5",
+            20
+          ]
+        ],
+        "absence": 6,
+        "drained": true
+      },
+      {
+        "elapsed": 340.585904682823,
+        "clipAge": null,
+        "attack": null,
+        "damage": [
+          [
+            "structure-5",
+            40
+          ],
+          [
+            "structure-5",
+            20
+          ]
+        ],
+        "absence": 6,
+        "drained": true
+      }
+    ],
+    "reproduction": "node tools/guardian/replay_canyon_selector_flight.mjs --desert-gate",
+    "replay": {
+      "local": ".cache/desert-wall-approach/installed-replay.log",
+      "sha256": "ad6d6200293785a7a121633dcf9c2df311614f50b5a6112da2720ab42992e16f"
+    },
+    "physical": [
+      {
+        "phase": "entering",
+        "save": {
+          "local": ".cache/desert-wall-approach/entering.save.json",
+          "sha256": "b9fed623002201b788cf66d3f8d97c4cfc314c7a831677f1f52dab2c388a8457"
+        },
+        "adapter": "nvidia",
+        "savedAt": 328.485904682834,
+        "firstSubmit": 28,
+        "firstSubmitTime": 328.485904682834,
+        "pose": {
+          "x": 51.79055386484522,
+          "z": 2,
+          "yaw": -1.5707963267948966,
+          "phase": 0.4499999999995907
+        },
+        "routeAge": 0,
+        "gateHp": [
+          40,
+          20
+        ],
+        "retreat": 282,
+        "absence": 323,
+        "drained": true,
+        "proof": {
+          "local": ".cache/desert-wall-approach/nvidia-approach-entering-baseline.json",
+          "sha256": "67f3849d49a3183cbcb196336785d265b2559488793552328b29aed0e66dc0ef"
+        }
+      },
+      {
+        "phase": "walking",
+        "save": {
+          "local": ".cache/desert-wall-approach/walking.save.json",
+          "sha256": "a962b1c8816a3646a6219161d7b956ae182c5375515e20cfb9e24884b50f23c4"
+        },
+        "adapter": "nvidia",
+        "savedAt": 340.585904682823,
+        "firstSubmit": 37,
+        "firstSubmitTime": 340.585904682823,
+        "pose": {
+          "x": 71.07478136912354,
+          "z": -7,
+          "yaw": 1.5707963267948966,
+          "phase": 12.549999999988584
+        },
+        "routeAge": 0,
+        "gateHp": [
+          40,
+          20
+        ],
+        "retreat": 206,
+        "absence": 249,
+        "drained": true,
+        "proof": {
+          "local": ".cache/desert-wall-approach/nvidia-approach-walking-baseline.json",
+          "sha256": "d5e5b34377287b43981c22c34459ef23faaa2fae2a250f91c7e4394d29982335"
+        }
+      }
+    ],
+    "open": [
+      "Gate breakage while engaged",
+      "Device-loss recovery"
+    ],
+    "pending": {
+      "authority": "The deterministic Host retains the first READY while the snapshot is captured. No gate approach has been acquired or presented at this cut.",
+      "deterministic": {
+        "elapsed": 328.0359046828344,
+        "clipAge": null,
+        "attack": null,
+        "damage": [
+          [
+            "structure-5",
+            40
+          ],
+          [
+            "structure-5",
+            20
+          ]
+        ],
+        "absence": 6,
+        "drained": true
+      },
+      "replay": {
+        "local": ".cache/desert-wall-approach/pending-fixture.log",
+        "sha256": "d578b72325b068137d4e0db7888d10b00ba7f543a56765903fb44b2cc4716cde"
+      },
+      "physical": {
+        "save": {
+          "local": ".cache/desert-wall-approach/pending.save.json",
+          "sha256": "f73438643113b811738d59aff67c468cfe2e18b7fd958034deb1ded914d27846"
+        },
+        "adapter": "nvidia",
+        "savedAt": 328.0359046828344,
+        "firstSubmit": 33,
+        "firstSubmitTime": 328.0359046828344,
+        "pose": {
+          "x": 53.48256804533808,
+          "z": 2.132974633778467,
+          "yaw": 0,
+          "phase": 0
+        },
+        "routeAge": 0,
+        "gateHp": [
+          40,
+          20
+        ],
+        "retreat": 300,
+        "absence": 342,
+        "drained": true,
+        "proof": {
+          "local": ".cache/desert-wall-approach/nvidia-approach-pending-baseline.json",
+          "sha256": "0193812cf323797ee087486cb4e6ce498fb95b91afb9704ce980e99b33d148e4"
+        }
+      }
+    }
+  },
+  "gateRetreatCheckpoint": {
+    "sourceBase": "7a1910661",
+    "scope": "The last confirmed hit identifies the intact gate. WASM admits the saved exit suffix in a fresh session with scoped sweeps against that gate.",
+    "deterministic": [
+      {
+        "elapsed": 356.7859046828083,
+        "clipAge": null,
+        "attack": "attack-17",
+        "damage": [],
+        "absence": 2,
+        "drained": true
+      },
+      {
+        "elapsed": 357.2859046828078,
+        "clipAge": null,
+        "attack": "attack-17",
+        "damage": [],
+        "absence": 2,
+        "drained": true
+      }
+    ],
+    "reproduction": "node tools/guardian/replay_canyon_selector_flight.mjs --desert-gate",
+    "replay": {
+      "local": ".cache/desert-wall-retreat/installed-replay.log",
+      "sha256": "c754cbf821afcbacc8ea3a6de2cea663cb58409dbba4370295dca57afdb755b4"
+    },
+    "physical": [
+      {
+        "phase": "pending-retreat",
+        "save": {
+          "local": ".cache/desert-wall-retreat/pending-retreat.save.json",
+          "sha256": "9c1a3f3c39bc26b3374c535985980f42750cc6035eb73291dcd12497d912ebe6"
+        },
+        "adapter": "nvidia",
+        "savedAt": 356.93590468280814,
+        "firstSubmit": 44,
+        "firstSubmitTime": 356.93590468280814,
+        "pose": {
+          "x": 72.70186614990234,
+          "z": 2.9073987007141113,
+          "yaw": 1.5305239850828343,
+          "phase": 20.70826836008237
+        },
+        "routeAge": 0,
+        "gateHp": 20,
+        "additionalHits": 0,
+        "absence": 101,
+        "drained": true,
+        "proof": {
+          "local": ".cache/desert-wall-retreat/nvidia-approach-pending-retreat-baseline.json",
+          "sha256": "71abf36506581f96480c6e3d9b4a6b84c7d385c87092b47f7e76080b6bc6ad13"
+        }
+      },
+      {
+        "phase": "retreat",
+        "save": {
+          "local": ".cache/desert-wall-retreat/retreat.save.json",
+          "sha256": "f14a382b98404dd59762ea48278f351916cab029272d4017e8b1163fdf654611"
+        },
+        "adapter": "nvidia",
+        "savedAt": 357.4359046828077,
+        "firstSubmit": 31,
+        "firstSubmitTime": 357.4359046828077,
+        "pose": {
+          "x": 71.43810102932922,
+          "z": 2.0324393949512576,
+          "yaw": -1.5131286162326762,
+          "phase": 21.158268360081962
+        },
+        "routeAge": 0,
+        "gateHp": 20,
+        "additionalHits": 0,
+        "absence": 90,
+        "drained": true,
+        "proof": {
+          "local": ".cache/desert-wall-retreat/nvidia-approach-retreat-baseline.json",
+          "sha256": "bc3d84b83c4b64929fa4ecb224bcfb9ea19f3fedeabd1c8e46c813752130f561"
+        }
+      }
+    ],
+    "open": [
+      "Gate breakage while engaged",
+      "Device-loss recovery"
+    ]
+  },
+  "gateRaidDrawReplacement": {
+    "scope": "One sheltered civil, one warthog, an intact settled gate and no active beast physics",
+    "command": "node --no-warnings tools/guardian/replay_canyon_selector_flight.mjs --desert-gate-loss",
+    "deterministic": {
+      "baseline": "Draw recovery returns no route during the acquired approach",
+      "baselineProof": {
+        "local": ".cache/desert-wall-loss/tracked-base.log",
+        "sha256": "7a73287c163baac60e20e6580f54f93836f061e6e4810e0d5eb98c86484b3e3c"
+      },
+      "candidateProof": {
+        "local": ".cache/desert-wall-loss/tracked-after.log",
+        "sha256": "b3a25f926c388e8e396329920920700e5a2384383de516fade5d39813f59d8f5"
+      },
+      "cases": [
+        {
+          "elapsed": 341.1359046828225,
+          "age": 0.4999999701976776,
+          "body": 1,
+          "target": 5,
+          "purpose": "gate",
+          "kind": 26
+        },
+        {
+          "elapsed": 349.78590468281465,
+          "age": 0.4999999701976776,
+          "body": 1,
+          "target": 5,
+          "purpose": "gate",
+          "kind": 27
+        },
+        {
+          "elapsed": 357.78590468280737,
+          "age": 0.4999999701976776,
+          "body": 1,
+          "target": null,
+          "purpose": "retreat",
+          "kind": 26
+        }
+      ],
+      "picking": "The first replacement submit must precede the recovery acknowledgment. Its picking age equals the last age submitted by the retired Draw."
+    },
+    "physical": {
+      "phase": "walking approach",
+      "adapter": "nvidia",
+      "savedAt": 340.63590468282297,
+      "lastSampledOldFrame": 52,
+      "lastSampledAge": 0.5499999523162842,
+      "firstReplacementFrame": 1,
+      "heldAt": 341.53590468282215,
+      "firstReplacementAge": 0.8999999761581421,
+      "preparedTicket": 1,
+      "retainedAcquiredTicket": 2,
+      "target": "structure-5",
+      "damage": [
+        40,
+        20
+      ],
+      "attacks": [
+        "attack-18",
+        "attack-21"
+      ],
+      "absenceFrame": 185,
+      "drains": 2,
+      "proof": {
+        "local": ".cache/desert-wall-loss/nvidia.json",
+        "sha256": "54a80c80e223f4c64cb3de4570c0b35f94c6ef87aa65d8e1fec5082a1f0a24d3"
+      },
+      "console": "Expected explicit device destruction and two 404 responses. No page errors."
+    },
+    "open": [
+      "Replacement Draw during or after the moving gate ruin",
+      "Gate destruction with attack quota remaining"
+    ],
+    "verification": {
+      "focalTestsPassed": 39,
+      "webGpuWorkerProductionBuild": "passed"
+    },
+    "additionalPhysical": [
+      {
+        "phase": "strike",
+        "adapter": "nvidia",
+        "savedAt": 340.63590468282297,
+        "lastSampledOldFrame": 108,
+        "lastSampledAge": 0.5999999642372131,
+        "firstReplacementFrame": 1,
+        "heldAt": 351.2859046828133,
+        "firstReplacementAge": 0.8999999761581421,
+        "kind": 27,
+        "body": 1,
+        "preparedTicket": 3,
+        "retainedAcquiredTicket": 4,
+        "retainedEndTime": 353.59423801490567,
+        "attackAtLoss": "attack-17",
+        "damage": [
+          40,
+          20
+        ],
+        "attacks": [
+          "attack-17",
+          "attack-21"
+        ],
+        "absenceFrame": 133,
+        "drains": 2,
+        "proof": {
+          "local": ".cache/desert-wall-loss/nvidia-strike.json",
+          "sha256": "1c1bf967887e16ba79870033ace60c7b0c2bbb258a24e3dc55aa95bbc05cf21b"
+        }
+      },
+      {
+        "phase": "retreat",
+        "adapter": "nvidia",
+        "savedAt": 357.4359046828077,
+        "lastSampledOldFrame": 53,
+        "lastSampledAge": 0.3999999761581421,
+        "firstReplacementFrame": 1,
+        "heldAt": 358.3859046828068,
+        "firstReplacementAge": 0.949999988079071,
+        "kind": 26,
+        "body": 1,
+        "preparedTicket": 1,
+        "retainedAcquiredTicket": 2,
+        "retainedEndTime": 362.90490843336414,
+        "attackAtLoss": "attack-17",
+        "damage": [],
+        "attacks": [],
+        "absenceFrame": 45,
+        "drains": 2,
+        "proof": {
+          "local": ".cache/desert-wall-loss/nvidia-retreat.json",
+          "sha256": "b8b93c2a652e993e1105d139a5a69c426eed245cbd80d6cb1142db9b6358b02f"
+        }
+      }
+    ],
+    "manualRemoval": {
+      "outcome": "Game wall permission rejects all three active night cuts before native resource preparation",
+      "cases": [
+        "approach",
+        "strike",
+        "retreat"
+      ],
+      "result": false,
+      "rejection": "Esta acción no está disponible ahora",
+      "events": 0
+    }
+  },
+  "gateCollapseDiagnostic": {
+    "kind": "Controlled Game and native owner trace with deterministic Draw",
+    "base": "6476e846b",
+    "fixture": "Existing saved Desert gate strikes with gate HP set to 20 for the diagnostic",
+    "legacyGame": {
+      "events": [
+        {
+          "type": "StructureHit",
+          "time": 352.08590468281574
+        },
+        {
+          "type": "AnimalLogicalHit",
+          "time": 352.08590468281574
+        },
+        {
+          "type": "StructureRuined",
+          "time": 353.48590468281606
+        }
+      ],
+      "hitHp": [
+        20,
+        0
+      ],
+      "collapseSeconds": 1.4,
+      "startupRefusal": "Native worker lifecycle cannot bootstrap this roster",
+      "proof": {
+        "local": ".cache/desert-engaged-gate/lethal.json",
+        "sha256": "6be587be0a41b36d707571d67656ecb52ae60a8728e19a391c70f65e1d754fc4"
+      }
+    },
+    "lastStrikePrivateOverlay": {
+      "hitTime": 356.7809046828083,
+      "routeRetainedAt": 358.16090468280703,
+      "collapseEndsAt": 358.180904682807,
+      "actor": 9,
+      "body": 1,
+      "routeTicket": 4,
+      "routeEndTime": 362.7549084333643,
+      "gateMechanism": 1,
+      "gateProxyIds": [
+        1,
+        2,
+        3
+      ],
+      "ordinaryWallMirrorRejects": "Invalid spatial topology transaction; no barrier was changed",
+      "proof": {
+        "local": ".cache/desert-engaged-gate/retreat-removal-stage.log",
+        "sha256": "2ceb923905dc063f35fbb92e5fa310e7dd06d88327013bd752f2264d8f6613b6"
+      }
+    },
+    "existingManualRemovalReservation": {
+      "stopCount": 0,
+      "preparedAt": 358.16090468280703,
+      "kind": 2,
+      "futureCommit": -3,
+      "pendingAfterRejection": 0,
+      "gateIdsAndRouteStillMatch": true
+    },
+    "limits": [
+      "The private overlay allows the lethal strike and retains the settled leaf through the collapse window.",
+      "Controls use altered health and the deterministic Draw queue.",
+      "The terminal substep still needs an exact gate-specific removal and matching rendered packet.",
+      "An attack with remaining quota requires a separate target successor from the same body."
+    ],
+    "exactNativePrototype": {
+      "manifest": {
+        "local": ".cache/desert-engaged-gate/gate-ruin-native-manifest.json",
+        "sha256": "d9d27828bc0a501d1f4c2db39a01c1a4eaba55f0b26189dc00976c14ecf9582a"
+      },
+      "proof": {
+        "local": ".cache/desert-engaged-gate/exact-ruin-retained-continuation.log",
+        "sha256": "cf4433958c3f43b87a9e05dc39a8626c25456d0c38ff1ac4d4950d84e6df563f"
+      },
+      "nonLethalReplay": {
+        "local": ".cache/desert-engaged-gate/retained-nonlethal.log",
+        "sha256": "74ee1fe177340f749b416c3ce90e7eee963f68e48fc45391c48c7d2cded83284"
+      },
+      "preparedAt": 358.16090468280703,
+      "consumeAt": 358.180904682807,
+      "clockBeforeConsumption": 358.16090468280703,
+      "clockAfterGameStep": 358.180904682807,
+      "clockSequenceBefore": 432,
+      "clockSequenceAfter": 433,
+      "intentSequenceBefore": 7,
+      "intentSequenceAfter": 7,
+      "removedProxyIds": [
+        1,
+        2,
+        3
+      ],
+      "retreatTicket": 4,
+      "retreatBody": 1,
+      "sameRetreatAdvancedThrough": 358.205904682807,
+      "retreatPoseAtConsume": [
+        68.04275458531245,
+        2.228458590648167
+      ],
+      "retreatPoseAfterOneMoreAdvance": [
+        67.94791250587065,
+        2.2339339871760138
+      ],
+      "negativeControls": {
+        "wrongActor": -2,
+        "wrongRetreatTicket": -2,
+        "endBeyondSubstep": -1,
+        "consumeTooEarly": -2,
+        "manualCommit": -1,
+        "genericCommit": -1,
+        "wrongMechanism": -2,
+        "consumedTwice": -2,
+        "cancelClearedReservation": true
+      },
+      "scope": "Private standalone build and Game hooks. The existing route suffix passes the ordinary animal sweep while the gate is still installed. The consumed mutation retires the obsolete clearance dependency while retaining the historical route binding. The prepared Surface packet, GO, recovery and further strikes are unqualified."
+    }
+  },
+  "gateRuinLastStrike": {
+    "scenario": "Desert Zarzas, one sheltered worker, final hit. The existing public save is adjusted to 20 HP to exercise the destructive strike.",
+    "physical": {
+      "adapter": "nvidia",
+      "saveElapsed": 352.685904682812,
+      "hit": {
+        "attackId": "attack-17",
+        "time": 356.7859046828083,
+        "hp": 0
+      },
+      "preparedAt": 358.175904682807,
+      "firstRuinSubmit": 110,
+      "time": 358.185904682807,
+      "ruinTicket": 5,
+      "retreatTicket": 4,
+      "retreatBody": 1,
+      "retreatAge": 0.009999999776482582,
+      "removedProxyIds": [
+        1,
+        2,
+        3
+      ],
+      "retiredMotor": true,
+      "absenceFrame": 158,
+      "drains": 2,
+      "pageErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "proof": {
+        "local": ".cache/desert-engaged-gate/gate-ruin-nvidia.json",
+        "sha256": "c6fb41e25d4b9fe81b70a44bae5f23b2771c7613d0ce343bd87841ce16bc9cef"
+      }
+    },
+    "deterministic": {
+      "command": "node --no-warnings tools/guardian/replay_canyon_selector_flight.mjs --desert-gate-collapse --desert-gate-loss",
+      "heldRetreatPublishedAt": 358.16090468280703,
+      "heldRetreatFirstRuinSubmit": 3,
+      "heldRetreatFirstRuinTime": 358.180904682807,
+      "heldProof": {
+        "local": ".cache/desert-engaged-gate/ordinary-held-retreat-final.log",
+        "sha256": "dba011379d730d824227bcc3819803061cccd207f37f5d77a882bb2b4c961b20"
+      },
+      "missingRetreatRejectedBeforeCommit": true,
+      "missingRetreatProof": {
+        "local": ".cache/desert-engaged-gate/ordinary-omitted-retreat.log",
+        "sha256": "22335f05bd27067a219f5304f4f5ea9365ed1501f3eb86ff18b17bdcaa788df4"
+      },
+      "installedReplay": {
+        "local": ".cache/desert-engaged-gate/installed-replay-final2.log",
+        "sha256": "20d6e60490310f38a66221dbf808bb7231346c67710f6a4d9ee2dea09e8a865f"
+      },
+      "drawReplacementWhileCollapsing": {
+        "command": "node --no-warnings tools/guardian/replay_canyon_selector_flight.mjs --desert-gate-collapse --desert-gate-loss",
+        "elapsed": 356.9859046828081,
+        "age": 0.14999999105930328,
+        "body": 1,
+        "kind": 26,
+        "purpose": "retreat",
+        "checkpointAvailable": false,
+        "additionalHitsAfterResume": 0,
+        "baselineFailure": "The authority returned no recoverable route while the gate was still collapsing.",
+        "nvidia": {
+          "scope": "Continue from the final strike save with the gate adjusted to 20 HP. The harness slowed only Hosted clock input near the hit to obtain a submitted retreat before the destruction proposal. Game substeps and resource deadlines were unchanged.",
+          "oldFrame": 141,
+          "replacementFrame": 1,
+          "elapsed": 357.1859046828079,
+          "age": 0.14999999105930328,
+          "bodyId": 1,
+          "replacementWorldTicket": 4,
+          "ruinFrame": 98,
+          "ruinAt": 358.185904682807,
+          "ruinWorldTicket": 5,
+          "absenceFrame": 134,
+          "drained": true,
+          "proof": {
+            "local": ".cache/desert-engaged-gate/gate-collapse-early-loss-nvidia.json",
+            "sha256": "7f373b1872f2c867e679dc99587e35914742bffab0686d9fda7cec66e4d97f36"
+          }
+        },
+        "proof": {
+          "local": ".cache/desert-engaged-gate/draw-loss-collapse-first.log",
+          "sha256": "3d48e01d744be4298c313f505e149be16084dfa279aa2aa86a594e89f220186d"
+        }
+      },
+      "drawReplacementAfterRuin": {
+        "deterministic": {
+          "elapsed": 358.13590468280705,
+          "age": 1.2999999523162842,
+          "worldTicket": 5,
+          "routeTicket": 4,
+          "removedGateId": 5,
+          "negativeChecks": ["prior world", "changed assignment sequence", "resume without replacement resource endpoint"],
+          "proof": {
+            "local": ".cache/desert-engaged-gate/draw-loss-after-ruin-final.log",
+            "sha256": "9df7df4619c580730cc9c7762ac4877d8805b66edf40fc9d2e4821598432e8da"
+          }
+        },
+        "nvidia": {
+          "entry": "Continue from the same existing final strike save with 20 HP on the gate",
+          "gateRuinFrame": 116,
+          "gateRuinAt": 358.185904682807,
+          "replacementFrame": 1,
+          "replacementAt": 359.43590468280587,
+          "relativeTime": 1.2599999904632568,
+          "bodyId": 1,
+          "worldTicket": 5,
+          "routeTicket": 4,
+          "removedGateId": 5,
+          "absenceFrame": 42,
+          "absenceAt": 364.25590468280166,
+          "structureHits": 1,
+          "structureRuins": 1,
+          "drained": true,
+          "proof": {
+            "local": ".cache/desert-engaged-gate/gate-ruin-draw-loss-nvidia.json",
+            "sha256": "26184c7efb66e9ee2508308a8c1394a60460b36673cccd3063564a8a0b85bbe5"
+          }
+        }
+      },
+      "drawReplacementBeforeRuinGo": {
+        "command": "node --no-warnings tools/guardian/replay_canyon_selector_flight.mjs --desert-gate-collapse --desert-gate-loss",
+        "preimageFailure": "The just-acquired Retreat had a native tangent and a confirmed Game heading. The authority returned no route while the mechanism was still present.",
+        "deterministic": {
+          "readyAge": 0,
+          "fenceAge": 1.3399999141693115,
+          "elapsed": 358.12590468280706,
+          "ruinAt": 358.13590468280705,
+          "discardedTicket": 5,
+          "replayedTicket": 6,
+          "proof": {
+            "local": ".cache/desert-engaged-gate/draw-loss-ruin-pending-final.log",
+            "sha256": "fd933e3da99110ad15647c4cb0b5b65d50122deaf7780f7039c2c9898d8338a9"
+          }
+        },
+        "nvidia": {
+          "scope": "Two Continue runs from the existing final strike save with 20 HP. READY held after Surface prepared its packet. The mutation fence was held in Draw before sending its acknowledgement. The old device was then destroyed.",
+          "replacementFrame": 1,
+          "replacementAt": 358.175904682807,
+          "age": 0,
+          "bodyId": 1,
+          "previousTicket": 4,
+          "discardedTicket": 5,
+          "replayedTicket": 6,
+          "ruinAt": 358.185904682807,
+          "hits": 1,
+          "ruins": 1,
+          "drained": true,
+          "ready": {
+            "ruinFrame": 4,
+            "absenceFrame": 45,
+            "local": ".cache/desert-engaged-gate/gate-ruin-pending-loss-nvidia-READY.json",
+            "sha256": "5678668d1846286474f394496f0975eb25ade0751d76a2e7f8a12e36061de011"
+          },
+          "fence": {
+            "ruinFrame": 5,
+            "absenceFrame": 49,
+            "local": ".cache/desert-engaged-gate/gate-ruin-pending-loss-nvidia-fence.json",
+            "sha256": "8436d05fc9fe5962ed8ba25da950f687abf3522d085096d9c20b02f6d9e69c33"
+          }
+        }
+      },
+      "installedHeldRetreat": {
+        "elapsed": 352.63590468281205,
+        "clipAge": 0.4499999999995907,
+        "attack": "attack-17",
+        "damage": [
+          [
+            "structure-5",
+            0
+          ]
+        ],
+        "absence": 4,
+        "drained": true,
+        "ruinFrame": {
+          "sequence": 3,
+          "elapsed": 358.13590468280705,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "5815dd7b-e249-4668-a7a1-68251a0ce79b/1",
+            "nativeSession": 1,
+            "ticket": 5,
+            "effectiveTime": 358.13590468280705
+          }
+        },
+        "retreatPrelude": {
+          "version": 1,
+          "kind": 26,
+          "actorId": 9,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "5815dd7b-e249-4668-a7a1-68251a0ce79b/1",
+            "nativeSession": 1,
+            "ticket": 4,
+            "effectiveTime": 358.12590468280706
+          },
+          "remainingSeconds": 0.01
+        }
+      }
+    },
+    "verification": {
+      "focusedPass": 132,
+      "focusedFail": 0,
+      "webGpuWorkerProductionBuild": "passed",
+      "standaloneSha256": "733a8778f4062c872e9d3ab51db9e585c7fcf066bd3301b78d4c161cc05fb349",
+      "threadedSha256": "061e359363b167d5d857ec07a393da3e1f06e808011ccad9867c1d15c192b432"
+    }
+  },
+  "gateRuinWithRemainingQuota": {
+    "command": "node --no-warnings tools/guardian/replay_canyon_selector_flight.mjs --desert-gate-collapse --desert-gate-loss",
+    "scope": "Game and WASM spatial navigation reference. The saved first strike starts with two hits and the gate is set to 20 HP.",
+    "firstHitAt": 352.0609046828126,
+    "gate": "structure-5",
+    "successorAt": 352.08590468281255,
+    "successor": "structure-2",
+    "quotaOnSuccessor": 1,
+    "ruinAt": 353.4609046828113,
+    "secondHitAt": 381.0859046827862,
+    "centerHealthAfterSecondHit": 580,
+    "proof": {
+      "local": ".cache/desert-engaged-gate/draw-loss-early-and-next-target.log",
+      "sha256": "bc7f210ed9cdfb76387ac30da9a4af2ea0b44e74ae258aef16a4c57fe98f145d"
+    },
+    "native": {
+      "startup": "The ordinary admission rejects the restored strike against this damaged gate with two hits remaining.",
+      "diagnostic": "Bypassing only that admission in a private loader lets Strike27 acquire, then native Game rejects the next mover after the first hit. A canceled or skipped hit is not a valid recovery.",
+      "local": ".cache/desert-engaged-gate/first-bite-lethal-gate-probe.log",
+      "sha256": "c22b6f0ffc57400004942337b2e6cd371bd76b349be0b93510604f57dc60153b"
+    },
+    "nativeCandidate": {
+      "scope": "Private standalone WASM, actual authority and deterministic Draw. The candidate stops at cancellation of the gate ruin proposal, before any removal or second strike.",
+      "route": {
+        "target": "structure-2",
+        "bodyId": 1,
+        "ticket": 4,
+        "effectiveTime": 352.11090468281253,
+        "firstDraw": 2,
+        "remainingCollapseAtObservation": 1.3200000000000003,
+        "segments": 38,
+        "ordinarySweepUnsupported": 6,
+        "mechanismSweepPassed": 38
+      },
+      "ruin": {
+        "preparedAt": 353.4359046828113,
+        "plannedEnd": 353.4559046828113,
+        "previousTicket": 4,
+        "candidateTicket": 5,
+        "staged": 1,
+        "wrongGeneration": -2,
+        "wrongMechanism": -2,
+        "cancelled": 1
+      },
+      "probe": {
+        "checkCommand": "node .cache/desert-engaged-gate/next-target/check-stage.mjs",
+        "manifest": ".cache/desert-engaged-gate/next-target/successor-stage-probe.manifest.json",
+        "patchSha256": "4132908fea2e6fb700f650aa5d902287a4e4da0c5545cb28e8a548bbe0e53a7b",
+        "standaloneSha256": "3a1d6f295a425d994021698ab579e2b1f4a176b4107579590df47ee68c9529bd",
+        "proof": {
+          "local": ".cache/desert-engaged-gate/next-target/exact-stage.log",
+          "sha256": "aa4cba5692499144ce9672e9b60860fd569c63bade3cb5f9cf0e202120c83e6a"
+        }
+      }
+    },
+    "nativeCandidateFollowup": {
+      "scope": "Private continuation with the production authority, standalone WASM and deterministic device queue. The NVIDIA run used the actual menu, Surface and Draw.",
+      "standaloneSha256": "3a1d6f295a425d994021698ab579e2b1f4a176b4107579590df47ee68c9529bd",
+      "deterministic": {
+        "command": "node --no-warnings --experimental-loader ./.cache/desert-engaged-gate/next-target-loader.mjs .cache/desert-engaged-gate/verify-gate-successor.mjs 2",
+        "environment": {
+          "QA_BARRIER_WASM": ".cache/desert-engaged-gate/next-target/spatial-savanna.wasm"
+        },
+        "attacks": ["attack-14", "attack-18"],
+        "ruinAt": 353.4559046828113,
+        "ruinFrame": 3,
+        "retainedBodyId": 1,
+        "secondHitAt": 381.1809046827861,
+        "centerHp": [600, 580],
+        "raidEndedAt": 406.010904682764,
+        "firstAbsentFrame": 6,
+        "local": ".cache/desert-engaged-gate/next-target/ordinary-second-absence.log",
+        "sha256": "0ab87e56d953409314f6cdd4f5d595716c6dbd95695f2786d2c4e93dcb03db0f"
+      },
+      "nvidia": {
+        "result": "The center approach draws. At the gate removal check the authority boundary differs from the original route acquisition. The typed cut is refused and the fallback wall mirror raises Invalid spatial topology transaction; no barrier was changed.",
+        "route": {"ticket": 4, "bodyId": 1, "slot": 0, "generation": 3},
+        "currentWorldTicket": 5,
+        "boundaryEffectiveTime": 352.08590468281255,
+        "lastConfirmedElapsed": 353.4359046828113,
+        "interveningMutation": "The physical trace has no typed receipt for ticket 5. Pending chunk demand identifies a candidate to reproduce through the terrain command.",
+        "local": ".cache/desert-engaged-gate/next-target/gate-successor-nvidia.json",
+        "sha256": "35ca1905ae9fcf003408649761806c5d7d4489f440376a249b85e7cd3e5e273f",
+        "boundaryLog": ".cache/desert-engaged-gate/next-target/gate-successor-nvidia-cut.log",
+        "boundaryLogSha256": "64ebc726a119eea6768c99b0ec02ccb6c8d9140004013cd921c7b625ce8d1349"
+      }
+    },
+    "nativeCandidateRetainedTerrain": {
+      "scope": "Private continuation with a real kind6 proposal from Game and WASM. The original approach keeps its acquisition ticket and Draw verifies the same clock resources across the removal.",
+      "deterministic": {
+        "environment": {"QA_CENTER_STREAM_CHUNK": "5,1"},
+        "command": "node .cache/desert-engaged-gate/check-gate-terrain.mjs (with the same private loader)",
+        "worldTickets": [4, 5, 6],
+        "drawFrames": {"ruin": 4, "absence": 7},
+        "negative": "Before retaining the kind6 source, the same accepted terrain packet is followed by the same topology error as in the original NVIDIA run. The codec also rejects omitted retention, a foreign session and retention without a world change.",
+        "local": ".cache/desert-engaged-gate/next-target/ordinary-stream-final.log",
+        "sha256": "0cb3b02149ff294ae87c19827682e29a4740b69adf2362f25c0fd49a96c36256",
+        "baselineSha256": "8f149ba3ebc01b8ab6468062680c0651544b301404664520824a9835f7b3f495",
+        "targetedRegression": {"passed": 29, "failed": 0}
+      },
+      "nvidia": {
+        "command": "node .cache/desert-engaged-gate/gate-successor-nvidia.mjs",
+        "worldTickets": [4, 5, 6],
+        "terrainChunk": [5, 0],
+        "terrainAt": 352.08590468281255,
+        "ruinAt": 353.4559046828113,
+        "ruinFrame": 92,
+        "bodyId": 1,
+        "attacks": ["attack-14", "attack-22"],
+        "centerHp": [600, 580],
+        "raidEndedAt": 409.35590468276047,
+        "absenceFrame": 492,
+        "drained": true,
+        "console404s": 2,
+        "local": ".cache/desert-engaged-gate/next-target/gate-successor-nvidia-terrain.json",
+        "sha256": "31bf2df970f803a471cf41d62acc16bf842dea7e55b067fe1ee1ebbb000fea58"
+      }
+    },
+    "nativeGateCenterSuccessorRecovery": {
+      "fixture": "tests/fixtures/desierto709-gate-strike-two-hits.json.gz",
+      "runner": "node tools/guardian/qualify_desert_gate_successor.mjs",
+      "fixtureAdjustment": "Set gate health to 20 before loading the captured two-hit Strike27. The product requires a lethal first strike for this gate path.",
+      "deterministic": {
+        "cases": ["ordinary", "READY", "fence", "committed"],
+        "usesInstalledStandaloneWasm": true,
+        "terrainChunk": [5, 1],
+        "targetedRegression": {"passed": 32, "failed": 0}
+      },
+      "nvidia": {
+        "scope": "Continue with the original rig and a physical device loss. READY used the candidate overlay and committed used the installed sources and binaries with QA observation.",
+        "beforeCommit": {
+          "at": 353.4359046828113,
+          "firstReplacementFrame": 1,
+          "heldWorldTicket": 5,
+          "cancelledRuinTicket": 6,
+          "committedRuinTicket": 7,
+          "ruinAt": 353.4559046828113,
+          "absenceFrame": 403,
+          "local": ".cache/desert-engaged-gate/next-target/gate-successor-recovery-nvidia-READY.json",
+          "sha256": "e916e612883bb92aae5b5cfa2c894f9f1984a2cf4c561e825bd69907475d3910"
+        },
+        "afterCommit": {
+          "at": 353.8859046828109,
+          "firstReplacementFrame": 1,
+          "heldWorldTicket": 6,
+          "removedGateId": 5,
+          "absenceFrame": 390,
+          "local": ".cache/desert-engaged-gate/next-target/gate-successor-committed-nvidia.json",
+          "sha256": "5c793ac70c6d5afeb9ae2151d360bda8c0dcec439a161dc0aff9a5e757300a31"
+        },
+        "bodyId": 1,
+        "centerHp": [600, 580],
+        "menuDrain": true,
+        "console404sPerRun": 3
+      }
+    },
+    "nativeGateCenterSuccessorDisk": {
+      "command": "node tools/guardian/qualify_desert_gate_successor.mjs disk",
+      "savedAt": 353.86090468281094,
+      "remainingPathPoints": 35,
+      "route": {"kind": 26, "purpose": "center", "actorId": 9, "bodyId": 1, "targetId": 2},
+      "firstDrawAge": 0,
+      "deniedDuringCollapseAt": 352.4609046828122,
+      "baselineDuringCollapse": "Saving succeeded but loading refused the unsupported collapsing-gate roster.",
+      "deterministicSha256": "39ef34833d10e5b55c57cfa81254d4c1abb1107ce99605858973b08d3f3cdb94",
+      "targetedRegression": {"passed": 40, "failed": 0},
+      "nvidia": {
+        "local": ".cache/desert-engaged-gate/next-target/disk-center-approach-nvidia.json",
+        "sha256": "12a9522c7dbc808f71524d7a33aafabd94339ba7da615d7328691704a5f17f7a",
+        "firstDraw": 30,
+        "postReloadHit": "attack-20",
+        "centerHp": 580,
+        "absenceFrame": 437,
+        "menuDrain": true,
+        "console404s": 2
+      }
+    },
+    "nativeGateCenterSuccessorCollapsingDisk": {
+      "command": "node tools/guardian/qualify_desert_gate_successor.mjs disk-collapsing",
+      "savedAt": 352.4609046828122,
+      "remainingCollapseSeconds": 0.9950000000000013,
+      "remainingPathPoints": 37,
+      "route": {"kind": 26, "purpose": "center", "actorId": 9, "bodyId": 1, "targetId": 2},
+      "firstDrawAge": 0,
+      "deterministic": {
+        "ruinAt": 353.4559046828113,
+        "absenceFrame": 5,
+        "sha256": "c0db2c485bed74bef1040daaeb11338f18719de34b69ae3487609c98f2dc42e6",
+        "cases": ["disk-collapsing", "disk", "ordinary", "READY", "fence", "committed"],
+        "targetedRegression": {"passed": 71, "failed": 0}
+      },
+      "rejected": ["non-native checkpoint during collapse", "unsettled leaf", "missing gate impact", "incompatible route"],
+      "nvidia": {
+        "local": ".cache/desert-engaged-gate/next-target/disk-center-collapsing-installed-nvidia.json",
+        "sha256": "1927e41acb0118b2f4ccbf9adcce613b18a32bea41bf921d10fc2ffc87b7a773",
+        "firstDraw": 29,
+        "ruinFrame": 51,
+        "ruinAt": 353.4609046828113,
+        "centerHp": 580,
+        "absenceFrame": 465,
+        "menuDrain": true,
+        "console404s": 2
+      }
+    },
+    "nativeLastGateStrikeWithStationaryPeer": {
+      "fixture": "tests/fixtures/desierto709-two-gates-last-strike.json.gz",
+      "fixtureAdjustment": "The captured last Strike27 targets a 20-HP Zarzas gate. A second gate at (75, 12) was added ahead of it in the structure list and its real proxies were allocated by the spatial wall mirror.",
+      "command": "node tools/guardian/qualify_desert_two_gate_ruin.mjs <0|1>",
+      "removed": {"entityId": "structure-5", "mechanismId": 2, "nativeIds": [1, 2, 3]},
+      "retained": {"entityId": "structure-10", "hp": 60, "nativeIds": [4, 5, 6]},
+      "deterministic": {
+        "peerOpenings": [0, 1],
+        "baseline": "The last strike and Retreat acquired. The following wall mirror update refused the unconditioned topology transaction.",
+        "firstRuinFrame": 3,
+        "worldTicket": 5,
+        "targetedRegression": {"passed": 38, "failed": 0},
+        "singleGateCollapsingDiskReplayPassed": true
+      },
+      "nvidia": {
+        "peerOpening": 0,
+        "firstRuinFrame": 94,
+        "ruinAt": 358.185904682807,
+        "bodyId": 1,
+        "firstReplacementFrame": 1,
+        "replacementAt": 360.0359046828053,
+        "absenceFrame": 39,
+        "peerResidentMeshPartsWithUnchangedMatrix": 1,
+        "menuDrain": true,
+        "console404s": 3,
+        "local": ".cache/desert-engaged-gate/next-target/two-gate-ruin-nvidia.json",
+        "sha256": "390911d4b99ff8d94c32b940c9748afb8d0594cb030252214bf5cb9415d08967"
+      }
+    }
+  }
+}

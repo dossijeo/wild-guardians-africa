@@ -1,0 +1,50 @@
+{
+  "date": "2026-12-07",
+  "base": "5a98e5efa70200c055fad2590b9cc614ccb76a61",
+  "previousCut": "native-fixed-passage-stop24-recovery-20261207.json",
+  "scope": "Continuar con Desierto 983 y vano norte de Adobe. Pérdida de Draw con READY de Stop24 retenido y seguimiento de la primera aproximación al centro en el Draw sustituto.",
+  "saveSha256": "a56e44f450c86676cc8c1855a9943675a0524d2b4b8022fa6403424c3c121ad7",
+  "nvidiaBefore": {
+    "rawSha256": "c3e93fcdf61cbf619f92df419220c277bebae6cbe58d6d575e5621ae2f0a2323",
+    "strike": { "ticket": 13, "requestedAt": 93.45000000000115, "requiredPublication": 2048, "appliedPublication": 2049 },
+    "drawWait": {
+      "frame": 511,
+      "previousFrame": 510,
+      "approachBindingTicket": 11,
+      "capturedAt": 93.60000000000115,
+      "safeUntil": 93.60000000000115,
+      "evaluatedElapsed": 93.60000000000113
+    },
+    "subsequent": { "strikeReachedFrameSettlement": true, "checkpointQueuedAtSettlement": null, "timeoutPublication": 2143, "timeoutAt": 97.55000000000092, "checkpointCandidateAtTimeout": 2081 }
+  },
+  "correction": "El evaluador de Draw consume el extremo declarado del tramo cuando se agota su duración. La interpolación parcial se mantiene y safeUntil sigue limitando el resultado. La guarda de admisión conserva la comparación exacta.",
+  "cpu": {
+    "baselineRegression": { "expected": 93.60000000000115, "actual": 93.60000000000113 },
+    "installedSelection": { "passed": 68, "failed": 0, "skipped": 0 },
+    "suites": ["remote-presentation-clock", "remote-frame-time-guard", "remote-frame-scheduler", "native-route-control", "native-ordinary-animal-crop-host"]
+  },
+  "viteWorkerBuild": { "emittedInMemory": 46, "entryChunks": 1 },
+  "discardedPhysicalAttempt": {
+    "rawSha256": "8de8c472db099c0b5865a3ea73a1fb6d23c9e7128c34fdd7e51a54f66edea137",
+    "reason": "La sonda de diagnóstico consultó pending.metadata fuera de la guarda del paquete pendiente. El recorrido se detuvo antes de solicitar el primer golpe."
+  },
+  "nvidiaInstalled": {
+    "rawSha256": "42e413f5619f632d9d146427f62a8f80cd53e54f6ae0d70924ec6631e612a360",
+    "harnessSha256": "61b24f8c7855a08418db1a2610a7bd12cff4d86de99c9fbb7ec7b4fa17158625",
+    "probeSha256": "a568e8e279057e95e564e8bda73fb14f0f5f019393412c667981f32b8511cfeb",
+    "firstReplacement": { "frame": 1, "at": 13.399999999999928, "farmBody": 1 },
+    "resumedHome": { "frame": 4, "at": 13.399999999999928, "body": 1, "age": 0 },
+    "approach": { "frame": 11, "body": 2, "age": 0 },
+    "ordinarySettlement": { "frame": 500, "appliedPublication": 2151, "capturedAt": 94.80000000000108, "firstStrikeTicket": 13 },
+    "strikeFirstFrames": [501, 512, 526, 562],
+    "strikeFirstFrameAges": [0, 0, 0, 0],
+    "centerHpAfterHits": [580, 560, 540, 520],
+    "retreat": { "frame": 585, "body": 2, "age": 0 },
+    "raidEndedAt": 170.9399999999826,
+    "absence": { "frame": 861, "at": 170.9499999999826 },
+    "workerShelteredAtEnd": true,
+    "publicMenuDrainReceipts": { "before": 1, "after": 2 },
+    "errors": 0,
+    "scope": "Mismo guardado y corte de pérdida. La cadencia real generó otras secuencias y otro extremo de tramo. La igualdad en el extremo numérico original se verifica en CPU."
+  }
+}

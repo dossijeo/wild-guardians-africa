@@ -1,0 +1,106 @@
+{
+  "base": "d03fa5f1d77d50e13bf5a938204521a9ca5c3c06",
+  "rawSha256": "9abfb6c809648090d13223c72cf7c1265d4972fec2576b607885c72dd2719a83",
+  "sources": {
+    "src/simulation/simulation-authority-client.js": "cd7e618fd63c20d6b71da16c96f0968a603ccb17740e3b7ec5e57827857494a5",
+    "src/simulation/simulation-authority-worker.js": "015e59ff1c8357417caf7a8dc313042f20dcc42616c05a340a77fa51bca0a8f6",
+    "src/simulation/simulation-authority.js": "e4f5bcc5371e0cf197cd2544a354d54b26d00c3a3def6f82e309276a35f3cfe5",
+    "src/simulation/worker-game-runtime.js": "1ee01a7c0a84d4aebd98320e9db575a3dffcdb492d468a83eb23c9c7127bae17",
+    "src/simulation/worker-runtime-host.js": "317a00004b1e5b2633b5b96f932937ff085fd02484745edf9ac69d64e0f22f8d",
+    "tests/native-terminal-worker-task-recovery.test.js": "0f903dc059e1af38f7ea0c0f64cd184a2c97829329ccf0606984078e1b56e643",
+    "tests/worker-game-runtime.test.js": "477dc5aa6ac34eeb082b0af1100a43ce55388d7a38aa0f431da35ffba72c82b5"
+  },
+  "harnessSha256": "2805c2ea21ccd774aae7dc8cad7d7cd7a2b39bc839f64d87f8f34cf4b0de6a45",
+  "scope": "Edge and real NVIDIA Draw. Public Continue with automatic Hosted clock intake held by the harness. The real old device is destroyed immediately after the first actual Task14 submission. Hosted and authority run their product recovery path and the probe observes the special publication.",
+  "at": 10.900000000000013,
+  "adapter": "nvidia",
+  "slot": "spatial-campaign",
+  "original": {
+    "draw": 18,
+    "taskPreparedTicket": 1,
+    "worldBoundary": {
+      "version": 1,
+      "authorityEpoch": "71058e3b-700f-4f18-b5da-e1012ffd7ea7/1",
+      "nativeSession": 1,
+      "ticket": 2,
+      "effectiveTime": 10.900000000000013
+    }
+  },
+  "held": {
+    "holdId": 6,
+    "publicationFloor": 2,
+    "authorityPublication": 3,
+    "acceptedJournalCut": 3,
+    "snapshotMarkers": [
+      "native-task",
+      "pending-home-resources"
+    ]
+  },
+  "replacement": {
+    "taskDraw": 1,
+    "taskAcquiredTicket": 2,
+    "taskBodyId": 1,
+    "taskAge": 0,
+    "gateId": 1000000,
+    "fences": [
+      {
+        "fenceId": 1,
+        "at": 10.900000000000013,
+        "submittedFrame": 1
+      },
+      {
+        "fenceId": 2,
+        "at": 10.900000000000013,
+        "submittedFrame": 1
+      }
+    ],
+    "homeDraw": 3,
+    "homeAcquiredTicket": 4,
+    "homeBodyId": 2,
+    "homeAge": 0,
+    "pendingHome": {
+      "kind": "native-home-request-reference",
+      "version": 1,
+      "authorityEpoch": "71058e3b-700f-4f18-b5da-e1012ffd7ea7/1",
+      "nativeSession": 1,
+      "actorId": 900012,
+      "bodyId": 2,
+      "bodyFlags": 1,
+      "requestSequence": 2,
+      "requestedAt": 10.900000000000013,
+      "profile": 1,
+      "home": {
+        "villageId": 1,
+        "x": -12,
+        "z": 16.2
+      },
+      "pose": {
+        "x": -14.246024109895668,
+        "z": 3.253853433482726,
+        "yaw": 0.07369428013990369,
+        "radius": 0.28,
+        "runPhase": 0,
+        "walkPhase": 0.07500000000000107,
+        "carryPhase": 0,
+        "runRemaining": 0
+      }
+    }
+  },
+  "resumed": {
+    "elapsed": 11.05000000000001,
+    "draw": 18,
+    "home19": {
+      "elapsed": 24.10000000000002,
+      "draw": 97,
+      "ticket": 10,
+      "bodyId": 2,
+      "retiredSequence": 8,
+      "remainingCarryBodyId": 1
+    }
+  },
+  "picking": "Deterministic Host exercise in the regression. The physical run does not sample the picker.",
+  "drain": {
+    "disposed": true
+  },
+  "unexpectedErrors": []
+}

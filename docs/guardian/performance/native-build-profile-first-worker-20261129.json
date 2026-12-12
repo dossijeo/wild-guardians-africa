@@ -1,0 +1,84 @@
+{
+  "parentRevision": "58dc503554b7cc9440d00b5d02301599821f81c0",
+  "scope": "Fresh Savanna 714 in Edge with NVIDIA and the compact HUD. The browser ran the Vite development server with no QA URL parameters. The harness fixed the seed and recorded state and Draw submits. The production WebGPU build was verified separately.",
+  "selection": {
+    "VITE_PRESENTATION_BACKEND": "webgpu-worker",
+    "VITE_WEBGPU_REMOTE_DRAW": "true",
+    "VITE_WEBGPU_NATIVE_WORKER_LIFECYCLE": "true",
+    "worker": true,
+    "fresh": true,
+    "nativeLifecycle": true,
+    "hudOnly": true
+  },
+  "hardware": {
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "center": {
+    "id": "structure-2",
+    "frame": 49,
+    "ticket": 1
+  },
+  "hiring": {
+    "id": "event-9",
+    "at": 15.349999999999753,
+    "count": 1,
+    "cost": 40
+  },
+  "task": {
+    "worker": "worker-6",
+    "body": 1,
+    "frame": 137,
+    "ticket": 4,
+    "age": 0,
+    "assignmentSequence": 4
+  },
+  "action": {
+    "worker": "worker-6",
+    "body": 1,
+    "frame": 272,
+    "ticket": 6,
+    "age": 0
+  },
+  "watering": {
+    "id": "event-11",
+    "target": "plant-3",
+    "at": 61.450000000002476,
+    "count": 1,
+    "balance": {
+      "n": "510",
+      "d": "1"
+    }
+  },
+  "drain": true,
+  "errors": [],
+  "consoleErrors": [
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:5298/favicon.ico"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:5298/favicon.ico"
+    }
+  ],
+  "httpErrors": [],
+  "evidence": {
+    "raw": "native-build-profile-sabana-20261129-final-extended.json",
+    "rawSha256": "ca12084f52f22bb2b48b12e890ad0f462ad6a63f9755eba8f71149dcb55b40f2",
+    "harnessSha256": "70e95abc89ee78fb17f3cb48eeac331c7ef11e0e0070594fa8618e5216710cb8",
+    "priorHarnessAssertion": {
+      "raw": "native-build-profile-sabana-20261129-extended.json",
+      "sha256": "5558967735fb494d5dc51e3d27316e018640a33ec1e12cc4c4a61624133bf3ea",
+      "reason": "Read the action body at the wrong nesting level after the first WaterSatisfied."
+    },
+    "directedTests": {
+      "passed": 30,
+      "sha256": "09adcf35ece27580f9ba10fc50946c766ca1637432daebc9f3f72438e9959a5c"
+    },
+    "productionBuild": {
+      "seconds": 54.56,
+      "sha256": "22800dca62a810a952cd45885ad52f64411bd799de6ce8b7d2ae4e5f96de2625"
+    }
+  }
+}

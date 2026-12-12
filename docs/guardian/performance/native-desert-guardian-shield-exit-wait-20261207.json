@@ -1,0 +1,101 @@
+{
+  "preimage": "058bf977f94bac13da777d387ef3d974d8968e26",
+  "fixture": "tests/fixtures/desierto712-d1-guardian-shield-acquired-strike.json.gz",
+  "sha256": "09098aadad87b7221f45e946c76daafc6d7ad17221276a1cdb7b617e5aee2bf3",
+  "wasmSha256": {
+    "standalone": "ed54204d74abfe56c2d7722710ad7aeca3266daf82af5ea6d34e6bc966ec2055",
+    "pthread": "d99508f66dbbb0a2dc34bb79f380b053e3b59accb44fe96df5300587181dbbd5"
+  },
+  "cpu": {
+    "passed": 239,
+    "baselineFailure": "Center ruin lacks its committed recovery cut",
+    "check": "The real authority and WASM run with the crop planner returning occupied at the exact exit. The replacement proves the frozen body without a pending route. A further 50 ms tick retains the unassigned actor and quota. When QA releases the planner, it requests and acquires Route26 on the same body. Missing or retimed waiting proofs are rejected."
+  },
+  "nvidia": {
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing"
+    },
+    "scenario": "Continue in Desert 712 from an acquired protected Strike27. The harness pins the cast clock, adjusts the saved Shield duration and reports no eligible route only at the exact expiry and recovery-exit tick. It destroys Draw after GO and before submit.",
+    "fixtureTiming": {
+      "originalRemaining": 0.4000000000002064,
+      "adjustedRemaining": 14.19,
+      "attackRemaining": 4.3416668243708045
+    },
+    "castAt": 425.1499999999798,
+    "expiry": {
+      "version": 1,
+      "authorityEpoch": "d2cf1d99-2653-4577-9e0f-6caaa9a7b44e/1",
+      "nativeSession": 1,
+      "ticket": 3,
+      "effectiveTime": 436.7899999999692
+    },
+    "lastOriginalDraw": {
+      "sequence": 155,
+      "ticket": 2
+    },
+    "recoveryPublication": {
+      "kind": "lossJournal",
+      "cut": {
+        "version": 1,
+        "holdId": 192,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "d2cf1d99-2653-4577-9e0f-6caaa9a7b44e/1",
+          "nativeSession": 1,
+          "ticket": 3,
+          "effectiveTime": 436.7899999999692
+        },
+        "remainingSeconds": 0.010000000000000002
+      },
+      "publicationSequence": 503,
+      "sequence": 502
+    },
+    "firstReplacement": {
+      "sequence": 1,
+      "at": 436.7899999999692,
+      "body": 1,
+      "quota": 2,
+      "revocation": 6,
+      "phase": "recovery-exit",
+      "awaitingRoute": true,
+      "bindings": []
+    },
+    "route": {
+      "declaredAt": 436.7999999999692,
+      "worldTicket": 3,
+      "request": 7,
+      "target": 3,
+      "body": 1,
+      "firstSubmitSequence": 4,
+      "age": 0
+    },
+    "hits": [
+      {
+        "attackId": "attack-30",
+        "targetId": "plant-3",
+        "simulationTime": 447.4499999999595
+      },
+      {
+        "attackId": "attack-34",
+        "targetId": "structure-2",
+        "simulationTime": 456.6999999999511
+      }
+    ],
+    "raidEnded": 489.09999999992164,
+    "gate": {
+      "id": "structure-7",
+      "open": 0,
+      "hp": 60
+    },
+    "absence": 234,
+    "drawDrains": 2
+  },
+  "build": "Packaged Vite WebGPU Worker with the canonical standalone and pthread binaries. The physical run and build pinned unrelated local changes in character-preload.js, destruction-native.js and scene.js to HEAD.",
+  "packageCheck": {
+    "files": 1251,
+    "bytes": 789978065,
+    "status": "Existing itch.io size and file count limits remain exceeded."
+  },
+  "limitations": "Waiting was forced by the harness. Evidence covers the exact committed Shield expiry with a visual exit pose, not later loss during an arbitrarily long wait or C4 cadence."
+}

@@ -1,0 +1,179 @@
+{
+  "patch": {
+    "left": 145,
+    "top": 342,
+    "width": 58,
+    "height": 25
+  },
+  "interior": {
+    "left": 163,
+    "top": 346,
+    "width": 26,
+    "height": 10
+  },
+  "phases": {
+    "day": {
+      "before": {
+        "patch": {
+          "rgb8": 72.9549,
+          "linearY": 0.155277
+        },
+        "interior": {
+          "rgb8": 76.5308,
+          "linearY": 0.161326
+        },
+        "full": {
+          "rgb8": 28.609,
+          "linearY": 0.061568
+        }
+      },
+      "after": {
+        "patch": {
+          "rgb8": 23.6143,
+          "linearY": 0.054774
+        },
+        "interior": {
+          "rgb8": 22.7205,
+          "linearY": 0.051831
+        },
+        "full": {
+          "rgb8": 27.5646,
+          "linearY": 0.059327
+        }
+      }
+    },
+    "twilight": {
+      "before": {
+        "patch": {
+          "rgb8": 67.5356,
+          "linearY": 0.100902
+        },
+        "interior": {
+          "rgb8": 72.1038,
+          "linearY": 0.107447
+        },
+        "full": {
+          "rgb8": 20.9559,
+          "linearY": 0.031577
+        }
+      },
+      "after": {
+        "patch": {
+          "rgb8": 21.4579,
+          "linearY": 0.040507
+        },
+        "interior": {
+          "rgb8": 21.6231,
+          "linearY": 0.041446
+        },
+        "full": {
+          "rgb8": 19.9846,
+          "linearY": 0.030245
+        }
+      }
+    },
+    "night": {
+      "before": {
+        "patch": {
+          "rgb8": 53.6377,
+          "linearY": 0.047465
+        },
+        "interior": {
+          "rgb8": 58.8679,
+          "linearY": 0.052831
+        },
+        "full": {
+          "rgb8": 13.6349,
+          "linearY": 0.01298
+        }
+      },
+      "after": {
+        "patch": {
+          "rgb8": 19.1729,
+          "linearY": 0.024491
+        },
+        "interior": {
+          "rgb8": 20.95,
+          "linearY": 0.027786
+        },
+        "full": {
+          "rgb8": 12.9374,
+          "linearY": 0.012488
+        }
+      }
+    }
+  },
+  "sourceSHA256": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+  "sedimentDiagnostic": {
+    "roi": {
+      "left": 278,
+      "top": 249,
+      "width": 367,
+      "height": 262
+    },
+    "before": {
+      "rgb8": 36.3588,
+      "linearY": 0.106245
+    },
+    "sediment": {
+      "rgb8": 36.4066,
+      "linearY": 0.10618
+    }
+  },
+  "environment": {
+    "cold": {
+      "closed": false,
+      "installed": true,
+      "pending": 0,
+      "ready": 1,
+      "readyTime": 533.5,
+      "clock": 533.5
+    },
+    "moving": {
+      "closed": false,
+      "installed": true,
+      "pending": 0,
+      "ready": 1,
+      "readyTime": 533.5,
+      "clock": 534.2999877929688
+    },
+    "settled": {
+      "closed": false,
+      "installed": true,
+      "pending": 0,
+      "ready": 1,
+      "readyTime": 533.5,
+      "clock": 534.5
+    }
+  },
+  "compositionDiagnostic": {
+    "rgbaMae": [
+      0.0576579509152296,
+      0.03894078638586504,
+      0.013436993747066571,
+      0.008501264212932822
+    ],
+    "absoluteErrorAbove8": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "readbackBytes": 1184008,
+    "maxAbsRGBACodes": [
+      8,
+      8,
+      2,
+      1
+    ],
+    "region": [
+      2,
+      0
+    ]
+  },
+  "nativeShore": {
+    "regions": 128,
+    "vertices": 181101,
+    "wetRegions": 46
+  }
+}

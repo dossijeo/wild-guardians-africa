@@ -1,0 +1,262 @@
+{
+  "save": "saves/manglares-centro-danado.json.gz",
+  "sha256": "8015601fac324537ae63fb8a46c485d5f04ffb63adb81f298db9b0bc9dd7d160",
+  "pose": {
+    "eye": [
+      105.59110991546882,
+      10.319999933242798,
+      17.10582854123025
+    ],
+    "look": [
+      95.59110991546882,
+      4.9199999332427975,
+      3.105828541230249
+    ]
+  },
+  "size": [
+    832,
+    512
+  ],
+  "hp": 185,
+  "maxHp": 600,
+  "time": 335.00000000000796,
+  "elapsed": 2734.999999998106,
+  "quality": "media",
+  "captures": {
+    "gl-product": {
+      "hp": 185,
+      "time": 335.00000000000796,
+      "elapsed": 2734.999999998106,
+      "buildings": 1
+    },
+    "gl-none": {
+      "hp": 185,
+      "time": 335.00000000000796,
+      "elapsed": 2734.999999998106,
+      "buildings": 1
+    },
+    "gpu-none": {
+      "variant": "none",
+      "visible": true,
+      "cast": false,
+      "clip": true,
+      "uniformFade": 1,
+      "sequence": 42,
+      "settlements": {
+        "closed": false,
+        "villages": 1,
+        "units": 7,
+        "centers": 1,
+        "walls": 1,
+        "damagedCenters": 1,
+        "selectableReady": true,
+        "provisional": 0,
+        "previewHistorySaturated": false,
+        "destruction": [
+          {
+            "smoke": 0,
+            "debris": 0,
+            "emitted": 0
+          }
+        ],
+        "banks": 3,
+        "failure": null,
+        "textureFailure": null,
+        "villagePreviews": 1,
+        "villageTextured": 1,
+        "centerPreviews": 1,
+        "centerTextured": 1,
+        "wallPreviews": 1,
+        "wallTextured": 1
+      }
+    },
+    "gpu-opaque": {
+      "variant": "opaque",
+      "visible": true,
+      "cast": true,
+      "clip": true,
+      "uniformFade": 1,
+      "sequence": 42,
+      "settlements": {
+        "closed": false,
+        "villages": 1,
+        "units": 7,
+        "centers": 1,
+        "walls": 1,
+        "damagedCenters": 1,
+        "selectableReady": true,
+        "provisional": 0,
+        "previewHistorySaturated": false,
+        "destruction": [
+          {
+            "smoke": 0,
+            "debris": 0,
+            "emitted": 0
+          }
+        ],
+        "banks": 3,
+        "failure": null,
+        "textureFailure": null,
+        "villagePreviews": 1,
+        "villageTextured": 1,
+        "centerPreviews": 1,
+        "centerTextured": 1,
+        "wallPreviews": 1,
+        "wallTextured": 1
+      }
+    },
+    "gpu-product": {
+      "visible": true,
+      "cast": true,
+      "clip": true,
+      "uniformFade": 1,
+      "sequence": 50,
+      "settlements": {
+        "closed": false,
+        "villages": 1,
+        "units": 7,
+        "centers": 1,
+        "walls": 1,
+        "damagedCenters": 1,
+        "selectableReady": true,
+        "provisional": 0,
+        "previewHistorySaturated": false,
+        "destruction": [
+          {
+            "smoke": 0,
+            "debris": 0,
+            "emitted": 0
+          }
+        ],
+        "banks": 3,
+        "failure": null,
+        "textureFailure": null,
+        "villagePreviews": 1,
+        "villageTextured": 1,
+        "centerPreviews": 1,
+        "centerTextured": 1,
+        "wallPreviews": 1,
+        "wallTextured": 1
+      }
+    }
+  },
+  "regions": {
+    "all": [
+      0,
+      0,
+      832,
+      512
+    ],
+    "ground": [
+      610,
+      285,
+      195,
+      102
+    ],
+    "facade": [
+      228,
+      68,
+      263,
+      189
+    ]
+  },
+  "statistics": {
+    "all": {
+      "gpu-none": {
+        "meanAbsoluteRgb8": 13.831244052984776,
+        "casterSignalMeanAbsoluteError": 0.9312736315604968,
+        "glShadow": 39845,
+        "gpuShadow": 0,
+        "intersection": 0,
+        "union": 39845,
+        "shadowIoU": 0,
+        "brighterWithHoles": 8340
+      },
+      "gpu-opaque": {
+        "meanAbsoluteRgb8": 12.17415286333133,
+        "casterSignalMeanAbsoluteError": 1.6899633163060896,
+        "glShadow": 39845,
+        "gpuShadow": 56205,
+        "intersection": 31884,
+        "union": 64166,
+        "shadowIoU": 0.4968986690770813,
+        "brighterWithHoles": 8340
+      },
+      "gpu-product": {
+        "meanAbsoluteRgb8": 12.182225153996395,
+        "casterSignalMeanAbsoluteError": 1.4854830228365385,
+        "glShadow": 39845,
+        "gpuShadow": 47538,
+        "intersection": 30277,
+        "union": 57106,
+        "shadowIoU": 0.5301894722095751,
+        "brighterWithHoles": 8340
+      }
+    },
+    "ground": {
+      "gpu-none": {
+        "meanAbsoluteRgb8": 6.874727668845316,
+        "casterSignalMeanAbsoluteError": 7.082788671023965,
+        "glShadow": 16219,
+        "gpuShadow": 0,
+        "intersection": 0,
+        "union": 16219,
+        "shadowIoU": 0,
+        "brighterWithHoles": 2843
+      },
+      "gpu-opaque": {
+        "meanAbsoluteRgb8": 1.3150829562594268,
+        "casterSignalMeanAbsoluteError": 1.2382101558572147,
+        "glShadow": 16219,
+        "gpuShadow": 18576,
+        "intersection": 16073,
+        "union": 18722,
+        "shadowIoU": 0.8585087063347933,
+        "brighterWithHoles": 2843
+      },
+      "gpu-product": {
+        "meanAbsoluteRgb8": 0.7617395676219205,
+        "casterSignalMeanAbsoluteError": 0.7322942852354617,
+        "glShadow": 16219,
+        "gpuShadow": 14986,
+        "intersection": 14895,
+        "union": 16310,
+        "shadowIoU": 0.9132434089515634,
+        "brighterWithHoles": 2843
+      }
+    },
+    "facade": {
+      "gpu-none": {
+        "meanAbsoluteRgb8": 53.206892389401894,
+        "casterSignalMeanAbsoluteError": 0.5989699639889754,
+        "glShadow": 2134,
+        "gpuShadow": 0,
+        "intersection": 0,
+        "union": 2134,
+        "shadowIoU": 0,
+        "brighterWithHoles": 1841
+      },
+      "gpu-opaque": {
+        "meanAbsoluteRgb8": 46.937963130612054,
+        "casterSignalMeanAbsoluteError": 6.719938841611845,
+        "glShadow": 2134,
+        "gpuShadow": 12049,
+        "intersection": 1679,
+        "union": 12504,
+        "shadowIoU": 0.13427703134996802,
+        "brighterWithHoles": 1841
+      },
+      "gpu-product": {
+        "meanAbsoluteRgb8": 47.502256556755924,
+        "casterSignalMeanAbsoluteError": 5.922988713863239,
+        "glShadow": 2134,
+        "gpuShadow": 10601,
+        "intersection": 1646,
+        "union": 11089,
+        "shadowIoU": 0.14843538641897375,
+        "brighterWithHoles": 1841
+      }
+    }
+  },
+  "shadowThreshold": "Decrease >=5 levels in mean RGB8 between the paired no-caster frame and each caster frame."
+}

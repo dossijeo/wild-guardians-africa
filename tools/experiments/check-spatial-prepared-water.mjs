@@ -4,6 +4,7 @@ import factory from '../../public/wild-engine/spatial-threaded.mjs';
 import {createThreadedSpatialWorld} from '../../src/world/wild-engine/spatial-thread-runtime.js';
 import {createSpatialTerrainView} from '../../src/world/wild-engine/spatial-terrain-view.js';
 import {prepareNaturalWaterBed} from '../../src/rendering/natural-water-edges.js';
+import {copyTerrainResourcePayload} from '../../src/world/terrain-resource-payload.js';
 import {nativeWaterBuffer} from '../../src/rendering/water-geometry.js';
 const handle=await createThreadedSpatialWorld(factory),core=handle.core,p=core.preparation,rows=[];
 const wait=async()=>{const deadline=performance.now()+10000;while(p.status()!==3){assert(performance.now()<deadline);await new Promise(r=>setTimeout(r,1));}};
@@ -18,6 +19,9 @@ try{
    if(!geometry){assert.equal(bed,null);rows.push({seed,cx,cz,empty:true});continue;}
    assert(bed);assert.equal(shore.length,geometry.attributes.position.count);const world={state:{biome:'manglares'},nav:{field:createSpatialTerrainView(core)}};
    const pos=geometry.attributes.position;
+   const confirmed=copyTerrainResourcePayload({...data,waterBed:bed,waterShore:shore});
+   assert.deepEqual(confirmed.waterShore,shore);
+   assert.notEqual(confirmed.waterShore.buffer,shore.buffer);
    for(let i=0;i<pos.count;i++){const info=world.nav.field.waterInfo(pos.getX(i)+cx*48,pos.getZ(i)+cz*48);assert.equal(shore[i],Math.fround(info.inside?info.shore:0),`shore ${seed}/${cx}/${cz}/${i}`);}
    const expected=prepareNaturalWaterBed(world,geometry,cx,cz,{yielding:false,directWetland:false}).next().value;
    let different=0,maxDelta=0;for(let i=0;i<bed.bytes.length;i++){const delta=Math.abs(bed.bytes[i]-expected.bytes[i]);if(delta)different++;maxDelta=Math.max(maxDelta,delta);}

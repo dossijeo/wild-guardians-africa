@@ -1,0 +1,406 @@
+{
+  "revision": "efe64a7ac",
+  "command": "node tools/guardian/replay_canyon_selector_flight.mjs --desert-gate",
+  "expectedCurrentResult": "Exit 1 with Native task game cohort contains an unsupported mover",
+  "scope": "Fresh selector bootstrap with configured native worker lifecycle, production Game, WASM and authority/Draw ports, deterministic queue. The fixture buys a center, a crop and a supported Zarzas gate, then hires a worker. Time and night plan come from Game.",
+  "scenario": {
+    "biome": "desierto",
+    "seed": 709,
+    "center": [95, 0],
+    "crop": [185, 4],
+    "hiringCost": 30,
+    "fastForwardRequestedAfter": 320,
+    "gate": {"id": "structure-5", "x": 75, "z": 3, "yaw": 1.5707963267948966, "cost": 10},
+    "paidGateTicket": 2,
+    "civilHome": {"bodyId": 1, "assignmentSequence": 5, "generation": 5, "slot": 0, "ticket": 6, "committedAt": 300.950000000016, "gateIds": [5]}
+  },
+  "lastPublication": {
+    "elapsed": 324.54999999999967,
+    "gateOpening": 1,
+    "stateSha256": "0530256262714aebdd378599679a58cca98ea63fdad777644c43bf8ff027cccc",
+    "commandSha256": "c7e1d8d41237ef5f0e3d09d4a107018938e9c555d786dcc836ec1d29d085e858"
+  },
+  "observedBirth": {
+    "elapsed": 324.7823808535468,
+    "worker": {"id": "worker-7", "status": "fleeing", "x": 77.90953507924881, "z": 3},
+    "animal": {"id": "animal-9", "species": "warthog", "x": 53.48256804533808, "z": 2.132974633778467, "hitsRemaining": 2},
+    "targetSelection": {"id": "structure-5", "kind": "wall", "shield": null, "nodes": 61},
+    "failure": "prepareRaidFlightAnimal accepts the moving Home cohort but rejects the selected wall before requestNativeMovingHomeFlight. The next native Game tick rejects the unowned fleeing/entering pair. No animal route, hit, or Draw error was observed."
+  },
+  "contrasts": {
+    "alternateViewEyes": [[95, -32], [121, 18]],
+    "alternateViewOutcome": "Both ordinary navigation-view commands still produced the same wall target at the natural birth.",
+    "noGateBeforeFix": "With the same seed, center, crop and hiring command, the live civil Home reaches the same night birth. The Desert moving Home cohort predicate returns false before selecting a target and the next tick rejects the pair."
+  },
+  "ungatedCenterFlight": {
+    "command": "node tools/guardian/replay_canyon_selector_flight.mjs --desert-ungated",
+    "source": "Same seed, center, crop, hiring and natural night as the gate reproduction. The player has purchased no gate, and Game picks structure-2.",
+    "change": "Use the existing moving Home admission when the civil route carries no motor reservation. The native gate cut still verifies all live motor owners when present. The same worker and pose seed the new Home request. Gate-target admission remains unchanged.",
+    "baselineWithNewJsAndOldWasm": "Unsupported mover at the same birth. The old native cut demands a fixed passage in the empty motor table.",
+    "birthAt": 324.7823808535468,
+    "workerBody": 1,
+    "animalBody": 2,
+    "firstJointFrame": 5,
+    "homeArrivalAt": 328.23590468283425,
+    "centerHits": ["attack-12", "attack-15"],
+    "finalCenterHp": 560,
+    "absenceFrame": 12,
+    "drained": true,
+    "finalSnapshotSha256": "569d5901dffa9efc9744017d7b23c633717cba3e15c64dad3193cdf2862327fc",
+    "standaloneSha256": "a0360b8fd70e06974e9fd4882c60f5639baa8957128c867c3e5e8964db92ccea",
+    "pthreadSha256": "43aae40b40f0ead93b924447eace6b515b71576aa19e99cbc41883d11af2ccac",
+    "regressions": {"gatedFlightCheckpointAndStartup": 63, "standaloneThreadedStrikesAndStartup": 36},
+    "limits": "Deterministic Draw device, one complete selector replay of the rebuilt configuration. The original implementation could not capture the active mixed cut after terrain admission. No new physical GPU qualification."
+  },
+  "ungatedCheckpointAfterTerrain": {
+    "baseRevision": "b4b9f09d4",
+    "command": "node tools/guardian/replay_canyon_selector_flight.mjs --desert-ungated",
+    "region": "5,1",
+    "savedAt": 324.8859046828373,
+    "sourceTickets": {"home": 6, "approach": 8, "terrain": 11},
+    "preimage": "With the existing live Draw equality rule applied to the disk path, the same checkpoint returns physics-active after the kind6 terrain addition.",
+    "cold": {"firstJointFrame": 2, "homeTicket": 1, "approachTicket": 3, "ages": [0, 0], "workerAtRefuge": true, "absenceFrame": 8, "drained": true},
+    "hits": [["structure-2", 580], ["structure-2", 560]],
+    "ledgerUnchanged": true,
+    "raidEnd": {"continuous": 365.17590468280065, "restored": 365.3259046828005},
+    "regressions": {"startupTerrainAndCanyonCrop": 30, "startupFinal": 26},
+    "limits": "Single center, no gate motor, live Home and center approach. Disk bootstrap validates the saved topology and obtains new tickets in a new epoch. The replacement Draw path continues to require a live boundary. The clock difference at RaidEnded is recorded separately from matching consequences. Uses a deterministic device."
+  },
+  "ungatedCheckpointPhysicalContinue": {
+    "revision": "fd1d8b32ab2ce6c8a8b6831a57ac5bcd12df871d",
+    "scope": "Production Continue and normal Hosted wakeups in Edge, with configured WebGPU Worker, remote Draw and native worker lifecycle. BrowserSaveRepository stored the public disk checkpoint at the tested terrain cut. The QA overlay observes submissions, reads confirmed state and calls the normal menu exit.",
+    "adapter": {"vendor": "nvidia", "architecture": "turing"},
+    "savedAt": 324.8859046828373,
+    "publicSaveSha256": "70642a73468faa2d7dae1914e83249e379fae1e2581890e1d7c91609f6d82d6d",
+    "firstJointFrame": {"sequence": 77, "displayedAt": 324.8859046828373, "committedThrough": 324.8859046828373, "homeBody": 1, "approachBody": 2, "homeTicket": 1, "approachTicket": 3, "ages": [0, 0], "savedPosesMatch": true},
+    "programs": [[77, 26, "center"], [261, 27, "center"], [287, 26, "center"], [291, 27, "center"], [322, 26, "retreat"]],
+    "centerHits": [{"attackId": "attack-14", "at": 355.7559046828092, "hp": 580}, {"attackId": "attack-17", "at": 365.38590468280046, "hp": 560}],
+    "workerAtRefuge": true,
+    "ledgerUnchanged": true,
+    "raidEndedAt": 375.07590468279164,
+    "absence": {"sequence": 386, "elapsed": 375.3759046827917, "sameIntentControlSessionAsJointFrame": true, "rate": 5},
+    "disposeAcknowledgementsAfterMenu": 2,
+    "diagnostics": {"pageErrors": 0, "drawErrors": 0, "console404": 2, "threeTslAssignWithoutStack": 14},
+    "rawReceiptSha256": "6ca0ae94c144ba264e0e73662e692a0db0efa09efc36ba7a2c3e68a56c0b13d1",
+    "limits": "One hardware pass. Consequences match the deterministic restore. Its logical RaidEnded happened 9.75 seconds later with physical Hosted scheduling. The console diagnostics were counted but not attributed. No claim about visual parity, timing equivalence or coordinated recovery during device loss."
+  },
+  "ungatedContinueDiagnosticRepeat": {
+    "revision": "133dfeace",
+    "scope": "Three NVIDIA Turing runs with the same public checkpoint and the same ordinary Continue, state assertions, absence and menu exit. Two runs captured any Three TSL assignment error stack in Main, Preparer and Draw. The third used the original rendering overlays without wrapping console.error; it logged the URL of each console diagnostic and HTTP 404.",
+    "runs": [
+      {"stackProbe": true, "jointFrame": 59, "absenceFrame": 369, "raidEndedAt": 370.7259046827956, "tslErrors": 0, "http404": 2, "disposeAcknowledgements": 2, "receiptSha256": "b9396a7761050f33b35a615d0133ab7bb90f6afc9c1cb84a4061b39c95035ec6"},
+      {"stackProbe": true, "jointFrame": 59, "absenceFrame": 329, "raidEndedAt": 372.32590468279415, "tslErrors": 0, "http404": 2, "disposeAcknowledgements": 2, "receiptSha256": "e1332269ece281345ad62396aee1b0a3ae7fafec10b2f0be1b58772874745627"},
+      {"stackProbe": false, "jointFrame": 82, "absenceFrame": 405, "raidEndedAt": 370.7259046827956, "tslErrors": 0, "http404": 2, "disposeAcknowledgements": 2, "receiptSha256": "c981bdf8efa4aba7757f591c5dce8a5112a927752056197ef11f118c45376a21"}
+    ],
+    "httpControl": {"resource": "/favicon.ico", "confirmedBy": ["Edge console source URL", "Vite HTTP response log"], "count": 2},
+    "limits": "The original TSL notices remain unattributed. Their absence in the unwrapped run rules out the wrapper as a prerequisite for observing a clean run. Matching poses, hits and final ledger do not establish clock equivalence. RaidEnded remains 5.40 to 7.00 logical seconds later than the deterministic restore in these three runs."
+  },
+  "gatedBirthCenterAdmissionNegative": {
+    "revision": "133dfeace",
+    "scope": "Private loader opens the JavaScript target filters solely to submit the genuine Game-selected wall, approach and published body to the existing center entry point. Production sources and both WASM modules are unchanged.",
+    "nativeEntryPoint": "nav_animal_plan_flight_center",
+    "at": 324.7823808535468,
+    "target": "structure-5",
+    "paceCenter": "structure-2",
+    "body": 2,
+    "workerActor": 7,
+    "workerHomeSourceSequence": 6,
+    "approach": {"x": 72.70186488527321, "z": 2.9073987340277903, "nodes": 61},
+    "result": -2,
+    "animalRouteCreated": false,
+    "limits": "The existing entry point requires an intact native kind-4 center and sets targetId and centerId to the same value. A wall is kind 3. This probe proves rejection by the existing entry point after the JavaScript filters, independently of the original Game cohort rejection. It does not test separation of a staged wall route."
+  },
+  "gatedBirthScopedRouteDraft": {
+    "revision": "73324322a",
+    "scope": "Private standalone WASM and local loader on the ordinary Desert 709 selector scenario. The prototype stops at the original RaidSpawned and never releases a packet or enters this route in a save.",
+    "request": {"target": "structure-5", "mechanism": 1, "paceCenter": "structure-2", "actor": 9, "body": 2, "worker": 7, "homeSourceSequence": 6, "requestSequence": 7, "at": 324.7823808535468, "kind": 26, "state": "pending", "wrongMechanism": -2, "equalTargetAndPaceCenter": -1, "wrongHomeSequence": -2, "wrongPathEndpoint": -2},
+    "geometry": {
+      "ordinarySweep": {"rejection": -2, "zeroBasedRejectedEdges": [58, 59, 60], "alternateServicePoint": null},
+      "authoredMechanismAtBirth": {"clearEdges": 61, "blockedEdges": 0},
+      "ownedMechanismForFullTravel": {"clearEdges": 61, "blockedEdges": 0, "crossingTowardRefuge": 0, "wrongGate": -2, "wrongMechanism": -2},
+      "destination": [72.70186488527321, 2.9073987340277903]
+    },
+    "nativeClock": {"before": {"committedThrough": 324.7499999999997, "intentSequence": 5}, "stageBeforePublication": -2, "afterPrivateCommit": {"committedThrough": 324.7823808535468, "intentSequence": 7}, "stage": 1},
+    "draft": {"ticket": 8, "points": 61, "rows": 62, "start": 324.7823808535468, "end": 345.4906492136291, "cancel": 1, "restage": 1, "mixedPermitBeforeHomeAcquisition": -2, "commitWithoutHomeProof": -2, "stillPending": true},
+    "localReproduction": ".cache/desert-wall-flight/manifest.json",
+    "manifestSha256": "a26533fe3fff7d17e37f2bd55b04bf0c70deab2ae0af2c4b447f993557f11038",
+    "nativeProbeWasmSha256": "f61b98bdc496c6d4ad3d855fd0b5739aeb92f90ac2ff69197791b0018339a5e8",
+    "receiptSha256": "548316ec466d1a55ac2364c3034266e024136c0b7f3755c043b25efe42e67cdb",
+    "limits": "The clock control explicitly calls the existing native commit at the birth time inside the probe. It does not show production publishing at that point. The motor test replaces only the selected envelope with the existing animal fence, fixed mesh geometry and a conservative interval proof over the whole leaf rotation. It shows a route draft that can be cancelled and a rejection of acquisition without the Home witness. Still required are the normal clock handoff, the typed mixed Home/animal admission, Strike27 and the gate outcome, restore and recovery, and a real Draw submit."
+  },
+  "gatedBirthHomeRetirement": {
+    "revision": "6c80a9378",
+    "scope": "Native control in a private standalone build. The scenario and initial owned Home sample come from the normal Desert 709 selector replay. After the natural birth the probe drives native commit and clock entry points directly, without running the remaining Game ticks or drawing packets.",
+    "sharedCorridor": {"workerHome": [72, 0], "animalAlsoUsesRefugePoint": true, "ordinaryMixedSeparationPermit": 0, "requiredSuccessor": "Home19"},
+    "home18": {"ticket": 11, "worker": 7, "body": 1, "at": 324.7823808535468, "commitWithoutMixedProof": -2, "foreignRaidEvent": -2, "permit": 1, "commit": 1},
+    "heldAnimal": {"body": 2, "x": 53.48256804533808, "z": 2.132974633778467, "readyDuringHome": 0, "earlyRouteStage": 0, "readyAtHomeEndpoint": 0, "readyAfterCancel": 0},
+    "home19": {"ticket": 13, "at": 327.88423801421897, "foreignAssignment": -2, "cancelFirstDraft": 1, "commit": 1, "workerInactive": 1, "bodyCount": 1, "animalReady": 1},
+    "route26": {"ticket": 14, "start": 327.88423801421897, "end": 348.59250637430137, "animal": 9, "body": 2, "target": "structure-5", "paceCenter": "structure-2", "endXZ": [72.70186614990234, 2.9073987007141113], "commit": 1},
+    "strike27": {"ticket": 15, "at": 348.59250637430137, "end": 351.80083970639294, "body": 2, "routeTicket": 14, "target": "structure-5", "clip": "Charged_Upward_Slash", "commit": 1, "initialAge": 0},
+    "localReproduction": ".cache/desert-wall-pair/retirement-manifest.json",
+    "manifestSha256": "f95ac30d7ea7a6022887c6f1250e2bb9152156f7becbc077e2b7d9285e2479d5",
+    "nativeProbeWasmSha256": "52423d74d8091e77c54a4ecec29e3ee921f4e212720c486038d4b0ff9d6ca329",
+    "receiptSha256": "a8dc6ed48ead4b4663a7e9060fc61b1c4f34531500892188e16c55820f1aeaa3",
+    "ungatedRegression": {"authorityModule": "private retirement build", "hits": [["structure-2", 580], ["structure-2", 560]], "raidEndedAt": 365.17590468280065, "drained": true, "receiptSha256": "e8301c4e2faf970ab2f68fec0784de4a610fd4721dbf61deacf4c4d786cce4f2"},
+    "limits": "The control ends with native Strike27 active. It previews the clip from the preserved Game RNG. It does not consume Game RNG, publish a gameplay attack or hit, change gate health, or pass through Draw. Product integration, real release, consequence and successor after damage, save/restore and device recovery remain open."
+  },
+  "gatedBirthFirstImpactWithDraw": {
+    "revision": "1cb461c5f",
+    "scope": "Private JavaScript overlays and standalone WASM. Normal Game advances from the fresh Desert 709 selector run, simulation authority and real Draw Host control ports on the deterministic device. No synthetic advancement of the WASM clock at birth or during the strike.",
+    "spawnedAt": 324.7823808535468,
+    "homeRetirementPreparedAt": 327.9359046828345,
+    "firstSubmitted": [
+      {"kind": 26, "frame": 8, "body": 2, "preparedTicket": 13, "executionEpoch": 328.0359046828344, "drawAt": 328.0859046828344, "age": 0, "hasHomeBinding": false},
+      {"kind": 27, "frame": 9, "body": 2, "preparedTicket": 15, "executionEpoch": 348.8359046828155, "drawAt": 348.88590468281546, "age": 0, "hasHomeBinding": false}
+    ],
+    "strike": {"acquiredTicket": 16, "routeTicket": 14, "clip": "Charged_Upward_Slash", "endTime": 352.0442380149071},
+    "firstHit": {"eventId": "event-15", "logicalId": "event-16", "attackId": "attack-14", "at": 352.0559046828126, "animal": "animal-9", "target": "structure-5", "material": "zarzas", "oldHp": 60, "newHp": 40, "workerAtRefuge": true},
+    "drained": true,
+    "faults": [],
+    "ungatedRegression": {"hitHp": [580, 560], "drained": true},
+    "localReproduction": ".cache/desert-wall-live/first-impact-manifest.json",
+    "manifestSha256": "3d422e7a7c777bca2706a864594b1e787155aaf64a5425598f751d6d9e9dc46f",
+    "receiptSha256": "7be2fae9f9ca2c3f8517abb3edb89c0aced5ba91529a97fdcf44e3043d4520de",
+    "limits": "The private control retains the finished native strike after the confirmed hit and exits before issuing the next action. The prior run without that retained receipt rejected the cohort on the next substep. The test device submits the native clock packets; this does not verify the physical Surface, rendered gate damage, save/restore, or loss of Draw."
+  },
+  "gatedBirthCompleteDeterministicRaid": {
+    "revision": "2356e1419",
+    "scope": "Private candidate on the fresh Desert 709 selector run. Ordinary Game, standalone WASM, simulation authority and real Draw Host control on the deterministic device.",
+    "hits": [
+      {"target": "structure-5", "attack": "attack-14", "hp": 40, "at": 352.0559046828126},
+      {"target": "structure-5", "attack": "attack-17", "hp": 20, "at": 356.7859046828083}
+    ],
+    "firstDraws": [
+      {"sequence": 8, "kind": 26, "purpose": "gate", "preparedTicket": 13, "body": 2, "age": 0},
+      {"sequence": 9, "kind": 27, "purpose": "gate", "preparedTicket": 15, "body": 2, "age": 0},
+      {"sequence": 10, "kind": 26, "purpose": "gate", "preparedTicket": 17, "body": 2, "age": 0},
+      {"sequence": 11, "kind": 27, "purpose": "gate", "preparedTicket": 19, "body": 2, "age": 0},
+      {"sequence": 12, "kind": 26, "purpose": "retreat", "preparedTicket": 21, "body": 2, "age": 0}
+    ],
+    "raidEndedAt": 362.8059046828028,
+    "absence": {"sequence": 13, "at": 362.95590468280284},
+    "drained": true,
+    "faults": [],
+    "localReproduction": ".cache/desert-wall-complete/complete-manifest.json",
+    "manifestSha256": "e7c11bcb3504df227b62dac7705b38b97198a4f43096b94ec1f0fb8c489931fa",
+    "nativeProbeWasmSha256": "1429224a582000f6671d9cafa159b820fcde5fe9c75fc29a03cd2829cddbf384",
+    "receiptSha256": "a6eff15a67824994ad852044aebcf92dcd1a0c2c814600db15d4460ebf2223f8",
+    "limits": "Home is retired before each recorded animal program. The candidate plans the second strike from the finished attack receipt and uses the scoped gate clearance on Retreat. Both hits leave this gate intact at reduced health. The control does not validate gate destruction/removal during the action, saved raid reconstruction, device-loss recovery or physical WebGPU."
+  },
+  "gatedBirthGpuStartAndCheckpointCuts": {
+    "revision": "2356e1419",
+    "scope": "Edge WebGPU Continue from the same public checkpoint taken before the birth. Candidate = private threaded WASM and visual overlays. Baseline = branch JS and canonical WASM with the same observers. Neither launch showed an animal program.",
+    "savedAt": 319.7999999999989,
+    "preBirthSaveSha256": "a4610ae0f9d2e2b425ba395a61ba468c95475429b1e7f351be4d885a314e23",
+    "candidate": {"error": "Loading reveal cancelled", "animalPrograms": 0, "sha256": "8117f0cf1c8ba07fc010141f394c15b0f8d49a42b097c96d9f54790b01a83227"},
+    "baseline": {"error": "Loading reveal cancelled", "animalPrograms": 0, "sha256": "444f219d5ee48b569ce02225014180f20567a0e8f1ffbacb24b6e668c0f486a9"},
+    "activeSaveNegative": {"cuts": 8, "reason": "physics-active", "phases": ["Home before retirement", "approach pending", "approach moving", "Strike 1", "between strikes", "Strike 2", "before Retreat", "Retreat"]},
+    "localReproduction": ".cache/desert-wall-complete/physical-and-save-cut.json",
+    "receiptSha256": "baad0369224e305aa42d239ae0971642c48c102d885701ef2e1a140874922f92",
+    "limits": "The captured cancellation is the loading reveal error on both versions. The probe did not identify its initiating condition. Active save cuts were sampled in a separate deterministic run of the private candidate."
+  },
+  "acceptanceNeeded": "Keep the exact Game-selected wall and verify a separately admitted approach, strike, hit or miss and successor against that wall's live identity, with the acquired civil corridor still collision-checked and both presentation clocks and consequences accounted for. Physical WebGPU acceptance remains outstanding.",
+  "twoPaidGateHomeAndNight": {
+    "command": "node tools/guardian/replay_canyon_selector_flight.mjs --desert-two-gates",
+    "seed": 709,
+    "otherGate": {
+      "id": "structure-6",
+      "x": 87,
+      "z": 0
+    },
+    "fixture": "tests/fixtures/desierto709-paid-two-gates-before-birth.json.gz",
+    "fixtureSha256": "403929522cfd357b6058612ac40531b51f46e3fdd1131ebfe269d2d9ddf9b8da",
+    "deterministic": {
+      "dualGateHome": {
+        "frame": 5,
+        "at": 301.9500000000151,
+        "body": 1,
+        "gates": [
+          5,
+          6
+        ]
+      },
+      "firstGatedApproach": {
+        "frame": 9,
+        "at": 328.0859046828344,
+        "body": 2
+      },
+      "peer": {
+        "id": "structure-6",
+        "hp": 60
+      },
+      "homeArrival": 327.9359046828345,
+      "hits": [
+        {
+          "at": 352.0559046828126,
+          "targetId": "structure-5",
+          "hp": 40
+        },
+        {
+          "at": 356.7359046828083,
+          "targetId": "structure-5",
+          "hp": 20
+        }
+      ],
+      "absence": {
+        "day": 1,
+        "elapsed": 363.1759046828025,
+        "frame": 14
+      },
+      "drained": true
+    },
+    "nvidia": {
+      "saveSha256": "74fa3826ab9c0f74c7dea04e47ac9002f98971b7326b1698ed223650bd1d4c4b",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing",
+        "device": "",
+        "description": "",
+        "imageCopyPreparation": {
+          "version": 1,
+          "formats": [
+            "rgba8unorm",
+            "rgba8unorm-srgb"
+          ],
+          "completed": true,
+          "milliseconds": 78.34500000625849
+        }
+      },
+      "home": {
+        "frame": 31,
+        "at": 310.9500000000069,
+        "bodyId": 1,
+        "relativeTime": 0,
+        "gateIds": [
+          5,
+          6
+        ]
+      },
+      "firstGateOrigin": [
+        72.51907113460979,
+        4.760727492821789
+      ],
+      "programs": [
+        {
+          "frame": 86,
+          "at": 332.6159046828323,
+          "body": 2,
+          "kind": 26,
+          "purpose": "gate",
+          "age": 0
+        },
+        {
+          "frame": 93,
+          "at": 334.56590468283053,
+          "body": 2,
+          "kind": 27,
+          "purpose": "gate",
+          "age": 0
+        },
+        {
+          "frame": 111,
+          "at": 340.26590468282535,
+          "body": 2,
+          "kind": 26,
+          "purpose": "gate",
+          "age": 0
+        },
+        {
+          "frame": 115,
+          "at": 341.765904682824,
+          "body": 2,
+          "kind": 27,
+          "purpose": "gate",
+          "age": 0
+        },
+        {
+          "frame": 139,
+          "at": 347.41590468281885,
+          "body": 2,
+          "kind": 26,
+          "purpose": "retreat",
+          "age": 0
+        }
+      ],
+      "hits": [
+        {
+          "at": 337.7859046828276,
+          "targetId": "structure-5",
+          "hp": 40
+        },
+        {
+          "at": 346.31590468281985,
+          "targetId": "structure-5",
+          "hp": 20
+        }
+      ],
+      "independentGateHp": 60,
+      "absence": 146,
+      "drain": "drain",
+      "console": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    },
+    "laterCheckpoint": {
+      "home": {
+        "frame": 28,
+        "at": 319.7999999999989,
+        "bodyId": 1,
+        "relativeTime": 0,
+        "gateIds": [
+          5
+        ]
+      },
+      "scope": "First cold submission at the saved origin; the route suffix starts past gate 6."
+    },
+    "scope": "Paid two-gate selector replay and ordinary Continue from a live Home18 checkpoint. Collision proof makes the animal wait for Home19 in this layout. No simultaneous collapse, civil movement and live independent gate motor is observed. Presentation and Game hit times differ between the selector and browser replay."
+  },
+  "freshSelectorTwoGatesNvidia": {
+    "revision": "cf53dcf846d834a4abea7a437b6742af353af343",
+    "scope": "New game from the biome selector in Edge, with ordinary Hosted wakeups, the configured WebGPU Worker and remote Draw. QA pins the seed and observes submissions. It places the center through a pointer event, submits the crop and wall purchases through the ordinary authority, and confirms hiring in the menu. The simulation owns the clock, spawn and rate changes.",
+    "adapter": {"vendor": "nvidia", "architecture": "turing"},
+    "standaloneSha256": "186fcca4db62334b0852142d7da405d0f18c7547df67c74e17734e081114098f",
+    "rawReceiptSha256": "23fe74a77670f762e4ce3804322e2ec68f5f9ff35e38d2f03e9165312c545ee5",
+    "seed": 709,
+    "paidGates": [
+      {"targetId": "structure-5", "x": 75, "z": 3, "cost": 10, "finalHp": 20},
+      {"targetId": "structure-6", "x": 87, "z": 0, "cost": 10, "finalHp": 60}
+    ],
+    "hiring": {"workerId": "worker-8", "cost": 30, "at": 4.299999999999988},
+    "ratesAtDraw": [
+      {"rate": 1, "frame": 43, "at": 0.7000000000000004},
+      {"rate": 5, "frame": 2262, "at": 300.1648999023051},
+      {"rate": 1, "frame": 2285, "at": 324.80913598046124},
+      {"rate": 5, "frame": 2449, "at": 391.06590468274}
+    ],
+    "raid": {"eventId": "event-18", "at": 324.78238085350813, "actorId": "animal-10", "species": "warthog"},
+    "civilHome": {"frame": 2265, "ticket": 9, "actorId": 8, "bodyId": 1, "age": 0, "gateIds": [5, 6]},
+    "flightHome": {
+      "frame": 2289, "ticket": 15, "bindingTicket": 14, "at": 332.7259046827927,
+      "actorId": 8, "bodyId": 1, "age": 0, "raidSpawnSequence": 18, "homeFlightSourceSequence": 5,
+      "gateIds": [5, 6], "gateTickets": [14, 8]
+    },
+    "firstFrameWithoutHome": {"frame": 2316, "at": 341.6259046827846},
+    "animalBodyId": 2,
+    "animalProgramsAtDraw": [
+      {"frame": 2318, "kind": 26, "purpose": "gate", "age": 0, "bindingTicket": 18},
+      {"frame": 2399, "kind": 27, "purpose": "gate", "age": 0, "bindingTicket": 20},
+      {"frame": 2408, "kind": 26, "purpose": "gate", "age": 0, "bindingTicket": 22},
+      {"frame": 2412, "kind": 27, "purpose": "gate", "age": 0, "bindingTicket": 24},
+      {"frame": 2425, "kind": 26, "purpose": "retreat", "age": 0, "bindingTicket": 26}
+    ],
+    "hits": [
+      {"attackId": "attack-22", "targetId": "structure-5", "at": 371.7459046827572, "beforeHp": 60, "hp": 40},
+      {"attackId": "attack-25", "targetId": "structure-5", "at": 381.875904682748, "beforeHp": 40, "hp": 20}
+    ],
+    "raidEndedAt": 390.7659046827399,
+    "animalAbsence": {"frame": 2449, "at": 391.06590468274, "rate": 5},
+    "finalCenterHp": 600,
+    "finalCoins": 500,
+    "workerAtRefuge": true,
+    "disposeAcknowledgementsAfterMenu": 2,
+    "diagnostics": {"pageErrors": 0, "httpRequestErrors": 0, "favicon404": 2, "authorityFault": null},
+    "limits": "One hardware pass with one worker and two paid gates. The raid replaces a civil Home on the same body and the pre-existing gate 6 binding remains in the submitted cohort. The first submitted animal route follows the first frame without Home. Covers the natural speed changes; menu pause and collapse are covered by the separate saved-game control. No device loss or simultaneous civil and animal movement is asserted here."
+  }
+}

@@ -1,0 +1,539 @@
+{
+  "order": [
+    "WebGL",
+    "WebGPU ae48070be",
+    "WebGPU confirmed reflection"
+  ],
+  "metric": "Mean absolute RGB8 channel error to WebGL and linear Rec.709 luminance. PNG input hashes precede lossless WebP storage. Regional ground pixels in Sabana, Gran Río and Volcanes come from the WebGL daytime ID render. Other rectangular crops include all visible layers.",
+  "rows": [
+    {
+      "biome": "sabana",
+      "phase": "day",
+      "sha256": "3fe4fed72fb4ddc06975ea194a22859cd70294696f2ab3a1a72967ea799c2cc2",
+      "pose": {
+        "position": [
+          76,
+          28.668869972229004,
+          37
+        ],
+        "target": [
+          60,
+          9.668869972229004,
+          0
+        ],
+        "time": 100,
+        "elapsed": 612.8999999999783,
+        "quality": "media"
+      },
+      "extent": [
+        -24,
+        -120,
+        216,
+        120
+      ],
+      "trees": 170,
+      "draws": [
+        [
+          253,
+          254
+        ],
+        [
+          249,
+          250
+        ]
+      ],
+      "inputHashes": [
+        "06a21b7a543388ecdd4e3c0aa4792b914bed8b7766bb8ebc5ee9e2ca435648d8",
+        "3ca2ad3c01b417d8a7ee91497f3fc648227d1f9d9b2c9a9f083faf6399b1f3a3",
+        "c12bb32de3240a6d829bd508ec9bb9d122da8aac202c31a0fa4672bb95f9defd"
+      ],
+      "zones": {
+        "image": {
+          "pixels": 425984,
+          "changedByMoreThanSixSummedLevels": 186981,
+          "rgbMae": [
+            14.338976737780449,
+            12.090711544721556
+          ],
+          "luminanceMae": [
+            0.05202044605642576,
+            0.04737915498808172
+          ],
+          "meanLuminance": [
+            0.3412401504210805,
+            0.3041240090524745,
+            0.3152259362812654
+          ]
+        },
+        "regionalGround": {
+          "pixels": 44130,
+          "changedByMoreThanSixSummedLevels": 32625,
+          "rgbMae": [
+            29.54115869778684,
+            23.963108996147742
+          ],
+          "luminanceMae": [
+            0.10564665698379956,
+            0.0957040074517638
+          ],
+          "meanLuminance": [
+            0.37922855288205526,
+            0.29834293457255967,
+            0.3331164349751576
+          ]
+        }
+      },
+      "rects": {},
+      "mask": "sabana-regional-mask.png",
+      "files": [
+        "../scenes/sabana-gl-day.png",
+        "sabana-day-before.webp",
+        "sabana-day-after.webp"
+      ]
+    },
+    {
+      "biome": "gran-rio",
+      "phase": "day",
+      "sha256": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+      "pose": {
+        "position": [
+          76,
+          28.668869972229004,
+          37
+        ],
+        "target": [
+          60,
+          9.668869972229004,
+          0
+        ],
+        "time": 100,
+        "elapsed": 370.4999999999774,
+        "quality": "media"
+      },
+      "extent": [
+        -24,
+        -120,
+        216,
+        120
+      ],
+      "trees": 170,
+      "draws": [
+        [
+          241,
+          242
+        ],
+        [
+          244,
+          245
+        ]
+      ],
+      "inputHashes": [
+        "4e22783bfe21ab9efe3ee5c90a8723f3897711f519cba106bf8af19ee47621b4",
+        "36614f7700c419ff24e017689ea60175cc42d043d8188c5675f3b81885b04914",
+        "6b0da965c8b8d15796d237eb043fcc71cffd0d5ae6ae0356f7980642252f96a2"
+      ],
+      "zones": {
+        "image": {
+          "pixels": 425984,
+          "changedByMoreThanSixSummedLevels": 253693,
+          "rgbMae": [
+            31.318384415064102,
+            30.22896712865585
+          ],
+          "luminanceMae": [
+            0.10496639496230885,
+            0.10689785161061649
+          ],
+          "meanLuminance": [
+            0.13418048806138685,
+            0.18800410738290213,
+            0.20246273702167106
+          ]
+        },
+        "regionalGround": {
+          "pixels": 33327,
+          "changedByMoreThanSixSummedLevels": 25871,
+          "rgbMae": [
+            34.51496784389034,
+            23.07275382322641
+          ],
+          "luminanceMae": [
+            0.07820011482405918,
+            0.06881021665138083
+          ],
+          "meanLuminance": [
+            0.1684376344782678,
+            0.1308812775244754,
+            0.1778468521868698
+          ]
+        }
+      },
+      "rects": {},
+      "mask": "gran-rio-regional-mask.png",
+      "files": [
+        "../scenes/gran-rio-gl-day.png",
+        "gran-rio-day-before.webp",
+        "gran-rio-day-after.webp"
+      ]
+    },
+    {
+      "biome": "gran-canon",
+      "phase": "day",
+      "sha256": "21e1413aab9087fee26d36ab9d2df74c469fbb15d586f5339ddd2cd31723fdf2",
+      "pose": {
+        "position": [
+          -27.935836791992188,
+          24.359999895095825,
+          115
+        ],
+        "target": [
+          -43.93583679199219,
+          5.359999895095825,
+          78
+        ],
+        "time": 100,
+        "elapsed": 366.9999999999766,
+        "quality": "media"
+      },
+      "extent": [
+        -168,
+        24,
+        72,
+        264
+      ],
+      "trees": 168,
+      "draws": [
+        [
+          235,
+          237
+        ],
+        [
+          232,
+          235
+        ]
+      ],
+      "inputHashes": [
+        "0d1d85f1f54b68575e898f4f59e31ecfad6effc90aab67ff40b9603833be4cf7",
+        "784929a9a5523f2e378ac83bbbae9c019f97b7a2d47aa6b1c06e4546fbcf060c",
+        "eaa6801a5a04524c717a45d2d896b41096c29ea889fee65185bc4309fb031243"
+      ],
+      "zones": {
+        "image": {
+          "pixels": 425984,
+          "changedByMoreThanSixSummedLevels": 149711,
+          "rgbMae": [
+            15.112311730018028,
+            13.906978509364984
+          ],
+          "luminanceMae": [
+            0.04249903186673534,
+            0.04036453410795789
+          ],
+          "meanLuminance": [
+            0.1645339068828663,
+            0.1871795102826789,
+            0.19158952040747643
+          ]
+        },
+        "horizon": {
+          "pixels": 11700,
+          "changedByMoreThanSixSummedLevels": 10052,
+          "rgbMae": [
+            19.75205128205128,
+            15.158062678062677
+          ],
+          "luminanceMae": [
+            0.055653785798048125,
+            0.04985119964970636
+          ],
+          "meanLuminance": [
+            0.2559991800850389,
+            0.2116726811145704,
+            0.22723796827204204
+          ]
+        },
+        "wall": {
+          "pixels": 17500,
+          "changedByMoreThanSixSummedLevels": 10602,
+          "rgbMae": [
+            4.562419047619048,
+            2.7945714285714285
+          ],
+          "luminanceMae": [
+            0.01061520108085635,
+            0.008384186945260427
+          ],
+          "meanLuminance": [
+            0.13464535921084697,
+            0.1342257504192022,
+            0.1377855309327604
+          ]
+        },
+        "sand": {
+          "pixels": 1881,
+          "changedByMoreThanSixSummedLevels": 1758,
+          "rgbMae": [
+            6.32287790182527,
+            0.08293460925039872
+          ],
+          "luminanceMae": [
+            0.01685983017682346,
+            0.00046058619337088595
+          ],
+          "meanLuminance": [
+            0.461093214524367,
+            0.4442383440030023,
+            0.461108919476124
+          ]
+        },
+        "full": {
+          "pixels": 425984,
+          "changedByMoreThanSixSummedLevels": 149711,
+          "rgbMae": [
+            15.112311730018028,
+            13.906978509364984
+          ],
+          "luminanceMae": [
+            0.04249903186673534,
+            0.04036453410795789
+          ],
+          "meanLuminance": [
+            0.1645339068828663,
+            0.1871795102826789,
+            0.19158952040747643
+          ]
+        }
+      },
+      "rects": {
+        "horizon": [
+          640,
+          0,
+          180,
+          65
+        ],
+        "wall": [
+          40,
+          22,
+          250,
+          70
+        ],
+        "sand": [
+          775,
+          278,
+          33,
+          57
+        ],
+        "full": [
+          0,
+          0,
+          832,
+          512
+        ]
+      },
+      "files": [
+        "../scenes/gran-canon-gl-day.png",
+        "gran-canon-day-before.webp",
+        "gran-canon-day-after.webp"
+      ]
+    },
+    {
+      "biome": "volcanes",
+      "phase": "day",
+      "sha256": "a2afd47a3bccf51503135600e2fd214395d23b6bf71b9a10aab4648f87a0c4ba",
+      "pose": {
+        "position": [
+          76,
+          28.668869972229004,
+          37
+        ],
+        "target": [
+          60,
+          9.668869972229004,
+          0
+        ],
+        "time": 100,
+        "elapsed": 370.4999999999774,
+        "quality": "media"
+      },
+      "extent": [
+        -24,
+        -120,
+        216,
+        120
+      ],
+      "trees": 170,
+      "draws": [
+        [
+          239,
+          240
+        ],
+        [
+          228,
+          229
+        ]
+      ],
+      "inputHashes": [
+        "0e925c73858402afd8bc23089d1ef73adfaffd76e47c1adffefb6892635f3324",
+        "d232996f5e8abf99741116f56e8c8dc09f54304a959a82b27b71cfa8d0652f64",
+        "e9651a1c8f08cd2429c549ab1ae7301b64eae6613bb8d87fc6272a9d510d44ab"
+      ],
+      "zones": {
+        "image": {
+          "pixels": 425984,
+          "changedByMoreThanSixSummedLevels": 295438,
+          "rgbMae": [
+            26.0382573054387,
+            20.42378665239383
+          ],
+          "luminanceMae": [
+            0.03662702206245661,
+            0.03261701615667239
+          ],
+          "meanLuminance": [
+            0.06686447370367272,
+            0.04585922217268444,
+            0.05579934654405018
+          ]
+        },
+        "regionalGround": {
+          "pixels": 49612,
+          "changedByMoreThanSixSummedLevels": 31216,
+          "rgbMae": [
+            35.45180601467387,
+            21.091100271439704
+          ],
+          "luminanceMae": [
+            0.05778187473759309,
+            0.03987661222392102
+          ],
+          "meanLuminance": [
+            0.09363741317002502,
+            0.07339400309744781,
+            0.09729841176584922
+          ]
+        }
+      },
+      "rects": {},
+      "mask": "volcanes-regional-mask.png",
+      "files": [
+        "../scenes/volcanes-gl-day.png",
+        "volcanes-day-before.webp",
+        "volcanes-day-after.webp"
+      ]
+    },
+    {
+      "biome": "desierto",
+      "phase": "day",
+      "sha256": "35c72d55c4ffaa4a6cb81b3d13d915df3db2bf39215f09aec159095f3de4d45d",
+      "pose": {
+        "position": [
+          76,
+          39.44037437438965,
+          37
+        ],
+        "target": [
+          60,
+          20.44037437438965,
+          0
+        ],
+        "time": 100,
+        "elapsed": 10.900000000000013,
+        "quality": "media"
+      },
+      "extent": [
+        -72,
+        -72,
+        120,
+        72
+      ],
+      "trees": 170,
+      "draws": [
+        [
+          196,
+          198
+        ],
+        [
+          195,
+          197
+        ]
+      ],
+      "inputHashes": [
+        "313fecdb1873dd24b6a0d4802f5b9042ab10b69ba0fece7afc6a3ccc57eda61b",
+        "c9582bed253bef7cc455ff2704986e04a2ae2e0d80d22d0820702afca2271e5a",
+        "94446dab2f7cedd805851df807bf67d82fd00f304647577a95286fabf3f7bd4f"
+      ],
+      "zones": {
+        "image": {
+          "pixels": 425984,
+          "changedByMoreThanSixSummedLevels": 360262,
+          "rgbMae": [
+            10.083991417518028,
+            6.1495807354266825
+          ],
+          "luminanceMae": [
+            0.022038672955213237,
+            0.015637538950549472
+          ],
+          "meanLuminance": [
+            0.35595388429240005,
+            0.3372362335298145,
+            0.3450661877428826
+          ]
+        },
+        "foregroundSand": {
+          "pixels": 33110,
+          "changedByMoreThanSixSummedLevels": 33110,
+          "rgbMae": [
+            5.339353669586227,
+            0.03684687405617638
+          ],
+          "luminanceMae": [
+            0.01050708187071203,
+            0.00022943920349616925
+          ],
+          "meanLuminance": [
+            0.4691170955346546,
+            0.45861001366403226,
+            0.46913420502543174
+          ]
+        },
+        "dune": {
+          "pixels": 12640,
+          "changedByMoreThanSixSummedLevels": 12116,
+          "rgbMae": [
+            9.406645569620254,
+            5.677320675105485
+          ],
+          "luminanceMae": [
+            0.016229446510691956,
+            0.010997988464500924
+          ],
+          "meanLuminance": [
+            0.35806320779990175,
+            0.3432633264389251,
+            0.34939766647322407
+          ]
+        }
+      },
+      "rects": {
+        "foregroundSand": [
+          8,
+          280,
+          154,
+          215
+        ],
+        "dune": [
+          230,
+          49,
+          160,
+          79
+        ]
+      },
+      "files": [
+        "../scenes/desierto-gl-day.png",
+        "desierto-day-before.webp",
+        "desierto-day-after.webp"
+      ]
+    }
+  ]
+}

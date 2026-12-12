@@ -1,0 +1,994 @@
+{
+  "revision": "1be43c006d89e9da2d835b89396f6075c1902b9c",
+  "consequenceRevision": "93a4b837fc51684a3deb97d3652dff43f082fd4b",
+  "scope": "CPU reproduction using the ordinary native worker lifecycle, product Game and WASM, resource ports, and deterministic Draw.",
+  "fixture": {
+    "factory": "tests/helpers/native-farm-arrival-route.js#nativeFarmArrivalRouteFixture",
+    "peer": false,
+    "dayPlan": {"done": false, "offsetSeconds": 0.8, "group": ["warthog"]},
+    "residency": "The 25 chunk keys from -2,-2 through 2,2.",
+    "navigationView": {"bounds": [-48, -48, 48, 48], "eye": {"x": -14, "z": 0}, "target": {"x": -10, "z": 0}},
+    "advanceSecondsUntilBirth": 0.02
+  },
+  "contactAndOwnership": {
+    "birthEvent": "event-29208",
+    "committedClockAtBirthObserver": 10.779999999999983,
+    "movingOriginResultAtBirth": 0,
+    "bodyUpsertWhileFarmOwnsTheCorridor": "Rejected by real WASM after bypassing only the outer origin check in a private probe.",
+    "stop": {"time": 10.799999999999983, "pendingHomeRequestSequence": 5, "stationaryBodyUpsert": 1, "movingOriginResult": 0},
+    "ordinaryGameCounterfactual": {
+      "method": "Clone the confirmed Game immediately after Stop24 and execute its ordinary encounter and raid update for one 20 ms substep against the same native terrain. The native authority state is not changed by the gameplay reference.",
+      "event": "event-29209",
+      "type": "WorkerHit",
+      "time": 10.819999999999983,
+      "collision": true,
+      "pushMetres": 1.5174424631986767,
+      "workerResult": {"x": -15.443178661924875, "z": 9.291655277232673e-17, "hits": 1, "fallSecondsAtImpact": 3.5416665077209473},
+      "rngBefore": 4090165029,
+      "rngAfter": 149829618,
+      "quotaBefore": 4,
+      "quotaAfter": 3,
+      "additionalHitOnRepeatedStationarySample": false,
+      "animalAfterSameRaidUpdate": {"targetId": "structure-2", "status": "walking", "x": -17.024037727383806, "z": 0.002394397415349087}
+    },
+    "nativePushProbe": {
+      "staticWorkerSweep": 1,
+      "directWorkerBodyUpsertWithPendingHome": 0,
+      "pendingHomeRequestAfterRejectedUpsert": 5,
+      "postPushGapFromFixedAnimalOriginMetres": 1.656821338075126,
+      "workerCollisionThresholdMetres": 1.38,
+      "movingPairOriginThresholdMetres": 2.2
+    }
+  },
+  "observation": {
+    "birthTime": 10.799999999999983,
+    "animal": {"id": "animal-1000000", "x": -17.1, "z": 0, "radius": 1.1, "targetId": null, "hitsRemaining": 4},
+    "worker": {"id": "worker-900011", "x": -16.960621125123552, "z": 0, "hits": 0, "admission": "pending-farm-flight-stop"},
+    "gapMetres": 0.1393788748764493,
+    "gameEncounter": {"range": 2.2, "close": true, "collision": true, "eligible": true, "behind": false},
+    "stopBeforeAdvance": {"ticket": 3, "body": 1, "assignmentSequence": 3, "slot": 0, "generation": 2, "routeState": 4, "time": 10.799999999999983, "workerStatus": "fleeing", "workerAdmission": "pending-raid-flight-resources"},
+    "animalRoutesPrepared": 0,
+    "nextAdvance": {"seconds": 0.025, "steps": 2, "error": "Native task game cohort contains an unsupported mover"}
+  },
+  "controls": [
+    {"navigationEye": {"x": -16, "z": 1.4}, "case": "Origin outside the remaining Farm corridor", "result": "Stop24 preparation holds the animal origin while Farm still executes."},
+    {"navigationEye": {"x": -16, "z": 1}, "case": "Origin clear of the active suffix after retiring the Farm prefix", "result": "Stop24 preparation holds the animal origin while Farm still executes."}
+  ],
+  "regression": {
+    "tests": ["tests/encounters.test.js", "tests/native-farm-raid-flight-source.test.js", "tests/native-raid-encounter.test.js"],
+    "passed": 98,
+    "failed": 0,
+    "skipped": 0
+  },
+  "privateNativeTransfer": {
+    "scope": "Standalone WASM and the actual live Stop24/Home source. The probe invokes the proposed transition directly using the Game counterfactual's input. It does not drive Game, Draw, or the animal's next motion through the transition.",
+    "wasmSha256": "c3c81543b82434978d2535644dc5bc4ed8f947cc8cc43d879cde97d4fb44e46e",
+    "body": 1,
+    "stationaryAnimalBody": 2,
+    "rejectedPrepare": {"foreignHomeRequest": -2, "foreignBody": -2, "duplicatePreparation": -4},
+    "rejectedConsume": {"beforeExecution": -2, "differentPush": -2, "duplicateConsumption": -2},
+    "preparedClock": 10.799999999999983,
+    "consumedClock": 10.799999999999983,
+    "committedClock": 10.819999999999983,
+    "oldHomeRequestAfterConsume": null,
+    "retainsSameWorkerBodyAtGamePush": true,
+    "canonicalBinariesInstalled": false
+  },
+  "privateLiveGameAndDraw": {
+    "revision": "963a110cb05679d1e954e05f4b91239d9a2baec4",
+    "scope": "Ordinary authority advance and real Game encounter functions, private JS hooks and WASM, production admission ports and deterministic Draw Host. The control completes the second encounter with quota remaining. It does not complete worker recovery, raid termination, save/reload, or physical GPU qualification.",
+    "wasmSha256": "8ce2bd2c9b55f9f6c8c1b07e577cd8b1150072cd624999564c4f5de31335b41c",
+    "firstHit": {"event": "event-29209", "at": 10.819999999999983, "clockDuringConsume": 10.799999999999983, "x": -15.443178661924875, "pushMetres": 1.5174424631986767, "rng": 149829618, "remainingQuota": 3, "workerBody": 1},
+    "blockedOriginalServicePoint": {"x": -16.50713846493331, "z": 0.018687515240570968, "gapFromWorkerMetres": 1.0641239052119877, "nativeStageStatus": 0, "conflictingBody": 1, "forecastConflictAt": 11.004657553129539},
+    "route26": {
+      "target": "structure-2",
+      "servicePoint": {"x": -14.09325941759592, "z": 3.3342416915804787},
+      "points": 9,
+      "requestSequence": 7,
+      "body": 2,
+      "acquiredTicket": 6,
+      "at": 10.819999999999983,
+      "visibleWhileReadyWithheld": false,
+      "firstSubmittedAge": 0,
+      "firstExecutedPose": {"at": 10.839999999999982, "x": -17.07, "z": 0, "phase": 0.019999999999999574}
+    },
+    "secondHit": {"event": "event-29210", "kind": "WorkerIncapacitated", "at": 12.679999999999943, "collision": false, "pushMetres": 0, "remainingQuota": 2, "workerBody": 1, "animalBody": 2, "existingRouteTicket": 6, "remainingFallAfterSubstep": 1.6616665077209456},
+    "negativeControls": ["The original service point fails the unchanged native reservation check.", "The usual center birth message fails on a nonempty cohort.", "Changing the sequence of the contact named by the approach is rejected at Draw before READY.", "Without the nonterminal incapacitation transition, the longer control loses the crop owner immediately after the second hit."],
+    "controlWithoutOverlap": "Still follows the clear Farm/Stop24 path with no contact owner.",
+    "timingDifference": "The private candidate retains the same initial collision, Game RNG and target. The animal stays at its birth pose while Route26 is prepared and takes the safe alternate point. The legacy counterfactual starts towards the obstructed point in the hit substep.",
+    "canonicalBinariesInstalled": false
+  },
+  "privateWoundedHome": {
+    "revision": "ca6517960c576ea6bee8c2ff715f1c7307e39793",
+    "scope": "Private continuation with ordinary Game substeps, standalone WASM instrumentation, and the same deterministic Host. Live projection admits this witnessed daytime recovery in the experiment. Public save and restoration are outside the control.",
+    "getUp": {
+      "firstSubstep": 14.359999999999907,
+      "exit": 17.55999999999984,
+      "clockDuringExit": 17.53999999999984,
+      "workerBody": 1,
+      "pose": {"x": -15.78023040184108, "z": 0.2701404389954406, "heading": 1.5707963267948966},
+      "animalBody": 2,
+      "animalQuota": 2,
+      "animalRouteTicket": 6,
+      "terminalAnimalPose": {"x": -14.093259811401367, "z": 3.3342416286468506}
+    },
+    "homeRequest": {"version": 3, "sequence": 10, "body": 1, "recoveryHit": 29210, "exitRemaining": 0.24},
+    "filteredHomeCorridor": {
+      "wasmSha256": "2b71ae04818d4821da23ecbedb0a90595b4abda26a088a2ccad420f8a987559a",
+      "method": "Retry the same Home destination in the existing filtered route search after the reservation witnesses the single arrived animal. Both static sweeps and the usual reservation check still apply.",
+      "home18": {"ticket": 8, "acquiredAt": 17.55999999999984, "points": 20, "firstSubmittedAge": 0, "body": 1, "animalQuota": 2, "animalBindingInFirstPacket": false},
+      "home19": {"ticket": 10, "observedAt": 40.920000000000925, "registeredBodiesAfterWorkerRetirement": 1, "animalQuota": 2},
+      "clearCorridorControlPassed": true
+    },
+    "negativeControls": {
+      "terminalPoseTimestampComparedToCurrentClock": "Native GetUp refused the root shift. The arrived route retains its original arrival stamp. The private control instead verifies the exact terminal sample and its physical body at the current clock.",
+      "ordinaryLiveProjection": "The unmodified validator rejected wounded Home with a live raid. Save admission was left intact.",
+      "cachedHomeCorridor": {
+        "wasmSha256": "7cd29aa998d054c56a54a6037be8bc4e836f63a7fe39f2d29d68f46eb2a1c483",
+        "nativeStage": "proveGateRouteAdmission",
+        "witness": [1, 2, 0, 22.22199293747152, 0, 0],
+        "meaning": "Stationary disc conflict with the arrived animal body 2 at 22.22199293747152. Ordinary Home18 issues no resource request."
+      },
+      "staleDrawStop24": "With the native detour, Draw still rejects wounded Home if its former Stop24 pose remains the owner. The private control retires Stop24 only after it accepts the exact birth-contact transition."
+    },
+    "completionControl": {
+      "mode": "The private detour holds Route26 at its endpoint until Home19. The reference starts from an independent clone of the same state after Stop24 and ticks Game with the ordinary legacy movement and the same terrain.",
+      "privateDetour": {
+        "workerHits": [10.819999999999983, 12.679999999999943],
+        "centerHits": [45.520000000001644, 49.360000000002245],
+        "raidEnded": 51.44000000000257,
+        "centerHp": 560
+      },
+      "legacyReference": {
+        "workerHits": [10.819999999999983],
+        "firstMotion": {"at": 10.819999999999983, "x": -17.024037727383806, "z": 0.002394397415349087, "phase": 0.02},
+        "firstOverlapSample": {"at": 10.95999999999998, "gapMetres": 1.3709929220699992, "workerFallRemaining": 3.381666507720947},
+        "firstStrikeStart": {"at": 11.179999999999975, "x": -16.50713846493331, "z": 0.018687515240570968, "gapMetres": 1.0641239052119877, "workerFallRemaining": 3.161666507720947},
+        "centerHits": [12.739999999999942, 17.319999999999844, 21.059999999999764],
+        "raidEnded": 22.019999999999744,
+        "centerHp": 540
+      },
+      "disposition": "The native detour changes which actor receives one of the four hits and delays the first center strike. The complete private run is a diagnostic control and fails gameplay parity."
+    },
+    "canonicalBinariesInstalled": false
+  },
+  "privateOriginalApproach": {
+    "revision": "ed0ae3806196b672d3457764caa666ba5e05e1f9",
+    "scope": "Private Game/standalone WASM and production ports with deterministic Draw. The selected direct approach matches the legacy Game reference. The exact two-body control authorizes the same post-hit stationary worker only for this native leg. Terrain and other reservation checks still run.",
+    "routeWasmSha256": "1224768e3b720e5edce79acf6e56f3a870488d15362111150d7d5c0aeb2a8add",
+    "strikeWasmSha256": "179eb3fe02e09cba19529caa0740eab9864c1ef917058d6734d259e128ec06d1",
+    "firstMotion": {"at": 10.819999999999983, "x": -17.024037727383806, "z": 0.002394397415349036, "phase": 0.019999999999999574},
+    "route26": {
+      "request": 7,
+      "ticket": 6,
+      "body": 2,
+      "firstSubmittedAge": 0,
+      "firstOverlapSampleAt": 10.95999999999998,
+      "arrivalSubstep": 11.179999999999975,
+      "terminalPose": {"x": -16.507139205932617, "z": 0.01868751458823681, "phase": 0.36477016314939387},
+      "workerBody": 1,
+      "workerHits": 1,
+      "remainingQuota": 3
+    },
+    "strike27": {
+      "ticket": 8,
+      "inheritsRouteBody": 2,
+      "firstSubmittedAge": 0,
+      "start": 11.179999999999975,
+      "clip": 0,
+      "duration": 1.541666705161333,
+      "attackId": "attack-29210",
+      "impact": 12.739999999999942,
+      "centerHp": 580,
+      "workerHits": 1,
+      "remainingQuota": 2
+    },
+    "negativeControls": {
+      "firstMotionAlteredByMillimetre": -3,
+      "foreignBirthSequence": "Draw rejects the source before Route26 READY.",
+      "strikeExtendingPastTheHeldFall": -2
+    },
+    "repeat": {
+      "finishedNativeReceipt": {"attackId": 29210, "body": 2, "target": 2, "at": 12.739999999999942},
+      "ordinaryProjection": "Game rejects the next tick as an unsupported mover. The finished native receipt is present, while the finished-strike projection expects the worker at home or on an acquired Home route.",
+      "projectedHeldFallControl": {"at": 12.759999999999941, "newRouteRequest": 11, "proposalStatus": 0, "stationaryConflictWithBody": 1},
+      "legacySecondStrikeStartsAt": 12.759999999999941,
+      "disposition": "This red control predates the stationary repeat proof below."
+    },
+    "canonicalBinariesInstalled": false
+  },
+  "privateStationaryRepeat": {
+    "revision": "2b6a42568419c334ff5e9a05c3fe249b58d43244",
+    "scope": "Game, private standalone WASM, production admission ports and deterministic Draw. The completed strike supplies the exact body, phase, approach point and target to the native zero-distance request. The paired authorization covers only the witnessed stationary worker and ends before its GetUp root displacement. No change to public save admission.",
+    "wasmSha256": "617baa0960b3afd6f7c1325af498a9ad2b6c2e8f4e2125950b583a39317bd6be",
+    "stationaryRoute": {"request": 11, "ticket": 10, "previousStrikeTicket": 8, "body": 2, "startAndArrival": 12.759999999999941, "phase": 0.36477016314939387},
+    "secondStrike": {
+      "ticket": 12,
+      "attackId": "attack-29213",
+      "clip": 3,
+      "duration": 4.541666824370623,
+      "start": 12.759999999999941,
+      "firstSubmittedAge": 0,
+      "impact": 17.319999999999844,
+      "centerHp": 560,
+      "workerHits": 1,
+      "remainingQuota": 1,
+      "rngAndQuotaUnchangedWhileReadyWithheld": true
+    },
+    "workerDuringStrike": {"body": 1, "getUpStartedAt": 14.359999999999907, "rootStationaryThroughImpact": true},
+    "negativeControls": {
+      "ordinaryDrawCohort": "Native admits the zero-distance route, but Draw rejects the completed-strike successor while it lacks the corresponding held worker.",
+      "foreignStrikeTicket": "Draw rejects the requested successor before the second Strike27 reaches READY, even when the held-worker exception is available.",
+      "strikeExtendingPastTheAuthorizedWorkerBoundary": -2
+    },
+    "thirdStrikeBoundary": {
+      "finishedNativeReceipt": {"attackId": 29213, "body": 2, "at": 17.319999999999844},
+      "referenceStart": {"at": 17.339999999999844, "attackId": "attack-29216", "duration": 3.70833333209157, "worker": "fleeing during GetUp"},
+      "referenceRootExit": {"at": 17.55999999999984, "x": -15.78023040184108, "z": 0.2701404389954406},
+      "referenceImpact": 21.059999999999764,
+      "rootSweep": {"terrain": 1, "ordinaryBodyClearance": 0, "fromGapMetres": 1.064124646085568, "toGapMetres": 0.7691716210695261},
+      "referenceWorkerAtRaidEnd": {"at": 22.019999999999744, "status": "arriving", "x": -8.713844932562667, "z": 3},
+      "privateResult": "This earlier control projects the finished second strike during GetUp, then rejects the third request at 17.339999999999844."
+    },
+    "canonicalBinariesInstalled": false
+  },
+  "privateThirdStrikeRoot": {
+    "revision": "f6faf952c62a494f916993b2a828b478f40faa93",
+    "scope": "Private continuation with ordinary Game substeps, production admission ports and deterministic Draw. The third attack and the worker root advance together until the native flight declaration. The active strike binds the two-body exception and the GetUp exit can consume its reserved pose only once.",
+    "wasmSha256": "e1a958242f61234591c458058c99484c49ac35e5749ec269fb0ebec53ff5f7e5",
+    "thirdStrike": {
+      "attackId": "attack-29216", "body": 2, "stationaryRouteTicket": 14,
+      "start": 17.339999999999844, "duration": 3.70833333209157, "clip": 2,
+      "phase": 0.36477016314939387, "firstSubmittedAge": 0,
+      "preparedTicket": 15, "acquiredTicket": 16, "clockBindingTicket": 15,
+      "rngUnchangedWhileReadyWithheld": true
+    },
+    "rootExit": {
+      "at": 17.55999999999984, "committedClockDuringConsume": 17.53999999999984,
+      "body": 1, "x": -15.78023040184108, "z": 0.2701404389954406, "heading": 1.5707963267948966,
+      "workerHits": 1, "animalQuota": 1, "retainedStrikeTicket": 16,
+      "flightRequestSequence": 18, "flightRecoveryHit": 29209, "flightSpawnSequence": 29208, "recoveryExit": 0.24
+    },
+    "negativeControls": {"foreignStrikeTicket": -2, "changedRootPose": -2, "duplicateRootCommit": -2},
+    "firstFlight": {
+      "referenceAt": 17.57999999999984,
+      "referencePose": {"x": -15.810522129660349, "z": 0.23290589554821478, "heading": -2.458650983014641, "runPhase": 23.27},
+      "nativeProductionStatus": "unsupported",
+      "homeResourceRequests": 0,
+      "privateDirectStageProbe": {
+        "status": "unknown",
+        "stationaryConflictWitness": [1, 2, 0, 17.55999999999984, 0, 0],
+        "note": "The original corridor reports the stationary animal disc at the start. The private fallback search cannot certify a route from that overlap. The probe leaves the acquired world intact."
+      },
+      "nextAdvanceError": "Native task execution rejected: -6"
+    },
+    "canonicalBinariesInstalled": false
+  },
+  "privateConcurrentFlight": {
+    "revision": "c6401abcb5467ee8ef383b85845483a730d0cf79",
+    "scope": "Ordinary Game substeps with private standalone WASM, production admission ports and deterministic Draw. The exact flight and strike receipts authorize the starting overlap and preserve clearance against the stationary animal at and after the strike deadline. The Draw fixture supplies the already acquired strike alongside Home18.",
+    "wasmSha256": "c888c7090501967c31abc4214add018f80a9e7a3909f9a9163a4d67b05bf0ab9",
+    "firstSharedSubmit": {
+      "at": 17.55999999999984,
+      "worker": {"body": 1, "homeTicket": 18, "age": 0},
+      "animal": {"body": 2, "strikeTicket": 16, "clockBindingTicket": 15, "attackId": "attack-29216", "age": 0.2199999988079071},
+      "readyWithheldPreservesWorldAndClock": true
+    },
+    "firstFlightStep": {"at": 17.57999999999984, "x": -15.810522129660349, "z": 0.23290589554821559, "heading": -2.4586509830146306, "runPhase": 23.27},
+    "centerImpacts": [12.739999999999942, 17.319999999999844, 21.059999999999764],
+    "lastImpact": {
+      "eventId": "event-29218", "attackId": "attack-29216", "centerHp": 540, "animalQuota": 0, "workerHits": 1,
+      "worker": {"status": "fleeing", "admission": "native-home", "x": -10.948244932562853, "z": 3, "runPhase": 26.749999999999925}
+    },
+    "nextSubstep": {
+      "at": 21.079999999999764,
+      "nativeError": "Native task game cohort contains an unsupported mover",
+      "referenceEvent": "event-29219/AnimalRetreating",
+      "referenceAnimal": {"x": -16.583137436924243, "z": 0.01829222253766919, "heading": -1.5759975700213675, "phase": 0.3847706569173878},
+      "referenceExit": {"x": -20.1, "z": 0}
+    },
+    "referenceRaidEnd": {"eventId": "event-29220", "at": 22.019999999999744, "workerStatus": "arriving", "workerX": -8.713844932562667, "workerZ": 3},
+    "controls": {"concurrentFlightAndClearCorridor": "2/2", "thirdImpactAndClearCorridor": "2/2", "retreatBoundaryAndClearCorridor": "2/2", "separateGameReference": "1/1"},
+    "canonicalBinariesInstalled": false
+  },
+  "privateRetreatRequest": {
+    "scope": "Same private WASM. A bridge projection checks the active Home binding against the exact GetUp request and the consumed center strike against the logical hit. It keeps both receipts independent because Home was acquired after the strike.",
+    "strike": {"attackId": 29216, "ticket": 16, "body": 2, "finishedAt": 21.059999999999764, "recordedHomeAssignment": 0},
+    "activeHome": {"assignment": 19, "ticket": 18, "body": 1, "spawnSequence": 29208, "recoveryHit": 29209},
+    "ordinaryProjection": "Finished native strike exists. The bridge returns null, and Game rejects its next cohort before the substep.",
+    "exactHomeProjection": {
+      "nativePlanResult": 1, "eventId": "event-29219", "eventAt": 21.079999999999764,
+      "requestSequence": 21, "executionMode": 1, "productionStatus": "unsupported",
+      "pose": {"x": -16.507139205932617, "z": 0.01868751458823681, "heading": 1.5392858873522324, "phase": 0.36477016314939387},
+      "firstStepExecuted": false
+    },
+    "controls": {"ordinaryProjectionAndClearCorridor": "2/2", "exactHomeProjectionAndClearCorridor": "2/2"},
+    "canonicalBinariesInstalled": false
+  },
+  "privateRetreatDraft": {
+    "scope": "Ordinary native staging and deterministic Draw on the private cohort, plus an isolated native draft contrast. The draft contrast ends after cancelling the proposal. It advances the internal intent watermark at the same clock time, with no control or world publication from that branch.",
+    "lateAdmission": {"at": 21.079999999999764, "preparedTicket": 19, "body": 2, "request": 21, "stageStatus": 1,
+      "reservationConflict": [0,0,0,0,0,0], "nominalArrival": 22.02558298159912,
+      "drawRejection": "Crop successor lacks the completed strike body", "productionStatus": "control-failed", "committed": false},
+    "earlyDraft": {"at": 21.059999999999764, "worldTicket": 18, "preparedTicket": 19, "foreignStrike": -2, "beforeIntentWatermark": -2,
+      "reservationConflict": [0,0,0,0,0,0], "firstSampleAt": 21.079999999999764,
+      "grid": {"firstWaypoint": [-17,0], "x": -16.5830846338943, "z": 0.015807936196067542, "heading": -1.6086945875881842, "arrival": 22.00558298159912},
+      "direct": {"waypointsAfterOrigin": 1, "x": -16.583138177923416, "z": 0.018292221859578357, "heading": -1.5759975703602758,
+        "phase": 0.3847701631493935, "arrival": 22.00550257231665,
+        "wasmSha256": "43923a8752593d9b3f7f10669b85b04b942deee6d8ca007ab4e150a11ba7c301"}},
+    "controls": {"lateStageAndDrawRejection": "2/2", "earlyGridDraft": "2/2", "earlyDirectDraft": "2/2"},
+    "canonicalBinariesInstalled": false
+  },
+  "privateRetreatAdmission": {
+    "scope": "Game, private WASM, production admission ports and deterministic Draw with both existing fixture groups in the prepared packet. The current Home is independently checked against the exact GetUp and completed Strike27. WASM rechecks the exact Home binding and tests the two reserved corridors for conflict before acquiring.",
+    "wasmSha256": "667e415402b305cccde08284ff5f1eba154a8db400f6500ff293ee5855a42f58",
+    "retiredStrike": {"attackId": 29216, "ticket": 16, "body": 2},
+    "firstSharedSubmit": {"at": 21.079999999999764, "publication": 549, "worldTicket": 20,
+      "home": {"body": 1, "acquiredTicket": 18, "clockBindingTicket": 17, "relativeTime": 3.5199999809265137},
+      "retreat": {"body": 2, "request": 21, "preparedTicket": 19, "relativeTime": 0, "nominalArrival": 22.02550257231665}},
+    "readyWithheldPreservesTimeAndPendingRoute": true,
+    "drawWithoutMatchingHome": "Crop successor lacks the completed strike body",
+    "withoutNativeAcquisitionOwner": "Draw accepts the successor control. Native acquisition remains stale and the prepared packet is aborted.",
+    "withoutNativeExecutionOwner": "The acquired route draws. The next .02 step returns Native task execution rejected: -6.",
+    "executionControl": {
+      "wasmSha256": "b307ccaaa1de3d1cfa21969fe9af5f36b847f97cbea33e16c798635dc5393d79",
+      "firstStepAt": 21.099999999999763, "referenceFirstStepAt": 21.079999999999764,
+      "animal": {"x": -16.583138177923416, "z": 0.018292221859578357, "yaw": -1.5759975703602758, "phase": 0.38477016314939344},
+      "worker": {"x": -10.852244932562854, "z": 3, "phase": 26.789999999999925},
+      "lastConfirmedAt": 22.019999999999744, "centerHp": 540, "workerHits": 1,
+      "nextError": "Native Home restoration requires a fresh physical world"
+    },
+    "controls": {"wrongHomeAndClearCorridor": "2/2", "nativeExecutionGuardAndClearCorridor": "2/2", "executedRouteAndClearCorridor": "2/2"},
+    "canonicalBinariesInstalled": false
+  },
+  "privateExactRetreat": {
+    "scope": "Game, the existing private execution WASM, production admission ports and deterministic Draw. The test schedules the verified direct route when the final strike finishes. Pending and acquired resources retain the standing semantic pose until the next Game substep. The ordinary retreat fact is emitted when that substep consumes the first native sample.",
+    "wasmSha256": "b307ccaaa1de3d1cfa21969fe9af5f36b847f97cbea33e16c798635dc5393d79",
+    "retreatAcquisition": {"worldTicket": 20, "at": 21.059999999999764, "relativeTime": 0, "homeRelativeTime": 3.499999761581421},
+    "firstStep": {"at": 21.079999999999764, "event": "event-29219/AnimalRetreating", "drawnRetreatAge": 0.019999999552965164,
+      "animal": {"x": -16.583138177923416, "z": 0.018292221859578357, "phase": 0.38477016314939344, "yaw": -1.5759975703602758},
+      "worker": {"x": -10.900244932562854, "z": 3, "phase": 26.769999999999925}},
+    "raidEnd": {"lastPublishedAt": 21.999999999999744, "eventAt": 22.019999999999744, "event": "event-29220/RaidEnded", "published": false,
+      "worker": {"status": "arriving", "raidReturn": true, "retainedAdmission": "native-home", "body": 1,
+        "deltaOriginX": -8.6922449325629, "executedHomeX": -8.644244932562902, "referenceFarmX": -8.713844932562667, "z": 3},
+      "primaryError": "Native intent delta was rejected; rebuild from a saved state",
+      "resetError": "Native Home restoration requires a fresh physical world"},
+    "controls": {"exactFirstStepAndClearCorridor": "2/2", "wrongHomeAndClearCorridor": "2/2"},
+    "canonicalBinariesInstalled": false
+  },
+  "privateRaidEndReturn": {
+    "scope": "Game, a private standalone and production admission ports. With the verified terminal animal sample due next, the test reserves the ordinary Game farm step from the last Home18 pose. Native holds Home while the animal completes its route. The consumed return retires Home and moves the existing worker body once during the same substep as RaidEnded.",
+    "wasmSha256": "a7a9e3022ea522c87706f9c6ff137839a377a75381c6be8a54c50e2bb397dc24",
+    "retiredHome": {"ticket": 18, "assignment": 19, "body": 1, "lastPoseAt": 21.999999999999744, "x": -8.6922449325629, "z": 3},
+    "publishedReturn": {"at": 22.019999999999744, "event": "event-29220/RaidEnded", "raid": null, "bodies": 1,
+      "worker": {"body": 1, "status": "arriving", "raidReturn": true, "x": -8.7138449325629, "z": 3,
+        "heading": -1.5707963267948966, "runPhase": 27.689999999999905, "walkPhase": 8.354999999999974, "hits": 1}, "centerHp": 540},
+    "negativeControls": {"foreignHomeTicket": -2, "changedFirstFarmPose": -2, "duplicateCommit": -2},
+    "farmContinuationProbe": {"wasmSha256": "57d5e5cfa76ee574caa4aa5bcb72edc46057650eace5d56e01eb1cab2c35b924",
+      "homeRevocationSequence": 24, "farmRequestSequence": 25, "eventPublication": 596,
+      "body": 1, "requestedAt": 22.019999999999744,
+      "drawRejection": "Civil Farm request lacks its acquired Home absence", "committed": false},
+    "controls": {"exactPublishedRaidEndAndClearCorridor": "2/2", "sameBodyFarmRequestAndClearCorridor": "2/2"},
+    "canonicalBinariesInstalled": false
+  },
+  "privateFarmReturnAdmission": {
+    "scope": "Same private WASM as the return Farm probe. The private Draw control checks the terminal Retreat26 binding, then the active Home18 binding and their two ordered revocations. It accepts a single matching Farm request for the retained worker body. The separate Home19 absence path keeps its existing checks.",
+    "retiredRetreat": {"ticket": 20, "assignment": 22, "body": 2, "revocationSequence": 23},
+    "retiredHome": {"ticket": 18, "assignment": 19, "body": 1, "revocationSequence": 24},
+    "firstFarmSubmit": {"request": 25, "preparedTicket": 21, "worldTicket": 22, "at": 22.019999999999744, "body": 1,
+      "relativeTime": 0, "homeAndAnimalBindingsAbsent": true, "readyWithheldPreservesTimeAndBody": true},
+    "foreignRetreatAssignment": "Farm return lacks its exact retired Home and exhausted animal",
+    "movementComparison": {
+      "firstStepAt": 22.039999999999743,
+      "native": {"x": -8.693577114812557, "z": 2.9925316960667843, "yaw": 1.9238394174922646},
+      "gameReference": {"x": -8.735444932562666, "z": 3, "yaw": -1.5707963267948966},
+      "nativeTerminal": {"at": 24.379999999999693, "status": "arriving", "x": -6.340672969818115, "z": 2.1255314350128174},
+      "gameReferenceTerminal": {"at": 25.819999999999663, "status": "idle", "x": -6, "z": 2.182155067437348}
+    },
+    "controls": {"farmDrawMovementAndClearCorridor": "2/2", "foreignRetreatAndClearCorridor": "2/2", "separateGameReference": "1/1"},
+    "canonicalBinariesInstalled": false
+  },
+  "privateFarmReturnCorridor": {
+    "scope": "Game generates the retained path and determines its first arrived substep. The private WASM attaches the resulting corridor to the exact pending request and admits it through the ordinary swept reservation and Farm23 program. It keeps the original prefix when this request is prepared again. The standard Idle cycle takes the completed route as its source.",
+    "wasmSha256": "fdf2a8807bf24d9ca3714f04d96ac4334b2344bfc14e54d83bc97f740eb248e7",
+    "nativePoints": [[-9,3],[-8,3],[-7,3],[-6,3],[-6,2.182155132293701]],
+    "firstFarmStep": {"at": 22.039999999999743, "x": -8.7354449325629, "z": 3, "heading": -1.5707963267948966, "walkPhase": 8.384999999999973},
+    "terminal": {"at": 25.819999999999663, "nominalRouteEnd": 25.819999939947337, "x": -6, "z": 2.182155132293701,
+      "referenceZ": 2.182155067437348, "heading": 3.141592653589793, "walkPhase": 14.054999909921362},
+    "idleDraw": {"at": 25.819999999999663, "farmAssignment": 26, "preparedTicket": 23, "worldTicket": 24, "body": 1,
+      "relativeTime": 0, "status": "idle", "farmAndHomeBindingsAbsent": true},
+    "idleRestore": {"at": 25.819999999999663, "worker": "worker-900011", "worldTicket": 4, "bodyInNewSession": 1,
+      "relativeTime": 0, "acquisitions": ["initial-idle-body","idle-cycle"], "savedPoseAndIdleStatePreserved": true},
+    "negativeControls": {"farTerminal": -3, "foreignRequest": -2, "duplicateCorridorBinding": -2, "runningFarmSaveAvailable": false},
+    "controls": {
+      "retainedCorridorIdleDrawAndReload": "2/2",
+      "ordinaryFarmArrivedHomeControl": "23/23",
+      "ordinaryGameAndFarmArrival": "94/94",
+      "isolatedFarmArrivalAgainstFullGameTick": {
+        "substeps": 190,
+        "stepSeconds": 0.02,
+        "identical": ["elapsed", "x", "z", "heading", "walkPhase", "runPhase", "arrived"],
+        "overlapAndClearCorridor": "2/2"
+      }
+    },
+    "canonicalBinariesInstalled": false
+  },
+  "installedFarmBirthContact": {
+    "scope": "Native prepare, consume and current receipt for the first overlapping birth on a stopped Farm body. Standalone and pthread product binaries export all three functions. The ordinary Game and Draw producer does not yet invoke this path.",
+    "standaloneSha256": "8bce0d0a0b5b87e8e8d221d07b662bbd7012fd68eeb31c818c9781818c8b3513",
+    "pthreadSha256": "6e6a84e9de7fe1d30f39fb9b5a6ff631c35ae0fba826d68f834056145e8e41ac",
+    "installedNativeControls": "2/2",
+    "finalFarmStopAndHomeRegression": "58/58",
+    "livePrivateOverlay": {
+      "wasmSha256": "b35010691a8d5490cf1f922293de5f57a3912955ae0f27d67d54da56d06c2cd7",
+      "contact": {"event": 29209, "at": 10.819999999999983, "workerBody": 1, "animalBody": 2, "rejectedVariants": 7},
+      "firstIdleDraw": 25.819999999999663,
+      "overlapAndClearCorridor": "2/2"
+    }
+  },
+  "gameFarmBirthContact": {
+    "scope": "The Game substep prepares first contact after Stop24 has admitted the exact held Farm and pending Home. It consumes the shared Game consequence before WorkerHit emission. A synchronous observer reads the moved native body while the confirmation clock is still on the previous substep.",
+    "installedNativeAndGameControls": "3/3",
+    "ordinaryGameAndFarmRegression": "117/117",
+    "privateSelectionAndSuccessors": {
+      "overlapAndClearCorridor": "2/2",
+      "contact": {"event": 29209, "from": 10.799999999999983, "at": 10.819999999999983, "workerBody": 1, "animalBody": 2},
+      "firstIdleDraw": 25.819999999999663
+    }
+  },
+  "installedFarmBirthApproach": {
+    "scope": "Native first step and Route26 request from the consumed birth contact. The retained request can cross only the exact fallen worker at the recorded position and within Fall. Geometry, world revision, route source, admission and execution checks remain active.",
+    "standaloneSha256": "5b5634d5f3bd9080e78866942460f722570433ef49e1873f1ab16491c98f2fee",
+    "pthreadSha256": "be9b119ecad341011ede6bd790082dbfffc44cb6cf1dc35668bcbc1829d85d2f",
+    "installedNativeAndGameControls": "4/4",
+    "farmStopHomeAndCenterRegression": "70/70",
+    "privateSelectionAndSuccessors": {
+      "wasmSha256": "f0025e817104192b6783cb7fc247de4168b105ae25bf0721efef064b02545bdc",
+      "first": {"at": 10.819999999999983, "x": -17.024037727383806, "z": 0.002394397415349036, "yaw": 1.5392858834089933},
+      "crossing": {"at": 10.95999999999998, "gap": 1.3709929224208646},
+      "arrived": 11.179999999999975,
+      "firstIdleDraw": 25.819999999999663,
+      "overlapAndClearCorridor": "2/2"
+    }
+  },
+  "gameAndDrawFarmBirthApproach": {
+    "scope": "Production Game selects the approach after the consumed WorkerHit. The authority publishes the two native intent receipts and the production Draw control validates their Stop24, body, sequence and sample. The test selects the overlapping birth and supplies the successors after Route26 in a private overlay.",
+    "privateWasmSha256": "3bc7249df153cb0b3e6c2d3dba37cd411090d362130efc4e2df04af62f7bbff5",
+    "originalApproach": {"target": "structure-2", "request": 7, "firstStepAt": 10.819999999999983,
+      "firstDraw": {"at": 10.819999999999983, "ticket": 6, "body": 2, "relativeTime": 0},
+      "secondStepAt": 10.839999999999982, "firstIdleDraw": 25.819999999999663},
+    "controls": {"installedNativeAndGame": "4/4", "ordinaryGameDrawAndHome": "73/73",
+      "privateOverlapAndClearCorridor": "2/2", "foreignContactSequenceAndClearCorridor": "2/2",
+      "alteredSamplePhaseAndClearCorridor": "2/2"}
+  },
+  "gameAndDrawFarmBirthStrike": {
+    "scope": "Production Game and resource ports acquire the first center Strike27. The installed standalone and pthread kernels check its exact arrived approach and the fallen worker's deadline. Deterministic Draw checks the same worker's control provenance and deadline at preparation, issue and acquisition. The live test uses private birth selection and private successors after this strike.",
+    "standaloneSha256": "c55910383b63e4b406866fe94f3262b0fab800f12b90ebb4209f0257faf2b29e",
+    "pthreadSha256": "2e5747af920b33217eebb92870679b42242f9dce3e158af898773c1996888b17",
+    "privateWasmSha256": "aed2e5a47ae86d7fbfe78dae8ab3f12137914e18a4f4a8d188071f22f0bc9b77",
+    "approachTicket": 6,
+    "firstDraw": {"at": 11.179999999999975, "ticket": 8, "body": 2, "relativeTime": 0, "clip": 0, "duration": 1.541666705161333},
+    "impact": {"at": 12.739999999999942, "attackId": "attack-29210", "target": "structure-2", "hpBefore": 600, "hpAfter": 580, "workerHits": 1, "remainingQuota": 2},
+    "controls": {
+      "installedNativeAndGame": "4/4",
+      "ordinaryGameDrawAndHome": "73/73",
+      "privateOverlapAndClearCorridor": "2/2",
+      "alteredDrawFallDeadlineAndClearCorridor": "2/2",
+      "lateNativeStrike": "Stage returns -2 without reserving a ticket."
+    }
+  },
+  "gameAndDrawFarmBirthFirstRepeatRoute": {
+    "scope": "Production Game, WASM and Draw use the completed first strike to admit its stationary center approach at the following substep. The retained reservation only covers the exact fallen worker and this route while Fall is current. The live test uses private birth selection and the private second Strike27 and later successors.",
+    "standaloneSha256": "ee7d3ecad3c163cba581544176b6632359de12fa44641b071cb8440a117f0ef5",
+    "pthreadSha256": "62b5f2d63c561cd996b8345fa6d1f4917c345da1e349d50636c1256d0c423676",
+    "privateWasmSha256": "584834289da60ac701b9c63aa5f952b948add7337069ec9f8cb3d195b02bb557",
+    "previousStrike": {"attackId": "attack-29210", "ticket": 8, "retiredAt": 12.739999999999942},
+    "firstDraw": {"at": 12.759999999999941, "preparedTicket": 9, "ticket": 10, "body": 2, "relativeTime": 0, "x": -16.507139205932617, "z": 0.01868751458823681, "phase": 0.36477016314939387},
+    "controls": {
+      "privateOverlapAndClearCorridor": "2/2",
+      "alteredPreviousStrikeTicketAndClearCorridor": "2/2",
+      "installedWasmContactAndApproach": "4/4",
+      "installedGameDrawHomeAndFarmFlight": "117/117",
+      "nativeRepeat": "Reject same substep, wrong attack, wrong target and duplicate request. Commit the exact stationary route on the next substep."
+    }
+  },
+  "gameAndDrawFarmBirthSecondStrike": {
+    "scope": "Production WildEngine, Game and Draw acquire the second strike against the stationary Route26 before Fall ends. Both physical bodies retain their positions as the authored GetUp animation begins. Admission and execution use the recorded GetUp endpoint. Private birth selection and successors from the third attack remain in the integrated control.",
+    "standaloneSha256": "7120c2dcad74227332015c6dc31cffee9a6c2005760bd4812b74a9606e84ccf3",
+    "pthreadSha256": "49a74100ff058f31b421daa6596176a0e9a4f1159222660c07c69fd5b961c694",
+    "pthreadLoaderSha256": "7a734796868ac6afc53f237b822556df89569ea65fc06edb85c8cd805396bb17",
+    "privateWasmSha256": "31bda3c749e09442a52098fce0f68c5da73209d7c1d430c57597a8b430884bba",
+    "stationaryRouteTicket": 10,
+    "firstDraw": {"at": 12.759999999999941, "relativeTime": 0, "ticket": 12, "body": 2, "clip": 3, "duration": 4.541666824370623},
+    "getUp": {"firstObservedAt": 14.359999999999907, "body": 1, "duration": 3.1999999999999997},
+    "impact": {"at": 17.319999999999844, "attackId": "attack-29213", "target": "structure-2", "hpBefore": 580, "hpAfter": 560, "workerHits": 1, "remainingQuota": 1},
+    "controls": {
+      "privateOverlapAndClearCorridor": "2/2",
+      "alteredDrawGetUpDeadlineAndClearCorridor": "2/2",
+      "installedWasmContactAndApproach": "4/4",
+      "installedGameDrawHomeAndFarmFlight": "117/117",
+      "withoutPrivateThirdOwner": "The second impact still finishes at 17.32 s. The next step is rejected by the Game cohort guard.",
+      "nativeDeadline": "Reject missing GetUp duration, attempt to advance an unconsumed stationary approach into GetUp, strike past the deadline and advance across the GetUp endpoint with the strike still acquired."
+    }
+  },
+  "gameAndDrawFarmBirthThirdStrikeAndGetUpExit": {
+    "scope": "Production Game, WildEngine and Draw acquire the third center strike from the second impact and the exact stationary Route26 during GetUp. Game previews the root before native advance and commits the same pose before applying its recovery result. The test selects the overlapping birth privately and uses the private Home declaration, first flight and later return.",
+    "standaloneSha256": "ecd66cbf75116a40a9236e80bd657aebf7296567024d5cbb3f116972c4f7512d",
+    "pthreadSha256": "b6d0b565aa39a7b583742951f2eb2ffbb9a795829e5dff0d6c2d0bf98258a4a1",
+    "pthreadLoaderSha256": "95611bb0d2b09faeb055c3f4ae82ef0e073be708c85831c22ae8a5ffc71e6176",
+    "privateWasmSha256": "9a1823e4e027aef73dd444aa681a741a75e221335bfcb34e38e7254f75e45728",
+    "firstDraw": {"at": 17.339999999999844, "relativeTime": 0, "stationaryRouteTicket": 14, "preparedTicket": 15, "acquiredTicket": 16,
+      "attackId": "attack-29216", "body": 2, "clip": 2, "duration": 3.70833333209157},
+    "rootExit": {"at": 17.55999999999984, "committedThroughDuringConsume": 17.53999999999984, "body": 1,
+      "x": -15.78023040184108, "z": 0.2701404389954406, "yaw": 1.5707963267948966, "retainedStrikeTicket": 16, "workerHits": 1, "quota": 1},
+    "controls": {
+      "privateOverlapAndClearCorridor": "2/2",
+      "installedWasmContactAndApproach": "4/4",
+      "rootReceipt": "Reject a missing reservation at the crossing, a foreign ticket, changed pose and early or duplicate consumption.",
+      "installedGameDrawHomeAndFarmFlight": "117/117",
+      "withoutPrivateHomeOwner": "The original root shift still commits at 17.56 s, and the next step stops because no Home18 source was declared."
+    }
+  },
+  "gameAndDrawFarmBirthHome": {
+    "scope": "Production WildEngine, Game, Authority and Draw declare and acquire Home18 from the consumed GetUp exit. The shared admission keeps the exact third strike, while the timed Home corridor clears that body by the strike deadline. The live test uses private birth selection and successors from Retreat.",
+    "standaloneSha256": "4f1040add4a29a6b2cb8eee23328543c488bce489172bf6dd58dff8a9f54636a",
+    "pthreadSha256": "9ccef16a24f97cc1c9a928beda833eed563a7dcda3010e2a3379aebda2067604",
+    "pthreadLoaderSha256": "61f03d82ac7d2d548dab51d970e6534d89bda42eb2524f969ba739551dc9bb01",
+    "privateWasmSha256": "eb9a0716d923a7dfe58ea475f3f188bb6db58c1f28bb5ae22a4b5e3af982efe3",
+    "firstDraw": {"at": 17.55999999999984, "homeTicket": 18, "workerBody": 1, "workerAge": 0, "animalBody": 2, "animalAge": 0.2199999988079071, "retainedStrikeTicket": 16},
+    "firstExecutedStep": {"at": 17.57999999999984, "x": -15.810522129660349, "z": 0.23290589554821559, "yaw": -2.4586509830146306, "runPhase": 23.27},
+    "impact": {"at": 21.059999999999764, "attackId": "attack-29216", "target": "structure-2", "hpBefore": 560, "hpAfter": 540, "workerHits": 1, "remainingQuota": 0},
+    "controls": {"privateOverlapAndClearCorridor": "2/2", "alteredDrawStrikeTicketAndClearCorridor": "2/2", "installedWasmContactAndApproach": "4/4",
+      "installedGameDrawHomeAndFarmFlight": "117/117",
+      "withoutPrivateRetreatOwner": "Home and the third impact complete, then the next substep rejects the unsupported animal successor."}
+  },
+  "gameAndDrawFarmBirthRetreat": {
+    "scope": "Production Game, WildEngine, authority and Draw acquire the original direct Retreat from the finished third strike while Home18 remains active. The native commit verifies the exact shared Home and rejects any intersection of the timed routes. Game emits the retreat on its first executed substep. The live test uses private birth selection and the private civil return at RaidEnded.",
+    "standaloneSha256": "584ad375f24c64105b0a37b90bf6942b3f151d633016288633b76ebb38927018",
+    "pthreadSha256": "d8924736b205decddba31010b0ba98bdb7df2cc6931b178c4dd2c73e50ecef5d",
+    "privateWasmSha256": "52af81e9377a22abd17432537d57f386d5a712ac37f563ef2e43363afb66009b",
+    "firstDraw": {"at": 21.059999999999764, "ticket": 20, "animalBody": 2, "relativeTime": 0, "workerBody": 1, "workerAge": 3.499999761581421},
+    "firstStep": {"at": 21.079999999999764, "event": "event-29219", "animalX": -16.583138177923416, "animalZ": 0.018292221859578357, "animalPhase": 0.38477016314939344,
+      "workerX": -10.900244932562854, "workerZ": 3, "workerPhase": 26.769999999999925},
+    "raidEndedWithPrivateCivilReturn": {"at": 22.019999999999744, "event": "event-29220", "workerX": -8.7138449325629, "workerZ": 3, "workerHits": 1},
+    "controls": {"privateOverlapAndClearCorridor": "2/2", "alteredDrawStrikeTicketAndClearCorridor": "2/2",
+      "installedGameDrawHomeAndFarmFlight": "117/117",
+      "withoutPrivateCivilReturn": "Native Home restoration requires a fresh physical world, after the last confirmed sample at 22.00 s."}
+  },
+  "gameAndDrawFarmBirthCivilReturn": {
+    "scope": "Production Game, WASM, authority and Draw from the exact selected birth through Idle. The harness selects the birth and controls readiness on the deterministic Draw queue.",
+    "standaloneSha256": "f08109c2f0f5994c26acf13e8c0950a92ec51a1f92740bf233c6f011479f0f78",
+    "pthreadSha256": "f8b67c570e54aa1b9fd872844f095a94edb62a9c4cb4bb2e9d00254e03c021ad",
+    "pthreadLoaderSha256": "06ba71921ac474fd19b0ee144716ee1a7a13b0a411a024fd0fd74ca3440b23b3",
+    "raidEnd": {"at": 22.019999999999744, "event": "event-29220", "workerBody": 1, "x": -8.7138449325629, "z": 3, "centerHp": 540, "workerHits": 1},
+    "farmDraw": {"at": 22.019999999999744, "revocationSequence": 24, "requestSequence": 25, "ticket": 22, "age": 0, "body": 1},
+    "nextFarmStep": {"at": 22.039999999999743, "x": -8.7354449325629, "z": 3, "walkPhase": 8.384999999999973},
+    "farmPoints": [[-9,3],[-8,3],[-7,3],[-6,3],[-6,2.182155132293701]],
+    "idleDraw": {"at": 25.819999999999663, "ticket": 24, "body": 1, "age": 0, "x": -6, "z": 2.182155132293701, "walkPhase": 14.054999909921362},
+    "checkpoint": {"activeFarm": "saveAvailable=false", "idle": "New authority restores the worker pose, phases and exact idle state, then submits Idle at age zero."},
+    "controls": {
+      "installedGameDrawHomeAndFarmFlight": "117/117",
+      "native": "Rejects altered Home ticket, altered Retreat assignment, repeat consumption, another Farm request and a corridor ending outside the arrival zone.",
+      "draw": "Altering the retired Retreat assignment on the control port rejects the handoff before Farm acquisition."
+    }
+  },
+  "civilFarmReturnCheckpoint": {
+    "scope": "Native authority and deterministic Draw reload the acquired Desert return at GO and in motion. The disk checkpoint carries the original route program as values and reacquires the route in a new authority epoch.",
+    "standaloneSha256": "a1b85078dcd055b81939c8a295d4b84863702add051458b55c8e5038aec27b54",
+    "pthreadSha256": "3ebcebb95a937331b3fbf39f4f30347f03007f131055b15fc8c096122f781734",
+    "pthreadLoaderSha256": "f4251176136debd4b49ba824a32d52f0986c998d145516a54cea7224097152d5",
+    "fixture": "tests/fixtures/desert-farm-return.json.gz",
+    "fixtureSha256": "710869db7a256ec3baffd13bcc3e5a22d78a6df6b4f37096db67ab1d93ff41d7",
+    "atGo": 22.019999999999744,
+    "movingCut": 22.039999999999743,
+    "programEnd": 25.819999939947337,
+    "arrivalSubstep": 25.819999999999663,
+    "installedCheckpointFarmGateAndRouteRegression": "134/134",
+    "comparison": "The tracked regression also restores after 35 substeps, holds READY at both cuts and compares every subsequent position, angle, motion phase and event through Idle21.",
+    "negative": "Changed saved pose fails disk validation. Changed corridor end time fails native staging with no Farm acquisition.",
+    "remainingEncounter": {
+      "firstHitApproachFirstImpact": "The checkpoint can be written but contains no worker lifecycle or encounter owner. Loading without the selection harness advances in legacy mode with zero native acquisitions.",
+      "rootExitHomeRetreat": "The checkpoint is unavailable with the pending or acquired Home source."
+    }
+  },
+  "farmBirthApproachCheckpoint": {
+    "scope": "A production checkpoint and a fresh authority restore the first acquired approach in motion and at its endpoint. The fixture originated in the harness-selected Desert birth. The tracked replay opens the save without source overlays and uses deterministic Draw.",
+    "standaloneSha256": "f4913650fd8f0a80aaab8233fb59f4f4df93d37ad1d234a8d23645b5bda836a1",
+    "pthreadSha256": "1ab92d6550066498ce3fcb5249fcbbc72e857d6f224da88ce85224a5d236052e",
+    "pthreadLoaderSha256": "f90158709afe7f1457e9b25e37bebbc1812d87e059221b991f792b8404529212",
+    "fixture": "tests/fixtures/desert-farm-birth-approach.json.gz",
+    "fixtureSha256": "5abdfdbf73e9c0b0c139c065f3c9ca4c16994c7bca96312d7f5ccbadc8fd18df",
+    "movingCut": 10.839999999999982,
+    "endpointCut": 11.179999999999975,
+    "fallEnd": 14.34166650772093,
+    "getUpEnd": 17.54166650772093,
+    "strikeImpacts": [12.739999999999942,17.319999999999844,21.059999999999764],
+    "retreat": 21.079999999999764,
+    "raidEnd": 22.019999999999744,
+    "idleDraw": 25.819999999999663,
+    "regression": {"installedGameAndDraw": "121/121", "existingEncounters": "58/58", "finalCheckpointCases": "2/2"},
+    "controls": "READY holds the restored clock at both cuts. The first draw is at age zero. An altered Fall deadline and a foreign spawn/impact pair fail checkpoint validation. Later encounter cuts without an exact saved native owner remain unavailable."
+  },
+  "farmBirthFirstStrikeCheckpoint": {
+    "scope": "A production checkpoint from the first Strike27 resumes through the native authority and deterministic Draw in a new epoch. The test starts from the tracked first-approach fixture and uses the ordinary snapshot and checkpoint persistence interfaces.",
+    "standaloneSha256": "2eb63306a53844ee0e2859a0ae51531877ec5ad2f7db9b076d2706e6eec4b425",
+    "pthreadSha256": "d8296b7e0b5e7c19773178fc7c42f85e27e64475dc7e1704dceaf13e12f21281",
+    "pthreadLoaderSha256": "a79b4abb24cb20a2eda1c0d544f02c1daca4109f92e8865b8c641d96677b14d0",
+    "attackId": "attack-29210",
+    "startedAt": 11.179999999999975,
+    "savedAtSimulationTime": 11.37999999999997,
+    "programEnd": 12.721666705161308,
+    "firstDrawClipAge": 0.20000000298023224,
+    "strikeImpacts": [12.739999999999942,17.319999999999844,21.059999999999764],
+    "centerHealthAfterRaid": 540,
+    "workerHitsAfterRaid": 1,
+    "regression": {"nativeGameAndDraw": "180/180", "installedCheckpointAndStartup": "32/32"},
+    "controls": "Holding READY freezes the saved simulation time. The loading reveal waits for the first draw with the original attack, pose and remaining clip time. Re-saving reproduces the checkpoint. A changed attack ID or end time fails validation."
+  },
+  "farmBirthSecondStrikeCheckpoint": {
+    "scope": "Production save and startup restore the second Strike27 and the worker's Fall or GetUp phase in a fresh authority epoch, with deterministic Draw. The continued route retains the actual animal radius for Home clearance.",
+    "standaloneSha256": "97e6b5f249cdc704ab99b49c889e61fc0cb445f89b63d7a11966ee3163204d80",
+    "pthreadSha256": "13567401bb27bc037f6856ff7b61b5c7878db0b2559584f46b33fc6abfef7ba6",
+    "pthreadLoaderSha256": "b5e570ea6ae35e2ade4c736f40868385ab362388cc77b343c3378a8c32ae34fc",
+    "attackId": "attack-29213",
+    "previousImpact": "event-29212",
+    "startedAt": 12.759999999999941,
+    "programEnd": 17.301666824370564,
+    "fallCut": {"at": 13.019999999999936, "remaining": 4.281666824370628, "firstDrawClipAge": 0.25999999046325684},
+    "getUpCut": {"at": 16.199999999999868, "remaining": 1.101666824370696, "firstDrawClipAge": 3.440000057220459},
+    "centerHealthBeforeReload": 580,
+    "centerHealthAfterRaid": 540,
+    "remainingImpacts": [17.319999999999844,21.059999999999764],
+    "raidEnd": 22.019999999999744,
+    "regression": {"nativeGameDrawAndStartup": "210/210", "localWebGpuWorkerBuild": "passed with public assets and bundle close hook"},
+    "controls": "READY holds the saved clock and the first submitted strike retains its original age. The preceding center hit remains charged once. Both cuts re-save the same checkpoint and reject a foreign preceding impact."
+  },
+  "farmBirthThirdStrikeCheckpoint": {
+    "scope": "Production save and startup restore the third Strike27 during GetUp, before Home18 is acquired. The native root crossing and Home clearance use the restored strike's exact source, ticket, original age, pose and body.",
+    "standaloneSha256": "316dca34da2c5ddd541de3bc357a780900c2ac6fbe415ad677abcfddf92a7987",
+    "pthreadSha256": "c821164d38a0cc946072e820fcd12fb270e078aca805a9fab779fffe46c834fd",
+    "pthreadLoaderSha256": "13e423f21636ce1b02ef110630ec3cb6bd761057543cb3817f463fea40dd032e",
+    "attackId": "attack-29216",
+    "previousImpact": "event-29215",
+    "startedAt": 17.339999999999844,
+    "programEnd": 21.048333332091413,
+    "getUpCut": {"at": 17.43999999999984, "remaining": 3.608333332091572, "firstDrawClipAge": 0.10000000149011612},
+    "sharedHomeDraw": {"at": 17.55999999999984, "workerBody": 1, "workerAge": 0, "animalBody": 2, "animalAge": 0.2199999988079071},
+    "centerHealthBeforeReload": 560,
+    "centerHealthAfterRaid": 540,
+    "lastImpact": 21.059999999999764,
+    "retreat": 21.079999999999764,
+    "raidEnd": 22.019999999999744,
+    "idleDraw": 25.819999999999663,
+    "regression": {"nativeGameDrawAndStartup": "211/211", "installedThirdStrikeToIdle": "passed", "localWebGpuWorkerBuild": "passed with bundled pthread WASM hash verified"},
+    "controls": "Holding READY freezes the saved simulation time. The saved cut re-saves exactly and rejects damage evidence from a changed pose. Home18 presents the already-acquired third strike on the same body in its first submitted packet. Only the remaining impact is emitted after the reload."
+  },
+  "farmBirthHomeProgramComparison": {
+    "scope": "A diagnostic export in standalone WASM compares two timed reconstructions against the acquired Home18 sampled from the live Desert encounter. Game, authority and both production host ports drive the fixture. The comparison uses deterministic Draw in the existing epoch.",
+    "base": "7839798daf958d8c1e085151a90fe470e9e0a633",
+    "workerBody": 1,
+    "activeStrike": "attack-29216",
+    "homeStart": 17.55999999999984,
+    "homeProgramEnd": 24.489619796780985,
+    "cuts": [17.55999999999984, 17.57999999999984, 18.059999999999828, 18.999999999999808, 19.999999999999787, 20.979999999999766, 21.039999999999765],
+    "originalProgram": "All 35 paired samples match exactly for position, accumulated distance, yaw, arrival, animation phases, run budget, running flag and speed after timing the original Float32 points from the original start and restoring their phase offsets.",
+    "suffixProgram": "Timing only the remaining points from the executed pose matches the nominal end in all seven cases and changes a sampled field in six cuts. At the final impact substep the original x is -10.948244932562853 m and the suffix gives -10.948244932562854 m.",
+    "impactSubstep": 21.059999999999764,
+    "saveAvailable": false,
+    "diagnostics": {
+      "localDirectory": ".cache/flee-mixed/home-checkpoint-proof",
+      "build": "node .cache/flee-mixed/home-checkpoint-proof/build.mjs",
+      "run": "node .cache/flee-mixed/home-checkpoint-proof/probe.mjs",
+      "sampleSha256": "b8d3f412e2f51dbd4f6a07991f388d3658558ccebee0d8cf8c55453fb79f4156",
+      "standaloneSha256": "8f0ea2e79a391fe206137f41c579f01d66bb91482a60d7585f5432bd301b1599"
+    },
+    "restorationRequirement": "Preserve the complete Home program on disk, validate the restored pose against its native sample at the save clock, and expose only the remaining presentation rows under the new authority's ticket. The comparison does not stage a cold admission or confirm a joint Home18 and Strike27 packet after a reload.",
+    "coldProgramValidation": {
+      "scope": "A private native preflight validates a JSON round trip in three independently initialized WASM instances. The harness imports the existing Desert topology, resets intent ownership, and registers the worker and animal with reversed body IDs using the matching Game snapshot. It proves the program before issuing any admission ticket.",
+      "base": "9ee4e43066384a36486c525adf32d94cea4b794f",
+      "cuts": [17.55999999999984, 19.999999999999787, 21.039999999999765],
+      "freshBodies": {"worker": 2, "animal": 1},
+      "proof": "The original Float32 route matches native terrain planning at its original origin. Timing checks the exact end and the saved pose and phases. A reservation sweep checks separation from the stationary animal from strike completion onward.",
+      "negativeControls": "Each fresh instance rejects modified geometry, a worker pose off its registered body, a changed end time and a different phase. The live comparison also rejects a foreign body, a changed destination and a start before GetUp ends.",
+      "receiptSha256": "9f02bd59358f531c03b8249cf153262d31c8be439253e3540c62c3e1b052aae9",
+      "standaloneSha256": "53d331478884fd3a2139b137cfcc527518fe9a1469bc89af5ed594b11c42f943",
+      "build": "node .cache/flee-mixed/home-checkpoint-proof/build-cold-validation.mjs",
+      "run": "node .cache/flee-mixed/home-checkpoint-proof/probe-cold-validation.mjs",
+      "pending": "The harness imports the two bodies directly for the preflight. Production must issue the new Home request after acquiring the restored Strike27, certify that association in Draw and keep the saved clock until a packet presents both bodies."
+    },
+    "nativeAdmission": {
+      "scope": "Private standalone candidate driven through the native authority's worker restoration, Strike27 acquisition, Home18 request, prepare, revalidate, commit and first execution. The harness registers the two bodies in the fresh native session and drives the boundary calls directly. The normal Draw port is not attached to the restored pair.",
+      "base": "833dee33675529feb55b5b83d442801eda55d17e",
+      "cuts": [17.55999999999984, 19.999999999999787, 21.039999999999765],
+      "tickets": {"strike": 1, "homePrepared": 2, "homeAcquired": 3},
+      "presentationRows": [19, 13, 10],
+      "proof": "The saved clock holds through both acquisitions. A foreign Strike ticket cannot declare Home or commit its proposal, and a duplicate Home declaration is rejected. After an explicit resume, the first executed sample equals all 18 native fields of the continuously running reference at the same clock.",
+      "presentation": "The proposal starts at the saved clock and carries only the remaining points and rows. The committed presentation reader initially exposed the original program start at the moving cut. The private JS adjustment uses the acquired Home reference for the presentation start, then the existing resource codec accepts the same rows as the prepared packet at all three cuts.",
+      "receiptSha256": "e041bfb229249dd6e2215c092b8a2c8537a9a8c33dc2dbc0947eaa98a12cae50",
+      "standaloneSha256": "f5bd9f1f71f8575c18d29656ef968dfee7c24f624b3ef469d292e97beec6f24b",
+      "regression": "5/5 existing Desert reload and tampering tests on the candidate standalone WASM.",
+      "pending": "Wire the disk checkpoint, authority restoration and direct control to the typed recovered Home owner. Confirm the first joint Home18 and Strike27 submit before releasing startup. Validate the remaining strike and retreat through Idle."
+    }
+  },
+  "farmBirthHomeStrikeCheckpoint": {
+    "version": 10,
+    "scope": "Production save, native WASM, authority control and both worker ports with deterministic Draw. The test starts from the tracked first-approach checkpoint and captures the original Home18 program through the normal snapshot interface.",
+    "cuts": [17.57999999999984, 19.999999999999787],
+    "originalHomeStart": 17.55999999999984,
+    "originalHomeEnd": 24.489619796780985,
+    "strike": "attack-29216",
+    "strikeStart": 17.339999999999844,
+    "lastImpact": 21.059999999999764,
+    "retreat": 21.079999999999764,
+    "raidEnd": 22.019999999999744,
+    "idle": 25.819999999999663,
+    "controls": "Home READY is held in each new authority. Neither the simulation nor its loading clock advances. The startup receipt requires one submitted frame with both the restored strike at its saved age and Home18 at its new presentation origin. A modified route fails native restoration, and a second save at the original clock preserves the checkpoint.",
+    "standaloneSha256": "a463d3db492d27d3519ca51c3eca00feadd8423959e16b5b1cd4c9411402c5dd",
+    "pthreadSha256": "385d02947d0a3c7a402c839c07a56c01fec9ffabe5a832c8e616d220b61ef5b7",
+    "pthreadLoaderSha256": "e8b06bba07ddde2dcc002a2dd65da4addae927c5bc8f40720dc779da404d8769",
+    "regression": "100/100 targeted reload, native Home, worker startup, admission and control tests. The final startup assertion passed the two-cut focal again. The packaged WebGPU build includes the verified pthread WASM, and the pthread runtime exposes the new checkpoint entry points."
+  },
+  "farmBirthRetreatProgramComparison": {
+    "base": "e55e261f43316d4186876c82ed494952e73afac3",
+    "scope": "The first-approach save through the actual authority, gameplay, WASM and worker ports. The Draw Host uses a deterministic queue. A standalone diagnostic reads both active RouteSlots and runs the existing reservation solver. This is a continuous run with acquired Retreat, without cold restoration at these cuts.",
+    "cuts": [21.059999999999764, 21.079999999999764, 21.119999999999763, 21.359999999999758, 21.579999999999753, 21.979999999999745, 21.999999999999744],
+    "home": {"body": 1, "start": 17.55999999999984, "end": 24.489619796780985, "points": 18},
+    "retreat": {
+      "body": 2,
+      "start": 21.059999999999764,
+      "end": 22.00550257231665,
+      "origin": [-16.507139205932617, 0.01868751458823681],
+      "originYaw": 1.5392858873522324,
+      "phase": 0.36477016314939387,
+      "nativeYawAtAcquisition": -1.5759975703602758,
+      "point": [-20.100000381469727, 0],
+      "speed": 3.8
+    },
+    "clockAndEvents": "The first joint submit retains Home18 and presents Retreat26 at age zero. At that clock Game still has the last attack marked applied and the animal walking with the impact heading. The next substep at 21.079999999999764 emits AnimalRetreating and Game adopts the route heading. The center stays at 540 HP.",
+    "reservation": "All seven cuts clear the continuous remaining Home and Retreat programs at 1.38 m combined radius, including Home against the animal held at the cut and Retreat against the worker held at the cut. This clears the spatial precondition for sequential acquisition with a frozen clock.",
+    "exactReplay": "Rebuilding from the acquired origin reproduces all 18 native sample fields at five sample times per cut. Restarting from the remaining suffix differs in six of seven cuts. At 21.999999999999744 it moves the nominal endpoint to 22.005502572316654. Retain the original program for simulation and clip the rows for drawing at the saved clock.",
+    "receiptSha256": "cc5ae1fd595831f833d21cdbf277d743da87eb8802a036646bac78852eaecf6e",
+    "diagnosticWasmSha256": "9a265571b3934664cc21023bc081eb30316775f108b93520fbc11cf3e154e423",
+    "diagnostic": "node .cache/flee-mixed/retreat-checkpoint-proof/probe-joint.mjs",
+    "pending": "Save availability stays false at all seven cuts. Cold admission must prove the original Home and Retreat programs and the resolved final hit, distinguish whether AnimalRetreating has already happened, then wait for the first joint submit before resuming the saved clock. The hardware route remains unverified."
+  },
+  "farmBirthRetreatColdAdmission": {
+    "base": "05c86463d6c57812f3dce991a301bd301858f145",
+    "scope": "Private standalone candidate. A live authority and deterministic Draw generate the original cuts. The probe creates a fresh authority for each cut, registers the same physical subjects with reversed body IDs and drives native preparation, revalidation, commit and execution directly. The presentation bridge checks the resulting rows with the existing resource codec. The cold run does not attach a Draw consumer or load a public save.",
+    "cuts": [21.059999999999764, 21.079999999999764, 21.119999999999763, 21.359999999999758, 21.579999999999753, 21.979999999999745, 21.999999999999744],
+    "acquisition": {
+      "home": {"body": 2, "ticket": 2, "rows": [10, 10, 10, 10, 9, 8, 8]},
+      "retreat": {"body": 1, "ticket": 4, "rows": [2, 2, 2, 2, 2, 2, 2]},
+      "proof": "Retreat preparation before Home acquisition is rejected. Home and Retreat revalidate and commit in that order at the same frozen clock. The Home ticket cannot authorize Retreat and the native clock refuses to advance after both acquisitions until explicitly resumed. No live strike is installed."
+    },
+    "comparison": "For every cut, all 36 fields of the two native motion samples match the continuous run exactly at the cut, the first tested advance and the nominal end of Retreat. The first advance updates both acquired bodies. Prepared and committed presentation rows match exactly. Retreat preserves its saved animation phase at age zero and both presentation tables start at the cut.",
+    "revalidation": "The moving-origin age comparison used for live requests rejects a clipped Retreat table. At a frozen cold cut, use exact equality of the prepared and revalidated draft, including both absolute times. Keep the existing comparison for live requests. The unmodified presentation bridge also exposes the original retreat start at moving cuts, so the candidate reads the start from the acquired native reference and clips rendering only.",
+    "rejectedSavedInputs": ["Home end time", "Retreat end time", "Retreat source phase", "Retreat exit", "first Home point"],
+    "regression": "The two-cut Home18 and final Strike27 public-restore test passes against the candidate standalone.",
+    "diagnostic": "node .cache/flee-mixed/retreat-checkpoint-proof/build-cold-pair.mjs && node .cache/flee-mixed/retreat-checkpoint-proof/probe-cold-pair.mjs",
+    "standaloneSha256": "037c741a7b8e37b75f0401d1ec479d952a2bf4f978dea979d59888826417720b",
+    "receiptSha256": "1901807f32735e09af0081674744d979a4341fa45a983930d2f9222e3562fc4c",
+    "pending": "Connect the disk proof of the resolved third hit and whether Retreat had started to the authority and direct control. Release loading only after a joint submit with both newly acquired routes. Check Game's first retreat step, the civil return through Idle21, the pthread build and hardware."
+  },
+  "farmBirthRetreatCheckpointStorage": {
+    "version": 11,
+    "scope": "Game, authority snapshot command and the normal storage preparation function. The private standalone exposes the proposed restore capability to the writer through the QA loader. The feature remains unavailable with the shipped WASM. The cold Draw startup test uses a controlled frame inspection.",
+    "cuts": 7,
+    "proof": "The snapshot preserves the 18 Home points, original Retreat origin and deadline, saved Game pose and three confirmed pieces of center damage. The first cut records no departure. The next six retain the actual AnimalRetreating event. A second snapshot at the same clock yields the same checkpoint. The ordinary storage path removes the transient Home admission, serializes and reads the new checkpoint, and does not inject a generic remaining animal corridor.",
+    "negativeControls": "Each cut rejects altered damage source, attack state or identity, center HP, damage chain, exhausted quota, exit or departure time. The startup test requires both distinct bodies from one submitted frame, exact exit and deadline and saved age zero under the paused clock.",
+    "writeReceiptSha256": "e89fe19af4a78cf4c234fd451e6d10740d54bfe5648612bb8afdebae929edbb2",
+    "validationReceiptSha256": "b5758bfaebcf4175186e5f4af40c76c0991941eee4658842795f1ae7a000f533",
+    "diagnostics": ["node .cache/flee-mixed/retreat-checkpoint-proof/probe-retreat-storage.mjs", "node .cache/flee-mixed/retreat-checkpoint-proof/probe-retreat-checkpoint.mjs"],
+    "pending": "Wire native cold admission and owner transfer through the authority and Draw ports. Validate a normal Continue through the first joint submit and the resume through Idle21, with the original last impact still applied."
+  },
+  "farmBirthRetreatCheckpointContinue": {
+    "scope": "Ordinary Continue with the saved, selected overlapping birth. Two product WebGPU runs in Edge on GTX 1660. The Vite QA overlay observes the actual submitted packet and confirmed events. It does not choose routes or advance the clock.",
+    "verification": "The WebGPU Worker product build completed. The extended Node selection passed 306 of 307, including all seven checkpoint regressions. The only failure was the 5 ms animal run download retry assertion under parallel load. The isolated animal roster suite passed 76 of 76.",
+    "cpu": {
+      "checkpointCuts": [
+        21.059999999999764,
+        21.079999999999764,
+        21.119999999999763,
+        21.359999999999758,
+        21.579999999999753,
+        21.979999999999745,
+        21.999999999999744
+      ],
+      "receiptSha256": "ddb570d45fd217616c884b365e8ad3db1214c7fa63de77cece3e56109eb59f2d",
+      "finalHp": 540,
+      "workerHits": 1,
+      "raidEndedAt": 22.019999999999744,
+      "idleAt": 25.819999999999663,
+      "tests": "tests/native-farm-birth-approach-checkpoint.test.js"
+    },
+    "standaloneSha256": "fbdc436d859f936ad1b24dcd36cff482884bc5d54cd048c94cacae6808c57f45",
+    "pthreadSha256": "2e95019851cafd72d306b0d041f54dcdce766fe53286c464e49737b5ca1ba97a",
+    "browser": [
+      {
+        "cut": 0,
+        "threadsRequested": false,
+        "savedAt": 21.059999999999764,
+        "backend": "WebGPU",
+        "adapter": "nvidia turing",
+        "jointSubmit": {
+          "sequence": 101,
+          "clock": 21.059999999999764,
+          "paused": true,
+          "homeBody": 1,
+          "retreatBody": 2,
+          "homeAge": 0,
+          "retreatAge": 0,
+          "retreatEnd": 22.00550257231665
+        },
+        "facts": [
+          {
+            "type": "AnimalRetreating",
+            "at": 21.079999999999764
+          },
+          {
+            "type": "RaidEnded",
+            "at": 22.009999999999778
+          }
+        ],
+        "farm": {
+          "holdAt": 22.009999999999778,
+          "requestedAt": 22.009999999999778,
+          "body": 1,
+          "deadline": 25.819999939947436
+        },
+        "idle": {
+          "sequence": 133,
+          "clock": 27.559999999999857,
+          "body": 1,
+          "farmEndpoint": 25.819999939947436,
+          "homeAndRetreatAbsent": true
+        },
+        "authorityFault": null,
+        "sha256": "56a49c67441f88a93be0d8327e1e8e80eb544a9f866bd0bb4658800bae639c7c"
+      },
+      {
+        "cut": 3,
+        "threadsRequested": true,
+        "savedAt": 21.359999999999758,
+        "backend": "WebGPU",
+        "adapter": "nvidia turing",
+        "jointSubmit": {
+          "sequence": 84,
+          "clock": 21.359999999999758,
+          "paused": true,
+          "homeBody": 1,
+          "retreatBody": 2,
+          "homeAge": 0,
+          "retreatAge": 0,
+          "retreatEnd": 22.00550257231665
+        },
+        "facts": [
+          {
+            "type": "RaidEnded",
+            "at": 22.009999999999767
+          }
+        ],
+        "farm": {
+          "holdAt": 22.009999999999767,
+          "requestedAt": 22.009999999999767,
+          "body": 1,
+          "deadline": 25.8199999399474
+        },
+        "idle": {
+          "sequence": 112,
+          "clock": 27.90999999999985,
+          "body": 1,
+          "farmEndpoint": 25.8199999399474,
+          "homeAndRetreatAbsent": true
+        },
+        "authorityFault": null,
+        "sha256": "2db72fd8771ea8e49579934fb65d9108ecfde3d646056ec592575e29a77886d3"
+      }
+    ],
+    "limitations": "Ordinary selection of the preceding overlapping birth, loss of Draw during this reload, and the other five hardware checkpoint cuts are outside this receipt."
+  },
+  "ordinaryFarmBirth": {
+    "scope": "Production Game, WASM and Hosted select the overlapping daytime birth in Desert with one worker in Farm and no gate. The tracked control retains READY and the first actual Stop24 submit separately. Releasing READY alone leaves the committed clock unchanged and the advance pending.",
+    "deterministicDraw": {
+      "spawn": 10.8,
+      "workerHit": 10.82,
+      "centerHits": [12.74, 17.32, 21.06],
+      "retreat": 21.08,
+      "raidEnded": 22.02,
+      "idleAcquired": 25.82,
+      "centerHp": 540,
+      "workerHits": 1,
+      "sha256": "92d6c5ce3440ece8de79dd48fc0947bcb3b4819691c4f59a2b8c571c14b19570"
+    },
+    "nvidia": {
+      "backend": "WebGPU",
+      "adapter": "nvidia turing",
+      "spawn": 10.8,
+      "stopSubmit": {"sequence": 37, "elapsed": 10.8, "body": 1},
+      "stopAcknowledgedSequence": 37,
+      "workerHit": 10.82,
+      "centerHits": [12.72, 17.29, 21.02],
+      "secondStrikeSource": {"routeMinSequence": 114, "strikeMinSequence": 115, "elapsed": 12.74},
+      "retreat": 21.04,
+      "raidEnded": 21.97,
+      "idleRequest": 25.7,
+      "observedIdleFrame": {"sequence": 101, "elapsed": 32.3, "body": 1, "homeAndAnimalBindingsAbsent": true},
+      "sha256": "3e5cd7f031f8d30c17ee0edf291965f733d6ff5477085a12eb0ede9dc0abc4a7",
+      "limitations": "The Continue fixture uses a QA overlay to publish the initial Farm while paused and fix the navigation view. After startup, production advances select and resolve the birth. The live browser cadence produces different simulated substep times from the fixed-step CPU control. Device loss and unassisted cold startup remain open."
+    }
+  },
+  "pendingCivilFarmContinue": {
+    "backend": "WebGPU",
+    "adapter": "nvidia turing",
+    "savedAt": 10,
+    "arrival": {"actorId": 900011, "centerId": 2, "bodyId": 1, "elapsed": 10, "age": 0},
+    "normalCamera": {"gameDisplayedAt": 10, "observedFrame": 29, "sha256": "c86dd5261c3c2784dc11dc615b8724875bcab21f0bc06c61a5c82d69531ed021"},
+    "overlapCamera": {
+      "stopSubmit": 36,
+      "stopAck": 36,
+      "workerHit": 10.82,
+      "centerHits": [12.72, 17.29, 21.02],
+      "raidEnded": 21.97,
+      "observedIdleFrame": 98,
+      "sha256": "a8359f947159dd0e7c98958924e2d30f3970fd6c7a50483f3adca79db1c8b226"
+    },
+    "startupTests": {"passed": 32, "failed": 0},
+    "limitations": "The normal-camera run exercises Continue until the first live game view. The complete encounter run sets the original overlap navigation view. Both use the product startup and use the harness for observation."
+  },
+  "stopReadyLoss": {
+    "scope": "Production Continue and automatic replacement in Edge. The observer retains the original Stop24 READY and destroys the old device. The positive deterministic control also retains a queued 20 ms advance and checks the replacement proof before allowing production to resume.",
+    "deterministicDraw": {
+      "retirement": {"terminal": true, "callbacksSettled": true},
+      "replacement": {"kind": 23, "actorId": 900011, "bodyId": 1, "assignmentSequence": 3, "elapsed": 10.8},
+      "workerHit": 10.82
+    },
+    "nvidia": {
+      "backend": "WebGPU",
+      "adapter": "nvidia turing",
+      "discardedProposalTicket": 3,
+      "retriedProposalTicket": 4,
+      "proposalElapsed": 10.8,
+      "stopSubmit": {"sequence": 3, "acknowledgedSequence": 3, "bodyId": 1},
+      "workerHit": 10.82,
+      "centerHits": [12.72, 17.29, 21.02],
+      "raidEnded": 21.97,
+      "observedIdleFrame": 68,
+      "sha256": "22428e0312d3536760939e15331bd402028e22ee2225849dbe2d6092cf72af4b"
+    },
+    "limitations": "The browser uses the fixed camera view for the overlap. The browser does not independently inspect destruction of the old device by identity."
+  },
+  "acquiredStopLoss": {
+    "scope": "Product Continue on the overlapping Desert fixture with its fixed navigation view and automatic Draw replacement. Loss was injected after acquisition, once before the first GPU submit and once after that submit with its result withheld from authority.",
+    "deterministicDraw": {
+      "heldAdvanceSeconds": 0.02,
+      "replacementKind": 24,
+      "rejectsPreviousWorld": true,
+      "retiresOrdinaryStopWithoutRaf": true,
+      "nextRouteKind": 26,
+      "negativeControl": "With the Host retirement predicate removed, the previously admitted ordinary Stop24 packet stays pending after the validated contact."
+    },
+    "nvidia": {
+      "backend": "WebGPU",
+      "adapter": "nvidia turing",
+      "replacement": {"frameSequence": 1, "ticket": 4, "bodyId": 1, "elapsed": 10.8, "x": -16.960620880126953, "z": 0, "yaw": 1.5707963705062866},
+      "beforeSubmit": {
+        "heldFrame": 44,
+        "obsoleteOrdinaryFrameRejected": 2,
+        "observedIdleFrame": 68,
+        "sha256": "161af732b24f4a292cd7a8d3adc4d35e806198142bb1112d66d5ea57972cc1d2"
+      },
+      "ackRetained": {
+        "submittedFrame": 35,
+        "observedIdleFrame": 65,
+        "sha256": "8fea2a4cb803a8424805ffcbbbaccd902e3d8b157d2b3729d0949b08bfedc137"
+      },
+      "workerHit": 10.82,
+      "centerHits": [12.72, 17.29, 21.02],
+      "retreat": 21.04,
+      "raidEnded": 21.97
+    },
+    "regression": {"passed": 280, "failed": 0, "skipped": 0, "webGpuWorkerBuild": "passed"},
+    "limitations": "The receipts cover this Desert encounter and draw recovery. They do not measure cadence or independently account for GPU resources by device identity."
+  },
+  "boundary": "Production WASM, Game, authority and Draw reproduce one WorkerHit, three center impacts, Home18, direct Retreat, the civil return and Idle. Checkpoints restore the first acquired approach, all three Strike27 actions before Home18, Home18 with the third strike still active, the acquired Farm return and Idle. Separate Continue receipts cover Retreat and the pending civilian Farm. Draw replacement is verified with Stop24 READY retained, after GO before its first submit, and after the first submit before authority receives its acknowledgement."
+}

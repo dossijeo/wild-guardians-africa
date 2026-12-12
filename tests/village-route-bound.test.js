@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {nearestVillageRoute} from '../src/world/villages.js';
+import {createSpatialNavigationMovement,SpatialChunkUnavailable} from '../src/world/wild-engine/spatial-navigation-movement.js';
 
 test('route bound retains reachable detours and stable ties; distant candidates alone are pruned',()=>{
  const start={x:0,z:0},a={id:'a',entry:{x:3,z:0}},b={id:'b',entry:{x:4,z:0}},blocked={id:'blocked',entry:{x:1,z:0}},far={id:'far',entry:{x:100,z:0}};
@@ -14,4 +15,30 @@ test('an unreachable nearer village cannot cap the search and no reachable route
  const nav={path:(_,end)=>{calls.push(end.id);return end===far?[end]:null;}};
  assert.equal(nearestVillageRoute(nav,{x:0,z:0},[far,near]).v,far);assert.deepEqual(calls,['near','far']);
  nav.path=()=>null;assert.equal(nearestVillageRoute(nav,{x:0,z:0},[near,far]),null);
+});
+
+test('only a disjoint native graph with the competitive area resident excludes an unresolved village',()=>{
+ const start={x:-10,z:22},near={id:'near',entry:{x:10,z:22}},known={id:'known',entry:{x:-10,z:-3}};
+ const keys=['0,0','0,1'];
+ let targetRegion=2,unknownReason='native-graph';
+ const session={field:{},core:{captureResidentChunks:()=>({keys})},
+  routeActor:(_,end)=>end===known.entry?{status:'found',points:[end]}:{status:'unknown',reason:unknownReason},
+  actorCanStand:()=>true,actorStepClear:()=>true,
+  actorEnclosure:(point,profile)=>{
+   assert.deepEqual(profile,{worker:true});
+   return {ids:[point.x===start.x?1:targetRegion],status:'open-frontier'};
+  }};
+ const nav=createSpatialNavigationMovement(session,{biome:'gran-canon',structures:[],villages:[]});
+ const select=()=>nearestVillageRoute(nav,start,[near,known]);
+ assert.equal(select().v,known);
+ keys.pop();
+ assert.throws(select,SpatialChunkUnavailable,'a missing chunk within the distance bound can change the winner');
+ keys.push('0,1');
+ targetRegion=1;
+ assert.throws(select,SpatialChunkUnavailable,'a shared component may still have a directed route to resolve');
+ targetRegion=2;
+ unknownReason='end-connector';
+ assert.throws(select,SpatialChunkUnavailable,'a failed endpoint connector requires its own proof');
+ unknownReason='native-graph';
+ assert.throws(()=>nearestVillageRoute(nav,start,[near]),SpatialChunkUnavailable,'an unresolved candidate cannot replace a certified route');
 });

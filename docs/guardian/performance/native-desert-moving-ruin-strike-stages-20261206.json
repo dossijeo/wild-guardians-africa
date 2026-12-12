@@ -1,0 +1,768 @@
+{
+  "revision": "9e2e77b5d7359636f23401946318c0f7777343d5",
+  "adapter": "NVIDIA Turing",
+  "parentReceipt": "native-desert-moving-ruin-live-reload-20261206.json",
+  "harnessSha256": "149375ca5645c1361cca0bd4559be38b4153c5d3e20fda227b220dfd29060c64",
+  "scope": "Same checkpoint, real Hosted/Surface/Draw, ordinary post-resume scheduler, one continuous and one additional menu save plus Continue. QA records authority request/READY, Surface, both tickets, fence, commit and first submit. The harness injects neither a delay in resource preparation nor a device loss.",
+  "result": "All four measured strikes start execution at the logical time already reached when READY is received. From READY through the admitted commit no further logical time accrues. The first request occurs 50 ms earlier after reload in this sample. Its preparation consumes 300 ms more logical time, so execution and both impacts are 250 ms later after reload. The earlier untraced pair showed the opposite sign. The stationary strike admission and first-hit center preparation are distinct costs. Queue wait for the strike ticket is below 0.1 ms in the sample; packet-ready to authority READY also varies and has not been split further.",
+  "continuous": {
+    "sha256": "b637458bf817fa9b90f14be64d58a0a6853a8ffa521d77de2ac923e61db9b032",
+    "fixtureSha256": "72778d6da7e581ab35d43515f175f5ddcc7c221721bc626f2ef7bd8a660cce0c",
+    "openedAt": 929.3999999996147,
+    "strikes": [
+      {
+        "request": 4,
+        "preparedTicket": 8,
+        "preparedAt": 951.099999999595,
+        "executedAt": 952.8999999995933,
+        "drawAt": 952.8999999995933,
+        "drawFrame": 279,
+        "age": 0,
+        "body": 2,
+        "wallMs": {
+          "prepareToReady": 2036.255,
+          "sourceWait": 131.08,
+          "readyToOpportunity": 31.975,
+          "fence": 11.64,
+          "fenceToCommit": 0.97,
+          "commitToFirstSubmit": 25.37,
+          "centerPreparation": 730.725,
+          "packetToAuthorityReady": 21.935
+        },
+        "logical": {
+          "prepare": 951.099999999595,
+          "ready": 952.8999999995933,
+          "opportunityReady": 952.8999999995933,
+          "quiescence": 952.8999999995933,
+          "commit": 952.8999999995933
+        },
+        "stages": [
+          {
+            "stage": "prepare",
+            "wallMs": 0,
+            "logical": 951.099999999595,
+            "sequence": 608
+          },
+          {
+            "stage": "request-received",
+            "wallMs": 52.845,
+            "sequence": 602
+          },
+          {
+            "stage": "source-applied",
+            "wallMs": 183.925,
+            "sequence": 610
+          },
+          {
+            "stage": "center-ready",
+            "wallMs": 914.65,
+            "sequence": 629
+          },
+          {
+            "stage": "rig-ready",
+            "wallMs": 955.25,
+            "sequence": 629
+          },
+          {
+            "stage": "tickets-ready",
+            "wallMs": 1812.345,
+            "sequence": 629
+          },
+          {
+            "stage": "previous-frame-settled",
+            "wallMs": 1812.455,
+            "sequence": 629
+          },
+          {
+            "stage": "scene-recorded",
+            "wallMs": 1854.545,
+            "sequence": 629
+          },
+          {
+            "stage": "packet-ready",
+            "wallMs": 2014.32,
+            "sequence": 629
+          },
+          {
+            "stage": "ready",
+            "wallMs": 2036.255,
+            "logical": 952.8999999995933,
+            "sequence": 651
+          },
+          {
+            "stage": "opportunity-request",
+            "wallMs": 2036.79,
+            "logical": 952.8999999995933
+          },
+          {
+            "stage": "opportunity-ready",
+            "wallMs": 2068.23,
+            "logical": 952.8999999995933
+          },
+          {
+            "stage": "quiescence-ack",
+            "wallMs": 2079.87,
+            "logical": 952.8999999995933
+          },
+          {
+            "stage": "commit",
+            "wallMs": 2080.84,
+            "logical": 952.8999999995933
+          }
+        ],
+        "tickets": [
+          {
+            "index": 0,
+            "materials": [
+              "Material_0 muzzle repair authoring",
+              "Mane repairs muzzle repair authoring",
+              "Oral surfaces",
+              "Original fur eyelid atlas"
+            ],
+            "wallMs": 29.815,
+            "queuedMs": 0.065,
+            "passes": [
+              {
+                "pass": "color",
+                "syncMs": 1.085,
+                "pendingMs": 0.17
+              },
+              {
+                "pass": "shadow",
+                "syncMs": 0.77,
+                "pendingMs": 0.1
+              }
+            ],
+            "owner": "locomotion materials restored when the strike detaches"
+          },
+          {
+            "index": 1,
+            "materials": [
+              "Material_0 muzzle repair authoring",
+              "Mane repairs muzzle repair authoring",
+              "Oral surfaces",
+              "Original fur eyelid atlas"
+            ],
+            "wallMs": 817.115,
+            "queuedMs": 0.03,
+            "passes": [
+              {
+                "pass": "color",
+                "syncMs": 206.355,
+                "pendingMs": 380.78
+              },
+              {
+                "pass": "shadow",
+                "syncMs": 49.485,
+                "pendingMs": 150.755
+              }
+            ],
+            "owner": "strike materials"
+          }
+        ]
+      },
+      {
+        "request": 10,
+        "preparedTicket": 12,
+        "preparedAt": 957.5499999995891,
+        "executedAt": 958.5499999995882,
+        "drawAt": 958.5499999995882,
+        "drawFrame": 306,
+        "age": 0,
+        "body": 2,
+        "wallMs": {
+          "prepareToReady": 998.735,
+          "sourceWait": 120.36,
+          "readyToOpportunity": 12.085,
+          "fence": 10.18,
+          "fenceToCommit": 0.37,
+          "commitToFirstSubmit": 21.13,
+          "centerPreparation": 39.355,
+          "packetToAuthorityReady": 0.315
+        },
+        "logical": {
+          "prepare": 957.5499999995891,
+          "ready": 958.5499999995882,
+          "opportunityReady": 958.5499999995882,
+          "quiescence": 958.5499999995882,
+          "commit": 958.5499999995882
+        },
+        "stages": [
+          {
+            "stage": "prepare",
+            "wallMs": 0,
+            "logical": 957.5499999995891,
+            "sequence": 754
+          },
+          {
+            "stage": "request-received",
+            "wallMs": 16.72,
+            "sequence": 740
+          },
+          {
+            "stage": "source-applied",
+            "wallMs": 137.08,
+            "sequence": 754
+          },
+          {
+            "stage": "center-ready",
+            "wallMs": 176.435,
+            "sequence": 754
+          },
+          {
+            "stage": "rig-ready",
+            "wallMs": 224.855,
+            "sequence": 754
+          },
+          {
+            "stage": "tickets-ready",
+            "wallMs": 859.285,
+            "sequence": 754
+          },
+          {
+            "stage": "previous-frame-settled",
+            "wallMs": 859.34,
+            "sequence": 754
+          },
+          {
+            "stage": "scene-recorded",
+            "wallMs": 908.07,
+            "sequence": 754
+          },
+          {
+            "stage": "packet-ready",
+            "wallMs": 998.42,
+            "sequence": 754
+          },
+          {
+            "stage": "ready",
+            "wallMs": 998.735,
+            "logical": 958.5499999995882,
+            "sequence": 777
+          },
+          {
+            "stage": "opportunity-request",
+            "wallMs": 999.035,
+            "logical": 958.5499999995882
+          },
+          {
+            "stage": "opportunity-ready",
+            "wallMs": 1010.82,
+            "logical": 958.5499999995882
+          },
+          {
+            "stage": "quiescence-ack",
+            "wallMs": 1021,
+            "logical": 958.5499999995882
+          },
+          {
+            "stage": "commit",
+            "wallMs": 1021.37,
+            "logical": 958.5499999995882
+          }
+        ],
+        "tickets": [
+          {
+            "index": 0,
+            "materials": [
+              "Material_0 muzzle repair authoring",
+              "Mane repairs muzzle repair authoring",
+              "Oral surfaces",
+              "Original fur eyelid atlas"
+            ],
+            "wallMs": 29.375,
+            "queuedMs": 0.08,
+            "passes": [
+              {
+                "pass": "color",
+                "syncMs": 0.67,
+                "pendingMs": 0.11
+              },
+              {
+                "pass": "shadow",
+                "syncMs": 1.02,
+                "pendingMs": 0.09
+              }
+            ],
+            "owner": "locomotion materials restored when the strike detaches"
+          },
+          {
+            "index": 1,
+            "materials": [
+              "Material_0 muzzle repair authoring",
+              "Mane repairs muzzle repair authoring",
+              "Oral surfaces",
+              "Original fur eyelid atlas"
+            ],
+            "wallMs": 596.92,
+            "queuedMs": 0.06,
+            "passes": [
+              {
+                "pass": "color",
+                "syncMs": 191.55,
+                "pendingMs": 178.025
+              },
+              {
+                "pass": "shadow",
+                "syncMs": 50.085,
+                "pendingMs": 152.625
+              }
+            ],
+            "owner": "strike materials"
+          }
+        ]
+      }
+    ],
+    "facts": [
+      {
+        "id": "event-35",
+        "type": "StructureRuined",
+        "simulationTime": 929.4499999996146,
+        "targetId": "structure-5"
+      },
+      {
+        "id": "event-39",
+        "type": "StructureHit",
+        "simulationTime": 956.1199999995904,
+        "targetId": "structure-2",
+        "hp": 575
+      },
+      {
+        "id": "event-40",
+        "type": "AnimalLogicalHit",
+        "simulationTime": 956.1199999995904,
+        "attackId": "attack-38",
+        "targetId": "structure-2"
+      },
+      {
+        "id": "event-42",
+        "type": "StructureHit",
+        "simulationTime": 960.0999999995868,
+        "targetId": "structure-2",
+        "hp": 550
+      },
+      {
+        "id": "event-43",
+        "type": "AnimalLogicalHit",
+        "simulationTime": 960.0999999995868,
+        "attackId": "attack-41",
+        "targetId": "structure-2"
+      },
+      {
+        "id": "event-45",
+        "type": "RaidEnded",
+        "simulationTime": 967.0899999995804
+      }
+    ],
+    "output": {
+      "structures": [
+        {
+          "id": "structure-2",
+          "hp": 550,
+          "status": "intact"
+        },
+        {
+          "id": "structure-5",
+          "hp": 0,
+          "status": "ruined",
+          "gateOpen": 0
+        },
+        {
+          "id": "structure-6",
+          "hp": 60,
+          "status": "intact",
+          "gateOpen": 0
+        }
+      ],
+      "workers": [
+        {
+          "id": "worker-13",
+          "status": "home"
+        }
+      ]
+    },
+    "firstRuin": 929.4499999996146,
+    "absence": 967.1399999995804,
+    "drains": 2
+  },
+  "reloaded": {
+    "sha256": "02930a0f00427c9a334e3ae899bd24de69b9776d73d4fc6388d83992d9712df1",
+    "fixtureSha256": "72778d6da7e581ab35d43515f175f5ddcc7c221721bc626f2ef7bd8a660cce0c",
+    "openedAt": 929.3999999996147,
+    "strikes": [
+      {
+        "request": 4,
+        "preparedTicket": 8,
+        "preparedAt": 951.049999999595,
+        "executedAt": 953.1499999995931,
+        "drawAt": 953.1499999995931,
+        "drawFrame": 275,
+        "age": 0,
+        "body": 2,
+        "wallMs": {
+          "prepareToReady": 2316.26,
+          "sourceWait": 98.42,
+          "readyToOpportunity": 16.495,
+          "fence": 9.21,
+          "fenceToCommit": 0.61,
+          "commitToFirstSubmit": 24.4,
+          "centerPreparation": 843.34,
+          "packetToAuthorityReady": 209.495
+        },
+        "logical": {
+          "prepare": 951.049999999595,
+          "ready": 953.1499999995931,
+          "opportunityReady": 953.1499999995931,
+          "quiescence": 953.1499999995931,
+          "commit": 953.1499999995931
+        },
+        "stages": [
+          {
+            "stage": "prepare",
+            "wallMs": 0,
+            "logical": 951.049999999595,
+            "sequence": 606
+          },
+          {
+            "stage": "request-received",
+            "wallMs": 76.09,
+            "sequence": 594
+          },
+          {
+            "stage": "source-applied",
+            "wallMs": 174.51,
+            "sequence": 606
+          },
+          {
+            "stage": "center-ready",
+            "wallMs": 1017.85,
+            "sequence": 626
+          },
+          {
+            "stage": "rig-ready",
+            "wallMs": 1059.655,
+            "sequence": 626
+          },
+          {
+            "stage": "tickets-ready",
+            "wallMs": 1941.135,
+            "sequence": 626
+          },
+          {
+            "stage": "previous-frame-settled",
+            "wallMs": 1941.215,
+            "sequence": 626
+          },
+          {
+            "stage": "scene-recorded",
+            "wallMs": 1984.23,
+            "sequence": 626
+          },
+          {
+            "stage": "packet-ready",
+            "wallMs": 2106.765,
+            "sequence": 626
+          },
+          {
+            "stage": "ready",
+            "wallMs": 2316.26,
+            "logical": 953.1499999995931,
+            "sequence": 651
+          },
+          {
+            "stage": "opportunity-request",
+            "wallMs": 2316.585,
+            "logical": 953.1499999995931
+          },
+          {
+            "stage": "opportunity-ready",
+            "wallMs": 2332.755,
+            "logical": 953.1499999995931
+          },
+          {
+            "stage": "quiescence-ack",
+            "wallMs": 2341.965,
+            "logical": 953.1499999995931
+          },
+          {
+            "stage": "commit",
+            "wallMs": 2342.575,
+            "logical": 953.1499999995931
+          }
+        ],
+        "tickets": [
+          {
+            "index": 0,
+            "materials": [
+              "Material_0 muzzle repair authoring",
+              "Mane repairs muzzle repair authoring",
+              "Oral surfaces",
+              "Original fur eyelid atlas"
+            ],
+            "wallMs": 31.04,
+            "queuedMs": 0.115,
+            "passes": [
+              {
+                "pass": "color",
+                "syncMs": 1.19,
+                "pendingMs": 0.185
+              },
+              {
+                "pass": "shadow",
+                "syncMs": 0.805,
+                "pendingMs": 0.13
+              }
+            ],
+            "owner": "locomotion materials restored when the strike detaches"
+          },
+          {
+            "index": 1,
+            "materials": [
+              "Material_0 muzzle repair authoring",
+              "Mane repairs muzzle repair authoring",
+              "Oral surfaces",
+              "Original fur eyelid atlas"
+            ],
+            "wallMs": 841.06,
+            "queuedMs": 0.05,
+            "passes": [
+              {
+                "pass": "color",
+                "syncMs": 200.845,
+                "pendingMs": 401.625
+              },
+              {
+                "pass": "shadow",
+                "syncMs": 49.75,
+                "pendingMs": 160.55
+              }
+            ],
+            "owner": "strike materials"
+          }
+        ]
+      },
+      {
+        "request": 10,
+        "preparedTicket": 12,
+        "preparedAt": 957.7999999995889,
+        "executedAt": 958.799999999588,
+        "drawAt": 958.8290249019584,
+        "drawFrame": 303,
+        "age": 0,
+        "body": 2,
+        "wallMs": {
+          "prepareToReady": 1054.625,
+          "sourceWait": 114.67,
+          "readyToOpportunity": 9.285,
+          "fence": 13.26,
+          "fenceToCommit": 0.415,
+          "commitToFirstSubmit": 21.355,
+          "centerPreparation": 38.39,
+          "packetToAuthorityReady": 0.4
+        },
+        "logical": {
+          "prepare": 957.7999999995889,
+          "ready": 958.799999999588,
+          "opportunityReady": 958.799999999588,
+          "quiescence": 958.799999999588,
+          "commit": 958.799999999588
+        },
+        "stages": [
+          {
+            "stage": "prepare",
+            "wallMs": 0,
+            "logical": 957.7999999995889,
+            "sequence": 753
+          },
+          {
+            "stage": "request-received",
+            "wallMs": 7.765,
+            "sequence": 739
+          },
+          {
+            "stage": "source-applied",
+            "wallMs": 122.435,
+            "sequence": 753
+          },
+          {
+            "stage": "center-ready",
+            "wallMs": 160.825,
+            "sequence": 753
+          },
+          {
+            "stage": "rig-ready",
+            "wallMs": 214.895,
+            "sequence": 753
+          },
+          {
+            "stage": "tickets-ready",
+            "wallMs": 892.15,
+            "sequence": 753
+          },
+          {
+            "stage": "previous-frame-settled",
+            "wallMs": 892.22,
+            "sequence": 753
+          },
+          {
+            "stage": "scene-recorded",
+            "wallMs": 941.445,
+            "sequence": 753
+          },
+          {
+            "stage": "packet-ready",
+            "wallMs": 1054.225,
+            "sequence": 753
+          },
+          {
+            "stage": "ready",
+            "wallMs": 1054.625,
+            "logical": 958.799999999588,
+            "sequence": 778
+          },
+          {
+            "stage": "opportunity-request",
+            "wallMs": 1054.91,
+            "logical": 958.799999999588
+          },
+          {
+            "stage": "opportunity-ready",
+            "wallMs": 1063.91,
+            "logical": 958.799999999588
+          },
+          {
+            "stage": "quiescence-ack",
+            "wallMs": 1077.17,
+            "logical": 958.799999999588
+          },
+          {
+            "stage": "commit",
+            "wallMs": 1077.585,
+            "logical": 958.799999999588
+          }
+        ],
+        "tickets": [
+          {
+            "index": 0,
+            "materials": [
+              "Material_0 muzzle repair authoring",
+              "Mane repairs muzzle repair authoring",
+              "Oral surfaces",
+              "Original fur eyelid atlas"
+            ],
+            "wallMs": 29.68,
+            "queuedMs": 0.035,
+            "passes": [
+              {
+                "pass": "color",
+                "syncMs": 0.605,
+                "pendingMs": 0.115
+              },
+              {
+                "pass": "shadow",
+                "syncMs": 1.05,
+                "pendingMs": 0.08
+              }
+            ],
+            "owner": "locomotion materials restored when the strike detaches"
+          },
+          {
+            "index": 1,
+            "materials": [
+              "Material_0 muzzle repair authoring",
+              "Mane repairs muzzle repair authoring",
+              "Oral surfaces",
+              "Original fur eyelid atlas"
+            ],
+            "wallMs": 639.25,
+            "queuedMs": 0.07,
+            "passes": [
+              {
+                "pass": "color",
+                "syncMs": 196.61,
+                "pendingMs": 204.27
+              },
+              {
+                "pass": "shadow",
+                "syncMs": 53.685,
+                "pendingMs": 161.255
+              }
+            ],
+            "owner": "strike materials"
+          }
+        ]
+      }
+    ],
+    "facts": [
+      {
+        "id": "event-35",
+        "type": "StructureRuined",
+        "simulationTime": 929.4499999996146,
+        "targetId": "structure-5"
+      },
+      {
+        "id": "event-39",
+        "type": "StructureHit",
+        "simulationTime": 956.3699999995902,
+        "targetId": "structure-2",
+        "hp": 575
+      },
+      {
+        "id": "event-40",
+        "type": "AnimalLogicalHit",
+        "simulationTime": 956.3699999995902,
+        "attackId": "attack-38",
+        "targetId": "structure-2"
+      },
+      {
+        "id": "event-42",
+        "type": "StructureHit",
+        "simulationTime": 960.3499999995865,
+        "targetId": "structure-2",
+        "hp": 550
+      },
+      {
+        "id": "event-43",
+        "type": "AnimalLogicalHit",
+        "simulationTime": 960.3499999995865,
+        "attackId": "attack-41",
+        "targetId": "structure-2"
+      },
+      {
+        "id": "event-45",
+        "type": "RaidEnded",
+        "simulationTime": 967.3399999995802
+      }
+    ],
+    "output": {
+      "structures": [
+        {
+          "id": "structure-2",
+          "hp": 550,
+          "status": "intact"
+        },
+        {
+          "id": "structure-5",
+          "hp": 0,
+          "status": "ruined",
+          "gateOpen": 0
+        },
+        {
+          "id": "structure-6",
+          "hp": 60,
+          "status": "intact",
+          "gateOpen": 0
+        }
+      ],
+      "workers": [
+        {
+          "id": "worker-13",
+          "status": "home"
+        }
+      ]
+    },
+    "firstRuin": 929.4499999996146,
+    "absence": 967.3899999995801,
+    "drains": 4
+  }
+}

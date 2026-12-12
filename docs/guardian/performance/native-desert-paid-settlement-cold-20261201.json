@@ -1,0 +1,172 @@
+{
+  "schemaVersion": 1,
+  "integrationBase": "0f5302b2b1092872324fead4d31057deeb672616",
+  "receivedReportSha256": "08489b2492e2f4479940d98a5b6822d3ccca8d721382677cac9e636a3016b0ae",
+  "originalCarrySnapshotSha256": "45434c37168505fff180f70d3c205f3b94fc118f003e1d4600aa0ef9603322a7",
+  "paidSnapshotSha256": "48cebd7382d28239edb6f50d8c4718a469546c74f28a6a80ba949b5b4a856de6",
+  "scenario": {
+    "biome": "desierto",
+    "gateId": 1000000,
+    "gateOpen": 1,
+    "workers": [
+      "worker-900011",
+      "worker-900012"
+    ],
+    "activation": "DEV nativeWorkerLifecycle for Desert",
+    "startsAtPublicCarryCheckpoint": true
+  },
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "checkpoint": {
+    "storage": "app worker save coordinator and Continue",
+    "sequence": 415,
+    "elapsed": 36.300000000000466,
+    "workerLifecycle": 1,
+    "markers": [
+      "pending-idle-resources",
+      "native-idle"
+    ],
+    "originalSettlement": {
+      "version": 1,
+      "authorityEpoch": "bdb77280-1fe9-4a3e-ae66-800869129e27/1",
+      "nativeSession": 1,
+      "ticket": 10,
+      "effectiveTime": 36.00000000000044
+    },
+    "heldReady": {
+      "id": 6,
+      "ticket": 11,
+      "effectiveTime": 36.050000000000445
+    }
+  },
+  "reloaded": {
+    "authorityEpoch": "620585bc-bd45-4af3-b369-590ecc5e4086/1",
+    "bodies": [
+      {
+        "actorId": 900011,
+        "bodyId": 1,
+        "sequence": 18,
+        "ticket": 2,
+        "elapsed": 36.300000000000466,
+        "effectiveTime": 36.300000000000466,
+        "relativeTime": 0,
+        "pose": {
+          "x": -14,
+          "z": 1.039076566696167,
+          "yaw": -3.133502768131436,
+          "radius": 0.28,
+          "runPhase": 23.25,
+          "walkPhase": 19.070768976570378,
+          "carryPhase": 24.446901158746655,
+          "runRemaining": 40
+        },
+        "idleState": {
+          "anchorId": "farm-plant-900098",
+          "mode": "rest",
+          "elapsed": 0,
+          "remaining": 7.599999904632568,
+          "rng": 1656692718,
+          "approachRetry": 0
+        }
+      },
+      {
+        "actorId": 900012,
+        "bodyId": 2,
+        "sequence": 19,
+        "ticket": 4,
+        "elapsed": 36.300000000000466,
+        "effectiveTime": 36.300000000000466,
+        "relativeTime": 0,
+        "pose": {
+          "x": -12.585786819458008,
+          "z": 10.514213562011719,
+          "yaw": 0.7321926315466253,
+          "radius": 0.28,
+          "runPhase": 23.25,
+          "walkPhase": 10.935300528873755,
+          "carryPhase": 9.5,
+          "runRemaining": 40
+        },
+        "idleState": {
+          "anchorId": "farm-plant-1000002",
+          "mode": "rest",
+          "elapsed": 7.900000000000418,
+          "remaining": 3.4999998569484347,
+          "rng": 1882851208,
+          "approachRetry": 0
+        }
+      }
+    ],
+    "cycles": [
+      {
+        "actorId": 900011,
+        "bodyId": 1,
+        "sequence": 20,
+        "ticket": 6,
+        "elapsed": 36.300000000000466,
+        "effectiveTime": 36.300000000000466,
+        "relativeTime": 0,
+        "initialState": {
+          "anchorId": "farm-plant-900098",
+          "mode": "rest",
+          "elapsed": 0,
+          "remaining": 7.599999904632568,
+          "rng": 1656692718,
+          "approachRetry": 0
+        }
+      },
+      {
+        "actorId": 900012,
+        "bodyId": 2,
+        "sequence": 21,
+        "ticket": 8,
+        "elapsed": 36.300000000000466,
+        "effectiveTime": 36.300000000000466,
+        "relativeTime": 0,
+        "initialState": {
+          "anchorId": "farm-plant-1000002",
+          "mode": "rest",
+          "elapsed": 7.900000000000418,
+          "remaining": 3.4999998569484347,
+          "rng": 1882851208,
+          "approachRetry": 0
+        }
+      }
+    ],
+    "picks": [
+      "worker-900011",
+      "worker-900012"
+    ],
+    "resumedAt": 36.400000000000475
+  },
+  "delivery": {
+    "event": {
+      "id": "event-29212",
+      "type": "CrateDelivered",
+      "workerId": "worker-900011",
+      "targetId": "crate-1000005",
+      "species": "mijo",
+      "multiplyIncome": {
+        "n": "0",
+        "d": "1"
+      },
+      "simulationTime": 36.00000000000044
+    },
+    "count": 1,
+    "amount": {
+      "n": "14",
+      "d": "1"
+    },
+    "balance": {
+      "n": "177",
+      "d": "1"
+    },
+    "restoredLedgerUnchanged": true,
+    "restoredCratesUnchanged": true
+  },
+  "oldDrain": true,
+  "newDrain": true,
+  "errors": []
+}

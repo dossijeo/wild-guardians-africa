@@ -1,0 +1,118 @@
+{
+  "baseline": "c009813b13036ad96943013cbbfd6f6f9b99a224",
+  "scope": "A recovered, acquired Idle22 stroll on the same body as the paid Repair, while the wall still animates. CPU covers one and two walls; NVIDIA covers two walls.",
+  "deterministic": {
+    "newCases": 3,
+    "retirementOrders": 2,
+    "requiresStrollAndEachWallClockAtBothFences": true,
+    "rejectedMissingAction": true,
+    "rejectedForeignBodyAndWall": true,
+    "ledgerAndObstaclesRetained": true,
+    "regressionBaseline": {
+      "passed": 0,
+      "failed": 3,
+      "sha256": "f8823cbb92c8b10323ac9c07a4826f4e8894f2950c751d279d60629e752d8661"
+    },
+    "twoMovingRepairers": {
+      "cut": 15.65999999999988,
+      "strolls": [
+        {
+          "bodyId": 1,
+          "age": 0.07999999821186066,
+          "ticket": 33
+        },
+        {
+          "bodyId": 2,
+          "age": 0.11999999731779099,
+          "ticket": 31
+        }
+      ],
+      "walls": [
+        [
+          "structure-900013",
+          0.35999998450279236
+        ],
+        [
+          "structure-749",
+          0.3199999928474426
+        ]
+      ],
+      "resumedAt": 15.759999999999877,
+      "receiptSha256": "1ea2836931498c34c31b2276b7d2d96a8d2e161f0ec17cd3ba713ce2e614b95c",
+      "harnessSha256": "6432523df20bd3cf6a2849e49c957c379aafc93597954c7d5f78f7667a61a004"
+    }
+  },
+  "nvidia": {
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing"
+    },
+    "heldAt": 16.099999999999874,
+    "firstFrame": 1,
+    "worldTicket": 34,
+    "retiredFloor": 303,
+    "workers": [
+      {
+        "entityId": "worker-900011",
+        "bodyId": 1,
+        "ticket": 32,
+        "program": "Idle21",
+        "age": 0
+      },
+      {
+        "entityId": "worker-900012",
+        "bodyId": 2,
+        "ticket": 34,
+        "program": "Idle22",
+        "age": 0
+      }
+    ],
+    "walls": [
+      {
+        "entityId": "structure-749",
+        "nativeId": 115,
+        "ticket": 20,
+        "origin": 15.749999999999877,
+        "age": 0.3499999940395355,
+        "paymentId": "repair:task-1000000",
+        "coins": 10
+      },
+      {
+        "entityId": "structure-900013",
+        "nativeId": 116,
+        "ticket": 24,
+        "origin": 15.749999999999877,
+        "age": 0.3499999940395355,
+        "paymentId": "repair:task-1000001",
+        "coins": 10
+      }
+    ],
+    "strollAssignment": 21,
+    "obstacleCount": 116,
+    "resumedAt": 16.149999999999874,
+    "balance": {
+      "n": "99980",
+      "d": "1"
+    },
+    "drained": 2,
+    "pageErrors": [],
+    "httpErrors": [],
+    "raw": "native-desert-overlapping-stroll-loss-20261201-extended.json",
+    "rawSha256": "dd790f5e97f24a792ca79d9d37e73b5dc7f64ef2f106403f9c943aa791baee84"
+  },
+  "regression": {
+    "passed": 327,
+    "failed": 0,
+    "skipped": 0,
+    "sha256": "dbc19297a9c943218bd3202d72722e9daa85f4489877baa88c9c2fade03d231a"
+  },
+  "productionBuild": {
+    "modules": 760,
+    "seconds": 79,
+    "sha256": "7dd7095c4d6a07c107dcb12f59433f096409324a93a68fc2968ea5cec71742e8"
+  },
+  "evidence": {
+    "harnessSha256": "393ba0e9c15fe4b8df03b8678260172a570bbd5eb8f3fa2cf47793d155211499",
+    "archiveSha256": "1578e040ac6ed45fe1e27d0f6baeeaf8284ab36f74fd4ff2b7ae8b95353224f7"
+  }
+}

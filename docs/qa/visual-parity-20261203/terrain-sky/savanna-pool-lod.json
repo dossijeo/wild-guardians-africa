@@ -1,0 +1,209 @@
+{
+  "order": [
+    "WebGL",
+    "WebGPU before",
+    "WebGPU with the authored solid LOD"
+  ],
+  "crop": {
+    "left": 275,
+    "top": 24,
+    "width": 112,
+    "height": 48
+  },
+  "poseDepthMask": "373 day-camera rays meet authored LOD2 in front of water; LOD0 and LOD1 miss the water depth. The same geometry, camera and crop are used for each hour.",
+  "depthAttribution": {
+    "asset": 0.0035746201966041107,
+    "chunk": 1.2359249329758712,
+    "regional": 0,
+    "all-water": 1.4566577301161752,
+    "solid": 47.97497765862377
+  },
+  "observedCandidateLods": [
+    {
+      "level": 3,
+      "indices": 840,
+      "chunk": "0,-1"
+    },
+    {
+      "level": 3,
+      "indices": 840,
+      "chunk": "0,-1"
+    }
+  ],
+  "rows": [
+    {
+      "phase": "day",
+      "save": "docs/qa/visual-parity-20261203/saves/sabana-fases.json.gz",
+      "sha256": "3fe4fed72fb4ddc06975ea194a22859cd70294696f2ab3a1a72967ea799c2cc2",
+      "camera": {
+        "position": [
+          76,
+          28.668869972229004,
+          23
+        ],
+        "target": [
+          60,
+          9.668869972229004,
+          0
+        ],
+        "biome": "sabana",
+        "quality": "media",
+        "clock": 100,
+        "elapsed": 612.8999999999783,
+        "pauses": [
+          "qa-refuge-disk-cut",
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "nearBounds": [
+        -24,
+        -120,
+        216,
+        120
+      ],
+      "farTrees": 168,
+      "draws": [
+        [
+          252,
+          253
+        ],
+        [
+          315,
+          316
+        ]
+      ],
+      "crop": {
+        "pixels": 5376,
+        "before": 14.330543154761905,
+        "after": 3.3684895833333335
+      },
+      "solidDepthSubset": {
+        "pixels": 373,
+        "before": 42.40482573726541,
+        "after": 0.7193923145665773
+      },
+      "screenshots": [
+        "9fca0fa3becb802002fefbdaba6eb20304699d464ad35cffee13c53058758d4c",
+        "2b733786d4aeb2f97570d092f744230aaacddbef9c1050383ad941882378d42d",
+        "1867942f2585df118bea2f8cddc4b1dd8edb8eaec24026fc91adb7526d059f0c"
+      ]
+    },
+    {
+      "phase": "twilight",
+      "save": "docs/qa/visual-parity-20261203/saves/sabana-fases.json.gz",
+      "sha256": "3fe4fed72fb4ddc06975ea194a22859cd70294696f2ab3a1a72967ea799c2cc2",
+      "camera": {
+        "position": [
+          76,
+          28.668869972229004,
+          23
+        ],
+        "target": [
+          60,
+          9.668869972229004,
+          0
+        ],
+        "biome": "sabana",
+        "quality": "media",
+        "clock": 300.3,
+        "elapsed": 612.8999999999783,
+        "pauses": [
+          "qa-refuge-disk-cut",
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "nearBounds": [
+        -24,
+        -120,
+        216,
+        120
+      ],
+      "farTrees": 168,
+      "draws": [
+        [
+          247,
+          249
+        ],
+        [
+          264,
+          265
+        ]
+      ],
+      "crop": {
+        "pixels": 5376,
+        "before": 13.836991567460318,
+        "after": 2.818266369047619
+      },
+      "solidDepthSubset": {
+        "pixels": 373,
+        "before": 49.62198391420912,
+        "after": 0.7792672028596962
+      },
+      "screenshots": [
+        "eee282d8bf7e0f426f1aa9d43434cde278c369be05a0ffbda61fd9dbab1db6a4",
+        "78e40a6db5f3647d4eb033e89e757c7aaec6edd5d5c7957f13706c84222a4d0a",
+        "49ff6eb7e8595c0f7a773ac47d0244ebc0548e0742d4e853e5e22b2035303216"
+      ]
+    },
+    {
+      "phase": "night",
+      "save": "docs/qa/visual-parity-20261203/saves/sabana-fases.json.gz",
+      "sha256": "3fe4fed72fb4ddc06975ea194a22859cd70294696f2ab3a1a72967ea799c2cc2",
+      "camera": {
+        "position": [
+          76,
+          28.668869972229004,
+          23
+        ],
+        "target": [
+          60,
+          9.668869972229004,
+          0
+        ],
+        "biome": "sabana",
+        "quality": "media",
+        "clock": 400,
+        "elapsed": 612.8999999999783,
+        "pauses": [
+          "qa-refuge-disk-cut",
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "nearBounds": [
+        -24,
+        -120,
+        216,
+        120
+      ],
+      "farTrees": 168,
+      "draws": [
+        [
+          259,
+          260
+        ],
+        [
+          251,
+          252
+        ]
+      ],
+      "crop": {
+        "pixels": 5376,
+        "before": 12.219618055555555,
+        "after": 1.7026289682539681
+      },
+      "solidDepthSubset": {
+        "pixels": 373,
+        "before": 57.16353887399464,
+        "after": 0.8337801608579088
+      },
+      "screenshots": [
+        "8d0b536659a581171e85ad5e56a7f1f760225408dfa3d25cd648dc084760a495",
+        "9620cb3087618e452b30cd04efa48033ee36c0f8dc854d2da95d68b19824ab4d",
+        "f2ba79c1cbb54e19ea67876e5e270062dc870ceee5dbe5c2f448e5f2f4bfa4d9"
+      ]
+    }
+  ]
+}

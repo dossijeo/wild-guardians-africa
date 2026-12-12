@@ -1,0 +1,519 @@
+{
+  "scope": "First center Route26; not a full raid or cadence test",
+  "resumedMinusControl": {
+    "dispatch": 0.040000000000020464,
+    "prepared": 0.040000000000020464,
+    "ready": 0.4899999999996112,
+    "acquired": 0.7399999999993838,
+    "firstDraw": 0.7399999999993838,
+    "prepareToReadySeconds": 0.4499999999995907,
+    "readyToAcquiredSeconds": 0.24999999999977263,
+    "prepareToReadyMs": -328.989990234375,
+    "readyToResultMs": 4.489990234375,
+    "preparedStart": 0.040000000000020464,
+    "preparedEnd": 0.040000000000020464,
+    "preparedDuration": 0
+  },
+  "phaseWallMsDelta": {
+    "publication": -1.2099609375,
+    "participants": -41.579833984375,
+    "packet": -186.780029296875,
+    "readyHandoff": 0.02490234375,
+    "opportunity": 5.669921875,
+    "quiescence": -0.875
+  },
+  "cases": [
+    {
+      "mode": "gate",
+      "revision": "2e4e3e02eda8e0f230c4b2e74943a9715e91b0b0",
+      "fixtureSha256": "bd5f354468e615f750e71b597eb5f93af084969a9f02cb8aa94002188b3dd050",
+      "rawSha256": "a65386a457bff0d11156fd0a5e43f3dae94e857a4639f3f5c7eee0f7541a8cf6",
+      "clockSource": "page-polling",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "source": {
+        "actor": 28,
+        "body": 1,
+        "target": 2,
+        "center": 2,
+        "x": 106.03049078124027,
+        "z": 20.191177939522696,
+        "targetX": 95,
+        "targetZ": 0
+      },
+      "prepared": {
+        "start": 370.5118161888811,
+        "end": 407.6871180465143,
+        "duration": 37.1753018576332
+      },
+      "timing": {
+        "dispatch": 370.5118161888811,
+        "prepared": 370.5118161888811,
+        "ready": 371.6118161888801,
+        "acquired": 371.6118161888801,
+        "firstDraw": 371.6118161888801,
+        "prepareToReadySeconds": 1.0999999999989996,
+        "readyToAcquiredSeconds": 0,
+        "prepareToReadyMs": 4368.760009765625,
+        "readyToResultMs": 545.830078125
+      },
+      "stages": [
+        {
+          "kind": "route-stage",
+          "stage": "dispatch",
+          "actorId": "animal-28",
+          "requestSequence": 2,
+          "sequence": 1804,
+          "elapsed": 370.5118161888811,
+          "at": 1796200246395.4148
+        },
+        {
+          "kind": "route-stage",
+          "stage": "prepare",
+          "actorId": "animal-28",
+          "requestSequence": 2,
+          "sequence": 1804,
+          "elapsed": 370.5118161888811,
+          "at": 1796200246406.2798,
+          "boundary": {
+            "version": 1,
+            "authorityEpoch": "84d1f992-c510-43d7-b98d-289519b49667/1",
+            "nativeSession": 1,
+            "ticket": 2,
+            "effectiveTime": 370.5118161888811
+          }
+        },
+        {
+          "kind": "route-stage",
+          "stage": "ready",
+          "actorId": "animal-28",
+          "requestSequence": 2,
+          "sequence": 1883,
+          "elapsed": 371.6118161888801,
+          "at": 1796200250775.0398,
+          "boundary": {
+            "version": 1,
+            "authorityEpoch": "84d1f992-c510-43d7-b98d-289519b49667/1",
+            "nativeSession": 1,
+            "ticket": 2,
+            "effectiveTime": 370.5118161888811
+          }
+        },
+        {
+          "kind": "route-stage",
+          "stage": "admission-result",
+          "actorId": "animal-28",
+          "requestSequence": 2,
+          "sequence": 1883,
+          "elapsed": 371.6118161888801,
+          "at": 1796200251320.8699,
+          "status": "committed",
+          "boundary": {
+            "version": 1,
+            "authorityEpoch": "84d1f992-c510-43d7-b98d-289519b49667/1",
+            "nativeSession": 1,
+            "ticket": 3,
+            "effectiveTime": 371.6118161888801
+          },
+          "preparedBoundary": {
+            "version": 1,
+            "authorityEpoch": "84d1f992-c510-43d7-b98d-289519b49667/1",
+            "nativeSession": 1,
+            "ticket": 2,
+            "effectiveTime": 370.5118161888811
+          }
+        }
+      ],
+      "phases": {
+        "surface": [
+          {
+            "kind": "route-surface",
+            "stage": "surface-entry",
+            "boundary": {
+              "version": 1,
+              "authorityEpoch": "84d1f992-c510-43d7-b98d-289519b49667/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 370.5118161888811
+            },
+            "sequence": 1811,
+            "elapsed": 370.5118161888811,
+            "at": 1796200246592.085
+          },
+          {
+            "kind": "route-surface",
+            "stage": "publication-ready",
+            "boundary": {
+              "version": 1,
+              "authorityEpoch": "84d1f992-c510-43d7-b98d-289519b49667/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 370.5118161888811
+            },
+            "sequence": 1811,
+            "elapsed": 370.5118161888811,
+            "at": 1796200246596.645
+          },
+          {
+            "kind": "route-surface",
+            "stage": "participants-ready",
+            "boundary": {
+              "version": 1,
+              "authorityEpoch": "84d1f992-c510-43d7-b98d-289519b49667/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 370.5118161888811
+            },
+            "sequence": 1811,
+            "elapsed": 370.5118161888811,
+            "at": 1796200249157.88
+          },
+          {
+            "kind": "route-surface",
+            "stage": "packet-ready",
+            "boundary": {
+              "version": 1,
+              "authorityEpoch": "84d1f992-c510-43d7-b98d-289519b49667/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 370.5118161888811
+            },
+            "sequence": 1811,
+            "elapsed": 370.5118161888811,
+            "at": 1796200250774.3599
+          }
+        ],
+        "fence": [
+          {
+            "kind": "route-fence",
+            "stage": "opportunity-request",
+            "boundary": {
+              "version": 1,
+              "authorityEpoch": "84d1f992-c510-43d7-b98d-289519b49667/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 370.5118161888811
+            },
+            "elapsed": 371.6118161888801,
+            "at": 1796200250775.47
+          },
+          {
+            "kind": "route-fence",
+            "stage": "opportunity-ready",
+            "boundary": {
+              "version": 1,
+              "authorityEpoch": "84d1f992-c510-43d7-b98d-289519b49667/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 370.5118161888811
+            },
+            "elapsed": 371.6118161888801,
+            "at": 1796200250795.005
+          },
+          {
+            "kind": "route-fence",
+            "stage": "quiescence-ack",
+            "boundary": {
+              "version": 1,
+              "authorityEpoch": "84d1f992-c510-43d7-b98d-289519b49667/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 370.5118161888811
+            },
+            "elapsed": 371.6118161888801,
+            "at": 1796200251312.44
+          }
+        ],
+        "wallMs": {
+          "publication": 4.56005859375,
+          "participants": 2561.23486328125,
+          "packet": 1616.47998046875,
+          "readyHandoff": 1.110107421875,
+          "opportunity": 19.534912109375,
+          "quiescence": 517.43505859375
+        }
+      },
+      "stepFlow": {
+        "session": "dd4e8ab9-785b-4fef-9ea6-2b1932d7a727",
+        "prepareToReady": {
+          "requested": 37,
+          "received": 37,
+          "captured": 36,
+          "dispatched": 22,
+          "results": 22,
+          "wallMs": 4368.760009765625
+        },
+        "readyToResult": {
+          "requested": 4,
+          "received": 4,
+          "captured": 5,
+          "dispatched": 0,
+          "results": 0,
+          "wallMs": 545.830078125
+        }
+      },
+      "drain": {
+        "kind": "draw-drained",
+        "harvestEpochs": [],
+        "gateEpochs": [
+          "84d1f992-c510-43d7-b98d-289519b49667/1"
+        ],
+        "maxElapsed": 372.5618161888792,
+        "maxSequence": 898,
+        "maxHarvestAge": null
+      },
+      "errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    },
+    {
+      "mode": "gate-resume",
+      "revision": "2e4e3e02eda8e0f230c4b2e74943a9715e91b0b0",
+      "fixtureSha256": "bd5f354468e615f750e71b597eb5f93af084969a9f02cb8aa94002188b3dd050",
+      "rawSha256": "2482ea073b34f41a0ce94659f04ecb1c8288a8f78599b45ebfd5ed0b3fb19d8d",
+      "clockSource": "page-polling",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "source": {
+        "actor": 28,
+        "body": 1,
+        "target": 2,
+        "center": 2,
+        "x": 106.03049078124027,
+        "z": 20.191177939522696,
+        "targetX": 95,
+        "targetZ": 0
+      },
+      "prepared": {
+        "start": 370.5518161888811,
+        "end": 407.7271180465143,
+        "duration": 37.1753018576332
+      },
+      "timing": {
+        "dispatch": 370.5518161888811,
+        "prepared": 370.5518161888811,
+        "ready": 372.1018161888797,
+        "acquired": 372.35181618887947,
+        "firstDraw": 372.35181618887947,
+        "prepareToReadySeconds": 1.5499999999985903,
+        "readyToAcquiredSeconds": 0.24999999999977263,
+        "prepareToReadyMs": 4039.77001953125,
+        "readyToResultMs": 550.320068359375
+      },
+      "stages": [
+        {
+          "kind": "route-stage",
+          "stage": "dispatch",
+          "actorId": "animal-28",
+          "requestSequence": 2,
+          "sequence": 1774,
+          "elapsed": 370.5518161888811,
+          "at": 1796200407550.36
+        },
+        {
+          "kind": "route-stage",
+          "stage": "prepare",
+          "actorId": "animal-28",
+          "requestSequence": 2,
+          "sequence": 1774,
+          "elapsed": 370.5518161888811,
+          "at": 1796200407562.85,
+          "boundary": {
+            "version": 1,
+            "authorityEpoch": "feceec86-3818-4db7-bb26-bcf6d34706a9/1",
+            "nativeSession": 1,
+            "ticket": 2,
+            "effectiveTime": 370.5518161888811
+          }
+        },
+        {
+          "kind": "route-stage",
+          "stage": "ready",
+          "actorId": "animal-28",
+          "requestSequence": 2,
+          "sequence": 1863,
+          "elapsed": 372.1018161888797,
+          "at": 1796200411602.62,
+          "boundary": {
+            "version": 1,
+            "authorityEpoch": "feceec86-3818-4db7-bb26-bcf6d34706a9/1",
+            "nativeSession": 1,
+            "ticket": 2,
+            "effectiveTime": 370.5518161888811
+          }
+        },
+        {
+          "kind": "route-stage",
+          "stage": "admission-result",
+          "actorId": "animal-28",
+          "requestSequence": 2,
+          "sequence": 1873,
+          "elapsed": 372.35181618887947,
+          "at": 1796200412152.9402,
+          "status": "committed",
+          "boundary": {
+            "version": 1,
+            "authorityEpoch": "feceec86-3818-4db7-bb26-bcf6d34706a9/1",
+            "nativeSession": 1,
+            "ticket": 3,
+            "effectiveTime": 372.35181618887947
+          },
+          "preparedBoundary": {
+            "version": 1,
+            "authorityEpoch": "feceec86-3818-4db7-bb26-bcf6d34706a9/1",
+            "nativeSession": 1,
+            "ticket": 2,
+            "effectiveTime": 370.5518161888811
+          }
+        }
+      ],
+      "phases": {
+        "surface": [
+          {
+            "kind": "route-surface",
+            "stage": "surface-entry",
+            "boundary": {
+              "version": 1,
+              "authorityEpoch": "feceec86-3818-4db7-bb26-bcf6d34706a9/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 370.5518161888811
+            },
+            "sequence": 1774,
+            "elapsed": 370.5518161888811,
+            "at": 1796200407649.185
+          },
+          {
+            "kind": "route-surface",
+            "stage": "publication-ready",
+            "boundary": {
+              "version": 1,
+              "authorityEpoch": "feceec86-3818-4db7-bb26-bcf6d34706a9/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 370.5518161888811
+            },
+            "sequence": 1774,
+            "elapsed": 370.5518161888811,
+            "at": 1796200407652.5352
+          },
+          {
+            "kind": "route-surface",
+            "stage": "participants-ready",
+            "boundary": {
+              "version": 1,
+              "authorityEpoch": "feceec86-3818-4db7-bb26-bcf6d34706a9/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 370.5518161888811
+            },
+            "sequence": 1774,
+            "elapsed": 370.5518161888811,
+            "at": 1796200410172.1902
+          },
+          {
+            "kind": "route-surface",
+            "stage": "packet-ready",
+            "boundary": {
+              "version": 1,
+              "authorityEpoch": "feceec86-3818-4db7-bb26-bcf6d34706a9/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 370.5518161888811
+            },
+            "sequence": 1774,
+            "elapsed": 370.5518161888811,
+            "at": 1796200411601.8901
+          }
+        ],
+        "fence": [
+          {
+            "kind": "route-fence",
+            "stage": "opportunity-request",
+            "boundary": {
+              "version": 1,
+              "authorityEpoch": "feceec86-3818-4db7-bb26-bcf6d34706a9/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 370.5518161888811
+            },
+            "elapsed": 372.1018161888797,
+            "at": 1796200411603.0251
+          },
+          {
+            "kind": "route-fence",
+            "stage": "opportunity-ready",
+            "boundary": {
+              "version": 1,
+              "authorityEpoch": "feceec86-3818-4db7-bb26-bcf6d34706a9/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 370.5518161888811
+            },
+            "elapsed": 372.1018161888797,
+            "at": 1796200411628.23
+          },
+          {
+            "kind": "route-fence",
+            "stage": "quiescence-ack",
+            "boundary": {
+              "version": 1,
+              "authorityEpoch": "feceec86-3818-4db7-bb26-bcf6d34706a9/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 370.5518161888811
+            },
+            "elapsed": 372.35181618887947,
+            "at": 1796200412144.79
+          }
+        ],
+        "wallMs": {
+          "publication": 3.35009765625,
+          "participants": 2519.655029296875,
+          "packet": 1429.699951171875,
+          "readyHandoff": 1.135009765625,
+          "opportunity": 25.204833984375,
+          "quiescence": 516.56005859375
+        }
+      },
+      "stepFlow": {
+        "session": "15b00538-3a37-427e-8ee0-a8638f3c709c",
+        "prepareToReady": {
+          "requested": 32,
+          "received": 32,
+          "captured": 31,
+          "dispatched": 31,
+          "results": 31,
+          "wallMs": 4039.77001953125
+        },
+        "readyToResult": {
+          "requested": 5,
+          "received": 5,
+          "captured": 5,
+          "dispatched": 5,
+          "results": 5,
+          "wallMs": 550.320068359375
+        }
+      },
+      "drain": {
+        "kind": "draw-drained",
+        "harvestEpochs": [],
+        "gateEpochs": [
+          "feceec86-3818-4db7-bb26-bcf6d34706a9/1"
+        ],
+        "maxElapsed": 372.4018161888794,
+        "maxSequence": 880,
+        "maxHarvestAge": null
+      },
+      "errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    }
+  ]
+}

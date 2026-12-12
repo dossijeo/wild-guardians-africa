@@ -1,0 +1,173 @@
+{
+  "revision": "49dacb941ffec45017ef3798ca6a6ce27717383c",
+  "scope": "Private narrow flat Savanna Palisade support and gated Farm raid birth over 49dacb941. The published branch still has its original mount policy. Physical Continue, Draw loss and public menu drain. CPU and browser cameras differ, so encounter times are independent.",
+  "fixture": {
+    "path": ".cache/home-gate-removal/savanna-flanked-palisade-flight.save.json",
+    "sha256": "d1af72cb94ee991af0c827516cc94ce4426f871ed6662ea4718f2d5028e3615d"
+  },
+  "fixtureRecipe": {
+    "path": ".cache/home-gate-removal/probe-savanna-gate-support.mjs",
+    "sha256": "d26f3c29e2c82e7efcc97e20107613e7a718ea450fe94bc240686de17fc58105"
+  },
+  "launcher": {
+    "path": ".cache/home-gate-removal/run-savanna-mobile-gate-loss-menu.mjs",
+    "sha256": "d333a2a2d9a9f571c01b3a9b7523c8f1a357d5755047c8ed4532ff53f69255ce"
+  },
+  "browser": {
+    "path": ".cache/home-gate-removal/savanna-mobile-gate-loss-menu.mjs",
+    "sha256": "aa2925fd01884df5b3a26814565e022d09c3675c175830b6e0ce2e234982d19c"
+  },
+  "authorityOverlay": {
+    "path": ".cache/home-gate-removal/savanna-mounted-loader.mjs",
+    "sha256": "5159d7e4e1d2fa74d57f89ddc13ef52146e9e425ddde009b2784101583658d48"
+  },
+  "capture": {
+    "path": ".cache/home-gate-removal/savanna-flanked-palisade-flight-nvidia.json",
+    "sha256": "91495178456ba2c1f214999ac817c2d74af861a1042370bb711dbd81f97c8c0c"
+  },
+  "standalone": {
+    "path": ".cache/home-gate-removal/savanna-flat-source/savanna-flat-gate-refined.wasm",
+    "sha256": "1ad681ddfe7734b6f176725fa97d4dc70aaf9c55e27b7bdbc694e59ddfe3e798"
+  },
+  "adapter": "nvidia",
+  "saved": {
+    "savedAt": 600.9999999999891,
+    "z": 0,
+    "opening": 0.3351522950028615,
+    "gateId": 32
+  },
+  "hold": {
+    "id": 23,
+    "base": 1,
+    "readySequence": 20,
+    "activatedSequence": 20,
+    "firstFrame": 1,
+    "time": 600.9999999999891,
+    "age": 0,
+    "pose": [
+      60.646821312837396,
+      0,
+      1.5707963267948966,
+      0.8983629344963852,
+      0,
+      0
+    ],
+    "body": 1
+  },
+  "crossings": {
+    "farm": {
+      "body": 1,
+      "worldTicket": 2,
+      "before": {
+        "frame": 1,
+        "at": 600.9999999999891,
+        "xz": [
+          60.646821312837396,
+          0
+        ]
+      },
+      "after": {
+        "frame": 44,
+        "at": 612.2499999999789,
+        "xz": [
+          69.75887693753555,
+          3
+        ]
+      }
+    },
+    "home": {
+      "body": 1,
+      "worldTicket": 8,
+      "before": {
+        "frame": 52,
+        "at": 616.6499999999749,
+        "xz": [
+          69.75887796749272,
+          3
+        ]
+      },
+      "after": {
+        "frame": 71,
+        "at": 622.3999999999696,
+        "xz": [
+          60,
+          0
+        ]
+      }
+    },
+    "returnFarm": {
+      "body": 3,
+      "worldTicket": 20,
+      "before": {
+        "frame": 114,
+        "at": 636.3499999999569,
+        "xz": [
+          60,
+          0
+        ]
+      },
+      "after": {
+        "frame": 228,
+        "at": 667.4699999999286,
+        "xz": [
+          88,
+          1.9994935989379883
+        ]
+      }
+    }
+  },
+  "completion": {
+    "hits": [
+      {
+        "targetId": "plant-5",
+        "attackId": "attack-63",
+        "simulationTime": 623.6499999999685
+      },
+      {
+        "targetId": "plant-7",
+        "attackId": "attack-67",
+        "simulationTime": 628.6499999999639
+      }
+    ],
+    "goneAt": 633.5399999999595,
+    "raidEndedAt": 633.5399999999595,
+    "worker": "worker-21",
+    "admission": "native-idle",
+    "wounds": 0,
+    "drainedViaMenu": true
+  },
+  "deterministicControl": {
+    "arrivedAt": 701.199999999898,
+    "crossings": [
+      {
+        "crossing": "native-farm-arrival",
+        "at": 604.5999999999858,
+        "z": 2.775550367101008e-17,
+        "lateral": -0.037950241101048,
+        "opening": 1
+      },
+      {
+        "crossing": "native-home",
+        "at": 610.5999999999804,
+        "z": 2.775550367101033e-17,
+        "lateral": -0.037950241101048,
+        "opening": 1
+      },
+      {
+        "crossing": "native-farm-arrival",
+        "at": 673.599999999923,
+        "z": 2.7755503671010238e-17,
+        "lateral": -0.037950241101048,
+        "opening": 1
+      }
+    ],
+    "continuous": {
+      "path": ".cache/home-gate-removal/savanna-palisade-flight-live.json",
+      "sha256": "0734ce2c556eb26fabd18ef4d88064117bf96936ad44d572a8d7f79a856e6049"
+    },
+    "cold": {
+      "path": ".cache/home-gate-removal/savanna-palisade-flight-cold.json",
+      "sha256": "0e81fda65f6b3e1931ccb65ab0a47fab0748a61dc04627598265398c723f0016"
+    }
+  }
+}

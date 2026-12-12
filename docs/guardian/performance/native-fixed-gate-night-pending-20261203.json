@@ -1,0 +1,110 @@
+{
+  "scope": "Public save and Edge reload of the same Desierto 712 introductory flight with a fixed Piedra passage. Both bodies are stationary while the Home18 READY waits.",
+  "input": {
+    "sha256": "8d8fa034f685274ef14fd3969ebab70eb6967d1720f7fb2a640a79cfcfa8e782",
+    "sequence": 222,
+    "at": 273.00000000001273,
+    "withheldTicket": 3,
+    "homePending": true,
+    "workerPose": {
+      "x": 86.84933912969284,
+      "z": 0,
+      "yaw": 1.5707963267948966,
+      "runPhase": 0,
+      "walkPhase": 111.01992178310938,
+      "carryPhase": 0,
+      "runRemaining": 105.80409353316266
+    },
+    "animalPose": {
+      "x": 113.18869448991569,
+      "z": 33.294181937769594,
+      "yaw": 0,
+      "phase": 0,
+      "targetId": "structure-2",
+      "reservation": "center:structure-2:animal-29"
+    }
+  },
+  "deterministic": {
+    "impactPassed": 8,
+    "before": "The save was refused with physics-active.",
+    "after": "A cold reload can save the same still-pending state again, retaining both poses and the three fixed gate IDs. The new admissions start from the saved poses and the raid completes once.",
+    "evidence": {
+      "fixed-night-pending-before.tap": "81fcb3e1a0d8602c9308aaddd90f96b09663222bfbd3e09d82cf052e19e8cc2d",
+      "fixed-night-pending-after.tap": "2a129fed2f78ab679a3e98bb5b26c3b9f7ca127a1c02c9c4f30a1440359090cc",
+      "fixed-night-pending-impact.tap": "5ed2ce7843e62908c70f476c30e6494b8bb2eed4d39d8f0156b6226b91308492"
+    }
+  },
+  "nvidia": {
+    "vendor": "nvidia",
+    "architecture": "turing",
+    "withheld": {
+      "ticket": 1,
+      "readyToCommitMs": 574.510009765625,
+      "from": 273.20000000001255,
+      "through": 273.20000000001255,
+      "workerPose": [
+        86.84933912969284,
+        0
+      ],
+      "animalPose": [
+        113.18869448991569,
+        33.294181937769594
+      ]
+    },
+    "home": {
+      "frame": 65,
+      "clock": 273.20000000001255,
+      "ticket": 1,
+      "body": 1,
+      "actor": 21,
+      "epoch": 273.20000000001255,
+      "age": 0
+    },
+    "approach": {
+      "frame": 79,
+      "clock": 276.50000000000955,
+      "ticket": 6,
+      "body": 2,
+      "actor": 29,
+      "epoch": 276.50000000000955,
+      "age": 0
+    },
+    "retiredTicket": 5,
+    "hits": [
+      {
+        "id": "attack-41",
+        "target": "structure-2",
+        "time": 319.79999999997017
+      },
+      {
+        "id": "attack-45",
+        "target": "structure-2",
+        "time": 326.2499999999643
+      }
+    ],
+    "centerHp": 560,
+    "endedAt": 349.4699999999432,
+    "absenceFrame": 602,
+    "nightRate": 5,
+    "drained": true,
+    "errors": [],
+    "consoleErrors": [
+      {
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:5298/favicon.ico"
+      },
+      {
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:5298/favicon.ico"
+      }
+    ],
+    "raw": {
+      "name": "native-desert-fixed-night-pending-20261203-extended.json",
+      "sha256": "926e50236f76e8b00dd4727c75cd73c3d8af6161e4d67a68b724486281fef235"
+    }
+  },
+  "limits": [
+    "The write came from the production authority with a deterministic GPU queue. Edge read the save through Continue and drew the complete raid using NVIDIA.",
+    "Cadence and terminal loss of an active graphical consumer remain open for this cut."
+  ]
+}

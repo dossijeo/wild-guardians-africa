@@ -1,0 +1,125 @@
+{
+  "scenario": "Desierto seed 259 on the second night. The already saved guard wall selects the center as the hyena target while the restored worker crosses the scheduled gate.",
+  "testedSource": "f090cc573",
+  "savedWorldSha256": "1bde6661683136c7fba4b2aa087ef58304adfaaa32a1687d50b73c436b58133a",
+  "rawSha256": "9d56f804408d0fbc9c3247b04fe009644d61fe9dacfd0cea4692b61fc16fc72b",
+  "adapter": "nvidia/turing",
+  "mode": "Edge headless through the ordinary Continue slot. A Draw witness fires the existing DOM menu click handler during the motor interval, and Playwright presses the existing Return to Farm button. No game clock or geometry overrides. Microevents disabled by the test.",
+  "firstJointSubmit": {
+    "packet": 62,
+    "clock": 927.0499999996168
+  },
+  "savedMotor": {
+    "gateId": 14,
+    "from": 0,
+    "target": 1,
+    "start": 929.3049226982387,
+    "end": 929.9049226982387
+  },
+  "click": {
+    "kind": "menu-click",
+    "at": 929.4499998565657,
+    "sequence": 79
+  },
+  "pause": {
+    "submitCount": 6,
+    "allBindingsStable": true,
+    "frame": {
+      "packet": 79,
+      "clock": 929.4499999996146,
+      "authorityThrough": 929.4499999996146,
+      "clockSequence": 150,
+      "authorityRate": 1,
+      "paused": true,
+      "home": {
+        "body": 1,
+        "ticket": 1,
+        "relative": 2.3999998569488525
+      },
+      "animal": {
+        "body": 2,
+        "ticket": 3,
+        "generation": 3,
+        "relative": 2.3999998569488525
+      },
+      "gate": {
+        "ticket": 1,
+        "elapsed": 929.4499998565657
+      }
+    }
+  },
+  "resume": {
+    "packet": 81,
+    "clock": 929.4770397945365,
+    "authorityThrough": 929.4999999996146,
+    "clockSequence": 154,
+    "authorityRate": 1,
+    "paused": false,
+    "home": {
+      "body": 1,
+      "ticket": 1,
+      "relative": 2.427039623260498
+    },
+    "animal": {
+      "body": 2,
+      "ticket": 3,
+      "generation": 3,
+      "relative": 2.427039623260498
+    },
+    "gate": {
+      "ticket": 1,
+      "elapsed": 929.4770396228773
+    }
+  },
+  "outcome": {
+    "centerDamage": [
+      {
+        "time": 950.7499999995953,
+        "hp": 575
+      },
+      {
+        "time": 956.3199999995902,
+        "hp": 550
+      },
+      {
+        "time": 959.3499999995875,
+        "hp": 525
+      }
+    ],
+    "attackIds": [
+      "attack-36",
+      "attack-40",
+      "attack-43"
+    ],
+    "raidEnded": 967.4499999995801,
+    "firstAbsence": {
+      "packet": 353,
+      "clock": 967.6999999995801
+    },
+    "dawn": {
+      "packet": 685,
+      "clock": 1199.9999999994484
+    },
+    "gateHp": {
+      "historicalGate": [
+        20,
+        60
+      ],
+      "restoredGate": [
+        60,
+        60
+      ]
+    },
+    "drainMessages": 2,
+    "authorityOrDrawErrors": 0
+  },
+  "deterministicRegression": {
+    "file": "tests/native-desert-second-night-gate-ruin.test.js",
+    "namePattern": "A paid wall can send|Menu pause freezes",
+    "passed": 2,
+    "excludedByName": 25,
+    "frozenDuringBothNightSpeedPolicies": true,
+    "equalAuthoritativeSuffixToUninterruptedRaid": true
+  },
+  "scope": "The witness compares the gate time submitted to the resident shader and its unchanged motor ticket. It does not reconstruct the leaf angle from framebuffer pixels. The hardware run is a single menu-pause scenario at rate 1. It provides no cadence or 60 Hz qualification."
+}

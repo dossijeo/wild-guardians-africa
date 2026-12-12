@@ -1,0 +1,158 @@
+{
+  "base": "777e99e21a26607c7e4dd4d99952b8d9ed8ed416",
+  "sources": {
+    "src/world/native-worker-route-recovery.js": "6c439b99e9cbc539ac32e8c51ab0a5f22aaa7f32e031ebce72a47d22865134b7",
+    "src/rendering/webgpu-world-surface.js": "de0bd284dc2c90dafe85e47c1d3c3b0bb003a73cb55b5bed95c6fcde5481da0b",
+    "src/rendering/remote-webgpu-host.js": "c91dceb0dda936691b7ec2332c2cf23a4c628337786f6eeb9c11030667c31a3b",
+    "src/simulation/native-intent-control-publication.js": "8bce8b391d8f52ddee4eb8fef079c261263b3d3c3c4cd37fcefed5dc458b15f2"
+  },
+  "rawSha256": "92c9678dd33ef005f94313ebadd542d9bee1610e985c6673b1a655e91762a0c3",
+  "scope": "Desert, Edge and real NVIDIA WebGPU. The harness advances the real Hosted and authority Workers and destroys the old Draw after both crossing reservations are acquired.",
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "holdId": 60,
+  "previous": {
+    "sequence": 49,
+    "elapsed": 10.999999999999979,
+    "worldBoundary": {
+      "version": 1,
+      "authorityEpoch": "9eb7f46b-9582-4620-9b4d-3c22476b9231/1",
+      "nativeSession": 1,
+      "ticket": 8,
+      "effectiveTime": 10.94999999999998
+    },
+    "actors": [
+      {
+        "actorId": 900011,
+        "bodyId": 1,
+        "kind": 14,
+        "age": 0.9999999403953552,
+        "routeWorld": {
+          "version": 1,
+          "authorityEpoch": "9eb7f46b-9582-4620-9b4d-3c22476b9231/1",
+          "nativeSession": 1,
+          "ticket": 1,
+          "effectiveTime": 10
+        }
+      },
+      {
+        "actorId": 900012,
+        "bodyId": 2,
+        "kind": 18,
+        "age": 0.04999999701976776,
+        "routeWorld": {
+          "version": 1,
+          "authorityEpoch": "9eb7f46b-9582-4620-9b4d-3c22476b9231/1",
+          "nativeSession": 1,
+          "ticket": 7,
+          "effectiveTime": 10.699999999999985
+        }
+      }
+    ],
+    "motor": {
+      "gateId": 1000000,
+      "worldBoundary": {
+        "version": 1,
+        "authorityEpoch": "9eb7f46b-9582-4620-9b4d-3c22476b9231/1",
+        "nativeSession": 1,
+        "ticket": 7,
+        "effectiveTime": 10.699999999999985
+      },
+      "elapsed": 10.749999997019753
+    }
+  },
+  "first": {
+    "sequence": 1,
+    "elapsed": 10.999999999999979,
+    "worldBoundary": {
+      "version": 1,
+      "authorityEpoch": "9eb7f46b-9582-4620-9b4d-3c22476b9231/1",
+      "nativeSession": 1,
+      "ticket": 8,
+      "effectiveTime": 10.94999999999998
+    },
+    "actors": [
+      {
+        "actorId": 900011,
+        "bodyId": 1,
+        "kind": 14,
+        "age": 0.9999999403953552,
+        "routeWorld": {
+          "version": 1,
+          "authorityEpoch": "9eb7f46b-9582-4620-9b4d-3c22476b9231/1",
+          "nativeSession": 1,
+          "ticket": 2,
+          "effectiveTime": 10
+        }
+      },
+      {
+        "actorId": 900012,
+        "bodyId": 2,
+        "kind": 18,
+        "age": 0.04999999701976776,
+        "routeWorld": {
+          "version": 1,
+          "authorityEpoch": "9eb7f46b-9582-4620-9b4d-3c22476b9231/1",
+          "nativeSession": 1,
+          "ticket": 8,
+          "effectiveTime": 10.94999999999998
+        }
+      }
+    ],
+    "motor": {
+      "gateId": 1000000,
+      "worldBoundary": {
+        "version": 1,
+        "authorityEpoch": "9eb7f46b-9582-4620-9b4d-3c22476b9231/1",
+        "nativeSession": 1,
+        "ticket": 8,
+        "effectiveTime": 10.94999999999998
+      },
+      "elapsed": 10.999999997019748
+    }
+  },
+  "picks": [
+    {
+      "actor": "worker-900012",
+      "hit": "worker-900012",
+      "point": {
+        "x": -14.020729299706398,
+        "y": 18.522428028884576,
+        "z": 3.4340892816341326
+      }
+    },
+    {
+      "actor": "worker-900011",
+      "hit": "worker-900011",
+      "point": {
+        "x": -15.508543817388427,
+        "y": 18.41070319336707,
+        "z": 6.724713806087217
+      }
+    }
+  ],
+  "resumed": 11.099999999999977,
+  "action15": {
+    "body": 1,
+    "worldBoundary": {
+      "version": 1,
+      "authorityEpoch": "9eb7f46b-9582-4620-9b4d-3c22476b9231/1",
+      "nativeSession": 1,
+      "ticket": 10,
+      "effectiveTime": 18.999999999999915
+    }
+  },
+  "home19": {
+    "body": 2,
+    "worldBoundary": {
+      "version": 1,
+      "authorityEpoch": "9eb7f46b-9582-4620-9b4d-3c22476b9231/1",
+      "nativeSession": 1,
+      "ticket": 14,
+      "effectiveTime": 27.00000000000003
+    }
+  },
+  "drain": true
+}

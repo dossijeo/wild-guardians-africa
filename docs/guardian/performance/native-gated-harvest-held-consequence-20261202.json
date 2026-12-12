@@ -1,0 +1,261 @@
+{
+  "ok": true,
+  "revision": "c36c6b5e30baa02fa2061c495c93ed00acd39a08",
+  "fixtureSha256": "5eec424feb5b75dd3f9f1cc3ba63ec3443c17dd7e4d994801396eefb6fb1c1fd",
+  "rawSha256": "f3efc7137ddbc0981c76acbc29f0ad156db44b1453dde2cbd5bc9feb4aa8b813",
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing",
+    "device": "",
+    "description": "",
+    "imageCopyPreparation": {
+      "version": 1,
+      "formats": [
+        "rgba8unorm",
+        "rgba8unorm-srgb"
+      ],
+      "completed": true,
+      "milliseconds": 75.40499997138977
+    }
+  },
+  "asyncAdvanceCount": 0,
+  "mutation": {
+    "held": {
+      "kind": "mutation-drained-held",
+      "boundary": {
+        "version": 1,
+        "authorityEpoch": "920acbed-fdc3-4907-8364-9285eef5287b/1",
+        "nativeSession": 1,
+        "ticket": 3,
+        "effectiveTime": 21.49999999999995
+      },
+      "holdId": 2,
+      "at": 1796195459487.145
+    },
+    "ack": {
+      "kind": "mutation-ack",
+      "boundary": {
+        "version": 1,
+        "authorityEpoch": "920acbed-fdc3-4907-8364-9285eef5287b/1",
+        "nativeSession": 1,
+        "ticket": 3,
+        "effectiveTime": 21.49999999999995
+      },
+      "holdId": 2,
+      "at": 1796195459990.2751
+    },
+    "release": {
+      "kind": "mutation-release",
+      "boundary": {
+        "version": 1,
+        "authorityEpoch": "920acbed-fdc3-4907-8364-9285eef5287b/1",
+        "nativeSession": 1,
+        "ticket": 4,
+        "effectiveTime": 22.89999999999997
+      },
+      "holdId": 2,
+      "at": 1796195460014.3352
+    },
+    "carry": {
+      "kind": "carry-draw",
+      "boundary": {
+        "version": 1,
+        "authorityEpoch": "920acbed-fdc3-4907-8364-9285eef5287b/1",
+        "nativeSession": 1,
+        "ticket": 4,
+        "effectiveTime": 22.89999999999997
+      },
+      "elapsed": 22.89999999999997,
+      "carry": {
+        "nativeConsequence": {
+          "kind": "native-task-consequence-reference",
+          "version": 1,
+          "actorId": 900011,
+          "bodyId": 1,
+          "crateId": 1000004,
+          "centerId": 2,
+          "sourceAction": {
+            "kind": "native-task-action-attestation",
+            "version": 1,
+            "projectionVersion": 1,
+            "actionSequence": 2,
+            "reference": {
+              "kind": "native-task-action-reference",
+              "version": 1,
+              "request": {
+                "kind": "native-task-action-resource-request",
+                "version": 1,
+                "sourceRequest": {
+                  "kind": "native-task-action-restore-reference",
+                  "version": 1,
+                  "actorId": 900011,
+                  "taskId": 1000003,
+                  "targetId": 1000002,
+                  "authorityEpoch": "920acbed-fdc3-4907-8364-9285eef5287b/1",
+                  "nativeSession": 1,
+                  "requestSequence": 1,
+                  "requestedAt": 19.39999999999992
+                },
+                "initialElapsed": 0.30000000000000426,
+                "taskId": 1000003,
+                "targetId": 1000002,
+                "bodyId": 1,
+                "requestedAt": 19.39999999999992,
+                "actionKind": "harvest",
+                "duration": 2.4,
+                "heading": -0.012662582976871464,
+                "executedThrough": 19.39999999999992,
+                "authorizedAutonomy": false
+              },
+              "worldBoundary": {
+                "version": 1,
+                "authorityEpoch": "920acbed-fdc3-4907-8364-9285eef5287b/1",
+                "nativeSession": 1,
+                "ticket": 2,
+                "effectiveTime": 19.39999999999992
+              },
+              "sourceControlSequence": 1,
+              "origin": {
+                "x": -14,
+                "z": 13.800000190734863
+              },
+              "radius": 0.28,
+              "profile": 1,
+              "motionFlags": 1,
+              "startTime": 19.39999999999992,
+              "endTime": 21.499999999999915,
+              "runPhase": 23.25,
+              "walkPhase": 18.376567503352916,
+              "carryPhase": 9.5,
+              "runRemaining": 40
+            },
+            "preparedReference": {
+              "kind": "native-task-action-reference",
+              "version": 1,
+              "request": {
+                "kind": "native-task-action-resource-request",
+                "version": 1,
+                "sourceRequest": {
+                  "kind": "native-task-action-restore-reference",
+                  "version": 1,
+                  "actorId": 900011,
+                  "taskId": 1000003,
+                  "targetId": 1000002,
+                  "authorityEpoch": "920acbed-fdc3-4907-8364-9285eef5287b/1",
+                  "nativeSession": 1,
+                  "requestSequence": 1,
+                  "requestedAt": 19.39999999999992
+                },
+                "initialElapsed": 0.30000000000000426,
+                "taskId": 1000003,
+                "targetId": 1000002,
+                "bodyId": 1,
+                "requestedAt": 19.39999999999992,
+                "actionKind": "harvest",
+                "duration": 2.4,
+                "heading": -0.012662582976871464,
+                "executedThrough": 19.39999999999992,
+                "authorizedAutonomy": false
+              },
+              "worldBoundary": {
+                "version": 1,
+                "authorityEpoch": "920acbed-fdc3-4907-8364-9285eef5287b/1",
+                "nativeSession": 1,
+                "ticket": 1,
+                "effectiveTime": 19.39999999999992
+              },
+              "sourceControlSequence": 1,
+              "origin": {
+                "x": -14,
+                "z": 13.800000190734863
+              },
+              "radius": 0.28,
+              "profile": 1,
+              "motionFlags": 1,
+              "startTime": 19.39999999999992,
+              "endTime": 21.499999999999915,
+              "runPhase": 23.25,
+              "walkPhase": 18.376567503352916,
+              "carryPhase": 9.5,
+              "runRemaining": 40
+            }
+          },
+          "destination": {
+            "x": -14,
+            "z": 4.639076566696167
+          },
+          "sourceControlSequence": 2,
+          "endTime": 29.983079150202457,
+          "expectedRouteHandle": {
+            "authorityEpoch": "920acbed-fdc3-4907-8364-9285eef5287b/1",
+            "session": 1,
+            "slot": 0,
+            "generation": 2
+          },
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "920acbed-fdc3-4907-8364-9285eef5287b/1",
+            "nativeSession": 1,
+            "ticket": 3,
+            "effectiveTime": 21.49999999999995
+          }
+        },
+        "relativeTime": 0,
+        "semantic": "relative",
+        "epoch": 21.49999999999995,
+        "executionEpoch": 22.89999999999997,
+        "elapsed": 21.49999999999995
+      },
+      "at": 1796195460021.2002
+    },
+    "overlappingAdvances": [],
+    "frozenSequence": 124,
+    "drained": {
+      "kind": "draw-drained",
+      "harvestEpochs": [
+        "920acbed-fdc3-4907-8364-9285eef5287b/1"
+      ],
+      "maxElapsed": 31.9500000000001,
+      "maxSequence": 219,
+      "maxHarvestAge": 2.0999999046325684
+    },
+    "settlement": {
+      "picked": [
+        {
+          "id": "event-29210",
+          "type": "CropPicked",
+          "workerId": "worker-900011",
+          "targetId": "plant-1000002",
+          "crateId": "crate-1000004",
+          "simulationTime": 22.89999999999997,
+          "presentation": {
+            "x": -14,
+            "z": 13.8
+          }
+        }
+      ],
+      "delivered": [
+        {
+          "id": "event-29212",
+          "type": "CrateDelivered",
+          "workerId": "worker-900011",
+          "targetId": "crate-1000004",
+          "species": "mijo",
+          "multiplyIncome": {
+            "n": "0",
+            "d": "1"
+          },
+          "simulationTime": 31.900000000000098
+        }
+      ],
+      "credit": {
+        "n": "14",
+        "d": "1"
+      }
+    }
+  },
+  "errors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ]
+}

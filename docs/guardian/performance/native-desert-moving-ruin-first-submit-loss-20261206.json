@@ -1,0 +1,813 @@
+{
+  "base": "5dba301707a077b5a4617300756e48db8763c225",
+  "fixture": "tests/fixtures/desierto259-moving-peer-before-ruin.json.gz",
+  "checkpointSha256": "72778d6da7e581ab35d43515f175f5ddcc7c221721bc626f2ef7bd8a660cce0c",
+  "scope": "Continue from the original natural pre-ruin checkpoint. Destroy physical Draw after the consumer accepts the committed version-12 gate ruin, immediately before its first draw submit. The harness freezes initially at the Menu pause and resumes at the ordinary clock. It changes no mutation, tickets, routes or actor data.",
+  "cut": {
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing",
+      "device": "",
+      "description": "",
+      "imageCopyPreparation": {
+        "version": 1,
+        "formats": [
+          "rgba8unorm",
+          "rgba8unorm-srgb"
+        ],
+        "completed": true,
+        "milliseconds": 106.875
+      }
+    },
+    "unsubmittedFrame": 97,
+    "lastSubmittedFrame": 96,
+    "lastSubmittedTime": 929.4399999996147,
+    "previousWorld": {
+      "version": 1,
+      "authorityEpoch": "f743074d-7798-40e3-bbdd-cae1daba9b97/1",
+      "nativeSession": 1,
+      "ticket": 4,
+      "effectiveTime": 929.3999999996147
+    },
+    "world": {
+      "version": 1,
+      "authorityEpoch": "f743074d-7798-40e3-bbdd-cae1daba9b97/1",
+      "nativeSession": 1,
+      "ticket": 5,
+      "effectiveTime": 929.4499999996146
+    }
+  },
+  "replacement": {
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing",
+      "device": "",
+      "description": "",
+      "imageCopyPreparation": {
+        "version": 1,
+        "formats": [
+          "rgba8unorm",
+          "rgba8unorm-srgb"
+        ],
+        "completed": true,
+        "milliseconds": 126.51999999582767
+      }
+    },
+    "sequence": 1,
+    "clockElapsed": 929.4999999996146,
+    "presentationElapsed": 929.4999389648438,
+    "removedGateId": 5,
+    "world": {
+      "version": 1,
+      "authorityEpoch": "f743074d-7798-40e3-bbdd-cae1daba9b97/1",
+      "nativeSession": 1,
+      "ticket": 5,
+      "effectiveTime": 929.4499999996146
+    },
+    "bodyAndMotorBindings": [
+      {
+        "bodyId": 1,
+        "elapsed": 929.4999999936542,
+        "relativeTime": 0.09999999403953552
+      },
+      {
+        "gateId": 6,
+        "elapsed": 929.4999999936542
+      },
+      {
+        "bodyId": 2,
+        "elapsed": 929.4999999936542,
+        "relativeTime": 0.09999999403953552
+      }
+    ]
+  },
+  "facts": [
+    {
+      "id": "event-35",
+      "type": "StructureRuined",
+      "targetId": "structure-5",
+      "structureKind": "wall",
+      "presentation": {
+        "x": 63,
+        "z": 11
+      },
+      "simulationTime": 929.4499999996146
+    },
+    {
+      "id": "event-39",
+      "type": "StructureHit",
+      "animalId": "animal-15",
+      "targetId": "structure-2",
+      "presentation": {
+        "elapsed": 954.2399999995921,
+        "x": 78.51171875,
+        "z": 2.63218092918396
+      },
+      "structureHit": {
+        "kind": "center",
+        "x": 83,
+        "z": 0,
+        "previousHp": 600,
+        "hp": 575,
+        "maxHp": 600,
+        "criticalThreshold": 252,
+        "firstHitThisRaid": true
+      },
+      "simulationTime": 954.2399999995921
+    },
+    {
+      "id": "event-40",
+      "type": "AnimalLogicalHit",
+      "attackId": "attack-38",
+      "targetId": "structure-2",
+      "species": "hyena",
+      "presentation": {
+        "version": 1,
+        "elapsed": 954.2399999995921,
+        "animal": {
+          "x": 78.51171875,
+          "z": 2.63218092918396,
+          "heading": 2.101197716230039
+        },
+        "target": {
+          "x": 83,
+          "z": 0,
+          "kind": "center",
+          "culture": "mapungubwe",
+          "yaw": 0
+        },
+        "shield": null
+      },
+      "simulationTime": 954.2399999995921
+    },
+    {
+      "id": "event-42",
+      "type": "StructureHit",
+      "animalId": "animal-15",
+      "targetId": "structure-2",
+      "presentation": {
+        "elapsed": 955.7999999995907,
+        "x": 78.51171875,
+        "z": 2.63218092918396
+      },
+      "structureHit": {
+        "kind": "center",
+        "x": 83,
+        "z": 0,
+        "previousHp": 575,
+        "hp": 550,
+        "maxHp": 600,
+        "criticalThreshold": 252,
+        "firstHitThisRaid": false
+      },
+      "simulationTime": 955.7999999995907
+    },
+    {
+      "id": "event-43",
+      "type": "AnimalLogicalHit",
+      "attackId": "attack-41",
+      "targetId": "structure-2",
+      "species": "hyena",
+      "presentation": {
+        "version": 1,
+        "elapsed": 955.7999999995907,
+        "animal": {
+          "x": 78.51171875,
+          "z": 2.63218092918396,
+          "heading": 2.101197716230039
+        },
+        "target": {
+          "x": 83,
+          "z": 0,
+          "kind": "center",
+          "culture": "mapungubwe",
+          "yaw": 0
+        },
+        "shield": null
+      },
+      "simulationTime": 955.7999999995907
+    },
+    {
+      "id": "event-46",
+      "type": "RaidEnded",
+      "simulationTime": 961.7199999995853
+    }
+  ],
+  "changesFromUninterrupted": [
+    {
+      "id": "event-46",
+      "type": "RaidEnded",
+      "recovered": {
+        "id": "event-46",
+        "type": "RaidEnded",
+        "simulationTime": 961.7199999995853
+      },
+      "uninterrupted": {
+        "id": "event-45",
+        "type": "RaidEnded",
+        "simulationTime": 961.7199999995853
+      }
+    }
+  ],
+  "finalOutcome": {
+    "structures": [
+      {
+        "id": "structure-2",
+        "hp": 550,
+        "status": "intact"
+      },
+      {
+        "id": "structure-5",
+        "hp": 0,
+        "status": "ruined",
+        "gateOpen": 0
+      },
+      {
+        "id": "structure-6",
+        "hp": 60,
+        "status": "intact",
+        "gateOpen": 0
+      }
+    ],
+    "workers": [
+      {
+        "id": "worker-13",
+        "status": "home"
+      }
+    ]
+  },
+  "absence": {
+    "kind": "absence",
+    "frame": 175,
+    "elapsed": 962.1199999995853,
+    "clock": {
+      "type": "IntentClock",
+      "protocolVersion": 2,
+      "clockVersion": 1,
+      "authorityEpoch": "f743074d-7798-40e3-bbdd-cae1daba9b97/1",
+      "nativeSession": 1,
+      "clockSequence": 1956,
+      "intentSequence": 16,
+      "committedThrough": 962.1199999995853,
+      "rate": 5,
+      "paused": false,
+      "reanchor": false,
+      "anchorLogicalTime": 961.7199999995853,
+      "anchorAbsoluteMs": 1796581420488.31,
+      "session": "5049d307-75db-4c26-ba2c-07239e36e4ff"
+    }
+  },
+  "drains": 1,
+  "raw": {
+    "baselineSha256": "d41a960c64ee565144d6700e759e741c4853a23afc0562093bb28c6a8ddff928",
+    "replacementSha256": "aae7d272de1d50e2f767847a541a850e7a91b172f93f9d1a1a8cc2cae92c96b5",
+    "firstSha256": "f96eb29de2fb42c00fa07048cedaa8b3c6f9ed5545fb4afd05b5e8188b488d8f"
+  },
+  "initialProbe": {
+    "diagnostic": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:",
+    "cutTime": 929.4499999996146,
+    "replacementClock": 929.4999999996146,
+    "limitation": "The initial assertion required the replacement clock to equal the event clock. Draw loss is observed asynchronously, so the replacement must match the quiesced clock and the original acquired world ticket."
+  },
+  "regression": {
+    "file": "tests/native-desert-second-night-gate-ruin.test.js",
+    "scope": "Game and standalone WASM match the full uninterrupted event objects and ledger on the deterministic Host, with the original ruin withheld before presentation."
+  },
+  "sequenceContrast": {
+    "ordinary": {
+      "control": {
+        "sha256": "634265a36a222b703076ad96e29a8d81c581bcd68b67efc3c8603eec1fbea7bf",
+        "tutorial": [
+          {
+            "id": "event-36",
+            "type": "TutorialMessageStarted",
+            "messageId": "magic.shield",
+            "simulationTime": 929.4499999996146
+          },
+          {
+            "id": "event-37",
+            "type": "TutorialMessageStarted",
+            "messageId": "mechanic.first-raid",
+            "simulationTime": 950.7999999995952
+          }
+        ],
+        "heldAutomaticDismissals": [],
+        "allocations": [
+          {
+            "at": 955.7999999995907,
+            "sequence": 42,
+            "type": "event",
+            "data": {
+              "type": "StructureHit",
+              "targetId": "structure-2"
+            }
+          },
+          {
+            "at": 955.7999999995907,
+            "sequence": 43,
+            "type": "event",
+            "data": {
+              "type": "AnimalLogicalHit",
+              "targetId": "structure-2"
+            }
+          },
+          {
+            "at": 955.8199999995907,
+            "sequence": 44,
+            "type": "event",
+            "data": {
+              "type": "AnimalRetreating",
+              "targetId": "animal-15"
+            }
+          },
+          {
+            "at": 961.7199999995853,
+            "sequence": 45,
+            "type": "event",
+            "data": {
+              "type": "RaidEnded"
+            }
+          },
+          {
+            "at": 961.7199999995853,
+            "sequence": 46,
+            "type": "task",
+            "data": {
+              "kind": "initial",
+              "targetId": "plant-3"
+            }
+          }
+        ],
+        "absence": {
+          "kind": "absence",
+          "frame": 290,
+          "elapsed": 962.1199999995853,
+          "clock": {
+            "type": "IntentClock",
+            "protocolVersion": 2,
+            "clockVersion": 1,
+            "authorityEpoch": "10ad5ae5-a7ef-4ffb-9f10-e8a60783b036/1",
+            "nativeSession": 1,
+            "clockSequence": 1956,
+            "intentSequence": 16,
+            "committedThrough": 962.1199999995853,
+            "rate": 5,
+            "paused": false,
+            "reanchor": false,
+            "anchorLogicalTime": 961.7199999995853,
+            "anchorAbsoluteMs": 1796581813970.51,
+            "session": "f43dcc51-b3f7-4d70-9d4e-b039830b0155"
+          }
+        },
+        "drains": 2
+      },
+      "loss": {
+        "sha256": "fe7a8a41dba5261e5a588a245aba7ce2b2e3767da5ef35fc1af13f654597e940",
+        "tutorial": [
+          {
+            "id": "event-36",
+            "type": "TutorialMessageStarted",
+            "messageId": "magic.shield",
+            "simulationTime": 929.4499999996146
+          },
+          {
+            "id": "event-37",
+            "type": "TutorialMessageStarted",
+            "messageId": "mechanic.first-raid",
+            "simulationTime": 930.149999999614
+          },
+          {
+            "id": "event-42",
+            "type": "TutorialMessageStarted",
+            "messageId": "mechanic.defenses",
+            "simulationTime": 954.7999999995916
+          }
+        ],
+        "heldAutomaticDismissals": [],
+        "allocations": [
+          {
+            "at": 955.7999999995907,
+            "sequence": 43,
+            "type": "event",
+            "data": {
+              "type": "StructureHit",
+              "targetId": "structure-2"
+            }
+          },
+          {
+            "at": 955.7999999995907,
+            "sequence": 44,
+            "type": "event",
+            "data": {
+              "type": "AnimalLogicalHit",
+              "targetId": "structure-2"
+            }
+          },
+          {
+            "at": 955.8199999995907,
+            "sequence": 45,
+            "type": "event",
+            "data": {
+              "type": "AnimalRetreating",
+              "targetId": "animal-15"
+            }
+          },
+          {
+            "at": 961.7199999995853,
+            "sequence": 46,
+            "type": "event",
+            "data": {
+              "type": "RaidEnded"
+            }
+          },
+          {
+            "at": 961.7199999995853,
+            "sequence": 47,
+            "type": "task",
+            "data": {
+              "kind": "initial",
+              "targetId": "plant-3"
+            }
+          }
+        ],
+        "absence": {
+          "kind": "absence",
+          "frame": 192,
+          "elapsed": 961.8699999995853,
+          "clock": {
+            "type": "IntentClock",
+            "protocolVersion": 2,
+            "clockVersion": 1,
+            "authorityEpoch": "12289094-b8f3-483c-9f42-7ae8cb1e3a54/1",
+            "nativeSession": 1,
+            "clockSequence": 1953,
+            "intentSequence": 16,
+            "committedThrough": 961.8699999995853,
+            "rate": 5,
+            "paused": false,
+            "reanchor": false,
+            "anchorLogicalTime": 961.7199999995853,
+            "anchorAbsoluteMs": 1796581718297.375,
+            "session": "f0690180-6e7d-451c-92bc-fb0f7dbd3b48"
+          }
+        },
+        "drains": 2
+      },
+      "replacement": {
+        "adapter": {
+          "vendor": "nvidia",
+          "architecture": "turing",
+          "device": "",
+          "description": "",
+          "imageCopyPreparation": {
+            "version": 1,
+            "formats": [
+              "rgba8unorm",
+              "rgba8unorm-srgb"
+            ],
+            "completed": true,
+            "milliseconds": 128.8149999976158
+          }
+        },
+        "sequence": 1,
+        "world": {
+          "version": 1,
+          "authorityEpoch": "12289094-b8f3-483c-9f42-7ae8cb1e3a54/1",
+          "nativeSession": 1,
+          "ticket": 5,
+          "effectiveTime": 929.4499999996146
+        },
+        "clock": 929.4499999996146,
+        "removedGateId": 5
+      },
+      "shiftSource": {
+        "id": "event-42",
+        "type": "TutorialMessageStarted",
+        "messageId": "mechanic.defenses",
+        "simulationTime": 954.7999999995916
+      },
+      "events": [
+        {
+          "type": "StructureRuined",
+          "control": "event-35",
+          "loss": "event-35",
+          "time": 929.4499999996146
+        },
+        {
+          "type": "StructureHit",
+          "control": "event-39",
+          "loss": "event-39",
+          "time": 954.2399999995921
+        },
+        {
+          "type": "AnimalLogicalHit",
+          "control": "event-40",
+          "loss": "event-40",
+          "time": 954.2399999995921
+        },
+        {
+          "type": "StructureHit",
+          "control": "event-42",
+          "loss": "event-43",
+          "time": 955.7999999995907
+        },
+        {
+          "type": "AnimalLogicalHit",
+          "control": "event-43",
+          "loss": "event-44",
+          "time": 955.7999999995907
+        },
+        {
+          "type": "AnimalRetreating",
+          "control": "event-44",
+          "loss": "event-45",
+          "time": 955.8199999995907
+        },
+        {
+          "type": "RaidEnded",
+          "control": "event-45",
+          "loss": "event-46",
+          "time": 961.7199999995853
+        }
+      ]
+    },
+    "readingTimerOnly": {
+      "control": [
+        {
+          "id": "event-36",
+          "type": "TutorialMessageStarted",
+          "messageId": "magic.shield",
+          "simulationTime": 929.4499999996146
+        },
+        {
+          "id": "event-37",
+          "type": "TutorialMessageStarted",
+          "messageId": "mechanic.first-raid",
+          "simulationTime": 950.7999999995952
+        }
+      ],
+      "loss": [
+        {
+          "id": "event-36",
+          "type": "TutorialMessageStarted",
+          "messageId": "magic.shield",
+          "simulationTime": 929.4499999996146
+        },
+        {
+          "id": "event-37",
+          "type": "TutorialMessageStarted",
+          "messageId": "mechanic.first-raid",
+          "simulationTime": 930.199999999614
+        },
+        {
+          "id": "event-42",
+          "type": "TutorialMessageStarted",
+          "messageId": "mechanic.defenses",
+          "simulationTime": 954.8499999995915
+        }
+      ],
+      "limitation": "Holding only the reading timer preserved the mismatch. Voice completion separately requests automatic dismissal through the worker tutorial bridge."
+    },
+    "matchedTutorial": {
+      "control": {
+        "sha256": "6760ddd448c8f9c58d269d53d6b155b7bcc35ce6bb8e9e55ac2e1aea6a4271c8",
+        "tutorial": [
+          {
+            "id": "event-36",
+            "type": "TutorialMessageStarted",
+            "messageId": "magic.shield",
+            "simulationTime": 929.4499999996146
+          }
+        ],
+        "heldAutomaticDismissals": [
+          "magic.shield"
+        ],
+        "allocations": [
+          {
+            "at": 955.7999999995907,
+            "sequence": 41,
+            "type": "event",
+            "data": {
+              "type": "StructureHit",
+              "targetId": "structure-2"
+            }
+          },
+          {
+            "at": 955.7999999995907,
+            "sequence": 42,
+            "type": "event",
+            "data": {
+              "type": "AnimalLogicalHit",
+              "targetId": "structure-2"
+            }
+          },
+          {
+            "at": 955.8199999995907,
+            "sequence": 43,
+            "type": "event",
+            "data": {
+              "type": "AnimalRetreating",
+              "targetId": "animal-15"
+            }
+          },
+          {
+            "at": 961.7199999995853,
+            "sequence": 44,
+            "type": "event",
+            "data": {
+              "type": "RaidEnded"
+            }
+          },
+          {
+            "at": 961.7199999995853,
+            "sequence": 45,
+            "type": "task",
+            "data": {
+              "kind": "initial",
+              "targetId": "plant-3"
+            }
+          }
+        ],
+        "absence": {
+          "kind": "absence",
+          "frame": 303,
+          "elapsed": 961.8699999995853,
+          "clock": {
+            "type": "IntentClock",
+            "protocolVersion": 2,
+            "clockVersion": 1,
+            "authorityEpoch": "a93ae5ce-75d8-43bb-a8e4-64a4d98a7081/1",
+            "nativeSession": 1,
+            "clockSequence": 1953,
+            "intentSequence": 16,
+            "committedThrough": 961.8699999995853,
+            "rate": 5,
+            "paused": false,
+            "reanchor": false,
+            "anchorLogicalTime": 961.7199999995853,
+            "anchorAbsoluteMs": 1796582346233.2349,
+            "session": "7ddba08d-f16c-4707-9198-97e9b663123e"
+          }
+        },
+        "drains": 1
+      },
+      "loss": {
+        "sha256": "335fc0bfa6f90b0a46d4120940548011d9dac27f34492574836a6b085d72090d",
+        "tutorial": [
+          {
+            "id": "event-36",
+            "type": "TutorialMessageStarted",
+            "messageId": "magic.shield",
+            "simulationTime": 929.4499999996146
+          }
+        ],
+        "heldAutomaticDismissals": [
+          "magic.shield"
+        ],
+        "allocations": [
+          {
+            "at": 955.7999999995907,
+            "sequence": 41,
+            "type": "event",
+            "data": {
+              "type": "StructureHit",
+              "targetId": "structure-2"
+            }
+          },
+          {
+            "at": 955.7999999995907,
+            "sequence": 42,
+            "type": "event",
+            "data": {
+              "type": "AnimalLogicalHit",
+              "targetId": "structure-2"
+            }
+          },
+          {
+            "at": 955.8199999995907,
+            "sequence": 43,
+            "type": "event",
+            "data": {
+              "type": "AnimalRetreating",
+              "targetId": "animal-15"
+            }
+          },
+          {
+            "at": 961.7199999995853,
+            "sequence": 44,
+            "type": "event",
+            "data": {
+              "type": "RaidEnded"
+            }
+          },
+          {
+            "at": 961.7199999995853,
+            "sequence": 45,
+            "type": "task",
+            "data": {
+              "kind": "initial",
+              "targetId": "plant-3"
+            }
+          }
+        ],
+        "absence": {
+          "kind": "absence",
+          "frame": 221,
+          "elapsed": 961.8699999995853,
+          "clock": {
+            "type": "IntentClock",
+            "protocolVersion": 2,
+            "clockVersion": 1,
+            "authorityEpoch": "8c8a2c11-c00c-4be7-99bc-7da49f515f4d/1",
+            "nativeSession": 1,
+            "clockSequence": 1953,
+            "intentSequence": 16,
+            "committedThrough": 961.8699999995853,
+            "rate": 5,
+            "paused": false,
+            "reanchor": false,
+            "anchorLogicalTime": 961.7199999995853,
+            "anchorAbsoluteMs": 1796582460875.16,
+            "session": "c28af3e0-8b21-43a3-ae04-b4a8f597888a"
+          }
+        },
+        "drains": 2
+      },
+      "replacement": {
+        "adapter": {
+          "vendor": "nvidia",
+          "architecture": "turing",
+          "device": "",
+          "description": "",
+          "imageCopyPreparation": {
+            "version": 1,
+            "formats": [
+              "rgba8unorm",
+              "rgba8unorm-srgb"
+            ],
+            "completed": true,
+            "milliseconds": 91.23999999463558
+          }
+        },
+        "sequence": 1,
+        "world": {
+          "version": 1,
+          "authorityEpoch": "8c8a2c11-c00c-4be7-99bc-7da49f515f4d/1",
+          "nativeSession": 1,
+          "ticket": 5,
+          "effectiveTime": 929.4499999996146
+        },
+        "clock": 929.5499999996146,
+        "removedGateId": 5
+      },
+      "scope": "The harness held the reading timer and voice-driven tutorial dismissals in both captures. Ordinary tutorial updates and the original checkpoint still ran. No manual confirmations were sent. The loss is the only experimental difference.",
+      "identicalGameEventsMessagesTaskQueueAndSequence": true,
+      "gameplay": [
+        {
+          "id": "event-35",
+          "type": "StructureRuined",
+          "simulationTime": 929.4499999996146
+        },
+        {
+          "id": "event-38",
+          "type": "StructureHit",
+          "simulationTime": 954.2399999995921
+        },
+        {
+          "id": "event-39",
+          "type": "AnimalLogicalHit",
+          "simulationTime": 954.2399999995921,
+          "attackId": "attack-37"
+        },
+        {
+          "id": "event-41",
+          "type": "StructureHit",
+          "simulationTime": 955.7999999995907
+        },
+        {
+          "id": "event-42",
+          "type": "AnimalLogicalHit",
+          "simulationTime": 955.7999999995907,
+          "attackId": "attack-40"
+        },
+        {
+          "id": "event-43",
+          "type": "AnimalRetreating",
+          "simulationTime": 955.8199999995907
+        },
+        {
+          "id": "event-44",
+          "type": "RaidEnded",
+          "simulationTime": 961.7199999995853
+        }
+      ]
+    },
+    "matchedProbeExcludedByHarness": {
+      "sha256": "d260cb38bc01f0ff31bb7d213c9a29ac0212d06d106057e537258f9d49611a0a",
+      "recoveredAt": 929.5499999996146,
+      "reason": "The initial harness imposed a 0.05 s ceiling on the interval after the ruin. The first replacement instead matched the valid quiesced clock at 0.10 s. The actual contract is equality with that clock and the acquired ticket."
+    },
+    "comparatorAndTutorialTestsPassed": 41,
+    "desertSecondNightTestsPassed": 21
+  }
+}

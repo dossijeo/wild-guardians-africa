@@ -1,0 +1,761 @@
+{
+  "sourceRevision": "1c6f2ada1deae6ce86a016fc3f9a2e93d43714cb",
+  "scope": "Menú de Sabana 714 y perfil de aplicación seleccionado mediante VITE_WEBGPU_NATIVE_WORKER_LIFECYCLE. Edge y NVIDIA Turing. Un Draw y una sesión de autoridad desde el menú hasta la derrota. Sin medición de FPS.",
+  "artifact": "native-menu-campaign-714-released-floor-product-profile-full-transport-20261129-extended.json",
+  "sha256": "96c7db7819df265f5f3590a0623f49984c6014fbec3b2baf1288f8616087eba2",
+  "accepted": true,
+  "harness": {
+    "ok": true
+  },
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing",
+    "device": "",
+    "description": "",
+    "imageCopyPreparation": {
+      "version": 1,
+      "formats": [
+        "rgba8unorm",
+        "rgba8unorm-srgb"
+      ],
+      "completed": true,
+      "milliseconds": 85.92999999970198
+    }
+  },
+  "firstDraw": 47,
+  "waves": [
+    {
+      "day": 1,
+      "actor": "animal-10",
+      "species": "warthog",
+      "spawnTime": 377.5351831009225,
+      "bodyId": 2,
+      "firstRouteFrame": 1226,
+      "firstRouteAge": 0,
+      "strikeFrames": [
+        1284,
+        1294
+      ],
+      "strikeAges": [
+        0,
+        0
+      ],
+      "structureHits": 2,
+      "retreatFrame": 1308,
+      "absenceFrame": 1355,
+      "absenceTime": 433.6681464806834,
+      "absenceAt": 1795933544244.6
+    },
+    {
+      "day": 2,
+      "actor": "animal-17",
+      "species": "hyena",
+      "spawnTime": 953.6367856970743,
+      "bodyId": 4,
+      "firstRouteFrame": 2593,
+      "firstRouteAge": 0,
+      "strikeFrames": [
+        2628,
+        2641,
+        2653
+      ],
+      "strikeAges": [
+        0,
+        0,
+        0
+      ],
+      "structureHits": 3,
+      "retreatFrame": 2657,
+      "absenceFrame": 2680,
+      "absenceTime": 1021.7494285575307,
+      "absenceAt": 1795933958144.655
+    },
+    {
+      "day": 3,
+      "actor": "animal-22",
+      "species": "buffalo",
+      "spawnTime": 1643.5015146978503,
+      "bodyId": 6,
+      "firstRouteFrame": 4017,
+      "firstRouteAge": 0,
+      "strikeFrames": [
+        4050,
+        4063,
+        4075,
+        4089
+      ],
+      "strikeAges": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "structureHits": 4,
+      "retreatFrame": 4095,
+      "absenceFrame": 4126,
+      "absenceTime": 1698.491211758038,
+      "absenceAt": 1795934378781.79
+    },
+    {
+      "day": 4,
+      "actor": "animal-24",
+      "species": "lion",
+      "spawnTime": 2137.81088681496,
+      "bodyId": 8,
+      "firstRouteFrame": 5418,
+      "firstRouteAge": 0,
+      "strikeFrames": [
+        5456,
+        5468,
+        5481,
+        5494
+      ],
+      "strikeAges": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "structureHits": 4,
+      "retreatFrame": 5497,
+      "absenceFrame": 5514,
+      "absenceTime": 2246.8487094521306,
+      "absenceAt": 1795934821322.365
+    },
+    {
+      "day": 5,
+      "actor": "animal-26",
+      "species": "rhino",
+      "spawnTime": 2744.1615176875107,
+      "bodyId": 10,
+      "firstRouteFrame": 6791,
+      "firstRouteAge": 0,
+      "strikeFrames": [
+        6826
+      ],
+      "strikeAges": [
+        0
+      ],
+      "structureHits": 1,
+      "retreatFrame": 6829,
+      "absenceFrame": 6836,
+      "absenceTime": 2791.719214150257,
+      "absenceAt": 1795935209828.435
+    }
+  ],
+  "damage": [
+    {
+      "event": "event-27",
+      "animal": "animal-10",
+      "attack": "attack-26",
+      "target": "structure-2",
+      "at": 411.02814648070336,
+      "hp": 580
+    },
+    {
+      "event": "event-30",
+      "animal": "animal-10",
+      "attack": "attack-29",
+      "target": "structure-2",
+      "at": 417.8981464806971,
+      "hp": 560
+    },
+    {
+      "event": "event-53",
+      "animal": "animal-17",
+      "attack": "attack-52",
+      "target": "structure-2",
+      "at": 984.0094285575641,
+      "hp": 535
+    },
+    {
+      "event": "event-56",
+      "animal": "animal-17",
+      "attack": "attack-55",
+      "target": "structure-2",
+      "at": 994.9094285575542,
+      "hp": 510
+    },
+    {
+      "event": "event-59",
+      "animal": "animal-17",
+      "attack": "attack-58",
+      "target": "structure-2",
+      "at": 1005.7094285575444,
+      "hp": 485
+    },
+    {
+      "event": "event-83",
+      "animal": "animal-22",
+      "attack": "attack-82",
+      "target": "structure-2",
+      "at": 1672.4212117580616,
+      "hp": 450
+    },
+    {
+      "event": "event-86",
+      "animal": "animal-22",
+      "attack": "attack-85",
+      "target": "structure-2",
+      "at": 1678.3212117580563,
+      "hp": 415
+    },
+    {
+      "event": "event-89",
+      "animal": "animal-22",
+      "attack": "attack-88",
+      "target": "structure-2",
+      "at": 1683.2212117580518,
+      "hp": 380
+    },
+    {
+      "event": "event-92",
+      "animal": "animal-22",
+      "attack": "attack-91",
+      "target": "structure-2",
+      "at": 1687.1012117580483,
+      "hp": 345
+    },
+    {
+      "event": "event-105",
+      "animal": "animal-24",
+      "attack": "attack-104",
+      "target": "structure-2",
+      "at": 2174.1487094518698,
+      "hp": 305
+    },
+    {
+      "event": "event-108",
+      "animal": "animal-24",
+      "attack": "attack-107",
+      "target": "structure-2",
+      "at": 2189.898709451927,
+      "hp": 265
+    },
+    {
+      "event": "event-111",
+      "animal": "animal-24",
+      "attack": "attack-110",
+      "target": "structure-2",
+      "at": 2207.798709451992,
+      "hp": 225
+    },
+    {
+      "event": "event-114",
+      "animal": "animal-24",
+      "attack": "attack-113",
+      "target": "structure-2",
+      "at": 2225.598709452057,
+      "hp": 185
+    },
+    {
+      "event": "event-126",
+      "animal": "animal-26",
+      "attack": "attack-125",
+      "target": "structure-2",
+      "at": 2778.1292141502076,
+      "hp": 125
+    }
+  ],
+  "balances": [
+    {
+      "day": 2,
+      "worker": "worker-13",
+      "balance": {
+        "n": "470",
+        "d": "1"
+      }
+    },
+    {
+      "day": 3,
+      "worker": "worker-18",
+      "balance": {
+        "n": "430",
+        "d": "1"
+      }
+    },
+    {
+      "day": 4,
+      "worker": "worker-23",
+      "balance": {
+        "n": "711",
+        "d": "1"
+      }
+    },
+    {
+      "day": 5,
+      "worker": "worker-25",
+      "balance": {
+        "n": "671",
+        "d": "1"
+      }
+    }
+  ],
+  "ledger": {
+    "n": "671",
+    "d": "1"
+  },
+  "ruin": {
+    "center": "structure-2",
+    "polygon": 9,
+    "effectiveTime": 2781.3292141502193,
+    "ticket": 230,
+    "frame": 6832
+  },
+  "terminalDrainReplies": [
+    {
+      "kind": "drained",
+      "at": 1795935211684.805
+    }
+  ],
+  "earlierConsumerDrains": 0,
+  "lionAdmission": {
+    "route": {
+      "request": 100,
+      "ticket": 198,
+      "effectiveTime": 2137.8487094517377,
+      "minSequence": 32464,
+      "initialApplied": 32381,
+      "initialReceived": 32405,
+      "appliedAfterMs": 2151.7451171875,
+      "readyAfterMs": 7652.280029296875,
+      "phases": {},
+      "acquired": {
+        "ticket": 199,
+        "afterMs": 7709.375
+      },
+      "draw": {
+        "sequence": 5418,
+        "elapsed": 2147.598709451773,
+        "afterMs": 7720.2900390625,
+        "bodyId": 8,
+        "relativeTime": 0
+      }
+    },
+    "firstStrike": {
+      "request": 101,
+      "ticket": 200,
+      "effectiveTime": 2165.7987094518394,
+      "minSequence": 32808,
+      "initialApplied": 32704,
+      "initialReceived": 32736,
+      "appliedAfterMs": 6165.699951171875,
+      "readyAfterMs": 8850.829833984375,
+      "phases": {},
+      "acquired": {
+        "ticket": 201,
+        "afterMs": 8904.619873046875
+      },
+      "draw": {
+        "sequence": 5456,
+        "elapsed": 2172.598709451864,
+        "afterMs": 8916.27978515625,
+        "bodyId": 8,
+        "relativeTime": 0
+      }
+    }
+  },
+  "diagnostics": {
+    "pageErrors": [],
+    "consoleErrors": [
+      {
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:5298/favicon.ico"
+      },
+      {
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:5298/favicon.ico"
+      }
+    ],
+    "httpErrors": []
+  },
+  "failures": [],
+  "hiring": [
+    {
+      "id": "event-9",
+      "type": "HiringConfirmed",
+      "count": 1,
+      "cost": 40,
+      "simulationTime": 15.94999999999974
+    },
+    {
+      "id": "event-40",
+      "type": "HiringConfirmed",
+      "count": 1,
+      "cost": 40,
+      "simulationTime": 599.9999999999613
+    },
+    {
+      "id": "event-66",
+      "type": "HiringConfirmed",
+      "count": 1,
+      "cost": 40,
+      "simulationTime": 1199.9999999994689
+    },
+    {
+      "id": "event-99",
+      "type": "HiringConfirmed",
+      "count": 1,
+      "cost": 40,
+      "simulationTime": 1799.9999999989104
+    },
+    {
+      "id": "event-120",
+      "type": "HiringConfirmed",
+      "count": 1,
+      "cost": 40,
+      "simulationTime": 2399.9999999993147
+    }
+  ],
+  "delivery": {
+    "id": "event-75",
+    "type": "CrateDelivered",
+    "workerId": "worker-18",
+    "targetId": "crate-21",
+    "species": "platano",
+    "multiplyIncome": {
+      "n": "0",
+      "d": "1"
+    },
+    "simulationTime": 1349.5999999993328
+  },
+  "gameOver": {
+    "id": "event-133",
+    "type": "GameOver",
+    "simulationTime": 2791.719214150257
+  },
+  "program": [
+    {
+      "actor": 10,
+      "body": 2,
+      "kind": 26,
+      "purpose": "center",
+      "ticket": 52,
+      "frame": 1226,
+      "age": 0
+    },
+    {
+      "actor": 10,
+      "body": 2,
+      "kind": 27,
+      "purpose": "center",
+      "ticket": 54,
+      "frame": 1284,
+      "age": 0
+    },
+    {
+      "actor": 10,
+      "body": 2,
+      "kind": 26,
+      "purpose": "center",
+      "ticket": 56,
+      "frame": 1291,
+      "age": 0
+    },
+    {
+      "actor": 10,
+      "body": 2,
+      "kind": 27,
+      "purpose": "center",
+      "ticket": 58,
+      "frame": 1294,
+      "age": 0
+    },
+    {
+      "actor": 10,
+      "body": 2,
+      "kind": 26,
+      "purpose": "retreat",
+      "ticket": 60,
+      "frame": 1308,
+      "age": 0
+    },
+    {
+      "actor": 17,
+      "body": 4,
+      "kind": 26,
+      "purpose": "center",
+      "ticket": 119,
+      "frame": 2593,
+      "age": 0
+    },
+    {
+      "actor": 17,
+      "body": 4,
+      "kind": 27,
+      "purpose": "center",
+      "ticket": 121,
+      "frame": 2628,
+      "age": 0
+    },
+    {
+      "actor": 17,
+      "body": 4,
+      "kind": 26,
+      "purpose": "center",
+      "ticket": 123,
+      "frame": 2631,
+      "age": 0
+    },
+    {
+      "actor": 17,
+      "body": 4,
+      "kind": 27,
+      "purpose": "center",
+      "ticket": 125,
+      "frame": 2641,
+      "age": 0
+    },
+    {
+      "actor": 17,
+      "body": 4,
+      "kind": 26,
+      "purpose": "center",
+      "ticket": 127,
+      "frame": 2645,
+      "age": 0
+    },
+    {
+      "actor": 17,
+      "body": 4,
+      "kind": 27,
+      "purpose": "center",
+      "ticket": 129,
+      "frame": 2653,
+      "age": 0
+    },
+    {
+      "actor": 17,
+      "body": 4,
+      "kind": 26,
+      "purpose": "retreat",
+      "ticket": 131,
+      "frame": 2657,
+      "age": 0
+    },
+    {
+      "actor": 22,
+      "body": 6,
+      "kind": 26,
+      "purpose": "center",
+      "ticket": 173,
+      "frame": 4017,
+      "age": 0
+    },
+    {
+      "actor": 22,
+      "body": 6,
+      "kind": 27,
+      "purpose": "center",
+      "ticket": 175,
+      "frame": 4050,
+      "age": 0
+    },
+    {
+      "actor": 22,
+      "body": 6,
+      "kind": 26,
+      "purpose": "center",
+      "ticket": 177,
+      "frame": 4061,
+      "age": 0
+    },
+    {
+      "actor": 22,
+      "body": 6,
+      "kind": 27,
+      "purpose": "center",
+      "ticket": 179,
+      "frame": 4063,
+      "age": 0
+    },
+    {
+      "actor": 22,
+      "body": 6,
+      "kind": 26,
+      "purpose": "center",
+      "ticket": 181,
+      "frame": 4073,
+      "age": 0
+    },
+    {
+      "actor": 22,
+      "body": 6,
+      "kind": 27,
+      "purpose": "center",
+      "ticket": 183,
+      "frame": 4075,
+      "age": 0
+    },
+    {
+      "actor": 22,
+      "body": 6,
+      "kind": 26,
+      "purpose": "center",
+      "ticket": 185,
+      "frame": 4087,
+      "age": 0
+    },
+    {
+      "actor": 22,
+      "body": 6,
+      "kind": 27,
+      "purpose": "center",
+      "ticket": 187,
+      "frame": 4089,
+      "age": 0
+    },
+    {
+      "actor": 22,
+      "body": 6,
+      "kind": 26,
+      "purpose": "retreat",
+      "ticket": 189,
+      "frame": 4095,
+      "age": 0
+    },
+    {
+      "actor": 24,
+      "body": 8,
+      "kind": 26,
+      "purpose": "center",
+      "ticket": 199,
+      "frame": 5418,
+      "age": 0
+    },
+    {
+      "actor": 24,
+      "body": 8,
+      "kind": 27,
+      "purpose": "center",
+      "ticket": 201,
+      "frame": 5456,
+      "age": 0
+    },
+    {
+      "actor": 24,
+      "body": 8,
+      "kind": 26,
+      "purpose": "center",
+      "ticket": 203,
+      "frame": 5459,
+      "age": 0
+    },
+    {
+      "actor": 24,
+      "body": 8,
+      "kind": 27,
+      "purpose": "center",
+      "ticket": 205,
+      "frame": 5468,
+      "age": 0
+    },
+    {
+      "actor": 24,
+      "body": 8,
+      "kind": 26,
+      "purpose": "center",
+      "ticket": 207,
+      "frame": 5471,
+      "age": 0
+    },
+    {
+      "actor": 24,
+      "body": 8,
+      "kind": 27,
+      "purpose": "center",
+      "ticket": 209,
+      "frame": 5481,
+      "age": 0
+    },
+    {
+      "actor": 24,
+      "body": 8,
+      "kind": 26,
+      "purpose": "center",
+      "ticket": 211,
+      "frame": 5484,
+      "age": 0
+    },
+    {
+      "actor": 24,
+      "body": 8,
+      "kind": 27,
+      "purpose": "center",
+      "ticket": 213,
+      "frame": 5494,
+      "age": 0
+    },
+    {
+      "actor": 24,
+      "body": 8,
+      "kind": 26,
+      "purpose": "retreat",
+      "ticket": 215,
+      "frame": 5497,
+      "age": 0
+    },
+    {
+      "actor": 26,
+      "body": 10,
+      "kind": 26,
+      "purpose": "center",
+      "ticket": 225,
+      "frame": 6791,
+      "age": 0
+    },
+    {
+      "actor": 26,
+      "body": 10,
+      "kind": 27,
+      "purpose": "center",
+      "ticket": 227,
+      "frame": 6826,
+      "age": 0
+    },
+    {
+      "actor": 26,
+      "body": 10,
+      "kind": 26,
+      "purpose": "retreat",
+      "ticket": 229,
+      "frame": 6829,
+      "age": 0
+    }
+  ],
+  "lionSuccessorWait": {
+    "ticket": 206,
+    "priorFrame": 5470,
+    "sourceSequence": 33099,
+    "elapsed": 2189.9487094519272,
+    "pipelineToCaptureMs": 5858.400146484375,
+    "frame": [
+      {
+        "stage": "send-start",
+        "ms": -568.224853515625
+      },
+      {
+        "stage": "posted",
+        "ms": -558.6650390625
+      },
+      {
+        "stage": "received",
+        "ms": -512.385009765625
+      },
+      {
+        "stage": "resource-start",
+        "ms": -475.349853515625,
+        "waiting": false,
+        "unknown": []
+      },
+      {
+        "stage": "resources-ready",
+        "ms": -475.27001953125
+      },
+      {
+        "stage": "admitted",
+        "ms": -448.949951171875
+      }
+    ]
+  }
+}

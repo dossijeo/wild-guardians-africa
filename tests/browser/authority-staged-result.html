@@ -1,0 +1,78 @@
+<!doctype html><meta charset="utf-8"><title>Authority result before notification</title>
+<pre id="result">Ready</pre>
+<script type="module">
+import {createAuthorityDispatchFence} from '../../src/simulation/authority-dispatch-fence.js';
+import {createSimulationAuthorityClient} from '../../src/simulation/simulation-authority-client.js';
+import {savedNativeAuthorityOptions} from '../../src/simulation/native-authority-checkpoint.js';
+
+async function audit(snapshot,mode){
+ if(!crossOriginIsolated)throw Error('Cross-origin isolation required');
+ if(!['error','silent','unstamped'].includes(mode))throw Error('Expected error, silent or unstamped loss mode');
+ const options=savedNativeAuthorityOptions(snapshot),initial=JSON.parse(snapshot);
+ const worker=initial.workers.find(w=>w.nativeTaskAction?.kind==='harvest');
+ if(!worker||!options.nativeWorkerLifecycle)throw Error('Expected a native Harvest checkpoint');
+ const fence=createAuthorityDispatchFence(),terminal=[];let replacement,recoveredAt;
+ const common={...options,nativeAuthorityCheckpoints:true,runningAuthorityRecovery:true,incrementalPublications:true};
+ const source=new URL('./authority-staged-result-worker.js',import.meta.url);
+ source.searchParams.set('loss',mode);
+ const control=createSimulationAuthorityClient({...common,session:'staged-control'});
+ const candidate=createSimulationAuthorityClient({...common,session:'staged-cut',dispatchFence:fence,superviseWorker:true,
+  workerFactory:()=>new Worker(source,{type:'module'}),
+  onTerminalFailure:(error,details)=>terminal.push({message:error.message,...details})});
+ const send=(client,command)=>{const request=client.submit(command);if(!request.accepted)throw Error(request.reason);return request.result;};
+ try{
+  await Promise.all([candidate.ready,control.ready]);
+  const [baseline]=await Promise.all([send(candidate,{kind:'snapshot'}),send(control,{kind:'snapshot'})]);
+  const command={kind:'advance',seconds:.05,nightFastForward:false};
+  for(let i=0;i<15;i++){
+   const sentAt=performance.now();
+   const [received,reference]=await Promise.all([send(candidate,command).then(staged=>({staged}),error=>({error})),send(control,command)]);
+   if(received.error){
+    const loss=terminal[0];
+    if(mode!=='unstamped'||terminal.length!==1||!loss.lostWorker||loss.completedAdvance!==undefined||
+       !received.error.message.includes('QA authority loss before shared-result stamp')||
+       !reference.authorityRecovery?.running||candidate.submit({kind:'snapshot'}).accepted)
+     throw received.error;
+    return {browser:navigator.userAgent,scope:'Browser Worker and WASM; not Hosted replacement or WebGPU',mode,
+     actor:worker.id,baseline:{sequence:baseline.sequence,elapsed:baseline.elapsed},
+     reference:{sequence:reference.sequence,elapsed:reference.elapsed},resultAccepted:false,...loss};
+   }
+   const {staged}=received;
+   if(mode==='unstamped'&&fence.hasClaimedAdvance(staged.hostedDispatchTicket)&&staged.authorityRecovery?.running)
+    throw Error('Accepted a result without its publication stamp');
+   for(const field of ['sequence','elapsed','snapshot','events','residency','authorityRecovery'])
+    if(JSON.stringify(staged[field])!==JSON.stringify(reference[field]))throw Error('Recovered result diverged: '+field);
+    if(fence.hasClaimedAdvance(staged.hostedDispatchTicket)&&staged.authorityRecovery?.running){
+     recoveredAt=performance.now()-sentAt;
+    candidate.settleTerminalAdvance(staged.hostedDispatchTicket,staged);
+    const loss=terminal[0];
+     if(terminal.length!==1||!loss.lostWorker||!loss.completedAdvance?.staged||loss.completedAdvance.ticket!==staged.hostedDispatchTicket||loss.completedAdvance.sequence!==staged.sequence||
+        loss.completedAdvance.elapsed!==staged.elapsed||
+        !(mode==='silent'?loss.message==='Simulation authority stopped responding':loss.message.includes('QA authority loss')))
+      throw Error('No exact staged loss receipt');
+     if(!fence.seal(staged.hostedDispatchTicket,{allowPostedAdvance:true,allowStagedAdvance:true}))throw Error('Could not seal the recovered dispatch');
+     const {checkpoint}=staged.authorityRecovery;
+     const boundary=JSON.parse(checkpoint.snapshot??staged.snapshot);
+     const recovered={...boundary,workerNativeAuthorityCheckpoint:checkpoint.nativeAuthorityCheckpoint,workerRaidWaitBindings:checkpoint.raidWaitBindings};
+     replacement=createSimulationAuthorityClient({...savedNativeAuthorityOptions(JSON.stringify(recovered)),session:'staged-replacement',nativeAuthorityCheckpoints:true});
+     await replacement.ready;
+     const first=await send(replacement,{kind:'snapshot',nativeAuthorityCheckpoint:true});
+     const before=boundary.workers.find(w=>w.id===worker.id),after=JSON.parse(first.snapshot).workers.find(w=>w.id===worker.id);
+     if(first.elapsed!==staged.elapsed||!before||!after||JSON.stringify(before)!==JSON.stringify(after)||first.events.length)
+      throw Error('Replacement failed to preserve the recovered actor or emitted a new event');
+     if(JSON.stringify(first.nativeAuthorityCheckpoint?.spatialState)!==JSON.stringify(checkpoint.nativeAuthorityCheckpoint.spatialState))
+      throw Error('Replacement did not reconstruct the recovered spatial state');
+     return {browser:navigator.userAgent,scope:'Browser Worker and WASM; not Hosted replacement or WebGPU',actor:worker.id,
+      mode,recoveryMs:recoveredAt,initialElapsed:initial.elapsed,referenceEqual:true,dispatchStillClaimed:true,signalSent:false,...loss,
+      replacement:{elapsed:first.elapsed,actorEqual:true,spatialStateEqual:true,events:first.events.length}};
+   }
+  }
+  throw Error('No eligible staged result');
+ }finally{replacement?.dispose();candidate.dispose();control.dispose();}
+}
+window.auditAuthorityStagedResult=async(url,mode='error')=>{
+ try{const response=await fetch(url);if(!response.ok)throw Error('Checkpoint unavailable');const result=await audit(await response.text(),mode);
+  document.querySelector('#result').textContent=JSON.stringify(result,null,2);return result;
+ }catch(error){document.querySelector('#result').textContent=String(error.stack??error);throw error;}
+};
+</script>

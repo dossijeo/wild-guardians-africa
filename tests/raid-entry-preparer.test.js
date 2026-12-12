@@ -8,6 +8,11 @@ import {Navigation} from '../src/world/navigation.js';
 import {createOpeningWorld} from '../tools/check_opening.mjs';
 const group=['warthog','hyena','buffalo','lion','rhino'];
 function fakeWorker(){return {requests:[],postMessage(data){this.requests.push(data);},terminate(){this.terminated=true;}};}
+function spawnScheduledNight(state,nav){
+ assert.equal(spawnRaid(state,state.nightPlan,nav),true);
+ // Game records this result when it consumes the plan at the night boundary.
+ state.nightPlan.done=true;
+}
 function prepareFixture(){
  const {s,nav}=createOpeningWorld();s.nightPlan={at:400,group,done:false};
  nav.setActiveBounds([-48,-48,192,144]);nav.setRaidView({x:110,z:20},s.structures[0]);
@@ -20,7 +25,7 @@ for(const biome of ['sabana','gran-rio','manglares','volcanes','gran-canon','des
  const original=serialize(s),worker=fakeWorker(),preparer=new RaidEntryPreparer(nav,{createWorker:()=>worker});preparer.update(s);
  worker.onmessage({data:computeRaidEntry(worker.requests[0])});assert.equal(serialize(s),original,'Preparation must not change the game, RNG or routes');
  const reference=deserialize(original),referenceNav=new Navigation(s.seed,s.biome,nav.profile);referenceNav.setState(reference);referenceNav.setActiveBounds(nav.activeBounds);referenceNav.setRaidView(nav.raidView.eye,nav.raidView.target);
- spawnRaid(reference,{group},referenceNav);spawnRaid(s,{group},nav);
+ spawnScheduledNight(reference,referenceNav);spawnScheduledNight(s,nav);
  assert.equal(serialize(s),serialize(reference));assert.equal(preparer.stats.used,1);preparer.dispose();assert.equal(nav.preparedRaidEntry,undefined);
 });
 for(const change of ['camera','bounds','geometry','group','collapse','rng'])test(`${change}: obsolete worker replies cannot supply an entry`,()=>{
@@ -50,6 +55,6 @@ test('prepared camera failure still uses the original boundary fallback and RNG'
  worker.onmessage({data:{...worker.requests[0],entry:null}});preparer.update(s);
  const reply=computeRaidEntry(worker.requests[1]);assert.ok(reply.entry);worker.onmessage({data:reply});
  const reference=deserialize(serialize(s)),referenceNav=new Navigation(s.seed,s.biome,nav.profile);referenceNav.setState(reference);referenceNav.setActiveBounds(nav.activeBounds);referenceNav.setRaidView(nav.raidView.eye,nav.raidView.target);
- spawnRaid(reference,{group},referenceNav);spawnRaid(s,{group},nav);
+ spawnScheduledNight(reference,referenceNav);spawnScheduledNight(s,nav);
  assert.ok(s.raid);assert.equal(preparer.stats.used,1);assert.equal(serialize(s),serialize(reference));preparer.dispose();
 });

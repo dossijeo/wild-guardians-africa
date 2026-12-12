@@ -1,0 +1,75 @@
+{
+  "integrationBase": "2bfb6c16cd34b7555cbe747c09daed3c6aa2dc67",
+  "scope": "Cold Hosted reload in Edge and NVIDIA Turing from two version-4 checkpoints captured by the production authority and serialized after a paid village during Farm23. The saves were produced with deterministic Draw.",
+  "common": {
+    "savedElapsed": 1.5500000000000012,
+    "worker": "worker-4",
+    "person": "person-3",
+    "savedWalkPhase": 0.37500000000000033,
+    "checkpointVersion": 4,
+    "firstFarmAge": 0,
+    "firstFarmAtSavedElapsed": true,
+    "savedPoseAndPhasesRetainedDuringReady": true,
+    "savedPoseAndPhasesRetainedAtFirstSubmit": true,
+    "bodyFromFarmToIdle": 1,
+    "restoredVillages": 2,
+    "restoredPolygonOwners": 17,
+    "nativeTopologyAndChunkKeysExact": true,
+    "ledgerBalance": 149970,
+    "replayedPurchaseOrHire": false
+  },
+  "physical": [
+    {
+      "biome": "gran-canon",
+      "seed": 712,
+      "savedPosition": [-43.665836791992184, 78],
+      "heldReadyMs": 213.35500000044703,
+      "height": 3.1799999713897704,
+      "ground": 2.359999895095825,
+      "firstFarmDraw": 39,
+      "continuedFarmDraw": {"sequence": 44, "age": 0.25},
+      "pickedWorker": "worker-4",
+      "firstIdleDraw": {"sequence": 1039, "elapsed": 102.95000000000049, "position": [-26, 136.5806121826172]},
+      "drawsAtDrain": 3228,
+      "runtimeErrors": []
+    },
+    {
+      "biome": "manglares",
+      "seed": 123,
+      "savedPosition": [56.9618234166829, 11.85249700885814],
+      "heldReadyMs": 203.33500000089407,
+      "height": 3.319999933242798,
+      "ground": 3.319999933242798,
+      "firstFarmDraw": 43,
+      "continuedFarmDraw": {"sequence": 48, "age": 0.25},
+      "pickedWorker": "worker-4",
+      "yaw": {"saved": 0.2532615634587372, "firstMovementKnot": 0.2532615634587381, "packedAtAgeZero": 0.2532615661621094},
+      "firstIdleDraw": {"sequence": 383, "elapsed": 36.450000000000344, "position": [85, 13.585413932800293]},
+      "drawsAtDrain": 1254,
+      "runtimeErrors": []
+    }
+  ],
+  "validationNotes": {
+    "browserConsole": "One HTTP 404 without its URL in each successful session.",
+    "probeCorrection": "The initial Manglares assertion compared the first movement knot to the saved heading. The final probe uses the age-zero packed table decoder and asserts its exact Float32 value together with the original double in the source reference.",
+    "publicCheckpointControls": {"passed": 5, "failed": 0, "biomes": ["sabana", "volcanes", "gran-rio", "gran-canon", "manglares"]}
+  },
+  "pendingCanyonSite": {
+    "position": [-94, 164],
+    "residentRegionsProbed": [24, 42, 72],
+    "legacyAndNativeRouteStatus": "unknown",
+    "nativeConnectivityStatus": "unknown",
+    "reachableWeakComponents": {"existingVillage": 1, "candidateVillage": 7},
+    "frontiers": "Both components remain open in all three windows."
+  },
+  "evidenceSha256": {
+    "wet-village-cold-save-origin.tap": "c23e27a99844a300813a0a77eb1f891a34b1268b3701ff685fad5190bc4b50a3",
+    "wet-village-gran-canon-712-cold-v4.json": "2fcaec5680af1cf32510bf46a0808e00306b4d8753cb56a635d94ef537f70aa7",
+    "wet-village-manglares-123-cold-v4.json": "b002f6136e92b560c8ffaa62c274347005b828dd20d872e13b252283dae77403",
+    "wading-cold-physical-gran-canon.json": "4c1a62646c9e87f1c37ff7805048dbcfa070982401232f3097a9ce2ae76801ba",
+    "wading-cold-physical-manglares.json": "bde72f413e3439138b65aba7532e6408ec12b3ceb5ddf2b72a6e391e852598fa",
+    "wet-village-public-persistence.tap": "4b7b5e6df8e39315287370878cd4e445cc7a16410fc73bda03707a73584cb26e",
+    "native-village-public-persistence-inland.tap": "49cc4a3383de7230816a21a7e0c0d51cc709f922dfcfd0c0d50076d9db3564b2",
+    "resolve-canyon-village-connectivity.log": "a98623a3ea8399946b0d0e3edf371d2e3501e4a57e29e555b23204d2c914c2b1"
+  }
+}

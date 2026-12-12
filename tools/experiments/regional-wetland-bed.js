@@ -1,5 +1,6 @@
 // Packed regional optical depth and shore distance, matching natural-water-edges.
 // Called by the regional worker while it already samples the coverage mask.
+export const regionalWetlandSurfaceY=3.34;
 export function createRegionalWetlandBed(bounds,width,height,level){
  if(![level,bounds.minX,bounds.minZ,bounds.maxX,bounds.maxZ].every(Number.isFinite)||!Number.isInteger(width)||!Number.isInteger(height)||width<2||height<2||width*height>262144||bounds.maxX<=bounds.minX||bounds.maxZ<=bounds.minZ)throw Error('Invalid regional wetland bed');
  const span=(1-.61)*3,lo=level-span,bytes=new Uint8Array(width*height*4);

@@ -1,0 +1,379 @@
+{
+  "scope": "Continuous authority vs restoration of its captured checkpoint; ordinary Hosted pacing after capture",
+  "revision": "2c901891ad3bbe01cf126d420f3c10f77ef03cf1",
+  "liveStartupPacing": "quarter-rate wall clock until capture",
+  "terminalObservation": "confirmed gate closure",
+  "fixtureSha256": "4909d3e6963110cdb61149e5c3e9c52f1dffff0e28eb10ddf8e3db8b49ac2444",
+  "cutElapsed": 260.95000000002415,
+  "verifiedSavedOrigins": true,
+  "sameOutcome": true,
+  "sameEvents": true,
+  "sameDrawStages": true,
+  "sameEventTimes": false,
+  "sameDrawTimes": false,
+  "remainingApproach": {
+    "live": 37.12530185763325,
+    "reload": 37.12530185763325,
+    "reloadMinusLive": 0
+  },
+  "firstTimingDifference": {
+    "acquisition": {
+      "index": 1,
+      "live": 301.4499999999873,
+      "reload": 300.4999999999882,
+      "reloadMinusLive": -0.949999999999136
+    },
+    "submittedFrame": {
+      "index": 1,
+      "live": 301.4499999999873,
+      "reload": 300.4999999999882,
+      "reloadMinusLive": -0.949999999999136
+    },
+    "event": {
+      "index": 0,
+      "live": 302.9999999999859,
+      "reload": 302.04999999998677,
+      "reloadMinusLive": -0.949999999999136
+    }
+  },
+  "firstStrikeAdmission": {
+    "live": {
+      "clock": {
+        "approachProgramEnd": 298.0753018576574,
+        "dispatch": 298.1499999999903,
+        "prepared": 298.1499999999903,
+        "ready": 300.8999999999878,
+        "acquired": 301.4499999999873,
+        "firstDraw": 301.4499999999873
+      },
+      "simulationSeconds": {
+        "programEndToDispatch": 0.07469814233292027,
+        "dispatchToPrepare": 0,
+        "prepareToReady": 2.749999999997499,
+        "readyToAcquire": 0.5499999999994998,
+        "acquireToDraw": 0
+      },
+      "wallMilliseconds": {
+        "prepareToReady": 2815.98486328125,
+        "readyToResult": 552.97509765625,
+        "drawOpportunity": 32.43994140625,
+        "quiescence": 518.469970703125,
+        "injectedFence": 509.125
+      }
+    },
+    "reload": {
+      "clock": {
+        "approachProgramEnd": 298.0753018576574,
+        "dispatch": 298.09999999999036,
+        "prepared": 298.09999999999036,
+        "ready": 299.99999999998863,
+        "acquired": 300.4999999999882,
+        "firstDraw": 300.4999999999882
+      },
+      "simulationSeconds": {
+        "programEndToDispatch": 0.024698142332965745,
+        "dispatchToPrepare": 0,
+        "prepareToReady": 1.899999999998272,
+        "readyToAcquire": 0.49999999999954525,
+        "acquireToDraw": 0
+      },
+      "wallMilliseconds": {
+        "prepareToReady": 1934.52001953125,
+        "readyToResult": 543.159912109375,
+        "drawOpportunity": 23.800048828125,
+        "quiescence": 517.10986328125,
+        "injectedFence": 507.169921875
+      }
+    },
+    "reloadMinusLive": {
+      "clock": {
+        "approachProgramEnd": 0,
+        "dispatch": -0.049999999999954525,
+        "prepared": -0.049999999999954525,
+        "ready": -0.8999999999991815,
+        "acquired": -0.949999999999136,
+        "firstDraw": -0.949999999999136
+      },
+      "simulationSeconds": {
+        "programEndToDispatch": -0.049999999999954525,
+        "dispatchToPrepare": 0,
+        "prepareToReady": -0.8499999999992269,
+        "readyToAcquire": -0.049999999999954525,
+        "acquireToDraw": 0
+      },
+      "wallMilliseconds": {
+        "prepareToReady": -881.46484375,
+        "readyToResult": -9.815185546875,
+        "drawOpportunity": -8.639892578125,
+        "quiescence": -1.360107421875,
+        "injectedFence": -1.955078125
+      }
+    }
+  },
+  "live": {
+    "rawSha256": "292861a1e0487cc99d713ad0654e657334728e5dfcbe4e0314e1d29e98371ef6",
+    "outcome": {
+      "hp": 560,
+      "workers": [
+        [
+          "worker-21",
+          "person-20",
+          "home"
+        ]
+      ],
+      "crops": [
+        "plant-3",
+        "plant-5"
+      ],
+      "gateOpening": 0
+    },
+    "events": [
+      {
+        "type": "AnimalLogicalHit",
+        "targetId": "structure-2",
+        "attackId": "attack-38",
+        "simulationTime": 302.9999999999859
+      },
+      {
+        "type": "AnimalLogicalHit",
+        "targetId": "structure-2",
+        "attackId": "attack-42",
+        "simulationTime": 311.699999999978
+      },
+      {
+        "type": "AnimalRetreating",
+        "targetId": "animal-28",
+        "simulationTime": 311.719999999978
+      },
+      {
+        "type": "RaidEnded",
+        "simulationTime": 327.68999999996345
+      }
+    ],
+    "stages": [
+      {
+        "kind": 26,
+        "purpose": "center",
+        "targetId": 2,
+        "executionEpoch": 260.9000000000242,
+        "elapsed": 260.9000000000242
+      },
+      {
+        "kind": 27,
+        "purpose": "center",
+        "targetId": 2,
+        "executionEpoch": 301.4499999999873,
+        "elapsed": 301.4499999999873
+      },
+      {
+        "kind": 26,
+        "purpose": "center",
+        "targetId": 2,
+        "executionEpoch": 304.59999999998445,
+        "elapsed": 304.59999999998445
+      },
+      {
+        "kind": 27,
+        "purpose": "center",
+        "targetId": 2,
+        "executionEpoch": 307.14999999998213,
+        "elapsed": 307.14999999998213
+      },
+      {
+        "kind": 26,
+        "purpose": "retreat",
+        "targetId": null,
+        "executionEpoch": 313.1999999999766,
+        "elapsed": 313.1999999999766
+      }
+    ],
+    "absence": {
+      "kind": "raid-draw-absent",
+      "actorId": 28,
+      "elapsed": 327.9899999999635,
+      "sequence": 458
+    },
+    "drain": {
+      "kind": "draw-drained",
+      "harvestEpochs": [],
+      "gateEpochs": [
+        "11da08dd-32be-4d05-af12-81fae4188028/1"
+      ],
+      "maxElapsed": 337.07545043941656,
+      "maxSequence": 461,
+      "maxHarvestAge": null
+    },
+    "terminalGate": {
+      "submission": {
+        "kind": "gate-submitted",
+        "receipt": {
+          "version": 1,
+          "sequence": 459,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "11da08dd-32be-4d05-af12-81fae4188028/1",
+            "nativeSession": 1,
+            "ticket": 17,
+            "effectiveTime": 327.9899999999635
+          },
+          "elapsed": 327.9899999999635,
+          "gateIds": [
+            7
+          ]
+        },
+        "at": 1796235552867.23
+      },
+      "elapsed": 333.48999999996477,
+      "opening": 0
+    }
+  },
+  "reload": {
+    "rawSha256": "06f3af7ed0778e4d906190907523c7467bfadfb4b9d5366f05e87f50b1c2da59",
+    "outcome": {
+      "hp": 560,
+      "workers": [
+        [
+          "worker-21",
+          "person-20",
+          "home"
+        ]
+      ],
+      "crops": [
+        "plant-3",
+        "plant-5"
+      ],
+      "gateOpening": 0
+    },
+    "events": [
+      {
+        "type": "AnimalLogicalHit",
+        "targetId": "structure-2",
+        "attackId": "attack-38",
+        "simulationTime": 302.04999999998677
+      },
+      {
+        "type": "AnimalLogicalHit",
+        "targetId": "structure-2",
+        "attackId": "attack-42",
+        "simulationTime": 309.74999999997976
+      },
+      {
+        "type": "AnimalRetreating",
+        "targetId": "animal-28",
+        "simulationTime": 309.76999999997975
+      },
+      {
+        "type": "RaidEnded",
+        "simulationTime": 325.7899999999652
+      }
+    ],
+    "stages": [
+      {
+        "kind": 26,
+        "purpose": "center",
+        "targetId": 2,
+        "executionEpoch": 260.95000000002415,
+        "elapsed": 260.95000000002415
+      },
+      {
+        "kind": 27,
+        "purpose": "center",
+        "targetId": 2,
+        "executionEpoch": 300.4999999999882,
+        "elapsed": 300.4999999999882
+      },
+      {
+        "kind": 26,
+        "purpose": "center",
+        "targetId": 2,
+        "executionEpoch": 303.59999999998536,
+        "elapsed": 303.59999999998536
+      },
+      {
+        "kind": 27,
+        "purpose": "center",
+        "targetId": 2,
+        "executionEpoch": 305.1999999999839,
+        "elapsed": 305.1999999999839
+      },
+      {
+        "kind": 26,
+        "purpose": "retreat",
+        "targetId": null,
+        "executionEpoch": 311.29999999997835,
+        "elapsed": 311.29999999997835
+      }
+    ],
+    "absence": {
+      "kind": "raid-draw-absent",
+      "actorId": 28,
+      "elapsed": 326.08999999996524,
+      "sequence": 467
+    },
+    "drain": {
+      "kind": "draw-drained",
+      "harvestEpochs": [],
+      "gateEpochs": [
+        "ce02d2b5-ba57-4531-a24c-5639f4c649e8/1"
+      ],
+      "maxElapsed": 332.0899999999666,
+      "maxSequence": 470,
+      "maxHarvestAge": null
+    },
+    "terminalGate": {
+      "submission": {
+        "kind": "gate-submitted",
+        "receipt": {
+          "version": 1,
+          "sequence": 468,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "ce02d2b5-ba57-4531-a24c-5639f4c649e8/1",
+            "nativeSession": 1,
+            "ticket": 15,
+            "effectiveTime": 326.08999999996524
+          },
+          "elapsed": 326.08999999996524,
+          "gateIds": [
+            7
+          ]
+        },
+        "at": 1796235652788.115
+      },
+      "elapsed": 332.0899999999666,
+      "opening": 0
+    }
+  },
+  "comparatorExit": 1,
+  "qualification": {
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing",
+      "device": "",
+      "description": "",
+      "imageCopyPreparation": {
+        "version": 1,
+        "formats": [
+          "rgba8unorm",
+          "rgba8unorm-srgb"
+        ],
+        "completed": true,
+        "milliseconds": 98.57000000000698
+      }
+    },
+    "originalFixtureSha256": "ddcbaa807a9cf12ba79d509ce621cd956835aa44b58b8e8a33d8e8d100fdd159",
+    "heldFence": "The QA harness adds a 500 ms hold after reaching the real Draw quiescence fence in each run.",
+    "settledOrdinaryReload": true,
+    "browserErrors": {
+      "live": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "reload": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    },
+    "scope": "One physical pair at the same saved cut. Stage timings locate the difference without identifying the cause of the variation inside preparation."
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "date": "2026-12-05",
+  "base": "2f0f4a080a68aa097b172535adc85e11b7445eff",
+  "scope": "A6. Derrumbes de Zarzas en distintos subpasos de una misma orden de avance.",
+  "fixture": "tests/fixtures/desierto983-native-idle-solid-wall.json.gz",
+  "baseline": {
+    "error": "Native wall ruin cannot share another advance owner",
+    "receipt": ".cache/a6-pending-wall-ruin/two-wall-publications-in-advance.tap"
+  },
+  "deterministic": {
+    "test": "the Hosted clock publishes each Zarzas substep in a single advance",
+    "testFile": "tests/native-gate-removal-authority.test.js",
+    "stepSeconds": 0.2,
+    "elapsedAdvanceSeconds": 1,
+    "withTwoWalls": {"eventOffsetsSeconds": [0.7, 0.72], "dispatchSecondsAtCuts": [0.2, 0.1]},
+    "withShieldExpiry": {"eventOffsetsSeconds": [0.705, 0.72], "substepTailSeconds": 0.015}
+  },
+  "regression": {
+    "passed": 380,
+    "failed": 0,
+    "skipped": 0,
+    "receipt": ".cache/a6-pending-wall-ruin/partition-wall-regression.tap",
+    "webgpuWorkerProductBuild": "passed",
+    "buildReceipt": ".cache/a6-pending-wall-ruin/partition-wall-product.log"
+  },
+  "hardware": {
+    "entry": "Continuar, Edge, WebGPU Worker y Draw remoto en NVIDIA",
+    "preparation": "Se ajustan los temporizadores de los dos derrumbes antes de cargar el guardado. La cadencia de Hosted es la ordinaria.",
+    "wasmSHA256": "8194458428cc8e02798ec7d0d45a0f31b2b8d814451701ff480f7e9e7e5c63d1",
+    "preparedSaveSHA256": "a58e1b58248a669940c10866130d065340296d6682d6f93afe01edac276208a8",
+    "cuts": [
+      {"wall": "structure-749", "effectiveTime": 60.37, "requestedSeconds": 0.05, "remainingSeconds": 0.03, "ticket": 9, "publication": 549, "firstDraw": 165},
+      {"wall": "structure-774", "effectiveTime": 60.39, "requestedSeconds": 0.03, "remainingSeconds": 0.01, "ticket": 10, "publication": 550, "firstDraw": 167}
+    ],
+    "checkpointWallOwners": [],
+    "drainedFrame": 182,
+    "errors": [],
+    "receipt": ".cache/a6-pending-wall-ruin/partition-wall-browser.json"
+  }
+}

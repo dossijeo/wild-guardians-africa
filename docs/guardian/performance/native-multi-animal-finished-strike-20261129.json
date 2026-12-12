@@ -1,0 +1,2335 @@
+{
+  "baseline": "1691f2b1fd9442389af36da7046cd31df7ba3bf3",
+  "fixture": "tests/fixtures/sabana712-d6-native-multi-reservation.json.gz",
+  "fixtureSHA256": "fb2fc1dd416086539159976f3d2d791d70a66112d5f24f9a01deb01311dc439d",
+  "test": "tests/native-animal-finished-strikes.test.mjs",
+  "sharedCenterRuinStrikeTerminalRecovery": {
+    "integrationBase": "98bd4ac0edd45c931dc3c7e188bb75ea2d818d18",
+    "fixture": "tests/fixtures/sabana712-d6-center-overlapping-strikes.json.gz",
+    "test": "tests/native-animal-crop-cohort-control.test.mjs",
+    "scope": "Terminal loss after the polygon removal GO, before the original Draw submits it. The controlled strike still has time remaining at the recovery boundary.",
+    "authorityBaseline": {"at": 215.46000000001868, "retired": true, "heldActor": 68, "terminalCohort": null, "receiptSha256": "bafa778e3cc1f652e7f8efe8dee076ee0725b2097f9dc5b1f94a69d54b80ed71"},
+    "beforeSurfaceFix": {"error": "Route recovery needs its replayed publication and current Draw", "receiptSha256": "0365ddc6603765753c89d098d9e0ff3b95ddd1fea9f3fda5453e9502c05822bf"},
+    "wasmAndDraw": {
+      "at": 215.46000000001868,
+      "firstReplacementFrame": 1,
+      "retainedStrike": {"actor": 68, "body": 3, "attackId": 196, "age": 3.3399999141693115},
+      "rejectsMissingStrikeClockBeforeResume": true,
+      "pickingMatchesSubmittedAge": true,
+      "singleMissAt": 215.82000000001887,
+      "completedDepartures": 5,
+      "finalAnimalBindings": 0,
+      "tapSha256": "0d52e5dacc4715c858fc45a97dd5ddb01624aa95e89e9b65ed494abf0ee516aa"
+    },
+    "targetedRegression": {
+      "passed": 12,
+      "failed": 0,
+      "excludedByNameFilter": 22,
+      "tapSha256": "01845c154189a759f905a2e7b87545a52e676d798c841498591cd66467f00cf6"
+    },
+    "nvidia": {
+      "adapterArchitecture": "turing",
+      "at": 215.46000000001868,
+      "lastOriginalFrame": 138,
+      "originalRuinSubmitted": false,
+      "firstReplacementFrame": 1,
+      "polygonRemovalTicket": 9,
+      "retainedStrike": {"actor": 68, "body": 3, "attackId": 196, "age": 3.3399999141693115},
+      "retainedRetreats": [{"actor": 69, "body": 4}, {"actor": 70, "body": 5}],
+      "pendingRetreats": [{"actor": 65, "body": 1}, {"actor": 67, "body": 2}],
+      "singleMissAt": 215.82000000001887,
+      "completedDepartures": 5,
+      "finalFrame": 178,
+      "finalAnimalBindings": 0,
+      "drained": true,
+      "unexpectedErrors": [],
+      "receiptSha256": "b6df64e852197c1661f18f720e680e0747a5c78c7c6cf2d6e79af21b5225e9e5"
+    },
+    "sameSubstepStrikeCompletion": {"see": "sharedCenterRuinWithStrikeCompletion"}
+  },
+  "sharedCenterRuinWithStrikeCompletion": {
+    "integrationBase": "a7eb52b6f1c12f93e0e04287a42dda9731b01a39",
+    "fixture": "tests/fixtures/sabana712-d6-center-overlapping-strikes.json.gz",
+    "scope": "Controlled save with the second restored strike at 3.331 seconds remaining and actual clip duration. The animal survives the coincident ruin and strike completion.",
+    "baseline": {
+      "lastCommittedTime": 215.44000000001867,
+      "error": "Center ruin requires every acquired wave program",
+      "receiptSha256": "410100a48750d9c6d9c249e925fa03aed37aca83b893e17b2e6ea6a92be65c07"
+    },
+    "standaloneSha256": "bb2b3284736937134a43d162fec3ab70b54a0535182414476672d2e377025cb9",
+    "pthreadSha256": "f08a4ee0f6d93175154ed92504051491c747d60f42e5a944a0ce6c433d5ae886",
+    "wasmAndDraw": {
+      "test": "tests/native-animal-crop-cohort-control.test.mjs",
+      "nameFilter": "ruin packet|a wave collapse preserves",
+      "passed": 6,
+      "failed": 0,
+      "excludedByNameFilter": 30,
+      "ruinAndMissAt": 215.46000000001868,
+      "frame": 6,
+      "actor": 68,
+      "body": 3,
+      "attackId": 196,
+      "rejectsFinishedStrikeClockBeforeGo": true,
+      "completedDepartures": 5,
+      "tapSha256": "f27ce2e2d08c6305dd1f22f08d73c6442cd7828e9bffe745663bfb0276d1c555"
+    },
+    "compatibility": {
+      "scope": "Cohort roster, route-control and picking, and coincident Shield expiry.",
+      "passed": 24,
+      "failed": 0,
+      "tapSha256": "d8c9bb192175db49b00cacdea2dc3c6ac6336fe39d5e3aaab837fa1f38a989de"
+    },
+    "nvidia": {
+      "adapterArchitecture": "turing",
+      "frame": 136,
+      "polygonRemovalTicket": 9,
+      "strikeEnd": 215.45100000001696,
+      "ruinAndMissAt": 215.46000000001868,
+      "stationaryMeshesRecordedWithPreparedMaterial": 4,
+      "actor": 68,
+      "body": 3,
+      "retainedClockActors": [69, 70],
+      "retreatTicket": 11,
+      "firstRetreatSubmissionAt": 233.56000000002794,
+      "retreatKeepsBodyAndPose": true,
+      "completedDepartures": 5,
+      "finalFrame": 307,
+      "finalAnimalBindings": 0,
+      "drained": true,
+      "unexpectedErrors": [],
+      "receiptSha256": "2e1c9d127327d0bd9901c0f3ea28a01e5c43e2b0033aa87924e283f0a2510a0b"
+    },
+    "terminalDrawRecovery": {
+      "integrationBase": "45ba1030604865b54c00c8b8105e8fede9bfda6d",
+      "scope": "Destroy the first Draw after the coincident miss and ruin commit, before its prepared removal packet submits. Resume the original authority only after the replacement submits both the stationary rig and the retained retreat clocks.",
+      "baseline": {"terminalRouteAvailable": false, "tapSha256": "0bd91b074e36cdb7ac7c4af52dc78fdf12808234f61c4c49cf7e24ea3c5b1150"},
+      "focusedTests": {
+        "passed": 3,
+        "failed": 0,
+        "excludedByNameFilter": 36,
+        "rejectsMissingOrWrongFinishedBody": true,
+        "rejectsLaterSubmitWithoutTheFinishedBodyWitness": true,
+        "requiresAllVisibleStationaryMeshesInMainDraw": true,
+        "tapSha256": "e2a5c82058287109952b802d923b4f7afa1c2b79b8d806fbce2cd3dc47073eba"
+      },
+      "regression": {
+        "passed": 12,
+        "failed": 0,
+        "excludedByNameFilter": 27,
+        "tapSha256": "517ec980c97141d54ead4911f93aff376f3f063ba4c4a192234de3c6f6702c0d"
+      },
+      "nvidia": {
+        "adapterArchitecture": "turing",
+        "lastOriginalFrame": 135,
+        "originalDeviceLossObserved": true,
+        "originalRuinSubmitted": false,
+        "firstReplacementFrame": 1,
+        "polygonRemovalTicket": 9,
+        "stationaryBody": {"actor": 68, "body": 3, "attackId": 196, "at": 215.46000000001868, "x": -9.96364688873291, "z": 3.4131052494049072, "yaw": -2.6036564802972113, "phase": 65.37613562811845},
+        "retainedClockActors": [69, 70],
+        "pendingRetreatActors": [65, 67],
+        "retreatTicket": 11,
+        "retreatKeepsBodyAndPose": true,
+        "completedDepartures": 5,
+        "finalFrame": 174,
+        "finalAnimalBindings": 0,
+        "drained": true,
+        "unexpectedErrors": [],
+        "receiptSha256": "982498d77c9ad994b09983ace2e8a173bb20e5f916d683acef07df5e3299a5a4"
+      }
+    }
+  },
+  "sharedCenterRuinWithStrike": {
+    "integrationBase": "8f0eee377ab56d6b121b00bc0728280fca206620",
+    "fixture": "tests/fixtures/sabana712-d6-center-overlapping-strikes.json.gz",
+    "scope": "The same public checkpoint with controlled remaining times and an existing attack clip so the acquired strike ends after polygon removal. The test does not cover a strike that ends in the same world mutation substep.",
+    "test": "tests/native-animal-crop-cohort-control.test.mjs",
+    "baseline": {"lastPublication": 215.44000000001867, "error": "Center ruin requires an acquired animal route", "receiptSha256": "e5c92ded53411b3b230d08ae06ebb0f53615b5b15343929c8e47f96d83b661c3"},
+    "wasmAndDraw": {
+      "ruin": {"at": 215.46000000001868, "frame": 6, "retainedBody": 3, "attackId": 196},
+      "miss": {"at": 215.82000000001887, "attackId": 196},
+      "pickingMatchesSubmittedAge": true,
+      "rejectsMissingStrikeClock": true,
+      "completedDepartures": 5,
+      "receiptSha256": "293f2fdf9706bc46ae3cb5f252f6d052e9779d89f8114fc38af384af36afc884"
+    },
+    "regressions": {
+      "selectedCohortTests": {"passed": 10, "failed": 0, "nameFiltered": 23, "tapSha256": "17f10ad6fa30c2adee3d3ee70a38efcfc51ab82984dbe54a6cc0c8bf1758f55e"},
+      "finishedStrikeBothRuntimes": {"passed": 2, "failed": 0, "nameFiltered": 6, "tapSha256": "c36e67128082bb70cb432b04494b9e22d64c2830d4a6ab4c05341685fd4f0507"}
+    },
+    "nvidia": {
+      "adapter": "nvidia turing",
+      "receiptSha256": "6db0dbcf86d7b5ac4044f2bf0792fe5939902ba2462dbb4a57f6436743bd3152",
+      "hitAt": 212.26000000001704,
+      "firstSurvivingStrikeFrame": 127,
+      "ruin": {"at": 215.46000000001868, "frame": 134, "ticket": 9, "retainedActor": 68, "retainedBody": 3, "attackId": 196, "age": 3.3399999141693115, "plannedStrikeEnd": 215.80833333210853},
+      "missAt": 215.82000000001887,
+      "retreat": {"frame": 158, "ticket": 11, "body": 3, "age": 0},
+      "departures": [70, 69, 68, 65, 67],
+      "finalElapsed": 291.10000000000747,
+      "finalFrame": 263,
+      "finalAnimalBindings": 0,
+      "drained": true,
+      "errors": []
+    },
+    "builds": {
+      "standalone": "2c1dd6c2094caacb3aafb4fba2ecfa6ba7a9dea6be572bae1f341e15d5494831",
+      "pthreadWasm": "99e862707cd6f9d552669af9eda98bed8b1b5d292249500dfe173027b53a0708",
+      "pthreadModule": "1f39fbbd0a606d17f746b63d15d5d98fb895f61cea74470c23f10a62e0e86a45"
+    }
+  },
+  "sharedCenterOverlappingStrikes": {
+    "integrationBase": "caef0fb9ded17661d16fff2097976acf9813e8fe",
+    "fixture": "tests/fixtures/sabana712-d6-center-overlapping-strikes.json.gz",
+    "fixtureSha256": "fcb16983eb03d326097019ec94ab4bab97f9f192dc927e6fa3a2b05a8249ac51",
+    "savedAt": 212.12000000001697,
+    "scope": "A valid public checkpoint with two concurrently acquired center strikes. The diagnostic birth gate and a held READY create the initial ordering. Reload uses production admission with the deterministic Draw host.",
+    "test": "tests/native-animal-crop-cohort-control.test.mjs",
+    "previousWasm": {
+      "error": "Native crop route lost its reserved source",
+      "tapSha256": "0127e7a9bc89a82d5bcaf9335047a43d1e4c585055b8fc44346a87ea2f673dae"
+    },
+    "coldWasm": {
+      "attackThatStartsCollapse": {"actor": 69, "attackId": 195, "beforeHp": 138, "afterHp": 117},
+      "outstandingAttack": {"actor": 68, "attackId": 196, "body": 3, "result": "AnimalLogicalMiss", "quotaBefore": 1, "quotaAfter": 0},
+      "presentedOutstandingStrikeDuringCollapse": true,
+      "rejectsChangedAttackAndOrigin": true,
+      "completedDepartures": 5,
+      "ruins": 1,
+      "finalAnimalBindings": 0,
+      "tapSha256": "8199b7a947287438ee4e1d192079664f5ca725d8408e9cbd386cc9b4fc573188"
+    },
+    "canonicalRegression": {
+      "passed": 8,
+      "failed": 0,
+      "nameFiltered": 23,
+      "tapSha256": "f0b460d832ae886d9fe8fc3497a08a59ea5ed86d6b38f59ff20773fc2d7770df"
+    },
+    "nvidiaPartial": {
+      "receiptSha256": "d360e8c3441c7f0ab9c57f0191cc18ee7f70ff5760fa44bb61fb9f586f7c421e",
+      "schedulerStepSeconds": 0.02,
+      "hit": {"actor": 69, "attackId": 195, "at": 215.26000000001858, "afterHp": 117},
+      "miss": {"actor": 68, "attackId": 196, "at": 215.3200000000186, "body": 3, "quotaAfter": 0},
+      "firstRetreat": {"frame": 180, "ticket": 9, "body": 3, "age": 0},
+      "ruin": {"frame": 184, "at": 218.46000000002022},
+      "departures": [70, 68, 65, 69],
+      "lastElapsed": 278.2200000000192,
+      "lastRetreat": {"actor": 67, "body": 2, "plannedEnd": 325.02023907666694},
+      "scope": "The browser observed both attack outcomes and submitted the retreat and the ruin. The harness reached its wall-time limit with the last retreat still executing. No frame from the narrow interval between hit and miss was captured. The final absence and drain were not reached.",
+      "errors": [],
+      "hostFailed": false,
+      "gpuErrors": 0
+    },
+    "controlledBirth": {
+      "initialCenterHp": 453,
+      "baselineReceiptSha256": "f49d16ce97262ee4799c55e545fac80f270eac8c2ffc8d6c14427b3293be8edd",
+      "candidateReceiptSha256": "a83174ce27485ab51253b130c28e007042df81862809ae8b2fa61917ccdb803e",
+      "scope": "Private birth gate plus delayed preparation. Draw uses a deterministic queue. The candidate completed the opposite ordering, with animal 68 hitting and animal 69 missing with quota remaining.",
+      "completedDepartures": 8
+    },
+    "strikeSpanningRuin": {
+      "scope": "Controlled variation of saved clip and remaining time. The acquired strike is drawn at the start of collapse and is still active at the intended polygon removal. The engine refuses to prepare that mixed ruin.",
+      "lastPublication": 215.44000000001867,
+      "strikeEndTime": 215.80833333210853,
+      "error": "Center ruin requires an acquired animal route",
+      "receiptSha256": "e5c92ded53411b3b230d08ae06ebb0f53615b5b15343929c8e47f96d83b661c3"
+    },
+    "builds": {
+      "standalone": "710b4008df6e155d1001e1ac36bfdd8b8183704fea026afe7b9a688dee549c29",
+      "pthreadWasm": "ebad2fc6d491287bf4228b099ab1e1a91989b8f148a8c1ea4f7d6f30eaf14b23"
+    }
+  },
+  "sharedCenterRetreatConflict": {
+    "integrationBase": "e18ee379cbc939bbe11d432add13a649226a98c7",
+    "fixture": "tests/fixtures/sabana712-d6-center-retreat-conflict.json.gz",
+    "fixtureSha256": "6758e9343f75ac794f45809e947c08ea4bb931437a122edb11b0545bae055e00",
+    "savedAt": 149.40000000000262,
+    "test": "tests/native-animal-crop-cohort-control.test.mjs",
+    "scope": "Public checkpoint captured from a real wave with the prior diagnostic birth gate. The saved center strike, approaching actor, stationary waiter and existing retreats reload through the production path. The deterministic test controls the ordinary Draw replacement.",
+    "testPair": {
+      "passed": 2,
+      "failed": 0,
+      "nameFiltered": 27,
+      "tapSha256": "9e935d36c7585ba01eece0555d99c30c14967298c64f6baee868c63df443b7d8"
+    },
+    "canonicalRegression": {
+      "passed": 7,
+      "failed": 0,
+      "nameFiltered": 23,
+      "tapSha256": "9d3b176825ac04596ecf0d388b985e385384e9d00826dc2085369964a5a50e40"
+    },
+    "coldBaseline": {
+      "lastPublicationTime": 152.54000000000423,
+      "error": "Native retreat route rejected: -2",
+      "receiptSha256": "aafeb7dd359f6ccd08c1c95a5bd1f845af76df319ef351a0355c56b8754c90f0"
+    },
+    "coldRetreatStop": {
+      "at": 152.56000000000424,
+      "contact": 158.902434752545,
+      "actor": 64,
+      "body": 1,
+      "assignment": 13,
+      "pose": [12, 67.00074784030716, 0, 97.49485210151592],
+      "exit": [41, 118.65],
+      "blocker": {"actor": 69, "body": 6},
+      "reacquiredAt": 154.16000000000506,
+      "reacquiredTicket": 16,
+      "firstSubmittedAge": 0,
+      "ruin": 155.76000000000587,
+      "completedDepartures": 7,
+      "receiptSha256": "9be331578855592c1746e5ad3a34f7ed1fb57468df9f5db6dd13573dd1241435"
+    },
+    "diagnosticBirthRun": {
+      "centerHp": 453,
+      "completedDepartures": 8,
+      "ruin": 154.72000000000534,
+      "scope": "Only the ordinary birth gate is overridden. Draw uses a deterministic queue and records a controlled ordinary frame after collapse. This ordering did not need to revoke an existing retreat for a stationary blocker.",
+      "receiptSha256": "4b480c5187ff49819f409c02f49e845e3cb1ff0c251106d487e27f8f61f71ae4"
+    },
+    "pendingApproachAtCollapse": {
+      "firstBrowserCut": "NVIDIA Turing admitted the saved strike. The center fell while Route26 for animal 69 was still preparing. The bound source guard rejected the pending actor.",
+      "firstBrowserReceiptSha256": "fe3f96bdb7217ad78ec6c937f8e3d5d899707f0a66514e8d098eaece6b9cd90a",
+      "deterministic": {
+        "body": 6,
+        "requestSequence": 12,
+        "hit": "attack-188",
+        "cancelledAt": 152.56000000000424,
+        "poseAt": 152.54000000000423,
+        "pose": [32.54999999996889, 84, -1.5707963267948966, 16.000000000008185],
+        "firstRetreatAge": 0,
+        "completedDepartures": 7,
+        "retainedPreparationReceiptSha256": "d5e41865e48e5365eca437e132cf21c40901b2150c6fa1b707e352c0b1a80c44",
+        "lateReadyTapSha256": "ffb071337e689f35b0af902d3d2ab3e274b5bade2fe36a36d34d3bcf3a1d5194"
+      },
+      "nvidia": {
+        "receiptSha256": "231b61bec54f6020607e66598b5ef145a67d624799bc6664e9dcdbbae158ee46",
+        "actor": 69,
+        "body": 6,
+        "requestSequence": 12,
+        "cancelledAt": 161.67000000000542,
+        "pose": [32.54999999996889, 84, -1.5707963267948966, 16.000000000008185],
+        "firstRetreat": {"frame": 141, "ticket": 11, "assignment": 23, "elapsed": 164.85000000000613, "age": 0},
+        "ruin": {"frame": 144, "ticket": 14, "elapsed": 164.87000000000614},
+        "departures": [66, 70, 69, 64, 68, 65, 67],
+        "finalFrame": 486,
+        "finalElapsed": 281.7200000000035,
+        "finalAnimalBindings": 0,
+        "drained": true,
+        "errors": []
+      }
+    },
+    "builds": {
+      "standalone": "389f0930cdc66d5221e65a9d1fec5dfbf219e3da14a68eadaf03f8b2831b4cb4",
+      "pthreadWasm": "65f384d15f0fe78d26041e41987e70ace5df57347dca0b1610ccc08801fbffec",
+      "pthreadModule": "1e8ab1287ba68b4e736937fe764f8e95f74cec475038da49c28bcc99a5f0fe89"
+    }
+  },
+  "sharedCenterApproachHandoff": {
+    "integrationBase": "9bc0919df91c906118e4639681f5064af39f4a80",
+    "fixture": "tests/fixtures/sabana712-d6-center-collapse-approach.json.gz",
+    "fixtureSha256": "32e0ae6ba560acb4dca523ba500551833362480aa926a9392473ef18745ef34b",
+    "scope": "The save was captured with the earlier birth qualification. Reload, preparation, approach cancellation and retreat use production code without that qualification. The two actor orderings are tested starting with the saved strike and first approach.",
+    "test": "tests/native-animal-crop-cohort-control.test.mjs",
+    "focusedRegressions": {
+      "passed": 5,
+      "failed": 0,
+      "nameFiltered": 54,
+      "tapSha256": "e3436fcde12749308d440d24d8056c1744d08e54019a301676f5a2e0917a4673"
+    },
+    "residencyPinCut": {
+      "elapsed": [213.34000000003405, 213.35000000003404],
+      "actor": 70,
+      "body": 4,
+      "z": [27.61799999990587, 27.579999999905905],
+      "pinRevision": [8, 9],
+      "before": "The identical tracked control reports Center ruin could not consume its native substep: -2.",
+      "after": "The prepared removal consumes exactly one substep while the acquired retreat crosses its pin frontier.",
+      "negativeTapSha256": "786f6a0b3f9b4ed47621b647eb628d00dc988314aa2fe32e5356ed8e40092b69",
+      "diagnosticSha256": "0b9ed1022929367a72c54aaeb194d6391de75e3d199445a8cb6da7fed63a1ab5"
+    },
+    "firstPhysicalRun": {
+      "adapter": "NVIDIA Turing",
+      "actor": 70,
+      "body": 4,
+      "firstRetreatFrame": 153,
+      "firstAge": 0,
+      "outcome": "Submitted the original rig on its new retreat. The first build rejected the later center ruin at the pin frontier.",
+      "receiptSha256": "922ad892c4cd6438ee8b8ab6d142857acf586dab3e9053655a1b099d46c6e588c"
+    },
+    "physicalRunWithPinValidation": {
+      "adapter": "NVIDIA Turing",
+      "hit": "attack-196",
+      "at": 210.15000000003332,
+      "oldAssignment": 12,
+      "body": 4,
+      "origin": [-9, 27.61799999990587, 3.141592653589793, 49.14000000002477],
+      "retreat": {"frame": 130, "ticket": 12, "assignment": 18, "elapsed": 213.34000000003405, "firstAge": 0},
+      "ruin": {"frame": 133, "ticket": 13, "elapsed": 213.35000000003404, "retainedActors": [65, 67, 69, 70]},
+      "departedActors": [65, 67, 70, 69],
+      "final": {"frame": 316, "elapsed": 268.89000000003205, "bindings": 0, "drained": true},
+      "errors": [],
+      "receiptSha256": "8b9862981b55929c93d50938edefc539cb3469557aa4e002465eb79c137a7e17",
+      "scope": "Full product WorldSurface and Draw from the cold public save. The harness waits for each restored binding at the saved clock before release. This run verifies the handoff and ruin through drain. Picking pixels and cadence are outside this measurement."
+    },
+    "builds": {
+      "standalone": "7d0ce1c56c484b80f3c460b63b65bf85d7d07a2641e83f8525761a048477a848",
+      "pthreadWasm": "a0c1712b7f550a0a0e89a663e975ecfd4e27454418ba3beec4331ccb9cbc2e91",
+      "pthreadModule": "1b229501480079826b3489de42f720ec90f2b5daa3447e3c4d40276ae0440606"
+    }
+  },
+  "scope": "Native component control. Two real crop approaches with their original actors, reservations and terrain are isolated from the eight-actor wave. Both Route26 and Strike27 programs are acquired in the same session. The control completes the strikes in opposite orders in standalone and pthread.",
+  "actors": [{"actor": 5062, "body": 1, "attack": 9134}, {"actor": 5063, "body": 2, "attack": 9135}],
+  "negative": "Completing the second strike erased the first actor's terminal receipt in both canonical builds.",
+  "invariants": [
+    "After both routes are released each actor retains its own attack, body and terminal pose.",
+    "An attack ID issued to the other body cannot start a successor.",
+    "Removing a body retires its receipt without disturbing the other actor. Recreating the same ID and pose does not restore that receipt.",
+    "Resetting the body domain retires all of its terminal receipts."
+  ],
+  "builds": {
+    "standalone": {"exports": 927, "sha256": "eb238d4cb3ba09c85099236599788efcb786b7cfece714911721c6fdcc1675e6"},
+    "pthread": {"exports": 948, "sha256": "df8db5ed198b00a83e7756066229604c14dc213f84513df65b57e98106736cff"},
+    "identicalImportAndExportNamesAndKinds": true
+  },
+  "verification": {
+    "baseline": {"passed": 0, "failed": 2, "tapSHA256": "085c106779acf93b8e3380ada2bda0469c13af6eff1878abd6f9eff3886fbda6"},
+    "integrated": {"passed": 2, "failed": 0, "tapSHA256": "97f1e03bba3960e753749b03cd08b149d62c48efa1c5919fe569ade1b41be9e7"},
+    "standaloneRegressions": {"passed": 56, "failed": 0, "skipped": 0, "tapSHA256": "7ce022c5d67214a1fedb4c47a8b11d3b693ba07fe380b36c7f168e4b4e82d4db"}
+  },
+  "routeAdmissionCut": {
+    "revision": "e73fe5f235395a2f63d44120e513fb2846f8412a",
+    "scope": "The authentic eight-animal roster, distinct saved targets, all workers sheltered and twelve resident chunks. The component declares physical bodies and stages native routes directly. It contains no graphical admission, strike or change to the gameplay roster.",
+    "nativeApproachesRestored": 8,
+    "nativeResourceRequestsDeclared": 8,
+    "requestSequences": [9, 10, 11, 12, 13, 14, 15, 16],
+    "directIntentError": "Animal crop requires a fresh prepared graphical admission",
+    "route26AtSavedElapsed": {
+      "elapsed": 3429.9999999975803,
+      "forwardAdmitted": [5062, 5063],
+      "reverseAdmitted": [],
+      "reverseAdmittedAfterIsolatingDiagnostic": [5066, 5065, 5063, 5062],
+      "genuineInitialStationaryConflicts": [
+        {"actor": 5069, "bodyId": 5},
+        {"actor": 5068, "bodyId": 5},
+        {"actor": 5067, "bodyId": 3},
+        {"actor": 5064, "bodyId": 2}
+      ],
+      "laterAdmissionsAfterMovingReservedBodies": [
+        {"actor": 5064, "waitedGameSeconds": 9.25},
+        {"actor": 5068, "waitedGameSeconds": 14.75}
+      ],
+      "stillBlockedAfter18GameSeconds": [5069, 5067]
+    },
+    "cause": "stageAnimalRoute enters reserveRouteClear with the previous attempt's reservationResult. The reverse order carries a body-5 witness into independent requests. The control isolates the witness by clearing it between attempts with a deliberately invalid call that changes neither transition sequence nor reservations.",
+    "regression": "With an actual obstruction on the first of two independent saved approaches the test reaches the correct stationary-body witness. Before the fix, the other approach incorrectly returns conflict in both builds. With the per-attempt reset it stages and can be cancelled, the first remains blocked by the original body, and removing that body allows both routes and both terminal strikes to complete.",
+    "correctedVerification": {
+      "baselineRevision": "0d2daeaf960f16108b90c0feb5c2e0beee81c84d",
+      "tests": {"passed": 62, "failed": 0, "skipped": 0},
+      "standaloneSHA256": "39a5ada96876fa0d1ffb0c8697b5e66e3f395390e53e5d5a35f5366de1d57266",
+      "pthreadSHA256": "21562701ee1178c7500ab5303280a4156fe5cda43e2a33039b3a87026825c29d",
+      "identicalImportAndExportNamesAndKinds": true,
+      "reverseAdmissionsWithoutExternalClear": [5066, 5065, 5063, 5062],
+      "reverseRejectedWitnesses": [
+        {"actor": 5069, "bodyId": 5},
+        {"actor": 5068, "bodyId": 5},
+        {"actor": 5067, "bodyId": 3},
+        {"actor": 5064, "bodyId": 2}
+      ]
+    },
+    "evidenceSHA256": {
+      "raid-reservation-admission-cut.mjs": "41d17e683ed07de4091a90df0241f6c3f11ca566562e6defaa4a198401c53835",
+      "raid-reservation-admission-cut.json": "cae49a3a59b94dc1aaf1f859e3e2771b586be0bf6be6263631af6f0134aff6ce",
+      "reservation-witness-before.tap": "7868cbc97001a78fe12da3bebfb7b63a35b2f348ad67fca438d333a728584bab",
+      "reservation-witness-after.tap": "28f06077facd727e602ee843eb58dbf8652e5ce3494429b1f8f39d94e2950ec4",
+      "reservation-witness-after-eight.json": "1ef325aeda59c1ec50711ffcec21466068057904a7ad74b8fa1362cb27b8f87b"
+    }
+  },
+  "jointTimingContrast": {
+    "revision": "4fe22521aabf987c536e2f1ff44143667cb88752",
+    "reference": {
+      "scope": "Original save, ordinary historical Game authority, twelve resident chunks and 360 steps of 0.05 s.",
+      "actorsMovingAfterFirstStep": 8,
+      "mobileCollisionRecoveryEvents": 0,
+      "logicalHitTargetsInFirst18Seconds": ["plant-4851", "plant-4522", "plant-4517", "plant-4462"]
+    },
+    "nativePrograms": {
+      "scope": "Each of the eight original corridors is staged and cancelled in isolation with its saved target, radius, phase and terrain. The comparison evaluates the minimum disc separation continuously on the union of the exported timing knots. Starting and terminal poses remain occupied outside the program. This is an offline comparison without native or graphical acquisition.",
+      "pairsCompared": 28,
+      "conflictsAtCommonStart": [[5062, 5067], [5063, 5067], [5064, 5066], [5066, 5068], [5066, 5069], [5068, 5069]],
+      "pairsBlockedInBothSerialOrders": [[5063, 5067], [5068, 5069]],
+      "relativeStartShiftSeconds": {"minimum": -8, "maximum": 8, "increment": 0.25, "valuesPerPair": 65},
+      "pairsWithNoSafeSampledStartShift": [[5063, 5067], [5068, 5069]],
+      "isolatedInteriorWait": {
+        "actors": [5068, 5069],
+        "waitingActor": 5068,
+        "waitAfterGameSeconds": 0.25,
+        "waitDurationGameSeconds": 3.25,
+        "minimumSeparationMarginMetres": 0.04191718033201797
+      },
+      "otherPairSingleInteriorWaitSearch": {"actors": [5063, 5067], "incrementSeconds": 0.25, "maxWaitSeconds": 8, "found": false}
+    },
+    "remaining": "The original game reference advances all eight from the first step. Enabling the unchanged native programs together would permit intersecting sweeps. A collision-free interior wait for one isolated pair does not certify the other six actors or preserve the original attack timing. The native owner must resolve conflicts and the actual wave must be replayed before the cohort is admitted.",
+    "currentFullGameplayReference": {
+      "scope": "Current ordinary historical authority, same save, no synthetic obstacle, fixed 0.05 s advances and snapshots after batches of at most 20 steps.",
+      "stepsThroughFinalBatch": 960,
+      "raidEndedAt": 3477.5999999977535,
+      "finalSnapshotElapsed": 3477.999999997755,
+      "logicalHits": 24,
+      "uniqueAttackIds": 24,
+      "mobileCollisionRecoveries": 0,
+      "liveCropsAtEnd": 93,
+      "allWorkersHome": true,
+      "snapshotSHA256": "86cb2778d3352f7351bc8cab198450724644a1f496a1b7de9d63296177af8ade"
+    },
+    "reachableHeldPrefix": {
+      "actors": [5063, 5067],
+      "stepSeconds": 0.05,
+      "statesVisited": 24088,
+      "scheduleWithBothOldEndpointsRetained": false,
+      "firstActorCanArrive": 5063,
+      "waitingActor": 5067,
+      "waitingRouteSeconds": 10.600000000000001,
+      "waitingPose": [92.25354323599807, 12.837238305704071],
+      "firstTargetChangeObservedBy": 3440.9999999976203,
+      "firstActorNewTarget": "plant-4795",
+      "scope": "Pair-only analysis. Both actors move in the first step. A finite safe prefix can hold the second while the first finishes. The ordinary gameplay reference then replaces the first actor's target. A real native continuation would still require a fresh proof after that departure, with the remainder of the cohort included."
+    },
+    "evidenceSHA256": {
+      "raid-reference-progress.mjs": "c6442da766b4f6b9b6764bfddd7af667d4cace895c56eb5c9d82f393a1f75f17",
+      "raid-reference-progress.json": "7199c1fce087946e26924e4960562751bd8e724199d2a520636e52442902fe01",
+      "raid-joint-timing-cut.mjs": "26d3a25386e8da7e4d59fbb7491215b557eaf469c4d321efca01661e9a2b969a",
+      "raid-joint-timing-cut.json": "9ed0eb7cf684ce2f7459b528b30d8b9309c6b88d87b98bfce967e8c46960766f",
+      "raid-reference-complete.mjs": "f02cb42892890209a5da9c01346e0004483db8f5baa82481e12c62f3b9ff9ec5",
+      "raid-reference-complete.json": "02a5758b478768e3e78cb642640a00350cdaaf35b44c5961ffe6cabfe7cabcf8",
+      "raid-pair-holds-cut.mjs": "8179212bc991332e9d9c28b1902065e5e677c938aa7702dbc4d55a481144f6b6",
+      "raid-pair-holds-cut.json": "b1e3ea75a15b38e418e17e95a3e786bba248bd6f9c1908ade5e74d2b72faa60c"
+    }
+  },
+  "cohortDrawComponent": {
+    "revision": "e494ac6675d0907ec54a858a75923fd06b5328fc",
+    "scope": "Private overlays for the initial direct cohort announcement; the production WASM, resource client, intent publication and Draw admission use a deterministic test clock and GPU queue. The harness stages and revalidates Route26 directly and encodes clock uniforms in a minimal scene.",
+    "baseline": "Without passing the cohort announcement to Draw's mirror, preparation rejects with Animal crop preparation lacks its current native source.",
+    "preparedAndAcquired": [
+      {"actor": 5066, "body": 5, "assignment": 17, "readyTicket": 1, "goTicket": 2, "firstDraw": 1, "firstAge": 0},
+      {"actor": 5065, "body": 4, "assignment": 18, "readyTicket": 3, "goTicket": 4, "firstDraw": 2, "firstAge": 0},
+      {"actor": 5063, "body": 2, "assignment": 19, "readyTicket": 5, "goTicket": 6, "firstDraw": 3, "firstAge": 0},
+      {"actor": 5062, "body": 1, "assignment": 20, "readyTicket": 7, "goTicket": 8, "firstDraw": 4, "firstAge": 0}
+    ],
+    "ordinaryDraw": {"draw": 5, "elapsed": 3430.0499999975805, "pickAndBufferAge": 0.04999999701976776, "bodies": 4},
+    "checks": ["READY has no submit for the prospective actor.", "An attestation naming another body leaves the hold in place.", "All prior bindings remain present after each GO.", "The four conflicting bodies keep their saved coordinates and phases.", "Draw drains after the ordinary four-body frame."],
+    "blockedActors": [
+      {"actor": 5069, "bodyId": 5}, {"actor": 5068, "bodyId": 5},
+      {"actor": 5067, "bodyId": 3}, {"actor": 5064, "bodyId": 2}
+    ],
+    "evidenceSHA256": {
+      "host-control.mjs": "8ddea278b25e696f234b580d992cf6d0227e9c831dbc5a74234822ecafa11a3d",
+      "host-overlay.mjs": "0bd6cdba53652e1f910e101ec738f68974e2cb1374b87ec65638d6aefc36e837",
+      "host-before.log": "6e1ebd97127212279fecb67288ea436a4ac19bd955c1625c06fd3dbccd5d71a0",
+      "host-after.log": "a9f2a4ec5680b5f9f0debbecb97b00c2b4c192efd3bd47ca508c92a98f08e8d2",
+      "overlay.mjs": "22e7e1d5433e240e1c0e92a6199395ddefbfed0b4a33cf822327638d6f57c15d"
+    }
+  },
+  "cohortFiniteMotionContrast": {
+    "revision": "2f3e8bcc0c2dcc82c9ee90e3e3185d43adc1e9eb",
+    "scope": "Recombines the eight original native position tables offline. Each 0.05 s step selects simultaneous moves or stationary holds by the least remaining route time, with actor ID breaking ties. At every step it checks the continuous relative sweep for all 28 pairs on the union of native knots. Selected subsets are a diagnostic, with no authority, new targets or graphics.",
+    "firstStepActors": [5062, 5063, 5064, 5065, 5066, 5067, 5068, 5069],
+    "firstArrival": {"turn": 162, "afterSeconds": 8.1, "actor": 5062, "target": "plant-4851", "moversStillShortOfTheirTargets": 7},
+    "withExtraSeparationMetres": 0.02,
+    "minimumAdditionalMarginThroughFirstArrivalMetres": 0.001652299965865467,
+    "arrivalsWithOriginalEndpointsHeld": [5062, 5063, 5064, 5065],
+    "noAdmissibleForwardStepAt": 3447.7999999975805,
+    "heldEndpointDependencies": [
+      {"waitingActor": 5066, "blockingActor": 5064},
+      {"waitingActor": 5067, "blockingActor": 5063},
+      {"waitingActor": 5068, "blockingActor": 5066},
+      {"waitingActor": 5069, "blockingActor": 5068}
+    ],
+    "remaining": "At the first arrival, further route execution needs the real gameplay transitions that free or replace the occupied endpoints. A held prefix must preserve the actor's target and phase while withholding Strike27 until it reaches the semantic destination. The fixed-destination diagnostic cannot validate the second leg or the full raid.",
+    "evidenceSHA256": {
+      "raid-cohort-frontier-cut.mjs": "7f668e9c5b91045159d3114ee3e110c8ba5d8908a2619b8cb109e56341ec60c2",
+      "raid-cohort-frontier-cut.json": "9bf9d674cb919fe3e334a499ec8869d8dcdda5151580179871b9e617f0cc600d",
+      "raid-cohort-frontier-cut-margin.json": "62a5148cf9f4ebbe3ec5636ba229426a149c00de93877e2225a54091a6b33b18"
+    }
+  },
+  "movingPeerReservation": {
+    "testBase": "264f351fb207abde01553a683afe434fe77646b8",
+    "scope": "WASM route admission for animals already executing a current Route26. The stationary query keeps its existing treatment of pending bodies, arrived animals, and any peer whose trajectory was not checked or does not match its current physical pose.",
+    "safeCrossing": {"first": 5063, "second": 5064, "initialStationaryWitness": true, "bothAcquired": true, "cancelAfterSeconds": 0.05, "dependentRouteRevoked": true, "bodyPositionsPreserved": true},
+    "simultaneousCollisionRejected": {"first": 5062, "second": 5067, "reason": 2},
+    "originalEightComponent": {
+      "forwardAcquired": [5062, 5063, 5064, 5065],
+      "reverseAcquired": [5066, 5065, 5063, 5062],
+      "reverseLaterAcquired": [{"actor": 5068, "afterSeconds": 1.5, "previousAfterSeconds": 14.75}, {"actor": 5064, "afterSeconds": 6, "previousAfterSeconds": 9.25}],
+      "reverseStillBlockedAt18Seconds": [5069, 5067],
+      "scope": "Deterministic native-route component with fixed saved targets and no attack or Draw. Different admission orders can still yield different safe reservations."
+    },
+    "standaloneSHA256": "dfe7c803ca3072f77daad1764feb78f28897ffeb67bb2dbf2eb49c19bd9e39ea",
+    "pthreadSHA256": "38b868e3354c52508738f69479670f42b23f094fa36d0f6cb42174fc183e45c3",
+    "identicalImportExportNamesAndKinds": true,
+    "pthreadLoaderByteIdentical": true,
+    "tests": {"basePassed": 4, "baseFailed": 2, "focusedPassed": 6, "regressionPassed": 31, "candidateFailed": 0, "candidateSkipped": 0},
+    "evidenceSHA256": {
+      "moving-peer-reservation-base.tap": "f165f803163555fa17e1e7c37f1f3bd7ac78e31f46cae8f37f8f7f393ee6105c",
+      "moving-peer-candidate.tap": "2774706650f2b78294ed1b87542ddb0ec420232a69b3358999ede1476dafe6e8",
+      "moving-peer-regression.tap": "648bea17f935b661e4c30ad3244e1b82478558fcd6fae2860d0318750bd574da",
+      "moving-peer-eight.json": "be1fba4c7518f3e082d784b58bc5b2c603505fbec7942a0602ea9ce35e62486d"
+    }
+  },
+  "cohortRosterOwnership": {
+    "base": "fad9ee7be0fe5deed1f142577ca8cad15d851513",
+    "test": "tests/native-animal-crop-roster.test.mjs",
+    "scope": "Two native Route26 acquisitions from the saved wave with their original warthog rigs and clip banks. Uses the production roster and terrain support with simulated pipeline admission.",
+    "actors": [5065, 5066],
+    "removedActor": 5065,
+    "remainingActor": 5066,
+    "visibleMeshesPerRig": 4,
+    "checks": ["Both rigs retain their own terrain proof.", "The presentation lease covers both admitted route intervals.", "A consumer expecting one reference sees no ambiguous actor.", "The surviving original rig, lease and picking remain current after removal.", "Final removal retires the remaining lease."],
+    "baselineFailed": 1,
+    "focusedPassed": 1,
+    "regressionPassed": 99,
+    "evidenceSHA256": {
+      "tracked-roster-before.tap": "40b1dd2f561e155c6b0156dbd6356b09bb2b7897d472b8271361cbfdad3ab27a",
+      "tracked-roster-after.tap": "97e4389cccded288837f9950d7d87ff161fa4cbec86340c8637c921376154892",
+      "multi-crop-roster-regression.tap": "73e9b41f79d347c435accda2e567c9bf5c8d71f981a6b49ad24fa1359325c0e0"
+    }
+  },
+  "retreatAroundPendingCrop": {
+    "base": "f45e985ab",
+    "scope": "Isolated animals 5063 and 5067 from the saved Savanna wave. Game processes 5063's three crop hits and selects its two successor targets while 5067 keeps its native request in the same WASM session. The harness stages and commits the programs directly.",
+    "hits": [
+      {"attack": "attack-9133", "target": "plant-4522"},
+      {"attack": "attack-9137", "target": "plant-4517"},
+      {"attack": "attack-9141", "target": "plant-4705"}
+    ],
+    "baseline": "Finishing a strike frees its crop but keeps the body at the approach. The two crop successors leave the follower blocked. The leader's original retreat then intersects the follower's stationary body and cannot acquire.",
+    "detour": {"actor": 5063, "bodyId": 1, "segments": 8, "exit": [98.2829360961914, 38.300086975097656], "arrivesAt": 3455.7511490004595},
+    "followerRechecked": {"actor": 5067, "bodyId": 2, "target": "plant-4483", "firstSuccessfulSampleAt": 3455.2820160202846, "stepSeconds": 0.05},
+    "controls": ["An occupied exit still rejects the retreat.", "Cancellation preserves the held origin.", "Revalidation binds the same route to the newly acquired ticket.", "The follower can acquire before the first animal arrives. Its body, target, source request and phase remain intact while it waits.", "The leader can finish only at the original exit."],
+    "standaloneSHA256": "4088d8221453a6ef9ad2f5d49bd9f908831b0c2e80136d9f808accdb03346aec",
+    "pthreadSHA256": "50a81958614e49ae440f500f340d823c8a2a4e436353a9943c15622f9e827a0b",
+    "identicalImportExportNamesAndKinds": true,
+    "pthreadLoaderByteIdentical": true,
+    "tests": {"baseFailed": 2, "privateCandidatePassed": 19, "installedDistinctPassed": 66, "installedFailed": 0},
+    "evidenceSHA256": {
+      "pair-terminal-release.mjs": "69a484a32eee3047ca7186a91317607e7f4c3c96dd228fa975d5cd277d559612",
+      "pair-terminal-release.json": "93c558a0224f5146861e59f874affcde329bb070387c91c790255ee1bffde93e",
+      "pair-terminal-release-after.json": "c5e563c2861bba753588f3d44a17229106e2c327ba8d1e1107bd7d330115b9e1",
+      "retreat-detour-base.tap": "b50b26cf3bf37200ab62aa30089800146c1164b9cd921c3c4e5ae59f151848ad",
+      "retreat-detour-installed.tap": "df69eda4c101cfd64eb4ab0868f775fe4333b047a26e7e2c5557210c94f0b155",
+      "retreat-detour-body-regression.tap": "6d9bc7cddc2343b4977c047051f8590593e90a8af1cc22b75fa267ed8ddf7d17"
+    }
+  },
+  "cohortDirectControl": {
+    "base": "4907dfa40",
+    "test": "tests/native-animal-crop-cohort-control.test.mjs",
+    "scope": "The test declares the eight actors from the authentic save through the production WASM entry points. The production bridge and Host exchange the initial requests and later transitions on a real MessagePort with a deterministic GPU queue. Commands stage, revalidate and commit directly from the test, with a minimal scene.",
+    "pendingActors": [5062, 5063, 5064, 5065, 5066, 5067, 5068, 5069],
+    "firstRoutesPresented": [5066, 5065, 5063, 5062],
+    "strikesPresentedTogether": [5062, 5063],
+    "retreatRequestsAcceptedAfterBothStrikes": [5062, 5063],
+    "retreatPresented": 5063,
+    "checks": ["A baseline rejects duplicate actors, bodies, targets and request sequences, another session or epoch, a predecessor reserved for a live transition, and a foreign physical body.", "Each acquisition starts at age zero and uses the exact prepared body. Picking reads the same age that Draw wrote.", "Finishing either strike keeps the other actor's retirement proof and does not authorize a new draw of a revoked strike.", "The same consumer draws the remaining routes and the acquired retreat, then drains."],
+    "baseFailure": "Animal crop requires a fresh prepared graphical admission",
+    "singleFinishedStrikeSlotFailure": "Crop successor lacks the completed strike body",
+    "regression": {"passed": 208, "failed": 0, "skipped": 0},
+    "evidenceSHA256": {
+      "product-baseline.tap": "53a5902b082611137972488fd0672531838fb957b92cb543956e363ce2d17c94",
+      "product-final.tap": "070041818657060cb3ee6b793a9c600b2e07675e403cb2255b49db137070c86a",
+      "last-strike-mutant.tap": "e94d5ac4480485e167f3caf30da6f93ebaea8baa64b4ba5b74a854562074b183",
+      "product-regression.tap": "b73fb2cbacb2dd61c8703fa6b6bf8d45a170792b85e376e05423aefc682fd0d0"
+    }
+  },
+  "cohortAuthority": {
+    "base": "de9540a86",
+    "scope": "The first qualifying load accepts the authentic legacy save under nativeWorkerLifecycle and qualifyAnimalCrop. Game, the installed WASM, the production admission and control ports and Draw run under a deterministic GPU queue. A separate control uses the original hyena and warthog rigs and their baked clips.",
+    "checks": [
+      "Reject the unqualified load, a changed corridor endpoint and a worker outside the exact shelter entry.",
+      "Declare eight independent pending requests and preserve every pose while the first READY is held. The next advance waits for the exact committed Draw packet and then moves only the acquired body.",
+      "Present concurrent bindings and carry a real crop hit to another target with the same body. A receipt is accepted only for the acquired ticket, assignment, frame sequence and epoch. Draw verifies the acquired binding and a zero relative age on submission.",
+      "Retire the original hyena rig without disturbing the warthog lease or picking."
+    ],
+    "focusedGameCut": {"peakDrawBindings": 4, "actor": 5062, "attackId": "attack-9133", "successorTarget": "plant-4462"},
+    "extendedRun": {
+      "stopTime": 3609.999999998235,
+      "hitsObserved": 22,
+      "legacyReferenceHits": 24,
+      "peakDrawBindings": 7,
+      "departed": 5,
+      "remaining": {"5062": "pending Retreat", "5065": "pending approach to plant-4434 with two hits left", "5067": "pending Retreat"},
+      "repeatedRunFailure": "A separate run reached Invalid or unsafe native mutation quiescence boundary during a later admission. The rejected guard operand was not recorded. The complete wave is not qualified."
+    },
+    "liveSave": {
+      "baseFailure": "The active wave advertised saveAvailable without a restorable wave owner in its checkpoint.",
+      "result": "Public save stays disabled during this qualified wave until a multi-actor checkpoint can preserve its owners. The original legacy load is covered independently.",
+      "focusedRegressionPassed": 9
+    },
+    "regression": {"passed": 137, "failed": 0, "skipped": 0, "separateFinalRigTestsPassed": 2, "productionBuild": "passed"},
+    "evidenceSHA256": {
+      "authority-base.tap": "c1ca94d8909790507caa282eb946cffc7e9387700c6241dee3853de0b6ea9cd6",
+      "authority-paced-debug.tap": "33141bff2da134062574e9c8084fad7a5a8a03522b929bf5d090ded3983790f4",
+      "authority-no-draw-receipt.tap": "efe8d453d4a3c7f11d4e9c950d847fbfca8090fddd279325c6a104d1265772e3",
+      "authority-with-receipt.tap": "00af0ec19fc14b295a4c2994a88f98fdb900185c26165ab1188f8ec04b277854",
+      "authority-reservation-debug.tap": "6b7ae90bf6a1f95af7bf75ffb980225f5cc9f561dbad943e5620ee0948fd7696",
+      "authority-hyena-roster-base.tap": "3c58c2ae9971b09f032039c162fe435c1850018614e11fcfbd100bc3089fc3a6",
+      "authority-hyena-roster.tap": "fa4f65bdf8c5482ee0e115b6ce71a9d6e7ec7590bf7284f67efbc0ff703ec3c1",
+      "authority-impact-final.tap": "af69913e279c8d086f0986b41046c6814551d69af5dbfd77d0698fa1514bfbaf",
+      "authority-build.log": "c0a66b757f9becb63f570d7f0f7350ccacc55eb4f34bdfd0cff232b58cef67ae",
+      "authority-live-save-base.tap": "a2044a136576d37aa0d6ac9987e9530fc717719cabb3b036b59ca69d6b07dd43",
+      "authority-live-save-final.tap": "e0366bffeae4acc2fb787de6013260f9a08167159b227d7b8fa4d43e0afbf783"
+    }
+  },
+  "cohortTerminalDrawHandoff": {
+    "base": "ddb2745bd",
+    "boundary": 3496.399999997822,
+    "retiredActor": 5063,
+    "retiredRouteCut": 3496.189999997821,
+    "preparedActor": 5064,
+    "baseFailure": "Draw rejected the exact-time hold with Invalid or unsafe native mutation quiescence boundary. The active packet still held the unrelated, directly revoked Retreat26 of actor 5063.",
+    "validation": "The retained replacement must use another declared cohort body at the same authority, have its own current crop source, omit the retired actor, and follow the completed route or strike's confirmed revocation. The test keeps two retired strikes in the last active packet, verifies it cannot replay, then submits the next retained packet without either strike. The extended deterministic-queue run also passed the earlier graphics cut and reached the same 22-hit stationary reservation block.",
+    "regression": {"passed": 190, "failed": 0, "skipped": 0},
+    "evidenceSHA256": {
+      "terminal-hold-base.tap": "2f399858567d843f9020860874eb4db52a5d1a50624972ecf5454021b0c78371",
+      "terminal-hold-candidate.tap": "43ffb39f87ffc86738455439736bf4db4bed11cfa57c33bfb08ce486b88ea979",
+      "terminal-hold-impact.tap": "d616038269d5e8dc6984abfcccc34ffee0d583f8680f89126e4dd836a1130869",
+      "terminal-wave-probe-base.tap": "9128acc27028ca2b699ce179a5efee2ccb0ce5f6f4a431f616982c9dbac3fa7a",
+      "terminal-wave-probe-draw.tap": "49e3c7c8cfaed251d4dfac22b8a635fc58b0bf61db061d1c8db5ab9440ca3b07"
+    }
+  },
+  "cohortCompleteGameControl": {
+    "base": "6846205ba",
+    "stationaryBlockers": [{"actor": 5062, "body": 1, "blockingBody": 4}, {"actor": 5065, "body": 4, "blockingBody": 1}, {"actor": 5067, "body": 6, "blockingBody": 4}],
+    "nativeChange": "The existing local body detour supplies a candidate around a pending cohort animal. A completed crop strike may use it for the next leased approach, and the original endpoint, body, phase and complete spatiotemporal reservation still govern admission. Real concurrent crossings still wait.",
+    "lastRejectedRetreat": {
+      "actor": 5067,
+      "at": 3480.1699999977627,
+      "cachedPoints": [[96, 29], [103.07719421386719, 47.07591247558594]],
+      "reason": "The corner shortcut from the compatibility sector planner failed the continuous sweep. The native retreat fallback reuses the original sector legs and certifies each segment with the animal execution radius."
+    },
+    "snapshotCheck": "When the next crop is temporarily unavailable, the finished strike keeps its pose and uses the same transient retry owner as the center successor. The public contention queue retains its original rule that it contains only waiting actors.",
+    "evidenceScope": "Original save, real Game, WASM and both production ports, with a deterministic Draw queue and minimal scene. Separate tests run the reservation controls under standalone and Emscripten pthread.",
+    "played": {"hits": 24, "uniqueAttackIds": 24, "departures": 8, "raidEndedEvents": 1, "liveCropsAfter": 93, "acquisitions": 56, "peakDrawBindings": 7},
+    "installedRegression": {"passed": 112, "failed": 0, "skipped": 0, "completionTime": 3553.7999999980307, "legacyCompletionTime": 3477.5999999977535, "terminalDrawSequence": 1185, "terminalDrawBindings": 0},
+    "standaloneSHA256": "3f7e39639f26da8101ed0bee1cfd3d60a0bd850ce8ff5e03cf59e729f6855ad4",
+    "pthreadSHA256": "23502568d92b6d7192309b662bcaec25ce933928f6415d3fa1420c92147d1589",
+    "identicalImportExportNamesAndKinds": true,
+    "pthreadLoaderIdenticalForCanonicalBasename": true,
+    "unpacedContrast": "One broad run rejected a crop binding during packet admission. Three later unpaced observations completed the wave; the trace did not capture the operands of the failing run. The tracked control pairs ordinary publications with their Draw receipts.",
+    "evidenceSHA256": {
+      "terminal-both-runtimes.tap": "257604bc092cd28c7215bb3492bab7fef28ec3d28baafa5b5599506a4f4b8d21",
+      "terminal-exit-probe.tap": "348a8cbc88251c2abcb045436c0625bf755596485dd5afe9860f7e95bccf89d4",
+      "terminal-wave-probe-wait-base.tap": "b933532b000d5f5315802b64215aa1b5b6c6e986f55296dbf159f2bf1a2f066e",
+      "terminal-wave-probe-wait-candidate.tap": "8a92dedac7a2ed62a85886afa9a2702e7fd7d5544cb1b7db3940af6ba25fda63",
+      "terminal-wave-probe-final.tap": "d04b4d45f3a6bd9935de4bd94adef3655f12e1cb56a0f4784ba1aa4a042171d1",
+      "terminal-installed.tap": "47768600e9c05e7034cbdf1ba8a94135edd617d60d3d97e0b514252969c0a160",
+      "terminal-installed-final.tap": "defdd5316b73e5b510ac9d5fd48cd09711722f468e5a93ea52e2de2fd13a0560",
+      "terminal-race-stress-1.tap": "2855b8b38b29692790126abb25b9696066d23faa1544f036a2f865a0c375be92",
+      "terminal-race-stress-2.tap": "8f314da968653c6d6da4c2c468b98cd2a005b3145384836816529bb7757f9a2b"
+    }
+  },
+  "surfaceStrikeTexture": {
+    "base": "a323b5f7a",
+    "input": "Unmodified seed 712 day 6 save. Real hosted authority, Preparer and Draw Workers. Edge on NVIDIA Turing.",
+    "before": {
+      "request": 8,
+      "publicationMinimum": 450,
+      "actor": 5062,
+      "clip": "Weapon_Combo",
+      "textureSize": [84, 224],
+      "error": "Cannot order uncommitted published resource mutations",
+      "confirmedHits": 2
+    },
+    "change": "The attack bank orders only the new, unpublished bake texture through the existing private upload contract. It uses the same shared asset and lifetime after admission. The global order and retirement guards remain in effect.",
+    "regression": {"passed": 202, "failed": 0, "skipped": 0},
+    "after": "The same Strike27 passed the texture upload and reached Draw admission. A separate error, Animal crop preparation lacks its current native source, stopped the run before that proposal acquired. Two hits remained confirmed.",
+    "evidenceSHA256": {
+      "surface-upload-attribution-r2.json": "8aebf5392335d77cd51403f0f955f1e62619a36f2b6977c2e74e0d6a0c935cb3",
+      "surface-private-strike.json": "a0b1cc8db861972d90d703e2d04ed14eeb4a24f1e57670eff8dd0168cd2cb48a",
+      "strike-upload-impact.tap": "61c3a4e0cfd348a16d76a8818117be887b9af34e580c3b9c1b3b3b36a5a8c444"
+    }
+  },
+  "retreatWhilePeerPrepares": {
+    "base": "e3cbec97b",
+    "before": "Holding a peer's real kind 26/27 preparation through another animal's final hit made the next Game step fail with Native retreat lost its finished strike. The same failure occurred in the live browser at 3463.40 with request 14 pending.",
+    "after": "The animal keeps its native pose, completed attack ID and exhausted quota while the proposal slot is busy. It requests the same exit once available and does not emit the hit twice.",
+    "regression": {"passed": 35, "failed": 0, "skipped": 0},
+    "physical": {
+      "confirmedHits": 5,
+      "elapsedAtNextFailure": 3463.699999997703,
+      "nextFailure": "Animal crop preparation lacks its current native source",
+      "drawPacket": 122,
+      "preparedActor": 5065,
+      "preparedBody": 4,
+      "preparedTicket": 27,
+      "revokedPeerActor": 5062,
+      "revokedPeerBody": 1,
+      "revokedPeerPreparedTicket": 21,
+      "revokedPeerAcquiredTicket": 22,
+      "directIntentSequence": 55,
+      "confirmedExactPriorLeaseWasRevoked": true
+    },
+    "evidenceSHA256": {
+      "retreat-slot-before.tap": "4e0b4f24eb2272d63b29d987bc5c9340ccd10e093e2c0eb59c9258070bb3d5a7",
+      "retreat-slot-impact.tap": "e35c02e65e808efa75a0bdc6cd633a54acb5b841fa583b4f06b1c9b96ec90896",
+      "surface-admission-attribution.json": "cb80695cf5e0132e475d942430e9f315daec38d6d61e7de18671c3af7f5c2801",
+      "surface-retreat-slot.json": "04e23a57c13e70694baa96bddb9ec6c83348a3f4048a15c3b95e5479f36704a0"
+    }
+  },
+  "surfaceRetiredPeerRecapture": {
+    "base": "e5d035c96",
+    "change": "Draw recognizes a revoked terminal peer only through the exact previously acquired clock and the declared native cohort. It rejects the prepared packet without submitting it. When the existing upload-retention path succeeds, Surface waits until the confirmed roster detaches that reference, then captures a fresh packet for the same proposal. Native revalidation and acquisition stay in the authority.",
+    "deterministicControls": "A real revoked strike is placed in the encoded packet of a different cohort animal. The old consumer rejects with Animal crop preparation lacks its current native source. The candidate rejects without presenting or closing the device, then admits a clean packet. A separate Surface control verifies the confirmed-roster wait, one recapture per retired ticket, cancellation and the unqualified path.",
+    "physical": {
+      "adapter": {"vendor": "nvidia", "architecture": "turing"},
+      "reaccreditedRetiredPeerCaptures": 10,
+      "nativeSubmissions": 56,
+      "routeSubmissions": 32,
+      "strikeSubmissions": 24,
+      "retreatSubmissions": 8,
+      "distinctBodies": 8,
+      "confirmedHits": 24,
+      "confirmedDepartures": 8,
+      "raidEndedEvents": 1,
+      "raidEndedAt": 3578.649999998121,
+      "firstNativeDrawSequence": 55,
+      "lastNativeDrawSequence": 402,
+      "ordinaryAbsenceDrawSequence": 580,
+      "ordinaryAbsenceBindings": 0,
+      "drained": true,
+      "sourceOrPageErrors": 0,
+      "gpuErrors": 0
+    },
+    "regression": {"passed": 227, "failed": 0, "skipped": 0},
+    "evidenceSHA256": {
+      "prepared-peer-red.tap": "76a9b7550cf9041f891890f072cd1344217452a9a4aada85d687196dd90eefef",
+      "prepared-peer-host.tap": "9677735d9b3bba576d5cc311d468ce1f024a73581761835a7ee3c750eb0ef4b9",
+      "prepared-peer-surface.tap": "77010528591dc8bbb50ab40d8958aec232a424d2bb002e66a045b04b662ab638",
+      "prepared-peer-impact.tap": "88dab8113eb1da7b9b3d7c7270a8e3556f2d3d7a9a61985ca4b480c6a05476c4",
+      "surface-recapture-peer.json": "454361f4979bc11322482e0ed3e71570a4925cdb613aded953bba098fb0ab048"
+    },
+    "reproduce": "With Vite on 127.0.0.1:5218 and local Edge/Playwright, run .cache/tooling/node20.exe .cache/native-multi-animal/crop-control-cohort/surface-physical.mjs <new receipt path>. The sibling surface-browser.js and surface-worker.js use the original test fixture and the production Workers with observers."
+  },
+  "waveCheckpointCorridors": {
+    "base": "4924de251",
+    "capture": "The explicit native checkpoint copies pending corridors and the untraversed portion of acquired corridors for the qualified wave. The live snapshot retains its original projection. Attack identity, remaining strike time, actor pose and phase, RNG and crop reservations compare exactly.",
+    "cuts": [
+      {"at": 3438.399999997611, "sequence": 86, "importedApproaches": 7, "importedAttacks": 1, "importedRetreats": 0},
+      {"at": 3470.599999997728, "sequence": 409, "importedApproaches": 3, "importedAttacks": 1, "importedRetreats": 4}
+    ],
+    "coldControl": "A fresh standalone WASM instance imports every corridor with zero invalid routes at both cuts. All crop route declarations succeed. The existing native restored strike declaration returns -2 alongside peers at both cuts. All four restored Retreat declarations at the second cut also return -2. The public save coordinator writes neither cut and neither advertises a native lifecycle marker.",
+    "regression": {"passed": 61, "failed": 0, "skipped": 0},
+    "evidenceSHA256": {
+      "checkpoint-capture-red.tap": "76a0c9c27c8c1af5bdbff37d6d479904e9b876875add4b481b7378229c073e99",
+      "checkpoint-capture-impact.tap": "44f859a05cdd6fc23b7018fbc3b856a6cdb7dd63905b341fdee136660eae2959",
+      "checkpoint-mixed-captured.json": "561810daf21fbb3ec8ba836ccf541364af4c0164022d56879e3b3e2e63ac0265",
+      "checkpoint-cold-native.json": "083e2c313e1afd1f5a980fcb6c054b445728dd134b9d874e5e59c065dabe4224",
+      "checkpoint-strike-route.json": "2e36b1e59c850dd57de6b62123eda7c21422de6cb3ad4b16a40ce4e669b7b6c4",
+      "checkpoint-strike-route-retreat.json": "28caf8f3beee3a4d7556c11833eb9d8f653e7af297a5475c9e661d151ddecd41"
+    }
+  },
+  "waveColdNativeDeclarations": {
+    "base": "12cee65f9",
+    "scope": "A fresh gate-free Savanna session declares the exact census of 2–64 animals and their own bodies. The initial causal clock requires every body to have declared its saved pose and resource request at the saved instant. The registry grants no route or drawing permissions. Existing geometry and reservation checks still apply to each proposal.",
+    "cuts": [
+      {"at": 3438.399999997611, "declaredApproaches": 7, "declaredStrikes": 1, "declaredRetreats": 0, "stagedStrikes": 1},
+      {"at": 3470.599999997728, "declaredApproaches": 3, "declaredStrikes": 1, "declaredRetreats": 4, "stagedStrikes": 1, "stagedRetreats": 2, "retreatsBlockedByStationaryBody": [{"actor": 5062, "body": 1, "blockingBody": 4}, {"actor": 5064, "body": 3, "blockingBody": 2}]}
+    ],
+    "checks": "Standalone and pthread give identical results. Both preserve the actor, body, pose and phase of each declaration, including the remaining strike duration. Wrong, duplicate and foreign bodies, a partial census, early clock commit and a different initial time are rejected. The startup registry is cleared by a reset or the first valid clock commit.",
+    "runtimeExportsAdded": ["nav_animal_cold_cohort_declare", "nav_animal_cold_cohort_input"],
+    "regression": {"passed": 58, "failed": 0, "skipped": 0},
+    "evidenceSHA256": {
+      "standalone-declarations.json": "6f4f00cfc8167e0e3b678ceb2bb5e3c1fdfea68d36fece3e6b979683f72e180f",
+      "pthread-declarations.json": "6f4f00cfc8167e0e3b678ceb2bb5e3c1fdfea68d36fece3e6b979683f72e180f",
+      "abi.json": "d5599a5305c32a3bd3ef0083a2eec3cbdd28038627c436945faa1078859c3dec",
+      "impact.tap": "4205d0b12c76121c48d8c4c2b7dd397c4628466191ddd6d411c9862e7ff2d2e9"
+    },
+    "reproduce": "Run tests/native-animal-crop-cohort-control.test.mjs with the canonical standalone binary. The local checkpoint-cold-native.mjs in .cache/native-multi-animal/crop-control-cohort/ also accepts either the standalone wasm or the pthread mjs as its first argument and an output path as its second."
+  },
+  "waveColdAuthorityAndDraw": {
+    "base": "7e767bcd6",
+    "scope": "The qualified worker checkpoint records the wave identity, saved time and modes of its living actors. Cold authority validates those rows against the saved Game and restores the world topology and native census. The fresh Draw baseline has version 2, with a pending request per body and a restored strike tied to the exact saved time. A blocked route lets the producer rotate to another owner without repeating the failed candidate at the same publication. This stage kept public save gated.",
+    "deterministicDraw": [
+      {"at": 3438.2999999976105, "savedStrike": "attack-9133", "hitAt": 3439.9499999976165, "hitsAfterLoad": 24, "departures": 8, "restoredRetreats": 0, "endedAt": 3527.199999997934},
+      {"at": 3464.6999999977065, "savedStrike": "attack-9172", "hitAt": 3466.5499999977133, "hitsAfterLoad": 13, "departures": 8, "restoredRetreats": 2, "endedAt": 3526.7999999979324}
+    ],
+    "checks": "Both cuts come from confirmed live checkpoints. The actual authority and both production ports restore onto a fresh Host with a deterministic GPU queue. A retained READY lets Game advance its clock without moving the pending bodies or spending the saved hit. The Host submits the reacquired strike at zero execution age with its saved clip progress. The strike hits the same target once, every still-live animal departs, and the ordinary packet after RaidEnded has no animal bindings. An altered attack ID and restoration without qualification are rejected.",
+    "nvidiaCutAt3470": {
+      "source": "Original captured Game snapshot at 3470.599999997728, with separately reconstructed native topology and checkpoint envelope, in Edge with authority, Preparer and NVIDIA Turing Draw Workers.",
+      "immediateAttach": "The initial scene was visible with 24 admissions still queued. The authority cancelled the first Retreat request after 9976.4 ms without READY.",
+      "afterStartupAdmissions": {"savedStrike": "attack-9197", "body": 5, "ticket": 6, "firstSubmitSequence": 141, "firstSubmitElapsed": 3476.69999999775, "hitAt": 3480.319999997763, "submissions": 21, "logicalHits": 7, "departures": 7, "ended": false},
+      "failure": "A late ordinary packet still contained a revoked acquired program at about 3537.85. The Preparer reported the frame obsolete error and stopped. The receipt does not identify which operation prevented a healthy rejection and retry. There was no RaidEnded, terminal absence, or physical drain proof in that run.",
+      "completedWithStartupAdmissionsSettled": {
+        "code": "139724a66",
+        "savedStrike": "attack-9197",
+        "body": 5,
+        "ticket": 6,
+        "firstSubmitSequence": 133,
+        "firstSubmitElapsed": 3476.2499999977485,
+        "hitAt": 3479.8699999977616,
+        "savedRetreats": [{"actor": 5062, "body": 1, "ticket": 16}, {"actor": 5063, "body": 2, "ticket": 2}, {"actor": 5064, "body": 3, "ticket": 31}, {"actor": 5065, "body": 4, "ticket": 4}],
+        "submissionsAtOrigin": 25,
+        "logicalHits": 9,
+        "departures": 8,
+        "raidEndedAt": 3566.4699999980767,
+        "ordinaryAbsenceDrawSequence": 571,
+        "ordinaryAbsenceBindings": 0,
+        "retainedObsoletePackets": 20,
+        "drained": true,
+        "gpuErrors": 0,
+        "sourceOrPageErrors": 0,
+        "scope": "The harness let the initial scene admission queue finish before attaching resources. It compared the submitted strike against an immutable copy of the original saved actor. A prior instrumented run also reached an ordinary frame with zero bindings and all nine hits; its verifier had retained the live actor object and stopped before the drain check. The earlier terminal failure did not recur during these two runs."
+      }
+    },
+    "regression": {"cohortPassed": 5, "neighborPassed": 54, "failed": 0, "skipped": 0},
+    "evidenceSHA256": {
+      "authority-handoff-final.tap": "25bd3060c4434e4d24573ac6b1b9f409bf8fba80ec0679b5800b88859ecddfb8",
+      "authority-handoff-neighbors-final.tap": "595f5cefb205aa6c02e809d72d25edcc9614d4feb13d6b09151e9ac9da73cf58",
+      "browser-strike-route-retreat-result.json": "ae4af57cb8a15973d2b374ccfc288c4d989720c7def867b59456455b4c6d9f39",
+      "browser-strike-route-retreat-warm-result.json": "e64348235ac9f7b5d031fcac6b9654d01d4037a55dc34d2e6c08e30a308c23f0",
+      "browser-strike-route-retreat-obsolete-probe-result.json": "d17fe98f7799ad4191ba690589f5a4d2225c4049c5fbce6cf64a72bf189526f8",
+      "browser-strike-route-retreat-immutable-result.json": "df787e60164b1631ff9d1ea76ef2ca0cfbdc7e8a35c471120deb35beab735020"
+    }
+  },
+  "waveColdImmediateAdmission": {
+    "base": "8ad4ef38f",
+    "scope": "The exact rig required by a first crop route or restored strike borrows the existing bounded native priority from creation or pending admission through commit or abort. The current crop world remains associated with its acquired wave. Retirement of an earlier program lets Surface record again only under its own later crop world in the same native epoch and session. Draw still refuses every revoked frame.",
+    "baseline": {"firstReadyMs": 8038.10, "firstSubmitMs": 9011.60, "rosterPartMs": 956.80, "retainedObsoleteFrame": 159, "retiringActor": 5068, "retiringTicket": 32, "currentTicket": 46, "surfaceRevisionBeforeAndAfterRetirement": 26, "ended": false},
+    "nvidia": {
+      "at": 3470.599999997728,
+      "startup": "Attach resources after the first confirmed visible publication, with no wait for the startup admission queue. The native request and retry deadlines stay unchanged.",
+      "firstReadyMs": 3305.20,
+      "firstSubmitMs": 3376.00,
+      "rosterPartMs": 786.20,
+      "firstPipelineStartMs": 786.70,
+      "firstPipelineDoneMs": 2246.90,
+      "savedStrike": "attack-9197",
+      "savedStrikeOriginFrame": 66,
+      "submissionsAtOrigin": 25,
+      "logicalHits": 9,
+      "departures": 8,
+      "raidEndedAt": 3596.819999998187,
+      "ordinaryAbsenceDrawSequence": 542,
+      "ordinaryAbsenceBindings": 0,
+      "retainedObsoletePackets": 28,
+      "drained": true,
+      "gpuErrors": 0,
+      "sourceOrPageErrors": 0
+    },
+    "checks": "The same actor and saved cut start the first request in both runs. In the failing baseline, Draw reports retained=true and Surface remains blocked even after three confirmed peer retirements. The CPU control fails on this exact 32-to-46 relation in baseline. It verifies recovery for the same wave and rejects an unrelated world, wave, session or future ticket. Two other controls prove the priority is taken for the pending actor alone, with both already queued and still loading rigs, and that abort releases it. The two physical timings are concrete samples and give no frame-cadence claim.",
+    "regression": {"passed": 186, "failed": 0, "skipped": 0},
+    "evidenceSHA256": {
+      "immediate-before-priority.json": "f96c0f2317e8bff2ce4b8b45c4f6fd85950c4e75a6f8947d4dc881256a7bc7ae",
+      "immediate-priority-peer-wake.json": "d84b318e3b7172774dddffe701767f17813438d613c8e0c47315570317480a68",
+      "priority-peer-final.tap": "fcd4043b39de10e161836748d24c2d9587b660f26f1d2d23dfa5c53b50b25e25",
+      "peer-wake-before.tap": "dae745c384f0ef697679667df4bacc2b6e416cc55d60e40ab68540b907f2da88",
+      "priority-before.tap": "dae0024206e6d0618d0a46ac40e8fbe00ac2bcd29688f0c6654c8713872ee939"
+    }
+  },
+  "wavePublicWorkerSave": {
+    "base": "55b47b314",
+    "scope": "A save request must ask for the native checkpoint and return a compatible crop wave marker for that cut. The persistence Worker checks the same census against the saved state before committing IndexedDB. A bare snapshot does not advertise a save, and the store rejects a missing native save policy or a forged attack identity. The declared checkpoint enables ordinary cold import with nativeWorkerLifecycle and no qualifyAnimalCrop option. The mixed wave retains the existing rejection for a Shield command without a prepared owner.",
+    "nvidiaIndexedDb": {
+      "savedAt": 3479.5999999977607,
+      "publicSnapshotSequence": 189,
+      "strikes": 1,
+      "retreats": 4,
+      "approaches": 3,
+      "savedStrike": "attack-9197",
+      "savedRemaining": 3.5083333320908423,
+      "restoredFirstSubmitSequence": 74,
+      "restoredFirstSubmitAt": 3495.2499999978177,
+      "restoredHitAt": 3498.7699999978304,
+      "submissionsAtOrigin": 25,
+      "hitsAfterLoad": 9,
+      "departures": 8,
+      "raidEndedAt": 3603.919999998213,
+      "ordinaryAbsenceDrawSequence": 508,
+      "ordinaryAbsenceBindings": 0,
+      "retainedObsoletePackets": 30,
+      "sourceDrained": true,
+      "replacementDrained": true,
+      "sourceOrPageErrors": 0,
+      "gpuErrors": 0,
+      "scope": "The harness paused after a real Strike27 submit and used createWorkerSaveCoordinator, BrowserSaveRepository and the IndexedDB checkpoint Worker. loadPrepared returned the saved bytes. A new page, authority and Draw started with those bytes, decoded the marker without the qualification flag, and resumed the pause. No scene-wide warm queue wait was used. A previous unpaused attempt reached the stored checkpoint but timed out trying to quiesce a different in-flight proposal during source shutdown. It did not reach the reload stage. The test exercises the public storage and Worker startup path without driving the menu."
+    },
+    "regression": {"passed": 18, "failed": 0, "skipped": 0},
+    "evidenceSHA256": {
+      "public-wave-nvidia-paused.json": "203526ed3f3bc9edeb7fb9d49c58a2db3bdb9ca9130ecdbad4f68549791035fd",
+      "public-wave-nvidia-paused.json.source.json": "343a3505f53fe463f2c8fde758d720b18c998a62c035ad377880b04b948c96c3",
+      "public-wave-nvidia.json": "0352c6317659170cab50a2d162b3c3c4cdd82d9ef58729658549f32b0400c2c9",
+      "public-wave-save-final.tap": "eb39eaba62e15204aacf8b007fdab2961b2163b224f4f7bc3a338b590524f688"
+    }
+  },
+  "waveHeldRecoverySource": {
+    "base": "4b16f1202",
+    "scope": "A settled native-production hold authorizes a read of the exact crop wave source at the committed clock. The authority checks the census, reads the original acquired proof and route rows for each executing animal, and retains the native request for each pending body. The captured data contains no permission for a new Draw.",
+    "cuts": [
+      {"at": 3438.2999999976105, "worldTicket": 10, "acquiredTickets": [10, 4, 6, 8], "pendingBodies": [5, 6, 7, 8]},
+      {"at": 3464.6999999977065, "worldTicket": 50, "acquiredTickets": [48, 50], "pendingBodies": [1, 3, 5, 6, 7, 8]}
+    ],
+    "checks": "Both cuts preserve eight distinct bodies, their original pose, orientation and phase, and the current causal world. A forged hold or a released hold cannot read the source. The same control then completes the wave and the two public checkpoint reloads with a deterministic GPU queue.",
+    "regression": {"passed": 41, "failed": 0, "skipped": 0},
+    "evidenceSHA256": {"held-wave-final.tap": "6f8f5eb3b93100640da9f01ce98dbfd21f069685cf682d71bb2fda720a7411dd"}
+  },
+  "waveTerminalDraw": {
+    "base": "14ca98ec1",
+    "scope": "Edge and NVIDIA replaced a deliberately destroyed Draw after pausing the qualified Sabana 712 wave loaded from its saved strike and route cut. The authority kept its epoch, replayed the visual journal and waited for the replacement GPU fence before reopening dispatch. A completed strike kept its original owner for the successor request and contributed no draw clock.",
+    "physical": {
+      "heldAt": 3452.5499999976623,
+      "publication": 298,
+      "firstReplacementFrame": 1,
+      "worldTicket": 13,
+      "strike": {"actorId": 5063, "bodyId": 2, "attackId": 9137, "age": 0.7999999523162842},
+      "routes": [
+        {"actorId": 5065, "bodyId": 4, "worldTicket": 5, "age": 7.049999713897705},
+        {"actorId": 5066, "bodyId": 5, "worldTicket": 7, "age": 5.199999809265137},
+        {"actorId": 5068, "bodyId": 7, "worldTicket": 11, "age": 2.3499999046325684}
+      ],
+      "pendingBodies": [3, 6, 8],
+      "finishedAttack": 9133,
+      "hits": 24,
+      "uniqueHits": 24,
+      "departures": 8,
+      "raidEndedAt": 3561.019999998057,
+      "ordinaryAbsenceFrame": 406,
+      "ordinaryAbsenceBindings": 0,
+      "replacementDrained": true,
+      "gpuErrors": 0,
+      "pageErrors": 0
+    },
+    "negative": "The first physical cut blocked when the census included a completed strike still awaiting its next request. The deterministic control refuses a duplicate body, premature retirement and a GPU fence after an ordinary frame omitted a held clock. It checks matching submitted and picking ages, reacquisition of the retired strike's body and a single hit for the strike still in progress.",
+    "regression": {"passed": 83, "failed": 0, "skipped": 0},
+    "lossBeforeReady": {
+      "scope": "The browser held Route26 READY on the preparation port while the ordinary authority clock kept running. Device loss retired that endpoint without committing ticket 14. The same body and request later acquired a new ticket on the replacement. The raycast on its first frame selected all three recovered actors and sampled each submitted clock.",
+      "heldAt": 3454.8499999976707,
+      "publication": 331,
+      "firstReplacementFrame": 1,
+      "interrupted": {"actorId": 5062, "bodyId": 1, "requestSequence": 42, "preparedTicket": 14},
+      "readmitted": {"preparedTicket": 15, "acquiredTicket": 16, "assignment": 44},
+      "picking": [
+        {"actorId": 5065, "bodyId": 4, "age": 9.59999942779541},
+        {"actorId": 5066, "bodyId": 5, "age": 7.75},
+        {"actorId": 5068, "bodyId": 7, "age": 5.149999618530273}
+      ],
+      "laterFailure": {"elapsed": 3507.5499999978624, "preparedTicket": 73, "proposalActor": 5069, "message": "Animal crop preparation lacks its current native source"},
+      "repeat": {
+        "heldAt": 3456.299999997676,
+        "publication": 360,
+        "firstReplacementFrame": 1,
+        "discardedTicket": 14,
+        "preparedTicket": 17,
+        "acquiredTicket": 18,
+        "assignment": 45,
+        "picking": [
+          {"actorId": 5065, "bodyId": 4, "age": 9.860033988952637},
+          {"actorId": 5066, "bodyId": 5, "age": 8.649999618530273},
+          {"actorId": 5068, "bodyId": 7, "age": 5.599999904632568}
+        ],
+        "hits": 24,
+        "uniqueHits": 24,
+        "departures": 8,
+        "raidEndedAt": 3574.269999998105,
+        "ordinaryAbsenceFrame": 384,
+        "ordinaryAbsenceBindings": 0,
+        "replacementDrained": true,
+        "gpuErrors": 0,
+        "pageErrors": 0
+      },
+      "regression": {"passed": 84, "failed": 0, "skipped": 0},
+      "evidenceSHA256": {
+        "wave-inflight-nvidia.json": "476af8ecbaeee81f0912ea30fa4b96dd03617a1f4b0277f720cc3ad5fcda968d",
+        "wave-inflight-source-nvidia.json": "f0b17ec4a1f570ee90ba646cfdea675ac235a0bc28c60fbfdc1f847854ec425d",
+        "wave-inflight-regression.tap": "46321a85f0aae0d550f309d00a3993d197f39f77d900d120120b51f387362d87"
+      }
+    },
+    "lossAfterGoBeforeSubmit": {
+      "scope": "Deterministic Draw fixture destroys its device in the commit callback. The acquired ticket is 6 and the last submitted ticket is 4. The authority has not taken another simulation step.",
+      "lastSubmittedTicket": 4,
+      "acquiredTicket": 6,
+      "result": "Native production becomes failed when retirement rejects the pending submission. There is no recovery hold for the committed ticket.",
+      "recoveryCommit": "578317e0c",
+      "deterministicRecovery": {
+        "cut": "Route26 after GO with both original ports retired",
+        "orders": ["idle command queue", "advance of two steps already submitted"],
+        "checks": ["publish the same-time acquisition once", "keep both steps queued", "reject release before a replacement submit", "match the acquisition and all peer ages in the replacement frame and picker", "resume the original interval"],
+        "regression": {"passed": 75, "failed": 0, "skipped": 0}
+      },
+      "physicalRecovery": {
+        "scope": "Edge on NVIDIA Turing with the saved crop wave. The original Draw device is destroyed after accepting the sixth native GO and before submitting its acquired packet.",
+        "lastOriginalDraw": {"frame": 157, "ticket": 11},
+        "interrupted": {"kind": 27, "actorId": 5063, "bodyId": 2, "assignment": 40, "attackId": "attack-9137", "ticket": 13},
+        "heldAt": 3451.5499999976587,
+        "publication": 266,
+        "firstReplacementFrame": 1,
+        "firstReplacementTicket": 13,
+        "picking": [
+          {"actorId": 5063, "bodyId": 2, "age": 0},
+          {"actorId": 5065, "bodyId": 4, "age": 6.299999713897705},
+          {"actorId": 5066, "bodyId": 5, "age": 4.549999713897705},
+          {"actorId": 5068, "bodyId": 7, "age": 1.7999999523162842}
+        ],
+        "resumedObservedAt": 3452.0999999976607,
+        "recoveredHit": {"id": "event-9140", "attackId": "attack-9137", "targetId": "plant-4522", "at": 3453.0999999976643},
+        "hits": 24,
+        "uniqueHits": 24,
+        "departures": 8,
+        "raidEndedAt": 3577.6699999981174,
+        "ordinaryAbsenceFrame": 408,
+        "ordinaryAbsenceBindings": 0,
+        "replacementDrained": true,
+        "gpuErrors": 0,
+        "pageErrors": 0
+      },
+      "evidenceSHA256": {
+        "post-go-before-submit-red.json": "f884dfefb09a6cab6f1cfb3ac3078b908b99fb7c4ce6090c3111dc57786d93f5",
+        "post-go-focused.tap": "ba2cf48f1c357161306eb459c30723714dc348f03d5d3cb6b83724e0d6d14c2d",
+        "post-go-hosted.tap": "694165a847b65f78141003304c66121d0de04717406ff1a6efd60deb8066d2ee",
+        "post-go-nvidia.json": "5cef9b313751ec0afccfd5c4fcb56818188b78746372a18513c46d5fd5cc85fd"
+      }
+    },
+    "evidenceSHA256": {
+      "wave-terminal-finished-nvidia.json": "1be8577379cd72d13fd3aa6bfef15f075b853c218ca7d9c18c25864f382acadb",
+      "wave-terminal-final.tap": "4693307e1bf42409c2e5b59e7040343b17dc6429edab73e13f597598bf62fe35"
+    }
+  },
+  "liveWaveBirth": {
+    "scope": "Sheltered Sabana crop wave from the pre-spawn night-six fixture, with native worker lifecycle and crop qualification, no gate, active worker or raid physics.",
+    "fixture": "tests/fixtures/raid-pressure-v3-saved-night6.json.gz",
+    "admissionCommit": "8c428913a",
+    "groundAtlasCommit": "63f38e537",
+    "baselineClockContinuationCommit": "7e8ff5b1e",
+    "spawn": {"eventId": "event-64", "elapsed": 0.05, "actors": [63, 64, 65, 66, 67, 68, 69, 70], "targets": [3, 5, 7, 11, 13, 17, 19, 25]},
+    "deterministicDraw": {"uniqueHits": 21, "retreatingActors": 8, "retreatAcquisitions": 8, "raidEndedAt": 299.71999999998843, "admissionRegressionsPassed": 46, "directedTestsPassed": 3},
+    "physicalReady": {
+      "scope": "Edge on NVIDIA with the same fixture. The first prepared Route26 passes uploads and the first-use fence. All eight actors retain their spawn poses while READY is held.",
+      "worldTicket": 1,
+      "preparedAt": 0.30000000000000004,
+      "subsequentRejection": {"committed": false, "mutationFloor": 6.299999999999946, "frameSafeUntil": 1.0500000000000007, "frameWorldBoundary": null, "preparedInterval": null},
+      "firstSubmitAfterCatchUp": {"actorId": 67, "bodyId": 5, "preparedTicket": 3, "acquiredTicket": 4, "frame": 44, "elapsed": 9.549999999999876, "age": 0},
+      "clockRegressionsPassed": 64,
+      "atlasRegressionsPassed": 198
+    },
+    "peerRetirementDuringOpportunity": {
+      "commit": "deaeabf63",
+      "physicalReproducer": {"rejectedAt": 145.60000000000306, "preparedTicket": 66, "candidateActorId": 68, "uniqueHits": 12, "retreatingActors": 3, "departures": 1, "error": "Invalid or unsafe native mutation quiescence boundary"},
+      "deterministicDraw": "Hold the mutation opportunity for a second Strike27 and let the peer finish before forwarding it. The old packet is discarded without a quiescence request. The same actor, body and request acquire a new ticket and Draw submits it.",
+      "selection": {"passed": 4, "failed": 0, "outsideFilter": 8}
+    },
+    "physicalCompletion": {
+      "adapter": {"vendor": "nvidia", "architecture": "turing"},
+      "firstAcquisition": {"actorId": 67, "bodyId": 5, "ticket": 4, "at": 9.549999999999876, "frame": 43, "age": 0},
+      "acquisitionsWithExactOrigin": 50,
+      "uniqueHits": 21,
+      "departureOrder": [70, 67, 66, 69, 63, 68, 64, 65],
+      "raidEndedAt": 373.3199999999215,
+      "ordinaryAbsenceFrame": 2044,
+      "ordinaryAbsenceBindings": 0,
+      "originalDrawDrained": true,
+      "gpuErrors": 0,
+      "pageErrors": 0
+    },
+    "ordinaryBirthTargetSelection": {
+      "scope": "The unchanged Game selector on the same pre-spawn fixture, with the number of live crops varied. Counts describe the first spawn step.",
+      "cases": [
+        {"liveCrops": 0, "cropTargets": 0, "centerTargets": 5, "noTarget": 3},
+        {"liveCrops": 1, "cropTargets": 1, "centerTargets": 0, "noTarget": 7},
+        {"liveCrops": 3, "cropTargets": 3, "centerTargets": 0, "noTarget": 5}
+      ],
+      "evidenceSHA256": "3569b614a3df3d951fe9624d0ea910f8ea8df346c8930d413395d7c8e594e708"
+    },
+    "evidenceSHA256": {
+      "live-wave-birth-full.json": "81a7e902adaa3f0af1560c6778375b33fbf7d87d843b5aabe4a02cd012ac5211",
+      "live-wave-regression.tap": "fe4c4edd78756f6053d429abe39a12e82704a8e242d74e3a35f903e0037c4431",
+      "live-wave-directed.tap": "046ec9121e1dcb731c155c77806b139256343430e1e569739514831cd5dbd691",
+      "live-wave-atlas-regression.tap": "f92db1bfaa77891a04fa15329800017a31580243ff4ab4f53d520128fa3f14f7",
+      "live-wave-nvidia-atlas-red.json": "f86c8851b680a1445b1795b7984c3bd75e9a88bf1a97a3ecac1e95be6d53425c",
+      "live-wave-nvidia-clock-red.json": "ab6dc95c71e4939e59b3761ab4e63b5d77d56d2e5c1c19f78ce7e3f257650e27",
+      "live-wave-nvidia-clock-candidate.json": "711e6c0ede32f5f0e0f4e94ca2aeea26f945cdf043beacfd528d288b5e327081",
+      "live-wave-clock-regression.tap": "1cdcdec307b7e169d4185b1cee940f7cd3489793e0784c9daa606f15351c4f12",
+      "live-wave-nvidia-complete-candidate.json": "75792ecee0b8869efeaebd5d1c994d660b1705ec10f44cc199efbf2da556c676",
+      "live-wave-peer-before.tap": "54662d6251e33b50f476a31e40d1e9d7ccf71069a534515ff4ce42415ad3fcaa",
+      "live-wave-peer-final.tap": "49df2b5a48072d329d6ded01ee156dbec3d20e0ae54fca9081d65d5be3f5dc97",
+      "live-wave-nvidia-peer-candidate.json": "644cf3bb1d07207c37bfd69fc9937838c3bd43a9154a2bf220f84222e41a0d91"
+    }
+  },
+  "waitingCropWave": {
+    "commit": "5a575d5b6",
+    "scope": "Qualified live Sabana night-six wave with one living crop in the input fixture and sheltered workers. The test changes crop availability before loading the fixture.",
+    "fixture": "tests/fixtures/raid-pressure-v3-saved-night6.json.gz",
+    "baseline": {"revision": "cbffdaae2", "error": "Native raid wave birth could not reserve every approach"},
+    "physical": {
+      "adapter": {"vendor": "nvidia", "architecture": "turing"},
+      "reservedTarget": "plant-3",
+      "firstHeldReady": {"ticket": 1, "at": 0.30000000000000004},
+      "firstSubmit": {"actorId": 63, "bodyId": 1, "preparedTicket": 7, "acquiredTicket": 8, "frame": 45, "elapsed": 12.749999999999808, "age": 0},
+      "stationaryActors": [64, 65, 66, 67, 68, 69, 70],
+      "stationaryX": [41, 45, 49, 53, 57, 61, 65],
+      "stationaryZ": 115.65,
+      "stationaryMotionPhase": 0,
+      "lastElapsed": 13.349999999999795,
+      "lastMovingAge": 0.4671999216079712,
+      "lastRouteBindingCount": 1,
+      "drawDrained": true,
+      "gpuErrors": 0,
+      "pageErrors": 0
+    },
+    "laterRequestControl": "WASM accepts an available crop for the same registered body after rechecking the frozen pose. Draw independently checks the body, pose, session, request sequence and target lease. The browser control stops before any waiter acquires a route.",
+    "regression": {"passed": 48, "failed": 0, "skipped": 0},
+    "open": ["Shared center collapse", "Save and Draw recovery before waiting members acquire a request", "Ordinary activation and integrated cadence"],
+    "evidenceSHA256": {
+      "wave-wait-base.tap": "ff5865ced54ee3a4b0ebd0ce40b6cd39e5f467a76f35baad5da79d54d67c78b6",
+      "wave-wait-native-policy.tap": "a56bf4b5a27bc24ad4df415cc1c89878df9a49b5487dfd2bf37a4282b6a1a3a2",
+      "wave-wait-nvidia-r2.json": "952ba2687f04000c27191b5491cd761b9fb65e116602ad9d76e094052982f471",
+      "wave-wait-regression.tap": "47fe6ed4c7d438691e43e71e251ba5627bdff5f5d80edae041e63c1662c32245"
+    }
+  },
+  "waitingCropWaveRetreat": {
+    "commit": "75b667348",
+    "scope": "Same single-crop fixture. The test holds native production before birth until simulation time 73 so the existing crop lease remains occupied at the ordinary waiting limit. The candidate uses the same seven exits selected at RaidSpawned.",
+    "baseline": {"revision": "e41db492f", "error": "Native wave waiting body requires a prepared retreat"},
+    "deterministic": {"expiry": 90.08999999999912, "departures": 7, "hits": 0, "publicReloadDepartures": 7, "replayedRetreatEvents": 0, "replayedHits": 0},
+    "regression": {"passed": 57, "failed": 0, "skipped": 0},
+    "physical": {
+      "adapter": {"vendor": "nvidia", "architecture": "turing"},
+      "spawn": 0.25,
+      "expiry": 90.2700000000012,
+      "heldAt": 93.50000000000102,
+      "heldRetreatReadyTicket": 3,
+      "actorIds": [64, 65, 66, 67, 68, 69, 70],
+      "bodyIds": [2, 3, 4, 5, 6, 7, 8],
+      "firstSubmitFramesByActor": [617, 654, 627, 629, 652, 639, 641],
+      "firstSubmitAges": [0, 0, 0, 0, 0, 0, 0],
+      "uncommittedPreparationRetries": 3,
+      "departures": 7,
+      "hits": 0,
+      "absenceFrame": 661,
+      "remainingBindings": 1,
+      "lastElapsed": 105.00000000000037,
+      "drawDrained": true,
+      "gpuErrors": 0,
+      "pageErrors": 0
+    },
+    "ordinaryCenterControl": {
+      "scope": "Same seed and pre-spawn fixture, with no living crops. The ordinary compatibility selector makes the center its only target. These are simulation results, without native graphical admission.",
+      "initialCenterAttackers": 5,
+      "initialWaiters": 3,
+      "laterCenterAttackers": [68, 69, 70],
+      "hits": 21,
+      "centerHp": [600, 159],
+      "departures": 8,
+      "endedBy": 217.75000000003737
+    },
+    "evidenceSHA256": {
+      "wave-wait-retreat-base.tap": "841d5b458bd4e434e36a8bcc486a915b4fe14401278eacda32d7963a3029396a",
+      "wave-wait-retreat-reload.tap": "68265d680c49041ea4b964f9721f8a22b285562aad00afe910285fb5e2fe2753",
+      "wave-wait-retreat-regression.tap": "2f58902e84795a8bc33389d73ac6e5a81423159fdfefd9643686e31ad47cb6c3",
+      "wave-wait-retreat-nvidia.json": "e3aafa4a2abcf3893b0f9346edc81e3047a692f978029282cb79a760e020b55d",
+      "center-wave-legacy.json": "083391c4967d493497e25db77db715686f4e5e9f9ef2256f30283a7644686ac8"
+    }
+  },
+  "sharedCenterWave": {
+    "commit": "2b360d85baf46601d74b6564b901b549c764f88f",
+    "scope": "Qualified live Sabana night-six wave with sheltered workers and one center that remains intact after all possible remaining hits. The disk fixture has no living crops in the primary control and one in the mixed control.",
+    "fixture": "tests/fixtures/raid-pressure-v3-saved-night6.json.gz",
+    "baseline": {"revision": "d1e1ad315", "error": "Native raid wave birth could not reserve every approach"},
+    "initialCenterCensus": {"reservedActors": [63, 64, 65, 66, 67], "waitingActors": [68, 69, 70], "targetId": "structure-2"},
+    "deterministic": {"elapsed": 296.7400000000201, "centerHp": [600, 159], "centerHits": 21, "logicalHits": 21, "departures": 8, "acquisitions": 50, "absenceBindings": 0},
+    "mixedDeterministic": {"elapsed": 309.50000000000847, "centerHp": [600, 180], "centerHits": 20, "logicalHits": 21, "departures": 8, "acquisitions": 50, "westChunksResidentAtBootstrap": ["-1,0", "-1,1", "-1,2"]},
+    "regression": {"passed": 64, "failed": 0, "skipped": 0},
+    "firstPhysicalAttempt": {
+      "adapter": {"vendor": "nvidia", "architecture": "turing"},
+      "firstSubmit": {"frame": 49, "actorId": 63, "bodyId": 1, "ticket": 2, "age": 0},
+      "stoppedAt": 135.55000000000078,
+      "confirmedHits": 7,
+      "centerHp": 453,
+      "pendingStrike": {"actorId": 67, "kind": 27, "ticket": 45},
+      "lastHitActorId": 64,
+      "error": "Animal crop preparation lacks its current native source"
+    },
+    "completePhysicalRetry": {
+      "revision": "f51dfa09c",
+      "adapter": {"vendor": "nvidia", "architecture": "turing"},
+      "elapsedAtRaidEnded": 376.98999999991815,
+      "centerHp": [600, 159],
+      "uniqueHits": 21,
+      "departures": 8,
+      "firstSubmitsAtAgeZero": {"centerRoutes": 21, "centerStrikes": 21, "retreats": 8},
+      "bodyIds": [1, 2, 3, 4, 5, 6, 7, 8],
+      "absenceFrame": 1684,
+      "absenceBindings": 0,
+      "drawDrained": true,
+      "errors": 0,
+      "initialFailureReproduced": false
+    },
+    "peerRevocationClockControl": {
+      "commit": "734bbf057e5762dc17eb6710f2d2b65395c77b0d",
+      "scope": "WASM, direct control port, remote frame port and production Host with deterministic GPU. The peer transition is accepted and only its clock message is held. The obsolete prepare returns the exact leased reference without a submit. Subsequent admission resumes after delivery of the clock.",
+      "baselineError": "Animal crop preparation lacks its current native source",
+      "regression": {"passed": 64, "failed": 0, "skipped": 0},
+      "physicalAttribution": "The first NVIDIA attempt did not record the control watermark at the rejection. The complete physical retry did not reproduce it."
+    },
+    "checkpointNegative": {
+      "elapsed": 205.00000000003106,
+      "activeRetreats": [65, 67, 68],
+      "activeStrike": {"actorId": 69, "attackId": "attack-193", "remaining": 3.0083333320914676},
+      "activeApproach": 70,
+      "targetId": "structure-2",
+      "saveAvailable": false,
+      "hasNativeWaveMarker": false,
+      "coldNativeProbe": {"restoredRetreats": 3, "restoredStrikes": 1, "invalidSavedApproaches": 1, "cohortDeclareResult": -2}
+    },
+    "publicCheckpointReload": {
+      "commit": "f37ff595318c7aa3d43cc942f105b1896cadf278",
+      "scope": "A public save at the shared surviving center cut. The saved cohort is restored by a new authority without the crop qualification flag. All five live members have issued native owners at this save.",
+      "elapsed": 205.00000000003106,
+      "centerHp": [264, 159],
+      "savedStrike": {"actorId": 69, "attackId": "attack-193", "remaining": 3.0083333320914676},
+      "savedApproach": {"actorId": 70, "priorPathPoints": 217, "savedRemainingPoints": 50},
+      "deterministic": {"hitAt": 209.120000000032, "departures": 5, "remainingHits": 5, "elapsedAtRaidEnded": 297.1400000000053},
+      "regression": {"passed": 64, "failed": 0, "skipped": 0},
+      "physical": {
+        "adapter": {"vendor": "nvidia", "architecture": "turing"},
+        "restored": [
+          {"actorId": 65, "mode": "retreat", "bodyId": 1, "ticket": 2, "frame": 94, "age": 0},
+          {"actorId": 67, "mode": "retreat", "bodyId": 2, "ticket": 4, "frame": 96, "age": 0},
+          {"actorId": 68, "mode": "retreat", "bodyId": 3, "ticket": 6, "frame": 98, "age": 0},
+          {"actorId": 69, "mode": "strike", "bodyId": 4, "ticket": 11, "frame": 110, "age": 0},
+          {"actorId": 70, "mode": "approach", "bodyId": 5, "ticket": 9, "frame": 108, "age": 0}
+        ],
+        "hitAt": 217.920000000034,
+        "elapsedAtRaidEnded": 308.38999999999504,
+        "remainingHits": 5,
+        "departures": 5,
+        "absenceFrame": 582,
+        "absenceBindings": 0,
+        "drawDrained": true,
+        "errors": 0
+      },
+      "nativeBuildSHA256": {
+        "spatial-savanna.wasm": "7b5cf6a2d02ed3710c3cbf2ef718149b0085cff9665cf8d8af97640a46921f3b",
+        "spatial-threaded.wasm": "c2b0c425f1dd668968b395e23971ac76d92e10d54b5bc0c9884c0580b195092e"
+      }
+    },
+    "heldRecoveryNegative": {"elapsed": 206.20000000003134, "centerHp": 264, "submittedOwners": 5, "heldSourceAvailable": false},
+    "terminalDrawReplacement": {
+      "commit": "3183a4d61ad118804ec0d06a27daa5fa95c46e3c",
+      "scope": "Loss after all surviving wave members acquired their programs. The replacement presents the existing clocks before authority releases the hold. The shared center survives all remaining hits.",
+      "exactDeterministic": {"elapsed": 205.1000000000311, "world": 10, "submittedPrograms": 5, "missingMemberRejected": true, "foreignCenterRejected": true, "attackId": "attack-193", "hitAt": 208.02000000003176},
+      "pendingStrikeControl": {"elapsed": 208.30000000003182, "actorId": 69, "bodyId": 4, "oldReadyAborted": true, "terminalApproachTicket": 12, "submittedPrograms": 4, "reacquiredStrikeTicket": 15},
+      "physical": {
+        "adapter": {"vendor": "nvidia", "architecture": "turing"},
+        "losses": 1,
+        "heldAt": 214.4000000000332,
+        "recoveredWorldTicket": 11,
+        "replacementFrame": 1,
+        "publicationFloor": 196,
+        "submittedPrograms": [
+          {"actorId": 65, "bodyId": 1, "purpose": "retreat", "kind": 26, "ticket": 2, "age": 7.699999809265137},
+          {"actorId": 67, "bodyId": 2, "purpose": "retreat", "kind": 26, "ticket": 4, "age": 6.75},
+          {"actorId": 69, "bodyId": 4, "purpose": "center", "kind": 27, "ticket": 11, "age": 0.29999998211860657},
+          {"actorId": 70, "bodyId": 5, "purpose": "center", "kind": 26, "ticket": 9, "age": 1.149999976158142}
+        ],
+        "savedStrikeHitAt": 217.12000000003383,
+        "elapsedAtRaidEnded": 308.3399999999951,
+        "centerHp": 159,
+        "uniqueHitsAfterLoad": 5,
+        "departuresAfterLoad": 5,
+        "absenceFrame": 478,
+        "absenceBindings": 0,
+        "replacementDrained": true,
+        "errors": 0
+      },
+      "regression": {"passed": 103, "failed": 0, "skipped": 0}
+    },
+    "unassignedWaitersCheckpointNegative": {"elapsed": 0.4000000000000001, "firstFrame": 1, "actors": [68, 69, 70], "waitSince": 0.12, "savedWaitBindings": 3, "hasNativeWaveMarker": false, "saveAvailable": false},
+    "unassignedWaitersTerminalDrawReplacement": {
+      "commit": "b5e5530e314177d469aede9ae3ce6b1b273a2480",
+      "scope": "A live qualified shared-center wave after at least one acquired corridor. The existing Game intents and WASM bodies survive the replacement. Stationary owners belong to the frozen roster and acquire their moving programs through the ordinary intent control after release.",
+      "deterministic": {"elapsed": 0.4000000000000001, "worldTicket": 2, "acquiredActorId": 63, "replacementAge": 0, "pendingRequests": 4, "waitingActors": [68, 69, 70], "sameBodyFirstCenterRoutes": true, "omittedAcquiredProgramRejected": true, "duplicateBodyRejected": true, "futureWaitRejected": true, "uniqueHits": 21, "departures": 8, "centerHp": 159, "endedAt": 305.7400000000119},
+      "physical": {
+        "adapter": {"vendor": "nvidia", "architecture": "turing"},
+        "losses": 1,
+        "heldAt": 10.049999999999866,
+        "publicationFloor": 318,
+        "replacementFrame": 1,
+        "replacementProgram": {"actorId": 63, "bodyId": 1, "kind": 26, "ticket": 2, "age": 4.049999713897705},
+        "pendingActors": [64, 65, 66, 67],
+        "firstProgramsAfterRelease": [
+          {"actorId": 68, "bodyId": 6, "waitSince": 0.27, "quota": 3, "purpose": "retreat", "frame": 598},
+          {"actorId": 69, "bodyId": 7, "waitSince": 0.27, "quota": 3, "purpose": "retreat", "frame": 600},
+          {"actorId": 70, "bodyId": 8, "waitSince": 0.27, "quota": 2, "purpose": "retreat", "frame": 613}
+        ],
+        "waitingActorsHadNoClockAtReplacement": true,
+        "uniqueHits": 13,
+        "departures": 8,
+        "centerHp": 327,
+        "endedAt": 280.6200000000058,
+        "absenceFrame": 1171,
+        "absenceBindings": 0,
+        "replacementDrained": true,
+        "gpuErrors": 0,
+        "pageErrors": 0
+      },
+      "regression": {"passed": 104, "failed": 0, "skipped": 0},
+      "evidenceSHA256": {
+        "center-wait-terminal-product-before.tap": "7ba67a3a1a0db4531bc2caa521b1f673d714facacd97a5522b27ee6c64c7e6ea",
+        "center-wait-terminal-full.tap": "51667f0fccf65c7544bf3f982a99b53dac1d37fe7712b2035b08eb94ecbc96c5",
+        "center-wait-terminal-impact.tap": "31339bf9d2477cb83ddfb5e5d7692e3b647acd3d4af8c17e83dae03bc4f8890c",
+        "center-wait-terminal-nvidia.json": "a84b24b4b4d591e6946ef30eeb135eccaa9a2137d2dc9ce44fd14c37b6e867e2"
+      }
+    },
+    "unassignedWaitersCheckpointReload": {
+      "commit": "0d22295c93943d91054b530ea866899f2e0c57ea",
+      "savedAt": 0.4000000000000001,
+      "standing": [
+        {"actorId": 68, "bodyId": 6, "x": 57, "z": 115.65, "waitSince": 0.12},
+        {"actorId": 69, "bodyId": 7, "x": 61, "z": 115.65, "waitSince": 0.12},
+        {"actorId": 70, "bodyId": 8, "x": 65, "z": 115.65, "waitSince": 0.12}
+      ],
+      "deterministic": {"movedSavedBodyRejected": true, "duplicateBodyRejected": true, "waitersKeptPoseDuringReady": true, "firstWaiterPrograms": "center", "uniqueHits": 21, "departures": 8, "centerHp": 159, "endedAt": 293.34000000002317},
+      "deterministicExpiry": {"savedAt": 89.09999999999918, "waitSince": 0.07, "retreatAt": 90.08999999999912, "waiters": 7, "unspentQuotaPreserved": true},
+      "physicalContinuousClock": {
+        "adapter": {"vendor": "nvidia", "architecture": "turing"},
+        "firstWaiterPrograms": "retreat",
+        "firstWaiterFrames": [482, 501, 491],
+        "firstWaiterAges": [0, 0, 0],
+        "retreatReason": "no-reachable-unleased-target",
+        "uniqueHits": 13,
+        "departures": 8,
+        "centerHp": 327,
+        "endedAt": 248.92000000002656,
+        "absenceFrame": 1061,
+        "absenceBindings": 0,
+        "gpuErrors": 0,
+        "pageErrors": 0,
+        "scope": "The oracle required 21 hits and stopped before explicit drain. The captured first submissions cover all three stationary bodies and retain their saved pose, phase and heading."
+      },
+      "physicalControlledClock": {
+        "firstRouteSubmittedAt": 0.4000000000000001,
+        "heldStartResult": "Waiting for every route without a regular publication timed out after the first submit.",
+        "drivenResult": "Hosted runtime rejected an external advance after the first submit, as required by its command policy. The controlled harness did not reach the continuation."
+      },
+      "regression": {"passed": 103, "failed": 0, "skipped": 0},
+      "evidenceSHA256": {
+        "center-wait-public-save.json": "167f054ad11ab28053f01fbd87110d4551fd285186540a7d47290acb626d8d90",
+        "center-wait-cold-before.tap": "44abfe19a6e16342bd5fd6389bf7959a911adede2ee7f31b3c78455f7a9655fd",
+        "center-wait-cold-impact.tap": "cc45bc413ab550423ee0efb030e50754a6da95a806982f1bfd80aad36b850130",
+        "center-wait-expiry-reload.tap": "e20e3a6e3ce33e85e37342148a9a0d563f90f14fbf42642c1be73ff0946667de",
+        "center-wait-cold-nvidia.json": "73a776fa6ac970bda95ac6bed71e9dbf0cf0d5d9998b057987aba1d7c6e1ade3",
+        "center-wait-cold-stepped-nvidia.json": "5b242e753922bf339e674fad6db26c81d37b1a9668bb7d79cf572c572bf25237",
+        "center-wait-cold-driven-nvidia.json": "188d31796d29358c34a5fa0a5902ce6aeab311d461c7e0097f33510a284df1be",
+        "center-wait-terminal-before.tap": "fcbfa39fbe6ba5ce8da2dd21a6b68a5adc792c65dcb5917850dfb70fb33e7904",
+        "spatial-savanna.wasm": "2f281583df5ccb19aadadbc23e7ad4d554b4dd76afa1f65cc7c0c787e74b1d8c",
+        "spatial-threaded.wasm": "3dc401ed21f0692ebd9bc2f74adf2c6ca9844d6a7d2084bafae42bd37b504d1b",
+        "spatial-threaded.mjs": "2acda49c506e863ee2b21c1a2a70fa010a0cb2ffcb8165c0b8b4df55e67b402c"
+      }
+    },
+    "sharedFinalHitCollapse": {
+      "commit": "d1e6900d799bc72f1c9e94ff7a2589b159d755b8",
+      "scope": "Qualified live eight-animal Sabana wave when the center can survive every possible sequence until the last unspent blow. Standing applicants and endpoint arrivals at the exact removal cut are outside this qualification. The kind4 proposal retains the original native proof for every acquired retreat in the cohort.",
+      "initialCenterHp": 558,
+      "deterministic": {"lastHitAt": 239.16000000004854, "ruinAt": 242.36000000005018, "ticket": 217, "frame": 110, "actorsAndBodies": [[66, 4], [69, 7], [70, 8]], "omittedRetreatClockRejectedBeforeGo": true, "duplicateRetreatProofRejected": true, "uniqueHits": 21, "departures": 8, "endedAt": 297.74000000001917},
+      "physicalLiveWave": {
+        "adapter": {"vendor": "nvidia", "architecture": "turing"},
+        "lastHitAt": 329.49999999996135,
+        "preparedAt": 332.68999999995845,
+        "ruinAt": 332.69999999995844,
+        "polygon": 1,
+        "ticket": 116,
+        "frame": 1402,
+        "retreatClocks": [{"actorId": 69, "bodyId": 7, "epoch": 283.8000000000029}, {"actorId": 70, "bodyId": 8, "epoch": 330.24999999996066}],
+        "uniqueHits": 21,
+        "departures": 8,
+        "centerHp": 0,
+        "endedAt": 388.5899999999076,
+        "absenceFrame": 1773,
+        "drained": true,
+        "errors": 0
+      },
+      "publicReload": {
+        "savedAt": 234.6000000000462,
+        "savedCenterHp": 138,
+        "savedStrike": "attack-202",
+        "actors": [66, 69, 70],
+        "deterministic": {"lastHitAt": 240.36000000004915, "ruinAt": 243.5600000000508, "actorsAndBodies": [[66, 1], [69, 2], [70, 3]], "uniqueHitsAfterReload": 1, "departures": 3, "endedAt": 298.9400000000181},
+        "physical": {"restoredFirstFrames": [80, 82, 84], "restoredFirstAges": [0, 0, 0], "lastHitAt": 244.2500000000484, "ruinAt": 247.45000000004913, "ruinFrame": 118, "ruinTicket": 9, "actorsAndBodies": [[66, 1], [69, 2], [70, 3]], "retreatEpochs": [236.10000000004655, 236.95000000004674, 245.85000000004877], "uniqueHitsAfterReload": 1, "departures": 3, "absenceFrame": 460, "endedAt": 304.1900000000073, "drained": true, "errors": 0},
+        "clockHeldHarness": "The alternate harness held the runtime clock after the first draw. It timed out before the remaining two programs acquired."
+      },
+      "regression": {"directed": 2, "related": 54, "failed": 0},
+      "evidenceSHA256": {
+        "shared-collapse-final.tap": "c24a6f3779cd41c7c99e7edd5f0395c6d7159e5c82a037b47c2980d340400bdb",
+        "shared-collapse-regression.tap": "72c9b882e31c3fb1cb791ab980944899b13961aabd0771a9ebfea965a8d679df",
+        "shared-collapse-nvidia.json": "7720597dec9b624dbf0e2813be7b00f60feda0874977a31f127d838787312a51",
+        "shared-collapse-cold-cpu.json": "527ab5a5a309f7337d930685653c450b8bf7282a29a835d825450d7d2d79e379",
+        "shared-collapse-pre-hit-public.json": "f0c8e02f984be55b2cc2b7090ef3e2bca84b989af44ddc42effb992deff02c43",
+        "shared-collapse-cold-nvidia.json": "ba6702272ec020eaccf9352da153cedd5bd0b1e290bb7be79bc755c426e663c8",
+        "shared-collapse-cold-free-nvidia.json": "63e4b0683c80623bcfdfb5c704a2505a9ca2d118dc09b98552a5a1c403335df8",
+        "spatial-savanna.wasm": "b5557c9d38a45bfbfaceaf02ce5b59617be6c04aed16b4ce750957f2dba1f865",
+        "spatial-threaded.wasm": "9c06d834abe79b6fab8a9f750cf813716fda3c0b6236967bf0343a2014f96a24",
+        "spatial-threaded.mjs": "def6e9607496a252d28fdd2a27dadb4df59e9bbbfcbdc61f85adc744453c940c"
+      }
+    },
+    "firstReadyTerminalNegative": {"elapsed": 0.4000000000000001, "pendingApproaches": 5, "waitingBodies": 3, "acquired": 0, "oldDrawRetired": true, "recoveryCutAvailable": false, "tapSha256": "1bc5ee48a3de08ae7d6b7628fc43e34e96f8ce7714c5adb15f87dbd4e8a10d6a"},
+    "firstReadyTerminalReplacement": {
+      "scope": "Live shared-center wave before its first acquired world. The deterministic control follows the entire wave. Edge and NVIDIA Turing qualify the replacement, first new acquisition and drain.",
+      "deterministic": {
+        "cut": 0.4000000000000001,
+        "abortedTicket": 1,
+        "sameRequestRetriedWithTicket": 51,
+        "uniqueHits": 21,
+        "departures": 8,
+        "endedAt": 313.8800000000045,
+        "centerHp": 159,
+        "regression": {"passed": 107, "failed": 0, "skipped": 0},
+        "rejected": ["Fence before the first submit", "Later draw omitting the stationary census", "Provisional world ticket", "Foreign native session"]
+      },
+      "nvidia": {
+        "cut": 5.999999999999952,
+        "publication": 123,
+        "replacementFrame": 1,
+        "committedWorld": null,
+        "pendingActorBody": [[63,1],[64,2],[65,3],[66,4],[67,5]],
+        "waitingActorBody": [[68,6],[69,7],[70,8]],
+        "originalHeldTicket": 1,
+        "firstFreshSubmission": {"frame": 3, "ticket": 3, "requestSequence": 2, "actorId": 64, "bodyId": 2, "origin": [41,115.65], "at": 6.049999999999951},
+        "replacementDrainedAt": 7.8999999999999115,
+        "expectedBrowserDeviceLossMessages": 4,
+        "unexpectedErrors": 0
+      },
+      "evidenceSHA256": {
+        "shared-wave-first-ready-after.tap": "5e69ef818ffb3561cfa853826de77be79a309b391632371a32c20f1390fab439",
+        "shared-wave-first-ready-impact.tap": "19181f8ca5ad6d6d8261ee514390f190530fa63a0506fe4f71a2d1b119414f5c",
+        "shared-wave-first-ready-nvidia.json": "49f8343f93d6644a1147dcac7c199d922bc6a27893cf137116ef28dff5ceaeea",
+        "wave-first-ready-browser.mjs": "923f2d0f76ab60defb9ce4ca96804e74f3887cedb67d8fc395f4bf45bc24b73a"
+      }
+    },
+    "sharedCollapseCounterexample": {
+      "scope": "The same eight-animal Sabana fixture, with no crops and a center starting at 558 HP. The admission-only probe changes the predicate in an isolated loader.",
+      "ordinaryGame": {"hits": 21, "collapseAt": 154.90000000000543, "ruinAt": 158.10000000000707, "retreatsAtRuin": [68, 69, 70], "raidEndedAt": 215.18000000003627},
+      "qualifiedNative": {"lastConfirmedAt": 0.09999999999999999, "error": "Native raid wave birth could not reserve every approach"},
+      "nativeWithOnlyBirthConditionRelaxed": {"lastConfirmedAt": 237.80000000004785, "collapseHitAt": 237.96000000004793, "attackId": "attack-206", "previousHp": 138, "hp": 117, "finishedActor": 70, "retreatingPeer": 69, "error": "Native task game cohort contains an unsupported mover"},
+      "evidenceSHA256": {
+        "shared-collapse-cut.json": "3e3e5e540666db83076956c7524be36e81e2973cde493e60f0a94f13660b72a2",
+        "shared-collapse-operational.json": "ff0661d653c8f2f983ec639156dbaaafdff0606137d8a3a95304e1fd5c925b1a"
+      }
+    },
+    "collapseWithRemainingQuota": {
+      "initialCenterHp": 537,
+      "ordinary": {
+        "hits": 20,
+        "collapseObservedAt": 151.1000000000035,
+        "remainingStrikeActor": 70,
+        "remainingStrikeQuota": 1,
+        "ruinAt": 154.28000000000512,
+        "raidEndedAt": 214.54000000003595
+      },
+      "native": {
+        "lastConfirmedAt": 0.09999999999999999,
+        "hits": 0,
+        "error": "Native raid wave birth could not reserve every approach"
+      },
+      "nativeWithOnlyBirthConditionRelaxed": {
+        "lastConfirmedAt": 232.20000000004498,
+        "collapseHitAt": 232.220000000045,
+        "attackId": "attack-203",
+        "previousHp": 138,
+        "hp": 117,
+        "remainingQuota": 1,
+        "retreatingPeers": [65,67,69],
+        "error": "Native task game cohort contains an unsupported mover"
+      },
+      "nativeWithRetreatSemanticsAndOldDraw": {
+        "lastConfirmedAt": 235.40000000004662,
+        "retreatOwnersAtRemoval": [69,70],
+        "error": "Center ruin lacks its acquired wave retreat clocks"
+      },
+      "validated": {
+        "scope": "One unused strike belongs to the center hitter. The remaining live peers are retreats. The Host accepts omission of completed peer routes only after causal retirement.",
+        "deterministic": {
+          "hits": 20,
+          "collapseHitAt": 232.220000000045,
+          "ruinAt": 235.42000000004663,
+          "ownersAtRuin": [69,70],
+          "departures": 8,
+          "raidEndedAt": 291.14000000002517,
+          "publicReload": {"savedAt": 229.20000000004345, "hits": 1, "ruinAt": 238.02000000004796, "departures": 4},
+          "focused": {"passed": 7, "failed": 0, "unselected": 228},
+          "related": {"passed": 212, "failed": 0, "skipped": 0}
+        },
+        "nvidiaTuringPublicReload": {
+          "savedAt": 229.20000000004345,
+          "hitAt": 237.97000000004545,
+          "attackId": "attack-203",
+          "hits": 1,
+          "retreatActor": 70,
+          "retreatBody": 4,
+          "retreatFrame": 106,
+          "retreatStartingAge": 0,
+          "quota": 1,
+          "ruinAt": 241.17000000004617,
+          "ruinFrame": 117,
+          "ruinTicket": 11,
+          "ruinActors": [69,70],
+          "departures": 4,
+          "raidEndedAt": 297.6400000000117,
+          "drained": true,
+          "errors": []
+        },
+        "uninterruptedNvidia": {
+          "hits": 13,
+          "departures": 8,
+          "centerHp": 264,
+          "raidEndedAt": 287.2199999999998,
+          "runtimeErrors": [],
+          "scope": "Three unassigned members chose to leave with their quota. The expected ruin did not occur and the ruin harness failed its ledger assertion."
+        }
+      },
+      "saveDuringCollapse": {
+        "at": 233.6000000000457,
+        "hp": 117,
+        "publicSaved": false,
+        "withSaveGuardRelaxed": "Cold admission reached the removal cut with one route still pending. Center ruin requires every acquired wave retreat."
+      },
+      "evidenceSHA256": {
+        "shared-collapse-before-final.json": "111f16963715d3f294bcc05639542041e2a6f1c5cbc7ecbf542796a8ede7b610",
+        "shared-collapse-before-final-admitted.json": "7bd7a632de0f7f64c28a4e1b7bade0183b99fdc4eeb99f0c91c730a631c12dcc",
+        "shared-collapse-before-final-terminal-probe.json": "bf61fc5594e0b859ff3c12845219758a8694ca4e351b8a28a71aac94eab8b969",
+        "shared-collapse-before-final-candidate.json": "95d9693d9cdad23e258e795c0d9bde48510789a97bb7742fb313c2139fb134aa",
+        "early-collapse-impact.tap": "1201eb320e08433c34435568aad100c12cdefd68397ce090dfb791bc795237db",
+        "early-collapse-related.tap": "1681b4b040d2b534b6d672ba9c03a44923bfb7ee5f30874b52e87e6706eeff32",
+        "early-collapse-pre-hit-public.json": "b8fb6668ec5f3e4fe6990365aa1a6da0537beca68d8531681d4a2a2e1aaccbe7",
+        "early-collapse-cold-cpu.json": "1329458038e1900e041c93b04e65e24f2b99e118766f39022827caa9f9cfa970",
+        "early-collapse-cold-nvidia.json": "a8c61807b2036f32091f6aa76a709d6973dcdedb475b62db4321e846dcd421f1",
+        "early-collapse-live-nvidia.json": "5dc0dd773b70a3cfda4cc72fb95ee8ecf09baff036449ba609c734b19dce43af",
+        "early-collapse-save-during.json": "51c2c8966ae2b554e8d75e4177f0fc21017b1730633590c601480d89b3c1b807",
+        "early-collapse-during-next-cpu.json": "5a9a365bc31e4580f8c34c813dfe1661b0b819478a41e8e55723813af5713ccb"
+      }
+    },
+    "sharedRuinPublicReload": {
+      "deterministic": {
+        "focused": {"passed": 3, "failed": 0, "unselected": 20},
+        "related": {"passed": 75, "failed": 0, "skipped": 0},
+        "heldReady": "The requested advance remains pending before the first READY. Each acquired retreat publishes independently with zero steps and the unchanged countdown."
+      },
+      "nvidiaTuring": {
+        "during": {"savedAt": 233.6000000000457, "firstDrawsAtSave": [74,75,76,77], "firstAges": [0,0,0,0],
+          "initialPolygons": [1], "finalPolygons": [], "removalAt": 235.42000000004612, "removalFrame": 83, "removalTicket": 9,
+          "retreatActorsAtRemoval": [69,70], "newHits": 0, "departures": 4, "drained": true, "errors": []},
+        "after": {"savedAt": 235.60000000004672, "firstDrawsAtSave": [63,64], "firstAges": [0,0],
+          "initialPolygons": [], "finalPolygons": [], "newRuinEvents": 0, "newHits": 0, "departures": 2, "drained": true, "errors": []},
+        "retainedSettlement": {"x": 0, "z": 0, "hx": 17.404998779296875, "hz": 3.289076566696167}
+      },
+      "terminalDrawBeforeRuinGoDeterministic": {
+        "cut": 235.40000000004662, "cancelledTicket": 9, "heldWorldTicket": 8, "replacementFrame": 1,
+        "retreatActors": [69,70], "newTicket": 10, "removedAt": 235.42000000004663, "departures": 2,
+        "newHits": 0, "faults": []
+      },
+      "terminalDrawBeforeRuinGoNvidia": {
+        "cut": 235.4000000000461, "heldPublication": 43, "cancelledTicket": 9, "heldWorldTicket": 8,
+        "replacementFrame": 1, "presentedActorBodyAge": [[69,3,1.7999999523162842],[70,4,1.7999999523162842]],
+        "newTicket": 10, "removalFrame": 4, "removedAt": 235.42000000004612,
+        "departuresAfterCut": ["animal-69","animal-70"], "newHits": 0, "replacementDrained": true,
+        "expectedDeviceLossMessages": 2, "unexpectedErrors": 0
+      },
+      "coincidentRetreatArrivalCounterexample": {
+        "scope": "Controlled retreat origin on the saved corridor. Four retreats acquired at the saved clock before the removal cut.",
+        "actorId": 67, "routeEnd": 235.40999956637484, "lastConfirmed": 235.40000000004662,
+        "ruinSubstepEnd": 235.42000000004663, "ruinCommitted": false,
+        "error": "Center ruin requires every acquired wave retreat"
+      },
+      "coincidentRetreatArrivalNvidia": {
+        "scope": "Cold public reload, seeded with animal-67 on its original straight retreat corridor to place its endpoint in the ruin substep. The three other animals start from the original saved positions.",
+        "adapter": {"vendor": "nvidia", "architecture": "turing"},
+        "savedAt": 233.6000000000457,
+        "initialRetreats": [[65,1,78,2],[67,2,79,4],[69,3,80,6],[70,4,81,8]],
+        "firstAges": [0,0,0,0],
+        "preparedAt": 235.4000000000461, "routeEnd": 235.40999956637484,
+        "removalAt": 235.42000000004612, "frame": 88, "ticket": 9, "polygon": 1,
+        "retiringActor": 67, "retiringBody": 2, "retainedActorBodyAge": [[69,3,1.8199999332427979],[70,4,1.8199999332427979]],
+        "departures": [[65,234.4400000000459],[67,235.42000000004612],[69,271.15000000003704],[70,291.14000000001886]],
+        "newHits": 0, "terminalPolygons": [], "drained": true, "errors": []
+      },
+      "coincidentRetreatRegression": {
+        "focusedPassed": 3, "relatedPassed": 212, "failures": 0,
+        "focused": "Wave final blow, rejection when a surviving retreat clock is omitted, public reload with one coincident retreat endpoint, and replacement before GO.",
+        "pthread": "Checked-in runtime publishes and drains a worker job in all six biomes in Edge, both directly under a nested URL and in an isolated cross-origin iframe.",
+        "wasmSHA256": {
+          "standalone": "9eb06f95685cb3ccd31cd1062f167a322939a152a8017a38191c9a8ccbe3ebd2",
+          "pthread": "b9cd29f39eab01bcc8e46fb9a9afb13ffcebe1432b93366093a422ae62d2e9ea"
+        }
+      },
+      "terminalDrawAfterRuinGo": {
+        "deterministic": {
+          "cut": 234.220000000046, "retiredPacket": 6, "acquiredTicket": 11,
+          "firstReplacement": 1, "retainedActors": [66,69,70], "departuresAfterCut": 3,
+          "guards": "Before replacement submit and after a submit that omits a survivor, the held Draw fence rejects. The original pending packet rejects on device loss. No second removal is issued."
+        },
+        "nvidiaTuring": {
+          "scope": "Cold public reload with coincident animal-67 departure. The harness gates the original consumer just after it validates the removal GO and holds the hosted clock at that publication until terminal recovery takes ownership.",
+          "cut": 235.42000000004663, "publicationFloor": 97, "retiredPacket": 85,
+          "lastOriginalWorldTicket": 8, "acquiredTicket": 9, "firstReplacement": 1,
+          "presentedActorBodyAge": [[69,3,1.8199999332427979],[70,4,1.8199999332427979]],
+          "coincidentDeparture": "animal-67", "departuresAfterCut": ["animal-69","animal-70"],
+          "ruinCommits": 1, "ruinEvents": 1, "newHits": 0,
+          "raidEndedAt": 291.14000000002517, "gameOverEvents": 1, "finalPolygons": [],
+          "replacementDrained": true, "expectedDeviceLossMessages": 2, "unexpectedErrors": 0
+        }
+      },
+      "evidenceSHA256": {
+        "shared-ruin-during-nvidia.json": "f92c2281a567cbc647c613662336d9b52d792f97378e279910ea375a40398f76",
+        "shared-ruin-after-nvidia.json": "953bb997be6f831b1d7de81a46ed9cd7dfcab9469d48ddabab183446db91a73e",
+        "shared-ruin-reload-targeted.tap": "461b07e8f5f11b27fbdfd07a2851ccbddd653ad4ec21eb9b2e4ee573788c4024",
+        "shared-ruin-reload-related.tap": "c2cf5def604ddd043880419efd11d2524076a93242c925c41d38b2ffe46cc138",
+        "early-collapse-during-restored-public.json": "40c662324188b187e8c5461b3bb012cfb319dd274f4c463a676aa2639bb90fbc",
+        "early-collapse-after-restored-public.json": "1f92f0cd496ed0bf6c1acc454fa5eaf568edd883a51529db17526b7cbad3356f",
+        "shared-ruin-terminal-replacement.json": "6df77721009d0835c42b2e12fe77bd8f7d38b40b2d38dd21c0ddb3f31853840d",
+        "shared-ruin-terminal-focused.tap": "548ed3dd45ab8517b62fbeb45e0f790fcc54975fe71b27d3b6d6722a3ccea9a2",
+        "shared-ruin-terminal-verified-nvidia.json": "842c53c5290113decb577756c4c02b05d04e270c02a2f61a8534ef87e71b0cbe",
+        "shared-ruin-coincident-cpu.json": "e9231dce59e675aac9358f2a8a1be799436db0a4cce7124d2312732bdfe00bd4",
+        "shared-ruin-coincident-candidate.json": "eef0f5edf3f34b69e13365980904c0e5c0b872e17217137ded143ac9efd03f92",
+        "shared-ruin-coincident-nvidia.json": "6dbc7cd792a86fdf601410d0cf5847547d0e53e6f6e3cc28e33c00a00405c3ce",
+        "coincident-focused.tap": "ef15c406e0f4321e80ee2dbc402830fe6dc1c995256e6c3c5413cfd42b0f6b05",
+        "coincident-regression.tap": "6e06df8410345c8f3b820633c51858117c9dcce16ac017e9abe9e06efb241b66",
+        "coincident-pthread.json": "5bb160ecee09a897a716789954905e64eb66e6ece819f271597407fe6026010a",
+        "shared-ruin-after-go-cpu.json": "b8263a2c5ee76f1545dbf745a7e9bf0a740fce3b38091953ea59a15e5dfa38be",
+        "shared-ruin-after-go-focused-final.tap": "66f68e8684e1e244bec87617b19f6220a9c49ba985cb6c346c3b80eb86c87b17",
+        "shared-ruin-after-go-nvidia-final.json": "343f2833d8dc5d2e24299d6357ad6ee11387d6275085f3d5a889d1f0e19cda41",
+        "shared-ruin-coincident-public.json": "60e4da76def0335cc074bede96bc5b6491aad3f80507a05f81c4420a78435cbb"
+      }
+    },
+    "collapseWithOutstandingActions": {
+      "scope": "Saved sixth-night Sabana fixture with all crops unavailable. The legacy regression changes the center's starting HP and keeps the original animals, RNG and mechanics. The native diagnostic relaxes only the birth admission budget in a private loader.",
+      "legacyReference": {
+        "initialHp": 453,
+        "collapse": {"at": 146.260000000001, "hitter": "animal-69", "attackId": "attack-174", "previousHp": 138, "hp": 117},
+        "abandonedApproach": {"actor": "animal-70", "at": 146.260000000001, "hitsRemaining": 2, "poseUnchangedFromPreviousTick": true},
+        "committedSwing": {"actor": "animal-68", "attackId": "attack-177", "target": "structure-2", "missAt": 147.2200000000015, "retreatAt": 147.24000000000152, "hitsRemaining": 0},
+        "ruinedAt": 149.46000000000265, "departures": 8, "raidEnded": 1
+      },
+      "nativeBaseline": {
+        "initialHp": 495, "lastConfirmed": 0.09999999999999999,
+        "error": "Native raid wave birth could not reserve every approach"
+      },
+      "nativeDiagnostic": {
+        "live": {"collapseAt": 210.760000000034, "actor": 70, "body": 8, "assignment": 80, "slot": 3, "generation": 15,
+          "gamePose": [-9,25.337999999903303,49.74000000002545], "sampledPose": [-9,25.26199999990328,49.76000000002545], "hitsRemaining": 2},
+        "cold": {"savedAt": 208.800000000033, "collapseAt": 212.16000000003473, "actor": 70, "body": 4, "assignment": 12, "slot": 0, "generation": 3,
+          "gamePose": [-9,29.89799999990563,48.54000000002483], "sampledPose": [-9,29.821999999905593,48.56000000002484], "hitsRemaining": 2},
+        "poseFields": ["x","z","phase"], "routeMode": 2,
+        "error": "Native crop action lost the current game source"
+      },
+      "nativeApproachRehandoffPrototype": {
+        "scope": "Public save at 208.80, private WASM and JS loader, production authority and direct-control ports, deterministic Draw queue. The fixture emits an ordinary replacement from the first confirmed collapse publication, before requesting another advance. The product Surface still needs to exercise that ordering.",
+        "cut": {"actor": 70, "body": 4, "assignment": 12, "slot": 0, "generation": 3, "hitter": 69, "attack": "attack-196",
+          "from": 212.14000000003472, "at": 212.16000000003473, "poseFields": ["x","z","yaw","phase"],
+          "frozenPose": [-9,29.89799999990563,3.141592653589793,48.54000000002483], "hitsRemaining": 2,
+          "replacedStepDistance": 0.07600000000003615, "revocationSequence": 14, "retreatRequestSequence": 16},
+        "ordinaryReplacement": {"publication": 18, "drawSequence": 5, "worldTicket": 8, "retainedActors": [65,67]},
+        "firstRetreatSubmit": {"drawSequence": 7, "worldTicket": 12, "body": 4, "assignment": 18,
+          "clockAndExecutionEpoch": 212.80000000003506, "writtenAge": 0, "originEqualsFrozenPose": true},
+        "result": {"logicalHits": 1, "ruins": 1, "ruinedAt": 215.36000000003637, "departures": [65,67,70,69], "raidEndedAt": 267.76000000004643},
+        "rejected": {
+          "foreignBody": -2, "differentPose": -2, "earlierTime": -1, "duplicateCut": -1,
+          "wrongAttackOnDirectPort": "Wave collapse wait did not continue an exact acquired approach",
+          "wrongOriginOnDirectPort": "Live crop request differs from its waiting body",
+          "ordinaryReplacementOmitted": "Native mutation fence closed: consumer-retired"
+        },
+        "evidenceSHA256": {
+          "spatial-savanna-handoff.wasm": "ad2754d040433740f6d697efebc44887024ceea66c936484a64458d935bedf41",
+          "shared-collapse-approach-cut-loader.mjs": "5fd6633fa8c9c336e2537d74ef70811ebc09811195cbfb9fb445a05a93250db5",
+          "shared-collapse-active-peer-handoff-wire-ordinary-loop.json": "251adf6bc9f4d0a56d0ab559622298c7bdbd444d9b3a2187d0233b12779de8b5",
+          "shared-collapse-active-peer-handoff-wire-ordinary-loop.log": "2c5ff16d25190520f57c110f0b0f80b84df7c149f4bd819afb943be2df9f9c56",
+          "shared-collapse-active-peer-handoff-wire-wrong-hit.json": "9742529e3512aa74980adda3dac460885cdd121837135a210442578c264cb62e",
+          "shared-collapse-active-peer-handoff-wire-wrong-origin.json": "7c925334136aa1b5821d2480d55f00838bef80feaeb71478224f2813511bd653",
+          "shared-collapse-active-peer-handoff-wire-stale-frame.json": "e1c09a85eb9dacd29745db77cb99392eb46e62e1604a36390a1b6aac8e84ac97"
+        }
+      },
+      "nativeLiveWaitDiagnostic": {
+        "scope": "Same private WASM started at 453 HP before the wave. Attack-188 by animal 68 starts the collapse at 152.42. Animal 69 leaves its approach from its preceding pose with three strikes. Animal 70 is still in the original native wait.",
+        "cut": 152.42000000000417,
+        "wait": {"actor": 70, "body": 8, "spawnSequence": 64, "position": [65,115.65], "phase": 0},
+        "error": "Native crop intention rejected: -2",
+        "cause": "The waiting-body lease and pose still match. The ordinary selector calls nav_animal_plan_wave_wait_crop after the center starts collapsing, with no eligible crops. The WASM entry point requires an intact center.",
+        "afterSkippingTheUnavailableCropSearch": {
+          "waitingActorTransitionsToRetreat": 70,
+          "otherAcquiredRetreat": {"actor": 64, "target": null, "routeBeforeDamageFlush": {"slot": 1, "generation": 19}, "stateAfterDamageFlush": "NeedsPlan"},
+          "nextStep": "Native game execution still requires projection for this intention class",
+          "scope": "The center damage flush is the first observed revocation of the already acquired retreat. The retained approaches and waiting bodies do not provide ownership for that additional stopped retreat."
+        },
+        "evidenceSHA256": {
+          "shared-collapse-active-peer-live-wait-453.log": "f0ed63ed4bec79459e247e2965389253f8fd48ee4a600c6d37b8e755adfe6e26",
+          "shared-collapse-active-peer-handoff-cut-453-live-wait.json": "b9b127b307d6d78b4d4de28fd926db169815bda517fb31318bf63c313ca86650",
+          "shared-collapse-active-peer-live-projection-flush-453.log": "0ab6a7da5d8b87f423d0e9cfe6ecc85133ade4043d9b63a72ef301a6ba21d8ea",
+          "shared-collapse-active-peer-handoff-cut-453-live-projection.json": "c03b8ecaac226642f873f59373d0ee054f748aac61c7611bfe7abb0908b79f00"
+        }
+      },
+      "collisionStoppedRetreatPrototype": {
+        "scope": "453 HP sixth-night fixture with the private collapse admission and a diagnostic WASM. The paired run uses one binary, with retention off and on. The Draw run uses single substeps near the collapse and a fixture-controlled ordinary replacement to take out the revoked route. No product Surface or hardware evidence.",
+        "pairedRun": {
+          "stopAt": 152.42000000000417, "projectedContactAt": 158.80243475254494,
+          "stopped": {"actor": 64, "body": 2, "assignment": 63, "slot": 1, "generation": 19,
+            "pose": [12,66.696747840307,0,97.41485210151588], "exit": [41,118.65]},
+          "stationaryBlocker": {"actor": 69, "body": 7},
+          "baselinePublishedThrough": 152.40000000000416,
+          "retentionPublishedThrough": 153.00000000000446,
+          "validation": "The stop visitor predicts contact with the newly stationary disc at a later time. The older global reservation witness remains unchanged in both cases. With retention, the obsolete route is revoked and a stationary owner survives. Without the wire extension, Draw still rejects its next request."
+        },
+        "drawRun": {
+          "stopAt": 152.24000000000407, "projectedContactAt": 158.982434752545, "requestSequence": 78,
+          "ordinaryReplacement": {"publication": 914, "drawSequence": 40, "worldTicket": 75, "retainedActors": [66]},
+          "firstRetreatSubmit": {"drawSequence": 44, "worldTicket": 83, "assignment": 85, "actor": 64, "body": 2,
+            "clockAndExecutionEpoch": 154.6400000000053, "writtenAge": 0, "pose": [12,66.01274784030664,0,97.23485210151578]},
+          "publishedThrough": 155.2400000000056,
+          "wrongBlockerRejected": "Colliding retreat lacks its exact revoked route and stopped peer",
+          "nextVeto": "Center ruin requires every acquired wave retreat",
+          "ruinCensus": {"cutAt": 155.4200000000057, "ruinAt": 155.4400000000057, "acquiredActors": [64,66,68,69],
+            "pendingRetreats": [{"actor": 65, "body": 3, "requestSequence": 39}, {"actor": 67, "body": 5, "requestSequence": 34}]}
+        },
+        "evidenceSHA256": {
+          "spatial-savanna-retreat-hold.wasm": "b86133b7495e1a05eb77b6107b531c95b9da6f1be0684843c09469b3342011d8",
+          "shared-collapse-reservation-baseline-453.log": "76d9ee1f31d2557d9af8d2e8b818663e5efb798c9746df652c95de0f65c25dd8",
+          "shared-collapse-reservation-retained-453.log": "2aba1289bf1a64e94b132c802aad7a0f4c4ce583ecda1d7e0958d421751dc746",
+          "shared-collapse-reservation-retained-wire-publish-453.log": "11a3a5af189674d72705966ba2f5d8f487d37de4d65697f06a20d0921c016f4c",
+          "shared-collapse-reservation-retained-wire-publish-census-453.log": "c5c7af1c2667f04b1be2987caeeb05e196e63ecc3900ed7085ac24ffd0946039",
+          "shared-collapse-reservation-retained-wire-publish-wrong-blocker-453.log": "05a20d90599b7aec5d740f381d86b4df21b430a53fd2a5906996f160480ec3d7",
+          "reservation-comparison.json": "5fb02e81ca039052812db366e7a3bc396ac79591b9fbb70e18227c2de10eac04"
+        }
+      },
+      "sharedRuinWithPendingRetreats": {
+        "scope": "The shared ruin carries pending retreat identities alongside its acquired clocks. The 453 HP CPU run uses the private prior approach and collision replans and a controlled ordinary replacement, with production authority, the wire codec and a deterministic Draw queue. The controls below cover v2 public cold reload, deterministic terminal Draw replacement and NVIDIA recovery through the final absence submit and drain under the diagnostic qualification.",
+        "preparedAt": 155.4200000000057,
+        "ruinedAt": 155.4400000000057,
+        "drawSequence": 45,
+        "worldTicket": 84,
+        "polygon": 1,
+        "overlayRevision": [2,3],
+        "acquiredActors": [64,66,68,69],
+        "pendingRetreats": [{"actor": 65, "body": 3, "requestSequence": 39}, {"actor": 67, "body": 5, "requestSequence": 34}],
+        "pendingIdentityPreservedThroughGO": true,
+        "omittedPendingRequestRejected": "Center ruin lacks its exact pending retreat census",
+        "raidEndedAt": 258.06000000005525,
+        "departures": [63,70,66,69,64,68,65,67],
+        "publishedStandaloneSHA256": "c94f867de23214e70ed265c6905c5c0a170221908e86c2f5d9669e97b42ab6f6",
+        "publishedPthreadSHA256": "3561a3ecebdc2f40b23f2c1265efb26a27f9aa1bb9d52c63f1b7f41099294237",
+        "regression": {"controlAndHostPassed": 193, "centerRuinAndRecoveryPassed": 27, "fullyAcquiredWavePassed": 2,
+          "failureCount": 0, "viteBuild": true, "standaloneAndPthreadABIUnchanged": true, "pthreadSharedMemorySmoke": true},
+        "publicReloadAfterRuin": {
+          "scope": "Public save from the 453 HP diagnostic run followed by a cold reload with the published standalone WASM. Only the legacy qualification of this early collapse is widened by the reload loader.",
+          "savedAt": 155.4400000000057, "polygonsAfterReload": 0, "savedRetreats": [64,65,66,67,68,69],
+          "reacquiredAtSavedTimeAndPose": [64,66,68,69], "notAcquired": [65,67],
+          "clockAfterFourAcquisitions": 155.4400000000057,
+          "error": "Saved center wave requires its acquired retreats before advancing",
+          "lastNativeDecision": {"actor": 67, "kind": "animal-crop-route", "status": "blocked"},
+          "drawFailed": false,
+          "evidenceSHA256": {
+            "mixed-ruin-public-after.json": "418bc93924e40e9c197c10e56c5b5799e4828849a613e88721c42af922fabca4",
+            "mixed-ruin-public-reload.json": "01c30d6c25d16db1e7fa6ae57407374a1bc9c023c1f1e0a94603a99e2fab8d9f",
+            "shared-collapse-ruin-mixed-public-save-453.log": "0016ad942032a4cd7bceb4bbcf2618feb62ca6e29646491921a67553d29d26fd",
+            "mixed-ruin-public-reload-canonical.log": "a8de1a75ea9ba075c8c4933a47f1aaa16e34398176e1a4e1fb0cfab85592c6d9"
+          }
+        },
+        "publicReloadV2": {
+          "scope": "Public v2 checkpoint produced by the 453 HP control. The cold run uses the published standalone WASM with the legacy qualification widened only for this early collapse and the production authority with deterministic Draw. The focused regression also exercises an in-scope wave without the qualification loader.",
+          "version": 2,
+          "savedAt": 155.4400000000057,
+          "reacquiredAtSavedTimeAndPose": [64, 66, 68, 69],
+          "firstAdvance": 155.6400000000058,
+          "stationaryAtFirstAdvance": [65, 67],
+          "pendingAdmissions": [{"actor": 65, "at": 181.6400000000191}, {"actor": 67, "at": 182.04000000001932}],
+          "pendingAdmissionAtExactSavedPose": true,
+          "departures": [66, 69, 64, 68, 67, 65],
+          "raidEndedAt": 236.68000000004727,
+          "finalDrawBindings": 0,
+          "finalPolygons": 0,
+          "additionalHitsOrRuins": 0,
+          "regression": {
+            "wavePassed": 2,
+            "corePassed": 45,
+            "coreFailed": 1,
+            "preexistingFailure": "The queued harvest invalidation test reports Native recovery clock not scheduled on both d81ac9e71 and the candidate.",
+            "harvestRecoveryRetest": {
+              "finding": "The old fixture held a live Prepare callback while requesting terminal loss, then awaited a harvest command that the terminal gate correctly kept queued. The supported live checkpoint path admits harvest and drains the invalidated callback. The terminal path holds harvest and resume until cancelled, then dispatches them in order.",
+              "focusedPassed": 2,
+              "impactPassed": 47,
+              "impactFailed": 0,
+              "evidenceSHA256": {
+                "harvest-live-and-terminal-final.tap": "71d9de481cb8684fdef9b1807f47f00b72ef6db03e57f27e879ace54a6c313f0",
+                "harvest-recovery-impact.tap": "9d3c0ba9a8833efa9574a637ae24bf2cac78d6501d8e69af9f6e55a3aaf37cbc"
+              }
+            }
+          },
+          "evidenceSHA256": {
+            "mixed-ruin-public-v2-after.json": "4d7d31cb70653ffa6e9b48f8ac8ebfc8d57a709f198b1a9bb558e4e5b2567a53",
+            "mixed-ruin-public-v2-reload.json": "f628a62dcccb976144e00700cb58c574c438cd34a046ef10743506266dd1a8ce",
+            "shared-collapse-ruin-mixed-public-v2-save-453.log": "7c8145e30d50070bbfefe974aa7d3c10407668baaf5af5e8fa9b6e57942c00d9",
+            "mixed-ruin-public-v2-reload-canonical.log": "860d43d1958e6cc60eceab615ea09b6e9a31123bfd2251ff524c1e4ba0bab918",
+            "check-mixed-ruin-v2-reload.mjs": "9fd7812faa904fd5140eca0241911e1e1579324f6c6216a3efad42e695619ee0",
+            "v2-wave-final.tap": "09dcc75078e9c67eba6377bae27b0b28902405219217fa44a37a1fe907dd7f9b",
+            "v2-core-serial.tap": "5dc902bb5b28836e0544c4cddfef4530079d08f7deeb1d05604df166ca683789",
+            "v2-harvest-head.tap": "ebd98c8a191bb2f4e4a7a7edd1fc71db746d3fbd2eec1f2eccea776acb1c2012"
+          }
+        },
+        "terminalAfterV2Reload": {
+          "scope": "Terminal Draw loss just after the four recovered acquisitions at the saved time. Real WASM, production authority and protocol, and the deterministic Draw queue. The same diagnostic qualification as the v2 reload applies to the 453 HP save. The in-scope wave regression separately exercises the same handoff and the late request's body and sequence.",
+          "at": 155.4400000000057,
+          "replacementFrame": 1,
+          "acquiredActors": [64, 66, 68, 69],
+          "pending": [{"actor": 65, "body": 2, "requestSequence": 8}, {"actor": 67, "body": 4, "requestSequence": 10}],
+          "pendingPosePreserved": true,
+          "partialReplacementFrameRejected": true,
+          "departures": 6,
+          "raidEndedAt": 237.06000000004747,
+          "absenceDrawBindings": 0,
+          "regressionPassed": 2,
+          "evidenceSHA256": {
+            "mixed-ruin-public-v2-terminal.json": "7fd13bc51addc3eda61919af23bb4f2d14918384564c278bffeb2d9279fa2172",
+            "mixed-ruin-public-v2-terminal.log": "5e0265fcbfcf0ef94b0cf9c8c6061ada2b452845ea248e88ba73b2a66a1cbe1d",
+            "check-mixed-ruin-v2-terminal.mjs": "d88e6ac4a1fda010481617eaf8e6f62a2df91cc36ab31c5666f59441a951a847",
+            "v2-terminal-wave.tap": "fe876690028331e5f6289bdec13bd3b87541705050b93084e56a1da3f922b946"
+          }
+        },
+        "terminalAfterV2ReloadNvidia": {
+          "scope": "Hosted browser run from the same 453 HP v2 save. The harness widens only the diagnostic early-collapse qualification and gates dispatch after the fourth cold admission to inject terminal loss at the saved clock. It uses real NVIDIA Draw and the production recovery handshake. The progress log reached activation after the replacement frame passed the held-clock and pose checks. The final snapshot, absence frame, drain and full structured receipt are unverified.",
+          "at": 155.4400000000057,
+          "replacementActivated": true,
+          "observedDepartures": 6,
+          "lastConfirmedElapsed": 239.80000000004887,
+          "lastStage": "ordinary absence submit",
+          "browserClosedAtHarnessDeadline": true,
+          "evidenceSHA256": {
+            "mixed-ruin-public-v2-terminal-nvidia-held.log": "be3fbff5ced74f4af45b5c217df1d59fb44f8fa929dd2ae7f06c40b80e4eb4e1",
+            "mixed-ruin-public-v2-terminal-nvidia-held.json": "d5f8a81903494eed47f45da4077185ae4bd2d4d5298a6b9d22f23d989698cdff",
+            "mixed-ruin-v2-nvidia.mjs": "30d2aba1371355f744b5afc89140707a5f73306c027b0ba5882c9a0afa055652"
+          }
+        },
+        "terminalAfterV2ReloadNvidiaBatched": {
+          "scope": "The same v2 save and early-collapse qualification overlay. The harness preserves 20 ms steps and uses the Hosted runtime's existing batch options, up to five steps and 100 ms of real-clock input per publication. It stops automatic dispatch after the fourth cold admission only to inject the real device loss at the saved clock. Acceptance uses the ordinary recovery handshake, authority and WebGPU scene. Cadence is unqualified.",
+          "boundedSingleStepContrast": {
+            "at": 200.7800000000289,
+            "pendingClockSteps": 6414,
+            "confirmedPublication": 2273,
+            "journalSaturated": false,
+            "departuresBeforeDeadline": 3,
+            "result": "The recovery handshake succeeded. The departure deadline elapsed while clock steps were still queued."
+          },
+          "adapter": {"vendor": "nvidia", "architecture": "turing"},
+          "savedAt": 155.4400000000057,
+          "firstDraw": {"frame": 1, "worldTicket": 8, "publicationFloor": 6, "actorsAndBodies": [[64, 1], [66, 3], [68, 5], [69, 6]], "age": 0},
+          "pendingAdmissions": [
+            {"actor": 65, "body": 2, "requestSequence": 8, "elapsed": 184.3400000000205, "frame": 34, "age": 0},
+            {"actor": 67, "body": 4, "requestSequence": 10, "elapsed": 187.78000000002226, "frame": 37, "age": 0}
+          ],
+          "departures": [66, 69, 64, 68, 65, 67],
+          "raidEndedAt": 242.4000000000502,
+          "raidEndedEvents": 1,
+          "defeats": 1,
+          "additionalHitsOrRuins": 0,
+          "absence": {"publication": 1102, "frame": 116, "bindings": 0},
+          "checkpoint": {"publication": 1112, "polygons": 0},
+          "replacementDrawDrained": true,
+          "gpuErrors": 0,
+          "pageErrors": 0,
+          "evidenceSHA256": {
+            "mixed-ruin-v2-nvidia-bounded.mjs": "977de8355cab2e1c804119cd910efaa9135aa5c7e0ab370bed8fa4bb06b28866",
+            "mixed-ruin-public-v2-terminal-nvidia-bounded.log": "0f085049d407b20c30055922f40951466ab2e8266d3d137e729ec206910ded1a",
+            "mixed-ruin-public-v2-terminal-nvidia-bounded.json": "ce06c15379c49c4d71386f8f34757469ac57bb40dd72b575ea509486e4479d8e",
+            "mixed-ruin-v2-nvidia-batched.mjs": "d12de15f64838d4c27a48c308b62e058088892c639b997c11635d324ced891d2",
+            "mixed-ruin-public-v2-terminal-nvidia-batched.log": "7525b4a5999443519cfe8bfd33496300f5eee038a33026a80fcf92ffc77cb0e6",
+            "mixed-ruin-public-v2-terminal-nvidia-batched.json": "8f1a69e759c67cc8d408f5dad0926862612dbeab2b1d85ff0f11917804a348b1"
+          }
+        },
+        "evidenceSHA256": {
+          "spatial-savanna-mixed-ruin.wasm": "a6323a0bab5e845c984b3703982c0d17889cc1e278e696cf5cc3ebbe30ce5971",
+          "mixed-ruin-receipt.json": "9b61fcf2653c808e8695104bcc4e271f87e63ac574792f1422038e24b185f4c6",
+          "shared-collapse-ruin-mixed-clock-cut-453.log": "930682332f6566e0718c99589640827ad4fe284b7be83eddcb40fce2125c1d77",
+          "shared-collapse-active-peer-handoff-wire-453-live-projection-reservation-retained-wire-publish-mixed-census-cut-omit-pending.json": "76bfad4070567ed640b5794284793b58df5f7040751b67b1c9bb2e0a208d4039",
+          "control.tap": "6081bfef0ec102b38abea536f512dedc3bec593a6a4ee31dec37fcece8c3f12f",
+          "mixed-regression.tap": "a1100463ae080349e254ae275b93dcb80913a0325322b56cae60d208e8b2c952",
+          "wave-regression.tap": "068ab0caa74067100136aa668f6d86634025699835adb9f1eb7d619b03ef1d84",
+          "pthread-smoke.log": "144cddc95315da7a40391c31143fb9b899531045472a6028a833e1160aafd325",
+          "vite.log": "9c83f96f3bdfd572a580f8b437c08d3914d20d9f26b719a210a18b0595eff1e7"
+        }
+      },
+      "evidenceSHA256": {
+        "shared-collapse-active-peer-legacy-453.json": "fd7ef29f9252791fd32200b04fe186ed1f9d5a0d081ab0422e6cab19af302d24",
+        "shared-collapse-active-peer-reference-final.tap": "abe2e09d81be65838d331e8f55ecc9691b076f9373b537e5ae700344df729111",
+        "shared-collapse-active-peer-native.json": "f8af5dc4c76a731746834b687ac1c58097c904cb1bbebb328a5940831eb3f560c",
+        "shared-collapse-active-peer-ordered-cut.log": "41304647c235b15d330ece5eb5e2677dca0cc0baa79b7311327ba952211410bf",
+        "shared-collapse-active-peer-public.json": "3c1940df7545e476ffcfc253dc404a1aca937d27201a32fa000e8e54a100173e",
+        "shared-collapse-active-peer-cold-cut.log": "83e15faebaf0e01de341f3ebbeea729931d79e260c926ce395a96a9c7f667e6c"
+      }
+    },
+    "terrainProof": "Both otherwise inaccessible stationary center sites are dry. The continuous proof bounds the terrain on the box enclosing each swept disc against the wet-ground threshold. The filtered sector search uses the same native predicate for alternative legs. A separate wet river point still cannot acquire a route.",
+    "open": ["Shared collapse while another animal can still attack", "Terminal Draw recovery before the first wave acquisition with another world mutation already acquired", "Physical replay of the alternative center-attack continuation after reloading unassigned waiters", "Ordinary activation and integrated cadence"],
+    "evidenceSHA256": {
+      "center-wave-before.tap": "65bd709c4466cca82ac0249f0e12dd56c6f40b715ab6bfe9e720bf29e978198a",
+      "center-wave-static.json": "c6784fb554cb8c3ecb8f13df1e5bff84e5b638849d74726617a1282c1e52f2f7",
+      "center-wave-static-after-dry.json": "ea254b4b95a6c41407966b72752fc433cf2c7748a10cc613c9cba430b5e29320",
+      "center-wave-stationary.tap": "59dec2aee748680ef55449a3814c47749946a9faee5e7c45fd612e4b148da9c2",
+      "center-wave-one-crop-loaded.json": "10afe72adc5955daa0ae2443284768edc26a4d73540e9c73137b68c74d50e85e",
+      "center-wave-regression.tap": "399448b71ba4b1e27f9119b14ee779d7a8c013e0bf43a0649a886601cbed07bd",
+      "center-wave-nvidia.json": "499a25756cb3b24d3e4d6d846fed1d040afa7ce362fdff6fa50761708706dde3",
+      "center-wave-nvidia-diagnostics.json": "5885b6717f913f9c50afb41f4c8d72d922e79adb614998cf0e85618dc74f61c7",
+      "center-peer-watermark-red.tap": "abc5b88e57f8b5c09ea435129e3a117c2e712630e90e2c390094bd5bef25cdc8",
+      "center-peer-watermark-impact.tap": "7af7cba7834b3d482c20ce2c23f5cc3a679ca6326627b41b3265280e33bff314",
+      "center-wave-save-cut.json": "11d801127800f839622bdc3b19533b1ee50c34f9813d20def6fbed682d6e1851",
+      "center-wave-save-native-cut.log": "c9680a5766d75bc476d95e2a925fb716b6c5069ef9623a5e37428c0e15a9b3ad",
+      "center-wave-public-save.json": "13f2fcc6aec1dfc9f3a0b2a985ee2ea1e1a903540f02353ee8c234e36fc56101",
+      "center-wave-restore-before.tap": "fae978e64bf1efeb1d8b920ae619f4f842e64aa9e5f27e886c07d7dc434d6c96",
+      "center-wave-restore-exact.tap": "fc3a336aeb5840a608724dde59b1f1cbc7efc41948b379b98bff98c3789f7e47",
+      "center-wave-restore-impact.tap": "a5c9eb8c69391af874b86a67f133e5ab2913142c50183dba5e1659a44d6e5d6b",
+      "center-wave-held-recovery-cut.log": "942a5f7d6aeb57f0d7670834aa65e1747791b23ad49ee25fd63348cfb2b413f0",
+      "center-wave-restore-nvidia.json": "15bc9455a3a2ddf8212cf928f0a4152e7a03a96246a8447c26c66b3e10dddb7d",
+      "center-wave-terminal-before.tap": "8dd9a91176ce348ef2c702cbed1447e41fb9039d038eb11669cf09027fe5c0b7",
+      "center-wave-terminal-exact.tap": "27703abe064572d2e408533dc482ef798e7eb31994a5b5350c588670d3345d8a",
+      "center-wave-terminal-pending-strike.log": "68eea17ae3e7e49b2c232ea452dd90d50f9fddee14b1d933bdf05718a4835a1b",
+      "center-wave-terminal-impact.tap": "ded171e6d8c7276ef81243e581461fb57d9b6f052a6c9391d8f24d3e401f0177",
+      "center-wave-terminal-nvidia-live.json": "71a895352121d72bf65e780a5681d894f77e259538c176ef036009c995471a70",
+      "center-wave-wait-save-cut.json": "e0cb627aad2a9c5ccbbc20b5f7f89df4a9849066e3d77c6fdc3bb6c65314fb4b"
+    }
+  },
+  "lastSurvivorReload": {
+    "commit": "a5273ab45",
+    "scope": "A public worker save from the eight-animal Sabana 712 crop wave at the final acquired retreat. The exact remaining roster enters the cold Draw protocol with one member. In NVIDIA Edge the real authority and Draw workers reload the saved session without the crop qualification flag.",
+    "saved": {"at": 3528.6999999979394, "actorId": 5069, "pose": [92, 46.0749592025732, 0, 32.93365374961767], "departedPeers": 7},
+    "physicalReload": {"readyTicket": 1, "acquiredTicket": 2, "bodyId": 1, "firstFrame": 88, "age": 0, "raidEndedAt": 3529.119999997941, "departures": 1, "replayedHits": 0, "ordinaryAbsenceFrame": 96, "ordinaryAbsenceBindings": 0, "drawDrained": true, "gpuErrors": 0, "pageErrors": 0},
+    "regression": {"passed": 45, "failed": 0, "skipped": 0},
+    "evidenceSHA256": {
+      "sole-survivor-before.tap": "690f1d20089c9972284bc4abba7b8a86873498682a599a91bd64ad91df38d6f8",
+      "sole-survivor-candidate.tap": "c98c99fb9f1f9ebf511264b86c919fb1018f4c87e6baa05b29b0f7d9c5563b3d",
+      "sole-survivor-regression.tap": "1af4888e989d80667758c4e2e64b9a63257495f9355afa491fa23790c01f827c",
+      "sole-survivor-checkpoint.json": "3904b8cbec4ce4d82451fced4e09b11a45c77dafa71e289ad33279cea38ca678",
+      "sole-survivor-nvidia.json": "6b0bcf504cd6d5f75593b5017febc1257f7ed1f40b1ad1dd74167a3336ece8e4",
+      "spatial-savanna.wasm": "abd82a534b8b1ac94cffe238bdac3cde25c71fcda8a56db3dd73a55c4b8ddea1",
+      "spatial-threaded.wasm": "9d2d4d524be969640e65978905dcb52959235006c2f20aff7a28778cccb4f0d6"
+    }
+  },
+  "stoppedCenterWaveHandoff": {
+    "scope": "Saved Sabana 712 center wave, production authority, WASM and Host, real resource and intent ports, fixture bindings and deterministic GPU queue. Draw still owns the last packet with the stopped route as the next retreat prepares.",
+    "priorResult": "Native mutation fence closed: consumer-retired",
+    "contracts": [
+      "A revocation identifying a stationary collapse stop lets the next prepared packet omit that clock. It does not certify that the stopped body has departed.",
+      "An exact successor retains body, pose and phase and submits at relative age zero.",
+      "A pending retreat at center polygon removal retains the exact native request during the synchronous consume. The budget is checked before the cut and after StructureRuined."
+    ],
+    "earlyBirthStress": {
+      "initialHp": 135,
+      "scope": "Private candidate with relaxed wave birth eligibility. It is outside the production qualification.",
+      "ruinTime": 71.56,
+      "retreatRetiredAt": 71.58,
+      "retreatActor": "animal-69",
+      "pendingDraw": 17,
+      "result": "The authority retired a retained retreat after GO and before the first submit of the ruin frame. Draw rejected the stale binding. Seven of eight animals left."
+    },
+    "coldEarlyBirthBrowserCut": {
+      "scope": "Instrumented Edge WebGPU run on the GTX 1660 host, seed 712, with the wave birth eligibility override isolated to the harness and initial center HP 453.",
+      "request": {"id": 1, "kind": 26, "actorId": 63, "bodyId": 1, "time": 0.30, "minimumPublication": 9},
+      "outerSourceWait": {"startMsAfterReceipt": 3.0, "applied": 5, "received": 8, "floor": 9, "historicalToken": null, "guardianExitClear": true, "endMsAfterReceipt": 5408.4, "appliedAtEnd": 16, "receivedAtEnd": 40},
+      "rigPreparationMs": 3938.5,
+      "pipelinesEnteredMsAfterReceipt": 9352.1,
+      "authorityTimeoutMsAfterReceipt": 9994.4,
+      "result": "The first Route26 timed out in pipeline preparation before READY and before the ruin. The source wait consumed over five seconds while the committed publication was below the required floor. The timing does not identify the work that delayed the ordinary publication turn.",
+      "evidenceSHA256": {
+        "early-native-from-birth-453-nvidia-phases.json": "0e6a4a3c7f042d19afd25a67904392196c2d890e92120aed50f7b907eec78df2",
+        "early-native-from-birth-453-nvidia-floor.json": "290cdf0122d47e09a743c656c6fa14ba171ddb0828764dbd024483adbb860269"
+      }
+    },
+    "evidenceSHA256": {
+      "stopped-owner-before.tap": "bb38a8d6fea38f0a0b4b814a48253293d97038a5688d33585c2d6ac506dc22bb",
+      "stopped-owner-after.tap": "fa5120c9ea12ba1a0205039173659b8eeb35fb9559b4eec83b1954729c96ceaa",
+      "stopped-owner-canonical.tap": "2af22ecad09b261a18ebcaba87f5d9e12053fcf60c58e57e296d4b5ec23b56a8",
+      "early-native-from-birth-135-draw.log": "ee95ba092d45038d1e63e04b22ddf45edc54631c3dd45f0545403033d80fd1b8"
+    }
+  },
+  "firstSharedRuinSubmission": {
+    "scope": "Shared center ruin with acquired programs still current after polygon removal. The authority publishes the exact ruin first and waits for the Host to submit that packet before running another step. Hosted queues the unconsumed part of the step ahead of later steps and commands.",
+    "targetedRegression": {"drawAndAuthority": 7, "wireAndRuntime": 76, "failures": 0},
+    "deterministicHold": {"elapsed": 215.46000000001868, "frame": 6, "nextStrikeEndsAt": 215.4800000000187,
+      "departures": 5, "baseline": "The next advance resolves while Draw still holds the old packet."},
+    "liveDrawWebGpu": {"hostAdapter": "NVIDIA GeForce GTX 1660", "frame": 134, "worldTicket": 9,
+      "submittedAt": 215.46000000001868, "followingElapsed": 220.50000000002126,
+      "drained": true, "pageErrors": 0, "scope": "Live first-submit receipt and a later confirmed publication, then pause and drain."},
+    "terminalDrawWebGpu": {"hostAdapter": "NVIDIA GeForce GTX 1660", "expectedDeviceLoss": "destroyed",
+      "blockedOriginalFrame": 130, "worldTicket": 9, "elapsed": 215.46000000001868, "replacementFrame": 1,
+      "strikeMissAt": 215.82000000001887, "ruinEvents": 1, "departures": 5, "finishedAt": 290.2000000000083,
+      "drained": true, "gpuErrors": 0},
+    "earlyBirthCpuProbe": {"initialHp": 135, "profile": "Wave birth eligibility overridden only in the test loader",
+      "structureHits": 1, "pendingRetreatActor": 65, "ruinEvents": 1, "ruinSubmit": 17, "ticket": 31,
+      "ruinElapsed": 71.5600000000029, "nearbyRetreatOwner": 69, "departures": 8,
+      "raidEndedAt": 182.0000000000193, "scope": "Game and WASM run from RaidSpawned through raid end with the deterministic GPU queue and replayed timestep remainder."},
+    "remaining": "Another 135-HP schedule reaches the pre-READY rejection Center ruin requires every acquired wave program. The 453-HP cold first-route admission also remains open. Early birth is still outside production qualification.",
+    "evidenceSHA256": {
+      "ruin-submission-before.tap": "1760e8db60be346a4bf88c85449dd75aa07052bd1bd6e7f86a3d0177824ecb3d",
+      "ruin-submission-canonical.tap": "265de574deda909a2466d48c7c609f81dceef3fa50bc9069970409d7f689f83b",
+      "ruin-submission-wire-and-runtime.tap": "65d79ac9633c848bcd1a7f92e9c301aa383b479a8bbb0448b18beab5efb6cefe",
+      "ruin-submission-live-cut-nvidia.json": "94ace26b7db0d0c01f24bbd207cf0324e2409f8be833e99573209f534b6aca61",
+      "ruin-submission-gate-loss-nvidia.json": "25de066347b99aa71aad389b69a5df5d3a58445cc9043e2e8981f76040e4a39f",
+      "early-native-from-birth-135-census.json": "fac1bce089719ec5e9d7a92df2ccbda76d1bc0dd08c3cbd78ae9c2d766513036",
+      "early-native-from-birth-135-first-submit.json": "5f196c4b00369558cbb8cfd9867a3d0f99b65b87f04c03404dbab13018ef4051"
+    }
+  },
+  "stationaryStrikeBeforeSharedRuin": {
+    "scope": "Saved Sabana 712 center wave with original Game, WASM and Draw protocol. The second strike finishes one simulation substep before the center polygon is removed.",
+    "baseline": "The pre-READY census rejects the wave with Center ruin requires every acquired wave program. The finished strike has no active intent and its body is still resident.",
+    "contract": "The finished strike enters the world proposal as a stationary body with its exact native receipt and corresponding Game event. A batched advance publishes the finished strike before recording the ruin. Game requests the stationary body's Retreat after the ruin substep, from the same body, pose and phase.",
+    "deterministic": {
+      "selectedPasses": 12, "routeAndSurfacePasses": 20, "failures": 0, "attackId": 196, "bodyId": 3,
+      "missAt": 215.44000000001867, "ruinAt": 215.46000000001868, "departures": 5,
+      "terminalReplacement": true, "forgedTimeRejected": true, "batchedAdvanceRemainderPreserved": true
+    },
+    "wallClockControl": {
+      "adapter": "NVIDIA GeForce GTX 1660", "wallClockScale": 0.25, "simulationSubstepSeconds": 0.02,
+      "ruinFrame": 156, "worldTicket": 9, "submitsAt": 215.46000000001868,
+      "stationaryActor": 68, "visibleMeshes": 4, "stationaryActorBindings": 0,
+      "retreatRequestedAt": 215.4800000000187, "gpuErrors": 0,
+      "scope": "The live Draw certifies the exact ruin frame. The bounded follow-up stops at 221.44 while actor 68's Retreat is pending."
+    },
+    "pacedStartWithOrdinaryContinuation": {
+      "adapter": "NVIDIA GeForce GTX 1660", "initialWallClockScale": 0.25, "scaleWindowMs": 15000, "simulationSubstepSeconds": 0.02,
+      "ruinFrame": 151, "ruinTicket": 9, "ruinAt": 215.46000000001868,
+      "stationaryActor": 68, "bodyId": 3, "visibleMeshes": 4, "stationaryActorBindings": 0,
+      "retreatRequestedAt": 215.4800000000187, "firstRetreatSubmittedAt": 229.9600000000261,
+      "firstRetreatFrame": 193, "retreatTicket": 11, "retainedBodyPoseAndPhase": true,
+      "pausedAt": 230.04000000002614, "drained": true, "gpuErrors": 0, "pageErrors": 0
+    },
+    "unpacedCut": {
+      "at": 215.44000000001867, "centerStatus": "collapsing", "retreatReadyActor": 69,
+      "result": "The peer's prepared Retreat is aborted before acquisition and the wave reaches the ruin with stationary bodies only. The acquired program requirement rejects this distinct order before READY. The deterministic control reproduces the same error while retaining the peer's READY through the preceding strike resolution."
+    },
+    "evidenceSHA256": {
+      "ruin-prior-finished-strike-before.tap": "6115b44b9ab7ee230d0f406efb5688cad1deaced0a4a81f2e866e355df10172d",
+      "ruin-prior-final.tap": "7ded7199d4b91b703cb830e33cfe0c7b64b26048562942b2c880250bba978888",
+      "ruin-prior-batched.tap": "2a427d2b3cc80dee2d8125ff091cd87dece65518d6682f0065181c5b0126220b",
+      "ruin-prior-surface-control-final.tap": "f1b8eb7a5e100df980f0f2ad5fb36c1a57f6b5af0aeae141c8b5dc15bb2b90a7",
+      "ruin-no-acquired-retreat.tap": "5200a86ebc57b1e8df1feded57a06aa77ceef606223bc4100e1678e03f0568b5",
+      "ruin-prior-finished-strike-nvidia.json": "883d2ea7db698349bcee2ba6a749ea7072c2a9e29b04dbd56f61b86835c4b8c8",
+      "ruin-prior-finished-strike-paced-nvidia.json": "3ddd9b911882c9a5276cdd791c45fcda94c3d278feaae8f5726437568cf9c10a",
+      "ruin-prior-finished-strike-resume-nvidia.json": "37dcb58faa377d6b63549d696d29af22f5cfe9f44c8c880bb344eeb6cc2efd14",
+      "spatial-savanna.wasm": "8d163bd17c376b7142e329a56849d4bab5ce7235ef1dc765c30fe3bede3073f8",
+      "spatial-threaded.wasm": "a54e7a843ef1f8fb92790a080c63df3ec1095aa1cca60264dc32725a15cdbdbe"
+    }
+  },
+  "sharedRuinWithoutAcquiredMotion": {
+    "scope": "The saved Sabana 712 center wave reaches the ruin before any Retreat GO. The original clip attack-196 has already resolved and its body is still resident. The other four bodies have pending Retreat requests.",
+    "baseline": "The held first Retreat READY leaves no acquired route at the ruin. A second native check required route execution even though the entire census had stationary owners and a causal clock.",
+    "deterministic": {
+      "selectedPasses": 9, "newStationaryCases": 3, "routeAndSurfacePasses": 20, "failures": 0,
+      "missAt": 215.44000000001867, "ruinAt": 215.46000000001868,
+      "heldBody": 3, "pendingActors": [65, 67, 69, 70], "ruinBindings": 0,
+      "liveAndReplacementDepartures": 5, "omittedPendingRequestRejected": true
+    },
+    "liveNvidia": {
+      "adapter": "NVIDIA GeForce GTX 1660", "wallClockScale": 1, "readyHeldByHarness": false,
+      "ruinAt": 215.46000000001868, "ruinTicket": 6, "ruinFrame": 130, "ruinBindings": 0,
+      "pendingActors": [65, 67, 69, 70], "heldActor": 68, "heldBody": 3, "visibleMeshes": 4,
+      "retainedBodyPoseAndPhase": true, "firstRetreatAt": 230.06000000002615, "firstRetreatFrame": 147,
+      "firstRetreatTicket": 13, "pausedAt": 230.10000000002617, "drained": true, "gpuErrors": 0, "pageErrors": 0
+    },
+    "terminalNvidia": {
+      "adapter": "NVIDIA GeForce GTX 1660", "deviceLoss": "destroyed",
+      "originalFrameHeldBeforeSubmit": 133, "replacementFrame": 1, "replacementFloor": 78,
+      "ruinAt": 215.46000000001868, "ruinTicket": 6, "replacementBindings": 0,
+      "pendingActors": [65, 67, 69, 70], "finishedActor": 68, "finishedAttack": 196,
+      "ruinEvents": 1, "departures": [65, 67, 68, 69, 70], "finishedAt": 289.2200000000092,
+      "finalBindings": 0, "drained": true, "replacementGpuErrors": 0, "unexpectedPageErrors": 0
+    },
+    "earlyBirthCpuRetest": {
+      "initialHp": 135, "scope": "Seed 712 with the early birth eligibility override isolated to the harness. The harness replays the remaining real time of every publication cut.",
+      "ruinAt": 71.5600000000029, "ruinFrame": 17, "ruinTicket": 31,
+      "ruinPrograms": [63, 64, 66, 67, 69, 70], "pendingRetreats": [65], "departures": 8,
+      "raidEndedAt": 182.06000000001933
+    },
+    "currentRecoveryRegression": {
+      "base": "78220381a",
+      "before": "The resumed save already reacquires Retreat for animals 65 and 67. Animal 70 acquires and departs before the ruin. The stationary tests rejected the two valid retained routes, and the omission negative emptied the sole pending list before it could exercise the exact census check.",
+      "stationary": {"departBeforeRuin": [65, 67], "acquiredAtRuin": [], "pendingAtRuin": [69, 70], "finishedStrike": 196, "replacementSubmitsWithoutBindings": true},
+      "mixed": {"acquiredAtRuin": [65, 67], "pendingAtRuin": [69], "finishedStrike": 196, "replacementSubmitsRetainedRoutes": true},
+      "omission": "Removing one of the two actual pending routes rejects the exact census before commit.",
+      "focusedPassed": 4,
+      "relatedPassed": 16,
+      "relatedReceiptSha256": "7227cee079b795ca07532d05d5ac707ff07e7c47febe87ee372e36988b6efd9f",
+      "physicalScope": "The terminal NVIDIA receipt above predates this retest. This pass exercises Game, WASM, resource ports and deterministic Draw.",
+      "receiptSha256": "efb11e163ce412b7eb9ceddaaebf3e819ba86a2c2aa788073857d0c4921bbea9"
+    },
+    "evidenceSHA256": {
+      "stationary-ruin-native-cut.tap": "b97d837d96f1f1980d879df53a1897006efa6245fb6d497ea7729a15f47d377e",
+      "stationary-ruin-final.tap": "ad1f9910de2e972b50f1b66d2a4ebd58604532f34d85c0c9796e6ed927dc7a2e",
+      "stationary-ruin-impact.tap": "fb8b809ad977cf591d9cbf1ba1767a51a6ff1d6acd0500d8f7980ec4e38396d6",
+      "stationary-ruin-route-and-surface.tap": "ada6c0119d428e5ef3189b19b7c5cb9998053d7c029ba220e52464cff0b227bc",
+      "stationary-ruin-nvidia.json": "06d333ea61dd737abb66c5591845f6acb36b5b3b2edef3065ed973361447e9bb",
+      "stationary-ruin-recovery-final-nvidia.json": "ef27853dbbbecd7cfe1f6be68c8bc3bc0959550141d29481a82fe7f52d8bb8ce",
+      "stationary-ruin-early-birth-135.json": "25f3e49760acfaed848ac8a7af565b9a9b005c0e0ed003148e0eecf41ddc0320",
+      "web-build.log": "fc4695c749bc403002f593f61601483b034eb3aad12ed1ccd44335789bde753a",
+      "spatial-savanna.wasm": "f3667c34fe6ed93c00fe82a89c86daa1fbe65f1016c8a1ef0c737ebf9dd0e631",
+      "spatial-threaded.wasm": "74637e6cad144a4214948a7f433a3795f3c07e53e70ef44630b51488a496e419"
+    }
+  },
+  "earlyCenterBirthSourceTerrain": {
+    "base": "4056655005199dc6386e39cd1be4a1036e909772",
+    "scope": "NVIDIA, Sabana 712 saved night 6, 453 HP, early center birth enabled by the harness. The second run adds the four observed keys to the initial residency request as a diagnostic control.",
+    "commonRoute": {"actor": 63, "body": 1, "origin": [37, 115.65], "phase": 0, "target": 2, "targetPosition": [-12, 0], "effectiveTime": 0.3},
+    "normalResidency": {
+      "source": {"appliedAtRequest": 5, "receivedAtRequest": 8, "required": 9, "receivedAfterMs": 2, "waitMs": 5234.6},
+      "blockingRevisions": [
+        {"sequence": 6, "key": "-1,0", "prepareMs": 382.3},
+        {"sequence": 7, "key": "-1,1", "prepareMs": 1575},
+        {"sequence": 8, "key": "-1,2", "prepareMs": 1354.2},
+        {"sequence": 9, "key": "0,3", "prepareMs": 1301.6}
+      ],
+      "drawAcknowledgementsContinued": true, "checkpointPending": false, "reconciliationHeld": false,
+      "initialRigAlreadyReadyAtSource": true, "clipWaitMs": 3973.9, "pipelineStartAfterMs": 9239.9, "authorityTimeoutAfterMs": 9957.4,
+      "ready": false, "go": false
+    },
+    "keysInBootstrap": {
+      "source": {"appliedAtRequest": 2, "receivedAtRequest": 4, "required": 5, "waitMs": 459.7},
+      "rigWaitMs": 2037.3, "clipWaitMs": 3937.6, "pipelineStartAfterMs": 6468.9, "pipelineEndAfterMs": 9426.2,
+      "captureStartAfterMs": 9728, "authorityTimeoutAfterMs": 10029.9, "ready": false, "go": false
+    },
+    "pairedLocomotionDiscriminator": {
+      "scope": "Same saved wave, 453 HP and original terrain demand. The experimental first rig ticket includes the authored source, Walking and Running. The focused variant limits that change to the actor in the actual pending Route26 and uses the existing bounded native dependency priority.",
+      "wholeWave": {"sourceWaitMs": 9754.1, "rigTicketMeshCount": 12, "ready": false, "go": false},
+      "requestedActorOnly": {
+        "sourceWaitMs": 8146.9, "regularRigTicketStartedAfterMs": 410, "regularRigTicketPreparedAfterMs": 3781.6,
+        "rigAndClipWaitAfterSourceMs": 1, "routeTicketQueuedAfterMs": 8175.8, "routeTicketStartedAfterMs": 8846.5,
+        "authorityTimeoutAfterMs": 9960.6, "ready": false, "go": false
+      },
+      "deterministic": {"tests": 72, "pass": 72, "fail": 0},
+      "disposition": "Neither variant qualified the first physical submission. The requested actor eliminated its two late clip admissions, but the longer serialized terrain wait consumed the gain. The patch is retained privately and was reverted from product sources.",
+      "evidenceSHA256": {
+        "birth-453-wave-rig-nvidia.json": "e062923901069fabba911434a6a4be8b55c5ce005d027ae48e8adfcb6debdb50",
+        "birth-453-priority-locomotion-nvidia.json": "d7d06073edae7ebced9051753318394b0922c39de184a18a582a6c0736b97edf",
+        "birth-453-paired-locomotion.patch": "05dd8ac613b1f90318271c34172f4679a611dce8bb98cb73c5472a3c0138a310",
+        "birth-453-paired-locomotion.tap": "66e9cf6c4cdb9be1b5856e7dafcd6907eb16807eec23294ff057cee5326519a9"
+      }
+    },
+    "singleColdTerrainPublication": {
+      "scope": "Same four authority-demanded chunks and 453 HP fixture. Stage all revisions at the same simulation time with no acquired native world. Start route production only after terrain history commits the complete manifest.",
+      "keys": ["-1,0", "-1,1", "-1,2", "0,3"],
+      "baseline": {"publications": [6,7,8,9], "sourceWaitMs": 5594.9, "graphicalAdmissionMs": [757.2,1359,1356.9,1362.7], "go": false},
+      "batched": {"publications": [6], "sourceWaitMs": 5427.8, "biomeSlotWaitMs": 1.3, "graphicalAdmissionMs": 5214.4, "go": false},
+      "deterministic": {"focusedPasses": 4, "regressionPasses": 119, "failed": 0, "rejectsBeforeManifestCommit": true, "staleBatchFallsBackToOrderedChunks": true},
+      "evidenceSHA256": {
+        "birth-453-terrain-batch-base.json": "3f61884c06fd32aa0208497594df9b666407eac33fad61016a36aade302303dd",
+        "birth-453-terrain-batch-candidate.json": "25ada5b2e3dff041e6e8112cccc40831e87c018da410fd122395434032d81b94",
+        "cold-wave-batch-focus.tap": "2e35298aea98d3d87ef90c474dde95c958ce6698d1a92c09d34ec47cad0c995b",
+        "cold-wave-batch-impact.tap": "6eb87463e9987616a0ca89b38dea011ed972834d468fa76b2afb6e77be05b6c7"
+      }
+    },
+    "groupedFreshTerrainAndRequestedRig": {
+      "scope": "Same 453 HP saved night, normal terrain keys, explicit harness-only early birth eligibility. Detached first-revision terrain/biome roots share color, shadow and applicable auxiliary passes with a single ticket. Source, Walking and Running share the requested animal's first rig ticket while its exact source is pending.",
+      "terrainOnly": {"sourceWaitMs": 1457.7, "graphicalAdmissionMs": 1034.8, "captureStartAfterMs": 9699.8, "go": false},
+      "combined": {
+        "sourceWaitMs": 2040.3, "graphicalAdmissionMs": 1759, "captureStartAfterMs": 7694,
+        "firstReady": {"request": 1, "ticket": 1, "actor": 63, "waitMs": 8097.4, "stationaryActors": 8},
+        "firstSubmitted": {"request": 2, "ticket": 4, "actor": 64, "body": 2, "frame": 59, "elapsed": 9.55, "age": 0},
+        "drained": true, "pageErrors": 0
+      },
+      "directedRegression": {"pass": 223, "fail": 0, "skipped": 0},
+      "webGpuProductionBuild": {"passed": true, "assetPackagingCompleted": true},
+      "longNvidiaRun": {
+        "scope": "Same harness eligibility override, all requests and submissions recorded. The harness stopped while Game was still running; other local verification jobs were also active for part of this run.",
+        "firstReadyMs": 7895.1, "firstFrame": 60, "submittedAcquisitions": 28, "allFirstAgesZero": true,
+        "uniqueHits": 11, "centerHp": 222, "departures": [64,63], "ended": false, "ruins": 0,
+        "stop": "Timed out: native wave completion", "elapsed": 279.2, "pendingSteps": 3221,
+        "authorityFault": null, "gameErrors": 0, "pageErrors": 0
+      },
+      "productStepNvidiaRun": {
+        "revision": "23aff2f506ba7b5719c93815dc4dd5d96477ea76",
+        "scope": "Sabana 712, 453 initial HP, native qualification profile and harness-only early birth eligibility. Hosted clock used the game batching defaults and a two-step window. This run qualifies the completed sequence with the early eligibility override.",
+        "adapter": {"vendor": "nvidia", "architecture": "turing"},
+        "first": {"actor": 64, "body": 2, "frame": 44, "elapsed": 9.75, "ticket": 4, "age": 0},
+        "submittedAcquisitions": 43, "allFirstAgesZero": true, "uniqueHits": 16, "uniqueMisses": 1,
+        "collapse": {"actor": 68, "fromHp": 138, "toHp": 117, "elapsed": 205.82000000001676,
+          "stoppedApproach": {"actor": 70, "body": 8, "remainingHits": 2, "retreatTicket": 115}},
+        "ruin": {"elapsed": 209.0200000000175, "ticket": 118, "frame": 834,
+          "retainedRouteActors": [65,66,67,69,70], "pendingRetreat": {"actor": 68, "body": 6, "ticketWhenAdmitted": 120}},
+        "raidEnded": {"elapsed": 309.6499999999794, "hp": 0, "departureActors": [64,63,65,67,70,66,69,68],
+          "finalFrame": 1386, "animalBindings": 0, "pendingSteps": 0},
+        "drained": true, "hostFailed": false, "authorityFault": null, "pageErrors": 0,
+        "receiptSHA256": "8ee39c48cf449860126677de83482bfc4fd3fa63534745ad0c8861cd38f06747"
+      },
+      "evidenceSHA256": {
+        "birth-453-grouped-admission-nvidia.json": "30aed4e93a18de4a5d87ee9d9459dd54402ea0ada001048b346db8235325e372",
+        "birth-453-joint-admission-nvidia.json": "7493fb6fbcc497a13dd23a199204c6fda335e8b38d27263015f6dbac1a3091a4",
+        "birth-453-joint-full-nvidia.json": "8261f0d5132155df73e6c96fc8da485ed495c6045487302cec91f399b6f33c3d",
+        "joint-admission-full-build.log": "3ab2b54ed56d365b7e95e1f8009acf9ee4b1b638eb3fc1b87e6390102235dbd8",
+        "joint-admission-impact.tap": "3899161c8d417a53218d58ed1d7ff4f2c792d0f8b5206613d6f772635b65977c"
+      }
+    },
+    "evidenceSHA256": {
+      "birth-453-terrain-baseline-nvidia.json": "a86c483c1cf0e4f73818a9881983a48e922a4dd4b43369ec9aa085a1b739150e",
+      "birth-453-terrain-bootstrap-nvidia.json": "7c4d0e52d8a72d4097aad98957b9e4faae6ec38c65523525b78ff900f8a61f5d"
+    }
+  },
+  "earlyCenterGameAdmission": {
+    "base": "592e2c8eb07aac20b1fd356199e9e452c8629e04",
+    "fixture": "tests/fixtures/raid-pressure-v3-saved-night6.json.gz",
+    "fixtureSha256": "d3b86dd55d2725208fbbc6afa5381f9c8f05e3c20e9742a99fa6fea643968872",
+    "scope": "Qualifying native worker lifecycle and animal cohort, with Game's eligibility predicate. No active eligible crop. The test adjusts initial center HP and uses the original saved raid plan.",
+    "references": ["DetourCrowd 1.6.0, DetourCrowd.cpp::requestMoveTarget replaces the queued path request on the same agent", "Game's consecutive StructureHit and AnimalLogicalHit facts", "Draw's existing exact retired-peer receipt and recapture"],
+    "previousFailures": {
+      "native": {"actor": 67, "body": 5, "oldAttack": 105, "oldStrikeTicket": 18, "error": "Live crop request differs from its waiting body", "tapSha256": "c69c1f7699a7882132365c78164fb05ac5a9c1a404147b15e783bd2a3bf8203d"},
+      "transport": {"error": "Prepared world rejection names an unrelated crop peer", "deterministicTapSha256": "e8f36845dfa483825ce52b720b43f5956b1ad93765a6a632d6f91046e2aaaf83", "nvidiaReceiptSha256": "82998ba31569359a5b2eeee8c81b0d775a731d718ff29445e1d2c2e6320b0d97", "nvidiaStoppedAt": 213.15000000001842}
+    },
+    "wasmSha256": {"standalone": "3f9bb15d23e60450eac2feefac2c18ba2477f12d0d4cdaf4b21037b0a41dbcc0", "pthread": "8f14ba0278c4859d5c68ecd9df2b8e697312745c4f544567fed69982c4f95a25"},
+    "deterministic": {
+      "passed": 5, "failed": 0, "excludedByNameFilter": 44,
+      "tapSha256": "df80da48a6cf62be43d470c799f5aa050385abb14ee75c181de3ac7e609f2ce5",
+      "staleDrawThrowsExactPeerWithoutSubmitting": true,
+      "recaptureCompletesSameWave": true,
+      "runs": [
+        {"centerHp": 453, "stepSeconds": 0.1, "ruinTime": 209.02000000003312, "departures": 8},
+        {"centerHp": 200, "stepSeconds": 0.1, "ruinTime": 76.36000000000195, "departures": 8, "stoppedApproachHadPriorHit": true},
+        {"centerHp": 200, "stepSeconds": 0.125, "ruinTime": 76.52000000000196, "departures": 8, "stoppedApproachHadPriorHit": true}
+      ]
+    },
+    "controlRegression": {"passed": 61, "failed": 0, "tapSha256": "183700cd5d2bd35cb66e6a1cc37e99e04e8bb9d9e6df8a97f9aebb6e3e6a05a4"},
+    "wasmCompatibility": {"passed": 4, "failed": 0, "tapSha256": "50729745193963c716c8012498c6a8b3668e8e18a5c21e49b58b420c50bf89ff"},
+    "nvidia": {
+      "adapter": {"vendor": "nvidia", "architecture": "turing"},
+      "centerHp": 453, "usesGameEligibility": true, "qualificationProfile": true,
+      "first": {"actor": 63, "body": 1, "ticket": 2, "frame": 44, "elapsed": 6.54999999999994, "age": 0},
+      "submittedAcquisitions": 41, "allFirstAgesZero": true, "uniqueHits": 16, "misses": 0,
+      "collapse": {"elapsed": 180.27000000001095, "actor": 68, "attackId": "attack-188", "fromHp": 138, "toHp": 117},
+      "stoppedApproach": {"actor": 69, "body": 7, "assignment": 65, "retreatTicket": 95, "retreatFrame": 693, "firstAge": 0},
+      "ruin": {"elapsed": 183.47000000001168, "ticket": 98, "frame": 699, "retainedRetreatActors": [64, 66, 68, 69, 70], "pendingRetreatActors": [65, 67]},
+      "retiredPeerClocksInRejectedCaptures": [{"frame": 374, "kind": 27, "actor": 65}, {"frame": 465, "kind": 27, "actor": 64}],
+      "raidEnded": {"elapsed": 287.1199999999999, "finalHp": 0, "departures": [63, 66, 70, 64, 69, 68, 65, 67], "finalFrame": 1268, "animalBindings": 0, "pendingSteps": 0},
+      "drained": true, "pageErrors": [], "authorityFault": null,
+      "receiptSha256": "1fd3ffd29bd0b1053d2a740f57ade0afd865c459dac355bfaa0942dd02f905ad"
+    }
+  },
+  "ordinaryShelteredWave": {
+    "base": "95304ace78c89fbfb36c9d9f7c9132f7bf643bba",
+    "scope": "Native worker lifecycle, empty registered Rapier animal set, no animal qualification flag. Existing live-wave transaction and Game raid predicates own admission. Cold compatibility profiles and other raid families are outside this comparison.",
+    "baseline": {"through": 0.09999999999999999, "error": "Native task game cohort contains an unsupported mover", "pending": 0, "waiting": 0, "receiptSha256": "10448d2dff63e02bc2e16628714d90803638cdcd4e09fd117f13bf7b09cad553"},
+    "deterministic": {
+      "testsPassed": 7, "testsFailed": 0, "excludedByNameFilter": 42,
+      "tapSha256": "7b86c5a80761bb46aba0a1ce6dd2cdc4a9cea55796dd0117a98114d818c3c8b2",
+      "birth": "Same RaidSpawned event and crop targets as Game's original path. All poses remain at spawn until corridor residency and first READY resolve.",
+      "survivingCenter": {"hp": 159, "uniqueHits": 21, "departures": 8, "acquisitions": 50, "publicCheckpointAndReplacement": true},
+      "collapseRuns": [{"initialHp": 453, "ruinTime": 209.02000000003312, "departures": 8}, {"initialHp": 200, "ruinTime": 76.36000000000195, "departures": 8}, {"initialHp": 200, "ruinTime": 76.52000000000196, "departures": 8}]
+    },
+    "startupRegression": {"testsPassed": 20, "testsFailed": 0, "tapSha256": "44fafe131f1e3501eaf51e542aa60cfceb6a77592ec5f4f7ebe9c3af7cff9cf7"},
+    "publicMenu": {
+      "revision": "1b9ac7c21e20aad77b5d35124d2ea0cf524dd008",
+      "scope": "Main application and Continue menu, IndexedDB slot written by the public save repository. A real authority captured the native checkpoint and navigation view from the sixth-night fixture with center HP set to 453, tutorial completed and crops inactive. WebGPU worker and native worker lifecycle build profile. Observational browser hooks only, no QA qualification flag.",
+      "adapter": {"vendor": "nvidia", "architecture": "turing"},
+      "spawn": {"event": "event-64", "elapsed": 0},
+      "firstRoute": {"actor": 64, "body": 2, "age": 0, "ticket": 3, "frame": 43, "elapsed": 3.749999999999995},
+      "firstStrike": {"actor": 64, "body": 2, "age": 0, "ticket": 13, "frame": 112, "elapsed": 35.15000000000023},
+      "distinctAcquisitionSubmissions": 43,
+      "uniqueHits": 16,
+      "misses": 1,
+      "ruin": {"event": "event-178", "elapsed": 127.76999999999907, "ticket": 97, "frame": 351},
+      "retreatActors": [63, 64, 65, 66, 67, 68, 69, 70],
+      "sameBodiesThroughRetreat": true,
+      "abandonedExits": 0,
+      "raidEnd": {"event": "event-180", "elapsed": 144.19000000000275, "result": "defeat", "finalFrame": 403, "finalAnimalBindings": 0},
+      "drained": true, "gpuErrors": 0, "pageErrors": [], "authorityFault": null,
+      "checkpointSha256": "e02c3c7f88406bd8e1a1516a37d2d7b285ad2841951c31e22755f3f94fe338fe",
+      "receiptSha256": "22e4c8cc7d3a7bafa06717c86b43261bd93184ae879315b63371cd411c013880",
+      "auditSha256": "af10cd4e3fdd74f24de4eaab7e1471ae372856e230a65ab3f387b27366124672"
+    }
+  },
+  "remaining": "The qualified crop wave completes on NVIDIA from live birth, after public checkpoint reload including the sole surviving retreat, and after terminal Draw replacement at paused, undelivered-READY and acquired Strike27 cuts. Route26 at a lost first submit has deterministic coverage. The sheltered Sabana center wave with 453 HP completes through Continue. Ordinary menu validation of other wave profiles, continuous campaigns, attribution of the earlier intermittent Strike27 rejection, other cuts without a restorable census and integrated cadence qualification remain open."
+}

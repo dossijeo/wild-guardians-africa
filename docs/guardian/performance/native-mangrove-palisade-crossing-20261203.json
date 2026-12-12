@@ -1,0 +1,175 @@
+{
+  "environment": "Ordinary hosted WebGPU from the public Continue menu in Edge on NVIDIA. The QA clock holds the save time through the first submitted Farm frame and then resumes ordinary advancement. Seed 712, classic Mangrove terrain recipe. This receipt tests ownership and the crossing.",
+  "wasm": [
+    {
+      "path": "src/world/wild-engine/spatial-savanna.wasm",
+      "sha256": "cef328cea2eccd15d5b33af36b08f0aea1353b1c2637c1b564d9e31ff6080e3d"
+    },
+    {
+      "path": "public/wild-engine/spatial-threaded.wasm",
+      "sha256": "b5832d2776d4756d198bb0bd30c411dd728f5f703da2b9bd9fce81589af98127"
+    }
+  ],
+  "sources": [
+    {
+      "path": "src/simulation/simulation-authority.js",
+      "sha256": "b79a8383be378f5c08820e26ff037b9ca5a4ddd95710da21e33c5b16a0cca841"
+    },
+    {
+      "path": "src/simulation/native-civil-farm-gate-checkpoint.js",
+      "sha256": "cd0011eeb693a67308df1bbecf197f5328d82dd5e908b4ff6eb9dc17c16e0f35"
+    },
+    {
+      "path": "src/world/wild-engine/spatial-savanna.cpp",
+      "sha256": "ff165bc2006e98eb83661a4839fdb013fc33108da263d80e9658dd1a7acc4907"
+    },
+    {
+      "path": "src/world/wild-engine/spatial-gate-world.inc",
+      "sha256": "9f1c10d0dfe358f0027e42f6c9f0862bf5b5ef9c64193bb0cff804f8cb8f9461"
+    },
+    {
+      "path": "src/world/wild-engine/spatial-gate-intents.h",
+      "sha256": "f786f07e0b6b15a024ba954eec4e6ced04436be2c856e7244449ae3a29b83b6c"
+    },
+    {
+      "path": "src/world/wild-engine/spatial-gate-mechanism.h",
+      "sha256": "6e623edc8af7df265c7ff381c643870462f2ba2c8e718325e4d0a0274e2a8b7e"
+    },
+    {
+      "path": "src/world/wild-engine/spatial-route-motion.h",
+      "sha256": "1f5ffa62fba2721183cc3b3bef8a5a5dda136f5e68b48d64c385d04700634f19"
+    },
+    {
+      "path": "src/world/wild-engine/spatial-farm-arrival-route-proposal.inc",
+      "sha256": "20e583afecbe252219e86b213c7272762592c0d3326d0f87fe5882edd6fb9c16"
+    }
+  ],
+  "inputs": [
+    {
+      "path": ".cache/regional-gate-support/mangrove-farm.save.json",
+      "sha256": "269a395e9c93ccf1ecf6981d6c457f87d1d42b0d49ae1fac7b2ead46040ed6f0"
+    },
+    {
+      "path": ".cache/regional-gate-support/browser.mjs",
+      "sha256": "58bf8340a2141970f0fdf8169ff71fd252cd86c7bac0c6328638435bf3f07980"
+    }
+  ],
+  "before": {
+    "path": ".cache/regional-gate-support/base.tap",
+    "sha256": "c56957a188a4a7b2147bdf83ae97a98ec5bd755a73882ec70393c7ba652fd446"
+  },
+  "cpu": [
+    {
+      "path": ".cache/regional-gate-support/authority-final.tap",
+      "sha256": "f307452ab13d63c852a2c8bf85a86022ab46114f6ffb292fe937d59f519a4d5b"
+    },
+    {
+      "path": ".cache/regional-gate-support/retake-final.tap",
+      "sha256": "5fbac1c4eb2b3387bacf482631c890117edd2e7af6a6c35c8ceb0b66aa31561d"
+    },
+    {
+      "path": ".cache/regional-gate-support/mechanism-final.tap",
+      "sha256": "0157a78819668511737d979b206b05a850b10164d6dcbfcc20011662052c5686"
+    }
+  ],
+  "hardware": {
+    "path": ".cache/regional-gate-support/mangrove-regional-gate-nvidia.json",
+    "sha256": "71b5b37d4a20d0fa80916556954bcad0f8fe9d88def0e9c24ff4f11cc1d96231"
+  },
+  "cold": {
+    "adapter": "nvidia",
+    "frame": 52,
+    "at": 0.7000000000000004,
+    "body": 1,
+    "admission": "native-farm-arrival",
+    "bindingAge": 0,
+    "world": {
+      "version": 1,
+      "authorityEpoch": "592575f6-3d40-47ad-96c4-7e5c1ad985ff/1",
+      "nativeSession": 1,
+      "ticket": 2,
+      "effectiveTime": 0.7000000000000004
+    },
+    "worker": "worker-7",
+    "pose": {
+      "x": 60.6466065651574,
+      "z": 0,
+      "heading": 1.5707963267948966,
+      "runPhase": 0,
+      "walkPhase": 0.8980646738297249,
+      "carryPhase": 0
+    },
+    "gate": {
+      "id": "structure-5",
+      "opening": 0.1688170290780842
+    },
+    "gateBindings": [
+      5
+    ]
+  },
+  "crossing": {
+    "adapter": "nvidia",
+    "frame": 81,
+    "at": 4.449999999999985,
+    "body": 1,
+    "admission": "native-farm-arrival",
+    "bindingAge": 3.749999761581421,
+    "world": {
+      "version": 1,
+      "authorityEpoch": "592575f6-3d40-47ad-96c4-7e5c1ad985ff/1",
+      "nativeSession": 1,
+      "ticket": 2,
+      "effectiveTime": 0.7000000000000004
+    },
+    "worker": "worker-7",
+    "pose": {
+      "x": 64.15799999999999,
+      "z": 0,
+      "heading": 1.5707963267948966,
+      "runPhase": 0,
+      "walkPhase": 5.774999999999978,
+      "carryPhase": 0
+    },
+    "gate": {
+      "id": "structure-5",
+      "opening": 1
+    },
+    "gateBindings": [
+      5
+    ]
+  },
+  "idle": {
+    "adapter": "nvidia",
+    "frame": 499,
+    "at": 44.450000000001026,
+    "body": 1,
+    "admission": "native-idle",
+    "world": {
+      "version": 1,
+      "authorityEpoch": "592575f6-3d40-47ad-96c4-7e5c1ad985ff/1",
+      "nativeSession": 1,
+      "ticket": 6,
+      "effectiveTime": 44.100000000000996
+    },
+    "worker": "worker-7",
+    "pose": {
+      "x": 87,
+      "z": -7,
+      "heading": 3.141592653589793,
+      "runPhase": 0,
+      "walkPhase": 61.11967894766066,
+      "carryPhase": 0
+    },
+    "gate": {
+      "id": "structure-5",
+      "opening": 1
+    },
+    "gateBindings": [
+      5
+    ],
+    "hits": 0
+  },
+  "drain": {
+    "disposed": true
+  }
+}

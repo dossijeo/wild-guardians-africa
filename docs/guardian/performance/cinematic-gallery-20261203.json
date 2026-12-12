@@ -1,0 +1,19 @@
+{
+  "entry": "Ordinary sanctuary → Library → Cinematics",
+  "unlock": "The greatest completed-night milestone in a validated, recoverable save unlocks acts I–IX. Act X requires a saved victory or postgame after at least 100 completed nights. Deleting the last qualifying save locks the act again.",
+  "browser": {
+    "name": "Edge",
+    "profile": "WebGPU Worker app, 832×512, reduced motion",
+    "checks": [
+      "Empty save list locks all ten acts",
+      "Reloading two IndexedDB slots at 9 and 29 completed nights unlocks two acts",
+      "Acts I and II load their real scenes in the campaign player",
+      "Button and Escape return to the gallery, and closing restores Library focus",
+      "Both IndexedDB records remain byte-identical; no simulation Worker starts",
+      "Deleting the only advanced slot locks all ten acts again"
+    ],
+    "uncaughtErrors": 0
+  },
+  "build": "Vite WebGPU Worker with remote Draw, including the packaged cinematic manifest and assets",
+  "scope": "The browser replay checks use reduced motion and return during the acts. The campaign player's existing completion tests cover normal end and the retryable campaign transition."
+}

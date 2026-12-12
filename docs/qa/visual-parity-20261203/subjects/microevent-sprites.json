@@ -1,0 +1,505 @@
+{
+  "save": "../saves/desierto-fases.json.gz",
+  "saveSha256": "35c72d55c4ffaa4a6cb81b3d13d915df3db2bf39215f09aec159095f3de4d45d",
+  "nightSave": "../saves/gran-rio.json.gz",
+  "nightSaveSha256": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+  "scene": "Continue; medium quality; daytime Desierto and night Gran Río. Daytime desert at 100; river at its saved night time 370.5; simulation paused. Product controller/particle generator/atlas/billboards. QA starts a chosen visual event at a repeatable age and anchor (no economy or random scheduling).",
+  "framebuffer": [
+    832,
+    512
+  ],
+  "atlas": "/content/microevents/atlas.webp",
+  "atlasSha256": "414707b43826c4c8935a8fa27fed8ba38c1dc584a250fecfc35b9dd33b6f8f53",
+  "method": "Same per-instance bytes, world origin, focus and time. Small eye-x offsets in multiples of 0.00002 m request fresh Draw packets for each observation. Two diagnostic passes substitute black and white for RGB, preserving geometry, depth and opacity. Their difference estimates alpha. A common visible pixel has W-B >=20 in every channel of both engines; >=230 for solid. For each engine, normal RGB minus the black pass estimates the sprite contribution, including its transparency. abs compares these contributions, full compares unmodified screenshots (8-bit display RGB). The product capture uses the released shader graph without color instrumentation. Independent GPU launches can have slightly different backgrounds. Sprite crops in the sheet are scaled for inspection, metrics refer to original pixels.",
+  "rows": [
+    {
+      "id": "birds",
+      "phase": "day",
+      "particleSeed": 178,
+      "age": 0.7500000000000007,
+      "pose": {
+        "focus": [
+          -16,
+          20.44037437438965,
+          13.2
+        ],
+        "eye": [
+          -8,
+          23.94037437438965,
+          27.2
+        ],
+        "groundY": 17.44037437438965,
+        "entity": "plant-1000001",
+        "time": 100,
+        "elapsed": 10.900000000000013,
+        "renderer": "gl"
+      },
+      "crop": {
+        "left": 108,
+        "top": 85,
+        "width": 201,
+        "height": 331
+      },
+      "submitted": {
+        "normal": {
+          "sent": 46,
+          "active": 46,
+          "seq": 52,
+          "last": 52
+        },
+        "black": {
+          "sent": 47,
+          "active": 47,
+          "seq": 60,
+          "last": 60
+        },
+        "white": {
+          "sent": 48,
+          "active": 48,
+          "seq": 69,
+          "last": 69
+        },
+        "product": {
+          "sent": 47,
+          "active": 47,
+          "seq": 47,
+          "last": 47
+        }
+      },
+      "instances": {
+        "hash": "354fedff81489999c7535fd4f6bd42a55b5b40afa45adb0a024d818e3d87f440",
+        "count": 7,
+        "light": 1,
+        "origin": [
+          -16,
+          19.640374374389648,
+          13.2
+        ]
+      },
+      "previous": {
+        "id": "birds",
+        "tag": "normal",
+        "both": 5878,
+        "union": 5880,
+        "iou": 0.9996598639455783,
+        "box": [
+          130,
+          107,
+          286,
+          393
+        ],
+        "sums": {
+          "solid": {
+            "n": 4575,
+            "sgl": 106.376,
+            "sgpu": 46.148,
+            "abs": 60.228,
+            "delta": -60.228,
+            "full": 60.239,
+            "alpha": 0.001
+          },
+          "visible": {
+            "n": 5878,
+            "sgl": 90.989,
+            "sgpu": 37.942,
+            "abs": 53.047,
+            "delta": -53.047,
+            "full": 53.456,
+            "alpha": 0.02
+          },
+          "translucent": {
+            "n": 1082,
+            "sgl": 30.73,
+            "sgpu": 7.013,
+            "abs": 23.717,
+            "delta": -23.717,
+            "full": 25.797,
+            "alpha": 0.1
+          }
+        }
+      },
+      "current": {
+        "id": "birds",
+        "tag": "product",
+        "both": 5878,
+        "union": 5880,
+        "iou": 0.9996598639455783,
+        "box": [
+          130,
+          107,
+          286,
+          393
+        ],
+        "sums": {
+          "solid": {
+            "n": 4575,
+            "sgl": 106.376,
+            "sgpu": 106.291,
+            "abs": 0.091,
+            "delta": -0.085,
+            "full": 0.097,
+            "alpha": 0.001
+          },
+          "visible": {
+            "n": 5878,
+            "sgl": 90.989,
+            "sgpu": 90.085,
+            "abs": 0.918,
+            "delta": -0.904,
+            "full": 1.332,
+            "alpha": 0.02
+          },
+          "translucent": {
+            "n": 1082,
+            "sgl": 30.73,
+            "sgpu": 26.504,
+            "abs": 4.256,
+            "delta": -4.226,
+            "full": 6.392,
+            "alpha": 0.1
+          }
+        }
+      }
+    },
+    {
+      "id": "raincloud",
+      "phase": "day",
+      "particleSeed": 178,
+      "age": 0.7500000000000007,
+      "pose": {
+        "focus": [
+          -16,
+          20.44037437438965,
+          13.2
+        ],
+        "eye": [
+          -8,
+          23.94037437438965,
+          27.2
+        ],
+        "groundY": 17.44037437438965,
+        "entity": "plant-1000001",
+        "time": 100,
+        "elapsed": 10.900000000000013,
+        "renderer": "gl"
+      },
+      "crop": {
+        "left": 67,
+        "top": 0,
+        "width": 386,
+        "height": 298
+      },
+      "submitted": {
+        "normal": {
+          "sent": 51,
+          "active": 51,
+          "seq": 88,
+          "last": 88
+        },
+        "black": {
+          "sent": 52,
+          "active": 52,
+          "seq": 96,
+          "last": 96
+        },
+        "white": {
+          "sent": 53,
+          "active": 53,
+          "seq": 106,
+          "last": 106
+        },
+        "product": {
+          "sent": 49,
+          "active": 49,
+          "seq": 54,
+          "last": 54
+        }
+      },
+      "instances": {
+        "hash": "001c4a2bc3feb847baa1f3b6ff9c045f4a37283b0be2804eedf2ca951bcdea94",
+        "count": 33,
+        "light": 1,
+        "origin": [
+          -16,
+          21.44037437438965,
+          13.2
+        ]
+      },
+      "previous": {
+        "id": "raincloud",
+        "tag": "normal",
+        "both": 26208,
+        "union": 26758,
+        "iou": 0.9794453995066896,
+        "box": [
+          89,
+          22,
+          430,
+          275
+        ],
+        "sums": {
+          "solid": {
+            "n": 21749,
+            "sgl": 195.446,
+            "sgpu": 142.947,
+            "abs": 52.498,
+            "delta": -52.498,
+            "full": 52.501,
+            "alpha": 0.007
+          },
+          "visible": {
+            "n": 26208,
+            "sgl": 173.588,
+            "sgpu": 124.258,
+            "abs": 49.33,
+            "delta": -49.33,
+            "full": 49.709,
+            "alpha": 0.163
+          },
+          "translucent": {
+            "n": 4072,
+            "sgl": 58.385,
+            "sgpu": 26.561,
+            "abs": 31.824,
+            "delta": -31.824,
+            "full": 34.425,
+            "alpha": 0.546
+          }
+        }
+      },
+      "current": {
+        "id": "raincloud",
+        "tag": "product",
+        "both": 26208,
+        "union": 26758,
+        "iou": 0.9794453995066896,
+        "box": [
+          89,
+          22,
+          430,
+          275
+        ],
+        "sums": {
+          "solid": {
+            "n": 21749,
+            "sgl": 195.446,
+            "sgpu": 195.045,
+            "abs": 0.404,
+            "delta": -0.401,
+            "full": 0.405,
+            "alpha": 0.007
+          },
+          "visible": {
+            "n": 26208,
+            "sgl": 173.588,
+            "sgpu": 172.438,
+            "abs": 1.206,
+            "delta": -1.15,
+            "full": 1.752,
+            "alpha": 0.163
+          },
+          "translucent": {
+            "n": 4072,
+            "sgl": 58.385,
+            "sgpu": 53.777,
+            "abs": 4.937,
+            "delta": -4.608,
+            "full": 8.612,
+            "alpha": 0.546
+          }
+        }
+      }
+    },
+    {
+      "id": "spirit",
+      "phase": "night",
+      "particleSeed": 15,
+      "age": 0.7500000000000007,
+      "pose": {
+        "focus": [
+          90,
+          9.803746700286865,
+          5
+        ],
+        "eye": [
+          98,
+          13.303746700286865,
+          19
+        ],
+        "groundY": 6.803746700286865,
+        "entity": "plant-3",
+        "time": 370.50000000001603,
+        "elapsed": 370.4999999999774,
+        "renderer": "gl"
+      },
+      "crop": {
+        "left": 385,
+        "top": 73,
+        "width": 186,
+        "height": 186
+      },
+      "submitted": {
+        "normal": {
+          "sent": 46,
+          "active": 46,
+          "seq": 64,
+          "last": 64
+        },
+        "black": {
+          "sent": 47,
+          "active": 47,
+          "seq": 68,
+          "last": 68
+        },
+        "white": {
+          "sent": 48,
+          "active": 48,
+          "seq": 73,
+          "last": 73
+        },
+        "product": {
+          "sent": 46,
+          "active": 46,
+          "seq": 58,
+          "last": 58
+        }
+      },
+      "instances": {
+        "hash": "d0a66877efe5e1ca20edd47f2afe6ab34f2e03fed154286a237115f1bfdc10b3",
+        "count": 2,
+        "light": 1,
+        "origin": [
+          90,
+          9.003746700286865,
+          5
+        ]
+      },
+      "previous": {
+        "id": "spirit",
+        "tag": "normal",
+        "both": 14784,
+        "union": 15882,
+        "iou": 0.9308651303362296,
+        "box": [
+          407,
+          95,
+          548,
+          236
+        ],
+        "sums": {
+          "solid": {
+            "n": 1979,
+            "sgl": 154.325,
+            "sgpu": 89.888,
+            "abs": 64.437,
+            "delta": -64.437,
+            "full": 64.374,
+            "alpha": 0.281
+          },
+          "visible": {
+            "n": 14784,
+            "sgl": 50.541,
+            "sgpu": 37.725,
+            "abs": 13.52,
+            "delta": -12.816,
+            "full": 17.471,
+            "alpha": 0.394
+          },
+          "translucent": {
+            "n": 12678,
+            "sgl": 33.539,
+            "sgpu": 29.276,
+            "abs": 5.077,
+            "delta": -4.263,
+            "full": 9.704,
+            "alpha": 0.29
+          }
+        }
+      },
+      "current": {
+        "id": "spirit",
+        "tag": "product",
+        "both": 14784,
+        "union": 15882,
+        "iou": 0.9308651303362296,
+        "box": [
+          407,
+          95,
+          548,
+          236
+        ],
+        "sums": {
+          "solid": {
+            "n": 1979,
+            "sgl": 154.325,
+            "sgpu": 154.343,
+            "abs": 0.294,
+            "delta": 0.018,
+            "full": 0.289,
+            "alpha": 0.281
+          },
+          "visible": {
+            "n": 14784,
+            "sgl": 50.541,
+            "sgpu": 50.568,
+            "abs": 1.173,
+            "delta": 0.027,
+            "full": 6.767,
+            "alpha": 0.394
+          },
+          "translucent": {
+            "n": 12678,
+            "sgl": 33.539,
+            "sgpu": 33.614,
+            "abs": 1.222,
+            "delta": 0.075,
+            "full": 7.77,
+            "alpha": 0.29
+          }
+        }
+      }
+    }
+  ],
+  "occludedNightControl": {
+    "id": "spirit",
+    "tag": "product",
+    "both": 162,
+    "union": 257,
+    "iou": 0.6303501945525292,
+    "box": [
+      425,
+      380,
+      460,
+      386
+    ],
+    "sums": {
+      "solid": {
+        "n": 0,
+        "sgl": null,
+        "sgpu": null,
+        "abs": null,
+        "delta": null,
+        "full": null,
+        "alpha": null
+      },
+      "visible": {
+        "n": 162,
+        "sgl": 19.329,
+        "sgpu": 19.337,
+        "abs": 0.045,
+        "delta": 0.008,
+        "full": 0.751,
+        "alpha": 0
+      },
+      "translucent": {
+        "n": 162,
+        "sgl": 19.329,
+        "sgpu": 19.337,
+        "abs": 0.045,
+        "delta": 0.008,
+        "full": 0.751,
+        "alpha": 0
+      }
+    }
+  }
+}

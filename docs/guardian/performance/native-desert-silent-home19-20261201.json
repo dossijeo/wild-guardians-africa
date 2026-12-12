@@ -1,0 +1,121 @@
+{
+  "scenario": "Desert 983 public v3 opening-gate checkpoint, direct Draw port closed during Home19",
+  "sourceRevision": "717bd641278292dcf9138d25cfd012587f8c3578",
+  "diagnosticFix": "927f9809b",
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing",
+    "device": "",
+    "description": "",
+    "imageCopyPreparation": {
+      "version": 1,
+      "formats": [
+        "rgba8unorm",
+        "rgba8unorm-srgb"
+      ],
+      "completed": true,
+      "milliseconds": 115.30000001192093
+    }
+  },
+  "artifact": {
+    "save": {
+      "file": ".cache/mixed-active-gate.save.json",
+      "sha256": "9db8d47660d7ebbf4ff2292233e234f288f42b3d79eae9d2b667fe8be4de1882"
+    },
+    "firstAttempt": {
+      "file": "E:/wild-guardians-qa/native-menu-20261126/desert-silent-home19-nvidia-20261201.failure.json",
+      "sha256": "5876da90aa2df089a47e99b3fadb62c6b4efecd87a7fbf5da4b1ff5faeeda5f7"
+    },
+    "isolatedFault": {
+      "file": "E:/wild-guardians-qa/native-menu-20261126/desert-silent-home19-nvidia-fixed-20261201.silent.json",
+      "sha256": "481087b9f57c5c13b6454acfc2823eb4e8b8a35bd1a84644e5f26a131e0b7ee3"
+    },
+    "combinedRun": {
+      "file": "E:/wild-guardians-qa/native-menu-20261126/desert-silent-home19-nvidia-fixed-20261201.json",
+      "sha256": "b1058bbd9f10292f5120bef8db0c7d753918f2846e264f08a768736aba3d3826"
+    },
+    "auditRecipe": {
+      "file": ".cache/make-mixed-silent-home19.mjs",
+      "sha256": "931bb931fde45621545fbcfb67bf04bede7d36ec41b3d0880126442a2a29ec76"
+    }
+  },
+  "fault": {
+    "firstAttemptHostedMessage": "Error: Worker command not admitted: failed",
+    "hostedMessage": "Error: Error: Native mutation fence timed out",
+    "delayMilliseconds": 10074.5,
+    "holdId": 3,
+    "authorityEpoch": "07bf824d-9f67-427c-b568-a28668cb84e0/1",
+    "intentSequence": 6,
+    "clockSequence": 201,
+    "confirmedAtCut": 68,
+    "confirmedAtFailure": 128,
+    "lastGameElapsed": 16.899999999999885,
+    "saveAvailable": false,
+    "replacementError": "Native intent control attachment unavailable"
+  },
+  "native": {
+    "effectiveTime": 13.949999999999916,
+    "oldHomeTicket": 2,
+    "oldAnimalTicket": 4,
+    "withheldTicket": 5,
+    "homeBody": 1,
+    "animalBody": 2,
+    "lastSubmittedPacket": 121,
+    "withheldPacket": 122,
+    "submittedTimeAtCut": 13.899999999999917,
+    "lastSubmittedTime": 13.949999999999916,
+    "gate": 1000000,
+    "gateOpen": 1,
+    "withheldTicketAborted": true,
+    "homeRetirements": 0,
+    "resourceDrain": {
+      "disposed": true
+    }
+  },
+  "coldReload": {
+    "authorityEpoch": "370b666f-ef83-423d-b915-1a01c9bd0772/1",
+    "firstCombinedFrame": 87,
+    "homeAge": 0,
+    "animalAge": 0,
+    "openedGateAt": 11.049999999999978,
+    "freshHome19At": 13.899999999999917,
+    "hits": [
+      "attack-29209",
+      "attack-29212",
+      "attack-29215",
+      "attack-29218"
+    ],
+    "centerHp": [
+      580,
+      560,
+      540,
+      520
+    ],
+    "worker": "worker-900011",
+    "person": "person-5",
+    "idleAt": 68.80000000000256,
+    "ledgerPreserved": true,
+    "drained": true
+  },
+  "regression": {
+    "hostedAndControl": {
+      "passed": 133,
+      "failed": 0,
+      "skipped": 0,
+      "artifact": {
+        "file": ".cache/desert-silent-home19-impact-20261201.tap",
+        "sha256": "e0a5244f7119b1d7cb64c4fe5c36fd4d15228d25d9e752f296c88a72e7b26441"
+      }
+    },
+    "mixedLossAndPersistence": {
+      "passed": 4,
+      "failed": 0,
+      "skipped": 27,
+      "artifact": {
+        "file": ".cache/desert-silent-home19-mixed-20261201.tap",
+        "sha256": "f9f3c661e12c79a51db0826fa52e6338c7465031f93f11947d2cab47f5e22a78"
+      }
+    }
+  },
+  "scope": "The audit deliberately closes only the direct control port. The old renderer disposes over its independent resource transport. Recovery restarts from the existing public file on a fresh authority. Same-authority continuation after an unattested channel loss remains unavailable."
+}

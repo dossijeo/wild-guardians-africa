@@ -1,0 +1,242 @@
+{
+  "scope": "Authority loss after Draw submission and before the async advance result; physical NVIDIA / WASM; not a cadence test",
+  "cases": [
+    {
+      "ok": true,
+      "mode": "gate-loss",
+      "revision": "70caf75db127847473e9252ef0384c103215edac",
+      "fixtureSha256": "bd5f354468e615f750e71b597eb5f93af084969a9f02cb8aa94002188b3dd050",
+      "rawSha256": "25ef92d8de9b28859e62fd5b245ea0e40cff55100b619a7a714659bec1c1bd31",
+      "addedWorldVersion": 1,
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "gate": {
+        "id": "structure-7",
+        "opening": 0.6666666666669698,
+        "held": {
+          "kind": "mutation-drained-held",
+          "boundary": {
+            "version": 1,
+            "authorityEpoch": "ea1febdf-4218-425c-a962-b2c1f52118e4/1",
+            "nativeSession": 1,
+            "ticket": 1,
+            "effectiveTime": 274.79999999998427
+          },
+          "holdId": 1,
+          "at": 1796195891455.67
+        },
+        "ack": {
+          "kind": "mutation-ack",
+          "boundary": {
+            "version": 1,
+            "authorityEpoch": "ea1febdf-4218-425c-a962-b2c1f52118e4/1",
+            "nativeSession": 1,
+            "ticket": 1,
+            "effectiveTime": 274.79999999998427
+          },
+          "holdId": 1,
+          "at": 1796195891956.225
+        },
+        "release": {
+          "kind": "mutation-release",
+          "boundary": {
+            "version": 1,
+            "authorityEpoch": "ea1febdf-4218-425c-a962-b2c1f52118e4/1",
+            "nativeSession": 1,
+            "ticket": 1,
+            "effectiveTime": 274.79999999998427
+          },
+          "holdId": 1,
+          "at": 1796195891960.545
+        },
+        "submission": {
+          "kind": "gate-submitted",
+          "receipt": {
+            "version": 1,
+            "sequence": 32,
+            "worldBoundary": {
+              "version": 1,
+              "authorityEpoch": "ea1febdf-4218-425c-a962-b2c1f52118e4/1",
+              "nativeSession": 1,
+              "ticket": 1,
+              "effectiveTime": 274.79999999998427
+            },
+            "elapsed": 274.79999999998427,
+            "gateIds": [
+              7
+            ]
+          },
+          "at": 1796195891964.665
+        },
+        "awaiting": {
+          "kind": "advance-await",
+          "sequence": 16,
+          "at": 1796195890516.2349
+        },
+        "cut": {
+          "kind": "gate-authority-cut",
+          "submission": {
+            "version": 1,
+            "sequence": 32,
+            "worldBoundary": {
+              "version": 1,
+              "authorityEpoch": "ea1febdf-4218-425c-a962-b2c1f52118e4/1",
+              "nativeSession": 1,
+              "ticket": 1,
+              "effectiveTime": 274.79999999998427
+            },
+            "elapsed": 274.79999999998427,
+            "gateIds": [
+              7
+            ]
+          },
+          "lastResultSequence": 15,
+          "elapsed": 274.79999999998427,
+          "at": 1796195891967.5798
+        },
+        "hosted": {
+          "kind": "host-cut",
+          "authorityCut": null,
+          "message": "Uncaught Error: QA authority loss after first closing gate submission"
+        },
+        "windowCut": {
+          "kind": "window-cut",
+          "phase": "running",
+          "pendingKinds": [],
+          "pendingIds": [],
+          "visualFault": false,
+          "checkpointThrough": null,
+          "received": 15,
+          "exact": false,
+          "supplied": false,
+          "lostHosted": false
+        },
+        "drained": {
+          "kind": "draw-drained",
+          "harvestEpochs": [],
+          "maxElapsed": 274.79999999998427,
+          "maxSequence": 33,
+          "maxHarvestAge": null
+        },
+        "fallback": {
+          "menu": true,
+          "elapsed": 274.79999999998427,
+          "opening": 0.6666666666669698,
+          "savedBefore": {
+            "digest": "c7183089d45b4e2333102f9049fbd171fbe5b934da77542866a36939e76798d7",
+            "elapsed": 274.79999999998427,
+            "slotId": "qa-animal-preload"
+          },
+          "savedAfter": {
+            "digest": "c7183089d45b4e2333102f9049fbd171fbe5b934da77542866a36939e76798d7",
+            "elapsed": 274.79999999998427,
+            "slotId": "qa-animal-preload"
+          }
+        }
+      },
+      "errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    },
+    {
+      "ok": true,
+      "mode": "gate",
+      "revision": "70caf75db127847473e9252ef0384c103215edac",
+      "fixtureSha256": "bd5f354468e615f750e71b597eb5f93af084969a9f02cb8aa94002188b3dd050",
+      "rawSha256": "15f48c34d67c3394d81e0c25e4bdc3519dea8ec01cd0ef3f7ad99aaae47f1596",
+      "addedWorldVersion": 1,
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "gate": {
+        "id": "structure-7",
+        "opening": 0.6666666666669698,
+        "held": {
+          "kind": "mutation-drained-held",
+          "boundary": {
+            "version": 1,
+            "authorityEpoch": "efbba239-5bee-4ef4-ab7c-54bb2008c574/1",
+            "nativeSession": 1,
+            "ticket": 1,
+            "effectiveTime": 274.79999999998427
+          },
+          "holdId": 1,
+          "at": 1796195927618.1401
+        },
+        "ack": {
+          "kind": "mutation-ack",
+          "boundary": {
+            "version": 1,
+            "authorityEpoch": "efbba239-5bee-4ef4-ab7c-54bb2008c574/1",
+            "nativeSession": 1,
+            "ticket": 1,
+            "effectiveTime": 274.79999999998427
+          },
+          "holdId": 1,
+          "at": 1796195928118.4602
+        },
+        "release": {
+          "kind": "mutation-release",
+          "boundary": {
+            "version": 1,
+            "authorityEpoch": "efbba239-5bee-4ef4-ab7c-54bb2008c574/1",
+            "nativeSession": 1,
+            "ticket": 1,
+            "effectiveTime": 274.79999999998427
+          },
+          "holdId": 1,
+          "at": 1796195928122.945
+        },
+        "submission": {
+          "kind": "gate-submitted",
+          "receipt": {
+            "version": 1,
+            "sequence": 29,
+            "worldBoundary": {
+              "version": 1,
+              "authorityEpoch": "efbba239-5bee-4ef4-ab7c-54bb2008c574/1",
+              "nativeSession": 1,
+              "ticket": 1,
+              "effectiveTime": 274.79999999998427
+            },
+            "elapsed": 274.79999999998427,
+            "gateIds": [
+              7
+            ]
+          },
+          "at": 1796195928126.4302
+        },
+        "awaiting": {
+          "kind": "advance-await",
+          "sequence": 16,
+          "at": 1796195926733.94
+        },
+        "result": {
+          "kind": "advance-result",
+          "sequence": 16,
+          "elapsed": 274.8499999999842,
+          "at": 1796195928144.7
+        },
+        "closed": {
+          "opening": 0,
+          "elapsed": 275.2999999999838
+        },
+        "drained": {
+          "kind": "draw-drained",
+          "harvestEpochs": [],
+          "maxElapsed": 275.2999999999838,
+          "maxSequence": 31,
+          "maxHarvestAge": null
+        }
+      },
+      "errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    }
+  ]
+}

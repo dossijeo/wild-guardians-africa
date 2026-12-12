@@ -1,0 +1,329 @@
+{
+  "base": "7019d65a01c0a20129f9f4d1acaa8e0bc35793a9",
+  "fixture": {
+    "path": "tests/fixtures/desierto983-native-idle-solid-wall.json.gz",
+    "sha256": "f517c654c04ced5c7806258a8d93a0b7ca37d2178e884e0dba50e320c36e1922"
+  },
+  "regression": {
+    "file": "tests/native-gate-removal-authority.test.js",
+    "priorBehavior": "La autoridad anterior publicó StructureRuined sin un recibo kind2 en ese límite.",
+    "jsOnly": {
+      "path": ".cache/a6-pending-wall-ruin/home-endpoint-old-wasm.tap",
+      "sha256": "2cadb4da8f71ba8a242699364d07d97af9ad1f07c0655964d68e3678c25d62b8"
+    },
+    "failureWithOldNative": "Native wall ruin could not reserve its substep: -2",
+    "standalone": {
+      "path": ".cache/a6-pending-wall-ruin/home-endpoint-focused.tap",
+      "sha256": "a79fba9dcf7a41f7e315c150c87f9ff58c5a931517020f94b4487915e661fb66"
+    },
+    "setup": "El turno termina normalmente con time=250. El contador del muro empieza en 10,07 s. El control determinista retiene la preparación de Home19 hasta observar el primer dibujo de ruina.",
+    "result": "El mismo cuerpo y la misma generación aparecen en el cuadro kind2 a t52,42, con fin de Home18 dentro del subpaso. Home19 retira el cuerpo una sola vez."
+  },
+  "nvidia": {
+    "report": {
+      "path": ".cache/a6-pending-wall-ruin/home-endpoint-armed-browser.json",
+      "sha256": "47c1f60a0ab354f2e9b48ce875fa22efdfc8c8796559850778c940bc856f3dd7"
+    },
+    "recipe": {
+      "path": ".cache/a6-pending-wall-ruin/browser-home-endpoint-armed.mjs",
+      "sha256": "91f058bf2c8d033835079202ea66a8c72b30508ba087e892d34abce8c436e424"
+    },
+    "setup": "Desde Continuar, el arnés fija el contador del muro al primer subpaso posterior al final de Home18 una vez adquirida la ruta real. La instrumentación abre READY al observar el lote privado.",
+    "arm": {
+      "at": 46.00000000000106,
+      "routeEnd": 54.965255157852106,
+      "remaining": 8.965755157851047
+    },
+    "vendor": "nvidia",
+    "source": 54.95000000000182,
+    "ruin": 54.970000000001825,
+    "endpoint": 54.965255157852106,
+    "firstFrame": {
+      "sequence": 115,
+      "ticket": 7,
+      "body": 1,
+      "handle": {
+        "session": 1,
+        "slot": 0,
+        "generation": 2
+      },
+      "clipEnd": 52.365255157851884,
+      "relativeTime": 9.01527214050293,
+      "executionEpoch": 45.950000000001054,
+      "triangles": 3175
+    },
+    "event": "event-29208",
+    "refuge": {
+      "id": "worker-900011",
+      "status": "home",
+      "x": -5.800000000000001,
+      "z": 0.2
+    },
+    "wallOwner": false,
+    "proxy": false,
+    "drain": 125,
+    "preliminary": [
+      {
+        "path": ".cache/a6-pending-wall-ruin/home-endpoint-10.07-browser.json",
+        "sha256": "f062860260326b7f31e08432bf24a8ccc03cae9c491f18bc9a15e8a1369a3c7f"
+      },
+      {
+        "path": ".cache/a6-pending-wall-ruin/home-endpoint-12.52-browser.json",
+        "sha256": "0886889b4022f5adf65a65d69983509366c74b979129064918fbc77f3e4bbd26"
+      }
+    ],
+    "preliminaryScope": "Las dos aperturas preliminares siguieron hasta refugio y drenaje con el corredor aún en marcha al derrumbar el muro."
+  },
+  "native": {
+    "sources": [
+      {
+        "path": "src/simulation/simulation-authority.js",
+        "sha256": "badfd62a53712667ed364aa08bab660279f189d0acec1d532eb9cb8cf23f841f"
+      },
+      {
+        "path": "src/world/wild-engine/spatial-intent-state.cpp",
+        "sha256": "3250d612388b1bbd0d996c3f815295003a1bc82f2460bd3a4b2ce634a20d2eb7"
+      }
+    ],
+    "artifacts": [
+      {
+        "path": "src/world/wild-engine/spatial-savanna.wasm",
+        "sha256": "36fddf1b18245cff2a452be83af364626fac3c2d3148f85bbef45c58210f16aa"
+      },
+      {
+        "path": "public/wild-engine/spatial-threaded.wasm",
+        "sha256": "84f75a38a365ac83dfaac41f95bda06b76399231bb67daf731a06124e435ccfd"
+      },
+      {
+        "path": "public/wild-engine/spatial-threaded.mjs",
+        "sha256": "8527d4167d5daa27c72948967f48e16cf450e235e4cb0d1aab5a5f102effe215"
+      }
+    ],
+    "abi": {
+      "standalone": {
+        "imports": 1,
+        "exports": 971
+      },
+      "pthread": {
+        "imports": 16,
+        "exports": 992
+      }
+    },
+    "pthreadSmoke": {
+      "passed": 7,
+      "report": {
+        "path": ".cache/a6-pending-wall-ruin/home-endpoint-pthread-tests.tap",
+        "sha256": "abd4e449544e7d240e8941129061b03a09baefe71b18fa136af7c1426870408c"
+      }
+    }
+  },
+  "verification": {
+    "ordinary": "119/119 con los WASM instalados. 7/7 de humo pthread.",
+    "build": "Vite WebGPU Worker y empaquetado completos."
+  },
+  "limits": [
+    "Un trabajador Home18 y un muro fijo. Ruta sin reservas de portón.",
+    "NVIDIA confirma el envío normal y la recuperación con READY retenido y tras GO antes del primer envío. La muestra física usa un trabajador y un muro fijo en Desierto 983."
+  ],
+  "recovery": {
+    "ready": {
+      "test": {
+        "path": ".cache/a6-pending-wall-ruin/home-endpoint-armed-ready-loss-browser.json",
+        "sha256": "832c98de6ae5446fdff0e371c32791a7ddf4fabe9b21f798892394e17de2e79a"
+      },
+      "recipe": {
+        "path": ".cache/a6-pending-wall-ruin/browser-home-endpoint-armed-ready-loss.mjs",
+        "sha256": "b6c3c805d5664d1a2a2296601f0b5be05744d839b4e03b3a61caf07c1675fe1b"
+      },
+      "cut": {
+        "at": 54.7000000000018,
+        "end": 54.720000000001804,
+        "resourceEnd": 54.715255157852084,
+        "route": {
+          "authorityEpoch": "28dea094-9e6e-4bdc-8bd4-a468a201b047/1",
+          "session": 1,
+          "slot": 0,
+          "generation": 2
+        },
+        "body": 1,
+        "inside": true
+      },
+      "firstDraw": 1,
+      "sourceTicket": 7,
+      "committedTicket": 8,
+      "ruinFrame": 3,
+      "refuge": {
+        "id": "worker-900011",
+        "status": "home",
+        "x": -5.800000000000001,
+        "z": 0.2
+      },
+      "owner": false,
+      "proxy": false,
+      "drain": 20
+    },
+    "afterGo": {
+      "test": {
+        "path": ".cache/a6-pending-wall-ruin/home-endpoint-armed-go-loss-browser.json",
+        "sha256": "4473acc3ea85cfc83251064cf74a831f8f09ddd082b5bfc690c00992d9388b2c"
+      },
+      "recipe": {
+        "path": ".cache/a6-pending-wall-ruin/browser-home-endpoint-armed-go-loss.mjs",
+        "sha256": "bf5136affdf561c3fc024c059ef284729228f69f6dfe12d1ec689f40257406e8"
+      },
+      "cut": {
+        "at": 54.95000000000182,
+        "end": 54.970000000001825,
+        "resourceEnd": 54.965255157852106,
+        "route": {
+          "authorityEpoch": "cee3a20a-c67e-4bca-839a-a7f2a9589310/1",
+          "session": 1,
+          "slot": 0,
+          "generation": 2
+        },
+        "body": 1
+      },
+      "acquiredTicket": 7,
+      "acquiredFrame": 107,
+      "replacementSubmissionObserved": false,
+      "runtimeFault": "Native resource preparer closed",
+      "cpu": {
+        "firstFailure": {
+          "path": ".cache/a6-pending-wall-ruin/home-endpoint-go-loss-red.tap",
+          "sha256": "2e9bfdaa061fc56de957d477fb46d09830cfd190c1c62a52bcc7a0f0d363fd11"
+        },
+        "testLoader": {
+          "path": ".cache/a6-pending-wall-ruin/home-endpoint-go-loss-test-loader.mjs",
+          "sha256": "6ba6e25762c7de339d84e921aa0500a3e7e94d39ef60e3145026541a54ad06f4"
+        },
+        "protectionOnly": {
+          "path": ".cache/a6-pending-wall-ruin/home-endpoint-go-loss-preparation-cut.tap",
+          "sha256": "fca48451373f48b21863d5a49c13cca92e7da59d8dbf1b602f9902fd7ebed608"
+        },
+        "preparationLoader": {
+          "path": ".cache/a6-pending-wall-ruin/home-endpoint-go-loss-preparation-loader.mjs",
+          "sha256": "bc812cc423276340ea811f38bf4a1db44ab50b28eb32be85c12287bfd9c733cc"
+        },
+        "cohortOnlyAfterProtection": {
+          "path": ".cache/a6-pending-wall-ruin/home-endpoint-go-loss-cohort-cut.tap",
+          "sha256": "d3fae33ab1635096a3acdd7e5bb444f02ebb46d8685cb12a4524929c1477d69d"
+        },
+        "cohortLoader": {
+          "path": ".cache/a6-pending-wall-ruin/home-endpoint-go-loss-cohort-loader.mjs",
+          "sha256": "ec5e08261b1ce66b068c2bc49858ed380db9d6fd298eaf00a64f6a7332dfee7c"
+        },
+        "authorityAccepted": {
+          "path": ".cache/a6-pending-wall-ruin/home-endpoint-go-loss-world-cut.tap",
+          "sha256": "e9ce67f149e0b90b4d24b684e996c81a0c42e6d1b499e7655ef09a681e199f38"
+        },
+        "worldLoader": {
+          "path": ".cache/a6-pending-wall-ruin/home-endpoint-go-loss-world-loader.mjs",
+          "sha256": "b6a848e57efa5410379cf573b48a14a40c60132a71931984d2a75947929775d6"
+        },
+        "scope": "Las sustituciones privadas aíslan el fallo de Home19 al cerrar el puerto y las dos comprobaciones del Home18 ya llegado en el grupo de recuperación. El positivo acredita que la autoridad vuelve a emitir la ruta retenida. Aún falta validar que los consumidores reconstruyan y dibujen la pose terminal."
+      },
+      "fixed": {
+        "fixture": "El temporizador del muro se alinea al final de Home18 una vez adquirida la ruta real. Draw se destruye tras GO antes de presentar la ruina.",
+        "test": {
+          "path": ".cache/a6-pending-wall-ruin/home-endpoint-armed-go-recovery-final.json",
+          "sha256": "05124b2451f9864f73c720f38509d119697fd1325747f05e16435b74cb74ef54"
+        },
+        "recipe": {
+          "path": ".cache/a6-pending-wall-ruin/browser-home-endpoint-armed-go-recovery.mjs",
+          "sha256": "cdc0d1ab2cd2fa256e25eb2c0a81e215e3fe6bc3c98a935716c347cb8ea05957"
+        },
+        "vendor": "nvidia",
+        "cut": {
+          "at": 54.45000000000178,
+          "end": 54.47000000000178,
+          "resourceEnd": 54.46525515785206,
+          "route": {
+            "authorityEpoch": "ba49031b-79af-40bb-855c-320105d2b772/1",
+            "session": 1,
+            "slot": 0,
+            "generation": 2
+          },
+          "body": 1,
+          "inside": true
+        },
+        "world": {
+          "version": 1,
+          "authorityEpoch": "ba49031b-79af-40bb-855c-320105d2b772/1",
+          "nativeSession": 1,
+          "ticket": 7,
+          "effectiveTime": 54.47000000000178
+        },
+        "firstDraw": {
+          "sequence": 1,
+          "elapsed": 54.50000000000178,
+          "hold": 124,
+          "age": 9.01527214050293,
+          "body": 1
+        },
+        "ruinMesh": {
+          "triangles": 3175,
+          "status": "ruined"
+        },
+        "refuge": {
+          "id": "worker-900011",
+          "status": "home",
+          "x": -5.800000000000001,
+          "z": 0.2
+        },
+        "ruinEvent": "event-29208",
+        "checkpoint": {
+          "elapsed": 55.30000000000185,
+          "world": {
+            "version": 1,
+            "authorityEpoch": "ba49031b-79af-40bb-855c-320105d2b772/1",
+            "nativeSession": 1,
+            "ticket": 10,
+            "effectiveTime": 55.000000000001826
+          },
+          "wallOwner": false,
+          "proxy": false
+        },
+        "drainedFrame": 16,
+        "verification": {
+          "test": "tests/native-gate-removal-authority.test.js",
+          "focused": {
+            "path": ".cache/a6-pending-wall-ruin/home-endpoint-go-recovery-focused-final.tap",
+            "sha256": "65277992a1e8c8aa234aefe46c2b64d863f359f41f0ce355858c1a6b4fb1a564"
+          },
+          "passed": 6,
+          "build": {
+            "path": ".cache/a6-pending-wall-ruin/home-endpoint-go-recovery-product.log",
+            "sha256": "f9d118fc03599eea212bbf3edd36eb728d7720fb7a78203af1ac5c707576823d"
+          },
+          "regression": {
+            "passed": 322,
+            "failed": 0,
+            "path": ".cache/a6-pending-wall-ruin/home-endpoint-go-recovery-regression.tap",
+            "sha256": "f60c407d42bc31a0d41f77006736626bfddbcb5996bdb2b56e3648506e0dd2ef"
+          }
+        },
+        "wasmChanged": false
+      }
+    }
+  },
+  "followup": {
+    "case": "Derrumbe con el trabajador ya refugiado y Home19 adquirido",
+    "red": {
+      "path": ".cache/a6-pending-wall-ruin/home19-closed-wall-ruin-audit.log",
+      "sha256": "c86c6d708fa7cd2f0fc6ef246650b3f1d70e07a2bf3c2642f838d1a3a85fc91c"
+    },
+    "jsOnly": {
+      "path": ".cache/a6-pending-wall-ruin/home19-wall-js-only.log",
+      "sha256": "bd608db9f4e3c8e2e9b572b78654aa9641d0773517c5dd288b9bd008c4158349"
+    },
+    "cpuCandidate": {
+      "path": ".cache/a6-pending-wall-ruin/home19-wall-private-no-actor.log",
+      "sha256": "6495b4befbd20c7df9eec576c7ea687a84446f5b273b38b12a4378c5cf2b577e"
+    },
+    "nvidiaCandidate": {
+      "path": ".cache/a6-pending-wall-ruin/home19-wall-private-browser.json",
+      "sha256": "ff96f5e4107887fdcaca00af4bc3042c09f460e8872c0c6e6c89b79ea4e58037"
+    },
+    "stage": "Contraste privado. La propuesta emite kind2 y se presenta sin el cuerpo retirado. Pendientes integración y recuperación."
+  }
+}

@@ -1,0 +1,318 @@
+{
+  "date": "2026-12-07",
+  "base": "4bd2da14d2a8a4285ab1d17e1fabb22ab1f85f8c",
+  "scenario": "Sabana 714 from Continuar with workers sheltered and one hyena on a native approach to a living crop. The QA fixture was restored and saved as a native checkpoint with the installed WASM before any Shield cast. The older source fixture was given the current world-version tag for this menu test. Real Magias, Escudo and canvas clicks. No qualification flags.",
+  "profile": {
+    "backend": "webgpu-worker",
+    "nativeWorkerLifecycle": true,
+    "remoteDraw": true,
+    "adapter": "nvidia"
+  },
+  "rawSha256": "0d917e9228e3edf537a3605a0538054778159ef7e3e30e72034dd3be106413ea",
+  "harnessSha256": "d446928782f27ff84d2036eb25687374e9ffc46c1f6313994334bccd09b50ec5",
+  "saveSha256": "48972c72127ac50f8cae7c042165db02527ea41105b74c732f15335aaa76bf95",
+  "wasmSha256": {
+    "src/world/wild-engine/spatial-savanna.wasm": "05799b959c81e8ce0dd98401161ab012a305aa002b59c4c6828a9d968ae221cd",
+    "public/wild-engine/spatial-threaded.wasm": "06ac5975b8670163037ca93cef555614462e88b84d0daa0262f392d77fec79c2"
+  },
+  "entered": {
+    "elapsed": 990.7999999996264
+  },
+  "pointer": {
+    "x": 719.8687233975982,
+    "y": 235.49723111091728,
+    "world": [
+      89,
+      -7
+    ]
+  },
+  "initialRoute": {
+    "sequence": 57,
+    "clockElapsed": 990.7999999996264,
+    "presentationElapsed": 990.7999877929688,
+    "worldBoundary": {
+      "version": 1,
+      "authorityEpoch": "68dc1005-9155-4ea4-a3e4-04266bee25d8/1",
+      "nativeSession": 1,
+      "ticket": 3,
+      "effectiveTime": 990.7999999996264
+    },
+    "bindings": [
+      {
+        "nativeAnimalCrop": {
+          "version": 1,
+          "kind": 26,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "68dc1005-9155-4ea4-a3e4-04266bee25d8/1",
+            "nativeSession": 1,
+            "ticket": 2,
+            "effectiveTime": 986.79999999963
+          },
+          "sourceControlSequence": 3,
+          "endTime": 1000.2831763378211,
+          "actorId": 21,
+          "bodyId": 1,
+          "targetId": 14,
+          "centerId": 2,
+          "requestSequence": 3,
+          "slot": 0,
+          "generation": 3,
+          "radius": 0.9,
+          "x": 83,
+          "z": -4.404362442403752,
+          "phase": 33.09999999996989,
+          "yaw": 3.141592653589793,
+          "targetX": 89,
+          "targetZ": -7,
+          "centerX": 83,
+          "centerZ": 0
+        },
+        "relativeTime": 0,
+        "semantic": "relative",
+        "epoch": 986.79999999963,
+        "executionEpoch": 990.7999999996264,
+        "elapsed": 986.79999999963
+      }
+    ]
+  },
+  "activation": {
+    "id": "event-45",
+    "type": "SpellActivated",
+    "commandId": "04fe8c48-f413-42e4-93e3-d6a281475614",
+    "spellId": "spell-22",
+    "simulationDay": 2,
+    "kind": "shield",
+    "x": 89,
+    "z": -7,
+    "benefited": false,
+    "power": null,
+    "duration": 20,
+    "targetId": null,
+    "presentation": {
+      "elapsed": 997.3999999996204,
+      "origin": {
+        "x": 87.71203958665048,
+        "y": 9.037379414266557,
+        "z": -3.53830458270974
+      },
+      "contact": {
+        "x": 88.75816045939365,
+        "y": 7.337379414266557,
+        "z": -6.35
+      }
+    },
+    "simulationTime": 997.3999999996204
+  },
+  "addition": {
+    "request": 3,
+    "boundary": {
+      "version": 1,
+      "authorityEpoch": "68dc1005-9155-4ea4-a3e4-04266bee25d8/1",
+      "nativeSession": 1,
+      "ticket": 4,
+      "effectiveTime": 997.3999999996204
+    },
+    "stop": {
+      "version": 1,
+      "worldBoundary": {
+        "version": 1,
+        "authorityEpoch": "68dc1005-9155-4ea4-a3e4-04266bee25d8/1",
+        "nativeSession": 1,
+        "ticket": 4,
+        "effectiveTime": 997.3999999996204
+      },
+      "slot": 0,
+      "actorId": 21,
+      "assignmentSequence": 4,
+      "generation": 3,
+      "bodyId": 1,
+      "targetId": 14,
+      "routeTicket": 3,
+      "x": 85.30436244239475,
+      "z": -12,
+      "phase": 39.699999999963886,
+      "yaw": 1.5707963267948966
+    },
+    "draw": {
+      "sequence": 100,
+      "clockElapsed": 997.3999999996204,
+      "presentationElapsed": 997.3999633789062,
+      "worldBoundary": {
+        "version": 1,
+        "authorityEpoch": "68dc1005-9155-4ea4-a3e4-04266bee25d8/1",
+        "nativeSession": 1,
+        "ticket": 4,
+        "effectiveTime": 997.3999999996204
+      },
+      "bindings": []
+    },
+    "visibleDome": {
+      "id": "spell-22",
+      "family": "shield",
+      "time": 2.3499999999999983,
+      "visible": true,
+      "sprites": 10,
+      "fragments": 0,
+      "geometryVertices": 5568
+    }
+  },
+  "protectedHits": [
+    {
+      "id": "event-47",
+      "type": "AnimalLogicalHit",
+      "targetId": "plant-14",
+      "attackId": "attack-46",
+      "simulationTime": 1006.599999999612,
+      "presentation": {
+        "version": 1,
+        "elapsed": 1006.599999999612,
+        "animal": {
+          "x": 87.24655151367188,
+          "z": -9.372323036193848,
+          "heading": 0.6365061246957
+        },
+        "target": {
+          "x": 89,
+          "z": -7
+        },
+        "shield": {
+          "id": "spell-22",
+          "x": 89,
+          "z": -7,
+          "radius": 1.95
+        }
+      }
+    },
+    {
+      "id": "event-49",
+      "type": "AnimalLogicalHit",
+      "targetId": "plant-14",
+      "attackId": "attack-48",
+      "simulationTime": 1010.1999999996087,
+      "presentation": {
+        "version": 1,
+        "elapsed": 1010.1999999996087,
+        "animal": {
+          "x": 87.24655151367188,
+          "z": -9.372323036193848,
+          "heading": 0.6365061246957
+        },
+        "target": {
+          "x": 89,
+          "z": -7
+        },
+        "shield": {
+          "id": "spell-22",
+          "x": 89,
+          "z": -7,
+          "radius": 1.95
+        }
+      }
+    },
+    {
+      "id": "event-51",
+      "type": "AnimalLogicalHit",
+      "targetId": "plant-14",
+      "attackId": "attack-50",
+      "simulationTime": 1013.8499999996054,
+      "presentation": {
+        "version": 1,
+        "elapsed": 1013.8499999996054,
+        "animal": {
+          "x": 87.24655151367188,
+          "z": -9.372323036193848,
+          "heading": 0.6365061246957
+        },
+        "target": {
+          "x": 89,
+          "z": -7
+        },
+        "shield": {
+          "id": "spell-22",
+          "x": 89,
+          "z": -7,
+          "radius": 1.95
+        }
+      }
+    }
+  ],
+  "expiry": {
+    "boundary": {
+      "version": 1,
+      "authorityEpoch": "68dc1005-9155-4ea4-a3e4-04266bee25d8/1",
+      "nativeSession": 1,
+      "ticket": 19,
+      "effectiveTime": 1017.3999999996022
+    },
+    "shield": {
+      "spell": {
+        "id": "spell-22",
+        "kind": "shield",
+        "x": 89,
+        "z": -7,
+        "radius": 1.95,
+        "remaining": 0
+      },
+      "polygonId": 10
+    },
+    "retainsNativeAssignments": true,
+    "draw": {
+      "sequence": 176,
+      "clockElapsed": 1017.3999999996022,
+      "presentationElapsed": 1017.3999633789062,
+      "worldBoundary": {
+        "version": 1,
+        "authorityEpoch": "68dc1005-9155-4ea4-a3e4-04266bee25d8/1",
+        "nativeSession": 1,
+        "ticket": 19,
+        "effectiveTime": 1017.3999999996022
+      },
+      "bindings": [
+        {
+          "nativeAnimalCrop": {
+            "version": 1,
+            "kind": 26,
+            "worldBoundary": {
+              "version": 1,
+              "authorityEpoch": "68dc1005-9155-4ea4-a3e4-04266bee25d8/1",
+              "nativeSession": 1,
+              "ticket": 17,
+              "effectiveTime": 1013.8999999996054
+            },
+            "sourceControlSequence": 18,
+            "endTime": 1033.7916898399787,
+            "purpose": "retreat",
+            "actorId": 21,
+            "bodyId": 1,
+            "targetId": null,
+            "centerId": null,
+            "requestSequence": 18,
+            "slot": 0,
+            "generation": 20,
+            "radius": 0.9,
+            "x": 87.24655151367188,
+            "z": -9.372323036193848,
+            "phase": 43.01915057368404,
+            "yaw": 0.6365061246957,
+            "targetX": 76.17345440445118,
+            "targetZ": 35.897449751339686,
+            "centerX": null,
+            "centerZ": null
+          },
+          "relativeTime": 2.3999998569488525,
+          "semantic": "relative",
+          "epoch": 1013.8999999996054,
+          "executionEpoch": 1014.9999999996044,
+          "elapsed": 1016.2999998565542
+        }
+      ]
+    },
+    "removedDome": true
+  },
+  "drain": {
+    "before": 0,
+    "after": 1
+  },
+  "errors": []
+}

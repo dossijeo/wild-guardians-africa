@@ -1,0 +1,372 @@
+{
+  "space": "sRGB8 per-channel area-weighted medians; coefficients in linear sRGB",
+  "reference": "Upper 45% of buildings marked Edificio, upward triangle normals above 0.35, three barycentric UV samples per face; same selection on each work center",
+  "cultures": {
+    "mapungubwe": {
+      "reference": [
+        216,
+        76,
+        23
+      ],
+      "center": [
+        192,
+        88,
+        33
+      ],
+      "odds": [
+        1.966197,
+        0.720377,
+        0.559604
+      ]
+    },
+    "saheliana": {
+      "reference": [
+        188,
+        122,
+        71
+      ],
+      "center": [
+        183,
+        113,
+        50
+      ],
+      "odds": [
+        1.124703,
+        1.221706,
+        2.04108
+      ]
+    },
+    "suajili": {
+      "reference": [
+        145,
+        88,
+        48
+      ],
+      "center": [
+        156,
+        91,
+        36
+      ],
+      "odds": [
+        0.793122,
+        0.925545,
+        1.695942
+      ]
+    },
+    "musgum": {
+      "reference": [
+        213,
+        136,
+        74
+      ],
+      "center": [
+        217,
+        136,
+        60
+      ],
+      "odds": [
+        0.877316,
+        1,
+        1.553359
+      ]
+    },
+    "etiope": {
+      "reference": [
+        194,
+        128,
+        61
+      ],
+      "center": [
+        206,
+        120,
+        38
+      ],
+      "odds": [
+        0.726541,
+        1.190387,
+        2.476507
+      ]
+    }
+  },
+  "capture": {
+    "save": "saves/gran-rio.json.gz",
+    "saveSha256": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+    "biome": "gran-rio",
+    "culture": "mapungubwe",
+    "settings": {
+      "quality": "media",
+      "time": 100,
+      "paused": true,
+      "fov": 56
+    },
+    "pose": {
+      "eye": [
+        96.58567560930943,
+        12.796212420829583,
+        10.738062103141568
+      ],
+      "look": [
+        90.29283780465471,
+        9.649979560558224,
+        6.369031051570784
+      ]
+    },
+    "rect": {
+      "left": 0,
+      "top": 68,
+      "width": 582,
+      "height": 222
+    },
+    "order": [
+      "prior",
+      "common lighting",
+      "common lighting and culture palette"
+    ],
+    "draws": [
+      {
+        "owners": [
+          {
+            "entity": "village-1",
+            "mesh": 627,
+            "graph": 3570,
+            "fade": 1
+          },
+          {
+            "entity": "village-1",
+            "mesh": 628,
+            "graph": 3570,
+            "fade": 1
+          },
+          {
+            "entity": "village-1",
+            "mesh": 629,
+            "graph": 3570,
+            "fade": 1
+          },
+          {
+            "entity": "village-1",
+            "mesh": 630,
+            "graph": 3570,
+            "fade": 1
+          },
+          {
+            "entity": "village-1",
+            "mesh": 631,
+            "graph": 3570,
+            "fade": 1
+          },
+          {
+            "entity": "village-1",
+            "mesh": 632,
+            "graph": 3570,
+            "fade": 1
+          },
+          {
+            "entity": "village-1",
+            "mesh": 633,
+            "graph": 3570,
+            "fade": 1
+          },
+          {
+            "entity": "village-1",
+            "mesh": 634,
+            "graph": 3570,
+            "fade": 1
+          },
+          {
+            "entity": "village-1",
+            "mesh": 635,
+            "graph": 3570,
+            "fade": 1
+          },
+          {
+            "entity": "village-1",
+            "mesh": 636,
+            "graph": 3570,
+            "fade": 1
+          },
+          {
+            "entity": "structure-2",
+            "mesh": 91,
+            "graph": 803,
+            "fade": 1
+          }
+        ],
+        "draw": {
+          "frame": {
+            "sequence": 60,
+            "terrainGeneration": 25,
+            "selectableGeneration": 306,
+            "cameraVersion": 45,
+            "viewportVersion": 1
+          },
+          "sequence": 63
+        },
+        "grassRegions": 25
+      },
+      {
+        "owners": [
+          {
+            "entity": "village-1",
+            "mesh": 627,
+            "graph": 3570,
+            "fade": 1
+          },
+          {
+            "entity": "village-1",
+            "mesh": 628,
+            "graph": 3570,
+            "fade": 1
+          },
+          {
+            "entity": "village-1",
+            "mesh": 629,
+            "graph": 3570,
+            "fade": 1
+          },
+          {
+            "entity": "village-1",
+            "mesh": 630,
+            "graph": 3570,
+            "fade": 1
+          },
+          {
+            "entity": "village-1",
+            "mesh": 631,
+            "graph": 3570,
+            "fade": 1
+          },
+          {
+            "entity": "village-1",
+            "mesh": 632,
+            "graph": 3570,
+            "fade": 1
+          },
+          {
+            "entity": "village-1",
+            "mesh": 633,
+            "graph": 3570,
+            "fade": 1
+          },
+          {
+            "entity": "village-1",
+            "mesh": 634,
+            "graph": 3570,
+            "fade": 1
+          },
+          {
+            "entity": "village-1",
+            "mesh": 635,
+            "graph": 3570,
+            "fade": 1
+          },
+          {
+            "entity": "village-1",
+            "mesh": 636,
+            "graph": 3570,
+            "fade": 1
+          },
+          {
+            "entity": "structure-2",
+            "mesh": 91,
+            "graph": 3570,
+            "fade": 1
+          }
+        ],
+        "draw": {
+          "frame": {
+            "sequence": 66,
+            "terrainGeneration": 25,
+            "selectableGeneration": 315,
+            "cameraVersion": 46,
+            "viewportVersion": 1
+          },
+          "sequence": 54
+        },
+        "grassRegions": 25
+      },
+      {
+        "owners": [
+          {
+            "entity": "village-1",
+            "mesh": 627,
+            "graph": 3352,
+            "fade": 1
+          },
+          {
+            "entity": "village-1",
+            "mesh": 628,
+            "graph": 3352,
+            "fade": 1
+          },
+          {
+            "entity": "village-1",
+            "mesh": 629,
+            "graph": 3352,
+            "fade": 1
+          },
+          {
+            "entity": "village-1",
+            "mesh": 630,
+            "graph": 3352,
+            "fade": 1
+          },
+          {
+            "entity": "village-1",
+            "mesh": 631,
+            "graph": 3352,
+            "fade": 1
+          },
+          {
+            "entity": "village-1",
+            "mesh": 632,
+            "graph": 3352,
+            "fade": 1
+          },
+          {
+            "entity": "village-1",
+            "mesh": 633,
+            "graph": 3352,
+            "fade": 1
+          },
+          {
+            "entity": "village-1",
+            "mesh": 634,
+            "graph": 3352,
+            "fade": 1
+          },
+          {
+            "entity": "village-1",
+            "mesh": 635,
+            "graph": 3352,
+            "fade": 1
+          },
+          {
+            "entity": "village-1",
+            "mesh": 636,
+            "graph": 3352,
+            "fade": 1
+          },
+          {
+            "entity": "structure-2",
+            "mesh": 91,
+            "graph": 3352,
+            "fade": 1
+          }
+        ],
+        "draw": {
+          "frame": {
+            "sequence": 66,
+            "terrainGeneration": 25,
+            "selectableGeneration": 313,
+            "cameraVersion": 46,
+            "viewportVersion": 1
+          },
+          "sequence": 58
+        },
+        "grassRegions": 25
+      }
+    ],
+    "comparison": "before and final. Different roof slopes and cast shadows remain visible."
+  }
+}

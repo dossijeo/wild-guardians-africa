@@ -1,0 +1,162 @@
+{
+  "case": "A6-04.f-R4. Draw loss after GO at the stationary end of a protected crop strike",
+  "fixture": {
+    "biome": "desierto",
+    "seed": 712,
+    "base": "tests/fixtures/desierto712-d1-paid-gate-before-night.json.gz",
+    "originalSaveSha256": "aeaa7136d50c672c7d68ee5b0e169b975e7706fb1ad22697e66f3d495016b669",
+    "method": "Continuar with the ordinary WebGPU profile. The QA copy extends Shield expiry 2 ms past the saved Strike27 deadline."
+  },
+  "wasm": {
+    "standaloneSha256": "e12d3b08beacdd65d032edce91e4dfd49d0a156a0af327c9573afd822a832c37",
+    "pthreadSha256": "a922db86d3108c6fb1f2ae50453c360d5e2ad7fc9aebc87810c18bad19d6a1f1"
+  },
+  "cuts": [
+    {
+      "name": "before-submit",
+      "fixtureTiming": {
+        "originalRemaining": 0.4000000000002064,
+        "adjustedRemaining": 4.343666824370804,
+        "attackRemaining": 4.3416668243708045
+      },
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing",
+        "device": "",
+        "description": "",
+        "imageCopyPreparation": {
+          "version": 1,
+          "formats": [
+            "rgba8unorm",
+            "rgba8unorm-srgb"
+          ],
+          "completed": true,
+          "milliseconds": 91.26000002026558
+        }
+      },
+      "holdId": 76,
+      "oldFrame": {
+        "sequence": 82,
+        "world": 2,
+        "at": 426.93999999997817
+      },
+      "go": {
+        "world": 3,
+        "at": 426.943666824349,
+        "strikeEnd": 426.9416668243529
+      },
+      "replacement": {
+        "sequence": 1,
+        "world": 3,
+        "at": 426.943666824349,
+        "body": {
+          "actorId": 18,
+          "bodyId": 1,
+          "x": 97.11923217773438,
+          "z": -4.473104953765869,
+          "yaw": 2.5017495777021943,
+          "phase": 51.680396402981465,
+          "attackId": 25,
+          "at": 426.943666824349
+        },
+        "bindings": 0
+      },
+      "miss": {
+        "id": "event-27",
+        "type": "AnimalLogicalMiss",
+        "attackId": "attack-25",
+        "targetId": "plant-3",
+        "species": "warthog",
+        "reason": "shield-expired",
+        "simulationTime": 426.943666824349
+      },
+      "successor": {
+        "sequence": 4,
+        "world": 5,
+        "expectedActor": 18,
+        "body": 1,
+        "elapsed": 426.9499999999782
+      },
+      "gate": {
+        "hp": 60,
+        "opening": 0
+      }
+    },
+    {
+      "name": "after-submit",
+      "fixtureTiming": {
+        "originalRemaining": 0.4000000000002064,
+        "adjustedRemaining": 4.343666824370804,
+        "attackRemaining": 4.3416668243708045
+      },
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing",
+        "device": "",
+        "description": "",
+        "imageCopyPreparation": {
+          "version": 1,
+          "formats": [
+            "rgba8unorm",
+            "rgba8unorm-srgb"
+          ],
+          "completed": true,
+          "milliseconds": 74.68999999761581
+        }
+      },
+      "holdId": 63,
+      "oldFrame": {
+        "sequence": 103,
+        "world": 3,
+        "at": 426.943666824349
+      },
+      "go": {
+        "world": 3,
+        "at": 426.943666824349,
+        "strikeEnd": 426.9416668243529
+      },
+      "replacement": {
+        "sequence": 1,
+        "world": 3,
+        "at": 426.943666824349,
+        "body": {
+          "actorId": 18,
+          "bodyId": 1,
+          "x": 97.11923217773438,
+          "z": -4.473104953765869,
+          "yaw": 2.5017495777021943,
+          "phase": 51.680396402981465,
+          "attackId": 25,
+          "at": 426.943666824349
+        },
+        "bindings": 0
+      },
+      "miss": {
+        "id": "event-27",
+        "type": "AnimalLogicalMiss",
+        "attackId": "attack-25",
+        "targetId": "plant-3",
+        "species": "warthog",
+        "reason": "shield-expired",
+        "simulationTime": 426.943666824349
+      },
+      "successor": {
+        "sequence": 4,
+        "world": 5,
+        "expectedActor": 18,
+        "body": 1,
+        "elapsed": 426.9499999999782
+      },
+      "gate": {
+        "hp": 60,
+        "opening": 0
+      }
+    }
+  ],
+  "verification": {
+    "focusedRegression": 220,
+    "productionWebBuild": "passed",
+    "physical": "2/2"
+  },
+  "remaining": "Integrated cadence and other A6 cohorts."
+}

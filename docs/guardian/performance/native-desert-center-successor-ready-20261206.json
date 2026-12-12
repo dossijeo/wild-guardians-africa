@@ -1,0 +1,60 @@
+{
+  "base": "d0497e6b84b72a155eff7d97d4b5f7867895614f",
+  "fixture": "tests/fixtures/desierto259-moving-peer-before-ruin.json.gz",
+  "fixtureSha256": "72778d6da7e581ab35d43515f175f5ddcc7c221721bc626f2ef7bd8a660cce0c",
+  "controlled": {
+    "scope": "Game, WASM, original rig and deterministic Host. Hold only the second center Approach26 READY for twelve advance turns.",
+    "tapSha256": "38b321e27474c163dd2d1f36b17d90af816db33497d654c829532d6820d39232",
+    "expectedResultOnBase": "Timeline equality assertion fails",
+    "at": {
+      "firstStrike": [951.0122749225582, 951.0122749225582],
+      "firstCenterDamage": [954.2399999995921, 954.2399999995921],
+      "secondApproachPrepared": [954.2499999995921, 954.2499999995921],
+      "secondApproachAcquired": [954.2499999995921, 954.7999999995916],
+      "secondCenterDamage": [955.7999999995907, 956.3499999995902],
+      "retreatAcquired": [955.8499999995906, 956.3999999995901],
+      "raidEnded": [961.7399999995853, 962.2899999995848]
+    },
+    "atOrder": ["ordinary READY", "held READY"],
+    "facts": ["event-35:gate-ruined", "event-37:center-575-hp", "event-38:hit", "event-40:center-550-hp", "event-41:hit", "event-43:raid-ended"]
+  },
+  "nvidia": {
+    "continuous": {
+      "rawSha256": "86ff7998f7ff17d4801bc9a9f0e24afc19c98bc75f7a8491035d138b347b89ed",
+      "firstStrike": { "at": 951.0122749225582, "frame": 257, "drawAge": 0 },
+      "secondApproach": { "preparedAtRounded": 954.30, "acquiredAtRounded": 955.55 },
+      "retreat": { "preparedAtRounded": 957.15, "acquiredAtRounded": 958.45 },
+      "centerHp": 550,
+      "absenceFrame": 310,
+      "drains": 2,
+      "pageErrors": 0
+    },
+    "reloadAttempt": {
+      "rawSha256": "d6a08c90d2816457f2bd7d244614a8dac6b6f35f92e2910a5a6bdff83f44d000",
+      "initialJointFrame": 79,
+      "savedAt": 929.3999999996147,
+      "drainsBeforeSecondOpen": 2,
+      "failure": "Native resource preparation timed out before the second joint submission"
+    },
+    "instrumentedInitialOpen": {
+      "rawSha256": "43dc687fe4a253f4bca6f092279c7e325487834b26a50860ff393b5bfa4c50bf",
+      "at": 929.3999999996147,
+      "request": "prepareNativeHomeRouteResources",
+      "requestId": 1,
+      "ticket": 1,
+      "minSequence": 1,
+      "appliedSequence": 1,
+      "requestToMs": {
+        "received": 2.00,
+        "publicationReady": 8.59,
+        "gateOwnersReady": 10.18,
+        "holdSourceReady": 10.34,
+        "rigReady": 7771.37,
+        "authorityTimeout": 10001.58
+      },
+      "ready": false,
+      "lastCompletedStage": "rig-ready"
+    }
+  },
+  "limits": "The controlled READY delay isolates the later route acquisition clock. The NVIDIA run shows the same exposure and an independent startup failure. The instrumented initial opening failed before any reload, and the trace does not separate individual rig awaits or pipeline waits."
+}

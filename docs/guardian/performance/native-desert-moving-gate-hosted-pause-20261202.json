@@ -1,0 +1,199 @@
+{
+  "scope": "Daytime gate closing with worker at refuge; separate from the mixed raid and no effective speed change",
+  "revision": "2a5362ac6951276057cc2e00a55954e425777c79",
+  "fixtureSha256": "bd5f354468e615f750e71b597eb5f93af084969a9f02cb8aa94002188b3dd050",
+  "rawSha256": "2a33f0ecbc73c82e58cfaa80bc2d30e766f796926870805f6323f34e2938a7b0",
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "initialOpening": 0.6666666666669698,
+  "gateId": "structure-7",
+  "motor": {
+    "version": 1,
+    "sequence": 37,
+    "worldBoundary": {
+      "version": 1,
+      "authorityEpoch": "3fde69a5-72d8-46e6-a1f9-ea6119353fd2/1",
+      "nativeSession": 1,
+      "ticket": 1,
+      "effectiveTime": 274.79999999998427
+    },
+    "elapsed": 274.79999999998427,
+    "gateIds": [
+      7
+    ]
+  },
+  "clock": {
+    "before": {
+      "elapsed": 275.099999999984,
+      "opening": 0.16666666666742458,
+      "hasRaid": false,
+      "paused": false,
+      "rate": 1,
+      "clockSequence": 21,
+      "committedThrough": 275.099999999984,
+      "drawElapsed": 275.099999999984,
+      "binding": {
+        "nativeGate": {
+          "gateId": 7,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "3fde69a5-72d8-46e6-a1f9-ea6119353fd2/1",
+            "nativeSession": 1,
+            "ticket": 1,
+            "effectiveTime": 274.79999999998427
+          }
+        },
+        "semantic": "relative",
+        "epoch": 274.79999999998427,
+        "elapsed": 275.0999999821029
+      }
+    },
+    "paused": {
+      "elapsed": 275.099999999984,
+      "opening": 0.16666666666742458,
+      "hasRaid": false,
+      "paused": true,
+      "rate": 1,
+      "clockSequence": 22,
+      "committedThrough": 275.099999999984,
+      "drawElapsed": 275.099999999984,
+      "binding": {
+        "nativeGate": {
+          "gateId": 7,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "3fde69a5-72d8-46e6-a1f9-ea6119353fd2/1",
+            "nativeSession": 1,
+            "ticket": 1,
+            "effectiveTime": 274.79999999998427
+          }
+        },
+        "semantic": "relative",
+        "epoch": 274.79999999998427,
+        "elapsed": 275.0999999821029
+      }
+    },
+    "held": [
+      {
+        "elapsed": 275.099999999984,
+        "opening": 0.16666666666742458,
+        "hasRaid": false,
+        "paused": true,
+        "rate": 1,
+        "clockSequence": 22,
+        "committedThrough": 275.099999999984,
+        "drawElapsed": 275.099999999984,
+        "binding": {
+          "nativeGate": {
+            "gateId": 7,
+            "worldBoundary": {
+              "version": 1,
+              "authorityEpoch": "3fde69a5-72d8-46e6-a1f9-ea6119353fd2/1",
+              "nativeSession": 1,
+              "ticket": 1,
+              "effectiveTime": 274.79999999998427
+            }
+          },
+          "semantic": "relative",
+          "epoch": 274.79999999998427,
+          "elapsed": 275.0999999821029
+        }
+      },
+      {
+        "elapsed": 275.099999999984,
+        "opening": 0.16666666666742458,
+        "hasRaid": false,
+        "paused": true,
+        "rate": 1,
+        "clockSequence": 22,
+        "committedThrough": 275.099999999984,
+        "drawElapsed": 275.099999999984,
+        "binding": {
+          "nativeGate": {
+            "gateId": 7,
+            "worldBoundary": {
+              "version": 1,
+              "authorityEpoch": "3fde69a5-72d8-46e6-a1f9-ea6119353fd2/1",
+              "nativeSession": 1,
+              "ticket": 1,
+              "effectiveTime": 274.79999999998427
+            }
+          },
+          "semantic": "relative",
+          "epoch": 274.79999999998427,
+          "elapsed": 275.0999999821029
+        }
+      },
+      {
+        "elapsed": 275.099999999984,
+        "opening": 0.16666666666742458,
+        "hasRaid": false,
+        "paused": true,
+        "rate": 1,
+        "clockSequence": 22,
+        "committedThrough": 275.099999999984,
+        "drawElapsed": 275.099999999984,
+        "binding": {
+          "nativeGate": {
+            "gateId": 7,
+            "worldBoundary": {
+              "version": 1,
+              "authorityEpoch": "3fde69a5-72d8-46e6-a1f9-ea6119353fd2/1",
+              "nativeSession": 1,
+              "ticket": 1,
+              "effectiveTime": 274.79999999998427
+            }
+          },
+          "semantic": "relative",
+          "epoch": 274.79999999998427,
+          "elapsed": 275.0999999821029
+        }
+      }
+    ],
+    "resumed": {
+      "elapsed": 275.14999999998395,
+      "opening": 0.08333333333416704,
+      "hasRaid": false,
+      "paused": false,
+      "rate": 1,
+      "clockSequence": 26,
+      "committedThrough": 275.14999999998395,
+      "drawElapsed": 275.14999999998395,
+      "binding": {
+        "nativeGate": {
+          "gateId": 7,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "3fde69a5-72d8-46e6-a1f9-ea6119353fd2/1",
+            "nativeSession": 1,
+            "ticket": 1,
+            "effectiveTime": 274.79999999998427
+          }
+        },
+        "semantic": "relative",
+        "epoch": 274.79999999998427,
+        "elapsed": 275.1499999940238
+      }
+    }
+  },
+  "closed": {
+    "opening": 0,
+    "elapsed": 275.1999999999839
+  },
+  "drained": {
+    "kind": "draw-drained",
+    "harvestEpochs": [],
+    "gateEpochs": [
+      "3fde69a5-72d8-46e6-a1f9-ea6119353fd2/1"
+    ],
+    "maxElapsed": 275.1999999999839,
+    "maxSequence": 46,
+    "maxHarvestAge": null
+  },
+  "browserErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ]
+}

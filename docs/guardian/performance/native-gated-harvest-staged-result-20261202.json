@@ -1,0 +1,32 @@
+{
+  "scope": "Audit of retained browser captures, not a new run. The captures exercised a local shared-result candidate; no exact Git revision was recorded for them. They qualify one Harvest15 recovery scenario, not general migration acceptance.",
+  "adapter": {"vendor": "nvidia", "architecture": "turing"},
+  "savedElapsed": 22.89999999999997,
+  "controlWithoutSharedResult": {
+    "rawFile": "native-gated-harvest-staged-result-base-20261201.json",
+    "rawSha256": "531d08e6c9a4bf33b2a2f5de4a05d9b0e4869c9dd32b4351a52b5ee05c3777fd",
+    "advanceWithoutNotification": {"sequence": 178, "elapsed": 23.69999999999998, "ticket": 740},
+    "lastConfirmed": {"sequence": 177, "elapsed": 23.59999999999998},
+    "hostedRecoveryCut": null,
+    "savedGameFallback": true
+  },
+  "workerErrorBeforeNotification": {
+    "rawFile": "native-gated-harvest-staged-result-candidate-20261201.json",
+    "rawSha256": "3aaa035bb221bc158f61f46227187dfe4f8ae767a32d06aaa5b22edc45fd01c9",
+    "slot": {"sequence": 183, "ticket": 760, "fenceAtError": 760, "bytes": 49227},
+    "hostedRecoveryCut": {"sequence": 183, "elapsed": 23.64999999999998},
+    "replacementDraw": {"sequence": 17, "elapsed": 23.64999999999998, "bodyId": 1, "age": 0, "actionRemaining": 1.5499999999999878},
+    "originalAndReplacementDrawDrained": true,
+    "settlement": {"picked": ["event-29210"], "delivered": ["event-29211"], "credit": {"n": "14", "d": "1"}}
+  },
+  "silentLossBeforeNotification": {
+    "rawFile": "native-gated-harvest-staged-result-silent-20261201.json",
+    "rawSha256": "223e30c07f8e26c2f86c635975d600ab69fe9a76fda6057456c0f3f7d8bbde86",
+    "slot": {"sequence": 202, "ticket": 836, "fenceAtTimeout": 836, "bytes": 49255},
+    "hostedRecoveryCut": {"sequence": 202, "elapsed": 23.899999999999984},
+    "replacementDraw": {"sequence": 17, "elapsed": 23.899999999999984, "bodyId": 1, "age": 0, "actionRemaining": 1.2999999999999843},
+    "originalAndReplacementDrawDrained": true,
+    "settlement": {"picked": ["event-29210"], "delivered": ["event-29211"], "credit": {"n": "14", "d": "1"}}
+  },
+  "independentWorkerControl": "native-harvest-staged-result-worker-control.json"
+}

@@ -1,0 +1,555 @@
+{
+  "preimage": "3cadd0af1d28d1dc7dd60ff81bd9646defc7acdd",
+  "scenario": "Desierto 712. Introductory night with two sheltered workers, an intact paid closed gate and no Shield. The ordinary Continue flow loaded the save before nightfall. QA set the save generator version for Continue and submitted a real Guardian Attack command through Hosted when Draw reported the newly acquired Strike27. The simulation clock was not modified.",
+  "fixture": "tests/fixtures/desierto712-d1-paid-gate-before-night.json.gz",
+  "fixtureSha256": "2917627df7793e24e2a98b57241ad223eccdd1245fb95424ec4bd53176cf7724",
+  "wasmSha256": {
+    "standalone": "ed54204d74abfe56c2d7722710ad7aeca3266daf82af5ea6d34e6bc966ec2055",
+    "pthread": "d99508f66dbbb0a2dc34bb79f380b053e3b59accb44fe96df5300587181dbbd5"
+  },
+  "build": {
+    "profile": "WebGPU Worker, native lifecycle and remote Draw",
+    "result": "Vite and product asset packaging passed"
+  },
+  "cpu": {
+    "tests": 268,
+    "passed": 268,
+    "originalFailure": "A confirmed Guardian hit left Strike27 acquired in Surface.",
+    "landingControl": {
+      "coarseOrigin": [
+        100.07739469065781,
+        -5.837342084581276
+      ],
+      "coarseNavAccepted": true,
+      "nativeStandingSweep": 0,
+      "nativeDirectApproach": 0,
+      "targetSweep": 1,
+      "nativeStage": -7,
+      "timingRejection": 1
+    },
+    "verified": "The exact WASM attack sweep certifies each accepted logical root displacement. The original Rapier rig still supplies the solved bone transforms. The test rejects the obsolete Strike27 packet, mismatched successor proof inputs, a repeated command and a hit from the original attack."
+  },
+  "nvidia": {
+    "vendor": "nvidia",
+    "architecture": "turing",
+    "castAt": 433.351816188824,
+    "originalStrike": {
+      "sequence": 404,
+      "clockElapsed": 433.1018161888242,
+      "presentationElapsed": 433.101806640625,
+      "ticket": 4,
+      "bindings": [
+        {
+          "kind": 27,
+          "body": 1,
+          "actor": 18,
+          "purpose": null,
+          "relativeTime": 0
+        }
+      ]
+    },
+    "guardianHit": {
+      "id": "event-28",
+      "type": "GuardianMagicHit",
+      "targetId": "animal-18",
+      "species": "warthog",
+      "damage": 28,
+      "health": 56,
+      "presentation": {
+        "x": 99.42555236816406,
+        "y": 14.115148162841797,
+        "z": -5.354125022888184,
+        "elapsed": 433.351816188824,
+        "cueAt": 433.591816188824,
+        "direction": {
+          "x": 0.6666666666666666,
+          "y": -0.3333333333333333,
+          "z": -0.6666666666666666
+        },
+        "origin": {
+          "x": 97.42555236816406,
+          "y": 15.115148162841797,
+          "z": -3.3541250228881836
+        }
+      },
+      "simulationTime": 433.351816188824
+    },
+    "firstDrawWithoutStrike": {
+      "sequence": 409,
+      "clockElapsed": 433.5518161888238,
+      "presentationElapsed": 433.5517883300781,
+      "ticket": 4,
+      "bindings": []
+    },
+    "firstSuccessor": {
+      "sequence": 459,
+      "clockElapsed": 444.70181618881367,
+      "presentationElapsed": 444.4866027832031,
+      "ticket": 6,
+      "bindings": [
+        {
+          "kind": 26,
+          "body": 1,
+          "actor": 18,
+          "purpose": null,
+          "relativeTime": 0
+        }
+      ]
+    },
+    "continuedDraws": [
+      {
+        "sequence": 466,
+        "clockElapsed": 446.15181618881235,
+        "presentationElapsed": 446.15179443359375,
+        "ticket": 8,
+        "bindings": [
+          {
+            "kind": 27,
+            "body": 1,
+            "actor": 18,
+            "purpose": null,
+            "relativeTime": 0
+          }
+        ]
+      },
+      {
+        "sequence": 496,
+        "clockElapsed": 450.7018161888082,
+        "presentationElapsed": 450.7018127441406,
+        "ticket": 8,
+        "bindings": []
+      },
+      {
+        "sequence": 498,
+        "clockElapsed": 451.7018161888073,
+        "presentationElapsed": 451.7018127441406,
+        "ticket": 10,
+        "bindings": [
+          {
+            "kind": 26,
+            "body": 1,
+            "actor": 18,
+            "purpose": "center",
+            "relativeTime": 0
+          }
+        ]
+      },
+      {
+        "sequence": 521,
+        "clockElapsed": 457.70181618880184,
+        "presentationElapsed": 456.04345703125,
+        "ticket": 12,
+        "bindings": [
+          {
+            "kind": 27,
+            "body": 1,
+            "actor": 18,
+            "purpose": "center",
+            "relativeTime": 0
+          }
+        ]
+      },
+      {
+        "sequence": 528,
+        "clockElapsed": 459.25181618880043,
+        "presentationElapsed": 459.2518005371094,
+        "ticket": 12,
+        "bindings": []
+      },
+      {
+        "sequence": 530,
+        "clockElapsed": 460.801816188799,
+        "presentationElapsed": 460.8017883300781,
+        "ticket": 14,
+        "bindings": [
+          {
+            "kind": 26,
+            "body": 1,
+            "actor": 18,
+            "purpose": "retreat",
+            "relativeTime": 0
+          }
+        ]
+      }
+    ],
+    "hits": [
+      {
+        "type": "AnimalLogicalHit",
+        "id": "event-33",
+        "attackId": "attack-30",
+        "targetId": "plant-3",
+        "simulationTime": 450.7018161888082
+      },
+      {
+        "type": "AnimalLogicalHit",
+        "id": "event-36",
+        "attackId": "attack-34",
+        "targetId": "structure-2",
+        "simulationTime": 459.25181618880043
+      }
+    ],
+    "raidEnded": {
+      "id": "event-38",
+      "type": "RaidEnded",
+      "simulationTime": 483.3918161887785
+    },
+    "gate": {
+      "id": "structure-7",
+      "open": 0,
+      "hp": 60,
+      "equalToSaved": true
+    }
+  },
+  "limits": [
+    "The accelerated checkpoint probe submitted before the saved Strike27 was acquired by Draw and faulted on the first advance. The qualifying restored run below submitted after the first actual draw with that Strike27.",
+    "No cadence claim or combined Shield and Guardian qualification for this Desert case. The loss qualification checks the body and skin submissions, with visual comparison of rebuilt textures still outside its coverage."
+  ],
+  "coldProbe": {
+    "firstDraw": {
+      "sequence": 1,
+      "clockElapsed": 432.1018161888251,
+      "presentationElapsed": 432.101806640625,
+      "ticket": null,
+      "bindings": []
+    },
+    "castAt": 432.1018161888251,
+    "error": "Native task game cohort contains an unsupported mover"
+  },
+  "restored": {
+    "fixture": "tests/fixtures/desierto712-d1-guardian-crop-acquired-strike.json.gz",
+    "fixtureSha256": "8ed29c4a4593fa828231d9e5de9678607c88b8e3613364fb24b5d96efe78dd96",
+    "provenance": "Worker checkpoint taken with the acquired crop strike in the deterministic run of the pre-night fixture, using the same generator and then the standard checkpoint serializer.",
+    "scenario": "Ordinary Continue with the CPU checkpoint and original game clock. QA waited for the first submit which carried the admitted restored strike, then submitted Guardian Attack through Hosted.",
+    "cpuRestoredTestsPassed": 2,
+    "nvidia": {
+      "vendor": "nvidia",
+      "architecture": "turing",
+      "castAt": 433.9018161888235,
+      "originalStrike": {
+        "sequence": 59,
+        "clockElapsed": 433.8018161888236,
+        "presentationElapsed": 433.8017883300781,
+        "ticket": 3,
+        "bindings": [
+          {
+            "kind": 27,
+            "body": 1,
+            "actor": 18,
+            "purpose": null,
+            "relativeTime": 0
+          }
+        ]
+      },
+      "strikeSource": {
+        "attackId": 24,
+        "clip": 3,
+        "duration": 4.541666824370623,
+        "remaining": 4.3416668243708045,
+        "requestedAt": 432.1018161888251
+      },
+      "guardianHit": {
+        "id": "event-26",
+        "type": "GuardianMagicHit",
+        "targetId": "animal-18",
+        "species": "warthog",
+        "damage": 28,
+        "health": 56,
+        "presentation": {
+          "x": 99.56463623046875,
+          "y": 14.115148162841797,
+          "z": -5.396507263183594,
+          "elapsed": 433.9018161888235,
+          "cueAt": 434.1418161888235,
+          "direction": {
+            "x": 0.6666666666666666,
+            "y": -0.3333333333333333,
+            "z": -0.6666666666666666
+          },
+          "origin": {
+            "x": 97.56463623046875,
+            "y": 15.115148162841797,
+            "z": -3.3965072631835938
+          }
+        },
+        "simulationTime": 433.9018161888235
+      },
+      "firstDrawWithoutStrike": {
+        "sequence": 63,
+        "clockElapsed": 434.0018161888234,
+        "presentationElapsed": 434.0018005371094,
+        "ticket": 3,
+        "bindings": []
+      },
+      "firstSuccessor": {
+        "sequence": 136,
+        "clockElapsed": 444.4518161888139,
+        "presentationElapsed": 443.44287109375,
+        "ticket": 5,
+        "bindings": [
+          {
+            "kind": 26,
+            "body": 1,
+            "actor": 18,
+            "purpose": null,
+            "relativeTime": 0
+          }
+        ]
+      },
+      "hits": [
+        {
+          "type": "AnimalLogicalHit",
+          "id": "event-31",
+          "attackId": "attack-28",
+          "targetId": "plant-3",
+          "simulationTime": 450.75181618880816
+        },
+        {
+          "type": "AnimalLogicalHit",
+          "id": "event-35",
+          "attackId": "attack-33",
+          "targetId": "structure-2",
+          "simulationTime": 458.8518161888008
+        }
+      ],
+      "raidEnded": {
+        "id": "event-38",
+        "type": "RaidEnded",
+        "simulationTime": 491.1718161887714
+      },
+      "gate": {
+        "id": "structure-7",
+        "open": 0,
+        "hp": 60,
+        "equalToSaved": true
+      }
+    }
+  },
+  "drawLoss": {
+    "trigger": "Destroy the real Draw device using the existing QA entry point when Hosted reports the selected Guardian phase. Take Continue from the tested Strike27 checkpoint and wait for its first acquired submit before casting. No synthetic change to the simulation clock.",
+    "cpuPhases": [
+      "before-impact",
+      "falling",
+      "rolling",
+      "recovering",
+      "recovery-exit"
+    ],
+    "cpuNegatives": "A replacement packet with altered skin data or missing a skinned draw supplies no receipt. Recovery exit also rejects a changed body in the pending request.",
+    "runs": [
+      {
+        "phase": "falling",
+        "adapter": {
+          "vendor": "nvidia",
+          "architecture": "turing"
+        },
+        "castAt": 437.70181618882003,
+        "originalStrikeSequence": 39,
+        "cutAt": 438.00181618881976,
+        "hold": {
+          "id": 53,
+          "publicationFloor": 161,
+          "terminalRoute": {
+            "version": 2,
+            "guardianFall": true,
+            "actorId": 18,
+            "members": []
+          }
+        },
+        "replacement": {
+          "sequence": 1,
+          "elapsed": 438.10181618881967,
+          "ticket": 3,
+          "actor": 18,
+          "body": 1,
+          "revocation": 6,
+          "quota": 2,
+          "phase": "falling",
+          "skinnedBuffers": 4,
+          "oldBindings": 0,
+          "pending": null
+        },
+        "successor": {
+          "sequence": 75,
+          "elapsed": 448.6018161888101,
+          "ticket": 4,
+          "body": 1,
+          "requestSequence": 7,
+          "relativeTime": 0
+        },
+        "hits": [
+          {
+            "attackId": "attack-29",
+            "targetId": "plant-3",
+            "simulationTime": 455.301816188804
+          },
+          {
+            "attackId": "attack-33",
+            "targetId": "structure-2",
+            "simulationTime": 462.20181618879775
+          }
+        ],
+        "raidEnded": 494.0218161887688,
+        "absenceSequence": 303,
+        "drained": 2,
+        "gate": {
+          "id": "structure-7",
+          "open": 0,
+          "hp": 60,
+          "equalToSaved": true
+        },
+        "gltfTextureMessages": {
+          "beforeFirstReplacementSubmit": 3,
+          "afterFirstReplacementSubmit": 0
+        }
+      },
+      {
+        "phase": "recovery-exit",
+        "adapter": {
+          "vendor": "nvidia",
+          "architecture": "turing"
+        },
+        "castAt": 433.95181618882344,
+        "originalStrikeSequence": 60,
+        "cutAt": 442.65181618881553,
+        "hold": {
+          "id": 96,
+          "publicationFloor": 282,
+          "terminalRoute": {
+            "version": 2,
+            "guardianFall": true,
+            "actorId": 18,
+            "members": []
+          }
+        },
+        "replacement": {
+          "sequence": 1,
+          "elapsed": 442.7018161888155,
+          "ticket": 3,
+          "actor": 18,
+          "body": 1,
+          "revocation": 6,
+          "quota": 2,
+          "phase": "recovery-exit",
+          "skinnedBuffers": 4,
+          "oldBindings": 0,
+          "pending": {
+            "requestSequence": 7,
+            "body": 1
+          }
+        },
+        "successor": {
+          "sequence": 6,
+          "elapsed": 446.50181618881203,
+          "ticket": 5,
+          "body": 1,
+          "requestSequence": 7,
+          "relativeTime": 0
+        },
+        "hits": [
+          {
+            "attackId": "attack-29",
+            "targetId": "plant-3",
+            "simulationTime": 454.0018161888052
+          },
+          {
+            "attackId": "attack-33",
+            "targetId": "structure-2",
+            "simulationTime": 462.6018161887974
+          }
+        ],
+        "raidEnded": 494.97181618876795,
+        "absenceSequence": 249,
+        "drained": 2,
+        "gate": {
+          "id": "structure-7",
+          "open": 0,
+          "hp": 60,
+          "equalToSaved": true
+        },
+        "gltfTextureMessages": {
+          "beforeFirstReplacementSubmit": 0,
+          "afterFirstReplacementSubmit": 0
+        }
+      }
+    ],
+    "firstAttempt": "The first falling pass stopped at the GLTF blob texture errors after the loss and saved the hold evidence. The repeat recorded those messages separately and continued to verify the replacement and downstream submissions. The messages were not attributed to a specific asset."
+  },
+  "pendingStrikeAttack": {
+    "scope": "Guardian Attack entered before the native resource handoff of a restored Strike27.",
+    "original": "The early command returned true and invalidated the pending strike source. The browser then stopped at the first advance with unsupported mover.",
+    "protection": "The authority rejects the command while the restored strike still awaits acquisition. No fact, ledger entry, raid mutation or command ID is consumed. The same command ID succeeds after the strike acquires its resources.",
+    "cpu": {
+      "passed": 271,
+      "diskFixtures": [
+        "Savanna center",
+        "Desert crop",
+        "Desert crop with active Shield"
+      ]
+    },
+    "nvidia": {
+      "vendor": "nvidia",
+      "architecture": "turing",
+      "early": {
+        "kind": "earlyAttack",
+        "value": false,
+        "rejection": "El animal todavía está recuperando su movimiento",
+        "elapsed": 432.1018161888251,
+        "events": []
+      },
+      "firstRestoredStrike": {
+        "sequence": 42,
+        "body": 1
+      },
+      "acceptedAt": 437.0518161888206,
+      "guardianHit": {
+        "id": "event-26",
+        "type": "GuardianMagicHit",
+        "targetId": "animal-18",
+        "species": "warthog",
+        "damage": 28,
+        "health": 56,
+        "presentation": {
+          "x": 99.56463623046875,
+          "y": 14.115148162841797,
+          "z": -5.396507263183594,
+          "elapsed": 437.0518161888206,
+          "cueAt": 437.29181618882063,
+          "direction": {
+            "x": 0.6666666666666666,
+            "y": -0.3333333333333333,
+            "z": -0.6666666666666666
+          },
+          "origin": {
+            "x": 97.56463623046875,
+            "y": 15.115148162841797,
+            "z": -3.3965072631835938
+          }
+        },
+        "simulationTime": 437.0518161888206
+      },
+      "successor": {
+        "sequence": 124,
+        "body": 1,
+        "relativeTime": 0
+      },
+      "remainingHits": [
+        {
+          "attackId": "attack-28",
+          "targetId": "plant-3",
+          "simulationTime": 454.6518161888046
+        },
+        {
+          "attackId": "attack-33",
+          "targetId": "structure-2",
+          "simulationTime": 464.6518161887955
+        }
+      ],
+      "raidEnded": 497.0218161887661,
+      "gate": {
+        "id": "structure-7",
+        "open": 0,
+        "hp": 60
+      }
+    },
+    "build": "WebGPU Worker Vite build and packaging passed with the current native binaries."
+  }
+}

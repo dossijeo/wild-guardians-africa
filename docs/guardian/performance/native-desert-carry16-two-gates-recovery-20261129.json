@@ -1,0 +1,204 @@
+{
+  "revision": "9ca48ad2d2e88c461ab600c35275bddadc00d2e0",
+  "scope": "Desert 983. Public checkpoint loaded with the explicit native profile, one worker and two fully open gates. Edge headless with real device destruction. Virtual Hosted steps of 50 ms, frozen during replacement.",
+  "hardware": {
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "loss": {
+    "kind": "device-destroy",
+    "at": 21.799999999999955,
+    "publicationFloor": 20,
+    "heldPublication": 20,
+    "oldDrawRetired": true,
+    "oldDrawDrained": true,
+    "oldResourceCallbacksSettled": true,
+    "oldFrame": 35,
+    "oldBindingTicket": 1
+  },
+  "recovery": {
+    "frame": 1,
+    "ticket": 2,
+    "worker": "worker-900011",
+    "body": 1,
+    "assignment": 2,
+    "routeHandle": {
+      "authorityEpoch": "3c9c1b8b-b939-4981-873b-e76b7c9b9928/1",
+      "session": 1,
+      "slot": 0,
+      "generation": 2
+    },
+    "epoch": 21.699999999999953,
+    "age": 0.09999999403953552,
+    "firstSubmitBeforeActivation": true,
+    "pick": {
+      "id": "worker-900011",
+      "x": -13.997264955168337,
+      "z": 13.584017507332305,
+      "clockBefore": 21.799999999999955,
+      "clockAfter": 21.799999999999955
+    },
+    "gates": [
+      {
+        "id": "structure-1000001",
+        "opening": 1,
+        "submittedTime": 21.79999999403949
+      },
+      {
+        "id": "structure-1000000",
+        "opening": 1,
+        "submittedTime": 21.79999999403949
+      }
+    ],
+    "attachments": [
+      {
+        "index": 0,
+        "geometry": 247,
+        "triangles": 640
+      },
+      {
+        "index": 1,
+        "geometry": 248,
+        "triangles": 1296
+      },
+      {
+        "index": 2,
+        "geometry": 249,
+        "triangles": 480
+      },
+      {
+        "index": 3,
+        "geometry": 250,
+        "triangles": 960
+      },
+      {
+        "index": 4,
+        "geometry": 251,
+        "triangles": 1296
+      },
+      {
+        "index": 5,
+        "geometry": 252,
+        "triangles": 864
+      },
+      {
+        "index": 6,
+        "geometry": 253,
+        "triangles": 432
+      },
+      {
+        "index": 7,
+        "geometry": 254,
+        "triangles": 5184
+      },
+      {
+        "index": 8,
+        "geometry": 255,
+        "triangles": 1728
+      }
+    ]
+  },
+  "delivery": {
+    "at": 30.300000000000075,
+    "crate": "crate-1000004",
+    "event": "event-29213",
+    "credit": {
+      "n": "14",
+      "d": "1"
+    },
+    "frame": 360,
+    "ticket": 4,
+    "deliveries": 1
+  },
+  "drain": {
+    "replacement": true
+  },
+  "errors": [],
+  "consoleErrors": [
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:5298/favicon.ico"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:5298/favicon.ico"
+    },
+    {
+      "text": "THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: Device was destroyed.\nReason: destroyed",
+      "url": "http://127.0.0.1:5298/.cache/flee-mixed/vite-menu-phase-cuts/deps/chunk-4LGQLZ6N.js?v=108c2005"
+    }
+  ],
+  "httpErrors": [],
+  "movingGateColdReloadAndLoss": {
+    "revision": "47e52222b831e62bd91fae64b8a98c2ff89837f7",
+    "scope": "Desert 983 with one civilian on the crop side at the start of the deterministic fixture. Only the return with the crate requires crossing the two closed gates. The public checkpoint comes from that actual native route. Edge uses the explicit native profile and controlled 50 ms Hosted steps.",
+    "savedGateOrder": [1000000, 1000001],
+    "coldReload": { "at": 14.599999999999902, "openings": [0, 0.16666666666666313], "frame": 21, "ticket": 2, "body": 1, "relativeTime": 0, "picked": "worker-900011" },
+    "deviceLoss": { "at": 14.749999999999899, "openings": [0, 0.4166666666666578], "publicationFloor": 21, "heldPublication": 21, "originalDrawClosed": true, "originalDrawDrained": true, "resourceCallbacksSettled": true },
+    "replacement": { "frame": 1, "clock": 14.749999999999899, "ticket": 2, "body": 1, "relativeTime": 0.14999999105930328, "gateClockSamples": [14.749999991059205, 14.749999991059205], "sameAuthorityEpoch": true, "picked": "worker-900011", "cargoPieces": 9 },
+    "delivery": { "at": 24.34999999999999, "crate": "crate-1000004", "event": "event-29213", "credit": { "n": "14", "d": "1" }, "frame": 415, "ticket": 4, "deliveries": 1, "finalOpenings": [1, 1], "replacementDrained": true },
+    "regression": { "test": "tests/native-terminal-worker-task-recovery.test.js", "passed": 22, "failed": 0, "skipped": 0, "sha256": "8513541ed3af4ca72a17af4f2d97928f86de136b76ef4b8547a3326c7e573e06" },
+    "evidence": {
+      "raw": "native-desert-carry16-moving-gate-cold-loss-20261130-extended.json",
+      "rawSha256": "689c04e157ddbef524a5043f111d36e3d70f5f6ab285a9c4243dfb74c9581b58",
+      "inputSha256": "315c5e6807cfdabf408962f25bb6736f10d9a84f966a14e4d7f0d888168a081e",
+      "harnessSha256": "ef95a8669aa6d7a7f7647135f023686f895efebdfaaca6d6832e0783b492ea2a"
+    }
+  },
+  "movingGateWithIdlePeer": {
+    "baseline": "87ba24fef07a4b37d6627bf94cd3e2f107595126",
+    "scope": "Desert 983 with two civilians at separate positions. Worker 900011 carries a crate across two gates. Worker 1000004 retains the acquired Idle21 schedule. Edge with the explicit native profile and controlled 50 ms Hosted steps.",
+    "baselineRejection": "The lost Draw retires; terminalWorkerRoute returns null for the Carry16 and Idle21 pair.",
+    "loss": { "at": 15.099999999999891, "openingsByGateId": [0, 0.08333333333333157], "beforeFrame": 210, "holdId": 133, "heldPublication": 232, "publicationFloor": 232, "originalDrawDrained": true, "resourceCallbacksSettled": true },
+    "firstReplacement": {
+      "frame": 1,
+      "worldTicket": 14,
+      "beforeActivation": true,
+      "carry": { "actor": 900011, "body": 1, "age": 0.04999999701976776, "picked": "worker-900011", "cargoPieces": 9 },
+      "idle": { "actor": 1000004, "body": 2, "age": 5.099999904632568, "picked": "worker-1000004" },
+      "gateIds": [1000001, 1000000],
+      "gateSamples": [15.09999999701966, 15.09999999701966]
+    },
+    "delivery": { "event": "event-29213", "at": 24.95, "crate": "crate-1000006", "frame": 376, "ticket": 16, "credit": { "n": "14", "d": "1" }, "count": 1, "finalOpenings": [1, 1], "replacementDrained": true, "pageErrors": [] },
+    "regression": { "test": "tests/native-terminal-worker-task-recovery.test.js", "passed": 28, "failed": 0, "skipped": 0, "sha256": "b66992308e02a3eb7cc134e68b77d237ec726c192c80e352f32d56d7163ebbe7", "baselineSha256": "401add6b63d560f8ae06fa6f73f4e0d1d63f2a4fea360899dd4b255a051792a0" },
+    "productionBuild": { "modules": 759, "seconds": 49.79, "sha256": "41fd980561287fe80024810909c85a8e88816838e3ac739265ac005a5ba828cc" },
+    "evidence": {
+      "raw": "native-desert-carry16-idle21-moving-gate-loss-20261130-extended.json",
+      "rawSha256": "577f1348199b0e673bbd4a0d7d7f6710b2accff0c9dc4751abfb55e18c169a13",
+      "inputSha256": "49dbace83167aa1ed730b15d5d24ccf41d328eb3933c217911abce9882263982",
+      "harnessSha256": "0b3b189f47213498c07d353916feae7745b82eeaefa76f922285602700d3fe25"
+    }
+  },
+  "coldMovingGateWithIdlePeer": {
+    "baseline": "0e9d3312caf54c69155cbb306ca2878ee1dec19e",
+    "scope": "Public checkpoint from the live Desert 983 scenario with two workers. Real NVIDIA device, native profile and application load path. Virtual Hosted clock frozen through the first shared draw, then advanced in 50 ms steps. The timings are preparation stage durations for these attempts.",
+    "baselinePreparation": { "rigMilliseconds": 5589, "failedStage": "pipeline admission", "requestTimeoutMilliseconds": 10000, "rawSha256": "7d0f4af6de39183d267fb4df5dd762e886331bbf4dc6736b23a8a3f8a4700790" },
+    "finalPreparation": { "rigMilliseconds": 2134.715, "surfaceReadySinceRequestMilliseconds": 7754.960, "requestTimeoutMilliseconds": 10000 },
+    "coldDraw": {
+      "frame": 19, "worldTicket": 6, "elapsed": 14.799999999999898, "openingsByGateId": [0, 0.16666666666666313],
+      "carry": { "actor": 900011, "body": 1, "age": 0, "picked": "worker-900011" },
+      "idle": { "actor": 1000004, "body": 2, "age": 0, "savedRestElapsed": 5.299999999999902, "picked": "worker-1000004" },
+      "gateIds": [1000001, 1000000], "gateSamples": [14.799999999999898, 14.799999999999898]
+    },
+    "delivery": { "event": "event-29213", "at": 24.599999999999994, "crate": "crate-1000006", "frame": 426, "ticket": 8, "credit": { "n": "14", "d": "1" }, "count": 1, "finalOpenings": [1, 1], "drawDrained": true, "pageErrors": [] },
+    "regression": { "test": "tests/native-terminal-worker-task-recovery.test.js", "passed": 183, "failed": 0, "skipped": 0, "sha256": "b1ad8cbe09e2b9b4ff54100d42b0cca27dfa8dd52b1ebd0e36ce171b7f2fae8e", "baselineSha256": "83eeff24bb446351a845a85d79fd35d2ff866dc73617fc9c00cc9f0e682f7205" },
+    "productionBuild": { "modules": 759, "seconds": 52.13, "sha256": "f541e248af56c2a8dfaf5b267d211de88f6a3f19c4ac8d11fdd5b2358ae54681" },
+    "evidence": {
+      "raw": "native-desert-carry16-idle21-moving-gate-cold-final-20261130-extended.json",
+      "rawSha256": "08ecdf2820f3f07c4a9db53d758be2b92e9934b787d5349615262d9fca724af0",
+      "inputSha256": "23bf7fe19a424179f74b6505d358b6e54f8cb1936dec6b64abb80ec9edaee829",
+      "harnessSha256": "d93e412c1202939877a7417ba38e08d6708136125b8b8ffed87543bd5e3dd3ae"
+    }
+  },
+  "evidence": {
+    "raw": "native-desert-carry16-two-gates-terminal-recovery-20261129-cargo-extended.json",
+    "rawSha256": "9e7e8caa18a592062504837f010186662c3a6446e2c5edaff08d7ab538d3a86b",
+    "inputSha256": "449cd993c037bc0a79c8166461b59cef090c6f3829b21912b0ff1f9adf96da75",
+    "harnessSha256": "dcb908ae85fcde98db8eeb92f8b537e4230071bc6241d458be5ce46be5a50a55",
+    "earlierHarnessFailure": {
+      "raw": "native-desert-carry16-two-gates-terminal-recovery-20261129-extended.json",
+      "sha256": "d0717a2fbac1e7d06b770d649a70ae55dc1f14f8a55b09786f11045d8c059fb2",
+      "reason": "Compared the preserved acquisition reference to the earlier preparation reference instead of testing both against the original binding."
+    }
+  }
+}

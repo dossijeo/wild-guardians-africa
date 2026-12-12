@@ -1,0 +1,350 @@
+{
+  "baseline": "88685343f02f191bea38df43c1611729fd21cca5",
+  "scope": "Cold Desert 983 public save with two gate leaves and two workers. Explicit native lifecycle profile, Edge/NVIDIA Turing, one explicit device loss after the first Carry16 submit in each run. After readmission the fixture advances by 50 ms through the delivery.",
+  "cases": [
+    {
+      "heldReadyKind": 20,
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "original": {
+        "frame": 35,
+        "worldTicket": 2,
+        "cancelledReadyTicket": 3,
+        "requestId": 2
+      },
+      "recovery": {
+        "holdId": 7,
+        "publicationFloor": 3,
+        "originalDrained": true,
+        "callbacksSettled": true,
+        "at": 14.799999999999898,
+        "firstReplacementFrame": 1,
+        "worldTicket": 2,
+        "beforeActivation": true,
+        "carry": {
+          "ticket": 2,
+          "bodyId": 1,
+          "age": 0
+        },
+        "idle": {
+          "bodyId": 2,
+          "pending": true
+        },
+        "gates": [
+          [
+            1000001,
+            14.799999999999898
+          ],
+          [
+            1000000,
+            14.799999999999898
+          ]
+        ],
+        "openings": [
+          0,
+          0.16666666666666313
+        ],
+        "renderedAttachments": [
+          {
+            "index": 3,
+            "actorId": "worker-900011",
+            "crateId": "crate-1000006",
+            "geometry": 281,
+            "triangles": 960
+          },
+          {
+            "index": 2,
+            "actorId": "worker-900011",
+            "crateId": "crate-1000006",
+            "geometry": 280,
+            "triangles": 480
+          },
+          {
+            "index": 5,
+            "actorId": "worker-900011",
+            "crateId": "crate-1000006",
+            "geometry": 283,
+            "triangles": 864
+          },
+          {
+            "index": 4,
+            "actorId": "worker-900011",
+            "crateId": "crate-1000006",
+            "geometry": 282,
+            "triangles": 1296
+          },
+          {
+            "index": 1,
+            "actorId": "worker-900011",
+            "crateId": "crate-1000006",
+            "geometry": 279,
+            "triangles": 1296
+          },
+          {
+            "index": 7,
+            "actorId": "worker-900011",
+            "crateId": "crate-1000006",
+            "geometry": 285,
+            "triangles": 5184
+          },
+          {
+            "index": 0,
+            "actorId": "worker-900011",
+            "crateId": "crate-1000006",
+            "geometry": 278,
+            "triangles": 640
+          },
+          {
+            "index": 8,
+            "actorId": "worker-900011",
+            "crateId": "crate-1000006",
+            "geometry": 286,
+            "triangles": 1728
+          },
+          {
+            "index": 6,
+            "actorId": "worker-900011",
+            "crateId": "crate-1000006",
+            "geometry": 284,
+            "triangles": 432
+          }
+        ]
+      },
+      "readmission": {
+        "successorTicket": 5,
+        "firstCarryAndIdleCycleFrame": 5,
+        "picks": [
+          "worker-900011",
+          "worker-1000004"
+        ]
+      },
+      "delivery": {
+        "event": "event-29213",
+        "at": 24.599999999999994,
+        "frame": 415,
+        "ticket": 9,
+        "crate": "crate-1000006",
+        "count": 1,
+        "credit": {
+          "n": "14",
+          "d": "1"
+        },
+        "finalOpenings": [
+          1,
+          1
+        ],
+        "replacementDrained": true,
+        "pageErrors": [],
+        "httpErrors": [],
+        "consoleDiagnostics": [
+          {
+            "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+            "url": "http://127.0.0.1:5298/favicon.ico"
+          },
+          {
+            "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+            "url": "http://127.0.0.1:5298/favicon.ico"
+          },
+          {
+            "text": "THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: Device was destroyed.\nReason: destroyed",
+            "url": "http://127.0.0.1:5298/.cache/flee-mixed/vite-menu-phase-cuts/deps/chunk-4LGQLZ6N.js?v=108c2005"
+          }
+        ]
+      },
+      "evidence": {
+        "raw": "native-desert-carry16-idle20-ready-loss-20261130-extended.json",
+        "rawSha256": "766a8a25ebf509ae689253bad43d3dc1f98805926e37f6f1b87cb2a3cc610371"
+      }
+    },
+    {
+      "heldReadyKind": 21,
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "original": {
+        "frame": 19,
+        "worldTicket": 4,
+        "cancelledReadyTicket": 5,
+        "requestId": 3
+      },
+      "recovery": {
+        "holdId": 8,
+        "publicationFloor": 4,
+        "originalDrained": true,
+        "callbacksSettled": true,
+        "at": 14.799999999999898,
+        "firstReplacementFrame": 1,
+        "worldTicket": 4,
+        "beforeActivation": true,
+        "carry": {
+          "ticket": 2,
+          "bodyId": 1,
+          "age": 0
+        },
+        "idle": {
+          "ticket": 4,
+          "bodyId": 2,
+          "age": 0
+        },
+        "gates": [
+          [
+            1000001,
+            14.799999999999898
+          ],
+          [
+            1000000,
+            14.799999999999898
+          ]
+        ],
+        "openings": [
+          0,
+          0.16666666666666313
+        ],
+        "renderedAttachments": [
+          {
+            "index": 3,
+            "actorId": "worker-900011",
+            "crateId": "crate-1000006",
+            "geometry": 250,
+            "triangles": 960
+          },
+          {
+            "index": 2,
+            "actorId": "worker-900011",
+            "crateId": "crate-1000006",
+            "geometry": 249,
+            "triangles": 480
+          },
+          {
+            "index": 5,
+            "actorId": "worker-900011",
+            "crateId": "crate-1000006",
+            "geometry": 252,
+            "triangles": 864
+          },
+          {
+            "index": 4,
+            "actorId": "worker-900011",
+            "crateId": "crate-1000006",
+            "geometry": 251,
+            "triangles": 1296
+          },
+          {
+            "index": 1,
+            "actorId": "worker-900011",
+            "crateId": "crate-1000006",
+            "geometry": 248,
+            "triangles": 1296
+          },
+          {
+            "index": 7,
+            "actorId": "worker-900011",
+            "crateId": "crate-1000006",
+            "geometry": 254,
+            "triangles": 5184
+          },
+          {
+            "index": 0,
+            "actorId": "worker-900011",
+            "crateId": "crate-1000006",
+            "geometry": 247,
+            "triangles": 640
+          },
+          {
+            "index": 8,
+            "actorId": "worker-900011",
+            "crateId": "crate-1000006",
+            "geometry": 255,
+            "triangles": 1728
+          },
+          {
+            "index": 6,
+            "actorId": "worker-900011",
+            "crateId": "crate-1000006",
+            "geometry": 253,
+            "triangles": 432
+          }
+        ]
+      },
+      "readmission": {
+        "successorTicket": 7,
+        "firstCarryAndIdleCycleFrame": 3,
+        "picks": [
+          "worker-900011",
+          "worker-1000004"
+        ]
+      },
+      "delivery": {
+        "event": "event-29213",
+        "at": 24.599999999999994,
+        "frame": 437,
+        "ticket": 9,
+        "crate": "crate-1000006",
+        "count": 1,
+        "credit": {
+          "n": "14",
+          "d": "1"
+        },
+        "finalOpenings": [
+          1,
+          1
+        ],
+        "replacementDrained": true,
+        "pageErrors": [],
+        "httpErrors": [],
+        "consoleDiagnostics": [
+          {
+            "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+            "url": "http://127.0.0.1:5298/favicon.ico"
+          },
+          {
+            "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+            "url": "http://127.0.0.1:5298/favicon.ico"
+          },
+          {
+            "text": "THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: Device was destroyed.\nReason: destroyed",
+            "url": "http://127.0.0.1:5298/.cache/flee-mixed/vite-menu-phase-cuts/deps/chunk-4LGQLZ6N.js?v=108c2005"
+          }
+        ]
+      },
+      "evidence": {
+        "raw": "native-desert-carry16-idle21-ready-loss-20261130-extended.json",
+        "rawSha256": "e733f5510861086955894e0c6446e6aa385ff6a9d1597bf7e7eb778d216dcea2"
+      }
+    }
+  ],
+  "cpuScope": "Game, WASM and both production ports. The holds cross both orders of the resource retirement and the suspension request. A missing motor, altered idle proof and missing clock fail before submission. The candidate then sells the same onboard crate once.",
+  "regression": {
+    "passed": 246,
+    "failed": 0,
+    "skipped": 0,
+    "sha256": "db8126314c6e31af99a6533aecb72c3c5b45715f25e9d8ae84da4d2af6b180b8"
+  },
+  "productionBuild": {
+    "modules": 760,
+    "seconds": 79,
+    "sha256": "c5dfef1c80e4268e5af48f02d000fb146d475bddb935c6b101b8fce89cec651f"
+  },
+  "nextKnownFailure": {
+    "scope": "Same checkpoint with the first Carry16 READY retained before the first acquisition",
+    "at": 14.799999999999898,
+    "heldPreparedTicket": 1,
+    "workerMarkers": [
+      "pending-delivery-resources",
+      "pending-idle-resources"
+    ],
+    "error": "Native intent production failed: Native resource preparer closed",
+    "probeSha256": "001476cbee76a0d67f8665b605596cedaaf773c24b009632ffda3cb39a105de6",
+    "logSha256": "19dd9a8380fde76ea845c1b13a33446637ca9e52f7df295b0f53c5a8efe07ad9"
+  },
+  "evidence": {
+    "saveSha256": "23bf7fe19a424179f74b6505d358b6e54f8cb1936dec6b64abb80ec9edaee829",
+    "harnessSha256": "62df2fc965847759c9718ff23954c0c8acd4ed066314d7f1cced7f56faebebd4",
+    "baselineProbeSha256": "3ce26af03f3eaf07b3c282b499ed275f4c9b40ad6b83bbbdd09b5b75cae50ebf",
+    "baselineLogSha256": "8b4c4c183dedfa02d813ff9148753870321f76da430245614c419442d897796a",
+    "baselineFocalSha256": "6468776d21390bd97758e3e5e505cbb339191c3dc34fcca870d4dc0aa06ef0a6"
+  }
+}

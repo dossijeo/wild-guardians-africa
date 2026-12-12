@@ -1,0 +1,57 @@
+{
+  "date": "2026-12-02",
+  "baseCommit": "812d10b2eb487599604946aa8067f3a15b9243c8",
+  "scope": "Desierto, one civil Harvest Task14, Stop25 acquired, gate removal acquired in Game and WASM, old Draw lost before submitting the removal frame.",
+  "checks": {
+    "regression": {"passed": 301, "failed": 0, "skipped": 0, "logSha256": "b107190c2dbf2fb7c00e4dafe2f15a041109086db91d3a1c0679f6898861b413"},
+    "gateAndStopSelection": {"passed": 23, "failed": 0, "outsideFilter": 31, "logSha256": "258e9d5913ac29ca3e49de4ce710a2ad7fc2f47fbe850916a0371166654d6213"},
+    "viteProductionBuild": {"passed": true, "logSha256": "372f0c5636a7d672b38f0d40a3120f078d00cca862e2e5632cd25d4bafc59a86"}
+  },
+  "deterministic": {
+    "test": "node --test --test-name-pattern=\"after Stop25 during gate removal\" tests/native-terminal-worker-task-recovery.test.js",
+    "afterGoOrders": ["Removal FIFO still owned", "Removal FIFO released"],
+    "baseline": ["Native gate removal is outside its recoverable preparation cut", "Native intent production failed: Native resource preparer closed"],
+    "baselineLogSha256": "b85c7fc8b16f92a2022dc1eae51fa1a410c068aa462c505984909e403261af28",
+    "negatives": ["Wrong recovery hold", "Concurrent claim with another hold", "Earlier request generation", "Stale world", "Missing surviving motor", "Reintroduced retired motor", "Fence without submit or resources before resume"]
+  },
+  "physical": {
+    "entryPoint": "Continue through main, Hosted, SimulationAuthority Worker, WorldWorker and remote Draw in Edge",
+    "adapter": {"vendor": "nvidia", "architecture": "turing"},
+    "deviceLoss": "Device was destroyed",
+    "beforeLoss": {
+      "submittedFrame": 47,
+      "submittedWorldTicket": 4,
+      "stoppedAtSeconds": 11.84999999999996,
+      "pendingFrame": 48,
+      "committedRemovalTicket": 6,
+      "removalElapsedSeconds": 12.249999999999952,
+      "removalEvent": "event-29210",
+      "removedGateId": 1000000,
+      "refundCoins": 10
+    },
+    "replacement": {
+      "elapsedSeconds": 12.649999999999944,
+      "worldTicket": 6,
+      "firstSubmitSequence": 1,
+      "fences": [1, 2],
+      "fencesConfirmedRemovedGateId": 1000000,
+      "remainingStoppedGateId": 1000001,
+      "ordinaryDrawBetweenFences": {"frameSequence": 3, "publication": 147},
+      "workerId": "worker-900011",
+      "bodyId": 1,
+      "stoppedPose": {"x": -13.963590621948242, "z": 6.833415508270264, "yaw": 0.03211292251944542},
+      "pickedWorkerId": "worker-900011"
+    },
+    "readmission": {"taskId": "task-1000003", "targetId": "plant-1000002", "bodyId": 1, "worldTicket": 8},
+    "delivery": {"eventId": "event-29214", "targetId": "crate-1000004", "elapsedSeconds": 37.100000000000534, "count": 1, "coins": {"n": "14", "d": "1"}},
+    "replacementDrain": true,
+    "unexpectedErrors": 0,
+    "httpFailures": 0,
+    "artifacts": {
+      "task25-removal-after-go-nvidia-final.json": "0cbec7e42ed07ba000bae4872b167faa27be92943d9324aed0eea323eddbf390",
+      "task25-removal-after-go-device-loss.mjs": "a5437b3d8a099c46a95fc598589083d6559e197911d1ef0fe792f23168a867e6",
+      "task25-removal-save.json": "298f579cc42ff9140eb68ff68440c0de4d6db30a700af78de9881860428935b2"
+    }
+  },
+  "outsideScope": ["Multiple stopped tasks", "The period after Task14 reacquires its route"]
+}

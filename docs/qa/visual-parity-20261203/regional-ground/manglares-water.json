@@ -1,0 +1,84 @@
+{
+  "method": "Day, identical Continue save, camera and clock. Only the regional water output color is replaced by solid green. Depth, clipping and opacity stay enabled. Pixel counts therefore exclude mixed coverage and translucent borders.",
+  "save": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+  "pose": {
+    "position": [
+      76,
+      25.319999933242798,
+      37
+    ],
+    "target": [
+      60,
+      6.319999933242798,
+      0
+    ],
+    "biome": "manglares",
+    "quality": "media",
+    "clock": 100,
+    "elapsed": 533.5000000000095,
+    "pauses": [
+      "visual-comparison"
+    ],
+    "backend": "gl"
+  },
+  "pixels": 425984,
+  "webGL": {
+    "solid": 5189,
+    "nearBounds": [
+      -24,
+      -72,
+      216,
+      168
+    ],
+    "objects": [
+      {
+        "seam": false,
+        "regionalWater": true,
+        "visible": true,
+        "triangles": 2,
+        "draws": 11
+      }
+    ]
+  },
+  "webGPU": {
+    "solid": 6127,
+    "horizon": {
+      "region": {
+        "cx": 2,
+        "cz": 0,
+        "bounds": [
+          -24,
+          -120,
+          216,
+          120
+        ]
+      },
+      "revision": 3,
+      "pending": false,
+      "failed": null
+    },
+    "draw": 44
+  },
+  "samePixels": 4488,
+  "commonBbox": [
+    0,
+    0,
+    831,
+    91
+  ],
+  "referenceMask": {
+    "before": 18.728335581679193,
+    "after": 12.189631913663519
+  },
+  "intersection": {
+    "before": 16.2808229352347,
+    "after": 8.73150623885918
+  },
+  "sha256": [
+    "031cd4142c9d89af9b7946a37326ed8f2a0f8300e479169c254190c69bdb4fd1",
+    "7adfd67cf3c6fd4e649e8e92f8047bc57a66b18c6a59b1909ef53d6ee11fa833",
+    "f7aac99da2f112dbe6a797d6ab8ef3e0467cabf79e1c30c9e17e5f5209a70ce7",
+    "30b455a7f2608125ec0927de51a926f2fd87fd122e37bfd71668969e39628f29",
+    "6037fd3eac6c8c9a8ec6229d12102e4f321687f6edcc1a32a77eb2b3bc29f361"
+  ]
+}

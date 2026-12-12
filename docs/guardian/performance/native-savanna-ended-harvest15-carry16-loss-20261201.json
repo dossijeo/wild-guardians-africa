@@ -1,0 +1,153 @@
+{
+  "baseline": "a2aa6a43a567548496dde0f8715be54cfc61c5eb",
+  "scope": "One paid worker at the third dawn of Sabana 714, a fully completed Harvest Action15 and an unacquired Carry16. The archived public checkpoint was loaded with wildEngineWorldVersion 1. The QA harness holds only the original Carry16 callback before READY and explicitly destroys the device. No raid or gate.",
+  "deterministic": {
+    "cut": 1234.7999999994313,
+    "actor": "worker-16",
+    "originalPendingTicket": 9,
+    "bothRetirementOrders": true,
+    "rejectsUnsubmittedFrame": true,
+    "oldCarryCancelled": true,
+    "freshCarryPreservesSourceAction": true,
+    "onePickupAndDelivery": true,
+    "baselineTapSha256": "67c67e99b0aefff9cc6c354a4fae3ed3d5a4db924b137a33a3561586baee0dc7",
+    "initialProbeSha256": "120b70196d7c7d0fb8aa2dd32a61ba7e4ed22e7635cf275d62786cd66eae1839"
+  },
+  "physical": {
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing"
+    },
+    "floor": 1675,
+    "holdId": 668,
+    "at": 1275.4499999993943,
+    "originalRetired": true,
+    "callbacksSettled": true,
+    "oldFrame": 284,
+    "abandoned": {
+      "ticket": 9,
+      "at": 1275.4499999993943,
+      "minPublication": 1674
+    },
+    "firstReplacementFrame": 1,
+    "actionTicket": 8,
+    "endOfAction": 1275.3999999993966,
+    "phaseAge": 2.3999998569488525,
+    "harvestPick": {
+      "sampledFrame": 1,
+      "age": 2.3999998569488525,
+      "sceneHits": [
+        {
+          "height": 0.7,
+          "result": "plant-3"
+        },
+        {
+          "height": 1,
+          "result": "plant-3"
+        },
+        {
+          "height": 1.3,
+          "result": "plant-3"
+        },
+        {
+          "height": 0.4,
+          "result": "plant-3"
+        },
+        {
+          "height": 1.5,
+          "result": "plant-3"
+        }
+      ],
+      "sampledBeforeActivation": true
+    },
+    "carryPick": {
+      "actorId": "worker-16",
+      "at": 1278.6999999993914
+    },
+    "successor": {
+      "ticket": 11,
+      "bodyId": 1,
+      "at": 1278.049999999392,
+      "firstFrame": 5,
+      "crateId": "crate-18"
+    },
+    "pickup": {
+      "id": "event-57",
+      "type": "CropPicked",
+      "workerId": "worker-16",
+      "targetId": "plant-3",
+      "crateId": "crate-18",
+      "simulationTime": 1278.049999999392,
+      "presentation": {
+        "x": 87,
+        "z": -7
+      }
+    },
+    "delivery": {
+      "id": "event-58",
+      "type": "CrateDelivered",
+      "workerId": "worker-16",
+      "targetId": "crate-18",
+      "species": "platano",
+      "multiplyIncome": {
+        "n": "0",
+        "d": "1"
+      },
+      "simulationTime": 1283.499999999387
+    },
+    "credit": {
+      "n": "321",
+      "d": "1"
+    },
+    "balance": {
+      "n": "751",
+      "d": "1"
+    },
+    "drained": true,
+    "pageErrors": [],
+    "httpErrors": [],
+    "consoleDiagnostics": [
+      {
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:5298/favicon.ico"
+      },
+      {
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:5298/favicon.ico"
+      },
+      {
+        "text": "THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: Device was destroyed.\nReason: destroyed",
+        "url": "http://127.0.0.1:5298/.cache/flee-mixed/vite-menu-phase-cuts/deps/chunk-4LGQLZ6N.js?v=108c2005"
+      }
+    ]
+  },
+  "intermediate": [
+    {
+      "raw": "native-savanna-ended-harvest15-carry16-loss-20261201-extended.json",
+      "rawSha256": "69c46e9077683cdef7ed5116015aa4edbc16fc88a0307a1bf537eb437c3b3a87",
+      "result": "The resource retirement completed and the singleton bootstrap rejected the finished action."
+    },
+    {
+      "raw": "native-savanna-ended-harvest15-carry16-loss-20261201-r2-extended.json",
+      "rawSha256": "55c8f91e7df773a85aa637214531bf0e93aa4540c9b944cabbe2173963d47290",
+      "result": "The replacement submitted Action15 and acquired Carry16. The initial QA pick expected the worker at a position occupied by the live crop."
+    }
+  ],
+  "regression": {
+    "passed": 328,
+    "failed": 0,
+    "skipped": 0,
+    "sha256": "81adc08b33ca2b0a29bcf584e3b0d60bf6a8bf43b4fe07c60f642473f3a304bb"
+  },
+  "productionBuild": {
+    "modules": 760,
+    "seconds": 76,
+    "sha256": "989e9c9b9cfa9292c1c8b5304c37422554a384bc9c71bdc4933334fa37602f14"
+  },
+  "evidence": {
+    "raw": "native-savanna-ended-harvest15-carry16-loss-20261201-r3-extended.json",
+    "rawSha256": "883bfaab422c38c31a6053896e80df302fbe978de34aec1aa1850d3088cc5596",
+    "harnessSha256": "9fd28e13abc0405a71dd8ba7544845827eef691b08749c5e4895c1c53abbf9c3",
+    "saveSha256": "3967fe33273cff57dd7f4a0b1e1b5470836949d6ae4cb0555ce972578288f15e"
+  }
+}

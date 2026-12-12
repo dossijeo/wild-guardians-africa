@@ -1,0 +1,228 @@
+{
+  "date": "2026-12-02",
+  "testedCommit": "e65fa8fbd7cf8d032a8ec28a163c64a7f75b4b84",
+  "scope": "One physical Stop25 for two acquired Task14 routes during the same gate opening in Desierto. Both replacement orders use Edge and NVIDIA Turing.",
+  "fixture": {
+    "saveElapsedSeconds": 10.05,
+    "gateId": 1000000,
+    "sha256": "fd09efcde664221b7adb4c03abe90b436d1c7b93e3c40f937100d21176109130",
+    "actors": [
+      "worker-900011",
+      "worker-900012"
+    ],
+    "control": "The QA harness retains the saved tutorial-action pause until both original Task14 routes are readmitted by the replacement. It gates the tutorial resume hook and controls delivery of the removal READY or the first GPU opportunity after GO. Game, native admission, recovery fences and GPU submission use the product paths."
+  },
+  "tests": {
+    "focused": {
+      "passed": 11,
+      "filter": "replacement recovers both stopped Tasks|one removal stops two|Stop25 during gate removal",
+      "sha256": "8282df6ed95276362177864c3e2c02a4468cf9004a22b61c795ef1626df81f89"
+    },
+    "deterministicRegression": {
+      "passed": 128,
+      "sha256": "853b989eedae6803c98f1e7ccea99d3aa211737ad8f237564d5788368be961ff"
+    },
+    "productionBuild": {
+      "passed": true,
+      "sha256": "ebb9da7fdcdb06741f2d9469ba5e8df553cb5531d79adedd8c474a8c86f0ae0d"
+    }
+  },
+  "physical": [
+    {
+      "order": "READY retained before FIFO and delivered after Draw loss",
+      "evaluatedSourceFrame": 39,
+      "stoppedWorldTicket": 6,
+      "oldMotorOpening": 0.0833333358168602,
+      "firstReplacementFrame": 1,
+      "appliedWorldTicket": 6,
+      "ordinaryFrameBetweenFences": 4,
+      "lateReady": 1,
+      "removal": null,
+      "refundCoins": 0,
+      "fences": [
+        {
+          "fenceId": 1,
+          "holdId": 18,
+          "firstSubmittedSequence": 1,
+          "removedGateId": null
+        },
+        {
+          "fenceId": 2,
+          "holdId": 18,
+          "firstSubmittedSequence": 1,
+          "removedGateId": null
+        }
+      ],
+      "bothFencesMembers": [
+        {
+          "actorId": "worker-900011",
+          "bodyId": 1,
+          "assignmentSequence": 3,
+          "pose": {
+            "age": 0,
+            "x": -15.600000381469727,
+            "z": 6.199999809265137,
+            "yaw": -0.058755822479724884,
+            "phase": 0,
+            "runPhase": 0,
+            "walkPhase": 0,
+            "carryPhase": 0,
+            "arrived": 0
+          },
+          "relativeTime": 0,
+          "gateIds": [
+            1000000
+          ]
+        },
+        {
+          "actorId": "worker-900012",
+          "bodyId": 2,
+          "assignmentSequence": 4,
+          "pose": {
+            "age": 0,
+            "x": -14.246024131774902,
+            "z": 3.2538533210754395,
+            "yaw": 0.07369428128004074,
+            "phase": 0,
+            "runPhase": 0,
+            "walkPhase": 0.07500000298023224,
+            "carryPhase": 0,
+            "arrived": 0
+          },
+          "relativeTime": 0,
+          "gateIds": [
+            1000000
+          ]
+        }
+      ],
+      "picking": [
+        "worker-900011",
+        "worker-900012"
+      ],
+      "readmitted": [
+        {
+          "actorId": "worker-900011",
+          "bodyId": 1,
+          "taskId": "task-1000003",
+          "targetId": "plant-1000001",
+          "generation": 7
+        },
+        {
+          "actorId": "worker-900012",
+          "bodyId": 2,
+          "taskId": "task-1000004",
+          "targetId": "plant-1000002",
+          "generation": 7
+        }
+      ],
+      "resumedElapsedSeconds": 10.199999999999998,
+      "replacementDrained": true,
+      "unexpectedDiagnostics": 0,
+      "rawSha256": "12576eb3eb2610d8a3e57b7768a2ba313a64d1e6318ebb34cada53f66efb4321",
+      "screenshotSha256": "500cf1d17fc5e711f581c82f7ff558b34669a926ce7a16bd7713bbb74c0a053d",
+      "harnessSha256": "a491e772d8b17b6c2cd33ef08bb7d752d94b24fc26938362c958e78f63e857bf"
+    },
+    {
+      "order": "After removal GO, before its first GPU submit",
+      "evaluatedSourceFrame": 40,
+      "stoppedWorldTicket": 6,
+      "oldMotorOpening": 0.0833333358168602,
+      "firstReplacementFrame": 1,
+      "appliedWorldTicket": 8,
+      "ordinaryFrameBetweenFences": 3,
+      "lateReady": null,
+      "removal": {
+        "worldTicket": 8,
+        "heldUnsubmittedFrame": 41,
+        "previousSubmittedFrame": 40,
+        "event": "event-29208",
+        "removedGateId": 1000000,
+        "refundCoins": 10
+      },
+      "refundCoins": 10,
+      "fences": [
+        {
+          "fenceId": 1,
+          "holdId": 18,
+          "firstSubmittedSequence": 1,
+          "removedGateId": 1000000
+        },
+        {
+          "fenceId": 2,
+          "holdId": 18,
+          "firstSubmittedSequence": 1,
+          "removedGateId": 1000000
+        }
+      ],
+      "bothFencesMembers": [
+        {
+          "actorId": "worker-900011",
+          "bodyId": 1,
+          "assignmentSequence": 3,
+          "pose": {
+            "age": 0,
+            "x": -15.600000381469727,
+            "z": 6.199999809265137,
+            "yaw": -0.058755822479724884,
+            "phase": 0,
+            "runPhase": 0,
+            "walkPhase": 0,
+            "carryPhase": 0,
+            "arrived": 0
+          },
+          "relativeTime": 0,
+          "gateIds": []
+        },
+        {
+          "actorId": "worker-900012",
+          "bodyId": 2,
+          "assignmentSequence": 4,
+          "pose": {
+            "age": 0,
+            "x": -14.246024131774902,
+            "z": 3.2538533210754395,
+            "yaw": 0.07369428128004074,
+            "phase": 0,
+            "runPhase": 0,
+            "walkPhase": 0.07500000298023224,
+            "carryPhase": 0,
+            "arrived": 0
+          },
+          "relativeTime": 0,
+          "gateIds": []
+        }
+      ],
+      "picking": [
+        "worker-900011",
+        "worker-900012"
+      ],
+      "readmitted": [
+        {
+          "actorId": "worker-900011",
+          "bodyId": 1,
+          "taskId": "task-1000003",
+          "targetId": "plant-1000001",
+          "generation": 7
+        },
+        {
+          "actorId": "worker-900012",
+          "bodyId": 2,
+          "taskId": "task-1000004",
+          "targetId": "plant-1000002",
+          "generation": 7
+        }
+      ],
+      "resumedElapsedSeconds": 10.199999999999998,
+      "replacementDrained": true,
+      "unexpectedDiagnostics": 0,
+      "rawSha256": "ef6310c3cfc0fef69f77cad35b98234481277ff55289ec804fc2054128dad71f",
+      "screenshotSha256": "b17de9e7bc2dd23beea74fef99040522bcc3255b3299b09b41aa6758b2e4a821",
+      "harnessSha256": "7ceee275c37c068bb3298db5458ee7aedd9b89f0c1579af4d21f103bdde6de90"
+    }
+  ],
+  "limits": [
+    "Stops acquired in separate tickets after the gate reaches its fully open pose",
+    "Completion of two deliveries after readmission",
+    "Cadence"
+  ]
+}

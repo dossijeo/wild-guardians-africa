@@ -1,0 +1,314 @@
+{
+  "save": "../saves/gran-canon.json.gz",
+  "saveSha256": "21e1413aab9087fee26d36ab9d2df74c469fbb15d586f5339ddd2cd31723fdf2",
+  "quality": "media",
+  "framebuffer": [
+    832,
+    512
+  ],
+  "conditions": "Nighttime Continue with its original save clock. After the ordinary WebGPU environment faded in, QA paused via the main game and restored WebGL at the same time and elapsed. Same two cameras and magenta water ID pass as the river control. Control includes matching native and WebGL bed samples across the original 25 regions. A separate daytime fixture with frozen input failed before revealing the scene and is excluded.",
+  "rows": [
+    {
+      "phase": "night",
+      "variant": "baseline",
+      "camera": 0,
+      "pose": {
+        "eye": [
+          -45,
+          7.8,
+          130
+        ],
+        "look": [
+          -53.5,
+          3.28,
+          119.5
+        ]
+      },
+      "time": 370.250000000016,
+      "elapsed": 370.2499999999773,
+      "draw": 46,
+      "drawClock": 370.2499999999773,
+      "maskDraw": 54,
+      "materialClock": 370.2499694824219,
+      "environmentAt": 367,
+      "night": 1,
+      "referenceWaterClock": 240.66249999998527,
+      "maskIoU": 0.852692839546874,
+      "zones": {
+        "both": {
+          "pixels": 186223,
+          "mae": 3.6184,
+          "lumaGL": 36.4496,
+          "lumaGPU": 39.0855
+        },
+        "union": {
+          "pixels": 218394,
+          "mae": 6.9412,
+          "lumaGL": 40.5933,
+          "lumaGPU": 39.3565
+        },
+        "reference": {
+          "pixels": 186223,
+          "mae": 3.6184,
+          "lumaGL": 36.4496,
+          "lumaGPU": 39.0855
+        },
+        "gpuOnly": {
+          "pixels": 32171,
+          "mae": 26.175,
+          "lumaGL": 64.5794,
+          "lumaGPU": 40.9251
+        },
+        "refOnly": {
+          "pixels": 0,
+          "mae": null,
+          "lumaGL": null,
+          "lumaGPU": null
+        }
+      },
+      "referenceNight": 1,
+      "eyeSent": 46,
+      "eyeSubmitted": 46,
+      "waterMaskProvenance": [
+        {
+          "camera": {
+            "eye": [
+              -45,
+              7.8,
+              130
+            ],
+            "look": [
+              -53.5,
+              3.28,
+              119.5
+            ]
+          },
+          "materialTime": 240.66249999998527
+        },
+        {
+          "camera": {
+            "eye": [
+              -45,
+              7.8,
+              130
+            ],
+            "look": [
+              -53.5,
+              3.28,
+              119.5
+            ]
+          },
+          "materialTime": 370.2499694824219
+        }
+      ]
+    },
+    {
+      "phase": "night",
+      "variant": "baseline",
+      "camera": 1,
+      "pose": {
+        "eye": [
+          -57,
+          7,
+          124
+        ],
+        "look": [
+          -48,
+          3.28,
+          120
+        ]
+      },
+      "time": 370.250000000016,
+      "elapsed": 370.2499999999773,
+      "draw": 62,
+      "drawClock": 370.2499999999773,
+      "maskDraw": 71,
+      "materialClock": 370.2499694824219,
+      "environmentAt": 367,
+      "night": 1,
+      "referenceWaterClock": 240.66249999998527,
+      "maskIoU": 0.8231884057971014,
+      "zones": {
+        "both": {
+          "pixels": 250772,
+          "mae": 4.6683,
+          "lumaGL": 37.4371,
+          "lumaGPU": 40.8689
+        },
+        "union": {
+          "pixels": 304635,
+          "mae": 7.5884,
+          "lumaGL": 40.1155,
+          "lumaGPU": 40.9532
+        },
+        "reference": {
+          "pixels": 250772,
+          "mae": 4.6683,
+          "lumaGL": 37.4371,
+          "lumaGPU": 40.8689
+        },
+        "gpuOnly": {
+          "pixels": 53863,
+          "mae": 21.184,
+          "lumaGL": 52.5853,
+          "lumaGPU": 41.3456
+        },
+        "refOnly": {
+          "pixels": 0,
+          "mae": null,
+          "lumaGL": null,
+          "lumaGPU": null
+        }
+      },
+      "referenceNight": 1,
+      "eyeSent": 48,
+      "eyeSubmitted": 48,
+      "waterMaskProvenance": [
+        {
+          "camera": {
+            "eye": [
+              -57,
+              7,
+              124
+            ],
+            "look": [
+              -48,
+              3.28,
+              120
+            ]
+          },
+          "materialTime": 240.66249999998527
+        },
+        {
+          "camera": {
+            "eye": [
+              -57,
+              7,
+              124
+            ],
+            "look": [
+              -48,
+              3.28,
+              120
+            ]
+          },
+          "materialTime": 370.2499694824219
+        }
+      ]
+    }
+  ],
+  "control": {
+    "stats": [
+      {
+        "cx": -1,
+        "cz": 1,
+        "n": 5148,
+        "bytes": 20592,
+        "differ": 0,
+        "peak": 0,
+        "partial": 407,
+        "level": 3.2799999713897705,
+        "pointMs": 8.421800000000076,
+        "gridMs": 7.394999999999982,
+        "same": true
+      },
+      {
+        "cx": -1,
+        "cz": 2,
+        "n": 3960,
+        "bytes": 15840,
+        "differ": 0,
+        "peak": 0,
+        "partial": 492,
+        "level": 3.2799999713897705,
+        "pointMs": 2.6147999999999456,
+        "gridMs": 2.8600000000000136,
+        "same": true
+      },
+      {
+        "cx": -1,
+        "cz": 3,
+        "n": 4851,
+        "bytes": 19404,
+        "differ": 0,
+        "peak": 0,
+        "partial": 492,
+        "level": 3.2799999713897705,
+        "pointMs": 0.8051000000000386,
+        "gridMs": 0.7608999999999924,
+        "same": true
+      },
+      {
+        "cx": -1,
+        "cz": 4,
+        "n": 4158,
+        "bytes": 16632,
+        "differ": 0,
+        "peak": 0,
+        "partial": 379,
+        "level": 3.2799999713897705,
+        "pointMs": 0.7446999999999662,
+        "gridMs": 0.6211000000000695,
+        "same": true
+      },
+      {
+        "cx": -1,
+        "cz": 5,
+        "n": 1584,
+        "bytes": 6336,
+        "differ": 0,
+        "peak": 0,
+        "partial": 212,
+        "level": 3.2799999713897705,
+        "pointMs": 0.36809999999991305,
+        "gridMs": 0.4048000000000229,
+        "same": true
+      },
+      {
+        "cx": 0,
+        "cz": 1,
+        "n": 703,
+        "bytes": 2812,
+        "differ": 0,
+        "peak": 0,
+        "partial": 83,
+        "level": 3.2799999713897705,
+        "pointMs": 0.12889999999993051,
+        "gridMs": 0.11960000000021864,
+        "same": true
+      },
+      {
+        "cx": 0,
+        "cz": 4,
+        "n": 585,
+        "bytes": 2340,
+        "differ": 0,
+        "peak": 0,
+        "partial": 95,
+        "level": 3.2799999713897705,
+        "pointMs": 0.10249999999996362,
+        "gridMs": 0.08629999999993743,
+        "same": true
+      },
+      {
+        "cx": 0,
+        "cz": 5,
+        "n": 2277,
+        "bytes": 9108,
+        "differ": 0,
+        "peak": 0,
+        "partial": 224,
+        "level": 3.2799999713897705,
+        "pointMs": 0.3170999999999822,
+        "gridMs": 0.28920000000016444,
+        "same": true
+      }
+    ],
+    "bankPoint": {
+      "rank": 0,
+      "x": -53.484593073527016,
+      "y": 3.2799999713897705,
+      "z": 119.5
+    }
+  }
+}

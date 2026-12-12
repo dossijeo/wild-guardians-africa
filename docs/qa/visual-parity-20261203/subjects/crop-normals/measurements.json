@@ -1,0 +1,410 @@
+{
+  "baselineRoster": "5a360f82b",
+  "canvas": [
+    832,
+    512
+  ],
+  "sampling": "WebGL and WebGPU material-ID intersection, four-neighbour erosion; sRGB RGB MAE and linear Rec.709 luminance.",
+  "subjects": {
+    "young": {
+      "save": "../desert-millet-harvest.json.gz",
+      "sha256": "5eec424feb5b75dd3f9f1cc3ba63ec3443c17dd7e4d994801396eefb6fb1c1fd",
+      "pose": {
+        "position": [
+          -10.9,
+          19.628699493408202,
+          10.5
+        ],
+        "target": [
+          -14,
+          17.978699493408204,
+          5.7
+        ],
+        "biome": "desierto",
+        "quality": "media",
+        "clock": 109.39999999999947,
+        "elapsed": 19.39999999999992,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "rect": {
+        "left": 350,
+        "top": 286,
+        "width": 136,
+        "height": 111
+      },
+      "webGLMaterials": [
+        {
+          "draws": 10,
+          "piece": "crop",
+          "name": "atlas_1",
+          "surface": null,
+          "art": false,
+          "material": "MeshStandardMaterial",
+          "keys": [
+            "blessingInstance",
+            "shader"
+          ],
+          "texture": 2048,
+          "roughness": 0.91,
+          "metalness": 0,
+          "shader": true
+        },
+        {
+          "draws": 10,
+          "piece": "crop",
+          "name": "atlas_1",
+          "surface": null,
+          "art": false,
+          "material": "MeshStandardMaterial",
+          "keys": [
+            "blessingInstance",
+            "shader"
+          ],
+          "texture": 2048,
+          "roughness": 0.91,
+          "metalness": 0,
+          "shader": true
+        }
+      ],
+      "draws": [
+        {
+          "sequence": 64,
+          "crops": {
+            "closed": false,
+            "ready": true,
+            "bridgeReady": true,
+            "confirmedPlants": 2,
+            "provisional": 0,
+            "provisionalHistorySaturated": false,
+            "plants": 2,
+            "batches": 2,
+            "activeStages": [
+              25,
+              29
+            ],
+            "activeBridges": [],
+            "failure": null
+          },
+          "errors": []
+        },
+        {
+          "sequence": 63,
+          "crops": {
+            "closed": false,
+            "ready": true,
+            "bridgeReady": true,
+            "confirmedPlants": 2,
+            "provisional": 0,
+            "provisionalHistorySaturated": false,
+            "plants": 2,
+            "batches": 2,
+            "activeStages": [
+              25,
+              29
+            ],
+            "activeBridges": [],
+            "failure": null
+          },
+          "errors": []
+        },
+        {
+          "sequence": 65,
+          "crops": {
+            "closed": false,
+            "ready": true,
+            "bridgeReady": true,
+            "confirmedPlants": 2,
+            "provisional": 0,
+            "provisionalHistorySaturated": false,
+            "plants": 2,
+            "batches": 2,
+            "activeStages": [
+              25,
+              29
+            ],
+            "activeBridges": [],
+            "failure": null
+          },
+          "errors": []
+        }
+      ],
+      "metrics": {
+        "common": 3636,
+        "rgbMae": [
+          8.77933626696003,
+          5.393839383938395
+        ],
+        "linearY": [
+          0.08532919505229306,
+          0.07071955787761863,
+          0.07545678446073649
+        ]
+      },
+      "maskSource": "crop-young-before-mask"
+    },
+    "harvest": {
+      "save": "../desert-millet-harvest.json.gz",
+      "sha256": "5eec424feb5b75dd3f9f1cc3ba63ec3443c17dd7e4d994801396eefb6fb1c1fd",
+      "pose": {
+        "position": [
+          -10.9,
+          19.628699493408202,
+          18.6
+        ],
+        "target": [
+          -14,
+          17.978699493408204,
+          13.8
+        ],
+        "biome": "desierto",
+        "quality": "media",
+        "clock": 109.39999999999947,
+        "elapsed": 19.39999999999992,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "rect": {
+        "left": 320,
+        "top": 150,
+        "width": 360,
+        "height": 245
+      },
+      "webGLMaterials": [
+        {
+          "draws": 12,
+          "piece": "crop",
+          "name": "atlas_1",
+          "surface": null,
+          "art": false,
+          "material": "MeshStandardMaterial",
+          "keys": [
+            "blessingInstance",
+            "shader"
+          ],
+          "texture": 2048,
+          "roughness": 0.91,
+          "metalness": 0,
+          "shader": true
+        },
+        {
+          "draws": 12,
+          "piece": "crop",
+          "name": "atlas_1",
+          "surface": null,
+          "art": false,
+          "material": "MeshStandardMaterial",
+          "keys": [
+            "blessingInstance",
+            "shader"
+          ],
+          "texture": 2048,
+          "roughness": 0.91,
+          "metalness": 0,
+          "shader": true
+        }
+      ],
+      "draws": [
+        {
+          "sequence": 62,
+          "crops": {
+            "closed": false,
+            "ready": true,
+            "bridgeReady": true,
+            "confirmedPlants": 2,
+            "provisional": 0,
+            "provisionalHistorySaturated": false,
+            "plants": 2,
+            "batches": 2,
+            "activeStages": [
+              25,
+              29
+            ],
+            "activeBridges": [],
+            "failure": null
+          },
+          "errors": []
+        },
+        {
+          "sequence": 68,
+          "crops": {
+            "closed": false,
+            "ready": true,
+            "bridgeReady": true,
+            "confirmedPlants": 2,
+            "provisional": 0,
+            "provisionalHistorySaturated": false,
+            "plants": 2,
+            "batches": 2,
+            "activeStages": [
+              25,
+              29
+            ],
+            "activeBridges": [],
+            "failure": null
+          },
+          "errors": []
+        },
+        {
+          "sequence": 63,
+          "crops": {
+            "closed": false,
+            "ready": true,
+            "bridgeReady": true,
+            "confirmedPlants": 2,
+            "provisional": 0,
+            "provisionalHistorySaturated": false,
+            "plants": 2,
+            "batches": 2,
+            "activeStages": [
+              25,
+              29
+            ],
+            "activeBridges": [],
+            "failure": null
+          },
+          "errors": []
+        }
+      ],
+      "metrics": {
+        "common": 4002,
+        "rgbMae": [
+          8.934616025320674,
+          6.860819590204898
+        ],
+        "linearY": [
+          0.07832492512850787,
+          0.06826192026272335,
+          0.06671850392382976
+        ]
+      },
+      "maskSource": "crop-mask"
+    },
+    "bridge": {
+      "save": "desert-millet-bridge.json.gz",
+      "sha256": "a58e1b58248a669940c10866130d065340296d6682d6f93afe01edac276208a8",
+      "pose": {
+        "position": [
+          -14.700000000000001,
+          18.057022285461425,
+          5
+        ],
+        "target": [
+          -17.8,
+          16.407022285461426,
+          0.2
+        ],
+        "biome": "desierto",
+        "quality": "media",
+        "clock": 132.3499999999994,
+        "elapsed": 42.35000000000098,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "rect": {
+        "left": 352,
+        "top": 249,
+        "width": 123,
+        "height": 149
+      },
+      "webGLMaterials": [
+        {
+          "bridge": true,
+          "normalAtlas": 1024,
+          "draws": 12,
+          "piece": "crop",
+          "name": "atlas_1",
+          "surface": null,
+          "art": false,
+          "material": "MeshStandardMaterial",
+          "keys": [
+            "blessingInstance",
+            "shader"
+          ],
+          "texture": 2048,
+          "roughness": 0.91,
+          "metalness": 0,
+          "shader": true
+        }
+      ],
+      "draws": [
+        {
+          "sequence": 47,
+          "crops": {
+            "closed": false,
+            "ready": true,
+            "bridgeReady": true,
+            "confirmedPlants": 1,
+            "provisional": 0,
+            "provisionalHistorySaturated": false,
+            "plants": 1,
+            "batches": 1,
+            "activeStages": [],
+            "activeBridges": [
+              20
+            ],
+            "failure": null
+          },
+          "errors": []
+        },
+        {
+          "sequence": 47,
+          "crops": {
+            "closed": false,
+            "ready": true,
+            "bridgeReady": true,
+            "confirmedPlants": 1,
+            "provisional": 0,
+            "provisionalHistorySaturated": false,
+            "plants": 1,
+            "batches": 1,
+            "activeStages": [],
+            "activeBridges": [
+              20
+            ],
+            "failure": null
+          },
+          "errors": []
+        },
+        {
+          "sequence": 48,
+          "crops": {
+            "closed": false,
+            "ready": true,
+            "bridgeReady": true,
+            "confirmedPlants": 1,
+            "provisional": 0,
+            "provisionalHistorySaturated": false,
+            "plants": 1,
+            "batches": 1,
+            "activeStages": [],
+            "activeBridges": [
+              20
+            ],
+            "failure": null
+          },
+          "errors": []
+        }
+      ],
+      "metrics": {
+        "common": 3907,
+        "rgbMae": [
+          8.705059295281972,
+          5.484600290077638
+        ],
+        "linearY": [
+          0.08522095664336027,
+          0.07391478602597538,
+          0.07568676926697647
+        ]
+      },
+      "maskSource": "crop-bridge-mask"
+    }
+  }
+}

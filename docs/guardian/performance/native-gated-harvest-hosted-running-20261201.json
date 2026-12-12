@@ -1,0 +1,100 @@
+{
+  "revision": "f786fce6f10a19995cde51c72c0384e8ed594794",
+  "baseRevision": "9039b8c5e11641df2ca0f3352029dd00d214fe84",
+  "fixture": "Desert 983 continued during the original gated Harvest15",
+  "fixtureSha256": "f8c9b05cb6f5dc7d55e70ee580dbce0cf0459a205dedef89261e8a0ece963ece",
+  "browser": {
+    "name": "Microsoft Edge",
+    "backend": "WebGPU Worker",
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "controls": "Independent runs from the same public checkpoint with an active simulation clock at the measured cut. QA injected a real uncaught exception in Hosted between commands. The harness briefly held the replacement for first-pose comparison before resuming the ordinary clock.",
+  "base": {
+    "rawSha256": "3b787657213c74302aa20142fe3b3671fe622b49ba945fbbf5797901f2319111",
+    "cut": {
+      "sequence": 178,
+      "elapsed": 23.49999999999998
+    },
+    "savedElapsed": 22.89999999999997,
+    "pauses": [],
+    "sharedDispatchValue": 370,
+    "failureToWindowMs": 0.77001953125,
+    "inFlightAtInjection": false,
+    "queuedAtInjection": 0,
+    "usedSavedGameFallback": true
+  },
+  "candidate": {
+    "rawSha256": "ec849c6cb9d7b3d15f870695fe357916d165863ec8811625979c10f307a0dc66",
+    "cut": {
+      "sequence": 178,
+      "elapsed": 23.899999999999984
+    },
+    "savedElapsed": 22.89999999999997,
+    "pauses": [],
+    "sharedDispatchValue": 371,
+    "failureToWindowMs": 0.880126953125,
+    "inFlightAtInjection": false,
+    "queuedAtInjection": 0,
+    "usedSavedGameFallback": false,
+    "receiptBase": 178,
+    "draw": {
+      "sequence": 17,
+      "elapsed": 23.899999999999984,
+      "bodyId": 1,
+      "originalBodyId": 1,
+      "age": 0,
+      "epoch": "62b6a798-dfb1-4e81-bcc1-57f529dca89d/1",
+      "pose": {
+        "x": -14,
+        "z": 11.800000190734863
+      },
+      "walkPhase": 19.070768976570378,
+      "runPhase": 23.25,
+      "carryPhase": 9.5,
+      "actionRemaining": 1.2999999999999843
+    },
+    "faultToFirstDrawMs": 15134.739990234375,
+    "retiredDrawDrainedBeforeReplacement": true,
+    "replacementDrained": true,
+    "wire": {
+      "fullPackets": 1,
+      "deltaPackets": 11,
+      "firstFullCheckpointJsonBytes": 330288,
+      "smallestDeltaCheckpointJsonBytes": 3600,
+      "largestDeltaCheckpointJsonBytes": 3609
+    },
+    "settlement": {
+      "picks": 1,
+      "deliveries": 1,
+      "time": 38.90000000000069,
+      "credit": {
+        "n": "14",
+        "d": "1"
+      },
+      "balance": {
+        "n": "177",
+        "d": "1"
+      }
+    }
+  },
+  "interruptedRun": {
+    "rawSha256": "e5e09bf64616fc9421011e73f743b502084a6a8a683f521489091e4277ddd00c",
+    "cut": {
+      "sequence": 180,
+      "elapsed": 23.54999999999998
+    },
+    "command": "advance",
+    "commandAfterInjectionMs": 1.47998046875,
+    "scope": "An additional advance reached the authority before Window handled the exception. The harness stopped at its settled-cut assertion. This run does not qualify fallback or recovery with work in flight."
+  },
+  "regression": {
+    "testsPassed": 171,
+    "testsFailed": 0,
+    "testsSkipped": 0,
+    "testLogSha256": "d6ac594c7854dc7fad678e5a26cc59f00f2887c072447643e9891d4b604baea0",
+    "productionBuild": true,
+    "buildLogSha256": "23e722c5b1a0890ff1dc21d5ecf4ffc83d58e258165a3f608b0cb69f0cb3b5e9"
+  },
+  "scope": "The recovery receipt belongs to a full, restorable publication of an ordinary advance. Hosted replacement still requires an isolated Window and an idle, sealable dispatch token. The control covers Harvest15 with one worker in Desert 983. In-flight work and states without an exact native capture remain open."
+}

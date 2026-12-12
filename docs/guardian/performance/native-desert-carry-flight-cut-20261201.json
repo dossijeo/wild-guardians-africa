@@ -1,0 +1,516 @@
+{
+  "scope": "Desert daytime RaidSpawned while an acquired Carry16 owns a worker and two gate clocks. Game, canonical WASM, real authority messages and remote Draw Host with deterministic GPU queue.",
+  "baseCommit": "b7595c8a8195da7a4d3b144489924728e75073e3",
+  "input": {
+    "save": ".cache/carry-disk/moving-gate.save.json",
+    "sha256": "315c5e6807cfdabf408962f25bb6736f10d9a84f966a14e4d7f0d888168a081e",
+    "elapsed": 14.599999999999902,
+    "worker": "worker-900011",
+    "crate": "crate-1000004",
+    "carryBody": 1,
+    "changeToScenario": "Schedule a one-warthog daytime raid at saved game time plus 0.20 seconds or 0.65 seconds. Retain the saved crate, gates, body source and ledger."
+  },
+  "canonical": {
+    "lastCompletedAdvance": 14.774999999999904,
+    "firstError": "Transporte nativo inválido",
+    "cause": "RaidSpawned follows the ordinary drop path. The detached crate and removed resource admission leave a stale worker.nativeDelivery, so snapshot serialization rejects the interrupted advance.",
+    "semanticControl": {
+      "change": "Delete only the stale delivery marker when Game drops the crate. Annotate the existing execution rejection before and after reconciliation.",
+      "events": ["CrateDropped", "RaidSpawned"],
+      "elapsed": 14.799999999999905,
+      "outerGateOpening": 0.5000000000000012,
+      "carryStillReadableAtBirth": true,
+      "carryReceivedRevocation": false,
+      "carryStillDrawn": true,
+      "nextError": "Native game execution still requires projection for this intention class (after reconcile)",
+      "carryReadableAfterReconcile": false,
+      "crate": "The same undelivered crate lies at the executed worker x/z without a carrier or credit."
+    }
+  },
+  "privatePreview": {
+    "change": "Add nativeDeliveryBodyCurrent to the existing Stop25 source predicate for this standalone probe. Compile against the unchanged canonical dependency set.",
+    "wasmSha256": "ffdc2593423cf8740c4d5b19962aa99abb4a86160bfc6e49a81736efa3c3f15a",
+    "canonicalStageResult": 0,
+    "previewStageResult": 1,
+    "foreignGenerationStageResult": 0,
+    "rows": [
+      {"elapsed": 14.799999999999905, "body": 1, "pose": [-14, 13.800000190734863, 3.1289300706129217], "affectedGates": [[1000001, 0.5000000000000012], [1000000, 0]]},
+      {"elapsed": 15.249999999999911, "body": 1, "pose": [-13.997948716376253, 13.638013178182938, 3.1289300706129217], "affectedGates": [[1000000, 0]]}
+    ],
+    "cancelPreservesCarryWorldClock": true,
+    "limit": "The probe stages and cancels. It carries no commit or Draw permission. Canonical code and binaries are unchanged."
+  },
+  "privateNativeHandoff": {
+    "baseCommit": "807659e94c3a54d219fc152dacc0fa32add2ffd5",
+    "scope": "The real Game and Draw test Host acquire Carry16 from the same save and produce the drop and raid facts. After that cut the probe invokes native Stop25 and Home18 directly against a private standalone, without prepared Draw packets for those two acquisitions.",
+    "body": 1,
+    "crate": "crate-1000004",
+    "raidSpawnEvent": "event-29212",
+    "home": {"villageId": 1, "x": -5.800000000000001, "z": 0.2},
+    "order": ["CrateDropped and RaidSpawned at the existing Game boundary", "Commit Stop25 against its own prepared ticket", "Declare Home from the stopped Carry and dormant native crate", "Apply the single queued CrateDropped fact to WASM", "Commit the causal clock at the same time", "Stage and commit Home18", "Begin native route execution"],
+    "rows": [
+      {
+        "raidDelay": 0.2,
+        "elapsed": 14.799999999999905,
+        "stopTicket": 4,
+        "homeTicket": 5,
+        "committedGateOpenings": [[1000001, 0.5000000000000012], [1000000, 0]],
+        "homeOrigin": [-14, 13.800000190734863, 3.1289300706129217],
+        "phases": [23.25, 9.48611084620158, 9.5],
+        "homePositionAfter005": [-13.924114822096836, 13.707040845994243]
+      },
+      {
+        "raidDelay": 0.65,
+        "elapsed": 15.249999999999911,
+        "stopTicket": 4,
+        "homeTicket": 5,
+        "committedGateOpenings": [[1000000, 0]],
+        "homeOrigin": [-13.997948716376253, 13.638013178182938, 3.1289300706129217],
+        "phases": [23.25, 9.48611084620158, 9.725000000000012],
+        "homePositionAfter005": [-13.916420914108325, 13.549960821841031]
+      }
+    ],
+    "preserved": "Both Home acquisitions carry the exact stopped pose, all three phases, and run budget 40. Native Home moves the single body by 0.12 m over the next 0.05 s at 2.4 m/s. Carry is no longer executable and the dropped crate remains undelivered without a ledger change.",
+    "negativeControls": {
+      "canonicalStopStage": 0,
+      "foreignRouteGenerationStage": 0,
+      "wrongPreparedTicketCommit": -9,
+      "homeBeforeCommittedStop": "Reject before commit and after cancellation. Cancelling leaves Carry executable.",
+      "foreignHome": "Wrong session, assignment, held generation, crate, missing raid event and the Task flight entry point all reject. Exact repetition is idempotent and a different event or refuge cannot claim the request.",
+      "flushDropBeforeHome": "The production flush consumes exactly one crate fact, but the prototype's Home declaration then rejects with -2 because the crate is already active. The successful order preserves the same Home request across that flush."
+    },
+    "validation": "Four verified runs on 807659e94: canonical comparison, two positive native cuts and the early-crate negative. One-day raid scheduling and removal of the stale presentation marker are test overlays.",
+    "evidenceRoot": ".cache/carry-flight-handoff/",
+    "evidenceSha256": {
+      "build.py": "7e6a11dc941d952607e1a4e6626815e7c5a5ba75ed59dd9c8e16069a493f99a2",
+      "loader.mjs": "9d1e11c3a09e15dbf7dd672970e7c9994df9718bb347351f5067a22cbf2c759c",
+      "control.mjs": "9f4b311394072f112ece0c51bee2e999dc206c21bb5297960697d7204ed69356",
+      "spatial-savanna.wasm": "a3b42b7b8e19557e8aaaa5592ec323aaff8819e0a53051589f2c144c66b847f8",
+      "base.json": "f361ae40e1fe3e04019e5b311d01a1074f456b1fa6a701073d095706f6063134",
+      "candidate-0.json": "8f8bb7520c2b3cbc01a165c3bd240e6d4fa00307e9ac2cfbf880ed159c971d3d",
+      "candidate-1.json": "a4fb805a6dfb387a6fcce2fcfb03425722cedee585682a4204cd5ba66bbb0739",
+      "early.json": "b905d13d1abd27f808a48ddeacdd7a14ff3e8c65d671589167e32590b03f6c8e"
+    }
+  },
+  "canonicalNativeHandoff": {
+    "revision": "0736c05bf",
+    "scope": "Native Stop25 source and Home request. The authority still needs to bind the normal RaidSpawned and CrateDropped publication to the prepared Draw packet.",
+    "stage": "Kind25 mode1 requires resource capture and the acquired Carry route identity plus the exact crate and raid event. Existing mode0 remains the Task source. The two sources reject each other.",
+    "commit": "Only the bound stop entry point can consume mode1. Its stage cannot be translated to a different effective time. The stopped route retains the crate and event separately from the route identity.",
+    "home": "Only that stopped delivery can establish Home. The test checks cancellation, mismatched crate and event including a high 32-bit event word, generic commit, foreign prepared ticket, same-request repetition and preservation of body and phases.",
+    "abi": {
+      "additions": ["nav_carry_flight_stop_proposal_source_matches", "nav_intent_stopped_delivery_flight_request"],
+      "previousStandaloneExportsAndImportsPreserved": true,
+      "previousPthreadPublicFunctionsPreserved": true,
+      "standaloneExports": 953,
+      "pthreadPublicFunctions": 959
+    },
+    "binarySha256": {
+      "src/world/wild-engine/spatial-savanna.wasm": "9765da3061747013893288b44d663b3c1c3a8ec66004cc47bf8036ae32909346",
+      "public/wild-engine/spatial-threaded.wasm": "752bd2768cfe33b591dd2d3d9d18e0845463ae2e1da84ba96f73e46e1d6b2f02",
+      "public/wild-engine/spatial-threaded.mjs": "e20a20cedbdcf8467f785a97d9dc79d400ff0ac3fef977bf79475fe523e91a4a"
+    },
+    "checks": ["Native route stop suite on standalone and pthread", "The directed Desert probes acquire Home at both gate cuts using canonical standalone", "The early-crate negative remains rejected with canonical standalone"],
+    "desertProbeSha256": {
+      ".cache/carry-flight-handoff/product/loader.mjs": "619cadedaaee1f0f2aff16b6e3ac1f5b0019a690b1aa6433c0f75f397fae68ac",
+      ".cache/carry-flight-handoff/product/desert-0.json": "fe0e56d2c260c22cd5c0e347b46d06d4cd123b4b2ab3e2ed7e32dbc05a487efc",
+      ".cache/carry-flight-handoff/product/desert-1.json": "8586f1b60b9b0a3100b498aa4f12e214016693a66c1f70374ce5a07c5feef096",
+      ".cache/carry-flight-handoff/product/drop-early.json": "24cbe01f48bc04e75f2bc0a660bdb54ff60968c497d56cd6e9787f7c3c66ef87"
+    }
+  },
+  "drawBridgeControl": {
+    "scope": "Production intent publication, remote client, Host and picking over a deterministic queue. The checked-in test uses an acquired Carry fixture with a minimal stopped-body pass.",
+    "receipt": "The existing Task25 template now names the Carry crate and RaidSpawned sequence when Carry is the source. WASM exposes those two identities in the committed stop receipt, and Draw requires the previously acquired Carry of that body.",
+    "clock": "The authority can publish the native revocation at the stop instant before issuing Home. A time advance in the intervening state still rejects. Home retains the correct stopped projection and Draw submits and picks it after the Home request.",
+    "negativeControls": ["Prepared packet names a different crate", "Caller alters the raid sequence in both references of the acquired proof"],
+    "test": "node --test tests/native-task-route-stop-remote.test.js",
+    "latestBinarySha256": {
+      "src/world/wild-engine/spatial-savanna.wasm": "208c171d1e1f5271bcf17d17eb9be5a3b2618caefdf3b2540d8566df9929ad31",
+      "public/wild-engine/spatial-threaded.wasm": "a3ccb13cbf5fc40cefbc4058a21089a623b89fc6e85d1b4615145bc0b4e79952"
+    }
+  },
+  "cratePresentation": {
+    "scope": "Production worker roster, crate roster and WorldSurface batch participants. A directed CPU test records a real authored worker rig and native Stop25 with deterministic pipeline admission.",
+    "preparedFrame": "The original Carry rig has nine visible attached crate pieces before capture. The retained Stop25 frame selects the unloaded Idle clip on the same actor and includes one loose crate at the native stop location.",
+    "adoption": "The capture restores the Carry scene. The native commit adopts the unloaded worker and the prepared crate together. When the confirmed drop arrives, the crate roster retains the same root and the stopped worker remains pickable.",
+    "negativeControls": ["A final projection with a shifted drop position is rejected", "Aborting a pending crate asset load releases its lease and leaves the carrier untouched"],
+    "tests": ["tests/native-task-consequence-graphics.test.js", "tests/webgpu-crate-roster.test.js"],
+    "remaining": "The complete WorldSurface packet still needs physical acceptance."
+  },
+  "ordinaryCarryAdvance": {
+    "scope": "Production Game, WASM, authority and both ports. Draw submits a minimal pass on a deterministic GPU queue. The test restores a public Carry checkpoint from an authored two-gate harvest, removes the one surviving anchor crop to exercise the existing center-attack cohort, and schedules one daytime warthog.",
+    "rows": [
+      {"raidDelay": 0.2, "stopTime": 14.8, "affectedGates": [1000001, 1000000], "advanceEnds": 14.875, "homePublished": 21.875},
+      {"raidDelay": 0.65, "stopTime": 15.25, "affectedGates": [1000000], "advanceEnds": 15.325, "homePublished": 22.425}
+    ],
+    "hold": "One advance of three 50 ms steps retains Stop25 at the actual RaidSpawned time. The authority refuses a snapshot during that cut. After READY, it commits Stop25 then declares Home from the same body before flushing the native drop. The reply returns all three steps and exactly 150 ms of clock segments. Game still emits CrateDropped before RaidSpawned, both at the stop time.",
+    "home": "The submitted stop contains the held body. Both controls acquire Home18 on that body with the exact RaidSpawned identity, acquire Home19, and complete a further two steps. The crate remains undelivered and the ledger is unchanged.",
+    "negative": "Refusing READY aborts the packet. Its presentation promise rejects, no Home acquires and the failed advance cannot publish the partial state. On 235759818 the same regression reaches the unsupported native projection before any Stop25 preparation.",
+    "test": "node --test --test-name-pattern=\"a Desert raid stops gated Carry16\" tests/native-terminal-worker-task-recovery.test.js",
+    "animalProbe": {"file": ".cache/carry-flight-handoff/product/live-animal-probe.log", "sha256": "431ce24462c212404c58ff4fa659714556cd29feb977d2670173decbca158762", "routeStage": -7, "timingRejection": 3},
+    "southEntry": {
+      "scope": "The moving-leaf regression uses a different ordinary navigation view at the same Carry checkpoint. The warthog spawns south of the gates at approximately [-14, -23.42]. The gates and center footprint are unchanged.",
+      "result": "After Home18 and the center approach are acquired, Home19 retires the worker body. Four distinct strike IDs lower structure-2 from 600 to 520 HP. A separate Retreat26 acquires and Game emits one RaidEnded at 54.715. Across the raid Game emits one crate drop and no delivery.",
+      "file": ".cache/carry-flight-handoff/product/live-south-full.json",
+      "sha256": "9a36e951b7885d0c3976681dee163a70f83f999fa4b7db7a616888f7005853cd"
+    },
+    "northEntry": {
+      "rejection": "The original northern route ends with two unsupported segments near the lower gate. Canonical sweep returns -2 for [-12,6] to [-13,6] and for the final segment to [-12.900574,5.568138].",
+      "scope": "A gated Carry evacuation retains the ordinary target and uses its existing alternate service points if the original corridor fails the same native sweep. Valid original approaches retain their priority.",
+      "result": "The northern regression acquires Route26 at approach-structure-2-direct-1, completes four hits at the same center, retreats and emits one RaidEnded. The unchanged southern control still uses direct-0.",
+      "sweepProbe": {"file": ".cache/carry-flight-handoff/product/live-north-swells.log", "sha256": "f34ac052b41fb8217bb33c0738290f98653099e26361500cf78e4a0048fa6233"}
+    }
+  },
+  "pipelineAdoption": {
+    "nvidiaBefore": {"file": "D:/wild-guardians-qa/native-desert-carry-flight-south-20261201-b-extended.json", "sha256": "fe4907bdfbb95f6a34fd862ba18e905e9711e84107f7d14fd22f15cfa8d1bff2", "preparedTicket": 3, "committedTicket": 4, "firstSubmit": 78, "time": 14.8},
+    "cause": "The Host submitted the Stop25 packet, but the batch then failed its post-attach ticket check. The original worker's four Carry meshes and nine carried-crate meshes were visible in the ticket input and hidden by the incoming Idle variant.",
+    "change": "Prepare color, shadow and auxiliary passes with the exact outgoing Carry meshes hidden. After each synchronous compile setup restore the live graph. The acquired ticket requires those same meshes to be hidden after attach and still checks all material, geometry, scene and unrelated visibility inputs.",
+    "cpu": "The original Carry scene and loose crate reproduce the stale ticket with production pipeline admission and a double for the renderer. The same test now adopts and preserves the loose crate. Color, shadow and auxiliary tests also reject a source mesh that remains visible or an unrelated changed mesh. Rendering admission selection 141/141 and final authority/graphics selection 36/36. Two other negatives in the broad selection reproduce their same failures at 235759818, before this integration."
+  },
+  "southNvidia": {
+    "file": "D:/wild-guardians-qa/native-desert-carry-flight-south-20261201-e-extended.json",
+    "sha256": "423b2beb045d21c06b925b016fdfaa935d2b840827998c5c72f5aa5b697a0387",
+    "qualified": "NVIDIA Turing restores Carry on body 1 and picks its original worker. Stop25 at 14.8 submits the stopped pose and both gate openings [.5,0]. The prepared packet contains crate-1000004 at [-14,13.8]. Home18 and Home19 submit. The same warthog strikes the center four times and enters Retreat26 with its own clock.",
+    "cut": "The run reaches elapsed 55.35 with no runtime fault. Its QA timeout stops the run before the installed Retreat ends at 57.1213, so this receipt does not establish RaidEnded or the ordinary successor."
+  },
+  "northNvidia": {
+    "revision": "29137c725",
+    "file": "D:/wild-guardians-qa/native-desert-carry-flight-north-20261201-f-extended.json",
+    "sha256": "ffbc4b66fd14a54c3484c68cd200df8edfd935e09a5e5e02aa0fe11e1430bbd9",
+    "harness": {"file": ".cache/carry-disk/carry-flight-south-nvidia.mjs", "sha256": "82e200e762347a0af41cf6fcc4ae463eeffa6c4b754c0591b22319e2af2f42c1", "environment": "QA_HUD_ONLY=0 QA_FULL_SHIFT=1 QA_CARRY_NORTH=1"},
+    "stop": {"time": 15.25, "preparedTicket": 3, "committedTicket": 4, "submit": 89, "body": 1, "crateId": "crate-1000004", "drop": [-13.997948716376253, 13.638013178182963]},
+    "refuge": {"home18Submit": 90, "home19Submit": 353, "sameBody": true, "workerStatus": "home"},
+    "raid": {"target": "structure-2", "attackOrigin": [-9.075502395629883, 4.604605674743652], "hp": [600, 580, 560, 540, 520], "retreatSubmit": 866, "raidEnded": "event-29229", "raidEndedTime": 61.42, "firstAbsenceSubmit": 1018, "firstAbsenceClock": 61.5},
+    "checks": "The latest raid marker applies only to the scheduled raid. A new Draw after it has no animal binding or animal in the confirmed Game. The ledger remains unchanged, the crate is dropped once and never delivered, and Draw drains. The harness advances a controlled clock, so this run does not measure cadence."
+  },
+  "retainedStopDeviceLoss": {
+    "baseline": {"file": ".cache/carry-flight-handoff/product/live-loss.json", "sha256": "0512fa9b4c79c1b17ed617ae7d3a213ea4b0d65cd3c4fd0bd5d76a806f3b3ae3", "result": "After both old ports retire with READY withheld, the authority refuses recovery because the advance owns the world mutation."},
+    "scope": "Production Game, WASM and authority with real message ports. The terminal render queue and device loss are deterministic doubles.",
+    "cut": "Defer the Game spawn and crate drop until the native stop acquires. Lose Draw before READY reaches the authority. The old ports retire without acquiring the stop. Publish the exact clock with the original carried crate and pending day plan, then reconstruct Carry16 on the existing terminal recovery path.",
+    "result": "Both orders pass, with the recovery hold requested first or the preparer retired first. An unfenced replacement cannot resume. The replacement submits original Carry16 on the same body and with both gate bindings at the exact age. The retried Stop25 uses the same event, crate and semantic time. The runtime consumes the interrupted fraction and following whole steps once. In both tests the worker reaches Home19, the raid ends, the crate drops once, and the ledger is unchanged.",
+    "tests": ["tests/native-terminal-worker-task-recovery.test.js", "tests/worker-game-runtime.test.js"],
+    "nvidia": {
+      "file": "D:/wild-guardians-qa/native-desert-carry-stop-ready-loss-20261201-c-extended.json",
+      "sha256": "03d533057133ffd3f286a5ec5cc85fa33d495af36794dd4fe6ff1816d2ff495c",
+      "harness": {"file": ".cache/carry-disk/carry-stop-loss-nvidia.mjs", "sha256": "171f56ed056f941d460941c1f8abb7ca2e5684b076b280dd04ead1b977d7b46e"},
+      "cut": {"time": 15.25, "withheldPreparedTicket": 3, "retiredPublication": 42, "replacementSubmit": 1, "carryTicket": 2, "body": 1, "carryAge": 0.6499999761581421, "gates": [1000000, 1000001], "pickedWorker": "worker-900011"},
+      "retry": {"stoppedSubmit": 30, "committedTicket": 5, "crateId": "crate-1000004", "dropCount": 1, "deliveryCount": 0, "ledgerUnchanged": true, "home18Submit": 31, "home19Submit": 311},
+      "raid": {"hits": ["attack-29217", "attack-29220", "attack-29223", "attack-29226"], "retreatSubmit": 811, "raidEnded": "event-29230", "raidEndedTime": 61.47, "firstAbsenceSubmit": 965, "firstAbsenceClock": 61.55, "drained": true},
+      "scope": "Edge with a real NVIDIA device, app recovery, original rig and picking. The harness destroyed Draw with Stop25 READY held in the preparer. It uses a controlled simulation clock."
+    }
+  },
+  "acquiredStopDeviceLoss": {
+    "revision": "cc8bb8046",
+    "scope": "Production Game, WASM, authority, resource receiver and remote Draw Host. The deterministic GPU queue makes the old Draw hidden after READY and before releasing the proposal, then destroys its device after GO with the same packet still pending.",
+    "assertedOrder": "Draw last submitted restored Carry16 at ticket 2. Stop25 READY at ticket 3 acquires as ticket 4, while packet 2 remains pending and Draw never submits ticket 4. Both cases publish all three steps and the direct clock reaches 0.075 s past the acquired Stop25 time before destruction. The preparer rejects the old packet and the direct Draw port drains.",
+    "cases": [
+      {"gateState": "moving", "stopTime": 14.9, "publishedThrough": 14.975, "stoppedGateIds": [1000001, 1000000]},
+      {"gateState": "open", "stopTime": 15.35, "publishedThrough": 15.425, "stoppedGateIds": [1000000]}
+    ],
+    "observed": "Each case emits CrateDropped once and RaidSpawned once at the Stop25 time. The worker is pending-raid-flight-resources, with zero Home acquisitions. The recovery hold fails with 'Native intent production failed: Native resource preparer closed' and terminalWorkerRoute returns null.",
+    "recoveryBoundary": "Keep the committed Stop25 pose and already dropped crate. A real submission must cover the stopped worker and original gate owners before Home18 acquires. If the preparer retires first, the replacement must submit those values from the authoritative acquired stop before continuing the interrupted advance. The current kind-25 recovery source uses a Task14 template and a version-1 Home request. This case has a Carry16 template and a version-2 Home request linked to the raid.",
+    "harness": {"file": ".cache/carry-flight-handoff/product/post-go-boundary.mjs", "sha256": "3ba58601dd5284ac4af18c0f40ab1d2dfdec1528d04901cbd1be87387fd7e1a0"},
+    "receipt": {"file": ".cache/carry-flight-handoff/product/post-go-boundary.tap", "sha256": "393746389b332f922340dded8e78ed289203cf6d98e6304df751522af261882d"},
+    "nativeSource": {
+      "result": "At the same Stop25 clock after declaring Home, nav_gate_suspended_route still returns body 1, generation 3 and the full acquired pose. The revoked Carry route matches assignment 2 and its prepared ticket 1 and acquired ticket 2. The existing stopped-route gate validator returns no settled owner with two stopped motors, and gate 1000001 at opening 1 with one stopped motor. The independent version-2 Home request carries the exact worker, body, stop time and raid sequence.",
+      "harness": {"file": ".cache/carry-flight-handoff/product/post-go-source.mjs", "sha256": "15b5937d9b1d2f52b073c33e247d9c379b8756b917eca72feb9fb265ecee5887"},
+      "receipt": {"file": ".cache/carry-flight-handoff/product/post-go-source.tap", "sha256": "ecff40c10c5ca6d4696b6f0ebd4ab90ae6ab75b0fed7e154c652df72efe95da0"}
+    },
+    "correction": "The authority retains the in-progress advance at the acquired Stop25 while waiting for the real submission receipt. If Draw retires, kind 25 rebuilds from the original Carry16 table, the acquired stop, the raid-linked Home request and the released crate. The replacement must present the exact stopped body and motor values before binding a new resource endpoint and declaring the animal route. The remaining real-time fraction and whole steps then run once. The control covers both retirement orders with the stopped motors and the already-settled gate.",
+    "nvidia": {
+      "file": "D:/wild-guardians-qa/native-desert-carry-stop-go-loss-20261201-b-extended.json",
+      "sha256": "05e49c80e894f228ee6675de9813173550d35954b711312fbb4b15c18920997c",
+      "harness": {"file": ".cache/carry-disk/carry-stop-go-loss-nvidia.mjs", "sha256": "ea10add16c43f7623405a16192f22b0c34bd249e58bf4a20312cf2dd845ce63b"},
+      "cut": {"time": 15.25, "lastOldSubmit": 127, "lastOldTicket": 2, "withheldSequence": 128, "preparedTicket": 3, "acquiredTicket": 4, "retiredPublication": 41},
+      "replacement": {"firstSubmit": 1, "body": 1, "relativeTime": 0.6499999761581421, "stoppedGateId": 1000000, "stoppedGateOpening": 0, "settledGateId": 1000001, "settledGateOpening": 1, "pickedWorker": "worker-900011", "crateId": "crate-1000004", "drop": [-13.997948716376253, 13.638013178182963], "home18Submit": 7, "home19Submit": 296},
+      "raid": {"hits": ["attack-29217", "attack-29220", "attack-29223", "attack-29226"], "retreatSubmit": 799, "raidEnded": "event-29230", "raidEndedTime": 61.62, "firstAbsenceSubmit": 953, "firstAbsenceClock": 61.7, "drained": true},
+      "scope": "Edge with a real NVIDIA device, northern approach and controlled simulation time. The old Draw withheld the acquired packet before submitting it. The replacement recorded the authored crate model before the first submission. Its position matches the stop, and the ledger and crate event counts agree with the ordinary run."
+    },
+    "reproduce": "node --no-warnings --loader ./.cache/carry-flight-handoff/product/post-go-boundary.mjs --test --test-name-pattern=\"a Desert raid stops gated Carry16\" tests/native-terminal-worker-task-recovery.test.js"
+  },
+  "desertMixedCropFlight": {
+    "revision": "cd370b2c4",
+    "baseline": "The gated Carry save retains plant-900098 alive at [-14, 15.5]. The ordinary selector chooses that plant in both views. The authority refuses to defer the Carry spawn because its predicate admits the center-only cohort. Once Game has changed the worker to fleeing, the next advance rejects with 'Native game execution still requires projection for this intention class'. Neither run prepares Stop25.",
+    "nativeSweep": [
+      {"entry": "south", "spawnTime": 14.9, "originalApproach": "approach-plant-900098-direct-0", "originalSegments": 63, "unsupportedSegments": 12, "alternateApproach": "approach-plant-900098-direct-4", "alternatePoint": [-12.3, 15.5], "alternateSegments": 52, "alternateUnsupportedSegments": 0},
+      {"entry": "north", "spawnTime": 15.35, "originalApproach": "approach-plant-900098-direct-0", "originalSegments": 21, "unsupportedSegments": 2, "alternateApproach": "approach-plant-900098-direct-1", "alternatePoint": [-12.306981549004902, 15.653910768272281], "alternateSegments": 14, "alternateUnsupportedSegments": 0}
+    ],
+    "overlap": {
+      "scope": "The selected animal paths and static sweeps come from the live-crop reproduction. The worker programs come from the companion center runs with both gates in the same initial states. These measurements locate the conditions for the next native mixed-route test. They do not grant GO.",
+      "minimumEncounterDistance": 2.2,
+      "south": {"stationaryBirthClearance": 25.00288777346998, "wholeCorridorClearance": 0, "animalToHomeEndpoint": 2.1999998092651367, "safeSuffixWhileWorkerPresent": false},
+      "north": {"stationaryBirthClearance": 10.95885030466244, "wholeCorridorClearance": 1.7932360717445168, "animalToHomeEndpoint": 16.76795021050856, "geometricSuffixBeginsAt": 16.120778216312143, "homeEndpointAt": 22.36966125697773}
+    },
+    "prototype": {
+      "revision": "83bd4ad73",
+      "scope": "Private JS overlay and standalone WASM with the existing Game, authority ports, and Draw Host on a deterministic GPU device. Both runs keep the same animal body through retreat. The saved plant is live. Checkpoint reload, device loss, and physical rendering of the mixed crop raid remain open.",
+      "south": {"home18": 14.975, "home19": 21.875, "cropRoute26": 22.075, "cropStrike27": 54.475, "cropHit": 56.225, "retreatRequested": 76.115, "raidEnded": 92.045},
+      "north": {"home18": 15.425, "home19": 22.425, "cropRoute26": 16.125, "cropStrike27": 25.025, "cropHit": 26.775, "retreatRequested": 47.265, "raidEnded": 55.615},
+      "logicalHitTargets": ["plant-900098", "structure-2", "structure-2", "structure-2"],
+      "remainingCenterHp": [580, 560, 540],
+      "missingPairControl": "Omit the native two-body clearance before issuing the first Home18 READY. Both runs cancel that ticket and acquire neither Home18 nor Route26. Eight center-only regression checks also pass with the private WASM and unmodified JS.",
+      "overlay": {"file": ".cache/carry-flight-handoff/product/desert-crop-pilot.mjs", "sha256": "1e890440f6d91af22f79cbd04cbb4e18b1775e3bb9a9b1ef8277dd55dad83131"},
+      "probes": {"file": ".cache/carry-flight-handoff/product/desert-crop-pilot-probes.mjs", "sha256": "91ffa0dba84d739714327865235b48a3fcd7807222f73836857b9da095630d45"},
+      "build": {"file": ".cache/carry-flight-handoff/product/build-desert-crop-pilot.py", "sha256": "2329a367c76b2237878a01533e42e8fbab6454e83392a25adf2b0e008dfc74d1"},
+      "binary": {"file": ".cache/carry-flight-handoff/desert-crop-native/spatial-savanna.wasm", "sha256": "ec1f8ec87d64243737820ea7f028e9fb8de5d886d03d77f1e94812754591b06a"},
+      "positive": {"file": ".cache/carry-flight-handoff/product/desert-crop-pilot-probes.tap", "sha256": "a115bdb894c1e82ffca579d8f0b5a21728a5376f3ac2463e803c449f324fff61"},
+      "negative": {"file": ".cache/carry-flight-handoff/product/desert-crop-no-pair.tap", "sha256": "6b26ebfbeb813544df1f03a3a5870d19faf20baa31c023c1f7a6caff797fa3fc"},
+      "regression": {"file": ".cache/carry-flight-handoff/product/desert-crop-center-regression.tap", "sha256": "cdaa6f8745caf18e341e9d3b9ab3f588cdd87ef8ea65253751ad650c862cadcc"}
+    },
+    "ordinaryAuthority": {
+      "source": "Game runs its target selector before the deferred Carry stop. The initial ordinary case is a daytime Desert raid by one warthog, one carrier, and one unprotected crop at a surviving center. The selected crop and its swept approach follow the original spawn closure through Stop25. Home18 and Route26 prove clearance against the current native bodies before GO.",
+      "recovery": "Deterministic Draw tests complete both crop entries, recover a loss before Stop25 GO in the south and after GO in the north, and reload the northern checkpoint with both routes acquired. Reload reconstructs the remaining paths at the saved poses and runs through one crop hit, three center hits and RaidEnded without dropping or delivering the crate again.",
+      "completedStrikeDuringHome": "The near-crop control confirms a hit at t18.775 while the worker is still on Home18. Home19 may replace the old strike frame only with its prepared absence packet and the exact peer retirement on the direct port. The animal keeps the finished strike body until Home19 is acquired, then selects the center using that same body.",
+      "tests": [
+        {"file": ".cache/carry-flight-handoff/product/desert-crop-production-branch.tap", "sha256": "183acdc1da3ae7745580873bbb02d005bacaee6da56ecd0a3d79fe07cb07562d", "passed": 13, "scope": "Filtered gated Carry raid test through deterministic draw and public mid-flight reload"},
+        {"file": ".cache/carry-flight-handoff/product/desert-crop-source-and-pthread.tap", "sha256": "96390be0a61474e7b45aa86fc99298ca041a810130662f2c8981c8b6df5e46d2", "passed": 24, "scope": "Direct route control, standalone and pthread terminal body proofs and Canyon moving Home crop"}
+      ],
+      "hardwareNorth": {
+        "file": "D:/wild-guardians-qa/native-desert-carry-crop-go-loss-20261201-north-verified-extended.json",
+        "sha256": "49e9b6a4fcaa9e62cfddc8aeadd5e45e30de4c415d630d56550145ac98b7cc8d",
+        "harness": {"file": ".cache/carry-disk/carry-crop-stop-go-loss-nvidia.mjs", "sha256": "9420230f1942f6afac976273875cf4833102c37e17f0127953249dc8c6b18429"},
+        "scope": "Edge and NVIDIA via the ordinary app and public Carry16 checkpoint, live target crop, controlled simulation steps. Draw loses its device after Stop25 GO before the first submit. The replacement picks the same worker and presents the crate and gate motors in the first admitted packet.",
+        "stop25": {"time": 15.25, "firstReplacementSubmit": 1, "workerBody": 1, "crate": "crate-1000004"},
+        "cropRoute26": {"time": 16.45, "firstSubmit": 7, "ticket": 8, "animalBody": 2},
+        "home19": 23.15,
+        "cropStrike27": {"time": 25.6, "firstSubmit": 314, "ticket": 12, "attackId": "attack-29216"},
+        "centerStrikes": ["attack-29220", "attack-29223", "attack-29226"],
+        "raidEnded": 57.29,
+        "firstAbsence": {"time": 57.3, "sequence": 854},
+        "drainsObserved": 2,
+        "pageErrors": 0
+      },
+      "priorFailure": {
+        "scope": "The selected Savanna foreign-refuge test times out during bootstrap on both revision 53f5b872f and the candidate. The broader run on the first candidate compilation passed the other 66 tests.",
+        "resolvedBy": "e024ef7cd312eec8af101482885907089e00fb18",
+        "followup": {"file": ".cache/carry-flight-handoff/product/foreign-refuge-drain-regression.tap", "sha256": "3b222042dc7c1866dc0c66af4e652e4202421f723b373d1afff9b6df6f4b2aea", "passed": 244},
+        "baseline": {"file": ".cache/carry-flight-handoff/product/refuge-negative-base.tap", "sha256": "a4cd2ee78631072bf7e4017946bbafa8101140619f88d642606a0711e136aa4c"},
+        "candidate": {"file": ".cache/carry-flight-handoff/product/refuge-negative-current.tap", "sha256": "a72a9edeaaebe30dd1069082a59d4a6aa926548ea51224587499ed34d5f696bf"}
+      },
+      "standaloneSha256": "9ec14ea2cfdeaaffb8244a069b49691ba16c5f8649891252ad24802c51a3afdd",
+      "pthreadSha256": "954eef6171da145d47445feaab8cf5e5f35a5fd0b19d848e2ffb365b12e5a787"
+    },
+    "refugeReload": {
+      "scope": "After Home19, a version-2 public checkpoint keeps the northern worker in the refuge and both settled gate openings. Separate reloads reacquire the crop approach and the already acquired strike. The latter preserves the saved attack ID, remaining duration, pose and phase. Each run reaches RaidEnded after one crop hit and three center hits with no further crate events.",
+      "approach": {"time": 22.625, "file": ".cache/carry-flight-handoff/product/crop-refuge-probe-refuge-approach.json", "sha256": "8e03a24eb90b8eec9c6ba7959321ba9b5c6ae028795e362d887f7f70585e8100"},
+      "strike": {"time": 25.325, "attackId": "attack-29213", "remaining": 1.4416667051613317, "file": ".cache/carry-flight-handoff/product/crop-refuge-probe-refuge-strike.json", "sha256": "c14f120c7b150a6c49584058c66dbded9f9d78ffa2d07f942948eed5d3184d28"},
+      "test": {"file": ".cache/carry-flight-handoff/product/desert-crop-refuge-branch.tap", "sha256": "bdea8773f811942fc78d164b6d05d5418e2143db6bfd76799478bd2633d5594e", "passed": 13},
+      "hardwareStrike": {
+        "file": "D:/wild-guardians-qa/native-desert-carry-crop-refuge-strike-20261201-extended.json",
+        "sha256": "678a97f2481bc41016a6f5eb718875ae12310a2699dad8da9d7a21f4f9915bc8",
+        "harness": {"file": ".cache/carry-disk/carry-crop-refuge-strike-nvidia.mjs", "sha256": "35151c26996f19530578f54ccead81beb1223956744333f5fc93a924781e3a94"},
+        "scope": "Edge and NVIDIA via the ordinary app and a version-2 public checkpoint taken during the original crop strike. The first submitted packet with the fresh binding contains the exact saved pose, phase and remaining duration with the worker already home. The saved attack registers once. The center retains 540 HP and the ledger is unchanged.",
+        "firstSubmit": 46,
+        "ticket": 3,
+        "time": 25.325,
+        "relativeTime": 0,
+        "raidEnded": 56.915,
+        "firstAbsence": 629,
+        "drained": true,
+        "pageErrors": 0
+      }
+    },
+    "liveRefugeRecovery": {
+      "revision": "aa0056221208d2dd8a53ae5def9711ddf71c61af",
+      "deterministic": {
+        "file": ".cache/carry-flight-handoff/product/desert-refuge-live-final.tap",
+        "sha256": "007469d1047d24bd5c2bb4e53566a88932524be4ac2b27ce8db0331ff9ea3fd7",
+        "passed": 15,
+        "scope": "Game, WASM and the production transport with a deterministic GPU queue. Two live replacement runs begin after an acquired Home19 with the northern worker already at refuge. One loses Draw during the approach to the crop and one during the acquired crop strike. The replacement preserves the exact Home19 proof, animal body, acquired and prepared references, submitted clock and picking age before resuming. Both runs complete the four original hits and RaidEnded. The strike cut preserves the attack ID. Each run has one crate drop and no delivery."
+      },
+      "hardwareApproach": {
+        "file": "D:/wild-guardians-qa/native-desert-carry-crop-refuge-live-route-20261201-extended.json",
+        "sha256": "8cd7ba9f9ddb014a6faa7ba2d4e8cb407038a3ddc366841be75c00eb88c949e6",
+        "scope": "The same Edge and NVIDIA harness loses Draw during the moving crop approach. The first replacement submission uses the Home19 world boundary and carries the original animal motion ticket. Picking returns the same animal. The worker remains at refuge and only the four planned strikes occur. Both consumers drain.",
+        "home19": 23.15,
+        "firstReplacementSubmit": 1,
+        "worldTicket": 10,
+        "motionTicket": 8,
+        "animalBody": 2,
+        "time": 23.2,
+        "relativeTime": 6.549999713897705,
+        "pickedAnimal": "animal-1000005",
+        "hits": ["attack-29216", "attack-29220", "attack-29223", "attack-29226"],
+        "raidEnded": 57.29,
+        "firstAbsence": 632,
+        "drainsObserved": 2,
+        "pageErrors": 0,
+        "browserDiagnostics": "Two favicon 404s and the expected device-loss message."
+      },
+      "hardwareStrike": {
+        "file": "D:/wild-guardians-qa/native-desert-carry-crop-refuge-live-strike-20261201-r2-extended.json",
+        "sha256": "984176f11607e726d46ccc992e28a4f101fc7568dc4ed1a95a0748927c8bcc04",
+        "harness": {"file": ".cache/carry-disk/carry-crop-refuge-live-nvidia.mjs", "sha256": "c45a5b7e4b9ecf154ff10614d32e3b790e357d1eb2bfc4a28ea801b9e5209013"},
+        "scope": "Edge and NVIDIA via the ordinary app and the northern gated Carry checkpoint, with controlled simulation time. Draw loses its device after the crop strike is already presenting. The original Draw names the prepared reference and the replacement names the matching acquired reference from the same commit receipt. The replacement renders at the held age, with no Home binding, and picking returns the same animal. The save is used only to start the scenario. The loss is recovered live.",
+        "home19": 23.15,
+        "firstReplacementSubmit": 1,
+        "ticket": 12,
+        "animalBody": 2,
+        "time": 25.75,
+        "relativeTime": 0.19999998807907104,
+        "pickedAnimal": "animal-1000005",
+        "attackId": "attack-29216",
+        "hits": ["attack-29216", "attack-29220", "attack-29223", "attack-29226"],
+        "raidEnded": 57.44,
+        "firstAbsence": 596,
+        "drainsObserved": 2,
+        "pageErrors": 0,
+        "browserDiagnostics": "Two favicon 404s and the expected device-loss message."
+      },
+      "hardwareEndpointWithStrikeReady": {
+        "revision": "e024ef7cd312eec8af101482885907089e00fb18",
+        "deterministic": {"file": ".cache/carry-flight-handoff/product/desert-refuge-endpoint-final.tap", "sha256": "7ee7992d0d11058cbcab181edb2245bd9f7cb3a1f15bca58e0e4f4cc92b763a0", "passed": 16, "scope": "The live recovery verifies the arrived execution, Home19 proof, reservation, picking age and fresh ticket. The public checkpoint from the same boundary keeps the one-point path and reloads the four-hit raid without a repeated crate event."},
+        "file": "D:/wild-guardians-qa/native-desert-carry-crop-refuge-live-ready-20261201-r2-extended.json",
+        "sha256": "90a9d3ecf65c6ec5a70f6f7a261c87f39fc2d5bd8e567cbfbfb68c5311b6cc5d",
+        "harness": {"file": ".cache/carry-disk/carry-crop-refuge-ready-nvidia.mjs", "sha256": "96fec4be206740fe7b912aea523c02d4fa59826672d9ef5cca5d1d100dd85af4"},
+        "scope": "Edge and NVIDIA via the ordinary app and the northern gated Carry checkpoint. The harness holds the first Strike27 READY and destroys Draw after Route26 reaches the crop and Home19 has retired the worker. The replacement uses the terminal age that includes the decoder's Float32 margin. The cancelled ticket never acquires. The fresh strike retains the same crop and body and lands once.",
+        "home19": 23.2,
+        "routeEnd": 25.39507853764445,
+        "cancelledReadyTicket": 11,
+        "firstReplacementSubmit": 1,
+        "worldTicket": 10,
+        "motionTicket": 8,
+        "animalBody": 2,
+        "time": 25.6,
+        "relativeTime": 8.69509506225586,
+        "pose": [-12.306981086730957, 15.653910636901855],
+        "pickedAnimal": "animal-1000005",
+        "freshStrike": {"preparedTicket": 12, "acquiredTicket": 13, "time": 25.9, "attackId": "attack-29216"},
+        "hits": ["attack-29216", "attack-29220", "attack-29223", "attack-29226"],
+        "raidEnded": 57.29,
+        "firstAbsence": 594,
+        "drainsObserved": 2,
+        "pageErrors": 0,
+        "browserDiagnostics": "Two favicon 404s and the expected device-loss message."
+      },
+      "hardwareEndpointFromContinue": {
+        "revision": "4c93f44dcb65bf368374c7b899e4798f756007f0",
+        "file": "D:/wild-guardians-qa/native-desert-carry-crop-refuge-menu-20261201-r3-extended.json",
+        "sha256": "fbdf3f96a8752847bf64c19e9a69050bdfb706fe7aaa9774d692e1a93a5016a6",
+        "harness": {"file": ".cache/carry-disk/carry-crop-refuge-menu-nvidia.mjs", "sha256": "ec4acdb1cb1cb563f1e140d970d16604d67c5da32e992b358a2fcbd3a72c64f1"},
+        "scope": "Edge and NVIDIA Turing. Continuar opens the public Carry16 checkpoint through the normal menu, with the compact HUD and unmodified Hosted clock. The authored fixture schedules the daytime warthog raid. The harness holds the first Strike27 READY and destroys Draw at the crop endpoint. The harness compares the two stopped gate samples against the acquired WASM receipt and checks the final ledger from a confirmed authority snapshot.",
+        "saveTime": 14.6,
+        "carryFirstSubmitTime": 14.85,
+        "stop25": {"time": 15.25, "draw": 55, "gateOpenings": [[1000001, 0.8333333134651184], [1000000, 0]]},
+        "home19": 28.9,
+        "routeEnd": 33.69507853764457,
+        "cancelledReadyTicket": 11,
+        "replacement": {"firstSubmit": 1, "time": 34.9, "worldTicket": 10, "motionTicket": 8, "animalBody": 2, "relativeTime": 8.69509506225586, "pickedAnimal": "animal-1000005"},
+        "freshStrike": {"preparedTicket": 12, "acquiredTicket": 13, "time": 36, "attackId": "attack-29215"},
+        "hits": ["attack-29215", "attack-29220", "attack-29223", "attack-29226"],
+        "centerHp": 540,
+        "raidEnded": 72.14,
+        "firstAbsence": 242,
+        "finalSnapshot": {"time": 72.65, "crateId": "crate-1000004", "gateOpenings": [[1000000, 0], [1000001, 0.8333333333333157]], "ledgerBalance": {"n": "163", "d": "1"}},
+        "drainsObserved": 2,
+        "pageErrors": 0,
+        "browserDiagnostics": "Two favicon 404s and the expected device-loss message."
+      }
+    },
+    "civilReturn": {
+      "baselineRevision": "069fa156bc01ddf817831d0c801f2e7f0009152e",
+      "baseline": {"file": "D:/wild-guardians-qa/native-desert-carry-crop-refuge-menu-civil-20261201-extended.json", "sha256": "52d1260ca71cca0556a2d54e7e8682f56a00b9b70a278117fc6b7ee0bd2017c0", "raidEnded": 74.49, "lastConfirmedTime": 159.9, "contractEndTimeOfDay": 250, "scope": "The prior menu continuation completed the recovered raid. Beyond RaidEnded it never prepared Farm23. At shift expiry the authority threw Native pending Farm Home lost its actual body."},
+      "geometry": {"file": ".cache/carry-flight-handoff/product/desert-civil-return-geometry.log", "sha256": "7a797cdf3e1fa8af86d20bf3a5af2143f9dce2ba5a7d8c1804545f3524a2bf09", "origin": [-5.8, 0.2], "servicePoint": [-9.045001220703124, 2], "radius": 2, "nearTangentRouteLegs": [[[-7, 0], [-8, 0]], [[-8, 0], [-9, 0]]], "oldStage": -6, "newStage": 1},
+      "correction": "For an ambiguous near-tangent root, the circle query first proves whether the closest point of the finite segment lies strictly outside. That case needs no timing root. An ambiguous touch still fails closed. A version-2 pending civil Farm request can redirect to Home at contract expiry through the same matching-body and pose proof as the version-1 request.",
+      "proofs": [
+        {"file": ".cache/carry-flight-handoff/product/desert-civil-return-after.log", "sha256": "84ad240d92f247da2f4ee262ee7b4e92c4f102003009fe4a80e81f40bf836411", "scope": "Same gated Carry save, deterministic GPU queue. The original source opens no Farm resources. The corrected WASM prepares Farm23 and the returning worker reaches its next farm assignment."},
+        {"file": ".cache/carry-flight-handoff/product/desert-civil-expiry-passing.log", "sha256": "2b09c6d53c4509397941d9ad8bd9b1a6ded0b88b4a063d5664224c271e146bf9", "scope": "Retain the old WASM geometry to keep Farm pending until expiry. The corrected transition requests Home at 250 time-of-day, acquires it on the pending Farm body 3 and then confirms Home19 at 250.2."},
+        {"file": ".cache/carry-flight-handoff/product/desert-civil-main-after.tap", "sha256": "492bcbff35ac83e3e671d50c486e21f3533b08cc7a3bb9b74f30857d06a11055", "passed": 16},
+        {"file": ".cache/carry-flight-handoff/product/desert-civil-adjacent.tap", "sha256": "36f399022a5ec969dde78999b2829b3ae7e9fdf3961c3e90b2662a40ebdaa07c", "passed": 63}
+      ],
+      "hardware": {
+        "file": "D:/wild-guardians-qa/native-desert-carry-crop-refuge-menu-civil-20261201-fixed-extended.json",
+        "sha256": "427b7895c1be66a1cc275c681b7a982f1597948472fa4694b652fdf4b0b4098c",
+        "harness": {"file": ".cache/carry-disk/carry-crop-refuge-menu-civil-nvidia.mjs", "sha256": "9ff46adde257f3935a658a98b89998fd79ca7a25b0dba7fe8de05406c118c511"},
+        "scope": "The same saved raid runs from Continuar on NVIDIA Turing and the normal Hosted clock, with the original Strike27 READY withheld to cause the device loss. After recovery and RaidEnded, the new Farm23 uses Home19's exact retirement sequence. The first draw presents age zero. The confirmed finish clears raidReturn and selects the next farm task. Task14 admission is outside the sampled endpoint.",
+        "raidEnded": 75.84,
+        "firstAbsence": 218,
+        "farm": {"time": 80.2, "ticket": 29, "draw": 219, "age": 0, "refugeSequence": 8, "bodyId": 3, "routeEnd": 83.24013801300968},
+        "final": {"time": 83.45, "worker": "worker-900011", "status": "waiting-task", "taskId": "task-1000006", "balance": 163, "crateDrops": 1, "crateDeliveries": 0},
+        "drainsObserved": 2,
+        "pageErrors": 0
+      },
+      "standaloneSha256": "8bcd4d2d2c63f65993a8ec9fbe54cf9ea9e290a26b1ca0149dd42ee5e1eed919",
+      "pthreadSha256": "59218ef359fb2af212e8974d06f28777eec28c4071f4f8a0373df98b8e9016e3",
+      "abi": "Both complete import and export lists match the baseline exactly. The pthread loader module is byte-identical."
+    },
+    "civilTaskReacquisition": {
+      "baselineRevision": "36d0f05f42d7646204141aa6dea2d2d2610eceaa",
+      "rejection": {"file": ".cache/carry-flight-handoff/product/desert-return-task14-gate-rejection.log", "sha256": "99ad347e2dbd5fc377641faad83bdb7ff1f58b4cf65d3a6f729fa980d925c063", "task": "task-1000006", "target": "crate-1000004", "body": 3, "stage": -7, "timingRejection": 3, "gate": "structure-1000001", "triggerIntervals": 6, "closedHits": 0, "swingHits": 0, "scope": "A diagnostic standalone confirms static clearance along the complete route and localizes the rejection to a relevant gate envelope without an activation."},
+      "baseRegression": {"file": ".cache/carry-flight-handoff/product/desert-return-gate-clearance-red.tap", "sha256": "4dbc90f88ae07bf8bf82925f5f0c76ad8fccb9e9a49a5114752cddf9717f376b", "failure": "The route beside the second gate must acquire Task14"},
+      "correctedRegression": {"file": ".cache/carry-flight-handoff/product/desert-return-gate-clearance-standalone.tap", "sha256": "812bbd158c9174cda6ce0a8561f38d70bf40248e2d35c8815e04fd2802dc994a", "passed": 16, "scope": "From the public gated Carry save, the exact worker and reacquired Farm body present Task14 without a gate motor and Action15 for the original dropped crate. The crate and ledger remain unchanged through the pickup action admission."},
+      "adjacentRegression": {"file": ".cache/carry-flight-handoff/product/desert-return-gate-clearance-adjacent.tap", "sha256": "ed58c5c4d47ce3037c56b27af7b43530bff8d66bbc7e6638829086f86be53623", "passed": 44, "scope": "Native gate waits and ambiguity, owned barrier proxies, Task14 gate commit, and worker traffic in standalone and pthread."},
+      "hardware": {
+        "file": "D:/wild-guardians-qa/native-desert-carry-crop-refuge-menu-task14-20261201-extended.json",
+        "sha256": "933c047dfb84f3df058b6b6eb4d003f783165a862fe15f08f29bd64e395deebb",
+        "harness": {"file": ".cache/carry-disk/carry-crop-refuge-menu-task14-nvidia.mjs", "sha256": "36d4d5f91a97738efb62d2ddac2e987eaaeb855e00cd51c9d01ab2c57845706b"},
+        "scope": "Edge with NVIDIA Turing, public Continuar and the normal Hosted clock, including the deliberate loss of Draw with Strike27 READY withheld. This verifies submitted Task14 and Action15 and the resulting confirmed Game action state.",
+        "raidEnded": 72.19,
+        "farm": {"time": 76.35, "ticket": 29, "draw": 242, "bodyId": 3, "refugeSequence": 8, "age": 0},
+        "task": {"id": "task-1000006", "time": 80.3, "ticket": 31, "draw": 259, "age": 0, "bodyId": 3, "gateIds": []},
+        "action": {"kind": "crate", "target": "crate-1000004", "time": 110.05, "ticket": 33, "draw": 451, "age": 0, "bodyId": 3, "snapshotAt": 110.15},
+        "balance": 163,
+        "oldConsumer": {"terminal": true, "callbacksSettled": true, "pendingGpuFences": 0},
+        "replacementDrain": true,
+        "pageErrors": 0,
+        "browserDiagnostics": "Two favicon 404s and the expected device-loss message."
+      },
+      "nextCut": {"file": ".cache/carry-flight-handoff/product/desert-return-crate-consequence.log", "sha256": "c65aecf1a76b17aab1e32753c1da84c6f5995f61da103950e5020fdc31575f1a", "probe": ".cache/carry-flight-handoff/product/desert-return-crate-consequence.mjs", "probeSha256": "2ee52d72f4857bb56839309381468544b50440f65a2dd7985865f030b975c2eb", "scope": "The crate action has completed natively by 85.3667. The worker remains acting with zero time left at 87.4. No Carry16 successor exists, the crate is still loose, and the ledger is unchanged. The typed consequence that acquires this existing crate remains open."},
+      "standaloneSha256": "f2e4a168950e01f8608ebdeedc914cbfff29e45d006907bcef24f1c04853df5b",
+      "pthreadSha256": "80215824d53678039b0e95dfb3b437bc48981c9e93c75f84c4411c332c2d7091",
+      "abi": "Both import and export lists match the previous WASM modules exactly. The pthread loader module is byte-identical."
+    },
+    "civilCrateDelivery": {
+      "baselineRevision": "2c62f1e521dedeb2cb899dc804f0048ae8e4528e",
+      "baseline": "civilTaskReacquisition.nextCut records the completed Action15 holding the loose crate with no Carry16 successor.",
+      "deterministic": {"file": ".cache/carry-flight-handoff/product/desert-return-crate-delivery.log", "sha256": "2535a2c2bc6973dd312d926870d5352d5734e2701391ea26f38eca2d0eda2ca7", "probe": ".cache/carry-flight-handoff/product/desert-return-crate-delivery.mjs", "probeSha256": "960e292c09d635d9e97d7d0d2c6dc00cd27efe429001fe9160a099bb2037f400", "scope": "Game, WASM and both real production ports with deterministic GPU submission. Pickup acquires body 3 and the original crate at 85.4. Settlement17 credits it once at 94.4."},
+      "regressions": [
+        {"file": ".cache/carry-flight-handoff/product/desert-crate-pickup-integrated.tap", "sha256": "c395eed40ac3b05de4c409f85685a3bd387bec52048129e15e11880b970dc37f", "passed": 16, "scope": "The gated raid and recovery selection holds pickup READY past Action15 completion, checks the unchanged crate and ledger, rejects a substituted crate and a foreign crop origin, restores the loose root on rollback, and settles through the same body exactly once."},
+        {"file": ".cache/carry-flight-handoff/product/desert-crate-pickup-adjacent.tap", "sha256": "7b52f5d68a38870f8667c5baf9a2e76271f2e84ef942fc8dbd6b20287d8dd4f5", "passed": 56, "scope": "Harvest, pickup, stationary actions, original Carry geometry and cargo, settlement, and rollback. A legacy crate can retain its original asset profile when a different-profile worker carries it. Its public save preserves the pickup origin when no crop provenance exists."}
+      ],
+      "hardware": {
+        "file": "D:/wild-guardians-qa/native-desert-carry-crop-refuge-menu-delivery-20261201-extended.json",
+        "sha256": "8bf15e6a3894083ee3fa271bd305f8016c40f10890186da113e47372bd950a77",
+        "harness": {"file": ".cache/carry-disk/carry-crop-refuge-menu-delivery-nvidia.mjs", "sha256": "0f28550eece4c78671d57301dfffab391efd48ecf3544173cb9e8180700eae7c"},
+        "scope": "Edge and NVIDIA Turing under the normal Hosted clock from public Continuar. Same two-gate save, single warthog raid, and the controlled device loss with Strike27 READY held. The original dropped crate is hidden in the prepared Carry scene and is credited only at confirmed Settlement17.",
+        "pickup": {"workerId": "worker-900011", "crateId": "crate-1000004", "sourcePlantId": "plant-1000002", "actionTicket": 33, "captureTicket": 34, "acquiredTicket": 35, "gateIds": [1000001, 1000000], "bodyId": 3, "time": 112.65, "draw": 444, "age": 0, "looseAttached": true, "looseVisible": false},
+        "settlement": {"ticket": 37, "bodyId": 3, "time": 123, "draw": 503, "age": 0, "eventId": "event-29234", "creditId": "deliver:crate-1000004", "credit": 14, "balance": 177},
+        "drainsObserved": 2,
+        "pageErrors": 0
+      },
+      "coldReload": {
+        "checkpoint": {"file": ".cache/carry-flight-handoff/product/desert-picked-crate-reload.save.json", "sha256": "60f0c94b1d62114367d867c13bbddf026f50a700f32291101935a197fd9beba5", "elapsed": 86.3},
+        "deterministic": {"file": ".cache/carry-flight-handoff/product/desert-picked-crate-reload.log", "sha256": "3abed2a3ae12d8e5f50fe023a5e89695cfd536c3b06d61719869b80832773ca7", "probe": ".cache/carry-flight-handoff/product/desert-picked-crate-reload.mjs", "probeSha256": "dfd7514354cd1c01fa869fcecfefccb4b08b14d45f663590d7e818a28e102f04", "settledAt": 94.4},
+        "hardware": {
+          "file": "D:/wild-guardians-qa/native-desert-recollected-crate-cold-20261201-extended.json", "sha256": "25876d88de37d03ec875e9456acd64422aeb84f794c9c68c991994955d6ccf3a",
+          "harness": {"file": ".cache/carry-disk/carry-recollected-crate-cold-nvidia.mjs", "sha256": "e1776d6beba5b95dc19b6a2e51a87e2555e295c0d22146e9d14996a7799f56c2"},
+          "scope": "Edge/NVIDIA Turing through public Continuar. Verifies the saved heading, position and carry phase on the freshly admitted route, both gate bindings in its first draw, no repeated pickup action, and a single ledger entry at Settlement17.",
+          "carry": {"time": 86.5, "ticket": 2, "draw": 15, "bodyId": 1, "age": 0, "gateIds": [1000001, 1000000]},
+          "settlement": {"time": 95.8, "ticket": 4, "draw": 89, "age": 0, "eventId": "event-29230", "credit": 14, "balance": 177},
+          "drainsObserved": 2,
+          "pageErrors": 0
+        }
+      },
+      "standaloneSha256": "661270d73af63395591f1e3f324758308721084128596f42f67d6db3ba6ee527",
+      "pthreadSha256": "3b8f9e4cea9916718a552cb1411beb85075e343e8baef21f94f6a1ec13707952",
+      "abi": "Both import and export lists match exactly. The pthread loader is byte-identical."
+    },
+    "requiredWitness": "The animal can wait at its native birth pose while Home18 advances. Preserve the crop selected by Game and certify the replacement approach against the native resident sweep. Validate overlap on the actual native Home suffix, including gate holds. If the endpoint remains inside the encounter radius, require acknowledged Home19 before using that approach. Keep the same animal and attack reservation through the crop strike, subsequent target selection and retreat.",
+    "probe": {"file": ".cache/carry-flight-handoff/product/desert-crop-alternate.mjs", "sha256": "5ea64a3ee2e542f92df0f2d0e8c6ad9c2277db0106c489ca460ac696c935200c"},
+    "receipt": {"file": ".cache/carry-flight-handoff/product/desert-crop-alternate.tap", "sha256": "41c8c069bef9f1dff2ade15a0a577ba47f8c839434cd01daaeb4be3a34c0d57c"},
+    "homeProbe": {"file": ".cache/carry-flight-handoff/product/desert-crop-clearance.mjs", "sha256": "daa79d58c1ed2dbed4940d4d9c0702fd43bdce38c992b32320c168c8e87dc702"},
+    "homeReceipt": {"file": ".cache/carry-flight-handoff/product/desert-crop-home.tap", "sha256": "040a8b348609faa7a0267be8511e6f03b12b81397a4c079fbde590c60080a031"},
+    "overlapProbe": {"file": ".cache/carry-flight-handoff/product/desert-crop-overlap.mjs", "sha256": "3311d4b90b6606abdee28651b89ac71418e217c4aa028e411ff365a50481e195"},
+    "overlapReceipt": {"file": ".cache/carry-flight-handoff/product/desert-crop-overlap.json", "sha256": "282c92c7be056fa556a4902033f97ed856251fdf997ebd4ae43669c6dff96e67"}
+  },
+  "acceptanceRemaining": "Expand the ordinary mixed case to other targets and body encounters. Qualify more gate orderings on NVIDIA and measure the full integrated presentation cadence.",
+  "evidence": {
+    "base": {"file": ".cache/carry-raid-flight-opening-baseline.json", "sha256": "1d8911e0b7c85e1ebf46888cdd9b8f1f0724f325e08812f2d20b78a559ed9297"},
+    "semanticControl": {"file": ".cache/carry-raid-opening-drop-only.json", "sha256": "68ab051e8521dec9f4c458b29425fa2c2c36dcc25300f30e9889de79fb465b77"},
+    "previewDuringOpening": {"file": ".cache/carry-raid-opening-native-preview.json", "sha256": "39a1e3040381e5e3e5df3a5b964007f9828cbd90ef9ef9c174a5fd440e5bf758"},
+    "previewWhileMoving": {"file": ".cache/carry-raid-moving-native-preview.json", "sha256": "68516f92cc3f9b582aeda92171d11b9d0d22b1785e4b43e1643b80d791fa50d9"},
+    "harness": {"file": ".cache/carry-raid-flight-baseline.mjs", "sha256": "3af3d4316cfc97ad013c126ff42d2cbedc9b32a304239dbc5569d1d5c791e9b4"},
+    "instrumentation": {"file": ".cache/carry-raid-drop-only-loader.mjs", "sha256": "a54a2bdc03091a7e643934d150a7293dd9b175aea117e0607c10fe602735c12c"},
+    "build": {"file": ".cache/build-carry-flight-stop-probe.py", "sha256": "f5ee87ea51e667220c2093bb0ac0b34573ea5231a7f79c502d35660392c8f399"}
+  }
+}

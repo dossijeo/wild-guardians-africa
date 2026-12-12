@@ -1,0 +1,170 @@
+{
+  "baseline": "783969e02df79e665c479608361d11c36cc33643",
+  "scope": "Cold Desert 983 public save with two gate leaves and two workers. Explicit native lifecycle profile. Explicit device destruction after the first Carry16 READY and before its GO. The harness resumes through delivery using 50 ms simulation steps.",
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "original": {
+    "at": 14.799999999999898,
+    "requestId": 1,
+    "cancelledReadyTicket": 1,
+    "previousFailure": "Native intent production failed: Native resource preparer closed"
+  },
+  "recovery": {
+    "holdId": 6,
+    "publicationFloor": 2,
+    "originalDrained": true,
+    "callbacksSettled": true,
+    "firstReplacementFrame": 1,
+    "at": 14.799999999999898,
+    "worldBoundary": null,
+    "bindingCount": 0,
+    "beforeActivation": true,
+    "proof": {
+      "version": 1,
+      "at": 14.799999999999898,
+      "delivery": {
+        "kind": "native-restored-delivery-request",
+        "version": 1,
+        "actorId": 900011,
+        "bodyId": 1,
+        "crateId": 1000006,
+        "centerId": 2,
+        "plantId": 1000002,
+        "nativeSession": 1,
+        "requestSequence": 3,
+        "requestedAt": 14.799999999999898,
+        "authorityEpoch": "9f7c9fca-532a-414b-81da-b8afcedbd842/1",
+        "profile": 1,
+        "workerProfile": 2,
+        "bodyFlags": 1,
+        "pose": {
+          "x": -14,
+          "z": 13.800000190734863,
+          "yaw": 3.1289300706129217,
+          "radius": 0.28,
+          "runPhase": 23.25,
+          "walkPhase": 9.48611084620158,
+          "carryPhase": 9.5,
+          "runRemaining": 40
+        },
+        "destination": {
+          "x": -14,
+          "z": 4.639076566696167
+        }
+      },
+      "idle": {
+        "kind": "native-initial-idle-request-reference",
+        "version": 1,
+        "authorityEpoch": "9f7c9fca-532a-414b-81da-b8afcedbd842/1",
+        "nativeSession": 1,
+        "actorId": 1000004,
+        "bodyId": 2,
+        "bodyFlags": 1,
+        "requestSequence": 2,
+        "requestedAt": 14.799999999999898,
+        "centerId": 2,
+        "profile": 1,
+        "workerProfile": "youngMale",
+        "pose": {
+          "x": -22,
+          "z": 6,
+          "yaw": 0.37,
+          "radius": 0.28,
+          "runPhase": 23.25,
+          "walkPhase": 7.125,
+          "carryPhase": 9.5,
+          "runRemaining": 40
+        },
+        "idleState": {
+          "anchorId": "farm-plant-1000003",
+          "mode": "rest",
+          "elapsed": 5.299999999999902,
+          "remaining": 7.400000000000098,
+          "rng": 305419896,
+          "approachRetry": 0
+        }
+      },
+      "gates": [
+        {
+          "gateId": 1000000,
+          "opening": 0
+        },
+        {
+          "gateId": 1000001,
+          "opening": 0.16666666666666313
+        }
+      ]
+    }
+  },
+  "readmission": {
+    "carryTicket": 5,
+    "idle21Ticket": 3,
+    "bothWorkersFrame": 8,
+    "carryAge": 0,
+    "idleAges": [
+      0,
+      0,
+      0
+    ],
+    "picks": [
+      "worker-900011",
+      "worker-1000004"
+    ]
+  },
+  "delivery": {
+    "id": "event-29213",
+    "at": 24.549999999999994,
+    "frame": 406,
+    "ticket": 9,
+    "crate": "crate-1000006",
+    "count": 1,
+    "credit": {
+      "n": "14",
+      "d": "1"
+    },
+    "finalOpenings": [
+      1,
+      1
+    ],
+    "replacementDrained": true,
+    "pageErrors": [],
+    "httpErrors": [],
+    "consoleDiagnostics": [
+      {
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:5298/favicon.ico"
+      },
+      {
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:5298/favicon.ico"
+      },
+      {
+        "text": "THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: Device was destroyed.\nReason: destroyed",
+        "url": "http://127.0.0.1:5298/.cache/flee-mixed/vite-menu-phase-cuts/deps/chunk-4LGQLZ6N.js?v=108c2005"
+      }
+    ]
+  },
+  "cpuScope": "Game, WASM and both production ports. The holds cross both orders of the resource retirement and the suspension request. A missing proof, another gate opening, another crate and a fence before submission are rejected.",
+  "regression": {
+    "passed": 258,
+    "failed": 0,
+    "skipped": 0,
+    "sha256": "14ed111413089d8a06053f35c6695aed6a2c2ecdaa678821afb5ff7840c806fa"
+  },
+  "productionBuild": {
+    "modules": 760,
+    "seconds": 76,
+    "sha256": "ffed0e56d4669e0ccb8bf1ecd7d5bd9c398a0bfbaab1f8966d3c0d0202b95085"
+  },
+  "evidence": {
+    "raw": "native-desert-carry16-first-ready-loss-20261201-extended.json",
+    "rawSha256": "0846ba8bc81de59cd0f0d432b29e90c0e34e2d04db7dca96e3a846b66a67f7bb",
+    "saveSha256": "23bf7fe19a424179f74b6505d358b6e54f8cb1936dec6b64abb80ec9edaee829",
+    "harnessSha256": "cc30c08c80b54bbee3c740a244a80e61eb6a9c70497a06cafe99ac4549cc0a90",
+    "baselineProbeSha256": "001476cbee76a0d67f8665b605596cedaaf773c24b009632ffda3cb39a105de6",
+    "baselineLogSha256": "19dd9a8380fde76ea845c1b13a33446637ca9e52f7df295b0f53c5a8efe07ad9",
+    "baselineFocalSha256": "8f43c325a3c7e11c6f5ad7025c02c45314937cbc9abf242ab01113c7f188b02f"
+  }
+}
