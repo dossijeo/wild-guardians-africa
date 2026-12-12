@@ -21,7 +21,7 @@ import {nativeFarmFlightUsesBirthCut,nativeDesertDamagedGatePresentation,nativeD
 import {nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativePressureWaveMembers,nativeWaveCenterCollapseImpact,nativeWaveCollapseHit,nativeProtectedCropCheckpoint} from '../../simulation/raids.js';
 import {expiredShieldStrikeSubject} from '../../simulation/expired-shield-strike-checkpoint.js';
 import {matchesNativeWaveBirthRetreat,nativeCropWaveCheckpoint,savedNativeWaveBirth,savedNativeWaveWait} from '../../simulation/native-crop-wave-checkpoint.js';
-import {nativeDesertFinishedCenterSuccessorMatches,nativePendingNightCenterMatches,nativeShelteredShieldCropRaid} from '../../simulation/raids.js';
+import {nativeDesertFinishedCenterSuccessorMatches,nativePendingClosedGateCenterMatches,nativePendingNightCenterMatches,nativeShelteredShieldCropRaid} from '../../simulation/raids.js';
 import {samePendingAnimalCrop} from '../native-animal-crop-resource.js';
 import {captureRefugeReturnCheckpoint,copyRestoredRefugeReturn,nativeDesertRefugeLayout,refugeCheckpointGateFields,refugeWorkerPose,sameRefugePose,validateRefugeReturnState} from '../native-refuge-return.js';
 import {nativeEncounterCheckpointActors} from '../../simulation/native-encounter-checkpoint.js';
@@ -3225,8 +3225,16 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
   function nativeCropWaveRecoveryCut(){
     const game=owningState,worldBoundary=nativeWorldBoundary(),clock=nativeCausalClock();
     if(!game?.raid||!clock||clock.committedThrough!==game.elapsed||clock.intentSequence!==wasm.nav_intent_transition_sequence()||
-       !game.workers.every(worker=>nativeWorkerHomeInactive(worker.id))||
-       !nativeCropCohortCurrent(game,{nativeAnimalCropState,nativeAnimalWaveWait,nativeFinishedAnimalCrop,nativeFinishedAnimalRetreat}))return null;
+       !game.workers.every(worker=>nativeWorkerHomeInactive(worker.id)))return null;
+    if(!worldBoundary&&wasm.spatial_body_count()===1&&game.raid.animals.length===1){
+      const request=readPendingAnimalCrop(false);
+      if(nativePendingClosedGateCenterMatches(game,request)){
+        const gate=nativeGateMechanismPose(game.structures.find(wall=>wall.gate).id);
+        if(gate?.sampledAt===game.elapsed&&gate.opening===0)
+          return {raidId:game.raid.id,at:game.elapsed,worldBoundary,executions:[],pending:[request],finished:[],unacquired:true};
+      }
+    }
+    if(!nativeCropCohortCurrent(game,{nativeAnimalCropState,nativeAnimalWaveWait,nativeFinishedAnimalCrop,nativeFinishedAnimalRetreat}))return null;
     if(game.raid.pendingWavePlan){
       const checkpoint=nativeCropWaveCheckpoint(game);
       if(checkpoint?.version!==3||wasm.spatial_body_count()!==0)return null;

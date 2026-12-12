@@ -77,6 +77,27 @@
     },
     "regression": {"exteriorAndResidencyTestsPassed": 109, "focusedEnclosureTestsPassed": 1, "failed": 0, "webGpuWorkerBuild": "passed"}
   },
+  "raidDrawRecovery": {
+    "scope": "Ordinary Continue with the default camera in Gran Río 712. Device loss during the acquired center approach, Strike27 and Retreat26 on NVIDIA Turing. Each replacement submitted the existing assignment with the same actor, body, request, resource duration and geometry, with no reset of draw age. The original Draw reports the prepared reference and the execution epoch. The replacement uses the acquired reference at that epoch.",
+    "acquired": [
+      {"phase":"approach","lostFrame":46,"lostAge":3.7291691303253174,"replacementFrame":1,"replacementAge":3.8999998569488525,"executionEpoch":372.7518161888808,"preparedTicket":1,"acquiredTicket":2,"hitsAt":[398.4018161888575,405.501816188851],"raidEndedAt":414.9918161888424,"sha256":"08b59122719aed469d2fdb0cae51a8c001547c1bc0682e166202f9dc97ba1019"},
+      {"phase":"strike","lostFrame":143,"lostAge":0.18253900110721588,"replacementFrame":1,"replacementAge":0.29999998211860657,"executionEpoch":394.15181618886135,"preparedTicket":3,"acquiredTicket":4,"hitsAt":[398.7018161888572,406.70181618884993],"raidEndedAt":416.491816188841,"sha256":"fec9bcaa002dbf331e7320153f31537d8f69d990a0a40d68882f4308914067d2"},
+      {"phase":"retreat","lostFrame":208,"lostAge":0.18714886903762817,"replacementFrame":1,"replacementAge":0.29999998211860657,"executionEpoch":407.1518161888495,"preparedTicket":9,"acquiredTicket":10,"hitsAt":[398.7018161888572,405.8518161888507],"raidEndedAt":415.59181618884185,"sha256":"4984f6835d3a225fb3f36e0a28bc3bd61135f0020a9b728e7ff55921d938e673"}
+    ],
+    "outcome": {"worker":"home","bodyId":1,"gateUnchanged":true,"centerHp":560,"menuExitDrainAcknowledged":true,"unexpectedErrors":0},
+    "beforeReady": {
+      "baseline": "Retiring the unacquired first center approach faults production with Native resource preparer closed, in either retirement order. Protecting only the request leaves the browser on the ordinary recovery path with Recovery activation idle timeout.",
+      "ownership": "The first sheltered center request beside a settled closed gate uses the existing unacquired recovery proof. A successful replacement submission certifies the same pending request at the committed clock before resources can be reattached and a fresh preparation started.",
+      "held": {"actorId":11,"bodyId":1,"requestSequence":2,"preparedTicket":1,"preparedAt":370.5518161888828},
+      "replacement": {"frame":1,"clock":372.4018161888811,"worldBoundary":null,"activeMotionBindings":0,"gateOpen":0},
+      "retry": {"frame":4,"clock":372.50181618888104,"age":0,"actorId":11,"bodyId":1,"requestSequence":2,"preparedTicket":2},
+      "hitsAt": [399.85181618885616,407.65181618884907],
+      "raidEndedAt": 417.89181618883975,
+      "sha256": "5fea3d17163e708d00db165c18822dfbc51534e69b95ed3c04a0237570707ebd"
+    },
+    "deterministicDraw": "The Great River regression checks both the prepared and acquired attestation, assignment sequence, native pose and the exact submitted age after device replacement. It also checks that the first unacquired request survives both callback retirement orders using a replacement that submits the same stationary body before the request can acquire a fresh ticket.",
+    "regression": {"selectedTestsPassed":12,"failed":0,"webGpuWorkerPackagedBuild":"passed"}
+  },
   "saveSha256": "1a9449fccfd2205248755bc0f6d03c705e100e963406743949e081c56e2a985f",
-  "limitations": "The animal bypasses the closed Palisade and attacks the center. A direct attack on the gate, browser recovery during the raid, and cadence remain unverified. The civil replacement receipt does not account for the lost device's resources by identity."
+  "limitations": "The animal bypasses the closed Palisade and attacks the center. A direct attack on the gate and cadence remain unverified. The replacement drain acknowledgements do not account for the lost device's resources by identity."
 }

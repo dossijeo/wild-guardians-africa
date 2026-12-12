@@ -969,7 +969,10 @@ export function nativeDesertShelteredCenterRaid(state,animal){
 }
 export function nativePendingNightCenterMatches(state,request){
  const [animal]=state.raid?.animals??[],center=state.structures[0];
- return !!request&&nativeDesertShelteredCenterRaid(state,animal)&&request.purpose==='center'&&
+ return nativeDesertShelteredCenterRaid(state,animal)&&pendingCenterRequestMatches(state,animal,center,request);
+}
+function pendingCenterRequestMatches(state,animal,center,request){
+ return !!request&&request.purpose==='center'&&
    animal.id==='animal-'+request.actorId&&animal.status==='entering'&&!animal.path&&!animal.attackId&&
    animal.targetId===center.id&&center.id==='structure-'+request.centerId&&request.targetId===request.centerId&&
    center.x===request.centerX&&center.z===request.centerZ&&center.x===request.targetX&&center.z===request.targetZ&&
@@ -1048,6 +1051,11 @@ function nativeShelteredClosedGateCenterNight(state){
     !Number.isSafeInteger(raid.introCropLimit)||!shelteredNightCenterSpecies.includes(raid.animals[0].species))return false;
  if(biome==='manglares')return state.mangroveNetwork===true&&state.mangroveSettlementVersion===2;
  return structures.find(wall=>wall.gate)?.material==='empalizada';
+}
+export function nativePendingClosedGateCenterMatches(state,request){
+ if(!request||request.restore||!nativeShelteredClosedGateCenterNight(state)||!state.workers.every(shelteredWorker))return false;
+ const [animal]=state.raid.animals,[center]=state.structures;
+ return center.status==='intact'&&pendingCenterRequestMatches(state,animal,center,request);
 }
 // The first native crop cohort has one mobile body and only inactive workers.
 // A different encounter, protection or reservation requires a new admission.

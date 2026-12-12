@@ -7,6 +7,7 @@ import {nativeFarmArrivalRouteFixture} from './helpers/native-farm-arrival-route
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
+import {floorFloat32} from '../src/rendering/float32-time.js';
 import {rational} from '../src/simulation/money.js';
 import {sweptFootprintDistance} from '../src/world/footprints.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
@@ -348,9 +349,11 @@ test('the first Great River night uses the resident terrain with the default cam
   const view={bounds:[-24,-120,216,120],eye:{x:92.54427161156724,z:17.470671997662542},target:{x:83,z:0}};
   await withPreparedFrame(first,first.command({kind:'setNavigationView',view}));
   for(let i=0;i<32&&!first.records.some(row=>row.kind==='animal-crop-route'&&row.committed);i++)await advance(first);
-  const approach=first.records.find(row=>row.kind==='animal-crop-route'&&row.committed)?.acquiredReference;
+  const acquired=first.records.find(row=>row.kind==='animal-crop-route'&&row.committed);
+  const approach=acquired?.acquiredReference;
   assert.equal(approach?.purpose,'center');
   assert(first.host.inspect().nativeRouteFrame.bindings.some(row=>row.nativeAnimalCrop?.bodyId===approach.bodyId));
+  await advance(first);
   const receipt=first.command({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true});
   assert.deepEqual(receipt.nativeAuthorityCheckpoint.navigationView,view);
   assert.deepEqual(receipt.nativeAuthorityCheckpoint.chunkKeys,opening.workerNativeAuthorityCheckpoint.chunkKeys);
@@ -359,6 +362,43 @@ test('the first Great River night uses the resident terrain with the default cam
   validateEnclosure(disk.state);
   assert.equal(disk.state.raid.animals[0].hitsRemaining,2);
   checkpoint=serialize(disk.state);
+  const holdId=30,{elapsed,raid:{animals:[animal]}}=disk.state;
+  const epoch=approach.worldBoundary.effectiveTime,age=floorFloat32(elapsed-epoch);
+  assert(age>0);
+  first.gpu.device.destroy();
+  first.retireResourceEndpoint();
+  const hold=await first.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:holdId});
+  const retired=await first.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true,lossHoldId:holdId});
+  assert(retired.terminal&&retired.callbacksSettled);
+  const route=await first.authority.terminalWorkerRoute({lossHoldId:holdId});
+  assert.deepEqual(route,{kind:26,actorId:approach.actorId});
+  const ports=new MessageChannel();
+  const draw=await drawFixture({capabilities:{nativeAnimalCropVersion:1}},{
+   intentControl:{port:ports.port2,session:'production-control',recoveryHold:holdId},
+  });
+  let attached=false;
+  try{
+   const {recoveredWorkerRoute:{execution}}=await first.authority.attachHeldWorkerRoute(ports.port1,'production-control',holdId,hold,route);
+   assert.equal(execution.executedThrough,elapsed);
+   assert.deepEqual(execution.binding.reference,approach);
+   assert.deepEqual(execution.binding.preparedReference,acquired.cropBinding.preparedReference);
+   assert.equal(execution.binding.assignmentSequence,acquired.cropBinding.assignmentSequence);
+   assert.deepEqual(execution.binding.gateIds,[]);
+   assert.deepEqual([execution.x,execution.z,execution.yaw,execution.phase],[animal.x,animal.z,animal.heading,animal.motionPhase]);
+   draw.client.registerClockBinding(draw.buffer,{byteOffset:0,semantic:'relative',epoch,nativeAnimalCrop:approach,
+    resourceEnd:nativeClockResourceEnd(epoch,approach.endTime)});
+   await assert.rejects(first.authority.checkHeldDraw(holdId,hold,route),/Missing submitted/);
+   const frame=draw.frame(0,{nativeWorldBoundary:approach.worldBoundary,
+    clock:{...first.clock,elapsed,safeUntil:elapsed,paused:true,segments:[]}});
+   await flush();await draw.host.idle();draw.host.present();await frame;
+   assert.equal((await first.authority.checkHeldDraw(holdId,hold,route)).relativeTime,age);
+   await first.attachRecoveredResources(draw,{cropGroups:[{ref:approach,group:draw.group}]});
+   attached=true;
+   assert(first.authority.resumeNativeIntentProduction(hold));
+   validateEnclosure(first.snapshot());
+  }finally{
+   if(!attached){draw.client.dispose();await draw.host.dispose();}
+  }
   assert.deepEqual(first.faults,[]);
  }finally{await first.close();}
 
@@ -391,6 +431,79 @@ test('the first Great River night uses the resident terrain with the default cam
   validateEnclosure(after);
   assert.deepEqual(restored.faults,[]);
  }finally{await restored.close();}
+});
+
+test('a pending first Great River center approach survives Draw loss before READY',async()=>{
+ const name='./fixtures/gran-rio712-palisade-before-first-night.json.gz';
+ const saved=gunzipSync(readFileSync(new URL(name,import.meta.url))).toString();
+ const catalog=JSON.parse(readFileSync(new URL('../public/content/villages.json',import.meta.url),'utf8'));
+ const {initial}=prepareSavedWorkerCheckpoint(saved,catalog,{normalizeForStart:true});
+ for(const retireFirst of [true,false]){
+  let pending;
+  const f=await nativeProductionAuthority(deserialize(initial.snapshot),{...initial,drawFarmGate:true,onReady(record,{signal}){
+   if(record.kind!=='animal-crop-route'||pending)return;
+   pending=record;
+   return new Promise(resolve=>signal.addEventListener('abort',resolve,{once:true}));
+  }});
+  const ports=new MessageChannel(),holdId=30;
+  let draw,attached=false;
+  try{
+   for(let i=0;i<32&&!pending;i++){
+    let done=false;
+    const advance=Promise.resolve(f.command({kind:'advance',seconds:.1,steps:16,nightFastForward:true}));
+    advance.finally(()=>{done=true;}).catch(()=>{});
+    await untilProduction(f,()=>done||pending,{publish:false});
+    if(!pending)await advance;
+   }
+   assert(pending);
+   assert.equal(pending.committed,false);
+   const before=f.snapshot(),animal=before.raid.animals[0],source=pending.resources.reference;
+   const retire=()=>{f.gpu.device.destroy();f.retireResourceEndpoint();};
+   if(retireFirst)retire();
+   const holding=f.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:holdId});
+   if(!retireFirst)retire();
+   const hold=await holding;
+   const retired=await f.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true,lossHoldId:holdId});
+   assert(retired.terminal&&retired.callbacksSettled);
+   const route=await f.authority.terminalWorkerRoute({lossHoldId:holdId});
+   assert.deepEqual(route,{version:2,cropWave:before.raid.id,members:[]});
+   const cut=f.snapshot();
+   assert.deepEqual(cut.raid.animals[0],animal);
+   assert.deepEqual(cut.structures,before.structures);
+   draw=await drawFixture({capabilities:{nativeAnimalCropVersion:1}},{
+    intentControl:{port:ports.port2,session:'production-control',recoveryHold:holdId},
+   });
+   const {recoveredWorkerRoute:{cropWave,worldBoundary}}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',holdId,hold,route);
+   assert.equal(worldBoundary,null);
+   assert.equal(cropWave.unacquired,true);
+   assert.equal(cropWave.pending[0].requestSequence,source.requestSequence);
+   assert.equal(cropWave.pending[0].bodyId,source.bodyId);
+   await assert.rejects(f.authority.checkHeldDraw(holdId,hold,route),/Missing submitted/);
+   const frame=draw.frame(0,{nativeWorldBoundary:worldBoundary,recoveredStationaryCropWave:cropWave,
+    clock:{...f.clock,elapsed:cut.elapsed,safeUntil:cut.elapsed,paused:true,segments:[]}},[]);
+   frame.catch(()=>{});
+   await flush();await draw.host.idle();draw.host.present();await frame;
+   const witness=await f.authority.checkHeldDraw(holdId,hold,route);
+   assert.deepEqual(witness.stationaryCropWave,cropWave);
+   assert.deepEqual(draw.host.inspect().nativeRouteFrame.bindings,[]);
+   await f.attachRecoveredResources(draw);
+   attached=true;
+   assert(f.authority.resumeNativeIntentProduction(hold));
+   await untilProduction(f,()=>f.records.some(row=>row.kind===pending.kind&&row.committed));
+   const retry=f.records.find(row=>row.kind===pending.kind&&row.committed).cropBinding;
+   assert.notEqual(retry.preparedReference.worldBoundary.ticket,source.worldBoundary.ticket);
+   for(const key of ['actorId','bodyId','requestSequence','targetId','x','z','yaw','phase'])
+    assert.equal(retry.reference[key],source[key],key);
+   const drawn=draw.host.inspect().nativeRouteFrame;
+   assert(drawn.bindings.some(row=>row.nativeAnimalCrop?.bodyId===source.bodyId&&row.relativeTime===0));
+   assert.equal(pending.committed,false);
+   assert.deepEqual(f.snapshot().structures,before.structures);
+   assert.deepEqual(f.faults,[]);
+  }finally{
+   if(!attached){draw?.client.dispose();await draw?.host.dispose();}
+   ports.port1.close();ports.port2.close();await f.close();
+  }
+ }
 });
 
 for(const [material,cost] of [['empalizada',20],['reforzado',55]])test(
