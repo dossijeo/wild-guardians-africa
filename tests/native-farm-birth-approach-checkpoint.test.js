@@ -481,7 +481,7 @@ test('Desert reload in Home18 admits the saved corridor and last Strike27 togeth
  }
 });
 
-async function replaceRetreatDraw(world,startup,marker,releaseObsoletePreparation){
+async function replaceRetreatDraw(world,startup,marker,releaseObsoletePreparation,lateAck){
  const holdId=30,at=startup.clock.committedThrough;
  const holding=world.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:holdId});
  holding.catch(()=>{});
@@ -534,6 +534,7 @@ async function replaceRetreatDraw(world,startup,marker,releaseObsoletePreparatio
    groups.push(cropGroup);cropGroups.push({ref:retreatRef,group:cropGroup});
    expected.push([retreat.execution.binding.assignmentSequence,retreatRef,0]);
   }
+  if(lateAck)await lateAck();
   await assert.rejects(world.authority.checkHeldDraw(holdId,hold,route),/Missing submitted worker route/);
   const metadata={nativeWorldBoundary:worldBoundary,clock:{...world.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}};
   if(!home){
@@ -566,7 +567,7 @@ test('Desert reload during Retreat recovers before Home and on either side of Re
  let live,loaded,releaseHome,releaseRetreat,releaseFarm,replacement;
  try{
   live=await restore(origin,{drawCropCohort:false});
-  for(const [cutAt,loss] of [[retreatAt,'pair'],[retreatAt,'home-ready'],[retreatAt,'retreat-ready'],[retreatAt,'unpublished-home'],[21.999999999999744,'pair']]){
+  for(const [cutAt,loss] of [[retreatAt,'submitted'],[retreatAt,'pair'],[retreatAt,'home-ready'],[retreatAt,'retreat-ready'],[retreatAt,'unpublished-home'],[21.999999999999744,'pair']]){
    const unpublishedHome=loss==='unpublished-home';
    await play(live,cutAt);
    await untilProduction(live,()=>admitted(live,'animal-crop-route').length===4);
@@ -622,9 +623,33 @@ test('Desert reload during Retreat recovers before Home and on either side of Re
     assert.equal((await advance(loaded)).stepsExecuted,0);
     assert.equal(loaded.snapshot().elapsed,cutAt);
    }
+   // Withhold the actual Host receipt after queue.submit. Deliver it to
+   // the retired client after attaching the new Draw, before its first draw.
+   let lateAck,receipt,settled=false;
+   if(loss==='submitted'){
+    const port=loaded.producerPort,receive=port.onmessage;
+    retreat.packet.presented.then(()=>{settled=true;},()=>{settled=true;});
+    port.onmessage=event=>{
+     if(event.data.type!=='presented'||event.data.sequence!==retreat.packet.sequence)return receive.call(port,event);
+     assert(!receipt);
+     receipt=event;
+    };
+    lateAck=async()=>{
+     assert(receipt);
+     port.onmessage=receive;
+     receive.call(port,receipt);
+     await flush();
+     assert(settled);
+    };
+   }
    releaseRetreat();
    await untilProduction(loaded,()=>retreat.committed);
-   await loaded.present();await retreat.packet.presented;
+   await loaded.present();
+   if(lateAck){
+    assert(receipt);
+    assert.equal(settled,false);
+    assert.equal(loaded.host.inspect().nativeRouteFrame.sequence,receipt.data.sequence);
+   }else await retreat.packet.presented;
    const startup=await publishEncounterMotionStartup({cut:encounterMotionStartup(state),runtime:{submit:loaded.command},isCurrent:()=>true,
     client:{inspect:()=>({drawExecution:{consumer:(replacement?.host??loaded.host).inspect()}})}});
    assert.equal(startup.animal.nativeAnimalCrop.endTime,cut.retreat.endTime);
@@ -633,7 +658,7 @@ test('Desert reload during Retreat recovers before Home and on either side of Re
    assert.equal(startup.home.relativeTime,0);
    const repeat=await loaded.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
    assert.deepEqual(repeat.nativeAuthorityCheckpoint.encounter,cut);
-   if(!replacement)replacement=await replaceRetreatDraw(loaded,startup,cut);
+   if(!replacement)replacement=await replaceRetreatDraw(loaded,startup,cut,undefined,lateAck);
    assert.equal(loaded.snapshot().elapsed,cutAt);
 
    await loaded.command({kind:'resume',reason:'loading-reveal'});

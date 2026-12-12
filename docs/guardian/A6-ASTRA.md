@@ -386,3 +386,59 @@ entre instalación y paquete. Standalone
 pthread `8c0e30f766b77da6d132309f950f40c8428fb4bc561de76344e62b3c43273bee`.
 
 Regresión instalada 104/104 en 526,99 s. Control Game 1/1 adicional.
+
+### G7 · Pérdida de Draw y coste observado
+
+Se retuvo el mensaje real `presented` del Host de prueba para la
+secuencia de retirada, con los dos relojes ya sometidos y la promesa
+del cliente todavía pendiente. Tras acoplar el sustituto, se entregó
+ese acuse a su destinatario antiguo. La promesa se resolvió pero el
+nuevo Draw aún no pudo soltar la retención. Hubo que someter en él
+Home y Retreat al mismo tiempo guardado con cuerpo y asignación
+propios. Los otros cortes del mismo control retiran la preparación
+antes de READY, tras la adquisición de Home sin publicación, al
+preparar Retreat y durante la marcha. Continúa hasta una sola retirada
+(o ninguna adicional si ya salió), un RaidEnded y el regreso a Idle.
+El corte **tras GO y antes del primer envío** también se ejecutó en
+la ruina adquirida del portón con un compañero aún en movimiento
+(`Moving peer retains the acquired gate ruin`, tanda de 253).
+Los cortes son de transporte y cola deterministas con WASM real.
+La medición física siguiente es de presentación, sin pérdida inducida.
+
+```powershell
+& .cache/tooling/node20.exe --test --test-concurrency=1 --test-name-pattern 'Desert reload during Retreat|acknowledgement|an obsolete' tests/native-farm-birth-approach-checkpoint.test.js tests/native-intent-control-publication.test.js tests/native-intent-control-cohort.test.js
+# Se requieren rutas de salida nuevas. Una apertura cada vez.
+$env:QA_HISTORICAL='1'
+$env:QA_TIMESTAMPS='1'
+$env:QA_OUTPUT='.cache/astra-active-11.json'
+& .cache/tooling/node20.exe tools/guardian/audit-astra-encounter.mjs
+if($LASTEXITCODE){exit $LASTEXITCODE}
+$env:QA_HISTORICAL=''
+$env:QA_TIMESTAMPS='1'
+$env:QA_OUTPUT='.cache/astra-active-12.json'
+& .cache/tooling/node20.exe tools/guardian/audit-astra-encounter.mjs
+if($LASTEXITCODE){exit $LASTEXITCODE}
+```
+
+3/3 seleccionados, 36 omitidos. Incluye acuse de otra sesión y reloj
+inicial falsificado. [Costes medidos](performance/astra-encounter-timing.json)
+con código de juego b46aba091, Edge headless, GTX 1660, Vite templado,
+perfil Worker con Draw remoto, WASM standalone. Sin suites simultáneas.
+El instrumento opcional del arnés marca comienzo y fin de cada pase
+con timestamp-query, sin esperar readback en Draw. Cuatro ranuras.
+Tramo de juego (21,060001, 26,000001] s. CPU es tiempo transcurrido
+del Host en draw, GPU suma las duraciones de pases. El intervalo es
+entre envíos e incluye esperas. Cifras en ms, mediana / p95 / máximo.
+
+| Lectura | CPU Draw | GPU pases | Intervalo | Espera al par |
+|---|---|---|---|---|
+| v11 | 5,37 / 10,85 / 11,97 | 6,30 / 11,32 / 13,57 | 33,34 / 142,29 / 3232,70 | 31,52 s |
+| v12 | 4,59 / 8,31 / 9,22 | 10,26 / 14,27 / 17,82 | 33,36 / 275,18 / 3199,77 | 29,83 s |
+
+67 y 43 envíos en la ventana, 66 y 41 muestras GPU. Se perdieron
+una y dos lecturas respectivamente por falta de ranura. Ambos abrieron
+en el cuadro 95, edades cero, y terminaron sin errores GPU con los
+mismos tiempos de eventos. Las colas alcanzaron cuatro publicaciones.
+Una ejecución por formato, con costosas esperas y lecturas GPU
+instrumentadas. No permite atribuir la variabilidad al formato ni
+acreditar 60 FPS. Investigar los intervalos largos por separado.

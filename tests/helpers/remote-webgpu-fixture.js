@@ -93,7 +93,7 @@ async function fixture(clientOptions = {}, hostOptions = {}) {
     client.device.queue.submit([encoder.finish()]);
     return client.endFrame();
   }
-  return { client, host, gpu, errors, buffer, group, pipeline, frame };
+  return { client, host, gpu, errors, buffer, group, pipeline, frame, producerPort };
 }
 
 

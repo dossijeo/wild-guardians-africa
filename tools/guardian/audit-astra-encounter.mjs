@@ -13,6 +13,70 @@ if(!process.env.QA_HISTORICAL)authority.encounter=copyNativeEncounterCheckpoint(
 const output=process.env.QA_OUTPUT;
 if(!output)throw Error('Set QA_OUTPUT to a new receipt path');
 
+
+// QA only. Time actual pass boundaries on the Draw device, without waiting
+// for readback on the presentation path. Drop a sample if all slots are busy.
+function makeFrameSampler(device,metrics){
+ const slots=[];
+ const timing=metrics.astra={samples:[],dropped:0,skippedPasses:0,errors:[],supported:device.features.has('timestamp-query')};
+ let active;
+ function allocate(){
+  const slot={querySet:device.createQuerySet({type:'timestamp',count:128}),
+   scratch:device.createBuffer({size:1024,usage:GPUBufferUsage.QUERY_RESOLVE|GPUBufferUsage.COPY_SRC}),
+   read:device.createBuffer({size:1024,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST})};
+  slots.push(slot);
+  return slot;
+ }
+ return {
+  begin(time){
+   active=null;
+   if(!timing.supported||!Number.isFinite(time)||time<21.06-1e-6)return;
+   active=slots.find(slot=>!slot.busy)??(slots.length<4?allocate():null);
+   if(active)active.used=0;
+   else timing.dropped++;
+  },
+  pass(descriptor){
+   if(!active)return;
+   if(descriptor.timestampWrites||active.used>=128){timing.skippedPasses++;return;}
+   descriptor.timestampWrites={querySet:active.querySet,beginningOfPassWriteIndex:active.used++,endOfPassWriteIndex:active.used++};
+  },
+  end(time,frame){
+   const slot=active;active=null;
+   if(!slot?.used)return;
+   const {querySet,scratch,read,used}=slot;
+   const encoder=device.createCommandEncoder();
+   encoder.resolveQuerySet(querySet,0,used,scratch,0);
+   encoder.copyBufferToBuffer(scratch,0,read,0,used*8);
+   device.queue.submit([encoder.finish()]);
+   slot.busy=true;
+   read.mapAsync(GPUMapMode.READ).then(()=>{
+    const stamps=new BigUint64Array(read.getMappedRange(),0,used);
+    let work=0;
+    for(let i=0;i<used;i+=2){
+     if(!stamps[i]||stamps[i+1]<stamps[i])throw Error('Invalid timestamp sample');
+     work+=Number(stamps[i+1]-stamps[i])/1e6;
+    }
+    timing.samples.push({time,frame,passes:used/2,work,span:Number(stamps[used-1]-stamps[0])/1e6});
+   }).catch(error=>timing.errors.push(String(error))).finally(()=>{read.unmap();slot.busy=false;});
+  }
+ };
+}
+function instrumentHost(source){
+ const change=(from,to)=>{
+  assert.equal(source.split(from).length,2,from);
+  source=source.replace(from,()=>to);
+ };
+ change('  function encodeCommandBuffer(buffer, replay = false) {',
+  '  const sampler=('+makeFrameSampler.toString()+')(device,metrics);\n  function encodeCommandBuffer(buffer, replay = false) {');
+ change('        const pass = encoder[command.method](descriptor);',
+  '        sampler.pass(descriptor);\n        const pass = encoder[command.method](descriptor);');
+ change('      const gateDrawn=gateUniforms?new Set():null;',
+  '      const gateDrawn=gateUniforms?new Set():null;\n      sampler.begin(clockElapsed);');
+ change('      // Publish input witnesses only after',
+  '      sampler.end(clockElapsed,metrics.nativeFrames+1);\n      // Publish input witnesses only after');
+ return source;
+}
+
 const path = 'src/app/main.js';
 process.env.VITE_PRESENTATION_BACKEND = 'webgpu-worker';
 process.env.VITE_WEBGPU_REMOTE_DRAW = 'true';
@@ -38,12 +102,16 @@ window.qaRetreat = {
  async finish(){
   await world.workerRuntime.quiesceNativeIntentProduction();
   const status=await world.webGpuWorld.client.inspect(),d=status.drawExecution.consumer;
-  const rows=d.samples.filter(s=>s.clockElapsed>=21.06);
-  const stats=key=>{
-    const a=rows.map(s=>s[key]).filter(Number.isFinite).sort((a,b)=>a-b);
+  // Match the same simulation interval, excluding startup replays and terminal inspection.
+  const playing=time=>time>21.060001&&time<=26.000001;
+  const rows=d.samples.filter(s=>playing(s.clockElapsed));
+  const stats=(key,values=rows)=>{
+    const a=values.map(s=>s[key]).filter(Number.isFinite).sort((a,b)=>a-b);
     return {n:a.length,p50:a[Math.floor(a.length*.50)],p95:a[Math.floor(a.length*.95)],max:a.at(-1)};
   };
-  return {drawMs:stats('drawMs'),intervalMs:stats('intervalMs'),gpuErrors:d.gpuErrors,nativeFrames:d.nativeFrames,
+  const timing=d.astra,frames=timing?.samples.filter(s=>playing(s.time));
+  return {gpu:timing&&{...timing,workMs:stats('work',frames),spanMs:stats('span',frames)},
+    resourceJobMaxMs:d.resourceJobMaxMs,drawMs:stats('drawMs'),intervalMs:stats('intervalMs'),gpuErrors:d.gpuErrors,nativeFrames:d.nativeFrames,
     packets:d.packets,queueWrites:d.queueWrites,replayFrames:d.replayFrames};
  }
 };
@@ -54,7 +122,9 @@ const server = await createServer({
   optimizeDeps:{noDiscovery:true,include:['three','three/webgpu','three/tsl','three/src/math/Matrix4.js','three/src/math/Vector3.js',
    'three/src/constants.js','three/src/math/Frustum.js','three/src/nodes/core/NodeUtils.js','three/src/math/Quaternion.js','three/addons/libs/ktx-parse.module.js']},
   plugins:[{name:'retreat-continue-qa',enforce:'pre',transform(_code,id) {
-    if(id.replaceAll('\\','/').split('?')[0].endsWith('/'+path)) return js;
+    const pathname=id.replaceAll('\\','/').split('?')[0];
+    if(pathname.endsWith('/'+path))return js;
+    if(process.env.QA_TIMESTAMPS&&pathname.endsWith('/src/rendering/remote-webgpu-host.js'))return instrumentHost(_code);
   }}]
 });
 const {chromium} = createRequire(import.meta.url)(resolve(process.env.PLAYWRIGHT_CORE??'.cache/microevent-qa/node_modules/playwright-core'));
@@ -125,6 +195,12 @@ try {
   assert(!receipt.terminal.bindings.some(row=>row.nativeHome||row.nativeAnimalCrop));
   receipt.metrics = await page.evaluate(()=>window.qaRetreat.finish());
   assert.equal(receipt.metrics.gpuErrors,0);
+  if(process.env.QA_TIMESTAMPS){
+    const gpu=receipt.metrics.gpu;
+    assert(gpu?.supported&&gpu.workMs.n>0&&receipt.metrics.drawMs.n>0,'Expected timestamp-query samples from the Draw worker');
+    assert.deepEqual(gpu.errors,[]);
+    assert.equal(gpu.skippedPasses,0);
+  }
   receipt.stage='passed';
   console.log('Passed',submitted.frame,receipt.terminal.sequence,receipt.last.elapsed);
 } catch(error) {
