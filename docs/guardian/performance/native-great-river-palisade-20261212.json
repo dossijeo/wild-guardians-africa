@@ -415,6 +415,26 @@
     "nvidia": {
       "adapterVendor": "nvidia",
       "ordinaryContinue": {"strikeTimes": [386.5018161888683, 396.4018161888593], "ruined": 387.90181618886703, "removalTicket": 7, "firstRemovalFrame": 96, "approachTicket": 6, "firstRemovalApproachAge": 0.00999999977648258, "raidEnded": 403.7418161888526, "drained": true},
+      "lossBeforeApproachReady": {
+        "build": "66f4a7c049f6229d2aefb29f728b07494d13e964",
+        "adapterArchitecture": "turing",
+        "rawReceiptSha256": "7e71d988bcf1f5ced4333a5528e34a2372681c1e8237da002bda4bc8c8b4bec4",
+        "standaloneSha256": "e0fac45a297cc1d89e8844abf92d50b7e33f866c703cbb6db54a36404cef38ec",
+        "lostPreparedFrame": 80,
+        "cancelledApproachTicket": 5,
+        "replacementFrame": 1,
+        "replacementClock": 387.67181618886724,
+        "previousStrikeTicket": 4,
+        "previousAttackId": 29,
+        "stationaryPose": {"actor": 22, "body": 1, "x": 90.18309020996094, "z": 14.019025802612305, "yaw": -2.584180676724675, "phase": 6.918446820788567, "activeBindings": 0},
+        "retriedApproach": {"target": 5, "request": 6, "preparedTicket": 6, "acquiredTicket": 7, "effectiveTime": 387.67181618886724, "firstFrame": 2, "firstDrawClock": 387.7218161888672, "firstDrawAge": 0},
+        "strikeTimes": [387.65181618886726, 396.0518161888596],
+        "ruined": 389.051816188866,
+        "removalTicket": 8,
+        "firstRemovalFrame": 8,
+        "raidEnded": 402.29181618885394,
+        "drained": true
+      },
       "lossBeforeWallReady": {"lostPreparedFrame": 85, "cancelledRemovalTicket": 7, "replacementFrame": 1, "replacementClock": 388.54181618886645, "retainedApproachTicket": 6, "replacementApproachAge": 0, "body": 1, "gateTarget": 5, "retryRemovalTicket": 8, "firstRemovalFrame": 4, "ruined": 388.55181618886644, "strikeTimes": [387.1518161888677, 397.5018161888583], "raidEnded": 403.8918161888525, "drained": true},
       "lossAfterGoBeforeSubmit": {"lostPreparedFrame": 97, "oldRemovalFrameSubmitted": false, "ruined": 387.75181618886717, "removalTicket": 7, "replacementFrame": 1, "replacementClock": 387.8518161888671, "body": 1, "gateTarget": 5, "raidEnded": 403.84181618885253, "drained": true}
     },
@@ -423,13 +443,16 @@
       "focusedTestsPassed": 34,
       "desertSuccessorRecoveryRegressionPassed": true,
       "packagedWebGpuWorkerBuild": "passed",
-      "physicalAttempt": "The fixed-view Edge control reproduced Native task game cohort contains an unsupported mover on both 456817797 and the candidate, before the first wall program. Neither run reached the device-loss injection."
+      "discardedPhysicalAttempts": {
+        "sha256": "67d2bca9fd62cac35471244917e17c4aae04f617e3c0bfa368d4c3bf360df6a8",
+        "reason": "The harness served an older standalone WASM that lacked nav_animal_plan_sheltered_wall_birth and nav_animal_plan_palisade_after_wall. Neither attempt exercised the product birth or reached the device-loss injection."
+      }
     },
     "binaries": {
       "standaloneSha256": "e0fac45a297cc1d89e8844abf92d50b7e33f866c703cbb6db54a36404cef38ec",
       "pthreadSha256": "73bf9e30f1165c83b96e2065a876244b3fd618db98afc1b94eb0ccce50970087"
     },
-    "limits": "This scope retains the approach to a closed Palisade gate. The deterministic Host also exercises loss before READY of the approach itself. Hardware qualification of that separate cut, distinct successor target types, and integrated cadence remain open."
+    "limits": "This scope retains the approach to a closed Palisade gate, including NVIDIA loss before READY of the approach itself. Distinct successor target types and integrated cadence remain open. The drain receipt is for the Draw that reaches the menu."
   },
   "saveSha256": "1a9449fccfd2205248755bc0f6d03c705e100e963406743949e081c56e2a985f",
   "limitations": "The animal bypasses the closed Palisade and attacks the center. The directGateAttack entry qualifies a separate fixture. Cadence remains unverified. The replacement drain acknowledgements do not account for the lost device's resources by identity."
