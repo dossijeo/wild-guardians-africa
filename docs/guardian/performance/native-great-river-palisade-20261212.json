@@ -547,6 +547,23 @@
       "fixedWallsAndCenterUnchanged": true, "crashesOrValidationErrors": 0, "disposed": true
     }
   },
+  "damagedClosedGate": {
+    "reference": "Gran Río seed 712 with a paid closed Palisade gate, one civil worker in refuge and the 85 degree navigation view. Gate damage in each save was applied through the ordinary hit rule before the raid.",
+    "ordinaryGame": [
+      {"initialGateHp": 80, "hits": [[5, 60], [5, 40]], "ruins": []},
+      {"initialGateHp": 60, "hits": [[5, 40], [5, 20]], "ruins": [5]},
+      {"initialGateHp": 40, "hits": [[5, 20], [16, 40]], "ruins": [5, 16]}
+    ],
+    "nvidiaStandingGate": {
+      "saveSha256": "193598aedb428c021d404011ae5b4cfd2feb4b200ad62d39a550b137814bd62f",
+      "wasmSha256": "d7c5958786bd992947eb36c7da9da2eb3210ff462b1068cc5d614a20248f610e",
+      "entry": "Continue, 85 degree navigation view in the harness, ordinary WebGPU Worker admission, NVIDIA Turing.",
+      "programs": [26, 27, 26, 27, 26], "tickets": [1, 3, 5, 7, 9], "firstDrawAges": [0, 0, 0, 0, 0], "body": 1,
+      "gateHp": [80, 60, 40], "gateOpening": 0, "impactTimes": [385.0518161888696, 392.1018161888632],
+      "raidEndedAt": 398.2918161888576, "fixedWallsAndCenterUnchanged": true, "errors": [], "disposed": true
+    },
+    "limits": "38 focused controls pass. The live gate is admitted only if it survives the planned impacts. The 60 and 40 HP collapse trajectories still require their own native mutation and successor checks."
+  },
   "saveSha256": "1a9449fccfd2205248755bc0f6d03c705e100e963406743949e081c56e2a985f",
   "limitations": "The animal bypasses the closed Palisade and attacks the center. The directGateAttack entry qualifies a separate fixture. Cadence remains unverified. The replacement drain acknowledgements do not account for the lost device's resources by identity."
 }

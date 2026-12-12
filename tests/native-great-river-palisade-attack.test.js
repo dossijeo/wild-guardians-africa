@@ -98,7 +98,8 @@ async function recoverPendingPalisade(f,pending){
  return ()=>{port1.close();port2.close();};
 }
 
-async function play(disk,{savePhases=false,purpose='gate',lethal=false,firstHitRuin=false,losePendingPalisade=false,neighborView=null,view=neighborView}={}){
+async function play(disk,{savePhases=false,purpose='gate',lethal=false,firstHitRuin=false,losePendingPalisade=false,
+ neighborView=null,view=neighborView,targetHp=lethal?0:purpose==='center'?560:purpose==='gate'?80:160}={}){
  const initialState=deserialize(disk),{initial}=prepareSavedWorkerCheckpoint(disk,catalog,{normalizeForStart:true});
  let heldPalisade;
  const authority=await nativeProductionAuthority(deserialize(initial.snapshot),{
@@ -158,7 +159,7 @@ async function play(disk,{savePhases=false,purpose='gate',lethal=false,firstHitR
   assert.equal(gate.gateOpen,0);
   const targetId=purpose==='center'?initialState.structures[0].id:purpose==='gate'?gate.id:'structure-6';
   const wall=final.structures.find(s=>s.id===targetId);
-  assert.equal(wall.hp,lethal?0:purpose==='center'?560:purpose==='gate'?80:160);
+  assert.equal(wall.hp,targetHp);
   const successorId=neighborView?'structure-7':firstHitRuin?gate.id:null;
   const peers=rows=>rows.filter(s=>s.id!==targetId&&s.id!==successorId);
   assert.deepEqual(peers(final.structures),peers(initialState.structures));
@@ -306,12 +307,15 @@ test('a Great River wall ruins while Draw retains the strike on the next wall',a
  }
 });
 
-function damagedPalisadeEnclosure(bearing){
+function damagedPalisadeEnclosure(bearing,gateHp=120){
  const state=deserialize(preNight),[center]=state.structures;
  for(const wall of state.structures.filter(item=>item.kind==='wall'&&!item.gate)){
   assert(hitStructure(wall,wall.hp-60,state.elapsed,state));
   assert.equal(wall.status,'intact');
  }
+ const gate=state.structures.find(item=>item.gate);
+ if(gate.hp!==gateHp)assert(hitStructure(gate,gate.hp-gateHp,state.elapsed,state));
+ assert.equal(gate.status,'intact');
  const radians=bearing*Math.PI/180,view={...initialContinueView,
   eye:{x:center.x+20*Math.cos(radians),z:center.z+20*Math.sin(radians)}};
  return {disk:serialize(state),view,center};
@@ -327,11 +331,11 @@ test('damaged standing Palisades preserve a direct center attack in Great River'
   [[26,'center',2,1],[27,'center',2,1],[26,'center',2,1],[27,'center',2,1],[26,'retreat',null,1]]);
 });
 
-test('Great River retries the gate attack from a continuously clear service point',async()=>{
- const {disk,view}=damagedPalisadeEnclosure(85);
- const {events,references}=await play(disk,{view});
+for(const hp of [120,80])test(`Great River retries the attack on a ${hp} HP gate from a continuously clear service point`,async()=>{
+ const {disk,view}=damagedPalisadeEnclosure(85,hp);
+ const {events,references}=await play(disk,{view,targetHp:hp-40});
  assert.deepEqual(events.filter(event=>event.type==='StructureHit')
-  .map(event=>[event.targetId,event.structureHit.hp]),[['structure-5',100],['structure-5',80]]);
+  .map(event=>[event.targetId,event.structureHit.hp]),[['structure-5',hp-20],['structure-5',hp-40]]);
  assert.equal(events.filter(event=>event.type==='StructureRuined').length,0);
  assert.deepEqual(references.map(ref=>[ref.kind,ref.purpose,ref.targetId,ref.bodyId]),
   [[26,'gate',5,1],[27,'gate',5,1],[26,'gate',5,1],[27,'gate',5,1],[26,'retreat',null,1]]);
