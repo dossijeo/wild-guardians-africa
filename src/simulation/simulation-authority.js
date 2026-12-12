@@ -5916,7 +5916,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        }
       }
      }
-     const snapshotState=captureNativeCheckpoint&&civilCheckpoint===game?nativeAnimalCheckpointState(refugeReturn,flight,gateApproach,gateRetreat):civilCheckpoint??game;
+     const snapshotState=captureNativeCheckpoint&&civilCheckpoint===game&&!encounter?.retreat?
+       nativeAnimalCheckpointState(refugeReturn,flight,gateApproach,gateRetreat):civilCheckpoint??game;
      const raidFlight=captureNativeCheckpoint&&flight?captureRaidFlightCheckpoint(snapshotState,flight):null;
      const animal=snapshotState.raid?.animals[0];
      const animalSource=captureNativeCheckpoint&&nativeWorkerLifecycle&&!encounter&&!flight&&!refugeReturn&&

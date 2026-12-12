@@ -770,5 +770,16 @@
     "receiptSha256": "1901807f32735e09af0081674744d979a4341fa45a983930d2f9222e3562fc4c",
     "pending": "Connect the disk proof of the resolved third hit and whether Retreat had started to the authority and direct control. Release loading only after a joint submit with both newly acquired routes. Check Game's first retreat step, the civil return through Idle21, the pthread build and hardware."
   },
+  "farmBirthRetreatCheckpointStorage": {
+    "version": 11,
+    "scope": "Game, authority snapshot command and the normal storage preparation function. The private standalone exposes the proposed restore capability to the writer through the QA loader. The feature remains unavailable with the shipped WASM. The cold Draw startup test uses a controlled frame inspection.",
+    "cuts": 7,
+    "proof": "The snapshot preserves the 18 Home points, original Retreat origin and deadline, saved Game pose and three confirmed pieces of center damage. The first cut records no departure. The next six retain the actual AnimalRetreating event. A second snapshot at the same clock yields the same checkpoint. The ordinary storage path removes the transient Home admission, serializes and reads the new checkpoint, and does not inject a generic remaining animal corridor.",
+    "negativeControls": "Each cut rejects altered damage source, attack state or identity, center HP, damage chain, exhausted quota, exit or departure time. The startup test requires both distinct bodies from one submitted frame, exact exit and deadline and saved age zero under the paused clock.",
+    "writeReceiptSha256": "e89fe19af4a78cf4c234fd451e6d10740d54bfe5648612bb8afdebae929edbb2",
+    "validationReceiptSha256": "b5758bfaebcf4175186e5f4af40c76c0991941eee4658842795f1ae7a000f533",
+    "diagnostics": ["node .cache/flee-mixed/retreat-checkpoint-proof/probe-retreat-storage.mjs", "node .cache/flee-mixed/retreat-checkpoint-proof/probe-retreat-checkpoint.mjs"],
+    "pending": "Wire native cold admission and owner transfer through the authority and Draw ports. Validate a normal Continue through the first joint submit and the resume through Idle21, with the original last impact still applied."
+  },
   "boundary": "Production WASM, Game, authority and Draw deterministically reproduce WorkerHit, the three center impacts, Home18, direct Retreat, the civil return and Idle after the harness selects this overlapping birth. Checkpoints restore the first acquired approach, all three Strike27 actions before Home18, Home18 with the third strike still active, the acquired Farm return and Idle. Ordinary selection, checkpoints with acquired Retreat, and real GPU remain open."
 }

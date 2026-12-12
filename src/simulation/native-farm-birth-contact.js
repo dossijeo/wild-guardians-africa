@@ -365,15 +365,54 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
     return falling?.state===state&&falling.raid===state.raid;
   }
 
+  function capturedHomeProgram(state){
+    const {worker,impact,flight}=falling;
+    const execution=worker.nativeRouteAdmission==='native-home'&&planner.nativeHomeRouteExecution(worker.id);
+    if(!execution||execution.arrived||execution.executedThrough!==state.elapsed||
+       execution.bodyId!==impact.home.bodyId||execution.binding.gateIds.length||
+       !sameNativeHomeRequestReference(execution.binding.reference.sourceRequest,flight.home))return null;
+    const handle=execution.nativeRoute.routeHandle,timing=planner.nativeRouteTiming(handle);
+    const origin=timing&&planner.sampleNativeRoute(handle,timing.startTime);
+    if(!origin||timing.holds?.length||timing.endTime!==execution.binding.reference.endTime)return null;
+    const path=[];
+    for(let i=0;i<timing.points.length;i+=2)path.push({x:timing.points[i],z:timing.points[i+1]});
+    return {startTime:timing.startTime,endTime:timing.endTime,x:origin.x,z:origin.z,yaw:origin.yaw,
+      runPhase:origin.runPhase,walkPhase:origin.walkPhase,carryPhase:origin.carryPhase,runRemaining:origin.runRemaining,
+      exitRemaining:worker.recoveryExitRemaining,path};
+  }
+
+  function capturedRetreatProgram(state,route){
+    const {worker,animal,impact,flight,retreat}=falling;
+    if(typeof wasm.nav_restore_farm_birth_retreat!=='function'||!flight||!retreat||
+       route.mode!==2||route.requestSequence!==retreat.sequence||route.arrived||
+       route.x!==animal.x||route.z!==animal.z||route.phase!==animal.motionPhase)return null;
+    const binding=planner.nativeAnimalRouteBinding(animal.id);
+    const timing=binding&&planner.nativeRouteTiming(binding.routeHandle);
+    const origin=timing&&planner.sampleNativeRoute(binding.routeHandle,timing.startTime);
+    const exit=animal.exit;
+    if(!origin||timing.holds?.length||timing.points.length!==2||!exit||
+       timing.points[0]!==Math.fround(exit.x)||timing.points[1]!==Math.fround(exit.z)||
+       binding.bodyId!==impact.body||binding.requestSequence!==retreat.sequence||timing.endTime!==binding.endTime)return null;
+    const final=state.events.findLast(event=>event.type==='AnimalLogicalHit'&&event.attackId==='attack-'+flight.attack&&
+      event.targetId===worker.centerId&&event.simulationTime===timing.startTime);
+    const departure=retreat.started&&state.events.findLast(event=>event.type==='AnimalRetreating'&&event.targetId===animal.id&&
+      event.simulationTime>timing.startTime);
+    const yaw=final?.presentation?.animal?.heading;
+    if(!Number.isFinite(yaw)||retreat.started&&!departure)return null;
+    return {startTime:timing.startTime,endTime:timing.endTime,x:origin.x,z:origin.z,
+      yaw,phase:origin.phase,
+      impact:nativeEntityNumericId(final.id),departure:departure?nativeEntityNumericId(departure.id):0};
+  }
+
   function checkpoint(state){
     if(!active(state))return null;
     const {worker,animal,impact,spawn,approach:source}=falling;
     const route=planner.nativeAnimalCropState(animal.id);
-    if(!source||route?.executedThrough!==state.elapsed||route.body!==impact.body||
-       route.purpose!=='center'||route.target!==nativeEntityNumericId(worker.centerId))return null;
+    if(!source||route?.executedThrough!==state.elapsed||route.body!==impact.body)return null;
     const repeat=3-animal.hitsRemaining;
-    if(repeat===1||repeat===2?route.mode!==3:repeat!==0||![2,3].includes(route.mode)||route.requestSequence!==source.request)
-      return null;
+    const retreat=route.purpose==='retreat'?capturedRetreatProgram(state,route):null;
+    if(!retreat&&(route.purpose!=='center'||route.target!==nativeEntityNumericId(worker.centerId)||
+       (repeat===1||repeat===2?route.mode!==3:repeat!==0||![2,3].includes(route.mode)||route.requestSequence!==source.request)))return null;
     const marker={version:route.strike?7+repeat:6,workerId:impact.home.actorId,animalId:impact.animalId,hit:impact.hit,spawn,
       fallEnd:source.fallEnd,getUpEnd:source.getUpEnd};
     if(route.strike){
@@ -386,20 +425,13 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
     }
     let disk=state;
     if(falling.flight){
-      const {home,attack,ticket}=falling.flight;
-      const execution=worker.nativeRouteAdmission==='native-home'&&planner.nativeHomeRouteExecution(worker.id);
-      if(repeat!==2||route.strike?.attackId!==attack||route.strike.ticket!==ticket||!execution||execution.arrived||
-         execution.executedThrough!==state.elapsed||execution.bodyId!==impact.home.bodyId||execution.binding.gateIds.length||
-         !sameNativeHomeRequestReference(execution.binding.reference.sourceRequest,home))return null;
-      const handle=execution.nativeRoute.routeHandle,timing=planner.nativeRouteTiming(handle);
-      const origin=timing&&planner.sampleNativeRoute(handle,timing.startTime);
-      if(!origin||timing.holds?.length||timing.endTime!==execution.binding.reference.endTime)return null;
-      const path=[];
-      for(let i=0;i<timing.points.length;i+=2)path.push({x:timing.points[i],z:timing.points[i+1]});
-      marker.version=10;
-      marker.homeProgram={startTime:timing.startTime,endTime:timing.endTime,x:origin.x,z:origin.z,yaw:origin.yaw,
-        runPhase:origin.runPhase,walkPhase:origin.walkPhase,carryPhase:origin.carryPhase,runRemaining:origin.runRemaining,
-        exitRemaining:worker.recoveryExitRemaining,path};
+      const {attack,ticket}=falling.flight;
+      if(!retreat&&(repeat!==2||route.strike?.attackId!==attack||route.strike.ticket!==ticket))return null;
+      const homeProgram=capturedHomeProgram(state);
+      if(!homeProgram)return null;
+      marker.version=retreat?11:10;
+      marker.homeProgram=homeProgram;
+      if(retreat)marker.retreat=retreat;
       const savedWorker={...worker};delete savedWorker.nativeRouteAdmission;
       disk={...state,workers:[savedWorker]};
     }

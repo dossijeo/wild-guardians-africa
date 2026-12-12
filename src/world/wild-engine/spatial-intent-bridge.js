@@ -1594,6 +1594,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const source=restoredEncounter,{marker,worker,target,refuge,savedStrike}=source??{};
     if(state!==owningState||!marker||marker.version<3||source.animal!==animal||encounterImpact||raidFlight||
        !Number.isSafeInteger(body)||body<=0)return false;
+    if(marker.retreat)throw Error('Restoring an acquired Farm birth retreat requires native pair admission');
     const workerBody=source.workerBody;
     const identity=[wasm.nav_intent_session(),marker.workerId,marker.hit,marker.spawn,marker.animalId,numericId(target.id),body];
     let status;

@@ -5,6 +5,7 @@ import {gunzipSync} from 'node:zlib';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
+import {nativeEncounterCheckpointActors} from '../src/simulation/native-encounter-checkpoint.js';
 import {serialize} from '../src/persistence/snapshots.js';
 import {nativeAnimalStrikeClipAge,sameNativeAnimalCropReference} from '../src/world/native-animal-crop-resource.js';
 import {encounterMotionStartup,publishEncounterMotionStartup} from '../src/app/webgpu-native-startup.js';
@@ -87,6 +88,37 @@ async function play(world,at,{checkpointAtArrival=false,resumedStrike=0}={}){
  return {events,checkpoint};
 }
 
+function assertSavedRetreatFacts(world,origin,retreat,departure){
+ const state=world.snapshot(),[worker]=state.workers,[animal]=state.raid.animals;
+ delete worker.nativeRouteAdmission;
+ const home=admitted(world,'home-route')[0].resources;
+ const path=[];
+ for(let i=0;i<home.points.length;i+=2)path.push({x:home.points[i],z:home.points[i+1]});
+ const {version,...birth}=origin.workerNativeAuthorityCheckpoint.encounter;
+ const marker={...birth,version:11,
+  homeProgram:{startTime:home.startTime,endTime:home.endTime,...home.origin,yaw:home.sourceRequest.pose.yaw,
+   runPhase:home.rows[8],walkPhase:home.rows[9],carryPhase:home.rows[10],runRemaining:home.rows[13],
+   exitRemaining:worker.recoveryExitRemaining,path},
+  retreat:{startTime:retreat.worldBoundary.effectiveTime,endTime:retreat.endTime,
+   x:retreat.x,z:retreat.z,yaw:retreat.yaw,phase:retreat.phase,impact:29218,departure}};
+ const loaded=nativeEncounterCheckpointActors(state,marker);
+ assert.deepEqual(loaded.marker,marker);
+ assert.deepEqual(loaded.exit,animal.exit);
+ assert.equal(loaded.target.hp,540);
+ for(const change of [
+  copy=>{copy.raid.animals[0].hitApplied=false;},
+  copy=>{copy.events.find(event=>event.id==='event-29217').animalId='animal-9989';},
+  copy=>{copy.events.find(event=>event.id==='event-29217').structureHit.previousHp++;},
+  copy=>{copy.raid.animals[0].exit.x+=1;},
+ ]){
+  const invalid=structuredClone(state);
+  change(invalid);
+  assert.throws(()=>nativeEncounterCheckpointActors(invalid,marker),/Saved Farm birth/);
+ }
+ assert.throws(()=>nativeEncounterCheckpointActors(state,{...marker,retreat:{...marker.retreat,departure:departure?0:29219}}),
+  /differs from its first impact or approach|differs from its final impact or departure/);
+}
+
 test('Desert reload during the first approach resumes the same three impacts, Home, Retreat and Idle',async()=>{
  const origin=load();
  let moving,arrived;
@@ -127,10 +159,12 @@ test('Desert reload during the first approach resumes the same three impacts, Ho
     assert.equal(held.status,'walking');
     assert.equal(held.hitApplied,true);
     assert.equal(held.attackId,'attack-29216');
+    assertSavedRetreatFacts(world,origin,retreat.acquiredReference,0);
     events.push(...(await play(world,firstStepAt)).events);
     const running=world.snapshot().raid.animals[0];
     assert.equal(running.status,'retreating');
     assert.notEqual(running.heading,held.heading);
+    assertSavedRetreatFacts(world,origin,retreat.acquiredReference,29219);
    }
    events.push(...(await play(world,stages.at(-1)[0])).events);
    assert.deepEqual(events.filter(e=>['AnimalLogicalHit','AnimalRetreating','RaidEnded','WorkerHit'].includes(e.type))

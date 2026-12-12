@@ -212,6 +212,30 @@ test('a saved encounter strike completes startup only after Draw submits the sam
  assert.equal(commands.length,frames.length);
 });
 
+test('a saved Farm birth retreat waits for both routes in the same paused submit',async()=>{
+ const {options,frame,commands,consumer}=settledFlight();
+ const pose={x:-3,z:2,yaw:1,phase:3},worker={x:4,z:5,yaw:1,runPhase:2,walkPhase:3,carryPhase:4,runRemaining:6};
+ const at=17,homeEnd=20,retreatEnd=18,exit={x:-8,z:2};
+ options.cut={at,actorId:21,purpose:'retreat',pose,retreat:{endTime:retreatEnd,exit},
+  home:{actorId:11,hit:61,spawn:60,endTime:homeEnd,exitRemaining:0,pose:worker}};
+ consumer.nativeCausalClock.paused=true;
+ const worldBoundary={...consumer.nativeCausalClock,effectiveTime:at,ticket:12};
+ const age={semantic:'relative',relativeTime:0,executionEpoch:at};
+ const home={...age,nativeHome:{actorId:11,bodyId:1,worldBoundary,endTime:homeEnd,
+  sourceRequest:{flightRecoveryHit:61,raidSpawnSequence:60,recoveryExit:0,pose:worker}}};
+ const r={kind:26,purpose:'retreat',actorId:21,bodyId:2,worldBoundary:{...worldBoundary,ticket:14},
+  endTime:retreatEnd,targetX:exit.x,targetZ:exit.z,...pose};
+ const animal={...age,nativeAnimalCrop:r};
+ const frames=[[home],[animal],[home,{...animal,nativeAnimalCrop:{...r,targetX:-9}}],
+  [home,{...animal,nativeAnimalCrop:{...r,endTime:retreatEnd+.01}}],
+  [home,{...animal,nativeAnimalCrop:{...r,bodyId:1}}],[home,animal]];
+ const inspect=options.client.inspect;
+ options.client.inspect=()=>{assert(commands.length<=frames.length);frame.bindings=frames[commands.length-1];return inspect();};
+ const result=await publishEncounterMotionStartup(options);
+ assert.deepEqual([result.home,result.animal],[home,animal]);
+ assert.equal(commands.length,frames.length);
+});
+
 test('a civil Farm gate resumes only after Draw submits every reserved motor with the saved route',async()=>{
  const {options,frame,commands,consumer}=settledFlight(),pose={x:7,z:3,yaw:0.5};
  options.cut={at:17,workerId:'worker-21',pose,gates:[{id:'structure-3',opening:.5},{id:'structure-4',opening:0},{id:'structure-5',opening:0}],
