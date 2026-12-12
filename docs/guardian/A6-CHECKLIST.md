@@ -1,5 +1,7 @@
 # Seguimiento de cierre de A6
 
+En Gran Río 712, el portón de Empalizada a 60 HP comienza a derrumbarse tras el segundo golpe. WASM conserva la retirada del facóquero y elimina las tres huellas del portón en el subpaso de Game. NVIDIA confirmó el primer dibujo de ruina y la sustitución de Draw después de GO y antes del envío. El Host determinista verificó recargas antes y después del derrumbe, sin repetir daño ni retirada. Sigue abierto el derrumbe tras el primer golpe, con otro blanco pendiente. [Recibo y alcance](performance/native-great-river-palisade-20261212.json#damagedClosedGate).
+
 En Gran Río 712, NVIDIA verificó desde Continuar que el facóquero puede atacar un portón de Empalizada ya dañado si sigue en pie tras ambos golpes. El portón quedó cerrado a 40 HP tras empezar a 80 HP. Los dos golpes y la retirada usaron el mismo cuerpo y el recorrido terminó con drenaje. [Recibo y casos de derrumbe pendientes](performance/native-great-river-palisade-20261212.json#damagedClosedGate).
 
 En Gran Río 712, el facóquero puede atacar el centro aunque las piezas fijas de Empalizada ya estén dañadas. Si el primer punto de ataque a un portón cerrado falla la prueba de colisión, WASM comprueba los otros puntos del mismo portón. El Host determinista reproduce los blancos, HP y derrumbes de Game en los 15 rumbos del guardado. NVIDIA verificó dos golpes al centro a 185° y dos al portón cerrado a 85°, con retirada del cuerpo original y drenaje en ambos casos. [Recibo y límites](performance/native-great-river-palisade-20261212.json#damagedStandingEnclosure).

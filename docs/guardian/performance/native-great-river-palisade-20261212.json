@@ -562,7 +562,20 @@
       "gateHp": [80, 60, 40], "gateOpening": 0, "impactTimes": [385.0518161888696, 392.1018161888632],
       "raidEndedAt": 398.2918161888576, "fixedWallsAndCenterUnchanged": true, "errors": [], "disposed": true
     },
-    "limits": "38 focused controls pass. The live gate is admitted only if it survives the planned impacts. The 60 and 40 HP collapse trajectories still require their own native mutation and successor checks."
+    "terminalGateRuin": {
+      "saveSha256": "d4798182583e5ffd17a7b335ad406572965ce975b59c7ae93024015cf199d4cc",
+      "standaloneSha256": "074faf196ab1355a18405109240a8c76ea069515a6ec68b66c391808f9feebc6",
+      "pthreadSha256": "a83173347fdbb5ef6d678933e6f43329cd4a9428f69db9aae42cd53400d0ade0",
+      "entry": "Continue, seed 712, gate at 60 HP, 85 degree navigation view, ordinary WebGPU Worker on NVIDIA Turing.",
+      "validation": {"testsPassed": 132, "diskReloads": ["collapsing", "ruined"]},
+      "both": {"hpAtImpacts": [40,20], "body": 1, "removedGateProxies": [1,2,3], "drawErrors": 0, "disposed": true},
+      "ordinary": {"retreatTicket": 10, "ruinTicket": 11, "ruinAt": 393.80181618886166, "firstRuinFrame": 135,
+        "clock": 393.80181618886166, "routeAge": 0.009999999776482582, "raidEndedAt": 398.1418161888577},
+      "lossAfterGoBeforeSubmit": {"retreatTicket": 10, "ruinTicket": 11, "ruinAt": 393.3018161888621,
+        "replacementFrame": 1, "clock": 393.451816188862, "routeAge": 0.1599999964237213, "raidEndedAt": 397.6418161888582},
+      "scope": "The frame proof checks the prepared template identity and the acquired route clock separately. The deterministic Host restores both disk cuts at the saved clock and emits the ruin only when still due. Physical reload and loss before READY were not exercised in this receipt."
+    },
+    "limits": "The gate must survive until the animal spends its last hit. The 40 HP case still needs a successor after the first gate ruin. At the collision-certified attack pose, the ordinary Game control chooses wall 6 instead of wall 16 from the rejected pose. Both controls select their own target through the unchanged Game rules."
   },
   "saveSha256": "1a9449fccfd2205248755bc0f6d03c705e100e963406743949e081c56e2a985f",
   "limitations": "The animal bypasses the closed Palisade and attacks the center. The directGateAttack entry qualifies a separate fixture. Cadence remains unverified. The replacement drain acknowledgements do not account for the lost device's resources by identity."

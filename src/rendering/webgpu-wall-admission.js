@@ -5,6 +5,7 @@ import {copyNativeHomeArrivalProposal,copyNativeHomeArrivalAttestation,sameNativ
 import {copyNativeTaskSettlementProposal,copyNativeTaskSettlementAttestation,sameNativeTaskSettlementReference,nativeTaskSettlementSuccessor} from '../world/native-task-settlement.js';
 import {nativeGateStopCodec} from '../world/native-worker-route-stop-codec.js';
 import {sameNativeWorldBoundary} from '../world/native-world-boundary.js';
+import {isFrozenGateCollapse} from '../world/gate-passages.js';
 import {copyNativeWorldStopEffects} from '../world/native-suspended-body-reference.js';
 import {NativeWall} from './walls.js';
 import {createWebGpuReplacementSlot} from './webgpu-replacement-slot.js';
@@ -32,7 +33,7 @@ export function createWebGpuAdmittedWall({prototypes,entity,elapsed,pipelineAdmi
  function update(value,time){
   if(closed)return;
   const base=slot.active??slot.pending,p=value.wallPresentation;
-  const frozenCollapse=value.gate===true&&value.status==='collapsing'&&value.hp===0&&[0,1].includes(value.gateOpen);
+  const frozenCollapse=isFrozenGateCollapse(value);
   const damage=base?.nativeGpuGate&&value.gate&&value.status==='intact'&&p?.to===value.hp/value.maxHp&&p.to>0&&p.from>p.to?p:null;
   const target=damage?{...value,wallPresentation:null}:value;
   let key=base?.nextConfirmedStageKey(target,time)??null,first=null;

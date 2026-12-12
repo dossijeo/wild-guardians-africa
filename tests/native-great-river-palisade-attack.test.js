@@ -115,7 +115,8 @@ async function play(disk,{savePhases=false,purpose='gate',lethal=false,firstHitR
  try{
   if(view||(savePhases||losePendingPalisade)&&purpose==='wall')
    await authority.command({kind:'setNavigationView',view:view??initialContinueView});
-  const steps=neighborView&&savePhases?2:16;
+  const terminalGate=purpose==='gate'&&lethal;
+  const steps=(neighborView||terminalGate)&&savePhases?2:16;
   for(let turn=0;turn<65*16/steps&&!events.some(e=>e.type==='RaidEnded');turn++){
    let completed=false;
    const operation=Promise.resolve(authority.command({kind:'advance',seconds:.1,steps,nightFastForward:true}))
@@ -131,7 +132,8 @@ async function play(disk,{savePhases=false,purpose='gate',lethal=false,firstHitR
     const snapshot=JSON.parse(result.snapshot),animal=snapshot.raid?.animals[0],phase=animal?.status;
     const attackingGate=firstHitRuin&&phase==='walking'&&snapshot.structures.some(wall=>wall.id===animal.targetId&&wall.gate);
     const neighborStrike=neighborView&&phase==='attacking'&&animal.targetId==='structure-7';
-    const key=attackingGate||neighborStrike?snapshot.structures.find(wall=>wall.id==='structure-6').status:phase;
+    const key=attackingGate||neighborStrike?snapshot.structures.find(wall=>wall.id==='structure-6').status:
+      terminalGate&&phase==='retreating'?snapshot.structures.find(wall=>wall.gate).status:phase;
     if(['walking','attacking','retreating'].includes(phase)&&!saves.has(key)&&
        (attackingGate||neighborStrike||phase==='retreating'||animal.hitsRemaining===2)){
      const receipt=authority.command({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true});
@@ -178,7 +180,8 @@ async function play(disk,{savePhases=false,purpose='gate',lethal=false,firstHitR
    const [ruined]=events.filter(e=>e.type==='StructureRuined');
    assert.equal(events.filter(e=>e.type==='StructureRuined').length,1);
    assert.deepEqual([ruined.targetId,ruined.simulationTime],[targetId,proof.reference.collapse.end]);
-   assert.deepEqual(proof.nativeIds,[4]);
+   if(terminalGate)assert.equal(new Set(proof.nativeIds).size,3);
+   else assert.deepEqual(proof.nativeIds,[4]);
    assert.equal(proof.preparedReference.worldBoundary.effectiveTime,proof.reference.collapse.at);
    const retained=records.find(r=>neighborView?r.acquiredReference.kind===27&&r.acquiredReference.targetId===7:
     r.acquiredReference.kind===26&&r.acquiredReference.purpose===(firstHitRuin?'gate':'retreat')).cropBinding;
@@ -342,4 +345,21 @@ for(const hp of [120,80])test(`Great River retries the attack on a ${hp} HP gate
  const [approach,strike]=references;
  assert.equal(strike.routeTicket,approach.worldBoundary.ticket);
  assert(Math.hypot(strike.x-87.86982891764548,strike.z-14.847584568127317)<0.00002);
+});
+
+test('Great River retains Retreat through the terminal Palisade gate ruin and reload',async()=>{
+ const {disk,view}=damagedPalisadeEnclosure(85,60);
+ const facts=events=>events.filter(event=>event.type==='StructureHit'||event.type==='StructureRuined')
+  .map(event=>[event.type,event.targetId,event.structureHit?.hp??null]);
+ const live=await play(disk,{view,lethal:true,savePhases:true});
+ assert.deepEqual(facts(live.events),[['StructureHit','structure-5',40],['StructureHit','structure-5',20],['StructureRuined','structure-5',null]]);
+ for(const phase of ['collapsing','ruined']){
+  const checkpoint=live.saves.get(phase);
+  assert(checkpoint,`Expected a saved retreat with the gate ${phase}`);
+  const saved=deserialize(checkpoint),animal=saved.raid.animals[0];
+  const resumed=await play(checkpoint,{view,lethal:true}),[retreat]=resumed.references;
+  assert.deepEqual([retreat.kind,retreat.purpose,retreat.bodyId,retreat.x,retreat.z,retreat.phase,retreat.worldBoundary.effectiveTime],
+   [26,'retreat',1,animal.x,animal.z,animal.motionPhase,saved.elapsed]);
+  assert.deepEqual(facts(resumed.events),facts(live.events).slice(phase==='collapsing'?2:3));
+ }
 });

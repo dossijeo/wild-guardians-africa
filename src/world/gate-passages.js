@@ -7,6 +7,8 @@ export const nativeGateModelId=material=>nativeModelIds.get(material);
 export const isFixedGate=entity=>entity?.kind==='wall'&&entity.gate===true&&
   Object.hasOwn(nativeGateFrames,entity.material)&&!Object.hasOwn(nativeGateLeaves,entity.material);
 export const isActiveGateMechanism=entity=>entity.gate&&entity.status!=='ruined'&&!isFixedGate(entity);
+export const isFrozenGateCollapse=entity=>entity.gate===true&&entity.status==='collapsing'&&[0,1].includes(entity.gateOpen)&&
+  (entity.hp===0||entity.material==='empalizada'&&entity.gateOpen===0);
 export const validGateOpening=opening=>Number.isFinite(opening)&&opening>=0&&opening<=1;
 export const gateScale=entity=>({adobe:1.4,piedra:1.4,reforzado:1.6}[entity.material]??1);
 export const gateTravelRadians=(direction=1,degrees=90)=>direction*(degrees===90?Math.PI/2:degrees*Math.PI/180);

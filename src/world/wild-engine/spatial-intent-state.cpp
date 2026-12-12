@@ -3000,8 +3000,11 @@ static bool gateRuinSourceCurrent(IntentState& s,const PendingBarrierProposal::G
       !gateFlightHomeRetired(s,*dependency))||intent.routeCursor>route.points.size()/2)return false;
  // Ignore the envelope of the removed leaf. Every remaining mechanism
  // still bounds the retained corridor, along with terrain and the proxies.
+ const bool palisade=shelteredAttackPalisade(s,cut.gate,cut.mechanism);
  const auto clearSegment=[&](double x,double z,double nx,double nz){
-   return spatialGateCandidateSegmentClear(x,z,nx,nz,route.radius)==1&&
+   const int clear=palisade?spatialPalisadeAnimalSegmentClear(x,z,nx,nz,route.radius):
+     spatialGateCandidateSegmentClear(x,z,nx,nz,route.radius);
+   return clear==1&&
      std::none_of(s.gates.begin(),s.gates.end(),[&](const auto& entry){
        return entry.first!=cut.gate&&spatialStaticMutationBlocks(entry.second.unsupported,x,z,nx,nz,route.radius,0,true);
      });
@@ -5528,9 +5531,12 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_restore_gate_retreat(double session,double a
      !coordinate(exitX)||!coordinate(exitZ)||!std::isfinite(yaw)||!std::isfinite(phase)||phase<0)return -1;
   if(s.proposalOpen||s.barrierProposal.pending||s.worldMutationPreview)return -4;
   const auto gate=s.targets.find(uint64_t(gateId)),center=s.targets.find(uint64_t(centerId));
+  const bool palisade=shelteredAttackPalisade(s,uint64_t(gateId),uint64_t(mechanism));
+  const bool collapsingPalisade=palisade&&gate!=s.targets.end()&&gate->second.active&&gate->second.kind==3&&
+    gate->second.damageKnown&&gate->second.status==1&&gate->second.hp>=0&&gate->second.hp<=gate->second.maxHp*.2+1e-9;
   if(s.causalClock||s.executionEnabled||!s.activeIntents.empty()||
-     !restoredGateHomeCurrent(s,uint64_t(worker),uint64_t(centerId),shelteredAttackPalisade(s,uint64_t(gateId),uint64_t(mechanism)))||
-     gate==s.targets.end()||!intactAttackGate(s,gate->second,uint64_t(mechanism))||
+     !restoredGateHomeCurrent(s,uint64_t(worker),uint64_t(centerId),palisade)||
+     (!collapsingPalisade&&(gate==s.targets.end()||!intactAttackGate(s,gate->second,uint64_t(mechanism))))||
      center==s.targets.end()||!intactAttackCenter(center->second)||
      !spatialReadBody(uint64_t(bodyId),body)||body.kind!=1||body.flags!=1||!(body.r>0&&body.r<=2)||
      s.attackRouteInput.size()!=size_t(count)*2)return -2;

@@ -1,5 +1,5 @@
 import {nativeGateLeaves,nativeGateLeafFootprints} from '../gate-frames-native.js';
-import {gateScale,nativeGateModelId} from '../gate-passages.js';
+import {gateScale,isFrozenGateCollapse,nativeGateModelId} from '../gate-passages.js';
 
 const numeric=id=>{const match=/-(\d+)$/.exec(id??'');const value=Number(match?.[1]);
  if(!Number.isSafeInteger(value)||value<1)throw TypeError('Expected native gate/worker identity');return value;};
@@ -20,7 +20,7 @@ export function createSpatialGateIntents(session,state){
   if(!gate.gate||!source||!vertices)throw TypeError('Unsupported authored gate');
   boundary();const ptr=w.nav_gate_input_ptr(vertices.length);
   new Float64Array(w.memory.buffer,ptr,vertices.length*2).set(vertices.flat());
-  if(frozenCollapse&&(gate.status!=='collapsing'||gate.hp!==0||![0,1].includes(gate.gateOpen)))
+  if(frozenCollapse&&!isFrozenGateCollapse(gate))
    throw TypeError('Expected a settled collapsing gate');
   // The target mirror owns the damage state. The live collapse retains its
   // installed leaf and proxies until the kind2 removal consumes them.
