@@ -98,7 +98,7 @@ async function recoverPendingPalisade(f,pending){
  return ()=>{port1.close();port2.close();};
 }
 
-async function play(disk,{savePhases=false,purpose='gate',lethal=false,firstHitRuin=false,losePendingPalisade=false,neighborView=null}={}){
+async function play(disk,{savePhases=false,purpose='gate',lethal=false,firstHitRuin=false,losePendingPalisade=false,neighborView=null,view=neighborView}={}){
  const initialState=deserialize(disk),{initial}=prepareSavedWorkerCheckpoint(disk,catalog,{normalizeForStart:true});
  let heldPalisade;
  const authority=await nativeProductionAuthority(deserialize(initial.snapshot),{
@@ -112,8 +112,8 @@ async function play(disk,{savePhases=false,purpose='gate',lethal=false,firstHitR
  const events=[],saves=new Map();
  let closeReplacementPorts;
  try{
-  if(neighborView||(savePhases||losePendingPalisade)&&purpose==='wall')
-   await authority.command({kind:'setNavigationView',view:neighborView??initialContinueView});
+  if(view||(savePhases||losePendingPalisade)&&purpose==='wall')
+   await authority.command({kind:'setNavigationView',view:view??initialContinueView});
   const steps=neighborView&&savePhases?2:16;
   for(let turn=0;turn<65*16/steps&&!events.some(e=>e.type==='RaidEnded');turn++){
    let completed=false;
@@ -156,9 +156,9 @@ async function play(disk,{savePhases=false,purpose='gate',lethal=false,firstHitR
    assert(acquired.worldBoundary.ticket>prepared.worldBoundary.ticket);
   }
   assert.equal(gate.gateOpen,0);
-  const targetId=purpose==='gate'?gate.id:'structure-6';
+  const targetId=purpose==='center'?initialState.structures[0].id:purpose==='gate'?gate.id:'structure-6';
   const wall=final.structures.find(s=>s.id===targetId);
-  assert.equal(wall.hp,lethal?0:purpose==='gate'?80:160);
+  assert.equal(wall.hp,lethal?0:purpose==='center'?560:purpose==='gate'?80:160);
   const successorId=neighborView?'structure-7':firstHitRuin?gate.id:null;
   const peers=rows=>rows.filter(s=>s.id!==targetId&&s.id!==successorId);
   assert.deepEqual(peers(final.structures),peers(initialState.structures));
@@ -304,4 +304,20 @@ test('a Great River wall ruins while Draw retains the strike on the next wall',a
   [27,'wall',7,1,animal.x,animal.z,animal.motionPhase,saved.elapsed,Number(animal.attackId.slice('attack-'.length))]);
   assert.deepEqual(facts(resumed.events),facts(events).slice(phase==='collapsing'?1:2));
  }
+});
+
+test('damaged standing Palisades preserve a direct center attack in Great River',async()=>{
+ const state=deserialize(preNight),[center]=state.structures;
+ for(const wall of state.structures.filter(item=>item.kind==='wall'&&!item.gate)){
+  assert(hitStructure(wall,wall.hp-60,state.elapsed,state));
+  assert.equal(wall.status,'intact');
+ }
+ const bearing=185*Math.PI/180,view={...initialContinueView,
+  eye:{x:center.x+20*Math.cos(bearing),z:center.z+20*Math.sin(bearing)}};
+ const {events,references}=await play(serialize(state),{purpose:'center',view});
+ assert.deepEqual(events.filter(event=>event.type==='StructureHit')
+  .map(event=>[event.targetId,event.structureHit.hp]),[[center.id,580],[center.id,560]]);
+ assert.equal(events.filter(event=>event.type==='StructureRuined').length,0);
+ assert.deepEqual(references.map(ref=>[ref.kind,ref.purpose,ref.targetId,ref.bodyId]),
+  [[26,'center',2,1],[27,'center',2,1],[26,'center',2,1],[27,'center',2,1],[26,'retreat',null,1]]);
 });

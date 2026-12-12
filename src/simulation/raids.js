@@ -1039,18 +1039,20 @@ export function nativeMovingHomeCropRaid(state,animal,worker){
    animal.species==='warthog'&&state.workers.length===1&&state.workers[0]===worker&&
    worker?.status==='fleeing'&&worker.centerId===state.structures[0].id;
 }
-function nativeClosedGateIntroductoryNightLayout(state){
+function nativeClosedGateIntroductoryNightLayout(state,{damagedFixedWalls=false}={}){
  const {raid,structures,spells}=state;
  if(raid?.daytime!==false||raid.pressureFacts?.introductory!==true||raid.animals.length!==1||spells.length)return false;
  const walls=structures.slice(1);
  const gates=walls.filter(wall=>wall.gate);
  return gates.length===1&&nativeGateModelId(gates[0].material)!==undefined&&gates[0].gateOpen===0&&
-   walls.every(wall=>wall.kind==='wall'&&wall.status==='intact'&&wall.hp===wall.maxHp);
+   walls.every(wall=>wall.kind==='wall'&&wall.status==='intact'&&
+     (wall.hp===wall.maxHp||damagedFixedWalls&&!wall.gate&&wall.material==='empalizada'));
 }
 function nativeShelteredClosedGateCenterNight(state){
  const {biome,raid,structures}=state;
  if(biome!=='manglares'&&biome!=='gran-rio')return false;
- if(structures[0]?.kind!=='center'||!nativeClosedGateIntroductoryNightLayout(state)||
+ const damagedFixedWalls=biome==='gran-rio'&&nativeShelteredPalisadeRaid(state,raid?.animals[0]);
+ if(structures[0]?.kind!=='center'||!nativeClosedGateIntroductoryNightLayout(state,{damagedFixedWalls})||
     !Number.isSafeInteger(raid.introCropLimit)||!shelteredNightCenterSpecies.includes(raid.animals[0].species))return false;
  if(biome==='manglares')return state.mangroveNetwork===true&&state.mangroveSettlementVersion===2;
  return structures.find(wall=>wall.gate)?.material==='empalizada';

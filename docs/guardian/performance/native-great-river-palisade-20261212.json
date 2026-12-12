@@ -493,6 +493,15 @@
         "afterSubmit": {"target": 7, "body": 1, "strikeTicket": 8, "worldTicket": 9, "replacementClock": 385.56852350580823, "clipAge": 0.8199999928474426},
         "reload": "The focused test saves during the same neighboring strike before and after the first wall ruins. Reload restores attack, position, phase and body at the saved clock. The remaining hit and RaidEnded follow once on each reload."
       },
+      "nvidiaWalkingAfterGoBeforeSubmit": {
+        "entry": "Continue, seed 712, wall 9 prepared at 60 HP. Navigation view pinned to the established zero degree reference. The harness destroys Draw at the removal GO before the first submit.",
+        "saveSha256": "e56021043f622b03e19702e2a8ac73776be08c61a200881261501138d1c7b3e4",
+        "backend": "WebGPU", "vendor": "nvidia", "architecture": "turing",
+        "preparedAt": 395.8418161888598, "ruinAt": 395.8518161888598, "removedProxy": 7, "ruinTicket": 7,
+        "retainedRoute": {"actor": 22, "body": 1, "target": 8, "request": 6, "ticket": 6, "epoch": 394.47181618886106, "arrival": 396.9188554505406},
+        "replacementFrame": {"sequence": 1, "presentationClock": 395.8518161888598, "routeAge": 1.3799999952316284, "sameAcquiredRuinProof": true},
+        "wallHp": [[9, 60, 40], [8, 200, 180]], "secondHitAt": 403.15181618885316, "raidEndedAt": 411.4718161888456, "crashesOrValidationErrors": 0, "disposed": true
+      },
       "nvidiaAfterGoBeforeSubmit": {
         "entry": "Continue, seed 712, first wall prepared at 60 HP. The harness pins the navigation view to the established 48 degree reference and destroys the first Draw device at the wall removal GO.",
         "backend": "WebGPU", "vendor": "nvidia", "architecture": "turing",
@@ -502,7 +511,32 @@
         "wallHp": [[6, 60, 40], [7, 200, 180]], "raidEndedAt": 399.30181618885666, "crashesOrValidationErrors": 0, "disposed": true
       }
     },
-    "limits": "Hardware covered the 48 degree strike from Continue and one device-loss cut. The moving approach, disk reloads and the other loss cuts used the deterministic Host. The 150 ms between the ruin cut and the replacement presentation clock does not measure a wall-time stall. Cadence and cleanup of the lost device by resource identity remain open."
+    "limits": "Hardware covered the zero degree moving approach and the 48 degree strike from Continue, both with loss after GO before submit. Disk reloads and the other loss cuts used the deterministic Host. The 150 ms between the 48 degree ruin cut and the replacement presentation clock does not measure a wall-time stall. Cadence and cleanup of the lost device by resource identity remain open."
+  },
+  "damagedStandingEnclosure": {
+    "saveSha256": "6c04fd07394959a307433ed243512d2dd39bf842ec8d221e28a69c03e0bf11ee",
+    "fixture": "Gran Río seed 712 with an inactive worker in refuge. Paid closed Palisade gate at 120 HP. Every fixed Palisade piece stands intact at 60 HP.",
+    "bearingSweep": {
+      "compared": 15, "matchingGameBefore": 8, "matchingGameAfter": 14,
+      "reference": "The same selected targets and HP after impact, the same ruined entities, and exactly one RaidEnded. Compared against the previously recorded ordinary Game sweep. Wall-time and precise event time are outside this comparison.",
+      "centerBearingsRecovered": [185, 210, 235, 260, 285, 310],
+      "consecutiveRuinBearingsVerifiedWithHost": [0, 25, 48, 110, 135, 160, 335],
+      "unresolved": {
+        "bearing": 85, "target": 5, "jsAdmissionPassed": true, "nativeBirthResult": -6,
+        "stage": "swept corridor certification at birth",
+        "preferredPoint": {"x": 86.16217573979411, "z": 15.275054893670994, "nativePoseClear": false},
+        "firstAlternative": {"x": 87.86982891764548, "z": 14.847584568127317, "nativePoseClear": true, "nativeDirectSweepClear": true},
+        "privateContrast": "Submitting that alternative through the existing WASM birth produced both gate strikes (120→100→80 HP), same body, closed gate, retreat and RaidEnded in the deterministic Host. The ordinary candidate selection still requires integration."
+      }
+    },
+    "nvidiaCenter": {
+      "entry": "Continue with the navigation view pinned to the 185 degree bearing, on the ordinary WebGPU Worker profile.",
+      "wasmSha256": "d7c5958786bd992947eb36c7da9da2eb3210ff462b1068cc5d614a20248f610e",
+      "backend": "WebGPU", "vendor": "nvidia", "architecture": "turing",
+      "programs": [26, 27, 26, 27, 26], "tickets": [1, 3, 5, 7, 9], "firstDrawAges": [0, 0, 0, 0, 0], "body": 1,
+      "centerHp": [600, 580, 560], "impactTimes": [415.8518161888416, 424.1018161888341], "raidEndedAt": 440.4018161888193,
+      "fixedWallsAndGateUnchanged": true, "crashesOrValidationErrors": 0, "disposed": true
+    }
   },
   "saveSha256": "1a9449fccfd2205248755bc0f6d03c705e100e963406743949e081c56e2a985f",
   "limitations": "The animal bypasses the closed Palisade and attacks the center. The directGateAttack entry qualifies a separate fixture. Cadence remains unverified. The replacement drain acknowledgements do not account for the lost device's resources by identity."
