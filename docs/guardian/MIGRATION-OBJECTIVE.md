@@ -1,5 +1,8 @@
 # Objetivo activo: completar la migración integrada Wild Guardians
 
+[Generalización de A6 por Astra](A6-ASTRA.md). Matriz G1–G8, referencia y
+pruebas de esta intervención. El relevo y el cierre de A6 se acreditan por separado.
+
 Continuar en Desierto conserva también las dos solicitudes si Draw se pierde antes de READY de Home18. NVIDIA verificó los guardados a 21,06 y 21,36 s. El sustituto dibujó al reloj pausado antes de adquirir los corredores. Home18 conservó su solicitud y obtuvo otro ticket. El envío conjunto presentó los dos cuerpos a edad cero y Game volvió a Farm23 e Idle21. [Recibo](performance/native-desert-overlap-birth-20261207.json).
 
 Continuar en Desierto recupera Home18 si Draw se pierde después de su primer envío, con Retreat26 todavía pendiente. Usa el mismo corredor de Home y vuelve a preparar la solicitud de Retreat sin avanzar el reloj del guardado. NVIDIA verificó el envío conjunto a edad cero y la vuelta a Idle21. [Recibo](performance/native-desert-overlap-birth-20261207.json).

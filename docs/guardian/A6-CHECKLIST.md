@@ -1,5 +1,9 @@
 # Seguimiento de cierre de A6
 
+[Astra · G2 y conflicto de G3](A6-ASTRA.md). Primera admisión de oleadas con
+defensa fija en Sabana y Desierto y desvío ante otro cuerpo estacionario.
+Pendientes la presentación física y los demás contratos de la matriz.
+
 En la segunda noche de Desierto, el grupo que conserva un derrumbe adquirido vuelve a identificar la ruta del civil como Home18 al recuperar Draw. El Host determinista verificó los tres casos que fallaban en la preimagen: pérdida antes del primer envío del derrumbe, recargas a ambos lados de la caída y recarga con otra pared intacta. El relevo conserva Home18 y Approach26 en el orden esperado. [Pruebas](../../tests/native-desert-second-night-gate-ruin.test.js).
 
 En Gran Río 712, el primer golpe al portón cerrado de Empalizada a 40 HP inicia su derrumbe. Desde el punto de ataque certificado por WASM, Game elige la pieza fija 6 para el golpe restante. Las tres huellas del portón se retiran en el subpaso reservado y la aproximación conserva el mismo cuerpo. NVIDIA verificó el recorrido desde Continuar, la pérdida de Draw antes de READY y después de GO antes del primer envío. Los tres recorridos completaron ambos derrumbes y el drenaje. El Host determinista recargó desde la aproximación a ambos lados de la caída del portón. [Recibo y alcance](performance/native-great-river-palisade-20261212.json#firstHitGateRuin).

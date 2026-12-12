@@ -77,7 +77,7 @@ import {createWorkerTutorial} from './worker-tutorial.js';
 import {dueCinematicAct,finishCinematicAct} from '../app/campaign-cinematics.js';
 import {reserveEvent,settleEvent,disableMicroEconomy,trackIncome,microState,validateMicroState} from '../microevents/economy.js';
 import {centerRuinAnimalOwners,matchesCenterRuinCommit,sameCenter} from '../world/native-center-ruin-source.js';
-import {nativeFarmFlightUsesBirthCut,nativeDesertDamagedGateTarget,nativeDesertGateCenterSuccessor,nativeGateCollapseSuccessor,shelteredGateCenterApproachSubject,assignRaidTarget,targetFor,canAttackCrop,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativePendingClosedGateApproachMatches,nativeShelteredNightCenterTarget,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeRuinedPressureWave,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativePressureWaveMembers,nativeRetreatSubject,nativeInlandCenterBiome,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredDesertCarryCrop,nativeWaveCenterCollapseImpact,savedMovingHomeFlightRetreat,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateRetreatSubject} from './raids.js';
+import {nativeFarmFlightUsesBirthCut,nativeDesertDamagedGateTarget,nativeDesertGateCenterSuccessor,nativeGateCollapseSuccessor,shelteredGateCenterApproachSubject,assignRaidTarget,targetFor,canAttackCrop,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativePendingClosedGateApproachMatches,nativeShelteredNightCenterTarget,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredPressureWave,nativeRuinedPressureWave,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativePressureWaveMembers,nativeRetreatSubject,nativeInlandCenterBiome,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredDesertCarryCrop,nativeWaveCenterCollapseImpact,savedMovingHomeFlightRetreat,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateRetreatSubject} from './raids.js';
 import {nativeNeighborStrikeAfterSolidWall,nativePalisadeApproachAfterSolidWall,nativePalisadeGateImpact,nativePalisadeTerminalGate,nativeShelteredPalisadeBirthTarget,nativeShelteredPalisadeGateCanStart,nativeShelteredPalisadeRaid,nativeShelteredSolidWallCanStart} from './raids.js';
 import {nativeProtectedCropCheckpoint,nativeShelteredShieldCropRaid} from './raids.js';
 import {copyExpiredShieldStrike,expiredShieldStrikeSubject,validateExpiredShieldStrike} from './expired-shield-strike-checkpoint.js';
@@ -261,7 +261,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    validateNativeCropWaveCheckpoint(coldCropWave,game);
   }
   const legacyCropWave=!savedCheckpoint&&!nativeBootstrap&&!restoringPhysics&&nativeWorkerLifecycle&&qualifyAnimalCrop&&
-   nativeShelteredSavannaCropWave(game)&&game.raid.animals.every(animal=>{
+   nativeShelteredPressureWave(game)&&game.raid.animals.every(animal=>{
     const endpoint=animal.path?.at(-1),subject=nativeCropRouteSubject(game,animal);
     return ['entering','walking'].includes(animal.status)&&subject&&endpoint&&
      endpoint.x===Math.fround(animal.approach.x)&&endpoint.z===Math.fround(animal.approach.z);
@@ -1187,7 +1187,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   function prepareShelteredRaidWave(event){
    const retreatOnly=nativeRuinedPressureWave(game);
    if(!nativeWorkerLifecycle||!nativeBodies||!civilShieldPhysicsAvailable()||
-      !nativeShelteredSavannaCropWave(game)||!retreatOnly&&!operational(game.structures[0])||
+      !nativeShelteredPressureWave(game)||!retreatOnly&&!operational(game.structures[0])||
       session.core.wasm.spatial_body_count()!==0||!game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))return;
    const {raid}=game,facts=event.raidFacts,index=raid.waveIndex??0;
    if(index>0?(event.type!=='RaidWaveSpawned'||activeCropWave!==raid.animals):

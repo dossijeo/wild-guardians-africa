@@ -1,4 +1,4 @@
-import {nativeCropRouteSubject,nativePressureWaveMembers,nativeRetreatSubject,nativeShelteredPendingPressureWave,nativeShelteredSavannaCropWave,nativeWaveWaitRetreatWitness,savedRaidStrike} from './raids.js';
+import {nativeCropRouteSubject,nativePressureWaveMembers,nativeRetreatSubject,nativeShelteredPendingPressureWave,nativeShelteredPressureWave,nativeWaveWaitRetreatWitness,savedRaidStrike} from './raids.js';
 
 const actorId=id=>typeof id==='string'&&/^animal-[1-9]\d*$/.test(id)&&Number.isSafeInteger(Number(id.slice(7)));
 const endsAt=(path,point)=>Array.isArray(path)&&path.length>0&&path.length<=4096&&
@@ -63,7 +63,7 @@ export function savedNativeWaveWait(state,animal){
 }
 
 export function nativeCropWaveCheckpoint(state,pendingRetreats=new Set()){
- if(!nativeShelteredSavannaCropWave(state)||!Number.isFinite(state.elapsed)||state.elapsed<0)return null;
+ if(!nativeShelteredPressureWave(state)||!Number.isFinite(state.elapsed)||state.elapsed<0)return null;
  const {raid}=state,actors=[],ids=new Set(),targets=new Set(),attacks=new Set();
  if(raid.pendingWavePlan){
   const lastActorId=raid.animals.at(-1).id;

@@ -435,7 +435,7 @@ static bool prepareAnimalPeerDetour(IntentState& s,const ActiveIntent& intent,
     const std::shared_ptr<const NativeAnimalRouteRequest>& source,const SpatialBodyView& body,PendingNativeMotionDraft& draft){
  const auto conflict=s.reservationResult;
  const bool waveBody=liveAnimalWaveBody(s,source->actor,source->body);
- if(spatial_world_biome()!=0||conflict[0]!=1||source->shieldPolygon||draft.route.points.empty()||
+ if(conflict[0]!=1||source->shieldPolygon||draft.route.points.empty()||
     (!waveBody&&(source->attackCenter||!intent.retreat&&!finishedAnimalStrikeFor(s,source->actor))))return false;
  // Waiting crop and retreat owners may block each other's original path.
  // Retain the exact leased endpoint; forecast crossings still wait.

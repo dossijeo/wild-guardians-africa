@@ -4,7 +4,7 @@ import {attachNativeSourcePresentation} from './native-source-presentation.js';
 import {createAnimalCropGpuMotion} from './native-gpu-motion.js';
 import {markRemoteAnimalCropNode} from './remote-clock-bindings.js';
 import {createNativeStationaryGpuTransform} from './native-stationary-gpu-transform.js';
-import {centerSurvivesStrikes,guardianRetreatWitness,nativeAnimalCropPublicationMatches,nativeFarmBirthRetreatAtOrigin,nativeRetreatBudgetAllowed,nativeCenterPresentationActor,nativeDesertDamagedGatePresentation,nativeDesertIntroductoryRaid,nativePendingNightCenterMatches,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredShieldCropRaid,nativeShelteredSavannaCropWave,nativeShelteredWaveCenter,nativeWaveApproachRetirement,nativeWaveCropLossRetirement,nativeWaveCropReservationRetirement,nativeWaveRetreatStop,raidStrikeClips} from '../simulation/raids.js';
+import {centerSurvivesStrikes,guardianRetreatWitness,nativeAnimalCropPublicationMatches,nativeFarmBirthRetreatAtOrigin,nativeRetreatBudgetAllowed,nativeCenterPresentationActor,nativeDesertDamagedGatePresentation,nativeDesertIntroductoryRaid,nativePendingNightCenterMatches,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredShieldCropRaid,nativeShelteredPressureWave,nativeShelteredWaveCenter,nativeWaveApproachRetirement,nativeWaveCropLossRetirement,nativeWaveCropReservationRetirement,nativeWaveRetreatStop,raidStrikeClips} from '../simulation/raids.js';
 import {copyNativeAnimalCropReference,copyNativeAnimalCropProposal,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,nativeAnimalCropSuccessor,nativeAnimalStrikeClipAge} from '../world/native-animal-crop-resource.js';
 import {centerRuinStrikeCompletions,verifiesCenter} from '../world/native-center-ruin-source.js';
 import {centerRuinApproachEndpoint,matchesNativeAnimalEndpointPose,nativeAnimalApproachEndpoint,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint} from '../world/native-worker-route-recovery.js';
@@ -148,11 +148,11 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
    center.x===reference.targetX&&center.z===reference.targetZ&&nativeShelteredWaveCenter(state,center);
   return reference.purpose===undefined&&center?.id==='structure-'+reference.centerId&&
    center.x===reference.centerX&&center.z===reference.centerZ&&entity.targetId==='plant-'+reference.targetId&&
-   nativeShelteredSavannaCropWave(state)&&state.plants.some(plant=>
+   nativeShelteredPressureWave(state)&&state.plants.some(plant=>
     plant.id===entity.targetId&&plant.alive&&plant.x===reference.targetX&&plant.z===reference.targetZ);
  }
  function initialCropRouteRig(reference,signal){
-  if(closed||state.biome!=='sabana'||reference.kind!==26||
+  if(closed||state.biome!=='sabana'&&!nativeShelteredPressureWave(state)||reference.kind!==26||
      reference.purpose!==undefined&&reference.purpose!=='center'||signal.aborted)return null;
   const id='animal-'+reference.actorId,entry=entries.get(id);
   if(initialCropRigRequests.has(id)||entry?.actor||entry?.pendingActor)return null;
@@ -389,7 +389,7 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
   const heldApproach=encounterRetreat?.approach;
   const recoveredWaveStrike=()=>center&&!travel&&recovery?.cropWaveId&&recovery.cropWaveId===state.raid?.id&&
     nativeAnimalCropPublicationMatches(state,{reference:ref,attackId:recovery.attackId});
-  const shelteredWave=()=>!encounterRetreat&&nativeShelteredSavannaCropWave(state)&&
+  const shelteredWave=()=>!encounterRetreat&&nativeShelteredPressureWave(state)&&
     (!center||nativeShelteredWaveCenter(state,state.structures[0])||recoveredWaveStrike())&&
     (!recovery||recovery.cropWaveId===state.raid.id);
   const isEncounterRetreat=()=>!!heldApproach&&travel&&ref.purpose==='retreat'&&!recovery&&

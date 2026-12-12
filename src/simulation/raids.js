@@ -1269,10 +1269,12 @@ export function nativeRuinedPressureWave(state){
 }
 function nativeShelteredWaveProfile(state){
  const {raid,structures,workers,spells}=state;
- const sheltered=state.biome==='sabana'&&raid?.daytime===false&&raid.pressureFacts?.introductory===false&&
-   spells.length===0&&
-   structures.length===1&&structures[0].kind==='center'&&
-   workers.every(w=>w.status==='home'&&!w.raidReturn&&!w.nativeRouteAdmission&&!w.incapacitated&&!w.hits);
+ // Routes share a single pacing center. Static obstacles belong to the
+ // spatial index; a moving leaf needs a separate clock and reservations.
+ const sheltered=raid?.daytime===false&&raid.pressureFacts?.introductory===false&&
+   spells.length===0&&structures[0]?.kind==='center'&&
+   structures.every((s,i)=>i===0||s.kind==='wall'&&!s.gate&&s.status!=='collapsing')&&
+   workers.every(w=>shelteredWorker(w)&&!w.incapacitated&&!w.hits);
  if(!sheltered)return false;
  const members=nativePressureWaveMembers(raid);
  if(!members)return false;
@@ -1445,7 +1447,7 @@ export function nativeWaveCenterCollapseImpact(state,center){
  }
  return null;
 }
-export function nativeShelteredSavannaCropWave(state){
+export function nativeShelteredPressureWave(state){
  return nativeShelteredWaveProfile(state)&&(operational(state.structures[0])||nativeRuinedPressureWave(state)||
    !!nativeWaveCenterCollapseImpact(state,state.structures[0]));
 }
@@ -1491,7 +1493,7 @@ export function guardianRetreatWitness(state,animal){
 export function nativeRetreatBudgetAllowed(state,animal){
  return animal.hitsRemaining===0||nativeShelteredShieldCropRaid(state,animal)&&guardianRetreatWitness(state,animal)||
   (nativeCenterPresentationActor(state,animal)||
-   nativeShelteredSavannaCropWave(state)&&state.raid.animals.includes(animal))&&centerCollapseRetreatWitness(state,animal)||
+   nativeShelteredPressureWave(state)&&state.raid.animals.includes(animal))&&centerCollapseRetreatWitness(state,animal)||
   nativeWaveWaitRetreatWitness(state,animal)||nativeWaveCenterMissRetreat(state,animal);
 }
 function nativeWaveCenterMissRetreat(state,animal){
@@ -1503,7 +1505,7 @@ function nativeWaveCenterMissRetreat(state,animal){
 }
 export function nativeWaveWaitRetreatWitness(state,animal){
  return animal?.status==='retreating'&&state.raid?.animals.includes(animal)&&
-   !!(unspentWaveRetreatFact(state,animal)||nativeWaveApproachRetirement(state,animal))&&nativeShelteredSavannaCropWave(state);
+   !!(unspentWaveRetreatFact(state,animal)||nativeWaveApproachRetirement(state,animal))&&nativeShelteredPressureWave(state);
 }
 function centerCollapseRetreatWitness(state,animal){
  if(!animal.hitApplied||!animal.attackId||animal.targetId||animal.reservation||animal.hitsRemaining<=0)return false;
@@ -1576,7 +1578,7 @@ export function nativeAnimalCropPublicationMatches(state,{reference,attackId,ass
      state.elapsed<reference.endTime&&animal.radius===reference.radius&&
      animal.x===reference.x&&animal.z===reference.z&&animal.heading===reference.yaw&&animal.motionPhase===reference.phase;
  }
- if(!animal||(wave?!nativeShelteredSavannaCropWave(state)||reference.purpose==='center'&&!nativeShelteredWaveCenter(state,state.structures[0]):
+ if(!animal||(wave?!nativeShelteredPressureWave(state)||reference.purpose==='center'&&!nativeShelteredWaveCenter(state,state.structures[0]):
    animal.species!=='warthog'&&!(reference.purpose!=='center'&&nativeShelteredSingleCenterNight(state,animal)||
      (reference.purpose==='gate'?nativeDesertDamagedGatePresentation(state,animal,reference):
       shelteredPurpose?nativeCenterPresentationActor(state,animal):nativeShelteredSavannaCropRaid(state,animal)))))return false;
@@ -1905,7 +1907,7 @@ export function nativeProtectedCropCheckpoint(state,animal){
 export function nativeCropRouteSubject(state,animal,flightWorker=null,native=null,checkpointShield=null){
  const raid=state.raid;
  if(!animal?.targetId)return null;
- const wave=!flightWorker&&nativeShelteredSavannaCropWave(state)&&raid.animals.includes(animal);
+ const wave=!flightWorker&&nativeShelteredPressureWave(state)&&raid.animals.includes(animal);
  if(!wave&&(raid?.animals.length!==1||raid.animals[0]!==animal))return null;
  // The acquired animation can still finish against its original center.
  // Only intact targets below qualify for the selection of a new action.
@@ -1942,7 +1944,7 @@ export function nativeCropRouteSubject(state,animal,flightWorker=null,native=nul
  const savannaCrop=wave||!centerAttack&&!flightWorker&&nativeShelteredSavannaCropRaid(state,animal);
  const shelteredCrop=!centerAttack&&(flightWorker?nativeMovingHomeCropRaid(state,animal,flightWorker):
    nativeShelteredSingleCenterNight(state,animal))&&operational(state.structures[0]);
- if((state.biome!=='sabana'&&!centerAttack&&!desertCrop&&!shelteredCrop)||
+ if((!wave&&state.biome!=='sabana'&&!centerAttack&&!desertCrop&&!shelteredCrop)||
     (animal?.species!=='warthog'&&!savannaCrop&&!shelteredCrop&&!(centerAttack&&(flightWorker?nativeMovingHomeCenterRaid(state,animal):nativeShelteredCenterActor(state,animal))))||
     !state.workers.every(w=>w===flightWorker||w.status==='home'&&!w.raidReturn&&!w.nativeRouteAdmission)||
     !animal.approach||animal.magicDown||(animal.magicStunUntil??0)>state.elapsed||
@@ -2000,10 +2002,10 @@ export function savedMovingHomeFlightRetreat(state,animal,worker){
 }
 
 function retreatSubject(state,animal,peer){
- const wave=!peer&&nativeShelteredSavannaCropWave(state)&&state.raid.animals.includes(animal);
+ const wave=!peer&&nativeShelteredPressureWave(state)&&state.raid.animals.includes(animal);
  const unspent=wave&&!animal.hitApplied&&nativeWaveWaitRetreatWitness(state,animal);
  const shelteredCrop=!peer&&nativeShelteredSingleCenterNight(state,animal);
- if(!animal||(state.biome!=='sabana'&&!shelteredCrop&&!nativeCenterAttackCohort(state,peer)&&!nativeDesertIntroductoryRaid(state,animal)&&!nativeShelteredCenterActor(state,animal))||
+ if(!animal||(!wave&&state.biome!=='sabana'&&!shelteredCrop&&!nativeCenterAttackCohort(state,peer)&&!nativeDesertIntroductoryRaid(state,animal)&&!nativeShelteredCenterActor(state,animal))||
     !wave&&(state.raid?.animals.length!==1||state.raid.animals[0]!==animal||
       animal.species!=='warthog'&&!shelteredCrop&&!(peer?nativeMovingHomeCenterRaid(state,animal):nativeShelteredCenterActor(state,animal)))||animal.status!=='retreating'||
     !unspent&&(!animal.hitApplied||!(nativeRetreatBudgetAllowed(state,animal)||
@@ -2024,7 +2026,7 @@ function nativeRetreatOwnersMatch(state,animal,native,planner){
    animal.radius===native.radius&&exit.x===native.targetX&&exit.z===native.targetZ;
 }
 export function nativeCropCohortCurrent(state,planner){
- if(state.raid?.animals.length>1)return (state.raid.pendingWavePlan?nativeShelteredPendingPressureWave(state):nativeShelteredSavannaCropWave(state))&&state.raid.animals.every(animal=>animal.status==='gone'?
+ if(state.raid?.animals.length>1)return (state.raid.pendingWavePlan?nativeShelteredPendingPressureWave(state):nativeShelteredPressureWave(state))&&state.raid.animals.every(animal=>animal.status==='gone'?
    !planner?.nativeAnimalCropState?.(animal.id):nativeCropActorCurrent(state,animal,planner));
  return nativeCropActorCurrent(state,state.raid?.animals[0],planner);
 }

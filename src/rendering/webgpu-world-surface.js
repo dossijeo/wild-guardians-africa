@@ -9,7 +9,7 @@ import {pendingWorkerRecoveryMatches} from '../world/native-pending-worker-recov
 import {flightRecoveryHomeCurrent} from '../simulation/worker-recovery.js';
 import {copyNativeAnimalCropReference,copyNativeAnimalCropProposal,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,nativeAnimalCropSuccessor} from '../world/native-animal-crop-resource.js';
 import {expiredShieldStrikeSubject} from '../simulation/expired-shield-strike-checkpoint.js';
-import {nativeAnimalCropPublicationMatches,nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativeDesertFinishedCenterSuccessorMatches,nativeFinishedPalisadeSuccessorMatches,nativeGateCollapseSuccessor,nativePendingClosedGateApproachMatches,nativePendingNightCenterMatches,nativeRaidFlightWorker,nativeShelteredSavannaCropWave,nativeShelteredWaveCenter,savedMovingHomeFlightRetreat,savedRaidStrike} from '../simulation/raids.js';
+import {nativeAnimalCropPublicationMatches,nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativeDesertFinishedCenterSuccessorMatches,nativeFinishedPalisadeSuccessorMatches,nativeGateCollapseSuccessor,nativePendingClosedGateApproachMatches,nativePendingNightCenterMatches,nativeRaidFlightWorker,nativeShelteredPressureWave,nativeShelteredWaveCenter,savedMovingHomeFlightRetreat,savedRaidStrike} from '../simulation/raids.js';
 import {matchesNativeWaveBirthRetreat,nativeCropWaveCheckpoint,savedNativeWaveBirth,savedNativeWaveWait} from '../simulation/native-crop-wave-checkpoint.js';
 import {nativeMotionPresentationMatches} from '../world/native-motion-presentation-match.js';
 import {copyNativeBarrierAdditionProposal,copyNativeBarrierAdditionReference,copyNativeBarrierAdditionAttestation,nativeBarrierAdditionOwners,nativeBarrierRemovalOwners,nativeBarrierAdditionPresentationMatches} from '../world/native-barrier-addition.js';
@@ -1161,7 +1161,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
           roster?.status().count===0&&state.workers.every(worker=>workers?.get(worker.id)===null);
       }
       if(state.raid?.id!==cropWave.raidId||state.elapsed!==cropWave.at)return false;
-      if(!nativeShelteredSavannaCropWave(state))return cropWave.unacquired===true&&!boundary&&cropWave.pending.length===1&&
+      if(!nativeShelteredPressureWave(state))return cropWave.unacquired===true&&!boundary&&cropWave.pending.length===1&&
         !cropWave.waiting&&!members.length&&!cropWave.finished.length&&nativePendingClosedGateApproachMatches(state,cropWave.pending[0])&&
         state.workers.every(worker=>workers?.get(worker.id)===null);
       const center=state.structures[0],waiting=cropWave.waiting;

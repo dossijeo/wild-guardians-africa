@@ -1,0 +1,133 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import test from 'node:test';
+import {gunzipSync} from 'node:zlib';
+import {deserialize} from '../src/persistence/snapshots.js';
+import {canAttackCrop} from '../src/simulation/raids.js';
+import {targetReservationKey} from '../src/simulation/raid-target-reservations.js';
+import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
+
+const farm=gunzipSync(readFileSync(new URL('./fixtures/raid-pressure-v3-saved-night6.json.gz',import.meta.url))).toString();
+const chunkKeys=Array.from({length:25},(_,i)=>[i%5-2,Math.floor(i/5)-2].join(','));
+const navigationView={bounds:[-120,-120,120,120],eye:{x:1,z:19},target:{x:0,z:0}};
+
+async function beforeNight(biome,defense){
+ // Use the farm geometry but let Game compute a new production plan.
+ const state=Object.assign(deserialize(farm),{biome,time:299.95,nightPlan:null});
+ if(!defense)return state;
+ const shop=await nativeProductionAuthority(state,{chunkKeys});
+ try{
+  const result=await shop.command({kind:'buildWallChain',id:'paid-a6',material:'zarzas',
+   points:[[20,5],[23,5]],options:{smooth:false,snap:false,requireComplete:true}});
+  assert.equal(result.value,true,result.rejection);
+  assert.equal(result.events.filter(e=>e.type==='WallChainBuilt').length,1);
+  const purchased=deserialize(result.snapshot);
+  assert(Number(purchased.ledger.entries['paid-a6'].n)<0);
+  return purchased;
+ }finally{await shop.close();}
+}
+
+async function pump(run,result){
+ if(!(result instanceof Promise))return result;
+ let settled=false;
+ result.finally(()=>{settled=true;}).catch(()=>{});
+ await untilProduction(run,()=>settled);
+ return result;
+}
+
+async function play(state,native,{hold=false}={}){
+ let release,held=false;
+ const run=await nativeProductionAuthority(state,{chunkKeys,navigationView,
+  nativeWorkerLifecycle:native,emptyBeastPhysics:true,drawCropCohort:true,
+  onReady:record=>hold&&record===run.records[0]?new Promise(resolve=>{release=resolve;}):undefined});
+ const hits=[],gone=[],ended=[];
+ let initial,world;
+ try{
+  for(let i=0;i<440;i++){
+   const result=await pump(run,run.command({kind:'advance',seconds:.1,
+    steps:i<43?32:initial?8:2,nightFastForward:held&&i%2===0}));
+   world=JSON.parse(result.snapshot);
+   for(const key of result.residency.missing)await run.command({kind:'addChunk',key});
+   hits.push(...result.events.filter(e=>e.type==='AnimalLogicalHit'));
+   ended.push(...result.events.filter(e=>e.type==='RaidEnded'));
+   gone.push(...result.presentationJournal.filter(e=>e.kind==='animalGone').map(e=>e.actorId));
+   if(world.raid&&!initial)initial=world.raid.animals;
+   if(native)for(const animal of world.raid?.animals??[]){
+    if(!animal.targetId)continue;
+    const crop=world.plants.find(p=>p.id===animal.targetId);
+    assert(crop&&canAttackCrop(world,crop));
+    assert.equal(animal.reservation,targetReservationKey(crop,animal));
+    assert.equal(world.raid.reservations[animal.reservation],animal.id);
+   }
+   if(hold&&initial&&!held&&!result.residency.missing.length){
+    await untilProduction(run,()=>release);
+    await pump(run,run.command({kind:'pause',reason:'pressure-test'}));
+    await new Promise(resolve=>setTimeout(resolve,550));
+    const paused=await pump(run,run.command({kind:'advance',seconds:.1,steps:4,nightFastForward:true}));
+    assert.equal(JSON.parse(paused.snapshot).elapsed,world.elapsed);
+    assert.equal(run.records[0].committed,false);
+    release();held=true;
+    await pump(run,run.command({kind:'resume',reason:'pressure-test'}));
+   }
+   if(initial&&!world.raid)break;
+   assert.deepEqual(run.faults,[]);
+   await run.present();
+  }
+  assert.equal(initial?.length,4);
+  assert.equal(ended.length,1,JSON.stringify({actors:world.raid?.animals.map(a=>[a.id,a.status,a.targetId]),
+   last:run.authority.nativeIntentProductionStatus()?.last}));
+  const quota=initial.reduce((sum,a)=>sum+a.hitsRemaining,0);
+  assert.equal(hits.length,quota);
+  assert.equal(new Set(hits.map(e=>e.attackId)).size,quota);
+  assert.equal(new Set(hits.map(e=>e.targetId)).size,quota);
+  if(native){
+   assert.equal(held,hold);
+   for(const hit of hits){
+    const strike=run.records.filter(r=>r.cropBinding?.attackId===Number(hit.attackId.slice(7)));
+    assert.equal(strike.length,1);
+    assert.equal('plant-'+strike[0].cropBinding.reference.targetId,hit.targetId);
+   }
+   assert.deepEqual(gone.sort(),initial.map(a=>a.id).sort());
+   const bodies=new Set();
+   for(const animal of initial){
+    const records=run.records.filter(r=>r.cropBinding?.reference.actorId===Number(animal.id.slice(7)));
+    assert(records.some(r=>r.cropBinding.reference.kind===27));
+    assert.equal(records.at(-1).cropBinding.reference.purpose,'retreat');
+    const body=records[0].cropBinding.reference.bodyId;
+    bodies.add(body);
+    for(const record of records){
+     const {reference,assignmentSequence}=record.cropBinding;
+     assert.equal(reference.bodyId,body);
+     const {nativeSubmission}=await pump(run,record.packet.presented);
+     assert.equal(nativeSubmission.assignment,assignmentSequence);
+     assert.equal(nativeSubmission.elapsed,reference.worldBoundary.effectiveTime);
+    }
+   }
+   assert.equal(bodies.size,initial.length);
+   await pump(run,run.drawCropCohort());
+   assert.deepEqual(run.host.inspect().nativeRouteFrame.bindings,[]);
+   assert.deepEqual(run.faults,[]);
+   assert.deepEqual(run.errors,[]);
+  }
+  // READY changes which later sites are free. Compare the initial choices
+  // and damage by species across engines, the exact transcript within one.
+  return {effects:{birth:initial.map(a=>[a.species,a.spawn,a.exit,a.targetId,a.hitsRemaining]),
+   crops:hits.map(e=>state.plants.find(p=>p.id===e.targetId).species).sort(),
+   structures:world.structures.map(s=>[s.id,s.hp])},
+   trace:hits.map(e=>[e.attackId,e.targetId,e.simulationTime])};
+ }finally{release?.();await run.close();}
+}
+
+for(const biome of ['sabana','desierto'])for(const defense of [true,false]){
+ test(`sheltered pressure wave in ${biome}, paid defense=${defense}`,async()=>{
+  const state=await beforeNight(biome,defense);
+  const reference=await play(state,false);
+  const actual=await play(state,true);
+  assert.deepEqual(actual.effects,reference.effects);
+ });
+}
+
+test('a blocked preparer, pause and speed changes preserve wave ownership',async()=>{
+ const state=await beforeNight('desierto',true);
+ assert.deepEqual(await play(state,true,{hold:true}),await play(state,true,{hold:true}));
+});

@@ -4717,7 +4717,7 @@ EMSCRIPTEN_KEEPALIVE double* nav_animal_cold_cohort_input(){return state().coldA
 EMSCRIPTEN_KEEPALIVE int nav_animal_cold_cohort_declare(double session,int count,double birth){
  auto& s=state();
  if(session!=double(s.session)||count<1||count>int(s.coldAnimalBodyInput.size()/2)||!integer(birth,true))return -1;
- if(spatial_world_biome()!=0||s.causalClock||s.executionEnabled||s.proposalOpen||s.barrierProposal.pending||
+ if(s.causalClock||s.executionEnabled||s.proposalOpen||s.barrierProposal.pending||
     s.worldMutationPreview||!s.gates.empty()||!s.finishedAnimalStrikes.empty()||!s.coldAnimalBodies.empty()||!s.liveAnimalWaveBodies.empty()||
     !s.reservedBodies.empty()||!s.suspendedBodies.empty()||size_t(count)!=s.activeIntents.size()+s.animalWaveWaits.size()||
     count!=spatial_body_count())return -2;
@@ -6587,7 +6587,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_center_after_crop(double actor,double a
      movingHomeFlightSource(*home->requestSource)&&nativeHomeBodyCurrent(s,s.activeIntents.begin()->second)&&
      s.routeSlots[s.activeIntents.begin()->second.slot].homeBinding==home;
   if((!s.activeIntents.empty()||spatial_body_count()!=1)&&!canyonFlight&&
-     (biome!=0||!liveAnimalWaveBody(s,uint64_t(actor),finished.body)))return 0;
+     !liveAnimalWaveBody(s,uint64_t(actor),finished.body))return 0;
   const auto center=s.targets.find(uint64_t(centerId));
   SpatialBodyView origin;
   if(finished.attack!=attack||finished.center!=centerId||finished.target==finished.center||finished.covered||
@@ -6977,7 +6977,9 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_flight_crop(double actor,double x,doubl
 EMSCRIPTEN_KEEPALIVE int nav_animal_begin_wave_birth(double session,double event,int count){
   auto& s=state();
   if(session!=double(s.session)||!integer(event)||event<=double(s.liveAnimalWaveEvent)||count<1||count>int(s.coldAnimalBodyInput.size()/2))return -1;
-  if(spatial_world_biome()!=0||!s.causalClock||s.proposalOpen||s.barrierProposal.pending||
+  // Membership certifies the physical bodies. Each route still needs its
+  // own terrain, swept clearance and target lease before the batch commits.
+  if(!s.causalClock||s.proposalOpen||s.barrierProposal.pending||
      s.worldMutationPreview||!s.gates.empty()||!s.activeIntents.empty()||!s.finishedAnimalStrikes.empty()||
      !s.animalBirthBodies.empty()||!s.liveAnimalWaveBodies.empty()||!s.animalWaveWaits.empty()||!s.coldAnimalBodies.empty()||!s.reservedBodies.empty()||!s.suspendedBodies.empty()||
      count!=spatial_body_count())return -2;
@@ -6999,7 +7001,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_restore_wave_wait(double session,double even
   auto& s=state();SpatialBodyView origin;
   if(session!=double(s.session)||!integer(event)||!integer(actor)||!integer(body)||!std::isfinite(since)||
      since<0||since>s.effectiveTime||!std::isfinite(yaw)||!std::isfinite(phase)||phase<0||!coordinate(exitX)||!coordinate(exitZ))return -1;
-  if(spatial_world_biome()!=0||s.causalClock||s.executionEnabled||s.proposalOpen||s.barrierProposal.pending||s.worldMutationPreview||
+  if(s.causalClock||s.executionEnabled||s.proposalOpen||s.barrierProposal.pending||s.worldMutationPreview||
      !s.animalBirthBodies.empty()||!s.coldAnimalBodies.empty()||!s.liveAnimalWaveBodies.empty()||s.activeIntents.count(uint64_t(actor))||
      (!s.animalWaveWaits.empty()&&s.animalWaveWaits.begin()->second.event!=event)||
      !spatialReadBody(uint64_t(body),origin)||origin.kind!=1||origin.flags!=1||!(origin.r>0&&origin.r<=2))return -2;
