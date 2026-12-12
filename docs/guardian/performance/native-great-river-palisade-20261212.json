@@ -484,7 +484,25 @@
       "consume": {"at": 387.1485235058068, "end": 387.1685235058068, "result": 1, "removedProxy": 4, "neighborProxyPresent": true, "retainedStrikeTicket": 8, "retainedStrikeEnd": 390.89019033017814, "retainedAttack": 31, "body": 1},
       "scope": "The separate consume run calls WASM at the exact Game callback and stops before JS mirror adoption or graphical release. It proves removal of the authorized proxy while the native strike remains on the same body, with its ticket, clock and position intact."
     },
-    "limits": "The neighboring-wall producer and endpoint are private diagnostic code. They are separate from the installed product. The removal needs a witness for both the moving approach and the active strike. Save and device-loss paths and hardware remain unqualified."
+    "integrated": {
+      "wasmSha256": "d7c5958786bd992947eb36c7da9da2eb3210ff462b1068cc5d614a20248f610e",
+      "tests": {"passed": 35, "failed": 0, "skipped": 0},
+      "hostDeterministic": {
+        "walking": {"from": 9, "to": 8, "body": 1, "ruinAt": 393.5618161888619, "secondHitAt": 399.7218161888563, "raidEndedAt": 406.92181618884973},
+        "beforeReady": {"target": 7, "body": 1, "strikeTicket": 8, "replacementClock": 385.54852350580825, "clipAge": 0.7999999523162842, "cancelledBeforeCommit": true},
+        "afterSubmit": {"target": 7, "body": 1, "strikeTicket": 8, "worldTicket": 9, "replacementClock": 385.56852350580823, "clipAge": 0.8199999928474426},
+        "reload": "The focused test saves during the same neighboring strike before and after the first wall ruins. Reload restores attack, position, phase and body at the saved clock. The remaining hit and RaidEnded follow once on each reload."
+      },
+      "nvidiaAfterGoBeforeSubmit": {
+        "entry": "Continue, seed 712, first wall prepared at 60 HP. The harness pins the navigation view to the established 48 degree reference and destroys the first Draw device at the wall removal GO.",
+        "backend": "WebGPU", "vendor": "nvidia", "architecture": "turing",
+        "preparedAt": 388.6918161888663, "ruinAt": 388.7018161888663, "removedProxy": 4, "ruinTicket": 9,
+        "retainedStrike": {"attack": 32, "actor": 22, "body": 1, "target": 7, "ticket": 8, "epoch": 387.8885235058061},
+        "replacementFrame": {"sequence": 1, "presentationClock": 388.85181618886617, "clipAge": 0.96329265832901, "sameAcquiredRuinProof": true},
+        "wallHp": [[6, 60, 40], [7, 200, 180]], "raidEndedAt": 399.30181618885666, "crashesOrValidationErrors": 0, "disposed": true
+      }
+    },
+    "limits": "Hardware covered the 48 degree strike from Continue and one device-loss cut. The moving approach, disk reloads and the other loss cuts used the deterministic Host. The 150 ms between the ruin cut and the replacement presentation clock does not measure a wall-time stall. Cadence and cleanup of the lost device by resource identity remain open."
   },
   "saveSha256": "1a9449fccfd2205248755bc0f6d03c705e100e963406743949e081c56e2a985f",
   "limitations": "The animal bypasses the closed Palisade and attacks the center. The directGateAttack entry qualifies a separate fixture. Cadence remains unverified. The replacement drain acknowledgements do not account for the lost device's resources by identity."

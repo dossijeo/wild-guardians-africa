@@ -1625,28 +1625,40 @@ export function nativeShelteredSolidWallCanStart(state,animal,target,point,nav){
    raid:{...state.raid,animals:[atAttack],reservations:{}}};
  const next=targetForImpl(projected,atAttack,nav,null,{skipConnectivityDemand:true});
  const approach=next?.approach?.point,destination=next?.target;
- return destination?.gate===true&&destination.material==='empalizada'&&destination.gateOpen===0&&
-   !!next.approach.path?.length&&Math.hypot(approach.x-atAttack.x,approach.z-atAttack.z)>(WALL_COLLAPSE_SECONDS+.02)*APPROACH_SPEED;
+ if(!approach||!next.approach.path?.length||destination?.material!=='empalizada')return false;
+ if(destination.gate===false)return nativeShelteredSolidWallTarget(projected,atAttack,destination);
+ return destination.gate===true&&destination.gateOpen===0&&
+   Math.hypot(approach.x-atAttack.x,approach.z-atAttack.z)>(WALL_COLLAPSE_SECONDS+.02)*APPROACH_SPEED;
 }
 export function nativePalisadeApproachAfterSolidWall(state,animal){
- const gate=state.structures.find(s=>s.id===animal?.targetId&&s.gate&&s.material==='empalizada'&&s.status==='intact'&&s.gateOpen===0);
- if(!gate||animal.status!=='walking'||animal.hitsRemaining!==1||animal.reservation!=='structure:'+gate.id||
+ const target=state.structures.find(s=>s.id===animal?.targetId&&s.kind==='wall'&&s.material==='empalizada'&&s.status==='intact'&&
+   (s.gate?s.gateOpen===0:nativeShelteredSolidWallTarget(state,animal,s)));
+ if(!target||animal.status!=='walking'||animal.hitsRemaining!==1||animal.reservation!=='structure:'+target.id||
     state.raid?.reservations?.[animal.reservation]!==animal.id)return null;
  const index=state.events.findLastIndex(e=>e.type==='AnimalLogicalHit'&&e.attackId===animal.attackId);
  const hit=state.events[index],damage=state.events[index-1],wall=hit&&state.structures.find(s=>s.id===hit.targetId);
- return wall?.status==='collapsing'&&nativeShelteredSolidWallCollapseHit(state,animal,wall,hit,damage)?{wall,gate,hit}:null;
+ return wall?.status==='collapsing'&&nativeShelteredSolidWallCollapseHit(state,animal,wall,hit,damage)?{wall,target,hit}:null;
 }
 export function nativeFinishedPalisadeSuccessorMatches(state,wave){
  const animal=state.raid?.animals[0],site=animal&&nativePalisadeApproachAfterSolidWall(state,animal);
  const request=wave?.pending?.[0],finished=wave?.palisadeSuccessor,ref=finished?.proof.reference;
  if(!site||!request||!ref||state.raid.id!==wave.raidId||state.elapsed!==wave.at||animal.path!==null)return false;
- const {wall,gate,hit}=site,center=state.structures[0];
- return request.purpose==='gate'&&ref.purpose==='wall'&&animal.id==='animal-'+request.actorId&&
+ const {wall,target,hit}=site,center=state.structures[0];
+ return request.purpose===(target.gate?'gate':'wall')&&ref.purpose==='wall'&&animal.id==='animal-'+request.actorId&&
    hit.attackId==='attack-'+finished.proof.attackId&&hit.simulationTime===finished.at&&
    wall.id==='structure-'+ref.targetId&&wall.x===ref.targetX&&wall.z===ref.targetZ&&
-   gate.id==='structure-'+request.targetId&&gate.x===request.targetX&&gate.z===request.targetZ&&
+   target.id==='structure-'+request.targetId&&target.x===request.targetX&&target.z===request.targetZ&&
    center.id==='structure-'+request.centerId&&center.x===request.centerX&&center.z===request.centerZ&&
    animal.heading===request.yaw&&animal.motionPhase===request.phase&&['x','z','radius'].every(key=>animal[key]===request[key]);
+}
+export function nativeNeighborStrikeAfterSolidWall(state,animal,wall){
+ const site=shelteredGateStrikeSubject(state,animal);
+ if(!site||site.purpose!=='wall'||site.target===wall||animal.hitsRemaining!==1||wall?.status!=='collapsing')return false;
+ const index=state.events.findLastIndex(event=>event.type==='AnimalLogicalHit'&&event.targetId===wall.id);
+ const hit=state.events[index],damage=state.events[index-1];
+ if(!hit)return false;
+ const predecessor={...animal,attackId:hit.attackId,hitApplied:true};
+ return nativeShelteredSolidWallCollapseHit({...state,raid:{...state.raid,animals:[predecessor]}},predecessor,wall,hit,damage);
 }
 export function nativeShelteredSolidWallCollapseHit(state,animal,wall,hit,damage){
  if(!nativeShelteredPalisadeRaid(state,animal)||state.spells.length||!state.workers.every(shelteredWorker)||

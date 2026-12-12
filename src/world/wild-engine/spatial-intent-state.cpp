@@ -2804,7 +2804,7 @@ static bool centerRuinWaveCurrent(const IntentState& s,const PendingBarrierPropo
   }
   return reserved==s.reservedBodies.size()&&active==s.activeIntents.size();
 }
-static bool centerRuinSourceCurrent(IntentState& s,const PendingBarrierProposal::CenterCollapse& c,bool keepPalisadeApproach=false){
+static bool centerRuinSourceCurrent(IntentState& s,const PendingBarrierProposal::CenterCollapse& c,bool keepPalisadeApproach=false,bool keepNeighborStrike=false){
   if(s.gateMotionProposal.pending||s.clockPaused||!s.causalClock)return false;
   if(!c.wave.empty()){
     // A restored wave can finish its strikes before any Retreat has started
@@ -2814,7 +2814,8 @@ static bool centerRuinSourceCurrent(IntentState& s,const PendingBarrierProposal:
     });
     return (s.executionEnabled||stationary)&&centerRuinWaveCurrent(s,c);
   }
-  if(!s.executionEnabled)return false;
+  // A restored neighboring strike holds a stationary native body with no route slot.
+  if(!s.executionEnabled&&!(keepNeighborStrike&&c.strike&&c.strike->restored))return false;
   const size_t bodies=c.home?2:1;
   if(s.activeIntents.size()!=bodies||spatial_body_count()!=bodies)return false;
   const auto* home=centerRuinHomeRoute(s,c);
@@ -2846,9 +2847,11 @@ static bool centerRuinSourceCurrent(IntentState& s,const PendingBarrierProposal:
     const auto& strike=*c.strike;const auto& h=strike.header;const auto& source=*strike.source();
     const auto target=s.targets.find(source.target);
     SpatialBodyView body;
-    if(!source.attackCenter||source.shieldPolygon||source.actor!=c.actor||source.body!=c.body||
-       h[17]!=double(c.routeTicket)||h[15]>s.effectiveTime||c.end>=h[16]||target==s.targets.end()||
-       !target->second.active||target->second.kind!=4||target->second.x!=source.targetX||target->second.z!=source.targetZ||
+    const bool targetCurrent=target!=s.targets.end()&&(keepNeighborStrike?
+      intactAttackSolidWall(s,target->second,source.wallBarrier):source.attackCenter&&target->second.active&&target->second.kind==4);
+    if(!targetCurrent||source.shieldPolygon||source.actor!=c.actor||source.body!=c.body||
+       h[17]!=double(c.routeTicket)||h[15]>s.effectiveTime||c.end>=h[16]||
+       target->second.x!=source.targetX||target->second.z!=source.targetZ||
        !spatialReadBody(c.body,body)||body.kind!=1||body.flags!=1||body.r!=source.radius||body.x!=h[11]||body.z!=h[12])return false;
     if(strike.restored)return !home&&s.reservedBodies.empty();
     return s.reservedBodies.size()==bodies&&intent.slot<s.routeSlots.size()&&
@@ -2860,7 +2863,8 @@ static bool centerRuinSourceCurrent(IntentState& s,const PendingBarrierProposal:
   const auto& r=s.routeSlots[c.slot];
   if(!(r.generation==c.generation&&r.actor==c.actor&&r.reservationBody==c.body&&r.hasExecution&&
     r.gateReservations.empty()&&executionBindingCoherent(s,c.body,c.slot)&&c.binding&&c.binding->source&&r.animalRouteBinding==c.binding&&
-    (intent.retreat||c.binding->source->attackCenter||keepPalisadeApproach&&c.binding->source->attackGateMechanism)&&
+    (intent.retreat||c.binding->source->attackCenter||keepPalisadeApproach&&
+      (c.binding->source->attackGateMechanism||c.binding->source->wallBarrier))&&
     c.binding->actual.ticket==c.routeTicket&&c.binding->assignmentSequence==c.assignment))return false;
   if(c.end<c.binding->actual.header[11])return true;
   // A center approach keeps its body and its terminal pose until Strike27
@@ -3141,15 +3145,21 @@ static bool solidWallRuinCivilCohortCurrent(const IntentState& s,uint64_t wall,d
 extern "C" int nav_intent_worker_inactive(double actor);
 static bool solidWallRuinAnimalRouteCurrent(IntentState& s,const PendingBarrierProposal::CenterCollapse& route,
     uint64_t wall,int barrier){
-  if(spatial_world_biome()!=2||!route.binding||route.binding->collapseWall!=wall||
-     route.binding->collapseBarrier!=barrier||s.workers.size()!=1||
-     nav_intent_worker_inactive(double(s.workers.begin()->first))!=1||
+  if(spatial_world_biome()!=2||s.workers.size()!=1||nav_intent_worker_inactive(double(s.workers.begin()->first))!=1)return false;
+  if(route.strike){
+    const auto& source=*route.strike->source();
+    return source.target!=wall&&source.wallBarrier!=barrier&&
+      source.sourceCollapseWall==wall&&source.sourceCollapseBarrier==barrier&&centerRuinSourceCurrent(s,route,false,true);
+  }
+  if(!route.binding||route.binding->collapseWall!=wall||route.binding->collapseBarrier!=barrier||
      !centerRuinSourceCurrent(s,route,true))return false;
   const auto& intent=s.activeIntents.at(route.actor);
   SpatialBodyView body;
   const auto& source=*route.binding->source;
+  const auto target=s.targets.find(source.target);
+  const bool neighbor=source.wallBarrier!=barrier&&target!=s.targets.end()&&intactAttackSolidWall(s,target->second,source.wallBarrier);
   const bool approaching=source.sourceCollapseWall==wall&&source.sourceCollapseBarrier==barrier&&
-    source.attackGate!=wall&&shelteredAttackPalisade(s,source.attackGate,source.attackGateMechanism)&&
+    source.target!=wall&&(neighbor||shelteredAttackPalisade(s,source.attackGate,source.attackGateMechanism))&&
     route.end<route.binding->actual.header[11];
   return (intent.retreat||approaching)&&spatialReadBody(route.body,body)&&body.kind==1&&body.flags==1&&
     body.r==route.binding->source->radius;
@@ -3158,7 +3168,14 @@ static std::optional<PendingBarrierProposal::CenterCollapse> solidWallRuinAnimal
     uint64_t wall,int barrier,double end){
   if(s.activeIntents.size()!=1)return {};
   const auto& [actor,intent]=*s.activeIntents.begin();
-  if(!intent.animal||intent.slot>=s.routeSlots.size())return {};
+  if(!intent.animal)return {};
+  if(intent.animalStrike){
+    const auto& strike=intent.animalStrike;
+    const PendingBarrierProposal::CenterCollapse source{actor,strike->source()->body,intent.slot,intent.generation,
+      s.intentSequence,uint64_t(strike->header[17]),end,nullptr,strike,nullptr};
+    return solidWallRuinAnimalRouteCurrent(s,source,wall,barrier)?std::make_optional(source):std::nullopt;
+  }
+  if(intent.slot>=s.routeSlots.size())return {};
   const auto& route=s.routeSlots[intent.slot];
   const auto& binding=route.animalRouteBinding;
   if(!binding)return {};
@@ -6253,15 +6270,27 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_bind_restored_palisade_after_wall(double ses
    if(s.causalClock||s.executionEnabled||s.proposalOpen||s.barrierProposal.pending||s.worldMutationPreview)return -4;
    const auto intent=s.activeIntents.find(uint64_t(actor));
    const auto wall=s.targets.find(uint64_t(entity));
-   if(intent==s.activeIntents.end()||s.activeIntents.size()!=1||!animalRouteRequestCurrent(s,intent->second)||
+   if(intent==s.activeIntents.end()||s.activeIntents.size()!=1||
       wall==s.targets.end()||!wall->second.active||!wall->second.damageKnown||wall->second.kind!=3||wall->second.status!=1||
       s.gates.count(uint64_t(entity))||!spatialGateProxyBarrierMatches(barrier,wall->second.x,wall->second.z,wall->second.shape*1.09,
         .22*wall->second.wallDepthScale,wall->second.yaw,0))return -2;
-   auto& request=intent->second.animalRouteRequest;
-   if(request->entering||!request->restoredGateWorker||request->sourceCollapseWall||
-      !shelteredRiverWallCohort(s,request->center)||!shelteredAttackPalisade(s,request->attackGate,request->attackGateMechanism))return -2;
+   auto& owner=intent->second;
+   const auto& strike=owner.restoredAnimalStrike;
+   if(strike?!restoredAnimalStrikeCurrent(s,owner,false):!animalRouteRequestCurrent(s,owner))return -2;
+   const auto& source=strike?strike->source:owner.animalRouteRequest;
+   const auto target=s.targets.find(source->target);
+   const bool neighbor=source->target!=uint64_t(entity)&&source->wallBarrier!=barrier&&target!=s.targets.end()&&
+     intactAttackSolidWall(s,target->second,source->wallBarrier);
+   const bool gate=!strike&&source->restoredGateWorker&&shelteredAttackPalisade(s,source->attackGate,source->attackGateMechanism);
+   if(source->entering||source->sourceCollapseWall||!shelteredRiverWallCohort(s,source->center)||!(neighbor||gate))return -2;
+   auto request=strike?std::make_shared<NativeAnimalRouteRequest>(*source):owner.animalRouteRequest;
    request->sourceCollapseWall=uint64_t(entity);
    request->sourceCollapseBarrier=barrier;
+   if(strike){
+     auto restored=std::make_shared<RestoredAnimalStrike>(*strike);
+     restored->source=std::move(request);
+     owner.restoredAnimalStrike=std::move(restored);
+   }
    return 1;
  }
  EMSCRIPTEN_KEEPALIVE int nav_animal_bind_restored_gate_collapse(double session,double actor,double gateId,double mechanism,double worker){
@@ -6415,6 +6444,43 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_palisade_after_wall(double actor,double
    }
    return result;
  }
+EMSCRIPTEN_KEEPALIVE int nav_animal_plan_wall_after_wall(double actor,double attack,double targetId,int targetBarrier,
+    int count,double approachX,double approachZ){
+  auto& s=state();
+  if(!integer(actor)||!integer(attack)||!integer(targetId)||targetBarrier<=0||
+     count<1||count>4096||!coordinate(approachX)||!coordinate(approachZ))return -1;
+  if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -4;
+  if(!s.causalClock||nav_animal_finished_strike_snapshot(actor)!=1)return -2;
+  const auto& finished=s.finishedAnimalStrikes.at(uint64_t(actor));
+  const uint64_t oldWall=finished.target;
+  const int oldBarrier=finished.wallBarrier;
+  const auto wall=s.targets.find(oldWall),target=s.targets.find(uint64_t(targetId));
+  SpatialBodyView origin;
+  if(finished.attack!=attack||!oldBarrier||oldBarrier==targetBarrier||oldWall==targetId||
+     !shelteredRiverWallCohort(s,finished.center)||wall==s.targets.end()||
+     !wall->second.active||!wall->second.damageKnown||wall->second.kind!=3||wall->second.status!=1||
+     s.gates.count(oldWall)||!spatialGateProxyBarrierMatches(oldBarrier,wall->second.x,wall->second.z,wall->second.shape*1.09,
+       .22*wall->second.wallDepthScale,wall->second.yaw,0)||
+     target==s.targets.end()||!intactAttackSolidWall(s,target->second,targetBarrier)||
+     !spatialReadBody(finished.body,origin)||origin.kind!=1||origin.flags!=1||origin.r!=1.1||
+     s.attackRouteInput.size()!=size_t(count)*2||s.attackRouteInput.back()!=float(approachZ)||
+     s.attackRouteInput[size_t(count)*2-2]!=float(approachX))return -2;
+  double x=origin.x,z=origin.z;
+  for(int index=0;index<count;++index){
+    const double nx=s.attackRouteInput[size_t(index)*2],nz=s.attackRouteInput[size_t(index)*2+1];
+    if(spatial_animal_attack_segment_clear(x,z,nx,nz,origin.r)!=1)return -6;
+    x=nx;z=nz;
+  }
+  const int result=requestAnimalAttackRoute(actor,targetId,double(finished.center),origin,double(finished.body),count,
+    approachX,approachZ,0,finished.yaw,finished.phase,false,0,nullptr,0,targetBarrier);
+  if(result==1){
+    auto& request=s.activeIntents.at(uint64_t(actor)).animalRouteRequest;
+    request->sourceCollapseWall=oldWall;
+    request->sourceCollapseBarrier=oldBarrier;
+  }
+  return result;
+}
+
  EMSCRIPTEN_KEEPALIVE int nav_animal_plan_finished_gate(double actorId,double attackId,double targetId){
   auto& s=state();
   if(!integer(actorId)||!integer(attackId)||!integer(targetId))return -1;

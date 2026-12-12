@@ -1,4 +1,4 @@
-import {gateRuinAnimalRoute} from '../world/native-barrier-addition.js';
+import {barrierRuinAnimalMotion} from '../world/native-barrier-addition.js';
 import {workdaySource,sameWorkday,verifiesWorkday,workdayShieldIntentDelta,workdayShieldRate} from '../world/native-shield-workday.js';
 import {copyNativeShieldCropExpiry,sameNativeShieldCropExpiry} from '../world/native-shield-world.js';
 import {centerRuinClockRevocations,centerSource,sameCenter,verifiesCenter} from '../world/native-center-ruin-source.js';
@@ -173,7 +173,7 @@ export function createNativeIntentControlPublication({port,session,observe,
         const refuge=ruinRefuge??recoveryBaseline?.refuge;
         const {pendingFlight,pendingWorkers,guardianFall,cropWave,gateMotion,pendingGateMotion,repairedWall,refugeGates,retainedFixedGate,pendingGateRuin,pendingGateApproach,retainedShieldStrike}=recoveryBaseline??{};
         const gateRuin=retainedFixedGate?.binding.reference;
-        const removal=(gateRuinAnimalRoute(gateRuin)||gateRuin?.finishedStrike)?gateRuin:recoveredGateRemovalReference(recoveryBaseline,members);
+        const removal=(barrierRuinAnimalMotion(gateRuin)||gateRuin?.finishedStrike)?gateRuin:recoveredGateRemovalReference(recoveryBaseline,members);
         const sharedWorkerGate=members&&recoveredSharedWorkerGate(members,worldBoundary,retainedFixedGate);
         const removedGateId=removal?Number(removal.removal.entityId.slice('structure-'.length)):undefined;
         if(!members||draw.holdId!==recoveryBaseline.holdId||draw.consumerToken!==consumerToken||

@@ -110,20 +110,22 @@ function copyWallCollapse(value,boundary){
 }
 export const isNativeGateRuin=reference=>[11,12,13].includes(reference?.version);
 export const gateRuinAnimalRoute=reference=>[11,14].includes(reference?.version)?reference.retreat:[12,15].includes(reference?.version)?reference.approach:null;
+export const barrierRuinAnimalMotion=reference=>gateRuinAnimalRoute(reference)??(reference?.version===16?reference.strike:null);
 export function copyNativeBarrierAdditionReference(value){
- if(value?.version===15){
-    if(!only(value,['kind','version','worldBoundary','sourceControlSequence','removal','collapse','approach'])||
+ if(value?.version===15||value?.version===16){
+    const strike=value.version===16,key=strike?'strike':'approach';
+    if(!only(value,['kind','version','worldBoundary','sourceControlSequence','removal','collapse',key])||
        value.kind!=='native-barrier-addition-reference'||!Number.isSafeInteger(value.sourceControlSequence)||value.sourceControlSequence<1)
       throw TypeError('Invalid solid wall ruin with Palisade approach');
     const worldBoundary=copyNativeWorldBoundary(value.worldBoundary);
     if(!worldBoundary)throw TypeError('Missing solid wall ruin boundary');
     const removal=copySolidWallRemoval(value.removal),collapse=copyWallCollapse(value.collapse,worldBoundary);
-    const approach=copyNativeAnimalCropAttestation(value.approach,26),source=approach.reference;
+    const motion=copyNativeAnimalCropAttestation(value[key],strike?27:26),source=motion.reference;
     if(!sameNativeWorldBoundary(collapse.previous,source.worldBoundary)||collapse.rate||
-       source.purpose!=='gate'||removal.entityId==='structure-'+source.targetId||
-       source.endTime<=collapse.end||approach.assignmentSequence>value.sourceControlSequence)
-      throw TypeError('Solid wall ruin lost its acquired Palisade approach');
-    return Object.freeze({kind:value.kind,version:15,worldBoundary,sourceControlSequence:value.sourceControlSequence,removal,collapse,approach});
+       !(source.purpose==='wall'||!strike&&source.purpose==='gate')||removal.entityId==='structure-'+source.targetId||
+       source.endTime<=collapse.end||motion.assignmentSequence>value.sourceControlSequence)
+      throw TypeError('Solid wall ruin lost its acquired animal motion');
+    return Object.freeze({kind:value.kind,version:value.version,worldBoundary,sourceControlSequence:value.sourceControlSequence,removal,collapse,[key]:motion});
  }
  if(value?.version===14){
   if(!only(value,['kind','version','worldBoundary','sourceControlSequence','removal','collapse','retreat'])||

@@ -848,7 +848,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     }
     const successor=event.pendingAnimalCrop==null?null:copyPendingAnimalCrop(event.pendingAnimalCrop);
     if(event.solidWallToPalisade!==undefined&&
-       (successor?.purpose!=='gate'||!event.pendingAnimalCrop.previousStrike))
+       (!['gate','wall'].includes(successor?.purpose)||!event.pendingAnimalCrop.previousStrike))
       throw Error('Palisade handoff requires a pending successor');
     const contact=event.farmBirthContact;
     const birthApproach=event.farmBirthApproach;
@@ -1069,7 +1069,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         sameNativeHomeRouteReference(afterHome.reference,flight.home.reference)&&
         retiredRefuge.retiredSequence>previousCrop.retiredSequence&&retiredRefuge.retiredSequence<event.sequence;
       const handoff=event.solidWallToPalisade;
-      const solidWallToPalisade=handoff?.version===1&&Object.keys(handoff).length===5&&previous?.purpose==='wall'&&successor.purpose==='gate'&&
+      const solidWallToPalisade=handoff?.version===1&&Object.keys(handoff).length===5&&previous?.purpose==='wall'&&['gate','wall'].includes(successor.purpose)&&
         handoff.actorId===event.actorId&&handoff.attackId===previousCrop.attackId&&
         handoff.wallId===previous.targetId&&handoff.gateId===successor.targetId&&handoff.wallId!==handoff.gateId&&
         ['centerId','centerX','centerZ'].every(key=>previous[key]===successor[key])&&

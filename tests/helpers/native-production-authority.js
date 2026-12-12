@@ -5,6 +5,7 @@ import {serialize} from '../../src/persistence/snapshots.js';
 import {attachNativeResourcePreparationEndpoint} from '../../src/rendering/native-resource-preparation-receiver.js';
 import {nativeResourceAdmissionProfile} from '../../src/world/native-resource-admission-profiles.js';
 import {sameNativeAnimalCropReference} from '../../src/world/native-animal-crop-resource.js';
+import {barrierRuinAnimalMotion} from '../../src/world/native-barrier-addition.js';
 import {centerRuinAnimalOwners,centerRuinClockRevocations,centerRuinStrikeCompletions} from '../../src/world/native-center-ruin-source.js';
 import {pair,fixture,flush,preparedWorldDraw} from './remote-webgpu-fixture.js';
 import {prepareHomeAbsenceDraw} from './native-home-arrival-remote.js';
@@ -216,7 +217,7 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
   let packet;
   if(barrier&&reference.collapse){
    const {at,end,rate=1}=reference.collapse;
-   const retained=reference.retreat??reference.approach;
+   const retained=barrierRuinAnimalMotion(reference);
    const owner=retained&&records.findLast(r=>r.committed&&r.cropGraphics===graphics&&r.cropBinding?.assignmentSequence===retained.assignmentSequence);
    if(retained&&!owner)throw Error('Fixture lacks its acquired animal route');
    const groups=reference.home?[owner.cropGroup,activeHome.homeGroup??graphics.group,...(record.omitHomeMotor?[]:activeHome.gateGroups??[])]:record.emptyWallRuinCohort?[]:owner?.cropGroup??graphics.group;

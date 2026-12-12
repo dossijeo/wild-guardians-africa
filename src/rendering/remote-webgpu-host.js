@@ -1,4 +1,4 @@
-import {gateRuinAnimalRoute} from '../world/native-barrier-addition.js';
+import {barrierRuinAnimalMotion} from '../world/native-barrier-addition.js';
 import {workdaySource,sameWorkday,verifiesWorkday,workdayShieldEnd,workdayShieldIntentDelta,workdayShieldRate,workdayShieldCompletedStrike,shieldExpiryRequiresSubmission} from '../world/native-shield-workday.js';
 import {sameNativeHomeRequestReference} from '../world/native-home-request-reference.js';
 import {recoveredStoppedGates,recoveredStoppedGateSamplesMatch,stopFields} from "../world/native-stop24-task-recovery.js";
@@ -1519,7 +1519,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
         throw Error('Stationary gate ruin lacks its completed strike');
       return;
     }
-    const route=gateRuinAnimalRoute(ref);
+    const route=barrierRuinAnimalMotion(ref);
     if(!route)return;
     if(ref.home){
       if(!routeControl.gateRuinActiveHomeCurrent(ref))throw Error('Native gate ruin lacks its exact acquired Home');
@@ -3211,7 +3211,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                 !worldBoundaryRequired||!message.clock)throw Error('Invalid recovered worker route attachment');
              const grouped=q.version===2,source=recoverySource??copyNativeRecoveryGroup(q,nativeWorldBoundary);
              const retainedRuin=source.retainedFixedGate?.binding.reference;
-             const removal=(gateRuinAnimalRoute(retainedRuin)||retainedRuin?.finishedStrike)?retainedRuin:recoveredGateRemovalReference(source);
+             const removal=(barrierRuinAnimalMotion(retainedRuin)||retainedRuin?.finishedStrike)?retainedRuin:recoveredGateRemovalReference(source);
              if(removal&&removal.sourceControlSequence>message.sequence)throw Error('Gate removal is newer than the control baseline');
              const removedGateId=removal&&Number(removal.removal.entityId.slice('structure-'.length));
              const ruinRefuge=source.ruin?.prepared.refuge??source.pendingRuin?.refuge,refuge=source.refuge??ruinRefuge;

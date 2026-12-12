@@ -1,4 +1,4 @@
-import {gateRuinAnimalRoute} from '../world/native-barrier-addition.js';
+import {barrierRuinAnimalMotion} from '../world/native-barrier-addition.js';
 import {workdaySource,verifiesWorkday,workdayShieldEnd,workdayShieldRate,workdayShieldCompletedStrike,completedShieldStrikeMatches,shieldExpiryRequiresSubmission} from '../world/native-shield-workday.js';
 import {regionalWaterKey} from '../world/river-ground-recipe.js';
 import {createRiverGroundPreparer} from './river-ground-preparer.js';
@@ -479,7 +479,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     const direct=acquiredDirectWorldPublication(message,admitted,next),requiresDirect=message.nativeWorldResources?.some(record=>record.kind===2||nativeShieldWorldKind(record.kind)&&record.nativeCenterPlacement===undefined);
     if(requiresDirect?!direct:!sameNativeWorldBoundary(next,admitted?.nativeWorldBoundary)&&!direct)throw Error('Live native terrain did not consume its prepared proposal');
     const acquired=nativeGateProposal?.acquiredWorld,ruin=acquired?.centerRuin;
-    const gateRoute=acquired?.kind===2?gateRuinAnimalRoute(acquired.proof.reference):null;
+    const gateRoute=acquired?.kind===2?barrierRuinAnimalMotion(acquired.proof.reference):null;
     let reference=direct?(ruin?.retreat??ruin?.strike??gateRoute)?.reference:null;
     if(direct&&ruin?.retreatPeers&&state.raid)cohortCropWorld={raidId:state.raid.id,boundary:next};
     if(message.nativeWorldResources?.length===1&&message.nativeWorldResources[0].kind===6){
@@ -1538,7 +1538,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
          pendingNightRig&&!pendingNightRig.current())throw Error('Recovered route changed during frame admission');
       preparedNativeWorldBoundary=admitted;
       if(cropWave&&!stationarySuccessor&&!cropWave.completedShield)cohortCropWorld={raidId:cropWave.raidId,boundary:admitted};
-      const retained=gateRuinAnimalRoute(fixedBarrier)??pendingGateRuin?.approach??ruin?.prepared.retreat??
+      const retained=barrierRuinAnimalMotion(fixedBarrier)??pendingGateRuin?.approach??ruin?.prepared.retreat??
         ruin?.prepared.strike??retainedShieldStrike?.strike??(ruinRefuge?pendingRuin?.retreat:null);
       if(retained)retainedCropWorld={worldBoundary:admitted,reference:retained.reference};
       if(encounter)recoveredFall={at,sequence,sample:encounter,current:fallCurrent,witness:null,

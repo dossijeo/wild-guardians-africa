@@ -98,7 +98,7 @@ async function recoverPendingPalisade(f,pending){
  return ()=>{port1.close();port2.close();};
 }
 
-async function play(disk,{savePhases=false,purpose='gate',lethal=false,firstHitRuin=false,losePendingPalisade=false}={}){
+async function play(disk,{savePhases=false,purpose='gate',lethal=false,firstHitRuin=false,losePendingPalisade=false,neighborView=null}={}){
  const initialState=deserialize(disk),{initial}=prepareSavedWorkerCheckpoint(disk,catalog,{normalizeForStart:true});
  let heldPalisade;
  const authority=await nativeProductionAuthority(deserialize(initial.snapshot),{
@@ -112,10 +112,12 @@ async function play(disk,{savePhases=false,purpose='gate',lethal=false,firstHitR
  const events=[],saves=new Map();
  let closeReplacementPorts;
  try{
-  if((savePhases||losePendingPalisade)&&purpose==='wall')await authority.command({kind:'setNavigationView',view:initialContinueView});
-  for(let turn=0;turn<65&&!events.some(e=>e.type==='RaidEnded');turn++){
+  if(neighborView||(savePhases||losePendingPalisade)&&purpose==='wall')
+   await authority.command({kind:'setNavigationView',view:neighborView??initialContinueView});
+  const steps=neighborView&&savePhases?2:16;
+  for(let turn=0;turn<65*16/steps&&!events.some(e=>e.type==='RaidEnded');turn++){
    let completed=false;
-   const operation=Promise.resolve(authority.command({kind:'advance',seconds:.1,steps:16,nightFastForward:true}))
+   const operation=Promise.resolve(authority.command({kind:'advance',seconds:.1,steps,nightFastForward:true}))
     .finally(()=>{completed=true;});
    operation.catch(()=>{});
    await untilProduction(authority,()=>completed||heldPalisade&&!closeReplacementPorts,{publish:false});
@@ -127,9 +129,10 @@ async function play(disk,{savePhases=false,purpose='gate',lethal=false,firstHitR
    if(savePhases){
     const snapshot=JSON.parse(result.snapshot),animal=snapshot.raid?.animals[0],phase=animal?.status;
     const attackingGate=firstHitRuin&&phase==='walking'&&snapshot.structures.some(wall=>wall.id===animal.targetId&&wall.gate);
-    const key=attackingGate?snapshot.structures.find(wall=>wall.id==='structure-6').status:phase;
+    const neighborStrike=neighborView&&phase==='attacking'&&animal.targetId==='structure-7';
+    const key=attackingGate||neighborStrike?snapshot.structures.find(wall=>wall.id==='structure-6').status:phase;
     if(['walking','attacking','retreating'].includes(phase)&&!saves.has(key)&&
-       (attackingGate||phase==='retreating'||animal.hitsRemaining===2)){
+       (attackingGate||neighborStrike||phase==='retreating'||animal.hitsRemaining===2)){
      const receipt=authority.command({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true});
      const saved=prepareWorkerCheckpoint(receipt,{slotId:initialState.slotId,policy:{nativeAuthority:true},savedAt:1});
      if(saved.saved&&(!attackingGate||saved.state.workerNativeAuthorityCheckpoint?.workerLifecycle===1)){
@@ -156,9 +159,11 @@ async function play(disk,{savePhases=false,purpose='gate',lethal=false,firstHitR
   const targetId=purpose==='gate'?gate.id:'structure-6';
   const wall=final.structures.find(s=>s.id===targetId);
   assert.equal(wall.hp,lethal?0:purpose==='gate'?80:160);
-  const peers=rows=>rows.filter(s=>s.id!==targetId&&(!firstHitRuin||s.id!==gate.id));
+  const successorId=neighborView?'structure-7':firstHitRuin?gate.id:null;
+  const peers=rows=>rows.filter(s=>s.id!==targetId&&s.id!==successorId);
   assert.deepEqual(peers(final.structures),peers(initialState.structures));
-  if(firstHitRuin)assert.equal(gate.hp,100);
+  if(neighborView)assert.equal(final.structures.find(s=>s.id===successorId).hp,180);
+  else if(firstHitRuin)assert.equal(gate.hp,100);
   assert.deepEqual(final.ledger,initialState.ledger);
   assert.equal(final.workers[0].status,'home');
   assert.deepEqual(authority.faults,[]);
@@ -174,12 +179,14 @@ async function play(disk,{savePhases=false,purpose='gate',lethal=false,firstHitR
    assert.deepEqual([ruined.targetId,ruined.simulationTime],[targetId,proof.reference.collapse.end]);
    assert.deepEqual(proof.nativeIds,[4]);
    assert.equal(proof.preparedReference.worldBoundary.effectiveTime,proof.reference.collapse.at);
-   const retained=records.find(r=>r.acquiredReference.kind===26&&r.acquiredReference.purpose===(firstHitRuin?'gate':'retreat')).cropBinding;
-   assert.deepEqual(firstHitRuin?proof.reference.approach:proof.reference.retreat,retained);
+   const retained=records.find(r=>neighborView?r.acquiredReference.kind===27&&r.acquiredReference.targetId===7:
+    r.acquiredReference.kind===26&&r.acquiredReference.purpose===(firstHitRuin?'gate':'retreat')).cropBinding;
+   const field=neighborView?'strike':firstHitRuin?'approach':'retreat';
+   assert.deepEqual(proof.reference[field],retained);
    assert.equal(retained.reference.bodyId,1);
    assert(retained.reference.endTime>ruined.simulationTime);
    const foreign=structuredClone(proof);
-   const foreignRoute=firstHitRuin?foreign.reference.approach:foreign.reference.retreat;
+   const foreignRoute=foreign.reference[field];
    foreignRoute.reference.bodyId++;
    foreignRoute.preparedReference.bodyId++;
    assert.throws(()=>copyNativeBarrierAdditionAttestation(foreign),/differs from its preparation/);
@@ -276,4 +283,25 @@ test('a Great River Palisade successor keeps the finished wall strike when Draw 
  const state=deserialize(preNight),wall=state.structures.find(row=>row.id==='structure-6');
  assert(hitStructure(wall,140,state.elapsed,state));
  await play(serialize(state),{purpose:'wall',lethal:true,firstHitRuin:true,losePendingPalisade:true});
+});
+
+test('a Great River wall ruins while Draw retains the strike on the next wall',async()=>{
+ const state=deserialize(preNight),wall=state.structures.find(row=>row.id==='structure-6');
+ assert(hitStructure(wall,140,state.elapsed,state));
+ const neighborView={...initialContinueView,eye:{x:96.38261212717717,z:14.862896509547884}};
+ const facts=events=>events.filter(event=>event.type==='StructureHit'||event.type==='StructureRuined')
+  .map(event=>[event.type,event.targetId,event.structureHit?.hp??null]);
+ const {events,saves}=await play(serialize(state),{purpose:'wall',lethal:true,neighborView,savePhases:true});
+ assert.deepEqual(facts(events),[['StructureHit','structure-6',40],['StructureRuined','structure-6',null],['StructureHit','structure-7',180]]);
+ for(const phase of ['collapsing','ruined']){
+  const disk=saves.get(phase);
+  assert(disk,`Expected a neighboring strike checkpoint while the first wall is ${phase}`);
+  const saved=deserialize(disk),animal=saved.raid.animals[0];
+  const resumed=await play(disk,{purpose:'wall',lethal:true,neighborView});
+  const [strike]=resumed.references;
+  assert.deepEqual([strike.kind,strike.purpose,strike.targetId,strike.bodyId,strike.x,strike.z,strike.phase,
+   strike.worldBoundary.effectiveTime,strike.restore.attackId],
+  [27,'wall',7,1,animal.x,animal.z,animal.motionPhase,saved.elapsed,Number(animal.attackId.slice('attack-'.length))]);
+  assert.deepEqual(facts(resumed.events),facts(events).slice(phase==='collapsing'?1:2));
+ }
 });
