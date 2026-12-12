@@ -66,13 +66,14 @@ async function restore(state){
  }catch(error){release();await world.close();throw error;}
 }
 
-async function play(world,at,{checkpointAtArrival=false,resumedStrike=false}={}){
+async function play(world,at,{checkpointAtArrival=false,resumedStrike=0}={}){
  const events=[];
  let checkpoint;
  for(let i=0;i<800&&world.snapshot().elapsed<at;i++){
   const elapsed=world.snapshot().elapsed,stage=stages.find(([time])=>time===elapsed);
-  if(stage)await untilProduction(world,()=>admitted(world,stage[1]).length>=stage[2]-
-   (resumedStrike&&stage[1]==='animal-crop-route'?1:0));
+  const previous=stage?.[1]==='animal-crop-route'?resumedStrike:
+   stage?.[1]==='animal-crop-strike'?Math.max(0,resumedStrike-1):0;
+  if(stage)await untilProduction(world,()=>admitted(world,stage[1]).length>=stage[2]-previous);
   if(world.authority.nativeIntentProductionStatus().active)
    await untilProduction(world,()=>!world.authority.nativeIntentProductionStatus().active);
   const result=await advance(world);
@@ -145,7 +146,7 @@ test('Desert reload in the first Strike27 preserves the attack and its remaining
   const resaved=await restored.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
   assert.equal(resaved.saveAvailable,true);
   assert.deepEqual(resaved.nativeAuthorityCheckpoint.encounter,cut);
-  const {events}=await play(restored,stages.at(-1)[0],{resumedStrike:true});
+  const {events}=await play(restored,stages.at(-1)[0],{resumedStrike:1});
   assert.deepEqual(events.filter(e=>e.type==='AnimalLogicalHit').map(e=>[e.attackId,e.simulationTime]),[
    ['attack-29210',12.739999999999942],['attack-29213',17.319999999999844],['attack-29216',21.059999999999764],
   ]);
@@ -154,6 +155,45 @@ test('Desert reload in the first Strike27 preserves the attack and its remaining
   assert.equal(restored.snapshot().workers[0].hits,1);
   assert.equal(restored.snapshot().structures[0].hp,540);
   assert.deepEqual(restored.faults,[]);
+ }finally{await restored?.close();await live?.close();}
+});
+
+test('Desert reload in the second Strike27 preserves the confirmed first impact through Fall and GetUp',async()=>{
+ const origin=load(),cuts=[13.019999999999936,16.199999999999868];
+ let live,restored;
+ try{
+  live=await restore(origin);
+  for(const [index,at] of cuts.entries()){
+   const {checkpoint}=await play(live,at,{checkpointAtArrival:true});
+   const stored=prepareWorkerCheckpoint(checkpoint,{slotId:origin.slotId,policy:{nativeAuthority:true},savedAt:123});
+   assert.equal(stored.saved,true);
+   const {state}=stored,cut=state.workerNativeAuthorityCheckpoint.encounter;
+   assert.equal(cut.version,8);
+   assert.equal(cut.strike.attackId,29213);
+   assert.equal(cut.strike.previousImpact,29212);
+   assert.equal(cut.strike.start,stages[1][0]);
+   assert.equal(state.structures[0].hp,580);
+   assert.equal(!!state.workers[0].recovery,index===1);
+   const invalid=structuredClone(state);
+   invalid.workerNativeAuthorityCheckpoint.encounter.strike.previousImpact--;
+   assert.throws(()=>savedNativeAuthorityOptions(serialize(invalid)),/differs from its preceding impacts/);
+   restored=await restore(state);
+   assert.deepEqual(restored.snapshot().workers[0].recovery,state.workers[0].recovery);
+   assert.deepEqual((await restored.command({kind:'snapshot',nativeAuthorityCheckpoint:true})).nativeAuthorityCheckpoint.encounter,cut);
+   const {events}=await play(restored,stages.at(-1)[0],{resumedStrike:2});
+   assert.deepEqual(events.filter(e=>['AnimalLogicalHit','AnimalRetreating','RaidEnded','WorkerHit'].includes(e.type))
+    .map(e=>[e.type,e.attackId,e.simulationTime]),[
+     ['AnimalLogicalHit','attack-29213',17.319999999999844],
+     ['AnimalLogicalHit','attack-29216',21.059999999999764],
+     ['AnimalRetreating',undefined,21.079999999999764],
+     ['RaidEnded',undefined,22.019999999999744],
+    ]);
+   assert.equal(restored.snapshot().structures[0].hp,540);
+   assert.equal(restored.snapshot().workers[0].hits,1);
+   assert.deepEqual(restored.faults,[]);
+   await restored.close();
+   restored=null;
+  }
  }finally{await restored?.close();await live?.close();}
 });
 

@@ -79,14 +79,20 @@ EMSCRIPTEN_KEEPALIVE int nav_center_flight_strike_ready(double actor,double sess
  std::shared_ptr<const NativeHomeRouteBinding> home;
  return centerStrikeCohort(s,*route,home)&&(home||farmBirthStrikeSource(s,*route)||farmBirthRepeatStrikeSource(s,*route))?1:0;
 }
+static bool farmBirthSavedStrikeWindow(bool second,double at,double duration,double remaining,double fallEnd,double getUpEnd){
+ const double end=at+remaining;
+ return second?end-duration<fallEnd&&end+.021<getUpEnd:end<fallEnd;
+}
 static bool restoredAnimalStrikeCurrent(const IntentState& s,const ActiveIntent& intent,bool acquired){
  const auto& restored=intent.restoredAnimalStrike;
  if(!restored||!intent.animal||intent.generation||
     intent.state!=(acquired?PlanningState::ActionActive:PlanningState::AwaitingResources))return false;
  const auto& q=*restored->source;
  const auto& birth=s.farmBirthContact;
- if(!acquired&&birth&&birth->approach==restored->source&&
-    (s.effectiveTime!=q.at||s.effectiveTime+restored->remaining>=birth->fallEnd||
+ if(!acquired&&birth&&(birth->approach==restored->source||birth->firstRepeat==restored->source)&&
+    (s.effectiveTime!=q.at||!farmBirthSavedStrikeWindow(birth->firstRepeat==restored->source,s.effectiveTime,
+      restored->duration,restored->remaining,birth->fallEnd,birth->getUpEnd)||
+     executionWorldStamp()!=birth->world||spatial_body_count()!=2||
      nav_farm_birth_contact_current(double(birth->home->actor),double(birth->home->body),double(birth->hit))!=1))return false;
  if(!intent.lease&&(!acquired||!committedWaveStrikeLostCenter(s,intent,q)))return false;
  const auto target=s.targets.find(q.target),center=s.targets.find(q.center);

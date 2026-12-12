@@ -625,5 +625,23 @@
     "regression": {"nativeGameAndDraw": "180/180", "installedCheckpointAndStartup": "32/32"},
     "controls": "Holding READY freezes the saved simulation time. The loading reveal waits for the first draw with the original attack, pose and remaining clip time. Re-saving reproduces the checkpoint. A changed attack ID or end time fails validation."
   },
-  "boundary": "Production WASM, Game, authority and Draw deterministically reproduce WorkerHit, the three center impacts, Home18, direct Retreat, the civil return and Idle after the harness selects this overlapping birth. Checkpoints restore its first acquired approach, its first Strike27, the acquired Farm return and Idle. Ordinary selection, later encounter checkpoints and real GPU remain open."
+  "farmBirthSecondStrikeCheckpoint": {
+    "scope": "Production save and startup restore the second Strike27 and the worker's Fall or GetUp phase in a fresh authority epoch, with deterministic Draw. The continued route retains the actual animal radius for Home clearance.",
+    "standaloneSha256": "97e6b5f249cdc704ab99b49c889e61fc0cb445f89b63d7a11966ee3163204d80",
+    "pthreadSha256": "13567401bb27bc037f6856ff7b61b5c7878db0b2559584f46b33fc6abfef7ba6",
+    "pthreadLoaderSha256": "b5e570ea6ae35e2ade4c736f40868385ab362388cc77b343c3378a8c32ae34fc",
+    "attackId": "attack-29213",
+    "previousImpact": "event-29212",
+    "startedAt": 12.759999999999941,
+    "programEnd": 17.301666824370564,
+    "fallCut": {"at": 13.019999999999936, "remaining": 4.281666824370628, "firstDrawClipAge": 0.25999999046325684},
+    "getUpCut": {"at": 16.199999999999868, "remaining": 1.101666824370696, "firstDrawClipAge": 3.440000057220459},
+    "centerHealthBeforeReload": 580,
+    "centerHealthAfterRaid": 540,
+    "remainingImpacts": [17.319999999999844,21.059999999999764],
+    "raidEnd": 22.019999999999744,
+    "regression": {"nativeGameDrawAndStartup": "210/210", "localWebGpuWorkerBuild": "passed with public assets and bundle close hook"},
+    "controls": "READY holds the saved clock and the first submitted strike retains its original age. The preceding center hit remains charged once. Both cuts re-save the same checkpoint and reject a foreign preceding impact."
+  },
+  "boundary": "Production WASM, Game, authority and Draw deterministically reproduce WorkerHit, the three center impacts, Home18, direct Retreat, the civil return and Idle after the harness selects this overlapping birth. Checkpoints restore its first acquired approach, the first two Strike27 actions, the acquired Farm return and Idle. Ordinary selection, later encounter checkpoints and real GPU remain open."
 }

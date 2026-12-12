@@ -211,13 +211,15 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       const impact=q.restoredWorkerImpact,worker=actorContext(impact.actorId);
       worker.state=0;worker.restoredWorkerImpact=impact;
       if(impact.version===3){
-        if(impact.fallEnd<=(q.restore?initialTime+q.restore.remaining:initialTime))
-          throw Error('Restored Farm birth action has passed its Fall boundary');
+        const repeat=impact.secondStrike?1:0,window={fallEnd:impact.fallEnd,getUpEnd:impact.getUpEnd,repeat};
+        if(q.restore?!farmBirthStrikeWindow({at:initialTime,endTime:initialTime+q.restore.remaining,restore:q.restore},window):
+           impact.fallEnd<=initialTime)throw Error('Restored Farm birth action is outside its recovery window');
         const home=Object.freeze({actorId:impact.actorId,bodyId:impact.bodyId,raidSpawnSequence:impact.spawn,
           profile:impact.nextHome.profile,home:impact.nextHome});
         const proof=Object.freeze({home,sequence:worker.latestSequence,hit:impact.hit,animal:q.actorId,animalBody:q.bodyId});
         worker.farmBirthContact=proof;worker.farmBirthFallEnd=impact.fallEnd;worker.farmBirthGetUpEnd=impact.getUpEnd;
-        actor.farmBirthApproach=Object.freeze({worker:impact.actorId,proof,fallEnd:impact.fallEnd,getUpEnd:impact.getUpEnd,repeat:0});
+        worker.farmBirthRepeat=repeat;
+        actor.farmBirthApproach=Object.freeze({worker:impact.actorId,proof,...window});
       }
     }
   }
@@ -317,7 +319,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       !worker.current&&!worker.pendingHomeRequest&&farmBirthStrikeWindow(strike,approach);
   }
   function farmBirthStrikeWindow(strike,{repeat,fallEnd,getUpEnd}){
-    const start=strike.worldBoundary?.effectiveTime??strike.at;
+    const start=strike.restore?strike.endTime-strike.restore.duration:strike.worldBoundary?.effectiveTime??strike.at;
     if(repeat===1)return start<fallEnd&&strike.endTime+.021<getUpEnd;
     if(repeat===2)return start>=fallEnd&&start<getUpEnd&&strike.endTime>getUpEnd&&strike.duration<=5;
     return strike.endTime<fallEnd;

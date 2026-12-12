@@ -348,14 +348,20 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
     if(!active(state))return null;
     const {worker,animal,impact,spawn,approach:source}=falling;
     const route=planner.nativeAnimalCropState(animal.id);
-    if(!source||falling.flight||worker.fallRemaining<=0||worker.recovery||animal.hitsRemaining!==3||
-       ![2,3].includes(route?.mode)||route.requestSequence!==source.request||route.executedThrough!==state.elapsed)
+    if(!source||falling.flight||route?.executedThrough!==state.elapsed||route.body!==impact.body||
+       route.purpose!=='center'||route.target!==nativeEntityNumericId(worker.centerId))return null;
+    const second=animal.hitsRemaining===2;
+    if(second?route.mode!==3:animal.hitsRemaining!==3||![2,3].includes(route.mode)||route.requestSequence!==source.request)
       return null;
-    const marker={version:route.strike?7:6,workerId:impact.home.actorId,animalId:impact.animalId,hit:impact.hit,spawn,
+    const marker={version:second?8:route.strike?7:6,workerId:impact.home.actorId,animalId:impact.animalId,hit:impact.hit,spawn,
       fallEnd:source.fallEnd,getUpEnd:source.getUpEnd};
     if(route.strike){
       const {attackId,at,endTime}=route.strike;
-      marker.strike={attackId,start:source.strikeStart??at,end:endTime};
+      const start=(route.requestSequence===source.request?source.strikeStart:undefined)??at;
+      const previous=second?state.events.findLast(event=>event.type==='AnimalLogicalHit'&&event.targetId===worker.centerId&&
+       event.simulationTime<start):null;
+      if(second&&!previous)return null;
+      marker.strike={attackId,start,end:endTime,...(second?{previousImpact:nativeEntityNumericId(previous?.id)}:{})};
     }
     try{return nativeEncounterCheckpointActors(state,marker).marker;}
     catch{return null;}
