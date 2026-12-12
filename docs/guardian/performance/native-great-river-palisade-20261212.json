@@ -27,6 +27,29 @@
     "unexpectedErrors": 0,
     "sha256": "31e57ee62dd8196576ddcc9b90695baab14818662003295a334125431b215a82"
   },
+  "firstNight": {
+    "scope": "The same Gran Río settlement, after the worker reaches refuge and the purchased gate closes. The ordinary first-night selector chooses the center. Authority certifies that the native leaf has settled before declaring the animal's request. The wall retains its original ownership and the same closed pose.",
+    "fixture": "tests/fixtures/gran-rio712-palisade-before-first-night.json.gz",
+    "fixtureSha256": "4d763378ef28dfe20bd7a756c2b3eaf28fdba7d43ffe0c9436731ed94007cc4d",
+    "baseline": "The test fails on 790b1da7e with Native task game cohort contains an unsupported mover when the raid starts. Removing the gate through a prepared paid command before dusk lets the animal acquire the center approach.",
+    "deterministicDraw": "The same aperture stays closed through a saved approach and its reload. The restored body is drawn at age zero and all of its route segments clear the closed gate without a lease. The raid deals two distinct center hits, ends once and leaves the center at 560 HP. The worker stays at home and the ledger is unchanged.",
+    "nvidia": {
+      "adapter": "NVIDIA Turing",
+      "navigation": {"scheduledAt": 370.5022702361457, "viewAppliedAt": 388.74999999998323, "bounds": [24, -72, 168, 72], "outcome": "Before changing the view, Game reported no traversable exterior entry and the raid plan was still pending. The harness submitted the saved view through the ordinary navigation command. The first raid then spawned once."},
+      "animalBody": 1,
+      "frames": [71, 148, 173, 176, 199],
+      "kinds": [26, 27, 26, 27, 26],
+      "purposes": ["center", "center", "center", "center", "retreat"],
+      "ages": [0, 0, 0, 0, 0],
+      "hitsAt": [419.099999999956, 427.549999999948],
+      "raidEndedAt": 439.069999999937,
+      "centerHp": 560,
+      "gateUnchanged": true,
+      "menuExitDrainAcknowledged": true,
+      "sha256": "1fdb132dc05aec3a732e6995118b702dc55aa10ae0023ff13a42a70c49804ecc"
+    },
+    "webGpuWorkerBuild": "passed"
+  },
   "saveSha256": "1a9449fccfd2205248755bc0f6d03c705e100e963406743949e081c56e2a985f",
-  "limitations": "This checks the civil crossing and the successor's motor on prepared and replacement Draw. An animal interacting with this gate, timing performance and disposal by identity on the lost device remain unverified."
+  "limitations": "The animal bypasses the closed Palisade and attacks the center. A direct attack on the gate, browser recovery during the raid, default-view entry and cadence remain unverified. The civil replacement receipt does not account for the lost device's resources by identity."
 }

@@ -13,7 +13,7 @@ import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-ch
 import {deserialize,serialize} from '../src/persistence/snapshots.js';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
 import {fixedGateProxies,spatialStructureBarriers} from '../src/world/wild-engine/spatial-wall-bridge.js';
-import {gatePortalPoints} from '../src/world/gate-passages.js';
+import {gateFrameFootprints,gatePortalPoints} from '../src/world/gate-passages.js';
 import {WILD_ENGINE_WORLD_VERSION} from '../src/world/wild-engine/world-version.js';
 import {canRestoreWorkerOnly} from '../src/app/worker-navigation-projection.js';
 import {prepareSavedWorkerCheckpoint} from '../src/simulation/repair-saved-village.js';
@@ -314,6 +314,76 @@ for(const {name,biome='manglares',culture='suajili',recipe,crop,gate,openingStep
   assert.equal(after.structures.some(row=>row.id===gateId),false);
   assert.deepEqual(after.ledger.entries[removal.id],rational(20));
   assert.deepEqual(pose(after.workers[0]),pose(idle));
+  assert.deepEqual(restored.faults,[]);
+ }finally{await restored.close();}
+});
+
+test('the first Great River night keeps its paid closed Palisade through a center assault and reload',async()=>{
+ const name='./fixtures/gran-rio712-palisade-before-first-night.json.gz';
+ const saved=gunzipSync(readFileSync(new URL(name,import.meta.url))).toString();
+ const catalog=JSON.parse(readFileSync(new URL('../public/content/villages.json',import.meta.url),'utf8'));
+ const restore=async disk=>{
+  const {initial}=prepareSavedWorkerCheckpoint(disk,catalog,{normalizeForStart:true});
+  return nativeProductionAuthority(deserialize(initial.snapshot),{...initial,drawFarmGate:true});
+ };
+ const opening=deserialize(saved),gate=opening.structures.find(row=>row.gate),worker=opening.workers[0];
+ assert.equal(opening.raid,null);
+ assert.equal(worker.status,'home');
+ assert.equal(gate.gateOpen,0);
+ const validateEnclosure=current=>{
+  assert.deepEqual(current.structures.find(row=>row.id===gate.id),gate);
+  assert.equal(current.workers[0].id,worker.id);
+  assert.equal(current.workers[0].status,'home');
+  assert.deepEqual(current.ledger,opening.ledger);
+ };
+ const advance=async owner=>{
+  const result=await withPreparedFrame(owner,owner.command({kind:'advance',seconds:.1,steps:16,nightFastForward:true}));
+  for(const key of result.residency?.missing??[])await withPreparedFrame(owner,owner.command({kind:'addChunk',key}));
+  return result;
+ };
+ const first=await restore(saved);
+ let checkpoint;
+ try{
+  for(let i=0;i<32&&!first.records.some(row=>row.kind==='animal-crop-route'&&row.committed);i++)await advance(first);
+  const approach=first.records.find(row=>row.kind==='animal-crop-route'&&row.committed)?.acquiredReference;
+  assert.equal(approach?.purpose,'center');
+  assert(first.host.inspect().nativeRouteFrame.bindings.some(row=>row.nativeAnimalCrop?.bodyId===approach.bodyId));
+  const receipt=first.command({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true});
+  const disk=prepareWorkerCheckpoint(receipt,{slotId:opening.slotId,policy:{nativeAuthority:true},savedAt:1});
+  assert(disk.saved,disk.reason);
+  validateEnclosure(disk.state);
+  assert.equal(disk.state.raid.animals[0].hitsRemaining,2);
+  checkpoint=serialize(disk.state);
+  assert.deepEqual(first.faults,[]);
+ }finally{await first.close();}
+
+ const restored=await restore(checkpoint),events=[];
+ try{
+  await untilProduction(restored,()=>restored.records.some(row=>row.kind==='animal-crop-route'&&row.committed));
+  const approach=restored.host.inspect().nativeRouteFrame;
+  assert.equal(approach.clockElapsed,deserialize(checkpoint).elapsed);
+  assert(approach.bindings.some(row=>row.nativeAnimalCrop?.purpose==='center'&&row.relativeTime===0));
+  for(let i=0;i<100&&!events.some(e=>e.type==='RaidEnded');i++)events.push(...(await advance(restored)).events);
+  const hits=events.filter(event=>event.type==='AnimalLogicalHit');
+  assert.equal(hits.length,2);
+  assert(hits.every(hit=>hit.targetId===opening.structures[0].id));
+  assert.equal(new Set(hits.map(hit=>hit.attackId)).size,2);
+  assert.equal(events.filter(event=>event.type==='RaidEnded').length,1);
+  const routes=restored.records.filter(row=>row.kind==='animal-crop-route'&&row.committed);
+  assert.equal(routes.at(-1)?.acquiredReference.purpose,'retreat');
+  assert.equal(new Set(routes.map(route=>route.acquiredReference.bodyId)).size,1);
+  const closed=gateFrameFootprints(gate,0);
+  for(const {resources:{rows,rowWidth,radius,gates}} of routes){
+   assert.deepEqual(gates,[]);
+   for(let i=rowWidth;i<rows.length;i+=rowWidth){
+    const from={x:rows[i-rowWidth+1],z:rows[i-rowWidth+2]},to={x:rows[i+1],z:rows[i+2]};
+    assert(closed.every(part=>sweptFootprintDistance(from,to,part)>=radius),'the animal stays clear of the closed gate');
+   }
+  }
+  const after=restored.snapshot();
+  assert.equal(after.raid,null);
+  assert.equal(after.structures[0].hp,560);
+  validateEnclosure(after);
   assert.deepEqual(restored.faults,[]);
  }finally{await restored.close();}
 });

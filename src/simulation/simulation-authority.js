@@ -1153,7 +1153,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    const selected=targetFor(game,animal,nav);
    if(!selected?.target||selected.native||selected.shieldId||!selected.approach.path?.length)return;
    const centerAttack=selected.target===center;
-   if(game.biome==='manglares'&&game.structures.length>1&&(!centerAttack||nativeGateOwners.length!==1||
+   if((game.biome==='manglares'||game.biome==='gran-rio')&&game.structures.length>1&&(!centerAttack||nativeGateOwners.length!==1||
       !nativeGateOwners.every(gate=>gate.gateOpen===0&&settledGateCheckpointPose(gate))))return;
    if(!centerAttack&&(!(desertIntroductory||nativeShelteredSavannaCropRaid(game,animal)||
       nativeShelteredSingleCenterNight(game,animal))||!selected.target.alive))return;
