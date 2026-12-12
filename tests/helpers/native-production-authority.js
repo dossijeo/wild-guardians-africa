@@ -236,7 +236,7 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
    packet=await prepareExistingGroup(graphics,groups,metadata,options.signal);
   }else if(farmGroup){
    const groups=new Map(farmGroups);groups.set(reference.actorId,farmGroup);
-   packet=await prepareExistingGroup(graphics,[...groups.values()],{clock,nativeWorldBoundary:resources.worldBoundary,nativeFarmArrivalTemplate:reference},options.signal);
+   packet=await prepareExistingGroup(graphics,[...groups.values()],{clock,nativeWorldBoundary:resources.worldBoundary,nativeFarmArrivalTemplate:reference},options.signal,record.beforeDraw);
   }else if(taskGroup||(kind==='farm-arrival'||kind==='task-start'||kind==='task-consequence'||kind==='idle-stroll')&&record.gateGroups?.length){
    const templateKey={'task-start':'nativeTaskStartTemplate','task-consequence':'nativeTaskConsequenceTemplate','farm-arrival':'nativeFarmArrivalTemplate','idle-stroll':'nativeIdleStrollTemplate'}[kind];
    packet=await prepareExistingGroup(graphics,[taskGroup??graphics.group,...(record.gateGroups??[])],

@@ -3495,7 +3495,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const profile=nativeWorkerRouteRecoveryProfile(kind);
     const binding=execution.binding,ref=binding.reference,boundary=ref.worldBoundary;
     const handle=kind===26?planner.nativeAnimalRouteBinding('animal-'+ref.actorId)?.routeHandle:ref.expectedRouteHandle;
-    const presentation=handle&&planner.captureNativeRoutePresentation(handle);
+    const presentation=handle&&planner.captureNativeRoutePresentation(handle,kind===18?binding:null);
     if(presentation?.gates.length&&!recoveryGateCurrent(kind,execution,presentation))throw Error('Recovered gate motor has changed');
     if(kind===23&&execution.arrived&&(!presentation||!matchesNativeWorkerEndpointPose(execution,presentation)))
       throw Error('Recovered Farm endpoint differs from its admitted route');

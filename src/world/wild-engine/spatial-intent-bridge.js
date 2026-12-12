@@ -1262,7 +1262,16 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       raidSpawnSequence:raidFlight.event,
       ...(raidFlight.farmBirthRetreat?{farmBirthHit:restoredEncounter.marker.hit}:{}),
     }:null;
+    const [recoveredHome,recoveredRetreat]=recoveredWorkerRoute?.members??[];
+    const retreat=recoveredRetreat?.kind===26&&recoveredRetreat.proof.reference.purpose==='retreat'&&owningState.raid?.animals[0];
+    const homeRequest=recoveredHome?.kind===18&&recoveredHome.proof.reference.sourceRequest;
+    const farmBirthWorker=retreat&&homeRequest&&farmBirthWorkerFor?.(owningState,retreat,
+      {home:homeRequest,retreat:nativeAnimalCropState(retreat.id)});
+    const restoredFarmBirthRetreat=farmBirthWorker&&homeRequest.flightRecoveryHit===homeRequest.raidSpawnSequence+1?
+      {workerActor:homeRequest.actorId,animalActor:recoveredRetreat.proof.reference.actorId,
+        raidSpawnSequence:homeRequest.raidSpawnSequence,farmBirthHit:homeRequest.flightRecoveryHit}:null;
     return {...(recoveredWorkerRoute?{recoveredWorkerRoute}:{}),...(pendingAnimalCrop?{pendingAnimalCrop}:{}),...(pendingAnimalCropCohort?{pendingAnimalCropCohort}:{}),
+      ...(restoredFarmBirthRetreat?{restoredFarmBirthRetreat}:{}),
       ...(pendingDeliveryRestores.length?{pendingDeliveryRestores}:{}),
       ...(restoredRefugeReturn?{restoredRefugeReturn}:{}),...(restoredFlight?{restoredFlight}:{}),type:'IntentBaseline',protocolVersion:2,authorityEpoch:epoch(),...(wallRepairs.length?{restoredWallRepairs:wallRepairs}:{}),worldBoundary:nativeWorldBoundary(),...(clock?{clock}:{}),
       sequence:wasm.nav_intent_transition_sequence(),effectiveTime:wasm.nav_intent_effective_time(),...(pendingTaskRequests.length?{pendingTaskRequests}:{}),...(pendingActionRequests.length?{pendingActionRequests}:{}),...(pendingHomeRequests.length?{pendingHomeRequests}:{}),...(pendingInitialIdleRequests.length?{pendingInitialIdleRequests}:{}),...(pendingIdleStrollRequests.length?{pendingIdleStrollRequests}:{}),...(pendingFarmArrivalRequests.length?{pendingFarmArrivalRequests}:{}),...(nativeInitialIdleBodies.length?{nativeInitialIdleBodies}:{}),...(baselineCycles.length?{nativeIdleCycles:baselineCycles}:{}),...(pendingIdleCycleRequests.length?{pendingIdleCycleRequests}:{}),...(nativeStartedRoutes.length?{nativeStartedRoutes}:{}),...(nativeActions.length?{nativeActions}:{}),...(nativeConsequences.length?{nativeConsequences}:{}),...(nativeSettlements.length?{nativeSettlements}:{}),...(nativeHomes.length?{nativeHomes}:{}),
@@ -2702,9 +2711,12 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const game=owningState,animal=game?.raid?.animals[0],worker=animal&&nativeRaidFlightMember(game,animal);
     if(!worker||worker.nativeRouteAdmission!=='native-home')return null;
     const home=nativeHomeRouteExecution(worker.id);
+    const motion=kind===26?nativeAnimalCropState(animal.id):null;
+    const birthRetreat=motion?.mode===2&&motion.retreat&&farmBirthWorkerFor?.(game,animal,{retreat:motion})===worker;
     // The animal can wait at its certified approach while Home is still moving.
     const crop=kind===27?nativeAnimalCropStrikeExecution(animal.id,{flightWorker:worker}):
-      nativeAnimalCropRouteExecution(animal.id,{sharedCut:true,flightWorker:worker,flightHome:home?.binding,allowArrivedApproach:true});
+      nativeAnimalCropRouteExecution(animal.id,{sharedCut:true,flightWorker:worker,flightHome:home?.binding,
+        allowArrivedApproach:true,allowInitialTangent:birthRetreat});
     const cut=nativeWorldBoundary(),homeWorld=home?.binding.reference.worldBoundary,cropWorld=crop?.binding.reference.worldBoundary;
     // A disk checkpoint reconstructs both programs from the executed suffixes
     // in the saved topology. It does not replay the prepared GPU packages.
@@ -2717,7 +2729,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       sameNativeHomeRouteAttestation(gate.home,home?.binding)&&gate.approach.assignmentSequence===crop?.binding.assignmentSequence&&
       sameNativeAnimalCropReference(gate.approach.reference,crop.binding.reference)&&
       sameNativeAnimalCropReference(gate.approach.preparedReference,crop.binding.preparedReference);
-    if(!home||home.arrived||home.executedThrough!==game.elapsed||!crop||crop.binding.reference.purpose==='retreat'&&!nativeMovingHomeCenterRaid(game,animal)||
+    if(!home||home.arrived||home.executedThrough!==game.elapsed||!crop||crop.binding.reference.purpose==='retreat'&&!birthRetreat&&!nativeMovingHomeCenterRaid(game,animal)||
        !nativeRecoveryCovers(cut,homeWorld)||!nativeRecoveryCovers(cut,cropWorld)||
        !rebuildBoth&&!retainedPair&&sameNativeWorldBoundary(cut,homeWorld)===sameNativeWorldBoundary(cut,cropWorld))return null;
     if(kind===27&&(crop.binding.reference.purpose!=='center'&&!nativeMovingHomeCropRaid(game,animal,worker)||

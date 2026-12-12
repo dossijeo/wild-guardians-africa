@@ -1614,6 +1614,17 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
   }
   function farmArrivalRecordCurrent(reference,actor){const record=actor?.current,proof=actor?.farmArrivalProof;return !closed&&!!clock&&!!actor&&!actor.closed&&actors.get(reference.actorId)===actor&&actor.state===1&&active.get(reference.actorId)===record&&!!record&&actor.latestSequence===record.assignmentSequence&&sameHandle(record.handle,reference.expectedRouteHandle)&&record.startTime===proof?.reference.worldBoundary.effectiveTime&&proof?.assignmentSequence===record.assignmentSequence&&proof.assignmentSequence<=clock.intentSequence||completedFarmGoalCurrent(reference,actor);}
   function homeRecordCurrent(reference,actor){const record=actor?.current,proof=actor?.homeProof;return !closed&&!!clock&&!!actor&&!actor.closed&&actors.get(reference.actorId)===actor&&actor.state===1&&active.get(reference.actorId)===record&&!!record&&actor.latestSequence===record.assignmentSequence&&sameHandle(record.handle,reference.expectedRouteHandle)&&record.startTime===proof?.reference.worldBoundary.effectiveTime&&proof?.assignmentSequence===record.assignmentSequence;}
+  function restoreFarmBirthRetreat(source,members){
+    const [home,retreat]=members;
+    const ref=home?.proof.reference,request=ref?.sourceRequest,animal=retreat?.proof.reference;
+    const actor=actors.get(ref?.actorId);
+    if(!source||Object.keys(source).length!==4||!id(source.farmBirthHit)||!id(source.raidSpawnSequence)||
+       members.length!==2||home.kind!==18||retreat.kind!==26||home.proof.gateIds.length||animal.purpose!=='retreat'||
+       source.workerActor!==ref.actorId||source.animalActor!==animal.actorId||source.raidSpawnSequence!==request?.raidSpawnSequence||
+       source.farmBirthHit!==request.flightRecoveryHit||source.farmBirthHit!==source.raidSpawnSequence+1||!actor||actor.restoredFarmBirthRetreat)
+      throw Error('Recovered Farm birth differs from its acquired pair');
+    actor.restoredFarmBirthRetreat=Object.freeze({home:request,animal:animal.actorId,body:animal.bodyId});
+  }
   function sameCarryProof(a,b){try{return JSON.stringify(copyNativeTaskConsequenceAttestation(a))===JSON.stringify(copyNativeTaskConsequenceAttestation(b));}catch{return false;}}
   // accept/install establish the immutable source match once; replay reads
   // the same installed proof and live request sequence without pose rescans.
@@ -1742,7 +1753,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     pendingFarmArrivalRequest(actorId){const actor=actors.get(actorId),request=actor?.pendingFarmArrivalRequest;return request&&farmArrivalRequestCurrent(request,actor)?request:null;},
     pendingIdleStrollRequest(actorId){const actor=actors.get(actorId),request=actor?.pendingIdleStrollRequest;return request&&idleStrollRequestCurrent(request,actor)?request:null;},
     pendingIdleCycleRequest(actorId){const actor=actors.get(actorId),request=actor?.pendingIdleCycleRequest;return !closed&&!!clock&&!!request&&!actor.closed&&actor.state===7&&actor.current===null&&actor.latestSequence===request.requestSequence&&request.requestSequence<=clock.intentSequence?request:null;},
-    accept,admitAnimalCrop,installAnimalCrop,verifyEncounterRetreatGo,shieldCropStopCurrent,shieldCropStopAtBoundary,shieldCropExpirySource,
+    accept,admitAnimalCrop,installAnimalCrop,restoreFarmBirthRetreat,verifyEncounterRetreatGo,shieldCropStopCurrent,shieldCropStopAtBoundary,shieldCropExpirySource,
     installIdleCycles(boundary,values=[],{bootstrap=false}={}){
       boundary=copyNativeWorldBoundary(boundary);
       if(closed||!clock||bootstrap!==false||!boundary||boundary.authorityEpoch!==authorityEpoch||boundary.nativeSession!==clock.nativeSession||boundary.effectiveTime!==clock.committedThrough||!Array.isArray(values)||values.length>32768)throw Error('Native Idle cycle requires prepared admission at its current boundary');

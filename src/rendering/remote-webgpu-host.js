@@ -1728,8 +1728,10 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
     if(retained.size||seen.size!==expected.size||home&&!hasHome||animal&&!hasAnimal)throw missing();
   }
   function admitClockBindings(packet,preparing=false){
+    // Retained uploads may still write a retired route's uniform. Only a
+    // submitted command can use an animal or Home clock in this frame.
     const preparedBindings=(packet.preparedClockBindings??Array.from(clockBindings.values())).filter(binding=>
-      packet.resourceSnapshot.has(binding.id)&&(!binding.nativeAnimalCrop||packet.submittedClockBuffers.has(binding.id)));
+      packet.resourceSnapshot.has(binding.id)&&(!(binding.nativeAnimalCrop||binding.nativeHome)||packet.submittedClockBuffers.has(binding.id)));
     if(preparing)requireCenterRuinClocks(packet,preparedBindings,packet.metadata.preparedCenterRuin);
     if(preparing&&packet.metadata.preparedGateIdleCycle!==undefined){
       const proof=packet.metadata.preparedGateIdleCycle=copyNativeIdleCycleAttestation(packet.metadata.preparedGateIdleCycle),idle=proof.reference;
@@ -3199,6 +3201,8 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
            if(nativeWorldBoundary&&(nativeWorldBoundary.authorityEpoch!==message.authorityEpoch||
               nativeWorldBoundary.nativeSession!==message.clock?.nativeSession||
               nativeWorldBoundary.effectiveTime>message.clock.committedThrough))throw Error('Invalid native world resource baseline');
+           if(message.restoredFarmBirthRetreat!==undefined&&message.recoveredWorkerRoute?.version!==2)
+             throw Error('Recovered Farm birth requires the acquired pair');
            if(message.recoveredWorkerRoute!==undefined){
              // Only a fresh receiver created for this exact recovery attempt.
              const q=message.recoveredWorkerRoute;
@@ -3279,6 +3283,8 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                    ordinaryWorkers:source.ordinaryWorkers===true,idleCyclePhase,strikeHome,refuge:source.refuge,
                    approachHome:kind===26?flightHome:null,nightHomeAt:source.nightHomeAt,pendingGateApproach})
              }));
+             if(message.restoredFarmBirthRetreat!==undefined)
+               routeControl.restoreFarmBirthRetreat(message.restoredFarmBirthRetreat,source.members);
              recovered={holdId:q.holdId,consumerToken:q.consumerToken,grouped,members,at:message.clock.committedThrough,
                sharedWorkerGate:sharedWorkerGate&&{...sharedWorkerGate,resourceEnd:nativeClockResourceEnd(sharedWorkerGate.worldBoundary.effectiveTime,
                  members.find(({ref})=>ref.actorId===sharedWorkerGate.actorId).ref.endTime)},

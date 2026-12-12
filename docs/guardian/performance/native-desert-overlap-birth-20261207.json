@@ -990,5 +990,30 @@
     "regression": {"passed": 280, "failed": 0, "skipped": 0, "webGpuWorkerBuild": "passed"},
     "limitations": "The receipts cover this Desert encounter and draw recovery. They do not measure cadence or independently account for GPU resources by device identity."
   },
-  "boundary": "Production WASM, Game, authority and Draw reproduce one WorkerHit, three center impacts, Home18, direct Retreat, the civil return and Idle. Checkpoints restore the first acquired approach, all three Strike27 actions before Home18, Home18 with the third strike still active, the acquired Farm return and Idle. Separate Continue receipts cover Retreat and the pending civilian Farm. Draw replacement is verified with Stop24 READY retained, after GO before its first submit, and after the first submit before authority receives its acknowledgement."
+  "pairedRetreatContinueLoss": {
+    "scope": "Continue restores the saved Home18 and Retreat26 in the production WebGPU Worker. The harness destroys Draw's device immediately after the first GPU queue submit containing both routes, before startup can certify that Draw. The saved clock stays paused through the replacement proof.",
+    "deterministicDraw": {
+      "savedAt": [21.059999999999764, 21.999999999999744],
+      "bodies": [1, 2],
+      "relativeAges": [0, 0],
+      "requiresBothSubmittedAssignments": true,
+      "returnFarmAcceptsUploadOfRetiredHomeClock": true,
+      "raidEnded": 22.019999999999744,
+      "idle": 25.819999999999663
+    },
+    "nvidia": {
+      "backend": "WebGPU",
+      "adapter": "nvidia turing",
+      "baseline": {"savedAt": 21.059999999999764, "outcome": "Returned to menu on device loss", "sha256": "b2e8599d6202a7e97883f5cb5ce5b3eb58d59aea4b6e6740da08a2384ee4165b"},
+      "cases": [
+        {"savedAt": 21.059999999999764, "oldFrame": 93, "replacementFrame": 1, "ticket": 4, "retreating": 21.079999999999764, "raidEnded": 22.009999999999778, "observedIdleFrame": 31, "sha256": "b33c37cc78b387fae1f142e10a669e128e24e2309c93e4b0e8a255b3c76d361b"},
+        {"savedAt": 21.359999999999758, "oldFrame": 85, "replacementFrame": 1, "ticket": 4, "retreating": null, "raidEnded": 22.009999999999767, "observedIdleFrame": 28, "sha256": "3bd3fbebfc66bdaa46571942d6cc291dbe8bc2b583163a3e138986c1954c4ab8"}
+      ],
+      "retiredHomeUploadBuffersInFarmPacket": 8,
+      "retiredHomeBuffersUsedByFarmDraw": 0
+    },
+    "regression": {"passed": 174, "failed": 0, "skipped": 0, "webGpuWorkerBuild": "passed", "uploadOnlyHomeNegativeControl": "Rejected the prepared Farm packet when restoring the old Home admission predicate"},
+    "limitations": "The two runs inject loss at the first joint submit during Continue. Earlier loss with either route still preparing, loss during subsequent unpaused play, performance and destruction accounting by device identity are outside these receipts."
+  },
+  "boundary": "Production WASM, Game, authority and Draw reproduce one WorkerHit, three center impacts, Home18, direct Retreat, the civil return and Idle. Checkpoints restore the first acquired approach, all three Strike27 actions before Home18, Home18 with the third strike still active, the acquired Farm return and Idle. Separate Continue receipts cover Retreat and the pending civilian Farm. Draw replacement is verified around Stop24 acquisition and during the first joint Home18 and Retreat26 submit on Continue."
 }

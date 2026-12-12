@@ -371,6 +371,8 @@ async function installWorkerGame(owner,ownerState,navigation,{visualRecovery=nul
         if(encounterCut?.retreat){
          const paused=await runtime.submit({kind:'pause',reason:'loading-reveal'});
          if(paused.rejection||paused.elapsed!==encounterCut.at)throw Error(paused.rejection??'Retreat startup moved the saved clock');
+         owner.workerRuntime=runtime;
+         installVisualRecovery();
         }
         if(encounterCut?.recoveryHit||encounterCut?.retreat){
          // Attaching native control declares the restored Home. Surface needs
@@ -385,7 +387,18 @@ async function installWorkerGame(owner,ownerState,navigation,{visualRecovery=nul
         if(mixedCut)await publishSettledMixedFlightStartup({client:gpuClient,runtime,cut:mixedCut,isCurrent,signal:owner.loading?.signal});
         if(gateRouteCut)await publishShelteredGateRouteStartup({client:gpuClient,runtime,cut:gateRouteCut,isCurrent,signal:owner.loading?.signal});
         if(strikeCut)await publishShelteredCenterStrikeStartup({client:gpuClient,runtime,cut:strikeCut,isCurrent,signal:owner.loading?.signal});
-        if(encounterCut)await publishEncounterMotionStartup({client:gpuClient,runtime,cut:encounterCut,isCurrent,signal:owner.loading?.signal});
+        if(encounterCut){
+         const startup={runtime,cut:encounterCut,signal:owner.loading?.signal};
+         try{await publishEncounterMotionStartup({...startup,client:gpuClient,isCurrent});}
+         catch(failure){
+          if(!encounterCut.retreat||!autoRecovery)throw failure;
+          await autoRecovery.pendingRecovery();
+          const replacement=owner.webGpuWorld?.client;
+          if(!replacement||replacement===gpuClient)throw failure;
+          await publishEncounterMotionStartup({...startup,client:replacement,isCurrent:()=>owner===world&&ownerState===state&&
+           !owner.disposed&&owner.webGpuWorld?.client===replacement});
+         }
+        }
         if(encounterCut?.retreat&&!deferClock){
          const resumed=await runtime.submit({kind:'resume',reason:'loading-reveal'});
          if(resumed.rejection)throw Error(resumed.rejection);
@@ -396,6 +409,15 @@ async function installWorkerGame(owner,ownerState,navigation,{visualRecovery=nul
        if(!early&&nativeStartupNeedsFrame)await runtime.activateClock();
      }
      if(early){while((early.hudOnly?owner.actorAudio?.pauses??ownerState.pauses:ownerState.pauses).includes('hidden')!==early.desiredHidden){const hidden=early.desiredHidden;await runtime.submit({kind:hidden?'pause':'resume',reason:'hidden'});if(owner.disposed)throw Error('World closed during worker startup');}owner.workerRuntime=runtime;owner.earlyNativeRuntime=null;if(!deferClock)await runtime.activateClock();if(owner.disposed)throw Error('World closed during worker startup');}if(early&&import.meta.env.DEV&&gpuClient&&params.has('qa-webgpu-world-motion'))await runtime.submit({kind:'trackPathMotion',actorId:null,world:true});else if(import.meta.env.DEV&&gpuClient&&!params.has('qa-webgpu-world-motion')&&params.has('qa-webgpu-motion')){const actor=ownerState.raid?.animals.find(item=>item.status!=='gone');if(!actor)throw Error('WebGPU motion audit requires an active animal');await runtime.submit({kind:'trackPathMotion',actorId:actor.id,includePeers:true});}runtime.hostedClock=hosted;owner.workerRuntime=runtime;owner.earlyNativeRuntime=null;
+     installVisualRecovery();
+     return runtime;
+   }catch(failure){
+    autoRecovery?.dispose();nativeIntentControlChannel?.port1.close();runtime.dispose();
+    if(owner.workerRuntime===runtime)owner.workerRuntime=null;
+    owner.webGpuWorld?.dispose();owner.webGpuWorld=null;throw failure;
+   }
+   function installVisualRecovery(){
+    if(owner.webGpuRecovery)return;
     if(gpuClient&&recoveryProfile.enabled)owner.webGpuRecovery=async()=>{
       if(owner.pendingQualityClient)throw Error('Visual recovery is already active');
       owner.pendingQualityClient=owner.webGpuWorld?.client??gpuClient;runtime.blockVisualRecoveryDispatch();owner.confirmedAutosave?.setSuspended(true);if(owner===world)microevents?.presentationLost();
@@ -440,7 +462,8 @@ async function installWorkerGame(owner,ownerState,navigation,{visualRecovery=nul
         intentControl?.port1.close();let failure=error;if(!attachStarted){runtime.cancelVisualRecovery().catch(()=>{});for(const port of [transport?.terrainPort,transport?.presentationPort,transport?.recoveryPort])try{port?.close?.();}catch{}}else failure=await classifyVisualRecoveryFailure(runtime,error,{finishStarted});
         if(!retained){client?.dispose();canvas?.remove();}throw failure;
       }finally{owner.pendingQualityClient=null;if(import.meta.env.DEV&&owner.qaRecoveryClient===client)owner.qaRecoveryClient=null;}
-     };if(owner.webGpuRecovery&&(historicalRecovery||visualRecovery!==null||import.meta.env.DEV&&params.has('qa-webgpu-work-recovery')&&params.has('qa-webgpu-work-auto-recovery')))owner.autoGpuRecovery=autoRecovery=createWebGpuAutoRecovery({isCurrent:()=>owner===world&&ownerState===state&&!owner.disposed&&owner.workerRuntime===runtime,markLost:()=>runtime.markVisualLost(),recover:()=>owner.webGpuRecovery(),onBegin:()=>{runtime.blockVisualRecoveryDispatch();owner.confirmedAutosave?.setSuspended(true);deferVisibilityDuringVisualRecovery(owner,document.hidden,'hidden',onError);},onError,historicalRecovery});if(pendingVisualBackpressure){pendingVisualBackpressure=false;if(!autoRecovery?.triggerDetached())onError(Error('Visual backpressure recovery unavailable'));}return runtime;}catch(failure){nativeIntentControlChannel?.port1.close();runtime.dispose();owner.webGpuWorld?.dispose();owner.webGpuWorld=null;throw failure;}
+     };if(owner.webGpuRecovery&&(historicalRecovery||visualRecovery!==null||import.meta.env.DEV&&params.has('qa-webgpu-work-recovery')&&params.has('qa-webgpu-work-auto-recovery')))owner.autoGpuRecovery=autoRecovery=createWebGpuAutoRecovery({isCurrent:()=>owner===world&&ownerState===state&&!owner.disposed&&owner.workerRuntime===runtime,markLost:()=>runtime.markVisualLost(),recover:()=>owner.webGpuRecovery(),onBegin:()=>{runtime.blockVisualRecoveryDispatch();owner.confirmedAutosave?.setSuspended(true);deferVisibilityDuringVisualRecovery(owner,document.hidden,'hidden',onError);},onError,historicalRecovery});if(pendingVisualBackpressure){pendingVisualBackpressure=false;if(!autoRecovery?.triggerDetached())onError(Error('Visual backpressure recovery unavailable'));}
+   }
 }
 const exitDesktop=createDesktopExit({host:window,save,hasGame:()=>!!state,onError:failure=>error(moneyLocale().startsWith('es')?'No se pudo cerrar la aplicación: '+failure.message:'Could not close the application: '+failure.message)});
 function bind(id,fn){document.getElementById(id)?.addEventListener('click',()=>safe(fn));}
