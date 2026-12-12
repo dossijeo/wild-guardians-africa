@@ -8,6 +8,7 @@ import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-ch
 import {serialize} from '../src/persistence/snapshots.js';
 import {nativeAnimalStrikeClipAge,sameNativeAnimalCropReference} from '../src/world/native-animal-crop-resource.js';
 import {encounterMotionStartup,publishEncounterMotionStartup} from '../src/app/webgpu-native-startup.js';
+import {floorFloat32} from '../src/rendering/float32-time.js';
 
 const load=()=>JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/desert-farm-birth-approach.json.gz',import.meta.url))));
 const advance=world=>world.command({kind:'advance',seconds:.02,steps:1,nightFastForward:false});
@@ -22,13 +23,13 @@ const stages=[
  [25.819999999999663,'idle-cycle',1],
 ];
 
-async function restore(state){
+async function restore(state,{drawCropCohort=true}={}){
  const options=savedNativeAuthorityOptions(serialize(state));
  const {strike}=state.workerNativeAuthorityCheckpoint.encounter;
  const kind=strike?'animal-crop-strike':'animal-crop-route';
  let ready,release;
  const held=new Promise(resolve=>{release=resolve;});
- const world=await nativeProductionAuthority(state,{...options,attach:!strike,emptyBeastPhysics:true,drawCropCohort:true,
+ const world=await nativeProductionAuthority(state,{...options,attach:!strike,emptyBeastPhysics:true,drawCropCohort,
   async onReady(record){if(!ready&&record.kind===kind){ready=record;await held;}}});
  try{
   if(strike){
@@ -90,7 +91,7 @@ test('Desert reload during the first approach resumes the same three impacts, Ho
  const origin=load();
  let moving,arrived;
  try{
-  moving=await restore(origin);
+  moving=await restore(origin,{drawCropCohort:false});
   const {checkpoint}=await play(moving,stages[0][0],{checkpointAtArrival:true});
   const stored=prepareWorkerCheckpoint(checkpoint,{slotId:origin.slotId,policy:{nativeAuthority:true},savedAt:123});
   assert.equal(stored.saved,true);
@@ -104,7 +105,34 @@ test('Desert reload during the first approach resumes the same three impacts, Ho
    ['RaidEnded',undefined,22.019999999999744],
   ];
   for(const world of [moving,arrived]){
-   const {events}=await play(world,stages.at(-1)[0]);
+   const events=[];
+   if(world===moving){
+    const retreatAt=stages[4][0],firstStepAt=expected[3][2];
+    events.push(...(await play(world,retreatAt)).events);
+    await untilProduction(world,()=>admitted(world,'animal-crop-route').length===4);
+    const retreat=admitted(world,'animal-crop-route').at(-1);
+    await world.present();await retreat.packet.presented;
+    const frame=world.host.inspect().nativeRouteFrame;
+    assert.equal(frame.worldBoundary.effectiveTime,retreatAt);
+    const home=frame.bindings.find(row=>row.nativeHome?.actorId===900011);
+    const animal=frame.bindings.find(row=>row.nativeAnimalCrop?.actorId===1000000);
+    assert.equal(home?.nativeHome.bodyId,1);
+    assert.equal(home.executionEpoch,stages[3][0]);
+    assert.equal(home.relativeTime,floorFloat32(retreatAt-home.executionEpoch));
+    assert.equal(animal?.nativeAnimalCrop.bodyId,2);
+    assert.equal(animal.nativeAnimalCrop.purpose,'retreat');
+    assert.equal(animal.nativeAnimalCrop.endTime,22.00550257231665);
+    assert.equal(animal.relativeTime,0);
+    const held=world.snapshot().raid.animals[0];
+    assert.equal(held.status,'walking');
+    assert.equal(held.hitApplied,true);
+    assert.equal(held.attackId,'attack-29216');
+    events.push(...(await play(world,firstStepAt)).events);
+    const running=world.snapshot().raid.animals[0];
+    assert.equal(running.status,'retreating');
+    assert.notEqual(running.heading,held.heading);
+   }
+   events.push(...(await play(world,stages.at(-1)[0])).events);
    assert.deepEqual(events.filter(e=>['AnimalLogicalHit','AnimalRetreating','RaidEnded','WorkerHit'].includes(e.type))
     .map(e=>[e.type,e.attackId,e.simulationTime]),expected);
    await untilProduction(world,()=>admitted(world,'idle-cycle').length===1);

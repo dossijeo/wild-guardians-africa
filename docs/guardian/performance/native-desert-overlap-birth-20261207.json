@@ -728,5 +728,29 @@
     "pthreadLoaderSha256": "e8b06bba07ddde2dcc002a2dd65da4addae927c5bc8f40720dc779da404d8769",
     "regression": "100/100 targeted reload, native Home, worker startup, admission and control tests. The final startup assertion passed the two-cut focal again. The packaged WebGPU build includes the verified pthread WASM, and the pthread runtime exposes the new checkpoint entry points."
   },
+  "farmBirthRetreatProgramComparison": {
+    "base": "e55e261f43316d4186876c82ed494952e73afac3",
+    "scope": "The first-approach save through the actual authority, gameplay, WASM and worker ports. The Draw Host uses a deterministic queue. A standalone diagnostic reads both active RouteSlots and runs the existing reservation solver. This is a continuous run with acquired Retreat, without cold restoration at these cuts.",
+    "cuts": [21.059999999999764, 21.079999999999764, 21.119999999999763, 21.359999999999758, 21.579999999999753, 21.979999999999745, 21.999999999999744],
+    "home": {"body": 1, "start": 17.55999999999984, "end": 24.489619796780985, "points": 18},
+    "retreat": {
+      "body": 2,
+      "start": 21.059999999999764,
+      "end": 22.00550257231665,
+      "origin": [-16.507139205932617, 0.01868751458823681],
+      "originYaw": 1.5392858873522324,
+      "phase": 0.36477016314939387,
+      "nativeYawAtAcquisition": -1.5759975703602758,
+      "point": [-20.100000381469727, 0],
+      "speed": 3.8
+    },
+    "clockAndEvents": "The first joint submit retains Home18 and presents Retreat26 at age zero. At that clock Game still has the last attack marked applied and the animal walking with the impact heading. The next substep at 21.079999999999764 emits AnimalRetreating and Game adopts the route heading. The center stays at 540 HP.",
+    "reservation": "All seven cuts clear the continuous remaining Home and Retreat programs at 1.38 m combined radius, including Home against the animal held at the cut and Retreat against the worker held at the cut. This clears the spatial precondition for sequential acquisition with a frozen clock.",
+    "exactReplay": "Rebuilding from the acquired origin reproduces all 18 native sample fields at five sample times per cut. Restarting from the remaining suffix differs in six of seven cuts. At 21.999999999999744 it moves the nominal endpoint to 22.005502572316654. Retain the original program for simulation and clip the rows for drawing at the saved clock.",
+    "receiptSha256": "cc5ae1fd595831f833d21cdbf277d743da87eb8802a036646bac78852eaecf6e",
+    "diagnosticWasmSha256": "9a265571b3934664cc21023bc081eb30316775f108b93520fbc11cf3e154e423",
+    "diagnostic": "node .cache/flee-mixed/retreat-checkpoint-proof/probe-joint.mjs",
+    "pending": "Save availability stays false at all seven cuts. Cold admission must prove the original Home and Retreat programs and the resolved final hit, distinguish whether AnimalRetreating has already happened, then wait for the first joint submit before resuming the saved clock. The hardware route remains unverified."
+  },
   "boundary": "Production WASM, Game, authority and Draw deterministically reproduce WorkerHit, the three center impacts, Home18, direct Retreat, the civil return and Idle after the harness selects this overlapping birth. Checkpoints restore the first acquired approach, all three Strike27 actions before Home18, Home18 with the third strike still active, the acquired Farm return and Idle. Ordinary selection, checkpoints with acquired Retreat, and real GPU remain open."
 }
