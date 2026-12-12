@@ -50,6 +50,33 @@
     },
     "webGpuWorkerBuild": "passed"
   },
+  "defaultCameraEntry": {
+    "baseline": {
+      "viewBounds": [-24, -120, 216, 120],
+      "residentBounds": [24, -72, 168, 72],
+      "residentChunks": 9,
+      "requiredChunks": ["1,0", "2,0"],
+      "missingChunks": [],
+      "failedAt": 370.50227023610876,
+      "sha256": "741754c87e34acbdea4200b009f794b7eaa9a798134b15e7581d3ba9a7414aae"
+    },
+    "ownership": "When the usual camera-boundary probes fail, the native exterior witness can retry against the resident extent inside the same camera. The inset must clear the wall envelope. Both the endpoint and the complete route still require native physical proof for that actor radius. This retry adds no terrain demand and does not change the view.",
+    "deterministicDraw": "The first-night regression sets the default Continue view on the public save and asserts the exact same nine authority chunk keys after the approach. With the previous witness the approach never acquires. The new proof maintains the two center hits, clearance from the leaf, retreat, and unchanged ledger through the approach reload.",
+    "nvidia": {
+      "adapter": "NVIDIA Turing",
+      "spawnedAt": 370.50227023610876,
+      "frames": [46, 142, 168, 170, 193],
+      "ageAtAcquisition": [0, 0, 0, 0, 0],
+      "bodyId": 1,
+      "hitsAt": [399.101816188857, 406.65181618885],
+      "raidEndedAt": 416.241816188841,
+      "gateUnchanged": true,
+      "centerHp": 560,
+      "menuExitDrainAcknowledged": true,
+      "sha256": "4d00d9596df8dcf5d46d1b70552e4cd48e20a99e6354d3018ecc350883e770e2"
+    },
+    "regression": {"exteriorAndResidencyTestsPassed": 109, "focusedEnclosureTestsPassed": 1, "failed": 0, "webGpuWorkerBuild": "passed"}
+  },
   "saveSha256": "1a9449fccfd2205248755bc0f6d03c705e100e963406743949e081c56e2a985f",
-  "limitations": "The animal bypasses the closed Palisade and attacks the center. A direct attack on the gate, browser recovery during the raid, default-view entry and cadence remain unverified. The civil replacement receipt does not account for the lost device's resources by identity."
+  "limitations": "The animal bypasses the closed Palisade and attacks the center. A direct attack on the gate, browser recovery during the raid, and cadence remain unverified. The civil replacement receipt does not account for the lost device's resources by identity."
 }

@@ -9,6 +9,18 @@ import {validActiveBounds} from '../active-region.js';
 const animalProfiles=Object.entries(ANIMAL_SPATIAL_PROFILES);
 const finitePoint=point=>Number.isFinite(point?.x)&&Number.isFinite(point?.z);
 
+function residentCameraBounds(active,keys){
+  const bounds=[Infinity,Infinity,-Infinity,-Infinity];
+  for(const key of keys){
+    const [cx,cz]=key.split(',').map(Number),x=cx*48,z=cz*48;
+    if(x+24<=active[0]||x-24>=active[2]||z+24<=active[1]||z-24>=active[3])continue;
+    bounds[0]=Math.min(bounds[0],x-24);bounds[1]=Math.min(bounds[1],z-24);
+    bounds[2]=Math.max(bounds[2],x+24);bounds[3]=Math.max(bounds[3],z+24);
+  }
+  return [Math.max(active[0],bounds[0]),Math.max(active[1],bounds[1]),
+    Math.min(active[2],bounds[2]),Math.min(active[3],bounds[3])];
+}
+
 export class SpatialChunkUnavailable extends Error {
   constructor(start,end,missing=[],details=null){
     super('Spatial navigation needs more resident chunks');
@@ -366,15 +378,7 @@ export function createSpatialNavigationMovement(session,state){
     workerPath:(start,end,radius=.28,ignore=null)=>path(start,end,radius,ignore,true,true),
     workerMotionClear,wallOverlapMotionClear,
   };
-  // The ordinary exterior witness extends its ray beyond the active box.
-  // A resident-only C++ world cannot certify that unloaded destination, so
-  // prove a native route to an inset of the already resident camera boundary.
-  // This remains conservative: the whole actor must first lie outside the
-  // constructed envelope, and an unknown/blocked native route is rejected.
-  view.spatialExteriorWitness=(point,radius,wallBox,sampleBoundary=false)=>{
-    const bounds=view.activeBounds;
-    if(!bounds||!(point.x-radius>wallBox[2]||point.x+radius<wallBox[0]||
-      point.z-radius>wallBox[3]||point.z+radius<wallBox[1]))return false;
+  function exteriorRouteToBoundary(point,radius,bounds,sampleBoundary){
     const inset=radius+2;
     const [x0,z0,x1,z1]=bounds;
     const clamp=(value,lo,hi)=>Math.min(hi,Math.max(lo,value));
@@ -412,6 +416,23 @@ export function createSpatialNavigationMovement(session,state){
       if(session.routeActor(point,edge,options).status==='found')return true;
     }
     return false;
+  }
+  view.spatialExteriorWitness=(point,radius,wallBox,sampleBoundary=false)=>{
+    const active=view.activeBounds;
+    if(!active||!(point.x-radius>wallBox[2]||point.x+radius<wallBox[0]||
+      point.z-radius>wallBox[3]||point.z+radius<wallBox[1]))return false;
+    if(exteriorRouteToBoundary(point,radius,active,sampleBoundary))return true;
+    const loaded=session.stream?.loaded?.();
+    if(!loaded?.size)return false;
+    const bounds=residentCameraBounds(active,loaded.keys());
+    // The camera can include regions the simulation has yet to admit. An
+    // inset endpoint on the resident boundary still needs to clear the wall
+    // envelope, be standable and have a complete native route from the actor.
+    const clearance=2*radius+2;
+    if(!bounds.some((edge,index)=>edge!==active[index])||
+      bounds[0]+clearance>=wallBox[0]||bounds[1]+clearance>=wallBox[1]||
+      bounds[2]-clearance<=wallBox[2]||bounds[3]-clearance<=wallBox[3])return false;
+    return exteriorRouteToBoundary(point,radius,bounds,sampleBoundary);
   };
   view.setActiveBounds=bounds=>{
     if(!validActiveBounds(bounds))throw new RangeError('Invalid active terrain bounds');

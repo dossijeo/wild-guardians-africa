@@ -318,7 +318,7 @@ for(const {name,biome='manglares',culture='suajili',recipe,crop,gate,openingStep
  }finally{await restored.close();}
 });
 
-test('the first Great River night keeps its paid closed Palisade through a center assault and reload',async()=>{
+test('the first Great River night uses the resident terrain with the default camera and a closed Palisade',async()=>{
  const name='./fixtures/gran-rio712-palisade-before-first-night.json.gz';
  const saved=gunzipSync(readFileSync(new URL(name,import.meta.url))).toString();
  const catalog=JSON.parse(readFileSync(new URL('../public/content/villages.json',import.meta.url),'utf8'));
@@ -344,11 +344,16 @@ test('the first Great River night keeps its paid closed Palisade through a cente
  const first=await restore(saved);
  let checkpoint;
  try{
+  // Continue equips the camera with a wider view than the authority's saved terrain.
+  const view={bounds:[-24,-120,216,120],eye:{x:92.54427161156724,z:17.470671997662542},target:{x:83,z:0}};
+  await withPreparedFrame(first,first.command({kind:'setNavigationView',view}));
   for(let i=0;i<32&&!first.records.some(row=>row.kind==='animal-crop-route'&&row.committed);i++)await advance(first);
   const approach=first.records.find(row=>row.kind==='animal-crop-route'&&row.committed)?.acquiredReference;
   assert.equal(approach?.purpose,'center');
   assert(first.host.inspect().nativeRouteFrame.bindings.some(row=>row.nativeAnimalCrop?.bodyId===approach.bodyId));
   const receipt=first.command({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true});
+  assert.deepEqual(receipt.nativeAuthorityCheckpoint.navigationView,view);
+  assert.deepEqual(receipt.nativeAuthorityCheckpoint.chunkKeys,opening.workerNativeAuthorityCheckpoint.chunkKeys);
   const disk=prepareWorkerCheckpoint(receipt,{slotId:opening.slotId,policy:{nativeAuthority:true},savedAt:1});
   assert(disk.saved,disk.reason);
   validateEnclosure(disk.state);
