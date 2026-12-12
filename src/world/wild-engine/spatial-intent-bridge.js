@@ -4564,13 +4564,13 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
   const committedTaskStops=new Map();
   let preparedCarryForStop=null,committedTaskStop=null,committedStrollStop=null,taskStopRemoval=null;
 
-  const stopNativeWorkerRouteAfterGpuQuiescence=(kind,{actorId,getPublication,prepareResources,signal=null,sourceStillCurrent=null,confirmCarryStop=false,removingGateId}={},carryFlight=null)=>{
+  const stopNativeWorkerRouteAfterGpuQuiescence=(kind,{actorId,getPublication,prepareResources,signal=null,sourceStillCurrent=null,confirmCarryStop=false,confirmFarmStop=false,removingGateId}={},carryFlight=null)=>{
     const {motionKind,matches}=workerRouteStops[kind];
     const source=actor=>workerRouteStopSource(kind,actor,carryFlight);
     if(typeof prepareResources!=='function')throw TypeError('Native moving stop requires retained prepared resources');
     const binding=source(actorId);if(!binding)return Promise.resolve({status:'unsupported',authorizedAutonomy:false,authorizedPassage:false});
     const actor=stopSourceRoute(binding).actorId,current=()=>matches(binding,source(actor))&&(!sourceStillCurrent||sourceStillCurrent());let candidate=null,preparedTicket=null,sourceTicket=null,translation=null,stopControlFloor=null;
-    const protocol={preparedFrameRequired:true,deferred:true,motionKind,confirmCarryStop,
+    const protocol={preparedFrameRequired:true,deferred:true,motionKind,confirmCarryStop,confirmFarmStop,
       retained(session,ticket){if(!current()||wasm.nav_intent_barrier_proposal_ticket()!==1)return false;const a=new Float64Array(wasm.memory.buffer,wasm.nav_intent_barrier_proposal_ticket_ptr(),6);return a[0]===session&&a[1]===ticket&&a[5]===kind;},
       revalidate(){if(!current())return {status:'stale'};const result=revalidateNativeWorkerRouteStopProposal(kind,sourceTicket);if(result.status==='revalidated'){candidate=result.proposal;sourceTicket=result.ticket;translation=result.timeTranslation;}return result;},
       binding(reference,preparedReference){

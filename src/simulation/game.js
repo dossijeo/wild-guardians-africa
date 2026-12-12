@@ -2265,6 +2265,8 @@ export function advanceReal(s,seconds,nav,options={}) {
     if(stopped)return Promise.resolve({nightHome:stopped.nightHome,remainingSeconds:left+stopped.remainingSeconds/speed});
     const farmReturn=nav.nativeFarmBirthContact?.pendingCivilReturn(s);
     if(farmReturn)return Promise.resolve({centerMotionPublication:farmReturn,remainingSeconds:left>1e-9?left:0});
+    const farmMotion=options.publishFarmBirthMotion?.();
+    if(farmMotion)return Promise.resolve({centerMotionPublication:farmMotion,remainingSeconds:left>1e-9?left:0});
     if(strikeBudget>1e-9&&strikeBudget<=naturalBudget&&step===span&&
        options.centerStrikeEndpoint?.()?.arrived===true){
       const tail=naturalBudget-budget;

@@ -645,7 +645,8 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    catch(error){part.cancel();throw error;}
    return {shield,part,batch,abort:()=>batch.abort()};
   }
-  async function prepareDirectNativeWorldResources(resources,stop,{signal:callerSignal,minSequence=-1,nativeBarrierWallEntities,shieldGeometry}={}){
+  async function prepareDirectNativeWorldResources(resources,stop,{signal:callerSignal,minSequence=-1,nativeBarrierWallEntities,shieldGeometry,confirmFarmStop=false}={}){
+   if(confirmFarmStop&&stop?.codec.kind!==24)throw Error('Farm submission requires a Farm stop');
    const ruin=resources?.kind==='native-center-ruin-proposal'?centerSource(resources.nativeCenterRuin):null;
    const shield=nativeShieldWorldKind(resources?.kind),barrier=stop===null&&!shield&&!ruin;
    const proposal=ruin?resources:shield?{...resources,worldBoundary:copyNativeWorldBoundary(resources.worldBoundary),nativeShield:copyNativeShieldWorld(resources.nativeShield,resources.kind,{proposal:true})}:
@@ -729,7 +730,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
      ...(ruin?{nativeCenterRuin:ruin}:shield?{nativeShieldProposal:proposal,shieldGeometry}:barrier?{nativeBarrierAdditionTemplate:template,nativeBarrierWallEntities}:{stopEffects:proposal,[stop.wireTemplateField]:template}),proposalOwner:item});
     if(!current()||!raw.valid()){raw.abort();throw Error('Direct native resources became stale');}
     item.descriptor.phase='ready';
-    return {canonicalPropsUnmasked:true,preparedWorldBoundary:raw.preparedWorldBoundary,...(workday?{preparedWorkdayShield:workday}:{}),...(ruin||template?.carryFlight||shieldExpiryRequiresSubmission(workday)?{preparedFrameSequence:raw.preparedFrameSequence,presented:raw.presented}:{}),...(preparedField?{[preparedField]:template}:{}),valid:()=>current()&&item.descriptor.phase==='ready'&&raw.valid(),abort:cancel,
+    return {canonicalPropsUnmasked:true,preparedWorldBoundary:raw.preparedWorldBoundary,...(workday?{preparedWorkdayShield:workday}:{}),...(ruin||confirmFarmStop||template?.carryFlight||shieldExpiryRequiresSubmission(workday)?{preparedFrameSequence:raw.preparedFrameSequence,presented:raw.presented}:{}),...(preparedField?{[preparedField]:template}:{}),valid:()=>current()&&item.descriptor.phase==='ready'&&raw.valid(),abort:cancel,
      commit(data){
       if(!current()||!raw.valid())throw Error('Direct native resources not retained');
       if(hasOtherTerrainStopField(data,'bindingField',stop))throw Error('Native stopped Surface mixes final source families');

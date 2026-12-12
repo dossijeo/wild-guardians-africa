@@ -121,21 +121,40 @@ export function nativeStoppedPoseRows(proof,actorId){
 }
 
 export function matchesCarryStopSubmission(value,sequence,proof){
- const ref=proof.reference,flight=ref.carryFlight;
- return !!flight&&!!proof.projection&&ref.routes.length===1&&value?.version===1&&
-   value.sequence===sequence&&value.elapsed===ref.worldBoundary.effectiveTime&&
-   sameNativeWorldBoundary(value.worldBoundary,ref.worldBoundary)&&
-   value.actorId===ref.sourceRoute.actorId&&value.bodyId===ref.routes[0].bodyId&&
+ const flight=proof.reference.carryFlight;
+ return !!flight&&matchesWorkerStopSubmission(value,sequence,proof)&&
    value.crateId===flight.crateId&&value.raidSpawnSequence===flight.raidSpawnSequence;
 }
 
+export function matchesFarmStopSubmission(value,sequence,proof){
+ return proof.reference.kind===nativeFarmArrivalStopCodec.referenceKind&&matchesWorkerStopSubmission(value,sequence,proof);
+}
+
+function matchesWorkerStopSubmission(value,sequence,proof){
+ const ref=proof.reference;
+ return !!proof.projection&&ref.routes.length===1&&value?.version===1&&
+   value.sequence===sequence&&value.elapsed===ref.worldBoundary.effectiveTime&&
+   sameNativeWorldBoundary(value.worldBoundary,ref.worldBoundary)&&
+   value.actorId===ref.sourceRoute.actorId&&value.bodyId===ref.routes[0].bodyId;
+}
+
 export function carryStopSubmission(frame,proof){
- const ref=proof?.reference,flight=ref?.carryFlight;
- if(!flight||!proof.projection||ref.routes.length!==1||frame.clockElapsed!==ref.worldBoundary.effectiveTime||
+ const flight=proof?.reference?.carryFlight;
+ const submission=flight&&workerStopSubmission(frame,proof,nativeTaskRouteStopCodec);
+ return submission?{...submission,...flight}:null;
+}
+
+export function farmStopSubmission(frame,proof){
+ return workerStopSubmission(frame,proof,nativeFarmArrivalStopCodec);
+}
+
+function workerStopSubmission(frame,proof,codec){
+ const ref=proof?.reference;
+ if(ref?.kind!==codec.referenceKind||!proof.projection||ref.routes.length!==1||frame?.clockElapsed!==ref.worldBoundary.effectiveTime||
     !sameNativeWorldBoundary(frame.worldBoundary,ref.worldBoundary))return null;
  const {sourceRoute,routes:[owner]}=ref;
- const body=frame.bindings.find(row=>row.nativeStopped?.kind===nativeTaskRouteStopCodec.stoppedBodyKind&&
-   row.nativeStopped.actorId===sourceRoute.actorId&&nativeTaskRouteStopCodec.sameReference(row.nativeStopped.stop,proof.preparedReference));
+ const body=frame.bindings.find(row=>row.nativeStopped?.kind===codec.stoppedBodyKind&&
+   row.nativeStopped.actorId===sourceRoute.actorId&&codec.sameReference(row.nativeStopped.stop,proof.preparedReference));
  const pose=proof.projection.routeEffects.rows;
  if(!body?.projection||!body.bodyReference||body.bodyReference.bodyId!==owner.bodyId||
     body.bodyReference.resumeGeneration!==owner.resumeGeneration||
@@ -146,5 +165,5 @@ export function carryStopSubmission(frame,proof){
       nativeStoppedGateClockMatches(row,gate,proof.preparedReference)&&sameNativeWorldBoundary(row.worldBoundary,ref.worldBoundary)&&
       row.opening===Math.fround(proof.projection.gateEffects.rows[3*i+2]))))return null;
  return {version:1,sequence:frame.sequence,elapsed:frame.clockElapsed,worldBoundary:frame.worldBoundary,
-   actorId:sourceRoute.actorId,bodyId:owner.bodyId,...flight};
+   actorId:sourceRoute.actorId,bodyId:owner.bodyId};
 }

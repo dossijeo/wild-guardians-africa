@@ -100,10 +100,11 @@ export function updateWorkerEncounters(state,nav){
         notifyWorkerPlanningChange(state,worker);
 
         const consequence={collision,pushed,presentation};
-        nav.nativeFarmBirthContact?.consume(state,worker,animal,consequence);
+        const farmBirthContact=nav.nativeFarmBirthContact?.consume(state,worker,animal,consequence);
         const nativeHomeImpact=worker.nativeRouteAdmission==='native-home'?
           nav.intentTaskPlanner?.consumeHomeEncounterImpact?.(state,worker,animal,consequence):null;
-        emit(state,'WorkerHit',{targetId:worker.id,animalId:animal.id,collision,pushed,presentation,...(nativeHomeImpact?{nativeHomeImpact}:{})});
+        emit(state,'WorkerHit',{targetId:worker.id,animalId:animal.id,collision,pushed,presentation,
+          ...(nativeHomeImpact?{nativeHomeImpact}:{}),...(farmBirthContact?{farmBirthContact}:{})});
       }
       if(distance(animal,worker)>=contact.range)active.delete(pair);
     }

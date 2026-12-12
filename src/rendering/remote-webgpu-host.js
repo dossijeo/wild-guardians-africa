@@ -2,7 +2,7 @@ import {gateRuinAnimalRoute} from '../world/native-barrier-addition.js';
 import {workdaySource,sameWorkday,verifiesWorkday,workdayShieldEnd,workdayShieldIntentDelta,workdayShieldRate,workdayShieldCompletedStrike,shieldExpiryRequiresSubmission} from '../world/native-shield-workday.js';
 import {sameNativeHomeRequestReference} from '../world/native-home-request-reference.js';
 import {recoveredStoppedGates,recoveredStoppedGateSamplesMatch,stopFields} from "../world/native-stop24-task-recovery.js";
-import {carryStopSubmission,nativeStoppedGateClockMatches} from '../world/native-worker-route-stop-codec.js';
+import {carryStopSubmission,farmStopSubmission,nativeStoppedGateClockMatches} from '../world/native-worker-route-stop-codec.js';
 import {centerRuinAnimalOwners,centerRuinClockRevocations,centerSource,sameCenter,verifiesCenter} from '../world/native-center-ruin-source.js';
 import {copyNativeRecoveryGroup,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredFlightGateOpenings,matchesRecoveredGateOpenings,matchesRecoveredRuinMotorSamples,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredGateRemovalReference,recoveredNativeGateSamples,recoveredSharedWorkerGate,recoveredWorkerGateIds,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery,requiresStationaryCropWaveProof} from '../world/native-worker-route-recovery.js';
 import {matchesPendingGateDraw,pendingGateDrawSample} from '../world/native-gate-motion-resources.js';
@@ -1193,6 +1193,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
         recordTiming(frameTimings, active.transportTiming);
         const crop=active.admittedMotionBinding,cropKind=crop?.reference.kind;
         const stoppedCarrySubmission=submitted&&active.initializedPreparation?carryStopSubmission(nativeRouteFrame,crop):null;
+        const stoppedFarmSubmission=submitted&&active.initializedPreparation?farmStopSubmission(nativeRouteFrame,crop):null;
         const nativeSubmission=submitted&&active.initializedPreparation&&(cropKind===26||cropKind===27)&&
           clockElapsed===crop.reference.worldBoundary.effectiveTime&&
           nativeRouteFrame.bindings.some(row=>sameNativeAnimalCropReference(row.nativeAnimalCrop,crop.preparedReference)&&
@@ -1224,6 +1225,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
         if(guardianPointerSource){guardianPointerFrames.push(guardianPointerSource);if(guardianPointerFrames.length>8)guardianPointerFrames.shift();}
         port.postMessage({ type: 'presented', ...(nativeSubmission?{nativeSubmission}:{}), ...(gateMotionSubmission?{gateMotionSubmission}:{}),
           ...(stoppedCarrySubmission?{stoppedCarrySubmission}:{}),
+          ...(stoppedFarmSubmission?{stoppedFarmSubmission}:{}),
           ...(centerRuinSubmission?{centerRuinSubmission}:{}),
           ...(shieldCompletionSubmission?{shieldCompletionSubmission}:{}),
           ...(guardianPointerSource?{guardianPointerSource:true}:{}),...(original?{guardianPointerOriginal:original,guardianPointerFrame:guardianPointerSource}:{}),

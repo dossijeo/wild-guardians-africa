@@ -3,6 +3,7 @@ import {attachNativeSourcePresentation} from './native-source-presentation.js';
 import {stoppedCarryPublicationMatches,stoppedTaskRemovalPublicationMatches} from '../world/native-task25-home-recovery.js';
 import {recoveredStoppedGates} from '../world/native-stop24-task-recovery.js';
 import {nativeStoppedPoseRows} from '../world/native-worker-route-stop-codec.js';
+import {sameNativeWorldBoundary} from '../world/native-world-boundary.js';
 import {terrainStopWireProtocol} from '../simulation/terrain-stop-reservation.js';
 import {copyNativeFarmArrivalHeldExecution,nativeFarmArrivalContinuesHeld,nativeFarmArrivalSourcePose} from '../world/native-farm-arrival-route.js';
 import {nativeIdleStrollLiveState,nativeIdleStrollSavedState} from '../world/native-idle-stroll-state.js';
@@ -1249,8 +1250,23 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
 
  function remove(id,entry){entry.nativePending?.cancel?.();entry.nativePending?.controller.abort();entry.nativePending=null;const native=entry.nativeState;entry.nativeState=null;if(native){entry.motionBinding=null;entry.motion=null;retireNative(native);}if(entry.retainedNativeMaterials){const retained=entry.retainedNativeMaterials;entry.retainedNativeMaterials=null;const release=()=>{for(const retire of Object.values(retained))retire?.();};if(typeof pipelineAdmission?.deferRelease==='function')pipelineAdmission.deferRelease(entry.actor.root,release);else release();}walkRetries.cancel(id);for(const token of entry.actionTokens?.values()??[])actionRetries.cancel(token);entry.motionPreparing?.controller.abort();if(historyRun?.entries.has(id))historyRun.invalid=true;onSelectableChange();entries.delete(id);entry.entity=null;entry.controller.abort();releaseRosterMotion(entry,pipelineAdmission);releaseRosterActor(entry.actor,pipelineAdmission);disposePendingRosterActor(entry,pipelineAdmission);}
  function adoptHomeImpact(entry,entity){
-  const prior=entry.nativeState,home=prior?.nativeHomeRouteBinding;
-  if(!home||entity.nativeRouteAdmission!==undefined||entity.hits!==1||entity.status!=='fleeing'||!(entity.fallRemaining>0))return;
+  const prior=entry.nativeState;
+  if(entity.nativeRouteAdmission!==undefined||entity.hits!==1||entity.status!=='fleeing'||!(entity.fallRemaining>0))return;
+  const held=prior?.nativeHeldFarmArrival;
+  const birth=held&&state.events?.findLast(row=>row.type==='WorkerHit'&&row.targetId===entity.id&&row.farmBirthContact);
+  if(birth){
+   const hit=birth.farmBirthContact;
+   if(birth.id!=='event-'+hit.hit||birth.simulationTime!==hit.at||hit.at>state.elapsed||
+      birth.animalId!=='animal-'+hit.animal||birth.collision!==true||hit.from!==held.suspendedAt||
+      !nativeHomeRequestContinuesHeldWorker(hit.home,held)||!sameNativeWorldBoundary(hit.world,prior.suspended?.worldBoundary))
+     throw Error('Farm birth impact differs from the stopped worker');
+   entry.nativeState=null;entry.motionBinding=null;entry.motion=null;
+   prior.binding.detach();prior.variant.deactivate();retireNative(prior);onSelectableChange();
+   onNativeHomeImpact();
+   return;
+  }
+  const home=prior?.nativeHomeRouteBinding;
+  if(!home)return;
   const event=state.events?.findLast(row=>row.type==='WorkerHit'&&row.targetId===entity.id&&row.nativeHomeImpact);
   if(!event)return;
   const impact=event.nativeHomeImpact,source=copyNativeHomeRouteAttestation(impact.home);

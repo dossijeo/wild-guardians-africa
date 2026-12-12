@@ -1325,7 +1325,10 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       worker.encounterRecovery={hit:exhaustion.hit,body:exhaustion.workerBody,at:exhaustion.at};
     }
     if(homeRequest?.recoveryHit)delete actor.encounterRecovery;
-    if(farmBirthContact)actor.farmBirthContact=farmBirthContact;
+    if(farmBirthContact){
+      actor.farmBirthContact=farmBirthContact;
+      actor.revoked=null;actor.proof=null;actor.stoppedProjection=null;
+    }
     if(birthFlight)actor.farmBirthFlight=birthFlight;
     if(successor){
       const peer=birthApproach?actors.get(birthApproach.worker):birthRepeatOwner;

@@ -887,5 +887,35 @@
     ],
     "limitations": "Ordinary selection of the preceding overlapping birth, loss of Draw during this reload, and the other five hardware checkpoint cuts are outside this receipt."
   },
-  "boundary": "Production WASM, Game, authority and Draw deterministically reproduce WorkerHit, the three center impacts, Home18, direct Retreat, the civil return and Idle after the harness selects this overlapping birth. Checkpoints restore the first acquired approach, all three Strike27 actions before Home18, Home18 with the third strike still active, the acquired Farm return and Idle. Ordinary selection of the overlapping birth and device replacement during this reload remain open. The dedicated Continue receipt covers acquisition of the Retreat checkpoint and two hardware runs."
+  "ordinaryFarmBirth": {
+    "scope": "Production Game, WASM and Hosted select the overlapping daytime birth in Desert with one worker in Farm and no gate. The tracked control retains READY and the first actual Stop24 submit separately. Releasing READY alone leaves the committed clock unchanged and the advance pending.",
+    "deterministicDraw": {
+      "spawn": 10.8,
+      "workerHit": 10.82,
+      "centerHits": [12.74, 17.32, 21.06],
+      "retreat": 21.08,
+      "raidEnded": 22.02,
+      "idleAcquired": 25.82,
+      "centerHp": 540,
+      "workerHits": 1,
+      "sha256": "92d6c5ce3440ece8de79dd48fc0947bcb3b4819691c4f59a2b8c571c14b19570"
+    },
+    "nvidia": {
+      "backend": "WebGPU",
+      "adapter": "nvidia turing",
+      "spawn": 10.8,
+      "stopSubmit": {"sequence": 37, "elapsed": 10.8, "body": 1},
+      "stopAcknowledgedSequence": 37,
+      "workerHit": 10.82,
+      "centerHits": [12.72, 17.29, 21.02],
+      "secondStrikeSource": {"routeMinSequence": 114, "strikeMinSequence": 115, "elapsed": 12.74},
+      "retreat": 21.04,
+      "raidEnded": 21.97,
+      "idleRequest": 25.7,
+      "observedIdleFrame": {"sequence": 101, "elapsed": 32.3, "body": 1, "homeAndAnimalBindingsAbsent": true},
+      "sha256": "3e5cd7f031f8d30c17ee0edf291965f733d6ff5477085a12eb0ede9dc0abc4a7",
+      "limitations": "The Continue fixture uses a QA overlay to publish the initial Farm while paused and fix the navigation view. After startup, production advances select and resolve the birth. The live browser cadence produces different simulated substep times from the fixed-step CPU control. Device loss and unassisted cold startup remain open."
+    }
+  },
+  "boundary": "Production WASM, Game, authority and Draw reproduce one WorkerHit, three center impacts, Home18, direct Retreat, the civil return and Idle. Checkpoints restore the first acquired approach, all three Strike27 actions before Home18, Home18 with the third strike still active, the acquired Farm return and Idle. Separate Continue receipts cover the Retreat checkpoint and the birth from a prepared initial Farm. Unassisted startup of the birth fixture and device replacement remain open."
 }

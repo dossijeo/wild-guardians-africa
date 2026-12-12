@@ -122,14 +122,15 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
     const retirement=nightHome&&(motion.phase==='retired'||gateHome)?copyNativeHomeArrivalAttestation(motion.retirement):null;
     const actor=Number.isSafeInteger(motion?.actorId)&&motion.actorId>0;
     const strikeEndpoint=motion?.kind===27&&motion.phase==='endpoint';
+    const farmBirth=[18,26,27].includes(motion?.kind)&&motion.phase==='farm-birth';
     const strikeSuccessor=motion?.kind===26&&motion.phase==='successor';
     const successorAcquired=motion?.kind===26&&motion.phase==='successor-acquired';
-    const attack=motion?.kind===27&&!strikeEndpoint?Number.isSafeInteger(motion.attackId)&&motion.attackId>0:motion?.attackId===undefined;
+    const attack=motion?.kind===27&&!strikeEndpoint&&!farmBirth?Number.isSafeInteger(motion.attackId)&&motion.attackId>0:motion?.attackId===undefined;
     if(item.kind!=='steps'||motion?.version!==1||![2,4,18,19,23,24,26,27].includes(motion.kind)||!attack||
        !boundary||!Number.isFinite(result.elapsed)||boundary.effectiveTime>result.elapsed||!Number.isSafeInteger(done)||
        !Number.isFinite(remaining)||remaining>command.seconds||result.unchanged||cut!==undefined||
        tail!==undefined&&(!(wallReference?.collapse||expiredShield||gateHome||nightHome&&motion.phase==='endpoint'||strikeEndpoint)||!Number.isFinite(tail)||tail<=1e-9||tail>remaining||tail>.020000001)||
-       restoredHome&&(done!==0||remaining!==command.seconds||boundary.effectiveTime!==result.elapsed)||
+       restoredHome&&!farmBirth&&(done!==0||remaining!==command.seconds||boundary.effectiveTime!==result.elapsed)||
        (ruin||wallRuin?motion.actorId!==undefined||boundary.effectiveTime!==result.elapsed||remaining<0||remaining>=command.seconds||
          done<(remaining?0:1)||done>planned-(remaining?1:0)||!Array.isArray(result.nativeWorldResources)||
          (wallRuin?wallReference?.collapse?.end!==boundary.effectiveTime||!sameNativeWorldBoundary(copyPublishedNativeWorldBoundary(result),boundary):
@@ -146,7 +147,7 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
          flightStop?!actor||remaining<0||done<(remaining?0:1)||done>planned-(remaining?1:0)||
            (spawn?!result.events?.some(event=>event.type==='RaidSpawned'&&event.simulationTime===result.elapsed):
              motion.phase!=='stopped'||done!==0||remaining!==command.seconds||boundary.effectiveTime!==result.elapsed):
-         strikeEndpoint||strikeSuccessor?!actor||motion.at!==result.elapsed||remaining<0||done<(remaining?0:1)||done>planned-(remaining?1:0)||
+         strikeEndpoint||strikeSuccessor||farmBirth?!actor||motion.at!==result.elapsed||remaining<0||done<(remaining?0:1)||done>planned-(remaining?1:0)||
            result.nativeWorldResources?.length&&!sameNativeWorldBoundary(copyPublishedNativeWorldBoundary(result),boundary):
          successorAcquired?!actor||done!==0||remaining!==command.seconds||boundary.effectiveTime!==result.elapsed:
          !actor||done<0||done>=planned||remaining<=0))

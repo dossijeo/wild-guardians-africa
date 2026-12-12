@@ -419,18 +419,26 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    installNativeProduction();
   }
   function installNativeProduction(){
-   nativeProduction=createNativeIntentProduction({state:game,planner,beforeDispatch:beforeNativeProductionDispatch,bodyId:id=>nativeBodies.id(id),getPublication:()=>nativeIntentControl,getResources:()=>nativeResourcePreparation,publicationSequence:()=>sequence,terrainManifest:()=>cropWaveTerrain().some(key=>!loaded.has(key))?null:getTerrainManifest?.()??null,stationaryTaskNavigation:nav,restoreRuinedWall:restoreNativeRuinedWall,ruinedWallWakeKey:nativeRuinedWallWakeKey,recoverableCivilSuccessorSource:recoverableOrdinaryCivilSuccessorSource,recoverableTaskStartSource,recoverableDeliveryRestoreSource,recoverableStoppedHomeSource:exactStoppedHomeRecovery,recoverableEncounterFlightSource,recoverablePendingCivilHomeSource,recoverableNightHomeArrivalSource,recoverableCropWaveRequest,recoverCropWaveSubmission,recoverableGuardianExitSource:id=>currentGuardianExit(id)?.pending.requestSequence??null,canPrepareAnimal:id=>!restoringCenterWave||!savedPendingRetreats.has(id),onError:error=>onNativeIntentControlError?.(error)});
+   nativeProduction=createNativeIntentProduction({state:game,planner,beforeDispatch:beforeNativeProductionDispatch,bodyId:id=>nativeBodies.id(id),getPublication:()=>nativeIntentControl,getResources:()=>nativeResourcePreparation,publicationSequence:()=>sequence,terrainManifest:()=>cropWaveTerrain().some(key=>!loaded.has(key))?null:getTerrainManifest?.()??null,stationaryTaskNavigation:nav,restoreRuinedWall:restoreNativeRuinedWall,ruinedWallWakeKey:nativeRuinedWallWakeKey,recoverableCivilSuccessorSource:recoverableOrdinaryCivilSuccessorSource,recoverableTaskStartSource,recoverableDeliveryRestoreSource,recoverableStoppedHomeSource:exactStoppedHomeRecovery,recoverableEncounterFlightSource,recoverablePendingCivilHomeSource,recoverableNightHomeArrivalSource,recoverableCropWaveRequest,recoverCropWaveSubmission,recoverableGuardianExitSource:id=>currentGuardianExit(id)?.pending.requestSequence??null,confirmFarmBirthStop:id=>nativeFarmBirthContact?.waitingForStop(game)?.worker.id===id,canPrepareAnimal:id=>!restoringCenterWave||!savedPendingRetreats.has(id),onError:error=>onNativeIntentControlError?.(error)});
   }
   let encounterFlightCut=null;
   function publishEncounterSpawn(){
    const cut=encounterFlightCut;
-   if(cut?.phase!=='spawn')return null;
-   if(game.elapsed!==cut.at||!currentEncounterFlight(cut))throw Error('Encounter flight lost its spawn');
+   const contact=nativeFarmBirthContact?.publishSpawn(game);
+   if(!contact&&cut?.phase!=='spawn')return null;
+   if(!contact&&(game.elapsed!==cut.at||!currentEncounterFlight(cut)))throw Error('Encounter flight lost its spawn');
    const clock=planner.nativeCausalClock();
    if(!clock||!['committed','unchanged'].includes(planner.commitNativeCausalClock({rate:clock.rate,paused:clock.paused}).status))
     throw Error('Encounter flight lacks its spawn clock');
+   if(contact)return contact;
    cut.phase='stop';
    return {version:1,kind:24,phase:'spawn',actorId:cut.workerActor,worldBoundary:cut.farm.worldBoundary};
+  }
+  function publishFarmBirthMotion(motion=nativeFarmBirthContact?.pendingMotion(game)){
+   if(!motion)return null;
+   const worldBoundary=planner.nativeWorldResourceBoundary();
+   if(!worldBoundary||planner.nativeCausalClock()?.committedThrough!==game.elapsed)throw Error('Farm birth motion lacks its native clock');
+   return {version:1,kind:motion.kind,phase:'farm-birth',actorId:Number(motion.actor.split('-').at(-1)),at:game.elapsed,worldBoundary};
   }
   function currentEncounterFlight(cut){
    return game.raid===cut.raid&&game.elapsed===cut.at&&
@@ -798,7 +806,15 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    }
    const seq=source?.assignmentSequence??source?.requestSequence;
    const originClear=desertCenter||carryCrop?session.core.wasm.nav_flight_center_origin_clear:session.core.wasm.nav_flight_crop_origin_clear;
-   if(!seq||!movingHome&&originClear?.(session.core.wasm.nav_intent_session(),Number(worker.id.split('-').at(-1)),seq,animal.x,animal.z,animal.radius)!==1)return;
+   if(!seq)return;
+   const clearance=movingHome?1:originClear?.(session.core.wasm.nav_intent_session(),Number(worker.id.split('-').at(-1)),seq,animal.x,animal.z,animal.radius);
+   if(clearance!==1){
+    // The usual route cannot start inside the worker. Stop retains that body
+    // until Game applies the original overlapping contact in the next substep.
+    if(clearance===0&&nativeWorkerLifecycle&&desertCenter&&!movingHome&&!nativeGateOwners.length&&stopRequest&&!stopRequest.task&&!stopRequest.stroll)
+     nativeFarmBirthContact?.retain(game,worker,animal,raidSpawnSequence,stopRequest.binding.reference);
+    return;
+   }
    const paceCenter=game.structures.find(operational);
    if(!paceCenter)return;
    const body=nativeBodies.publish(animal.id,{x:animal.x,z:animal.z,radius:animal.radius,kind:1,flags:1});
@@ -5248,7 +5264,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        options.centerStrikeEndpoint=centerStrikeEndpoint;
        options.centerStrikeSuccessor=centerStrikeSuccessor;
      }
-     if(nativeEncounter&&nativeBodies){options.prepareEncounterDraft=prepareEncounterDraft;options.publishEncounterSpawn=publishEncounterSpawn;}
+     if(nativeEncounter&&nativeBodies){options.prepareEncounterDraft=prepareEncounterDraft;options.publishEncounterSpawn=publishEncounterSpawn;options.publishFarmBirthMotion=publishFarmBirthMotion;}
      const completeStep=i=>{
        peerCapture?.checkpoint();worldCapture?.checkpoint();if(trackMicroIncome)trackIncome(game,[]);
        nav.serviceRaidConnectivityDemand?.();stepsExecuted=i+1;
@@ -5292,6 +5308,27 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        {worker:restoredHomeAtSavedCut,flight:openingFlight,resources:nativeResourcePreparation,consumer:nativeIntentControl}:null;
      const runSteps=first=>{
        if(restoringFarmFlight||restoringCivilFarm||restoringFarmBirth){stepsExecuted=0;return;}
+       const contact=nativeFarmBirthContact?.waitingForStop(game);
+       if(contact&&!game.pauses.length)return nativeProduction.wake(contact.worker.id).then(result=>{
+         if(result?.status==='retrying-preparation'&&nativeFarmBirthContact.waitingForStop(game)===contact)return runSteps(first);
+         if(result?.status!=='committed'||!nativeFarmBirthContact.ready(game))
+           throw Error('Farm birth requires its exact native Stop before contact');
+         return runSteps(first);
+       });
+       const motion=nativeFarmBirthContact?.pendingMotion(game);
+       if(motion&&!game.pauses.length)return nativeProduction.wake(motion.actor).then(result=>{
+         const next=nativeFarmBirthContact.pendingMotion(game);
+         const acquired=result?.status==='committed'&&(next?.actor!==motion.actor||next?.kind!==motion.kind);
+         const waiting=!result&&!nativeProduction.status().fault&&nativeResourcePreparation?.status().phase==='running'&&!nativeIntentControl?.status().closed;
+         // Adopt the just-acquired pose before another request can hold the
+         // same Surface slot. The next command still owns the original step.
+         if(acquired||waiting){
+           stepsExecuted=first;
+           centerMotionPublication={...publishFarmBirthMotion(motion),remainingSeconds:command.seconds};
+           return;
+         }
+         throw Error('Farm birth requires its native motion before advancing: '+motion.kind+' '+(result?.status??'unavailable'));
+       });
        const farmReturn=nativeFarmBirthContact?.pendingCivilReturn(game);
        if(farmReturn)return nativeProduction.wake('worker-'+farmReturn.actorId).then(result=>{
          if(result?.status!=='committed'||nativeFarmBirthContact.pendingCivilReturn(game))
@@ -5322,7 +5359,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
              return;
            }
            if(stopped?.centerMotionPublication){
-             if(([2,4,23,24].includes(stopped.centerMotionPublication.kind)||stopped.centerMotionPublication.phase==='endpoint'&&
+             if(([2,4,23,24].includes(stopped.centerMotionPublication.kind)||stopped.centerMotionPublication.phase==='farm-birth'||stopped.centerMotionPublication.phase==='endpoint'&&
                  stopped.centerMotionPublication.kind===27||stopped.centerMotionPublication.phase==='successor'&&
                  stopped.centerMotionPublication.kind===26)&&!stopped.remainingSeconds)completeStep(i);
              else stepsExecuted=i;

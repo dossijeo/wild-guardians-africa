@@ -13,7 +13,7 @@ const flightStopMarkers=new Set(['pending-farm-flight-stop','pending-idle-flight
 // Dispatch existing native requests at authority boundaries. Like DetourCrowd's
 // updateMoveRequest, requests stay on their agents and results revalidate their
 // source. There is no copied request queue, movement clock or retry timer here.
-export function createNativeIntentProduction({state,planner,bodyId,getPublication,getResources,publicationSequence,terrainManifest=()=>null,stationaryTaskNavigation=null,restoreRuinedWall=null,ruinedWallWakeKey=null,recoverableCivilSuccessorSource=()=>null,recoverableTaskStartSource=()=>null,recoverableDeliveryRestoreSource=()=>null,recoverableStoppedHomeSource=()=>null,recoverablePendingCivilHomeSource=()=>null,recoverableEncounterFlightSource=()=>null,recoverableNightHomeArrivalSource=()=>null,recoverableGuardianExitSource=()=>null,recoverableCropWaveRequest=()=>null,recoverCropWaveSubmission=null,canPrepareAnimal=()=>true,beforeDispatch=null,onError=()=>{}}){
+export function createNativeIntentProduction({state,planner,bodyId,getPublication,getResources,publicationSequence,terrainManifest=()=>null,stationaryTaskNavigation=null,restoreRuinedWall=null,ruinedWallWakeKey=null,recoverableCivilSuccessorSource=()=>null,recoverableTaskStartSource=()=>null,recoverableDeliveryRestoreSource=()=>null,recoverableStoppedHomeSource=()=>null,recoverablePendingCivilHomeSource=()=>null,recoverableEncounterFlightSource=()=>null,recoverableNightHomeArrivalSource=()=>null,recoverableGuardianExitSource=()=>null,recoverableCropWaveRequest=()=>null,recoverCropWaveSubmission=null,canPrepareAnimal=()=>true,confirmFarmBirthStop=()=>false,beforeDispatch=null,onError=()=>{}}){
  if(!state||!planner||[bodyId,getPublication,getResources,publicationSequence,terrainManifest,onError].some(f=>typeof f!=='function')||beforeDispatch!==null&&typeof beforeDispatch!=='function')throw TypeError('Invalid native intent production');
  let closed=false,fault=null,active=null,last=null,lastAnimalMotion=null,lastHomeArrival=null,quiescence=null;
  let retiredEncounterFlight=null;
@@ -186,21 +186,23 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
   const cropWaveRoute=request.kind==='animal-crop-route'&&Number.isSafeInteger(request.requestSequence)&&
     recoverableCropWaveRequest(request.kind,request.actorId)===transaction.source;
   const farmFlightStop=request.kind==='farm-arrival-stop'&&request.operation==='stopForRaidFlight';
+  const confirmFarmStop=farmFlightStop&&confirmFarmBirthStop(request.actorId);
   const canRetryPreparation=cropWaveRoute||farmFlightStop;
   let retiredBeforeReady=false,tryCropPeer=false,timedOutBeforeReady=false,retryPreparation=false;
   if(['task-start','task-action','stationary-task','task-consequence','ruined-wall-repair'].includes(request.kind))transaction.taskId=state.workers.find(worker=>worker.id===request.actorId)?.taskId;
   transaction.promise=(async()=>{
    try{
-    const {operation,prepare,...options}=request,result=await (request.kind==='ruined-wall-repair'?restoreRuinedWall:planner[operation])({...options,getPublication,signal:transaction.controller.signal,
+    const {operation,prepare,...options}=request,result=await (request.kind==='ruined-wall-repair'?restoreRuinedWall:planner[operation])({...options,getPublication,signal:transaction.controller.signal,...(confirmFarmStop?{confirmFarmStop}:{}),
      prepareResources({resources:proposal,signal,deferredStart,nativeBarrierWallEntities,confirmCropMotion}){
-      let preparing=resources[prepare](proposal,{signal,...(nativeBarrierWallEntities?{nativeBarrierWallEntities}:{}),...(prepare==='prepareNativeGateResources'?{}:{deferredStart}),...(confirmCropMotion?{confirmCropMotion}:{}),minSequence:transaction.minSequence,terrainManifest:manifest});
-      if(confirmCropMotion)preparing=preparing.then(handle=>{
-       if(typeof handle.commitAndWaitForSubmission!=='function')throw Error('Missing crop submission confirmation');
+      let preparing=resources[prepare](proposal,{signal,...(nativeBarrierWallEntities?{nativeBarrierWallEntities}:{}),...(prepare==='prepareNativeGateResources'?{}:{deferredStart}),...(confirmCropMotion?{confirmCropMotion}:{}),...(confirmFarmStop?{confirmFarmStop}:{}),minSequence:transaction.minSequence,terrainManifest:manifest});
+      if(confirmCropMotion||confirmFarmStop)preparing=preparing.then(handle=>{
+       if(typeof handle.commitAndWaitForSubmission!=='function')throw Error('Missing native motion submission confirmation');
        return Object.assign(Object.create(handle),{commitAndWaitForSubmission(data){
         transaction.awaitingPresentation=true;
-        transaction.cropSubmission=data;
+        if(confirmCropMotion)transaction.cropSubmission=data;
         return handle.commitAndWaitForSubmission(data).catch(error=>{
-         transaction.cropSubmissionError=error;throw error;
+         if(confirmCropMotion)transaction.cropSubmissionError=error;
+         throw error;
         });
        }});
       });
