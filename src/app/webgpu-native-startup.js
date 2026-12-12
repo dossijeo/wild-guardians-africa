@@ -8,7 +8,7 @@ import {nativeRaidFlightCheckpointActors,nativeRaidFlightCheckpointLayout} from 
 
 // Wire the existing resource endpoint once, after native control is attached.
 // The authority's existing handshake, not the transfer, certifies readiness.
-export async function attachWebGpuNativeResources({client,runtime,isCurrent,initialSequence=null,restoredHome=null,signal=null,channelFactory=()=>new MessageChannel()}={}){
+export async function attachWebGpuNativeResources({client,runtime,isCurrent,initialSequence=null,restoredHome=null,restoredRetreat=null,signal=null,channelFactory=()=>new MessageChannel()}={}){
  if(typeof client?.attachNativeResourcePreparation!=='function'||typeof runtime?.attachNativeResourcePreparation!=='function'||typeof isCurrent!=='function'||typeof channelFactory!=='function')throw TypeError('Invalid native resource startup');
  if(!isCurrent())throw Error('World changed during native resource startup');
  if(initialSequence!==null){
@@ -18,13 +18,17 @@ export async function attachWebGpuNativeResources({client,runtime,isCurrent,init
   await client.waitForCurrentFrame({minSequence:initialSequence});
   if(!isCurrent())throw Error('World changed during native resource startup');
  }
- if(restoredHome){
-  const {actorId,animalId,at,homeRecovery}=restoredHome;
-  if(![5,6].includes(restoredHome.version)||typeof client.inspect!=='function')throw TypeError('Invalid restored Home startup');
+ if(restoredHome||restoredRetreat){
+  if(restoredHome&&restoredRetreat||restoredHome&&![5,6].includes(restoredHome.version)||typeof client.inspect!=='function')
+   throw TypeError('Invalid restored Home startup');
+  const source=restoredRetreat?
+   {actorId:restoredRetreat.home.actorId,animalId:restoredRetreat.actorId,at:restoredRetreat.at,
+    exitRemaining:restoredRetreat.home.exitRemaining,retreat:true}:
+   {actorId:restoredHome.actorId,animalId:restoredHome.animalId,at:restoredHome.at,exitRemaining:restoredHome.homeRecovery.exitRemaining};
   // Keep cold rig admission outside the authority's timed request. The
   // prepared route and its first submission still have to prove both owners.
   await waitSavedStartup({isCurrent,signal},'Restored Home sources',async()=>{
-   const inspection=await client.inspect({restoredHomeSource:{actorId,animalId,at,exitRemaining:homeRecovery.exitRemaining}});
+   const inspection=await client.inspect({restoredHomeSource:source});
    return inspection.restoredHomeSourceReady===true;
   });
  }

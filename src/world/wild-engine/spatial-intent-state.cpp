@@ -687,6 +687,9 @@ struct FarmBirthSavedHomeProgram {
  std::vector<float> points;
 };
 
+struct FarmBirthSavedRetreatProgram {
+ double start,end,x,z,yaw,phase;
+};
 struct FarmBirthContact {
   std::shared_ptr<const NativeHomeResourceRequest> home;
   uint64_t animal,animalBody,intentSequence,clockSequence;
@@ -718,6 +721,7 @@ struct FarmBirthContact {
   };
   std::optional<CivilReturn> civilReturn;
   std::optional<FarmBirthSavedHomeProgram> restoredHome;
+  std::optional<FarmBirthSavedRetreatProgram> restoredRetreat;
   std::pair<uint64_t,uint64_t> restoredHomeStrike{};
 };
 static std::pair<uint64_t,uint64_t> farmBirthHomeStrikeIdentity(const FarmBirthContact& birth){
@@ -7197,3 +7201,4 @@ int nav_intent_finish(double actorId){
   return 1;
 }
 }
+#include "spatial-farm-birth-retreat-restore.inc"

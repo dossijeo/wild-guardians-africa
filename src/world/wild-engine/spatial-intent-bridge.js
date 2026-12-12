@@ -1259,7 +1259,9 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
 
       version:recoveredFlightFarm?3:liveHomeBirth&&recoveredWorkerRoute?.proof?.gateIds?.length?4:liveHomeBirth?2:1,
       workerActor:raidFlight.birth.workerActor,animalActor:pendingAnimalCrop.actorId,
-      raidSpawnSequence:raidFlight.event}:null;
+      raidSpawnSequence:raidFlight.event,
+      ...(raidFlight.farmBirthRetreat?{farmBirthHit:restoredEncounter.marker.hit}:{}),
+    }:null;
     return {...(recoveredWorkerRoute?{recoveredWorkerRoute}:{}),...(pendingAnimalCrop?{pendingAnimalCrop}:{}),...(pendingAnimalCropCohort?{pendingAnimalCropCohort}:{}),
       ...(pendingDeliveryRestores.length?{pendingDeliveryRestores}:{}),
       ...(restoredRefugeReturn?{restoredRefugeReturn}:{}),...(restoredFlight?{restoredFlight}:{}),type:'IntentBaseline',protocolVersion:2,authorityEpoch:epoch(),...(wallRepairs.length?{restoredWallRepairs:wallRepairs}:{}),worldBoundary:nativeWorldBoundary(),...(clock?{clock}:{}),
@@ -1591,11 +1593,31 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     return true;
   }
   function restoreEncounterApproach(state,animal,body){
-    const source=restoredEncounter,{marker,worker,target,refuge,savedStrike}=source??{};
+    const source=restoredEncounter,{marker,worker,target,refuge,savedStrike,exit}=source??{};
     if(state!==owningState||!marker||marker.version<3||source.animal!==animal||encounterImpact||raidFlight||
        !Number.isSafeInteger(body)||body<=0)return false;
-    if(marker.retreat)throw Error('Restoring an acquired Farm birth retreat requires native pair admission');
     const workerBody=source.workerBody;
+    if(marker.retreat){
+      session.actorSectorRevision({worker:false,species:animal.species});
+      const p=marker.homeProgram,r=marker.retreat;
+      const input=[p.startTime,p.x,p.z,p.yaw,p.runPhase,p.walkPhase,p.carryPhase,p.runRemaining,p.endTime,refuge.x,refuge.z,
+        r.startTime,r.endTime,r.x,r.z,r.yaw,r.phase,exit.x,exit.z,...p.path.flatMap(({x,z})=>[x,z])];
+      const pointer=wasm.nav_farm_birth_retreat_input?.(input.length);
+      if(!pointer)throw Error('Native Farm birth retreat restoration unavailable');
+      new Float64Array(wasm.memory.buffer,pointer,input.length).set(input);
+      const status=wasm.nav_restore_farm_birth_retreat(wasm.nav_intent_session(),marker.animalId,body,
+        animal.x,animal.z,animal.heading,animal.motionPhase,marker.workerId,marker.hit,marker.spawn,
+        numericId(worker.villageId),marker.getUpEnd,p.exitRemaining);
+      if(status!==1)throw Error('Saved Farm birth retreat failed its native corridor proof: '+status);
+      const pending=nativeAnimalCropState(animal.id),home=nativeHomeRequestReference(worker.id);
+      if(pending?.mode!==1||pending.purpose!=='retreat'||pending.body!==body||home?.bodyId!==workerBody||
+         home.flightRecoveryHit!==marker.hit||home.raidSpawnSequence!==marker.spawn||home.requestedAt!==state.elapsed)
+        throw Error('Restored Farm birth retreat lost its native owners');
+      raidFlight={raid:state.raid,animal,worker,event:marker.spawn,animalBody:body,workerBody,
+        birth:{workerActor:marker.workerId},cold:true,farmBirthRetreat:true,requestSequence:pending.requestSequence};
+      Object.assign(worker,{nativeRouteAdmission:'pending-raid-flight-resources',running:false,gateWaiting:false});
+      return true;
+    }
     const identity=[wasm.nav_intent_session(),marker.workerId,marker.hit,marker.spawn,marker.animalId,numericId(target.id),body];
     let status;
     if(marker.version>=6){
@@ -3837,7 +3859,9 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const homeCut=home?.sourceRequest?.flightRecoveryHit&&expected.authorityEpoch===handle.authorityEpoch&&
       expected.session===handle.session&&expected.slot===handle.slot&&expected.generation===handle.generation&&
       home.actorId===data[1]&&homeBinding.assignmentSequence===data[11]&&home.endTime===data[3];
-    const publicationStart=homeCut?home.worldBoundary.effectiveTime:
+    const retreatCut=animal?.purpose==='retreat'&&restoredEncounter?.marker.retreat&&animal.actorId===restoredEncounter.marker.animalId&&
+      animal.endTime===restoredEncounter.marker.retreat.endTime&&animal.worldBoundary.effectiveTime===restoredEncounter.at;
+    const publicationStart=retreatCut?animal.worldBoundary.effectiveTime:homeCut?home.worldBoundary.effectiveTime:
       farm&&farm.expectedRouteHandle.slot===handle.slot&&farm.expectedRouteHandle.generation===handle.generation?
       farm.worldBoundary.effectiveTime:data[2];
     if(publicationStart<data[2]||publicationStart>data[3])throw Error('Invalid native route publication start');
@@ -4798,13 +4822,13 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const clipped=startTime!==plan.startTime;
     if(clipped&&(startTime<plan.startTime||startTime>=plan.endTime))throw Error('Invalid native route presentation cut');
     const knots=clipped?[startTime,...originalKnots.filter(at=>at>startTime)]:originalKnots;
-    const origin=clipped?readNativeRouteSample(handle,startTime,false):{};
+    const origin=clipped?readNativeRouteSample(handle,startTime,!!plan.nativeAnimalRoute):{};
     if(!origin)return null;
     const worldBoundary=copyNativeWorldBoundary(nativeWorldResourceBoundary()),rows=new Float64Array(knots.length*NATIVE_ROUTE_PRESENTATION_WIDTH);
     for(let i=0;i<knots.length;i++){
       const at=knots[i],animalRoute=!!plan.nativeAnimalRoute,pose=readNativeRouteSample(handle,at,animalRoute),right=i+1<knots.length?readNativeRouteSample(handle,at+(knots[i+1]-at)*.5,animalRoute):pose;
       if(!pose||!right)return null;
-      const values=[at,pose.x,pose.z,pose.distance-(origin.distance??0),pose.phase-(origin.phase??0),right.yaw,right.firstRemainingPoint-(origin.firstRemainingPoint??0),right.arrived?1:0,pose.runPhase??0,pose.walkPhase??0,pose.carryPhase??0,(pose.runDistance??0)-(origin.runDistance??0),(pose.walkDistance??0)-(origin.walkDistance??0),pose.runRemaining??0,right.running?1:0,right.currentSpeed??(right.arrived?0:plan.speed)];
+      const values=[at,pose.x,pose.z,pose.distance-(origin.distance??0),pose.phase-(animalRoute?0:(origin.phase??0)),right.yaw,right.firstRemainingPoint-(origin.firstRemainingPoint??0),right.arrived?1:0,pose.runPhase??0,pose.walkPhase??0,pose.carryPhase??0,(pose.runDistance??0)-(origin.runDistance??0),(pose.walkDistance??0)-(origin.walkDistance??0),pose.runRemaining??0,right.running?1:0,right.currentSpeed??(right.arrived?0:plan.speed)];
       if(!values.every(Number.isFinite))throw Error('Invalid native presentation sample');rows.set(values,i*NATIVE_ROUTE_PRESENTATION_WIDTH);
     }
     const nativeRoute=Object.freeze({actorId:plan.actorId,assignmentSequence:plan.assignmentSequence,routeHandle:routeHandle(handle.session,handle.slot,handle.generation)});

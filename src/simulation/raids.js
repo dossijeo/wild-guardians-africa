@@ -1524,6 +1524,18 @@ export function nativeWaveCropReservationRetirement(state,animal,reference){
      stop.handle.slot===reference.slot&&stop.handle.generation===reference.generation;
  })??null;
 }
+export function nativeFarmBirthRetreatAtOrigin(state,animal,reference){
+ const [worker]=state.workers;
+ if(reference.kind!==26||reference.purpose!=='retreat'||state.elapsed!==reference.worldBoundary.effectiveTime||
+    state.biome!=='desierto'||state.raid?.daytime!==true||state.raid.animals.length!==1||
+    state.workers.length!==1||worker?.nativeRouteAdmission!=='native-home'||worker.status!=='fleeing'||worker.hits!==1||
+    animal.species!=='warthog'||animal.status!=='walking'||animal.hitsRemaining!==0||animal.targetId||animal.reservation||
+    !animal.hitApplied||animal.attackRemaining!==0||animal.x!==reference.x||animal.z!==reference.z||
+    animal.heading!==reference.yaw||animal.motionPhase!==reference.phase)return false;
+ return state.events.some(event=>event.type==='AnimalLogicalHit'&&event.attackId===animal.attackId&&
+   event.targetId===worker.centerId&&event.species===animal.species&&event.simulationTime===state.elapsed&&event.presentation?.shield===null);
+}
+
 export function nativeAnimalCropPublicationMatches(state,{reference,attackId,assignmentSequence}){
  const animal=state.raid?.animals.find(candidate=>candidate.id==='animal-'+reference.actorId);
  const shelteredPurpose=reference.purpose==='center'||reference.purpose==='retreat';
@@ -1540,7 +1552,8 @@ export function nativeAnimalCropPublicationMatches(state,{reference,attackId,ass
    animal.species!=='warthog'&&!(reference.purpose!=='center'&&nativeShelteredSingleCenterNight(state,animal)||
      (reference.purpose==='gate'?nativeDesertDamagedGatePresentation(state,animal,reference):
       shelteredPurpose?nativeCenterPresentationActor(state,animal):nativeShelteredSavannaCropRaid(state,animal)))))return false;
- if(reference.purpose==='retreat')return animal.status==='retreating'&&!animal.targetId&&nativeRetreatBudgetAllowed(state,animal)&&
+ if(reference.purpose==='retreat')return (animal.status==='retreating'||nativeFarmBirthRetreatAtOrigin(state,animal,reference))&&
+  !animal.targetId&&nativeRetreatBudgetAllowed(state,animal)&&
   (animal.exit??animal.spawn)?.x===reference.targetX&&(animal.exit??animal.spawn)?.z===reference.targetZ&&
   !nativeWaveRetreatStop(state,animal,reference,assignmentSequence);
  if(nativeWaveCropReservationRetirement(state,animal,reference))return false;

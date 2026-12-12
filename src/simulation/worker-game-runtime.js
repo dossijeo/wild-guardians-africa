@@ -115,6 +115,7 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
     const expiredShield=shieldExpiry&&resource?.kind===4?resource.nativeShield?.spell:null;
     const wallReference=wallReceipt?.nativeBarrierAdditionBinding?.reference,tail=motion?.substepTailSeconds;
     const restoredHome=motion?.kind===18,flightStop=motion?.kind===24;
+    const farmReturn=motion?.kind===23;
     const spawn=flightStop&&motion.phase==='spawn';
     const nightHome=motion?.kind===19;
     const gateHome=nightHome&&motion.phase==='gate-retired';
@@ -124,7 +125,7 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
     const strikeSuccessor=motion?.kind===26&&motion.phase==='successor';
     const successorAcquired=motion?.kind===26&&motion.phase==='successor-acquired';
     const attack=motion?.kind===27&&!strikeEndpoint?Number.isSafeInteger(motion.attackId)&&motion.attackId>0:motion?.attackId===undefined;
-    if(item.kind!=='steps'||motion?.version!==1||![2,4,18,19,24,26,27].includes(motion.kind)||!attack||
+    if(item.kind!=='steps'||motion?.version!==1||![2,4,18,19,23,24,26,27].includes(motion.kind)||!attack||
        !boundary||!Number.isFinite(result.elapsed)||boundary.effectiveTime>result.elapsed||!Number.isSafeInteger(done)||
        !Number.isFinite(remaining)||remaining>command.seconds||result.unchanged||cut!==undefined||
        tail!==undefined&&(!(wallReference?.collapse||expiredShield||gateHome||nightHome&&motion.phase==='endpoint'||strikeEndpoint)||!Number.isFinite(tail)||tail<=1e-9||tail>remaining||tail>.020000001)||
@@ -140,6 +141,8 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
              done!==0||remaining!==command.seconds)||boundary.effectiveTime!==result.elapsed||
              retirement.reference.actorId!==motion.actorId||!sameNativeWorldBoundary(retirement.reference.worldBoundary,boundary):
              motion.phase!=='endpoint'||motion.retirement!==undefined):
+         farmReturn?!actor||remaining<0||done<(remaining?0:1)||done>planned-(remaining?1:0)||
+           !result.events?.some(event=>event.type==='RaidEnded'&&event.simulationTime===result.elapsed):
          flightStop?!actor||remaining<0||done<(remaining?0:1)||done>planned-(remaining?1:0)||
            (spawn?!result.events?.some(event=>event.type==='RaidSpawned'&&event.simulationTime===result.elapsed):
              motion.phase!=='stopped'||done!==0||remaining!==command.seconds||boundary.effectiveTime!==result.elapsed):

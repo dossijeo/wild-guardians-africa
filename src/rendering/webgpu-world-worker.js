@@ -208,11 +208,11 @@ self.onmessage=async({data})=>{try{if(data?.kind!=='initialize')updateSharedCame
  if(data.kind==='presentation-input'||import.meta.env.DEV&&data.kind==='qa-presentation-input'){const prefix=data.kind==='presentation-input'?'presentation':'qa-presentation';try{if(phase!=='running'||!surface?.stream?.submitInput||!Number.isSafeInteger(data.id))throw Error('Presentation input unavailable');const result=await surface.stream.submitInput(data.inputId,data.command);postMessage({kind:prefix+'-result',id:data.id,result});}catch(error){if(data.command?.kind==='castAttack'&&typeof data.command.id==='string'){surface?.timelinePump?.cancelDeferred?.(`attack:${data.command.id}`);surface?.guardianAttack?.resolve(data.command.id,false);surface?.animalRoster?.resolveImpact(data.command.id,false);}postMessage({kind:prefix+'-error',id:data.id,message:String(error?.message??error)});}return;}
  if(import.meta.env.DEV&&data.kind==='qa-work-checkpoint'){try{if(phase!=='running'||!surface?.stream||!Number.isSafeInteger(data.id))throw Error('Work checkpoint unavailable');const sequence=surface.stream.status().sequence;postMessage({kind:'qa-work-checkpoint-result',id:data.id,result:surface.agricultureVfx.exportWorkCheckpoint(sequence)});}catch(error){postMessage({kind:'qa-work-checkpoint-error',id:data.id,message:String(error?.message??error)});}return;}
  if(data.kind==='inspect'&&data.restoredHomeSource){
-  const {actorId,animalId,at,exitRemaining}=data.restoredHomeSource,world=surface?.state;
+  const {actorId,animalId,at,exitRemaining,retreat}=data.restoredHomeSource,world=surface?.state;
   const id='worker-'+actorId,peer='animal-'+animalId,worker=world?.workers[0],animal=world?.raid?.animals[0];
   const restoredHomeSourceReady=phase==='running'&&world?.elapsed===at&&worker?.id===id&&
    worker.nativeRouteAdmission==='pending-raid-flight-resources'&&worker.hits===1&&worker.recoveryExitRemaining===exitRemaining&&
-   animal?.id===peer&&animal.hitsRemaining===1&&surface.workerRoster?.get(id)?.hasBakedWalking?.()===true&&
+   animal?.id===peer&&animal.hitsRemaining===(retreat===true?0:1)&&surface.workerRoster?.get(id)?.hasBakedWalking?.()===true&&
    surface.animalRoster?.get(peer)?.hasBakedWalking?.()===true;
   postMessage({kind:'inspection',id:data.id,restoredHomeSourceReady});return;
  }

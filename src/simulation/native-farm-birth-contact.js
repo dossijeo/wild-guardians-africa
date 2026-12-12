@@ -365,6 +365,14 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
     return falling?.state===state&&falling.raid===state.raid;
   }
 
+  function pendingCivilReturn(state){
+    const cut=publishedReturn,actorId=cut?.home.reference.actorId;
+    const worker=actorId&&state.workers.find(row=>row.id==='worker-'+actorId);
+    if(worker?.nativeRouteAdmission!=='pending-farm-arrival-resources'||worker.nativeRefugeSequence!==cut.sequence)return null;
+    if(state.elapsed!==cut.at||state.raid)throw Error('Farm birth return moved before its native Farm admission');
+    return {version:1,kind:23,actorId,worldBoundary:planner.nativeWorldResourceBoundary()};
+  }
+
   function capturedHomeProgram(state){
     const {worker,impact,flight}=falling;
     const execution=worker.nativeRouteAdmission==='native-home'&&planner.nativeHomeRouteExecution(worker.id);
@@ -443,6 +451,21 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
     const {worker,animal,marker}=source;
     const home={nativeSession:wasm.nav_intent_session(),actorId:marker.workerId,bodyId:workerBody};
     const route=planner.nativeAnimalCropState(animal.id);
+    if(marker.retreat){
+      const request=planner.nativeHomeRequestReference(worker.id);
+      if(falling||route?.mode!==1||!route.retreat||route.body!==animalBody||request?.bodyId!==workerBody||
+         request.flightRecoveryHit!==marker.hit||request.raidSpawnSequence!==marker.spawn)
+        throw Error('Restored Farm birth has no Home and Retreat pair');
+      const {retreat}=marker;
+      const hit=state.events.find(event=>event.id==='event-'+retreat.impact);
+      falling={state,raid:state.raid,worker,animal,spawn:marker.spawn,
+        impact:{home,hit:marker.hit,animalId:marker.animalId,body:animalBody},
+        approach:{fallEnd:marker.fallEnd,getUpEnd:marker.getUpEnd},
+        flight:{home:request,attack:nativeEntityNumericId(hit.attackId)},
+        retreat:{at:retreat.startTime,sequence:route.requestSequence,x:retreat.x,z:retreat.z,
+          phase:retreat.phase,started:retreat.departure>0}};
+      return;
+    }
     if(falling||route?.mode!==(marker.strike?5:1)||route.body!==animalBody||
        wasm.nav_farm_birth_contact_current(marker.workerId,workerBody,marker.hit)!==1)
       throw Error('Restored Farm birth has no retained worker or approach');
@@ -452,5 +475,5 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
       ...(marker.homeProgram?{restoredHome:{attackId:marker.strike.attackId,at:state.elapsed}}:{})};
   }
 
-  return {retain,ready:state=>!!pending(state),prepare,consume,approach,verify,workerFor,controlEvent,finishGetUp,requestHome,requestRestoredHome,planRetreat,beginRetreat,finishCivilReturn,active,checkpoint,restore};
+  return {retain,ready:state=>!!pending(state),prepare,consume,approach,verify,workerFor,controlEvent,finishGetUp,requestHome,requestRestoredHome,planRetreat,beginRetreat,finishCivilReturn,pendingCivilReturn,active,checkpoint,restore};
 }

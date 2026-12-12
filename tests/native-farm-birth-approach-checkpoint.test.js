@@ -393,3 +393,83 @@ test('Desert reload in Home18 admits the saved corridor and last Strike27 togeth
   await live?.close();
  }
 });
+
+test('Desert reload during Retreat acquires both corridors and returns to Idle without another hit',async()=>{
+ const origin=load(),retreatAt=stages[4][0],idleAt=stages.at(-1)[0];
+ let live,loaded,releaseHome,releaseRetreat,releaseFarm;
+ try{
+  live=await restore(origin,{drawCropCohort:false});
+  for(const cutAt of [retreatAt,21.999999999999744]){
+   await play(live,cutAt);
+   await untilProduction(live,()=>admitted(live,'animal-crop-route').length===4);
+   const snapshot=await live.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+   assert.equal(snapshot.saveAvailable,true);
+   const {state,saved}=prepareWorkerCheckpoint(snapshot,{slotId:origin.slotId,policy:{nativeAuthority:true},savedAt:123});
+   const cut=state.workerNativeAuthorityCheckpoint.encounter;
+   assert.equal(saved,true);
+   assert.equal(cut.version,11);
+   assert.equal(cut.retreat.departure,cutAt===retreatAt?0:29219);
+
+   let home,retreat,farm;
+   const heldHome=new Promise(resolve=>{releaseHome=resolve;});
+   const heldRetreat=new Promise(resolve=>{releaseRetreat=resolve;});
+   const heldFarm=new Promise(resolve=>{releaseFarm=resolve;});
+   loaded=await nativeProductionAuthority(state,{...savedNativeAuthorityOptions(serialize(state)),attach:false,emptyBeastPhysics:true,
+    async onReady(record){
+     if(record.kind==='home-route'){home=record;await heldHome;}
+     if(record.kind==='animal-crop-route'){retreat=record;await heldRetreat;}
+     if(record.kind==='farm-arrival'){farm=record;await heldFarm;}
+    }});
+   await loaded.command({kind:'pause',reason:'loading-reveal'});
+   await loaded.attach();
+   await untilProduction(loaded,()=>!!home);
+   assert.equal(admitted(loaded,'animal-crop-route').length,0);
+   assert.equal((await advance(loaded)).stepsExecuted,0);
+   assert.equal(loaded.snapshot().elapsed,cutAt);
+   releaseHome();
+   await untilProduction(loaded,()=>home.committed);
+   await loaded.present();await home.packet.presented;
+   await untilProduction(loaded,()=>!!retreat);
+   assert.equal((await advance(loaded)).stepsExecuted,0);
+   assert.equal(loaded.snapshot().elapsed,cutAt);
+   releaseRetreat();
+   await untilProduction(loaded,()=>retreat.committed);
+   await loaded.present();await retreat.packet.presented;
+   const startup=await publishEncounterMotionStartup({cut:encounterMotionStartup(state),runtime:{submit:loaded.command},isCurrent:()=>true,
+    client:{inspect:()=>({drawExecution:{consumer:loaded.host.inspect()}})}});
+   assert.equal(startup.animal.nativeAnimalCrop.endTime,cut.retreat.endTime);
+   assert.equal(startup.home.nativeHome.endTime,cut.homeProgram.endTime);
+   assert.equal(startup.animal.relativeTime,0);
+   assert.equal(startup.home.relativeTime,0);
+   const repeat=await loaded.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+   assert.deepEqual(repeat.nativeAuthorityCheckpoint.encounter,cut);
+
+   await loaded.command({kind:'resume',reason:'loading-reveal'});
+   const raidEnd=22.019999999999744;
+   const {events}=await play(loaded,raidEnd,{resumedStrike:3});
+   await untilProduction(loaded,()=>!!farm);
+   const beforeFarm=await loaded.command({kind:'snapshot'});
+   assert.equal(beforeFarm.elapsed,raidEnd);
+   assert.equal(farm.committed,false);
+   releaseFarm();
+   await untilProduction(loaded,()=>farm.committed);
+   const afterFarm=await loaded.command({kind:'snapshot'});
+   assert.equal(afterFarm.elapsed,raidEnd);
+   events.push(...(await play(loaded,idleAt,{resumedStrike:3})).events);
+   assert.deepEqual(events.filter(e=>['AnimalLogicalHit','WorkerHit','AnimalRetreating','RaidEnded'].includes(e.type))
+    .map(e=>[e.type,e.simulationTime]),[
+     ...(cut.retreat.departure?[]:[['AnimalRetreating',21.079999999999764]]),
+     ['RaidEnded',raidEnd],
+    ]);
+   await untilProduction(loaded,()=>admitted(loaded,'idle-cycle').length===1);
+   const [idle]=admitted(loaded,'idle-cycle');
+   await loaded.present();await idle.packet.presented;
+   assert.equal(loaded.snapshot().structures[0].hp,540);
+   assert.equal(loaded.snapshot().workers[0].status,'idle');
+   assert.equal(loaded.snapshot().workers[0].hits,1);
+   assert(!loaded.snapshot().raid);
+   assert.deepEqual(loaded.faults,[]);
+   await loaded.close();loaded=null;
+  }
+ }finally{releaseHome?.();releaseRetreat?.();releaseFarm?.();await loaded?.close();await live?.close();}
+});

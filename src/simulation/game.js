@@ -2263,6 +2263,8 @@ export function advanceReal(s,seconds,nav,options={}) {
     if(onClockSegment&&s.elapsed>start)onClockSegment({start,end:s.elapsed,realDuration:(s.elapsed-start)/speed,rate:speed});
     if(onTick)onTick();
     if(stopped)return Promise.resolve({nightHome:stopped.nightHome,remainingSeconds:left+stopped.remainingSeconds/speed});
+    const farmReturn=nav.nativeFarmBirthContact?.pendingCivilReturn(s);
+    if(farmReturn)return Promise.resolve({centerMotionPublication:farmReturn,remainingSeconds:left>1e-9?left:0});
     if(strikeBudget>1e-9&&strikeBudget<=naturalBudget&&step===span&&
        options.centerStrikeEndpoint?.()?.arrived===true){
       const tail=naturalBudget-budget;

@@ -306,6 +306,23 @@ test('a restored GetUp exit waits for both resident rigs before starting timed p
  assert.deepEqual(f.calls,[['graphics',f.ports[1]],['source',f.ports[0]]]);
 });
 
+test('a restored Home and Retreat pair also waits before transferring the resource ports',async()=>{
+ const f=setup(),checked=deferred(),confirmed=deferred();
+ f.options.restoredRetreat={at:21.06,actorId:31,home:{actorId:21,exitRemaining:0}};
+ f.options.client.inspect=options=>{
+  assert.deepEqual(options,{restoredHomeSource:{actorId:21,animalId:31,at:21.06,exitRemaining:0,retreat:true}});
+  checked.resolve();
+  return confirmed.promise;
+ };
+ const ready=attachWebGpuNativeResources(f.options);
+ await checked.promise;
+ assert.deepEqual(f.calls,[]);
+ confirmed.resolve({restoredHomeSourceReady:true});
+ f.ack.resolve({version:1,session:'s'});
+ assert.deepEqual(await ready,{version:1,session:'s'});
+ assert.deepEqual(f.calls,[['graphics',f.ports[1]],['source',f.ports[0]]]);
+});
+
 test('cancelling the restored rig wait leaves the resource ports unallocated',async()=>{
  const f=setup(),controller=new AbortController(),inspection=deferred();
  f.options.restoredHome=restoredHome;

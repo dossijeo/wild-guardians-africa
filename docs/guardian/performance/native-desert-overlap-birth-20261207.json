@@ -781,5 +781,111 @@
     "diagnostics": ["node .cache/flee-mixed/retreat-checkpoint-proof/probe-retreat-storage.mjs", "node .cache/flee-mixed/retreat-checkpoint-proof/probe-retreat-checkpoint.mjs"],
     "pending": "Wire native cold admission and owner transfer through the authority and Draw ports. Validate a normal Continue through the first joint submit and the resume through Idle21, with the original last impact still applied."
   },
-  "boundary": "Production WASM, Game, authority and Draw deterministically reproduce WorkerHit, the three center impacts, Home18, direct Retreat, the civil return and Idle after the harness selects this overlapping birth. Checkpoints restore the first acquired approach, all three Strike27 actions before Home18, Home18 with the third strike still active, the acquired Farm return and Idle. Ordinary selection, checkpoints with acquired Retreat, and real GPU remain open."
+  "farmBirthRetreatCheckpointContinue": {
+    "scope": "Ordinary Continue with the saved, selected overlapping birth. Two product WebGPU runs in Edge on GTX 1660. The Vite QA overlay observes the actual submitted packet and confirmed events. It does not choose routes or advance the clock.",
+    "verification": "The WebGPU Worker product build completed. The extended Node selection passed 306 of 307, including all seven checkpoint regressions. The only failure was the 5 ms animal run download retry assertion under parallel load. The isolated animal roster suite passed 76 of 76.",
+    "cpu": {
+      "checkpointCuts": [
+        21.059999999999764,
+        21.079999999999764,
+        21.119999999999763,
+        21.359999999999758,
+        21.579999999999753,
+        21.979999999999745,
+        21.999999999999744
+      ],
+      "receiptSha256": "ddb570d45fd217616c884b365e8ad3db1214c7fa63de77cece3e56109eb59f2d",
+      "finalHp": 540,
+      "workerHits": 1,
+      "raidEndedAt": 22.019999999999744,
+      "idleAt": 25.819999999999663,
+      "tests": "tests/native-farm-birth-approach-checkpoint.test.js"
+    },
+    "standaloneSha256": "fbdc436d859f936ad1b24dcd36cff482884bc5d54cd048c94cacae6808c57f45",
+    "pthreadSha256": "2e95019851cafd72d306b0d041f54dcdce766fe53286c464e49737b5ca1ba97a",
+    "browser": [
+      {
+        "cut": 0,
+        "threadsRequested": false,
+        "savedAt": 21.059999999999764,
+        "backend": "WebGPU",
+        "adapter": "nvidia turing",
+        "jointSubmit": {
+          "sequence": 101,
+          "clock": 21.059999999999764,
+          "paused": true,
+          "homeBody": 1,
+          "retreatBody": 2,
+          "homeAge": 0,
+          "retreatAge": 0,
+          "retreatEnd": 22.00550257231665
+        },
+        "facts": [
+          {
+            "type": "AnimalRetreating",
+            "at": 21.079999999999764
+          },
+          {
+            "type": "RaidEnded",
+            "at": 22.009999999999778
+          }
+        ],
+        "farm": {
+          "holdAt": 22.009999999999778,
+          "requestedAt": 22.009999999999778,
+          "body": 1,
+          "deadline": 25.819999939947436
+        },
+        "idle": {
+          "sequence": 133,
+          "clock": 27.559999999999857,
+          "body": 1,
+          "farmEndpoint": 25.819999939947436,
+          "homeAndRetreatAbsent": true
+        },
+        "authorityFault": null,
+        "sha256": "56a49c67441f88a93be0d8327e1e8e80eb544a9f866bd0bb4658800bae639c7c"
+      },
+      {
+        "cut": 3,
+        "threadsRequested": true,
+        "savedAt": 21.359999999999758,
+        "backend": "WebGPU",
+        "adapter": "nvidia turing",
+        "jointSubmit": {
+          "sequence": 84,
+          "clock": 21.359999999999758,
+          "paused": true,
+          "homeBody": 1,
+          "retreatBody": 2,
+          "homeAge": 0,
+          "retreatAge": 0,
+          "retreatEnd": 22.00550257231665
+        },
+        "facts": [
+          {
+            "type": "RaidEnded",
+            "at": 22.009999999999767
+          }
+        ],
+        "farm": {
+          "holdAt": 22.009999999999767,
+          "requestedAt": 22.009999999999767,
+          "body": 1,
+          "deadline": 25.8199999399474
+        },
+        "idle": {
+          "sequence": 112,
+          "clock": 27.90999999999985,
+          "body": 1,
+          "farmEndpoint": 25.8199999399474,
+          "homeAndRetreatAbsent": true
+        },
+        "authorityFault": null,
+        "sha256": "2db72fd8771ea8e49579934fb65d9108ecfde3d646056ec592575e29a77886d3"
+      }
+    ],
+    "limitations": "Ordinary selection of the preceding overlapping birth, loss of Draw during this reload, and the other five hardware checkpoint cuts are outside this receipt."
+  },
+  "boundary": "Production WASM, Game, authority and Draw deterministically reproduce WorkerHit, the three center impacts, Home18, direct Retreat, the civil return and Idle after the harness selects this overlapping birth. Checkpoints restore the first acquired approach, all three Strike27 actions before Home18, Home18 with the third strike still active, the acquired Farm return and Idle. Ordinary selection of the overlapping birth and device replacement during this reload remain open. The dedicated Continue receipt covers acquisition of the Retreat checkpoint and two hardware runs."
 }

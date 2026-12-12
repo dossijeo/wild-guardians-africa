@@ -5158,10 +5158,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       throw Error('Restored civil Farm did not regain its native clock');
      restoringCivilFarm=false;
     }
-    if(restoringFarmBirth&&savedEncounter.homeProgram&&lastNative?.kind==='animal-crop-strike'&&lastNative.status==='committed'&&
+    if(restoringFarmBirth&&savedEncounter.homeProgram&&savedEncounter.strike&&lastNative?.kind==='animal-crop-strike'&&lastNative.status==='committed'&&
        nativeFarmBirthContact.requestRestoredHome(game)&&planner.commitNativeCausalClock({paused:true}).status!=='committed')
      throw Error('Restored Farm birth Home lacks its paused declaration clock');
-    if(restoringFarmBirth&&lastNative?.kind===(savedEncounter.homeProgram?'home-route':savedEncounter.strike?'animal-crop-strike':'animal-crop-route')&&lastNative.status==='committed'){
+    const restoredBirthKind=savedEncounter?.retreat?'animal-crop-route':savedEncounter?.homeProgram?'home-route':
+      savedEncounter?.strike?'animal-crop-strike':'animal-crop-route';
+    if(restoringFarmBirth&&lastNative?.kind===restoredBirthKind&&lastNative.status==='committed'){
      if(!['committed','unchanged'].includes(planner.commitNativeCausalClock({paused:!!game.pauses.length||!!game.result}).status))
       throw Error('Restored Farm birth did not regain its native clock');
      restoringFarmBirth=false;
@@ -5290,6 +5292,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        {worker:restoredHomeAtSavedCut,flight:openingFlight,resources:nativeResourcePreparation,consumer:nativeIntentControl}:null;
      const runSteps=first=>{
        if(restoringFarmFlight||restoringCivilFarm||restoringFarmBirth){stepsExecuted=0;return;}
+       const farmReturn=nativeFarmBirthContact?.pendingCivilReturn(game);
+       if(farmReturn)return nativeProduction.wake('worker-'+farmReturn.actorId).then(result=>{
+         if(result?.status!=='committed'||nativeFarmBirthContact.pendingCivilReturn(game))
+           throw Error('Farm birth return requires its native Farm before advancing');
+         return runSteps(first);
+       });
        if(savedFlight?.marker.strike&&restoredAnimal&&planner.nativeAnimalCropState(restoredAnimal.id)?.mode===5){stepsExecuted=0;return;}
        if(first===0&&homeAtNight){
          stepsExecuted=0;
@@ -5314,7 +5322,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
              return;
            }
            if(stopped?.centerMotionPublication){
-             if(([2,4,24].includes(stopped.centerMotionPublication.kind)||stopped.centerMotionPublication.phase==='endpoint'&&
+             if(([2,4,23,24].includes(stopped.centerMotionPublication.kind)||stopped.centerMotionPublication.phase==='endpoint'&&
                  stopped.centerMotionPublication.kind===27||stopped.centerMotionPublication.phase==='successor'&&
                  stopped.centerMotionPublication.kind===26)&&!stopped.remainingSeconds)completeStep(i);
              else stepsExecuted=i;

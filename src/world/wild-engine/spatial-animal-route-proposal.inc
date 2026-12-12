@@ -388,9 +388,16 @@ extern "C" EMSCRIPTEN_KEEPALIVE int nav_center_encounter_home(double worker,doub
  if(found==s.activeIntents.end()||!found->second.animalRouteRequest||found->second.animalRouteRequest->sequence!=uint64_t(sequence))return -2;
  return centerEncounterHome(s,found->second,*found->second.animalRouteRequest,uint64_t(worker),uint64_t(assignment),uint64_t(event))?1:0;
 }
+static int proveColdRetreatProgram(const IntentState&,const NativeAnimalRouteRequest&,const FarmBirthSavedRetreatProgram&,RouteSlot&);
+static bool coldRetreatRouteCurrent(const IntentState&,const PendingNativeMotionDraft&,const RouteSlot*);
 static int prepareAnimalRouteDraft(IntentState& s,const ActiveIntent& intent,
     const std::shared_ptr<const NativeAnimalRouteRequest>& q,PendingNativeMotionDraft& d,double at){
  d.animalRouteSource=q;d.body=q->body;d.slot=intent.slot;d.generation=intent.generation;
+ const auto& birth=s.farmBirthContact;
+ if(birth&&birth->retreat==q&&birth->restoredRetreat){
+  const int result=proveColdRetreatProgram(s,*q,*birth->restoredRetreat,d.route);
+  d.topology=lazy_route_revision();return result;
+ }
  const auto& gate=q->collapsingGateSource;
  if(gate){
    const auto& predecessor=s.finishedAnimalStrikes;
@@ -488,10 +495,14 @@ static bool prepareAnimalPeerDetour(IntentState& s,const ActiveIntent& intent,
 }
 
 static void captureAnimalRouteDraft(PendingNativeMotionDraft& d,uint64_t intents){
- captureNativeMotionRows(d);const auto& r=d.route;
+ const auto& birth=state().farmBirthContact;
+ const bool cold=birth&&birth->restoredRetreat&&birth->retreat==d.animalRouteSource;
+ captureNativeMotionRows(d,cold?std::optional<double>{d.animalRouteSource->at}:std::nullopt);const auto& r=d.route;
+ if(cold)for(size_t row=0;row<d.rows.size();row+=16)d.rows[row+4]=sampleRouteTiming(r,d.rows[row])[3];
  const auto& q=*d.animalRouteSource;
  const double length=r.distances.empty()?0:r.distances.back();
- d.header={1,double(r.actor),double(d.body),double(d.generation),double(nextGateRouteGeneration(d.generation)),double(r.profile),0,r.radius,r.originX,r.originZ,r.startTime,routeTimeAtDistance(r,length),length,r.speed,r.runDistance,r.runSpeed,0,1,double(r.points.size()/2),double(d.rows.size()/16),double(d.slot),double(q.sequence),q.at,double(intents)};
+ const auto cut=cold?sampleRouteTiming(r,q.at):std::array<double,18>{};
+ d.header={1,double(r.actor),double(d.body),double(d.generation),double(nextGateRouteGeneration(d.generation)),double(r.profile),0,r.radius,cold?q.x:r.originX,cold?q.z:r.originZ,cold?q.at:r.startTime,routeTimeAtDistance(r,length),length-cut[2],r.speed,r.runDistance-cut[12],r.runSpeed,0,1,double(r.points.size()/2),double(d.rows.size()/16),double(d.slot),double(q.sequence),q.at,double(intents)};
 }
 static std::shared_ptr<const NativeHomeResourceRequest> currentCarryFlightHome(const IntentState& s,uint64_t worker,uint64_t sequence){
  const auto found=s.activeIntents.find(worker);
@@ -537,6 +548,8 @@ static int stageAnimalRoute(double actor,double session,double requestSequence,
  const auto& intent=found->second;const auto q=intent.animalRouteRequest;
  if(q->sequence!=uint64_t(requestSequence)||s.restoredEncounterWorker&&
     s.restoredEncounterWorker->approach==q&&!restoredEncounterApproachCurrent(s,*q))return -2;
+ const auto& birth=s.farmBirthContact;
+ if(birth&&birth->restoredRetreat&&birth->retreat==q&&!farmBirthRetreatHome(s,*birth))return -2;
  PendingNativeMotionDraft d;d.route.points=s.routeSlots[intent.slot].points;
  int result=prepareAnimalRouteDraft(s,intent,q,d,s.effectiveTime);
  bool alternatePath=false;
@@ -605,7 +618,11 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_route_proposal_revalidate(double session,dou
  if(result!=1)return result;
  auto& next=*p.animalRoute;if(next.animalRouteSource!=old.animalRouteSource){clearWorldMutationProposal(p);return -2;}
  next.previousAnimal=NativeAnimalRouteOrigin{old.header,uint64_t(ticket)};
- next.timeTranslation={2,ticket,double(p.ticket),old.header[10],old.header[11],next.header[10],next.header[11],sameNativeMotionDraft(old,next)?1.:0.,1,sameNativeMotionDraft(old,next,true)?1.:0.,1};return 1;
+ const auto& birth=s.farmBirthContact;
+ const bool cold=birth&&birth->restoredRetreat&&birth->retreat==next.animalRouteSource;
+ const bool exact=sameNativeMotionDraft(old,next);
+ const bool projection=cold?exact&&old.header[10]==next.header[10]&&old.header[11]==next.header[11]:sameNativeMotionDraft(old,next,true);
+ next.timeTranslation={2,ticket,double(p.ticket),old.header[10],old.header[11],next.header[10],next.header[11],exact?1.:0.,1,projection?1.:0.,1};return 1;
 }
 EMSCRIPTEN_KEEPALIVE const double* nav_animal_route_proposal_time_translation_ptr(double session,double ticket){const auto& p=state().barrierProposal;return p.pending&&p.kind==26&&p.animalRoute&&session==double(p.session)&&ticket==double(p.ticket)&&p.animalRoute->timeTranslation[0]==2?p.animalRoute->timeTranslation.data():nullptr;}
 EMSCRIPTEN_KEEPALIVE int nav_animal_route_proposal_commit_bound(double session,double ticket,double sequence,double time,double clockSequence,double preparedTicket){
@@ -640,7 +657,8 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_route_proposal_commit_bound(double session,d
   const auto* worker=farmBirthRetreatHome(s,*birth);
   const auto [attack,ticket]=farmBirthHomeStrikeIdentity(*birth);
   double overlap;
-  if(!worker||!attack||!found->second.retreat||source.body!=birth->animalBody||
+  if(birth->restoredRetreat?!coldRetreatRouteCurrent(s,pending,worker):
+     !worker||!attack||!found->second.retreat||source.body!=birth->animalBody||
      !finished||finished->attack!=attack||finished->ticket!=ticket||finished->at!=source.at||
      source.x!=finished->x||source.z!=finished->z||source.heading!=finished->yaw||source.phase!=finished->phase||
      reservationConflict({worker},{&pending.route},worker->radius+source.radius,s.effectiveTime,overlap)){
@@ -669,6 +687,8 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_route_proposal_commit_bound(double session,d
  if(preparedTicket==ticket)binding->prepared=binding->actual;
  else if(pending.previousAnimal&&preparedTicket==double(pending.previousAnimal->ticket)&&pending.timeTranslation[9]==1)binding->prepared=*pending.previousAnimal;
  else return -9;
+ if(auto& birth=s.farmBirthContact;birth&&birth->restoredRetreat&&birth->retreat==pending.animalRouteSource)
+  birth->retreatHome=farmBirthRetreatHome(s,*birth)->homeBinding;
  auto d=std::move(pending);clearWorldMutationProposal(s.barrierProposal);auto& intent=found->second;
  d.route.active=true;d.route.generation=nextGateRouteGeneration(d.generation);d.route.reserved=true;d.route.reservationBody=d.body;
  releaseRoute(s,intent);s.routeSlots[d.slot]=std::move(d.route);s.reservedBodies.emplace(d.body,d.slot);s.residencyPinRevision++;
@@ -875,6 +895,13 @@ EMSCRIPTEN_KEEPALIVE int nav_flight_crop_proposal_clear(double session,double ti
  const auto w=s.activeIntents.find(uint64_t(worker)),a=s.activeIntents.find(uint64_t(animal));
  if(w==s.activeIntents.end()||a==s.activeIntents.end()||!w->second.home||w->second.animal||!a->second.animal)return -2;
  const auto& wi=w->second;const auto& ai=a->second;
+ if(const auto& birth=s.farmBirthContact;birth&&birth->restoredRetreat){
+  if(birth->animal!=uint64_t(animal)||!birth->flightHome||birth->flightHome->actor!=uint64_t(worker)||
+     birth->flightHome->raidSpawnSequence!=uint64_t(event))return -2;
+  if(p.kind==18)return p.home&&coldRetreatHomeCurrent(s,*p.home)?1:0;
+  return p.animalRoute&&p.animalRoute->animalRouteSource==birth->retreat&&
+    coldRetreatRouteCurrent(s,*p.animalRoute,farmBirthRetreatHome(s,*birth))?1:0;
+ }
  if(const auto& birth=s.farmBirthContact;birth&&birth->restoredHome&&p.kind==18&&
     birth->animal==uint64_t(animal)&&wi.homeRequest&&birth->flightHome==wi.homeRequest&&p.home&&
     p.home->homeRequestSource==wi.homeRequest&&event==double(wi.homeRequest->raidSpawnSequence))

@@ -46,10 +46,13 @@ static const RouteSlot* recoveredFlightHomePeer(const IntentState& s,const Nativ
     q->workerBody!=source.body||q->hit!=source.flightRecoveryHit||q->resultX!=source.x||q->resultZ!=source.z)return nullptr;
  return recoveredFlightApproach(s,*q);
 }
+static bool proveColdRetreatHome(const IntentState&,PendingNativeMotionDraft&);
+static bool coldRetreatHomeCurrent(const IntentState&,const PendingNativeMotionDraft&);
 static bool proveRecoveredFlightHome(const IntentState& s,PendingNativeMotionDraft& draft){
  const auto& source=*draft.homeRequestSource;
  if(!draft.route.gateReservations.empty())return false;
  if(const auto& birth=s.farmBirthContact;birth&&birth->flightHome.get()==&source){
+  if(birth->restoredRetreat)return proveColdRetreatHome(s,draft);
   const auto* strike=farmBirthFlightStrike(s,&source);
   if(!strike)return false;
   if(!farmBirthFlightRouteClear(s,draft.route,&source,birth->animalBody))return false;
@@ -96,14 +99,14 @@ static bool restoreHomeOpeningDraft(const IntentState& s,PendingNativeMotionDraf
 // Verify the original program in the active world before recreating any
 // resources. The saved pose is a sample of the program at this authority's
 // clock; only the renderer's rows may start at the cut.
-static int proveFarmBirthSavedHome(const IntentState& s,const RestoredEncounterWorker& worker,
+static int proveFarmBirthHomeProgram(const IntentState& s,const RestoredEncounterWorker& worker,
     uint64_t animalBody,double homeX,double homeZ,double getUpEnd,double strikeEnd,
     const FarmBirthSavedHomeProgram& saved,RouteSlot& route){
  if(spatial_world_biome()!=1||!s.gates.empty()||spatial_body_count()!=2||
     worker.body==animalBody||!coordinate(homeX)||!coordinate(homeZ)||
     !coordinate(saved.x)||!coordinate(saved.z)||!std::isfinite(saved.yaw)||
     !std::isfinite(saved.at)||saved.at<getUpEnd||saved.at-getUpEnd>.020000001||
-    saved.at>s.effectiveTime||s.effectiveTime>=strikeEnd||strikeEnd>=saved.end||
+    saved.at>s.effectiveTime||s.effectiveTime>strikeEnd||strikeEnd>=saved.end||
     !std::isfinite(saved.end)||!std::isfinite(saved.runPhase)||saved.runPhase<0||
     !std::isfinite(saved.walkPhase)||saved.walkPhase<0||
     !std::isfinite(saved.carryPhase)||saved.carryPhase<0||
@@ -145,6 +148,12 @@ static int proveFarmBirthSavedHome(const IntentState& s,const RestoredEncounterW
  return 1;
 }
 
+static int proveFarmBirthSavedHome(const IntentState& s,const RestoredEncounterWorker& worker,
+    uint64_t animalBody,double homeX,double homeZ,double getUpEnd,double strikeEnd,
+    const FarmBirthSavedHomeProgram& saved,RouteSlot& route){
+ if(s.effectiveTime>=strikeEnd)return -1;
+ return proveFarmBirthHomeProgram(s,worker,animalBody,homeX,homeZ,getUpEnd,strikeEnd,saved,route);
+}
 static int stageHomeRoute(double actor,double session,double sourceSequence,const std::vector<double>* openingCut=nullptr){
  auto& s=state();if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -4;
  if(!integer(actor)||session!=double(s.session)||!integer(sourceSequence))return -1;
@@ -162,7 +171,8 @@ static int stageHomeRoute(double actor,double session,double sourceSequence,cons
  if(saved){
   const auto* strike=farmBirthFlightStrike(s,d.homeRequestSource.get());
   const RestoredEncounterWorker worker{h.body?uint64_t(actor):0,h.body,birth->hit,h.x,h.z,h.yaw,h.runPhase,h.walkPhase,h.carryPhase,h.runRemaining,true};
-  result=strike?proveFarmBirthSavedHome(s,worker,birth->animalBody,h.homeX,h.homeZ,birth->getUpEnd,strike->header[16],*saved,d.route):-2;
+  result=birth->restoredRetreat?proveFarmBirthHomeProgram(s,worker,birth->animalBody,h.homeX,h.homeZ,birth->getUpEnd,s.effectiveTime,*saved,d.route):
+    strike?proveFarmBirthSavedHome(s,worker,birth->animalBody,h.homeX,h.homeZ,birth->getUpEnd,strike->header[16],*saved,d.route):-2;
  }else if(d.homeRequestSource&&!d.homeRequestSource->restoredHomePath.empty())
   d.route.points=d.homeRequestSource->restoredHomePath;
  else{
@@ -301,7 +311,8 @@ EMSCRIPTEN_KEEPALIVE int nav_home_route_proposal_commit_bound(double session,dou
  }
  if(birthFlight){
   const auto* strike=farmBirthFlightStrike(s,d.homeRequestSource.get());
-  if(!strike||d.centerFlight.animal!=strike->source()||d.centerFlight.readyAt!=s.effectiveTime||
+  if(birth->restoredRetreat?(!coldRetreatHomeCurrent(s,d)||d.centerFlight.animal!=birth->retreat||d.centerFlight.readyAt!=s.effectiveTime):
+     !strike||d.centerFlight.animal!=strike->source()||d.centerFlight.readyAt!=s.effectiveTime||
      !farmBirthFlightRouteClear(s,d.route,d.homeRequestSource.get(),birth->animalBody)){
    clearWorldMutationProposal(s.barrierProposal);return -2;
   }

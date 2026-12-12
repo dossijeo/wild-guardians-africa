@@ -367,19 +367,28 @@ async function installWorkerGame(owner,ownerState,navigation,{visualRecovery=nul
      if(nativeIntentControlChannel){
         const isCurrent=()=>owner===world&&ownerState===state&&!owner.disposed&&owner.webGpuWorld?.client===gpuClient;
         let initialSequence=nativeStartupNeedsFrame?initial.sequence:null;
-        if(encounterCut?.recoveryHit){
-         // Attaching native control declares the restored wounded Home. Its
-         // pending worker must reach Surface before the resource request starts.
+        if(encounterCut?.retreat){
+         const paused=await runtime.submit({kind:'pause',reason:'loading-reveal'});
+         if(paused.rejection||paused.elapsed!==encounterCut.at)throw Error(paused.rejection??'Retreat startup moved the saved clock');
+        }
+        if(encounterCut?.recoveryHit||encounterCut?.retreat){
+         // Attaching native control declares the restored Home. Surface needs
+         // the pending worker publication before preparing that route.
          const source=await runtime.submit({kind:'snapshot'});
          if(source.elapsed!==encounterCut.at)throw Error('Encounter Home startup moved the saved clock');
          initialSequence=source.sequence;
         }
         await attachWebGpuNativeResources({client:gpuClient,runtime,initialSequence,isCurrent,
-          ...(mixedCut?.homeRecovery?{restoredHome:mixedCut,signal:owner.loading?.signal}:{})});
+          ...(mixedCut?.homeRecovery?{restoredHome:mixedCut,signal:owner.loading?.signal}:{}),
+          ...(encounterCut?.retreat?{restoredRetreat:encounterCut,signal:owner.loading?.signal}:{})});
         if(mixedCut)await publishSettledMixedFlightStartup({client:gpuClient,runtime,cut:mixedCut,isCurrent,signal:owner.loading?.signal});
         if(gateRouteCut)await publishShelteredGateRouteStartup({client:gpuClient,runtime,cut:gateRouteCut,isCurrent,signal:owner.loading?.signal});
         if(strikeCut)await publishShelteredCenterStrikeStartup({client:gpuClient,runtime,cut:strikeCut,isCurrent,signal:owner.loading?.signal});
         if(encounterCut)await publishEncounterMotionStartup({client:gpuClient,runtime,cut:encounterCut,isCurrent,signal:owner.loading?.signal});
+        if(encounterCut?.retreat&&!deferClock){
+         const resumed=await runtime.submit({kind:'resume',reason:'loading-reveal'});
+         if(resumed.rejection)throw Error(resumed.rejection);
+        }
         if(civilHomeCut)await publishCivilHomeStartup({client:gpuClient,runtime,cut:civilHomeCut,isCurrent,signal:owner.loading?.signal});
         if(civilFarmCut)await publishCivilFarmGateStartup({client:gpuClient,runtime,cut:civilFarmCut,isCurrent,signal:owner.loading?.signal});
        if(!early&&nativeStartupNeedsFrame)await runtime.activateClock();
