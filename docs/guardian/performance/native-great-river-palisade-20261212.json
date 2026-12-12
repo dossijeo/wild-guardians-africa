@@ -573,7 +573,9 @@
         "clock": 393.80181618886166, "routeAge": 0.009999999776482582, "raidEndedAt": 398.1418161888577},
       "lossAfterGoBeforeSubmit": {"retreatTicket": 10, "ruinTicket": 11, "ruinAt": 393.3018161888621,
         "replacementFrame": 1, "clock": 393.451816188862, "routeAge": 0.1599999964237213, "raidEndedAt": 397.6418161888582},
-      "scope": "The frame proof checks the prepared template identity and the acquired route clock separately. The deterministic Host restores both disk cuts at the saved clock and emits the ruin only when still due. Physical reload and loss before READY were not exercised in this receipt."
+      "lossBeforeReady": {"retreatTicket": 10, "cancelledRuinTicket": 11, "retryRuinTicket": 12, "replacementFrame": 1,
+        "clock": 393.8918161888616, "routeAge": 0, "firstRuinFrame": 4, "ruinAt": 393.9018161888616, "raidEndedAt": 398.2418161888576},
+      "scope": "The frame proof checks the prepared template identity and the acquired route clock separately. The deterministic Host restores both disk cuts at the saved clock and emits the ruin only when still due. Physical reload remains untested."
     },
     "limits": "The gate must survive until the animal spends its last hit. The 40 HP case still needs a successor after the first gate ruin. At the collision-certified attack pose, the ordinary Game control chooses wall 6 instead of wall 16 from the rejected pose. Both controls select their own target through the unchanged Game rules."
   },
