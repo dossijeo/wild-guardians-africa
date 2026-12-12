@@ -1036,5 +1036,26 @@
     "sha256": "fb9290f875c4b8279160fb97886d3abcb115ffad1c6e5c2ae5f5e4f37b2b5383",
     "limitations": "Single qualifying unpaused injection. A second save completed the encounter but no joint frame was submitted within the harness's injection window. The receipt does not measure cadence or account for resource destruction by device identity."
   },
+  "retreatContinueHomeOnlyLossOpen": {
+    "scope": "The same public Continue flow in NVIDIA WebGPU. The harness destroys Draw immediately after a Home-only GPU queue submit at the paused save time, before any Retreat binding is submitted.",
+    "instrumentedCase": {
+      "frameSequence": 94,
+      "clock": 21.059999999999764,
+      "ticket": 2,
+      "homeBodyId": 1,
+      "production": "suspended",
+      "homePreparation": "committed",
+      "resourceEndpointTerminal": true,
+      "resourceCallbacksSettled": true,
+      "terminalWorkerRoute": null,
+      "publicationFloor": 18,
+      "checkpointBase": 1,
+      "lastReceived": 17,
+      "lastAcknowledged": 11,
+      "sha256": "d91ff386881013ccdd3f1b0dd9b1a1874a957dab5235869bf95ffccedfec0386"
+    },
+    "firstCaseSha256": "cdf4daca153f84cd1bd620e527d17f7553aec03f14574d58e85722b67fc349e7",
+    "outcome": "Hosted enters ordinary checkpoint renewal after the authority returns no terminal route. markVisualLost is still pending at the end of both harness observations, with the save clock unchanged and Continue still loading. No replacement frame was observed."
+  },
   "boundary": "Production WASM, Game, authority and Draw reproduce one WorkerHit, three center impacts, Home18, direct Retreat, the civil return and Idle. Checkpoints restore the first acquired approach, all three Strike27 actions before Home18, Home18 with the third strike still active, the acquired Farm return and Idle. Separate Continue receipts cover Retreat and the pending civilian Farm. Draw replacement is verified around Stop24 acquisition, during the first joint Home18 and Retreat26 submit on Continue, and at one unpaused submit with both routes advancing."
 }

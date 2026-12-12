@@ -1,5 +1,7 @@
 # Seguimiento de cierre de A6
 
+Sigue abierto el relevo de Desierto si Draw se pierde tras enviar Home18 y antes del primer envío de Retreat26. En dos aperturas NVIDIA se retiró el preparador y el reloj guardado se conservó. La autoridad no devolvió un corredor terminal y Hosted quedó esperando renovar el checkpoint por el canal del Draw perdido. El arnés no observó ningún cuadro de reemplazo. [Recibo del corte incompleto](performance/native-desert-overlap-birth-20261207.json).
+
 Con Home18 y Retreat26 ya en marcha en Desierto, NVIDIA perdió Draw tras el envío a 21,16 s. El cuadro 1 del sustituto presentó los mismos cuerpos, corredores y ticket 4 a 21,21 s. El tiempo de ejecución de ambos corredores avanzó de 0,10 a 0,15 s. La partida confirmó un solo `RaidEnded` a 22,01 s y presentó Farm23 e Idle21. [Recibo del corte en marcha](performance/native-desert-overlap-birth-20261207.json).
 
 Continuar en Desierto recupera Home18 y Retreat26 juntos si Draw se pierde al enviar el primer cuadro de la recarga. En NVIDIA el sustituto presentó ambos cuerpos a edad cero, con el ticket 4 y el reloj pausado a 21,06 o 21,36 s. Game emitió un único `RaidEnded` y volvió a Farm23 e Idle21. El nuevo paquete de Farm conserva las escrituras pendientes del transporte y exige permiso de Home solo si el dibujo usa ese reloj. [Recibo](performance/native-desert-overlap-birth-20261207.json).
