@@ -478,6 +478,12 @@
       "oldWallRemovalCut": {"oldProxy": 4, "at": 388.74852350580534, "end": 388.7685235058053, "existingNativeStageResult": -2, "pendingTicket": false, "unchangedStrikeClockWorldAndProxy": true},
       "control": "The isolated declaration certifies the corridor with the two current wall identities. The Host then admits the neighboring Route26 and Strike27 at a published approach endpoint. The old wall removal was only staged for the rejection control. The experiment stops before mutating the wall."
     },
+    "isolatedNativeRemoval": {
+      "wasmSha256": "3556924704e93b24581510048297b0c82c5dc71e1d20e7015bd2769c2546f6b4",
+      "stageCancel": {"stageResult": 1, "wrongEntity": -2, "wrongProxy": -2, "ticket": 9, "cancelResult": 1, "unchanged": true},
+      "consume": {"at": 387.1485235058068, "end": 387.1685235058068, "result": 1, "removedProxy": 4, "neighborProxyPresent": true, "retainedStrikeTicket": 8, "retainedStrikeEnd": 390.89019033017814, "retainedAttack": 31, "body": 1},
+      "scope": "The separate consume run calls WASM at the exact Game callback and stops before JS mirror adoption or graphical release. It proves removal of the authorized proxy while the native strike remains on the same body, with its ticket, clock and position intact."
+    },
     "limits": "The neighboring-wall producer and endpoint are private diagnostic code. They are separate from the installed product. The removal needs a witness for both the moving approach and the active strike. Save and device-loss paths and hardware remain unqualified."
   },
   "saveSha256": "1a9449fccfd2205248755bc0f6d03c705e100e963406743949e081c56e2a985f",
