@@ -203,11 +203,12 @@ test('a sloping Canyon proposal purchases no motor or proxy',async()=>{
  }finally{await f.close();}
 });
 
-for(const {name,recipe,crop,gate,openingSteps} of [
+for(const {name,biome='manglares',culture='suajili',recipe,crop,gate,openingSteps} of [
  {name:'a classic Mangrove',recipe:{},crop:[87,-7],gate:[64,0],openingSteps:20},
- {name:'an estuary',recipe:{mangroveNetwork:true,mangroveSettlementVersion:2},crop:[94,-1],gate:[86,2],openingSteps:160}
+ {name:'an estuary',recipe:{mangroveNetwork:true,mangroveSettlementVersion:2},crop:[94,-1],gate:[86,2],openingSteps:160},
+ {name:'a Great River',biome:'gran-rio',culture:'mapungubwe',recipe:{},crop:[87,-7],gate:[65,2],openingSteps:120}
 ])test(`${name} worker resumes the Palisade crossing and relinquishes its reservation on the next route`,async()=>{
- const opening=await createSpatialCampaignOpening({seed:712,biome:'manglares',culture:'suajili',...recipe});
+ const opening=await createSpatialCampaignOpening({seed:712,biome,culture,...recipe});
  const {state,loaded,nav}=opening;
  state.wildEngineWorldVersion=WILD_ENGINE_WORLD_VERSION;
  const navigationView={bounds:[...nav.activeBounds],eye:{...nav.raidView.eye},target:{...nav.raidView.target}};

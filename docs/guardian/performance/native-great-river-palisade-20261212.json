@@ -1,0 +1,32 @@
+{
+  "base": "ea54e08b3ab3d491365b06b4afd85d267b5f82dd",
+  "scope": "A6-04.e-R3 and e-R4. A single civilian in the Gran Río opening, seed 712, Mapungubwe. The Palisade is purchased before hiring, at (65, 2), with a yaw of pi/2. Game and the installed standalone WASM produce the save during the opening. The browser uses public Continue in the WebGPU Worker profile with remote Draw and the native worker lifecycle.",
+  "deterministicDraw": {
+    "test": "tests/native-gate-addition-authority.test.js",
+    "focusedCasesPassed": 3,
+    "recoveryChecks": [
+      "The worker is stationary during successive partial-opening publications.",
+      "The public save carries the exact worker pose and native gate program.",
+      "The first submitted Farm23 after Continue uses the saved clock, body and leaf, with route age zero.",
+      "The worker passes through the aperture with the leaf fully open.",
+      "The successor stroll has no gate lease. Removal refunds the gate once and leaves the Idle pose unchanged."
+    ]
+  },
+  "nvidia": {
+    "adapterVendor": "nvidia",
+    "gateId": 5,
+    "workerId": "worker-7",
+    "bodyId": 1,
+    "firstObservedFarm": {"frame": 77, "clock": 2.3000000000000003, "opening": 0.2711415813253004, "routeAge": 0},
+    "crossing": {"frame": 109, "drawClock": 7.249999999999925, "workerX": 65.07399999999993, "workerZ": 2, "opening": 1},
+    "drawLossAfterGateMotionGo": {"preparedFrame": 354, "clock": 53.100000000001764, "ticket": 7},
+    "replacement": {"frame": 1, "clock": 53.100000000001764, "ticket": 7, "idleAge": 0.09999999403953552},
+    "closedGate": {"frame": 4, "observedAt": 56.400000000002045, "opening": 0, "workerX": 87, "workerZ": -7},
+    "resumed": {"frame": 9, "clock": 56.90000000000209},
+    "menuExitDrainAcknowledged": true,
+    "unexpectedErrors": 0,
+    "sha256": "31e57ee62dd8196576ddcc9b90695baab14818662003295a334125431b215a82"
+  },
+  "saveSha256": "1a9449fccfd2205248755bc0f6d03c705e100e963406743949e081c56e2a985f",
+  "limitations": "This checks the civil crossing and the successor's motor on prepared and replacement Draw. An animal interacting with this gate, timing performance and disposal by identity on the lost device remain unverified."
+}
