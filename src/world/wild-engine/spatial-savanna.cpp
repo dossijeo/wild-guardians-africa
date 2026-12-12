@@ -1934,8 +1934,11 @@ int spatialGateCandidateSegmentClear(double x,double z,double nx,double nz,doubl
   const bool wadingWorker=workerNow&&std::isfinite(workerTravelFloor());
   return executionSegmentClear(x,z,nx,nz,radius,true,false,inlandWorker,wadingWorker);
 }
+extern "C" bool spatialAnimalProfileMatches(double radius){
+  return !workerNow&&navReady&&std::isfinite(radius)&&radius>0&&radius<=2&&float(radius)==radiusNow;
+}
 int spatialPalisadeAnimalSegmentClear(double x,double z,double nx,double nz,double radius){
-  if(workerNow||worldBiome!=2)return -2;
+  if(workerNow)return -2;
   return executionSegmentClear(x,z,nx,nz,radius,true,true);
 }
 #include "spatial-gate-world.inc"

@@ -829,18 +829,28 @@ export function retreatAnimal(s,a,reason='magic',nav={}) {
  release(s,a,nav);a.hitApplied=true;a.attackRemaining=0;beginRetreat(s,a,nav,reason);
 }
 const shelteredWorker=worker=>worker.status==='home'&&!worker.raidReturn&&!worker.nativeRouteAdmission;
-// Select the one civil participant in the moving Home/animal pair. The
-// authority separately verifies the native absence of each sheltered peer.
+// Home is absent from the physical sweep only once its admission has
+// retired. Find participants by that fact, not roster order or geography.
+// The ABI for a sheltered gate still requires one registered witness.
+export function nativeShelterWitness(state){
+ const center=state.structures[0];
+ if(center?.kind!=='center')return null;
+ let witness=null;
+ for(const worker of state.workers){
+   if(!shelteredWorker(worker)||worker.centerId!==center.id||worker.hits||worker.incapacitated||
+      worker.recovery||worker.fallRemaining)return null;
+   if(!witness||worker.id<witness.id)witness=worker;
+ }
+ return witness;
+}
 export function nativeRaidFlightWorker(state){
- if(state.workers.length===1)return state.workers[0];
- if(state.biome!=='desierto'||state.raid?.daytime!==false)return null;
  let flight=null;
  for(const worker of state.workers){
-  if(shelteredWorker(worker))continue;
-  if(flight)return null;
-  flight=worker;
+   if(shelteredWorker(worker))continue;
+   if(flight)return null;
+   flight=worker;
  }
- return flight;
+ return flight??(state.workers.length===1?state.workers[0]:null);
 }
 function nativeDesertIntroductoryLayout(state,animal,allowOpenGate=false){
  const raid=state.raid;
@@ -1054,8 +1064,7 @@ function nativeClosedGateIntroductoryNightLayout(state,{damagedPalisades=false}=
 }
 function nativeShelteredClosedGateCenterNight(state){
  const {biome,raid,structures}=state;
- if(biome!=='manglares'&&biome!=='gran-rio')return false;
- const damagedPalisades=biome==='gran-rio'&&nativeShelteredPalisadeRaid(state,raid?.animals[0]);
+ const damagedPalisades=nativeShelteredPalisadeRaid(state,raid?.animals[0]);
  if(structures[0]?.kind!=='center'||!nativeClosedGateIntroductoryNightLayout(state,{damagedPalisades})||
     !Number.isSafeInteger(raid.introCropLimit)||!shelteredNightCenterSpecies.includes(raid.animals[0].species))return false;
  if(biome==='manglares')return state.mangroveNetwork===true&&state.mangroveSettlementVersion===2;
@@ -1580,6 +1589,8 @@ export function nativeAnimalCropPublicationMatches(state,{reference,attackId,ass
  }
  if(!animal||(wave?!nativeShelteredPressureWave(state)||reference.purpose==='center'&&!nativeShelteredWaveCenter(state,state.structures[0]):
    animal.species!=='warthog'&&!(reference.purpose!=='center'&&nativeShelteredSingleCenterNight(state,animal)||
+     (reference.purpose==='gate'||reference.purpose==='wall'||reference.purpose==='retreat')&&shelteredBarrierActor(state,animal)&&
+       (nativeShelteredPalisadeRaid(state,animal)||nativePalisadeTerminalGate(state,animal)||nativePalisadeGateImpact(state,animal))||
      (reference.purpose==='gate'?nativeDesertDamagedGatePresentation(state,animal,reference):
       shelteredPurpose?nativeCenterPresentationActor(state,animal):nativeShelteredSavannaCropRaid(state,animal)))))return false;
  if(reference.purpose==='retreat')return (animal.status==='retreating'||nativeFarmBirthRetreatAtOrigin(state,animal,reference))&&
@@ -1601,63 +1612,64 @@ export function nativeAnimalCropPublicationMatches(state,{reference,attackId,ass
  return animal.targetId===targetId&&(reference.kind===26?['entering','walking'].includes(animal.status):
   animal.status==='attacking'&&animal.attackId==='attack-'+attackId);
 }
-function shelteredPalisadeCohort(state,animal){
- const {raid,workers}=state;
- return state.biome==='gran-rio'&&raid?.daytime===false&&raid.pressureFacts?.introductory===true&&
-   raid.animals.length===1&&raid.animals[0]===animal&&animal?.species==='warthog'&&workers.length===1;
+function shelteredBarrierActor(state,animal){
+ const raid=state.raid;
+ // This route owns one animal body. A larger roster is fine if it
+ // contributes no live civil route. The native sweep certifies its radius.
+ return raid?.daytime===false&&raid.animals.length===1&&raid.animals[0]===animal&&
+   animal?.radius>0&&animal.radius===ANIMAL_ACTIONS.animals[animal.species]?.presentation.footprint.radius&&!animal.magicImpact&&!animal.magicDown&&!(animal.magicStunUntil>state.elapsed)&&
+   !state.spells.length&&!!nativeShelterWitness(state);
 }
 export function nativeShelteredPalisadeRaid(state,animal){
- if(!shelteredPalisadeCohort(state,animal))return false;
+ if(!shelteredBarrierActor(state,animal))return false;
  const gates=state.structures.filter(row=>row.gate&&row.status==='intact');
  return gates.length===1&&gates[0].material==='empalizada'&&gates[0].gateOpen===0;
 }
 export function nativeShelteredPalisadeBirthTarget(state,animal,target){
  return nativeShelteredPalisadeRaid(state,animal)&&nativeShelteredClosedGateCenterNight(state)&&
-   state.workers.every(shelteredWorker)&&target===state.structures.find(s=>s.gate)&&
-   animal.hitsRemaining>0&&(centerSurvivesStrikes(target,animal,animal.hitsRemaining-1)||animal.hitsRemaining===2);
-}
-export function nativeShelteredPalisadeGateCanStart(state,animal,target,point,nav){
- if(!nativeShelteredPalisadeBirthTarget(state,animal,target))return false;
- if(centerSurvivesStrikes(target,animal,animal.hitsRemaining-1))return true;
- if(state.spells.length)return false;
- const next=palisadeCollapseSuccessorAt(state,animal,target,point,nav);
- const wall=next?.target,path=next?.approach?.path;
- if(!path?.length||next.native||next.shieldId||wall?.kind!=='wall'||wall.gate!==false||
-    wall.material!=='empalizada'||!centerSurvivesStrikes(wall,animal,0))return false;
- let distance=0,from=point;
- for(const to of path){
-   distance+=Math.hypot(Math.fround(to.x)-Math.fround(from.x),Math.fround(to.z)-Math.fround(from.z));
-   from=to;
- }
- return distance>(WALL_COLLAPSE_SECONDS+.02)*APPROACH_SPEED;
+   target===state.structures.find(s=>s.gate)&&animal.hitsRemaining>0;
 }
 export function nativeShelteredSolidWallTarget(state,animal,target){
  return (nativeShelteredPalisadeRaid(state,animal)||nativePalisadeGateImpact(state,animal)!==null)&&target?.kind==='wall'&&!target.gate&&
    target.material==='empalizada'&&target.status==='intact'&&state.workers.every(shelteredWorker)&&
    !state.spells.length&&centerSurvivesStrikes(target,animal,0);
 }
-export function nativeShelteredSolidWallCanStart(state,animal,target,point,nav){
- if(!nativeShelteredSolidWallTarget(state,animal,target)||animal.hitsRemaining<1)return false;
+// Forecast only the next dependency. Game selects again at the actual
+// impact. No speculative state or reservations escape this calculation.
+export function nativeBarrierApproachAvailable(state,animal,target,point,nav){
+ if(target?.kind!=='wall'||!(target.gate?nativeShelteredPalisadeBirthTarget(state,animal,target):
+      nativeShelteredSolidWallTarget(state,animal,target))||!point||
+    !Number.isSafeInteger(animal.hitsRemaining)||animal.hitsRemaining<1)return false;
  if(centerSurvivesStrikes(target,animal,animal.hitsRemaining-1))return true;
- if(animal.hitsRemaining!==2)return false;
- const next=palisadeCollapseSuccessorAt(state,animal,target,point,nav);
- const approach=next?.approach?.point,destination=next?.target;
- if(!approach||!next.approach.path?.length||destination?.material!=='empalizada')return false;
- if(destination.gate===false)return nativeShelteredSolidWallTarget(state,animal,destination);
- return destination.gate===true&&destination.gateOpen===0&&
-   Math.hypot(approach.x-Math.fround(point.x),approach.z-Math.fround(point.z))>(WALL_COLLAPSE_SECONDS+.02)*APPROACH_SPEED;
-}
-function palisadeCollapseSuccessorAt(state,animal,target,point,nav){
  const collapsed={...target};
- hitStructure(collapsed,animalStructureDamage(animal),state.elapsed,state);
- if(collapsed.status!=='collapsing')return null;
- // Game chooses again at the impact. Forecast only the supported successor
- // from this service point with the collapsing wall still in navigation.
+ let remaining=animal.hitsRemaining;
+ while(remaining>1&&collapsed.status==='intact'){
+   if(!hitStructure(collapsed,animalStructureDamage(animal),state.elapsed,state))return false;
+   remaining--;
+ }
+ if(collapsed.status==='intact')return true;
+ if(collapsed.status!=='collapsing')return false;
  const atAttack={...animal,status:'walking',targetId:null,reservation:null,
-   x:Math.fround(point.x),z:Math.fround(point.z),hitsRemaining:1};
- const projected={...state,structures:state.structures.map(wall=>wall===target?collapsed:wall),
-   raid:{...state.raid,animals:[atAttack],reservations:{}}};
- return targetForImpl(projected,atAttack,nav,null,{skipConnectivityDemand:true});
+   x:Math.fround(point.x),z:Math.fround(point.z),hitsRemaining:remaining};
+ const reservations={...state.raid.reservations};
+ if(reservations[animal.reservation]===animal.id)delete reservations[animal.reservation];
+ const projected={...state,structures:state.structures.map(w=>w===target?collapsed:w),
+   raid:{...state.raid,animals:state.raid.animals.map(a=>a===animal?atAttack:a),reservations}};
+ const next=targetForImpl(projected,atAttack,nav,null,{skipConnectivityDemand:true});
+ const destination=next?.target,path=next?.approach?.path;
+ if(!path?.length||!next.approach.point||next.native||next.shieldId||destination?.kind!=='wall'||
+    destination.material!=='empalizada'||destination.id===target.id||!centerSurvivesStrikes(destination,animal,0))return false;
+ if(!target.gate&&!destination.gate)return nativeShelteredSolidWallTarget(state,animal,destination);
+ // A gate removal commits during the approach. A fixed neighbor can
+ // retain a strike, but a moving mechanism cannot lose its sweep early.
+ if(destination.gate)return !target.gate&&destination.gateOpen===0&&
+   Math.hypot(next.approach.point.x-atAttack.x,next.approach.point.z-atAttack.z)>(WALL_COLLAPSE_SECONDS+.02)*APPROACH_SPEED;
+ let distance=0,from=point;
+ for(const to of path){
+   distance+=Math.hypot(Math.fround(to.x)-Math.fround(from.x),Math.fround(to.z)-Math.fround(from.z));
+   from=to;
+ }
+ return distance>(WALL_COLLAPSE_SECONDS+.02)*APPROACH_SPEED;
 }
 export function nativePalisadeApproachAfterSolidWall(state,animal){
  const target=state.structures.find(s=>s.id===animal?.targetId&&s.kind==='wall'&&s.material==='empalizada'&&s.status==='intact'&&
@@ -1669,18 +1681,6 @@ export function nativePalisadeApproachAfterSolidWall(state,animal){
  if(wall?.status!=='collapsing')return null;
  if(!target.gate&&nativePalisadeGateImpact(state,animal)?.hit===hit)return {wall,target,hit};
  return nativeShelteredSolidWallCollapseHit(state,animal,wall,hit,damage)?{wall,target,hit}:null;
-}
-export function nativeFinishedPalisadeSuccessorMatches(state,wave){
- const animal=state.raid?.animals[0],site=animal&&nativePalisadeApproachAfterSolidWall(state,animal);
- const request=wave?.pending?.[0],finished=wave?.palisadeSuccessor,ref=finished?.proof.reference;
- if(!site||!request||!ref||state.raid.id!==wave.raidId||state.elapsed!==wave.at||animal.path!==null)return false;
- const {wall,target,hit}=site,center=state.structures[0];
- return request.purpose===(target.gate?'gate':'wall')&&ref.purpose===(wall.gate?'gate':'wall')&&animal.id==='animal-'+request.actorId&&
-   hit.attackId==='attack-'+finished.proof.attackId&&hit.simulationTime===finished.at&&
-   wall.id==='structure-'+ref.targetId&&wall.x===ref.targetX&&wall.z===ref.targetZ&&
-   target.id==='structure-'+request.targetId&&target.x===request.targetX&&target.z===request.targetZ&&
-   center.id==='structure-'+request.centerId&&center.x===request.centerX&&center.z===request.centerZ&&
-   animal.heading===request.yaw&&animal.motionPhase===request.phase&&['x','z','radius'].every(key=>animal[key]===request[key]);
 }
 export function nativeNeighborStrikeAfterSolidWall(state,animal,wall){
  const site=shelteredGateStrikeSubject(state,animal);
@@ -1711,7 +1711,7 @@ function palisadeCollapseHit(state,animal,wall,hit,damage){
    event.targetId===wall.id&&event.simulationTime>hit.simulationTime&&event.simulationTime<=state.elapsed);
 }
 export function nativePalisadeTerminalGate(state,animal){
- if(!shelteredPalisadeCohort(state,animal)||animal.hitsRemaining!==0)return null;
+ if(!shelteredBarrierActor(state,animal)||animal.hitsRemaining!==0)return null;
  const gates=state.structures.filter(row=>row.gate);
  const gate=gates[0];
  if(gates.length!==1||gate.gateOpen!==0||!['collapsing','ruined'].includes(gate.status))return null;
@@ -1719,7 +1719,7 @@ export function nativePalisadeTerminalGate(state,animal){
  return palisadeCollapseHit(state,animal,gate,state.events[index],state.events[index-1])?gate:null;
 }
 export function nativePalisadeGateImpact(state,animal){
- if(!shelteredPalisadeCohort(state,animal))return null;
+ if(!shelteredBarrierActor(state,animal))return null;
  const [gate,...others]=state.structures.filter(row=>row.gate);
  if(!gate||others.length||gate.gateOpen!==0||!['collapsing','ruined'].includes(gate.status))return null;
  const spawn=state.events.findLast(e=>e.type==='RaidSpawned');
@@ -1732,12 +1732,10 @@ export function nativePalisadeGateImpact(state,animal){
  return palisadeCollapseHit(state,predecessor,gate,hit,state.events[index-1])?{gate,hit}:null;
 }
 function shelteredGateRaidWorker(state,animal,terminalGate=null){
- const raid=state.raid,worker=state.workers[0];
+ const raid=state.raid,worker=nativeShelterWitness(state);
  if((state.biome!=='desierto'&&!terminalGate&&!nativeShelteredPalisadeRaid(state,animal)&&!nativePalisadeGateImpact(state,animal))||
     raid?.daytime!==false||raid.animals.length!==1||raid.animals[0]!==animal||
-    animal?.species!=='warthog'||state.spells.length||
-    !worker||!state.workers.every(peer=>shelteredWorker(peer)&&peer.centerId===worker.centerId&&
-      !peer.hits&&!peer.incapacitated&&!peer.recovery&&!peer.fallRemaining)||animal.magicImpact)return null;
+    !(animal?.radius>0)||animal.radius!==ANIMAL_ACTIONS.animals[animal.species]?.presentation.footprint.radius||state.spells.length||!worker||animal.magicImpact)return null;
  const spawn=state.events.findLast(e=>e.type==='RaidSpawned');
  if(spawn?.raidFacts?.id!==raid.id||!spawn.raidFacts.actors.some(row=>row.id===animal.id&&row.species===animal.species))return null;
  return {worker,spawn};
@@ -1819,31 +1817,45 @@ export function nativeDesertGateCenterSuccessor(state,animal,{allowUnboundHome=f
     (animal.status!=='walking'&&!(animal.status==='retreating'&&animal.hitsRemaining===0)))return null;
  return {center,gate,hit:lethal.hit,worker};
 }
-export function nativeDesertFinishedCenterSuccessorMatches(state,wave){
- const animal=state.raid?.animals[0],site=animal&&nativeDesertGateCenterSuccessor(state,animal);
- const request=wave?.pending?.[0],finished=wave?.centerSuccessor;
- if(!request||!finished||!site||site.gate.status!=='ruined'||site.worker.status!=='home'||
-    site.worker.nativeRouteAdmission||state.elapsed!==wave.at||state.raid.id!==wave.raidId||
-    animal.id!=='animal-'+request.actorId||!animal.hitApplied||animal.path!==null||
-    animal.attackId!=='attack-'+finished.proof.attackId||site.center.id!=='structure-'+finished.proof.reference.targetId||
+// A completed strike is evidence for the same body, never another owner.
+// Route admission and recovery must agree with the acquired hit and the
+// *current* reservation. The wire validator checks ticket and generation.
+export function nativeFinishedStrikeSuccessorMatches(state,wave){
+ const request=wave?.pending?.[0],finished=wave?.strikeSuccessor,proof=finished?.proof,ref=proof?.reference;
+ const raid=state.raid,animal=raid?.animals.find(a=>a.id==='animal-'+request?.actorId);
+ if(!animal||!ref||!request||raid.id!==wave.raidId||state.elapsed!==wave.at||!animal.hitApplied||
+    animal.path!==null||animal.attackId!=='attack-'+proof.attackId||ref.actorId!==request.actorId||
     animal.heading!==request.yaw||animal.motionPhase!==request.phase||
-    !['x','z','radius'].every(key=>animal[key]===request[key])||
-    !state.events.some(event=>event.type==='AnimalLogicalHit'&&event.attackId===animal.attackId&&
-      event.targetId===site.center.id&&event.simulationTime===finished.at&&event.presentation?.shield===null))return false;
- if(request.purpose==='retreat'){
-   const exit=animal.exit??animal.spawn;
-   return animal.status==='retreating'&&animal.hitsRemaining===0&&!animal.targetId&&!animal.reservation&&
-     exit?.x===request.targetX&&exit?.z===request.targetZ;
+    !['x','z','radius'].every(key=>animal[key]===request[key])||!state.workers.every(shelteredWorker))return false;
+ const hit=state.events.findLast(e=>e.type==='AnimalLogicalHit'&&e.attackId===animal.attackId);
+ if(!hit||hit.simulationTime!==finished.at||hit.targetId!=='structure-'+ref.targetId||hit.presentation?.shield!==null)return false;
+ const source=state.structures.find(s=>s.id===hit.targetId),center=state.structures[0];
+ if(!source||source.x!==ref.targetX||source.z!==ref.targetZ)return false;
+ if(source.kind==='wall'){
+   const site=nativePalisadeApproachAfterSolidWall(state,animal);
+   if(!site||site.wall!==source||site.hit!==hit||ref.purpose!==(source.gate?'gate':'wall')||
+      request.purpose!==(site.target.gate?'gate':'wall'))return false;
+ }else{
+   const site=nativeDesertGateCenterSuccessor(state,animal);
+   if(!site||site.gate.status!=='ruined'||site.center!==source||ref.purpose!=='center')return false;
+   if(!animal.hitsRemaining){
+     const exit=animal.exit??animal.spawn;
+     return request.purpose==='retreat'&&animal.status==='retreating'&&!animal.targetId&&!animal.reservation&&
+       exit?.x===request.targetX&&exit?.z===request.targetZ;
+   }
+   if(request.purpose!=='center'||animal.targetId!==site.center.id)return false;
  }
- return request.purpose==='center'&&animal.status==='walking'&&animal.hitsRemaining===1&&
-   animal.targetId===site.center.id&&site.center.x===request.targetX&&site.center.z===request.targetZ;
+ const target=state.structures.find(s=>s.id===animal.targetId);
+ return animal.status==='walking'&&animal.hitsRemaining>0&&target?.id==='structure-'+request.targetId&&
+   target.x===request.targetX&&target.z===request.targetZ&&center.id==='structure-'+request.centerId&&
+   center.x===request.centerX&&center.z===request.centerZ&&raid.reservations[animal.reservation]===animal.id;
 }
 export function nativeGateCollapseSuccessor(state,animal){
  const live=nativeDesertGateCenterSuccessor(state,animal);
  if(live?.gate.status==='collapsing')return live;
  const palisade=state&&nativePalisadeGateImpact(state,animal);
  const next=palisade&&nativePalisadeApproachAfterSolidWall(state,animal);
- if(next&&next.wall===palisade.gate)return {...palisade,target:next.target,center:state.structures[0],worker:state.workers[0]};
+ if(next&&next.wall===palisade.gate)return {...palisade,target:next.target,center:state.structures[0],worker:nativeShelterWitness(state)};
  const site=nativeGateToCenterOwner(state,animal);
  return animal?.hitsRemaining===1&&site?.gate.status==='collapsing'&&site.gate.collapseRemaining>0?site:null;
 }

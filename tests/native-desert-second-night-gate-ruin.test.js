@@ -973,9 +973,10 @@ async function recoverCenterSuccessor(world,state,hold){
   const {recoveredWorkerRoute:source}=await world.authority.attachHeldWorkerRoute(authorityPort,'production-control',drawLoss.lossHoldId,hold,route);
   const {cropWave,worldBoundary}=source,[request]=cropWave.pending;
   assert.equal(cropWave.at,state.elapsed);
-  assert.equal(request.bodyId,cropWave.centerSuccessor.proof.reference.bodyId);
-  assert.equal(request.previousStrike.attackId,cropWave.centerSuccessor.proof.attackId);
+  assert.equal(request.bodyId,cropWave.strikeSuccessor.proof.reference.bodyId);
+  assert.equal(request.previousStrike.attackId,cropWave.strikeSuccessor.proof.attackId);
   for(const forged of [
+    {...request,actorId:request.actorId+1},
     {...request,bodyId:request.bodyId+1},
     {...request,previousStrike:{...request.previousStrike,ticket:request.previousStrike.ticket-1}},
     {...request,x:request.x+.125}

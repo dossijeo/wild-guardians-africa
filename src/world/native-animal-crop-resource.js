@@ -8,6 +8,16 @@ const requestFields=common.filter(key=>key!=='slot'&&key!=='generation');
 const restoreFields=['attackId','clip','duration','remaining','requestedAt'];
 const id=n=>Number.isSafeInteger(n)&&n>0;
 const validTime=n=>Number.isFinite(n)&&n>=0;
+// Shared by the live event, Draw and the replacement bootstrap. This
+// protocol carries one mechanical sweep. Two distinct leaves would need
+// independent motion proofs in the same cut.
+export function nativeBarrierRetarget(source,destination){
+ const barrier=q=>q?.purpose==='gate'||q?.purpose==='wall';
+ return barrier(source)&&barrier(destination)&&source.kind===27&&
+   !(source.purpose==='gate'&&destination.purpose==='gate')&&
+   source.targetId!==destination.targetId&&
+   ['actorId','bodyId','radius','centerId','centerX','centerZ'].every(k=>source[k]===destination[k]);
+}
 function validDestination(value,kind){
  if(value.purpose==='retreat')return kind===26&&value.targetId===null&&value.centerId===null&&value.centerX===null&&value.centerZ===null;
  if(value.purpose==='center')return id(value.targetId)&&value.centerId===value.targetId&&

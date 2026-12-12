@@ -1,4 +1,4 @@
-import {samePendingAnimalCrop} from '../world/native-animal-crop-resource.js';
+import {samePendingAnimalCrop,nativeBarrierRetarget} from '../world/native-animal-crop-resource.js';
 import {nativeGateRemovalMatchesRoute} from '../world/native-barrier-addition.js';
 import {copyNativeShieldCropStop,sameNativeShieldCropStop} from '../world/native-shield-world.js';
 import {copyPendingAnimalCrop,copyPendingAnimalCropCohort,copyLiveAnimalWaveBirth,animalCropMatchesRequest,copyNativeAnimalCropReference,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,sameRestoredAnimalStrike} from '../world/native-animal-crop-resource.js';
@@ -288,7 +288,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         throw Error('Held crop wave has another pending assignment');
       const actor=actorContext(q.actorId);
       actor.state=6;actor.latestSequence=q.requestSequence;actor.targetId=q.targetId;actor.cropRequest=q;
-      if(!cropWave.centerSuccessor&&!cropWave.palisadeSuccessor)recoverCohortOwner(q);
+      if(!cropWave.strikeSuccessor)recoverCohortOwner(q);
     }
     for(const {proof,at} of cropWave.finished){
       const ref=proof.reference;
@@ -847,9 +847,9 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         throw Error('Worker encounter exhaustion lacks its exact live approach and held worker');
     }
     const successor=event.pendingAnimalCrop==null?null:copyPendingAnimalCrop(event.pendingAnimalCrop);
-    if(event.solidWallToPalisade!==undefined&&
+    if(event.barrierTransition!==undefined&&
        (!['gate','wall'].includes(successor?.purpose)||!event.pendingAnimalCrop.previousStrike))
-      throw Error('Palisade handoff requires a pending successor');
+      throw Error('Barrier handoff requires a pending successor');
     const contact=event.farmBirthContact;
     const birthApproach=event.farmBirthApproach;
     let farmBirthContact=null,farmBirthRetiredStop=null;
@@ -1068,15 +1068,12 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       const completedHome=afterHome&&afterHome.assignmentSequence===flight.home.assignmentSequence&&
         sameNativeHomeRouteReference(afterHome.reference,flight.home.reference)&&
         retiredRefuge.retiredSequence>previousCrop.retiredSequence&&retiredRefuge.retiredSequence<event.sequence;
-      const handoff=event.solidWallToPalisade;
-      const palisadePair=previous?.purpose==='wall'&&['gate','wall'].includes(successor.purpose)||
-        previous?.purpose==='gate'&&successor.purpose==='wall';
-      const solidWallToPalisade=handoff?.version===1&&Object.keys(handoff).length===5&&palisadePair&&
+      const handoff=event.barrierTransition;
+      const changedBarrier=handoff?.version===1&&Object.keys(handoff).length===5&&nativeBarrierRetarget(previous,successor)&&
         handoff.actorId===event.actorId&&handoff.attackId===previousCrop.attackId&&
-        handoff.wallId===previous.targetId&&handoff.gateId===successor.targetId&&handoff.wallId!==handoff.gateId&&
-        ['centerId','centerX','centerZ'].every(key=>previous[key]===successor[key])&&
+        handoff.from===previous.targetId&&handoff.to===successor.targetId&&
         event.effectiveTime-previousCrop.retiredAt<=.021&&!successor.restore;
-      if(handoff&&!solidWallToPalisade)throw Error('Palisade request lacks its completed solid-wall strike');
+      if(handoff&&!changedBarrier)throw Error('Barrier request lacks its completed strike');
       const cohortCenter=liveWaveCenters.get(event.actorId);
       const cohort=cohortBody!==undefined&&cohortBody===successor.bodyId&&!successor.restore&&
         (successor.purpose==='retreat'||(successor.purpose==='center'?
@@ -1084,7 +1081,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
           ![...actors].some(([id,owner])=>id!==event.actorId&&owner.targetId===successor.targetId)));
       if(!previousCrop||event.pendingAnimalCrop.previousStrike?.attackId!==previousCrop.attackId||
          event.pendingAnimalCrop.previousStrike?.ticket!==previousCrop.reference.worldBoundary.ticket||current||
-         (successor.purpose==='gate'||successor.purpose==='wall')&&!solidWallToPalisade&&(previousCrop.reference.purpose!==successor.purpose||
+         (successor.purpose==='gate'||successor.purpose==='wall')&&!changedBarrier&&(previousCrop.reference.purpose!==successor.purpose||
            ['targetId','centerId','targetX','targetZ','centerX','centerZ'].some(key=>successor[key]!==previousCrop.reference[key]))||
          (cohortBody===undefined?!continuedFlight&&!birthRepeat&&(active.size||actors.size||completedSharedCrop&&!completedHome):!cohort)||event.type!=='IntentChanged'||event.state!==6||
          revoked||handle||event.taskId||event.targetId!==successor.targetId||event.sequence!==successor.requestSequence||

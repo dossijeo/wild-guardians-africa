@@ -126,3 +126,64 @@ $env:VITE_WEBGPU_REMOTE_DRAW='true'
 $env:VITE_WEBGPU_NATIVE_WORKER_LIFECYCLE='true'
 & .cache/tooling/node20.exe node_modules/vite/bin/vite.js build --outDir .cache/astra-worker-g2
 ```
+
+### G3 y G4 · Participantes y sucesores
+
+Apliqué la separación entre censo y participantes de
+[DetourCrowd 1.6](https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/DetourCrowd/Source/DetourCrowd.cpp#L664-L675).
+Allí el conjunto activo alimenta la búsqueda por posición y radio. Aquí
+un trabajador sin cuerpo también puede ser dueño de una reserva. Game
+exige que cada refugiado esté inactivo en su centro, sin ruta ni regreso.
+El testigo se elige por identidad estable. Wild Engine comprueba el censo,
+los cuerpos y las intenciones por separado. La aproximación usa el perfil
+de navegación del animal y su radio. Dejó de cambiar al perfil de Sabana
+con radio de facóquero. La hoja y los barridos siguen siendo vinculantes.
+
+Gran Río 712, apertura de campaña, dos contratos youngMale, plátano en
+(86,5 m, 10 m), portón 5 pagado en (86,5 m, 13 m), trabajadores 18 y 20
+refugiados a 363,2 s. El guardado comprimido está en
+`tests/fixtures/gran-rio712-two-sheltered.json.gz`. Antes de modificar
+admisión, con WASM de a52c1e78d y la primera unificación de recuperación,
+las seis pruebas de transiciones con dos contratos fallaban al nacer la
+incursión con `Native task game cohort contains an unsupported mover`.
+Después pasan 6/6. La misma batería se aplica al guardado anterior de un
+contrato. Las pruebas incluyen 80, 60 y 40 HP, recarga, retirada de
+colisión y los sucesores muro → muro, muro → portón y portón → muro.
+
+Se retiraron la variable global del último cambio muro → portón y las dos
+ramas de recuperación del golpe terminado según región. El puente deriva
+la transición del ataque adquirido por el actor y su siguiente solicitud.
+Game proyecta el daño y usa la selección de objetivo vigente. La autoridad,
+Surface y Draw cotejan al dueño, el cuerpo, el destino, el golpe, la posición
+y el reloj del comprobante `strikeSuccessor`. Este dato de la sesión permanece
+fuera del formato de disco. La salida hacia el centro con Home activo aún
+necesita validar la reserva y la huella retirada. Sigue habiendo una vía
+especializada en Desierto para esa comprobación.
+
+La selección de Gran Río con standalone privado pasó 20/20 y la selección
+instalada con los dos destinos pasó 25/25 (22 omitidos). Se usó Host
+determinista. El empaquetado Worker de Vite en `.cache/astra-worker-g3`
+incluye exactamente los dos binarios instalados.
+
+- standalone 420789f264bc74eeebe9858897eb426ee4c3e29b2f83ae9731ec73282ff1946e
+- pthread c48e734da9e07690ac4de5d5f4e4e012cb63ca2cc29a79bd88b1c1279f732ece
+
+```powershell
+& .cache/tooling/node20.exe --test --test-concurrency=2 --test-name-pattern 'second center approach|the delayed Desert Home|lost Draw submits the exact center|A delayed center Strike|shelter witness|Barrier transitions|Great River|Palisade' tests/native-desert-second-night-gate-ruin.test.js tests/native-great-river-palisade-attack.test.js
+& .cache/tooling/node20.exe --test --test-concurrency=2 --test-name-pattern 'the pending center approach|the finished wall strike' tests/native-desert-second-night-gate-ruin.test.js tests/native-great-river-palisade-attack.test.js
+```
+
+La tanda ampliada de referencia pasó 97/97 en orden serial, en 1343,36 s.
+Solo los dos primeros archivos arrancaron con la referencia intacta.
+Se conserva como regresión entre revisiones.
+
+```powershell
+& .cache/tooling/node20.exe --test --test-concurrency=1 tests/native-desert-second-night-gate-ruin.test.js tests/native-desert-gated-flight-checkpoint.test.js tests/native-great-river-palisade-attack.test.js tests/native-raid-encounter.test.js
+```
+
+Sigue abierto G3 con otro participante en movimiento. Con la misma compra,
+pasos de 32 y avance rápido nocturno, el trabajador 20 aún está de camino
+al nacer el animal. La admisión de los dos refugiados no resuelve ese caso.
+Quedan por verificar los cortes físicos y los grupos con más de un agresor
+que comparten la misma barrera. Los tres controles de cambio de dueño
+durante la recuperación rechazaron la solicitud adulterada (3/3).

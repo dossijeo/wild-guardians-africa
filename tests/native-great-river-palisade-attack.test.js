@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import test from 'node:test';
+import test,{describe} from 'node:test';
+import {nativeRaidFlightWorker,nativeShelterWitness} from '../src/simulation/raids.js';
 import {MessageChannel} from 'node:worker_threads';
 import {gunzipSync} from 'node:zlib';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
@@ -74,12 +75,12 @@ async function recoverPendingPalisade(f,pending){
    intentControl:{port:port2,session:'production-control',recoveryHold:loss.lossHoldId},
   });
   const {recoveredWorkerRoute:{cropWave,worldBoundary}}=await f.authority.attachHeldWorkerRoute(port1,'production-control',loss.lossHoldId,hold,route);
-  const [request]=cropWave.pending,{proof}=cropWave.palisadeSuccessor;
+  const [request]=cropWave.pending,{proof}=cropWave.strikeSuccessor;
   assert.equal(pending.resources.reference.worldBoundary.effectiveTime,cropWave.at);
   assert.deepEqual([request.purpose,request.targetId,proof.reference.targetId,request.bodyId],['gate',5,6,1]);
   assert.equal(request.previousStrike.attackId,proof.attackId);
   assert.deepEqual(worldBoundary,proof.reference.worldBoundary);
-  for(const forged of [{...request,bodyId:2},{...request,targetId:6},
+  for(const forged of [{...request,actorId:request.actorId+1},{...request,bodyId:2},{...request,targetId:6},
    {...request,previousStrike:{...request.previousStrike,ticket:worldBoundary.ticket-1}}])
    assert.throws(()=>copyNativeRecoveryGroup({version:2,members:[],cropWave:{...cropWave,pending:[forged]}},worldBoundary),/differs/);
   await assert.rejects(f.authority.checkHeldDraw(loss.lossHoldId,hold,route),/Missing submitted/);
@@ -168,7 +169,7 @@ async function play(disk,{savePhases=false,purpose='gate',lethal=false,firstHitR
   if(neighborView)assert.equal(final.structures.find(s=>s.id===successorId).hp,180);
   else if(firstHitRuin)assert.equal(gate.hp,100);
   assert.deepEqual(final.ledger,initialState.ledger);
-  assert.equal(final.workers[0].status,'home');
+  assert.deepEqual(final.workers.map(w=>[w.id,w.status]),initialState.workers.map(w=>[w.id,'home']));
   assert.deepEqual(authority.faults,[]);
   assert.equal(authority.authority.nativeIntentProductionStatus().phase,'idle');
   const records=authority.records.filter(record=>record.committed&&record.acquiredReference);
@@ -262,6 +263,25 @@ test('the last Great River Palisade hit removes only its fixed barrier during th
  assert(Math.abs(restoredRuin.simulationTime-liveRuin.simulationTime)<.020000001);
 });
 
+const paidPair=gunzipSync(readFileSync(new URL('./fixtures/gran-rio712-two-sheltered.json.gz',import.meta.url))).toString();
+test('a shelter witness survives roster order but not a pending route or shared worker',()=>{
+ const state=deserialize(paidPair);
+ const [first,peer]=state.workers;
+ const paid=state.events.find(e=>e.type==='HiringConfirmed');
+ assert.deepEqual([paid.count,paid.cost],[2,80]);
+ assert.equal(nativeShelterWitness(state),first);
+ assert.equal(nativeRaidFlightWorker(state),null);
+ state.workers.reverse();
+ assert.equal(nativeShelterWitness(state),first);
+ peer.nativeRouteAdmission='pending-home-resources';
+ assert.equal(nativeShelterWitness(state),null);
+ assert.equal(nativeRaidFlightWorker(state),peer);
+ first.raidReturn=true;
+ assert.equal(nativeRaidFlightWorker(state),null);
+});
+
+for(const disk of [preNight,paidPair])describe('Barrier transitions with '+deserialize(disk).workers.length+' sheltered',()=>{
+const preNight=disk;
 test('a Great River fixed wall can fall while the same warthog approaches the closed Palisade gate',async()=>{
  const state=deserialize(preNight),wall=state.structures.find(row=>row.id==='structure-6');
  assert(hitStructure(wall,140,state.elapsed,state));
@@ -423,4 +443,5 @@ test('Great River keeps the next fixed-wall approach through an early Palisade g
    [26,'wall',6,1,animal.x,animal.z,animal.motionPhase,saved.elapsed]);
   assert.deepEqual(facts(resumed.events),expected.slice(phase==='collapsing'?1:2));
  }
+});
 });

@@ -9,7 +9,7 @@ import {pendingWorkerRecoveryMatches} from '../world/native-pending-worker-recov
 import {flightRecoveryHomeCurrent} from '../simulation/worker-recovery.js';
 import {copyNativeAnimalCropReference,copyNativeAnimalCropProposal,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,nativeAnimalCropSuccessor} from '../world/native-animal-crop-resource.js';
 import {expiredShieldStrikeSubject} from '../simulation/expired-shield-strike-checkpoint.js';
-import {nativeAnimalCropPublicationMatches,nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativeDesertFinishedCenterSuccessorMatches,nativeFinishedPalisadeSuccessorMatches,nativeGateCollapseSuccessor,nativePendingClosedGateApproachMatches,nativePendingNightCenterMatches,nativeRaidFlightWorker,nativeShelteredPressureWave,nativeShelteredWaveCenter,savedMovingHomeFlightRetreat,savedRaidStrike} from '../simulation/raids.js';
+import {nativeAnimalCropPublicationMatches,nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativeFinishedStrikeSuccessorMatches,nativeGateCollapseSuccessor,nativePendingClosedGateApproachMatches,nativePendingNightCenterMatches,nativeRaidFlightWorker,nativeShelteredPressureWave,nativeShelteredWaveCenter,savedMovingHomeFlightRetreat,savedRaidStrike} from '../simulation/raids.js';
 import {matchesNativeWaveBirthRetreat,nativeCropWaveCheckpoint,savedNativeWaveBirth,savedNativeWaveWait} from '../simulation/native-crop-wave-checkpoint.js';
 import {nativeMotionPresentationMatches} from '../world/native-motion-presentation-match.js';
 import {copyNativeBarrierAdditionProposal,copyNativeBarrierAdditionReference,copyNativeBarrierAdditionAttestation,nativeBarrierAdditionOwners,nativeBarrierRemovalOwners,nativeBarrierAdditionPresentationMatches} from '../world/native-barrier-addition.js';
@@ -1150,9 +1150,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       if(!cropWave)return true;
       if(cropWave.completedShield)return completedShieldStrikeMatches(state,cropWave)&&
         state.workers.every(worker=>workers?.get(worker.id)===null);
-      if(cropWave.centerSuccessor)return nativeDesertFinishedCenterSuccessorMatches(state,cropWave)&&
-        state.workers.every(worker=>workers?.get(worker.id)===null);
-      if(cropWave.palisadeSuccessor)return nativeFinishedPalisadeSuccessorMatches(state,cropWave)&&
+      if(cropWave.strikeSuccessor)return nativeFinishedStrikeSuccessorMatches(state,cropWave)&&
         state.workers.every(worker=>workers?.get(worker.id)===null);
       if(intermission){
         const checkpoint=nativeCropWaveCheckpoint(state);
@@ -1382,7 +1380,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       stationaryMotors&&sameNativeWorldBoundary(replayed,gateMotion.previousWorldBoundary)||
       unattendedMotors&&gateMotion.heldAt!==undefined&&(!replayed||nativeRecoveryCovers(gateMotion.previousWorldBoundary,replayed))||
       pendingNightApproach&&(!replayed||nativeRecoveryCovers(gateMotion.previousWorldBoundary,replayed))||
-      (pendingGateApproach||pendingGateRuin?.finishedStrike||fixedBarrier?.finishedStrike||stationary||woundedHome||nightHome||pendingFlight||farmArrival||unacquiredFlight||stationaryRefuge||ordinaryWorkers||workerTask||guardianFall||cropWave?.stationary||cropWave?.centerSuccessor||cropWave?.palisadeSuccessor||cropWave?.completedShield||waitingBirth||pendingBirth||intermission||members.some(member=>member.crop))&&
+      (pendingGateApproach||pendingGateRuin?.finishedStrike||fixedBarrier?.finishedStrike||stationary||woundedHome||nightHome||pendingFlight||farmArrival||unacquiredFlight||stationaryRefuge||ordinaryWorkers||workerTask||guardianFall||cropWave?.stationary||cropWave?.strikeSuccessor||cropWave?.completedShield||waitingBirth||pendingBirth||intermission||members.some(member=>member.crop))&&
       (!replayed||nativeRecoveryCovers(boundary,replayed));
     const recoveredStops=[],recoveredStopMotors=new Set();
     const current=()=>!closed&&timelineRecovering&&firstReplacementFrame===null&&recoveryHold!==null&&recoveryHold===source.holdId&&
@@ -1524,7 +1522,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       const finishedRows=recoveredCropWaveFinishedBodies(cropWave,gateFinish);
       const finishedRigs=finishedRows?await Promise.all((gateFinish?.finishedStrike?[gateFinish.finishedStrike]:cropWave.finished).map(({proof})=>roster.prepareRecoveredStationaryCrop(proof.reference,
         {signal:ownerSignal,isCurrent:gateFinish?.finishedStrike?stationaryGateCurrent:waveCurrent}))):[];
-      const stationarySuccessor=cropWave?.centerSuccessor||cropWave?.palisadeSuccessor;
+      const stationarySuccessor=cropWave?.strikeSuccessor;
       const stationaryRigs=waitingBirth||pendingBirth||stationarySuccessor?await Promise.all([
         ...(cropWave.waiting?.bodies??[]).map(row=>roster.prepareRecoveredStationaryCrop(row,
           {signal:ownerSignal,isCurrent:waveCurrent,waiting:true})),

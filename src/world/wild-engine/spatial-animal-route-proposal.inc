@@ -521,17 +521,9 @@ static bool carryFlightHomeRetired(const IntentState& s,const NativeAnimalRouteR
  const auto worker=s.workers.find(home->actor);
  return worker!=s.workers.end()&&worker->second.inactiveSequence&&!worker->second.body&&!worker->second.bodyBound;
 }
-static bool restoredGateHomeCurrent(const IntentState& s,uint64_t actor,uint64_t center,bool palisade=false){
- const auto worker=s.workers.find(actor);
- return actor&&(spatial_world_biome()==1||palisade&&s.workers.size()==1)&&spatial_body_count()==1&&worker!=s.workers.end()&&
-   std::all_of(s.workers.begin(),s.workers.end(),[&](const auto& peer){
-     return peer.second.center==center&&nav_intent_worker_inactive(double(peer.first))==1;
-   });
-}
 static bool gateFlightHomeRetired(const IntentState& s,const NativeAnimalRouteRequest& q){
  if(q.restoredGateWorker){
-   return restoredGateHomeCurrent(s,q.restoredGateWorker,q.center?q.center:q.restoredGateCenter,
-     shelteredAttackPalisade(s,q.attackGate,q.attackGateMechanism));
+   return restoredGateHomeCurrent(s,q.restoredGateWorker,q.center?q.center:q.restoredGateCenter);
  }
  const auto& home=q.gateFlightHome;
  const auto& retired=s.retiredGateFlightHome;
