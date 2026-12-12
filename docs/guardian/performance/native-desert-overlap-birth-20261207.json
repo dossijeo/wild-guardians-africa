@@ -752,5 +752,23 @@
     "diagnostic": "node .cache/flee-mixed/retreat-checkpoint-proof/probe-joint.mjs",
     "pending": "Save availability stays false at all seven cuts. Cold admission must prove the original Home and Retreat programs and the resolved final hit, distinguish whether AnimalRetreating has already happened, then wait for the first joint submit before resuming the saved clock. The hardware route remains unverified."
   },
+  "farmBirthRetreatColdAdmission": {
+    "base": "05c86463d6c57812f3dce991a301bd301858f145",
+    "scope": "Private standalone candidate. A live authority and deterministic Draw generate the original cuts. The probe creates a fresh authority for each cut, registers the same physical subjects with reversed body IDs and drives native preparation, revalidation, commit and execution directly. The presentation bridge checks the resulting rows with the existing resource codec. The cold run does not attach a Draw consumer or load a public save.",
+    "cuts": [21.059999999999764, 21.079999999999764, 21.119999999999763, 21.359999999999758, 21.579999999999753, 21.979999999999745, 21.999999999999744],
+    "acquisition": {
+      "home": {"body": 2, "ticket": 2, "rows": [10, 10, 10, 10, 9, 8, 8]},
+      "retreat": {"body": 1, "ticket": 4, "rows": [2, 2, 2, 2, 2, 2, 2]},
+      "proof": "Retreat preparation before Home acquisition is rejected. Home and Retreat revalidate and commit in that order at the same frozen clock. The Home ticket cannot authorize Retreat and the native clock refuses to advance after both acquisitions until explicitly resumed. No live strike is installed."
+    },
+    "comparison": "For every cut, all 36 fields of the two native motion samples match the continuous run exactly at the cut, the first tested advance and the nominal end of Retreat. The first advance updates both acquired bodies. Prepared and committed presentation rows match exactly. Retreat preserves its saved animation phase at age zero and both presentation tables start at the cut.",
+    "revalidation": "The moving-origin age comparison used for live requests rejects a clipped Retreat table. At a frozen cold cut, use exact equality of the prepared and revalidated draft, including both absolute times. Keep the existing comparison for live requests. The unmodified presentation bridge also exposes the original retreat start at moving cuts, so the candidate reads the start from the acquired native reference and clips rendering only.",
+    "rejectedSavedInputs": ["Home end time", "Retreat end time", "Retreat source phase", "Retreat exit", "first Home point"],
+    "regression": "The two-cut Home18 and final Strike27 public-restore test passes against the candidate standalone.",
+    "diagnostic": "node .cache/flee-mixed/retreat-checkpoint-proof/build-cold-pair.mjs && node .cache/flee-mixed/retreat-checkpoint-proof/probe-cold-pair.mjs",
+    "standaloneSha256": "037c741a7b8e37b75f0401d1ec479d952a2bf4f978dea979d59888826417720b",
+    "receiptSha256": "1901807f32735e09af0081674744d979a4341fa45a983930d2f9222e3562fc4c",
+    "pending": "Connect the disk proof of the resolved third hit and whether Retreat had started to the authority and direct control. Release loading only after a joint submit with both newly acquired routes. Check Game's first retreat step, the civil return through Idle21, the pthread build and hardware."
+  },
   "boundary": "Production WASM, Game, authority and Draw deterministically reproduce WorkerHit, the three center impacts, Home18, direct Retreat, the civil return and Idle after the harness selects this overlapping birth. Checkpoints restore the first acquired approach, all three Strike27 actions before Home18, Home18 with the third strike still active, the acquired Farm return and Idle. Ordinary selection, checkpoints with acquired Retreat, and real GPU remain open."
 }
