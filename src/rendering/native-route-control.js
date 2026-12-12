@@ -221,7 +221,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       const impact=q.restoredWorkerImpact,worker=actorContext(impact.actorId);
       worker.state=0;worker.restoredWorkerImpact=impact;
       if(impact.version===3){
-        const repeat=impact.thirdStrike?2:impact.secondStrike?1:0,window={fallEnd:impact.fallEnd,getUpEnd:impact.getUpEnd,repeat,
+        const repeat=impact.confirmedCenterHits,window={fallEnd:impact.fallEnd,getUpEnd:impact.getUpEnd,repeat,
           restoredHomeAt:impact.restoredHomeAt};
         if(q.restore?!farmBirthStrikeWindow({at:initialTime,endTime:initialTime+q.restore.remaining,restore:q.restore},window):
            impact.fallEnd<=initialTime)throw Error('Restored Farm birth action is outside its recovery window');

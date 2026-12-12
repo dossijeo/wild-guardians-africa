@@ -5942,7 +5942,7 @@ static int restoreFarmBirth(double session,double worker,double hit,double spawn
   if(spatial_animal_attack_segment_clear(origin.x,origin.z,goalX,goalZ,origin.r)!=1)return -3;
   if(strike){
     if(origin.x!=goalX||origin.z!=goalZ||
-       !farmBirthSavedStrikeWindow(savedHome?3:repeat,s.effectiveTime,strike->duration,strike->remaining,fallEnd,getUpEnd))return -3;
+       !farmBirthSavedStrikeWindow(repeat,savedHome!=nullptr,s.effectiveTime,strike->duration,strike->remaining,fallEnd,getUpEnd))return -3;
   }else if(std::hypot(double(goalX)-origin.x,double(goalZ)-origin.z)>3.8*(fallEnd-s.effectiveTime))return -3;
   if(savedHome){
     RouteSlot proof;
@@ -5997,46 +5997,27 @@ EMSCRIPTEN_KEEPALIVE int nav_restore_farm_birth_approach(double session,double w
   return restoreFarmBirth(session,worker,hit,spawn,actor,targetId,bodyId,approachX,approachZ,yaw,phase,
     fallEnd,getUpEnd,village,homeX,homeZ,nullptr);
 }
-EMSCRIPTEN_KEEPALIVE int nav_restore_farm_birth_first_strike(double session,double worker,double hit,double spawn,
-    double actor,double targetId,double bodyId,double approachX,double approachZ,double yaw,double phase,
-    double fallEnd,double getUpEnd,double village,double homeX,double homeZ,
-    double attack,double clip,double duration,double remaining){
-  const FarmBirthSavedStrike strike{attack,clip,duration,remaining};
-  return restoreFarmBirth(session,worker,hit,spawn,actor,targetId,bodyId,approachX,approachZ,yaw,phase,
-    fallEnd,getUpEnd,village,homeX,homeZ,&strike);
-}
-EMSCRIPTEN_KEEPALIVE int nav_restore_farm_birth_second_strike(double session,double worker,double hit,double spawn,
-    double actor,double targetId,double bodyId,double approachX,double approachZ,double yaw,double phase,
-    double fallEnd,double getUpEnd,double village,double homeX,double homeZ,
-    double attack,double clip,double duration,double remaining){
-  const FarmBirthSavedStrike strike{attack,clip,duration,remaining,1};
-  return restoreFarmBirth(session,worker,hit,spawn,actor,targetId,bodyId,approachX,approachZ,yaw,phase,
-    fallEnd,getUpEnd,village,homeX,homeZ,&strike);
-}
-EMSCRIPTEN_KEEPALIVE int nav_restore_farm_birth_third_strike(double session,double worker,double hit,double spawn,
-    double actor,double targetId,double bodyId,double approachX,double approachZ,double yaw,double phase,
-    double fallEnd,double getUpEnd,double village,double homeX,double homeZ,
-    double attack,double clip,double duration,double remaining){
-  const FarmBirthSavedStrike strike{attack,clip,duration,remaining,2};
-  return restoreFarmBirth(session,worker,hit,spawn,actor,targetId,bodyId,approachX,approachZ,yaw,phase,
-    fallEnd,getUpEnd,village,homeX,homeZ,&strike);
-}
 EMSCRIPTEN_KEEPALIVE double* nav_farm_birth_restored_home_input(int count){
  if(count<11||count>8201||count%2!=1)return nullptr;
  auto& input=state().gateInput;
  input.resize(size_t(count));
  return input.data();
 }
-EMSCRIPTEN_KEEPALIVE int nav_restore_farm_birth_home_strike(double session,double worker,double hit,double spawn,
+EMSCRIPTEN_KEEPALIVE int nav_restore_farm_birth_strike(double session,double worker,double hit,double spawn,
     double actor,double targetId,double bodyId,double approachX,double approachZ,double yaw,double phase,
     double fallEnd,double getUpEnd,double village,double homeX,double homeZ,
-    double attack,double clip,double duration,double remaining){
+    double attack,double clip,double duration,double remaining,double confirmed,double homeValues){
+ // The ordinal is logical history. A concurrent Home has its own source,
+ // and is proved from its start pose and corridor in restoreFarmBirth.
+ if((confirmed!=0&&confirmed!=1&&confirmed!=2)||(homeValues!=0&&confirmed!=2))return -1;
+ const FarmBirthSavedStrike strike{attack,clip,duration,remaining,int(confirmed)};
+ if(homeValues==0)return restoreFarmBirth(session,worker,hit,spawn,actor,targetId,bodyId,approachX,approachZ,yaw,phase,
+   fallEnd,getUpEnd,village,homeX,homeZ,&strike);
  const auto& data=state().gateInput;
- if(data.size()<11||data.size()>8201||data.size()%2!=1||
+ if(homeValues!=double(data.size())||data.size()<11||data.size()>8201||data.size()%2!=1||
     !std::all_of(data.begin()+9,data.end(),[](double n){return coordinate(n)&&n==double(float(n));}))return -1;
  FarmBirthSavedHomeProgram home{data[0],data[1],data[2],data[3],data[4],data[5],data[6],data[7],data[8],{}};
  home.points.assign(data.begin()+9,data.end());
- const FarmBirthSavedStrike strike{attack,clip,duration,remaining,2};
  return restoreFarmBirth(session,worker,hit,spawn,actor,targetId,bodyId,approachX,approachZ,yaw,phase,
    fallEnd,getUpEnd,village,homeX,homeZ,&strike,&home);
 }

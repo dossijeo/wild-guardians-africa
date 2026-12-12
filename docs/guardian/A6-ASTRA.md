@@ -228,3 +228,57 @@ puede cambiar entre ejecuciones y no se usa como regla de juego.
 
 El conflicto anterior demuestra la competencia por la mutación, no prueba
 por sí solo el cruce de dos trabajadores que reclaman el mismo paso.
+
+### G6 · Formato del encuentro y primera imagen de la retirada
+
+Antes, el código de formato también elegía una de cuatro entradas nativas
+para restaurar el golpe. Ahora solo el adaptador de lectura entiende los
+ordinales de v6 a v11. El escritor emite v12 con `confirmedCenterHits`,
+origen del contacto, plazos de caída e incorporación, golpe con su plazo
+y último impacto cuando procede, programa Home y retirada si existen.
+La reserva y la cuota siguen en Game. La salida aún pendiente se distingue
+por la ausencia del hecho de partida (`departure: 0`). No se importan tickets.
+El contador viaja también hasta Draw y sustituye los booleanos del segundo
+y tercer golpe. La entrada única `nav_restore_farm_birth_strike` recibe
+el contador y la longitud del programa acompañado. WASM certifica otra
+vez el corredor y los límites temporales. Sigue vigente la regla de este
+contacto de Desierto con un impacto al trabajador y tres al centro.
+Este cambio no amplía las ventanas de contacto que admite la simulación.
+
+Se conservaron los bytes históricos de la aproximación v6 y se capturaron
+los estados v7–v11 con el escritor y WASM de cdeda2afb antes de usar
+el nuevo lector. Los seis pasan carga fría, primer dibujo y nueva escritura.
+Se rechazan contador alterado, campos extra, ticket de otra sesión, formato
+desconocido y los negativos previos de origen, horario, trayecto y daño.
+La primera prueba de v11 usaba el grupo exclusivo de animales y omitía
+el reloj del trabajador. Se corrigió el montaje del Host del test para usar
+la presentación conjunta de Home y retirada ya existente.
+
+- Antes 7/7. Selección de encuentro y golpes terminados con ambos WASM
+  23/23, antes de sustituir los dos booleanos del transporte. Con el
+  transporte final, encuentro y control de rutas 28/28.
+- Vite Worker y binarios instalados idénticos, SHA-256 standalone
+  `4271ff28398ef59c5c30680e0a219b3a4edbdaeb51c6e53807cbcf0c9e26597a`,
+  pthread `91516b46c54dfcea2fc256ce2f7fb3678f6938fb695383679f3e499a0cebc682`,
+  módulo pthread `06c8c7198fb5dc1db17826573dea46baf291c01f8b0759910c4b128492ce14b6`.
+- [Comparación física](performance/astra-encounter-v12.json) de Continuar,
+  mismo estado v11 y normalizado a v12. Se añade WorldVersion al importar
+  en la ranura de prueba. WebGPU Worker NVIDIA, standalone. Cuadros 105
+  y 114 con ambos cuerpos a edad cero en 21,06 s, retirada 21,08 s,
+  RaidEnded 22,01 s e Idle sin ambos programas. Dos 404 de favicon en cada
+  apertura. Sin errores GPU. Espera al par 43,45 y 47,13 s con las suites
+  CPU concurrentes, intervalo mediano 33,34 ms y máximos de 3,80 y 3,83 s
+  incluyendo carga. No es tiempo GPU ni comparación de cadencia aislada.
+  El observador detiene la producción al final, no acredita drenaje.
+
+```powershell
+& .cache/tooling/node20.exe --test tests/native-farm-birth-approach-checkpoint.test.js tests/native-route-control.test.js
+& .cache/tooling/node20.exe --test tests/native-animal-finished-strikes.test.mjs
+# PLAYWRIGHT_CORE puede señalar otra instalación de playwright-core.
+$env:QA_HISTORICAL='1'
+$env:QA_OUTPUT='.cache/astra-cut-old.json'
+& .cache/tooling/node20.exe tools/guardian/audit-astra-encounter.mjs
+$env:QA_HISTORICAL=''
+$env:QA_OUTPUT='.cache/astra-cut-current.json'
+& .cache/tooling/node20.exe tools/guardian/audit-astra-encounter.mjs
+```

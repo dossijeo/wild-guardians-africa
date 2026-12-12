@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
-import {gunzipSync} from 'node:zlib';
+import {gunzipSync,brotliDecompressSync} from 'node:zlib';
 import {MessageChannel} from 'node:worker_threads';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
@@ -27,6 +27,39 @@ const stages=[
  [22.019999999999744,'farm-arrival',1],
  [25.819999999999663,'idle-cycle',1],
 ];
+
+// Captured on cdeda2afb with its own WASM, before changing the writer.
+// The existing approach fixture is v6. All six go through cold admission.
+const historical=[load(),...JSON.parse(brotliDecompressSync(readFileSync(
+ new URL('./fixtures/desert-farm-birth-v7-v11.json.br',import.meta.url))))];
+for(const [index,state] of historical.entries())test('historical Farm encounter v'+(index+6)+' reconstructs one program set',async()=>{
+ const original=state.workerNativeAuthorityCheckpoint.encounter;
+ assert.equal(original.version,index+6);
+ const normalized={...original,version:12,confirmedCenterHits:[0,0,1,2,2,3][index]};
+ assert.deepEqual(nativeEncounterCheckpointActors(state,original).marker,normalized);
+ assert.deepEqual(nativeEncounterCheckpointActors(state,normalized).marker,normalized);
+ for(const altered of [
+  {...normalized,confirmedCenterHits:(normalized.confirmedCenterHits+1)%4},
+  {...normalized,ticket:1},{...normalized,version:13},{...original,confirmedCenterHits:0},
+ ])assert.throws(()=>nativeEncounterCheckpointActors(state,altered),/Farm birth|encounter checkpoint/);
+ const world=await nativeProductionAuthority(state,{...savedNativeAuthorityOptions(serialize(state)),
+   attach:false,emptyBeastPhysics:true,drawCropCohort:!original.retreat,drawAllFarmActors:true});
+ try{
+  await world.command({kind:'pause',reason:'loading-reveal'});
+  await world.attach();
+  const kind=original.strike?'animal-crop-strike':'animal-crop-route';
+  await untilProduction(world,()=>admitted(world,kind).length===1&&(!original.homeProgram||admitted(world,'home-route').length===1));
+  await world.present();
+  const frame=world.host.inspect().nativeRouteFrame;
+  assert.equal(frame.worldBoundary.effectiveTime,state.elapsed);
+  const animal=frame.bindings.find(row=>row.nativeAnimalCrop);
+  assert.equal(animal.nativeAnimalCrop.actorId,original.animalId);
+  assert.equal(animal.relativeTime,0);
+  if(original.homeProgram)assert(frame.bindings.some(row=>row.nativeHome?.actorId===original.workerId&&row.relativeTime===0));
+  const result=await world.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+  assert.deepEqual(result.nativeAuthorityCheckpoint.encounter,normalized);
+ }finally{await world.close();}
+});
 
 async function restore(state,{drawCropCohort=true}={}){
  const options=savedNativeAuthorityOptions(serialize(state));
@@ -106,7 +139,7 @@ function assertSavedRetreatFacts(world,origin,retreat,departure){
   retreat:{startTime:retreat.worldBoundary.effectiveTime,endTime:retreat.endTime,
    x:retreat.x,z:retreat.z,yaw:retreat.yaw,phase:retreat.phase,impact:29218,departure}};
  const loaded=nativeEncounterCheckpointActors(state,marker);
- assert.deepEqual(loaded.marker,marker);
+ assert.deepEqual(loaded.marker,{...marker,version:12,confirmedCenterHits:3});
  assert.deepEqual(loaded.exit,animal.exit);
  assert.equal(loaded.target.hp,540);
  for(const change of [
@@ -131,7 +164,8 @@ test('Desert reload during the first approach resumes the same three impacts, Ho
   const {checkpoint}=await play(moving,stages[0][0],{checkpointAtArrival:true});
   const stored=prepareWorkerCheckpoint(checkpoint,{slotId:origin.slotId,policy:{nativeAuthority:true},savedAt:123});
   assert.equal(stored.saved,true);
-  assert.equal(stored.state.workerNativeAuthorityCheckpoint.encounter.version,6);
+  assert.equal(stored.state.workerNativeAuthorityCheckpoint.encounter.version,12);
+  assert.equal(stored.state.workerNativeAuthorityCheckpoint.encounter.confirmedCenterHits,0);
   arrived=await restore(stored.state);
   const expected=[
    ['AnimalLogicalHit','attack-29210',12.739999999999942],
@@ -198,7 +232,7 @@ test('Desert reload in the first Strike27 preserves the attack and its remaining
   const stored=prepareWorkerCheckpoint(checkpoint,{slotId:origin.slotId,policy:{nativeAuthority:true},savedAt:123});
   assert.equal(stored.saved,true);
   const cut=stored.state.workerNativeAuthorityCheckpoint.encounter;
-  assert.equal(cut.version,7);
+  assert.deepEqual([cut.version,cut.confirmedCenterHits],[12,0]);
   assert.equal(cut.strike.attackId,29210);
   assert.equal(cut.strike.start,stages[0][0]);
   assert.equal(stored.state.structures[0].hp,600);
@@ -234,7 +268,7 @@ test('Desert reload in the second Strike27 preserves the confirmed first impact 
    const stored=prepareWorkerCheckpoint(checkpoint,{slotId:origin.slotId,policy:{nativeAuthority:true},savedAt:123});
    assert.equal(stored.saved,true);
    const {state}=stored,cut=state.workerNativeAuthorityCheckpoint.encounter;
-   assert.equal(cut.version,8);
+   assert.deepEqual([cut.version,cut.confirmedCenterHits],[12,1]);
    assert.equal(cut.strike.attackId,29213);
    assert.equal(cut.strike.previousImpact,29212);
    assert.equal(cut.strike.start,stages[1][0]);
@@ -274,7 +308,7 @@ test('Desert reload in the third Strike27 keeps that strike through GetUp and Ho
   const stored=prepareWorkerCheckpoint(checkpoint,{slotId:origin.slotId,policy:{nativeAuthority:true},savedAt:123});
   assert.equal(stored.saved,true);
   const {state}=stored,cut=state.workerNativeAuthorityCheckpoint.encounter;
-  assert.equal(cut.version,9);
+  assert.deepEqual([cut.version,cut.confirmedCenterHits],[12,2]);
   assert.equal(cut.strike.attackId,29216);
   assert.equal(cut.strike.previousImpact,29215);
   assert.equal(cut.strike.start,stages[2][0]);
@@ -337,7 +371,7 @@ test('Desert reload in Home18 admits the saved corridor and last Strike27 togeth
    const stored=prepareWorkerCheckpoint(checkpoint,{slotId:origin.slotId,policy:{nativeAuthority:true},savedAt:123});
    assert.equal(stored.saved,true);
    const cut=stored.state.workerNativeAuthorityCheckpoint.encounter;
-   assert.equal(cut.version,10);
+   assert.deepEqual([cut.version,cut.confirmedCenterHits],[12,2]);
    assert.equal(cut.homeProgram.startTime,stages[3][0]);
    assert.equal(cut.homeProgram.endTime,24.489619796780985);
    assert.equal(cut.homeProgram.exitRemaining>0,cutAt<18);
@@ -492,7 +526,7 @@ test('Desert reload during Retreat recovers before Home and on either side of Re
    const {state,saved}=prepareWorkerCheckpoint(snapshot,{slotId:origin.slotId,policy:{nativeAuthority:true},savedAt:123});
    const cut=state.workerNativeAuthorityCheckpoint.encounter;
    assert.equal(saved,true);
-   assert.equal(cut.version,11);
+   assert.deepEqual([cut.version,cut.confirmedCenterHits],[12,3]);
    assert.equal(cut.retreat.departure,cutAt===retreatAt?0:29219);
 
    let home,retreat,farm;

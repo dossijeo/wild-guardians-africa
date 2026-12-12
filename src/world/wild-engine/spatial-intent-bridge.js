@@ -1649,16 +1649,16 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       session.actorSectorRevision({worker:false,species:animal.species});
       const args=[...identity,animal.approach.x,animal.approach.z,animal.heading,animal.motionPhase,
         marker.fallEnd,marker.getUpEnd,numericId(worker.villageId),refuge.x,refuge.z];
+      let homeValues=0;
       if(marker.homeProgram){
         const p=marker.homeProgram,input=[p.startTime,p.x,p.z,p.yaw,p.runPhase,p.walkPhase,p.carryPhase,p.runRemaining,p.endTime,
           ...p.path.flatMap(({x,z})=>[x,z])],pointer=wasm.nav_farm_birth_restored_home_input?.(input.length);
         if(!pointer)throw Error('Saved Farm birth Home program input unavailable');
+        homeValues=input.length;
         new Float64Array(wasm.memory.buffer,pointer,input.length).set(input);
       }
-      const restoreStrike=marker.version===10?wasm.nav_restore_farm_birth_home_strike:marker.version===9?wasm.nav_restore_farm_birth_third_strike:
-        marker.version===8?wasm.nav_restore_farm_birth_second_strike:wasm.nav_restore_farm_birth_first_strike;
-      status=savedStrike?restoreStrike?.(...args,savedStrike.attackId,savedStrike.clip,
-        savedStrike.duration,savedStrike.remaining):wasm.nav_restore_farm_birth_approach?.(...args);
+      status=savedStrike?wasm.nav_restore_farm_birth_strike?.(...args,savedStrike.attackId,savedStrike.clip,
+        savedStrike.duration,savedStrike.remaining,marker.confirmedCenterHits,homeValues):wasm.nav_restore_farm_birth_approach?.(...args);
     }else{
       writeAttackRouteInput(animal,marker.approachPath);
       const args=[...identity,marker.approachPath.length,animal.approach.x,animal.approach.z,
@@ -1673,8 +1673,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const impact=state.events.find(event=>event.id==='event-'+marker.hit);
     const restoredWorkerImpact={version:marker.version>=6?3:marker.gate?2:1,actorId:marker.workerId,bodyId:workerBody,spawn:marker.spawn,hit:marker.hit,at:impact.simulationTime,
       ...(marker.version>=6?{fallEnd:marker.fallEnd,getUpEnd:marker.getUpEnd,
-        ...(marker.version===8?{secondStrike:true}:{}),
-        ...(marker.version>=9?{thirdStrike:true}:{}),
+        confirmedCenterHits:marker.confirmedCenterHits,
         ...(marker.homeProgram?{restoredHomeAt:marker.homeProgram.startTime}:{}),
         nextHome:{villageId:numericId(worker.villageId),x:refuge.x,z:refuge.z,profile:WORKER_SPATIAL_PROFILE.index}}:{}),
       ...(marker.gate?{nextHome:{villageId:numericId(worker.villageId),x:refuge.x,z:refuge.z,

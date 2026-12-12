@@ -7,7 +7,7 @@ import {nativeEntityNumericId} from '../world/native-entity-id.js';
 import {nativeHomeRequestContinuesHeldFarmArrival,sameNativeHomeRequestReference} from '../world/native-home-request-reference.js';
 import {sameNativeFarmArrivalRouteReference} from '../world/native-farm-arrival-route.js';
 import {createSpatialNavigationMovement} from '../world/wild-engine/spatial-navigation-movement.js';
-import {nativeEncounterCheckpointActors} from './native-encounter-checkpoint.js';
+import {FARM_BIRTH_FORMAT,nativeEncounterCheckpointActors} from './native-encounter-checkpoint.js';
 
 export function createNativeFarmBirthContact({session,planner,nav,bodies}){
   const {wasm}=session.core;
@@ -451,7 +451,7 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
     const retreat=route.purpose==='retreat'?capturedRetreatProgram(state,route):null;
     if(!retreat&&(route.purpose!=='center'||route.target!==nativeEntityNumericId(worker.centerId)||
        (repeat===1||repeat===2?route.mode!==3:repeat!==0||![2,3].includes(route.mode)||route.requestSequence!==source.request)))return null;
-    const marker={version:route.strike?7+repeat:6,workerId:impact.home.actorId,animalId:impact.animalId,hit:impact.hit,spawn,
+    const marker={version:FARM_BIRTH_FORMAT,confirmedCenterHits:repeat,workerId:impact.home.actorId,animalId:impact.animalId,hit:impact.hit,spawn,
       fallEnd:source.fallEnd,getUpEnd:source.getUpEnd};
     if(route.strike){
       const {attackId,at,endTime}=route.strike;
@@ -467,7 +467,6 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
       if(!retreat&&(repeat!==2||route.strike?.attackId!==attack||route.strike.ticket!==ticket))return null;
       const homeProgram=capturedHomeProgram(state);
       if(!homeProgram)return null;
-      marker.version=retreat?11:10;
       marker.homeProgram=homeProgram;
       if(retreat)marker.retreat=retreat;
       const savedWorker={...worker};delete savedWorker.nativeRouteAdmission;

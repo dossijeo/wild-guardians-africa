@@ -7,7 +7,7 @@ import {savedRaidStrike} from './raids.js';
 
 function validateFarmBirthApproach(state,marker){
  const {workerId,animalId,hit,spawn,fallEnd,getUpEnd,strike,homeProgram,retreat}=marker,[worker]=state.workers,raid=state.raid,animal=raid?.animals[0];
- const repeat=Math.min(2,Math.max(0,marker.version-7));
+ const repeat=marker.confirmedCenterHits;
  const first=state.events.find(event=>event.id==='event-'+hit),birth=state.events.find(event=>event.id==='event-'+spawn);
  const village=state.villages.find(item=>item.id===worker?.villageId),home=village?.entry??village;
  const center=state.structures.find(item=>item.id===worker?.centerId);
@@ -166,17 +166,36 @@ function validateApproachCheckpoint(state,marker){
  return {marker,worker,animal,exit,target,...(gate?{refuge}:{})};
 }
 
+// Only the disk adapter understands the old phase-specific version codes.
+export const FARM_BIRTH_FORMAT=12;
+function upgradeFarmBirth(value){
+ const {version}=value;
+ const home=version===10||version===11,retreat=version===11;
+ if(Object.keys(value).length!==(version===6?7:home?9:8)||
+    Object.hasOwn(value,'confirmedCenterHits')||Object.hasOwn(value,'homeProgram')!==home||
+    Object.hasOwn(value,'retreat')!==retreat||Object.hasOwn(value,'strike')!==(version!==6&&!retreat))
+   throw Error('Invalid saved Farm birth program set');
+ return {...value,version:FARM_BIRTH_FORMAT,confirmedCenterHits:retreat?3:home?2:Math.max(0,version-7)};
+}
+
 export function copyNativeEncounterCheckpoint(value){
+ if([6,7,8,9,10,11].includes(value?.version))value=upgradeFarmBirth(value);
  const {version,workerId,animalId,hit,home,spawn,approachPath,gate,getUp}=value??{};
- if([6,7,8,9,10,11].includes(version)){
-  const {fallEnd,getUpEnd,strike,homeProgram,retreat}=value;
-  if(Object.keys(value).length!==(version===6?7:version>=10?9:8)||![workerId,animalId,hit,spawn].every(id=>Number.isSafeInteger(id)&&id>0)||
+ if(version===FARM_BIRTH_FORMAT){
+  const {fallEnd,getUpEnd,strike,homeProgram,retreat,confirmedCenterHits:repeat}=value;
+  // A strike consumes its quota only at impact. Retreat is possible only
+  // after exhaustion. The simultaneous Home must be independently proved.
+  if(!Number.isInteger(repeat)||repeat<0||repeat>3||
+     Object.keys(value).length!==8+Number(!!strike)+Number(!!retreat)+Number(!!homeProgram)||
+     !!retreat!==(repeat===3)||retreat&&(!homeProgram||strike)||
+     homeProgram&&repeat<2||!strike&&!retreat&&repeat!==0||
+     ![workerId,animalId,hit,spawn].every(id=>Number.isSafeInteger(id)&&id>0)||
      workerId===animalId||hit!==spawn+1||!Number.isFinite(fallEnd)||!Number.isFinite(getUpEnd)||
      fallEnd<0||getUpEnd-fallEnd<.5||getUpEnd-fallEnd>5)
    throw Error('Invalid saved Farm birth approach');
-  const base={version,workerId,animalId,hit,spawn,fallEnd,getUpEnd};
-  if(version===6)return Object.freeze(base);
-  if(version===11){
+  const base={version,workerId,animalId,hit,spawn,fallEnd,getUpEnd,confirmedCenterHits:repeat};
+  if(!strike&&!retreat)return Object.freeze(base);
+  if(retreat){
    const {startTime,endTime,x,z,yaw,phase,impact,departure}=retreat??{};
    if(strike!==undefined||!retreat||Object.keys(retreat).length!==8||
       ![startTime,endTime,yaw,phase].every(Number.isFinite)||startTime<=getUpEnd||endTime<=startTime||phase<0||
@@ -185,7 +204,7 @@ export function copyNativeEncounterCheckpoint(value){
    return Object.freeze({...base,homeProgram:copyFarmBirthHomeProgram(homeProgram,getUpEnd),
      retreat:Object.freeze({startTime,endTime,x,z,yaw,phase,impact,departure})});
   }
-  const {attackId,start,end,previousImpact}=strike??{},repeat=Math.min(2,version-7);
+  const {attackId,start,end,previousImpact}=strike;
   const window=repeat===2?start>=fallEnd&&start<getUpEnd&&end>getUpEnd&&end-start<=5:
    repeat===1?start<fallEnd&&end+.021<getUpEnd:end<fallEnd;
   if(!strike||Object.keys(strike).length!==(repeat?4:3)||!Number.isSafeInteger(attackId)||attackId<=hit||
@@ -193,7 +212,7 @@ export function copyNativeEncounterCheckpoint(value){
      !window||repeat&&(!Number.isSafeInteger(previousImpact)||previousImpact<=hit||previousImpact>=attackId))
    throw Error('Invalid saved Farm birth strike');
   return Object.freeze({...base,strike:Object.freeze({attackId,start,end,...(repeat?{previousImpact}:{})}),
-    ...(version===10?{homeProgram:copyFarmBirthHomeProgram(homeProgram,getUpEnd)}:{})});
+    ...(homeProgram?{homeProgram:copyFarmBirthHomeProgram(homeProgram,getUpEnd)}:{})});
  }
  if(![1,2,3,4,5].includes(version)||![workerId,animalId,hit].every(id=>Number.isSafeInteger(id)&&id>0)||
     workerId===animalId||Object.keys(value).length!==3+version)
@@ -242,7 +261,7 @@ function copyFarmBirthHomeProgram(value,getUpEnd){
 
 export function nativeEncounterCheckpointActors(state,value){
  const marker=copyNativeEncounterCheckpoint(value);
- if(marker.version>=6)return validateFarmBirthApproach(state,marker);
+ if(marker.version===FARM_BIRTH_FORMAT)return validateFarmBirthApproach(state,marker);
  if(marker.version>=3)return validateApproachCheckpoint(state,marker);
  const {workerId,animalId,hit,home}=marker;
  const worker=state.workers[0],animal=state.raid?.animals[0];
