@@ -3865,6 +3865,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       matchesNativeGateRuinRoute(retainedFixedGate,planner.nativeWorldResourceBoundary(),execution.binding)?
       {executions:[execution],retainedFixedGate}:null;
   }
+  function gateRuinRecoveryMembers({executions,retainedFixedGate}){
+    const home=retainedFixedGate.binding.reference.home;
+    return executions.map(({actorId,binding},index)=>({kind:home&&index===0?18:binding.reference.kind,actorId}));
+  }
   function retainedWallRefugeRecovery(){
     if(!nativeWorkerLifecycle||!civilShieldPhysicsAvailable())return null;
     const retainedFixedGate=planner.nativeRetainedFixedGate();
@@ -4260,8 +4264,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       }
       if(pendingRecovery)return null;
       const ruinRoute=gateRuinRouteRecovery();
-      if(ruinRoute)return {version:2,retainedFixedGate:true,members:ruinRoute.executions.map(({actorId,binding})=>
-        ({kind:binding.reference.kind,actorId}))};
+      if(ruinRoute)return {version:2,retainedFixedGate:true,members:gateRuinRecoveryMembers(ruinRoute)};
       const gateSuccessor=kind===26&&nativeGateCollapseSuccessor(game,animal);
       const movingHomeFlight=!workersAtRefuge&&nativeWorkerLifecycle&&(nativeMovingHomeCenterRaid(game)||
         gateSuccessor?.worker?.nativeRouteAdmission==='native-home');
@@ -4422,8 +4425,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(route.retainedFixedGate===true&&[26,27].includes(route.members.at(-1)?.kind)){
       if(Object.keys(route).some(key=>!['version','retainedFixedGate','members'].includes(key)))return null;
       const source=gateRuinRouteRecovery();
-      return source&&source.executions.length===route.members.length&&route.members.every(({actorId,kind},i)=>
-        source.executions[i].actorId===actorId&&source.executions[i].binding.reference.kind===kind)?source:null;
+      const members=source&&gateRuinRecoveryMembers(source);
+      return members&&members.length===route.members.length&&route.members.every(({actorId,kind},i)=>
+        members[i].actorId===actorId&&members[i].kind===kind)?source:null;
     }
     if(route.pendingGateRuin===true){
       if(Object.keys(route).some(key=>!['version','pendingGateRuin','members'].includes(key)))return null;
