@@ -852,19 +852,19 @@ export function nativeRaidFlightWorker(state){
  }
  return flight??(state.workers.length===1?state.workers[0]:null);
 }
-function nativeDesertIntroductoryLayout(state,animal,allowOpenGate=false){
+function nativeIntroductoryLayout(state,animal,allowOpenGate=false){
  const raid=state.raid;
- return state.biome==='desierto'&&raid?.daytime===false&&raid.pressureFacts?.introductory===true&&
+ return raid?.daytime===false&&raid.pressureFacts?.introductory===true&&
    Number.isSafeInteger(raid.introCropLimit)&&raid.animals.length===1&&raid.animals[0]===animal&&
    state.structures[0]?.kind==='center'&&state.structures.slice(1).every(wall=>wall.kind==='wall'&&wall.status==='intact'&&
      (!wall.gate||isFixedGate(wall)||nativeGateModelId(wall.material)&&(wall.gateOpen===0||allowOpenGate&&wall.gateOpen>0&&wall.gateOpen<=1)));
 }
 function nativeDesertIntroductoryCohort(state,animal){
- return nativeDesertIntroductoryLayout(state,animal)&&state.workers.every(shelteredWorker);
+ return state.biome==='desierto'&&nativeIntroductoryLayout(state,animal)&&state.workers.every(shelteredWorker);
 }
 function desertMovingHomeSpawn(state,animal){
  const worker=nativeRaidFlightWorker(state)??(state.workers.every(shelteredWorker)?state.workers[0]:null);
- if(!(animal?.species==='warthog'||desertSecondNightHyena(state,animal))||!nativeDesertIntroductoryLayout(state,animal,true)||
+ if(state.biome!=='desierto'||!(animal?.species==='warthog'||desertSecondNightHyena(state,animal))||!nativeIntroductoryLayout(state,animal,true)||
     worker?.centerId!==state.structures[0].id)return null;
  const spawn=state.events.findLast(event=>event.type==='RaidSpawned'&&event.raidFacts?.id===state.raid.id);
  return spawn?.raidFacts.day===state.day&&spawn.raidFacts.daytime===false&&spawn.simulationTime<=state.elapsed&&
@@ -971,9 +971,6 @@ export function nativeDesertLiveHomeAfterGateHit(state,worker){
    damage?.type==='StructureHit'&&damage.targetId===gate.id&&damage.animalId===animal.id&&damage.simulationTime===hit.simulationTime&&
    receipt?.previousHp===gate.maxHp&&receipt.maxHp===gate.maxHp&&receipt.hp===gate.hp&&gate.hp===gate.maxHp-animalStructureDamage(animal);
 }
-export function nativeDesertIntroductoryRaid(state,animal){
- return animal?.species==='warthog'&&nativeDesertIntroductoryCohort(state,animal);
-}
 export function nativeFarmFlightUsesBirthCut(state,animal){
  return animal.hitsRemaining===2||animal.hitsRemaining>0&&state.structures.some(wall=>wall.status==='intact'&&isFixedGate(wall));
 }
@@ -997,13 +994,15 @@ function pendingShelteredApproachMatches(state,animal,center,target,request){
    animal.x===request.x&&animal.z===request.z&&(animal.heading??0)===request.yaw&&(animal.motionPhase??0)===request.phase);
 }
 export const nativeInlandCenterBiome=biome=>biome==='gran-rio'||biome==='volcanes';
-const shelteredNightCenterSpecies=['warthog','hyena','buffalo','lion','rhino'];
+function hasRaidFootprint(animal){
+ return animal?.radius>0&&animal.radius===ANIMAL_ACTIONS.animals[animal.species]?.presentation.footprint.radius;
+}
 // Home may be replaced at the executed pose. Game proves the roster and
 // current terrain objects. Wild Engine proves the lease, motor and sweeps.
 export function nativeGateFlightLayout(state,animal){
  const {raid,structures,spells,workers}=state,center=structures[0];
  if(raid?.daytime!==false||raid.animals.length!==1||raid.animals[0]!==animal||!animal||
-    animal.radius!==ANIMAL_ACTIONS.animals[animal.species]?.presentation.footprint.radius||
+    !hasRaidFootprint(animal)||
     animal.magicImpact||animal.magicDown||animal.magicStunUntil>state.elapsed||
     spells.length||center?.kind!=='center'||!workers.length)return false;
  let gates=0,active=0;
@@ -1028,17 +1027,16 @@ export function nativeMovingHomeCenterRaid(state,animal=state.raid?.animals?.[0]
    nativeInlandCenterBiome(state.biome)&&['lion','rhino'].includes(animal?.species));
 }
 function nativeSingleCenterNight(state){
- const {biome,raid,structures}=state;
- return (nativeInlandCenterBiome(biome)||biome==='manglares'||biome==='gran-canon')&&raid?.daytime===false&&
+ const {raid,structures}=state;
+ return raid?.daytime===false&&
    raid.animals.length===1&&Number.isSafeInteger(raid.introCropLimit)&&
-   shelteredNightCenterSpecies.includes(raid.animals[0]?.species)&&
+   hasRaidFootprint(raid.animals[0])&&
    structures.length===1&&structures[0].kind==='center';
 }
 // After the ordinary selector runs, an attackable crop outside the selected
 // approach does not invalidate a center target. All civil bodies must be home.
 export function nativeShelteredNightCenterTarget(state,animal,target){
- return target===state.structures[0]&&(nativeShelteredSingleCenterNight(state,animal)||
-   nativeShelteredClosedGateCenterNight(state)&&state.raid.animals[0]===animal&&state.workers.every(shelteredWorker));
+ return target===state.structures[0]&&nativeShelteredCropRaid(state,animal);
 }
 export function nativeShelteredSingleCenterNight(state,animal){
  return nativeSingleCenterNight(state)&&state.raid.animals[0]===animal&&state.workers.every(shelteredWorker);
@@ -1073,12 +1071,10 @@ function nativeClosedGateIntroductoryNightLayout(state,{damagedPalisades=false}=
      (wall.hp===wall.maxHp||damagedPalisades&&wall.material==='empalizada'));
 }
 function nativeShelteredClosedGateCenterNight(state){
- const {biome,raid,structures}=state;
+ const {raid,structures}=state;
  const damagedPalisades=nativeShelteredPalisadeRaid(state,raid?.animals[0]);
- if(structures[0]?.kind!=='center'||!nativeClosedGateIntroductoryNightLayout(state,{damagedPalisades})||
-    !Number.isSafeInteger(raid.introCropLimit)||!shelteredNightCenterSpecies.includes(raid.animals[0].species))return false;
- if(biome==='manglares')return state.mangroveNetwork===true&&state.mangroveSettlementVersion===2;
- return structures.find(wall=>wall.gate)?.material==='empalizada';
+ return structures[0]?.kind==='center'&&nativeClosedGateIntroductoryNightLayout(state,{damagedPalisades})&&
+   Number.isSafeInteger(raid.introCropLimit)&&hasRaidFootprint(raid.animals[0]);
 }
 export function nativePendingClosedGateApproachMatches(state,request){
  if(!request||request.restore||!nativeShelteredClosedGateCenterNight(state)||!state.workers.every(shelteredWorker))return false;
@@ -1097,28 +1093,26 @@ export function nativePendingClosedGateApproachMatches(state,request){
 // A different encounter, protection or reservation requires a new admission.
 export function nativeCenterAttackCohort(state,flightWorker=null){
  const [target]=state.structures,animal=state.raid?.animals[0];
- if(flightWorker&&nativeRaidFlightWorker(state)===flightWorker&&nativeGateFlightLayout(state,animal))return true;
+ if(flightWorker&&nativeRaidFlightWorker(state)===flightWorker&&(nativeGateFlightLayout(state,animal)||
+    state.biome==='desierto'&&nativeDesertMovingHomeCenterRaid(state,animal)))return true;
  if(!flightWorker&&nativeGateFlightLayout(state,animal)&&state.workers.every(shelteredWorker)&&
     (animal.targetId===target.id||state.events.some(event=>event.type==='StructureHit'&&
       event.targetId===target.id&&event.animalId===animal.id)))
    return !activeCrops(state.plants).some(crop=>canAttackCrop(state,crop));
- if(nativeSingleCenterNight(state)||!flightWorker&&nativeShelteredClosedGateCenterNight(state))return (!flightWorker||nativeMovingHomeCenterRaid(state))&&
-   !activeCrops(state.plants).some(crop=>canAttackCrop(state,crop))&&
-   state.workers.every(worker=>worker===flightWorker||shelteredWorker(worker));
- if(state.biome==='sabana')return state.structures[0]?.kind==='center'&&
+ // Before selection, crops have priority. After selection the target and
+ // reservation are checked independently by nativeCropRouteSubject.
+ if(!flightWorker&&nativeShelteredCropRaid(state,animal)||
+    flightWorker&&state.workers.includes(flightWorker)&&nativeSingleCenterNight(state)&&nativeMovingHomeCenterRaid(state)&&
+    state.workers.every(worker=>worker===flightWorker||shelteredWorker(worker)))
+   return !activeCrops(state.plants).some(crop=>canAttackCrop(state,crop));
+ if(state.biome==='sabana')return state.raid?.daytime===true&&target?.kind==='center'&&
    (state.structures.length===1||!flightWorker&&nativeClosedGateIntroductoryNightLayout(state))&&
-   (state.raid?.daytime===true?state.workers.length===1:
-     !flightWorker&&state.raid?.daytime===false&&Number.isSafeInteger(state.raid.introCropLimit))&&
-   state.workers.every(worker=>worker===flightWorker||worker.status==='home'&&!worker.raidReturn&&!worker.nativeRouteAdmission);
+   state.workers.length===1&&state.workers.every(worker=>worker===flightWorker||shelteredWorker(worker));
  if(state.biome!=='desierto')return false;
- if(flightWorker&&nativeRaidFlightWorker(state)===flightWorker&&nativeDesertMovingHomeCenterRaid(state,animal))return true;
- const introductory=!flightWorker&&nativeDesertIntroductoryRaid(state,state.raid?.animals[0]);
  const gatedRefuge=!flightWorker&&state.workers.every(shelteredWorker)&&nativeDesertMovingHomeCenterRaid(state,animal,true);
- if((state.workers.length>1&&!introductory&&!gatedRefuge)||!state.workers.every(worker=>
-   worker===flightWorker||worker.status==='home'&&!worker.raidReturn&&!worker.nativeRouteAdmission)||
-   state.structures[0]?.kind!=='center'||(!introductory&&!state.workers.length&&state.structures.some(structure=>structure.kind!=='center')))return false;
- const crops=activeCrops(state.plants);
- return !crops.length||introductory&&crops.every(crop=>!canAttackCrop(state,crop));
+ return (state.workers.length<=1||gatedRefuge)&&state.workers.every(worker=>worker===flightWorker||shelteredWorker(worker))&&
+   target?.kind==='center'&&(state.workers.length>0||state.structures.every(structure=>structure.kind==='center'))&&
+   !activeCrops(state.plants).length;
 }
 export function nativeCenterAttackSite(state,target){
  return !!target&&operational(target)&&(target===state.structures[0]||
@@ -1225,7 +1219,7 @@ export function nativeCenterCollapseImpact(state,animal,center,{ruined=false}={}
 export function nativeShelteredCenterActor(state,animal){
  const raid=state.raid;
  if(raid?.animals.length!==1||raid.animals[0]!==animal)return false;
- if(state.biome==='desierto'){
+ if(state.biome==='desierto'&&!nativeShelteredCropRaid(state,animal)){
   const center=state.structures[0];
   const successor=nativeGateToCenterOwner(state,animal);
   return !!center&&(nativeDesertShelteredCenterRaid(state,animal)||successor?.center===center)&&(animal.targetId===center.id||
@@ -1238,16 +1232,22 @@ export function nativeShelteredCenterActor(state,animal){
    !animal.targetId&&state.events.some(event=>event.type==='AnimalLogicalHit'&&event.attackId===animal.attackId&&
     event.targetId===center.id&&event.presentation?.target?.kind==='center'));
  }
- if(!raid.daytime)return shelteredNightCenterSpecies.includes(animal?.species);
+ if(!raid.daytime)return hasRaidFootprint(animal);
  const center=state.structures[0].id;
  return animal?.species==='warthog'&&(animal.targetId===center||state.events?.some(event=>
    event.type==='StructureHit'&&event.animalId===animal.id&&event.targetId===center));
 }
-export function nativeShelteredSavannaCropRaid(state,animal){
- return state.biome==='sabana'&&state.raid?.daytime===false&&nativeShelteredCenterActor(state,animal);
+// Crop admission is independent of the chosen target. The selector can spend
+// its last crop allowance while other plants are still alive. The same test
+// applies before acquiring the route and when its strike is reconstructed.
+export function nativeShelteredCropRaid(state,animal){
+ if(nativeShelteredSingleCenterNight(state,animal))return true;
+ return hasRaidFootprint(animal)&&
+   nativeIntroductoryLayout(state,animal)&&state.workers.every(shelteredWorker);
 }
 export function nativeShelteredShieldCropRaid(state,animal){
- return nativeShelteredSavannaCropRaid(state,animal)||nativeDesertIntroductoryRaid(state,animal);
+ // Match shieldCropBiome and guardianInterruptBoundary in Wild Engine.
+ return (state.biome==='sabana'||state.biome==='desierto')&&nativeShelteredCropRaid(state,animal);
 }
 function nativeShelteredWaveSpecies(species,hasRhino){
  return ['warthog','hyena','buffalo','lion'].includes(species)||hasRhino&&species==='rhino';
@@ -1488,9 +1488,8 @@ export function nativeShelteredWaveCenter(state,target){
 }
 export function nativeShelteredCropCenterSuccessor(state,animal,flightWorker=null){
  return (nativeShelteredWaveCenter(state,state.structures[0])&&state.raid.animals.includes(animal)||
-   (nativeShelteredSingleCenterNight(state,animal)||nativeMovingHomeCropRaid(state,animal,flightWorker))&&operational(state.structures[0])||
-   nativeCenterAttackCohort(state)&&(nativeDesertIntroductoryRaid(state,animal)||nativeShelteredSavannaCropRaid(state,animal)||
-     nativeShelteredDesertCarryCrop(state,animal)))&&
+   (flightWorker?nativeMovingHomeCropRaid(state,animal,flightWorker):nativeShelteredCropRaid(state,animal)||
+     nativeShelteredDesertCarryCrop(state,animal)&&nativeCenterAttackCohort(state))&&operational(state.structures[0]))&&
    !activeCrops(state.plants).some(plant=>canAttackCrop(state,plant));
 }
 export function nativeCenterPresentationActor(state,animal){
@@ -1599,11 +1598,11 @@ export function nativeAnimalCropPublicationMatches(state,{reference,attackId,ass
      animal.x===reference.x&&animal.z===reference.z&&animal.heading===reference.yaw&&animal.motionPhase===reference.phase;
  }
  if(!animal||(wave?!nativeShelteredPressureWave(state)||reference.purpose==='center'&&!nativeShelteredWaveCenter(state,state.structures[0]):
-   animal.species!=='warthog'&&!(reference.purpose!=='center'&&nativeShelteredSingleCenterNight(state,animal)||
+   animal.species!=='warthog'&&!(reference.purpose!=='center'&&nativeShelteredCropRaid(state,animal)||
      (reference.purpose==='gate'||reference.purpose==='wall'||reference.purpose==='retreat')&&shelteredBarrierActor(state,animal)&&
        (nativeShelteredPalisadeRaid(state,animal)||nativePalisadeTerminalGate(state,animal)||nativePalisadeGateImpact(state,animal))||
      (reference.purpose==='gate'?nativeDesertDamagedGatePresentation(state,animal,reference):
-      shelteredPurpose?nativeCenterPresentationActor(state,animal):nativeShelteredSavannaCropRaid(state,animal)))))return false;
+      shelteredPurpose&&nativeCenterPresentationActor(state,animal)))))return false;
  if(reference.purpose==='retreat')return (animal.status==='retreating'||nativeFarmBirthRetreatAtOrigin(state,animal,reference))&&
   !animal.targetId&&nativeRetreatBudgetAllowed(state,animal)&&
   (animal.exit??animal.spawn)?.x===reference.targetX&&(animal.exit??animal.spawn)?.z===reference.targetZ&&
@@ -1628,7 +1627,7 @@ function shelteredBarrierActor(state,animal){
  // This route owns one animal body. A larger roster is fine if it
  // contributes no live civil route. The native sweep certifies its radius.
  return raid?.daytime===false&&raid.animals.length===1&&raid.animals[0]===animal&&
-   animal?.radius>0&&animal.radius===ANIMAL_ACTIONS.animals[animal.species]?.presentation.footprint.radius&&!animal.magicImpact&&!animal.magicDown&&!(animal.magicStunUntil>state.elapsed)&&
+   hasRaidFootprint(animal)&&!animal.magicImpact&&!animal.magicDown&&!(animal.magicStunUntil>state.elapsed)&&
    !state.spells.length&&!!nativeShelterWitness(state);
 }
 export function nativeShelteredPalisadeRaid(state,animal){
@@ -1962,13 +1961,12 @@ export function nativeCropRouteSubject(state,animal,flightWorker=null,native=nul
  }
  const centerAttack=target?.kind==='center'&&(wave?nativeShelteredWaveCenter(state,target):nativeCenterAttackCohort(state,flightWorker)||
   !flightWorker&&nativeShelteredCenterActor(state,animal));
- const desertCrop=!centerAttack&&operational(state.structures[0])&&(nativeDesertIntroductoryRaid(state,animal)||
-   nativeShelteredDesertCarryCrop(state,animal));
- const savannaCrop=wave||!centerAttack&&!flightWorker&&nativeShelteredSavannaCropRaid(state,animal);
- const shelteredCrop=!centerAttack&&(flightWorker?nativeMovingHomeCropRaid(state,animal,flightWorker):
-   nativeShelteredSingleCenterNight(state,animal))&&operational(state.structures[0]);
- if((!wave&&state.biome!=='sabana'&&!centerAttack&&!desertCrop&&!shelteredCrop)||
-    (animal?.species!=='warthog'&&!savannaCrop&&!shelteredCrop&&!(centerAttack&&(flightWorker?nativeMovingHomeCenterRaid(state,animal):nativeShelteredCenterActor(state,animal))))||
+ const cropAttack=!centerAttack&&operational(state.structures[0])&&
+   (flightWorker?nativeMovingHomeCropRaid(state,animal,flightWorker):
+    nativeShelteredCropRaid(state,animal)||nativeShelteredDesertCarryCrop(state,animal));
+ const daytime=state.biome==='sabana'&&raid.daytime===true&&animal.species==='warthog';
+ if((!wave&&!daytime&&!centerAttack&&!cropAttack)||
+    (centerAttack&&!wave&&animal.species!=='warthog'&&!(flightWorker?nativeMovingHomeCenterRaid(state,animal):nativeShelteredCenterActor(state,animal)))||
     !state.workers.every(w=>w===flightWorker||w.status==='home'&&!w.raidReturn&&!w.nativeRouteAdmission)||
     !animal.approach||animal.magicDown||(animal.magicStunUntil??0)>state.elapsed||
     animal.hitsRemaining<=0)return null;
@@ -2027,8 +2025,8 @@ export function savedMovingHomeFlightRetreat(state,animal,worker){
 function retreatSubject(state,animal,peer){
  const wave=!peer&&nativeShelteredPressureWave(state)&&state.raid.animals.includes(animal);
  const unspent=wave&&!animal.hitApplied&&nativeWaveWaitRetreatWitness(state,animal);
- const shelteredCrop=!peer&&nativeShelteredSingleCenterNight(state,animal);
- if(!animal||(!wave&&state.biome!=='sabana'&&!shelteredCrop&&!nativeCenterAttackCohort(state,peer)&&!nativeDesertIntroductoryRaid(state,animal)&&!nativeShelteredCenterActor(state,animal))||
+ const shelteredCrop=!peer&&nativeShelteredCropRaid(state,animal);
+ if(!animal||(!wave&&state.biome!=='sabana'&&!shelteredCrop&&!nativeCenterAttackCohort(state,peer)&&!nativeShelteredCenterActor(state,animal))||
     !wave&&(state.raid?.animals.length!==1||state.raid.animals[0]!==animal||
       animal.species!=='warthog'&&!shelteredCrop&&!(peer?nativeMovingHomeCenterRaid(state,animal):nativeShelteredCenterActor(state,animal)))||animal.status!=='retreating'||
     !unspent&&(!animal.hitApplied||!(nativeRetreatBudgetAllowed(state,animal)||

@@ -11,7 +11,7 @@ import {createSimulationAuthority} from '../src/simulation/simulation-authority.
 import {createWorkerGameRuntime} from '../src/simulation/worker-game-runtime.js';
 import {validateConfirmedMotion} from '../src/rendering/confirmed-motion-validation.js';
 import {nativeAnimalStrikeClipAge} from '../src/world/native-animal-crop-resource.js';
-import {nativeAnimalCropPublicationMatches,nativeCenterAttackCohort,nativeDesertIntroductoryRaid,nativeRetreatBudgetAllowed,planNight} from '../src/simulation/raids.js';
+import {nativeAnimalCropPublicationMatches,nativeCenterAttackCohort,nativeShelteredCropRaid,nativeRetreatBudgetAllowed,planNight} from '../src/simulation/raids.js';
 import {createSpatialGameSession} from '../src/world/wild-engine/spatial-game-session.js';
 import {createSpatialNavigationMovement} from '../src/world/wild-engine/spatial-navigation-movement.js';
 import {createEventDrivenTaskPlanner} from '../src/world/wild-engine/spatial-intent-bridge.js';
@@ -452,11 +452,11 @@ test(`the introductory Desert raid spends one hit on a crop and one on the cente
   assert.deepEqual([held.x,held.z,held.hitsRemaining],[birth.x,birth.z,2]);
   if(gateId&&!reload){
    const scene=source.snapshot(),gate=scene.structures.find(row=>row.id===gateId),[animal]=scene.raid.animals;
-   assert(nativeDesertIntroductoryRaid(scene,animal));
+   assert(nativeShelteredCropRaid(scene,animal));
    gate.gateOpen=.5;
-   assert.equal(nativeDesertIntroductoryRaid(scene,animal),false);
+   assert.equal(nativeShelteredCropRaid(scene,animal),false);
    gate.gateOpen=0;gate.status='ruined';
-   assert.equal(nativeDesertIntroductoryRaid(scene,animal),false);
+   assert.equal(nativeShelteredCropRaid(scene,animal),false);
   }
   release();
   await untilProduction(source,()=>firstRoute.committed);

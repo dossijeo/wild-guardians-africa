@@ -2,10 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createSpatialCampaignOpening} from '../tools/experiments/spatial-campaign-opening.mjs';
 import {nativeProductionAuthority} from './helpers/native-production-authority.js';
-import {nativeShelteredSingleCenterNight} from '../src/simulation/raids.js';
+import {nativeShelteredSingleCenterNight,nativeShelteredCropRaid} from '../src/simulation/raids.js';
 
 const pose=animal=>[animal.x,animal.z,animal.heading,animal.motionPhase];
 const cases=[
+ {biome:'sabana',seed:712,plots:[[7,5],[-6,-7]]},
+ {biome:'desierto',seed:712,plots:[[7,5],[-6,-7]]},
  {biome:'gran-rio',seed:712,plots:[[7,5],[-6,-7]]},
  {biome:'volcanes',seed:712,plots:[[7,5],[-6,-7]]},
  {biome:'manglares',seed:123,plots:[[7,5],[-6,-7]]},
@@ -51,6 +53,9 @@ for(const {biome,seed,plots:offsets} of cases)test(`${biome} attacks the selecte
     assert.equal(ready.resources.reference.targetId,Number(plots[0].slice('plant-'.length)));
     assert.equal(ready.resources.reference.purpose,undefined);
     assert.equal(nativeShelteredSingleCenterNight(state,animal),true);
+    assert(nativeShelteredCropRaid(state,animal));
+    const forged={...animal,radius:animal.radius+.01};
+    assert(!nativeShelteredCropRaid({...state,raid:{...state.raid,animals:[forged]}},forged));
     assert.equal(nativeShelteredSingleCenterNight({...state,workers:[{...worker,status:'returning'}]},animal),false);
     assert.equal(nativeShelteredSingleCenterNight(state,{...animal}),false);
     const waiting=await f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false});

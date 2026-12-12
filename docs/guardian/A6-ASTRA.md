@@ -282,3 +282,60 @@ $env:QA_HISTORICAL=''
 $env:QA_OUTPUT='.cache/astra-cut-current.json'
 & .cache/tooling/node20.exe tools/guardian/audit-astra-encounter.mjs
 ```
+
+### G1 · De cultivo a centro con el mismo propietario
+
+Sobre 767668c39, el piloto con dos plátanos comprados y una contratación
+ya terminaba en Sabana y Desierto, aunque ambos daban falso en la admisión
+que usaban los otros cuatro biomas. La prueba reveló rutas duplicadas.
+Ahora `nativeShelteredCropRaid` comprueba la huella contra el catálogo,
+la identidad en la incursión, la cuota de cultivos, la ausencia de
+trabajadores activos y un único centro. Si hay defensas durante la
+introducción se exige que estén intactas y las hojas móviles cerradas.
+La autoridad verifica los motores al reloj de nacimiento. Game sigue
+eligiendo y reservando el destino. WASM comprueba el cuerpo y el recorrido.
+El puente y Draw comprueban la misma pertenencia al reanudar. Se retiraron
+`nativeShelteredSavannaCropRaid` y `nativeDesertIntroductoryRaid`.
+
+Cada partida de `native-sheltered-night-crops` presentó los cinco
+programas 26/27 de cultivo, 26/27 de centro y 26 de retirada con un solo
+cuerpo, todos a edad inicial cero. READY retenido conservó la pose.
+Solo desapareció plant-3, plant-5 siguió viva, el centro pasó de 600
+a 580 y hubo dos golpes distintos y un RaidEnded. Tiempos de simulación
+en segundos, con el Host determinista y WASM instalado de 767668c39.
+
+| Bioma | Semilla | Cultivo | Centro | Tickets (paso 2) |
+|---|---:|---:|---:|---:|
+| Sabana | 712 | 397,752 | 407,952 | 57–65 |
+| Desierto | 712 | 407,852 | 418,652 | 57–65 |
+| Gran Río | 712 | 397,752 | 407,952 | 57–65 |
+| Volcanes | 712 | 400,352 | 410,552 | 57–65 |
+| Manglares | 123 | 560,370 | 567,670 | 50–58 (pares) |
+| Gran Cañón | 712 | 376,052 | 390,452 | 41–49 |
+
+La interrupción por magia y los escudos aún tienen el límite nativo
+de `guardianInterruptBoundary` y `shieldCropBiome` en dos biomas.
+Los relevos de portones con motor en movimiento conservan su prueba
+temporal específica. Ninguno acredita por sí solo una reserva de cultivo.
+
+### G3 · Conflicto físico entre trabajadores
+
+Se ejecutó el control positivo heredado sobre el motor instalado, junto
+con el caso sin competidor. En los dos órdenes del cruce opuesto, la
+llegada del primero queda a más de 0,56 m del eje. Ambos cuerpos pasan
+por el mismo portón abierto y alcanzan Idle. Solo, el trabajador vuelve
+a la llegada central. Una reserva futura impide ocupar el paso aunque el
+otro cuerpo no esté allí todavía, tanto en standalone como en pthread.
+La entrada ocupada mantiene al recién contratado esperando y lo admite
+una única vez al quedar libre. 6/6 seleccionados, 41 omitidos por filtro.
+
+```powershell
+& .cache/tooling/node20.exe --test --test-concurrency=1 --test-name-pattern 'opposed Farms|a Farm alone|future reservation|occupied entry' tests/native-intent-production-authority.test.js tests/native-farm-birth-admission.test.js
+& .cache/tooling/node20.exe --test --test-concurrency=2 tests/native-sheltered-night-crops.test.js tests/native-center-ruin.test.js tests/native-great-river-palisade-attack.test.js tests/native-raid-shield-reroute.test.js tests/native-guardian-route-handoff.test.js
+```
+
+La segunda selección pasó 134/134 en 611,47 s. Los tiempos de Sabana
+y Desierto coinciden con el piloto previo. La regresión ampliada que
+arrancó sobre cdeda2afb terminó 253/253 en 2062,45 s. Cargó también
+archivos posteriores durante la ejecución, así que no se atribuye
+íntegramente a una revisión.
