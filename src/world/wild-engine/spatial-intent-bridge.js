@@ -17,7 +17,7 @@ import {nativeMotionPresentationMatches} from '../native-motion-presentation-mat
 import {copyNativeShieldWorld,nativeShieldWorldKind,sameNativeShieldWorld,shieldCropStopFromProposal,copyNativeShieldCropExpiry,copyRetainedShieldStrike} from '../native-shield-world.js';
 import {fixedBarrierOwnerMatches,solidWallRuinMatches,spatialStructureBarriers} from './spatial-wall-bridge.js';
 import {spatialShieldFootprint} from './spatial-shield-mirror.js';
-import {nativeFarmFlightUsesBirthCut,nativeDesertDamagedGatePresentation,nativeDesertGateCenterSuccessor,nativeGateCollapseSuccessor,canAttackCrop,nativeCenterAttackCohort,nativeCenterAttackSite,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeShelteredCenterActor,nativeShelteredNightCenterTarget,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredPressureWave,nativeRuinedPressureWave,nativeShelteredWaveCenter,nativeShelteredCropCenterSuccessor,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropRouteSubject,nativeCropCohortCurrent,nativeRetreatBudgetAllowed,nativeRetreatSubject,nativeWaveWaitRetreatWitness,reachableApproach,raidTarget,previewRaidStrike,projectAcquiredRaidStrike,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredDesertCarryCrop,savedMovingHomeFlightRetreat,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateCenterApproachSubject,shelteredGateRetreatSubject} from '../../simulation/raids.js';
+import {nativeGateFlightLayout,nativeFarmFlightUsesBirthCut,nativeDesertDamagedGatePresentation,nativeDesertGateCenterSuccessor,nativeGateCollapseSuccessor,canAttackCrop,nativeCenterAttackCohort,nativeCenterAttackSite,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeShelteredCenterActor,nativeShelteredNightCenterTarget,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredPressureWave,nativeRuinedPressureWave,nativeShelteredWaveCenter,nativeShelteredCropCenterSuccessor,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropRouteSubject,nativeCropCohortCurrent,nativeRetreatBudgetAllowed,nativeRetreatSubject,nativeWaveWaitRetreatWitness,reachableApproach,raidTarget,previewRaidStrike,projectAcquiredRaidStrike,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredDesertCarryCrop,savedMovingHomeFlightRetreat,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateCenterApproachSubject,shelteredGateRetreatSubject} from '../../simulation/raids.js';
 import {nativeShelterWitness,nativeNeighborStrikeAfterSolidWall,nativePalisadeApproachAfterSolidWall,nativePalisadeGateImpact,nativePalisadeTerminalGate,nativeShelteredPalisadeBirthTarget,nativeShelteredPalisadeRaid,nativeShelteredSolidWallTarget,nativeShelteredSolidWallCollapseHit,raidApproachSamples} from '../../simulation/raids.js';
 import {nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativePressureWaveMembers,nativeWaveCenterCollapseImpact,nativeWaveCollapseHit,nativeProtectedCropCheckpoint} from '../../simulation/raids.js';
 import {expiredShieldStrikeSubject} from '../../simulation/expired-shield-strike-checkpoint.js';
@@ -1432,7 +1432,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         result={...result,approach:sweptCarryFlightApproach(animal,result.target,result.approach,nav)??result.approach};
       const centerSelected=centerCohort&&nativeLiveCenterAttackSite(state,animal,result.target,result.approach?.point,
         wasm.nav_animal_plan_center_after_collapse?nav:null);
-      pair.gateAttack=movingHome&&state.biome==='desierto'&&centerCohort&&isActiveGateMechanism(result.target);
+      pair.gateAttack=movingHome&&centerCohort&&isActiveGateMechanism(result.target);
       if(centerSelected&&!pair.requestSequence)pair.centerAttack=true;
       if(pair.centerAttack){
         if((!centerSelected&&!pair.gateAttack)||result.native||!requestNativeCenterBirth(state,animal,result,body,pair))return null;
@@ -2167,7 +2167,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       const palisadeImpact=!retreat&&nativePalisadeGateImpact(state,animal);
       const collapse=!retreat&&(palisadeImpact||nativeGateCollapseSuccessor(state,animal));
       const retarget=collapse?.gate===gate&&collapse?.hit.attackId===animal.attackId||!retreat&&gate?.status==='ruined'&&stationaryGateRuin?.gate===gate&&stationaryGateRuin.proof===gateStrike;
-      if((state.biome!=='desierto'&&!palisadeTerminal&&palisadeImpact?.gate!==gate&&!nativeShelteredPalisadeRaid(state,animal))||flight&&(retreat||gate?.status!=='intact'&&!(liveGateFlight&&retarget))||!gate?.gate||gate.kind!=='wall'||
+      if((state.biome!=='desierto'&&!nativeGateFlightLayout(state,animal)&&!palisadeTerminal&&palisadeImpact?.gate!==gate&&!nativeShelteredPalisadeRaid(state,animal))||flight&&gate?.status!=='intact'&&!(liveGateFlight&&retarget)||!gate?.gate||gate.kind!=='wall'||
          gate.status!=='intact'&&!(retarget||retreat&&gate.status==='collapsing'&&(gate.hp===0||palisadeTerminal))||
          (retreat||retarget?animal.targetId||animal.reservation:
            animal.targetId!==gate.id||state.raid.reservations[animal.reservation]!==animal.id)||
@@ -2263,8 +2263,8 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       return result===-4?'busy':result===1;
     }
     if(finished.purpose==='gate'&&!finished.collapsed){
-      // The repeat uses the same stationary origin after its Home peer retires.
-      if(nativeRaidFlightMember(state,animal)?.nativeRouteAdmission==='native-home')return 'busy';
+      // A repeated strike may still share the active Home. The native
+      // request checks its acquired identity and re-certifies clearance.
       const result=wasm.nav_animal_plan_finished_gate?.(numericId(animal.id),finished.attackId,numericId(animal.targetId));
       return result===-4?'busy':result===1;
     }
@@ -6474,7 +6474,14 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const current=()=>{const e=nativeHomeRouteExecution(actor);return owningState===state&&state.workers.includes(worker)&&state.villages.includes(village)&&(source.reference.sourceRequest?.raidSpawnSequence?nativeRaidFlightMember(state,state.raid?.animals[0])===worker:worker.status===nativeHomeWorkerStatus(source.reference.sourceRequest))&&worker.nativeRouteAdmission==='native-home'&&!worker.taskId&&!worker.crateId&&!worker.path?.length&&(source.reference.sourceRequest?.recoveryHit?worker.incapacitated&&worker.hits===2:!worker.incapacitated)&&!worker.recovery&&!worker.recoveryExitRemaining&&!worker.fallRemaining&&!worker.raidReturn&&worker.running===false&&worker.gateWaiting===false&&numericId(worker.villageId)===home.villageId&&(village.entry??village).x===home.x&&(village.entry??village).z===home.z&&e?.arrived===true&&e.executedThrough===state.elapsed&&e.binding.assignmentSequence===source.assignmentSequence&&JSON.stringify(e.binding)===JSON.stringify(source)&&['x','z','runPhase','walkPhase','carryPhase','runRemaining'].every(k=>worker[k]===e[k])&&worker.heading===e.yaw;};
     if(!current())return Promise.resolve({status:'unsupported',authorizedAutonomy:false,authorizedConsequences:false});let candidate=null,prepared=null,translation=null,issued=null;
     const protocol={preparedFrameRequired:true,deferred:true,motionKind:'home-arrival',binding:()=>issued,
-      retained(session,ticket){if(!current()||wasm.nav_intent_barrier_proposal_ticket()!==1)return false;const a=new Float64Array(wasm.memory.buffer,wasm.nav_intent_barrier_proposal_ticket_ptr(),6);return a[0]===session&&a[1]===ticket&&a[5]===19;},
+      retained(session,ticket){
+        // A peer may have retired while the absence packet was being recorded.
+        // Rebuild it before fencing Draw if its causal frontier has changed.
+        if(!current()||prepared.nativeHomeArrival.sourceControlSequence!==wasm.nav_intent_transition_sequence()||
+           wasm.nav_intent_barrier_proposal_ticket()!==1)return false;
+        const a=new Float64Array(wasm.memory.buffer,wasm.nav_intent_barrier_proposal_ticket_ptr(),6);
+        return a[0]===session&&a[1]===ticket&&a[5]===19;
+      },
       revalidate(session,ticket){if(!current())return {status:'stale'};const result=revalidateNativeHomeArrivalProposal({kind:'native-home-arrival-proposal-ticket',authorityEpoch:epoch(),session,ticket});if(result.status==='revalidated'){candidate=result.proposal;translation=result.timeTranslation;}return result;},
       timeTranslation:()=>translation,ticket:()=>wasm.nav_intent_barrier_proposal_ticket(),ticketPtr:()=>wasm.nav_intent_barrier_proposal_ticket_ptr(),snapshot:(session,ticket)=>wasm.nav_home_arrival_proposal_snapshot(session,ticket),cancel:(session,ticket)=>wasm.nav_home_arrival_proposal_cancel(session,ticket),release(){},
       capture(boundary){prepared=candidate=captureNativeHomeArrivalProposal({kind:'native-home-arrival-proposal-ticket',authorityEpoch:boundary.authorityEpoch,session:boundary.nativeSession,ticket:boundary.ticket});if(!candidate)throw Error('Native Home arrival resources unavailable');return candidate;}};
@@ -6930,10 +6937,14 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       return wasm.nav_animal_plan_sheltered_wall_birth?.(wasm.nav_intent_session(),numericId(animal.id),numericId(target.id),
         ids[0],numericId(state.structures[0].id),body,approach.path.length,approach.point.x,approach.point.z,animal.heading??0,animal.motionPhase??0)===1;
     }
-    if(gate&&shelteredPalisade){
-      const declare=(point,count)=>canStartGate&&!canStartGate(point)?-6:wasm.nav_animal_plan_sheltered_gate_birth?.(wasm.nav_intent_session(),
-        numericId(animal.id),gate.gateId,gate.mechanism,numericId(state.structures[0].id),body,
-        count,point.x,point.z,animal.heading??0,animal.motionPhase??0,numericId(nativeShelterWitness(state).id));
+    if(gate){
+      // A Home binding changes the owner proof, never the sweep. The same
+      // service samples must be tried before installing an unsafe endpoint.
+      const plan=pair?wasm.nav_animal_plan_flight_gate:wasm.nav_animal_plan_sheltered_gate_birth;
+      const owners=pair?[pair.birth.workerActor,pair.birth.sourceSequence]:[numericId(nativeShelterWitness(state).id)];
+      const declare=(point,count)=>canStartGate&&!canStartGate(point)?-6:plan?.(wasm.nav_intent_session(),numericId(animal.id),
+        gate.gateId,gate.mechanism,pair?.paceCenter??numericId(state.structures[0].id),body,
+        count,point.x,point.z,animal.heading??0,animal.motionPhase??0,...owners);
       const initial=declare(approach.point,approach.path.length);
       if(initial!==-6)return initial===1;
       // The coarse route chose an unsafe endpoint or connector. Keep the
@@ -6948,9 +6959,6 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       }
       return false;
     }
-    if(gate)return wasm.nav_animal_plan_flight_gate?.(wasm.nav_intent_session(),numericId(animal.id),gate.gateId,gate.mechanism,
-      pair.paceCenter,body,approach.path.length,approach.point.x,approach.point.z,animal.heading??0,animal.motionPhase??0,
-      pair.birth.workerActor,pair.birth.sourceSequence)===1;
     const declare=pair?wasm.nav_animal_plan_flight_center:wasm.nav_animal_plan_center_birth;
     return declare?.(wasm.nav_intent_session(),numericId(animal.id),
       numericId(target.id),body,approach.path.length,approach.point.x,approach.point.z,

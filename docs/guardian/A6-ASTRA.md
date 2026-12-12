@@ -187,3 +187,44 @@ al nacer el animal. La admisión de los dos refugiados no resuelve ese caso.
 Quedan por verificar los cortes físicos y los grupos con más de un agresor
 que comparten la misma barrera. Los tres controles de cambio de dueño
 durante la recuperación rechazaron la solicitud adulterada (3/3).
+
+### G3 · Participantes y conflicto en el relevo de un portón
+
+En la misma compra con dos empleados, la entrada
+`gran-rio712-returning-peer.json.gz` conserva al 20 volviendo y al otro
+refugiado. Antes, la ruta con Home en movimiento se limitaba a la receta del
+león del estuario. El primer extremo elegido en el río tampoco pasaba el
+barrido. La nueva admisión consulta radio del catálogo, estado de los demás
+trabajadores, motor, cruce y objetivo vigente. WASM comprueba el cuerpo,
+el arrendamiento del paso y el terreno con el perfil del animal. Ante
+un extremo inseguro (-6) se prueba la siguiente muestra por el mismo
+procedimiento que con todo el poblado refugiado. Continúa siendo un
+programa Home y un atacante con una hoja asentada en este protocolo.
+
+El arranque readquiere Home antes del primer avance. En el recorrido de
+16 pasos se observó un conflicto real de preparación. El paquete de
+llegada con secuencia 9 seguía pendiente al retirarse el golpe (10).
+Antes Draw cerraba el canal por un límite de quiescencia inseguro.
+Ahora la autoridad vuelve a consultar la vigencia tras esperar la
+oportunidad de envío. Se abortó ese paquete y se adquirió la llegada
+posterior. Una petición pendiente (11) puede conservar el cuerpo del
+golpe retirado únicamente con ese predecesor y ese Home, sin otro reloj
+adquirido. Se llegó a 120 → 100 → 80, dos identificadores de golpe, una
+retirada, ambos trabajadores en casa y un RaidEnded. El orden de READY
+puede cambiar entre ejecuciones y no se usa como regla de juego.
+
+- Dos agrupaciones (1 y 16) repetidas seis veces y una de 32, positivas.
+  Selección privada 6/6 con el estuario y el sucesor de Desierto. Instalados
+  10/10 con ciclo civil de Sabana. Host con GPU determinista, sin medición física.
+- La tanda ampliada de la entrega anterior terminó 102/102 en 1001,92 s.
+  Incluye versiones anteriores a la extracción de nativeBarrierRetarget.
+- Vite Worker pasó con ambos binarios idénticos a los de prueba.
+  SHA-256 standalone `b72ce049538c14f07b6c3f3aa0795280d2100d2ef0b148472a8659b41eb03a96`,
+  pthread `7974c274cd7bd6dabeb736372055142654888e5e0b0d309438a8fda455e1d0ce`.
+
+```powershell
+& .cache/tooling/node20.exe --test --test-name-pattern 'returning worker and a sheltered peer|paid civilian returns after the actual RaidEnded|a moving Farm and a new crop' tests/native-great-river-palisade-attack.test.js tests/native-farm-raid-flight-savanna.test.js
+```
+
+El conflicto anterior demuestra la competencia por la mutación, no prueba
+por sí solo el cruce de dos trabajadores que reclaman el mismo paso.

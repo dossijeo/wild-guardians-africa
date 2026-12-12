@@ -998,22 +998,32 @@ function pendingShelteredApproachMatches(state,animal,center,target,request){
 }
 export const nativeInlandCenterBiome=biome=>biome==='gran-rio'||biome==='volcanes';
 const shelteredNightCenterSpecies=['warthog','hyena','buffalo','lion','rhino'];
-function nativeEstuaryGatedLionNight(state,animal){
- const {raid,structures,spells,workers}=state;
- const [center,gate]=structures,[worker]=workers;
- if(state.biome!=='manglares'||state.mangroveNetwork!==true||state.mangroveSettlementVersion!==2||
-    raid?.daytime!==false||raid.pressureFacts?.introductory!==true||raid.animals.length!==1||
-    raid.animals[0]!==animal||animal?.species!=='lion'||!Number.isSafeInteger(raid.introCropLimit)||
-    spells.length||workers.length!==1||center?.kind!=='center'||worker.centerId!==center.id||
-    structures.length!==2||gate.kind!=='wall'||!gate.gate||gate.material!=='empalizada'||
-    gate.status!=='intact'||gate.hp!==gate.maxHp||gate.gateOpen!==1)return false;
+// Home may be replaced at the executed pose. Game proves the roster and
+// current terrain objects. Wild Engine proves the lease, motor and sweeps.
+export function nativeGateFlightLayout(state,animal){
+ const {raid,structures,spells,workers}=state,center=structures[0];
+ if(raid?.daytime!==false||raid.animals.length!==1||raid.animals[0]!==animal||!animal||
+    animal.radius!==ANIMAL_ACTIONS.animals[animal.species]?.presentation.footprint.radius||
+    animal.magicImpact||animal.magicDown||animal.magicStunUntil>state.elapsed||
+    spells.length||center?.kind!=='center'||!workers.length)return false;
+ let gates=0,active=0;
+ for(const worker of workers){
+   if(worker.centerId!==center.id||worker.incapacitated||worker.recovery||worker.fallRemaining||worker.raidReturn)return false;
+   if(!shelteredWorker(worker)&&(worker.status!=='fleeing'||++active>1))return false;
+ }
+ for(let i=1;i<structures.length;i++){
+   const wall=structures[i];
+   if(wall.kind!=='wall'||wall.status!=='intact')return false;
+   if(wall.gate&&(!nativeGateModelId(wall.material)||++gates>1||wall.gateOpen!==0&&wall.gateOpen!==1))return false;
+ }
+ if(!gates)return false;
  const spawn=state.events.findLast(event=>event.type==='RaidSpawned'&&event.raidFacts?.id===raid.id);
  return spawn?.raidFacts.day===state.day&&spawn.raidFacts.daytime===false&&spawn.simulationTime<=state.elapsed&&
    spawn.raidFacts.actors?.some(actor=>actor.id===animal.id&&actor.species===animal.species)===true;
 }
 export function nativeMovingHomeCenterRaid(state,animal=state.raid?.animals?.[0]){
  if(state.biome==='desierto')return nativeDesertMovingHomeCenterRaid(state,animal);
- if(state.biome==='manglares')return nativeEstuaryGatedLionNight(state,animal);
+ if(nativeGateFlightLayout(state,animal))return true;
  return state.raid?.daytime===false&&(state.biome==='gran-canon'?['warthog','lion','rhino'].includes(animal?.species):
    nativeInlandCenterBiome(state.biome)&&['lion','rhino'].includes(animal?.species));
 }
@@ -1086,11 +1096,12 @@ export function nativePendingClosedGateApproachMatches(state,request){
 // The first native crop cohort has one mobile body and only inactive workers.
 // A different encounter, protection or reservation requires a new admission.
 export function nativeCenterAttackCohort(state,flightWorker=null){
- const [worker]=state.workers,[target]=state.structures,animal=state.raid?.animals[0];
- if(nativeEstuaryGatedLionNight(state,animal))return (
-   flightWorker===worker||!flightWorker&&shelteredWorker(worker)&&(animal.targetId===target.id||
-    state.events.some(event=>event.type==='StructureHit'&&event.targetId===target.id&&event.animalId===animal.id)))&&
-   !activeCrops(state.plants).some(crop=>canAttackCrop(state,crop));
+ const [target]=state.structures,animal=state.raid?.animals[0];
+ if(flightWorker&&nativeRaidFlightWorker(state)===flightWorker&&nativeGateFlightLayout(state,animal))return true;
+ if(!flightWorker&&nativeGateFlightLayout(state,animal)&&state.workers.every(shelteredWorker)&&
+    (animal.targetId===target.id||state.events.some(event=>event.type==='StructureHit'&&
+      event.targetId===target.id&&event.animalId===animal.id)))
+   return !activeCrops(state.plants).some(crop=>canAttackCrop(state,crop));
  if(nativeSingleCenterNight(state)||!flightWorker&&nativeShelteredClosedGateCenterNight(state))return (!flightWorker||nativeMovingHomeCenterRaid(state))&&
    !activeCrops(state.plants).some(crop=>canAttackCrop(state,crop))&&
    state.workers.every(worker=>worker===flightWorker||shelteredWorker(worker));
@@ -1733,7 +1744,7 @@ export function nativePalisadeGateImpact(state,animal){
 }
 function shelteredGateRaidWorker(state,animal,terminalGate=null){
  const raid=state.raid,worker=nativeShelterWitness(state);
- if((state.biome!=='desierto'&&!terminalGate&&!nativeShelteredPalisadeRaid(state,animal)&&!nativePalisadeGateImpact(state,animal))||
+ if((state.biome!=='desierto'&&!terminalGate&&!nativeGateFlightLayout(state,animal)&&!nativeShelteredPalisadeRaid(state,animal)&&!nativePalisadeGateImpact(state,animal))||
     raid?.daytime!==false||raid.animals.length!==1||raid.animals[0]!==animal||
     !(animal?.radius>0)||animal.radius!==ANIMAL_ACTIONS.animals[animal.species]?.presentation.footprint.radius||state.spells.length||!worker||animal.magicImpact)return null;
  const spawn=state.events.findLast(e=>e.type==='RaidSpawned');
@@ -1937,7 +1948,7 @@ export function nativeCropRouteSubject(state,animal,flightWorker=null,native=nul
  }
  if(native?.purpose==='gate'||native?.purpose==='wall'){
    const center=state.structures.find(s=>s.id==='structure-'+native.center);
-   if((native.purpose==='gate'&&state.biome!=='desierto'&&!nativeShelteredPalisadeRaid(state,animal))||
+   if((native.purpose==='gate'&&state.biome!=='desierto'&&!nativeGateFlightLayout(state,animal)&&!nativeShelteredPalisadeRaid(state,animal))||
       target?.kind!=='wall'||(native.purpose==='gate'?!target.gate:!nativeShelteredSolidWallTarget(state,animal,target))||target.status!=='intact'||
       !operational(center)||!animal.approach||animal.approachShieldId||spellAt(state,'shield',target)||
       animal.magicDown||(animal.magicStunUntil??0)>state.elapsed||animal.hitsRemaining<=0||
@@ -1990,7 +2001,7 @@ export function nativeRetreatSubject(state,animal,flightWorker=null,native=null)
    const exit=animal.exit??animal.spawn;
    if(Number.isFinite(exit?.x)&&Number.isFinite(exit?.z))return exit;
  }
- if(native?.gateScoped&&native.retreat&&(state.biome==='desierto'||nativeShelteredPalisadeRaid(state,animal))&&
+ if(native?.gateScoped&&native.retreat&&(state.biome==='desierto'||nativeGateFlightLayout(state,animal)||nativeShelteredPalisadeRaid(state,animal))&&
     state.raid?.animals.length===1&&state.raid.animals[0]===animal&&animal.status==='retreating'&&
     !animal.targetId&&!animal.reservation&&!animal.magicDown&&(animal.magicStunUntil??0)<=state.elapsed&&
     animal.hitApplied&&animal.hitsRemaining===0&&state.workers.every(w=>w.status==='home'&&!w.nativeRouteAdmission&&!w.raidReturn)){

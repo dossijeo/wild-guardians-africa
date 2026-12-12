@@ -1,5 +1,5 @@
 import {isActiveGateMechanism,isFixedGate} from '../world/gate-passages.js';
-import {nativeCropRouteSubject,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredCenterActor,nativeShelteredShieldCropRaid,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateCenterApproachSubject,shelteredGateRetreatSubject} from '../simulation/raids.js';
+import {nativeRaidFlightWorker,nativeCropRouteSubject,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredCenterActor,nativeShelteredShieldCropRaid,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateCenterApproachSubject,shelteredGateRetreatSubject} from '../simulation/raids.js';
 import {expiredShieldStrikeSubject} from '../simulation/expired-shield-strike-checkpoint.js';
 import {nativeEntityNumericId} from '../world/native-entity-id.js';
 import {sameNativeWorldBoundary} from '../world/native-world-boundary.js';
@@ -94,9 +94,12 @@ export function shelteredCenterStrikeStartup(state){
 export function civilHomeStartup(state){
  const checkpoint=state.workerNativeAuthorityCheckpoint;
  if(checkpoint?.workerLifecycle!==1||checkpoint.raidFlight||checkpoint.encounter||state.raid||
-    state.workers?.length!==1)return null;
- const [worker]=state.workers;
- if(worker.status!=='returning'||worker.nativeRouteAdmission!=='native-home'||worker.incapacitated||
+    !state.workers?.length)return null;
+ // An inactive peer has no animation to acquire. An outstanding Home on a
+ // restored spatial world must acquire its own pose before the first tick.
+ const worker=nativeRaidFlightWorker(state);
+ const pending=worker?.nativeRouteAdmission==='pending-home-resources'&&checkpoint.spatialState;
+ if(worker?.status!=='returning'||(!pending&&worker.nativeRouteAdmission!=='native-home')||worker.incapacitated||
     worker.taskId||worker.crateId||worker.raidReturn)return null;
  const village=state.villages.find(value=>value.id===worker.villageId),home=village?.entry??village;
  if(!home)return null;

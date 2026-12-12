@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test,{describe} from 'node:test';
+import {civilHomeStartup,publishCivilHomeStartup} from '../src/app/webgpu-native-startup.js';
 import {nativeRaidFlightWorker,nativeShelterWitness} from '../src/simulation/raids.js';
 import {MessageChannel} from 'node:worker_threads';
 import {gunzipSync} from 'node:zlib';
@@ -21,6 +22,58 @@ import {settleReplacementFrame} from './helpers/native-center-ruin-recovery.js';
 const catalog=JSON.parse(readFileSync(new URL('../public/content/villages.json',import.meta.url),'utf8'));
 const preNight=gunzipSync(readFileSync(new URL('./fixtures/gran-rio712-direct-palisade-before-night.json.gz',import.meta.url))).toString();
 const initialContinueView={bounds:[-24,-120,216,120],eye:{x:92.54427161156724,z:17.470671997662542},target:{x:83,z:0}};
+
+for(const steps of [1,16,32])test(`A returning worker and a sheltered peer share an open gate raid (${steps} steps)`,async()=>{
+ const disk=gunzipSync(readFileSync(new URL('./fixtures/gran-rio712-returning-peer.json.gz',import.meta.url))).toString();
+ const start=deserialize(disk),{initial}=prepareSavedWorkerCheckpoint(disk,catalog,{normalizeForStart:true});
+ const cut=civilHomeStartup(start);
+ assert.equal(cut?.actorId,20);
+ assert.deepEqual(civilHomeStartup({...start,workers:[...start.workers].reverse()}),cut);
+ assert.equal(civilHomeStartup({...start,workers:start.workers.map(w=>({...w,status:'returning'}))}),null);
+ const world=await nativeProductionAuthority(deserialize(initial.snapshot),{
+  ...initial,drawFarmGate:true,drawAllFarmActors:true,drawCropCohort:true,
+ });
+ const events=[];
+ async function command(input){
+  let done=false;
+  const task=Promise.resolve(world.command(input)).finally(()=>{done=true;});
+  task.catch(()=>{});
+  await untilProduction(world,()=>done,{publish:false});
+  const result=await task;
+  assert.equal(result.rejection,undefined);
+  assert.deepEqual(result.residency?.missing??[],[]);
+  events.push(...result.events);
+  return result;
+ }
+ try{
+  const first=await publishCivilHomeStartup({cut,isCurrent:()=>true,runtime:{submit:command},
+   client:{async inspect(){await world.present();return {drawExecution:{consumer:world.host.inspect()}};}}});
+  assert.equal(first.home.nativeHome.actorId,20);
+  assert.equal(first.home.relativeTime,0);
+  const [center]=start.structures,radians=85*Math.PI/180;
+  await command({kind:'setNavigationView',view:{...initialContinueView,
+   eye:{x:center.x+20*Math.cos(radians),z:center.z+20*Math.sin(radians)}}});
+  let shared;
+  for(let turn=0;turn<950/steps&&!events.some(e=>e.type==='RaidEnded');turn++){
+   const result=await command({kind:'advance',seconds:.1,steps,nightFastForward:true});
+   const state=JSON.parse(result.snapshot);
+   if(state.workers[1].status==='fleeing'&&state.raid?.animals[0].status==='walking')shared=state;
+  }
+  assert(shared);
+  assert.equal(shared.workers[0].status,'home');
+  assert.equal(shared.structures.find(s=>s.gate).gateOpen,1);
+  assert.equal(events.filter(e=>e.type==='RaidEnded').length,1);
+  assert.deepEqual(events.filter(e=>e.type==='StructureHit').map(e=>[e.targetId,e.structureHit.hp]),
+   [['structure-5',100],['structure-5',80]]);
+  const acquired=world.records.filter(r=>r.committed&&r.acquiredReference);
+  assert.deepEqual(acquired.map(({acquiredReference:r})=>[r.kind,r.purpose,r.bodyId]),
+   [[26,'gate',2],[27,'gate',2],[26,'gate',2],[27,'gate',2],[26,'retreat',2]]);
+  assert.notEqual(first.home.nativeHome.bodyId,acquired[0].acquiredReference.bodyId);
+  assert.equal(new Set(acquired.filter(r=>r.cropBinding.attackId).map(r=>r.cropBinding.attackId)).size,2);
+  assert.deepEqual(world.snapshot().workers.map(w=>w.status),['home','home']);
+  assert.deepEqual([...world.errors,...world.faults],[]);
+ }finally{await world.close();}
+});
 
 async function recoverApproach(f,record,snapshot){
  const age=floorFloat32(snapshot.elapsed-record.acquiredReference.worldBoundary.effectiveTime);

@@ -25,11 +25,11 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_restore_home_request(double actor,double vil
  return restoreNativeHomeRequest(actor,village,homeX,homeZ,yaw,runPhase,walkPhase,carryPhase,runRemaining);
 }
 int nav_intent_worker_inactive(double actor);
-static bool homeFlightRoster(const IntentState& s,int biome,uint64_t actor){
- return s.workers.size()==1||(biome==1&&s.workers.count(actor)&&
+static bool homeFlightRoster(const IntentState& s,uint64_t actor){
+ return s.workers.count(actor)&&
     std::all_of(s.workers.begin(),s.workers.end(),[actor](const auto& peer){
       return peer.first==actor||nav_intent_worker_inactive(double(peer.first))==1;
-    }));
+    });
 }
 static int restoreRaidFlightHome(double actor,double event,double village,double homeX,double homeZ,
     double yaw,double run,double walk,double carry,double budget,int count,uint64_t hit=0,double exitRemaining=0){
@@ -37,7 +37,7 @@ static int restoreRaidFlightHome(double actor,double event,double village,double
  if(!integer(actor)||!integer(event)||!integer(village)||!coordinate(homeX)||!coordinate(homeZ)||
     count<0||count>4096||(count&&s.attackRouteInput.size()!=size_t(count)*2))return -1;
  const int biome=spatial_world_biome();
- if((biome!=0&&biome!=1&&!(separatedCenterFlightBiome(biome)&&count))||spatial_execution_profile_kind()!=0||!homeFlightRoster(s,biome,uint64_t(actor))||!s.gates.empty()||
+ if((biome!=0&&biome!=1&&!(separatedCenterFlightBiome(biome)&&count))||spatial_execution_profile_kind()!=0||!homeFlightRoster(s,uint64_t(actor))||!s.gates.empty()||
     s.causalClock||s.executionEnabled||s.bodyDomainActive||spatial_body_count()!=0||
     s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -4;
  const auto worker=s.workers.find(uint64_t(actor));
@@ -738,20 +738,6 @@ EMSCRIPTEN_KEEPALIVE int nav_farm_birth_get_up_home(double session,double worker
 // proves the existing motor against the stationary body before releasing the
 // crossing reservation. Releasing it must preserve that exact motor program.
 static bool gatedHomeFlightGateCut(IntentState& s,const RouteSlot& route,uint32_t slot){
- const int biome=spatial_world_biome();
- if(biome!=1&&biome!=8)return false;
- if(biome==8){
-  if(s.gates.size()!=1)return false;
-  const auto& [id,gate]=*s.gates.begin();
-  const auto& pose=route.executionPose;
-  const auto lease=gate.crossings.find(route.actor);
-  if(!gate.mesh||gate.mesh->id!=2||!gate.defined||gate.status!=0||gate.target!=1||
-     gateOpening(gate,s.effectiveTime)!=1||gateMotionPending(gate,s.effectiveTime)||
-     !clearOfGateEnvelope(gate,pose[0],pose[1],route.radius))return false;
-  if(route.gateReservations.empty())return !route.gateAdmitted&&gate.crossings.empty();
-  return route.gateReservations.size()==1&&route.gateReservations[0]==id&&
-     gateRouteBindingsCoherent(s,route,slot)&&lease!=gate.crossings.end()&&lease->second.until<=s.effectiveTime;
- }
  if(s.gates.empty())return !route.gateAdmitted&&route.gateReservations.empty();
  // A restored route past its last crossing has no gate lease. Still check
  // every resident motor against the executed pose before releasing the slot.
@@ -783,10 +769,9 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_home_flight_request(double actor,double sess
  if(!integer(actor)||session!=double(s.session)||!integer(assignment)||!integer(generation)||
     generation>double(UINT32_MAX)||!integer(event))return -1;
  const int biome=spatial_world_biome();
- const bool gated=biome==1||biome==8;
+ const bool gated=!s.gates.empty();
  if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen||
-    (!gated&&!separatedCenterFlightBiome(biome))||!homeFlightRoster(s,biome,uint64_t(actor))||spatial_body_count()!=1||
-    (!gated&&!s.gates.empty()))return -4;
+    (biome!=1&&!separatedCenterFlightBiome(biome))||!homeFlightRoster(s,uint64_t(actor))||spatial_body_count()!=1)return -4;
  const auto found=s.activeIntents.find(uint64_t(actor));
  if(found==s.activeIntents.end())return 0;
  auto& intent=found->second;
@@ -800,7 +785,7 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_home_flight_request(double actor,double sess
  const auto& route=s.routeSlots[intent.slot];
  const auto& pose=route.executionPose;
  if(route.motionFlags||pose[6]||pose[7]!=s.effectiveTime||
-    (gated?!gatedHomeFlightGateCut(s,route,intent.slot):!route.gateReservations.empty()))return -2;
+    !gatedHomeFlightGateCut(s,route,intent.slot))return -2;
  const auto source=homeRouteSourceView(route.homeBinding->source.get(),route.homeBinding->requestSource.get());
  auto request=std::make_shared<NativeHomeResourceRequest>();
  request->actor=intent.actor;request->session=s.session;request->village=source.village;

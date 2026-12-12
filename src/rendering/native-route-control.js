@@ -647,7 +647,15 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       },
       canQuiesceForHomeArrival(next,at){
         const retired=actor?.revoked,completed=finishedCrop,flight=completed?.flight,home=next?.sourceHome;
-        return r.kind===27&&(!r.purpose||r.purpose==='gate')&&!!flight&&!!home&&this.isRevoked()&&!actors.has(r.actorId)&&!active.has(r.actorId)&&
+        // A successor request is not an acquired clock. It may keep the
+        // retired strike's body only if both programs name this exact Home.
+        const owner=actors.get(r.actorId),request=owner?.cropRequest;
+        const pending=request&&completed&&flight&&owner.state===6&&!owner.current&&owner.cropPredecessor===completed.reference&&
+          owner.raidFlightBirth===flight?.birth&&request.actorId===r.actorId&&request.bodyId===r.bodyId&&
+          request.requestSequence===owner.latestSequence&&request.requestSequence>completed.retiredSequence&&
+          request.requestSequence<=next?.sourceControlSequence;
+        return r.kind===27&&(!r.purpose||r.purpose==='gate')&&!!flight&&!!home&&this.isRevoked()&&
+          (!owner||pending)&&!active.has(r.actorId)&&
           completed?.reference===retired.cropBinding.reference&&completed.retiredSequence===retired.revokedSequence&&
           retired.safeUntil>=completed.reference.endTime&&retired.safeUntil<=next?.worldBoundary.effectiveTime&&
           next.worldBoundary.effectiveTime<=at&&retired.revokedSequence<=next.sourceControlSequence&&
@@ -1059,9 +1067,9 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         event.effectiveTime-previousCrop.retiredAt<=.021&&
         ['targetId','centerId','targetX','targetZ','centerX','centerZ'].every(key=>previous[key]===successor[key]);
       if(birthRepeat)birthRepeatOwner=heldWorker;
-      const pairedRetreat=successor.purpose==='retreat'&&previousCrop?.reference.purpose==='center';
+      const pairedRetreat=successor.purpose==='retreat'&&!!previous?.purpose;
       const pairedCrop=!successor.purpose&&(flight?.birth.restored||flight?.home.reference.sourceRequest?.homeFlightSourceSequence);
-      if((successor.purpose==='center'||pairedCrop||pairedRetreat)&&flight&&actors.size===1&&active.size===1&&liveCenterFlightHome(flight.birth)===flight.home)
+      if((successor.purpose==='center'||successor.purpose==='gate'||pairedCrop||pairedRetreat)&&flight&&actors.size===1&&active.size===1&&liveCenterFlightHome(flight.birth)===flight.home)
         continuedFlight=flight.birth;
       const completedSharedCrop=flight&&!previousCrop.reference.purpose;
       const afterHome=completedSharedCrop&&retiredRefuge?.reference.sourceHome;

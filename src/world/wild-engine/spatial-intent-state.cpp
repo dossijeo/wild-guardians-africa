@@ -1718,8 +1718,9 @@ static int attackGateSegmentClear(uint64_t target,uint64_t mechanism,double x,do
   for(const auto& [id,gate]:s.gates){
     if(id!=target&&gate.status!=2&&spatialStaticMutationBlocks(gate.unsupported,x,z,nx,nz,radius,0,true))return -2;
   }
-  const int clearance=shelteredAttackPalisade(s,target,mechanism)?
-    spatialPalisadeAnimalSegmentClear(x,z,nx,nz,radius):spatialGateCandidateSegmentClear(x,z,nx,nz,radius);
+  // This is an animal approach even when the leaf is open or a civil
+  // route still owns a crossing. Check terrain with the animal profile.
+  const int clearance=spatialPalisadeAnimalSegmentClear(x,z,nx,nz,radius);
   if(clearance!=1)return clearance;
   const auto& gate=found->second;
   SpatialBodyView body{};body.kind=1;body.flags=1;body.r=radius;
@@ -5340,7 +5341,7 @@ static int planAnimalRetreat(const std::shared_ptr<NativeAnimalRouteRequest>& re
   if(request){
     int result=validateNativeRetreatPath(*request,points,count);
     if(result==0){
-      if(shelteredAttackPalisade(s,request->attackGate,request->attackGateMechanism)){
+      if(request->attackGateMechanism){
         const auto clear=[&](double x,double z,double nx,double nz,double radius){
           return attackGateSegmentClear(request->attackGate,request->attackGateMechanism,x,z,nx,nz,radius)==1;
         };
@@ -5468,7 +5469,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_finished_retreat(double actor,double at
   request->phase=source.phase;request->radius=source.radius;
   request->targetX=exitX;request->targetZ=exitZ;
   if(source.gateSource){
-    if(!gateFlightHomeRetired(s,*source.gateSource))return -2;
+    if(!gateFlightHomeRetired(s,*source.gateSource)&&!finishedGateFlightHomeCurrent(s,source,*source.gateSource))return -2;
     request->attackGate=source.gateSource->attackGate;
     request->attackGateMechanism=source.gateSource->attackGateMechanism;
     request->gateFlightHome=source.gateSource->gateFlightHome;
@@ -6252,15 +6253,18 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_flight_gate(double session,double actor
   const auto target=s.targets.find(uint64_t(targetId)),center=s.targets.find(uint64_t(centerId));
   const auto civil=s.activeIntents.find(uint64_t(worker));
   SpatialBodyView origin;
-  if(spatial_world_biome()!=1||!s.causalClock||s.activeIntents.size()!=1||!s.finishedAnimalStrikes.empty()||
+  const int biome=spatial_world_biome();
+  if((biome!=1&&!separatedCenterFlightBiome(biome))||!s.causalClock||s.activeIntents.size()!=1||!s.finishedAnimalStrikes.empty()||
      civil==s.activeIntents.end()||!civil->second.homeRequest||!civil->second.homeRequest->homeFlightSourceSequence||
      target==s.targets.end()||!intactAttackGate(s,target->second,uint64_t(mechanism))||
      center==s.targets.end()||!intactAttackCenter(center->second)||
      !spatialReadBody(uint64_t(bodyId),origin)||origin.kind!=1||origin.flags!=1||
      s.attackRouteInput.size()!=size_t(count)*2||s.attackRouteInput.back()!=float(approachZ)||
      s.attackRouteInput[size_t(count)*2-2]!=float(approachX)||
-     flightCropOriginClear(session,worker,sourceSequence,origin.x,origin.z,origin.r,2,1)!=1)return -2;
-  return requestAnimalAttackRoute(actor,targetId,centerId,origin,bodyId,count,approachX,approachZ,
+     flightCropOriginClear(session,worker,sourceSequence,origin.x,origin.z,origin.r,2,biome)!=1)return -2;
+  const int certified=certifiedGateApproach(s,uint64_t(targetId),uint64_t(mechanism),origin,count,float(approachX),float(approachZ));
+  if(!certified)return -6;
+  return requestAnimalAttackRoute(actor,targetId,centerId,origin,bodyId,certified,approachX,approachZ,
     1,yaw,phase,false,uint64_t(mechanism),civil->second.homeRequest);
 }
 EMSCRIPTEN_KEEPALIVE int nav_animal_restore_gate_route(double session,double actor,double targetId,double mechanism,
@@ -6508,7 +6512,8 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_wall_after_wall(double actor,double att
   const auto& gate=finished.gateSource;
   const auto target=s.targets.find(finished.target),center=s.targets.find(finished.center);
   SpatialBodyView origin;
-  if(!gate||finished.attack!=attackId||finished.target!=targetId||!gateFlightHomeRetired(s,*gate)||
+  if(!gate||finished.attack!=attackId||finished.target!=targetId||
+     (!gateFlightHomeRetired(s,*gate)&&!finishedGateFlightHomeCurrent(s,finished,*gate))||
      target==s.targets.end()||!intactAttackGate(s,target->second,gate->attackGateMechanism)||
      center==s.targets.end()||!intactAttackCenter(center->second)||!spatialReadBody(finished.body,origin))return -2;
   return requestAnimalAttackRoute(actorId,targetId,double(finished.center),origin,double(finished.body),0,

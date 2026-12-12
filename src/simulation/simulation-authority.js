@@ -77,7 +77,7 @@ import {createWorkerTutorial} from './worker-tutorial.js';
 import {dueCinematicAct,finishCinematicAct} from '../app/campaign-cinematics.js';
 import {reserveEvent,settleEvent,disableMicroEconomy,trackIncome,microState,validateMicroState} from '../microevents/economy.js';
 import {centerRuinAnimalOwners,matchesCenterRuinCommit,sameCenter} from '../world/native-center-ruin-source.js';
-import {nativeFarmFlightUsesBirthCut,nativeDesertDamagedGateTarget,nativeDesertGateCenterSuccessor,nativeGateCollapseSuccessor,shelteredGateCenterApproachSubject,assignRaidTarget,targetFor,canAttackCrop,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativePendingClosedGateApproachMatches,nativeShelteredNightCenterTarget,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredPressureWave,nativeRuinedPressureWave,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativePressureWaveMembers,nativeRetreatSubject,nativeInlandCenterBiome,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredDesertCarryCrop,nativeWaveCenterCollapseImpact,savedMovingHomeFlightRetreat,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateRetreatSubject} from './raids.js';
+import {nativeGateFlightLayout,nativeFarmFlightUsesBirthCut,nativeDesertDamagedGateTarget,nativeDesertGateCenterSuccessor,nativeGateCollapseSuccessor,shelteredGateCenterApproachSubject,assignRaidTarget,targetFor,canAttackCrop,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativePendingClosedGateApproachMatches,nativeShelteredNightCenterTarget,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredPressureWave,nativeRuinedPressureWave,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativePressureWaveMembers,nativeRetreatSubject,nativeInlandCenterBiome,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredDesertCarryCrop,nativeWaveCenterCollapseImpact,savedMovingHomeFlightRetreat,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateRetreatSubject} from './raids.js';
 import {nativeNeighborStrikeAfterSolidWall,nativePalisadeApproachAfterSolidWall,nativePalisadeGateImpact,nativePalisadeTerminalGate,nativeShelteredPalisadeBirthTarget,nativeBarrierApproachAvailable,nativeShelteredPalisadeRaid} from './raids.js';
 import {nativeProtectedCropCheckpoint,nativeShelteredShieldCropRaid} from './raids.js';
 import {copyExpiredShieldStrike,expiredShieldStrikeSubject,validateExpiredShieldStrike} from './expired-shield-strike-checkpoint.js';
@@ -760,7 +760,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   function prepareRaidFlightAnimal(event,carryStop=null,crop=null){
    const movingHome=nativeWorkerLifecycle&&nativeMovingHomeCenterRaid(game);
-   const estuaryNight=movingHome&&game.biome==='manglares',gatedNight=movingHome&&(game.biome==='desierto'||estuaryNight);
+   const gatedNight=movingHome&&nativeGateOwners.length>0;
    const worker=nativeRaidFlightWorker(game);
    if(!(movingHome||mixedFlight&&game.raid?.daytime)||!nativeBodies||!worker||
       game.raid.id!==event.raidFacts?.id||event.simulationTime!==game.elapsed||
@@ -776,22 +776,20 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    let movingHomeTarget,stoppedHomeAssignment,newFlightTerrain;
    if(movingHome){
     const moving=planner.nativeHomeRouteExecution(worker.id),center=game.structures[0];
-    const hasGateMotors=nativeGateOwners.length>0;
-    // On Desert reload the remaining Home corridor may have no leases.
+    // On reload the remaining Home corridor may have no leases.
     // The native cut still checks the executed pose against every motor.
     if(!civilShieldPhysicsAvailable()||!moving||moving.arrived||moving.executedThrough!==game.elapsed||
-       (estuaryNight?!hasGateMotors:!gatedNight&&hasGateMotors)||
        worker.status!=='fleeing'||worker.taskId||worker.crateId||worker.incapacitated||worker.recovery||worker.fallRemaining||worker.raidReturn||
        worker.heading!==moving.yaw||['x','z','runPhase','walkPhase','carryPhase','runRemaining'].some(key=>worker[key]!==moving[key])||
        !operational(center)||!((nativeInlandCenterBiome(game.biome)||game.biome==='gran-canon')&&animal.species==='rhino'||
        centerSurvivesStrikes(center,animal,animal.hitsRemaining)))return;
     const handle=moving.nativeRoute.routeHandle;
     if(session.core.wasm.nav_flight_center_origin_clear(handle.session,moving.actorId,moving.nativeRoute.assignmentSequence,animal.x,animal.z,animal.radius)!==1)return;
-    const priorDemand=gatedNight&&!estuaryNight?new Set(nav.raidConnectivityDemand):null;
+    const priorDemand=gatedNight?new Set(nav.raidConnectivityDemand):null;
     movingHomeTarget=targetFor(game,animal,nav);
     if(priorDemand&&nav.raidConnectivityDemand)newFlightTerrain=[...nav.raidConnectivityDemand].filter(key=>!priorDemand.has(key));
     const damagedGateFlight=game.biome==='desierto'&&animal.species==='hyena';
-    const gateAttack=game.biome==='desierto'&&centerCohort&&
+    const gateAttack=centerCohort&&
       nativeGateOwners.includes(movingHomeTarget?.target)&&isActiveGateMechanism(movingHomeTarget.target)&&
       (damagedGateFlight?nativeDesertDamagedGateTarget(game,animal,movingHomeTarget.target):
        centerSurvivesStrikes(movingHomeTarget.target,animal,animal.hitsRemaining));
@@ -819,12 +817,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(!source)return;
     const savannaFarmFlight=game.biome==='sabana'&&game.raid.daytime&&stopRequest?.binding&&!stopRequest.task&&!stopRequest.stroll&&
       nativeGateOwners.every(gate=>nativeGateModelId(gate.material));
-    if(!desertCenter&&!carryCrop&&!savannaFarmFlight&&!(estuaryNight&&stoppedHomeAssignment))return;
+    if(!desertCenter&&!carryCrop&&!savannaFarmFlight&&!stoppedHomeAssignment)return;
     const boundary=source.reference?.worldBoundary??source;
     const reservations=new Set(source.gateIds??[]),stationaryGates=[];
     for(const gate of nativeGateOwners){
      const mechanism=planner.nativeGateMechanismPose(gate.id);
      if(gate.status!=='intact'||gate.hp!==gate.maxHp&&
+        !(gate===movingHomeTarget?.target&&nativeGateFlightLayout(game,animal)&&centerSurvivesStrikes(gate,animal,animal.hitsRemaining))&&
         !(nativeDesertDamagedGateTarget(game,animal,gate)&&
           (gate===movingHomeTarget?.target||movingHomeTarget?.target===game.structures[0]))||
         !mechanism||mechanism.authorityEpoch!==boundary.authorityEpoch||
