@@ -682,7 +682,20 @@
       "sampleSha256": "b8d3f412e2f51dbd4f6a07991f388d3658558ccebee0d8cf8c55453fb79f4156",
       "standaloneSha256": "8f0ea2e79a391fe206137f41c579f01d66bb91482a60d7585f5432bd301b1599"
     },
-    "restorationRequirement": "Preserve the complete Home program on disk, validate the restored pose against its native sample at the save clock, and expose only the remaining presentation rows under the new authority's ticket. The control does not stage a cold admission or confirm a joint Home18 and Strike27 packet after a reload."
+    "restorationRequirement": "Preserve the complete Home program on disk, validate the restored pose against its native sample at the save clock, and expose only the remaining presentation rows under the new authority's ticket. The comparison does not stage a cold admission or confirm a joint Home18 and Strike27 packet after a reload.",
+    "coldProgramValidation": {
+      "scope": "A private native preflight validates a JSON round trip in three independently initialized WASM instances. The harness imports the existing Desert topology, resets intent ownership, and registers the worker and animal with reversed body IDs using the matching Game snapshot. It proves the program before issuing any admission ticket.",
+      "base": "9ee4e43066384a36486c525adf32d94cea4b794f",
+      "cuts": [17.55999999999984, 19.999999999999787, 21.039999999999765],
+      "freshBodies": {"worker": 2, "animal": 1},
+      "proof": "The original Float32 route matches native terrain planning at its original origin. Timing checks the exact end and the saved pose and phases. A reservation sweep checks separation from the stationary animal from strike completion onward.",
+      "negativeControls": "Each fresh instance rejects modified geometry, a worker pose off its registered body, a changed end time and a different phase. The live comparison also rejects a foreign body, a changed destination and a start before GetUp ends.",
+      "receiptSha256": "9f02bd59358f531c03b8249cf153262d31c8be439253e3540c62c3e1b052aae9",
+      "standaloneSha256": "53d331478884fd3a2139b137cfcc527518fe9a1469bc89af5ed594b11c42f943",
+      "build": "node .cache/flee-mixed/home-checkpoint-proof/build-cold-validation.mjs",
+      "run": "node .cache/flee-mixed/home-checkpoint-proof/probe-cold-validation.mjs",
+      "pending": "The harness imports the two bodies directly for the preflight. Production must issue the new Home request after acquiring the restored Strike27, certify that association in Draw and keep the saved clock until a packet presents both bodies."
+    }
   },
   "boundary": "Production WASM, Game, authority and Draw deterministically reproduce WorkerHit, the three center impacts, Home18, direct Retreat, the civil return and Idle after the harness selects this overlapping birth. Checkpoints restore the first acquired approach, all three Strike27 actions before Home18, the acquired Farm return and Idle. Ordinary selection, checkpoints with acquired Home18 or Retreat, and real GPU remain open."
 }
