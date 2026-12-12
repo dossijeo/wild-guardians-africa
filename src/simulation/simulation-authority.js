@@ -2136,7 +2136,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   function centerStrikeSuccessor(){
     if(!nativeProduction||closed||game.pauses.length)return null;
-    const source=planner.nativePendingDesertCenterFollowup();
+    const source=planner.nativePendingStrikeSuccessor();
     if(!source)return null;
     const [request]=source.pending;
     const worldBoundary=planner.nativeWorldResourceBoundary();
@@ -2145,7 +2145,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   function heldCenterStrikeSuccessor(owner){
     if(closed)return null;
-    const live=planner.nativePendingDesertCenterFollowup(),worldBoundary=planner.nativeWorldResourceBoundary();
+    const live=planner.nativePendingStrikeSuccessor(),worldBoundary=planner.nativeWorldResourceBoundary();
     return live&&sameNativeWorldBoundary(owner.publication.worldBoundary,worldBoundary)&&
       JSON.stringify(live)===JSON.stringify(owner.source)?{executions:[],cropWave:live,worldBoundary}:null;
   }
@@ -4724,6 +4724,19 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
           return receipt;
         });
       }
+      const palisade=forLostDraw&&game.biome==='gran-rio'&&active?.kind==='animal-crop-route'?centerStrikeSuccessor():null;
+      if(palisade?.source.palisadeSuccessor&&palisade.actorId===active.actorId&&palisade.requestSequence===active.requestSequence){
+        if(!Number.isSafeInteger(lossHoldId)||lossHoldId<1||strikeEndpointAdvance)
+          throw Error('Invalid held Palisade successor');
+        palisade.lossHoldId=lossHoldId;
+        strikeEndpointAdvance=palisade;
+        return nativeProduction.quiesce({cancelCrop:active}).then(receipt=>{
+          if(!heldCenterStrikeSuccessor(palisade)||!nativeProduction.isQuiesced(receipt))
+            throw Error('Palisade successor changed during retirement');
+          palisade.receipt=receipt;
+          return receipt;
+        });
+      }
       const requestSequence=active&&recoverableCropWaveRequest(active.kind,active.actorId);
       const cancelCrop=guardian?{kind:'animal-crop-route',actorId:guardian.animal.id,requestSequence:guardian.pending.requestSequence}:
         requestSequence?{...active,requestSequence}:null;
@@ -5387,8 +5400,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      if(nativeBodies&&(mixedFlight||savedFlight||movingCanyon)&&game.raid)options.settleHomeBeforeCenterSuccessor=settleHomeBeforeCenterSuccessor;
      if(nativeBodies&&game.biome==='desierto'&&game.raid){
        options.centerStrikeEndpoint=centerStrikeEndpoint;
-       options.centerStrikeSuccessor=centerStrikeSuccessor;
      }
+     if(nativeBodies&&['desierto','gran-rio'].includes(game.biome))options.centerStrikeSuccessor=centerStrikeSuccessor;
      if(nativeEncounter&&nativeBodies){options.prepareEncounterDraft=prepareEncounterDraft;options.publishEncounterSpawn=publishEncounterSpawn;options.publishFarmBirthMotion=publishFarmBirthMotion;}
      const completeStep=i=>{
        peerCapture?.checkpoint();worldCapture?.checkpoint();if(trackMicroIncome)trackIncome(game,[]);

@@ -10,10 +10,12 @@ import {hitStructure} from '../src/simulation/rules.js';
 import {floorFloat32} from '../src/rendering/float32-time.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
 import {copyNativeBarrierAdditionAttestation} from '../src/world/native-barrier-addition.js';
+import {copyNativeRecoveryGroup} from '../src/world/native-worker-route-recovery.js';
 import {sweptFootprintDistance} from '../src/world/footprints.js';
 import {gateFrameFootprints} from '../src/world/gate-passages.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
+import {settleReplacementFrame} from './helpers/native-center-ruin-recovery.js';
 
 const catalog=JSON.parse(readFileSync(new URL('../public/content/villages.json',import.meta.url),'utf8'));
 const preNight=gunzipSync(readFileSync(new URL('./fixtures/gran-rio712-direct-palisade-before-night.json.gz',import.meta.url))).toString();
@@ -57,21 +59,67 @@ async function recoverApproach(f,record,snapshot){
  return ()=>{port1.close();port2.close();};
 }
 
-async function play(disk,{savePhases=false,purpose='gate',lethal=false,firstHitRuin=false}={}){
+async function recoverPendingPalisade(f,pending){
+ const loss={forLostDraw:true,lossHoldId:30}, {port1,port2}=new MessageChannel();
+ let draw,attached=false;
+ try{
+  f.gpu.device.destroy();f.retireResourceEndpoint();
+  const hold=await f.authority.quiesceNativeIntentProduction(loss);
+  const drained=await f.authority.flushNativeResourcePreparation({...loss,allowRetired:true});
+  assert(drained.terminal&&drained.callbacksSettled);
+  const route=await f.authority.terminalWorkerRoute(loss);
+  assert.deepEqual(route,{version:2,cropWave:'raid-1-night',members:[]});
+  assert.throws(()=>f.authority.resumeNativeIntentProduction(hold),/has not submitted/);
+  draw=await drawFixture({capabilities:{nativeAnimalCropVersion:1,nativeBarrierAdditionVersion:1,nativeBarrierAdditionClockVersion:1}},{
+   intentControl:{port:port2,session:'production-control',recoveryHold:loss.lossHoldId},
+  });
+  const {recoveredWorkerRoute:{cropWave,worldBoundary}}=await f.authority.attachHeldWorkerRoute(port1,'production-control',loss.lossHoldId,hold,route);
+  const [request]=cropWave.pending,{proof}=cropWave.palisadeSuccessor;
+  assert.equal(pending.resources.reference.worldBoundary.effectiveTime,cropWave.at);
+  assert.deepEqual([request.purpose,request.targetId,proof.reference.targetId,request.bodyId],['gate',5,6,1]);
+  assert.equal(request.previousStrike.attackId,proof.attackId);
+  assert.deepEqual(worldBoundary,proof.reference.worldBoundary);
+  for(const forged of [{...request,bodyId:2},{...request,targetId:6},
+   {...request,previousStrike:{...request.previousStrike,ticket:worldBoundary.ticket-1}}])
+   assert.throws(()=>copyNativeRecoveryGroup({version:2,members:[],cropWave:{...cropWave,pending:[forged]}},worldBoundary),/differs/);
+  await assert.rejects(f.authority.checkHeldDraw(loss.lossHoldId,hold,route),/Missing submitted/);
+  const clock={...f.clock,elapsed:cropWave.at,safeUntil:cropWave.at,paused:true,segments:[]};
+  const shown=await settleReplacementFrame(draw,draw.frame(0,{nativeWorldBoundary:worldBoundary,recoveredStationaryCropWave:cropWave,clock},[]));
+  if(shown instanceof Error)throw shown;
+  const witness=await f.authority.checkHeldDraw(loss.lossHoldId,hold,route);
+  assert.equal(witness.elapsed,cropWave.at);
+  assert.deepEqual(witness.stationaryCropWave,cropWave);
+  await f.attachRecoveredResources(draw,{cropGroups:[]});
+  assert(f.authority.resumeNativeIntentProduction(hold));
+  attached=true;
+ }finally{
+  if(!attached){draw?.client.dispose();await draw?.host.dispose();port1.close();port2.close();}
+ }
+ return ()=>{port1.close();port2.close();};
+}
+
+async function play(disk,{savePhases=false,purpose='gate',lethal=false,firstHitRuin=false,losePendingPalisade=false}={}){
  const initialState=deserialize(disk),{initial}=prepareSavedWorkerCheckpoint(disk,catalog,{normalizeForStart:true});
+ let heldPalisade;
  const authority=await nativeProductionAuthority(deserialize(initial.snapshot),{
-  ...initial,drawFarmGate:true,drawCropCohort:lethal,onCommit(record,data){record.commit=data;}
+  ...initial,drawFarmGate:true,drawCropCohort:lethal,onCommit(record,data){record.commit=data;},
+  onPrepare(record,{signal}){
+   if(!losePendingPalisade||heldPalisade||record.kind!=='animal-crop-route'||record.resources.reference.purpose!=='gate')return;
+   heldPalisade=record;
+   return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
+  },
  });
  const events=[],saves=new Map();
  let closeReplacementPorts;
  try{
-  if(savePhases&&purpose==='wall')await authority.command({kind:'setNavigationView',view:initialContinueView});
+  if((savePhases||losePendingPalisade)&&purpose==='wall')await authority.command({kind:'setNavigationView',view:initialContinueView});
   for(let turn=0;turn<65&&!events.some(e=>e.type==='RaidEnded');turn++){
    let completed=false;
    const operation=Promise.resolve(authority.command({kind:'advance',seconds:.1,steps:16,nightFastForward:true}))
     .finally(()=>{completed=true;});
    operation.catch(()=>{});
-   await untilProduction(authority,()=>completed,{publish:false});
+   await untilProduction(authority,()=>completed||heldPalisade&&!closeReplacementPorts,{publish:false});
+   if(heldPalisade&&!closeReplacementPorts)closeReplacementPorts=await recoverPendingPalisade(authority,heldPalisade);
    const result=await operation;
    assert.equal(result.rejection,undefined);
    assert.deepEqual(result.residency?.missing??[],[]);
@@ -95,6 +143,15 @@ async function play(disk,{savePhases=false,purpose='gate',lethal=false,firstHitR
   const final=authority.snapshot(),gate=final.structures.find(wall=>wall.gate);
   assert.equal(events.filter(e=>e.type==='RaidEnded').length,1);
   assert.equal(final.raid,null);
+  if(losePendingPalisade){
+   assert(heldPalisade&&closeReplacementPorts&&!heldPalisade.committed);
+   const prepared=heldPalisade.resources.reference;
+   const acquired=authority.records.find(row=>row.cropBinding?.reference.purpose==='gate'&&row.cropBinding.reference.kind===26)?.cropBinding.reference;
+   assert(acquired,'Expected the replacement to acquire the cancelled approach');
+   assert.deepEqual([acquired.requestSequence,acquired.bodyId,acquired.worldBoundary.effectiveTime],
+    [prepared.requestSequence,prepared.bodyId,prepared.worldBoundary.effectiveTime]);
+   assert(acquired.worldBoundary.ticket>prepared.worldBoundary.ticket);
+  }
   assert.equal(gate.gateOpen,0);
   const targetId=purpose==='gate'?gate.id:'structure-6';
   const wall=final.structures.find(s=>s.id===targetId);
@@ -213,4 +270,10 @@ test('a Great River fixed wall can fall while the same warthog approaches the cl
    [26,'gate',5,1,animal.x,animal.z,animal.motionPhase]);
   assert.deepEqual(facts(resumed.events),facts(live.events).slice(phase==='collapsing'?1:2));
  }
+});
+
+test('a Great River Palisade successor keeps the finished wall strike when Draw is lost before READY',async()=>{
+ const state=deserialize(preNight),wall=state.structures.find(row=>row.id==='structure-6');
+ assert(hitStructure(wall,140,state.elapsed,state));
+ await play(serialize(state),{purpose:'wall',lethal:true,firstHitRuin:true,losePendingPalisade:true});
 });

@@ -1634,7 +1634,19 @@ export function nativePalisadeApproachAfterSolidWall(state,animal){
     state.raid?.reservations?.[animal.reservation]!==animal.id)return null;
  const index=state.events.findLastIndex(e=>e.type==='AnimalLogicalHit'&&e.attackId===animal.attackId);
  const hit=state.events[index],damage=state.events[index-1],wall=hit&&state.structures.find(s=>s.id===hit.targetId);
- return wall?.status==='collapsing'&&nativeShelteredSolidWallCollapseHit(state,animal,wall,hit,damage)?{wall,gate}:null;
+ return wall?.status==='collapsing'&&nativeShelteredSolidWallCollapseHit(state,animal,wall,hit,damage)?{wall,gate,hit}:null;
+}
+export function nativeFinishedPalisadeSuccessorMatches(state,wave){
+ const animal=state.raid?.animals[0],site=animal&&nativePalisadeApproachAfterSolidWall(state,animal);
+ const request=wave?.pending?.[0],finished=wave?.palisadeSuccessor,ref=finished?.proof.reference;
+ if(!site||!request||!ref||state.raid.id!==wave.raidId||state.elapsed!==wave.at||animal.path!==null)return false;
+ const {wall,gate,hit}=site,center=state.structures[0];
+ return request.purpose==='gate'&&ref.purpose==='wall'&&animal.id==='animal-'+request.actorId&&
+   hit.attackId==='attack-'+finished.proof.attackId&&hit.simulationTime===finished.at&&
+   wall.id==='structure-'+ref.targetId&&wall.x===ref.targetX&&wall.z===ref.targetZ&&
+   gate.id==='structure-'+request.targetId&&gate.x===request.targetX&&gate.z===request.targetZ&&
+   center.id==='structure-'+request.centerId&&center.x===request.centerX&&center.z===request.centerZ&&
+   animal.heading===request.yaw&&animal.motionPhase===request.phase&&['x','z','radius'].every(key=>animal[key]===request[key]);
 }
 export function nativeShelteredSolidWallCollapseHit(state,animal,wall,hit,damage){
  if(!nativeShelteredPalisadeRaid(state,animal)||state.spells.length||!state.workers.every(shelteredWorker)||

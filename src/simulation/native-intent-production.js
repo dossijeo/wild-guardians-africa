@@ -303,7 +303,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
   if(kind==='animal-crop-route'){
    const sheltered=recoverableShelteredClosedGateApproachSource(actorId);
    if(sheltered!==null)return sheltered;
-   const successor=planner.nativePendingDesertCenterFollowup?.()?.pending[0];
+   const successor=planner.nativePendingStrikeSuccessor?.()?.pending[0];
    if(successor&&actorId==='animal-'+successor.actorId)return successor.requestSequence;
    const night=planner.nativeRefugeClosingGateRecovery?.({retainedNight:true})?.gateMotion.pendingApproach;
    if(night&&actorId==='animal-'+night.actorId)return night.requestSequence;

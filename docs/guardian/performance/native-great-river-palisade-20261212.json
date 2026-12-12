@@ -408,6 +408,7 @@
       "test": "tests/native-great-river-palisade-attack.test.js",
       "savedApproach": "Before and after the wall removal, Continue places the same body at its saved pose and phase on the remaining Palisade approach. The solid-wall hit does not replay.",
       "foreignWall": "Changing only the struck wall in the direct intent handoff rejects the successor before READY, with no acquired wall removal.",
+      "lossBeforeApproachReady": {"priorStrikeTarget": "structure-6", "pendingApproachTarget": "structure-5", "body": 1, "cancelledBeforeGo": true, "replacementSubmitsStationaryBody": true, "retryKeepsRequestAndTime": true, "retryUsesNewTicket": true, "replayedHits": 0},
       "lossBeforeWallReady": {"replacementSourceTicket": 6, "cancelledTicket": 7, "retryTicket": 8, "ruined": 385.56181618886916},
       "lossAfterFirstSubmit": {"replacementSourceTicket": 7, "ruined": 385.56181618886916, "body": 1, "gateTarget": 5}
     },
@@ -418,11 +419,17 @@
       "lossAfterGoBeforeSubmit": {"lostPreparedFrame": 97, "oldRemovalFrameSubmitted": false, "ruined": 387.75181618886717, "removalTicket": 7, "replacementFrame": 1, "replacementClock": 387.8518161888671, "body": 1, "gateTarget": 5, "raidEnded": 403.84181618885253, "drained": true}
     },
     "validation": {"focusedTestsPassed": 33, "packagedWebGpuWorkerBuild": "passed"},
+    "pendingApproachValidation": {
+      "focusedTestsPassed": 34,
+      "desertSuccessorRecoveryRegressionPassed": true,
+      "packagedWebGpuWorkerBuild": "passed",
+      "physicalAttempt": "The fixed-view Edge control reproduced Native task game cohort contains an unsupported mover on both 456817797 and the candidate, before the first wall program. Neither run reached the device-loss injection."
+    },
     "binaries": {
       "standaloneSha256": "e0fac45a297cc1d89e8844abf92d50b7e33f866c703cbb6db54a36404cef38ec",
       "pthreadSha256": "73bf9e30f1165c83b96e2065a876244b3fd618db98afc1b94eb0ccce50970087"
     },
-    "limits": "This scope retains the approach to a closed Palisade gate. Loss while the initial gate approach still awaits its own READY, distinct successor target types, and integrated cadence remain open."
+    "limits": "This scope retains the approach to a closed Palisade gate. The deterministic Host also exercises loss before READY of the approach itself. Hardware qualification of that separate cut, distinct successor target types, and integrated cadence remain open."
   },
   "saveSha256": "1a9449fccfd2205248755bc0f6d03c705e100e963406743949e081c56e2a985f",
   "limitations": "The animal bypasses the closed Palisade and attacks the center. The directGateAttack entry qualifies a separate fixture. Cadence remains unverified. The replacement drain acknowledgements do not account for the lost device's resources by identity."
