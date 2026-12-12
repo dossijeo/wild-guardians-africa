@@ -517,16 +517,16 @@
     "saveSha256": "6c04fd07394959a307433ed243512d2dd39bf842ec8d221e28a69c03e0bf11ee",
     "fixture": "Gran Río seed 712 with an inactive worker in refuge. Paid closed Palisade gate at 120 HP. Every fixed Palisade piece stands intact at 60 HP.",
     "bearingSweep": {
-      "compared": 15, "matchingGameBefore": 8, "matchingGameAfter": 14,
+      "compared": 15, "matchingGameBefore": 8, "matchingGameAfterCenterAdmission": 14, "matchingGameAfterGateAlternative": 15,
       "reference": "The same selected targets and HP after impact, the same ruined entities, and exactly one RaidEnded. Compared against the previously recorded ordinary Game sweep. Wall-time and precise event time are outside this comparison.",
       "centerBearingsRecovered": [185, 210, 235, 260, 285, 310],
       "consecutiveRuinBearingsVerifiedWithHost": [0, 25, 48, 110, 135, 160, 335],
-      "unresolved": {
+      "gateAlternative": {
         "bearing": 85, "target": 5, "jsAdmissionPassed": true, "nativeBirthResult": -6,
         "stage": "swept corridor certification at birth",
         "preferredPoint": {"x": 86.16217573979411, "z": 15.275054893670994, "nativePoseClear": false},
         "firstAlternative": {"x": 87.86982891764548, "z": 14.847584568127317, "nativePoseClear": true, "nativeDirectSweepClear": true},
-        "privateContrast": "Submitting that alternative through the existing WASM birth produced both gate strikes (120→100→80 HP), same body, closed gate, retreat and RaidEnded in the deterministic Host. The ordinary candidate selection still requires integration."
+        "acceptance": "After the preferred route fails swept clearance, the ordinary birth submits the other service points of the same target to the existing native declaration until one is certified. The focused test asserts the route ticket, strike pose, continuous gate clearance and same body all the way through retreat."
       }
     },
     "nvidiaCenter": {
@@ -536,6 +536,15 @@
       "programs": [26, 27, 26, 27, 26], "tickets": [1, 3, 5, 7, 9], "firstDrawAges": [0, 0, 0, 0, 0], "body": 1,
       "centerHp": [600, 580, 560], "impactTimes": [415.8518161888416, 424.1018161888341], "raidEndedAt": 440.4018161888193,
       "fixedWallsAndGateUnchanged": true, "crashesOrValidationErrors": 0, "disposed": true
+    },
+    "nvidiaGate": {
+      "entry": "Continue with the navigation view pinned to the 85 degree bearing. No graphics loss injected.",
+      "wasmSha256": "d7c5958786bd992947eb36c7da9da2eb3210ff462b1068cc5d614a20248f610e",
+      "backend": "WebGPU", "vendor": "nvidia", "architecture": "turing",
+      "programs": [26, 27, 26, 27, 26], "tickets": [1, 3, 5, 7, 9], "firstDrawAges": [0, 0, 0, 0, 0], "body": 1,
+      "target": 5, "strikePose": [87.86982727050781, 14.84758472442627], "gateHp": [120, 100, 80], "gateOpening": 0,
+      "impactTimes": [385.5018161888692, 393.25181618886216], "raidEndedAt": 399.64181618885635,
+      "fixedWallsAndCenterUnchanged": true, "crashesOrValidationErrors": 0, "disposed": true
     }
   },
   "saveSha256": "1a9449fccfd2205248755bc0f6d03c705e100e963406743949e081c56e2a985f",

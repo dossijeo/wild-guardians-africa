@@ -18,7 +18,7 @@ import {copyNativeShieldWorld,nativeShieldWorldKind,sameNativeShieldWorld,shield
 import {fixedBarrierOwnerMatches,solidWallRuinMatches,spatialStructureBarriers} from './spatial-wall-bridge.js';
 import {spatialShieldFootprint} from './spatial-shield-mirror.js';
 import {nativeFarmFlightUsesBirthCut,nativeDesertDamagedGatePresentation,nativeDesertGateCenterSuccessor,nativeGateCollapseSuccessor,canAttackCrop,nativeCenterAttackCohort,nativeCenterAttackSite,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeShelteredCenterActor,nativeShelteredNightCenterTarget,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeRuinedPressureWave,nativeShelteredWaveCenter,nativeShelteredCropCenterSuccessor,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropRouteSubject,nativeCropCohortCurrent,nativeRetreatBudgetAllowed,nativeRetreatSubject,nativeWaveWaitRetreatWitness,reachableApproach,raidTarget,previewRaidStrike,projectAcquiredRaidStrike,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredDesertCarryCrop,savedMovingHomeFlightRetreat,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateCenterApproachSubject,shelteredGateRetreatSubject} from '../../simulation/raids.js';
-import {nativeNeighborStrikeAfterSolidWall,nativePalisadeApproachAfterSolidWall,nativeShelteredPalisadeBirthTarget,nativeShelteredPalisadeRaid,nativeShelteredSolidWallTarget,nativeShelteredSolidWallCollapseHit} from '../../simulation/raids.js';
+import {nativeNeighborStrikeAfterSolidWall,nativePalisadeApproachAfterSolidWall,nativeShelteredPalisadeBirthTarget,nativeShelteredPalisadeRaid,nativeShelteredSolidWallTarget,nativeShelteredSolidWallCollapseHit,raidApproachSamples} from '../../simulation/raids.js';
 import {nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativePressureWaveMembers,nativeWaveCenterCollapseImpact,nativeWaveCollapseHit,nativeProtectedCropCheckpoint} from '../../simulation/raids.js';
 import {expiredShieldStrikeSubject} from '../../simulation/expired-shield-strike-checkpoint.js';
 import {matchesNativeWaveBirthRetreat,nativeCropWaveCheckpoint,savedNativeWaveBirth,savedNativeWaveWait} from '../../simulation/native-crop-wave-checkpoint.js';
@@ -6921,7 +6921,8 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       }
     }
   };
-  const requestNativeCenterBirth=(state,animal,{target,approach},body,pair=null)=>{
+  const requestNativeCenterBirth=(state,animal,selection,body,pair=null)=>{
+    const {target,approach}=selection;
     const sheltered=!pair&&target===state.structures[0]&&(nativeDesertShelteredCenterRaid(state,animal)||
       nativeShelteredNightCenterTarget(state,animal,target));
     const shelteredPalisade=!pair&&nativeShelteredPalisadeBirthTarget(state,animal,target);
@@ -6937,9 +6938,24 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       return wasm.nav_animal_plan_sheltered_wall_birth?.(wasm.nav_intent_session(),numericId(animal.id),numericId(target.id),
         ids[0],numericId(state.structures[0].id),body,approach.path.length,approach.point.x,approach.point.z,animal.heading??0,animal.motionPhase??0)===1;
     }
-    if(gate&&shelteredPalisade)return wasm.nav_animal_plan_sheltered_gate_birth?.(wasm.nav_intent_session(),
-      numericId(animal.id),gate.gateId,gate.mechanism,numericId(state.structures[0].id),body,
-      approach.path.length,approach.point.x,approach.point.z,animal.heading??0,animal.motionPhase??0,numericId(state.workers[0].id))===1;
+    if(gate&&shelteredPalisade){
+      const declare=(point,count)=>wasm.nav_animal_plan_sheltered_gate_birth?.(wasm.nav_intent_session(),
+        numericId(animal.id),gate.gateId,gate.mechanism,numericId(state.structures[0].id),body,
+        count,point.x,point.z,animal.heading??0,animal.motionPhase??0,numericId(state.workers[0].id));
+      const initial=declare(approach.point,approach.path.length);
+      if(initial!==-6)return initial===1;
+      // The coarse route chose an unsafe endpoint or connector. Keep the
+      // selected gate and let WASM certify each remaining service point.
+      for(const point of raidApproachSamples(animal,target,state)){
+        if(point.id===approach.point.id)continue;
+        const path=[point];
+        writeAttackRouteInput(animal,path);
+        const result=declare(point,path.length);
+        if(result===1)selection.approach={point,path};
+        if(result!==-6)return result===1;
+      }
+      return false;
+    }
     if(gate)return wasm.nav_animal_plan_flight_gate?.(wasm.nav_intent_session(),numericId(animal.id),gate.gateId,gate.mechanism,
       pair.paceCenter,body,approach.path.length,approach.point.x,approach.point.z,animal.heading??0,animal.motionPhase??0,
       pair.birth.workerActor,pair.birth.sourceSequence)===1;

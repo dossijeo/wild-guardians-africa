@@ -463,13 +463,17 @@ function finishUnknownRetreat(s,a,nav,reason){
   delete a.retreatRouteUnknown;delete a.exitConnectorSearch;
   nav.intentTaskPlanner?.finishRetreatIntent?.(a.id);
 }
-export function reachableApproach(a,target,nav,shield=null,onUnknown=null,regionDecision=null){
+export function* raidApproachSamples(a,target,state,shield=null){
   const focus=shield??target,r=shield?shield.radius+a.radius+.1:(target.kind==='wall'?1.2:.6)+a.radius;
   const angle=Math.atan2(a.x-focus.x,a.z-focus.z);
-  // One preferred service point and bounded local alternatives. Connectivity
-  // is decided at region level by targetFor; this is only the final approach.
   for(const [sample,offset] of [0,Math.PI/4,-Math.PI/4,Math.PI/2,-Math.PI/2,Math.PI].entries()){
-    const point={id:`approach-${target.id}-${shield?.id??'direct'}-${sample}`,...(!shield&&target.kind==='center'?centerBoundaryPoint(target,angle+offset,a.radius+.5,nav.state):{x:focus.x+Math.sin(angle+offset)*r,z:focus.z+Math.cos(angle+offset)*r})};
+    yield {id:`approach-${target.id}-${shield?.id??'direct'}-${sample}`,...(!shield&&target.kind==='center'?
+      centerBoundaryPoint(target,angle+offset,a.radius+.5,state):{x:focus.x+Math.sin(angle+offset)*r,z:focus.z+Math.cos(angle+offset)*r})};
+  }
+}
+export function reachableApproach(a,target,nav,shield=null,onUnknown=null,regionDecision=null){
+  // Connectivity is decided by targetFor. These are local service points.
+  for(const point of raidApproachSamples(a,target,nav.state,shield)){
     if(nav.state?.raid&&!reservedApproachClear(nav.state,a,point))continue;
     if(nav.state&&!actorSegmentClear(point,point,a,actorBlockers(nav.state,a,false)))continue;
     if(!nav.walkable(point.x,point.z,a.radius,null,false))continue;

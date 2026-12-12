@@ -306,18 +306,36 @@ test('a Great River wall ruins while Draw retains the strike on the next wall',a
  }
 });
 
-test('damaged standing Palisades preserve a direct center attack in Great River',async()=>{
+function damagedPalisadeEnclosure(bearing){
  const state=deserialize(preNight),[center]=state.structures;
  for(const wall of state.structures.filter(item=>item.kind==='wall'&&!item.gate)){
   assert(hitStructure(wall,wall.hp-60,state.elapsed,state));
   assert.equal(wall.status,'intact');
  }
- const bearing=185*Math.PI/180,view={...initialContinueView,
-  eye:{x:center.x+20*Math.cos(bearing),z:center.z+20*Math.sin(bearing)}};
- const {events,references}=await play(serialize(state),{purpose:'center',view});
+ const radians=bearing*Math.PI/180,view={...initialContinueView,
+  eye:{x:center.x+20*Math.cos(radians),z:center.z+20*Math.sin(radians)}};
+ return {disk:serialize(state),view,center};
+}
+
+test('damaged standing Palisades preserve a direct center attack in Great River',async()=>{
+ const {disk,view,center}=damagedPalisadeEnclosure(185);
+ const {events,references}=await play(disk,{purpose:'center',view});
  assert.deepEqual(events.filter(event=>event.type==='StructureHit')
   .map(event=>[event.targetId,event.structureHit.hp]),[[center.id,580],[center.id,560]]);
  assert.equal(events.filter(event=>event.type==='StructureRuined').length,0);
  assert.deepEqual(references.map(ref=>[ref.kind,ref.purpose,ref.targetId,ref.bodyId]),
   [[26,'center',2,1],[27,'center',2,1],[26,'center',2,1],[27,'center',2,1],[26,'retreat',null,1]]);
+});
+
+test('Great River retries the gate attack from a continuously clear service point',async()=>{
+ const {disk,view}=damagedPalisadeEnclosure(85);
+ const {events,references}=await play(disk,{view});
+ assert.deepEqual(events.filter(event=>event.type==='StructureHit')
+  .map(event=>[event.targetId,event.structureHit.hp]),[['structure-5',100],['structure-5',80]]);
+ assert.equal(events.filter(event=>event.type==='StructureRuined').length,0);
+ assert.deepEqual(references.map(ref=>[ref.kind,ref.purpose,ref.targetId,ref.bodyId]),
+  [[26,'gate',5,1],[27,'gate',5,1],[26,'gate',5,1],[27,'gate',5,1],[26,'retreat',null,1]]);
+ const [approach,strike]=references;
+ assert.equal(strike.routeTicket,approach.worldBoundary.ticket);
+ assert(Math.hypot(strike.x-87.86982891764548,strike.z-14.847584568127317)<0.00002);
 });
