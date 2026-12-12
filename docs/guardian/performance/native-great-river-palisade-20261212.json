@@ -454,6 +454,32 @@
     },
     "limits": "This scope retains the approach to a closed Palisade gate, including NVIDIA loss before READY of the approach itself. Distinct successor target types and integrated cadence remain open. The drain receipt is for the Draw that reaches the menu."
   },
+  "solidWallRuinNeighborWallReference": {
+    "base": "9c41d51331741101705791fe990a7fdcbef7ac8e",
+    "fixture": "Gran Río seed 712, paid enclosure, civil worker already in refuge, fixed wall structure-6 at 60 HP from 140 points of earlier damage. The neighboring structure-7 starts at 200 HP. The raid view eye is (96.38261212717717, 14.862896509547884) and looks at the settlement center (83, 0).",
+    "ordinaryGame": {
+      "firstHit": {"wall": "structure-6", "beforeHp": 60, "afterHp": 40, "at": 382.80181618887167},
+      "ruin": {"wall": "structure-6", "at": 384.2018161888704, "animalStatus": "attacking", "target": "structure-7", "attackId": "attack-31", "strikeRemaining": 3.741666824370634},
+      "secondHit": {"wall": "structure-7", "beforeHp": 200, "afterHp": 180, "at": 387.941816188867},
+      "centerToFootprintMetres": {"bodyRadius": 1.1, "oldWallAlongApproach": 1.4586060463376727, "oldWallAtRuin": 1.4586060463376727, "newWallAlongApproach": 1.5517168720454895},
+      "raidEnded": 392.4418161888629
+    },
+    "headingSweep": {
+      "fixtureDifference": "Set each fixed piece to 60 HP using the ordinary damage rule. Retained the paid gate and refuge. Sampled 15 initial eye bearings at radius 20 m.",
+      "ordinaryRaidsCompleted": 15,
+      "fixedWallSuccessorsWalkingAtFirstRuin": [0, 135, 335],
+      "fixedWallSuccessorsAttackingAtFirstRuin": [25, 48, 110, 160]
+    },
+    "nativeBaseline": "The installed authority refuses the birth for the fixed-wall successor because the forecast currently admits a closed gate. A private control admitting only that birth acquired the first Route26 and Strike27. Game then selected structure-7 at 385.78181618886896 and the remaining native case stopped with Native center strike lost its successor.",
+    "deterministicPrototype": {
+      "wasmSha256": "a6f6f1842e0f480647a0a7321a4703c36a1e70c86439a1ad6ce53fb2ad3a2d77",
+      "declaration": {"priorAttack": 28, "priorTicket": 4, "target": 7, "request": 6, "body": 1, "accepted": 1, "wrongAttack": -2, "wrongProxy": -2, "rejectedRequestsPreservedWorld": true},
+      "adjacentStrike": {"target": 7, "attack": 31, "body": 1, "routeTicket": 6, "strikeTicket": 8, "strikeStart": 387.94852350580607, "strikeEnd": 392.4901903301767},
+      "oldWallRemovalCut": {"oldProxy": 4, "at": 388.74852350580534, "end": 388.7685235058053, "existingNativeStageResult": -2, "pendingTicket": false, "unchangedStrikeClockWorldAndProxy": true},
+      "control": "The isolated declaration certifies the corridor with the two current wall identities. The Host then admits the neighboring Route26 and Strike27 at a published approach endpoint. The old wall removal was only staged for the rejection control. The experiment stops before mutating the wall."
+    },
+    "limits": "The neighboring-wall producer and endpoint are private diagnostic code. They are separate from the installed product. The removal needs a witness for both the moving approach and the active strike. Save and device-loss paths and hardware remain unqualified."
+  },
   "saveSha256": "1a9449fccfd2205248755bc0f6d03c705e100e963406743949e081c56e2a985f",
   "limitations": "The animal bypasses the closed Palisade and attacks the center. The directGateAttack entry qualifies a separate fixture. Cadence remains unverified. The replacement drain acknowledgements do not account for the lost device's resources by identity."
 }
