@@ -188,9 +188,11 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
     graphics.client.registerClockBinding(buffer,{byteOffset,semantic:'relative',epoch,resourceEnd,nativeAnimalCrop:ref});
   }
   const homeSource=kind==='home-route'?reference.sourceRequest:arrival?reference.sourceHome.reference.sourceRequest:null;
-  // Home19 can overlap Strike27. Use the acquired end time and the current Draw's group.
+  // Home19 and Home18 after a restored GetUp can overlap Strike27.
+  // Use the acquired end time and the current Draw's group.
   const latestPeer=homeSource?.raidSpawnSequence&&!homeSource.recoveryHit&&records.findLast(r=>{
-   if(!r.committed||r.kind!=='animal-crop-route'&&!(arrival&&r.kind==='animal-crop-strike'))return false;
+   const strike=r.kind==='animal-crop-strike'&&(arrival||homeSource.flightRecoveryHit&&r.acquiredReference?.restore);
+   if(!r.committed||r.kind!=='animal-crop-route'&&!strike)return false;
    const world=r.resources.reference.worldBoundary;
    return world.authorityEpoch===homeSource.authorityEpoch&&world.nativeSession===homeSource.nativeSession&&
     (homeSource.flightRecoveryHit?r.acquiredReference?.purpose==='center'&&world.effectiveTime<=homeSource.requestedAt&&

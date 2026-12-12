@@ -683,23 +683,6 @@ EMSCRIPTEN_KEEPALIVE int nav_farm_birth_contact_current(double worker,double bod
     spatialReadBody(proof->home->body,physical)&&physical.kind==0&&physical.x==proof->resultX&&physical.z==proof->resultZ?1:-2;
 }
 
-static const NativeAnimalStrike* farmBirthGetUpStrike(const IntentState& s,const FarmBirthContact& birth,
-    uint64_t attack,uint64_t ticket,double at){
- const auto intent=s.activeIntents.find(birth.animal);
- if(!birth.getUpRepeat||intent==s.activeIntents.end()||intent->second.retreat||
-    !executionBindingCoherent(s,birth.animalBody,intent->second.slot))return nullptr;
- const auto& route=s.routeSlots[intent->second.slot];
- const auto& strike=intent->second.animalStrike;
- if(!strike||strike->route!=route.animalRouteBinding||strike->source()!=birth.getUpRepeat||
-    strike->attackId!=attack||strike->header[17]!=double(ticket)||at<strike->header[15]||at>=strike->header[16]||
-    executionWorldStamp()!=birth.world||spatial_body_count()!=2)return nullptr;
- if((!birth.rootExit||!birth.rootExit->consumed)&&
-    farmBirthStationaryDeadline(s,route,birth.home->body)!=birth.getUpEnd)return nullptr;
- SpatialBodyView body;
- if(!spatialReadBody(birth.animalBody,body)||body.x!=strike->header[11]||body.z!=strike->header[12])return nullptr;
- return strike.get();
-}
-
 EMSCRIPTEN_KEEPALIVE int nav_farm_birth_get_up_prepare(double session,double worker,double hit,double attack,
     double ticket,double at,double x,double z,double yaw){
  auto& s=state();auto& birth=s.farmBirthContact;

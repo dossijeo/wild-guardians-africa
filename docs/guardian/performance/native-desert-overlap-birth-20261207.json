@@ -643,5 +643,25 @@
     "regression": {"nativeGameDrawAndStartup": "210/210", "localWebGpuWorkerBuild": "passed with public assets and bundle close hook"},
     "controls": "READY holds the saved clock and the first submitted strike retains its original age. The preceding center hit remains charged once. Both cuts re-save the same checkpoint and reject a foreign preceding impact."
   },
-  "boundary": "Production WASM, Game, authority and Draw deterministically reproduce WorkerHit, the three center impacts, Home18, direct Retreat, the civil return and Idle after the harness selects this overlapping birth. Checkpoints restore its first acquired approach, the first two Strike27 actions, the acquired Farm return and Idle. Ordinary selection, later encounter checkpoints and real GPU remain open."
+  "farmBirthThirdStrikeCheckpoint": {
+    "scope": "Production save and startup restore the third Strike27 during GetUp, before Home18 is acquired. The native root crossing and Home clearance use the restored strike's exact source, ticket, original age, pose and body.",
+    "standaloneSha256": "316dca34da2c5ddd541de3bc357a780900c2ac6fbe415ad677abcfddf92a7987",
+    "pthreadSha256": "c821164d38a0cc946072e820fcd12fb270e078aca805a9fab779fffe46c834fd",
+    "pthreadLoaderSha256": "13e423f21636ce1b02ef110630ec3cb6bd761057543cb3817f463fea40dd032e",
+    "attackId": "attack-29216",
+    "previousImpact": "event-29215",
+    "startedAt": 17.339999999999844,
+    "programEnd": 21.048333332091413,
+    "getUpCut": {"at": 17.43999999999984, "remaining": 3.608333332091572, "firstDrawClipAge": 0.10000000149011612},
+    "sharedHomeDraw": {"at": 17.55999999999984, "workerBody": 1, "workerAge": 0, "animalBody": 2, "animalAge": 0.2199999988079071},
+    "centerHealthBeforeReload": 560,
+    "centerHealthAfterRaid": 540,
+    "lastImpact": 21.059999999999764,
+    "retreat": 21.079999999999764,
+    "raidEnd": 22.019999999999744,
+    "idleDraw": 25.819999999999663,
+    "regression": {"nativeGameDrawAndStartup": "211/211", "installedThirdStrikeToIdle": "passed", "localWebGpuWorkerBuild": "passed with bundled pthread WASM hash verified"},
+    "controls": "Holding READY freezes the saved simulation time. The saved cut re-saves exactly and rejects damage evidence from a changed pose. Home18 presents the already-acquired third strike on the same body in its first submitted packet. Only the remaining impact is emitted after the reload."
+  },
+  "boundary": "Production WASM, Game, authority and Draw deterministically reproduce WorkerHit, the three center impacts, Home18, direct Retreat, the civil return and Idle after the harness selects this overlapping birth. Checkpoints restore the first acquired approach, all three Strike27 actions before Home18, the acquired Farm return and Idle. Ordinary selection, checkpoints with acquired Home18 or Retreat, and real GPU remain open."
 }

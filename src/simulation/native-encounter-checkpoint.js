@@ -7,13 +7,13 @@ import {savedRaidStrike} from './raids.js';
 
 function validateFarmBirthApproach(state,marker){
  const {workerId,animalId,hit,spawn,fallEnd,getUpEnd,strike}=marker,[worker]=state.workers,raid=state.raid,animal=raid?.animals[0];
- const second=marker.version===8;
+ const repeat=Math.max(0,marker.version-7);
  const first=state.events.find(event=>event.id==='event-'+hit),birth=state.events.find(event=>event.id==='event-'+spawn);
  const village=state.villages.find(item=>item.id===worker?.villageId),home=village?.entry??village;
  const center=state.structures.find(item=>item.id===worker?.centerId);
  const claim='center:'+center?.id+':'+animal?.id;
  const getUp=worker?.recovery;
- const inRecovery=second&&state.elapsed>=fallEnd;
+ const inRecovery=repeat>0&&state.elapsed>=fallEnd;
  const recoveryMatches=inRecovery?worker?.fallRemaining===0&&getUp&&workerGetUpMatchesProfile(worker,copyEncounterGetUp(getUp))&&
   Math.abs(state.elapsed-fallEnd-getUp.elapsed)<1e-8&&state.elapsed<getUpEnd:
   !getUp&&worker?.fallRemaining>0&&fallEnd>state.elapsed&&Math.abs(fallEnd-state.elapsed-worker.fallRemaining)<=1e-8;
@@ -24,7 +24,7 @@ function validateFarmBirthApproach(state,marker){
     !home||!coord(home.x)||!coord(home.z)||birth?.type!=='RaidSpawned'||
     birth.raidFacts?.id!==raid?.id||birth.raidFacts?.actors.length!==1||birth.raidFacts.actors[0].id!==animal?.id||
     birth.raidFacts.actors[0].hitsRemaining!==4||!raid?.daytime||raid.animals.length!==1||animal.id!=='animal-'+animalId||
-    animal.species!=='warthog'||animal.hitsRemaining!==(second?2:3)||animal.hitApplied!==false||
+    animal.species!=='warthog'||animal.hitsRemaining!==3-repeat||animal.hitApplied!==false||
     (!strike&&(animal.status!=='walking'||animal.attackId||animal.attackRemaining))||
     animal.approachShieldId||animal.magicDown||animal.magicStunUntil>state.elapsed||
     (animal.path!==null&&(!validPath(animal.path)||animal.path.length!==1||
@@ -49,11 +49,16 @@ function validateFarmBirthApproach(state,marker){
  if(strike){
   const resolved=state.events.filter(event=>['AnimalLogicalHit','AnimalLogicalMiss'].includes(event.type)&&
     event.species===animal.species&&event.simulationTime>=first.simulationTime);
-  const previous=resolved[0],pose=previous?.presentation?.animal;
-  if(resolved.length!==(second?1:0)||second&&(previous.id!=='event-'+strike.previousImpact||
-     previous.type!=='AnimalLogicalHit'||previous.attackId===animal.attackId||previous.targetId!==center.id||
-     !pose||pose.x!==animal.x||pose.z!==animal.z||pose.heading!==animal.heading||
-     !(strike.start>previous.simulationTime&&strike.start-previous.simulationTime<=.021)))
+  const previous=resolved.at(-1);
+  if(resolved.length!==repeat||repeat&&(previous.id!=='event-'+strike.previousImpact||
+     !(strike.start>previous.simulationTime&&strike.start-previous.simulationTime<=.021)||
+     new Set(resolved.map(event=>event.attackId)).size!==repeat||
+     resolved.some((event,i)=>{
+      const pose=event.presentation?.animal;
+      return event.type!=='AnimalLogicalHit'||event.attackId===animal.attackId||event.targetId!==center.id||
+       !pose||pose.x!==animal.x||pose.z!==animal.z||pose.heading!==animal.heading||
+       i>0&&event.simulationTime<=resolved[i-1].simulationTime;
+     })))
    throw Error('Saved Farm birth strike differs from its preceding impacts');
  }
  return {marker,worker,animal,target:center,refuge:home,savedStrike};
@@ -115,7 +120,7 @@ function validateApproachCheckpoint(state,marker){
 
 export function copyNativeEncounterCheckpoint(value){
  const {version,workerId,animalId,hit,home,spawn,approachPath,gate,getUp}=value??{};
- if([6,7,8].includes(version)){
+ if([6,7,8,9].includes(version)){
   const {fallEnd,getUpEnd,strike}=value;
   if(Object.keys(value).length!==(version===6?7:8)||![workerId,animalId,hit,spawn].every(id=>Number.isSafeInteger(id)&&id>0)||
      workerId===animalId||hit!==spawn+1||!Number.isFinite(fallEnd)||!Number.isFinite(getUpEnd)||
@@ -123,13 +128,14 @@ export function copyNativeEncounterCheckpoint(value){
    throw Error('Invalid saved Farm birth approach');
   const base={version,workerId,animalId,hit,spawn,fallEnd,getUpEnd};
   if(version===6)return Object.freeze(base);
-  const {attackId,start,end,previousImpact}=strike??{},second=version===8;
-  if(!strike||Object.keys(strike).length!==(second?4:3)||!Number.isSafeInteger(attackId)||attackId<=hit||
+  const {attackId,start,end,previousImpact}=strike??{},repeat=version-7;
+  const window=repeat===2?start>=fallEnd&&start<getUpEnd&&end>getUpEnd&&end-start<=5:
+   repeat===1?start<fallEnd&&end+.021<getUpEnd:end<fallEnd;
+  if(!strike||Object.keys(strike).length!==(repeat?4:3)||!Number.isSafeInteger(attackId)||attackId<=hit||
      !Number.isFinite(start)||!Number.isFinite(end)||start<0||end<=start||
-     (second?start>=fallEnd||end+.021>=getUpEnd||!Number.isSafeInteger(previousImpact)||
-       previousImpact<=hit||previousImpact>=attackId:end>=fallEnd))
+     !window||repeat&&(!Number.isSafeInteger(previousImpact)||previousImpact<=hit||previousImpact>=attackId))
    throw Error('Invalid saved Farm birth strike');
-  return Object.freeze({...base,strike:Object.freeze({attackId,start,end,...(second?{previousImpact}:{})})});
+  return Object.freeze({...base,strike:Object.freeze({attackId,start,end,...(repeat?{previousImpact}:{})})});
  }
  if(![1,2,3,4,5].includes(version)||![workerId,animalId,hit].every(id=>Number.isSafeInteger(id)&&id>0)||
     workerId===animalId||Object.keys(value).length!==3+version)

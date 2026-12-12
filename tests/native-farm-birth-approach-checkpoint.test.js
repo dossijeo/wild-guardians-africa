@@ -6,7 +6,7 @@ import {nativeProductionAuthority,untilProduction} from './helpers/native-produc
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {serialize} from '../src/persistence/snapshots.js';
-import {nativeAnimalStrikeClipAge} from '../src/world/native-animal-crop-resource.js';
+import {nativeAnimalStrikeClipAge,sameNativeAnimalCropReference} from '../src/world/native-animal-crop-resource.js';
 import {encounterMotionStartup,publishEncounterMotionStartup} from '../src/app/webgpu-native-startup.js';
 
 const load=()=>JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/desert-farm-birth-approach.json.gz',import.meta.url))));
@@ -194,6 +194,61 @@ test('Desert reload in the second Strike27 preserves the confirmed first impact 
    await restored.close();
    restored=null;
   }
+ }finally{await restored?.close();await live?.close();}
+});
+
+test('Desert reload in the third Strike27 keeps that strike through GetUp and Home18',async()=>{
+ const origin=load();
+ let live,restored;
+ try{
+  live=await restore(origin);
+  let at=stages[2][0];
+  for(let i=0;i<5;i++)at+=.02;
+  const {checkpoint}=await play(live,at,{checkpointAtArrival:true});
+  const stored=prepareWorkerCheckpoint(checkpoint,{slotId:origin.slotId,policy:{nativeAuthority:true},savedAt:123});
+  assert.equal(stored.saved,true);
+  const {state}=stored,cut=state.workerNativeAuthorityCheckpoint.encounter;
+  assert.equal(cut.version,9);
+  assert.equal(cut.strike.attackId,29216);
+  assert.equal(cut.strike.previousImpact,29215);
+  assert.equal(cut.strike.start,stages[2][0]);
+  assert.equal(state.structures[0].hp,560);
+  assert(state.workers[0].recovery);
+  const invalid=structuredClone(state);
+  invalid.events.find(event=>event.id==='event-29212').presentation.animal.x+=.1;
+  assert.throws(()=>savedNativeAuthorityOptions(serialize(invalid)),/differs from its preceding impacts/);
+  restored=await restore(state);
+  assert.deepEqual(restored.snapshot().workers[0].recovery,state.workers[0].recovery);
+  assert.deepEqual((await restored.command({kind:'snapshot',nativeAuthorityCheckpoint:true})).nativeAuthorityCheckpoint.encounter,cut);
+  const overlap=await play(restored,stages[3][0],{resumedStrike:3});
+  await untilProduction(restored,()=>admitted(restored,'home-route').length===1);
+  const home=admitted(restored,'home-route')[0];
+  const attack=admitted(restored,'animal-crop-strike')[0].cropBinding;
+  await restored.present();await home.packet.presented;
+  const frame=restored.host.inspect().nativeRouteFrame;
+  assert.equal(frame.worldBoundary.effectiveTime,stages[3][0]);
+  assert(frame.bindings.some(row=>row.nativeHome?.bodyId===1&&row.relativeTime===0));
+  const activeStrike=frame.bindings.find(row=>[attack.reference,attack.preparedReference].some(ref=>
+   sameNativeAnimalCropReference(row.nativeAnimalCrop,ref)));
+  assert.equal(activeStrike?.nativeAnimalCrop.bodyId,2);
+  assert.equal(activeStrike.nativeAnimalCrop.restore.attackId,29216);
+  assert(Math.abs(nativeAnimalStrikeClipAge(activeStrike.nativeAnimalCrop,activeStrike.relativeTime)-.22)<1e-7);
+  const {events}=await play(restored,stages.at(-1)[0],{resumedStrike:3});
+  assert.deepEqual([...overlap.events,...events].filter(e=>['AnimalLogicalHit','AnimalRetreating','RaidEnded','WorkerHit'].includes(e.type))
+   .map(e=>[e.type,e.attackId,e.simulationTime]),[
+    ['AnimalLogicalHit','attack-29216',21.059999999999764],
+    ['AnimalRetreating',undefined,21.079999999999764],
+    ['RaidEnded',undefined,22.019999999999744],
+   ]);
+  await untilProduction(restored,()=>admitted(restored,'idle-cycle').length===1);
+  const idle=admitted(restored,'idle-cycle')[0];
+  await restored.present();await idle.packet.presented;
+  assert(restored.host.inspect().nativeRouteFrame.bindings.some(row=>
+   row.nativeIdleCycle?.bodyId===1&&row.relativeTime===0));
+  assert.equal(restored.snapshot().workers[0].status,'idle');
+  assert.equal(restored.snapshot().structures[0].hp,540);
+  assert.equal(restored.snapshot().workers[0].hits,1);
+  assert.deepEqual(restored.faults,[]);
  }finally{await restored?.close();await live?.close();}
 });
 

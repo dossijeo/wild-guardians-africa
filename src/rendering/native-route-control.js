@@ -211,7 +211,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       const impact=q.restoredWorkerImpact,worker=actorContext(impact.actorId);
       worker.state=0;worker.restoredWorkerImpact=impact;
       if(impact.version===3){
-        const repeat=impact.secondStrike?1:0,window={fallEnd:impact.fallEnd,getUpEnd:impact.getUpEnd,repeat};
+        const repeat=impact.thirdStrike?2:impact.secondStrike?1:0,window={fallEnd:impact.fallEnd,getUpEnd:impact.getUpEnd,repeat};
         if(q.restore?!farmBirthStrikeWindow({at:initialTime,endTime:initialTime+q.restore.remaining,restore:q.restore},window):
            impact.fallEnd<=initialTime)throw Error('Restored Farm birth action is outside its recovery window');
         const home=Object.freeze({actorId:impact.actorId,bodyId:impact.bodyId,raidSpawnSequence:impact.spawn,
@@ -321,7 +321,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
   function farmBirthStrikeWindow(strike,{repeat,fallEnd,getUpEnd}){
     const start=strike.restore?strike.endTime-strike.restore.duration:strike.worldBoundary?.effectiveTime??strike.at;
     if(repeat===1)return start<fallEnd&&strike.endTime+.021<getUpEnd;
-    if(repeat===2)return start>=fallEnd&&start<getUpEnd&&strike.endTime>getUpEnd&&strike.duration<=5;
+    if(repeat===2)return start>=fallEnd&&start<getUpEnd&&strike.endTime>getUpEnd&&(strike.restore?.duration??strike.duration)<=5;
     return strike.endTime<fallEnd;
   }
   function validateCropChange(event,current){

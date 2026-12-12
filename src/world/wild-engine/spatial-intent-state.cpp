@@ -1646,6 +1646,31 @@ bool gateStationaryEgressClear(const IntentState&,const NativeGate&,double,doubl
 #include "spatial-idle-cycle.h"
 static const NativeGate* settledCenterEncounterGate(const IntentState&,const RouteSlot&,uint32_t);
 static bool centerEncounterAfterGate(const IntentState&,const RouteSlot&,uint32_t,double,double,double,double,double);
+static const NativeAnimalStrike* farmBirthGetUpStrike(const IntentState& s,const FarmBirthContact& birth,
+    uint64_t attack,uint64_t ticket,double at){
+ const auto intent=s.activeIntents.find(birth.animal);
+ if(!birth.getUpRepeat||intent==s.activeIntents.end()||intent->second.retreat)return nullptr;
+ const auto& strike=intent->second.animalStrike;
+ if(!strike||strike->source()!=birth.getUpRepeat||
+    strike->attackId!=attack||strike->header[17]!=double(ticket)||at<strike->header[15]||at>=strike->header[16]||
+    executionWorldStamp()!=birth.world||spatial_body_count()!=2)return nullptr;
+ const bool hasExited=birth.rootExit&&birth.rootExit->consumed;
+ if(strike->restored){
+  if(intent->second.generation||intent->second.restoredAnimalStrike!=strike->restored||
+     s.reservedBodies.count(birth.animalBody)||s.suspendedBodies.count(birth.animalBody)||
+     (!hasExited&&nav_farm_birth_contact_current(double(birth.home->actor),double(birth.home->body),double(birth.hit))!=1))
+   return nullptr;
+ }else{
+  if(!executionBindingCoherent(s,birth.animalBody,intent->second.slot))return nullptr;
+  const auto& route=s.routeSlots[intent->second.slot];
+  if(strike->route!=route.animalRouteBinding||(!hasExited&&farmBirthStationaryDeadline(s,route,birth.home->body)!=birth.getUpEnd))
+   return nullptr;
+ }
+ SpatialBodyView body;
+ if(!spatialReadBody(birth.animalBody,body)||body.kind!=1||body.flags!=1||body.r!=birth.animalRadius||
+    body.x!=strike->header[11]||body.z!=strike->header[12])return nullptr;
+ return strike.get();
+}
 #include "spatial-route-execution.h"
 #include "spatial-gate-controller.h"
 #include "spatial-gate-mechanism.h"
@@ -5767,19 +5792,20 @@ EMSCRIPTEN_KEEPALIVE int nav_restore_encounter_approach(double session,double wo
 }
 struct FarmBirthSavedStrike {
   double attack,clip,duration,remaining;
-  bool second=false;
+  int repeat=0;
 };
 // Recreate the stopped worker and its peer in a fresh native epoch.
 static int restoreFarmBirth(double session,double worker,double hit,double spawn,
     double actor,double targetId,double bodyId,double approachX,double approachZ,double yaw,double phase,
     double fallEnd,double getUpEnd,double village,double homeX,double homeZ,const FarmBirthSavedStrike* strike){
   auto& s=state();const auto& source=s.restoredEncounterWorker;
-  const bool second=strike&&strike->second;
+  const int repeat=strike?strike->repeat:0;
   if(spatial_world_biome()!=1||session!=double(s.session)||!integer(worker)||!integer(hit)||!integer(spawn)||hit!=spawn+1||
      !integer(actor)||actor==worker||!integer(targetId)||!integer(bodyId)||!integer(village)||
      !coordinate(approachX)||!coordinate(approachZ)||!coordinate(homeX)||!coordinate(homeZ)||
      !std::isfinite(yaw)||!std::isfinite(phase)||phase<0||
-     !std::isfinite(fallEnd)||!std::isfinite(getUpEnd)||(!second&&fallEnd<=s.effectiveTime)||fallEnd-s.effectiveTime>8||
+     !std::isfinite(fallEnd)||!std::isfinite(getUpEnd)||(!repeat&&fallEnd<=s.effectiveTime)||fallEnd-s.effectiveTime>8||
+     (repeat==2&&s.effectiveTime>=getUpEnd)||
      getUpEnd-fallEnd<.5||getUpEnd-fallEnd>5)return -1;
   if(s.causalClock||s.executionEnabled||s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen||
      s.farmBirthContact||!s.activeIntents.empty()||!s.finishedAnimalStrikes.empty()||s.encounterRetreat||
@@ -5796,7 +5822,7 @@ static int restoreFarmBirth(double session,double worker,double hit,double spawn
   if(spatial_animal_attack_segment_clear(origin.x,origin.z,goalX,goalZ,origin.r)!=1)return -3;
   if(strike){
     if(origin.x!=goalX||origin.z!=goalZ||
-       !farmBirthSavedStrikeWindow(second,s.effectiveTime,strike->duration,strike->remaining,fallEnd,getUpEnd))return -3;
+       !farmBirthSavedStrikeWindow(repeat,s.effectiveTime,strike->duration,strike->remaining,fallEnd,getUpEnd))return -3;
   }else if(std::hypot(double(goalX)-origin.x,double(goalZ)-origin.z)>3.8*(fallEnd-s.effectiveTime))return -3;
   if(strike){
     ActiveIntent action{uint64_t(actor),0,uint64_t(targetId),PlanningState::ActionActive,
@@ -5830,7 +5856,8 @@ static int restoreFarmBirth(double session,double worker,double hit,double spawn
   birth.animalRadius=origin.r;
   birth.at=birth.from=s.effectiveTime;birth.resultX=source->x;birth.resultZ=source->z;birth.world=executionWorldStamp();
   const auto& animalIntent=s.activeIntents.at(birth.animal);
-  if(second)birth.firstRepeat=animalIntent.restoredAnimalStrike->source;
+  if(repeat==2)birth.getUpRepeat=animalIntent.restoredAnimalStrike->source;
+  else if(repeat==1)birth.firstRepeat=animalIntent.restoredAnimalStrike->source;
   else birth.approach=strike?animalIntent.restoredAnimalStrike->source:animalIntent.animalRouteRequest;
   birth.approachGoal={goalX,goalZ};
   birth.fallEnd=fallEnd;birth.getUpEnd=getUpEnd;
@@ -5856,7 +5883,15 @@ EMSCRIPTEN_KEEPALIVE int nav_restore_farm_birth_second_strike(double session,dou
     double actor,double targetId,double bodyId,double approachX,double approachZ,double yaw,double phase,
     double fallEnd,double getUpEnd,double village,double homeX,double homeZ,
     double attack,double clip,double duration,double remaining){
-  const FarmBirthSavedStrike strike{attack,clip,duration,remaining,true};
+  const FarmBirthSavedStrike strike{attack,clip,duration,remaining,1};
+  return restoreFarmBirth(session,worker,hit,spawn,actor,targetId,bodyId,approachX,approachZ,yaw,phase,
+    fallEnd,getUpEnd,village,homeX,homeZ,&strike);
+}
+EMSCRIPTEN_KEEPALIVE int nav_restore_farm_birth_third_strike(double session,double worker,double hit,double spawn,
+    double actor,double targetId,double bodyId,double approachX,double approachZ,double yaw,double phase,
+    double fallEnd,double getUpEnd,double village,double homeX,double homeZ,
+    double attack,double clip,double duration,double remaining){
+  const FarmBirthSavedStrike strike{attack,clip,duration,remaining,2};
   return restoreFarmBirth(session,worker,hit,spawn,actor,targetId,bodyId,approachX,approachZ,yaw,phase,
     fallEnd,getUpEnd,village,homeX,homeZ,&strike);
 }

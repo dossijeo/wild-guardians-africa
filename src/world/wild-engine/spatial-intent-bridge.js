@@ -1596,7 +1596,8 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       session.actorSectorRevision({worker:false,species:animal.species});
       const args=[...identity,animal.approach.x,animal.approach.z,animal.heading,animal.motionPhase,
         marker.fallEnd,marker.getUpEnd,numericId(worker.villageId),refuge.x,refuge.z];
-      const restoreStrike=marker.version===8?wasm.nav_restore_farm_birth_second_strike:wasm.nav_restore_farm_birth_first_strike;
+      const restoreStrike=marker.version===9?wasm.nav_restore_farm_birth_third_strike:
+        marker.version===8?wasm.nav_restore_farm_birth_second_strike:wasm.nav_restore_farm_birth_first_strike;
       status=savedStrike?restoreStrike?.(...args,savedStrike.attackId,savedStrike.clip,
         savedStrike.duration,savedStrike.remaining):wasm.nav_restore_farm_birth_approach?.(...args);
     }else{
@@ -1614,6 +1615,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const restoredWorkerImpact={version:marker.version>=6?3:marker.gate?2:1,actorId:marker.workerId,bodyId:workerBody,spawn:marker.spawn,hit:marker.hit,at:impact.simulationTime,
       ...(marker.version>=6?{fallEnd:marker.fallEnd,getUpEnd:marker.getUpEnd,
         ...(marker.version===8?{secondStrike:true}:{}),
+        ...(marker.version===9?{thirdStrike:true}:{}),
         nextHome:{villageId:numericId(worker.villageId),x:refuge.x,z:refuge.z,profile:WORKER_SPATIAL_PROFILE.index}}:{}),
       ...(marker.gate?{nextHome:{villageId:numericId(worker.villageId),x:refuge.x,z:refuge.z,
         profile:impact.nativeHomeImpact.home.reference.sourceRequest.profile}}:{})};

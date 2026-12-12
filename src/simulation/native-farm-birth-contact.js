@@ -350,18 +350,18 @@ export function createNativeFarmBirthContact({session,planner,nav,bodies}){
     const route=planner.nativeAnimalCropState(animal.id);
     if(!source||falling.flight||route?.executedThrough!==state.elapsed||route.body!==impact.body||
        route.purpose!=='center'||route.target!==nativeEntityNumericId(worker.centerId))return null;
-    const second=animal.hitsRemaining===2;
-    if(second?route.mode!==3:animal.hitsRemaining!==3||![2,3].includes(route.mode)||route.requestSequence!==source.request)
+    const repeat=3-animal.hitsRemaining;
+    if(repeat===1||repeat===2?route.mode!==3:repeat!==0||![2,3].includes(route.mode)||route.requestSequence!==source.request)
       return null;
-    const marker={version:second?8:route.strike?7:6,workerId:impact.home.actorId,animalId:impact.animalId,hit:impact.hit,spawn,
+    const marker={version:route.strike?7+repeat:6,workerId:impact.home.actorId,animalId:impact.animalId,hit:impact.hit,spawn,
       fallEnd:source.fallEnd,getUpEnd:source.getUpEnd};
     if(route.strike){
       const {attackId,at,endTime}=route.strike;
       const start=(route.requestSequence===source.request?source.strikeStart:undefined)??at;
-      const previous=second?state.events.findLast(event=>event.type==='AnimalLogicalHit'&&event.targetId===worker.centerId&&
+      const previous=repeat?state.events.findLast(event=>event.type==='AnimalLogicalHit'&&event.targetId===worker.centerId&&
        event.simulationTime<start):null;
-      if(second&&!previous)return null;
-      marker.strike={attackId,start,end:endTime,...(second?{previousImpact:nativeEntityNumericId(previous?.id)}:{})};
+      if(repeat&&!previous)return null;
+      marker.strike={attackId,start,end:endTime,...(previous?{previousImpact:nativeEntityNumericId(previous.id)}:{})};
     }
     try{return nativeEncounterCheckpointActors(state,marker).marker;}
     catch{return null;}

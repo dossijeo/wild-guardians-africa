@@ -98,10 +98,11 @@ export function copyPendingAnimalCrop(value){
  if(restore&&!validDestination(value,27))throw TypeError('A restored strike requires a crop or center destination');
  const impact=value.restoredWorkerImpact;
  const nextHome=impact?.nextHome;
- const second=impact?.secondStrike!==undefined;
+ const repeat=impact?.secondStrike!==undefined||impact?.thirdStrike!==undefined;
  if(impact!==undefined&&(!impact||![1,2,3].includes(impact.version)||
-    Object.keys(impact).length!==(impact.version===3?9+Number(second):impact.version===2?7:6)||value.purpose!=='center'||
-    second&&(impact.version!==3||impact.secondStrike!==true||!restore)||
+    Object.keys(impact).length!==(impact.version===3?9+Number(repeat):impact.version===2?7:6)||value.purpose!=='center'||
+    repeat&&(impact.version!==3||!restore||
+      !(impact.secondStrike===true&&impact.thirdStrike===undefined||impact.thirdStrike===true&&impact.secondStrike===undefined))||
     (impact.version>=2?(!nextHome||Object.keys(nextHome).length!==4||!id(nextHome.villageId)||
       ![nextHome.x,nextHome.z].every(Number.isFinite)||!Number.isSafeInteger(nextHome.profile)||nextHome.profile<0):nextHome!==undefined)||
     impact.version===3&&(!Number.isFinite(impact.fallEnd)||!Number.isFinite(impact.getUpEnd)||impact.fallEnd<=impact.at||

@@ -492,6 +492,15 @@ int advanceRouteExecution(IntentState& s,double at){
   // Untracked terrain edits and whole-world resets still fail closed: one
   // mutation-counter check per cohort, never route collision/validity queries.
   if(s.executionEnabled&&s.executionWorldStamp!=executionWorldStamp()||!gateStaticProofCurrent(s))return -4;
+  if(const auto& birth=s.farmBirthContact;birth&&birth->getUpRepeat&&s.effectiveTime<birth->getUpEnd&&at>=birth->getUpEnd){
+    const auto animal=s.activeIntents.find(birth->animal);
+    if(animal!=s.activeIntents.end()&&animal->second.restoredAnimalStrike&&
+       animal->second.restoredAnimalStrike->source==birth->getUpRepeat){
+      const auto& root=birth->rootExit;
+      if(!root||root->consumed||root->at!=at||root->clock!=s.clockSequence||root->intents!=s.intentSequence||
+         root->assignment!=animal->second.assignmentSequence||!farmBirthGetUpStrike(s,*birth,root->attack,root->ticket,at))return -6;
+    }
+  }
   struct Move {uint32_t slot;std::array<double,18> pose;};
   std::vector<Move> moves;moves.reserve(s.reservedBodies.size());
   const auto heldAtOrigin=[&](uint64_t body){

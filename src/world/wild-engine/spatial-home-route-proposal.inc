@@ -36,7 +36,6 @@ bool farmBirthFlightRouteClear(const IntentState& s,const RouteSlot& route,const
 }
 }
 static const RouteSlot* recoveredFlightHomePeer(const IntentState& s,const NativeHomeResourceRequest& source){
- if(farmBirthFlightStrike(s,&source))return &s.routeSlots[s.activeIntents.at(s.farmBirthContact->animal).slot];
  const auto& q=s.homeEncounterImpact;
  if(!q)return restoredGatedHomePeer(s,source);
  if(!q->consumed||!q->recovered||q->spawn!=source.raidSpawnSequence||q->worker!=source.actor||
@@ -45,12 +44,15 @@ static const RouteSlot* recoveredFlightHomePeer(const IntentState& s,const Nativ
 }
 static bool proveRecoveredFlightHome(const IntentState& s,PendingNativeMotionDraft& draft){
  const auto& source=*draft.homeRequestSource;
- const auto* approach=recoveredFlightHomePeer(s,source);
- if(!approach||!draft.route.gateReservations.empty())return false;
+ if(!draft.route.gateReservations.empty())return false;
  if(const auto& birth=s.farmBirthContact;birth&&birth->flightHome.get()==&source){
+  const auto* strike=farmBirthFlightStrike(s,&source);
+  if(!strike)return false;
   if(!farmBirthFlightRouteClear(s,draft.route,&source,birth->animalBody))return false;
-  draft.centerFlight={approach->animalRouteBinding->source,s.effectiveTime};return true;
+  draft.centerFlight={strike->source(),s.effectiveTime};return true;
  }
+ const auto* approach=recoveredFlightHomePeer(s,source);
+ if(!approach)return false;
  RouteSlot suffix;
  const auto current=reservationPosition({approach},s.effectiveTime);
  suffix.originX=current.first;suffix.originZ=current.second;
@@ -224,16 +226,21 @@ EMSCRIPTEN_KEEPALIVE int nav_home_route_proposal_commit_bound(double session,dou
  const int valid=takeWorldMutationBoundary(session,ticket,sequence,time,clockSequence,18);if(valid!=1)return valid;
  const auto& d=*p.home;if(!homeRouteSourceCurrent(s,d)||d.slot>s.routeSlots.size()||d.slot<s.routeSlots.size()&&(s.routeSlots[d.slot].active||s.routeSlots[d.slot].generation!=d.generation)){clearWorldMutationProposal(s.barrierProposal);return -2;}
  const bool coldRecovered=d.homeRequestSource&&coldRecoveredFlightHome(*d.homeRequestSource);
- const auto* recoveryPeer=d.homeRequestSource&&d.homeRequestSource->flightRecoveryHit&&!coldRecovered?
+ const auto& birth=s.farmBirthContact;
+ const bool birthFlight=birth&&birth->flightHome&&birth->flightHome==d.homeRequestSource;
+ const auto* recoveryPeer=d.homeRequestSource&&d.homeRequestSource->flightRecoveryHit&&!coldRecovered&&!birthFlight?
    recoveredFlightHomePeer(s,*d.homeRequestSource):nullptr;
- if(d.homeRequestSource&&d.homeRequestSource->flightRecoveryHit&&!coldRecovered&&
+ if(d.homeRequestSource&&d.homeRequestSource->flightRecoveryHit&&!coldRecovered&&!birthFlight&&
     (!recoveryPeer||d.centerFlight.animal!=recoveryPeer->animalRouteBinding->source||d.centerFlight.readyAt!=s.effectiveTime||
      (d.slot<s.routeSlots.size()&&recoveryPeer==&s.routeSlots[d.slot]))){
   clearWorldMutationProposal(s.barrierProposal);return -2;
  }
- if(const auto& birth=s.farmBirthContact;birth&&birth->flightHome&&birth->flightHome==d.homeRequestSource&&
-    !farmBirthFlightRouteClear(s,d.route,d.homeRequestSource.get(),birth->animalBody)){
-  clearWorldMutationProposal(s.barrierProposal);return -2;
+ if(birthFlight){
+  const auto* strike=farmBirthFlightStrike(s,d.homeRequestSource.get());
+  if(!strike||d.centerFlight.animal!=strike->source()||d.centerFlight.readyAt!=s.effectiveTime||
+     !farmBirthFlightRouteClear(s,d.route,d.homeRequestSource.get(),birth->animalBody)){
+   clearWorldMutationProposal(s.barrierProposal);return -2;
+  }
  }
  const bool carryFlight=d.homeRequestSource&&
    (d.homeRequestSource->stoppedDeliveryCrate||(spatial_world_biome()==1&&d.homeRequestSource->restoredRaidFlight));
