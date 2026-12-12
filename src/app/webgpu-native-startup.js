@@ -106,6 +106,17 @@ export function civilHomeStartup(state){
    carryPhase:worker.carryPhase,runRemaining:worker.runRemaining}};
 }
 
+export function pendingCivilFarmStartup(state){
+ const checkpoint=state.workerNativeAuthorityCheckpoint;
+ if(checkpoint?.workerLifecycle!==1||checkpoint.civilFarmGate||checkpoint.civilFarmReturn||
+    checkpoint.raidFlight||checkpoint.encounter||state.raid||state.workers?.length!==1)return null;
+ const [worker]=state.workers;
+ if(worker.status!=='arriving'||worker.nativeRouteAdmission!=='pending-farm-arrival-resources'||
+    worker.raidReturn||worker.incapacitated||worker.taskId||worker.crateId)return null;
+ return {at:state.elapsed,actorId:nativeEntityNumericId(worker.id),centerId:nativeEntityNumericId(worker.centerId),
+  x:worker.x,z:worker.z};
+}
+
 export function shelteredGateRouteStartup(state){
  const checkpoint=state.workerNativeAuthorityCheckpoint,animal=state.raid?.animals[0];
  if(checkpoint?.workerLifecycle!==1||checkpoint.raidFlight||!animal?.path?.length)return null;
@@ -153,6 +164,18 @@ export function publishCivilFarmGateStartup(options={}){
     boundary.nativeSession===world.nativeSession&&boundary.ticket===world.ticket&&boundary.effectiveTime===cut.at;
   }));
   return motors.every(Boolean)?{farm,motors}:null;
+ });
+}
+
+export function publishPendingCivilFarmStartup(options={}){
+ return publishSavedStartup(options,'Pending civil Farm',(bindings,clock,cut)=>{
+  const farm=bindings.find(binding=>{
+   const route=binding.nativeFarmArrival,request=route?.sourceRequest;
+   return route?.actorId===cut.actorId&&request?.centerId===cut.centerId&&request.requestedAt===cut.at&&
+    request.pose?.x===cut.x&&request.pose?.z===cut.z&&route.worldBoundary.effectiveTime===cut.at&&
+    isSavedOrigin(binding,route,clock,cut.at);
+  });
+  return farm?{farm}:null;
  });
 }
 

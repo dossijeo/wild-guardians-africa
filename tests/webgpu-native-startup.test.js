@@ -1,11 +1,37 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MessageChannel} from 'node:worker_threads';
-import {attachWebGpuNativeResources,civilHomeStartup,publishCivilFarmGateStartup,publishCivilHomeStartup,publishEncounterMotionStartup,publishSettledMixedFlightStartup,publishShelteredCenterStrikeStartup,settledMixedFlightStartup} from '../src/app/webgpu-native-startup.js';
+import {attachWebGpuNativeResources,civilHomeStartup,pendingCivilFarmStartup,publishCivilFarmGateStartup,publishCivilHomeStartup,publishEncounterMotionStartup,publishPendingCivilFarmStartup,publishSettledMixedFlightStartup,publishShelteredCenterStrikeStartup,settledMixedFlightStartup} from '../src/app/webgpu-native-startup.js';
 import {createNativeResourcePreparationConnection} from '../src/simulation/native-resource-preparation-connection.js';
 import {attachNativeResourcePreparationEndpoint} from '../src/rendering/native-resource-preparation-receiver.js';
 
 const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return {promise,resolve,reject};};
+
+test('a pending civil Farm startup publishes at the saved clock until Draw submits its exact origin',async()=>{
+ const worker={id:'worker-7',centerId:'structure-2',status:'arriving',
+  nativeRouteAdmission:'pending-farm-arrival-resources',x:82.64,z:3};
+ const state={elapsed:10,workerNativeAuthorityCheckpoint:{workerLifecycle:1},workers:[worker]};
+ const cut=pendingCivilFarmStartup(state);
+ assert.deepEqual(cut,{at:10,actorId:7,centerId:2,x:82.64,z:3});
+ assert.equal(pendingCivilFarmStartup({...state,raid:{daytime:true}}),null);
+ assert.equal(pendingCivilFarmStartup({...state,workers:[{...worker,nativeRouteAdmission:'native-farm-arrival'}]}),null);
+ const boundary={authorityEpoch:'farm/1',nativeSession:1,effectiveTime:cut.at};
+ const sourceRequest={centerId:cut.centerId,requestedAt:cut.at,pose:{x:cut.x,z:cut.z}};
+ const route={actorId:cut.actorId,worldBoundary:boundary,sourceRequest};
+ const acquired={nativeFarmArrival:route,semantic:'relative',relativeTime:0,executionEpoch:cut.at};
+ const candidates=[[],[{...acquired,nativeFarmArrival:{...route,sourceRequest:{...sourceRequest,centerId:3}}}],
+  [{...acquired,relativeTime:.02}],[acquired]];
+ const commands=[];
+ const result=await publishPendingCivilFarmStartup({cut,isCurrent:()=>true,
+  runtime:{async submit(command){commands.push(command);return {elapsed:cut.at};}},
+  client:{async inspect(){return {drawExecution:{consumer:{
+   nativeCausalClock:{...boundary,committedThrough:cut.at},
+   nativeRouteFrame:{sequence:commands.length,clockElapsed:cut.at,bindings:candidates[commands.length-1]}
+  }}};}}
+ });
+ assert.equal(result.farm,acquired);
+ assert.deepEqual(commands,Array.from({length:4},()=>({kind:'snapshot'})));
+});
 
 test('a saved civil Home publishes at the saved clock and waits for its own submitted origin',async()=>{
  const worker={id:'worker-7',centerId:'structure-2',villageId:'village-1',status:'returning',

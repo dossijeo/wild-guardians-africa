@@ -917,5 +917,23 @@
       "limitations": "The Continue fixture uses a QA overlay to publish the initial Farm while paused and fix the navigation view. After startup, production advances select and resolve the birth. The live browser cadence produces different simulated substep times from the fixed-step CPU control. Device loss and unassisted cold startup remain open."
     }
   },
-  "boundary": "Production WASM, Game, authority and Draw reproduce one WorkerHit, three center impacts, Home18, direct Retreat, the civil return and Idle. Checkpoints restore the first acquired approach, all three Strike27 actions before Home18, Home18 with the third strike still active, the acquired Farm return and Idle. Separate Continue receipts cover the Retreat checkpoint and the birth from a prepared initial Farm. Unassisted startup of the birth fixture and device replacement remain open."
+  "pendingCivilFarmContinue": {
+    "backend": "WebGPU",
+    "adapter": "nvidia turing",
+    "savedAt": 10,
+    "arrival": {"actorId": 900011, "centerId": 2, "bodyId": 1, "elapsed": 10, "age": 0},
+    "normalCamera": {"gameDisplayedAt": 10, "observedFrame": 29, "sha256": "c86dd5261c3c2784dc11dc615b8724875bcab21f0bc06c61a5c82d69531ed021"},
+    "overlapCamera": {
+      "stopSubmit": 36,
+      "stopAck": 36,
+      "workerHit": 10.82,
+      "centerHits": [12.72, 17.29, 21.02],
+      "raidEnded": 21.97,
+      "observedIdleFrame": 98,
+      "sha256": "a8359f947159dd0e7c98958924e2d30f3970fd6c7a50483f3adca79db1c8b226"
+    },
+    "startupTests": {"passed": 32, "failed": 0},
+    "limitations": "The normal-camera run exercises Continue until the first live game view. The complete encounter run sets the original overlap navigation view. Both use the product startup and use the harness for observation."
+  },
+  "boundary": "Production WASM, Game, authority and Draw reproduce one WorkerHit, three center impacts, Home18, direct Retreat, the civil return and Idle. Checkpoints restore the first acquired approach, all three Strike27 actions before Home18, Home18 with the third strike still active, the acquired Farm return and Idle. Separate Continue receipts cover Retreat and the pending civilian Farm. Device replacement during the selected birth remains open."
 }
