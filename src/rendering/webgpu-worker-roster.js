@@ -342,7 +342,7 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
           if(!confirmedFlightSpawn(state,event=>event.id===flight.id&&event.simulationTime===birth.at)||
              state.raid?.id!==flight.raidFacts.id||worker.hits)return false;
           if(e.executedThrough!==birth.at||sample!==undefined){
-            if(!b.gateIds.length||sample?.at!==e.executedThrough||sample.spawnTime!==birth.at||
+            if(e.executedThrough!==birth.at&&!b.gateIds.length||sample?.at!==e.executedThrough||sample.spawnTime!==birth.at||
                sample.eventId!==birth.raidSpawnSequence||sample.bodyId!==r.bodyId||
                !sameNativeReference(sample.nativeRoute,resources.nativeRoute)||
                !['x','z','heading','runPhase','walkPhase','carryPhase','runRemaining','running','gateWaiting']

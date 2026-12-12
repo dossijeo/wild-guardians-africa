@@ -1,8 +1,11 @@
 import {originalRig} from './helpers/native-animal-crop-rig.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {MessageChannel} from 'node:worker_threads';
 import {nativeFarmArrivalRouteFixture} from './helpers/native-farm-arrival-route.js';
 import {nativeProductionAuthority, untilProduction} from './helpers/native-production-authority.js';
+import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
+import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
 import {serialize,deserialize} from '../src/persistence/snapshots.js';
 import {confirmedStateSaveAvailable} from '../src/simulation/confirmed-live-state.js';
 import {readFileSync} from 'node:fs';
@@ -639,6 +642,79 @@ test('ordinary Desert holds the overlapping birth until Stop24 and publishes one
     releaseStop();
     await advance?.catch(()=>{});
     await world.close();
+  }
+});
+
+test('ordinary Desert recovers the original Farm after losing Draw with Stop24 READY retained',async()=>{
+  const {state,chunkKeys}=mixedDesertRaid();
+  let stop,release,replacement,attached=false;
+  const ready=new Promise(resolve=>{release=resolve;});
+  const world=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,emptyBeastPhysics:true,drawCropCohort:true,
+    async onReady(record){if(!stop&&record.kind==='farm-arrival-stop'){stop=record;await ready;}}});
+  const ports=new MessageChannel(),holdId=30;
+  try{
+    await untilProduction(world,()=>world.records.some(row=>row.kind==='farm-arrival'&&row.committed));
+    await world.command({kind:'setNavigationView',view:{bounds:[-48,-48,48,48],eye:{x:-14,z:0},target:{x:-10,z:0}}});
+    let birth;
+    for(let i=0;i<30&&!birth?.centerMotionPublication;i++){
+      birth=await world.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false});
+      await world.present();
+    }
+    assert.equal(birth.centerMotionPublication.kind,24);
+    await untilProduction(world,()=>!!stop);
+    assert.equal(stop.committed,false);
+    const advance=()=>world.command({kind:'advance',seconds:.02,steps:1,nightFastForward:false});
+    const interrupted=advance();
+    interrupted.catch(()=>{});
+    const holding=world.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:holdId});
+    world.retireResourceEndpoint();
+    await world.host.dispose();
+    release();
+    const hold=await holding;
+    const frozen=await interrupted;
+    assert.equal(frozen.pendingFlightRecoveryCut.pendingAt,birth.elapsed);
+    assert.equal(frozen.pendingFlightRecoveryCut.remainingSeconds,.02);
+    assert.equal(frozen.elapsed,birth.elapsed);
+    assert(!frozen.events.some(event=>event.type==='WorkerHit'));
+    const retired=await world.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true,lossHoldId:holdId});
+    assert(retired.terminal&&retired.callbacksSettled);
+    await assert.rejects(world.authority.terminalWorkerRoute({lossHoldId:holdId+1}),/Exact encounter flight loss hold/);
+    const route=await world.authority.terminalWorkerRoute({lossHoldId:holdId});
+    assert.deepEqual(route,{kind:23,actorId:900011});
+    replacement=await drawFixture({capabilities:{nativeFarmArrivalVersion:1,nativeFarmArrivalStopVersion:1,nativeFarmArrivalStopClockVersion:1,
+      nativeAnimalCropRouteVersion:1,nativeWorkerRouteRecoveryVersion:1}},
+      {intentControl:{port:ports.port2,session:'production-control',recoveryHold:holdId}});
+    const {recoveredWorkerRoute:source}=await world.authority.attachHeldWorkerRoute(ports.port1,'production-control',holdId,hold,route);
+    const {reference}=source.resources.nativeFarmArrivalBinding;
+    const boundary=reference.worldBoundary,epoch=boundary.effectiveTime;
+    assert.deepEqual(boundary,birth.centerMotionPublication.worldBoundary);
+    assert.equal(source.execution.executedThrough,birth.elapsed);
+    assert.equal(reference.bodyId,1);
+    await assert.rejects(world.authority.checkHeldDraw(holdId,hold,route),/Missing submitted/);
+    replacement.client.registerClockBinding(replacement.buffer,{byteOffset:0,semantic:'relative',epoch,
+      resourceEnd:nativeClockResourceEnd(epoch,reference.endTime),nativeFarmArrival:reference});
+    const frame=replacement.frame(1,{clock:{...world.clock,elapsed:birth.elapsed,safeUntil:birth.elapsed,paused:true,segments:[]},nativeWorldBoundary:boundary});
+    await flush();await replacement.host.idle();replacement.host.present();
+    await frame;
+    const proof=await world.authority.checkHeldDraw(holdId,hold,route);
+    assert.equal(proof.elapsed,birth.elapsed);
+    await world.attachRecoveredResources(replacement);attached=true;
+    assert(world.authority.resumeNativeIntentProduction(hold));
+    let done=false;
+    const resumed=advance();
+    resumed.then(()=>{done=true;},()=>{done=true;});
+    await untilProduction(world,()=>done,{publish:false});
+    const [hit,...duplicates]=(await resumed).events.filter(row=>row.type==='WorkerHit');
+    assert.equal(duplicates.length,0);
+    assert.equal(hit.simulationTime,birth.elapsed+.02);
+    const retry=world.records.find(row=>row.kind==='farm-arrival-stop'&&row.committed);
+    assert.notEqual(retry.resources.worldBoundary.ticket,stop.resources.worldBoundary.ticket);
+    assert.deepEqual(world.faults,[]);
+  }finally{
+    release();
+    await world.close();
+    if(replacement&&!attached){replacement.client.dispose();await replacement.host.dispose();}
+    ports.port1.close();ports.port2.close();
   }
 });
 

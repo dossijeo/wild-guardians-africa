@@ -935,5 +935,27 @@
     "startupTests": {"passed": 32, "failed": 0},
     "limitations": "The normal-camera run exercises Continue until the first live game view. The complete encounter run sets the original overlap navigation view. Both use the product startup and use the harness for observation."
   },
-  "boundary": "Production WASM, Game, authority and Draw reproduce one WorkerHit, three center impacts, Home18, direct Retreat, the civil return and Idle. Checkpoints restore the first acquired approach, all three Strike27 actions before Home18, Home18 with the third strike still active, the acquired Farm return and Idle. Separate Continue receipts cover Retreat and the pending civilian Farm. Device replacement during the selected birth remains open."
+  "stopReadyLoss": {
+    "scope": "Production Continue and automatic replacement in Edge. The observer retains the original Stop24 READY and destroys the old device. The positive deterministic control also retains a queued 20 ms advance and checks the replacement proof before allowing production to resume.",
+    "deterministicDraw": {
+      "retirement": {"terminal": true, "callbacksSettled": true},
+      "replacement": {"kind": 23, "actorId": 900011, "bodyId": 1, "assignmentSequence": 3, "elapsed": 10.8},
+      "workerHit": 10.82
+    },
+    "nvidia": {
+      "backend": "WebGPU",
+      "adapter": "nvidia turing",
+      "discardedProposalTicket": 3,
+      "retriedProposalTicket": 4,
+      "proposalElapsed": 10.8,
+      "stopSubmit": {"sequence": 3, "acknowledgedSequence": 3, "bodyId": 1},
+      "workerHit": 10.82,
+      "centerHits": [12.72, 17.29, 21.02],
+      "raidEnded": 21.97,
+      "observedIdleFrame": 68,
+      "sha256": "22428e0312d3536760939e15331bd402028e22ee2225849dbe2d6092cf72af4b"
+    },
+    "limitations": "The browser uses the fixed camera view for the overlap. Loss after GO and before the submitted Stop24 acknowledgement remains open. The browser does not independently inspect destruction of the old device by identity."
+  },
+  "boundary": "Production WASM, Game, authority and Draw reproduce one WorkerHit, three center impacts, Home18, direct Retreat, the civil return and Idle. Checkpoints restore the first acquired approach, all three Strike27 actions before Home18, Home18 with the third strike still active, the acquired Farm return and Idle. Separate Continue receipts cover Retreat and the pending civilian Farm. Device replacement with Stop24 READY retained is verified. Recovery of an acquired Stop24 still awaiting its first submission acknowledgement remains open."
 }
