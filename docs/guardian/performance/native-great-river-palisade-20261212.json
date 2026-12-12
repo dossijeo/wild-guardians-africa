@@ -398,7 +398,31 @@
       "standaloneSha256": "6464d8dfa9a24ef19aa7656892212d2676aed35a58fc641432d0647b8c1ba7ff",
       "pthreadSha256": "7f7c9cb35a1d613ca7f8e83043d4f9a5ea8459d8350deecca3a72cf91e633ac0"
     },
-    "limits": "The fatal second hit exhausts the attack budget. An earlier collapse with a live target successor and the integrated cadence campaign remain open. The drain receipt is for the renderer that reaches the menu."
+    "limits": "The fatal second hit exhausts the attack budget. See solidWallRuinGateSuccessor for the earlier collapse with a live approach. The integrated cadence campaign remains open. The drain receipt is for the renderer that reaches the menu."
+  },
+  "solidWallRuinGateSuccessor": {
+    "base": "07833db983f15264752a2fe0c1b9e489660739b0",
+    "fixture": "The real Gran Río 712 paid-enclosure checkpoint starts before the raid. Applying 140 earlier damage with hitStructure leaves the fixed piece at 60 of 200 HP. Public Continue uses the ordinary initial camera.",
+    "facts": {"actor": "animal-22", "body": 1, "wallId": "structure-6", "proxy": 4, "wallHpAtCollapse": 40, "successor": "structure-5", "gateOpening": 0, "gateHpAfterStrike": 100, "centerHp": 600},
+    "deterministicHost": {
+      "test": "tests/native-great-river-palisade-attack.test.js",
+      "savedApproach": "Before and after the wall removal, Continue places the same body at its saved pose and phase on the remaining Palisade approach. The solid-wall hit does not replay.",
+      "foreignWall": "Changing only the struck wall in the direct intent handoff rejects the successor before READY, with no acquired wall removal.",
+      "lossBeforeWallReady": {"replacementSourceTicket": 6, "cancelledTicket": 7, "retryTicket": 8, "ruined": 385.56181618886916},
+      "lossAfterFirstSubmit": {"replacementSourceTicket": 7, "ruined": 385.56181618886916, "body": 1, "gateTarget": 5}
+    },
+    "nvidia": {
+      "adapterVendor": "nvidia",
+      "ordinaryContinue": {"strikeTimes": [386.5018161888683, 396.4018161888593], "ruined": 387.90181618886703, "removalTicket": 7, "firstRemovalFrame": 96, "approachTicket": 6, "firstRemovalApproachAge": 0.00999999977648258, "raidEnded": 403.7418161888526, "drained": true},
+      "lossBeforeWallReady": {"lostPreparedFrame": 85, "cancelledRemovalTicket": 7, "replacementFrame": 1, "replacementClock": 388.54181618886645, "retainedApproachTicket": 6, "replacementApproachAge": 0, "body": 1, "gateTarget": 5, "retryRemovalTicket": 8, "firstRemovalFrame": 4, "ruined": 388.55181618886644, "strikeTimes": [387.1518161888677, 397.5018161888583], "raidEnded": 403.8918161888525, "drained": true},
+      "lossAfterGoBeforeSubmit": {"lostPreparedFrame": 97, "oldRemovalFrameSubmitted": false, "ruined": 387.75181618886717, "removalTicket": 7, "replacementFrame": 1, "replacementClock": 387.8518161888671, "body": 1, "gateTarget": 5, "raidEnded": 403.84181618885253, "drained": true}
+    },
+    "validation": {"focusedTestsPassed": 33, "packagedWebGpuWorkerBuild": "passed"},
+    "binaries": {
+      "standaloneSha256": "e0fac45a297cc1d89e8844abf92d50b7e33f866c703cbb6db54a36404cef38ec",
+      "pthreadSha256": "73bf9e30f1165c83b96e2065a876244b3fd618db98afc1b94eb0ccce50970087"
+    },
+    "limits": "This scope retains the approach to a closed Palisade gate. Loss while the initial gate approach still awaits its own READY, distinct successor target types, and integrated cadence remain open."
   },
   "saveSha256": "1a9449fccfd2205248755bc0f6d03c705e100e963406743949e081c56e2a985f",
   "limitations": "The animal bypasses the closed Palisade and attacks the center. The directGateAttack entry qualifies a separate fixture. Cadence remains unverified. The replacement drain acknowledgements do not account for the lost device's resources by identity."

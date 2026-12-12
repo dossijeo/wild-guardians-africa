@@ -109,8 +109,22 @@ function copyWallCollapse(value,boundary){
  return Object.freeze({at,end,clockSequence,previous,...(rate===1?{}:{rate})});
 }
 export const isNativeGateRuin=reference=>[11,12,13].includes(reference?.version);
-export const gateRuinAnimalRoute=reference=>[11,14].includes(reference?.version)?reference.retreat:reference?.version===12?reference.approach:null;
+export const gateRuinAnimalRoute=reference=>[11,14].includes(reference?.version)?reference.retreat:[12,15].includes(reference?.version)?reference.approach:null;
 export function copyNativeBarrierAdditionReference(value){
+ if(value?.version===15){
+    if(!only(value,['kind','version','worldBoundary','sourceControlSequence','removal','collapse','approach'])||
+       value.kind!=='native-barrier-addition-reference'||!Number.isSafeInteger(value.sourceControlSequence)||value.sourceControlSequence<1)
+      throw TypeError('Invalid solid wall ruin with Palisade approach');
+    const worldBoundary=copyNativeWorldBoundary(value.worldBoundary);
+    if(!worldBoundary)throw TypeError('Missing solid wall ruin boundary');
+    const removal=copySolidWallRemoval(value.removal),collapse=copyWallCollapse(value.collapse,worldBoundary);
+    const approach=copyNativeAnimalCropAttestation(value.approach,26),source=approach.reference;
+    if(!sameNativeWorldBoundary(collapse.previous,source.worldBoundary)||collapse.rate||
+       source.purpose!=='gate'||removal.entityId==='structure-'+source.targetId||
+       source.endTime<=collapse.end||approach.assignmentSequence>value.sourceControlSequence)
+      throw TypeError('Solid wall ruin lost its acquired Palisade approach');
+    return Object.freeze({kind:value.kind,version:15,worldBoundary,sourceControlSequence:value.sourceControlSequence,removal,collapse,approach});
+ }
  if(value?.version===14){
   if(!only(value,['kind','version','worldBoundary','sourceControlSequence','removal','collapse','retreat'])||
      value.kind!=='native-barrier-addition-reference'||!Number.isSafeInteger(value.sourceControlSequence)||value.sourceControlSequence<1)

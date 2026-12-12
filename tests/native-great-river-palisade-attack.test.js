@@ -57,7 +57,7 @@ async function recoverApproach(f,record,snapshot){
  return ()=>{port1.close();port2.close();};
 }
 
-async function play(disk,{savePhases=false,purpose='gate',lethal=false}={}){
+async function play(disk,{savePhases=false,purpose='gate',lethal=false,firstHitRuin=false}={}){
  const initialState=deserialize(disk),{initial}=prepareSavedWorkerCheckpoint(disk,catalog,{normalizeForStart:true});
  const authority=await nativeProductionAuthority(deserialize(initial.snapshot),{
   ...initial,drawFarmGate:true,drawCropCohort:lethal,onCommit(record,data){record.commit=data;}
@@ -78,12 +78,14 @@ async function play(disk,{savePhases=false,purpose='gate',lethal=false}={}){
    events.push(...result.events);
    if(savePhases){
     const snapshot=JSON.parse(result.snapshot),animal=snapshot.raid?.animals[0],phase=animal?.status;
-    if(['walking','attacking','retreating'].includes(phase)&&!saves.has(phase)&&
-       (phase==='retreating'||animal.hitsRemaining===2)){
+    const attackingGate=firstHitRuin&&phase==='walking'&&snapshot.structures.some(wall=>wall.id===animal.targetId&&wall.gate);
+    const key=attackingGate?snapshot.structures.find(wall=>wall.id==='structure-6').status:phase;
+    if(['walking','attacking','retreating'].includes(phase)&&!saves.has(key)&&
+       (attackingGate||phase==='retreating'||animal.hitsRemaining===2)){
      const receipt=authority.command({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true});
      const saved=prepareWorkerCheckpoint(receipt,{slotId:initialState.slotId,policy:{nativeAuthority:true},savedAt:1});
-     if(saved.saved){
-      saves.set(phase,serialize(saved.state));
+     if(saved.saved&&(!attackingGate||saved.state.workerNativeAuthorityCheckpoint?.workerLifecycle===1)){
+      saves.set(key,serialize(saved.state));
       const approach=!lethal&&phase==='walking'&&!closeReplacementPorts&&authority.records.find(r=>r.kind==='animal-crop-route'&&r.committed);
       if(approach)closeReplacementPorts=await recoverApproach(authority,approach,snapshot);
      }
@@ -97,14 +99,16 @@ async function play(disk,{savePhases=false,purpose='gate',lethal=false}={}){
   const targetId=purpose==='gate'?gate.id:'structure-6';
   const wall=final.structures.find(s=>s.id===targetId);
   assert.equal(wall.hp,lethal?0:purpose==='gate'?80:160);
-  assert.deepEqual(final.structures.filter(s=>s.id!==targetId),initialState.structures.filter(s=>s.id!==targetId));
+  const peers=rows=>rows.filter(s=>s.id!==targetId&&(!firstHitRuin||s.id!==gate.id));
+  assert.deepEqual(peers(final.structures),peers(initialState.structures));
+  if(firstHitRuin)assert.equal(gate.hp,100);
   assert.deepEqual(final.ledger,initialState.ledger);
   assert.equal(final.workers[0].status,'home');
   assert.deepEqual(authority.faults,[]);
   assert.equal(authority.authority.nativeIntentProductionStatus().phase,'idle');
   const records=authority.records.filter(record=>record.committed&&record.acquiredReference);
   const collapse=authority.records.filter(record=>record.committed&&record.commit?.nativeBarrierAdditionBinding?.reference.collapse);
-  if(lethal){
+  if(lethal&&initialState.structures.find(s=>s.id===targetId).status!=='ruined'){
    assert.equal(wall.status,'ruined');
    assert.equal(collapse.length,1);
    const [record]=collapse,{nativeBarrierAdditionBinding:proof}=record.commit;
@@ -113,13 +117,14 @@ async function play(disk,{savePhases=false,purpose='gate',lethal=false}={}){
    assert.deepEqual([ruined.targetId,ruined.simulationTime],[targetId,proof.reference.collapse.end]);
    assert.deepEqual(proof.nativeIds,[4]);
    assert.equal(proof.preparedReference.worldBoundary.effectiveTime,proof.reference.collapse.at);
-   const retreat=records.find(r=>r.acquiredReference.purpose==='retreat').cropBinding;
-   assert.deepEqual(proof.reference.retreat,retreat);
-   assert.equal(retreat.reference.bodyId,1);
-   assert(retreat.reference.endTime>ruined.simulationTime);
+   const retained=records.find(r=>r.acquiredReference.kind===26&&r.acquiredReference.purpose===(firstHitRuin?'gate':'retreat')).cropBinding;
+   assert.deepEqual(firstHitRuin?proof.reference.approach:proof.reference.retreat,retained);
+   assert.equal(retained.reference.bodyId,1);
+   assert(retained.reference.endTime>ruined.simulationTime);
    const foreign=structuredClone(proof);
-   foreign.reference.retreat.reference.bodyId++;
-   foreign.reference.retreat.preparedReference.bodyId++;
+   const foreignRoute=firstHitRuin?foreign.reference.approach:foreign.reference.retreat;
+   foreignRoute.reference.bodyId++;
+   foreignRoute.preparedReference.bodyId++;
    assert.throws(()=>copyNativeBarrierAdditionAttestation(foreign),/differs from its preparation/);
   }
   const footprints=gateFrameFootprints(gate,0);
@@ -187,4 +192,25 @@ test('the last Great River Palisade hit removes only its fixed barrier during th
  const restoredRuin=restored.events.find(e=>e.type==='StructureRuined');
  assert.equal(restoredRuin.targetId,liveRuin.targetId);
  assert(Math.abs(restoredRuin.simulationTime-liveRuin.simulationTime)<.020000001);
+});
+
+test('a Great River fixed wall can fall while the same warthog approaches the closed Palisade gate',async()=>{
+ const state=deserialize(preNight),wall=state.structures.find(row=>row.id==='structure-6');
+ assert(hitStructure(wall,140,state.elapsed,state));
+ const options={purpose:'wall',lethal:true,firstHitRuin:true};
+ const live=await play(serialize(state),{...options,savePhases:true});
+ const facts=events=>events.filter(e=>e.type==='StructureHit'||e.type==='StructureRuined')
+   .map(e=>[e.type,e.targetId,e.structureHit?.hp??null]);
+ assert.deepEqual(facts(live.events),[
+  ['StructureHit','structure-6',40],['StructureRuined','structure-6',null],['StructureHit','structure-5',100]
+ ]);
+ for(const phase of ['collapsing','ruined']){
+  const disk=live.saves.get(phase);
+  assert(disk,`Expected a native gate approach checkpoint with the wall ${phase}`);
+  const saved=deserialize(disk),animal=saved.raid.animals[0];
+  const resumed=await play(disk,options),[first]=resumed.references;
+  assert.deepEqual([first.kind,first.purpose,first.targetId,first.bodyId,first.x,first.z,first.phase],
+   [26,'gate',5,1,animal.x,animal.z,animal.motionPhase]);
+  assert.deepEqual(facts(resumed.events),facts(live.events).slice(phase==='collapsing'?1:2));
+ }
 });

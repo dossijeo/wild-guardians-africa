@@ -1608,11 +1608,37 @@ export function nativeShelteredPalisadeBirthTarget(state,animal,target){
 export function nativeShelteredSolidWallTarget(state,animal,target){
  return nativeShelteredPalisadeRaid(state,animal)&&target?.kind==='wall'&&!target.gate&&
    target.material==='empalizada'&&target.status==='intact'&&state.workers.every(shelteredWorker)&&
-   !state.spells.length&&centerSurvivesStrikes(target,animal,Math.max(0,animal.hitsRemaining-1));
+   !state.spells.length&&centerSurvivesStrikes(target,animal,0);
 }
-export function nativeShelteredSolidWallTerminalHit(state,animal,wall,hit,damage){
+export function nativeShelteredSolidWallCanStart(state,animal,target,point,nav){
+ if(!nativeShelteredSolidWallTarget(state,animal,target)||animal.hitsRemaining<1)return false;
+ if(centerSurvivesStrikes(target,animal,animal.hitsRemaining-1))return true;
+ if(animal.hitsRemaining!==2)return false;
+ const collapsed={...target};
+ hitStructure(collapsed,animalStructureDamage(animal),state.elapsed,state);
+ if(collapsed.status!=='collapsing')return false;
+ // Reuse ordinary target selection with the wall already ineligible, while
+ // its footprint is still resident. The real strike picks again at impact.
+ const atAttack={...animal,status:'walking',targetId:null,reservation:null,
+   x:Math.fround(point.x),z:Math.fround(point.z),hitsRemaining:1};
+ const projected={...state,structures:state.structures.map(wall=>wall===target?collapsed:wall),
+   raid:{...state.raid,animals:[atAttack],reservations:{}}};
+ const next=targetForImpl(projected,atAttack,nav,null,{skipConnectivityDemand:true});
+ const approach=next?.approach?.point,destination=next?.target;
+ return destination?.gate===true&&destination.material==='empalizada'&&destination.gateOpen===0&&
+   !!next.approach.path?.length&&Math.hypot(approach.x-atAttack.x,approach.z-atAttack.z)>(WALL_COLLAPSE_SECONDS+.02)*APPROACH_SPEED;
+}
+export function nativePalisadeApproachAfterSolidWall(state,animal){
+ const gate=state.structures.find(s=>s.id===animal?.targetId&&s.gate&&s.material==='empalizada'&&s.status==='intact'&&s.gateOpen===0);
+ if(!gate||animal.status!=='walking'||animal.hitsRemaining!==1||animal.reservation!=='structure:'+gate.id||
+    state.raid?.reservations?.[animal.reservation]!==animal.id)return null;
+ const index=state.events.findLastIndex(e=>e.type==='AnimalLogicalHit'&&e.attackId===animal.attackId);
+ const hit=state.events[index],damage=state.events[index-1],wall=hit&&state.structures.find(s=>s.id===hit.targetId);
+ return wall?.status==='collapsing'&&nativeShelteredSolidWallCollapseHit(state,animal,wall,hit,damage)?{wall,gate}:null;
+}
+export function nativeShelteredSolidWallCollapseHit(state,animal,wall,hit,damage){
  if(!nativeShelteredPalisadeRaid(state,animal)||state.spells.length||!state.workers.every(shelteredWorker)||
-    wall?.kind!=='wall'||wall.gate!==false||wall.material!=='empalizada'||!animal.hitApplied||animal.hitsRemaining!==0||
+    wall?.kind!=='wall'||wall.gate!==false||wall.material!=='empalizada'||!animal.hitApplied||![0,1].includes(animal.hitsRemaining)||
     hit?.type!=='AnimalLogicalHit'||hit.attackId!==animal.attackId||hit.targetId!==wall.id||
     hit.species!==animal.species||hit.simulationTime>state.elapsed||
     hit.presentation?.target?.kind!=='wall'||hit.presentation.target.gate!==false||hit.presentation.shield!==null||
@@ -1777,7 +1803,7 @@ export function shelteredGateRetreatSubject(state,animal,{allowCollapsing=false}
    e.presentation.shield===null&&e.simulationTime>=spawn.simulationTime&&e.simulationTime<=state.elapsed);
  const hit=state.events[index],damage=state.events[index-1],target=hit&&state.structures.find(s=>s.id===hit.targetId);
  const collapsing=allowCollapsing&&target?.status==='collapsing'&&target.hp===0&&target.collapseRemaining>0;
- const terminal=nativeShelteredSolidWallTerminalHit(state,animal,target,hit,damage);
+ const terminal=nativeShelteredSolidWallCollapseHit(state,animal,target,hit,damage);
  if(!terminal&&(!target||target.kind!=='wall'||(target.gate?!nativeGateModelId(target.material)||(target.status!=='intact'&&!collapsing)||
      (target.gateOpen!==0&&target.gateOpen!==1):!nativeShelteredSolidWallTarget(state,animal,target))||
     damage?.type!=='StructureHit'||damage.targetId!==target.id||damage.animalId!==animal.id||

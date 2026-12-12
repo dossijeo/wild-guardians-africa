@@ -698,11 +698,11 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_route_proposal_commit_bound(double session,d
  if(s.executionEnabled){s.executionEvaluations++;projectExecutedPose(s,route,sampleRouteTiming(route,s.effectiveTime));}
  // Keep the struck wall identity after the finished action is retired.
  if(intent.retreat&&finished&&finished->wallBarrier){
-  binding->retreatWall=finished->target;
-  binding->retreatWallBarrier=finished->wallBarrier;
- }else if(intent.retreat&&source.restoredRetreatWall){
-  binding->retreatWall=source.restoredRetreatWall;
-  binding->retreatWallBarrier=source.restoredRetreatBarrier;
+  binding->collapseWall=finished->target;
+  binding->collapseBarrier=finished->wallBarrier;
+ }else if(source.sourceCollapseWall){
+  binding->collapseWall=source.sourceCollapseWall;
+  binding->collapseBarrier=source.sourceCollapseBarrier;
  }
  s.finishedAnimalStrikes.erase(intent.actor);
  binding->assignmentSequence=emitIntentChange(s,intent);route.animalRouteBinding=std::move(binding);intent.animalRouteRequest.reset();spatialRecordMotionResourceBoundary(session,ticket,time,26);return 1;
