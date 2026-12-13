@@ -58,6 +58,17 @@ for(const {biome,seed,plots:offsets} of cases)test(`${biome} attacks the selecte
     assert(!nativeShelteredCropRaid({...state,raid:{...state.raid,animals:[forged]}},forged));
     assert.equal(nativeShelteredSingleCenterNight({...state,workers:[{...worker,status:'returning'}]},animal),false);
     assert.equal(nativeShelteredSingleCenterNight(state,{...animal}),false);
+    await f.command({kind:'pause',reason:'menu'});
+    await new Promise(resolve=>setTimeout(resolve,550));
+    const paused=await f.command({kind:'advance',seconds:.05,steps:4,nightFastForward:true});
+    // Menu pause consumes advance commands without advancing Game.
+    const frozen=JSON.parse(paused.snapshot);
+    assert(frozen.pauses.includes('menu'));
+    assert.equal(frozen.elapsed,state.elapsed);
+    assert.deepEqual(paused.events,[]);
+    for(const key of ['raid','workers','structures','plants'])assert.deepEqual(frozen[key],state[key]);
+    assert.equal(ready.committed,false);
+    await f.command({kind:'resume',reason:'menu'});
     const waiting=await f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false});
     events.push(...waiting.events);
     assert.deepEqual(pose(JSON.parse(waiting.snapshot).raid.animals[0]),pose(animal));

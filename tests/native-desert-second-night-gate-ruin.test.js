@@ -79,6 +79,11 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
    await world.present();
    if(heldStrike&&input.kind==='advance'&&--heldStrike.turns===0){
     heldStrikeTime=state.elapsed;
+    if(delayCenterSuccessor&&loseStrikeAtReady){
+     await new Promise(resolve=>setTimeout(resolve,550));
+     assert.equal(heldStrike.record.committed,false);
+     assert.equal(done,false);
+    }
     if(loseStrikeAtReady)strikeHold=await retireDraw(world);
     heldStrike.release();
     heldStrike=null;
@@ -268,7 +273,7 @@ async function playSecondNight(disk,{checkpoint=false,replaceDraw=false,activeHo
        (delayCenterSuccessor?record.kind==='animal-crop-route'&&world.records.some(row=>
          row.cropBinding?.reference.kind===27&&row.cropBinding.reference.purpose==='center'):record.kind==='animal-crop-strike')){
      return new Promise(release=>{
-      heldStrike={turns:holdStrikeReadyTurns,release};
+      heldStrike={turns:holdStrikeReadyTurns,release,record};
       signal?.addEventListener('abort',release,{once:true});
      });
     }

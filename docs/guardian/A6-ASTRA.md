@@ -575,3 +575,27 @@ pero al pedir la parada del productor para extraer contadores ya había
 otra preparación pendiente. El auditor lee ahora los contadores de ese
 caso sin parar la producción civil. El recibo incluye los dos recorridos.
 No acredita drenaje ni igualdad de tiempos entre aperturas físicas.
+
+### G1 y G4 · Preparador retenido en las fronteras de objetivo
+
+El menú consume comandos de avance aun con el mundo en pausa. La primera
+versión de la prueba de G1 exigía erróneamente cero pasos consumidos y
+falló en las seis filas (4 frente a 0). Se comprobó directamente el efecto
+del avance rápido con la preparación bloqueada 550 ms. La pausa se mantiene,
+sin eventos, con tiempo, incursión, trabajadores, estructuras y cultivos
+idénticos. Después de reanudar, el animal no cambia de pose hasta recibir
+READY. Las seis partidas terminaron con los mismos instantes de impacto.
+Los tickets pueden cambiar al publicar la pausa y la reanudación.
+
+En el segundo ataque al centro tras el derrumbe, se retiene la nueva
+preparación durante 550 ms antes de perder Draw. El registro aún no
+se había adquirido y el avance seguía pendiente. El mismo recorrido
+completó el relevo y comprobó los dos golpes al centro y la salida.
+
+```powershell
+& .cache/tooling/node20.exe --test --test-concurrency=1 tests/native-sheltered-night-crops.test.js
+& .cache/tooling/node20.exe --test --test-name-pattern 'second night carries' tests/native-desert-second-night-gate-ruin.test.js
+```
+
+6/6 en 318,95 s y 1/1 seleccionado en 48,89 s con 26 omitidos. Las dos
+pruebas cambiaron solo las condiciones de espera y sus observaciones.
