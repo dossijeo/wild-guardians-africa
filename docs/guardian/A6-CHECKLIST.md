@@ -1,8 +1,11 @@
 # Seguimiento de cierre de A6
 
-[Astra · G2 y conflicto de G3](A6-ASTRA.md). Primera admisión de oleadas con
-defensa fija en Sabana y Desierto y desvío ante otro cuerpo estacionario.
-Pendientes la presentación física y los demás contratos de la matriz.
+[Astra · entrega y siguientes pasos](A6-RELEVO-ASTRA.md) ·
+[Registro de G1–G8](A6-ASTRA.md). Incursiones ordinarias de los seis biomas,
+presión con defensas fijas, relevo de barreras, contacto y formato v12.
+Hay comprobaciones en WebGPU físico de oleada, actores simultáneos,
+recarga y sustitución del dispositivo. e-R3, e-R4 y f-R4 siguen abiertos.
+Las entradas inferiores conservan la evidencia y los límites de su revisión.
 
 En la segunda noche de Desierto, el grupo que conserva un derrumbe adquirido vuelve a identificar la ruta del civil como Home18 al recuperar Draw. El Host determinista verificó los tres casos que fallaban en la preimagen: pérdida antes del primer envío del derrumbe, recargas a ambos lados de la caída y recarga con otra pared intacta. El relevo conserva Home18 y Approach26 en el orden esperado. [Pruebas](../../tests/native-desert-second-night-gate-ruin.test.js).
 

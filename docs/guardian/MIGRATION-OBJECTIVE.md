@@ -1,7 +1,10 @@
 # Objetivo activo: completar la migración integrada Wild Guardians
 
-[Generalización de A6 por Astra](A6-ASTRA.md). Matriz G1–G8, referencia y
-pruebas de esta intervención. El relevo y el cierre de A6 se acreditan por separado.
+[Entrega de Astra para Sol](A6-RELEVO-ASTRA.md) y
+[registro de pruebas G1–G8](A6-ASTRA.md). La intervención de arquitectura
+terminó sobre 6e36de880. El objetivo de A6 sigue abierto. Antes de ampliar
+admisión, reproducir la regla pendiente y comprobar quién posee la intención,
+la reserva y el último efecto confirmado.
 
 Continuar en Desierto conserva también las dos solicitudes si Draw se pierde antes de READY de Home18. NVIDIA verificó los guardados a 21,06 y 21,36 s. El sustituto dibujó al reloj pausado antes de adquirir los corredores. Home18 conservó su solicitud y obtuvo otro ticket. El envío conjunto presentó los dos cuerpos a edad cero y Game volvió a Farm23 e Idle21. [Recibo](performance/native-desert-overlap-birth-20261207.json).
 

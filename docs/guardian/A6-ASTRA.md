@@ -1,5 +1,15 @@
 # A6 · Generalización y relevo
 
+## Estado a la entrega
+
+[Resumen de la rama y evidencia por familia](A6-RELEVO-ASTRA.md).
+Fases 0 y 1 documentadas en la referencia y el primer rechazo de G2.
+Fase 2 en admisión, barreras y participantes (G1–G5). Fase 3 en
+persistencia y relevo (G5–G7). Fase 4 verificada con G8, regresiones,
+ambos WASM y pruebas físicas seleccionadas. La tabla inicial es histórica.
+Los pendientes de cada incremento se actualizan en los apartados posteriores.
+Siguen abiertos e-R3, e-R4 y f-R4.
+
 ## Referencia recibida
 
 El 12 de diciembre de 2026 la rama local y origin/codex/guardian-3d-animation
