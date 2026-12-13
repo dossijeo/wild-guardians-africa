@@ -1,31 +1,13 @@
 import {operational} from './rules.js';
-import {nativeCropRouteSubject,nativePressureWaveMembers,nativeRetreatSubject,nativeShelteredPendingPressureWave,nativeShelteredPressureWave,nativeWaveApproachRetirement,nativeWaveWaitRetreatWitness,savedRaidStrike} from './raids.js';
+import {nativeCropRouteSubject,nativeRetreatSubject,nativeShelteredPendingPressureWave,nativeShelteredPressureWave,nativeWaveApproachRetirement,nativeWaveWaitRetreatWitness,savedRaidStrike} from './raids.js';
+
+import {pressureWaveBirth as savedNativeWaveBirth,waveEventSequence as eventSequence} from './raid-wave-profile.js';
+export {savedNativeWaveBirth};
 
 const actorId=id=>typeof id==='string'&&/^animal-[1-9]\d*$/.test(id)&&Number.isSafeInteger(Number(id.slice(7)));
 const endsAt=(path,point)=>Array.isArray(path)&&path.length>0&&path.length<=4096&&
  path.every(p=>Number.isFinite(p?.x)&&Number.isFinite(p?.z))&&
  path.at(-1).x===Math.fround(point?.x)&&path.at(-1).z===Math.fround(point?.z);
-const eventSequence=id=>typeof id==='string'&&/^event-[1-9]\d*$/.test(id)&&Number.isSafeInteger(Number(id.slice(6)))?Number(id.slice(6)):null;
-
-export function savedNativeWaveBirth(state){
- const raid=state.raid,animals=nativePressureWaveMembers(raid);
- if(!animals)return null;
- const index=raid.waveIndex??0;
- const spawn=state.events.findLast(event=>event.type===(index?'RaidWaveSpawned':'RaidSpawned')&&
-  event.raidFacts?.id===raid.id&&(event.raidFacts.waveIndex??0)===index);
- const sequence=eventSequence(spawn?.id),members=spawn?.raidFacts.actors;
- if(!sequence||sequence>=state.sequence||!Number.isFinite(spawn.simulationTime)||spawn.simulationTime<0||spawn.simulationTime>state.elapsed||
-    !Array.isArray(members)||members.length!==animals.length||new Set(members.map(row=>row?.id)).size!==members.length)return null;
- const byId=new Map(members.map(row=>[row?.id,row]));
- for(const animal of animals){
-  const source=byId.get(animal.id);
-  if(!source||source.species!==animal.species||!Number.isSafeInteger(source.hitsRemaining)||!Number.isSafeInteger(animal.hitsRemaining)||
-     animal.hitsRemaining<0||source.hitsRemaining<animal.hitsRemaining||
-     ['x','z'].some(key=>!Number.isFinite(source.spawn?.[key])||!Number.isFinite(source.exit?.[key])||
-       source.spawn[key]!==animal.spawn?.[key]||source.exit[key]!==animal.exit?.[key]))return null;
- }
- return {sequence,at:spawn.simulationTime,members:byId};
-}
 
 export function matchesNativeWaveBirthRetreat(state,birth,animal,request){
  const origin=birth?.members.get(animal?.id);

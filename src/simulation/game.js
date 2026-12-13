@@ -1,3 +1,4 @@
+import {retainWaveBirth} from './raid-wave-profile.js';
 import {nativeCropCohortCurrent} from './raids.js';
 import {advanceWorkerRecovery,prepareWorkerRecovery,applyWorkerRecovery,RECOVERY_EXIT_SECONDS,workerRecoveryExitRemaining} from './worker-recovery.js';
 import {flightRecoveryHomeCurrent} from './worker-recovery.js';
@@ -99,7 +100,7 @@ export function emit(s,type,detail={}) {
   const presentation=crop&&Number.isFinite(crop.x)&&Number.isFinite(crop.z)?{...detail.presentation,x:crop.x,z:crop.z}:detail.presentation;
   const event={id:`event-${s.sequence++}`,type,...detail,...(Number.isFinite(s.elapsed)?{simulationTime:s.elapsed}:{}),...(presentation?{presentation}:{})};
   if(s.awakenings?.enabled!==false)recordAwakeningEvent(s,event);
-  s.events.push(event);if(s.events.length>200)s.events.shift();
+  s.events.push(event);if(s.events.length>200)retainWaveBirth(s.raid,s.events.shift());
   dispatchLocalGameEvent(s,event);
   if(wallLoss){
     emit(s,'BlessingDestroyed',wallLoss);

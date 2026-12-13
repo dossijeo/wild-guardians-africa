@@ -15,7 +15,8 @@ import {footprintDistance,footprintsOverlap} from '../world/footprints.js';
 import {BALANCE as B} from './balance.js';
 import {nextRandom,randomInt,attraction,threatTier,animalSpec,operational,hitStructure,collapseThreshold,CENTER_COLLAPSE_SECONDS,WALL_COLLAPSE_SECONDS} from './rules.js';
 import {createRaidCompositionIndex} from './raid-composition-index.js';
-import {ACTIVE_WAVE_LIMIT,raidFootprintRadius} from './raid-wave-profile.js';
+import {hasRaidFootprint,nativePressureWaveMembers,pressureWaveBirth} from './raid-wave-profile.js';
+export {nativePressureWaveMembers};
 import {preparePressureNight,nextPressureWave} from './raid-pressure-plan.js';
 import {eligiblePendingRaidWavePlan} from '../world/raid-entry-data.js';
 import {emit,notice,observeGameEvents,walkTo,rebuildTasks,spellAt,dropCarriedCrate,recoverDisplacedWorkers} from './game.js';
@@ -435,7 +436,7 @@ export function spawnRaid(s,plan,nav,daytime=false) {
     randomInt(s,0,3);delete nav.raidEntryFailure;delete nav.raidEntryDemand;
     const animals=specs.map(({spec,radius},i)=>({id:`animal-${s.nextId++}`,species:spec.id,...entries[i],spawn:{...entries[i]},exit:{...exits[i]},radius,
       hitsRemaining:plan.actors?.[i]?.hits??(plan.introductory&&!daytime?spec.hit_budget_min:randomInt(s,spec.hit_budget_min,spec.hit_budget_max)),...(plan.actors?.[i]?.damageProfile?{damageProfile:structuredClone(plan.actors[i].damageProfile)}:{}),status:'entering',targetId:null,reservation:null,path:null,attackRemaining:0,attackId:null,hitApplied:false}));
-    if(wave){previous.animals.push(...animals);previous.waveIndex=plan.index;delete previous.pendingWavePlan;observeWaitProgress(s);}
+    if(wave){previous.animals.push(...animals);previous.waveIndex=plan.index;delete previous.waveOrigin;delete previous.pendingWavePlan;observeWaitProgress(s);}
     else s.raid={id:`raid-${s.day}-${daytime?'day':'night'}`,animals,encounters:[],reservations:{},daytime,...(plan.pressureVersion===1?{waves:structuredClone(plan.waves),waveIndex:0,pressureFacts:structuredClone(plan.pressureFacts)}:{})};
     if(plan.introductory&&!daytime){
       const count=activeCrops(s.plants).filter(p=>p.alive).length;
@@ -1023,9 +1024,6 @@ function pendingShelteredApproachMatches(state,animal,center,target,request){
    animal.x===request.x&&animal.z===request.z&&(animal.heading??0)===request.yaw&&(animal.motionPhase??0)===request.phase);
 }
 export const nativeInlandCenterBiome=biome=>biome==='gran-rio'||biome==='volcanes';
-function hasRaidFootprint(animal){
- return animal?.radius>0&&animal.radius===raidFootprintRadius(animal.species);
-}
 // Home may be replaced at the executed pose. Game proves the roster and
 // current terrain objects. Wild Engine proves the lease, motor and sweeps.
 export function nativeGateFlightLayout(state,animal){
@@ -1282,27 +1280,6 @@ export function nativeShelteredCropRaid(state,animal){
  return hasRaidFootprint(animal)&&
    nativeIntroductoryLayout(state,animal)&&state.workers.every(shelteredWorker);
 }
-export function nativePressureWaveMembers(raid){
- const {animals,waves,waveIndex=0}=raid??{};
- if(!Array.isArray(waves)||!waves.length||!Array.isArray(animals)||!animals.length||
-    !Number.isSafeInteger(waveIndex)||waveIndex<0||waveIndex>=waves.length||
-    waves.some(wave=>!Array.isArray(wave)||!wave.length||wave.length>ACTIVE_WAVE_LIMIT||wave.some(a=>!raidFootprintRadius(a?.species))))return null;
- if(waves.length===1&&(animals.length===1||raid.pendingWavePlan))return null;
- // Only the present wave occupies slots. Prior members are retained as
- // history and must already have left under their original identity.
- let first=0;
- for(let i=0;i<waveIndex;i++)for(const planned of waves[i]){
-  const prior=animals[first++];
-  if(prior?.status!=='gone'||prior.species!==planned.species)return null;
- }
- const wave=waves[waveIndex];
- if(animals.length!==first+wave.length)return null;
- for(let i=first;i<animals.length;i++){
-  const actor=animals[i];
-  if(actor?.species!==wave[i-first].species||!hasRaidFootprint(actor))return null;
- }
- return first===0?animals:animals.slice(first);
-}
 export function nativeShelteredPendingPressureWave(state){
  const next=eligiblePendingRaidWavePlan(state),raid=state.raid;
  return !!next&&nativeShelteredWaveProfile(state)&&(state.structures.some(operational)||nativeRuinedPressureWave(state))&&
@@ -1330,13 +1307,8 @@ function nativeShelteredWaveProfile(state){
      !(a.magicStunUntil>state.elapsed)&&!a.magicImpact);
 }
 function waveBirth(state,animal){
- const index=state.raid.waveIndex??0;
- const spawn=state.events.findLast(event=>event.type===(index?'RaidWaveSpawned':'RaidSpawned')&&
-   event.raidFacts?.id===state.raid.id&&(event.raidFacts.waveIndex??0)===index);
- if(!Array.isArray(spawn?.raidFacts.actors))return null;
- const source=spawn.raidFacts.actors.find(actor=>actor?.id===animal.id&&actor.species===animal.species&&
-   actor.exit&&actor.exit.x===animal.exit?.x&&actor.exit.z===animal.exit?.z);
- return source?{spawn,source}:null;
+ const birth=pressureWaveBirth(state),source=birth?.members.get(animal.id);
+ return source?{spawn:birth.spawn,source}:null;
 }
 function waveUnspentOrigin(state,animal){
  if(animal.hitApplied!==false||animal.attackId)return null;

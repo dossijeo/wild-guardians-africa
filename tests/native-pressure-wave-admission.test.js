@@ -4,7 +4,8 @@ import test from 'node:test';
 import {gunzipSync} from 'node:zlib';
 import {deserialize,serialize} from '../src/persistence/snapshots.js';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
-import {matchesNativeWaveWait} from '../src/simulation/native-crop-wave-checkpoint.js';
+import {emit} from '../src/simulation/game.js';
+import {matchesNativeWaveWait,savedNativeWaveBirth} from '../src/simulation/native-crop-wave-checkpoint.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {ANIMAL_ACTIONS} from '../src/simulation/animal-actions-data.js';
 import {transact,rational} from '../src/simulation/money.js';
@@ -100,6 +101,42 @@ async function resumeDefense(disk,wait,{partial=true}={}){
   return impactTrace(run,hits);
  }finally{await run.close();}
 }
+
+test('wave origin survives public event rotation and resumes the same defense',async()=>{
+ const disk=gunzipSync(readFileSync(new URL('./fixtures/savanna712-pressure-centers.json.gz',import.meta.url))).toString();
+ const state=deserialize(disk),origin=savedNativeWaveBirth(state);
+ assert(origin&&!state.raid.waveOrigin);
+ const invalid=[
+  (e,s)=>{e.id='event-'+s.sequence;},
+  (e,s)=>{e.simulationTime=s.elapsed+1;},
+  e=>{e.raidFacts.waveIndex++;},e=>{e.raidFacts.id+='-wrong';},
+  e=>{e.raidFacts.actors.reverse();},e=>{e.raidFacts.actors[0].id=e.raidFacts.actors[1].id;},
+  e=>{e.raidFacts.actors[0].spawn.x+=.1;},e=>{e.raidFacts.actors[0].exit.z+=.1;},
+  e=>{e.raidFacts.actors[0].hitsRemaining++;},e=>{e.raidFacts.actors[0].damageProfile.structureDamage++;}
+ ];
+ for(const mutate of invalid){
+  const copy=structuredClone(state);
+  mutate(copy.events.find(e=>e.id===origin.spawn.id),copy);
+  assert.equal(savedNativeWaveBirth(copy),null);
+ }
+ for(let i=0;i<215;i++)emit(state,'QaRotation');
+ assert.equal(state.events.length,200);
+ assert(!state.events.some(e=>e.id===origin.spawn.id));
+ const rotated=serialize(state),again=savedNativeWaveBirth(deserialize(rotated));
+ assert.equal(again.sequence,origin.sequence);
+ assert.equal(again.at,origin.at);
+ assert.deepEqual(again.members,origin.members);
+ for(const mutate of [...invalid,(e,s)=>{s.events.unshift(origin.spawn);}]){
+  const copy=structuredClone(state);
+  mutate(copy.raid.waveOrigin,copy);
+  assert.equal(savedNativeWaveBirth(copy),null);
+  assert.throws(()=>serialize(copy),/Invalid retained wave origin/);
+ }
+ // Synthetic events advance the global id sequence. Actors, targets and
+ // effective times must still match, with no replay of the acquired hit.
+ const replay=async data=>(await resumeDefense(data,false,{partial:false})).map(row=>row.slice(1));
+ assert.deepEqual(await replay(rotated),await replay(disk));
+});
 
 async function queuedDefense(disk,maxBatchSteps){
  const state=deserialize(disk);

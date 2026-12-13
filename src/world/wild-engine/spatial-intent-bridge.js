@@ -5091,7 +5091,6 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const hits=nativeWaveCollapseHits(state,at,nativeAnimalCropState);
     if(!hits)return;
     const {raid}=state;
-    const spawn=state.events.findLast(event=>event.type==='RaidSpawned'&&event.raidFacts?.id===raid.id);
     const sessionId=wasm.nav_intent_session();
     const cuts=[];
     for(const [index,animal] of raid.animals.entries()){
@@ -5105,7 +5104,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       cuts.push({animal,route,request,advances,center:hit.center,hitterId:numericId(hit.hitter.id),attackId:hit.attackId});
     }
     if(!cuts.length)return;
-    const event=numericId(spawn?.id);
+    const event=savedNativeWaveBirth(state)?.sequence;
     for(const {animal,route,request,advances,center,hitterId,attackId} of cuts){
       const centerId=numericId(center.id);
       const exit=animal.exit??animal.spawn;

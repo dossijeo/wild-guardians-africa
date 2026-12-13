@@ -1,3 +1,4 @@
+import {ACTIVE_WAVE_LIMIT,pressureWaveBirth} from '../simulation/raid-wave-profile.js';
 import {BALANCE as B} from '../simulation/balance.js';
 import {threatTier} from '../simulation/rules.js';
 import {validateRaidPressureMemory,raidPressureSummary,raidSpeciesPressure,referenceRaidArea,planRaidProductComposition,raidPressureCandidateForVersion} from '../simulation/raid-pressure-budget.js';
@@ -14,7 +15,7 @@ export function validatePressureSnapshot(s){
   (config.experiment?.signature??null)!==(f.experimentSignature??null))throw Error('Pressure experiment mismatch');
  for(const [k,v] of Object.entries(summary))if(f[k]!==v)throw Error('Pressure summary mismatch');
  const actors=p.waves.flat();
- if(p.waves.some(w=>!Array.isArray(w)||!w.length||w.length>16)||actors.length!==summary.targetAnimals||!equal(p.actors,p.waves[0])||!equal(p.group,p.actors.map(a=>a.species)))throw Error('Invalid pressure cohort');
+ if(p.waves.some(w=>!Array.isArray(w)||!w.length||w.length>ACTIVE_WAVE_LIMIT)||actors.length!==summary.targetAnimals||!equal(p.actors,p.waves[0])||!equal(p.group,p.actors.map(a=>a.species)))throw Error('Invalid pressure cohort');
  const unlocked=threatTier(summary.effectiveValue).unlocked_species;let potential=0;
  for(const a of actors){
   if(summary.introductory){const native=B.animals[p.night-1];if(a.species!==native.id||a.hits!==native.hit_budget_min||a.damageProfile!==undefined)throw Error('Invalid introduction');potential+=a.hits;}
@@ -34,6 +35,7 @@ export function validatePressureSnapshot(s){
   const a=r.animals[i],d=expected[i],prior=i<expected.length-r.waves[r.waveIndex].length;
   if(a.species!==d.species||!Number.isSafeInteger(a.hitsRemaining)||a.hitsRemaining<0||a.hitsRemaining>d.hits||!equal(a.damageProfile,d.damageProfile)||prior&&a.status!=='gone')throw Error('Invalid native wave actor');
  }
+ if(r.waveOrigin!==undefined&&!pressureWaveBirth(s))throw Error('Invalid retained wave origin');
  if(r.pendingWavePlan){const next=r.pendingWavePlan,index=r.waveIndex+1;
   if(index>=r.waves.length||next.index!==index||next.done!==false||!Number.isFinite(next.at)||next.at<0||next.at>600||r.animals.some(a=>a.status!=='gone')||!equal(next.actors,r.waves[index])||!equal(next.group,next.actors.map(a=>a.species)))throw Error('Invalid pending wave');
  }
