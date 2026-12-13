@@ -11,14 +11,14 @@ const farm=gunzipSync(readFileSync(new URL('./fixtures/raid-pressure-v3-saved-ni
 const chunkKeys=Array.from({length:25},(_,i)=>[i%5-2,Math.floor(i/5)-2].join(','));
 const navigationView={bounds:[-120,-120,120,120],eye:{x:1,z:19},target:{x:0,z:0}};
 
-async function beforeNight(biome,defense){
+async function beforeNight(biome,defense,{material='zarzas',points=[[20,5],[23,5]]}={}){
  // Use the farm geometry but let Game compute a new production plan.
  const state=Object.assign(deserialize(farm),{biome,time:299.95,nightPlan:null});
  if(!defense)return state;
  const shop=await nativeProductionAuthority(state,{chunkKeys});
  try{
-  const result=await shop.command({kind:'buildWallChain',id:'paid-a6',material:'zarzas',
-   points:[[20,5],[23,5]],options:{smooth:false,snap:false,requireComplete:true}});
+  const result=await shop.command({kind:'buildWallChain',id:'paid-a6',material,
+   points,options:{smooth:false,snap:false,requireComplete:true}});
   assert.equal(result.value,true,result.rejection);
   assert.equal(result.events.filter(e=>e.type==='WallChainBuilt').length,1);
   const purchased=deserialize(result.snapshot);
@@ -126,6 +126,15 @@ for(const biome of ['sabana','desierto'])for(const defense of [true,false]){
   assert.deepEqual(actual.effects,reference.effects);
  });
 }
+
+test('reserved pressure layout with a paid palisade on the opposite side',async()=>{
+ const state=await beforeNight('desierto',true,{material:'empalizada',points:[[21,-7],[24,-7]]});
+ assert(state.structures.some(w=>w.kind==='wall'&&w.material==='empalizada'&&!w.gate));
+ const reference=await play(state,false);
+ const actual=await play(state,true);
+ assert.deepEqual(actual.effects,reference.effects);
+ assert.deepEqual(await play(state,true),actual);
+});
 
 test('a blocked preparer, pause and speed changes preserve wave ownership',async()=>{
  const state=await beforeNight('desierto',true);

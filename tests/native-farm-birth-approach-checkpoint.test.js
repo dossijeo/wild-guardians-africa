@@ -567,7 +567,10 @@ test('Desert reload during Retreat recovers before Home and on either side of Re
  let live,loaded,releaseHome,releaseRetreat,releaseFarm,replacement;
  try{
   live=await restore(origin,{drawCropCohort:false});
-  for(const [cutAt,loss] of [[retreatAt,'submitted'],[retreatAt,'pair'],[retreatAt,'home-ready'],[retreatAt,'retreat-ready'],[retreatAt,'unpublished-home'],[21.999999999999744,'pair']]){
+  // Reserved cut 18 fixed ticks inside both programs, away from either boundary.
+  let interior=retreatAt;
+  for(let i=0;i<18;i++)interior+=.02;
+  for(const [cutAt,loss] of [[retreatAt,'submitted'],[retreatAt,'pair'],[retreatAt,'home-ready'],[retreatAt,'retreat-ready'],[retreatAt,'unpublished-home'],[interior,'pair'],[21.999999999999744,'pair']]){
    const unpublishedHome=loss==='unpublished-home';
    await play(live,cutAt);
    await untilProduction(live,()=>admitted(live,'animal-crop-route').length===4);
@@ -596,6 +599,13 @@ test('Desert reload during Retreat recovers before Home and on either side of Re
    assert.equal(admitted(loaded,'animal-crop-route').length,0);
    assert.equal((await advance(loaded)).stepsExecuted,0);
    assert.equal(loaded.snapshot().elapsed,cutAt);
+   if(cutAt===interior){
+    await new Promise(resolve=>setTimeout(resolve,550));
+    const blocked=await loaded.command({kind:'advance',seconds:.02,steps:8,nightFastForward:true});
+    assert.equal(blocked.stepsExecuted,0);
+    assert.equal(loaded.snapshot().elapsed,cutAt);
+    assert.equal(home.committed,false);
+   }
    if(loss==='home-ready'){
     const obsolete=home;
     replacement=await replaceRetreatDraw(loaded,{clock:{committedThrough:cutAt}},cut,releaseHome);

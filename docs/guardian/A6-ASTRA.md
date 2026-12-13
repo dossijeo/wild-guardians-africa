@@ -521,3 +521,29 @@ $env:QA_OUTPUT='.cache/astra-lost-release.json'
   y 22,005503 s. Una retirada a 21,08, un fin a 22,01 y solo el civil en
   Idle en ambas repeticiones. Se observó el aviso esperado de dispositivo
   destruido. En los dos controles hubo 404 de favicon y cero errores GPU.
+
+### G8 · Dos reservas de la fase 0
+
+Congelé producción en 6e36de8802c1dee74bca46c99b23ade8ea2154f8.
+Las dos reservas declaradas en 6d1ec5db5 pasaron al primer intento
+sin cambiar código de juego. Pruebas sobre el Host determinista.
+
+1. Día 6 de Desierto, misma granja y vista de G2. Se compró Empalizada
+   entre (21,−7) y (24,−7) en el lado opuesto al tramo de Zarzas.
+   Mismos efectos que el control Game y dos ejecuciones nativas idénticas
+   en IDs, objetivos e instantes. Se comprueban cuatro cuerpos, reservas,
+   una consecuencia por ataque, retirada de cada animal y cierre.
+2. En la serie de G6 se intercaló un guardado 18 pasos de 20 ms después
+   del arranque de Retreat, a 21,42 s, con Home aún activo. Tras cargar
+   se retuvo 550 ms la preparación de Home durante la pausa de carga.
+   El avance rápido solicitado no movió el reloj ni adquirió el ticket.
+   El reemplazo requirió ambos programas. No se repitió la salida,
+   hubo un RaidEnded, volvió el civil a Idle y quedó el centro a 540.
+
+```powershell
+& .cache/tooling/node20.exe --test --test-concurrency=2 --test-name-pattern 'reserved|Desert reload during Retreat' tests/native-pressure-wave-admission.test.js tests/native-farm-birth-approach-checkpoint.test.js
+```
+
+Dos pruebas seleccionadas de 21, 66,68 s. En paralelo, la repetición
+de G1 tras el ajuste del tope pasó 6/6 en 275,79 s y reprodujo las seis
+parejas de tiempos anotadas arriba.
