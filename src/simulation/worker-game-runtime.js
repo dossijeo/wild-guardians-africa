@@ -190,10 +190,12 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
     const cut=cropWaveCut??gateMotionCut??openingHomeCut??nightHomeCut??strikeEndpointCut,boundary=copyNativeWorldBoundary(cut?.worldBoundary);
     const snapshot=cropWaveCut!==undefined&&item.recoverySnapshot==='crop'&&command.nativeCropLossHold===cut?.holdId;
     const deferred=retryCropCommand&&!item.recoverySnapshot&&item.kind!=='steps'&&!placementDeferred&&result.value===null;
-    const pending=openingHomeCut!==undefined||nightHomeCut!==undefined||strikeEndpointCut!==undefined||gateMotionCut!==undefined&&cut?.pendingAt!==undefined;
+    const pendingCrop=cropWaveCut?.pendingAt!==undefined;
+    const pending=pendingCrop||openingHomeCut!==undefined||nightHomeCut!==undefined||strikeEndpointCut!==undefined||gateMotionCut!==undefined&&cut?.pendingAt!==undefined;
     if((!snapshot&&!deferred&&item.kind!=='steps')||cut?.retryCommand!==undefined&&!deferred||
        cut?.version!==1||!Number.isSafeInteger(cut.holdId)||cut.holdId<1||
-       openingHomeCut!==undefined&&cut.worldBoundary!==null&&!boundary||
+       pendingCrop&&(snapshot||deferred||result.events?.length)||
+       (pendingCrop||openingHomeCut!==undefined)&&cut.worldBoundary!==null&&!boundary||
        (nightHomeCut!==undefined||strikeEndpointCut!==undefined)&&(!boundary||result.events?.length)||
        (pending?!Number.isFinite(cut.pendingAt)||cut.pendingAt<0||cut.pendingAt!==result.elapsed||boundary&&boundary.effectiveTime>cut.pendingAt:
         !boundary||boundary.effectiveTime!==result.elapsed)||result.unchanged||

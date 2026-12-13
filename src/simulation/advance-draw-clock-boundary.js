@@ -10,3 +10,18 @@ export function createAdvanceDrawClockBoundary(){
   discard(){queued=null;},
  };
 }
+
+// Keep the FIFO command intact while an admitted wave action is being prepared.
+// A spatial rejection settles immediately. The producer can try a peer at
+// this publication, but an unassigned group never waits for a future clock.
+export function executeWithDrawClock(authority,command,boundary){
+ const pending=command.kind==='advance'&&authority.pendingWaveAdmission();
+ if(pending){
+  boundary?.release();
+  return pending.then(()=>executeWithDrawClock(authority,command,null));
+ }
+ const execution=authority.execute(command);
+ // Asynchronous authority paths may wait for a live Draw observation.
+ if(execution instanceof Promise)boundary?.release();
+ return execution;
+}

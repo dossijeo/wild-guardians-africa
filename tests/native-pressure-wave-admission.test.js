@@ -45,6 +45,14 @@ async function finishPreparation(run){
  await untilProduction(run,()=>run.authority.nativeIntentProductionStatus().phase==='idle',{publish:false});
 }
 
+function impactTrace(run,hits){
+ return hits.map(e=>{
+  const strike=run.records.find(r=>r.cropBinding?.attackId===Number(e.attackId.slice(7)));
+  assert(strike);
+  return [e.attackId,strike.cropBinding.reference.actorId,e.targetId,e.simulationTime];
+ });
+}
+
 async function resumeDefense(disk,wait){
  const state=deserialize(disk),actors=state.raid.animals;
  const run=await nativeProductionAuthority(state,{...savedNativeAuthorityOptions(disk),drawCropCohort:true,emptyBeastPhysics:true});
@@ -69,7 +77,7 @@ async function resumeDefense(disk,wait){
   }
   for(let i=0;i<350&&!ended.length;i++){
    if(wait)await finishPreparation(run);
-   const result=await pump(run,run.command({kind:'advance',seconds:.1,steps:8,nightFastForward:false}));
+   const result=await pump(run,run.dispatch({kind:'advance',seconds:.1,steps:8,nightFastForward:false}));
    for(const key of result.residency.missing)await run.command({kind:'addChunk',key});
    hits.push(...result.events.filter(e=>e.type==='AnimalLogicalHit'));
    ended.push(...result.events.filter(e=>e.type==='RaidEnded'));
@@ -82,7 +90,7 @@ async function resumeDefense(disk,wait){
   assert.deepEqual(run.errors,[]);
   assert.equal(new Set(hits.map(hit=>hit.attackId)).size,hits.length);
   for(const a of actors.filter(a=>a.status==='attacking'))assert.equal(hits.filter(e=>e.attackId===a.attackId&&e.targetId===a.targetId).length,1);
-  return hits.map(e=>[e.attackId,e.targetId,e.simulationTime]);
+  return impactTrace(run,hits);
  }finally{await run.close();}
 }
 
@@ -96,7 +104,7 @@ async function play(state,native,{hold=false,structures=false,wait=false}={}){
  try{
   for(let i=0;i<440;i++){
    if(wait&&disk)await finishPreparation(run);
-   const result=await pump(run,run.command({kind:'advance',seconds:.1,
+   const result=await pump(run,run.dispatch({kind:'advance',seconds:.1,
     steps:i<43?32:initial?8:2,nightFastForward:held&&i%2===0}));
    world=JSON.parse(result.snapshot);
    for(const key of result.residency.missing)await run.command({kind:'addChunk',key});
@@ -131,7 +139,7 @@ async function play(state,native,{hold=false,structures=false,wait=false}={}){
     await untilProduction(run,()=>release);
     await pump(run,run.command({kind:'pause',reason:'pressure-test'}));
     await new Promise(resolve=>setTimeout(resolve,550));
-    const paused=await pump(run,run.command({kind:'advance',seconds:.1,steps:4,nightFastForward:true}));
+    const paused=await pump(run,run.dispatch({kind:'advance',seconds:.1,steps:4,nightFastForward:true}));
     assert.equal(JSON.parse(paused.snapshot).elapsed,world.elapsed);
     assert.equal(run.records[0].committed,false);
     release();held=true;
@@ -179,12 +187,11 @@ async function play(state,native,{hold=false,structures=false,wait=false}={}){
    assert.deepEqual(run.faults,[]);
    assert.deepEqual(run.errors,[]);
   }
-  // READY changes which later sites are free. Compare the initial choices
-  // and damage by species across engines, the exact transcript within one.
+  // Compare initial choices and damage across engines, exact traces within one.
   return {disk,prior,effects:{birth:initial.map(a=>[a.species,a.spawn,a.exit,a.targetId,a.hitsRemaining]),
    crops:structures?[]:hits.map(e=>state.plants.find(p=>p.id===e.targetId).species).sort(),
    structures:world.structures.map(s=>[s.id,s.hp])},
-   trace:hits.map(e=>[e.attackId,e.targetId,e.simulationTime])};
+   trace:native?impactTrace(run,hits):null};
  }finally{release?.();await run.close();}
 }
 
@@ -204,6 +211,13 @@ test('reserved pressure layout with a paid palisade on the opposite side',async(
  const actual=await play(state,true);
  assert.deepEqual(actual.effects,reference.effects);
  assert.deepEqual(await play(state,true),actual);
+});
+
+test('waiting for each admission or relying on the FIFO produces identical impacts after Continue',async()=>{
+ const disk=gunzipSync(readFileSync(new URL('./fixtures/desert-pressure-wall-strike.json.gz',import.meta.url))).toString();
+ const settled=await resumeDefense(disk,true);
+ assert.equal(settled.length,9);
+ assert.deepEqual(await resumeDefense(disk,false),settled);
 });
 
 for(const biome of ['desierto','sabana'])for(const wait of [false,true]){
@@ -232,7 +246,7 @@ for(const biome of ['desierto','sabana'])for(const wait of [false,true]){
   }
   const remaining=actual.trace.slice(actual.prior);
   assert.deepEqual(await resumeDefense(actual.disk,wait),remaining);
-  assert.deepEqual(await resumeDefense(actual.disk,wait),remaining);
+  assert.deepEqual(await resumeDefense(actual.disk,!wait),remaining);
  });
 }
 
@@ -278,7 +292,7 @@ test('pressure may assign several bodies of the largest species without changing
   const routes=new Map();
   let rhinos;
   for(let i=0;i<60&&routes.size<2;i++){
-   const result=await pump(run,run.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false}));
+   const result=await pump(run,run.dispatch({kind:'advance',seconds:.05,steps:2,nightFastForward:false}));
    for(const key of result.residency.missing)await run.command({kind:'addChunk',key});
    const born=result.events.find(e=>e.type==='RaidSpawned');
    if(born)rhinos=born.raidFacts.actors.filter(a=>a.species==='rhino');
@@ -322,7 +336,7 @@ for(const steps of [8,10])test(`a folded approach past a stationary peer release
  const waves=[],gone=[],ended=[],impacts=[],retreats=[],stops=[];
  try{
   for(let i=0;i<1000&&!ended.length;i++){
-   const result=await pump(run,run.command({kind:'advance',seconds:.1,steps,nightFastForward:false}));
+   const result=await pump(run,run.dispatch({kind:'advance',seconds:.1,steps,nightFastForward:false}));
    assert.deepEqual(result.residency.missing,[]);
    for(const event of result.events){
     if(event.type==='RaidSpawned'||event.type==='RaidWaveSpawned')waves.push(event.raidFacts.actors);

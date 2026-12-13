@@ -247,6 +247,7 @@ for(const [field,done,elapsed,remaining,batch=3,substepRemaining] of [
  ['pendingRuinRecoveryCut',0,.02,.03,3,.01],
  ['pendingRuinRecoveryCut',1,.05,.05],
  ['cropWaveRecoveryCut',0,0,.05],
+ ['cropWaveRecoveryCut',0,.02,.05],
  ['gateMotionRecoveryCut',0,0,.05],
  ['gateMotionRecoveryCut',0,0,.05,1],
  ['pendingFlightRecoveryCut',0,0,.05],
@@ -285,7 +286,7 @@ for(const [field,done,elapsed,remaining,batch=3,substepRemaining] of [
   const worldBoundary={version:1,authorityEpoch:'authority',nativeSession:1,ticket:11,effectiveTime:field==='encounterRecoveryCut'?elapsed:0};
   await complete(1,{elapsed,...(batch===1?{}:{stepsExecuted:done}),[field]:{version:1,holdId:7,
    ...(field==='pendingFlightRecoveryCut'?{pendingAt:elapsed,worldBoundary:null}:
-     field==='strikeEndpointRecoveryCut'?{pendingAt:elapsed,worldBoundary}:{worldBoundary}),
+     field==='strikeEndpointRecoveryCut'||field==='cropWaveRecoveryCut'&&elapsed>0?{pendingAt:elapsed,worldBoundary}:{worldBoundary}),
    ...(field==='carryRaidRecoveryCut'?{at:elapsed}:{}),remainingSeconds:remaining,
    ...(substepRemaining?{substepRemainingSeconds:substepRemaining}:{})}});
   assert.equal(runtime.status().confirmedElapsed,elapsed);

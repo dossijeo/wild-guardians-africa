@@ -1,5 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {MessageChannel} from 'node:worker_threads';
+import {executeWithDrawClock} from '../../src/simulation/advance-draw-clock-boundary.js';
 import {createSimulationAuthority} from '../../src/simulation/simulation-authority.js';
 import {serialize} from '../../src/persistence/snapshots.js';
 import {attachNativeResourcePreparationEndpoint} from '../../src/rendering/native-resource-preparation-receiver.js';
@@ -267,8 +268,9 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
  }});
  let endpoint=openEndpoint(resourcePorts.port2),sequence=0;
  const result={retireResourceEndpoint:()=>endpoint.dispose(),authority,...graphics,records,faults,clock,controlPort:sourcePort,resourcePort:resourcePorts.port1,
-  command(command){
-   const response=authority.execute({...command,sequence:++sequence});
+  dispatch(command){return result.command(command,executeWithDrawClock);},
+  command(command,execute=(owner,c)=>owner.execute(c)){
+   const response=execute(authority,{...command,sequence:++sequence});
    if(drawCropCohort){
     const remember=value=>{
      if(typeof value?.snapshot==='string'){

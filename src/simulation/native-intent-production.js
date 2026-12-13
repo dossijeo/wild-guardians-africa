@@ -380,6 +380,11 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
  }
  return {wake,quiesce,resume,isQuiesced:receipt=>!closed&&!fault&&quiescence?.settled===true&&quiescence.receipt===receipt,
  retiredEncounterFlightPreparation:()=>retiredEncounterFlight?.resources===getResources()?retiredEncounterFlight:null,
+ pendingAnimalAdmission(){
+  if(active?.kind!=='animal-crop-route'&&active?.kind!=='animal-crop-strike')return null;
+  const {promise,actorId,kind,requestSequence}=active;
+  return {promise,actorId,kind,requestSequence};
+ },
  pendingCropSubmission:()=>active?.cropSubmission??null,
  awaitingPresentation:()=>active?.awaitingPresentation?active.promise:null,unpublishedAnimalMotion:(actor,sequence)=>
   last?.status==='committed'&&last.actorId===actor&&last.publicationSequence===sequence?lastAnimalMotion:null,

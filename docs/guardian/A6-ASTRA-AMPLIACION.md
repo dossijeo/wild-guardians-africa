@@ -425,3 +425,58 @@ cancelación y se comprueba la recuperación con ocho permisos, con siete y
 una retirada pendiente, y desde el formato anterior. Se comprobó el ataque
 152 a 92,55 s en las tres recuperaciones. Los dos WASM empaquetados
 coinciden con los hashes del apartado anterior.
+
+### Reloj durante la preparación de una acción de la oleada
+
+Sobre `601e29347`, Terra reprodujo en Sabana un cambio de autor y destino
+del cuarto golpe. A 151 s el mismo animal 94 ya pedía caminar hacia la
+muralla 81. Al omitir una espera de prueba, el comienzo pasó de 151 a
+151,80 s. El cuarto impacto pasó de 94 sobre 81 a 92 sobre 84. El tiempo
+que empleaba Draw en preparar alteraba el reparto.
+
+El Worker ejecuta el avance por `executeWithDrawClock`. Libera antes
+los permisos que puede necesitar Draw y conserva el comando mientras
+la preparación activa de movimiento o golpe de la oleada se resuelve.
+Un rechazo espacial acaba la operación. El productor puede probar otro
+participante en la misma publicación. Agotadas las opciones, el reloj
+sigue para que se despeje el corredor. Una pausa ya efectiva, la lectura
+de estado y las demás órdenes no adquieren esta espera. Una pausa en
+cola mantiene su posición tras el avance. Las pruebas que fuerzan una
+mutación de la autoridad fuera de la cola conservan esa posibilidad.
+
+En CPU se comparan identificador de ataque, actor del permiso, objetivo,
+instante y orden en `tests/native-pressure-wave-admission.test.js`.
+Se cruzan esperas explícitas y despacho normal en las recargas de
+Desierto y Sabana, incluido el disco anterior a 151 s. Terra repitió en
+Sabana el control, la omisión de una espera y una demora de pared de
+750 ms tras guardar. Coincidieron los nueve impactos. Con el cambio,
+el primer corte apto llegó a 149,40 s en las tres ejecuciones.
+
+Una segunda sonda de Terra detectó que perder Draw antes de READY
+consumía 0,10 s antes de la sustitución. La misma recuperación de la
+oleada conserva ahora el pedido pendiente y la última frontera
+adquirida, que puede ser anterior a la hora de interrupción. En
+`tests/native-animal-crop-cohort-control.test.mjs` se cubren la cola
+vacía y ambos órdenes entre la retirada y la reclamación de la pérdida.
+El avance interrumpido devuelve cero pasos, la reanudación prematura se
+rechaza y el nuevo dibujo acredita los tres cuerpos a 3439,80 s.
+Después se consumen dos pasos de 0,05 s. El control de
+`tests/worker-game-runtime.test.js` prueba el reencolado y la pausa
+posterior. Esta pérdida es de Host determinista.
+
+**Límite abierto.** [Dos recorridos desde Continuar en NVIDIA](performance/astra-pressure-fifo.json)
+con el mismo guardado recuperaron las tres acciones juntas a edad cero,
+registraron nueve impactos, cuatro retiradas y un único fin de incursión
+a 187,49 s. Los impactos 114 y 115 cambiaron de orden. Los dos recorridos
+se hicieron sin inducir pérdida, el primero antes del ajuste de recuperación.
+El control independiente de CPU con pasos de 0,05 s agrupados de uno en
+uno y de dos en dos localizó la primera diferencia de concesión del
+animal 91 a 153,45 y 153,50 s. Falta separar el momento de publicar una
+nueva petición del tamaño del lote. La igualdad al variar la latencia
+con lotes fijos no acredita determinismo entre lotes.
+
+Selección de regresión de oleadas, transporte, autoridad y reloj, 234/234.
+De la selección dirigida adicional, las tres pruebas de pérdida de la
+preparación son distintas y las dos de cola ya están en las 234.
+Vite Worker terminó con ambos binarios WASM idénticos a los del
+[recibo](performance/astra-pressure-fifo.json).

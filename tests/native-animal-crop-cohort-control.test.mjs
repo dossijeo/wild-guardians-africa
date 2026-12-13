@@ -2917,7 +2917,9 @@ async function assertHeldWaveSource(t,run,cut){
   assert.equal(run.authority.captureHeldCropWave(hold),null);
 }
 
-test('terminal loss cancels an outstanding crop preparation and preserves its native request',async()=>{
+for(const order of ['idle','claim first','retire first'])test('terminal loss cancels an outstanding crop preparation and preserves its native request: '+order,async()=>{
+  const channel=new MessageChannel();
+  let draw;
   let interrupted,aborted=false;
   const run=await nativeProductionAuthority(seed712Wave(),{
     chunkKeys:waveChunks,nativeWorkerLifecycle:true,qualifyAnimalCrop:true,drawCropCohort:true,
@@ -2941,10 +2943,24 @@ test('terminal loss cancels an outstanding crop preparation and preserves its na
     assert.equal(before.pauses.length,0);
     assert.equal(run.authority.nativeIntentProductionStatus().active.actorId,'animal-'+reference.actorId);
     assert.equal(interrupted.committed,false);
-    const holding=run.authority.quiesceNativeIntentProduction({forLostDraw:true});
+    const step={kind:'advance',seconds:.05,steps:2,nightFastForward:false,captureClockSegments:true};
+    const pending=order==='idle'?null:run.dispatch(step);
+    if(pending)assert(pending instanceof Promise);
+    const claim=()=>run.authority.quiesceNativeIntentProduction({forLostDraw:true,...(pending?{lossHoldId:30}:{})});
+    const holding=order==='retire first'?null:claim();
     run.gpu.device.destroy();
     run.retireResourceEndpoint();
-    const hold=await holding;
+    if(!holding)await untilProduction(run,()=>!run.authority.nativeIntentProductionStatus().active,{publish:false});
+    const [hold,cut]=await Promise.all([holding??claim(),pending]);
+    if(pending){
+      assert.equal(cut.elapsed,before.elapsed);
+      assert.equal(cut.stepsExecuted,0);
+      assert.equal(cut.cropWaveRecoveryCut.holdId,30);
+      assert.equal(cut.cropWaveRecoveryCut.remainingSeconds,.05);
+      assert.equal(cut.cropWaveRecoveryCut.pendingAt,before.elapsed);
+      assert.deepEqual(cut.clockSegments.segments,[]);
+      assert.throws(()=>run.authority.resumeNativeIntentProduction(hold),/Replacement/);
+    }
     assert(aborted,'The old resource callback never completed successfully');
     const retired=await run.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true});
     assert(retired.terminal&&retired.callbacksSettled);
@@ -2957,8 +2973,21 @@ test('terminal loss cancels an outstanding crop preparation and preserves its na
     assert(source.worldBoundary.ticket<reference.worldBoundary.ticket);
     assert.equal(source.at,before.elapsed);
     assert.equal(interrupted.committed,false);
+    if(pending){
+      assert.deepEqual(cut.cropWaveRecoveryCut.worldBoundary,source.worldBoundary);
+      draw=await drawFixture({capabilities:{nativeAnimalCropVersion:1}},
+        {intentControl:{port:channel.port2,session:'production-control',recoveryHold:30}});
+      const {recoveredWorkerRoute}=await run.authority.attachHeldWorkerRoute(channel.port1,'production-control',30,hold,route);
+      const witness=await submitRecoveredWave(run,draw,hold,route,recoveredWorkerRoute);
+      assert.equal(witness.elapsed,before.elapsed);
+      const after=await withDraw(run,run.dispatch(step));
+      assert.equal(after.stepsExecuted,2);
+      assert(Math.abs(after.elapsed-before.elapsed-.1)<1e-8);
+    }
     assert.deepEqual(run.faults,[]);
-  }finally{await run.close();}
+  }finally{
+    try{await run.close();}finally{draw?.client.dispose();await draw?.host.dispose();channel.port1.close();channel.port2.close();}
+  }
 });
 
 async function submitRecoveredWave(run,draw,hold,route,recovered,{omitActor}={}){
