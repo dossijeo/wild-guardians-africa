@@ -171,7 +171,7 @@ async function play(state,native,{hold=false,structures=false,wait=false}={}){
  const run=await nativeProductionAuthority(state,{chunkKeys,navigationView,
   nativeWorkerLifecycle:native,emptyBeastPhysics:true,drawCropCohort:true,
   onReady:record=>hold&&record===run.records[0]?new Promise(resolve=>{release=resolve;}):undefined});
- const hits=[],gone=[],ended=[];
+ const hits=[],gone=[],ended=[],damage=[];
  let initial,world,disk,prior;
  try{
   // Bound logical time. A batch that publishes a new request can end
@@ -186,6 +186,7 @@ async function play(state,native,{hold=false,structures=false,wait=false}={}){
    hits.push(...result.events.filter(e=>e.type==='AnimalLogicalHit'));
    ended.push(...result.events.filter(e=>e.type==='RaidEnded'));
    gone.push(...result.presentationJournal.filter(e=>e.kind==='animalGone').map(e=>e.actorId));
+   if(structures)damage.push(...result.events.filter(e=>e.type==='StructureHit'));
    if(world.raid&&!initial){
     initial=world.raid.animals;
     if(structures)assert(world.structures.some(w=>w.gate&&w.gateOpen===0));
@@ -265,6 +266,7 @@ async function play(state,native,{hold=false,structures=false,wait=false}={}){
   // Compare initial choices and damage across engines, exact traces within one.
   return {disk,prior,effects:{birth:initial.map(a=>[a.species,a.spawn,a.exit,a.targetId,a.hitsRemaining]),
    crops:structures?[]:hits.map(e=>state.plants.find(p=>p.id===e.targetId).species).sort(),
+   ...(structures?{targets:initial.map(a=>[a.id,damage.filter(e=>e.animalId===a.id).map(e=>e.targetId)])}:{}),
    structures:world.structures.map(s=>[s.id,s.hp])},
    trace:native?impactTrace(run,hits):null};
  }finally{release?.();await run.close();}
@@ -304,8 +306,11 @@ for(const biome of ['desierto','sabana'])for(const wait of [false,true]){
   const reference=await play(state,false,{structures:true});
   assert.deepEqual(actual.effects.birth,reference.effects.birth);
   assert(actual.effects.birth.some(row=>state.structures.some(w=>w.kind==='wall'&&w.id===row[3])));
-  const damage=({effects})=>effects.structures.reduce((n,[id,hp])=>n+state.structures.find(w=>w.id===id).hp-hp,0);
-  assert.equal(damage(actual),damage(reference));
+  // Equal total damage can hide an actor abandoning its arrived wall site.
+  const quota=actual.effects.birth.reduce((sum,row)=>sum+row[4],0);
+  assert.equal(actual.effects.targets.flatMap(([,ids])=>ids).length,quota);
+  assert.deepEqual(actual.effects.targets,reference.effects.targets);
+  assert.deepEqual(actual.effects.structures,reference.effects.structures);
   assert(actual.disk);
   const saved=deserialize(actual.disk),wave=saved.workerNativeAuthorityCheckpoint.cropWave;
   const strike=wave.actors.find(a=>a.mode==='strike');

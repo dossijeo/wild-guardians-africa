@@ -547,3 +547,13 @@ Vite Worker conservó los dos hashes de W8. El fallo provocado en CPU es
 compatible con el rechazo de la secuencia 370, pero ese registro no
 incluía la señal del dueño anterior. No demuestra el origen exacto del
 rechazo en NVIDIA ni cierra el recorrido de 26.
+
+### W10 · Conservación del puesto de ataque tras un golpe
+
+Comparar solo el daño total ocultaba una divergencia. En el recinto de Desierto, el actor 91 golpeaba la pieza 83 y el puente de referencia borraba su camino ya recorrido al finalizar la acción. El siguiente paso le hacía perder el puesto y alternar entre las piezas 83 y 84. El motor con ciclo nativo conservaba el puesto. Dos comparaciones por pieza fallaron antes del cambio.
+
+En `reconcileWorkerRoutes` la misma regla de fin de acción vale ahora para cualquier estructura intacta. Requiere el golpe sin escudo en ese instante, cuota, vida, posición exacta, camino llegado con navegación vigente, destino y reserva propia, sin revocación del trayecto. Game mantiene la comprobación de cada golpe posterior. El selector de sucesor hacia el centro comprueba primero si hay destino operativo. Queda pendiente eliminar el supuesto del índice del centro en las cohortes que aún lo usan.
+
+- 4/4 comparaciones del recinto comprado de Desierto y Sabana, esperando las preparaciones y dejando a la cola avanzar. Se comprueba cada objetivo por animal y en orden, la cuota completa y la vida final por estructura.
+- 108/108 de intención, reservas, diferencial y ataque de Gran Río. En dos dobles obsoletos se actualizan las identidades reservadas y la época de la ruta, con rechazo de la época ausente, y la dependencia real del relevo de ruina. Ambos controles dirigidos pasaron.
+- Build WebGPU Worker verificado con los mismos SHA-256 de ambos WASM que W7. En NVIDIA el arranque previo al nacimiento y su variante con demora registraron nueve golpes y cuatro cuerpos a lo largo del recorrido. La comprobación de cuatro movimientos simultáneos se detuvo en tres en ambos casos. Se mantiene abierta hasta distinguir espera física y presencia en el dibujo.

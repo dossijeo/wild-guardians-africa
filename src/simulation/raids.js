@@ -1494,9 +1494,11 @@ export function nativeShelteredWaveCenter(state,target){
  return target.hp>threshold&&!activeCrops(state.plants).some(crop=>canAttackCrop(state,crop));
 }
 export function nativeShelteredCropCenterSuccessor(state,animal,flightWorker=null){
- return (nativeShelteredWaveCenter(state,state.structures[0])&&state.raid.animals.includes(animal)||
+ const center=state.structures[0];
+ if(!center||!operational(center))return false;
+ return (nativeShelteredWaveCenter(state,center)&&state.raid.animals.includes(animal)||
    (flightWorker?nativeMovingHomeCropRaid(state,animal,flightWorker):nativeShelteredCropRaid(state,animal)||
-     nativeShelteredDesertCarryCrop(state,animal)&&nativeCenterAttackCohort(state))&&operational(state.structures[0]))&&
+     nativeShelteredDesertCarryCrop(state,animal)&&nativeCenterAttackCohort(state)))&&
    !activeCrops(state.plants).some(plant=>canAttackCrop(state,plant));
 }
 export function nativeCenterPresentationActor(state,animal){

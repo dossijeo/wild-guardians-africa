@@ -580,6 +580,9 @@ test('event-fed native intent bridge replays live state and only changes on expl
  // indefinitely occupy its service approach during the movement replay.
  game.workers=[worker];
  worker.status='idle';worker.taskId=null;worker.contractDay=game.day;
+ // Reserve the fixture's fixed task, worker, plant and crate identities
+ // before the live queue issues any further IDs or serializes its state.
+ game.nextId=Math.max(game.nextId,1000004);
  game.workers.push({...worker,id:'worker-1000001',centerId:null,
   x:game.villages[0].entry.x,z:game.villages[0].entry.z,
   status:'waiting',taskId:null});
@@ -819,7 +822,8 @@ test('event-fed native intent bridge replays live state and only changes on expl
   assert.equal(restoredNative[3],Number(plant.id.split('-').at(-1)));
   const restoredHandle={session:restoredNative[4],slot:restoredNative[5],
    generation:restoredNative[6]};
-  assert(planner.routePoints(restoredHandle)?.length>0);
+  assert.equal(planner.routePoints(restoredHandle),null,'a handle without authority cannot be used');
+  assert(planner.routePoints({...restoredHandle,authorityEpoch:planner.authorityEpoch})?.length>0);
   assert.throws(()=>planner.commitTaskBatchToState(game,nativePlan,{navVersion:nav.version}),
    /current planning batch/,'the same native proposal cannot be committed twice');
   const restoredNav=createSpatialNavigationMovement(session,restored);
