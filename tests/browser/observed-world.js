@@ -40,7 +40,12 @@ export async function auditObservedWorld(snapshot){
   const pause=await runtime.submit({kind:'pause',reason:'menu'});
   await until(async()=>{
    const p=await inspect();
-   return p.actors?.programs===3&&p.actors.visible===3&&p.observedBindings>=3&&p.motion?.elapsed===pause.elapsed&&p.draw?.elapsed===pause.elapsed;
+   // A pause may catch a stationary participant between two programs.
+   // Require every live body and every program actually declared at this cut.
+   const observed=p.actors?.observation;
+   return observed?.count===3&&observed.requestedPrograms>0&&p.actors.programs===observed.requestedPrograms&&
+    p.actors.visible===3&&p.observedBindings>=observed.requestedPrograms&&p.motion?.sequence===observed.serial&&
+    p.motion.elapsed===pause.elapsed&&p.draw?.elapsed===pause.elapsed;
   });
   const held=latest;
   await runtime.submit({kind:'resume',reason:'menu'});

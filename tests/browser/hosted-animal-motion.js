@@ -5,12 +5,28 @@ import {savedNativeAuthorityOptions} from '../../src/simulation/native-authority
 import {createAnimalMotionView} from '../../src/rendering/animal-motion-view.js';
 
 // A real timer owns all advances. Neither the page nor Draw injects steps.
-export async function auditHostedMotion(snapshot){
+export async function auditHostedMotion(snapshot,{stallWorld=false}={}){
  const session='hosted-motion',state=deserializeConfirmedState(snapshot);
  let delivered=0;
  const events=[],errors=[],fail=e=>errors.push(String(e?.stack??e));
  const receiver=createConfirmedStateReceiver(state,session);
- const runtime=createWorkerHostedRuntime({session,confirmedReceiver:receiver,
+ const world=stallWorld?new MessageChannel():null;
+ let pending=0,commands=0,worldSequence=0,worldHits=0,worldEnd=0,worldDeliveries=0,release=false;
+ function acknowledge(){
+  world.port2.postMessage({kind:'publicationAck',session,sequence:pending});
+  pending=0;
+ }
+ if(world)world.port2.onmessage=({data})=>{
+  if(data.kind!=='publication'||pending||data.publication.sequence<=worldSequence){
+   fail(Error(data.message??'Invalid world delivery'));return;
+  }
+  worldDeliveries++;
+  worldSequence=pending=data.publication.sequence;
+  worldHits+=data.publication.events.filter(e=>e.type==='AnimalLogicalHit').length;
+  worldEnd+=data.publication.events.filter(e=>e.type==='RaidEnded').length;
+  if(release)acknowledge();
+ };
+ const runtime=createWorkerHostedRuntime({session,confirmedReceiver:receiver,presentationPort:world?.port1,
   clientOptions:{...savedNativeAuthorityOptions(snapshot),snapshot,dynamicPhysics:true,presentation:'none'},
   runtimeOptions:{stepSeconds:.05,maxBatchSteps:16,nightFastForward:false,coalescePublications:true},
   onConfirmedState:()=>delivered++,onConfirmedEvents:batch=>events.push(...batch),onError:fail});
@@ -36,6 +52,16 @@ export async function auditHostedMotion(snapshot){
   const unread=subscribe(),attached=state.elapsed;
   await until(()=>state.elapsed>=attached+.5);
   const paused=await runtime.submit({kind:'pause',reason:'menu'});
+  if(world){
+   // Non-mergeable commands exceed the old 128-publication dispatch fence.
+   // Do not acknowledge even the first scene until the whole raid is over.
+   let timer;
+   try{
+    await Promise.race([(async()=>{
+     while(commands<132){await runtime.submit({kind:'snapshot'});commands++;}
+    })(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Stalled after '+commands+' snapshots')),20000);})]);
+   }finally{clearTimeout(timer);}
+  }
   const delayed=[];
   unread.onmessage=e=>delayed.push(e.data);
   await until(()=>delayed.length>0);
@@ -62,8 +88,15 @@ export async function auditHostedMotion(snapshot){
   if(errors.length||hits!==8||events.filter(e=>e.type==='RaidEnded').length!==1)throw Error('Incomplete raid '+JSON.stringify({hits,errors}));
   if(!loads||retired!==loads||delivered>=last.sequence-first.sequence+1)
    throw Error('Stale preparation or missing coalescing '+JSON.stringify({loads,retired,delivered}));
-  return {loads,retired,start:first.elapsed,attached,unread:delayed[0].elapsed,replacement:recovery.elapsed,
+  if(world){
+   if(!pending||worldDeliveries!==1)throw Error('Missing silent consumer');
+   release=true;
+   acknowledge();
+   await until(()=>worldSequence===last.sequence);
+   if(worldHits!==hits||worldEnd!==1)throw Error('Visual events lost on catch-up');
+  }
+  return {...(world?{commands,worldSequence,worldHits,worldEnd,worldDeliveries}:{}),loads,retired,start:first.elapsed,attached,unread:delayed[0].elapsed,replacement:recovery.elapsed,
    actors:recovery.actors.length,publications:last.sequence-first.sequence+1,delivered,packets:received.filter(p=>p.kind==='animalMotion').length,
    fullPrograms:received.flatMap(p=>p.actors??[]).filter(a=>a.program).length,hits,end:last.elapsed,errors};
- }finally{viewer?.close();for(const p of ports)p.close();runtime.dispose();}
+ }finally{world?.port2.close();viewer?.close();for(const p of ports)p.close();runtime.dispose();}
 }

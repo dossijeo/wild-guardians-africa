@@ -20,10 +20,10 @@ try{
  const result=process.argv.includes('--world')?await page.evaluate(async snapshot=>{
   const {auditObservedWorld}=await import('/tests/browser/observed-world.js');
   return Promise.race([auditObservedWorld(snapshot),new Promise((_,reject)=>setTimeout(()=>reject(Error('Observed world timeout')),150000))]);
- },snapshot):hosted?await page.evaluate(async snapshot=>{
+ },snapshot):hosted?await page.evaluate(async ({snapshot,stallWorld})=>{
   const {auditHostedMotion}=await import('/tests/browser/hosted-animal-motion.js');
-  return auditHostedMotion(snapshot);
- },snapshot):civil?await page.evaluate(async snapshot=>{
+  return auditHostedMotion(snapshot,{stallWorld});
+ },{snapshot,stallWorld:process.argv.includes('--stall-world')}):civil?await page.evaluate(async snapshot=>{
   const {createSimulationAuthorityClient}=await import('/src/simulation/simulation-authority-client.js');
   const {savedNativeAuthorityOptions}=await import('/src/simulation/native-authority-checkpoint.js');
   const results=[];

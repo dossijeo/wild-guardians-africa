@@ -247,3 +247,40 @@ test('a water environment acknowledgement cannot claim a different simulation ti
   assert.equal(journal.waterEnvironmentActivation(),null);
  }finally{stream.close();journal.dispose();}
 });
+
+test('passive scene delivery spaces quiet frames but flushes facts, invalidations and controls',()=>{
+ const sent=[],port={postMessage:m=>sent.push(m),start(){},close(){}};
+ const stream=openVisualStream(port,'s',()=>{},{passive:true});
+ const publish=(sequence,extra={},tick=true)=>stream.publish({sequence,elapsed:sequence*.125,events:[],physicsPose:null,snapshot:String(sequence),...extra},tick);
+ const ack=sequence=>port.onmessage({data:{kind:'publicationAck',session:'s',sequence}});
+ try{
+  publish(1,{},false);ack(1);
+  for(let i=2;i<9;i++)publish(i);
+  assert.equal(sent.length,1);
+  publish(9);ack(9);
+  publish(10);
+  publish(11,{events:[{id:'arrival'}]});ack(11);
+  publish(12,{motionInvalidation:true});ack(12);
+  publish(13,{},false);ack(13);
+  assert.deepEqual(sent.map(m=>m.publication.sequence),[1,9,11,12,13]);
+  assert.equal(sent[2].publication.events[0].id,'arrival');
+ }finally{stream.close();}
+});
+
+test('a passive scene never fences the game, including at the hard memory or publication limit',()=>{
+ for(const limits of [{highWatermark:2},{maxRetainedBytes:3000}]){
+  const sent=[],port={postMessage:m=>sent.push(m),start(){},close(){}};
+  const stream=openVisualStream(port,'s',()=>{},{passive:true,...limits});
+  try{
+   for(let sequence=1;sequence<=300;sequence++){
+    stream.publish({sequence,elapsed:sequence,events:[{id:sequence}],physicsPose:null,snapshot:'scene'},true);
+    assert.equal(stream.blocked(),false);
+   }
+   assert.equal(stream.status().active,false);
+   assert.equal(sent.at(-1).kind,'presentationFailure');
+   assert.match(sent.at(-1).message,/capacity exceeded/);
+   assert.equal(sent.filter(m=>m.kind==='presentationFailure').length,1);
+  }finally{stream.close();}
+ }
+ assert.throws(()=>openVisualStream({},'s',()=>{},{passive:true,receiptAcknowledgements:true}),/Passive presentation/);
+});

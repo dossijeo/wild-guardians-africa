@@ -1215,3 +1215,44 @@ y la compilación WebGPU Worker. En la primera ejecución el test de
 reintentos de carrera dependía de que el temporizador no venciera durante
 la retirada. Se controla ahora el reloj del test igual que en marcha, sin
 alterar las demoras de producción.
+
+### W39. Un consumidor de escena que deja de leer
+
+El canal de programas ya era pasivo, pero la cola de publicaciones generales
+aún podía detener el despacho de Hosted. En la base `66bcac026`, al retener
+la primera confirmación gráfica y solicitar 132 instantáneas de la partida
+en pausa, solo se atendieron 122 antes del plazo de 20 s del ensayo. La
+cola tenía un umbral de 128 publicaciones contando los mensajes previos.
+
+Para una simulación sin consumidor obligatorio y sin diario de recuperación
+ni línea temporal histórica, la cola visual deja de controlar el despacho
+de Game. En este perfil se agrupan también las actualizaciones tranquilas
+a un segundo lógico, incluso con la escena conectada. Los hechos, las
+invalidaciones, los comandos y las poses físicas conservan sus cortes.
+La memoria sigue limitada. Si no caben más hechos, el canal visual emite
+`presentationFailure` y se cierra. El juego puede continuar. Queda por
+automatizar la reconstrucción de ese consumidor desde el estado vigente.
+
+En Edge con GPU desactivada, `node tools/guardian/audit-astra-motion.mjs --hosted --stall-world` mantuvo retenido el primer mensaje de escena
+durante las 132 consultas, la reanudación y el resto de la incursión.
+Las trece preparaciones de animación quedaron pendientes hasta su
+cancelación. A los 489,25 s la autoridad ya había resuelto ocho impactos
+y un fin de incursión. Solo entonces empezó a confirmar la escena.
+Recibió los ocho impactos y un fin, en orden hasta la publicación 857,
+con 153 entregas de escena. Se mantuvo separado el canal de movimiento.
+
+Con NVIDIA, la pausa de `--world` llegó a 452,80 s. El control de W38
+exigía tres programas a cualquier hora y agotó su plazo. En la autoridad
+sin Draw, avanzando de 0,05 en 0,05 s desde el mismo guardado, el 24 había
+dejado el ataque 27 entre 452,70 y 452,75 s y aún no tenía otra ruta.
+Se miden ahora por separado los cuerpos, los programas solicitados y los
+instalados. Al repetir a 452,80 s se presentaron los tres cuerpos y ambos
+programas solicitados. Tras reanudar, el tercer programa se solicitó con
+los otros dos ya instalados. Ocho impactos, fin y retirada confirmada en
+Draw a 489,35 s. [Ambos recorridos](performance/astra-passive-scene.json).
+
+Pasaron 231 controles de transporte, reloj y simulación y dos de
+observación. Compilación WebGPU Worker correcta antes de añadir el contador
+de programas solicitados a la inspección. No se midió cadencia. El diario
+histórico del juego ordinario y la presión del canal de terreno con
+revisiones retenidas quedan fuera de este cambio.

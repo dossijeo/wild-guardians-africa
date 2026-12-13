@@ -80,7 +80,11 @@ export function createAnimalMotionView(port,{prepare,onError=console.error,onCha
  }
  port.onmessage=({data})=>{try{receive(data);}catch(error){fail(error);}};
  port.onmessageerror=()=>fail(Error('Motion publication unreadable'));
- return {close,clock:()=>clock,status:()=>({closed,serial,sequence,elapsed,count:actors.size}),
+ return {close,clock:()=>clock,status:()=>{
+   let requestedPrograms=0;
+   for(const row of actors.values())if(row.slot)requestedPrograms++;
+   return {closed,serial,sequence,elapsed,count:actors.size,requestedPrograms};
+  },
   // Terrain can be replaced without a new authority message. Retire that
   // material immediately. A failed load retries only on explicit resync.
   refresh(id,retry=false){
