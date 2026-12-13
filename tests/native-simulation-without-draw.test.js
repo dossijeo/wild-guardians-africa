@@ -670,7 +670,13 @@ test('late scene subscription samples a worker and its gate together with no per
  let release,retired=false;
  const view=createSceneMotionView(port2,{onError:error=>faults.push(error),
   async prepare(program,signal){
+   if(program.gate)return {clockNode:{value:0}};
    const support=await observer.prepareTerrain(program,signal);
+   if(program.binding){
+    const {createNativeIdleCycleGpuMotion}=await import('../src/rendering/native-idle-cycle-gpu-motion.js');
+    const cycle=createNativeIdleCycleGpuMotion({actorId:id,support,observed:true});
+    return {motion:cycle,valid:support.valid,dispose:cycle.dispose};
+   }
    const motion=createNativeGpuMotion({actorId:id,support,observed:true});
    const index=loads.push({program,signal});
    if(index===2)await new Promise(r=>{release=r;});
@@ -807,7 +813,10 @@ test('a late viewer receives an independent closing motor after the worker stops
  assert(actual>0&&actual<1,JSON.stringify([state.elapsed,actual,state.workers[0].nativeRouteAdmission]));
  const {port1,port2}=new MessageChannel(),faults=[],packets=[],loads=[];
  port2.addEventListener('message',({data})=>packets.push(data));
- const view=createRosterMotionView({port:port2,prepareGate({gate},signal){
+ const view=createRosterMotionView({port:port2,prepareWorker(program){
+  assert.equal(program.reference.kind,'worker-cycle');
+  return {clockNode:{value:0}};
+ },prepareGate({gate},signal){
   const motion=createNativeGateGpuClock(gate,{observed:true});
   const resource={gate,signal,clockNode:motion.clockNode};
   loads.push(resource);
@@ -843,4 +852,76 @@ test('a late viewer receives an independent closing motor after the worker stops
  assert.equal(loads.length,1);
  assert.equal(closed.structures.find(s=>s.id===id).gateOpen,0);
  assert.deepEqual(faults,[]);
+});
+
+for(const [fixture,clip,effect] of [['sabana714-mid-harvest','Harvest','CropPicked'],['manglares712-mid-water','Water','WaterSatisfied']])
+test('late observer projects the saved '+clip+' phase and retires it on completion',{timeout:90000},async t=>{
+ const {client,submit,snapshot}=await simulationWorker(t,disk(fixture));
+ const {createRosterMotionView}=await import('../src/rendering/scene-motion-view.js');
+ const {createObservedTerrainSupport}=await import('../src/rendering/observed-terrain-support.js');
+ const {createNativeTaskActionGpuMotion}=await import('../src/rendering/native-task-action-gpu-motion.js');
+ const {createNativeIdleCycleGpuMotion}=await import('../src/rendering/native-idle-cycle-gpu-motion.js');
+ const {terrain,residency}=await motionTerrain(t,snapshot);
+ const observer=createObservedTerrainSupport(residency,terrain);
+ const saved=JSON.parse(snapshot).workers[0],id=saved.id;
+ const result=await submit(step),current=JSON.parse(result.snapshot).workers[0],a=current.nativeTaskAction;
+ assert(a&&a.elapsed>=saved.nativeTaskAction.elapsed&&a.elapsed<a.duration);
+ const packets=[],errors=[],events=[],loads=[],{port1,port2}=new MessageChannel();
+ port2.addEventListener('message',({data})=>packets.push(data));
+ const view=createRosterMotionView({port:port2,async prepareWorker(program,signal,pose){
+  const support=await observer.prepareTerrain(program,signal);
+  if(program.route)return {clockNode:{value:0}};
+  const create=program.reference.kind==='worker-action'?createNativeTaskActionGpuMotion:createNativeIdleCycleGpuMotion;
+  const motion=create({actorId:id,support,observed:true});
+  loads.push({program,signal,motion});
+  return {clockNode:motion.clockNode,motion,dispose:motion.dispose};
+ }},{prepare:()=>assert.fail('unexpected animal'),onRoster:actors=>assert.deepEqual(actors,[]),onError:error=>errors.push(error)});
+ t.after(()=>view.close());
+ const until=async fn=>{
+  for(let i=0;i<2000;i++){
+   if(errors.length)throw errors[0];
+   if(fn())return;
+   await new Promise(resolve=>setTimeout(resolve,1));
+  }
+  assert.fail('Missing stationary program '+JSON.stringify(view.status()));
+ };
+ client.observeSceneMotion(port1,{workers:true});
+ await until(()=>view.sample(id)?.resource);
+ const {program,motion,signal}=loads[0],start=view.clock().anchorAbsoluteMs;
+ assert.equal(program.reference.kind,'worker-action');
+ assert.equal(program.binding.reference.request.initialElapsed,saved.nativeTaskAction.elapsed);
+ // A delayed or corrupted viewer cannot extend the authority's deadline.
+ const forged=structuredClone(packets[0]),channel=new MessageChannel();
+ forged.actors.find(row=>row.id===id).program.reference.endTime+=1;
+ const refused=[];
+ const invalid=createRosterMotionView({port:channel.port2,prepareWorker:()=>assert.fail('forged action prepared')},
+  {prepare:()=>assert.fail('unexpected animal'),onRoster:()=>{},onError:error=>refused.push(error)});
+ t.after(()=>{invalid.close();channel.port1.close();});
+ channel.port1.postMessage(forged);
+ await until(()=>refused.length);
+ assert.match(refused[0].message,/Invalid stationary worker program/);
+ assert.equal(motion.sampleClip(view.sample(id,start).age),clip);
+ view.tickAttachments(start+200);
+ assert(Math.abs(motion.sampleForClip(motion.clockNode.value,clip,a.duration)-(a.elapsed+.2))<1e-5);
+ assert.equal(packets.length,1);
+ await submit({kind:'pause',reason:'menu'});
+ await until(()=>view.clock().paused);
+ view.tickAttachments(start+3000);
+ assert(Math.abs(motion.sampleForClip(motion.clockNode.value,clip,a.duration)-a.elapsed)<1e-5);
+ assert.equal(loads.length,1);
+ await submit({kind:'resume',reason:'menu'});
+ let end;
+ for(let i=0;i<60;i++){
+  const r=await submit({...step,steps:4});
+  events.push(...r.events);end=JSON.parse(r.snapshot);
+  if(end.workers[0].nativeRouteAdmission==='native-idle')break;
+ }
+ assert.equal(events.filter(e=>e.type===effect).length,1);
+ if(clip==='Harvest')assert.equal(events.filter(e=>e.type==='CrateDelivered').length,1);
+ await until(()=>view.sample(id)?.reference?.kind==='worker-cycle');
+ assert(signal.aborted);
+ const cycle=view.sample(id,view.clock().anchorAbsoluteMs);
+ assert.equal(cycle.pose.bodyId,program.reference.bodyId);
+ assert(['Idle','Alert'].includes(cycle.resource.motion.sampleClip(cycle.age)));
+ assert.deepEqual(errors,[]);
 });

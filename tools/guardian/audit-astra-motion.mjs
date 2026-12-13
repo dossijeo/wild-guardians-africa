@@ -7,8 +7,9 @@ const {chromium}=createRequire(import.meta.url)(resolve(process.env.PLAYWRIGHT_C
 const civil=process.argv.includes('--civil'),hosted=process.argv.includes('--hosted');
 const barriers=process.argv.includes('--barriers');
 const workerRoute=process.argv.includes('--worker-route');
-const workerWorld=process.argv.includes('--worker-world');
-const fixture=workerWorld||workerRoute?'manglares712-civil-farm-palisade':barriers?'desierto712-two-crops-prehire':civil?'sabana714-d3-before-paid-harvest':'gran-rio712-pressure-center-strike';
+const task=process.argv.includes('--water-world')?'water':process.argv.includes('--harvest-world')?'harvest':null;
+const workerWorld=!!task||process.argv.includes('--worker-world');
+const fixture=task==='water'?'manglares712-mid-water':task==='harvest'?'sabana714-mid-harvest':workerWorld||workerRoute?'manglares712-civil-farm-palisade':barriers?'desierto712-two-crops-prehire':civil?'sabana714-d3-before-paid-harvest':'gran-rio712-pressure-center-strike';
 const snapshot=gunzipSync(readFileSync('tests/fixtures/'+fixture+'.json.gz')).toString();
 const server=await createServer({cacheDir:'.cache/astra-vite-motion',optimizeDeps:{noDiscovery:true,include:['three','three/webgpu','three/tsl','three/src/math/Matrix4.js','three/src/math/Vector3.js','three/src/constants.js','three/src/math/Frustum.js','three/src/nodes/core/NodeUtils.js','three/src/math/Quaternion.js','three/addons/libs/ktx-parse.module.js']},server:{host:'127.0.0.1',port:5374,hmr:false},
  plugins:[{name:'audit',configureServer(s){s.middlewares.use('/probe.html',(_,res)=>{res.setHeader('content-type','text/html');res.end('<!doctype html><link rel="icon" href="data:,"><title>Animal motion</title>');});}}]});
@@ -20,10 +21,10 @@ try{
  page.on('pageerror',e=>console.error(e.message));
  page.on('console',e=>{if(e.type()==='error')console.error(e.text().slice(0,600));});
  await page.goto(server.resolvedUrls.local[0]+'probe.html');
- const result=workerWorld||barriers||process.argv.includes('--world')?await page.evaluate(async ({snapshot,barriers,workerWorld})=>{
+ const result=workerWorld||barriers||process.argv.includes('--world')?await page.evaluate(async ({snapshot,barriers,workerWorld,task})=>{
   const {auditObservedWorld}=await import('/tests/browser/observed-world.js');
-  return Promise.race([auditObservedWorld(snapshot,{barriers,workerWorld}),new Promise((_,reject)=>setTimeout(()=>reject(Error('Observed world timeout')),150000))]);
- },{snapshot,barriers,workerWorld}):hosted?await page.evaluate(async ({snapshot,stallWorld})=>{
+  return Promise.race([auditObservedWorld(snapshot,{barriers,workerWorld,task}),new Promise((_,reject)=>setTimeout(()=>reject(Error('Observed world timeout')),150000))]);
+ },{snapshot,barriers,workerWorld,task}):hosted?await page.evaluate(async ({snapshot,stallWorld})=>{
   const {auditHostedMotion}=await import('/tests/browser/hosted-animal-motion.js');
   return auditHostedMotion(snapshot,{stallWorld});
  },{snapshot,stallWorld:process.argv.includes('--stall-world')}):civil?await page.evaluate(async snapshot=>{

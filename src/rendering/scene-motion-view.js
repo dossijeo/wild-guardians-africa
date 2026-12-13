@@ -1,4 +1,5 @@
 import {copyNativeAnimalCropProposal,nativeAnimalStrikeClipAge} from '../world/native-animal-crop-resource.js';
+import {stationaryWorkerProgram} from '../world/native-worker-stationary-program.js';
 import {evaluateRemoteClock} from './remote-presentation-clock.js';
 import {copyNativeGatePresentation} from '../world/native-gate-presentation.js';
 import {copyNativeRoutePresentation} from '../world/native-route-presentation.js';
@@ -7,6 +8,13 @@ import {floorFloat32} from './float32-time.js';
 
 function copyProgram(program){
  const r=program.reference;
+ if(r.kind==='worker-action'||r.kind==='worker-cycle'){
+  const programCopy=stationaryWorkerProgram(program.binding),ref=programCopy.reference;
+  if(r.kind!==ref.kind||r.actorId!==ref.actorId||r.bodyId!==ref.bodyId||r.endTime!==ref.endTime||
+     !sameNativeWorldBoundary(r.worldBoundary,ref.worldBoundary)||!sameNativeWorldBoundary(program.worldBoundary,ref.worldBoundary))
+   throw Error('Invalid stationary worker program');
+  return programCopy;
+ }
  if(r.kind!=='worker-route')return copyNativeAnimalCropProposal(program,r.kind);
  const route=copyNativeRoutePresentation(program.route);
  if(route.motionMode!=='worker'||route.nativeRoute.actorId!==r.actorId||route.endTime!==r.endTime||
@@ -30,8 +38,8 @@ export function createRosterMotionView(feed,{prepare,onRoster,onError}){
    for(const id of attachments)view.refresh(id,true);
   },
   async prepare(packet,signal,pose){
-   const load=packet.gate?feed.prepareGate:packet.route?feed.prepareWorker:null;
-   if(!packet.gate&&!packet.route)return prepare(packet,signal);
+   if(typeof packet.reference.kind!=='string')return prepare(packet,signal);
+   const load=packet.gate?feed.prepareGate:feed.prepareWorker;
    const getPickTime=()=>view.sample(pose.id)?.elapsed??packet.worldBoundary.effectiveTime;
    // Replacing a local owner during compilation cancels that attempt,
    // not the live ticket. Recheck once, even when paused. Further attempts
@@ -107,7 +115,7 @@ export function createSceneMotionView(port,{prepare,onError=console.error,onChan
     const r=slot?.program.reference;
     if(!program&&actors.get(id)?.pose.species!==pose.species)throw Error('Motion program changed species');
     if(!program&&actors.get(id)?.pose.profile!==pose.profile)throw Error('Motion program changed worker profile');
-    if(!r||id!==(r.kind==='worker-route'?'worker-':'animal-')+r.actorId||bodyId!==r.bodyId||ticket!==r.worldBoundary.ticket||
+    if(!r||id!==(typeof r.kind==='string'?'worker-':'animal-')+r.actorId||bodyId!==r.bodyId||ticket!==r.worldBoundary.ticket||
        packet.elapsed<r.worldBoundary.effectiveTime||packet.elapsed>=r.endTime)
      throw Error('Missing or obsolete scene motion program');
     end=Math.max(end,r.endTime);

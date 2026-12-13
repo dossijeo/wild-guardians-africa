@@ -53,6 +53,8 @@ export function createObservedTerrainSupport(residency,terrain){
  function prepareTerrain(packet,signal,ready=null){
   return waitFor(signal,groups=>{
    if(ready&&!ready())return;
+   if(packet?.reference?.kind==='worker-cycle')return terrain.prepareNativeIdleCycle(packet.binding.reference);
+   if(packet?.reference?.kind==='worker-action')return terrain.prepareNativeTaskAction(packet.binding.reference);
    for(const terrainManifest of groups.values()){
     const support=packet?.reference?.kind==='worker-route'?
      terrain.prepareNativeRoute(packet.route,{terrainManifest}):terrain.prepareAnimalCrop(packet,{terrainManifest});

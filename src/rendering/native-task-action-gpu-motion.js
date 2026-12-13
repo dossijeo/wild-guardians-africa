@@ -2,19 +2,19 @@ import {clamp,float,int,uniform} from 'three/tsl';
 import {nativeTaskActionActor,nativeTaskActionRemainingDuration,copyNativeTaskActionReference,nativeTaskActionSuccessor} from '../world/native-task-action-presentation.js';
 import {nativeEntityNumericId} from '../world/native-entity-id.js';
 import {floorFloat32} from './float32-time.js';
-import {markRemoteClockNode} from './remote-clock-bindings.js';
+import {markObservedClockNode,markRemoteClockNode} from './remote-clock-bindings.js';
 import {createNativeStationaryGpuTransform} from './native-stationary-gpu-transform.js';
 
 // The existing actor's stationary transform and finite clip selector. Geometry,
 // baked matrices and physical time remain with their existing owners. Sampling
 // below is read-only input support; normal drawing evaluates the TSL graph.
-export function createNativeTaskActionGpuMotion({actorId,support,anchorPosition=null,anchorYaw=0,heightOffset=0}={}){
+export function createNativeTaskActionGpuMotion({actorId,support,anchorPosition=null,anchorYaw=0,heightOffset=0,observed=false}={}){
  let reference=copyNativeTaskActionReference(support?.reference);
  const q=reference.request;
  if(support?.kind!=='native-task-action-terrain-support'||support.valid?.()!==true||nativeEntityNumericId(actorId)!==nativeTaskActionActor(q)||![anchorYaw,heightOffset,support.point?.height].every(n=>Number.isFinite(n)&&Number.isFinite(Math.fround(n)))||support.point.x!==reference.origin.x||support.point.z!==reference.origin.z||support.point.at!==reference.startTime||anchorPosition!==null&&![anchorPosition?.x,anchorPosition?.y,anchorPosition?.z].every(n=>Number.isFinite(n)&&Number.isFinite(Math.fround(n)))||reference.motionFlags&56)throw TypeError('Invalid native action GPU support');
  const f=Math.fround,duration=floorFloat32(q.duration),span=nativeTaskActionRemainingDuration(q),remaining=floorFloat32(span),initial=floorFloat32(q.initialElapsed??0),kind=q.actionKind,clipNames=Object.freeze(kind==='initial'?['Plant','Water']:kind==='water'?['Water']:kind==='repair'?['Idle']:['Harvest']);
  if(q.duration>0&&duration===0)throw RangeError('Native action duration cannot be projected');
- const clockNode=markRemoteClockNode(uniform(0),'relative',reference.startTime,null,null,null,null,null,null,null,reference),durationNode=uniform(duration),initialNode=uniform(initial),spanNode=uniform(remaining),timeNode=clamp(initialNode.add(clamp(clockNode,float(0),spanNode)),float(0),durationNode),fraction=kind==='repair'?float(0):timeNode.div(durationNode),progress=fraction.mul(float(7.2)),clipNode=kind==='initial'?progress.lessThan(float(3.8)).select(int(0),int(1)):int(0),stationary=createNativeStationaryGpuTransform({origin:reference.origin,height:support.point.height,heading:q.heading,anchorPosition,anchorYaw,heightOffset,label:'action'}),{bindingAnchor}=stationary,phases=new Map();
+ const clockNode=observed?markObservedClockNode(uniform(0),reference.startTime,reference.endTime):markRemoteClockNode(uniform(0),'relative',reference.startTime,null,null,null,null,null,null,null,reference),durationNode=uniform(duration),initialNode=uniform(initial),spanNode=uniform(remaining),timeNode=clamp(initialNode.add(clamp(clockNode,float(0),spanNode)),float(0),durationNode),fraction=kind==='repair'?float(0):timeNode.div(durationNode),progress=fraction.mul(float(7.2)),clipNode=kind==='initial'?progress.lessThan(float(3.8)).select(int(0),int(1)):int(0),stationary=createNativeStationaryGpuTransform({origin:reference.origin,height:support.point.height,heading:q.heading,anchorPosition,anchorYaw,heightOffset,label:'action'}),{bindingAnchor}=stationary,phases=new Map();
  let disposed=false,sealed=false;
  const valid=()=>!disposed&&support.valid()===true;
  function check(){if(disposed)throw Error('Native action GPU motion disposed');}

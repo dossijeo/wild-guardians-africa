@@ -1,4 +1,5 @@
 import {WORKER_SPATIAL_PROFILE} from '../world/wild-engine/spatial-movement-profiles.js';
+import {stationaryWorkerProgram} from '../world/native-worker-stationary-program.js';
 import {urgentWork} from './locomotion.js';
 import {contractExpired,PROFILES} from './workforce.js';
 import {isIntactRepairTarget,isRuinedSolidRepairTarget} from './rules.js';
@@ -21,14 +22,25 @@ export function createNativeIntentProduction({state,planner,presentation='draw',
  // These tables are immutable snapshots already produced by the native
  // commit. Retaining them on the worker gives a late visitor the whole
  // remaining corridor (including gate curves) without a second plan.
- const routes=presentation==='none'?new WeakMap():null;
+ const programs=presentation==='none'?new WeakMap():null;
  function workerProgram(worker,body,at){
-  const program=routes?.get(worker);
-  if(!program)return null;
+  if(!programs)return null;
+  const marker=worker.nativeRouteAdmission;
+  let program=programs.get(worker);
+  // Inspect a stationary binding only on demand. A simulation without a
+  // subscriber never constructs it for Draw. This includes restored bodies.
+  if(!program){
+   const binding=marker==='native-action'?planner.nativeTaskActionBinding(worker.id):
+    marker==='native-idle'?planner.nativeIdleCycleBinding(worker.id):null;
+   if(!binding)return null;
+   program=stationaryWorkerProgram(binding);
+   programs.set(worker,program);
+  }
   const {reference:r,route}=program;
-  if(r.bodyId!==body||at<route.startTime||at>=route.endTime||
-     !planner.nativeRouteExecution(route.nativeRoute.routeHandle)){
-   routes.delete(worker);
+  if(r.bodyId!==body||at<r.worldBoundary.effectiveTime||at>=r.endTime||
+     (route?!planner.nativeRouteExecution(route.nativeRoute.routeHandle):
+      marker!==(r.kind==='worker-cycle'?'native-idle':'native-action'))){
+   programs.delete(worker);
    return null;
   }
   return program;
@@ -304,14 +316,14 @@ export function createNativeIntentProduction({state,planner,presentation='draw',
     }
     if(wakeKey!==undefined&&['unsupported','blocked'].includes(result.status))rejectedRuins.set(request.actorId,wakeKey);else rejectedRuins.delete(request.actorId);
     last={actorId:request.actorId,kind:request.kind,status:result.status,...(result.status==='committed'?{publicationSequence:publicationSequence()}:{}),...(result.error?{error:String(result.error)}:{})};
-    if(routes&&result.status==='committed'&&typeof request.actorId==='string'&&request.actorId.startsWith('worker-')){
+    if(programs&&result.status==='committed'&&typeof request.actorId==='string'&&request.actorId.startsWith('worker-')){
      const worker=state.workers.find(w=>w.id===request.actorId);
      const route=result.resources?.presentation;
      if(worker&&route?.motionMode==='worker'){
       const reference=Object.freeze({kind:'worker-route',actorId:route.nativeRoute.actorId,bodyId:bodyId(worker.id),
        worldBoundary:route.worldBoundary,endTime:route.endTime});
-      routes.set(worker,Object.freeze({reference,worldBoundary:route.worldBoundary,route}));
-     }else if(worker)routes.delete(worker);
+      programs.set(worker,Object.freeze({reference,worldBoundary:route.worldBoundary,route}));
+     }else if(worker)programs.delete(worker);
     }
     lastAnimalMotion=result.status==='committed'?(result.nativeAnimalCropRouteBinding??result.nativeAnimalCropStrikeBinding??null):null;
     lastHomeArrival=result.status==='committed'?(result.nativeHomeArrivalBinding??null):null;

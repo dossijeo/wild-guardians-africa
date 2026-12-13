@@ -4,7 +4,7 @@ import {createConfirmedStateReceiver} from '../../src/simulation/confirmed-state
 import {deserializeConfirmedState} from '../../src/simulation/confirmed-live-state.js';
 import {savedNativeAuthorityOptions} from '../../src/simulation/native-authority-checkpoint.js';
 
-export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=false}={}){
+export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=false,task=null}={}){
  const session='observed-world',state=deserializeConfirmedState(snapshot);
  const errors=[],events=[],report=e=>errors.push(String(e?.message??e));
  const {port1,port2}=new MessageChannel(),canvas=document.createElement('canvas');
@@ -26,6 +26,11 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
    await wait(50);
   }
  }
+ function stationaryAt(p,time){
+  const cycle=p.workers?.stationary?.[0];
+  return !!cycle&&time>=cycle.start&&time<cycle.end&&Math.abs(cycle.age-(time-cycle.start))<1e-5&&
+   p.motion?.elapsed===time&&p.observedBindings>0;
+ }
  let latest;
  async function inspect(){
   const p=await gpu.inspect(),draw=p.drawExecution?.consumer;
@@ -36,6 +41,29 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
   await gpu.ready;
   const first=await runtime.start();
   runtime.observeSceneMotion(port1,{workers:workerWorld});
+  if(task){
+   const expected=task==='water'?'Water':'Harvest';
+   await until(()=>state.workers[0].nativeRouteAdmission==='native-action'&&state.elapsed>first.elapsed);
+   const pause=await runtime.submit({kind:'pause',reason:'menu'});
+   const action={...state.workers[0].nativeTaskAction};
+   await until(async()=>{
+    const p=await inspect(),program=p.workers?.stationary?.[0];
+    return program?.clip===expected&&stationaryAt(p,pause.elapsed)&&
+      Math.abs(program.end-pause.elapsed-(action.duration-action.elapsed))<1e-5;
+   });
+   const held=latest;
+   await runtime.submit({kind:'resume',reason:'menu'});
+   const count=type=>events.filter(e=>e.type===type).length;
+   await until(()=>count(task==='water'?'WaterSatisfied':'CrateDelivered')===1);
+   await until(()=>state.workers[0].nativeRouteAdmission==='native-idle');
+   const stopped=await runtime.submit({kind:'pause',reason:'menu'});
+   await until(async()=>{
+    const p=await inspect();
+    return ['Idle','Alert'].includes(p.workers?.stationary?.[0]?.clip)&&stationaryAt(p,stopped.elapsed);
+   });
+   if(errors.length||latest.gpuErrors||count('CropPicked')!==(task==='water'?0:1))throw Error('Observed task failed '+JSON.stringify(errors));
+   return {task,action,held,final:latest,water:count('WaterSatisfied'),picked:count('CropPicked'),delivered:count('CrateDelivered'),errors};
+  }
   if(workerWorld){
    const pause=await runtime.submit({kind:'pause',reason:'menu'});
    await until(async()=>{
@@ -54,7 +82,7 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
    if(closing.elapsed>=42)throw Error('Missed motor window '+closing.elapsed);
    await until(async()=>{
     const p=await inspect();
-    return !p.workers.native&&p.observedBindings>0&&p.motion?.elapsed===closing.elapsed&&
+    return stationaryAt(p,closing.elapsed)&&p.observedBindings>=held.observedBindings&&
       p.gate>0&&p.gate<1&&Math.abs(p.observedGates?.[0]?.opening-p.gate)<1e-5;
    });
    const motor=latest;
@@ -63,7 +91,7 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
    const stopped=await runtime.submit({kind:'pause',reason:'menu'});
    await until(async()=>{
     const p=await inspect();
-    return p.workerStatus==='idle'&&p.gate===0&&!p.workers.native&&!p.workers.nativePreparing&&p.observedBindings===0&&p.motion?.elapsed===stopped.elapsed;
+    return p.workerStatus==='idle'&&p.gate===0&&stationaryAt(p,stopped.elapsed)&&!p.observedGates&&!p.workers.nativePreparing;
    });
    if(errors.length||latest.gpuErrors)throw Error('Observed worker failed '+JSON.stringify(errors));
    return {held,moving,motor,final:latest,errors};
