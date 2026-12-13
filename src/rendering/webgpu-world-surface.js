@@ -1525,12 +1525,14 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       const finishedRigs=finishedRows?await Promise.all((gateFinish?.finishedStrike?[gateFinish.finishedStrike]:cropWave.finished).map(({proof})=>roster.prepareRecoveredStationaryCrop(proof.reference,
         {signal:ownerSignal,isCurrent:gateFinish?.finishedStrike?stationaryGateCurrent:waveCurrent}))):[];
       const stationarySuccessor=cropWave?.strikeSuccessor||departing;
-      const stationaryRigs=waitingBirth||pendingBirth||stationarySuccessor?await Promise.all([
-        ...(cropWave.waiting?.bodies??[]).map(row=>roster.prepareRecoveredStationaryCrop(row,
-          {signal:ownerSignal,isCurrent:waveCurrent,waiting:true})),
-        ...(pendingBirth||stationarySuccessor?cropWave.pending.map(req=>roster.prepareRecoveredStationaryCrop(req,
-          {signal:ownerSignal,isCurrent:waveCurrent,pending:true})):[])
-      ]):null;
+      // Pending and waiting bodies can share a frame with acquired routes.
+      // A saved attack has its own clip and must not be changed to locomotion.
+      const stationarySources=[
+        ...(cropWave?.waiting?.bodies??[]).map(row=>[row,{waiting:true}]),
+        ...(cropWave?.pending??[]).filter(req=>!req.restore).map(req=>[req,{pending:true}])
+      ];
+      const stationaryRigs=stationarySources.length?await Promise.all(stationarySources.map(([row,mode])=>
+        roster.prepareRecoveredStationaryCrop(row,{signal:ownerSignal,isCurrent:waveCurrent,...mode}))):null;
       const pendingNightRig=pendingNightApproach?await roster.prepareRecoveredStationaryCrop(pendingNightApproach,
         {signal:ownerSignal,isCurrent:pendingNightCurrent,pending:true}):null;
       // The static replay may already have admitted the scene without the typed rig.
@@ -1653,13 +1655,13 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     opening.witness=witness;
     return rendered;
    }
-   const stationaryBodies=recoveredPendingNightApproach??recoveredFinishedWave??(recoveredStationaryWave?.rigs?recoveredStationaryWave:null);
-   if(stationaryBodies){
-    const {rigs}=stationaryBodies;
+   if(recoveredPendingNightApproach||recoveredFinishedWave||recoveredStationaryWave?.rigs){
+    const groups=[recoveredPendingNightApproach,recoveredFinishedWave,recoveredStationaryWave].filter(group=>group?.rigs);
+    const rigs=groups.flatMap(group=>group.rigs);
     if(rigs.some(rig=>!rig.current()))throw Error('Recovered stationary animal rig changed before draw');
     const {rendered,complete}=captureRecoveredStationaryBodies(renderer.backend,rigs.map(rig=>rig.root),camera,renderScene);
     if(rendered&&!complete)throw Error('Recovered stationary animal was not drawn');
-    stationaryBodies.drawn=rendered&&complete;
+    for(const group of groups)group.drawn=rendered&&complete;
     return rendered;
    }
    if(recoveredGuardian){

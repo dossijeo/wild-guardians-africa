@@ -23,9 +23,12 @@ const liveEnclosure=enclosure&&!restoredWave;
 const cancelRig=process.env.QA_CANCEL_RIG==='1';
 if(cancelRig&&!enclosure)throw Error('Use an enclosure fixture to test retirement');
 const mixed=process.env.QA_WAVE_MIXED==='1';
-const waiting=mixed||process.env.QA_WAVE_WAIT==='1';
+const requestCut=process.env.QA_LOSE_WAVE_REQUEST;
+if(requestCut&&(!['opening','retarget'].includes(requestCut)||mixed||cancelRig))throw Error('Use one wave request cut');
+const retarget=requestCut==='retarget';
+const waiting=!!requestCut||mixed||process.env.QA_WAVE_WAIT==='1';
 const menuCamera=waiting&&process.env.QA_FREE_CAMERA==='1';
-const nearCamera=waiting&&process.env.QA_NEAR_CAMERA==='1';
+const nearCamera=!!requestCut||waiting&&process.env.QA_NEAR_CAMERA==='1';
 if(nearCamera&&menuCamera)throw Error('Use either a fixed or a live camera');
 if(waiting&&(gate||enclosure))throw Error('Choose a single wave fixture');
 const wave=gate||enclosure||waiting||process.env.QA_WAVE==='1';
@@ -36,6 +39,8 @@ const expected=wave?JSON.parse(gunzipSync(readFileSync(waiting?'tests/fixtures/s
 // The regression buys the second center and applies pre-existing damage before birth.
 // The regression checks full snapshot equality with this input, including the native checkpoint.
 // Same checkpoint with the distant plant still alive during the purchase.
+if(retarget)for(const p of expected.plants.filter(p=>Math.hypot(p.x-8,p.z+4)>5)
+ .sort((a,b)=>b.x-a.x||b.z-a.z).slice(0,3))p.alive=true;
 if(mixed){
  const crop=expected.plants.find(p=>p.id==='plant-61');
  assert(crop&&!crop.alive);
@@ -144,7 +149,8 @@ const loseOnSubmit=`
  await window.qaRetreatRecord('replacement',first);
 `;
 replace(startup, "if(startup){const submitted=await publishEncounterMotionStartup({...startup,client:gpuClient,isCurrent});await window.qaRetreatRecord('startup',submitted);"+(forceLoss?loseOnSubmit:'')+"}");
-if(loseDepartures)js+=`
+const loseRequest=loseDepartures||!!requestCut;
+if(loseRequest)js+=`
  window.qaLoseDepartures=async()=>{
   const owner=world,gpuClient=owner.webGpuWorld.client,autoRecovery=owner.autoGpuRecovery;
   const {wave,gpuErrors}= (await gpuClient.inspect()).drawExecution.consumer;
@@ -204,12 +210,16 @@ const server = await createServer({
         }
       `+phase);
     }
-    if(loseDepartures&&pathname.endsWith('/src/rendering/webgpu-world-surface.js')){
+    if(loseRequest&&pathname.endsWith('/src/rendering/webgpu-world-surface.js')){
       const rig='if(crop){const support=terrainSupport.prepareAnimalCrop(';
       assert.equal(_code.split(rig).length,2);
       return _code.replace(rig,`
-        if(recoveryHold===null&&crop===26&&resources.reference.purpose==='retreat'){
-          console.info('qa-pending '+JSON.stringify(resources.reference));
+        if(recoveryHold===null&&crop===26&&!globalThis.qaLossRequested&&(${retarget?
+          "resources.reference.purpose==='center'&&state.structures.some(s=>s.kind==='center'&&s.status==='collapsing')":
+          requestCut?"resources.reference.worldBoundary.ticket>1&&resources.reference.purpose==='center'":
+          "resources.reference.purpose==='retreat'"})){
+          globalThis.qaLossRequested=true;
+          console.info('qa-pending '+JSON.stringify({...resources.reference,live:state.raid.animals.filter(a=>a.status!=='gone').map(a=>a.id)}));
           // Allow the interrupted job to unwind even when disposal waits on it.
           await new Promise(resolve=>{
             const timeout=setTimeout(resolve,2400);
@@ -279,7 +289,7 @@ const server = await createServer({
       // Rendering still uses the saved camera.
       const point='eye:{...nav.raidView.eye},target:{...nav.raidView.target}';
       assert.equal(_code.split(point).length,2);
-      return _code.replace(point,nearCamera?'eye:{x:4/7,z:76/7},target:{x:0,z:0}':waiting?'eye:{x:1,z:19},target:{x:0,z:0}':'eye:{x:83+20*Math.cos(85*Math.PI/180),z:20*Math.sin(85*Math.PI/180)},target:{x:83,z:0}');
+      return _code.replace(point,retarget?'eye:{x:19*Math.cos(7*Math.PI/8),z:19*Math.sin(7*Math.PI/8)},target:{x:0,z:0}':nearCamera?'eye:{x:4/7,z:76/7},target:{x:0,z:0}':waiting?'eye:{x:1,z:19},target:{x:0,z:0}':'eye:{x:83+20*Math.cos(85*Math.PI/180),z:20*Math.sin(85*Math.PI/180)},target:{x:83,z:0}');
     }
     if(pathname.endsWith('/src/rendering/remote-webgpu-host.js')){
       let source=process.env.QA_TIMESTAMPS?instrumentHost(_code):_code;
@@ -288,7 +298,7 @@ const server = await createServer({
         assert.equal(source.split(point).length,2);
         source=source.replace(point,point+(wave?`
         if(submitted){
-          if(${forceLoss||loseDepartures}&&!metrics.qaFirstFrame)metrics.qaFirstFrame={frame:metrics.nativeFrames,held:active.metadata.recoveredStationaryCropWave,...nativeRouteFrame};
+          if(${forceLoss||loseRequest}&&!metrics.qaFirstFrame)metrics.qaFirstFrame={frame:metrics.nativeFrames,held:active.metadata.recoveredStationaryCropWave,...nativeRouteFrame};
           const refs=nativeRouteFrame.bindings.filter(b=>b.nativeAnimalCrop&&b.semantic==="relative");
           metrics.wave??={seen:{},peak:0};
           const home=nativeRouteFrame.bindings.find(b=>b.nativeHome&&b.semantic==="relative");
@@ -334,7 +344,7 @@ try {
   page.on('console',message=>{if(['warning','error'].includes(message.type())&&receipt.console.length<50) receipt.console.push([message.location(),message.text()]);});
   page.on('response',response=>{if(response.status()>=400) receipt.http.push([response.status(),response.url()]);});
   await page.exposeFunction('qaRetreatRecord',(kind,details)=>{receipt.observations.push({kind,details,at:Date.now()});console.log(kind,details.frame??details.type);});
-  if(loseDepartures)page.on('console',message=>{
+  if(loseRequest)page.on('console',message=>{
     if(receipt.pending||!message.text().startsWith('qa-pending '))return;
     receipt.pending=JSON.parse(message.text().slice(11));
     page.evaluate(()=>window.qaLoseDepartures()).catch(error=>receipt.errors.push(error.message));
@@ -362,8 +372,10 @@ try {
     if(receipt.last?.authority?.fault||receipt.errors.length||receipt.last?.errors) {
       throw Error(receipt.last?.authority?.fault??receipt.errors[0]??receipt.last.errors);
     }
+    if(requestCut&&receipt.observations.some(row=>row.kind==='replacement')&&
+       receipt.last.elapsed>receipt.pending.worldBoundary.effectiveTime+.1)break;
     const pair = startupFrame();
-    if(receipt.last.screen==='game'&&(wave?receipt.observations.some(o=>o.details.type==='RaidEnded'):pair&&receipt.last.elapsed>=26)) break;
+    if(!requestCut&&receipt.last.screen==='game'&&(wave?receipt.observations.some(o=>o.details.type==='RaidEnded'):pair&&receipt.last.elapsed>=26)) break;
     assert(Date.now()-start<(waiting?580000:wave?260000:130000), JSON.stringify(receipt.last).slice(0,512));
     await new Promise(resolve=>setTimeout(resolve,200));
   }
@@ -371,7 +383,27 @@ try {
   receipt.backend=await page.evaluate(()=>window.qaRetreat.backend());
   assert.equal(receipt.backend.backend,'WebGPU');
   assert.equal(receipt.backend.device.adapter.vendor,'nvidia');
-  if(wave) {
+  if(requestCut) {
+    // This probe ends after the recovered group resumes. Other probes
+    // verify the full raid and retirement, without forcing a loss here.
+    const first=receipt.observations.find(row=>row.kind==='replacement')?.details;
+    assert.equal(first?.frame,1);
+    assert.equal(first.clockElapsed,receipt.pending.worldBoundary.effectiveTime);
+    assert.equal(first.held.at,first.clockElapsed);
+    const req=first.held.pending.find(q=>q.actorId===receipt.pending.actorId);
+    for(const k of ['bodyId','requestSequence','x','z','yaw','phase','targetX','targetZ'])assert.equal(req[k],receipt.pending[k],k);
+    const active=new Set(first.bindings.flatMap(b=>b.nativeAnimalCrop?[b.nativeAnimalCrop.actorId]:[]));
+    assert(active.size>0);
+    const ids=[...active,...first.held.pending.map(q=>q.actorId),...(first.held.waiting?.bodies??[]).map(q=>q.actorId),
+      ...first.held.finished.map(q=>q.proof.reference.actorId)];
+    const born=receipt.observations.find(row=>row.details.type==='RaidSpawned').details.raidFacts.actors.map(a=>a.id);
+    assert.equal(new Set(ids).size,ids.length);
+    assert.deepEqual(ids.map(id=>'animal-'+id).sort(),[...receipt.pending.live].sort());
+    assert(receipt.pending.live.every(id=>born.includes(id)));
+    if(!retarget)assert.equal(ids.length,born.length);
+    receipt.terminal=await page.evaluate(()=>window.qaRetreat.terminal());
+    assert(receipt.terminal.clockElapsed>first.clockElapsed);
+  } else if(wave) {
     await validateWave();
   } else {
     await validateEncounter();

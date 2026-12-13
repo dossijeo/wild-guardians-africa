@@ -784,7 +784,7 @@ export function recoveredCropWaveEndpoint(proof,at){
  return ref?.kind===26&&ref.purpose!=='retreat'&&Number.isFinite(at)&&at>=ref.endTime;
 }
 
-function copyCropWaveRecovery(value,world){
+function copyCropWaveRecovery(value,world,posesOnly=false){
  const {cropWave,members}=value;
  if(cropWave?.completedShield!==undefined){
    const {version,raidId,at,pending,finished,completedShield}=cropWave;
@@ -855,7 +855,7 @@ function copyCropWaveRecovery(value,world){
         members.length||pending.length||finished.length||waiting!==undefined||raidSpawnSequence!==undefined||
         unacquired!==undefined||stationary!==undefined||world!==null&&(!world||world.effectiveTime>at):
       unacquired===true?pendingBirthAt===undefined&&world!==null||members.length||!pending.length||finished.length:
-        unacquired!==undefined||!world||at<world.effectiveTime||!members.length&&
+        unacquired!==undefined||!world||at<world.effectiveTime||!members.length&&!(posesOnly&&(waiting||pending.length))&&
           stationary!==true&&(waiting!==undefined||pending.length+finished.length===0||pending.some(ref=>ref?.purpose!=='retreat')||
            finished.some(row=>row?.proof?.reference?.purpose!=='center')))||
     ['ruin','pendingRuin','ruinMotors','encounter','refuge','idleCyclePhases','pendingFlight','guardianFall'].some(key=>value[key]!==undefined))
@@ -921,13 +921,17 @@ export function stationaryDepartures(wave){
 }
 
 export function requiresStationaryCropWaveProof(wave){
- return !!(wave?.unacquired||wave?.stationary||wave?.intermission||wave?.strikeSuccessor||wave?.completedShield||wave?.waitingBirthAt!==undefined);
+ // A wave can contain both acquired clocks and unbound bodies. Neither
+ // group proves the other group's poses at the replacement cut.
+ return !!(wave?.pending?.length||wave?.waiting||wave?.unacquired||wave?.stationary||wave?.intermission||wave?.strikeSuccessor||wave?.completedShield||wave?.waitingBirthAt!==undefined);
 }
 
 export function matchesStationaryCropWaveRecovery(a,b,world){
  if(!requiresStationaryCropWaveProof(b))return a===undefined;
  try{
-   const copy=cropWave=>copyCropWaveRecovery({version:2,members:[],cropWave},world).cropWave;
+   // Group admission has checked uniqueness across all owners. This
+   // projection accompanies the clocks, which are checked independently.
+   const copy=cropWave=>copyCropWaveRecovery({version:2,members:[],cropWave},world,true).cropWave;
    return JSON.stringify(copy(a))===JSON.stringify(copy(b));
  }catch{return false;}
 }

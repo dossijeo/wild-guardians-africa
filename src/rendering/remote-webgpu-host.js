@@ -1143,7 +1143,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
              matchesRecoveredGateOpenings(nativeRouteFrame.recoveredEncounterGateOpenings,encounter.openingGates))&&(!recovered.guardianFall||recoveredGuardian)&&members.every(Boolean)&&
            matchesStationaryCropWaveRecovery(active.metadata.recoveredStationaryCropWave,recovered.cropWave,frameBoundary(active))&&
            matchesRecoveredCropWaveFinishedBodies(active.metadata.recoveredFinishedCropBodies,finishedBodies)&&
-           (!(gateFinish?.finishedStrike||recovered.pendingFlight||(recovered.pendingGateMotion||recovered.pendingWorkers)&&recovered.members.length===0||stationaryWave)||nativeRouteFrame.bindings.length===0)&&
+           (!(gateFinish?.finishedStrike||recovered.pendingFlight||(recovered.pendingGateMotion||recovered.pendingWorkers||stationaryWave)&&recovered.members.length===0)||nativeRouteFrame.bindings.length===0)&&
            matchesRecoveredFlightGateOpenings(nativeRouteFrame.recoveredFlightGateOpenings,recovered.pendingFlight)&&
            (!recovered.refugeGates||nativeRouteFrame.bindings.length===0&&
              matchesRecoveredGateOpenings(nativeRouteFrame.recoveredRefugeGateOpenings,recovered.refugeGates))&&

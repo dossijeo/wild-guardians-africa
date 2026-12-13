@@ -752,6 +752,12 @@ test('the ordinary Sabana pressure plan admits a born rhino at its original radi
   }finally{await run.close();}
 });
 
+// A motion request can end a batch after one step. Bound logical time
+// and attempts independently so a stopped clock still fails.
+function withinWaveBudget(game,start,attempts,seconds=.1){
+  return game.raid&&game.elapsed-start<350&&attempts<350/seconds;
+}
+
 test('an ordinary native wave shares the surviving center without sharing bodies or attack sites',async t=>{
   const state=liveWave();
   for(const plant of state.plants)plant.alive=false;
@@ -793,7 +799,7 @@ test('an ordinary native wave shares the surviving center without sharing bodies
       repository:{async save(value){waitingDisk=serialize(value);}},slotId:state.slotId,checkpointPolicy:{nativeAuthority:true}});
     assert.equal((await waitingSave.request()).saved,true,'The cold save must include the waiting bodies');
     let game=held;
-    for(let i=0;i<1750&&game.raid;i++){
+    for(let i=0,start=game.elapsed;withinWaveBudget(game,start,i);i++){
       game=await advance();
       if(run.faults.length)assert.fail(JSON.stringify({at:game.elapsed,faults:run.faults}));
       await run.present();
@@ -802,7 +808,15 @@ test('an ordinary native wave shares the surviving center without sharing bodies
          active.some(animal=>animal.status==='attacking')&&active.some(animal=>animal.status==='retreating')&&
          active.some(animal=>['entering','walking'].includes(animal.status))){
         const save=createWorkerSaveCoordinator({runtime:{submit:command=>withDraw(run,run.command(command))},
-          repository:{async save(value){disk=serialize(value);}},slotId:state.slotId,checkpointPolicy:{nativeAuthority:true}});
+          repository:{async save(value){
+            const wave=value.workerNativeAuthorityCheckpoint.cropWave;
+            // Interrupt the most recent acquisition without invalidating a
+            // subsequent owner's plan. Keep two retreats so that one
+            // remains acquired alongside the strike and the approach.
+            if(wave.actors.length===4&&wave.acquired.length===wave.actors.length&&
+               wave.actors.filter(a=>a.mode==='retreat').length===2&&
+               wave.actors.find(a=>a.id===wave.acquired.at(-1))?.mode==='retreat')disk=serialize(value);
+          }},slotId:state.slotId,checkpointPolicy:{nativeAuthority:true}});
         assert.equal((await save.request()).saved,true,'Shared center approaches must be restorable');
         actorCount=active.length;
       }
@@ -839,13 +853,12 @@ test('an ordinary native wave shares the surviving center without sharing bodies
   assert(disk,'Expected a save with a center approach, strike and retreats');
   await assertColdWaveHandoff(t,'strike-route-retreat',disk,{actorCount,centerHp:159});
   await assertCenterWaveRecovery(t,disk);
-  // Exercise an explicit pending retreat as well as a pre-order disk.
-  // Route clearance alone is no longer sufficient to force a pending peer.
+  // The pending version omits only the last grant. No younger plan can depend on it.
   const variant=deserialize(disk),checkpoint=variant.workerNativeAuthorityCheckpoint.cropWave;
   assert.equal(checkpoint.version,4);
   assert.deepEqual(new Set(checkpoint.acquired),new Set(checkpoint.actors.map(row=>row.id)));
-  checkpoint.acquired=checkpoint.acquired.filter(id=>id!=='animal-65');
-  await assertCenterWaveRecovery(t,serialize(variant),'animal-65');
+  const departing=checkpoint.acquired.pop();
+  await assertCenterWaveRecovery(t,serialize(variant),departing);
   checkpoint.version=1;
   delete checkpoint.acquired;
   await assertCenterWaveRecovery(t,serialize(variant));
@@ -2610,7 +2623,7 @@ async function assertColdCenterWaiters(t,disk){
     release();
     let game=held;
     const hits=[],gone=[];
-    for(let i=0;i<1800&&game.raid;i++){
+    for(let i=0,start=game.elapsed;withinWaveBudget(game,start,i,step.seconds);i++){
       const result=await withDraw(run,i===0?first:run.command(step),{publish:false});
       if(!i){
         assert.equal(result.stepsExecuted,0);
@@ -3111,8 +3124,21 @@ async function submitRecoveredWave(run,draw,hold,route,recovered,{omitActor}={})
     pending.catch(()=>{});
     await flush();await draw.host.idle();draw.host.present();await pending;
   }
-  const stationary=cropWave.unacquired||cropWave.stationary?cropWave:null;
+  const stationary=cropWave.unacquired||cropWave.stationary||cropWave.pending.length||cropWave.waiting?cropWave:null;
   const finished=recoveredCropWaveFinishedBodies(cropWave);
+  if(cropGroups.length&&stationary){
+    // Acquired clocks are correct in every packet. None can stand in for
+    // the pose of a peer that is still awaiting a movement grant.
+    const rejected=[undefined];
+    for(const rows of [wave=>wave.pending,wave=>wave.waiting?.bodies]){
+      const forged=structuredClone(stationary),[body]=rows(forged)??[];
+      if(body){body.x+=1;rejected.push(forged);}
+    }
+    for(const proof of rejected){
+      await assert.rejects(presentFrame(cropGroups,proof,finished),/Replacement requires its bound worker clock/);
+      await assert.rejects(run.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
+    }
+  }
   await assert.rejects(run.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
   if(finished){
     const forged=finished.map(row=>({...row,bodyId:row.bodyId+1}));
@@ -3166,6 +3192,8 @@ for(const [description,fixture,centers] of [
     if(centers){
       assert.deepEqual(new Set(refs.filter(r=>r.kind===26).map(r=>'structure-'+r.targetId)),new Set(state.structures.map(s=>s.id)));
     }else assert(refs.some(r=>r.purpose==='wall'));
+    // Lose the device after submission, not between commit and presentation.
+    await withDraw(run,run.records.findLast(r=>r.committed&&r.cropBinding).packet.presented,{publish:false});
     const holding=run.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:30});
     run.gpu.device.destroy();
     run.retireResourceEndpoint();
@@ -3323,7 +3351,7 @@ test('terminal loss before the first READY recovers the live center wave without
     assert.equal(witness.worldBoundary,null);
     let game=run.snapshot();
     const hits=[],departures=[];
-    for(let i=0;i<1750&&game.raid;i++){
+    for(let i=0,start=game.elapsed;withinWaveBudget(game,start,i);i++){
       const result=await advance();game=JSON.parse(result.snapshot);
       hits.push(...result.events.filter(event=>event.type==='AnimalLogicalHit'));
       departures.push(...result.presentationJournal.filter(event=>event.kind==='animalGone'));
@@ -3379,6 +3407,8 @@ test('terminal loss before the first READY of a later rhino preserves the acquir
       const gone=result.presentationJournal.find(row=>row.kind==='animalGone');
       if(gone){departure=gone;await withDraw(run,run.drawCropCohort(),{publish:false});}
       await run.present();
+      // Wait at the reported birth even if READY arrives after present().
+      if(birth&&!interrupted)await untilProduction(run,()=>interrupted,{publish:false});
     }
     assert(birth&&departure&&interrupted);
     assert.equal(departure.actorId,'animal-'+prior.actorId);
@@ -3728,7 +3758,7 @@ test('terminal Draw replacement keeps the unassigned bodies of a live center wav
     let game=run.snapshot();
     assert.deepEqual(game.raid.animals.filter(animal=>animal.status==='waiting'),waiting);
     const hits=[],departures=[];
-    for(let i=0;i<1750&&game.raid;i++){
+    for(let i=0,start=game.elapsed;withinWaveBudget(game,start,i);i++){
       const result=await advance();game=JSON.parse(result.snapshot);
       hits.push(...result.events.filter(event=>event.type==='AnimalLogicalHit'));
       departures.push(...result.presentationJournal.filter(event=>event.kind==='animalGone'));
@@ -3820,8 +3850,8 @@ async function assertCenterWaveRecovery(t,disk,blockedActorId=null){
     const hitId='attack-'+binding.attackId,hits=[];
     const continuation=()=>run.records.find(row=>row.committed&&row.acquiredReference?.actorId===binding.reference.actorId&&
       row.acquiredReference.kind===26&&row.acquiredReference.worldBoundary.effectiveTime>frozen.elapsed);
-    // The full group can congest the exit for nearly thirty logical seconds.
-    for(let i=0;i<400&&(!hits.length||!continuation());i++){
+    // Peers can keep the exit reserved across multiple admissions.
+    for(let i=0;withinWaveBudget(run.snapshot(),frozen.elapsed,i,.05)&&(!hits.length||!continuation());i++){
       const result=await advance();
       hits.push(...result.events.filter(event=>event.type==='AnimalLogicalHit'&&event.attackId===hitId));
       await run.present();
@@ -3952,32 +3982,15 @@ for(const interruptedAdvance of [false,true])test(`replacement submits the acqui
     const route=await run.authority.terminalWorkerRoute();
     draw=await drawFixture({capabilities:{nativeAnimalCropVersion:1}},
       {intentControl:{port:channel.port2,session:'production-control',recoveryHold:30}});
-    const {recoveredWorkerRoute:{members,cropWave}}=
+    const {recoveredWorkerRoute:recovered}=
       await run.authority.attachHeldWorkerRoute(channel.port1,'production-control',30,hold,route);
-    assert.equal(cropWave.at,publication.elapsed);
-    assert(members.some(({execution})=>execution.binding.assignmentSequence===source.assignmentSequence&&
+    assert.equal(recovered.cropWave.at,publication.elapsed);
+    assert.deepEqual(recovered.worldBoundary,worldBoundary);
+    assert(recovered.members.some(({execution})=>execution.binding.assignmentSequence===source.assignmentSequence&&
       execution.binding.reference.bodyId===source.reference.bodyId));
-    const cropGroups=members.map(({execution:{binding}})=>{
-      const ref=binding.reference,epoch=ref.worldBoundary.effectiveTime;
-      const buffer=draw.client.device.createBuffer({size:16,usage:72});
-      draw.client.device.queue.writeBuffer(buffer,0,new Float32Array(4));
-      draw.client.registerClockBinding(buffer,{byteOffset:0,epoch,semantic:'relative',nativeAnimalCrop:ref,
-        resourceEnd:ref.kind===26?nativeClockResourceEnd(epoch,ref.endTime):ref.endTime});
-      return {ref,group:draw.client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]})};
-    });
-    await assert.rejects(run.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
-    const frame=draw.frame(3,{nativeWorldBoundary:worldBoundary,
-      clock:{...run.clock,elapsed:cropWave.at,safeUntil:cropWave.at,paused:true,segments:[]}},cropGroups.map(({group})=>group));
-    await withDraw({faults:draw.errors,authority:run.authority,async present(){
-      await flush();await draw.host.idle();draw.host.present();
-    }},frame);
-    const witness=await run.authority.checkHeldDraw(30,hold,route);
+    const witness=await submitRecoveredWave(run,draw,hold,route,recovered);
     const acquired=witness.members.find(row=>row.assignmentSequence===source.assignmentSequence);
     assert.equal(acquired?.relativeTime,0);
-    const pick=captureNativeRoutePickFrame(draw.host.inspect());
-    for(const row of witness.members)assert.equal(pick.getAnimalCropAge(row.nativeAnimalCrop),row.relativeTime);
-    await run.attachRecoveredResources(draw,{cropGroups});
-    assert(run.authority.resumeNativeIntentProduction(hold));
     const resumed=await withDraw(run,run.command(step));
     assert.equal(resumed.stepsExecuted,2);
     assert(Math.abs(resumed.elapsed-publication.elapsed-.1)<1e-10);
@@ -4033,7 +4046,7 @@ async function assertColdWaveHandoff(t,cut,snapshot,{actorCount=8,centerHp}={}){
     assert.equal(held.events.some(event=>event.attackId===strike.attackId),false);
     const hits=[],gone=[],ends=[];
     let sim=state;
-    for(let i=0;sim.raid&&i<1400;i++){
+    for(let i=0,start=sim.elapsed;withinWaveBudget(sim,start,i,.05);i++){
       await withDraw(run,frame);
       frame=null;
       const result=await withDraw(run,run.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false}),{publish:false});
