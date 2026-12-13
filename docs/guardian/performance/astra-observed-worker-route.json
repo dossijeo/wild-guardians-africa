@@ -1,0 +1,91 @@
+{
+  "base": "c6a1192dfbe60f63740aed19e249e56768787a90",
+  "command": "node tools/guardian/audit-astra-motion.mjs --worker-route",
+  "scope": "TSL FloatType render target with worker motion texture and gate curve, five time samples of one packet, no rig or wall mesh",
+  "vendor": "nvidia",
+  "architecture": "turing",
+  "status": {
+    "closed": false,
+    "serial": 1,
+    "sequence": 2,
+    "elapsed": 0.8000000000000005,
+    "count": 1,
+    "requestedPrograms": 1
+  },
+  "worker": "worker-7",
+  "gate": "structure-5",
+  "fields": [
+    "walkPhase",
+    "currentSpeed",
+    "opening"
+  ],
+  "samples": [
+    {
+      "ms": 0,
+      "expected": [
+        0.8980646729469299,
+        0,
+        0.33548369574475106
+      ],
+      "actual": [
+        0.8980646729469299,
+        0,
+        0.3354828953742981
+      ]
+    },
+    {
+      "ms": 200,
+      "expected": [
+        0.8980646729469299,
+        0,
+        0.6688170290780844
+      ],
+      "actual": [
+        0.8980646729469299,
+        0,
+        0.6688161492347717
+      ]
+    },
+    {
+      "ms": 600,
+      "expected": [
+        1.1999992063547222,
+        1.0800000429153442,
+        1
+      ],
+      "actual": [
+        1.199999213218689,
+        1.0800000429153442,
+        1
+      ]
+    },
+    {
+      "ms": 1800,
+      "expected": [
+        2.9999982833865744,
+        1.0800000429153442,
+        1
+      ],
+      "actual": [
+        2.9999983310699463,
+        1.0800000429153442,
+        1
+      ]
+    },
+    {
+      "ms": 3000,
+      "expected": [
+        4.799997319221068,
+        1.0800000429153442,
+        1
+      ],
+      "actual": [
+        4.799997329711914,
+        1.0800000429153442,
+        1
+      ]
+    }
+  ],
+  "elapsed": 3.800000000000003,
+  "errors": []
+}

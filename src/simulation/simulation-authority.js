@@ -4669,7 +4669,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
       return (allowRetired?nativeResourcePreparation?.settleForRecovery():nativeResourcePreparation?.flush())??Promise.resolve(null);
     },
     pendingWaveAdmission,
-    captureAnimalMotion(){
+    captureSceneMotion({workers=false}={}){
       if(closed||presentation!=='none'||!nativeProduction)throw Error('Native motion observation unavailable');
       const clock=planner.nativeCausalClock();
       if(!clock||clock.committedThrough!==game.elapsed)throw Error('Motion observation lacks a committed clock');
@@ -4681,6 +4681,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
        actors.push({id,species,status,bodyId,x,z,yaw:animal.heading??0,phase:animal.motionPhase??0,
          ...(status==='attacking'?{attackId:animal.attackId,animation:animal.animation,attackDuration:animal.attackDuration,attackRemaining:animal.attackRemaining}:{}),
          program:planner.animalMotionProgram(id,bodyId,game.elapsed)});
+      }
+      if(workers)for(const worker of game.workers){
+       const {id,profile,status,x,z}=worker,bodyId=nativeBodies.id(id);
+       if(!bodyId||planner.nativeWorkerHomeInactive(id))continue;
+       actors.push({id,bodyId,profile,status,x,z,yaw:worker.heading??0,phase:worker.walkPhase??0,
+        crateId:worker.crateId??null,running:!!worker.running,gateWaiting:!!worker.gateWaiting,
+        program:nativeProduction.workerProgram(worker,bodyId,game.elapsed)});
       }
       return {sequence,elapsed:game.elapsed,paused:clock.paused,rate:clock.rate,anchorMs:performance.timeOrigin+performance.now(),
         raidId:game.raid?.id??null,actors};

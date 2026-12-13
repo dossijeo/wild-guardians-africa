@@ -1,7 +1,7 @@
 import {int,uniform} from 'three/tsl';
 import {copyNativeShieldCropStop,sameNativeShieldCropStop,copyNativeShieldCropExpiry,sameNativeShieldCropExpiry} from '../world/native-shield-world.js';
 import {attachNativeSourcePresentation} from './native-source-presentation.js';
-import {createAnimalMotionView} from './animal-motion-view.js';
+import {createSceneMotionView} from './scene-motion-view.js';
 import {animalProgramClips,createAnimalProgramMotion} from './animal-program-motion.js';
 import {createNativeStationaryGpuTransform} from './native-stationary-gpu-transform.js';
 import {centerSurvivesStrikes,guardianRetreatWitness,nativeAnimalCropPublicationMatches,nativeFarmBirthRetreatAtOrigin,nativeRetreatBudgetAllowed,nativeCenterPresentationActor,nativeDamagedGatePresentation,nativePendingNightCenterMatches,nativeShelteredCropRaid,nativeShelteredPressureWave,nativeShelteredWaveCenter,nativeWaveApproachRetirement,nativeWaveCropLossRetirement,nativeWaveCropReservationRetirement,nativeWaveRetreatStop} from '../simulation/raids.js';
@@ -709,7 +709,7 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
  function cancelHistoricalMotion(){if(!historyRun)return;for(const value of historyRun.physical)if(entries.get(value.id)===value.entry&&value.entry.actor){const index=discreteHistoricalPhysicsSample(value.samples,experimentalHistoricalMotion.clock.elapsed);value.entry.actor.setHistoricalPose(value.samples[index].poses[0]);value.entry.actor.clearHistoricalPose();}for(const value of historyRun.installed){if(['moving','starting'].includes(value.kind))value.entry.motion.cancelAtStart();if(value.phaseSamples)value.entry.phase.reset();}const cancelled=historyRun;historyRun=null;for(const [id,entry] of cancelled.entries){entry.admissionEpoch=(entry.admissionEpoch??0)+1;if(entry.bakeResource)requestBakedWalk(id,entry);retryDeferredActions(id,entry);}}
  function setHistoricalActors(next){if(closed||historyRun)throw Error('Historical selection is busy');if(!Array.isArray(next)||next.some(id=>typeof id!=='string'||!id)||new Set(next).size!==next.length)throw TypeError('Invalid historical actor selection');selectedIds.splice(0,selectedIds.length,...next);selectedSet.clear();for(const id of next)selectedSet.add(id);for(const [id,entry] of entries){if(!selectedSet.has(id))entry.motionPreparing?.controller.abort();else prepareLateHistoricalMotion(id,entry);}}
  function canBeginImpact(command){if(closed||command?.kind!=='castAttack'||typeof command.id!=='string'||!command.id||typeof command.targetId!=='string'||!command.targetId||provisional.byCommand.has(command.id))return false;const animal=state.raid?.animals.find(a=>a.id===command.targetId),pose=poses.get(animal?.id);return !!entries.get(animal?.id)?.actor&&attackTargetAvailable(state,animal)&&!(pose&&pose.visualTransition!=='recovery-exit')&&!provisional.byTarget.has(animal.id);}
- const view=observed?createAnimalMotionView(motionFeed.port,{prepare:prepareObserved,onError,
+ const view=observed?createSceneMotionView(motionFeed.port,{prepare:prepareObserved,onError,
   onRoster(poses,elapsed){
    observed.elapsed=elapsed;
    observed.animals=poses.map(p=>({...p,heading:p.yaw,motionPhase:p.phase}));

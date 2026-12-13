@@ -6,7 +6,8 @@ import {gunzipSync} from 'node:zlib';
 const {chromium}=createRequire(import.meta.url)(resolve(process.env.PLAYWRIGHT_CORE??'.cache/microevent-qa/node_modules/playwright-core'));
 const civil=process.argv.includes('--civil'),hosted=process.argv.includes('--hosted');
 const barriers=process.argv.includes('--barriers');
-const fixture=barriers?'desierto712-two-crops-prehire':civil?'sabana714-d3-before-paid-harvest':'gran-rio712-pressure-center-strike';
+const workerRoute=process.argv.includes('--worker-route');
+const fixture=workerRoute?'manglares712-civil-farm-palisade':barriers?'desierto712-two-crops-prehire':civil?'sabana714-d3-before-paid-harvest':'gran-rio712-pressure-center-strike';
 const snapshot=gunzipSync(readFileSync('tests/fixtures/'+fixture+'.json.gz')).toString();
 const server=await createServer({cacheDir:'.cache/astra-vite-motion',optimizeDeps:{noDiscovery:true,include:['three','three/webgpu','three/tsl','three/src/math/Matrix4.js','three/src/math/Vector3.js','three/src/constants.js','three/src/math/Frustum.js','three/src/nodes/core/NodeUtils.js','three/src/math/Quaternion.js','three/addons/libs/ktx-parse.module.js']},server:{host:'127.0.0.1',port:5374,hmr:false},
  plugins:[{name:'audit',configureServer(s){s.middlewares.use('/probe.html',(_,res)=>{res.setHeader('content-type','text/html');res.end('<!doctype html><link rel="icon" href="data:,"><title>Animal motion</title>');});}}]});
@@ -82,6 +83,6 @@ try{
    worker.postMessage(data,data.port?[data.port]:[]);
   }),
   new Promise((_,reject)=>setTimeout(()=>reject(Error('Motion audit timed out')),90000))
- ]),{snapshot,rig:process.argv.includes('--remote-rig')?'remote':process.argv.includes('--cold-rig')?'cold':process.argv.includes('--rig')});
+ ]),{snapshot,rig:workerRoute?'worker':process.argv.includes('--remote-rig')?'remote':process.argv.includes('--cold-rig')?'cold':process.argv.includes('--rig')});
  console.log(JSON.stringify(result,null,2));
 }finally{await browser?.close();await server.close();}

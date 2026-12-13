@@ -2,7 +2,7 @@ import {createWorkerHostedRuntime} from '../../src/simulation/worker-hosted-runt
 import {createConfirmedStateReceiver} from '../../src/simulation/confirmed-state-receiver.js';
 import {deserializeConfirmedState} from '../../src/simulation/confirmed-live-state.js';
 import {savedNativeAuthorityOptions} from '../../src/simulation/native-authority-checkpoint.js';
-import {createAnimalMotionView} from '../../src/rendering/animal-motion-view.js';
+import {createSceneMotionView} from '../../src/rendering/scene-motion-view.js';
 
 // A real timer owns all advances. Neither the page nor Draw injects steps.
 export async function auditHostedMotion(snapshot,{stallWorld=false}={}){
@@ -41,7 +41,7 @@ export async function auditHostedMotion(snapshot,{stallWorld=false}={}){
  const ports=[],subscribe=()=>{
   const {port1,port2}=new MessageChannel();
   ports.push(port2);
-  runtime.observeAnimalMotion(port1);
+  runtime.observeSceneMotion(port1);
   return port2;
  };
  let viewer;
@@ -66,13 +66,13 @@ export async function auditHostedMotion(snapshot,{stallWorld=false}={}){
   unread.onmessage=e=>delayed.push(e.data);
   await until(()=>delayed.length>0);
   await wait(150);
-  if(delayed.length!==1||delayed[0].kind!=='animalMotion'||delayed[0].elapsed>=paused.elapsed||state.elapsed!==paused.elapsed)
+  if(delayed.length!==1||delayed[0].kind!=='sceneMotion'||delayed[0].elapsed>=paused.elapsed||state.elapsed!==paused.elapsed)
    throw Error('A silent viewer changed the clock or accumulated traffic');
   const current=subscribe(),received=[];
   current.addEventListener('message',e=>received.push(e.data));
   let loads=0,retired=0;
   // The replacement reads packets but never finishes a single asset load.
-  viewer=createAnimalMotionView(current,{onError:fail,prepare:(_program,signal)=>new Promise(resolve=>{
+  viewer=createSceneMotionView(current,{onError:fail,prepare:(_program,signal)=>new Promise(resolve=>{
    loads++;
    signal.addEventListener('abort',()=>{retired++;resolve(null);},{once:true});
   })});
@@ -96,7 +96,7 @@ export async function auditHostedMotion(snapshot,{stallWorld=false}={}){
    if(worldHits!==hits||worldEnd!==1)throw Error('Visual events lost on catch-up');
   }
   return {...(world?{commands,worldSequence,worldHits,worldEnd,worldDeliveries}:{}),loads,retired,start:first.elapsed,attached,unread:delayed[0].elapsed,replacement:recovery.elapsed,
-   actors:recovery.actors.length,publications:last.sequence-first.sequence+1,delivered,packets:received.filter(p=>p.kind==='animalMotion').length,
+   actors:recovery.actors.length,publications:last.sequence-first.sequence+1,delivered,packets:received.filter(p=>p.kind==='sceneMotion').length,
    fullPrograms:received.flatMap(p=>p.actors??[]).filter(a=>a.program).length,hits,end:last.elapsed,errors};
  }finally{world?.port2.close();viewer?.close();for(const p of ports)p.close();runtime.dispose();}
 }

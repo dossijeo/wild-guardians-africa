@@ -127,10 +127,10 @@ export function createWorkerHostedRuntime({world,confirmedReceiver=null,session,
    resumeNativeIntentProduction(holdId){return nativeProductionRequest('resume',holdId);},
    // Pass through the subscription once. No per-frame relay via Main or
    // Hosted, and no pending command tied to this viewer's lifetime.
-   observeAnimalMotion(port){
+   observeSceneMotion(port,{workers=false}={}){
     if(phase!=='running'||clientOptions.presentation!=='none'||typeof port?.postMessage!=='function')
-     throw Error('Animal motion subscription unavailable');
-    worker.postMessage({kind:'observeAnimalMotion',session,port},[port]);
+     throw Error('Scene motion subscription unavailable');
+    worker.postMessage({kind:'observeSceneMotion',session,port,workers},[port]);
    },
    attachNativeResourcePreparation(port,{recoveryHold}={}){
     if(phase!=='running'||!port||typeof port.postMessage!=='function')return Promise.reject(Error('Native resource attachment unavailable'));

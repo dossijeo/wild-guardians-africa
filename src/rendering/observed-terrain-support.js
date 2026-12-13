@@ -27,7 +27,8 @@ export function createObservedTerrainSupport(residency,terrain){
     try{
      if(signal.aborted)return cancel();
      for(const terrainManifest of groups.values()){
-      const support=terrain.prepareAnimalCrop(packet,{terrainManifest});
+      const support=packet?.reference?.kind==='worker-route'?
+       terrain.prepareNativeRoute(packet.route,{terrainManifest}):terrain.prepareAnimalCrop(packet,{terrainManifest});
       if(support?.valid())return finish(null,support);
      }
     }catch(error){finish(error);}

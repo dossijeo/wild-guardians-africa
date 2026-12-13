@@ -175,13 +175,10 @@ test('production Worker restores and finishes a wave from commands alone, with n
  await playWave(submit,JSON.parse(snapshot));
 });
 
-test('a late viewer receives current native programs and a slow rig never delays or resurrects an attack',{timeout:60000},async t=>{
- const {client,submit,snapshot}=await simulationWorker(t);
- const {createAnimalMotionView}=await import('../src/rendering/animal-motion-view.js');
+async function motionTerrain(t,snapshot){
  const {createSpatialGameSession}=await import('../src/world/wild-engine/spatial-game-session.js');
  const {createWebGpuTerrainResidency}=await import('../src/rendering/webgpu-terrain-residency.js');
  const {createConfirmedTerrainSupport}=await import('../src/rendering/confirmed-terrain-support.js');
- const {createAnimalProgramMotion}=await import('../src/rendering/animal-program-motion.js');
  const {Scene,MeshBasicMaterial,DoubleSide}=await import('three');
  const game=JSON.parse(snapshot),world=createSpatialGameSession(wasm,game,{loaded:()=>new Map(),onData(){}});
  const scene=new Scene(),material=new MeshBasicMaterial({side:DoubleSide});
@@ -195,9 +192,17 @@ test('a late viewer receives current native programs and a slow rig never delays
  }
  const terrain=createConfirmedTerrainSupport({residency});
  t.after(()=>{terrain.dispose();residency.dispose();material.dispose();world.dispose();});
+ return {terrain,residency,manifest};
+}
+
+test('a late viewer receives current native programs and a slow rig never delays or resurrects an attack',{timeout:60000},async t=>{
+ const {client,submit,snapshot}=await simulationWorker(t);
+ const {createSceneMotionView}=await import('../src/rendering/scene-motion-view.js');
+ const {createAnimalProgramMotion}=await import('../src/rendering/animal-program-motion.js');
+ const {terrain,manifest}=await motionTerrain(t,snapshot);
  const first=await submit({kind:'snapshot'});
  const {port1,port2}=new MessageChannel();
- client.observeAnimalMotion(port1);
+ client.observeSceneMotion(port1);
  // Do not start the viewer until the Worker has advanced. Only one packet
  // can be queued in the port. The next one must skip directly to the live cut.
  const next=await submit({...step,steps:5});
@@ -208,7 +213,7 @@ test('a late viewer receives current native programs and a slow rig never delays
  const received=[],faults=[],loaded=new Set();
  let release,late,disposed=false;
  port2.addEventListener('message',({data})=>received.push(data));
- const view=createAnimalMotionView(port2,{onError:error=>faults.push(error),
+ const view=createSceneMotionView(port2,{onError:error=>faults.push(error),
   async prepare(program,signal){
    const {reference:r}=program;
    assert(!loaded.has(r.worldBoundary.ticket),'unchanged program uploaded twice');
@@ -271,7 +276,7 @@ test('a late viewer receives current native programs and a slow rig never delays
  replacement.port2.onmessage=({data})=>fresh.push(data);
  t.after(()=>replacement.port2.close());
  const advancing=submit(step);
- client.observeAnimalMotion(replacement.port1);
+ client.observeSceneMotion(replacement.port1);
  const committed=await advancing;
  events.push(...committed.events);
  await until(()=>view.status().closed&&fresh.length);
@@ -619,9 +624,9 @@ test('an active worker can buy a gate and resume its partial opening from the re
 
 test('a passive visitor keeps live programs while eleven animals leave the wave',{timeout:120000},async t=>{
  const {client,submit}=await simulationWorker(t,disk('savanna-pressure-wait'));
- const {createAnimalMotionView}=await import('../src/rendering/animal-motion-view.js');
+ const {createSceneMotionView}=await import('../src/rendering/scene-motion-view.js');
  const {port1,port2}=new MessageChannel(),faults=[],prepared=new Set(),departures=new Set();
- const view=createAnimalMotionView(port2,{onError:error=>faults.push(error),
+ const view=createSceneMotionView(port2,{onError:error=>faults.push(error),
   prepare:async({reference})=>{
    const key=[reference.actorId,reference.bodyId,reference.worldBoundary.ticket].join('/');
    assert(!prepared.has(key),'viewer recreated the same active program '+key);
@@ -630,7 +635,7 @@ test('a passive visitor keeps live programs while eleven animals leave the wave'
   }});
  t.after(()=>view.close());
  await submit({kind:'snapshot'});
- client.observeAnimalMotion(port1);
+ client.observeSceneMotion(port1);
  let ended=false;
  for(let i=0;i<150&&!ended;i++){
   const result=await submit({...step,steps:8});
@@ -647,4 +652,128 @@ test('a passive visitor keeps live programs while eleven animals leave the wave'
  assert.deepEqual(faults,[]);
  assert.equal(view.status().count,0);
  assert.equal(view.status().closed,false);
+});
+
+test('late scene subscription samples a worker and its gate together with no per-frame commands',{timeout:90000},async t=>{
+ const {client,submit,snapshot}=await simulationWorker(t,disk('manglares712-civil-farm-palisade'));
+ const {createSceneMotionView}=await import('../src/rendering/scene-motion-view.js');
+ const {createObservedTerrainSupport}=await import('../src/rendering/observed-terrain-support.js');
+ const {createNativeGpuMotion}=await import('../src/rendering/native-gpu-motion.js');
+ const {sampleNativeGateOpening}=await import('../src/world/native-gate-presentation.js');
+ const {terrain,residency}=await motionTerrain(t,snapshot);
+ const observer=createObservedTerrainSupport(residency,terrain);
+ const initial=await submit(step),first=JSON.parse(initial.snapshot);
+ const {port1,port2}=new MessageChannel(),faults=[],packets=[],loads=[];
+ const id=first.workers[0].id;
+ client.observeSceneMotion(port1,{workers:true});
+ port2.addEventListener('message',({data})=>packets.push(data));
+ let release,retired=false;
+ const view=createSceneMotionView(port2,{onError:error=>faults.push(error),
+  async prepare(program,signal){
+   const support=await observer.prepareTerrain(program,signal);
+   const motion=createNativeGpuMotion({actorId:id,support,observed:true});
+   const index=loads.push({program,signal});
+   if(index===2)await new Promise(r=>{release=r;});
+   return {motion,valid:support.valid,dispose(){motion.dispose();if(index===2)retired=true;}};
+  }});
+ t.after(()=>{release?.();view.close();});
+ async function until(fn){
+  for(let i=0;i<2000;i++){
+   if(faults.length)throw faults[0];
+   if(fn())return;
+   await new Promise(resolve=>setTimeout(resolve,1));
+  }
+  assert.fail('Missing worker program '+JSON.stringify(view.status()));
+ }
+ await until(()=>view.sample(id)?.resource);
+ const start=view.clock(),[{program}]=loads;
+ assert.equal(program.reference.kind,'worker-route');
+ const [gate]=program.route.gates;
+ assert.equal(gate.entityId,'structure-5');
+ const read=absolute=>{
+  const {elapsed,resource}=view.sample(id,absolute);
+  return {...resource.motion.sample(elapsed),gate:sampleNativeGateOpening(gate,elapsed)};
+ };
+ const a=read(start.anchorAbsoluteMs),b=read(start.anchorAbsoluteMs+200);
+ assert(a.gate>0&&a.gate<b.gate&&b.gate<1);
+ assert.equal(packets.length,1);
+ const advanced=await submit({...step,steps:2});
+ const current=JSON.parse(advanced.snapshot);
+ assert(Math.abs(current.structures.find(s=>s.id===gate.entityId).gateOpen-b.gate)<1e-5);
+ assert(Math.hypot(current.workers[0].x-b.x,current.workers[0].z-b.z)<1e-4);
+ const pause=await submit({kind:'pause',reason:'menu'});
+ await until(()=>view.clock().paused);
+ assert.equal(view.clock().elapsed,pause.elapsed);
+ assert.deepEqual(read(view.clock().anchorAbsoluteMs),read(view.clock().anchorAbsoluteMs+5000));
+ assert.equal(loads.length,1);
+ await submit({kind:'resume',reason:'menu'});
+ await until(()=>!view.clock().paused);
+ for(let i=0;i<45&&!release;i++){
+  const next=await submit({...step,steps:8});
+  if(next.elapsed>35)break;
+ }
+ await until(()=>release);
+ assert(loads[0].signal.aborted);
+ for(let i=0;i<20&&!loads[1].signal.aborted;i++)await submit({...step,steps:8});
+ await until(()=>loads[1].signal.aborted);
+ release();
+ await until(()=>retired);
+ assert.deepEqual(faults,[]);
+});
+
+test('one scene clock retires Farm during an incursion and keeps Home and the animal independent',{timeout:90000},async t=>{
+ const {live,advance,cut,before,serialize,state}=await buyGateDuringFarm(t,0);
+ await live.dispatch({...advance,steps:6});
+ const stored=prepareWorkerCheckpoint(await live.dispatch(cut),{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:1});
+ assert(stored.saved,stored.reason);
+ const {client,submit}=await simulationWorker(t,serialize(stored.state));
+ const {createSceneMotionView}=await import('../src/rendering/scene-motion-view.js');
+ const {port1,port2}=new MessageChannel(),faults=[],loads=[];
+ let latest;
+ port2.addEventListener('message',({data})=>{latest=data;});
+ const view=createSceneMotionView(port2,{onError:error=>faults.push(error),
+  prepare(program,signal){
+   loads.push({program,signal});
+   return {};
+  }});
+ t.after(()=>view.close());
+ const until=async fn=>{
+  for(let i=0;i<2000;i++){
+   if(faults.length)throw faults[0];
+   if(fn())return;
+   await new Promise(resolve=>setTimeout(resolve,1));
+  }
+  assert.fail('Missing mixed roster '+JSON.stringify(view.status()));
+ };
+ await submit(advance);
+ client.observeSceneMotion(port1,{workers:true});
+ const id=before.id;
+ await until(()=>view.sample(id)?.resource);
+ const first=view.sample(id,latest.anchorMs);
+ assert.equal(first.reference.kind,'worker-route');
+ const farm=loads[0];
+ let mixed=false,returned=false;
+ for(let i=0;i<100&&!returned;i++){
+  const result=await submit({...advance,steps:2});
+  const current=JSON.parse(result.snapshot),worker=current.workers[0];
+  const animal=current.raid?.animals.find(a=>a.status!=='gone');
+  if(!mixed&&worker.nativeRouteAdmission==='native-home'&&animal){
+   await until(()=>view.sample(id)?.resource&&view.sample(animal.id)?.resource);
+   assert(farm.signal.aborted);
+   const home=view.sample(id,latest.anchorMs),beast=view.sample(animal.id,latest.anchorMs);
+   assert.equal(home.pose.status,'fleeing');
+   assert.equal(home.pose.bodyId,first.pose.bodyId);
+   assert.notEqual(home.reference.worldBoundary.ticket,first.reference.worldBoundary.ticket);
+   assert.notEqual(home.pose.bodyId,beast.pose.bodyId);
+   assert.equal(home.elapsed,beast.elapsed);
+   mixed=true;
+  }
+  if(mixed&&worker.status==='home'){
+   await until(()=>!view.sample(id));
+   assert(animal&&view.sample(animal.id));
+   returned=true;
+  }
+ }
+ assert(mixed&&returned);
+ assert.deepEqual(faults,[]);
 });

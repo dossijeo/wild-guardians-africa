@@ -195,8 +195,8 @@ self.onmessage=async({data})=>{
   }
   if(data?.session!==session||!runtime)throw Error('Invalid runtime host session');
   if(data.kind==='dispose'){nativeRecoveryHold?.waiting?.reject(Error('Native recovery disposed'));nativeRecoveryHold=null;if(monitor!==null)clearInterval(monitor);if(recoveryTimer!==null)clearTimeout(recoveryTimer);recoveryWatchdog?.dispose();recoveryWatchdog=null;recoveryReplay?.dispose();visualStream?.fail(Error('Simulation authority disposed'));recoveryJournal?.dispose();snapshotPreparation?.clear();snapshotPreparation=null;recoveryBase=null;recoveryBaseBytes=0;runtime.dispose();inputRouter.clear();runtime=null;close();return;}
-   if(data.kind==='observeAnimalMotion'){
-    try{authorityClient.observeAnimalMotion(data.port);}
+   if(data.kind==='observeSceneMotion'){
+    try{authorityClient.observeSceneMotion(data.port,{workers:data.workers===true});}
     catch(error){
      try{data.port?.postMessage({kind:'motionError',message:String(error.message??error)});}catch{}
      data.port?.close?.();

@@ -1,8 +1,11 @@
 import * as T from 'three/webgpu';
+import {createGateCurve} from '../../src/rendering/native-gate-gpu-binding.js';
+import {createNativeGpuMotion} from '../../src/rendering/native-gpu-motion.js';
+import {sampleNativeGateOpening} from '../../src/world/native-gate-presentation.js';
 import {vec3} from 'three/tsl';
 import {createSimulationAuthorityClient} from '../../src/simulation/simulation-authority-client.js';
 import {savedNativeAuthorityOptions} from '../../src/simulation/native-authority-checkpoint.js';
-import {createAnimalMotionView} from '../../src/rendering/animal-motion-view.js';
+import {createSceneMotionView} from '../../src/rendering/scene-motion-view.js';
 import {createAnimalProgramMotion} from '../../src/rendering/animal-program-motion.js';
 import {createSpatialGameSession} from '../../src/world/wild-engine/spatial-game-session.js';
 import {createWebGpuTerrainResidency} from '../../src/rendering/webgpu-terrain-residency.js';
@@ -18,9 +21,10 @@ export async function auditMotion(snapshot,rig=false,port){
  const step={kind:'advance',seconds:.1,steps:5,nightFastForward:false};
  await client.ready;
  await submit({kind:'snapshot'});
- const result=await submit(step);
+ const workerRoute=rig==='worker';
+ const result=await submit(workerRoute?{...step,steps:1}:step);
  const {port1,port2}=new MessageChannel();
- client.observeAnimalMotion(port1);
+ client.observeSceneMotion(port1,{workers:workerRoute});
  const wasm=await WebAssembly.compile(await (await fetch(url)).arrayBuffer());
  const world=createSpatialGameSession(wasm,JSON.parse(snapshot),{loaded:()=>new Map(),onData(){}});
  const ground=new T.Scene(),material=new T.MeshBasicMaterial({side:T.DoubleSide});
@@ -50,7 +54,7 @@ export async function auditMotion(snapshot,rig=false,port){
   hooks.push(installRemoteTexturePreparation(renderer,remote),installWebGpuTextureBindingInitialization(renderer),
    installRemoteClockBindings(renderer,remote));
  }else device.addEventListener('uncapturederror',e=>errors.push(e.error.message));
- if(rig){
+ if(rig&&!workerRoute){
   try{return await auditRig({remote,cold:rig==='cold'||!!remote,ground,world,submit,step,renderer,terrain,manifest,residency,errors,snapshot,port2});}
   finally{client.dispose();terrain.dispose();residency.dispose();material.dispose();world.dispose();for(const hook of hooks)hook.dispose();renderer.dispose();remote?.dispose();}
  }
@@ -61,7 +65,13 @@ export async function auditMotion(snapshot,rig=false,port){
  scene.add(quad);
  let packet;
  port2.addEventListener('message',({data})=>{packet=data;});
- const view=createAnimalMotionView(port2,{onError:error=>errors.push(String(error)),prepare(program){
+ const view=createSceneMotionView(port2,{onError:error=>errors.push(String(error)),prepare(program){
+  if(workerRoute){
+   const support=terrain.prepareNativeRoute(program.route,{terrainManifest:manifest});
+   if(!support?.valid())throw Error('Missing corridor');
+   const motion=createNativeGpuMotion({actorId:'worker-'+program.reference.actorId,support,observed:true});
+   return {motion,valid:support.valid,dispose:()=>motion.dispose()};
+  }
   const support=terrain.prepareAnimalCrop(program,{terrainManifest:manifest});
   if(!support?.valid())throw Error('Unconfirmed terrain');
   const gpu=createAnimalProgramMotion(program.reference,support);
@@ -71,6 +81,35 @@ export async function auditMotion(snapshot,rig=false,port){
   for(let i=0;i<500&&!packet&&!errors.length;i++)await new Promise(r=>setTimeout(r,10));
   if(errors.length||packet?.elapsed!==result.elapsed)throw Error('Late subscription failed '+errors);
   const id=kind=>packet.actors.find(a=>a.program?.reference.kind===kind).id;
+  if(workerRoute){
+   const worker=id('worker-route'),first=packet;
+   const [gate]=first.actors.find(a=>a.id===worker).program.route.gates;
+   const {motion}=view.sample(worker,first.anchorMs).resource;
+   const {opening}=createGateCurve(gate,motion.timeNode);
+   mat.colorNode=vec3(motion.walkPhaseNode,motion.currentSpeedNode,opening);
+   renderer.setRenderTarget(target);
+   const samples=[];
+   for(const ms of [0,200,600,1800,3000]){
+    const {age,elapsed}=view.sample(worker,first.anchorMs+ms),pose=motion.sample(elapsed);
+    motion.clockNode.value=age;
+    const expected=[pose.walkPhase,pose.currentSpeed,sampleNativeGateOpening(gate,elapsed)];
+    renderer.render(scene,camera);
+    const pixels=await renderer.readRenderTargetPixelsAsync(target,0,0,8,8);
+    const actual=Array.from(new Float32Array(pixels.buffer,pixels.byteOffset,3));
+    if(!actual.every((v,i)=>Math.abs(v-expected[i])<.0001))throw Error(JSON.stringify({expected,actual,errors}));
+    samples.push({ms,expected,actual});
+   }
+   if(packet!==first||samples[0].actual[2]>=samples[1].actual[2]||samples[0].actual[0]===samples.at(-1).actual[0]||errors.length)
+    throw Error('Stationary worker, gate or extra publication '+JSON.stringify({samples,errors}));
+   const status=view.status();
+   view.close();
+   const after=await submit({...step,steps:30});
+   const state=JSON.parse(after.snapshot),actor=state.workers.find(a=>a.id===worker),last=samples.at(-1).actual;
+   if(Math.abs(actor.walkPhase-last[0])>.0001||Math.abs(state.structures.find(s=>s.id===gate.entityId).gateOpen-last[2])>.0001)
+    throw Error('Shader differs from worker or gate in Game');
+   return {vendor:device.adapterInfo?.vendor,architecture:device.adapterInfo?.architecture,status,worker,gate:gate.entityId,
+    fields:['walkPhase','currentSpeed','opening'],samples,elapsed:after.elapsed,errors};
+  }
   const route=id(26),strike=id(27);
   const samples=[];
   const walk=view.sample(route,packet.anchorMs).resource;

@@ -18,6 +18,21 @@ export function createNativeIntentProduction({state,planner,presentation='draw',
  let closed=false,fault=null,active=null,last=null,lastAnimalMotion=null,lastHomeArrival=null,quiescence=null;
  let retiredEncounterFlight=null;
  let interruptedRepair=null;
+ // These tables are immutable snapshots already produced by the native
+ // commit. Retaining them on the worker gives a late visitor the whole
+ // remaining corridor (including gate curves) without a second plan.
+ const routes=presentation==='none'?new WeakMap():null;
+ function workerProgram(worker,body,at){
+  const program=routes?.get(worker);
+  if(!program)return null;
+  const {reference:r,route}=program;
+  if(r.bodyId!==body||at<route.startTime||at>=route.endTime||
+     !planner.nativeRouteExecution(route.nativeRoute.routeHandle)){
+   routes.delete(worker);
+   return null;
+  }
+  return program;
+ }
  const rejectedRuins=new Map();
  const retriedPreparation=new WeakMap();
  const blockedCropActors=new Set();
@@ -289,6 +304,15 @@ export function createNativeIntentProduction({state,planner,presentation='draw',
     }
     if(wakeKey!==undefined&&['unsupported','blocked'].includes(result.status))rejectedRuins.set(request.actorId,wakeKey);else rejectedRuins.delete(request.actorId);
     last={actorId:request.actorId,kind:request.kind,status:result.status,...(result.status==='committed'?{publicationSequence:publicationSequence()}:{}),...(result.error?{error:String(result.error)}:{})};
+    if(routes&&result.status==='committed'&&typeof request.actorId==='string'&&request.actorId.startsWith('worker-')){
+     const worker=state.workers.find(w=>w.id===request.actorId);
+     const route=result.resources?.presentation;
+     if(worker&&route?.motionMode==='worker'){
+      const reference=Object.freeze({kind:'worker-route',actorId:route.nativeRoute.actorId,bodyId:bodyId(worker.id),
+       worldBoundary:route.worldBoundary,endTime:route.endTime});
+      routes.set(worker,Object.freeze({reference,worldBoundary:route.worldBoundary,route}));
+     }else if(worker)routes.delete(worker);
+    }
     lastAnimalMotion=result.status==='committed'?(result.nativeAnimalCropRouteBinding??result.nativeAnimalCropStrikeBinding??null):null;
     lastHomeArrival=result.status==='committed'?(result.nativeHomeArrivalBinding??null):null;
     if(result.status==='committed-control-failed')throw Error('Native production committed without a live graphical control: '+result.error);
@@ -421,7 +445,7 @@ export function createNativeIntentProduction({state,planner,presentation='draw',
    }
   })();
  }
- return {wake,settleStep,quiesce,resume,isQuiesced:receipt=>!closed&&!fault&&quiescence?.settled===true&&quiescence.receipt===receipt,
+ return {workerProgram,wake,settleStep,quiesce,resume,isQuiesced:receipt=>!closed&&!fault&&quiescence?.settled===true&&quiescence.receipt===receipt,
  // Reacquiring the saved leases changes 'last' without spending a live
  // turn. Keep the pending cursor separate from the publication receipt.
  restoreAnimalTurn(id){restoredTurn=id??null;},

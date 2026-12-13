@@ -1,6 +1,6 @@
 // Passive, replaceable subscription. Receipt bounds the mailbox only. No
 // callback from the viewer can grant, cancel or suspend native execution.
-export function createAnimalMotionPublisher(port){
+export function createSceneMotionPublisher(port,{workers=false}={}){
  let closed=false,outstanding=null,latest=null,next=0;
  function close(reason){
   if(closed)return;
@@ -18,7 +18,7 @@ export function createAnimalMotionPublisher(port){
   const prior=sent?.actors;
   const unchanged=(actor,i)=>{
    const old=prior?.[i];
-   return old&&old.id===actor.id&&old.bodyId===actor.bodyId&&old.species===actor.species&&
+   return old&&old.id===actor.id&&old.bodyId===actor.bodyId&&old.species===actor.species&&old.profile===actor.profile&&old.crateId===actor.crateId&&
     old.program===actor.program&&old.status===actor.status&&
     (actor.program||old.x===actor.x&&old.z===actor.z&&old.yaw===actor.yaw&&old.phase===actor.phase);
   };
@@ -34,11 +34,11 @@ export function createAnimalMotionPublisher(port){
   const delivered=new Map(prior?.map(actor=>[actor.id,actor]));
   const rows=actors.map(({program,...pose})=>{
    const old=delivered.get(pose.id);
-   const same=old&&old.bodyId===pose.bodyId&&old.species===pose.species&&old.program===program;
+   const same=old&&old.bodyId===pose.bodyId&&old.species===pose.species&&old.profile===pose.profile&&old.program===program;
    return {...pose,ticket:program?.worldBoundary.ticket??null,...(!same&&program?{program}:{})};
   });
   outstanding=++next;
-  port.postMessage({kind:'animalMotion',version:1,serial:outstanding,...clock,actors:rows});
+  port.postMessage({kind:'sceneMotion',version:1,serial:outstanding,...clock,actors:rows});
   sent=latest;latest=null;
  }
  port.onmessage=({data})=>{
@@ -51,7 +51,7 @@ export function createAnimalMotionPublisher(port){
  return {close,publish(authority){
   if(closed)return;
   try{
-   latest=authority.captureAnimalMotion();
+   latest=authority.captureSceneMotion({workers});
    flush();
   }catch(error){close(error);}
  }};

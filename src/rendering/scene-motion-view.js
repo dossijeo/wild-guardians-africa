@@ -1,11 +1,26 @@
 import {copyNativeAnimalCropProposal,nativeAnimalStrikeClipAge} from '../world/native-animal-crop-resource.js';
 import {evaluateRemoteClock} from './remote-presentation-clock.js';
+import {copyNativeRoutePresentation} from '../world/native-route-presentation.js';
+import {sameNativeWorldBoundary} from '../world/native-world-boundary.js';
 import {floorFloat32} from './float32-time.js';
+
+function copyProgram(program){
+ const r=program.reference;
+ if(r.kind!=='worker-route')return copyNativeAnimalCropProposal(program,r.kind);
+ const route=copyNativeRoutePresentation(program.route);
+ if(route.motionMode!=='worker'||route.nativeRoute.actorId!==r.actorId||route.endTime!==r.endTime||
+    !sameNativeWorldBoundary(route.worldBoundary,r.worldBoundary)||
+    !sameNativeWorldBoundary(route.worldBoundary,program.worldBoundary)||route.startTime!==route.worldBoundary.effectiveTime)
+  throw Error('Invalid worker motion program');
+ const reference=Object.freeze({kind:r.kind,actorId:r.actorId,bodyId:r.bodyId,
+  worldBoundary:route.worldBoundary,endTime:route.endTime});
+ return Object.freeze({reference,worldBoundary:route.worldBoundary,route});
+}
 
 // The consumer acknowledges a decoded roster, never a pipeline or a frame.
 // Each immutable program can outlive several clock anchors. A superseded
 // preparation cannot become visible, even if its loader ignores cancellation.
-export function createAnimalMotionView(port,{prepare,onError=console.error,onChange=()=>{},onRoster=null}){
+export function createSceneMotionView(port,{prepare,onError=console.error,onChange=()=>{},onRoster=null}){
  let actors=new Map(),serial=0,sequence=-1,elapsed=-1,closed=false,clock=null;
  function retire(slot){
   slot.controller.abort();
@@ -36,7 +51,7 @@ export function createAnimalMotionView(port,{prepare,onError=console.error,onCha
  function receive(packet){
   if(packet?.kind==='motionClosed'){close();return;}
   if(packet?.kind==='motionError')throw Error(packet.message);
-  if(packet?.kind!=='animalMotion'||packet.version!==1||packet.serial!==serial+1||
+  if(packet?.kind!=='sceneMotion'||packet.version!==1||packet.serial!==serial+1||
     !Number.isSafeInteger(packet.sequence)||packet.sequence<sequence||!Number.isFinite(packet.elapsed)||
     packet.elapsed<0||packet.elapsed<elapsed||typeof packet.paused!=='boolean'||!Number.isFinite(packet.anchorMs)||
     !Number.isFinite(packet.rate)||packet.rate<=0||!Array.isArray(packet.actors))
@@ -51,14 +66,15 @@ export function createAnimalMotionView(port,{prepare,onError=console.error,onCha
    let slot=null;
    if(ticket!==null){
     if(program){
-     slot={program:copyNativeAnimalCropProposal(program,program.reference.kind),controller:new AbortController(),resource:null};
+     slot={program:copyProgram(program),controller:new AbortController(),resource:null};
      pending.push(slot);
     }else slot=actors.get(id)?.slot;
     const r=slot?.program.reference;
     if(!program&&actors.get(id)?.pose.species!==pose.species)throw Error('Motion program changed species');
-    if(!r||id!=='animal-'+r.actorId||bodyId!==r.bodyId||ticket!==r.worldBoundary.ticket||
+    if(!program&&actors.get(id)?.pose.profile!==pose.profile)throw Error('Motion program changed worker profile');
+    if(!r||id!==(r.kind==='worker-route'?'worker-':'animal-')+r.actorId||bodyId!==r.bodyId||ticket!==r.worldBoundary.ticket||
        packet.elapsed<r.worldBoundary.effectiveTime||packet.elapsed>=r.endTime)
-     throw Error('Missing or obsolete animal motion program');
+     throw Error('Missing or obsolete scene motion program');
     end=Math.max(end,r.endTime);
    }else if(program)throw Error('Unbound animal motion program');
    next.set(id,{pose,slot});

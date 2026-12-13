@@ -9,7 +9,7 @@ import {bootstrapTerrainPublication} from './terrain-bootstrap-publication.js';
 import {loadAuthoredCenterTemplates} from './authored-center-templates.js';
 import {loadGuardianAuthoredMetadata} from './guardian-authored-metadata.js';
 import {createMainSnapshotEncoder} from './main-thread-snapshot-transport.js';
-import {createAnimalMotionPublisher} from './animal-motion-publisher.js';
+import {createSceneMotionPublisher} from './scene-motion-publisher.js';
 import wasmUrl from '../world/wild-engine/spatial-savanna.wasm?url';
 let authority=null,initializing=false,session=null,dynamicPhysics=false,diagnostics=false,qaAttackDelayMs=0,qaPlantDelayMs=0,qaStructureDelayMs=0,terrainPublication=null,terrainJournalEnabled=false,terrainBootstrapEnabled=false,terrainHistory=null,recoverHistoricalTerrainFailures=false,fatalTerrainError=null,guardianBiome=null,guardianMetadata=null,guardianPlacementEnabled=false,nativeCheckpointsEnabled=false,guardianMetadataReady=null,resultEncoder=null,farVisualQueries=false;
 let publishedFarRevision=null,dispatchFence=null,resultSlot=null;
@@ -54,9 +54,9 @@ self.onmessage=async ({data})=>{
   }
   if(data?.session!==session)throw Error('Simulation session mismatch');
   if(data?.kind==='dispose'){motionViewer?.close();nativeProductionHold=null;terrainPublication?.dispose();authority?.dispose();authority=null;close();return;}
-  if(data.kind==='observeAnimalMotion'){
+  if(data.kind==='observeSceneMotion'){
    motionViewer?.close();
-   motionViewer=createAnimalMotionPublisher(data.port);
+   motionViewer=createSceneMotionPublisher(data.port,{workers:data.workers===true});
    // A concurrent subscription first sees the next committed state.
    if(!executingCommand)motionViewer.publish(authority);
    return;

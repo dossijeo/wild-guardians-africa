@@ -35,7 +35,7 @@ export async function auditObservedWorld(snapshot,{barriers=false}={}){
  try{
   await gpu.ready;
   const first=await runtime.start();
-  runtime.observeAnimalMotion(port1);
+  runtime.observeSceneMotion(port1);
   if(barriers){
    const evidence=[];
    async function confirm(walls){

@@ -378,16 +378,16 @@ test('a passive subscription transfers only the port after startup and does not 
   const send=data=>worker.onmessage({data:{session:'s',...data}});
   const {port1,port2}=new MessageChannel();
   try{
-   assert.throws(()=>runtime.observeAnimalMotion(port1),/unavailable/);
+   assert.throws(()=>runtime.observeSceneMotion(port1),/unavailable/);
    const startup=runtime.start();
    send({kind:'publication',publication:{sequence:1,elapsed:0,events:[]}});
    send({kind:'started',sequence:1,status:{}});
    await startup;
-   if(presentation==='draw')assert.throws(()=>runtime.observeAnimalMotion(port1),/unavailable/);
+   if(presentation==='draw')assert.throws(()=>runtime.observeSceneMotion(port1),/unavailable/);
    else{
-    runtime.observeAnimalMotion(port1);
+    runtime.observeSceneMotion(port1);
     const {data,transfer}=messages.at(-1);
-    assert.deepEqual(data,{session:'s',kind:'observeAnimalMotion',port:port1});
+    assert.deepEqual(data,{session:'s',kind:'observeSceneMotion',port:port1,workers:false});
     assert.equal(transfer.length,1);assert.equal(transfer[0],port1);
    }
    const next=runtime.submit({kind:'setNavigationView'});

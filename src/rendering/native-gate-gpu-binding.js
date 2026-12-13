@@ -11,6 +11,13 @@ import {gateTravelRadians} from '../world/gate-passages.js';
 
 // One rigid leaf on the existing wall mesh. The existing actor clock is shared
 // as data; neither this owner nor its input proxy advances an authoritative motor.
+export function createGateCurve(packet,timeNode,openingNode=null){
+ const duration=floorFloat32(packet.endTime-packet.startTime);
+ const rows=Array.from({length:6},(_,i)=>{const at=Math.min(i,packet.rows.length/2-1)*2;return new Vector2(at===packet.rows.length-2?duration:ceilFloat32(packet.rows[at]-packet.startTime),Math.fround(packet.rows[at+1]));}),knots=uniformArray(rows,'vec2').setName('nativeGateKnots'),count=uniform(packet.rows.length/2,'int');
+ const opening=openingNode??Fn(()=>{const value=knots.element(int(0)).y.toVar();Loop({start:1,end:6},({i})=>{If(i.lessThan(count),()=>{const a=knots.element(i.sub(1)),b=knots.element(i),t=clamp(timeNode.sub(a.x).div(b.x.sub(a.x).max(1e-30)),0,1);value.assign(mix(value,b.y,t));});});return value;})();
+ return {rows,count,opening};
+}
+
 export function createNativeGateGpuBinding({wall,presentation,motion,getPickTime,presentationClock=null,getPresentationTime=null,recoveredOpening=false,damage=null}={}){
  let packet=copyNativeGatePresentation(presentation,{...presentation,recoveredOpening});const installed=motion?.status?.().installed;
  if(packet.worldBoundary&&(installed?.nativeGate?.gateId!==packet.gateId||JSON.stringify(installed.nativeGate.worldBoundary)!==JSON.stringify(packet.worldBoundary)))throw Error('Native gate clock world mismatch');
@@ -25,8 +32,7 @@ export function createNativeGateGpuBinding({wall,presentation,motion,getPickTime
  for(let i=0;i<packet.leafFlags.length;i++)if(packet.leafFlags[i]!==geometry.attributes.wgGateLeaf.array[i])throw Error('Native gate leaf partition mismatch');
  const rest=morphedWallPositions(part.bridge,stages[0].morph);
  if(rest.length!==geometry.attributes.wgGatePosition.array.length||rest.some((v,i)=>v!==geometry.attributes.wgGatePosition.array[i]))throw Error('Native gate damage rest geometry mismatch');
- const root=new Matrix4().fromArray(packet.rootMatrix),hinge=new Vector3().fromArray(packet.hinge);let duration=floorFloat32(packet.endTime-packet.startTime);const rows=Array.from({length:6},(_,i)=>{const at=Math.min(i,packet.rows.length/2-1)*2;return new Vector2(at===packet.rows.length-2?duration:ceilFloat32(packet.rows[at]-packet.startTime),Math.fround(packet.rows[at+1]));}),knots=uniformArray(rows,'vec2').setName('nativeGateKnots'),count=uniform(packet.rows.length/2,'int'),pivot=uniform(hinge);
- const opening=motion.openingNode??Fn(()=>{const value=knots.element(int(0)).y.toVar();Loop({start:1,end:6},({i})=>{If(i.lessThan(count),()=>{const a=knots.element(i.sub(1)),b=knots.element(i),t=clamp(timeNode.sub(a.x).div(b.x.sub(a.x).max(1e-30)),0,1);value.assign(mix(value,b.y,t));});});return value;})();
+ const root=new Matrix4().fromArray(packet.rootMatrix),hinge=new Vector3().fromArray(packet.hinge);let duration=floorFloat32(packet.endTime-packet.startTime);const {rows,count,opening}=createGateCurve(packet,timeNode,motion.openingNode),pivot=uniform(hinge);
  const travel=gateTravelRadians(packet.openingDirection,packet.openingDegrees),angle=opening.mul(travel).mul(attribute('wgGateLeaf','float'));
  if(wall.gateTravel!==undefined&&wall.gateTravel!==travel)throw Error('Native gate opening direction or angle differs from its wall');
  const material=cloneWebGpuNodeMaterial(original);material.userData=original.userData;
