@@ -21,7 +21,8 @@ function mergedMotion(a,b){
  let peers;if(a.peers!==undefined||b.peers!==undefined){if(!Array.isArray(a.peers)||!Array.isArray(b.peers)||a.rosterChanged||b.rosterChanged||a.peers.length!==b.peers.length)return null;let count=a.segments.length+b.segments.length;peers=[];for(let i=0;i<a.peers.length;i++){const left=a.peers[i],right=b.peers[i];if(left.radius!==right.radius||left.endStatus!==right.startStatus)return null;const merged=mergedMotion(left,right);if(!merged)return null;count+=merged.segments.length;if(count>4096)return null;peers.push({...merged,radius:left.radius,startStatus:left.startStatus,endStatus:right.endStatus});}}
  return {actorId:a.actorId,start:a.start,end:b.end,segments:[...a.segments,...b.segments],continuous:a.continuous&&b.continuous,timed:a.timed===true&&b.timed===true,...(peers?{peers,rosterChanged:false}:{})};
 }
-export function createHostPublicationQueue({session,send,diagnostics=false,foldViews=false,coalesce=true,receiptAcknowledgements=false,prepareState=null,prepareSend=null,maxQueued=256,maxSnapshotChars=134217728,maxEventFacts=65536,maxRetainedBytes=536870912}){
+export function createHostPublicationQueue({session,send,quietSeconds=0,diagnostics=false,foldViews=false,coalesce=true,receiptAcknowledgements=false,prepareState=null,prepareSend=null,maxQueued=256,maxSnapshotChars=134217728,maxEventFacts=65536,maxRetainedBytes=536870912}){
+ if(!Number.isFinite(quietSeconds)||quietSeconds<0||quietSeconds>0&&!coalesce)throw TypeError('Invalid quiet publication interval');
  if(typeof session!=='string'||!session||typeof send!=='function'||typeof diagnostics!=='boolean'||typeof foldViews!=='boolean'||typeof coalesce!=='boolean'||typeof receiptAcknowledgements!=='boolean'||receiptAcknowledgements&&coalesce||prepareState!==null&&typeof prepareState!=='function'||prepareSend!==null&&typeof prepareSend!=='function'||![maxQueued,maxSnapshotChars,maxEventFacts,maxRetainedBytes].every(value=>Number.isSafeInteger(value)&&value>0))throw TypeError('Invalid publication queue');
  const queue=[],received=[],sentItems=[],prepared=new WeakMap(),queuedBySource=Object.create(null),weights=new WeakMap();let receiptWindow=null,windowBytes=0,lastReceived=0,peakQueuedBySource={},inFlight=0,lastSent=0,acknowledged=0,coalesced=0,foldedViewCount=0,queuedPublications=0,eventfulPublications=0,tickPublications=0,unchangedPublications=0,snapshotChars=0,eventFacts=0,retainedBytes=0,peakSnapshotChars=0,peakEventfulPublications=0,peakQueuedPublications=0,peakQueuedMessages=0;
  function weight(item){if(!item)return {chars:0,facts:0,bytes:0};let size=weights.get(item);if(!size){const publication=item.kind==='publication'?item.publication:null,state=publication&&prepareState&&Object.getOwnPropertyDescriptor(publication,'snapshot')?.get?confirmedSnapshotFor(publication):undefined;let chars=0,bytes;if(state!==undefined){const fields=prepareState(state);chars=2+Math.max(0,fields.size-1);for(const [key,value] of fields){if(typeof key!=='string'||typeof value!=='string')throw TypeError('Invalid prepared snapshot');chars+=JSON.stringify(key).length+1+value.length;}const without=copyPublication(publication,{omit:['snapshot']});bytes=estimateRetainedBytes({...item,publication:without})+estimateRetainedBytes(state)+chars*2+16;}else{chars=publication&&typeof publication.snapshot==='string'?publication.snapshot.length:0;bytes=estimateRetainedBytes(item);}size={chars,facts:publication?(Array.isArray(publication.events)?publication.events.length:0)+(Array.isArray(publication.presentationJournal)?publication.presentationJournal.length:0)+(Array.isArray(publication.settlements)?publication.settlements.length:0):0,bytes};weights.set(item,size);}return size;}
@@ -29,11 +30,26 @@ export function createHostPublicationQueue({session,send,diagnostics=false,foldV
  function account(item,sign){const size=weight(item);retainedBytes+=sign*size.bytes;if(item.kind!=='publication')return;snapshotChars+=sign*size.chars;eventFacts+=sign*size.facts;if(!diagnostics)return;queuedPublications+=sign;eventfulPublications+=sign*(item.publication.events?.length>0?1:0);tickPublications+=sign*(item.tick?1:0);unchangedPublications+=sign*(item.publication.unchanged===true?1:0);const source=item.sourceKind??'unknown';queuedBySource[source]=(queuedBySource[source]??0)+sign;if(!queuedBySource[source])delete queuedBySource[source];peakSnapshotChars=Math.max(peakSnapshotChars,snapshotChars);peakEventfulPublications=Math.max(peakEventfulPublications,eventfulPublications);if(queuedPublications>peakQueuedPublications){peakQueuedPublications=queuedPublications;peakQueuedBySource={...queuedBySource};}peakQueuedMessages=Math.max(peakQueuedMessages,queue.length);}
  // Receipt releases the wire cursor, application ACK releases receiver credit.
  // A staged head is encoded once: advancing a delta encoder twice corrupts its base.
+ // Only the most recent quiet tick may wait. A command, event, invalidation
+ // or non-mergeable successor drains its predecessor immediately in order.
+ // This only paces the outgoing copy. It never schedules a simulation step.
+ let previousCut=null;
+ function sent(p){
+  if(quietSeconds)previousCut={elapsed:p.elapsed,saveAvailable:p.saveAvailable,
+   tutorialGuideRevision:p.tutorialGuideRevision,tutorialUpdate:p.tutorialUpdate,farVisualRevision:p.farVisualRevision};
+ }
+ function defer(item){
+  if(!quietSeconds||!previousCut||!item.tick||!replaceable(item))return false;
+  const p=item.publication;
+  return !p.pauses?.length&&!p.authorityRecovery&&physicsOwners(p)===''&&p.saveAvailable===previousCut.saveAvailable&&
+   sameGuide(previousCut,p)&&p.elapsed>=previousCut.elapsed&&p.elapsed-previousCut.elapsed<quietSeconds;
+ }
  function drain(){
   if(inFlight&&!receiptWindow)return;
   while(queue.length){
    const item=queue[0];
    if(item.kind!=='publication'){queue.shift();account(item,-1);send({...item,session});continue;}
+   if(queue.length===1&&defer(item))return;
    if(receiptWindow&&sentItems.length+received.length>=receiptWindow.maxPublications)return;
    let packet=prepared.get(item);
    if(!packet){const {sourceKind,...wire}=item;packet=prepareSend?prepareSend({...wire,session}):{message:{...wire,session},bytes:0};if(!packet||!Number.isSafeInteger(packet.bytes)||packet.bytes<0)throw TypeError('Invalid prepared publication');
@@ -45,7 +61,7 @@ export function createHostPublicationQueue({session,send,diagnostics=false,foldV
    if(receiptAcknowledgements)sentItems.push(item);
    inFlight=receiptAcknowledgements?sentItems[0].publication.sequence:item.publication.sequence;lastSent=item.publication.sequence;
    if(receiptWindow)windowBytes+=packet.bytes;
-   send(packet.message);if(!receiptWindow)return;
+   sent(item.publication);send(packet.message);if(!receiptWindow)return;
   }
  }
  // A recovery checkpoint needs its exact sequence ACK; never fold it away.
@@ -70,7 +86,7 @@ export function createHostPublicationQueue({session,send,diagnostics=false,foldV
   publication(publication,tick,{backgroundView=false,sourceKind,skipWorkCheckpoint=false}={}){if(typeof skipWorkCheckpoint!=='boolean'||skipWorkCheckpoint&&!publication.terrainCheckpoint)throw TypeError('Invalid checkpoint preparation option');let item={kind:'publication',publication,tick,backgroundView,firstSequence:publication.sequence,...(skipWorkCheckpoint?{skipWorkCheckpoint:true}:{}),...(diagnostics&&typeof sourceKind==='string'?{sourceKind}:{})};
    // A directly sent publication is no longer retained in this queue, so it
    // needs neither a retained-size traversal nor queue capacity admission.
-   if(!receiptAcknowledgements&&!inFlight&&!queue.length){inFlight=publication.sequence;lastSent=inFlight;const {sourceKind,...wire}=item;send({...wire,session});return false;}
+   if(!receiptAcknowledgements&&!inFlight&&!queue.length&&!defer(item)){sent(publication);inFlight=publication.sequence;lastSent=inFlight;const {sourceKind,...wire}=item;send({...wire,session});return false;}
    const previous=queue.at(-1);let folded=false;
    if(coalesce&&previous&&background(previous)&&previous.publication.sequence+1===publication.sequence&&(background(item)&&sameState(previous.publication,publication)||eligible(item)&&sameGuide(previous.publication,publication))){item.firstSequence=previous.firstSequence;ensureCapacity(item,previous);account(previous,-1);queue[queue.length-1]=item;coalesced++;account(item,1);drain();return false;}
    if(coalesce&&foldViews&&knownEnvelope(publication)&&publication.unchanged===true&&Array.isArray(publication.events)&&publication.events.length===0&&Object.keys(publication).every(key=>foldViewKeys.has(key))&&terrainStable(publication)&&previous&&foldableState(previous)&&sameGuide(previous.publication,publication)&&previous.publication.sequence+1===publication.sequence&&previous.publication.elapsed===publication.elapsed&&JSON.stringify(previous.publication.pauses)===JSON.stringify(publication.pauses)&&previous.publication.saveAvailable===publication.saveAvailable){const snapshot=confirmedSnapshotFor(previous.publication)??JSON.parse(previous.publication.snapshot);if(snapshot.slotId===publication.slotId&&snapshot.sequence===publication.stateSequence&&snapshot.elapsed===publication.elapsed){item={kind:'publication',publication:copyPublication(previous.publication,{add:{sequence:publication.sequence,...(previous.publication.hudProjection?{hudProjection:{...previous.publication.hudProjection,sequence:publication.sequence}}:{})}}),tick:true,firstSequence:previous.firstSequence,...(diagnostics&&typeof sourceKind==='string'?{sourceKind}:{})};folded=true;}}

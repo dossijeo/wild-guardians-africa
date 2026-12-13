@@ -4,7 +4,7 @@ import {resolve} from 'node:path';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 const {chromium}=createRequire(import.meta.url)(resolve(process.env.PLAYWRIGHT_CORE??'.cache/microevent-qa/node_modules/playwright-core'));
-const civil=process.argv.includes('--civil');
+const civil=process.argv.includes('--civil'),hosted=process.argv.includes('--hosted');
 const fixture=civil?'sabana714-d3-before-paid-harvest':'gran-rio712-pressure-center-strike';
 const snapshot=gunzipSync(readFileSync('tests/fixtures/'+fixture+'.json.gz')).toString();
 const server=await createServer({cacheDir:'.cache/astra-vite-motion',optimizeDeps:{noDiscovery:true,include:['three','three/webgpu','three/tsl','three/src/math/Matrix4.js','three/src/math/Vector3.js','three/src/constants.js','three/src/math/Frustum.js','three/src/nodes/core/NodeUtils.js','three/src/math/Quaternion.js','three/addons/libs/ktx-parse.module.js']},server:{host:'127.0.0.1',port:5374,hmr:false},
@@ -12,12 +12,15 @@ const server=await createServer({cacheDir:'.cache/astra-vite-motion',optimizeDep
 let browser;
 try{
  await server.listen();
- browser=await chromium.launch({channel:'msedge',headless:true,args:[civil?'--disable-gpu':'--enable-unsafe-webgpu']});
+ browser=await chromium.launch({channel:'msedge',headless:true,args:[civil||hosted?'--disable-gpu':'--enable-unsafe-webgpu']});
  const page=await browser.newPage();
  page.on('pageerror',e=>console.error(e.message));
  page.on('console',e=>{if(e.type()==='error')console.error(e.text().slice(0,600));});
  await page.goto(server.resolvedUrls.local[0]+'probe.html');
- const result=civil?await page.evaluate(async snapshot=>{
+ const result=hosted?await page.evaluate(async snapshot=>{
+  const {auditHostedMotion}=await import('/tests/browser/hosted-animal-motion.js');
+  return auditHostedMotion(snapshot);
+ },snapshot):civil?await page.evaluate(async snapshot=>{
   const {createSimulationAuthorityClient}=await import('/src/simulation/simulation-authority-client.js');
   const {savedNativeAuthorityOptions}=await import('/src/simulation/native-authority-checkpoint.js');
   const results=[];

@@ -1146,3 +1146,34 @@ WASM. La prueba remota no mide cadencia de producto, selección interactiva
 durante la extrapolación ni pérdida física del dispositivo. Sigue pendiente
 conectar la suscripción al arranque ordinario y extenderla al resto de la
 escena. El perfil predeterminado aún depende de Draw.
+
+### W37. Temporizador Hosted independiente y publicaciones espaciadas
+
+La suscripción de movimiento cruza el host una vez. El puerto enlaza
+directamente al observador con el Worker que posee la simulación. El host
+no reserva una orden pendiente ni espera a ese visor. Las sesiones autónomas
+que agrupan las publicaciones a Main y no usan el canal gráfico antiguo
+conservan como máximo el último avance tranquilo durante un segundo lógico,
+aprovechando la cola y la comprobación de secuencias existentes. Se comunican
+sin esperar al intervalo los comandos, impactos, invalidaciones, cambios de
+terreno, física activa, cambios de capacidad de guardado y pausas. Un cambio
+incompatible conserva el orden de las comunicaciones anteriores.
+
+**Reproducción.** `node tools/guardian/audit-astra-motion.mjs --hosted` con
+Node 20 abre Edge con GPU desactivada, restaura Gran Río y usa el temporizador
+real del host. No se inyectan avances. El primer visor dejó sin leer su primer
+mensaje a 452,75 s. El segundo recibió los tres actores al reloj de pausa
+de 453,8 s y mantuvo bloqueadas todas las preparaciones. Las 13 quedaron
+canceladas al sustituirse o desaparecer las acciones. Hubo ocho impactos y
+un fin de incursión. Los 712 números de secuencia de autoridad dieron lugar
+a 48 entregas a Main. El segundo visor recibió 33 publicaciones, 13 programas
+completos. Son canales distintos. No se ha eliminado la generación interna
+de los 712 resultados. [Registro](performance/astra-motion-hosted.json).
+
+Pasaron 228/228 pruebas de colas, transporte, temporizador, simulación y
+publicaciones y se repitió la selección de transporte con un control adicional
+del cupo de órdenes (220/220, con solape). Build WebGPU Worker correcto.
+El canal histórico de presentación, su diario y el transporte de terreno
+aún pueden frenar el despacho cuando se saturan. El menú normal todavía
+conecta ese canal y la preparación obligatoria. Esta prueba no acredita
+esa ruta ni la sustitución física de un dispositivo.

@@ -240,3 +240,46 @@ test('paused compact acknowledgements remain ordered through a stalled host queu
 });
 
 test('tutorial update certificates coalesce only when equal',()=>{const sent=[],q=createHostPublicationQueue({session:'s',send:item=>sent.push(item)}),clean={needed:false,narrated:null},dirty={needed:true,narrated:null};q.publication(packet(1),true);q.publication({...packet(2),tutorialUpdate:clean},true);q.publication({...packet(3),tutorialUpdate:clean},true);q.publication({...packet(4),tutorialUpdate:dirty},true);q.publication({...packet(5),tutorialUpdate:clean},true);q.ack(1);assert.equal(sent.at(-1).publication.sequence,3);assert.deepEqual(sent.at(-1).publication.tutorialUpdate,clean);q.ack(3);assert.equal(sent.at(-1).publication.sequence,4);assert.deepEqual(sent.at(-1).publication.tutorialUpdate,dirty);q.ack(4);assert.equal(sent.at(-1).publication.sequence,5);assert.deepEqual(sent.at(-1).publication.tutorialUpdate,clean);});
+
+test('a passive main copy folds quiet ticks until the refresh or an urgent fact',()=>{
+ const sent=[],q=createHostPublicationQueue({session:'s',quietSeconds:1,send:m=>sent.push(m)});
+ const tick=(n,extra={})=>q.publication({...packet(n),elapsed:(n-1)/20,...extra},true);
+ tick(1);q.ack(1);
+ for(let i=2;i<=20;i++)tick(i);
+ assert.equal(sent.length,1);
+ assert.equal(q.status().queued,1);
+ tick(21);
+ assert.equal(sent[1].firstSequence,2);
+ assert.equal(sent[1].publication.sequence,21);
+ q.ack(21);
+ tick(22);
+ tick(23,{events:[{id:'one-impact'}]});
+ assert.equal(sent.at(-1).firstSequence,22);
+ assert.equal(sent.at(-1).publication.events[0].id,'one-impact');
+ q.ack(23);
+ tick(24);
+ tick(25,{motionInvalidation:{reason:'blocked'}});
+ assert.equal(sent.at(-1).publication.sequence,25);
+ q.ack(25);
+ tick(26);
+ q.publication({...packet(27),elapsed:1.26,pauses:['menu']},false);
+ q.message({kind:'reply',sequence:27});
+ assert.equal(sent.at(-1).publication.sequence,26);
+ q.ack(26);
+ assert.deepEqual(sent.at(-1).publication.pauses,['menu']);
+ q.ack(27);
+ assert.equal(sent.at(-1).kind,'reply');
+ assert.equal(q.status().queued,0);
+});
+
+test('quiet pacing never delays physics, pause, recovery, terrain or changed capability',()=>{
+ for(const boundary of [
+  {physicsPose:{actorId:'animal-1',active:true}},{pauses:['menu']},{saveAvailable:false},
+  {terrainChanged:true},{authorityRecovery:{checkpoint:{}}},{farVisualRevision:2},
+  {tutorialGuideRevision:4},{futureProtocol:true},{presentationJournal:[{kind:'effect'}]}]){
+  const sent=[],q=createHostPublicationQueue({session:'s',quietSeconds:1,send:m=>sent.push(m)});
+  q.publication({...packet(1),elapsed:2,saveAvailable:true},false);q.ack(1);
+  q.publication({...packet(2),elapsed:2.05,saveAvailable:true,...boundary},true);
+  assert.equal(sent.length,2,JSON.stringify(boundary));
+ }
+});

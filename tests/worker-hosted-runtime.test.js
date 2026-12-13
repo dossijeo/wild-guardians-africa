@@ -367,3 +367,35 @@ test('a wrong recovery acknowledgement rejects its request without clearing the 
  const messages=[],worker={postMessage:message=>messages.push(message),terminate(){this.terminated=true;}},receiver={accept(p){this.sequence=p.sequence;return {accepted:true};},acceptUnchanged(){return {accepted:true};},status(){return {sequence:this.sequence??0,lastElapsed:0};}},runtime=createWorkerHostedRuntime({confirmedReceiver:receiver,session:'s',clientOptions:{},runtimeOptions:{visualRecovery:{enabled:true,work:true}},workerFactory:()=>worker});const start=runtime.start({terrainPort:{},presentationPort:{}});worker.onmessage({data:{kind:'publication',session:'s',publication:{sequence:1,elapsed:0,events:[]}}});worker.onmessage({data:{kind:'started',session:'s',sequence:1,status:{}}});await start;
  try{runtime.blockVisualRecoveryDispatch();const token=runtime.visualRecoveryDispatchToken(),finish=runtime.finishVisualRecoveryConfirmed({timeoutMs:1000}),id=messages.at(-1).id;worker.onmessage({data:{kind:'visualRecoveryLost',session:'s',id,sequence:1}});await assert.rejects(finish,{code:'visual-recovery-indeterminate'});assert.equal(runtime.status().visualDispatchBlocked,true);assert.equal(runtime.status().running,true);assert.equal(worker.terminated,undefined);await assert.rejects(runtime.submit({kind:'pause'}),/commands are blocked/);worker.onmessage({data:{kind:'visualRecoveryFinished',session:'s',id,sequence:1}});assert.equal(runtime.status().running,true);assert.equal(runtime.status().visualDispatchBlocked,true);assert.equal(runtime.canPublishVisualRecovery(token),true);}finally{runtime.dispose();}
 });
+
+test('a passive subscription transfers only the port after startup and does not occupy command capacity',async()=>{
+ for(const presentation of ['none','draw']){
+  const messages=[],worker={postMessage:(data,transfer)=>messages.push({data,transfer}),terminate(){}};
+  let sequence=0;
+  const receiver={accept(p){sequence=p.sequence;return {accepted:true};},acceptUnchanged(){throw Error('unexpected');},status:()=>({sequence,lastElapsed:0})};
+  const runtime=createWorkerHostedRuntime({session:'s',confirmedReceiver:receiver,clientOptions:{presentation},
+   maxPending:1,workerFactory:()=>worker});
+  const send=data=>worker.onmessage({data:{session:'s',...data}});
+  const {port1,port2}=new MessageChannel();
+  try{
+   assert.throws(()=>runtime.observeAnimalMotion(port1),/unavailable/);
+   const startup=runtime.start();
+   send({kind:'publication',publication:{sequence:1,elapsed:0,events:[]}});
+   send({kind:'started',sequence:1,status:{}});
+   await startup;
+   if(presentation==='draw')assert.throws(()=>runtime.observeAnimalMotion(port1),/unavailable/);
+   else{
+    runtime.observeAnimalMotion(port1);
+    const {data,transfer}=messages.at(-1);
+    assert.deepEqual(data,{session:'s',kind:'observeAnimalMotion',port:port1});
+    assert.equal(transfer.length,1);assert.equal(transfer[0],port1);
+   }
+   const next=runtime.submit({kind:'setNavigationView'});
+   const message=messages.at(-1).data;
+   assert.equal(message.kind,'command');
+   send({kind:'publication',publication:{sequence:2,elapsed:0,events:[]}});
+   send({kind:'commandResult',sequence:2,id:message.id});
+   await next;
+  }finally{runtime.dispose();port1.close();port2.close();}
+ }
+});

@@ -1,0 +1,20 @@
+{
+  "command": "node tools/guardian/audit-astra-motion.mjs --hosted",
+  "base": "4ea69dc0d822d9824a28729925252885c99089a7",
+  "environment": "Windows, Edge --disable-gpu, Hosted and simulation Workers, live timer, prepared authority",
+  "units": "logical seconds; publications counts sequences through menu pause, delivered counts window callbacks, packets counts replacement viewer messages until measurement",
+  "loads": 13,
+  "retired": 13,
+  "start": 451.9999999999021,
+  "attached": 452.74999999990143,
+  "unread": 452.74999999990143,
+  "replacement": 453.7999999999005,
+  "actors": 3,
+  "publications": 712,
+  "delivered": 48,
+  "packets": 33,
+  "fullPrograms": 13,
+  "hits": 8,
+  "end": 489.24999999986824,
+  "errors": []
+}

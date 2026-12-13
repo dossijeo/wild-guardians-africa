@@ -125,6 +125,13 @@ export function createWorkerHostedRuntime({world,confirmedReceiver=null,session,
   return {
    quiesceNativeIntentProduction(options){return nativeProductionRequest('quiesce',undefined,options);},
    resumeNativeIntentProduction(holdId){return nativeProductionRequest('resume',holdId);},
+   // Pass through the subscription once. No per-frame relay via Main or
+   // Hosted, and no pending command tied to this viewer's lifetime.
+   observeAnimalMotion(port){
+    if(phase!=='running'||clientOptions.presentation!=='none'||typeof port?.postMessage!=='function')
+     throw Error('Animal motion subscription unavailable');
+    worker.postMessage({kind:'observeAnimalMotion',session,port},[port]);
+   },
    attachNativeResourcePreparation(port,{recoveryHold}={}){
     if(phase!=='running'||!port||typeof port.postMessage!=='function')return Promise.reject(Error('Native resource attachment unavailable'));
     const id=next++;return new Promise((resolve,reject)=>{pending.set(id,{resolve,reject,kind:'nativeResourcePreparation'});try{worker.postMessage({kind:'attachNativeResourcePreparation',session,id,port,...(recoveryHold===undefined?{}:{recoveryHold})},[port]);}catch(error){pending.delete(id);reject(error);}});
