@@ -1145,8 +1145,8 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     const pendingBirth=cropWave?.pendingBirthAt!==undefined;
     if(cropWave?.stationary&&(!boundary||members.length||cropWave.unacquired||
        !cropWave.waiting?.bodies.some(row=>row.loss)))throw Error('Invalid stationary crop wave source');
-    const waveCenter=cropWave&&[...members.map(member=>member.ref),...cropWave.pending,
-      ...cropWave.finished.map(({proof})=>proof.reference)].find(ref=>ref.purpose==='center');
+    const waveCenters=cropWave&&[...members.map(member=>member.ref),...cropWave.pending,
+      ...cropWave.finished.map(({proof})=>proof.reference)].filter(ref=>ref.purpose==='center');
     const waveCurrent=()=>{
       if(!cropWave)return true;
       if(cropWave.completedShield)return completedShieldStrikeMatches(state,cropWave)&&
@@ -1173,13 +1173,15 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
           return !born||born.spawn.x!==req.x||born.spawn.z!==req.z;
         }))return false;
       }
-      if(waveCenter){
-        if(center.id!=='structure-'+waveCenter.centerId||center.x!==waveCenter.centerX||center.z!==waveCenter.centerZ)return false;
-        if(!nativeShelteredWaveCenter(state,center)){
+      for(const ref of waveCenters){
+        const site=state.structures.find(s=>s.id==='structure-'+ref.centerId);
+        if(!site||site.x!==ref.centerX||site.z!==ref.centerZ)return false;
+        if(!nativeShelteredWaveCenter(state,site)){
           // A retained strike can outlast the center and its target lease.
-          const programs=members.filter(({ref})=>ref.purpose==='center');
-          if(cropWave.pending.some(ref=>ref.purpose==='center')||
-             cropWave.finished.some(row=>row.proof.reference.purpose==='center'&&
+          const atSite=q=>q.purpose==='center'&&q.targetId===ref.centerId;
+          const programs=members.filter(member=>atSite(member.ref));
+          if(cropWave.pending.some(atSite)||
+             cropWave.finished.some(row=>atSite(row.proof.reference)&&
                !nativeCenterRuinCompletedStrikeMatches(state,row)&&!nativeCenterRuinPriorStrikeMatches(state,row))||
              programs.some(({execution,ref})=>ref.kind!==27||!nativeAnimalCropPublicationMatches(state,execution.binding)))return false;
         }
@@ -1215,7 +1217,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
             if(pendingBirth&&!matchesNativeWaveBirthRetreat(state,birth,animal,req))return false;
             return animal.status==='retreating'&&!animal.targetId&&exit?.x===req.targetX&&exit.z===req.targetZ;
           }
-          const targetId=(req.purpose==='center'?'structure-':'plant-')+req.targetId;
+          const targetId=(req.purpose?'structure-':'plant-')+req.targetId;
           if(animal.targetId!==targetId||state.raid.reservations[animal.reservation]!==animal.id)return false;
           if(!req.restore)return ['entering','walking'].includes(animal.status)&&(!pendingBirth||!animal.path);
           const strike=savedRaidStrike(animal);

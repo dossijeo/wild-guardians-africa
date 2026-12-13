@@ -3042,10 +3042,13 @@ async function submitRecoveredWave(run,draw,hold,route,recovered,{omitActor}={})
   return witness;
 }
 
-test('a replacement must present the acquired gate strike alongside the wall members before resuming the wave',async()=>{
-  const disk=gunzipSync(read('tests/fixtures/gran-rio712-pressure-gate-strike.json.gz')).toString();
-  const state=deserialize(disk),at=state.elapsed,gate=state.structures.find(s=>s.gate);
-  const owner=state.raid.animals.find(a=>a.targetId===gate.id);
+for(const [description,fixture,centers] of [
+ ['gate strike alongside the wall members','gran-rio712-pressure-gate-strike',false],
+ ['center strike alongside approaches to both centers','savanna712-pressure-centers',true]
+])test('a replacement must present the acquired '+description+' before resuming the wave',async()=>{
+  const disk=gunzipSync(read('tests/fixtures/'+fixture+'.json.gz')).toString();
+  const state=deserialize(disk),at=state.elapsed;
+  const owner=state.raid.animals.find(a=>centers?a.status==='attacking':state.structures.some(s=>s.gate&&s.id===a.targetId));
   assert.equal(owner.status,'attacking');
   const run=await nativeProductionAuthority(state,{...savedNativeAuthorityOptions(disk),drawCropCohort:true,emptyBeastPhysics:true});
   let draw,channel;
@@ -3056,8 +3059,10 @@ test('a replacement must present the acquired gate strike alongside the wall mem
     assert.deepEqual(refs.map(r=>'animal-'+r.actorId),acquired);
     const leaf=refs.find(r=>'animal-'+r.actorId===owner.id);
     assert.equal(leaf.kind,27);
-    assert.equal(leaf.purpose,'gate');
-    assert(refs.some(r=>r.purpose==='wall'));
+    assert.equal(leaf.purpose,centers?'center':'gate');
+    if(centers){
+      assert.deepEqual(new Set(refs.filter(r=>r.kind===26).map(r=>'structure-'+r.targetId)),new Set(state.structures.map(s=>s.id)));
+    }else assert(refs.some(r=>r.purpose==='wall'));
     const holding=run.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:30});
     run.gpu.device.destroy();
     run.retireResourceEndpoint();
@@ -3083,7 +3088,7 @@ test('a replacement must present the acquired gate strike alongside the wall mem
     assert.equal(new Set(hits.map(e=>e.attackId)).size,hits.length);
     assert.equal(hits.length,state.raid.animals.reduce((sum,a)=>sum+a.hitsRemaining,0));
     const impact=hits.find(e=>e.attackId===owner.attackId);
-    assert.equal(impact.targetId,gate.id);
+    assert.equal(impact.targetId,owner.targetId);
     assert(Math.abs(impact.simulationTime-at-owner.attackRemaining)<.100001);
     assert.deepEqual(run.faults,[]);
     assert.deepEqual(run.errors,[]);

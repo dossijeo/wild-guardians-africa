@@ -1,7 +1,7 @@
 import {samePendingAnimalCrop,nativeBarrierRetarget,nativeRecoveryStrikeWindow} from '../world/native-animal-crop-resource.js';
 import {nativeGateRemovalMatchesRoute} from '../world/native-barrier-addition.js';
 import {copyNativeShieldCropStop,sameNativeShieldCropStop} from '../world/native-shield-world.js';
-import {copyPendingAnimalCrop,copyPendingAnimalCropCohort,copyLiveAnimalWaveBirth,animalCropMatchesRequest,copyNativeAnimalCropReference,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,sameRestoredAnimalStrike} from '../world/native-animal-crop-resource.js';
+import {copyPendingAnimalCrop,copyPendingAnimalCropCohort,copyLiveAnimalWaveBirth,consistentWaveCenters,animalCropMatchesRequest,copyNativeAnimalCropReference,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,sameRestoredAnimalStrike} from '../world/native-animal-crop-resource.js';
 import {sameGuardianPendingRequest} from '../world/native-guardian-fall-recovery.js';
 import {copyRestoredWallRepairDeclaration,restoredWallRepairKey} from '../world/restored-wall-repair-reference.js';
 import {copyRestoredRefugeReturn,sameRefugePose} from '../world/native-refuge-return.js';
@@ -237,6 +237,9 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
   const cropCohortBodies=new Map();
   const liveWaveWaiting=new Map();
   const liveWaveCenters=new Map();
+  function validWaveDestination(request){
+    return consistentWaveCenters([...liveWaveCenters.values(),request]);
+  }
   let cropWaveBirth=null,lastCropWaveSpawn=0;
   // A completed strike is a source for another request, never a draw permit.
   const finishedCohortCrops=new Map();
@@ -956,7 +959,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
          successor.authorityEpoch!==authorityEpoch||successor.nativeSession!==clock?.nativeSession||
          !['actorId','bodyId','x','z','radius','yaw','phase'].every(key=>successor[key]===waitingBody[key])||
          (retreat?successor.targetX!==waitingBody.exitX||successor.targetZ!==waitingBody.exitZ:
-           successor.centerId!==waitingBody.centerId||successor.centerX!==waitingBody.centerX||successor.centerZ!==waitingBody.centerZ||
+           !validWaveDestination(successor)||
            !centerBirth&&[...actors.values()].some(owner=>owner.targetId===successor.targetId))||
          [event.nativeAnimalCrop,event.taskRequest,event.actionRequest,event.homeRequest,event.initialIdleRequest,event.idleStrollRequest,
           event.farmArrivalRequest,event.idleCycle,event.idleCycleNext].some(Boolean))
@@ -1086,7 +1089,8 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       const cohortCenter=liveWaveCenters.get(event.actorId);
       const cohort=cohortBody!==undefined&&cohortBody===successor.bodyId&&!successor.restore&&
         (successor.purpose==='retreat'||(successor.purpose==='center'?
-          cohortCenter&&successor.centerId===cohortCenter.centerId&&successor.centerX===cohortCenter.centerX&&successor.centerZ===cohortCenter.centerZ:
+          cohortCenter&&validWaveDestination(successor)&&
+            (previous?.purpose!=='center'||successor.centerId===cohortCenter.centerId):
           ![...actors].some(([id,owner])=>id!==event.actorId&&owner.targetId===successor.targetId)));
       if(!previousCrop||event.pendingAnimalCrop.previousStrike?.attackId!==previousCrop.attackId||
          event.pendingAnimalCrop.previousStrike?.ticket!==previousCrop.reference.worldBoundary.ticket||current||
@@ -1380,6 +1384,10 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         liveWaveWaiting.set(q.actorId,{...q,...center,at:bornWave.at});
         liveWaveCenters.set(q.actorId,center);
       }
+    }
+    if(!waveBirth&&cohortBody!==undefined&&successor&&successor.purpose!=='retreat'){
+      const {centerId,centerX,centerZ}=successor;
+      liveWaveCenters.set(event.actorId,{centerId,centerX,centerZ});
     }
     if(waitingBody)liveWaveWaiting.delete(event.actorId);
     if(collapsedApproach)liveWaveWaiting.set(event.actorId,collapsedApproach);

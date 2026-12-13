@@ -1132,8 +1132,7 @@ export function nativeCenterAttackCohort(state,flightWorker=null){
    !activeCrops(state.plants).length;
 }
 export function nativeCenterAttackSite(state,target){
- return !!target&&operational(target)&&(target===state.structures[0]||
-   state.biome==='desierto'&&state.structures.includes(target));
+ return !!target&&operational(target)&&state.structures.includes(target);
 }
 function animalStructureDamage(animal){
  return validDamageProfile(animal.damageProfile)?animal.damageProfile.structureDamage:animalSpec(animal.species).structure_hit_damage;
@@ -1296,11 +1295,11 @@ export function nativeRuinedPressureWave(state){
 }
 function nativeShelteredWaveProfile(state){
  const {raid,structures,workers,spells}=state;
- // Routes share a single pacing center. Static obstacles belong to the
- // spatial index; a moving leaf needs a separate clock and reservations.
+ // A crop has a reference center. Each structural route owns its actual
+ // target. A moving leaf also needs its clock and crossing reservations.
  const sheltered=raid?.daytime===false&&raid.pressureFacts?.introductory===false&&
    spells.length===0&&structures[0]?.kind==='center'&&
-   structures.every((s,i)=>i===0||s.kind==='wall'&&s.status!=='collapsing'&&
+   structures.every((s,i)=>i===0||operational(s)||s.kind==='wall'&&s.status!=='collapsing'&&
      (!s.gate||isFixedGate(s)||nativeGateModelId(s.material)&&(s.gateOpen===0||s.gateOpen===1)))&&
    workers.every(w=>shelteredWorker(w)&&!w.incapacitated&&!w.hits);
  if(!sheltered)return false;
@@ -1479,7 +1478,7 @@ export function nativeShelteredPressureWave(state){
    !!nativeWaveCenterCollapseImpact(state,state.structures[0]));
 }
 export function nativeShelteredWaveCenter(state,target){
- if(!nativeShelteredWaveProfile(state)||target!==state.structures[0]||!operational(target))return false;
+ if(!nativeShelteredWaveProfile(state)||!nativeCenterAttackSite(state,target))return false;
  let budget=0,smallest=Infinity;
  for(const animal of state.raid.animals){
   if(animal.status==='gone'||animal.hitsRemaining===0)continue;
@@ -1609,7 +1608,8 @@ export function nativeAnimalCropPublicationMatches(state,{reference,attackId,ass
      state.elapsed<reference.endTime&&animal.radius===reference.radius&&
      animal.x===reference.x&&animal.z===reference.z&&animal.heading===reference.yaw&&animal.motionPhase===reference.phase;
  }
- if(!animal||(wave?!nativeShelteredPressureWave(state)||reference.purpose==='center'&&!nativeShelteredWaveCenter(state,state.structures[0]):
+ if(!animal||(wave?!nativeShelteredPressureWave(state)||reference.purpose==='center'&&!nativeShelteredWaveCenter(state,
+   state.structures.find(s=>s.id==='structure-'+reference.targetId)):
    animal.species!=='warthog'&&!(reference.purpose!=='center'&&nativeShelteredCropRaid(state,animal)||
      (reference.purpose==='gate'||reference.purpose==='wall'||reference.purpose==='retreat')&&shelteredBarrierActor(state,animal)&&
        (nativeShelteredPalisadeRaid(state,animal)||nativePalisadeTerminalGate(state,animal)||nativePalisadeGateImpact(state,animal))||

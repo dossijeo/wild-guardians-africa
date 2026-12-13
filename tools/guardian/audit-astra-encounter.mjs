@@ -8,7 +8,8 @@ import {gunzipSync,brotliDecompressSync} from 'node:zlib';
 import {copyNativeEncounterCheckpoint} from '../../src/simulation/native-encounter-checkpoint.js';
 const gate=process.env.QA_GATE==='1';
 const gateStrike=process.env.QA_WAVE_GATE_STRIKE==='1';
-const restoredWave=gateStrike||process.env.QA_RESTORE_WAVE==='1';
+const centers=process.env.QA_WAVE_CENTERS==='1';
+const restoredWave=centers||gateStrike||process.env.QA_RESTORE_WAVE==='1';
 const enclosure=!!restoredWave||process.env.QA_ENCLOSURE==='1';
 if(gate&&enclosure)throw Error('Choose a single fixture');
 const liveEnclosure=enclosure&&!restoredWave;
@@ -17,7 +18,7 @@ if(cancelRig&&!enclosure)throw Error('Use an enclosure fixture to test retiremen
 const wave=gate||enclosure||process.env.QA_WAVE==='1';
 const fixture=JSON.parse(brotliDecompressSync(readFileSync('tests/fixtures/desert-farm-birth-v7-v11.json.br')));
 const threads = Number(process.env.QA_RETREAT_THREADS ?? 0);
-const expected=wave?JSON.parse(gunzipSync(readFileSync(gateStrike?'tests/fixtures/gran-rio712-pressure-gate-strike.json.gz':restoredWave?'tests/fixtures/desert-pressure-wall-strike.json.gz':gate?'tests/fixtures/gran-rio712-returning-peer.json.gz':
+const expected=wave?JSON.parse(gunzipSync(readFileSync(centers?'tests/fixtures/savanna712-pressure-centers.json.gz':gateStrike?'tests/fixtures/gran-rio712-pressure-gate-strike.json.gz':restoredWave?'tests/fixtures/desert-pressure-wall-strike.json.gz':gate?'tests/fixtures/gran-rio712-returning-peer.json.gz':
  enclosure?'tests/fixtures/desert-pressure-enclosure.json.gz':'tests/fixtures/desert-pressure-purchased.json.gz'))):fixture.at(-1);
 const authority=expected.workerNativeAuthorityCheckpoint;
 if(!wave&&!process.env.QA_HISTORICAL)authority.encounter=copyNativeEncounterCheckpoint(authority.encounter);
@@ -338,7 +339,7 @@ try {
     const hits=events.filter(e=>e.type==='AnimalLogicalHit');
     assert.equal(born.length,restoredWave?0:1);
     const actors=restoredWave?expected.raid.animals:born[0].raidFacts.actors;
-    assert.equal(actors.length,gate?1:4);
+    assert.equal(actors.length,gate?1:centers?3:4);
     const budget=actors.reduce((sum,a)=>sum+a.hitsRemaining,0);
     assert.equal(hits.length,budget);
     assert.equal(new Set(hits.map(e=>e.attackId)).size,budget);
@@ -348,7 +349,10 @@ try {
     }else if(enclosure){
       const damage=events.filter(e=>e.type==='StructureHit');
       assert.equal(damage.length,budget);
-      assert(damage.some(e=>e.structureHit.kind==='wall'));
+      if(centers){
+        assert.deepEqual(new Set(damage.map(e=>e.targetId)),new Set(expected.structures.map(s=>s.id)));
+        assert(damage.every(e=>e.structureHit.kind==='center'&&actors.find(a=>a.id===e.animalId)?.targetId===e.targetId));
+      }else assert(damage.some(e=>e.structureHit.kind==='wall'));
       const hp=new Map(expected.structures.map(s=>[s.id,s.hp]));
       for(const event of damage){
         assert.equal(event.structureHit.previousHp,hp.get(event.targetId));
@@ -418,7 +422,11 @@ try {
         }
       }
       const recorded=reveal.bindings.filter(b=>b.nativeAnimalCrop&&b.semantic==='relative'&&b.relativeTime===0);
-      for(const id of cut.acquired)assert(recorded.some(b=>'animal-'+b.nativeAnimalCrop.actorId===id),id);
+      for(const id of cut.acquired){
+        const owner=recorded.find(b=>'animal-'+b.nativeAnimalCrop.actorId===id);
+        assert(owner,id);
+        if(centers)assert.equal('structure-'+owner.nativeAnimalCrop.targetId,actors.find(a=>a.id===id).targetId);
+      }
       const first=rows.slice().sort((a,b)=>a.frame-b.frame).slice(0,cut.acquired.length);
       const observed=first.map(r=>'animal-'+r.actor);
       if(forceLoss)assert.deepEqual(observed.sort(),[...cut.acquired].sort());

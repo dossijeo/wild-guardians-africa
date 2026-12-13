@@ -619,3 +619,34 @@ $env:QA_OUTPUT='.cache/astra-river-pressure-loss.json'
 WASM standalone `b271d789d1624d936b36d8733721c7e6538f5f4fcad0558b9546199246105804`, pthread `3655fef73b9e0169a62529532aa20d8ed621e1df7448887b3c4bbf120f795e61`. Ambos SHA-256 coinciden con la compilación privada y el paquete Worker. Los dos módulos JS generados no cambiaron.
 
 Selección con los binarios instalados, 243/243, incluyendo golpes terminales en ambos runtimes y tres recorridos de 26 animales. El caso nuevo de sustitución en `native-animal-crop-cohort-control.test.mjs` pasó por separado con el mismo standalone. La selección larga adicional de derrumbes de Desierto sigue en ejecución al registrar este corte.
+
+La selección adicional de W12 terminó con 83/83 y sin omisiones en los binarios de ese corte.
+
+### W13 · Varios centros operativos en una misma oleada
+
+Antes, el perfil de Game solo admitía el primer centro. El puente enviaba su identidad incluso al atacar otro edificio. La reconstrucción nativa esperaba un único centro, y Draw y Recovery rechazaban un par de centros separados. En Sabana, semilla 712, la compra real en (−6, 6) se aceptaba y la primera oleada se detenía antes de moverse.
+
+Ahora se usa el blanco elegido por Game. Cada ataque de centro identifica ese edificio y el motor valida el polígono, la separación entre puestos y los corredores. Un cultivo agotado puede dar paso a otro centro operativo. Cuando hay trabajadores refugiados en una oleada, se verifica el refugio de cada uno. El contrato individual de portón que declara un refugio concreto sigue comprobándolo. La misma validación de IDs y coordenadas se usa en el nacimiento, el guardado, la espera y la recuperación. Quedan rechazados un mismo ID con dos posiciones y dos IDs en la misma posición. La alteración de 10 cm en el segundo centro de la partida guardada se rechaza al cotejar su polígono.
+
+**Pruebas de Game y Draw.** La finca se prepara con capital de prueba y cero o un cultivo vivo. La compra descuenta 800. Se contrastan objetivos y daños con Game ordinario, y la secuencia de impactos y horas con el recorrido nativo continuo. En (−6, 6) se ensayan el reparto entre centros y el paso de cultivo a centro con dos animales en espera. En (8, −4) los tres cuerpos tienen programa adquirido antes del primer impacto. La prueba de reemplazo rechaza el primer cuadro incompleto y continúa con el censo íntegro. El generador de este último corte en `tests/native-pressure-wave-admission.test.js` contrasta el estado de cada animal y el orden de adquisición con el [guardado de prueba](../../tests/fixtures/savanna712-pressure-centers.json.gz).
+
+Selección de regresión inicial con ambos binarios instalados, 251/251. Después de añadir el tercer encuadre y reutilizar el control de pérdida para ambos tipos de estructura, selección específica de seis pruebas, 6/6. Terra comprobó además los dos pares positivos y cuatro inconsistencias de identidad en una sonda independiente de Draw y Recovery.
+
+**Aplicación.** En las [dos aperturas de Continuar](performance/astra-pressure-centers.json) en GTX 1660 se recuperan a 155,60 s el golpe de 64 sobre 2 y los acercamientos de 65 a 2 y de 66 a 63. Tras destruir el dispositivo, los tres reaparecen a edad cero en el primer cuadro del sustituto. Con y sin pérdida coinciden los siete ataques, sus identificadores, horas, blancos y daños, las tres retiradas y RaidEnded a 178,32 s. Vida final 515 y 566. Cero vínculos animales al terminar y cero errores GPU. Consola con dos avisos de favicon por apertura y la destrucción inducida. Los intervalos se midieron con trabajo concurrente, sin calificar rendimiento.
+
+```powershell
+$env:FULL='1'
+& .cache/tooling/node20.exe --test --test-concurrency=1 --test-name-pattern='a replacement must present the acquired|pressure across two centers|live and recovered wave members' tests/native-route-control.test.js tests/native-pressure-wave-admission.test.js tests/native-animal-crop-cohort-control.test.mjs
+$env:QA_WAVE_CENTERS='1'
+$env:QA_RETREAT_THREADS='1'
+$env:QA_LOSE_DRAW='0'
+$env:QA_OUTPUT='.cache/astra-centers-continue.json'
+& .cache/tooling/node20.exe tools/guardian/audit-astra-encounter.mjs
+$env:QA_LOSE_DRAW='1'
+$env:QA_OUTPUT='.cache/astra-centers-loss.json'
+& .cache/tooling/node20.exe tools/guardian/audit-astra-encounter.mjs
+```
+
+WASM standalone `52245c85b0b3c14e20fb1958582522fce60637347a8b9f1f01d2414500ac8777`, pthread `5eac4a344df50d6e4d9d385fc49e6f992a267f9629dc91f88a9a0bdbe00e8c84`. SHA-256 cotejados con el paquete Worker. La opción de hilos en el navegador indica la petición y la regresión de Node ejercita ambos motores.
+
+**Pendiente.** Con el segundo centro a 140 de vida antes de empezar, el primer impacto de 66 provoca derrumbe. Game ordinario conserva el otro edificio y reasigna al atacante. En el control de Game se registró a 66 sobre el segundo centro a 162,50 s y sobre el primero a 178,96 s. El recorrido nativo todavía rechaza la continuación. Es una limitación reproducida de la gestión del derrumbe, fuera del resultado positivo de centros operativos.

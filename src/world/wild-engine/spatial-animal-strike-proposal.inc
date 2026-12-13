@@ -134,7 +134,7 @@ static int requestRestoredAnimalStrike(double actor,double session,double bodyId
  const bool attackGate=target!=s.targets.end()&&gate!=s.gates.end()&&
    !wallBarrier&&!s.executionEnabled&&!s.causalClock&&
    (gateWorker?restoredGateHomeCurrent(s,gateWorker,uint64_t(centerId)):
-    coldAnimalBodyMatches(s,uint64_t(actor),uint64_t(bodyId))&&allWorkersShelteredAt(s,uint64_t(centerId))&&
+    coldAnimalBodyMatches(s,uint64_t(actor),uint64_t(bodyId))&&allWorkersSheltered(s)&&
     waveGateMechanism(s,intent.target))&&
    intactAttackGate(s,target->second,gate->second.mechanism);
  if(gateWorker&&!attackGate)return -2;

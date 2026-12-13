@@ -3159,11 +3159,13 @@ static bool staticWaveDefenses(const IntentState& s){
   }
   return true;
 }
-// Check registered workers, including peers without visible bodies.
-// A single-body gate request additionally identifies its shelter witness.
-static bool allWorkersShelteredAt(const IntentState& s,uint64_t center){
-  return center&&std::all_of(s.workers.begin(),s.workers.end(),[&](const auto& peer){
-    return peer.second.center==center&&nav_intent_worker_inactive(double(peer.first))==1;
+// Each inactive worker must have an actual refuge. Only a single-body
+// request with a named shelter witness ties it to a particular center.
+static bool allWorkersSheltered(const IntentState& s,uint64_t witness=0){
+  return std::all_of(s.workers.begin(),s.workers.end(),[&](const auto& peer){
+    const auto refuge=s.targets.find(peer.second.center);
+    return (!witness||peer.second.center==witness)&&refuge!=s.targets.end()&&
+      intactAttackCenter(refuge->second)&&nav_intent_worker_inactive(double(peer.first))==1;
   });
 }
 // A closed gate is a structural target. Resolve its mechanism from the same
@@ -3180,14 +3182,14 @@ static uint64_t waveGateMechanism(const IntentState& s,uint64_t id){
 static bool waveGateOwner(const IntentState& s,const NativeAnimalRouteRequest& q){
   return q.attackGateMechanism&&waveGateMechanism(s,q.attackGate)==q.attackGateMechanism&&
     (coldAnimalBodyMatches(s,q.actor,q.body)||liveAnimalWaveBody(s,q.actor,q.body))&&
-    allWorkersShelteredAt(s,q.center?q.center:q.restoredGateCenter);
+    allWorkersSheltered(s);
 }
 static bool shelteredWallOwner(const IntentState& s,uint64_t actor,uint64_t body,uint64_t center){
-  return (coldAnimalBodyMatches(s,actor,body)||liveAnimalWaveBody(s,actor,body)||
-          (!s.workers.empty()&&spatial_body_count()==1))&&allWorkersShelteredAt(s,center);
+  if(coldAnimalBodyMatches(s,actor,body)||liveAnimalWaveBody(s,actor,body))return allWorkersSheltered(s);
+  return !s.workers.empty()&&spatial_body_count()==1&&center&&allWorkersSheltered(s,center);
 }
 static bool shelteredAttackActors(const IntentState& s,uint64_t center){
-  return !s.workers.empty()&&spatial_body_count()==1&&allWorkersShelteredAt(s,center);
+  return !s.workers.empty()&&spatial_body_count()==1&&center&&allWorkersSheltered(s,center);
 }
 static bool restoredGateHomeCurrent(const IntentState& s,uint64_t actor,uint64_t center){
   return actor&&s.workers.count(actor)&&shelteredAttackActors(s,center);
@@ -4766,7 +4768,6 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_cold_cohort_declare(double session,int count
     count!=spatial_body_count())return -2;
  std::map<uint64_t,uint64_t> owners;
  std::set<uint64_t> bodies,targets;
- uint64_t center=0;
  std::vector<const ActiveIntent*> sites;
  for(int i=0;i<count;i++){
   const double actor=s.coldAnimalBodyInput[2*i],id=s.coldAnimalBodyInput[2*i+1];
@@ -4794,9 +4795,8 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_cold_cohort_declare(double session,int count
      (intent.retreat?intent.lease||intent.target:!intent.lease||target==s.targets.end()||
       !target->second.active||(!atCenter&&((!defense&&target->second.kind>=3)||!targets.insert(intent.target).second))))return -2;
   if(!intent.retreat){
-   if(atCenter){if(center&&center!=intent.target)return -2;center=intent.target;}
    for(const auto* site:sites){
-    if(!atCenter&&site->target!=center)continue;
+    if(!atCenter&&s.targets.at(site->target).kind!=4)continue;
     if(std::hypot(double(site->approachX)-intent.approachX,double(site->approachZ)-intent.approachZ)<
        double(site->approachRadius)+intent.approachRadius+.1)return -2;
    }
@@ -6603,11 +6603,11 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_center_after_crop(double actor,double a
   const bool canyonFlight=biome==5&&s.activeIntents.size()==1&&spatial_body_count()==2&&home&&home->requestSource&&
      movingHomeFlightSource(*home->requestSource)&&nativeHomeBodyCurrent(s,s.activeIntents.begin()->second)&&
      s.routeSlots[s.activeIntents.begin()->second.slot].homeBinding==home;
-  if((!s.activeIntents.empty()||spatial_body_count()!=1)&&!canyonFlight&&
-     !liveAnimalWaveBody(s,uint64_t(actor),finished.body))return 0;
+  const bool wave=liveAnimalWaveBody(s,uint64_t(actor),finished.body);
+  if((!s.activeIntents.empty()||spatial_body_count()!=1)&&!canyonFlight&&!wave)return 0;
   const auto center=s.targets.find(uint64_t(centerId));
   SpatialBodyView origin;
-  if(finished.attack!=attack||finished.center!=centerId||finished.target==finished.center||finished.covered||
+  if(finished.attack!=attack||(!wave&&finished.center!=centerId)||finished.target==finished.center||finished.covered||
      s.targets.count(finished.target)||center==s.targets.end()||!intactAttackCenter(center->second)||
      s.attackRouteInput.size()!=size_t(count)*2||s.attackRouteInput.back()!=float(approachZ)||
      s.attackRouteInput[size_t(count)*2-2]!=float(approachX)||!spatialReadBody(finished.body,origin))return -2;
@@ -7120,7 +7120,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_wave_structure(double session,double ev
   const auto target=s.targets.find(uint64_t(center));
   const auto site=s.targets.find(uint64_t(destination));
   const auto mechanism=barrier?0:waveGateMechanism(s,uint64_t(destination));
-  if(site==s.targets.end()||!staticWaveDefenses(s)||!allWorkersShelteredAt(s,uint64_t(center))||
+  if(site==s.targets.end()||!staticWaveDefenses(s)||!allWorkersSheltered(s)||
      (barrier?!intactAttackSolidWall(s,site->second,barrier):destination!=center&&!mechanism))return -2;
   SpatialBodyView origin;
   if((!birth&&(!s.animalBirthBodies.empty()||wait==s.animalWaveWaits.end()||wait->second.event!=event||
@@ -7168,7 +7168,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_finish_wave_birth(double session,double even
         if(!target.active||!target.damageKnown||target.status!=0||!(target.hp>0))return -2;
         centers++;
       }
-      if(centers!=1)return -2;
+      if(!centers)return -2;
     }
     for(const auto& [actor,body]:s.animalBirthBodies){
       const auto wait=s.animalWaveWaits.find(actor);

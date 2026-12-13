@@ -155,11 +155,30 @@ function copyWaveWaitingBodies(rows,requests,cut=null,recovery=false){
    ...(loss?{loss:Object.freeze({eventSequence:loss.eventSequence,at:loss.at})}:{})});
  }));
 }
+// Center attacks share sites by identity. The native registry checks the
+// actual structures. Reject any disagreement within one publication here.
+export function consistentWaveCenters(rows){
+ const centers=new Map(),positions=new Set(),other=new Set();
+ for(const q of rows){
+   if(q.purpose==='retreat')continue;
+   if(q.purpose!=='center'&&q.targetId!=null)other.add(q.targetId);
+   const prior=centers.get(q.centerId);
+   if(prior){
+     if(prior.centerX!==q.centerX||prior.centerZ!==q.centerZ)return false;
+     continue;
+   }
+   const key=q.centerX+','+q.centerZ;
+   if(positions.has(key))return false;
+   centers.set(q.centerId,q);positions.add(key);
+ }
+ for(const target of other)if(centers.has(target))return false;
+ return true;
+}
 export function copyAnimalWaveWaiting(value,requests,cut,{recovery=false}={}){
  const {raidSpawnSequence,centerId,centerX,centerZ,bodies}=value??{};
  if(!validTime(cut)||!id(raidSpawnSequence)||!id(centerId)||![centerX,centerZ].every(Number.isFinite)||
-    !Array.isArray(bodies)||!bodies.length||bodies.length+requests.length>64||bodies.some(row=>row?.loss?.eventSequence<=raidSpawnSequence)||requests.some(q=>q.purpose!=='retreat'&&
-      (q.centerId!==centerId||q.centerX!==centerX||q.centerZ!==centerZ)))throw Error('Saved wave has an invalid waiting origin');
+    !Array.isArray(bodies)||!bodies.length||bodies.length+requests.length>64||bodies.some(row=>row?.loss?.eventSequence<=raidSpawnSequence)||
+    !consistentWaveCenters([...requests,{centerId,centerX,centerZ}]))throw Error('Saved wave has an invalid waiting origin');
  return Object.freeze({raidSpawnSequence,centerId,centerX,centerZ,bodies:copyWaveWaitingBodies(bodies,requests,cut,recovery)});
 }
 export function copyPendingAnimalCropCohort(value,{authorityEpoch,nativeSession,sequence,effectiveTime,hasWaitingMembers=false,liveWave=false}){
@@ -186,10 +205,8 @@ export function copyPendingAnimalCropCohort(value,{authorityEpoch,nativeSession,
    if(q.restore)attacks.add(q.restore.attackId);
    copies.push(q);
  }
- const center=cold&&copies.find(q=>q.purpose!=='retreat');
- if(center&&copies.some(q=>q.purpose!=='retreat'&&
-   (q.centerId!==center.centerId||q.centerX!==center.centerX||q.centerZ!==center.centerZ)))
-   throw Error('Saved wave has another center');
+ if((cold||liveWave)&&!consistentWaveCenters(copies))
+   throw Error((cold?'Saved':'Live')+' wave has another center at the same site or a conflicting identity');
  const held=waiting&&copyAnimalWaveWaiting(waiting,copies,at);
  return Object.freeze({version,...(cold?{at}:{}),requests:Object.freeze(copies),...(held?{waiting:held}:{}),
   ...(raidSpawnSequence?{raidSpawnSequence}:{})});
@@ -207,9 +224,6 @@ export function copyLiveAnimalWaveBirth(source,context){
  }
  if(waitingCenter!==undefined)throw TypeError('Live crop requests already name their center');
  const cohort=copyPendingAnimalCropCohort({version,requests},{...context,hasWaitingMembers:waiting.length>0,liveWave:true});
- const center=cohort.requests[0];
- if(cohort.requests.some(q=>q.centerId!==center.centerId||q.centerX!==center.centerX||q.centerZ!==center.centerZ||
-   !q.purpose&&q.targetId===q.centerId))throw Error('Live wave has another center');
  const standing=copyWaveWaitingBodies(waiting,cohort.requests);
  return Object.freeze({...cohort,at,raidSpawnSequence,...(standing.length?{waiting:standing}:{})});
 }

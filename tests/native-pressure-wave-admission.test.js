@@ -169,9 +169,9 @@ test('the FIFO keeps wave admissions, hits and the queued pause identical across
  }
 });
 
-async function play(state,native,{hold=false,structures=false,wait=false,gateCuts=null,source=state.workerNativeAuthorityCheckpoint}={}){
+async function play(state,native,{hold=false,structures=false,wait=false,gateCuts=null,view=navigationView,centerCut=false,source=state.workerNativeAuthorityCheckpoint}={}){
  let release,held=false;
- const run=await nativeProductionAuthority(state,{chunkKeys:source?.chunkKeys??chunkKeys,navigationView:source?.navigationView??navigationView,
+ const run=await nativeProductionAuthority(state,{chunkKeys:source?.chunkKeys??chunkKeys,navigationView:source?.navigationView??view,
   ...(source&&native?savedNativeAuthorityOptions(serialize(state)):{}),
   nativeWorkerLifecycle:native,emptyBeastPhysics:true,drawCropCohort:true,drawFarmGate:!!source,
   onReady:record=>hold&&record===run.records[0]?new Promise(resolve=>{release=resolve;}):undefined});
@@ -193,12 +193,12 @@ async function play(state,native,{hold=false,structures=false,wait=false,gateCut
    if(structures)damage.push(...result.events.filter(e=>e.type==='StructureHit'));
    if(world.raid&&!initial){
     initial=world.raid.animals;
-    if(structures)assert(world.structures.some(w=>w.gate&&w.gateOpen===0));
+    if(structures&&!centerCut)assert(world.structures.some(w=>w.gate&&w.gateOpen===0));
    }
    if(native)for(const animal of world.raid?.animals??[]){
     if(!animal.targetId)continue;
-    const target=(structures?world.structures:world.plants).find(p=>p.id===animal.targetId);
-    assert(target&&(structures?target.status==='intact':canAttackCrop(world,target)));
+    const target=world.structures.find(p=>p.id===animal.targetId)??world.plants.find(p=>p.id===animal.targetId);
+    assert(target&&('status' in target?structures&&target.status==='intact':canAttackCrop(world,target)));
     assert.equal(animal.reservation,targetReservationKey(target,animal));
     assert.equal(world.raid.reservations[animal.reservation],animal.id);
    }
@@ -216,7 +216,7 @@ async function play(state,native,{hold=false,structures=false,wait=false,gateCut
     }
    }
    if(native&&structures&&!gateCuts&&!disk&&world.raid?.animals.some(a=>a.status==='attacking'&&
-      world.structures.some(w=>w.kind==='wall'&&w.id===a.targetId))&&world.raid.animals.some(a=>a.status==='walking')){
+      world.structures.some(w=>w.kind===(centerCut?'center':'wall')&&w.id===a.targetId))&&world.raid.animals.some(a=>a.status==='walking')){
     const checkpoint=await pump(run,run.command({kind:'snapshot',nativeAuthorityCheckpoint:true}));
     const saved=prepareWorkerCheckpoint(checkpoint,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:1});
     assert.equal(saved.saved,true,saved.reason);
@@ -242,7 +242,7 @@ async function play(state,native,{hold=false,structures=false,wait=false,gateCut
    assert.deepEqual(run.faults,[]);
    await run.present();
   }
-  assert.equal(initial?.length,4);
+  assert.equal(initial?.length,state.nightPlan?.actors.length??4);
   assert.equal(ended.length,1,JSON.stringify({actors:world.raid?.animals.map(a=>[a.id,a.status,a.targetId]),
    last:run.authority.nativeIntentProductionStatus()?.last}));
   const quota=initial.reduce((sum,a)=>sum+a.hitsRemaining,0);
@@ -255,8 +255,9 @@ async function play(state,native,{hold=false,structures=false,wait=false,gateCut
     const strike=run.records.filter(r=>r.cropBinding?.attackId===Number(hit.attackId.slice(7)));
     assert.equal(strike.length,1);
     const ref=strike[0].cropBinding.reference;
-    assert.equal((structures?'structure-':'plant-')+ref.targetId,hit.targetId);
-    if(structures){
+    assert.equal((ref.purpose?'structure-':'plant-')+ref.targetId,hit.targetId);
+    if(ref.purpose){
+     assert(structures);
      const target=state.structures.find(s=>s.id===hit.targetId);
      assert.equal(hit.presentation.target.kind,target.kind);
      assert.equal(ref.purpose,target.gate?'gate':target.kind);
@@ -392,6 +393,54 @@ test('one pressure wave admits the closed leaf and adjoining walls, including co
   assert.deepEqual(await resumeDefense(disk,false,{partial:false}),actual.trace.slice(prior));
  }
 });
+
+for(const [x,z,angle,crops] of [[-6,6,7,0],[-6,6,null,1],[8,-4,3.75,0]]){
+test('pressure across two centers with a paid settlement at '+[x,z]+' and stock '+crops,async()=>{
+ const farmState=await beforeNight('sabana',false);
+ transact(farmState.ledger,'qa-capital',rational(3000));
+ // Synthetic stock, ordinary purchase, selection, spawn, damage and departure.
+ for(const p of farmState.plants.slice(crops))p.alive=false;
+ const shop=await nativeProductionAuthority(farmState,{chunkKeys,navigationView});
+ let state;
+ try{
+  const buy=await shop.command({kind:'placeStructure',id:'second',structure:{kind:'center',x,z,yaw:0}});
+  assert.equal(buy.value,true,buy.rejection);
+  state=deserialize(buy.snapshot);
+  assert.equal(Number(state.ledger.entries.second.n),-800);
+ }finally{await shop.close();}
+ planNight(state);
+ const view=angle===null?navigationView:{...navigationView,eye:{x:19*Math.cos(angle*Math.PI/8),z:19*Math.sin(angle*Math.PI/8)}};
+ const options={structures:true,centerCut:true,view};
+ const expected=await play(state,false,options);
+ const actual=await play(state,true,options);
+ assert.deepEqual(actual.effects,expected.effects);
+ const [first,second]=state.structures;
+ assert.equal(actual.trace.length,7);
+ if(crops){
+  const [,actor,target]=actual.trace[0];
+  assert.equal(target,state.plants[0].id);
+  assert(actual.trace.some(row=>row[1]===actor&&row[2]===second.id));
+ }else{
+  assert.deepEqual(new Set(actual.trace.map(row=>row[2])),new Set([first.id,second.id]));
+  assert(actual.disk);
+  if(x===8){
+   const cut=deserialize(actual.disk);
+   const fromDisk=deserialize(gunzipSync(readFileSync(new URL('./fixtures/savanna712-pressure-centers.json.gz',import.meta.url))).toString());
+   const wave=s=>s.workerNativeAuthorityCheckpoint.cropWave;
+   assert.deepEqual(wave(cut),wave(fromDisk));
+   assert.equal(wave(cut).acquired.length,3);
+   assert.deepEqual(cut.raid.animals,fromDisk.raid.animals);
+  }
+  const bad=deserialize(actual.disk);
+  bad.structures[1].x+=.1;
+  await assert.rejects(async()=>{
+   const run=await nativeProductionAuthority(bad,{...savedNativeAuthorityOptions(serialize(bad)),drawCropCohort:true,emptyBeastPhysics:true});
+   await run.close();
+  },/Non-shield polygon differs from Game/);
+  assert.deepEqual(await resumeDefense(actual.disk,false,{partial:false}),actual.trace.slice(actual.prior));
+ }
+});
+}
 
 test('a blocked preparer, pause and speed changes preserve wave ownership',async()=>{
  const state=await beforeNight('desierto',true);

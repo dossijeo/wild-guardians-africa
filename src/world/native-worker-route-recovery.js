@@ -10,7 +10,7 @@ import {copyNativeHomeRouteAttestation,copyNativeHomeRouteResources,nativeHomeRo
 import {nativeDesertRefugeLayout} from './native-refuge-return.js';
 import {copyNativeHomeArrivalAttestation} from './native-home-arrival.js';
 import {copyRecoveredGuardianFall} from './native-guardian-fall-recovery.js';
-import {nativeBarrierRetarget,copyAnimalWaveWaiting,copyNativeAnimalCropAttestation,copyPendingAnimalCrop,sameNativeAnimalCropReference} from './native-animal-crop-resource.js';
+import {nativeBarrierRetarget,consistentWaveCenters,copyAnimalWaveWaiting,copyNativeAnimalCropAttestation,copyPendingAnimalCrop,sameNativeAnimalCropReference} from './native-animal-crop-resource.js';
 import {copyNativeRoutePresentation,NATIVE_ROUTE_PRESENTATION_FIELDS,NATIVE_ROUTE_PRESENTATION_WIDTH} from './native-route-presentation.js';
 import {copyNativeWorldBoundary,nativeWorldBoundaryCovers,sameNativeWorldBoundary} from './native-world-boundary.js';
 import {barrierRuinAnimalMotion,copyNativeBarrierAdditionAttestation,copyNativeBarrierAdditionReference,nativeBarrierAdditionOwners,nativeBarrierRemovalOwners,nativeGateRemovalMatchesRoute} from './native-barrier-addition.js';
@@ -861,15 +861,12 @@ function copyCropWaveRecovery(value,world){
     ['ruin','pendingRuin','ruinMotors','encounter','refuge','idleCyclePhases','pendingFlight','guardianFall'].some(key=>value[key]!==undefined))
    throw Error('Invalid held crop wave');
  const actors=new Set(),bodies=new Set(),targets=new Set(),sequences=new Set(),attacks=new Set();
- let center=null;
+ const claimed=[];
  function claim(ref,sequence,attack,{finished=false}={}){
    const cropTarget=!ref.purpose&&!finished;
    if(actors.has(ref.actorId)||bodies.has(ref.bodyId)||cropTarget&&targets.has(ref.targetId)||
       sequences.has(sequence)||attack!==undefined&&attacks.has(attack))throw Error('Duplicate held crop wave owner');
-   if(ref.purpose!=='retreat'){
-     if(center&&['centerId','centerX','centerZ'].some(key=>center[key]!==ref[key]))throw Error('Held wave has another center');
-     center??=ref;
-   }
+   claimed.push(ref);
    actors.add(ref.actorId);bodies.add(ref.bodyId);sequences.add(sequence);
    if(cropTarget)targets.add(ref.targetId);
    if(attack!==undefined)attacks.add(attack);
@@ -903,8 +900,8 @@ function copyCropWaveRecovery(value,world){
    claim(ref,binding.assignmentSequence,binding.attackId,{finished:true});
    return Object.freeze({proof:binding,at:finishedAt});
  });
- const standing=waiting===undefined?undefined:copyAnimalWaveWaiting(waiting,
-   [...acquired.map(({proof})=>proof.reference),...requests,...completed.map(({proof})=>proof.reference)],at,{recovery:true});
+ if(!waiting&&!consistentWaveCenters(claimed))throw Error('Held wave has another center at the same site or a conflicting identity');
+ const standing=waiting===undefined?undefined:copyAnimalWaveWaiting(waiting,claimed,at,{recovery:true});
  if(stationary&&!standing?.bodies.some(row=>row.loss))throw Error('Stationary crop wave requires a confirmed crop loss');
  if(waitingBirthAt!==undefined&&standing.bodies.some(row=>row.loss||row.at<waitingBirthAt))
    throw Error('Waiting crop wave requires its original birth poses');

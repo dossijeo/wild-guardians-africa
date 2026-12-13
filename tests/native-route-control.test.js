@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {copyNativeRecoveryGroup} from '../src/world/native-worker-route-recovery.js';
 import {createNativeRouteControl} from '../src/rendering/native-route-control.js';
 import {evaluateRemoteClock} from '../src/rendering/remote-presentation-clock.js';
 import {centerRuinAnimalOwners,centerSource,sameCenter} from '../src/world/native-center-ruin-source.js';
@@ -244,7 +245,7 @@ test('a live center birth requires a fresh actor in the same empty causal cohort
   assert.throws(()=>empty.accept({...birth,sequence:2,pendingAnimalCrop:{...request,requestSequence:2}}),/empty causal cohort/);
 });
 
-test('live wave members can share only their original center',()=>{
+test('live and recovered wave members can share a center or attack separate registered sites',()=>{
  const control=createNativeRouteControl({authorityEpoch:'authority-a',initialTime:10});
  assert.equal(control.acceptClock(clock(1,10,{intentSequence:0})),true);
  const first={version:1,authorityEpoch:'authority-a',nativeSession:1,purpose:'center',actorId:7,bodyId:2,
@@ -253,12 +254,20 @@ test('live wave members can share only their original center',()=>{
  const waiting={actorId:9,bodyId:4,x:124,z:10,radius:1.1,yaw:0,phase:0,exitX:124,exitZ:13};
  const change=(q,at=10)=>({...assigned(q.requestSequence,q.actorId),type:'IntentChanged',state:6,
   routeHandle:null,targetId:q.targetId,effectiveTime:at,pendingAnimalCrop:q});
- const birth={version:1,raidSpawnSequence:65,at:10,requests:[first,second],waiting:[waiting]};
+ const aside={...second,targetId:5,centerId:5,centerX:80,targetX:80};
+ const birth={version:1,raidSpawnSequence:65,at:10,requests:[first,aside],waiting:[waiting]};
+ const pending=q=>copyNativeRecoveryGroup({version:2,members:[],cropWave:{version:1,raidId:'raid-test',at:10,
+   pending:[first,q],finished:[],unacquired:true}},null);
+ assert.equal(pending(aside).cropWave.pending.length,2);
+ assert.equal(pending(second).cropWave.pending.length,2);
  const foreign=q=>({...q,targetId:5,centerId:5});
- assert.throws(()=>control.accept({...change(first),cropWaveBirth:{...birth,requests:[first,foreign(second)]}}),/another center/);
+ for(const forged of [foreign(second),{...second,centerX:80,targetX:80}]){
+  assert.throws(()=>pending(forged),/another center/);
+  assert.throws(()=>control.accept({...change(first),cropWaveBirth:{...birth,requests:[first,forged]}}),/another center/);
+ }
  assert.equal(control.status().sequence,0);
  assert.equal(control.accept({...change(first),cropWaveBirth:birth}),true);
- assert.equal(control.accept(change(second)),true);
+ assert.equal(control.accept(change(aside)),true);
  assert.equal(control.acceptClock(clock(2,10,{intentSequence:2,reanchor:false})),true);
  const third={...first,...waiting,requestSequence:3};
  assert.throws(()=>control.accept(change(foreign(third),10.05)),/differs from its waiting body/);
