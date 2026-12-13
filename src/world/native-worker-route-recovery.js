@@ -1197,7 +1197,13 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
    const proof=value.members.length?copyCropAttestation(value.members[0].proof):null;
    return {members:proof?[{kind:26,proof}]:[],gateMotion:copyNativeRecoveredGateMotion(value.gateMotion,world,proof)};
  }
- if(value.cropWave!==undefined)return copyCropWaveRecovery(value,world);
+ if(value.cropWave!==undefined){
+   // A cancelled preparation may share the birth instant with the
+   // committed world. Equal timestamps do not transfer its ticket.
+   if(value.worldBoundary!==undefined&&!sameNativeWorldBoundary(value.worldBoundary,world))
+     throw Error('Invalid held crop wave world boundary');
+   return copyCropWaveRecovery(value,world);
+ }
  if(value.guardianFall!==undefined){
    if(value.version!==2||!Array.isArray(value.members)||value.members.length||
       ['ruin','pendingRuin','ruinMotors','encounter','refuge','idleCyclePhases','pendingFlight'].some(key=>value[key]!==undefined))

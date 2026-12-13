@@ -3393,8 +3393,11 @@ test('terminal loss before the first READY of a later rhino preserves the acquir
     assert(retired.terminal&&retired.callbacksSettled&&aborted);
     const route=await run.authority.terminalWorkerRoute();
     assert.deepEqual(route,{version:2,cropWave:birth.raidFacts.id,members:[],pendingBirthAt:bornAt});
+    // The advance cuts at birth before waiting for this preparation.
+    // Forging the held clock itself would send the valid proof to an absent consumer.
+    assert.equal(elapsed,bornAt);
     const attach=proof=>run.authority.attachHeldWorkerRoute(channel.port1,'production-control',30,hold,proof);
-    await assert.rejects(attach({...route,pendingBirthAt:elapsed}),/Expected current native recovery assignments/);
+    await assert.rejects(attach({...route,pendingBirthAt:bornAt-.02}),/Expected current native recovery assignments/);
     draw=await drawFixture({capabilities:{nativeAnimalCropVersion:1}},
       {intentControl:{port:channel.port2,session:'production-control',recoveryHold:30}});
     const {recoveredWorkerRoute:recovered}=await attach(route),{cropWave}=recovered;

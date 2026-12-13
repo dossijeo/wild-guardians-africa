@@ -230,7 +230,21 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
       }):preparing;
      }});
     if(closed)return null;
+    // A pause may revoke a preparation before the next advance sees its
+    // settlement. Only the same live request on the same pair of ports
+    // can retry without a Draw replacement. A loss still needs its hold.
+    const livePorts=()=>!quiescence&&getPublication()===publication&&getResources()===resources&&
+      !publication.status().closed&&resources.status().phase==='running';
+    const retry=()=>{
+     retryPreparation=true;
+     last={actorId:request.actorId,kind:request.kind,status:'retrying-preparation'};
+     lastAnimalMotion=null;
+     return {status:'retrying-preparation'};
+    };
     if((transaction.obsolete||retiredBeforeReady)&&result.status==='control-failed'){
+     if(transaction.obsolete&&!retiredBeforeReady&&Number.isSafeInteger(transaction.source)&&
+        recoverableCropWaveRequest(request.kind,request.actorId)===transaction.source&&livePorts()&&
+        !resources.retirementObserved())return retry();
      last={actorId:request.actorId,kind:request.kind,status:'cancelled'};
      const {actorId,kind,source}=transaction;
      // Recovery can claim the loss after this slot has already settled.
@@ -239,18 +253,15 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
      if(request.kind==='ruined-wall-repair')interruptedRepair={last,source:transaction.source};
      return {...result,status:'cancelled'};
     }
-    if(timedOutBeforeReady&&result.status==='control-failed'&&!quiescence&&getPublication()===publication&&getResources()===resources&&
-       !publication.status().closed&&resources.status().phase==='running'){
+    if(timedOutBeforeReady&&result.status==='control-failed'&&livePorts()){
      const current=farmFlightStop?JSON.stringify(planner.nativeRaidFlightStopRequest(request.actorId)):
        recoverableCropWaveRequest(request.kind,request.actorId);
      const actor=(farmFlightStop?state.workers:state.raid?.animals)?.find(actor=>actor.id===request.actorId);
      if(current===transaction.source&&actor&&retriedPreparation.get(actor)!==transaction.source){
       // The timed-out preparation was aborted, releasing the publication it
       // held. Use a fresh ticket for the same live request and prove READY again.
-      retriedPreparation.set(actor,transaction.source);retryPreparation=true;
-      last={actorId:request.actorId,kind:request.kind,status:'retrying-preparation'};
-      lastAnimalMotion=null;
-      return {status:'retrying-preparation'};
+      retriedPreparation.set(actor,transaction.source);
+      return retry();
      }
     }
     if(result.status==='committed-control-failed'&&transaction.farmStopSubmissionFailed&&
