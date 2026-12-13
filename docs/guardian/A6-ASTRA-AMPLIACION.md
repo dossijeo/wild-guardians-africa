@@ -480,3 +480,37 @@ De la selección dirigida adicional, las tres pruebas de pérdida de la
 preparación son distintas y las dos de cola ya están en las 234.
 Vite Worker terminó con ambos binarios WASM idénticos a los del
 [recibo](performance/astra-pressure-fifo.json).
+
+### W8 · La primera solicitud de movimiento fija el límite del lote
+
+La autoridad consulta el mismo selector de animales que prepara el movimiento.
+Si aparece una solicitud antes del último paso de una oleada, publica ese
+paso y el Worker devuelve al frente de la cola los pasos pendientes con su
+duración original. El receptor valida la identidad, el reloj y el progreso
+del lote y consume la marca antes de entregar la publicación. La carga de
+regiones pendientes conserva su precedencia.
+
+En la recarga de Desierto a 151 s se encolaron 40 s a pasos de 0,05 s y
+una pausa detrás. Se ejecutaron 800 pasos sin saldo pendiente. Los cuatro
+tamaños de lote dieron las mismas 21 concesiones, nueve impactos y fin a
+187,39 s. Para lotes de 1, 2, 7 y 16 se observaron respectivamente 803,
+441, 181 y 123 envíos de avance, con 0, 38, 63 y 70 cortes por demanda.
+Las [dos partidas en NVIDIA](performance/astra-pressure-batches.json)
+coincidieron en los nueve impactos, sus destinos e instantes, las cuatro
+salidas y el final pese a recibir 152 y 140 paquetes. Se corrigió el
+desacuerdo entre los ataques 115 y 114 documentado en el corte anterior.
+
+Las 242 pruebas dirigidas pasaron (226 más 16 de presión). Vite Worker
+conservó ambos SHA-256 del recibo. En Sabana con 26 animales los lotes de
+ocho y diez pasos de 0,1 s terminaron en 4064,62 s con 139 impactos en
+CPU. Costaron 3171 avances para 4649 pasos y 3134 para 4655, incluidos los
+últimos lotes. La prueba independiente de pasos de 0,8 s mantuvo el caso
+de salida revocada, una nueva ruta y 139 impactos en 579 avances. Se acota
+tiempo simulado, pues una petición legítima puede partir un lote tras el
+primer paso. Aún hay coste por reintentos ante reservas físicas. El instante
+de una colisión prevista no certifica cuándo quedará libre el paso.
+
+La validación gráfica de 26 sigue abierta. Dos arranques llegaron al juego
+y se detuvieron a distintas horas. En el segundo, a secuencia 370, la
+ruta del animal 5432 encontró otra propuesta en Surface con presentación
+retenida y el terreno al día. No se cuenta como éxito de integración.

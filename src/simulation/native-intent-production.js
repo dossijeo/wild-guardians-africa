@@ -22,8 +22,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
  const retriedPreparation=new WeakMap();
  const blockedCropActors=new Set();
  let blockedCropPublication=-1;
- function next(onlyActor=null){
-  for(const actorId of rejectedRuins.keys())if(!state.workers.some(w=>w.id===actorId&&w.nativeRouteAdmission==='native-action'))rejectedRuins.delete(actorId);
+ function nextAnimal(onlyActor,blocked){
   // Rotate the existing roster after the last attempt. A blocked native source
   // must not starve another ready agent; no duplicate request queue is retained.
   if(state.raid?.animals.length&&(!state.pauses.length||state.pauses.includes('loading-reveal'))){
@@ -33,7 +32,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
     const animal=animals[(start+i)%animals.length],actorId=animal.id;
     if(onlyActor!==null&&onlyActor!==actorId)continue;
     if(!canPrepareAnimal(actorId))continue;
-    if(onlyActor===null&&blockedCropActors.has(actorId))continue;
+    if(blocked?.has(actorId))continue;
     if(state.pauses.length&&!planner.nativeLoadingAnimalMotion?.(state,animal))continue;
     const r=planner.nativeAnimalCropState?.(actorId);
     const flight=planner.nativeRaidFlightMember?.(state,animal);
@@ -56,6 +55,12 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
       return {actorId,kind:'animal-crop-strike',operation:'startNativeAnimalCropStrikeAfterGpuQuiescence',prepare:'prepareNativeAnimalCropStrikeResources',requestSequence:r.requestSequence};
    }
   }
+  return null;
+ }
+ function next(onlyActor=null){
+  for(const actorId of rejectedRuins.keys())if(!state.workers.some(w=>w.id===actorId&&w.nativeRouteAdmission==='native-action'))rejectedRuins.delete(actorId);
+  const animal=nextAnimal(onlyActor,onlyActor===null?blockedCropActors:null);
+  if(animal)return animal;
   const workers=state.workers,start=onlyActor===null?(workers.findIndex(w=>w.id===last?.actorId)+1)%Math.max(1,workers.length):0;
   for(let i=0;i<workers.length;i++){
    const worker=workers[(start+i)%workers.length];
@@ -380,6 +385,14 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
  }
  return {wake,quiesce,resume,isQuiesced:receipt=>!closed&&!fault&&quiescence?.settled===true&&quiescence.receipt===receipt,
  retiredEncounterFlightPreparation:()=>retiredEncounterFlight?.resources===getResources()?retiredEncounterFlight:null,
+ // A new step invalidates spatial rejections from the last publication.
+ // Inspect the same priority order without staging a ticket or rotating it.
+ motionDemand(){
+  if(active||quiescence||closed||fault)return null;
+  const request=nextAnimal(null,null);
+  if(!request)return null;
+  return {actorId:request.actorId,requestSequence:request.requestSequence,at:state.elapsed};
+ },
  pendingAnimalAdmission(){
   if(active?.kind!=='animal-crop-route'&&active?.kind!=='animal-crop-strike')return null;
   const {promise,actorId,kind,requestSequence}=active;

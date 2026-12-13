@@ -5398,6 +5398,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      restoringFarmBirth=false;
     }
     const nativeBoundaryPending=stoppedTaskProjectionUnpublished||pendingNativeWorldResources.length>0||lastNative?.publicationSequence===sequence;
+    let motionDemand=null;
     const previousPausedRecovery=pausedRecovery;pausedRecovery=null;
     const checkpointPause=command.kind==='pause'&&command.reason==='menu'&&command.nativeAuthorityCheckpoint===true&&!game.pauses.includes('menu');
     let value=null,rejection=null,plantPlacementRegions=null,plantTerrainRetry=null,villagePlacementRegions=null,villageTerrainRetry=null,stepsExecuted=null,motionTrace=null,worldMotionTrace=null,motionTopologyBefore=null;const eventBoundaries=captureHistoricalEvents&&command.kind==='advance'?createHistoricalEventBoundaryCapture(game):null,commandLoadedChunks=[],previousTrackedActor=trackedActor,wasSuspended=game.pauses.length>0||!!game.result,clockCapture=command.captureClockSegments===true?{version:1,start:game.elapsed,end:game.elapsed,startPauses:[...game.pauses],endPauses:null,complete:true,segments:[]}:null;
@@ -5482,6 +5483,14 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        peerCapture?.checkpoint();worldCapture?.checkpoint();if(trackMicroIncome)trackIncome(game,[]);
        nav.serviceRaidConnectivityDemand?.();stepsExecuted=i+1;
        return stepsExecuted<steps&&!residency().missing.length;
+     };
+     // A batch is an optimization. Give the next native request the same
+     // publication it would have seen with individually dispatched steps.
+     const continueBatch=i=>{
+       if(!completeStep(i))return false;
+       if(game.raid&&game.raid.animals===activeCropWave&&!game.pauses.length&&!game.result)
+         motionDemand=nativeProduction?.motionDemand();
+       return !motionDemand;
      };
      let recoveryCut=null,centerMotionPublication=null,pendingRuinRecovery=false,gateMotionRecoveryCut=null,carryRaidRecoveryCut=null,pendingFlightRecoveryCut=null,nightHomeRecoveryCut=null;
      const strike=centerStrikeEndpoint();
@@ -5624,9 +5633,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
              recoveryCut={version:1,holdId:lossClaim.holdId,worldBoundary:acquired.boundary,remainingSeconds};
              return;
            }
-           if(completeStep(i))return runSteps(i+1);
+           if(continueBatch(i))return runSteps(i+1);
          });
-         if(!completeStep(i))break;
+         if(!continueBatch(i))break;
        }
      };
      async function restoreWaveBeforeAdvance(){
@@ -6302,6 +6311,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     // The corridor in a disk checkpoint is needed for cold restoration. The
     // live actor still belongs to the current admission and keeps its pose.
     if(snapshotState!==game)result.liveSnapshot=serializeConfirmedState(game);
+    if(motionDemand)result.motionDemand=motionDemand;
     if(plantPlacementRegions)result.plantPlacementRegions=plantPlacementRegions;
     if(plantTerrainRetry)result.plantTerrainRetry=plantTerrainRetry;
     if(villagePlacementRegions)result.villagePlacementRegions=villagePlacementRegions;

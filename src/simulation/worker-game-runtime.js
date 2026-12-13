@@ -107,6 +107,16 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
       strikeEndpointCut!==undefined&&[cut,motion,cropWaveCut,gateMotionCut,openingHomeCut,nightHomeCut].some(value=>value!==undefined)||
       (taskCut!==undefined||item.recoverySnapshot==='task')&&[cut,motion,cropWaveCut,gateMotionCut,openingHomeCut,nightHomeCut,strikeEndpointCut].some(value=>value!==undefined))
     throw Error('Conflicting native advance recovery cuts');
+   const demand=result.motionDemand;
+   if(demand!==undefined){
+    if(item.kind!=='steps'||!demand||!/^animal-[1-9]\d*$/.test(demand.actorId)||
+       !Number.isSafeInteger(demand.requestSequence)||demand.requestSequence<1||
+       !Number.isFinite(demand.at)||demand.at!==result.elapsed||result.unchanged||
+       !Number.isSafeInteger(result.stepsExecuted)||result.stepsExecuted<1||result.stepsExecuted>=planned||
+       [cut,motion,cropWaveCut,gateMotionCut,openingHomeCut,nightHomeCut,strikeEndpointCut,taskCut].some(value=>value!==undefined))
+      throw Error('Invalid motion demand at batch boundary');
+    delete result.motionDemand;
+   }
    if(motion!==undefined){
     const boundary=copyNativeWorldBoundary(motion?.worldBoundary),remaining=motion?.remainingSeconds,done=result.stepsExecuted;
     const ruin=motion?.kind===4,wallRuin=motion?.kind===2,shieldExpiry=ruin&&motion.phase==='shield-expiry';
@@ -217,7 +227,7 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
     delete result.taskRecoveryCut;
    }else if(item.recoverySnapshot==='crop'){
     throw Error('Missing acquired crop loss publication');
-   }else if(planned>1&&(!Number.isSafeInteger(result.stepsExecuted)||result.stepsExecuted<1||result.stepsExecuted>planned||result.stepsExecuted<planned&&!result.residency?.missing?.length)){
+   }else if(planned>1&&(!Number.isSafeInteger(result.stepsExecuted)||result.stepsExecuted<1||result.stepsExecuted>planned||result.stepsExecuted<planned&&demand===undefined&&!result.residency?.missing?.length)){
     throw Error('Invalid worker batch result');
    }
    const quiet=result.pausedQuiescent===true;if(result.pausedQuiescent!==undefined&&(result.pausedQuiescent!==true||!Array.isArray(result.pauses)||!result.pauses.length))throw TypeError('Invalid paused quiescence certificate');delete result.pausedQuiescent;if(result.unchanged===true&&command.kind!=='setNavigationView'&&!(command.kind==='advance'&&result.pausedAdvance===true))throw Error('Unexpected unchanged publication');
@@ -243,7 +253,7 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
    const accepted=publication.unchanged===true?receiver.acceptUnchanged(publication,meta):receiver.accept(publication,meta);if(!accepted.accepted)throw Error('Confirmed scene publication rejected: '+accepted.reason);
    if(motion===undefined&&cut===undefined&&cropWaveCut===undefined&&gateMotionCut===undefined&&openingHomeCut===undefined&&
       nightHomeCut===undefined&&strikeEndpointCut===undefined&&planned>1&&result.stepsExecuted<planned)
-     queue.unshift({kind:'steps',count:planned-result.stepsExecuted,fast:item.fast});
+     queue.unshift({kind:'steps',count:planned-result.stepsExecuted,seconds:item.seconds,fast:item.fast});
    if(placementDeferred)queue.unshift(item);
    if(diagnostics&&!commandDeferred){const label=command.kind==='tutorialCommand'?`${command.kind}:${command.action}`:command.kind;completedKinds[label]=(completedKinds[label]??0)+1;if(result.diagnostics?.kind==='castAttack')lastAttackDiagnostic=result.diagnostics;}
    confirmed=publication;if(onConfirmedState)try{onConfirmedState(result.sequence);}catch(error){try{onPresentationError(error instanceof Error?error:Error(String(error)));}catch{}}if(onConfirmedEvents&&result.events?.length)try{onConfirmedEvents(result.events);}catch(error){try{onPresentationError(error instanceof Error?error:Error(String(error)));}catch{}}

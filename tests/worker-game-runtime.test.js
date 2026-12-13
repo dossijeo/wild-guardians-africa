@@ -70,6 +70,37 @@ test('pause and save barriers retain ordered reserved capacity under saturation'
  for(let i=0;i<4;i++)await complete();await Promise.all([first,second,paused,saved]);
  assert.deepEqual(sent.map(x=>x.command.kind),['snapshot','plant','plant','pause','snapshot']);runtime.dispose();
 });
+for(const [reason,modify] of [
+ ['no progress',r=>{r.stepsExecuted=0;}],
+ ['no remainder',r=>{r.stepsExecuted=5;}],
+ ['future claim',r=>{r.motionDemand.at+=.05;}],
+ ['missing request',r=>{delete r.motionDemand.requestSequence;}],
+ ['missing owner',r=>{delete r.motionDemand.actorId;}],
+ ['competing recovery',r=>{r.cropWaveRecoveryCut={};}],
+])test('a batch cannot yield a motion request with '+reason,async()=>{
+ let time=0,sequence=0;
+ const client={ready:Promise.resolve(),dispose(){},submit(command){
+  const result={sequence:++sequence,events:[],elapsed:0,residency:{missing:[]}};
+  if(command.kind==='advance'){
+   result.stepsExecuted=2;
+   result.elapsed=.1;
+   result.motionDemand={actorId:'animal-94',requestSequence:4,at:.1};
+   modify(result);
+  }
+  return {accepted:true,result:Promise.resolve(result)};
+ }};
+ const world={createConfirmedReceiver(){return {
+  accept(){return {accepted:true};},status(){return {sequence,lastElapsed:0};}
+ };}};
+ const runtime=createWorkerGameRuntime({client,world,session:'bad-demand',maxBatchSteps:8,now:()=>time,schedule:()=>1,cancel(){}});
+ try{
+  await runtime.start();
+  time=250;
+  await assert.rejects(runtime.submit({kind:'pause',reason:'menu'}),/Invalid motion demand/);
+  assert.equal(sequence,2);
+ }finally{runtime.dispose();}
+});
+
 test('batched steps stop for residency and preserve the pending pause order',async()=>{
  let time=0,seq=0,wake;const sent=[],client={ready:Promise.resolve(),submit(command){let resolve;const result=new Promise(r=>{resolve=r;});sent.push({command,resolve,sequence:++seq});return {accepted:true,result};},dispose(){}};
  const world={createConfirmedReceiver(){let sequence=0;return {accept(message){sequence=message.sequence;return {accepted:true};},status(){return {sequence,lastElapsed:0};}};}};

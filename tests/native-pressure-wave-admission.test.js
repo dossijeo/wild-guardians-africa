@@ -9,6 +9,7 @@ import {ANIMAL_ACTIONS} from '../src/simulation/animal-actions-data.js';
 import {transact,rational} from '../src/simulation/money.js';
 import {canAttackCrop,planNight,nativeShelteredPressureWave} from '../src/simulation/raids.js';
 import {targetReservationKey} from '../src/simulation/raid-target-reservations.js';
+import {createWorkerGameRuntime} from '../src/simulation/worker-game-runtime.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 
 const farm=gunzipSync(readFileSync(new URL('./fixtures/raid-pressure-v3-saved-night6.json.gz',import.meta.url))).toString();
@@ -94,6 +95,77 @@ async function resumeDefense(disk,wait){
  }finally{await run.close();}
 }
 
+async function queuedDefense(disk,maxBatchSteps){
+ const state=deserialize(disk);
+ const run=await nativeProductionAuthority(state,{...savedNativeAuthorityOptions(disk),drawCropCohort:true,emptyBeastPhysics:true});
+ let now=0,seen=run.authority.nativeIntentProductionStatus().publicationSequence,elapsed=state.elapsed,executed=0,dispatches=0,demands=0,largest=0;
+ const hits=[],gone=[],ended=[];
+ const client={ready:Promise.resolve(),dispose(){},submit(command){
+  return {accepted:true,result:(async()=>{
+   const result=await pump(run,run.dispatch(command));
+   if(command.kind==='advance'){
+    const steps=result.stepsExecuted??1;
+    executed+=steps;
+    dispatches++;
+    largest=Math.max(largest,steps);
+    if(result.motionDemand){
+     demands++;
+     assert(steps>0&&steps<command.steps);
+     assert.equal(result.motionDemand.at,result.elapsed);
+    }
+   }
+   await run.present();
+   return result;
+  })()};
+ }};
+ const world={createConfirmedReceiver(){return {
+  status:()=>({sequence:seen,lastElapsed:elapsed}),
+  accept(result){
+   assert.equal(result.motionDemand,undefined);
+   assert.equal(result.sequence,seen+1);
+   seen=result.sequence;elapsed=result.elapsed;
+   hits.push(...result.events.filter(e=>e.type==='AnimalLogicalHit'));
+   ended.push(...result.events.filter(e=>e.type==='RaidEnded'));
+   gone.push(...result.presentationJournal.filter(e=>e.kind==='animalGone').map(e=>e.actorId));
+   return {accepted:true};
+  }
+ };}};
+ const runtime=createWorkerGameRuntime({client,world,session:'wave',maxBatchSteps,stepSeconds:.05,nightFastForward:false,
+  now:()=>now,schedule:()=>1,cancel(){}});
+ try{
+  await runtime.start();
+  now=40000;
+  const paused=await runtime.submit({kind:'pause',reason:'menu'});
+  assert.equal(executed,800);
+  assert(Math.abs(paused.elapsed-state.elapsed-40)<1e-8);
+  assert.equal(runtime.status().pendingSteps,0);
+  assert.equal(ended.length,1);
+  assert.equal(hits.length,9);
+  assert.deepEqual(gone.sort(),state.raid.animals.map(a=>a.id).sort());
+  assert.deepEqual(run.faults,[]);
+  assert.deepEqual(run.errors,[]);
+  if(maxBatchSteps>1){
+   assert(demands>0);
+   assert(dispatches<executed);
+   assert.equal(largest,maxBatchSteps);
+  }
+  const go=run.records.filter(r=>r.cropBinding).map(({cropBinding:{reference:r}})=>
+   [r.actorId,r.kind,r.requestSequence,r.targetId,r.worldBoundary.effectiveTime]);
+  return {dispatches,demands,trace:{go,hits:impactTrace(run,hits),ended:ended[0].simulationTime}};
+ }finally{runtime.dispose();await run.close();}
+}
+
+test('the FIFO keeps wave admissions, hits and the queued pause identical across batch sizes',async t=>{
+ const disk=gunzipSync(readFileSync(new URL('./fixtures/desert-pressure-wall-strike.json.gz',import.meta.url))).toString();
+ let reference;
+ for(const steps of [1,2,7,16]){
+  const {trace,dispatches,demands}=await queuedDefense(disk,steps);
+  reference??=trace;
+  t.diagnostic(JSON.stringify({steps,dispatches,demands,grants:trace.go.length,ended:trace.ended}));
+  assert.deepEqual(trace,reference);
+ }
+});
+
 async function play(state,native,{hold=false,structures=false,wait=false}={}){
  let release,held=false;
  const run=await nativeProductionAuthority(state,{chunkKeys,navigationView,
@@ -102,7 +174,10 @@ async function play(state,native,{hold=false,structures=false,wait=false}={}){
  const hits=[],gone=[],ended=[];
  let initial,world,disk,prior;
  try{
-  for(let i=0;i<440;i++){
+  // Bound logical time. A batch that publishes a new request can end
+  // after a single step, even when the caller supplied 32 steps.
+  const limit=state.elapsed+350;
+  for(let i=0;i<3500&&(!world||world.elapsed<limit);i++){
    if(wait&&disk)await finishPreparation(run);
    const result=await pump(run,run.dispatch({kind:'advance',seconds:.1,
     steps:i<43?32:initial?8:2,nightFastForward:held&&i%2===0}));
@@ -327,7 +402,7 @@ test('pressure may assign several bodies of the largest species without changing
  }finally{await run.close();}
 });
 
-for(const steps of [8,10])test(`a folded approach past a stationary peer releases the last crop and drains both waves (${steps} steps)`,async()=>{
+for(const [seconds,steps] of [[.8,1],[.1,8],[.1,10]])test(`a folded approach past a stationary peer releases the last crop and drains both waves (${steps} steps of ${seconds}s)`,async t=>{
  const {field,chunkKeys}=await largePressureField();
  // Include the second wave's spawn sectors up front. No terrain update or
  // extra snapshot should be needed to make a pending reservation progress.
@@ -335,8 +410,11 @@ for(const steps of [8,10])test(`a folded approach past a stationary peer release
   nativeWorkerLifecycle:true,emptyBeastPhysics:true,drawCropCohort:true});
  const waves=[],gone=[],ended=[],impacts=[],retreats=[],stops=[];
  try{
-  for(let i=0;i<1000&&!ended.length;i++){
-   const result=await pump(run,run.dispatch({kind:'advance',seconds:.1,steps,nightFastForward:false}));
+  let advances=0,executed=0;
+  while(executed*seconds<800&&!ended.length){
+   const result=await pump(run,run.dispatch({kind:'advance',seconds,steps,nightFastForward:false}));
+   assert(result.stepsExecuted>0&&result.stepsExecuted<=steps);
+   advances++;executed+=result.stepsExecuted;
    assert.deepEqual(result.residency.missing,[]);
    for(const event of result.events){
     if(event.type==='RaidSpawned'||event.type==='RaidWaveSpawned')waves.push(event.raidFacts.actors);
@@ -349,11 +427,13 @@ for(const steps of [8,10])test(`a folded approach past a stationary peer release
    await run.present();
    await untilProduction(run,()=>run.authority.nativeIntentProductionStatus().phase==='idle',{publish:false});
   }
+  t.diagnostic(JSON.stringify({steps,seconds,advances,executed,hits:impacts.length,stops:stops.length,ended:ended[0]?.simulationTime}));
   assert.deepEqual(waves.map(w=>w.length),[16,10]);
   assert.equal(ended.length,1,JSON.stringify({gone:gone.length,impacts:impacts.length,last:run.authority.nativeIntentProductionStatus().last}));
   const actors=waves.flat(),ids=actors.map(a=>a.id).sort();
   assert.deepEqual(gone.sort(),ids);
-  if(steps===8)assert(stops.length,'expected a moving retreat to lose its corridor to a stationary peer');
+  // A single coarse interval still exercises forced revocation.
+  if(seconds===.8)assert(stops.length,'expected a moving retreat to lose its corridor to a stationary peer');
   for(const event of stops){
    const owner=actors.find(a=>a.id===event.targetId),exit=owner.exit??owner.spawn;
    assert.deepEqual([event.cropReservationStop.targetX,event.cropReservationStop.targetZ],[exit.x,exit.z]);
