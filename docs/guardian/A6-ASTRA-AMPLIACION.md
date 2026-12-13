@@ -65,3 +65,65 @@ con Draw remoto y ciclo nativo. SHA-256 cotejados en el paquete.
 * pthread 33FC847308E314655C4A8956A6CF9E80464EF2220F899E6D291B90CF9AC012F6
 
 Pendientes la pérdida física y las intervenciones con más participantes.
+
+## Oleadas · Recinto cerrado y defensa fija
+
+Prueba nueva a partir de la geometría de G2. La compra de Zarzas forma un
+rectángulo de (1,−7) a (17,7), con 28 piezas, un portón automático en
+(x = 1, z = 0,5) y saldo 550 → 270. Se deja a Game elegir el plan de la sexta noche.
+Los cuatro facóqueros tienen cuotas 3, 2, 2 y 2. Antes, Game seleccionaba
+piezas 83, 84, 82, 81 en Sabana y 83, 2, 2, 2 en Desierto. El tick nativo
+rechazaba ambos grupos en el nacimiento por la mera presencia del portón.
+
+Una estructura necesita centro operativo y destino vigente. En una
+defensa fija se coteja la barrera espacial con su huella y rotación. El
+registro de cuerpos, el lote de reservas y el control de Draw siguen siendo
+comunes con las rutas a cultivos y centros. Una hoja quieta no impide
+registrar el lote. Se comprueban reservas y programa de cada hoja en WASM.
+En un golpe repetido el recorrido vacío solo vale si se ha adquirido la
+misma intención a destino, con duración cero y terminal en el cuerpo.
+La misma pieza tiene un dueño por vez. El centro permite sitios separados.
+
+En ambos terrenos coinciden con Game las posiciones de nacimiento, especies,
+cuotas, primeros objetivos y daño agregado. Nueve impactos con IDs distintos,
+cuatro retiradas, un fin y cuadro vacío. En la referencia de Desierto la
+primera pieza alternaba con la 84. El nativo encadena los golpes sobre el
+puesto admitido. Queda por contrastar la reevaluación de oportunidades y el
+cambio de pieza tras daño. No se afirma igualdad del reparto final con Game.
+
+Guardado durante un golpe a la muralla, con otros cuerpos en aproximación.
+Se rechaza transferir la reserva a un compañero. La recarga con adquisición
+del ataque al reloj de disco conserva el primer impacto con hora, destino
+e identidad. Coinciden los destinos y las cantidades tras completar y las
+dos repeticiones de cada recarga coinciden exactamente. Sabana a 151,80 s
+coincidió también con la ejecución continua en la prueba inicial. En
+Desierto a 155,80 s el golpe 95 cae a 158,22 en ambas pero el siguiente
+pasa de 164,62 a 166,22. Al reabrir, las rutas solicitan permisos nuevos en
+orden de actor y la 94 queda bloqueada si nadie se mueve. Pendiente
+conservar el orden y las horas de los programas ya adquiridos sin bloquear
+los que estaban esperando. La prueba de disco compara por separado el
+primer compromiso, las consecuencias y la repetibilidad de la recarga.
+
+```powershell
+& .cache/tooling/node20.exe --test --test-concurrency=2 tests/native-pressure-wave-admission.test.js tests/native-great-river-palisade-attack.test.js tests/native-route-control.test.js tests/raid-desert-wall-target.test.js tests/raid-pressure-plan.test.js tests/raid-pressure-lifecycle.test.js tests/raid-pressure-budget.test.js tests/native-animal-crop-roster.test.mjs tests/native-animal-finished-strikes.test.mjs
+$env:QA_ENCLOSURE='1'
+foreach ($mode in 0,1) {
+  $env:QA_RETREAT_THREADS="$mode"
+  $env:QA_OUTPUT=".cache/astra-enclosure-$mode-$([guid]::NewGuid()).json"
+  & .cache/tooling/node20.exe tools/guardian/audit-astra-encounter.mjs
+  if ($LASTEXITCODE) {throw "Falló el recorrido $mode"}
+}
+```
+
+84/84 en la selección, incluidos cruces y golpes con ambos runtimes.
+Build Vite WebGPU Worker con SHA-256 de standalone, pthread y cargador
+iguales a los del [registro físico](performance/astra-pressure-enclosure.json).
+Dos recorridos Edge en NVIDIA GTX 1660 desde Continuar, 140,40 s, con
+wildEngineThreads solicitado a 0 y 1. El parámetro por sí solo no prueba
+qué motor usó el Worker. Pico de cuatro cuerpos, 22 primeras presentaciones
+con edad cero por recorrido. Muralla 100 → 83 → 66 → 49, centro 600 → 498,
+RaidEnded, cuadro sin cuerpos, sin error GPU. Dos avisos del favicon por
+recorrido. No se midió rendimiento con esta carga concurrente.
+
+Quedan abiertos los ataques a la hoja en oleada, colapso compartido,
+pérdida de Draw y la continuidad temporal descrita arriba.

@@ -1214,8 +1214,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      if(selected?.unknown&&selected.waitReason!=='contention')return 'unknown';
      if(selected?.unknown&&selected.waitReason==='contention'||!selected&&occupiedEligibleGroup(game,animal,plant=>canAttackCrop(game,plant)))
       return 'contention';
-     if(selected?.target?.kind==='center'){
-      if(!planner.requestNativeWaveCenter(game,animal,selected))return false;
+     if(selected?.target?.kind==='center'||selected?.target?.kind==='wall'){
+      if(!planner.requestNativeWaveStructure(game,animal,selected))return false;
       assignRaidTarget(game,animal,{...selected,approach:{point:selected.approach.point,path:null}},nav);
       return true;
      }
@@ -1244,7 +1244,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   function addNativeWaveCorridor(required,animal){
    const motion=planner.nativeAnimalCropState(animal.id);
-   const {path}=nativeAnimalCheckpointCorridor(animal,motion,{cropApproach:!motion?.purpose,
+   const {path}=nativeAnimalCheckpointCorridor(animal,motion,{cropApproach:!motion?.purpose||motion.purpose==='wall',
     centerApproach:motion?.purpose==='center',pendingRetreat:motion?.retreat});
    addRaidCorridorChunks(required,animal,path);
   }
@@ -1742,7 +1742,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const animals=game.raid.animals.map(member=>{
      const motion=planner.nativeAnimalCropState(member.id);
      return nativeAnimalCheckpointCorridor(member,motion,{centerApproach:motion?.purpose==='center',
-       cropApproach:!motion?.purpose,pendingRetreat:motion?.purpose==='retreat'});
+       cropApproach:!motion?.purpose||motion.purpose==='wall',pendingRetreat:motion?.purpose==='retreat'});
     });
     return animals.some((member,i)=>member!==game.raid.animals[i])?{...game,raid:{...game.raid,animals}}:game;
    }

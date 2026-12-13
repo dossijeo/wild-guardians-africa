@@ -886,6 +886,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     const barrierBirth=(successor?.purpose==='gate'||successor?.purpose==='wall')&&!successor.restore&&!birth&&!event.pendingAnimalCrop.previousStrike;
     const cropBirth=successor&&!successor.purpose&&!successor.restore&&
       !event.pendingAnimalCrop.previousStrike&&!event.pendingAnimalCrop.previousShieldCrop;
+    const waveTargetBirth=cropBirth||centerBirth||barrierBirth&&successor.purpose==='wall';
     const cropReservationStop=cropBirth&&event.type==='RouteInvalidated';
     let startingWaveBirth=null;
     if(event.cropWaveBirth!==undefined){
@@ -924,7 +925,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
        event.previousWorkerEncounter!==undefined||event.nativeAnimalCrop||event.homeRequest))
       throw Error('Farm birth approach cannot declare another route owner');
     if(waveBirth){
-      if(!(cropBirth||centerBirth)||birth!==undefined||guardianRetreat||current||handle||revoked||event.taskId||
+      if(!waveTargetBirth||birth!==undefined||guardianRetreat||current||handle||revoked||event.taskId||
          event.type!=='IntentChanged'||event.state!==6||event.effectiveTime!==bornWave.at||
          event.sequence!==waveBirth.requestSequence||event.actorId!==waveBirth.actorId||
          event.targetId!==waveBirth.targetId||JSON.stringify(successor)!==JSON.stringify(waveBirth)||
@@ -945,7 +946,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         throw Error('Crop reservation stop differs from its acquired approach');
     }else if(waitingBody){
       const retreat=successor?.purpose==='retreat'&&!event.pendingAnimalCrop.previousStrike&&!event.pendingAnimalCrop.previousShieldCrop;
-      if(!(cropBirth||centerBirth||retreat)||(waitingBody.collapse||waitingBody.retreatOnly)&&!retreat||birth!==undefined||guardianRetreat||actors.has(event.actorId)||current||handle||revoked||event.taskId||
+      if(!(waveTargetBirth||retreat)||(waitingBody.collapse||waitingBody.retreatOnly)&&!retreat||birth!==undefined||guardianRetreat||actors.has(event.actorId)||current||handle||revoked||event.taskId||
          event.type!=='IntentChanged'||event.state!==6||event.effectiveTime<=waitingBody.at||
          event.sequence!==successor.requestSequence||event.targetId!==successor.targetId||
          successor.authorityEpoch!==authorityEpoch||successor.nativeSession!==clock?.nativeSession||

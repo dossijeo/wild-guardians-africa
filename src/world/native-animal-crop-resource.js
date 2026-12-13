@@ -175,12 +175,12 @@ export function copyPendingAnimalCropCohort(value,{authorityEpoch,nativeSession,
  for(const request of requests){
    const q=copyPendingAnimalCrop(request);
    if(q.authorityEpoch!==authorityEpoch||q.nativeSession!==nativeSession||q.requestSequence>sequence||
-      (q.purpose!==undefined&&!(cold&&q.purpose==='retreat'||(cold||liveWave)&&q.purpose==='center'))||
+      (q.purpose!==undefined&&!(cold&&q.purpose==='retreat'||(cold||liveWave)&&(q.purpose==='center'||q.purpose==='wall')))||
       (q.restore&&(!cold||q.restore.requestedAt!==at||attacks.has(q.restore.attackId)))||
       q.restoredWorkerImpact||request.previousStrike!==undefined||request.previousShieldCrop!==undefined||
-      actors.has(q.actorId)||bodies.has(q.bodyId)||!q.purpose&&targets.has(q.targetId)||sources.has(q.requestSequence))
+      actors.has(q.actorId)||bodies.has(q.bodyId)||(!q.purpose||q.purpose==='wall')&&targets.has(q.targetId)||sources.has(q.requestSequence))
      throw Error('Pending crop cohort has another or duplicate owner');
-   actors.add(q.actorId);bodies.add(q.bodyId);if(!q.purpose)targets.add(q.targetId);sources.add(q.requestSequence);
+   actors.add(q.actorId);bodies.add(q.bodyId);if(!q.purpose||q.purpose==='wall')targets.add(q.targetId);sources.add(q.requestSequence);
    if(q.restore)attacks.add(q.restore.attackId);
    copies.push(q);
  }

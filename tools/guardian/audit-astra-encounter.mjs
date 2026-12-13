@@ -7,10 +7,13 @@ import {createServer} from 'vite';
 import {gunzipSync,brotliDecompressSync} from 'node:zlib';
 import {copyNativeEncounterCheckpoint} from '../../src/simulation/native-encounter-checkpoint.js';
 const gate=process.env.QA_GATE==='1';
-const wave=gate||process.env.QA_WAVE==='1';
+const enclosure=process.env.QA_ENCLOSURE==='1';
+if(gate&&enclosure)throw Error('Choose a single fixture');
+const wave=gate||enclosure||process.env.QA_WAVE==='1';
 const fixture=JSON.parse(brotliDecompressSync(readFileSync('tests/fixtures/desert-farm-birth-v7-v11.json.br')));
 const threads = Number(process.env.QA_RETREAT_THREADS ?? 0);
-const expected=wave?JSON.parse(gunzipSync(readFileSync(gate?'tests/fixtures/gran-rio712-returning-peer.json.gz':'tests/fixtures/desert-pressure-purchased.json.gz'))):fixture.at(-1);
+const expected=wave?JSON.parse(gunzipSync(readFileSync(gate?'tests/fixtures/gran-rio712-returning-peer.json.gz':
+ enclosure?'tests/fixtures/desert-pressure-enclosure.json.gz':'tests/fixtures/desert-pressure-purchased.json.gz'))):fixture.at(-1);
 const authority=expected.workerNativeAuthorityCheckpoint;
 if(!wave&&!process.env.QA_HISTORICAL)authority.encounter=copyNativeEncounterCheckpoint(authority.encounter);
 const output=process.env.QA_OUTPUT;
@@ -179,7 +182,7 @@ const server = await createServer({
   }}]
 });
 const {chromium} = createRequire(import.meta.url)(resolve(process.env.PLAYWRIGHT_CORE??'.cache/microevent-qa/node_modules/playwright-core'));
-const receipt = {gate,wave,version:wave?authority.version:authority.encounter.version,threads,expected:expected.elapsed,stage:'start',observations:[],errors:[],http:[],console:[]};
+const receipt = {gate,wave,enclosure,version:wave?authority.version:authority.encounter.version,threads,expected:expected.elapsed,stage:'start',observations:[],errors:[],http:[],console:[]};
 let browser,page;
 try {
   server.middlewares.use((req,res,next)=>{res.on('finish',()=>{if(res.statusCode>=400)receipt.http.push([res.statusCode,req.url]);});next();});
@@ -246,6 +249,16 @@ try {
     if(gate){
       assert.deepEqual(events.filter(e=>e.type==='StructureHit').map(e=>[e.targetId,e.structureHit.hp]),
         [['structure-5',100],['structure-5',80]]);
+    }else if(enclosure){
+      const damage=events.filter(e=>e.type==='StructureHit');
+      assert.equal(damage.length,budget);
+      assert(damage.some(e=>e.structureHit.kind==='wall'));
+      const hp=new Map(expected.structures.map(s=>[s.id,s.hp]));
+      for(const event of damage){
+        assert.equal(event.structureHit.previousHp,hp.get(event.targetId));
+        assert(event.structureHit.hp<event.structureHit.previousHp);
+        hp.set(event.targetId,event.structureHit.hp);
+      }
     }else assert.equal(new Set(hits.map(e=>e.targetId)).size,budget);
     assert.deepEqual(events.filter(e=>e.type==='AnimalRetreating').map(e=>e.targetId).sort(),actors.map(a=>a.id).sort());
     assert.equal(events.filter(e=>e.type==='RaidEnded').length,1);
@@ -275,6 +288,8 @@ try {
       assert(samples.every(r=>r.age===0));
       assert.equal(samples.filter(r=>r.kind===27).length,actor.hitsRemaining);
       assert.equal(samples.at(-1).purpose,'retreat');
+      if(enclosure)assert.deepEqual(samples.filter(row=>row.kind===27).map(row=>row.purpose),
+        events.filter(e=>e.type==='StructureHit'&&e.animalId===actor.id).map(e=>e.structureHit.kind));
       if(gate){
         assert.equal(samples[0].body,shared.animalBody);
         assert.deepEqual(samples.map(s=>s.purpose),['gate','gate','gate','gate','retreat']);

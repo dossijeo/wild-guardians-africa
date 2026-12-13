@@ -54,7 +54,7 @@ static bool centerStrikeCohort(const IntentState& s,const RouteSlot& crop,
  if(animal->attackGate&&spatial_body_count()==1)return gateFlightHomeRetired(s,*animal);
  if(animal->carryFlightHome&&spatial_body_count()==1)return carryFlightHomeRetired(s,*animal);
  if((!animal->attackCenter&&!animal->carryFlightHome&&!animal->gateFlightHome&&biome!=5)||spatial_body_count()==1)return true;
- if(biome==0&&liveAnimalWaveBody(s,crop.actor,animal->body))return true;
+ if(liveAnimalWaveBody(s,crop.actor,animal->body))return true;
  if((biome!=1&&!separatedCenterFlightBiome(biome))||spatial_body_count()!=2||s.activeIntents.size()!=2||crop.centerEncounter)return false;
  for(const auto& [actor,intent]:s.activeIntents){
   if(actor==crop.actor)continue;
@@ -107,7 +107,7 @@ static bool restoredAnimalStrikeCurrent(const IntentState& s,const ActiveIntent&
    q.at==intent.resourceRequestedAt&&target!=s.targets.end()&&
    (q.attackGate?(q.target==q.attackGate&&intactAttackGate(s,target->second,q.attackGateMechanism)&&
      restoredGateHomeCurrent(s,q.restoredGateWorker,q.center)):
-    q.wallBarrier?intactAttackSolidWall(s,target->second,q.wallBarrier)&&shelteredAttackActors(s,q.center):q.attackCenter?(q.target==q.center&&target->second.kind==4&&(acquired||intactAttackCenter(target->second))):
+    q.wallBarrier?intactAttackSolidWall(s,target->second,q.wallBarrier)&&shelteredWallOwner(s,q.actor,q.body,q.center):q.attackCenter?(q.target==q.center&&target->second.kind==4&&(acquired||intactAttackCenter(target->second))):
     (target->second.kind<3&&(acquired||target->second.active)))&&target->second.x==q.targetX&&target->second.z==q.targetZ&&
    center!=s.targets.end()&&(acquired||center->second.active)&&center->second.x==q.centerX&&center->second.z==q.centerZ&&
    (acquired||!q.shieldPolygon||(restored->shieldExpired?retiredCropShield(q.shieldPolygon):
@@ -137,7 +137,7 @@ static int requestRestoredAnimalStrike(double actor,double session,double bodyId
  if(gateWorker&&!attackGate)return -2;
  const bool attackWall=wallBarrier>0&&!gateWorker&&!s.executionEnabled&&!s.causalClock&&
    target!=s.targets.end()&&intactAttackSolidWall(s,target->second,wallBarrier)&&
-   shelteredAttackActors(s,uint64_t(centerId));
+   shelteredWallOwner(s,uint64_t(actor),uint64_t(bodyId),uint64_t(centerId));
  if(wallBarrier&&!attackWall)return -2;
  const bool attackCenter=target!=s.targets.end()&&target->first==uint64_t(centerId)&&intactAttackCenter(target->second);
  std::shared_ptr<const NativeHomeResourceRequest> flightHome;
@@ -147,7 +147,8 @@ static int requestRestoredAnimalStrike(double actor,double session,double bodyId
   if(!attackCenter||gateWorker||shield||biome!=1||s.executionEnabled||s.causalClock||
      s.activeIntents.size()!=1||spatial_body_count()!=2||!s.restoredEncounterWorker)return -2;
  }else if(carryHome)flightHome=carryHome;
- else if(s.activeIntents.size()==2&&spatial_body_count()==2&&(attackCenter||biome==5)&&(biome==1||separatedCenterFlightBiome(biome))){
+ else if(!coldAnimalBodyMatches(s,uint64_t(actor),uint64_t(bodyId))&&
+         s.activeIntents.size()==2&&spatial_body_count()==2&&(attackCenter||biome==5)&&(biome==1||separatedCenterFlightBiome(biome))){
   for(const auto& [key,peer]:s.activeIntents){
    if(key==uint64_t(actor))continue;
    if(!nativeHomeRequestBodyCurrent(s,peer)||!peer.homeRequest->raidSpawnSequence||peer.homeRequest->body==uint64_t(bodyId)||

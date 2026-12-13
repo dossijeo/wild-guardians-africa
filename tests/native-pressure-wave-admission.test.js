@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {gunzipSync} from 'node:zlib';
-import {deserialize} from '../src/persistence/snapshots.js';
+import {deserialize,serialize} from '../src/persistence/snapshots.js';
+import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
+import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {canAttackCrop} from '../src/simulation/raids.js';
 import {targetReservationKey} from '../src/simulation/raid-target-reservations.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
@@ -35,13 +37,51 @@ async function pump(run,result){
  return result;
 }
 
-async function play(state,native,{hold=false}={}){
+async function resumeDefense(disk){
+ const state=deserialize(disk),actors=state.raid.animals;
+ const run=await nativeProductionAuthority(state,{...savedNativeAuthorityOptions(disk),drawCropCohort:true,emptyBeastPhysics:true});
+ const hits=[],gone=[],ended=[];
+ try{
+  // Acquire committed strikes at the saved clock. New path leases may need
+  // a peer to move before the pending crossing can start.
+  const acquired=actors.filter(a=>a.status==='attacking');
+  assert(acquired.length);
+  await untilProduction(run,()=>acquired.every(a=>run.records.some(r=>r.committed&&r.cropBinding?.reference.actorId===Number(a.id.slice(7)))));
+  for(const a of acquired){
+   const initial=run.records.find(r=>r.committed&&r.cropBinding?.reference.actorId===Number(a.id.slice(7)));
+   const {reference}=initial.cropBinding;
+   assert.equal(reference.worldBoundary.effectiveTime,state.elapsed);
+   assert.equal(reference.kind,27);
+   assert.equal('attack-'+initial.cropBinding.attackId,a.attackId);
+   const {nativeSubmission}=await pump(run,initial.packet.presented);
+   assert.equal(nativeSubmission.elapsed,state.elapsed);
+   assert.equal('structure-'+reference.targetId,a.targetId);
+  }
+  for(let i=0;i<350&&!ended.length;i++){
+   const result=await pump(run,run.command({kind:'advance',seconds:.1,steps:8,nightFastForward:false}));
+   for(const key of result.residency.missing)await run.command({kind:'addChunk',key});
+   hits.push(...result.events.filter(e=>e.type==='AnimalLogicalHit'));
+   ended.push(...result.events.filter(e=>e.type==='RaidEnded'));
+   gone.push(...result.presentationJournal.filter(e=>e.kind==='animalGone').map(e=>e.actorId));
+   await run.present();
+  }
+  assert.equal(ended.length,1);
+  assert.deepEqual(gone.sort(),actors.map(a=>a.id).sort());
+  assert.deepEqual(run.faults,[]);
+  assert.deepEqual(run.errors,[]);
+  assert.equal(new Set(hits.map(hit=>hit.attackId)).size,hits.length);
+  for(const a of acquired)assert.equal(hits.filter(e=>e.attackId===a.attackId&&e.targetId===a.targetId).length,1);
+  return hits.map(e=>[e.attackId,e.targetId,e.simulationTime]);
+ }finally{await run.close();}
+}
+
+async function play(state,native,{hold=false,structures=false}={}){
  let release,held=false;
  const run=await nativeProductionAuthority(state,{chunkKeys,navigationView,
   nativeWorkerLifecycle:native,emptyBeastPhysics:true,drawCropCohort:true,
   onReady:record=>hold&&record===run.records[0]?new Promise(resolve=>{release=resolve;}):undefined});
  const hits=[],gone=[],ended=[];
- let initial,world;
+ let initial,world,disk,prior;
  try{
   for(let i=0;i<440;i++){
    const result=await pump(run,run.command({kind:'advance',seconds:.1,
@@ -51,13 +91,29 @@ async function play(state,native,{hold=false}={}){
    hits.push(...result.events.filter(e=>e.type==='AnimalLogicalHit'));
    ended.push(...result.events.filter(e=>e.type==='RaidEnded'));
    gone.push(...result.presentationJournal.filter(e=>e.kind==='animalGone').map(e=>e.actorId));
-   if(world.raid&&!initial)initial=world.raid.animals;
+   if(world.raid&&!initial){
+    initial=world.raid.animals;
+    if(structures)assert(world.structures.some(w=>w.gate&&w.gateOpen===0));
+   }
    if(native)for(const animal of world.raid?.animals??[]){
     if(!animal.targetId)continue;
-    const crop=world.plants.find(p=>p.id===animal.targetId);
-    assert(crop&&canAttackCrop(world,crop));
-    assert.equal(animal.reservation,targetReservationKey(crop,animal));
+    const target=(structures?world.structures:world.plants).find(p=>p.id===animal.targetId);
+    assert(target&&(structures?target.status==='intact':canAttackCrop(world,target)));
+    assert.equal(animal.reservation,targetReservationKey(target,animal));
     assert.equal(world.raid.reservations[animal.reservation],animal.id);
+   }
+   if(native&&structures&&!disk&&world.raid?.animals.some(a=>a.status==='attacking'&&
+      world.structures.some(w=>w.kind==='wall'&&w.id===a.targetId))&&world.raid.animals.some(a=>a.status==='walking')){
+    const checkpoint=await pump(run,run.command({kind:'snapshot',nativeAuthorityCheckpoint:true}));
+    const saved=prepareWorkerCheckpoint(checkpoint,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:1});
+    assert.equal(saved.saved,true,saved.reason);
+    const forged=structuredClone(checkpoint);
+    const bad=JSON.parse(forged.snapshot),owner=bad.raid.animals.find(a=>a.status==='attacking');
+    bad.raid.reservations[owner.reservation]=bad.raid.animals.find(a=>a!==owner).id;
+    forged.snapshot=JSON.stringify(bad);
+    assert.throws(()=>prepareWorkerCheckpoint(forged,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:1}));
+    disk=serialize(saved.state);
+    prior=hits.length;
    }
    if(hold&&initial&&!held&&!result.residency.missing.length){
     await untilProduction(run,()=>release);
@@ -79,13 +135,15 @@ async function play(state,native,{hold=false}={}){
   const quota=initial.reduce((sum,a)=>sum+a.hitsRemaining,0);
   assert.equal(hits.length,quota);
   assert.equal(new Set(hits.map(e=>e.attackId)).size,quota);
-  assert.equal(new Set(hits.map(e=>e.targetId)).size,quota);
+  if(!structures)assert.equal(new Set(hits.map(e=>e.targetId)).size,quota);
   if(native){
    assert.equal(held,hold);
    for(const hit of hits){
     const strike=run.records.filter(r=>r.cropBinding?.attackId===Number(hit.attackId.slice(7)));
     assert.equal(strike.length,1);
-    assert.equal('plant-'+strike[0].cropBinding.reference.targetId,hit.targetId);
+    const ref=strike[0].cropBinding.reference;
+    assert.equal((structures?'structure-':'plant-')+ref.targetId,hit.targetId);
+    if(structures)assert.equal(ref.purpose,hit.presentation.target.kind);
    }
    assert.deepEqual(gone.sort(),initial.map(a=>a.id).sort());
    const bodies=new Set();
@@ -111,8 +169,8 @@ async function play(state,native,{hold=false}={}){
   }
   // READY changes which later sites are free. Compare the initial choices
   // and damage by species across engines, the exact transcript within one.
-  return {effects:{birth:initial.map(a=>[a.species,a.spawn,a.exit,a.targetId,a.hitsRemaining]),
-   crops:hits.map(e=>state.plants.find(p=>p.id===e.targetId).species).sort(),
+  return {disk,prior,effects:{birth:initial.map(a=>[a.species,a.spawn,a.exit,a.targetId,a.hitsRemaining]),
+   crops:structures?[]:hits.map(e=>state.plants.find(p=>p.id===e.targetId).species).sort(),
    structures:world.structures.map(s=>[s.id,s.hp])},
    trace:hits.map(e=>[e.attackId,e.targetId,e.simulationTime])};
  }finally{release?.();await run.close();}
@@ -135,6 +193,27 @@ test('reserved pressure layout with a paid palisade on the opposite side',async(
  assert.deepEqual(actual.effects,reference.effects);
  assert.deepEqual(await play(state,true),actual);
 });
+
+for(const biome of ['desierto','sabana']){
+ test('closed defense under pressure in '+biome,async()=>{
+  const state=await beforeNight(biome,true,{points:[[1,-7],[17,-7],[17,7],[1,7],[1,-7]]});
+  assert.equal(Number(state.ledger.entries['paid-a6'].n),-280);
+  assert(state.structures.some(w=>w.gate));
+  const actual=await play(state,true,{structures:true});
+  const reference=await play(state,false,{structures:true});
+  assert.deepEqual(actual.effects.birth,reference.effects.birth);
+  assert(actual.effects.birth.some(row=>state.structures.some(w=>w.kind==='wall'&&w.id===row[3])));
+  const damage=({effects})=>effects.structures.reduce((n,[id,hp])=>n+state.structures.find(w=>w.id===id).hp-hp,0);
+  assert.equal(damage(actual),damage(reference));
+  assert(actual.disk);
+  const replay=await resumeDefense(actual.disk);
+  const remaining=actual.trace.slice(actual.prior);
+  assert.deepEqual(replay[0],remaining[0]);
+  const destinations=trace=>trace.map(([,target])=>target).sort();
+  assert.deepEqual(destinations(replay),destinations(remaining));
+  assert.deepEqual(await resumeDefense(actual.disk),replay);
+ });
+}
 
 test('a blocked preparer, pause and speed changes preserve wave ownership',async()=>{
  const state=await beforeNight('desierto',true);

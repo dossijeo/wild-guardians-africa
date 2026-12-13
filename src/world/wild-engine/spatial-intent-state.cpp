@@ -3150,14 +3150,28 @@ static bool solidWallRuinCivilCohortCurrent(const IntentState& s,uint64_t wall,d
   return true;
 }
 extern "C" int nav_intent_worker_inactive(double actor);
-// A stationary shelter witness is not a second mobile actor. Check every
-// registered worker, including peers with no visible body. A gate request
-// must additionally identify the registered witness it was bound to.
+// An idle gate is a static obstacle for this batch. The registered proxies
+// still participate in every path query and swept execution check.
+static bool staticWaveDefenses(const IntentState& s){
+  for(const auto& [id,gate]:s.gates){
+    if(!gate.crossings.empty()||gateMotionPending(gate,s.effectiveTime)||
+       gateMotionEnd(gate)>s.effectiveTime||gateOpening(gate,s.effectiveTime)!=gate.target)return false;
+  }
+  return true;
+}
+// Check registered workers, including peers without visible bodies.
+// A single-body gate request additionally identifies its shelter witness.
+static bool allWorkersShelteredAt(const IntentState& s,uint64_t center){
+  return center&&std::all_of(s.workers.begin(),s.workers.end(),[&](const auto& peer){
+    return peer.second.center==center&&nav_intent_worker_inactive(double(peer.first))==1;
+  });
+}
+static bool shelteredWallOwner(const IntentState& s,uint64_t actor,uint64_t body,uint64_t center){
+  return (coldAnimalBodyMatches(s,actor,body)||liveAnimalWaveBody(s,actor,body)||
+          (!s.workers.empty()&&spatial_body_count()==1))&&allWorkersShelteredAt(s,center);
+}
 static bool shelteredAttackActors(const IntentState& s,uint64_t center){
-  return center&&!s.workers.empty()&&spatial_body_count()==1&&
-    std::all_of(s.workers.begin(),s.workers.end(),[&](const auto& peer){
-      return peer.second.center==center&&nav_intent_worker_inactive(double(peer.first))==1;
-    });
+  return !s.workers.empty()&&spatial_body_count()==1&&allWorkersShelteredAt(s,center);
 }
 static bool restoredGateHomeCurrent(const IntentState& s,uint64_t actor,uint64_t center){
   return actor&&s.workers.count(actor)&&shelteredAttackActors(s,center);
@@ -4731,7 +4745,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_cold_cohort_declare(double session,int count
  auto& s=state();
  if(session!=double(s.session)||count<1||count>int(s.coldAnimalBodyInput.size()/2)||!integer(birth,true))return -1;
  if(s.causalClock||s.executionEnabled||s.proposalOpen||s.barrierProposal.pending||
-    s.worldMutationPreview||!s.gates.empty()||!s.finishedAnimalStrikes.empty()||!s.coldAnimalBodies.empty()||!s.liveAnimalWaveBodies.empty()||
+    s.worldMutationPreview||!staticWaveDefenses(s)||!s.finishedAnimalStrikes.empty()||!s.coldAnimalBodies.empty()||!s.liveAnimalWaveBodies.empty()||
     !s.reservedBodies.empty()||!s.suspendedBodies.empty()||size_t(count)!=s.activeIntents.size()+s.animalWaveWaits.size()||
     count!=spatial_body_count())return -2;
  std::map<uint64_t,uint64_t> owners;
@@ -4755,9 +4769,13 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_cold_cohort_declare(double session,int count
   const auto& intent=found->second;
   const auto target=s.targets.find(intent.target);
   const bool atCenter=target!=s.targets.end()&&intactAttackCenter(target->second);
+  // Only identify the lease here. The restore request below must prove
+  // the exact static proxy before coldAnimalCohortReady can commit.
+  const bool solid=target!=s.targets.end()&&target->second.kind==3&&!s.gates.count(intent.target)&&
+    target->second.damageKnown&&target->second.status==0;
   if(!intent.animal||intent.home||intent.task||intent.requiresResources||!intent.approachKnown||
      (intent.retreat?intent.lease||intent.target:!intent.lease||target==s.targets.end()||
-      !target->second.active||(!atCenter&&(target->second.kind>=3||!targets.insert(intent.target).second))))return -2;
+      !target->second.active||(!atCenter&&((!solid&&target->second.kind>=3)||!targets.insert(intent.target).second))))return -2;
   if(!intent.retreat){
    if(atCenter){if(center&&center!=intent.target)return -2;center=intent.target;}
    for(const auto* site:sites){
@@ -6162,7 +6180,8 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_finished_wall(double actor,double attac
  const auto& finished=s.finishedAnimalStrikes.at(uint64_t(actor));
  const auto wall=s.targets.find(finished.target),center=s.targets.find(finished.center);
  SpatialBodyView origin;
- if(!s.causalClock||!shelteredAttackActors(s,finished.center)||finished.attack!=attack||finished.target!=targetId||
+ if(!s.causalClock||!shelteredWallOwner(s,uint64_t(actor),finished.body,finished.center)||
+    finished.attack!=attack||finished.target!=targetId||
     wall==s.targets.end()||!intactAttackSolidWall(s,wall->second,finished.wallBarrier)||
     center==s.targets.end()||!intactAttackCenter(center->second)||!spatialReadBody(finished.body,origin))return -2;
  return requestAnimalAttackRoute(actor,targetId,double(finished.center),origin,double(finished.body),0,finished.x,finished.z,
@@ -6961,7 +6980,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_begin_wave_birth(double session,double event
   // Membership certifies the physical bodies. Each route still needs its
   // own terrain, swept clearance and target lease before the batch commits.
   if(!s.causalClock||s.proposalOpen||s.barrierProposal.pending||
-     s.worldMutationPreview||!s.gates.empty()||!s.activeIntents.empty()||!s.finishedAnimalStrikes.empty()||
+     s.worldMutationPreview||!staticWaveDefenses(s)||!s.activeIntents.empty()||!s.finishedAnimalStrikes.empty()||
      !s.animalBirthBodies.empty()||!s.liveAnimalWaveBodies.empty()||!s.animalWaveWaits.empty()||!s.coldAnimalBodies.empty()||!s.reservedBodies.empty()||!s.suspendedBodies.empty()||
      count!=spatial_body_count())return -2;
   std::map<uint64_t,uint64_t> owners;
@@ -7070,11 +7089,11 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_wave_wait_retreat(double session,double
   }
   return result;
 }
-EMSCRIPTEN_KEEPALIVE int nav_animal_plan_wave_center(double session,double event,double actor,double body,
-    double center,int count,double approachX,double approachZ,double yaw,double phase){
+EMSCRIPTEN_KEEPALIVE int nav_animal_plan_wave_structure(double session,double event,double actor,double body,
+    double center,double destination,int barrier,int count,double approachX,double approachZ,double yaw,double phase){
   auto& s=state();
   if(session!=double(s.session)||!integer(event)||!integer(actor)||!integer(body)||!integer(center)||
-     count<1||count>4096||!coordinate(approachX)||!coordinate(approachZ)||!std::isfinite(yaw)||!std::isfinite(phase)||phase<0)
+     !integer(destination)||barrier<0||count<1||count>4096||!coordinate(approachX)||!coordinate(approachZ)||!std::isfinite(yaw)||!std::isfinite(phase)||phase<0)
     return -1;
   if(!s.causalClock)return -2;
   if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -4;
@@ -7082,6 +7101,9 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_wave_center(double session,double event
   const bool birth=owner!=s.animalBirthBodies.end()&&owner->second==body&&event==double(s.animalBirthEvent);
   const auto wait=s.animalWaveWaits.find(uint64_t(actor));
   const auto target=s.targets.find(uint64_t(center));
+  const auto site=s.targets.find(uint64_t(destination));
+  if(site==s.targets.end()||!staticWaveDefenses(s)||!allWorkersShelteredAt(s,uint64_t(center))||
+     (barrier?!intactAttackSolidWall(s,site->second,barrier):destination!=center))return -2;
   SpatialBodyView origin;
   if((!birth&&(!s.animalBirthBodies.empty()||wait==s.animalWaveWaits.end()||wait->second.event!=event||
       wait->second.body!=body||s.effectiveTime<=wait->second.at||wait->second.yaw!=yaw||wait->second.phase!=phase||
@@ -7090,7 +7112,8 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_wave_center(double session,double event
      !spatialReadBody(uint64_t(body),origin)||origin.kind!=1||origin.flags!=1||
      s.attackRouteInput.size()!=size_t(count)*2||s.attackRouteInput.back()!=float(approachZ)||
      s.attackRouteInput[size_t(count)*2-2]!=float(approachX))return -2;
-  const int result=requestAnimalAttackRoute(actor,center,center,origin,body,count,approachX,approachZ,1,yaw,phase,true);
+  const int result=requestAnimalAttackRoute(actor,destination,center,origin,body,count,approachX,approachZ,1,yaw,phase,
+    true,0,nullptr,0,barrier);
   if(result==1&&!birth){
     auto& intent=s.activeIntents.at(uint64_t(actor));
     intent.animalRouteRequest->sequence=emitIntentChange(s,intent);
