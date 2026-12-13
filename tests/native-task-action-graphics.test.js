@@ -173,3 +173,35 @@ for(const resident of [false,true])test(`the acquired action owns the same rig w
   assert.deepEqual(f.errors,[]);
  }finally{releaseWater();f.close();}
 });
+
+test('a retired cold program releases the rig before the clip download settles',async()=>{
+ const {stationaryWorkerProgram}=await import('../src/world/native-worker-stationary-program.js');
+ let hold=false,release,started;
+ const held=new Promise(resolve=>release=resolve),requested=new Promise(resolve=>started=resolve);
+ const f=await fixture({bootstrap:true,taskKind:'initial',onBake(clip){
+  if(hold&&clip==='Water'){hold=false;started();return held;}
+ }});
+ const first=new AbortController(),second=new AbortController();
+ try{
+  for(let i=0;i<100&&!f.roster.get(f.actorId)?.hasBakedWalking();i++)await nextTurn();
+  const proof=f.commit(),ref=proof.reference,program=stationaryWorkerProgram(proof);
+  const pose={id:f.actorId,profile:f.state.workers[0].profile};
+  const load=signal=>f.roster.prepareObservedWorker(program,signal,pose,()=>ref.startTime,
+   {prepareTerrain:()=>f.terrain.prepareNativeTaskAction(ref,{terrainManifest:f.manifest})});
+  hold=true;
+  const prior=load(first.signal);
+  await requested;
+  assert.equal(f.roster.status().nativePreparing,1);
+  first.abort();
+  assert.equal(f.roster.status().nativePreparing,0);
+  const next=await load(second.signal);
+  assert(next.valid());
+  release();
+  await assert.rejects(prior,{name:'AbortError'});
+  assert(next.valid());
+  assert.equal(f.roster.status().native,1);
+  next.dispose();
+  assert.equal(f.roster.status().native,0);
+  assert.deepEqual(f.errors,[]);
+ }finally{release();first.abort();second.abort();f.close();}
+});

@@ -331,6 +331,15 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
       entry.harvestRequestPromise,entry.waterRequestPromise,entry.plantRequestPromise,entry.carryRequestPromise]);
      check();requestBakedWalk(id,entry);await entry.bakeRequestPromise;check();
     }
+    // Retiring a subscription can overtake a cold model, clip or pipeline.
+    // Revoke its claim synchronously. Its own finally still disposes the
+    // resources when they settle and cannot detach a successor's claim.
+    function abortWorkerPreparation(entry,pending,observed){
+     pending.controller.abort();
+     if(!observed)return;
+     if(entry.nativePending===pending)entry.nativePending=null;
+     if(entry.motionPreparing===pending)entry.motionPreparing=null;
+    }
     // The current ticket already owns its world-space pose and phase.
     // The main roster can still be displaying an earlier snapshot of the
     // same worker while this program and its original clips are loading.
@@ -551,7 +560,7 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
   if(carrying&&requiresRun)throw Error('Native carrying route cannot use running poses');
   const previous=entry.nativeState;if(previous&&!previous.suspended&&sameNativeReference(previous.nativeRoute,packet.nativeRoute)&&previous.motion.valid()&&previous.variant.current()){const prior=previous.packet;if(!sameNativeGatePresentations(prior.gates,packet.gates)||previous.crateId!==crateId||['motionMode','motionFlags','profile','radius','executionScope','nativeCrossingAdmitted','startTime','endTime'].some(key=>prior[key]!==packet[key])||prior.rows.length!==packet.rows.length||prior.rows.some((value,index)=>!Object.is(value,packet.rows[index])))throw Error('Native assignment resource changed without a new identity');return {actorId,nativeRoute:previous.nativeRoute,start:previous.start,end:previous.end,reused:true};}
   entry.nativePending?.controller.abort();const controller=new AbortController(),pending={controller,stage:'loading',nativeRoute:packet.nativeRoute};entry.nativePending=pending;
-  const abort=()=>controller.abort();signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)controller.abort();
+  const abort=()=>abortWorkerPreparation(entry,pending,observed);signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)controller.abort();
   let candidate=null,adopted=false;
   const current=()=>!closed&&!controller.signal.aborted&&entries.get(actorId)===entry&&entry.nativePending===pending&&(recovery?recovery.current():observed||nativeLocomotionEntity(entry,carrying,packet.nativeCrossingAdmitted))&&(!carrying||entry.entity.crateId===crateId)&&support.valid()===true&&isCurrent()===true;
   function check(){if(!current())throw new DOMException('Native worker assignment changed','AbortError');}
@@ -735,7 +744,7 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
    const {nativeTaskAction,actionRemaining,...owned}=entry.entity;
    return JSON.stringify({...owned,kind:nativeTaskAction?.kind,duration:nativeTaskAction?.duration});
   };
-  const stamp=entityStamp(),controller=new AbortController(),abort=()=>controller.abort(),pending={controller,observed,stage:'loading',[key]:ref};entry.nativePending=pending;signal?.addEventListener('abort',abort,{once:true});let candidate=null,activated=false,finished=false,locked=false;
+  const stamp=entityStamp(),controller=new AbortController(),abort=()=>abortWorkerPreparation(entry,pending,observed),pending={controller,observed,stage:'loading',[key]:ref};entry.nativePending=pending;signal?.addEventListener('abort',abort,{once:true});let candidate=null,activated=false,finished=false,locked=false;
   const current=()=>!closed&&!finished&&!controller.signal.aborted&&entries.get(id)===entry&&entry.nativePending===pending&&(!locked||entry.motionPreparing===pending)&&entityStamp()===stamp&&entityCurrent()&&support.valid()===true&&sourceCurrent()&&entry.nativeState===(activated?candidate:previous);
   const check=()=>{if(!current()||historicalReady&&historyRun)throw new DOMException('Native initial Idle worker changed','AbortError');};
   try{
@@ -873,7 +882,7 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
   const entityCurrent=()=>{if(recoveryCurrent)return recoveryCurrent();const e=entry?.entity,t=state.tasks?.find(t=>t.id===e?.taskId);return !!e&&!e.recovery&&!e.recoveryExitRemaining&&!e.fallRemaining&&!e.incapacitated&&!e.crateId&&(['walking','arriving','acting'].includes(e.status)||q.sourceRequest&&e.status==='waiting-task')&&(!q.sourceRequest||bootstrap||e.nativeRouteAdmission==='pending-action-resources'&&e.nativeTaskAction?.kind===q.actionKind&&e.nativeTaskAction.duration===q.duration&&e.nativeTaskAction.elapsed===q.initialElapsed)&&e.taskId===`task-${q.taskId}`&&t?.workerId===id&&t.kind===q.actionKind&&t.targetId?.endsWith(`-${q.targetId}`);};
   const routeCurrent=()=>q.sourceRequest?!previous:previous&&!previous.nativeAction&&!previous.suspended&&sameNativeReference(previous.nativeRoute,q.nativeRoute)&&previous.motion.valid()&&previous.variant.current();
   if(closed||!entry||historyRun||entry.nativePending||!pipelineAdmission||support?.kind!=='native-task-action-terrain-support'||support.valid?.()!==true||typeof getPickAge!=='function'||signal?.aborted||!entityCurrent()||ref.motionFlags&56||(bootstrap?!!previous||!nativeTaskActionAttestationCovers(bootstrap,ref):!routeCurrent()))throw Error('Native action has no matching source worker');
-  const stamp=observed?null:JSON.stringify(entry.entity),controller=new AbortController(),abort=()=>controller.abort(),pending={controller,observed,stage:'loading',nativeAction:ref};entry.nativePending=pending;signal?.addEventListener('abort',abort,{once:true});let candidate=null,activated=false,finished=false,locked=false;
+  const stamp=observed?null:JSON.stringify(entry.entity),controller=new AbortController(),abort=()=>abortWorkerPreparation(entry,pending,observed),pending={controller,observed,stage:'loading',nativeAction:ref};entry.nativePending=pending;signal?.addEventListener('abort',abort,{once:true});let candidate=null,activated=false,finished=false,locked=false;
   const current=()=>!closed&&!finished&&!controller.signal.aborted&&entries.get(id)===entry&&entry.nativePending===pending&&(!locked||entry.motionPreparing===pending)&&(observed||JSON.stringify(entry.entity)===stamp)&&entityCurrent()&&support.valid()===true&&entry.nativeState===(activated?candidate:previous);
   const releasePreparation=()=>{if(entry.nativePending===pending)entry.nativePending=null;if(entry.motionPreparing===pending)entry.motionPreparing=null;signal?.removeEventListener('abort',abort);};
   const check=()=>{if(!current())throw new DOMException('Native action worker changed','AbortError');};
