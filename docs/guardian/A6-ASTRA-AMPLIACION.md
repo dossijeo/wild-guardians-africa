@@ -169,3 +169,102 @@ nuevas y segunda tanda física en el Host determinista. A 130 golpes y
 19 salidas en total, 7 animales dejaron de progresar. El ensayo se detuvo
 sin RaidEnded tras 2200 iteraciones. No se califica como determinista la
 espera de preparación asíncrona de ese ensayo ni se cierra la segunda tanda.
+
+## Balance de arquitectura al corte 92e41edf9
+
+### G1 · Misma decisión con dos biomas
+
+Antes, con dos plátanos comprados, un trabajador contratado y refugiado
+y el primer facóquero, tanto Sabana como Desierto podían terminar. En
+[la base anterior a G1](https://github.com/dossijeo/wild-guardians-africa/blob/767668c39dc5da5c8adf5c881ee134b982be671b/src/simulation/raids.js)
+el permiso para una planta se reconstruía con
+`nativeShelteredSavannaCropRaid` o `nativeDesertIntroductoryRaid`.
+Las comprobaciones de publicación y de retirada repetían las alternativas.
+[El cambio G1](https://github.com/dossijeo/wild-guardians-africa/commit/d325bcc21d2e1e231a7051e190b466763b6f4182)
+quita los dos métodos, la lista de especies para esa noche y las
+alternativas regionales de selección del siguiente objetivo en esa vía.
+`nativeShelteredCropRaid` usa el mismo predicado para ambos. La vía con
+centro único comprueba identidad, radio de catálogo, cuota válida y
+refugio de todos los trabajadores. Game reserva un destino. Una vez
+consumida la cuota, `nativeShelteredCropCenterSuccessor` verifica que no
+haya otro cultivo elegible. El puente y Draw comprueban respectivamente
+la ruta física y la asignación vigente. El montaje y la prueba de
+[los seis biomas](../../tests/native-sheltered-night-crops.test.js)
+conservan una sola identidad de cuerpo durante los cinco programas.
+[Resultados originales](https://github.com/dossijeo/wild-guardians-africa/blob/92e41edf9080fea90c5f4df7e9ee7d16926ace09/docs/guardian/A6-ASTRA.md#L296-L324).
+
+### G2 · Dos rinocerontes y el progreso de los demás
+
+[Admisión por radio y plan](https://github.com/dossijeo/wild-guardians-africa/commit/92e41edf9080fea90c5f4df7e9ee7d16926ace09).
+Antes se rechazaba una segunda aparición de la misma especie pesada.
+Ahora la huella se obtiene del catálogo para cada entrada. El límite de 16
+lo aplica el generador de la receta a los cuerpos simultáneos. El recuento
+de las tandas ya salidas no consume ese presupuesto. Los límites de la
+transmisión de cuerpos siguen separados de la regla de composición.
+
+En otra ejecución del ensayo de 26 animales con distinta cadencia de
+preparación, la segunda tanda entró en la iteración 712 y hubo 138
+impactos, 26 salidas y un RaidEnded. En el ensayo atascado la segunda
+entró en la 401. El contraste obliga a seguir investigando el progreso.
+Ninguna de las dos pasadas privadas sustituye una regresión con el orden
+de preparación fijado. El rojo de siete participantes queda abierto.
+
+### Qué retirar y cuándo
+
+| Paso | Vía activa | Condición de retirada o permanencia |
+|---|---|---|
+| Fase 2, G2 | `nativeShelteredWaveProfile`, objetivo retenido y reintentos tras el golpe | Quitar filtros globales de hechizos y refugio cuando se pueda atribuir a cada participante la reserva o efecto que comparte. Demostrar progreso bajo ambos órdenes y comprobar que el animal que pierde su cultivo no gasta cuota extra. |
+| Fase 2, G3–G4 | `nativeShelteredPalisadeRaid`, `nativeShelteredPalisadeBirthTarget` y `nativeShelteredSolidWallTarget` | El requisito de una sola Empalizada es temporal. Mantener el barrido y el reloj de toda hoja móvil. El muro fijo solo ocupa su huella. Probar colapso, sucesor y cancelación con más de una reserva. |
+| Fase 2, G3–G5 | `nativeDesertCarryRaid`, `nativeShelteredDesertCarryCrop`, `nativeMovingHomeCropRaid` | Sustituir región, especie y trabajador único por evidencia de carga soltada, refugio asignado y rutas en conflicto real. Conservar causalidad de la entrega y de la huida. |
+| Fase 2, G2–G5 | `targetForImpl`, contador `legacyFallbacks` y límite de golpes del encuentro | Verificar procedencia de la elección en todas las llamadas. Retirar el recurso alternativo en producción al cubrir el selector nativo los destinos legales. Conservar una referencia de prueba. Sustituir las cuotas artificiales por hechos de daño y saldo. |
+| Fase 3, G6–G7 | `legacyCropWave`, importación anterior al checkpoint y ramas de recuperación | Transformar los datos históricos al entrar y usar el mismo ejecutor. Mantener lectores compatibles. Acreditar que las rutas ya adquiridas recuperan sus tiempos y que las pendientes mantienen sus dependencias. |
+| Fase 4, G8 y e-R3/e-R4/f-R4 | Verificación independiente | Repetir variantes reservadas sin cambiar producto, comprobar pérdida de Draw y cierre con preparación pendiente. Esta fase verifica la retirada, no justifica mantener excepciones. |
+
+### Coste de código
+
+Corte inmutable hasta 92e41edf9. Se mide texto de producto en src, sin
+contar binarios como líneas. Los bloques de unificación incluyen también
+las nuevas validaciones que sustituyeron comprobaciones antiguas.
+
+| Alcance | Altas | Bajas | Neto |
+|---|---:|---:|---:|
+| Base de Sol fc947ff2f a primera entrega 5f4848ad9 | 745 | 707 | +38 |
+| Ampliación 5f4848ad9 a 92e41edf9 | 176 | 126 | +50 |
+| Entre extremos fc947ff2f y 92e41edf9 | 901 | 813 | +88 |
+
+En la ampliación se separan conjuntos de cambios sin solapamiento neto.
+
+| Cambio de producto | Altas | Bajas | Neto |
+|---|---:|---:|---:|
+| Unificar Escudo y revocación del guardián, 5dafd0ec4 | 23 | 30 | −7 |
+| Unificar composición, radio y tamaño de tanda, 92e41edf9 excepto native-route-control.js | 38 | 31 | +7 |
+| Ampliar la oleada al ataque de muros y centro compartido, 1d18b440a | 109 | 62 | +47 |
+| Descartar el golpe tardío tras desaparecer el cultivo, native-route-control.js de 92e41edf9 | 6 | 3 | +3 |
+
+En la primera intervención, G1 (d325bcc21) aporta +79/−87 y la
+restauración común de golpes (767668c39) +58/−59. Hay entregas mixtas,
+por ejemplo 8d970fa3f comparte la admisión y añade sucesores. No atribuir
+cada línea borrada a duplicación. Sumar diffs sucesivos cuenta ediciones
+intermedias. Entre los extremos completos hay además +648/−40 de pruebas,
++348/−0 de herramienta de ensayo, 910 líneas de Markdown, 1845 de datos
+JSON y dos sustituciones de una línea en build y cargador. Se excluyen del
+recuento textual dos WASM y seis fixtures binarios.
+
+```powershell
+git diff --numstat fc947ff2f 92e41edf9
+git diff --shortstat 5f4848ad9 92e41edf9 -- src
+git diff --numstat 1d18b440a 92e41edf9 -- src
+git diff --shortstat 1d18b440a 92e41edf9 -- src ':(exclude)src/rendering/native-route-control.js'
+```
+
+Desglose de los +38 de la primera intervención por alcance de los commits.
+Esta tabla mide trabajo por revisión, incluidas las líneas retocadas de
+nuevo dentro del intervalo. El saldo coincide con el diff entre extremos.
+
+| Trabajo de producto | Revisiones | Altas | Bajas | Neto |
+|---|---|---:|---:|---:|
+| Unificar admisión y llamadas de restauración | d325bcc21, 767668c39 | 137 | 146 | −9 |
+| Simultaneidad de Home y agresor con reconfirmación | cdeda2afb | 113 | 92 | +21 |
+| Mixto, retirar atajos y admitir oleadas, barreras, sucesores y solapamientos | a52c1e78d, 8d970fa3f, b46aba091, 6e36de880 | 525 | 499 | +26 |
+
+Comprobación del recuento por revisión mediante `git diff --shortstat <padre> <sha> -- src`.
