@@ -514,3 +514,36 @@ La validación gráfica de 26 sigue abierta. Dos arranques llegaron al juego
 y se detuvieron a distintas horas. En el segundo, a secuencia 370, la
 ruta del animal 5432 encontró otra propuesta en Surface con presentación
 retenida y el terreno al día. No se cuenta como éxito de integración.
+
+### W9 · Una preparación cancelada aún puede retener la imagen
+
+El receptor retira el identificador de una preparación cancelada antes de
+que termine el trabajo asíncrono que tenía en curso. Durante ese intervalo
+Surface aún posee la imagen retenida. En 2fcc7969e un segundo pedido ya
+aceptado por el receptor encontraba la presentación ocupada y fallaba con
+`Native gate resource surface unavailable`, incluso sin portón.
+
+`waitNativeSource` usa la espera de publicación existente para las rutas y
+los cambios directos del mundo. Solo espera al dueño concreto en adopción
+o con señal de cancelación. No concede el turno por el mero hecho de que
+la secuencia esté aplicada. Se siguen comprobando la disponibilidad del
+terreno, las barreras requeridas y la ausencia de otra propuesta viva.
+
+Control CPU en `tests/native-gate-preparation-readiness.test.js` con el
+receptor real y las funciones de Surface, reteniendo el rig en un doble
+y simulando la GPU. Antes fallaban dos de tres pruebas nuevas. Ahora el
+siguiente READY llega tras la liberación, cancelar a su vez la espera no
+deja suscripciones y la competencia entre propuestas vivas sigue fallando.
+La selección siguiente pasó 133/133. El doble de entrada directa omitía las
+funciones de Escudo de jornada, reproducido también sobre la revisión
+anterior. Se enlazaron las implementaciones reales y se mantuvieron las
+seis comprobaciones de parada, barrera y escudo.
+
+```powershell
+& .cache/tooling/node20.exe --test --test-concurrency=1 tests/native-gate-preparation-readiness.test.js tests/native-resource-retirement.test.js tests/native-resource-retirement-failure.test.js tests/native-resource-retained-flush.test.js tests/native-resource-preparation-channel.test.js tests/native-resource-flush.test.js tests/confirmed-timeline-pump.test.js tests/native-build-surface-entry.test.js
+```
+
+Vite Worker conservó los dos hashes de W8. El fallo provocado en CPU es
+compatible con el rechazo de la secuencia 370, pero ese registro no
+incluía la señal del dueño anterior. No demuestra el origen exacto del
+rechazo en NVIDIA ni cierra el recorrido de 26.

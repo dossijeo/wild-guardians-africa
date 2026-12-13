@@ -1,3 +1,4 @@
+import {createNativeResourcePreparationReceiver} from '../src/rendering/native-resource-preparation-receiver.js';
 import {spatialStructureBarriers} from '../src/world/wild-engine/spatial-wall-bridge.js';
 import {uniform} from 'three/tsl';
 import test from 'node:test';
@@ -108,3 +109,74 @@ for(const change of ['abort','recreated-source','moved-source','foreign-receipt'
 });
 
 }
+
+function motionSurface(){
+ const waits=source.slice(a,b);
+ const entry=source.slice(source.indexOf('  async function prepareNativeResources('),source.indexOf('  function releaseNativeRoute('));
+ assert(waits.length>0&&entry.length>0);
+ const trace=[];
+ let holding=false,release,started;
+ const first=new Promise(resolve=>{started=resolve;});
+ const stream={status:()=>({sequence:7,holding}),
+  holdPresentation(){assert.equal(holding,false);holding=true;trace.push('hold');},
+  releasePresentation(){assert(holding);holding=false;trace.push('release');}};
+ const roster={async prepareAnimalCrop({reference:{actorId}},_,{signal}){
+  trace.push(actorId);
+  if(actorId===1){
+   started();
+   await new Promise(resolve=>{release=resolve;});
+   signal.throwIfAborted();
+  }
+  return {requests:[],valid:()=>true,activate(){},cancel(){}};
+ }};
+ const {prepare,waiting}=Function('stream','roster',`
+  const state={},closed=false,remoteGpu={async whenFrameSettled(){},beginFrame(){},cancelFrame(){},
+   async prepareNativeWorldFrame(){return {sequence:8,valid:()=>true,abort(){}};}},terrain={status:()=>({})};
+  const nativeRouteResourceRevision=0,renderScene=()=>true,remoteFrameMetadata=()=>({});
+  const copyNativeResumeProposal=null,nativeResumeSuccessor=null,onPresentationReady=()=>{};
+  let nativeGateProposal=null,nativeRoutePreparations=0,terrainSupport={prepareAnimalCrop:()=>({valid:()=>true})};
+  ${waits}
+  ${entry}
+  return {prepare:prepareNativeResources,waiting:()=>nativePublicationWaiters.size};
+ `)(stream,roster);
+ const request=id=>({kind:'prepareNativeAnimalCropRouteResources',id,minSequence:7,deferredStart:true,confirmCropMotion:true,
+  resources:{kind:'native-animal-crop-route-proposal',worldBoundary:{effectiveTime:5},reference:{kind:26,actorId:id}}});
+ const messages=[];
+ const receiver=createNativeResourcePreparationReceiver({isRunning:()=>true,postMessage:msg=>messages.push(msg),
+  prepare:(_,value,options)=>prepare(value,options)});
+ return {trace,first,release:()=>release(),waiting,receiver,messages,
+  route:id=>receiver.accept(request(id)),abort:id=>receiver.accept({kind:'abortNativeGateResources',id}),
+  compete:()=>prepare(request(2).resources,request(2))};
+}
+
+for(const cancelNext of [false,true])test('a retiring rig releases its source before a new READY, cancelNext='+cancelNext,async()=>{
+ const f=motionSurface();
+ const first=f.route(1);
+ await f.first;
+ f.abort(1);
+ assert.equal(f.receiver.status().pending,null);
+ assert.equal(f.receiver.status().inflight,1);
+ const second=f.route(2);
+ await turn();
+ const waiting=f.waiting(),before=f.trace.slice();
+ if(cancelNext)f.abort(2);
+ f.release();
+ await Promise.all([first,second]);
+ try{
+  assert.deepEqual(f.messages.filter(m=>m.kind==='nativeGateResourcesResult').map(m=>m.id),cancelNext?[]:[2]);
+  assert.equal(f.messages.some(m=>/surface unavailable/.test(m.message)),false);
+  assert.equal(waiting,1);
+  assert.deepEqual(before,['hold',1]);
+  assert.equal(f.waiting(),0);
+  assert.equal(f.receiver.status().inflight,0);
+ }finally{f.receiver.dispose();}
+ assert.deepEqual(f.trace,['hold',1,'release',...(cancelNext?[]:['hold',2,'release'])]);
+});
+
+test('a live preparation still excludes a competing claim',async()=>{
+ const f=motionSurface(),first=f.route(1);
+ await f.first;
+ try{await assert.rejects(f.compete(),/Native gate resource surface unavailable/);}
+ finally{f.abort(1);f.release();await first;f.receiver.dispose();}
+ assert.deepEqual(f.trace,['hold',1,'release']);
+});

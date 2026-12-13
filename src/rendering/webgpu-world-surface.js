@@ -401,6 +401,14 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
   const nativePublicationWaiters=new Set();
   function wakeNativePublications(error=null){for(const item of nativePublicationWaiters){let failure=error;try{if(!failure&&((stream?.status().sequence??-1)<item.sequence||!item.predicate()))continue;}catch(reason){failure=reason;}nativePublicationWaiters.delete(item);item.cleanup();failure?item.reject(failure):item.resolve();}}
   function waitNativePublication(sequence,signal,predicate=()=>true){if((stream?.status().sequence??-1)>=sequence&&predicate())return Promise.resolve();return new Promise((resolve,reject)=>{const abort=()=>{if(nativePublicationWaiters.delete(item)){item.cleanup();reject(new DOMException('Native publication wait cancelled','AbortError'));}},timer=setTimeout(()=>{if(nativePublicationWaiters.delete(item)){item.cleanup();reject(Error('Native publication boundary did not arrive'));}},10000),item={sequence,predicate,resolve,reject,cleanup(){clearTimeout(timer);signal.removeEventListener('abort',abort);}};nativePublicationWaiters.add(item);signal.addEventListener('abort',abort,{once:true});if(signal.aborted)abort();});}
+  // A cancelled request can still own the held stream while its async rig or
+  // frame unwinds. Only that retiring owner (or a submitted one adopting its
+  // publication) can be waited out. A live competing proposal must still fail.
+  function waitNativeSource(sequence,signal){
+   const prior=nativeGateProposal;
+   const retiring=prior?.descriptor.phase==='adopting'||prior?.controller?.signal.aborted;
+   return waitNativePublication(sequence,signal,retiring?()=>nativeGateProposal!==prior:undefined);
+  }
   const nativeFrameState=()=>({closed,prepared:preparedNativeWorldBoundary,required:remoteGpu?.requiredNativeWorldBoundary()??null,proposal:nativeGateProposal?.descriptor??terrain?.status().nativeProposal??null,resumeTarget:nativeResumeTarget});
   let baselineClockFloor=null;
   const nativeDrawReadiness=()=>{
@@ -706,8 +714,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    callerSignal?.addEventListener('abort',abort,{once:true});
    const holdSource=async historicalSequence=>{
     if(Number.isSafeInteger(historicalSequence))await waitNativePublication(historicalSequence,controller.signal);
-    if(nativeGateProposal?.descriptor.phase==='adopting')await waitNativePublication(minSequence,controller.signal,()=>!nativeGateProposal);
-    await waitNativePublication(minSequence,controller.signal);
+    await waitNativeSource(minSequence,controller.signal);
     const status=terrain.status();
     if(closed||finished||callerSignal?.aborted||nativeGateProposal||nativeRoutePreparations||status.closed||status.nativeProposal||status.pending||status.presentationPending)throw Error('Direct native resource surface unavailable');
     if(workday&&!sameNativeWorldBoundary(workday.previous,preparedNativeWorldBoundary))throw Error("Workday Shield lost its Surface world");
@@ -875,13 +882,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    };
    const farm=resources.kind==='native-farm-arrival-route-proposal',stroll=resources.kind==='native-idle-stroll-proposal',arrival=resources.kind==='native-home-arrival-proposal',home=resources.kind==='native-home-route-proposal',initialBody=resources.kind==='native-initial-idle-body-proposal',cycle=resources.kind==='native-idle-cycle-proposal',settling=resources.kind==='native-task-settlement-proposal',consequence=resources.kind==='native-task-consequence-proposal',acting=resources.kind==='native-task-action-proposal',starting=resources.kind==='native-task-start-proposal',resumed=!!crop||farm||stroll||cycle||initialBody||arrival||home||settling||consequence||acting||starting||resources.kind==='native-route-resume-proposal',copyMotion=farm?copyNativeFarmArrivalRouteProposal:stroll?copyNativeIdleStrollProposal:arrival?copyNativeHomeArrivalProposal:home?copyNativeHomeRouteProposal:cycle?copyNativeIdleCycleProposal:initialBody?copyNativeInitialIdleBodyProposal:settling?copyNativeTaskSettlementProposal:consequence?copyNativeTaskConsequenceProposal:acting?copyNativeTaskActionProposal:starting?copyNativeTaskStartProposal:copyNativeResumeProposal,copyBinding=crop?v=>copyNativeAnimalCropAttestation(v,crop):farm?copyNativeFarmArrivalRouteAttestation:stroll?copyNativeIdleStrollAttestation:arrival?copyNativeHomeArrivalAttestation:home?copyNativeHomeRouteAttestation:cycle?copyNativeIdleCycleAttestation:initialBody?copyNativeInitialIdleBodyAttestation:settling?copyNativeTaskSettlementAttestation:consequence?copyNativeTaskConsequenceAttestation:acting?copyNativeTaskActionAttestation:starting?copyNativeTaskStartAttestation:copyNativeResumeAttestation,matches=crop?cropMatches:farm?nativeFarmArrivalRoutePresentationMatches:stroll?nativeIdleStrollPresentationMatches:arrival?nativeHomeArrivalPresentationMatches:home?nativeHomeRoutePresentationMatches:cycle?nativeIdleCyclePresentationMatches:initialBody?nativeInitialIdleBodyPresentationMatches:settling?nativeTaskSettlementPresentationMatches:consequence?nativeTaskConsequencePresentationMatches:acting?nativeTaskActionPresentationMatches:starting?nativeTaskStartPresentationMatches:nativeResumePresentationMatches,successor=farm?nativeFarmArrivalRouteSuccessor:stroll?nativeIdleStrollSuccessor:arrival?nativeHomeArrivalSuccessor:home?nativeHomeRouteSuccessor:cycle?nativeIdleCycleSuccessor:initialBody?nativeInitialIdleBodySuccessor:settling?nativeTaskSettlementSuccessor:consequence?nativeTaskConsequenceSuccessor:acting?nativeTaskActionSuccessor:starting?nativeTaskStartSuccessor:nativeResumeSuccessor,key=farm?'nativeFarmArrival':stroll?'nativeIdleStroll':arrival?'nativeHomeArrival':home?'nativeHome':cycle?'nativeIdleCycle':initialBody?'nativeInitialIdleBody':settling?'nativeSettlement':consequence?'nativeConsequence':starting?'nativeStart':'nativeResume',templateKey=crop?'nativeAnimalCropTemplate':farm?'nativeFarmArrivalTemplate':stroll?'nativeIdleStrollTemplate':arrival?'nativeHomeArrivalTemplate':home?'nativeHomeRouteTemplate':cycle?'nativeIdleCycleTemplate':initialBody?'nativeInitialIdleBodyTemplate':settling?'nativeTaskSettlementTemplate':consequence?'nativeTaskConsequenceTemplate':acting?'nativeTaskActionTemplate':starting?'nativeTaskStartTemplate':'nativeResumeTemplate',motionRef=value=>crop?value.reference:acting?nativeTaskActionReferenceFromProposal(value):value[key],gates=value=>cycle||initialBody||arrival||acting||settling?[]:value.gates;let boundary=resources.worldBoundary;if(typeof deferredStart!=='boolean'||deferredStart&&!resumed||(farm||stroll||cycle||initialBody||arrival||home||starting||acting||consequence||settling)&&!deferredStart)throw TypeError('Invalid native deferred template');
    if(closed||callerSignal?.aborted||!Number.isSafeInteger(minSequence)||minSequence< -1)throw Error('Native gate resource surface unavailable');
-   // A real next task can arrive while the preceding delivered image is
-   // adopting. Wait on the existing publication predicate before claiming the
-   // same preparation slot; no retry timer or second retained queue is needed.
-   if(nativeGateProposal?.descriptor.phase==='adopting')await waitNativePublication(minSequence,callerSignal??new AbortController().signal,()=>!nativeGateProposal);
-   // The source can request resources before its latest terrain publication
-   // finishes adopting. Check the existing preflight at that actual boundary.
-   await waitNativePublication(minSequence,callerSignal??new AbortController().signal);
+   await waitNativeSource(minSequence,callerSignal??new AbortController().signal);
    // A confirmed publication can precede its wall's asynchronous compilation.
    // Await only the required owners before holding publication or claiming a
    // route-preparation slot, so their original admission can finish normally.
