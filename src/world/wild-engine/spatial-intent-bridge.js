@@ -6540,7 +6540,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
   function requireMotionPreparation(prepareResources,signal){
     if((presentation==='none'?prepareResources!==null:typeof prepareResources!=='function')||
        signal!==null&&(typeof signal?.addEventListener!=='function'||typeof signal?.removeEventListener!=='function'))
-      throw TypeError('Invalid native motion preparation');
+      throw TypeError(presentation==='none'?'Invalid simulation-only motion preparation':'Native motion requires retained resource preparation');
   }
   const startNativeHomeArrivalAfterGpuQuiescence=({actorId,getPublication,prepareResources,signal=null}={})=>{
     requireMotionPreparation(prepareResources,signal);
