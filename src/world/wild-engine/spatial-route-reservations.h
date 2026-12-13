@@ -148,7 +148,10 @@ bool reserveRouteClear(IntentState& s,const ActiveIntent& intent,const RouteSlot
     // execution step.
     if(s.executionEnabled&&route.animalAttackSweep&&physical.kind==1&&b.kind==1&&
        other.animalRouteBinding&&other.hasExecution&&!other.executionPose[6]&&
-       other.staticProofStamp==executionWorldStamp()&&
+       // An executing route is certified by the current world, including
+       // checked mutations since admission. The original stamp can predate
+       // a footprint removal and would also count this moving peer as fixed.
+       s.executionWorldStamp==executionWorldStamp()&&
        executionBindingCoherent(s,other.reservationBody,found->second.slot)){
       const auto pose=sampleRouteTiming(other,s.effectiveTime);
       if(b.x==pose[0]&&b.z==pose[1]&&pose[16]>0)movingAnimalBodies.insert(other.reservationBody);

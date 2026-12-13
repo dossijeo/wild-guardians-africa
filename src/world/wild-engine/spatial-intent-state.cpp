@@ -1525,7 +1525,7 @@ static double animalAttackPurpose(const NativeAnimalRouteRequest& request){
 // An existing crop program owns its original 25 m pacing circle even
 // after the corresponding center loses its polygon. No new lease here.
 static bool wavePaceSite(const IntentState& s,uint64_t actor,uint64_t body,const Target& site){
- return site.kind==4&&site.damageKnown&&liveAnimalWaveBody(s,actor,body)&&
+ return site.kind==4&&site.damageKnown&&(liveAnimalWaveBody(s,actor,body)||coldAnimalBodyMatches(s,actor,body))&&
    (site.status==2?site.hp==0:site.active&&(site.status==0||site.status==1));
 }
 static bool animalRouteDestinationCurrent(const IntentState& s,const ActiveIntent& intent,const NativeAnimalRouteRequest& q){

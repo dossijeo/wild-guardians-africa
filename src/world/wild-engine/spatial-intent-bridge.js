@@ -2012,7 +2012,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     return ids.length===1&&wasm.nav_animal_bind_restored_palisade_after_wall?.(
       wasm.nav_intent_session(),numericId(animal.id),numericId(wall.id),ids[0])===1;
   }
-  const requestNativeAnimalCropRoute=(state,animal,bodyId,{restoreGate=false,restoreShield=false}={})=>{
+  const requestNativeAnimalCropRoute=(state,animal,bodyId,{restoreGate=false,restoreShield=false,pace}={})=>{
     if(state!==owningState||!Number.isSafeInteger(bodyId)||bodyId<1||!wasm.nav_animal_route_request)return false;
     const gate=restoreGate&&shelteredGateApproachSubject(state,animal);
     if(gate?.purpose==='wall'){
@@ -2035,7 +2035,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         numericId(gate.worker.id),Number(animal.status==='entering'))===1;
       return restored&&bindRestoredWallSuccessor(animal,nativePalisadeApproachAfterSolidWall(state,animal)?.wall);
     }
-    const source=restoreShield?nativeProtectedCropCheckpoint(state,animal):nativeCropRouteSubject(state,animal,nativeRaidFlightMember(state,animal));
+    const source=restoreShield?nativeProtectedCropCheckpoint(state,animal):nativeCropRouteSubject(state,animal,nativeRaidFlightMember(state,animal),pace);
     if(!source||source.purpose==='center'&&!animalRouteV2||!['entering','walking'].includes(animal.status)||!Number.isFinite(animal.x)||!Number.isFinite(animal.z))return false;
     syncBoundaryTime();
     if(restoreShield){
@@ -2053,12 +2053,12 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     return wasm.nav_animal_route_request(numericId(animal.id),bodyId,numericId(source.center.id),
       animal.status==='entering'?1:0,animal.heading??0,animal.motionPhase??0,barriers?.[0]??0)===1;
   };
-  const requestRestoredAnimalStrike=(state,animal,bodyId,flightWorker=null,expiredShield=null)=>{
+  const requestRestoredAnimalStrike=(state,animal,bodyId,flightWorker=null,expiredShield=null,pace=null)=>{
     if(state!==owningState||!wasm.nav_animal_strike_restore_request||!Number.isSafeInteger(bodyId)||bodyId<1)return false;
     const gate=!flightWorker&&shelteredGateStrikeSubject(state,animal);
     const protectedCrop=!flightWorker&&!gate&&nativeProtectedCropCheckpoint(state,animal);
     const subject=expiredShield?expiredShieldStrikeSubject(state,animal,expiredShield):
-      gate||protectedCrop||nativeCropRouteSubject(state,animal,flightWorker);
+      gate||protectedCrop||nativeCropRouteSubject(state,animal,flightWorker,pace);
     const saved=savedRaidStrike(animal);
     const refugeOwnsAnimal=restoredRefuge?.raid===state.raid&&restoredRefuge?.saved.animalId===numericId(animal.id);
     if(!subject||subject.purpose==='center'&&!refugeOwnsAnimal&&!flightWorker&&!nativeShelteredCenterActor(state,animal)&&
@@ -2351,10 +2351,10 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     rows.forEach(({animal,body},i)=>{input[2*i]=numericId(animal.id);input[2*i+1]=body;});
     if(wasm.nav_animal_cold_cohort_declare(sessionId,rows.length,raidSpawnSequence)!==1)
       throw Error('Native saved crop wave body census rejected');
-    for(const {animal,body,mode} of rows){
+    for(const {animal,body,mode,pace} of rows){
       if(mode==='waiting')continue;
       const accepted=mode==='retreat'?requestRestoredAnimalRetreat(state,animal,body):
-        mode==='strike'?requestRestoredAnimalStrike(state,animal,body):requestNativeAnimalCropRoute(state,animal,body);
+        mode==='strike'?requestRestoredAnimalStrike(state,animal,body,null,null,pace):requestNativeAnimalCropRoute(state,animal,body,{pace});
       if(!accepted)throw Error(`Native saved crop wave ${mode} rejected for ${animal.id}`);
     }
     // Only held motion is synchronous. Pending requests, waiters and

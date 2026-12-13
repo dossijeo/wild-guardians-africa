@@ -1,5 +1,5 @@
 import {operational} from './rules.js';
-import {nativeCropRouteSubject,nativeRetreatSubject,nativeShelteredPendingPressureWave,nativeShelteredPressureWave,nativeWaveApproachRetirement,nativeWaveWaitRetreatWitness,savedRaidStrike} from './raids.js';
+import {waveCropPaceSite,nativeCropRouteSubject,nativeRetreatSubject,nativeShelteredPendingPressureWave,nativeShelteredPressureWave,nativeWaveApproachRetirement,nativeWaveWaitRetreatWitness,savedRaidStrike} from './raids.js';
 
 import {cropLossOrigin,pressureWaveBirth as savedNativeWaveBirth,waveEventSequence as eventSequence} from './raid-wave-profile.js';
 export {savedNativeWaveBirth};
@@ -62,7 +62,9 @@ export function savedNativeWaveWait(state,animal,pose=null){
 
 export const waveWithoutActiveCenter=state=>!state.structures.some(operational);
 
-export function nativeCropWaveCheckpoint(state,pendingRetreats=new Set(),acquired){
+// Older wave saves did not distinguish pacing sites. When one lease keeps an
+// earlier site, persist every crop's site so omission cannot change its speed.
+export function nativeCropWaveCheckpoint(state,pendingRetreats=new Set(),acquired,paceByActor){
  if(!nativeShelteredPressureWave(state)||!Number.isFinite(state.elapsed)||state.elapsed<0)return null;
  const {raid}=state,actors=[],ids=new Set(),targets=new Set(),attacks=new Set();
  if(raid.pendingWavePlan){
@@ -71,7 +73,8 @@ export function nativeCropWaveCheckpoint(state,pendingRetreats=new Set(),acquire
    version:3,raidId:raid.id,at:state.elapsed,actors:[],nextWaveIndex:raid.pendingWavePlan.index,lastActorId
   }:null;
  }
- const centerCollapsed=waveWithoutActiveCenter(state);
+ const defaultSite=state.structures.find(operational),centerCollapsed=!defaultSite;
+ const distinct=paceByActor?.size&&[...paceByActor.values()].some(p=>waveCropPaceSite(state,p)!==defaultSite);
  if(pendingRetreats.size&&!centerCollapsed)return null;
  if(typeof raid.id!=='string'||!raid.id)return null;
  for(const animal of raid.animals){
@@ -92,7 +95,13 @@ export function nativeCropWaveCheckpoint(state,pendingRetreats=new Set(),acquire
    actors.push({id,mode:'retreat'});
    continue;
   }
-  const subject=nativeCropRouteSubject(state,animal);
+  const pace=paceByActor?.get(id);
+  const subject=nativeCropRouteSubject(state,animal,null,pace);
+  if(distinct&&subject&&!!pace!==(subject.purpose===undefined))return null;
+  if((acquired!==undefined||paceByActor)&&subject&&subject.purpose===undefined&&
+     subject.center.id!==(animal.approach?.paceSite??defaultSite?.id))return null;
+  if(pace&&(!subject||subject.purpose!==undefined||pace.targetId!==animal.targetId||
+     subject.center!==waveCropPaceSite(state,pace)))return null;
   if(!subject)return null;
   if(subject.purpose!=='center'){
    if(targets.has(subject.target.id))return null;
@@ -107,13 +116,16 @@ export function nativeCropWaveCheckpoint(state,pendingRetreats=new Set(),acquire
    if(!['entering','walking'].includes(animal.status)||!endsAt(animal.path,animal.approach))return null;
    actors.push({id,mode:'approach'});
   }
+  if(distinct&&pace)actors.at(-1).pace=pace;
  }
  const pending=actors.filter(({id,mode})=>mode==='retreat'&&pendingRetreats.has(id)).map(({id})=>id);
  if(pending.length!==pendingRetreats.size)return null;
  if(acquired!==undefined){
   if(centerCollapsed||pending.length||!actors.length)return null;
   validateAcquiredWave(actors,acquired);
-  return {version:4,raidId:raid.id,at:state.elapsed,actors,acquired};
+  const placed=actors.filter(a=>a.pace).length;
+  if(distinct&&placed!==paceByActor.size)return null;
+  return {version:placed?5:4,raidId:raid.id,at:state.elapsed,actors,acquired};
  }
  return actors.length?{version:pending.length?2:1,raidId:raid.id,at:state.elapsed,actors,
   ...(pending.length?{pendingRetreats:pending}:{})}:null;
@@ -134,7 +146,7 @@ function validateAcquiredWave(actors,acquired,nextPending){
 
 export function validateNativeCropWaveCheckpoint(value,state=null){
  const {version,raidId,at,actors,pendingRetreats,nextWaveIndex,lastActorId}=value??{};
- if(![1,2,3,4].includes(version)||typeof raidId!=='string'||!raidId||!Number.isFinite(at)||at<0||
+ if(![1,2,3,4,5].includes(version)||typeof raidId!=='string'||!raidId||!Number.isFinite(at)||at<0||
     !Array.isArray(actors)||(version===3?actors.length!==0:!actors.length)||actors.length>64||new Set(actors.map(row=>row?.id)).size!==actors.length||
     actors.some(row=>!actorId(row?.id)||
       !['approach','strike','retreat','waiting'].includes(row.mode)||(row.mode==='strike'?
@@ -142,7 +154,16 @@ export function validateNativeCropWaveCheckpoint(value,state=null){
   throw TypeError('Invalid native crop wave checkpoint');
  if(version===3?(!Number.isSafeInteger(nextWaveIndex)||nextWaveIndex<1||!actorId(lastActorId)):
     nextWaveIndex!==undefined||lastActorId!==undefined)throw TypeError('Invalid native wave handoff checkpoint');
- if(version===4)validateAcquiredWave(actors,value.acquired,value.nextPending);
+ const pace=new Map();
+ for(const actor of actors)if(actor.pace!==undefined){
+  const row=actor.pace;
+  if(!row||version!==5||!['approach','strike'].includes(actor.mode)||Object.keys(row).length!==4||
+     !Number.isSafeInteger(row.centerId)||row.centerId<=0||![row.centerX,row.centerZ].every(Number.isFinite)||
+     typeof row.targetId!=='string'||!/^plant-[1-9]\d*$/.test(row.targetId))throw TypeError('Invalid wave pacing site');
+  pace.set(actor.id,row);
+ }
+ if(version===5&&!pace.size)throw TypeError('Missing wave pacing site');
+ if(version>=4)validateAcquiredWave(actors,value.acquired,value.nextPending);
  else if(value.acquired!==undefined||value.nextPending!==undefined)throw TypeError('Unexpected acquired wave members');
  let pending;
  if(version===2){
@@ -154,7 +175,7 @@ export function validateNativeCropWaveCheckpoint(value,state=null){
    throw TypeError('Invalid pending wave retreat owners');
  }else if(pendingRetreats!==undefined)throw TypeError('Invalid pending wave retreats');
  if(state){
-  const expected=nativeCropWaveCheckpoint(state,pending,value.acquired);
+  const expected=nativeCropWaveCheckpoint(state,pending,value.acquired,pace);
   if(!expected||version!==expected.version||raidId!==expected.raidId||at!==expected.at||actors.length!==expected.actors.length||
      nextWaveIndex!==expected.nextWaveIndex||lastActorId!==expected.lastActorId||
      actors.some((row,i)=>row.id!==expected.actors[i].id||row.mode!==expected.actors[i].mode||row.attackId!==expected.actors[i].attackId))

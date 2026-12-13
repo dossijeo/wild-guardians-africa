@@ -831,6 +831,49 @@ test('pressure may assign several bodies of the largest species without changing
  }finally{await run.close();}
 });
 
+function appendWaveTimeline(rows,result){
+ for(const e of result.events)if(['AnimalLogicalHit','AnimalLogicalMiss','StructureRuined','AnimalRetreating','RaidEnded'].includes(e.type))
+  rows.push([e.type,e.attackId,e.animalId,e.targetId,e.hitsRemaining,e.simulationTime]);
+}
+
+async function replayMixedWave(disk,expected){
+ const state=deserialize(disk),wave=state.workerNativeAuthorityCheckpoint.cropWave;
+ assert.equal(wave.version,5);
+ const index=wave.actors.findIndex(a=>a.pace?.centerId===2&&wave.acquired.includes(a.id));
+ assert(index>=0&&wave.actors.filter(a=>a.pace).length>1);
+ const second=state.structures[1];
+ for(const patch of [null,{centerId:Number(second.id.slice(10)),centerX:second.x,centerZ:second.z},{centerX:0},{targetId:'plant-1'},{centerId:0}]){
+  const copy=deserialize(disk),row=copy.workerNativeAuthorityCheckpoint.cropWave.actors[index];
+  if(patch)Object.assign(row.pace,patch);else delete row.pace;
+  assert.throws(()=>savedNativeAuthorityOptions(serialize(copy)),/pacing site|another source/);
+ }
+ const restored=await nativeProductionAuthority(state,{...savedNativeAuthorityOptions(disk),emptyBeastPhysics:true,drawCropCohort:true});
+ try{
+  await untilProduction(restored,()=>restored.records.filter(r=>r.committed&&r.cropBinding).length===wave.acquired.length);
+  const owners=restored.records.filter(r=>r.committed&&r.cropBinding).map(r=>r.cropBinding.reference);
+  assert.deepEqual(owners.map(r=>'animal-'+r.actorId),wave.acquired);
+  for(const owner of owners){
+   const {pace}=wave.actors.find(row=>row.id==='animal-'+owner.actorId);
+   if(pace)assert.deepEqual([owner.centerId,owner.centerX,owner.centerZ,'plant-'+owner.targetId],
+    [pace.centerId,pace.centerX,pace.centerZ,pace.targetId]);
+  }
+  const actual=[];
+  let remainder=0;
+  for(let n=0;n<1500&&actual.at(-1)?.[0]!=='RaidEnded';n++){
+   const result=await pump(restored,restored.dispatch({kind:'advance',seconds:remainder||.1,steps:remainder?1:8,nightFastForward:false}));
+   remainder=result.centerMotionPublication?.remainingSeconds??0;
+   assert.deepEqual(result.residency.missing,[]);
+   appendWaveTimeline(actual,result);
+   await restored.present();
+   await untilProduction(restored,()=>restored.authority.nativeIntentProductionStatus().phase==='idle',{publish:false});
+  }
+  assert.equal(actual.at(-1)?.[0],'RaidEnded');
+  assert.deepEqual(actual,expected);
+  assert.deepEqual(restored.errors,[]);
+  assert.deepEqual(restored.faults,[]);
+ }finally{await restored.close();}
+}
+
 for(const [seconds,steps,ruins,retainLost,stock=0,secondHp,nearby] of [[.1,8,true,false,75,null,true],[.1,8,true,false,75,140],[.1,8,true,false,75],[.1,8,true,true,75],[.8,1],[.1,8],[.1,10],[.1,8,true],[.1,8,true,true]])
 test(nearby?'a crop route keeps its pacing circle when that center falls and the next strike uses the surviving site':secondHp?'a center falls during leased crop routes and its attacker can return to a crop':stock&&retainLost?'a revoked strike clock cannot return alongside the same waiting body':stock?'a mixed wave transfers spent attackers from crops to two sites and leaves once':retainLost?'a revoked approach clock cannot stay active through a center ruin':ruins?'a lost approach and spent strikes keep their bodies through two ruins and the following wave':`a folded approach past a stationary peer releases the last crop and drains both waves (${steps} steps of ${seconds}s)`,async t=>{
  let {field,chunkKeys}=await largePressureField();
@@ -867,7 +910,7 @@ test(nearby?'a crop route keeps its pacing circle when that center falls and the
    record.extraAnimalClock=prior.cropGroup;
    stale=record;
   }});
- const waves=[],gone=[],ended=[],impacts=[],retreats=[],stops=[];
+ const waves=[],gone=[],ended=[],impacts=[],retreats=[],stops=[],timeline=[],saves=[];
  try{
   let advances=0,executed=0,remainder=0,mixedHit=false,spentWait=false,survivingSite=false;
   while(executed*seconds<800&&!ended.length){
@@ -898,6 +941,16 @@ test(nearby?'a crop route keeps its pacing circle when that center falls and the
    assert(result.stepsExecuted>=(remainder?0:1)&&result.stepsExecuted<=count-(remainder?1:0));
    advances++;executed+=result.stepsExecuted;
    assert.deepEqual(result.residency.missing,[]);
+   if(nearby){
+    appendWaveTimeline(timeline,result);
+    if(!remainder&&saves.length<2&&Math.abs(result.elapsed-[3652.6,3655.8][saves.length])<1e-5){
+     const snapshot=await pump(run,run.command({kind:'snapshot',nativeAuthorityCheckpoint:true}));
+     const saved=prepareWorkerCheckpoint(snapshot,{slotId:field.slotId,policy:{nativeAuthority:true},savedAt:1});
+     assert.equal(saved.saved,true,saved.reason);
+     assert.equal(saved.state.structures[0].status,saves.length?'ruined':'collapsing');
+     saves.push({disk:serialize(saved.state),from:timeline.length});
+    }
+   }
    for(const event of result.events){
     if(event.type==='RaidSpawned'||event.type==='RaidWaveSpawned')waves.push(event.raidFacts.actors);
     if(event.type==='AnimalLogicalHit'||event.type==='AnimalLogicalMiss')impacts.push(event);
@@ -1015,6 +1068,8 @@ test(nearby?'a crop route keeps its pacing circle when that center falls and the
     assert.throws(()=>centerSource(forged));
    }else if(nearby){
     assert(spentWait&&survivingSite);
+    assert.equal(saves.length,2);
+    for(const {disk,from} of saves)await replayMixedWave(disk,timeline.slice(from));
    }else if(stock){
     assert(mixedHit&&spentWait&&survivingSite,JSON.stringify({mixedHit,spentWait,survivingSite}));
     assert(source.waiting.bodies.some(row=>row.loss));

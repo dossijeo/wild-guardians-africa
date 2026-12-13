@@ -100,16 +100,18 @@ static bool restoredAnimalStrikeCurrent(const IntentState& s,const ActiveIntent&
       restored->duration,restored->remaining,birth->fallEnd,birth->getUpEnd)||
      executionWorldStamp()!=birth->world||spatial_body_count()!=2||
      nav_farm_birth_contact_current(double(birth->home->actor),double(birth->home->body),double(birth->hit))!=1))return false;
- if(!intent.lease&&(!acquired||!committedWaveStrikeLostCenter(s,intent,q)))return false;
+ const bool lostCrop=acquired&&committedWaveStrikeLostCrop(s,intent,q);
+ if(!intent.lease&&!lostCrop&&(!acquired||!committedWaveStrikeLostCenter(s,intent,q)))return false;
  const auto target=s.targets.find(q.target),center=s.targets.find(q.center);
  SpatialBodyView body;
  return q.actor==intent.actor&&q.target==intent.target&&q.sequence==intent.resourceRequestSequence&&
-   q.at==intent.resourceRequestedAt&&target!=s.targets.end()&&
+   q.at==intent.resourceRequestedAt&&(lostCrop||(target!=s.targets.end()&&
    (q.attackGate?(q.target==q.attackGate&&intactAttackGate(s,target->second,q.attackGateMechanism)&&
      (q.restoredGateWorker?restoredGateHomeCurrent(s,q.restoredGateWorker,q.center):waveGateOwner(s,q))):
     q.wallBarrier?intactAttackSolidWall(s,target->second,q.wallBarrier)&&shelteredWallOwner(s,q.actor,q.body,q.center):q.attackCenter?(q.target==q.center&&target->second.kind==4&&(acquired||intactAttackCenter(target->second))):
-    (target->second.kind<3&&(acquired||target->second.active)))&&target->second.x==q.targetX&&target->second.z==q.targetZ&&
-   center!=s.targets.end()&&(acquired||center->second.active)&&center->second.x==q.centerX&&center->second.z==q.centerZ&&
+    (target->second.kind<3&&(acquired||target->second.active)))&&target->second.x==q.targetX&&target->second.z==q.targetZ))&&
+   center!=s.targets.end()&&(acquired||center->second.active||
+     (target->second.kind<3&&!q.shieldPolygon&&wavePaceSite(s,q.actor,q.body,center->second)))&&center->second.x==q.centerX&&center->second.z==q.centerZ&&
    (acquired||!q.shieldPolygon||(restored->shieldExpired?retiredCropShield(q.shieldPolygon):
      spatialShieldFootprintCurrent(q.shieldPolygon,q.shieldX,q.shieldZ,q.shieldRadius)))&&
    spatialReadBody(q.body,body)&&body.kind==1&&body.flags==1&&body.r==q.radius&&body.x==q.x&&body.z==q.z&&
@@ -163,7 +165,8 @@ static int requestRestoredAnimalStrike(double actor,double session,double bodyId
  SpatialBodyView body;
  if(!intent.animal||!intent.lease||!intent.approachKnown||intent.state!=PlanningState::ActionActive||
     intent.generation||intent.requiresResources||intent.restoredAnimalStrike||intent.animalStrike||
-    target==s.targets.end()||!target->second.active||(!attackCenter&&!attackGate&&!attackWall&&target->second.kind>=3)||center==s.targets.end()||!center->second.active||
+    target==s.targets.end()||!target->second.active||(!attackCenter&&!attackGate&&!attackWall&&target->second.kind>=3)||center==s.targets.end()||
+    (!center->second.active&&!(target->second.kind<3&&!shield&&wavePaceSite(s,uint64_t(actor),uint64_t(bodyId),center->second)))||
     !spatialReadBody(uint64_t(bodyId),body)||body.kind!=1||body.flags!=1||!(body.r>0&&body.r<=2)||
     body.x!=intent.approachX||body.z!=intent.approachZ||float(body.r)!=intent.approachRadius||
     !s.reservedBodies.empty()||!s.suspendedBodies.empty())return -2;

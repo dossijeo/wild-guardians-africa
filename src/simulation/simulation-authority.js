@@ -270,7 +270,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   const savedWaveOrder=coldCropWave?.acquired?.slice()??coldCropWave?.actors.filter(({id})=>!savedPendingRetreats.has(id)).map(row=>row.id);
   const savedPrograms=new Map(coldCropWave?.actors.map(row=>[row.id,row]));
   let activeCropWave=savedCropWave,liveCropWaveTerrain=[];
-  let restoringWave=!!coldCropWave&&!waitingForNextWave&&(coldCropWave.version===4||waveWithoutActiveCenter(game));
+  let restoringWave=!!coldCropWave&&!waitingForNextWave&&(coldCropWave.version>=4||waveWithoutActiveCenter(game));
   if(savedRaidAnimal&&game.raid.daytime&&game.workers.length&&savedRefuge===undefined&&!savedFlight)
    throw Error('Saved daytime native raid has no refuge return');
   if(savedRefuge!==undefined&&(!savedRaidAnimal||savedCheckpoint.workerLifecycle!==1||savedEncounter))
@@ -318,11 +318,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   function finishWaveRestore(){
    restoringWave=false;
-   if(coldCropWave.version===4)nativeProduction.restoreAnimalTurn(coldCropWave.nextPending);
+   if(coldCropWave.version>=4)nativeProduction.restoreAnimalTurn(coldCropWave.nextPending);
   }
   function canPrepareAnimal(id){
    if(!restoringWave)return true;
-   if(coldCropWave.version!==4)return !savedPendingRetreats.has(id);
+   if(coldCropWave.version<4)return !savedPendingRetreats.has(id);
    return savedWaveOrder.find(owner=>!waveProgramAcquired(owner))===id;
   }
   const planner=createEventDrivenTaskPlanner(session,{qualifyFarmFlee:qualifyFarmFlee||ordinaryRaidFlight||!!savedFlight||!!savedRefuge,carryRaidFlight:mixedFlight,nativeWorkerLifecycle,
@@ -434,9 +434,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    const publishAnimalBody=({id,x,z,radius})=>nativeBodies.publish(id,{x,z,radius,kind:1,flags:1});
    if(coldCropWave&&!waitingForNextWave){
     const actors=new Map(savedCropWave.map(animal=>[animal.id,animal]));
-    const cohort=coldCropWave.actors.map(({id,mode})=>{
+    const cohort=coldCropWave.actors.map(({id,mode,pace})=>{
      const animal=actors.get(id);
-     return {animal,body:publishAnimalBody(animal),mode,acquired:coldCropWave.acquired?.includes(id)};
+     return {animal,body:publishAnimalBody(animal),mode,pace,acquired:coldCropWave.acquired?.includes(id)};
     });
     planner.declareColdAnimalWave(game,cohort);
    }else for(const animal of legacyCropWave?savedCropWave:[]){
@@ -1255,8 +1255,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     }
    }
   }
-  function waveCorridor(animal){
-   const motion=planner.nativeAnimalCropState(animal.id);
+  function waveCorridor(animal,motion=planner.nativeAnimalCropState(animal.id)){
    return nativeAnimalCheckpointCorridor(animal,motion,{
     cropApproach:!motion?.purpose||motion.purpose==='wall',gateApproach:motion?.purpose==='gate',
     centerApproach:motion?.purpose==='center',pendingRetreat:motion?.purpose==='retreat'});
@@ -1756,7 +1755,15 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    if(!nativeBodies||!animal)return game;
    if(game.raid.animals.length!==1){
     if(game.raid.animals!==activeCropWave||!nativeCropCohortCurrent(game,planner))return game;
-    const animals=game.raid.animals.map(waveCorridor);
+    const current=game.structures.find(operational);
+    const animals=game.raid.animals.map(animal=>{
+     const motion=planner.nativeAnimalCropState(animal.id);
+     const saved=waveCorridor(animal,motion);
+     // Keep the logical approach tied to its original site independently
+     // of the physical coordinates and target carried by the checkpoint.
+     if(!motion||motion.purpose!==undefined||!saved.approach||'structure-'+motion.center===current?.id)return saved;
+     return {...saved,approach:{...saved.approach,paceSite:'structure-'+motion.center}};
+    });
     return animals.some((member,i)=>member!==game.raid.animals[i])?{...game,raid:{...game.raid,animals}}:game;
    }
    const motion=planner.nativeAnimalCropState(animal.id);
@@ -6265,10 +6272,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        strike===savedStrike&&strikeSource.mode===5&&strike.attackId==='attack-'+strikeSource.restore.attackId);
      let cropWave=null;
      if(captureNativeCheckpoint&&game.raid?.animals===activeCropWave&&civilShieldPhysicsAvailable()){
-       const pendingRetreats=new Set(),acquired=[],centerCollapsed=waveWithoutActiveCenter(game);
+       const pendingRetreats=new Set(),acquired=[],paceByActor=new Map(),centerCollapsed=waveWithoutActiveCenter(game);
        const current=game.raid.animals.every(animal=>{
          if(animal.status==='gone')return nativeBodies.id(animal.id)===undefined&&!planner.nativeAnimalCropState(animal.id);
          const motion=planner.nativeAnimalCropState(animal.id);
+         if(!centerCollapsed&&motion&&motion.purpose===undefined)
+           paceByActor.set(animal.id,{centerId:motion.center,centerX:motion.centerX,centerZ:motion.centerZ,targetId:'plant-'+motion.target});
          if(!centerCollapsed&&!restoringWave&&(motion?.mode===2||motion?.mode===3)){
            const ticket=motion.mode===2?planner.nativeAnimalRouteBinding(animal.id)?.worldBoundary.ticket:motion.strike.ticket;
            if(!Number.isSafeInteger(ticket))throw Error('Missing native wave acquisition');
@@ -6283,8 +6292,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        if(current&&(!game.raid.pendingWavePlan||session.core.wasm.spatial_body_count()===0))
          cropWave=nativeCropWaveCheckpoint(snapshotState,pendingRetreats,
            centerCollapsed||game.raid.pendingWavePlan?undefined:restoringWave?savedWaveOrder.slice():
-            acquired.sort((a,b)=>a.ticket-b.ticket).map(row=>row.id));
-       if(cropWave?.version===4){
+            acquired.sort((a,b)=>a.ticket-b.ticket).map(row=>row.id),paceByActor);
+       if(cropWave?.version>=4){
          const pending=new Set(cropWave.actors.filter(a=>a.mode!=='waiting').map(a=>a.id));
          for(const id of cropWave.acquired)pending.delete(id);
          if(pending.size>1){
@@ -6347,7 +6356,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     publishedElapsed=game.elapsed;publishedGameSequence=game.sequence;publishedPauses=[...game.pauses];
     // The publication containing the last restored assignment is also
     // the first eligible source for the ordinary pending requests.
-    if(restoringWave&&coldCropWave.version===4&&savedWaveOrder.every(waveProgramAcquired))finishWaveRestore();
+    if(restoringWave&&coldCropWave.version>=4&&savedWaveOrder.every(waveProgramAcquired))finishWaveRestore();
     hasPublishedSnapshot=true;if(coldWaveTerrainPublication===null)nativeProduction?.wake();
     if(checkpointPause)pausedRecoveryEnabled=true;
     const restorableAdvance=command.kind==='advance'&&!terrainCheckpoint&&!projectedPaths&&!nativeBoundaryPending&&

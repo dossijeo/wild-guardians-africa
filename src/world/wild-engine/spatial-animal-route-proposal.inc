@@ -99,11 +99,13 @@ static int requestAnimalRoute(double actor,double bodyId,double centerId,double 
       !request.shieldPolygon)?1:-2;
  }
  const bool attackCenter=target!=s.targets.end()&&target->first==uint64_t(centerId)&&intactAttackCenter(target->second);
+ const bool savedCrop=!s.causalClock&&!s.executionEnabled&&!shield&&target!=s.targets.end()&&target->second.kind<3&&
+    center!=s.targets.end()&&wavePaceSite(s,uint64_t(actor),uint64_t(bodyId),center->second);
  if(!intent.animal||intent.retreat||intent.home||intent.requiresResources||!intent.lease||intent.state!=PlanningState::RouteActive||intent.slot>=s.routeSlots.size()||
     target==s.targets.end()||!target->second.active||
     (attackGateMechanism?!intactAttackGate(s,target->second,attackGateMechanism):wallBarrier?!intactAttackSolidWall(s,target->second,wallBarrier):!attackCenter&&target->second.kind>=3)||
-    center==s.targets.end()||!center->second.active||
-    !(center->second.kind==4&&center->second.status==0||center->first==intent.target)||
+    !savedCrop&&(center==s.targets.end()||!center->second.active||
+     !(center->second.kind==4&&center->second.status==0||center->first==intent.target))||
     !spatialReadBody(uint64_t(bodyId),body)||body.kind!=1||body.flags!=1||!std::isfinite(body.r)||body.r<=0||body.r>2)return -2;
  if(const auto* h=finishedAnimalStrikeFor(s,uint64_t(actor));h&&
     (h->session!=s.session||h->body!=bodyId||body.x!=h->x||body.z!=h->z||body.r!=h->radius||
