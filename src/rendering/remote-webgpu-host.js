@@ -1031,7 +1031,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
       if(nativeMutationFloor!==null&&(!causalLease||causalLease.safeUntil<nativeMutationFloor))return 'causal-floor';
       if(causalLease&&candidate.hasCompute)throw Error('Native causal clock cannot replay one-shot compute');
       const timeTicket = frameTime.propose({ generation: candidate.sequence, lease: effectiveLease, absoluteNow: startedAt,
-        minimum:nativeMutationFloor });
+        observed:!intentControl&&!routeControl&&effectiveLease?.observed===true,minimum:nativeMutationFloor });
       if (next) {
         pending = null;
         if (next.width !== canvas.width) canvas.width = next.width;

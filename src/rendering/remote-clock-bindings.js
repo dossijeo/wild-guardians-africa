@@ -45,11 +45,14 @@ export function copyAnimalCropClock(binding){
    throw TypeError('Invalid animal crop clock owner or horizon');
  return {semantic:'relative',epoch,resourceEnd,nativeAnimalCrop:r};
 }
-export function markRemoteAnimalCropNode(node,reference){
+export function markRemoteAnimalCropNode(node,reference,observed=false){
  if(!node?.isNode||Object.hasOwn(node,clockMetadata))throw TypeError('Invalid animal crop uniform');
  const epoch=reference.worldBoundary.effectiveTime;
  const metadata=copyAnimalCropClock({semantic:'relative',epoch,nativeAnimalCrop:reference,
    resourceEnd:reference.kind===26?nativeClockResourceEnd(epoch,reference.endTime):reference.endTime});
+ // An observer reads an already committed program. It owns no admission
+ // ticket in Draw and samples the same finite interval as CPU picking.
+ if(observed)return markRemoteClockNode(node,'relative',epoch,null,null,null,null,null,reference.endTime);
  Object.defineProperty(node,clockMetadata,{value:Object.freeze(metadata),enumerable:false});return node;
 }
 export function markRemoteStoppedNode(node,reference,epoch,field=null){

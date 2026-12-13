@@ -65,3 +65,23 @@ test('an explicit mutation minimum advances only within the existing resource ce
  assert.throws(()=>guard.propose({generation:3,lease:null,absoluteNow:1200,minimum:11}),{code:'remote-clock-lease-missing'});
  assert.equal(guard.status().elapsed,11);
 });
+
+test('a later observation corrects speculative playback but cannot rewind the source',()=>{
+ const guard=createRemoteFrameTimeGuard();
+ const at=(generation,lease,absoluteNow=2000,options={})=>guard.propose({generation,lease,absoluteNow,observed:true,...options});
+ guard.consume(at(1,moving()));
+ assert.equal(guard.status().elapsed,11);
+ assert.throws(()=>at(1,frozen(10.2,2)),{code:'remote-frame-time-regression'});
+ assert.throws(()=>at(2,frozen(10)),{code:'remote-frame-time-regression'});
+ assert.throws(()=>at(2,frozen(10.2,2),2000,{minimum:10.2}),{code:'remote-clock-invalid-observation'});
+ guard.consume(at(2,frozen(10.2,2)));
+ assert.equal(guard.status().elapsed,10.2);
+ assert.throws(()=>at(3,frozen(10.1,3)),{code:'remote-clock-source-regression'});
+ assert.throws(()=>at(3,frozen(10.3,2)),{code:'remote-clock-source-regression'});
+ assert.throws(()=>submit(guard,3,frozen(11,3),2000),{code:'remote-clock-mode-mismatch'});
+ guard.consume(at(3,moving({elapsed:10.2,startAt:2000,sequence:3}),2500));
+ assert.equal(guard.status().elapsed,10.7);
+ const strict=createRemoteFrameTimeGuard();
+ submit(strict,1,moving(),2000);
+ assert.throws(()=>strict.propose({generation:2,lease:frozen(10,2),absoluteNow:2000,observed:true}),{code:'remote-clock-mode-mismatch'});
+});

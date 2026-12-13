@@ -215,7 +215,7 @@ test('a late viewer receives current native programs and a slow rig never delays
    loaded.add(r.worldBoundary.ticket);
    const support=terrain.prepareAnimalCrop(program,{terrainManifest:manifest});
    assert(support?.valid(),'missing terrain for '+r.actorId);
-   const gpu=createAnimalProgramMotion(r,support);
+   const gpu=createAnimalProgramMotion(r,support,{observed:true});
    if(r.kind===27&&!late){
     late={signal,ticket:r.worldBoundary.ticket,id:'animal-'+r.actorId};
     await new Promise(resolve=>{release=resolve;});
@@ -244,9 +244,18 @@ test('a late viewer receives current native programs and a slow rig never delays
  assert(Math.hypot(current.x-start.x,current.z-start.z)>.1);
 
  const paused=received.at(-1);
+ assert.equal(view.clock().safeUntil,paused.elapsed);
+ assert.deepEqual(view.clock().segments,[]);
  assert.equal(view.sample(route.id,paused.anchorMs+600000).elapsed,paused.elapsed);
  await submit({kind:'resume',reason:'menu'});
  await until(()=>!received.at(-1)?.paused);
+ const shared=view.clock();
+ assert.equal(shared.observed,true);
+ assert.equal(shared.sequence,received.at(-1).serial);
+ assert(Object.isFrozen(shared)&&Object.isFrozen(shared.segments));
+ const horizons=received[0].actors.map(a=>a.program.reference.endTime);
+ assert.equal(shared.safeUntil,Math.max(...horizons));
+ assert(Math.min(...horizons)<shared.safeUntil);
  assert.equal(view.sample(route.id,received.at(-1).anchorMs+600000).elapsed,sample.reference.endTime);
  const events=[];
  for(let i=0;i<10&&!late.signal.aborted;i++){
@@ -269,6 +278,7 @@ test('a late viewer receives current native programs and a slow rig never delays
  assert.equal(fresh[0].sequence,committed.sequence);
  assert.equal(fresh[0].elapsed,committed.elapsed);
  assert.equal(view.sample(route.id),null);
+ assert.equal(view.clock(),null);
  assert(fresh[0].actors.some(a=>a.ticket));
  assert(fresh[0].actors.every(a=>!a.ticket||a.program));
  // This receiver never acknowledges anything. Simulation must finish anyway.

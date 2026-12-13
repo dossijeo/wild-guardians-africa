@@ -6,7 +6,7 @@ import {floorFloat32} from './float32-time.js';
 // Each immutable program can outlive several clock anchors. A superseded
 // preparation cannot become visible, even if its loader ignores cancellation.
 export function createAnimalMotionView(port,{prepare,onError=console.error,onChange=()=>{},onRoster=null}){
- let actors=new Map(),serial=0,sequence=-1,elapsed=-1,closed=false;
+ let actors=new Map(),serial=0,sequence=-1,elapsed=-1,closed=false,clock=null;
  function retire(slot){
   slot.controller.abort();
   slot.resource?.dispose?.();
@@ -19,7 +19,7 @@ export function createAnimalMotionView(port,{prepare,onError=console.error,onCha
   try{port.postMessage({kind:'motionDetached'});}catch{}
   port.close();
   for(const {slot} of actors.values())if(slot)retire(slot);
-  actors.clear();
+  actors.clear();clock=null;
   onRoster?.([],elapsed);
  }
  function fail(error){close();onError(error);}
@@ -41,13 +41,14 @@ export function createAnimalMotionView(port,{prepare,onError=console.error,onCha
     packet.elapsed<0||packet.elapsed<elapsed||typeof packet.paused!=='boolean'||!Number.isFinite(packet.anchorMs)||
     !Number.isFinite(packet.rate)||packet.rate<=0||!Array.isArray(packet.actors))
    throw Error('Invalid motion publication');
+  let end=packet.elapsed;
   const next=new Map(),bodies=new Set(),pending=[];
   for(const {program,ticket,...pose} of packet.actors){
    const {id,bodyId}=pose;
    if(typeof id!=='string'||!id||next.has(id)||!Number.isSafeInteger(bodyId)||bodyId<1||bodies.has(bodyId)||
       ![pose.x,pose.z,pose.yaw,pose.phase].every(Number.isFinite))throw Error('Invalid motion body');
    bodies.add(bodyId);
-   let slot=null,clock=null;
+   let slot=null;
    if(ticket!==null){
     if(program){
      slot={program:copyNativeAnimalCropProposal(program,program.reference.kind),controller:new AbortController(),resource:null};
@@ -58,14 +59,20 @@ export function createAnimalMotionView(port,{prepare,onError=console.error,onCha
     if(!r||id!=='animal-'+r.actorId||bodyId!==r.bodyId||ticket!==r.worldBoundary.ticket||
        packet.elapsed<r.worldBoundary.effectiveTime||packet.elapsed>=r.endTime)
      throw Error('Missing or obsolete animal motion program');
-    clock={version:1,epoch:r.worldBoundary.effectiveTime,elapsed:packet.elapsed,anchorAbsoluteMs:packet.anchorMs,
-      safeUntil:r.endTime,paused:packet.paused,segments:[{start:packet.elapsed,end:r.endTime,
-       rate:packet.rate,realDuration:(r.endTime-packet.elapsed)/packet.rate}]};
+    end=Math.max(end,r.endTime);
    }else if(program)throw Error('Unbound animal motion program');
-   next.set(id,{pose,slot,clock});
+   next.set(id,{pose,slot});
   }
+  // One anchor for the entire draw. Each uniform clamps to its own
+  // program end, so the first impact cannot freeze a longer walk.
+  const segments=end>packet.elapsed&&!packet.paused?[Object.freeze({start:packet.elapsed,end,
+   rate:packet.rate,realDuration:(end-packet.elapsed)/packet.rate})]:[];
+  const anchor=Object.freeze({version:1,observed:true,sequence:packet.serial,epoch:0,
+   elapsed:packet.elapsed,anchorAbsoluteMs:packet.anchorMs,safeUntil:packet.paused?packet.elapsed:end,
+   paused:packet.paused,segments:Object.freeze(segments)});
+  evaluateRemoteClock(anchor,packet.anchorMs);
   for(const [id,{slot}] of actors)if(slot&&next.get(id)?.slot!==slot)retire(slot);
-  actors=next;serial=packet.serial;sequence=packet.sequence;elapsed=packet.elapsed;
+  actors=next;clock=anchor;serial=packet.serial;sequence=packet.sequence;elapsed=packet.elapsed;
   port.postMessage({kind:'motionReceived',serial});
   if(onRoster)onRoster(Array.from(actors.values(),row=>({...row.pose,reference:row.slot?.program.reference})),elapsed);
   for(const slot of pending)load(slot);
@@ -73,7 +80,7 @@ export function createAnimalMotionView(port,{prepare,onError=console.error,onCha
  }
  port.onmessage=({data})=>{try{receive(data);}catch(error){fail(error);}};
  port.onmessageerror=()=>fail(Error('Motion publication unreadable'));
- return {close,status:()=>({closed,serial,sequence,elapsed,count:actors.size}),
+ return {close,clock:()=>clock,status:()=>({closed,serial,sequence,elapsed,count:actors.size}),
   // Terrain can be replaced without a new authority message. Retire that
   // material immediately. A failed load retries only on explicit resync.
   refresh(id,retry=false){
@@ -87,10 +94,10 @@ export function createAnimalMotionView(port,{prepare,onError=console.error,onCha
   sample(id,absoluteNow=performance.timeOrigin+performance.now()){
    const row=actors.get(id);
    if(!row)return null;
-   const {pose,slot,clock}=row;
+   const {pose,slot}=row;
    if(!slot?.resource||slot.resource.valid?.()===false)return {pose,elapsed};
-   const at=evaluateRemoteClock(clock,absoluteNow),age=floorFloat32(at-clock.epoch);
    const ref=slot.program.reference;
+   const at=Math.min(ref.endTime,evaluateRemoteClock(clock,absoluteNow)),age=floorFloat32(at-ref.worldBoundary.effectiveTime);
    return {pose,elapsed:at,resource:slot.resource,reference:ref,age,
      ...(ref.kind===27?{clipAge:nativeAnimalStrikeClipAge(ref,age)}:{})};
   }};

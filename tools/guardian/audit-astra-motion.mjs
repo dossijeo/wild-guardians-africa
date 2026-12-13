@@ -51,9 +51,30 @@ try{
    const worker=new Worker('/tests/browser/animal-motion-webgpu.js',{type:'module'});
    worker.onmessage=({data})=>{worker.terminate();if(data.error)reject(Error(data.error));else resolve(data.result);};
    worker.onerror=event=>reject(Error(event.message));
-   worker.postMessage(data);
+   if(data.rig==='remote'){
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=256;
+    document.body.appendChild(canvas);
+    const copy=new OffscreenCanvas(256,256).getContext('2d',{willReadFrequently:true});
+    const result=worker.onmessage;
+    worker.onmessage=event=>{
+     if(!event.data.capture)return result(event);
+     requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      copy.clearRect(0,0,256,256);
+      copy.drawImage(canvas,0,0);
+      const pixels=copy.getImageData(0,0,256,256).data;
+      worker.postMessage({pixels},[pixels.buffer]);
+     }));
+    };
+    const draw=new Worker('/src/rendering/webgpu-draw-worker.js',{type:'module'});
+    draw.onerror=event=>reject(Error(event.message));
+    const {port1,port2}=new MessageChannel(),surface=canvas.transferControlToOffscreen();
+    draw.postMessage({type:'init',canvas:surface,port:port1},[surface,port1]);
+    data.port=port2;
+   }
+   worker.postMessage(data,data.port?[data.port]:[]);
   }),
   new Promise((_,reject)=>setTimeout(()=>reject(Error('Motion audit timed out')),90000))
- ]),{snapshot,rig:process.argv.includes('--cold-rig')?'cold':process.argv.includes('--rig')});
+ ]),{snapshot,rig:process.argv.includes('--remote-rig')?'remote':process.argv.includes('--cold-rig')?'cold':process.argv.includes('--rig')});
  console.log(JSON.stringify(result,null,2));
 }finally{await browser?.close();await server.close();}

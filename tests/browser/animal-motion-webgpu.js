@@ -11,7 +11,7 @@ import url from '../../src/world/wild-engine/spatial-savanna.wasm?url';
 
 // Sample two animation phases on the device while the simulation receives no
 // further commands. The renderer is deliberately created after the advance.
-export async function auditMotion(snapshot,rig=false){
+export async function auditMotion(snapshot,rig=false,port){
  const options=savedNativeAuthorityOptions(snapshot);
  const client=createSimulationAuthorityClient({...options,session:'motion',snapshot,presentation:'none',dynamicPhysics:true});
  const submit=command=>client.submit(command).result;
@@ -33,15 +33,26 @@ export async function auditMotion(snapshot,rig=false){
   manifest.chunks.push({cx,cz,revision:1});
  }
  const terrain=createConfirmedTerrainSupport({residency});
- const renderer=new T.WebGPURenderer({canvas:new OffscreenCanvas(8,8),antialias:false});
+ const errors=[];
+ const remote=port?await openDraw(port,errors):null;
+ const renderer=new T.WebGPURenderer({canvas:new OffscreenCanvas(256,256),antialias:false,
+    ...(remote?{device:remote.device,context:remote.context}:{})});
  await renderer.init();
  if(!renderer.backend.isWebGPUBackend)throw Error('WebGPU unavailable');
  const device=renderer.backend.device;
- const errors=[];
- device.addEventListener('uncapturederror',e=>errors.push(e.error.message));
+ const hooks=[];
+ if(remote){
+  renderer.setSize(256,256,false);
+  renderer.outputColorSpace=T.LinearSRGBColorSpace;
+  const {installRemoteClockBindings}=await import('../../src/rendering/remote-clock-bindings.js');
+  const {installRemoteTexturePreparation}=await import('../../src/rendering/remote-texture-preparation.js');
+  const {installWebGpuTextureBindingInitialization}=await import('../../src/rendering/webgpu-texture-binding-initialization.js');
+  hooks.push(installRemoteTexturePreparation(renderer,remote),installWebGpuTextureBindingInitialization(renderer),
+   installRemoteClockBindings(renderer,remote));
+ }else device.addEventListener('uncapturederror',e=>errors.push(e.error.message));
  if(rig){
-  try{return await auditRig({cold:rig==='cold',ground,world,submit,step,renderer,terrain,manifest,residency,errors,snapshot,port2});}
-  finally{client.dispose();terrain.dispose();residency.dispose();material.dispose();world.dispose();renderer.dispose();}
+  try{return await auditRig({remote,cold:rig==='cold'||!!remote,ground,world,submit,step,renderer,terrain,manifest,residency,errors,snapshot,port2});}
+  finally{client.dispose();terrain.dispose();residency.dispose();material.dispose();world.dispose();for(const hook of hooks)hook.dispose();renderer.dispose();remote?.dispose();}
  }
  const target=new T.RenderTarget(8,8,{type:T.FloatType,depthBuffer:false});
  const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,10);
@@ -94,7 +105,7 @@ export async function auditMotion(snapshot,rig=false){
  }
 }
 
-async function auditRig({cold,ground,world,submit,step,renderer,terrain,manifest,residency,errors,snapshot,port2}){
+async function auditRig({remote,cold,ground,world,submit,step,renderer,terrain,manifest,residency,errors,snapshot,port2}){
  const [{createWebGpuAnimalRoster},{createWebGpuAnimalBank},{createWebGpuPipelineAdmission},banks,{createWebGpuBeastStyle}]=await Promise.all([
   import('../../src/rendering/webgpu-animal-roster.js'),import('../../src/rendering/webgpu-animal-bank.js'),
   import('../../src/rendering/webgpu-pipeline-admission.js'),import('../../src/rendering/baked-walk-catalog.js'),import('../../src/rendering/webgpu-beast-toon.js')]);
@@ -104,7 +115,7 @@ async function auditRig({cold,ground,world,submit,step,renderer,terrain,manifest
  scene.add(sun,new T.HemisphereLight(0xe4f6ff,0xd4be9e,1.5));
  const target=new T.RenderTarget(256,256);
  renderer.setClearColor(0,0);
- renderer.setRenderTarget(target);
+ if(!remote)renderer.setRenderTarget(target);
  const state=JSON.parse(snapshot);
  const style=createWebGpuBeastStyle({renderer,light:sun});
  style.update(state);
@@ -151,7 +162,8 @@ async function auditRig({cold,ground,world,submit,step,renderer,terrain,manifest
    if(!groundPixels||roster.status().ready!==0)throw Error('World did not render independently');
   }
   release();
-  await until(()=>[route,strike].every(row=>roster.observedMotion(row.id)));
+  await until(()=>a.actors.every(row=>!row.ticket||roster.observedMotion(row.id)));
+  if(remote)return await remoteRig({remote,roster,scene,camera,renderer,submit,step,route,strike,packets,until,errors});
   const paused=packets.at(-1);
   const actorIds=[route.id,strike.id];
   const frames=[];
@@ -232,7 +244,73 @@ async function auditRig({cold,ground,world,submit,step,renderer,terrain,manifest
  }
 }
 
+let capture;
 self.onmessage=async({data})=>{
- try{postMessage({result:await auditMotion(data.snapshot,data.rig)});}
+ if(data.pixels){capture(data.pixels);return;}
+ try{postMessage({result:await auditMotion(data.snapshot,data.rig,data.port)});}
  catch(error){postMessage({error:error.stack||String(error)});}
 };
+
+// Real Draw worker, normal RAF. Read the canvas on the page without
+// republishing a frame or issuing any simulation commands during replay.
+async function openDraw(port,errors){
+ const {createRemoteWebGpu}=await import('../../src/rendering/remote-webgpu-client.js');
+ return createRemoteWebGpu({port,onError:e=>errors.push(String(e.stack??e))});
+}
+async function remoteRig({remote,roster,scene,camera,renderer,submit,step,route,strike,packets,until,errors}){
+ const screen=()=>new Promise(resolve=>{capture=resolve;postMessage({capture:true});});
+ const stats=async()=>{
+  const {consumer:c}=await remote.inspectAsync();
+  if(c.failed||c.gpuErrors||errors.length)throw Error('Draw failure '+JSON.stringify(errors));
+  return {vendor:c.adapterInfo?.vendor,bindings:c.clockBindings,...c.frameTime};
+ };
+ const frame=async()=>{
+  roster.tick(performance.now());
+  remote.beginFrame({clock:roster.observedClock()});
+  renderer.render(scene,camera);
+  await remote.endFrame();
+ };
+ const change=async kind=>{
+  const result=await submit({kind,reason:'menu'});
+  await until(()=>packets.at(-1)?.sequence===result.sequence);
+  return result.elapsed;
+ };
+ // Progressive textures can refine color between submissions. Compare
+ // the silhouette for the pose, and all channels for a paused replay.
+ const diff=(a,b)=>a.reduce((n,x,i)=>n+Number(Math.abs(x-b[i])>32),0);
+ const samples=[];
+ for(const actor of [route,strike]){
+  const p=roster.get(actor.id).root.position;
+  camera.position.set(p.x+5,p.y+2,p.z+5);
+  camera.lookAt(p.x,p.y+.6,p.z);
+  camera.updateMatrixWorld(true);
+  await frame();
+  const base=await screen();
+  await change('resume');
+  const sent=packets.length;
+  await frame();
+  const running=await screen(),before=await stats();
+  await new Promise(resolve=>setTimeout(resolve,135));
+  const moving=await screen();
+  const after=await stats();
+  if(packets.length!==sent||before.generation!==after.generation||after.revision<=before.revision||
+     after.elapsed<=before.elapsed||after.bindings<2)throw Error('Missing autonomous replay '+JSON.stringify({before,after}));
+  const at=await change('pause');
+  await frame();
+  const back=await screen(),paused=await stats();
+  const still=await screen();
+  const silhouette=(a,b)=>a.reduce((n,x,i)=>n+Number(i%4===3&&Math.abs(x-b[i])>32),0);
+  const sample={id:actor.id,coverage:base.reduce((n,x,i)=>n+Number(i%4===3&&x>127),0),movingAlpha:silhouette(running,moving),restoredAlpha:silhouette(base,back),before,after,paused,changed:diff(running,moving),colorDeltaAfterPause:diff(base,back),held:diff(back,still)};
+  if(paused.elapsed!==at||at>=after.elapsed||sample.coverage<50||sample.coverage===65536||sample.movingAlpha<10||sample.restoredAlpha>8||sample.held>16)
+   throw Error('Invalid visual correction '+JSON.stringify(sample));
+  samples.push(sample);
+ }
+ const count=packets.length;
+ roster.dispose();
+ await submit({kind:'resume',reason:'menu'});
+ const events=[];
+ for(let i=0;i<120&&!events.some(e=>e.type==='RaidEnded');i++)events.push(...(await submit({...step,steps:8})).events);
+ const hits=events.filter(e=>e.type==='AnimalLogicalHit').length;
+ if(hits!==8||events.filter(e=>e.type==='RaidEnded').length!==1||errors.length)throw Error('Raid did not finish cleanly '+JSON.stringify(errors));
+ return {samples,hits,count,errors};
+}

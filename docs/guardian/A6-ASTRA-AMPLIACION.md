@@ -1109,3 +1109,40 @@ directo. No cubren la grabación y reproducción remota del cliente habitual,
 el menú Continuar, la pérdida real del dispositivo ni las poses de física.
 Queda integrar la conexión en el cliente y sustituir las esperas que aún
 dependen de Draw. La cadencia observada en esta prueba dirigida no acredita FPS.
+
+### W36. Draw remoto anima entre publicaciones y acepta la pausa tardía
+
+El observador comparte una referencia temporal por publicación. Cada uniforme
+relativo y la consulta de pose limitan su edad al final de su programa de
+marcha o golpe. El último programa fija el horizonte común. Dibujar un estado
+ya confirmado no solicita una nueva adquisición al motor. La vía de observación
+solo corrige una extrapolación si llega una publicación posterior en una
+generación nueva y la hora confirmada no retrocede. Una repetición de la misma
+generación, un cambio de modo o una mutación con mínimo causal no autorizan la
+corrección. Las sesiones con control de intenciones conservan sus guardas.
+
+**Prueba física.** En Edge con NVIDIA, ejecutar
+`node tools/guardian/audit-astra-motion.mjs --remote-rig` con Node 20.
+La página aloja los Workers de escena y Draw por separado y lee el canvas
+transferido. Un Draw anidado en otro Worker carecía de RAF en este navegador.
+La simulación de Gran Río se conecta por el observador de W32. Se retienen
+los modelos durante un avance, se publica la escena en pausa y se reanuda
+sin emitir pasos lógicos durante la comparación. El mismo paquete remoto
+alimentó cinco envíos adicionales de Draw en cada encuadre. Cambiaron 4.391
+píxeles de silueta en marcha y 480 en ataque. Tras el aviso de pausa a 452,6 s,
+los dos contornos volvieron al original con cero diferencias de alfa mayores
+de 32/255. En la primera marcha quedaron 829 canales de color distintos tras
+volver a la misma pose. La prueba inicial que exigía igualdad RGB falló.
+No se atribuye esa diferencia a la pose. Entre dos repeticiones en pausa
+ningún canal cambió sobre el umbral. Tras cerrar el visor la autoridad
+terminó la incursión con ocho impactos y un RaidEnded. Véase el
+[registro](performance/astra-motion-replay.json).
+
+Pasaron 207/207 pruebas de reloj, publicación, simulación y Draw, 123/123
+de modelos, ejecución y reloj con solape entre selecciones, y se repitió
+el caso del suscriptor tardío con los límites de tiempo compartidos. Pasó
+también el control directo `--cold-rig` y el build WebGPU Worker. Sin cambios
+WASM. La prueba remota no mide cadencia de producto, selección interactiva
+durante la extrapolación ni pérdida física del dispositivo. Sigue pendiente
+conectar la suscripción al arranque ordinario y extenderla al resto de la
+escena. El perfil predeterminado aún depende de Draw.

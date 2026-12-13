@@ -11,10 +11,10 @@ export function animalProgramClips(ref){
 
 // Both the original roster and a late subscriber use the same GPU transform,
 // authored clip phase and picking time, regardless of when a pipeline is ready.
-export function createAnimalProgramMotion(ref,support,{anchorPosition=null,anchorYaw=0,resourceRegistry=null,getPickAge}={}){
+export function createAnimalProgramMotion(ref,support,{anchorPosition=null,anchorYaw=0,resourceRegistry=null,getPickAge,observed=false}={}){
  const actorId='animal-'+ref.actorId,names=animalProgramClips(ref);
  if(ref.kind===26){
-  const motion=createAnimalCropGpuMotion({actorId,support,anchorPosition,anchorYaw,resourceRegistry});
+  const motion=createAnimalCropGpuMotion({actorId,support,anchorPosition,anchorYaw,resourceRegistry,observed});
   const sampleAt=()=>ref.worldBoundary.effectiveTime+(getPickAge?getPickAge(ref):motion.clockNode.value);
   const phaseSource={clipNames:names,clipNode:motion.runningNode.greaterThan(.5).select(int(1),int(0)),
     resolve:(fallback,clip,duration)=>motion.resolve(fallback,clip,duration),
@@ -24,7 +24,7 @@ export function createAnimalProgramMotion(ref,support,{anchorPosition=null,ancho
  }
  if(ref.kind!==27)throw Error('Unknown animal program');
  const transform=createNativeStationaryGpuTransform({origin:ref,height:support.point.height,heading:ref.yaw,anchorPosition,anchorYaw,heightOffset:0,label:'crop strike'});
- const clockNode=markRemoteAnimalCropNode(uniform(0),ref);
+ const clockNode=markRemoteAnimalCropNode(uniform(0),ref,observed);
  const node=(ref.restore?clockNode.add(nativeAnimalStrikeClipAge(ref,0)):clockNode).clamp(0,ref.duration);
  const sampleAt=()=>getPickAge?getPickAge(ref):clockNode.value;
  const motion={...transform,actorId,status:()=>({installed:{start:transform.bindingAnchor}})};
