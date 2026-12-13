@@ -2426,11 +2426,17 @@ export function updateRaid(s,dt,nav) {
               }
             }
             else {
+              const paceSite=target.kind==='center'&&s.structures.find(operational)===target;
               const previousHp=target.hp;hitStructure(target,animalStructureDamage(a),s.elapsed,s);
+              // Capture outstanding crop leases on the hit itself. Later
+              // selections, even in this step, use the surviving center.
+              const leases=paceSite&&!operational(target)&&s.raid.waves&&s.raid.animals.length>1?
+                s.raid.animals.filter(b=>b.hitsRemaining>0&&b.targetId?.startsWith('plant-')&&b.approach&&
+                  s.raid.reservations[b.reservation]===b.id).map(b=>({actor:b.id,target:b.targetId,quota:b.hitsRemaining})):null;
               const hitIds=s.raid.attackedStructureIds??=[],firstHitThisRaid=target.hp<previousHp&&!hitIds.includes(target.id);
               if(firstHitThisRaid){hitIds.push(target.id);s.raid.attackedStructureIds=hitIds;}
               emit(s,'StructureHit',{animalId:a.id,targetId:target.id,presentation:{elapsed:s.elapsed,x:a.x,z:a.z},structureHit:{kind:target.kind,...(target.kind==='wall'?{material:target.material}:{}),x:target.x,z:target.z,previousHp,hp:target.hp,maxHp:target.maxHp,
-                criticalThreshold:collapseThreshold(target)*2,firstHitThisRaid}});
+                criticalThreshold:collapseThreshold(target)*2,firstHitThisRaid,...(leases?.length?{leases}:{})}});
             }
           }
           // A presentation snapshot is a fact about this completed hit, never

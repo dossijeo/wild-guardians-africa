@@ -1,3 +1,4 @@
+import {collapseThreshold} from './rules.js';
 import {ANIMAL_ACTIONS} from './animal-actions-data.js';
 
 // Game divides a plan into batches before asking for entry positions.
@@ -78,11 +79,55 @@ export function waveStructureContact(damage,hit){
    targetId:hit.targetId,at:hit.simulationTime,kind:d.kind,x:d.x,z:d.z,previousHp:d.previousHp,hp:d.hp};
 }
 
+// An existing lease keeps the first running circle it lost. Subsequent
+// attacks consume a charge, even on a miss, so the same animal returning
+// to the same plant later cannot inherit this cut.
+export function waveCropPaceCuts(state){
+ const cuts=new Map(),birth=state.raid.waveOrigin,head=state.events[0];
+ const record=(lease,site)=>{
+   const actor=state.raid.animals.find(a=>a.id===lease.actor);
+   if(actor&&actor.targetId===lease.target&&actor.hitsRemaining===lease.quota&&!cuts.has(actor.id))
+     cuts.set(actor.id,site);
+ };
+ const valid=l=>typeof l?.actor==='string'&&/^plant-[1-9]\d*$/.test(l.target)&&Number.isSafeInteger(l.quota)&&l.quota>0;
+ for(const actor of birth?.raidFacts?.actors??[]){
+   const loss=actor.paceLoss;
+   if(loss===undefined)continue;
+   if(!valid(loss)||loss.actor!==actor.id||loss.quota>actor.hitsRemaining||
+      !Number.isSafeInteger(loss.sequence)||loss.sequence<=waveEventSequence(birth.id)||
+      !(loss.sequence<=waveEventSequence(head?.id))||!Number.isFinite(loss.at)||
+      !(loss.at>=birth.simulationTime&&loss.at<=head?.simulationTime)||
+      !state.structures.some(t=>t.id===loss.site&&t.kind==='center'&&t.status!=='intact'))return null;
+   record(loss,loss.site);
+ }
+ for(let i=0;i<state.events.length;i++){
+   const event=state.events[i],leases=event.structureHit?.leases;
+   if(leases===undefined)continue;
+   if(!Array.isArray(leases)||!leases.length||leases.length>ACTIVE_WAVE_LIMIT||!leases.every(valid)||
+      new Set(leases.map(l=>l.actor)).size!==leases.length)return null;
+   if(!leases.some(l=>state.raid.animals.some(a=>a.id===l.actor)))continue;
+   const hit=waveStructureContact(event,state.events[i+1]);
+   if(hit?.kind!=='center')return null;
+   const site=state.structures.find(s=>s.id===hit.targetId);
+   if(site?.kind!=='center'||site.status==='intact'||hit.x!==site.x||hit.z!==site.z||
+      hit.hp>collapseThreshold(site)+1e-9||!(hit.previousHp>collapseThreshold(site)+1e-9))return null;
+   for(const lease of leases)record(lease,site.id);
+ }
+ return cuts;
+}
+
 // The public ring can turn over while the same wave still owns bodies.
 // Keep only its birth and bounded summaries of previously spent charges.
 export function retainWaveEvidence(raid,event,next){
  if(raid?.waveOrigin&&event.type==='StructureHit'){
   const last=waveStructureContact(event,next);
+  if(last?.kind==='center'&&event.structureHit.leases){
+   for(const lease of event.structureHit.leases){
+    const owner=raid.waveOrigin.raidFacts.actors.find(a=>a.id===lease.actor);
+    if(!owner||owner.paceLoss?.target===lease.target&&owner.paceLoss.quota===lease.quota)continue;
+    owner.paceLoss={...lease,site:last.targetId,sequence:last.sequence,at:last.at};
+   }
+  }
   const source=last&&raid.waveOrigin.raidFacts.actors.find(a=>a.id===last.actor);
   if(source&&source.species===last.species)
    source.structurePrefix={count:(source.structurePrefix?.count??0)+1,last};

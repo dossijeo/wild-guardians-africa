@@ -11,6 +11,7 @@ import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-ch
 import {ANIMAL_ACTIONS} from '../src/simulation/animal-actions-data.js';
 import {transact,rational} from '../src/simulation/money.js';
 import {nativeWaveCropReservationRetirement,nativeWaveApproachRetirement,waveCropPaceSite,nativeAnimalCropPublicationMatches,canAttackCrop,planNight,nativeShelteredPressureWave,nativeWaveWaitRetreatWitness,nativeShelteredCropCenterSuccessor,nativeCenterRuinPriorStrikeMatches} from '../src/simulation/raids.js';
+import {waveCropPaceCuts} from '../src/simulation/raid-wave-profile.js';
 import {targetReservationKey} from '../src/simulation/raid-target-reservations.js';
 import {centerSource,centerRuinAnimalOwners,verifiesCenter} from '../src/world/native-center-ruin-source.js';
 import {createWorkerGameRuntime} from '../src/simulation/worker-game-runtime.js';
@@ -943,10 +944,33 @@ function appendWaveTimeline(rows,result){
 
 async function replayMixedWave(disk,expected){
  const state=deserialize(disk),wave=state.workerNativeAuthorityCheckpoint.cropWave;
- assert.equal(wave.version,5);
+ assert.equal(wave.version,6);
  const index=wave.actors.findIndex(a=>a.pace?.centerId===2&&wave.acquired.includes(a.id));
  assert(index>=0&&wave.actors.filter(a=>a.pace).length>1);
  const second=state.structures[1];
+ const wrong=deserialize(disk),changed=wrong.workerNativeAuthorityCheckpoint.cropWave.actors[index];
+ Object.assign(changed.pace,{centerId:Number(second.id.slice(10)),centerX:second.x,centerZ:second.z});
+ const changedApproach=wrong.raid.animals.find(a=>a.id===changed.id).approach;
+ assert.equal(changedApproach.paceSite,undefined);
+ assert.throws(()=>savedNativeAuthorityOptions(serialize(wrong)),/another source/);
+ changedApproach.paceSite=second.id;
+ assert.throws(()=>savedNativeAuthorityOptions(serialize(wrong)),/another source/);
+ const expired=deserialize(disk),claims=waveCropPaceCuts(expired);
+ assert.equal(claims.get(changed.id),'structure-2');
+ for(let i=0;i<201;i++)emit(expired,'Diagnostic');
+ assert(!expired.events.some(e=>e.structureHit?.leases));
+ assert.deepEqual(waveCropPaceCuts(expired),claims);
+ const member=expired.raid.waveOrigin.raidFacts.actors.find(a=>a.id===changed.id);
+ member.paceLoss.sequence=expired.sequence;
+ assert.equal(waveCropPaceCuts(expired),null);
+ const legacy=deserialize(disk);
+ const loss=legacy.events.find(e=>e.structureHit?.leases);
+ assert(loss.structureHit.leases.some(l=>l.actor===changed.id&&l.target===changed.pace.targetId));
+ delete loss.structureHit.leases;
+ for(const row of wave.actors)if(row.pace?.centerId===2)
+   legacy.raid.animals.find(a=>a.id===row.id).approach.paceSite='structure-2';
+ legacy.workerNativeAuthorityCheckpoint.cropWave.version=5;
+ assert.doesNotThrow(()=>savedNativeAuthorityOptions(serialize(legacy)));
  for(const patch of [null,{centerId:Number(second.id.slice(10)),centerX:second.x,centerZ:second.z},{centerX:0},{targetId:'plant-1'},{centerId:0}]){
   const copy=deserialize(disk),row=copy.workerNativeAuthorityCheckpoint.cropWave.actors[index];
   if(patch)Object.assign(row.pace,patch);else delete row.pace;

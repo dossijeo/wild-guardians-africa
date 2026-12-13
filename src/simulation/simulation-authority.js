@@ -1755,15 +1755,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    if(!nativeBodies||!animal)return game;
    if(game.raid.animals.length!==1){
     if(game.raid.animals!==activeCropWave||!nativeCropCohortCurrent(game,planner))return game;
-    const current=game.structures.find(operational);
-    const animals=game.raid.animals.map(animal=>{
-     const motion=planner.nativeAnimalCropState(animal.id);
-     const saved=waveCorridor(animal,motion);
-     // Keep the logical approach tied to its original site independently
-     // of the physical coordinates and target carried by the checkpoint.
-     if(!motion||motion.purpose!==undefined||!saved.approach||'structure-'+motion.center===current?.id)return saved;
-     return {...saved,approach:{...saved.approach,paceSite:'structure-'+motion.center}};
-    });
+    const animals=game.raid.animals.map(animal=>waveCorridor(animal));
     return animals.some((member,i)=>member!==game.raid.animals[i])?{...game,raid:{...game.raid,animals}}:game;
    }
    const motion=planner.nativeAnimalCropState(animal.id);
