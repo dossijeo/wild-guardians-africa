@@ -1266,3 +1266,9 @@ Antes, aun sin presentación, una compra válida necesitaba recursos visuales y 
 - Selección de barreras y relevos, 186/189 inicialmente. Los tres controles restantes pasaron después de atender el Draw de prueba durante el avance, distinguir un cierre entre tareas del cierre al volver al refugio y actualizar el nombre de la dependencia de ruina del doble de Surface. Build WebGPU Worker correcto. Sin cambios de binarios WASM.
 
 Quedan por separado la recarga de la reserva civil en Desierto en plena apertura, la reproducción visual autónoma de trabajadores y motores, y el reemplazo del perfil ordinario que todavía espera a la presentación.
+
+### W41. El guardado del cruce civil depende de la reserva efectiva
+
+Con el mismo trabajador en Desierto, comprar una Empalizada sobre su ruta y guardar a 10,35 s daba guardado válido pero perdía el programa de la hoja parcialmente abierta. Dos listas de biomas excluían ese suelo tanto al capturar como al validar. Eliminadas ambas, `captureCivilFarmGateCut` exige la reserva de la ruta nativa, el dueño de la hoja y la vigencia del motor. El formato de disco sigue siendo el mismo. Un viaje con reserva y un retorno civil sin ella siguen teniendo datos diferentes.
+
+En `tests/native-simulation-without-draw.test.js`, el caso de compra en tránsito falla antes del cambio por ausencia de la reserva. Ahora recarga desde un 3,58 % de apertura, avanza en la primera orden, permite guardar de nuevo con el mismo programa, cruza con la hoja abierta, alcanza Idle y admite la retirada y un reembolso de 20. Se rechaza una apertura falsificada. Al desplazar la compra 5 m fuera del corredor, la misma partida carga con la hoja cerrada y sin inventar ninguna reserva. Ambos controles de CPU pasaron sin Draw. Permanece la restricción del formato civil a un trabajador, pendiente de generalización para reservas concurrentes.

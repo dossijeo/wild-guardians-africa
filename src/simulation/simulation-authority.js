@@ -97,7 +97,7 @@ import {GATE_MOVE_SECONDS} from './gates.js';
 import {PROFILES,contractExpired} from './workforce.js';
 import {captureNativeRaidFlightCheckpoint,nativeRaidFlightCheckpointActors,nativeRaidFlightCheckpointLayout,nativeRaidFlightGateSuccessor} from './native-raid-flight-checkpoint.js';
 import {createNativeFarmBirthContact} from './native-farm-birth-contact.js';
-import {supportsCivilFarmGateCheckpoint,validateNativeCivilFarmGateCheckpoint} from './native-civil-farm-gate-checkpoint.js';
+import {validateNativeCivilFarmGateCheckpoint} from './native-civil-farm-gate-checkpoint.js';
 import {validateNativeCivilFarmReturnCheckpoint} from './native-civil-farm-return-checkpoint.js';
 
 export function parseSimulationChunkKey(key){
@@ -6388,7 +6388,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
        raidFlight?.farmStop&&worker.nativeRouteAdmission==='pending-farm-flight-stop'||
        planner.nativeWorkerHomeInactive(worker.id));
      if(captureNativeCheckpoint&&refugeReturn&&!workerLifecycle)throw Error('Native refuge return lost its restorable animal');
-     const civilFarmGate=workerLifecycle&&supportsCivilFarmGateCheckpoint(game.biome)&&!game.raid&&game.workers.length===1&&
+     // The native lease distinguishes a reserved crossing from an unrelated gate.
+     const civilFarmGate=workerLifecycle&&!game.raid&&game.workers.length===1&&
        farmWorker?.nativeRouteAdmission==='native-farm-arrival'&&!farmWorker.raidReturn?planner.captureCivilFarmGateCut(farmWorker,settledGateCheckpointPose):null;
      const nativeAuthorityCheckpoint=captureNativeCheckpoint?{...(topology?.world??captureNativeTopology()),...(encounter?{encounter}:{}),...(workerLifecycle?{workerLifecycle:1}:{}),...(refugeReturn?{refugeReturn}:{}),...(raidFlight?{raidFlight}:{}),...(civilFarmGate?{civilFarmGate}:{}),...(workerLifecycle&&civilFarmReturn?{civilFarmReturn}:{}),...(workerLifecycle&&nightGateClosing?{nightGateClosing}:{}),...(workerLifecycle&&cropWave?{cropWave}:{}),...(workerLifecycle&&expiredShieldStrike?{expiredShieldStrike}:{}),chunkKeys:topology?.chunkKeys??session.core.captureResidentChunks().keys,navigationView:topology?topology.navigationView:nav.activeBounds&&nav.raidView?{bounds:[...nav.activeBounds],eye:{...nav.raidView.eye},target:{...nav.raidView.target}}:null}:null;
      return {encounter,captureNativeCheckpoint,gateCut,gateCollapse,civilCheckpoint,snapshotState,activeNightClosing,workerLifecycle,nativeAuthorityCheckpoint};

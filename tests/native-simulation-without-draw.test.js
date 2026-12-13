@@ -13,8 +13,8 @@ const wasm=new WebAssembly.Module(readFileSync(new URL('../src/world/wild-engine
 const disk=name=>gunzipSync(readFileSync(new URL('./fixtures/'+name+'.json.gz',import.meta.url))).toString();
 const step={kind:'advance',seconds:.1,steps:1,nightFastForward:false};
 
-async function simulation(snapshot){
- const {chunkKeys,...options}=savedNativeAuthorityOptions(snapshot);
+async function simulation(snapshot,initial=savedNativeAuthorityOptions(snapshot)){
+ const {chunkKeys,...options}=initial;
  const authority=createSimulationAuthority(wasm,snapshot,chunkKeys,{...options,presentation:'none'});
  const original=globalThis.fetch;
  try{
@@ -527,4 +527,92 @@ test('one simulation-only order buys a complete enclosure and its native ownersh
  assert.equal(restored.elapsed,bought.elapsed);
  assert.deepEqual(restored.nativeAuthorityCheckpoint.wallOwners,claims.filter(c=>c.entityId!==targetId));
  assert.deepEqual(JSON.parse(restored.snapshot).ledger,JSON.parse(removal.snapshot).ledger);
+});
+
+async function buyGateDuringFarm(t,offset){
+ const {serialize,deserialize}=await import('../src/persistence/snapshots.js');
+ const {WILD_ENGINE_WORLD_VERSION}=await import('../src/world/wild-engine/world-version.js');
+ const {gatePortalPoints}=await import('../src/world/gate-passages.js');
+ const {snapshot,chunkKeys,navigationView}=JSON.parse(disk('desierto983-gated-flight-input'));
+ const state=deserialize(snapshot),original=state.structures.find(s=>s.gate);
+ state.wildEngineWorldVersion=WILD_ENGINE_WORLD_VERSION;
+ state.structures=state.structures.filter(s=>!s.gate);
+ state.dayPlan.at=105.1;
+ const structure={kind:'wall',gate:true,material:'empalizada',x:original.x,z:original.z,yaw:0};
+ structure.x+=original.x-gatePortalPoints(structure)[0].x+offset;
+ const live=await simulation(serialize(state),{chunkKeys,navigationView,nativeWorkerLifecycle:true});
+ t.after(()=>live.authority.dispose());
+ const advance={...step,seconds:.05},cut={kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true};
+ const before=JSON.parse((await live.dispatch(advance)).snapshot).workers[0];
+ assert.equal(before.nativeRouteAdmission,'native-farm-arrival');
+ const paid=await live.dispatch({kind:'placeStructure',id:'buy-in-transit',structure});
+ assert.equal(paid.value,true,paid.rejection);
+ const gateId=JSON.parse(paid.snapshot).structures.find(s=>s.gate).id;
+ const gateOf=s=>s.structures.find(row=>row.id===gateId);
+ return {live,advance,cut,before,gateOf,gateId,structure,serialize,state};
+}
+
+test('a paid gate outside the Farm route does not create a motor reservation',async t=>{
+ const {live,advance,cut,before,gateOf,serialize,state}=await buyGateDuringFarm(t,5);
+ await live.dispatch({...advance,steps:6});
+ const stored=prepareWorkerCheckpoint(await live.dispatch(cut),{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:1});
+ assert(stored.saved,stored.reason);
+ assert.equal(stored.state.workerNativeAuthorityCheckpoint.civilFarmGate,undefined);
+ assert.equal(gateOf(stored.state).gateOpen,0);
+ const restored=await simulation(serialize(stored.state));
+ t.after(()=>restored.authority.dispose());
+ const next=await restored.dispatch({...advance,steps:6});
+ assert(next.elapsed>stored.state.elapsed);
+ const resumed=JSON.parse(next.snapshot);
+ assert.equal(resumed.workers[0].id,before.id);
+ assert.equal(resumed.workers[0].nativeRouteAdmission,'native-farm-arrival');
+ assert.equal(gateOf(resumed).gateOpen,0);
+});
+
+test('an active worker can buy a gate and resume its partial opening from the reservation alone',{timeout:90000},async t=>{
+ const {live,advance,cut,before,gateOf,gateId,structure,serialize,state}=await buyGateDuringFarm(t,0);
+ let opening;
+ for(let i=0;i<20;i++){
+  const result=await live.dispatch({...advance,steps:2});
+  opening=gateOf(JSON.parse(result.snapshot)).gateOpen;
+  if(opening>0)break;
+ }
+ assert(opening>0&&opening<1);
+ const receipt=await live.dispatch(cut);
+ const stored=prepareWorkerCheckpoint(receipt,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:1});
+ assert(stored.saved,stored.reason);
+ const checkpoint=stored.state.workerNativeAuthorityCheckpoint;
+ assert.equal(checkpoint.civilFarmReturn,undefined);
+ const reserved=checkpoint.civilFarmGate;
+ assert(reserved,'missing the gate reservation during a partial opening');
+ assert.equal(reserved.workerId,before.id);
+ assert.deepEqual(reserved.gates,[{id:gateId,opening}]);
+ assert.deepEqual(reserved.program.motors.map(row=>'structure-'+row.gateId),[gateId]);
+ const forged=structuredClone(stored.state);
+ forged.workerNativeAuthorityCheckpoint.civilFarmGate.gates[0].opening=1;
+ assert.throws(()=>savedNativeAuthorityOptions(serialize(forged)),/enclosure|gate/i);
+ const restored=await simulation(serialize(stored.state));
+ t.after(()=>restored.authority.dispose());
+ let crossed=false,idle=false;
+ for(let i=0;i<700&&!idle;i++){
+  const result=await restored.dispatch({...advance,steps:2});
+  const current=JSON.parse(result.snapshot),worker=current.workers[0],gate=gateOf(current);
+  assert.equal(worker.id,before.id);
+  if(!i){
+   assert(gate.gateOpen>opening&&gate.gateOpen<1);
+   const again=await restored.dispatch(cut);
+   assert.deepEqual(again.nativeAuthorityCheckpoint.civilFarmGate.program.motors,reserved.program.motors);
+  }
+  if(!crossed&&worker.z<structure.z-1){
+   assert.equal(gate.gateOpen,1);
+   crossed=true;
+  }
+  idle=crossed&&worker.nativeRouteAdmission==='native-idle';
+ }
+ assert(crossed&&idle);
+ const refund=await restored.dispatch({kind:'removeWall',id:'return-paid-gate',targetId:gateId});
+ assert.equal(refund.value,true,refund.rejection);
+ assert.equal(refund.events.filter(e=>e.type==='WallRemoved'&&e.targetId===gateId&&e.refund===20).length,1);
+ assert.equal(gateOf(JSON.parse(refund.snapshot)),undefined);
+ assert.equal(restored.authority.nativeIntentProductionStatus().fault,null);
 });
