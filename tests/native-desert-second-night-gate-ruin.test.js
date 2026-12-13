@@ -11,7 +11,7 @@ import {floorFloat32} from '../src/rendering/float32-time.js';
 import {captureNativeRoutePickFrame} from '../src/rendering/native-route-pick-frame.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
 import {createNativeRouteControl} from '../src/rendering/native-route-control.js';
-import {nativeAnimalCropPublicationMatches,nativeDesertDamagedGateTarget} from '../src/simulation/raids.js';
+import {nativeAnimalCropPublicationMatches,nativeDamagedGateTarget,nativeGateCenterSuccessor} from '../src/simulation/raids.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {createTerrainPublication} from '../src/simulation/terrain-publication.js';
 import {matchesRecoveredGateRuinRetry} from '../src/world/native-barrier-addition.js';
@@ -689,10 +689,18 @@ test('Desert second night carries a natural gate collapse and both center hits t
  const {state,events,spawnState,shared,ruined,records,beforeRuin,afterRuin}=await playSecondNight(disk,{checkpoint:true,replaceDraw:'after'});
   const [animal]=spawnState.raid.animals,gate=spawnState.structures.find(s=>s.id==='structure-5');
   assert.equal(animal.species,'hyena');
-  assert(nativeDesertDamagedGateTarget(spawnState,animal,gate));
+  assert(nativeDamagedGateTarget(spawnState,animal,gate));
+  // Dependency probes over the real witness, not a second map simulation.
+  const relocated=structuredClone(spawnState);
+  relocated.biome='sabana';
+  const [actor]=relocated.raid.animals;
+  const leaf=relocated.structures.find(wall=>wall.id===gate.id);
+  assert(nativeDamagedGateTarget(relocated,actor,leaf));
+  actor.radius+=.125;
+  assert.equal(nativeDamagedGateTarget(relocated,actor,leaf),false);
   const latest=spawnState.events.findLast(e=>e.type==='StructureHit'&&e.targetId===gate.id);
   latest.structureHit.hp++;
-  assert.equal(nativeDesertDamagedGateTarget(spawnState,animal,gate),false);
+  assert.equal(nativeDamagedGateTarget(spawnState,animal,gate),false);
   assert.deepEqual(events.filter(e=>e.type==='StructureHit').map(e=>[e.targetId,e.structureHit.hp]),
    [['structure-5',0],['structure-2',575],['structure-2',550]]);
   const [collapse]=events.filter(e=>e.type==='StructureRuined');
@@ -716,6 +724,12 @@ test('Desert second night carries a natural gate collapse and both center hits t
    const forged=structuredClone(saved);
    forged.events.findLast(e=>e.type==='StructureHit'&&e.targetId==='structure-5').structureHit.previousHp++;
    assert.equal(shelteredGateRouteStartup(forged),null);
+   const other=structuredClone(saved);
+   other.biome='sabana';
+   const [owner]=other.raid.animals;
+   assert.equal(nativeGateCenterSuccessor(other,owner).remainingAfterGate,owner.hitsRemaining);
+   other.events.findLast(e=>e.type==='RaidSpawned').raidFacts.actors[0].hitsRemaining++;
+   assert.equal(nativeGateCenterSuccessor(other,owner),null);
    const cold=await playSecondNight(text,gateStatus==='ruined'?
      {holdStrikeReadyTurns:12,delayCenterSuccessor:'center',loseStrikeAtReady:true}:undefined);
    const [walking]=saved.raid.animals;

@@ -442,3 +442,45 @@ mismos tiempos de eventos. Las colas alcanzaron cuatro publicaciones.
 Una ejecución por formato, con costosas esperas y lecturas GPU
 instrumentadas. No permite atribuir la variabilidad al formato ni
 acreditar 60 FPS. Investigar los intervalos largos por separado.
+
+### G4 · Daño anterior y saldo de golpes
+
+La comprobación del paso de una hoja dañada al centro ya no reconoce
+la segunda noche del Desierto por especie, día ni región. Game obtiene
+la cuota al nacer la incursión, enlaza cada daño físico con el golpe
+lógico y comprueba la última pérdida de HP de esa misma puerta en su
+incursión de origen. El golpe letal consume una unidad. El centro solo
+puede consumir el saldo restante, con su reserva real y sin duplicados.
+La autoridad, el puente, el registro de animales y el lector de la ruta
+usan esa procedencia. Se mantiene la distinción entre hoja dañada de
+antes y daño producido en la incursión actual porque la evidencia de
+la primera pertenece a otro actor y otra incursión. Hace falta historial
+suficiente para validarla, un solo atacante y el estado de Home o refugio.
+
+En el recorrido original la hiena derriba la hoja y deja el centro
+en 575 y luego 550 HP. La prueba de dependencia cambia solo la etiqueta
+de bioma en la copia del testigo y comprueba que la decisión se mantiene.
+No acredita una segunda simulación en ese terreno. Alterar radio, HP
+anterior o cuota de origen invalida el testigo.
+
+La regresión con dos solicitudes de ataque y una aún en espera detectó
+un rechazo en standalone y pthread. Tras aislar al actor autorizado,
+la ruta del centro exigía el tope de cultivos de la introducción también
+fuera de ella. El plan de presión posterior no escribe ese campo.
+El selector sigue comprobando la elegibilidad del cultivo. La segunda
+selección pasó 64/64 con la corrección. La primera pasó 96/96 en
+880,68 s y había arrancado antes de ese ajuste.
+
+```powershell
+& .cache/tooling/node20.exe --test --test-concurrency=2 tests/native-desert-second-night-gate-ruin.test.js tests/native-great-river-palisade-attack.test.js tests/native-desert-gated-flight-checkpoint.test.js tests/native-sheltered-night-crops.test.js tests/native-intent-control-cohort.test.js tests/native-intent-control-publication.test.js
+& .cache/tooling/node20.exe --test --test-concurrency=1 tests/native-animal-finished-strikes.test.mjs tests/native-route-control.test.js tests/webgpu-native-startup.test.js tests/early-native-startup.test.js tests/native-pressure-wave-admission.test.js
+$env:VITE_PRESENTATION_BACKEND='webgpu-worker'
+$env:VITE_WEBGPU_REMOTE_DRAW='true'
+$env:VITE_WEBGPU_NATIVE_WORKER_LIFECYCLE='true'
+& .cache/tooling/node20.exe node_modules/vite/bin/vite.js build --outDir .cache/astra-worker-quota-final
+Get-ChildItem .cache/astra-worker-quota-final -Recurse -Filter '*.wasm' | Get-FileHash
+Get-FileHash .cache/astra-worker-quota-final/wild-engine/spatial-threaded.mjs
+```
+
+Vite terminó y las huellas SHA-256 del paquete coincidieron con los
+dos WASM de G5 y su cargador pthread (06c8c7198fb5dc1db17826573dea46baf291c01f8b0759910c4b128492ce14b6).

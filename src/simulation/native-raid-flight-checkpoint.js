@@ -1,4 +1,4 @@
-import {nativeCenterCollapseImpact,nativeCropRouteSubject,nativeDesertGateCenterSuccessor,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,savedMovingHomeFlightRetreat,savedRaidStrike} from './raids.js';
+import {nativeDamagedGateTarget,nativeCenterCollapseImpact,nativeCropRouteSubject,nativeGateCenterSuccessor,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,savedMovingHomeFlightRetreat,savedRaidStrike} from './raids.js';
 import {checkpointGateOpenings,nativeDesertRefugeLayout,recoveredFlightImpactMatches,refugeWorkerPose,sameCheckpointGateOpenings,sameRefugePose,validCheckpointGateOpening} from '../world/native-refuge-return.js';
 import {isActiveGateMechanism,validGateOpening} from '../world/gate-passages.js';
 import {CENTER_COLLAPSE_SECONDS,WALL_COLLAPSE_SECONDS} from './rules.js';
@@ -11,8 +11,8 @@ const pointValue=value=>Number.isFinite(value)&&Math.abs(value)<2147483000;
 const numberFromId=id=>Number(id?.split('-').at(-1));
 
 export function nativeRaidFlightGateSuccessor(state){
- const animal=state.raid?.animals[0],site=nativeDesertGateCenterSuccessor(state,animal,{allowUnboundHome:true});
- if(!site||site.worker.status!=='fleeing'||animal.status!=='walking'||animal.hitsRemaining!==2||
+ const animal=state.raid?.animals[0],site=nativeGateCenterSuccessor(state,animal,{allowUnboundHome:true});
+ if(!site||site.worker.status!=='fleeing'||animal.status!=='walking'||animal.hitsRemaining!==site.remainingAfterGate||
     !nativeCropRouteSubject(state,animal,site.worker))return null;
  const due=site.hit.simulationTime+WALL_COLLAPSE_SECONDS;
  const collapsing=site.gate.status==='collapsing';
@@ -87,8 +87,8 @@ export function nativeRaidFlightCheckpointLayout(state){
  const gateSuccessor=nativeRaidFlightGateSuccessor(state);
  if(gateSuccessor)return gateSuccessor;
  const movingHome=nativeMovingHomeCenterRaid(state,animal);
- if(movingHome&&state.biome==='desierto'&&animal.species==='hyena'&&center.status==='intact'&&
-    ['entering','walking'].includes(animal.status)&&animal.hitsRemaining===3&&
+ if(movingHome&&center.status==='intact'&&['entering','walking'].includes(animal.status)&&
+    state.structures.some(s=>s.gate&&nativeDamagedGateTarget(state,animal,s))&&
     nativeCropRouteSubject(state,animal,worker)?.target===center){
   const gates=state.structures.filter(isActiveGateMechanism);
   if(gates.length===2&&gates.every(gate=>validCheckpointGateOpening({id:gate.id,opening:gate.gateOpen})))
