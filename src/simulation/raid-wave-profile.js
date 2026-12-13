@@ -66,9 +66,28 @@ export function lostCropSwing(state,animal,event,born){
  return (cause?.type==='CropDestroyed'||cause?.type==='CropPicked')&&cause.targetId===event.targetId&&cause.simulationTime===loss.at;
 }
 
+// The damage fact identifies the attacker, the immediately following hit
+// identifies its animation. They spend one charge even across ring eviction.
+export function waveStructureContact(damage,hit){
+ const d=damage.structureHit,t=hit?.presentation?.target,sequence=waveEventSequence(damage.id);
+ if(!sequence||damage.type!=='StructureHit'||!['center','wall'].includes(d?.kind)||!(d.hp<d.previousHp)||
+    hit?.type!=='AnimalLogicalHit'||hit.targetId!==damage.targetId||t?.kind!==d.kind||
+    t.x!==d.x||t.z!==d.z||hit.presentation.shield!==null||hit.simulationTime!==damage.simulationTime||
+    waveEventSequence(hit.id)!==sequence+1)return null;
+ return {actor:damage.animalId,species:hit.species,attackId:hit.attackId,sequence:sequence+1,
+   targetId:hit.targetId,at:hit.simulationTime,kind:d.kind,x:d.x,z:d.z,previousHp:d.previousHp,hp:d.hp};
+}
+
 // The public ring can turn over while the same wave still owns bodies.
-// Keep only its birth and the evicted prefix of each crop attack history.
-export function retainWaveEvidence(raid,event){
+// Keep only its birth and bounded summaries of previously spent charges.
+export function retainWaveEvidence(raid,event,next){
+ if(raid?.waveOrigin&&event.type==='StructureHit'){
+  const last=waveStructureContact(event,next);
+  const source=last&&raid.waveOrigin.raidFacts.actors.find(a=>a.id===last.actor);
+  if(source&&source.species===last.species)
+   source.structurePrefix={count:(source.structurePrefix?.count??0)+1,last};
+  return;
+ }
  if(raid?.waveOrigin&&event.type==='AnimalLogicalMiss'&&event.cropLoss){
   const source=raid.waveOrigin.raidFacts.actors.find(a=>a.id===event.animalId);
   if(source&&source.species===event.species)
@@ -144,6 +163,23 @@ export function pressureWaveBirth(state){
       !lostCropSwing(state,animal,miss.last,spawn)||animal.agriculturalAttackIds?.includes(miss.last.attackId)||
       waveEventSequence(miss.last.id)>=waveEventSequence(state.events[0].id)||
       miss.last.simulationTime>state.events[0].simulationTime)return null;
+  }
+  const structural=source.structurePrefix;
+  if(structural!==undefined){
+   const last=structural?.last,head=state.events[0],cut=waveEventSequence(head.id);
+   const target=last&&state.structures.find(s=>s.id===last.targetId);
+   const attack=Number(/^attack-([1-9]\d*)$/.exec(last?.attackId)?.[1]);
+   if(!target||recent||!Number.isSafeInteger(structural.count)||structural.count<1||
+      structural.count+(prefix?.count??0)+(miss?.count??0)>source.hitsRemaining-animal.hitsRemaining||
+      last.actor!==source.id||last.species!==source.species||last.kind!==target.kind||!['center','wall'].includes(last.kind)||
+      last.x!==target.x||last.z!==target.z||!raid.attackedStructureIds?.includes(target.id)||
+      !Number.isSafeInteger(last.sequence)||!Number.isSafeInteger(attack)||!(sequence<attack&&attack<last.sequence-1&&last.sequence<=cut)||
+      ![last.at,last.hp,last.previousHp].every(Number.isFinite)||last.at<at||last.at>head.simulationTime||
+      !(last.hp>=0&&last.hp<last.previousHp&&last.previousHp<=target.maxHp)||
+      animal.agriculturalAttackIds?.includes(last.attackId)||last.attackId===miss?.last.attackId||
+      last.sequence===cut&&(head.type!=='AnimalLogicalHit'||head.attackId!==last.attackId||head.targetId!==last.targetId||
+        head.simulationTime!==last.at||head.species!==last.species||head.presentation?.target?.kind!==last.kind||
+        head.presentation.target.x!==last.x||head.presentation.target.z!==last.z||head.presentation.shield!==null))return null;
   }
   byId.set(source.id,source);
  }

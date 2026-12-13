@@ -15,7 +15,7 @@ import {footprintDistance,footprintsOverlap} from '../world/footprints.js';
 import {BALANCE as B} from './balance.js';
 import {nextRandom,randomInt,attraction,threatTier,animalSpec,operational,hitStructure,collapseThreshold,CENTER_COLLAPSE_SECONDS,WALL_COLLAPSE_SECONDS} from './rules.js';
 import {createRaidCompositionIndex} from './raid-composition-index.js';
-import {hasRaidFootprint,nativePressureWaveMembers,pressureWaveBirth,waveCropContact,lostCropSwing,waveEventSequence,cropLossOrigin} from './raid-wave-profile.js';
+import {hasRaidFootprint,nativePressureWaveMembers,pressureWaveBirth,waveCropContact,waveStructureContact,lostCropSwing,waveEventSequence,cropLossOrigin} from './raid-wave-profile.js';
 export {nativePressureWaveMembers};
 import {preparePressureNight,nextPressureWave} from './raid-pressure-plan.js';
 import {eligiblePendingRaidWavePlan} from '../world/raid-entry-data.js';
@@ -1326,10 +1326,15 @@ function waveSpentOrigin(state,animal,before){
  if(!animal.hitApplied||!animal.attackId||!(animal.hitsRemaining>0))return null;
  const birth=waveBirth(state,animal);
  if(!birth||birth.source.hitsRemaining<=animal.hitsRemaining)return null;
- const {cropPrefix:prefix,cropMissPrefix:miss}=birth.source;
- if(prefix&&prefix.at>=before||miss&&miss.last.simulationTime>=before)return null;
- let crops=prefix?.count??0,spent=crops+(miss?.count??0);
- let lastAttack=miss&&waveEventSequence(miss.last.id)>(prefix?.sequence??0)?miss.last.attackId:prefix?.attackId;
+ const {cropPrefix:prefix,cropMissPrefix:miss,structurePrefix:structural}=birth.source;
+ let crops=prefix?.count??0,spent=crops+(miss?.count??0)+(structural?.count??0);
+ let lastAttack,latest=0;
+ for(const entry of [prefix,miss?.last,structural?.last]){
+   if(!entry)continue;
+   if((entry.at??entry.simulationTime)>=before)return null;
+   const seq=entry.sequence??waveEventSequence(entry.id);
+   if(seq>latest){lastAttack=entry.attackId;latest=seq;}
+ }
  for(let i=state.events.indexOf(birth.spawn)+1;i<state.events.length;i++){
    const damage=state.events[i];
    if(damage.simulationTime>=before)break;
@@ -1352,11 +1357,9 @@ function waveSpentOrigin(state,animal,before){
      if(damage.species!==animal.species||animal.agriculturalAttackIds?.[crops++]!==damage.attackId)return null;
      lastAttack=damage.attackId;spent++;continue;
    }
-   if(damage.type!=='StructureHit'||damage.animalId!==animal.id||!state.structures.some(c=>c.id===damage.targetId&&c.kind==='center')||
-      damage.structureHit?.kind!=='center'||!(damage.structureHit.hp<damage.structureHit.previousHp))continue;
-   const hit=state.events[i+1];
-   if(hit?.type!=='AnimalLogicalHit'||hit.targetId!==damage.targetId||hit.species!==animal.species||
-      hit.simulationTime!==damage.simulationTime||hit.presentation?.target?.kind!=='center'||hit.presentation.shield!==null)return null;
+   if(damage.type!=='StructureHit'||damage.animalId!==animal.id||!(damage.structureHit?.hp<damage.structureHit?.previousHp))continue;
+   const hit=waveStructureContact(damage,state.events[i+1]);
+   if(!hit||hit.species!==animal.species||!state.structures.some(s=>s.id===hit.targetId&&s.kind===hit.kind))return null;
    lastAttack=hit.attackId;spent++;
  }
  return crops===(animal.agriculturalAttackIds?.length??0)&&lastAttack===animal.attackId&&spent===birth.source.hitsRemaining-animal.hitsRemaining?birth.spawn:null;

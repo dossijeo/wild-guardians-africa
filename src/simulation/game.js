@@ -100,7 +100,7 @@ export function emit(s,type,detail={}) {
   const presentation=crop&&Number.isFinite(crop.x)&&Number.isFinite(crop.z)?{...detail.presentation,x:crop.x,z:crop.z}:detail.presentation;
   const event={id:`event-${s.sequence++}`,type,...detail,...(Number.isFinite(s.elapsed)?{simulationTime:s.elapsed}:{}),...(presentation?{presentation}:{})};
   if(s.awakenings?.enabled!==false)recordAwakeningEvent(s,event);
-  s.events.push(event);if(s.events.length>200)retainWaveEvidence(s.raid,s.events.shift());
+  s.events.push(event);if(s.events.length>200)retainWaveEvidence(s.raid,s.events.shift(),s.events[0]);
   dispatchLocalGameEvent(s,event);
   if(wallLoss){
     emit(s,'BlessingDestroyed',wallLoss);

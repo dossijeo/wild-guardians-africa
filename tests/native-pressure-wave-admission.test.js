@@ -874,8 +874,8 @@ async function replayMixedWave(disk,expected){
  }finally{await restored.close();}
 }
 
-for(const [seconds,steps,ruins,retainLost,stock=0,secondHp,nearby] of [[.1,8,true,false,75,null,true],[.1,8,true,false,75,140],[.1,8,true,false,75],[.1,8,true,true,75],[.8,1],[.1,8],[.1,10],[.1,8,true],[.1,8,true,true]])
-test(nearby?'a crop route keeps its pacing circle when that center falls and the next strike uses the surviving site':secondHp?'a center falls during leased crop routes and its attacker can return to a crop':stock&&retainLost?'a revoked strike clock cannot return alongside the same waiting body':stock?'a mixed wave transfers spent attackers from crops to two sites and leaves once':retainLost?'a revoked approach clock cannot stay active through a center ruin':ruins?'a lost approach and spent strikes keep their bodies through two ruins and the following wave':`a folded approach past a stationary peer releases the last crop and drains both waves (${steps} steps of ${seconds}s)`,async t=>{
+for(const [seconds,steps,ruins,retainLost,stock=0,secondHp,nearby,reversed] of [[.1,8,true,false,75,140,false,true],[.1,8,true,false,75,null,true],[.1,8,true,false,75,140],[.1,8,true,false,75],[.1,8,true,true,75],[.8,1],[.1,8],[.1,10],[.1,8,true],[.1,8,true,true]])
+test(reversed?'a structural hit outside the journal still counts after a crop and a second collapse':nearby?'a crop route keeps its pacing circle when that center falls and the next strike uses the surviving site':secondHp?'a center falls during leased crop routes and its attacker can return to a crop':stock&&retainLost?'a revoked strike clock cannot return alongside the same waiting body':stock?'a mixed wave transfers spent attackers from crops to two sites and leaves once':retainLost?'a revoked approach clock cannot stay active through a center ruin':ruins?'a lost approach and spent strikes keep their bodies through two ruins and the following wave':`a folded approach past a stationary peer releases the last crop and drains both waves (${steps} steps of ${seconds}s)`,async t=>{
  let {field,chunkKeys}=await largePressureField();
  if(ruins){
   chunkKeys=[...chunkKeys,'3,3','4,3'];
@@ -895,6 +895,7 @@ test(nearby?'a crop route keeps its pacing circle when that center falls and the
   }finally{await shop.close();}
   if(secondHp)field.structures[1].hp=secondHp;
   field.structures[0].hp=140;field.time=field.nightPlan.at-.01;
+  if(reversed)field.structures.reverse();
  }
  // Include the second wave's spawn sectors up front. No terrain update or
  // extra snapshot should be needed to make a pending reservation progress.
@@ -930,13 +931,13 @@ test(nearby?'a crop route keeps its pacing circle when that center falls and the
    const cut=result.centerMotionPublication;
    remainder=cut?.remainingSeconds??0;
    if(cut){
-    if(nearby&&cut.kind!==4){
+    if((nearby||reversed)&&cut.kind!==4){
      const owner=run.records.find(r=>r.committed&&r.cropBinding?.reference.worldBoundary.ticket===cut.worldBoundary?.ticket)?.cropBinding;
      assert(owner&&owner.reference.actorId===cut.actorId&&owner.reference.kind===cut.kind&&
        [26,27].includes(cut.kind)&&owner.reference.worldBoundary.effectiveTime===cut.worldBoundary.effectiveTime&&
        cut.worldBoundary.effectiveTime<=result.elapsed&&(cut.kind!==27||owner.attackId===cut.attackId),JSON.stringify(cut));
     }else assert(ruins&&cut.kind===4&&cut.worldBoundary.effectiveTime===result.elapsed,JSON.stringify(cut));
-    assert(remainder>=0&&(remainder<interval||nearby&&cut.kind!==4&&remainder===interval),JSON.stringify(cut));
+    assert(remainder>=0&&(remainder<interval||(nearby||reversed)&&cut.kind!==4&&remainder===interval),JSON.stringify(cut));
    }
    assert(result.stepsExecuted>=(remainder?0:1)&&result.stepsExecuted<=count-(remainder?1:0));
    advances++;executed+=result.stepsExecuted;
@@ -960,7 +961,7 @@ test(nearby?'a crop route keeps its pacing circle when that center falls and the
      const s=JSON.parse(result.snapshot);
      mixedHit=s.plants.some(p=>canAttackCrop(s,p))&&s.raid.animals.some(a=>a.id===event.animalId&&a.agriculturalAttackIds?.length);
     }
-    if(secondHp&&event.type==='StructureRuined'&&!survivingSite){
+    if(!reversed&&secondHp&&event.type==='StructureRuined'&&!survivingSite){
      const s=JSON.parse(result.snapshot);
      assert.equal(event.targetId,s.structures[1].id);
      assert.equal(s.structures[0].status,'intact');
@@ -976,7 +977,45 @@ test(nearby?'a crop route keeps its pacing circle when that center falls and the
      }
      survivingSite=true;
     }
-    if(stock&&event.type==='StructureRuined'&&!survivingSite){
+    if(reversed&&event.type==='StructureHit'&&!survivingSite){
+     const s=JSON.parse(result.snapshot);
+     const actor=s.raid.animals.find(a=>a.id===event.animalId);
+     const damage=s.events.find(e=>e.id===event.id);
+     const hit=s.events[s.events.indexOf(damage)+1];
+     assert.equal(hit.type,'AnimalLogicalHit');
+     for(let n=0;n<200&&s.events.includes(damage);n++)emit(s,'Diagnostic');
+     assert.equal(s.events[0],hit);
+     const proof=savedNativeWaveBirth(s).members.get(actor.id).structurePrefix;
+     assert.equal(proof.last.attackId,hit.attackId);
+     hit.targetId='structure-0';
+     assert.equal(savedNativeWaveBirth(s),null);
+     hit.targetId=event.targetId;
+     emit(s,'Diagnostic');
+     assert.equal(savedNativeWaveBirth(s).members.get(actor.id).structurePrefix.count,1);
+     survivingSite=true;
+    }
+    if(reversed&&event.type==='AnimalRetreating'&&event.centerApproachStop){
+     const s=JSON.parse(result.snapshot),animal=s.raid.animals.find(a=>a.id===event.targetId);
+     const source=savedNativeWaveBirth(s).members.get(animal.id);
+     const proof=source.structurePrefix;
+     if(proof&&animal.agriculturalAttackIds?.length){
+      assert(nativeWaveApproachRetirement(s,animal));
+      assert.notEqual(proof.last.targetId,event.centerApproachStop.center);
+      assert.equal(source.hitsRemaining-animal.hitsRemaining,proof.count+animal.agriculturalAttackIds.length);
+      const last=proof.last;
+      for(const [object,patch] of [[proof,{count:0}],[proof,{count:proof.count+1}],[last,{sequence:s.sequence}],
+       [last,{targetId:event.centerApproachStop.center}],[last,{x:last.x+1}],[last,{actor:'animal-0'}],
+       [last,{attackId:animal.agriculturalAttackIds[0]}],[last,{hp:last.previousHp}]]){
+       const backup={...object};
+       Object.assign(object,patch);
+       assert(!nativeWaveApproachRetirement(s,animal));
+       Object.assign(object,backup);
+      }
+      assert(nativeWaveApproachRetirement(s,animal));
+      spentWait=true;
+     }
+    }
+    if(!reversed&&stock&&event.type==='StructureRuined'&&!survivingSite){
      const s=JSON.parse(result.snapshot);
      if(s.structures[0].status==='ruined'&&s.structures[1].status==='intact'){
       if(nearby){
@@ -1050,7 +1089,9 @@ test(nearby?'a crop route keeps its pacing circle when that center falls and the
    const falls=run.records.filter(row=>row.kind==='center-ruin'&&row.committed);
    assert.equal(falls.length,2);
    const source=falls[0].resources.nativeCenterRuin;
-   if(secondHp){
+   if(reversed){
+    assert(spentWait&&survivingSite);
+   }else if(secondHp){
     assert(mixedHit&&survivingSite);
     const kept=centerRuinAnimalOwners(source).map(row=>row.reference);
     for(const kind of [26,27])assert(kept.some(r=>r.kind===kind&&!r.purpose));
