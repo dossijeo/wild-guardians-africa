@@ -1382,9 +1382,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
    const {signal}=owner.controller,control=nativeIntentControl,preparation=nativeResourcePreparation;
    let submission,declined=false;
    try{
-    owner.receipt=await nativeProduction.quiesce();
-    const result=await planner.prepareNativeGateMotionAfterGpuFence({getPublication:()=>nativeIntentControl,enabled:true,staticObjects:true,
-     signal,retainedIdleCycle:owner.idle,prepareResources:async({resources})=>{
+    const detached=presentation==='none';
+    if(!detached)owner.receipt=await nativeProduction.quiesce();
+    const result=await planner.prepareNativeGateMotionAfterGpuFence({getPublication:detached?null:()=>nativeIntentControl,enabled:true,staticObjects:true,
+     signal,retainedIdleCycle:owner.idle,validateMotion(resources){
       if(game.elapsed!==at||resources.worldBoundary.effectiveTime!==at)throw Error('Native closing gate clock changed');
       if(resources.gates.length!==expected.size||resources.gates.some(gate=>{
           const motor=motors.get(gate.entityId),opening=expected.get(gate.entityId);
@@ -1395,6 +1396,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
         declined=!!owner.idle;
         throw Error('Native gate proposal differs from the closing motors');
       }
+     },prepareResources:detached?null:async({resources})=>{
       if(owner.unattended)owner.pending=copyPendingGateMotion({version:1,worldBoundary:owner.previous,proposal:resources},owner.previous);
       // The admission signal reaches GO. The advance owns the submission wait.
       const packet=await nativeResourcePreparation.prepareNativeGateResources(resources,{signal,
@@ -1404,7 +1406,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
        abort(){if(!submission)packet.abort();}};
      }});
     if(owner.idle&&(declined||result.stationaryClosureBlocked)&&!owner.pending)return null;
-    if(result.status!=='committed'||!submission)throw Error(result.error??'Native closing gate admission '+result.status);
+    if(result.status!=='committed')throw Error(result.error??'Native closing gate admission '+result.status);
+    if(detached){owner.acquired=result.worldBoundary;return;}
+    if(!submission)throw Error('Missing native closing gate submission');
     const submitted=await submission;
     if(submitted.sequence!==result.receipt.preparedFrameSequence||submitted.elapsed!==at||
        !sameNativeWorldBoundary(submitted.worldBoundary,result.worldBoundary))
@@ -1446,7 +1450,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
    return stopped;
   }
   function unattendedGateMotors(){
-   if(!nativeWorkerLifecycle||!nativeBodies||!nativeResourcePreparation||!nativeGateOwners.some(gate=>gate.gateOpen>0)||
+   if(!nativeWorkerLifecycle||!nativeBodies||presentation==='draw'&&!nativeResourcePreparation||!nativeGateOwners.some(gate=>gate.gateOpen>0)||
       game.raid||game.pauses.length||game.result||game.initialPreparation||!civilShieldPhysicsAvailable())return null;
    const idle=planner.nativeCivilGateIdleRecovery();
    if(!idle&&(session.core.wasm.spatial_body_count()!==0||
@@ -5389,6 +5393,14 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
       throw Error(taskLoss?.route?'Acquired Home is held for visual recovery':'Acquired Task is held for visual recovery');
     if(savedEncounter&&!nativeBodies&&command.kind==='advance')
       throw Error('Saved encounter requires native control before advancing');
+    if(presentation==='none'&&restoringCivilFarm&&command.kind==='advance'&&
+       nativeProduction.status().last?.kind!=='farm-arrival'){
+     return nativeProduction.wake().then(result=>{
+       if(result?.status!=='committed'||nativeProduction.status().last?.kind!=='farm-arrival')
+         throw Error('Saved civil Farm requires its native route before advancing');
+       return authority.execute(command);
+     });
+    }
     const pendingEncounterActor=command.kind==='advance'&&!restoringFarmBirth&&!game.pauses.length&&planner.pendingRestoredEncounterActor();
     if(pendingEncounterActor)
       return nativeProduction.wake(pendingEncounterActor).then(()=>{
@@ -5522,8 +5534,15 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
      };
      // A simulation-only request can be resolved at the native step,
      // without splitting the command into graphical publications.
+     let localWorkers;
      const continueBatch=i=>{
-       if(!completeStep(i))return false;
+       const more=completeStep(i);
+       if(presentation==='none'){
+         const settled=nativeProduction?.settleWorkers();
+         localWorkers=settled?.then(()=>more);
+         if(localWorkers)return false;
+       }
+       if(!more)return false;
        if(game.raid&&game.raid.animals===activeCropWave&&!game.pauses.length&&!game.result)
          motionDemand=nativeProduction?.motionDemand();
        return !motionDemand;
@@ -5681,9 +5700,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
              return;
            }
            if(continueBatch(i))return runSteps(i+1);
+           if(localWorkers)return localWorkers.then(more=>more?runSteps(i+1):undefined);
            if(motionDemand&&presentation==='none')return continueAfterAdmission(i+1);
          });
          if(!continueBatch(i)){
+           if(localWorkers)return localWorkers.then(more=>more?runSteps(i+1):undefined);
            if(motionDemand&&presentation==='none')return continueAfterAdmission(i+1);
            break;
          }
@@ -5718,10 +5739,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
        finishWaveRestore();
        return runSteps(0);
      }
-     async function publishRestoredHomeAtSavedCut(){
+     async function publishRestoredHomeAtSavedCut(worker=restoredHomeAtSavedCut){
        // Publish the acquired Home at the saved clock before a raid can
        // replace it, or before a restored leaf spends the rest of its turn.
-       const worker=restoredHomeAtSavedCut;
+
        if(!planner.nativeHomeRouteExecution(worker.id)){
          const acquired=await nativeProduction.wake(worker.id);
          if(closed||acquired?.status!=='committed'){
@@ -5742,6 +5763,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
        if(worker.nativeRouteAdmission!=='native-home'||reference?.worldBoundary.effectiveTime!==game.elapsed)
          throw Error('Saved Home lost its acquired clock');
        restoredHomesAtSavedCut.delete(worker);
+       if(presentation==='none'){
+         const next=restoredHomesAtSavedCut.keys().next().value;
+         return next?publishRestoredHomeAtSavedCut(next):runSteps(0);
+       }
        stepsExecuted=0;
        centerMotionPublication={version:1,kind:18,actorId:reference.actorId,worldBoundary:reference.worldBoundary,remainingSeconds:command.seconds};
      }
@@ -6179,6 +6204,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
       }
      }else value=rejection?false:removeWall(game,command.id,command.targetId,nav);
     }else if(command.kind!=='snapshot')throw TypeError('Unknown simulation command');
+    if(presentation==='none'&&nativeProduction&&command.kind!=='advance'){
+     admitPendingNativeBirths();
+     const settlement=nativeProduction.settleWorkers();
+     if(settlement)return settlement.then(publishResult);
+    }
     return publishResult();
     function publishResult(){
      admitPendingNativeBirths();
@@ -6396,7 +6426,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
     // The publication containing the last restored assignment is also
     // the first eligible source for the ordinary pending requests.
     if(restoringWave&&coldCropWave.version>=4&&savedWaveOrder.every(waveProgramAcquired))finishWaveRestore();
-    hasPublishedSnapshot=true;if(coldWaveTerrainPublication===null)nativeProduction?.wake();
+    hasPublishedSnapshot=true;if(coldWaveTerrainPublication===null)nativeProduction?.afterPublication();
     if(checkpointPause)pausedRecoveryEnabled=true;
     const restorableAdvance=command.kind==='advance'&&!terrainCheckpoint&&!projectedPaths&&!nativeBoundaryPending&&
       !resident.missing.length&&civilShieldPhysicsAvailable()&&!nativeStructurePreparation&&!nativeResidencyAdvance&&

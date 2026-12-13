@@ -3459,7 +3459,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
       ...(waitingBirth?{waitingBirthAt:born.at}:{})};
   }
   function acquireNativeAnimalCrop({actorId,getPublication,prepareResources,signal=null},kind){
-    if(presentation!=='none'&&typeof prepareResources!=='function')throw TypeError('Native crop action requires graphical preparation');
+    requireMotionPreparation(prepareResources,signal);
     const state=owningState,animal=state.raid?.animals.find(a=>a.id===actorId),actor=numericId(actorId);
     if(!animal)return Promise.resolve({status:'unsupported'});
     const initial=nativeAnimalCropState(actorId),restore=kind===27?initial?.restore:null;
@@ -4134,10 +4134,10 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     const count=wasm.nav_gate_mechanism_world_vertices(numericId(gateId));if(count<3||count>100000)throw Error('Invalid native gate world geometry');
     return Float64Array.from(new Float64Array(wasm.memory.buffer,wasm.nav_gate_mechanism_world_ptr(),count*3));
   };
-  const prepareNativeGateMotionAfterGpuFence=async({getPublication,enabled,staticObjects=false,prepareResources=null,signal=null,retainedIdleCycle=null}={})=>{
+  const prepareNativeGateMotionAfterGpuFence=async({getPublication,enabled,staticObjects=false,prepareResources=null,signal=null,retainedIdleCycle=null,validateMotion=null}={})=>{
     if(!initialized||!owningState)throw Error('Reset the native intent session first');
     if(nativeCausalClock()){
-      if(typeof prepareResources!=='function')return {status:'resources-unavailable',authorizedAutonomy:false,authorizedPassage:false};
+      if(presentation==='none'?typeof validateMotion!=='function':typeof prepareResources!=='function')return {status:'resources-unavailable',authorizedAutonomy:false,authorizedPassage:false};
       if(typeof staticObjects!=='boolean'||enabled!==undefined&&typeof enabled!=='boolean'||signal!==null&&typeof signal?.addEventListener!=='function')throw TypeError('Invalid causal gate resource preparation');
       if(wasm.nav_gate_motion_causal_version?.()!==1)throw Error('Rebuild causal gate motion service');
       const previous=nativeWorldBoundary();
@@ -4146,6 +4146,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
       let resources,stageStatus;
       const protocol={
         preparedFrameRequired:true,
+        gateMotion:true,
         ticket:()=>wasm.nav_gate_motion_world_ticket(),ticketPtr:()=>wasm.nav_intent_barrier_proposal_ticket_ptr(),
         snapshot:(session,ticket)=>wasm.nav_gate_motion_current(session,ticket),
         cancel:(session,ticket)=>wasm.nav_gate_motion_cancel(session,ticket),release(){},
@@ -4160,7 +4161,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
             return copyNativeGatePresentation({kind:'native-gate-presentation',version:1,worldBoundary:boundary,gateId:id,entityId,mechanism:data[1],modelId:data[2],openingDirection:mesh.openingDirection,openingDegrees:mesh.openingDegrees,startTime:effectiveTime,endTime,rootMatrix:data.slice(5,21),hinge:[data[3],0,data[4]],positions:mesh.positions,leafFlags:mesh.leafFlags,rows,authorizedAutonomy:false},{worldBoundary:boundary,startTime:effectiveTime,endTime});
           });
           resources=Object.freeze({version:1,kind:12,phase:'proposal',worldBoundary:boundary,gates:Object.freeze(gates),
-            ...(retainedIdleCycle?{retainedIdleCycle}:{})});return resources;
+            ...(retainedIdleCycle?{retainedIdleCycle}:{})});validateMotion?.(resources);return resources;
         }
       };
       const outcome=await commitNativeWorldProposal(getPublication,()=>stageStatus=wasm.nav_gate_motion_stage_causal((enabled??(!owningState.pauses?.length&&!owningState.result&&!owningState.initialPreparation))?1:0,staticObjects?1:0),
@@ -4777,7 +4778,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
   const stopNativeWorkerRouteAfterGpuQuiescence=(kind,{actorId,getPublication,prepareResources,signal=null,sourceStillCurrent=null,confirmCarryStop=false,confirmFarmStop=false,removingGateId}={},carryFlight=null)=>{
     const {motionKind,matches}=workerRouteStops[kind];
     const source=actor=>workerRouteStopSource(kind,actor,carryFlight);
-    if(typeof prepareResources!=='function')throw TypeError('Native moving stop requires retained prepared resources');
+    requireMotionPreparation(prepareResources,signal);
     const binding=source(actorId);if(!binding)return Promise.resolve({status:'unsupported',authorizedAutonomy:false,authorizedPassage:false});
     const actor=stopSourceRoute(binding).actorId,current=()=>matches(binding,source(actor))&&(!sourceStillCurrent||sourceStillCurrent());let candidate=null,preparedTicket=null,sourceTicket=null,translation=null,stopControlFloor=null;
     const protocol={preparedFrameRequired:true,deferred:true,motionKind,confirmCarryStop,confirmFarmStop,
@@ -6536,8 +6537,13 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     const actor=typeof actorId==='number'?actorId:numericId(actorId),worker=owningState?.workers.find(w=>numericId(w.id)===actor);
     return !!inactiveHomeEntry(owningState,worker,legacyCropHomes,qualifyRaidEncounter)&&wasm.nav_intent_worker_inactive?.(actor)===1;
   };
+  function requireMotionPreparation(prepareResources,signal){
+    if((presentation==='none'?prepareResources!==null:typeof prepareResources!=='function')||
+       signal!==null&&(typeof signal?.addEventListener!=='function'||typeof signal?.removeEventListener!=='function'))
+      throw TypeError('Invalid native motion preparation');
+  }
   const startNativeHomeArrivalAfterGpuQuiescence=({actorId,getPublication,prepareResources,signal=null}={})=>{
-    if(typeof prepareResources!=='function'||signal!==null&&(typeof signal?.addEventListener!=='function'||typeof signal?.removeEventListener!=='function'))throw TypeError('Native Home arrival requires retained resource preparation');
+    requireMotionPreparation(prepareResources,signal);
     const actor=typeof actorId==='number'?actorId:numericId(actorId),state=owningState,worker=state?.workers.find(w=>numericId(w.id)===actor),source=nativeHomeRouteBinding(actor),home=source&&nativeHomeRouteSource(source.reference).home,village=home&&state?.villages.find(v=>numericId(v.id)===home.villageId);
     if(!source||!worker||!village)return Promise.resolve({status:'unsupported',authorizedAutonomy:false,authorizedConsequences:false});
     const current=()=>{const e=nativeHomeRouteExecution(actor);return owningState===state&&state.workers.includes(worker)&&state.villages.includes(village)&&(source.reference.sourceRequest?.raidSpawnSequence?nativeRaidFlightMember(state,state.raid?.animals[0])===worker:worker.status===nativeHomeWorkerStatus(source.reference.sourceRequest))&&worker.nativeRouteAdmission==='native-home'&&!worker.taskId&&!worker.crateId&&!worker.path?.length&&(source.reference.sourceRequest?.recoveryHit?worker.incapacitated&&worker.hits===2:!worker.incapacitated)&&!worker.recovery&&!worker.recoveryExitRemaining&&!worker.fallRemaining&&!worker.raidReturn&&worker.running===false&&worker.gateWaiting===false&&numericId(worker.villageId)===home.villageId&&(village.entry??village).x===home.x&&(village.entry??village).z===home.z&&e?.arrived===true&&e.executedThrough===state.elapsed&&e.binding.assignmentSequence===source.assignmentSequence&&JSON.stringify(e.binding)===JSON.stringify(source)&&['x','z','runPhase','walkPhase','carryPhase','runRemaining'].every(k=>worker[k]===e[k])&&worker.heading===e.yaw;};
@@ -6588,7 +6594,8 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     },prepareResources,signal,protocol);
   };
   const acquireNativeFarmArrivalAfterGpuQuiescence=({actorId,urgent=false,getPublication,prepareResources,signal=null}={},continuation=null,isContinuationCurrent=()=>true)=>{
-    if(typeof urgent!=='boolean'||typeof prepareResources!=='function'||signal!==null&&(typeof signal?.addEventListener!=='function'||typeof signal?.removeEventListener!=='function'))throw TypeError('Native farm arrival requires retained resource preparation');
+    if(typeof urgent!=='boolean')throw TypeError('Invalid native Farm urgency');
+    requireMotionPreparation(prepareResources,signal);
     const actor=typeof actorId==='number'?actorId:numericId(actorId),state=owningState,worker=state?.workers.find(w=>numericId(w.id)===actor),source=continuation?.sourceReference.sourceRequest??nativeFarmArrivalRequestReference(actor);
     if(!source||!worker)return Promise.resolve({status:'unsupported',authorizedAutonomy:false,authorizedPassage:false});
     const cold=restoredFarm?.worker===worker?restoredFarm:null;
@@ -6622,7 +6629,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
   const startNativeFarmArrivalAfterGpuQuiescence=options=>acquireNativeFarmArrivalAfterGpuQuiescence(options);
   const continueNativeFarmArrivalAfterGpuQuiescence=(options,isCurrent)=>{const source=nativeFarmArrivalHeldExecution(options?.actorId);return source?acquireNativeFarmArrivalAfterGpuQuiescence(options,source,isCurrent):Promise.resolve({status:'unsupported',authorizedAutonomy:false,authorizedPassage:false});};
   const startNativeHomeRouteAfterGpuQuiescence=({actorId,getPublication,prepareResources,signal=null}={})=>{
-    if(typeof prepareResources!=='function'||signal!==null&&(typeof signal?.addEventListener!=='function'||typeof signal?.removeEventListener!=='function'))throw TypeError('Native Home requires retained resource preparation');
+    requireMotionPreparation(prepareResources,signal);
     const actor=typeof actorId==='number'?actorId:numericId(actorId),state=owningState,worker=state?.workers.find(w=>numericId(w.id)===actor),flight=worker?.nativeRouteAdmission==='pending-raid-flight-resources',fresh=flight||worker?.nativeRouteAdmission==='pending-home-resources',source=fresh?nativeHomeRequestReference(actor):nativeTaskSettlementBinding(actor),r=fresh?source:source?.reference,home=r?.home,village=home&&state?.villages.find(v=>numericId(v.id)===home.villageId);
     if(!source||!home||!worker||!village)return Promise.resolve({status:'unsupported',authorizedAutonomy:false,authorizedPassage:false});
     const current=()=>owningState===state&&state.workers.includes(worker)&&state.villages.includes(village)&&(flight?(farmBirthWorkerFor?.(state,state.raid?.animals[0],{home:r})===worker||r.raidSpawnSequence===raidFlight?.event&&nativeRaidFlightMember(state,state.raid?.animals[0])===worker):worker.status===nativeHomeWorkerStatus(r))&&(r.recoveryHit?worker.incapacitated&&worker.hits===2&&worker.recoveryExitRemaining===(r.recoveryExit??RECOVERY_EXIT_SECONDS):r.flightRecoveryHit?flightRecoveryHomeCurrent(state,worker,r,0):!worker.incapacitated&&!worker.recoveryExitRemaining)&&!worker.recovery&&!worker.fallRemaining&&!worker.raidReturn&&worker.running===false&&worker.gateWaiting===false&&['x','z','runPhase','walkPhase','carryPhase','runRemaining'].every(k=>worker[k]===r.pose[k])&&!worker.taskId&&!worker.crateId&&(fresh?worker.nativeRouteAdmission===(flight?'pending-raid-flight-resources':'pending-home-resources')&&worker.heading===r.pose.yaw&&sameNativeHomeRequestReference(nativeHomeRequestReference(actor),source):!worker.nativeRouteAdmission)&&!worker.path?.length&&numericId(worker.villageId)===home.villageId&&(village.entry??village).x===home.x&&(village.entry??village).z===home.z;
@@ -6669,7 +6676,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     },prepareResources,signal,protocol);
   };
   const startNativeIdleStrollAfterGpuQuiescence=({actorId,getPublication,prepareResources,signal=null}={},isCurrent=()=>true)=>{
-    if(typeof prepareResources!=='function'||signal!==null&&(typeof signal?.addEventListener!=='function'||typeof signal?.removeEventListener!=='function'))throw TypeError('Native Idle stroll requires retained resource preparation');
+    requireMotionPreparation(prepareResources,signal);
     const actor=typeof actorId==='number'?actorId:numericId(actorId),restored=nativeIdleStrollRequestReference(actor),source=restored??idleCycleSource(actor,true);if(!isCurrent()||(restored?!restoredStrollRequestCurrent(restored):!source?.sourceFarm&&!source?.sourceSettlement&&source?.next?.idleState.mode!=='walk'))return Promise.resolve({status:'unsupported',authorizedAutonomy:false,authorizedPassage:false});
     const current=()=>isCurrent()&&(restored?restoredStrollRequestCurrent(restored):sameIdleCycleSource(source,idleCycleSource(actor,true)));let candidate=null,translation=null,preparedTicket=null,prepared=null;
     const protocol={preparedFrameRequired:true,deferred:true,motionKind:'idle-stroll',
@@ -6689,7 +6696,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     },prepareResources,signal,protocol);
   };
   const startNativeIdleCycleAfterGpuQuiescence=({actorId,getPublication,prepareResources,signal=null}={},isCurrent=()=>true)=>{
-    if(typeof prepareResources!=='function'||signal!==null&&(typeof signal?.addEventListener!=='function'||typeof signal?.removeEventListener!=='function'))throw TypeError('Native Idle cycle requires retained resource preparation');
+    requireMotionPreparation(prepareResources,signal);
     const actor=typeof actorId==='number'?actorId:numericId(actorId),source=idleCycleSource(actor);if(!source||!isCurrent())return Promise.resolve({status:'unsupported',authorizedAutonomy:false,authorizedPassage:false});
     const current=()=>isCurrent()&&sameIdleCycleSource(source,idleCycleSource(actor));let candidate=null,translation=null,preparedTicket=null;
     const protocol={preparedFrameRequired:true,deferred:true,motionKind:'idle-cycle',
@@ -6705,7 +6712,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     },prepareResources,signal,protocol);
   };
   const startNativeInitialIdleBodyAfterGpuQuiescence=({actorId,getPublication,prepareResources,signal=null,stationaryTaskNavigation=null,cancelTask=null,returnStoppedTaskToIdle=false,atCommitBoundary=null}={})=>{
-    if(typeof prepareResources!=='function'||signal!==null&&(typeof signal?.addEventListener!=='function'||typeof signal?.removeEventListener!=='function'))throw TypeError('Native initial Idle body requires retained resource preparation');
+    requireMotionPreparation(prepareResources,signal);
     if(cancelTask&&(stationaryTaskNavigation||typeof cancelTask.valid!=='function'||typeof cancelTask.project!=='function')||atCommitBoundary!==null&&typeof atCommitBoundary!=='function')throw TypeError('Invalid native initial Idle command');
     const cancelling=!!cancelTask||returnStoppedTaskToIdle;
     const actor=typeof actorId==='number'?actorId:numericId(actorId),state=owningState,worker=state?.workers.find(w=>numericId(w.id)===actor),source=stationaryTaskNavigation||cancelling?null:nativeInitialIdleRequestReference(actor);
@@ -6769,7 +6776,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     },prepareResources,signal,protocol);
   };
   const startNativeTaskSettlementAfterGpuQuiescence=({actorId,getPublication,prepareResources,signal=null}={})=>{
-    if(typeof prepareResources!=='function'||signal!==null&&(typeof signal?.addEventListener!=='function'||typeof signal?.removeEventListener!=='function'))throw TypeError('Native settlement requires retained resource preparation');
+    requireMotionPreparation(prepareResources,signal);
     const actor=typeof actorId==='number'?actorId:numericId(actorId),state=owningState,worker=state?.workers.find(w=>numericId(w.id)===actor),crate=state?.crates.find(c=>c.id===worker?.crateId),center=state?.structures.find(c=>c.id===worker?.centerId),preview=state&&prepareCrateDeliveryConsequence(state,worker,crate,center),source=nativeTaskConsequenceBinding(actor);
     if(!preview||preview.status==='returning'&&!preview.home||!source)return Promise.resolve({status:'unsupported',authorizedAutonomy:false,authorizedConsequences:false});
     const current=()=>owningState===state&&state.workers.includes(worker)&&state.crates.includes(crate)&&state.structures.includes(center)&&worker.nativeRouteAdmission==='native-delivery'&&crateDeliveryConsequenceCurrent(state,worker,crate,center,preview);
@@ -6795,7 +6802,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
   const nativeCarryPickupSource=(worker,source)=>source?.reference.request.actionKind==='crate'&&
     prepareNativeCratePickup(owningState,worker,source);
   const startNativeTaskConsequenceAfterGpuQuiescence=({actorId,getPublication,prepareResources,signal=null}={})=>{
-    if(typeof prepareResources!=='function'||signal!==null&&(typeof signal?.addEventListener!=='function'||typeof signal?.removeEventListener!=='function'))throw TypeError('Native consequence requires retained resource preparation');
+    requireMotionPreparation(prepareResources,signal);
     const actor=typeof actorId==='number'?actorId:numericId(actorId),state=owningState,worker=state?.workers.find(w=>numericId(w.id)===actor);
     const restored=worker?.nativeRouteAdmission==='pending-delivery-resources'?restoredDeliveryRequestReference(actor):null;
     const action=restored?null:nativeTaskActionBinding(actor),pickup=nativeCarryPickupSource(worker,action);
@@ -6852,7 +6859,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
   };
   const resumeNativeGateRouteAfterGpuQuiescence=({getPublication,resumeHandle,proposalTicket=null,prepareResources,signal=null,deferredStart=false}={})=>{
     if(typeof deferredStart!=='boolean')throw TypeError('Invalid native resume start policy');
-    if(typeof prepareResources!=='function'||signal!==null&&(typeof signal?.addEventListener!=='function'||typeof signal?.removeEventListener!=='function'))throw TypeError('Native resume requires retained resource preparation');
+    requireMotionPreparation(prepareResources,signal);
     if(wasm.nav_gate_resume_proposal_version?.()!==1)throw Error('Rebuild native resume proposal service');
     let candidate=null,translation=null;
     const stage=()=>{
@@ -6882,7 +6889,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
   // Genuine first assignment: one retained packet, current native revalidation,
   // and the source-owned bound origin; no fabricated suspension or sequence.
   const startNativeTaskRouteAfterGpuQuiescence=({getPublication,request,policy,prepareResources,signal=null}={})=>{
-    if(typeof prepareResources!=='function'||signal!==null&&(typeof signal?.addEventListener!=='function'||typeof signal?.removeEventListener!=='function'))throw TypeError('First task requires retained resource preparation');
+    requireMotionPreparation(prepareResources,signal);
     let candidate=null,translation=null,preparedTicket=null,prepared=null;
     const protocol={preparedFrameRequired:true,deferred:true,motionKind:'task-start',
       retained(session,ticket){if(wasm.nav_intent_barrier_proposal_ticket()!==1)return false;const t=new Float64Array(wasm.memory.buffer,wasm.nav_intent_barrier_proposal_ticket_ptr(),6);return t[0]===session&&t[1]===ticket&&t[5]===14;},
@@ -6907,7 +6914,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
   };
   const startNativeTaskActionAfterGpuQuiescence=({getPublication,request,prepareResources,signal=null}={})=>{
     request=copyNativeTaskActionRequest(request);
-    if(typeof prepareResources!=='function'||signal!==null&&(typeof signal?.addEventListener!=='function'||typeof signal?.removeEventListener!=='function'))throw TypeError('Native action requires retained resource preparation');
+    requireMotionPreparation(prepareResources,signal);
     let candidate=null,translation=null,preparedTicket=null;
     const protocol={preparedFrameRequired:true,deferred:true,motionKind:'task-action',
       retained(session,ticket){if(wasm.nav_intent_barrier_proposal_ticket()!==1)return false;const t=new Float64Array(wasm.memory.buffer,wasm.nav_intent_barrier_proposal_ticket_ptr(),6);return t[0]===session&&t[1]===ticket&&t[5]===15;},
@@ -8421,7 +8428,7 @@ export function createEventDrivenTaskPlanner(session,{presentation='draw',qualif
   const stopNativeTaskForHomeAfterGpuQuiescence=async options=>{
     const owner=bridge.authorityEpoch,source=nativeTaskRouteStopRequest(options.actorId),identity=JSON.stringify(source);
     if(!source)return {status:'unsupported',authorizedAutonomy:false,authorizedPassage:false};
-    const result=await bridge.stopNativeTaskRouteAfterGpuQuiescence({...options,prepareResources:args=>{
+    const result=await bridge.stopNativeTaskRouteAfterGpuQuiescence({...options,prepareResources:options.prepareResources===null?null:args=>{
       if(JSON.stringify(nativeTaskRouteStopRequest(options.actorId))!==identity)throw Error('Native Task stop source changed');
       return options.prepareResources(args);
     }});

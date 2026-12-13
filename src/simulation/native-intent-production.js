@@ -64,12 +64,14 @@ export function createNativeIntentProduction({state,planner,presentation='draw',
  function next(onlyActor=null){
   for(const actorId of rejectedRuins.keys())if(!state.workers.some(w=>w.id===actorId&&w.nativeRouteAdmission==='native-action'))rejectedRuins.delete(actorId);
   const animal=nextAnimal(onlyActor,onlyActor===null?blockedCropActors:null);
-  if(animal)return animal;
+  return animal??nextWorker(onlyActor);
+ }
+ function nextWorker(onlyActor,attempted=null){
   const workers=state.workers,start=onlyActor===null?(workers.findIndex(w=>w.id===last?.actorId)+1)%Math.max(1,workers.length):0;
   for(let i=0;i<workers.length;i++){
    const worker=workers[(start+i)%workers.length];
    const actorId=worker.id,marker=worker.nativeRouteAdmission;
-   if(onlyActor!==null&&actorId!==onlyActor)continue;
+   if(onlyActor!==null&&actorId!==onlyActor||attempted?.has(actorId))continue;
    if(marker==='pending-farm-flight-restore'&&planner.nativeFarmArrivalRequestReference(actorId))return {actorId,kind:'farm-arrival',operation:'startNativeFarmArrivalAfterGpuQuiescence',prepare:'prepareNativeFarmArrivalResources'};
    if(marker==='pending-farm-arrival-resources'&&planner.nativeFarmArrivalRequestReference?.(actorId))return {actorId,kind:'farm-arrival',operation:'startNativeFarmArrivalAfterGpuQuiescence',prepare:'prepareNativeFarmArrivalResources',urgent:!worker.raidReturn&&urgentWork(state,worker)};
    if(flightStopMarkers.has(marker)){
@@ -168,7 +170,7 @@ export function createNativeIntentProduction({state,planner,presentation='draw',
  }
  function reportError(error){fault=String(error?.message??error);try{onError(error);}catch{}}
  function wake(retryActor=null){try{return dispatch(retryActor);}catch(error){if(!closed)reportError(error);return Promise.resolve(null);}}
- function dispatch(retryActor){
+ function dispatch(retryActor,selected=null){
   if(closed||fault)return Promise.resolve(null);
   if(active){
    if(active.awaitingPresentation)return active.promise;
@@ -186,7 +188,8 @@ export function createNativeIntentProduction({state,planner,presentation='draw',
   const minSequence=publicationSequence();
   const boundary=detached?state.elapsed:minSequence;
   if(blockedCropBoundary!==boundary){blockedCropBoundary=boundary;blockedCropActors.clear();}
-  const request=next(retryActor)??(retryActor===null?null:next());if(!request)return Promise.resolve(null);
+  const request=selected??next(retryActor)??(retryActor===null?null:next());
+  if(!request)return Promise.resolve(null);
   beforeDispatch?.();
   if(request.kind==='animal-crop-route'||request.kind==='animal-crop-strike')restoredTurn=null;
   const wakeKey=request.kind==='ruined-wall-repair'?ruinedWallWakeKey?.(request.actorId):undefined;
@@ -197,8 +200,8 @@ export function createNativeIntentProduction({state,planner,presentation='draw',
     protectedDeliveryRestoreSource(request.kind,request.actorId)??
     protectedStoppedHomeSource(request.kind,request.actorId)??recoverableEncounterFlightSource(request.kind,request.actorId)??recoverableCropWaveRequest(request.kind,request.actorId)??
     (request.kind==='animal-crop-route'?recoverableGuardianExitSource(request.actorId):null);
-  const protectsSource=recoverableSource()===transaction.source;
-  const cropWaveRoute=request.kind==='animal-crop-route'&&Number.isSafeInteger(request.requestSequence)&&
+  const protectsSource=!detached&&recoverableSource()===transaction.source;
+  const cropWaveRoute=!detached&&request.kind==='animal-crop-route'&&Number.isSafeInteger(request.requestSequence)&&
     recoverableCropWaveRequest(request.kind,request.actorId)===transaction.source;
   const farmFlightStop=request.kind==='farm-arrival-stop'&&request.operation==='stopForRaidFlight';
   const confirmFarmStop=farmFlightStop&&confirmFarmBirthStop(request.actorId);
@@ -401,7 +404,33 @@ export function createNativeIntentProduction({state,planner,presentation='draw',
   if(!deferWake)wake(actorId&&protectedCivilSuccessorSource('ruined-wall-repair',actorId)===interrupted.source?actorId:null);
   return true;
  }
- return {wake,quiesce,resume,isQuiesced:receipt=>!closed&&!fault&&quiescence?.settled===true&&quiescence.receipt===receipt,
+ // Service the native requests at this clock before consuming the next
+ // logical step. A blocked actor cannot keep its peers from advancing.
+ function settleWorkers(){
+  if(presentation!=='none'||!state.workers.length||quiescence||!terrainReady())return;
+  if(closed||fault)throw Error(fault??'Native production closed');
+  if(active)return active.promise.then(settleWorkers);
+  const first=nextWorker(null);
+  if(!first)return;
+  return (async()=>{
+   const attempted=new Set();
+   for(let request=first;request;request=nextWorker(null,attempted)){
+    attempted.add(request.actorId);
+    await dispatch(null,request);
+    if(closed||fault)throw Error(fault??'Native production closed');
+   }
+  })();
+ }
+ function afterPublication(){
+  if(presentation==='draw')return wake();
+  // Local worker admissions belong to the enclosing command. Never start a
+  // second worker transaction in the background after returning its snapshot.
+  if(!active&&state.raid){
+   const animal=nextAnimal(null,state.elapsed===blockedCropBoundary?blockedCropActors:null);
+   if(animal)return dispatch(null,animal);
+  }
+ }
+ return {wake,afterPublication,settleWorkers,quiesce,resume,isQuiesced:receipt=>!closed&&!fault&&quiescence?.settled===true&&quiescence.receipt===receipt,
  // Reacquiring the saved leases changes 'last' without spending a live
  // turn. Keep the pending cursor separate from the publication receipt.
  restoreAnimalTurn(id){restoredTurn=id??null;},

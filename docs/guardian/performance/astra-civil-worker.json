@@ -1,0 +1,87 @@
+{
+  "audit": "node tools/guardian/audit-astra-motion.mjs --civil",
+  "fixture": "sabana714-d3-before-paid-harvest",
+  "browser": "Edge",
+  "args": [
+    "--disable-gpu"
+  ],
+  "presentation": "none",
+  "timeStepSeconds": 0.1,
+  "scope": "Local Vite browser Worker, sequential cold clients under concurrent CPU regression. Timings include messaging and serialization, exclude initialization. Not a cadence benchmark.",
+  "runs": [
+    {
+      "steps": 64,
+      "commands": 8,
+      "end": 1251.1999999994164,
+      "picked": {
+        "id": "event-54",
+        "type": "CropPicked",
+        "workerId": "worker-16",
+        "targetId": "plant-3",
+        "crateId": "crate-18",
+        "simulationTime": 1233.5999999994324,
+        "presentation": {
+          "x": 87,
+          "z": -7
+        }
+      },
+      "delivered": {
+        "id": "event-55",
+        "type": "CrateDelivered",
+        "workerId": "worker-16",
+        "targetId": "crate-18",
+        "species": "platano",
+        "multiplyIncome": {
+          "n": "0",
+          "d": "1"
+        },
+        "simulationTime": 1237.6999999994287
+      },
+      "credit": {
+        "n": "321",
+        "d": "1"
+      },
+      "final": "native-idle",
+      "totalMs": 1161.5249999761581,
+      "p95Ms": 262.7699999958277,
+      "maxMs": 262.7699999958277
+    },
+    {
+      "steps": 1,
+      "commands": 512,
+      "end": 1251.1999999994164,
+      "picked": {
+        "id": "event-54",
+        "type": "CropPicked",
+        "workerId": "worker-16",
+        "targetId": "plant-3",
+        "crateId": "crate-18",
+        "simulationTime": 1233.5999999994324,
+        "presentation": {
+          "x": 87,
+          "z": -7
+        }
+      },
+      "delivered": {
+        "id": "event-55",
+        "type": "CrateDelivered",
+        "workerId": "worker-16",
+        "targetId": "crate-18",
+        "species": "platano",
+        "multiplyIncome": {
+          "n": "0",
+          "d": "1"
+        },
+        "simulationTime": 1237.6999999994287
+      },
+      "credit": {
+        "n": "321",
+        "d": "1"
+      },
+      "final": "native-idle",
+      "totalMs": 1387.4700001776218,
+      "p95Ms": 5.104999989271164,
+      "maxMs": 23.174999997019768
+    }
+  ]
+}

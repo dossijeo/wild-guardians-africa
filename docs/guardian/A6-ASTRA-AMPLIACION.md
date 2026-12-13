@@ -993,3 +993,41 @@ reutiliza la misma transformación y fase de clip que el roster WebGPU.
 El visor pasivo está disponible para los programas animales 26 y 27 del
 perfil de W31. Quedan la presentación de escena completa, demás acciones,
 cambios de terreno y eliminación progresiva de las esperas del cliente.
+
+## W33 · Jornadas civiles sin preparación gráfica
+
+**Antes.** En el perfil sin Draw, contratar en Sabana o reanudar la marcha de
+Manglares fallaba al exigir el preparador de Farm. Los dos contratados del
+guardado de Sabana fallaban ya en la primera solicitud de Idle. Después de
+habilitar la marcha, una Empalizada quedaba siempre abierta porque el cierre
+desatendido aún exigía el puerto gráfico.
+
+**Cambio.** La comprobación de preparación de movimientos se comparte entre
+las entradas del puente. En el perfil autónomo el productor atiende a los
+trabajadores en los pasos lógicos del lote y usa la misma propuesta, cuerpo,
+revalidación y compromiso del motor nativo. Una negativa espacial deja turno
+a los demás. Se valida el curso de la hoja antes de confirmar el movimiento,
+también sin preparador. El cierre conserva las comprobaciones de ocupación,
+geometría, reloj y turno del trabajador.
+
+**Comprobación.** En [Edge sin GPU](performance/astra-civil-worker.json),
+`node tools/guardian/audit-astra-motion.mjs --civil` ejecutó 512 pasos de
+0,1 s en bloques de 64 y de uno. Desde el contrato de Sabana en t1200 ambas
+partidas recolectaron una caja, la entregaron una vez, abonaron 321 monedas
+y alcanzaron Idle. Los costes incluyen mensajes y copias con otras pruebas
+activas. No son un presupuesto de fotograma. En Node, la recarga desde
+disco durante Carry conservó la misma caja, incluida una pausa. El guardado
+con portador ajeno fue rechazado.
+
+Dos contratos de Sabana completaron Home. El contraste independiente volvió
+a cargar al trabajador 8 en tránsito y al 6 en Idle a t260,40. Ambos estaban
+refugiados en t342. En Manglares el primer avance reanudó una hoja en marcha,
+se atravesó abierta, se detuvo el reloj durante el cierre y se llegó a
+WaterSatisfied e Idle. Pasaron 8/8 pruebas de simulación autónoma y control,
+513/513 de regresión de movimiento civil y producción, el build Worker y la
+lectura de fases de W32 en NVIDIA. Sin cambios binarios.
+
+**Pendiente.** Al continuar la jornada hasta la incursión, fuera de las
+oleadas aún influía el final del lote en la solicitud del siguiente movimiento
+animal. Siguen abiertos el cliente gráfico habitual, los cruces más complejos,
+cierres con varios cuerpos, mutaciones y la presentación pasiva de trabajadores.

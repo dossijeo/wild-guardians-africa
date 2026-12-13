@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
@@ -134,7 +135,7 @@ for(const mode of ['none','draw'])test('saved mixed wave spends each remaining c
  },state);
 });
 
-async function waveWorker(t){
+async function simulationWorker(t,snapshot=disk('gran-rio712-pressure-center-strike')){
  const {build}=await import('esbuild');
  const {Worker}=await import('node:worker_threads');
  const {createSimulationAuthorityClient}=await import('../src/simulation/simulation-authority-client.js');
@@ -157,8 +158,7 @@ async function waveWorker(t){
   thread.on('error',error=>wrapper.onerror?.({message:error.message}));
   return wrapper;
  }
- const snapshot=disk('gran-rio712-pressure-center-strike');
- const client=createSimulationAuthorityClient({...savedNativeAuthorityOptions(snapshot),session:'no-renderer',snapshot,workerFactory,presentation:'none',dynamicPhysics:true});
+ const client=createSimulationAuthorityClient({...savedNativeAuthorityOptions(snapshot),session:'no-renderer',snapshot,workerFactory,nativeAuthorityCheckpoints:true,presentation:'none',dynamicPhysics:true});
  t.after(()=>client.dispose());
  await client.ready;
  const submit=command=>client.submit(command).result;
@@ -166,7 +166,7 @@ async function waveWorker(t){
 }
 
 test('production Worker restores and finishes a wave from commands alone, with no Draw channels',async t=>{
- const {submit,snapshot}=await waveWorker(t);
+ const {submit,snapshot}=await simulationWorker(t);
  const start=await submit({kind:'snapshot'});
  await submit({kind:'pause',reason:'menu'});
  assert.equal((await submit(step)).elapsed,start.elapsed);
@@ -175,7 +175,7 @@ test('production Worker restores and finishes a wave from commands alone, with n
 });
 
 test('a late viewer receives current native programs and a slow rig never delays or resurrects an attack',{timeout:60000},async t=>{
- const {client,submit,snapshot}=await waveWorker(t);
+ const {client,submit,snapshot}=await simulationWorker(t);
  const {createAnimalMotionView}=await import('../src/rendering/animal-motion-view.js');
  const {createSpatialGameSession}=await import('../src/world/wild-engine/spatial-game-session.js');
  const {createWebGpuTerrainResidency}=await import('../src/rendering/webgpu-terrain-residency.js');
@@ -277,4 +277,108 @@ test('a late viewer receives current native programs and a slow rig never delays
  await until(()=>fresh.length>1);
  assert.deepEqual(fresh[1].actors,[]);
  assert.deepEqual(faults,[]);
+});
+
+test('native hire, harvest and delivery survive a disk restart without any renderer',{timeout:90000},async t=>{
+ const snapshot=disk('sabana714-d3-before-paid-harvest');
+ const {submit}=await simulationWorker(t,snapshot);
+ const options=savedNativeAuthorityOptions(snapshot);
+ await submit({kind:'setNavigationView',view:options.navigationView});
+ const hired=await submit({kind:'hire',id:'third-paid-turn',selection:{youngMale:1}});
+ assert.equal(hired.events.filter(e=>e.type==='HiringConfirmed').length,1);
+ const worker=JSON.parse(hired.snapshot).workers[0];
+ assert.equal(worker.nativeRouteAdmission,'native-farm-arrival');
+ const events=[],seen=new Set();
+ const batch={...step,steps:8};
+ async function advance(run){
+  const r=await run(batch);
+  assert.equal(r.stepsExecuted,batch.steps);
+  assert.deepEqual(r.residency.missing,[]);
+  assert.equal(r.centerMotionPublication,undefined);
+  events.push(...r.events);
+  const state=JSON.parse(r.snapshot);
+  seen.add(state.workers[0].nativeRouteAdmission);
+  return state;
+ }
+ for(let i=0;i<80&&!seen.has('native-delivery');i++)await advance(submit);
+ assert(seen.has('native-task')&&seen.has('native-action')&&seen.has('native-delivery'));
+ const cut=await submit({kind:'snapshot',nativeAuthorityCheckpoint:true});
+ const optionsForDisk={slotId:JSON.parse(snapshot).slotId,policy:{nativeAuthority:true},savedAt:1};
+ const saved=prepareWorkerCheckpoint(cut,optionsForDisk);
+ assert(saved.saved);
+ const crate=saved.state.crates.find(c=>c.carrierId===worker.id);
+ assert(crate&&!crate.delivered);
+ const forged=JSON.parse(cut.snapshot);
+ forged.crates.find(c=>c.id===crate.id).carrierId='worker-999';
+ assert.throws(()=>prepareWorkerCheckpoint({...cut,snapshot:JSON.stringify(forged)},optionsForDisk));
+ const restored=await simulationWorker(t,JSON.stringify(saved.state));
+ const start=await restored.submit({kind:'snapshot'});
+ assert.equal(start.elapsed,cut.elapsed);
+ const paused=await restored.submit({kind:'pause',reason:'menu'});
+ assert.equal((await restored.submit(batch)).elapsed,paused.elapsed);
+ await restored.submit({kind:'resume',reason:'menu'});
+ let end;
+ for(let i=0;i<40&&!seen.has('native-idle');i++)end=await advance(restored.submit);
+ assert(seen.has('native-idle'));
+ assert.equal(end.workers[0].crateId,null);
+ assert.deepEqual(events.filter(e=>e.type==='CropPicked').map(e=>e.crateId),[crate.id]);
+ assert.deepEqual(events.filter(e=>e.type==='CrateDelivered').map(e=>e.targetId),[crate.id]);
+ // Game settles fractional crop values to whole coins, rounding up.
+ assert.deepEqual(crate.value,{n:'1602',d:'5'});
+ assert.deepEqual(end.ledger.entries['deliver:'+crate.id],{n:'321',d:'1'});
+ assert.equal(BigInt(end.ledger.balance.n)-BigInt(saved.state.ledger.balance.n),321n);
+});
+
+test('all paid workers can start at the same clock and finish their own shifts without Draw',{timeout:90000},async t=>{
+ const saved=disk('sabana714-d1-two-paid-workers-before-home');
+ const {authority,dispatch}=await simulation(saved);
+ t.after(()=>authority.dispose());
+ const initial=JSON.parse((await dispatch({kind:'snapshot'})).snapshot);
+ assert.equal(initial.workers.length,2);
+ assert(initial.workers.every(w=>w.nativeRouteAdmission==='native-idle'));
+ await dispatch({kind:'setNavigationView',view:savedNativeAuthorityOptions(saved).navigationView});
+ const routes=new Set(),home=new Set();
+ for(let i=0;i<240&&home.size<initial.workers.length;i++){
+  const result=await dispatch({...step,seconds:.05,steps:8,nightFastForward:true});
+  for(const key of result.residency.missing)await dispatch({kind:'addChunk',key});
+  const state=JSON.parse(result.snapshot);
+  for(const w of state.workers){
+   if(w.nativeRouteAdmission==='native-home')routes.add(w.id);
+   if(w.status==='home')home.add(w.id);
+  }
+  assert.equal(authority.nativeIntentProductionStatus().phase,'idle');
+ }
+ assert.deepEqual(routes,new Set(initial.workers.map(w=>w.id)));
+ assert.deepEqual(home,routes);
+});
+
+test('the first advance resumes a civil gate crossing, closes the leaf and permits work without Draw',{timeout:90000},async t=>{
+ const saved=disk('manglares712-civil-farm-palisade');
+ const {authority,dispatch}=await simulation(saved);
+ t.after(()=>authority.dispose());
+ let crossed=false,closed=false,paused=false,worked=false,idle=false;
+ for(let i=0;i<600;i++){
+  const result=await dispatch({...step,steps:crossed&&!closed?1:8});
+  assert(result.stepsExecuted>0);
+  assert.deepEqual(result.residency.missing,[]);
+  const state=JSON.parse(result.snapshot);
+  const worker=state.workers[0],gate=state.structures.find(s=>s.id==='structure-5');
+  if(!crossed&&worker.x>gate.x+1){
+   assert.equal(gate.gateOpen,1);
+   crossed=true;
+  }
+  if(crossed&&!paused&&gate.gateOpen>0&&gate.gateOpen<1){
+   await dispatch({kind:'pause',reason:'menu'});
+   const frozen=await dispatch({...step,steps:8});
+   assert.equal(frozen.elapsed,result.elapsed);
+   assert.equal(JSON.parse(frozen.snapshot).structures.find(s=>s.id===gate.id).gateOpen,gate.gateOpen);
+   await dispatch({kind:'resume',reason:'menu'});
+   paused=true;
+  }
+  if(crossed&&gate.gateOpen===0)closed=true;
+  if(result.events.some(e=>e.type==='WaterSatisfied'&&e.workerId===worker.id))worked=true;
+  if(worked&&worker.nativeRouteAdmission==='native-idle'){idle=true;break;}
+ }
+ assert(crossed&&paused&&closed&&worked&&idle);
+ assert.equal(authority.nativeIntentProductionStatus().fault,null);
 });

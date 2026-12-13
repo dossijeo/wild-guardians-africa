@@ -31,7 +31,7 @@ function projectedStopProfile(codec,name,{templateField,bindingField,releaseFiel
 }
 function cropProfile(kind,suffix,releaseField){
  const templateField='preparedAnimalCrop'+suffix+'Template',bindingField='nativeAnimalCrop'+suffix+'Binding',versionField='nativeAnimalCrop'+suffix+'Version';
- return Object.freeze({supportsSimulationOnly:true,proposalKind:kind===26?'native-animal-crop-route-proposal':'native-animal-crop-strike-proposal',templateField,bindingField,releaseField,
+ return Object.freeze({proposalKind:kind===26?'native-animal-crop-route-proposal':'native-animal-crop-strike-proposal',templateField,bindingField,releaseField,
    reference:value=>copyNativeAnimalCropReference(value.reference,kind),sameReference:sameNativeAnimalCropReference,
    compatible:translation=>translation.compatible===true,
    receiptCompatible:(receipt,prepared)=>receipt[versionField]===1&&sameNativeAnimalCropReference(receipt[templateField],prepared),
@@ -43,7 +43,7 @@ function cropProfile(kind,suffix,releaseField){
 const profiles=Object.freeze({
  'animal-crop-route':cropProfile(26,'Route','nativeAnimalCropRoutes'),
  'animal-crop-strike':cropProfile(27,'Strike','nativeAnimalCropStrikes'),
-  'barrier-addition':Object.freeze({
+  'barrier-addition':Object.freeze({requiresScene:true,
     proposalKind:'native-barrier-addition-proposal',templateField:'preparedBarrierAdditionTemplate',bindingField:'nativeBarrierAdditionBinding',releaseField:'nativeBarrierAdditions',
     reference:nativeBarrierAdditionReferenceFromProposal,sameReference:sameNativeBarrierAdditionReference,compatible:translation=>translation.sameResourceOwners===true,
     receiptCompatible:(receipt,prepared)=>receipt.nativeBarrierAdditionVersion===1&&sameNativeBarrierAdditionReference(receipt.preparedBarrierAdditionTemplate,prepared),

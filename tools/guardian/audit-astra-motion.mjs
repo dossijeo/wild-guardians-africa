@@ -4,18 +4,49 @@ import {resolve} from 'node:path';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 const {chromium}=createRequire(import.meta.url)(resolve(process.env.PLAYWRIGHT_CORE??'.cache/microevent-qa/node_modules/playwright-core'));
-const snapshot=gunzipSync(readFileSync('tests/fixtures/gran-rio712-pressure-center-strike.json.gz')).toString();
+const civil=process.argv.includes('--civil');
+const fixture=civil?'sabana714-d3-before-paid-harvest':'gran-rio712-pressure-center-strike';
+const snapshot=gunzipSync(readFileSync('tests/fixtures/'+fixture+'.json.gz')).toString();
 const server=await createServer({cacheDir:'.cache/astra-vite-motion',optimizeDeps:{noDiscovery:true,include:['three','three/webgpu','three/tsl','three/src/math/Matrix4.js','three/src/math/Vector3.js','three/src/constants.js','three/src/math/Frustum.js','three/src/nodes/core/NodeUtils.js','three/src/math/Quaternion.js','three/addons/libs/ktx-parse.module.js']},server:{host:'127.0.0.1',port:5374,hmr:false},
  plugins:[{name:'audit',configureServer(s){s.middlewares.use('/probe.html',(_,res)=>{res.setHeader('content-type','text/html');res.end('<!doctype html><link rel="icon" href="data:,"><title>Animal motion</title>');});}}]});
 let browser;
 try{
  await server.listen();
- browser=await chromium.launch({channel:'msedge',headless:true,args:['--enable-unsafe-webgpu']});
+ browser=await chromium.launch({channel:'msedge',headless:true,args:[civil?'--disable-gpu':'--enable-unsafe-webgpu']});
  const page=await browser.newPage();
  page.on('pageerror',e=>console.error(e.message));
  page.on('console',e=>{if(e.type()==='error')console.error(e.text().slice(0,600));});
  await page.goto(server.resolvedUrls.local[0]+'probe.html');
- const result=await page.evaluate(async data=>Promise.race([
+ const result=civil?await page.evaluate(async snapshot=>{
+  const {createSimulationAuthorityClient}=await import('/src/simulation/simulation-authority-client.js');
+  const {savedNativeAuthorityOptions}=await import('/src/simulation/native-authority-checkpoint.js');
+  const results=[];
+  for(const steps of [64,1]){
+   const options=savedNativeAuthorityOptions(snapshot);
+   const client=createSimulationAuthorityClient({...options,session:'civil',snapshot,presentation:'none',dynamicPhysics:true});
+   const submit=command=>client.submit(command).result;
+   try{
+    await client.ready;
+    await submit({kind:'setNavigationView',view:options.navigationView});
+    const r=await submit({kind:'hire',id:'third-paid-turn',selection:{youngMale:1}});
+    const timings=[],events=[...r.events];let state;
+    for(let i=0;i<512/steps;i++){
+     const at=performance.now();
+     const q=await submit({kind:'advance',steps,seconds:.1,nightFastForward:false});
+     timings.push(performance.now()-at);
+     if(q.stepsExecuted!==steps||q.centerMotionPublication||q.motionDemand)throw Error('Incomplete step');
+     events.push(...q.events);state=JSON.parse(q.snapshot);
+    }
+    const picks=events.filter(e=>e.type==='CropPicked'),deliveries=events.filter(e=>e.type==='CrateDelivered');
+    const credit=state.ledger.entries['deliver:'+picks[0]?.crateId];
+    if(picks.length!==1||deliveries.length!==1||deliveries[0].targetId!==picks[0].crateId||credit?.n!=='321'||credit.d!=='1')throw Error('Unexpected outcome '+JSON.stringify(events));
+    timings.sort((a,b)=>a-b);
+    results.push({steps,commands:timings.length,end:state.elapsed,picked:picks[0],delivered:deliveries[0],credit,final:state.workers[0].nativeRouteAdmission,
+     totalMs:timings.reduce((a,b)=>a+b),p95Ms:timings[Math.floor(timings.length*.95)],maxMs:timings.at(-1)});
+   }finally{client.dispose();}
+  }
+  return results;
+ },snapshot):await page.evaluate(async data=>Promise.race([
   new Promise((resolve,reject)=>{
    const worker=new Worker('/tests/browser/animal-motion-webgpu.js',{type:'module'});
    worker.onmessage=({data})=>{worker.terminate();if(data.error)reject(Error(data.error));else resolve(data.result);};
