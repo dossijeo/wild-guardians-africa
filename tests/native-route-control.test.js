@@ -130,6 +130,29 @@ test('shared ruin proves the exact pending retreats separately from acquired Dra
    assert.equal(control.centerRuinStationaryMembersCurrent(other),false);
  }
 });
+test('center removal keeps the waiting pose, its origin and exit separate from pending assignments',()=>{
+ const body={actorId:7,bodyId:2,x:4,z:50,exitX:4,exitZ:55,radius:1.1,yaw:0,phase:0,at:9};
+ const waiting={raidSpawnSequence:5,centerId:4,centerX:60,centerZ:0,bodies:[body]};
+ const pending={version:1,authorityEpoch:'authority-a',nativeSession:1,purpose:'retreat',actorId:8,bodyId:3,
+  requestSequence:1,x:8,z:60,yaw:0,phase:4,radius:1.1,targetX:8,targetZ:110,targetId:null,centerId:null,centerX:null,centerZ:null};
+ const previous={version:1,authorityEpoch:'authority-a',nativeSession:1,ticket:1,effectiveTime:10};
+ const proposal={boundary:{...previous,ticket:2},previous,initialClock:1,intent:1,center:'structure-4',polygon:9,
+  end:10.02,footprint:Array(48).fill(1),revisions:[1,2,3],retreatPeers:[],pendingRoutes:[pending],
+  waiting:{raidSpawnSequence:5,bodies:[{...body,since:9.02,quota:3}]}};
+ const control=createNativeRouteControl({authorityEpoch:'authority-a',initialTime:10,initialSequence:1,initialNativeSession:1,
+  pendingAnimalCropCohort:{version:2,at:10,requests:[pending],waiting}});
+ control.acceptClock(clock());
+ const matches=value=>control.centerRuinStationaryMembersCurrent(centerSource(value));
+ assert(matches(proposal));
+ assert(!matches({...proposal,waiting:undefined}));
+ assert(!matches({...proposal,waiting:{...proposal.waiting,raidSpawnSequence:6}}));
+ for(const change of [{actorId:9},{bodyId:5},{x:4.1},{at:8.99},{radius:1.2},{yaw:.1},{exitZ:56}]){
+  const copy=structuredClone(proposal);
+  Object.assign(copy.waiting.bodies[0],change);
+  assert(!matches(copy));
+ }
+});
+
 test('a live crop wave publishes its complete ordered census before the clock covers it',()=>{
   const control=createNativeRouteControl({authorityEpoch:'authority-a',initialTime:10});
   control.acceptClock(clock(1,10,{intentSequence:0}));

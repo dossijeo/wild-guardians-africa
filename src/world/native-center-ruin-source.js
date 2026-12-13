@@ -1,5 +1,5 @@
 import {copyNativeWorldBoundary,sameNativeWorldBoundary} from './native-world-boundary.js';
-import {copyNativeAnimalCropAttestation,copyPendingAnimalCrop,consistentWaveCenters} from './native-animal-crop-resource.js';
+import {copyNativeAnimalCropAttestation,copyPendingAnimalCrop,consistentWaveCenters,copyAnimalWaveWaiters} from './native-animal-crop-resource.js';
 import {copyNativeHomeRouteAttestation} from './native-home-route.js';
 import {copyNativeHomeArrivalAttestation} from './native-home-arrival.js';
 import {CENTER_GEOMETRIES} from './center-geometries.js';
@@ -16,7 +16,7 @@ export function centerSource(s){
  const peers=s?.retreatPeers,wave=peers!==undefined,strikePeers=s?.strikePeers,approachPeers=s?.approachPeers;
  const pending=s?.pendingRoutes,finished=s?.finishedStrikes;
  const stationary=!fields.length&&wave&&peers?.length===0&&strikePeers===undefined&&approachPeers===undefined&&
-   (pending?.length>0||finished?.length>0);
+   (pending?.length>0||finished?.length>0||s?.waiting?.bodies?.length>0);
  if(fields.length!==1&&!stationary)throw Error('Invalid center removal source');
  if(approachPeers!==undefined&&(!wave||!Array.isArray(approachPeers)||!approachPeers.length||approachPeers.length>=64))
    throw Error('Invalid center removal approach cohort');
@@ -37,6 +37,8 @@ export function centerSource(s){
  const requests=pending===undefined?null:Object.freeze(pending.map(copyPendingAnimalCrop));
  const terminal=finished===undefined?null:Object.freeze(finished.map(value=>Object.freeze({
    proof:copyNativeAnimalCropAttestation(value?.proof,27),at:value?.at})));
+ if(s.waiting!==undefined&&!wave)throw Error('Unexpected waiting bodies outside center removal wave');
+ let waiting;
  const gateIds=s.retainedGateIds;
  const retained=gateIds!==undefined;
  if(retained&&(!Array.isArray(gateIds)||!gateIds.length||gateIds.length>1024||
@@ -77,6 +79,11 @@ export function centerSource(s){
       owners.some(owner=>owner.assignmentSequence>s.intent||
         !(sameNativeWorldBoundary(owner.reference.worldBoundary,previous)||precedes(owner.reference.worldBoundary,previous))))
      throw Error('Invalid center removal wave owner');
+   if(s.waiting!==undefined){
+     const existing=[...owners.map(owner=>owner.reference),...(requests??[]),...(terminal??[]).map(row=>row.proof.reference)];
+     waiting=copyAnimalWaveWaiters(s.waiting,existing,boundary.effectiveTime,{recovery:true});
+     if(waiting.bodies.some((row,i)=>i&&row.actorId<=waiting.bodies[i-1].actorId))throw Error('Unordered center removal waiting bodies');
+   }
    const actors=new Set(owners.map(owner=>owner.reference.actorId));
    const bodies=new Set(owners.map(owner=>owner.reference.bodyId));
    const sequences=new Set(owners.map(owner=>owner.assignmentSequence));
@@ -110,7 +117,7 @@ export function centerSource(s){
    !wave&&field!=='approach'&&s.end>=route.reference.endTime)throw Error('Invalid center removal source');
  const footprintLength=s.footprint?.length;
  if(!footprintLengths.has(footprintLength))throw Error('Invalid center removal evidence');
- return Object.freeze({boundary,previous,...(route?{[field]:route}:{}),...(wave?{retreatPeers:retreats}:{}),...(approaches?{approachPeers:approaches}:{}),...(strikes?{strikePeers:strikes}:{}),...(requests?{pendingRoutes:requests}:{}),...(terminal?{finishedStrikes:terminal}:{}),...(home?{home}:{}),...(refuge?{refuge}:{}),...(retained?{retainedGateIds:Object.freeze([...gateIds])}:{}),initialClock:s.initialClock,intent:s.intent,
+ return Object.freeze({boundary,previous,...(route?{[field]:route}:{}),...(wave?{retreatPeers:retreats}:{}),...(approaches?{approachPeers:approaches}:{}),...(strikes?{strikePeers:strikes}:{}),...(requests?{pendingRoutes:requests}:{}),...(terminal?{finishedStrikes:terminal}:{}),...(waiting?{waiting}:{}),...(home?{home}:{}),...(refuge?{refuge}:{}),...(retained?{retainedGateIds:Object.freeze([...gateIds])}:{}),initialClock:s.initialClock,intent:s.intent,
    center:s.center,polygon:s.polygon,end:s.end,revisions:copyArray(s.revisions,3,nat),
    footprint:copyArray(s.footprint,footprintLength,x=>Number.isFinite(x)&&x===Math.fround(x))});
 }

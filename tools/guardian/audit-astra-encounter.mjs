@@ -22,10 +22,12 @@ if(gate&&enclosure)throw Error('Choose a single fixture');
 const liveEnclosure=enclosure&&!restoredWave;
 const cancelRig=process.env.QA_CANCEL_RIG==='1';
 if(cancelRig&&!enclosure)throw Error('Use an enclosure fixture to test retirement');
-const wave=gate||enclosure||process.env.QA_WAVE==='1';
+const waiting=process.env.QA_WAVE_WAIT==='1';
+if(waiting&&(gate||enclosure))throw Error('Choose a single wave fixture');
+const wave=gate||enclosure||waiting||process.env.QA_WAVE==='1';
 const fixture=JSON.parse(brotliDecompressSync(readFileSync('tests/fixtures/desert-farm-birth-v7-v11.json.br')));
 const threads = Number(process.env.QA_RETREAT_THREADS ?? 0);
-const expected=wave?JSON.parse(gunzipSync(readFileSync(riverCenter?'tests/fixtures/gran-rio712-pressure-center-strike.json.gz':centers?'tests/fixtures/savanna712-pressure-'+(savedPhase||'centers')+'.json.gz':gateStrike?'tests/fixtures/gran-rio712-pressure-gate-strike.json.gz':restoredWave?'tests/fixtures/desert-pressure-wall-strike.json.gz':gate?'tests/fixtures/gran-rio712-returning-peer.json.gz':
+const expected=wave?JSON.parse(gunzipSync(readFileSync(waiting?'tests/fixtures/savanna-pressure-wait.json.gz':riverCenter?'tests/fixtures/gran-rio712-pressure-center-strike.json.gz':centers?'tests/fixtures/savanna712-pressure-'+(savedPhase||'centers')+'.json.gz':gateStrike?'tests/fixtures/gran-rio712-pressure-gate-strike.json.gz':restoredWave?'tests/fixtures/desert-pressure-wall-strike.json.gz':gate?'tests/fixtures/gran-rio712-returning-peer.json.gz':
  enclosure?'tests/fixtures/desert-pressure-enclosure.json.gz':'tests/fixtures/desert-pressure-purchased.json.gz'))):fixture.at(-1);
 // The regression buys the second center and applies pre-existing damage before birth.
 // The regression checks full snapshot equality with this input, including the native checkpoint.
@@ -111,7 +113,7 @@ function replace(source, replacement) {
 }
 replace('const onConfirmedEvents=(events,settlements=[])=>{', `const onConfirmedEvents=(events,settlements=[])=>{
   if(owner===world&&ownerState===state) for(const event of events)
-    if(['RaidSpawned','StructureHit','StructureRuined','WorkerHit','AnimalLogicalHit','AnimalRetreating','RaidEnded'].includes(event.type)||${gateStrike}&&event.type==='TutorialMessageStarted') window.qaRetreatRecord('event',event);
+    if(['RaidSpawned','StructureHit','StructureRuined','WorkerHit','AnimalLogicalHit','AnimalRetreating','RaidEnded'].includes(event.type)||${waiting}&&event.type==='AnimalLogicalMiss'||${gateStrike}&&event.type==='TutorialMessageStarted') window.qaRetreatRecord('event',event);
 `);
 const startup='if(startup)await publishEncounterMotionStartup({...startup,client:gpuClient,isCurrent});';
 const forceLoss=process.env.QA_LOSE_DRAW==='1';
@@ -262,12 +264,12 @@ const server = await createServer({
         }
         `+rig);
     }
-    if(gate&&pathname.endsWith('/src/app/early-worker-world-services.js')){
+    if((gate||waiting)&&pathname.endsWith('/src/app/early-worker-world-services.js')){
       // Same navigation input as the CPU run, sent via the ordinary camera channel.
       // Rendering still uses the saved camera.
       const point='eye:{...nav.raidView.eye},target:{...nav.raidView.target}';
       assert.equal(_code.split(point).length,2);
-      return _code.replace(point,'eye:{x:83+20*Math.cos(85*Math.PI/180),z:20*Math.sin(85*Math.PI/180)},target:{x:83,z:0}');
+      return _code.replace(point,waiting?'eye:{x:1,z:19},target:{x:0,z:0}':'eye:{x:83+20*Math.cos(85*Math.PI/180),z:20*Math.sin(85*Math.PI/180)},target:{x:83,z:0}');
     }
     if(pathname.endsWith('/src/rendering/remote-webgpu-host.js')){
       let source=process.env.QA_TIMESTAMPS?instrumentHost(_code):_code;
@@ -376,11 +378,11 @@ try {
     }
     const events=receipt.observations.map(o=>o.details);
     const born=events.filter(e=>e.type==='RaidSpawned');
-    const hits=events.filter(e=>e.type==='AnimalLogicalHit');
+    const hits=events.filter(e=>e.type==='AnimalLogicalHit'||waiting&&e.type==='AnimalLogicalMiss');
     assert.equal(born.length,restoredWave?0:1);
     const actors=restoredWave?expected.raid.animals:born[0].raidFacts.actors;
-    assert.equal(actors.length,gate?1:centers?3:4);
-    const spent=a=>a.hitsRemaining-(collapse==='both'?events.find(e=>e.type==='AnimalRetreating'&&e.targetId===a.id).hitsRemaining:0);
+    assert.equal(actors.length,waiting?11:gate?1:centers?3:4);
+    const spent=a=>a.hitsRemaining-(waiting||collapse==='both'?events.find(e=>e.type==='AnimalRetreating'&&e.targetId===a.id).hitsRemaining:0);
     const budget=actors.reduce((sum,a)=>sum+spent(a),0);
     if(collapse==='both')assert.equal(budget,2);
     assert.equal(hits.length,budget);
@@ -417,6 +419,9 @@ try {
         assert(event.structureHit.hp<event.structureHit.previousHp);
         hp.set(event.targetId,event.structureHit.hp);
       }
+    }else if(waiting){
+      assert.deepEqual(events.filter(e=>e.type==='StructureRuined').map(e=>e.targetId),expected.structures.map(s=>s.id));
+      assert(hits.some(e=>e.type==='AnimalLogicalMiss'&&e.targetId===expected.structures[0].id));
     }else assert.equal(new Set(hits.map(e=>e.targetId)).size,budget);
     assert.deepEqual(events.filter(e=>e.type==='AnimalRetreating').map(e=>e.targetId).sort(),
       actors.filter(a=>a.status!=='retreating').map(a=>a.id).sort());

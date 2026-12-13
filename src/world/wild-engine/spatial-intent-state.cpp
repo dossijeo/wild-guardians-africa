@@ -571,6 +571,7 @@ struct PendingBarrierProposal {
       std::shared_ptr<const NativeAnimalRouteRequest> pending;
       std::shared_ptr<const NativeAnimalStrike> strike;
       std::optional<std::array<double,13>> finishedStrike;
+      std::optional<std::array<double,11>> waiting;
     };
     uint64_t actor,body,slot,generation,assignment,routeTicket;
     double end;
@@ -993,6 +994,12 @@ static bool animalWaveWaitBodyCurrent(const IntentState& s,const IntentState::An
   SpatialBodyView body;
   return spatialReadBody(wait.body,body)&&body.kind==1&&body.flags==1&&body.x==wait.x&&body.z==wait.z&&body.r==wait.radius&&
     !s.reservedBodies.count(wait.body)&&!s.suspendedBodies.count(wait.body);
+}
+static std::optional<std::array<double,11>> animalWaveWaitSnapshot(const IntentState& s,uint64_t actor){
+  const auto found=s.animalWaveWaits.find(actor);
+  if(found==s.animalWaveWaits.end()||s.activeIntents.count(actor)||!animalWaveWaitBodyCurrent(s,found->second))return std::nullopt;
+  const auto& w=found->second;
+  return std::array<double,11>{double(actor),double(w.body),double(w.event),w.at,w.x,w.z,w.radius,w.yaw,w.phase,w.exitX,w.exitZ};
 }
 static bool coldAnimalCohortReady(const IntentState& s){
  if(s.coldAnimalBodies.empty())return true;
@@ -2774,6 +2781,10 @@ static bool centerRuinWaveCurrent(const IntentState& s,const PendingBarrierPropo
     const auto owner=s.liveAnimalWaveBodies.find(member.actor);
     const auto found=s.activeIntents.find(member.actor);
     if(owner==s.liveAnimalWaveBodies.end()||owner->second!=member.body)return false;
+    if(member.waiting){
+      if(member.waiting->at(1)!=double(member.body)||animalWaveWaitSnapshot(s,member.actor)!=member.waiting)return false;
+      continue;
+    }
     if(member.finishedStrike){
       if(found!=s.activeIntents.end()||centerRuinFinishedStrike(s,member.actor,member.body,c.waveCenter)!=member.finishedStrike)
         return false;
@@ -2823,7 +2834,7 @@ static bool centerRuinSourceCurrent(IntentState& s,const PendingBarrierProposal:
     // A restored wave can finish its strikes before any Retreat has started
     // route execution. The exact census already proves each body is held.
     const bool stationary=std::all_of(c.wave.begin(),c.wave.end(),[](const auto& member){
-      return member.pending||member.finishedStrike;
+      return member.pending||member.finishedStrike||member.waiting;
     });
     return (s.executionEnabled||stationary)&&centerRuinWaveCurrent(s,c);
   }
@@ -2921,6 +2932,10 @@ int stageCenterRuinWave(const SpatialWorldProposalInput& input,const SpatialStat
   for(const auto& [actor,body]:s.liveAnimalWaveBodies){
     const auto it=s.activeIntents.find(actor);
     if(it==s.activeIntents.end()){
+      if(const auto wait=animalWaveWaitSnapshot(s,actor)){
+        c.wave.push_back({actor,body,0,0,nullptr,nullptr,nullptr,std::nullopt,wait});
+        continue;
+      }
       const auto finished=centerRuinFinishedStrike(s,actor,body,c.waveCenter);
       if(!finished)return -2;
       c.wave.push_back({actor,body,0,0,nullptr,nullptr,nullptr,finished});
@@ -3106,7 +3121,7 @@ int takeCenterRuin(double session,double ticket,double end,SpatialWorldProposalI
   };
   if(!c.wave.empty()){
     for(const auto& member:c.wave){
-      if(member.pending||member.strike||member.finishedStrike)continue;
+      if(member.pending||member.strike||member.finishedStrike||member.waiting)continue;
       if(!checkAdvance(s.routeSlots[member.slot]))return -2;
     }
   }else if(!c.strike&&!checkAdvance(s.routeSlots[c.slot]))return -2;
@@ -7049,10 +7064,9 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_stage_wave_wait(double session,double event,
 }
 EMSCRIPTEN_KEEPALIVE int nav_animal_wave_wait(double actor){
   auto& s=state();if(!integer(actor))return 0;
-  const auto found=s.animalWaveWaits.find(uint64_t(actor));
-  if(found==s.animalWaveWaits.end()||s.activeIntents.count(found->first)||!animalWaveWaitBodyCurrent(s,found->second))return 0;
-  const auto& w=found->second;
-  s.animalWaveWaitResult={actor,double(w.body),double(w.event),w.at,w.x,w.z,w.radius,w.yaw,w.phase,w.exitX,w.exitZ};
+  const auto wait=animalWaveWaitSnapshot(s,uint64_t(actor));
+  if(!wait)return 0;
+  s.animalWaveWaitResult=*wait;
   return 1;
 }
 EMSCRIPTEN_KEEPALIVE const double* nav_animal_wave_wait_ptr(){return state().animalWaveWaitResult.data();}

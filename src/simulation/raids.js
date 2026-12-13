@@ -1200,12 +1200,19 @@ export function nativeLiveCenterAttackSite(state,animal,target,approach=null,nav
  return centers.every(next=>footprintDistance(centerFootprint(next,state).footprint,from.x,from.z)-clearance>minimum)&&
    centers.some(next=>!!reachableApproach(from,next,nav)?.path?.length);
 }
-export function nativeCenterCollapseSite(state,animal){
+export function nativeCenterCollapseSite(state,animal,finishedAt){
  if(!animal?.hitApplied||!animal.attackId)return null;
  const hit=state.events.findLast(event=>event.type==='AnimalLogicalHit'&&event.attackId===animal.attackId&&
    event.presentation?.target?.kind==='center'&&event.presentation.shield===null);
  const center=hit&&state.structures.find(item=>item.id===hit.targetId&&item.kind==='center');
- return hit&&nativeCenterCollapseImpact(state,animal,center)===hit?center:null;
+ if(hit)return nativeCenterCollapseImpact(state,animal,center)===hit?center:null;
+ // A peer may have invalidated this target during the acquired swing.
+ // The spent swing stays finished, even when another center remains.
+ if(!Number.isFinite(finishedAt)||!state.raid?.animals.includes(animal))return null;
+ return state.structures.find(site=>{
+   const impact=site.kind==='center'&&nativeWaveCenterCollapseImpact(state,site);
+   return impact&&waveCenterMiss(state,animal,site,impact)?.simulationTime===finishedAt;
+ })??null;
 }
 // The collapsing center retains the impact that started its countdown even
 // after the animal acquires a different target and attack id.
@@ -1330,6 +1337,17 @@ function waveSpentCenterOrigin(state,animal,before){
  for(let i=state.events.indexOf(birth.spawn)+1;i<state.events.length;i++){
    const damage=state.events[i];
    if(damage.simulationTime>=before)break;
+   // A swing that outlives its target spends one charge but causes no
+   // damage. Older events identify only the actor's still-current swing.
+   if(damage.type==='AnimalLogicalMiss'&&damage.reason===undefined&&
+      (damage.animalId===animal.id||damage.animalId===undefined&&damage.attackId===animal.attackId)){
+     const site=state.structures.find(s=>s.id===damage.targetId&&s.kind==='center');
+     if(!site||damage.species!==animal.species||!state.raid.animals.some(hitter=>{
+       const impact=nativeCenterCollapseImpact(state,hitter,site,{ruined:site.status==='ruined'});
+       return impact&&impact.simulationTime<=damage.simulationTime;
+     }))return null;
+     lastAttack=damage.attackId;spent++;continue;
+   }
    if(damage.type!=='StructureHit'||damage.animalId!==animal.id||!state.structures.some(c=>c.id===damage.targetId&&c.kind==='center')||
       damage.structureHit?.kind!=='center'||!(damage.structureHit.hp<damage.structureHit.previousHp))continue;
    const hit=state.events[i+1];
@@ -2361,7 +2379,7 @@ export function updateRaid(s,dt,nav) {
           emit(s,(agriculturalImpact?.blocked||legacyCropOccluded)&&!shield?'AnimalLogicalMiss':'AnimalLogicalHit',{attackId:a.attackId,targetId:target.id,species:a.species,...(legacyCropOccluded?{reason:'occluded'}:{}),...(agriculturalImpact?{agriculturalImpact}:{}),presentation:{version:1,elapsed:s.elapsed,...(agriculturalImpact?{agriculturalImpact}:{}),
             animal:{x:a.x,z:a.z,heading:a.heading},target:{x:target.x,z:target.z,kind:target.kind,...(target.kind==='center'?{culture:centerCulture(target,s),yaw:target.yaw??0}:{}),...(target.kind==='wall'?{material:target.material,gate:target.gate,yaw:target.yaw,baseScaleX:target.baseScaleX}:{})},
             shield:shield?{id:shield.id,x:shield.x,z:shield.z,radius:shield.radius}:null}});
-        }else emit(s,'AnimalLogicalMiss',{attackId:a.attackId,targetId:a.targetId,species:a.species,...(expiredBorder?{reason:'shield-expired'}:{})});
+        }else emit(s,'AnimalLogicalMiss',{attackId:a.attackId,targetId:a.targetId,species:a.species,...(crop?.purpose==='center'?{animalId:a.id}:{}),...(expiredBorder?{reason:'shield-expired'}:{})});
       }
       const reconsider=nav.intentTaskPlanner?.finishAttackIntent(a.id);
       a.status='walking';a.path=null;

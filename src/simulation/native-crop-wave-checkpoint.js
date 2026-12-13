@@ -1,5 +1,5 @@
 import {operational} from './rules.js';
-import {nativeCropRouteSubject,nativePressureWaveMembers,nativeRetreatSubject,nativeShelteredPendingPressureWave,nativeShelteredPressureWave,nativeWaveWaitRetreatWitness,savedRaidStrike} from './raids.js';
+import {nativeCropRouteSubject,nativePressureWaveMembers,nativeRetreatSubject,nativeShelteredPendingPressureWave,nativeShelteredPressureWave,nativeWaveApproachRetirement,nativeWaveWaitRetreatWitness,savedRaidStrike} from './raids.js';
 
 const actorId=id=>typeof id==='string'&&/^animal-[1-9]\d*$/.test(id)&&Number.isSafeInteger(Number(id.slice(7)));
 const endsAt=(path,point)=>Array.isArray(path)&&path.length>0&&path.length<=4096&&
@@ -38,7 +38,16 @@ export function matchesNativeWaveBirthRetreat(state,birth,animal,request){
    request.targetX===origin.exit.x&&request.targetZ===origin.exit.z;
 }
 
-export function savedNativeWaveWait(state,animal){
+export function matchesNativeWaveWait(state,waiting){
+ return waiting.bodies.every(row=>{
+   const animal=state.raid?.animals.find(a=>a.id==='animal-'+row.actorId),origin=savedNativeWaveWait(state,animal,row);
+   return !!origin&&origin.event===waiting.raidSpawnSequence&&origin.since===row.since&&
+     origin.loss?.eventSequence===row.loss?.eventSequence&&origin.loss?.at===row.loss?.at&&
+     animal.x===row.x&&animal.z===row.z&&animal.radius===row.radius&&(animal.heading??0)===row.yaw&&
+     (animal.motionPhase??0)===row.phase&&animal.hitsRemaining===row.quota&&animal.exit.x===row.exitX&&animal.exit.z===row.exitZ;
+ });
+}
+export function savedNativeWaveWait(state,animal,pose=null){
  const wait=animal?.raidWait;
  if(animal?.status!=='waiting'||animal.targetId||animal.reservation||animal.path||animal.approach||
     animal.attackRemaining!==0||animal.hitsRemaining<=0||
@@ -47,6 +56,17 @@ export function savedNativeWaveWait(state,animal){
     wait.since<0||wait.since>state.elapsed||wait.retryAt<wait.since||wait.moveRetryAt<wait.since)return null;
  const birth=savedNativeWaveBirth(state),member=birth?.members.get(animal.id);
  if(!member||birth.at>wait.since)return null;
+ // When a route is revoked, its last native pose can precede the
+ // public hit by one substep. A live body must match the cut itself,
+ // even if its route was still pending and it never left the spawn.
+ const stop=pose&&nativeWaveApproachRetirement(state,animal);
+ if(stop){
+  const event=state.events.findLast(e=>e.centerApproachStop===stop),cut=eventSequence(event?.id);
+  if(!cut||cut<=birth.sequence||cut>=state.sequence||event.simulationTime!==wait.since||
+     pose.bodyId!==stop.bodyId||pose.at!==stop.poseAt||stop.poseAt<birth.at||stop.poseAt>stop.at||
+     stop.x!==animal.x||stop.z!==animal.z||stop.yaw!==animal.heading||stop.phase!==animal.motionPhase)return null;
+  return {event:birth.sequence,since:wait.since,loss:{eventSequence:cut,at:stop.poseAt}};
+ }
  const loss=animal.nativeCropLossWait;
  if(loss){
   const cut=eventSequence(loss.eventId),event=state.events.find(row=>row.id===loss.eventId);

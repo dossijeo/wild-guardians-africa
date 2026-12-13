@@ -2187,12 +2187,12 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       new Float64Array(wasm.memory.buffer,wasm.nav_animal_strike_snapshot_ptr(),flight?18:wasm.nav_animal_repeat_protected_strike?13:11);
     if(flight&&!finishedStrikeHomeMatches(flight,homeAssignment,homeTicket,homeActor,homeBody,spawn))return null;
     const subject=centerCohort&&nativeCropRouteSubject(state,animal,flight||birthWorker||null);
-    const center=centerCohort&&(subject?.purpose==='center'&&subject.target.id==='structure-'+target||
+    const collapse=centerCohort&&!retreat&&wasm.nav_animal_plan_center_after_collapse&&
+      !animal.targetId&&!animal.reservation&&nativeCenterCollapseSite(state,animal,at);
+    const collapsed=collapse?.status==='collapsing'&&collapse.id==='structure-'+target;
+    const center=centerCohort&&(collapsed||subject?.purpose==='center'&&subject.target.id==='structure-'+target||
       !animal.targetId&&state.events.some(event=>event.type==='AnimalLogicalHit'&&event.attackId===animal.attackId&&
         event.targetId==='structure-'+target&&event.presentation?.target?.kind==='center'));
-    const collapse=center&&!retreat&&wasm.nav_animal_plan_center_after_collapse&&
-      !animal.targetId&&!animal.reservation&&nativeCenterCollapseSite(state,animal);
-    const collapsed=collapse?.status==='collapsing'&&collapse.id==='structure-'+target;
     const stop=issuedShieldCropStop??restoredShieldCrop;
     const border=!retreat&&!center&&polygon>0&&stop?.actorId===actor&&stop.polygonId===polygon&&
       animal.approachShieldId===stop.spell?.id&&numericId(animal.targetId)===target&&
@@ -2454,7 +2454,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const wait=nativeWaveApproachHeld(state,animal);
     if(!wait)throw Error('Center damage did not retain the exact approach body');
     acquiredAnimals.delete(wait.actorId);held.claimed=true;
-    return {version:1,at:held.at,center:held.center.id,hitter:'animal-'+held.hitter,attackId:'attack-'+held.attackId,
+    return {version:1,at:held.at,poseAt:held.poseAt,center:held.center.id,hitter:'animal-'+held.hitter,attackId:'attack-'+held.attackId,
       bodyId:wait.bodyId,...(held.request?{pendingRequestSequence:held.request.requestSequence}:{assignmentSequence:held.assignmentSequence}),
       x:wait.x,z:wait.z,yaw:wait.yaw,phase:wait.phase};
   };
@@ -2500,6 +2500,12 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       wait.radius===animal.radius&&wait.yaw===(animal.heading??0)&&wait.phase===(animal.motionPhase??0)&&
       wait.exitX===animal.exit?.x&&wait.exitZ===animal.exit?.z?wait:null;
   };
+  function certifiedWaveWait(state,animal,wait=nativeAnimalWaveWait(state,animal)){
+    if(!wait)return null;
+    const origin=savedNativeWaveWait(state,animal,wait),{event,...body}=wait;
+    if(!origin||event!==origin.event)return null;
+    return {event,row:{...body,since:origin.since,quota:animal.hitsRemaining,...(origin.loss?{loss:origin.loss}:{})}};
+  }
   const requestNativeWaveWaitRetreat=(state,animal)=>{
     const wait=nativeAnimalWaveWait(state,animal);
     if(!wait||animal.status!=='retreating')return 'unsupported';
@@ -3346,11 +3352,10 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       if(animal.status==='gone')continue;
       const wait=nativeAnimalWaveWait(game,animal);
       if(wait){
-        const origin=savedNativeWaveWait(game,animal),{event,...row}=wait;
-        if(!origin||event!==origin.event||raidSpawnSequence!==undefined&&event!==raidSpawnSequence||bodies.has(row.bodyId))return null;
-        raidSpawnSequence=event;
-        bodies.add(row.bodyId);standing.push({...row,since:origin.since,quota:animal.hitsRemaining,
-          ...(origin.loss?{loss:origin.loss}:{})});continue;
+        const witness=certifiedWaveWait(game,animal,wait);
+        if(!witness||raidSpawnSequence!==undefined&&witness.event!==raidSpawnSequence||bodies.has(wait.bodyId))return null;
+        raidSpawnSequence=witness.event;
+        bodies.add(wait.bodyId);standing.push(witness.row);continue;
       }
       const live=nativeAnimalCropState(animal.id);
       if(!live){
@@ -3788,8 +3793,10 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       const row={proof,at};
       return !shield&&target===numericId(center.id)&&nativeCenterRuinPriorStrikeMatches(state,row)?row:null;
     };
-    const pending=new Map(),finished=new Map();
+    const pending=new Map(),finished=new Map(),waiting=new Map();
     const members=waveAnimals?.filter(animal=>{
+      const wait=certifiedWaveWait(state,animal);
+      if(wait){waiting.set(animal,wait);return false;}
       const request=pendingRoute(animal);
       if(request){pending.set(animal,request);return false;}
       if(!nativeRetreatBudgetAllowed(state,animal))return true;
@@ -3865,7 +3872,14 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         q.routeHandle.slot===ref.slot&&q.routeHandle.generation===ref.generation&&
         sameNativeWorldBoundary(q.worldBoundary,ref.worldBoundary)&&sameNativeWorldBoundary(q.preparedWorldBoundary,proof.preparedReference.worldBoundary);
     };
-    const pendingCurrent=(atRuin=false)=>[...pending].every(([animal,request])=>
+    const pendingCurrent=(atRuin=false)=>[...waiting].every(([animal,wait])=>{
+      if(!atRuin)return JSON.stringify(certifiedWaveWait(state,animal))===JSON.stringify(wait);
+      // The cause is checked at READY and after StructureRuined. During
+      // consume the old countdown is already zero but the event is not out.
+      const {since,quota,loss,...pose}=wait.row,current=nativeAnimalWaveWait(state,animal);
+      return animal.status==='waiting'&&animal.raidWait?.since===since&&animal.hitsRemaining===quota&&
+        Object.entries({...pose,event:wait.event}).every(([key,v])=>current?.[key]===v);
+    })&&[...pending].every(([animal,request])=>
       JSON.stringify(pendingRoute(animal,atRuin))===JSON.stringify(request));
     const finishedCurrent=()=>[...finished].every(([animal,row])=>{
       const actual=finishedRetreat(animal);
@@ -3912,6 +3926,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         ...(otherApproaches?.length?{approachPeers:otherApproaches}:{}),
         ...(otherStrikes?.length?{strikePeers:otherStrikes}:{}),...(pending.size?{pendingRoutes:[...pending.values()]}:{}),
         ...(finished.size?{finishedStrikes:[...finished.values()]}:{}),
+        ...(waiting.size?{waiting:{raidSpawnSequence:waiting.values().next().value.event,bodies:[...waiting.values()].map(w=>w.row)}}:{}),
         ...(home?{home}:{}),...(retired?{refuge:retired}:{}),...(retainedGateIds?{retainedGateIds}:{}),footprint,revisions:header().slice(6)});
       const departing=new Set(centerRuinRetirements(source).map(owner=>owner.reference.actorId));
       const ending=new Set(centerRuinStrikeCompletions(source).map(owner=>owner.reference.actorId));

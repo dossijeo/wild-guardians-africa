@@ -10,7 +10,7 @@ import {flightRecoveryHomeCurrent} from '../simulation/worker-recovery.js';
 import {copyNativeAnimalCropReference,copyNativeAnimalCropProposal,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,nativeAnimalCropSuccessor} from '../world/native-animal-crop-resource.js';
 import {expiredShieldStrikeSubject} from '../simulation/expired-shield-strike-checkpoint.js';
 import {nativeAnimalCropPublicationMatches,nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativeFinishedStrikeSuccessorMatches,nativeGateCollapseSuccessor,nativePendingClosedGateApproachMatches,nativePendingNightCenterMatches,nativeRaidFlightWorker,nativeRetreatSubject,nativeShelteredPressureWave,nativeShelteredWaveCenter,savedMovingHomeFlightRetreat,savedRaidStrike} from '../simulation/raids.js';
-import {matchesNativeWaveBirthRetreat,nativeCropWaveCheckpoint,savedNativeWaveBirth,savedNativeWaveWait} from '../simulation/native-crop-wave-checkpoint.js';
+import {matchesNativeWaveBirthRetreat,nativeCropWaveCheckpoint,savedNativeWaveBirth,matchesNativeWaveWait} from '../simulation/native-crop-wave-checkpoint.js';
 import {nativeMotionPresentationMatches} from '../world/native-motion-presentation-match.js';
 import {copyNativeBarrierAdditionProposal,copyNativeBarrierAdditionReference,copyNativeBarrierAdditionAttestation,nativeBarrierAdditionOwners,nativeBarrierRemovalOwners,nativeBarrierAdditionPresentationMatches} from '../world/native-barrier-addition.js';
 import {copyRecoveredWallRepairSet,recoveredWallRepairProjectionMatches,recoveredWallRepairs} from '../world/restored-wall-repair-reference.js';
@@ -271,6 +271,9 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
        !roster?.get(id)?.root.visible||roster.nativeCropReference(ref.actorId))
       throw Error('Stationary gate ruin lacks its confirmed body and finished strike');
    }
+   if(nativeCenterRuin?.waiting&&(!matchesNativeWaveWait(state,nativeCenterRuin.waiting)||
+      nativeCenterRuin.waiting.bodies.some(row=>!roster?.get('animal-'+row.actorId)?.root.visible||
+        roster.nativeCropReference(row.actorId))))throw Error('Center ruin lacks its confirmed waiting poses');
    if(nativeCenterRuin?.finishedStrikes?.some(row=>{
       const actorId=row.proof.reference.actorId;
       return !nativeCenterRuinPriorStrikeMatches(state,row)||!roster?.get('animal-'+actorId)?.root.visible||
@@ -1192,13 +1195,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       const live=state.raid.animals.filter(animal=>animal.status!=='gone');
       return live.length===members.length+cropWave.pending.length+cropWave.finished.length+(waiting?.bodies.length??0)&&
         state.workers.every(worker=>workers?.get(worker.id)===null)&&
-        (!waiting||waiting.bodies.every(row=>{
-          const animal=live.find(animal=>animal.id==='animal-'+row.actorId),origin=savedNativeWaveWait(state,animal);
-          return origin?.event===waiting.raidSpawnSequence&&origin.since===row.since&&
-            origin.loss?.eventSequence===row.loss?.eventSequence&&origin.loss?.at===row.loss?.at&&
-            animal.x===row.x&&animal.z===row.z&&animal.radius===row.radius&&(animal.heading??0)===row.yaw&&
-            (animal.motionPhase??0)===row.phase&&animal.hitsRemaining===row.quota&&animal.exit.x===row.exitX&&animal.exit.z===row.exitZ;
-        }))&&members.every(({execution,ref})=>live.some(animal=>{
+        (!waiting||matchesNativeWaveWait(state,waiting))&&members.every(({execution,ref})=>live.some(animal=>{
           const origin=ref.kind===26&&ref.worldBoundary.effectiveTime===cropWave.at;
           return animal.id==='animal-'+ref.actorId&&animal.x===execution.x&&animal.z===execution.z&&
             (animal.heading??(origin?0:undefined))===execution.yaw&&(animal.motionPhase??(origin?0:undefined))===execution.phase;

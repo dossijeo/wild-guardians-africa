@@ -4,6 +4,7 @@ import test from 'node:test';
 import {gunzipSync} from 'node:zlib';
 import {deserialize,serialize} from '../src/persistence/snapshots.js';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
+import {matchesNativeWaveWait} from '../src/simulation/native-crop-wave-checkpoint.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {ANIMAL_ACTIONS} from '../src/simulation/animal-actions-data.js';
 import {transact,rational} from '../src/simulation/money.js';
@@ -506,6 +507,85 @@ test('one pressure wave admits the closed leaf and adjoining walls, including co
   }
   assert.deepEqual(await resumeDefense(disk,false,{partial:false}),actual.trace.slice(prior));
  }
+});
+
+test('a stopped animal waits through one ruin and retargets alongside the peer whose swing missed',async()=>{
+ const field=await beforeNight('sabana',false);
+ while(field.day<100){field.day++;field.nightPlan=null;planNight(field);}
+ assert.deepEqual(field.nightPlan.waves.map(row=>row.length),[11]);
+ field.time=0;
+ transact(field.ledger,'qa-capital',rational(3000));
+ // Start after the pressure plan, with no remaining stock and one damaged site.
+ for(const p of field.plants)p.alive=false;
+ const shop=await nativeProductionAuthority(field,{chunkKeys,navigationView});
+ let state;
+ try{
+  const buy=await shop.command({kind:'placeStructure',id:'second',structure:{kind:'center',x:8,z:-4,yaw:0}});
+  assert.equal(buy.value,true,buy.rejection);
+  state=deserialize(buy.snapshot);
+  assert.equal(Number(state.ledger.entries.second.n),-800);
+ }finally{await shop.close();}
+ const [first,second]=state.structures;
+ first.hp=140;state.time=state.nightPlan.at-.01;
+ const run=await nativeProductionAuthority(state,{chunkKeys:[...chunkKeys,'1,3','2,3','3,3','4,3'],navigationView,
+   nativeWorkerLifecycle:true,emptyBeastPhysics:true,drawCropCohort:true});
+ const events=[];
+ let world,waiter,retargeted,waitingWorld;
+ try{
+  const snapshot=await pump(run,run.command({kind:'snapshot',nativeAuthorityCheckpoint:true}));
+  const cut=prepareWorkerCheckpoint(snapshot,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:1});
+  assert.equal(cut.saved,true,cut.reason);
+  const fixture=gunzipSync(readFileSync(new URL('./fixtures/savanna-pressure-wait.json.gz',import.meta.url)));
+  assert.deepEqual(JSON.parse(serialize(cut.state)),JSON.parse(fixture));
+  for(let i=0;i<1200;i++){
+   const result=await pump(run,run.dispatch({kind:'advance',seconds:.1,steps:8,nightFastForward:false}));
+   for(const key of result.residency.missing)await run.command({kind:'addChunk',key});
+   events.push(...result.events);
+   world=JSON.parse(result.snapshot);
+   if(result.events.some(e=>e.type==='RaidEnded'))break;
+   await finishPreparation(run);
+   const peer=world.raid?.animals.find(a=>a.id==='animal-70');
+   if(peer?.status==='waiting'){waiter=peer;waitingWorld=world;}
+   if(peer?.targetId===second.id&&!retargeted)retargeted=peer;
+  }
+  assert.deepEqual(run.faults,[]);assert.deepEqual(run.errors,[]);
+  assert.equal(events.filter(e=>e.type==='RaidEnded').length,1);
+  assert.deepEqual(events.filter(e=>e.type==='StructureRuined').map(e=>e.targetId),[first.id,second.id]);
+  const ruins=run.records.filter(r=>r.kind==='center-ruin'&&r.committed);
+  assert.equal(ruins.length,2);
+  const source=ruins[0].resources.nativeCenterRuin;
+  const [pose]=source.waiting.bodies;
+  assert.equal(pose.actorId,70);
+  assert.equal(pose.quota,4);
+  assert.equal(pose.since,waiter.raidWait.since);
+  assert(pose.at<pose.since);
+  assert(matchesNativeWaveWait(waitingWorld,source.waiting));
+  assert.equal(pose.loss.at,pose.at);
+  for(const delta of [{bodyId:pose.bodyId+1},{actorId:pose.actorId+1},{quota:pose.quota+1},
+     {at:pose.since},{loss:{...pose.loss,eventSequence:pose.loss.eventSequence+1}},{x:pose.x+.25}]){
+   const altered=structuredClone(source.waiting);
+   Object.assign(altered.bodies[0],delta);
+   assert.equal(matchesNativeWaveWait(waitingWorld,altered),false,JSON.stringify(delta));
+  }
+  assert.equal(retargeted.hitsRemaining,pose.quota);
+  assert.equal(retargeted.reservation,targetReservationKey(second,retargeted));
+  assert.equal(centerRuinAnimalOwners(source).length+source.waiting.bodies.length+source.pendingRoutes.length,11);
+  const miss=events.find(e=>e.type==='AnimalLogicalMiss'&&e.targetId===first.id&&e.animalId==='animal-66');
+  assert(miss);
+  assert(source.pendingRoutes.some(q=>q.actorId===66&&'structure-'+q.targetId===second.id));
+  const births=events.find(e=>e.type==='RaidSpawned').raidFacts.actors;
+  const exits=events.filter(e=>e.type==='AnimalRetreating');
+  assert.deepEqual(exits.map(e=>e.targetId).sort(),births.map(a=>a.id).sort());
+  const attempts=events.filter(e=>['AnimalLogicalHit','AnimalLogicalMiss'].includes(e.type));
+  assert.equal(new Set(attempts.map(e=>e.attackId)).size,attempts.length);
+  assert.equal(attempts.length+exits.reduce((n,e)=>n+e.hitsRemaining,0),births.reduce((n,a)=>n+a.hitsRemaining,0));
+  for(const forged of [{bodyId:source.pendingRoutes[0].bodyId},{since:pose.at-1},{quota:0}]){
+   const copy=structuredClone(source);
+   Object.assign(copy.waiting.bodies[0],forged);
+   assert.throws(()=>centerSource(copy),/waiting body/);
+  }
+  assert.equal(verifiesCenter({...source,waiting:undefined},ruins[0].commit.worldBoundary,ruins[0].commit.nativeCenterRuin),false);
+ }finally{await run.close();}
 });
 
 for(const [x,z,angle,crops,damaged] of [[-6,6,7,0],[-6,6,null,1],[8,-4,3.75,0],[8,-4,3.75,0,1],[8,-4,3.75,0,0],[8,-4,0,0,1],[8,-4,3.75,0,'both'],[8,-4,7,0,'both']]){

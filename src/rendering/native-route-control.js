@@ -796,7 +796,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
          cut.poseAt!==cut.at&&cut.poseAt!==cut.from||
          ![cut.x,cut.z,cut.yaw,cut.phase,cut.exitX,cut.exitZ].every(Number.isFinite)||cut.phase<prior.phase||
          liveWaveWaiting.has(prior.actorId))throw Error('Wave collapse wait did not continue an exact acquired approach');
-      collapsedApproach={actorId:event.actorId,bodyId:prior.bodyId,radius:prior.radius,at:cut.at,
+      collapsedApproach={actorId:event.actorId,bodyId:prior.bodyId,radius:prior.radius,at:cut.at,poseAt:cut.poseAt,
         x:cut.x,z:cut.z,yaw:cut.yaw,phase:cut.phase,exitX:cut.exitX,exitZ:cut.exitZ,collapse:true,lostCenter:prior.targetId,
         ...(!pending?{revokedWaveApproach:{binding:current.cropBinding,terminal:current.issuedCrop.terminal,sequence:event.sequence}}:{})};
     }
@@ -1916,7 +1916,16 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         sameNativeAnimalCropReference(last.preparedReference,proof.preparedReference);
     },
     centerRuinStationaryMembersCurrent(ruin){
-      if(closed||!clock||liveWaveWaiting.size)return false;
+      if(closed||!clock||liveWaveWaiting.size!==(ruin.waiting?.bodies.length??0))return false;
+      if(ruin.waiting){
+        if(ruin.waiting.raidSpawnSequence!==lastCropWaveSpawn)return false;
+        for(const row of ruin.waiting.bodies){
+          const id=row.actorId,pose=liveWaveWaiting.get(id);
+          if(!pose||cropCohortBodies.get(id)!==row.bodyId||actors.has(id)||active.has(id)||
+             row.at!==(pose.poseAt??pose.at)||row.since<pose.at||
+             !['bodyId','x','z','yaw','phase','radius','exitX','exitZ'].every(key=>row[key]===pose[key]))return false;
+        }
+      }
       const expected=new Map((ruin.pendingRoutes??[]).map(request=>[request.actorId,request]));
       const finished=new Map((ruin.finishedStrikes??[]).map(row=>[row.proof.reference.actorId,row]));
       for(const [id,body] of cropCohortBodies){

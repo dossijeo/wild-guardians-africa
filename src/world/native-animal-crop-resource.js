@@ -177,12 +177,18 @@ export function consistentWaveCenters(rows){
  for(const target of other)if(centers.has(target))return false;
  return true;
 }
-export function copyAnimalWaveWaiting(value,requests,cut,{recovery=false}={}){
- const {raidSpawnSequence,centerId,centerX,centerZ,bodies}=value??{};
- if(!validTime(cut)||!id(raidSpawnSequence)||!id(centerId)||![centerX,centerZ].every(Number.isFinite)||
-    !Array.isArray(bodies)||!bodies.length||bodies.length+requests.length>64||bodies.some(row=>row?.loss?.eventSequence<=raidSpawnSequence)||
+export function copyAnimalWaveWaiters(value,requests,cut,{recovery=false}={}){
+ const {raidSpawnSequence,bodies}=value??{};
+ if(!validTime(cut)||!id(raidSpawnSequence)||!Array.isArray(bodies)||!bodies.length||bodies.length+requests.length>64||
+    bodies.some(row=>row?.loss?.eventSequence<=raidSpawnSequence))throw Error('Saved wave has an invalid waiting origin');
+ return Object.freeze({raidSpawnSequence,bodies:copyWaveWaitingBodies(bodies,requests,cut,recovery)});
+}
+export function copyAnimalWaveWaiting(value,requests,cut,options){
+ const {centerId,centerX,centerZ}=value??{};
+ if(!id(centerId)||![centerX,centerZ].every(Number.isFinite)||
     !consistentWaveCenters([...requests,{centerId,centerX,centerZ}]))throw Error('Saved wave has an invalid waiting origin');
- return Object.freeze({raidSpawnSequence,centerId,centerX,centerZ,bodies:copyWaveWaitingBodies(bodies,requests,cut,recovery)});
+ const {raidSpawnSequence,bodies}=copyAnimalWaveWaiters(value,requests,cut,options);
+ return Object.freeze({raidSpawnSequence,centerId,centerX,centerZ,bodies});
 }
 export function copyPendingAnimalCropCohort(value,{authorityEpoch,nativeSession,sequence,effectiveTime,hasWaitingMembers=false,liveWave=false}){
  const {version,at,requests,waiting,raidSpawnSequence}=value??{},cold=version===2;
