@@ -205,7 +205,7 @@ test('the paid worker finishes watering and returns through the automatic gate a
   let homeRoute,returned,clearedGate=false;
   const waters=[];
   for(let i=0;i<1500&&!returned;i++){
-   const packet=await f.command({kind:'advance',seconds:.05,steps:4,nightFastForward:false});
+   const packet=await pump(f,Promise.resolve(f.command({kind:'advance',seconds:.05,steps:4,nightFastForward:false})));
    const state=JSON.parse(packet.snapshot),[worker]=state.workers;
    waters.push(...packet.events.filter(event=>event.type==='WaterSatisfied'));
    await f.present();
@@ -362,12 +362,15 @@ test('the enclosure closes for the first raid and cycles again on the next paid 
   assert.equal(farm.resources.worldBoundary.authorityEpoch,worldBoundary.authorityEpoch);
   assert.deepEqual(state.ledger.entries[commandId],rational(-paid.cost));
 
-  const firstMotor=f.records.find(record=>record.kind==='gate-motion');
+  // The civilian gate can also close between tasks. Match the first
+  // motor committed after the second shift actually returned to shelter.
+  let returnedAt=null;
   let nextMotor;
   for(let i=0;i<1500&&!nextMotor;i++){
    const packet=await pump(f,Promise.resolve(advance()));
    state=JSON.parse(packet.snapshot);
-   nextMotor=f.records.find(record=>record!==firstMotor&&record.kind==='gate-motion'&&record.committed);
+   if(returnedAt===null&&state.workers[0].status==='home')returnedAt=f.records.findLastIndex(r=>r.kind==='home-arrival'&&r.committed);
+   if(returnedAt!==null&&returnedAt>=0)nextMotor=f.records.find((r,i)=>i>returnedAt&&r.kind==='gate-motion'&&r.committed);
   }
   assert(nextMotor,'the gate must close again after the second paid shift');
   const {gateMotionSubmission}=await pump(f,nextMotor.packet.presented);

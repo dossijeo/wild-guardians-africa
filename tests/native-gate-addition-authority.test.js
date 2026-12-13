@@ -18,7 +18,7 @@ import {gateFrameFootprints,gatePortalPoints} from '../src/world/gate-passages.j
 import {WILD_ENGINE_WORLD_VERSION} from '../src/world/wild-engine/world-version.js';
 import {canRestoreWorkerOnly} from '../src/app/worker-navigation-projection.js';
 import {prepareSavedWorkerCheckpoint} from '../src/simulation/repair-saved-village.js';
-import {copyNativeBarrierAdditionReference,gateRuinAnimalRoute} from '../src/world/native-barrier-addition.js';
+import {copyNativeBarrierAdditionReference,barrierRuinAnimalMotion} from '../src/world/native-barrier-addition.js';
 import {copyNativeRuinMotors,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredGateRemovalReference,recoveredSharedWorkerGate,requiresStationaryCropWaveProof} from '../src/world/native-worker-route-recovery.js';
 import {sameNativeWorldBoundary} from '../src/world/native-world-boundary.js';
 import {recoveredWallRepairs} from '../src/world/restored-wall-repair-reference.js';
@@ -37,7 +37,7 @@ async function assertColdFarmSurfaceRecovery(source,state,motorId){
  const boundary=source.execution.binding.reference.worldBoundary;
  for(const phase of ['foreign-Draw','newer-replay','cold-replay']){
   const calls=[],required=phase==='foreign-Draw'?{...boundary,nativeSession:boundary.nativeSession+1}:boundary;
-  const deps={gateRuinAnimalRoute,copyNativeRuinMotors,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,
+  const deps={barrierRuinAnimalMotion,copyNativeRuinMotors,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,
    recoveredCropWaveFinishedBodies,recoveredGateRemovalReference,recoveredSharedWorkerGate,requiresStationaryCropWaveProof,
    sameNativeWorldBoundary,recoveredWallRepairs,recoveryHold:source.holdId,state,stream:{status:()=>({sequence:source.publicationSequence})},
    remoteGpu:{requiredNativeWorldBoundary:()=>required},terrainSupport:{},
