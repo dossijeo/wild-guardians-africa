@@ -1443,7 +1443,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       const finished={...current.cropBinding,retiredSequence:event.sequence,retiredAt:event.effectiveTime,...(home?{flight:{birth,home}}:{})};
       if(cohortBody!==undefined)finishedCohortCrops.set(event.actorId,finished);
       else finishedCrop=finished;
-    }else if(!successor&&(cropLossWait||!(event.type==='IntentChanged'&&actor?.cropRequest&&event.state===5))&&
+    }else if(!successor&&(collapsedApproach||cropLossWait||!(event.type==='IntentChanged'&&actor?.cropRequest&&event.state===5))&&
       !(finishedCrop?.flight?.home&&(!finishedCrop.reference.purpose||finishedCrop.reference.purpose==='gate')&&actor?.homeProof===finishedCrop.flight.home&&
         event.type==='RouteInvalidated'&&event.state===5&&revoked&&current?.assignmentSequence===finishedCrop.flight.home.assignmentSequence)){
       if(cohortBody!==undefined)finishedCohortCrops.delete(event.actorId);

@@ -1,7 +1,7 @@
 import {operational} from './rules.js';
 import {nativeCropRouteSubject,nativeRetreatSubject,nativeShelteredPendingPressureWave,nativeShelteredPressureWave,nativeWaveApproachRetirement,nativeWaveWaitRetreatWitness,savedRaidStrike} from './raids.js';
 
-import {pressureWaveBirth as savedNativeWaveBirth,waveEventSequence as eventSequence} from './raid-wave-profile.js';
+import {cropLossOrigin,pressureWaveBirth as savedNativeWaveBirth,waveEventSequence as eventSequence} from './raid-wave-profile.js';
 export {savedNativeWaveBirth};
 
 const actorId=id=>typeof id==='string'&&/^animal-[1-9]\d*$/.test(id)&&Number.isSafeInteger(Number(id.slice(7)));
@@ -51,14 +51,9 @@ export function savedNativeWaveWait(state,animal,pose=null){
  }
  const loss=animal.nativeCropLossWait;
  if(loss){
-  const cut=eventSequence(loss.eventId),event=state.events.find(row=>row.id===loss.eventId);
-  const crop=state.plants.find(plant=>plant.id===loss.cropId);
-  if(loss.version!==1||loss.raidSpawnSequence!==birth.sequence||!cut||cut<=birth.sequence||cut>=state.sequence||
-     !['CropDestroyed','CropPicked'].includes(event?.type)||event.targetId!==loss.cropId||event.simulationTime!==loss.at||
-     !Number.isFinite(loss.at)||loss.at<birth.at||loss.at>wait.since||crop?.alive!==false||
-     loss.x!==animal.x||loss.z!==animal.z||loss.yaw!==animal.heading||loss.phase!==animal.motionPhase||loss.phase<0||
-     loss.quota!==animal.hitsRemaining)return null;
-  return {event:birth.sequence,since:wait.since,loss:{eventSequence:cut,at:loss.at}};
+  const origin=cropLossOrigin(state,animal,birth,wait.since,loss);
+  if(!origin||loss.x!==animal.x||loss.z!==animal.z||loss.yaw!==animal.heading||loss.phase!==animal.motionPhase)return null;
+  return {event:birth.sequence,since:wait.since,loss:origin};
  }
  if(animal.attackId||animal.hitApplied!==false||(animal.motionPhase??0)!==0||
     member.hitsRemaining!==animal.hitsRemaining||animal.x!==member.spawn.x||animal.z!==member.spawn.z)return null;

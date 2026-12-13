@@ -9,7 +9,7 @@ import {matchesNativeWaveWait,savedNativeWaveBirth} from '../src/simulation/nati
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {ANIMAL_ACTIONS} from '../src/simulation/animal-actions-data.js';
 import {transact,rational} from '../src/simulation/money.js';
-import {canAttackCrop,planNight,nativeShelteredPressureWave} from '../src/simulation/raids.js';
+import {canAttackCrop,planNight,nativeShelteredPressureWave,nativeWaveWaitRetreatWitness,nativeShelteredCropCenterSuccessor} from '../src/simulation/raids.js';
 import {targetReservationKey} from '../src/simulation/raid-target-reservations.js';
 import {centerSource,centerRuinAnimalOwners,verifiesCenter} from '../src/world/native-center-ruin-source.js';
 import {createWorkerGameRuntime} from '../src/simulation/worker-game-runtime.js';
@@ -831,14 +831,18 @@ test('pressure may assign several bodies of the largest species without changing
  }finally{await run.close();}
 });
 
-for(const [seconds,steps,ruins,retainLost] of [[.8,1],[.1,8],[.1,10],[.1,8,true],[.1,8,true,true]])
-test(retainLost?'a revoked approach clock cannot stay active through a center ruin':ruins?'a lost approach and spent strikes keep their bodies through two ruins and the following wave':`a folded approach past a stationary peer releases the last crop and drains both waves (${steps} steps of ${seconds}s)`,async t=>{
+for(const [seconds,steps,ruins,retainLost,stock=0] of [[.1,8,true,false,75],[.1,8,true,true,75],[.8,1],[.1,8],[.1,10],[.1,8,true],[.1,8,true,true]])
+test(stock&&retainLost?'a revoked strike clock cannot return alongside the same waiting body':stock?'a mixed wave transfers spent attackers from crops to two sites and leaves once':retainLost?'a revoked approach clock cannot stay active through a center ruin':ruins?'a lost approach and spent strikes keep their bodies through two ruins and the following wave':`a folded approach past a stationary peer releases the last crop and drains both waves (${steps} steps of ${seconds}s)`,async t=>{
  let {field,chunkKeys}=await largePressureField();
  if(ruins){
   chunkKeys=[...chunkKeys,'3,3','4,3'];
   field.time=0;
   transact(field.ledger,'qa-second-capital',rational(3000));
-  for(const p of field.plants)p.alive=false;
+  // Vary stock after the pressure roll. Keep the actual crops alive during
+  // placement so the purchase and all following routes use the same world.
+  const selected=new Set(field.plants.filter(p=>p.alive&&Math.hypot(p.x-47,p.z+8)>12).slice(0,stock));
+  assert.equal(selected.size,stock);
+  for(const p of field.plants)if(!selected.has(p))p.alive=false;
   const shop=await nativeProductionAuthority(field,{chunkKeys,navigationView});
   try{
    const buy=await shop.command({kind:'placeStructure',id:'second',structure:{kind:'center',x:47,z:-8,yaw:0}});
@@ -855,17 +859,16 @@ test(retainLost?'a revoked approach clock cannot stay active through a center ru
   nativeWorkerLifecycle:true,emptyBeastPhysics:true,drawCropCohort:true,
   onPrepare(record){
    if(!retainLost||record.kind!=='center-ruin')return;
-   const lost=record.resources.nativeCenterRuin.waiting.bodies.find(row=>row.loss);
-   assert(lost);
-   const prior=run.records.findLast(r=>r.committed&&r.cropBinding?.reference.actorId===lost.actorId&&
-     r.cropBinding.reference.kind===26&&r.cropBinding.reference.bodyId===lost.bodyId);
+   const waiting=record.resources.nativeCenterRuin.waiting.bodies.filter(row=>row.loss);
+   const prior=run.records.findLast(r=>r.committed&&r.cropBinding?.reference.kind===(stock?27:26)&&
+     waiting.some(row=>row.actorId===r.cropBinding.reference.actorId&&row.bodyId===r.cropBinding.reference.bodyId));
    assert(prior?.cropGroup);
    record.extraAnimalClock=prior.cropGroup;
    stale=record;
   }});
  const waves=[],gone=[],ended=[],impacts=[],retreats=[],stops=[];
  try{
-  let advances=0,executed=0,remainder=0;
+  let advances=0,executed=0,remainder=0,mixedHit=false,spentWait=false,survivingSite=false;
   while(executed*seconds<800&&!ended.length){
    const interval=remainder||seconds,count=remainder?1:steps;
    const advance=run.dispatch({kind:'advance',seconds:interval,steps:count,nightFastForward:false});
@@ -894,6 +897,35 @@ test(retainLost?'a revoked approach clock cannot stay active through a center ru
     if(event.type==='AnimalLogicalHit'||event.type==='AnimalLogicalMiss')impacts.push(event);
     if(event.type==='AnimalRetreating')retreats.push(event);
     if(event.type==='AnimalRetreatRouteStopped')stops.push(event);
+    if(stock&&event.type==='StructureHit'&&!mixedHit){
+     const s=JSON.parse(result.snapshot);
+     mixedHit=s.plants.some(p=>canAttackCrop(s,p))&&s.raid.animals.some(a=>a.id===event.animalId&&a.agriculturalAttackIds?.length);
+    }
+    if(stock&&event.type==='StructureRuined'&&!survivingSite){
+     const s=JSON.parse(result.snapshot);
+     if(s.structures[0].status==='ruined'&&s.structures[1].status==='intact'){
+      assert(nativeShelteredCropCenterSuccessor(s,s.raid.animals.find(a=>a.status!=='gone')));
+      survivingSite=true;
+     }
+    }
+    if(stock&&event.cropLossWait&&event.type==='AnimalRetreating'){
+     const s=JSON.parse(result.snapshot),animal=s.raid.animals.find(a=>a.id===event.targetId);
+     assert(nativeWaveWaitRetreatWitness(s,animal));
+     const source=savedNativeWaveBirth(s).members.get(animal.id);
+     assert(source.cropPrefix?.count>0);
+     assert.equal(source.cropPrefix.attackId,animal.agriculturalAttackIds[source.cropPrefix.count-1]);
+     const fact=s.events.find(e=>e.id===event.id);
+     for(const [object,patch] of [[fact.cropLossWait,{quota:0}],[fact.cropLossWait,{eventId:'event-1'}],
+      [fact.cropLossWait,{at:s.elapsed+1}],[source.cropPrefix,{attackId:'attack-1'}],
+      [source.cropPrefix,{count:source.hitsRemaining+1}],[source.cropPrefix,{sequence:s.sequence}]]){
+      const backup={...object};
+      Object.assign(object,patch);
+      assert.equal(nativeWaveWaitRetreatWitness(s,animal),false);
+      Object.assign(object,backup);
+     }
+     assert(nativeWaveWaitRetreatWitness(s,animal));
+     spentWait=true;
+    }
     if(event.type==='RaidEnded')ended.push(event);
    }
    gone.push(...result.presentationJournal.filter(e=>e.kind==='animalGone').map(e=>e.actorId));
@@ -910,9 +942,15 @@ test(retainLost?'a revoked approach clock cannot stay active through a center ru
    const falls=run.records.filter(row=>row.kind==='center-ruin'&&row.committed);
    assert.equal(falls.length,2);
    const source=falls[0].resources.nativeCenterRuin;
-   assert(source.waiting.bodies.some(row=>row.phase>0&&row.loss&&row.at<row.since));
-   assert(source.finishedStrikes.length>0);
-   assert(source.pendingRoutes.length>0);
+   if(stock){
+    assert(mixedHit&&spentWait&&survivingSite,JSON.stringify({mixedHit,spentWait,survivingSite}));
+    assert(source.waiting.bodies.some(row=>row.loss));
+    assert(retreats.some(e=>e.centerApproachStop&&e.centerApproachStop.at<e.simulationTime));
+   }else{
+    assert(source.waiting.bodies.some(row=>row.phase>0&&row.loss&&row.at<row.since));
+    assert(source.finishedStrikes.length>0);
+    assert(source.pendingRoutes.length>0);
+   }
    for(const a of waves[1]){
     const exit=retreats.find(e=>e.targetId===a.id);
     assert.equal(exit.reason,'no-reachable-unleased-target');

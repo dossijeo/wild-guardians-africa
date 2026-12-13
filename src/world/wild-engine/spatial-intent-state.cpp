@@ -1804,6 +1804,13 @@ static std::optional<IntentState::AnimalWaveWait> cropLossWait(const IntentState
   return IntentState::AnimalWaveWait{cut.body,cut.event,cut.at,body.x,body.z,body.r,yaw,phase,cut.exitX,cut.exitZ};
 }
 
+// A revoked lease transfers the body to the stationary wait. An earlier
+// strike may still be retained if the lease had not reached GO yet.
+static bool retainAnimalWait(IntentState& s,uint64_t actor,const IntentState::AnimalWaveWait& wait){
+  if(!s.animalWaveWaits.emplace(actor,wait).second)return false;
+  s.finishedAnimalStrikes.erase(actor);
+  return true;
+}
 void invalidateDependents(IntentState& s,const Change& change){
   if(change.kind==1){
     if(!change.op){
@@ -1863,8 +1870,8 @@ void invalidateDependents(IntentState& s,const Change& change){
              swing&&swing->attack==hold.attack&&swing->target==hold.center&&swing->at==hold.to&&
              active->second.slot==hold.slot&&active->second.generation==hold.generation&&
              sourceCurrent&&spatialReadBody(hold.body,body)&&body.x==pose[0]&&body.z==pose[1]&&
-             s.animalWaveWaits.emplace(actor,IntentState::AnimalWaveWait{hold.body,hold.spawn,
-               hold.advancesBeforeCollapse?hold.to:hold.from,pose[0],pose[1],body.r,pose[4],pose[3],hold.exitX,hold.exitZ,hold.to}).second){
+             retainAnimalWait(s,actor,IntentState::AnimalWaveWait{hold.body,hold.spawn,
+               hold.advancesBeforeCollapse?hold.to:hold.from,pose[0],pose[1],body.r,pose[4],pose[3],hold.exitX,hold.exitZ,hold.to})){
             s.waveApproachCuts.erase(cut);
           }
         }
@@ -4036,8 +4043,7 @@ int nav_intent_apply_changes(double sequence,int count){
     invalidateDependents(s,change);
     if(change.cropLoss){
       const auto actor=change.cropLoss->actor;
-      s.finishedAnimalStrikes.erase(actor);
-      s.animalWaveWaits.emplace(actor,cropLossWaits.at(actor));
+      retainAnimalWait(s,actor,cropLossWaits.at(actor));
     }
 #ifdef WILD_DECLARATIVE_ATTACK
     if(change.kind==2||change.kind==5){

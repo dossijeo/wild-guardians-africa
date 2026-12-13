@@ -22,7 +22,8 @@ if(gate&&enclosure)throw Error('Choose a single fixture');
 const liveEnclosure=enclosure&&!restoredWave;
 const cancelRig=process.env.QA_CANCEL_RIG==='1';
 if(cancelRig&&!enclosure)throw Error('Use an enclosure fixture to test retirement');
-const waiting=process.env.QA_WAVE_WAIT==='1';
+const mixed=process.env.QA_WAVE_MIXED==='1';
+const waiting=mixed||process.env.QA_WAVE_WAIT==='1';
 const menuCamera=waiting&&process.env.QA_FREE_CAMERA==='1';
 const nearCamera=waiting&&process.env.QA_NEAR_CAMERA==='1';
 if(nearCamera&&menuCamera)throw Error('Use either a fixed or a live camera');
@@ -34,6 +35,12 @@ const expected=wave?JSON.parse(gunzipSync(readFileSync(waiting?'tests/fixtures/s
  enclosure?'tests/fixtures/desert-pressure-enclosure.json.gz':'tests/fixtures/desert-pressure-purchased.json.gz'))):fixture.at(-1);
 // The regression buys the second center and applies pre-existing damage before birth.
 // The regression checks full snapshot equality with this input, including the native checkpoint.
+// Same checkpoint with the distant plant still alive during the purchase.
+if(mixed){
+ const crop=expected.plants.find(p=>p.id==='plant-61');
+ assert(crop&&!crop.alive);
+ crop.alive=true;
+}
 if(collapse==='both'){for(const center of expected.structures)center.hp=140;}
 else if(collapse!==undefined)expected.structures[Number(collapse)].hp=140;
 const authority=expected.workerNativeAuthorityCheckpoint;
@@ -424,7 +431,8 @@ try {
       }
     }else if(waiting){
       assert.deepEqual(events.filter(e=>e.type==='StructureRuined').map(e=>e.targetId),expected.structures.map(s=>s.id));
-      assert(hits.some(e=>e.type==='AnimalLogicalMiss'&&e.targetId===expected.structures[0].id));
+      if(mixed)assert(hits.some(e=>e.type==='AnimalLogicalHit'&&e.targetId===expected.plants.find(p=>p.alive).id));
+      else assert(hits.some(e=>e.type==='AnimalLogicalMiss'&&e.targetId===expected.structures[0].id));
     }else assert.equal(new Set(hits.map(e=>e.targetId)).size,budget);
     assert.deepEqual(events.filter(e=>e.type==='AnimalRetreating').map(e=>e.targetId).sort(),
       actors.filter(a=>a.status!=='retreating').map(a=>a.id).sort());

@@ -43,12 +43,44 @@ function currentBirth(raid,event){
    (event.raidFacts.waveIndex??0)===index;
 }
 
-// The public event ring can turn over while the same group still owns
-// bodies. Retain only its birth, never another wave or the pressure history.
-export function retainWaveBirth(raid,event){
+export function waveCropContact(event){
+ if(event?.type!=='AnimalLogicalHit')return null;
+ const hits=event.agriculturalImpact?.hits;
+ if(!Array.isArray(hits))return null;
+ const root=hits.find(row=>row?.central===true);
+ return root&&root.attackId===event.attackId&&root.targetId===event.targetId&&Number.isFinite(root.damage)&&root.damage>0?root:null;
+}
+
+// The public ring can turn over while the same wave still owns bodies.
+// Keep only its birth and the evicted prefix of each crop attack history.
+export function retainWaveEvidence(raid,event){
+ if(raid?.waveOrigin&&event.type==='AnimalLogicalHit'){
+  // Area damage can touch several plants. Fold the central hit once,
+  // in the same order as the actor's existing agricultural attack ids.
+  const contact=waveCropContact(event);
+  if(!contact)return;
+  const source=raid.waveOrigin.raidFacts.actors.find(a=>a.id===contact.animalId);
+  if(!source||source.species!==event.species)return;
+  const actor=raid.animals.find(a=>a.id===source.id),count=(source.cropPrefix?.count??0)+1;
+  if(actor?.agriculturalAttackIds?.[count-1]===event.attackId)
+    source.cropPrefix={count,attackId:event.attackId,sequence:waveEventSequence(event.id),at:event.simulationTime};
+  return;
+ }
  if(!raid?.waves||!currentBirth(raid,event)||!nativePressureWaveMembers(raid))return;
  const {id,type,simulationTime,raidFacts:{actors}}=event;
  raid.waveOrigin={id,type,simulationTime,raidFacts:{id:raid.id,waveIndex:raid.waveIndex??0,actors:structuredClone(actors)}};
+}
+
+export function cropLossOrigin(state,animal,birth,until,loss){
+ const cut=waveEventSequence(loss?.eventId);
+ if(!birth||!cut||loss.version!==1||loss.raidSpawnSequence!==birth.sequence||
+    cut<=birth.sequence||cut>=state.sequence||loss.quota!==animal.hitsRemaining||
+    ![loss.at,loss.x,loss.z,loss.yaw,loss.phase].every(Number.isFinite)||loss.phase<0||
+    loss.at<birth.at||loss.at>until)return null;
+ const event=state.events.find(row=>row.id===loss.eventId);
+ if(!['CropDestroyed','CropPicked'].includes(event?.type)||event.targetId!==loss.cropId||event.simulationTime!==loss.at||
+    state.plants.find(plant=>plant.id===loss.cropId)?.alive!==false)return null;
+ return {eventSequence:cut,at:loss.at};
 }
 
 function sameDamage(a,b){
@@ -75,6 +107,14 @@ export function pressureWaveBirth(state){
      animal.hitsRemaining<0||source.hitsRemaining<animal.hitsRemaining||
      ['x','z'].some(key=>!Number.isFinite(source.spawn?.[key])||!Number.isFinite(source.exit?.[key])||
        source.spawn[key]!==animal.spawn?.[key]||source.exit[key]!==animal.exit?.[key]))return null;
+  const prefix=source.cropPrefix;
+  if(prefix!==undefined){
+   const ids=animal.agriculturalAttackIds;
+   if(!prefix||recent||!Number.isSafeInteger(prefix.count)||prefix.count<1||
+      prefix.count>source.hitsRemaining-animal.hitsRemaining||!Array.isArray(ids)||ids[prefix.count-1]!==prefix.attackId||
+      !Number.isSafeInteger(prefix.sequence)||prefix.sequence<=sequence||prefix.sequence>=waveEventSequence(state.events[0].id)||
+      !Number.isFinite(prefix.at)||prefix.at<at||prefix.at>state.events[0].simulationTime)return null;
+  }
   byId.set(source.id,source);
  }
  return {sequence,at,members:byId,spawn};

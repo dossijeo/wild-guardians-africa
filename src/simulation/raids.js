@@ -15,7 +15,7 @@ import {footprintDistance,footprintsOverlap} from '../world/footprints.js';
 import {BALANCE as B} from './balance.js';
 import {nextRandom,randomInt,attraction,threatTier,animalSpec,operational,hitStructure,collapseThreshold,CENTER_COLLAPSE_SECONDS,WALL_COLLAPSE_SECONDS} from './rules.js';
 import {createRaidCompositionIndex} from './raid-composition-index.js';
-import {hasRaidFootprint,nativePressureWaveMembers,pressureWaveBirth} from './raid-wave-profile.js';
+import {hasRaidFootprint,nativePressureWaveMembers,pressureWaveBirth,waveCropContact,cropLossOrigin} from './raid-wave-profile.js';
 export {nativePressureWaveMembers};
 import {preparePressureNight,nextPressureWave} from './raid-pressure-plan.js';
 import {eligiblePendingRaidWavePlan} from '../world/raid-entry-data.js';
@@ -457,9 +457,11 @@ export function spawnRaid(s,plan,nav,daytime=false) {
 }
 function release(s,a,nav) {nav?.intentTaskPlanner?.cancelAttackIntent(a.id);if(a.reservation&&s.raid.reservations[a.reservation]===a.id){delete s.raid.reservations[a.reservation];s.raid.waitRevision=((s.raid.waitRevision??0)+1)>>>0;}a.reservation=null;a.targetId=null;a.path=null;a.approach=null;a.approachShieldId=null;}
 function publishRetreat(s,a,reason,centerApproachStop=null){
+  const cropLossWait=a.nativeCropLossWait;
+  if(!centerApproachStop&&!cropLossWait&&a.status==='waiting')centerApproachStop=nativeWaveApproachRetirement(s,a);
   leaveWait(s.raid,a);a.status='retreating';delete a.retreatRouteUnknown;delete a.nativeCropLossWait;
   emit(s,'AnimalRetreating',{targetId:a.id,species:a.species,
-    hitsRemaining:a.hitsRemaining,reason,...(centerApproachStop?{centerApproachStop}:{})});
+    hitsRemaining:a.hitsRemaining,reason,...(cropLossWait?{cropLossWait}:{}),...(centerApproachStop?{centerApproachStop}:{})});
 }
 function beginRetreat(s,a,nav,reason){
   publishRetreat(s,a,reason);
@@ -1315,11 +1317,13 @@ function waveUnspentOrigin(state,animal){
  const birth=waveBirth(state,animal);
  return birth?.source.hitsRemaining===animal.hitsRemaining?birth.spawn:null;
 }
-function waveSpentCenterOrigin(state,animal,before){
+function waveSpentOrigin(state,animal,before){
  if(!animal.hitApplied||!animal.attackId||!(animal.hitsRemaining>0))return null;
  const birth=waveBirth(state,animal);
  if(!birth||birth.source.hitsRemaining<=animal.hitsRemaining)return null;
- let spent=0,lastAttack;
+ const prefix=birth.source.cropPrefix;
+ if(prefix&&prefix.at>=before)return null;
+ let crops=prefix?.count??0,spent=crops,lastAttack=prefix?.attackId;
  for(let i=state.events.indexOf(birth.spawn)+1;i<state.events.length;i++){
    const damage=state.events[i];
    if(damage.simulationTime>=before)break;
@@ -1334,6 +1338,10 @@ function waveSpentCenterOrigin(state,animal,before){
      }))return null;
      lastAttack=damage.attackId;spent++;continue;
    }
+   if(waveCropContact(damage)?.animalId===animal.id){
+     if(damage.species!==animal.species||animal.agriculturalAttackIds?.[crops++]!==damage.attackId)return null;
+     lastAttack=damage.attackId;spent++;continue;
+   }
    if(damage.type!=='StructureHit'||damage.animalId!==animal.id||!state.structures.some(c=>c.id===damage.targetId&&c.kind==='center')||
       damage.structureHit?.kind!=='center'||!(damage.structureHit.hp<damage.structureHit.previousHp))continue;
    const hit=state.events[i+1];
@@ -1341,13 +1349,13 @@ function waveSpentCenterOrigin(state,animal,before){
       hit.simulationTime!==damage.simulationTime||hit.presentation?.target?.kind!=='center'||hit.presentation.shield!==null)return null;
    lastAttack=hit.attackId;spent++;
  }
- return lastAttack===animal.attackId&&spent===birth.source.hitsRemaining-animal.hitsRemaining?birth.spawn:null;
+ return crops===(animal.agriculturalAttackIds?.length??0)&&lastAttack===animal.attackId&&spent===birth.source.hitsRemaining-animal.hitsRemaining?birth.spawn:null;
 }
 function waveCenterApproach(state,peer,center,impactAt){
  return ['entering','walking'].includes(peer.status)&&peer.targetId===center.id&&
    peer.reservation===targetReservationKey(center,peer)&&
    (!operational(center)||state.raid.reservations[peer.reservation]===peer.id)&&
-   !!(waveUnspentOrigin(state,peer)||waveSpentCenterOrigin(state,peer,impactAt));
+   !!(waveUnspentOrigin(state,peer)||waveSpentOrigin(state,peer,impactAt));
 }
 function waveRetreatFact(state,animal,spawn){
  if(!spawn||!['retreating','gone'].includes(animal.status)||animal.targetId||animal.reservation)return null;
@@ -1452,7 +1460,7 @@ export function nativeWaveApproachRetirement(state,animal){
  const center=state.structures.find(s=>s.id===source.center),hitter=state.raid.animals.find(peer=>peer.id===source.hitter),
    impact=nativeCenterCollapseImpact(state,hitter,center,{ruined:center?.status==='ruined'});
  return !!impact&&hitter!==animal&&source.center===center.id&&source.attackId===impact.attackId&&
-   (waveUnspentOrigin(state,animal)||waveSpentCenterOrigin(state,animal,impact.simulationTime))&&
+   (waveUnspentOrigin(state,animal)||waveSpentOrigin(state,animal,impact.simulationTime))&&
    source.at===impact.simulationTime&&source.at<=event.simulationTime&&
    Number.isSafeInteger(source.bodyId)&&source.bodyId>0&&
    (source.pendingRequestSequence===undefined?Number.isSafeInteger(source.assignmentSequence)&&source.assignmentSequence>0:
@@ -1460,7 +1468,7 @@ export function nativeWaveApproachRetirement(state,animal){
    [source.x,source.z,source.yaw,source.phase].every(Number.isFinite)?source:null;
 }
 export function nativeWaveCollapseHits(state,at,readIntent){
- if(!nativeShelteredWaveProfile(state)||activeCrops(state.plants).some(crop=>canAttackCrop(state,crop)))return null;
+ if(!nativeShelteredWaveProfile(state))return null;
  // Predict damage in the same actor order as Game. Only approaches to the
  // affected polygon need to stop, even if several sites fall on one step.
  let damage,hits;
@@ -1492,7 +1500,7 @@ export function nativeWaveCenterCollapseImpact(state,center){
   if(animal.hitApplied&&hit?.attackId===animal.attackId&&
      !(animal.hitsRemaining>1&&activeCrops(state.plants).some(crop=>canAttackCrop(state,crop)))&&
      nativePressureWaveMembers(state.raid).every(peer=>{
-       if(peer===animal||peer.hitsRemaining===0)return true;
+       if(peer===animal||peer.status==='gone'||peer.hitsRemaining===0)return true;
        if(waveCenterApproach(state,peer,center,hit.simulationTime)||unspentWaveWaitAtSpawn(state,peer)||
           waveCenterStrike(state,peer,center)||waveCenterMiss(state,peer,center,hit))return true;
        const retreat=unspentWaveRetreatFact(state,peer);
@@ -1510,27 +1518,16 @@ export function nativeShelteredPressureWave(state){
    state.structures.some(c=>c.kind==='center'&&!!nativeWaveCenterCollapseImpact(state,c)));
 }
 export function nativeShelteredWaveCenter(state,target){
- if(!nativeShelteredWaveProfile(state)||!nativeCenterAttackSite(state,target))return false;
- let budget=0,smallest=Infinity;
- for(const animal of state.raid.animals){
-  if(animal.status==='gone'||animal.hitsRemaining===0)continue;
-  const damage=animalStructureDamage(animal);
-  budget+=damage*animal.hitsRemaining;
-  smallest=Math.min(smallest,damage);
- }
- const threshold=collapseThreshold(target)+1e-9;
- if(budget===0||target.hp-budget+smallest>threshold)return true;
- // With no eligible crop, the collapse substep can keep each committed
- // strike and stop approaches to the fallen site before reselecting.
- return target.hp>threshold&&!activeCrops(state.plants).some(crop=>canAttackCrop(state,crop));
+ return nativeShelteredWaveProfile(state)&&nativeCenterAttackSite(state,target);
 }
 export function nativeShelteredCropCenterSuccessor(state,animal,flightWorker=null){
- const center=state.structures[0];
- if(!center||!operational(center))return false;
- return (nativeShelteredWaveCenter(state,center)&&state.raid.animals.includes(animal)||
-   (flightWorker?nativeMovingHomeCropRaid(state,animal,flightWorker):nativeShelteredCropRaid(state,animal)||
-     nativeShelteredDesertCarryCrop(state,animal)&&nativeCenterAttackCohort(state)))&&
-   !activeCrops(state.plants).some(plant=>canAttackCrop(state,plant));
+ // A wave can continue to any standing site. The bridge checks the
+ // selected target against the native registry before granting its lease.
+ const wave=nativeShelteredWaveProfile(state)&&state.raid.animals.includes(animal);
+ const supported=wave?state.structures.some(operational):
+   !!state.structures[0]&&operational(state.structures[0])&&(flightWorker?nativeMovingHomeCropRaid(state,animal,flightWorker):
+     nativeShelteredCropRaid(state,animal)||nativeShelteredDesertCarryCrop(state,animal)&&nativeCenterAttackCohort(state));
+ return supported&&!activeCrops(state.plants).some(plant=>canAttackCrop(state,plant));
 }
 export function nativeCenterPresentationActor(state,animal){
  if(nativeGateCenterSuccessor(state,animal))return true;
@@ -1561,9 +1558,14 @@ function nativeWaveCenterMissRetreat(state,animal){
     state.structures.some(operational)||activeCrops(state.plants).some(crop=>canAttackCrop(state,crop)))return false;
  return !!missedCenterSite(state,animal);
 }
+function spentCropLossRetreat(state,animal){
+ const birth=pressureWaveBirth(state),event=waveRetreatFact(state,animal,birth?.spawn);
+ return !!event?.cropLossWait&&!!cropLossOrigin(state,animal,birth,event.simulationTime,event.cropLossWait)&&
+   !!waveSpentOrigin(state,animal,event.simulationTime);
+}
 export function nativeWaveWaitRetreatWitness(state,animal){
  return animal?.status==='retreating'&&!animal.targetId&&!animal.reservation&&state.raid?.animals.includes(animal)&&
-   !!(unspentWaveRetreatFact(state,animal)||nativeWaveApproachRetirement(state,animal))&&nativeShelteredPressureWave(state);
+   !!(unspentWaveRetreatFact(state,animal)||nativeWaveApproachRetirement(state,animal)||spentCropLossRetreat(state,animal))&&nativeShelteredPressureWave(state);
 }
 function centerCollapseRetreatWitness(state,animal){
  if(!animal.hitApplied||!animal.attackId||animal.targetId||animal.reservation||animal.hitsRemaining<=0)return false;
