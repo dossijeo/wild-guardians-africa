@@ -14,7 +14,7 @@ export function centerSource(s){
  const fields=['retreat','approach','strike'].filter(key=>s?.[key]!==undefined);
  const [field]=fields;
  const peers=s?.retreatPeers,wave=peers!==undefined,strikePeers=s?.strikePeers,approachPeers=s?.approachPeers;
- const pending=s?.pendingRetreats,finished=s?.finishedStrikes;
+ const pending=s?.pendingRoutes,finished=s?.finishedStrikes;
  const stationary=!fields.length&&wave&&peers?.length===0&&strikePeers===undefined&&approachPeers===undefined&&
    (pending?.length>0||finished?.length>0);
  if(fields.length!==1&&!stationary)throw Error('Invalid center removal source');
@@ -29,7 +29,7 @@ export function centerSource(s){
  if(strikePeers!==undefined&&(!wave||!Array.isArray(strikePeers)||!strikePeers.length||strikePeers.length+peers.length>peerLimit))
    throw Error('Invalid center removal strike cohort');
  if(pending!==undefined&&(!wave||!Array.isArray(pending)||!pending.length||pending.length+peers.length+(strikePeers?.length??0)>peerLimit))
-   throw Error('Invalid center removal pending retreat cohort');
+   throw Error('Invalid center removal pending route cohort');
  if(finished!==undefined&&(!wave||!Array.isArray(finished)||!finished.length||finished.length+(pending?.length??0)+peers.length+(strikePeers?.length??0)>peerLimit))
    throw Error('Invalid center removal finished strike cohort');
  const retreats=wave&&Object.freeze(peers.map(peer=>copyNativeAnimalCropAttestation(peer,26)));
@@ -70,7 +70,7 @@ export function centerSource(s){
      throw Error(swings.length?'Duplicate center removal wave owner':'Duplicate center removal retreat owner');
    const ordered=group=>group.every((owner,i)=>!i||owner.reference.actorId>group[i-1].reference.actorId);
    if(!ordered(travel)||!ordered(swings)||!ordered(incoming)||
-      !consistentWaveCenters([...incoming,...swings].map(owner=>owner.reference))||
+      !consistentWaveCenters([...incoming,...swings].map(owner=>owner.reference).concat(requests??[]))||
       incoming.some(({reference})=>reference.purpose!=='center'||'structure-'+reference.targetId===s.center)||
       travel.some(owner=>owner.reference.purpose!=='retreat'||owner.reference.endTime<=boundary.effectiveTime)||
       swings.some(({reference})=>reference.purpose!=='center'||reference.endTime<=boundary.effectiveTime)||
@@ -82,10 +82,11 @@ export function centerSource(s){
    const sequences=new Set(owners.map(owner=>owner.assignmentSequence));
    if(requests){
      for(const [i,request] of requests.entries()){
-       if(request.purpose!=='retreat'||request.authorityEpoch!==boundary.authorityEpoch||request.nativeSession!==boundary.nativeSession||
+       if(request.purpose!=='retreat'&&(request.purpose!=='center'||'structure-'+request.targetId===s.center)||
+          request.restore||request.restoredWorkerImpact||request.authorityEpoch!==boundary.authorityEpoch||request.nativeSession!==boundary.nativeSession||
           request.requestSequence>s.intent||(i>0&&request.actorId<=requests[i-1].actorId)||
           actors.has(request.actorId)||bodies.has(request.bodyId)||sequences.has(request.requestSequence))
-         throw Error('Invalid center removal pending retreat owner');
+         throw Error('Invalid center removal pending route owner');
        actors.add(request.actorId);bodies.add(request.bodyId);sequences.add(request.requestSequence);
      }
    }
@@ -109,7 +110,7 @@ export function centerSource(s){
    !wave&&field!=='approach'&&s.end>=route.reference.endTime)throw Error('Invalid center removal source');
  const footprintLength=s.footprint?.length;
  if(!footprintLengths.has(footprintLength))throw Error('Invalid center removal evidence');
- return Object.freeze({boundary,previous,...(route?{[field]:route}:{}),...(wave?{retreatPeers:retreats}:{}),...(approaches?{approachPeers:approaches}:{}),...(strikes?{strikePeers:strikes}:{}),...(requests?{pendingRetreats:requests}:{}),...(terminal?{finishedStrikes:terminal}:{}),...(home?{home}:{}),...(refuge?{refuge}:{}),...(retained?{retainedGateIds:Object.freeze([...gateIds])}:{}),initialClock:s.initialClock,intent:s.intent,
+ return Object.freeze({boundary,previous,...(route?{[field]:route}:{}),...(wave?{retreatPeers:retreats}:{}),...(approaches?{approachPeers:approaches}:{}),...(strikes?{strikePeers:strikes}:{}),...(requests?{pendingRoutes:requests}:{}),...(terminal?{finishedStrikes:terminal}:{}),...(home?{home}:{}),...(refuge?{refuge}:{}),...(retained?{retainedGateIds:Object.freeze([...gateIds])}:{}),initialClock:s.initialClock,intent:s.intent,
    center:s.center,polygon:s.polygon,end:s.end,revisions:copyArray(s.revisions,3,nat),
    footprint:copyArray(s.footprint,footprintLength,x=>Number.isFinite(x)&&x===Math.fround(x))});
 }

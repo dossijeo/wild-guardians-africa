@@ -1134,7 +1134,7 @@ for(const [name,scenario] of [
     }
     if(omitPending&&record.kind==='center-ruin'){
       const source=record.resources.nativeCenterRuin;
-      record.preparedCenterRuin={...source,pendingRetreats:source.pendingRetreats.slice(1)};
+      record.preparedCenterRuin={...source,pendingRoutes:source.pendingRoutes.slice(1)};
     }
   },onReady(record){
     if((recovering||withheld)&&record.kind==='center-ruin')readyRuin=record;
@@ -1256,7 +1256,7 @@ for(const [name,scenario] of [
         assert.equal(owners.some(([kind])=>kind===26),!noPrograms);
         if(mixedRecovery){
           assert.deepEqual(owners,[[26,65],[26,67]]);
-          assert.deepEqual(committed.pendingRetreats.map(row=>row.actorId),[69]);
+          assert.deepEqual(committed.pendingRoutes.map(row=>row.actorId),[69]);
         }
         channel=new MessageChannel();
         draw=await drawFixture({capabilities:{nativeAnimalCropVersion:1}},
@@ -1264,7 +1264,7 @@ for(const [name,scenario] of [
         const {recoveredWorkerRoute}=await run.authority.attachHeldWorkerRoute(channel.port1,'production-control',holdId,hold,route);
         assert.deepEqual(recoveredWorkerRoute.worldBoundary,readyRuin.commit.worldBoundary);
         assert.deepEqual(recoveredWorkerRoute.cropWave.pending.map(({actorId,bodyId,requestSequence})=>[actorId,bodyId,requestSequence]),
-          (committed.pendingRetreats??[]).map(({actorId,bodyId,requestSequence})=>[actorId,bodyId,requestSequence]));
+          (committed.pendingRoutes??[]).map(({actorId,bodyId,requestSequence})=>[actorId,bodyId,requestSequence]));
         assert.deepEqual(recoveredWorkerRoute.cropWave.finished.map(({proof,at})=>[proof.reference.actorId,proof.reference.bodyId,proof.attackId,at]),
           priorStrike?[[68,3,196,committed.boundary.effectiveTime]]:finishesAtRuin?[[68,3,196,committed.end]]:[]);
         const witness=await submitRecoveredWave(run,draw,hold,route,recoveredWorkerRoute,{omitActor:stationaryStrike?undefined:68});
@@ -1285,7 +1285,7 @@ for(const [name,scenario] of [
         assert.equal(owners.some(owner=>owner.reference.kind===26),!noPrograms);
         if(noPrograms){
           assert.deepEqual(owners,[]);
-          assert.deepEqual(source.pendingRetreats.map(row=>row.actorId),[69,70]);
+          assert.deepEqual(source.pendingRoutes.map(row=>row.actorId),[69,70]);
           assert.deepEqual(departures.filter(row=>row.at<source.end).map(row=>row.actorId).sort(),['animal-65','animal-67']);
           assert(!waitingRetreat.committed);
         }

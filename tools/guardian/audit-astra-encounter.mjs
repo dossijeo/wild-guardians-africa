@@ -13,7 +13,7 @@ const collapse=process.env.QA_WAVE_COLLAPSE;
 const savedPhase=process.env.QA_CENTER_PHASE;
 if(savedPhase&&(!centers||collapse!==undefined||!['collapsing','ruined'].includes(savedPhase)))
   throw Error('Choose a saved phase of the wave after a center fell');
-if(collapse!==undefined&&(!centers||!['0','1'].includes(collapse)))throw Error('Choose a center index for the saved wave');
+if(collapse!==undefined&&(!centers||!['0','1','both'].includes(collapse)))throw Error('Choose a center index for the saved wave');
 const restoredWave=centers||gateStrike||process.env.QA_RESTORE_WAVE==='1';
 const enclosure=!!restoredWave||process.env.QA_ENCLOSURE==='1';
 if(gate&&enclosure)throw Error('Choose a single fixture');
@@ -27,7 +27,8 @@ const expected=wave?JSON.parse(gunzipSync(readFileSync(centers?'tests/fixtures/s
  enclosure?'tests/fixtures/desert-pressure-enclosure.json.gz':'tests/fixtures/desert-pressure-purchased.json.gz'))):fixture.at(-1);
 // The regression buys the second center and applies pre-existing damage before birth.
 // The regression checks full snapshot equality with this input, including the native checkpoint.
-if(collapse!==undefined)expected.structures[Number(collapse)].hp=140;
+if(collapse==='both'){for(const center of expected.structures)center.hp=140;}
+else if(collapse!==undefined)expected.structures[Number(collapse)].hp=140;
 const authority=expected.workerNativeAuthorityCheckpoint;
 if(!wave&&!process.env.QA_HISTORICAL)authority.encounter=copyNativeEncounterCheckpoint(authority.encounter);
 const output=process.env.QA_OUTPUT;
@@ -348,7 +349,9 @@ try {
     assert.equal(born.length,restoredWave?0:1);
     const actors=restoredWave?expected.raid.animals:born[0].raidFacts.actors;
     assert.equal(actors.length,gate?1:centers?3:4);
-    const budget=actors.reduce((sum,a)=>sum+a.hitsRemaining,0);
+    const spent=a=>a.hitsRemaining-(collapse==='both'?events.find(e=>e.type==='AnimalRetreating'&&e.targetId===a.id).hitsRemaining:0);
+    const budget=actors.reduce((sum,a)=>sum+spent(a),0);
+    if(collapse==='both')assert.equal(budget,2);
     assert.equal(hits.length,budget);
     assert.equal(new Set(hits.map(e=>e.attackId)).size,budget);
     if(gate){
@@ -362,10 +365,15 @@ try {
         assert(damage.every(e=>e.structureHit.kind==='center'));
         const lost=expected.structures[Number(collapse)]?.id;
         const collapsing=expected.structures.filter(s=>s.status==='collapsing').map(s=>s.id);
-        assert.deepEqual(events.filter(e=>e.type==='StructureRuined').map(e=>e.targetId),lost?[lost]:collapsing);
+        assert.deepEqual(events.filter(e=>e.type==='StructureRuined').map(e=>e.targetId),collapse==='both'?expected.structures.map(s=>s.id):lost?[lost]:collapsing);
         if(lost)assert.equal(damage.filter(e=>e.targetId===lost).length,1);
         for(const actor of actors){
           const targets=damage.filter(e=>e.animalId===actor.id).map(e=>e.targetId);
+          if(collapse==='both'){
+            assert.equal(targets.length,spent(actor));
+            assert.deepEqual(targets,actor.id==='animal-64'?['structure-2']:actor.id==='animal-66'?['structure-63']:[]);
+            continue;
+          }
           const survivor=expected.structures.find(s=>s.id!==lost);
           const expectedHits=Array(actor.hitsRemaining).fill(actor.targetId===lost?survivor.id:actor.targetId);
           if(lost&&actor.targetId===lost&&damage.find(e=>e.targetId===lost).animalId===actor.id)expectedHits[0]=lost;
@@ -467,7 +475,7 @@ try {
       const samples=rows.filter(r=>'animal-'+r.actor===actor.id).sort((a,b)=>a.frame-b.frame);
       assert.equal(new Set(samples.map(r=>r.body)).size,1);
       assert(samples.every(r=>r.age===0));
-      assert.equal(samples.filter(r=>r.kind===27).length,actor.hitsRemaining);
+      assert.equal(samples.filter(r=>r.kind===27).length,spent(actor));
       assert.equal(samples.at(-1).purpose,'retreat');
       if(enclosure)assert.deepEqual(samples.filter(row=>row.kind===27).map(row=>row.purpose),
         events.filter(e=>e.type==='StructureHit'&&e.animalId===actor.id).map(e=>

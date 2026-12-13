@@ -1,0 +1,181 @@
+{
+  "standalone": "f1c96127ad0148540cf70fc6dd16c3cf771d8205cd8c81d0f939e024d9657f84",
+  "pthread": "4fbebc37aed8ebd130bd737cda904e228fe59b6825a80d9cd34f72dfc1255f86",
+  "runs": [
+    {
+      "fixture": "tests/fixtures/savanna712-pressure-centers.json.gz",
+      "sha256": "5fed98ddf009a9c5eccb18089901965781be819b7f192055de4563d5cc974be8",
+      "collapsed": [
+        [
+          "structure-2",
+          159.5500000000067
+        ],
+        [
+          "structure-63",
+          167.15000000000842
+        ]
+      ],
+      "loss": true,
+      "initialHp": [
+        140,
+        140
+      ],
+      "start": 155.6000000000058,
+      "adapter": "NVIDIA GeForce GTX 1660",
+      "driver": "32.0.15.8129",
+      "backend": "WebGPU",
+      "threadsRequested": 1,
+      "frames": [
+        {
+          "kind": "original",
+          "time": 155.6000000000058,
+          "programs": [
+            {
+              "actor": 65,
+              "body": 2,
+              "kind": 26,
+              "target": 2,
+              "age": 0
+            },
+            {
+              "actor": 66,
+              "body": 3,
+              "kind": 26,
+              "target": 63,
+              "age": 0
+            },
+            {
+              "actor": 64,
+              "body": 1,
+              "kind": 27,
+              "target": 2,
+              "age": 0
+            }
+          ]
+        },
+        {
+          "kind": "replacement",
+          "frame": 1,
+          "time": 155.6000000000058,
+          "programs": [
+            {
+              "actor": 64,
+              "body": 1,
+              "kind": 27,
+              "target": 2,
+              "age": 0
+            },
+            {
+              "actor": 65,
+              "body": 2,
+              "kind": 26,
+              "target": 2,
+              "age": 0
+            },
+            {
+              "actor": 66,
+              "body": 3,
+              "kind": 26,
+              "target": 63,
+              "age": 0
+            }
+          ]
+        },
+        {
+          "kind": "reveal",
+          "time": 155.6000000000058,
+          "programs": [
+            {
+              "actor": 64,
+              "body": 1,
+              "kind": 27,
+              "target": 2,
+              "age": 0
+            },
+            {
+              "actor": 65,
+              "body": 2,
+              "kind": 26,
+              "target": 2,
+              "age": 0
+            },
+            {
+              "actor": 66,
+              "body": 3,
+              "kind": 26,
+              "target": 63,
+              "age": 0
+            }
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "actor": "animal-64",
+          "target": "structure-2",
+          "time": 156.35000000000596,
+          "hp": 123,
+          "attack": "attack-67"
+        },
+        {
+          "actor": "animal-66",
+          "target": "structure-63",
+          "time": 163.9500000000077,
+          "hp": 123,
+          "attack": "attack-73"
+        }
+      ],
+      "retreats": [
+        [
+          "animal-64",
+          163.9700000000077,
+          2
+        ],
+        [
+          "animal-65",
+          163.9700000000077,
+          2
+        ],
+        [
+          "animal-66",
+          163.9700000000077,
+          1
+        ]
+      ],
+      "ended": [
+        171.09000000000933
+      ],
+      "remaining": 0,
+      "gpuErrors": 0,
+      "nativeFrames": 774,
+      "intervalMs": {
+        "n": 773,
+        "p50": 33.3349609375,
+        "p95": 34.83984375,
+        "max": 4033.445068359375
+      },
+      "drawMs": {
+        "n": 774,
+        "p50": 7,
+        "p95": 10.01513671875,
+        "max": 17.875
+      },
+      "errors": [],
+      "http": [],
+      "console": [
+        [
+          "favicon.ico",
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ],
+        [
+          "favicon.ico",
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ],
+        [
+          "chunk-H5AY572K.js?v=fcc50e33",
+          "THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: Device was destroyed.\nReason: destroyed"
+        ]
+      ]
+    }
+  ]
+}

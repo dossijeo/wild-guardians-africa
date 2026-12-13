@@ -176,7 +176,21 @@ function checkRemoval(record){
  assert(record.committed);
  assert(verifiesCenter(source,record.commit.worldBoundary,record.commit.nativeCenterRuin));
  const owners=centerRuinAnimalOwners(source);
- assert.equal(owners.length,3);
+ const requests=source.pendingRoutes??[];
+ assert.equal(owners.length+requests.length+(source.finishedStrikes?.length??0),3);
+ const waiting=requests.find(q=>q.purpose==='center');
+ if(waiting){
+  const retained=owners.find(q=>q.reference.purpose==='center').reference;
+  assert.equal(waiting.targetId,retained.targetId);
+  assert.notEqual('structure-'+waiting.targetId,source.center);
+  assert(!owners.some(q=>q.reference.actorId===waiting.actorId));
+  const other=changes=>({...source,pendingRoutes:requests.map(q=>q===waiting?{...q,...changes}:q)});
+  const id=Number(source.center.slice(10));
+  assert.throws(()=>centerSource(other({targetId:id,centerId:id})),/Invalid center removal/);
+  assert.throws(()=>centerSource(other({targetZ:waiting.targetZ+1,centerZ:waiting.centerZ+1})),/Invalid center removal/);
+  assert.throws(()=>centerSource(other({bodyId:retained.bodyId})),/Invalid center removal/);
+  assert.equal(verifiesCenter(other({phase:waiting.phase+1}),record.commit.worldBoundary,record.commit.nativeCenterRuin),false);
+ }
  if(!source.strikePeers)return;
  const [approach]=source.approachPeers;
  const [strike]=source.strikePeers;
@@ -199,13 +213,13 @@ function checkRemoval(record){
  assert.equal(verifiesCenter({...source,approachPeers:undefined},record.commit.worldBoundary,record.commit.nativeCenterRuin),false);
 }
 
-async function play(state,native,{hold=false,structures=false,wait=false,gateCuts=null,centerCuts=null,view=navigationView,centerCut=false,source=state.workerNativeAuthorityCheckpoint}={}){
+async function play(state,native,{hold=false,structures=false,wait=false,gateCuts=null,centerCuts=null,view=navigationView,centerCut=false,exhaustedSites=false,source=state.workerNativeAuthorityCheckpoint}={}){
  let release,held=false;
  const run=await nativeProductionAuthority(state,{chunkKeys:source?.chunkKeys??chunkKeys,navigationView:source?.navigationView??view,
   ...(source&&native?savedNativeAuthorityOptions(serialize(state)):{}),
   nativeWorkerLifecycle:native,emptyBeastPhysics:true,drawCropCohort:true,drawFarmGate:!!source,
   onReady:record=>hold&&record===run.records[0]?new Promise(resolve=>{release=resolve;}):undefined});
- const hits=[],gone=[],ended=[],damage=[];
+ const hits=[],gone=[],ended=[],damage=[],departures=[];
  let initial,world,disk,prior;
  try{
   // Bound logical time. A batch that publishes a new request can end
@@ -220,6 +234,7 @@ async function play(state,native,{hold=false,structures=false,wait=false,gateCut
    hits.push(...result.events.filter(e=>e.type==='AnimalLogicalHit'));
    ended.push(...result.events.filter(e=>e.type==='RaidEnded'));
    gone.push(...result.presentationJournal.filter(e=>e.kind==='animalGone').map(e=>e.actorId));
+   if(exhaustedSites)departures.push(...result.events.filter(e=>e.type==='AnimalRetreating'));
    if(structures)damage.push(...result.events.filter(e=>e.type==='StructureHit'));
    if(world.raid&&!initial){
     initial=world.raid.animals;
@@ -290,8 +305,16 @@ async function play(state,native,{hold=false,structures=false,wait=false,gateCut
   assert.equal(ended.length,1,JSON.stringify({actors:world.raid?.animals.map(a=>[a.id,a.status,a.targetId]),
    last:run.authority.nativeIntentProductionStatus()?.last}));
   const quota=initial.reduce((sum,a)=>sum+a.hitsRemaining,0);
-  assert.equal(hits.length,quota);
-  assert.equal(new Set(hits.map(e=>e.attackId)).size,quota);
+  if(exhaustedSites){
+   assert.equal(hits.length,2);
+   assert.equal(departures.length,initial.length);
+   for(const animal of initial){
+    const unspent=departures.find(e=>e.targetId===animal.id).hitsRemaining;
+    assert.equal(unspent+damage.filter(e=>e.animalId===animal.id).length,animal.hitsRemaining);
+   }
+   assert(world.structures.every(s=>s.status==='ruined'));
+  }else assert.equal(hits.length,quota);
+  assert.equal(new Set(hits.map(e=>e.attackId)).size,hits.length);
   if(!structures)assert.equal(new Set(hits.map(e=>e.targetId)).size,quota);
   if(native){
    assert.equal(held,hold);
@@ -311,7 +334,7 @@ async function play(state,native,{hold=false,structures=false,wait=false,gateCut
    const bodies=new Set();
    for(const animal of initial){
     const records=run.records.filter(r=>r.cropBinding?.reference.actorId===Number(animal.id.slice(7)));
-    assert(records.some(r=>r.cropBinding.reference.kind===27));
+    if(!exhaustedSites||damage.some(e=>e.animalId===animal.id))assert(records.some(r=>r.cropBinding.reference.kind===27));
     assert.equal(records.at(-1).cropBinding.reference.purpose,'retreat');
     const body=records[0].cropBinding.reference.bodyId;
     bodies.add(body);
@@ -330,7 +353,14 @@ async function play(state,native,{hold=false,structures=false,wait=false,gateCut
    assert.deepEqual(run.errors,[]);
   }
   // Compare initial choices and damage across engines, exact traces within one.
-  return {disk,prior,effects:{birth:initial.map(a=>[a.species,a.spawn,a.exit,a.targetId,a.hitsRemaining]),
+  const waiting=exhaustedSites&&native?run.records.flatMap(r=>r.resources?.nativeCenterRuin?.pendingRoutes??[]):[];
+  for(const request of waiting.filter(q=>q.purpose==='center')){
+   // The pending approach stays stationary until the other site falls.
+   const next=run.records.map(r=>r.cropBinding?.reference).find(q=>q?.actorId===request.actorId&&q.requestSequence>=request.requestSequence);
+   assert.equal(next.purpose,'retreat');
+   assert.deepEqual([next.bodyId,next.x,next.z],[request.bodyId,request.x,request.z]);
+  }
+  return {disk,prior,waiting,effects:{birth:initial.map(a=>[a.species,a.spawn,a.exit,a.targetId,a.hitsRemaining]),
    crops:structures?[]:hits.map(e=>state.plants.find(p=>p.id===e.targetId).species).sort(),
    ...(structures?{targets:initial.map(a=>[a.id,damage.filter(e=>e.animalId===a.id).map(e=>e.targetId)])}:{}),
    structures:world.structures.map(s=>[s.id,s.hp])},
@@ -438,7 +468,7 @@ test('one pressure wave admits the closed leaf and adjoining walls, including co
  }
 });
 
-for(const [x,z,angle,crops,damaged] of [[-6,6,7,0],[-6,6,null,1],[8,-4,3.75,0],[8,-4,3.75,0,1],[8,-4,3.75,0,0],[8,-4,0,0,1]]){
+for(const [x,z,angle,crops,damaged] of [[-6,6,7,0],[-6,6,null,1],[8,-4,3.75,0],[8,-4,3.75,0,1],[8,-4,3.75,0,0],[8,-4,0,0,1],[8,-4,3.75,0,'both'],[8,-4,7,0,'both']]){
 test('pressure across two centers with a paid settlement at '+[x,z]+' and stock '+crops+
  (damaged===undefined?'':' losing center '+damaged+' angle '+angle),async()=>{
  const farmState=await beforeNight('sabana',false);
@@ -454,13 +484,26 @@ test('pressure across two centers with a paid settlement at '+[x,z]+' and stock 
   assert.equal(Number(state.ledger.entries.second.n),-800);
  }finally{await shop.close();}
  // Pre-existing damage at birth, just above the collapse threshold.
- if(damaged!==undefined)state.structures[damaged].hp=140;
+ const exhaustedSites=damaged==='both';
+ if(exhaustedSites)for(const center of state.structures)center.hp=140;
+ else if(damaged!==undefined)state.structures[damaged].hp=140;
  planNight(state);
  const view=angle===null?navigationView:{...navigationView,eye:{x:19*Math.cos(angle*Math.PI/8),z:19*Math.sin(angle*Math.PI/8)}};
- const centerCuts=damaged!==undefined&&angle===3.75?new Map():null;
- const options={structures:true,centerCut:true,view,centerCuts};
+ const centerCuts=!exhaustedSites&&damaged!==undefined&&angle===3.75?new Map():null;
+ const options={structures:true,centerCut:true,view,centerCuts,exhaustedSites};
  const expected=await play(state,false,options);
  const actual=await play(state,true,options);
+ if(exhaustedSites){
+  assert.deepEqual(actual.effects.birth,expected.effects.birth);
+  assert.deepEqual(actual.effects.structures,expected.effects.structures);
+  assert.deepEqual(actual.trace.map(row=>row[2]),state.structures.map(s=>s.id));
+  if(angle===7){
+   assert.deepEqual(actual.waiting.filter(q=>q.purpose==='center').map(q=>q.actorId),[64]);
+   assert.deepEqual(actual.trace.map(row=>row[1]),[64,65]);
+   assert.deepEqual(expected.effects.targets.flatMap(([,ids])=>ids).sort(),state.structures.map(s=>s.id).sort());
+  }else assert.deepEqual(actual.effects.targets,expected.effects.targets);
+  return;
+ }
  assert.deepEqual(actual.effects,expected.effects);
  const [first,second]=state.structures;
  assert.equal(actual.trace.length,7);

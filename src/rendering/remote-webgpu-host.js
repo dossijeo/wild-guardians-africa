@@ -1656,7 +1656,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
   }
   function centerRuinReplacesStrikeClock(ruin,binding){
     return ruin.finishedStrikes?.some(row=>binding.motionRecord?.matchesCenterRuinPriorStrike?.(row))||
-      ruin.pendingRetreats?.some(request=>request.actorId===binding.nativeAnimalCrop?.actorId&&
+      ruin.pendingRoutes?.some(request=>request.actorId===binding.nativeAnimalCrop?.actorId&&
         binding.motionRecord?.hasPendingCropSuccessor?.(ruin.boundary.effectiveTime,request.requestSequence));
   }
   function requireCenterRuinClocks(packet,bindings,ruin,{committing=false}={}){

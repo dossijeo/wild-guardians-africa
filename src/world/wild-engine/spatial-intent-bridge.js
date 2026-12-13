@@ -3756,12 +3756,20 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const raid=state.raid;
     const waveAnimals=wave?raid.animals.filter(animal=>animal.status!=='gone')
       .sort((a,b)=>numericId(a.id)-numericId(b.id)):null;
-    const pendingRetreat=(animal)=>{
-      const motion=nativeAnimalCropState(animal.id),exit=animal.exit??animal.spawn;
-      if(animal.status!=='retreating'||animal.targetId||animal.reservation||
-         motion?.mode!==1||motion.purpose!=='retreat'||motion.executedThrough!==state.elapsed||
+    const pendingRoute=(animal,atRuin=false)=>{
+      const motion=nativeAnimalCropState(animal.id);
+      if(motion?.mode!==1||motion.actor!==numericId(animal.id)||motion.executedThrough!==state.elapsed||
          motion.x!==animal.x||motion.z!==animal.z||motion.yaw!==animal.heading||motion.phase!==animal.motionPhase||
-         motion.radius!==animal.radius||motion.targetX!==exit?.x||motion.targetZ!==exit?.z)return null;
+         motion.radius!==animal.radius)return null;
+      if(motion.purpose==='retreat'){
+        const exit=animal.exit??animal.spawn;
+        if(animal.status!=='retreating'||animal.targetId||animal.reservation||!atRuin&&!nativeRetreatBudgetAllowed(state,animal)||
+           motion.targetX!==exit?.x||motion.targetZ!==exit?.z)return null;
+      }else{
+        const site=nativeCropRouteSubject(state,animal,null,motion)?.target;
+        if(motion.purpose!=='center'||!['entering','walking'].includes(animal.status)||!site||site===center||
+           site.id!=='structure-'+motion.target||site.x!==motion.targetX||site.z!==motion.targetZ)return null;
+      }
       return pendingAnimalCropReference(motion);
     };
     const finishedRetreat=animal=>{
@@ -3776,9 +3784,9 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     };
     const pending=new Map(),finished=new Map();
     const members=waveAnimals?.filter(animal=>{
-      if(!nativeRetreatBudgetAllowed(state,animal))return true;
-      const request=pendingRetreat(animal);
+      const request=pendingRoute(animal);
       if(request){pending.set(animal,request);return false;}
+      if(!nativeRetreatBudgetAllowed(state,animal))return true;
       const strike=finishedRetreat(animal);
       if(strike){finished.set(animal,strike);return false;}
       return true;
@@ -3852,7 +3860,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         sameNativeWorldBoundary(q.worldBoundary,ref.worldBoundary)&&sameNativeWorldBoundary(q.preparedWorldBoundary,proof.preparedReference.worldBoundary);
     };
     const pendingCurrent=(atRuin=false)=>[...pending].every(([animal,request])=>
-      (atRuin||nativeRetreatBudgetAllowed(state,animal))&&JSON.stringify(pendingRetreat(animal))===JSON.stringify(request));
+      JSON.stringify(pendingRoute(animal,atRuin))===JSON.stringify(request));
     const finishedCurrent=()=>[...finished].every(([animal,row])=>{
       const actual=finishedRetreat(animal);
       return actual?.proof===row.proof&&actual.at===row.at;
@@ -3896,7 +3904,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       const source=centerSource({boundary,previous:prior,...(route?{[strike?'strike':retreat?'retreat':'approach']:route}:{}),initialClock,intent,center:center.id,polygon,end,
         ...(wave?{retreatPeers:retreatOwners.filter(owner=>owner!==primary)}:{}),
         ...(otherApproaches?.length?{approachPeers:otherApproaches}:{}),
-        ...(otherStrikes?.length?{strikePeers:otherStrikes}:{}),...(pending.size?{pendingRetreats:[...pending.values()]}:{}),
+        ...(otherStrikes?.length?{strikePeers:otherStrikes}:{}),...(pending.size?{pendingRoutes:[...pending.values()]}:{}),
         ...(finished.size?{finishedStrikes:[...finished.values()]}:{}),
         ...(home?{home}:{}),...(retired?{refuge:retired}:{}),...(retainedGateIds?{retainedGateIds}:{}),footprint,revisions:header().slice(6)});
       const departing=new Set(centerRuinRetirements(source).map(owner=>owner.reference.actorId));

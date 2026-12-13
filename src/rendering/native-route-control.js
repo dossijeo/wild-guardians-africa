@@ -1917,7 +1917,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     },
     centerRuinStationaryMembersCurrent(ruin){
       if(closed||!clock||liveWaveWaiting.size)return false;
-      const expected=new Map((ruin.pendingRetreats??[]).map(request=>[request.actorId,request]));
+      const expected=new Map((ruin.pendingRoutes??[]).map(request=>[request.actorId,request]));
       const finished=new Map((ruin.finishedStrikes??[]).map(row=>[row.proof.reference.actorId,row]));
       for(const [id,body] of cropCohortBodies){
         const actor=actors.get(id);
