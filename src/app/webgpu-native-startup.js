@@ -1,5 +1,5 @@
 import {isActiveGateMechanism,isFixedGate} from '../world/gate-passages.js';
-import {nativeRaidFlightWorker,nativeCropRouteSubject,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredCenterActor,nativeShelteredShieldCropRaid,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateCenterApproachSubject,shelteredGateRetreatSubject} from '../simulation/raids.js';
+import {nativeRaidFlightWorker,nativeCropRouteSubject,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredCenterActor,nativeShelteredCropRaid,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateCenterApproachSubject,shelteredGateRetreatSubject} from '../simulation/raids.js';
 import {expiredShieldStrikeSubject} from '../simulation/expired-shield-strike-checkpoint.js';
 import {nativeEntityNumericId} from '../world/native-entity-id.js';
 import {sameNativeWorldBoundary} from '../world/native-world-boundary.js';
@@ -79,7 +79,7 @@ export function shelteredCenterStrikeStartup(state){
  const strike=savedRaidStrike(animal);
  if(!strike)return null;
  const gate=shelteredGateStrikeSubject(state,animal);
- const shield=animal.approachShieldId&&nativeShelteredShieldCropRaid(state,animal)&&
+ const shield=animal.approachShieldId&&nativeShelteredCropRaid(state,animal)&&
   state.spells.find(spell=>spell.kind==='shield'&&spell.id===animal.approachShieldId&&spell.remaining>0&&
     checkpoint.shieldOwners?.some(owner=>owner.spellId===spell.id));
  const expired=checkpoint.expiredShieldStrike;

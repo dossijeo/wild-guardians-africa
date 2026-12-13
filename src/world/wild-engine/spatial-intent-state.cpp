@@ -81,10 +81,6 @@ bool usesWadingWorkerProof(){
   return biome==4||biome==5||biome==7||biome==8;
 }
 bool separatedCenterFlightBiome(int biome){return biome==2||biome==3||biome==5||biome==8;}
-bool shieldCropBiome(){
-  const int biome=spatial_world_biome();
-  return biome==0||biome==1;
-}
 constexpr int changeWidth=10,resultWidth=8,maxChangeBatch=4096;
 constexpr int intentProtocolVersion=2,intentChangeWidth=15;
 enum class IntentEvent:int {RouteAssigned=1,RouteInvalidated=2,RouteReplaced=3,
@@ -3445,7 +3441,7 @@ int spatialIntentStageShieldCrop(const SpatialWorldProposalInput& input,const Sp
   auto& s=state();
   const bool expiry=input.kind==4;
   if((expiry?input.mode||!crop.protection||input.integers.size()!=1:input.kind!=3||input.mode!=1||!shape)||
-     !shieldCropBiome()||!s.executionEnabled||!integer(crop.actor)||
+     !s.executionEnabled||!integer(crop.actor)||
      !integer(crop.body)||!integer(crop.slot,true)||crop.slot>=s.routeSlots.size()||!integer(crop.generation)||
      !integer(crop.assignment)||!integer(crop.ticket)||s.reservedBodies.size()!=1||spatial_body_count()!=1)return -2;
   const auto it=s.activeIntents.find(uint64_t(crop.actor));
@@ -5791,8 +5787,9 @@ EMSCRIPTEN_KEEPALIVE int nav_farm_birth_contact_approach(double session,double h
   return 1;
 }
 static bool guardianInterruptBoundary(const IntentState& s,double session){
-  const int biome=spatial_world_biome();
-  return session==double(s.session)&&(biome==0||biome==1)&&
+  // The acquired route or strike proves terrain support. Only its current
+  // owner may revoke it at the committed clock boundary.
+  return session==double(s.session)&&
     !s.guardianApproachInterrupt&&!s.proposalOpen&&!s.barrierProposal.pending&&!s.worldMutationPreview&&
     s.causalClock&&s.clockThrough==s.effectiveTime&&s.clockIntentSequence==s.intentSequence&&
     s.activeIntents.size()==1&&spatial_body_count()==1;

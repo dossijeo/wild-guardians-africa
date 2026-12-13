@@ -470,9 +470,9 @@ test(`the held Guardian fall in ${phase} in ${desert?'Desert':'Savanna'} replays
  }
 });
 
-for(const [posture,desert] of [['entering',false],['walking',false],['attacking',false],['attacking',true]])test(
- `Guardian impact hands the acquired ${posture} ${desert?'Desert warthog':'Savanna hyena'} through Rapier and back to the same native body`,async()=>{
- const file=desert?'desierto712-d1-paid-gate-before-night':'sabana714-d2-before-hyena-paid-crop-raid';
+for(const [posture,desert,river=false] of [['entering',false],['walking',false],['attacking',false],['attacking',true],['walking',false,true],['attacking',false,true]])test(
+ `Guardian impact hands the acquired ${posture} ${river?'River warthog':desert?'Desert warthog':'Savanna hyena'} through Rapier and back to the same native body`,async()=>{
+ const file=river?'gran-rio712-shield-before-night':desert?'desierto712-d1-paid-gate-before-night':'sabana714-d2-before-hyena-paid-crop-raid';
  const source=gunzipSync(readFileSync(new URL(`./fixtures/${file}.json.gz`,import.meta.url))).toString();
  const options=savedNativeAuthorityOptions(source);
  // Include the northern edge of this raid fixture before the first route can acquire it.
@@ -492,7 +492,7 @@ for(const [posture,desert] of [['entering',false],['walking',false],['attacking'
   },
   readiness(){replacementRequested=true;}
  });
- const f=await nativeProductionAuthority(state,{...options,...(desert?{nativeWorkerLifecycle:true}:{}),getTerrainManifest:()=>manifest,
+ const f=await nativeProductionAuthority(state,{...options,...(desert||river?{nativeWorkerLifecycle:true}:{}),getTerrainManifest:()=>manifest,
   onPrepare(record,opts){
    requests.set(record.resources.worldBoundary.ticket,{at:state.elapsed,poses,minSequence:record.minSequence,reference:record.resources.reference});
    return surface.prepare(record.resources,record.resources.reference.kind,opts);
@@ -545,9 +545,9 @@ for(const [posture,desert] of [['entering',false],['walking',false],['attacking'
   const first=acquired.at(-1),animal=state.raid.animals[0],record=f.records.find(entry=>entry.acquiredReference?.worldBoundary.ticket===first.reference.worldBoundary.ticket),
    {worldBoundary}=first.reference,budget=animal.hitsRemaining;
   const balance=structuredClone(state.ledger.balance);
-  assert.equal(first.reference.kind,interruptStrike?27:26);assert.equal(animal.species,desert?'warthog':'hyena');
+  assert.equal(first.reference.kind,interruptStrike?27:26);assert.equal(animal.species,desert||river?'warthog':'hyena');
   assert.equal(animal.status,posture);
-  assert.equal(animal.targetId,desert?'plant-3':'plant-14');
+  assert.equal(animal.targetId,desert||river?'plant-3':'plant-14');
   const gate=desert?state.structures.find(item=>item.gate===true):null;
   if(desert){assert(gate);assert.equal(gate.gateOpen,0);assert.equal(first.reference.purpose,undefined);}
   surface.adopting(first.reference);
@@ -568,7 +568,7 @@ for(const [posture,desert] of [['entering',false],['walking',false],['attacking'
   assert.deepEqual(hit.events.map(event=>event.type),['GuardianMagicHit','SpellActivated']);
   assert.equal(state.raid.animals[0].targetId,null);
   assert.equal(state.raid.animals[0].hitsRemaining,budget);
-  assert.equal(state.raid.animals[0].magicHealth,desert?56:28);
+  assert.equal(state.raid.animals[0].magicHealth,desert||river?56:28);
   assert.deepEqual(state.ledger.balance,balance);
   if(gate)assert.deepEqual(state.structures.find(item=>item.id===gate.id),gate);
   assert.equal(rig.nativeCropLease(),null);

@@ -1,6 +1,6 @@
 import {copyNativeShieldWorld} from '../world/native-shield-world.js';
 import {spellRadius} from './game.js';
-import {nativeCropRouteSubject,nativeShelteredShieldCropRaid,savedRaidStrike} from './raids.js';
+import {nativeCropRouteSubject,nativeShelteredCropRaid,savedRaidStrike} from './raids.js';
 
 export function copyExpiredShieldStrike(value,spatialState){
  const {version,actorId,attackId,bodyId,targetId,strikeStartedAt,expiredAt}=value??{};
@@ -17,7 +17,7 @@ export function copyExpiredShieldStrike(value,spatialState){
 
 export function expiredShieldStrikeSubject(state,animal,cut){
  const saved=savedRaidStrike(animal);
- if(!saved||!nativeShelteredShieldCropRaid(state,animal)||state.spells.some(spell=>spell.id===cut.spell.id)||
+ if(!saved||!nativeShelteredCropRaid(state,animal)||state.spells.some(spell=>spell.id===cut.spell.id)||
     state.elapsed<cut.expiredAt||cut.strikeStartedAt>state.elapsed-(saved.duration-saved.remaining)+1e-8||
     cut.expiredAt>=cut.strikeStartedAt+saved.duration||
     animal.id!=='animal-'+cut.actorId||saved.attackId!==cut.attackId||saved.attackId>=state.sequence||

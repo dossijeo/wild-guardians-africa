@@ -1261,10 +1261,6 @@ export function nativeShelteredCropRaid(state,animal){
  return hasRaidFootprint(animal)&&
    nativeIntroductoryLayout(state,animal)&&state.workers.every(shelteredWorker);
 }
-export function nativeShelteredShieldCropRaid(state,animal){
- // Match shieldCropBiome and guardianInterruptBoundary in Wild Engine.
- return (state.biome==='sabana'||state.biome==='desierto')&&nativeShelteredCropRaid(state,animal);
-}
 function nativeShelteredWaveSpecies(species,hasRhino){
  return ['warthog','hyena','buffalo','lion'].includes(species)||hasRhino&&species==='rhino';
 }
@@ -1526,7 +1522,7 @@ export function guardianRetreatWitness(state,animal){
    event.simulationTime===impact.at&&event.reason==='magic-resilience-exhausted'&&event.hitsRemaining===animal.hitsRemaining);
 }
 export function nativeRetreatBudgetAllowed(state,animal){
- return animal.hitsRemaining===0||nativeShelteredShieldCropRaid(state,animal)&&guardianRetreatWitness(state,animal)||
+ return animal.hitsRemaining===0||nativeShelteredCropRaid(state,animal)&&guardianRetreatWitness(state,animal)||
   (nativeCenterPresentationActor(state,animal)||
    nativeShelteredPressureWave(state)&&state.raid.animals.includes(animal))&&centerCollapseRetreatWitness(state,animal)||
   nativeWaveWaitRetreatWitness(state,animal)||nativeWaveCenterMissRetreat(state,animal);
@@ -1936,7 +1932,7 @@ export function shelteredGateRetreatSubject(state,animal,{allowCollapsing=false}
  return operational(center)&&Number.isFinite(exit?.x)&&Number.isFinite(exit?.z)?{worker,target,center,exit}:null;
 }
 export function nativeProtectedCropCheckpoint(state,animal){
- if(!nativeShelteredShieldCropRaid(state,animal)||(!['entering','walking'].includes(animal.status)&&!savedRaidStrike(animal))||
+ if(!nativeShelteredCropRaid(state,animal)||(!['entering','walking'].includes(animal.status)&&!savedRaidStrike(animal))||
     !Number.isFinite(animal.approach?.x)||!Number.isFinite(animal.approach?.z)||state.spells.length!==1)return null;
  const [shield]=state.spells;
  if(shield.kind!=='shield'||shield.remaining<=0||shield.id!==animal.approachShieldId)return null;

@@ -189,7 +189,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_restore_protected_strike(double actor,double
  double attackId,double clip,double duration,double remaining,double phase,double yaw,
  int polygon,double x,double z,double radius,double approachX,double approachZ){
  const auto& s=state();
- if(s.causalClock||s.executionEnabled||!shieldCropBiome()||
+ if(s.causalClock||s.executionEnabled||
     polygon<=0||!coordinate(approachX)||!coordinate(approachZ))return -1;
  const SavedCropShield shield{polygon,x,z,radius,approachX,approachZ};
  return requestRestoredAnimalStrike(actor,session,bodyId,centerId,attackId,clip,duration,remaining,phase,yaw,0,&shield);
@@ -198,7 +198,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_restore_expired_shield_strike(double actor,d
  double attackId,double clip,double duration,double remaining,double phase,double yaw,
  int polygon,double x,double z,double radius,double approachX,double approachZ,double strikeStartedAt,double expiredAt){
  const auto& s=state();
- if(s.causalClock||s.executionEnabled||!shieldCropBiome()||!retiredCropShield(polygon)||
+ if(s.causalClock||s.executionEnabled||!retiredCropShield(polygon)||
     !coordinate(x)||!coordinate(z)||!std::isfinite(radius)||radius<=0||!coordinate(approachX)||!coordinate(approachZ)||
     !std::isfinite(strikeStartedAt)||strikeStartedAt<0||strikeStartedAt>s.effectiveTime-(duration-remaining)+1e-8||
     !std::isfinite(expiredAt)||expiredAt<strikeStartedAt||expiredAt>=strikeStartedAt+duration||expiredAt>s.effectiveTime)return -1;

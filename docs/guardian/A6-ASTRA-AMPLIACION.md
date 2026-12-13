@@ -37,3 +37,31 @@ y al restaurar la ruta y el ataque.
 ```powershell
 & .cache/tooling/node20.exe --test --test-name-pattern 'Gran Rio' tests/native-raid-shield-reroute.test.js
 ```
+
+### Interrupción en el cuerpo ya adquirido
+
+Game, autoridad, bridge, roster, checkpoint y arranque usan el mismo
+predicado de incursión sobre cultivo. En Wild Engine se suprimió la lista
+de regiones de Escudo y del impacto del guardián. Se siguen comprobando
+dueño, reloj, hechizo, acercamiento y geometría. La autorización del tramo
+sigue pasando por executionSegmentClear. Con solo el cambio JS, el mismo
+binario anterior sigue rechazando la operación.
+
+Gran Río, prueba de disco y rig de la especie. Un golpe absorbido a
+390,55 s, escudo retirado a 390,80 durante el golpe siguiente, fallo por
+caducidad a 395,25, retirada a 395,27 y RaidEnded a 403,64. La planta
+sobrevive y la falsificación de 15 cm del punto de contacto se rechaza.
+En las otras dos ejecuciones el guardián interrumpe marcha o golpe y
+recupera el cuerpo original tras la caída en Rapier, sin duplicar la magia.
+
+```powershell
+& .cache/tooling/node20.exe --test --test-concurrency=2 tests/native-raid-shield-reroute.test.js tests/native-guardian-route-handoff.test.js tests/native-animal-finished-strikes.test.mjs tests/native-route-control.test.js tests/webgpu-native-startup.test.js
+```
+
+132/132, 227,03 s de suite a concurrencia dos. Build Vite WebGPU Worker
+con Draw remoto y ciclo nativo. SHA-256 cotejados en el paquete.
+
+* standalone 942897F0137D5F6C3333835AF69646E77CF2B7B5D2708E2F014A1656BFE6112B
+* pthread 33FC847308E314655C4A8956A6CF9E80464EF2220F899E6D291B90CF9AC012F6
+
+Pendientes la pérdida física y las intervenciones con más participantes.

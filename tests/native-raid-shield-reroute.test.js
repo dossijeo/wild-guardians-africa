@@ -533,6 +533,7 @@ for(const variant of ['held strike','submitted fall','forged revocation','retain
 });
 
 for(const {biome,variant,fixture,castAt} of [
+ {biome:'Gran Rio',variant:'between impacts on the protected crop',fixture:'gran-rio712-shield-before-night',castAt:null},
  ...['away from the crop','approaching the crop border','after a saved protected strike','during a saved protected strike']
   .map(variant=>({biome:'Sabana',variant,fixture:'sabana714-d2-before-hyena-paid-crop-raid',castAt:variant.includes('saved protected strike')?988.8:null})),
  {biome:'Sabana',variant:'after expiry during a saved protected strike',fixture:'sabana714-d2-before-hyena-paid-crop-raid',castAt:988.8},
@@ -747,6 +748,24 @@ for(const {biome,variant,fixture,castAt} of [
     [['AnimalLogicalHit',savedAnimal.targetId,savedSpell.id]]);
    assert.equal(state.plants.find(plant=>plant.id===savedAnimal.targetId).attackHits,
     restored.plants.find(plant=>plant.id===savedAnimal.targetId).attackHits);
+  }else if(variant==='between impacts on the protected crop'){
+   const atExpiry=state.raid.animals[0];
+   assert.equal(atExpiry.status,'attacking');
+   assert.equal(atExpiry.hitsRemaining,savedAnimal.hitsRemaining-1);
+   const completed=state.events.filter(e=>e.type==='AnimalLogicalHit'&&e.targetId===savedAnimal.targetId);
+   assert.deepEqual(completed.map(hit=>hit.presentation.shield?.id),[savedSpell.id]);
+   assert(completed[0].simulationTime<removal.commit.worldBoundary.effectiveTime);
+   assert.notEqual(completed[0].attackId,atExpiry.attackId);
+   for(let i=0;i<200&&state.raid;i++)state=await reload.step();
+   assert(!state.raid);
+   const outcomes=state.events.filter(e=>e.type==='AnimalLogicalMiss'||e.type==='AnimalLogicalHit');
+   assert.deepEqual(outcomes.map(e=>[e.attackId,e.targetId,e.reason]),[
+    [completed[0].attackId,savedAnimal.targetId,undefined],[atExpiry.attackId,savedAnimal.targetId,'shield-expired']]);
+   assert.equal(state.plants.find(p=>p.id===savedAnimal.targetId).attackHitPoints,
+    restored.plants.find(p=>p.id===savedAnimal.targetId).attackHitPoints);
+   assert.equal(state.events.filter(e=>e.type==='AnimalRetreating').length,1);
+   assert.equal(state.events.filter(e=>e.type==='RaidEnded').length,1);
+   for(const row of reload.f.records.filter(r=>r.cropBinding))assert.equal(row.cropBinding.reference.bodyId,ref.bodyId);
   }else if(covered){
    assert(removal.resources.nativeShieldCropStop?.removal);
    assert.equal(state.raid.animals[0].approachShieldId,null);

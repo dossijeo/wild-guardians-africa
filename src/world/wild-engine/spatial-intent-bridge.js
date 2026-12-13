@@ -22,7 +22,7 @@ import {nativeShelterWitness,nativeNeighborStrikeAfterSolidWall,nativePalisadeAp
 import {nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativePressureWaveMembers,nativeWaveCenterCollapseImpact,nativeWaveCollapseHit,nativeProtectedCropCheckpoint} from '../../simulation/raids.js';
 import {expiredShieldStrikeSubject} from '../../simulation/expired-shield-strike-checkpoint.js';
 import {matchesNativeWaveBirthRetreat,nativeCropWaveCheckpoint,savedNativeWaveBirth,savedNativeWaveWait} from '../../simulation/native-crop-wave-checkpoint.js';
-import {nativeFinishedStrikeSuccessorMatches,nativePendingClosedGateApproachMatches,nativePendingNightCenterMatches,nativeShelteredShieldCropRaid} from '../../simulation/raids.js';
+import {nativeFinishedStrikeSuccessorMatches,nativePendingClosedGateApproachMatches,nativePendingNightCenterMatches} from '../../simulation/raids.js';
 import {samePendingAnimalCrop,nativeBarrierRetarget} from '../native-animal-crop-resource.js';
 import {captureRefugeReturnCheckpoint,copyRestoredRefugeReturn,nativeDesertRefugeLayout,refugeCheckpointGateFields,refugeWorkerPose,sameRefugePose,validateRefugeReturnState} from '../native-refuge-return.js';
 import {nativeEncounterCheckpointActors} from '../../simulation/native-encounter-checkpoint.js';
@@ -6987,7 +6987,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     wasm.nav_animal_guardian_interrupt_current(session,actor,body,revocation)===1;
   const requestNativeGuardianApproach=(state,animal,{target,approach},source)=>{
     const center=state.structures[0];
-    if(state!==owningState||!nativeShelteredShieldCropRaid(state,animal)||!nativeCenterAttackSite(state,center)||
+    if(state!==owningState||!nativeShelteredCropRaid(state,animal)||!nativeCenterAttackSite(state,center)||
        (target!==center&&!canAttackCrop(state,target))||!approach.path?.length||
        numericId(animal.id)!==source.actor||!nativeGuardianApproachCurrent(source))return false;
     syncBoundaryTime();
