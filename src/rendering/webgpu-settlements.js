@@ -433,10 +433,10 @@ export function createWebGpuSettlements({scene,state,residency,renderer=null,pip
  const villagePreview=pipelineAdmission&&enableStructurePreviews?createWebGpuVillagePreview({scene,surface,resourceRegistry,indicator,assetsFor:culture=>banks.get('village:'+culture)?.value??null,pipelineAdmission,onError,onChange:()=>onSelectableChange?.()}):null;
  // Use the prepared chunk meshes, never the ineffective native world or a
  // temporary installation into live residency, to sample proposed support.
- function prepareNativeRouteGates({packet,motion,getPickTime,signal}){
+ function prepareNativeRouteGates({packet,motion,getPickTime,signal,observed=false}){
   if(closed||!pipelineAdmission)throw Error('Native settlement resource owner unavailable');
   const participants=[];
-  try{for(const gate of packet.gates){const entry=entries.get('s:'+gate.entityId);if(entry?.kind!=='wall'||!entry.group.visible||!entry.wall?.upToDate)throw Error('Native gate wall not resident');participants.push(entry.wall.prepareNativeGate({presentation:gate,motion,getPickTime,signal}));}return participants;}
+  try{for(const gate of packet.gates){const entry=entries.get('s:'+gate.entityId);if(entry?.kind!=='wall'||!entry.group.visible||!entry.wall?.upToDate)throw Error('Native gate wall not resident');participants.push(entry.wall.prepareNativeGate({presentation:gate,motion,getPickTime,signal,observed}));}return participants;}
   catch(error){for(const participant of participants)participant.cancel();throw error;}
  }
  function nativeGateLease(){const live=[...entries.values()].map(entry=>entry.wall?.nativeGateLease).filter(Boolean);return live.length?{start:Math.max(...live.map(value=>value.start)),end:Math.max(...live.map(value=>value.end))}:null;}

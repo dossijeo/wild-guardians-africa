@@ -727,15 +727,19 @@ test('one scene clock retires Farm during an incursion and keeps Home and the an
  const stored=prepareWorkerCheckpoint(await live.dispatch(cut),{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:1});
  assert(stored.saved,stored.reason);
  const {client,submit}=await simulationWorker(t,serialize(stored.state));
- const {createSceneMotionView}=await import('../src/rendering/scene-motion-view.js');
+ const {createRosterMotionView}=await import('../src/rendering/scene-motion-view.js');
  const {port1,port2}=new MessageChannel(),faults=[],loads=[];
- let latest;
+ let latest,animals,attempts=0;
  port2.addEventListener('message',({data})=>{latest=data;});
- const view=createSceneMotionView(port2,{onError:error=>faults.push(error),
-  prepare(program,signal){
-   loads.push({program,signal});
-   return {};
-  }});
+ const view=createRosterMotionView({port:port2,prepareWorker(program,signal,pose,getPickTime){
+  assert.equal(pose.id,before.id);
+  if(++attempts===1)throw new DOMException('Native gate preparation owner changed','AbortError');
+  const clockNode={value:-1};
+  loads.push({program,signal,clockNode,getPickTime});
+  return {clockNode};
+ }},{onError:error=>faults.push(error),onRoster:poses=>{animals=poses;},
+  prepare(program){assert.notEqual(program.reference.kind,'worker-route');return {};}});
+
  t.after(()=>view.close());
  const until=async fn=>{
   for(let i=0;i<2000;i++){
@@ -752,6 +756,10 @@ test('one scene clock retires Farm during an incursion and keeps Home and the an
  const first=view.sample(id,latest.anchorMs);
  assert.equal(first.reference.kind,'worker-route');
  const farm=loads[0];
+ assert.equal(attempts,2);
+ view.tickWorkers(latest.anchorMs+150);
+ assert.equal(farm.clockNode.value,view.sample(id,latest.anchorMs+150).age);
+ const oldAge=farm.clockNode.value;
  let mixed=false,returned=false;
  for(let i=0;i<100&&!returned;i++){
   const result=await submit({...advance,steps:2});
@@ -766,6 +774,10 @@ test('one scene clock retires Farm during an incursion and keeps Home and the an
    assert.notEqual(home.reference.worldBoundary.ticket,first.reference.worldBoundary.ticket);
    assert.notEqual(home.pose.bodyId,beast.pose.bodyId);
    assert.equal(home.elapsed,beast.elapsed);
+   assert.deepEqual(animals.map(row=>row.id),[animal.id]);
+   view.tickWorkers(latest.anchorMs);
+   assert.equal(loads.at(-1).clockNode.value,home.age);
+   assert.equal(farm.clockNode.value,oldAge);
    mixed=true;
   }
   if(mixed&&worker.status==='home'){

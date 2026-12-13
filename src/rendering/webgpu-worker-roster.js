@@ -285,7 +285,7 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
   if(typeof pipelineAdmission.deferRelease==='function')pipelineAdmission.deferRelease(actor.root,release);else release();
  }
  function retireNative(value,cancelledCarry=null){
-  for(const participant of value.gateParticipants??[])participant.cancel();
+  for(const participant of value.gateParticipants??[]){participant.cancel();participant.releaseObserved?.();}
   const proof=value.nativeIdleCycleBinding??value.nativeIdleStrollBinding??value.nativeFarmArrivalBinding??value.nativeHomeRouteBinding,materialOwner=cancelledCarry?.entry??(proof?entries.get(`worker-${proof.reference.actorId}`):null),kind=cancelledCarry?'carry':value.nativeIdleCycleBinding?'idle':'finiteRoute';
   const actionOwner=value.nativeActionBinding&&entries.get(`worker-${nativeTaskActionActor(value.nativeActionBinding.reference.request)}`),carryMaterials=actionOwner?.retainedNativeMaterials?.carry;
   if(carryMaterials)actionOwner.retainedNativeMaterials.carry=null;
@@ -321,6 +321,33 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
   };
  }
 
+    async function prepareObservedRoute(program,signal,pose,getPickTime,terrain,settlements){
+     const packet=program.route,id=pose.id,carrying=!!(packet.motionFlags&8);
+     // A route may arrive before the corresponding world snapshot or wall.
+     // Only the local material waits for that owner. A newer ticket aborts it.
+     let gatesReady;
+     function current(){
+      const entry=entries.get(id);
+      return !signal.aborted&&!closed&&!!entry&&entry.profile===pose.profile&&entry.entity.status===pose.status&&
+       (carrying?entry.entity.crateId===pose.crateId&&carryingConfirmed(entry.entity):!entry.entity.crateId);
+     }
+     const support=await terrain.prepareTerrain(program,signal,()=>{
+      if(!current())return false;
+      if(!packet.gates.length)return true;
+      if(!gatesReady){
+       if(!packet.gates.every(g=>state.structures?.some(s=>s.id===g.entityId&&s.status==='intact'&&s.gate)))return false;
+       gatesReady=settlements.nativeGatePreparationReadiness(packet);
+      }
+      return gatesReady();
+     });
+     if(signal.aborted||!support.valid())return {valid:()=>false};
+     await prepareWorkerRoute(id,support,{getPickTime,signal,isCurrent:current,
+      prepareGateParticipants:input=>settlements.prepareNativeRouteGates({...input,observed:true})},null,true);
+     const value=entries.get(id)?.nativeState;
+     if(!value||value.support!==support)throw new DOMException('Worker route changed','AbortError');
+     return {clockNode:value.motion.clockNode,valid:()=>entries.get(id)?.nativeState===value&&support.valid(),
+      dispose(){if(entries.get(id)?.nativeState===value)releaseNativeRoute(id,value.nativeRoute);}};
+    }
     function prepareNativeRoute(actorId,support,options){return prepareWorkerRoute(actorId,support,options,null);}
     function prepareRecoveredWorkerRoute(source,options){
       const profile=nativeWorkerRouteRecoveryProfile(source?.resources?.kind),farm=profile.kind===23,home=profile.kind===18,task=profile.kind===14,carry=profile.kind===16;
@@ -480,11 +507,11 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
       return !!value?.nativeStopped&&profile.sameReference(value.nativeStopped,ref)&&
         value.suspended?.bodyId===ref.bodyId&&value.motion.valid()&&value.variant.current();
     }
-    async function prepareWorkerRoute(actorId,support,{getPickTime,getPickIdleOffset,signal,isCurrent=()=>true,prepareGateParticipants=null}={},recovery){
+    async function prepareWorkerRoute(actorId,support,{getPickTime,getPickIdleOffset,signal,isCurrent=()=>true,prepareGateParticipants=null}={},recovery,observed=false){
   const entry=entries.get(actorId),packet=copyNativeRoutePresentation(support?.presentation),carrying=(packet.motionFlags&8)!==0,crateId=carrying?entry?.entity?.crateId:null;
   const woundedHome=!!recovery?.binding.nativeHome?.sourceRequest?.recoveryHit;
   if(entry?.nativePending?.nativeAction)throw Error('Native action preparation is in progress');
-  if(closed||!entry||historyRun||typeof getPickTime!=='function'||typeof isCurrent!=='function'||typeof pipelineAdmission?.prepareAndPublish!=='function'||packet?.motionMode!=='worker'||support.valid?.()!==true||signal?.aborted||isCurrent()!==true||!(recovery?recovery.current():nativeLocomotionEntity(entry,carrying,packet.nativeCrossingAdmitted))||!!(packet.motionFlags&48)&&!woundedHome)throw Error('Native worker preparation unavailable');
+  if(closed||!entry||historyRun||typeof getPickTime!=='function'||typeof isCurrent!=='function'||typeof pipelineAdmission?.prepareAndPublish!=='function'||packet?.motionMode!=='worker'||support.valid?.()!==true||signal?.aborted||isCurrent()!==true||!(recovery?recovery.current():observed||nativeLocomotionEntity(entry,carrying,packet.nativeCrossingAdmitted))||!!(packet.motionFlags&48)&&!woundedHome)throw Error('Native worker preparation unavailable');
   // Running/walking phases and their boundary belong to the native table.
   let requiresRun=false,requiresIdle=!!recovery||!carrying&&packet.rows.length===16;for(let i=0;i+16<packet.rows.length;i+=16){if(packet.rows[i+15]<=0&&!carrying)requiresIdle=true;if(packet.rows[i+14]!==0)requiresRun=true;}
   if(carrying&&requiresRun)throw Error('Native carrying route cannot use running poses');
@@ -492,7 +519,7 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
   entry.nativePending?.controller.abort();const controller=new AbortController(),pending={controller,stage:'loading',nativeRoute:packet.nativeRoute};entry.nativePending=pending;
   const abort=()=>controller.abort();signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)controller.abort();
   let candidate=null,adopted=false;
-  const current=()=>!closed&&!controller.signal.aborted&&entries.get(actorId)===entry&&entry.nativePending===pending&&(recovery?recovery.current():nativeLocomotionEntity(entry,carrying,packet.nativeCrossingAdmitted))&&(!carrying||entry.entity.crateId===crateId)&&support.valid()===true&&isCurrent()===true;
+  const current=()=>!closed&&!controller.signal.aborted&&entries.get(actorId)===entry&&entry.nativePending===pending&&(recovery?recovery.current():observed||nativeLocomotionEntity(entry,carrying,packet.nativeCrossingAdmitted))&&(!carrying||entry.entity.crateId===crateId)&&support.valid()===true&&isCurrent()===true;
   function check(){if(!current())throw new DOMException('Native worker assignment changed','AbortError');}
   try{
    await entry.ready;check();
@@ -500,7 +527,7 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
    // nativePending prevents another historical binding from being started here.
    if(recovery&&entry.motionPreparing?.ready){await entry.motionPreparing.ready;check();}
    await entry.runRequestPromise;check();requestBakedWalk(actorId,entry);await entry.bakeResourcePromise;check();requestBakedWalk(actorId,entry);await entry.bakeRequestPromise;check();await entry.idleRequestPromise;check();requestBakedWalk(actorId,entry);await entry.bakeRequestPromise;check();
-   if(recovery?.binding.nativeHome){
+   if(observed||recovery?.binding.nativeHome){
     // A fresh Walking install can start Running for the replayed Home pose.
     while(entry.runPending||entry.idlePending||entry.bakePending||entry.bakeLoading){
      await Promise.all([entry.runRequestPromise,entry.idleRequestPromise,entry.bakeRequestPromise,entry.bakeResourcePromise]);
@@ -515,7 +542,7 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
    const actor=entry.actor,anchor=actor.root.getWorldPosition(new Vector3()),yaw=new Quaternion();actor.root.getWorldQuaternion(yaw);
    // The root remains where its original rig was admitted, also on a suffix
    // replacement. C++'s next route origin is a separate world-space position.
-   const heading=Math.atan2(2*(yaw.w*yaw.y+yaw.x*yaw.z),1-2*(yaw.y*yaw.y+yaw.z*yaw.z)),motionOptions={actorId,support,anchorPosition:anchor,anchorYaw:heading,heightOffset:.025,resourceRegistry},motion=recovery?.stopped?createRecoveredStoppedWorkerGpuMotion({...motionOptions,support:recovery.stopped.support,height:recovery.stopped.foot.point.height,resources:recovery.resources,getProjection:recovery.stopped.getProjection}):recovery?createRecoveredWorkerRouteGpuMotion({...motionOptions,resources:recovery.resources,recoveryCut:recovery.recoveryCut}):createNativeGpuMotion(motionOptions);
+   const heading=Math.atan2(2*(yaw.w*yaw.y+yaw.x*yaw.z),1-2*(yaw.y*yaw.y+yaw.z*yaw.z)),motionOptions={observed,actorId,support,anchorPosition:anchor,anchorYaw:heading,heightOffset:.025,resourceRegistry},motion=recovery?.stopped?createRecoveredStoppedWorkerGpuMotion({...motionOptions,support:recovery.stopped.support,height:recovery.stopped.foot.point.height,resources:recovery.resources,getProjection:recovery.stopped.getProjection}):recovery?createRecoveredWorkerRouteGpuMotion({...motionOptions,resources:recovery.resources,recoveryCut:recovery.recoveryCut}):createNativeGpuMotion(motionOptions);
    let variant,binding;
    try{
     const phases={runningNode:motion.runningNode,idleNode:motion.idleNode,resolve:(fallback,clip,duration)=>motion.resolve(fallback,clip,duration),sampleClip(){if(carrying)return 'Carry_Crate';const pose=motion.sample(getPickTime());return needsIdle&&pose.currentSpeed<=0?'Idle':pose.running?'Run':'Walk_Skip';},sampleForClip:(clip,duration)=>motion.sampleForClip(getPickTime(),clip,duration,recovery&&clip==="Idle"?getPickIdleOffset?.(duration):undefined)};
@@ -1325,5 +1352,12 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
  function abortHistoricalMotion(){if(!historyRun)return;if(!experimentalHistoricalMotion.clock.status().active){cancelHistoricalMotion();return;}const run=historyRun;run.invalid=true;for(const value of run.installed)if(value.phaseSamples)try{value.entry.phase.hold();}catch{}for(const {entry} of run.moving)try{entry.motion.hold(experimentalHistoricalMotion.clock.elapsed);}catch{}}
  function cancelHistoricalMotion(){if(!historyRun)return;for(const value of historyRun.installed){if(value.kind==='moving')value.entry.motion.cancelAtStart();if(value.phaseSamples)value.entry.phase.reset();}const completed=historyRun;historyRun=null;for(const [id,entry] of completed.entries)if(entry.bakeResource)resumeBakedWalk(id,entry);}
  function setHistoricalActors(next){if(closed||historyRun)throw Error('Historical selection is busy');if(!Array.isArray(next)||next.some(id=>typeof id!=='string'||!id)||new Set(next).size!==next.length)throw TypeError('Invalid historical worker selection');ids.splice(0,ids.length,...next);selected.clear();for(const id of next)selected.add(id);for(const [id,entry] of entries){if(!selected.has(id))entry.motionPreparing?.controller.abort();else prepareLateHistoricalMotion(id,entry);}}
- return {sync,prepareNativeGateRemovalRoutes,prepareRecoveredStoppedWorker,recoveredStoppedWorkerCurrent,prepareRecoveredWorkerRoute,prepareRecoveredTaskAction,recoveredTaskActionCurrent,prepareRecoveredTaskSettlement,recoveredTaskSettlementCurrent,prepareRecoveredInitialIdleBody,recoveredInitialIdleBodyCurrent,prepareRecoveredIdleCycle,recoveredIdleCycleCurrent,prepareNativeIdleStrollProposal,prepareNativeHomeArrivalProposal,prepareNativeRoute,prepareNativeResumeProposal,prepareNativeFarmArrivalProposal,prepareNativeHomeRouteProposal,prepareNativeTaskStartProposal,prepareNativeTaskConsequenceProposal,prepareNativeTaskActionProposal,prepareNativeTaskSettlementProposal,prepareNativeInitialIdleBodyProposal,prepareNativeIdleCycleProposal,releaseNativeIdleCycle,releaseNativeInitialIdleBody,releaseNativeTaskAction,releaseNativeTaskSettlement,releaseNativeRoute,prepareNativeTerrainRetention,prepareNativeTerrainStops,nativeRouteLease,nativeRouteCurrent,...(experimentalHistoricalMotion?{setHistoricalActors,historicalActorIds:()=>[...ids],prepareHistoricalMotion,startHistoricalMotion,historicalMotionCurrent,canFinishHistoricalMotion,finishHistoricalMotion,abortHistoricalMotion,cancelHistoricalMotion}:{}),...(import.meta.env?.DEV?{bindMotion(actorId,motion,renderer,getPickTime){const entry=entries.get(actorId);if(closed||!entry?.actor||entry.motionBinding)throw Error('Actor motion binding unavailable');const binding=bindWebGpuActorMotion({root:entry.actor.root,renderer,motion,actorId,getPickTime});entry.motionBinding=binding;return {dispose(){if(entry.motionBinding===binding)entry.motionBinding=null;binding.dispose();}};}}:{}),tick(now){assetBank.tick?.(now);},get(id){return entries.get(id)?.actor??null;},status(){let ready=0;for(const entry of entries.values())if(entry.actor)ready++;return {closed,count:entries.size,ready,pending:entries.size-ready,native: [...entries.values()].filter(entry=>entry.nativeState).length,nativePreparing:[...entries.values()].filter(entry=>entry.nativePending).length,assets:assetBank.status?.()??null};},dispose(){if(closed)return;closed=true;walkRetries.dispose();actionRetries.dispose();for(const [id,entry] of entries)remove(id,entry);if(ownsAssetBank)assetBank.dispose();}};
+ return {sync,prepareObservedRoute,prepareNativeGateRemovalRoutes,prepareRecoveredStoppedWorker,recoveredStoppedWorkerCurrent,prepareRecoveredWorkerRoute,prepareRecoveredTaskAction,recoveredTaskActionCurrent,prepareRecoveredTaskSettlement,recoveredTaskSettlementCurrent,prepareRecoveredInitialIdleBody,recoveredInitialIdleBodyCurrent,prepareRecoveredIdleCycle,recoveredIdleCycleCurrent,prepareNativeIdleStrollProposal,prepareNativeHomeArrivalProposal,prepareNativeRoute,prepareNativeResumeProposal,prepareNativeFarmArrivalProposal,prepareNativeHomeRouteProposal,prepareNativeTaskStartProposal,prepareNativeTaskConsequenceProposal,prepareNativeTaskActionProposal,prepareNativeTaskSettlementProposal,prepareNativeInitialIdleBodyProposal,prepareNativeIdleCycleProposal,releaseNativeIdleCycle,releaseNativeInitialIdleBody,releaseNativeTaskAction,releaseNativeTaskSettlement,releaseNativeRoute,prepareNativeTerrainRetention,prepareNativeTerrainStops,nativeRouteLease,nativeRouteCurrent,...(experimentalHistoricalMotion?{setHistoricalActors,historicalActorIds:()=>[...ids],prepareHistoricalMotion,startHistoricalMotion,historicalMotionCurrent,canFinishHistoricalMotion,finishHistoricalMotion,abortHistoricalMotion,cancelHistoricalMotion}:{}),...(import.meta.env?.DEV?{bindMotion(actorId,motion,renderer,getPickTime){const entry=entries.get(actorId);if(closed||!entry?.actor||entry.motionBinding)throw Error('Actor motion binding unavailable');const binding=bindWebGpuActorMotion({root:entry.actor.root,renderer,motion,actorId,getPickTime});entry.motionBinding=binding;return {dispose(){if(entry.motionBinding===binding)entry.motionBinding=null;binding.dispose();}};}}:{}),tick(now){assetBank.tick?.(now);},get(id){return entries.get(id)?.actor??null;},status(){let ready=0,observedGates;
+   for(const entry of entries.values()){
+    if(entry.actor)ready++;
+    for(const gate of entry.nativeState?.gateParticipants??[]){
+     if(gate.observedOpening)(observedGates??=[]).push(gate.observedOpening());
+    }
+   }
+   return {closed,count:entries.size,ready,...(observedGates?{observedGates}:{}),pending:entries.size-ready,native: [...entries.values()].filter(entry=>entry.nativeState).length,nativePreparing:[...entries.values()].filter(entry=>entry.nativePending).length,assets:assetBank.status?.()??null};},dispose(){if(closed)return;closed=true;walkRetries.dispose();actionRetries.dispose();for(const [id,entry] of entries)remove(id,entry);if(ownsAssetBank)assetBank.dispose();}};
 }

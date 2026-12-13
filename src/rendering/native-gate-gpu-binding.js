@@ -105,7 +105,8 @@ export function createNativeGateGpuBinding({wall,presentation,motion,getPickTime
   commit(){if(committed||!binding.current())throw Error('Native gate publication changed');committed=true;motion.seal?.();previous=null;},
   rollback(){if(!activated)return;if(committed||wall.nativeGpuGate!==binding)throw Error('Native gate replacement ownership changed');repairLayer?.rollback();activated=false;wall.nativeGpuGate=previousRepair?null:previous;mesh.material=previous?.material??original;mesh.raycast=previous?.raycast??originalRaycast;geometry.boundingBox=previous?.bounds??originalBounds;geometry.boundingSphere=previous?.sphere??originalSphere;},
   raycast,bounds,sphere,
-  dispose(){if(disposed)return;disposed=true;if(wall.nativeGpuGate===binding){wall.nativeGpuGate=null;mesh.material=original;mesh.raycast=originalRaycast;geometry.boundingBox=originalBounds;geometry.boundingSphere=originalSphere;}repairLayer?.dispose();unregister?.();material.dispose();}
+  detach(){if(wall.nativeGpuGate===binding){wall.nativeGpuGate=null;mesh.material=original;mesh.raycast=originalRaycast;geometry.boundingBox=originalBounds;geometry.boundingSphere=originalSphere;}},
+  dispose(){if(disposed)return;disposed=true;binding.detach();repairLayer?.dispose();unregister?.();material.dispose();}
  };
  if(!binding.canActivate()){binding.dispose();throw Error('Native gate placement does not match its native mechanism');}
  return binding;

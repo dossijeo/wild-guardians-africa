@@ -19,7 +19,7 @@ export function createWebGpuAdmittedWall({prototypes,entity,elapsed,pipelineAdmi
  const inherited=new WeakSet();
  const slot=createWebGpuReplacementSlot({pipelineAdmission,resourceRegistry,onReady:()=>{
   const binding=slot.active?.nativeGpuGate;if(binding&&inherited.has(binding)){binding.commit();inherited.delete(binding);}onReady();
- },onError,release:wall=>wall.dispose()});let closed=false,gatePreparation=null;
+ },onError,release:wall=>wall.dispose()});let closed=false,gatePreparation=null,confirmed=entity,confirmedAt=elapsed;
  function makeWall(value,time,previous){
   const saved=value.wallPresentation;
   if(!previous&&!value.gate&&value.status==='intact'&&value.hp===value.maxHp&&saved&&saved.from>=0&&saved.from<1&&saved.to===1&&Number.isFinite(time)&&time>=saved.at&&time<saved.at+.48)
@@ -32,6 +32,7 @@ export function createWebGpuAdmittedWall({prototypes,entity,elapsed,pipelineAdmi
  }
  function update(value,time){
   if(closed)return;
+  confirmed=value;confirmedAt=time;
   const base=slot.active??slot.pending,p=value.wallPresentation;
   const frozenCollapse=isFrozenGateCollapse(value);
   const damage=base?.nativeGpuGate&&value.gate&&value.status==='intact'&&p?.to===value.hp/value.maxHp&&p.to>0&&p.from>p.to?p:null;
@@ -204,7 +205,7 @@ export function createWebGpuAdmittedWall({prototypes,entity,elapsed,pipelineAdmi
   const motion=createRecoveredGateOpening(gate.opening,at);
   return prepareNativeGate({presentation,motion,signal,getPickTime:()=>at,recoveredOpening:true});
  }
- function prepareNativeGate({presentation,motion,getPickTime,signal,recoveredStop=false,recoveredOpening=false}){
+ function prepareNativeGate({presentation,motion,getPickTime,signal,observed=false,recoveredStop=false,recoveredOpening=false}){
   if(closed||signal?.aborted||!slot.upToDate||gatePreparation)throw Error('Native gate wall owner unavailable');
   const resident=slot.active?.nativeGpuGate;
   if(recoveredStop){
@@ -228,6 +229,20 @@ export function createWebGpuAdmittedWall({prototypes,entity,elapsed,pipelineAdmi
    retarget(presentation,options){if(!current()||activated)throw Error('Native gate retarget unavailable');return binding.retarget(presentation,options);},
    activate(){if(!current()||activated)throw Error('Native gate preparation became stale');binding.activate();activated=true;},
    finalize(){if(!current()||!activated)throw Error('Native gate not activated');binding.commit();finished=true;gatePreparation=null;retire(previous);previous=null;},
+   ...(observed?{
+    observedOpening(){
+     if(!activated||!finished||!binding.current())return null;
+     const at=getPickTime();
+     return {id:wall.entityId,at,opening:binding.sampleOpening(at)};
+    },
+    releaseObserved(){
+     if(!activated||!finished||wall.nativeGpuGate!==binding)return;
+     // Restore the last confirmed wall immediately. GPU disposal can lag
+     // behind this draw and must not detach a newer owner of the same mesh.
+     activated=false;binding.detach();retire(binding);
+     if(!closed&&slot.active===wall&&slot.upToDate)wall.update(confirmed,undefined,confirmedAt);
+    }
+   }:{}),
    cancel(){if(finished)return;finished=true;if(gatePreparation===participant)gatePreparation=null;if(activated)binding.rollback();retire(binding);}
   };
   participant.chunkParticipant=()=>{

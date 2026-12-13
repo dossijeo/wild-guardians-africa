@@ -2,6 +2,24 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createObservedTerrainSupport} from '../src/rendering/observed-terrain-support.js';
 
+test('waiting for the observed wall blocks only its own route and can be superseded',async()=>{
+ const mesh={},ready={a:false,b:true},requests=[];
+ const view=createObservedTerrainSupport({
+  forEachVisibleGround(each){each(mesh,'0,0');},revisionAt:()=>({revision:1,epoch:1}),getVisible:()=>mesh
+ },{prepareNativeRoute(route){requests.push(route);return {route,valid:()=>true};}});
+ const wait=(route,controller)=>view.prepareTerrain({reference:{kind:'worker-route'},route},controller.signal,()=>ready[route]);
+ const a=new AbortController(),b=new AbortController(),c=new AbortController();
+ const first=wait('a',a),obsolete=wait('c',c);
+ assert.equal((await wait('b',b)).route,'b');
+ assert.deepEqual(requests,['b']);
+ c.abort();
+ await assert.rejects(obsolete,{name:'AbortError'});
+ ready.a=ready.c=true;
+ view.published();
+ assert.equal((await first).route,'a');
+ assert.deepEqual(requests,['b','a']);
+});
+
 test('waits locally for a complete visible revision and shares a manifest scan across programs',async()=>{
  const rows=new Map(),seen=[];
  let scans=0;

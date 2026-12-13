@@ -115,6 +115,26 @@ for(const {openingDirection,openingDegrees} of [{openingDirection:-1},{openingDe
  }finally{binding?.dispose();wall?.dispose();prototype.material.dispose();f.session.dispose();}
 });
 
+test('retiring a gate returns picking and geometry immediately without undoing a later binding',()=>{
+ const f=fixture();
+ try{
+  const mesh=f.wall.parts[0].mesh,original=mesh.material,cast=mesh.raycast;
+  f.binding.activate();f.binding.commit();
+  f.binding.detach();
+  assert.equal(f.wall.nativeGpuGate,null);
+  assert.equal(mesh.material,original);
+  assert.equal(mesh.raycast,cast);
+  const position=mesh.geometry.attributes.position,version=position.version;
+  f.wall.update({...f.entity,gateOpen:.7},undefined,10.5);
+  assert.ok(position.version>version);
+  const next=createNativeGateGpuBinding({wall:f.wall,presentation:f.gate,motion:f.motion,getPickTime:()=>10.5});
+  next.activate();next.commit();
+  f.binding.dispose();
+  assert.ok(next.current());
+  next.dispose();
+ }finally{f.close();}
+});
+
 test('gate placement and immutable geometry mismatch reject before publishing a material',()=>{
  const f=fixture();try{
   const mesh=f.wall.parts[0].mesh,source=mesh.material;f.parent.position.x+=1;

@@ -295,15 +295,15 @@ for(const outcome of ['commit','incompatible','cancel'])test(`resume refresh ret
 });
 
 test('a passive animal feed is transferred once to the world, never to the native control channel',async()=>{
- const animalMotionPort={postMessage(){}},draw={postMessage(message,transfer){assert.ok(!transfer.includes(animalMotionPort));},terminate(){}};
- const options={animalMotionPort,experimentalAllActors:true,remoteDraw:true,drawWorkerFactory:()=>draw};
+ const sceneMotionPort={postMessage(){}},draw={postMessage(message,transfer){assert.ok(!transfer.includes(sceneMotionPort));},terminate(){}};
+ const options={sceneMotionPort,experimentalAllActors:true,remoteDraw:true,drawWorkerFactory:()=>draw};
  for(const incompatible of [{intentControlPort:{postMessage(){}}},{experimentalAllActors:false},{experimentalTemporalPresentation:{product:true}}])
   assert.throws(()=>setup({...options,...incompatible}),/Invalid passive animal presentation/);
  const {worker,client}=setup(options);
  try{
   const {message,transfer}=worker.messages[0];
-  assert.equal(message.animalMotionPort,animalMotionPort);
-  assert.equal(transfer.filter(p=>p===animalMotionPort).length,1);
+  assert.equal(message.sceneMotionPort,sceneMotionPort);
+  assert.equal(transfer.filter(p=>p===sceneMotionPort).length,1);
   worker.onmessage({data:{kind:'ready',backend:'WebGPU'}});
   await client.ready;
  }finally{client.dispose();}

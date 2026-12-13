@@ -4,14 +4,14 @@ import {createConfirmedStateReceiver} from '../../src/simulation/confirmed-state
 import {deserializeConfirmedState} from '../../src/simulation/confirmed-live-state.js';
 import {savedNativeAuthorityOptions} from '../../src/simulation/native-authority-checkpoint.js';
 
-export async function auditObservedWorld(snapshot,{barriers=false}={}){
+export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=false}={}){
  const session='observed-world',state=deserializeConfirmedState(snapshot);
  const errors=[],events=[],report=e=>errors.push(String(e?.message??e));
  const {port1,port2}=new MessageChannel(),canvas=document.createElement('canvas');
  canvas.width=512;canvas.height=384;document.body.appendChild(canvas);
- const actor=barriers?{x:99,z:-9}:state.raid.animals[0],camera={x:actor.x+7,y:12,z:actor.z+12,targetX:actor.x,targetY:0,targetZ:actor.z};
+ const actor=workerWorld?state.workers[0]:barriers?{x:99,z:-9}:state.raid.animals[0],camera={x:actor.x+7,y:12,z:actor.z+12,targetX:actor.x,targetY:0,targetZ:actor.z};
  const gpu=createWebGpuWorldClient({canvas,session,snapshot,width:512,height:384,camera,
-  experimentalAllActors:true,remoteDraw:true,animalMotionPort:port2,quality:'baja',
+  experimentalAllActors:true,remoteDraw:true,sceneMotionPort:port2,quality:'baja',
   onError:report,onResourceError:(name,e)=>report(name+':'+String(e?.message??e))});
  const runtime=createWorkerHostedRuntime({session,confirmedReceiver:createConfirmedStateReceiver(state,session),
   clientOptions:{...savedNativeAuthorityOptions(snapshot),snapshot,dynamicPhysics:true,presentation:'none'},
@@ -29,13 +29,35 @@ export async function auditObservedWorld(snapshot,{barriers=false}={}){
  let latest;
  async function inspect(){
   const p=await gpu.inspect(),draw=p.drawExecution?.consumer;
-  latest={actors:p.actors,...(barriers?{sceneSequence:p.state?.sequence,walls:p.settlements?.walls,selectable:p.settlements?.selectableReady,wallTextured:p.settlements?.wallTextured}:{}),draw:draw?.frameTime,motion:draw?.observedTime,observedBindings:draw?.observedBindings,bindings:draw?.clockBindings,vendor:draw?.adapterInfo?.vendor,gpuErrors:draw?.gpuErrors};
+  latest={actors:p.actors,...(workerWorld?{workers:p.workers,wallCount:p.settlements?.walls,workerStatus:state.workers[0]?.status,gate:state.structures.find(s=>s.gate)?.gateOpen}:{}),...(barriers?{sceneSequence:p.state?.sequence,walls:p.settlements?.walls,selectable:p.settlements?.selectableReady,wallTextured:p.settlements?.wallTextured}:{}),draw:draw?.frameTime,motion:draw?.observedTime,observedBindings:draw?.observedBindings,bindings:draw?.clockBindings,vendor:draw?.adapterInfo?.vendor,gpuErrors:draw?.gpuErrors};
   return latest;
  }
  try{
   await gpu.ready;
   const first=await runtime.start();
-  runtime.observeSceneMotion(port1);
+  runtime.observeSceneMotion(port1,{workers:workerWorld});
+  if(workerWorld){
+   const pause=await runtime.submit({kind:'pause',reason:'menu'});
+   await until(async()=>{
+    const p=await inspect();
+    return p.workers?.native===1&&p.workers.ready===1&&p.gate>0&&p.gate<1&&Math.abs(p.workers.observedGates?.[0]?.opening-p.gate)<1e-5&&p.observedBindings>=2&&p.motion?.elapsed===pause.elapsed&&p.draw?.elapsed===pause.elapsed;
+   });
+   const held=latest;
+   await runtime.submit({kind:'resume',reason:'menu'});
+   await until(async()=>{
+    const p=await inspect();
+    return p.motion?.elapsed>pause.elapsed+.6&&p.gate===1&&p.workers.observedGates?.[0]?.opening===1&&p.observedBindings>=2;
+   });
+   const moving=latest;
+   await until(()=>state.elapsed>43);
+   const stopped=await runtime.submit({kind:'pause',reason:'menu'});
+   await until(async()=>{
+    const p=await inspect();
+    return p.workerStatus==='idle'&&p.gate===0&&!p.workers.native&&!p.workers.nativePreparing&&p.observedBindings===0&&p.motion?.elapsed===stopped.elapsed;
+   });
+   if(errors.length||latest.gpuErrors)throw Error('Observed worker failed '+JSON.stringify(errors));
+   return {held,moving,final:latest,errors};
+  }
   if(barriers){
    const evidence=[];
    async function confirm(walls){

@@ -14,7 +14,7 @@ export function createObservedTerrainSupport(residency,terrain){
   });
   return groups;
  }
- function prepareTerrain(packet,signal){
+ function prepareTerrain(packet,signal,ready=null){
   return new Promise((resolve,reject)=>{
    function finish(error,support){
     pending.delete(tryPrepare);
@@ -26,6 +26,7 @@ export function createObservedTerrainSupport(residency,terrain){
     if(error)return finish(error);
     try{
      if(signal.aborted)return cancel();
+     if(ready&&!ready())return;
      for(const terrainManifest of groups.values()){
       const support=packet?.reference?.kind==='worker-route'?
        terrain.prepareNativeRoute(packet.route,{terrainManifest}):terrain.prepareAnimalCrop(packet,{terrainManifest});

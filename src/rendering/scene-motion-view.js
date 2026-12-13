@@ -17,6 +17,39 @@ function copyProgram(program){
  return Object.freeze({reference,worldBoundary:route.worldBoundary,route});
 }
 
+// A single subscription feeds both rosters. Only the renderer owns the
+// asynchronous rig and gate resources. Both share the same sampled instant.
+export function createRosterMotionView(feed,{prepare,onRoster,onError}){
+ let workers=[];
+ const view=createSceneMotionView(feed.port,{onError,
+  onRoster(poses,elapsed){
+   workers=poses.filter(p=>p.reference?.kind==='worker-route').map(p=>p.id);
+   onRoster(poses.filter(p=>p.id.startsWith('animal-')),elapsed);
+   // A new snapshot can make a previously missing rig or gate resident.
+   for(const id of workers)view.refresh(id,true);
+  },
+  async prepare(packet,signal,pose){
+   if(packet.reference.kind!=='worker-route')return prepare(packet,signal);
+   const getPickTime=()=>view.sample(pose.id)?.elapsed??packet.route.startTime;
+   // Replacing a local owner during compilation cancels that attempt,
+   // not the live ticket. Recheck once, even when paused. Further attempts
+   // require a new publication, never a loop on the frame clock.
+   try{return await feed.prepareWorker(packet,signal,pose,getPickTime);}
+   catch(error){
+    if(signal.aborted||error.name!=='AbortError')throw error;
+    return feed.prepareWorker(packet,signal,view.sample(pose.id).pose,getPickTime);
+   }
+  }
+ });
+ return {...view,tickWorkers(now){
+  for(const id of workers){
+   const sample=view.sample(id,now);
+   if(sample?.resource)sample.resource.clockNode.value=sample.age;
+   else view.refresh(id);
+  }
+ }};
+}
+
 // The consumer acknowledges a decoded roster, never a pipeline or a frame.
 // Each immutable program can outlive several clock anchors. A superseded
 // preparation cannot become visible, even if its loader ignores cancellation.
@@ -41,7 +74,7 @@ export function createSceneMotionView(port,{prepare,onError=console.error,onChan
  async function load(slot){
   const {signal}=slot.controller;
   try{
-   const resource=await prepare(slot.program,signal);
+   const resource=await prepare(slot.program,signal,slot.pose);
    if(signal.aborted){resource?.dispose?.();return;}
    if(!resource)throw Error('Missing motion resource');
    slot.resource=resource;
@@ -66,7 +99,7 @@ export function createSceneMotionView(port,{prepare,onError=console.error,onChan
    let slot=null;
    if(ticket!==null){
     if(program){
-     slot={program:copyProgram(program),controller:new AbortController(),resource:null};
+     slot={pose,program:copyProgram(program),controller:new AbortController(),resource:null};
      pending.push(slot);
     }else slot=actors.get(id)?.slot;
     const r=slot?.program.reference;
@@ -76,7 +109,7 @@ export function createSceneMotionView(port,{prepare,onError=console.error,onChan
        packet.elapsed<r.worldBoundary.effectiveTime||packet.elapsed>=r.endTime)
      throw Error('Missing or obsolete scene motion program');
     end=Math.max(end,r.endTime);
-   }else if(program)throw Error('Unbound animal motion program');
+   }else if(program)throw Error('Unbound scene motion program');
    next.set(id,{pose,slot});
   }
   // One anchor for the entire draw. Each uniform clamps to its own
@@ -107,7 +140,7 @@ export function createSceneMotionView(port,{prepare,onError=console.error,onChan
    const row=actors.get(id),slot=row?.slot;
    if(!slot||!(slot.failed&&retry||slot.resource?.valid?.()===false))return false;
    retire(slot);
-   row.slot={program:slot.program,controller:new AbortController(),resource:null};
+   row.slot={pose:row.pose,program:slot.program,controller:new AbortController(),resource:null};
    load(row.slot);
    return true;
   },
