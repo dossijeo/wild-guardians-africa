@@ -2540,3 +2540,31 @@ for(const ending of ['present','end-frame-production'])for(const kind of ['unifo
   assert.deepEqual(errors,[]);assert.equal(f.host.inspect().failed,false);
  }finally{admission.dispose();f.gpu.device.queue.onSubmittedWorkDone=physicalFence;for(const done of completions)done();f.close();}
 });
+
+test('passive programs move independently of world effects and stop at individual endpoints',async()=>{
+ let now=0;
+ const f=await fixture({}, {absoluteNow:()=>now});
+ try{
+  const clock={version:1,epoch:0,elapsed:10,safeUntil:10,anchorAbsoluteMs:0,paused:true,segments:[]};
+  const moving={...clock,sequence:1,observed:true,safeUntil:12,paused:false,
+    segments:[{start:10,end:12,rate:1,realDuration:2}]};
+  f.client.registerClockBinding(f.buffer,{byteOffset:0,semantic:'absolute',epoch:0});
+  f.client.registerClockBinding(f.buffer,{byteOffset:4,semantic:'relative',epoch:9,observed:true,resourceEnd:10.25});
+  f.client.registerClockBinding(f.buffer,{byteOffset:8,semantic:'relative',epoch:10,observed:true,resourceEnd:12});
+  async function send(observedClock){
+   const receipt=f.frame(0,{clock,observedClock});
+   await flush();await f.host.idle();f.host.present();await receipt;
+  }
+  const sample=()=>Array.from(new Float32Array(f.gpu.buffers[0].data.buffer,0,3));
+  await send(moving);
+  assert.deepEqual(sample(),[10,1,0]);
+  now=750;f.host.present();
+  assert.deepEqual(sample(),[10,1.25,.75]);
+  await send({...clock,observed:true,sequence:2,elapsed:10.125,safeUntil:10.125});
+  now=12000;f.host.present();
+  assert.deepEqual(sample(),[10,1.125,.125]);
+  assert.equal(f.host.inspect().frameTime.elapsed,10);
+  assert.equal(f.host.inspect().observedTime.elapsed,10.125);
+  assert.deepEqual(f.errors,[]);
+ }finally{f.host.dispose();}
+});

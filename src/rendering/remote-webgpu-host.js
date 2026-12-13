@@ -219,6 +219,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
   const frameTimings = [], fenceTimings = [];
   function recordTiming(ring, value, limit = 256) { ring.push(value); if (ring.length > limit) ring.shift(); return value; }
   const frameTime = createRemoteFrameTimeGuard();
+  let observedTime=null;
   const metrics = { nativeFrames: 0, replayFrames: 0, packets: 0, computePackets: 0, commands: 0, queueWrites: 0, gpuErrors: 0, cameraUpdatesRejected: 0, uniformForks: 0, uniformForkBytes: 0, bindingForks: 0, resourceRetirements: 0, dependencyVisits: 0, retirementChecks: 0, producerReleases: 0, hiddenMs: 0, visibilityTransitions: 0, resourceTaskYields: 0, resourceJobMaxMs: 0, resourceJobMaxType: null, resourceJobMaxStage: null, resourceJobMaxAt: null,firstUseSubmissions:0,firstUsePasses:0,firstUseDraws:0,firstUsePipelines:0,firstUseTargets:0 };
   function resourceJob(type,stage,run){
     const started=absoluteNow();
@@ -785,7 +786,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
     port.postMessage({type:'retained-home-flight-presented',sequence:frame.sequence,
       source:replay.cut.source,request:replay.cut.request});
   }
-  function patchPresentation(elapsed, camera, nativeTimes, originDraws, homeReplay) {
+  function patchPresentation(elapsed, camera, nativeTimes, originDraws, homeReplay, observedElapsed) {
     if (elapsed !== null) {
       for (const binding of active.clockBindings) {
         if (!active?.retained?.has(binding.id)) continue;
@@ -797,7 +798,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
         const executionEpoch=binding.barrierOrigin?.proof?.reference.worldBoundary.effectiveTime??binding.motionRecord?.executionEpoch??heldEpoch??binding.executionEpoch??binding.epoch;
         const packetClockOnly=homeReplay?!independentGate&&!heldHome:
           !nativePresentationBinding(binding)&&(active.admittedMotionBinding||active.admittedBarrierAdditionBinding||active.admittedBarrierClockCoverageEnd!=null||active.admittedRestoredRepairCoverageEnd!=null);
-        const bindingTime=packetClockOnly?Math.min(elapsed,active.metadata.clock.safeUntil):elapsed;
+        const bindingTime=binding.observed?observedElapsed:packetClockOnly?Math.min(elapsed,active.metadata.clock.safeUntil):elapsed;
         const resumeCeiling=(binding.nativeResume||binding.nativeStart||binding.nativeConsequence||binding.nativeAnimalCrop||binding.nativeFarmArrival||binding.nativeHome||binding.nativeStroll)&&binding.resourceEnd!==undefined?executionEpoch+(binding.resourceEnd-binding.epoch):binding.motionRecord?.executionEnd??binding.nativeResume?.endTime??binding.nativeStart?.endTime??binding.nativeConsequence?.endTime??binding.nativeFarmArrival?.endTime??binding.nativeHome?.endTime??binding.nativeStroll?.endTime??Infinity;
         const idleRoute=binding.nativeFarmArrival??binding.nativeStroll,terminalRoute=idleRoute??binding.nativeStart,terminalIdle=retainedCompletedEndpoint(binding,bindingTime);
         // Prepared and ordinary aliases resolve to the same acquired route (or strike).
@@ -1032,6 +1033,16 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
       if(causalLease&&candidate.hasCompute)throw Error('Native causal clock cannot replay one-shot compute');
       const timeTicket = frameTime.propose({ generation: candidate.sequence, lease: effectiveLease, absoluteNow: startedAt,
         observed:!intentControl&&!routeControl&&effectiveLease?.observed===true,minimum:nativeMutationFloor });
+      // A confirmed world frame can carry independently replayable programs.
+      // Their estimate must never advance world effects or a native mutation.
+      const observation=candidate.metadata?.observedClock;
+      let observedTicket=null;
+      if(observation){
+        if(!effectiveLease||intentControl||routeControl||nativeMutationFloor!==null||!observation.observed)
+          throw Error('Invalid observed program clock');
+        observedTime??=createRemoteFrameTimeGuard();
+        observedTicket=observedTime.propose({generation:candidate.sequence,lease:observation,absoluteNow:startedAt,observed:true});
+      }
       if (next) {
         pending = null;
         if (next.width !== canvas.width) canvas.width = next.width;
@@ -1082,7 +1093,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
       for (const op of active.operations) {
         let witness=null,guardianWitness=null,gateWitness=null;
         if(op.method==='submit'){
-          originDraws=patchPresentation(clockElapsed,camera,nativeTimes,originDraws,homeReplay);
+          originDraws=patchPresentation(clockElapsed,camera,nativeTimes,originDraws,homeReplay,observedTicket?.elapsed??clockElapsed);
           if(pose&&!active.gpuWrittenBuffers.has(active.metadata.recoveryPoseWitness?.id))
             witness=submittedRecoveryPose(op,active.resourceSnapshot,active.metadata.recoveryPoseWitness,pose.phase);
           if(guardianUniforms)guardianWitness=submittedGuardianPose(op,active.resourceSnapshot,guardianUniforms,active.gpuWrittenBuffers);
@@ -1185,6 +1196,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
         }
       }
       frameTime.consume(timeTicket);
+      if(observedTicket)observedTime.consume(observedTicket);
       if (!next) metrics.replayFrames++;
       samples[sampleCursor++ % samples.length] = { at: startedAt,sequence:active.sequence,trigger,nativeWorldBoundary:frameBoundary(active),intervalMs: previousFrameAt === null ? null : startedAt - previousFrameAt, drawMs: absoluteNow() - startedAt, replay: !next, clockElapsed, safeUntil: effectiveLease?.safeUntil ?? null, cameraVersion: camera?.version ?? null };
       previousFrameAt = startedAt;
@@ -2481,6 +2493,10 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
         // The existing physical binding owner retains the receipt. A later
         // material binding for this same immutable curve borrows that origin.
         const barrierOrigin=solid?Array.from(clockBindings.values()).find(b=>b.nativeBarrierAddition&&sameNativeBarrierAdditionReference(b.nativeBarrierAddition,solid.nativeBarrierAddition))?.barrierOrigin??{proof:null}:null;
+        if(message.binding.observed!==undefined&&(message.binding.observed!==true||intentControl||routeControl||
+            message.binding.semantic!=='relative'||message.binding.resourceEnd===undefined||
+            Object.keys(message.binding).some(k=>!['byteOffset','epoch','resourceEnd','observed','semantic'].includes(k))))
+          throw Error('Invalid observed clock binding');
         if(message.binding.resourceEnd!==undefined&&(!Number.isFinite(message.binding.resourceEnd)||message.binding.resourceEnd<message.binding.epoch))throw Error('Invalid native clock resource end');
         if(message.binding.executionEpoch!==undefined)throw Error('A preparer cannot set the execution origin');
         if(message.binding.stoppedGateProjection!==undefined)throw Error('A preparer cannot supply an acquired motor projection');
@@ -3352,7 +3368,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
       hidden = nextHidden;
       if(hidden)publishNativeMutationOpportunity();
     },
-    inspect: () => ({ ...metrics, hidden, mutationOpportunityWaiting:nativeMutationOpportunity!==null, resources: resources.size, pendingResources: pendingResources.size, activeSequence: active?.sequence || null, pendingSequence: pending?.sequence || null, queuedMessages, stagedOperations: stagedOperations.length,retainedPreparationResources:retainedPreparationSnapshot?.size??0,retainedPreparationBytes:retainedPreparationSnapshot?packetBytes(stagedOperations):0,preparationRecoveryRequired, obsoleteVersions: obsoleteVersions.size, failed, backend: 'webgpu', rafIndependent: true, adapterInfo, frameTime: frameTime.status(), frameTimings: frameTimings.slice(), fenceTimings: fenceTimings.slice(), lease: frameClock(active) || null, nativeCausalClock:routeControl?.status().clock??null, nativeMutationHold:nativeMutationHold?.holdId??null,nativeMutationFloor,nativeMutationEpoch, cameraSafe: active?.metadata?.cameraSafe ?? false, cameraEnvelope: active?.metadata?.cameraEnvelope || null, clockBindings: active?.clockBindings.length || 0, cameraBindings: active?.cameraBindings.length || 0, clockAtHorizon: !!frameClock(active) && frameTime.status().elapsed >= Math.min(routeControl?.status().clock?.committedThrough??Infinity,frameClock(active).safeUntil), nativeRouteFrame: nativeRouteFrame ? structuredClone(nativeRouteFrame) : null, errors: errors.slice(), presentationOpportunities: opportunityCursor < presentationOpportunities.length ? presentationOpportunities.slice(0, opportunityCursor) : [...presentationOpportunities.slice(opportunityCursor % presentationOpportunities.length), ...presentationOpportunities.slice(0, opportunityCursor % presentationOpportunities.length)], samples: sampleCursor < samples.length ? samples.slice(0, sampleCursor) : [...samples.slice(sampleCursor % samples.length), ...samples.slice(0, sampleCursor % samples.length)] }),
+    inspect: () => ({ ...metrics, hidden, mutationOpportunityWaiting:nativeMutationOpportunity!==null, resources: resources.size, pendingResources: pendingResources.size, activeSequence: active?.sequence || null, pendingSequence: pending?.sequence || null, queuedMessages, stagedOperations: stagedOperations.length,retainedPreparationResources:retainedPreparationSnapshot?.size??0,retainedPreparationBytes:retainedPreparationSnapshot?packetBytes(stagedOperations):0,preparationRecoveryRequired, obsoleteVersions: obsoleteVersions.size, failed, backend: 'webgpu', rafIndependent: true, adapterInfo, frameTime: frameTime.status(), ...(observedTime?{observedTime:observedTime.status(),observedBindings:active?.clockBindings.filter(b=>b.observed&&active.submittedClockBuffers.has(b.id)).length??0}:{}), frameTimings: frameTimings.slice(), fenceTimings: fenceTimings.slice(), lease: frameClock(active) || null, nativeCausalClock:routeControl?.status().clock??null, nativeMutationHold:nativeMutationHold?.holdId??null,nativeMutationFloor,nativeMutationEpoch, cameraSafe: active?.metadata?.cameraSafe ?? false, cameraEnvelope: active?.metadata?.cameraEnvelope || null, clockBindings: active?.clockBindings.length || 0, cameraBindings: active?.cameraBindings.length || 0, clockAtHorizon: !!frameClock(active) && frameTime.status().elapsed >= Math.min(routeControl?.status().clock?.committedThrough??Infinity,frameClock(active).safeUntil), nativeRouteFrame: nativeRouteFrame ? structuredClone(nativeRouteFrame) : null, errors: errors.slice(), presentationOpportunities: opportunityCursor < presentationOpportunities.length ? presentationOpportunities.slice(0, opportunityCursor) : [...presentationOpportunities.slice(opportunityCursor % presentationOpportunities.length), ...presentationOpportunities.slice(0, opportunityCursor % presentationOpportunities.length)], samples: sampleCursor < samples.length ? samples.slice(0, sampleCursor) : [...samples.slice(sampleCursor % samples.length), ...samples.slice(0, sampleCursor % samples.length)] }),
     dispose() {
       if (stopped) return disposalPromise; stopped = true;
       nativeMutationOpportunity=null;

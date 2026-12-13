@@ -1177,3 +1177,41 @@ El canal histórico de presentación, su diario y el transporte de terreno
 aún pueden frenar el despacho cuando se saturan. El menú normal todavía
 conecta ese canal y la preparación obligatoria. Esta prueba no acredita
 esa ruta ni la sustitución física de un dispositivo.
+
+### W38. La escena completa de Gran Río consume programas de animales
+
+Con `node tools/guardian/audit-astra-motion.mjs --world` se ejecutan Game,
+Hosted, el productor de escena y Draw remoto en Edge. Se cargan el guardado
+de Gran Río, el terreno y los tres modelos originales. La alternativa
+explícita `animalMotionPort` entrega los programas directamente al productor.
+Si falta suelo, solo la preparación local de ese actor espera la publicación
+de la malla. Una sustitución del terreno durante la compilación descarta el
+material obsoleto. La retirada cancela incluso una petición que aún no
+tenía suelo. La cola agrupa las consultas por época del terreno.
+
+Draw aplica la fecha de observación a los uniformes de esos programas.
+Mantiene el reloj del resto del mundo y limita cada acción a su duración.
+El ensayo de dos intervalos con un mismo paquete cubre una corrección por
+pausa. La prueba física exige una escena realmente enviada a la GPU para
+ambos extremos, porque una lista local vacía todavía podía corresponder
+al envío anterior en Draw.
+
+* Pausa manual a 452,45 s con tres animales visibles y 16 enlaces de reloj
+  observados en los comandos enviados. Al reanudar, en un mismo fotograma
+  se leen 452,50 s del mundo y 454,00 s del reloj de animación. Este último
+  es una predicción local que se corrige al recibir actualizaciones.
+* Ocho impactos y un fin de incursión. Segunda pausa manual a 489,60 s.
+  El envío de la generación 175 ya usa la observación 33 y quedan cero enlaces de
+  animación de esos animales en los comandos enviados. Cero errores GPU.
+  [Registro NVIDIA](performance/astra-observed-world.json).
+
+El menú ordinario sigue usando la preparación obligatoria. Este ensayo
+usa la escena real con la conexión pasiva explícita, sin activar el
+historial ni la recuperación. No acredita todavía el conjunto de actores
+ni el comportamiento ante saturación de los otros canales.
+
+Pasaron 417/417 pruebas de relojes, transporte, escena, actores y terreno
+y la compilación WebGPU Worker. En la primera ejecución el test de
+reintentos de carrera dependía de que el temporizador no venciera durante
+la retirada. Se controla ahora el reloj del test igual que en marcha, sin
+alterar las demoras de producción.

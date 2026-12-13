@@ -52,7 +52,10 @@ export function markRemoteAnimalCropNode(node,reference,observed=false){
    resourceEnd:reference.kind===26?nativeClockResourceEnd(epoch,reference.endTime):reference.endTime});
  // An observer reads an already committed program. It owns no admission
  // ticket in Draw and samples the same finite interval as CPU picking.
- if(observed)return markRemoteClockNode(node,'relative',epoch,null,null,null,null,null,reference.endTime);
+ if(observed){
+  Object.defineProperty(node,clockMetadata,{value:Object.freeze({semantic:'relative',epoch,resourceEnd:reference.endTime,observed:true}),enumerable:false});
+  return node;
+ }
  Object.defineProperty(node,clockMetadata,{value:Object.freeze(metadata),enumerable:false});return node;
 }
 export function markRemoteStoppedNode(node,reference,epoch,field=null){

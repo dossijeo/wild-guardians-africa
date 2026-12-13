@@ -17,7 +17,10 @@ try{
  page.on('pageerror',e=>console.error(e.message));
  page.on('console',e=>{if(e.type()==='error')console.error(e.text().slice(0,600));});
  await page.goto(server.resolvedUrls.local[0]+'probe.html');
- const result=hosted?await page.evaluate(async snapshot=>{
+ const result=process.argv.includes('--world')?await page.evaluate(async snapshot=>{
+  const {auditObservedWorld}=await import('/tests/browser/observed-world.js');
+  return Promise.race([auditObservedWorld(snapshot),new Promise((_,reject)=>setTimeout(()=>reject(Error('Observed world timeout')),150000))]);
+ },snapshot):hosted?await page.evaluate(async snapshot=>{
   const {auditHostedMotion}=await import('/tests/browser/hosted-animal-motion.js');
   return auditHostedMotion(snapshot);
  },snapshot):civil?await page.evaluate(async snapshot=>{
