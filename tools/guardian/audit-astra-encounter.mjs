@@ -4,12 +4,14 @@ import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
 import {createServer} from 'vite';
 
-import {brotliDecompressSync} from 'node:zlib';
+import {gunzipSync,brotliDecompressSync} from 'node:zlib';
 import {copyNativeEncounterCheckpoint} from '../../src/simulation/native-encounter-checkpoint.js';
+const wave=process.env.QA_WAVE==='1';
 const fixture=JSON.parse(brotliDecompressSync(readFileSync('tests/fixtures/desert-farm-birth-v7-v11.json.br')));
 const threads = Number(process.env.QA_RETREAT_THREADS ?? 0);
-const expected=fixture.at(-1),authority=expected.workerNativeAuthorityCheckpoint;
-if(!process.env.QA_HISTORICAL)authority.encounter=copyNativeEncounterCheckpoint(authority.encounter);
+const expected=wave?JSON.parse(gunzipSync(readFileSync('tests/fixtures/desert-pressure-purchased.json.gz'))):fixture.at(-1);
+const authority=expected.workerNativeAuthorityCheckpoint;
+if(!wave&&!process.env.QA_HISTORICAL)authority.encounter=copyNativeEncounterCheckpoint(authority.encounter);
 const output=process.env.QA_OUTPUT;
 if(!output)throw Error('Set QA_OUTPUT to a new receipt path');
 
@@ -88,10 +90,24 @@ function replace(source, replacement) {
 }
 replace('const onConfirmedEvents=(events,settlements=[])=>{', `const onConfirmedEvents=(events,settlements=[])=>{
   if(owner===world&&ownerState===state) for(const event of events)
-    if(['WorkerHit','AnimalLogicalHit','AnimalRetreating','RaidEnded'].includes(event.type)) window.qaRetreatRecord('event',event);
+    if(['RaidSpawned','WorkerHit','AnimalLogicalHit','AnimalRetreating','RaidEnded'].includes(event.type)) window.qaRetreatRecord('event',event);
 `);
 const startup='if(startup)await publishEncounterMotionStartup({...startup,client:gpuClient,isCurrent});';
-replace(startup, "if(startup){const submitted=await publishEncounterMotionStartup({...startup,client:gpuClient,isCurrent});await window.qaRetreatRecord('startup',submitted);}");
+const forceLoss=process.env.QA_LOSE_DRAW==='1';
+if(wave&&(forceLoss||process.env.QA_TIMESTAMPS))throw Error('Loss and timing probes require the encounter fixture');
+const loseOnSubmit=`
+ if(!autoRecovery)throw Error('Missing auto-recovery');
+ gpuClient.loseDeviceForQa();
+ const until=performance.now()+15000;
+ while(!autoRecovery.pendingRecovery()&&performance.now()<until&&owner.webGpuWorld?.client===gpuClient)
+  await new Promise(resolve=>setTimeout(resolve,10));
+ await autoRecovery.pendingRecovery();
+ const replacement=owner.webGpuWorld?.client;
+ if(!replacement||replacement===gpuClient)throw Error('Original Draw was not replaced');
+ const first=(await replacement.inspect()).drawExecution.consumer.qaFirstFrame;
+ await window.qaRetreatRecord('replacement',first);
+`;
+replace(startup, "if(startup){const submitted=await publishEncounterMotionStartup({...startup,client:gpuClient,isCurrent});await window.qaRetreatRecord('startup',submitted);"+(forceLoss?loseOnSubmit:'')+"}");
 js += `
 window.qaRetreat = {
  state(){return {screen, elapsed:world?.workerRuntime?.status().confirmedElapsed??state?.elapsed,
@@ -104,13 +120,13 @@ window.qaRetreat = {
   const status=await world.webGpuWorld.client.inspect(),d=status.drawExecution.consumer;
   // Match the same simulation interval, excluding startup replays and terminal inspection.
   const playing=time=>time>21.060001&&time<=26.000001;
-  const rows=d.samples.filter(s=>playing(s.clockElapsed));
+  const rows=d.samples.filter(s=>d.wave||playing(s.clockElapsed));
   const stats=(key,values=rows)=>{
     const a=values.map(s=>s[key]).filter(Number.isFinite).sort((a,b)=>a-b);
     return {n:a.length,p50:a[Math.floor(a.length*.50)],p95:a[Math.floor(a.length*.95)],max:a.at(-1)};
   };
   const timing=d.astra,frames=timing?.samples.filter(s=>playing(s.time));
-  return {gpu:timing&&{...timing,workMs:stats('work',frames),spanMs:stats('span',frames)},
+  return {wave:d.wave,gpu:timing&&{...timing,workMs:stats('work',frames),spanMs:stats('span',frames)},
     resourceJobMaxMs:d.resourceJobMaxMs,drawMs:stats('drawMs'),intervalMs:stats('intervalMs'),gpuErrors:d.gpuErrors,nativeFrames:d.nativeFrames,
     packets:d.packets,queueWrites:d.queueWrites,replayFrames:d.replayFrames};
  }
@@ -124,11 +140,29 @@ const server = await createServer({
   plugins:[{name:'retreat-continue-qa',enforce:'pre',transform(_code,id) {
     const pathname=id.replaceAll('\\','/').split('?')[0];
     if(pathname.endsWith('/'+path))return js;
-    if(process.env.QA_TIMESTAMPS&&pathname.endsWith('/src/rendering/remote-webgpu-host.js'))return instrumentHost(_code);
+    if(pathname.endsWith('/src/rendering/remote-webgpu-host.js')){
+      let source=process.env.QA_TIMESTAMPS?instrumentHost(_code):_code;
+      if(forceLoss||wave){
+        const point='      metrics.nativeFrames++;';
+        assert.equal(source.split(point).length,2);
+        source=source.replace(point,point+(wave?`
+        if(submitted){
+          const refs=nativeRouteFrame.bindings.filter(b=>b.nativeAnimalCrop&&b.semantic==="relative");
+          metrics.wave??={seen:{},peak:0};
+          metrics.wave.peak=Math.max(metrics.wave.peak,refs.length);
+          for(const b of refs){
+            const r=b.nativeAnimalCrop;
+            metrics.wave.seen[r.worldBoundary.ticket]??={frame:metrics.nativeFrames,actor:r.actorId,
+              body:r.bodyId,kind:r.kind,purpose:r.purpose,age:b.relativeTime,time:nativeRouteFrame.clockElapsed};
+          }
+        }`:'\n      if(submitted&&!metrics.qaFirstFrame)metrics.qaFirstFrame={frame:metrics.nativeFrames,...nativeRouteFrame};'));
+      }
+      return source;
+    }
   }}]
 });
 const {chromium} = createRequire(import.meta.url)(resolve(process.env.PLAYWRIGHT_CORE??'.cache/microevent-qa/node_modules/playwright-core'));
-const receipt = {version:authority.encounter.version,threads,expected:expected.elapsed,stage:'start',observations:[],errors:[],http:[],console:[]};
+const receipt = {wave,version:wave?authority.version:authority.encounter.version,threads,expected:expected.elapsed,stage:'start',observations:[],errors:[],http:[],console:[]};
 let browser,page;
 try {
   server.middlewares.use((req,res,next)=>{res.on('finish',()=>{if(res.statusCode>=400)receipt.http.push([res.statusCode,req.url]);});next();});
@@ -167,42 +201,95 @@ try {
       throw Error(receipt.last?.authority?.fault??receipt.errors[0]??receipt.last.errors);
     }
     const pair = startupFrame();
-    if(pair && receipt.last.screen==='game' && receipt.last.elapsed>=26) break;
-    assert(Date.now()-start<100000, JSON.stringify(receipt.last));
+    if(receipt.last.screen==='game'&&(wave?receipt.observations.some(o=>o.details.type==='RaidEnded'):pair&&receipt.last.elapsed>=26)) break;
+    assert(Date.now()-start<(wave?260000:130000), JSON.stringify(receipt.last).slice(0,512));
     await new Promise(resolve=>setTimeout(resolve,200));
   }
   receipt.stage='validate';
   receipt.backend=await page.evaluate(()=>window.qaRetreat.backend());
   assert.equal(receipt.backend.backend,'WebGPU');
   assert.equal(receipt.backend.device.adapter.vendor,'nvidia');
-  const submitted = startupFrame();
-  assert.equal(submitted.clock.committedThrough,expected.elapsed);
-  assert.equal(submitted.clock.paused,true);
-  assert.equal(submitted.home.relativeTime,0);
-  assert.equal(submitted.animal.relativeTime,0);
-  assert.notEqual(submitted.home.nativeHome.bodyId,submitted.animal.nativeAnimalCrop.bodyId);
-  assert.equal(submitted.animal.nativeAnimalCrop.kind,26);
-  const events = receipt.observations.filter(row=>row.kind==='event').map(row=>row.details);
-  assert.deepEqual(events.map(event=>event.type),[...(!authority.encounter.retreat.departure?['AnimalRetreating']:[]),'RaidEnded']);
-  const end = submitted.animal.nativeAnimalCrop.endTime;
-  assert(events.at(-1).simulationTime >= end && events.at(-1).simulationTime <= end+.020000001);
-  for(let tries=0; tries<24; tries++) {
-    receipt.terminal = await page.evaluate(()=>window.qaRetreat.terminal());
-    if(receipt.terminal?.bindings.some(row=>row.nativeIdleCycle) && !receipt.terminal.bindings.some(row=>row.nativeHome||row.nativeAnimalCrop)) break;
-    await new Promise(resolve=>setTimeout(resolve,125));
-  }
-  assert(receipt.terminal.bindings.some(row=>row.nativeIdleCycle));
-  assert(!receipt.terminal.bindings.some(row=>row.nativeHome||row.nativeAnimalCrop));
-  receipt.metrics = await page.evaluate(()=>window.qaRetreat.finish());
-  assert.equal(receipt.metrics.gpuErrors,0);
-  if(process.env.QA_TIMESTAMPS){
-    const gpu=receipt.metrics.gpu;
-    assert(gpu?.supported&&gpu.workMs.n>0&&receipt.metrics.drawMs.n>0,'Expected timestamp-query samples from the Draw worker');
-    assert.deepEqual(gpu.errors,[]);
-    assert.equal(gpu.skippedPasses,0);
+  if(wave) {
+    await validateWave();
+  } else {
+    await validateEncounter();
   }
   receipt.stage='passed';
-  console.log('Passed',submitted.frame,receipt.terminal.sequence,receipt.last.elapsed);
+  console.log('Passed',receipt.terminal.sequence,receipt.last.elapsed);
+  async function validateWave(){
+    const events=receipt.observations.map(o=>o.details);
+    const born=events.filter(e=>e.type==='RaidSpawned');
+    const hits=events.filter(e=>e.type==='AnimalLogicalHit');
+    assert.equal(born.length,1);
+    const actors=born[0].raidFacts.actors;
+    assert.equal(actors.length,4);
+    const budget=actors.reduce((sum,a)=>sum+a.hitsRemaining,0);
+    assert.equal(hits.length,budget);
+    assert.equal(new Set(hits.map(e=>e.attackId)).size,budget);
+    assert.equal(new Set(hits.map(e=>e.targetId)).size,budget);
+    assert.deepEqual(events.filter(e=>e.type==='AnimalRetreating').map(e=>e.targetId).sort(),actors.map(a=>a.id).sort());
+    assert.equal(events.filter(e=>e.type==='RaidEnded').length,1);
+    for(let i=0;i<24;i++){
+      receipt.terminal=await page.evaluate(()=>window.qaRetreat.terminal());
+      if(receipt.terminal&&!receipt.terminal.bindings.some(row=>row.nativeAnimalCrop))break;
+      await page.waitForTimeout(125);
+    }
+    assert(!receipt.terminal.bindings.some(row=>row.nativeAnimalCrop));
+    receipt.metrics=await page.evaluate(()=>window.qaRetreat.finish());
+    assert.equal(receipt.metrics.gpuErrors,0);
+    const {peak,seen}=receipt.metrics.wave;
+    assert.equal(peak,actors.length);
+    const rows=Object.values(seen);
+    assert.equal(new Set(rows.map(r=>r.body)).size,actors.length);
+    for(const actor of actors){
+      const samples=rows.filter(r=>'animal-'+r.actor===actor.id).sort((a,b)=>a.frame-b.frame);
+      assert.equal(new Set(samples.map(r=>r.body)).size,1);
+      assert(samples.every(r=>r.age===0));
+      assert.equal(samples.filter(r=>r.kind===27).length,actor.hitsRemaining);
+      assert.equal(samples.at(-1).purpose,'retreat');
+    }
+  }
+  async function validateEncounter(){
+    const submitted = startupFrame();
+    assert.equal(submitted.clock.committedThrough,expected.elapsed);
+    assert.equal(submitted.clock.paused,true);
+    assert.equal(submitted.home.relativeTime,0);
+    assert.equal(submitted.animal.relativeTime,0);
+    assert.notEqual(submitted.home.nativeHome.bodyId,submitted.animal.nativeAnimalCrop.bodyId);
+    assert.equal(submitted.animal.nativeAnimalCrop.kind,26);
+    if(forceLoss){
+      const first=receipt.observations.find(row=>row.kind==='replacement')?.details;
+      assert.equal(first?.frame,1);
+      assert.equal(first.clockElapsed,expected.elapsed);
+      for(const field of ['nativeHome','nativeAnimalCrop']){
+        const previous=(field==='nativeHome'?submitted.home:submitted.animal)[field];
+        const next=first.bindings.find(row=>row.semantic==='relative'&&row[field]?.actorId===previous.actorId);
+        assert.equal(next?.relativeTime,0);
+        assert.equal(next[field].bodyId,previous.bodyId);
+        assert(next[field].worldBoundary.ticket>previous.worldBoundary.ticket);
+        assert.equal(next[field].endTime,previous.endTime);
+      }
+    }
+    const events = receipt.observations.filter(row=>row.kind==='event').map(row=>row.details);
+    assert.deepEqual(events.map(event=>event.type),[...(!authority.encounter.retreat.departure?['AnimalRetreating']:[]),'RaidEnded']);
+    const end = submitted.animal.nativeAnimalCrop.endTime;
+    assert(events.at(-1).simulationTime >= end && events.at(-1).simulationTime <= end+.020000001);
+    for(let tries=0; tries<24; tries++) {
+      receipt.terminal = await page.evaluate(()=>window.qaRetreat.terminal());
+      if(receipt.terminal?.bindings.some(row=>row.nativeIdleCycle) && !receipt.terminal.bindings.some(row=>row.nativeHome||row.nativeAnimalCrop)) break;
+      await new Promise(resolve=>setTimeout(resolve,125));
+    }
+    assert(receipt.terminal.bindings.some(row=>row.nativeIdleCycle));
+    assert(!receipt.terminal.bindings.some(row=>row.nativeHome||row.nativeAnimalCrop));
+    receipt.metrics = await page.evaluate(()=>window.qaRetreat.finish());
+    assert.equal(receipt.metrics.gpuErrors,0);
+    if(process.env.QA_TIMESTAMPS){
+      const gpu=receipt.metrics.gpu;
+      assert(gpu?.supported&&gpu.workMs.n>0&&receipt.metrics.drawMs.n>0,'Expected timestamp-query samples from the Draw worker');
+      assert.deepEqual(gpu.errors,[]);
+      assert.equal(gpu.skippedPasses,0);
+    }
+  }
 } catch(error) {
   receipt.failure = String(error.stack??error);
   console.error(receipt.stage, receipt.failure);

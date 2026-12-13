@@ -484,3 +484,40 @@ Get-FileHash .cache/astra-worker-quota-final/wild-engine/spatial-threaded.mjs
 
 Vite terminó y las huellas SHA-256 del paquete coincidieron con los
 dos WASM de G5 y su cargador pthread (06c8c7198fb5dc1db17826573dea46baf291c01f8b0759910c4b128492ce14b6).
+
+### G2 y G7 · Dos controles físicos adicionales
+
+Con el perfil Worker de G7 y una regresión de CPU concurrente. Se usó
+el WASM de G5, antes de la corrección del tope de cultivos para un actor
+aislado. Controles de presentación y consecuencias, fuera de la serie
+de tiempos. Usar un proceso PowerShell nuevo y rutas de salida libres.
+
+```powershell
+& {
+$env:QA_WAVE='1'
+$env:QA_OUTPUT='.cache/astra-wave-release.json'
+& .cache/tooling/node20.exe tools/guardian/audit-astra-encounter.mjs
+if($LASTEXITCODE){exit $LASTEXITCODE}
+$env:QA_WAVE='0'
+$env:QA_LOSE_DRAW='1'
+$env:QA_OUTPUT='.cache/astra-lost-release.json'
+& .cache/tooling/node20.exe tools/guardian/audit-astra-encounter.mjs
+}
+```
+
+- [Oleada](performance/astra-pressure-wave.json). El guardado
+  `tests/fixtures/desert-pressure-purchased.json.gz` viene de la entrada
+  de G2 en Desierto al día 6 tras la compra de Zarzas a (20,5) → (23,5).
+  Checkpoint a 140,40 s antes del nacimiento. Desde Continuar hubo cuatro
+  cuerpos a la vez, 22 programas presentados inicialmente a edad cero,
+  nueve identificadores de golpe sobre nueve cultivos, cuatro retiradas
+  y un RaidEnded a 218,558 s. Sin animales en la secuencia 215.
+- [Pérdida](performance/astra-encounter-device-loss.json) y
+  [repetición](performance/astra-encounter-replacement.json). En la
+  recarga v12 se destruyó el dispositivo por la entrada de QA tras
+  presentar ambos programas a 21,06 s con la pausa de carga. El cuadro
+  1 del sustituto mantuvo a 900011/cuerpo 1 y 1000000/cuerpo 2 a la
+  misma hora y edad cero. Tickets 1 → 2 y 3 → 4, finales a 24,489620
+  y 22,005503 s. Una retirada a 21,08, un fin a 22,01 y solo el civil en
+  Idle en ambas repeticiones. Se observó el aviso esperado de dispositivo
+  destruido. En los dos controles hubo 404 de favicon y cero errores GPU.

@@ -1,0 +1,382 @@
+{
+  "command": "QA_WAVE=1 QA_OUTPUT=<fresh> node tools/guardian/audit-astra-encounter.mjs",
+  "configuration": "Edge headless 1280x800 / GTX 1660 / remote Draw / standalone / concurrent CPU regression",
+  "rawSha256": "a6ae7f7860b925567c108271e8c9be9c798ea0e6190f9285ca44153c68d84cb8",
+  "fixtureSha256": "eb3b5b5ae962a994bce5aa65734fbf23369afa2f1fd7e1f894029ff8392f67d6",
+  "status": "passed",
+  "checkpoint": 3,
+  "gpu": {
+    "vendor": "nvidia",
+    "architecture": "turing",
+    "device": "",
+    "description": "",
+    "isFallbackAdapter": null
+  },
+  "start": 140.39999999999802,
+  "actors": [
+    {
+      "id": "animal-65",
+      "species": "warthog",
+      "hitsRemaining": 3,
+      "damageProfile": {
+        "cropDamage": 1,
+        "structureDamage": 17,
+        "attackRadius": 0.7148823625900375,
+        "areaCap": 1,
+        "peripheralWeight": 0.5
+      },
+      "spawn": {
+        "x": 2.3820803725077804,
+        "z": 13.866136053421082
+      },
+      "exit": {
+        "x": 2.5397568718760715,
+        "z": 16.861989541418613
+      }
+    },
+    {
+      "id": "animal-66",
+      "species": "warthog",
+      "hitsRemaining": 2,
+      "damageProfile": {
+        "cropDamage": 1,
+        "structureDamage": 17,
+        "attackRadius": 0.7148823625900375,
+        "areaCap": 1,
+        "peripheralWeight": 0.5
+      },
+      "spawn": {
+        "x": -0.9133584642895024,
+        "z": 14.039580202726201
+      },
+      "exit": {
+        "x": -0.7556819649212114,
+        "z": 17.035433690723732
+      }
+    },
+    {
+      "id": "animal-67",
+      "species": "warthog",
+      "hitsRemaining": 2,
+      "damageProfile": {
+        "cropDamage": 1,
+        "structureDamage": 17,
+        "attackRadius": 0.7148823625900375,
+        "areaCap": 1,
+        "peripheralWeight": 0.5
+      },
+      "spawn": {
+        "x": -4.208797301086785,
+        "z": 14.213024352031322
+      },
+      "exit": {
+        "x": -4.051120801718494,
+        "z": 17.20887784002885
+      }
+    },
+    {
+      "id": "animal-68",
+      "species": "warthog",
+      "hitsRemaining": 2,
+      "damageProfile": {
+        "cropDamage": 1,
+        "structureDamage": 17,
+        "attackRadius": 0.7148823625900375,
+        "areaCap": 1,
+        "peripheralWeight": 0.5
+      },
+      "spawn": {
+        "x": -0.7031231317984478,
+        "z": 18.03405152005624
+      },
+      "exit": {
+        "x": -0.5454466324301568,
+        "z": 21.02990500805377
+      }
+    }
+  ],
+  "events": [
+    {
+      "type": "RaidSpawned",
+      "simulationTime": 140.4718900037324
+    },
+    {
+      "type": "AnimalLogicalHit",
+      "simulationTime": 169.8775120029922,
+      "attackId": "attack-71",
+      "targetId": "plant-3"
+    },
+    {
+      "type": "AnimalLogicalHit",
+      "simulationTime": 172.82751200299288,
+      "attackId": "attack-72",
+      "targetId": "plant-5"
+    },
+    {
+      "type": "AnimalLogicalHit",
+      "simulationTime": 177.757512002994,
+      "attackId": "attack-79",
+      "targetId": "plant-9"
+    },
+    {
+      "type": "AnimalLogicalHit",
+      "simulationTime": 180.4275120029946,
+      "attackId": "attack-80",
+      "targetId": "plant-11"
+    },
+    {
+      "type": "AnimalLogicalHit",
+      "simulationTime": 186.1275120029959,
+      "attackId": "attack-88",
+      "targetId": "plant-15"
+    },
+    {
+      "type": "AnimalLogicalHit",
+      "simulationTime": 192.90751200299744,
+      "attackId": "attack-93",
+      "targetId": "plant-13"
+    },
+    {
+      "type": "AnimalRetreating",
+      "simulationTime": 192.92751200299745,
+      "targetId": "animal-68"
+    },
+    {
+      "type": "AnimalLogicalHit",
+      "simulationTime": 194.9575120029979,
+      "attackId": "attack-92",
+      "targetId": "plant-7"
+    },
+    {
+      "type": "AnimalRetreating",
+      "simulationTime": 194.9775120029979,
+      "targetId": "animal-66"
+    },
+    {
+      "type": "AnimalLogicalHit",
+      "simulationTime": 200.7075120029992,
+      "attackId": "attack-102",
+      "targetId": "plant-23"
+    },
+    {
+      "type": "AnimalRetreating",
+      "simulationTime": 200.72751200299922,
+      "targetId": "animal-65"
+    },
+    {
+      "type": "AnimalLogicalHit",
+      "simulationTime": 208.32751200300095,
+      "attackId": "attack-107",
+      "targetId": "plant-17"
+    },
+    {
+      "type": "AnimalRetreating",
+      "simulationTime": 208.42751200300097,
+      "targetId": "animal-67"
+    },
+    {
+      "type": "RaidEnded",
+      "simulationTime": 218.55751200300327
+    }
+  ],
+  "seen": {
+    "2": {
+      "frame": 654,
+      "actor": 65,
+      "body": 1,
+      "kind": 26,
+      "age": 0,
+      "time": 150.30751200298775
+    },
+    "6": {
+      "frame": 740,
+      "actor": 66,
+      "body": 2,
+      "kind": 26,
+      "age": 0,
+      "time": 156.50751200298916
+    },
+    "8": {
+      "frame": 781,
+      "actor": 68,
+      "body": 4,
+      "kind": 26,
+      "age": 0,
+      "time": 157.80751200298945
+    },
+    "10": {
+      "frame": 828,
+      "actor": 67,
+      "body": 3,
+      "kind": 26,
+      "age": 0,
+      "time": 159.40751200298982
+    },
+    "12": {
+      "frame": 1045,
+      "actor": 65,
+      "body": 1,
+      "kind": 27,
+      "age": 0,
+      "time": 166.65751200299147
+    },
+    "14": {
+      "frame": 1136,
+      "actor": 66,
+      "body": 2,
+      "kind": 27,
+      "age": 0,
+      "time": 169.60751200299214
+    },
+    "16": {
+      "frame": 1158,
+      "actor": 65,
+      "body": 1,
+      "kind": 26,
+      "age": 0,
+      "time": 171.40751200299255
+    },
+    "19": {
+      "frame": 1267,
+      "actor": 67,
+      "body": 3,
+      "kind": 27,
+      "age": 0,
+      "time": 176.20751200299364
+    },
+    "21": {
+      "frame": 1297,
+      "actor": 68,
+      "body": 4,
+      "kind": 27,
+      "age": 0,
+      "time": 177.20751200299387
+    },
+    "25": {
+      "frame": 1402,
+      "actor": 65,
+      "body": 1,
+      "kind": 27,
+      "age": 0,
+      "time": 182.90751200299516
+    },
+    "27": {
+      "frame": 1522,
+      "actor": 66,
+      "body": 2,
+      "kind": 26,
+      "age": 0,
+      "time": 187.40751200299619
+    },
+    "29": {
+      "frame": 1551,
+      "actor": 68,
+      "body": 4,
+      "kind": 26,
+      "age": 0,
+      "time": 188.3075120029964
+    },
+    "31": {
+      "frame": 1578,
+      "actor": 65,
+      "body": 1,
+      "kind": 26,
+      "age": 0,
+      "time": 189.2075120029966
+    },
+    "33": {
+      "frame": 1614,
+      "actor": 66,
+      "body": 2,
+      "kind": 27,
+      "age": 0,
+      "time": 190.40751200299687
+    },
+    "35": {
+      "frame": 1640,
+      "actor": 68,
+      "body": 4,
+      "kind": 27,
+      "age": 0,
+      "time": 191.35751200299708
+    },
+    "37": {
+      "frame": 1765,
+      "actor": 66,
+      "body": 2,
+      "kind": 26,
+      "purpose": "retreat",
+      "age": 0,
+      "time": 196.60751200299828
+    },
+    "39": {
+      "frame": 1806,
+      "actor": 67,
+      "body": 3,
+      "kind": 26,
+      "age": 0,
+      "time": 198.0075120029986
+    },
+    "41": {
+      "frame": 1841,
+      "actor": 65,
+      "body": 1,
+      "kind": 27,
+      "age": 0,
+      "time": 199.15751200299886
+    },
+    "43": {
+      "frame": 1911,
+      "actor": 65,
+      "body": 1,
+      "kind": 26,
+      "purpose": "retreat",
+      "age": 0,
+      "time": 202.10751200299953
+    },
+    "46": {
+      "frame": 1976,
+      "actor": 67,
+      "body": 3,
+      "kind": 27,
+      "age": 0,
+      "time": 205.1075120030002
+    },
+    "49": {
+      "frame": 2085,
+      "actor": 67,
+      "body": 3,
+      "kind": 26,
+      "purpose": "retreat",
+      "age": 0,
+      "time": 209.9075120030013
+    },
+    "51": {
+      "frame": 2123,
+      "actor": 68,
+      "body": 4,
+      "kind": 26,
+      "purpose": "retreat",
+      "age": 0,
+      "time": 211.2575120030016
+    }
+  },
+  "peak": 4,
+  "terminal": {
+    "sequence": 215,
+    "clock": 219.05751200300327,
+    "cropBindings": 0
+  },
+  "gpuErrors": 0,
+  "errors": [],
+  "console": [
+    [
+      "favicon.ico",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    [
+      "favicon.ico",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  ]
+}
