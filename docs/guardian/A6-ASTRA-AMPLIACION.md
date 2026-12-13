@@ -582,3 +582,11 @@ $env:QA_OUTPUT='.cache/astra-saved-retry.json'
 ```
 
 El control de apoyo del recinto de 430 se mantiene separado. Lo compró la autoridad de referencia sin certificador de hoja y el instalador nativo detectó un desnivel de 1,62 m en la caja de barrido. La compra nativa preparada rechazó antes la cotización. El recinto de 280 sí restauró la hoja sobre suelo plano. Queda por resolver la admisión coherente de guardados y de hojas atacadas en grupo. Las variantes de cámara probadas no eligieron la hoja como objetivo inicial.
+
+### W11 · Contraste físico de la presión máxima ensayada
+
+Con producto 8fd4d4a1c y ambos WASM de 7fced2921, la partida de Sabana 712 del día 79 recorrió Continuar y ambas oleadas en Edge sobre GTX 1660. [Recibo resumido por actor](performance/astra-pressure-26.json). La partida se preparó con la función `largePressureField` de la regresión de presión, con capital y calendario de QA, cultivos comprados y plan de Game. La sonda privada amplió el observador de `audit-astra-encounter` al segundo nacimiento, los fallos lógicos y la cuota restante. Se pidió el perfil de hilos 1, sin inferir por ello qué módulo terminó instanciado.
+
+- Acreditados 16 + 10 animales en las dos oleadas, máximo simultáneo de 16. Las 313 primeras presentaciones de órdenes observadas tenían edad cero. Cada actor conservó su cuerpo. Hubo 139 ataques distintos, 137 impactos, dos fallos lógicos y 26 retiradas. Un único RaidEnded a 4058,498 s. Cero vínculos en el cuadro terminal, cero errores de página o GPU y dos 404 de favicon.
+- Una corrida anterior había agotado el plazo de publicación a 4001,458 s. La repetición con trazas ampliadas superó ese instante. No se ha demostrado una corrección causal de ese plazo.
+- Las últimas 4096 muestras de intervalo dieron mediana 33,34 ms, p95 45,35 ms y máximo 2828,81 ms. Hubo carga de CPU concurrente. La corrida acredita continuidad funcional, no cadencia ni ausencia de bloqueos ocasionales.

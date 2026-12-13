@@ -1,0 +1,451 @@
+{
+  "source": "8fd4d4a1c",
+  "inputSha256": "ff2cca7e083445b181c47b0d44e4143f049f506785655d165d6dde259c56e30b",
+  "rawSha256": "7fe02584764880372b5120aa2cbaf65beea0f6a5f93a8ad035862d897887471f",
+  "start": 3599.9999999973575,
+  "stage": "passed",
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing",
+    "device": "",
+    "description": "",
+    "isFallbackAdapter": null
+  },
+  "gpu": {
+    "vendorId": 4318,
+    "deviceId": 8580,
+    "subSysId": 291977282,
+    "revision": 161,
+    "vendorString": "",
+    "deviceString": "NVIDIA GeForce GTX 1660",
+    "driverVendor": "NVIDIA",
+    "driverVersion": "32.0.15.8129"
+  },
+  "requestedThreads": 1,
+  "errors": [],
+  "console": [
+    [
+      {
+        "url": "http://127.0.0.1:5314/favicon.ico",
+        "line": 0,
+        "column": 0,
+        "lineNumber": 0,
+        "columnNumber": 0
+      },
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    [
+      {
+        "url": "http://127.0.0.1:5314/favicon.ico",
+        "line": 0,
+        "column": 0,
+        "lineNumber": 0,
+        "columnNumber": 0
+      },
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  ],
+  "groups": [
+    {
+      "at": 3600.009999997357,
+      "actors": [
+        [
+          "animal-5417",
+          "lion",
+          5
+        ],
+        [
+          "animal-5418",
+          "buffalo",
+          5
+        ],
+        [
+          "animal-5419",
+          "warthog",
+          5
+        ],
+        [
+          "animal-5420",
+          "warthog",
+          4
+        ],
+        [
+          "animal-5421",
+          "warthog",
+          4
+        ],
+        [
+          "animal-5422",
+          "warthog",
+          4
+        ],
+        [
+          "animal-5423",
+          "warthog",
+          5
+        ],
+        [
+          "animal-5424",
+          "warthog",
+          5
+        ],
+        [
+          "animal-5425",
+          "warthog",
+          4
+        ],
+        [
+          "animal-5426",
+          "hyena",
+          5
+        ],
+        [
+          "animal-5427",
+          "lion",
+          6
+        ],
+        [
+          "animal-5428",
+          "rhino",
+          9
+        ],
+        [
+          "animal-5429",
+          "hyena",
+          5
+        ],
+        [
+          "animal-5430",
+          "rhino",
+          8
+        ],
+        [
+          "animal-5431",
+          "hyena",
+          5
+        ],
+        [
+          "animal-5432",
+          "buffalo",
+          7
+        ]
+      ]
+    },
+    {
+      "at": 3945.897999998615,
+      "actors": [
+        [
+          "animal-5433",
+          "warthog",
+          4
+        ],
+        [
+          "animal-5434",
+          "warthog",
+          5
+        ],
+        [
+          "animal-5435",
+          "lion",
+          6
+        ],
+        [
+          "animal-5436",
+          "warthog",
+          4
+        ],
+        [
+          "animal-5437",
+          "hyena",
+          5
+        ],
+        [
+          "animal-5438",
+          "hyena",
+          6
+        ],
+        [
+          "animal-5439",
+          "buffalo",
+          6
+        ],
+        [
+          "animal-5440",
+          "warthog",
+          5
+        ],
+        [
+          "animal-5441",
+          "buffalo",
+          7
+        ],
+        [
+          "animal-5442",
+          "warthog",
+          5
+        ]
+      ]
+    }
+  ],
+  "counts": {
+    "RaidSpawned": 1,
+    "AnimalLogicalHit": 137,
+    "AnimalLogicalMiss": 2,
+    "AnimalRetreating": 26,
+    "RaidWaveSpawned": 1,
+    "StructureHit": 12,
+    "RaidEnded": 1
+  },
+  "peak": 16,
+  "tickets": 313,
+  "metrics": {
+    "resourceJobMaxMs": 6.824951171875,
+    "drawMs": {
+      "n": 4096,
+      "p50": 15.8251953125,
+      "p95": 23.60498046875,
+      "max": 43.090087890625
+    },
+    "intervalMs": {
+      "n": 4096,
+      "p50": 33.33984375,
+      "p95": 45.349853515625,
+      "max": 2828.81005859375
+    },
+    "gpuErrors": 0,
+    "nativeFrames": 32737,
+    "packets": 1358,
+    "queueWrites": 11130724,
+    "replayFrames": 31387
+  },
+  "actors": [
+    {
+      "id": 5417,
+      "body": 1,
+      "first": 3600.057999997357,
+      "routes": 6,
+      "strikes": 5,
+      "exitAt": 3626.8579999974545
+    },
+    {
+      "id": 5418,
+      "body": 2,
+      "first": 3600.107999997357,
+      "routes": 6,
+      "strikes": 5,
+      "exitAt": 3646.4079999975256
+    },
+    {
+      "id": 5419,
+      "body": 3,
+      "first": 3600.1579999973574,
+      "routes": 7,
+      "strikes": 5,
+      "exitAt": 3868.2079999983325
+    },
+    {
+      "id": 5420,
+      "body": 4,
+      "first": 3600.2079999973575,
+      "routes": 6,
+      "strikes": 4,
+      "exitAt": 3749.2579999979
+    },
+    {
+      "id": 5421,
+      "body": 5,
+      "first": 3600.2579999973577,
+      "routes": 5,
+      "strikes": 4,
+      "exitAt": 3625.7579999974505
+    },
+    {
+      "id": 5423,
+      "body": 7,
+      "first": 3600.307999997358,
+      "routes": 6,
+      "strikes": 5,
+      "exitAt": 3631.0079999974696
+    },
+    {
+      "id": 5425,
+      "body": 9,
+      "first": 3600.357999997358,
+      "routes": 5,
+      "strikes": 4,
+      "exitAt": 3774.2079999979906
+    },
+    {
+      "id": 5426,
+      "body": 10,
+      "first": 3600.4079999973583,
+      "routes": 6,
+      "strikes": 5,
+      "exitAt": 3620.2579999974305
+    },
+    {
+      "id": 5428,
+      "body": 12,
+      "first": 3600.4579999973585,
+      "routes": 11,
+      "strikes": 9,
+      "exitAt": 3832.5079999982026
+    },
+    {
+      "id": 5429,
+      "body": 13,
+      "first": 3600.5079999973586,
+      "routes": 7,
+      "strikes": 5,
+      "exitAt": 3816.107999998143
+    },
+    {
+      "id": 5430,
+      "body": 14,
+      "first": 3600.557999997359,
+      "routes": 9,
+      "strikes": 8,
+      "exitAt": 3942.007999998601
+    },
+    {
+      "id": 5432,
+      "body": 16,
+      "first": 3603.60799999737,
+      "routes": 8,
+      "strikes": 7,
+      "exitAt": 3786.457999998035
+    },
+    {
+      "id": 5427,
+      "body": 11,
+      "first": 3605.607999997377,
+      "routes": 9,
+      "strikes": 6,
+      "exitAt": 3850.207999998267
+    },
+    {
+      "id": 5422,
+      "body": 6,
+      "first": 3607.207999997383,
+      "routes": 7,
+      "strikes": 4,
+      "exitAt": 3862.9079999983132
+    },
+    {
+      "id": 5431,
+      "body": 15,
+      "first": 3608.1579999973865,
+      "routes": 6,
+      "strikes": 5,
+      "exitAt": 3784.8579999980293
+    },
+    {
+      "id": 5424,
+      "body": 8,
+      "first": 3615.6079999974136,
+      "routes": 6,
+      "strikes": 5,
+      "exitAt": 3783.7579999980253
+    },
+    {
+      "id": 5433,
+      "body": 17,
+      "first": 3945.907999998615,
+      "routes": 5,
+      "strikes": 4,
+      "exitAt": 3977.2579999987292
+    },
+    {
+      "id": 5434,
+      "body": 18,
+      "first": 3945.9579999986154,
+      "routes": 6,
+      "strikes": 5,
+      "exitAt": 4018.70799999888
+    },
+    {
+      "id": 5442,
+      "body": 26,
+      "first": 3946.0079999986156,
+      "routes": 6,
+      "strikes": 5,
+      "exitAt": 3992.9579999987864
+    },
+    {
+      "id": 5436,
+      "body": 20,
+      "first": 3946.357999998617,
+      "routes": 6,
+      "strikes": 4,
+      "exitAt": 3976.2579999987256
+    },
+    {
+      "id": 5438,
+      "body": 22,
+      "first": 3946.7579999986183,
+      "routes": 7,
+      "strikes": 6,
+      "exitAt": 4045.2579999989766
+    },
+    {
+      "id": 5437,
+      "body": 21,
+      "first": 3947.3579999986205,
+      "routes": 6,
+      "strikes": 5,
+      "exitAt": 4016.757999998873
+    },
+    {
+      "id": 5441,
+      "body": 25,
+      "first": 3950.307999998631,
+      "routes": 8,
+      "strikes": 7,
+      "exitAt": 4046.707999998982
+    },
+    {
+      "id": 5439,
+      "body": 23,
+      "first": 3952.0579999986376,
+      "routes": 7,
+      "strikes": 6,
+      "exitAt": 4046.2579999989803
+    },
+    {
+      "id": 5435,
+      "body": 19,
+      "first": 3954.4579999986463,
+      "routes": 7,
+      "strikes": 6,
+      "exitAt": 4044.9579999989755
+    },
+    {
+      "id": 5440,
+      "body": 24,
+      "first": 3954.607999998647,
+      "routes": 6,
+      "strikes": 5,
+      "exitAt": 4042.2079999989655
+    }
+  ],
+  "misses": [
+    {
+      "id": "event-9613",
+      "type": "AnimalLogicalMiss",
+      "attackId": "attack-9597",
+      "targetId": "plant-4500",
+      "species": "warthog",
+      "simulationTime": 3607.4279999973837
+    },
+    {
+      "id": "event-9928",
+      "type": "AnimalLogicalMiss",
+      "attackId": "attack-9913",
+      "targetId": "plant-4428",
+      "species": "hyena",
+      "simulationTime": 3784.6279999980284
+    }
+  ],
+  "end": 4058.4979999990246,
+  "terminalBindings": 0
+}
