@@ -2980,10 +2980,113 @@ for(const order of ['idle','claim first','retire first'])test('terminal loss can
       const {recoveredWorkerRoute}=await run.authority.attachHeldWorkerRoute(channel.port1,'production-control',30,hold,route);
       const witness=await submitRecoveredWave(run,draw,hold,route,recoveredWorkerRoute);
       assert.equal(witness.elapsed,before.elapsed);
-      const after=await withDraw(run,run.dispatch(step));
-      assert.equal(after.stepsExecuted,2);
+      // Direct dispatch exposes the same partial batch that the Worker requeues.
+      const first=await withDraw(run,run.dispatch(step));
+      assert.equal(first.stepsExecuted,1);
+      assert.deepEqual(first.motionDemand,{actorId:'animal-5067',requestSequence:31,at:first.elapsed});
+      assert(Math.abs(first.elapsed-before.elapsed-.05)<1e-8);
+      const after=await withDraw(run,run.dispatch({...step,steps:step.steps-first.stepsExecuted}));
+      assert.equal(after.stepsExecuted,1);
+      assert.equal(after.motionDemand,undefined);
       assert(Math.abs(after.elapsed-before.elapsed-.1)<1e-8);
     }
+    assert.deepEqual(run.faults,[]);
+  }finally{
+    try{await run.close();}finally{draw?.client.dispose();await draw?.host.dispose();channel.port1.close();channel.port2.close();}
+  }
+});
+
+for(const replaceDraw of [true,false])test(replaceDraw?
+  'all departing bodies keep their exact pending exits across replacement before the first retreat grant':
+  'all departing bodies retry the expired preparation once without replacing Draw',async()=>{
+  const events=[];
+  const disk=gunzipSync(read('tests/fixtures/gran-rio712-pressure-center-strike.json.gz')).toString();
+  const channel=new MessageChannel();
+  let draw,interrupted,aborted=false;
+  const run=await nativeProductionAuthority(deserialize(disk),{
+    ...savedNativeAuthorityOptions(disk),drawCropCohort:true,emptyBeastPhysics:true,
+    onReady(record,{signal}){
+      if(interrupted||record.kind!=='animal-crop-route'||record.resources.reference.purpose!=='retreat')return;
+      interrupted=record;
+      return new Promise((_resolve,reject)=>signal.addEventListener('abort',()=>{
+        aborted=true;
+        reject(new DOMException('Native preparation interrupted','AbortError'));
+      },{once:true}));
+    }
+  });
+  try{
+    await untilProduction(run,()=>run.records.filter(r=>r.committed&&r.cropBinding).length===3);
+    const step={kind:'advance',seconds:.05,steps:1,nightFastForward:false,captureClockSegments:true};
+    let pending;
+    for(let i=0;i<500&&!pending;i++){
+      const cmd=run.dispatch(step);
+      if(cmd instanceof Promise){
+        let done=false;
+        cmd.finally(()=>done=true).catch(()=>{});
+        await untilProduction(run,()=>done||!!interrupted,{publish:false});
+        if(!done){pending=cmd;break;}
+      }
+      const result=await cmd;
+      events.push(...result.events);
+      for(const key of result.residency.missing)await run.command({kind:'addChunk',key});
+      await run.present();
+      if(interrupted)pending=run.dispatch(step);
+    }
+    assert(pending instanceof Promise);
+    assert.equal(interrupted.resources.reference.actorId,23);
+    if(!replaceDraw){
+      // Keep presenting on the same endpoint while the actual preparation expires.
+      let settled=false;
+      pending.finally(()=>settled=true).catch(()=>{});
+      for(let i=0;i<2000&&!settled;i++){
+        await run.present();
+        await new Promise(resolve=>setTimeout(resolve,10));
+      }
+      assert(settled);
+      const outcome=await pending;
+      assert(aborted);
+      assert.equal(outcome.stepsExecuted,1);
+      assert(Math.abs(outcome.elapsed-466.85)<1e-8);
+      events.push(...outcome.events);
+      for(let i=0;i<600;i++){
+        await run.present();
+        const result=await withDraw(run,run.dispatch(step));
+        events.push(...result.events);
+        for(const key of result.residency.missing)await run.command({kind:'addChunk',key});
+        if(result.events.some(e=>e.type==='RaidEnded'))break;
+      }
+      const attempts=run.records.filter(r=>r.kind===interrupted.kind&&r.resources.reference.actorId===23&&
+        r.resources.reference.requestSequence===interrupted.resources.reference.requestSequence);
+      assert.deepEqual(attempts.map(r=>r.committed),[false,true]);
+      assert.deepEqual(events.filter(e=>e.type==='AnimalRetreating').map(e=>e.targetId).sort(),['animal-22','animal-23','animal-24']);
+      assert.equal(events.filter(e=>e.type==='RaidEnded').length,1);
+      assert.deepEqual(run.faults,[]);
+      return;
+    }
+    const holding=run.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:30});
+    run.gpu.device.destroy();
+    run.retireResourceEndpoint();
+    const [hold,cut]=await Promise.all([holding,pending]);
+    assert(aborted);
+    assert.equal(cut.stepsExecuted,0);
+    assert.equal(cut.cropWaveRecoveryCut.remainingSeconds,.05);
+    assert(Math.abs(cut.elapsed-466.8)<1e-8);
+    await run.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true});
+    const route=await run.authority.terminalWorkerRoute();
+    draw=await drawFixture({capabilities:{nativeAnimalCropVersion:1}},
+      {intentControl:{port:channel.port2,session:'production-control',recoveryHold:30}});
+    const {recoveredWorkerRoute:source}=await run.authority.attachHeldWorkerRoute(channel.port1,'production-control',30,hold,route);
+    assert.equal(source.members.length,0);
+    const wave=source.cropWave;
+    assert.equal(wave.stationary,true);
+    assert.deepEqual(wave.pending.map(row=>row.actorId),[22,23,24]);
+    assert(wave.pending.every(row=>row.purpose==='retreat'));
+    for(const requests of [wave.pending.slice(1),wave.pending.map((row,i)=>i?row:{...row,targetX:row.targetX+1})])
+      assert.equal(matchesStationaryCropWaveRecovery({...wave,pending:requests},wave,source.worldBoundary),false);
+    await submitRecoveredWave(run,draw,hold,route,source);
+    const result=await withDraw(run,run.dispatch(step));
+    assert.equal(result.stepsExecuted,1);
+    assert(Math.abs(result.elapsed-cut.elapsed-.05)<1e-8);
     assert.deepEqual(run.faults,[]);
   }finally{
     try{await run.close();}finally{draw?.client.dispose();await draw?.host.dispose();channel.port1.close();channel.port2.close();}

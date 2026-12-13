@@ -115,6 +115,8 @@ replace('const onConfirmedEvents=(events,settlements=[])=>{', `const onConfirmed
 `);
 const startup='if(startup)await publishEncounterMotionStartup({...startup,client:gpuClient,isCurrent});';
 const forceLoss=process.env.QA_LOSE_DRAW==='1';
+const loseDepartures=process.env.QA_LOSE_DEPARTURES==='1';
+if(loseDepartures&&(!riverCenter||forceLoss||cancelRig))throw Error('Use the regional wave alone for loss before departure');
 if(wave&&forceLoss&&!restoredWave)throw Error('Wave loss requires a saved wave');
 if(wave&&process.env.QA_TIMESTAMPS)throw Error('Timing probes require the encounter fixture');
 const loseOnSubmit=`
@@ -130,6 +132,13 @@ const loseOnSubmit=`
  await window.qaRetreatRecord('replacement',first);
 `;
 replace(startup, "if(startup){const submitted=await publishEncounterMotionStartup({...startup,client:gpuClient,isCurrent});await window.qaRetreatRecord('startup',submitted);"+(forceLoss?loseOnSubmit:'')+"}");
+if(loseDepartures)js+=`
+ window.qaLoseDepartures=async()=>{
+  const owner=world,gpuClient=owner.webGpuWorld.client,autoRecovery=owner.autoGpuRecovery;
+  const {wave,gpuErrors}= (await gpuClient.inspect()).drawExecution.consumer;
+  await window.qaRetreatRecord("beforeDeparture",{wave,gpuErrors});
+  ${loseOnSubmit}
+ };`;
 if(restoredWave&&forceLoss){
  const installed='installVisualRecovery();\n     return runtime;';
  replace(installed,'installVisualRecovery();if(waveCut){await window.qaRetreatRecord("original",(await gpuClient.inspect()).drawExecution.consumer.nativeRouteFrame);'+loseOnSubmit+'}return runtime;');
@@ -182,6 +191,21 @@ const server = await createServer({
           }
         }
       `+phase);
+    }
+    if(loseDepartures&&pathname.endsWith('/src/rendering/webgpu-world-surface.js')){
+      const rig='if(crop){const support=terrainSupport.prepareAnimalCrop(';
+      assert.equal(_code.split(rig).length,2);
+      return _code.replace(rig,`
+        if(recoveryHold===null&&crop===26&&resources.reference.purpose==='retreat'){
+          console.info('qa-pending '+JSON.stringify(resources.reference));
+          // Allow the interrupted job to unwind even when disposal waits on it.
+          await new Promise(resolve=>{
+            const timeout=setTimeout(resolve,2400);
+            controller.signal.addEventListener('abort',()=>{clearTimeout(timeout);resolve();},{once:true});
+          });
+          controller.signal.throwIfAborted();
+        }
+      `+rig);
     }
     if((cancelRig||liveEnclosure)&&pathname.endsWith('/src/rendering/webgpu-world-surface.js')){
       // Observe visible meshes during recording. Correlate with submitted
@@ -252,7 +276,7 @@ const server = await createServer({
         assert.equal(source.split(point).length,2);
         source=source.replace(point,point+(wave?`
         if(submitted){
-          if(${forceLoss}&&!metrics.qaFirstFrame)metrics.qaFirstFrame={frame:metrics.nativeFrames,...nativeRouteFrame};
+          if(${forceLoss||loseDepartures}&&!metrics.qaFirstFrame)metrics.qaFirstFrame={frame:metrics.nativeFrames,held:active.metadata.recoveredStationaryCropWave,...nativeRouteFrame};
           const refs=nativeRouteFrame.bindings.filter(b=>b.nativeAnimalCrop&&b.semantic==="relative");
           metrics.wave??={seen:{},peak:0};
           const home=nativeRouteFrame.bindings.find(b=>b.nativeHome&&b.semantic==="relative");
@@ -298,6 +322,11 @@ try {
   page.on('console',message=>{if(['warning','error'].includes(message.type())&&receipt.console.length<50) receipt.console.push([message.location(),message.text()]);});
   page.on('response',response=>{if(response.status()>=400) receipt.http.push([response.status(),response.url()]);});
   await page.exposeFunction('qaRetreatRecord',(kind,details)=>{receipt.observations.push({kind,details,at:Date.now()});console.log(kind,details.frame??details.type);});
+  if(loseDepartures)page.on('console',message=>{
+    if(receipt.pending||!message.text().startsWith('qa-pending '))return;
+    receipt.pending=JSON.parse(message.text().slice(11));
+    page.evaluate(()=>window.qaLoseDepartures()).catch(error=>receipt.errors.push(error.message));
+  });
   receipt.stage='seed';
   await page.goto('http://127.0.0.1:5314/?wildEngineThreads='+threads+'&qa-worker-game&qa-worker-diagnostics&qa-webgpu-world&qa-webgpu-picking&qa-webgpu-causal-input&qa-water-view',{waitUntil:'domcontentloaded'});
   const slot = await page.evaluate(async fixture=>{
@@ -409,7 +438,36 @@ try {
       assert.notEqual(shared.body,shared.animalBody);
       assert(!receipt.terminal.bindings.some(row=>row.nativeHome));
     }
-    const rows=Object.values(seen);
+    const submitOrder=(a,b)=>Number(!!a.replacement)-Number(!!b.replacement)||a.frame-b.frame;
+    let rows=Object.values(seen);
+    if(loseDepartures){
+      const before=receipt.observations.find(row=>row.kind==='beforeDeparture').details;
+      const frame=receipt.observations.find(row=>row.kind==='replacement').details;
+      assert.equal(before.gpuErrors,0);
+      assert.equal(frame.frame,1);
+      assert.equal(frame.clockElapsed,receipt.pending.worldBoundary.effectiveTime);
+      assert(frame.worldBoundary.ticket<receipt.pending.worldBoundary.ticket);
+      assert.equal(frame.held.at,frame.clockElapsed);
+      assert.equal(frame.held.stationary,true);
+      assert.equal(frame.bindings.length,0);
+      assert.deepEqual(frame.held.pending.map(req=>'animal-'+req.actorId).sort(),actors.map(a=>a.id).sort());
+      assert.equal(rows.length,actors.length);
+      assert(Object.keys(seen).every(ticket=>Number(ticket)>receipt.pending.worldBoundary.ticket));
+      for(const req of frame.held.pending){
+        const body=rows.find(row=>row.actor===req.actorId);
+        assert.equal(req.purpose,'retreat');
+        assert.equal(body.body,req.bodyId);
+        assert.equal(body.purpose,req.purpose);
+        if(req.actorId===receipt.pending.actorId){
+          for(const k of ['bodyId','requestSequence','x','z','yaw','phase','targetX','targetZ'])
+            assert.equal(req[k],receipt.pending[k]);
+          assert.equal(body.time,frame.clockElapsed);
+        }
+      }
+      // Frame numbers restart on the new device. Compare order within
+      // each device and never credit the old owner with a later submit.
+      rows=[...Object.values(before.wave.seen),...rows.map(r=>({...r,replacement:true}))];
+    }
     // In this live enclosure, three approaches can coexist. A fourth would
     // collide. Require all four meshes on one submitted frame during that wait.
     if(liveEnclosure){
@@ -418,7 +476,7 @@ try {
       const wait=blocks.find(b=>b.conflict[0]===2&&b.conflict[3]>=b.at);
       assert(wait,'Missing native trajectory conflict');
       const [,,peer]=wait.conflict;
-      const first=actor=>rows.filter(r=>r.actor===actor).sort((a,b)=>a.frame-b.frame)[0];
+      const first=actor=>rows.filter(r=>r.actor===actor).sort(submitOrder)[0];
       assert.equal(first(peer).body,wait.conflict[1]);
       assert.equal(first(wait.actor).body,wait.body);
       const frame=receipt.observations.filter(o=>o.kind==='roster').map(o=>o.details).find(f=>{
@@ -456,7 +514,7 @@ try {
         assert(owner,id);
         if(centers)assert.equal('structure-'+owner.nativeAnimalCrop.targetId,actors.find(a=>a.id===id).targetId);
       }
-      const first=rows.slice().sort((a,b)=>a.frame-b.frame).slice(0,cut.acquired.length);
+      const first=rows.slice().sort(submitOrder).slice(0,cut.acquired.length);
       const observed=first.map(r=>'animal-'+r.actor);
       if(forceLoss)assert.deepEqual(observed.sort(),[...cut.acquired].sort());
       else assert.deepEqual(observed,cut.acquired);
@@ -474,7 +532,7 @@ try {
     }
     assert.equal(new Set(rows.map(r=>r.body)).size,actors.length);
     for(const actor of actors){
-      const samples=rows.filter(r=>'animal-'+r.actor===actor.id).sort((a,b)=>a.frame-b.frame);
+      const samples=rows.filter(r=>'animal-'+r.actor===actor.id).sort(submitOrder);
       assert.equal(new Set(samples.map(r=>r.body)).size,1);
       assert(samples.every(r=>r.age===0));
       assert.equal(samples.filter(r=>r.kind===27).length,spent(actor));

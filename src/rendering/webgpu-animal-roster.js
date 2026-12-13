@@ -127,8 +127,7 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
    prioritizeCropDependency(entry);
    await Promise.race([cancelled,(async()=>{
     await entry.ready;check();
-    await Promise.all([entry.runReady,entry.attackReady]);check();
-    requestBakedWalk(id,entry);await entry.walkLoad;await entry.walkReady;check();
+    await prepareCropLocomotion(id,entry,check);
     requestBakedRun(id,entry);await entry.runReady;check();
    })()]);
    check();
@@ -365,11 +364,18 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
    if(!adopted)throw Error('Recovered crop rig was not admitted');
   }finally{if(!adopted)part?.cancel();}
  }
+ // Replay can change an attacking actor to retreating while admission of
+ // its last attack still owns the rig. Wait for that owner before taking
+ // the promises for the next locomotion clips.
+ async function prepareCropLocomotion(id,entry,check){
+  await Promise.all([entry.runReady,entry.attackReady]);check();
+  requestBakedWalk(id,entry);await entry.walkLoad;await entry.walkReady;check();
+ }
  async function prepareRecoveredStationaryCrop(ref,{signal,isCurrent,waiting=false,pending=false}){
   const id='animal-'+ref.actorId,entry=entries.get(id);
   if(!entry)throw Error('Recovered stationary animal has no roster entry');
   await entry.ready;
-  requestBakedWalk(id,entry);await entry.walkLoad;await entry.walkReady;
+  await prepareCropLocomotion(id,entry,()=>{signal?.throwIfAborted();if(closed||entries.get(id)!==entry||!isCurrent())throw Error('Recovered stationary animal changed during admission');});
   const actor=entry.actor,status=entry.entity?.status,retreat=ref.purpose==='retreat';
   const pendingStatus=retreat?status==='retreating':['entering','walking'].includes(status);
   const running=pending&&pendingStatus&&status!=='walking';
@@ -458,8 +464,7 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
    if(travel||ref.restore||recovery){
     // Let already-issued admissions publish or retire on this same actor. Its
     // crop request now owns further clip selection through GPU acquisition.
-    await Promise.all([entry.runReady,entry.attackReady]);check();
-    requestBakedWalk(id,entry);await entry.walkLoad;await entry.walkReady;check();
+    await prepareCropLocomotion(id,entry,check);
     // A cold restore can start at a stationary strike with no prior Running
     // admission. Its later terminal hit can publish Retreat before another GO.
     if(nativeFarmBirthRetreatAtOrigin(state,entry.entity,ref)||shelteredWave()||nativeShelteredCropRaid(state,entry.entity)||

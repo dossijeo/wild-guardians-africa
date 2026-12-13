@@ -902,7 +902,7 @@ function copyCropWaveRecovery(value,world){
  });
  if(!waiting&&!consistentWaveCenters(claimed))throw Error('Held wave has another center at the same site or a conflicting identity');
  const standing=waiting===undefined?undefined:copyAnimalWaveWaiting(waiting,claimed,at,{recovery:true});
- if(stationary&&!standing?.bodies.some(row=>row.loss))throw Error('Stationary crop wave requires a confirmed crop loss');
+ if(stationary&&!standing?.bodies.some(row=>row.loss)&&!stationaryDepartures({waiting:standing,pending:requests,finished:completed}))throw Error('Stationary crop wave requires a confirmed crop loss or only pending departures');
  if(waitingBirthAt!==undefined&&standing.bodies.some(row=>row.loss||row.at<waitingBirthAt))
    throw Error('Waiting crop wave requires its original birth poses');
  if(pendingBirthAt!==undefined&&standing?.bodies.some(row=>row.loss||row.at<pendingBirthAt))
@@ -913,6 +913,11 @@ function copyCropWaveRecovery(value,world){
    ...(waitingBirthAt!==undefined?{waitingBirthAt}:{}),
    ...(pendingBirthAt!==undefined?{pendingBirthAt}:{}),
    ...(intermission?{intermission:Object.freeze({nextWaveIndex:intermission.nextWaveIndex,lastActorId:intermission.lastActorId})}:{})})};
+}
+
+export function stationaryDepartures(wave){
+ return !wave.waiting&&!wave.finished.length&&wave.pending.length>0&&
+   wave.pending.every(req=>req.purpose==='retreat'&&!req.restore);
 }
 
 export function requiresStationaryCropWaveProof(wave){

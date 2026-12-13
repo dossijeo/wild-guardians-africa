@@ -5,7 +5,7 @@ import {copyTask25HomeSource,copyTask25RemovalSource,sameTask25RecoverySource} f
 import {copyNativeTaskStartProposal} from '../native-task-start-presentation.js';
 import {classifyWorkerEncounter,prepareWorkerEncounter} from '../../simulation/encounters.js';
 import {guardianImpactTime} from '../../simulation/guardian-timing.js';
-import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyGatedRefugeOpenings,copyNativeRecoveryGroup,copyPendingFlightRecovery,copyRecoveredEncounterPose,matchesNativeGateRuinRoute,matchesNativeRefugeRecovery,matchesNativeOrdinaryRefuge,matchesNativeRuinedWallRefuge,matchesNativeWoundedRefuge,nativeAnimalApproachEndpoint,nativeNightHomeEndpoint,nativeNightHomeExecutionAtEndpoint,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,samePendingFlightRecovery,sameRecoveredEncounter,woundedHomeExecutionAtEndpoint} from '../native-worker-route-recovery.js';
+import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyGatedRefugeOpenings,copyNativeRecoveryGroup,copyPendingFlightRecovery,copyRecoveredEncounterPose,matchesNativeGateRuinRoute,matchesNativeRefugeRecovery,matchesNativeOrdinaryRefuge,matchesNativeRuinedWallRefuge,matchesNativeWoundedRefuge,nativeAnimalApproachEndpoint,nativeNightHomeEndpoint,nativeNightHomeExecutionAtEndpoint,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,samePendingFlightRecovery,sameRecoveredEncounter,stationaryDepartures,woundedHomeExecutionAtEndpoint} from '../native-worker-route-recovery.js';
 import {sameGuardianPendingRequest} from '../native-guardian-fall-recovery.js';
 import {sameNativeFarmArrivalRouteReference} from '../native-farm-arrival-route.js';
 import {centerRuinRetirements,centerRuinStrikeCompletions,centerSource,verifiesCenter} from '../native-center-ruin-source.js';
@@ -3415,7 +3415,13 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       pending.every(ref=>ref.purpose==='retreat')&&finished.every(row=>row.proof.reference.purpose==='center'&&
         (nativeCenterRuinPriorStrikeMatches(game,row)||nativeCenterRuinCompletedStrikeMatches(game,row)))&&
       nativeWaveCenterCollapseImpact(game,center);
-    const stationary=!unacquired&&executions.length===0&&center.status==='intact'&&standing.some(row=>row.loss);
+    const stationary=!unacquired&&!executions.length&&!stationaryRuin&&(
+      center.status==='intact'&&standing.some(row=>row.loss)||
+      stationaryDepartures({waiting:standing.length,pending,finished})&&pending.every(req=>{
+        const animal=game.raid.animals.find(a=>a.id==='animal-'+req.actorId);
+        const exit=nativeRetreatSubject(game,animal);
+        return exit&&exit.x===req.targetX&&exit.z===req.targetZ;
+      }));
     if(bodies.size!==wasm.spatial_body_count()||
        (unacquired?executions.length||finished.length||!departingBirthWaiters&&(pending.length!==birth.requests.length||
          standing.length!==(birth.waiting?.length??0)||pending.some(ref=>ref.restore||

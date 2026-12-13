@@ -9,10 +9,39 @@ import {createConfirmedHistoricalClock} from '../src/rendering/confirmed-histori
 import {beginWebGpuGuardianImpact} from '../src/rendering/webgpu-guardian-impact.js';
 import {actorTickState} from '../src/simulation/worker-actor-tick-states.js';
 import {confirmedAnimalRunningSamples} from '../src/rendering/confirmed-animation-samples.js';
+import {raidFootprintRadius} from '../src/simulation/raid-wave-profile.js';
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 
+test('a pending departure waits for the previous attack admission on the same rig',async()=>{
+ const animal={id:'animal-36',species:'hyena',status:'attacking',animation:'Attack',attackId:'attack-1',x:1,z:2,heading:.25,path:null};
+ const state={raid:{animals:[animal]}},root=new Group(),calls=[];
+ let release,running=false;
+ const roster=createWebGpuAnimalRoster({scene:{},residency:{},state,assetBank:{tick(){},dispose(){}},
+  pipelineAdmission:{prepare:async()=>{}},bakedWalkBank:{get:async()=>({})},bakedRunBank:{get:async()=>({})},
+  bakedAttackBank:{get:()=>new Promise(resolve=>{release=resolve;})},
+  createAnimal:()=>({root,dispose(){},update(){root.visible=true;root.position.set(1,0,2);root.rotation.y=.25;},
+   isBakedRunning:()=>running,isBakedWalking:()=>false,
+   async installBakedWalk(){calls.push('walk');return true;},
+   async installBakedRun(){calls.push('run');running=true;return true;},
+   async installBakedAttack(){calls.push('attack');return true;}})});
+ try{
+  roster.sync();await flush();
+  assert.equal(typeof release,'function');
+  animal.status='retreating';roster.sync();
+  const ref={actorId:36,x:1,z:2,yaw:.25,purpose:'retreat'};
+  const pending=roster.prepareRecoveredStationaryCrop(ref,{pending:true,isCurrent:()=>true});
+  setImmediate(()=>release({}));
+  const rig=await pending;
+  assert.equal(rig.root,root);
+  assert(rig.current());
+  assert.deepEqual(calls,['attack','walk','run']);
+  root.position.x+=.125;
+  assert(!rig.current());
+ }finally{roster.dispose();}
+});
+
 test('Desert center birth admits Walking before demanding a historical transform',async()=>{
- const animal={id:'animal-21',species:'warthog',status:'entering',targetId:'structure-2',reservation:'s',x:4,z:7,heading:0,motionPhase:0,path:null};
+ const animal={id:'animal-21',species:'warthog',radius:raidFootprintRadius('warthog'),status:'entering',targetId:'structure-2',reservation:'s',x:4,z:7,heading:0,motionPhase:0,path:null};
  const center={id:'structure-2',kind:'center',status:'intact',hp:600,maxHp:600,x:10,z:10};
  const state={biome:'desierto',structures:[center],plants:[],workers:[],spells:[],events:[],tasks:[],elapsed:1,
   raid:{daytime:false,pressureFacts:{introductory:true},introCropLimit:2,waves:[{}],animals:[animal],reservations:{s:animal.id}}};
@@ -122,7 +151,8 @@ for(const loading of [true,false])test(`native animal preparation prioritizes on
 });
 
 for(const readyWithRig of [true,false])test(`sheltered nocturnal Walking uses ${readyWithRig?'the first hidden root ticket':'the ordinary late ticket'}`,async()=>{
- const animal={id:'animal-21',species:'lion',status:'entering'},state={biome:'sabana',structures:[{kind:'center'}],workers:[],
+ const animal={id:'animal-21',species:'lion',radius:raidFootprintRadius('lion'),status:'entering',targetId:'structure-2'},
+  state={biome:'sabana',structures:[{kind:'center',id:'structure-2'}],workers:[],plants:[],spells:[],events:[],
   raid:{daytime:false,introCropLimit:4,animals:[animal]}};
  const root=new Group(),source=new Mesh(new BoxGeometry(),new MeshBasicMaterial()),walking=new Mesh(source.geometry,source.material);
  root.add(source,walking);
@@ -158,11 +188,11 @@ for(const readyWithRig of [true,false])test(`sheltered nocturnal Walking uses ${
 });
 
 for(const target of ['center','crop'])for(const mode of ['ready','late','different pose','cancelled','unrequested',...(target==='crop'?['crop lost','crop moved']:[])])test(`only the current born ${target} route can include locomotion in its first rig ticket (${mode})`,async()=>{
- const animal={id:'animal-21',species:'warthog',status:'entering',targetId:target==='center'?'structure-2':'plant-3',hitsRemaining:1,x:4,z:7};
+ const animal={id:'animal-21',species:'warthog',radius:raidFootprintRadius('warthog'),status:'entering',targetId:target==='center'?'structure-2':'plant-3',hitsRemaining:1,x:4,z:7};
  const center={id:'structure-2',kind:'center',status:'intact',hp:600,maxHp:600,x:10,z:10};
  const plant={id:'plant-3',alive:true,x:12,z:14};
  const state={biome:'sabana',structures:[center],plants:target==='crop'?[plant]:[],workers:[],spells:[],elapsed:1,
-  raid:{daytime:false,pressureFacts:{introductory:false},waves:[{}],animals:[animal,{...animal,id:'animal-22'}]}};
+  raid:{daytime:false,pressureFacts:{introductory:false},waves:[[{species:animal.species},{species:animal.species}]],animals:[animal,{...animal,id:'animal-22'}]}};
  const sourceRequest={kind:26,actorId:21,centerId:2,centerX:10,centerZ:10,x:4,z:7,phase:0,
   ...(target==='center'?{purpose:'center',targetId:2,targetX:10,targetZ:10}:{targetId:3,targetX:plant.x,targetZ:plant.z})};
  const abort=new AbortController(),readyWithRig=!['late','cancelled'].includes(mode),initial=['ready','late'].includes(mode);

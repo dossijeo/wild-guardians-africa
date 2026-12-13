@@ -4,12 +4,12 @@ import {regionalWaterKey} from '../world/river-ground-recipe.js';
 import {createRiverGroundPreparer} from './river-ground-preparer.js';
 import {nativeHomeWorkerStatus,sameNativeHomeRequestReference} from '../world/native-home-request-reference.js';
 import {centerRuinRetirements,centerRuinStrikeCompletions,centerSource,matchesCenterRuinCommit,verifiesCenter} from '../world/native-center-ruin-source.js';
-import {copyNativeRecoveryGroup,copyNativeRuinMotors,copyPendingFlightRecovery,nativeNightHomeEndpoint,nativeNightHomeExecutionAtEndpoint,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredGateRemovalReference,recoveredSharedWorkerGate,requiresStationaryCropWaveProof} from '../world/native-worker-route-recovery.js';
+import {copyNativeRecoveryGroup,copyNativeRuinMotors,copyPendingFlightRecovery,nativeNightHomeEndpoint,nativeNightHomeExecutionAtEndpoint,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredGateRemovalReference,recoveredSharedWorkerGate,requiresStationaryCropWaveProof,stationaryDepartures} from '../world/native-worker-route-recovery.js';
 import {pendingWorkerRecoveryMatches} from '../world/native-pending-worker-recovery.js';
 import {flightRecoveryHomeCurrent} from '../simulation/worker-recovery.js';
 import {copyNativeAnimalCropReference,copyNativeAnimalCropProposal,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,nativeAnimalCropSuccessor} from '../world/native-animal-crop-resource.js';
 import {expiredShieldStrikeSubject} from '../simulation/expired-shield-strike-checkpoint.js';
-import {nativeAnimalCropPublicationMatches,nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativeFinishedStrikeSuccessorMatches,nativeGateCollapseSuccessor,nativePendingClosedGateApproachMatches,nativePendingNightCenterMatches,nativeRaidFlightWorker,nativeShelteredPressureWave,nativeShelteredWaveCenter,savedMovingHomeFlightRetreat,savedRaidStrike} from '../simulation/raids.js';
+import {nativeAnimalCropPublicationMatches,nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativeFinishedStrikeSuccessorMatches,nativeGateCollapseSuccessor,nativePendingClosedGateApproachMatches,nativePendingNightCenterMatches,nativeRaidFlightWorker,nativeRetreatSubject,nativeShelteredPressureWave,nativeShelteredWaveCenter,savedMovingHomeFlightRetreat,savedRaidStrike} from '../simulation/raids.js';
 import {matchesNativeWaveBirthRetreat,nativeCropWaveCheckpoint,savedNativeWaveBirth,savedNativeWaveWait} from '../simulation/native-crop-wave-checkpoint.js';
 import {nativeMotionPresentationMatches} from '../world/native-motion-presentation-match.js';
 import {copyNativeBarrierAdditionProposal,copyNativeBarrierAdditionReference,copyNativeBarrierAdditionAttestation,nativeBarrierAdditionOwners,nativeBarrierRemovalOwners,nativeBarrierAdditionPresentationMatches} from '../world/native-barrier-addition.js';
@@ -1143,8 +1143,9 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     const intermission=cropWave?.intermission===undefined?null:copyNativeRecoveryGroup(source,boundary).cropWave.intermission;
     const waitingBirth=cropWave?.waitingBirthAt!==undefined;
     const pendingBirth=cropWave?.pendingBirthAt!==undefined;
+    const departing=cropWave?.stationary&&stationaryDepartures(cropWave);
     if(cropWave?.stationary&&(!boundary||members.length||cropWave.unacquired||
-       !cropWave.waiting?.bodies.some(row=>row.loss)))throw Error('Invalid stationary crop wave source');
+       !departing&&!cropWave.waiting?.bodies.some(row=>row.loss)))throw Error('Invalid stationary crop wave source');
     const waveCenters=cropWave&&[...members.map(member=>member.ref),...cropWave.pending,
       ...cropWave.finished.map(({proof})=>proof.reference)].filter(ref=>ref.purpose==='center');
     const waveCurrent=()=>{
@@ -1164,7 +1165,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
         !cropWave.waiting&&!members.length&&!cropWave.finished.length&&nativePendingClosedGateApproachMatches(state,cropWave.pending[0])&&
         state.workers.every(worker=>workers?.get(worker.id)===null);
       const center=state.structures[0],waiting=cropWave.waiting;
-      if((cropWave.stationary||waitingBirth||pendingBirth)&&center.status!=='intact')return false;
+      if((cropWave.stationary&&!departing||waitingBirth||pendingBirth)&&center.status!=='intact')return false;
       const birth=waitingBirth||pendingBirth||cropWave.raidSpawnSequence?savedNativeWaveBirth(state):null;
       if(waitingBirth&&birth?.at!==cropWave.waitingBirthAt)return false;
       if(pendingBirth){
@@ -1213,7 +1214,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
           if(animal.id!=='animal-'+req.actorId||animal.x!==req.x||animal.z!==req.z||
              (animal.heading??0)!==req.yaw||(animal.motionPhase??0)!==req.phase)return false;
           if(req.purpose==='retreat'){
-            const exit=animal.exit??animal.spawn;
+            const exit=departing?nativeRetreatSubject(state,animal):animal.exit??animal.spawn;
             if(pendingBirth&&!matchesNativeWaveBirthRetreat(state,birth,animal,req))return false;
             return animal.status==='retreating'&&!animal.targetId&&exit?.x===req.targetX&&exit.z===req.targetZ;
           }
@@ -1525,7 +1526,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       const finishedRows=recoveredCropWaveFinishedBodies(cropWave,gateFinish);
       const finishedRigs=finishedRows?await Promise.all((gateFinish?.finishedStrike?[gateFinish.finishedStrike]:cropWave.finished).map(({proof})=>roster.prepareRecoveredStationaryCrop(proof.reference,
         {signal:ownerSignal,isCurrent:gateFinish?.finishedStrike?stationaryGateCurrent:waveCurrent}))):[];
-      const stationarySuccessor=cropWave?.strikeSuccessor;
+      const stationarySuccessor=cropWave?.strikeSuccessor||departing;
       const stationaryRigs=waitingBirth||pendingBirth||stationarySuccessor?await Promise.all([
         ...(cropWave.waiting?.bodies??[]).map(row=>roster.prepareRecoveredStationaryCrop(row,
           {signal:ownerSignal,isCurrent:waveCurrent,waiting:true})),
