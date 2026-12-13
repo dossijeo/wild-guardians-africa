@@ -598,7 +598,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       },
       matchesCenterRuinStrikeCompletion(proof,at,sequence){
         const finished=finishedCohortCrops.get(r.actorId),revoked=actor.revoked;
-        return r.kind===27&&r.purpose==='center'&&cropCohortBodies.get(r.actorId)===r.bodyId&&this.isRevoked()&&
+        return r.kind===27&&(r.purpose==='center'||r.purpose===undefined)&&cropCohortBodies.get(r.actorId)===r.bodyId&&this.isRevoked()&&
           actor.closed&&!actors.has(r.actorId)&&revoked.revokedState===5&&revoked.revokedAt===at&&
           revoked.revokedSequence>sequence&&revoked.revokedSequence<=clock.intentSequence&&clock.committedThrough===at&&
           finished?.retiredSequence===revoked.revokedSequence&&finished.retiredAt===at&&

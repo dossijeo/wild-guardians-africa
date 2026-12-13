@@ -2765,18 +2765,24 @@ static std::optional<std::array<double,13>> centerRuinFinishedStrike(const Inten
   const auto* finished=finishedAnimalStrikeFor(s,actor);
   SpatialBodyView position;
   if(!finished||finished->session!=s.session||finished->actor!=actor||finished->body!=body||
-     finished->target!=center||finished->center!=center||finished->covered||finished->flightHome||
+     finished->covered||finished->flightHome||finished->gateSource||
      finished->at>s.clockThrough||s.reservedBodies.count(body)||!spatialReadBody(body,position)||
      position.kind!=1||position.flags!=1||position.x!=finished->x||position.z!=finished->z||position.r!=finished->radius)
     return std::nullopt;
-  return std::array<double,13>{double(s.session),double(actor),double(body),double(center),double(finished->target),
+  if(finished->target!=center||finished->center!=center){
+    const auto site=s.targets.find(finished->center);
+    if(finished->target==finished->center||finished->center==center||s.targets.count(finished->target)||
+       site==s.targets.end()||!intactAttackCenter(site->second))return std::nullopt;
+  }
+  return std::array<double,13>{double(s.session),double(actor),double(body),double(finished->center),double(finished->target),
     double(finished->attack),double(finished->ticket),finished->x,finished->z,finished->radius,finished->phase,finished->yaw,finished->at};
 }
 // Removing one polygon must preserve other programs whose own lease,
 // target and body still match the committed world.
-static bool survivingCenterProgram(const IntentState& s,const ActiveIntent& intent,
+static bool survivingWaveProgram(const IntentState& s,const ActiveIntent& intent,
                                    const NativeAnimalRouteRequest& q,uint64_t removed,uint64_t body){
-  return !intent.retreat&&q.attackCenter&&q.target!=removed&&intent.target==q.target&&
+  return !intent.retreat&&!q.attackGateMechanism&&!q.wallBarrier&&!q.shieldPolygon&&
+    q.center!=removed&&q.target!=removed&&intent.target==q.target&&
     intent.actor==q.actor&&body==q.body&&animalRouteDestinationCurrent(s,intent,q);
 }
 static bool centerRuinWaveCurrent(const IntentState& s,const PendingBarrierProposal::CenterCollapse& c){
@@ -2809,7 +2815,7 @@ static bool centerRuinWaveCurrent(const IntentState& s,const PendingBarrierPropo
       if(intent.animalStrike!=member.strike||source.body!=member.body||
          strike.header[15]>s.effectiveTime||strike.header[16]<=s.clockThrough||
          !(source.target==c.waveCenter?committedWaveStrikeLostCenter(s,intent,source):
-           survivingCenterProgram(s,intent,source,c.waveCenter,member.body))||
+           survivingWaveProgram(s,intent,source,c.waveCenter,member.body))||
          nav_animal_crop_state(double(member.actor))!=3||nav_animal_strike_snapshot(double(member.actor))!=1)return false;
       if(!strike.restored)reserved++;
       continue;
@@ -2822,7 +2828,7 @@ static bool centerRuinWaveCurrent(const IntentState& s,const PendingBarrierPropo
       const auto& q=*member.pending;
       if(member.binding||route.animalRouteBinding||intent.animalRouteRequest!=member.pending||
          q.body!=member.body||q.actor!=member.actor||!q.sequence||
-         (intent.retreat?q.target||q.center:!survivingCenterProgram(s,intent,q,c.waveCenter,member.body))||
+         (intent.retreat?q.target||q.center:!survivingWaveProgram(s,intent,q,c.waveCenter,member.body))||
          q.at>s.clockThrough||!animalRouteRequestCurrent(s,intent,true))return false;
       continue;
     }
@@ -2831,7 +2837,7 @@ static bool centerRuinWaveCurrent(const IntentState& s,const PendingBarrierPropo
        !route.hasExecution||!route.gateReservations.empty()||!executionBindingCoherent(s,member.body,member.slot)||
        !member.binding||route.animalRouteBinding!=member.binding||!member.binding->source||
        (intent.retreat?member.binding->source->target!=0:
-        !survivingCenterProgram(s,intent,*member.binding->source,c.waveCenter,member.body)))return false;
+        !survivingWaveProgram(s,intent,*member.binding->source,c.waveCenter,member.body)))return false;
   }
   return reserved==s.reservedBodies.size()&&active==s.activeIntents.size();
 }
@@ -6572,6 +6578,15 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_wall_after_wall(double actor,double att
   return requestAnimalAttackRoute(actorId,targetId,double(finished.center),origin,double(finished.body),0,
     finished.x,finished.z,0,finished.yaw,finished.phase,false,gate->attackGateMechanism,gate->gateFlightHome,gate->restoredGateWorker);
 }
+// During collapse a center can retain positive HP. After removal only
+// the registered wave body may reuse that stationary strike.
+static bool lostStrikeCenter(const IntentState& s,const FinishedAnimalStrike& strike){
+  if(strike.target!=strike.center)return false;
+  const auto site=s.targets.find(strike.target);
+  if(site==s.targets.end()||site->second.kind!=4||!site->second.damageKnown)return false;
+  const auto& t=site->second;
+  return (t.active&&t.status==1)||(t.status==2&&t.hp==0&&liveAnimalWaveBody(s,strike.actor,strike.body));
+}
 EMSCRIPTEN_KEEPALIVE int nav_animal_plan_center_after_collapse(double actor,double attack,double targetId,int count,
                                                             double approachX,double approachZ){
   auto& s=state();
@@ -6591,14 +6606,9 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_center_after_collapse(double actor,doub
   const bool gateRetired=gateSource&&finished.retiredGateTicket>finished.ticket&&finished.center==targetId&&
     gate==s.gates.end()&&gateSource->attackGate==finished.target&&gateFlightHomeRetired(s,*gateSource)&&
     (previous==s.targets.end()||(previous->second.kind==3&&previous->second.damageKnown&&previous->second.status==2));
-  // A body that spent its swing behind a peer can still own the
-  // finished strike when a new approach becomes free after removal.
-  const bool ruinedCenter=finished.target==finished.center&&previous!=s.targets.end()&&
-    previous->second.kind==4&&previous->second.damageKnown&&previous->second.status==2&&previous->second.hp==0&&
-    liveAnimalWaveBody(s,finished.actor,finished.body);
-  const bool previousMatches=gateRetired||ruinedCenter||(previous!=s.targets.end()&&previous->second.active&&previous->second.damageKnown&&
-    previous->second.status==1&&(gateSuccessor?previous->second.kind==3:
-      finished.target==finished.center&&previous->second.kind==4));
+  const bool previousMatches=gateRetired||(gateSuccessor?
+    previous!=s.targets.end()&&previous->second.active&&previous->second.damageKnown&&
+      previous->second.status==1&&previous->second.kind==3:lostStrikeCenter(s,finished));
   if(finished.attack!=attack||finished.target==targetId||!previousMatches||
      target==s.targets.end()||!intactAttackCenter(target->second)||
      s.attackRouteInput.size()!=size_t(count)*2||s.attackRouteInput.back()!=float(approachZ)||
@@ -7010,11 +7020,20 @@ static int planAttackCrop(double actorId,double startX,double startZ,
   return int(s.attackResult[0]);
 }
 EMSCRIPTEN_KEEPALIVE int nav_animal_plan_finished_crop(double actor,double x,double z,double radius,
-                                int cropsEligible,int blockers,int reserved,int timed){
+                                int cropsEligible,int blockers,int reserved,int timed,double paceCenter){
   if(nav_animal_finished_strike_snapshot(actor)!=1)return -2;
   const auto& finished=state().finishedAnimalStrikes.at(uint64_t(actor));
   if(x!=finished.x||z!=finished.z||radius!=finished.radius||timed!=0)return -2;
-  const AnimalCropStart start{double(finished.body),finished.center==finished.target?0.:double(finished.center),finished.yaw,finished.phase,false};
+  auto& s=state();
+  double center=finished.center==finished.target?0.:double(finished.center);
+  if(liveAnimalWaveBody(s,finished.actor,finished.body)){
+    if(finished.center==finished.target&&!lostStrikeCenter(s,finished))return -2;
+    if(!integer(paceCenter))return -2;
+    const auto site=s.targets.find(uint64_t(paceCenter));
+    if(site==s.targets.end()||!intactAttackCenter(site->second))return -2;
+    center=paceCenter;
+  }
+  const AnimalCropStart start{double(finished.body),center,finished.yaw,finished.phase,false};
   return planAttackCrop(actor,x,z,radius,cropsEligible,blockers,reserved,0,&start,true);
 }
 EMSCRIPTEN_KEEPALIVE int nav_animal_plan_flight_crop(double actor,double x,double z,double radius,

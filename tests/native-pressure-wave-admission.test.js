@@ -9,7 +9,7 @@ import {matchesNativeWaveWait,savedNativeWaveBirth} from '../src/simulation/nati
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {ANIMAL_ACTIONS} from '../src/simulation/animal-actions-data.js';
 import {transact,rational} from '../src/simulation/money.js';
-import {canAttackCrop,planNight,nativeShelteredPressureWave,nativeWaveWaitRetreatWitness,nativeShelteredCropCenterSuccessor} from '../src/simulation/raids.js';
+import {canAttackCrop,planNight,nativeShelteredPressureWave,nativeWaveWaitRetreatWitness,nativeShelteredCropCenterSuccessor,nativeCenterRuinPriorStrikeMatches} from '../src/simulation/raids.js';
 import {targetReservationKey} from '../src/simulation/raid-target-reservations.js';
 import {centerSource,centerRuinAnimalOwners,verifiesCenter} from '../src/world/native-center-ruin-source.js';
 import {createWorkerGameRuntime} from '../src/simulation/worker-game-runtime.js';
@@ -831,8 +831,8 @@ test('pressure may assign several bodies of the largest species without changing
  }finally{await run.close();}
 });
 
-for(const [seconds,steps,ruins,retainLost,stock=0] of [[.1,8,true,false,75],[.1,8,true,true,75],[.8,1],[.1,8],[.1,10],[.1,8,true],[.1,8,true,true]])
-test(stock&&retainLost?'a revoked strike clock cannot return alongside the same waiting body':stock?'a mixed wave transfers spent attackers from crops to two sites and leaves once':retainLost?'a revoked approach clock cannot stay active through a center ruin':ruins?'a lost approach and spent strikes keep their bodies through two ruins and the following wave':`a folded approach past a stationary peer releases the last crop and drains both waves (${steps} steps of ${seconds}s)`,async t=>{
+for(const [seconds,steps,ruins,retainLost,stock=0,secondHp] of [[.1,8,true,false,75,140],[.1,8,true,false,75],[.1,8,true,true,75],[.8,1],[.1,8],[.1,10],[.1,8,true],[.1,8,true,true]])
+test(secondHp?'a center falls during leased crop routes and its attacker can return to a crop':stock&&retainLost?'a revoked strike clock cannot return alongside the same waiting body':stock?'a mixed wave transfers spent attackers from crops to two sites and leaves once':retainLost?'a revoked approach clock cannot stay active through a center ruin':ruins?'a lost approach and spent strikes keep their bodies through two ruins and the following wave':`a folded approach past a stationary peer releases the last crop and drains both waves (${steps} steps of ${seconds}s)`,async t=>{
  let {field,chunkKeys}=await largePressureField();
  if(ruins){
   chunkKeys=[...chunkKeys,'3,3','4,3'];
@@ -850,6 +850,7 @@ test(stock&&retainLost?'a revoked strike clock cannot return alongside the same 
    field=deserialize(buy.snapshot);
    assert.equal(Number(field.ledger.entries.second.n),-800);
   }finally{await shop.close();}
+  if(secondHp)field.structures[1].hp=secondHp;
   field.structures[0].hp=140;field.time=field.nightPlan.at-.01;
  }
  // Include the second wave's spawn sectors up front. No terrain update or
@@ -901,6 +902,22 @@ test(stock&&retainLost?'a revoked strike clock cannot return alongside the same 
      const s=JSON.parse(result.snapshot);
      mixedHit=s.plants.some(p=>canAttackCrop(s,p))&&s.raid.animals.some(a=>a.id===event.animalId&&a.agriculturalAttackIds?.length);
     }
+    if(secondHp&&event.type==='StructureRuined'&&!survivingSite){
+     const s=JSON.parse(result.snapshot);
+     assert.equal(event.targetId,s.structures[1].id);
+     assert.equal(s.structures[0].status,'intact');
+     const source=run.records.find(row=>row.kind==='center-ruin').resources.nativeCenterRuin;
+     const prior=source.finishedStrikes.filter(row=>!row.proof.reference.purpose);
+     assert(prior.length>0);
+     for(const row of prior){
+      assert(nativeCenterRuinPriorStrikeMatches(s,row));
+      assert.equal(nativeCenterRuinPriorStrikeMatches(s,{...row,at:row.at-.02}),false);
+      const {proof}=row;
+      assert.equal(nativeCenterRuinPriorStrikeMatches(s,{...row,proof:{...proof,attackId:proof.attackId+1}}),false);
+      assert.equal(nativeCenterRuinPriorStrikeMatches(s,{...row,proof:{...proof,reference:{...proof.reference,targetX:proof.reference.targetX+.2}}}),false);
+     }
+     survivingSite=true;
+    }
     if(stock&&event.type==='StructureRuined'&&!survivingSite){
      const s=JSON.parse(result.snapshot);
      if(s.structures[0].status==='ruined'&&s.structures[1].status==='intact'){
@@ -908,7 +925,7 @@ test(stock&&retainLost?'a revoked strike clock cannot return alongside the same 
       survivingSite=true;
      }
     }
-    if(stock&&event.cropLossWait&&event.type==='AnimalRetreating'){
+    if(stock&&!secondHp&&event.cropLossWait&&event.type==='AnimalRetreating'){
      const s=JSON.parse(result.snapshot),animal=s.raid.animals.find(a=>a.id===event.targetId);
      assert(nativeWaveWaitRetreatWitness(s,animal));
      const source=savedNativeWaveBirth(s).members.get(animal.id);
@@ -942,7 +959,23 @@ test(stock&&retainLost?'a revoked strike clock cannot return alongside the same 
    const falls=run.records.filter(row=>row.kind==='center-ruin'&&row.committed);
    assert.equal(falls.length,2);
    const source=falls[0].resources.nativeCenterRuin;
-   if(stock){
+   if(secondHp){
+    assert(mixedHit&&survivingSite);
+    const kept=centerRuinAnimalOwners(source).map(row=>row.reference);
+    for(const kind of [26,27])assert(kept.some(r=>r.kind===kind&&!r.purpose));
+    const prior=source.finishedStrikes.find(row=>row.proof.reference.purpose==='center').proof;
+    const next=run.records.find(row=>row.committed&&row.cropBinding?.reference.actorId===prior.reference.actorId&&
+      row.cropBinding.assignmentSequence>prior.assignmentSequence);
+    assert(next?.cropBinding);
+    const ref=next.cropBinding.reference;
+    assert.deepEqual([ref.kind,ref.purpose,ref.bodyId],[26,undefined,prior.reference.bodyId]);
+    assert(field.plants.some(p=>p.id==='plant-'+ref.targetId));
+    assert(ref.worldBoundary.effectiveTime>source.end);
+    const forged=structuredClone(source);
+    const terminal=forged.finishedStrikes.find(row=>!row.proof.reference.purpose).proof;
+    for(const r of [terminal.reference,terminal.preparedReference])r.centerX+=1;
+    assert.throws(()=>centerSource(forged));
+   }else if(stock){
     assert(mixedHit&&spentWait&&survivingSite,JSON.stringify({mixedHit,spentWait,survivingSite}));
     assert(source.waiting.bodies.some(row=>row.loss));
     assert(retreats.some(e=>e.centerApproachStop&&e.centerApproachStop.at<e.simulationTime));

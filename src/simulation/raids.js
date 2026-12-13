@@ -42,6 +42,11 @@ const cropTargetIndexes=new WeakMap();
 const raidRegionDecisions=new WeakMap();
 const reservationReconciliation=new WeakMap();
 const successorWait=new WeakMap();
+function confirmCropSuccessor(s,a,nav,successor){
+ const request=nav.intentTaskPlanner.nativeAnimalCropState(a.id);
+ const subject=nativeCropRouteSubject(s,a,nav.intentTaskPlanner?.nativeRaidFlightMember?.(s,a));
+ if(!request||request.mode!==1||request.body!==successor.body||!subject||!nativeCropOwnersMatch(subject,a,request))release(s,a,nav);
+}
 // A completed strike still owns a stationary body. Use the same lease
 // revision and retry period as the ordinary queue without moving that body.
 function selectStrikeSuccessor(s,a,nav,source,cropOnly=false){
@@ -1404,20 +1409,28 @@ function missedCenterSite(state,animal,at){
    return cause&&waveCenterMiss(state,animal,site,cause)===miss;
  })?site:null;
 }
-function centerRuinStrikeActor(state,{proof,at},center){
- const {reference,attackId}=proof;
- if(reference.kind!==27||reference.purpose!=='center'||
-    !center||center.id!=='structure-'+reference.targetId||
-    reference.centerId!==reference.targetId||center.x!==reference.centerX||center.z!==reference.centerZ||
-    center.x!==reference.targetX||center.z!==reference.targetZ||reference.endTime>at||state.elapsed<at)return false;
- const animal=state.raid?.animals.find(candidate=>candidate.id==='animal-'+reference.actorId);
- if(animal?.status!=='walking'||animal.attackId!=='attack-'+attackId||animal.x!==reference.x||animal.z!==reference.z||
-    animal.radius!==reference.radius||animal.heading!==reference.yaw||animal.motionPhase!==reference.phase||
+function centerRuinStrikeActor(state,{proof,at},target){
+ const {reference:r,attackId}=proof;
+ if(r.kind!==27||r.endTime>at||state.elapsed<at||!target||target.x!==r.targetX||target.z!==r.targetZ)return null;
+ const center=state.structures.find(s=>s.id==='structure-'+r.centerId);
+ if(!center||center.x!==r.centerX||center.z!==r.centerZ||
+    (r.purpose==='center'?center!==target||target.id!=='structure-'+r.targetId:
+     r.purpose!==undefined||!operational(center)||target.id!=='plant-'+r.targetId||target.alive!==false))return null;
+ const animal=state.raid?.animals.find(candidate=>candidate.id==='animal-'+r.actorId);
+ if(animal?.status!=='walking'||animal.attackId!=='attack-'+attackId||animal.x!==r.x||animal.z!==r.z||
+    animal.radius!==r.radius||animal.heading!==r.yaw||animal.motionPhase!==r.phase||
     animal.targetId||animal.reservation||!animal.hitApplied)return null;
  return animal;
 }
 export function nativeCenterRuinPriorStrikeMatches(state,row){
- const center=state.structures.find(s=>s.id==='structure-'+row.proof.reference.targetId),animal=centerRuinStrikeActor(state,row,center);
+ const {reference:r}=row.proof;
+ if(r.purpose===undefined){
+   const crop=state.plants.find(p=>p.id==='plant-'+r.targetId);
+   const animal=centerRuinStrikeActor(state,row,crop);
+   return !!animal&&state.events.some(e=>e.simulationTime===row.at&&e.attackId===animal.attackId&&
+     e.targetId===crop.id&&e.species===animal.species&&waveCropContact(e)?.animalId===animal.id);
+ }
+ const center=state.structures.find(s=>s.id==='structure-'+r.targetId),animal=centerRuinStrikeActor(state,row,center);
  const impact=animal&&nativeWaveCenterCollapseImpact(state,center);
  if(!impact)return false;
  if(waveCenterMiss(state,animal,center,impact)?.simulationTime===row.at)return true;
@@ -1490,6 +1503,14 @@ export function nativeWaveCollapseHits(state,at,readIntent){
  }
  return hits;
 }
+function finishedCropAtLastSite(state,animal,before){
+ if(!state.raid.animals.includes(animal)||!animal.hitApplied||!animal.attackId||animal.targetId||animal.reservation||
+    animal.agriculturalAttackIds?.at(-1)!==animal.attackId||
+    !['walking','retreating'].includes(animal.status)||state.structures.some(operational)||
+    activeCrops(state.plants).some(crop=>canAttackCrop(state,crop)))return false;
+ const birth=waveSpentOrigin(state,animal,before);
+ return !!birth&&(animal.status==='walking'||!!waveRetreatFact(state,animal,birth));
+}
 export function nativeWaveCenterCollapseImpact(state,center){
  if(!center||!state.structures.includes(center)||!nativeShelteredWaveProfile(state)||
     !['collapsing','ruined'].includes(center.status))return null;
@@ -1508,7 +1529,7 @@ export function nativeWaveCenterCollapseImpact(state,center){
        if(peer.targetId||peer.reservation)return false;
        const stop=nativeWaveApproachRetirement(state,peer);
        if(stop)return stop.center!==center.id||stop.attackId===hit.attackId&&stop.at===hit.simulationTime;
-       return !!missedCenterSite(state,peer);
+       return !!missedCenterSite(state,peer)||finishedCropAtLastSite(state,peer,hit.simulationTime);
      }))return hit;
  }
  return null;
@@ -1550,7 +1571,8 @@ export function nativeRetreatBudgetAllowed(state,animal){
  return animal.hitsRemaining===0||nativeShelteredCropRaid(state,animal)&&guardianRetreatWitness(state,animal)||
   (nativeCenterPresentationActor(state,animal)||
    nativeShelteredPressureWave(state)&&state.raid.animals.includes(animal))&&centerCollapseRetreatWitness(state,animal)||
-  nativeWaveWaitRetreatWitness(state,animal)||nativeWaveCenterMissRetreat(state,animal);
+  nativeWaveWaitRetreatWitness(state,animal)||nativeWaveCenterMissRetreat(state,animal)||
+  nativeShelteredWaveProfile(state)&&finishedCropAtLastSite(state,animal,state.elapsed);
 }
 function nativeWaveCenterMissRetreat(state,animal){
  if(!['walking','retreating'].includes(animal.status)||!animal.hitApplied||animal.targetId||animal.reservation||
@@ -2127,7 +2149,7 @@ function nativeCropActorCurrent(state,animal,planner){
  return !!subject&&!!native&&native.executedThrough===state.elapsed&&nativeCropOwnersMatch(subject,animal,native)&&
    animal.x===native.x&&animal.z===native.z&&(animal.motionPhase??0)===native.phase;
 }
-function nativeCropOwnersMatch({target,center,purpose},animal,native){
+export function nativeCropOwnersMatch({target,center,purpose},animal,native){
  return purpose===native.purpose&&animal.id==='animal-'+native.actor&&target.id===(purpose?'structure-':'plant-')+native.target&&
    target.x===native.targetX&&target.z===native.targetZ&&center.id===(center===target&&purpose!=='center'?'plant-':'structure-')+native.center&&
    center.x===native.centerX&&center.z===native.centerZ&&animal.radius===native.radius;
@@ -2231,6 +2253,11 @@ export function updateRaid(s,dt,nav) {
     if(successor?.purpose==='center'||successor?.purpose==='gate'||successor?.purpose==='wall'){
       const selected=successor.collapsed?selectStrikeSuccessor(s,a,nav,successor):null;
       if(successor.collapsed&&!selected)continue;
+      if(selected?.native&&selected.target.alive){
+        assignRaidTarget(s,a,selected,nav);
+        confirmCropSuccessor(s,a,nav,successor);
+        continue;
+      }
       const next=nav.intentTaskPlanner.requestNativeCenterSuccessor(s,a,successor,selected);
       if(next==='busy')continue;
       if(!next)throw Error('Native center strike lost its successor');
@@ -2517,9 +2544,7 @@ export function updateRaid(s,dt,nav) {
       target=assignRaidTarget(s,a,selected,nav);
       if(waveWait){nav.noteNativeWaveCorridor?.(a);continue;}
       if(successor){
-        const request=nav.intentTaskPlanner.nativeAnimalCropState(a.id);
-        const subject=nativeCropRouteSubject(s,a,nav.intentTaskPlanner?.nativeRaidFlightMember?.(s,a));
-        if(!request||request.mode!==1||request.body!==successor.body||!subject||!nativeCropOwnersMatch(subject,a,request))release(s,a,nav);
+        confirmCropSuccessor(s,a,nav,successor);
         continue;
       }
       if(!selected.native)nav.intentTaskPlanner?.registerAttackIntent(s,a,target,a.path??[]);

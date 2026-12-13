@@ -62,6 +62,8 @@ export function centerSource(s){
      throw Error('Invalid center removal Home arrival');
  }
  if(wave){
+   const crop=r=>r.purpose===undefined&&'structure-'+r.centerId!==s.center;
+   const surviving=r=>r.purpose==='center'?'structure-'+r.targetId!==s.center:crop(r);
    const travel=field==='retreat'?[route,...retreats]:retreats;
    const swings=field==='strike'?[route,...(strikes??[])]:strikes??[];
    const incoming=field==='approach'?[route,...(approaches??[])]:approaches??[];
@@ -72,10 +74,10 @@ export function centerSource(s){
      throw Error(swings.length?'Duplicate center removal wave owner':'Duplicate center removal retreat owner');
    const ordered=group=>group.every((owner,i)=>!i||owner.reference.actorId>group[i-1].reference.actorId);
    if(!ordered(travel)||!ordered(swings)||!ordered(incoming)||
-      !consistentWaveCenters([...incoming,...swings].map(owner=>owner.reference).concat(requests??[]))||
-      incoming.some(({reference})=>reference.purpose!=='center'||'structure-'+reference.targetId===s.center)||
+      !consistentWaveCenters([...incoming,...swings].map(owner=>owner.reference).concat(requests??[],(terminal??[]).map(row=>row.proof.reference)))||
+      incoming.some(({reference})=>!surviving(reference))||
       travel.some(owner=>owner.reference.purpose!=='retreat'||owner.reference.endTime<=boundary.effectiveTime)||
-      swings.some(({reference})=>reference.purpose!=='center'||reference.endTime<=boundary.effectiveTime)||
+      swings.some(({reference})=>reference.purpose!=='center'&&!crop(reference)||reference.endTime<=boundary.effectiveTime)||
       owners.some(owner=>owner.assignmentSequence>s.intent||
         !(sameNativeWorldBoundary(owner.reference.worldBoundary,previous)||precedes(owner.reference.worldBoundary,previous))))
      throw Error('Invalid center removal wave owner');
@@ -89,7 +91,7 @@ export function centerSource(s){
    const sequences=new Set(owners.map(owner=>owner.assignmentSequence));
    if(requests){
      for(const [i,request] of requests.entries()){
-       if(request.purpose!=='retreat'&&(request.purpose!=='center'||'structure-'+request.targetId===s.center)||
+       if(request.purpose!=='retreat'&&!surviving(request)||
           request.restore||request.restoredWorkerImpact||request.authorityEpoch!==boundary.authorityEpoch||request.nativeSession!==boundary.nativeSession||
           request.requestSequence>s.intent||(i>0&&request.actorId<=requests[i-1].actorId)||
           actors.has(request.actorId)||bodies.has(request.bodyId)||sequences.has(request.requestSequence))
@@ -100,7 +102,7 @@ export function centerSource(s){
    const attacks=new Set(swings.map(owner=>owner.attackId));
    for(const [i,{proof,at}] of (terminal??[]).entries()){
      const {reference:r,assignmentSequence,attackId}=proof;
-     if(r.purpose!=='center'||'structure-'+r.targetId!==s.center||r.targetId!==r.centerId||
+     if(!crop(r)&&(r.purpose!=='center'||'structure-'+r.targetId!==s.center||r.targetId!==r.centerId)||
         !Number.isFinite(at)||at<r.endTime||at>boundary.effectiveTime||assignmentSequence>=s.intent||
         !(sameNativeWorldBoundary(r.worldBoundary,previous)||precedes(r.worldBoundary,previous))||
         (i>0&&r.actorId<=terminal[i-1].proof.reference.actorId)||actors.has(r.actorId)||bodies.has(r.bodyId)||
@@ -110,7 +112,7 @@ export function centerSource(s){
  }
  if(!boundary||!previous||!precedes(previous,boundary)||
    (!wave&&!refuge&&(retained?!precedes(route.reference.worldBoundary,previous):!sameNativeWorldBoundary(route.reference.worldBoundary,previous)))||
-   route&&route.reference.purpose!==(field==='retreat'?'retreat':'center')||!wave&&field!=='retreat'&&'structure-'+route.reference.targetId===s.center||
+   route&&(!wave||field==='retreat')&&route.reference.purpose!==(field==='retreat'?'retreat':'center')||!wave&&field!=='retreat'&&'structure-'+route.reference.targetId===s.center||
    !nat(s.initialClock)||!nat(s.intent)||!wave&&!refuge&&route.assignmentSequence!==s.intent||
    !/^structure-[1-9]\d*$/.test(s.center)||!nat(s.polygon)||!s.polygon||
    !Number.isFinite(s.end)||s.end<=boundary.effectiveTime||s.end>boundary.effectiveTime+.020000001||
