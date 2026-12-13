@@ -951,3 +951,45 @@ volver. Medir el número de publicaciones y el coste de ajustar el reloj sin
 imponer una frecuencia fija. Siguen abiertos los demás perfiles de admisión,
 mutaciones, guardado y recuperación. Este corte no certifica una partida
 completa sin Draw ni la cadencia en hardware.
+
+## W32 · El visor se conecta a una partida en marcha
+
+El Worker nativo de W31 ofrece `observeAnimalMotion(port)` con
+`presentation:'none'`. La autoridad conserva el programa inmutable ligado
+al cuerpo mientras la ejecución nativa sigue vigente. Envía al nuevo observador
+la lista actual con las trayectorias y los ataques en curso. Cada cambio de
+programa, salida, pausa o velocidad se publica en el siguiente estado confirmado.
+Si la acción sigue igual se corrige el reloj cada tres segundos lógicos en
+marcha y cada segundo si hay un golpe activo. No hay temporizador en reposo.
+Los intervalos solo ajustan la presentación.
+
+El puerto limita el tráfico a un mensaje en tránsito y la última actualización
+pendiente. Su acuse confirma lectura y solo libera espacio en el puerto. Al
+reemplazar al lector se envían los programas aunque el lector anterior nunca
+contestara. La preparación de un programa vencido se cancela y su resultado
+tardío se desecha. El visor evalúa el reloj hasta el final del programa y
+reutiliza la misma transformación y fase de clip que el roster WebGPU.
+
+- Gran Río, Worker real desde el guardado a 452 s. Se retuvo al lector, se
+  retrasó el recurso del golpe más allá de su vigencia y se cambió de lector
+  durante un avance. Sin respuesta del nuevo lector hubo ocho impactos y un
+  único final de incursión. Al contestar recibió directamente la lista vacía.
+- [Lectura de WebGPU en Edge](performance/astra-motion-webgpu.json).
+  `node tools/guardian/audit-astra-motion.mjs`, con Playwright Core y Node 20.
+  El visor se creó después del primer avance. Con una publicación a 452,50 s,
+  las muestras del shader a 0 y 100 ms dieron 29,80 y 29,90 de marcha y
+  1,30 y 1,40 del clip de ataque. Tras cerrar el visor se completó la incursión.
+  Son muestras de fase en textura flotante sobre NVIDIA, sin medir cadencia
+  ni dibujar el personaje completo.
+- Contraste CPU independiente de Sabana. En lotes de 0,8 s, dos centros en
+  ruinas, once retiradas distintas y lista vacía a 57,60 s. En la repetición
+  con correcciones espaciadas hubo 34 publicaciones frente a 38 con intervalo
+  único de un segundo. El número depende de la lectura del puerto.
+- 308 pruebas seleccionadas y build Worker. Tras proteger el alta concurrente
+  se repitieron los dos controles del Worker y el ensayo NVIDIA. Sin cambios
+  de WASM.
+
+**Límite.** El cliente de juego habitual aún usa la admisión ligada a Draw.
+El visor pasivo está disponible para los programas animales 26 y 27 del
+perfil de W31. Quedan la presentación de escena completa, demás acciones,
+cambios de terreno y eliminación progresiva de las esperas del cliente.

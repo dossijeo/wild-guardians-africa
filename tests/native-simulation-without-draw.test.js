@@ -134,7 +134,7 @@ for(const mode of ['none','draw'])test('saved mixed wave spends each remaining c
  },state);
 });
 
-test('production Worker restores and finishes a wave from commands alone, with no Draw channels',async t=>{
+async function waveWorker(t){
  const {build}=await import('esbuild');
  const {Worker}=await import('node:worker_threads');
  const {createSimulationAuthorityClient}=await import('../src/simulation/simulation-authority-client.js');
@@ -162,9 +162,119 @@ test('production Worker restores and finishes a wave from commands alone, with n
  t.after(()=>client.dispose());
  await client.ready;
  const submit=command=>client.submit(command).result;
+ return {client,submit,snapshot};
+}
+
+test('production Worker restores and finishes a wave from commands alone, with no Draw channels',async t=>{
+ const {submit,snapshot}=await waveWorker(t);
  const start=await submit({kind:'snapshot'});
  await submit({kind:'pause',reason:'menu'});
  assert.equal((await submit(step)).elapsed,start.elapsed);
  await submit({kind:'resume',reason:'menu'});
  await playWave(submit,JSON.parse(snapshot));
+});
+
+test('a late viewer receives current native programs and a slow rig never delays or resurrects an attack',{timeout:60000},async t=>{
+ const {client,submit,snapshot}=await waveWorker(t);
+ const {createAnimalMotionView}=await import('../src/rendering/animal-motion-view.js');
+ const {createSpatialGameSession}=await import('../src/world/wild-engine/spatial-game-session.js');
+ const {createWebGpuTerrainResidency}=await import('../src/rendering/webgpu-terrain-residency.js');
+ const {createConfirmedTerrainSupport}=await import('../src/rendering/confirmed-terrain-support.js');
+ const {createAnimalProgramMotion}=await import('../src/rendering/animal-program-motion.js');
+ const {Scene,MeshBasicMaterial,DoubleSide}=await import('three');
+ const game=JSON.parse(snapshot),world=createSpatialGameSession(wasm,game,{loaded:()=>new Map(),onData(){}});
+ const scene=new Scene(),material=new MeshBasicMaterial({side:DoubleSide});
+ const residency=createWebGpuTerrainResidency({scene,material,waterMaterial:material});
+ const manifest={epoch:'native',chunks:[]};
+ for(const key of savedNativeAuthorityOptions(snapshot).chunkKeys){
+  const [cx,cz]=key.split(',').map(Number);
+  if(world.core.selectChunk(cx,cz)<0)world.core.addChunk(cx,cz);
+  residency.replace(world.core.chunkPayload(),1,manifest.epoch);
+  manifest.chunks.push({cx,cz,revision:1});
+ }
+ const terrain=createConfirmedTerrainSupport({residency});
+ t.after(()=>{terrain.dispose();residency.dispose();material.dispose();world.dispose();});
+ const first=await submit({kind:'snapshot'});
+ const {port1,port2}=new MessageChannel();
+ client.observeAnimalMotion(port1);
+ // Do not start the viewer until the Worker has advanced. Only one packet
+ // can be queued in the port. The next one must skip directly to the live cut.
+ const next=await submit({...step,steps:5});
+ assert(next.elapsed>first.elapsed);
+ const received=[],faults=[],loaded=new Set();
+ let release,late,disposed=false;
+ port2.addEventListener('message',({data})=>received.push(data));
+ const view=createAnimalMotionView(port2,{onError:error=>faults.push(error),
+  async prepare(program,signal){
+   const {reference:r}=program;
+   assert(!loaded.has(r.worldBoundary.ticket),'unchanged program uploaded twice');
+   loaded.add(r.worldBoundary.ticket);
+   const support=terrain.prepareAnimalCrop(program,{terrainManifest:manifest});
+   assert(support?.valid(),'missing terrain for '+r.actorId);
+   const gpu=createAnimalProgramMotion(r,support);
+   if(r.kind===27&&!late){
+    late={signal,ticket:r.worldBoundary.ticket,id:'animal-'+r.actorId};
+    await new Promise(resolve=>{release=resolve;});
+   }
+   return {...gpu,valid:support.valid,dispose(){gpu.motion.dispose();if(late?.ticket===r.worldBoundary.ticket)disposed=true;}};
+  }});
+ t.after(()=>{release?.();view.close();});
+ async function until(condition){
+  for(let i=0;i<2000;i++){
+   if(faults.length)throw faults[0];
+   if(condition())return;
+   await new Promise(r=>setTimeout(r,1));
+  }
+  assert.fail('Viewer missed the latest publication '+JSON.stringify(view.status()));
+ }
+ await until(()=>release&&view.status().elapsed===next.elapsed);
+ assert.equal(received[1].sequence,next.sequence);
+ const route=received[0].actors.find(a=>a.program?.reference.kind===26);
+ const sample=view.sample(route.id,received[1].anchorMs);
+ assert(sample.age>0);
+ const {motion,clockNode,sampleAt}=sample.resource;
+ const start=motion.sample(motion.clockEpoch);
+ clockNode.value=sample.age;
+ const current=motion.sample(sampleAt());
+ assert(Math.hypot(current.x-start.x,current.z-start.z)>.1);
+ assert.equal(view.sample(route.id,received[1].anchorMs+600000).elapsed,sample.reference.endTime);
+ await submit({kind:'pause',reason:'menu'});
+ await until(()=>received.at(-1)?.paused);
+ const paused=received.at(-1);
+ assert.equal(view.sample(route.id,paused.anchorMs+600000).elapsed,paused.elapsed);
+ await submit({kind:'resume',reason:'menu'});
+ await until(()=>!received.at(-1)?.paused);
+ const events=[];
+ for(let i=0;i<10&&!late.signal.aborted;i++){
+  const result=await submit({...step,steps:5});
+  events.push(...result.events);
+ }
+ await until(()=>late.signal.aborted);
+ assert(events.some(e=>e.type==='AnimalLogicalHit'));
+ release();await until(()=>disposed);
+ assert.notEqual(view.sample(late.id)?.reference?.worldBoundary.ticket,late.ticket);
+ // Replace a live subscriber. Its successor has no prior program cache.
+ const replacement=new MessageChannel(),fresh=[];
+ replacement.port2.onmessage=({data})=>fresh.push(data);
+ t.after(()=>replacement.port2.close());
+ const advancing=submit(step);
+ client.observeAnimalMotion(replacement.port1);
+ const committed=await advancing;
+ events.push(...committed.events);
+ await until(()=>view.status().closed&&fresh.length);
+ assert.equal(fresh[0].sequence,committed.sequence);
+ assert.equal(fresh[0].elapsed,committed.elapsed);
+ assert.equal(view.sample(route.id),null);
+ assert(fresh[0].actors.some(a=>a.ticket));
+ assert(fresh[0].actors.every(a=>!a.ticket||a.program));
+ // This receiver never acknowledges anything. Simulation must finish anyway.
+ for(let i=0;i<120&&!events.some(e=>e.type==='RaidEnded');i++)
+  events.push(...(await submit({...step,steps:8})).events);
+ assert.equal(events.filter(e=>e.type==='AnimalLogicalHit').length,8);
+ assert.equal(events.filter(e=>e.type==='RaidEnded').length,1);
+ assert.equal(fresh.length,1);
+ replacement.port2.postMessage({kind:'motionReceived',serial:1});
+ await until(()=>fresh.length>1);
+ assert.deepEqual(fresh[1].actors,[]);
+ assert.deepEqual(faults,[]);
 });

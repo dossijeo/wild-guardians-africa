@@ -1,0 +1,84 @@
+import {copyNativeAnimalCropProposal,nativeAnimalStrikeClipAge} from '../world/native-animal-crop-resource.js';
+import {evaluateRemoteClock} from './remote-presentation-clock.js';
+import {floorFloat32} from './float32-time.js';
+
+// The consumer acknowledges a decoded roster, never a pipeline or a frame.
+// Each immutable program can outlive several clock anchors. A superseded
+// preparation cannot become visible, even if its loader ignores cancellation.
+export function createAnimalMotionView(port,{prepare,onError=console.error,onChange=()=>{}}){
+ let actors=new Map(),serial=0,sequence=-1,elapsed=-1,closed=false;
+ function retire(slot){
+  slot.controller.abort();
+  slot.resource?.dispose?.();
+  slot.resource=null;
+ }
+ function close(){
+  if(closed)return;
+  closed=true;
+  port.onmessage=port.onmessageerror=null;
+  try{port.postMessage({kind:'motionDetached'});}catch{}
+  port.close();
+  for(const {slot} of actors.values())if(slot)retire(slot);
+  actors.clear();
+ }
+ function fail(error){close();onError(error);}
+ async function load(slot){
+  const {signal}=slot.controller;
+  try{
+   const resource=await prepare(slot.program,signal);
+   if(signal.aborted){resource?.dispose?.();return;}
+   if(!resource)throw Error('Missing motion resource');
+   slot.resource=resource;
+   onChange();
+  }catch(error){if(!signal.aborted)onError(error);}
+ }
+ function receive(packet){
+  if(packet?.kind==='motionClosed'){close();return;}
+  if(packet?.kind==='motionError')throw Error(packet.message);
+  if(packet?.kind!=='animalMotion'||packet.version!==1||packet.serial!==serial+1||
+    !Number.isSafeInteger(packet.sequence)||packet.sequence<sequence||!Number.isFinite(packet.elapsed)||
+    packet.elapsed<0||packet.elapsed<elapsed||typeof packet.paused!=='boolean'||!Number.isFinite(packet.anchorMs)||
+    !Number.isFinite(packet.rate)||packet.rate<=0||!Array.isArray(packet.actors))
+   throw Error('Invalid motion publication');
+  const next=new Map(),bodies=new Set(),pending=[];
+  for(const {program,ticket,...pose} of packet.actors){
+   const {id,bodyId}=pose;
+   if(typeof id!=='string'||!id||next.has(id)||!Number.isSafeInteger(bodyId)||bodyId<1||bodies.has(bodyId)||
+      ![pose.x,pose.z,pose.yaw,pose.phase].every(Number.isFinite))throw Error('Invalid motion body');
+   bodies.add(bodyId);
+   let slot=null,clock=null;
+   if(ticket!==null){
+    if(program){
+     slot={program:copyNativeAnimalCropProposal(program,program.reference.kind),controller:new AbortController(),resource:null};
+     pending.push(slot);
+    }else slot=actors.get(id)?.slot;
+    const r=slot?.program.reference;
+    if(!r||id!=='animal-'+r.actorId||bodyId!==r.bodyId||ticket!==r.worldBoundary.ticket||
+       packet.elapsed<r.worldBoundary.effectiveTime||packet.elapsed>=r.endTime)
+     throw Error('Missing or obsolete animal motion program');
+    clock={version:1,epoch:r.worldBoundary.effectiveTime,elapsed:packet.elapsed,anchorAbsoluteMs:packet.anchorMs,
+      safeUntil:r.endTime,paused:packet.paused,segments:[{start:packet.elapsed,end:r.endTime,
+       rate:packet.rate,realDuration:(r.endTime-packet.elapsed)/packet.rate}]};
+   }else if(program)throw Error('Unbound animal motion program');
+   next.set(id,{pose,slot,clock});
+  }
+  for(const [id,{slot}] of actors)if(slot&&next.get(id)?.slot!==slot)retire(slot);
+  actors=next;serial=packet.serial;sequence=packet.sequence;elapsed=packet.elapsed;
+  port.postMessage({kind:'motionReceived',serial});
+  for(const slot of pending)load(slot);
+  onChange();
+ }
+ port.onmessage=({data})=>{try{receive(data);}catch(error){fail(error);}};
+ port.onmessageerror=()=>fail(Error('Motion publication unreadable'));
+ return {close,status:()=>({closed,serial,sequence,elapsed,count:actors.size}),
+  sample(id,absoluteNow=performance.timeOrigin+performance.now()){
+   const row=actors.get(id);
+   if(!row)return null;
+   const {pose,slot,clock}=row;
+   if(!slot?.resource||slot.resource.valid?.()===false)return {pose,elapsed};
+   const at=evaluateRemoteClock(clock,absoluteNow),age=floorFloat32(at-clock.epoch);
+   const ref=slot.program.reference;
+   return {pose,elapsed:at,resource:slot.resource,reference:ref,age,
+     ...(ref.kind===27?{clipAge:nativeAnimalStrikeClipAge(ref,age)}:{})};
+  }};
+}

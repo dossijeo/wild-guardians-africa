@@ -1,11 +1,10 @@
 import {int,uniform} from 'three/tsl';
 import {copyNativeShieldCropStop,sameNativeShieldCropStop,copyNativeShieldCropExpiry,sameNativeShieldCropExpiry} from '../world/native-shield-world.js';
 import {attachNativeSourcePresentation} from './native-source-presentation.js';
-import {createAnimalCropGpuMotion} from './native-gpu-motion.js';
-import {markRemoteAnimalCropNode} from './remote-clock-bindings.js';
+import {animalProgramClips,createAnimalProgramMotion} from './animal-program-motion.js';
 import {createNativeStationaryGpuTransform} from './native-stationary-gpu-transform.js';
-import {centerSurvivesStrikes,guardianRetreatWitness,nativeAnimalCropPublicationMatches,nativeFarmBirthRetreatAtOrigin,nativeRetreatBudgetAllowed,nativeCenterPresentationActor,nativeDamagedGatePresentation,nativePendingNightCenterMatches,nativeShelteredCropRaid,nativeShelteredPressureWave,nativeShelteredWaveCenter,nativeWaveApproachRetirement,nativeWaveCropLossRetirement,nativeWaveCropReservationRetirement,nativeWaveRetreatStop,raidStrikeClips} from '../simulation/raids.js';
-import {copyNativeAnimalCropReference,copyNativeAnimalCropProposal,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,nativeAnimalCropSuccessor,nativeAnimalStrikeClipAge} from '../world/native-animal-crop-resource.js';
+import {centerSurvivesStrikes,guardianRetreatWitness,nativeAnimalCropPublicationMatches,nativeFarmBirthRetreatAtOrigin,nativeRetreatBudgetAllowed,nativeCenterPresentationActor,nativeDamagedGatePresentation,nativePendingNightCenterMatches,nativeShelteredCropRaid,nativeShelteredPressureWave,nativeShelteredWaveCenter,nativeWaveApproachRetirement,nativeWaveCropLossRetirement,nativeWaveCropReservationRetirement,nativeWaveRetreatStop} from '../simulation/raids.js';
+import {copyNativeAnimalCropReference,copyNativeAnimalCropProposal,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,nativeAnimalCropSuccessor} from '../world/native-animal-crop-resource.js';
 import {centerRuinStrikeCompletions,verifiesCenter} from '../world/native-center-ruin-source.js';
 import {centerRuinApproachEndpoint,matchesNativeAnimalEndpointPose,nativeAnimalApproachEndpoint,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint} from '../world/native-worker-route-recovery.js';
 import {createBakedWalkRetry} from './baked-walk-retry.js';
@@ -391,7 +390,7 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
  async function prepareAnimalCrop(packet,support,{signal,getPickAge,recovery=null,encounterRetreat=null}){
   const ref=packet.reference,id='animal-'+ref.actorId,entry=entries.get(id),previous=entry?.cropOwner,travel=ref.kind===26;
   const center=ref.purpose==='center',gate=ref.purpose==='gate',wall=ref.purpose==='wall',targetId=(center||gate||wall?'structure-':'plant-')+ref.targetId;
-  const names=travel?['Walking','Running']:[raidStrikeClips[ref.clip]],key=travel?'nativeAnimalCropRouteBinding':'nativeAnimalCropStrikeBinding';
+  const names=animalProgramClips(ref),key=travel?'nativeAnimalCropRouteBinding':'nativeAnimalCropStrikeBinding';
   const heldApproach=encounterRetreat?.approach;
   const recoveredWaveStrike=()=>center&&!travel&&recovery?.cropWaveId&&recovery.cropWaveId===state.raid?.id&&
     nativeAnimalCropPublicationMatches(state,{reference:ref,attackId:recovery.attackId});
@@ -478,21 +477,10 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
      throw Error('Animal crop has no stable original walking rig');
    const clips=travel?await Promise.all([bakedWalkBank.get(entry.species),bakedRunBank.get(entry.species)]):[await bakedAttackBank.get(entry.species,names[0])];check();
    const anchor=actor.root.getWorldPosition(new Vector3()),q=actor.root.getWorldQuaternion(new Quaternion()),yaw=Math.atan2(2*(q.w*q.y+q.x*q.z),1-2*(q.y*q.y+q.z*q.z));
-   const age=()=>getPickAge(ref),sampleAt=()=>travel?ref.worldBoundary.effectiveTime+age():age();
-   let phaseSource;
-   if(travel){
-    motion=createAnimalCropGpuMotion({actorId:id,support,anchorPosition:anchor,anchorYaw:yaw,resourceRegistry});
-    phaseSource={clipNames:names,clipNode:motion.runningNode.greaterThan(.5).select(int(1),int(0)),
-      resolve:(fallback,clip,duration)=>motion.resolve(fallback,clip,duration),
-      sampleClip:()=>names[motion.sample(sampleAt()).running?1:0],sampleForClip:(clip,duration)=>motion.sampleForClip(sampleAt(),clip,duration)};
-   }else{
-    if(clips[0]?.meta.clip!==names[0]||Math.fround(clips[0].meta.duration)!==Math.fround(ref.duration))throw Error('Animal strike changed its original clip');
-    const transform=createNativeStationaryGpuTransform({origin:ref,height:support.point.height,heading:ref.yaw,anchorPosition:anchor,anchorYaw:yaw,heightOffset:0,label:'crop strike'});
-    const clock=markRemoteAnimalCropNode(uniform(0),ref);
-    const node=(ref.restore?clock.add(nativeAnimalStrikeClipAge(ref,0)):clock).clamp(0,ref.duration);
-    motion={...transform,actorId:id,status:()=>({installed:{start:transform.bindingAnchor}})};
-    phaseSource={clipNames:names,clipNode:int(0),resolve:()=>node,sampleClip:()=>names[0],sampleForClip:()=>nativeAnimalStrikeClipAge(ref,age())};
-   }
+   if(!travel&&(clips[0]?.meta.clip!==names[0]||Math.fround(clips[0].meta.duration)!==Math.fround(ref.duration)))throw Error('Animal strike changed its original clip');
+   const program=createAnimalProgramMotion(ref,support,{anchorPosition:anchor,anchorYaw:yaw,resourceRegistry,getPickAge});
+   const {phaseSource,sampleAt}=program;
+   motion=program.motion;
    variant=actor.prepareNativeMotionVariant(phaseSource,{clipBakes:clips,clip:'Walking'});
    const meshes=variant.materialAlternatives.map(v=>v.mesh),options={motion,getPickTime:sampleAt,meshes,materialAlternatives:variant.materialAlternatives,replicaSources:variant.replicaSources};
    binding=oldBinding?oldBinding.prepareReplacement(options):bindWebGpuActorMotion({root:actor.root,renderer,actorId:id,resourceRegistry,staged:true,...options});

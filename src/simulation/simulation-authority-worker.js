@@ -9,10 +9,11 @@ import {bootstrapTerrainPublication} from './terrain-bootstrap-publication.js';
 import {loadAuthoredCenterTemplates} from './authored-center-templates.js';
 import {loadGuardianAuthoredMetadata} from './guardian-authored-metadata.js';
 import {createMainSnapshotEncoder} from './main-thread-snapshot-transport.js';
+import {createAnimalMotionPublisher} from './animal-motion-publisher.js';
 import wasmUrl from '../world/wild-engine/spatial-savanna.wasm?url';
 let authority=null,initializing=false,session=null,dynamicPhysics=false,diagnostics=false,qaAttackDelayMs=0,qaPlantDelayMs=0,qaStructureDelayMs=0,terrainPublication=null,terrainJournalEnabled=false,terrainBootstrapEnabled=false,terrainHistory=null,recoverHistoricalTerrainFailures=false,fatalTerrainError=null,guardianBiome=null,guardianMetadata=null,guardianPlacementEnabled=false,nativeCheckpointsEnabled=false,guardianMetadataReady=null,resultEncoder=null,farVisualQueries=false;
 let publishedFarRevision=null,dispatchFence=null,resultSlot=null;
-let advanceDrawClock=null;
+let advanceDrawClock=null,motionViewer=null,executingCommand=false;
 // The receipt never crosses a structured-clone boundary. Only the existing
 // caller RPC identity names this one local producer suspension.
 let nativeProductionHold=null,lastNativeProductionRequestId=0,lastNativeStructureRequestId=0;
@@ -52,7 +53,14 @@ self.onmessage=async ({data})=>{
    postMessage({kind:'ready',session:data.session});return;
   }
   if(data?.session!==session)throw Error('Simulation session mismatch');
-  if(data?.kind==='dispose'){nativeProductionHold=null;terrainPublication?.dispose();authority?.dispose();authority=null;close();return;}
+  if(data?.kind==='dispose'){motionViewer?.close();nativeProductionHold=null;terrainPublication?.dispose();authority?.dispose();authority=null;close();return;}
+  if(data.kind==='observeAnimalMotion'){
+   motionViewer?.close();
+   motionViewer=createAnimalMotionPublisher(data.port);
+   // A concurrent subscription first sees the next committed state.
+   if(!executingCommand)motionViewer.publish(authority);
+   return;
+  }
   if(data.kind==='authorityProbe'){
    if(!session||!Number.isSafeInteger(data.id)||data.id<1)throw Error('Invalid simulation authority probe');
    postMessage({kind:'authorityProbeResult',session,id:data.id});
@@ -159,11 +167,14 @@ self.onmessage=async ({data})=>{
    if(!dispatchFence.claimAdvance(data.advanceDispatchTicket))return;
     advanceDrawClock?.begin();
   }
+  executingCommand=true;
   if(data.command?.kind==='qaGuardianOrigin'&&!import.meta.env.DEV)throw Error('Guardian origin query requires QA');if(data.command?.guardianContext!==undefined&&(!guardianPlacementEnabled||!['castAttack','tutorialGuideTarget'].includes(data.command.kind)))throw Error('Guardian placement unavailable');if(data.command?.guardianContext!==undefined&&guardianMetadataReady)await guardianMetadataReady;if(data.command?.nativeAuthorityCheckpoint===true&&!nativeCheckpointsEnabled&&!import.meta.env.DEV)throw Error('Native authority checkpoint is experimental');const begin=diagnostics?performance.now():0;if(qaAttackDelayMs&&data.command?.kind==='castAttack'){const delay=qaAttackDelayMs;qaAttackDelayMs=0;await new Promise(resolve=>setTimeout(resolve,delay));}if(import.meta.env.DEV&&qaPlantDelayMs&&data.command?.kind==='plant')await new Promise(resolve=>setTimeout(resolve,qaPlantDelayMs));if(import.meta.env.DEV&&qaStructureDelayMs&&['placeStructure','buildWallChain'].includes(data.command?.kind))await new Promise(resolve=>setTimeout(resolve,qaStructureDelayMs));if(dynamicPhysics&&data.command?.kind==='castAttack')await authority.prepareBeastAttack(data.command);if(import.meta.env.DEV&&data.command?.kind==='qaGuardianOrigin'||['castAttack','tutorialGuideTarget'].includes(data.command?.kind)&&data.command.guardianContext!==undefined)authority.setGuardianTerrainEpoch(terrainPublication?.manifest()?.epoch??null,terrainPublication?.manifest()??null);if(['buildWallChain','placeStructure','bless','removeWall','castShield'].includes(data.command?.kind))await authority.beginNativeStructureCommand(data.command);const prepared=diagnostics?performance.now():0,execution=executeWithDrawClock(authority,data.command,advanceDrawClock),result=execution instanceof Promise?await execution:execution;commitTerrain(result.sequence);if(data.command.kind==='addChunks'&&result.value===true)authority.confirmColdWaveTerrainPublication(result.sequence);if(terrainJournalEnabled&&result.terrainCheckpoint)result.terrainCheckpoint.terrainManifest=terrainPublication?.manifest()??null;if(result.worldMotionTrace)result.worldMotionTrace.terrainManifest=terrainPublication?.manifest()??null;const finished=diagnostics?performance.now():0,response={kind:'result',session:data.session};Object.defineProperties(response,Object.getOwnPropertyDescriptors(result));if(farVisualQueries)response.farVisualRevision=authority.farVisualRevision();if(diagnostics)response.diagnostics={kind:data.command.kind,preparationMs:prepared-begin,executionMs:finished-prepared};const wire=resultEncoder?resultEncoder.encode({kind:'publication',publication:response},{forceFull:data.command.kind==='snapshot'||!!result.terrainCheckpoint,preparedFields:result[authoritySnapshotFields]??null}).publication:response;if(diagnostics)wire.diagnostics.transportPreparationMs=performance.now()-finished;publishFarVisualState();
+  executingCommand=false;
+  motionViewer?.publish(authority);
   const staged=resultSlot?.write(data.advanceDispatchTicket,wire);
   postMessage(staged?{kind:'stagedResult',session,sequence:result.sequence,ticket:data.advanceDispatchTicket}:wire);
    if(data.advanceDispatchTicket!==undefined&&result.authorityRecovery?.running===true)
     dispatchFence.markAdvancePosted(data.advanceDispatchTicket);
    if(data.advanceDispatchTicket!==undefined)advanceDrawClock?.release();
-  }catch(error){if(data?.advanceDispatchTicket!==undefined)advanceDrawClock?.discard();terrainPublication?.discard();if(data?.kind==='initialize')terrainPublication?.fail(error);postMessage({kind:'error',session:data?.session,sequence:data?.command?.sequence??null,message:String(error?.stack??error)});}
+  }catch(error){if(data?.kind==='command'){executingCommand=false;motionViewer?.close(error);}if(data?.advanceDispatchTicket!==undefined)advanceDrawClock?.discard();terrainPublication?.discard();if(data?.kind==='initialize')terrainPublication?.fail(error);postMessage({kind:'error',session:data?.session,sequence:data?.command?.sequence??null,message:String(error?.stack??error)});}
 };

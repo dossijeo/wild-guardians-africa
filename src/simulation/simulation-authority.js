@@ -4654,6 +4654,21 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
       return (allowRetired?nativeResourcePreparation?.settleForRecovery():nativeResourcePreparation?.flush())??Promise.resolve(null);
     },
     pendingWaveAdmission,
+    captureAnimalMotion(){
+      if(closed||presentation!=='none'||!nativeProduction)throw Error('Native motion observation unavailable');
+      const clock=planner.nativeCausalClock();
+      if(!clock||clock.committedThrough!==game.elapsed)throw Error('Motion observation lacks a committed clock');
+      const actors=[];
+      for(const animal of game.raid?.animals??[]){
+       if(animal.status==='gone')continue;
+       const {id,species,status,x,z}=animal,bodyId=nativeBodies.id(id);
+       if(!bodyId)throw Error('Native animal lacks a body');
+       actors.push({id,species,status,bodyId,x,z,yaw:animal.heading??0,phase:animal.motionPhase??0,
+         program:planner.animalMotionProgram(id,bodyId,game.elapsed)});
+      }
+      return {sequence,elapsed:game.elapsed,paused:clock.paused,rate:clock.rate,anchorMs:performance.timeOrigin+performance.now(),
+        raidId:game.raid?.id??null,actors};
+    },
     nativeIntentProductionStatus:()=>nativeProduction?{...nativeProduction.status(),publicationSequence:sequence}:{phase:nativeRestoration?'unsupported-cohort':'inactive',fault:null,active:null,last:null},
     quiesceNativeIntentProduction({forLostDraw=false,lossHoldId=null}={}){
       if(forLostDraw){
