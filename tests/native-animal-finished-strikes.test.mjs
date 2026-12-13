@@ -13,14 +13,15 @@ const read = path => readFileSync(new URL(path, import.meta.url));
 const fixture = './fixtures/sabana712-d6-native-multi-reservation.json.gz';
 const numericId = id => Number(id.split('-').at(-1));
 
-async function withSavedAnimalPair(pthread, actors, check, {liveCohort=false}={}) {
+async function withSavedAnimalCohort(pthread, actors, check, {liveCohort=false,setup}={}) {
   const state = deserialize(gunzipSync(read(fixture)).toString());
-  // Isolate the two real approaches from the rest of the saved wave.
+  // Isolate the requested approaches from the rest of the saved wave.
   const animals = actors.map(actor => state.raid.animals.find(animal => animal.id === 'animal-'+actor));
   assert(animals.every(Boolean));
   state.raid.animals = animals;
   state.raid.reservations = Object.fromEntries(animals.map(animal => [animal.reservation, animal.id]));
 
+  const waiting=setup?.(state,animals)??[];
   let thread, session;
   try {
     if (pthread) {
@@ -40,7 +41,7 @@ async function withSavedAnimalPair(pthread, actors, check, {liveCohort=false}={}
       session.stream.onData(session.core.chunkPayload());
     }
     const planner = createEventDrivenTaskPlanner(session);
-    assert.equal(planner.resetFromState(state).restoredAnimalRoutes, 2);
+    assert.equal(planner.resetFromState(state).restoredAnimalRoutes, animals.length);
     const center = numericId(state.structures[0].id);
     const nativeSession = w.nav_intent_session();
     if(liveCohort){
@@ -51,8 +52,14 @@ async function withSavedAnimalPair(pthread, actors, check, {liveCohort=false}={}
         census.push(numericId(animal.id),body);
       });
       const birth=state.events.findLast(event=>event.type==='RaidSpawned'&&event.raidFacts?.id===state.raid.id);
+      for(const {id,x,z,radius} of waiting){
+        const body=census.length/2+1;
+        assert.equal(w.spatial_body_upsert(body,x,z,radius,1,1),1);
+        assert.equal(w.nav_animal_restore_wave_wait(nativeSession,numericId(birth.id),id,body,0,0,0,x,z),1);
+        census.push(id,body);
+      }
       new Float64Array(w.memory.buffer,w.nav_animal_cold_cohort_input(),census.length).set(census);
-      assert.equal(w.nav_animal_cold_cohort_declare(nativeSession,animals.length,numericId(birth.id)),1);
+      assert.equal(w.nav_animal_cold_cohort_declare(nativeSession,census.length/2,numericId(birth.id)),1);
     }
     const sources = animals.map((animal, index) => {
       const actor = numericId(animal.id), body = index + 1;
@@ -87,7 +94,7 @@ async function withSavedAnimalPair(pthread, actors, check, {liveCohort=false}={}
 }
 
 for (const pthread of [false, true]) test(`completed strikes preserve each terminal body (${pthread?'pthread':'standalone'})`, () =>
-  withSavedAnimalPair(pthread, [5062, 5063], ({state, w, planner, sources, nativeSession, stage, conflict, syncClock, proposal, advance}) => {
+  withSavedAnimalCohort(pthread, [5062, 5063], ({state, w, planner, sources, nativeSession, stage, conflict, syncClock, proposal, advance}) => {
     const [blocked, independent] = sources;
     const pointCount = w.nav_animal_pending_crop_points(blocked.actor, nativeSession, blocked.requestSequence);
     assert(pointCount > 0);
@@ -166,7 +173,7 @@ for (const pthread of [false, true]) {
   for(const liveCohort of [false,true])test(liveCohort?
     `a stopped crop approach requests another native route on the same body (${runtime})`:
     `a moving animal reserves its timetable and a stop reserves its pose (${runtime})`, () =>
-    withSavedAnimalPair(pthread, [5063, 5064], ({state, w, planner, sources, nativeSession, stage, conflict, syncClock, proposal, advance}) => {
+    withSavedAnimalCohort(pthread, [5063, 5064], ({state, w, planner, sources, nativeSession, stage, conflict, syncClock, proposal, advance}) => {
       const [leader, follower] = sources;
       syncClock();
       if(!liveCohort){
@@ -232,8 +239,57 @@ for (const pthread of [false, true]) {
       }
     },{liveCohort}));
 
+  test(`one corridor bypasses two stationary wave members without releasing its crop (${runtime})`, () =>
+    withSavedAnimalCohort(pthread,[5063],({state,w,planner,sources,stage,conflict,syncClock,proposal,advance})=>{
+      const [source]=sources, {animal}=source;
+      syncClock();
+      const before=planner.nativeAnimalCropState(animal.id);
+      const reservation=state.raid.reservations[animal.reservation];
+      const blocker=91;
+      assert.equal(w.spatial_body_upsert(blocker,animal.approach.x,animal.approach.z,.9,1,1),1);
+      assert.equal(stage(source),0,'An occupied endpoint must reject the route');
+      assert.deepEqual(planner.nativeAnimalCropState(animal.id),before);
+      assert.equal(state.raid.reservations[animal.reservation],reservation);
+      assert.equal(w.nav_intent_route_reservation_count(),0);
+      assert.equal(w.spatial_body_remove(blocker),1);
+      syncClock();
+      assert.equal(stage(source),1,'The same request can retry after the endpoint is freed');
+      const ticket=proposal(26);
+      assert.deepEqual(conflict(),[0,0,0,0,0,0]);
+      assert.equal(w.nav_animal_route_proposal_commit_bound(...ticket,ticket[1]),1);
+      assert.equal(planner.beginNativeRouteExecution().status,'started');
+      const route=planner.nativeAnimalRouteBinding(animal.id);
+      assert.equal(route.targetId,numericId(animal.targetId));
+      assert.equal(route.bodyId,source.body);
+      const points=planner.routePoints(route.routeHandle);
+      let {x,z}=animal;
+      for(let i=0;i<points.length;i+=2){
+        assert.equal(w.spatial_body_segment_clear(source.body,x,z,points[i],points[i+1],-1),1);
+        x=points[i];z=points[i+1];
+      }
+      assert.deepEqual([x,z],[animal.approach.x,animal.approach.z]);
+      advance(route.endTime);
+      const arrival=planner.nativeAnimalCropState(animal.id);
+      assert.deepEqual([arrival.arrived,arrival.x,arrival.z],[true,x,z]);
+      assert.equal(state.raid.reservations[animal.reservation],animal.id);
+    },{liveCohort:true,setup(state,[a]){
+      // Replay the folded corridor and both occupied discs measured during
+      // the second wave of the pressure test. Isolate geometry from timing.
+      Object.assign(a,{x:90.6252670288086,z:18.501501083374023});
+      Object.assign(state.plants.find(p=>p.id===a.targetId),{x:81,z:-11});
+      Object.assign(a.approach,{x:81.52729034423828,z:-9.383843421936035});
+      const knots=[90,18,89,18,88,18,87,18,86,18,85,18,84,18,84,17,84,16,84,15,84,14,84,13,84,12,
+        83,12,82,12,81,12,80,12,79,12,78,12,77,12,76,12,75,12,74,12,73,12,72,12,72,11,73,11,74,11,
+        75,11,76,11,77,11,77,10,77,9,77,8,77,7,77,6,77,5,77,4,77,3,77,2,76,2,76,1,75,1,74,1,
+        74,0,74,-1,75,-1,76,-1,77,-1,77,-2,77,-3,78,-3,78,-4,79,-4,80,-4,81,-4,81,-5,81,-6,
+        81,-7,81,-8,81,-9,a.approach.x,a.approach.z];
+      a.path=Array.from({length:knots.length/2},(_,i)=>({x:knots[i*2],z:knots[i*2+1]}));
+      return [{id:5062,x:79.36923217773438,z:-9.546154022216797,radius:.9},
+        {id:5064,x:77.25,z:-.2009619176387787,radius:.9}];
+    }}));
+
   test(`a genuine simultaneous animal crossing stays blocked (${runtime})`, () =>
-    withSavedAnimalPair(pthread, [5062, 5067], ({w, planner, sources, stage, conflict, syncClock, proposal}) => {
+    withSavedAnimalCohort(pthread, [5062, 5067], ({w, planner, sources, stage, conflict, syncClock, proposal}) => {
       const [leader, follower] = sources;
       syncClock();
       assert.equal(stage(leader), 1);
@@ -247,7 +303,7 @@ for (const pthread of [false, true]) {
     }));
 
   test(`a retiring animal can leave around a peer with a pending crop route (${runtime})`, () =>
-    withSavedAnimalPair(pthread,[5063,5067],({state,w,planner,session,sources,nativeSession,stage,conflict,syncClock,proposal,advance})=>{
+    withSavedAnimalCohort(pthread,[5063,5067],({state,w,planner,session,sources,nativeSession,stage,conflict,syncClock,proposal,advance})=>{
       const [leader,waiting]=sources;
       const {animal}=leader, waitingTarget=waiting.animal.targetId,waitingReservation=waiting.animal.reservation;
       const nav=createSpatialNavigationMovement(session,state);

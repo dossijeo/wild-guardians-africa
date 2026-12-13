@@ -692,7 +692,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       canQuiesceFor(next){
         const record=actor?.revoked,last=record?.cropBinding,successor=actors.get(r.actorId);
         const reservationStop=record?.cropReservationStop;
-        if(reservationStop&&this.isRevoked())return next?.kind===26&&!next.purpose&&
+        if(reservationStop&&this.isRevoked())return next?.kind===26&&next.purpose===r.purpose&&
           successor?.state===6&&!successor.current&&successor.cropRequest===reservationStop.request&&
           record.revokedSequence===next.requestSequence&&next.sourceControlSequence<=clock.intentSequence&&
           reservationStop.at<=next.worldBoundary.effectiveTime&&next.worldBoundary.effectiveTime<=clock.committedThrough&&
@@ -890,7 +890,8 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     const cropBirth=successor&&!successor.purpose&&!successor.restore&&
       !event.pendingAnimalCrop.previousStrike&&!event.pendingAnimalCrop.previousShieldCrop;
     const waveTargetBirth=cropBirth||centerBirth||barrierBirth&&successor.purpose==='wall';
-    const cropReservationStop=cropBirth&&event.type==='RouteInvalidated';
+    const cropReservationStop=event.type==='RouteInvalidated'&&(cropBirth||
+      successor?.purpose==='retreat'&&!successor.restore&&!event.pendingAnimalCrop.previousStrike&&!event.pendingAnimalCrop.previousShieldCrop);
     let startingWaveBirth=null;
     if(event.cropWaveBirth!==undefined){
       const source=event.cropWaveBirth,last=event.sequence+Math.max((source?.requests?.length??0)-1,0);
@@ -937,7 +938,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         throw Error('Live crop wave request differs from the born cohort');
     }else if(cropReservationStop){
       const prior=current?.cropBinding?.reference,terminal=current?.issuedCrop?.terminal;
-      if(!prior||!terminal||prior.kind!==26||prior.purpose||prior.shieldPolygon||event.state!==6||!revoked||handle||event.taskId||
+      if(!prior||!terminal||prior.kind!==26||prior.purpose!==successor.purpose||prior.shieldPolygon||event.state!==6||!revoked||handle||event.taskId||
          event.nativeAnimalCrop||event.waveCropLoss||event.waveRetreatCut||event.waveApproachCut||shieldStop||birth!==undefined||
          cohortBody!==prior.bodyId||successor.bodyId!==prior.bodyId||successor.actorId!==event.actorId||
          event.targetId!==prior.targetId||successor.targetId!==prior.targetId||successor.radius!==prior.radius||
@@ -946,7 +947,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
          successor.nativeSession!==clock?.nativeSession||successor.requestSequence!==event.sequence||
          event.effectiveTime<current.startTime||event.effectiveTime>=prior.endTime||
          successor.phase<prior.phase||successor.phase>terminal.phase)
-        throw Error('Crop reservation stop differs from its acquired approach');
+        throw Error('Wave reservation stop differs from its acquired route');
     }else if(waitingBody){
       const retreat=successor?.purpose==='retreat'&&!event.pendingAnimalCrop.previousStrike&&!event.pendingAnimalCrop.previousShieldCrop;
       if(!(waveTargetBirth||retreat)||(waitingBody.collapse||waitingBody.retreatOnly)&&!retreat||birth!==undefined||guardianRetreat||actors.has(event.actorId)||current||handle||revoked||event.taskId||
@@ -1366,7 +1367,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       actor.farmBirthApproach=proof?Object.freeze({worker:proof.home.actorId,proof,fallEnd:peer.farmBirthFallEnd,
         getUpEnd:peer.farmBirthGetUpEnd,repeat:peer.farmBirthRepeat??0}):null;
     }
-    if(successor){actor.cropRequest=successor;actor.encounterRetreatRequest=continuedEncounter?successor:null;actor.cropPredecessor=birth||centerBirth||cropBirth||barrierBirth||waitingBody||continuedEncounter||guardianRetreat||event.pendingAnimalCrop.previousShieldCrop?null:previousCrop.reference;if(birth)actor.raidFlightBirth=Object.freeze({...birth,carryHome:carryHomeBirth});else if(continuedFlight)actor.raidFlightBirth=continuedFlight;}
+    if(successor){actor.cropRequest=successor;actor.encounterRetreatRequest=continuedEncounter?successor:null;actor.cropPredecessor=birth||centerBirth||cropBirth||barrierBirth||cropReservationStop||waitingBody||continuedEncounter||guardianRetreat||event.pendingAnimalCrop.previousShieldCrop?null:previousCrop.reference;if(birth)actor.raidFlightBirth=Object.freeze({...birth,carryHome:carryHomeBirth});else if(continuedFlight)actor.raidFlightBirth=continuedFlight;}
     if(waveBirth){
       cropCohortBodies.set(waveBirth.actorId,waveBirth.bodyId);
       const {centerId,centerX,centerZ}=waveBirth;

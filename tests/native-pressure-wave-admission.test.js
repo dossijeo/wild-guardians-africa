@@ -222,7 +222,7 @@ test('a blocked preparer, pause and speed changes preserve wave ownership',async
  assert.deepEqual(await play(state,true,{hold:true}),await play(state,true,{hold:true}));
 });
 
-test('pressure may assign several bodies of the largest species without changing their footprints',async()=>{
+async function largePressureField(){
  const seed=gunzipSync(readFileSync(new URL('./fixtures/sabana712-d18-farm-rhino-wave.json.gz',import.meta.url))).toString();
  const state=Object.assign(deserialize(seed),{time:0,nightPlan:null});
  // Fixture capital and calendar only. Purchases, pressure history, rolls,
@@ -247,6 +247,11 @@ test('pressure may assign several bodies of the largest species without changing
  }
  assert.deepEqual(field.nightPlan.waves.map(w=>w.length),[16,10]);
  field.time=field.nightPlan.at-.01;
+ return {field,chunkKeys};
+}
+
+test('pressure may assign several bodies of the largest species without changing their footprints',async()=>{
+ const {field,chunkKeys}=await largePressureField();
  const run=await nativeProductionAuthority(field,{chunkKeys,navigationView,nativeWorkerLifecycle:true,emptyBeastPhysics:true,drawCropCohort:true});
  const declarations=[],send=run.controlPort.postMessage;
  run.controlPort.postMessage=message=>{if(message.cropWaveBirth)declarations.push(message.cropWaveBirth);send(message);};
@@ -284,6 +289,45 @@ test('pressure may assign several bodies of the largest species without changing
   assert(nativeShelteredPressureWave(live));
   live.raid.animals.find(a=>a.species==='rhino').radius-=.01;
   assert.equal(nativeShelteredPressureWave(live),false);
+  assert.deepEqual(run.faults,[]);
+  assert.deepEqual(run.errors,[]);
+ }finally{await run.close();}
+});
+
+for(const steps of [8,10])test(`a folded approach past a stationary peer releases the last crop and drains both waves (${steps} steps)`,async()=>{
+ const {field,chunkKeys}=await largePressureField();
+ // Include the second wave's spawn sectors up front. No terrain update or
+ // extra snapshot should be needed to make a pending reservation progress.
+ const run=await nativeProductionAuthority(field,{chunkKeys:[...chunkKeys,'1,3','2,3'],navigationView,
+  nativeWorkerLifecycle:true,emptyBeastPhysics:true,drawCropCohort:true});
+ const waves=[],gone=[],ended=[],impacts=[],retreats=[],stops=[];
+ try{
+  for(let i=0;i<1000&&!ended.length;i++){
+   const result=await pump(run,run.command({kind:'advance',seconds:.1,steps,nightFastForward:false}));
+   assert.deepEqual(result.residency.missing,[]);
+   for(const event of result.events){
+    if(event.type==='RaidSpawned'||event.type==='RaidWaveSpawned')waves.push(event.raidFacts.actors);
+    if(event.type==='AnimalLogicalHit'||event.type==='AnimalLogicalMiss')impacts.push(event);
+    if(event.type==='AnimalRetreating')retreats.push(event);
+    if(event.type==='AnimalRetreatRouteStopped')stops.push(event);
+    if(event.type==='RaidEnded')ended.push(event);
+   }
+   gone.push(...result.presentationJournal.filter(e=>e.kind==='animalGone').map(e=>e.actorId));
+   await run.present();
+   await untilProduction(run,()=>run.authority.nativeIntentProductionStatus().phase==='idle',{publish:false});
+  }
+  assert.deepEqual(waves.map(w=>w.length),[16,10]);
+  assert.equal(ended.length,1,JSON.stringify({gone:gone.length,impacts:impacts.length,last:run.authority.nativeIntentProductionStatus().last}));
+  const actors=waves.flat(),ids=actors.map(a=>a.id).sort();
+  assert.deepEqual(gone.sort(),ids);
+  if(steps===8)assert(stops.length,'expected a moving retreat to lose its corridor to a stationary peer');
+  for(const event of stops){
+   const owner=actors.find(a=>a.id===event.targetId),exit=owner.exit??owner.spawn;
+   assert.deepEqual([event.cropReservationStop.targetX,event.cropReservationStop.targetZ],[exit.x,exit.z]);
+  }
+  assert.deepEqual(retreats.map(e=>e.targetId).sort(),ids);
+  assert.equal(new Set(impacts.map(e=>e.attackId)).size,impacts.length);
+  assert.equal(impacts.length+retreats.reduce((n,e)=>n+e.hitsRemaining,0),actors.reduce((n,a)=>n+a.hitsRemaining,0));
   assert.deepEqual(run.faults,[]);
   assert.deepEqual(run.errors,[]);
  }finally{await run.close();}

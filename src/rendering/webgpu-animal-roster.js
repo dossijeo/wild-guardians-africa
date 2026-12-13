@@ -528,7 +528,7 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
   }}
   for(const [id,entity] of desired){let entry=entries.get(id);if(entry){const statusChanged=entry.lastStatus!==entity.status;entry.lastStatus=entity.status;entry.entity=entity;
     const proof=entry.cropOwner?.proof,route=proof?.reference,impact=entity.magicImpact;
-    if(route?.kind===26&&!route.purpose&&entry.cropOwner.cropWaveId===state.raid.id){
+    if(route?.kind===26&&(!route.purpose||route.purpose==='retreat')&&entry.cropOwner.cropWaveId===state.raid.id){
      const stop=nativeWaveCropReservationRetirement(state,entity,route)??nativeWaveCropLossRetirement(state,entity,route);
      if(stop){
       const {cropWaveId}=entry.cropOwner;

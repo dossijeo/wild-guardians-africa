@@ -276,7 +276,7 @@ int spatial_mobility_step(int count){
 }
 // Read-only local detour for an existing disc. A route splice may start from
 // a later point on the corridor without moving the registered body.
-int spatialBodyDetourFrom(uint64_t id,double x,double z,double gx,double gz,int mask){
+int spatialBodyDetourFrom(uint64_t id,double x,double z,double gx,double gz,int mask,const float* corridor,int count){
  if(!std::isfinite(x)||!std::isfinite(z)||!std::isfinite(gx)||!std::isfinite(gz))return -1;
  auto found=bodies.find(id);if(found==bodies.end())return -1;
  const Body actor=found->second;struct Point{double x,z;};
@@ -294,12 +294,33 @@ int spatialBodyDetourFrom(uint64_t id,double x,double z,double gx,double gz,int 
   return clear;
  };
  const auto terrain=[](Point a,Point b){return cachedTerrainSegment(a.x,a.z,b.x,b.z);};
- const double dx=gx-x,dz=gz-z,len2=dx*dx+dz*dz;
- std::vector<uint64_t> ordered;const double bound=actor.r+maxRadius+.1;visitBox(std::min(x,gx)-bound,std::min(z,gz)-bound,std::max(x,gx)+bound,std::max(z,gz)+bound,[&](uint64_t otherId,const Body&){ordered.push_back(otherId);return false;});std::sort(ordered.begin(),ordered.end());
+ // Keep turns of the leased corridor as visibility vertices. Straight
+ // runs need only their endpoints; the actual goal is always node 1.
+ double minX=std::min(x,gx),minZ=std::min(z,gz),maxX=std::max(x,gx),maxZ=std::max(z,gz);
+ for(int i=0;i+1<count;i++){
+  const Point p{corridor[2*i],corridor[2*i+1]};
+  const double dx=p.x-(i?corridor[2*i-2]:x),dz=p.z-(i?corridor[2*i-1]:z);
+  const double nx=corridor[2*i+2]-p.x,nz=corridor[2*i+3]-p.z;
+  if(dx*nz==dz*nx&&dx*nx+dz*nz>0)continue;
+  minX=std::min(minX,p.x);maxX=std::max(maxX,p.x);minZ=std::min(minZ,p.z);maxZ=std::max(maxZ,p.z);
+  if(clear(p,p))nodes.push_back(p);
+ }
+ const auto near=[&](Point a,Point p,const Body& b,double reach){
+  const double dx=p.x-a.x,dz=p.z-a.z,len2=dx*dx+dz*dz;
+  const double t=len2?std::clamp(((b.x-a.x)*dx+(b.z-a.z)*dz)/len2,0.,1.):0.;
+  return std::hypot(a.x+t*dx-b.x,a.z+t*dz-b.z)<reach;
+ };
+ std::vector<uint64_t> ordered;const double bound=(actor.r+maxRadius)*(count?2:1)+.1;
+ visitBox(minX-bound,minZ-bound,maxX+bound,maxZ+bound,[&](uint64_t otherId,const Body&){ordered.push_back(otherId);return false;});std::sort(ordered.begin(),ordered.end());
  for(const auto otherId:ordered){const auto& b=bodies.at(otherId);
   if(otherId==id||!participates(actor,b,mask))continue;
-  const double t=len2?std::clamp(((b.x-x)*dx+(b.z-z)*dz)/len2,0.,1.):0.;
-  if(std::hypot(x+t*dx-b.x,z+t*dz-b.z)>=actor.r+b.r+.1)continue;
+  bool relevant=near(nodes[0],nodes[1],b,actor.r+b.r+.1);
+  Point a=nodes[0];
+  for(int i=0;i<count&&!relevant;i++){
+   const Point p{corridor[2*i],corridor[2*i+1]};
+   relevant=near(a,p,b,2*actor.r+b.r+maxRadius+.1);a=p;
+  }
+  if(!relevant)continue;
   const double r=(actor.r+b.r+.02)/std::cos(pi/16);
   for(int i=0;i<16;i++){const double angle=i*pi/8;Point p{b.x+std::sin(angle)*r,b.z+std::cos(angle)*r};if(clear(p,p)&&terrain(p,p))nodes.push_back(p);}
  }

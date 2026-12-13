@@ -458,47 +458,18 @@ static bool prepareAnimalPeerDetour(IntentState& s,const ActiveIntent& intent,
  const int previous=lazy_selected_context();
  if(previous!=intent.profile)spatial_select_nav_profile_index(intent.profile);
  const auto& original=draft.route.points;
- const auto tryDetour=[&](size_t first,size_t join){
-  const double x=first?original[first-2]:source->x,z=first?original[first-1]:source->z;
-  const int count=spatialBodyDetourFrom(source->body,x,z,original[join],original[join+1],-1);
-  if(count<=0||size_t(count)+(first+original.size()-join-2)/2>4096)return false;
+ const int count=spatialBodyDetourFrom(source->body,source->x,source->z,original[original.size()-2],original.back(),-1,
+   waveBody?original.data():nullptr,waveBody?original.size()/2:0);
+ bool admitted=false;
+ if(count>0&&count<=4096){
   const auto* points=spatial_bodies_result_ptr();
   PendingNativeMotionDraft candidate;
-  candidate.route.points.assign(original.begin(),original.begin()+first);
-  candidate.route.points.insert(candidate.route.points.end(),points,points+size_t(count)*2);
-  candidate.route.points.insert(candidate.route.points.end(),original.begin()+join+2,original.end());
-  if(prepareAnimalRouteDraft(s,intent,source,candidate,s.effectiveTime)!=1)return false;
-  // The detour can enter different sectors. Check the entire candidate
-  // against both ongoing timetables and stationary bodies.
-  s.reservationChecks++;s.reservationResult.fill(0);
-  if(!reserveRouteClear(s,intent,candidate.route,source->body,body,true))return false;
-  draft=std::move(candidate);
-  return true;
- };
- // Bypass a stationary neighbor near the origin without losing the part
- // of the leased approach or retreat that avoids terrain and structures.
- bool admitted=false;
- if(waveBody){
-  const auto pose=sampleRouteTiming(draft.route,conflict[3]);
-  const double firstJoin=pose[2]+source->radius*2;
-  for(size_t i=0,attempts=0;i+1<draft.route.distances.size()&&attempts<4;i++){
-   if(draft.route.distances[i]<firstJoin)continue;
-   attempts++;
-   if((admitted=tryDetour(0,i*2)))break;
-  }
- }
- if(!admitted)admitted=tryDetour(0,original.size()-2);
- // A distant conflict may be behind terrain already avoided by the route.
- // Keep that prefix and detour just around the stationary conflict.
- if(!admitted&&waveBody){
-  SpatialBodyView blocker;
-  if(spatialReadBody(uint64_t(conflict[1]),blocker)){
-   const auto& distances=draft.route.distances;
-   const double hit=sampleRouteTiming(draft.route,conflict[3])[2],reach=2*(body.r+blocker.r);
-   const size_t first=std::upper_bound(distances.begin(),distances.end(),hit-reach)-distances.begin();
-   const size_t join=std::lower_bound(distances.begin(),distances.end(),hit+reach)-distances.begin();
-   for(size_t i=join;first&&i<distances.size()&&i-join<4;i++)
-    if((admitted=tryDetour(first*2,i*2)))break;
+  candidate.route.points.assign(points,points+size_t(count)*2);
+  if(prepareAnimalRouteDraft(s,intent,source,candidate,s.effectiveTime)==1){
+   s.reservationChecks++;s.reservationResult.fill(0);
+   if(reserveRouteClear(s,intent,candidate.route,source->body,body,true)){
+    draft=std::move(candidate);admitted=true;
+   }
   }
  }
  if(previous!=intent.profile)spatial_select_nav_profile_index(previous);

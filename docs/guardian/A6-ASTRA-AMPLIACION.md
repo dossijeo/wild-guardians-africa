@@ -268,3 +268,79 @@ nuevo dentro del intervalo. El saldo coincide con el diff entre extremos.
 | Mixto, retirar atajos y admitir oleadas, barreras, sucesores y solapamientos | a52c1e78d, 8d970fa3f, b46aba091, 6e36de880 | 525 | 499 | +26 |
 
 Comprobación del recuento por revisión mediante `git diff --shortstat <padre> <sha> -- src`.
+
+## Validación durante el desarrollo · 13 de diciembre
+
+Por indicación de Gabriel, Astra mantiene la responsabilidad de la arquitectura,
+la integración y el cierre. Los subagentes Terra prueban los cambios a medida
+que se construyen. Las pruebas se reparten entre el movimiento físico con
+ambos WASM, la continuidad de guardados y la aceptación o rechazo de órdenes
+por Draw. Trabajan con archivos de ensayo privados e identifican la versión
+probada. Astra revisa las diferencias e incorpora los controles que se puedan
+repetir en el repositorio. La GPU física se usa en serie. Se mantienen aparte
+las variantes reservadas de G8. La validación final sigue a cargo de Astra.
+
+### Dos tandas de 16 y 10 animales
+
+El rodeo anterior intentaba volver a un tramo corto de la ruta original.
+Cuando la ruta volvía a cruzar un mismo cuerpo o había otro cerca del destino,
+un animal podía repetir indefinidamente una petición bloqueada. El grafo de
+visibilidad usa ahora los giros del corredor y los contornos de los cuerpos
+cercanos. El motor vuelve a comprobar el recorrido completo y su reserva
+temporal antes de concederlo. No cambia la huella ni el destino.
+
+En otra cadencia un cuerpo inmovilizado durante el ataque de un rinoceronte
+invalidó el camino de un animal que ya salía. El motor conservaba el cuerpo
+pero dejaba la intención sin petición de movimiento. Ahora tanto la aproximación
+a cultivo como la retirada vuelven a solicitar el tramo pendiente desde la pose
+adquirida. El cultivo conserva su reserva y la retirada conserva la salida sin
+adquirir un cultivo. Si el obstáculo es consecuencia de un derrumbe de centro,
+el permiso sigue dependiendo del evento que libera a los afectados por la caída.
+
+- El recorrido de presión con el terreno residente completó 26 salidas, un solo
+  final y conservación de las cuotas en avances de ocho y diez pasos de 0,1 s.
+  El de ocho exige además que ocurra la revocación en plena retirada.
+- En la variante con incorporación de sectores durante la marcha se observaron
+  135 aciertos, 26 salidas y un final con ocho pasos. En una segunda ejecución
+  Terra desplazó un metro la salida al entregar la revocación 316 del cuerpo 5
+  a 3.745,62 s. Draw rechazó el cambio antes de adquirir otra ruta.
+- Terra reprodujo el bloqueo de un destino ocupado en el caso geométrico de
+  dos cuerpos estacionarios. El control integrado exige que el estado nativo
+  y la reserva del cultivo se conserven y permite reintentar la misma solicitud
+  al liberar el destino.
+
+**Pendiente de continuidad.** En Desierto, el segundo golpe de la oleada
+sobre la defensa se retrasa al volver a cargar. Terra comparó los dos primeros
+elementos de `replay` con los de `remaining` en la prueba de defensa cerrada.
+Con el nuevo WASM el primer ataque 95 llegó a la estructura 83 a 153,42 s en
+ambos casos. El ataque 98 llegó a la misma estructura a 161,42 s en continuo
+y a 162,22 s tras recargar. La prueba existente exige igualdad del primer
+impacto, igualdad de destinos y repetibilidad entre recargas. Esas tres
+condiciones pueden cumplirse aunque el segundo golpe se retrase. El recorrido
+de 26 y este control de guardado usan un Host de dibujo determinista.
+
+Control de esta corrección con Node 20.19 y los dos WASM instalados.
+Los dos ensayos largos se ejecutaron también con el mismo standalone en
+una ruta privada antes de instalarlo. El paquete WebGPU Worker conserva
+los SHA-256 de los dos binarios, con cargador y Worker de pthread sin cambios.
+
+| Motor | SHA-256 |
+|---|---|
+| Standalone | `aedaaf9608f46b3a6849937be24ff863349fae712ef997edf9c6d5a7ed1a7597` |
+| Pthread | `0d73d12322925a45f940d8e316861880619f4b1a758d192659dfc0edb1679791` |
+
+Para repetir los controles de progreso de las oleadas, geometría en los dos
+motores y validación de la retirada se pueden usar estas selecciones.
+
+```powershell
+& .cache/tooling/node20.exe --test tests/native-pressure-wave-admission.test.js
+& .cache/tooling/node20.exe --test tests/native-animal-finished-strikes.test.mjs
+& .cache/tooling/node20.exe --test --test-name-pattern='a stopped wave retreat|a reservation stop retires' tests/native-animal-crop-cohort-control.test.mjs
+```
+
+Selección final de 168 pruebas superadas sin contar repeticiones. Terra
+ejecutó 70 de geometría, reservas y tiempos y 85 de Draw, presión y
+preparación de oleadas. Astra comprobó los 11 casos de admisión y recorrido
+y dos casos de revocación del conjunto de cohortes. La diferencia de la
+segunda hora tras recargar pertenece al control exploratorio independiente.
+No se ha verificado todavía esta incursión de 26 animales en WebGPU físico.

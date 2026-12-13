@@ -265,13 +265,15 @@ void drainStoppedReservations(IntentState& s,const std::set<uint64_t>* stoppedTa
     },[&](uint64_t actor,double at){
       auto& intent=s.activeIntents.at(actor);const auto& route=s.routeSlots[intent.slot];
       reservationWitness(s,1,id,actor,at,intent.slot,route.generation);
-      if(requestStoppedWaveCrop(s,intent)){
-        s.invalidations++;s.executionStopInvalidations++;
-        return;
-      }
       const auto blocker=std::find_if(s.animalWaveWaits.begin(),s.animalWaveWaits.end(),[&](const auto& row){
         return row.second.body==id&&row.second.collapseAt==s.effectiveTime;
       });
+      // A collapse owns its own release event. Other stationary obstacles
+      // revoke only the corridor, never the existing destination.
+      if((!intent.retreat||blocker==s.animalWaveWaits.end())&&requestStoppedWaveRoute(s,intent)){
+        s.invalidations++;s.executionStopInvalidations++;
+        return;
+      }
       if(blocker!=s.animalWaveWaits.end()&&intent.animal&&intent.retreat&&route.animalRouteBinding&&route.hasExecution&&
          !route.executionPose[6]&&executionBindingCoherent(s,route.reservationBody,intent.slot)&&
          liveAnimalWaveBody(s,actor,route.reservationBody)&&liveAnimalWaveBody(s,blocker->first,id)){

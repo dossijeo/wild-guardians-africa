@@ -100,6 +100,22 @@ test('the crop roster retires a captured approach only after the confirmed loss 
   assert.equal(nativeWaveCropLossRetirement(state,actor,{...reference,worldBoundary:{effectiveTime:63.83}}),null);
 });
 
+test('a stopped wave retreat keeps its exit and revokes only the matching generation',()=>{
+  const worldBoundary={authorityEpoch:'wave',nativeSession:1,effectiveTime:63};
+  const reference={kind:26,purpose:'retreat',actorId:67,bodyId:4,targetId:null,centerId:null,
+    targetX:31,targetZ:-12,radius:1.1,slot:3,generation:5,worldBoundary,endTime:70};
+  const animal={id:'animal-67',species:'warthog',status:'retreating',exit:{x:31,z:-12}};
+  const cut={type:'AnimalRetreatRouteStopped',targetId:animal.id,species:animal.species,simulationTime:64,
+    cropReservationStop:{bodyId:4,targetId:null,targetX:31,targetZ:-12,radius:1.1,
+      handle:{authorityEpoch:'wave',session:1,slot:3,generation:5}}};
+  const state={elapsed:65,events:[cut]};
+  assert.equal(nativeWaveCropReservationRetirement(state,animal,reference),cut);
+  for(const changed of [{generation:6},{slot:4},{actorId:68},{bodyId:5},{targetX:32},{targetZ:-11},
+    {targetId:35},{centerId:2},{endTime:64},{purpose:undefined},{purpose:'center'},
+    {worldBoundary:{...worldBoundary,nativeSession:2}},{worldBoundary:{...worldBoundary,authorityEpoch:'other'}}])
+    assert.equal(nativeWaveCropReservationRetirement(state,animal,{...reference,...changed}),null);
+});
+
 test('a reservation stop retires only the revoked crop approach while the crop stays leased',()=>{
   const worldBoundary={authorityEpoch:'wave',nativeSession:1,effectiveTime:63};
   const reference={kind:26,actorId:67,bodyId:4,targetId:33,radius:1.1,slot:3,generation:5,worldBoundary,endTime:70};

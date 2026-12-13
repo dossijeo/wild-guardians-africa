@@ -1526,8 +1526,8 @@ static bool animalRouteDestinationCurrent(const IntentState& s,const ActiveInten
 
 // The stopped disc stays in the body registry. Reuse the leased endpoint and
 // remaining waypoints as input to the normal Route26 sweep and reservation.
-static bool requestStoppedWaveCrop(IntentState& s,ActiveIntent& intent){
- if(!s.causalClock||!intent.animal||intent.retreat||!intent.lease||!intent.requiresResources||!intent.approachKnown||
+static bool requestStoppedWaveRoute(IntentState& s,ActiveIntent& intent){
+ if(!s.causalClock||!intent.animal||!intent.requiresResources||!intent.approachKnown||
     intent.state!=PlanningState::RouteActive||intent.slot>=s.routeSlots.size())return false;
  const auto& route=s.routeSlots[intent.slot];
  const auto& binding=route.animalRouteBinding;
@@ -1549,7 +1549,7 @@ static bool requestStoppedWaveCrop(IntentState& s,ActiveIntent& intent){
  auto request=std::make_shared<NativeAnimalRouteRequest>(*binding->source);
  request->at=s.effectiveTime;
  request->x=pose[0];request->z=pose[1];request->heading=pose[4];request->phase=pose[3];
- request->entering=pose[15]==1;
+ request->entering=!intent.retreat&&pose[15]==1;
  releaseRoute(s,intent);
  auto& replacement=s.routeSlots[slot];
  const auto generation=replacement.generation?replacement.generation:1;
