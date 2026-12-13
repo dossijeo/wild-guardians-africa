@@ -5,6 +5,30 @@ y [G1–G8](A6-ASTRA.md) siguen siendo evidencia de regresión. El relevo está
 aplazado. Referencia local y remota 5f4848ad9c8366d01bc7741d887eac3028c3e16f,
 13 modificaciones ajenas presentes, índice libre. Sin reactivar a Sol.
 
+## Criterio vigente de Gabriel · 13 de diciembre
+
+La equivalencia es funcional. El control decisivo es que las acciones sean legales,
+las cuotas y los costes se apliquen una sola vez, los contactos y las reservas
+respeten la geometría y los plazos del juego y la partida progrese. Dos trayectorias
+válidas, turnos diferentes, objetivos igualmente válidos y tiempos de ejecución
+distintos son admisibles. Las comparaciones de trazas anteriores sirven para
+diagnosticar. La coincidencia exacta con WebGL deja de ser condición de aceptación.
+En particular, W19 se debe evaluar por legalidad, progreso y posibles esperas
+indefinidas, sin imponer que el mismo animal llegue a golpear el mismo centro.
+
+**La simulación nunca espera a la presentación.** La autoridad concede acciones
+y publica su estado y reloj. Draw consume la última información válida, calcula
+la pose a su hora y descarta preparaciones vencidas. La pausa, un cambio de
+velocidad, una interrupción o un destino revocado invalidan el plan afectado.
+Los controles periódicos sirven para corregir desfases. Su intervalo puede
+medirse en segundos si la acción lo permite. Ningún impacto, coste ni guardado
+depende de que el cliente alcance un fotograma. La pérdida de dispositivo obliga
+a reconstruir la representación desde el estado vigente.
+
+El criterio se aplica también con el cliente conectado. El modo sin presentación
+es una prueba necesaria y parcial. La integración sigue abierta mientras una
+preparación gráfica retenida pueda detener el reloj de la partida.
+
 ## Inventario abierto
 
 | Área | Regla por demostrar y primer control |
@@ -882,3 +906,48 @@ En sentido inverso pasaron seis casos de [remote-webgpu.test.js](../../tests/rem
 **Orden de corrección.** Separar primero la concesión de movimiento y sus sucesores del acuse de representación, partiendo de esta oleada. La autoridad confirma cuerpo, ruta, reservas y época lógica. El cliente materializa la publicación en el instante válido correspondiente. Después aplicar el mismo contrato a restauración, mutaciones, comandos pendientes y recuperación. Conservar los controles negativos del cliente. Simular respuestas READY en un servidor u omitir controles no satisface el criterio.
 
 Control adicional de W29 en CPU. El guardado privado de 170,80 s repitió el golpe 187 a 171,62 s y la retirada del dueño 69 a 171,95 s con y sin los ensayos previos y con observaciones periódicas. No reprodujo la espera hasta 319,95 s. La modificación sintética de la retirada de 65 no permite asignar una causa a aquel retraso.
+
+## W31 · Primera ejecución nativa de oleadas sin Draw
+
+[Pruebas reproducibles](../../tests/native-simulation-without-draw.test.js) con
+`node --test tests/native-simulation-without-draw.test.js` en Node 20.19.
+El cliente y el Worker de autoridad admiten `presentation: 'none'` explícito con
+ciclo nativo. Una sesión creada así rechaza conectar consumidores de Draw.
+Un puerto roto en una sesión gráfica no activa esta opción.
+
+El [productor](../../src/simulation/native-intent-production.js) sigue eligiendo
+las peticiones de los propios actores. [La admisión](../../src/world/native-resource-admission.js)
+conserva la propuesta WASM, el reloj, las reservas, la revalidación de la fuente
+y la adquisición física. Marchas, golpes y retiradas usan esa misma regla sin
+preparar recursos gráficos, simular READY ni crear un dispositivo. La recarga
+de los programas pendientes no publica un cuadro de cero pasos por cada
+concesión. Un lote puede resolver peticiones nativas entre pasos sin devolver
+el resto al cliente para dibujar. El derrumbe consume la misma propuesta
+nativa de retirada del polígono, con los mismos cuerpos y permisos vigentes.
+
+* Sabana con once animales. Sin puertos, manifiesto gráfico ni GPU se ejecutan
+  lotes de ocho pasos de 0,1 s. Dos centros se arruinan una sola vez, los once
+  animales se retiran y la incursión acaba. Antes se detenía al requerir
+  preparación gráfica del primer derrumbe. Control adicional con pausa a 1,6 s,
+  veinte impactos y dos fallos en una ejecución. Los recuentos de fallos
+  pueden variar por la competencia entre actores.
+* Gran Río desde disco con tres animales, uno en pleno golpe. El mismo control
+  de reglas se aplica al Host determinista conectado, a la autoridad sin
+  presentación y al Worker de producción empaquetado con esbuild en Node,
+  sin canales gráficos. Las ocho cargas consumidas reducen el centro de 600
+  a 472, el ataque guardado se contabiliza una sola vez y cada actor se retira
+  una vez. Pausa y reanudación cubiertas también en el Worker. El control de
+  Terra observó diferencias temporales sin alteración de estas reglas.
+* Regresión intermedia de 337/338. El control de cosecha pausada agotó su
+  espera bajo carga concurrente. Pasó en la selección final serial de 9/9,
+  junto a los controles de oleada, pausa, recarga y ruina. Sin cambio de WASM.
+
+**Pendiente con cliente conectado.** W30 sigue siendo el control de acoplamiento
+del cliente actual. La arquitectura final debe enviar cada programa vigente
+con su intervalo de validez y reemplazarlo al invalidarse. Probar reteniendo
+el preparador y el envío de Draw de forma independiente, exigiendo avance
+y efectos legales durante la retención, y adopción de la pose vigente al
+volver. Medir el número de publicaciones y el coste de ajustar el reloj sin
+imponer una frecuencia fija. Siguen abiertos los demás perfiles de admisión,
+mutaciones, guardado y recuperación. Este corte no certifica una partida
+completa sin Draw ni la cadencia en hardware.

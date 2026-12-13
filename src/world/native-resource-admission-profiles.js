@@ -31,7 +31,7 @@ function projectedStopProfile(codec,name,{templateField,bindingField,releaseFiel
 }
 function cropProfile(kind,suffix,releaseField){
  const templateField='preparedAnimalCrop'+suffix+'Template',bindingField='nativeAnimalCrop'+suffix+'Binding',versionField='nativeAnimalCrop'+suffix+'Version';
- return Object.freeze({proposalKind:kind===26?'native-animal-crop-route-proposal':'native-animal-crop-strike-proposal',templateField,bindingField,releaseField,
+ return Object.freeze({supportsSimulationOnly:true,proposalKind:kind===26?'native-animal-crop-route-proposal':'native-animal-crop-strike-proposal',templateField,bindingField,releaseField,
    reference:value=>copyNativeAnimalCropReference(value.reference,kind),sameReference:sameNativeAnimalCropReference,
    compatible:translation=>translation.compatible===true,
    receiptCompatible:(receipt,prepared)=>receipt[versionField]===1&&sameNativeAnimalCropReference(receipt[templateField],prepared),

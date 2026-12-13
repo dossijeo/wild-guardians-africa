@@ -13,7 +13,7 @@ const flightStopMarkers=new Set(['pending-farm-flight-stop','pending-idle-flight
 // Dispatch existing native requests at authority boundaries. Like DetourCrowd's
 // updateMoveRequest, requests stay on their agents and results revalidate their
 // source. There is no copied request queue, movement clock or retry timer here.
-export function createNativeIntentProduction({state,planner,bodyId,getPublication,getResources,publicationSequence,terrainManifest=()=>null,stationaryTaskNavigation=null,restoreRuinedWall=null,ruinedWallWakeKey=null,recoverableCivilSuccessorSource=()=>null,recoverableTaskStartSource=()=>null,recoverableDeliveryRestoreSource=()=>null,recoverableStoppedHomeSource=()=>null,recoverablePendingCivilHomeSource=()=>null,recoverableEncounterFlightSource=()=>null,recoverableNightHomeArrivalSource=()=>null,recoverableGuardianExitSource=()=>null,recoverableShelteredClosedGateApproachSource=()=>null,recoverableCropWaveRequest=()=>null,recoverCropWaveSubmission=null,canPrepareAnimal=()=>true,confirmFarmBirthStop=()=>false,recoverFarmBirthStopSubmission=null,awaitingFarmBirthImpact=()=>false,beforeDispatch=null,onError=()=>{}}){
+export function createNativeIntentProduction({state,planner,presentation='draw',terrainReady=()=>true,bodyId,getPublication,getResources,publicationSequence,terrainManifest=()=>null,stationaryTaskNavigation=null,restoreRuinedWall=null,ruinedWallWakeKey=null,recoverableCivilSuccessorSource=()=>null,recoverableTaskStartSource=()=>null,recoverableDeliveryRestoreSource=()=>null,recoverableStoppedHomeSource=()=>null,recoverablePendingCivilHomeSource=()=>null,recoverableEncounterFlightSource=()=>null,recoverableNightHomeArrivalSource=()=>null,recoverableGuardianExitSource=()=>null,recoverableShelteredClosedGateApproachSource=()=>null,recoverableCropWaveRequest=()=>null,recoverCropWaveSubmission=null,canPrepareAnimal=()=>true,confirmFarmBirthStop=()=>false,recoverFarmBirthStopSubmission=null,awaitingFarmBirthImpact=()=>false,beforeDispatch=null,onError=()=>{}}){
  if(!state||!planner||[bodyId,getPublication,getResources,publicationSequence,terrainManifest,onError].some(f=>typeof f!=='function')||beforeDispatch!==null&&typeof beforeDispatch!=='function')throw TypeError('Invalid native intent production');
  let closed=false,fault=null,active=null,last=null,lastAnimalMotion=null,lastHomeArrival=null,quiescence=null;
  let retiredEncounterFlight=null;
@@ -21,7 +21,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
  const rejectedRuins=new Map();
  const retriedPreparation=new WeakMap();
  const blockedCropActors=new Set();
- let blockedCropPublication=-1,restoredTurn=null;
+ let blockedCropBoundary=-1,restoredTurn=null;
  function animalStart(animals){
   const first=restoredTurn===null?-1:animals.findIndex(a=>a.id===restoredTurn);
   return first>=0?first:(animals.findIndex(a=>a.id===last?.actorId)+1)%animals.length;
@@ -54,9 +54,9 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
       r?.retreat&&flight?.nativeRouteAdmission==='pending-raid-flight-resources'||
       sharedFlight&&(flight.nativeRouteAdmission==='pending-raid-flight-resources'||
         r.mode===1&&planner.nativeCenterFlightAnimalReady?.(state,animal,r.requestSequence)===false);
-    if(r?.mode===1&&!waitingForHome)return {actorId,kind:'animal-crop-route',operation:'startNativeAnimalCropRouteAfterGpuQuiescence',prepare:'prepareNativeAnimalCropRouteResources',requestSequence:r.requestSequence};
+    if(r?.mode===1&&!waitingForHome)return {actorId,kind:'animal-crop-route',operation:'acquireNativeAnimalRoute',prepare:'prepareNativeAnimalCropRouteResources',requestSequence:r.requestSequence};
     if(r?.mode===5&&!waitingForHome||strikeReady&&(!sharedFlight||!arrivedHome&&planner.nativeCenterFlightStrikeReady?.(state,animal,r.requestSequence)))
-      return {actorId,kind:'animal-crop-strike',operation:'startNativeAnimalCropStrikeAfterGpuQuiescence',prepare:'prepareNativeAnimalCropStrikeResources',requestSequence:r.requestSequence};
+      return {actorId,kind:'animal-crop-strike',operation:'acquireNativeAnimalStrike',prepare:'prepareNativeAnimalCropStrikeResources',requestSequence:r.requestSequence};
    }
   }
   return null;
@@ -177,13 +177,15 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
    return active.promise;
   }
   if(quiescence)return Promise.resolve(null);
-  const publication=getPublication(),resources=getResources();
-  if(!publication?.status().coherent||publication.status().closed||resources?.status().phase!=='running'||resources.status().pending||resources.status().retained)return Promise.resolve(null);
+  const detached=presentation==='none',publication=detached?null:getPublication(),resources=detached?null:getResources();
+  if(!detached&&(!publication?.status().coherent||publication.status().closed||resources?.status().phase!=='running'||resources.status().pending||resources.status().retained))return Promise.resolve(null);
   // Geometry revisions come from the existing terrain publisher. A source
   // without that owner yet waits for a real boundary, not a fabricated stamp.
-  const manifest=terrainManifest();if(!manifest)return Promise.resolve(null);
+  if(!terrainReady())return Promise.resolve(null);
+  const manifest=detached?null:terrainManifest();if(!detached&&!manifest)return Promise.resolve(null);
   const minSequence=publicationSequence();
-  if(blockedCropPublication!==minSequence){blockedCropPublication=minSequence;blockedCropActors.clear();}
+  const boundary=detached?state.elapsed:minSequence;
+  if(blockedCropBoundary!==boundary){blockedCropBoundary=boundary;blockedCropActors.clear();}
   const request=next(retryActor)??(retryActor===null?null:next());if(!request)return Promise.resolve(null);
   beforeDispatch?.();
   if(request.kind==='animal-crop-route'||request.kind==='animal-crop-strike')restoredTurn=null;
@@ -205,8 +207,8 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
   if(['task-start','task-action','stationary-task','task-consequence','ruined-wall-repair'].includes(request.kind))transaction.taskId=state.workers.find(worker=>worker.id===request.actorId)?.taskId;
   transaction.promise=(async()=>{
    try{
-    const {operation,prepare,...options}=request,result=await (request.kind==='ruined-wall-repair'?restoreRuinedWall:planner[operation])({...options,getPublication,signal:transaction.controller.signal,...(confirmFarmStop?{confirmFarmStop}:{}),
-     prepareResources({resources:proposal,signal,deferredStart,nativeBarrierWallEntities,confirmCropMotion}){
+    const {operation,prepare,...options}=request,result=await (request.kind==='ruined-wall-repair'?restoreRuinedWall:planner[operation])({...options,getPublication:detached?null:getPublication,signal:transaction.controller.signal,...(confirmFarmStop?{confirmFarmStop}:{}),
+     prepareResources:detached?null:({resources:proposal,signal,deferredStart,nativeBarrierWallEntities,confirmCropMotion})=>{
       let preparing=resources[prepare](proposal,{signal,...(nativeBarrierWallEntities?{nativeBarrierWallEntities}:{}),...(prepare==='prepareNativeGateResources'?{}:{deferredStart}),...(confirmCropMotion?{confirmCropMotion}:{}),...(confirmFarmStop?{confirmFarmStop}:{}),minSequence:transaction.minSequence,terrainManifest:manifest});
       if(confirmCropMotion||confirmFarmStop)preparing=preparing.then(handle=>{
        if(typeof handle.commitAndWaitForSubmission!=='function')throw Error('Missing native motion submission confirmation');

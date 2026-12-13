@@ -8,7 +8,7 @@ import {sameNativeShieldCropExpiry} from './native-shield-world.js';
 // synchronous native commit -> retain -> publish/release. The bridge supplies
 // its existing authority and protocol. This factory owns no world, clock,
 // renderer, execution queue, retry loop or per-action state.
-export function createNativeResourceAdmission({wasm,isReady,simulationTime,epoch,
+export function createNativeResourceAdmission({presentation='draw',wasm,isReady,simulationTime,epoch,
   syncBoundaryTime,flushNativeIntentControl,nativeCausalClock,coversGpuConsumers,
   nativeWorldBoundary,commitWorldBoundary,captureWorldProposalResources,
   nativeSuspendedGateRoute,nativeRouteTiming,nativeTaskStartBinding,nativeTaskActionBinding,nativeTaskConsequenceBinding,nativeTaskSettlementBinding,nativeHomeRouteBinding,nativeFarmArrivalRouteBinding,nativeInitialIdleBodyBinding,nativeIdleCycleBinding,nativeIdleStrollBinding}){
@@ -17,16 +17,26 @@ export function createNativeResourceAdmission({wasm,isReady,simulationTime,epoch
     const motion=nativeResourceAdmissionProfile(protocol?.motionKind),
       {reference:fromProposal,sameReference:sameTemplate,templateField,bindingField,releaseField}=motion;
     if(!isReady())throw Error('Reset the native intent session first');
-    if(typeof getPublication!=='function')throw TypeError('Expected current native control publication');
+    // Absence of a port on a graphical authority is never permission to bypass
+    // Draw. A simulation-only session cannot acquire a GPU consumer later.
+    const detached=presentation==='none';
+    if(detached){
+      if(getPublication!==null||prepareResources!==null||!motion.supportsSimulationOnly)
+        throw Error('Unsupported native admission without presentation');
+    }else if(typeof getPublication!=='function')throw TypeError('Expected current native control publication');
     if(wasm.nav_intent_barrier_proposal_version?.()!==1)throw Error('Rebuild native world proposal service');
     const outcome=(status,extra={})=>({status,authorizedAutonomy:false,authorizedPassage:false,...extra}),
       owner=epoch();syncBoundaryTime();flushNativeIntentControl();
-    const clock=nativeCausalClock(),source=getPublication(),control=source?.status?.();
-    if(!source||typeof source.quiesceGpuForMutation!=='function'||typeof source.releaseGpuAfterMutation!=='function'||
-       control?.closed||control?.authorityEpoch!==owner)return outcome('control-unavailable');
-    if(!coversGpuConsumers(source))return outcome('control-consumers-mismatch');
-    if(!clock||control.sentSequence!==clock.intentSequence||control.sentTime!==clock.committedThrough||
-       control.clockSequence!==clock.clockSequence||simulationTime()!==clock.committedThrough)return outcome('control-boundary-mismatch');
+    const clock=nativeCausalClock(),source=detached?null:getPublication(),control=source?.status?.();
+    if(!detached){
+      if(!source||typeof source.quiesceGpuForMutation!=='function'||typeof source.releaseGpuAfterMutation!=='function'||
+         control?.closed||control?.authorityEpoch!==owner)return outcome('control-unavailable');
+      if(!coversGpuConsumers(source))return outcome('control-consumers-mismatch');
+      if(!clock||control.sentSequence!==clock.intentSequence||control.sentTime!==clock.committedThrough||
+         control.clockSequence!==clock.clockSequence)return outcome('control-boundary-mismatch');
+    }
+    if(!clock||simulationTime()!==clock.committedThrough)return outcome('control-boundary-mismatch');
+    const replaced=()=>epoch()!==owner||source&&(getPublication()!==source||source.status().closed||!coversGpuConsumers(source));
     const result=stage();
     if(result!==1)return outcome(result===0?'blocked':result===-4?'busy':result===-2?'unsupported':'invalid');
     if((protocol?protocol.ticket():wasm.nav_intent_barrier_proposal_ticket())!==1)throw Error('Native mutation proposal lost its ticket');
@@ -45,26 +55,30 @@ export function createNativeResourceAdmission({wasm,isReady,simulationTime,epoch
       if(!submission)cleanupPreparation();
       if(protocol){protocol.release(nativeSession,ticket);protocol.cancel(nativeSession,ticket);}
       else{wasm.spatial_world_proposal_resource_release?.(nativeSession,ticket);wasm.nav_intent_barrier_proposal_cancel(nativeSession,ticket);}
-      if(commitFailed&&!source.status().closed)source.dispose('mutation-commit-failed');
-      if(receipt&&!source.status().closed){
+      if(commitFailed&&source&&!source.status().closed)source.dispose('mutation-commit-failed');
+      if(source?receipt&&!source.status().closed:physicalCommitted){
         try{
           // The commit may have revoked routes. Publish their exact sequence and
           // a same-time native watermark before releasing the GPU hold.
           flushNativeIntentControl();const latest=nativeCausalClock();
           if(!latest||!committedValue.acquiredWorkdayShield&&wasm.nav_intent_clock_commit(latest.rate,latest.paused?1:0)<0)throw Error('Native clock cannot publish mutation boundary');
-          flushNativeIntentControl();source.releaseGpuAfterMutation(receipt,{committed:physicalCommitted,
+          flushNativeIntentControl();source?.releaseGpuAfterMutation(receipt,{committed:physicalCommitted,
             ...(physicalCommitted?{worldBoundary:nativeWorldBoundary(),...(committedValue.acquiredWorkdayShield?{acquiredWorkdayShield:committedValue.acquiredWorkdayShield}:{}),...(suspendedBodies.length?{nativeSuspendedBodies:suspendedBodies}:{}),...(motionRoutes.length?{[releaseField]:motionRoutes}:{})}:{})});
-        }catch(error){source.dispose('mutation-release-failed');answer=outcome(physicalCommitted?'committed-control-failed':'control-failed',
+        }catch(error){source?.dispose('mutation-release-failed');answer=outcome(physicalCommitted?'committed-control-failed':'control-failed',
           {...committedValue,error:String(error?.message??error)});}
       }
     };
     try{
       if(signal?.aborted)throw new DOMException('Native resource preparation cancelled','AbortError');
-      if(prepareResources){
-        const proposedWorldBoundary=copyNativeWorldBoundary({version:1,authorityEpoch:owner,nativeSession,ticket,effectiveTime:time}),
-          resources=protocol?protocol.capture(proposedWorldBoundary):captureWorldProposalResources(proposedWorldBoundary);
+      let proposedWorldBoundary,resources;
+      if(prepareResources||detached){
+        proposedWorldBoundary=copyNativeWorldBoundary({version:1,authorityEpoch:owner,nativeSession,ticket,effectiveTime:time});
+        resources=protocol?protocol.capture(proposedWorldBoundary):captureWorldProposalResources(proposedWorldBoundary);
         suspendedBodies=motion.projectedStop?Object.freeze([]):nativeSuspendedBodiesFromProposal(resources,proposedWorldBoundary);
         if(resources?.kind===motion.proposalKind)motionReferences=Object.freeze([fromProposal(resources)]);
+        if(protocol?.deferred)preparedMotionTemplate=motionReferences[0];
+      }
+      if(prepareResources){
         let stopWaiting;const interrupted=new Promise((resolve,reject)=>{stopWaiting=()=>reject(new DOMException('Native resource preparation cancelled','AbortError'));});interrupted.catch(()=>{});
         preparationController.signal.addEventListener('abort',stopWaiting,{once:true});
         const preparing=Promise.resolve().then(()=>prepareResources({proposedWorldBoundary,resources,signal:preparationController.signal,...(protocol?.deferred?{deferredStart:true}:{}),...(protocol?.confirmCropMotion?{confirmCropMotion:true}:{})})).then(handle=>{
@@ -75,25 +89,24 @@ export function createNativeResourceAdmission({wasm,isReady,simulationTime,epoch
         if((protocol?.confirmCropMotion||protocol?.confirmCarryStop||protocol?.confirmFarmStop)&&typeof preparedResources.commitAndWaitForSubmission!=='function')
           throw Error('Native motion lacks submission confirmation');
         if(protocol?.preparedFrameRequired&&!preparedResources.preparedWorldBoundary)throw Error('Native gate requires a retained prepared command packet');
-        if(epoch()!==owner||getPublication()!==source||source.status().closed||!coversGpuConsumers(source))return outcome('control-replaced');
+        if(replaced())return outcome('control-replaced');
         if(protocol?.deferred){
-          preparedMotionTemplate=motionReferences[0];
           if(!sameTemplate(preparedResources[templateField],preparedMotionTemplate))throw Error('Native resume lacks its retained deferred template');
           if(!worldUnchanged()||!protocol.retained(nativeSession,ticket))return outcome('stale');
         }else if((protocol?protocol.snapshot(nativeSession,ticket):wasm.spatial_world_proposal_resource_snapshot(nativeSession,ticket))!==1)return outcome('stale');
       }
       const preparedWorldBoundary=copyNativeWorldBoundary(preparedResources?.preparedWorldBoundary??null);
       if(preparedWorldBoundary&&(preparedWorldBoundary.authorityEpoch!==owner||preparedWorldBoundary.nativeSession!==nativeSession||preparedWorldBoundary.ticket!==ticket||preparedWorldBoundary.effectiveTime!==time))throw Error('Prepared command packet names a different native mutation');
-      if(source.waitForMutationOpportunity)await source.waitForMutationOpportunity({signal:preparationController.signal,preparedWorldBoundary});
-      if(epoch()!==owner||getPublication()!==source||source.status().closed||!coversGpuConsumers(source))return outcome('control-replaced');
+      if(source?.waitForMutationOpportunity)await source.waitForMutationOpportunity({signal:preparationController.signal,preparedWorldBoundary});
+      if(replaced())return outcome('control-replaced');
       if(preparationController.signal.aborted||preparedResources&&preparedResources.valid()!==true)throw Error('Native prepared resources became stale');
       // A concurrent intent may retire while Draw waits for an opportunity.
       // Recheck each deferred proposal's own dependencies before fencing.
       if(protocol?.deferred&&(!worldUnchanged()||!protocol.retained(nativeSession,ticket)))return outcome('stale');
-      const quiescence=protocol?.deferred?source.status():{sentSequence:sequence,sentTime:time,clockSequence};
+      const quiescence=protocol?.deferred&&source?source.status():{sentSequence:sequence,sentTime:time,clockSequence};
       const preparedShieldCropExpiry=protocol?.preparedShieldCropExpiry,preparedWorkdayShield=protocol?.preparedWorkdayShield;
       if(preparedWorkdayShield&&!sameWorkday(preparedWorkdayShield,preparedResources.preparedWorkdayShield))throw Error("Missing workday Shield resource READY");
-      receipt=await source.quiesceGpuForMutation(preparedWorldBoundary?{preparedWorldBoundary,
+      if(source)receipt=await source.quiesceGpuForMutation(preparedWorldBoundary?{preparedWorldBoundary,
         ...(preparedMotionTemplate?{[templateField]:preparedMotionTemplate}:{}),...(preparedWorkdayShield?{preparedWorkdayShield}:{}),...(preparedShieldCropExpiry?{preparedShieldCropExpiry}:{})}:undefined);
       let consumed=false,commitWindowOpen=true;
       const consumeCommit=()=>{
@@ -101,15 +114,15 @@ export function createNativeResourceAdmission({wasm,isReady,simulationTime,epoch
         consumed=true;
         try{
           if(preparationController.signal.aborted)throw new DOMException('Native command preparation cancelled','AbortError');
-          const current=source.status();
-      if(epoch()!==owner||getPublication()!==source||current.closed||current.session!==control.session||current.authorityEpoch!==owner||!coversGpuConsumers(source))
+          const current=source?.status();
+      if(replaced()||current&&(current.session!==control.session||current.authorityEpoch!==owner))
         answer=outcome('control-replaced');
-      else if(receipt.authorityEpoch!==owner||receipt.session!==control.session||receipt.sequence!==quiescence.sentSequence||
+      else if(!detached&&(receipt.authorityEpoch!==owner||receipt.session!==control.session||receipt.sequence!==quiescence.sentSequence||
          receipt.effectiveTime!==quiescence.sentTime||receipt.clockSequence!==quiescence.clockSequence||!Number.isSafeInteger(receipt.holdId)||receipt.holdId<1||
          preparedWorldBoundary&&(!sameNativeWorldBoundary(receipt.preparedWorldBoundary,preparedWorldBoundary)||!Number.isSafeInteger(receipt.preparedFrameSequence)||receipt.preparedFrameSequence<1)||
          preparedShieldCropExpiry&&!sameNativeShieldCropExpiry(preparedShieldCropExpiry,receipt.preparedShieldCropExpiry)||
          (shieldExpiryRequiresSubmission(preparedWorkdayShield)||protocol?.confirmFarmStop)&&receipt.preparedFrameSequence!==preparedResources.preparedFrameSequence||
-         motion.receiptCompatible&&motion.receiptCompatible(receipt,preparedMotionTemplate)!==true)
+         motion.receiptCompatible&&motion.receiptCompatible(receipt,preparedMotionTemplate)!==true))
         answer=outcome('invalid-receipt');
       else{
         if(preparationController.signal.aborted||preparedResources&&preparedResources.valid()!==true)throw Error('Native prepared resources became stale');

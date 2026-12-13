@@ -10,7 +10,7 @@ test('a retained resource defers Strike27 and the next wake reads the current na
   getResources:()=>({status:()=>({phase:'running',retained,pending:false})}),onError:error=>errors.push(error),
   planner:{nativeAnimalCropState:id=>{
    assert.equal(id,actorId);return {mode:2,purpose:'center',requestSequence,arrived};
-  },async startNativeAnimalCropStrikeAfterGpuQuiescence(request){
+  },async acquireNativeAnimalStrike(request){
    calls.push({actorId:request.actorId,requestSequence:request.requestSequence,elapsed:state.elapsed,sequence});
    arrived=false;return {status:'committed'};
   }}});

@@ -166,7 +166,8 @@ function shelteredCropCheckpointAnimal(state,daytimeRefuge=false){
  return restorable&&subject?.target.id.startsWith('plant-')?animal:null;
 }
 
-export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorkerLifecycle=false,qualifyFarmFlee=false,qualifyAnimalCrop=false,qualifyRaidEncounter=false,recoverEncounterLoss=false,qualifyShieldExpiry=false,qualifyRunningShield=false,nativeBootstrap=null,raidWaitBindings=null,navigationView=null,compactViewAcks=false,compactPausedAcks=false,compactPhysicsPoses=false,checkpointRaidWaitsOnly=false,compactPresentationPaths=false,prepareTransportSnapshots=false,pausedAuthorityRecovery=false,runningAuthorityRecovery=false,beforeNativeProductionDispatch=null,observeWorldMotion=false,captureHistoricalEvents=false,captureHyenaDiagnostics=true,presentationWorkerHeadingSeed=null,restoringPhysics=false,mudPresentation=false,retainTerrainHistory=false,onTerrainChunk=null,onNativeIntentControlError=null,getTerrainManifest=null,prepareNativeTerrainResources=null,advanceDrawClock=null}={}){
+export function createSimulationAuthority(module,snapshot,chunkKeys,{presentation='draw',nativeWorkerLifecycle=false,qualifyFarmFlee=false,qualifyAnimalCrop=false,qualifyRaidEncounter=false,recoverEncounterLoss=false,qualifyShieldExpiry=false,qualifyRunningShield=false,nativeBootstrap=null,raidWaitBindings=null,navigationView=null,compactViewAcks=false,compactPausedAcks=false,compactPhysicsPoses=false,checkpointRaidWaitsOnly=false,compactPresentationPaths=false,prepareTransportSnapshots=false,pausedAuthorityRecovery=false,runningAuthorityRecovery=false,beforeNativeProductionDispatch=null,observeWorldMotion=false,captureHistoricalEvents=false,captureHyenaDiagnostics=true,presentationWorkerHeadingSeed=null,restoringPhysics=false,mudPresentation=false,retainTerrainHistory=false,onTerrainChunk=null,onNativeIntentControlError=null,getTerrainManifest=null,prepareNativeTerrainResources=null,advanceDrawClock=null}={}){
+  if(presentation!=='draw'&&(presentation!=='none'||nativeWorkerLifecycle!==true))throw TypeError('Expected a native authority for simulation without presentation');
   if(onNativeIntentControlError!==null&&typeof onNativeIntentControlError!=='function')throw TypeError('Invalid native intent control error handler');
   if(getTerrainManifest!==null&&typeof getTerrainManifest!=='function')throw TypeError('Invalid native terrain manifest provider');
   if(prepareNativeTerrainResources!==null&&typeof prepareNativeTerrainResources!=='function')throw TypeError('Invalid native terrain preparation');
@@ -325,7 +326,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    if(coldCropWave.version<4)return !savedPendingRetreats.has(id);
    return savedWaveOrder.find(owner=>!waveProgramAcquired(owner))===id;
   }
-  const planner=createEventDrivenTaskPlanner(session,{qualifyFarmFlee:qualifyFarmFlee||ordinaryRaidFlight||!!savedFlight||!!savedRefuge,carryRaidFlight:mixedFlight,nativeWorkerLifecycle,
+  const planner=createEventDrivenTaskPlanner(session,{presentation,qualifyFarmFlee:qualifyFarmFlee||ordinaryRaidFlight||!!savedFlight||!!savedRefuge,carryRaidFlight:mixedFlight,nativeWorkerLifecycle,
     farmBirthControlFor:nativeEncounter?(...args)=>nativeFarmBirthContact?.controlEvent(...args):null,
     farmBirthWorkerFor:nativeEncounter?(state,animal,options)=>nativeFarmBirthContact?.workerFor(state,animal,options):null,
     farmBirthStopFor:nativeEncounter?(state,worker)=>{
@@ -448,7 +449,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    installNativeProduction();
   }
   function installNativeProduction(){
-   nativeProduction=createNativeIntentProduction({state:game,planner,beforeDispatch:beforeNativeProductionDispatch,bodyId:id=>nativeBodies.id(id),getPublication:()=>nativeIntentControl,getResources:()=>nativeResourcePreparation,publicationSequence:()=>sequence,terrainManifest:()=>cropWaveTerrain().some(key=>!loaded.has(key))?null:getTerrainManifest?.()??null,stationaryTaskNavigation:nav,restoreRuinedWall:restoreNativeRuinedWall,ruinedWallWakeKey:nativeRuinedWallWakeKey,recoverableCivilSuccessorSource:recoverableOrdinaryCivilSuccessorSource,recoverableTaskStartSource,recoverableDeliveryRestoreSource,recoverableStoppedHomeSource:exactStoppedHomeRecovery,recoverableEncounterFlightSource,recoverablePendingCivilHomeSource,recoverableNightHomeArrivalSource,recoverableCropWaveRequest,recoverCropWaveSubmission,recoverableGuardianExitSource:id=>currentGuardianExit(id)?.pending.requestSequence??null,recoverableShelteredClosedGateApproachSource,confirmFarmBirthStop:id=>nativeFarmBirthContact?.waitingForStop(game)?.worker.id===id,recoverFarmBirthStopSubmission,awaitingFarmBirthImpact:id=>nativeFarmBirthContact?.waitingForImpact(game,id)===true,canPrepareAnimal,onError:error=>onNativeIntentControlError?.(error)});
+   nativeProduction=createNativeIntentProduction({state:game,planner,presentation,terrainReady:()=>cropWaveTerrain().every(key=>loaded.has(key)),beforeDispatch:beforeNativeProductionDispatch,bodyId:id=>nativeBodies.id(id),getPublication:()=>nativeIntentControl,getResources:()=>nativeResourcePreparation,publicationSequence:()=>sequence,terrainManifest:()=>getTerrainManifest?.()??null,stationaryTaskNavigation:nav,restoreRuinedWall:restoreNativeRuinedWall,ruinedWallWakeKey:nativeRuinedWallWakeKey,recoverableCivilSuccessorSource:recoverableOrdinaryCivilSuccessorSource,recoverableTaskStartSource,recoverableDeliveryRestoreSource,recoverableStoppedHomeSource:exactStoppedHomeRecovery,recoverableEncounterFlightSource,recoverablePendingCivilHomeSource,recoverableNightHomeArrivalSource,recoverableCropWaveRequest,recoverCropWaveSubmission,recoverableGuardianExitSource:id=>currentGuardianExit(id)?.pending.requestSequence??null,recoverableShelteredClosedGateApproachSource,confirmFarmBirthStop:id=>nativeFarmBirthContact?.waitingForStop(game)?.worker.id===id,recoverFarmBirthStopSubmission,awaitingFarmBirthImpact:id=>nativeFarmBirthContact?.waitingForImpact(game,id)===true,canPrepareAnimal,onError:error=>onNativeIntentControlError?.(error)});
   }
   let encounterFlightCut=null;
   function publishEncounterSpawn(){
@@ -2468,7 +2469,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const animal=game.raid?.animals[0],readImpact=()=>wave?nativeWaveCenterCollapseImpact(game,center):nativeCenterCollapseImpact(game,animal,center);
     const impact=readImpact(),peer=!wave&&animal&&planner.nativeRaidFlightMember(game,animal);
     const flight=peer?.nativeRouteAdmission==='native-home'?peer:null;
-    const eligible=()=>impact&&!closed&&!shieldAdvance&&!nativeStructurePreparation&&nativeProduction&&nativeResourcePreparation&&
+    const eligible=()=>impact&&!closed&&!shieldAdvance&&!nativeStructurePreparation&&nativeProduction&&(presentation==='none'||nativeResourcePreparation)&&
       civilShieldPhysicsAvailable()&&game.workers.every(worker=>worker===flight?planner.nativeRaidFlightMember(game,animal)===worker&&
         planner.nativeHomeRouteExecution(worker.id)?.executedThrough===game.elapsed:planner.nativeWorkerHomeInactive(worker.id))&&
       readImpact()===impact&&center.kind==='center'&&center.status==='collapsing'&&
@@ -2501,7 +2502,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       // published before Surface can adopt it and prepare the next world.
       const motion=(wave?game.raid.animals:[animal]).map(actor=>nativeProduction.unpublishedAnimalMotion(actor.id,sequence)).find(Boolean);
       const ref=motion?.reference;
-      if(ref&&['center','retreat'].includes(ref.purpose)){
+      if(presentation==='draw'&&ref&&['center','retreat'].includes(ref.purpose)){
         return {version:1,kind:ref.kind,actorId:ref.actorId,worldBoundary:ref.worldBoundary,
           ...(ref.kind===27?{attackId:motion.attackId}:{})};
       }
@@ -2512,6 +2513,22 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       // Expose a completed strike before Surface records its stationary body.
       if(draft.priorStrikePublication)return draft.priorStrikePublication;
       const {resources}=draft,source=resources.nativeCenterRuin;
+      // In either configuration the same native draft must still own the
+      // polygon and every live actor when Game consumes the substep.
+      const consumeRuin=()=>{
+        if(!current()||!draft.valid())throw Error('Native center ruin changed before its substep');
+        owner.uncommitted=null;
+        advanceSubstep(draft.consume);
+        const result=draft.finish();
+        planner.flushNativeIntentControl();
+        return result;
+      };
+      if(presentation==='none'){
+        consumeRuin();
+        nativeProduction.resume(owner.receipt,{deferWake:true});
+        centerRuinAdvance=null;
+        return;
+      }
       const programs=centerRuinAnimalOwners(source);
       const confirmCenterRuin=wave&&(!programs.length||programs.some(owner=>owner.reference.endTime>source.end));
       owner.uncommitted={at,worldBoundary:source.previous,source};
@@ -2529,9 +2546,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
           throw Error('Native center ruin changed before its substep');
         }
       }finally{finishFence();}
-      owner.uncommitted=null;advanceSubstep(draft.consume);
-      const result=draft.finish();
-      planner.flushNativeIntentControl();
+      const result=consumeRuin();
       if(confirmCenterRuin){
         owner.commit=result;
         owner.submitted=prepared.commitAndWaitForSubmission(result);
@@ -4592,7 +4607,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       return idleCyclePhases.length?{...route,idleCyclePhases}:route;
     },
     async attachNativeResourcePreparation(port,transportSession){
-      if(closed||nativeResourcePreparation&&!['closed','failed'].includes(nativeResourcePreparation.status().phase))throw Error('Native resource attachment unavailable');
+      if(closed||presentation==='none'||nativeResourcePreparation&&!['closed','failed'].includes(nativeResourcePreparation.status().phase))throw Error('Native resource attachment unavailable');
       nativeResourcePreparation?.dispose();
       const connection=createNativeResourcePreparationConnection({port,session:transportSession});nativeResourcePreparation=connection;
       try{const ready=await connection.ready;nativeProduction?.wake();return ready;}catch(error){if(nativeResourcePreparation===connection)nativeResourcePreparation=null;connection.dispose();throw error;}
@@ -5276,7 +5291,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       }
     },
     attachNativeIntentControl(port,transportSession){
-      if(closed)return Promise.reject(Error('Native intent control attachment unavailable'));
+      if(closed||presentation==='none')return Promise.reject(Error('Native intent control attachment unavailable'));
       if(savedEncounter)prepareColdNativeEncounter();
       else if(qualifyAnimalCrop===true){prepareColdNativeCrop();armLiveCenterClock();}
       return nativeIntentControl.attach(port,transportSession).then(ready=>{nativeProduction?.wake();return ready;});
@@ -5333,8 +5348,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(centerRuinSubmission&&command.kind!=='snapshot')return centerRuinSubmission.presentation.then(()=>authority.execute(command));
     // The committed crop packet includes current peers. A tick could finish
     // one of them before Draw samples this acquisition and invalidate it.
-    const presentation=command.kind==='advance'&&!overlappingEncounterFarm()&&nativeProduction?.awaitingPresentation();
-    if(presentation)return presentation.then(()=>authority.execute(command));
+    const submitted=command.kind==='advance'&&!overlappingEncounterFarm()&&nativeProduction?.awaitingPresentation();
+    if(submitted)return submitted.then(()=>authority.execute(command));
     const homeAtNight=command.kind==='advance'&&!game.pauses.length&&nightHomeEndpoint();
     const pendingNightHome=homeAtNight&&publishedNightHomeCurrent(game.workers[0],homeAtNight)?nightHomeRecoveryOwner(homeAtNight):null;
     const cropLoss=cropWaveSubmissionLoss?.retired?cropWaveSubmissionLoss:null;
@@ -5490,14 +5505,25 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        nav.serviceRaidConnectivityDemand?.();stepsExecuted=i+1;
        return stepsExecuted<steps&&!residency().missing.length;
      };
-     // A batch is an optimization. Give the next native request the same
-     // publication it would have seen with individually dispatched steps.
+     // A simulation-only request can be resolved at the native step,
+     // without splitting the command into graphical publications.
      const continueBatch=i=>{
        if(!completeStep(i))return false;
        if(game.raid&&game.raid.animals===activeCropWave&&!game.pauses.length&&!game.result)
          motionDemand=nativeProduction?.motionDemand();
        return !motionDemand;
      };
+     async function continueAfterAdmission(first){
+       motionDemand=null;
+       await nativeProduction.wake();
+       // A spatial rejection may start a peer. This is a local native
+       // transaction, never a presentation request or a future time step.
+       let pending;
+       while((pending=nativeProduction.pendingAnimalAdmission()))await pending.promise;
+       const {fault}=nativeProduction.status();
+       if(closed||fault)throw Error(fault??'Native authority closed during admission');
+       return runSteps(first);
+     }
      let recoveryCut=null,centerMotionPublication=null,pendingRuinRecovery=false,gateMotionRecoveryCut=null,carryRaidRecoveryCut=null,pendingFlightRecoveryCut=null,nightHomeRecoveryCut=null;
      const strike=centerStrikeEndpoint();
      const successor=centerStrikeSuccessor();
@@ -5640,13 +5666,17 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
              return;
            }
            if(continueBatch(i))return runSteps(i+1);
+           if(motionDemand&&presentation==='none')return continueAfterAdmission(i+1);
          });
-         if(!continueBatch(i))break;
+         if(!continueBatch(i)){
+           if(motionDemand&&presentation==='none')return continueAfterAdmission(i+1);
+           break;
+         }
        }
      };
      async function restoreWaveBeforeAdvance(){
-       // Only programs acquired at the disk cut owe a new Draw before time
-       // can advance. Requests that were already pending keep their bodies.
+       // Reconstruct acquired programs at the saved clock. Only the legacy
+       // presentation protocol needs an intermediate publication per binding.
        for(;;){
          const binding=savedWaveOrder.map(id=>nativeProduction.unpublishedAnimalMotion(id,sequence)).find(Boolean);
          if(binding){
@@ -5655,9 +5685,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
            if(!expected||ref.kind!==(expected.mode==='strike'?27:26)||binding.attackId!==expected.attackId||
               (expected.mode==='retreat')!==(ref.purpose==='retreat')||ref.worldBoundary.effectiveTime!==coldCropWave.at)
              throw Error('Saved wave gained a different program');
-           stepsExecuted=0;
-           centerMotionPublication={version:1,kind:ref.kind,actorId:ref.actorId,...(ref.kind===27?{attackId:binding.attackId}:{}),worldBoundary:ref.worldBoundary,remainingSeconds:command.seconds};
-           return;
+           if(presentation==='draw'){
+             stepsExecuted=0;
+             centerMotionPublication={version:1,kind:ref.kind,actorId:ref.actorId,...(ref.kind===27?{attackId:binding.attackId}:{}),worldBoundary:ref.worldBoundary,remainingSeconds:command.seconds};
+             return;
+           }
          }
          if(savedWaveOrder.every(waveProgramAcquired))break;
          const result=await nativeProduction.wake();
