@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {animalSpec} from '../src/simulation/rules.js';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -201,6 +202,9 @@ test('a late viewer receives current native programs and a slow rig never delays
  // can be queued in the port. The next one must skip directly to the live cut.
  const next=await submit({...step,steps:5});
  assert(next.elapsed>first.elapsed);
+ // Unchanged motion does not require an update after half a second.
+ // Pause while the first packet is still unread to require an immediate anchor.
+ const pause=await submit({kind:'pause',reason:'menu'});
  const received=[],faults=[],loaded=new Set();
  let release,late,disposed=false;
  port2.addEventListener('message',({data})=>received.push(data));
@@ -228,7 +232,8 @@ test('a late viewer receives current native programs and a slow rig never delays
   assert.fail('Viewer missed the latest publication '+JSON.stringify(view.status()));
  }
  await until(()=>release&&view.status().elapsed===next.elapsed);
- assert.equal(received[1].sequence,next.sequence);
+ assert.equal(received[1].sequence,pause.sequence);
+ assert.equal(received[1].paused,true);
  const route=received[0].actors.find(a=>a.program?.reference.kind===26);
  const sample=view.sample(route.id,received[1].anchorMs);
  assert(sample.age>0);
@@ -237,13 +242,12 @@ test('a late viewer receives current native programs and a slow rig never delays
  clockNode.value=sample.age;
  const current=motion.sample(sampleAt());
  assert(Math.hypot(current.x-start.x,current.z-start.z)>.1);
- assert.equal(view.sample(route.id,received[1].anchorMs+600000).elapsed,sample.reference.endTime);
- await submit({kind:'pause',reason:'menu'});
- await until(()=>received.at(-1)?.paused);
+
  const paused=received.at(-1);
  assert.equal(view.sample(route.id,paused.anchorMs+600000).elapsed,paused.elapsed);
  await submit({kind:'resume',reason:'menu'});
  await until(()=>!received.at(-1)?.paused);
+ assert.equal(view.sample(route.id,received.at(-1).anchorMs+600000).elapsed,sample.reference.endTime);
  const events=[];
  for(let i=0;i<10&&!late.signal.aborted;i++){
   const result=await submit({...step,steps:5});
@@ -381,4 +385,39 @@ test('the first advance resumes a civil gate crossing, closes the leaf and permi
  }
  assert(crossed&&paused&&closed&&worked&&idle);
  assert.equal(authority.nativeIntentProductionStatus().fault,null);
+});
+
+test('a sheltered raid can approach, strike twice and retire inside a batch without any publication round trip',{timeout:90000},async t=>{
+ const saved=disk('sabana714-d1-two-paid-workers-before-home');
+ const {authority,dispatch}=await simulation(saved);
+ t.after(()=>authority.dispose());
+ await dispatch({kind:'setNavigationView',view:savedNativeAuthorityOptions(saved).navigationView});
+ const events=[];
+ let state;
+ const advance=async seconds=>{
+  const r=await dispatch({...step,seconds,steps:256,nightFastForward:true});
+  assert.equal(r.stepsExecuted,256);
+  assert.equal(r.motionDemand,undefined);
+  assert.equal(r.centerMotionPublication,undefined);
+  assert.deepEqual(r.residency.missing,[]);
+  assert.equal(authority.nativeIntentProductionStatus().phase,'idle');
+  state=JSON.parse(r.snapshot);
+  events.push(...r.events);
+  return r.events;
+ };
+ for(let i=0;i<8&&!state?.raid;i++)await advance(.1);
+ assert(state.raid&&state.workers.every(w=>w.status==='home'));
+ const [animal]=state.raid.animals;
+ assert.equal(animal.hitsRemaining,2);
+ const center=state.structures.find(s=>s.kind==='center');
+ // One long command must permit all legal successors, even with no other
+ // command, observer, receipt, frame or clock message between them.
+ const batch=await advance(.2);
+ const hits=batch.filter(e=>e.type==='AnimalLogicalHit');
+ assert.equal(new Set(hits.map(e=>e.attackId)).size,2);
+ assert.equal(hits.length,2);
+ assert.equal(batch.filter(e=>e.type==='AnimalRetreating'&&e.targetId===animal.id).length,1);
+ assert.equal(state.structures.find(s=>s.id===center.id).hp,center.hp-2*animalSpec(animal.species).structure_hit_damage);
+ assert.equal(events.filter(e=>e.type==='RaidEnded').length,1);
+ assert.equal(state.raid,null);
 });

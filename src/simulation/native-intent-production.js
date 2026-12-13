@@ -61,10 +61,10 @@ export function createNativeIntentProduction({state,planner,presentation='draw',
   }
   return null;
  }
- function next(onlyActor=null){
+ function next(onlyActor=null,attempted=null){
   for(const actorId of rejectedRuins.keys())if(!state.workers.some(w=>w.id===actorId&&w.nativeRouteAdmission==='native-action'))rejectedRuins.delete(actorId);
-  const animal=nextAnimal(onlyActor,onlyActor===null?blockedCropActors:null);
-  return animal??nextWorker(onlyActor);
+  const blocked=attempted??(onlyActor===null?blockedCropActors:null);
+  return nextAnimal(onlyActor,blocked)??nextWorker(onlyActor,attempted);
  }
  function nextWorker(onlyActor,attempted=null){
   const workers=state.workers,start=onlyActor===null?(workers.findIndex(w=>w.id===last?.actorId)+1)%Math.max(1,workers.length):0;
@@ -284,7 +284,7 @@ export function createNativeIntentProduction({state,planner,presentation='draw',
     }
     // A stationary peer can block the first restored Retreat before the
     // clock has resumed. Try each other owner once at this publication.
-    if(request.kind==='animal-crop-route'&&result.status==='blocked'&&state.raid?.animals.length>1){
+    if(!detached&&request.kind==='animal-crop-route'&&result.status==='blocked'&&state.raid?.animals.length>1){
      blockedCropActors.add(request.actorId);tryCropPeer=true;
     }
     if(wakeKey!==undefined&&['unsupported','blocked'].includes(result.status))rejectedRuins.set(request.actorId,wakeKey);else rejectedRuins.delete(request.actorId);
@@ -406,31 +406,22 @@ export function createNativeIntentProduction({state,planner,presentation='draw',
  }
  // Service the native requests at this clock before consuming the next
  // logical step. A blocked actor cannot keep its peers from advancing.
- function settleWorkers(){
-  if(presentation!=='none'||!state.workers.length||quiescence||!terrainReady())return;
+ function settleStep(){
+  if(presentation!=='none'||quiescence||!terrainReady())return;
   if(closed||fault)throw Error(fault??'Native production closed');
-  if(active)return active.promise.then(settleWorkers);
-  const first=nextWorker(null);
+  if(active)return active.promise.then(settleStep);
+  const first=next();
   if(!first)return;
   return (async()=>{
    const attempted=new Set();
-   for(let request=first;request;request=nextWorker(null,attempted)){
+   for(let request=first;request;request=next(null,attempted)){
     attempted.add(request.actorId);
     await dispatch(null,request);
     if(closed||fault)throw Error(fault??'Native production closed');
    }
   })();
  }
- function afterPublication(){
-  if(presentation==='draw')return wake();
-  // Local worker admissions belong to the enclosing command. Never start a
-  // second worker transaction in the background after returning its snapshot.
-  if(!active&&state.raid){
-   const animal=nextAnimal(null,state.elapsed===blockedCropBoundary?blockedCropActors:null);
-   if(animal)return dispatch(null,animal);
-  }
- }
- return {wake,afterPublication,settleWorkers,quiesce,resume,isQuiesced:receipt=>!closed&&!fault&&quiescence?.settled===true&&quiescence.receipt===receipt,
+ return {wake,settleStep,quiesce,resume,isQuiesced:receipt=>!closed&&!fault&&quiescence?.settled===true&&quiescence.receipt===receipt,
  // Reacquiring the saved leases changes 'last' without spending a live
  // turn. Keep the pending cursor separate from the publication receipt.
  restoreAnimalTurn(id){restoredTurn=id??null;},

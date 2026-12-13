@@ -5534,30 +5534,17 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
      };
      // A simulation-only request can be resolved at the native step,
      // without splitting the command into graphical publications.
-     let localWorkers;
      const continueBatch=i=>{
        const more=completeStep(i);
        if(presentation==='none'){
-         const settled=nativeProduction?.settleWorkers();
-         localWorkers=settled?.then(()=>more);
-         if(localWorkers)return false;
+         const settled=nativeProduction?.settleStep();
+         return settled?settled.then(()=>more?runSteps(i+1):undefined):more;
        }
        if(!more)return false;
        if(game.raid&&game.raid.animals===activeCropWave&&!game.pauses.length&&!game.result)
          motionDemand=nativeProduction?.motionDemand();
        return !motionDemand;
      };
-     async function continueAfterAdmission(first){
-       motionDemand=null;
-       await nativeProduction.wake();
-       // A spatial rejection may start a peer. This is a local native
-       // transaction, never a presentation request or a future time step.
-       let pending;
-       while((pending=nativeProduction.pendingAnimalAdmission()))await pending.promise;
-       const {fault}=nativeProduction.status();
-       if(closed||fault)throw Error(fault??'Native authority closed during admission');
-       return runSteps(first);
-     }
      let recoveryCut=null,centerMotionPublication=null,pendingRuinRecovery=false,gateMotionRecoveryCut=null,carryRaidRecoveryCut=null,pendingFlightRecoveryCut=null,nightHomeRecoveryCut=null;
      const strike=centerStrikeEndpoint();
      const successor=centerStrikeSuccessor();
@@ -5699,15 +5686,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
              recoveryCut={version:1,holdId:lossClaim.holdId,worldBoundary:acquired.boundary,remainingSeconds};
              return;
            }
-           if(continueBatch(i))return runSteps(i+1);
-           if(localWorkers)return localWorkers.then(more=>more?runSteps(i+1):undefined);
-           if(motionDemand&&presentation==='none')return continueAfterAdmission(i+1);
+           const continuation=continueBatch(i);
+           return continuation===true?runSteps(i+1):continuation||undefined;
          });
-         if(!continueBatch(i)){
-           if(localWorkers)return localWorkers.then(more=>more?runSteps(i+1):undefined);
-           if(motionDemand&&presentation==='none')return continueAfterAdmission(i+1);
-           break;
-         }
+         const continuation=continueBatch(i);
+         if(continuation!==true)return continuation||undefined;
        }
      };
      async function restoreWaveBeforeAdvance(){
@@ -6206,7 +6189,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
     }else if(command.kind!=='snapshot')throw TypeError('Unknown simulation command');
     if(presentation==='none'&&nativeProduction&&command.kind!=='advance'){
      admitPendingNativeBirths();
-     const settlement=nativeProduction.settleWorkers();
+     const settlement=nativeProduction.settleStep();
      if(settlement)return settlement.then(publishResult);
     }
     return publishResult();
@@ -6426,7 +6409,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
     // The publication containing the last restored assignment is also
     // the first eligible source for the ordinary pending requests.
     if(restoringWave&&coldCropWave.version>=4&&savedWaveOrder.every(waveProgramAcquired))finishWaveRestore();
-    hasPublishedSnapshot=true;if(coldWaveTerrainPublication===null)nativeProduction?.afterPublication();
+    hasPublishedSnapshot=true;if(coldWaveTerrainPublication===null&&presentation==='draw')nativeProduction?.wake();
     if(checkpointPause)pausedRecoveryEnabled=true;
     const restorableAdvance=command.kind==='advance'&&!terrainCheckpoint&&!projectedPaths&&!nativeBoundaryPending&&
       !resident.missing.length&&civilShieldPhysicsAvailable()&&!nativeStructurePreparation&&!nativeResidencyAdvance&&

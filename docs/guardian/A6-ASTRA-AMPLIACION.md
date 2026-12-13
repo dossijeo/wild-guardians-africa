@@ -1031,3 +1031,36 @@ lectura de fases de W32 en NVIDIA. Sin cambios binarios.
 oleadas aún influía el final del lote en la solicitud del siguiente movimiento
 animal. Siguen abiertos el cliente gráfico habitual, los cruces más complejos,
 cierres con varios cuerpos, mutaciones y la presentación pasiva de trabajadores.
+
+## W34 · El siguiente movimiento nace en el paso de simulación
+
+**Caso reproducible.** En `tests/native-simulation-without-draw.test.js`,
+el caso `a sheltered raid` parte de `sabana714-d1-two-paid-workers-before-home`.
+Con los dos trabajadores a cubierto y dos cargas de ataque disponibles se
+ejecuta una sola orden de 256 pasos de 0,2 s. Al cargar los dos módulos de
+76b024976 la orden daba cero impactos. El animal dependía del final del lote
+para solicitar la siguiente acción. Con la corrección se registran dos
+identidades de ataque distintas, la reducción de vida del centro conforme
+al catálogo, una retirada y un único fin de incursión. Los 256 pasos se
+completan sin un visor, intercambio de recursos ni publicación intermedia.
+
+**Cambio.** En el perfil autónomo, `settleStep` usa el mismo selector de
+solicitudes nativas para animales y trabajadores. Cada actor puede intentarlo
+una vez por paso. Una negativa espacial deja turno a los demás. Se retiran
+`afterPublication`, `settleWorkers` y la continuación exclusiva de oleadas
+`continueAfterAdmission`. Permanecen la validación física, el reloj del juego
+y las comprobaciones del objetivo, los costes y las cuotas.
+
+**Presentación.** En Gran Río la primera entrega ya contiene los tres actores.
+La prueba retiene esa entrega, ejecuta medio segundo y pide una pausa. Al
+leerla, el siguiente mensaje contiene la pausa vigente. El rig lento se
+descarta si termina después de invalidarse el golpe. La prueba WebGPU de
+`tools/guardian/audit-astra-motion.mjs` en Edge con NVIDIA Turing volvió a
+muestrear marcha y golpe con 100 ms de separación sobre un solo paquete,
+con ocho impactos en la partida y sin errores. Se miden fases del shader.
+La ruta habitual de la aplicación aún conserva la espera de preparación
+gráfica, incluida la de oleadas. Sigue pendiente conectar el visor pasivo
+a los modelos completos y retirar esas esperas en el cliente de juego.
+
+Pasaron 41 controles de simulación, producción y visor, seis de pausa y el
+build WebGPU Worker. Sin cambios en los binarios WASM.
