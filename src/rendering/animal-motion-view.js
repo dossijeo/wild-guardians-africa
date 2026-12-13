@@ -5,7 +5,7 @@ import {floorFloat32} from './float32-time.js';
 // The consumer acknowledges a decoded roster, never a pipeline or a frame.
 // Each immutable program can outlive several clock anchors. A superseded
 // preparation cannot become visible, even if its loader ignores cancellation.
-export function createAnimalMotionView(port,{prepare,onError=console.error,onChange=()=>{}}){
+export function createAnimalMotionView(port,{prepare,onError=console.error,onChange=()=>{},onRoster=null}){
  let actors=new Map(),serial=0,sequence=-1,elapsed=-1,closed=false;
  function retire(slot){
   slot.controller.abort();
@@ -20,6 +20,7 @@ export function createAnimalMotionView(port,{prepare,onError=console.error,onCha
   port.close();
   for(const {slot} of actors.values())if(slot)retire(slot);
   actors.clear();
+  onRoster?.([],elapsed);
  }
  function fail(error){close();onError(error);}
  async function load(slot){
@@ -30,7 +31,7 @@ export function createAnimalMotionView(port,{prepare,onError=console.error,onCha
    if(!resource)throw Error('Missing motion resource');
    slot.resource=resource;
    onChange();
-  }catch(error){if(!signal.aborted)onError(error);}
+  }catch(error){if(!signal.aborted){slot.failed=true;onError(error);}}
  }
  function receive(packet){
   if(packet?.kind==='motionClosed'){close();return;}
@@ -53,6 +54,7 @@ export function createAnimalMotionView(port,{prepare,onError=console.error,onCha
      pending.push(slot);
     }else slot=actors.get(id)?.slot;
     const r=slot?.program.reference;
+    if(!program&&actors.get(id)?.pose.species!==pose.species)throw Error('Motion program changed species');
     if(!r||id!=='animal-'+r.actorId||bodyId!==r.bodyId||ticket!==r.worldBoundary.ticket||
        packet.elapsed<r.worldBoundary.effectiveTime||packet.elapsed>=r.endTime)
      throw Error('Missing or obsolete animal motion program');
@@ -65,12 +67,23 @@ export function createAnimalMotionView(port,{prepare,onError=console.error,onCha
   for(const [id,{slot}] of actors)if(slot&&next.get(id)?.slot!==slot)retire(slot);
   actors=next;serial=packet.serial;sequence=packet.sequence;elapsed=packet.elapsed;
   port.postMessage({kind:'motionReceived',serial});
+  if(onRoster)onRoster(Array.from(actors.values(),row=>({...row.pose,reference:row.slot?.program.reference})),elapsed);
   for(const slot of pending)load(slot);
   onChange();
  }
  port.onmessage=({data})=>{try{receive(data);}catch(error){fail(error);}};
  port.onmessageerror=()=>fail(Error('Motion publication unreadable'));
  return {close,status:()=>({closed,serial,sequence,elapsed,count:actors.size}),
+  // Terrain can be replaced without a new authority message. Retire that
+  // material immediately. A failed load retries only on explicit resync.
+  refresh(id,retry=false){
+   const row=actors.get(id),slot=row?.slot;
+   if(!slot||!(slot.failed&&retry||slot.resource?.valid?.()===false))return false;
+   retire(slot);
+   row.slot={program:slot.program,controller:new AbortController(),resource:null};
+   load(row.slot);
+   return true;
+  },
   sample(id,absoluteNow=performance.timeOrigin+performance.now()){
    const row=actors.get(id);
    if(!row)return null;

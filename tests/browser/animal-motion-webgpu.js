@@ -11,7 +11,7 @@ import url from '../../src/world/wild-engine/spatial-savanna.wasm?url';
 
 // Sample two animation phases on the device while the simulation receives no
 // further commands. The renderer is deliberately created after the advance.
-export async function auditMotion(snapshot){
+export async function auditMotion(snapshot,rig=false){
  const options=savedNativeAuthorityOptions(snapshot);
  const client=createSimulationAuthorityClient({...options,session:'motion',snapshot,presentation:'none',dynamicPhysics:true});
  const submit=command=>client.submit(command).result;
@@ -39,6 +39,10 @@ export async function auditMotion(snapshot){
  const device=renderer.backend.device;
  const errors=[];
  device.addEventListener('uncapturederror',e=>errors.push(e.error.message));
+ if(rig){
+  try{return await auditRig({cold:rig==='cold',ground,world,submit,step,renderer,terrain,manifest,residency,errors,snapshot,port2});}
+  finally{client.dispose();terrain.dispose();residency.dispose();material.dispose();world.dispose();renderer.dispose();}
+ }
  const target=new T.RenderTarget(8,8,{type:T.FloatType,depthBuffer:false});
  const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,10);
  camera.position.z=2;
@@ -90,7 +94,145 @@ export async function auditMotion(snapshot){
  }
 }
 
+async function auditRig({cold,ground,world,submit,step,renderer,terrain,manifest,residency,errors,snapshot,port2}){
+ const [{createWebGpuAnimalRoster},{createWebGpuAnimalBank},{createWebGpuPipelineAdmission},banks,{createWebGpuBeastStyle}]=await Promise.all([
+  import('../../src/rendering/webgpu-animal-roster.js'),import('../../src/rendering/webgpu-animal-bank.js'),
+  import('../../src/rendering/webgpu-pipeline-admission.js'),import('../../src/rendering/baked-walk-catalog.js'),import('../../src/rendering/webgpu-beast-toon.js')]);
+ const scene=new T.Scene(),camera=new T.OrthographicCamera(-2,2,2,-2,.05,30);
+ const sun=new T.DirectionalLight(0xfff0cc,1.3);
+ sun.position.set(6,9,3);
+ scene.add(sun,new T.HemisphereLight(0xe4f6ff,0xd4be9e,1.5));
+ const target=new T.RenderTarget(256,256);
+ renderer.setClearColor(0,0);
+ renderer.setRenderTarget(target);
+ const state=JSON.parse(snapshot);
+ const style=createWebGpuBeastStyle({renderer,light:sun});
+ style.update(state);
+ const fail=e=>errors.push(String(e?.stack??e));
+ const packages=Object.fromEntries(state.raid.animals.map(a=>[a.species,'/content/character-preview/'+a.species+'/package.json']));
+ const assets=createWebGpuAnimalBank({renderer,packages,materialStyle:style,onTextureError:fail});
+ const admission=createWebGpuPipelineAdmission({scene,camera,renderer,onFatal:fail});
+ const bank=banks.createBakedWalkBank({renderer,privateUpload:true});
+ const animalRunBank=banks.createBakedWalkBank({renderer,load:banks.loadBakedAnimalRunAsset,privateUpload:true});
+ const animalAttackBank=banks.createBakedAnimalAttackBank({renderer});
+ const packets=[];
+ port2.addEventListener('message',({data})=>packets.push(data));
+ let release,loads=0;
+ const stalled=new Promise(resolve=>{release=resolve;});
+ const roster=createWebGpuAnimalRoster({scene,residency,state,renderer,pipelineAdmission:admission,
+  assetBank:{...assets,async acquire(species){loads++;await stalled;return assets.acquire(species);}},
+  bakedWalkBank:bank,bakedRunBank:animalRunBank,bakedAttackBank:animalAttackBank,onError:fail,onBakedWalkError:(_,e)=>fail(e),
+  motionFeed:{port:port2,prepareTerrain:p=>terrain.prepareAnimalCrop(p,{terrainManifest:manifest})}});
+ async function until(fn){
+  for(let i=0;i<3500;i++){
+   if(errors.length)throw Error(errors.join(', '));
+   if(fn())return;
+   await new Promise(resolve=>setTimeout(resolve,10));
+  }
+  throw Error('No observed rig '+JSON.stringify({loads,status:roster.status(),packets:packets.length}));
+ }
+ try{
+  await until(()=>loads>0);
+  const a=packets[0];
+  const route=a.actors.find(p=>p.program?.reference.kind===26);
+  const strike=a.actors.find(p=>p.program?.reference.kind===27);
+  const moved=await submit({...step,steps:1});
+  if(!(moved.elapsed>a.elapsed)||roster.status().ready!==0)throw Error('Slow rig held the clock');
+  const pause=await submit({kind:'pause',reason:'menu'});
+  await until(()=>packets.at(-1)?.sequence===pause.sequence);
+  let groundPixels=null;
+  if(!cold){
+   // The world renders while actors are still unavailable.
+   camera.position.set(route.x,15,route.z+2);
+   camera.lookAt(route.x,0,route.z);
+   renderer.render(ground,camera);
+   const base=await renderer.readRenderTargetPixelsAsync(target,0,0,256,256);
+   groundPixels=base.reduce((n,v,i)=>n+Number(i%4===3&&v>127),0);
+   if(!groundPixels||roster.status().ready!==0)throw Error('World did not render independently');
+  }
+  release();
+  await until(()=>[route,strike].every(row=>roster.observedMotion(row.id)));
+  const paused=packets.at(-1);
+  const actorIds=[route.id,strike.id];
+  const frames=[];
+  async function draw(id,at){
+   const actor=roster.get(id);
+   roster.tick(at-performance.timeOrigin);
+   const p=actor.root.position;
+   camera.position.set(p.x+5,p.y+2,p.z+5);
+   camera.lookAt(p.x,p.y+.6,p.z);
+   camera.updateMatrixWorld(true);
+   renderer.setRenderTarget(target);
+   renderer.render(scene,camera);
+   const pixels=await renderer.readRenderTargetPixelsAsync(target,0,0,256,256);
+   const coverage=pixels.reduce((n,v,i)=>n+Number(i%4===3&&v>127),0);
+   if(coverage<100||!actor.root.visible)throw Error('Empty frame '+id+' '+coverage);
+   const undo=actor.preparePick(),ray=new T.Raycaster();
+   let picked=0,overlap=0;
+   try{
+    const meshes=[];
+    actor.root.traverseVisible(node=>{if(node.isMesh)meshes.push(node);});
+    for(let y=8;y<256;y+=16)for(let x=8;x<256;x+=16){
+     ray.setFromCamera(new T.Vector2((x+.5)/128-1,1-(y+.5)/128),camera);
+     if(ray.intersectObjects(meshes,false).length){picked++;if(pixels[(y*256+x)*4+3]>127)overlap++;}
+    }
+   }finally{undo();}
+   if(!picked||overlap<picked*.95)throw Error('Pick mismatch '+JSON.stringify({id,picked,overlap,coverage}));
+   return {pixels,coverage,picked,overlap};
+  }
+  const original=roster.get(strike.id).root;
+  if(cold&&renderer.info.calls!==0)throw Error('Renderer was not cold');
+  const pausedFrames=[];
+  for(const id of actorIds)pausedFrames.push(await draw(id,paused.anchorMs));
+  const resumed=await submit({kind:'resume',reason:'menu'});
+  await until(()=>packets.at(-1)?.sequence===resumed.sequence);
+  const anchor=packets.at(-1).anchorMs;
+  for(const [i,id] of actorIds.entries()){
+   const first=await draw(id,anchor);
+   const second=await draw(id,anchor+100);
+   const delta=(x,y)=>x.pixels.reduce((n,v,j)=>n+Number(j%4===3&&Math.abs(v-y.pixels[j])>64),0);
+   const still=delta(first,pausedFrames[i]),moving=delta(first,second);
+   if(still>8||moving<10)throw Error('Invalid silhouette '+JSON.stringify({id,still,moving}));
+   frames.push({id,kind:roster.observedMotion(id).kind,species:a.actors.find(p=>p.id===id).species,coverage:first.coverage,still,moving,picks:[first.picked,first.overlap,second.picked,second.overlap]});
+  }
+  // Replace only the render mesh, without advancing or resending the program.
+  const mesh=manifest.chunks.find(c=>c.cx===Math.floor((route.x+24)/48)&&c.cz===Math.floor((route.z+24)/48));
+  world.core.selectChunk(mesh.cx,mesh.cz);
+  residency.replace(world.core.chunkPayload(),++mesh.revision,manifest.epoch);
+  const old=roster.get(route.id).root,received=packets.length;
+  roster.tick(anchor-performance.timeOrigin);
+  if(roster.observedMotion(route.id))throw Error('Stale ground retained');
+  await until(()=>roster.observedMotion(route.id)?.worldBoundary.ticket===route.ticket);
+  if(roster.get(route.id).root!==old||packets.length!==received)throw Error('Ground replacement required a new rig or packet');
+  const rebound=await draw(route.id,anchor);
+  if(rebound.coverage!==frames[0].coverage)throw Error('Pose lost on equivalent terrain');
+  const events=[];
+  for(let i=0;i<12&&!events.some(e=>e.type==='AnimalLogicalHit');i++)events.push(...(await submit(step)).events);
+  await until(()=>!roster.observedMotion(strike.id)||roster.observedMotion(strike.id).worldBoundary.ticket!==strike.ticket);
+  const stopped=await submit({kind:'pause',reason:'menu'});
+  await until(()=>packets.at(-1)?.sequence===stopped.sequence);
+  const next=packets.at(-1).actors.find(p=>p.id===strike.id);
+  if(!next?.ticket||next.ticket===strike.ticket)throw Error('No successor '+JSON.stringify(next));
+  await until(()=>roster.observedMotion(next.id)?.worldBoundary.ticket===next.ticket);
+  if(roster.get(next.id).root!==original||next.bodyId!==strike.bodyId)throw Error('Lost original rig');
+  const successorFrame=await draw(next.id,packets.at(-1).anchorMs);
+  const successor={id:next.id,previous:strike.ticket,current:next.ticket,kind:roster.observedMotion(next.id).kind,
+   body:next.bodyId,picked:successorFrame.picked,overlap:successorFrame.overlap,coverage:successorFrame.coverage};
+  await submit({kind:'resume',reason:'menu'});
+  for(let i=0;i<120&&!events.some(e=>e.type==='RaidEnded');i++)events.push(...(await submit({...step,steps:8})).events);
+  await until(()=>roster.status().count===0);
+  const hits=events.filter(e=>e.type==='AnimalLogicalHit').length;
+  if(loads!==a.actors.length||hits!==8||events.filter(e=>e.type==='RaidEnded').length!==1)throw Error('Incomplete raid or duplicate rig');
+  await renderer.backend.device.queue.onSubmittedWorkDone();
+  if(errors.length)throw Error(errors.join(', '));
+  return {vendor:renderer.backend.device.adapterInfo?.vendor,loads,groundPixels,frames,rebound:rebound.coverage,successor,hits,packets:packets.length,elapsedAtLoad:paused.elapsed,errors};
+ }finally{
+  release();roster.dispose();banks.closeBakedWalkResources({bank,animalRunBank,animalAttackBank,admission});
+  style.dispose();target.dispose();
+ }
+}
+
 self.onmessage=async({data})=>{
- try{postMessage({result:await auditMotion(data)});}
+ try{postMessage({result:await auditMotion(data.snapshot,data.rig)});}
  catch(error){postMessage({error:error.stack||String(error)});}
 };

@@ -54,6 +54,6 @@ try{
    worker.postMessage(data);
   }),
   new Promise((_,reject)=>setTimeout(()=>reject(Error('Motion audit timed out')),90000))
- ]),snapshot);
+ ]),{snapshot,rig:process.argv.includes('--cold-rig')?'cold':process.argv.includes('--rig')});
  console.log(JSON.stringify(result,null,2));
 }finally{await browser?.close();await server.close();}

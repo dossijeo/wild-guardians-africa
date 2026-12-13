@@ -4668,6 +4668,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
        const {id,species,status,x,z}=animal,bodyId=nativeBodies.id(id);
        if(!bodyId)throw Error('Native animal lacks a body');
        actors.push({id,species,status,bodyId,x,z,yaw:animal.heading??0,phase:animal.motionPhase??0,
+         ...(status==='attacking'?{attackId:animal.attackId,animation:animal.animation,attackDuration:animal.attackDuration,attackRemaining:animal.attackRemaining}:{}),
          program:planner.animalMotionProgram(id,bodyId,game.elapsed)});
       }
       return {sequence,elapsed:game.elapsed,paused:clock.paused,rate:clock.rate,anchorMs:performance.timeOrigin+performance.now(),

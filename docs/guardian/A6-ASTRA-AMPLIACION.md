@@ -1064,3 +1064,48 @@ a los modelos completos y retirar esas esperas en el cliente de juego.
 
 Pasaron 41 controles de simulación, producción y visor, seis de pausa y el
 build WebGPU Worker. Sin cambios en los binarios WASM.
+
+## W35 · Modelos originales en el visor pasivo
+
+El canal de W32 llega a `createWebGpuAnimalRoster` por la opción `motionFeed`.
+La carga del cuerpo pertenece al visor y dura mientras se conserve su identidad.
+La variante del material pertenece al programa. Una invalidación retira la
+variante y permite usar el mismo cuerpo para el siguiente movimiento. Reponer
+un trozo del suelo puede volver a preparar el material localmente. El visor
+usa el mismo montaje de clips, shader y transformación de selección que la vía
+con preparación previa. La vía pasiva deja especies, objetivos, costes y
+validez del ataque en la autoridad. El estado inicial incluye los datos de
+la animación de ataque para el intervalo de carga.
+
+**Prueba física.** [Lecturas del dispositivo](performance/astra-animal-motion-rig.json)
+en Edge, Worker WebGPU con NVIDIA y Worker de simulación. Ejecución con
+`node tools/guardian/audit-astra-motion.mjs --rig` y `--cold-rig`. En Gran Río
+se mantiene cerrada la carga de los tres modelos mientras el reloj avanza
+de 452,50 a 452,60 s. Con la escena activa se dibujan 65.536 píxeles de
+terreno en ese intervalo. En frío se exige que el primer dibujo de modelos
+parta de cero llamadas de render previas. En ambos controles el paso de pausa
+a reanudación a igual edad conserva las siluetas. Con un avance de 100 ms
+sobre el mismo mensaje cambian 3.123 píxeles de marcha y 571 de ataque.
+La prueba cuenta cambios de alfa superiores a 64 sobre 255. En cada recorrido
+187 de 187 rayos con impacto coinciden con píxeles cubiertos, incluidos 35 del
+ataque siguiente del cuerpo 3. El cambio de malla de terreno mantiene 15.827
+píxeles cubiertos sin otro mensaje. La partida termina con tres cargas de
+modelo, ocho impactos, un fin de incursión y cero cuerpos residentes.
+
+**Regresiones encontradas.** En frío se registraron 12 llamadas de dibujo y
+66.780 triángulos con lectura vacía en el primer cuadro. Un borrado de la
+textura dejaba el fallo. En Three r180, `compileAsync` y el primer dibujo
+compartían el identificador 1 de actualización de uniformes. El ensayo aislado
+separó esas identidades y recuperó el primer cuadro. 9c91d917a aísla solo la
+compilación inicial de color y restituye el identificador antes de esperar,
+sin modificar contadores ni gastar un dibujo. La prueba de Nodes reproduce
+la colisión y comprueba la recuperación incluso tras una excepción. 1b9af242d
+restituyó el diagnóstico de preparación retenida que ocho controles de la vía
+gráfica exigían tras W33. Pasaron 310/310 controles de admisión y Draw remoto,
+113/113 de simulación y modelos y el build WebGPU Worker. Sin cambios WASM.
+
+**Alcance.** Estos controles usan el roster del juego con render WebGPU
+directo. No cubren la grabación y reproducción remota del cliente habitual,
+el menú Continuar, la pérdida real del dispositivo ni las poses de física.
+Queda integrar la conexión en el cliente y sustituir las esperas que aún
+dependen de Draw. La cadencia observada en esta prueba dirigida no acredita FPS.

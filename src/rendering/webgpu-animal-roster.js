@@ -1,6 +1,7 @@
 import {int,uniform} from 'three/tsl';
 import {copyNativeShieldCropStop,sameNativeShieldCropStop,copyNativeShieldCropExpiry,sameNativeShieldCropExpiry} from '../world/native-shield-world.js';
 import {attachNativeSourcePresentation} from './native-source-presentation.js';
+import {createAnimalMotionView} from './animal-motion-view.js';
 import {animalProgramClips,createAnimalProgramMotion} from './animal-program-motion.js';
 import {createNativeStationaryGpuTransform} from './native-stationary-gpu-transform.js';
 import {centerSurvivesStrikes,guardianRetreatWitness,nativeAnimalCropPublicationMatches,nativeFarmBirthRetreatAtOrigin,nativeRetreatBudgetAllowed,nativeCenterPresentationActor,nativeDamagedGatePresentation,nativePendingNightCenterMatches,nativeShelteredCropRaid,nativeShelteredPressureWave,nativeShelteredWaveCenter,nativeWaveApproachRetirement,nativeWaveCropLossRetirement,nativeWaveCropReservationRetirement,nativeWaveRetreatStop} from '../simulation/raids.js';
@@ -26,8 +27,12 @@ import {Quaternion,Raycaster,Vector3} from 'three';
 // Reconciles only confirmed roster changes; model preparation never mutates
 // simulation state. A pending creation cancelled by a later publication cannot
 // reappear when its resources finally finish loading.
-export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBank,pipelineAdmission=null,resourceRegistry=null,bakedWalk=null,bakedWalkBank=null,bakedRunBank=null,bakedAttackBank=null,bakedWalkSpecies=null,confirmedClock=null,experimentalHistoricalMotion=null,experimentalProvisionalFall=false,provisionalBakedFall=false,loadProvisionalFalls=()=>import('./baked-beast-fallbacks.js').then(m=>m.loadBakedFalls()),onlyActorId=null,walkRetryDelay=5000,historicalDiagnostics=import.meta.env?.DEV===true,onError=()=>{},onBakedWalkError=()=>{},onReady=()=>{},onSelectableChange=()=>{},onNativeCropStrikeRetired=()=>{},onNativeCropInterrupted=()=>{},createAnimal=createWebGpuConfirmedAnimal}={}){
+export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBank,motionFeed=null,pipelineAdmission=null,resourceRegistry=null,bakedWalk=null,bakedWalkBank=null,bakedRunBank=null,bakedAttackBank=null,bakedWalkSpecies=null,confirmedClock=null,experimentalHistoricalMotion=null,experimentalProvisionalFall=false,provisionalBakedFall=false,loadProvisionalFalls=()=>import('./baked-beast-fallbacks.js').then(m=>m.loadBakedFalls()),onlyActorId=null,walkRetryDelay=5000,historicalDiagnostics=import.meta.env?.DEV===true,onError=()=>{},onBakedWalkError=()=>{},onReady=()=>{},onSelectableChange=()=>{},onNativeCropStrikeRetired=()=>{},onNativeCropInterrupted=()=>{},createAnimal=createWebGpuConfirmedAnimal}={}){
  if(!Number.isFinite(walkRetryDelay)||walkRetryDelay<0||typeof historicalDiagnostics!=='boolean'||typeof provisionalBakedFall!=='boolean'||typeof loadProvisionalFalls!=='function'||resourceRegistry!==null&&typeof resourceRegistry?.adopt!=='function'||!scene||!residency||!state||!assetBank||pipelineAdmission!==null&&typeof pipelineAdmission.prepare!=='function'||bakedWalkBank!==null&&(typeof bakedWalkBank.get!=='function'||!pipelineAdmission)||bakedRunBank!==null&&(typeof bakedRunBank.get!=='function'||!pipelineAdmission)||bakedAttackBank!==null&&(typeof bakedAttackBank.get!=='function'||!pipelineAdmission)||bakedWalkSpecies!==null&&(typeof bakedWalkSpecies!=='string'||!bakedWalkSpecies)||experimentalHistoricalMotion!==null&&(!experimentalHistoricalMotion||!experimentalHistoricalMotion.clock?.motionNode?.isNode||!pipelineAdmission||!bakedWalkBank)||typeof createAnimal!=='function'||typeof onError!=='function'||typeof onBakedWalkError!=='function'||typeof onReady!=='function')throw TypeError('Invalid animal roster');
+ if(motionFeed&&(!motionFeed.port||typeof motionFeed.prepareTerrain!=='function'||!bakedWalkBank||!bakedRunBank||!bakedAttackBank||
+   experimentalHistoricalMotion||onlyActorId!==null||confirmedClock||bakedWalk||bakedWalkSpecies!==null))
+   throw TypeError('Invalid animal motion feed');
+ const observed=motionFeed?{elapsed:state.elapsed,animals:[]}:null;
  const selectedIds=[...(experimentalHistoricalMotion?.actorIds??(experimentalHistoricalMotion?[experimentalHistoricalMotion.actorId]:[]))];if(selectedIds.some(id=>typeof id!=='string'||!id)||new Set(selectedIds).size!==selectedIds.length)throw TypeError('Invalid historical actor selection');
  const motionPool=experimentalHistoricalMotion&&import.meta.env?.VITE_WEBGPU_SHARED_MOTION_POOL==='true'?createConfirmedGpuMotionPool({renderer,clock:experimentalHistoricalMotion.clock}):null,phasePool=experimentalHistoricalMotion&&import.meta.env?.VITE_WEBGPU_SHARED_PHASE_POOL==='true'?createConfirmedGpuPhasePool({renderer,clock:experimentalHistoricalMotion.clock}):null;
  const selectedSet=new Set(selectedIds),entries=new Map(),reconciling=new Set(),initialCropRigRequests=new Map(),provisional=new ProvisionalBeastImpact(),ray=new Raycaster(),origin=new Vector3(),down=new Vector3(0,-1,0);let closed=false,poses=new Map(),falls=null,loadingFalls=null,fallLoadError=null,historyRun=null,pendingHandoff=null,historicalPhysicalStarts=0,historicalPhysicalSamples=0,historicalPhysicalFinishes=0;
@@ -39,7 +44,7 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
  function activeBakedAction(actor,kind){return actor?.isBakedRunning?.()===true||kind==='stationary'&&actor?.isBakedAttacking?.()===true;}
  function deferredInCurrentEpoch(entry,kind,key){return entry[kind+'Deferred']&&entry[kind+'DeferredKey']===key&&entry[kind+'DeferredEpoch']===(entry.admissionEpoch??0);}
  function deferAction(entry,kind,key,epoch){entry[kind+'Deferred']=true;entry[kind+'DeferredKey']=key;entry[kind+'DeferredEpoch']=epoch;}
- function requestBakedWalk(id,entry){if(entry.cropOwner||entry.cropStopOwner)return;
+ function requestBakedWalk(id,entry){if(observed||entry.cropOwner||entry.cropStopOwner)return;
   if(entry.bakeFailed&&entry.bakeFailedStatus===entry.lastStatus||deferredInCurrentEpoch(entry,'bake',entry.lastStatus)||!bakedWalkBank||bakedWalkSpecies!==null&&entry.species!==bakedWalkSpecies||entry.bakeInstalled||entry.bakePending||entry.bakeLoading)return;
   const current=()=>!closed&&entries.get(id)===entry&&!entry.controller.signal.aborted&&!!entry.actor;
   if(!entry.bakeResource){entry.bakeLoading=true;entry.bakeFailed=false;entry.bakeDeferred=false;const attemptStatus=entry.lastStatus,admissionEpoch=entry.admissionEpoch??0;entry.walkLoad=Promise.resolve().then(()=>bakedWalkBank.get(entry.species)).then(bake=>{if(current()){entry.bakeResource=bake;walkRetries.reset(id,entry);}}).catch(error=>{if(current()){if(error?.name==='AbortError')deferAction(entry,'bake',attemptStatus,admissionEpoch);else{entry.bakeFailed=true;entry.bakeFailedStatus=attemptStatus;walkRetries.enqueue(id,entry);onBakedWalkError(entry.species,error);}}}).finally(()=>{entry.bakeLoading=false;if(!current())return;if(entry.bakeResource||entry.bakeFailed&&entry.lastStatus!==attemptStatus)requestBakedWalk(id,entry);});return;}
@@ -48,13 +53,13 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
   entry.walkReady=Promise.resolve().then(async()=>{if(!current())return;if(typeof entry.actor.installBakedWalk!=='function')throw Error('Animal cannot install baked walking');const binding=entry.motionBinding??null;const safe=()=>current()&&!historyRun&&(entry.motionBinding??null)===binding&&!poses.has(id)&&!provisional.byTarget.has(id)&&!entry.actor?.isPhysical?.()&&!entry.actor?.isReconciling?.()&&!entry.actor?.isProvisionalFalling?.();if(!safe())throw new DOMException('Baked walking deferred','AbortError');if(await entry.actor.installBakedWalk(bake,{pipelineAdmission,signal:entry.controller.signal,motionBinding:binding,isCurrent:safe})!==true)throw new DOMException('Baked candidate was not published','AbortError');if(current()){entry.bakeInstalled=true;entry.bakeResource=null;onSelectableChange();}}).catch(error=>{if(current()){if(error?.name==='AbortError')deferAction(entry,'bake',attemptStatus,admissionEpoch);else{entry.bakeFailed=true;entry.bakeFailedStatus=attemptStatus;entry.bakeResource=null;onBakedWalkError(entry.species,error);}}}).finally(()=>{entry.bakePending=false;if(current()&&entry.bakeFailed&&entry.lastStatus!==attemptStatus)requestBakedWalk(id,entry);if(current()){requestBakedRun(id,entry);requestBakedAttack(id,entry);if(entry.bakeDeferred&&(entry.admissionEpoch??0)>admissionEpoch)retryDeferredActions(id,entry);}prepareLateHistoricalMotion(id,entry);});
  }
  function retryDeferredActions(id,entry){const blocked=!!historyRun||poses.has(id)||provisional.byTarget.has(id)||!!entry.actor?.isPhysical?.()||!!entry.actor?.isReconciling?.()||!!entry.actor?.isProvisionalFalling?.();if(entry.admissionBlocked===true&&!blocked)entry.admissionEpoch=(entry.admissionEpoch??0)+1;entry.admissionBlocked=blocked;if(!blocked){if(entry.bakeDeferred)requestBakedWalk(id,entry);if(entry.runDeferred)requestBakedRun(id,entry);if(entry.attackDeferred)requestBakedAttack(id,entry);}}
- function requestBakedRun(id,entry,preparingCrop=null){if(entry.cropOwner||entry.cropStopOwner||entry.cropPending&&entry.cropPending!==preparingCrop)return;
+ function requestBakedRun(id,entry,preparingCrop=null){if(observed||entry.cropOwner||entry.cropStopOwner||entry.cropPending&&entry.cropPending!==preparingCrop)return;
   const statusAllowsRun=()=>['entering','retreating'].includes(entry.entity?.status)||preparingCrop!==null&&entry.cropPending===preparingCrop;
   if(entry.runFailed&&entry.runFailedStatus===entry.lastStatus||deferredInCurrentEpoch(entry,'run',entry.lastStatus)||!bakedRunBank||bakedWalkSpecies!==null&&entry.species!==bakedWalkSpecies||entry.runInstalled||entry.runPending||entry.bakePending||entry.attackPending||!statusAllowsRun()||historyRun?.entries.has(id))return;if(entry.runDeferred&&(historyRun||poses.has(id)||provisional.byTarget.has(id)||entry.actor?.isPhysical?.()||entry.actor?.isReconciling?.()||entry.actor?.isProvisionalFalling?.()))return;entry.runPending=true;entry.runFailed=false;entry.runDeferred=false;const attemptStatus=entry.lastStatus,admissionEpoch=entry.admissionEpoch??0,current=()=>!closed&&entries.get(id)===entry&&!entry.controller.signal.aborted&&(!preparingCrop||entry.cropPending===preparingCrop)&&!!entry.actor;let downloaded=!!entry.runResource;entry.runReady=Promise.resolve().then(()=>entry.runResource??bakedRunBank.get(entry.species)).then(async bake=>{if(!current())return;downloaded=true;runRetries.reset(id,entry);entry.runResource=bake;if(typeof entry.actor.installBakedRun!=='function')throw Error('Animal cannot install baked running');const binding=entry.motionBinding??null;const safe=()=>current()&&!historyRun&&entry.lastStatus===attemptStatus&&statusAllowsRun()&&(entry.motionBinding??null)===binding&&!poses.has(id)&&!provisional.byTarget.has(id)&&!entry.actor?.isPhysical?.()&&!entry.actor?.isReconciling?.()&&!entry.actor?.isProvisionalFalling?.();if(!safe())throw new DOMException('Baked running deferred','AbortError');if(await entry.actor.installBakedRun(bake,{pipelineAdmission,signal:entry.controller.signal,motionBinding:binding,isCurrent:safe})!==true)throw new DOMException('Baked candidate was not published','AbortError');if(current()){entry.runInstalled=true;entry.runResource=null;onSelectableChange();}}).catch(error=>{if(current()){if(error?.name==='AbortError')deferAction(entry,'run',attemptStatus,admissionEpoch);else{entry.runFailed=true;entry.runFailedStatus=attemptStatus;entry.runResource=null;if(!downloaded)runRetries.enqueue(id,entry);onBakedWalkError(entry.species,error);}}}).finally(()=>{entry.runPending=false;if(current()&&(entry.runFailed||entry.runDeferred)&&entry.lastStatus!==attemptStatus)requestBakedRun(id,entry);if(current()){requestBakedAttack(id,entry);if(entry.bakeResource)requestBakedWalk(id,entry);if(entry.runDeferred&&(entry.admissionEpoch??0)>admissionEpoch)retryDeferredActions(id,entry);}prepareLateHistoricalMotion(id,entry);});}
  // Admission prepares the reusable clip for this rig. Its lifetime is the
  // actor/binding lifetime, not the strike which first demanded it. The actor's
  // update selects the current confirmed action and phase when admission ends.
- function requestBakedAttack(id,entry){if(entry.cropOwner||entry.cropStopOwner||entry.cropPending)return;
+ function requestBakedAttack(id,entry){if(observed||entry.cropOwner||entry.cropStopOwner||entry.cropPending)return;
   const entity=entry.entity,name=entity?.animation,attackId=entity?.attackId;if(deferredInCurrentEpoch(entry,'attack',attackId)||!bakedAttackBank||bakedWalkSpecies!==null&&entry.species!==bakedWalkSpecies||entity?.status!=='attacking'||typeof attackId!=='string'||!attackId||typeof name!=='string'||entry.attacksInstalled?.has(name)||entry.attackPending||entry.bakePending||entry.runPending||entry.motionPreparing||historyRun||entry.lastAttackAttempt===attackId&&!entry.attackDeferred)return;
   if(entry.attackDeferred&&(poses.has(id)||provisional.byTarget.has(id)||entry.actor?.isPhysical?.()||entry.actor?.isReconciling?.()||entry.actor?.isProvisionalFalling?.()))return;
   entry.attackPending=true;entry.attackDeferred=false;entry.lastAttackAttempt=attackId;const admissionEpoch=entry.admissionEpoch??0,current=()=>!closed&&entries.get(id)===entry&&!entry.controller.signal.aborted&&!!entry.actor;
@@ -387,9 +392,82 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
   if(!current())throw Error('Recovered animal is missing its stationary rig');
   return {root:actor.root,current};
  }
+ // Keep one rig per live body. A new program supersedes the old material
+ // locally, even while the asset bank is still loading that same rig.
+ async function prepareObserved(packet,signal){
+  const ref=packet.reference,id='animal-'+ref.actorId,entry=entries.get(id);
+  const check=()=>{
+   if(signal.aborted||closed||entries.get(id)!==entry||entry.entity?.bodyId!==ref.bodyId)
+    throw new DOMException('Animal no longer observed','AbortError');
+  };
+  check();
+  await entry.ready;check();
+  if(!entry.actor||!entry.bakeInstalled)throw Error('Observed animal lacks its original rig');
+  const support=await motionFeed.prepareTerrain(packet,signal);
+  check();
+  if(!support?.valid())throw Error('Observed animal lacks terrain support');
+  const clips=await programClips(entry.species,ref);
+  check();
+  const staged=stageProgram(entry.actor,ref,support,clips);
+  const {actor,binding,variant,meshes,clockNode}=staged;
+  let active=false,retired=false;
+  const valid=()=>!retired&&active&&binding.current()&&variant.current()&&support.valid();
+  function dispose(){
+   if(retired)return;
+   retired=true;
+   signal.removeEventListener('abort',dispose);
+   if(active){binding.detach();variant.deactivate();}
+   retireCrop(staged);
+  }
+  try{
+   check();
+   signal.addEventListener('abort',dispose,{once:true});
+   await pipelineAdmission.prepareAndPublish(actor.root,{signal,include:meshes,materialAlternatives:binding.materialAlternatives()},()=>{
+    check();
+    if(!support.valid()||!binding.canActivate()||!variant.valid())throw Error('Observed animal rig changed');
+    variant.activate();
+    try{binding.activate();}catch(error){variant.rollbackActivation();throw error;}
+    active=true;
+    onSelectableChange();
+   });
+   check();
+   if(!valid())throw Error('Observed program was not installed');
+   return {clockNode,valid,dispose};
+  }catch(error){dispose();throw error;}
+ }
+ function sampleObserved(now){
+  for(const [id,entry] of entries){
+   if(!entry.actor)continue;
+   const sample=view.sample(id,now);
+   if(sample?.resource)sample.resource.clockNode.value=sample.age;
+   else if(view.refresh(id))entry.actor.update();
+  }
+ }
+ // One shader, authored clip selection and picking transform for both delivery
+ // protocols. The observer never grants or validates a gameplay action.
+ function programClips(species,ref){
+  return ref.kind===26?Promise.all([bakedWalkBank.get(species),bakedRunBank.get(species)]):
+   Promise.all([bakedAttackBank.get(species,animalProgramClips(ref)[0])]);
+ }
+ function stageProgram(actor,ref,support,clips,oldBinding=null,getPickAge){
+  const id='animal-'+ref.actorId,travel=ref.kind===26,names=animalProgramClips(ref);
+  let variant,binding,motion;
+  try{
+   const anchor=actor.root.getWorldPosition(new Vector3()),q=actor.root.getWorldQuaternion(new Quaternion()),yaw=Math.atan2(2*(q.w*q.y+q.x*q.z),1-2*(q.y*q.y+q.z*q.z));
+   if(!travel&&(clips[0]?.meta.clip!==names[0]||Math.fround(clips[0].meta.duration)!==Math.fround(ref.duration)))throw Error('Animal strike changed its original clip');
+   const program=createAnimalProgramMotion(ref,support,{anchorPosition:anchor,anchorYaw:yaw,resourceRegistry,getPickAge});
+   const {phaseSource,sampleAt}=program;
+   motion=program.motion;
+   variant=actor.prepareNativeMotionVariant(phaseSource,{clipBakes:clips,clip:'Walking'});
+   const meshes=variant.materialAlternatives.map(v=>v.mesh),options={motion,getPickTime:sampleAt,meshes,materialAlternatives:variant.materialAlternatives,replicaSources:variant.replicaSources};
+   binding=oldBinding?oldBinding.prepareReplacement(options):bindWebGpuActorMotion({root:actor.root,renderer,actorId:id,resourceRegistry,staged:true,...options});
+   return {actor,variant,motion,binding,meshes,clockNode:program.clockNode};
+  }catch(error){binding?.dispose();variant?.dispose();motion?.dispose();throw error;}
+ }
  async function prepareAnimalCrop(packet,support,{signal,getPickAge,recovery=null,encounterRetreat=null}){
   const ref=packet.reference,id='animal-'+ref.actorId,entry=entries.get(id),previous=entry?.cropOwner,travel=ref.kind===26;
   const center=ref.purpose==='center',gate=ref.purpose==='gate',wall=ref.purpose==='wall',targetId=(center||gate||wall?'structure-':'plant-')+ref.targetId;
+  if(observed)throw Error('Observed animals do not accept preparation requests');
   const names=animalProgramClips(ref),key=travel?'nativeAnimalCropRouteBinding':'nativeAnimalCropStrikeBinding';
   const heldApproach=encounterRetreat?.approach;
   const recoveredWaveStrike=()=>center&&!travel&&recovery?.cropWaveId&&recovery.cropWaveId===state.raid?.id&&
@@ -475,15 +553,10 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
    oldBinding=entry.motionBinding;oldMotion=entry.motion;
    const actor=entry.actor;if(!actor?.root?.visible||!entry.bakeInstalled||entry.runPending||entry.bakePending||entry.motionPreparing)
      throw Error('Animal crop has no stable original walking rig');
-   const clips=travel?await Promise.all([bakedWalkBank.get(entry.species),bakedRunBank.get(entry.species)]):[await bakedAttackBank.get(entry.species,names[0])];check();
-   const anchor=actor.root.getWorldPosition(new Vector3()),q=actor.root.getWorldQuaternion(new Quaternion()),yaw=Math.atan2(2*(q.w*q.y+q.x*q.z),1-2*(q.y*q.y+q.z*q.z));
-   if(!travel&&(clips[0]?.meta.clip!==names[0]||Math.fround(clips[0].meta.duration)!==Math.fround(ref.duration)))throw Error('Animal strike changed its original clip');
-   const program=createAnimalProgramMotion(ref,support,{anchorPosition:anchor,anchorYaw:yaw,resourceRegistry,getPickAge});
-   const {phaseSource,sampleAt}=program;
-   motion=program.motion;
-   variant=actor.prepareNativeMotionVariant(phaseSource,{clipBakes:clips,clip:'Walking'});
-   const meshes=variant.materialAlternatives.map(v=>v.mesh),options={motion,getPickTime:sampleAt,meshes,materialAlternatives:variant.materialAlternatives,replicaSources:variant.replicaSources};
-   binding=oldBinding?oldBinding.prepareReplacement(options):bindWebGpuActorMotion({root:actor.root,renderer,actorId:id,resourceRegistry,staged:true,...options});
+   const clips=await programClips(entry.species,ref);check();
+   const staged=stageProgram(actor,ref,support,clips,oldBinding,getPickAge);
+   ({variant,binding,motion}=staged);
+   const {meshes}=staged;
    const cropWaveId=shelteredWave()?state.raid.id??null:null;
    owner={actor,binding,motion,variant,support,proof:null,cropWaveId};
    const valid=()=>current()&&(activated?binding.current()&&variant.current():variant.valid()&&binding.canActivate());
@@ -514,12 +587,13 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
 
  function remove(id,entry){entry.cropPending?.cancel?.();releaseCropOwner(entry);if(entry.cropStopOwner){retireCrop(entry.cropStopOwner);entry.cropStopOwner=null;entry.motion=null;entry.motionBinding=null;}walkRetries.cancel(id);runRetries.cancel(id);reconciling.delete(entry);entry.motionPreparing?.controller.abort();if(historyRun?.entries.has(id))historyRun.invalid=true;finishTarget(id);onSelectableChange();entries.delete(id);entry.entity=null;entry.controller.abort();releaseRosterMotion(entry,pipelineAdmission);releaseRosterActor(entry.actor,pipelineAdmission);disposePendingRosterActor(entry,pipelineAdmission);}
  function sync(){
-  if(closed)return;const desired=new Map();for(const entity of state.raid?.animals??[]){if(entity.status==='gone'||onlyActorId!==null&&entity.id!==onlyActorId)continue;if(typeof entity.id!=='string'||!entity.id||desired.has(entity.id))throw Error('Invalid confirmed animal roster');desired.set(entity.id,entity);}
-  for(const [id,entry] of entries){const entity=desired.get(id);if(!entity||entity.species!==entry.species){
+  if(closed)return;const desired=new Map();for(const entity of observed?.animals??state.raid?.animals??[]){if(entity.status==='gone'||onlyActorId!==null&&entity.id!==onlyActorId)continue;if(typeof entity.id!=='string'||!entity.id||desired.has(entity.id))throw Error('Invalid confirmed animal roster');desired.set(entity.id,entity);}
+  for(const [id,entry] of entries){const entity=desired.get(id);if(!entity||entity.species!==entry.species||observed&&entry.entity.bodyId!==entity.bodyId){
     const owner=entry.cropOwner,reference=owner?.proof?.reference;remove(id,entry);
     if(!entity&&reference?.purpose==='retreat'&&state.elapsed>=reference.endTime)onNativeCropStrikeRetired(reference,owner.cropWaveId);
   }}
-  for(const [id,entity] of desired){let entry=entries.get(id);if(entry){const statusChanged=entry.lastStatus!==entity.status;entry.lastStatus=entity.status;entry.entity=entity;
+  for(const [id,entity] of desired){let entry=entries.get(id);if(entry){const sameProgram=observed&&entity.reference&&entity.reference===entry.entity.reference;const statusChanged=entry.lastStatus!==entity.status;entry.lastStatus=entity.status;entry.entity=entity;
+    if(observed){if(!sameProgram||view.refresh(id,true))entry.actor?.update();continue;}
     const proof=entry.cropOwner?.proof,route=proof?.reference,impact=entity.magicImpact;
     if(route?.kind===26&&(!route.purpose||route.purpose==='retreat')&&entry.cropOwner.cropWaveId===state.raid.id){
      const stop=nativeWaveCropReservationRetirement(state,entity,route)??nativeWaveCropLossRetirement(state,entity,route);
@@ -566,7 +640,7 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
     // A requested route at birth can share the first rig ticket with both
     // clip meshes. Unrequested crop actors keep the late admission path.
     const center=state.structures?.find(s=>s.id===entry.entity.targetId&&s.kind==='center');
-    const nocturnalLocomotion=!selectedBake&&bakedWalkBank&&(bakedWalkSpecies===null||entry.species===bakedWalkSpecies)&&
+    const nocturnalLocomotion=!observed&&!selectedBake&&bakedWalkBank&&(bakedWalkSpecies===null||entry.species===bakedWalkSpecies)&&
      entry.entity.status==='entering'&&state.raid?.daytime===false;
     const prepareWalking=nocturnalLocomotion&&nativeCenterPresentationActor(state,entry.entity);
     const prepareWaveLocomotion=nocturnalLocomotion&&bakedRunBank&&(
@@ -575,9 +649,9 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
     const walking=prepareWalking||prepareWaveLocomotion?Promise.resolve().then(()=>bakedWalkBank.get(entry.species)).catch(()=>null):null;
     if(prepareWalking)void walking.then(bake=>{preparedWalk=bake;});
     const running=prepareWaveLocomotion?Promise.resolve().then(()=>bakedRunBank.get(entry.species)).catch(()=>null):null;
-    const loadInitialBakedLocomotion=prepareWaveLocomotion?()=>loadInitialCropRigBakes(id,entry,walking,running):null;
-    const actor=await createAnimal({scene,residency,state,renderer,actorId:id,assetBank,bakedWalk:selectedBake,readInitialBakedWalk:prepareWalking?()=>preparedWalk:null,loadInitialBakedLocomotion,confirmedClock:experimentalHistoricalMotion?.clock??confirmedClock,phaseSource:entry.phase??null,resourceRegistry,experimentalPoseReconciliation:experimentalProvisionalFall,reconcileImpactPose:experimentalProvisionalFall||provisionalBakedFall,getEntity:()=>entry.entity,getPose:()=>poses.get(id)??null,getProvisional:(animal,elapsed)=>provisional.sample(animal,elapsed,{holdUntilPhysical:true}),getFalls:()=>falls,onPhysical:()=>finishTarget(id),signal:entry.controller.signal});
-    if((prepareWalking||prepareWaveLocomotion)&&actor.hasBakedWalking?.()===true)entry.bakeInstalled=true;
+    const loadInitialBakedLocomotion=observed?async()=>({walk:await bakedWalkBank.get(entry.species)}):prepareWaveLocomotion?()=>loadInitialCropRigBakes(id,entry,walking,running):null;
+    const actor=await createAnimal({scene,residency,state:observed??state,renderer,actorId:id,assetBank,bakedWalk:selectedBake,readInitialBakedWalk:prepareWalking?()=>preparedWalk:null,loadInitialBakedLocomotion,confirmedClock:experimentalHistoricalMotion?.clock??confirmedClock,phaseSource:entry.phase??null,resourceRegistry,experimentalPoseReconciliation:experimentalProvisionalFall,reconcileImpactPose:experimentalProvisionalFall||provisionalBakedFall,getEntity:()=>entry.entity,getPose:()=>poses.get(id)??null,getProvisional:(animal,elapsed)=>provisional.sample(animal,elapsed,{holdUntilPhysical:true}),getFalls:()=>falls,onPhysical:()=>finishTarget(id),signal:entry.controller.signal});
+    if((observed||prepareWalking||prepareWaveLocomotion)&&actor.hasBakedWalking?.()===true)entry.bakeInstalled=true;
     if(prepareWaveLocomotion&&actor.bakedRunningMeshes?.().length)entry.runInstalled=true;
     // At a stationary center-route birth, admit the authored Walking material.
     // A confirmed moving trace can still request the historical transform later.
@@ -631,5 +705,12 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
  function cancelHistoricalMotion(){if(!historyRun)return;for(const value of historyRun.physical)if(entries.get(value.id)===value.entry&&value.entry.actor){const index=discreteHistoricalPhysicsSample(value.samples,experimentalHistoricalMotion.clock.elapsed);value.entry.actor.setHistoricalPose(value.samples[index].poses[0]);value.entry.actor.clearHistoricalPose();}for(const value of historyRun.installed){if(['moving','starting'].includes(value.kind))value.entry.motion.cancelAtStart();if(value.phaseSamples)value.entry.phase.reset();}const cancelled=historyRun;historyRun=null;for(const [id,entry] of cancelled.entries){entry.admissionEpoch=(entry.admissionEpoch??0)+1;if(entry.bakeResource)requestBakedWalk(id,entry);retryDeferredActions(id,entry);}}
  function setHistoricalActors(next){if(closed||historyRun)throw Error('Historical selection is busy');if(!Array.isArray(next)||next.some(id=>typeof id!=='string'||!id)||new Set(next).size!==next.length)throw TypeError('Invalid historical actor selection');selectedIds.splice(0,selectedIds.length,...next);selectedSet.clear();for(const id of next)selectedSet.add(id);for(const [id,entry] of entries){if(!selectedSet.has(id))entry.motionPreparing?.controller.abort();else prepareLateHistoricalMotion(id,entry);}}
  function canBeginImpact(command){if(closed||command?.kind!=='castAttack'||typeof command.id!=='string'||!command.id||typeof command.targetId!=='string'||!command.targetId||provisional.byCommand.has(command.id))return false;const animal=state.raid?.animals.find(a=>a.id===command.targetId),pose=poses.get(animal?.id);return !!entries.get(animal?.id)?.actor&&attackTargetAvailable(state,animal)&&!(pose&&pose.visualTransition!=='recovery-exit')&&!provisional.byTarget.has(animal.id);}
- return {waitInitialCenterRouteRig,sync,nativeCropLease,nativeCropReference,hasNativeCropOwner,initialCropRouteRig,guardianRecoveryExitPending,restoreGuardianInterruption,currentGuardianInterruption,prepareAnimalCrop,prepareRecoveredCrop,prepareRecoveredStationaryCrop,prepareShieldCropStop,prepareCenterRuinStrike,prepareCropTerrainRetention,canBeginImpact,prepareProvisionalFalls(){if(closed||!provisionalBakedFall)return false;requestFalls();return true;},...(experimentalHistoricalMotion?{setHistoricalActors,historicalActorIds:()=>[...selectedIds],prepareHistoricalMotion,startHistoricalMotion,historicalMotionCurrent,canFinishHistoricalMotion,finishHistoricalMotion,historicalBoundaryCommitted,abortHistoricalMotion,cancelHistoricalMotion}:{}),...(import.meta.env?.DEV?{bindMotion(actorId,motion,renderer,getPickTime){const entry=entries.get(actorId);if(closed||!entry?.actor||entry.motionBinding)throw Error('Actor motion binding unavailable');const binding=bindWebGpuActorMotion({root:entry.actor.root,renderer,motion,actorId,getPickTime});entry.motionBinding=binding;return {dispose(){if((entry.motionBinding??null)===binding)entry.motionBinding=null;binding.dispose();}};}}:{}),beginImpact(command,{startedAt}={}){if(closed||historyRun)return false;const animal=state.raid?.animals.find(a=>a.id===command?.targetId),pose=poses.get(animal?.id);if(!entries.get(animal?.id)?.actor||!attackTargetAvailable(state,animal)||pose&&pose.visualTransition!=='recovery-exit')return false;const started=provisional.begin(command,state,ground,null,{startedAt});if(started){onSelectableChange();if(experimentalProvisionalFall||provisionalBakedFall)requestFalls();}return started;},resolveImpact(id,accepted){if(closed||accepted)return;const item=provisional.byCommand.get(id);if(!item)return;provisional.end(id);onSelectableChange();entries.get(item.targetId)?.actor?.update();},validatePoses(next){for(const [id,pose] of next)entries.get(id)?.actor?.validatePose(pose);},setPoses(next){if(closed)throw Error('Animal roster disposed');poses=next;},...(historicalDiagnostics?{auditHistoricalRejection(){const copy=value=>value?{actorId:value.id,detail:value.detail,preview:structuredClone(value.preview)}:null;return {latest:copy(lastHistoricalRejection),event:copy(lastHistoricalEventRejection)};}}:{}),...(import.meta.env?.DEV?{auditPoseForQa(id){return entries.get(id)?.actor?.auditPoseForQa?.()??null;}}:{}),get(id){return entries.get(id)?.actor??null;},first(){for(const entry of entries.values())if(entry.actor)return entry.actor;return null;},tick(now){if(closed)return;if(historyRun&&!historyRun.invalid)for(const value of historyRun.physical){const index=discreteHistoricalPhysicsSample(value.samples,experimentalHistoricalMotion.clock.elapsed);if(index!==value.index){value.entry.actor.setHistoricalPose(value.samples[index].poses[0]);historicalPhysicalSamples++;value.index=index;}}assetBank.tick(now);const visited=reconciling.size&&provisional.byCommand.size?new Set():null;for(const entry of reconciling){visited?.add(entry);entry.actor?.update();}for(const item of provisional.byCommand.values()){const entry=entries.get(item.targetId);if(entry&&!visited?.has(entry))entry.actor?.update();}},status(){let ready=0,visible=0,physicalApplied=0,bakedWalking=0,provisionalFalling=0,physical=0;for(const pose of poses.values())if(pose.visualTransition!=='recovery-exit')physical++;for(const entry of entries.values())if(entry.actor){ready++;if(entry.actor.root?.visible)visible++;if(entry.actor.isPhysical?.())physicalApplied++;if(entry.actor.isBakedWalking?.())bakedWalking++;if(entry.actor.isProvisionalFalling?.())provisionalFalling++;}return {closed,...(historicalDiagnostics?{lastHistoricalStartRejection}:{}),motionPool:motionPool?.status()??null,phasePool:phasePool?.status()??null,count:entries.size,ready,visible,pending:entries.size-ready,physical,physicalApplied,bakedWalking,provisionalFalling,fallsReady:!!falls,fallLoadError,provisionalImpacts:provisional.byCommand.size,historicalPhysical:{starts:historicalPhysicalStarts,samples:historicalPhysicalSamples,finishes:historicalPhysicalFinishes,active:historyRun?.physical.length??0}};},dispose(){if(closed)return;closed=true;walkRetries.dispose();runRetries.dispose();poses.clear();provisional.clear();reconciling.clear();for(const [id,entry] of entries)remove(id,entry);motionPool?.dispose();phasePool?.dispose();assetBank.dispose();}};
+ const view=observed?createAnimalMotionView(motionFeed.port,{prepare:prepareObserved,onError,
+  onRoster(poses,elapsed){
+   observed.elapsed=elapsed;
+   observed.animals=poses.map(p=>({...p,heading:p.yaw,motionPhase:p.phase}));
+   sync();
+  }
+ }):null;
+ return {...(view?{observedMotion:id=>view.sample(id)?.reference??null}:{}),waitInitialCenterRouteRig,sync,nativeCropLease,nativeCropReference,hasNativeCropOwner,initialCropRouteRig,guardianRecoveryExitPending,restoreGuardianInterruption,currentGuardianInterruption,prepareAnimalCrop,prepareRecoveredCrop,prepareRecoveredStationaryCrop,prepareShieldCropStop,prepareCenterRuinStrike,prepareCropTerrainRetention,canBeginImpact,prepareProvisionalFalls(){if(closed||!provisionalBakedFall)return false;requestFalls();return true;},...(experimentalHistoricalMotion?{setHistoricalActors,historicalActorIds:()=>[...selectedIds],prepareHistoricalMotion,startHistoricalMotion,historicalMotionCurrent,canFinishHistoricalMotion,finishHistoricalMotion,historicalBoundaryCommitted,abortHistoricalMotion,cancelHistoricalMotion}:{}),...(import.meta.env?.DEV?{bindMotion(actorId,motion,renderer,getPickTime){const entry=entries.get(actorId);if(closed||!entry?.actor||entry.motionBinding)throw Error('Actor motion binding unavailable');const binding=bindWebGpuActorMotion({root:entry.actor.root,renderer,motion,actorId,getPickTime});entry.motionBinding=binding;return {dispose(){if((entry.motionBinding??null)===binding)entry.motionBinding=null;binding.dispose();}};}}:{}),beginImpact(command,{startedAt}={}){if(closed||historyRun)return false;const animal=state.raid?.animals.find(a=>a.id===command?.targetId),pose=poses.get(animal?.id);if(!entries.get(animal?.id)?.actor||!attackTargetAvailable(state,animal)||pose&&pose.visualTransition!=='recovery-exit')return false;const started=provisional.begin(command,state,ground,null,{startedAt});if(started){onSelectableChange();if(experimentalProvisionalFall||provisionalBakedFall)requestFalls();}return started;},resolveImpact(id,accepted){if(closed||accepted)return;const item=provisional.byCommand.get(id);if(!item)return;provisional.end(id);onSelectableChange();entries.get(item.targetId)?.actor?.update();},validatePoses(next){for(const [id,pose] of next)entries.get(id)?.actor?.validatePose(pose);},setPoses(next){if(closed)throw Error('Animal roster disposed');poses=next;},...(historicalDiagnostics?{auditHistoricalRejection(){const copy=value=>value?{actorId:value.id,detail:value.detail,preview:structuredClone(value.preview)}:null;return {latest:copy(lastHistoricalRejection),event:copy(lastHistoricalEventRejection)};}}:{}),...(import.meta.env?.DEV?{auditPoseForQa(id){return entries.get(id)?.actor?.auditPoseForQa?.()??null;}}:{}),get(id){return entries.get(id)?.actor??null;},first(){for(const entry of entries.values())if(entry.actor)return entry.actor;return null;},tick(now){if(closed)return;if(observed)sampleObserved(performance.timeOrigin+now);if(historyRun&&!historyRun.invalid)for(const value of historyRun.physical){const index=discreteHistoricalPhysicsSample(value.samples,experimentalHistoricalMotion.clock.elapsed);if(index!==value.index){value.entry.actor.setHistoricalPose(value.samples[index].poses[0]);historicalPhysicalSamples++;value.index=index;}}assetBank.tick(now);const visited=reconciling.size&&provisional.byCommand.size?new Set():null;for(const entry of reconciling){visited?.add(entry);entry.actor?.update();}for(const item of provisional.byCommand.values()){const entry=entries.get(item.targetId);if(entry&&!visited?.has(entry))entry.actor?.update();}},status(){let ready=0,visible=0,physicalApplied=0,bakedWalking=0,provisionalFalling=0,physical=0;for(const pose of poses.values())if(pose.visualTransition!=='recovery-exit')physical++;for(const entry of entries.values())if(entry.actor){ready++;if(entry.actor.root?.visible)visible++;if(entry.actor.isPhysical?.())physicalApplied++;if(entry.actor.isBakedWalking?.())bakedWalking++;if(entry.actor.isProvisionalFalling?.())provisionalFalling++;}return {closed,...(historicalDiagnostics?{lastHistoricalStartRejection}:{}),motionPool:motionPool?.status()??null,phasePool:phasePool?.status()??null,count:entries.size,ready,visible,pending:entries.size-ready,physical,physicalApplied,bakedWalking,provisionalFalling,fallsReady:!!falls,fallLoadError,provisionalImpacts:provisional.byCommand.size,historicalPhysical:{starts:historicalPhysicalStarts,samples:historicalPhysicalSamples,finishes:historicalPhysicalFinishes,active:historyRun?.physical.length??0}};},dispose(){if(closed)return;closed=true;view?.close();walkRetries.dispose();runRetries.dispose();poses.clear();provisional.clear();reconciling.clear();for(const [id,entry] of entries)remove(id,entry);motionPool?.dispose();phasePool?.dispose();assetBank.dispose();}};
 }
