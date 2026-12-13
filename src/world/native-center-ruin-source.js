@@ -62,7 +62,7 @@ export function centerSource(s){
      throw Error('Invalid center removal Home arrival');
  }
  if(wave){
-   const crop=r=>r.purpose===undefined&&'structure-'+r.centerId!==s.center;
+   const crop=r=>r.purpose===undefined;
    const surviving=r=>r.purpose==='center'?'structure-'+r.targetId!==s.center:crop(r);
    const travel=field==='retreat'?[route,...retreats]:retreats;
    const swings=field==='strike'?[route,...(strikes??[])]:strikes??[];

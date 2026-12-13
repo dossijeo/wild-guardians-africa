@@ -9,7 +9,7 @@ import {pendingWorkerRecoveryMatches} from '../world/native-pending-worker-recov
 import {flightRecoveryHomeCurrent} from '../simulation/worker-recovery.js';
 import {copyNativeAnimalCropReference,copyNativeAnimalCropProposal,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,nativeAnimalCropSuccessor} from '../world/native-animal-crop-resource.js';
 import {expiredShieldStrikeSubject} from '../simulation/expired-shield-strike-checkpoint.js';
-import {nativeAnimalCropPublicationMatches,nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativeFinishedStrikeSuccessorMatches,nativeGateCollapseSuccessor,nativePendingClosedGateApproachMatches,nativePendingNightCenterMatches,nativeRaidFlightWorker,nativeRetreatSubject,nativeShelteredPressureWave,nativeShelteredWaveCenter,savedMovingHomeFlightRetreat,savedRaidStrike} from '../simulation/raids.js';
+import {waveCropPaceSite,nativeAnimalCropPublicationMatches,nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativeFinishedStrikeSuccessorMatches,nativeGateCollapseSuccessor,nativePendingClosedGateApproachMatches,nativePendingNightCenterMatches,nativeRaidFlightWorker,nativeRetreatSubject,nativeShelteredPressureWave,nativeShelteredWaveCenter,savedMovingHomeFlightRetreat,savedRaidStrike} from '../simulation/raids.js';
 import {matchesNativeWaveBirthRetreat,nativeCropWaveCheckpoint,savedNativeWaveBirth,matchesNativeWaveWait} from '../simulation/native-crop-wave-checkpoint.js';
 import {nativeMotionPresentationMatches} from '../world/native-motion-presentation-match.js';
 import {copyNativeBarrierAdditionProposal,copyNativeBarrierAdditionReference,copyNativeBarrierAdditionAttestation,nativeBarrierAdditionOwners,nativeBarrierRemovalOwners,nativeBarrierAdditionPresentationMatches} from '../world/native-barrier-addition.js';
@@ -1150,7 +1150,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     if(cropWave?.stationary&&(!boundary||members.length||cropWave.unacquired||
        !departing&&!cropWave.waiting?.bodies.some(row=>row.loss)))throw Error('Invalid stationary crop wave source');
     const waveCenters=cropWave&&[...members.map(member=>member.ref),...cropWave.pending,
-      ...cropWave.finished.map(({proof})=>proof.reference)].filter(ref=>ref.purpose==='center');
+      ...cropWave.finished.map(({proof})=>proof.reference)].filter(ref=>ref.purpose==='center'||ref.purpose===undefined);
     const waveCurrent=()=>{
       if(!cropWave)return true;
       if(cropWave.completedShield)return completedShieldStrikeMatches(state,cropWave)&&
@@ -1178,6 +1178,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
         }))return false;
       }
       for(const ref of waveCenters){
+        if(ref.purpose===undefined){if(!waveCropPaceSite(state,ref))return false;continue;}
         const site=state.structures.find(s=>s.id==='structure-'+ref.centerId);
         if(!site||site.x!==ref.centerX||site.z!==ref.centerZ)return false;
         if(!nativeShelteredWaveCenter(state,site)){

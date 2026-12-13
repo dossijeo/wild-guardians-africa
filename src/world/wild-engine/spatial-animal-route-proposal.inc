@@ -15,7 +15,7 @@ static bool committedWaveStrikeLostCrop(const IntentState& s,const ActiveIntent&
     !intent.animalStrike||intent.animalStrike->source().get()!=&q||!liveAnimalWaveBody(s,q.actor,q.body)||
     s.targets.count(q.target))return false;
  const auto center=s.targets.find(q.center);
- return center!=s.targets.end()&&intactAttackCenter(center->second)&&
+ return center!=s.targets.end()&&wavePaceSite(s,q.actor,q.body,center->second)&&
    center->second.x==q.centerX&&center->second.z==q.centerZ;
 }
 static bool animalRouteRequestCurrent(const IntentState& s,const ActiveIntent& intent,bool requireShield=true){

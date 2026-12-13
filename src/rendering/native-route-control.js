@@ -736,7 +736,11 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
   function waveStopAllows(stop,request){
     if(request.purpose==='retreat')return true;
     if(stop.retreatOnly)return false;
-    return !stop.collapse||!!stop.lostCenter&&request.purpose==='center'&&!request.restore&&request.targetId!==stop.lostCenter;
+    // A collapsed site invalidates its lease, not the body's right to
+    // approach another destination. The caller verifies the exact pose.
+    return !stop.collapse||!!stop.lostCenter&&!request.restore&&
+      request.targetId!==stop.lostCenter&&request.centerId!==stop.lostCenter&&
+      (request.purpose==='center'||request.purpose===undefined);
   }
   function accept(event){
     if(closed)throw Error('Native route control is closed');

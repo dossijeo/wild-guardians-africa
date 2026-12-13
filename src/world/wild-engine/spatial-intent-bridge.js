@@ -3394,6 +3394,11 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       }
       const options={sharedCut:true,wave:true};
       const execution=live.mode===3?nativeAnimalCropStrikeExecution(animal.id,options):nativeAnimalCropRouteExecution(animal.id,options);
+      if(execution&&!live.purpose){
+        const ref=execution.binding.reference;
+        if(live.center!==ref.centerId||live.centerX!==ref.centerX||live.centerZ!==ref.centerZ||
+           live.targetX!==ref.targetX||live.targetZ!==ref.targetZ)return null;
+      }
       if(!execution)return null;
       executions.push(execution);
     }

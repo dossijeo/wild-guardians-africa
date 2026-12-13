@@ -9,7 +9,7 @@ import {matchesNativeWaveWait,savedNativeWaveBirth} from '../src/simulation/nati
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {ANIMAL_ACTIONS} from '../src/simulation/animal-actions-data.js';
 import {transact,rational} from '../src/simulation/money.js';
-import {canAttackCrop,planNight,nativeShelteredPressureWave,nativeWaveWaitRetreatWitness,nativeShelteredCropCenterSuccessor,nativeCenterRuinPriorStrikeMatches} from '../src/simulation/raids.js';
+import {nativeWaveApproachRetirement,waveCropPaceSite,nativeAnimalCropPublicationMatches,canAttackCrop,planNight,nativeShelteredPressureWave,nativeWaveWaitRetreatWitness,nativeShelteredCropCenterSuccessor,nativeCenterRuinPriorStrikeMatches} from '../src/simulation/raids.js';
 import {targetReservationKey} from '../src/simulation/raid-target-reservations.js';
 import {centerSource,centerRuinAnimalOwners,verifiesCenter} from '../src/world/native-center-ruin-source.js';
 import {createWorkerGameRuntime} from '../src/simulation/worker-game-runtime.js';
@@ -831,8 +831,8 @@ test('pressure may assign several bodies of the largest species without changing
  }finally{await run.close();}
 });
 
-for(const [seconds,steps,ruins,retainLost,stock=0,secondHp] of [[.1,8,true,false,75,140],[.1,8,true,false,75],[.1,8,true,true,75],[.8,1],[.1,8],[.1,10],[.1,8,true],[.1,8,true,true]])
-test(secondHp?'a center falls during leased crop routes and its attacker can return to a crop':stock&&retainLost?'a revoked strike clock cannot return alongside the same waiting body':stock?'a mixed wave transfers spent attackers from crops to two sites and leaves once':retainLost?'a revoked approach clock cannot stay active through a center ruin':ruins?'a lost approach and spent strikes keep their bodies through two ruins and the following wave':`a folded approach past a stationary peer releases the last crop and drains both waves (${steps} steps of ${seconds}s)`,async t=>{
+for(const [seconds,steps,ruins,retainLost,stock=0,secondHp,nearby] of [[.1,8,true,false,75,null,true],[.1,8,true,false,75,140],[.1,8,true,false,75],[.1,8,true,true,75],[.8,1],[.1,8],[.1,10],[.1,8,true],[.1,8,true,true]])
+test(nearby?'a crop route keeps its pacing circle when that center falls and the next strike uses the surviving site':secondHp?'a center falls during leased crop routes and its attacker can return to a crop':stock&&retainLost?'a revoked strike clock cannot return alongside the same waiting body':stock?'a mixed wave transfers spent attackers from crops to two sites and leaves once':retainLost?'a revoked approach clock cannot stay active through a center ruin':ruins?'a lost approach and spent strikes keep their bodies through two ruins and the following wave':`a folded approach past a stationary peer releases the last crop and drains both waves (${steps} steps of ${seconds}s)`,async t=>{
  let {field,chunkKeys}=await largePressureField();
  if(ruins){
   chunkKeys=[...chunkKeys,'3,3','4,3'];
@@ -840,12 +840,12 @@ test(secondHp?'a center falls during leased crop routes and its attacker can ret
   transact(field.ledger,'qa-second-capital',rational(3000));
   // Vary stock after the pressure roll. Keep the actual crops alive during
   // placement so the purchase and all following routes use the same world.
-  const selected=new Set(field.plants.filter(p=>p.alive&&Math.hypot(p.x-47,p.z+8)>12).slice(0,stock));
+  const selected=new Set(field.plants.filter(p=>p.alive&&(nearby||Math.hypot(p.x-47,p.z+8)>12)).slice(0,stock));
   assert.equal(selected.size,stock);
   for(const p of field.plants)if(!selected.has(p))p.alive=false;
   const shop=await nativeProductionAuthority(field,{chunkKeys,navigationView});
   try{
-   const buy=await shop.command({kind:'placeStructure',id:'second',structure:{kind:'center',x:47,z:-8,yaw:0}});
+   const buy=await shop.command({kind:'placeStructure',id:'second',structure:{kind:'center',x:nearby?83:47,z:nearby?16:-8,yaw:0}});
    assert.equal(buy.value,true,buy.rejection);
    field=deserialize(buy.snapshot);
    assert.equal(Number(field.ledger.entries.second.n),-800);
@@ -887,8 +887,13 @@ test(secondHp?'a center falls during leased crop routes and its attacker can ret
    const cut=result.centerMotionPublication;
    remainder=cut?.remainingSeconds??0;
    if(cut){
-    assert(ruins&&cut.kind===4&&cut.worldBoundary.effectiveTime===result.elapsed);
-    assert(remainder>=0&&remainder<interval);
+    if(nearby&&cut.kind!==4){
+     const owner=run.records.find(r=>r.committed&&r.cropBinding?.reference.worldBoundary.ticket===cut.worldBoundary?.ticket)?.cropBinding;
+     assert(owner&&owner.reference.actorId===cut.actorId&&owner.reference.kind===cut.kind&&
+       [26,27].includes(cut.kind)&&owner.reference.worldBoundary.effectiveTime===cut.worldBoundary.effectiveTime&&
+       cut.worldBoundary.effectiveTime<=result.elapsed&&(cut.kind!==27||owner.attackId===cut.attackId),JSON.stringify(cut));
+    }else assert(ruins&&cut.kind===4&&cut.worldBoundary.effectiveTime===result.elapsed,JSON.stringify(cut));
+    assert(remainder>=0&&(remainder<interval||nearby&&cut.kind!==4&&remainder===interval),JSON.stringify(cut));
    }
    assert(result.stepsExecuted>=(remainder?0:1)&&result.stepsExecuted<=count-(remainder?1:0));
    advances++;executed+=result.stepsExecuted;
@@ -921,11 +926,21 @@ test(secondHp?'a center falls during leased crop routes and its attacker can ret
     if(stock&&event.type==='StructureRuined'&&!survivingSite){
      const s=JSON.parse(result.snapshot);
      if(s.structures[0].status==='ruined'&&s.structures[1].status==='intact'){
-      assert(nativeShelteredCropCenterSuccessor(s,s.raid.animals.find(a=>a.status!=='gone')));
+      if(nearby){
+       const source=run.records.find(row=>row.kind==='center-ruin').resources.nativeCenterRuin;
+       const owners=centerRuinAnimalOwners(source).filter(p=>p.reference.purpose===undefined);
+       for(const [kind,site] of [[26,s.structures[0]],[27,s.structures[1]]]){
+        const owner=owners.find(p=>p.reference.kind===kind&&waveCropPaceSite(s,p.reference)===site);
+        assert(owner,JSON.stringify(owners.map(o=>[o.reference.kind,o.reference.centerId])));
+        assert(nativeAnimalCropPublicationMatches(s,owner));
+        for(const patch of [{centerX:site.x+1},{centerZ:site.z+1},{centerId:0}])
+         assert.equal(nativeAnimalCropPublicationMatches(s,{...owner,reference:{...owner.reference,...patch}}),false);
+       }
+      }else assert(nativeShelteredCropCenterSuccessor(s,s.raid.animals.find(a=>a.status!=='gone')));
       survivingSite=true;
      }
     }
-    if(stock&&!secondHp&&event.cropLossWait&&event.type==='AnimalRetreating'){
+    if(stock&&!secondHp&&!nearby&&event.cropLossWait&&event.type==='AnimalRetreating'){
      const s=JSON.parse(result.snapshot),animal=s.raid.animals.find(a=>a.id===event.targetId);
      assert(nativeWaveWaitRetreatWitness(s,animal));
      const source=savedNativeWaveBirth(s).members.get(animal.id);
@@ -942,6 +957,29 @@ test(secondHp?'a center falls during leased crop routes and its attacker can ret
      }
      assert(nativeWaveWaitRetreatWitness(s,animal));
      spentWait=true;
+    }
+    if(nearby&&event.type==='AnimalRetreating'&&event.centerApproachStop){
+     const s=JSON.parse(result.snapshot),animal=s.raid.animals.find(a=>a.id===event.targetId);
+     const miss=s.events.find(e=>e.cropLoss&&e.animalId===animal.id);
+     if(miss){
+      assert(nativeWaveApproachRetirement(s,animal));
+      const old=miss.cropLoss.id;
+      for(const id of ['event-1',miss.id]){
+       miss.cropLoss.id=id;
+       assert(!nativeWaveApproachRetirement(s,animal));
+      }
+      miss.cropLoss.id=old;
+      assert(nativeWaveApproachRetirement(s,animal));
+      // Rotate the journal through the miss, retaining the later damage.
+      for(let n=0;n<200&&s.events.includes(miss);n++)emit(s,'Diagnostic');
+      assert(!s.events.includes(miss));
+      assert(nativeWaveApproachRetirement(s,animal));
+      const prefix=savedNativeWaveBirth(s).members.get(animal.id).cropMissPrefix;
+      assert.equal(prefix.last.attackId,miss.attackId);
+      prefix.last.cropLoss.id='event-1';
+      assert.equal(savedNativeWaveBirth(s),null);
+      spentWait=true;
+     }
     }
     if(event.type==='RaidEnded')ended.push(event);
    }
@@ -975,6 +1013,8 @@ test(secondHp?'a center falls during leased crop routes and its attacker can ret
     const terminal=forged.finishedStrikes.find(row=>!row.proof.reference.purpose).proof;
     for(const r of [terminal.reference,terminal.preparedReference])r.centerX+=1;
     assert.throws(()=>centerSource(forged));
+   }else if(nearby){
+    assert(spentWait&&survivingSite);
    }else if(stock){
     assert(mixedHit&&spentWait&&survivingSite,JSON.stringify({mixedHit,spentWait,survivingSite}));
     assert(source.waiting.bodies.some(row=>row.loss));

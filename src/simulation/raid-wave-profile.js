@@ -51,9 +51,30 @@ export function waveCropContact(event){
  return root&&root.attackId===event.attackId&&root.targetId===event.targetId&&Number.isFinite(root.damage)&&root.damage>0?root:null;
 }
 
+// A crop may disappear between the start of a swing and its deadline.
+// The actor still spent one charge, independently of agricultural damage.
+export function lostCropSwing(state,animal,event,born){
+ const loss=event.cropLoss;
+ if(event.type!=='AnimalLogicalMiss'||!loss||event.animalId!==animal.id||event.species!==animal.species||event.reason!==undefined||
+    !born||![loss.start,loss.at,event.simulationTime].every(Number.isFinite)||
+    !(loss.start>=born.simulationTime&&loss.start<=loss.at&&loss.at<=event.simulationTime)||
+    state.plants.find(p=>p.id===event.targetId)?.alive!==false)return false;
+ const seq=waveEventSequence(loss.id),attack=Number(/^attack-([1-9]\d*)$/.exec(event.attackId)?.[1]);
+ if(!Number.isSafeInteger(attack)||!(waveEventSequence(born.id)<attack&&attack<seq&&seq<waveEventSequence(event.id)))return false;
+ if(seq<waveEventSequence(state.events[0].id))return loss.at<=state.events[0].simulationTime;
+ const cause=state.events.find(e=>e.id===loss.id);
+ return (cause?.type==='CropDestroyed'||cause?.type==='CropPicked')&&cause.targetId===event.targetId&&cause.simulationTime===loss.at;
+}
+
 // The public ring can turn over while the same wave still owns bodies.
 // Keep only its birth and the evicted prefix of each crop attack history.
 export function retainWaveEvidence(raid,event){
+ if(raid?.waveOrigin&&event.type==='AnimalLogicalMiss'&&event.cropLoss){
+  const source=raid.waveOrigin.raidFacts.actors.find(a=>a.id===event.animalId);
+  if(source&&source.species===event.species)
+   source.cropMissPrefix={count:(source.cropMissPrefix?.count??0)+1,last:structuredClone(event)};
+  return;
+ }
  if(raid?.waveOrigin&&event.type==='AnimalLogicalHit'){
   // Area damage can touch several plants. Fold the central hit once,
   // in the same order as the actor's existing agricultural attack ids.
@@ -63,7 +84,7 @@ export function retainWaveEvidence(raid,event){
   if(!source||source.species!==event.species)return;
   const actor=raid.animals.find(a=>a.id===source.id),count=(source.cropPrefix?.count??0)+1;
   if(actor?.agriculturalAttackIds?.[count-1]===event.attackId)
-    source.cropPrefix={count,attackId:event.attackId,sequence:waveEventSequence(event.id),at:event.simulationTime};
+    source.cropPrefix={count,attackId:event.attackId,targetId:event.targetId,sequence:waveEventSequence(event.id),at:event.simulationTime};
   return;
  }
  if(!raid?.waves||!currentBirth(raid,event)||!nativePressureWaveMembers(raid))return;
@@ -111,9 +132,18 @@ export function pressureWaveBirth(state){
   if(prefix!==undefined){
    const ids=animal.agriculturalAttackIds;
    if(!prefix||recent||!Number.isSafeInteger(prefix.count)||prefix.count<1||
+      prefix.targetId!==undefined&&!state.plants.some(p=>p.id===prefix.targetId)||
       prefix.count>source.hitsRemaining-animal.hitsRemaining||!Array.isArray(ids)||ids[prefix.count-1]!==prefix.attackId||
       !Number.isSafeInteger(prefix.sequence)||prefix.sequence<=sequence||prefix.sequence>=waveEventSequence(state.events[0].id)||
       !Number.isFinite(prefix.at)||prefix.at<at||prefix.at>state.events[0].simulationTime)return null;
+  }
+  const miss=source.cropMissPrefix;
+  if(miss!==undefined){
+   if(!miss?.last||recent||!Number.isSafeInteger(miss.count)||miss.count<1||
+      miss.count+(prefix?.count??0)>source.hitsRemaining-animal.hitsRemaining||
+      !lostCropSwing(state,animal,miss.last,spawn)||animal.agriculturalAttackIds?.includes(miss.last.attackId)||
+      waveEventSequence(miss.last.id)>=waveEventSequence(state.events[0].id)||
+      miss.last.simulationTime>state.events[0].simulationTime)return null;
   }
   byId.set(source.id,source);
  }

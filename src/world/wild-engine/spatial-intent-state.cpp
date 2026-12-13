@@ -1522,6 +1522,12 @@ static bool intactAttackSolidWall(const IntentState& s,const Target& target,int 
 static double animalAttackPurpose(const NativeAnimalRouteRequest& request){
  return request.wallBarrier?3.:request.attackGateMechanism?2.:request.attackCenter?1.:0.;
 }
+// An existing crop program owns its original 25 m pacing circle even
+// after the corresponding center loses its polygon. No new lease here.
+static bool wavePaceSite(const IntentState& s,uint64_t actor,uint64_t body,const Target& site){
+ return site.kind==4&&site.damageKnown&&liveAnimalWaveBody(s,actor,body)&&
+   (site.status==2?site.hp==0:site.active&&(site.status==0||site.status==1));
+}
 static bool animalRouteDestinationCurrent(const IntentState& s,const ActiveIntent& intent,const NativeAnimalRouteRequest& q){
  if(intent.retreat)return !intent.lease&&!intent.target&&!q.target&&!q.center&&intent.approachKnown&&
    intent.approachX==float(q.targetX)&&intent.approachZ==float(q.targetZ);
@@ -1529,7 +1535,8 @@ static bool animalRouteDestinationCurrent(const IntentState& s,const ActiveInten
  return intent.lease&&target!=s.targets.end()&&target->second.active&&
    (q.attackGateMechanism?intactAttackGate(s,target->second,q.attackGateMechanism):
     q.wallBarrier?intactAttackSolidWall(s,target->second,q.wallBarrier):q.attackCenter?(q.target==q.center&&intactAttackCenter(target->second)):target->second.kind<3)&&
-   target->second.x==q.targetX&&target->second.z==q.targetZ&&center!=s.targets.end()&&center->second.active&&
+   target->second.x==q.targetX&&target->second.z==q.targetZ&&center!=s.targets.end()&&
+   (center->second.active||(target->second.kind<3&&!q.shieldPolygon&&wavePaceSite(s,q.actor,q.body,center->second)))&&
    center->second.x==q.centerX&&center->second.z==q.centerZ;
 }
 
@@ -2771,8 +2778,8 @@ static std::optional<std::array<double,13>> centerRuinFinishedStrike(const Inten
     return std::nullopt;
   if(finished->target!=center||finished->center!=center){
     const auto site=s.targets.find(finished->center);
-    if(finished->target==finished->center||finished->center==center||s.targets.count(finished->target)||
-       site==s.targets.end()||!intactAttackCenter(site->second))return std::nullopt;
+    if(finished->target==finished->center||finished->wallBarrier||s.targets.count(finished->target)||
+       site==s.targets.end()||!wavePaceSite(s,actor,body,site->second))return std::nullopt;
   }
   return std::array<double,13>{double(s.session),double(actor),double(body),double(finished->center),double(finished->target),
     double(finished->attack),double(finished->ticket),finished->x,finished->z,finished->radius,finished->phase,finished->yaw,finished->at};
@@ -2782,7 +2789,7 @@ static std::optional<std::array<double,13>> centerRuinFinishedStrike(const Inten
 static bool survivingWaveProgram(const IntentState& s,const ActiveIntent& intent,
                                    const NativeAnimalRouteRequest& q,uint64_t removed,uint64_t body){
   return !intent.retreat&&!q.attackGateMechanism&&!q.wallBarrier&&!q.shieldPolygon&&
-    q.center!=removed&&q.target!=removed&&intent.target==q.target&&
+    q.target!=removed&&intent.target==q.target&&
     intent.actor==q.actor&&body==q.body&&animalRouteDestinationCurrent(s,intent,q);
 }
 static bool centerRuinWaveCurrent(const IntentState& s,const PendingBarrierProposal::CenterCollapse& c){
