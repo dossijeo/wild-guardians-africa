@@ -93,6 +93,34 @@ async function withSavedAnimalCohort(pthread, actors, check, {liveCohort=false,s
   }
 }
 
+for (const pthread of [false,true]) test('joint cold routes hold execution until the last acquired body returns ('+(pthread?'pthread':'standalone')+')',()=>
+  withSavedAnimalCohort(pthread,[5062,5063],({state,w,planner,sources,nativeSession,stage,syncClock,proposal,advance})=>{
+    const declare=rows=>{
+      new Float64Array(w.memory.buffer,w.nav_animal_cold_cohort_input(),rows.length*2).set(rows.flatMap(({actor,body})=>[actor,body]));
+      return w.nav_animal_cold_routes(nativeSession,rows.length);
+    };
+    assert.equal(declare([sources[0],sources[0]]),-2);
+    assert.equal(declare([{...sources[0],body:sources[1].body},sources[1]]),-2);
+    assert.equal(declare(sources),1);
+    assert.equal(declare(sources),-2);
+    syncClock();
+    const [first,second]=pthread?[...sources].reverse():sources;
+    const commit=source=>{
+      assert.equal(stage(source),1);
+      const receipt=proposal(26);
+      assert.equal(w.nav_animal_route_proposal_commit_bound(...receipt,receipt[1]),1);
+      assert.equal(planner.beginNativeRouteExecution().status,'started');
+      syncClock();
+    };
+    commit(first);
+    assert.equal(stage(second),1);
+    const cancelled=proposal(26);
+    assert.equal(w.nav_animal_route_proposal_cancel(nativeSession,cancelled[1]),1);
+    assert.equal(w.nav_intent_execution_advance(state.elapsed+.05),-6);
+    commit(second);
+    advance(state.elapsed+.05);
+  },{liveCohort:true}));
+
 for (const pthread of [false, true]) test(`completed strikes preserve each terminal body (${pthread?'pthread':'standalone'})`, () =>
   withSavedAnimalCohort(pthread, [5062, 5063], ({state, w, planner, sources, nativeSession, stage, conflict, syncClock, proposal, advance}) => {
     const [blocked, independent] = sources;

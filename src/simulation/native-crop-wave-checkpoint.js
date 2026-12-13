@@ -1,3 +1,4 @@
+import {operational} from './rules.js';
 import {nativeCropRouteSubject,nativePressureWaveMembers,nativeRetreatSubject,nativeShelteredPendingPressureWave,nativeShelteredPressureWave,nativeWaveWaitRetreatWitness,savedRaidStrike} from './raids.js';
 
 const actorId=id=>typeof id==='string'&&/^animal-[1-9]\d*$/.test(id)&&Number.isSafeInteger(Number(id.slice(7)));
@@ -62,6 +63,8 @@ export function savedNativeWaveWait(state,animal){
  return {event:birth.sequence,since:wait.since};
 }
 
+export const waveWithoutActiveCenter=state=>!state.structures.some(operational);
+
 export function nativeCropWaveCheckpoint(state,pendingRetreats=new Set(),acquired){
  if(!nativeShelteredPressureWave(state)||!Number.isFinite(state.elapsed)||state.elapsed<0)return null;
  const {raid}=state,actors=[],ids=new Set(),targets=new Set(),attacks=new Set();
@@ -71,7 +74,7 @@ export function nativeCropWaveCheckpoint(state,pendingRetreats=new Set(),acquire
    version:3,raidId:raid.id,at:state.elapsed,actors:[],nextWaveIndex:raid.pendingWavePlan.index,lastActorId
   }:null;
  }
- const centerCollapsed=state.structures[0].status!=='intact';
+ const centerCollapsed=waveWithoutActiveCenter(state);
  if(pendingRetreats.size&&!centerCollapsed)return null;
  if(typeof raid.id!=='string'||!raid.id)return null;
  for(const animal of raid.animals){
@@ -121,11 +124,13 @@ export function nativeCropWaveCheckpoint(state,pendingRetreats=new Set(),acquire
 
 // Store only the acquisition order, never identifiers of expired native
 // leases. Pending bodies remain present but do not get a head start on reload.
-function validateAcquiredWave(actors,acquired){
+function validateAcquiredWave(actors,acquired,nextPending){
  const eligible=new Set(actors.filter(a=>a.mode!=='waiting').map(a=>a.id));
  if(!Array.isArray(acquired)||acquired.length>eligible.size||new Set(acquired).size!==acquired.length)
   throw TypeError('Invalid acquired wave members');
  if(acquired.some(id=>!eligible.delete(id)))throw Error('Native crop wave checkpoint has another source');
+ if(nextPending!==undefined&&(!eligible.has(nextPending)||eligible.size<2))
+  throw TypeError('Invalid pending wave turn');
  if(actors.some(a=>a.mode==='strike'&&eligible.has(a.id)))
   throw TypeError('Invalid acquired wave members');
 }
@@ -140,8 +145,8 @@ export function validateNativeCropWaveCheckpoint(value,state=null){
   throw TypeError('Invalid native crop wave checkpoint');
  if(version===3?(!Number.isSafeInteger(nextWaveIndex)||nextWaveIndex<1||!actorId(lastActorId)):
     nextWaveIndex!==undefined||lastActorId!==undefined)throw TypeError('Invalid native wave handoff checkpoint');
- if(version===4)validateAcquiredWave(actors,value.acquired);
- else if(value.acquired!==undefined)throw TypeError('Unexpected acquired wave members');
+ if(version===4)validateAcquiredWave(actors,value.acquired,value.nextPending);
+ else if(value.acquired!==undefined||value.nextPending!==undefined)throw TypeError('Unexpected acquired wave members');
  let pending;
  if(version===2){
   if(!Array.isArray(pendingRetreats)||!pendingRetreats.length||pendingRetreats.length>actors.length)

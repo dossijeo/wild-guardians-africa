@@ -493,6 +493,7 @@ int advanceRouteExecution(IntentState& s,double at){
     if(!causalClockCohortReady(s))return -3;
   }
   if(at==s.effectiveTime)return 0;
+  if(!s.restoringRoutes.empty())return -6;
   if(s.causalClock&&s.clockPaused)return -5;
   // Known overlay/residency transactions extend the surviving cohort's proof.
   // Untracked terrain edits and whole-world resets still fail closed: one

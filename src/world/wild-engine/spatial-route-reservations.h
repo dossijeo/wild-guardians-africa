@@ -154,6 +154,18 @@ bool reserveRouteClear(IntentState& s,const ActiveIntent& intent,const RouteSlot
       if(b.x==pose[0]&&b.z==pose[1]&&pose[16]>0)movingAnimalBodies.insert(other.reservationBody);
     }
   }
+  // The pending members of a validated cold cut have no execution slot
+  // yet. Only that same cohort can use their joint clearance proof.
+  if(!s.restoringRoutes.empty()&&route.animalAttackSweep){
+    const auto source=s.restoringRoutes.find(body);
+    if(source!=s.restoringRoutes.end()&&source->second==intent.animalRouteRequest){
+      for(const auto& [id,q]:s.restoringRoutes){
+        const auto peer=s.activeIntents.find(q->actor);
+        if(peer==s.activeIntents.end()||peer->second.animalRouteRequest!=q||q->at!=s.effectiveTime)return false;
+        movingAnimalBodies.insert(id);
+      }
+    }
+  }
   struct Query {
     IntentState& s;
     const RouteSlot& route;

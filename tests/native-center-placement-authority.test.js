@@ -2,7 +2,11 @@ import {readFileSync} from 'node:fs';
 import {MessageChannel} from 'node:worker_threads';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {deserialize} from '../src/persistence/snapshots.js';
+import {gunzipSync} from 'node:zlib';
+import {deserialize,serialize} from '../src/persistence/snapshots.js';
+import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
+import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
+import {transact,rational} from '../src/simulation/money.js';
 import {prepareFreshWorkerBootstrapFromOptions} from '../src/simulation/fresh-worker-bootstrap.js';
 import {createTerrainPublication} from '../src/simulation/terrain-publication.js';
 import {createConfirmedTerrainReceiver} from '../src/rendering/confirmed-terrain-receiver.js';
@@ -19,6 +23,66 @@ const until=async(predicate)=>{
  }
  throw Error('Native work-center test did not reach its boundary');
 };
+
+test('a later center adds a polygon without extending the village foundation on disk',async()=>{
+ const state=deserialize(gunzipSync(readFileSync(new URL('./fixtures/raid-pressure-v3-saved-night6.json.gz',import.meta.url))).toString());
+ Object.assign(state,{biome:'sabana',time:299.95,nightPlan:null});
+ transact(state.ledger,'qa-capital',rational(3000));
+ for(const plant of state.plants)plant.alive=false;
+ const chunkKeys=Array.from({length:25},(_,i)=>[i%5-2,Math.floor(i/5)-2].join(','));
+ const navigationView={bounds:[-120,-120,120,120],eye:{x:1,z:19},target:{x:0,z:0}};
+ const {port1,port2}=new MessageChannel(),session='second-center',errors=[];
+ const producer=createTerrainPublication({port:port1,session,epoch:'second-center-terrain',retainRevisions:true});
+ let f,loaded,packet;
+ const receiver=createConfirmedTerrainReceiver({
+  port:port2,session,confirmedElapsed:state.elapsed,retainRevisions:true,autoBootstrap:true,
+  residency:{replace(){},remove(){}},onError:e=>errors.push(e),validateRevision(){},
+  prepareGraphicalBatch:async()=>({valid:()=>true,commit:()=>true,abort(){}}),
+  async prepareGraphicalProposal(messages,{signal,proposedWorldBoundary}){
+   const time=proposedWorldBoundary.effectiveTime;
+   packet=await preparedWorldDraw({...f,clock:{...f.clock,elapsed:time,safeUntil:time,paused:true,segments:[]}},proposedWorldBoundary,123,signal);
+   packet.presented.catch(()=>{});
+   return {canonicalPropsUnmasked:true,preparedWorldBoundary:packet.preparedWorldBoundary,valid:packet.valid,
+    commit:proof=>packet.commit(proof.worldBoundary),abort:packet.abort};
+  }
+ });
+ async function publish({sequence,elapsed}){
+  producer.commit(sequence);
+  await until(()=>receiver.ready(sequence));
+  receiver.confirm(sequence,elapsed);
+ }
+ try{
+  f=await nativeProductionAuthority(state,{attach:false,chunkKeys,navigationView,nativeWorkerLifecycle:true,
+   onTerrainChunk:(chunk,at)=>producer.stage(chunk,at),prepareNativeTerrainResources:producer.prepareNativeWorldResources});
+  producer.commit(0);
+  await f.attach();
+  await publish({sequence:1,elapsed:state.elapsed});
+  const capture=async()=>{
+   const r=await f.command({kind:'snapshot',nativeAuthorityCheckpoint:true,visualTerrain:true});
+   await publish(r);
+   return r;
+  };
+  const initial=(await capture()).nativeAuthorityCheckpoint.spatialState;
+  const command={kind:'placeStructure',id:'second',structure:{kind:'center',x:8,z:-4,yaw:0}};
+  await f.authority.prepareNativeStructureCommand(command);
+  const result=await f.structureCommand(command);
+  await f.authority.finishNativeStructureCommand(command);
+  assert.equal(result.value,true,result.rejection);
+  await publish(result);await f.present();await packet.presented;
+  const saved=prepareWorkerCheckpoint(await capture(),{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:1});
+  assert.equal(saved.saved,true,saved.reason);
+  const snapshot=saved.state.workerNativeAuthorityCheckpoint.spatialState;
+  assert.deepEqual(snapshot.settlements,initial.settlements);
+  assert.equal(snapshot.polygons.length,initial.polygons.length+1);
+  const open=disk=>nativeProductionAuthority(deserialize(disk),savedNativeAuthorityOptions(disk));
+  loaded=await open(serialize(saved.state));
+  const again=await loaded.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+  assert.deepEqual(again.nativeAuthorityCheckpoint.spatialState,snapshot);
+  snapshot.settlements[0].hz+=1;
+  await assert.rejects(async()=>{const bad=await open(serialize(saved.state));await bad.close();},/reconstruction mismatch/);
+  assert.deepEqual([...errors,...f.faults,...loaded.faults],[]);
+ }finally{await loaded?.close();await f?.close();producer.dispose();receiver.dispose();}
+});
 
 for(const [biome,seed] of [['sabana',714],['desierto',712]])test(`the paid center takes one world ticket at the live FIFO head (${biome})`,async()=>{
  const {initial}=await prepareFreshWorkerBootstrapFromOptions(wasm,{seed,biome,culture:'mapungubwe',slotId:'native-center-fifo'},

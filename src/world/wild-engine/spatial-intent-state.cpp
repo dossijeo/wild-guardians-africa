@@ -934,6 +934,8 @@ struct IntentState {
   std::array<double,8> clockResult{};
   std::array<double,128> coldAnimalBodyInput{};
   std::map<uint64_t,uint64_t> coldAnimalBodies;
+  // A temporary fence on the original requests, never another route store.
+  std::map<uint64_t,std::shared_ptr<const NativeAnimalRouteRequest>> restoringRoutes;
   std::map<uint64_t,uint64_t> animalBirthBodies;
   std::map<uint64_t,uint64_t> liveAnimalWaveBodies;
   uint64_t animalBirthEvent=0,liveAnimalWaveEvent=0;
@@ -3733,7 +3735,7 @@ void nav_intent_reset(){
   s.executionWorldStamp.fill(0);s.executionResult.fill(0);
   s.causalClock=s.clockPaused=false;s.clockReanchor=true;s.clockThrough=0;s.clockRate=1;
   s.clockSequence=s.clockIntentSequence=0;s.clockProofSequence=UINT64_MAX;s.clockResult.fill(0);
-  s.coldAnimalBodies.clear();s.coldAnimalBodyInput.fill(0);
+  s.coldAnimalBodies.clear();s.restoringRoutes.clear();s.coldAnimalBodyInput.fill(0);
   s.animalBirthBodies.clear();s.animalBirthEvent=0;
   s.liveAnimalWaveBodies.clear();s.liveAnimalWaveEvent=0;
   s.animalWaveWaits.clear();s.waveApproachCuts.clear();s.animalWaveWaitResult.fill(0);

@@ -78,7 +78,8 @@ async function resumeDefense(disk,wait,{partial=true}={}){
    if(reference.kind===27)assert.equal('attack-'+initial.cropBinding.attackId,a.attackId);
    const {nativeSubmission}=await pump(run,initial.packet.presented);
    assert.equal(nativeSubmission.elapsed,state.elapsed);
-   assert.equal('structure-'+reference.targetId,a.targetId);
+   if(reference.purpose==='retreat')assert.equal(a.status,'retreating');
+   else assert.equal('structure-'+reference.targetId,a.targetId);
   }
   for(let i=0;i<350&&!ended.length;i++){
    if(wait)await finishPreparation(run);
@@ -198,7 +199,7 @@ function checkRemoval(record){
  assert.equal(verifiesCenter({...source,approachPeers:undefined},record.commit.worldBoundary,record.commit.nativeCenterRuin),false);
 }
 
-async function play(state,native,{hold=false,structures=false,wait=false,gateCuts=null,view=navigationView,centerCut=false,source=state.workerNativeAuthorityCheckpoint}={}){
+async function play(state,native,{hold=false,structures=false,wait=false,gateCuts=null,centerCuts=null,view=navigationView,centerCut=false,source=state.workerNativeAuthorityCheckpoint}={}){
  let release,held=false;
  const run=await nativeProductionAuthority(state,{chunkKeys:source?.chunkKeys??chunkKeys,navigationView:source?.navigationView??view,
   ...(source&&native?savedNativeAuthorityOptions(serialize(state)):{}),
@@ -275,6 +276,15 @@ async function play(state,native,{hold=false,structures=false,wait=false,gateCut
    if(initial&&!world.raid)break;
    assert.deepEqual(run.faults,[]);
    await run.present();
+   if(native&&centerCuts&&world.raid&&world.raid.animals.every(a=>a.targetId||a.status==='retreating')){
+    const fallen=world.structures.find(s=>s.kind==='center'&&s.status!=='intact');
+    if(fallen&&!centerCuts.has(fallen.status)){
+     const snapshot=await pump(run,run.command({kind:'snapshot',nativeAuthorityCheckpoint:true}));
+     const cut=prepareWorkerCheckpoint(snapshot,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:1});
+     assert.equal(cut.saved,true,cut.reason);
+     centerCuts.set(fallen.status,{disk:serialize(cut.state),prior:hits.length});
+    }
+   }
   }
   assert.equal(initial?.length,state.nightPlan?.actors.length??4);
   assert.equal(ended.length,1,JSON.stringify({actors:world.raid?.animals.map(a=>[a.id,a.status,a.targetId]),
@@ -447,7 +457,8 @@ test('pressure across two centers with a paid settlement at '+[x,z]+' and stock 
  if(damaged!==undefined)state.structures[damaged].hp=140;
  planNight(state);
  const view=angle===null?navigationView:{...navigationView,eye:{x:19*Math.cos(angle*Math.PI/8),z:19*Math.sin(angle*Math.PI/8)}};
- const options={structures:true,centerCut:true,view};
+ const centerCuts=damaged!==undefined&&angle===3.75?new Map():null;
+ const options={structures:true,centerCut:true,view,centerCuts};
  const expected=await play(state,false,options);
  const actual=await play(state,true,options);
  assert.deepEqual(actual.effects,expected.effects);
@@ -474,6 +485,49 @@ test('pressure across two centers with a paid settlement at '+[x,z]+' and stock 
      expected.effects.targets.find(([id])=>id==='animal-'+hitter)[1]);
    assert(actual.trace.some(([,id,target])=>id===hitter&&target===survivor));
    assert.equal(actual.effects.structures[damaged][1],0);
+   if(centerCuts){
+    assert.deepEqual([...centerCuts.keys()],['collapsing','ruined']);
+    for(const {disk,prior} of centerCuts.values()){
+     assert.deepEqual(await resumeDefense(disk,false,{partial:false}),actual.trace.slice(prior));
+    }
+    if(damaged===0){
+     for(const [phase,{disk}] of centerCuts){
+      const fixture=gunzipSync(readFileSync(new URL('./fixtures/savanna712-pressure-'+phase+'.json.gz',import.meta.url)));
+      assert.deepEqual(JSON.parse(disk),JSON.parse(fixture));
+     }
+     const cut=deserialize(centerCuts.get('collapsing').disk);
+     const wave=cut.workerNativeAuthorityCheckpoint.cropWave;
+     assert.equal(wave.nextPending,'animal-65');
+     const cold=await nativeProductionAuthority(deserialize(centerCuts.get('collapsing').disk),{
+      ...savedNativeAuthorityOptions(centerCuts.get('collapsing').disk),drawCropCohort:true,emptyBeastPhysics:true});
+     try{
+      const snapshot=await pump(cold,cold.command({kind:'snapshot',nativeAuthorityCheckpoint:true}));
+      const again=prepareWorkerCheckpoint(snapshot,{slotId:cut.slotId,policy:{nativeAuthority:true},savedAt:1});
+      assert.equal(again.saved,true,again.reason);
+      assert.deepEqual(again.state.workerNativeAuthorityCheckpoint.cropWave,wave);
+     }finally{await cold.close();}
+     for(const id of [wave.acquired[0],'animal-999999']){
+      wave.nextPending=id;
+      assert.throws(()=>savedNativeAuthorityOptions(serialize(cut)),/pending wave turn/);
+     }
+     const ruins=deserialize(centerCuts.get('ruined').disk);
+     const order=ruins.workerNativeAuthorityCheckpoint.cropWave.acquired;
+     assert.equal(order.length,3);
+     // A straight path to the SAME endpoint passes the static sweep but
+     // hits a peer in motion. It must not replace the leased corridor.
+     const forged=structuredClone(ruins);
+     const peer=forged.raid.animals.find(a=>a.id==='animal-65');
+     peer.path=[{x:Math.fround(peer.approach.x),z:Math.fround(peer.approach.z)}];
+     await assert.rejects(async()=>{
+      const run=await nativeProductionAuthority(forged,{...savedNativeAuthorityOptions(serialize(forged)),
+       drawCropCohort:true,emptyBeastPhysics:true});
+      await run.close();
+     },/Native saved wave route clearance rejected: -4/);
+     order.reverse();
+     assert.deepEqual(await resumeDefense(serialize(ruins),false,{partial:false}),
+       actual.trace.slice(centerCuts.get('ruined').prior));
+    }
+   }
   }else if(x===8){
    const cut=deserialize(actual.disk);
    const fromDisk=deserialize(gunzipSync(readFileSync(new URL('./fixtures/savanna712-pressure-centers.json.gz',import.meta.url))).toString());

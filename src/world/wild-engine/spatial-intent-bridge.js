@@ -2356,6 +2356,15 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         mode==='strike'?requestRestoredAnimalStrike(state,animal,body):requestNativeAnimalCropRoute(state,animal,body);
       if(!accepted)throw Error(`Native saved crop wave ${mode} rejected for ${animal.id}`);
     }
+    // Only held motion is synchronous. Pending requests, waiters and
+    // strikes remain stationary obstacles until their own native admission.
+    const moving=rows.filter(row=>row.acquired&&(row.mode==='approach'||row.mode==='retreat'));
+    if(moving.length>1){
+      const pairs=new Float64Array(wasm.memory.buffer,wasm.nav_animal_cold_cohort_input(),moving.length*2);
+      moving.forEach(({animal,body},i)=>{pairs[2*i]=numericId(animal.id);pairs[2*i+1]=body;});
+      const result=wasm.nav_animal_cold_routes(sessionId,moving.length);
+      if(result!==1)throw Error('Native saved wave route clearance rejected: '+result);
+    }
     const center=state.structures[0],restored=waiting.length?{raidSpawnSequence,centerId:numericId(center.id),
       centerX:center.x,centerZ:center.z,bodies:waiting}:null;
     if(raidSpawnSequence)liveAnimalWave={raid:state.raid,index:state.raid.waveIndex??0,cohort:{requests:[],waiting,raidSpawnSequence}};

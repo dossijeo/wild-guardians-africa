@@ -21,13 +21,17 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
  const rejectedRuins=new Map();
  const retriedPreparation=new WeakMap();
  const blockedCropActors=new Set();
- let blockedCropPublication=-1;
+ let blockedCropPublication=-1,restoredTurn=null;
+ function animalStart(animals){
+  const first=restoredTurn===null?-1:animals.findIndex(a=>a.id===restoredTurn);
+  return first>=0?first:(animals.findIndex(a=>a.id===last?.actorId)+1)%animals.length;
+ }
  function nextAnimal(onlyActor,blocked){
   // Rotate the existing roster after the last attempt. A blocked native source
   // must not starve another ready agent; no duplicate request queue is retained.
   if(state.raid?.animals.length&&(!state.pauses.length||state.pauses.includes('loading-reveal'))){
    const {animals}=state.raid;
-   const start=onlyActor===null?(animals.findIndex(animal=>animal.id===last?.actorId)+1)%animals.length:0;
+   const start=onlyActor===null?animalStart(animals):0;
    for(let i=0;i<animals.length;i++){
     const animal=animals[(start+i)%animals.length],actorId=animal.id;
     if(onlyActor!==null&&onlyActor!==actorId)continue;
@@ -182,6 +186,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
   if(blockedCropPublication!==minSequence){blockedCropPublication=minSequence;blockedCropActors.clear();}
   const request=next(retryActor)??(retryActor===null?null:next());if(!request)return Promise.resolve(null);
   beforeDispatch?.();
+  if(request.kind==='animal-crop-route'||request.kind==='animal-crop-strike')restoredTurn=null;
   const wakeKey=request.kind==='ruined-wall-repair'?ruinedWallWakeKey?.(request.actorId):undefined;
   const transaction={controller:new AbortController(),actorId:request.actorId,kind:request.kind,requestSequence:request.requestSequence,source:sourceIdentity(request),obsolete:false,promise:null,minSequence};active=transaction;
   retiredEncounterFlight=null;
@@ -384,6 +389,17 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
   return true;
  }
  return {wake,quiesce,resume,isQuiesced:receipt=>!closed&&!fault&&quiescence?.settled===true&&quiescence.receipt===receipt,
+ // Reacquiring the saved leases changes 'last' without spending a live
+ // turn. Keep the pending cursor separate from the publication receipt.
+ restoreAnimalTurn(id){restoredTurn=id??null;},
+ pendingAnimalTurn(pending){
+  if(pending.has(active?.actorId))return active.actorId;
+  const {animals}=state.raid,start=animalStart(animals);
+  for(let i=0;i<animals.length;i++){
+   const id=animals[(start+i)%animals.length].id;
+   if(pending.has(id))return id;
+  }
+ },
  retiredEncounterFlightPreparation:()=>retiredEncounterFlight?.resources===getResources()?retiredEncounterFlight:null,
  // A new step invalidates spatial rejections from the last publication.
  // Inspect the same priority order without staging a ticket or rotating it.

@@ -675,3 +675,33 @@ foreach ($i in 0,1) {
 WASM standalone `6e64f8c5ce0cd2339fd4767050788b6beb29fabf4b3321881d2e673e9099c081`, pthread `2a041762302c834eeb33ed7beace936b8b3880186d00005e1f523f151d811315`. Los dos SHA-256 coinciden con el paquete Worker. La regresión con los binarios instalados pasó 254/254 y el encuadre adicional pasó por separado. La selección de un solo centro pasó 11 pruebas, incluidas aproximaciones ya llegadas, revocación con READY tardío y golpe simultáneo.
 
 **Pendiente.** El guardado anterior al derrumbe se distingue de guardar durante o después. Con el primer centro en ruinas, la captura aún clasifica la oleada como exclusivamente de retirada. Tras quitar el polígono, la reconstrucción en frío además debe conservar el terreno y la identidad de las huellas restantes. Se mantiene abierto el corte exacto de pérdida de Draw durante la mutación, así como la concurrencia con defensas móviles y cultivos.
+
+### W15 · Guardar durante y después de perder uno de los centros
+
+**Origen.** La captura decidía si todos tenían que retirarse mirando el primer centro. El cambio usa la existencia de cualquier centro operativo. Los polígonos conservan su propietario al retirar una huella anterior, también con un solo poblado. El terreno del poblado se instala al fundarlo. Las compras posteriores añaden polígonos y las ruinas los retiran. Durante la reconstrucción se cotejan las superficies derivadas del poblado y de los centros que podían existir entonces. Se conserva la validación del estado espacial completo. En el estuario con parcela planificada se mantiene esa parcela fija.
+
+**Orden.** En el corte a 156,4 s, 66 ya marchaba, 65 esperaba el siguiente turno y 64 el posterior. Al recargar se invertían los dos últimos y sus impactos variaban en sentidos opuestos 0,10 s. El control que cambió exclusivamente el primer turno recuperó los seis tiempos. El checkpoint de oleada v4 conserva ahora, si hay varios aspirantes, un identificador opcional `nextPending`. Lo valida contra los miembros pendientes y recupera ese turno después de reconstruir los programas adquiridos. Se prueba el segundo guardado antes de adquirir nada. Los archivos anteriores sin el identificador conservan el orden anterior de recuperación. No se pueden deducir de ellos turnos que nunca guardaron.
+
+**Espacio y tiempo.** A 159,56 s, 65 encontraba inmóvil a 64 sobre su corredor porque todavía no había recuperado su permiso. El desvío recto llegaba a 171,516965 s en lugar de 185,545233 s y bloqueaba después a 64. Wild Engine coteja en conjunto los programas residuales adquiridos mediante la misma prueba continua de separación que usa para las reservas. Conserva las referencias de las solicitudes durante la admisión en serie. Hasta que se adquiere la última no permite adelantar el reloj. Los pendientes y los que golpean siguen ocupando su espacio físico. Coste adicional al restaurar varias marchas, una comparación por pareja sobre los cambios de velocidad y los vértices. No se copia una tabla de marcha por fotograma.
+
+**Controles.** Para el derrumbe de cada uno de los centros a 140 de vida inicial se guardó durante la caída y ya en ruinas. En los cuatro casos la recarga con paso de 0,1 s igualó la secuencia restante de la partida nativa continua, incluidas horas, IDs y actores. También se invirtió el orden de adquisición de los tres en el guardado de 159,56 s. Sustituir solo el corredor de 65 por la recta al mismo extremo supera el barrido estático individual y se rechaza por conflicto temporal del conjunto (−4). Un turno inexistente o ya adquirido se rechaza. La compra nativa preparada del centro (8, −4) seguida de guardado inmediato conserva la semiextensión 3,289077 m y añade el polígono. Antes la recarga intentaba ampliarla a 7,289077 m. Alterar la dimensión un metro falla.
+
+**NVIDIA.** [Recibo de los tres recorridos](performance/astra-pressure-center-reload.json). Continuar durante el derrumbe muestra 66 a edad cero, luego seis golpes, tres retiradas y fin a 199,79 s. Con la ruina asentada, a 159,56 s, se recuperan los tres cuerpos a edad cero en el primer cuadro del sustituto. Con y sin pérdida de dispositivo coinciden los seis golpes, sus IDs, daños y tiempos, las tres retiradas y el fin a 199,75 s. Cero vínculos terminales y cero errores GPU. Solo se observaron el 404 del favicon y el aviso de pérdida inducida. La comparación temporal usa el mismo guardado y reloj en cada pareja. No se equiparan los pasos de CPU a los de navegador ni se acredita cadencia aislada.
+
+```powershell
+& .cache/tooling/node20.exe --test --test-concurrency=1 tests/native-center-placement-authority.test.js tests/native-pressure-wave-admission.test.js
+$env:QA_WAVE_CENTERS='1'
+$env:QA_RETREAT_THREADS='1'
+foreach ($mode in 'collapsing0','ruined0','ruined1') {
+  $env:QA_CENTER_PHASE=$mode.Substring(0,$mode.Length-1)
+  $env:QA_LOSE_DRAW=$mode.Substring($mode.Length-1)
+  $env:QA_OUTPUT=".cache/astra-w15-$mode.json"
+  & .cache/tooling/node20.exe tools/guardian/audit-astra-encounter.mjs
+}
+```
+
+WASM standalone `f1c96127ad0148540cf70fc6dd16c3cf771d8205cd8c81d0f939e024d9657f84`, pthread `4fbebc37aed8ebd130bd737cda904e228fe59b6825a80d9cd34f72dfc1255f86`. Ambos SHA-256 cotejados con el paquete WebGPU Worker. El parámetro de hilos en el navegador es una petición. La prueba de ejecución de ambos motores es independiente.
+
+**Regresión.** 324/324 en la selección ampliada con los motores instalados. Además se repitió la selección de compra y reconstrucción (18/18) con la regla de incorporación posterior a la fundación, y la de golpes y rutas (14/14) añadiendo un control en cada motor que cancela el último permiso, comprueba el rechazo del avance y lo readquiere en el mismo reloj. Las selecciones comparten pruebas.
+
+**Pendiente.** Al caer ambos centros, el segundo impacto aún encontraba una comprobación de historial ligada al primero. Otra variante deja una petición de acceso al segundo centro mientras se retira la huella del primero. Ninguna de las dos se acredita con W15. Sigue abierto el corte exacto de pérdida de Draw durante la mutación.

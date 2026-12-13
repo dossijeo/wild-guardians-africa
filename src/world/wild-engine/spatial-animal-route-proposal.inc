@@ -442,6 +442,33 @@ static int prepareAnimalRouteDraft(IntentState& s,const ActiveIntent& intent,
  d.route.runSpeed=d.route.runDistance>0?3.8:0;result=routeTimingRepresentable(d.route);if(result!=1){recordTimingResult(s,result);return -7;}
  return 1;
 }
+// At a disk cut, a moving peer may occupy a bend of another acquired route.
+// Validate their residual programs together, before serial GPU admission.
+// The clock cannot advance until the exact requests have all committed.
+EMSCRIPTEN_KEEPALIVE int nav_animal_cold_routes(double session,int count){
+ auto& s=state();
+ if(session!=double(s.session)||count<1||size_t(count)>s.coldAnimalBodies.size())return -1;
+ if(s.causalClock||s.executionEnabled||s.proposalOpen||s.barrierProposal.pending||s.worldMutationPreview||
+    !s.restoringRoutes.empty()||!coldAnimalCohortReady(s))return -2;
+ decltype(s.restoringRoutes) owners;
+ std::vector<RouteSlot> routes;routes.reserve(count);
+ for(int i=0;i<count;i++){
+  const double actor=s.coldAnimalBodyInput[2*i],body=s.coldAnimalBodyInput[2*i+1];
+  if(!integer(actor)||!integer(body)||!coldAnimalBodyMatches(s,uint64_t(actor),uint64_t(body)))return -2;
+  const auto found=s.activeIntents.find(uint64_t(actor));
+  if(found==s.activeIntents.end()||!animalRouteRequestCurrent(s,found->second))return -2;
+  const auto& intent=found->second;const auto& q=intent.animalRouteRequest;
+  if(q->body!=uint64_t(body)||!owners.emplace(q->body,q).second)return -2;
+  PendingNativeMotionDraft d;d.route.points=s.routeSlots[intent.slot].points;
+  if(prepareAnimalRouteDraft(s,intent,q,d,s.effectiveTime)!=1)return -3;
+  for(const auto& other:routes){
+   double at;s.reservationPairs++;
+   if(reservationConflict({&d.route},{&other},d.route.radius+other.radius,s.effectiveTime,at))return -4;
+  }
+  routes.push_back(std::move(d.route));
+ }
+ s.restoringRoutes=std::move(owners);return 1;
+}
 static bool prepareAnimalPeerDetour(IntentState& s,const ActiveIntent& intent,
     const std::shared_ptr<const NativeAnimalRouteRequest>& source,const SpatialBodyView& body,PendingNativeMotionDraft& draft){
  const auto conflict=s.reservationResult;
@@ -531,11 +558,14 @@ static int stageAnimalRoute(double actor,double session,double requestSequence,
  const auto& birth=s.farmBirthContact;
  if(birth&&birth->restoredRetreat&&birth->retreat==q&&!farmBirthRetreatHome(s,*birth))return -2;
  PendingNativeMotionDraft d;d.route.points=s.routeSlots[intent.slot].points;
+ const auto cold=s.restoringRoutes.find(q->body);
+ const bool restoring=cold!=s.restoringRoutes.end();
+ if(restoring&&(cold->second!=q||q->at!=s.effectiveTime||encounterWorker))return -2;
  int result=prepareAnimalRouteDraft(s,intent,q,d,s.effectiveTime);
  bool alternatePath=false;
  // A reserved approach may contain coarse graph edges that fail the body sweep.
  // Search with that sweep enabled while preserving the reserved endpoint.
- if(result==-7&&s.timingRejection==1&&!intent.retreat&&!q->shieldPolygon&&
+ if(!restoring&&result==-7&&s.timingRejection==1&&!intent.retreat&&!q->shieldPolygon&&
     !d.route.points.empty()&&liveAnimalWaveBody(s,q->actor,q->body)){
   const int previous=lazy_selected_context();if(previous!=intent.profile)spatial_select_nav_profile_index(intent.profile);
   const int count=spatial_world_animal_retreat_route(float(q->x),float(q->z),d.route.points[d.route.points.size()-2],d.route.points.back(),q->radius);
@@ -565,7 +595,10 @@ static int stageAnimalRoute(double actor,double session,double requestSequence,
     intent.actor,q->body,q->sequence,raidEvent,peer.slot,peer.generation,reachAt,collision?std::optional<double>{collisionAt}:std::nullopt};
  }
  s.reservationChecks++;
- if(!reserveRouteClear(s,intent,d.route,q->body,body,alternatePath)&&!prepareAnimalPeerDetour(s,intent,q,body,d))return 0;
+ if(!reserveRouteClear(s,intent,d.route,q->body,body,alternatePath)){
+  if(restoring)return -2;
+  if(!prepareAnimalPeerDetour(s,intent,q,body,d))return 0;
+ }
  result=stageWorldMutationBoundary(nullptr,0);if(result!=1)return result;
  auto& p=s.barrierProposal;p.kind=26;captureAnimalRouteDraft(d,p.intents);
  p.animalRoute=std::move(d);return 1;
@@ -683,6 +716,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_route_proposal_commit_bound(double session,d
   binding->collapseBarrier=source.sourceCollapseBarrier;
  }
  s.finishedAnimalStrikes.erase(intent.actor);
+ s.restoringRoutes.erase(d.body);
  binding->assignmentSequence=emitIntentChange(s,intent);route.animalRouteBinding=std::move(binding);intent.animalRouteRequest.reset();spatialRecordMotionResourceBoundary(session,ticket,time,26);return 1;
 }
 

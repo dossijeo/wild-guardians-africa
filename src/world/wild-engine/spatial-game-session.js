@@ -39,39 +39,53 @@ export function createSpatialGameSession(module,state,streamOptions){
   const nativeProps=new Map(),retainedProps=new Map();
   let terrainRevision=0;
   let stream=null;
+  let siteOffset=0;
   function installVillage(village,gameState,initial=false){
     if(village?.id==null||villages.has(village.id)||!Array.isArray(village.buildings))
       throw TypeError('Expected a new spatial village with buildings');
     const villageCenters=gameState.structures.filter(s=>s.kind==='center'&&s.villageId===village.id);
     const activeCenters=villageCenters.filter(center=>center.status!=='ruined');
     const planned=village.center;
-    const plannedCenters=planned&&Number.isFinite(planned.x)&&Number.isFinite(planned.z)&&
-      !activeCenters.some(center=>Math.hypot(center.x-planned.x,center.z-planned.z)<.01&&
-        Math.abs((center.yaw??0)-(planned.yaw??0))<1e-6&&
-        (center.culture??village.culture)===(planned.culture??village.culture))?
-      [planned]:[];
-    // The estuary's dry village pad is fixed at founding. Remote work centers
-    // are navigation obstacles, not terrain reclamation: including them on
-    // reload would drain every channel inside the expanded bounding rectangle.
-    const terrainCenters=gameState.mangroveNetwork&&planned?
-      [planned]:[...activeCenters,...plannedCenters];
-    const footprints=[...village.buildings.filter(b=>b.kind!=='Zona común').map(b=>b.footprint),
-      ...terrainCenters.map(s=>centerFootprint(s,gameState).footprint)];
-    // Removing the only center's obstacle does not remove its terrain pad.
-    if(!footprints.length&&villageCenters.length===1&&villageCenters[0].status==='ruined')
-      footprints.push(centerFootprint(villageCenters[0],gameState).footprint);
-    const points=footprints.flat();
-    if(!points.length)throw TypeError('A spatial village needs physical buildings');
     const fittedEstuary=gameState.biome==='manglares'&&gameState.mangroveNetwork&&[1,2].includes(gameState.mangroveSettlementVersion);
-    const sites=gameState.biome==='gran-canon'||fittedEstuary?footprints.map(footprint=>{
-      const xs=footprint.map(point=>point.x),zs=footprint.map(point=>point.z);
-      const minX=Math.min(...xs),maxX=Math.max(...xs),
-        minZ=Math.min(...zs),maxZ=Math.max(...zs);
-      return {x:(minX+maxX)/2,z:(minZ+maxZ)/2,
-        hx:(maxX-minX)/2+1.25,hz:(maxZ-minZ)/2+1.25};
-    }):[{x:village.x,z:village.z,
-      hx:Math.max(...points.map(p=>Math.abs(p.x-village.x)))+1.25,
-      hz:Math.max(...points.map(p=>Math.abs(p.z-village.z)))+1.25}];
+    const buildings=village.buildings.filter(b=>b.kind!=='Zona común').map(b=>b.footprint);
+    function sitesFor(centers){
+      const terrainCenters=centers.slice();
+      if(planned&&Number.isFinite(planned.x)&&Number.isFinite(planned.z)&&
+        !centers.some(center=>Math.hypot(center.x-planned.x,center.z-planned.z)<.01&&
+          Math.abs((center.yaw??0)-(planned.yaw??0))<1e-6&&
+          (center.culture??village.culture)===(planned.culture??village.culture)))terrainCenters.push(planned);
+      const footprints=[...buildings,...terrainCenters.map(s=>centerFootprint(s,gameState).footprint)];
+      if(!footprints.length)return [];
+      if(gameState.biome==='gran-canon'||fittedEstuary)return footprints.map(footprint=>{
+        const xs=footprint.map(point=>point.x),zs=footprint.map(point=>point.z);
+        const minX=Math.min(...xs),maxX=Math.max(...xs),minZ=Math.min(...zs),maxZ=Math.max(...zs);
+        return {x:(minX+maxX)/2,z:(minZ+maxZ)/2,hx:(maxX-minX)/2+1.25,hz:(maxZ-minZ)/2+1.25};
+      });
+      const points=footprints.flat();
+      return [{x:village.x,z:village.z,
+        hx:Math.max(...points.map(p=>Math.abs(p.x-village.x)))+1.25,
+        hz:Math.max(...points.map(p=>Math.abs(p.z-village.z)))+1.25}];
+    }
+    // Foundations are fixed when the village is installed. Later purchases
+    // append polygons, while a collapse removes only its polygon. Older
+    // sessions could be founded with an existing prefix of these centers.
+    // Rebuild every candidate from Game; never install saved rectangles.
+    const fixed=gameState.mangroveNetwork&&planned;
+    const saved=stream===null&&streamOptions.nativeBootstrap?.spatialState?.settlements;
+    const matches=sites=>sites.length&&sites.every((site,i)=>['x','z','hx','hz'].every(k=>
+      Math.fround(site[k])===saved[siteOffset+i]?.[k]));
+    let sites=sitesFor(fixed?[]:activeCenters);
+    if(!fixed&&saved&&!matches(sites)){
+      // The final bootstrap comparison still verifies all sites, including
+      // count, order, falloffs, and every physical obstacle independently.
+      for(let n=villageCenters.length;n>=0;n--){
+        const candidate=sitesFor(villageCenters.slice(0,n));
+        if(matches(candidate)){sites=candidate;break;}
+      }
+    }
+    if(!sites.length&&villageCenters.length)sites=sitesFor(villageCenters);
+    if(!sites.length)throw TypeError('A spatial village needs physical buildings');
+    siteOffset+=sites.length;
     const changed=new Set();
     if(fittedEstuary){
       core.applySettlements(sites.map(site=>({...site,waterFalloff:gameState.mangroveSettlementVersion===2?1:6})),{replace:initial});
