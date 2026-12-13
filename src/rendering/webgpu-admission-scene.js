@@ -1,3 +1,17 @@
+// Three r180 compileAsync increments nodeFrame.renderId during synchronous
+// setup, then restores it before awaiting the pipelines. On a fresh device
+// that gives the compile and the first real draw the same ID (1). Nodes'
+// render-group cache can then skip uploading the first camera uniforms.
+// Isolate only cold compilation. Leave the renderer's call counters intact.
+export function compileAdmissionColor(renderer,object,camera,scene){
+ const frame=renderer._nodes?.nodeFrame;
+ if(renderer.info?.calls!==0||frame?.renderId!==0||renderer._initialized===false)
+  return renderer.compileAsync(object,camera,scene);
+ frame.renderId=-2;
+ try{return renderer.compileAsync(object,camera,scene);}
+ finally{frame.renderId=0;}
+}
+
 // Three r180's object compile uses a separate light node even when it pulls
 // lights from the target scene. Temporarily use the target scene's identity
 // during synchronous setup; never overwrite ownership changed reentrantly.

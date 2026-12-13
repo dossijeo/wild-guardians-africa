@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {compileWithAdmissionSceneLighting} from '../src/rendering/webgpu-admission-scene.js';
+import {compileAdmissionColor,compileWithAdmissionSceneLighting} from '../src/rendering/webgpu-admission-scene.js';
 import Nodes from 'three/src/renderers/common/nodes/Nodes.js';
 
 for(const wholeScene of [false,true])test(`admission refreshes Three's actual per-call scene hash without advancing render time (${wholeScene?'scene':'group'})`,()=>{
@@ -25,4 +25,30 @@ test('admission does not overwrite reentrant light ownership',()=>{
 });
 test('admission leaves incompatible targets and embedded lights on the original path',()=>{
  const {scene,camera,object,node,list,renderer}=fixture(),light=new THREE.PointLight();object.add(light);assert.equal(compileWithAdmissionSceneLighting(renderer,object,camera,scene,()=>{assert.notEqual(list.lightsNode,node);return 1;}),1);object.remove(light);assert.equal(compileWithAdmissionSceneLighting(renderer,object,camera,new THREE.Group(),()=>2),2);assert.equal(compileWithAdmissionSceneLighting(renderer,scene,camera,scene,()=>3),3);
+});
+
+test('cold compilation cannot consume the render-group update for the first frame',async()=>{
+ const renderer={info:{calls:0}},group={groupNode:{name:'render'}};
+ const nodes=renderer._nodes=new Nodes(renderer,{}),frame=nodes.nodeFrame;
+ const compile=()=>{
+  const previous=frame.renderId;
+  frame.renderId++;
+  try{return nodes.updateGroup(group);}
+  finally{frame.renderId=previous;}
+ };
+ renderer.compileAsync=()=>Promise.resolve(compile());
+ // Reproduce Three's cache collision before the fix.
+ assert(await renderer.compileAsync());
+ assert.equal(compile(),false);
+ const first=compileAdmissionColor(renderer);
+ assert.equal(frame.renderId,0);
+ assert.equal(renderer.info.calls,0);
+ assert(await first);
+ assert.equal(compile(),true);
+ renderer.compileAsync=()=>{throw Error('compile failed');};
+ assert.throws(()=>compileAdmissionColor(renderer),/compile failed/);
+ assert.equal(frame.renderId,0);
+ renderer.info.calls=1;
+ renderer.compileAsync=()=>frame.renderId;
+ assert.equal(compileAdmissionColor(renderer),0);
 });

@@ -1,6 +1,6 @@
 import {Group} from 'three';
 import {webGpuTextureBinding} from './webgpu-texture-binding.js';
-import {compileWithAdmissionSceneLighting} from './webgpu-admission-scene.js';
+import {compileAdmissionColor,compileWithAdmissionSceneLighting} from './webgpu-admission-scene.js';
 
 // Three r180 includes public material properties and texture sampler layouts
 // in its render-object key, even when material.version has not changed.
@@ -184,7 +184,7 @@ export function createWebGpuPipelineAdmission({renderer,scene,camera,onFatal=()=
     // the hierarchy; the following frame observes the original masks.
     scene.traverse(object=>{if(object.isMesh||object.isLine||object.isPoints||object.isSprite){masks.push([object,object.layers.mask]);object.layers.mask=0;}});
     for(const light of lights.keys()){const shadow=light.shadow;shadows.push([shadow,shadow.autoUpdate,shadow.needsUpdate]);shadow.autoUpdate=false;shadow.needsUpdate=false;}
-    scene.backgroundNode=backgroundNode;if(target)renderer.setRenderTarget(target);pending=renderer.compileAsync(scene,camera,scene);
+    scene.backgroundNode=backgroundNode;if(target)renderer.setRenderTarget(target);pending=compileAdmissionColor(renderer,scene,camera,scene);
    }finally{
     if(scene.backgroundNode===backgroundNode)scene.backgroundNode=expectedNode;for(const [object,mask] of masks)if(object.layers.mask===0)object.layers.mask=mask;
     for(const [shadow,autoUpdate,needsUpdate] of shadows){shadow.autoUpdate=autoUpdate;shadow.needsUpdate=needsUpdate;}
@@ -261,7 +261,7 @@ export function createWebGpuPipelineAdmission({renderer,scene,camera,onFatal=()=
      // the shader graph; restore all flags before the next visible frame.
      for(const light of lights.keys()){const shadow=light.shadow;shadows.push([shadow,shadow.autoUpdate,shadow.needsUpdate]);shadow.autoUpdate=false;shadow.needsUpdate=false;}
      object.traverse(node=>{if(node.isMesh||node.isLine||node.isPoints){culling.push([node,node.frustumCulled]);node.frustumCulled=false;}});
-     for(const [node] of included)node.visible=true;object.visible=true;pending=withHiddenSource(()=>sharedSceneLighting?compileWithAdmissionSceneLighting(renderer,object,passCamera,targetScene,()=>renderer.compileAsync(object,passCamera,targetScene)):renderer.compileAsync(object,passCamera,targetScene));});
+     for(const [node] of included)node.visible=true;object.visible=true;pending=withHiddenSource(()=>sharedSceneLighting?compileWithAdmissionSceneLighting(renderer,object,passCamera,targetScene,()=>compileAdmissionColor(renderer,object,passCamera,targetScene)):compileAdmissionColor(renderer,object,passCamera,targetScene));});
     }finally{
      object.visible=visible;
      for(const [node,value] of included)node.visible=value;
