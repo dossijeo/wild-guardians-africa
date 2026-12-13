@@ -19,7 +19,7 @@ export function createWebGpuAdmittedWall({prototypes,entity,elapsed,pipelineAdmi
  const inherited=new WeakSet();
  const slot=createWebGpuReplacementSlot({pipelineAdmission,resourceRegistry,onReady:()=>{
   const binding=slot.active?.nativeGpuGate;if(binding&&inherited.has(binding)){binding.commit();inherited.delete(binding);}onReady();
- },onError,release:wall=>wall.dispose()});let closed=false,gatePreparation=null,confirmed=entity,confirmedAt=elapsed;
+ },onError,release:wall=>wall.dispose()});let closed=false,gatePreparation=null,confirmed=entity,confirmedAt=elapsed,observedGate=null;
  function makeWall(value,time,previous){
   const saved=value.wallPresentation;
   if(!previous&&!value.gate&&value.status==='intact'&&value.hp===value.maxHp&&saved&&saved.from>=0&&saved.from<1&&saved.to===1&&Number.isFinite(time)&&time>=saved.at&&time<saved.at+.48)
@@ -228,8 +228,10 @@ export function createWebGpuAdmittedWall({prototypes,entity,elapsed,pipelineAdmi
    rollback(){if(!current())throw Error('Native gate rollback unavailable');if(activated){binding.rollback();activated=false;}},
    retarget(presentation,options){if(!current()||activated)throw Error('Native gate retarget unavailable');return binding.retarget(presentation,options);},
    activate(){if(!current()||activated)throw Error('Native gate preparation became stale');binding.activate();activated=true;},
-   finalize(){if(!current()||!activated)throw Error('Native gate not activated');binding.commit();finished=true;gatePreparation=null;retire(previous);previous=null;},
+   finalize(){if(!current()||!activated)throw Error('Native gate not activated');binding.commit();finished=true;if(observed)observedGate=participant;gatePreparation=null;retire(previous);previous=null;},
    ...(observed?{
+    clockNode:motion.clockNode,
+    observedCurrent:()=>activated&&finished&&binding.current(),
     observedOpening(){
      if(!activated||!finished||!binding.current())return null;
      const at=getPickTime();
@@ -239,7 +241,7 @@ export function createWebGpuAdmittedWall({prototypes,entity,elapsed,pipelineAdmi
      if(!activated||!finished||wall.nativeGpuGate!==binding)return;
      // Restore the last confirmed wall immediately. GPU disposal can lag
      // behind this draw and must not detach a newer owner of the same mesh.
-     activated=false;binding.detach();retire(binding);
+     activated=false;binding.detach();retire(binding);if(observedGate===participant)observedGate=null;
      if(!closed&&slot.active===wall&&slot.upToDate)wall.update(confirmed,undefined,confirmedAt);
     }
    }:{}),
@@ -254,5 +256,5 @@ export function createWebGpuAdmittedWall({prototypes,entity,elapsed,pipelineAdmi
     rollback(){if(activated){binding.rollback();activated=false;}},finalize(){check();if(!activated||finalized)throw Error('Native gate chunk not attached');if(motion.stoppedSelector&&!motion.readyToCommit())throw Error('Native stopped gate lacks its final receipt');finalized=true;return {retire(){check();participant.finalize();active=false;},notify(){}};},rollbackFinalized(){finalized=false;},cancel(){if(!active)return false;active=false;participant.cancel();return true;}};
   };gatePreparation=participant;return participant;
  }
- return {group:slot.group,initialParticipant,update,waitForPending:slot.waitForPending,prepareNativeRepair,prepareNativeRuin,recoveredRuinReady,recoveredRepairReady,captureNativeRemoval,prepareNativeGate,prepareRecoveredGateOpening,prepareNativeGateRetention,prepareNativeTerminalGateRetention,recoveredStoppedGateCurrent,get nativeGateLease(){return slot.active?.nativeGpuGate?.lease??null;},get ready(){return slot.ready;},get upToDate(){return slot.upToDate;},get parts(){return slot.active?.parts??[];},dispose(){if(closed)return;gatePreparation?.cancel();closed=true;slot.dispose();}};
+ return {group:slot.group,initialParticipant,update,waitForPending:slot.waitForPending,prepareNativeRepair,prepareNativeRuin,recoveredRuinReady,recoveredRepairReady,captureNativeRemoval,prepareNativeGate,prepareRecoveredGateOpening,prepareNativeGateRetention,prepareNativeTerminalGateRetention,recoveredStoppedGateCurrent,get observedOpening(){return observedGate?.observedOpening()??null;},get nativeGateLease(){return slot.active?.nativeGpuGate?.lease??null;},get ready(){return slot.ready;},get upToDate(){return slot.upToDate;},get parts(){return slot.active?.parts??[];},dispose(){if(closed)return;gatePreparation?.cancel();closed=true;slot.dispose();}};
 }

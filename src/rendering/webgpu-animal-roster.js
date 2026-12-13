@@ -440,7 +440,7 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
   }catch(error){dispose();throw error;}
  }
  function sampleObserved(now){
-  view.tickWorkers(now);
+  view.tickAttachments(now);
   for(const [id,entry] of entries){
    if(!entry.actor)continue;
    const sample=view.sample(id,now);

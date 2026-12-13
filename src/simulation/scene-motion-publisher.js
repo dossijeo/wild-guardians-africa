@@ -14,7 +14,7 @@ export function createSceneMotionPublisher(port,{workers=false}={}){
  let sent=null;
  function flush(){
   if(closed||outstanding!==null||!latest)return;
-  const {actors,...clock}=latest;
+  const {actors,motors=[],...clock}=latest;
   const prior=sent?.actors;
   const unchanged=(actor,i)=>{
    const old=prior?.[i];
@@ -23,9 +23,10 @@ export function createSceneMotionPublisher(port,{workers=false}={}){
     (actor.program||old.x===actor.x&&old.z===actor.z&&old.yaw===actor.yaw&&old.phase===actor.phase);
   };
   if(sent&&sent.raidId===clock.raidId&&sent.paused===clock.paused&&sent.rate===clock.rate&&
-     prior.length===actors.length&&actors.every(unchanged)){
+     prior.length===actors.length&&actors.every(unchanged)&&
+     motors.length===(sent.motors?.length??0)&&motors.every((gate,i)=>sent.motors[i]===gate)){
    // Clock drift correction only. Pauses and stationary rosters need none.
-   const moving=actors.some(a=>a.program);
+   const moving=motors.length||actors.some(a=>a.program);
    const interval=actors.some(a=>a.program?.reference.kind===27)?1:3;
    if(!moving||clock.paused||clock.elapsed-sent.elapsed<interval){latest=null;return;}
   }
@@ -37,8 +38,10 @@ export function createSceneMotionPublisher(port,{workers=false}={}){
    const same=old&&old.bodyId===pose.bodyId&&old.species===pose.species&&old.profile===pose.profile&&old.program===program;
    return {...pose,ticket:program?.worldBoundary.ticket??null,...(!same&&program?{program}:{})};
   });
+  const gates=motors.map(gate=>({id:gate.entityId,ticket:gate.worldBoundary.ticket,
+    ...(!sent?.motors?.includes(gate)?{gate}:{})}));
   outstanding=++next;
-  port.postMessage({kind:'sceneMotion',version:1,serial:outstanding,...clock,actors:rows});
+  port.postMessage({kind:'sceneMotion',version:1,serial:outstanding,...clock,actors:rows,...(gates.length?{gates}:{})});
   sent=latest;latest=null;
  }
  port.onmessage=({data})=>{

@@ -88,3 +88,40 @@ test('a departure or reordering never reloads another live body, even if a viewe
  assert.equal(packets[3].actors[1].program,undefined);
  publisher.close();
 });
+
+test('gate replacement and retirement coalesce without replaying intermediate motors',()=>{
+ const packets=[],port={postMessage:p=>packets.push(p),close(){}};
+ const publisher=createSceneMotionPublisher(port,{workers:true});
+ const receive=serial=>port.onmessage({data:{kind:'motionReceived',serial}});
+ const gate=(entityId,ticket)=>({entityId,worldBoundary:{ticket}});
+ const a=gate('structure-1',4),b=gate('structure-2',4),replacement=gate('structure-1',7);
+ function send(sequence,motors,paused=false){
+  publisher.publish({captureSceneMotion:()=>({sequence,elapsed:sequence/10,
+    anchorMs:sequence*100,paused,rate:1,actors:[],motors})});
+ }
+ send(1,[a,b]);
+ send(2,[b]);
+ send(3,[replacement,b]);
+ assert.equal(packets.length,1);
+ receive(1);
+ assert.deepEqual(packets[1].gates,[{id:a.entityId,ticket:7,gate:replacement},{id:b.entityId,ticket:4}]);
+ receive(2);
+ send(4,[replacement,b],true);
+ assert(packets[2].gates.every(row=>!row.gate));
+ send(5,[]);
+ receive(3);
+ assert.equal(packets[3].gates,undefined);
+ receive(4);
+ send(6,[b]);
+ assert.equal(packets[4].gates[0].gate,b);
+ publisher.close();
+});
+
+test('a ticket alone cannot resurrect a gate after a viewer reconnects',()=>{
+ const port={postMessage(){},close(){}},errors=[];
+ const view=createSceneMotionView(port,{prepare:()=>assert.fail('stale motion reached loader'),onError:e=>errors.push(e)});
+ port.onmessage({data:{kind:'sceneMotion',version:1,serial:1,sequence:8,elapsed:1,
+   paused:false,anchorMs:1000,rate:1,actors:[],gates:[{id:'structure-3',ticket:5}]}});
+ assert.equal(view.status().closed,true);
+ assert.match(errors[0].message,/obsolete gate/);
+});

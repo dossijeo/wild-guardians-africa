@@ -1,5 +1,6 @@
 import {copyNativeAnimalCropProposal,nativeAnimalStrikeClipAge} from '../world/native-animal-crop-resource.js';
 import {evaluateRemoteClock} from './remote-presentation-clock.js';
+import {copyNativeGatePresentation} from '../world/native-gate-presentation.js';
 import {copyNativeRoutePresentation} from '../world/native-route-presentation.js';
 import {sameNativeWorldBoundary} from '../world/native-world-boundary.js';
 import {floorFloat32} from './float32-time.js';
@@ -20,29 +21,30 @@ function copyProgram(program){
 // A single subscription feeds both rosters. Only the renderer owns the
 // asynchronous rig and gate resources. Both share the same sampled instant.
 export function createRosterMotionView(feed,{prepare,onRoster,onError}){
- let workers=[];
+ let attachments=[];
  const view=createSceneMotionView(feed.port,{onError,
   onRoster(poses,elapsed){
-   workers=poses.filter(p=>p.reference?.kind==='worker-route').map(p=>p.id);
+   attachments=poses.filter(p=>p.reference&&typeof p.reference.kind==='string').map(p=>p.id);
    onRoster(poses.filter(p=>p.id.startsWith('animal-')),elapsed);
    // A new snapshot can make a previously missing rig or gate resident.
-   for(const id of workers)view.refresh(id,true);
+   for(const id of attachments)view.refresh(id,true);
   },
   async prepare(packet,signal,pose){
-   if(packet.reference.kind!=='worker-route')return prepare(packet,signal);
-   const getPickTime=()=>view.sample(pose.id)?.elapsed??packet.route.startTime;
+   const load=packet.gate?feed.prepareGate:packet.route?feed.prepareWorker:null;
+   if(!packet.gate&&!packet.route)return prepare(packet,signal);
+   const getPickTime=()=>view.sample(pose.id)?.elapsed??packet.worldBoundary.effectiveTime;
    // Replacing a local owner during compilation cancels that attempt,
    // not the live ticket. Recheck once, even when paused. Further attempts
    // require a new publication, never a loop on the frame clock.
-   try{return await feed.prepareWorker(packet,signal,pose,getPickTime);}
+   try{return await load(packet,signal,pose,getPickTime);}
    catch(error){
     if(signal.aborted||error.name!=='AbortError')throw error;
-    return feed.prepareWorker(packet,signal,view.sample(pose.id).pose,getPickTime);
+    return load(packet,signal,view.sample(pose.id).pose,getPickTime);
    }
   }
  });
- return {...view,tickWorkers(now){
-  for(const id of workers){
+ return {...view,tickAttachments(now){
+  for(const id of attachments){
    const sample=view.sample(id,now);
    if(sample?.resource)sample.resource.clockNode.value=sample.age;
    else view.refresh(id);
@@ -111,6 +113,23 @@ export function createSceneMotionView(port,{prepare,onError=console.error,onChan
     end=Math.max(end,r.endTime);
    }else if(program)throw Error('Unbound scene motion program');
    next.set(id,{pose,slot});
+  }
+  for(const {id,ticket,gate} of packet.gates??[]){
+   if(next.has(id))throw Error('Duplicate motion owner');
+   let slot=actors.get(id)?.slot;
+   const pose={id};
+   if(gate){
+    const value=copyNativeGatePresentation(gate,gate);
+    if(!value.worldBoundary)throw Error('Gate motion has no world origin');
+    const reference=Object.freeze({kind:'gate',worldBoundary:value.worldBoundary,endTime:value.endTime});
+    slot={pose,program:Object.freeze({reference,worldBoundary:value.worldBoundary,gate:value}),controller:new AbortController(),resource:null};
+    pending.push(slot);
+   }
+   const motor=slot?.program.gate;
+   if(!motor||motor.entityId!==id||motor.worldBoundary.ticket!==ticket||packet.elapsed<motor.startTime||packet.elapsed>=motor.endTime)
+    throw Error('Missing or obsolete gate program');
+   next.set(id,{pose,slot});
+   end=Math.max(end,motor.endTime);
   }
   // One anchor for the entire draw. Each uniform clamps to its own
   // program end, so the first impact cannot freeze a longer walk.

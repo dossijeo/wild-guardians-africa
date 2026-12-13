@@ -4690,7 +4690,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
         program:nativeProduction.workerProgram(worker,bodyId,game.elapsed)});
       }
       return {sequence,elapsed:game.elapsed,paused:clock.paused,rate:clock.rate,anchorMs:performance.timeOrigin+performance.now(),
-        raidId:game.raid?.id??null,actors};
+        raidId:game.raid?.id??null,actors,...(workers?{motors:planner.observedGateMotors()}: {})};
     },
     nativeIntentProductionStatus:()=>nativeProduction?{...nativeProduction.status(),publicationSequence:sequence}:{phase:nativeRestoration?'unsupported-cohort':'inactive',fault:null,active:null,last:null},
     quiesceNativeIntentProduction({forLostDraw=false,lossHoldId=null}={}){

@@ -15,7 +15,7 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
   onError:report,onResourceError:(name,e)=>report(name+':'+String(e?.message??e))});
  const runtime=createWorkerHostedRuntime({session,confirmedReceiver:createConfirmedStateReceiver(state,session),
   clientOptions:{...savedNativeAuthorityOptions(snapshot),snapshot,dynamicPhysics:true,presentation:'none'},
-  runtimeOptions:{stepSeconds:.05,maxBatchSteps:16,nightFastForward:false,coalescePublications:true},
+  runtimeOptions:{stepSeconds:.05,maxBatchSteps:16,nightFastForward:false,coalescePublications:!workerWorld},
   terrainPort:gpu.terrainPort,presentationPort:gpu.presentationPort,
   onConfirmedEvents:batch=>events.push(...batch),onError:report});
  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -29,7 +29,7 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
  let latest;
  async function inspect(){
   const p=await gpu.inspect(),draw=p.drawExecution?.consumer;
-  latest={actors:p.actors,...(workerWorld?{workers:p.workers,wallCount:p.settlements?.walls,workerStatus:state.workers[0]?.status,gate:state.structures.find(s=>s.gate)?.gateOpen}:{}),...(barriers?{sceneSequence:p.state?.sequence,walls:p.settlements?.walls,selectable:p.settlements?.selectableReady,wallTextured:p.settlements?.wallTextured}:{}),draw:draw?.frameTime,motion:draw?.observedTime,observedBindings:draw?.observedBindings,bindings:draw?.clockBindings,vendor:draw?.adapterInfo?.vendor,gpuErrors:draw?.gpuErrors};
+  latest={actors:p.actors,...(workerWorld?{workers:p.workers,observedGates:p.settlements?.observedGates,wallCount:p.settlements?.walls,workerStatus:state.workers[0]?.status,gate:state.structures.find(s=>s.gate)?.gateOpen}:{}),...(barriers?{sceneSequence:p.state?.sequence,walls:p.settlements?.walls,selectable:p.settlements?.selectableReady,wallTextured:p.settlements?.wallTextured}:{}),draw:draw?.frameTime,motion:draw?.observedTime,observedBindings:draw?.observedBindings,bindings:draw?.clockBindings,vendor:draw?.adapterInfo?.vendor,gpuErrors:draw?.gpuErrors};
   return latest;
  }
  try{
@@ -40,15 +40,25 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
    const pause=await runtime.submit({kind:'pause',reason:'menu'});
    await until(async()=>{
     const p=await inspect();
-    return p.workers?.native===1&&p.workers.ready===1&&p.gate>0&&p.gate<1&&Math.abs(p.workers.observedGates?.[0]?.opening-p.gate)<1e-5&&p.observedBindings>=2&&p.motion?.elapsed===pause.elapsed&&p.draw?.elapsed===pause.elapsed;
+    return p.workers?.native===1&&p.workers.ready===1&&p.gate>0&&p.gate<1&&Math.abs(p.observedGates?.[0]?.opening-p.gate)<1e-5&&p.observedBindings>=2&&p.motion?.elapsed===pause.elapsed&&p.draw?.elapsed===pause.elapsed;
    });
    const held=latest;
    await runtime.submit({kind:'resume',reason:'menu'});
    await until(async()=>{
     const p=await inspect();
-    return p.motion?.elapsed>pause.elapsed+.6&&p.gate===1&&p.workers.observedGates?.[0]?.opening===1&&p.observedBindings>=2;
+    return p.motion?.elapsed>pause.elapsed+.6&&p.gate===1&&p.observedGates?.[0]?.opening===1&&p.observedBindings>=2;
    });
    const moving=latest;
+   await until(()=>state.elapsed>=41.50);
+   const closing=await runtime.submit({kind:'pause',reason:'menu'});
+   if(closing.elapsed>=42)throw Error('Missed motor window '+closing.elapsed);
+   await until(async()=>{
+    const p=await inspect();
+    return !p.workers.native&&p.observedBindings>0&&p.motion?.elapsed===closing.elapsed&&
+      p.gate>0&&p.gate<1&&Math.abs(p.observedGates?.[0]?.opening-p.gate)<1e-5;
+   });
+   const motor=latest;
+   await runtime.submit({kind:'resume',reason:'menu'});
    await until(()=>state.elapsed>43);
    const stopped=await runtime.submit({kind:'pause',reason:'menu'});
    await until(async()=>{
@@ -56,7 +66,7 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
     return p.workerStatus==='idle'&&p.gate===0&&!p.workers.native&&!p.workers.nativePreparing&&p.observedBindings===0&&p.motion?.elapsed===stopped.elapsed;
    });
    if(errors.length||latest.gpuErrors)throw Error('Observed worker failed '+JSON.stringify(errors));
-   return {held,moving,final:latest,errors};
+   return {held,moving,motor,final:latest,errors};
   }
   if(barriers){
    const evidence=[];

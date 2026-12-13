@@ -757,7 +757,7 @@ test('one scene clock retires Farm during an incursion and keeps Home and the an
  assert.equal(first.reference.kind,'worker-route');
  const farm=loads[0];
  assert.equal(attempts,2);
- view.tickWorkers(latest.anchorMs+150);
+ view.tickAttachments(latest.anchorMs+150);
  assert.equal(farm.clockNode.value,view.sample(id,latest.anchorMs+150).age);
  const oldAge=farm.clockNode.value;
  let mixed=false,returned=false;
@@ -775,7 +775,7 @@ test('one scene clock retires Farm during an incursion and keeps Home and the an
    assert.notEqual(home.pose.bodyId,beast.pose.bodyId);
    assert.equal(home.elapsed,beast.elapsed);
    assert.deepEqual(animals.map(row=>row.id),[animal.id]);
-   view.tickWorkers(latest.anchorMs);
+   view.tickAttachments(latest.anchorMs);
    assert.equal(loads.at(-1).clockNode.value,home.age);
    assert.equal(farm.clockNode.value,oldAge);
    mixed=true;
@@ -787,5 +787,60 @@ test('one scene clock retires Farm during an incursion and keeps Home and the an
   }
  }
  assert(mixed&&returned);
+ assert.deepEqual(faults,[]);
+});
+
+test('a late viewer receives an independent closing motor after the worker stops',{timeout:90000},async t=>{
+ const {client,submit}=await simulationWorker(t,disk('manglares712-civil-farm-palisade'));
+ const {createRosterMotionView}=await import('../src/rendering/scene-motion-view.js');
+ const {sampleNativeGateOpening}=await import('../src/world/native-gate-presentation.js');
+ const {createNativeGateGpuClock}=await import('../src/rendering/native-gate-gpu-clock.js');
+ for(let i=0;i<48;i++)await submit({...step,steps:8});
+ const id='structure-5';
+ let state,actual;
+ for(let i=0;i<80;i++){
+  state=JSON.parse((await submit(step)).snapshot);
+  actual=state.structures.find(s=>s.id===id).gateOpen;
+  if(actual>0&&actual<1)break;
+ }
+ assert.equal(state.workers[0].status,'idle');
+ assert(actual>0&&actual<1,JSON.stringify([state.elapsed,actual,state.workers[0].nativeRouteAdmission]));
+ const {port1,port2}=new MessageChannel(),faults=[],packets=[],loads=[];
+ port2.addEventListener('message',({data})=>packets.push(data));
+ const view=createRosterMotionView({port:port2,prepareGate({gate},signal){
+  const motion=createNativeGateGpuClock(gate,{observed:true});
+  const resource={gate,signal,clockNode:motion.clockNode};
+  loads.push(resource);
+  return resource;
+ }},{prepare:()=>assert.fail('unexpected animal'),onRoster:actors=>assert.deepEqual(actors,[]),onError:error=>faults.push(error)});
+ t.after(()=>view.close());
+ const until=async fn=>{
+  for(let i=0;i<2000;i++){
+   if(faults.length)throw faults[0];
+   if(fn())return;
+   await new Promise(resolve=>setTimeout(resolve,1));
+  }
+  assert.fail('Missing gate program '+JSON.stringify(view.status()));
+ };
+ client.observeSceneMotion(port1,{workers:true});
+ await until(()=>view.sample(id)?.resource);
+ const {gate,signal,clockNode}=loads[0],at=view.clock().anchorAbsoluteMs;
+ assert.equal(gate.entityId,id);
+ assert(Math.abs(sampleNativeGateOpening(gate,view.sample(id,at).elapsed)-actual)<1e-6);
+ view.tickAttachments(at+100);
+ assert(Math.abs(clockNode.value-(state.elapsed-gate.startTime+.1))<1e-5);
+ assert.equal(view.sample(id,at+5000).elapsed,gate.endTime);
+ await submit({kind:'pause',reason:'menu'});
+ await until(()=>view.clock().paused);
+ assert.equal(packets.at(-1).gates[0].gate,undefined);
+ view.tickAttachments(view.clock().anchorAbsoluteMs+5000);
+ assert(Math.abs(clockNode.value-(state.elapsed-gate.startTime))<1e-5);
+ await submit({kind:'resume',reason:'menu'});
+ await until(()=>!view.clock().paused);
+ const closed=JSON.parse((await submit({...step,steps:7})).snapshot);
+ await until(()=>!view.sample(id));
+ assert(signal.aborted);
+ assert.equal(loads.length,1);
+ assert.equal(closed.structures.find(s=>s.id===id).gateOpen,0);
  assert.deepEqual(faults,[]);
 });

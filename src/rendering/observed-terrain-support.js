@@ -14,7 +14,7 @@ export function createObservedTerrainSupport(residency,terrain){
   });
   return groups;
  }
- function prepareTerrain(packet,signal,ready=null){
+ function waitFor(signal,probe){
   return new Promise((resolve,reject)=>{
    function finish(error,support){
     pending.delete(tryPrepare);
@@ -26,12 +26,8 @@ export function createObservedTerrainSupport(residency,terrain){
     if(error)return finish(error);
     try{
      if(signal.aborted)return cancel();
-     if(ready&&!ready())return;
-     for(const terrainManifest of groups.values()){
-      const support=packet?.reference?.kind==='worker-route'?
-       terrain.prepareNativeRoute(packet.route,{terrainManifest}):terrain.prepareAnimalCrop(packet,{terrainManifest});
-      if(support?.valid())return finish(null,support);
-     }
+     const result=probe(groups);
+     if(result)finish(null,result);
     }catch(error){finish(error);}
    }
    if(signal.aborted)return cancel();
@@ -54,5 +50,15 @@ export function createObservedTerrainSupport(residency,terrain){
    for(const retry of pending)retry(groups);
   });
  }
- return {prepareTerrain,published};
+ function prepareTerrain(packet,signal,ready=null){
+  return waitFor(signal,groups=>{
+   if(ready&&!ready())return;
+   for(const terrainManifest of groups.values()){
+    const support=packet?.reference?.kind==='worker-route'?
+     terrain.prepareNativeRoute(packet.route,{terrainManifest}):terrain.prepareAnimalCrop(packet,{terrainManifest});
+    if(support?.valid())return support;
+   }
+  });
+ }
+ return {waitFor,prepareTerrain,published};
 }
