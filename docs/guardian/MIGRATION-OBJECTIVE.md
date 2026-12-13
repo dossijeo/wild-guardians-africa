@@ -1,5 +1,7 @@
 # Objetivo activo: completar la migración integrada Wild Guardians
 
+**Relevo aplazado por Gabriel.** [Ampliación activa de arquitectura](A6-ASTRA-AMPLIACION.md). El corte siguiente conserva los resultados de la primera intervención.
+
 [Entrega de Astra para Sol](A6-RELEVO-ASTRA.md) y
 [registro de pruebas G1–G8](A6-ASTRA.md). La intervención de arquitectura
 terminó sobre 6e36de880. El objetivo de A6 sigue abierto. Antes de ampliar

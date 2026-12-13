@@ -1,5 +1,7 @@
 # A6 · Entrega de Astra para Sol
 
+**Relevo aplazado por Gabriel.** [Ampliación activa de arquitectura](A6-ASTRA-AMPLIACION.md). El corte siguiente conserva los resultados de la primera intervención.
+
 Rama `codex/guardian-3d-animation`. Recibida de Sol en
 `fc947ff2f1f4c70f3538215c61aa314e7231cd48`. Código de producto entregado en
 `6e36de8802c1dee74bca46c99b23ade8ea2154f8`. Entrega con pruebas
