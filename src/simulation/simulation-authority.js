@@ -2064,7 +2064,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
     return {quoted,gates,solids:[...arches,...rigid],additions,signature:JSON.stringify({pieces:plan.pieces,cost:plan.cost,updates:plan.updates,suppressed:plan.suppressed,repairableRuins:plan.repairableRuins})};
   }
   const nativeCommandOwnerCurrent=owner=>!closed&&nativeStructurePreparation===owner&&!owner.controller.signal.aborted&&
-    owner.control===nativeIntentControl&&owner.resources===nativeResourcePreparation&&!!owner.control&&!owner.control.status().closed&&owner.resources?.status().phase==='running';
+    owner.control===nativeIntentControl&&owner.resources===nativeResourcePreparation&&
+    (presentation==='none'||!!owner.control&&!owner.control.status().closed&&owner.resources?.status().phase==='running');
 
 
   let shieldAdvance=null,centerRuinAdvance=null,encounterDraftAdvance=null,centerRuinSubmission=null,openingHomeAdvance=null,strikeEndpointAdvance=null;
@@ -2869,6 +2870,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
       return {version:1,kind:4,phase:'shield-expiry',worldBoundary:result.worldBoundary};
   }
   function prepareNativeCommandCommit(owner,operation,{label,rejection}){
+    // No outgoing preparation, second FIFO entry or retained commit callback
+    // when Game already owns the command. The WASM stage and checks are shared.
+    if(presentation==='none')return operation({atCommitBoundary:null});
     return new Promise((ready,reject)=>{
       let commitReady;
       owner.commitReady=new Promise(resolve=>{commitReady=resolve;});
@@ -2932,6 +2936,14 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
     },{label:'Native center',rejection:'La colocación del centro cambió durante su preparación'});
   }
 
+  function barrierPresentation(owner,prepare){
+    if(presentation==='none')return {getPublication:null,prepareResources:null};
+    const resources=owner.resources,terrainManifest=getTerrainManifest?.(),minSequence=sequence;
+    if(!resources||!terrainManifest)throw Error('Native barrier preparation lacks its resource owner');
+    return {getPublication:()=>nativeIntentControl,prepareResources:({resources:proposal,signal})=>
+      prepare(resources,proposal,{signal,minSequence,terrainManifest})};
+  }
+
   function prepareNativeBarrierCommit(owner){
     // Capture the facts from paid world commands and any preceding worker stop
     // before staging. The next tick must not introduce either old fact batch.
@@ -2939,8 +2951,6 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
     planner.flushTaskEvents();planner.flushNativeIntentControl();
     const first=nativeStructureQuote(quoteStructureCommand(owner.command,[]));
     if(!first)throw Error('Native construction requires an unchanged resident addition quote');
-    const resources=owner.resources,manifest=getTerrainManifest?.(),minSequence=sequence;
-    if(!resources||!manifest)throw Error('Native solid wall preparation lacks its resource owner');
     let current=first,lastQuoteSequence=sequence,lastQuoteTime=game.elapsed;
     const validate=()=>{
       if(!nativeCommandOwnerCurrent(owner))return false;
@@ -2960,12 +2970,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
       return [...gates.map(gate=>({...pieces.find(piece=>piece.id===gate.entityId),gateOpen:gate.opening,...(gate.openingDirection===-1?{gateOpenDirection:-1}:{}),...(gate.openingDegrees!==undefined?{gateOpenDegrees:gate.openingDegrees}:{})})),...quote.solids];
     };
     return prepareNativeCommandCommit(owner,({retain,atCommitBoundary})=>
-      planner.addNativeBarriersAfterGpuQuiescence({...input,getPublication:()=>nativeIntentControl,signal:owner.controller.signal,validate,
-        prepareResources:async({resources:proposal,signal})=>{
+      planner.addNativeBarriersAfterGpuQuiescence({...input,signal:owner.controller.signal,validate,
+        ...barrierPresentation(owner,async(resources,proposal,options)=>{
           const entities=preparedOwners(first,proposal.nativeBarrierAddition);
-          const handle=await resources.prepareNativeBarrierAdditionResources(proposal,{signal,minSequence,terrainManifest:manifest,nativeBarrierWallEntities:structuredClone(entities)});
-          return retain(handle,signal);
-        },
+          const handle=await resources.prepareNativeBarrierAdditionResources(proposal,{...options,nativeBarrierWallEntities:structuredClone(entities)});
+          return retain(handle,options.signal);
+        }),
         atCommitBoundary,
         project:proof=>{
           // Check the native result before charging, but apply the mirror only
@@ -3148,20 +3158,18 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
       if(farm?!sameNativeFarmArrivalRouteAttestation(farm,planner.nativeFarmArrivalRouteBinding(actor)):
         !currentTask||currentTask.arrived||!sameNativeRouteReference(task.nativeRoute,currentTask.nativeRoute))
         throw Error('Native structure route source changed');
-      const resources=nativeResourcePreparation,manifest=getTerrainManifest?.(),minSequence=sequence;
-      if(!resources||!manifest)throw Error('Native structure preparation lacks its resource owner');
       const stop=farm?planner.stopNativeFarmArrivalAfterGpuQuiescence:planner.stopNativeTaskRouteAfterGpuQuiescence;
-      const gate=owner.removalGate?.target;
+      const gate=presentation==='draw'&&owner.removalGate?.target;
       if(gate){
         const beforeFirst=!owner.stoppedTasks?.length;
         const source=beforeFirst?activeGateStopRecovery(farm?23:14,farm??planner.nativeTaskStartBinding(actor),removingGateId):null;
         if(source||currentTask&&!beforeFirst&&owner.removalGate.wasOpen&&gate.gateOpen===1)
           owner.gateStopCut={world:planner.nativeWorldResourceBoundary(),gate,...(source?{source}:{route:currentTask.nativeRoute})};
       }
-      const stopped=await stop({actorId:actor,getPublication:()=>nativeIntentControl,signal:owner.controller.signal,
+      const stopped=await stop({actorId:actor,signal:owner.controller.signal,
         ...(task&&removingGateId!==null?{removingGateId}:{}),
         ...(owner.gateStopCut?{sourceStillCurrent:()=>nativeCommandOwnerCurrent(owner)&&!owner.drawLoss}:{}),
-        prepareResources:({resources:proposal,signal})=>resources.prepareNativeGateResources(proposal,{signal,minSequence,terrainManifest:manifest})});
+        ...barrierPresentation(owner,(resources,proposal,options)=>resources.prepareNativeGateResources(proposal,options))});
       if(stopped.status!=='committed'){
         const error=Error('Native structure stop '+stopped.status+(stopped.error?': '+stopped.error:''));
         if(stopped.status==='committed-control-failed'){nativeStructureFailure=error;onNativeIntentControlError?.(error);}
@@ -3197,7 +3205,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
   async function prepareNativeWallRemovalCommand(owner){
     const target=game.structures.find(s=>s.id===owner.command.targetId&&s.kind==='wall');
     if(!nativeBodies||!nativeWallRemovalOwner(target)){owner.ready=true;return {version:1};}
-    owner.receipt=await nativeProduction?.quiesce()??null;
+    if(presentation==='draw')owner.receipt=await nativeProduction?.quiesce()??null;
     const first=quoteNativeWallRemoval(owner.command);
     if(first.rejection||first.duplicate){owner.rejection=first.rejection;owner.ready=true;return {version:1};}
     if(first.moving){
@@ -3213,12 +3221,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
     planner.flushTaskEvents();planner.flushNativeIntentControl();
     const validate=()=>{if(!nativeCommandOwnerCurrent(owner))return false;const next=quoteNativeWallRemoval(owner.command);return next.target===first.target&&next.signature===first.signature;};
     if(!validate())throw Error('Native wall removal changed during preparation');
-    const manifest=getTerrainManifest?.(),minSequence=sequence;if(!manifest||!owner.resources)throw Error('Native removal lacks its resource owner');
-    owner.gateRemovalCut={world:planner.nativeWorldResourceBoundary()};
+    if(presentation==='draw')owner.gateRemovalCut={world:planner.nativeWorldResourceBoundary()};
     return prepareNativeCommandCommit(owner,({retain,atCommitBoundary})=>planner.addNativeBarriersAfterGpuQuiescence({
-      removal:first.removal,
-      getPublication:()=>nativeIntentControl,signal:owner.controller.signal,validate,atCommitBoundary,
-      prepareResources:async({resources,signal})=>retain(await owner.resources.prepareNativeBarrierAdditionResources(resources,{signal,minSequence,terrainManifest:manifest,nativeBarrierWallEntities:[structuredClone(first.target)]}),signal),
+      removal:first.removal,signal:owner.controller.signal,validate,atCommitBoundary,
+      ...barrierPresentation(owner,async(resources,proposal,options)=>retain(await resources.prepareNativeBarrierAdditionResources(
+        proposal,{...options,nativeBarrierWallEntities:[structuredClone(first.target)]}),options.signal)),
       project:proof=>{
         const adopt=session.prepareNativeWallRemovalAdoption(first.target,proof),original=nav.setState;let adopted=false;
         nav.setState=next=>{
@@ -3297,7 +3304,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
       }finally{geometry.abort();}
     },{label:'Native shield',rejection:'El Escudo cambió durante su preparación'});
   }
-  async function prepareNativeStructureCommand(command){
+  function prepareNativeStructureCommand(command){
+    if(presentation==='none')return Promise.reject(Error('Simulation-only structures commit inside the command'));
+    return prepareStructure(command);
+  }
+  async function prepareStructure(command){
     const ordinaryShield=command?.kind==='castShield'&&nativeWorkerLifecycle&&!qualifyRunningShield;
     if(!closed&&ordinaryShield&&!canPrepareOrdinaryShield())return {version:1,shieldPreparationSkipped:true};
     if(centerRuinSubmission)await centerRuinSubmission.presentation;
@@ -3308,7 +3319,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
       if(captured.kind==='removeWall')return await prepareNativeWallRemovalCommand(owner);
       if(captured.kind==='castShield')return await prepareNativeShieldCommand(owner,ordinaryShield);
       // Dispatch is held; authority commands and native execution keep running.
-      owner.receipt=await nativeProduction?.quiesce()??null;
+      if(presentation==='draw')owner.receipt=await nativeProduction?.quiesce()??null;
       if(closed||nativeStructurePreparation!==owner)throw Error('Native structure preparation retired');
       if(nativeBodies&&captured.kind==='placeStructure'&&(captured.structure?.kind??'center')==='center')return prepareNativeCenterCommand(owner);
       const quoted=quoteStructureCommand(captured,[]),{plan,missingNativeChunks}=quoted;
@@ -3335,7 +3346,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
         owner.ready=true;return {version:1};
       }
       if(impact.status!=='ready')throw Error('Native structure preflight '+impact.status);
-      if(!impact.actors.length&&nativeQuote?.additions.some(owner=>owner.proxies))
+      if(presentation==='draw'&&!impact.actors.length&&nativeQuote?.additions.some(owner=>owner.proxies))
         owner.fixedGateCut={world:planner.nativeWorldResourceBoundary()};
       await stopNativeStructureActors(owner,impact);
       if(closed||nativeStructurePreparation!==owner)throw Error('Native structure preparation retired');
@@ -6059,10 +6070,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
      }
     }else if(command.kind==='buildWallChain'||command.kind==='placeStructure'){
      if(nativeBodies){
+      if(presentation==='none'&&(command.kind==='buildWallChain'||command.structure?.kind==='wall'))
+       return executeLocalBarrier();
       const owner=nativeStructurePreparation;
       if(nativeStructureFailure)throw nativeStructureFailure;
       if(owner?.fifoRetirement?.sequence===command.sequence&&owner.identity===structureIdentity(command)){value=false;rejection=owner.rejection;}
-      else if(!owner?.ready||owner.identity!==structureIdentity(command)||owner.control!==nativeIntentControl||owner.resources!==nativeResourcePreparation||owner.control.status().closed||owner.resources?.status().phase!=='running'){value=false;rejection='La construcción necesita su preparación nativa';}
+      else if(!owner?.ready||owner.identity!==structureIdentity(command)||!nativeCommandOwnerCurrent(owner)){value=false;rejection='La construcción necesita su preparación nativa';}
       else if(owner.rejection||!owner.consume){value=false;rejection=owner.rejection??'La construcción ya no tiene una preparación vigente';}
       else{
        const result=owner.consume();
@@ -6166,6 +6179,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
      if(!duplicate&&!permission(game,'wall'))rejection='Esta acción no está disponible ahora';
      else if(!duplicate&&!target)rejection='No existe esa defensa';
      if(!duplicate&&!rejection&&nativeBodies&&nativeWallRemovalOwner(target)){
+      if(presentation==='none')return executeLocalBarrier();
       const owner=nativeStructurePreparation;if(nativeStructureFailure)throw nativeStructureFailure;
       if(!owner?.ready||owner.identity!==structureIdentity(command)||!nativeCommandOwnerCurrent(owner)||owner.rejection||!owner.consume){value=false;rejection=owner?.rejection??(target.gate?'La retirada de la puerta necesita preparación nativa':'La retirada de la defensa necesita preparación nativa');}
       else{
@@ -6188,12 +6202,26 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
       }
      }else value=rejection?false:removeWall(game,command.id,command.targetId,nav);
     }else if(command.kind!=='snapshot')throw TypeError('Unknown simulation command');
-    if(presentation==='none'&&nativeProduction&&command.kind!=='advance'){
-     admitPendingNativeBirths();
-     const settlement=nativeProduction.settleStep();
-     if(settlement)return settlement.then(publishResult);
+    return settleAndPublish();
+    async function executeLocalBarrier(){
+     const result=await prepareStructure(command);
+     const owner=nativeStructurePreparation;
+     try{
+      if(result.status==='committed-control-failed')throw Error(result.error);
+      value=result.status==='committed';
+      if(!value)rejection=owner.rejection??('La defensa ha cambiado durante la orden ('+result.status+')');
+      replanStructureTasks(owner);
+     }finally{await releaseNativeStructureCommand(owner);}
+     return settleAndPublish();
     }
-    return publishResult();
+    function settleAndPublish(){
+     if(presentation==='none'&&nativeProduction&&command.kind!=='advance'){
+      admitPendingNativeBirths();
+      const settlement=nativeProduction.settleStep();
+      if(settlement)return settlement.then(publishResult);
+     }
+     return publishResult();
+    }
     function publishResult(){
      admitPendingNativeBirths();
      // Publish the acquired Task at a paused or restored snapshot boundary,

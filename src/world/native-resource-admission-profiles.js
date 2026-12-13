@@ -43,7 +43,7 @@ function cropProfile(kind,suffix,releaseField){
 const profiles=Object.freeze({
  'animal-crop-route':cropProfile(26,'Route','nativeAnimalCropRoutes'),
  'animal-crop-strike':cropProfile(27,'Strike','nativeAnimalCropStrikes'),
-  'barrier-addition':Object.freeze({requiresScene:true,
+  'barrier-addition':Object.freeze({
     proposalKind:'native-barrier-addition-proposal',templateField:'preparedBarrierAdditionTemplate',bindingField:'nativeBarrierAdditionBinding',releaseField:'nativeBarrierAdditions',
     reference:nativeBarrierAdditionReferenceFromProposal,sameReference:sameNativeBarrierAdditionReference,compatible:translation=>translation.sameResourceOwners===true,
     receiptCompatible:(receipt,prepared)=>receipt.nativeBarrierAdditionVersion===1&&sameNativeBarrierAdditionReference(receipt.preparedBarrierAdditionTemplate,prepared),

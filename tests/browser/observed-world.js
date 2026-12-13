@@ -4,12 +4,12 @@ import {createConfirmedStateReceiver} from '../../src/simulation/confirmed-state
 import {deserializeConfirmedState} from '../../src/simulation/confirmed-live-state.js';
 import {savedNativeAuthorityOptions} from '../../src/simulation/native-authority-checkpoint.js';
 
-export async function auditObservedWorld(snapshot){
+export async function auditObservedWorld(snapshot,{barriers=false}={}){
  const session='observed-world',state=deserializeConfirmedState(snapshot);
  const errors=[],events=[],report=e=>errors.push(String(e?.message??e));
  const {port1,port2}=new MessageChannel(),canvas=document.createElement('canvas');
  canvas.width=512;canvas.height=384;document.body.appendChild(canvas);
- const actor=state.raid.animals[0],camera={x:actor.x+7,y:12,z:actor.z+12,targetX:actor.x,targetY:0,targetZ:actor.z};
+ const actor=barriers?{x:99,z:-9}:state.raid.animals[0],camera={x:actor.x+7,y:12,z:actor.z+12,targetX:actor.x,targetY:0,targetZ:actor.z};
  const gpu=createWebGpuWorldClient({canvas,session,snapshot,width:512,height:384,camera,
   experimentalAllActors:true,remoteDraw:true,animalMotionPort:port2,quality:'baja',
   onError:report,onResourceError:(name,e)=>report(name+':'+String(e?.message??e))});
@@ -29,13 +29,41 @@ export async function auditObservedWorld(snapshot){
  let latest;
  async function inspect(){
   const p=await gpu.inspect(),draw=p.drawExecution?.consumer;
-  latest={actors:p.actors,draw:draw?.frameTime,motion:draw?.observedTime,observedBindings:draw?.observedBindings,bindings:draw?.clockBindings,vendor:draw?.adapterInfo?.vendor,gpuErrors:draw?.gpuErrors};
+  latest={actors:p.actors,...(barriers?{sceneSequence:p.state?.sequence,walls:p.settlements?.walls,selectable:p.settlements?.selectableReady,wallTextured:p.settlements?.wallTextured}:{}),draw:draw?.frameTime,motion:draw?.observedTime,observedBindings:draw?.observedBindings,bindings:draw?.clockBindings,vendor:draw?.adapterInfo?.vendor,gpuErrors:draw?.gpuErrors};
   return latest;
  }
  try{
   await gpu.ready;
   const first=await runtime.start();
   runtime.observeAnimalMotion(port1);
+  if(barriers){
+   const evidence=[];
+   async function confirm(walls){
+    const pause=await runtime.submit({kind:'pause',reason:'menu'});
+    await until(async()=>{
+     const p=await inspect();
+     return p.sceneSequence>=pause.sequence&&p.walls===walls&&p.selectable&&p.draw?.elapsed===pause.elapsed&&!p.gpuErrors;
+    });
+    evidence.push({walls,sceneSequence:latest.sceneSequence,sequence:pause.sequence,elapsed:pause.elapsed,generation:latest.draw.generation,vendor:latest.vendor,gpuErrors:latest.gpuErrors});
+    await runtime.submit({kind:'resume',reason:'menu'});
+   }
+   await confirm(0);
+   const id='observed-enclosure';
+   const paid=await runtime.submit({kind:'buildWallChain',id,material:'zarzas',
+    points:[[96,-5],[102,-5],[102,-13],[96,-13],[96,-5]],options:{smooth:false,snap:false,requireComplete:true}});
+   if(!paid.value)throw Error('Enclosure not bought '+paid.rejection);
+   const solid=state.structures.find(s=>s.kind==='wall'&&!s.gate);
+   if(!solid||state.ledger.entries[id].n!=='-130')throw Error('Missing Game purchase');
+   await until(()=>state.elapsed>paid.elapsed);
+   await confirm(13);
+   const refund=await runtime.submit({kind:'removeWall',id:'observed-removal',targetId:solid.id});
+   if(!refund.value||state.structures.some(s=>s.id===solid.id))throw Error('Wall not removed '+refund.rejection);
+   await until(()=>state.elapsed>refund.elapsed);
+   await confirm(12);
+   if(errors.length||events.filter(e=>e.type==='WallRemoved'&&e.targetId===solid.id&&e.refund===10).length!==1)
+    throw Error('Invalid observed removal '+JSON.stringify(errors));
+   return {evidence,target:solid.id,refund:10,errors};
+  }
   await until(()=>state.elapsed>=first.elapsed+.4);
   const pause=await runtime.submit({kind:'pause',reason:'menu'});
   await until(async()=>{

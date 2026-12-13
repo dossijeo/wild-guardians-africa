@@ -431,3 +431,100 @@ test('a sheltered raid can approach, strike twice and retire inside a batch with
  assert.equal(events.filter(e=>e.type==='RaidEnded').length,1);
  assert.equal(state.raid,null);
 });
+
+test('native barriers are paid, saved and removed in their own FIFO command without a graphical owner',{timeout:90000},async t=>{
+ const {createSpatialCampaignOpening}=await import('../tools/experiments/spatial-campaign-opening.mjs');
+ const {serialize}=await import('../src/persistence/snapshots.js');
+ const {rational}=await import('../src/simulation/money.js');
+ const opening=await createSpatialCampaignOpening({seed:712,biome:'manglares',culture:'suajili'});
+ const initial=serialize(opening.state),keys=[...opening.loaded.keys()];
+ await opening.dispose();
+ const first=createSimulationAuthority(wasm,initial,keys,{nativeWorkerLifecycle:true,presentation:'none',
+  getTerrainManifest(){assert.fail('Game requested a visual manifest');},
+  prepareNativeTerrainResources(){assert.fail('Game requested visual resources');}});
+ t.after(()=>first.dispose());
+ let sequence=0;
+ const run=command=>first.execute({...command,sequence:++sequence});
+ const cut={kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true};
+ const before=JSON.parse((await run({kind:'snapshot'})).snapshot);
+ const buy={kind:'placeStructure',id:'paid-palisade',structure:{kind:'wall',gate:true,material:'empalizada',x:64,z:0,yaw:Math.PI/2}};
+ await assert.rejects(first.prepareNativeStructureCommand(buy),/inside the command/);
+ const acquired=await run(buy);
+ assert.equal(acquired.value,true,acquired.rejection);
+ const paid=JSON.parse(acquired.snapshot),gate=paid.structures.find(s=>s.gate);
+ assert.equal(acquired.events.filter(e=>e.type==='PlacementCommitted'&&e.targetId===gate.id).length,1);
+ assert.deepEqual(paid.ledger.entries[buy.id],rational(-20));
+ const proof=acquired.nativeWorldResources[0].nativeBarrierAdditionBinding;
+ assert.equal(new Set(proof.nativeIds).size,3);
+ assert.deepEqual(proof.reference.gate.proxies.map(p=>p.passMask),[0,0,1]);
+ for(const command of [buy,{...buy,id:'overlap'}]){
+  const rejected=await run(command);
+  assert.equal(rejected.value,false);
+  const state=JSON.parse(rejected.snapshot);
+  assert.deepEqual(state.ledger,paid.ledger);
+  assert.deepEqual(state.structures,paid.structures);
+  assert.equal(rejected.events.length,0);
+ }
+ const save=await run(cut);
+ assert.deepEqual(save.nativeAuthorityCheckpoint.wallOwners,[{entityId:gate.id,ids:proof.nativeIds}]);
+ const diskOptions={slotId:before.slotId,policy:{nativeAuthority:true},savedAt:1};
+ const saved=prepareWorkerCheckpoint(save,diskOptions);
+ assert(saved.saved);
+ const {submit}=await simulationWorker(t,serialize(saved.state));
+ const remove={kind:'removeWall',targetId:gate.id,id:'refund-palisade'};
+ await submit({kind:'pause',reason:'menu'});
+ const denied=await submit(remove);
+ assert.equal(denied.value,false);
+ assert.deepEqual(JSON.parse(denied.snapshot).ledger,paid.ledger);
+ await submit({kind:'resume',reason:'menu'});
+ const removed=await submit(remove);
+ assert.equal(removed.value,true,removed.rejection);
+ assert.equal(removed.events.filter(e=>e.type==='WallRemoved'&&e.targetId===gate.id&&e.refund===20).length,1);
+ assert.deepEqual(JSON.parse(removed.snapshot).ledger.balance,before.ledger.balance);
+ const duplicate=await submit(remove);
+ assert.equal(duplicate.events.filter(e=>e.type==='WallRemoved').length,0);
+ assert.deepEqual(JSON.parse(duplicate.snapshot).ledger.balance,before.ledger.balance);
+ const after=await submit(cut);
+ assert.deepEqual(after.nativeAuthorityCheckpoint.wallOwners,[]);
+ const restored=prepareWorkerCheckpoint(after,{...diskOptions,savedAt:2});
+ assert(restored.saved);
+ assert(!restored.state.structures.some(s=>s.id===gate.id));
+ assert.equal((await submit({...step,steps:8})).stepsExecuted,8);
+});
+
+test('one simulation-only order buys a complete enclosure and its native ownership survives a partial refund',{timeout:90000},async t=>{
+ const {submit}=await simulationWorker(t,disk('desierto712-two-crops-prehire'));
+ const capture={kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true};
+ const before=JSON.parse((await submit({kind:'snapshot'})).snapshot);
+ const purchase={kind:'buildWallChain',id:'enclosure',material:'zarzas',
+  points:[[96,-5],[102,-5],[102,-13],[96,-13],[96,-5]],options:{smooth:false,snap:false,requireComplete:true}};
+ const bought=await submit(purchase);
+ assert.equal(bought.value,true,bought.rejection);
+ const paid=JSON.parse(bought.snapshot);
+ const walls=paid.structures.filter(s=>s.kind==='wall');
+ assert.equal(walls.length,13);
+ assert.equal(walls.filter(s=>s.gate).length,1);
+ assert.equal(paid.ledger.entries.enclosure.n,'-130');
+ const save=async send=>{
+  const result=await send(capture);
+  const saved=prepareWorkerCheckpoint(result,{slotId:before.slotId,policy:{nativeAuthority:true},savedAt:1});
+  assert(saved.saved);
+  return JSON.stringify(saved.state);
+ };
+ const checkpoint=await save(submit);
+ const claims=savedNativeAuthorityOptions(checkpoint).nativeBootstrap.wallOwners;
+ assert.equal(claims.length,13);
+ assert.equal(new Set(claims.flatMap(c=>c.ids)).size,15);
+ const {submit:after}=await simulationWorker(t,checkpoint);
+ const targetId=walls.find(w=>!w.gate).id;
+ const removal=await after({kind:'removeWall',targetId,id:'one-segment'});
+ assert.equal(removal.value,true,removal.rejection);
+ assert.equal(removal.events.filter(e=>e.type==='WallRemoved'&&e.targetId===targetId&&e.refund===10).length,1);
+ const remaining=await save(after);
+ assert.deepEqual(savedNativeAuthorityOptions(remaining).nativeBootstrap.wallOwners,claims.filter(c=>c.entityId!==targetId));
+ const {submit:again}=await simulationWorker(t,remaining);
+ const restored=await again(capture);
+ assert.equal(restored.elapsed,bought.elapsed);
+ assert.deepEqual(restored.nativeAuthorityCheckpoint.wallOwners,claims.filter(c=>c.entityId!==targetId));
+ assert.deepEqual(JSON.parse(restored.snapshot).ledger,JSON.parse(removal.snapshot).ledger);
+});

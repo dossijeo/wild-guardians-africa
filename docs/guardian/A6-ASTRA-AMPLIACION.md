@@ -1256,3 +1256,13 @@ observación. Compilación WebGPU Worker correcta antes de añadir el contador
 de programas solicitados a la inspección. No se midió cadencia. El diario
 histórico del juego ordinario y la presión del canal de terreno con
 revisiones retenidas quedan fuera de este cambio.
+
+### W40. La autoridad compra y retira defensas sin esperar a Draw
+
+Antes, aun sin presentación, una compra válida necesitaba recursos visuales y otra entrada de la cola para confirmar. Ahora, con `presentation:'none'`, la orden conserva la cotización, el examen de obstáculos y rutas, la transacción WASM y la adopción contable de Game. Resuelve la preparación dentro de la propia orden, sin pedir el manifiesto visual, retener un callback para otro turno ni esperar la inactividad de la GPU. Si cambia un corredor se detiene y se vuelve a planificar en la simulación. El perfil gráfico anterior conserva sus dependencias mientras dure la migración.
+
+- `node --test tests/native-simulation-without-draw.test.js`, 11/11. Empalizada de Manglares con tres cuerpos, cargo de 20, guardado y retirada por el Worker, sin pago duplicado, sin solapes y respetando pausa. En Sabana, 13 tramos por 130, 15 identificadores nativos, retirada parcial y persistencia de los propietarios restantes. Los controles adicionales de Terra sin visor cubrieron un vano fijo de Adobe y el cruce de Desierto tras comprar durante Farm, con reserva de la hoja y devolución de 20 al retirarla tras el regreso.
+- [Control WebGPU](performance/astra-passive-barriers.json) con `node tools/guardian/audit-astra-motion.mjs --barriers`. La escena observadora incorporó 0, 13 y 12 tramos seleccionables. Se exigió la secuencia aplicada de cada orden de pausa y un reloj distinto en cada envío de Draw. Tres generaciones distintas en NVIDIA, sin errores GPU. Estas pausas son puntos de lectura de la prueba. El juego no las necesita para comprar. No es una comparación de píxeles.
+- Selección de barreras y relevos, 186/189 inicialmente. Los tres controles restantes pasaron después de atender el Draw de prueba durante el avance, distinguir un cierre entre tareas del cierre al volver al refugio y actualizar el nombre de la dependencia de ruina del doble de Surface. Build WebGPU Worker correcto. Sin cambios de binarios WASM.
+
+Quedan por separado la recarga de la reserva civil en Desierto en plena apertura, la reproducción visual autónoma de trabajadores y motores, y el reemplazo del perfil ordinario que todavía espera a la presentación.

@@ -21,7 +21,7 @@ export function createNativeResourceAdmission({presentation='draw',wasm,isReady,
     // Draw. A simulation-only session cannot acquire a GPU consumer later.
     const detached=presentation==='none';
     if(detached){
-      if(getPublication!==null||prepareResources!==null||motion.requiresScene||!(protocol?.deferred||protocol?.gateMotion))
+      if(getPublication!==null||prepareResources!==null||!(protocol?.deferred||protocol?.gateMotion))
         throw Error('Unsupported native admission without presentation');
     }else if(typeof getPublication!=='function')throw TypeError('Expected current native control publication');
     if(wasm.nav_intent_barrier_proposal_version?.()!==1)throw Error('Rebuild native world proposal service');

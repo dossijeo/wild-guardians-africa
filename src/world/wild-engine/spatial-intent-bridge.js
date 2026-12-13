@@ -4285,7 +4285,8 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
       const id=p&&numericId(p.entityId);
       return !id||p.entityId!==`structure-${id}`||![1,2,3].includes(p.modelId)||![p.x,p.z,p.yaw,p.sx,p.sz].every(Number.isFinite)||p.sx<=0||p.sz<=0;
     }))throw TypeError('Invalid native gate placement');
-    if(typeof prepareResources!=='function'||typeof validate!=='function'||typeof project!=='function')throw TypeError('Native solid addition requires preparation and synchronous Game adoption');
+    requireMotionPreparation(prepareResources,signal);
+    if(typeof validate!=='function'||typeof project!=='function')throw TypeError('Native solid addition requires validation and synchronous Game adoption');
     if(atCommitBoundary!==null&&typeof atCommitBoundary!=='function')throw TypeError('Invalid native command boundary');
     if(onProposal!==null&&typeof onProposal!=='function')throw TypeError('Invalid native solid addition proposal observer');
     if(wasm.spatial_world_barrier_addition_version?.()!==1)throw Error('Rebuild native solid addition association');
