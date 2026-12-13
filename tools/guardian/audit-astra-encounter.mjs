@@ -10,6 +10,9 @@ const gate=process.env.QA_GATE==='1';
 const restoredWave=process.env.QA_RESTORE_WAVE==='1';
 const enclosure=!!restoredWave||process.env.QA_ENCLOSURE==='1';
 if(gate&&enclosure)throw Error('Choose a single fixture');
+const liveEnclosure=enclosure&&!restoredWave;
+const cancelRig=process.env.QA_CANCEL_RIG==='1';
+if(cancelRig&&!enclosure)throw Error('Use an enclosure fixture to test retirement');
 const wave=gate||enclosure||process.env.QA_WAVE==='1';
 const fixture=JSON.parse(brotliDecompressSync(readFileSync('tests/fixtures/desert-farm-birth-v7-v11.json.br')));
 const threads = Number(process.env.QA_RETREAT_THREADS ?? 0);
@@ -148,6 +151,75 @@ const server = await createServer({
   plugins:[{name:'retreat-continue-qa',enforce:'pre',transform(_code,id) {
     const pathname=id.replaceAll('\\','/').split('?')[0];
     if(pathname.endsWith('/'+path))return js;
+    if(liveEnclosure&&pathname.endsWith('/src/world/wild-engine/spatial-intent-bridge.js')){
+      const phase="if(status!==1||!raidFlight||state.raid!==raidFlight.raid)return status;";
+      assert(_code.includes(phase));
+      return 'const qaBlocks=new Map();\n'+_code.replace(phase,`
+        if(initial&&peers.length&&status===0){
+          const conflict=Array.from(new Float64Array(wasm.memory.buffer,wasm.nav_intent_route_reservation_result_ptr(),6));
+          const key=conflict.slice(0,3).join();
+          if(qaBlocks.get(actor)!==key){
+            qaBlocks.set(actor,key);
+            console.info('qa-block '+JSON.stringify({actor,body:initial.body,x:initial.x,z:initial.z,at:state.elapsed,conflict}));
+          }
+        }
+      `+phase);
+    }
+    if((cancelRig||liveEnclosure)&&pathname.endsWith('/src/rendering/webgpu-world-surface.js')){
+      // Observe visible meshes during recording. Correlate with submitted
+      // sequences below, since recording alone need not reach the device.
+      let source=_code;
+      if(liveEnclosure){
+        const render='try{renderer.render(scene,camera);}finally{crops?.endMainDraw();}';
+        assert(_code.includes(render));
+        source='const qaRosters=new Set();\n'+_code.replace(render,`
+      try{
+        const actors=state.raid?.animals??[],sequence=remoteGpu?.recordingSequence;
+        const watch=actors.length===4&&sequence&&qaRosters.size<64;
+        const rows=[],restore=[];
+        if(watch)for(const {id,x,z} of actors){
+          const root=roster?.get(id)?.root;
+          const row={id,x,z,visible:!!root?.visible,drawn:0};rows.push(row);
+          root?.traverseVisible(obj=>{if(obj.isMesh){
+            const fn=obj.onBeforeRender;
+            obj.onBeforeRender=function(...args){if(args[2]===camera)row.drawn++;return fn.apply(this,args);};
+            restore.push(()=>{obj.onBeforeRender=fn;});
+          }});
+        }
+        try{renderer.render(scene,camera);}finally{for(const undo of restore)undo();}
+        if(watch){
+          const key=Math.floor(state.elapsed)+":"+rows.map(r=>Number(r.visible)+'-'+r.drawn).join();
+          if(!qaRosters.has(key)){qaRosters.add(key);console.info('qa-roster '+JSON.stringify({sequence,at:state.elapsed,rows}));}
+        }
+      }finally{crops?.endMainDraw();}
+      `);
+      }
+      if(!cancelRig)return source;
+      // Stall one real preparation, leaving the client's deadline and retry
+      // policy untouched. Keep its stream held until the retry reaches Surface.
+      const claim='const resources=copyNativeAnimalCropProposal(input,kind);';
+      const rig='if(crop){const support=terrainSupport.prepareAnimalCrop(';
+      assert(_code.includes(claim)&&_code.includes(rig));
+      return 'let qaRetiring=null;\n'+source.replace(claim,`
+        if(kind===26&&qaRetiring&&qaRetiring.resume&&nativeGateProposal?.controller?.signal.aborted){
+          const {actorId,worldBoundary:b}=input.reference;const minSequence=options.minSequence,applied=stream.status().sequence;
+          if(actorId!==qaRetiring.id||b.effectiveTime!==qaRetiring.at||!stream.status().holding)
+           throw Error('Retry lost the held source');
+          console.info('qa-retry '+JSON.stringify({actorId,ticket:b.ticket,at:b.effectiveTime,minSequence,applied}));
+          qaRetiring.resume();
+        }
+        `+claim).replace(rig,`
+        if(crop===26&&!qaRetiring){
+          const {actorId,worldBoundary:b}=resources.reference;
+          console.info('qa-stall '+JSON.stringify({actorId,ticket:b.ticket,at:b.effectiveTime,minSequence}));
+          await new Promise((resolve,reject)=>{
+            const timeout=setTimeout(()=>reject(Error('No retry observed in Surface')),18000);
+            qaRetiring={id:actorId,at:b.effectiveTime,resume:()=>{clearTimeout(timeout);qaRetiring.resume=null;resolve();}};
+          });
+          controller.signal.throwIfAborted();
+        }
+        `+rig);
+    }
     if(gate&&pathname.endsWith('/src/app/early-worker-world-services.js')){
       // Same navigation input as the CPU run, sent via the ordinary camera channel.
       // Rendering still uses the saved camera.
@@ -170,6 +242,10 @@ const server = await createServer({
             const row={frame:metrics.nativeFrames,actor:h.actorId,body:h.bodyId,age:home.relativeTime,time:nativeRouteFrame.clockElapsed};
             metrics.wave.home??=row;
             if(refs.length)metrics.wave.shared??={...row,animalBody:refs[0].nativeAnimalCrop.bodyId};
+          }
+          if(${liveEnclosure}&&refs.length===3){
+            metrics.wave.submitted??={};
+            metrics.wave.submitted[active.sequence]??=refs.map(b=>b.nativeAnimalCrop.actorId);
           }
           metrics.wave.peak=Math.max(metrics.wave.peak,refs.length);
           for(const b of refs){
@@ -196,6 +272,10 @@ try {
   assert(receipt.gpu.some(d=>d.vendorId===0x10de), JSON.stringify(receipt.gpu));
   page = await browser.newPage({viewport:{width:1280,height:800},deviceScaleFactor:1,reducedMotion:'reduce'});
   page.on('pageerror',error=>receipt.errors.push(String(error.stack??error)));
+  page.on('console',message=>{
+    const row=/^qa-(stall|retry|block|roster) (.+)$/.exec(message.text());
+    if(row){receipt.observations.push({kind:row[1],details:JSON.parse(row[2]),at:Date.now()});}
+  });
   page.on('console',message=>{if(['warning','error'].includes(message.type())&&receipt.console.length<50) receipt.console.push([message.location(),message.text()]);});
   page.on('response',response=>{if(response.status()>=400) receipt.http.push([response.status(),response.url()]);});
   await page.exposeFunction('qaRetreatRecord',(kind,details)=>{receipt.observations.push({kind,details,at:Date.now()});console.log(kind,details.frame??details.type);});
@@ -239,6 +319,13 @@ try {
   receipt.stage='passed';
   console.log('Passed',receipt.terminal.sequence,receipt.last.elapsed);
   async function validateWave(){
+    if(cancelRig){
+      const rows=receipt.observations.filter(o=>['stall','retry'].includes(o.kind));
+      assert.deepEqual(rows.map(o=>o.kind),['stall','retry']);
+      assert.equal(rows[0].details.actorId,rows[1].details.actorId);
+      assert(rows[1].details.ticket>rows[0].details.ticket);
+      assert.equal(rows[0].details.at,rows[1].details.at);
+    }
     const events=receipt.observations.map(o=>o.details);
     const born=events.filter(e=>e.type==='RaidSpawned');
     const hits=events.filter(e=>e.type==='AnimalLogicalHit');
@@ -281,8 +368,28 @@ try {
       assert.notEqual(shared.body,shared.animalBody);
       assert(!receipt.terminal.bindings.some(row=>row.nativeHome));
     }
-    assert.equal(peak,actors.length);
     const rows=Object.values(seen);
+    // In this live enclosure, three approaches can coexist. A fourth would
+    // collide. Require all four meshes on one submitted frame during that wait.
+    if(liveEnclosure){
+      assert.equal(peak,actors.length-1);
+      const blocks=receipt.observations.filter(o=>o.kind==='block').map(o=>o.details);
+      const wait=blocks.find(b=>b.conflict[0]===2&&b.conflict[3]>=b.at);
+      assert(wait,'Missing native trajectory conflict');
+      const [,,peer]=wait.conflict;
+      const first=actor=>rows.filter(r=>r.actor===actor).sort((a,b)=>a.frame-b.frame)[0];
+      assert.equal(first(peer).body,wait.conflict[1]);
+      assert.equal(first(wait.actor).body,wait.body);
+      const frame=receipt.observations.filter(o=>o.kind==='roster').map(o=>o.details).find(f=>{
+        const active=receipt.metrics.wave.submitted?.[f.sequence];
+        const waiting=f.rows.find(s=>s.id==='animal-'+wait.actor);
+        return f.at>=wait.at&&f.at<first(wait.actor).time&&active?.includes(peer)&&!active.includes(wait.actor)&&
+          waiting?.x===wait.x&&waiting.z===wait.z&&actors.every(a=>f.rows.some(s=>s.id===a.id&&s.visible&&s.drawn>0));
+      });
+      assert(frame,'No submitted frame of the stationary peer alongside all active owners');
+      receipt.waiting={frame,wait,active:receipt.metrics.wave.submitted[frame.sequence]};
+      delete receipt.metrics.wave.submitted;
+    }else assert.equal(peak,actors.length);
     if(restoredWave){
       const cut=authority.cropWave;
       assert.equal(cut.version,4);

@@ -557,3 +557,28 @@ En `reconcileWorkerRoutes` la misma regla de fin de acción vale ahora para cual
 - 4/4 comparaciones del recinto comprado de Desierto y Sabana, esperando las preparaciones y dejando a la cola avanzar. Se comprueba cada objetivo por animal y en orden, la cuota completa y la vida final por estructura.
 - 108/108 de intención, reservas, diferencial y ataque de Gran Río. En dos dobles obsoletos se actualizan las identidades reservadas y la época de la ruta, con rechazo de la época ausente, y la dependencia real del relevo de ruina. Ambos controles dirigidos pasaron.
 - Build WebGPU Worker verificado con los mismos SHA-256 de ambos WASM que W7. En NVIDIA el arranque previo al nacimiento y su variante con demora registraron nueve golpes y cuatro cuerpos a lo largo del recorrido. La comprobación de cuatro movimientos simultáneos se detuvo en tres en ambos casos. Se mantiene abierta hasta distinguir espera física y presencia en el dibujo.
+
+### W11 · Espera de un participante y vencimiento de la primera preparación
+
+Dos partidas de Edge con WebGPU físico en GTX 1660 sobre 17dfd35e3. El [registro](performance/astra-pressure-retry.json) recoge hashes de los resultados originales y de los controles sin retención, solicitudes, primeros envíos por animal, identificadores, destinos y tiempos. Este cambio afecta a la prueba. Se mantiene la política de producto de un reintento para la misma petición viva.
+
+- En la partida previa al nacimiento, al pedir ruta el cuerpo 4 del animal 94 a t140,6575, el resultado nativo identifica un cruce futuro con la trayectoria de 93, cuerpo 3, a t150,56056. El envío 36 contenía movimientos de 91, 92 y 93. En la grabación de esa misma secuencia se observaron cuatro mallas por animal en la cámara principal, con 94 en la posición retenida. Se acredita la inclusión en el dibujo, sin contar píxeles tras pruebas de profundidad. El cuarto obtuvo ruta después, con su mismo cuerpo. El control de W10 suponía que todos debían moverse a la vez. Ahora ese recinto exige tres movimientos simultáneos, el conflicto del cuarto y los cuatro modelos presentes en la misma secuencia enviada. Los otros recorridos conservan el máximo completo.
+- En la recarga de t151 el actor 92 conservó hora y petición, con ticket nuevo 2 tras agotar el 1. La primera sonda esperaba el reintento después de aplicar una publicación retenida por la propia sonda. Al observar la entrada antes de esa espera se libera la retención artificial y se recuperan los tres movimientos en la apertura. Pico posterior de cuatro.
+- En **cada** pareja con y sin retención coinciden los nueve identificadores de golpe, destinos, instantes y final de la incursión (184,847512 y 187,39 respectivamente). Las dos pruebas con demora confirmaron edad cero al adquirir, cuatro retiradas y ausencia de movimientos animales al final, sin errores GPU. No se infiere que las dos partidas diferentes deban tener el mismo recorrido.
+
+Para reproducir, elegir una sola de las dos variables de escenario y usar un archivo de salida nuevo por ejecución.
+
+```powershell
+$env:QA_CANCEL_RIG='1'
+$env:QA_RETREAT_THREADS='1'
+$env:QA_ENCLOSURE='1'
+$env:QA_RESTORE_WAVE='0'
+$env:QA_OUTPUT='.cache/astra-live-retry.json'
+& .cache/tooling/node20.exe tools/guardian/audit-astra-encounter.mjs
+$env:QA_ENCLOSURE='0'
+$env:QA_RESTORE_WAVE='1'
+$env:QA_OUTPUT='.cache/astra-saved-retry.json'
+& .cache/tooling/node20.exe tools/guardian/audit-astra-encounter.mjs
+```
+
+El control de apoyo del recinto de 430 se mantiene separado. Lo compró la autoridad de referencia sin certificador de hoja y el instalador nativo detectó un desnivel de 1,62 m en la caja de barrido. La compra nativa preparada rechazó antes la cotización. El recinto de 280 sí restauró la hoja sobre suelo plano. Queda por resolver la admisión coherente de guardados y de hojas atacadas en grupo. Las variantes de cámara probadas no eligieron la hoja como objetivo inicial.
