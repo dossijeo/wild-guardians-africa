@@ -1251,10 +1251,14 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     }
    }
   }
-  function addNativeWaveCorridor(required,animal){
+  function waveCorridor(animal){
    const motion=planner.nativeAnimalCropState(animal.id);
-   const {path}=nativeAnimalCheckpointCorridor(animal,motion,{cropApproach:!motion?.purpose||motion.purpose==='wall',
-    centerApproach:motion?.purpose==='center',pendingRetreat:motion?.retreat});
+   return nativeAnimalCheckpointCorridor(animal,motion,{
+    cropApproach:!motion?.purpose||motion.purpose==='wall',gateApproach:motion?.purpose==='gate',
+    centerApproach:motion?.purpose==='center',pendingRetreat:motion?.purpose==='retreat'});
+  }
+  function addNativeWaveCorridor(required,animal){
+   const {path}=waveCorridor(animal);
    addRaidCorridorChunks(required,animal,path);
   }
   nav.noteNativeWaveCorridor=animal=>{
@@ -1748,11 +1752,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    if(!nativeBodies||!animal)return game;
    if(game.raid.animals.length!==1){
     if(game.raid.animals!==activeCropWave||!nativeCropCohortCurrent(game,planner))return game;
-    const animals=game.raid.animals.map(member=>{
-     const motion=planner.nativeAnimalCropState(member.id);
-     return nativeAnimalCheckpointCorridor(member,motion,{centerApproach:motion?.purpose==='center',
-       cropApproach:!motion?.purpose||motion.purpose==='wall',pendingRetreat:motion?.purpose==='retreat'});
-    });
+    const animals=game.raid.animals.map(waveCorridor);
     return animals.some((member,i)=>member!==game.raid.animals[i])?{...game,raid:{...game.raid,animals}}:game;
    }
    const motion=planner.nativeAnimalCropState(animal.id);

@@ -3166,6 +3166,22 @@ static bool allWorkersShelteredAt(const IntentState& s,uint64_t center){
     return peer.second.center==center&&nav_intent_worker_inactive(double(peer.first))==1;
   });
 }
+// A closed gate is a structural target. Resolve its mechanism from the same
+// registered entity at birth, on reload and when validating its successors.
+static uint64_t waveGateMechanism(const IntentState& s,uint64_t id){
+  const auto gate=s.gates.find(id);
+  const auto site=s.targets.find(id);
+  if(gate==s.gates.end()||site==s.targets.end()||
+     !intactAttackGate(s,site->second,gate->second.mechanism))return 0;
+  const auto& leaf=gate->second;
+  return leaf.crossings.empty()&&leaf.target==0&&!gateMotionPending(leaf,s.effectiveTime)&&
+    gateMotionEnd(leaf)<=s.effectiveTime&&gateOpening(leaf,s.effectiveTime)==0?leaf.mechanism:0;
+}
+static bool waveGateOwner(const IntentState& s,const NativeAnimalRouteRequest& q){
+  return q.attackGateMechanism&&waveGateMechanism(s,q.attackGate)==q.attackGateMechanism&&
+    (coldAnimalBodyMatches(s,q.actor,q.body)||liveAnimalWaveBody(s,q.actor,q.body))&&
+    allWorkersShelteredAt(s,q.center?q.center:q.restoredGateCenter);
+}
 static bool shelteredWallOwner(const IntentState& s,uint64_t actor,uint64_t body,uint64_t center){
   return (coldAnimalBodyMatches(s,actor,body)||liveAnimalWaveBody(s,actor,body)||
           (!s.workers.empty()&&spatial_body_count()==1))&&allWorkersShelteredAt(s,center);
@@ -4770,12 +4786,13 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_cold_cohort_declare(double session,int count
   const auto target=s.targets.find(intent.target);
   const bool atCenter=target!=s.targets.end()&&intactAttackCenter(target->second);
   // Only identify the lease here. The restore request below must prove
-  // the exact static proxy before coldAnimalCohortReady can commit.
-  const bool solid=target!=s.targets.end()&&target->second.kind==3&&!s.gates.count(intent.target)&&
+  // the exact proxy or mechanism before coldAnimalCohortReady can commit.
+  const bool defense=target!=s.targets.end()&&target->second.kind==3&&
+    (!s.gates.count(intent.target)||waveGateMechanism(s,intent.target))&&
     target->second.damageKnown&&target->second.status==0;
   if(!intent.animal||intent.home||intent.task||intent.requiresResources||!intent.approachKnown||
      (intent.retreat?intent.lease||intent.target:!intent.lease||target==s.targets.end()||
-      !target->second.active||(!atCenter&&((!solid&&target->second.kind>=3)||!targets.insert(intent.target).second))))return -2;
+      !target->second.active||(!atCenter&&((!defense&&target->second.kind>=3)||!targets.insert(intent.target).second))))return -2;
   if(!intent.retreat){
    if(atCenter){if(center&&center!=intent.target)return -2;center=intent.target;}
    for(const auto* site:sites){
@@ -7102,8 +7119,9 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_wave_structure(double session,double ev
   const auto wait=s.animalWaveWaits.find(uint64_t(actor));
   const auto target=s.targets.find(uint64_t(center));
   const auto site=s.targets.find(uint64_t(destination));
+  const auto mechanism=barrier?0:waveGateMechanism(s,uint64_t(destination));
   if(site==s.targets.end()||!staticWaveDefenses(s)||!allWorkersShelteredAt(s,uint64_t(center))||
-     (barrier?!intactAttackSolidWall(s,site->second,barrier):destination!=center))return -2;
+     (barrier?!intactAttackSolidWall(s,site->second,barrier):destination!=center&&!mechanism))return -2;
   SpatialBodyView origin;
   if((!birth&&(!s.animalBirthBodies.empty()||wait==s.animalWaveWaits.end()||wait->second.event!=event||
       wait->second.body!=body||s.effectiveTime<=wait->second.at||wait->second.yaw!=yaw||wait->second.phase!=phase||
@@ -7112,8 +7130,12 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_wave_structure(double session,double ev
      !spatialReadBody(uint64_t(body),origin)||origin.kind!=1||origin.flags!=1||
      s.attackRouteInput.size()!=size_t(count)*2||s.attackRouteInput.back()!=float(approachZ)||
      s.attackRouteInput[size_t(count)*2-2]!=float(approachX))return -2;
+  if(mechanism){
+    count=certifiedGateApproach(s,uint64_t(destination),mechanism,origin,count,float(approachX),float(approachZ));
+    if(!count)return -6;
+  }
   const int result=requestAnimalAttackRoute(actor,destination,center,origin,body,count,approachX,approachZ,1,yaw,phase,
-    true,0,nullptr,0,barrier);
+    true,mechanism,nullptr,0,barrier);
   if(result==1&&!birth){
     auto& intent=s.activeIntents.at(uint64_t(actor));
     intent.animalRouteRequest->sequence=emitIntentChange(s,intent);

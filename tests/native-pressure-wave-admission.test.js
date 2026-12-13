@@ -54,7 +54,7 @@ function impactTrace(run,hits){
  });
 }
 
-async function resumeDefense(disk,wait){
+async function resumeDefense(disk,wait,{partial=true}={}){
  const state=deserialize(disk),actors=state.raid.animals;
  const run=await nativeProductionAuthority(state,{...savedNativeAuthorityOptions(disk),drawCropCohort:true,emptyBeastPhysics:true});
  const hits=[],gone=[],ended=[];
@@ -62,8 +62,11 @@ async function resumeDefense(disk,wait){
   const checkpoint=state.workerNativeAuthorityCheckpoint.cropWave;
   assert.equal(checkpoint.version,4);
   const acquired=checkpoint.acquired;
-  assert(acquired.length&&acquired.length<actors.length);
-  assert(actors.some(a=>a.status==='attacking'));
+  assert(acquired.length&&acquired.length<=actors.length);
+  if(partial){
+   assert(acquired.length<actors.length);
+   assert(actors.some(a=>a.status==='attacking'));
+  }
   await untilProduction(run,()=>run.records.filter(r=>r.committed&&r.cropBinding).length===acquired.length);
   const restored=run.records.filter(r=>r.committed&&r.cropBinding);
   assert.deepEqual(restored.map(r=>'animal-'+r.cropBinding.reference.actorId),acquired);
@@ -166,10 +169,11 @@ test('the FIFO keeps wave admissions, hits and the queued pause identical across
  }
 });
 
-async function play(state,native,{hold=false,structures=false,wait=false}={}){
+async function play(state,native,{hold=false,structures=false,wait=false,gateCuts=null,source=state.workerNativeAuthorityCheckpoint}={}){
  let release,held=false;
- const run=await nativeProductionAuthority(state,{chunkKeys,navigationView,
-  nativeWorkerLifecycle:native,emptyBeastPhysics:true,drawCropCohort:true,
+ const run=await nativeProductionAuthority(state,{chunkKeys:source?.chunkKeys??chunkKeys,navigationView:source?.navigationView??navigationView,
+  ...(source&&native?savedNativeAuthorityOptions(serialize(state)):{}),
+  nativeWorkerLifecycle:native,emptyBeastPhysics:true,drawCropCohort:true,drawFarmGate:!!source,
   onReady:record=>hold&&record===run.records[0]?new Promise(resolve=>{release=resolve;}):undefined});
  const hits=[],gone=[],ended=[],damage=[];
  let initial,world,disk,prior;
@@ -198,7 +202,20 @@ async function play(state,native,{hold=false,structures=false,wait=false}={}){
     assert.equal(animal.reservation,targetReservationKey(target,animal));
     assert.equal(world.raid.reservations[animal.reservation],animal.id);
    }
-   if(native&&structures&&!disk&&world.raid?.animals.some(a=>a.status==='attacking'&&
+   if(native&&gateCuts&&world.raid){
+    const leaf=world.structures.find(s=>s.gate);
+    const owner=world.raid.animals.find(a=>a.targetId===leaf.id);
+    if(owner&&['walking','attacking'].includes(owner.status)&&!gateCuts.has(owner.status)&&
+       run.records.some(r=>r.committed&&r.cropBinding?.reference.purpose==='gate'&&
+         r.cropBinding.reference.kind===(owner.status==='attacking'?27:26))){
+     const checkpoint=await pump(run,run.command({kind:'snapshot',nativeAuthorityCheckpoint:true}));
+     const saved=prepareWorkerCheckpoint(checkpoint,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:1});
+     assert.equal(saved.saved,true,saved.reason);
+     assert(saved.state.workerNativeAuthorityCheckpoint.cropWave.acquired.includes(owner.id));
+     gateCuts.set(owner.status,{disk:serialize(saved.state),prior:hits.length});
+    }
+   }
+   if(native&&structures&&!gateCuts&&!disk&&world.raid?.animals.some(a=>a.status==='attacking'&&
       world.structures.some(w=>w.kind==='wall'&&w.id===a.targetId))&&world.raid.animals.some(a=>a.status==='walking')){
     const checkpoint=await pump(run,run.command({kind:'snapshot',nativeAuthorityCheckpoint:true}));
     const saved=prepareWorkerCheckpoint(checkpoint,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:1});
@@ -239,7 +256,11 @@ async function play(state,native,{hold=false,structures=false,wait=false}={}){
     assert.equal(strike.length,1);
     const ref=strike[0].cropBinding.reference;
     assert.equal((structures?'structure-':'plant-')+ref.targetId,hit.targetId);
-    if(structures)assert.equal(ref.purpose,hit.presentation.target.kind);
+    if(structures){
+     const target=state.structures.find(s=>s.id===hit.targetId);
+     assert.equal(hit.presentation.target.kind,target.kind);
+     assert.equal(ref.purpose,target.gate?'gate':target.kind);
+    }
    }
    assert.deepEqual(gone.sort(),initial.map(a=>a.id).sort());
    const bodies=new Set();
@@ -329,6 +350,48 @@ for(const biome of ['desierto','sabana'])for(const wait of [false,true]){
   assert.deepEqual(await resumeDefense(actual.disk,!wait),remaining);
  });
 }
+
+test('one pressure wave admits the closed leaf and adjoining walls, including cold approaches and strikes',async()=>{
+ const state=deserialize(gunzipSync(readFileSync(new URL('./fixtures/gran-rio712-direct-palisade-before-night.json.gz',import.meta.url))).toString());
+ assert.equal(Number(state.ledger.entries['river-plantation-north-palisade'].n),-20);
+ // Keep the paid geometry and native roster. Advance only the calendar.
+ while(state.day<6){state.day++;state.nightPlan=null;planNight(state);}
+ const reference=deserialize(serialize(state));
+ delete reference.workerNativeAuthorityCheckpoint;
+ const expected=await play(reference,false,{structures:true,source:state.workerNativeAuthorityCheckpoint});
+ const gateCuts=new Map(),actual=await play(state,true,{structures:true,gateCuts});
+ assert.deepEqual(actual.effects,expected.effects);
+ const gate=state.structures.find(w=>w.gate);
+ assert.equal(actual.trace.filter(row=>row[2]===gate.id).length,3);
+ assert.equal(new Set(actual.trace.map(row=>row[2])).size,4);
+ assert.deepEqual([...gateCuts.keys()],['walking','attacking']);
+ for(const {disk,prior} of gateCuts.values()){
+  for(const forge of [
+   s=>{s.structures.find(w=>w.gate).gateOpen=1;},
+   s=>{
+    const owner=s.raid.animals.find(a=>a.targetId===gate.id);
+    s.raid.reservations[owner.reservation]=s.raid.animals.find(a=>a!==owner).id;
+   }
+  ]){
+   const bad=deserialize(disk);
+   forge(bad);
+   assert.throws(()=>savedNativeAuthorityOptions(serialize(bad)),/another source/);
+  }
+  // Geometry is checked by rebuilding the saved spatial index, not by
+  // the roster decoder. Neither edit may reach the first acquired ticket.
+  for(const forge of [leaf=>{leaf.material='zarzas';},leaf=>{leaf.x+=.1;}]){
+   const bad=deserialize(disk),commits=[];
+   forge(bad.structures.find(w=>w.gate));
+   const options=savedNativeAuthorityOptions(serialize(bad));
+   await assert.rejects(async()=>{
+    const run=await nativeProductionAuthority(bad,{...options,drawCropCohort:true,emptyBeastPhysics:true,onCommit:r=>commits.push(r)});
+    await run.close();
+   },/bootstrap reconstruction mismatch/);
+   assert.deepEqual(commits,[]);
+  }
+  assert.deepEqual(await resumeDefense(disk,false,{partial:false}),actual.trace.slice(prior));
+ }
+});
 
 test('a blocked preparer, pause and speed changes preserve wave ownership',async()=>{
  const state=await beforeNight('desierto',true);

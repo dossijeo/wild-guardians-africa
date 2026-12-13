@@ -590,3 +590,32 @@ Con producto 8fd4d4a1c y ambos WASM de 7fced2921, la partida de Sabana 712 del d
 - Acreditados 16 + 10 animales en las dos oleadas, máximo simultáneo de 16. Las 313 primeras presentaciones de órdenes observadas tenían edad cero. Cada actor conservó su cuerpo. Hubo 139 ataques distintos, 137 impactos, dos fallos lógicos y 26 retiradas. Un único RaidEnded a 4058,498 s. Cero vínculos en el cuadro terminal, cero errores de página o GPU y dos 404 de favicon.
 - Una corrida anterior había agotado el plazo de publicación a 4001,458 s. La repetición con trazas ampliadas superó ese instante. No se ha demostrado una corrección causal de ese plazo.
 - Las últimas 4096 muestras de intervalo dieron mediana 33,34 ms, p95 45,35 ms y máximo 2828,81 ms. Hubo carga de CPU concurrente. La corrida acredita continuidad funcional, no cadencia ni ausencia de bloqueos ocasionales.
+
+### W12 · Un portón cerrado como objetivo de la oleada
+
+El día 6 de Gran Río se construye a partir de `gran-rio712-direct-palisade-before-night`, que conserva el pago y el trabajador refugiado. Sólo se avanza el calendario para obtener el plan de Game. En 8fd4d4a1c la autoridad rechazaba el nacimiento completo al intentar asignar la hoja a uno de los cuatro animales.
+
+- Se usa `nav_animal_plan_wave_structure` tanto para una hoja cerrada como para los paños. La diferencia física exigida al primero es el mecanismo registrado, asentado, sin cruces y con aproximación certificada. El paño exige su obstáculo fijo. Ambos comparten el corredor que se guarda, la admisión del grupo y la prueba de fin del golpe (cuerpo, posición, reloj, titular de la reserva y daño). Sigue aparte la transición que necesita probar una huida o un derrumbe.
+- En la referencia y en el motor nativo, los actores 22, 23, 24 y 25 eligen respectivamente las piezas 6, 7, 5 y 8. La 5 es el portón. Hay 2, 3, 3 y 2 golpes. La variante independiente de Terra del día 7 conservó destinos y 11 golpes, pero el reloj de referencia difiere del nativo. No se afirma paridad temporal entre ambos motores. En la variante de desarrollo la partida nativa continua y la restaurada con el mismo paso de 0,1 s sí igualan la secuencia restante, incluidos ID y tiempo, tanto en aproximación como durante el golpe.
+- Se rechazan la hoja abierta y la reserva usurpada al leer la oleada. Cambiar sólo el material o mover la pieza 10 cm atraviesa ese lector, pero la reconstrucción espacial nativa lo rechaza antes del primer GO en ambos cortes. El control de pérdida exige que el sustituto presente el golpe al portón y las dos órdenes de los paños en el mismo cuadro. Omitir el golpe bloquea la reanudación. Tras admitirlo se llega al final con los ocho ataques restantes sin repetir ninguno.
+- El guardado de prueba `gran-rio712-pressure-gate-strike.json.gz` procede del mismo plan, con avances de 16 pasos de 0,1 s sujetos a las publicaciones intermedias, al adquirir el primer golpe del portón. Contiene un animal en retirada pendiente de ruta y tres órdenes adquiridas. La prueba de navegador aporta la versión del mundo si falta en el guardado de CPU.
+- Quedan fuera de esta prueba los cruces simultáneos de hojas móviles, varias reservas sobre una misma defensa, los ataques que destruyen la hoja durante la oleada y el regreso desde un Home recién adquirido. El refugio aquí es previo al comienzo.
+
+**Contraste físico**. [Gran Río con y sin pérdida de Draw](performance/astra-pressure-gate.json). En NVIDIA, a 437,4 s, la apertura de Continuar y el primer cuadro del sustituto acreditaron al actor 25 en aproximación y a 23 y 24 golpeando, los tres a edad cero. Ambos recorridos dieron los mismos ocho destinos y horas de impacto, las mismas salidas y un RaidEnded a 479,44 s. Cero vínculos terminales. El primer intento del arnés de pérdida llamó antes de instalar la recuperación y no llegó a destruir el dispositivo. La sonda definitiva espera a que el juego la haya instalado.
+
+Una diferencia queda abierta en la numeración. En el primer par de capturas el golpe de 460,05 s se llamó `attack-60` y `attack-59`. El corte instrumentado adicional muestra al aviso `mechanic.first-raid` intercalarse antes y después del impacto de 458,40 s, a 458,25 y 458,45. El aviso consume la misma secuencia que los ataques. En este segundo par ambos últimos ataques fueron 60, por lo que la traza demuestra que cambia el número del evento de impacto anterior, pero no prueba la causa del 59 original. La hora del tutorial depende de visibilidad y narración. Con los mismos comandos de CPU y paso 0,05, Terra obtuvo `attack-58` tanto en lotes de 1 como de 16 sin el tutorial de la aplicación.
+
+```powershell
+$env:QA_WAVE_GATE_STRIKE='1'
+$env:QA_RETREAT_THREADS='1'
+$env:QA_LOSE_DRAW='0'
+$env:QA_OUTPUT='.cache/astra-river-pressure.json'
+& .cache/tooling/node20.exe tools/guardian/audit-astra-encounter.mjs
+$env:QA_LOSE_DRAW='1'
+$env:QA_OUTPUT='.cache/astra-river-pressure-loss.json'
+& .cache/tooling/node20.exe tools/guardian/audit-astra-encounter.mjs
+```
+
+WASM standalone `b271d789d1624d936b36d8733721c7e6538f5f4fcad0558b9546199246105804`, pthread `3655fef73b9e0169a62529532aa20d8ed621e1df7448887b3c4bbf120f795e61`. Ambos SHA-256 coinciden con la compilación privada y el paquete Worker. Los dos módulos JS generados no cambiaron.
+
+Selección con los binarios instalados, 243/243, incluyendo golpes terminales en ambos runtimes y tres recorridos de 26 animales. El caso nuevo de sustitución en `native-animal-crop-cohort-control.test.mjs` pasó por separado con el mismo standalone. La selección larga adicional de derrumbes de Desierto sigue en ejecución al registrar este corte.

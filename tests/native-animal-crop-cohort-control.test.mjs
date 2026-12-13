@@ -3042,6 +3042,57 @@ async function submitRecoveredWave(run,draw,hold,route,recovered,{omitActor}={})
   return witness;
 }
 
+test('a replacement must present the acquired gate strike alongside the wall members before resuming the wave',async()=>{
+  const disk=gunzipSync(read('tests/fixtures/gran-rio712-pressure-gate-strike.json.gz')).toString();
+  const state=deserialize(disk),at=state.elapsed,gate=state.structures.find(s=>s.gate);
+  const owner=state.raid.animals.find(a=>a.targetId===gate.id);
+  assert.equal(owner.status,'attacking');
+  const run=await nativeProductionAuthority(state,{...savedNativeAuthorityOptions(disk),drawCropCohort:true,emptyBeastPhysics:true});
+  let draw,channel;
+  try{
+    const acquired=state.workerNativeAuthorityCheckpoint.cropWave.acquired;
+    await untilProduction(run,()=>run.records.filter(r=>r.committed&&r.cropBinding).length===acquired.length);
+    const refs=run.records.filter(r=>r.committed&&r.cropBinding).map(r=>r.cropBinding.reference);
+    assert.deepEqual(refs.map(r=>'animal-'+r.actorId),acquired);
+    const leaf=refs.find(r=>'animal-'+r.actorId===owner.id);
+    assert.equal(leaf.kind,27);
+    assert.equal(leaf.purpose,'gate');
+    assert(refs.some(r=>r.purpose==='wall'));
+    const holding=run.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:30});
+    run.gpu.device.destroy();
+    run.retireResourceEndpoint();
+    const hold=await holding;
+    const retired=await run.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true});
+    assert(retired.terminal&&retired.callbacksSettled);
+    const route=await run.authority.terminalWorkerRoute();
+    channel=new MessageChannel();
+    draw=await drawFixture({capabilities:{nativeAnimalCropVersion:1}},{intentControl:{port:channel.port2,session:'production-control',recoveryHold:30}});
+    const {recoveredWorkerRoute:recovered}=await run.authority.attachHeldWorkerRoute(channel.port1,'production-control',30,hold,route);
+    assert.equal(recovered.members.length,refs.length);
+    const witness=await submitRecoveredWave(run,draw,hold,route,recovered,{omitActor:leaf.actorId});
+    assert.equal(witness.elapsed,at);
+    const hits=[],ends=[];
+    for(let i=0;i<500&&!ends.length;i++){
+      const result=await withDraw(run,run.dispatch({kind:'advance',seconds:.1,steps:8,nightFastForward:false}),{publish:false});
+      for(const key of result.residency.missing)await run.command({kind:'addChunk',key});
+      hits.push(...result.events.filter(e=>e.type==='AnimalLogicalHit'));
+      ends.push(...result.events.filter(e=>e.type==='RaidEnded'));
+      await run.present();
+    }
+    assert.equal(ends.length,1);
+    assert.equal(new Set(hits.map(e=>e.attackId)).size,hits.length);
+    assert.equal(hits.length,state.raid.animals.reduce((sum,a)=>sum+a.hitsRemaining,0));
+    const impact=hits.find(e=>e.attackId===owner.attackId);
+    assert.equal(impact.targetId,gate.id);
+    assert(Math.abs(impact.simulationTime-at-owner.attackRemaining)<.100001);
+    assert.deepEqual(run.faults,[]);
+    assert.deepEqual(run.errors,[]);
+  }finally{
+    if(draw){draw.client.dispose();await draw.host.dispose();}
+    channel?.port1.close();channel?.port2.close();await run.close();
+  }
+});
+
 for(const failAgain of [false,true])test(`a live wave retries its timed out first route once (${failAgain?'second timeout':'successful retry'})`,async()=>{
   const state=liveWave();
   for(const plant of state.plants)plant.alive=false;

@@ -106,7 +106,7 @@ static bool restoredAnimalStrikeCurrent(const IntentState& s,const ActiveIntent&
  return q.actor==intent.actor&&q.target==intent.target&&q.sequence==intent.resourceRequestSequence&&
    q.at==intent.resourceRequestedAt&&target!=s.targets.end()&&
    (q.attackGate?(q.target==q.attackGate&&intactAttackGate(s,target->second,q.attackGateMechanism)&&
-     restoredGateHomeCurrent(s,q.restoredGateWorker,q.center)):
+     (q.restoredGateWorker?restoredGateHomeCurrent(s,q.restoredGateWorker,q.center):waveGateOwner(s,q))):
     q.wallBarrier?intactAttackSolidWall(s,target->second,q.wallBarrier)&&shelteredWallOwner(s,q.actor,q.body,q.center):q.attackCenter?(q.target==q.center&&target->second.kind==4&&(acquired||intactAttackCenter(target->second))):
     (target->second.kind<3&&(acquired||target->second.active)))&&target->second.x==q.targetX&&target->second.z==q.targetZ&&
    center!=s.targets.end()&&(acquired||center->second.active)&&center->second.x==q.centerX&&center->second.z==q.centerZ&&
@@ -131,8 +131,11 @@ static int requestRestoredAnimalStrike(double actor,double session,double bodyId
  auto& intent=found->second;
  const auto center=s.targets.find(uint64_t(centerId)),target=s.targets.find(intent.target);
  const auto gate=s.gates.find(intent.target);
- const bool attackGate=gateWorker&&target!=s.targets.end()&&gate!=s.gates.end()&&
-   !s.executionEnabled&&!s.causalClock&&restoredGateHomeCurrent(s,gateWorker,uint64_t(centerId))&&
+ const bool attackGate=target!=s.targets.end()&&gate!=s.gates.end()&&
+   !wallBarrier&&!s.executionEnabled&&!s.causalClock&&
+   (gateWorker?restoredGateHomeCurrent(s,gateWorker,uint64_t(centerId)):
+    coldAnimalBodyMatches(s,uint64_t(actor),uint64_t(bodyId))&&allWorkersShelteredAt(s,uint64_t(centerId))&&
+    waveGateMechanism(s,intent.target))&&
    intactAttackGate(s,target->second,gate->second.mechanism);
  if(gateWorker&&!attackGate)return -2;
  const bool attackWall=wallBarrier>0&&!gateWorker&&!s.executionEnabled&&!s.causalClock&&

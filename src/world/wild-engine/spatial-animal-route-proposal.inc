@@ -127,12 +127,15 @@ static int requestAnimalRoute(double actor,double bodyId,double centerId,double 
  return 1;
 }
 EMSCRIPTEN_KEEPALIVE int nav_animal_route_request(double actor,double bodyId,double centerId,double entering,double heading,double phase,int barrier=0){
- if(barrier){
-   const auto& s=state();
-   if(barrier<0||!integer(actor)||!integer(bodyId)||!integer(centerId)||s.causalClock||s.executionEnabled||
+ const auto& s=state();
+ if(!integer(actor)||!integer(bodyId)||!integer(centerId))return -1;
+ const auto intent=s.activeIntents.find(uint64_t(actor));
+ const auto mechanism=intent==s.activeIntents.end()?0:waveGateMechanism(s,intent->second.target);
+ if(barrier||mechanism){
+   if(barrier<0||(barrier&&mechanism)||s.causalClock||s.executionEnabled||
       !coldAnimalBodyMatches(s,uint64_t(actor),uint64_t(bodyId))||!allWorkersShelteredAt(s,uint64_t(centerId)))return -2;
  }
- return requestAnimalRoute(actor,bodyId,centerId,entering,heading,phase,false,0,nullptr,0,nullptr,barrier);
+ return requestAnimalRoute(actor,bodyId,centerId,entering,heading,phase,false,mechanism,nullptr,0,nullptr,barrier);
 }
 EMSCRIPTEN_KEEPALIVE int nav_animal_restore_protected_crop(double session,double actor,double bodyId,double centerId,
     double entering,double heading,double phase,int polygon,double x,double z,double radius,double approachX,double approachZ){
@@ -501,6 +504,7 @@ static bool carryFlightHomeRetired(const IntentState& s,const NativeAnimalRouteR
  return worker!=s.workers.end()&&worker->second.inactiveSequence&&!worker->second.body&&!worker->second.bodyBound;
 }
 static bool gateFlightHomeRetired(const IntentState& s,const NativeAnimalRouteRequest& q){
+ if(!q.gateFlightHome&&!q.restoredGateWorker)return waveGateOwner(s,q);
  if(q.restoredGateWorker){
    return restoredGateHomeCurrent(s,q.restoredGateWorker,q.center?q.center:q.restoredGateCenter);
  }

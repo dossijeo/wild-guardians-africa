@@ -1651,9 +1651,17 @@ export function nativeShelteredPalisadeBirthTarget(state,animal,target){
  return nativeShelteredPalisadeRaid(state,animal)&&nativeShelteredClosedGateCenterNight(state)&&
    target===state.structures.find(s=>s.gate)&&animal.hitsRemaining>0;
 }
+function intactBarrierSite(state,animal,target){
+ return target?.kind==='wall'&&target.status==='intact'&&state.structures.includes(target)&&
+   centerSurvivesStrikes(target,animal,0);
+}
+export function nativeWaveBarrierPurpose(state,animal,target){
+ if(!intactBarrierSite(state,animal,target)||!nativeShelteredPressureWave(state)||!state.raid.animals.includes(animal))return null;
+ if(!target.gate)return 'wall';
+ return nativeGateModelId(target.material)&&target.gateOpen===0?'gate':null;
+}
 export function nativeShelteredSolidWallTarget(state,animal,target){
- if(target?.kind!=='wall'||target.gate||target.status!=='intact'||!state.structures.includes(target)||
-    !centerSurvivesStrikes(target,animal,0))return false;
+ if(!intactBarrierSite(state,animal,target)||target.gate)return false;
  if(nativeShelteredPressureWave(state)&&state.raid.animals.includes(animal))return true;
  return target.material==='empalizada'&&state.workers.every(shelteredWorker)&&!state.spells.length&&
    (nativeShelteredPalisadeRaid(state,animal)||nativePalisadeGateImpact(state,animal)!==null);
@@ -1961,11 +1969,15 @@ export function nativeCropRouteSubject(state,animal,flightWorker=null,native=nul
       (!native||native.target===Number(target.id.slice(10))&&native.center===native.target))
      return {target,center:target,purpose:'center'};
  }
- const barrierPurpose=native?.purpose??(!native&&wave&&target?.kind==='wall'&&!target.gate?'wall':null);
+ const waveBarrier=wave&&nativeWaveBarrierPurpose(state,animal,target);
+ const barrierPurpose=native?.purpose??(!native&&waveBarrier);
  if(barrierPurpose==='gate'||barrierPurpose==='wall'){
    const center=native?state.structures.find(s=>s.id==='structure-'+native.center):state.structures[0];
-   if((barrierPurpose==='gate'&&!introductoryHomeLayout(state,animal,true)&&!nativeGateFlightLayout(state,animal)&&!nativeShelteredPalisadeRaid(state,animal))||
-      target?.kind!=='wall'||(barrierPurpose==='gate'?!target.gate:!nativeShelteredSolidWallTarget(state,animal,target))||target.status!=='intact'||
+   const validSite=wave?barrierPurpose===waveBarrier:
+     barrierPurpose==='wall'?nativeShelteredSolidWallTarget(state,animal,target):
+     target?.kind==='wall'&&target.gate&&target.status==='intact'&&
+       (introductoryHomeLayout(state,animal,true)||nativeGateFlightLayout(state,animal)||nativeShelteredPalisadeRaid(state,animal));
+   if(!validSite||
       !operational(center)||!animal.approach||animal.approachShieldId||spellAt(state,'shield',target)||
       animal.magicDown||(animal.magicStunUntil??0)>state.elapsed||animal.hitsRemaining<=0||
       !state.workers.every(w=>w===flightWorker||w.status==='home'&&!w.raidReturn&&!w.nativeRouteAdmission)||
