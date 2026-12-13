@@ -11,7 +11,11 @@ function fixture(){
  const s=Game.newGame({seed:712});Game.placeStructure(s,'center',{x:0,z:0},nav);s.initialPreparation=false;s.time=400;nav.activeBounds=[-120,-120,120,120];return {s,nav};
 }
 for(const angle of [0,Math.PI/2,Math.PI,Math.PI*1.5])test(`camera heading ${angle}: the complete epic group appears just behind the eye, without overlaps`,()=>{
- const {s,nav}=fixture(),eye={x:Math.sin(angle)*18,z:Math.cos(angle)*18},target={x:0,z:0};nav.setRaidView(eye,target);spawnRaid(s,{group},nav);
+ const {s,nav}=fixture(),eye={x:Math.sin(angle)*18,z:Math.cos(angle)*18},target={x:0,z:0};nav.setRaidView(eye,target);
+ // Mirror the production clock's handoff before serializing an active raid.
+ s.nightPlan={at:s.time,group,done:false};
+ s.nightPlan.done=spawnRaid(s,s.nightPlan,nav)!==false;
+ assert.equal(s.nightPlan.done,true);
  assert.deepEqual(s.raid.animals.map(a=>a.species),group);
  for(const a of s.raid.animals){const back=(a.x-eye.x)*Math.sin(angle)+(a.z-eye.z)*Math.cos(angle);assert.ok(back>=a.radius+2-1e-8&&back<=a.radius+8+1e-8);assert.ok(Math.hypot(a.x-eye.x,a.z-eye.z)<40);assert.ok(nav.segmentClear(a,a.exit,a.radius,null,false));}
  for(let i=0;i<5;i++)for(let j=0;j<i;j++)assert.ok(Math.hypot(s.raid.animals[i].x-s.raid.animals[j].x,s.raid.animals[i].z-s.raid.animals[j].z)>s.raid.animals[i].radius+s.raid.animals[j].radius+1);
