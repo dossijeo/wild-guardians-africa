@@ -1,0 +1,284 @@
+{
+  "workload": "savanna-pressure-wait, authority with no required renderer, passive MessageChannel, 8 x 100ms, 1 publication attempt per command. Counts are calls to prepare in the CPU viewer, unique by actor, ticket and kind.",
+  "before": {
+    "ended": true,
+    "time": 64.80000000000425,
+    "departures": [
+      "animal-68",
+      "animal-71",
+      "animal-74",
+      "animal-72",
+      "animal-66",
+      "animal-69",
+      "animal-64",
+      "animal-65",
+      "animal-70",
+      "animal-67",
+      "animal-73"
+    ],
+    "ruins": [
+      "structure-2",
+      "structure-63"
+    ],
+    "packets": 39,
+    "programs": 59,
+    "unique": 49,
+    "duplicates": [
+      [
+        70,
+        49,
+        26
+      ],
+      [
+        72,
+        28,
+        26
+      ],
+      [
+        73,
+        12,
+        26
+      ],
+      [
+        73,
+        12,
+        26
+      ],
+      [
+        74,
+        65,
+        26
+      ],
+      [
+        72,
+        107,
+        26
+      ],
+      [
+        73,
+        111,
+        27
+      ],
+      [
+        72,
+        107,
+        26
+      ],
+      [
+        73,
+        122,
+        26
+      ],
+      [
+        73,
+        122,
+        26
+      ]
+    ],
+    "view": {
+      "closed": false,
+      "serial": 39,
+      "sequence": 82,
+      "elapsed": 64.80000000000425,
+      "count": 0,
+      "requestedPrograms": 0
+    },
+    "faults": []
+  },
+  "after": {
+    "ended": true,
+    "time": 64.80000000000425,
+    "departures": [
+      "animal-68",
+      "animal-71",
+      "animal-74",
+      "animal-72",
+      "animal-66",
+      "animal-69",
+      "animal-64",
+      "animal-65",
+      "animal-70",
+      "animal-67",
+      "animal-73"
+    ],
+    "ruins": [
+      "structure-2",
+      "structure-63"
+    ],
+    "packets": 39,
+    "programs": 49,
+    "unique": 49,
+    "duplicates": [],
+    "view": {
+      "closed": false,
+      "serial": 39,
+      "sequence": 82,
+      "elapsed": 64.80000000000425,
+      "count": 0,
+      "requestedPrograms": 0
+    },
+    "faults": []
+  },
+  "independentGPU": {
+    "command": "node tools/guardian/audit-astra-motion.mjs --world",
+    "held": {
+      "actors": {
+        "closed": false,
+        "lastHistoricalStartRejection": null,
+        "motionPool": null,
+        "phasePool": null,
+        "count": 3,
+        "ready": 3,
+        "visible": 3,
+        "pending": 0,
+        "observation": {
+          "closed": false,
+          "serial": 3,
+          "sequence": 47,
+          "elapsed": 452.7999999999014,
+          "count": 3,
+          "requestedPrograms": 2
+        },
+        "programs": 2,
+        "physical": 0,
+        "physicalApplied": 0,
+        "bakedWalking": 3,
+        "provisionalFalling": 0,
+        "fallsReady": false,
+        "fallLoadError": null,
+        "provisionalImpacts": 0,
+        "historicalPhysical": {
+          "starts": 0,
+          "samples": 0,
+          "finishes": 0,
+          "active": 0
+        }
+      },
+      "draw": {
+        "revision": 680,
+        "generation": 86,
+        "elapsed": 452.7999999999014,
+        "epoch": 451.9999999999021,
+        "sequence": null
+      },
+      "motion": {
+        "revision": 613,
+        "generation": 86,
+        "elapsed": 452.7999999999014,
+        "epoch": 0,
+        "sequence": 3
+      },
+      "observedBindings": 16,
+      "bindings": 35,
+      "vendor": "nvidia",
+      "gpuErrors": 0
+    },
+    "moving": {
+      "actors": {
+        "closed": false,
+        "lastHistoricalStartRejection": null,
+        "motionPool": null,
+        "phasePool": null,
+        "count": 3,
+        "ready": 3,
+        "visible": 3,
+        "pending": 0,
+        "observation": {
+          "closed": false,
+          "serial": 5,
+          "sequence": 311,
+          "elapsed": 453.84999999990043,
+          "count": 3,
+          "requestedPrograms": 3
+        },
+        "programs": 2,
+        "physical": 0,
+        "physicalApplied": 0,
+        "bakedWalking": 2,
+        "provisionalFalling": 0,
+        "fallsReady": false,
+        "fallLoadError": null,
+        "provisionalImpacts": 0,
+        "historicalPhysical": {
+          "starts": 0,
+          "samples": 0,
+          "finishes": 0,
+          "active": 0
+        }
+      },
+      "draw": {
+        "revision": 715,
+        "generation": 88,
+        "elapsed": 452.7999999999014,
+        "epoch": 451.9999999999021,
+        "sequence": null
+      },
+      "motion": {
+        "revision": 648,
+        "generation": 88,
+        "elapsed": 453.895804931542,
+        "epoch": 0,
+        "sequence": 4
+      },
+      "observedBindings": 16,
+      "bindings": 41,
+      "vendor": "nvidia",
+      "gpuErrors": 0
+    },
+    "final": {
+      "actors": {
+        "closed": false,
+        "lastHistoricalStartRejection": null,
+        "motionPool": null,
+        "phasePool": null,
+        "count": 0,
+        "ready": 0,
+        "visible": 0,
+        "pending": 0,
+        "observation": {
+          "closed": false,
+          "serial": 35,
+          "sequence": 841,
+          "elapsed": 489.34999999986815,
+          "count": 0,
+          "requestedPrograms": 0
+        },
+        "programs": 0,
+        "physical": 0,
+        "physicalApplied": 0,
+        "bakedWalking": 0,
+        "provisionalFalling": 0,
+        "fallsReady": false,
+        "fallLoadError": null,
+        "provisionalImpacts": 0,
+        "historicalPhysical": {
+          "starts": 0,
+          "samples": 0,
+          "finishes": 0,
+          "active": 0
+        }
+      },
+      "draw": {
+        "revision": 1767,
+        "generation": 201,
+        "elapsed": 489.34999999986815,
+        "epoch": 451.9999999999021,
+        "sequence": null
+      },
+      "motion": {
+        "revision": 1700,
+        "generation": 201,
+        "elapsed": 489.34999999986815,
+        "epoch": 0,
+        "sequence": 35
+      },
+      "observedBindings": 0,
+      "bindings": 20,
+      "vendor": "nvidia",
+      "gpuErrors": 0
+    },
+    "end": 489.34999999986815,
+    "hits": 8,
+    "errors": []
+  }
+}

@@ -29,9 +29,12 @@ export function createAnimalMotionPublisher(port){
    const interval=actors.some(a=>a.program?.reference.kind===27)?1:3;
    if(!moving||clock.paused||clock.elapsed-sent.elapsed<interval){latest=null;return;}
   }
-  const rows=actors.map(({program,...pose},i)=>{
-   const old=prior?.[i];
-   const same=old&&old.id===pose.id&&old.bodyId===pose.bodyId&&old.program===program;
+  // Removing a peer shifts array positions, not the programs already
+  // held by this viewer. Only the last delivered roster is reusable.
+  const delivered=new Map(prior?.map(actor=>[actor.id,actor]));
+  const rows=actors.map(({program,...pose})=>{
+   const old=delivered.get(pose.id);
+   const same=old&&old.bodyId===pose.bodyId&&old.species===pose.species&&old.program===program;
    return {...pose,ticket:program?.worldBoundary.ticket??null,...(!same&&program?{program}:{})};
   });
   outstanding=++next;

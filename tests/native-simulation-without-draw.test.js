@@ -616,3 +616,35 @@ test('an active worker can buy a gate and resume its partial opening from the re
  assert.equal(gateOf(JSON.parse(refund.snapshot)),undefined);
  assert.equal(restored.authority.nativeIntentProductionStatus().fault,null);
 });
+
+test('a passive visitor keeps live programs while eleven animals leave the wave',{timeout:120000},async t=>{
+ const {client,submit}=await simulationWorker(t,disk('savanna-pressure-wait'));
+ const {createAnimalMotionView}=await import('../src/rendering/animal-motion-view.js');
+ const {port1,port2}=new MessageChannel(),faults=[],prepared=new Set(),departures=new Set();
+ const view=createAnimalMotionView(port2,{onError:error=>faults.push(error),
+  prepare:async({reference})=>{
+   const key=[reference.actorId,reference.bodyId,reference.worldBoundary.ticket].join('/');
+   assert(!prepared.has(key),'viewer recreated the same active program '+key);
+   prepared.add(key);
+   return {valid:()=>true};
+  }});
+ t.after(()=>view.close());
+ await submit({kind:'snapshot'});
+ client.observeAnimalMotion(port1);
+ let ended=false;
+ for(let i=0;i<150&&!ended;i++){
+  const result=await submit({...step,steps:8});
+  for(const event of result.events){
+   if(event.type==='AnimalRetreating')departures.add(event.targetId);
+   if(event.type==='RaidEnded')ended=true;
+  }
+  if(faults.length)throw faults[0];
+ }
+ assert(ended);
+ assert.equal(departures.size,11);
+ assert(prepared.size>=11);
+ for(let i=0;i<1000&&view.status().count&&!faults.length;i++)await new Promise(r=>setTimeout(r,1));
+ assert.deepEqual(faults,[]);
+ assert.equal(view.status().count,0);
+ assert.equal(view.status().closed,false);
+});

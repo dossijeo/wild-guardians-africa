@@ -58,3 +58,33 @@ test('a ticket without its program cannot animate a replacement viewer or receiv
  assert.equal(view.status().closed,true);
  assert.deepEqual(packets,[{kind:'motionDetached'}]);
 });
+
+test('a departure or reordering never reloads another live body, even if a viewer falls behind',()=>{
+ const packets=[],port={postMessage:p=>packets.push(p),close(){}};
+ const publisher=createAnimalMotionPublisher(port);
+ const receive=serial=>port.onmessage({data:{kind:'motionReceived',serial}});
+ const actor=(id,ticket)=>({id:'animal-'+id,bodyId:id,species:'hyena',x:0,z:0,yaw:0,phase:0,
+  program:{reference:{kind:26},worldBoundary:{ticket}}});
+ const a=actor(1,11),b=actor(2,12),c=actor(3,13);
+ function send(sequence,actors){
+  publisher.publish({captureAnimalMotion:()=>({sequence,raidId:'wave',elapsed:sequence/10,
+    anchorMs:sequence*100,paused:false,rate:1,actors})});
+ }
+ send(1,[a,b,c]);
+ assert.equal(packets[0].actors.filter(row=>row.program).length,3);
+ send(2,[b,c]);
+ send(3,[c,b]);
+ assert.equal(packets.length,1);
+ receive(1);
+ assert.deepEqual(packets[1].actors.map(row=>row.ticket),[13,12]);
+ assert(packets[1].actors.every(row=>!row.program));
+ receive(2);
+ const next=actor(2,14);
+ send(4,[next]);
+ assert.equal(packets[2].actors[0].program,next.program);
+ receive(3);
+ send(5,[a,next]);
+ assert.equal(packets[3].actors[0].program,a.program);
+ assert.equal(packets[3].actors[1].program,undefined);
+ publisher.close();
+});
