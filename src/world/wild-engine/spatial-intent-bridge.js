@@ -3,6 +3,7 @@ import {workdaySource,verifiesWorkday,workdayShieldEnd,completedShieldStrikeMatc
 import {copyStop24Source,stoppedGatePlateau,sameStop12Source,sameStop24Source} from "../native-stop24-task-recovery.js";
 import {copyTask25HomeSource,copyTask25RemovalSource,sameTask25RecoverySource} from '../native-task25-home-recovery.js';
 import {copyNativeTaskStartProposal} from '../native-task-start-presentation.js';
+import {operational} from '../../simulation/rules.js';
 import {classifyWorkerEncounter,prepareWorkerEncounter} from '../../simulation/encounters.js';
 import {guardianImpactTime} from '../../simulation/guardian-timing.js';
 import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyGatedRefugeOpenings,copyNativeRecoveryGroup,copyPendingFlightRecovery,copyRecoveredEncounterPose,matchesNativeGateRuinRoute,matchesNativeRefugeRecovery,matchesNativeOrdinaryRefuge,matchesNativeRuinedWallRefuge,matchesNativeWoundedRefuge,nativeAnimalApproachEndpoint,nativeNightHomeEndpoint,nativeNightHomeExecutionAtEndpoint,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,samePendingFlightRecovery,sameRecoveredEncounter,stationaryDepartures,woundedHomeExecutionAtEndpoint} from '../native-worker-route-recovery.js';
@@ -2189,7 +2190,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const subject=centerCohort&&nativeCropRouteSubject(state,animal,flight||birthWorker||null);
     const collapse=centerCohort&&!retreat&&wasm.nav_animal_plan_center_after_collapse&&
       !animal.targetId&&!animal.reservation&&nativeCenterCollapseSite(state,animal,at);
-    const collapsed=collapse?.status==='collapsing'&&collapse.id==='structure-'+target;
+    const collapsed=(collapse?.status==='collapsing'||wave&&collapse?.status==='ruined')&&collapse.id==='structure-'+target;
     const center=centerCohort&&(collapsed||subject?.purpose==='center'&&subject.target.id==='structure-'+target||
       !animal.targetId&&state.events.some(event=>event.type==='AnimalLogicalHit'&&event.attackId===animal.attackId&&
         event.targetId==='structure-'+target&&event.presentation?.target?.kind==='center'));
@@ -2400,7 +2401,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         }else if(retreatOnly||selection!==true)return false;
       }
       const stationary=waiting.length===rows.length;
-      const waitingCenter=stationary&&waitingForTerrain?state.structures[0]:null;
+      const waitingCenter=stationary&&waitingForTerrain?state.structures.find(operational):null;
       if(wasm.nav_animal_finish_wave_birth(sessionId,event,retreatOnly?2:waitingCenter?3:1)!==1)return false;
       committed=true;
       const requests=readPendingAnimalCrops(true).sort((a,b)=>a.requestSequence-b.requestSequence);
@@ -3783,11 +3784,12 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       }
       return pendingAnimalCropReference(motion);
     };
-    const finishedRetreat=animal=>{
+    const finishedCenterStrike=animal=>{
       const actor=numericId(animal.id),proof=acquiredAnimals.get(actor),r=proof?.reference;
       if(r?.kind!==27||r.purpose!=='center')return null;
-      const finished=nativeFinishedAnimalRetreat(state,animal);
-      if(!finished||finished.body!==r.bodyId||finished.attackId!==proof.attackId||
+      const leaving=nativeRetreatBudgetAllowed(state,animal);
+      const finished=finishedAnimalStrike(state,animal,leaving);
+      if(!finished||!leaving&&!finished.collapsed||finished.body!==r.bodyId||finished.attackId!==proof.attackId||
          wasm.nav_animal_finished_strike_snapshot(actor)!==1)return null;
       const [,,,,,,,,,,at,shield,target]=new Float64Array(wasm.memory.buffer,wasm.nav_animal_strike_snapshot_ptr(),13);
       const row={proof,at};
@@ -3799,8 +3801,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       if(wait){waiting.set(animal,wait);return false;}
       const request=pendingRoute(animal);
       if(request){pending.set(animal,request);return false;}
-      if(!nativeRetreatBudgetAllowed(state,animal))return true;
-      const strike=finishedRetreat(animal);
+      const strike=finishedCenterStrike(animal);
       if(strike){finished.set(animal,strike);return false;}
       return true;
     });
@@ -3882,7 +3883,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     })&&[...pending].every(([animal,request])=>
       JSON.stringify(pendingRoute(animal,atRuin))===JSON.stringify(request));
     const finishedCurrent=()=>[...finished].every(([animal,row])=>{
-      const actual=finishedRetreat(animal);
+      const actual=finishedCenterStrike(animal);
       return actual?.proof===row.proof&&actual.at===row.at;
     });
     const currentRoute=(atRuin=false)=>{

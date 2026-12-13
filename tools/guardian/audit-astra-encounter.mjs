@@ -23,6 +23,9 @@ const liveEnclosure=enclosure&&!restoredWave;
 const cancelRig=process.env.QA_CANCEL_RIG==='1';
 if(cancelRig&&!enclosure)throw Error('Use an enclosure fixture to test retirement');
 const waiting=process.env.QA_WAVE_WAIT==='1';
+const menuCamera=waiting&&process.env.QA_FREE_CAMERA==='1';
+const nearCamera=waiting&&process.env.QA_NEAR_CAMERA==='1';
+if(nearCamera&&menuCamera)throw Error('Use either a fixed or a live camera');
 if(waiting&&(gate||enclosure))throw Error('Choose a single wave fixture');
 const wave=gate||enclosure||waiting||process.env.QA_WAVE==='1';
 const fixture=JSON.parse(brotliDecompressSync(readFileSync('tests/fixtures/desert-farm-birth-v7-v11.json.br')));
@@ -209,17 +212,17 @@ const server = await createServer({
         }
       `+rig);
     }
-    if((cancelRig||liveEnclosure)&&pathname.endsWith('/src/rendering/webgpu-world-surface.js')){
+    if((cancelRig||liveEnclosure||waiting)&&pathname.endsWith('/src/rendering/webgpu-world-surface.js')){
       // Observe visible meshes during recording. Correlate with submitted
       // sequences below, since recording alone need not reach the device.
       let source=_code;
-      if(liveEnclosure){
+      if(liveEnclosure||waiting){
         const render='try{renderer.render(scene,camera);}finally{crops?.endMainDraw();}';
         assert(_code.includes(render));
         source='const qaRosters=new Set();\n'+_code.replace(render,`
       try{
         const actors=state.raid?.animals??[],sequence=remoteGpu?.recordingSequence;
-        const watch=actors.length===4&&sequence&&qaRosters.size<64;
+        const watch=actors.length===${waiting?11:4}&&sequence&&qaRosters.size<128;
         const rows=[],restore=[];
         if(watch)for(const {id,x,z} of actors){
           const root=roster?.get(id)?.root;
@@ -264,12 +267,12 @@ const server = await createServer({
         }
         `+rig);
     }
-    if((gate||waiting)&&pathname.endsWith('/src/app/early-worker-world-services.js')){
+    if((gate||waiting&&!menuCamera)&&pathname.endsWith('/src/app/early-worker-world-services.js')){
       // Same navigation input as the CPU run, sent via the ordinary camera channel.
       // Rendering still uses the saved camera.
       const point='eye:{...nav.raidView.eye},target:{...nav.raidView.target}';
       assert.equal(_code.split(point).length,2);
-      return _code.replace(point,waiting?'eye:{x:1,z:19},target:{x:0,z:0}':'eye:{x:83+20*Math.cos(85*Math.PI/180),z:20*Math.sin(85*Math.PI/180)},target:{x:83,z:0}');
+      return _code.replace(point,nearCamera?'eye:{x:4/7,z:76/7},target:{x:0,z:0}':waiting?'eye:{x:1,z:19},target:{x:0,z:0}':'eye:{x:83+20*Math.cos(85*Math.PI/180),z:20*Math.sin(85*Math.PI/180)},target:{x:83,z:0}');
     }
     if(pathname.endsWith('/src/rendering/remote-webgpu-host.js')){
       let source=process.env.QA_TIMESTAMPS?instrumentHost(_code):_code;
@@ -288,7 +291,7 @@ const server = await createServer({
             metrics.wave.home??=row;
             if(refs.length)metrics.wave.shared??={...row,animalBody:refs[0].nativeAnimalCrop.bodyId};
           }
-          if(${liveEnclosure}&&refs.length===3){
+          if(${liveEnclosure}&&refs.length===3||${waiting}&&refs.length){
             metrics.wave.submitted??={};
             metrics.wave.submitted[active.sequence]??=refs.map(b=>b.nativeAnimalCrop.actorId);
           }
@@ -354,7 +357,7 @@ try {
     }
     const pair = startupFrame();
     if(receipt.last.screen==='game'&&(wave?receipt.observations.some(o=>o.details.type==='RaidEnded'):pair&&receipt.last.elapsed>=26)) break;
-    assert(Date.now()-start<(wave?260000:130000), JSON.stringify(receipt.last).slice(0,512));
+    assert(Date.now()-start<(waiting?580000:wave?260000:130000), JSON.stringify(receipt.last).slice(0,512));
     await new Promise(resolve=>setTimeout(resolve,200));
   }
   receipt.stage='validate';
@@ -492,6 +495,23 @@ try {
       });
       assert(frame,'No submitted frame of the stationary peer alongside all active owners');
       receipt.waiting={frame,wait,active:receipt.metrics.wave.submitted[frame.sequence]};
+      delete receipt.metrics.wave.submitted;
+    }else if(waiting){
+      // A stationary actor need not own an active route. Check the meshes
+      // actually submitted alongside the moving actors, and below verify
+      // each body's entire budget, first ages and departure.
+      const submitted=receipt.metrics.wave.submitted;
+      assert.equal(peak,Math.max(...Object.values(submitted).map(ids=>ids.length)));
+      assert(peak>1&&peak<=actors.length);
+      const frame=receipt.observations.filter(o=>o.kind==='roster').map(o=>o.details).find(f=>
+        submitted[f.sequence]?.length>1&&actors.every(a=>f.rows.some(s=>s.id===a.id&&s.visible&&s.drawn>0)));
+      assert(frame,'No submitted frame with all wave bodies');
+      receipt.waiting={frame,active:submitted[frame.sequence]};
+      if(nearCamera){
+        assert(Math.abs(actors[0].spawn.x-.734360954109139)<1e-8);
+        const miss=hits.find(e=>e.type==='AnimalLogicalMiss'&&e.targetId===expected.structures[0].id);
+        assert(rows.some(r=>'animal-'+r.actor===miss.animalId&&r.kind===26&&r.purpose==='center'&&r.time>miss.simulationTime+.021));
+      }
       delete receipt.metrics.wave.submitted;
     }else assert.equal(peak,actors.length);
     if(gateStrike)assert.equal(rows.filter(r=>r.purpose==='gate'&&r.kind===27).length,3);

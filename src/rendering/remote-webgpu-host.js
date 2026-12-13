@@ -1654,8 +1654,9 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
     if(packet.metadata.nativeResumeTemplate){const ref=copyNativeResumeReference(packet.metadata.nativeResumeTemplate);if(!sameNativeWorldBoundary(ref.worldBoundary,boundary))throw Error('Invalid deferred native resume template');}
     return boundary;
   }
-  function centerRuinReplacesStrikeClock(ruin,binding){
-    return ruin.finishedStrikes?.some(row=>binding.motionRecord?.matchesCenterRuinPriorStrike?.(row))||
+  function centerRuinReplacesClock(ruin,binding){
+    return binding.motionRecord?.relinquishedWaveApproach?.(ruin)||
+      ruin.finishedStrikes?.some(row=>binding.motionRecord?.matchesCenterRuinPriorStrike?.(row))||
       ruin.pendingRoutes?.some(request=>request.actorId===binding.nativeAnimalCrop?.actorId&&
         binding.motionRecord?.hasPendingCropSuccessor?.(ruin.boundary.effectiveTime,request.requestSequence));
   }
@@ -1664,7 +1665,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
       if(!routeControl.centerRuinStationaryMembersCurrent(ruin))throw Error('Center ruin lacks its exact stationary wave census');
       const owners=centerRuinAnimalOwners(ruin);
       const revoked=new Set(centerRuinClockRevocations(ruin).map(owner=>owner.reference.actorId));
-      const source=active?.admittedClockBindings.filter(binding=>binding.nativeAnimalCrop&&!centerRuinReplacesStrikeClock(ruin,binding)&&
+      const source=active?.admittedClockBindings.filter(binding=>binding.nativeAnimalCrop&&!centerRuinReplacesClock(ruin,binding)&&
         (!binding.motionRecord?.completedCohortRetreatAt?.(ruin.boundary.effectiveTime)||
           owners.some(owner=>owner.reference.actorId===binding.nativeAnimalCrop.actorId)))??[];
       const retained=source.filter(binding=>!revoked.has(binding.nativeAnimalCrop.actorId));
@@ -2650,7 +2651,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                 !sameNativeWorldBoundary(pending.preparedWorldBoundary,message.preparedWorldBoundary))return false;
              const ruin=message.preparedCenterRuin;
              if(ruin?.retreatPeers&&sameCenter(ruin,pending.metadata.preparedCenterRuin)&&
-                (binding.motionRecord?.completedCohortRetreatAt?.(message.effectiveTime)||centerRuinReplacesStrikeClock(ruin,binding)))
+                (binding.motionRecord?.completedCohortRetreatAt?.(message.effectiveTime)||centerRuinReplacesClock(ruin,binding)))
                return !quiescenceBindings().some(b=>b.nativeAnimalCrop?.actorId===binding.nativeAnimalCrop.actorId);
              const gateRuin=message.preparedBarrierAdditionTemplate;
              if(gateRuin?.finishedStrike&&sameNativeBarrierAdditionReference(gateRuin,pending.metadata.nativeBarrierAdditionTemplate)&&

@@ -604,6 +604,20 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
           finished?.retiredSequence===revoked.revokedSequence&&finished.retiredAt===at&&
           matchesCenterRuinProof(revoked,proof);
       },
+      relinquishedWaveApproach(ruin){
+        if(r.kind!==26||r.purpose!=='center'||cropCohortBodies.get(r.actorId)!==r.bodyId||!this.isRevoked())return false;
+        const record=actor.revoked,cut=ruin.boundary.effectiveTime;
+        const stop=record.waveCollapseStop??record.cropReservationStop;
+        if(!stop||stop.bodyId!==r.bodyId||stop.at!==record.safeUntil||record.safeUntil>cut||
+           record.revokedSequence>ruin.intent||ruin.intent>clock.intentSequence||clock.committedThrough<cut)return false;
+        if(liveWaveWaiting.get(r.actorId)===stop)
+          return ruin.waiting?.bodies.some(row=>row.actorId===r.actorId&&row.bodyId===r.bodyId&&row.at===stop.poseAt);
+        const next=actors.get(r.actorId),request=next?.cropRequest;
+        return next?.state===6&&!next.current&&request?.bodyId===r.bodyId&&request.requestSequence===next.latestSequence&&
+          request.requestSequence<=ruin.intent&&(record.cropReservationStop?request===stop.request:
+            record.revokedSequence<request.requestSequence&&waveStopAllows(stop,request))&&
+          ruin.pendingRoutes?.some(row=>row.actorId===r.actorId&&row.requestSequence===request.requestSequence);
+      },
       matchesCenterRuinPriorStrike({proof,at}){
         const finished=finishedCohortCrops.get(r.actorId),revoked=actor.revoked;
         return r.kind===27&&this.isRevoked()&&actor.closed&&!actors.has(r.actorId)&&
@@ -1086,11 +1100,18 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       const completedHome=afterHome&&afterHome.assignmentSequence===flight.home.assignmentSequence&&
         sameNativeHomeRouteReference(afterHome.reference,flight.home.reference)&&
         retiredRefuge.retiredSequence>previousCrop.retiredSequence&&retiredRefuge.retiredSequence<event.sequence;
+      // A completed center strike owns the stationary body until the
+      // next lease is available. The retained proof, not a one-tick
+      // deadline, identifies that turn even across a Draw replacement.
+      const heldCenter=previous?.purpose==='center'&&cohortBody===previous.bodyId&&
+        previousCrop===finishedCohortCrops.get(event.actorId)&&previousCrop.retiredAt<=clock?.committedThrough&&
+        (previousCrop.retiredSequence??initialSequence)<event.sequence;
       const handoff=event.barrierTransition;
       const changedBarrier=handoff?.version===1&&Object.keys(handoff).length===5&&nativeBarrierRetarget(previous,successor)&&
         handoff.actorId===event.actorId&&handoff.attackId===previousCrop.attackId&&
         handoff.from===previous.targetId&&handoff.to===successor.targetId&&
-        event.effectiveTime-previousCrop.retiredAt<=.021&&!successor.restore;
+        event.effectiveTime>=previousCrop.retiredAt&&(heldCenter||event.effectiveTime-previousCrop.retiredAt<=.021)&&
+        !successor.restore;
       if(handoff&&!changedBarrier)throw Error('Barrier request lacks its completed strike');
       const cohortCenter=liveWaveCenters.get(event.actorId);
       const cohort=cohortBody!==undefined&&cohortBody===successor.bodyId&&!successor.restore&&

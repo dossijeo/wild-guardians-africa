@@ -6585,7 +6585,12 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_center_after_collapse(double actor,doub
   const bool gateRetired=gateSource&&finished.retiredGateTicket>finished.ticket&&finished.center==targetId&&
     gate==s.gates.end()&&gateSource->attackGate==finished.target&&gateFlightHomeRetired(s,*gateSource)&&
     (previous==s.targets.end()||(previous->second.kind==3&&previous->second.damageKnown&&previous->second.status==2));
-  const bool previousMatches=gateRetired||(previous!=s.targets.end()&&previous->second.active&&previous->second.damageKnown&&
+  // A body that spent its swing behind a peer can still own the
+  // finished strike when a new approach becomes free after removal.
+  const bool ruinedCenter=finished.target==finished.center&&previous!=s.targets.end()&&
+    previous->second.kind==4&&previous->second.damageKnown&&previous->second.status==2&&previous->second.hp==0&&
+    liveAnimalWaveBody(s,finished.actor,finished.body);
+  const bool previousMatches=gateRetired||ruinedCenter||(previous!=s.targets.end()&&previous->second.active&&previous->second.damageKnown&&
     previous->second.status==1&&(gateSuccessor?previous->second.kind==3:
       finished.target==finished.center&&previous->second.kind==4));
   if(finished.attack!=attack||finished.target==targetId||!previousMatches||
@@ -7178,23 +7183,17 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_finish_wave_birth(double session,double even
   if(commit){
     if(s.activeIntents.empty()!=stationary||s.activeIntents.size()+s.animalWaveWaits.size()!=s.animalBirthBodies.size()||
        size_t(spatial_body_count())!=s.animalBirthBodies.size())return -2;
-    if(retreatOnly){
-      int ruinedCenters=0;
+    if(stationary){
+      bool ruined=false,intact=false;
       for(const auto& [id,target]:s.targets){
         if(target.kind==4){
-          if(!target.damageKnown||target.status!=2||target.hp!=0)return -2;
-          ruinedCenters++;
-        }else if(target.active&&(target.kind==1||target.kind==2||target.kind==3))return -2;
+          if(!target.damageKnown)return -2;
+          if(target.status==2&&target.hp==0)ruined=true;
+          else if(intactAttackCenter(target)&&target.hp>0)intact=true;
+          else return -2;
+        }else if(retreatOnly&&target.active&&(target.kind==1||target.kind==2||target.kind==3))return -2;
       }
-      if(ruinedCenters!=1)return -2;
-    }
-    if(commit==3){
-      int centers=0;
-      for(const auto& [id,target]:s.targets)if(target.kind==4){
-        if(!target.active||!target.damageKnown||target.status!=0||!(target.hp>0))return -2;
-        centers++;
-      }
-      if(!centers)return -2;
+      if(retreatOnly?(!ruined||intact):!intact)return -2;
     }
     for(const auto& [actor,body]:s.animalBirthBodies){
       const auto wait=s.animalWaveWaits.find(actor);

@@ -1198,7 +1198,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   function prepareShelteredRaidWave(event){
    const retreatOnly=nativeRuinedPressureWave(game);
    if(!nativeWorkerLifecycle||!nativeBodies||!civilShieldPhysicsAvailable()||
-      !nativeShelteredPressureWave(game)||!retreatOnly&&!operational(game.structures[0])||
+      !nativeShelteredPressureWave(game)||!retreatOnly&&!game.structures.some(operational)||
       session.core.wasm.spatial_body_count()!==0||!game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))return;
    const {raid}=game,facts=event.raidFacts,index=raid.waveIndex??0;
    if(index>0?(event.type!=='RaidWaveSpawned'||activeCropWave!==raid.animals):

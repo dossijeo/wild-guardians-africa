@@ -40,7 +40,23 @@ const APPROACH_SPEED=1.5;
 const cropTargetIndexes=new WeakMap();
 const raidRegionDecisions=new WeakMap();
 const reservationReconciliation=new WeakMap();
-const cropSuccessorWait=new WeakMap();
+const successorWait=new WeakMap();
+// A completed strike still owns a stationary body. Use the same lease
+// revision and retry period as the ordinary queue without moving that body.
+function selectStrikeSuccessor(s,a,nav,source,cropOnly=false){
+ const epoch=waitEpoch(s,nav,a),wait=successorWait.get(a);
+ if(wait?.epoch===epoch&&wait.attack===a.attackId&&s.elapsed<wait.retryAt)return null;
+ const selected=targetFor(s,a,nav,cropOnly);
+ // Never turn a failed static search into a permanently occupied approach.
+ if(!selected&&source.purpose==='center'&&!occupiedEligibleGroup(s,a,p=>canAttackCrop(s,p)))
+   throw Error('Native center strike has no reachable successor or competing reservation');
+ if(!selected||selected.unknown){
+  successorWait.set(a,{epoch,attack:a.attackId,retryAt:s.elapsed+8});
+  return null;
+ }
+ successorWait.delete(a);
+ return selected;
+}
 const RESERVATION_TARGET_EVENTS=new Set(['CropDestroyed','CropPicked',
   'StructureHit','StructureRuined','WallRemoved']);
 function reconcileRaidReservationsOnChange(s,nav){
@@ -1205,14 +1221,12 @@ export function nativeCenterCollapseSite(state,animal,finishedAt){
  const hit=state.events.findLast(event=>event.type==='AnimalLogicalHit'&&event.attackId===animal.attackId&&
    event.presentation?.target?.kind==='center'&&event.presentation.shield===null);
  const center=hit&&state.structures.find(item=>item.id===hit.targetId&&item.kind==='center');
- if(hit)return nativeCenterCollapseImpact(state,animal,center)===hit?center:null;
+ if(hit)return nativeCenterCollapseImpact(state,animal,center,{ruined:center?.status==='ruined'&&
+   hit.simulationTime===finishedAt})===hit?center:null;
  // A peer may have invalidated this target during the acquired swing.
  // The spent swing stays finished, even when another center remains.
  if(!Number.isFinite(finishedAt)||!state.raid?.animals.includes(animal))return null;
- return state.structures.find(site=>{
-   const impact=site.kind==='center'&&nativeWaveCenterCollapseImpact(state,site);
-   return impact&&waveCenterMiss(state,animal,site,impact)?.simulationTime===finishedAt;
- })??null;
+ return missedCenterSite(state,animal,finishedAt);
 }
 // The collapsing center retains the impact that started its countdown even
 // after the animal acquires a different target and attack id.
@@ -1296,9 +1310,9 @@ export function nativeShelteredPendingPressureWave(state){
    next.actors.every((entry,i)=>entry.species===raid.waves[next.index][i].species);
 }
 export function nativeRuinedPressureWave(state){
- const {raid,structures,plants}=state,center=structures[0];
- return !!raid&&(raid.waveIndex>0||!!raid.pendingWavePlan)&&center?.status==='ruined'&&center.hp===0&&
-   activeCrops(plants).length===0;
+ const {raid,structures,plants}=state;
+ return !!raid&&(raid.waveIndex>0||!!raid.pendingWavePlan)&&structures.some(s=>s.kind==='center')&&
+   structures.every(s=>s.status==='ruined'&&s.hp===0)&&activeCrops(plants).length===0;
 }
 function nativeShelteredWaveProfile(state){
  const {raid,structures,workers,spells}=state;
@@ -1388,6 +1402,7 @@ function waveCenterMiss(state,animal,center,impact){
  if(!animal.hitApplied||!animal.attackId||animal.targetId||animal.reservation)return null;
  const miss=state.events.findLast(event=>event.type==='AnimalLogicalMiss'&&event.attackId===animal.attackId&&
    event.species===animal.species&&event.targetId===center.id&&event.reason===undefined&&
+   (event.animalId===undefined||event.animalId===animal.id)&&
    event.simulationTime>=impact.simulationTime&&event.simulationTime<=state.elapsed);
  if(!miss)return null;
  if(animal.status==='walking')return miss;
@@ -1395,6 +1410,19 @@ function waveCenterMiss(state,animal,center,impact){
    event.targetId===animal.id&&event.species===animal.species&&event.reason==='no-reachable-unleased-target'&&
    event.hitsRemaining===animal.hitsRemaining&&event.simulationTime>=miss.simulationTime&&
    event.simulationTime<=state.elapsed)?miss:null;
+}
+// Find the impact that invalidated this swing, which can belong to a
+// different center than the one currently completing its collapse.
+function missedCenterSite(state,animal,at){
+ if(!animal.hitApplied||!animal.attackId||animal.targetId||animal.reservation)return null;
+ const miss=state.events.findLast(e=>e.type==='AnimalLogicalMiss'&&e.attackId===animal.attackId);
+ if(!miss||at!==undefined&&miss.simulationTime!==at)return null;
+ const site=state.structures.find(s=>s.id===miss.targetId&&s.kind==='center');
+ if(!site)return null;
+ return state.raid.animals.some(hitter=>{
+   const cause=nativeCenterCollapseImpact(state,hitter,site,{ruined:site.status==='ruined'});
+   return cause&&waveCenterMiss(state,animal,site,cause)===miss;
+ })?site:null;
 }
 function centerRuinStrikeActor(state,{proof,at},center){
  const {reference,attackId}=proof;
@@ -1497,8 +1525,10 @@ export function nativeWaveCenterCollapseImpact(state,center){
           waveCenterStrike(state,peer,center)||waveCenterMiss(state,peer,center,hit))return true;
        const retreat=unspentWaveRetreatFact(state,peer);
        if(retreat&&!retreat.centerApproachStop)return true;
+       if(peer.targetId||peer.reservation)return false;
        const stop=nativeWaveApproachRetirement(state,peer);
-       return stop?.attackId===hit.attackId&&stop.at===hit.simulationTime;
+       if(stop)return stop.center!==center.id||stop.attackId===hit.attackId&&stop.at===hit.simulationTime;
+       return !!missedCenterSite(state,peer);
      }))return hit;
  }
  return null;
@@ -1557,10 +1587,7 @@ function nativeWaveCenterMissRetreat(state,animal){
  if(!['walking','retreating'].includes(animal.status)||!animal.hitApplied||animal.targetId||animal.reservation||
     !nativeShelteredWaveProfile(state)||!state.raid.animals.includes(animal)||
     state.structures.some(operational)||activeCrops(state.plants).some(crop=>canAttackCrop(state,crop)))return false;
- return state.structures.some(center=>{
-   const impact=center.kind==='center'&&nativeWaveCenterCollapseImpact(state,center);
-   return !!impact&&waveCenterMiss(state,animal,center,impact)!==null;
- });
+ return !!missedCenterSite(state,animal);
 }
 export function nativeWaveWaitRetreatWitness(state,animal){
  return animal?.status==='retreating'&&!animal.targetId&&!animal.reservation&&state.raid?.animals.includes(animal)&&
@@ -2228,7 +2255,8 @@ export function updateRaid(s,dt,nav) {
       continue;
     }
     if(successor?.purpose==='center'||successor?.purpose==='gate'||successor?.purpose==='wall'){
-      const selected=successor.collapsed?targetFor(s,a,nav):null;
+      const selected=successor.collapsed?selectStrikeSuccessor(s,a,nav,successor):null;
+      if(successor.collapsed&&!selected)continue;
       const next=nav.intentTaskPlanner.requestNativeCenterSuccessor(s,a,successor,selected);
       if(next==='busy')continue;
       if(!next)throw Error('Native center strike lost its successor');
@@ -2236,14 +2264,8 @@ export function updateRaid(s,dt,nav) {
       continue;
     }
     if(successor&&nativeShelteredCropCenterSuccessor(s,a,nav.intentTaskPlanner?.nativeRaidFlightMember?.(s,a))){
-      const epoch=waitEpoch(s,nav,a),wait=cropSuccessorWait.get(a);
-      if(wait?.epoch===epoch&&s.elapsed<wait.retryAt)continue;
-      const selected=targetFor(s,a,nav);
-      if(!selected||selected.unknown){
-        cropSuccessorWait.set(a,{epoch,retryAt:s.elapsed+8});
-        continue;
-      }
-      cropSuccessorWait.delete(a);
+      const selected=selectStrikeSuccessor(s,a,nav,successor);
+      if(!selected)continue;
       const next=nav.intentTaskPlanner.requestNativeCenterAfterCrop(s,a,successor,selected,nav);
       if(next==='busy')continue;
       if(!next)throw Error('Native crop strike lost its center successor');
@@ -2493,17 +2515,9 @@ export function updateRaid(s,dt,nav) {
         if(wait.epoch===epoch&&s.elapsed<wait.retryAt)continue;
         wait.epoch=epoch;wait.retryAt=s.elapsed+8;
       }
-      const retryEpoch=successor?waitEpoch(s,nav,a):null,wait=successor?cropSuccessorWait.get(a):null;
-      if(wait?.epoch===retryEpoch&&s.elapsed<wait.retryAt)continue;
-      const selected=waveWait?.at===s.elapsed&&!nativeRuinedPressureWave(s)?
-        {unknown:true,waitReason:'contention'}:targetFor(s,a,nav,!!successor);
-      if(successor&&(!selected||selected.unknown)){
-        // The finished strike still owns this stationary pose. The ordinary
-        // contention queue can move waiting animals and must not take it.
-        cropSuccessorWait.set(a,{epoch:retryEpoch,retryAt:s.elapsed+8});
-        continue;
-      }
-      if(successor)cropSuccessorWait.delete(a);
+      const selected=successor?selectStrikeSuccessor(s,a,nav,successor,true):
+        waveWait?.at===s.elapsed&&!nativeRuinedPressureWave(s)?{unknown:true,waitReason:'contention'}:targetFor(s,a,nav);
+      if(successor&&!selected)continue;
       if(!selected||selected.unknown){
         emit(s,'AnimalTargetUnavailable',{targetId:a.id,species:a.species,hitsRemaining:a.hitsRemaining});
         if(selected?.unknown){

@@ -66,6 +66,7 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
    const included=record.omitClock==='strike-peer'?routes.filter(route=>route.kind!=='animal-crop-strike'):
     routes.slice(0,record.omitClock==='retreat-peer'?-1:routes.length);
    const animalGroups=record.omitClock==='animal'?[]:included.map(route=>route.cropGroup);
+   if(record.extraAnimalClock)animalGroups.push(record.extraAnimalClock);
    const groups=[...animalGroups,...homeGroups,...(record.retainedGateGroups??[])];
    const packet=await prepareExistingGroup(graphics,groups,metadata,options.signal,record.beforeDraw);
    packet.presented.catch(()=>{});record.packet=packet;

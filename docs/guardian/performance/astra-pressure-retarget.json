@@ -1,0 +1,420 @@
+{
+  "base": "21f280a1b",
+  "hardwareFixture": "tests/fixtures/savanna-pressure-wait.json.gz",
+  "priorFailure": "Run 10 stopped in validation after RaidEnded because nine simultaneous route clocks were expected to equal eleven visible bodies. Preserved as a failed audit. Run 11 checks the submitted meshes separately.",
+  "cpuFixture": "a lost approach and spent strikes keep their bodies through two ruins and the following wave",
+  "cpuSaveSha256": "795bdc9d1bcf3fd81bad76ba4266727dd6d0728f934a1deaac0c30f76d497f06",
+  "standalone": "757ceab25e01f3b9ca2e0ed64bd213c215fdb51702ca799fb08930a4d127f80f",
+  "pthread": "e1e44f5457dbf24fcabf067fc7bc48e36df26a9b1043b5ddbc387e9c07ee3b7c",
+  "workerHashesMatch": true,
+  "cpu": {
+    "step": 0.1,
+    "batch": 8,
+    "sameTraceWithSharedMemory": true,
+    "events": [
+      ["AnimalLogicalHit","attack-9597","structure-2",null,3607.5599999973506],
+      ["AnimalLogicalMiss","attack-9598","structure-2",null,3610.619999997348],
+      ["StructureRuined",null,"structure-2",null,3610.7599999973477],
+      ["AnimalLogicalMiss","attack-9599","structure-2",null,3610.8199999973476],
+      ["AnimalLogicalMiss","attack-9600","structure-2",null,3611.2199999973473],
+      ["AnimalLogicalHit","attack-9644","structure-5417",null,3620.259999997339],
+      ["AnimalLogicalHit","attack-9659","structure-5417",null,3623.619999997336],
+      ["AnimalLogicalHit","attack-9668","structure-5417",null,3627.5199999973324],
+      ["AnimalLogicalHit","attack-9678","structure-5417",null,3630.15999999733],
+      ["AnimalLogicalHit","attack-9677","structure-5417",null,3631.419999997329],
+      ["AnimalLogicalHit","attack-9687","structure-5417",null,3631.8599999973285],
+      ["AnimalLogicalHit","attack-9696","structure-5417",null,3634.819999997326],
+      ["AnimalLogicalHit","attack-9705","structure-5417",null,3635.2199999973254],
+      ["AnimalLogicalHit","attack-9714","structure-5417",null,3638.2199999973227],
+      ["AnimalRetreating",null,"animal-5428",0,3638.2399999973227],
+      ["AnimalLogicalHit","attack-9723","structure-5417",null,3638.6199999973223],
+      ["AnimalLogicalHit","attack-9742","structure-5417",null,3642.0199999973192],
+      ["AnimalRetreating",null,"animal-5427",0,3642.0399999973192],
+      ["AnimalLogicalHit","attack-9733","structure-5417",null,3642.319999997319],
+      ["AnimalRetreating",null,"animal-5430",5,3642.319999997319],
+      ["AnimalRetreating",null,"animal-5431",8,3642.319999997319],
+      ["AnimalRetreating",null,"animal-5432",5,3642.319999997319],
+      ["AnimalRetreating",null,"animal-5433",7,3642.319999997319],
+      ["AnimalRetreating",null,"animal-5418",4,3642.339999997319],
+      ["AnimalRetreating",null,"animal-5419",4,3642.339999997319],
+      ["AnimalRetreating",null,"animal-5420",4,3642.339999997319],
+      ["AnimalRetreating",null,"animal-5421",3,3642.339999997319],
+      ["AnimalRetreating",null,"animal-5422",4,3642.339999997319],
+      ["AnimalRetreating",null,"animal-5423",4,3642.339999997319],
+      ["AnimalRetreating",null,"animal-5424",5,3642.339999997319],
+      ["AnimalRetreating",null,"animal-5425",5,3642.339999997319],
+      ["AnimalRetreating",null,"animal-5426",4,3642.339999997319],
+      ["AnimalRetreating",null,"animal-5429",8,3642.339999997319],
+      ["StructureRuined",null,"structure-5417",null,3645.519999997316],
+      ["AnimalRetreating",null,"animal-5434",4,3675.119999997289],
+      ["AnimalRetreating",null,"animal-5435",5,3675.119999997289],
+      ["AnimalRetreating",null,"animal-5436",6,3675.119999997289],
+      ["AnimalRetreating",null,"animal-5437",4,3675.119999997289],
+      ["AnimalRetreating",null,"animal-5438",5,3675.119999997289],
+      ["AnimalRetreating",null,"animal-5439",6,3675.119999997289],
+      ["AnimalRetreating",null,"animal-5440",6,3675.119999997289],
+      ["AnimalRetreating",null,"animal-5441",5,3675.119999997289],
+      ["AnimalRetreating",null,"animal-5442",7,3675.119999997289],
+      ["AnimalRetreating",null,"animal-5443",5,3675.119999997289],
+      ["RaidEnded",null,null,null,3676.8999999972875]
+    ]
+  },
+  "actorsColumns": ["id","body","initial","submittedStrikes","retained"],
+  "traceColumns": ["type","attack","target","remaining","time"],
+  "physical": [
+    {
+      "camera": "Continue unmodified",
+      "stage": "passed",
+      "roster": null,
+      "firstSpawn": {
+        "x": 1.1629323826805673,
+        "z": 22.095715270930782
+      },
+      "misses": [
+        ["animal-66",17.25799999999975],
+        ["animal-65",43.558000000000945]
+      ],
+      "reassigned": [
+        [26,6,17.15799999999975,0],
+        [26,6,40.60800000000069,0]
+      ],
+      "receipt": "48ee537bed3ffcdfe8b802e461789e976f4125e5cfa3272da119768531c22407",
+      "backend": "WebGPU",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing",
+        "device": "",
+        "description": "",
+        "isFallbackAdapter": null
+      },
+      "vendor": "NVIDIA GeForce GTX 1660",
+      "frames": 6004,
+      "intervalMs": {
+        "n": 4096,
+        "p50": 33.340087890625,
+        "p95": 56.880126953125,
+        "max": 2774.244873046875
+      },
+      "gpuErrors": 0,
+      "terminalClocks": 0,
+      "peak": 11,
+      "actors": [
+        ["animal-64",1,4,4,0],
+        ["animal-65",2,5,5,0],
+        ["animal-66",3,3,1,2],
+        ["animal-67",4,3,0,3],
+        ["animal-68",5,3,3,0],
+        ["animal-69",6,3,0,3],
+        ["animal-70",7,4,0,4],
+        ["animal-71",8,2,2,0],
+        ["animal-72",9,3,3,0],
+        ["animal-73",10,3,3,0],
+        ["animal-74",11,2,2,0]
+      ],
+      "trace": [
+        ["AnimalLogicalHit","attack-68","structure-2",null,15.857999999999736],
+        ["AnimalLogicalHit","attack-69","structure-63",null,16.60799999999974],
+        ["AnimalLogicalMiss","attack-70","structure-2",null,17.25799999999975],
+        ["AnimalLogicalHit","attack-80","structure-63",null,18.257999999999765],
+        ["AnimalLogicalHit","attack-81","structure-63",null,18.407999999999767],
+        ["StructureRuined",null,"structure-2",null,19.057999999999776],
+        ["AnimalLogicalHit","attack-88","structure-63",null,19.907999999999788],
+        ["AnimalRetreating",null,"animal-68",0,19.927999999999788],
+        ["AnimalLogicalHit","attack-92","structure-63",null,20.05799999999979],
+        ["AnimalRetreating",null,"animal-71",0,20.07799999999979],
+        ["AnimalLogicalHit","attack-104","structure-63",null,29.027999999999917],
+        ["AnimalLogicalHit","attack-105","structure-63",null,31.077999999999946],
+        ["AnimalLogicalHit","attack-110","structure-63",null,32.32799999999999],
+        ["AnimalLogicalHit","attack-114","structure-63",null,33.008000000000045],
+        ["AnimalLogicalHit","attack-113","structure-63",null,34.42800000000017],
+        ["AnimalLogicalHit","attack-122","structure-63",null,35.008000000000216],
+        ["AnimalLogicalHit","attack-115","structure-63",null,35.52800000000026],
+        ["AnimalLogicalHit","attack-118","structure-63",null,35.62800000000027],
+        ["AnimalLogicalHit","attack-125","structure-63",null,36.058000000000305],
+        ["AnimalRetreating",null,"animal-64",0,36.07800000000031],
+        ["AnimalLogicalHit","attack-128","structure-63",null,36.65800000000036],
+        ["AnimalLogicalHit","attack-121","structure-63",null,36.82800000000037],
+        ["AnimalRetreating",null,"animal-74",0,36.848000000000376],
+        ["AnimalLogicalHit","attack-140","structure-63",null,38.3080000000005],
+        ["AnimalRetreating",null,"animal-72",0,38.3280000000005],
+        ["AnimalLogicalHit","attack-131","structure-63",null,38.82800000000054],
+        ["AnimalLogicalHit","attack-134","structure-63",null,38.92800000000055],
+        ["AnimalLogicalHit","attack-149","structure-63",null,40.45800000000068],
+        ["AnimalRetreating",null,"animal-66",2,40.478000000000684],
+        ["AnimalRetreating",null,"animal-67",3,40.478000000000684],
+        ["AnimalRetreating",null,"animal-69",3,40.478000000000684],
+        ["AnimalRetreating",null,"animal-70",4,40.478000000000684],
+        ["AnimalRetreating",null,"animal-73",0,40.478000000000684],
+        ["AnimalLogicalMiss","attack-152","structure-63",null,43.558000000000945],
+        ["AnimalRetreating",null,"animal-65",0,43.57800000000095],
+        ["StructureRuined",null,"structure-63",null,43.65800000000095],
+        ["RaidEnded",null,null,null,55.29800000000195]
+      ]
+    },
+    {
+      "camera": "Continue unmodified",
+      "stage": "validate",
+      "roster": null,
+      "firstSpawn": {
+        "x": 0.734360954109139,
+        "z": 13.952858128073641
+      },
+      "misses": [
+        ["animal-69",12.757999999999802],
+        ["animal-74",32.12799999999997]
+      ],
+      "reassigned": [
+        [26,6,0.20799999999999272,0],
+        [27,6,11.207999999999835,0],
+        [26,6,24.457999999999853,0],
+        [26,6,35.90800000000029,0]
+      ],
+      "receipt": "5505a859e95c6e00e427c043924f07d571c6653115050c8443bd58f291c696be",
+      "backend": "WebGPU",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing",
+        "device": "",
+        "description": "",
+        "isFallbackAdapter": null
+      },
+      "vendor": "NVIDIA GeForce GTX 1660",
+      "frames": 4447,
+      "intervalMs": {
+        "n": 4096,
+        "p50": 33.3349609375,
+        "p95": 40.31005859375,
+        "max": 1967.85986328125
+      },
+      "gpuErrors": 0,
+      "terminalClocks": 0,
+      "peak": 9,
+      "actors": [
+        ["animal-64",1,4,4,0],
+        ["animal-65",2,5,5,0],
+        ["animal-66",3,3,2,1],
+        ["animal-67",4,3,0,3],
+        ["animal-68",5,3,3,0],
+        ["animal-69",6,3,1,2],
+        ["animal-70",7,4,0,4],
+        ["animal-71",8,2,2,0],
+        ["animal-72",9,3,0,3],
+        ["animal-73",10,3,3,0],
+        ["animal-74",11,2,2,0]
+      ],
+      "trace": [
+        ["AnimalLogicalHit","attack-68","structure-2",null,11.307999999999833],
+        ["AnimalLogicalMiss","attack-69","structure-2",null,12.757999999999802],
+        ["StructureRuined",null,"structure-2",null,14.507999999999765],
+        ["AnimalLogicalHit","attack-84","structure-63",null,16.707999999999743],
+        ["AnimalLogicalHit","attack-89","structure-63",null,18.357999999999766],
+        ["AnimalLogicalHit","attack-90","structure-63",null,18.957999999999775],
+        ["AnimalLogicalHit","attack-95","structure-63",null,20.00799999999979],
+        ["AnimalRetreating",null,"animal-73",0,20.02799999999979],
+        ["AnimalLogicalHit","attack-101","structure-63",null,20.607999999999798],
+        ["AnimalLogicalHit","attack-111","structure-63",null,24.42799999999985],
+        ["AnimalLogicalHit","attack-112","structure-63",null,25.477999999999867],
+        ["AnimalLogicalHit","attack-113","structure-63",null,25.577999999999868],
+        ["AnimalLogicalHit","attack-119","structure-63",null,26.157999999999877],
+        ["AnimalLogicalHit","attack-114","structure-63",null,27.477999999999895],
+        ["AnimalLogicalHit","attack-135","structure-63",null,27.8079999999999],
+        ["AnimalLogicalHit","attack-136","structure-63",null,27.8579999999999],
+        ["AnimalRetreating",null,"animal-65",0,27.8779999999999],
+        ["AnimalLogicalHit","attack-129","structure-63",null,28.827999999999914],
+        ["AnimalLogicalHit","attack-141","structure-63",null,29.10799999999992],
+        ["AnimalLogicalHit","attack-124","structure-63",null,29.27799999999992],
+        ["AnimalRetreating",null,"animal-71",0,29.29799999999992],
+        ["AnimalLogicalHit","attack-130","structure-63",null,29.427999999999923],
+        ["AnimalLogicalHit","attack-159","structure-63",null,30.757999999999942],
+        ["AnimalRetreating",null,"animal-64",0,30.777999999999942],
+        ["AnimalLogicalHit","attack-167","structure-63",null,31.057999999999947],
+        ["AnimalRetreating",null,"animal-68",0,31.077999999999946],
+        ["AnimalLogicalHit","attack-151","structure-63",null,31.177999999999948],
+        ["AnimalRetreating",null,"animal-67",3,31.177999999999948],
+        ["AnimalRetreating",null,"animal-69",2,31.177999999999948],
+        ["AnimalRetreating",null,"animal-70",4,31.177999999999948],
+        ["AnimalRetreating",null,"animal-72",3,31.177999999999948],
+        ["AnimalRetreating",null,"animal-66",1,31.197999999999947],
+        ["AnimalLogicalMiss","attack-155","structure-63",null,32.12799999999997],
+        ["AnimalRetreating",null,"animal-74",0,32.147999999999975],
+        ["StructureRuined",null,"structure-63",null,34.37800000000016],
+        ["RaidEnded",null,null,null,42.20800000000083]
+      ]
+    },
+    {
+      "camera": "4/7,76/7 toward 0,0",
+      "stage": "passed",
+      "roster": {
+        "frame": {
+          "sequence": 69,
+          "at": 0.20799999999999272,
+          "rows": [
+            {
+              "id": "animal-64",
+              "x": 0.582684159861826,
+              "z": 13.786668025820651,
+              "visible": true,
+              "drawn": 4
+            },
+            {
+              "id": "animal-65",
+              "x": 4.013156546574982,
+              "z": 13.799272491140544,
+              "visible": true,
+              "drawn": 3
+            },
+            {
+              "id": "animal-66",
+              "x": -2.561077882688144,
+              "z": 14.126302277378757,
+              "visible": true,
+              "drawn": 4
+            },
+            {
+              "id": "animal-67",
+              "x": 0.9445962866001933,
+              "z": 17.94732944540368,
+              "visible": true,
+              "drawn": 4
+            },
+            {
+              "id": "animal-68",
+              "x": 7.277495605978937,
+              "z": 13.663811024788084,
+              "visible": true,
+              "drawn": 4
+            },
+            {
+              "id": "animal-69",
+              "x": -5.86702848610998,
+              "z": 14.100022860817377,
+              "visible": true,
+              "drawn": 4
+            },
+            {
+              "id": "animal-70",
+              "x": -2.3508425501970898,
+              "z": 18.120773594708798,
+              "visible": true,
+              "drawn": 4
+            },
+            {
+              "id": "animal-71",
+              "x": 4.240035123397476,
+              "z": 17.77388529609856,
+              "visible": true,
+              "drawn": 4
+            },
+            {
+              "id": "animal-72",
+              "x": -5.646281386994373,
+              "z": 18.294217744013917,
+              "visible": true,
+              "drawn": 4
+            },
+            {
+              "id": "animal-73",
+              "x": 7.5249621935702065,
+              "z": 17.400717580926937,
+              "visible": true,
+              "drawn": 4
+            },
+            {
+              "id": "animal-74",
+              "x": -9.15195555628271,
+              "z": 14.473190575988998,
+              "visible": true,
+              "drawn": 4
+            }
+          ]
+        },
+        "active": [64,65,68,69]
+      },
+      "firstSpawn": {
+        "x": 0.7343609541091387,
+        "z": 13.952858128073638
+      },
+      "misses": [
+        ["animal-69",12.757999999999802],
+        ["animal-74",32.12799999999997]
+      ],
+      "reassigned": [
+        [26,6,0.20799999999999272,0],
+        [27,6,11.207999999999835,0],
+        [26,6,24.457999999999853,0],
+        [26,6,35.90800000000029,0]
+      ],
+      "receipt": "33e03a786ca1818fdfeff921e1ba53eb1e7b5080e7590d62c84796a46f076408",
+      "backend": "WebGPU",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing",
+        "device": "",
+        "description": "",
+        "isFallbackAdapter": null
+      },
+      "vendor": "NVIDIA GeForce GTX 1660",
+      "frames": 4872,
+      "intervalMs": {
+        "n": 4096,
+        "p50": 33.3349609375,
+        "p95": 44.679931640625,
+        "max": 2427.905029296875
+      },
+      "gpuErrors": 0,
+      "terminalClocks": 0,
+      "peak": 9,
+      "actors": [
+        ["animal-64",1,4,4,0],
+        ["animal-65",2,5,5,0],
+        ["animal-66",3,3,2,1],
+        ["animal-67",4,3,0,3],
+        ["animal-68",5,3,3,0],
+        ["animal-69",6,3,1,2],
+        ["animal-70",7,4,0,4],
+        ["animal-71",8,2,2,0],
+        ["animal-72",9,3,0,3],
+        ["animal-73",10,3,3,0],
+        ["animal-74",11,2,2,0]
+      ],
+      "trace": [
+        ["AnimalLogicalHit","attack-68","structure-2",null,11.307999999999833],
+        ["AnimalLogicalMiss","attack-69","structure-2",null,12.757999999999802],
+        ["StructureRuined",null,"structure-2",null,14.507999999999765],
+        ["AnimalLogicalHit","attack-84","structure-63",null,16.707999999999743],
+        ["AnimalLogicalHit","attack-89","structure-63",null,18.357999999999766],
+        ["AnimalLogicalHit","attack-90","structure-63",null,18.957999999999775],
+        ["AnimalLogicalHit","attack-95","structure-63",null,20.00799999999979],
+        ["AnimalRetreating",null,"animal-73",0,20.02799999999979],
+        ["AnimalLogicalHit","attack-101","structure-63",null,20.607999999999798],
+        ["AnimalLogicalHit","attack-111","structure-63",null,24.42799999999985],
+        ["AnimalLogicalHit","attack-112","structure-63",null,25.477999999999867],
+        ["AnimalLogicalHit","attack-113","structure-63",null,25.577999999999868],
+        ["AnimalLogicalHit","attack-119","structure-63",null,26.157999999999877],
+        ["AnimalLogicalHit","attack-114","structure-63",null,27.477999999999895],
+        ["AnimalLogicalHit","attack-135","structure-63",null,27.8079999999999],
+        ["AnimalLogicalHit","attack-136","structure-63",null,27.8579999999999],
+        ["AnimalRetreating",null,"animal-65",0,27.8779999999999],
+        ["AnimalLogicalHit","attack-129","structure-63",null,28.827999999999914],
+        ["AnimalLogicalHit","attack-141","structure-63",null,29.10799999999992],
+        ["AnimalLogicalHit","attack-124","structure-63",null,29.27799999999992],
+        ["AnimalRetreating",null,"animal-71",0,29.29799999999992],
+        ["AnimalLogicalHit","attack-130","structure-63",null,29.427999999999923],
+        ["AnimalLogicalHit","attack-159","structure-63",null,30.757999999999942],
+        ["AnimalRetreating",null,"animal-64",0,30.777999999999942],
+        ["AnimalLogicalHit","attack-167","structure-63",null,31.057999999999947],
+        ["AnimalRetreating",null,"animal-68",0,31.077999999999946],
+        ["AnimalLogicalHit","attack-151","structure-63",null,31.177999999999948],
+        ["AnimalRetreating",null,"animal-67",3,31.177999999999948],
+        ["AnimalRetreating",null,"animal-69",2,31.177999999999948],
+        ["AnimalRetreating",null,"animal-70",4,31.177999999999948],
+        ["AnimalRetreating",null,"animal-72",3,31.177999999999948],
+        ["AnimalRetreating",null,"animal-66",1,31.197999999999947],
+        ["AnimalLogicalMiss","attack-155","structure-63",null,32.12799999999997],
+        ["AnimalRetreating",null,"animal-74",0,32.147999999999975],
+        ["StructureRuined",null,"structure-63",null,34.37800000000016],
+        ["RaidEnded",null,null,null,42.20800000000083]
+      ]
+    }
+  ]
+}

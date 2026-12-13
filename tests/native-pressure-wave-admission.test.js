@@ -656,7 +656,14 @@ test('pressure across two centers with a paid settlement at '+[x,z]+' and stock 
     if(damaged===0){
      for(const [phase,{disk}] of centerCuts){
       const fixture=gunzipSync(readFileSync(new URL('./fixtures/savanna712-pressure-'+phase+'.json.gz',import.meta.url)));
-      assert.deepEqual(JSON.parse(disk),JSON.parse(fixture));
+      // These shipping checkpoints predate the separate pose timestamp.
+      // Exercise the old bytes as well as today's checkpoint and require
+      // the new pose to be exactly the substep before the public stop.
+      const legacy=JSON.parse(fixture),stop=legacy.events.find(e=>e.centerApproachStop).centerApproachStop;
+      assert(!('poseAt' in stop));
+      assert.deepEqual(await resumeDefense(fixture.toString(),false,{partial:false}),actual.trace.slice(centerCuts.get(phase).prior));
+      stop.poseAt=stop.at-.02;
+      assert.deepEqual(JSON.parse(disk),legacy);
      }
      const cut=deserialize(centerCuts.get('collapsing').disk);
      const wave=cut.workerNativeAuthorityCheckpoint.cropWave;
@@ -787,18 +794,62 @@ test('pressure may assign several bodies of the largest species without changing
  }finally{await run.close();}
 });
 
-for(const [seconds,steps] of [[.8,1],[.1,8],[.1,10]])test(`a folded approach past a stationary peer releases the last crop and drains both waves (${steps} steps of ${seconds}s)`,async t=>{
- const {field,chunkKeys}=await largePressureField();
+for(const [seconds,steps,ruins,retainLost] of [[.8,1],[.1,8],[.1,10],[.1,8,true],[.1,8,true,true]])
+test(retainLost?'a revoked approach clock cannot stay active through a center ruin':ruins?'a lost approach and spent strikes keep their bodies through two ruins and the following wave':`a folded approach past a stationary peer releases the last crop and drains both waves (${steps} steps of ${seconds}s)`,async t=>{
+ let {field,chunkKeys}=await largePressureField();
+ if(ruins){
+  chunkKeys=[...chunkKeys,'3,3','4,3'];
+  field.time=0;
+  transact(field.ledger,'qa-second-capital',rational(3000));
+  for(const p of field.plants)p.alive=false;
+  const shop=await nativeProductionAuthority(field,{chunkKeys,navigationView});
+  try{
+   const buy=await shop.command({kind:'placeStructure',id:'second',structure:{kind:'center',x:47,z:-8,yaw:0}});
+   assert.equal(buy.value,true,buy.rejection);
+   field=deserialize(buy.snapshot);
+   assert.equal(Number(field.ledger.entries.second.n),-800);
+  }finally{await shop.close();}
+  field.structures[0].hp=140;field.time=field.nightPlan.at-.01;
+ }
  // Include the second wave's spawn sectors up front. No terrain update or
  // extra snapshot should be needed to make a pending reservation progress.
+ let stale;
  const run=await nativeProductionAuthority(field,{chunkKeys:[...chunkKeys,'1,3','2,3'],navigationView,
-  nativeWorkerLifecycle:true,emptyBeastPhysics:true,drawCropCohort:true});
+  nativeWorkerLifecycle:true,emptyBeastPhysics:true,drawCropCohort:true,
+  onPrepare(record){
+   if(!retainLost||record.kind!=='center-ruin')return;
+   const lost=record.resources.nativeCenterRuin.waiting.bodies.find(row=>row.loss);
+   assert(lost);
+   const prior=run.records.findLast(r=>r.committed&&r.cropBinding?.reference.actorId===lost.actorId&&
+     r.cropBinding.reference.kind===26&&r.cropBinding.reference.bodyId===lost.bodyId);
+   assert(prior?.cropGroup);
+   record.extraAnimalClock=prior.cropGroup;
+   stale=record;
+  }});
  const waves=[],gone=[],ended=[],impacts=[],retreats=[],stops=[];
  try{
-  let advances=0,executed=0;
+  let advances=0,executed=0,remainder=0;
   while(executed*seconds<800&&!ended.length){
-   const result=await pump(run,run.dispatch({kind:'advance',seconds,steps,nightFastForward:false}));
-   assert(result.stepsExecuted>0&&result.stepsExecuted<=steps);
+   const interval=remainder||seconds,count=remainder?1:steps;
+   const advance=run.dispatch({kind:'advance',seconds:interval,steps:count,nightFastForward:false});
+   if(retainLost&&advance instanceof Promise){
+    let settled=false;
+    advance.then(()=>{settled=true;},()=>{settled=true;});
+    await untilProduction(run,()=>settled||run.errors.length,{publish:false});
+    if(run.errors.length){
+     assert(stale&&!stale.committed);
+     assert.match(String(run.errors[0]),/Center ruin lacks its acquired wave retreat clocks/);
+     return;
+    }
+   }
+   const result=await pump(run,advance);
+   const cut=result.centerMotionPublication;
+   remainder=cut?.remainingSeconds??0;
+   if(cut){
+    assert(ruins&&cut.kind===4&&cut.worldBoundary.effectiveTime===result.elapsed);
+    assert(remainder>=0&&remainder<interval);
+   }
+   assert(result.stepsExecuted>=(remainder?0:1)&&result.stepsExecuted<=count-(remainder?1:0));
    advances++;executed+=result.stepsExecuted;
    assert.deepEqual(result.residency.missing,[]);
    for(const event of result.events){
@@ -815,8 +866,22 @@ for(const [seconds,steps] of [[.8,1],[.1,8],[.1,10]])test(`a folded approach pas
   t.diagnostic(JSON.stringify({steps,seconds,advances,executed,hits:impacts.length,stops:stops.length,ended:ended[0]?.simulationTime}));
   assert.deepEqual(waves.map(w=>w.length),[16,10]);
   assert.equal(ended.length,1,JSON.stringify({gone:gone.length,impacts:impacts.length,last:run.authority.nativeIntentProductionStatus().last}));
+  assert(!retainLost,'Host accepted a revoked clock');
   const actors=waves.flat(),ids=actors.map(a=>a.id).sort();
   assert.deepEqual(gone.sort(),ids);
+  if(ruins){
+   const falls=run.records.filter(row=>row.kind==='center-ruin'&&row.committed);
+   assert.equal(falls.length,2);
+   const source=falls[0].resources.nativeCenterRuin;
+   assert(source.waiting.bodies.some(row=>row.phase>0&&row.loss&&row.at<row.since));
+   assert(source.finishedStrikes.length>0);
+   assert(source.pendingRoutes.length>0);
+   for(const a of waves[1]){
+    const exit=retreats.find(e=>e.targetId===a.id);
+    assert.equal(exit.reason,'no-reachable-unleased-target');
+    assert.equal(exit.hitsRemaining,a.hitsRemaining);
+   }
+  }
   // A single coarse interval still exercises forced revocation.
   if(seconds===.8)assert(stops.length,'expected a moving retreat to lose its corridor to a stationary peer');
   for(const event of stops){
