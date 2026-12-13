@@ -682,7 +682,11 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_route_proposal_commit_bound(double session,d
   clearWorldMutationProposal(s.barrierProposal);return -2;
  }
  const int biome=spatial_world_biome();
- if(separatedCenterFlightBiome(biome)&&spatial_body_count()>1&&(biome==5||source.attackCenter||source.restoredFlightHome)&&!home){
+ // Route and strike must agree on who occupies the other physical slots.
+ // A complete animal census excludes a concurrent Home. Mixed bodies
+ // still require the exact acquired worker program.
+ if(!home&&spatial_body_count()>1&&!liveAnimalWaveBody(s,source.actor,source.body)&&
+    separatedCenterFlightBiome(biome)&&(biome==5||source.attackCenter||source.restoredFlightHome)){
   clearWorldMutationProposal(s.barrierProposal);return -2;
  }
  if(home){

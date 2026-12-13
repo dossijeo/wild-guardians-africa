@@ -8,9 +8,11 @@ import {gunzipSync,brotliDecompressSync} from 'node:zlib';
 import {copyNativeEncounterCheckpoint} from '../../src/simulation/native-encounter-checkpoint.js';
 const gate=process.env.QA_GATE==='1';
 const gateStrike=process.env.QA_WAVE_GATE_STRIKE==='1';
-const centers=process.env.QA_WAVE_CENTERS==='1';
+const riverCenter=process.env.QA_RIVER_CENTER==='1';
+const centers=riverCenter||process.env.QA_WAVE_CENTERS==='1';
 const collapse=process.env.QA_WAVE_COLLAPSE;
 const savedPhase=process.env.QA_CENTER_PHASE;
+if(riverCenter&&(savedPhase||collapse!==undefined))throw Error('Use one center fixture');
 if(savedPhase&&(!centers||collapse!==undefined||!['collapsing','ruined'].includes(savedPhase)))
   throw Error('Choose a saved phase of the wave after a center fell');
 if(collapse!==undefined&&(!centers||!['0','1','both'].includes(collapse)))throw Error('Choose a center index for the saved wave');
@@ -23,7 +25,7 @@ if(cancelRig&&!enclosure)throw Error('Use an enclosure fixture to test retiremen
 const wave=gate||enclosure||process.env.QA_WAVE==='1';
 const fixture=JSON.parse(brotliDecompressSync(readFileSync('tests/fixtures/desert-farm-birth-v7-v11.json.br')));
 const threads = Number(process.env.QA_RETREAT_THREADS ?? 0);
-const expected=wave?JSON.parse(gunzipSync(readFileSync(centers?'tests/fixtures/savanna712-pressure-'+(savedPhase||'centers')+'.json.gz':gateStrike?'tests/fixtures/gran-rio712-pressure-gate-strike.json.gz':restoredWave?'tests/fixtures/desert-pressure-wall-strike.json.gz':gate?'tests/fixtures/gran-rio712-returning-peer.json.gz':
+const expected=wave?JSON.parse(gunzipSync(readFileSync(riverCenter?'tests/fixtures/gran-rio712-pressure-center-strike.json.gz':centers?'tests/fixtures/savanna712-pressure-'+(savedPhase||'centers')+'.json.gz':gateStrike?'tests/fixtures/gran-rio712-pressure-gate-strike.json.gz':restoredWave?'tests/fixtures/desert-pressure-wall-strike.json.gz':gate?'tests/fixtures/gran-rio712-returning-peer.json.gz':
  enclosure?'tests/fixtures/desert-pressure-enclosure.json.gz':'tests/fixtures/desert-pressure-purchased.json.gz'))):fixture.at(-1);
 // The regression buys the second center and applies pre-existing damage before birth.
 // The regression checks full snapshot equality with this input, including the native checkpoint.
@@ -361,7 +363,7 @@ try {
       const damage=events.filter(e=>e.type==='StructureHit');
       assert.equal(damage.length,budget);
       if(centers){
-        assert.deepEqual(new Set(damage.map(e=>e.targetId)),new Set(expected.structures.filter(s=>s.status==='intact').map(s=>s.id)));
+        assert.deepEqual(new Set(damage.map(e=>e.targetId)),new Set(expected.structures.filter(s=>s.kind==='center'&&s.status==='intact').map(s=>s.id)));
         assert(damage.every(e=>e.structureHit.kind==='center'));
         const lost=expected.structures[Number(collapse)]?.id;
         const collapsing=expected.structures.filter(s=>s.status==='collapsing').map(s=>s.id);

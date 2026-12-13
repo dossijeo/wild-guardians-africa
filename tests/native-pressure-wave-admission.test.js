@@ -213,9 +213,9 @@ function checkRemoval(record){
  assert.equal(verifiesCenter({...source,approachPeers:undefined},record.commit.worldBoundary,record.commit.nativeCenterRuin),false);
 }
 
-async function play(state,native,{hold=false,structures=false,wait=false,gateCuts=null,centerCuts=null,view=navigationView,centerCut=false,exhaustedSites=false,source=state.workerNativeAuthorityCheckpoint}={}){
+async function play(state,native,{hold=false,structures=false,wait=false,gateCuts=null,centerCuts=null,view=navigationView,chunks=chunkKeys,centerCut=false,exhaustedSites=false,source=state.workerNativeAuthorityCheckpoint}={}){
  let release,held=false;
- const run=await nativeProductionAuthority(state,{chunkKeys:source?.chunkKeys??chunkKeys,navigationView:source?.navigationView??view,
+ const run=await nativeProductionAuthority(state,{chunkKeys:source?.chunkKeys??chunks,navigationView:source?.navigationView??view,
   ...(source&&native?savedNativeAuthorityOptions(serialize(state)):{}),
   nativeWorkerLifecycle:native,emptyBeastPhysics:true,drawCropCohort:true,drawFarmGate:!!source,
   onReady:record=>hold&&record===run.records[0]?new Promise(resolve=>{release=resolve;}):undefined});
@@ -367,6 +367,46 @@ async function play(state,native,{hold=false,structures=false,wait=false,gateCut
    trace:native?impactTrace(run,hits):null};
  }finally{release?.();await run.close();}
 }
+
+for(const biome of ['sabana','desierto','gran-rio','volcanes','manglares','gran-canon']){
+ test('a regional animal roster can approach the center without a Home in '+biome,async()=>{
+  const state=await beforeNight(biome,false);
+  for(const p of state.plants)p.alive=false;
+  const options={structures:true,centerCut:true};
+  if(biome==='gran-canon'){
+   // The valley of the authored canyon lies outside the farm's default chunk ring.
+   const canyon=deserialize(gunzipSync(readFileSync(new URL('./fixtures/native-canyon-pre-rhino-home.json.gz',import.meta.url))).toString());
+   state.structures[0]={...canyon.structures[0],hp:canyon.structures[0].maxHp};
+   const {chunkKeys,navigationView}=canyon.workerNativeAuthorityCheckpoint;
+   options.view=navigationView;
+   options.chunks=chunkKeys;
+  }
+  planNight(state);
+  const reference=await play(state,false,options);
+  const actual=await play(state,true,options);
+  assert.deepEqual(actual.effects,reference.effects);
+  assert(actual.effects.birth.length>1);
+  assert(actual.trace.every(row=>row[2]===state.structures[0].id));
+  if(actual.disk)assert.deepEqual(await resumeDefense(actual.disk,false,{partial:false}),actual.trace.slice(actual.prior));
+ });
+}
+test('a regional animal roster with a sheltered worker and paid barriers retains the same center strikes',async()=>{
+ const state=deserialize(gunzipSync(readFileSync(new URL('./fixtures/gran-rio712-direct-palisade-before-night.json.gz',import.meta.url))).toString());
+ for(const p of state.plants)p.alive=false;
+ while(state.day<6){state.day++;state.nightPlan=null;planNight(state);}
+ assert.equal(state.workers.length,1);
+ assert.equal(state.workers[0].status,'home');
+ const reference=deserialize(serialize(state));
+ delete reference.workerNativeAuthorityCheckpoint;
+ const expected=await play(reference,false,{structures:true,centerCut:true,source:state.workerNativeAuthorityCheckpoint});
+ const actual=await play(state,true,{structures:true,centerCut:true});
+ assert.deepEqual(actual.effects,expected.effects);
+ assert.equal(actual.trace.length,8);
+ assert(actual.trace.every(row=>row[2]===state.structures[0].id));
+ const fixture=gunzipSync(readFileSync(new URL('./fixtures/gran-rio712-pressure-center-strike.json.gz',import.meta.url)));
+ assert.deepEqual(JSON.parse(actual.disk),JSON.parse(fixture));
+ assert.deepEqual(await resumeDefense(actual.disk,false,{partial:false}),actual.trace.slice(actual.prior));
+});
 
 for(const biome of ['sabana','desierto'])for(const defense of [true,false]){
  test(`sheltered pressure wave in ${biome}, paid defense=${defense}`,async()=>{
