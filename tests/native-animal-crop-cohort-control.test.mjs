@@ -38,7 +38,7 @@ test('a moved crop waiter can reload only from its confirmed loss and exact stop
     spawn:{x:40,z:115.65},exit:{x:40,z:118.65},raidWait:{reason:'contention',since:8,retryAt:16,moveRetryAt:8}};
   const other={...animal,id:'animal-65',status:'gone',spawn:{x:44,z:115.65},exit:{x:44,z:118.65}};
   state.elapsed=8.4;state.sequence=100;
-  state.raid={id:'raid-6-night',daytime:false,pressureFacts:{introductory:false},waves:[{}],
+  state.raid={id:'raid-6-night',daytime:false,pressureFacts:{introductory:false},waves:[[animal,other].map(({species})=>({species}))],
     animals:[animal,other],reservations:{},waitQueue:[animal.id]};
   state.events=[{id:'event-60',type:'RaidSpawned',simulationTime:1,raidFacts:{id:state.raid.id,
     actors:[animal,other].map(({id,species,spawn,exit})=>({id,species,spawn,exit,hitsRemaining:4}))}},
@@ -46,6 +46,7 @@ test('a moved crop waiter can reload only from its confirmed loss and exact stop
   crop.alive=false;
   animal.nativeCropLossWait={version:1,eventId:'event-65',raidSpawnSequence:60,cropId:crop.id,
     at:8,x:animal.x,z:animal.z,yaw:animal.heading,phase:animal.motionPhase,quota:3};
+  assert.equal(savedNativeWaveWait({...state,raid:{...state.raid,waves:[{}]}},animal),null);
   const origin=savedNativeWaveWait(state,animal);
   assert.deepEqual(origin,{event:60,since:8,loss:{eventSequence:65,at:8}});
   const checkpoint=nativeCropWaveCheckpoint(state);
@@ -838,6 +839,16 @@ test('an ordinary native wave shares the surviving center without sharing bodies
   assert(disk,'Expected a save with a center approach, strike and retreats');
   await assertColdWaveHandoff(t,'strike-route-retreat',disk,{actorCount,centerHp:159});
   await assertCenterWaveRecovery(t,disk);
+  // Exercise an explicit pending retreat as well as a pre-order disk.
+  // Route clearance alone is no longer sufficient to force a pending peer.
+  const variant=deserialize(disk),checkpoint=variant.workerNativeAuthorityCheckpoint.cropWave;
+  assert.equal(checkpoint.version,4);
+  assert.deepEqual(new Set(checkpoint.acquired),new Set(checkpoint.actors.map(row=>row.id)));
+  checkpoint.acquired=checkpoint.acquired.filter(id=>id!=='animal-65');
+  await assertCenterWaveRecovery(t,serialize(variant),'animal-65');
+  checkpoint.version=1;
+  delete checkpoint.acquired;
+  await assertCenterWaveRecovery(t,serialize(variant));
   await assertColdCenterWaiters(t,waitingDisk);
 });
 
@@ -1110,7 +1121,7 @@ for(const [name,scenario] of [
     Object.assign(actor,{x:origin.x,z:origin.z,path});
   }
   const options=savedNativeAuthorityOptions(disk);
-  let readyRuin,draw,channel,recoveredFrame,heldFrame,heldTickChecked=false;
+  let readyRuin,draw,channel,recoveredFrame,heldFrame,heldPicks,heldTickChecked=false;
   let waitingRetreat,releaseRetreat;
   const retreatReady=noPrograms||mixedRecovery?new Promise(resolve=>{releaseRetreat=resolve;}):null;
   const rejectedPacket=omitStrike||extraClock||forgedStrike||omitPending;
@@ -1199,7 +1210,10 @@ for(const [name,scenario] of [
         const submitted=await withDraw(run,readyRuin.packet.presented);
         assert.deepEqual(submitted.centerRuinSubmission,{version:1,sequence:readyRuin.packet.sequence,
           worldBoundary:readyRuin.commit.worldBoundary,elapsed:at});
-        heldFrame=run.host.inspect().nativeRouteFrame;
+        const heldSubmission=run.host.inspect();
+        heldFrame=heldSubmission.nativeRouteFrame;
+        // The next advance may retire the strike. Pick against its actual submission.
+        heldPicks=captureNativeRoutePickFrame(heldSubmission);
         heldAdvanceResult=await withDraw(run,next);
         assert.equal(heldAdvanceResult.stepsExecuted,1);
         assert(Math.abs(heldAdvanceResult.elapsed-at-.05)<1e-9);
@@ -1288,7 +1302,7 @@ for(const [name,scenario] of [
         else{
           assert.deepEqual(row.nativeAnimalCrop,recovering?ref:proof.preparedReference);
           assert.equal(row.executionEpoch,ref.worldBoundary.effectiveTime);
-          assert.equal(captureNativeRoutePickFrame(host.inspect()).getAnimalCropAge(row.nativeAnimalCrop),row.relativeTime);
+          assert.equal((heldPicks??captureNativeRoutePickFrame(host.inspect())).getAnimalCropAge(row.nativeAnimalCrop),row.relativeTime);
         }
         const active=game.raid.animals.find(animal=>animal.id===striker.id);
         assert((stationaryStrike?['walking','retreating']:['attacking']).includes(active.status));
@@ -1630,6 +1644,8 @@ test('a shared center collapse retires the pending approach before a late READY 
         assert.equal(fact.hitsRemaining,state.raid.animals.find(animal=>animal.id===id).hitsRemaining);
         release();
         await withDraw(run,assert.rejects(delayed.packet.presented,{name:'AbortError'}));
+        // Revocation can admit another peer before this optional audit frame.
+        await withDraw(run,run.client.whenFrameSettled(),{publish:false});
         await withDraw(run,run.drawCropCohort());
       }
       for(const key of result.residency.missing)await run.command({kind:'addChunk',key});
@@ -2293,6 +2309,24 @@ test('a native wave waiter retains its body and publishes only an accepted crop 
   }finally{session.dispose();}
 });
 
+// The visibility graph may remove hundreds of redundant grid samples.
+// Check the swept disc along every edge, including the first and last.
+function checkPeerDetour([x,z],source,proposal,[px,pz],radius){
+  function distance(points){
+    let cx=x,cz=z,nearest=Infinity;
+    for(let i=0;i<points.length;i+=2){
+      const dx=points[i]-cx,dz=points[i+1]-cz;
+      const t=Math.max(0,Math.min(1,((px-cx)*dx+(pz-cz)*dz)/(dx*dx+dz*dz||1)));
+      nearest=Math.min(nearest,Math.hypot(cx+t*dx-px,cz+t*dz-pz));
+      cx=points[i];cz=points[i+1];
+    }
+    return nearest;
+  }
+  assert(distance(source)<radius,'The original path should cross the stationary peer');
+  assert(distance(proposal)>=radius,'The replacement must clear both radii');
+  assert.deepEqual(proposal.slice(-2),source.slice(-2));
+}
+
 test('a remote stationary peer can be bypassed without replacing the crop approach',()=>{
   const state=liveWave(),module=new WebAssembly.Module(readFileSync(process.env.QA_BARRIER_WASM??
     new URL('../src/world/wild-engine/spatial-savanna.wasm',import.meta.url)));
@@ -2331,8 +2365,7 @@ test('a remote stationary peer can be bypassed without replacing the crop approa
     const pointCount=w.nav_animal_route_proposal_points(id,ticket);
     const points=[...new Float32Array(w.memory.buffer,w.nav_animal_route_proposal_points_ptr(),pointCount*2)];
     assert.notDeepEqual(points,source);
-    assert.deepEqual(points.slice(0,380),source.slice(0,380));
-    assert.deepEqual(points.slice(-2),source.slice(-2));
+    checkPeerDetour([44,115.65],source,points,[4.38754940032959,-2.550929307937622],1.1+.9);
     assert.equal(w.nav_animal_route_proposal_cancel(id,ticket),1);
     assert.equal(w.nav_animal_wave_wait(peer),1);
     assert.equal(w.nav_animal_pending_crop_points(actor,id,request),count);
@@ -2383,7 +2416,7 @@ test('a native retreat can bypass a stationary wave peer and keep its exit corri
     assert.deepEqual([header[1],header[2],header[8],header[9],header[21]],[actor,body,origin.x,origin.z,sequence]);
     const detour=points(w.nav_animal_route_proposal_points_ptr(),w.nav_animal_route_proposal_points(id,ticket));
     assert.notDeepEqual(detour,source);
-    assert.deepEqual(detour.slice(-400),source.slice(-400));
+    checkPeerDetour([origin.x,origin.z],source,detour,[Math.fround(3.215),Math.fround(-3.35966)],1.1+.97);
     assert.deepEqual(detour.slice(-2),[Math.fround(exit.x),exit.z]);
     assert.equal(w.nav_animal_route_proposal_cancel(id,ticket),1);
     assert.deepEqual(points(w.nav_animal_pending_retreat_points_ptr(actor,id,sequence),count),source);
@@ -2567,14 +2600,22 @@ async function assertColdCenterWaiters(t,disk){
       initialTime:saved.elapsed,initialNativeSession:baseline.clock.nativeSession,pendingAnimalCropCohort:forged}),/invalid waiting body/);
     await untilProduction(run,()=>release);
     const step={kind:'advance',seconds:.10,steps:2,nightFastForward:false};
-    const held=JSON.parse((await withDraw(run,run.command(step))).snapshot);
+    const cold=run.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+    const held=JSON.parse(cold.snapshot);
+    assert.deepEqual(cold.nativeAuthorityCheckpoint.cropWave,saved.workerNativeAuthorityCheckpoint.cropWave);
     assert.deepEqual(ids.map(id=>pose(held.raid.animals.find(animal=>animal.id===id))),waiters.map(pose));
     assert.deepEqual(run.records.filter(row=>row.committed),[]);
+    const first=run.command(step);
+    assert(first instanceof Promise);
     release();
     let game=held;
     const hits=[],gone=[];
     for(let i=0;i<1800&&game.raid;i++){
-      const result=await withDraw(run,run.command(step));
+      const result=await withDraw(run,i===0?first:run.command(step),{publish:false});
+      if(!i){
+        assert.equal(result.stepsExecuted,0);
+        assert.equal(result.elapsed,saved.elapsed);
+      }
       game=JSON.parse(result.snapshot);
       hits.push(...result.events.filter(event=>event.type==='AnimalLogicalHit'));
       gone.push(...result.presentationJournal.filter(event=>event.kind==='animalGone'));
@@ -2652,7 +2693,7 @@ test('a public checkpoint reload restores the sole surviving retreat of a crop w
   const gone=[],events=[];
   let state=saved;
   for(let i=0;i<800&&state.raid;i++){
-   const publication=await withDraw(resumed,resumed.command(step));
+   const publication=await withDraw(resumed,resumed.command(step),{publish:false});
    state=JSON.parse(publication.snapshot);
    gone.push(...publication.presentationJournal.filter(event=>event.kind==='animalGone'));
    events.push(...publication.events);
@@ -3522,15 +3563,20 @@ test('terminal Draw replacement keeps the unassigned bodies of a live center wav
   }finally{release?.();await run.close();channel.port1.close();channel.port2.close();}
 });
 
-async function assertCenterWaveRecovery(t,disk){
+async function assertCenterWaveRecovery(t,disk,blockedActorId=null){
   const saved=deserialize(disk),actors=saved.workerNativeAuthorityCheckpoint.cropWave.actors;
-  const blockedActorId='animal-65';
-  assert.equal(actors.find(row=>row.id===blockedActorId)?.mode,'retreat');
+  if(blockedActorId)assert.equal(actors.find(row=>row.id===blockedActorId)?.mode,'retreat');
   const expectedAcquisitions=actors.filter(row=>row.id!==blockedActorId).map(row=>Number(row.id.slice(7))).sort((a,b)=>a-b);
-  const run=await nativeProductionAuthority(saved,{...savedNativeAuthorityOptions(disk),drawCropCohort:true});
+  let interrupted=false;
+  const run=await nativeProductionAuthority(saved,{...savedNativeAuthorityOptions(disk),drawCropCohort:true,
+    onReady(record,{signal}){
+      if(!blockedActorId||interrupted||'animal-'+record.resources.reference.actorId!==blockedActorId)return;
+      interrupted=true;
+      return new Promise((_resolve,reject)=>signal.addEventListener('abort',()=>reject(new DOMException('Native preparation interrupted','AbortError')),{once:true}));
+    }});
   const channel=new MessageChannel();
   let draw;
-  const advance=()=>withDraw(run,run.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false}));
+  const advance=()=>withDraw(run,run.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false}),{publish:false});
   try{
     const committed=()=>new Set(run.records.filter(row=>row.committed).map(row=>row.cropBinding.reference.actorId));
     await untilProduction(run,()=>{
@@ -3552,13 +3598,15 @@ async function assertCenterWaveRecovery(t,disk){
       {intentControl:{port:channel.port2,session:'production-control',recoveryHold:30}});
     const {recoveredWorkerRoute}=await run.authority.attachHeldWorkerRoute(channel.port1,'production-control',30,hold,route);
     const {members,cropWave,worldBoundary}=recoveredWorkerRoute;
-    const blockedActor=active.find(row=>row.id===blockedActorId);
-    const blockedId=Number(blockedActorId.slice(7));
-    assert.deepEqual(cropWave.pending.map(row=>[row.actorId,row.purpose]),[[blockedId,'retreat']]);
     assert.deepEqual(cropWave.finished,[]);
-    const {x,z,yaw,phase}=cropWave.pending[0];
-    assert.deepEqual([x,z,yaw,phase],[blockedActor.x,blockedActor.z,blockedActor.heading,blockedActor.motionPhase]);
-    assert(!oldFrame.bindings.some(row=>row.nativeAnimalCrop?.actorId===blockedId));
+    if(blockedActorId){
+      const blockedActor=active.find(row=>row.id===blockedActorId);
+      const blockedId=Number(blockedActorId.slice(7));
+      assert.deepEqual(cropWave.pending.map(row=>[row.actorId,row.purpose]),[[blockedId,'retreat']]);
+      const {x,z,yaw,phase}=cropWave.pending[0];
+      assert.deepEqual([x,z,yaw,phase],[blockedActor.x,blockedActor.z,blockedActor.heading,blockedActor.motionPhase]);
+      assert(!oldFrame.bindings.some(row=>row.nativeAnimalCrop?.actorId===blockedId));
+    }else assert.deepEqual(cropWave.pending,[]);
     assert.equal(cropWave.at,frozen.elapsed);
     assert.deepEqual(members.map(row=>row.execution.actorId).sort((a,b)=>a-b),expectedAcquisitions);
     for(const {execution} of members){
@@ -3581,17 +3629,18 @@ async function assertCenterWaveRecovery(t,disk){
     const hitId='attack-'+binding.attackId,hits=[];
     const continuation=()=>run.records.find(row=>row.committed&&row.acquiredReference?.actorId===binding.reference.actorId&&
       row.acquiredReference.kind===26&&row.acquiredReference.worldBoundary.effectiveTime>frozen.elapsed);
-    for(let i=0;i<110&&(!hits.length||!continuation());i++){
+    // The full group can congest the exit for nearly thirty logical seconds.
+    for(let i=0;i<400&&(!hits.length||!continuation());i++){
       const result=await advance();
       hits.push(...result.events.filter(event=>event.type==='AnimalLogicalHit'&&event.attackId===hitId));
       await run.present();
     }
     assert.equal(hits.length,1);
     assert.equal(hits[0].targetId,'structure-'+binding.reference.targetId);
-    assert.equal(continuation()?.acquiredReference.bodyId,binding.reference.bodyId);
+    assert.equal(continuation()?.acquiredReference.bodyId,binding.reference.bodyId,JSON.stringify({hitId,at:frozen.elapsed,actor:binding.reference.actorId,last:run.authority.nativeIntentProductionStatus()}));
     assert.deepEqual(run.faults,[]);assert.deepEqual(draw.errors,[]);
     t.diagnostic(JSON.stringify({centerRecovery:{elapsed:frozen.elapsed,world:worldBoundary.ticket,
-      members:witness.members.length,pendingRetreat:blockedActorId,hitId,hitAt:hits[0].simulationTime}}));
+      members:witness.members.length,pendingRetreat:blockedActorId,hitId,hitAt:hits[0].simulationTime,successorAt:continuation().acquiredReference.worldBoundary.effectiveTime}}));
   }finally{
     try{await run.close();}finally{draw?.client.dispose();await draw?.host.dispose();channel.port1.close();channel.port2.close();}
   }
@@ -3601,7 +3650,7 @@ test('a terminal Draw replacement submits every held crop clock before the wave 
   const run=await nativeProductionAuthority(seed712Wave(),{chunkKeys:waveChunks,nativeWorkerLifecycle:true,qualifyAnimalCrop:true,drawCropCohort:true});
   const channel=new MessageChannel();
   let draw;
-  const advance=()=>withDraw(run,run.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false}));
+  const advance=()=>withDraw(run,run.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false}),{publish:false});
   try{
     await untilProduction(run,()=>run.records.some(row=>row.committed));
     let strike,retiredActor;
@@ -3771,17 +3820,32 @@ async function assertColdWaveHandoff(t,cut,snapshot,{actorCount=8,centerHp}={}){
     const shield=run.command({kind:'castShield',id:'shield-without-a-cohort-proposal',x:strike.x,z:strike.z});
     assert.equal(shield.value,false);
     assert.match(shield.rejection,/necesita preparar la presentación/);
-    const held=run.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false});
-    assert(held.elapsed>at);
+    const pending=run.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false});
+    if(state.workerNativeAuthorityCheckpoint.cropWave.version===4){
+      assert(pending instanceof Promise);
+      let settled=false;
+      pending.then(()=>{settled=true;},()=>{settled=true;});
+      await run.present();
+      assert.equal(settled,false);
+      release();
+    }
+    const held=await withDraw(run,pending,{publish:false});
+    if(state.workerNativeAuthorityCheckpoint.cropWave.version===4){
+      assert.equal(held.elapsed,at);
+      assert.equal(held.stepsExecuted,0);
+      assert.equal(held.centerMotionPublication.actorId,Number(state.workerNativeAuthorityCheckpoint.cropWave.acquired[0].slice(7)));
+    }else{
+      assert(held.elapsed>at);
+      release();
+    }
     assert.deepEqual(JSON.parse(held.snapshot).raid.animals,state.raid.animals);
     assert.equal(held.events.some(event=>event.attackId===strike.attackId),false);
-    release();
     const hits=[],gone=[],ends=[];
     let sim=state;
     for(let i=0;sim.raid&&i<1400;i++){
       await withDraw(run,frame);
       frame=null;
-      const result=await withDraw(run,run.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false}));
+      const result=await withDraw(run,run.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false}),{publish:false});
       if(run.faults.length)assert.fail(JSON.stringify({faults:run.faults,elapsed:result.elapsed,production:run.authority.nativeIntentProductionStatus(),
         records:run.records.slice(-5).map(({kind,resources,committed,aborted})=>[kind,resources.reference.actorId,committed,aborted])}));
       sim=JSON.parse(result.snapshot);

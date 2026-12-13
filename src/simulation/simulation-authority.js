@@ -267,9 +267,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   const savedCropWave=coldCropWave||legacyCropWave?game.raid.animals:null;
   const waitingForNextWave=coldCropWave?.version===3;
   const savedPendingRetreats=new Set(coldCropWave?.pendingRetreats);
-  const savedAcquiredRetreats=coldCropWave?.actors.filter(({id})=>!savedPendingRetreats.has(id));
+  const savedWaveOrder=coldCropWave?.acquired?.slice()??coldCropWave?.actors.filter(({id})=>!savedPendingRetreats.has(id)).map(row=>row.id);
+  const savedPrograms=new Map(coldCropWave?.actors.map(row=>[row.id,row]));
   let activeCropWave=savedCropWave,liveCropWaveTerrain=[];
-  let restoringCenterWave=!!coldCropWave&&game.structures[0].status!=='intact';
+  let restoringWave=!!coldCropWave&&!waitingForNextWave&&(coldCropWave.version===4||game.structures[0].status!=='intact');
   if(savedRaidAnimal&&game.raid.daytime&&game.workers.length&&savedRefuge===undefined&&!savedFlight)
    throw Error('Saved daytime native raid has no refuge return');
   if(savedRefuge!==undefined&&(!savedRaidAnimal||savedCheckpoint.workerLifecycle!==1||savedEncounter))
@@ -312,6 +313,14 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   if(nativeRosterSupported)nativeBodies=createSpatialDynamicBodies(session.core.wasm);
   if(restoringFarmFlight)savedFlight.worker.nativeRouteAdmission='pending-farm-flight-restore';
   let nativeFarmBirthContact=null;
+  function waveProgramAcquired(id){
+   return planner.nativeAnimalCropState(id)?.mode===(savedPrograms.get(id).mode==='strike'?3:2);
+  }
+  function canPrepareAnimal(id){
+   if(!restoringWave)return true;
+   if(coldCropWave.version!==4)return !savedPendingRetreats.has(id);
+   return savedWaveOrder.find(owner=>!waveProgramAcquired(owner))===id;
+  }
   const planner=createEventDrivenTaskPlanner(session,{qualifyFarmFlee:qualifyFarmFlee||ordinaryRaidFlight||!!savedFlight||!!savedRefuge,carryRaidFlight:mixedFlight,nativeWorkerLifecycle,
     farmBirthControlFor:nativeEncounter?(...args)=>nativeFarmBirthContact?.controlEvent(...args):null,
     farmBirthWorkerFor:nativeEncounter?(state,animal,options)=>nativeFarmBirthContact?.workerFor(state,animal,options):null,
@@ -435,7 +444,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    installNativeProduction();
   }
   function installNativeProduction(){
-   nativeProduction=createNativeIntentProduction({state:game,planner,beforeDispatch:beforeNativeProductionDispatch,bodyId:id=>nativeBodies.id(id),getPublication:()=>nativeIntentControl,getResources:()=>nativeResourcePreparation,publicationSequence:()=>sequence,terrainManifest:()=>cropWaveTerrain().some(key=>!loaded.has(key))?null:getTerrainManifest?.()??null,stationaryTaskNavigation:nav,restoreRuinedWall:restoreNativeRuinedWall,ruinedWallWakeKey:nativeRuinedWallWakeKey,recoverableCivilSuccessorSource:recoverableOrdinaryCivilSuccessorSource,recoverableTaskStartSource,recoverableDeliveryRestoreSource,recoverableStoppedHomeSource:exactStoppedHomeRecovery,recoverableEncounterFlightSource,recoverablePendingCivilHomeSource,recoverableNightHomeArrivalSource,recoverableCropWaveRequest,recoverCropWaveSubmission,recoverableGuardianExitSource:id=>currentGuardianExit(id)?.pending.requestSequence??null,recoverableShelteredClosedGateApproachSource,confirmFarmBirthStop:id=>nativeFarmBirthContact?.waitingForStop(game)?.worker.id===id,recoverFarmBirthStopSubmission,awaitingFarmBirthImpact:id=>nativeFarmBirthContact?.waitingForImpact(game,id)===true,canPrepareAnimal:id=>!restoringCenterWave||!savedPendingRetreats.has(id),onError:error=>onNativeIntentControlError?.(error)});
+   nativeProduction=createNativeIntentProduction({state:game,planner,beforeDispatch:beforeNativeProductionDispatch,bodyId:id=>nativeBodies.id(id),getPublication:()=>nativeIntentControl,getResources:()=>nativeResourcePreparation,publicationSequence:()=>sequence,terrainManifest:()=>cropWaveTerrain().some(key=>!loaded.has(key))?null:getTerrainManifest?.()??null,stationaryTaskNavigation:nav,restoreRuinedWall:restoreNativeRuinedWall,ruinedWallWakeKey:nativeRuinedWallWakeKey,recoverableCivilSuccessorSource:recoverableOrdinaryCivilSuccessorSource,recoverableTaskStartSource,recoverableDeliveryRestoreSource,recoverableStoppedHomeSource:exactStoppedHomeRecovery,recoverableEncounterFlightSource,recoverablePendingCivilHomeSource,recoverableNightHomeArrivalSource,recoverableCropWaveRequest,recoverCropWaveSubmission,recoverableGuardianExitSource:id=>currentGuardianExit(id)?.pending.requestSequence??null,recoverableShelteredClosedGateApproachSource,confirmFarmBirthStop:id=>nativeFarmBirthContact?.waitingForStop(game)?.worker.id===id,recoverFarmBirthStopSubmission,awaitingFarmBirthImpact:id=>nativeFarmBirthContact?.waitingForImpact(game,id)===true,canPrepareAnimal,onError:error=>onNativeIntentControlError?.(error)});
   }
   let encounterFlightCut=null;
   function publishEncounterSpawn(){
@@ -5586,29 +5595,31 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
          if(!completeStep(i))break;
        }
      };
-     async function restoreCenterWaveBeforeAdvance(){
+     async function restoreWaveBeforeAdvance(){
        // Only programs acquired at the disk cut owe a new Draw before time
        // can advance. Requests that were already pending keep their bodies.
        for(;;){
-         const binding=savedAcquiredRetreats.map(({id})=>nativeProduction.unpublishedAnimalMotion(id,sequence)).find(Boolean);
+         const binding=savedWaveOrder.map(id=>nativeProduction.unpublishedAnimalMotion(id,sequence)).find(Boolean);
          if(binding){
            const ref=binding.reference;
-           if(ref.kind!==26||ref.purpose!=='retreat'||ref.worldBoundary.effectiveTime!==coldCropWave.at)
-             throw Error('Saved center wave gained a different retreat');
+           const expected=savedPrograms.get('animal-'+ref.actorId);
+           if(!expected||ref.kind!==(expected.mode==='strike'?27:26)||binding.attackId!==expected.attackId||
+              (expected.mode==='retreat')!==(ref.purpose==='retreat')||ref.worldBoundary.effectiveTime!==coldCropWave.at)
+             throw Error('Saved wave gained a different program');
            stepsExecuted=0;
-           centerMotionPublication={version:1,kind:26,actorId:ref.actorId,worldBoundary:ref.worldBoundary,remainingSeconds:command.seconds};
+           centerMotionPublication={version:1,kind:ref.kind,actorId:ref.actorId,...(ref.kind===27?{attackId:binding.attackId}:{}),worldBoundary:ref.worldBoundary,remainingSeconds:command.seconds};
            return;
          }
-         if(savedAcquiredRetreats.every(({id})=>planner.nativeAnimalCropState(id)?.mode===2))break;
+         if(savedWaveOrder.every(waveProgramAcquired))break;
          const result=await nativeProduction.wake();
          if(closed||result?.status!=='committed'&&!(result?.status==='blocked'&&nativeProduction.status().active))
-           throw Error('Saved center wave requires its acquired retreats before advancing');
+           throw Error('Saved wave requires its acquired programs before advancing');
        }
        for(const id of savedPendingRetreats){
          const motion=planner.nativeAnimalCropState(id);
          if(motion?.mode!==1||motion.purpose!=='retreat')throw Error('Saved center wave lost a pending retreat before advancing');
        }
-       restoringCenterWave=false;
+       restoringWave=false;
        return runSteps(0);
      }
      async function publishRestoredHomeAtSavedCut(){
@@ -5662,7 +5673,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      // the raid. Surface needs to adopt the absent worker for that next frame.
      try{pending=pendingNightHome?retireNightHomeBeforeAdvance(pendingNightHome):
        nightHomeRetirement?Promise.resolve().then(()=>publishNightHomeRetirement(nightHomeRetirement)):
-       restoredHomeAtSavedCut?publishRestoredHomeAtSavedCut():restoringCenterWave&&!game.pauses.length?restoreCenterWaveBeforeAdvance():
+       restoredHomeAtSavedCut?publishRestoredHomeAtSavedCut():restoringWave&&!game.pauses.length?restoreWaveBeforeAdvance():
        restoringShelteredMotors&&!game.pauses.length?runGateMotionAdvance(restoreShelteredClosingGates).then(finishGateMotion):
        encounterFlightCut&&encounterFlightCut.phase!=='spawn'&&!game.pauses.length?continueEncounterFlight(encounterFlightCut):
        closing?runGateMotionAdvance(owner=>{
@@ -6204,18 +6215,25 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        strike===savedStrike&&strikeSource.mode===5&&strike.attackId==='attack-'+strikeSource.restore.attackId);
      let cropWave=null;
      if(captureNativeCheckpoint&&game.raid?.animals===activeCropWave&&civilShieldPhysicsAvailable()){
-       const pendingRetreats=new Set(),centerCollapsed=game.structures[0].status!=='intact';
+       const pendingRetreats=new Set(),acquired=[],centerCollapsed=game.structures[0].status!=='intact';
        const current=game.raid.animals.every(animal=>{
          if(animal.status==='gone')return nativeBodies.id(animal.id)===undefined&&!planner.nativeAnimalCropState(animal.id);
          const motion=planner.nativeAnimalCropState(animal.id);
+         if(!centerCollapsed&&!restoringWave&&(motion?.mode===2||motion?.mode===3)){
+           const ticket=motion.mode===2?planner.nativeAnimalRouteBinding(animal.id)?.worldBoundary.ticket:motion.strike.ticket;
+           if(!Number.isSafeInteger(ticket))throw Error('Missing native wave acquisition');
+           acquired.push({id:animal.id,ticket});
+         }
          // A second save made during cold bootstrap must preserve the disk
          // cut's distinction while the acquired programs regain permissions.
-         if(centerCollapsed&&motion?.mode===1&&motion.purpose==='retreat'&&(!restoringCenterWave||savedPendingRetreats.has(animal.id)))
+         if(centerCollapsed&&motion?.mode===1&&motion.purpose==='retreat'&&(!restoringWave||savedPendingRetreats.has(animal.id)))
            pendingRetreats.add(animal.id);
          return [1,2,3,5].includes(motion?.mode)||animal.status==='waiting'&&planner.nativeAnimalWaveWait(game,animal);
        });
        if(current&&(!game.raid.pendingWavePlan||session.core.wasm.spatial_body_count()===0))
-         cropWave=nativeCropWaveCheckpoint(snapshotState,pendingRetreats);
+         cropWave=nativeCropWaveCheckpoint(snapshotState,pendingRetreats,
+           centerCollapsed||game.raid.pendingWavePlan?undefined:restoringWave?savedWaveOrder.slice():
+            acquired.sort((a,b)=>a.ticket-b.ticket).map(row=>row.id));
      }
      const workerLifecycle=captureNativeCheckpoint&&civilCheckpoint&&(!!raidFlight||(nativeWorkerLifecycle||refugeReturn)&&(!game.raid||restorableRaidRoute||restorableStrike||cropWave))&&snapshotState.workers.every(worker=>
        nativeMarkers.has(worker.nativeRouteAdmission)||raidFlight?.homePending&&worker.nativeRouteAdmission==='pending-raid-flight-resources'||
@@ -6267,6 +6285,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(tutorial)result.tutorialUpdate=tutorial.updateStatus(projectedPaths?JSON.stringify(game):result.liveSnapshot??result.snapshot);if(pendingNativeWorldResources.length){result.nativeWorldResources=pendingNativeWorldResources;pendingNativeWorldResources=[];}
     if(publishedNightHomeEndpoint&&planner.nativeWorkerHomeInactive(publishedNightHomeEndpoint.actorId))publishedNightHomeEndpoint=null;
     publishedElapsed=game.elapsed;publishedGameSequence=game.sequence;publishedPauses=[...game.pauses];
+    // The publication containing the last restored assignment is also
+    // the first eligible source for the ordinary pending requests.
+    if(restoringWave&&coldCropWave.version===4&&savedWaveOrder.every(waveProgramAcquired))restoringWave=false;
     hasPublishedSnapshot=true;if(coldWaveTerrainPublication===null)nativeProduction?.wake();
     if(checkpointPause)pausedRecoveryEnabled=true;
     const restorableAdvance=command.kind==='advance'&&!terrainCheckpoint&&!projectedPaths&&!nativeBoundaryPending&&

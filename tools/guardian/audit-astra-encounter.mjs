@@ -7,12 +7,13 @@ import {createServer} from 'vite';
 import {gunzipSync,brotliDecompressSync} from 'node:zlib';
 import {copyNativeEncounterCheckpoint} from '../../src/simulation/native-encounter-checkpoint.js';
 const gate=process.env.QA_GATE==='1';
-const enclosure=process.env.QA_ENCLOSURE==='1';
+const restoredWave=process.env.QA_RESTORE_WAVE==='1';
+const enclosure=!!restoredWave||process.env.QA_ENCLOSURE==='1';
 if(gate&&enclosure)throw Error('Choose a single fixture');
 const wave=gate||enclosure||process.env.QA_WAVE==='1';
 const fixture=JSON.parse(brotliDecompressSync(readFileSync('tests/fixtures/desert-farm-birth-v7-v11.json.br')));
 const threads = Number(process.env.QA_RETREAT_THREADS ?? 0);
-const expected=wave?JSON.parse(gunzipSync(readFileSync(gate?'tests/fixtures/gran-rio712-returning-peer.json.gz':
+const expected=wave?JSON.parse(gunzipSync(readFileSync(restoredWave?'tests/fixtures/desert-pressure-wall-strike.json.gz':gate?'tests/fixtures/gran-rio712-returning-peer.json.gz':
  enclosure?'tests/fixtures/desert-pressure-enclosure.json.gz':'tests/fixtures/desert-pressure-purchased.json.gz'))):fixture.at(-1);
 const authority=expected.workerNativeAuthorityCheckpoint;
 if(!wave&&!process.env.QA_HISTORICAL)authority.encounter=copyNativeEncounterCheckpoint(authority.encounter);
@@ -112,6 +113,7 @@ const loseOnSubmit=`
  await window.qaRetreatRecord('replacement',first);
 `;
 replace(startup, "if(startup){const submitted=await publishEncounterMotionStartup({...startup,client:gpuClient,isCurrent});await window.qaRetreatRecord('startup',submitted);"+(forceLoss?loseOnSubmit:'')+"}");
+if(restoredWave)replace("onSky:()=>{stage.classList.add('world-revealing');","onSky:()=>{void owner.webGpuWorld.client.inspect().then(s=>window.qaRetreatRecord('reveal',s.drawExecution.consumer.nativeRouteFrame));stage.classList.add('world-revealing');");
 js += `
 window.qaRetreat = {
  state(){return {screen, elapsed:world?.workerRuntime?.status().confirmedElapsed??state?.elapsed,
@@ -240,8 +242,8 @@ try {
     const events=receipt.observations.map(o=>o.details);
     const born=events.filter(e=>e.type==='RaidSpawned');
     const hits=events.filter(e=>e.type==='AnimalLogicalHit');
-    assert.equal(born.length,1);
-    const actors=born[0].raidFacts.actors;
+    assert.equal(born.length,restoredWave?0:1);
+    const actors=restoredWave?expected.raid.animals:born[0].raidFacts.actors;
     assert.equal(actors.length,gate?1:4);
     const budget=actors.reduce((sum,a)=>sum+a.hitsRemaining,0);
     assert.equal(hits.length,budget);
@@ -281,6 +283,27 @@ try {
     }
     assert.equal(peak,actors.length);
     const rows=Object.values(seen);
+    if(restoredWave){
+      const cut=authority.cropWave;
+      assert.equal(cut.version,4);
+      const reveal=receipt.observations.find(row=>row.kind==='reveal').details;
+      assert.equal(reveal.clockElapsed,cut.at);
+      const recorded=reveal.bindings.filter(b=>b.nativeAnimalCrop&&b.semantic==='relative'&&b.relativeTime===0);
+      for(const id of cut.acquired)assert(recorded.some(b=>'animal-'+b.nativeAnimalCrop.actorId===id),id);
+      const first=rows.slice().sort((a,b)=>a.frame-b.frame).slice(0,cut.acquired.length);
+      assert.deepEqual(first.map(r=>'animal-'+r.actor),cut.acquired);
+      for(const row of first){
+        assert.equal(row.time,cut.at);
+        const actor=actors.find(a=>a.id==='animal-'+row.actor);
+        assert.equal(row.kind,actor.status==='attacking'?27:26);
+        if(row.kind===27){
+          const hit=hits.find(e=>e.attackId===actor.attackId);
+          assert.equal(hit.targetId,actor.targetId);
+          const delta=hit.simulationTime-cut.at-actor.attackRemaining;
+          assert(delta>=-1e-8&&delta<=.05,JSON.stringify({delta,hit}));
+        }
+      }
+    }
     assert.equal(new Set(rows.map(r=>r.body)).size,actors.length);
     for(const actor of actors){
       const samples=rows.filter(r=>'animal-'+r.actor===actor.id).sort((a,b)=>a.frame-b.frame);

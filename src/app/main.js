@@ -108,7 +108,7 @@ import {captureStructureTemplate} from '../simulation/worker-structure-geometry.
 import {captureNativeAuthorityBootstrap} from '../simulation/native-authority-bootstrap.js';
 import {savedNativeAuthorityOptions} from '../simulation/native-authority-checkpoint.js';
 import {earlyNativeStartupCommand} from '../simulation/early-native-startup.js';
-import {attachWebGpuNativeResources,civilHomeStartup,encounterMotionStartup,pendingCivilFarmStartup,publishCivilFarmGateStartup,publishCivilHomeStartup,publishEncounterMotionStartup,publishPendingCivilFarmStartup,publishSettledMixedFlightStartup,publishShelteredCenterStrikeStartup,publishShelteredGateRouteStartup,settledMixedFlightStartup,shelteredCenterStrikeStartup,shelteredGateRouteStartup} from './webgpu-native-startup.js';
+import {attachWebGpuNativeResources,savedWaveStartup,publishSavedWaveStartup,civilHomeStartup,encounterMotionStartup,pendingCivilFarmStartup,publishCivilFarmGateStartup,publishCivilHomeStartup,publishEncounterMotionStartup,publishPendingCivilFarmStartup,publishSettledMixedFlightStartup,publishShelteredCenterStrikeStartup,publishShelteredGateRouteStartup,settledMixedFlightStartup,shelteredCenterStrikeStartup,shelteredGateRouteStartup} from './webgpu-native-startup.js';
 import {createEarlyWorkerWorld} from './early-worker-world.js';
 import {loadLegacyWorldScene,loadLegacyLoadingDiorama} from './load-legacy-world-scene.js';
 import {WorkerLoadingDiorama} from '../rendering/worker-loading-diorama.js';
@@ -353,6 +353,7 @@ async function installWorkerGame(owner,ownerState,navigation,{visualRecovery=nul
   if(!early&&gpuClient&&import.meta.env.DEV&&params.has('qa-webgpu-world-motion'))clientOptions.observeWorldMotion=true;
   const runtime=early?.runtime??(hosted?createWorkerHostedRuntime({world:owner,session,clientOptions,...(gpuClient?{terrainPort:gpuClient.terrainPort,presentationPort:gpuClient.presentationPort}:{}),onConfirmedEvents,onConfirmedState,...(backpressureRecoveryQa?{onVisualBackpressure}:{}),...(temporalOptions?.recovery?{onTerrainRecoveryRequired}:{}),runtimeOptions:{maxBatchSteps,batchWindowSteps,...(nativeStartupNeedsFrame?{startupSuspended:true}:{}),...(temporalOptions?{presentationTimeline:true,...(temporalOptions.recovery?(historicalRecovery?{historicalRecovery:true}:{testHistoricalRecovery:true}):{})}:{}),qaPresentationInputs:import.meta.env.DEV&&params.has('qa-webgpu-causal-input'),presentationInputs:worldOptions.presentationInputs,diagnostics,...recoveryQa,coalescePublications:params.has('qa-worker-coalesce')||!legacyPublications,foldViews:compactViewAcks&&(params.has('qa-worker-fold-view')||!legacyPublications),backgroundViews:compactViewAcks&&!legacyPublications&&!params.has('qa-worker-ordered-views')},onError,onViewError:failure=>{owner.workerNavigationViewKey=null;onError(failure);}}):owner.createWorkerRuntime({client:createSimulationAuthorityClient({...clientOptions,session}),session,maxBatchSteps,batchWindowSteps,diagnostics,onError,onConfirmedEvents,onConfirmedState}));
    try{
+     const waveCut=(early||nativeStartupNeedsFrame)&&nativeIntentControlChannel?savedWaveStartup(ownerState):null;
      const mixedCut=(early||nativeStartupNeedsFrame)&&nativeIntentControlChannel?settledMixedFlightStartup(ownerState):null;
      const gateRouteCut=(early||nativeStartupNeedsFrame)&&nativeIntentControlChannel?shelteredGateRouteStartup(ownerState):null;
      const strikeCut=(early||nativeStartupNeedsFrame)&&nativeIntentControlChannel?shelteredCenterStrikeStartup(ownerState):null;
@@ -386,6 +387,7 @@ async function installWorkerGame(owner,ownerState,navigation,{visualRecovery=nul
          await attachWebGpuNativeResources({client:gpuClient,runtime,initialSequence,isCurrent,
           ...(mixedCut?.homeRecovery?{restoredHome:mixedCut,signal:owner.loading?.signal}:{}),
           ...(encounterCut?.retreat?{restoredRetreat:encounterCut,signal:owner.loading?.signal}:{})});
+         if(waveCut)await publishSavedWaveStartup({client:gpuClient,runtime,cut:waveCut,isCurrent,signal:owner.loading?.signal});
          if(mixedCut)await publishSettledMixedFlightStartup({client:gpuClient,runtime,cut:mixedCut,isCurrent,signal:owner.loading?.signal});
          if(gateRouteCut)await publishShelteredGateRouteStartup({client:gpuClient,runtime,cut:gateRouteCut,isCurrent,signal:owner.loading?.signal});
          if(strikeCut)await publishShelteredCenterStrikeStartup({client:gpuClient,runtime,cut:strikeCut,isCurrent,signal:owner.loading?.signal});

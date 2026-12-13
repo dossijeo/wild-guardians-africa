@@ -344,3 +344,84 @@ preparación de oleadas. Astra comprobó los 11 casos de admisión y recorrido
 y dos casos de revocación del conjunto de cohortes. La diferencia de la
 segunda hora tras recargar pertenece al control exploratorio independiente.
 No se ha verificado todavía esta incursión de 26 animales en WebGPU físico.
+
+### Continuar durante una oleada con permisos ya concedidos y pendientes
+
+Terra reprodujo una deriva tras el primer golpe. Al cargar cuatro facóqueros
+de Desierto a 151 s, el golpe 95 contra Zarzas conservaba su hora, pero el
+siguiente pasaba de 161,42 a 162,22 s. El orden de solicitudes al reconstruir
+los cuerpos daba ventaja a un animal que aún esperaba. En Sabana también
+podía cambiar el destinatario. Comparar solo el primer impacto y el conjunto
+de destinos ocultaba la diferencia.
+
+El formato interno `cropWave` v4 para el centro intacto ordena por concesión
+los identificadores de los programas adquiridos. Guarda ese orden sin llevar
+los tickets de una sesión a otra. La autoridad reconstruye el censo completo,
+da prioridad a esos programas, publica cada concesión al reloj de disco y
+admite a los pendientes desde la publicación de la última. El avance conserva
+su resto en la cola existente. El lector conserva v1, v2 y v3, sin atribuirles
+un orden que nunca guardaron. Se rechazan duplicados, ajenos, un golpe
+omitido y el uso de la lista con una versión anterior.
+
+En Sabana y Desierto cada traza continua coincide con las dos recargas en
+los nueve tríos de ataque, objetivo y hora, en orden. Se comparan por
+separado dos protocolos, con y sin esperar al reposo de la preparación
+antes de cada avance. Terra también repitió el corte a 152,60 s y volvió a
+guardar al cargar, antes de conceder la primera acción. El nuevo guardado
+conservó el checkpoint original y los nueve impactos. La prueba permanente
+usa el guardado de 151 s. Se mantienen los controles de cuerpos distintos,
+cancelación de una retirada pendiente, reserva sin confirmar y relevo de
+Draw. En las pruebas de desvío se comprueba la distancia mínima al cuerpo en
+todos los segmentos y el destino intacto, en vez de exigir copias de largas
+secuencias de muestras que el grafo puede simplificar.
+
+Terra señaló que el arranque podía revelar el mundo antes de presentar
+todas las acciones. La [captura de Continuar](performance/astra-pressure-continue.json)
+en Edge y GTX 1660 lo confirmó al retirar la cubierta de carga. El cuadro
+de secuencia 28 no acreditaba ninguna. Con la espera de un único cuadro
+conjunto, la secuencia 27 de **otra ejecución** acredita las marchas de
+92 y 94 y el ataque de 91, todos a edad cero y 151 s. El 93 conserva su
+cuerpo y puede necesitar que un compañero se mueva. Esperarlo habría
+impedido comenzar. Se reutilizan el sondeo cancelable de arranque y las
+pruebas de origen de movimiento y golpe. El control de navegador toma la
+lectura asíncrona de Draw desde `onSky`, sin detener el reloj desde la sonda.
+
+```powershell
+$env:QA_RESTORE_WAVE='1'
+$env:QA_RETREAT_THREADS='1'
+$env:QA_OUTPUT='.cache/continue-wave-check.json'
+& .cache/tooling/node20.exe tools/guardian/audit-astra-encounter.mjs
+```
+
+La partida procede del control de compra y guardado de Desierto de
+`native-pressure-wave-admission.test.js`. El arnés añade la procedencia
+WorldVersion de la sesión a la copia de navegador antes de guardarla en
+IndexedDB. El selector de hilos indica lo solicitado. Las dos ejecuciones
+llegaron a nueve golpes, cuatro retiradas y un RaidEnded sin enlaces de
+animal residuales ni errores GPU. Hubo dos avisos de favicon por ejecución.
+
+**Límite abierto.** Las dos pasadas físicas coinciden en el ataque 95 a
+153,42 s. El segundo se observó a 174,47 y 161,07 s respectivamente.
+Cambiaron tanto el arranque como los tiempos de preparación. Estas pasadas
+no permiten asignar la causa a uno de ellos. Falta aislar la dependencia
+de la cadencia y comprobar el cierre real con preparación pendiente.
+
+Terra aisló el siguiente negativo en **dos recorridos continuos** de Sabana.
+Basta omitir la primera espera de preparación a 151 s. Los tres primeros
+impactos coinciden, pero `attack-104` pasa de 94 contra estructura 81
+(concesión a 158,20 s, impacto a 161,42) a 92 contra estructura 84
+(159,00 y 162,22). Es la primera divergencia observada entre las acciones
+de golpe. Falta instrumentar los desplazamientos que las preceden. No se
+atribuye este defecto a la serialización.
+
+Validación de esta entrega con Node 20.19 y Worker empaquetado. Pasaron
+168 pruebas de presión, navegación, admisión y reservas y 45 de arranque y
+revelado. La ejecución inicial de cohortes de Terra dio 71/76. Después de
+corregir los controles, Astra repitió los cinco fallos y el relevo de grupo
+afectado por el manejo de la cola, 6/6. No se repitieron los otros 70.
+En particular se toma el reloj de selección del cuadro en el que aún
+existía el golpe, se deja terminar el cuadro anterior al auditar la
+cancelación y se comprueba la recuperación con ocho permisos, con siete y
+una retirada pendiente, y desde el formato anterior. Se comprobó el ataque
+152 a 92,55 s en las tres recuperaciones. Los dos WASM empaquetados
+coinciden con los hashes del apartado anterior.

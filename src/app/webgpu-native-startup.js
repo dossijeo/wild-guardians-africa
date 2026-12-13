@@ -258,23 +258,53 @@ export function publishSettledMixedFlightStartup(options={}){
  });
 }
 
+// A disk cut can contain both acquired and queued requests. The latter
+// often need another body to move, so waiting for them here would deadlock.
+export function savedWaveStartup(state){
+ const wave=state.workerNativeAuthorityCheckpoint?.cropWave;
+ if(!wave?.acquired?.length)return null;
+ const roster=new Map(state.raid.animals.map(a=>[a.id,a]));
+ const programs=wave.acquired.map(id=>{
+  const animal=roster.get(id),actorId=nativeEntityNumericId(id);
+  const pose={x:animal.x,z:animal.z,yaw:animal.heading,phase:animal.motionPhase};
+  if(animal.status==='retreating')
+   return {actorId,pose,targetId:null,purpose:'retreat',exit:animal.exit??animal.spawn};
+  const subject=nativeCropRouteSubject(state,animal);
+  if(!subject)throw Error('Missing saved wave destination');
+  return {actorId,pose,targetId:nativeEntityNumericId(subject.target.id),purpose:subject.purpose,strike:savedRaidStrike(animal)};
+ });
+ return {at:wave.at,programs};
+}
+
+function submittedAnimal(binding,clock,at,program){
+ const r=binding.nativeAnimalCrop;
+ if(!r||r.actorId!==program.actorId||r.targetId!==program.targetId||r.purpose!==program.purpose||
+    r.worldBoundary.effectiveTime!==at||program.pose&&Object.keys(program.pose).some(key=>r[key]!==program.pose[key]))return false;
+ if(program.strike)return matchesSavedStrikeOrigin(binding,clock,at,program.strike,program.targetId,program.purpose);
+ return r.kind===26&&(!program.exit||r.targetX===program.exit.x&&r.targetZ===program.exit.z)&&isSavedOrigin(binding,r,clock,at);
+}
+
+export function publishSavedWaveStartup(options={}){
+ return publishSavedStartup(options,'Saved wave',(bindings,clock,cut)=>{
+  const animals=cut.programs.map(p=>bindings.find(b=>submittedAnimal(b,clock,cut.at,p)));
+  if(animals.some(b=>!b))return null;
+  const bodies=animals.map(b=>b.nativeAnimalCrop.bodyId);
+  if(new Set(bodies).size!==bodies.length)throw Error('Saved wave shares a submitted body');
+  return {animals};
+ });
+}
+
 export function publishShelteredCenterStrikeStartup(options={}){
  return publishSavedStartup(options,'Sheltered strike',(bindings,clock,cut)=>{
-  const animal=bindings.find(r=>r.nativeAnimalCrop?.actorId===cut.actorId&&
-   matchesSavedStrikeOrigin(r,clock,cut.at,cut.strike,cut.targetId,cut.crop?undefined:cut.purpose??'center'));
+  const program={...cut,purpose:cut.crop?undefined:cut.purpose??'center'};
+  const animal=bindings.find(b=>submittedAnimal(b,clock,cut.at,program));
   return animal?{animal}:null;
  });
 }
 
 export function publishShelteredGateRouteStartup(options={}){
  return publishSavedStartup(options,'Sheltered gate route',(bindings,clock,cut)=>{
-  const animal=bindings.find(binding=>{
-   const route=binding.nativeAnimalCrop;
-   return route?.kind===26&&route.purpose===cut.purpose&&route.actorId===cut.actorId&&route.targetId===cut.targetId&&
-    (!cut.exit||route.targetX===cut.exit.x&&route.targetZ===cut.exit.z)&&
-    route.worldBoundary.effectiveTime===cut.at&&Object.keys(cut.pose).every(key=>route[key]===cut.pose[key])&&
-    isSavedOrigin(binding,route,clock,cut.at);
-  });
+  const animal=bindings.find(b=>submittedAnimal(b,clock,cut.at,cut));
   return animal?{animal}:null;
  });
 }

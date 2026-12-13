@@ -35,31 +35,40 @@ async function pump(run,result){
  if(!(result instanceof Promise))return result;
  let settled=false;
  result.finally(()=>{settled=true;}).catch(()=>{});
- await untilProduction(run,()=>settled);
+ // Do not publish a second command while an advance owns the FIFO.
+ await untilProduction(run,()=>settled,{publish:false});
  return result;
 }
 
-async function resumeDefense(disk){
+async function finishPreparation(run){
+ await run.present();
+ await untilProduction(run,()=>run.authority.nativeIntentProductionStatus().phase==='idle',{publish:false});
+}
+
+async function resumeDefense(disk,wait){
  const state=deserialize(disk),actors=state.raid.animals;
  const run=await nativeProductionAuthority(state,{...savedNativeAuthorityOptions(disk),drawCropCohort:true,emptyBeastPhysics:true});
  const hits=[],gone=[],ended=[];
  try{
-  // Acquire committed strikes at the saved clock. New path leases may need
-  // a peer to move before the pending crossing can start.
-  const acquired=actors.filter(a=>a.status==='attacking');
-  assert(acquired.length);
-  await untilProduction(run,()=>acquired.every(a=>run.records.some(r=>r.committed&&r.cropBinding?.reference.actorId===Number(a.id.slice(7)))));
-  for(const a of acquired){
-   const initial=run.records.find(r=>r.committed&&r.cropBinding?.reference.actorId===Number(a.id.slice(7)));
-   const {reference}=initial.cropBinding;
+  const checkpoint=state.workerNativeAuthorityCheckpoint.cropWave;
+  assert.equal(checkpoint.version,4);
+  const acquired=checkpoint.acquired;
+  assert(acquired.length&&acquired.length<actors.length);
+  assert(actors.some(a=>a.status==='attacking'));
+  await untilProduction(run,()=>run.records.filter(r=>r.committed&&r.cropBinding).length===acquired.length);
+  const restored=run.records.filter(r=>r.committed&&r.cropBinding);
+  assert.deepEqual(restored.map(r=>'animal-'+r.cropBinding.reference.actorId),acquired);
+  for(const initial of restored){
+   const {reference}=initial.cropBinding,a=actors.find(a=>a.id==='animal-'+reference.actorId);
    assert.equal(reference.worldBoundary.effectiveTime,state.elapsed);
-   assert.equal(reference.kind,27);
-   assert.equal('attack-'+initial.cropBinding.attackId,a.attackId);
+   assert.equal(reference.kind,a.status==='attacking'?27:26);
+   if(reference.kind===27)assert.equal('attack-'+initial.cropBinding.attackId,a.attackId);
    const {nativeSubmission}=await pump(run,initial.packet.presented);
    assert.equal(nativeSubmission.elapsed,state.elapsed);
    assert.equal('structure-'+reference.targetId,a.targetId);
   }
   for(let i=0;i<350&&!ended.length;i++){
+   if(wait)await finishPreparation(run);
    const result=await pump(run,run.command({kind:'advance',seconds:.1,steps:8,nightFastForward:false}));
    for(const key of result.residency.missing)await run.command({kind:'addChunk',key});
    hits.push(...result.events.filter(e=>e.type==='AnimalLogicalHit'));
@@ -72,12 +81,12 @@ async function resumeDefense(disk){
   assert.deepEqual(run.faults,[]);
   assert.deepEqual(run.errors,[]);
   assert.equal(new Set(hits.map(hit=>hit.attackId)).size,hits.length);
-  for(const a of acquired)assert.equal(hits.filter(e=>e.attackId===a.attackId&&e.targetId===a.targetId).length,1);
+  for(const a of actors.filter(a=>a.status==='attacking'))assert.equal(hits.filter(e=>e.attackId===a.attackId&&e.targetId===a.targetId).length,1);
   return hits.map(e=>[e.attackId,e.targetId,e.simulationTime]);
  }finally{await run.close();}
 }
 
-async function play(state,native,{hold=false,structures=false}={}){
+async function play(state,native,{hold=false,structures=false,wait=false}={}){
  let release,held=false;
  const run=await nativeProductionAuthority(state,{chunkKeys,navigationView,
   nativeWorkerLifecycle:native,emptyBeastPhysics:true,drawCropCohort:true,
@@ -86,6 +95,7 @@ async function play(state,native,{hold=false,structures=false}={}){
  let initial,world,disk,prior;
  try{
   for(let i=0;i<440;i++){
+   if(wait&&disk)await finishPreparation(run);
    const result=await pump(run,run.command({kind:'advance',seconds:.1,
     steps:i<43?32:initial?8:2,nightFastForward:held&&i%2===0}));
    world=JSON.parse(result.snapshot);
@@ -196,24 +206,33 @@ test('reserved pressure layout with a paid palisade on the opposite side',async(
  assert.deepEqual(await play(state,true),actual);
 });
 
-for(const biome of ['desierto','sabana']){
- test('closed defense under pressure in '+biome,async()=>{
+for(const biome of ['desierto','sabana'])for(const wait of [false,true]){
+ test('closed defense under pressure in '+biome+(wait?' with preparation settled':''),async()=>{
   const state=await beforeNight(biome,true,{points:[[1,-7],[17,-7],[17,7],[1,7],[1,-7]]});
   assert.equal(Number(state.ledger.entries['paid-a6'].n),-280);
   assert(state.structures.some(w=>w.gate));
-  const actual=await play(state,true,{structures:true});
+  const actual=await play(state,true,{structures:true,wait});
   const reference=await play(state,false,{structures:true});
   assert.deepEqual(actual.effects.birth,reference.effects.birth);
   assert(actual.effects.birth.some(row=>state.structures.some(w=>w.kind==='wall'&&w.id===row[3])));
   const damage=({effects})=>effects.structures.reduce((n,[id,hp])=>n+state.structures.find(w=>w.id===id).hp-hp,0);
   assert.equal(damage(actual),damage(reference));
   assert(actual.disk);
-  const replay=await resumeDefense(actual.disk);
+  const saved=deserialize(actual.disk),wave=saved.workerNativeAuthorityCheckpoint.cropWave;
+  const strike=wave.actors.find(a=>a.mode==='strike');
+  for(const change of [
+   w=>w.acquired.push(w.acquired[0]),
+   w=>w.acquired.splice(w.acquired.indexOf(strike.id),1),
+   w=>{w.acquired[0]='animal-999999';},
+   w=>{w.version=1;},
+  ]){
+   const forged=structuredClone(saved);
+   change(forged.workerNativeAuthorityCheckpoint.cropWave);
+   assert.throws(()=>savedNativeAuthorityOptions(serialize(forged)),/acquired wave|another source/);
+  }
   const remaining=actual.trace.slice(actual.prior);
-  assert.deepEqual(replay[0],remaining[0]);
-  const destinations=trace=>trace.map(([,target])=>target).sort();
-  assert.deepEqual(destinations(replay),destinations(remaining));
-  assert.deepEqual(await resumeDefense(actual.disk),replay);
+  assert.deepEqual(await resumeDefense(actual.disk,wait),remaining);
+  assert.deepEqual(await resumeDefense(actual.disk,wait),remaining);
  });
 }
 

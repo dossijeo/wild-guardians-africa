@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MessageChannel} from 'node:worker_threads';
-import {attachWebGpuNativeResources,civilHomeStartup,pendingCivilFarmStartup,publishCivilFarmGateStartup,publishCivilHomeStartup,publishEncounterMotionStartup,publishPendingCivilFarmStartup,publishSettledMixedFlightStartup,publishShelteredCenterStrikeStartup,settledMixedFlightStartup} from '../src/app/webgpu-native-startup.js';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import {attachWebGpuNativeResources,publishSavedWaveStartup,savedWaveStartup,civilHomeStartup,pendingCivilFarmStartup,publishCivilFarmGateStartup,publishCivilHomeStartup,publishEncounterMotionStartup,publishPendingCivilFarmStartup,publishSettledMixedFlightStartup,publishShelteredCenterStrikeStartup,settledMixedFlightStartup} from '../src/app/webgpu-native-startup.js';
 import {createNativeResourcePreparationConnection} from '../src/simulation/native-resource-preparation-connection.js';
 import {attachNativeResourcePreparationEndpoint} from '../src/rendering/native-resource-preparation-receiver.js';
 
@@ -171,6 +173,42 @@ test('a changed world or aborted startup cannot admit a late inspection',async()
   await assert.rejects(ready,/World changed|aborted/);
   assert.equal(commands.length,1);
  }
+});
+
+test('a saved wave needs its acquired poses together before reveal, without waiting on unleased peers',async()=>{
+ const state=JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/desert-pressure-wall-strike.json.gz',import.meta.url))));
+ const {frame,options,commands,consumer}=settledFlight();
+ const cut=options.cut=savedWaveStartup(state);
+ assert.deepEqual(cut.programs.map(p=>[p.actorId,p.purpose]),[[92,'center'],[94,'center'],[91,'wall']]);
+ const clock=consumer.nativeCausalClock;
+ const at=cut.at;
+ clock.committedThrough=frame.clockElapsed=at;
+ options.runtime.submit=async command=>{commands.push(command);return {elapsed:at};};
+ const rows=cut.programs.map((p,i)=>({semantic:'relative',relativeTime:0,executionEpoch:at,nativeAnimalCrop:{
+  kind:p.strike?27:26,actorId:p.actorId,bodyId:i+1,targetId:p.targetId,purpose:p.purpose,...p.pose,
+  worldBoundary:{authorityEpoch:clock.authorityEpoch,nativeSession:clock.nativeSession,effectiveTime:at},
+  ...(p.strike?{restore:{...p.strike,requestedAt:at}}:{})}}));
+ const stale=structuredClone(rows),wrong=structuredClone(rows);
+ stale[0].nativeAnimalCrop.x+=.1;
+ wrong[2].nativeAnimalCrop.restore.attackId++;
+ const sequence=[rows.slice(0,2),rows.slice(2),stale,wrong,rows];
+ const inspect=options.client.inspect;
+ options.client.inspect=()=>{frame.bindings=sequence[commands.length-1];return inspect();};
+ assert.deepEqual((await publishSavedWaveStartup(options)).animals,rows);
+ assert.deepEqual(commands,sequence.map(()=>({kind:'snapshot'})));
+ const duplicate=structuredClone(rows);
+ duplicate[1].nativeAnimalCrop.bodyId=duplicate[0].nativeAnimalCrop.bodyId;
+ frame.bindings=duplicate;
+ options.client.inspect=inspect;
+ await assert.rejects(publishSavedWaveStartup(options),/shares a submitted body/);
+ const controller=new AbortController(),pending=deferred();
+ options.signal=controller.signal;
+ options.client.inspect=()=>pending.promise;
+ const waiting=publishSavedWaveStartup(options);
+ await Promise.resolve();
+ controller.abort();
+ await assert.rejects(waiting,/aborted/i);
+ pending.resolve(await inspect());
 });
 
 test('a saved center strike waits for its own submitted origin at the suspended clock',async()=>{
