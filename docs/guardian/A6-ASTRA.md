@@ -547,3 +547,31 @@ sin cambiar código de juego. Pruebas sobre el Host determinista.
 Dos pruebas seleccionadas de 21, 66,68 s. En paralelo, la repetición
 de G1 tras el ajuste del tope pasó 6/6 en 275,79 s y reprodujo las seis
 parejas de tiempos anotadas arriba.
+
+### G3 · Compañero refugiado y otro en movimiento en WebGPU físico
+
+[Recibo del portón y el civil](performance/astra-river-pair.json).
+Código de producción 6e36de880. Edge headless, GTX 1660, WebGPU Worker
+y WASM standalone. La prueba toma el guardado de dos contratos a 368 s,
+añade WorldVersion al importarlo y envía el ojo de navegación del control
+de CPU a 85° por el canal de cámara. Conserva la vista gráfica del guardado.
+La partida se abre desde Continuar.
+
+```powershell
+$env:QA_GATE='1'
+$env:QA_OUTPUT='.cache/astra-river-observed.json'
+& .cache/tooling/node20.exe tools/guardian/audit-astra-encounter.mjs
+```
+
+El trabajador 20 apareció en el cuadro 474 a edad cero. En el cuadro
+730 su cuerpo 1 y el animal 24 con cuerpo 2 compartieron Draw. El otro
+trabajador estaba refugiado. Los cinco programas del animal comenzaron
+a edad cero. Dos golpes distintos (29 y 33) al portón 5, de 120 a 100 y
+80 HP. Salida única, RaidEnded a 404,642 s y secuencia 137 sin programas
+activos. Cero errores GPU. Hubo dos 404 de favicon.
+
+La primera ejecución llegó también al fin de incursión a 406,942 s,
+pero al pedir la parada del productor para extraer contadores ya había
+otra preparación pendiente. El auditor lee ahora los contadores de ese
+caso sin parar la producción civil. El recibo incluye los dos recorridos.
+No acredita drenaje ni igualdad de tiempos entre aperturas físicas.
