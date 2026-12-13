@@ -9,6 +9,8 @@ import {copyNativeEncounterCheckpoint} from '../../src/simulation/native-encount
 const gate=process.env.QA_GATE==='1';
 const gateStrike=process.env.QA_WAVE_GATE_STRIKE==='1';
 const centers=process.env.QA_WAVE_CENTERS==='1';
+const collapse=process.env.QA_WAVE_COLLAPSE;
+if(collapse!==undefined&&(!centers||!['0','1'].includes(collapse)))throw Error('Choose a center index for the saved wave');
 const restoredWave=centers||gateStrike||process.env.QA_RESTORE_WAVE==='1';
 const enclosure=!!restoredWave||process.env.QA_ENCLOSURE==='1';
 if(gate&&enclosure)throw Error('Choose a single fixture');
@@ -20,6 +22,9 @@ const fixture=JSON.parse(brotliDecompressSync(readFileSync('tests/fixtures/deser
 const threads = Number(process.env.QA_RETREAT_THREADS ?? 0);
 const expected=wave?JSON.parse(gunzipSync(readFileSync(centers?'tests/fixtures/savanna712-pressure-centers.json.gz':gateStrike?'tests/fixtures/gran-rio712-pressure-gate-strike.json.gz':restoredWave?'tests/fixtures/desert-pressure-wall-strike.json.gz':gate?'tests/fixtures/gran-rio712-returning-peer.json.gz':
  enclosure?'tests/fixtures/desert-pressure-enclosure.json.gz':'tests/fixtures/desert-pressure-purchased.json.gz'))):fixture.at(-1);
+// The regression buys the second center and applies pre-existing damage before birth.
+// The regression checks full snapshot equality with this input, including the native checkpoint.
+if(collapse!==undefined)expected.structures[Number(collapse)].hp=140;
 const authority=expected.workerNativeAuthorityCheckpoint;
 if(!wave&&!process.env.QA_HISTORICAL)authority.encounter=copyNativeEncounterCheckpoint(authority.encounter);
 const output=process.env.QA_OUTPUT;
@@ -100,7 +105,7 @@ function replace(source, replacement) {
 }
 replace('const onConfirmedEvents=(events,settlements=[])=>{', `const onConfirmedEvents=(events,settlements=[])=>{
   if(owner===world&&ownerState===state) for(const event of events)
-    if(['RaidSpawned','StructureHit','WorkerHit','AnimalLogicalHit','AnimalRetreating','RaidEnded'].includes(event.type)||${gateStrike}&&event.type==='TutorialMessageStarted') window.qaRetreatRecord('event',event);
+    if(['RaidSpawned','StructureHit','StructureRuined','WorkerHit','AnimalLogicalHit','AnimalRetreating','RaidEnded'].includes(event.type)||${gateStrike}&&event.type==='TutorialMessageStarted') window.qaRetreatRecord('event',event);
 `);
 const startup='if(startup)await publishEncounterMotionStartup({...startup,client:gpuClient,isCurrent});';
 const forceLoss=process.env.QA_LOSE_DRAW==='1';
@@ -351,7 +356,17 @@ try {
       assert.equal(damage.length,budget);
       if(centers){
         assert.deepEqual(new Set(damage.map(e=>e.targetId)),new Set(expected.structures.map(s=>s.id)));
-        assert(damage.every(e=>e.structureHit.kind==='center'&&actors.find(a=>a.id===e.animalId)?.targetId===e.targetId));
+        assert(damage.every(e=>e.structureHit.kind==='center'));
+        const lost=expected.structures[Number(collapse)]?.id;
+        assert.deepEqual(events.filter(e=>e.type==='StructureRuined').map(e=>e.targetId),lost?[lost]:[]);
+        if(lost)assert.equal(damage.filter(e=>e.targetId===lost).length,1);
+        for(const actor of actors){
+          const targets=damage.filter(e=>e.animalId===actor.id).map(e=>e.targetId);
+          const survivor=expected.structures.find(s=>s.id!==lost);
+          const expectedHits=Array(actor.hitsRemaining).fill(actor.targetId===lost?survivor.id:actor.targetId);
+          if(lost&&actor.targetId===lost&&damage.find(e=>e.targetId===lost).animalId===actor.id)expectedHits[0]=lost;
+          assert.deepEqual(targets,expectedHits);
+        }
       }else assert(damage.some(e=>e.structureHit.kind==='wall'));
       const hp=new Map(expected.structures.map(s=>[s.id,s.hp]));
       for(const event of damage){

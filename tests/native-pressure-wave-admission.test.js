@@ -9,6 +9,7 @@ import {ANIMAL_ACTIONS} from '../src/simulation/animal-actions-data.js';
 import {transact,rational} from '../src/simulation/money.js';
 import {canAttackCrop,planNight,nativeShelteredPressureWave} from '../src/simulation/raids.js';
 import {targetReservationKey} from '../src/simulation/raid-target-reservations.js';
+import {centerSource,centerRuinAnimalOwners,verifiesCenter} from '../src/world/native-center-ruin-source.js';
 import {createWorkerGameRuntime} from '../src/simulation/worker-game-runtime.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 
@@ -169,6 +170,34 @@ test('the FIFO keeps wave admissions, hits and the queued pause identical across
  }
 });
 
+function checkRemoval(record){
+ const source=record.resources.nativeCenterRuin;
+ assert(record.committed);
+ assert(verifiesCenter(source,record.commit.worldBoundary,record.commit.nativeCenterRuin));
+ const owners=centerRuinAnimalOwners(source);
+ assert.equal(owners.length,3);
+ if(!source.strikePeers)return;
+ const [approach]=source.approachPeers;
+ const [strike]=source.strikePeers;
+ assert.equal(approach.reference.targetId,strike.reference.targetId);
+ assert.notEqual('structure-'+approach.reference.targetId,source.center);
+ // Change both copies together to test identity across actors, not just
+ // equality between the prepared and acquired reference on a single rig.
+ for(const change of [
+  {actorId:strike.reference.actorId},
+  {bodyId:strike.reference.bodyId},
+  {slot:strike.reference.slot},
+  {targetX:strike.reference.targetX+1,centerX:strike.reference.centerX+1},
+  {targetId:Number(source.center.slice(10)),centerId:Number(source.center.slice(10))}
+ ]){
+  const copy=structuredClone(source),[peer]=copy.approachPeers;
+  Object.assign(peer.reference,change);
+  Object.assign(peer.preparedReference,change);
+  assert.throws(()=>centerSource(copy),/center removal/);
+ }
+ assert.equal(verifiesCenter({...source,approachPeers:undefined},record.commit.worldBoundary,record.commit.nativeCenterRuin),false);
+}
+
 async function play(state,native,{hold=false,structures=false,wait=false,gateCuts=null,view=navigationView,centerCut=false,source=state.workerNativeAuthorityCheckpoint}={}){
  let release,held=false;
  const run=await nativeProductionAuthority(state,{chunkKeys:source?.chunkKeys??chunkKeys,navigationView:source?.navigationView??view,
@@ -227,6 +256,11 @@ async function play(state,native,{hold=false,structures=false,wait=false,gateCut
     assert.throws(()=>prepareWorkerCheckpoint(forged,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:1}));
     disk=serialize(saved.state);
     prior=hits.length;
+   }
+   if(native&&centerCut&&result.events.some(e=>e.type==='StructureRuined')){
+    const record=run.records.findLast(r=>r.kind==='center-ruin');
+    await pump(run,record.packet.presented);
+    checkRemoval(record);
    }
    if(hold&&initial&&!held&&!result.residency.missing.length){
     await untilProduction(run,()=>release);
@@ -394,8 +428,9 @@ test('one pressure wave admits the closed leaf and adjoining walls, including co
  }
 });
 
-for(const [x,z,angle,crops] of [[-6,6,7,0],[-6,6,null,1],[8,-4,3.75,0]]){
-test('pressure across two centers with a paid settlement at '+[x,z]+' and stock '+crops,async()=>{
+for(const [x,z,angle,crops,damaged] of [[-6,6,7,0],[-6,6,null,1],[8,-4,3.75,0],[8,-4,3.75,0,1],[8,-4,3.75,0,0],[8,-4,0,0,1]]){
+test('pressure across two centers with a paid settlement at '+[x,z]+' and stock '+crops+
+ (damaged===undefined?'':' losing center '+damaged+' angle '+angle),async()=>{
  const farmState=await beforeNight('sabana',false);
  transact(farmState.ledger,'qa-capital',rational(3000));
  // Synthetic stock, ordinary purchase, selection, spawn, damage and departure.
@@ -408,6 +443,8 @@ test('pressure across two centers with a paid settlement at '+[x,z]+' and stock 
   state=deserialize(buy.snapshot);
   assert.equal(Number(state.ledger.entries.second.n),-800);
  }finally{await shop.close();}
+ // Pre-existing damage at birth, just above the collapse threshold.
+ if(damaged!==undefined)state.structures[damaged].hp=140;
  planNight(state);
  const view=angle===null?navigationView:{...navigationView,eye:{x:19*Math.cos(angle*Math.PI/8),z:19*Math.sin(angle*Math.PI/8)}};
  const options={structures:true,centerCut:true,view};
@@ -423,7 +460,21 @@ test('pressure across two centers with a paid settlement at '+[x,z]+' and stock 
  }else{
   assert.deepEqual(new Set(actual.trace.map(row=>row[2])),new Set([first.id,second.id]));
   assert(actual.disk);
-  if(x===8){
+  if(damaged!==undefined){
+   if(angle===0){
+    assert(actual.effects.birth.every(row=>row[3]===second.id));
+   }else{
+    const browser=JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/savanna712-pressure-centers.json.gz',import.meta.url))));
+    browser.structures[damaged].hp=140;
+    assert.deepEqual(JSON.parse(actual.disk),browser);
+   }
+   const fallen=state.structures[damaged].id,survivor=state.structures[1-damaged].id;
+   const hitter=actual.trace.find(([,id,target])=>target===fallen)[1];
+   assert.deepEqual(actual.trace.filter(([,id])=>id===hitter).map(row=>row[2]),
+     expected.effects.targets.find(([id])=>id==='animal-'+hitter)[1]);
+   assert(actual.trace.some(([,id,target])=>id===hitter&&target===survivor));
+   assert.equal(actual.effects.structures[damaged][1],0);
+  }else if(x===8){
    const cut=deserialize(actual.disk);
    const fromDisk=deserialize(gunzipSync(readFileSync(new URL('./fixtures/savanna712-pressure-centers.json.gz',import.meta.url))).toString());
    const wave=s=>s.workerNativeAuthorityCheckpoint.cropWave;

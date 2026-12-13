@@ -2756,6 +2756,13 @@ static std::optional<std::array<double,13>> centerRuinFinishedStrike(const Inten
   return std::array<double,13>{double(s.session),double(actor),double(body),double(center),double(finished->target),
     double(finished->attack),double(finished->ticket),finished->x,finished->z,finished->radius,finished->phase,finished->yaw,finished->at};
 }
+// Removing one polygon must preserve other programs whose own lease,
+// target and body still match the committed world.
+static bool survivingCenterProgram(const IntentState& s,const ActiveIntent& intent,
+                                   const NativeAnimalRouteRequest& q,uint64_t removed,uint64_t body){
+  return !intent.retreat&&q.attackCenter&&q.target!=removed&&intent.target==q.target&&
+    intent.actor==q.actor&&body==q.body&&animalRouteDestinationCurrent(s,intent,q);
+}
 static bool centerRuinWaveCurrent(const IntentState& s,const PendingBarrierProposal::CenterCollapse& c){
   const size_t count=c.wave.size();
   if(!count||count!=s.liveAnimalWaveBodies.size()||
@@ -2779,21 +2786,23 @@ static bool centerRuinWaveCurrent(const IntentState& s,const PendingBarrierPropo
       const auto& source=*strike.source();
       // The action must still own the body at the committed start. Game may
       // finish it after applying the ruin and before publishing the end clock.
-      if(intent.animalStrike!=member.strike||source.body!=member.body||source.target!=c.waveCenter||
+      if(intent.animalStrike!=member.strike||source.body!=member.body||
          strike.header[15]>s.effectiveTime||strike.header[16]<=s.clockThrough||
-         !committedWaveStrikeLostCenter(s,intent,source)||
+         !(source.target==c.waveCenter?committedWaveStrikeLostCenter(s,intent,source):
+           survivingCenterProgram(s,intent,source,c.waveCenter,member.body))||
          nav_animal_crop_state(double(member.actor))!=3||nav_animal_strike_snapshot(double(member.actor))!=1)return false;
       if(!strike.restored)reserved++;
       continue;
     }
     if(member.slot>=s.routeSlots.size())return false;
     const auto& route=s.routeSlots[member.slot];
-    if(!intent.retreat||intent.animalStrike||
+    if(intent.animalStrike||
        route.actor!=member.actor||route.generation!=member.generation)return false;
     if(member.pending){
       const auto& q=*member.pending;
       if(member.binding||route.animalRouteBinding||intent.animalRouteRequest!=member.pending||
-         q.body!=member.body||q.actor!=member.actor||q.target||q.center||!q.sequence||
+         q.body!=member.body||q.actor!=member.actor||!q.sequence||
+         (intent.retreat?q.target||q.center:!survivingCenterProgram(s,intent,q,c.waveCenter,member.body))||
          q.at>s.clockThrough||!animalRouteRequestCurrent(s,intent,true))return false;
       continue;
     }
@@ -2801,7 +2810,8 @@ static bool centerRuinWaveCurrent(const IntentState& s,const PendingBarrierPropo
     if(route.reservationBody!=member.body||
        !route.hasExecution||!route.gateReservations.empty()||!executionBindingCoherent(s,member.body,member.slot)||
        !member.binding||route.animalRouteBinding!=member.binding||!member.binding->source||
-       member.binding->source->target)return false;
+       (intent.retreat?member.binding->source->target!=0:
+        !survivingCenterProgram(s,intent,*member.binding->source,c.waveCenter,member.body)))return false;
   }
   return reserved==s.reservedBodies.size()&&active==s.activeIntents.size();
 }
@@ -2922,7 +2932,7 @@ int stageCenterRuinWave(const SpatialWorldProposalInput& input,const SpatialStat
     if(intent.slot>=s.routeSlots.size())return -2;
     const auto& binding=s.routeSlots[intent.slot].animalRouteBinding;
     const auto& pending=intent.animalRouteRequest;
-    if(binding?bool(pending)||binding->actual.header[11]<=s.effectiveTime:!pending)return -2;
+    if(binding?bool(pending)||(intent.retreat&&binding->actual.header[11]<=s.effectiveTime):!pending)return -2;
     c.wave.push_back({actor,body,intent.slot,intent.generation,binding,pending,nullptr});
   }
   if(c.wave.empty()||!centerRuinSourceCurrent(s,c))return -2;
@@ -6545,7 +6555,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_center_after_collapse(double actor,doub
   if(!integer(actor)||!integer(attack)||!integer(targetId)||count<1||count>4096||
      !coordinate(approachX)||!coordinate(approachZ))return -1;
   if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -4;
-  if(spatial_world_biome()!=1||nav_animal_finished_strike_snapshot(actor)!=1)return 0;
+  if(nav_animal_finished_strike_snapshot(actor)!=1)return 0;
   const auto& finished=s.finishedAnimalStrikes.at(uint64_t(actor));
   const auto previous=s.targets.find(finished.target),target=s.targets.find(uint64_t(targetId));
   SpatialBodyView origin;

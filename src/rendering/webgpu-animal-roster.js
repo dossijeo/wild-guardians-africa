@@ -536,7 +536,7 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
       onNativeCropStrikeRetired(route,cropWaveId,stop);
      }
     }
-    if(entry.cropOwner&&route?.kind===26&&entity.status==='retreating'&&entry.cropOwner.cropWaveId===state.raid.id){
+    if(entry.cropOwner&&route?.kind===26&&(entity.status==='retreating'||route.purpose==='center')&&entry.cropOwner.cropWaveId===state.raid.id){
      const approach=route.purpose==='center';
      const stop=approach?nativeWaveApproachRetirement(state,entity):
        nativeWaveRetreatStop(state,entity,route,proof.assignmentSequence);

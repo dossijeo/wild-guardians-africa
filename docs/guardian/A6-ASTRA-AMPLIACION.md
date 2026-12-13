@@ -650,3 +650,28 @@ $env:QA_OUTPUT='.cache/astra-centers-loss.json'
 WASM standalone `52245c85b0b3c14e20fb1958582522fce60637347a8b9f1f01d2414500ac8777`, pthread `5eac4a344df50d6e4d9d385fc49e6f992a267f9629dc91f88a9a0bdbe00e8c84`. SHA-256 cotejados con el paquete Worker. La opción de hilos en el navegador indica la petición y la regresión de Node ejercita ambos motores.
 
 **Pendiente.** Con el segundo centro a 140 de vida antes de empezar, el primer impacto de 66 provoca derrumbe. Game ordinario conserva el otro edificio y reasigna al atacante. En el control de Game se registró a 66 sobre el segundo centro a 162,50 s y sobre el primero a 178,96 s. El recorrido nativo todavía rechaza la continuación. Es una limitación reproducida de la gestión del derrumbe, fuera del resultado positivo de centros operativos.
+
+### W14 · El derrumbe solo invalida los programas del edificio afectado
+
+**Antes.** En el mismo terreno de W13 el centro comprado que caía cortaba la partida. Si el primer centro caía, el control nativo perdía dos impactos. Terra reprodujo la retirada de 65 con cuota 2 bajo el motivo «sin objetivo alcanzable» aunque Game ordinario encontraba el centro que seguía en pie. También se comparaba el giro de marcha contra la orientación del golpe en curso.
+
+**Regla.** El pronóstico de daños agrupa por destino y sigue el orden de los actores. El atacante conserva su último golpe como origen y los compañeros que se acercaban conservan el cuerpo y su pose. Cuando queda otro centro, la cola común vuelve a consultar el selector de objetivos. Draw coteja la revocación y el nuevo destino tanto al preparar como al sustituir la ruta. El motor y el registro de ruina permiten que en la misma operación sobrevivan retiradas, aproximaciones y golpes contra otro centro. Para el golpe se compara la orientación de la acción. La retirada por falta de objetivos se conserva si se agotan los centros y no queda cultivo elegible.
+
+**Controles.** Sabana 712, sin cultivos, compra de un segundo centro por 800 y vida inicial de uno de los dos reducida a 140 antes del nacimiento como preparación de prueba. En dos disposiciones de daño y dos encuadres se comparan tres recorridos ordinarios y nativos por actor, destino y daño, con siete impactos en cada uno. En el encuadre adicional que aisló Terra, ojo (19, 0), los tres van al edificio comprado, dos aproximaciones pierden su destino en el mismo paso y los tres acaban atacando al superviviente. La recarga desde el primer golpe en curso iguala la traza nativa de ID, destino y tiempo. La prueba rechaza duplicar actor, cuerpo o posición de ruta, contradecir coordenadas, volver al edificio caído u omitir una aproximación del recibo. Se comprueba que las dos entradas de navegador, con la vida inicial elegida, coinciden íntegramente con los guardados producidos en las pruebas.
+
+**WebGPU.** [Recibo de los dos derrumbes](performance/astra-pressure-center-collapse.json). Desde Continuar a 155,60 s en GTX 1660, al caer el primer centro a 159,55 s los dos golpes de 65 alcanzan el superviviente a 190,10 y 191,75 s. En el segundo recorrido se pierde Draw al abrir y se recuperan los tres cuerpos en el primer cuadro. El centro comprado cae a 167,15 s y 66 alcanza el superviviente a 179,20 s. En ambos recorridos se observa una ruina, siete impactos, tres retiradas, un único final de incursión, cero relojes de animal pendientes y cero errores GPU. Consola con favicon ausente y aviso de destrucción provocada en el segundo recorrido. El ensayo con carga concurrente no califica cadencia.
+
+```powershell
+$env:QA_WAVE_CENTERS='1'
+$env:QA_RETREAT_THREADS='1'
+foreach ($i in 0,1) {
+  $env:QA_WAVE_COLLAPSE="$i"
+  $env:QA_LOSE_DRAW="$i"
+  $env:QA_OUTPUT=".cache/astra-centers-collapse-$i.json"
+  & .cache/tooling/node20.exe tools/guardian/audit-astra-encounter.mjs
+}
+```
+
+WASM standalone `6e64f8c5ce0cd2339fd4767050788b6beb29fabf4b3321881d2e673e9099c081`, pthread `2a041762302c834eeb33ed7beace936b8b3880186d00005e1f523f151d811315`. Los dos SHA-256 coinciden con el paquete Worker. La regresión con los binarios instalados pasó 254/254 y el encuadre adicional pasó por separado. La selección de un solo centro pasó 11 pruebas, incluidas aproximaciones ya llegadas, revocación con READY tardío y golpe simultáneo.
+
+**Pendiente.** El guardado anterior al derrumbe se distingue de guardar durante o después. Con el primer centro en ruinas, la captura aún clasifica la oleada como exclusivamente de retirada. Tras quitar el polígono, la reconstrucción en frío además debe conservar el terreno y la identidad de las huellas restantes. Se mantiene abierto el corte exacto de pérdida de Draw durante la mutación, así como la concurrencia con defensas móviles y cultivos.

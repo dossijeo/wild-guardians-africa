@@ -12,6 +12,9 @@ const validTime=n=>Number.isFinite(n)&&n>=0;
 // protocol carries one mechanical sweep. Two distinct leaves would need
 // independent motion proofs in the same cut.
 export function nativeBarrierRetarget(source,destination){
+ if(source?.purpose==='center'&&destination?.purpose==='center')
+   return source.kind===27&&source.targetId!==destination.targetId&&
+     ['actorId','bodyId','radius'].every(k=>source[k]===destination[k])&&consistentWaveCenters([source,destination]);
  const barrier=q=>q?.purpose==='gate'||q?.purpose==='wall';
  return barrier(source)&&barrier(destination)&&source.kind===27&&
    !(source.purpose==='gate'&&destination.purpose==='gate')&&

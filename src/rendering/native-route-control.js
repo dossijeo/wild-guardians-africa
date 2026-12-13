@@ -702,7 +702,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
           sameCropSource(next,successor);
         const stopped=record?.waveCollapseStop??record?.waveCropLossStop;
         if(stopped&&this.isRevoked())return stopped.bodyId===r.bodyId&&stopped.at===record.safeUntil&&
-          next?.kind===26&&(!record.waveCollapseStop||next.purpose==='retreat')&&next.actorId===r.actorId&&next.bodyId===r.bodyId&&
+          next?.kind===26&&waveStopAllows(stopped,next)&&next.actorId===r.actorId&&next.bodyId===r.bodyId&&
           successor?.state===6&&!successor.current&&record.revokedSequence<successor.cropRequest?.requestSequence&&
           record.revokedSequence<=clock.intentSequence&&next.sourceControlSequence<=clock.intentSequence&&
           stopped.at<next.worldBoundary.effectiveTime&&next.worldBoundary.effectiveTime<=clock.committedThrough&&
@@ -719,6 +719,11 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
   }
 
   let retiredRefuge=null,cancelledCrop=null,retiredFarmBirthRetreat=null;
+  function waveStopAllows(stop,request){
+    if(request.purpose==='retreat')return true;
+    if(stop.retreatOnly)return false;
+    return !stop.collapse||!!stop.lostCenter&&request.purpose==='center'&&!request.restore&&request.targetId!==stop.lostCenter;
+  }
   function accept(event){
     if(closed)throw Error('Native route control is closed');
     if(event?.authorityEpoch!==authorityEpoch){counters.oldEpoch++;return false;}
@@ -792,7 +797,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
          ![cut.x,cut.z,cut.yaw,cut.phase,cut.exitX,cut.exitZ].every(Number.isFinite)||cut.phase<prior.phase||
          liveWaveWaiting.has(prior.actorId))throw Error('Wave collapse wait did not continue an exact acquired approach');
       collapsedApproach={actorId:event.actorId,bodyId:prior.bodyId,radius:prior.radius,at:cut.at,
-        x:cut.x,z:cut.z,yaw:cut.yaw,phase:cut.phase,exitX:cut.exitX,exitZ:cut.exitZ,collapse:true,
+        x:cut.x,z:cut.z,yaw:cut.yaw,phase:cut.phase,exitX:cut.exitX,exitZ:cut.exitZ,collapse:true,lostCenter:prior.targetId,
         ...(!pending?{revokedWaveApproach:{binding:current.cropBinding,terminal:current.issuedCrop.terminal,sequence:event.sequence}}:{})};
     }
     let cropLossWait=null;
@@ -860,7 +865,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     }
     const successor=event.pendingAnimalCrop==null?null:copyPendingAnimalCrop(event.pendingAnimalCrop);
     if(event.barrierTransition!==undefined&&
-       (!['gate','wall'].includes(successor?.purpose)||!event.pendingAnimalCrop.previousStrike))
+       (!['gate','wall','center'].includes(successor?.purpose)||!event.pendingAnimalCrop.previousStrike))
       throw Error('Barrier handoff requires a pending successor');
     const contact=event.farmBirthContact;
     const birthApproach=event.farmBirthApproach;
@@ -953,7 +958,8 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         throw Error('Wave reservation stop differs from its acquired route');
     }else if(waitingBody){
       const retreat=successor?.purpose==='retreat'&&!event.pendingAnimalCrop.previousStrike&&!event.pendingAnimalCrop.previousShieldCrop;
-      if(!(waveTargetBirth||retreat)||(waitingBody.collapse||waitingBody.retreatOnly)&&!retreat||birth!==undefined||guardianRetreat||actors.has(event.actorId)||current||handle||revoked||event.taskId||
+      if(!(waveTargetBirth||retreat)||!waveStopAllows(waitingBody,successor)||
+         birth!==undefined||guardianRetreat||actors.has(event.actorId)||current||handle||revoked||event.taskId||
          event.type!=='IntentChanged'||event.state!==6||event.effectiveTime<=waitingBody.at||
          event.sequence!==successor.requestSequence||event.targetId!==successor.targetId||
          successor.authorityEpoch!==authorityEpoch||successor.nativeSession!==clock?.nativeSession||
@@ -1090,7 +1096,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       const cohort=cohortBody!==undefined&&cohortBody===successor.bodyId&&!successor.restore&&
         (successor.purpose==='retreat'||(successor.purpose==='center'?
           cohortCenter&&validWaveDestination(successor)&&
-            (previous?.purpose!=='center'||successor.centerId===cohortCenter.centerId):
+            (previous?.purpose!=='center'||successor.centerId===cohortCenter.centerId||changedBarrier):
           ![...actors].some(([id,owner])=>id!==event.actorId&&owner.targetId===successor.targetId)));
       if(!previousCrop||event.pendingAnimalCrop.previousStrike?.attackId!==previousCrop.attackId||
          event.pendingAnimalCrop.previousStrike?.ticket!==previousCrop.reference.worldBoundary.ticket||current||

@@ -1,5 +1,5 @@
 import {copyNativeWorldBoundary,sameNativeWorldBoundary} from './native-world-boundary.js';
-import {copyNativeAnimalCropAttestation,copyPendingAnimalCrop} from './native-animal-crop-resource.js';
+import {copyNativeAnimalCropAttestation,copyPendingAnimalCrop,consistentWaveCenters} from './native-animal-crop-resource.js';
 import {copyNativeHomeRouteAttestation} from './native-home-route.js';
 import {copyNativeHomeArrivalAttestation} from './native-home-arrival.js';
 import {CENTER_GEOMETRIES} from './center-geometries.js';
@@ -13,15 +13,18 @@ const copyArray=(a,n,valid)=>{
 export function centerSource(s){
  const fields=['retreat','approach','strike'].filter(key=>s?.[key]!==undefined);
  const [field]=fields;
- const peers=s?.retreatPeers,wave=peers!==undefined,strikePeers=s?.strikePeers;
+ const peers=s?.retreatPeers,wave=peers!==undefined,strikePeers=s?.strikePeers,approachPeers=s?.approachPeers;
  const pending=s?.pendingRetreats,finished=s?.finishedStrikes;
- const stationary=!fields.length&&wave&&peers?.length===0&&strikePeers===undefined&&
+ const stationary=!fields.length&&wave&&peers?.length===0&&strikePeers===undefined&&approachPeers===undefined&&
    (pending?.length>0||finished?.length>0);
  if(fields.length!==1&&!stationary)throw Error('Invalid center removal source');
- const peerLimit=64-fields.length;
+ if(approachPeers!==undefined&&(!wave||!Array.isArray(approachPeers)||!approachPeers.length||approachPeers.length>=64))
+   throw Error('Invalid center removal approach cohort');
+ const peerLimit=64-fields.length-(approachPeers?.length??0);
+ const approaches=approachPeers===undefined?null:Object.freeze(approachPeers.map(peer=>copyNativeAnimalCropAttestation(peer,26)));
  const boundary=copyNativeWorldBoundary(s?.boundary),previous=copyNativeWorldBoundary(s?.previous),
   route=field?copyNativeAnimalCropAttestation(s[field],field==='strike'?27:26):null;
- if(wave&&(!boundary||!previous||!Array.isArray(peers)||peers.length>peerLimit||field==='approach'||s.home!==undefined||
+ if(wave&&(!boundary||!previous||!Array.isArray(peers)||peers.length>peerLimit||s.home!==undefined||
     s.refuge!==undefined||s.retainedGateIds!==undefined))throw Error('Invalid center removal retreat cohort');
  if(strikePeers!==undefined&&(!wave||!Array.isArray(strikePeers)||!strikePeers.length||strikePeers.length+peers.length>peerLimit))
    throw Error('Invalid center removal strike cohort');
@@ -59,14 +62,18 @@ export function centerSource(s){
  if(wave){
    const travel=field==='retreat'?[route,...retreats]:retreats;
    const swings=field==='strike'?[route,...(strikes??[])]:strikes??[];
-   const owners=[...travel,...swings],slots=owners.map(owner=>owner.reference.slot).filter(Number.isSafeInteger);
+   const incoming=field==='approach'?[route,...(approaches??[])]:approaches??[];
+   const owners=[...travel,...incoming,...swings],slots=owners.map(owner=>owner.reference.slot).filter(Number.isSafeInteger);
    if(['actorId','bodyId'].some(key=>new Set(owners.map(owner=>owner.reference[key])).size!==owners.length)||
       new Set(slots).size!==slots.length||new Set(owners.map(owner=>owner.assignmentSequence)).size!==owners.length||
       new Set(swings.map(owner=>owner.attackId)).size!==swings.length)
      throw Error(swings.length?'Duplicate center removal wave owner':'Duplicate center removal retreat owner');
    const ordered=group=>group.every((owner,i)=>!i||owner.reference.actorId>group[i-1].reference.actorId);
-   if(!ordered(travel)||!ordered(swings)||travel.some(owner=>owner.reference.purpose!=='retreat'||owner.reference.endTime<=boundary.effectiveTime)||
-      swings.some(({reference})=>reference.purpose!=='center'||'structure-'+reference.targetId!==s.center||reference.endTime<=boundary.effectiveTime)||
+   if(!ordered(travel)||!ordered(swings)||!ordered(incoming)||
+      !consistentWaveCenters([...incoming,...swings].map(owner=>owner.reference))||
+      incoming.some(({reference})=>reference.purpose!=='center'||'structure-'+reference.targetId===s.center)||
+      travel.some(owner=>owner.reference.purpose!=='retreat'||owner.reference.endTime<=boundary.effectiveTime)||
+      swings.some(({reference})=>reference.purpose!=='center'||reference.endTime<=boundary.effectiveTime)||
       owners.some(owner=>owner.assignmentSequence>s.intent||
         !(sameNativeWorldBoundary(owner.reference.worldBoundary,previous)||precedes(owner.reference.worldBoundary,previous))))
      throw Error('Invalid center removal wave owner');
@@ -102,16 +109,16 @@ export function centerSource(s){
    !wave&&field!=='approach'&&s.end>=route.reference.endTime)throw Error('Invalid center removal source');
  const footprintLength=s.footprint?.length;
  if(!footprintLengths.has(footprintLength))throw Error('Invalid center removal evidence');
- return Object.freeze({boundary,previous,...(route?{[field]:route}:{}),...(wave?{retreatPeers:retreats}:{}),...(strikes?{strikePeers:strikes}:{}),...(requests?{pendingRetreats:requests}:{}),...(terminal?{finishedStrikes:terminal}:{}),...(home?{home}:{}),...(refuge?{refuge}:{}),...(retained?{retainedGateIds:Object.freeze([...gateIds])}:{}),initialClock:s.initialClock,intent:s.intent,
+ return Object.freeze({boundary,previous,...(route?{[field]:route}:{}),...(wave?{retreatPeers:retreats}:{}),...(approaches?{approachPeers:approaches}:{}),...(strikes?{strikePeers:strikes}:{}),...(requests?{pendingRetreats:requests}:{}),...(terminal?{finishedStrikes:terminal}:{}),...(home?{home}:{}),...(refuge?{refuge}:{}),...(retained?{retainedGateIds:Object.freeze([...gateIds])}:{}),initialClock:s.initialClock,intent:s.intent,
    center:s.center,polygon:s.polygon,end:s.end,revisions:copyArray(s.revisions,3,nat),
    footprint:copyArray(s.footprint,footprintLength,x=>Number.isFinite(x)&&x===Math.fround(x))});
 }
 export const centerRuinAnimalOwners=source=>{
  const primary=source.retreat??source.approach??source.strike;
- return [...(primary?[primary]:[]),...(source.retreatPeers??[]),...(source.strikePeers??[])];
+ return [...(primary?[primary]:[]),...(source.retreatPeers??[]),...(source.approachPeers??[]),...(source.strikePeers??[])];
 };
 export const centerRuinRetirements=source=>source?.retreatPeers?
-  centerRuinAnimalOwners(source).filter(({reference})=>reference.kind===26&&reference.endTime<=source.end):[];
+  centerRuinAnimalOwners(source).filter(({reference})=>reference.kind===26&&reference.purpose==='retreat'&&reference.endTime<=source.end):[];
 // A completed strike drops its clock and keeps its stationary body.
 export const centerRuinStrikeCompletions=source=>source?.retreatPeers?
   centerRuinAnimalOwners(source).filter(({reference})=>reference.kind===27&&reference.endTime<=source.end):[];
