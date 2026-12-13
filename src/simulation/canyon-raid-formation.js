@@ -1,3 +1,4 @@
+import {raidExitClear} from '../world/raid-entry-residency.js';
 import {canyonFrame} from '../world/terrain.js';
 import {exteriorGroupWitness} from './raid-exterior-connectivity.js';
 import {raidWallEnvelope,exteriorRaidWitness} from './raid-exterior-entry.js';
@@ -31,7 +32,7 @@ export function canyonRaidFormation(state,specs,bounds,nav,approach){
       +side*(radius+gap),z});
     const point=make(z),exit=make(z+direction*3);
     if([point,exit].some(p=>p.x-r<bounds[0]||p.x+r>bounds[2]||p.z-r<bounds[1]||p.z+r>bounds[3])||placed.some(j=>distance(entries[j],point)<=specs[j].radius+r+1))continue;
-    if(!nav.walkable(point.x,point.z,r,null,false)||!nav.walkable(exit.x,exit.z,r,null,false)||!nav.segmentClear(point,exit,r,null,false))continue;
+    if(!nav.walkable(point.x,point.z,r,null,false)||!nav.walkable(exit.x,exit.z,r,null,false)||!raidExitClear(nav,point,exit,r))continue;
     if(!targets.slice().sort((a,b)=>distance(a,point)-distance(b,point)).slice(0,8).some(target=>approach({...point,radius:r},target,nav)))continue;
     chosen={point,exit};break;
    }

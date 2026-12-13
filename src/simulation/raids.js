@@ -2,7 +2,7 @@ import {publishAnimalGone} from './presentation-lifecycle.js';
 import {canyonRaidFormation} from './canyon-raid-formation.js';
 import {agriculturalRayClear,resolveAgriculturalImpact,validDamageProfile} from './raid-agricultural-impact.js';
 import {liveWaitQueue,occupiedEligibleGroup,enqueueWait,leaveWait,observeWaitProgress,waitEpoch,RAID_WAIT_SECONDS} from './raid-contention.js';
-import {raidEntryChunks,includeRaidBounds} from '../world/raid-entry-residency.js';
+import {raidEntryChunks,includeRaidBounds,raidExitClear} from '../world/raid-entry-residency.js';
 import {raidEntryKey} from '../world/raid-entry-data.js';
 import {exteriorRaidEntry} from './raid-exterior-entry.js';
 import {createCropGrouping} from './crop-components.js';
@@ -281,7 +281,7 @@ export function cameraRaidEntry(s,specs,bounds,nav,view=nav.raidView,maxSearches
         if([point,exit].some(p=>p.x-radius<minX||p.x+radius>maxX||p.z-radius<minZ||p.z+radius>maxZ))continue;
         if(!nav.walkable(point.x,point.z,radius,null,false)||!nav.walkable(exit.x,exit.z,radius,null,false))continue;
         if(points.some((p,j)=>dist(p,point)<=specs[j].radius+radius+1))continue;
-        if(nav.segmentClear?!nav.segmentClear(point,exit,radius,null,false):!nav.path(point,exit,radius,null,false))continue;
+        if(!raidExitClear(nav,point,exit,radius))continue;
         if(nav.raidSpawnAllowed&&!nav.raidSpawnAllowed(point,radius))continue;
         const targets=[...centers,...walls].sort((a,b)=>dist(a,point)-dist(b,point)).slice(0,2);
         let reachable=!targets.length;
@@ -351,8 +351,7 @@ function baseRaidEntry(s,specs,bounds,preferredSide,nav){
             {x:side?maxX-inset:minX+inset,z:along+offset}:
             {x:along+offset,z:side===3?maxZ-inset:minZ+inset};
           const point={x:exit.x+(side===0?3:side===1?-3:0),z:exit.z+(side===2?3:side===3?-3:0)};
-          const clear=()=>nav.segmentClear?nav.segmentClear(point,exit,radius,null,false):!!nav.path(point,exit,radius,null,false);
-          if(point.x-radius>=minX&&point.x+radius<=maxX&&point.z-radius>=minZ&&point.z+radius<=maxZ&&nav.walkable(point.x,point.z,radius,null,false)&&nav.walkable(exit.x,exit.z,radius,null,false)&&points.every((p,j)=>dist(p,point)>specs[j].radius+radius+1)&&clear()&&(!nav.raidSpawnAllowed||nav.raidSpawnAllowed(point,radius))){
+          if(point.x-radius>=minX&&point.x+radius<=maxX&&point.z-radius>=minZ&&point.z+radius<=maxZ&&nav.walkable(point.x,point.z,radius,null,false)&&nav.walkable(exit.x,exit.z,radius,null,false)&&points.every((p,j)=>dist(p,point)>specs[j].radius+radius+1)&&raidExitClear(nav,point,exit,radius)&&(!nav.raidSpawnAllowed||nav.raidSpawnAllowed(point,radius))){
             spawn=point;retreats.push(exit);break;
           }
         }
@@ -406,6 +405,12 @@ export function spawnRaid(s,plan,nav,daytime=false) {
   if(!entries){if(nav.raidEntryFailure?.key!==selectionKey){nav.raidEntryFailure={key:selectionKey,version:nav.version,group:[...group],bounds:[...bounds]};if(!s.messages.at(-1)?.text.includes('incursión espera una entrada físicamente exterior'))notice(s,'La incursión espera una entrada físicamente exterior transitable para su grupo completo.');}return false;}
   nav.raidEntryDemand={entry,radii:specs.map(v=>v.radius),key:selectionKey};
   if(nav.raidEntryResident&&!nav.raidEntryResident(entry,specs.map(v=>v.radius)))return false;
+  // Recheck the resident terrain for cached or asynchronously selected exits.
+  // Never reuse an earlier unknown result as permission to spawn.
+  if(nav.raidExitSweep&&entries.some((p,i)=>nav.raidExitSweep(p,exits[i],specs[i].radius)!==1)){
+    cache.delete(selectionKey);
+    return false;
+  }
   const [carrier]=s.workers;
   if(nav.deferCarryRaidSpawn&&!wave&&daytime&&group.length===1&&group[0]==='warthog'&&
      s.workers.length===1&&carrier.nativeRouteAdmission==='native-delivery'&&carrier.crateId){
@@ -1651,7 +1656,7 @@ export function nativeWaveCropLossRetirement(state,animal,reference){
 }
 export function nativeWaveCropReservationRetirement(state,animal,reference){
  const retreat=reference?.purpose==='retreat';
- if(reference?.kind!==26||reference.purpose&&!retreat||reference.shieldPolygon||animal.id!=='animal-'+reference.actorId)return null;
+ if(reference?.kind!==26||reference.purpose&&!retreat&&reference.purpose!=='center'||reference.shieldPolygon||animal.id!=='animal-'+reference.actorId)return null;
  if(retreat&&(reference.targetId||reference.centerId))return null;
  const boundary=reference.worldBoundary;
  return state.events.findLast(event=>{
@@ -1660,6 +1665,7 @@ export function nativeWaveCropReservationRetirement(state,animal,reference){
      (!retreat||stop?.targetX===reference.targetX&&stop?.targetZ===reference.targetZ)&&
      event.simulationTime>=boundary.effectiveTime&&event.simulationTime<reference.endTime&&event.simulationTime<=state.elapsed&&
      stop?.bodyId===reference.bodyId&&stop.targetId===reference.targetId&&stop.radius===reference.radius&&
+     stop.purpose===(retreat?undefined:reference.purpose)&&
      stop.handle?.authorityEpoch===boundary.authorityEpoch&&stop.handle.session===boundary.nativeSession&&
      stop.handle.slot===reference.slot&&stop.handle.generation===reference.generation;
  })??null;
@@ -2452,7 +2458,7 @@ export function updateRaid(s,dt,nav) {
           a.path=[];a.destinationId=a.approach.id;a.pathVersion=nav.version;
         }
       }
-      for(const {animal,stop} of nav.intentTaskPlanner?.flushNativeWaveCollapse?.(s,a)??[])
+      for(const {animal,stop} of nav.intentTaskPlanner?.flushNativeWaveCollapse?.(s,a,nav.version)??[])
         emit(s,'AnimalRetreatRouteStopped',{targetId:animal.id,species:animal.species,retreatStop:stop});
       // Peripheral damage can take a peer's crop before that peer's turn.
       // Resolve the confirmed cut at the same time as the loss.

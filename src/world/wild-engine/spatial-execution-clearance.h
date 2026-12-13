@@ -194,26 +194,33 @@ int executionSolids(ExecutionPoint a,ExecutionPoint b,double radius,bool gateCan
 }
 // 1 continuous static clearance, 0 blocked/unproven, -1 missing resident data,
 // -2 unsupported execution class, -3 invalid request. Never authorizes traffic.
-// Bound the terrain over a rectangle enclosing the entire swept disc.
-// Each clipped terrain triangle is affine. Its minimum is a lattice
-// vertex, a box corner, or a triangle edge crossing the box boundary.
-int executionGroundAboveBox(ExecutionPoint min,ExecutionPoint max,double level){
-  for(int z=int(std::ceil(min.z));z<=int(std::floor(max.z));z++)
-    for(int x=int(std::ceil(min.x));x<=int(std::floor(max.x));x++){
-      double ground;
-      if(!executionLattice(x,z,ground))return -1;
-      if(ground<level)return 0;
-    }
-  const ExecutionPoint corners[]{{min.x,min.z},{max.x,min.z},{max.x,max.z},{min.x,max.z}};
-  for(size_t i=0;i<4;i++){
-    const auto a=corners[i],b=corners[(i+1)%4];
-    std::vector<double> knots{0,1};
-    executionTerrainKnots(knots,a,b,0,0,-std::numeric_limits<double>::infinity());
-    for(double t:knots){
-      double ground;
-      if(!executionSurface(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t,ground))return -1;
-      if(ground<level)return 0;
-    }
+// A swept disc is connected. Starting on dry ground, it can only reach
+// lower ground by meeting the water contour. The contour in each affine
+// terrain triangle is the segment between its two straddling edges.
+static bool crossesWetTriangle(ExecutionPoint a,ExecutionPoint b,double radius,
+    const std::array<ExecutionPoint,3>& p,const std::array<double,3>& h,double level){
+  if((h[0]<level)==(h[1]<level)&&(h[0]<level)==(h[2]<level))return false;
+  const int lone=(h[0]<level)==(h[1]<level)?2:(h[0]<level)==(h[2]<level)?1:0;
+  auto edge=[&](int i){
+    const double t=(level-h[lone])/(h[i]-h[lone]);
+    return ExecutionPoint{p[lone].x+t*(p[i].x-p[lone].x),p[lone].z+t*(p[i].z-p[lone].z)};
+  };
+  return executionEdgeDistance(a,b,edge((lone+1)%3),edge((lone+2)%3))<=radius;
+}
+int executionGroundAboveSweep(ExecutionPoint a,ExecutionPoint b,double radius,double level){
+  double start;
+  if(!executionSurface(a.x,a.z,start))return -1;
+  if(start<level)return 0;
+  const int minX=int(std::floor(std::min(a.x,b.x)-radius)),maxX=int(std::ceil(std::max(a.x,b.x)+radius)),
+            minZ=int(std::floor(std::min(a.z,b.z)-radius)),maxZ=int(std::ceil(std::max(a.z,b.z)+radius));
+  for(int z=minZ;z<maxZ;z++)for(int x=minX;x<maxX;x++){
+    double h00,h10,h01,h11;
+    if(!executionLattice(x,z,h00)||!executionLattice(x+1,z,h10)||
+       !executionLattice(x,z+1,h01)||!executionLattice(x+1,z+1,h11))return -1;
+    const ExecutionPoint p00{double(x),double(z)},p10{double(x+1),double(z)},
+                         p01{double(x),double(z+1)},p11{double(x+1),double(z+1)};
+    if(crossesWetTriangle(a,b,radius,{p00,p10,p01},{h00,h10,h01},level)||
+       crossesWetTriangle(a,b,radius,{p11,p01,p10},{h11,h01,h10},level))return 0;
   }
   return 1;
 }
@@ -234,9 +241,7 @@ int executionInlandDry(ExecutionPoint a,ExecutionPoint b,double radius,bool prov
         waterCut=std::max(waterCut,pond.level-.02);
       }
   }
-  return !std::isfinite(waterCut)?1:executionGroundAboveBox(
-    {std::min(a.x,b.x)-radius,std::min(a.z,b.z)-radius},
-    {std::max(a.x,b.x)+radius,std::max(a.z,b.z)+radius},waterCut+1e-8);
+  return !std::isfinite(waterCut)?1:executionGroundAboveSweep(a,b,radius,waterCut+1e-8);
 }
 int executionSegmentClear(double x,double z,double nx,double nz,double radius,bool gateCandidate=false,bool animalAttack=false,bool workerFlight=false,bool workerWading=false){
   executionClearanceChecks++;

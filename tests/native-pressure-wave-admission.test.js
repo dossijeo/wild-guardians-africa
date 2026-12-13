@@ -5,11 +5,12 @@ import {gunzipSync} from 'node:zlib';
 import {deserialize,serialize} from '../src/persistence/snapshots.js';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
 import {emit} from '../src/simulation/game.js';
+import {createSpatialGameSession} from '../src/world/wild-engine/spatial-game-session.js';
 import {matchesNativeWaveWait,savedNativeWaveBirth} from '../src/simulation/native-crop-wave-checkpoint.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {ANIMAL_ACTIONS} from '../src/simulation/animal-actions-data.js';
 import {transact,rational} from '../src/simulation/money.js';
-import {nativeWaveApproachRetirement,waveCropPaceSite,nativeAnimalCropPublicationMatches,canAttackCrop,planNight,nativeShelteredPressureWave,nativeWaveWaitRetreatWitness,nativeShelteredCropCenterSuccessor,nativeCenterRuinPriorStrikeMatches} from '../src/simulation/raids.js';
+import {nativeWaveCropReservationRetirement,nativeWaveApproachRetirement,waveCropPaceSite,nativeAnimalCropPublicationMatches,canAttackCrop,planNight,nativeShelteredPressureWave,nativeWaveWaitRetreatWitness,nativeShelteredCropCenterSuccessor,nativeCenterRuinPriorStrikeMatches} from '../src/simulation/raids.js';
 import {targetReservationKey} from '../src/simulation/raid-target-reservations.js';
 import {centerSource,centerRuinAnimalOwners,verifiesCenter} from '../src/world/native-center-ruin-source.js';
 import {createWorkerGameRuntime} from '../src/simulation/worker-game-runtime.js';
@@ -34,6 +35,99 @@ async function beforeNight(biome,defense,{material='zarzas',points=[[20,5],[23,5
   return purchased;
  }finally{await shop.close();}
 }
+
+function riverbankWave(){
+ const state=deserialize(gunzipSync(readFileSync(new URL('./fixtures/savanna-pressure-wait.json.gz',import.meta.url))).toString());
+ delete state.workerNativeAuthorityCheckpoint;
+ return state;
+}
+
+test('the river contour intersects the swept animal disc, not its bounding corners',()=>{
+ const state=riverbankWave(),loaded=new Map();
+ const module=new WebAssembly.Module(readFileSync(process.env.QA_BARRIER_WASM??
+   new URL('../src/world/wild-engine/spatial-savanna.wasm',import.meta.url)));
+ const session=createSpatialGameSession(module,state,{loaded:()=>loaded,onData:data=>loaded.set([data.cx,data.cz].join(','),data)});
+ session.actorSectorRevision({worker:false,species:'warthog'});
+ const w=session.core.wasm,r=ANIMAL_ACTIONS.animals.warthog.presentation.footprint.radius;
+ const clear=(a,b=a)=>w.spatial_animal_attack_segment_clear(...a,...b,r);
+ const spawn=[-21.9,17.1],exit=[-21.9,20.1];
+ assert(w.spatial_fluid_level_anywhere(-23,16)>0);
+ assert(Math.hypot(spawn[0]+23,spawn[1]-16)>r);
+ assert.equal(clear(spawn),1);
+ assert.equal(clear(spawn,exit),1);
+ assert.equal(clear(exit,spawn),1);
+ // Both endpoints are clear, but the flank crosses a submerged triangle.
+ const a=[-21.9,17],b=[-21.3,15.75],wet=[-22.635,16];
+ assert(w.spatial_fluid_level_anywhere(...wet)>0);
+ assert(Math.hypot(a[0]+.4*(b[0]-a[0])-wet[0],a[1]+.4*(b[1]-a[1])-wet[1])<r);
+ assert.equal(clear(a),1);
+ assert.equal(clear(b),1);
+ assert.equal(clear(a,b),0);
+ assert.equal(clear(b,a),0);
+ assert.equal(clear([-22.2,17.1]),0);
+ assert.equal(clear(spawn,[-21.9,40.1]),-1);
+ session.actorSectorRevision({worker:false,species:'hyena'});
+ const waterExit=[-22.768838354206828,18.101933598375616];
+ assert(w.spatial_fluid_level_anywhere(-23.6267,17.8331)>0);
+ assert.equal(w.spatial_animal_attack_segment_clear(...waterExit,...waterExit,
+   ANIMAL_ACTIONS.animals.hyena.presentation.footprint.radius),0);
+});
+
+for(const side of [7,6])test('a riverbank wave exits after both centers fall, view '+side,async()=>{
+ const state=riverbankWave(),angle=side*Math.PI/8;
+ const picks=state.plants.filter(p=>Math.hypot(p.x-8,p.z+4)>5).sort((a,b)=>b.x-a.x||b.z-a.z).slice(0,3);
+ for(const p of picks)p.alive=true;
+ const chunks=Array.from({length:25},(_,i)=>[i%5-2,Math.floor(i/5)-2].join(','));
+ const view={bounds:[-120,-120,120,120],eye:{x:19*Math.cos(angle),z:19*Math.sin(angle)},target:{x:0,z:0}};
+ const run=await nativeProductionAuthority(state,{chunkKeys:[...chunks,'1,3','2,3','3,3','4,3'],navigationView:view,
+  nativeWorkerLifecycle:true,emptyBeastPhysics:true,drawCropCohort:true});
+ const events=[],gone=[];
+ try{
+  let remainder=0;
+  for(let i=0;i<800;i++){
+   const result=await pump(run,run.dispatch({kind:'advance',seconds:remainder||.1,steps:remainder?1:8,nightFastForward:false}));
+   remainder=result.centerMotionPublication?.remainingSeconds??0;
+   for(const key of result.residency.missing)await run.command({kind:'addChunk',key});
+   events.push(...result.events);
+   gone.push(...result.presentationJournal.filter(e=>e.kind==='animalGone').map(e=>e.actorId));
+   if(result.events.some(e=>e.type==='RaidEnded'))break;
+   await run.present();
+   await untilProduction(run,()=>run.authority.nativeIntentProductionStatus().phase==='idle',{publish:false});
+  }
+  const actors=events.find(e=>e.type==='RaidSpawned').raidFacts.actors;
+  assert.equal(actors.length,11);
+  assert(!actors.some(a=>a.exit.x===-22.768838354206828&&a.exit.z===18.101933598375616));
+  const stops=events.filter(e=>e.cropReservationStop?.purpose==='center');
+  assert(stops.length>0);
+  for(const event of stops){
+   const stop=event.cropReservationStop,animal=actors.find(a=>a.id===event.targetId);
+   const grants=run.records.filter(r=>r.committed&&'animal-'+r.cropBinding?.reference.actorId===animal.id)
+    .map(r=>r.cropBinding.reference);
+   const i=grants.findIndex(r=>r.slot===stop.handle.slot&&r.generation===stop.handle.generation);
+   assert(i>=0);
+   const prior=grants[i],next=grants[i+1],at={elapsed:event.simulationTime,events:[event]};
+   assert.equal(nativeWaveCropReservationRetirement(at,animal,prior),event);
+   for(const bad of [{purpose:undefined},{generation:prior.generation+1},{bodyId:prior.bodyId+1}])
+    assert.equal(nativeWaveCropReservationRetirement(at,animal,{...prior,...bad}),null);
+   assert(next.worldBoundary.effectiveTime>=event.simulationTime);
+   for(const k of ['bodyId','purpose','targetId','x','z','yaw','phase'])assert.equal(next[k],stop[k]);
+  }
+  const bank=actors.find(a=>a.spawn.x===-21.9&&a.spawn.z===17.1);
+  assert(bank);
+  assert.deepEqual(bank.exit,{x:-21.9,z:20.1});
+  const routes=run.records.filter(r=>r.committed&&'animal-'+r.cropBinding?.reference.actorId===bank.id)
+    .map(r=>r.cropBinding.reference);
+  const end=routes.at(-1);
+  assert.equal(end.purpose,'retreat');
+  assert.deepEqual([end.targetX,end.targetZ],[bank.exit.x,bank.exit.z]);
+  assert(routes.every(r=>r.bodyId===end.bodyId));
+  assert.equal(events.filter(e=>e.type==='StructureRuined').length,2);
+  assert.deepEqual(gone.sort(),actors.map(a=>a.id).sort());
+  assert.equal(events.filter(e=>e.type==='RaidEnded').length,1);
+  assert.deepEqual(run.faults,[]);
+  assert.deepEqual(run.errors,[]);
+ }finally{await run.close();}
+});
 
 async function pump(run,result){
  if(!(result instanceof Promise))return result;
@@ -393,10 +487,21 @@ async function play(state,native,{hold=false,structures=false,wait=false,gateCut
   // Compare initial choices and damage across engines, exact traces within one.
   const waiting=exhaustedSites&&native?run.records.flatMap(r=>r.resources?.nativeCenterRuin?.pendingRoutes??[]):[];
   for(const request of waiting.filter(q=>q.purpose==='center')){
-   // The pending approach stays stationary until the other site falls.
-   const next=run.records.map(r=>r.cropBinding?.reference).find(q=>q?.actorId===request.actorId&&q.requestSequence>=request.requestSequence);
-   assert.equal(next.purpose,'retreat');
-   assert.deepEqual([next.bodyId,next.x,next.z],[request.bodyId,request.x,request.z]);
+   // The request can acquire its route as soon as the corridor clears.
+   // The next collapse must stop that assignment, not the old pending request.
+   const grants=run.records.filter(r=>r.committed&&r.cropBinding?.reference.actorId===request.actorId&&
+    r.cropBinding.reference.requestSequence>=request.requestSequence);
+   const [acquired,retreat]=grants,next=acquired.cropBinding.reference;
+   for(const k of ['requestSequence','bodyId','purpose','targetId','x','z','yaw','phase'])assert.equal(next[k],request[k]);
+   const stop=departures.find(e=>e.targetId==='animal-'+request.actorId).centerApproachStop;
+   assert.equal(stop.assignmentSequence,acquired.cropBinding.assignmentSequence);
+   assert.equal(stop.bodyId,next.bodyId);
+   assert.equal(stop.center,'structure-'+next.targetId);
+   assert.equal(stop.at,hits.at(-1).simulationTime);
+   assert.equal(stop.attackId,hits.at(-1).attackId);
+   assert(next.worldBoundary.effectiveTime<stop.at);
+   assert.equal(retreat.cropBinding.reference.purpose,'retreat');
+   for(const k of ['bodyId','x','z','phase'])assert.equal(retreat.cropBinding.reference[k],stop[k]);
   }
   return {disk,prior,waiting,effects:{birth:initial.map(a=>[a.species,a.spawn,a.exit,a.targetId,a.hitsRemaining]),
    crops:structures?[]:hits.map(e=>state.plants.find(p=>p.id===e.targetId).species).sort(),

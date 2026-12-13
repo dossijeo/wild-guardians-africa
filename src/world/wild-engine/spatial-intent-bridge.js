@@ -753,7 +753,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       const reservationStop=data[at+1]===6&&data[at+13]===2&&!!data[at+12];
       const pendingCrop=data[at+1]===6&&(data[at+13]===4||reservationStop)&&owningState?.raid?.animals.some(animal=>numericId(animal.id)===data[at])?
         pendingAnimalCropReference(nativeAnimalCropState('animal-'+data[at])):null;
-      const waveRouteReplan=reservationStop&&pendingCrop?.requestSequence===data[at+8]&&(!pendingCrop.purpose||pendingCrop.purpose==='retreat');
+      const waveRouteReplan=reservationStop&&pendingCrop?.requestSequence===data[at+8]&&(!pendingCrop.purpose||pendingCrop.purpose==='center'||pendingCrop.purpose==='retreat');
       const birth=pendingCrop&&raidFlight?.requestSequence===pendingCrop.requestSequence?raidFlight.birth:null;
       const home=homeRequestReferences.get(data[at]);
       const homeFlight=home?.version===2&&home.requestSequence===data[at+8];
@@ -8527,7 +8527,7 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,carr
         const destination=retreat?
           animal.status==='retreating'&&!animal.targetId&&!animal.reservation&&!request.targetId&&!request.centerId&&
             exit?.x===request.targetX&&exit?.z===request.targetZ:
-          !request.purpose&&['entering','walking'].includes(animal.status)&&numericId(animal.targetId)===request.targetId&&
+          (!request.purpose||request.purpose==='center'&&request.centerId===request.targetId)&&['entering','walking'].includes(animal.status)&&numericId(animal.targetId)===request.targetId&&
             state.raid.reservations[animal.reservation]===animal.id;
         if(!destination||animal.radius!==request.radius||(animal.motionPhase??0)>request.phase)
           throw Error('Native wave replan lost its stopped pose or destination');
@@ -8537,6 +8537,7 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,carr
         const {bodyId,targetId,radius,x,z,yaw,phase}=request;
         emit(state,retreat?'AnimalRetreatRouteStopped':'AnimalCropRouteStopped',{targetId:animal.id,species:animal.species,
           cropReservationStop:{bodyId,targetId,radius,x,z,yaw,phase,handle:change.revokedRouteHandle,
+            ...(request.purpose==='center'?{purpose:request.purpose}:{}),
             ...(retreat?{targetX:request.targetX,targetZ:request.targetZ}:{})}});
         continue;
       }
@@ -9210,9 +9211,10 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,carr
       flushWorldEvents();
       return reconcileWorkerRoutes(state,{navVersion}).filter(change=>change.waveCropLoss);
     },
-    flushNativeWaveCollapse(state,hitter){
+    flushNativeWaveCollapse(state,hitter,navVersion){
       if(!bridge.nativeWaveCollapseNeedsFlush(state,hitter))return null;
       flushWorldEvents();
+      reconcileWorkerRoutes(state,{navVersion});
       return bridge.projectNativeWaveRetreatStops(state);
     },
     claimNativeWaveApproach(state,animal){

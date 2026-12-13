@@ -1,3 +1,4 @@
+import {raidExitClear} from '../world/raid-entry-residency.js';
 // Rare preparation fallback. Positive routes only; never an enclosure classifier.
 export const EXTERIOR_DETOUR_LIMITS=Object.freeze({paths:4,connectorChecks:8,connectorLength:24});
 export function detourRaidFormation(proof,specs,bounds,nav){
@@ -13,7 +14,7 @@ export function detourRaidFormation(proof,specs,bounds,nav){
    for(let j=i+1;j<proof.points.length;j++){
     const exit=proof.points[j],distance=Math.hypot(point.x-exit.x,point.z-exit.z);
     if(distance<3)continue;if(distance>6)break;
-    if(nav.walkable(exit.x,exit.z,radius,null,false)&&nav.segmentClear(point,exit,radius,null,false)){
+    if(nav.walkable(exit.x,exit.z,radius,null,false)&&raidExitClear(nav,point,exit,radius)){
      selected={point,exit};break;
     }
    }

@@ -363,6 +363,11 @@ export function createSpatialNavigationMovement(session,state){
     routeStamp:session.routeStamp,
     routeUnaffectedByWalls:session.routeUnaffectedByWalls,
     ownsRoute:route=>Array.isArray(route)&&nativeRoutes.has(route),
+    raidExitSweep(start,end,radius){
+      validate(start,end);
+      session.actorSectorRevision(profile(radius,false,null));
+      return session.core.wasm.spatial_animal_attack_segment_clear(start.x,start.z,end.x,end.z,radius);
+    },
     walkable,segmentClear,rejectRouteSegment,path,regionFor,regionConnected,enclosureFor,terrainValid,
     withWallPreview,withWallStatePreview,workerPhysicalRoute,
     gateOverlayClear:session.gateOverlayClear,

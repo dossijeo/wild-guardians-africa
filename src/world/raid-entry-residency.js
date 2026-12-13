@@ -1,6 +1,15 @@
 // Finite sparse residency demand; never fills the expanded active rectangle.
 export const MAX_COLD_RAID_CHUNK_BATCH=16;
 
+// An exit is a physical corridor. Local navigation alone only samples the
+// terrain. A missing chunk may nominate a candidate for residency, never a body.
+export function raidExitClear(nav,point,exit,radius){
+  if(nav.segmentClear?!nav.segmentClear(point,exit,radius,null,false):!nav.path(point,exit,radius,null,false))return false;
+  if(!nav.raidExitSweep)return true;
+  const result=nav.raidExitSweep(point,exit,radius);
+  return result===1||result===-1&&!!nav.raidEntryResident;
+}
+
 export function raidEntryChunks(entry, radii) {
   const keys = new Set();
   if (!entry) return keys;
