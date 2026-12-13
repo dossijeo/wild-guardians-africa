@@ -20,6 +20,9 @@ for(const ids of [[5065,5066],[5062,5063]])test(`retiring crop rig ${ids[0]} pre
   const state=deserialize(gunzipSync(readFileSync(new URL('./fixtures/sabana712-d6-native-multi-reservation.json.gz',import.meta.url))).toString());
   const participants=ids.map(id=>state.raid.animals.find(a=>a.id==='animal-'+id));
   assert(participants.every(Boolean));
+  // This fixture reduces the eight-member plan to the two rigs under test.
+  // Project their entries together so the plan still identifies both bodies.
+  state.raid.waves=[participants.map(a=>state.raid.waves[0][state.raid.animals.indexOf(a)])];
   state.raid.animals=participants;
   state.raid.reservations=Object.fromEntries(participants.map(a=>[a.reservation,a.id]));
   const chunks=new Map(), scene=new Scene(), material=new MeshBasicMaterial();

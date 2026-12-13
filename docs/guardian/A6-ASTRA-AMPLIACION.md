@@ -127,3 +127,45 @@ recorrido. No se midió rendimiento con esta carga concurrente.
 
 Quedan abiertos los ataques a la hoja en oleada, colapso compartido,
 pérdida de Draw y la continuidad temporal descrita arriba.
+
+## Composición de oleadas y huellas
+
+La receta de presión divide el plan en lotes de 16. Ahora los consumidores
+de la regla actual comparten ese valor y la comprobación del radio del
+catálogo. Se comprueba cada participante contra su entrada en el plan y
+se exige que los de tandas anteriores hayan salido. El número de miembros
+históricos ya no consume plazas simultáneas. Se conserva el máximo de
+64 entradas activas en el transporte de checkpoint y las recetas históricas.
+La prueba aislada de dos rigs reducía las ocho filas a dos conservando el
+plan completo. Ahora selecciona también las dos entradas del plan.
+
+Control reproducible en tests/native-pressure-wave-admission.test.js.
+La finca del día 18 usa capital de prueba (+3000), 20 compras por el
+canal normal y llamadas consecutivas a planNight, sin jugar cada día.
+La noche 79 genera dos tandas de 16 y 10. Antes rechazaba dos rinocerontes
+a la vez. Ahora 5428 y 5430 se presentan cada uno con su identidad, radio,
+origen y asignación, entre 16 cuerpos distintos. También se admiten dos
+rinocerontes en el lote futuro. Negativos con radio falso, especie ajena al
+plan, especie desconocida y lote de 17. El control de admisión por sí solo
+no certifica el final de la incursión.
+
+La selección de la sección anterior con tests/raid-wave-entry-readiness.test.js
+añadido pasó 104/104, incluida la prueba de revocación del cultivo en Draw. Build Vite WebGPU Worker correcto. En la base anterior a este
+cambio también terminó tests/native-animal-crop-cohort-control.test.mjs
+(75/75). La prueba dirigida de la misma suite con la especie repetida pasó
+en la nueva admisión.
+
+En el recorrido largo se preparó un golpe de 5417 sobre el cultivo 4526
+a 3848 s. A 3848,56 se retiró la aproximación por pérdida del cultivo y a
+3849 llegó el mensaje anterior a Draw. El cuerpo en espera conserva ahora
+la misma prueba de retirada que en el colapso del centro. Solo la solicitud
+del mismo cuerpo, ruta, destino, asignación, pose y generación se clasifica
+como obsoleta. Las falsificaciones siguen siendo errores. Prueba dirigida
+en tests/native-route-control.test.js.
+
+Resultado parcial del ensayo con terreno por MessageChannel y pasos de
+1 s en 10 avances. Primera tanda con 85 golpes y 16 salidas, dos regiones
+nuevas y segunda tanda física en el Host determinista. A 130 golpes y
+19 salidas en total, 7 animales dejaron de progresar. El ensayo se detuvo
+sin RaidEnded tras 2200 iteraciones. No se califica como determinista la
+espera de preparación asíncrona de ese ensayo ni se cierra la segunda tanda.

@@ -15,6 +15,7 @@ import {footprintDistance,footprintsOverlap} from '../world/footprints.js';
 import {BALANCE as B} from './balance.js';
 import {nextRandom,randomInt,attraction,threatTier,animalSpec,operational,hitStructure,collapseThreshold,CENTER_COLLAPSE_SECONDS,WALL_COLLAPSE_SECONDS} from './rules.js';
 import {createRaidCompositionIndex} from './raid-composition-index.js';
+import {ACTIVE_WAVE_LIMIT,raidFootprintRadius} from './raid-wave-profile.js';
 import {preparePressureNight,nextPressureWave} from './raid-pressure-plan.js';
 import {eligiblePendingRaidWavePlan} from '../world/raid-entry-data.js';
 import {emit,notice,observeGameEvents,walkTo,rebuildTasks,spellAt,dropCarriedCrate,recoverDisplacedWorkers} from './game.js';
@@ -1007,7 +1008,7 @@ function pendingShelteredApproachMatches(state,animal,center,target,request){
 }
 export const nativeInlandCenterBiome=biome=>biome==='gran-rio'||biome==='volcanes';
 function hasRaidFootprint(animal){
- return animal?.radius>0&&animal.radius===ANIMAL_ACTIONS.animals[animal.species]?.presentation.footprint.radius;
+ return animal?.radius>0&&animal.radius===raidFootprintRadius(animal.species);
 }
 // Home may be replaced at the executed pose. Game proves the roster and
 // current terrain objects. Wild Engine proves the lease, motor and sweeps.
@@ -1261,32 +1262,26 @@ export function nativeShelteredCropRaid(state,animal){
  return hasRaidFootprint(animal)&&
    nativeIntroductoryLayout(state,animal)&&state.workers.every(shelteredWorker);
 }
-function nativeShelteredWaveSpecies(species,hasRhino){
- return ['warthog','hyena','buffalo','lion'].includes(species)||hasRhino&&species==='rhino';
-}
-function nativeShelteredWaveHasRhino(animals){
- return animals.length<=16&&animals.filter(animal=>animal?.species==='rhino').length===1;
-}
 export function nativePressureWaveMembers(raid){
- const {animals,waves,waveIndex}=raid??{};
- if(!waves?.length||!animals?.length)return null;
- if(waves.length===1)return animals.length>1&&!raid.pendingWavePlan?animals:null;
- if(!Number.isSafeInteger(waveIndex)||waveIndex<0||waveIndex>=waves.length||
-    waves.some(wave=>{
-     if(!Array.isArray(wave)||!wave.length||wave.length>16)return true;
-     const hasRhino=nativeShelteredWaveHasRhino(wave);
-     return wave.some(actor=>!nativeShelteredWaveSpecies(actor?.species,hasRhino));
-    }))return null;
- let total=0,first=0;
- for(let i=0;i<waves.length;i++){
-  if(i<waveIndex)first+=waves[i].length;
-  total+=waves[i].length;
+ const {animals,waves,waveIndex=0}=raid??{};
+ if(!Array.isArray(waves)||!waves.length||!Array.isArray(animals)||!animals.length||
+    !Number.isSafeInteger(waveIndex)||waveIndex<0||waveIndex>=waves.length||
+    waves.some(wave=>!Array.isArray(wave)||!wave.length||wave.length>ACTIVE_WAVE_LIMIT||wave.some(a=>!raidFootprintRadius(a?.species))))return null;
+ if(waves.length===1&&(animals.length===1||raid.pendingWavePlan))return null;
+ // Only the present wave occupies slots. Prior members are retained as
+ // history and must already have left under their original identity.
+ let first=0;
+ for(let i=0;i<waveIndex;i++)for(const planned of waves[i]){
+  const prior=animals[first++];
+  if(prior?.status!=='gone'||prior.species!==planned.species)return null;
  }
  const wave=waves[waveIndex];
- if(waves[0].length<2||total>64||animals.length!==first+wave.length)return null;
- for(let i=0;i<first;i++)if(animals[i].status!=='gone')return null;
- const current=first===0?animals:animals.slice(first);
- return current.every((animal,i)=>animal.species===wave[i].species)?current:null;
+ if(animals.length!==first+wave.length)return null;
+ for(let i=first;i<animals.length;i++){
+  const actor=animals[i];
+  if(actor?.species!==wave[i-first].species||!hasRaidFootprint(actor))return null;
+ }
+ return first===0?animals:animals.slice(first);
 }
 export function nativeShelteredPendingPressureWave(state){
  const next=eligiblePendingRaidWavePlan(state),raid=state.raid;
@@ -1311,8 +1306,7 @@ function nativeShelteredWaveProfile(state){
  if(!sheltered)return false;
  const members=nativePressureWaveMembers(raid);
  if(!members)return false;
- const hasRhino=nativeShelteredWaveHasRhino(members);
- return members.every(a=>nativeShelteredWaveSpecies(a.species,hasRhino)&&!a.magicDown&&
+ return members.every(a=>!a.magicDown&&
      !(a.magicStunUntil>state.elapsed)&&!a.magicImpact);
 }
 function waveBirth(state,animal){

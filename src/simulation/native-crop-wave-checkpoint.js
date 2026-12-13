@@ -73,7 +73,7 @@ export function nativeCropWaveCheckpoint(state,pendingRetreats=new Set()){
  }
  const centerCollapsed=state.structures[0].status!=='intact';
  if(pendingRetreats.size&&!centerCollapsed)return null;
- if(typeof raid.id!=='string'||!raid.id||raid.animals.length>64)return null;
+ if(typeof raid.id!=='string'||!raid.id)return null;
  for(const animal of raid.animals){
   const id=animal.id;
   if(ids.has(id)||!actorId(id))return null;

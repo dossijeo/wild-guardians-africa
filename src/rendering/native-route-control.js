@@ -572,13 +572,13 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       sameNativeWorldBoundary(preparingWorldBoundary,r.worldBoundary)&&actor.state===(r.kind===26||r.restore?6:1)&&sameCropSource(r,actor));
     const draft=()=>!!(live()&&encounterRetreatDraft&&sameNativeWorldBoundary(preparingWorldBoundary,r.worldBoundary)&&heldEncounterCropDraft(encounterRetreatDraft,r,actor));
     if(!current()&&!pending()&&!draft()){
-      const stopped=liveWaveWaiting.get(r.actorId),previous=stopped?.revokedCenterApproach;
+      const stopped=liveWaveWaiting.get(r.actorId),previous=stopped?.revokedWaveApproach;
       if(!closed&&previous&&r.kind===27&&!r.restore&&sameNativeWorldBoundary(preparingWorldBoundary,r.worldBoundary)&&
          r.worldBoundary.authorityEpoch===authorityEpoch&&r.worldBoundary.nativeSession===clock?.nativeSession&&
          r.worldBoundary.ticket>r.routeTicket&&r.worldBoundary.effectiveTime<=stopped.at&&
          r.sourceControlSequence>=r.routeAssignment&&r.sourceControlSequence<previous.sequence&&
          sameStrikeApproach(r,previous.binding,previous.terminal))
-        throw Object.assign(Error('Center collapse revoked the prepared strike approach'),{code:'native-route-admission-obsolete'});
+        throw Object.assign(Error('Wave target was lost before the prepared strike'),{code:'native-route-admission-obsolete'});
       throw Error('Animal crop preparation lacks its current native source');
     }
     const matchesCenterRuinProof=(record,proof)=>{
@@ -790,7 +790,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
          liveWaveWaiting.has(prior.actorId))throw Error('Wave collapse wait did not continue an exact acquired approach');
       collapsedApproach={actorId:event.actorId,bodyId:prior.bodyId,radius:prior.radius,at:cut.at,
         x:cut.x,z:cut.z,yaw:cut.yaw,phase:cut.phase,exitX:cut.exitX,exitZ:cut.exitZ,collapse:true,
-        ...(!pending?{revokedCenterApproach:{binding:current.cropBinding,terminal:current.issuedCrop.terminal,sequence:event.sequence}}:{})};
+        ...(!pending?{revokedWaveApproach:{binding:current.cropBinding,terminal:current.issuedCrop.terminal,sequence:event.sequence}}:{})};
     }
     let cropLossWait=null;
     if(event.waveCropLoss!==undefined){
@@ -813,7 +813,10 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
          cut.at<clock?.committedThrough||liveWaveWaiting.has(cut.actorId)||
          ![cut.x,cut.z,cut.yaw,cut.phase,cut.exitX,cut.exitZ].every(Number.isFinite))
         throw Error('Crop loss did not continue the exact waiting body');
+      // A prepared strike can arrive after a peer has destroyed its crop.
+      // Keep the proof of that exact revoked approach until the body moves on.
       cropLossWait={...center,actorId:cut.actorId,bodyId:cut.bodyId,radius:cut.radius,at:cut.at,
+        ...(!pending?{revokedWaveApproach:{binding:current.cropBinding,terminal:current.issuedCrop.terminal,sequence:event.sequence}}:{}),
         x:cut.x,z:cut.z,yaw:cut.yaw,phase:cut.phase,exitX:cut.exitX,exitZ:cut.exitZ};
     }
     if(event.waveRetreatCut!==undefined){

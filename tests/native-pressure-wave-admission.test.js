@@ -5,7 +5,9 @@ import {gunzipSync} from 'node:zlib';
 import {deserialize,serialize} from '../src/persistence/snapshots.js';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
-import {canAttackCrop} from '../src/simulation/raids.js';
+import {ANIMAL_ACTIONS} from '../src/simulation/animal-actions-data.js';
+import {transact,rational} from '../src/simulation/money.js';
+import {canAttackCrop,planNight,nativeShelteredPressureWave} from '../src/simulation/raids.js';
 import {targetReservationKey} from '../src/simulation/raid-target-reservations.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 
@@ -218,4 +220,71 @@ for(const biome of ['desierto','sabana']){
 test('a blocked preparer, pause and speed changes preserve wave ownership',async()=>{
  const state=await beforeNight('desierto',true);
  assert.deepEqual(await play(state,true,{hold:true}),await play(state,true,{hold:true}));
+});
+
+test('pressure may assign several bodies of the largest species without changing their footprints',async()=>{
+ const seed=gunzipSync(readFileSync(new URL('./fixtures/sabana712-d18-farm-rhino-wave.json.gz',import.meta.url))).toString();
+ const state=Object.assign(deserialize(seed),{time:0,nightPlan:null});
+ // Fixture capital and calendar only. Purchases, pressure history, rolls,
+ // spawn, target selection, leases and playback are production paths.
+ transact(state.ledger,'qa-field-capital',rational(3000));
+ const chunkKeys=Array.from({length:25},(_,i)=>[i%5,Math.floor(i/5)-2].join(','));
+ const shop=await nativeProductionAuthority(state,{chunkKeys,navigationView});
+ let field;
+ try{
+  let paid=0;
+  for(const z of [8,12,16,20,24,-8,-12,-16,-20,-24])for(const x of [18,22,26,30,34,38,42,46,50]){
+   if(paid===20)break;
+   const p=await shop.command({kind:'plant',id:'a6-tree-'+x+'-'+z,species:'platano',x,z});
+   if(p.value===true)paid++;
+  }
+  assert.equal(paid,20);
+  field=shop.snapshot();
+ }finally{await shop.close();}
+ while(field.day<100){
+  field.day++;field.nightPlan=null;planNight(field);
+  if(field.nightPlan.group.filter(id=>id==='rhino').length>=2)break;
+ }
+ assert.deepEqual(field.nightPlan.waves.map(w=>w.length),[16,10]);
+ field.time=field.nightPlan.at-.01;
+ const run=await nativeProductionAuthority(field,{chunkKeys,navigationView,nativeWorkerLifecycle:true,emptyBeastPhysics:true,drawCropCohort:true});
+ const declarations=[],send=run.controlPort.postMessage;
+ run.controlPort.postMessage=message=>{if(message.cropWaveBirth)declarations.push(message.cropWaveBirth);send(message);};
+ try{
+  const routes=new Map();
+  let rhinos;
+  for(let i=0;i<60&&routes.size<2;i++){
+   const result=await pump(run,run.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false}));
+   for(const key of result.residency.missing)await run.command({kind:'addChunk',key});
+   const born=result.events.find(e=>e.type==='RaidSpawned');
+   if(born)rhinos=born.raidFacts.actors.filter(a=>a.species==='rhino');
+   await run.present();
+   for(const actor of rhinos??[]){
+    const id=Number(actor.id.slice(7));
+    const route=run.records.find(r=>r.committed&&r.cropBinding?.reference.actorId===id);
+    if(route&&!routes.has(id)){
+     const {nativeSubmission}=await pump(run,route.packet.presented);
+     assert.equal(nativeSubmission.assignment,route.cropBinding.assignmentSequence);
+     routes.set(id,route.cropBinding.reference);
+    }
+   }
+  }
+  assert.equal(declarations.length,1);
+  assert.equal(rhinos.length,2);
+  assert.equal(routes.size,2);
+  const owners=[...declarations[0].requests,...(declarations[0].waiting??[])];
+  assert.equal(owners.length,16);
+  assert.equal(new Set(owners.map(row=>row.bodyId)).size,16);
+  for(const actor of rhinos){
+   const id=Number(actor.id.slice(7)),owner=owners.find(q=>q.actorId===id),route=routes.get(id);
+   assert.deepEqual([owner.x,owner.z,owner.radius],[actor.spawn.x,actor.spawn.z,ANIMAL_ACTIONS.animals.rhino.presentation.footprint.radius]);
+   assert.deepEqual([route.kind,route.bodyId,route.radius],[26,owner.bodyId,owner.radius]);
+  }
+  const live=run.snapshot();
+  assert(nativeShelteredPressureWave(live));
+  live.raid.animals.find(a=>a.species==='rhino').radius-=.01;
+  assert.equal(nativeShelteredPressureWave(live),false);
+  assert.deepEqual(run.faults,[]);
+  assert.deepEqual(run.errors,[]);
+ }finally{await run.close();}
 });

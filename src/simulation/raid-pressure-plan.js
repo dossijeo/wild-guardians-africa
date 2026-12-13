@@ -26,7 +26,8 @@ export function preparePressureNight(state) {
   if(selection.status==='infeasible-budget')throw Error('Pressure composition is infeasible');
   // Introductory profiles retain original damage and single-target behaviour.
   const actors=selection.actors.map(a=>({species:a.species,hits:a.hits,...(!summary.introductory?{damageProfile:{cropDamage:a.cropDamage,structureDamage:a.structureDamage,attackRadius:a.attackRadius,areaCap:a.areaCap,peripheralWeight:recipe.peripheralWeight}}:{})}));
-  const waves=Array.from({length:Math.ceil(actors.length/16)},(_,i)=>actors.slice(i*16,(i+1)*16));
+  const size=recipe.activeWaveLimit;
+  const waves=Array.from({length:Math.ceil(actors.length/size)},(_,i)=>actors.slice(i*size,(i+1)*size));
   return {memory,rng:selection.rng,reused:false,plan:{pressureVersion:1,night:state.day,at,attraction:value,group:waves[0].map(a=>a.species),actors:waves[0],waves,done:false,...(summary.introductory?{introductory:true}:{}),pressureFacts:{...summary,candidateVersion:recipe.version,...(recipe.experiment?{experimentId:recipe.experiment.id,experimentSignature:recipe.experiment.signature}:{}),budget:selection.plan?.q??actors.reduce((n,a)=>n+a.hits,0),potential:selection.spentProduct??actors.reduce((n,a)=>n+a.hits,0),composition:selection.counts??{[B.animals[state.day-1].id]:1},referenceEnvelope:selection.envelope??null,compositionAdjustments:selection.plan?.adjustments??[],qRaisedForRangeSafety:selection.plan?.qRaisedForRangeSafety??false}}};
 }
 

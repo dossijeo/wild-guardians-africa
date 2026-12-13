@@ -311,3 +311,37 @@ test('causal clock gaps, old epochs, rewinds and forged reanchors are rejected a
  const c=createNativeRouteControl({authorityEpoch:'authority-a'});c.accept(assigned());c.admit(descriptor()).lastDrawTime=12;
  assert.throws(()=>c.acceptClock(clock()),/after presented time/);
 });
+
+test('only the exact revoked approach makes a late strike obsolete after crop loss',()=>{
+ const control=createNativeRouteControl({authorityEpoch:'authority-a',initialTime:10});
+ control.acceptClock(clock(1,10,{intentSequence:0}));
+ const q={version:1,authorityEpoch:'authority-a',nativeSession:1,actorId:7,bodyId:2,targetId:12,
+  centerId:4,centerX:60,centerZ:0,targetX:64,targetZ:3,x:110,z:10,radius:1.1,yaw:0,phase:0,requestSequence:1};
+ const peer={...q,actorId:8,bodyId:3,targetId:13,targetX:67,x:116,requestSequence:2};
+ const change=r=>({...assigned(r.requestSequence,r.actorId),type:'IntentChanged',state:6,
+  targetId:r.targetId,routeHandle:null,pendingAnimalCrop:r});
+ control.accept({...change(q),cropWaveBirth:{version:1,raidSpawnSequence:65,at:10,requests:[q,peer]}});
+ control.accept(change(peer));
+ control.acceptClock(clock(2,10,{intentSequence:2,reanchor:false}));
+ const worldBoundary={version:1,authorityEpoch:'authority-a',nativeSession:1,ticket:1,effectiveTime:10};
+ const route={...q,kind:26,worldBoundary,sourceControlSequence:2,slot:0,generation:1,endTime:12};
+ const terminal={x:65,z:3,phase:2};
+ control.accept({...assigned(3),state:1,targetId:12,nativeAnimalCrop:{...route,assignmentSequence:3,routeHandle:handle(),
+  center:{x:60,z:0},origin:q,terminal,preparedWorldBoundary:worldBoundary,preparedEndTime:12}});
+ control.acceptClock(clock(3,10,{intentSequence:3,reanchor:false}));
+ control.installAnimalCrop(worldBoundary,{version:1,reference:route,preparedReference:route,assignmentSequence:3});
+ control.acceptClock(clock(4,12,{intentSequence:3,reanchor:false}));
+ const strike={...route,...terminal,kind:27,worldBoundary:{...worldBoundary,ticket:2,effectiveTime:12},
+  sourceControlSequence:3,routeTicket:1,routeAssignment:3,clip:2,duration:1,endTime:13};
+ const prepare=ref=>control.admitAnimalCrop(ref,{preparingWorldBoundary:ref.worldBoundary});
+ const permit=prepare(strike);
+ assert(permit.isPrepared());
+ control.accept({...revoked(4,7,handle(),12.01),state:5,targetId:12,
+  waveCropLoss:{version:1,actorId:7,bodyId:2,radius:1.1,at:12.01,handle:handle(),assignmentSequence:3,
+   event:65,...terminal,yaw:0,exitX:122,exitZ:11}});
+ control.acceptClock(clock(5,12.01,{intentSequence:4,reanchor:false}));
+ assert(!permit.isPrepared());
+ assert.throws(()=>prepare(strike),{code:'native-route-admission-obsolete'});
+ for(const forged of [{targetId:13},{generation:2},{bodyId:3},{phase:1.9},{sourceControlSequence:4}])
+  assert.throws(()=>prepare({...strike,...forged}),/lacks its current native source/);
+});

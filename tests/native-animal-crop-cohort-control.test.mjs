@@ -714,6 +714,10 @@ test('the ordinary Sabana pressure plan admits a born rhino at its original radi
     laterWave.raid.waves.push([{species:'warthog'}]);
     assert(nativeShelteredPressureWave(laterWave));
     laterWave.raid.waves[1]=[{species:'rhino'},{species:'rhino'}];
+    assert(nativeShelteredPressureWave(laterWave));
+    laterWave.raid.waves[1][1].species='unregistered';
+    assert.equal(nativeShelteredPressureWave(laterWave),false);
+    laterWave.raid.waves[1]=Array.from({length:17},()=>({species:'rhino'}));
     assert.equal(nativeShelteredPressureWave(laterWave),false);
     const rhino=spawn.raidFacts.actors.find(actor=>actor.species==='rhino');
     const born=declarations[0].requests.find(row=>row.actorId===Number(rhino.id.slice(7)));
