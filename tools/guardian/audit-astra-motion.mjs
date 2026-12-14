@@ -16,38 +16,9 @@ const campaign=process.argv.includes('--after-shift')?'shift':process.argv.inclu
 const fixture=singleRaid==='gates'?'gran-rio712-two-gates-before-first-night':barriers==='slope'?'sabana714-d1-two-paid-workers-before-home':carry?'desierto-carry-moving-gate':campaign==='shift'?'sabana712-after-shift':campaign==='evacuation'?'sabana712-cargo-evacuation':campaign?'sabana712-wave-awakening':civil||shield==='civil'?'sabana714-d3-before-paid-harvest':shield===true?'sabana714-d2-before-hyena-paid-crop-raid':singleRaid?'manglares712-estuary-crop-gate':task==='water'?'manglares712-mid-water':task==='harvest'?'sabana714-mid-harvest':workerWorld||workerRoute?'manglares712-civil-farm-palisade':barriers?'desierto712-two-crops-prehire':'gran-rio712-pressure-center-strike';
 let snapshot=gunzipSync(readFileSync('tests/fixtures/'+fixture+'.json.gz')).toString();
 if(singleRaid==='gates'&&process.argv.includes('--damaged')){
- const {hitStructure}=await import('../../src/simulation/rules.js');
- const {deserialize,serialize}=await import('../../src/persistence/snapshots.js');
- const game=deserialize(snapshot),gate=game.structures.find(s=>s.gate);
- if(process.argv.includes('--wave')){
-  const {planNight}=await import('../../src/simulation/raids.js');
-  while(game.day<6){game.day++;game.nightPlan=null;planNight(game);}
- }
- if(!hitStructure(gate,gate.hp-40,game.elapsed,game))throw Error('Missing gate damage');
- if(process.argv.includes('--damaged-walls')){
-  for(const w of game.structures)if(w.kind==='wall'&&!w.gate&&w.material==='empalizada')
-   if(!hitStructure(w,w.hp-45,game.elapsed,game))throw Error('Missing wall damage');
- }
- snapshot=serialize(game);
- if(process.argv.includes('--reload-collapse')){
-  const {openCampaignWorker}=await import('./campaign-worker.mjs');
-  const {savedNativeAuthorityOptions}=await import('../../src/simulation/native-authority-checkpoint.js');
-  const {prepareWorkerCheckpoint}=await import('../../src/persistence/prepare-worker-checkpoint.js');
-  const {submit,client}=await openCampaignWorker(savedNativeAuthorityOptions(snapshot));
-  try{
-   for(let i=0;i<200;i++){
-    const out=await submit({kind:'advance',seconds:.1,steps:10,nightFastForward:false});
-    for(const key of out.residency?.missing??[])await submit({kind:'addChunk',key});
-    if(!JSON.parse(out.snapshot).structures.some(s=>s.id===gate.id&&s.status==='collapsing'))continue;
-    const cut=await submit({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true});
-    const save=prepareWorkerCheckpoint(cut,{slotId:game.slotId,policy:{nativeAuthority:true},savedAt:1});
-    if(!save.saved)throw Error('Collapse checkpoint rejected: '+save.reason);
-    snapshot=JSON.stringify(save.state);
-    break;
-   }
-   if(!JSON.parse(snapshot).structures.some(s=>s.id===gate.id&&s.status==='collapsing'))throw Error('No collapse');
-  }finally{client.dispose();}
- }
+ const {damagedRaidSnapshot}=await import('./audit-damaged-raid.mjs');
+ snapshot=await damagedRaidSnapshot(snapshot,{wave:process.argv.includes('--wave'),
+  walls:process.argv.includes('--damaged-walls'),reload:process.argv.includes('--reload-collapse')});
 }
 if(process.argv.includes('--grounded')){
  const {openCampaignWorker}=await import('./campaign-worker.mjs');

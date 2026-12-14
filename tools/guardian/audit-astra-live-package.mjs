@@ -9,10 +9,10 @@ import assert from 'node:assert/strict';
 const {chromium}=createRequire(import.meta.url)(resolve(process.env.PLAYWRIGHT_CORE??'.cache/microevent-qa/node_modules/playwright-core'));
 const [dir,fixture,...flags]=process.argv.slice(2);
 const mixed=flags.includes('--next-shift');
-const holdWalk=flags.includes('--hold-walk');
-const dawn=mixed||flags.includes('--hire')||holdWalk;
+const holdWalk=flags.includes('--hold-walk'),holdBeast=flags.includes('--hold-beast');
+const dawn=mixed||holdBeast||flags.includes('--hire')||holdWalk;
 if(dawn&&!fixture)throw Error('Provide a pre-raid save for the next-shift audit');
-if(flags.some(f=>!['--next-shift','--hire','--hold-walk','--tag-legacy'].includes(f)))throw Error('Unknown package audit option');
+if(flags.some(f=>!['--next-shift','--hire','--hold-walk','--hold-beast','--tag-legacy'].includes(f)))throw Error('Unknown package audit option');
 if(!dir)throw Error('Pass an existing Vite build directory and optionally the save fixture name');
 const outDir=resolve(dir);
 readFileSync(resolve(outDir,'index.html'));
@@ -22,12 +22,12 @@ try{
  browser=await chromium.launch({channel:'msedge',headless:true,args:['--enable-unsafe-webgpu']});
  page=await browser.newPage({viewport:{width:1280,height:800},reducedMotion:'reduce'});
  const errors=[],workers=new Set(),waiting=new Set();
- if(holdWalk){
+ if(holdWalk||holdBeast){
   const barrier=new Promise(resolve=>{releaseWalk=resolve;});
-  await page.context().route(/\/baked-animations\/(?:young|older)(?:Female|Male)\.bin(?:\?|$)/,async route=>{
+  await page.context().route(holdBeast?/\/baked-animations\/warthog\.bin(?:\?|$)/:/\/baked-animations\/(?:young|older)(?:Female|Male)\.bin(?:\?|$)/,async route=>{
    const request=route.request();
    waiting.add(request);
-   console.log('holding walk',new URL(request.url()).pathname);
+   console.log('holding animation',new URL(request.url()).pathname);
    await barrier;
    await route.continue().catch(()=>{});
   });
@@ -42,6 +42,10 @@ try{
  const menu=page.frameLocator('#native-menu');
  if(fixture){
   let text=gunzipSync(readFileSync('tests/fixtures/'+fixture+'.json.gz')).toString();
+  if(holdBeast){
+   const {damagedRaidSnapshot}=await import('./audit-damaged-raid.mjs');
+   text=await damagedRaidSnapshot(text,{wave:true,reload:true});
+  }
   seed=JSON.parse(text);
   const {slotId}=seed;
   if(flags.includes('--tag-legacy')){
@@ -106,7 +110,7 @@ try{
   await page.waitForTimeout(1000);
  }
  await page.locator('#menuButton').click({timeout:20000});
- if(holdWalk)assert(waiting.size,'Walk must still be pending at the exit command');
+ if(holdWalk||holdBeast)assert(waiting.size,'Animation must still be pending at the exit command');
  // Time public milestones only. menu() awaits the slot write before mounting the iframe.
  const exitTiming=await page.evaluateHandle(()=>({measure:new Promise(resolve=>{
   document.querySelector('#modal #exit').addEventListener('click',()=>{
@@ -118,6 +122,10 @@ try{
    observer.observe(document.body,{childList:true,subtree:true});
   },{once:true,capture:true});
  })}));
+ if(holdBeast){
+  assert(waiting.size,'Download must still be held at save and exit');
+  console.log('pending at exit',waiting.size);
+ }
  await page.locator('#modal #exit').click({timeout:12000});
  await menu.locator('#hot-continue').waitFor({state:'visible',timeout:55000});
  const timing=await exitTiming.evaluate(async obj=>{
@@ -151,6 +159,15 @@ try{
   const recent=saved.events.filter(([id])=>!before.has(id)).map(([,kind])=>kind);
   assert.equal(recent.filter(kind=>kind==='RaidEnded').length,1);
   assert(recent.indexOf('Dawn')>recent.indexOf('RaidEnded'));
+  if(holdBeast){
+   const budget=seed.raid.animals.reduce((sum,a)=>sum+a.hitsRemaining,0);
+   assert(budget>0);
+   assert.equal(recent.filter(kind=>kind==='AnimalLogicalHit').length,budget);
+   assert.equal(recent.filter(kind=>kind==='StructureRuined').length,1);
+   const broken=seed.structures.find(s=>s.gate&&s.status==='collapsing');
+   assert.equal(saved.hp.find(([id])=>id===broken.id)[1],0);
+   assert(!saved.events.some(([id,kind,target])=>!before.has(id)&&target===broken.id&&kind==='StructureHit'));
+  }
   assert(recent.indexOf('HiringConfirmed')>recent.indexOf('Dawn'));
   assert.equal(recent.filter(kind=>kind==='HiringConfirmed').length,1);
   assert.equal(saved.paid,saved.day);
