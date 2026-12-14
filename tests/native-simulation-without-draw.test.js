@@ -1,3 +1,4 @@
+import {openCampaignWorker} from '../tools/guardian/campaign-worker.mjs';
 import test from 'node:test';
 import {animalSpec} from '../src/simulation/rules.js';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
@@ -137,32 +138,8 @@ for(const mode of ['none','draw'])test('saved mixed wave spends each remaining c
 });
 
 async function simulationWorker(t,snapshot=disk('gran-rio712-pressure-center-strike')){
- const {build}=await import('esbuild');
- const {Worker}=await import('node:worker_threads');
- const {createSimulationAuthorityClient}=await import('../src/simulation/simulation-authority-client.js');
- const plugin={name:'wasm-url',setup(builder){
-  builder.onResolve({filter:/\.wasm\?url$/},()=>({path:'wasm-url',namespace:'test-url'}));
-  builder.onLoad({filter:/.*/,namespace:'test-url'},()=>({contents:'export default "wild-engine.wasm"',loader:'js'}));
- }};
- const bundle=await build({entryPoints:['src/simulation/simulation-authority-worker.js'],bundle:true,write:false,platform:'node',format:'iife',define:{'import.meta.env':'{"DEV":false}', 'import.meta.url':'"file:///simulation-authority-worker.js"'},plugins:[plugin]});
- const shim=`const {parentPort}=require('node:worker_threads');const {readFileSync}=require('node:fs');
- globalThis.self=globalThis;
- globalThis.fetch=async path=>new Response(readFileSync(path==='wild-engine.wasm'?'src/world/wild-engine/spatial-savanna.wasm':'public'+path));
- globalThis.postMessage=value=>parentPort.postMessage(value);
- globalThis.close=()=>parentPort.close();
- ${bundle.outputFiles[0].text}
- parentPort.on('message',data=>self.onmessage({data}));`;
- function workerFactory(){
-  const thread=new Worker(shim,{eval:true});
-  const wrapper={postMessage:(data,transfer)=>thread.postMessage(data,transfer),terminate:()=>thread.terminate()};
-  thread.on('message',data=>wrapper.onmessage?.({data}));
-  thread.on('error',error=>wrapper.onerror?.({message:error.message}));
-  return wrapper;
- }
- const client=createSimulationAuthorityClient({...savedNativeAuthorityOptions(snapshot),session:'no-renderer',snapshot,workerFactory,nativeAuthorityCheckpoints:true,presentation:'none',dynamicPhysics:true});
+ const {client,submit}=await openCampaignWorker(savedNativeAuthorityOptions(snapshot),'no-renderer');
  t.after(()=>client.dispose());
- await client.ready;
- const submit=command=>client.submit(command).result;
  return {client,submit,snapshot};
 }
 

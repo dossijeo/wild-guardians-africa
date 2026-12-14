@@ -1,0 +1,85 @@
+import {permission,spellUnlocked} from '../../src/simulation/rules.js';
+import {AWAKENINGS} from '../../src/simulation/awakening-config.js';
+import {eligibleBlessingTarget,blessingTarget} from '../../src/simulation/blessings.js';
+import {ATTACK,attackGestureActive,attackTargetAvailable} from '../../src/simulation/guardian-combat.js';
+
+export function chooseGuardianAttack(state,id){
+ if(!permission(state,'attack')||!spellUnlocked(state,'attack')||attackGestureActive(state))return null;
+ const target=state.raid.animals.find(animal=>attackTargetAvailable(state,animal));
+ return target?{kind:'castAttack',id,targetId:target.id,x:target.x,z:target.z}:null;
+}
+
+// Preserve the October policy's preference for a wall after recurrent crop
+// losses. Otherwise invest in a permanent source surrounded by live crops.
+export function chooseAwakening(state,id){
+ const charge=state.awakenings;
+ if(!charge||charge.enabled===false||charge.progress!==AWAKENINGS.maximum||!permission(state,'awakening'))return null;
+ const plants=state.plants.filter(eligibleBlessingTarget);
+ const walls=state.structures.filter(eligibleBlessingTarget);
+ const losses=charge.history.slice(-3).reduce((n,h)=>n+h.facts.losses,0);
+ const damage=wall=>wall.maxHp-wall.hp;
+ walls.sort((a,b)=>damage(b)-damage(a)||a.id.localeCompare(b.id));
+ const scores=plants.map(p=>({p,count:plants.filter(q=>Math.hypot(p.x-q.x,p.z-q.z)<=AWAKENINGS.radius).length}));
+ scores.sort((a,b)=>b.count-a.count||a.p.id.localeCompare(b.p.id));
+ const target=losses>3&&walls.length?walls[0]:scores[0]?.p??walls[0];
+ return target?{kind:'bless',id,targetId:target.id}:null;
+}
+
+const metric=()=>({attempts:0,rejected:0,verified:0,errors:0});
+const kind=c=>c.kind==='castAttack'?'attack':c.kind==='bless'?'awakening':null;
+export function createMechanicsTracker(saved){
+ const metrics=structuredClone(saved??{attack:metric(),awakening:metric(),earned:0,eventIds:[]});
+ const ids=new Set(metrics.eventIds);
+ function remember(event){
+  if(!event.id||ids.has(event.id))throw Error('Missing or repeated campaign event '+event.type);
+  ids.add(event.id);
+ }
+ function result(command,response,before,state){
+  const events=response.events??[];
+  for(const event of events)if(event.type==='AwakeningReady'){
+   const gain=state.awakenings.history.at(-1);
+   if(!gain||gain.before>=AWAKENINGS.maximum||gain.after!==AWAKENINGS.maximum||
+      state.awakenings.progress!==AWAKENINGS.maximum)throw Error('Unconfirmed awakening charge');
+   remember(event);
+   metrics.earned++;
+  }
+  const key=kind(command);
+  if(!key)return;
+  const applied=events.filter(e=>e.type===(key==='attack'?'GuardianMagicHit':'BlessingApplied'));
+  const activated=events.filter(e=>e.type==='SpellActivated'&&e.kind==='attack');
+  if(response.value!==true){
+   if(applied.length||activated.length)throw Error('Rejected campaign command had an effect');
+   metrics[key].rejected++;
+   return;
+  }
+  const hit=applied[0];
+  if(applied.length!==1||hit.targetId!==command.targetId)throw Error('Unconfirmed campaign target '+command.id);
+  if(key==='attack'){
+   const target=s=>s.raid?.animals.find(a=>a.id===command.targetId);
+   const from=target(before),to=target(state),health=from?.magicHealth??ATTACK.profiles[from?.species]?.resilience;
+   if(!to||hit.damage!==ATTACK.damage||hit.health!==Math.max(0,health-ATTACK.damage)||to.magicHealth!==hit.health||
+      activated.length!==1||activated[0].commandId!==command.id||activated[0].targetId!==command.targetId)
+    throw Error('Unconfirmed guardian attack '+command.id);
+   remember(activated[0]);
+  }else{
+   const source=blessingTarget(state,command.targetId);
+   if(before.awakenings.progress!==AWAKENINGS.maximum||!eligibleBlessingTarget(blessingTarget(before,command.targetId))||
+      hit.commandId!==command.id||state.awakenings.progress!==0||state.awakenings.total!==before.awakenings.total+1||
+      source?.blessing?.ordinal!==state.awakenings.total||hit.blessing?.ordinal!==state.awakenings.total)
+    throw Error('Unconfirmed awakening '+command.id);
+  }
+  remember(hit);
+  metrics[key].verified++;
+ }
+ return {
+  begin(command){const key=kind(command);if(key)metrics[key].attempts++;},
+  error(command){const key=kind(command);if(key)metrics[key].errors++;},
+  result,snapshot:()=>({...structuredClone(metrics),eventIds:[...ids]}),
+  complete(state){
+   return state.completedNights===100&&state.result==='victory'&&metrics.earned>0&&
+    metrics.attack.verified>0&&metrics.awakening.verified===metrics.earned-(state.awakenings.progress===AWAKENINGS.maximum?1:0)&&
+    metrics.awakening.verified===state.awakenings.total&&metrics.awakening.verified>0&&
+    [metrics.attack,metrics.awakening].every(m=>!m.errors&&m.attempts===m.verified+m.rejected);
+  }
+ };
+}

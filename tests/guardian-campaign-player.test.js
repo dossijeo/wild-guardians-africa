@@ -1,0 +1,84 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import {openCampaignWorker} from '../tools/guardian/campaign-worker.mjs';
+import {chooseGuardianAttack,chooseAwakening,createMechanicsTracker} from '../tools/guardian/campaign-mechanics.mjs';
+import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
+import {ATTACK} from '../src/simulation/guardian-combat.js';
+import {AWAKENINGS} from '../src/simulation/awakening-config.js';
+
+const read=name=>JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/'+name+'.json.gz',import.meta.url))));
+async function player(t,save){
+ const worker=await openCampaignWorker({...savedNativeAuthorityOptions(JSON.stringify(save)),nativeWorkerLifecycle:true,authoredCenterTemplates:true});
+ t.after(()=>worker.dispose());
+ const tracker=createMechanicsTracker();
+ let state=save;
+ async function run(command){
+  tracker.begin(command);
+  const result=await worker.submit(command);
+  const before=state;
+  state=JSON.parse(result.snapshot);
+  tracker.result(command,result,before,state);
+  return result;
+ }
+ await run({kind:'snapshot'});
+ return {run,tracker,get state(){return state;}};
+}
+
+test('campaign player interrupts a live raid and forces retreat with separate guardian gestures without Draw',async t=>{
+ const p=await player(t,read('sabana714-d2-before-hyena-paid-crop-raid'));
+ const step={kind:'advance',seconds:.05,steps:2,nightFastForward:false};
+ let first,rolling=false,retreated=false,ended=false;
+ for(let i=0;i<1200&&!ended;i++){
+  const attack=chooseGuardianAttack(p.state,'campaign-hit-'+i);
+  if(attack){
+   const {value,rejection,events}=await p.run(attack);
+   assert.equal(value,true,rejection);
+   assert.equal(chooseGuardianAttack(p.state,'too-early'),null);
+   retreated||=events.some(e=>e.type==='AnimalRetreating');
+   if(!first){
+    first=attack;
+    const animal=p.state.raid.animals.find(a=>a.id===attack.targetId);
+    assert.equal(animal.magicHealth,ATTACK.profiles[animal.species].resilience-ATTACK.damage);
+    assert.equal(animal.targetId,null);
+    for(const rejected of [attack,{...attack,id:'busy'}]){
+     const duplicate=await p.run(rejected);
+     assert.equal(duplicate.value,false);
+     assert.equal(duplicate.events.length,0);
+    }
+   }
+  }
+  const r=await p.run(step);
+  rolling||=p.state.raid?.animals.some(a=>a.magicDown?.phase==='rolling')??false;
+  ended=r.events.some(e=>e.type==='RaidEnded');
+ }
+ assert(rolling&&retreated&&ended);
+ assert.deepEqual(p.tracker.snapshot().attack,{attempts:4,verified:2,rejected:2,errors:0});
+ assert(!p.tracker.complete(p.state));
+});
+
+test('campaign player requires a charge, consumes it once and cannot certify a seeded charge as earned',async t=>{
+ const save=read('sabana712-campaign-home');
+ assert.equal(chooseAwakening(save,'empty'),null);
+ const empty=await player(t,save);
+ const rejected=await empty.run({kind:'bless',id:'too-early',targetId:save.plants[0].id});
+ assert.equal(rejected.value,false);
+ assert.equal(empty.tracker.snapshot().awakening.rejected,1);
+ // Isolated input for the command contract. The campaign never injects a charge.
+ save.awakenings.progress=AWAKENINGS.maximum;
+ const p=await player(t,save);
+ const bless=chooseAwakening(p.state,'ready');
+ const before=p.state;
+ const r=await p.run(bless);
+ assert.equal(r.value,true,r.rejection);
+ assert.equal(chooseAwakening(p.state,'spent'),null);
+ const again=await p.run(bless);
+ assert.equal(again.value,false);
+ const metrics=p.tracker.snapshot();
+ assert.equal(metrics.earned,0);
+ assert.deepEqual(metrics.awakening,{attempts:2,verified:1,rejected:1,errors:0});
+ assert(!p.tracker.complete(p.state));
+ const resumed=createMechanicsTracker(metrics);
+ assert.throws(()=>resumed.result(bless,r,before,p.state),/repeated campaign event/);
+});
