@@ -32,6 +32,9 @@ export function prepareWorkerCheckpoint(result,{slotId,policy,savedAt}){
  const flight=checkpoint?.raidFlight;
  const state=physical||encounterHome||flight||checkpoint?.shiftReturns?deserializeConfirmedState(result.snapshot):deserialize(result.snapshot);
  if(state.slotId!==slotId)throw Error('Worker checkpoint slot mismatch');
+ // Validate the actual disk state, including the landing marker when a
+ // worker is returning while an animal is still falling or rolling.
+ if(physical)state.workerPhysicsCheckpoint=physical;
  if(checkpoint?.civilFarmGate!==undefined){
   if(physical)throw Error('Civil Farm gate cannot store beast physics');
   validateNativeCivilFarmGateCheckpoint(state,checkpoint.civilFarmGate);
@@ -67,8 +70,8 @@ export function prepareWorkerCheckpoint(result,{slotId,policy,savedAt}){
   if(flight.farmStop)delete worker.nativeFarmFlightSample;
   validateSnapshot(state);
  }
- if(physical){if(state.pauses.includes('campaign-cinematic'))return {saved:false,reason:'physics-active',sequence:result.sequence};state.workerPhysicsCheckpoint=physical;}
- else if(!confirmedStateSaveAvailable(state))throw Error('Worker checkpoint is not restorable');
+ if(physical&&state.pauses.includes('campaign-cinematic'))return {saved:false,reason:'physics-active',sequence:result.sequence};
+ if(!physical&&!confirmedStateSaveAvailable(state))throw Error('Worker checkpoint is not restorable');
  validateRaidWaitBindings(state,result.raidWaitBindings);
  state.workerRaidWaitBindings=structuredClone(result.raidWaitBindings);
  if(checkpoint)state.workerNativeAuthorityCheckpoint=structuredClone(checkpoint);

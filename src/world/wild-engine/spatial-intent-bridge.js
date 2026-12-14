@@ -71,7 +71,7 @@ import {nativeEntityNumericId as numericId} from '../native-entity-id.js';
 import {copyNativeGatePresentation,sameNativeGatePresentations,sampleNativeGateOpening} from '../native-gate-presentation.js';
 import {centerGeometry,centerServicePoint,centerDeliveryPoint} from '../centers.js';
 import {contractExpired,PROFILES} from '../../simulation/workforce.js';
-import {emit,observeGameEvents,idleFarmAnchor,repairCost,prepareHarvestConsequence,harvestConsequenceCurrent,projectNativeHarvestConsequence,prepareNativeCratePickup,projectNativeCratePickup,prepareNativeStationaryTaskConsequence,projectNativeStationaryTaskConsequence,prepareCrateDeliveryConsequence,crateDeliveryConsequenceCurrent,projectNativeCrateDeliveryConsequence,projectNativeHomeRouteExecution,projectNativeFarmArrivalRouteExecution} from '../../simulation/game.js';
+import {spellAt,emit,observeGameEvents,idleFarmAnchor,repairCost,prepareHarvestConsequence,harvestConsequenceCurrent,projectNativeHarvestConsequence,prepareNativeCratePickup,projectNativeCratePickup,prepareNativeStationaryTaskConsequence,projectNativeStationaryTaskConsequence,prepareCrateDeliveryConsequence,crateDeliveryConsequenceCurrent,projectNativeCrateDeliveryConsequence,projectNativeHomeRouteExecution,projectNativeFarmArrivalRouteExecution} from '../../simulation/game.js';
 import {nativeIdleStrollLiveState,nativeIdleStrollSavedState,nativeIdleStrollShiftEnded,nativeIdleStrollRestoreState as restoredStrollGameState} from '../native-idle-stroll-state.js';
 import {BALANCE} from '../../simulation/balance.js';
 import {activeCrops} from '../../simulation/active-crops.js';
@@ -7285,13 +7285,9 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     return count?Array.from(new Float64Array(wasm.memory.buffer,
       wasm.nav_intent_wall_opportunity_candidates_ptr(),count)):[];
   };
-  const prepareAttackTransients=(state,animal,successor=false)=>{
-    // Shield borders and introductory crop quotas alter interaction geometry
-    // and eligibility. Keep those cases on the established selector until the
-    // corresponding confirmed facts are projected into the native index.
-    if(state.raid.introCropLimit!==undefined&&!successor||
-      state.spells.some(spell=>spell.kind==='shield'&&spell.remaining>0))
-      return null;
+  const prepareAttackTransients=(state,animal,nativeBody=false)=>{
+    const shield=state.spells.some(spell=>spell.kind==='shield'&&spell.remaining>0);
+    if(!nativeBody&&(state.raid.introCropLimit!==undefined||shield))return null;
     session.actorSectorRevision({worker:false,species:animal.species});
     const blockers=actorBlockers(state,animal,false);
     // Physical bodies and reserved future attack sites are different facts.
@@ -7307,11 +7303,13 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
       other.targetId&&!other.targetId.startsWith('center-')&&
       !['gone','retreating','waiting'].includes(other.status))
       .map(other=>numericId(other.targetId));
-    // Under the introductory limit, spare every crop that the existing
-    // game rule protects. The planner still chooses among eligible sites.
-    if(successor&&state.raid.introCropLimit!==undefined&&
-       (state.raid.introCropsDestroyed??0)>=state.raid.introCropLimit){
-      for(const crop of activeCrops(state.plants))if(!canAttackCrop(state,crop))reservedTargets.push(numericId(crop.id));
+    // Ordinary crop sites exclude only protected plants. The shield's
+    // polygon still blocks routes, and existing contacts retain their edge.
+    if(shield||state.raid.introCropLimit!==undefined){
+      for(const crop of activeCrops(state.plants)){
+        if(canAttackCrop(state,crop)&&!(shield&&spellAt(state,'shield',crop)))continue;
+        reservedTargets.push(numericId(crop.id));
+      }
     }
     const blockerPtr=wasm.nav_intent_attack_blockers_ptr(blockers.length);
     if(!blockerPtr&&blockers.length)
@@ -7347,7 +7345,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     // The waiting-body crop search needs its intact center for approach pacing.
     // When no crop remains, the raid selector can proceed to the existing retreat.
     if((waveWait||finished)&&!paceCenter&&!activeCrops(state.plants).some(crop=>canAttackCrop(state,crop)))return null;
-    const transient=prepareAttackTransients(state,animal,!!finished||!!birth);
+    const transient=prepareAttackTransients(state,animal,!!(finished||birth||waveWait||interruption||waveBody));
     if(!transient)return null;
     const plan=interruption?wasm.nav_animal_plan_guardian_crop:waveBody?wasm.nav_animal_plan_wave_birth_crop:waveWait?wasm.nav_animal_plan_wave_wait_crop:
       birth?wasm.nav_animal_plan_flight_crop:finished?wasm.nav_animal_plan_finished_crop:wasm.nav_intent_plan_attack_crop;

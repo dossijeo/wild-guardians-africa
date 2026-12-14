@@ -1766,6 +1766,58 @@ test('a wounded worker gets home while the animal rechecks its approach after lo
  assert(!events.some(e=>e.type==='WorkerHit'&&e.targetId===hit.targetId));
 });
 
+test('a live shield leaves other crop sites available to the wave',{timeout:240000},async t=>{
+ const snapshot=disk('sabana712-shield-return');
+ const open=s=>openCampaignWorker({...savedNativeAuthorityOptions(s),authoredCenterTemplates:true});
+ let {submit,dispose}=await open(snapshot);
+ t.after(()=>dispose());
+ let wounded,returned=false,saved=false,activeAtHit=false;
+ const hits=new Set();
+ const start=JSON.parse(snapshot);
+ for(let i=1;i<=180;i++){
+  const result=await submit({...step,steps:10,nightFastForward:true});
+  const state=JSON.parse(result.snapshot);
+  for(const key of result.residency.missing)await submit({kind:'addChunk',key});
+  const active=state.spells.some(q=>q.kind==='shield'&&q.remaining>0);
+  for(const e of result.events){
+   if(e.type==='AnimalLogicalHit'){
+    if(active)activeAtHit=true;
+    assert(!hits.has(e.attackId));
+    hits.add(e.attackId);
+   }
+   if(e.type==='WorkerHit'&&!e.collision)wounded=e.targetId;
+  }
+  if(!state.raid&&i>4){
+   assert(returned&&saved&&activeAtHit);
+   assert.equal(active,false);
+   assert.equal(result.events.filter(e=>e.type==='RaidEnded').length,1);
+   return;
+  }
+  if(i%2===0&&(!wounded||saved)){
+   const attack=chooseGuardianAttack(state,'assist-'+i);
+   if(attack)await submit(attack);
+  }
+  if(i===12){
+   const shield=await submit({kind:'castShield',x:104,z:15,id:'shield-crop'});
+   assert.equal(shield.value,true);
+  }
+  if(wounded&&active&&!saved){
+   const cut=await submit({kind:'snapshot',nativeAuthorityCheckpoint:true,physicsCheckpoint:'encoded'});
+   const save=prepareWorkerCheckpoint(cut,{slotId:start.slotId,savedAt:1,policy:{nativeAuthority:true,physics:true}});
+   if(save.saved){
+    assert(save.state.workerPhysicsCheckpoint);
+    assert(save.state.raid.animals.some(a=>a.magicDown?.phase==='rolling'));
+    assert.equal(save.state.workers.find(w=>w.id===wounded).hits,1);
+    dispose();
+    ({submit,dispose}=await open(JSON.stringify(save.state)));
+    saved=true;
+   }
+  }
+  if(saved&&state.workers.every(w=>w.status==='home'))returned=true;
+ }
+ assert.fail('raid did not finish');
+});
+
 async function paidDelivery(t,count,workers=1,idle=false){
  const {submit,snapshot,client}=await simulationWorker(t,disk('sabana714-d3-before-paid-harvest'));
  await submit({kind:'setNavigationView',view:savedNativeAuthorityOptions(snapshot).navigationView});
