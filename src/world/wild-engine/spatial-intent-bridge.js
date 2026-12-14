@@ -5727,8 +5727,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
   }
   function captureCivilFarmGateCut(worker,settledGate){
     const execution=nativeFarmArrivalRouteExecution(worker.id),gates=owningState.structures.filter(isActiveGateMechanism);
-    if(!execution?.binding.gateIds.length||execution.executedThrough!==owningState.elapsed||execution.arrived||
-       gates.length>1024)return null;
+    if(!execution?.binding.gateIds.length||execution.executedThrough!==owningState.elapsed||execution.arrived)return null;
     const owners=new Map(gates.map(gate=>[numericId(gate.id),gate])),reserved=new Set(execution.binding.gateIds);
     if(execution.binding.gateIds.some(id=>!owners.has(id)))return null;
     for(const [id,gate] of owners)if(gate.status!=='intact'||gate.hp!==gate.maxHp||gate.wallPresentation||

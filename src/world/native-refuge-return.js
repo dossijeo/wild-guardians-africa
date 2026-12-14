@@ -26,7 +26,7 @@ export function nativeDesertRefugeLayout(state){
   if(state.biome!=='desierto'||!state.structures.some(structure=>structure.kind==='center')||
      state.structures.some(structure=>structure.kind!=='center'&&structure.kind!=='wall'))return null;
   const gates=state.structures.filter(isActiveGateMechanism);
-  if(gates.length>1024||gates.some(gate=>gate.status!=='intact'||gate.hp!==gate.maxHp||
+  if(gates.some(gate=>gate.status!=='intact'||gate.hp!==gate.maxHp||
      !nativeGateModelId(gate.material)||!validGateOpening(gate.gateOpen)))return null;
   return {gates};
 }
@@ -40,6 +40,18 @@ export function validCheckpointGateOpening(gate){
     id(actorNumber(gate.id))&&validGateOpening(gate.opening);
 }
 
+// The format dictates whether a list may be empty. A motion transaction
+// need not move all the gates present in the world.
+export function validCheckpointGateList(rows,minimum=1,accept=null){
+  if(!Array.isArray(rows)||rows.length<minimum)return false;
+  const seen=new Set();
+  for(const row of rows){
+    if(!validCheckpointGateOpening(row)||seen.has(row.id)||accept&&!accept(row))return false;
+    seen.add(row.id);
+  }
+  return true;
+}
+
 export function sameCheckpointGateOpenings(gates,checkpoint){
   const saved=checkpointGateOpenings(checkpoint);
   return gates.length===saved.length&&gates.every((gate,i)=>gate.id===saved[i].id&&gate.gateOpen===saved[i].opening);
@@ -51,8 +63,7 @@ export function refugeGateFields(gates){
 }
 
 export function copyClosingGateCut(gates,at,motors){
-  if(!Array.isArray(gates)||!gates.length||gates.length>1024||!gates.every(validCheckpointGateOpening)||
-     new Set(gates.map(row=>row.id)).size!==gates.length||
+  if(!validCheckpointGateList(gates)||
      !Number.isFinite(at)||at<0||!Array.isArray(motors)||!motors.length||motors.length>gates.length)
     throw Error('Invalid saved refuge gate motors');
   const owners=new Map(gates.map(row=>[row.id,row.opening]));
@@ -76,8 +87,7 @@ export function copyRefugeReturnCheckpoint(value){
      !Number.isSafeInteger(contractDay)||contractDay<0||
      ![personId,centerId,villageId].every(key=>typeof key==='string'&&key.length>0)||
      (version===1?gates!==undefined||gate!==undefined&&!validCheckpointGateOpening(gate):
-       gate!==undefined||!Array.isArray(gates)||gates.length<(version===3?1:2)||gates.length>1024||
-       !gates.every(validCheckpointGateOpening)||new Set(gates.map(row=>row.id)).size!==gates.length)||
+       gate!==undefined||!validCheckpointGateList(gates,version===3?1:2))||
      version!==3&&(at!==undefined||motors!==undefined))
     throw TypeError('Invalid native refuge return checkpoint');
   const copyGate=({id,opening})=>Object.freeze({id,opening});

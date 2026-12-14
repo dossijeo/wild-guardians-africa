@@ -2,7 +2,7 @@ import {copyFarmStopCut} from './native-raid-flight-checkpoint.js';
 import {nativeFarmArrivalExecutionState} from '../world/native-farm-arrival-state.js';
 import {nativeEntityNumericId} from '../world/native-entity-id.js';
 import {isActiveGateMechanism,nativeGateModelId} from '../world/gate-passages.js';
-import {sameCheckpointGateOpenings,validCheckpointGateOpening} from '../world/native-refuge-return.js';
+import {sameCheckpointGateOpenings,validCheckpointGateList} from '../world/native-refuge-return.js';
 
 const poseKeys=['x','z','yaw','runPhase','walkPhase','carryPhase','runRemaining'];
 const validWorkerId=id=>typeof id==='string'&&/^worker-[1-9]\d*$/.test(id)&&Number.isSafeInteger(Number(id.slice(7)));
@@ -11,8 +11,7 @@ export function copyNativeCivilFarmGateCheckpoint(value){
  const {version,workerId,at,pose,gates,program}=value??{};
  if(version!==1||!validWorkerId(workerId)||!Number.isFinite(at)||at<0||
     !pose||!poseKeys.every(key=>Number.isFinite(pose[key]))||poseKeys.slice(3).some(key=>pose[key]<0)||
-    !Array.isArray(gates)||!gates.length||gates.length>1024||!gates.every(validCheckpointGateOpening)||
-    new Set(gates.map(gate=>gate.id)).size!==gates.length)
+    !validCheckpointGateList(gates))
   throw Error('Invalid civil Farm gate checkpoint');
  const cut=copyFarmStopCut(program,at,undefined,gates);
  return {version,workerId,at,pose:Object.fromEntries(poseKeys.map(key=>[key,pose[key]])),
