@@ -15,6 +15,13 @@ const singleRaid=process.argv.includes('--two-gates')?'gates':process.argv.inclu
 const campaign=process.argv.includes('--after-shift')?'shift':process.argv.includes('--evacuation')?'evacuation':process.argv.includes('--campaign');
 const fixture=singleRaid==='gates'?'gran-rio712-two-gates-before-first-night':barriers==='slope'?'sabana714-d1-two-paid-workers-before-home':carry?'desierto-carry-moving-gate':campaign==='shift'?'sabana712-after-shift':campaign==='evacuation'?'sabana712-cargo-evacuation':campaign?'sabana712-wave-awakening':civil||shield==='civil'?'sabana714-d3-before-paid-harvest':shield===true?'sabana714-d2-before-hyena-paid-crop-raid':singleRaid?'manglares712-estuary-crop-gate':task==='water'?'manglares712-mid-water':task==='harvest'?'sabana714-mid-harvest':workerWorld||workerRoute?'manglares712-civil-farm-palisade':barriers?'desierto712-two-crops-prehire':'gran-rio712-pressure-center-strike';
 let snapshot=gunzipSync(readFileSync('tests/fixtures/'+fixture+'.json.gz')).toString();
+if(singleRaid==='gates'&&process.argv.includes('--damaged')){
+ const {hitStructure}=await import('../../src/simulation/rules.js');
+ const {deserialize,serialize}=await import('../../src/persistence/snapshots.js');
+ const game=deserialize(snapshot),gate=game.structures.find(s=>s.gate);
+ if(!hitStructure(gate,gate.hp-40,game.elapsed,game))throw Error('Missing gate damage');
+ snapshot=serialize(game);
+}
 if(process.argv.includes('--grounded')){
  const {openCampaignWorker}=await import('./campaign-worker.mjs');
  const {savedNativeAuthorityOptions}=await import('../../src/simulation/native-authority-checkpoint.js');

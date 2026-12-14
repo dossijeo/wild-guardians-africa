@@ -1795,7 +1795,7 @@ export function nativeShelteredSolidWallTarget(state,animal,target){
 export function nativePalisadeApproachAfterSolidWall(state,animal){
  const target=state.structures.find(s=>s.id===animal?.targetId&&s.kind==='wall'&&s.material==='empalizada'&&s.status==='intact'&&
    (s.gate?s.gateOpen===0:nativeShelteredSolidWallTarget(state,animal,s)));
- if(!target||animal.status!=='walking'||animal.hitsRemaining!==1||animal.reservation!=='structure:'+target.id||
+ if(!target||animal.status!=='walking'||!(animal.hitsRemaining>0)||animal.reservation!=='structure:'+target.id||
     state.raid?.reservations?.[animal.reservation]!==animal.id)return null;
  const index=state.events.findLastIndex(e=>e.type==='AnimalLogicalHit'&&e.attackId===animal.attackId);
  const hit=state.events[index],damage=state.events[index-1],wall=hit&&state.structures.find(s=>s.id===hit.targetId);
@@ -1818,7 +1818,7 @@ export function nativeShelteredSolidWallCollapseHit(state,animal,wall,hit,damage
 }
 function palisadeCollapseHit(state,animal,wall,hit,damage){
  if(!state.workers.every(shelteredWorker)||wall?.kind!=='wall'||
-    wall.material!=='empalizada'||!animal.hitApplied||![0,1].includes(animal.hitsRemaining)||
+    wall.material!=='empalizada'||!animal.hitApplied||!Number.isInteger(animal.hitsRemaining)||animal.hitsRemaining<0||
     hit?.type!=='AnimalLogicalHit'||hit.attackId!==animal.attackId||hit.targetId!==wall.id||
     hit.species!==animal.species||hit.simulationTime>state.elapsed||
     hit.presentation?.target?.kind!=='wall'||hit.presentation.target.gate!==wall.gate||hit.presentation.shield!==null||
@@ -1831,26 +1831,27 @@ function palisadeCollapseHit(state,animal,wall,hit,damage){
  return wall.status==='ruined'&&wall.hp===0&&state.events.some(event=>event.type==='StructureRuined'&&
    event.targetId===wall.id&&event.simulationTime>hit.simulationTime&&event.simulationTime<=state.elapsed);
 }
+function collapsedGateImpact(state,animal,terminal){
+ if(!shelteredBarrierActor(state,animal)||terminal&&(!animal.hitApplied||animal.hitsRemaining!==0))return null;
+ const spawn=state.events.findLast(e=>e.type==='RaidSpawned');
+ if(spawn?.raidFacts?.id!==state.raid.id||!spawn.raidFacts.actors.some(row=>row.id===animal.id&&row.species===animal.species))return null;
+ const index=state.events.findLastIndex((event,i)=>event.type==='AnimalLogicalHit'&&event.presentation?.target?.gate&&
+   event.simulationTime>=spawn.simulationTime&&state.events[i-1]?.animalId===animal.id);
+ const hit=state.events[index];
+ if(!hit)return null;
+ const gate=state.structures.find(s=>s.id===hit.targetId);
+ if(!gate?.gate||gate.gateOpen!==0)return null;
+ const last=animal.attackId===hit.attackId;
+ if(terminal&&!last)return null;
+ if(!terminal&&(animal.hitsRemaining===0?last:!last&&!animal.targetId))return null;
+ const source=terminal?animal:{...animal,attackId:hit.attackId,hitApplied:true};
+ return palisadeCollapseHit(state,source,gate,hit,state.events[index-1])?{gate,hit}:null;
+}
 export function nativePalisadeTerminalGate(state,animal){
- if(!shelteredBarrierActor(state,animal)||animal.hitsRemaining!==0)return null;
- const gates=state.structures.filter(row=>row.gate);
- const gate=gates[0];
- if(gates.length!==1||gate.gateOpen!==0||!['collapsing','ruined'].includes(gate.status))return null;
- const index=state.events.findLastIndex(event=>event.type==='AnimalLogicalHit'&&event.attackId===animal.attackId&&event.targetId===gate.id);
- return palisadeCollapseHit(state,animal,gate,state.events[index],state.events[index-1])?gate:null;
+ return collapsedGateImpact(state,animal,true)?.gate??null;
 }
 export function nativePalisadeGateImpact(state,animal){
- if(!shelteredBarrierActor(state,animal))return null;
- const [gate,...others]=state.structures.filter(row=>row.gate);
- if(!gate||others.length||gate.gateOpen!==0||!['collapsing','ruined'].includes(gate.status))return null;
- const spawn=state.events.findLast(e=>e.type==='RaidSpawned');
- if(spawn?.raidFacts?.id!==state.raid.id||!spawn.raidFacts.actors.some(row=>row.id===animal.id&&row.species===animal.species&&row.hitsRemaining===2))return null;
- const index=state.events.findLastIndex(e=>e.type==='AnimalLogicalHit'&&e.targetId===gate.id&&e.simulationTime>=spawn.simulationTime);
- const hit=state.events[index];
- if(!hit||(animal.hitsRemaining===1&&animal.attackId!==hit.attackId&&!animal.targetId)||
-    (animal.hitsRemaining===0&&animal.attackId===hit.attackId))return null;
- const predecessor={...animal,attackId:hit.attackId,hitApplied:true};
- return palisadeCollapseHit(state,predecessor,gate,hit,state.events[index-1])?{gate,hit}:null;
+ return collapsedGateImpact(state,animal,false);
 }
 function shelteredGateRaidWorker(state,animal,terminalGate=null){
  const raid=state.raid,worker=nativeShelterWitness(state);

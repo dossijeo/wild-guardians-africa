@@ -2254,6 +2254,7 @@ export function advanceReal(s,seconds,nav,options={}) {
             ...(continuedSubstep&&budget<remainingBeforeSubstep-1e-9?{substepTailSeconds:budget}:{})};
           if(onClockSegment&&s.elapsed>start)onClockSegment({start,end:s.elapsed,realDuration:(s.elapsed-start)/speed,rate:speed});
           if(onTick)onTick();
+          if(!result)return finishCarryRaid()??(left>1e-9?advanceReal(s,left,nav,options):undefined);
           return {centerMotionPublication:result,remainingSeconds:left>1e-9?left:0,
             ...(substepTail>1e-9?{substepTailSeconds:substepTail}:{})};
         });

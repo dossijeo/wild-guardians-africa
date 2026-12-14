@@ -87,7 +87,7 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
  let latest;
  async function inspect(){
   const p=await gpu.inspect(),draw=p.drawExecution?.consumer;
-  latest={actors:p.actors,...(carry||typeof campaign==='string'?{crates:p.crates}:{}),...(shield?{effects:p.agricultureVfx?.active}:{}),...(shield==='civil'?{workers:p.workers}:{}),...(workerWorld?{workers:p.workers,observedGates:p.settlements?.observedGates,wallCount:p.settlements?.walls,workerStatus:state.workers[0]?.status,gate:state.structures.find(s=>s.gate)?.gateOpen}:{}),...(barriers?{sceneSequence:p.state?.sequence,plants:p.crops?.confirmedPlants,walls:p.settlements?.walls,selectable:p.settlements?.selectableReady,wallTextured:p.settlements?.wallTextured}:{}),draw:draw?.frameTime,motion:draw?.observedTime,observedBindings:draw?.observedBindings,bindings:draw?.clockBindings,vendor:draw?.adapterInfo?.vendor,gpuErrors:draw?.gpuErrors};
+  latest={actors:p.actors,...(singleRaid==='gates'?{visibleRuins:p.visibleRuins,selectable:p.settlements?.selectableReady,sceneSequence:p.state?.sequence}:{}),...(carry||typeof campaign==='string'?{crates:p.crates}:{}),...(shield?{effects:p.agricultureVfx?.active}:{}),...(shield==='civil'?{workers:p.workers}:{}),...(workerWorld?{workers:p.workers,observedGates:p.settlements?.observedGates,wallCount:p.settlements?.walls,workerStatus:state.workers[0]?.status,gate:state.structures.find(s=>s.gate)?.gateOpen}:{}),...(barriers?{sceneSequence:p.state?.sequence,plants:p.crops?.confirmedPlants,walls:p.settlements?.walls,selectable:p.settlements?.selectableReady,wallTextured:p.settlements?.wallTextured}:{}),draw:draw?.frameTime,motion:draw?.observedTime,observedBindings:draw?.observedBindings,bindings:draw?.clockBindings,vendor:draw?.adapterInfo?.vendor,gpuErrors:draw?.gpuErrors};
   return latest;
  }
  try{
@@ -392,6 +392,8 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
     throw Error('Unexpected shield outcome '+JSON.stringify({errors,hits}));
    return {cast:cast.elapsed,active,[divert?'unprotected':'absorbed']:hits.map(e=>e.simulationTime),after,replacement,final:latest,errors};
   }
+  const damaged=singleRaid==='gates'&&state.structures.find(s=>s.gate)?.hp===40;
+  if(damaged)await until(()=>state.structures.some(s=>s.gate&&s.status==='collapsing'));
   const actorCount=singleRaid?1:state.raid.animals.length;
   await until(()=>state.elapsed>=first.elapsed+.4&&(!singleRaid||state.raid?.animals.length===actorCount));
   const pause=await runtime.submit({kind:'pause',reason:'menu'});
@@ -417,6 +419,7 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
    const {at}=replacement;
    await until(async()=>{
     const p=await inspect();
+    if(damaged&&events.some(e=>e.type==='RaidEnded'))return !p.actors.count&&p.draw?.elapsed>=at;
     return p.actors?.observation?.count===actorCount&&p.actors.visible===actorCount&&p.actors.programs>0&&
      p.observedBindings>0&&p.motion?.elapsed>=at&&p.draw?.elapsed>=at;
    });
@@ -424,7 +427,7 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
   }
   await until(async()=>{
    const p=await inspect();
-   return p.motion?.elapsed>pause.elapsed&&p.actors.programs>0;
+   return damaged&&events.some(e=>e.type==='RaidEnded')||p.motion?.elapsed>pause.elapsed&&p.actors.programs>0;
   });
   const moving=latest;
   await until(()=>events.some(e=>e.type==='RaidEnded'));
@@ -441,6 +444,7 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
   }
   await until(async()=>{
    const p=await inspect();
+   if(damaged&&(!p.selectable||!p.visibleRuins?.includes(state.structures.find(s=>s.gate).id)||p.sceneSequence<stopped.sequence))return false;
    return p.actors.count===0&&p.motion?.sequence===p.actors.observation.serial&&
     p.motion.elapsed===stopped.elapsed&&p.draw?.elapsed===stopped.elapsed&&p.observedBindings===0;
   });
@@ -448,7 +452,11 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
   const targets=events.filter(e=>e.type==='AnimalLogicalHit').map(e=>e.targetId);
   if(singleRaid==='gates'){
    const [target,peer]=state.structures.filter(s=>s.gate);
-   if(targets.some(id=>id!==target.id)||target.hp!==80||peer.hp!==60||peer.gateOpen!==0||state.structures[0].hp!==600||
+   const outcome=damaged?
+    target.hp===0&&target.status==='ruined'&&events.filter(e=>e.type==='StructureRuined'&&e.targetId===target.id).length===1&&
+     targets[0]===target.id&&state.structures.some(s=>s.id===targets[1]&&!s.gate&&s.kind==='wall'&&s.hp===s.maxHp-20):
+    target.hp===80&&targets.every(id=>id===target.id);
+   if(!outcome||peer.hp!==60||peer.gateOpen!==0||state.structures[0].hp!==600||
       new Set(events.filter(e=>e.type==='AnimalLogicalHit').map(e=>e.attackId)).size!==2)
     throw Error('Incorrect gate attack '+JSON.stringify(targets));
   }else if(singleRaid&&(!state.plants.some(p=>p.id===targets[0]&&!p.alive)||targets[1]!==state.structures[0].id||

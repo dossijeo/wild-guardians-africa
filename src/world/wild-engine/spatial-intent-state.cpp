@@ -1763,7 +1763,6 @@ static const NativeAnimalStrike* farmBirthGetUpStrike(const IntentState& s,const
 #include "spatial-gate-mechanism.h"
 #include "spatial-gate-sweep.h"
 static bool shelteredAttackPalisade(const IntentState& s,uint64_t target,uint64_t mechanism){
- if(s.gates.size()!=1)return false;
  const auto gate=s.gates.find(target);
  return gate!=s.gates.end()&&gate->second.mesh&&gate->second.mesh->id==2&&gate->second.status==0&&
    gate->second.mechanism==mechanism&&gate->second.target==0&&gateOpening(gate->second,s.effectiveTime)==0;

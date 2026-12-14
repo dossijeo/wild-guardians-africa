@@ -777,15 +777,24 @@ test('a change of direction at a shield preserves the pending crop and the four 
  assert(cleared);
 });
 
-for(const [peer,legacy] of [[false,false],[true,false],[false,true]])test('the first raid attacks its chosen palisade '+(legacy?'from a pre-pressure plan':peer?'with an unrelated closed gate':'with no other gate'),{timeout:90000},async t=>{
+for(const [peer,legacy,hp=120] of [[false,false],[true,false],[false,true],[false,false,60],[true,false,60],[false,false,40],[true,false,40]])
+test('the first raid attacks its chosen palisade at '+hp+' HP '+(legacy?'from a pre-pressure plan':peer?'with an unrelated closed gate':'with no other gate'),{timeout:90000},async t=>{
  const source=disk(peer?'gran-rio712-two-gates-before-first-night':'gran-rio712-direct-palisade-before-night');
  const initial=JSON.parse(source);
  if(legacy)for(const key of ['pressureVersion','pressureFacts','waves','actors'])delete initial.nightPlan[key];
- const text=JSON.stringify(initial),gates=initial.structures.filter(s=>s.gate),[target,other]=gates;
+ const gates=initial.structures.filter(s=>s.gate),[target,other]=gates;
  assert.equal(gates.length,peer?2:1);
  assert.equal(target.hp,120);
  if(peer)assert.deepEqual(initial.ledger.entries['second-gate'],{n:'-10',d:'1'});
- const hits=new Set();
+ let text=JSON.stringify(initial);
+ if(hp!==target.hp){
+  const {hitStructure}=await import('../src/simulation/rules.js');
+  const {deserialize,serialize}=await import('../src/persistence/snapshots.js');
+  const game=deserialize(text);
+  assert(hitStructure(game.structures.find(s=>s.id===target.id),target.hp-hp,game.elapsed,game));
+  text=serialize(game);
+ }
+ const hits=new Set(),ruins=[];
  let worker=await simulationWorker(t,text),saved=false;
  for(let i=0;i<80;i++){
   const out=await worker.submit({...step,steps:16});
@@ -796,12 +805,18 @@ for(const [peer,legacy] of [[false,false],[true,false],[false,true]])test('the f
    assert.equal(untouched.gateOpen,0);
    assert.equal(untouched.hp,other.hp);
   }
+  for(const event of out.events)if(event.type==='StructureRuined')ruins.push(event.targetId);
   for(const event of out.events)if(event.type==='AnimalLogicalHit'){
-   assert.equal(event.targetId,target.id);
+   if(hp===40&&hits.size===1){
+    const wall=initial.structures.find(s=>s.id===event.targetId);
+    assert(wall?.kind==='wall'&&!wall.gate);
+    assert.equal(state.structures.find(s=>s.id===wall.id).hp,wall.hp-20);
+   }else assert.equal(event.targetId,target.id);
    assert(event.attackId&&!hits.has(event.attackId));
    hits.add(event.attackId);
   }
-  assert.equal(state.structures.find(s=>s.id===target.id).hp,120-20*hits.size);
+  const gate=state.structures.find(s=>s.id===target.id);
+  assert.equal(gate.hp,ruins.length?0:Math.max(20,hp-20*hits.size));
   if(!saved&&hits.size===1){
    const cut=await worker.submit({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true});
    const checkpoint=prepareWorkerCheckpoint(cut,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:1});
@@ -813,6 +828,8 @@ for(const [peer,legacy] of [[false,false],[true,false],[false,true]])test('the f
   if(out.events.some(e=>e.type==='RaidEnded')){
    assert(saved);
    assert.equal(hits.size,2);
+   assert.equal(gate.status,hp===120?'intact':'ruined');
+   assert.deepEqual(ruins,hp===120?[]:[target.id]);
    assert.equal(state.structures[0].hp,initial.structures[0].hp);
    return;
   }
