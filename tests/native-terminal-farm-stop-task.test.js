@@ -3,6 +3,7 @@ import test from 'node:test';
 import {MessageChannel} from 'node:worker_threads';
 import {createSpatialCampaignOpening} from '../tools/experiments/spatial-campaign-opening.mjs';
 import {plant} from '../src/simulation/game.js';
+import {waterPlant} from '../src/simulation/crops.js';
 import {captureNativeRoutePickFrame} from '../src/rendering/native-route-pick-frame.js';
 import {floorFloat32} from '../src/float32-time.js';
 import {stop24ProjectionMatches,stopFields} from '../src/world/native-stop24-task-recovery.js';
@@ -11,14 +12,19 @@ import {fixture,flush} from './helpers/remote-webgpu-fixture.js';
 
 for(const retireFirst of [false,true])test(`terminal Stop24 replaces the drawn worker with Task14 pending (${retireFirst?'endpoint first':'hold first'})`,{timeout:30000},async()=>{
  const {state,nav,dispose}=await createSpatialCampaignOpening();
+ let plantPoint;
  try{
   const center=state.structures.find(item=>item.kind==='center');
   state.tutorial.step='plant';
-  assert(plant(state,'first-native-crop','platano',center.x+4,center.z-7,nav));
+  // An unwatered first crop would assign Task directly and never stop Farm.
+  assert(plant(state,'seed-watered','platano',center.x+4,center.z-7,nav));
+  assert(waterPlant(state.plants.at(-1)));
+  plantPoint={x:center.x+7,z:center.z-7};
  }finally{dispose();}
  let release,stop,successor;
  const ready=new Promise(resolve=>release=resolve);
- const f=await nativeProductionAuthority(state,{nativeWorkerLifecycle:true,
+ const chunkKeys=Array.from({length:25},(_,i)=>[i%5,Math.floor(i/5)-2].join(','));
+ const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,
   onReady(record){if(stop&&!successor&&record.kind==='task-start'){successor=record;return ready;}},
   onCommit(_record,data){stop??=data.nativeFarmArrivalStopBinding;}});
  const ports=new MessageChannel();
@@ -27,9 +33,12 @@ for(const retireFirst of [false,true])test(`terminal Stop24 replaces the drawn w
   f.command({kind:'setNavigationView',view:{bounds:[24,-48,144,48],eye:{x:76,z:30},target:{x:75,z:-4}}});
   f.command({kind:'openInitialHiring'});
   f.command({kind:'hire',id:'savanna-moving-hire',selection:{youngMale:1}});
+  await untilProduction(f,()=>f.records.some(r=>r.kind==='farm-arrival'&&r.committed));
+  const planted=await f.command({kind:'plant',id:'first-native-crop',species:'platano',...plantPoint});
+  assert.equal(planted.value,true,planted.rejection);
   async function advance(steps){
    const result=await f.command({kind:'advance',seconds:.05,steps,nightFastForward:false});
-   for(const key of result.residency?.missing??[])f.command({kind:'addChunk',key});
+   assert.deepEqual(result.residency?.missing??[],[]);
    await f.present();
    return f.snapshot();
   }

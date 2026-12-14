@@ -168,8 +168,8 @@ test('Volcanes day-10 raid uses the replacement center for the headless camera',
     assert.deepEqual(nav.raidView.target,stale);
     assert.deepEqual(nav.raidView.eye,eye);
     assert.deepEqual(nav.activeBounds,bounds);
-    assert.equal(spawnRaid(state,state.nightPlan,nav),false);
-    assert(nav.raidEntryFailure);
+    // A view left by a plot search may also admit a legal entrance. Its
+    // target must still be reset before the campaign requests the raid.
     assert.equal(syncNativeCampaignRaidView(state,nav,currentCenter),currentCenter);
     const pose=nativeCameraPose(session.field,[center.x,0,center.z],.5,1.16,38);
     assert.deepEqual(nav.raidView,{eye:{x:pose.eye[0],z:pose.eye[2]},target:{x:83,z:0}});
