@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { selectCharacterPreviewVariant } from '../src/rendering/character-preview-package.js';
+import { selectCharacterPreviewVariant, storedPreviewPath } from '../src/rendering/character-preview-package.js';
 import { bakedAnimationSources } from './package-baked-animations.mjs';
 
 export function packageCharacterPreviews(root) {
@@ -40,7 +40,7 @@ export function packageCharacterPreviews(root) {
       return { path, bytes: data.length, encoding: compressed ? 'gzip' : 'identity' };
     }
 
-    const preview = store([readSource(manifest.preview)], `${manifest.preview.path}.gz`, { skipIfRaw: true });
+    const preview = store([readSource(manifest.preview)], storedPreviewPath(manifest.preview.path), { skipIfRaw: true });
     if (preview) manifest.preview.stored = preview;
     for (const [name, extension] of [['bc7', '.ktx2'], ['webp', '.webp']]) {
       const variant = manifest.variants[name];

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash, webcrypto } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { readdirSync, readFileSync } from 'node:fs';
+import { storedPreviewPath } from '../src/rendering/character-preview-package.js';
 import { openCharacterPreviewStream } from '../src/rendering/character-preview-stream.js';
 
 const hash = data => createHash('sha256').update(data).digest('hex');
@@ -141,6 +142,25 @@ function packedFixture() {
   x.files.set('package.json', Buffer.from(JSON.stringify(x.manifest)));
   return x;
 }
+
+test('application gzip banks avoid HTTP gzip negotiation and still reject an inflated or redirected preview', async () => {
+  const x = packedFixture(), { path, stored } = x.manifest.preview;
+  const encoded = x.files.get(stored.path);
+  x.files.delete(stored.path);
+  stored.path = storedPreviewPath(path);
+  assert.equal(stored.path, 'preview.glb.bin');
+  x.files.set(stored.path, encoded);
+  x.files.set('package.json', Buffer.from(JSON.stringify(x.manifest)));
+  const stream = await open(x);
+  try {
+    assert.deepEqual(await stream.loadPreview(), Uint8Array.from(Buffer.alloc(300, 17)));
+    x.files.set(stored.path, Buffer.alloc(300, 17));
+    await assert.rejects(stream.loadPreview(), /exceeds limit/);
+  } finally { stream.close(); }
+  stored.path = 'other.glb.bin';
+  x.files.set('package.json', Buffer.from(JSON.stringify(x.manifest)));
+  await assert.rejects(open(x), /storage record/);
+});
 
 test('packed delivery preserves both texture formats and postpones the selected bank until hydration', async () => {
   for (const features of [[], ['texture-compression-bc']]) {

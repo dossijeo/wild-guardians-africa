@@ -15,12 +15,18 @@ function validateStored(stored, path) {
   }
 }
 
+// The Worker owns decompression. A .gz suffix makes some HTTP servers
+// advertise Content-Encoding: gzip and browsers inflate the body first.
+export const storedPreviewPath = path => path + '.bin';
+
 export function selectCharacterPreviewVariant(manifest, features) {
   if (manifest?.schemaVersion !== 1 || !/^[A-Za-z][A-Za-z0-9]*$/.test(manifest.id ?? '') || !safePath(manifest.sourceModel)) throw Error('Invalid character package manifest');
   validateFile(manifest.preview);
   if (!manifest.preview.path.endsWith('.glb')) throw Error('Invalid character preview');
   if (Object.hasOwn(manifest.preview, 'stored')) {
-    validateStored(manifest.preview.stored, `${manifest.preview.path}.gz`);
+    const {stored, path} = manifest.preview;
+    const legacy = path + '.gz';
+    validateStored(stored, stored?.path === legacy ? legacy : storedPreviewPath(path));
     if (manifest.preview.stored.encoding !== 'gzip' || manifest.preview.stored.bytes >= manifest.preview.bytes) throw Error('Invalid stored character preview');
   }
   const available = new Set(features ?? []), variants = manifest.variants;
