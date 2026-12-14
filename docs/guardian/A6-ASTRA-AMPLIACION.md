@@ -2233,3 +2233,9 @@ Se ejecutaron los ocho casos de la primera incursión sin Draw con ambos binario
 
 SHA-256 de standalone `892D6DC91DC430709278C52F77405A6502F59165866006BEFBB1FEBE2E8E1E51`, pthread `8322609ECF844D9C2195DB23C963DA101AF3F72AF752A02A41ED1EDD74AF9599` y cargador `8B09BB97E146E9BC676043B6FE9BA1B25301312CC42B5B2F39A96AEF6DED4B0D`.
 Compilación WebGPU Worker y empaquetado terminados. Se repitieron también 14 casos de portones y oleadas con standalone y seis de oleadas con pthread, todos correctos.
+
+### W146 · Tercera victoria desde el inicio sin Draw
+
+Terra arrancó el jugador de `tools/guardian/audit-astra-campaign.mjs` en la versión congelada de W128 (`207329012`). Verificados los 2.524 archivos frente al manifiesto y al archivo del commit. La partida de Sabana 712 Mapungubwe empezó a cero sin guardar ni reanudar previamente. Se verificaron 56.167 órdenes consecutivas, 32.361 identificadores únicos de eventos, cien noches, cien incursiones iniciadas y cerradas, cien evaluaciones de despertar y una victoria al día 101 con saldo 198. Los 2.445 ataques del guardián consumados coinciden uno a uno con el objetivo, el daño positivo y el hechizo activado. Las 13 cargas ganadas preceden a sus 13 bendiciones y coinciden con la orden y el destino. Sin rechazos de esas dos mecánicas. El jugador recibió además rechazos válidos de colocación y 35 de escudo por ocupación. En 227 consultas la sonda devolvió `physics-active` y la partida continuó. Esa sonda no pedía el bloque de física que sí solicita Guardar. No se conoce el motivo individual de cada corte ni cuántos habría podido almacenar el juego.
+
+[Recibo con conteos, huellas y emparejamiento de bendiciones](performance/astra-third-100.json). La observación cubre la autoridad compartida con WebGPU sin visor, con anterioridad a los cambios posteriores a W128. La selección en pantalla y los efectos visibles requieren los controles del navegador.
