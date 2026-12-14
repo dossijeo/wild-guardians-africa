@@ -531,6 +531,14 @@ int advanceRouteExecution(IntentState& s,double at){
     if(!executionBindingCoherent(s,body,slot))return -3;
     const auto& route=s.routeSlots[slot];SpatialBodyView physical;
     if(!spatialReadBody(body,physical))return -3;
+    if(route.homeBinding)for(const auto& guard:route.homeClearances){
+      if(at<guard.contact||s.effectiveTime>=guard.contact)continue;
+      const auto peer=s.reservedBodies.find(guard.body);
+      if(peer!=s.reservedBodies.end()){
+        const auto& binding=s.routeSlots[peer->second].homeBinding;
+        if(binding&&binding->assignmentSequence==guard.assignment)return -6;
+      }
+    }
     if(heldAtOrigin(body))continue;
     if(const auto& birth=s.farmBirthContact;birth&&birth->civilReturn&&body==birth->flightHome->body){
       const auto& cut=*birth->civilReturn;

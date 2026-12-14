@@ -1742,6 +1742,7 @@ export function advanceWorkerFarmArrival(s,w,center,dt,nav,{urgent=false,workerP
 }
 
 function updateWorkers(s,dt,nav) {
+  let civilArrival=null;
   nav.dynamicBodies?.sync(s);
   const reserve=()=>{if(!nav.tickProfile)return reserveAvailableTasks(s,nav);const started=performance.now();try{return reserveAvailableTasks(s,nav);}finally{nav.tickProfile.reservations+=performance.now()-started;}};
   reconcileNativeIntents(s,nav);
@@ -1806,7 +1807,12 @@ function updateWorkers(s,dt,nav) {
       if(w.nativeRouteAdmission==='native-idle'){if(!nativeExecutionActive||!(nav.intentTaskPlanner?.projectNativeIdleCycle?.(s,w)||nav.intentTaskPlanner?.projectNativeInitialIdleBody(s,w)))throw Error('Native initial Idle has no current body owner');continue;}
       if(nav.intentTaskPlanner?.projectRaidFlightStop?.(s,w))continue;
       if(w.nativeRouteAdmission==='pending-home-resources'||w.nativeRouteAdmission==='pending-raid-flight-resources'&&nav.intentTaskPlanner?.nativeRaidFlightMember?.(s,s.raid?.animals[0])===w){if(nativeExecutionActive&&!nav.intentTaskPlanner?.projectNativeHomeExecution(s,w))throw Error('Pending Home has no current native source');continue;}
-      if(nativeExecutionActive&&w.nativeRouteAdmission==='native-home'){if(!nav.intentTaskPlanner?.projectNativeHomeExecution(s,w))throw Error('Native Home has no current execution projection');continue;}
+      if(nativeExecutionActive&&w.nativeRouteAdmission==='native-home'){
+        const execution=nav.intentTaskPlanner?.projectNativeHomeExecution(s,w);
+        if(!execution)throw Error('Native Home has no current execution projection');
+        if(!s.raid&&w.status==='returning'&&execution.arrived)civilArrival=w;
+        continue;
+      }
       if(nativeExecutionActive&&w.status==='returning'&&nav.intentTaskPlanner?.nativeSettledWorkerExecution?.(w.id)?.binding.reference.home){if(!nav.intentTaskPlanner.projectNativeSettledWorkerExecution(s,w))throw Error('Native pending Home has no current execution projection');continue;}
       if(['fleeing','returning','incapacitated'].includes(w.status)) {
         const home={...(village.entry??village),id:`home-${village.id}`};
@@ -1962,6 +1968,7 @@ function updateWorkers(s,dt,nav) {
     } finally {urgency?.changed(w);idleBodies?.update(w);nav.dynamicBodies?.update(w,0);if(workerProfile)workerProfile.byStatus[workerStatus]=(workerProfile.byStatus[workerStatus]??0)+performance.now()-workerStart;}
   }
   reserve();
+  return civilArrival;
 }
 function closeNight(s) {
   if(s.awakenings?.enabled!==false)evaluateAwakeningDay(s,{emit:(type,detail)=>emit(s,type,detail),notice:(text,metadata)=>notice(s,text,null,metadata)});
@@ -2116,11 +2123,11 @@ export function tick(s,seconds,nav,{clockRate=1,expiringShield=null,centerRuin=n
     nav.nativeFarmBirthContact?.verify(s);
     nav.intentTaskPlanner?.verifyEncounterBoundary?.(s);
     if(tickProfile){tickProfile.raid+=performance.now()-tickMark;tickMark=performance.now();}
-    updateWorkers(s,step,nav);
+    const arrived=updateWorkers(s,step,nav);
     if(tickProfile)tickProfile.workers+=performance.now()-tickMark;
     // Birth follows the end of this interval. If a native refuge arrival
     // needs publication, the next advance handles birth at the same clock.
-    const home=nightHomeEndpoint?.();
+    const home=nightHomeEndpoint?.(arrived);
     if(!home){
       prepareClockEvents(s,nav);
       if(s.time>=600 && !s.raid && !s.result && (!s.nightPlan?.group?.length||s.nightPlan.done))closeNight(s);
@@ -2263,7 +2270,12 @@ export function advanceReal(s,seconds,nav,options={}) {
     const stopped=tick(s,step,nav,{clockRate:speed,nightHomeEndpoint});
     if(onClockSegment&&s.elapsed>start)onClockSegment({start,end:s.elapsed,realDuration:(s.elapsed-start)/speed,rate:speed});
     if(onTick)onTick();
-    if(stopped)return Promise.resolve({nightHome:stopped.nightHome,remainingSeconds:left+stopped.remainingSeconds/speed});
+    if(stopped){
+      const remainingSeconds=left+stopped.remainingSeconds/speed;
+      if(options.retireCivilHome)return options.retireCivilHome(stopped.nightHome).then(()=>
+        remainingSeconds>1e-9?advanceReal(s,remainingSeconds,nav,options):undefined);
+      return Promise.resolve({nightHome:stopped.nightHome,remainingSeconds});
+    }
     const farmReturn=nav.nativeFarmBirthContact?.pendingCivilReturn(s);
     if(farmReturn)return Promise.resolve({centerMotionPublication:farmReturn,remainingSeconds:left>1e-9?left:0});
     const farmMotion=options.publishFarmBirthMotion?.();

@@ -5503,7 +5503,14 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
      const start=trackedActor&&!nativeBoundaryPending?{at:game.elapsed,x:trackedActor.x,z:trackedActor.z}:null;if(start){motionSegments=[];motionTopologyBefore=nav.version;}const peerCapture=start&&trackMotionPeers?captureMotionPeers(game,trackedActor):null,worldCapture=trackWorldMotion&&!nativeBoundaryPending?captureWorldMotion(game,()=>({topology:nav.version,chunks:session.core.chunkRevision(),terrain:session.horizonSource.revision(),payloads:terrainGeneration}),()=>workerPhysicsActivity(physics),{...(command.captureClockSegments===true?{spatialNavigation:nav,...(physics?{readPhysicsPoses:()=>physics.postStepPoses()}:{})}:{}),includeHyenaSamples:captureHyenaDiagnostics}):null;
      const steps=command.steps??1,options={nightFastForward:command.nightFastForward,...(clockCapture?{onClockSegment:segment=>{if(!clockCapture.complete)return;const previous=clockCapture.segments.at(-1);if(previous&&previous.rate===segment.rate&&previous.end===segment.start){previous.end=segment.end;previous.realDuration+=segment.realDuration;}else if(clockCapture.segments.length<256)clockCapture.segments.push(segment);else{clockCapture.complete=false;clockCapture.segments=[];}}}:{}),...(worldCapture||eventBoundaries?{onTick:()=>{if(worldCapture)try{worldCapture.sampleTick();}catch{worldCapture.invalidateSamples();}if(eventBoundaries)try{eventBoundaries.sample(game,events);}catch{eventBoundaries.invalidate();}}}:{})};
      let advanceResult;
-     if(nativeWorkerLifecycle&&nativeBodies&&game.biome==='desierto')options.nightHomeEndpoint=nightHomeEndpoint;
+     if(nativeWorkerLifecycle&&nativeBodies&&presentation==='none'){
+       options.nightHomeEndpoint=worker=>worker;
+       options.retireCivilHome=async worker=>{
+         await nativeProduction.settleStep();
+         if(worker.status!=='home'||!planner.nativeWorkerHomeInactive(worker.id))
+           throw Error('Refuge arrival retained its occupied entrance');
+       };
+     }else if(nativeWorkerLifecycle&&nativeBodies&&game.biome==='desierto')options.nightHomeEndpoint=nightHomeEndpoint;
      if(mixedFlight&&nativeBodies)options.finishCarryRaid=()=>finishCarryRaid(()=>advanceResult);
      const shieldDue=nativeBodies&&game.spells.some(spell=>spell.kind==='shield'&&
        spell.remaining<=command.seconds*steps*(command.nightFastForward?5:1)+1e-9);

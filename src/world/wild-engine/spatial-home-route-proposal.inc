@@ -154,7 +154,7 @@ static int proveFarmBirthSavedHome(const IntentState& s,const RestoredEncounterW
  if(s.effectiveTime>=strikeEnd)return -1;
  return proveFarmBirthHomeProgram(s,worker,animalBody,homeX,homeZ,getUpEnd,strikeEnd,saved,route);
 }
-static int stageHomeRoute(double actor,double session,double sourceSequence,const std::vector<double>* openingCut=nullptr){
+static int stageHomeRoute(double actor,double session,double sourceSequence,const std::vector<double>* openingCut=nullptr,bool retireOnArrival=false){
  auto& s=state();if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -4;
  if(!integer(actor)||session!=double(s.session)||!integer(sourceSequence))return -1;
  const auto found=s.activeIntents.find(uint64_t(actor));
@@ -207,6 +207,7 @@ static int stageHomeRoute(double actor,double session,double sourceSequence,cons
  }
  s.reservationResult.fill(0);d.gates=s.gates;
  if(openingCut&&!restoreHomeOpeningDraft(s,d,*openingCut))return -2;
+ d.route.retireOnArrival=retireOnArrival;
  result=proveGateRouteAdmission(s,found->second,d.route,d.body,body,d.gates,d.boundaries,false,nullptr,d.stationarySource.get(),d.homeRequestSource.get());if(result!=1)return result;
  if(openingCut){
   for(size_t i=0;i<openingCut->size();i+=homeOpeningWidth){
@@ -240,7 +241,7 @@ static int stageHomeRoute(double actor,double session,double sourceSequence,cons
  p.home=std::move(d);return 1;
 }
 EMSCRIPTEN_KEEPALIVE int nav_home_route_proposal_version(){return 1;}
-EMSCRIPTEN_KEEPALIVE int nav_home_route_proposal_stage(double actor,double session,double settlementSequence){return stageHomeRoute(actor,session,settlementSequence);}
+EMSCRIPTEN_KEEPALIVE int nav_home_route_proposal_stage(double actor,double session,double settlementSequence,int retireOnArrival){return stageHomeRoute(actor,session,settlementSequence,nullptr,retireOnArrival==1);}
 EMSCRIPTEN_KEEPALIVE double* nav_home_opening_input_ptr(int count){
  if(count<0||!validHomeOpeningWidth(size_t(count)))return nullptr;
  auto& input=state().gateInput;input.resize(size_t(count));return input.data();
@@ -286,7 +287,7 @@ EMSCRIPTEN_KEEPALIVE int nav_home_route_proposal_revalidate(double session,doubl
  auto& s=state();auto& p=s.barrierProposal;if(!p.pending||p.kind!=18||!p.home||session!=double(p.session)||ticket!=double(p.ticket))return -1;
  auto old=std::move(*p.home);clearWorldMutationProposal(p);
  const auto* openingCut=old.homeOpeningCut.empty()?nullptr:&old.homeOpeningCut;
- const int result=stageHomeRoute(old.header[1],session,old.header[21],openingCut);if(result!=1)return result;
+ const int result=stageHomeRoute(old.header[1],session,old.header[21],openingCut,old.route.retireOnArrival);if(result!=1)return result;
  auto& next=*p.home;next.previousHome=NativeHomeRouteOrigin{old.header,uint64_t(ticket)};
  const bool same=old.stationarySource==next.stationarySource&&old.homeRequestSource==next.homeRequestSource&&old.slot==next.slot&&old.generation==next.generation;
  const bool motion=same&&sameNativeMotionDraft(old,next,true),gates=sameNativeMotionGates(s,old,next,true);

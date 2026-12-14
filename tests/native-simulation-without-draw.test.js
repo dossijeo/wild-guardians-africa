@@ -1,5 +1,6 @@
 import {openCampaignWorker} from '../tools/guardian/campaign-worker.mjs';
 import test from 'node:test';
+import {WORKER_SPATIAL_PROFILE} from '../src/world/wild-engine/spatial-movement-profiles.js';
 import {animalSpec} from '../src/simulation/rules.js';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
 import assert from 'node:assert/strict';
@@ -1354,4 +1355,33 @@ test('observer follows tutorial suspension and nested menu without reissuing the
  assert.equal(packets[4].sequence,free.sequence);
  assert.equal(packets[4].paused,false);
  assert.ok((await submit(step)).elapsed>free.elapsed);
+});
+
+test('campaign Home arrivals share one entrance in time without overlapping or parking a retired body',async t=>{
+ const saved=disk('sabana712-concurrent-home'),start=JSON.parse(saved);
+ const {authority,dispatch}=await simulation(saved);
+ t.after(()=>authority.dispose());
+ await dispatch({kind:'snapshot'});
+ const present=new Set(start.workers.map(w=>w.id));
+ assert.equal(present.size,8);
+ let concurrent=0;
+ for(let i=0;i<60&&present.size;i++){
+  const result=await dispatch({...step,seconds:i%2?1:.1,nightFastForward:true});
+  assert.equal(result.stepsExecuted,1);
+  const state=JSON.parse(result.snapshot);
+  const outside=state.workers.filter(w=>w.status!=='home');
+  for(const w of state.workers){
+   if(w.status==='home')present.delete(w.id);
+   else assert(present.has(w.id));
+  }
+  for(const [index,w] of outside.entries()){
+   assert.equal(w.status,'returning');
+   for(const other of outside.slice(index+1))
+    assert(Math.hypot(w.x-other.x,w.z-other.z)>2*WORKER_SPATIAL_PROFILE.radius);
+  }
+  concurrent=Math.max(concurrent,outside.filter(w=>w.nativeRouteAdmission==='native-home').length);
+  assert(!state.raid);
+ }
+ assert(concurrent>1);
+ assert.equal(present.size,0);
 });

@@ -444,7 +444,12 @@ struct CenterEncounterStep {
   double from=0,to=0;
   bool impact=false;
 };
+// A refuge removes an arriving disc. Following routes can depend on that
+// removal only until the first contact with its hypothetical parked disc.
+struct HomeClearance {uint64_t body,assignment;double contact;};
 struct RouteSlot {
+  bool retireOnArrival=false;
+  std::vector<HomeClearance> homeClearances;
   std::optional<CenterEncounterPermit> centerEncounter;
   std::shared_ptr<const NativeAnimalRouteBinding> animalRouteBinding;
   std::shared_ptr<const NativeFarmArrivalRouteBinding> farmArrivalBinding;

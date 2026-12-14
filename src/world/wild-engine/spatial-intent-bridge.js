@@ -6486,7 +6486,8 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
       if(!pointer||opening.at!==r.requestedAt)throw Error('Native Home cannot restore its saved opening');
       new Float64Array(wasm.memory.buffer,pointer,input.length).set(input);
       status=wasm.nav_home_route_proposal_stage_restored_opening(r.actorId,r.nativeSession,r.requestSequence);
-    }else status=wasm.nav_home_route_proposal_stage(r.actorId,fresh?r.nativeSession:r.worldBoundary.nativeSession,fresh?r.requestSequence:held.settlementSequence);
+    }else status=wasm.nav_home_route_proposal_stage(r.actorId,fresh?r.nativeSession:r.worldBoundary.nativeSession,fresh?r.requestSequence:held.settlementSequence,
+      nativeWorkerLifecycle&&presentation==='none'&&!owningState?.raid&&!r.raidSpawnSequence?1:0);
     if(status!==1)return outcome(status===-4?'busy':status===-6?'unknown':status===0?'conflict':'unsupported');
     if(wasm.nav_intent_barrier_proposal_ticket()!==1)throw Error('Native Home lost its ticket');const t=Array.from(new Float64Array(wasm.memory.buffer,wasm.nav_intent_barrier_proposal_ticket_ptr(),6)),ticket={kind:'native-home-route-proposal-ticket',authorityEpoch:epoch(),session:t[0],ticket:t[1]};
     try{return outcome('proposed',{proposal:captureNativeHomeRouteProposal(ticket)});}catch(error){wasm.nav_home_route_proposal_cancel(t[0],t[1]);throw error;}

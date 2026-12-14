@@ -101,7 +101,7 @@ std::set<uint64_t> reservationBoxCandidates(const IntentState& s,
 std::set<uint64_t> reservationBodyCandidates(const IntentState& s,const SpatialBodyView& body){
   return reservationBoxCandidates(s,body.x-body.r,body.z-body.r,body.x+body.r,body.z+body.r);
 }
-bool reserveRouteClear(IntentState& s,const ActiveIntent& intent,const RouteSlot& route,
+bool reserveRouteClear(IntentState& s,const ActiveIntent& intent,RouteSlot& route,
     uint64_t body,const SpatialBodyView& physical,bool suffix=false,const NativeTaskActionBinding* transferFrom=nullptr,const NativeTaskSettlementBinding* stationaryFrom=nullptr,const NativeHomeResourceRequest* homeRequestFrom=nullptr,const NativeInitialIdleBodyBinding* initialIdleBodyFrom=nullptr,const NativeIdleCycleBinding* idleCycleFrom=nullptr,const NativeWorkerPoseResourceRequest* heldIdlePoseFrom=nullptr,const NativeFarmArrivalRouteBinding* heldFarmFrom=nullptr){
   if(const auto action=nativeTaskActionForBody(s,body);action){
     const bool task=transferFrom&&action->actionBinding.get()==transferFrom&&nativeTaskActionBodyCurrent(s,*action)&&action->actor==route.actor&&s.effectiveTime>=transferFrom->actual[16];
@@ -116,6 +116,7 @@ bool reserveRouteClear(IntentState& s,const ActiveIntent& intent,const RouteSlot
     const bool restoredDelivery=action==&intent&&action->actor==route.actor&&route.motionFlags==8&&restoredDeliveryBodyCurrent(s,*action);
     if(!task&&!stationary&&!home&&!initial&&!cycle&&!heldIdle&&!restoredIdle&&!farmArrival&&!heldFarm&&!restoredDelivery)return false;
   }
+  route.homeClearances.clear();
   const ReservationPath path{&route};
   double minX=route.originX,maxX=route.originX,minZ=route.originZ,maxZ=route.originZ;
   for(size_t i=0;i<route.points.size();i+=2){
@@ -126,7 +127,7 @@ bool reserveRouteClear(IntentState& s,const ActiveIntent& intent,const RouteSlot
   // index from its candidate suffix, without publishing speculative subscribers.
   const auto actors=suffix?reservationBoxCandidates(s,minX-route.radius,minZ-route.radius,maxX+route.radius,maxZ+route.radius):
     reservationCandidates(s,intent);
-  std::set<uint64_t> movingAnimalBodies;
+  std::set<uint64_t> movingBodies;
   for(uint64_t actor:actors){
     if(actor==route.actor)continue;
     const auto found=s.activeIntents.find(actor);
@@ -140,8 +141,27 @@ bool reserveRouteClear(IntentState& s,const ActiveIntent& intent,const RouteSlot
     SpatialBodyView b;
     if(!spatialReadBody(other.reservationBody,b)||!reservationParticipates(physical,b))continue;
     s.reservationPairs++;double at;
-    if(reservationConflict(path,{&other},route.radius+other.radius,s.effectiveTime,at))
-      reservationWitness(s,2,other.reservationBody,other.actor,at,found->second.slot,other.generation);
+    const bool conflict=reservationConflict(path,{&other},route.radius+other.radius,s.effectiveTime,at);
+    // A Home owner scheduled for retirement within the next native tick
+    // occupies its full path through arrival. Never discount a crossing,
+    // a parked actor, or a stale binding. The first possible later contact
+    // becomes a hard deadline checked before any physical write.
+    if(route.retireOnArrival&&intent.home&&other.retireOnArrival&&other.homeBinding&&
+       !route.distances.empty()&&!other.distances.empty()&&other.hasExecution&&!other.executionPose[6]&&
+       s.executionEnabled&&s.executionWorldStamp==executionWorldStamp()&&
+       executionBindingCoherent(s,other.reservationBody,found->second.slot)){
+      const auto pose=sampleRouteTiming(other,s.effectiveTime);
+      const double end=std::min(routeTimeAtDistance(other,other.distances.back()),
+        routeTimeAtDistance(route,route.distances.back()));
+      // Game consumes at most 0.1 logical seconds per tick, including 5x.
+      constexpr double retirementWindow=.1;
+      if(b.x==pose[0]&&b.z==pose[1]&&pose[16]>0&&(!conflict||at>end+retirementWindow)){
+        if(conflict)route.homeClearances.push_back({other.reservationBody,found->second.assignmentSequence,at});
+        movingBodies.insert(other.reservationBody);
+        continue;
+      }
+    }
+    if(conflict)reservationWitness(s,2,other.reservationBody,other.actor,at,found->second.slot,other.generation);
     // A checked pair of acquired animal timetables already includes the peer
     // at the current instant and at its held destination. If the peer stops,
     // drainStoppedReservations checks the new stationary disc before the next
@@ -154,7 +174,7 @@ bool reserveRouteClear(IntentState& s,const ActiveIntent& intent,const RouteSlot
        s.executionWorldStamp==executionWorldStamp()&&
        executionBindingCoherent(s,other.reservationBody,found->second.slot)){
       const auto pose=sampleRouteTiming(other,s.effectiveTime);
-      if(b.x==pose[0]&&b.z==pose[1]&&pose[16]>0)movingAnimalBodies.insert(other.reservationBody);
+      if(b.x==pose[0]&&b.z==pose[1]&&pose[16]>0)movingBodies.insert(other.reservationBody);
     }
   }
   // The pending members of a validated cold cut have no execution slot
@@ -165,7 +185,7 @@ bool reserveRouteClear(IntentState& s,const ActiveIntent& intent,const RouteSlot
       for(const auto& [id,q]:s.restoringRoutes){
         const auto peer=s.activeIntents.find(q->actor);
         if(peer==s.activeIntents.end()||peer->second.animalRouteRequest!=q||q->at!=s.effectiveTime)return false;
-        movingAnimalBodies.insert(id);
+        movingBodies.insert(id);
       }
     }
   }
@@ -174,14 +194,14 @@ bool reserveRouteClear(IntentState& s,const ActiveIntent& intent,const RouteSlot
     const RouteSlot& route;
     uint64_t body;
     const SpatialBodyView& physical;
-    const std::set<uint64_t>& movingAnimalBodies;
+    const std::set<uint64_t>& movingBodies;
     const NativeHomeResourceRequest* homeRequest;
   };
-  Query query{s,route,body,physical,movingAnimalBodies,homeRequestFrom};
+  Query query{s,route,body,physical,movingBodies,homeRequestFrom};
   spatialVisitBodiesBox(minX-route.radius,minZ-route.radius,maxX+route.radius,maxZ+route.radius,
     [](uint64_t id,const SpatialBodyView& b,void* context){
       auto& q=*static_cast<Query*>(context);
-      if(id==q.body||q.movingAnimalBodies.count(id)||!reservationParticipates(q.physical,b))return;
+      if(id==q.body||q.movingBodies.count(id)||!reservationParticipates(q.physical,b))return;
       if(farmBirthApproachFallDeadline(q.s,q.route,id)>q.s.effectiveTime)return;
       if(farmBirthStationaryDeadline(q.s,q.route,id)>q.s.effectiveTime)return;
       if(farmBirthFlightRouteClear(q.s,q.route,q.homeRequest,id))return;
