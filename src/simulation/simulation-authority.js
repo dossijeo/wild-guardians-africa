@@ -1209,20 +1209,22 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
    if(!nativeWorkerLifecycle||!nativeBodies||!(nativeSingleCenterNight(game)||game.raid?.daytime===false&&nativePressureWaveMembers(game.raid))||
       game.raid.id!==event.raidFacts?.id||event.simulationTime!==game.elapsed||game.raid.animals[0].targetId)return;
    const roster=game.workers.filter(w=>!planner.nativeWorkerHomeInactive(w.id));
-   if(!roster.length||session.core.wasm.spatial_body_count()!==roster.length||
-      roster.some(w=>w.nativeRouteAdmission!=='native-home'))return;
-   const sources=roster.map(worker=>planner.nativeHomeRouteExecution(worker.id));
+   if(!roster.length||session.core.wasm.spatial_body_count()!==roster.length)return;
+   const sources=roster.map(worker=>worker.nativeRouteAdmission==='native-home'?
+     planner.nativeHomeRouteExecution(worker.id):planner.releasedWorkFlightSource(game,worker));
    const spawn=Number(event.id.slice(6));
    if(sources.some((e,i)=>{
     const w=roster[i];
-    return !e||e.arrived||e.executedThrough!==game.elapsed||e.binding.reference.sourceRequest?.raidSpawnSequence||
+    const pose=e?.pose??e;
+    return !e||e.arrived||e.executedThrough!==game.elapsed||e.binding?.reference.sourceRequest?.raidSpawnSequence||
       w.status!=='fleeing'||w.taskId||w.crateId||w.incapacitated||w.raidReturn||w.recovery||w.fallRemaining||
-      w.heading!==e.yaw||['x','z','runPhase','walkPhase','carryPhase','runRemaining'].some(k=>w[k]!==e[k]);
+      w.heading!==pose.yaw||['x','z','runPhase','walkPhase','carryPhase','runRemaining'].some(k=>w[k]!==pose[k]);
    }))return;
    const requests=planner.requestNativeReturnFlights(sources,spawn);
    for(const [i,w] of roster.entries()){
     const request=requests?.[i];
     if(!request)throw Error('Return lost at raid birth '+w.id);
+    if(sources[i].crateId){delete w.nativeDelivery;delete w.deliveryApproach;}
     recordReturnFlight(game.raid,w,request);
     Object.assign(w,{nativeRouteAdmission:'pending-raid-flight-resources',destinationId:null,running:false,gateWaiting:false});
    }
@@ -5880,7 +5882,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
      function continueRestoredHomes(worker){
        restoredHomesAtSavedCut.delete(worker);
        const next=restoredHomesAtSavedCut.keys().next().value;
-       return next?publishRestoredHomeAtSavedCut(next):runSteps(0);
+       if(next)return publishRestoredHomeAtSavedCut(next);
+       // Restore the actions sharing this cut before advancing across shift end.
+       if(game.workers.some(w=>w.nativeRouteAdmission==='pending-action-resources'))
+         return Promise.resolve(nativeProduction.settleStep()).then(()=>runSteps(0));
+       return runSteps(0);
      }
      async function publishRestoredHomeAtSavedCut(worker=restoredHomeAtSavedCut){
        // Publish the acquired Home at the saved clock before a raid can

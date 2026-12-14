@@ -203,7 +203,7 @@ struct NativeHomeResourceRequest:NativeWorkerPoseResourceRequest {
  uint32_t stoppedTaskSourceGeneration=0;
  uint64_t stoppedDeliveryCrate=0;
  bool restoredRaidFlight=false;
- uint64_t actionSourceSequence=0;
+ uint64_t actionSourceSequence=0,deliverySourceSequence=0;
  // A return with no paired encounter uses the reservation table for clearance.
  bool independentFlight=false;
  uint64_t homeFlightSourceSequence=0;
@@ -818,6 +818,7 @@ struct IntentState {
   std::vector<double> wallOpportunityActors;
   std::vector<RouteSlot> routeSlots;
   std::vector<float> attackRouteInput;
+  std::vector<double> flightSourceInput;
   std::vector<float> routeProgressInput;
   // Transient mobile-body snapshot supplied once at an attack planning event.
   // It never becomes a topological cache or invalidates a committed route.
@@ -1298,7 +1299,7 @@ static bool homeReturnCensus(const IntentState& s,uint64_t event,uint64_t animal
    source=route.homeBinding->requestSource.get();
   }
   if(source&&source->raidSpawnSequence){
-   if(!source->independentFlight||(!source->homeFlightSourceSequence&&!source->restoredRaidFlight)||(event&&event!=source->raidSpawnSequence))return false;
+   if(!source->independentFlight||(!source->homeFlightSourceSequence&&!source->actionSourceSequence&&!source->deliverySourceSequence&&!source->restoredRaidFlight)||(event&&event!=source->raidSpawnSequence))return false;
    event=source->raidSpawnSequence;
   }else if(animal||wave||intent.homeRequest)return false;
   count++;
@@ -3856,7 +3857,7 @@ void nav_intent_reset(){
   s.propMutationRejected=s.propMutationCommits=s.propMutationRecipeChunks=0;
   s.terrainCandidates=s.terrainSegments=s.terrainBodyChecks=s.terrainRevocations=0;
   s.terrainRejected=s.terrainCommits=s.terrainRecipeChunks=0;
-  s.attackRouteInput.clear();s.attackBlockers.clear();
+  s.attackRouteInput.clear();s.flightSourceInput.clear();s.attackBlockers.clear();
   s.attackReservedTargets.clear();s.attackResult.fill(0);
   s.wallAttackResult.fill(0);
   s.invalidations=0;

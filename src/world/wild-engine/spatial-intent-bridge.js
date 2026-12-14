@@ -2180,7 +2180,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
          !nativePalisadeTerminalGate(state,animal)&&!shelteredCrop&&!liveGateFlight&&!shelteredGateCenter&&!shelteredGateCollapse&&
          !(peer?nativeMovingHomeCenterRaid(state,animal):nativeShelteredCenterActor(state,animal)))||
        animal.magicDown||(animal.magicStunUntil??0)>state.elapsed||
-       !state.workers.every(w=>w===flight||w===birthWorker||w.status==='home'&&!w.raidReturn&&!w.nativeRouteAdmission))return null;
+       !state.workers.every(w=>w===flight||w===birthWorker||returningFromShift(state,w)||w.status==='home'&&!w.raidReturn&&!w.nativeRouteAdmission))return null;
     if(!retreat&&!(animal.hitsRemaining>0)||retreat!==nativeRetreatBudgetAllowed(state,animal))return null;
     if(gateStrike?.reference.kind===27&&['wall','gate'].includes(gateStrike.reference.purpose)){
       const {reference,attackId}=gateStrike,{purpose}=reference;
@@ -6584,13 +6584,28 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
   };
   const requestNativeReturnFlights=(sources,spawn)=>{
     const session=wasm.nav_intent_session();
-    if(new Set(sources.map(e=>e.actorId)).size!==sources.length||sources.some(source=>
+    const released=sources.filter(e=>e.kind==='native-work-evacuation');
+    if(new Set(sources.map(e=>e.actorId)).size!==sources.length||sources.some(source=>source.kind==='native-work-evacuation'?
+       source.nativeSession!==session||!source.crateId&&source.phase!==15||!source.home:
        source.nativeRoute.routeHandle.session!==session||source.arrived||
        JSON.stringify(source)!==JSON.stringify(nativeHomeRouteExecution(source.actorId))))return null;
     syncBoundaryTime();
+    if(released.length){
+      const ptr=wasm.nav_intent_home_flight_sources(released.length);
+      if(!ptr)return null;
+      const rows=new Float64Array(wasm.memory.buffer,ptr,released.length*7);
+      released.forEach(({actorId,bodyId,sourceSequence,home,crateId=0},i)=>rows.set([actorId,bodyId,sourceSequence,home.villageId,home.x,home.z,crateId],7*i));
+    }
     const status=wasm.nav_intent_home_flight_group(session,spawn,sources.length);
     if(status!==1)throw Error('Native Home replacement rejected at raid birth ('+status+')');
-    return sources.map(e=>readReturnFlight(e,spawn));
+    return sources.map(e=>{
+      if(e.kind!=='native-work-evacuation')return readReturnFlight(e,spawn);
+      const request=nativeHomeRequestReference(e.actorId);
+      if(request?.bodyId!==e.bodyId||!e.crateId&&request.bodyFlags!==e.bodyFlags||request.raidSpawnSequence!==spawn||
+         request.requestedAt!==e.executedThrough||Object.keys(e.pose).some(key=>request.pose[key]!==e.pose[key]))
+        throw Error('Task evacuation lost its acquired pose');
+      return request;
+    });
   };
   const requestNativeMovingHomeFlight=(source,raidSpawnSequence)=>{
     const actual=nativeHomeRouteExecution(source.actorId);
@@ -8901,6 +8916,32 @@ export function createEventDrivenTaskPlanner(session,{presentation='draw',qualif
     pendingNativeChanges=true;
     return request;
   }
+  function releasedWorkFlightSource(state,worker){
+    const village=state.villages.find(v=>v.id===worker.villageId),goal=village?.entry??village;
+    if(!goal)return null;
+    const home={villageId:numericId(village.id),x:goal.x,z:goal.z};
+    if(worker.nativeDelivery){
+      const live=bridge.nativeDeliveryExecution(worker.id),pending=live?null:bridge.restoredDeliveryRequestReference(worker.id);
+      const owner=live??pending,crateId=worker.nativeDelivery.crateId;
+      const crate=state.crates.find(c=>c.id===crateId);
+      if(!owner||owner.crateId!==numericId(crateId)||owner.centerId!==numericId(worker.centerId)||
+         !crate||crate.carrierId||crate.delivered||crate.x!==worker.x||crate.z!==worker.z||
+         !pendingWorldEvents.some(e=>e.type==='CrateDropped'&&e.targetId===crateId&&e.simulationTime===state.elapsed&&
+           e.presentation?.x===worker.x&&e.presentation?.z===worker.z))return null;
+      const {x,z,yaw,runPhase,walkPhase,carryPhase,runRemaining}=pending?.pose??live;
+      return {kind:'native-work-evacuation',actorId:owner.actorId,bodyId:owner.bodyId,crateId:owner.crateId,
+        nativeSession:live?.nativeRoute.routeHandle.session??pending.nativeSession,sourceSequence:live?.nativeRoute.assignmentSequence??pending.requestSequence,
+        executedThrough:live?.executedThrough??state.elapsed,pose:{x,z,yaw,runPhase,walkPhase,carryPhase,runRemaining},
+        home};
+    }
+    const action=bridge.nativeTaskActionExecution(worker.id);
+    if(!action||action.executedThrough!==state.elapsed)return null;
+    const source=bridge.nativeTaskCancellationSource(worker.id);
+    if(source?.phase!==15||source.sourceSequence!==action.binding.actionSequence||
+       !pendingTaskEvents.some(row=>row.releasedWorker?.id===worker.id&&row.releasedWorker.status==='acting'&&
+         numericId(row.entity.id)===source.taskId&&numericId(row.entity.targetId)===source.targetId&&row.entity.centerId===worker.centerId))return null;
+    return {...source,kind:'native-work-evacuation',executedThrough:action.executedThrough,home};
+  }
   function observeRaidEvacuation(state,event){
     const raid=state.raid,animal=raid?.animals[0];
     if(!raid?.daytime||raid.id!==event.raidFacts?.id||event.simulationTime!==state.elapsed||
@@ -9463,7 +9504,7 @@ export function createEventDrivenTaskPlanner(session,{presentation='draw',qualif
     nativeTaskActionBinding:bridge.nativeTaskActionBinding,nativeTaskActionBindings:bridge.nativeTaskActionBindings,nativeTaskActionExecution:bridge.nativeTaskActionExecution,nativeTaskActionRestoreReferences:bridge.nativeTaskActionRestoreReferences,projectNativeTaskActionExecution,
     hasNativeActionDeliverySource:bridge.hasNativeActionDeliverySource,
     async startNativeTaskSettlementAfterGpuQuiescence(options){const owner=bridge.authorityEpoch,result=await bridge.startNativeTaskSettlementAfterGpuQuiescence(options);if(bridge.authorityEpoch===owner&&result.resources){pendingNativeChanges=true;const state=sourceState??observedTaskState,worker=state?.workers.find(w=>numericId(w.id)===result.nativeTaskSettlementBinding.reference.actorId);if(worker)projectNativeSettledWorkerExecution(state,worker);}return result;},
-    projectEncounterHome,projectNativeHomeExecution,nativeHomeDeclarationReference:bridge.nativeHomeDeclarationReference,nativeHomeRequestReference:bridge.nativeHomeRequestReference,nativeHomeRequestReferences:bridge.nativeHomeRequestReferences,nativeHomeRouteBinding:bridge.nativeHomeRouteBinding,nativeHomeRouteBindings:bridge.nativeHomeRouteBindings,nativeHomeRouteExecution:bridge.nativeHomeRouteExecution,requestNativeReturnFlights:bridge.requestNativeReturnFlights,requestNativeMovingHomeFlight:bridge.requestNativeMovingHomeFlight,prepareNativeHomeRouteProposal:bridge.prepareNativeHomeRouteProposal,captureNativeHomeRouteProposal:bridge.captureNativeHomeRouteProposal,revalidateNativeHomeRouteProposal:bridge.revalidateNativeHomeRouteProposal,cancelNativeHomeRouteProposal:bridge.cancelNativeHomeRouteProposal,
+    projectEncounterHome,projectNativeHomeExecution,nativeHomeDeclarationReference:bridge.nativeHomeDeclarationReference,nativeHomeRequestReference:bridge.nativeHomeRequestReference,nativeHomeRequestReferences:bridge.nativeHomeRequestReferences,nativeHomeRouteBinding:bridge.nativeHomeRouteBinding,nativeHomeRouteBindings:bridge.nativeHomeRouteBindings,nativeHomeRouteExecution:bridge.nativeHomeRouteExecution,releasedWorkFlightSource,requestNativeReturnFlights:bridge.requestNativeReturnFlights,requestNativeMovingHomeFlight:bridge.requestNativeMovingHomeFlight,prepareNativeHomeRouteProposal:bridge.prepareNativeHomeRouteProposal,captureNativeHomeRouteProposal:bridge.captureNativeHomeRouteProposal,revalidateNativeHomeRouteProposal:bridge.revalidateNativeHomeRouteProposal,cancelNativeHomeRouteProposal:bridge.cancelNativeHomeRouteProposal,
     nativeWorkerHomeInactive:bridge.nativeWorkerHomeInactive,prepareNativeHomeArrivalProposal:bridge.prepareNativeHomeArrivalProposal,captureNativeHomeArrivalProposal:bridge.captureNativeHomeArrivalProposal,revalidateNativeHomeArrivalProposal:bridge.revalidateNativeHomeArrivalProposal,cancelNativeHomeArrivalProposal:bridge.cancelNativeHomeArrivalProposal,
     async startNativeHomeArrivalAfterGpuQuiescence(options){const owner=bridge.authorityEpoch,result=await bridge.startNativeHomeArrivalAfterGpuQuiescence(options);if(bridge.authorityEpoch===owner&&result.resources)pendingNativeChanges=true;return result;},
     async continueNativeFarmArrivalAfterGpuQuiescence(options){

@@ -479,6 +479,26 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_task_flight_request(double actor,double sess
   if(stopped)return requestStoppedTaskHome(actor,session,assignment,generation,village,homeX,homeZ,uint64_t(event));
   return requestCompletedTaskHome(actor,session,assignment,generation,village,homeX,homeZ,uint64_t(event));
 }
+static std::shared_ptr<NativeHomeResourceRequest> flightFromAction(IntentState& s,const ActiveIntent& intent,
+    const NativeTaskCancellationSource& source,double village,double homeX,double homeZ,double event,double actionSequence){
+ const auto& row=source.values;const uint64_t body=uint64_t(row[9]);
+ auto request=std::make_shared<NativeHomeResourceRequest>();
+ request->actor=intent.actor;request->session=s.session;request->village=uint64_t(village);request->homeX=homeX;request->homeZ=homeZ;
+ request->at=s.effectiveTime;request->body=body;request->profile=int(intent.actionBinding->actual[22]);request->bodyFlags=int(row[19]);
+ request->x=row[11];request->z=row[12];request->yaw=row[13];request->radius=row[14];
+ request->runPhase=row[15];request->walkPhase=row[16];request->carryPhase=row[17];request->runRemaining=row[18];
+ request->raidSpawnSequence=uint64_t(event);request->actionSourceSequence=uint64_t(actionSequence);
+
+ return request;
+}
+static void replaceActionAtBirth(IntentState& s,ActiveIntent& intent,std::shared_ptr<NativeHomeResourceRequest> request){
+ s.tasks.at(intent.task).assigned=0;
+ releaseIntent(s,intent.actor,PlanningState::Cancelled,false);
+ auto& worker=s.workers.at(intent.actor);worker.eligible=worker.actionActive=false;
+ intent.lease=false;intent.home=true;intent.state=PlanningState::AwaitingResources;
+ intent.approachKnown=true;intent.approachX=float(request->homeX);intent.approachZ=float(request->homeZ);
+ intent.homeRequest=std::move(request);intent.homeRequest->sequence=emitIntentChange(s,intent);s.entityRevision++;
+}
 // A committed Repair action owns a stationary body, independently of the
 // proposed wall restoration. A pending kind2 may be retired only by its owner.
 EMSCRIPTEN_KEEPALIVE int nav_intent_repair_flight_request(double actor,double session,double actionSequence,
@@ -500,20 +520,9 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_repair_flight_request(double actor,double se
  const auto& p=s.barrierProposal;
  if(p.pending&&(p.kind!=2||double(p.session)!=session||double(p.ticket)!=repairTicket))return -4;
 
- auto request=std::make_shared<NativeHomeResourceRequest>();
- request->actor=uint64_t(actor);request->session=s.session;request->village=uint64_t(village);request->homeX=homeX;request->homeZ=homeZ;
- request->at=s.effectiveTime;request->body=body;request->profile=int(intent.actionBinding->actual[22]);request->bodyFlags=int(row[19]);
- request->x=row[11];request->z=row[12];request->yaw=row[13];request->radius=row[14];
- request->runPhase=row[15];request->walkPhase=row[16];request->carryPhase=row[17];request->runRemaining=row[18];
- request->raidSpawnSequence=uint64_t(event);request->actionSourceSequence=uint64_t(actionSequence);
-
+ auto request=flightFromAction(s,intent,source,village,homeX,homeZ,event,actionSequence);
  if(p.pending)clearWorldMutationProposal(s.barrierProposal);
- s.tasks.at(intent.task).assigned=0;
- releaseIntent(s,intent.actor,PlanningState::Cancelled,false);
- auto& worker=s.workers.at(intent.actor);worker.eligible=worker.actionActive=false;
- intent.lease=false;intent.home=true;intent.state=PlanningState::AwaitingResources;
- intent.approachKnown=true;intent.approachX=float(homeX);intent.approachZ=float(homeZ);
- intent.homeRequest=std::move(request);intent.homeRequest->sequence=emitIntentChange(s,intent);s.entityRevision++;
+ replaceActionAtBirth(s,intent,std::move(request));
  return 1;
 }
 // A pending13 owns an intent and possibly its first body, not a Farm corridor.
@@ -814,22 +823,77 @@ static void replaceCivilReturn(IntentState& s,ActiveIntent& intent,std::shared_p
  request->sequence=s.intentSequence+1;intent.homeRequest=std::move(request);
  emitIntentChange(s,intent);s.entityRevision++;
 }
+static std::shared_ptr<NativeHomeResourceRequest> flightFromDelivery(IntentState& s,const ActiveIntent& intent,
+    const double* row,double event){
+ if(!intent.carriedTarget||row[6]!=double(intent.carriedTarget))return {};
+ auto request=std::make_shared<NativeHomeResourceRequest>();
+ if(restoredDeliveryBodyCurrent(s,intent)){
+  const auto& r=*intent.restoredDelivery;
+  if(row[2]!=double(r.sequence)||row[1]!=double(r.body))return {};
+  static_cast<NativeWorkerPoseResourceRequest&>(*request)=r;
+ }else{
+  if(!nativeDeliveryBodyCurrent(s,intent)||row[2]!=double(intent.assignmentSequence))return {};
+  const auto& route=s.routeSlots[intent.slot];const auto& pose=route.executionPose;SpatialBodyView body;
+  if(row[1]!=double(route.reservationBody)||pose!=sampleRouteTiming(route,s.effectiveTime)||
+     !gatedHomeFlightGateCut(s,route,intent.slot)||!spatialReadBody(route.reservationBody,body))return {};
+  request->actor=intent.actor;request->session=s.session;request->body=route.reservationBody;
+  request->radius=route.radius;request->profile=route.profile;request->bodyFlags=body.flags;
+  request->x=pose[0];request->z=pose[1];request->yaw=pose[4];request->runPhase=pose[9];
+  request->walkPhase=pose[10];request->carryPhase=pose[11];request->runRemaining=pose[14];
+ }
+ request->at=s.effectiveTime;request->village=uint64_t(row[3]);request->homeX=row[4];request->homeZ=row[5];
+ request->raidSpawnSequence=uint64_t(event);request->deliverySourceSequence=uint64_t(row[2]);
+ return request;
+}
+// Each row identifies a released task or cargo and its actual refuge. Positions,
+// body, clock and eligibility are read back from the native owner.
+EMSCRIPTEN_KEEPALIVE double* nav_intent_home_flight_sources(int count){
+ auto& s=state();s.flightSourceInput.clear();
+ if(count<=0||size_t(count)>s.activeIntents.size())return nullptr;
+ s.flightSourceInput.resize(size_t(count)*7);
+ return s.flightSourceInput.data();
+}
 // At raid birth nobody is left stationary on a civil route. Validate the
 // complete cut before revoking any slot, then evaluate stopped reservations.
 EMSCRIPTEN_KEEPALIVE int nav_intent_home_flight_group(double session,double event,int count){
- auto& s=state();
+ auto& s=state();std::vector<double> actions;actions.swap(s.flightSourceInput);
  if(session!=double(s.session)||!integer(event)||count<1||size_t(count)!=s.activeIntents.size())return -1;
  if(s.drainingStops||!s.executionEnabled||s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen||
-    !homeReturnCensus(s,uint64_t(event)))return -4;
+    spatial_body_count()!=count)return -4;
+ std::map<uint64_t,std::shared_ptr<NativeHomeResourceRequest>> stationary;
+ for(size_t i=0;i<actions.size();i+=7){
+  const auto* row=actions.data()+i;
+  if(!integer(row[0])||!integer(row[1])||!integer(row[2])||!integer(row[3])||!coordinate(row[4])||!coordinate(row[5]))return -1;
+  auto it=s.activeIntents.find(uint64_t(row[0]));NativeTaskCancellationSource source;
+  if(it==s.activeIntents.end()||stationary.count(it->first)||!integer(row[6],true))return -2;
+  if(row[6]){
+   const auto source=flightFromDelivery(s,it->second,row,event);if(!source)return -2;
+   stationary.emplace(it->first,source);continue;
+  }
+  if(!captureTaskCancellationSource(s,it->second,source)||source.values[1]!=15||source.values[6]!=row[2]||source.values[9]!=row[1]||
+     s.reservedBodies.count(uint64_t(row[1]))||s.suspendedBodies.count(uint64_t(row[1])))return -2;
+  stationary.emplace(it->first,flightFromAction(s,it->second,source,row[3],row[4],row[5],event,row[2]));
+ }
  std::vector<std::shared_ptr<NativeHomeResourceRequest>> requests;
  for(const auto& [id,intent]:s.activeIntents){
-  auto request=movingHomeAtBirth(s,intent,uint64_t(event));if(!request)return -2;
+  auto it=stationary.find(id);
+  auto request=it==stationary.end()?movingHomeAtBirth(s,intent,uint64_t(event)):it->second;
+  if(!request||!s.workers.count(id)||(it==stationary.end()&&s.routeSlots[intent.slot].homeBinding->requestSource&&
+    s.routeSlots[intent.slot].homeBinding->requestSource->raidSpawnSequence))return -2;
   request->independentFlight=true;requests.push_back(std::move(request));
  }
  s.drainingStops=true;
  for(auto& request:requests){
   auto& intent=s.activeIntents.at(request->actor);
-  replaceCivilReturn(s,intent,std::move(request));
+  if(request->actionSourceSequence)replaceActionAtBirth(s,intent,std::move(request));
+  else if(request->deliverySourceSequence){
+   releaseIntent(s,intent.actor,PlanningState::AwaitingResources,false,!s.gates.empty());
+   intent.delivery=false;intent.carriedTarget=0;intent.restoredDelivery.reset();
+   intent.lease=false;intent.home=true;intent.approachKnown=true;
+   intent.approachX=float(request->homeX);intent.approachZ=float(request->homeZ);intent.approachRadius=0;
+   request->sequence=s.intentSequence+1;intent.homeRequest=std::move(request);
+   emitIntentChange(s,intent);s.entityRevision++;
+  }else replaceCivilReturn(s,intent,std::move(request));
  }
  s.drainingStops=false;drainStoppedReservations(s);return 1;
 }

@@ -276,6 +276,51 @@ test('a raid interrupts '+(total??'post-delivery')+' returns together and accept
  assert.equal(p.tracker.snapshot().attack.verified,attacks);
 });
 
+for(const [fixture,group,dropped] of [['sabana712-harvest-evacuation',10,0],['sabana712-cargo-evacuation',12,2]])
+test('a wave releases work and preserves dropped cargo through shelter and Guardian attacks in '+fixture,{timeout:210000},async t=>{
+ const save=read(fixture),p=await player(t,save);
+ const events=[],workers=new Set(save.workers.map(w=>w.id));
+ assert(save.workers.some(w=>w.nativeTaskAction?.kind==='harvest'));
+ assert(save.workers.some(w=>w.nativeRouteAdmission==='native-home'));
+ let ended=false;
+ for(let i=0;i<320&&!ended;i++){
+  const attack=chooseGuardianAttack(p.state,'evacuation-hit-'+i);
+  if(attack){
+   const response=await p.run(attack);
+   assert.equal(response.value,true,response.rejection);
+   events.push(...response.events);
+  }
+  const r=await p.run({kind:'advance',seconds:.1,steps:10,nightFastForward:true});
+  events.push(...r.events);
+  for(const key of r.residency.missing)await p.run({kind:'addChunk',key});
+  if(r.events.some(e=>e.type==='RaidSpawned')){
+   const spawn=r.events.find(e=>e.type==='RaidSpawned');
+   assert.equal(spawn.raidFacts.actors.length,group);
+   assert.deepEqual(new Set(p.state.workers.map(w=>w.id)),workers);
+   for(const w of p.state.workers){
+    assert(w.status==='home'||w.status==='fleeing'&&['native-home','pending-raid-flight-resources'].includes(w.nativeRouteAdmission));
+    assert(!w.crateId&&!w.nativeDelivery&&!w.taskId&&!w.nativeTaskAction);
+   }
+   const drops=events.filter(e=>e.type==='CrateDropped');
+   assert.equal(drops.length,dropped);
+   assert.equal(new Set(drops.map(e=>e.targetId)).size,dropped);
+   for(const e of drops){
+    assert.equal(e.simulationTime,spawn.simulationTime);
+    const crate=p.state.crates.find(c=>c.id===e.targetId);
+    assert(crate&&!crate.carrierId&&!crate.delivered);
+    assert.deepEqual([crate.x,crate.z],[e.presentation.x,e.presentation.z]);
+   }
+  }
+  ended=r.events.some(e=>e.type==='RaidEnded');
+ }
+ assert(ended&&p.state.workers.every(w=>w.status==='home'));
+ assert.equal(events.filter(e=>e.type==='RaidSpawned').length,1);
+ assert.equal(events.filter(e=>e.type==='CrateDropped').length,dropped);
+ for(const drop of events.filter(e=>e.type==='CrateDropped'))
+  assert(!events.some(e=>e.type==='CrateDelivered'&&e.targetId===drop.targetId));
+ assert(p.tracker.snapshot().attack.verified>0);
+});
+
 test('legacy awakening history without facts remains selectable',()=>{
  const save=read('sabana712-campaign-home');save.awakenings.progress=AWAKENINGS.maximum;save.awakenings.history=[{day:1,agriculture:0,economy:0,defense:0,events:0,penalty:0,positive:0,earned:0,before:0,after:0}];
  validateAwakenings(save);const choice=chooseAwakening(save,'legacy');assert.equal(choice?.kind,'bless');assert(save.plants.some(p=>p.id===choice.targetId));

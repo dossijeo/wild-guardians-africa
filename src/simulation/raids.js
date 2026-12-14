@@ -2192,7 +2192,7 @@ function retreatSubject(state,animal,peer){
       peer&&nativeCenterAttackCohort(state,peer)&&centerCollapseRetreatWitness(state,animal)))||
     animal.targetId||animal.reservation||animal.magicDown||
     (animal.magicStunUntil??0)>state.elapsed||
-    !state.workers.every(w=>w===peer||w.status==='home'&&!w.raidReturn&&!w.nativeRouteAdmission))return null;
+    !state.workers.every(w=>w===peer||returningFromShift(state,w)||w.status==='home'&&!w.raidReturn&&!w.nativeRouteAdmission))return null;
  const exit=animal.exit??animal.spawn;
  return Number.isFinite(exit?.x)&&Number.isFinite(exit?.z)?exit:null;
 }
