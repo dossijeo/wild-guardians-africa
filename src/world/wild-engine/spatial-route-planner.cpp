@@ -262,7 +262,10 @@ static int findWorldRoute(float fromX,float fromZ,float toX,float toZ,double ani
   bool unknown=false,startReachable=false,endReachable=false;
   std::vector<float> bestRoute;
   float bestLength=std::numeric_limits<float>::infinity();
-  const float acceptable=distance(start,end)*1.5f+2.f;
+  // A detour can cost a worker a delivery before the shift ends. Only
+  // workers compare alternate connectors once a valid path exists.
+  const bool workRoute=lazy_selected_context()==1;
+  const float acceptable=workRoute?distance(start,end)*1.5f+2.f:0;
   for(int i=0;i<startCount;i++){
     const Anchor& from=starts[i];
     if(!spatial_walkable(from.x,from.z)||
@@ -291,11 +294,11 @@ static int findWorldRoute(float fromX,float fromZ,float toX,float toZ,double ani
           length+=distance(previous,next);previous=next;
         }
         if(valid){
-          if(length<bestLength){bestLength=length;bestRoute=out.points;}
-          if(bestLength<=acceptable){
-            out.points=std::move(bestRoute);out.view=out.points.data();
+          if(!workRoute||length<=acceptable){
+            out.view=out.points.data();
             return int(out.points.size()/2);
           }
+          if(length<bestLength){bestLength=length;bestRoute=out.points;}
         }
         out.points.clear();
         if(valid||attempt)break;
