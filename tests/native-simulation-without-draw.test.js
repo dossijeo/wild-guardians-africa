@@ -1556,11 +1556,28 @@ test('a late physical pose defers locomotion locally without compiler retries or
  assert.deepEqual(errors,[]);
 });
 
-for(const crop of [true,false])test('a daytime raid revokes a moving delivery and drops exactly its crate without a viewer, crop='+crop,{timeout:120000},async t=>{
- // Same saved delivery and scheduled raid as the Stop25 coupled-consumer
- // test. The second case has already exhausted its last standing crop.
- const initial=JSON.parse(disk('desierto-carry-moving-gate'));
- if(!crop)initial.plants.find(p=>p.alive).alive=false;
+async function paidDelivery(t){
+ const {submit,snapshot,client}=await simulationWorker(t,disk('sabana714-d3-before-paid-harvest'));
+ await submit({kind:'setNavigationView',view:savedNativeAuthorityOptions(snapshot).navigationView});
+ const hired=await submit({kind:'hire',id:'carry-hire',selection:{youngMale:1}});
+ assert.equal(hired.events.filter(e=>e.type==='HiringConfirmed'&&e.count===1).length,1);
+ for(let i=0;i<100;i++){
+  const result=await submit({...step,steps:8});
+  const state=JSON.parse(result.snapshot),[worker]=state.workers;
+  if(worker.nativeRouteAdmission!=='native-delivery'||!(worker.carryPhase>0))continue;
+  const checkpoint=await submit({kind:'snapshot',nativeAuthorityCheckpoint:true});
+  const saved=prepareWorkerCheckpoint(checkpoint,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:1});
+  assert.equal(saved.saved,true,saved.reason);
+  client.dispose();
+  return saved.state;
+ }
+ assert.fail('Expected a moving delivery after hiring');
+}
+
+for(const {gate,crop} of [{gate:true,crop:true},{gate:true,crop:false},{gate:false,crop:false}])test('a daytime raid revokes a moving delivery and drops exactly its crate without a viewer, gate='+gate+', crop='+crop,{timeout:120000},async t=>{
+ // Schedule the same threat during deliveries obtained with and without gates.
+ const initial=gate?JSON.parse(disk('desierto-carry-moving-gate')):await paidDelivery(t);
+ if(gate&&!crop)initial.plants.find(p=>p.alive).alive=false;
  initial.dayPlan={at:initial.time+.65,done:false,group:['warthog']};
  const [worker]=initial.workers,crate=worker.crateId;
  const {submit}=await simulationWorker(t,JSON.stringify(initial));
@@ -1574,7 +1591,7 @@ for(const crop of [true,false])test('a daytime raid revokes a moving delivery an
   if(!i){
    assert.equal(actor.nativeRouteAdmission,'native-delivery');
    assert.equal(actor.crateId,crate);
-   assert(current.structures.some(g=>g.gate&&g.gateOpen>0&&g.gateOpen<1));
+   assert.equal(current.structures.some(g=>g.gate&&g.gateOpen>0&&g.gateOpen<1),gate);
   }
   if(result.events.some(e=>e.type==='RaidSpawned')){
    const drop=events.filter(e=>e.type==='CrateDropped');

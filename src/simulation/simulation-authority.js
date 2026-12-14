@@ -919,17 +919,21 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
    }finally{if(!selected)nativeBodies.remove(animal.id);}
    return selected;
   }
+  function carryCenterAvailable(worker){
+   return operational(game.structures[0])&&worker.centerId===game.structures[0].id&&
+    game.workers.length===1&&!game.plants.some(p=>p.alive);
+  }
   function currentCarrySpawn(request){
-   if(!request.valid()||game.biome!=='desierto'||game.workers[0]!==request.carrier||
+   if(!request.valid()||game.workers[0]!==request.carrier||
       !(request.crop?operational(game.structures[0])&&request.crop.selection.target.alive:
-        nativeCenterAttackCohort(game,request.carrier)))return null;
+        carryCenterAvailable(request.carrier)))return null;
    const execution=recoveryExecution({kind:16,actorId:request.carrier.id});
    return execution&&!execution.arrived?execution:null;
   }
   if(mixedFlight)nav.deferCarryRaidSpawn=request=>{
-   if(!nativeBodies||game.biome!=='desierto'||!request.valid())return false;
+   if(!nativeBodies||!request.valid())return false;
    let crop=null;
-   if(!nativeCenterAttackCohort(game,request.carrier)){
+   if(!carryCenterAvailable(request.carrier)){
     crop=request.previewCrop();
     if(!crop)return false;
     const {animal,selection}=crop;

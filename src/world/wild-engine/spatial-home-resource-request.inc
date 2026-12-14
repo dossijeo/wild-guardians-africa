@@ -411,7 +411,7 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_stopped_task_home_request(double actor,doubl
 }
 EMSCRIPTEN_KEEPALIVE int nav_intent_stopped_delivery_flight_request(double actor,double session,double assignment,
     double generation,double crate,double village,double homeX,double homeZ,double event){
-  if(spatial_world_biome()!=1||!integer(event)||!integer(crate))return -1;
+  if(!integer(event)||!integer(crate))return -1;
   return requestStoppedTaskHome(actor,session,assignment,generation,village,homeX,homeZ,uint64_t(event),uint64_t(crate));
 }
 // A restored waiting assignment never acquired a route in this session. Its

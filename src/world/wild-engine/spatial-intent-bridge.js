@@ -6955,7 +6955,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
         }else if(pickup)projectNativeCratePickup(state,worker,{nativeDeliveryExecution});
         else projectNativeHarvestConsequence(state,worker,preview,{nativeDeliveryExecution});
         const binding=nativeTaskConsequenceBinding(actor),nativeRoute=Object.freeze({actorId:actor,routeHandle:candidate.expectedRouteHandle,assignmentSequence:binding.assignmentSequence}),resources=Object.freeze({version:1,kind:16,phase:'committed',worldBoundary:nativeWorldBoundary(),nativeRoute,nativeTaskConsequenceBinding:binding,presentation:captureNativeRoutePresentation(candidate.expectedRouteHandle)});
-        if(carryRaidFlight)preparedCarryForStop=state.biome==='desierto'&&state.workers.length===1&&!state.raid?
+        if(carryRaidFlight)preparedCarryForStop=state.workers.length===1&&!state.raid?
           {binding,template:prepared}:null;
         mark({resources,nativeRoute,nativeTaskConsequenceBinding:binding});return {status:1,value:{resources,nativeRoute,nativeTaskConsequenceBinding:binding}};
       },prepareResources,signal,protocol);

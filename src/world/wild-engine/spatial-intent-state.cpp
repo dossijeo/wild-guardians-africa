@@ -2298,7 +2298,7 @@ int spatialIntentStopWorkerRoute(const SpatialWorldProposalInput& input){
  if(carryFlight){
    for(int i:{9,11})if(ids[i]<0||ids[i]>0x1fffff)return -1;
    crate=id(8);event=id(10);
-   if(!crate||!event||spatial_world_biome()!=1)return -1;
+   if(!crate||!event)return -1;
  }
  if(session!=s.session)return 0;
  const auto found=s.activeIntents.find(actor);
