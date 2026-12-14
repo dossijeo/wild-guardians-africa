@@ -896,7 +896,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     const target=animal&&raidTarget(owningState,animal.targetId);
     const spell=stop.spell&&owningState.spells.find(item=>item.id===stop.spell.id&&item.remaining>0&&
       item.x===stop.spell.x&&item.z===stop.spell.z&&item.radius===stop.spell.radius);
-    const covered=target&&spell&&Math.hypot(spell.x-target.x,spell.z-target.z)<=spell.radius;
+    const covered=target&&target.kind!=='center'&&spell&&Math.hypot(spell.x-target.x,spell.z-target.z)<=spell.radius;
     let approach=null,out;
     if(stop.removed){
       if(!nav||!target||spell)return false;
@@ -4594,7 +4594,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     if(shield&&presentation==='none'&&!shield.workdayCut&&!shield.crop){
       for(const animal of owningState.raid?.animals??[]){
         const q=nativeAnimalCropState(animal.id);
-        if(!q||q.purpose||q.mode!==1&&q.mode!==2)continue;
+        if(!q||q.purpose&&q.purpose!=='center'||q.mode!==1&&q.mode!==2)continue;
         contacts.set(q.actor,{animal,q,binding:q.mode===2?nativeAnimalRouteBinding(animal.id):null});
       }
     }

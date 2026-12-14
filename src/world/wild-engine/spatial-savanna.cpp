@@ -1919,6 +1919,24 @@ bool spatialShieldFootprintCurrent(int id,double x,double z,double radius){
   return at!=polygons.end()&&at->second.passMask==1&&
     spatialShieldFootprintMatches(at->second.xy.data(),int(at->second.xy.size()/2),x,z,radius);
 }
+// Game selects a radial service point using the authored hull. Removing
+// its clearance along that ray must land on the installed center polygon.
+bool spatialCenterApproachPoint(uint64_t owner,double x,double z,double px,double pz,double clearance){
+  const double distance=std::hypot(px-x,pz-z);
+  if(!(distance>clearance))return false;
+  const ExecutionPoint foot{px-(px-x)*clearance/distance,pz-(pz-z)*clearance/distance};
+  for(const auto& [id,polygon]:polygonIndex().byId){
+    if(polygon.workCenter!=owner)continue;
+    const auto& xy=polygon.xy;
+    for(size_t i=0;i<xy.size();i+=2){
+      const size_t j=(i+2)%xy.size();
+      const ExecutionPoint a{xy[i],xy[i+1]},b{xy[j],xy[j+1]};
+      const double tolerance=2*std::numeric_limits<float>::epsilon()*std::max({1.,std::abs(a.x),std::abs(a.z),std::abs(b.x),std::abs(b.z)});
+      if(executionPointDistance(foot,a,b)<=tolerance)return true;
+    }
+  }
+  return false;
+}
 bool spatialShieldPolygonAbsent(int id){return id>0&&!polygonIndex().byId.count(id);}
 bool spatialGatePlanningClear(double x,double z,double nx,double nz){
  return !workerNow||spatialIntentGatePlanningClear(x,z,nx,nz,radiusNow);

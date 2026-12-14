@@ -248,10 +248,11 @@ static int replanStoppedShieldCrop(double actor,double session,double polygon,co
   const auto [sx,sz,r]=*hold->stop.source.protection;
   // The target may be outside a living shield while its old service
   // point lies inside. Only a direct point on that target is legal.
-  const bool exterior=!source.shieldPolygon&&std::hypot(source.targetX-sx,source.targetZ-sz)>r&&
+  const bool exterior=!source.shieldPolygon&&(source.attackCenter||std::hypot(source.targetX-sx,source.targetZ-sz)>r)&&
     spatialShieldFootprintCurrent(hold->polygon,sx,sz,r);
   if((!exterior&&!spatialShieldPolygonAbsent(hold->polygon))||!coordinate(x)||!coordinate(z)||
-     std::abs(std::hypot(x-source.targetX,z-source.targetZ)-(source.radius+.6))>1e-8)return -2;
+     (source.attackCenter?!spatialCenterApproachPoint(source.target,source.targetX,source.targetZ,x,z,source.radius+.5):
+      std::abs(std::hypot(x-source.targetX,z-source.targetZ)-(source.radius+.6))>1e-8))return -2;
   goalX=float(x);goalZ=float(z);
  }
  if(contact){
@@ -801,7 +802,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_crop_state(double actor){
   const auto& h=*intent.stoppedShieldCrop;const auto& p=h.stop;const auto& q=*h.routeSource;
   if(!stoppedShieldCropCurrent(s,intent,h))return -1;
   s.animalCropState={1,4,actor,double(q.body),double(q.target),double(q.center),q.centerX,q.centerZ,
-   q.radius,p.x,p.z,p.yaw,p.phase,0,double(p.running),0,s.effectiveTime,q.targetX,q.targetZ,double(q.sequence)};
+   q.radius,p.x,p.z,p.yaw,p.phase,0,double(p.running),0,s.effectiveTime,q.targetX,q.targetZ,double(q.sequence),0,0,animalAttackPurpose(q)};
   return 4;
  }
  if(!intent.animal||intent.slot>=s.routeSlots.size())return 0;

@@ -301,8 +301,9 @@ test('campaign reload allows physical contention for Home without requiring the 
  }
 });
 
-for(const scenario of ['pressure','protected','flight','edge'])test('Shield retains existing leases through save and expiry without Draw: '+scenario,{timeout:90000},async t=>{
- const edge=scenario==='edge',flight=scenario==='flight'||edge,protect=scenario==='protected'||edge;
+for(const scenario of ['pressure','protected','flight','edge','divert','cover-and-divert'])test('Shield retains existing leases through save and expiry without Draw: '+scenario,{timeout:90000},async t=>{
+ const edge=scenario==='edge',flight=scenario==='flight'||edge,divert=scenario==='divert'||scenario==='cover-and-divert';
+ const protect=scenario==='protected'||edge||scenario==='cover-and-divert';
  const initial=flight?disk('canyon712-mixed-crop-strike'):disk('gran-rio712-pressure-center-strike');
  let {client,submit}=await simulationWorker(t,initial);
  await submit({kind:'snapshot'});
@@ -316,12 +317,21 @@ for(const scenario of ['pressure','protected','flight','edge'])test('Shield reta
  assert.match(invalid.rejection,/solapa/);
  assert.equal(invalid.events.length,0);
  assert.equal(JSON.parse(invalid.snapshot).spells.length,0);
- // The shield covers the crop, while the acquired stance is outside its footprint.
- const cast=await castAt('shield',target.x+(edge?-1.08:protect?0:12),target.z-(edge?1.5:0));
+ // Target protection and obstruction of another approach are independent.
+ const cast=divert?await castAt('shield',target.x+(protect?1:5),target.z+(protect?1:3)):
+  await castAt('shield',target.x+(edge?-1.08:protect?0:12),target.z-(edge?1.5:0));
  assert.equal(cast.value,true,cast.rejection);
  assert.equal(cast.events.filter(e=>e.type==='SpellActivated').length,1);
  const spell=JSON.parse(cast.snapshot).spells.find(s=>s.kind==='shield');
  assert.equal(spell.remaining,20);
+ if(divert){
+  const crosses=a=>a.path?.some(p=>Math.hypot(p.x-spell.x,p.z-spell.z)<a.radius+spell.radius);
+  assert.equal(raid.animals.filter(crosses).length,protect?1:2);
+  assert.equal(Math.hypot(target.x-spell.x,target.z-spell.z)<=spell.radius,protect);
+  const diverted=JSON.parse(cast.snapshot).raid;
+  assert.equal(diverted.animals.find(a=>a.id===actor.id).attackId,actor.attackId);
+  assert(!diverted.animals.some(crosses));
+ }
  const capture={kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true};
  await submit({...step,steps:6});
  const cut=await submit(capture);

@@ -3557,8 +3557,10 @@ int spatialIntentStageShieldCrop(const SpatialWorldProposalInput& input,const Sp
        intent.slot>=s.routeSlots.size())continue;
     const auto& route=s.routeSlots[intent.slot];const auto& b=route.animalRouteBinding;
     const auto& q=b?b->source:intent.animalRouteRequest;
-    if(!q||q->attackCenter||q->attackGateMechanism||q->wallBarrier)continue;
-    const bool contact=area&&(expiry?q->shieldPolygon==input.integers[0]:
+    if(!q||q->attackGateMechanism||q->wallBarrier)continue;
+    // A work center is approached at its boundary. Covering its origin
+    // affects damage, but does not by itself obstruct a stance.
+    const bool contact=!q->attackCenter&&area&&(expiry?q->shieldPolygon==input.integers[0]:
       std::hypot(q->targetX-(*area)[0],q->targetZ-(*area)[1])<=(*area)[2]);
     if(owner&&actor==owner->actor){
       if(!b||intent.state!=PlanningState::RouteActive||intent.slot!=owner->slot||intent.generation!=owner->generation||
@@ -3589,7 +3591,7 @@ int spatialIntentStageShieldCrop(const SpatialWorldProposalInput& input,const Sp
   for(size_t i=0;i<rows.size();i+=26){
     auto actor=uint64_t(rows[i]);
     const auto& route=s.routeSlots[size_t(rows[i+2])];const auto& b=route.animalRouteBinding;
-    if(!b||!b->source||b->source->attackCenter||b->source->attackGateMechanism||b->source->wallBarrier||
+    if(!b||!b->source||b->source->attackGateMechanism||b->source->wallBarrier||
        !executionBindingCoherent(s,route.reservationBody,uint32_t(rows[i+2]))||
        b->source->target==0||b->assignmentSequence!=rows[i+1]||!route.hasExecution||(!expiry&&route.executionPose[6])||
        (owner&&actor!=owner->actor)||rows[i+5]!=double(int(PlanningState::NeedsPlan))||rows[i+6]!=p.at||rows[i+7]!=0)return cancel();

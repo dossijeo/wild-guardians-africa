@@ -46,6 +46,7 @@ void spatialIntentCompleteShieldCropStops(int polygon);
 bool spatialShieldFootprintMatches(const float* xy,int count,double x,double z,double radius);
 bool spatialShieldFootprintCurrent(int polygon,double x,double z,double radius);
 bool spatialShieldPolygonAbsent(int polygon);
+bool spatialCenterApproachPoint(uint64_t owner,double x,double z,double px,double pz,double clearance);
 bool spatialIntentCaptureShieldCropStops(const std::vector<SpatialShieldCropStop>&);
 int spatialIntentStageShieldCrop(const SpatialWorldProposalInput&,const SpatialStaticMutation*,const SpatialShieldCropRoute*,const std::array<double,3>*);
 int spatialIntentTakeWorld(double,double,double,double,double,SpatialWorldProposalInput&,bool allowGate=false);

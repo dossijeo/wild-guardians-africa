@@ -9,7 +9,7 @@ const barriers=process.argv.includes('--barriers');
 const workerRoute=process.argv.includes('--worker-route');
 const task=process.argv.includes('--water-world')?'water':process.argv.includes('--harvest-world')?'harvest':null;
 const workerWorld=!!task||process.argv.includes('--worker-world');
-const estuary=process.argv.includes('--estuary-crop'),shield=process.argv.includes('--wave-shield')?'wave':process.argv.includes('--civil-shield')?'civil':process.argv.includes('--shield');
+const estuary=process.argv.includes('--estuary-crop'),shield=process.argv.includes('--divert-shield')?'divert':process.argv.includes('--wave-shield')?'wave':process.argv.includes('--civil-shield')?'civil':process.argv.includes('--shield');
 const fixture=civil||shield==='civil'?'sabana714-d3-before-paid-harvest':shield===true?'sabana714-d2-before-hyena-paid-crop-raid':estuary?'manglares712-estuary-crop-gate':task==='water'?'manglares712-mid-water':task==='harvest'?'sabana714-mid-harvest':workerWorld||workerRoute?'manglares712-civil-farm-palisade':barriers?'desierto712-two-crops-prehire':'gran-rio712-pressure-center-strike';
 const snapshot=gunzipSync(readFileSync('tests/fixtures/'+fixture+'.json.gz')).toString();
 const server=await createServer({cacheDir:'.cache/astra-vite-motion',optimizeDeps:{noDiscovery:true,include:['three','three/webgpu','three/tsl','three/src/math/Matrix4.js','three/src/math/Vector3.js','three/src/constants.js','three/src/math/Frustum.js','three/src/nodes/core/NodeUtils.js','three/src/math/Quaternion.js','three/addons/libs/ktx-parse.module.js']},server:{host:'127.0.0.1',port:5374,hmr:false},
