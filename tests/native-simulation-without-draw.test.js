@@ -777,15 +777,62 @@ test('a change of direction at a shield preserves the pending crop and the four 
  assert(cleared);
 });
 
-for(const [count,legacy,hp=120] of [[1,false],[2,false],[1,true],[1,false,60],[2,false,60],[1,false,40],[2,false,40],[3,false,40]])
-test('the first raid attacks its chosen palisade at '+hp+' HP '+(legacy?'from a pre-pressure plan':count===1?'with no other gate':count===2?'with an unrelated closed gate':'with three gates'),{timeout:90000},async t=>{
- const source=disk(count===3?'gran-rio712-three-gates-before-first-night':count===2?'gran-rio712-two-gates-before-first-night':'gran-rio712-direct-palisade-before-night');
- const initial=JSON.parse(source);
+async function paidGateEnclosure(t,count){
+ const {createSpatialCampaignOpening}=await import('../tools/experiments/spatial-campaign-opening.mjs');
+ const {serialize}=await import('../src/persistence/snapshots.js');
+ const opening=await createSpatialCampaignOpening({seed:712,biome:'gran-rio',culture:'mapungubwe',slotId:'river-enclosure'});
+ const {state,nav,session}=opening;
+ const chunkKeys=session.core.captureResidentChunks().keys,navigationView={bounds:nav.activeBounds,...nav.raidView};
+ await opening.dispose();
+ const {dispatch,authority}=await simulation(serialize(state),{nativeWorkerLifecycle:true,chunkKeys,navigationView});
+ t.after(()=>authority.dispose());
+ const place=(id,x,z,material='zarzas')=>({kind:'placeStructure',id,structure:{kind:'wall',gate:true,material,x,z,yaw:0}});
+ for(const c of [
+  {kind:'plant',id:'river-north-enclosed-banana',species:'platano',x:86.5,z:10},
+  place('river-plantation-north-palisade',86.5,13,'empalizada'),
+  {kind:'buildWallChain',id:'river-closed-plantation',material:'empalizada',points:[[88.5,13],[90.5,9],[90.5,6],[82.5,6],[82.5,9],[84.5,13]],options:{smooth:false,snap:false}}
+ ]){
+  const res=await dispatch(c);
+  assert(res.value,c.id+': '+res.rejection);
+ }
+ // Hiring must be possible even when the enclosure predates the first contract.
+ const {x:doorX,z:doorZ}=state.villages[0].entry;
+ const atDoor=await dispatch(place('at-door',doorX,doorZ));
+ assert(!atDoor.value);
+ const paid=[];
+ for(let z=0;z>=-24&&paid.length<count-1;z-=4)for(let x=76;x>=60&&paid.length<count-1;x-=2){
+  const id='outlying-'+x+'-'+(-z);
+  if((await dispatch(place(id,x,z))).value)paid.push(id);
+ }
+ assert.equal(paid.length,count-1);
+ await dispatch({kind:'openInitialHiring'});
+ const hire=await dispatch({kind:'hire',id:'river-north-hire',selection:{youngMale:1}});
+ assert(hire.events.some(e=>e.type==='HiringConfirmed'),hire.rejection);
+ for(let i=0;i<115;i++){
+  const out=await dispatch({...step,steps:32,nightFastForward:false});
+  for(const key of out.residency?.missing??[])await dispatch({kind:'addChunk',key});
+ }
+ const cut=await dispatch({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true});
+ const saved=prepareWorkerCheckpoint(cut,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:1});
+ assert(saved.saved,saved.reason);
+ assert(!Object.hasOwn(saved.state.ledger.entries,'at-door'));
+ for(const id of paid)assert.deepEqual(saved.state.ledger.entries[id],{n:'-10',d:'1'});
+ return saved.state;
+}
+
+const savedEnclosures=['gran-rio712-direct-palisade-before-night','gran-rio712-two-gates-before-first-night'];
+for(const [count,legacy,hp=120] of [[1,true],...[120,60,40].flatMap(hp=>savedEnclosures.map((_,i)=>[i+1,false,hp])),...[3,5,8].map(n=>[n,false,40])])
+test('the first raid attacks its chosen palisade at '+hp+' HP '+(legacy?'from a pre-pressure plan':'with '+count+' gates'),{timeout:240000},async t=>{
+ const fixture=savedEnclosures[count-1];
+ const initial=fixture?JSON.parse(disk(fixture)):await paidGateEnclosure(t,count);
  if(legacy)for(const key of ['pressureVersion','pressureFacts','waves','actors'])delete initial.nightPlan[key];
  const gates=initial.structures.filter(s=>s.gate),[target,...others]=gates;
  assert.equal(gates.length,count);
  assert.equal(target.hp,120);
- for(const name of ['second-gate','third-gate'].slice(0,others.length))assert.deepEqual(initial.ledger.entries[name],{n:'-10',d:'1'});
+ if(fixture)for(const peer of others){
+  const placement=initial.events.find(e=>e.type==='PlacementCommitted'&&e.targetId===peer.id);
+  assert.deepEqual(initial.ledger.entries[placement.commandId],{n:'-10',d:'1'});
+ }
  let text=JSON.stringify(initial);
  if(hp!==target.hp){
   const {hitStructure}=await import('../src/simulation/rules.js');

@@ -1,5 +1,7 @@
 import {nativeGateFrames,nativeGateLeaves,nativeGateLeafFootprints} from './gate-frames-native.js';
-import {sweptFootprintDistance} from './footprints.js';
+import {footprintDistance,sweptFootprintDistance} from './footprints.js';
+import {wallCollisionPolygon} from './wall-collision-frame.js';
+import {WORKER_SPATIAL_PROFILE} from './wild-engine/spatial-movement-profiles.js';
 const cache=new WeakMap();
 const swingCache=new WeakMap();
 const nativeModelIds=new Map([['zarzas',1],['empalizada',2],['reforzado',3]]);
@@ -20,6 +22,15 @@ export function gateFrameFootprints(entity,opening=1){
   if(leaf){const angle=travel*Math.max(0,Math.min(1,opening)),co=Math.cos(angle),si=Math.sin(angle),[hx,hz]=leaf.hinge;polygons.push(nativeGateLeafFootprints[entity.material].map(([x,z])=>[hx+(x-hx)*co-(z-hz)*si,hz+(x-hx)*si+(z-hz)*co]));}
   const frames=polygons.map(side=>side.map(([x,z])=>({x:entity.x+x*sx*c+z*scale*s,z:entity.z-x*sx*s+z*scale*c})));
   cache.set(entity,{key,frames});return frames;
+}
+// The contract starts and ends at this point, even when nobody is hired yet.
+// Test the actual fixed posts and closed leaf, so a clear arch remains usable.
+export function wallBlocksVillageEntry(wall,villages){
+  const parts=gateFrameFootprints(wall,0)??[wallCollisionPolygon(wall,0)];
+  return villages.some(village=>{
+    const {x,z}=village.entry??village;
+    return parts.some(part=>footprintDistance(part,x,z)<=WORKER_SPATIAL_PROFILE.radius);
+  });
 }
 export function gateLeafFootprint(entity,opening=0){return nativeGateLeaves[entity.material]?gateFrameFootprints(entity,opening).at(-1):null;}
 export function gateSwingPolygon(entity){
