@@ -232,7 +232,7 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
    }
    const quiet=result.pausedQuiescent===true;if(result.pausedQuiescent!==undefined&&(result.pausedQuiescent!==true||!Array.isArray(result.pauses)||!result.pauses.length))throw TypeError('Invalid paused quiescence certificate');delete result.pausedQuiescent;if(result.unchanged===true&&command.kind!=='setNavigationView'&&!(command.kind==='advance'&&result.pausedAdvance===true))throw Error('Unexpected unchanged publication');
    const commandDeferred=placementDeferred||retryCropCommand;
-   const meta=item.liveScene?{kind:'liveScene',presentationPort:item.liveScene.presentationPort}:retryCropCommand?{kind:'snapshot',backgroundView:false}:{kind:command.kind,backgroundView:item.backgroundView===true,
+   const meta=item.liveScene?{kind:'liveScene',viewer:item.liveScene}:retryCropCommand?{kind:'snapshot',backgroundView:false}:{kind:command.kind,backgroundView:item.backgroundView===true,
     ...(item.presentationInput===undefined||commandDeferred?{}:{presentationInput:item.presentationInput})};
    let publication=result;
    if(result.liveSnapshot!==undefined){

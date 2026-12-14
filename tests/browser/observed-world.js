@@ -67,6 +67,13 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
   gpu=open(next,scene);
   await gpu.ready;
   replacement={loss,lost,at,sequence:scene.initialSequence+1};
+  if(shield==='wave'){
+   const ids=scene.liveEffects.map(e=>e.id);
+   const confirmed=events.filter(e=>e.type==='AnimalLogicalHit'&&e.presentation.elapsed<=at&&at-e.presentation.elapsed<3);
+   if(!confirmed.length||new Set(ids).size!==ids.length||confirmed.some(e=>!ids.includes(e.id)))
+    throw Error('Missing or duplicated effect on rejoin '+JSON.stringify({ids,at,confirmed}));
+   replacement.effects=ids;
+  }
  }
  function stationaryAt(p,time){
   const cycle=p.workers?.stationary?.[0];

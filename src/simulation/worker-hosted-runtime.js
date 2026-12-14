@@ -82,7 +82,7 @@ export function createWorkerHostedRuntime({world,confirmedReceiver=null,session,
     const item=liveRequest;liveRequest=null;
     if(data.kind==='liveSceneError'){item.reject(Error(data.message));return;}
     const {snapshot,initialSequence,sceneMotionPort,terrain,presentation}=data;
-    item.resolve({snapshot,initialSequence,sceneMotionPort,livePorts:{terrain,presentation}});
+    item.resolve({snapshot,initialSequence,sceneMotionPort,liveEffects:data.liveEffects,livePorts:{terrain,presentation}});
     return;
    }
    if(data.kind==='clockActivated'){const item=pending.get(data.id);if(!item||item.kind!=='clockActivation')throw Error('Unexpected clock activation');pending.delete(data.id);item.resolve();return;}
