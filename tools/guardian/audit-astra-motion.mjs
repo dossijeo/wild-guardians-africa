@@ -9,7 +9,8 @@ const barriers=process.argv.includes('--barriers');
 const workerRoute=process.argv.includes('--worker-route');
 const task=process.argv.includes('--water-world')?'water':process.argv.includes('--harvest-world')?'harvest':null;
 const carry=process.argv.includes('--carry-raid');
-const workerWorld=carry||!!task||process.argv.includes('--worker-world');
+const contact=process.argv.includes('--contact');
+const workerWorld=contact||carry||!!task||process.argv.includes('--worker-world');
 const estuary=process.argv.includes('--estuary-crop'),shield=process.argv.includes('--divert-shield')?'divert':process.argv.includes('--wave-shield')?'wave':process.argv.includes('--civil-shield')?'civil':process.argv.includes('--shield');
 const campaign=process.argv.includes('--after-shift')?'shift':process.argv.includes('--evacuation')?'evacuation':process.argv.includes('--campaign');
 const fixture=carry?'desierto-carry-moving-gate':campaign==='shift'?'sabana712-after-shift':campaign==='evacuation'?'sabana712-cargo-evacuation':campaign?'sabana712-wave-awakening':civil||shield==='civil'?'sabana714-d3-before-paid-harvest':shield===true?'sabana714-d2-before-hyena-paid-crop-raid':estuary?'manglares712-estuary-crop-gate':task==='water'?'manglares712-mid-water':task==='harvest'?'sabana714-mid-harvest':workerWorld||workerRoute?'manglares712-civil-farm-palisade':barriers?'desierto712-two-crops-prehire':'gran-rio712-pressure-center-strike';
@@ -42,6 +43,32 @@ if(carry){
  initial.dayPlan={at:initial.time+.65,done:false,group:['warthog']};
  snapshot=JSON.stringify(initial);
 }
+if(contact){
+ const {openCampaignWorker}=await import('./campaign-worker.mjs');
+ const {prepareWorkerCheckpoint}=await import('../../src/persistence/prepare-worker-checkpoint.js');
+ const {serialize}=await import('../../src/persistence/snapshots.js');
+ const {nativeFarmArrivalRouteFixture}=await import('../../tests/helpers/native-farm-arrival-route.js');
+ const fixture=nativeFarmArrivalRouteFixture({peer:false}),state=structuredClone(fixture.state);
+ fixture.close();
+ const species='lion';
+ state.rng=811107;
+ state.dayPlan={done:false,at:state.time+.8,group:[species],actors:[{species,hits:4}]};
+ const chunkKeys=Array.from({length:25},(_,i)=>[i%5-2,Math.floor(i/5)-2].join(','));
+ const {submit,client}=await openCampaignWorker({snapshot:serialize(state),chunkKeys,nativeWorkerLifecycle:true});
+ try{
+  await submit({kind:'setNavigationView',view:{bounds:[-48,-48,48,48],eye:{x:-16,z:1.4},target:{x:-10,z:0}}});
+  let hit;
+  for(let i=0;i<30&&!hit;i++){
+   const r=await submit({kind:'advance',seconds:.02,steps:5,nightFastForward:false});
+   hit=r.events.find(e=>e.type==='WorkerHit');
+  }
+  if(!hit?.collision)throw Error('Missing contact');
+  const cut=await submit({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true,physicsCheckpoint:'encoded'});
+  const saved=prepareWorkerCheckpoint(cut,{slotId:state.slotId,policy:{nativeAuthority:true,physics:true},savedAt:1});
+  if(!saved.saved)throw Error(saved.reason);
+  snapshot=JSON.stringify(saved.state);
+ }finally{client.dispose();}
+}
 const server=await createServer({cacheDir:'.cache/astra-vite-motion',optimizeDeps:{noDiscovery:true,include:['three','three/webgpu','three/tsl','three/src/math/Matrix4.js','three/src/math/Vector3.js','three/src/constants.js','three/src/math/Frustum.js','three/src/nodes/core/NodeUtils.js','three/src/math/Quaternion.js','three/addons/libs/ktx-parse.module.js']},server:{host:'127.0.0.1',port:5374,hmr:false},
  plugins:[{name:'audit',configureServer(s){s.middlewares.use('/probe.html',(_,res)=>{res.setHeader('content-type','text/html');res.end('<!doctype html><link rel="icon" href="data:,"><title>Animal motion</title>');});}}]});
 let browser;
@@ -52,10 +79,10 @@ try{
  page.on('pageerror',e=>console.error(e.message));
  page.on('console',e=>{if(e.type()==='error')console.error(e.text().slice(0,600));});
  await page.goto(server.resolvedUrls.local[0]+'probe.html');
- const result=campaign||shield||estuary||workerWorld||barriers||process.argv.includes('--grounded')||process.argv.includes('--world')?await page.evaluate(async ({snapshot,carry,campaign,barriers,workerWorld,task,rejoin,stallWorld,estuary,shield})=>{
+ const result=campaign||shield||estuary||workerWorld||barriers||process.argv.includes('--grounded')||process.argv.includes('--world')?await page.evaluate(async ({snapshot,carry,campaign,barriers,workerWorld,contact,task,rejoin,stallWorld,estuary,shield})=>{
   const {auditObservedWorld}=await import('/tests/browser/observed-world.js');
-  return Promise.race([auditObservedWorld(snapshot,{carry,campaign,barriers,workerWorld,task,rejoin,stallWorld,estuary,shield}),new Promise((_,reject)=>setTimeout(()=>reject(Error('Observed world timeout')),typeof campaign==='string'?480000:campaign?240000:150000))]);
- },{snapshot,carry,campaign,barriers,workerWorld,task,estuary,shield,rejoin:process.argv.includes('--rejoin'),stallWorld:process.argv.includes('--stall-world')}):hosted?await page.evaluate(async ({snapshot,stallWorld})=>{
+  return Promise.race([auditObservedWorld(snapshot,{carry,campaign,barriers,workerWorld,contact,task,rejoin,stallWorld,estuary,shield}),new Promise((_,reject)=>setTimeout(()=>reject(Error('Observed world timeout')),typeof campaign==='string'?480000:campaign?240000:150000))]);
+ },{snapshot,carry,campaign,barriers,workerWorld,contact,task,estuary,shield,rejoin:process.argv.includes('--rejoin'),stallWorld:process.argv.includes('--stall-world')}):hosted?await page.evaluate(async ({snapshot,stallWorld})=>{
   const {auditHostedMotion}=await import('/tests/browser/hosted-animal-motion.js');
   return auditHostedMotion(snapshot,{stallWorld});
  },{snapshot,stallWorld:process.argv.includes('--stall-world')}):civil?await page.evaluate(async snapshot=>{

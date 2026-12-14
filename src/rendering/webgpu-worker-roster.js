@@ -379,7 +379,10 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
      const gatesReady=settlements.observedGateReadiness(packet);
      function current(){
       const entry=entries.get(id);
+      // Falling and moving can both be labelled fleeing. Let the displayed pose
+      // catch up with the route before it takes over the same rig.
       return !signal.aborted&&!closed&&!!entry&&entry.profile===pose.profile&&entry.entity.status===pose.status&&
+       !entry.entity.fallRemaining&&!entry.entity.recovery&&!entry.actor?.isBakedFalling?.()&&!entry.actor?.isBakedRecovering?.()&&
        (carrying?entry.entity.crateId===pose.crateId&&carryingConfirmed(entry.entity):!entry.entity.crateId);
      }
      const support=await terrain.prepareTerrain(program,signal,()=>current()&&gatesReady());
@@ -568,7 +571,7 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
    await entry.ready;check();
    // A replayed publication may already own an admission for this original rig.
    // nativePending prevents another historical binding from being started here.
-   if(recovery&&entry.motionPreparing?.ready){await entry.motionPreparing.ready;check();}
+   if((observed||recovery)&&entry.motionPreparing?.ready){await entry.motionPreparing.ready;check();}
    await entry.runRequestPromise;check();requestBakedWalk(actorId,entry);await entry.bakeResourcePromise;check();requestBakedWalk(actorId,entry);await entry.bakeRequestPromise;check();await entry.idleRequestPromise;check();requestBakedWalk(actorId,entry);await entry.bakeRequestPromise;check();
    if(observed||recovery?.binding.nativeHome){
     // A fresh Walking install can start Running for the replayed Home pose.
@@ -578,7 +581,7 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
     }
    }
    if(carrying){requestBakedCarry(actorId,entry);await entry.carryRequestPromise;check();requestBakedWalk(actorId,entry);await entry.bakeRequestPromise;check();}
-   if((carrying?!entry.actor?.hasBakedCarrying?.():!(entry.actor?.isBakedWalking?.()||entry.actor?.isBakedRunning?.()||entry.actor?.isBakedIdle?.()||(entry.nativeState||recovery)&&entry.actor?.hasBakedWalking?.()))||entry.motionPreparing||entry.bakePending||entry.bakeLoading||entry.runPending||entry.carryPending||entry.idlePending)throw Error('Native worker locomotion materials not ready');
+   if((carrying?!entry.actor?.hasBakedCarrying?.():!(entry.actor?.isBakedWalking?.()||entry.actor?.isBakedRunning?.()||entry.actor?.isBakedIdle?.()||(observed||entry.nativeState||recovery)&&entry.actor?.hasBakedWalking?.()))||entry.motionPreparing||entry.bakePending||entry.bakeLoading||entry.runPending||entry.carryPending||entry.idlePending)throw Error('Native worker locomotion materials not ready');
    const needsRunning=!carrying&&(requiresRun||entry.actor.isBakedRunning?.()||previous?.preparedRun),needsIdle=!carrying&&(requiresIdle||entry.actor.isBakedIdle?.()||previous?.preparedIdle);if(needsIdle&&!bakedIdleBank)throw Error('Native worker idle resource unavailable');if(needsRunning&&!bakedRunBank)throw Error('Native worker running resource unavailable');
    const clipBakes=carrying?[]:await Promise.all([bakedWalkBank.get(entry.profile),...(needsRunning?[bakedRunBank.get(entry.profile)]:[]),...(needsIdle?[bakedIdleBank.get(entry.profile)]:[])]);check();
    pending.stage='preparing';entry.motionPreparing=pending;

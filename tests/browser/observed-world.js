@@ -4,7 +4,7 @@ import {createConfirmedStateReceiver} from '../../src/simulation/confirmed-state
 import {deserializeConfirmedState} from '../../src/simulation/confirmed-live-state.js';
 import {savedNativeAuthorityOptions} from '../../src/simulation/native-authority-checkpoint.js';
 
-export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=false,carry=false,task=null,campaign=false,rejoin=false,stallWorld=false,estuary=false,shield=false}={}){
+export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=false,contact=false,carry=false,task=null,campaign=false,rejoin=false,stallWorld=false,estuary=false,shield=false}={}){
  const session='observed-world',state=deserializeConfirmedState(snapshot);
  const divert=shield==='divert',wave=shield==='wave'||divert;
  const errors=[],events=[],report=e=>errors.push(String(e?.message??e));
@@ -93,6 +93,37 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
   await gpu.ready;
   const first=await runtime.start();
   runtime.observeSceneMotion(port1,{workers:!!campaign||workerWorld||shield==='civil'});
+  if(contact){
+   const paused=await runtime.submit({kind:'pause',reason:'menu'});
+   const id=state.raid.animals[0].id,worker=state.workers[0].id;
+   await until(async()=>{
+    const p=await inspect();
+    return p.draw?.elapsed===paused.elapsed&&p.actors?.visible&&p.motion?.elapsed===paused.elapsed;
+   });
+   const before=latest;
+   await replaceViewer({resume:true,paused:true,duringLoss:async()=>{
+    if(state.elapsed<paused.elapsed+2)return false;
+    await runtime.submit({kind:'pause',reason:'menu'});
+    if(!state.raid)throw Error('Missed live encounter before rejoin');
+    return true;
+   }});
+   await until(async()=>{
+    const p=await inspect();
+    // The lion can already be at its destination. A stopped body has no active route.
+    return p.draw?.elapsed===replacement.at&&p.motion?.elapsed===replacement.at&&
+      p.actors?.observation?.count===2&&p.actors.visible===1&&p.workers?.ready===1;
+   });
+   const after=latest;
+   await runtime.submit({kind:'resume',reason:'menu'});
+   await until(()=>events.some(e=>e.type==='RaidEnded'),160000);
+   const strikes=events.filter(e=>e.type==='AnimalLogicalHit');
+   const damage=events.filter(e=>e.type==='StructureHit'&&e.animalId===id);
+   if(events.some(e=>e.type==='WorkerHit'||e.type==='WorkerIncapacitated')||state.workers.find(w=>w.id===worker)?.hits!==1||
+      strikes.length!==3||damage.length!==3||strikes.some((e,i)=>e.targetId!==damage[i].targetId||e.simulationTime!==damage[i].simulationTime)||
+      new Set(strikes.map(e=>e.attackId)).size!==3||after.gpuErrors||errors.length)
+     throw Error('Invalid encounter resumption '+JSON.stringify({strikes,worker:state.workers[0],errors}));
+   return {id,worker,before,replacement,after,attacks:strikes.map(e=>e.attackId),hp:damage.map(e=>e.structureHit.hp),elapsed:state.elapsed,errors};
+  }
   if(actor?.magicDown){
    const {id,magicHealth}=actor;
    const paused=await runtime.submit({kind:'pause',reason:'menu'});
