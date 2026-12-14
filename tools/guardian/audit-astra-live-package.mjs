@@ -9,18 +9,30 @@ import assert from 'node:assert/strict';
 const {chromium}=createRequire(import.meta.url)(resolve(process.env.PLAYWRIGHT_CORE??'.cache/microevent-qa/node_modules/playwright-core'));
 const [dir,fixture,...flags]=process.argv.slice(2);
 const mixed=flags.includes('--next-shift');
-const dawn=mixed||flags.includes('--hire');
+const holdWalk=flags.includes('--hold-walk');
+const dawn=mixed||flags.includes('--hire')||holdWalk;
 if(dawn&&!fixture)throw Error('Provide a pre-raid save for the next-shift audit');
-if(flags.some(f=>!['--next-shift','--hire','--tag-legacy'].includes(f)))throw Error('Unknown package audit option');
+if(flags.some(f=>!['--next-shift','--hire','--hold-walk','--tag-legacy'].includes(f)))throw Error('Unknown package audit option');
 if(!dir)throw Error('Pass an existing Vite build directory and optionally the save fixture name');
 const outDir=resolve(dir);
 readFileSync(resolve(outDir,'index.html'));
 const server=await preview({build:{outDir},preview:{host:'127.0.0.1',port:5377,strictPort:true}});
-let browser,page;
+let browser,page,releaseWalk;
 try{
  browser=await chromium.launch({channel:'msedge',headless:true,args:['--enable-unsafe-webgpu']});
  page=await browser.newPage({viewport:{width:1280,height:800},reducedMotion:'reduce'});
- const errors=[],workers=new Set();
+ const errors=[],workers=new Set(),waiting=new Set();
+ if(holdWalk){
+  const barrier=new Promise(resolve=>{releaseWalk=resolve;});
+  await page.context().route(/\/baked-animations\/(?:young|older)(?:Female|Male)\.bin(?:\?|$)/,async route=>{
+   const request=route.request();
+   waiting.add(request);
+   console.log('holding walk',new URL(request.url()).pathname);
+   await barrier;
+   await route.continue().catch(()=>{});
+  });
+  page.context().on('requestfailed',request=>waiting.delete(request));
+ }
  page.on('worker',worker=>workers.add(new URL(worker.url()).pathname));
  page.on('pageerror',error=>{errors.push(error.message.slice(0,320));console.log('pageerror',errors.at(-1));});
  page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))console.log('response',r.status(),r.url());});
@@ -86,11 +98,35 @@ try{
   if(!await page.locator('#hireConfirm').isEnabled())await page.locator('[data-crew-step][data-delta="1"]').first().click();
   await page.locator('#hireConfirm').click();
   await page.locator('#hireConfirm').waitFor({state:'hidden',timeout:20000});
+  if(holdWalk){
+   const deadline=Date.now()+15000;
+   while(!waiting.size&&Date.now()<deadline)await page.waitForTimeout(50);
+   assert(waiting.size,'No pending walking download before exit');
+  }
   await page.waitForTimeout(1000);
  }
  await page.locator('#menuButton').click({timeout:20000});
+ if(holdWalk)assert(waiting.size,'Walk must still be pending at the exit command');
+ // Time public milestones only. menu() awaits the slot write before mounting the iframe.
+ const exitTiming=await page.evaluateHandle(()=>({measure:new Promise(resolve=>{
+  document.querySelector('#modal #exit').addEventListener('click',()=>{
+   const at=performance.now();
+   const observer=new MutationObserver(()=>{
+    if(!document.querySelector('#native-menu'))return;
+    observer.disconnect();resolve({at,mounted:performance.now()-at});
+   });
+   observer.observe(document.body,{childList:true,subtree:true});
+  },{once:true,capture:true});
+ })}));
  await page.locator('#modal #exit').click({timeout:12000});
+ await menu.locator('#hot-continue').waitFor({state:'visible',timeout:55000});
+ const timing=await exitTiming.evaluate(async obj=>{
+  const {at,mounted}=await obj.measure;
+  return {mounted,continueVisible:performance.now()-at};
+ });
+ await exitTiming.dispose();
  await menu.locator('#hot-continue').click({timeout:55000});
+ console.log('menu after exit (ms)',JSON.stringify(timing),'downloads still held',waiting.size);
  const slot=await menu.locator('[data-production-save]').first().getAttribute('data-production-save',{timeout:15000});
  const saved=await page.evaluate(({slot,dawn})=>new Promise((resolve,reject)=>{
   const open=indexedDB.open('wild-guardians-saves',1);
@@ -133,4 +169,4 @@ try{
 }catch(error){
  if(page)console.log('state',await page.evaluate(()=>({text:document.body.innerText.slice(0,420),buttons:[...document.querySelectorAll('button')].map(b=>b.id).slice(0,18),frames:[...document.querySelectorAll('iframe')].map(f=>f.src)})).catch(()=>null));
  throw error;
-}finally{await browser?.close();await server.close();}
+}finally{releaseWalk?.();await browser?.close();await server.close();}
