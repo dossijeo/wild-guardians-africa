@@ -77,7 +77,7 @@ import {createWorkerTutorial} from './worker-tutorial.js';
 import {dueCinematicAct,finishCinematicAct} from '../app/campaign-cinematics.js';
 import {reserveEvent,settleEvent,disableMicroEconomy,trackIncome,microState,validateMicroState} from '../microevents/economy.js';
 import {centerRuinAnimalOwners,matchesCenterRuinCommit,sameCenter} from '../world/native-center-ruin-source.js';
-import {nativeGateFlightLayout,nativeFarmFlightUsesBirthCut,nativeDamagedGateTarget,nativeGateCenterSuccessor,nativeGateCollapseSuccessor,shelteredGateCenterApproachSubject,assignRaidTarget,targetFor,canAttackCrop,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativePendingClosedGateApproachMatches,nativeShelteredNightCenterTarget,nativeShelteredCropRaid,nativeShelteredPressureWave,nativeRuinedPressureWave,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativePressureWaveMembers,nativeRetreatSubject,nativeInlandCenterBiome,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredDesertCarryCrop,nativeWaveCenterCollapseImpact,savedMovingHomeFlightRetreat,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateRetreatSubject} from './raids.js';
+import {nativeGateFlightLayout,nativeFarmFlightUsesBirthCut,nativeDamagedGateTarget,nativeGateCenterSuccessor,nativeGateCollapseSuccessor,shelteredGateCenterApproachSubject,assignRaidTarget,targetFor,canAttackCrop,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativePendingClosedGateApproachMatches,nativeShelteredNightCenterTarget,nativeShelteredCropRaid,nativeShelteredPressureWave,nativeRuinedPressureWave,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativePressureWaveMembers,nativeRetreatSubject,nativeInlandCenterBiome,nativeSingleCenterNight,returningFromShift,recordReturnFlight,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredDesertCarryCrop,nativeWaveCenterCollapseImpact,savedMovingHomeFlightRetreat,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateRetreatSubject} from './raids.js';
 import {nativeNeighborStrikeAfterSolidWall,nativePalisadeApproachAfterSolidWall,nativePalisadeGateImpact,nativePalisadeTerminalGate,nativeShelteredPalisadeBirthTarget,nativeBarrierApproachAvailable,nativeShelteredPalisadeRaid} from './raids.js';
 import {nativeProtectedCropCheckpoint} from './raids.js';
 import {copyExpiredShieldStrike,expiredShieldStrikeSubject,validateExpiredShieldStrike} from './expired-shield-strike-checkpoint.js';
@@ -1096,10 +1096,16 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
   function guardianSubject(state,animal){
    return nativeShelteredCropRaid(state,animal)||nativeShelteredPressureWave(state)&&state.raid.animals.includes(animal);
   }
+  function guardianWorkerOwned(worker){
+   if(planner.nativeWorkerHomeInactive(worker.id))return true;
+   if(!returningFromShift(game,worker))return false;
+   const source=worker.nativeRouteAdmission==='native-home'?planner.nativeHomeRouteExecution(worker.id)?.binding.reference.sourceRequest:planner.nativeHomeRequestReference(worker.id);
+   return !!source&&returningFromShift(game,worker,source);
+  }
   function interruptNativeGuardianMotion(state,animal){
    if(state!==game||!nativeBodies||
       !guardianSubject(game,animal)||guardianImpacts.has(animal)||
-      !game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))return false;
+      !game.workers.every(guardianWorkerOwned))return false;
    // A Shield that missed this route can advance the world ticket while
    // WASM continues to own the exact same acquired animal binding.
    const motion=animal.status==='attacking'?planner.nativeAnimalCropStrikeExecution(animal.id,{sharedCut:true}):
@@ -1114,6 +1120,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
    const {reference,terminal,assignmentSequence}=source.binding??{};
    // Before the first advance a newly spawned animal still has no Game
    // heading or gait. Carry the certified origin into the physics handoff.
+   // An approach acquired at this very cut may already start inside the
+   // walking radius. Use the executed gait before the first Game step.
+   if(source.running===false&&animal.status==='entering')animal.status='walking';
    animal.heading??=source.yaw;
    animal.motionPhase??=source.phase;
    guardianExits.delete(animal);
@@ -1127,7 +1136,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
     animal.magicImpact===record.impact&&animal.targetId===null&&animal.reservation===null&&animal.hitsRemaining===record.remaining&&
     (record.interrupted.retreat?animal.magicHealth===0&&animal.status==='retreating':animal.magicHealth>0)&&
     nativeBodies.id(animal.id)===record.interrupted.body&&physics?.supports(animal.id)&&
-    planner.nativeGuardianApproachCurrent(record.interrupted)&&game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id));
+    planner.nativeGuardianApproachCurrent(record.interrupted)&&game.workers.every(guardianWorkerOwned);
   }
   function resumeNativeGuardianImpact(state,animal){
    const record=guardianImpacts.get(animal);
@@ -1176,7 +1185,31 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
    return session.core.wasm.spatial_animal_attack_segment_clear(from.x,from.z,to.x,to.z,animal.radius)===1;
   };
   nav.resumeNativeGuardianImpact=resumeNativeGuardianImpact;
+  function admitReturningWorkers(event){
+   if(!nativeWorkerLifecycle||!nativeBodies||!nativeSingleCenterNight(game)||
+      game.raid.id!==event.raidFacts?.id||event.simulationTime!==game.elapsed||game.raid.animals[0].targetId)return;
+   const roster=game.workers.filter(w=>!planner.nativeWorkerHomeInactive(w.id));
+   if(!roster.length||session.core.wasm.spatial_body_count()!==roster.length||
+      roster.some(w=>w.nativeRouteAdmission!=='native-home'))return;
+   const sources=roster.map(worker=>planner.nativeHomeRouteExecution(worker.id));
+   const spawn=Number(event.id.slice(6));
+   if(sources.some((e,i)=>{
+    const w=roster[i];
+    return !e||e.arrived||e.executedThrough!==game.elapsed||e.binding.reference.sourceRequest?.raidSpawnSequence||
+      w.status!=='fleeing'||w.taskId||w.crateId||w.incapacitated||w.raidReturn||w.recovery||w.fallRemaining||
+      w.heading!==e.yaw||['x','z','runPhase','walkPhase','carryPhase','runRemaining'].some(k=>w[k]!==e[k]);
+   }))return;
+   const requests=planner.requestNativeReturnFlights(sources,spawn);
+   for(const [i,w] of roster.entries()){
+    const request=requests?.[i];
+    if(!request)throw Error('Return lost at raid birth '+w.id);
+    recordReturnFlight(game.raid,w,request);
+    Object.assign(w,{nativeRouteAdmission:'pending-raid-flight-resources',destinationId:null,running:false,gateWaiting:false});
+   }
+   return roster.length;
+  }
   function prepareShelteredRaidAttack(event){
+   const returning=admitReturningWorkers(event)??0;
    const animal=game.raid?.animals[0],center=game.structures[0];
    const shelteredCrop=nativeShelteredCropRaid(game,animal);
    const sheltered=nativeDesertShelteredCenterRaid(game,animal)||nativeShelteredCenterActor(game,animal)||
@@ -1185,7 +1218,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
       !sheltered&&!shelteredCrop&&!nativeShelteredPalisadeRaid(game,animal)||
       restoringPhysics||physicsInitializing||physics?.actorIds.length||
       game.raid.id!==event.raidFacts?.id||event.simulationTime!==game.elapsed||
-      !game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id))||session.core.wasm.spatial_body_count()!==0)return;
+      !returning&&!game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id))||session.core.wasm.spatial_body_count()!==returning)return;
    if(animal.targetId||animal.status!=='entering'||!operational(center))return;
    const selected=targetFor(game,animal,nav);
    if(!selected?.target||selected.native||selected.shieldId||!selected.approach.path?.length)return;

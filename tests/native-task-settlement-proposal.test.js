@@ -10,6 +10,21 @@ test('stationary committed resources require the exact issued association, world
  const f=nativeTaskSettlementFixture();try{const proposal=f.prepareSettlement().proposal;assert.equal(f.commitSettlement(proposal),1);const proof=f.planner.nativeTaskSettlementBinding(f.actor),resources={version:1,kind:17,phase:'committed',worldBoundary:proof.reference.worldBoundary,nativeTaskSettlementBinding:proof};assert.deepEqual(copyNativeTaskSettlementResources(resources),resources);assert(nativeTaskSettlementPresentationMatches(proposal,resources,proof));const foreign=structuredClone(proof);foreign.reference.pose.yaw+=.1;foreign.preparedReference.pose.yaw+=.1;assert.equal(nativeTaskSettlementPresentationMatches(proposal,resources,foreign),false);for(const changed of [{kind:15},{phase:'proposal'},{extra:1},{worldBoundary:{...resources.worldBoundary,ticket:resources.worldBoundary.ticket+1}}])assert.throws(()=>copyNativeTaskSettlementResources({...resources,...changed}),/resources|boundary mismatch/);}finally{f.close();}
 });
 
+test('a delivery keeps the worker body flags through settlement and rejects changes of identity',()=>{
+ const f=nativeTaskSettlementFixture();
+ try{
+  const proposal=f.prepareSettlement().proposal;
+  assert.equal(f.commitSettlement(proposal),1);
+  const proof=f.planner.nativeTaskSettlementBinding(f.actor);
+  assert(proof.reference.bodyFlags&1);
+  for(const flags of [undefined,0,3,proof.reference.bodyFlags^4]){
+   const wrong=structuredClone(proof);
+   wrong.reference.bodyFlags=flags;
+   assert.throws(()=>copyNativeTaskSettlementAttestation(wrong));
+  }
+ }finally{f.close();}
+});
+
 test('settlement requires a real completed Carry and keeps its resources, body and semantic state during preparation',()=>{
  const early=nativeTaskSettlementFixture({arrived:false});try{assert.equal(early.prepareSettlement().status,'unsupported');assert.equal(early.planner.nativeTaskSettlementBinding(early.actor),null);assert(early.planner.nativeTaskConsequenceBinding(early.actor));}finally{early.close();}
  const f=nativeTaskSettlementFixture();try{const before=JSON.stringify(f.state),body=f.body(1),sequence=f.w.nav_intent_transition_sequence(),p=f.prepareSettlement();assert.equal(p.status,'proposed');const proposal=copyNativeTaskSettlementProposal(p.proposal);assert.equal(proposal.authorizedConsequences,false);assert.equal(proposal.nativeRoute,undefined);assert.equal(proposal.nativeStart,undefined);assert.equal(proposal.nativeResume,undefined);assert.equal(proposal.nativeSettlement.pose.x,body[1]);assert.equal(proposal.nativeSettlement.pose.z,body[2]);assert.equal(f.planner.nativeTaskSettlementBinding(f.actor),null);assert.equal(f.w.nav_intent_transition_sequence(),sequence);assert.equal(JSON.stringify(f.state),before);assert.deepEqual(f.body(1),body);assert(f.planner.cancelNativeTaskSettlementProposal(proposal.ticket));assert(f.planner.nativeTaskConsequenceBinding(f.actor));}finally{f.close();}

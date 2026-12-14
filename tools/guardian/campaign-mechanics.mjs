@@ -16,12 +16,13 @@ export function chooseAwakening(state,id){
  if(!charge||charge.enabled===false||charge.progress!==AWAKENINGS.maximum||!permission(state,'awakening'))return null;
  const plants=state.plants.filter(eligibleBlessingTarget);
  const walls=state.structures.filter(eligibleBlessingTarget);
- const losses=charge.history.slice(-3).reduce((n,h)=>n+h.facts.losses,0);
+ const recent=charge.history.slice(-3);
+ const losses=recent.every(h=>Number.isFinite(h.facts?.losses))?recent.reduce((n,h)=>n+h.facts.losses,0):null;
  const damage=wall=>wall.maxHp-wall.hp;
  walls.sort((a,b)=>damage(b)-damage(a)||a.id.localeCompare(b.id));
  const scores=plants.map(p=>({p,count:plants.filter(q=>Math.hypot(p.x-q.x,p.z-q.z)<=AWAKENINGS.radius).length}));
  scores.sort((a,b)=>b.count-a.count||a.p.id.localeCompare(b.p.id));
- const target=losses>3&&walls.length?walls[0]:scores[0]?.p??walls[0];
+ const target=losses!==null&&losses>3&&walls.length?walls[0]:scores[0]?.p??walls[0];
  return target?{kind:'bless',id,targetId:target.id}:null;
 }
 
@@ -82,4 +83,10 @@ export function createMechanicsTracker(saved){
     [metrics.attack,metrics.awakening].every(m=>!m.errors&&m.attempts===m.verified+m.rejected);
   }
  };
+}
+
+// An external checkpoint can support diagnostics, never certify an unbroken run.
+export function campaignResultKind(tracker,state,resumed){
+ if(!tracker.complete(state))return 'incomplete';
+ return resumed?'diagnostic-resume':'certified';
 }

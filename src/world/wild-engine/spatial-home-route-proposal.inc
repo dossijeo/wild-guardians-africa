@@ -357,7 +357,7 @@ EMSCRIPTEN_KEEPALIVE int nav_home_route_proposal_commit_bound(double session,dou
     d.centerFlight.readyAt<s.effectiveTime)){
   clearWorldMutationProposal(s.barrierProposal);return -2;
  }
- if(d.homeRequestSource&&(coldRecovered||(spatial_body_count()>1&&
+ if(d.homeRequestSource&&!d.homeRequestSource->independentFlight&&(coldRecovered||(spatial_body_count()>1&&
     (carryFlight||(separatedCenterFlightBiome(spatial_world_biome())&&movingHomeFlightSource(*d.homeRequestSource)))))){
   const auto& peer=d.centerFlight.animal;
   // The stopped Carry worker may move while the animal waits at its birth pose.

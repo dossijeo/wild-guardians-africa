@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {openCampaignWorker} from '../tools/guardian/campaign-worker.mjs';
-import {chooseGuardianAttack,chooseAwakening,createMechanicsTracker} from '../tools/guardian/campaign-mechanics.mjs';
+import {chooseGuardianAttack,chooseAwakening,createMechanicsTracker,campaignResultKind} from '../tools/guardian/campaign-mechanics.mjs';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {previewSpell} from '../src/simulation/game.js';
 import {ATTACK} from '../src/simulation/guardian-combat.js';
 import {AWAKENINGS} from '../src/simulation/awakening-config.js';
+import {validateAwakenings} from '../src/simulation/awakenings.js';
 
 const read=name=>JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/'+name+'.json.gz',import.meta.url))));
 async function player(t,save){
@@ -201,4 +202,55 @@ test('a campaign wave can be interrupted concurrently and the next earned awaken
  assert.equal(p.tracker.snapshot().awakening.verified,1);
  assert.equal(p.state.awakenings.progress,0);
  assert((await p.run({kind:'advance',seconds:.1,steps:5,nightFastForward:false})).stepsExecuted>0);
+});
+
+for(const [fixture,total] of [['sabana712-return-blockade',2],['sabana712-return-birth',7],['sabana712-delivery-return-birth',null]])
+test('a raid interrupts '+(total??'post-delivery')+' returns together and accepts Guardian attacks without a viewer in '+fixture,async t=>{
+ const p=await player(t,read(fixture));
+ const arrived=new Set(),actors=new Set(),delivered=new Set();
+ let spawn=0,ended=false,attacks=0;
+ for(let i=0;i<220&&!ended;i++){
+  const attack=chooseGuardianAttack(p.state,'return-hit-'+i);
+  if(attack){
+   const response=await p.run(attack);
+   assert.equal(response.value,true,response.rejection);
+   attacks++;
+  }
+  const r=await p.run({kind:'advance',seconds:.1,steps:spawn||!total?10:1,nightFastForward:true});
+  for(const key of r.residency.missing)await p.run({kind:'addChunk',key});
+  for(const e of r.events)if(e.type==='CrateDelivered')delivered.add(e.workerId);
+  spawn+=r.events.filter(e=>e.type==='RaidSpawned').length;
+  ended=r.events.some(e=>e.type==='RaidEnded');
+  if(!spawn)continue;
+  for(const w of p.state.workers){
+   if(w.status==='home'){if(actors.has(w.id))arrived.add(w.id);continue;}
+   assert.equal(w.status,'fleeing');
+   assert(!arrived.has(w.id));
+   assert(['native-home','pending-raid-flight-resources'].includes(w.nativeRouteAdmission));
+   actors.add(w.id);
+  }
+ }
+ assert.equal(spawn,1);
+ assert(ended);
+ if(total)assert.equal(actors.size,total);
+ else{
+  assert(actors.size>1);
+  assert([...actors].some(id=>delivered.has(id)));
+ }
+ assert(p.state.workers.every(w=>w.status==='home'));
+ assert.deepEqual(arrived,actors);
+ assert(attacks>0);
+ assert.equal(p.tracker.snapshot().attack.verified,attacks);
+});
+
+test('legacy awakening history without facts remains selectable',()=>{
+ const save=read('sabana712-campaign-home');save.awakenings.progress=AWAKENINGS.maximum;save.awakenings.history=[{day:1,agriculture:0,economy:0,defense:0,events:0,penalty:0,positive:0,earned:0,before:0,after:0}];
+ validateAwakenings(save);const choice=chooseAwakening(save,'legacy');assert.equal(choice?.kind,'bless');assert(save.plants.some(p=>p.id===choice.targetId));
+});
+
+test('a resumed campaign cannot certify an unbroken run',()=>{
+ const tracker={complete:()=>true},state={completedNights:100};
+ assert.equal(campaignResultKind(tracker,state,false),'certified');
+ assert.equal(campaignResultKind(tracker,state,true),'diagnostic-resume');
+ assert.equal(campaignResultKind({complete:()=>false},state,true),'incomplete');
 });

@@ -4,6 +4,7 @@ import {urgentWork} from './locomotion.js';
 import {contractExpired,PROFILES} from './workforce.js';
 import {isIntactRepairTarget,isRuinedSolidRepairTarget} from './rules.js';
 import {solidWallRuinHomeEndpoint,woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recovery.js';
+import {returningFromShift} from './raids.js';
 import {sameNativeHomeRouteAttestation} from '../world/native-home-route.js';
 import {NATIVE_RESOURCE_PREPARATION_TIMEOUT} from './native-resource-preparation-client.js';
 import {nativeMovingHomeCropRaid} from './raids.js';
@@ -128,7 +129,7 @@ export function createNativeIntentProduction({state,planner,presentation='draw',
     return {actorId,kind:'idle-stroll',operation:'startNativeIdleStrollAfterGpuQuiescence',prepare:'prepareNativeIdleStrollResources'};
    }
    if((marker==='pending-home-resources'||marker==='pending-raid-flight-resources'&&
-       !awaitingFarmBirthImpact(actorId)&&planner.nativeRaidFlightMember?.(state,state.raid?.animals[0])===worker)&&planner.nativeHomeRequestReference(actorId)||
+       !awaitingFarmBirthImpact(actorId)&&(returningFromShift(state,worker)||planner.nativeRaidFlightMember?.(state,state.raid?.animals[0])===worker))&&planner.nativeHomeRequestReference(actorId)||
       !marker&&worker.status==='returning'&&planner.nativeTaskSettlementBinding(actorId)?.reference.home)
     return {actorId,kind:'home-route',operation:'startNativeHomeRouteAfterGpuQuiescence',prepare:'prepareNativeHomeRouteResources'};
    if(marker==='native-home'&&planner.nativeHomeRouteExecution(actorId)?.arrived)return {actorId,kind:'home-arrival',operation:'startNativeHomeArrivalAfterGpuQuiescence',prepare:'prepareNativeHomeArrivalResources'};

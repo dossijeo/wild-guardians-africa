@@ -454,7 +454,10 @@ export function spawnRaid(s,plan,nav,daytime=false) {
     }
     for(const w of wave?[]:s.workers) {
       cancelIdle(w);
-      releaseTask(s,w);w.path=null;w.hits=0;
+      // A committed return has no task. Its body and program remain owned
+      // until the birth replaces the whole set of routes at this clock.
+      if(w.taskId||w.nativeRouteAdmission!=='native-home')releaseTask(s,w);
+      w.path=null;w.hits=0;
       if(w.crateId)dropCarriedCrate(s,w);
       if(w.status!=='home')w.status='fleeing';
       notifyWorkerPlanningChange(s,w);
@@ -859,6 +862,18 @@ export function interruptAnimalAttack(s,a,nav) {
 export function retreatAnimal(s,a,reason='magic',nav={}) {
  release(s,a,nav);a.hitApplied=true;a.attackRemaining=0;beginRetreat(s,a,nav,reason);
 }
+const returnFlights=new WeakMap();
+export function recordReturnFlight(raid,worker,request){
+ let roster=returnFlights.get(raid);
+ if(!roster)returnFlights.set(raid,roster=new Map());
+ roster.set(worker,request);
+}
+export function returningFromShift(state,worker,source){
+ const request=returnFlights.get(state.raid)?.get(worker);
+ return !!request&&(!source||source.raidSpawnSequence===request.raidSpawnSequence&&source.actorId===request.actorId&&source.bodyId===request.bodyId)&&
+   worker.status==='fleeing'&&!worker.incapacitated&&!worker.crateId&&!worker.taskId&&!worker.raidReturn&&
+   ['pending-raid-flight-resources','native-home'].includes(worker.nativeRouteAdmission);
+}
 const shelteredWorker=worker=>worker.status==='home'&&!worker.raidReturn&&!worker.nativeRouteAdmission;
 // Home is absent from the physical sweep only once its admission has
 // retired. Find participants by that fact, not roster order or geography.
@@ -989,31 +1004,6 @@ function introductoryHomeLayout(state,animal,requiresGate=false){
  return (!requiresGate||gates.length>0)&&validHealth&&
    (!movingGates.length||movingGates.some(wall=>wall.gateOpen>0)||closedPeer);
 }
-// The live snapshot retains the worker while the acquired hit hands off to
-// the next animal route. Save checkpoints use their own route proof.
-export function nativeLiveHomeAfterGateHit(state,worker){
- if(nativeRaidFlightWorker(state)!==worker)return false;
- const animal=state.raid?.animals?.[0];
- if(worker.nativeRouteAdmission==='pending-raid-flight-resources')
-   return nativeGateCenterSuccessor(state,animal,{allowUnboundHome:true})?.worker===worker;
- if(worker.nativeRouteAdmission!=='native-home')return false;
- if(nativeGateCenterSuccessor(state,animal)?.worker===worker)return true;
- const origin=movingHomeOrigin(state,animal),spawn=origin?.spawn;
- if(!origin||origin.budget!==animal.hitsRemaining+1||animal.status!=='walking'||!animal.hitApplied||
-    !(animal.hitsRemaining>0)||!animal.attackId||animal.magicDown||(animal.magicStunUntil??0)>state.elapsed||
-    state.raid.reservations[animal.reservation]!==animal.id)return false;
- const gate=state.structures.find(wall=>wall.id===animal.targetId);
- if(!gate?.gate||gate.gateOpen!==0||!(gate.hp>0&&gate.hp<gate.maxHp)||
-    animal.reservation!==targetReservationKey(gate,animal)||
-    state.structures.some(wall=>wall.gate&&wall!==gate&&wall.hp!==wall.maxHp))return false;
- const index=state.events.findLastIndex(event=>event.type==='AnimalLogicalHit'&&event.attackId===animal.attackId),
-   hit=state.events[index],damage=state.events[index-1],receipt=damage?.structureHit,wall=hit?.presentation?.target;
- return !!hit&&hit.targetId===gate.id&&hit.species===animal.species&&hit.presentation?.shield===null&&
-   wall?.kind==='wall'&&wall.gate===true&&wall.material===gate.material&&wall.x===gate.x&&wall.z===gate.z&&
-   hit.simulationTime>=spawn.simulationTime&&hit.simulationTime<=state.elapsed&&
-   damage?.type==='StructureHit'&&damage.targetId===gate.id&&damage.animalId===animal.id&&damage.simulationTime===hit.simulationTime&&
-   receipt?.previousHp===gate.maxHp&&receipt.maxHp===gate.maxHp&&receipt.hp===gate.hp&&gate.hp===gate.maxHp-animalStructureDamage(animal);
-}
 export function nativeFarmFlightUsesBirthCut(state,animal){
  return animal.hitsRemaining===2||animal.hitsRemaining>0&&state.structures.some(wall=>wall.status==='intact'&&isFixedGate(wall));
 }
@@ -1067,7 +1057,7 @@ export function nativeMovingHomeCenterRaid(state,animal=state.raid?.animals?.[0]
  return state.raid?.daytime===false&&(state.biome==='gran-canon'?['warthog','lion','rhino'].includes(animal?.species):
    nativeInlandCenterBiome(state.biome)&&['lion','rhino'].includes(animal?.species));
 }
-function nativeSingleCenterNight(state){
+export function nativeSingleCenterNight(state){
  const {raid,structures}=state;
  return raid?.daytime===false&&
    raid.animals.length===1&&hasRaidFootprint(raid.animals[0])&&
@@ -1083,7 +1073,7 @@ export function nativeShelteredNightCenterTarget(state,animal,target){
  return target===state.structures[0]&&nativeShelteredCropRaid(state,animal);
 }
 export function nativeShelteredSingleCenterNight(state,animal){
- return nativeSingleCenterNight(state)&&state.raid.animals[0]===animal&&state.workers.every(shelteredWorker);
+ return nativeSingleCenterNight(state)&&state.raid.animals[0]===animal&&state.workers.every(w=>shelteredWorker(w)||returningFromShift(state,w));
 }
 function nativeDesertCarryRaid(state,animal,worker){
  const raid=state.raid;
@@ -2070,7 +2060,7 @@ export function nativeCropRouteSubject(state,animal,flightWorker=null,native=nul
    if(!validSite||
       !operational(center)||!animal.approach||animal.approachShieldId||
       animal.magicDown||(animal.magicStunUntil??0)>state.elapsed||animal.hitsRemaining<=0||
-      !state.workers.every(w=>w===flightWorker||w.status==='home'&&!w.raidReturn&&!w.nativeRouteAdmission)||
+      !state.workers.every(w=>w===flightWorker||shelteredWorker(w)||returningFromShift(state,w))||
       animal.reservation!==targetReservationKey(target,animal)||raid.reservations[animal.reservation]!==animal.id)return null;
    return {target,center,purpose:barrierPurpose};
  }
@@ -2088,7 +2078,7 @@ export function nativeCropRouteSubject(state,animal,flightWorker=null,native=nul
  const daytime=state.biome==='sabana'&&raid.daytime===true&&animal.species==='warthog';
  if((!wave&&!daytime&&!centerAttack&&!cropAttack)||
     (centerAttack&&!wave&&animal.species!=='warthog'&&!(flightWorker?nativeMovingHomeCenterRaid(state,animal):nativeShelteredCenterActor(state,animal)))||
-    !state.workers.every(w=>w===flightWorker||w.status==='home'&&!w.raidReturn&&!w.nativeRouteAdmission)||
+    !state.workers.every(w=>w===flightWorker||shelteredWorker(w)||returningFromShift(state,w))||
     !animal.approach||animal.magicDown||(animal.magicStunUntil??0)>state.elapsed||
     animal.hitsRemaining<=0)return null;
  if((centerAttack?!nativeCenterAttackSite(state,target):!target?.alive)||animal.reservation!==targetReservationKey(target,animal)||

@@ -775,30 +775,36 @@ static bool gatedHomeFlightGateCut(IntentState& s,const RouteSlot& route,uint32_
  }
  return true;
 }
-// A raid can replace a moving civil Home without moving or replacing its body.
-EMSCRIPTEN_KEEPALIVE int nav_intent_home_flight_request(double actor,double session,double assignment,
-    double generation,double event){
- auto& s=state();
- if(!integer(actor)||session!=double(s.session)||!integer(assignment)||!integer(generation)||
-    generation>double(UINT32_MAX)||!integer(event))return -1;
- const int biome=spatial_world_biome();
- const bool gated=!s.gates.empty();
- if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen||
-    (biome!=1&&!separatedCenterFlightBiome(biome))||!homeFlightRoster(s,uint64_t(actor))||spatial_body_count()!=1)return -4;
- const auto found=s.activeIntents.find(uint64_t(actor));
- if(found==s.activeIntents.end())return 0;
- auto& intent=found->second;
- if(intent.homeRequest){
-  const auto& r=*intent.homeRequest;
-  return r.homeFlightSourceSequence==uint64_t(assignment)&&r.homeFlightSourceGeneration==uint32_t(generation)&&
-    r.raidSpawnSequence==uint64_t(event)&&r.at==s.effectiveTime&&nativeHomeRequestBodyCurrent(s,intent)?1:-2;
+// Each physical peer must be an executed Home at this cut, or its
+// replacement request for the same raid. Refuges have no body.
+static bool homeReturnCensus(const IntentState& s,uint64_t event,uint64_t animal=0){
+ size_t count=0;
+ for(const auto& [id,intent]:s.activeIntents){
+  if(animal==id)continue;
+  if(!intent.home||!s.workers.count(id))return false;
+  const NativeHomeResourceRequest* source=nullptr;
+  if(intent.homeRequest){
+   if(!nativeHomeRequestBodyCurrent(s,intent))return false;
+   source=intent.homeRequest.get();
+  }else{
+   if(!nativeHomeBodyCurrent(s,intent))return false;
+   const auto& route=s.routeSlots[intent.slot];
+   source=route.homeBinding->requestSource.get();
+  }
+  if(source&&source->raidSpawnSequence){
+   if(!source->independentFlight||!source->homeFlightSourceSequence||(event&&event!=source->raidSpawnSequence))return false;
+   event=source->raidSpawnSequence;
+  }else if(animal||intent.homeRequest)return false;
+  count++;
  }
- if(!s.executionEnabled||intent.assignmentSequence!=uint64_t(assignment)||intent.generation!=uint32_t(generation)||
-    !nativeHomeBodyCurrent(s,intent))return -2;
+ return count+size_t(animal!=0)==size_t(spatial_body_count());
+}
+static std::shared_ptr<NativeHomeResourceRequest> movingHomeAtBirth(IntentState& s,const ActiveIntent& intent,uint64_t event){
+ if(!nativeHomeBodyCurrent(s,intent))return {};
  const auto& route=s.routeSlots[intent.slot];
  const auto& pose=route.executionPose;
- if(route.motionFlags||pose[6]||pose[7]!=s.effectiveTime||
-    !gatedHomeFlightGateCut(s,route,intent.slot))return -2;
+ if(route.motionFlags||pose[6]||pose!=sampleRouteTiming(route,s.effectiveTime)||
+    !gatedHomeFlightGateCut(s,route,intent.slot))return {};
  const auto source=homeRouteSourceView(route.homeBinding->source.get(),route.homeBinding->requestSource.get());
  auto request=std::make_shared<NativeHomeResourceRequest>();
  request->actor=intent.actor;request->session=s.session;request->village=source.village;
@@ -807,11 +813,52 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_home_flight_request(double actor,double sess
  request->bodyFlags=source.bodyFlags;
  request->x=pose[0];request->z=pose[1];request->yaw=pose[4];request->runPhase=pose[9];
  request->walkPhase=pose[10];request->carryPhase=pose[11];request->runRemaining=pose[14];
- request->raidSpawnSequence=uint64_t(event);request->homeFlightSourceSequence=uint64_t(assignment);
- request->homeFlightSourceGeneration=uint32_t(generation);
- releaseIntent(s,intent.actor,PlanningState::AwaitingResources,false,gated);
- intent.homeRequest=std::move(request);intent.homeRequest->sequence=s.intentSequence+1;
- emitIntentChange(s,intent);s.entityRevision++;return 1;
+ request->raidSpawnSequence=uint64_t(event);request->homeFlightSourceSequence=intent.assignmentSequence;
+ request->homeFlightSourceGeneration=intent.generation;
+ return request;
+}
+static void replaceCivilReturn(IntentState& s,ActiveIntent& intent,std::shared_ptr<NativeHomeResourceRequest> request){
+ releaseIntent(s,intent.actor,PlanningState::AwaitingResources,false,!s.gates.empty());
+ request->sequence=s.intentSequence+1;intent.homeRequest=std::move(request);
+ emitIntentChange(s,intent);s.entityRevision++;
+}
+// At raid birth nobody is left stationary on a civil route. Validate the
+// complete cut before revoking any slot, then evaluate stopped reservations.
+EMSCRIPTEN_KEEPALIVE int nav_intent_home_flight_group(double session,double event,int count){
+ auto& s=state();
+ if(session!=double(s.session)||!integer(event)||count<1||size_t(count)!=s.activeIntents.size())return -1;
+ if(s.drainingStops||!s.executionEnabled||s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen||
+    !homeReturnCensus(s,uint64_t(event)))return -4;
+ std::vector<std::shared_ptr<NativeHomeResourceRequest>> requests;
+ for(const auto& [id,intent]:s.activeIntents){
+  auto request=movingHomeAtBirth(s,intent,uint64_t(event));if(!request)return -2;
+  request->independentFlight=true;requests.push_back(std::move(request));
+ }
+ s.drainingStops=true;
+ for(auto& request:requests){
+  auto& intent=s.activeIntents.at(request->actor);
+  replaceCivilReturn(s,intent,std::move(request));
+ }
+ s.drainingStops=false;drainStoppedReservations(s);return 1;
+}
+EMSCRIPTEN_KEEPALIVE int nav_intent_home_flight_request(double actor,double session,double assignment,
+    double generation,double event){
+ auto& s=state();
+ if(!integer(actor)||session!=double(s.session)||!integer(assignment)||!integer(generation)||
+    generation>double(UINT32_MAX)||!integer(event))return -1;
+ if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen||
+    !homeFlightRoster(s,uint64_t(actor))||spatial_body_count()!=1)return -4;
+ const auto found=s.activeIntents.find(uint64_t(actor));
+ if(found==s.activeIntents.end())return 0;
+ auto& intent=found->second;
+ if(intent.homeRequest){
+  const auto& r=*intent.homeRequest;
+  return r.homeFlightSourceSequence==uint64_t(assignment)&&r.homeFlightSourceGeneration==uint32_t(generation)&&
+    r.raidSpawnSequence==uint64_t(event)&&r.at==s.effectiveTime&&nativeHomeRequestBodyCurrent(s,intent)?1:-2;
+ }
+ if(!s.executionEnabled||intent.assignmentSequence!=uint64_t(assignment)||intent.generation!=uint32_t(generation))return -2;
+ auto request=movingHomeAtBirth(s,intent,uint64_t(event));if(!request)return -2;
+ replaceCivilReturn(s,intent,std::move(request));return 1;
 }
 EMSCRIPTEN_KEEPALIVE double nav_home_flight_from_home(double actor,double ticket){
  if(nav_home_request_snapshot(actor,ticket)!=1)return 0;

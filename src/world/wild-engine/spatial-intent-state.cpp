@@ -204,6 +204,8 @@ struct NativeHomeResourceRequest:NativeWorkerPoseResourceRequest {
  uint64_t stoppedDeliveryCrate=0;
  bool restoredRaidFlight=false;
  uint64_t actionSourceSequence=0;
+ // A return with no paired encounter uses the reservation table for clearance.
+ bool independentFlight=false;
  uint64_t homeFlightSourceSequence=0;
  uint32_t homeFlightSourceGeneration=0;
  bool completedFarmArrival=false,completedIdleStroll=false;
@@ -5884,7 +5886,7 @@ static bool guardianInterruptBoundary(const IntentState& s,double session,double
   return session==double(s.session)&&
     !s.guardianSource(actor)&&!s.proposalOpen&&!s.barrierProposal.pending&&!s.worldMutationPreview&&
     s.causalClock&&s.clockThrough==s.effectiveTime&&s.clockIntentSequence==s.intentSequence&&
-    (liveAnimalWaveBody(s,uint64_t(actor),uint64_t(body))||(s.activeIntents.size()==1&&spatial_body_count()==1));
+    (liveAnimalWaveBody(s,uint64_t(actor),uint64_t(body))||homeReturnCensus(s,0,uint64_t(actor)));
 }
 static double retainGuardianInterruption(IntentState& s,uint64_t actor,uint64_t body,double phase,double radius,bool entering,
                                             double retreat,double exitX,double exitZ){
@@ -5949,7 +5951,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_guardian_interrupt_current(double session,do
   SpatialBodyView current;
   return source&&session==double(s.session)&&actor==double(source->actor)&&body==double(source->body)&&
     revocation==double(source->revocation)&&!s.activeIntents.count(source->actor)&&
-    (liveAnimalWaveBody(s,source->actor,source->body)||(s.activeIntents.empty()&&spatial_body_count()==1))&&
+    (liveAnimalWaveBody(s,source->actor,source->body)||homeReturnCensus(s,0,source->actor))&&
     spatialReadBody(source->body,current)&&current.kind==1&&current.flags==1&&current.r==source->radius;
 }
 EMSCRIPTEN_KEEPALIVE int nav_animal_plan_guardian_approach(double session,double actor,double body,double revocation,
@@ -6166,8 +6168,8 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_center_birth(double session,double acto
   if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -4;
   const auto target=s.targets.find(uint64_t(targetId));
   SpatialBodyView origin;
-  if(s.session!=session||!s.activeIntents.empty()||!s.finishedAnimalStrikes.empty()||
-     target==s.targets.end()||!intactAttackCenter(target->second)||spatial_body_count()!=1||
+  if(s.session!=session||!homeReturnCensus(s,0,uint64_t(actor))||s.activeIntents.count(uint64_t(actor))||!s.finishedAnimalStrikes.empty()||
+     target==s.targets.end()||!intactAttackCenter(target->second)||
      !spatialReadBody(uint64_t(bodyId),origin)||origin.kind!=1||origin.flags!=1)return -2;
   return requestAnimalAttackRoute(actor,targetId,targetId,origin,bodyId,count,approachX,approachZ,1,yaw,phase);
 }
@@ -6290,9 +6292,9 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_crop_birth(double session,double actor,
   SpatialBodyView origin;
   // Terrain variants share the crop contract. The execution sweep checks
   // the actual support, water, barriers and bodies along the route.
-  if(s.session!=session||!s.causalClock||!s.activeIntents.empty()||
+  if(s.session!=session||!s.causalClock||!homeReturnCensus(s,0,uint64_t(actor))||s.activeIntents.count(uint64_t(actor))||
      !s.finishedAnimalStrikes.empty()||target==s.targets.end()||!target->second.active||target->second.kind>=3||
-     center==s.targets.end()||!intactAttackCenter(center->second)||spatial_body_count()!=1||
+     center==s.targets.end()||!intactAttackCenter(center->second)||
      !spatialReadBody(uint64_t(bodyId),origin)||origin.kind!=1||origin.flags!=1||
      s.attackRouteInput.size()!=size_t(count)*2||s.attackRouteInput.back()!=float(approachZ)||
      s.attackRouteInput[size_t(count)*2-2]!=float(approachX))return -2;

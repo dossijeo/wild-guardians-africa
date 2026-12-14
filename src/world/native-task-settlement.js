@@ -14,18 +14,19 @@ export function copyNativeTaskSettlementReference(value){
  const sourceCarry=copyNativeTaskConsequenceAttestation(value.sourceCarry),r=sourceCarry.reference,worldBoundary=copyNativeWorldBoundary(value.worldBoundary),pose=value.pose;
  if(!worldBoundary||worldBoundary.authorityEpoch!==r.worldBoundary.authorityEpoch||worldBoundary.nativeSession!==r.worldBoundary.nativeSession||worldBoundary.ticket<=r.worldBoundary.ticket||worldBoundary.effectiveTime<r.endTime||
     ['actorId','bodyId','crateId','centerId'].some(key=>!id(value[key])||value[key]!==r[key])||!id(value.sourceControlSequence)||value.sourceControlSequence<sourceCarry.assignmentSequence||
+    !Number.isSafeInteger(value.bodyFlags)||value.bodyFlags<0||value.bodyFlags>0x7fffffff||!(value.bodyFlags&1)||(value.bodyFlags&2)||
     !Number.isInteger(value.profile)||value.profile<0||value.profile>31||!pose||poseKeys.some(key=>!Number.isFinite(pose[key]))||Object.keys(pose).some(key=>!poseKeys.includes(key))||
     pose.radius<=0||pose.radius>2||['runPhase','walkPhase','carryPhase','runRemaining'].some(key=>pose[key]<0)||pose.x!==Math.fround(r.destination.x)||pose.z!==Math.fround(r.destination.z)||pose.radius!==nativeConsequenceBodyRadius(r))
   throw TypeError('Native task settlement differs from its arrived Carry body');
  const reference=Object.freeze({kind:value.kind,version:1,actorId:value.actorId,bodyId:value.bodyId,crateId:value.crateId,centerId:value.centerId,sourceControlSequence:value.sourceControlSequence,
-  sourceCarry,worldBoundary,pose:Object.freeze(Object.fromEntries(poseKeys.map(key=>[key,pose[key]]))),profile:value.profile,...(home?{home:Object.freeze({villageId:home.villageId,x:home.x,z:home.z})}:{})});
+  sourceCarry,worldBoundary,pose:Object.freeze(Object.fromEntries(poseKeys.map(key=>[key,pose[key]]))),profile:value.profile,bodyFlags:value.bodyFlags,...(home?{home:Object.freeze({villageId:home.villageId,x:home.x,z:home.z})}:{})});
  canonicalReferences.set(reference,null);return reference;
 }
 function referenceKey(value){const reference=copyNativeTaskSettlementReference(value);let key=canonicalReferences.get(reference);if(key===null){key=JSON.stringify(reference);canonicalReferences.set(reference,key);}return key;}
 export const sameNativeTaskSettlementReference=(a,b)=>{try{return referenceKey(a)===referenceKey(b);}catch{return false;}};
 export function nativeTaskSettlementSuccessor(previous,next){
  const a=copyNativeTaskSettlementReference(previous),b=copyNativeTaskSettlementReference(next);
- return ['actorId','bodyId','crateId','centerId','profile'].every(key=>a[key]===b[key])&&JSON.stringify(a.home)===JSON.stringify(b.home)&&sameCarry(a.sourceCarry,b.sourceCarry)&&JSON.stringify(a.pose)===JSON.stringify(b.pose)&&
+ return ['actorId','bodyId','crateId','centerId','profile','bodyFlags'].every(key=>a[key]===b[key])&&JSON.stringify(a.home)===JSON.stringify(b.home)&&sameCarry(a.sourceCarry,b.sourceCarry)&&JSON.stringify(a.pose)===JSON.stringify(b.pose)&&
   b.sourceControlSequence>=a.sourceControlSequence&&a.worldBoundary.authorityEpoch===b.worldBoundary.authorityEpoch&&a.worldBoundary.nativeSession===b.worldBoundary.nativeSession&&b.worldBoundary.effectiveTime>=a.worldBoundary.effectiveTime&&(b.worldBoundary.ticket>a.worldBoundary.ticket||sameNativeTaskSettlementReference(a,b));
 }
 export function copyNativeTaskSettlementProposal(value){

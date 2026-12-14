@@ -582,6 +582,15 @@ static int stageAnimalRoute(double actor,double session,double requestSequence,
  if(result!=1)return result;
  SpatialBodyView body;if(!spatialReadBody(q->body,body))return -3;
 
+ if(!encounterWorker&&spatial_body_count()>1&&homeReturnCensus(s,0,q->actor)){
+  // Mixed independent routes require more than collision clearance.
+  // Never run straight through a legal worker contact.
+  for(const auto& [actor,peer]:s.activeIntents)if(peer.home){
+   if(peer.homeRequest)return 0;
+   const auto& route=s.routeSlots[peer.slot];double at;
+   if(reservationConflict({&route},{&d.route},q->radius+1.1,s.effectiveTime,at))return 0;
+  }
+ }
  if(encounterWorker){
   const auto* home=centerEncounterHome(s,intent,*q,encounterWorker,homeAssignment,raidEvent);
   if(!home)return -2;
@@ -687,7 +696,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_route_proposal_commit_bound(double session,d
  // Route and strike must agree on who occupies the other physical slots.
  // A complete animal census excludes a concurrent Home. Mixed bodies
  // still require the exact acquired worker program.
- if(!home&&spatial_body_count()>1&&!liveAnimalWaveBody(s,source.actor,source.body)&&
+ if(!home&&spatial_body_count()>1&&!liveAnimalWaveBody(s,source.actor,source.body)&&!homeReturnCensus(s,0,source.actor)&&
     separatedCenterFlightBiome(biome)&&(biome==5||source.attackCenter||source.restoredFlightHome)){
   clearWorldMutationProposal(s.barrierProposal);return -2;
  }

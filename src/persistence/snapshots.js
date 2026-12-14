@@ -4,7 +4,6 @@ import {nativeInitialIdleLiveState,nativeInitialIdleSavedState} from '../world/n
 import {nativeIdleStrollLiveState,nativeIdleStrollSavedState} from '../world/native-idle-stroll-state.js';
 import {validDamageProfile} from '../simulation/raid-agricultural-impact.js';
 import {unlockedCinematicAct} from '../app/campaign-cinematics.js';
-import {nativeLiveHomeAfterGateHit,nativeMovingHomeCenterRaid,nativeRaidFlightWorker} from '../simulation/raids.js';
 import {validateAwakenings} from '../simulation/awakenings.js';
 import {validateBlessings} from '../simulation/blessings.js';
 import {validateMicroState} from '../microevents/economy.js';
@@ -149,8 +148,9 @@ export function validateSnapshot(state,{livePhysics=false}={}) {
       // A live projection does not declare a loadable checkpoint. An approach
       // retains its actual WALK remaining/anchor; loading requires a fresh declaration.
       if(strolling)(livePhysics&&worker.nativeRouteAdmission==='native-idle-stroll'?nativeIdleStrollLiveState:nativeIdleStrollSavedState)(state,worker);
-      const movingHomeFlight=(nativeMovingHomeCenterRaid(state)||livePhysics&&nativeLiveHomeAfterGateHit(state,worker))&&Number.isSafeInteger(state.raid.introCropLimit)&&
-        state.raid.animals?.length===1&&nativeRaidFlightWorker(state)===worker&&
+      // A publication describes a Home in flight. Disk restoration
+      // separately verifies the native owner and the retained reservations.
+      const movingHomeFlight=state.raid?.daytime===false&&state.raid.animals?.length>0&&
         ['pending-raid-flight-resources','native-home'].includes(worker.nativeRouteAdmission);
       // Retreat can trigger defeat before Home19 or the last center's ruin.
       // The terminal live frame still owns the frozen Home18 at that clock.

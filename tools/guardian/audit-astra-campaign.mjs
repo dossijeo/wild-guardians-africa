@@ -11,7 +11,7 @@ import { centerFootprint } from "../../src/world/centers.js";
 import { wallStroke } from "../../src/world/wall-layout.js";
 import { affordableOpening } from "../native-campaign-protocol.mjs";
 import { savedNativeAuthorityOptions } from "../../src/simulation/native-authority-checkpoint.js";
-import { chooseGuardianAttack, chooseAwakening, createMechanicsTracker } from "./campaign-mechanics.mjs";
+import { chooseGuardianAttack, chooseAwakening, createMechanicsTracker, campaignResultKind } from "./campaign-mechanics.mjs";
 // The same production Worker drives fresh play and resume. No Game.tick, visual
 // acknowledgements, seeded charges or direct mutation of a live world.
 const output = resolve(process.env.WG_CAMPAIGN_OUTPUT ?? `.cache/astra-campaign/${Date.now()}`);
@@ -194,10 +194,11 @@ try {
     if (state.completedNights >= 100) break;
   }
   const metrics = tracker.snapshot();
-  if (!tracker.complete(state)) {
+  const resultKind = campaignResultKind(tracker, state, !!resume);
+  if (resultKind === "incomplete") {
     throw new Error("Campaign incomplete: requires 100 nights and verified guardian attack and awakening");
   }
-  console.log("CAMPAIGN_SUCCESS", JSON.stringify({ nights: state.completedNights, metrics }));
+  console.log(resultKind === "certified" ? "CAMPAIGN_SUCCESS" : "CAMPAIGN_DIAGNOSTIC_RESUME", JSON.stringify({ nights: state.completedNights, metrics, resumePath: resumePath ?? null }));
 } catch (e) {
   console.error("BLOCK", e.stack);
   writeFileSync(resolve(output, "failure.json"), JSON.stringify({ error: e.stack, sequence: seq, day: state.day, time: state.time, elapsed: state.elapsed, pauses: state.pauses }, null, 2));
