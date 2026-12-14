@@ -5955,8 +5955,14 @@ static double retainGuardianInterruption(IntentState& s,uint64_t actor,uint64_t 
   if((retreat!=0&&retreat!=1)||(retreat==1&&(!coordinate(exitX)||!coordinate(exitZ))))return 0;
   std::optional<std::array<double,2>> exit;
   if(retreat==1)exit=std::array<double,2>{exitX,exitZ};
+  // A new approach can still be waiting for a corridor after a strike.
+  // Its interruption transfers this body to physics, retiring the old
+  // strike pose just as a revoked approach does in retainAnimalWait.
+  const auto* previous=finishedAnimalStrikeFor(s,actor);
+  if(previous&&(previous->session!=s.session||previous->body!=body))return 0;
   releaseIntent(s,actor,PlanningState::Cancelled);
   s.activeIntents.erase(actor);
+  s.finishedAnimalStrikes.erase(actor);
   s.guardianInterrupts[actor]=GuardianApproachInterrupt{actor,body,s.intentSequence,phase,radius,entering,exit};
   return double(s.intentSequence);
 }

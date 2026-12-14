@@ -562,3 +562,39 @@ test('a shield expires through the native world after part of a wave leaves duri
  assert(p.tracker.snapshot().attack.verified>1);
  await shot();
 });
+
+test('a Guardian hit during the approach after a strike releases the previous pose',{timeout:300000},async t=>{
+ const p=await player(t,read('sabana712-cargo-evacuation'));
+ // Attack opportunities, in 50 ms steps, from the device loss run. Targets
+ // come from the live player. Neither paths nor impact times are the oracle.
+ const gestures=[465,623,701,743,790,836,883,976,1017,1054,1114,1185,1222,1260,1300,
+   1379,1453,1494,1538,1616,1769,1930,2084,2217,2321,2468];
+ const budgets=new Map(),hitAfterStrike=new Set(),strikeIds=new Set();
+ let i=0,ended=false,advances=0;
+ while(i<6000&&!ended&&advances++<550){
+  if(gestures[0]===i){
+   gestures.shift();
+   const attack=chooseGuardianAttack(p.state,'cast-'+i);
+   if(attack){
+    const animal=p.state.raid.animals.find(a=>a.id===attack.targetId);
+    if(animal.hitsRemaining<budgets.get(animal.id))hitAfterStrike.add(animal.id);
+    const r=await p.run(attack);
+    assert.equal(r.value,true,r.rejection);
+   }
+  }
+  const steps=Math.min(16,(gestures[0]??6000)-i);
+  const r=await p.run({kind:'advance',steps,seconds:.05,nightFastForward:false});
+  i+=r.stepsExecuted??steps;
+  for(const key of r.residency.missing)await p.run({kind:'addChunk',key});
+  for(const event of r.events){
+   if(event.type==='RaidSpawned')for(const a of event.raidFacts.actors)budgets.set(a.id,a.hitsRemaining);
+   if(event.type==='AnimalLogicalHit'){
+    assert(!strikeIds.has(event.attackId));strikeIds.add(event.attackId);
+   }
+   if(event.type==='RaidEnded')ended=true;
+  }
+ }
+ assert(strikeIds.size>0&&hitAfterStrike.size>0);
+ assert(ended&&!p.state.raid);
+ assert(p.tracker.snapshot().attack.verified>0);
+});

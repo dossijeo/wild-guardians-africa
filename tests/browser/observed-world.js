@@ -41,7 +41,7 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
   };
  }
  const runtime=createWorkerHostedRuntime({session,confirmedReceiver:createConfirmedStateReceiver(state,session),
-  clientOptions:{...savedNativeAuthorityOptions(snapshot),snapshot,dynamicPhysics:true,presentation:'none'},
+  clientOptions:{...savedNativeAuthorityOptions(snapshot),snapshot,dynamicPhysics:true,authoredCenterTemplates:true,presentation:'none'},
   runtimeOptions:{stepSeconds:.05,maxBatchSteps:16,nightFastForward:false,coalescePublications:!workerWorld},
   terrainPort:gpu.terrainPort,presentationPort:bridge?.port1??gpu.presentationPort,
   onConfirmedEvents:batch=>events.push(...batch),onError:report});
@@ -86,13 +86,13 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
  let latest;
  async function inspect(){
   const p=await gpu.inspect(),draw=p.drawExecution?.consumer;
-  latest={actors:p.actors,...(carry?{crates:p.crates}:{}),...(shield?{effects:p.agricultureVfx?.active}:{}),...(shield==='civil'?{workers:p.workers}:{}),...(workerWorld?{workers:p.workers,observedGates:p.settlements?.observedGates,wallCount:p.settlements?.walls,workerStatus:state.workers[0]?.status,gate:state.structures.find(s=>s.gate)?.gateOpen}:{}),...(barriers?{sceneSequence:p.state?.sequence,plants:p.crops?.confirmedPlants,walls:p.settlements?.walls,selectable:p.settlements?.selectableReady,wallTextured:p.settlements?.wallTextured}:{}),draw:draw?.frameTime,motion:draw?.observedTime,observedBindings:draw?.observedBindings,bindings:draw?.clockBindings,vendor:draw?.adapterInfo?.vendor,gpuErrors:draw?.gpuErrors};
+  latest={actors:p.actors,...(carry||campaign==='evacuation'?{crates:p.crates}:{}),...(shield?{effects:p.agricultureVfx?.active}:{}),...(shield==='civil'?{workers:p.workers}:{}),...(workerWorld?{workers:p.workers,observedGates:p.settlements?.observedGates,wallCount:p.settlements?.walls,workerStatus:state.workers[0]?.status,gate:state.structures.find(s=>s.gate)?.gateOpen}:{}),...(barriers?{sceneSequence:p.state?.sequence,plants:p.crops?.confirmedPlants,walls:p.settlements?.walls,selectable:p.settlements?.selectableReady,wallTextured:p.settlements?.wallTextured}:{}),draw:draw?.frameTime,motion:draw?.observedTime,observedBindings:draw?.observedBindings,bindings:draw?.clockBindings,vendor:draw?.adapterInfo?.vendor,gpuErrors:draw?.gpuErrors};
   return latest;
  }
  try{
   await gpu.ready;
   const first=await runtime.start();
-  runtime.observeSceneMotion(port1,{workers:campaign||workerWorld||shield==='civil'});
+  runtime.observeSceneMotion(port1,{workers:!!campaign||workerWorld||shield==='civil'});
   if(carry){
    const paused=await runtime.submit({kind:'pause',reason:'menu'});
    const id=state.workers[0].crateId;
@@ -129,8 +129,18 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
     spells.add(hit.id);hits.push({id:hit.id,at:receipt.elapsed,hp:hit.health});
     return true;
    }
-   await until(async()=>state.raid&&await attack());
-   await replaceViewer({duringLoss:attack});
+   const evacuation=campaign==='evacuation';
+   if(evacuation){
+    const paused=await runtime.submit({kind:'pause',reason:'menu'});
+    await until(async()=>{
+     const p=await inspect();
+     return p.crates?.count===0&&p.motion?.elapsed===paused.elapsed&&p.draw?.elapsed===paused.elapsed;
+    });
+    await replaceViewer({resume:true,duringLoss:()=>events.some(e=>e.type==='RaidSpawned')});
+   }else{
+    await until(async()=>state.raid&&await attack());
+    await replaceViewer({duringLoss:attack});
+   }
    let visible=null,seen=null;
    await until(async()=>{
     if(!state.raid)return true;
@@ -139,11 +149,23 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
      if(!seen||p.observedBindings>seen.bindings||p.actors?.visible>seen.visible)
       seen={at:p.draw?.elapsed,visible:p.actors?.visible,bindings:p.observedBindings,physical:p.actors?.physicalApplied,programs:p.actors?.programs,observation:p.actors?.observation};
      // During knockdown the skeleton is driven by the physics pose instead of a locomotion binding.
-     if(p.draw?.elapsed>=replacement.at&&p.motion?.elapsed>=replacement.at&&p.actors?.visible>0&&(p.observedBindings>0||p.actors.physicalApplied>0))
-      visible={at:p.draw.elapsed,count:p.actors.visible,bindings:p.observedBindings,physical:p.actors.physicalApplied};
+     if(p.draw?.elapsed>=replacement.at&&p.motion?.elapsed>=replacement.at&&p.actors?.visible>0&&
+        (p.observedBindings>0||p.actors.physicalApplied>0)&&(!evacuation||p.crates?.ready===2&&p.crates.count===2))
+      visible={at:p.draw.elapsed,count:p.actors.visible,bindings:p.observedBindings,physical:p.actors.physicalApplied,crates:p.crates};
     }
     await attack();return false;
-   });
+   },evacuation?330000:80000);
+   if(evacuation){
+    const drops=events.filter(e=>e.type==='CrateDropped');
+    const births=events.filter(e=>e.type==='RaidSpawned');
+    const shelter=state.workers.filter(w=>w.status==='home').length;
+    if(!visible||!hits.length||hits.length!==events.filter(e=>e.type==='GuardianMagicHit').length||
+       shelter!==9||births.length!==1||births[0].raidFacts.actors.length!==12||events.filter(e=>e.type==='RaidEnded').length!==1||
+       drops.length!==2||new Set(drops.map(e=>e.targetId)).size!==2||drops.some(e=>e.simulationTime!==births[0].simulationTime||
+        e.simulationTime<=replacement.lost||e.simulationTime>replacement.at)||latest.gpuErrors||errors.length)
+     throw Error('Invalid evacuation '+JSON.stringify({errors,visible,seen,drops,shelter,replacement,hits,latest}));
+    return {hits,replacement,visible,drops,shelter,errors};
+   }
    runtime.setNightFastForward(true);
    await until(()=>state.day>startDay);
    runtime.setNightFastForward(false);
