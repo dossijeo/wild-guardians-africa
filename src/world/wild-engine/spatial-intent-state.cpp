@@ -6550,7 +6550,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_bind_restored_palisade_after_wall(double ses
  const auto home=intent!=s.activeIntents.end()&&intent->second.animalRouteRequest?
    restoredCarryFlightHome(s,uint64_t(actor),intent->second.animalRouteRequest->body):nullptr;
  const bool pairedHome=home&&home->actor==uint64_t(worker);
- if(intent==s.activeIntents.end()||s.gates.size()>2||gate==s.gates.end()||
+ if(intent==s.activeIntents.end()||gate==s.gates.end()||
     gate->second.mechanism!=uint64_t(mechanism)||gate->second.status!=0||
     gate->second.from!=gate->second.target||!gate->second.crossings.empty()||
     wall==s.targets.end()||!wall->second.active||!wall->second.damageKnown||

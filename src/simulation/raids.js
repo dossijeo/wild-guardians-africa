@@ -1872,7 +1872,7 @@ function shelteredGateTarget(state,animal){
     shelteredGateCenterSuccessorCanStart(state,animal,center,subject.target))?{...subject,worker}:null;
 }
 function shelteredGatePeers(state,center,gate){
- return state.structures.length<=3&&state.structures.every(s=>s===center||s===gate||s.kind==='wall'&&s.gate&&
+ return state.structures.every(s=>s===center||s===gate||s.kind==='wall'&&s.gate&&
    s.status==='intact'&&s.hp>0&&[0,1].includes(s.gateOpen));
 }
 function shelteredGateCenterSuccessorCanStart(state,animal,center,gate){

@@ -777,15 +777,15 @@ test('a change of direction at a shield preserves the pending crop and the four 
  assert(cleared);
 });
 
-for(const [peer,legacy,hp=120] of [[false,false],[true,false],[false,true],[false,false,60],[true,false,60],[false,false,40],[true,false,40]])
-test('the first raid attacks its chosen palisade at '+hp+' HP '+(legacy?'from a pre-pressure plan':peer?'with an unrelated closed gate':'with no other gate'),{timeout:90000},async t=>{
- const source=disk(peer?'gran-rio712-two-gates-before-first-night':'gran-rio712-direct-palisade-before-night');
+for(const [count,legacy,hp=120] of [[1,false],[2,false],[1,true],[1,false,60],[2,false,60],[1,false,40],[2,false,40],[3,false,40]])
+test('the first raid attacks its chosen palisade at '+hp+' HP '+(legacy?'from a pre-pressure plan':count===1?'with no other gate':count===2?'with an unrelated closed gate':'with three gates'),{timeout:90000},async t=>{
+ const source=disk(count===3?'gran-rio712-three-gates-before-first-night':count===2?'gran-rio712-two-gates-before-first-night':'gran-rio712-direct-palisade-before-night');
  const initial=JSON.parse(source);
  if(legacy)for(const key of ['pressureVersion','pressureFacts','waves','actors'])delete initial.nightPlan[key];
- const gates=initial.structures.filter(s=>s.gate),[target,other]=gates;
- assert.equal(gates.length,peer?2:1);
+ const gates=initial.structures.filter(s=>s.gate),[target,...others]=gates;
+ assert.equal(gates.length,count);
  assert.equal(target.hp,120);
- if(peer)assert.deepEqual(initial.ledger.entries['second-gate'],{n:'-10',d:'1'});
+ for(const name of ['second-gate','third-gate'].slice(0,others.length))assert.deepEqual(initial.ledger.entries[name],{n:'-10',d:'1'});
  let text=JSON.stringify(initial);
  if(hp!==target.hp){
   const {hitStructure}=await import('../src/simulation/rules.js');
@@ -801,7 +801,7 @@ test('the first raid attacks its chosen palisade at '+hp+' HP '+(legacy?'from a 
   const out=await worker.submit({...step,steps:16});
   for(const key of out.residency?.missing??[])await worker.submit({kind:'addChunk',key});
   const state=JSON.parse(out.snapshot);
-  if(other){
+  for(const other of others){
    const untouched=state.structures.find(s=>s.id===other.id);
    assert.equal(untouched.gateOpen,0);
    assert.equal(untouched.hp,other.hp);
