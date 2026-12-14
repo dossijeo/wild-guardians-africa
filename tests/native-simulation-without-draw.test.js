@@ -31,20 +31,23 @@ async function simulation(snapshot,initial=savedNativeAuthorityOptions(snapshot)
  return {authority,dispatch:command=>executeWithDrawClock(authority,{...command,sequence:++sequence})};
 }
 
-for(const [x,hits,z=0,graze=false,down=false,saveAt] of [
+for(const [x,hits,z=0,contact=false,down=false,saveAt,species='warthog'] of [
+ [-16,4,1.4,'collision',false,null,'lion'],
+ ...['hyena','rhino','buffalo'].map(k=>[-16,4,1.4,false,true,null,k]),
+ [-16,4,1.4,false,true,'fall','hyena'],[-16,4,1.4,false,true,'refuge','buffalo'],
  [-16,3,1.4,false,true],[-16,4,1.4,false,true],
  [-16,3,1.4,false,true,'fall'],[-16,4,1.4,false,true,'recovery'],
  [-16,4,1.4,false,true,'refuge after final attack'],[-16,4,1.4,false,true,'refuge'],
  [-16,3,1.4,false,true,'retreat'],[-16,4,1.4,false,true,'attack'],
- [-15,2],[-14,3],[-13,4],[-16,2,.4],[-16,2,1,true],[-16,3,1,true]])
-test('a raid finds a clear entrance beside Farm ('+[x,z]+') and spends its '+hits+' hits without Draw'+(saveAt?' from '+saveAt:''),async t=>{
+ [-15,2],[-14,3],[-13,4],[-16,2,.4],[-16,2,1,'graze'],[-16,3,1,'graze']])
+test('a raid finds a clear entrance beside Farm ('+[x,z]+') and spends its '+hits+' hits without Draw as '+species+(saveAt?' from '+saveAt:''),async t=>{
  const {nativeFarmArrivalRouteFixture}=await import('./helpers/native-farm-arrival-route.js');
  const {serialize}=await import('../src/persistence/snapshots.js');
  const fixture=nativeFarmArrivalRouteFixture({peer:false});
  const state=structuredClone(fixture.state);
  fixture.close();
- if(z)state.rng=down?811107:3;
- state.dayPlan={done:false,at:state.time+.8,group:['warthog'],actors:[{species:'warthog',hits}]};
+ if(z)state.rng=down||contact==='collision'?811107:3;
+ state.dayPlan={done:false,at:state.time+.8,group:[species],actors:[{species,hits}]};
  const chunkKeys=Array.from({length:25},(_,i)=>[i%5-2,Math.floor(i/5)-2].join(','));
  let {dispatch,authority}=await simulation(serialize(state),{nativeWorkerLifecycle:true,chunkKeys});
  t.after(()=>authority.dispose());
@@ -73,11 +76,17 @@ test('a raid finds a clear entrance beside Farm ('+[x,z]+') and spends its '+hit
    assert.throws(()=>savedNativeAuthorityOptions(JSON.stringify(forged)),/first impact|Native refuge return|Native raid flight checkpoint/);
    authority.dispose();
    ({dispatch,authority}=await simulation(text));
+   if(saveAt==='fall'||saveAt==='recovery'){
+    const first=authority.captureSceneMotion({workers:true});
+    assert.equal(first.elapsed,current.elapsed);
+    assert.deepEqual(first.actors.map(a=>a.id).sort(),[current.raid.animals[0].id,actor.id].sort());
+   }
    restored=true;
   }
   if(down&&current.workers[0].status==='home')assert(current.workers[0].incapacitated);
   if(result.events.some(e=>e.type==='RaidSpawned')){
    const [worker]=current.workers,[animal]=current.raid.animals;
+   assert.equal(animal.species,species);
    assert(Math.hypot(worker.x-animal.spawn.x,worker.z-animal.spawn.z)>animal.radius+1.1);
   }
   events.push(...result.events);
@@ -85,9 +94,9 @@ test('a raid finds a clear entrance beside Farm ('+[x,z]+') and spends its '+hit
  }
  for(const kind of ['RaidSpawned','RaidEnded'])assert.equal(events.filter(e=>e.type===kind).length,1);
  const contacts=events.filter(e=>e.type==='WorkerHit');
- assert.equal(contacts.length,Number(graze||down));
- if(graze){
-  assert.equal(contacts[0].collision,false);
+ assert.equal(contacts.length,Number(!!contact||down));
+ if(contact){
+  assert.equal(contacts[0].collision,contact==='collision');
   assert(contacts[0].simulationTime>events.find(e=>e.type==='RaidSpawned').simulationTime);
   assert.equal(current.workers[0].hits,1);
  }
@@ -105,7 +114,7 @@ test('a raid finds a clear entrance beside Farm ('+[x,z]+') and spends its '+hit
  const impacts=events.filter(e=>e.type==='AnimalLogicalHit');
  assert.equal(impacts.length,strikes.length);
  assert.equal(new Set(impacts.map(e=>e.attackId)).size,strikes.length);
- assert.equal(state.structures[0].hp-current.structures[0].hp,20*strikes.length);
+ assert.equal(state.structures[0].hp-current.structures[0].hp,animalSpec(species).structure_hit_damage*strikes.length);
 });
 
 test('simulation without Draw runs whole batches through two ruins with no presentation or terrain publisher',async t=>{

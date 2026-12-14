@@ -92,6 +92,7 @@ import {workerPhysicsActivity} from './worker-physics-activity.js';
 import {queryGuardianOrigin,queryGuardianTutorialOrigin} from './guardian-origin-query.js';
 import {guardianImpactTime} from './guardian-timing.js';
 import {copyRecoveredGuardianFall,sameGuardianPendingRequest,sameRecoveredGuardianFall} from '../world/native-guardian-fall-recovery.js';
+import {hasRaidFootprint} from './raid-wave-profile.js';
 import {nativeDesertRefugeLayout,recoveredFlightImpactMatches,sameCheckpointGateOpenings,validateRefugeReturnState} from '../world/native-refuge-return.js';
 import {GATE_MOVE_SECONDS} from './gates.js';
 import {PROFILES,contractExpired} from './workforce.js';
@@ -111,7 +112,7 @@ export const authoritySnapshotFields=Symbol('authoritySnapshotFields');
 function nativeCenterCheckpointSite(state,animal,flightWorker=null){
  if(nativeShelteredCenterActor(state,animal))return state.structures[0];
  if(!nativeDesertRefugeLayout(state)||state.raid?.daytime!==true||state.raid.animals.length!==1||
-    state.raid.animals[0]!==animal||animal?.species!=='warthog'||state.workers.length!==1||
+    state.raid.animals[0]!==animal||!hasRaidFootprint(animal)||state.workers.length!==1||
     !nativeCenterAttackCohort(state,flightWorker))return null;
  const centers=state.structures.filter(structure=>structure.kind==='center');
  if(animal.targetId)return centers.find(center=>center.id===animal.targetId);
@@ -148,7 +149,7 @@ function shelteredCenterRetreat(state){
 function shelteredCropCheckpointAnimal(state,daytimeRefuge=false){
  const [animal]=state.raid?.animals??[];
  const savannaDay=daytimeRefuge&&state.biome==='sabana'&&state.raid?.daytime===true&&state.workers.length===1;
- const supported=nativeShelteredCropRaid(state,animal)||animal?.species==='warthog'&&savannaDay;
+ const supported=nativeShelteredCropRaid(state,animal)||savannaDay&&hasRaidFootprint(animal);
  const protectedCrop=nativeProtectedCropCheckpoint(state,animal);
  if(!supported||state.raid.animals.length!==1||
     state.workers.some(worker=>(worker.status!=='home'&&!returningFromShift(state,worker))||worker.hits!==0||worker.incapacitated)||
@@ -747,7 +748,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
       game.raid.animals.length!==1||session.core.wasm.spatial_body_count()!==1)return;
    const [animal]=game.raid.animals;
    const raidSpawnSequence=Number(event.id.split('-').at(-1));
-   if(!movingHome&&!carryStop&&animal.species!=='warthog'||animal.targetId||animal.status!=='entering'||nativeBodies.id(animal.id)!==undefined)return;
+   if(animal.targetId||animal.status!=='entering'||nativeBodies.id(animal.id)!==undefined)return;
    const centerCohort=nativeCenterAttackCohort(game,worker),movingCrop=movingHome&&nativeMovingHomeCropRaid(game,animal,worker);
    const desertCenter=game.biome==='desierto'&&centerCohort;
    const carryCrop=!!carryStop&&!!crop&&nativeMovingHomeCropRaid(game,animal,worker)&&
@@ -5486,10 +5487,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
       JSON.stringify(taskLoss.route?recoveryGroup(taskLoss.route):pendingWorkerRecovery({unpublishedTask:true}))===JSON.stringify(taskLoss.group);
     if(!publishesTaskLoss&&(command.nativeTaskLossHold!==undefined||taskLoss&&(!taskLoss.published||command.kind!=='snapshot')))
       throw Error(taskLoss?.route?'Acquired Home is held for visual recovery':'Acquired Task is held for visual recovery');
-    if(savedEncounter&&!nativeBodies&&command.kind==='advance'){
-      if(presentation!=='none')throw Error('Saved encounter requires native control before advancing');
-      prepareColdNativeEncounter();
-    }
+    if(savedEncounter&&!nativeBodies&&command.kind==='advance')throw Error('Saved encounter requires native control before advancing');
     if(presentation==='none'&&restoringCivilFarm&&command.kind==='advance'&&
        nativeProduction.status().last?.kind!=='farm-arrival'){
      return nativeProduction.wake().then(result=>{
@@ -6609,6 +6607,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
    publishResidentTerrainForQa(publish){if(closed||typeof publish!=='function')throw TypeError('Invalid terrain bootstrap');const selected=session.core.currentChunk();try{for(const key of loaded.keys()){const [x,z]=parseSimulationChunkKey(key);if(session.core.selectChunk(x,z)<0)throw Error('Resident native chunk disappeared: '+key);publish(withVisualGround(session.core.chunkPayload()),game.elapsed);}}finally{if(selected&&session.core.selectChunk(selected.cx,selected.cz)<0)throw Error('Could not restore selected native chunk');}},
     dispose(){if(closed)return;closed=true;strikeEndpointAdvance?.waitingForLossClaim?.(Error('Simulation authority closed'));nightHomeAdvance?.waitingForLossClaim?.(Error('Simulation authority closed'));openingHomeAdvance?.waitingForLossClaim?.(Error('Simulation authority closed'));nativeResidencyAdvance?.controller.abort();nativeResidencyAdvance?.waitingForLossClaim?.(Error('Simulation authority closed'));(encounterDraftAdvance??centerRuinAdvance)?.waitingForLossClaim?.(Error('Simulation authority closed'));cropWaveSubmissionLoss?.waitingForLossClaim?.(Error('Simulation authority closed'));gateMotionAdvance?.controller.abort();gateMotionAdvance?.waitingForLossClaim?.(Error('Simulation authority closed'));shieldAdvance?.controller.abort();carryRaidAdvance?.controller.abort();carryRaidAdvance?.waitingForLossClaim?.(Error('Simulation authority closed'));centerRuinAdvance?.controller.abort();centerRuinSubmission?.controller.abort();nativeStructurePreparation?.controller.abort();waveAdvance?.waitingForLossClaim?.(Error('Simulation authority closed'));nativeProduction?.dispose();nativeResourcePreparation?.dispose();nativeIntentControl?.dispose();presentationJournal.dispose();stopMotion?.();stopEvents?.();stopSettlements?.();stopTasks?.();stopWorld?.();try{physics?.dispose();}finally{try{nativeBodies?.dispose();}finally{session.dispose();}}},
   };
+  // A paused viewer may subscribe before the first advance. Restore the bodies at load.
+  if(presentation==='none'&&savedEncounter)prepareColdNativeEncounter();
   return authority;
  }catch(error){nativeProduction?.dispose();nativeResourcePreparation?.dispose();nativeIntentControl?.dispose();stopEvents?.();stopSettlements?.();stopTasks?.();stopWorld?.();try{nativeBodies?.dispose();}finally{session?.dispose();}throw error;}
 }

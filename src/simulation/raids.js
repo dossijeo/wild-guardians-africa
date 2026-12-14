@@ -1323,7 +1323,7 @@ export function nativeShelteredCenterActor(state,animal){
  }
  if(!raid.daytime)return hasRaidFootprint(animal);
  const center=state.structures[0].id;
- return (animal?.species==='warthog'||nativeShelteredCarryCrop(state,animal))&&(animal.targetId===center||state.events?.some(event=>
+ return hasRaidFootprint(animal)&&(animal.targetId===center||state.events?.some(event=>
    event.type==='StructureHit'&&event.animalId===animal.id&&event.targetId===center));
 }
 // Crop admission is independent of the chosen target. The selector can spend
@@ -1728,7 +1728,6 @@ export function nativeFarmBirthRetreatAtOrigin(state,animal,reference){
 
 export function nativeAnimalCropPublicationMatches(state,{reference,attackId,assignmentSequence}){
  const animal=state.raid?.animals.find(candidate=>candidate.id==='animal-'+reference.actorId);
- const shelteredPurpose=reference.purpose==='center'||reference.purpose==='retreat';
  const wave=state.raid?.animals.length>1;
  if(animal&&wave&&reference.kind===27&&reference.purpose==='center'&&!state.structures.some(s=>s.id==='structure-'+reference.targetId&&operational(s))){
    const {worldBoundary:{effectiveTime:at},clip,duration}=reference;
@@ -1740,11 +1739,7 @@ export function nativeAnimalCropPublicationMatches(state,{reference,attackId,ass
  }
  if(!animal||(wave?!nativeShelteredPressureWave(state)||reference.purpose==='center'&&!nativeShelteredWaveCenter(state,
    state.structures.find(s=>s.id==='structure-'+reference.targetId)):
-   animal.species!=='warthog'&&!(reference.purpose!=='center'&&nativeShelteredCropRaid(state,animal)||
-     (reference.purpose==='gate'||reference.purpose==='wall'||reference.purpose==='retreat')&&shelteredBarrierActor(state,animal)&&
-       (nativeShelteredPalisadeRaid(state,animal)||nativePalisadeTerminalGate(state,animal)||nativePalisadeGateImpact(state,animal))||
-     (reference.purpose==='gate'?nativeDamagedGatePresentation(state,animal,reference):
-      shelteredPurpose&&nativeCenterPresentationActor(state,animal)))))return false;
+   !hasRaidFootprint(animal)))return false;
  if(wave&&reference.purpose===undefined&&!waveCropPaceSite(state,reference))return false;
  if(nativeWaveCropReservationRetirement(state,animal,reference))return false;
  if(reference.purpose==='retreat')return (animal.status==='retreating'||nativeFarmBirthRetreatAtOrigin(state,animal,reference))&&
@@ -2126,9 +2121,9 @@ export function nativeCropRouteSubject(state,animal,flightWorker=null,native=nul
  const cropAttack=!centerAttack&&operational(state.structures[0])&&
    (flightWorker?nativeMovingHomeCropRaid(state,animal,flightWorker):
     nativeShelteredCropRaid(state,animal));
- const daytime=state.biome==='sabana'&&raid.daytime===true&&animal.species==='warthog';
+ const daytime=state.biome==='sabana'&&raid.daytime===true;
  if((!wave&&!daytime&&!centerAttack&&!cropAttack)||
-    (centerAttack&&!wave&&animal.species!=='warthog'&&!(flightWorker?nativeMovingHomeCenterRaid(state,animal)||nativeCarryRaid(state,animal,flightWorker):nativeShelteredCenterActor(state,animal)))||
+    !hasRaidFootprint(animal)||
     !state.workers.every(w=>w===flightWorker||shelteredWorker(w)||returningFromShift(state,w))||
     !animal.approach||animal.magicDown||(animal.magicStunUntil??0)>state.elapsed||
     animal.hitsRemaining<=0)return null;
@@ -2194,7 +2189,7 @@ function retreatSubject(state,animal,peer){
  const shelteredCrop=!peer&&nativeShelteredCropRaid(state,animal);
  if(!animal||(!wave&&state.biome!=='sabana'&&!shelteredCrop&&!nativeCenterAttackCohort(state,peer)&&!nativeShelteredCenterActor(state,animal))||
     !wave&&(state.raid?.animals.length!==1||state.raid.animals[0]!==animal||
-      animal.species!=='warthog'&&!shelteredCrop&&!(peer?nativeMovingHomeCenterRaid(state,animal):nativeShelteredCenterActor(state,animal)))||animal.status!=='retreating'||
+      !hasRaidFootprint(animal))||animal.status!=='retreating'||
     !unspent&&(!animal.hitApplied||!(nativeRetreatBudgetAllowed(state,animal)||
       peer&&nativeCenterAttackCohort(state,peer)&&centerCollapseRetreatWitness(state,animal)))||
     animal.targetId||animal.reservation||animal.magicDown||

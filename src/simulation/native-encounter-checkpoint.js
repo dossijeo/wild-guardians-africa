@@ -1,3 +1,4 @@
+import {hasRaidFootprint} from './raid-wave-profile.js';
 import {nativeRecoveryStrikeWindow} from '../world/native-animal-crop-resource.js';
 import {nativeEntityNumericId} from '../world/native-entity-id.js';
 import {LOCOMOTION} from './locomotion-calibration.js';
@@ -29,7 +30,7 @@ function validateFarmBirthApproach(state,marker){
     !home||!coord(home.x)||!coord(home.z)||birth?.type!=='RaidSpawned'||
     birth.raidFacts?.id!==raid?.id||birth.raidFacts?.actors.length!==1||birth.raidFacts.actors[0].id!==animal?.id||
     birth.raidFacts.actors[0].hitsRemaining!==4||!raid?.daytime||raid.animals.length!==1||animal.id!=='animal-'+animalId||
-    animal.species!=='warthog'||(retreat?animal.hitsRemaining!==0||animal.hitApplied!==true||animal.attackRemaining!==0||
+    !hasRaidFootprint(animal)||(retreat?animal.hitsRemaining!==0||animal.hitApplied!==true||animal.attackRemaining!==0||
       animal.status!==(retreat.departure?'retreating':'walking')||animal.targetId||animal.reservation||animal.approach||animal.path||
       Object.keys(raid.reservations).length:
       animal.hitsRemaining!==birth.raidFacts.actors[0].hitsRemaining-1-repeat||animal.hitApplied!==false||!strike&&(animal.status!=='walking'||animal.attackId||animal.attackRemaining))||
@@ -133,7 +134,7 @@ function validateApproachCheckpoint(state,marker){
     worker.recoveryExitRemaining||worker.nativeRouteAdmission||
     worker.taskId||worker.crateId||worker.raidReturn||worker.path!==null||
     !['x','z','downHeading','runPhase','walkPhase','carryPhase','runRemaining'].every(k=>Number.isFinite(worker[k]))||
-    !raid?.daytime||raid.animals.length!==1||animal?.id!=='animal-'+animalId||animal.species!=='warthog'||
+    !raid?.daytime||raid.animals.length!==1||animal?.id!=='animal-'+animalId||!hasRaidFootprint(animal)||
     !['walking','entering'].includes(animal.status)||!Number.isSafeInteger(animal.hitsRemaining)||animal.hitsRemaining<1||animal.hitApplied!==false||
     animal.attackRemaining!==0||animal.attackId||animal.approachShieldId||animal.magicDown||animal.magicStunUntil>state.elapsed||
     !['x','z','motionPhase','heading'].every(k=>Number.isFinite(animal[k]))||
@@ -278,7 +279,7 @@ export function nativeEncounterCheckpointActors(state,value){
     retreat?.type!=='AnimalRetreating'||retreat.targetId!==fact.animalId||retreat.reason!=='budget-exhausted'||
     retreat.simulationTime!==fact.simulationTime||
     state.raid&&(!state.raid.daytime||state.raid.animals.length!==1||animal?.id!==fact.animalId||
-      animal.species!=='warthog'||animal.status!=='retreating'||animal.hitsRemaining!==0||
+      !hasRaidFootprint(animal)||animal.status!=='retreating'||animal.hitsRemaining!==0||
       animal.attackRemaining>0||animal.targetId||animal.reservation||animal.magicDown||animal.magicStunUntil>state.elapsed||
       ![animal.x,animal.z,animal.motionPhase,animal.heading].every(Number.isFinite))||
     !state.raid&&!state.events.some(event=>event.type==='RaidEnded'&&event.simulationTime>=fact.simulationTime&&event.simulationTime<=state.elapsed))

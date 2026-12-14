@@ -63,16 +63,11 @@ static bool proveRecoveredFlightHome(const IntentState& s,PendingNativeMotionDra
  }
  const auto* approach=recoveredFlightHomePeer(s,source);
  if(!approach)return false;
- RouteSlot suffix;
- const auto current=reservationPosition({approach},s.effectiveTime);
- suffix.originX=current.first;suffix.originZ=current.second;
- for(size_t i=0;i<approach->distances.size();i++){
-  if(routeTimeAtDistance(*approach,approach->distances[i])<=s.effectiveTime)continue;
-  suffix.points.push_back(approach->points[i*2]);suffix.points.push_back(approach->points[i*2+1]);
- }
  // Game excludes incapacitated workers from further attacks. Keep physical clearance.
  const double gap=source.incapacitated?source.radius:std::max(1.1,source.radius);
- if(!separatedFlightRoutes({&draft.route},{&suffix},approach->radius+gap))return false;
+ // Overlapping bounds alone do not mean the actors will meet.
+ double contact;
+ if(reservationConflict({&draft.route},{approach},approach->radius+gap,s.effectiveTime,contact))return false;
  draft.centerFlight={approach->animalRouteBinding->source,s.effectiveTime};return true;
 }
 static constexpr size_t homeOpeningWidth=4;
