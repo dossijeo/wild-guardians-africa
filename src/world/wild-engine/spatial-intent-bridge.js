@@ -6629,7 +6629,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     const session=wasm.nav_intent_session();
     const released=sources.filter(e=>e.kind==='native-work-evacuation');
     if(new Set(sources.map(e=>e.actorId)).size!==sources.length||sources.some(source=>source.kind==='native-work-evacuation'?
-       source.nativeSession!==session||!source.crateId&&source.phase!==15||!source.home:
+       source.nativeSession!==session||!source.crateId&&!source.civil&&source.phase!==15||!source.home:
        source.nativeRoute.routeHandle.session!==session||source.arrived||
        JSON.stringify(source)!==JSON.stringify(nativeHomeRouteExecution(source.actorId))))return null;
     syncBoundaryTime();
@@ -6644,7 +6644,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     return sources.map(e=>{
       if(e.kind!=='native-work-evacuation')return readReturnFlight(e,spawn);
       const request=nativeHomeRequestReference(e.actorId);
-      if(request?.bodyId!==e.bodyId||!e.crateId&&request.bodyFlags!==e.bodyFlags||request.raidSpawnSequence!==spawn||
+      if(request?.bodyId!==e.bodyId||e.phase===15&&request.bodyFlags!==e.bodyFlags||request.raidSpawnSequence!==spawn||
          request.requestedAt!==e.executedThrough||Object.keys(e.pose).some(key=>request.pose[key]!==e.pose[key]))
         throw Error('Task evacuation lost its acquired pose');
       return request;
@@ -8986,6 +8986,18 @@ export function createEventDrivenTaskPlanner(session,{presentation='draw',qualif
         nativeSession:live?.nativeRoute.routeHandle.session??pending.nativeSession,sourceSequence:live?.nativeRoute.assignmentSequence??pending.requestSequence,
         executedThrough:live?.executedThrough??state.elapsed,pose:{x,z,yaw,runPhase,walkPhase,carryPhase,runRemaining},
         home};
+    }
+    // Game releases the task label before publishing the raid. Read the
+    // actual program, unless its stop or refuge has already been requested.
+    if(worker.nativeRouteAdmission?.startsWith('pending-'))return null;
+    const program=bridge.nativeFarmArrivalRouteExecution(worker.id)??bridge.nativeIdleCycleExecution(worker.id)??
+      bridge.nativeIdleStrollExecution(worker.id)??bridge.nativeSettledWorkerExecution(worker.id);
+    if(program){
+      const {actorId,bodyId,binding,executedThrough}=program;
+      const {x,z,yaw,runPhase,walkPhase,carryPhase,runRemaining}=binding.cycleSequence?
+        nativeIdleCycleBodyState(binding.reference.sourceBody).pose:program.pose??program;
+      return {kind:'native-work-evacuation',actorId,bodyId,civil:true,nativeSession:binding.reference.worldBoundary.nativeSession,
+        sourceSequence:binding.cycleSequence??binding.settlementSequence??binding.assignmentSequence,executedThrough,pose:{x,z,yaw,runPhase,walkPhase,carryPhase,runRemaining},home};
     }
     const action=bridge.nativeTaskActionExecution(worker.id);
     if(!action||action.executedThrough!==state.elapsed)return null;

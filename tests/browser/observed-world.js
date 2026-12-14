@@ -86,7 +86,7 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
  let latest;
  async function inspect(){
   const p=await gpu.inspect(),draw=p.drawExecution?.consumer;
-  latest={actors:p.actors,...(carry||campaign==='evacuation'?{crates:p.crates}:{}),...(shield?{effects:p.agricultureVfx?.active}:{}),...(shield==='civil'?{workers:p.workers}:{}),...(workerWorld?{workers:p.workers,observedGates:p.settlements?.observedGates,wallCount:p.settlements?.walls,workerStatus:state.workers[0]?.status,gate:state.structures.find(s=>s.gate)?.gateOpen}:{}),...(barriers?{sceneSequence:p.state?.sequence,plants:p.crops?.confirmedPlants,walls:p.settlements?.walls,selectable:p.settlements?.selectableReady,wallTextured:p.settlements?.wallTextured}:{}),draw:draw?.frameTime,motion:draw?.observedTime,observedBindings:draw?.observedBindings,bindings:draw?.clockBindings,vendor:draw?.adapterInfo?.vendor,gpuErrors:draw?.gpuErrors};
+  latest={actors:p.actors,...(carry||typeof campaign==='string'?{crates:p.crates}:{}),...(shield?{effects:p.agricultureVfx?.active}:{}),...(shield==='civil'?{workers:p.workers}:{}),...(workerWorld?{workers:p.workers,observedGates:p.settlements?.observedGates,wallCount:p.settlements?.walls,workerStatus:state.workers[0]?.status,gate:state.structures.find(s=>s.gate)?.gateOpen}:{}),...(barriers?{sceneSequence:p.state?.sequence,plants:p.crops?.confirmedPlants,walls:p.settlements?.walls,selectable:p.settlements?.selectableReady,wallTextured:p.settlements?.wallTextured}:{}),draw:draw?.frameTime,motion:draw?.observedTime,observedBindings:draw?.observedBindings,bindings:draw?.clockBindings,vendor:draw?.adapterInfo?.vendor,gpuErrors:draw?.gpuErrors};
   return latest;
  }
  try{
@@ -147,7 +147,8 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
     spells.add(hit.id);hits.push({id:hit.id,at:receipt.elapsed,hp:hit.health});
     return true;
    }
-   const evacuation=campaign==='evacuation';
+   const afterShift=campaign==='shift',evacuation=afterShift||campaign==='evacuation';
+   const crew=state.workers.length,expectedDrops=afterShift?0:2;
    if(evacuation){
     const paused=await runtime.submit({kind:'pause',reason:'menu'});
     await until(async()=>{
@@ -168,7 +169,7 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
       seen={at:p.draw?.elapsed,visible:p.actors?.visible,bindings:p.observedBindings,physical:p.actors?.physicalApplied,programs:p.actors?.programs,observation:p.actors?.observation};
      // During knockdown the skeleton is driven by the physics pose instead of a locomotion binding.
      if(p.draw?.elapsed>=replacement.at&&p.motion?.elapsed>=replacement.at&&p.actors?.visible>0&&
-        (p.observedBindings>0||p.actors.physicalApplied>0)&&(!evacuation||p.crates?.ready===2&&p.crates.count===2))
+        (p.observedBindings>0||p.actors.physicalApplied>0)&&(!evacuation||p.crates?.count===expectedDrops&&(!expectedDrops||p.crates.ready===expectedDrops)))
       visible={at:p.draw.elapsed,count:p.actors.visible,bindings:p.observedBindings,physical:p.actors.physicalApplied,crates:p.crates};
     }
     await attack();return false;
@@ -177,12 +178,14 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
     const drops=events.filter(e=>e.type==='CrateDropped');
     const births=events.filter(e=>e.type==='RaidSpawned');
     const shelter=state.workers.filter(w=>w.status==='home').length;
+    const deliveries=events.filter(e=>e.type==='CrateDelivered').map(e=>e.targetId);
     if(!visible||!hits.length||hits.length!==events.filter(e=>e.type==='GuardianMagicHit').length||
-       shelter!==9||births.length!==1||births[0].raidFacts.actors.length!==12||events.filter(e=>e.type==='RaidEnded').length!==1||
-       drops.length!==2||new Set(drops.map(e=>e.targetId)).size!==2||drops.some(e=>e.simulationTime!==births[0].simulationTime||
+       shelter!==crew||births.length!==1||births[0].raidFacts.actors.length!==12||events.filter(e=>e.type==='RaidEnded').length!==1||
+       afterShift&&(deliveries.length!==2||new Set(deliveries).size!==2)||
+       drops.length!==expectedDrops||new Set(drops.map(e=>e.targetId)).size!==expectedDrops||drops.some(e=>e.simulationTime!==births[0].simulationTime||
         e.simulationTime<=replacement.lost||e.simulationTime>replacement.at)||latest.gpuErrors||errors.length)
      throw Error('Invalid evacuation '+JSON.stringify({errors,visible,seen,drops,shelter,replacement,hits,latest}));
-    return {hits,replacement,visible,drops,shelter,errors};
+    return {hits,replacement,visible,drops,deliveries,shelter,errors};
    }
    runtime.setNightFastForward(true);
    await until(()=>state.day>startDay);

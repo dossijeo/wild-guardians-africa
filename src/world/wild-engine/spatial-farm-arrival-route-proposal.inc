@@ -194,6 +194,39 @@ static void joinFarmArrivalPastStartAnchor(IntentState& s,const ActiveIntent& in
  }
  if(previous!=r.profile)spatial_select_nav_profile_index(previous);
 }
+// An arrival needs a free point in the entrance circle, not exclusive
+// ownership of the first point reached by the shortest path.
+static bool freeFarmArrivalEndpoint(IntentState& s,const ActiveIntent& intent,PendingNativeMotionDraft& draft,const SpatialBodyView& body){
+ const auto& route=draft.route;
+ const auto witness=s.reservationResult;
+ if(witness[0]!=1||route.points.size()<2)return false;
+ const auto id=uint64_t(witness[1]);
+ SpatialBodyView peer;
+ if(s.reservedBodies.count(id)||s.suspendedBodies.count(id)||!spatialReadBody(id,peer)||peer.kind!=0)return false;
+ const auto& r=*draft.farmArrivalRequestSource;
+ const double x=route.points[route.points.size()-2],z=route.points.back();
+ const double clearance=peer.r+r.radius;
+ if(std::hypot(x-peer.x,z-peer.z)>farmArrivalRadius+clearance)return false;
+ // Leave the original path before contact. Reuse its prefix and let
+ // normal admission check the whole proposed route, including the last edge.
+ const auto cut=sampleRouteTiming(route,witness[3])[2]-farmArrivalRadius;
+ const auto keep=std::lower_bound(route.distances.begin(),route.distances.end(),cut)-route.distances.begin();
+ const double angle=std::atan2(z-r.targetZ,x-r.targetX);
+ const int previous=lazy_selected_context(),rejection=s.timingRejection;
+ if(previous!=r.profile)spatial_select_nav_profile_index(r.profile);
+ bool admitted=false;
+ for(double turn:{.30,-.30,.60,-.60}){
+  const float nx=float(r.targetX+(farmArrivalRadius-.01)*std::cos(angle+turn));
+  const float nz=float(r.targetZ+(farmArrivalRadius-.01)*std::sin(angle+turn));
+  if(!farmArrivalApproachClear(r,nx,nz,route.workerDrySweep))continue;
+  std::vector<float> path(route.points.begin(),route.points.begin()+2*keep);
+  path.push_back(nx);path.push_back(nz);
+  if(proveFarmArrivalAlternative(s,intent,draft,body,std::move(path))){admitted=true;break;}
+ }
+ if(previous!=r.profile)spatial_select_nav_profile_index(previous);
+ if(!admitted){s.reservationResult=witness;s.timingRejection=rejection;}
+ return admitted;
+}
 static bool detourFarmGateApproach(IntentState& s,const ActiveIntent& intent,PendingNativeMotionDraft& draft,const SpatialBodyView& body){
  const auto witness=s.reservationResult;
  const auto& route=draft.route;
@@ -324,7 +357,7 @@ static int stageFarmArrivalRoute(double actor,double session,double sourceSequen
   SpatialBodyView body;if(!spatialReadBody(d.body,body))return -3;d.gates=s.gates;
   result=proveGateRouteAdmission(s,found->second,d.route,d.body,body,d.gates,d.boundaries,false,nullptr,nullptr,nullptr,nullptr,nullptr,held?nullptr:d.farmArrivalRequestSource.get(),d.farmArrivalHeldBinding.get());
   if(result==1){if(!held&&!retainedReturn){joinFarmArrivalPastStartAnchor(s,found->second,d,body);clearOpposedFarmEgress(s,found->second,d,body);}}
-  else if(result!=0||held||retainedReturn||!detourFarmGateApproach(s,found->second,d,body))return result;
+  else if(result!=0||held||retainedReturn||(!freeFarmArrivalEndpoint(s,found->second,d,body)&&!detourFarmGateApproach(s,found->second,d,body)))return result;
  }
  const int result=stageWorldMutationBoundary(nullptr,0);if(result!=1)return result;
  auto& p=s.barrierProposal;p.kind=23;

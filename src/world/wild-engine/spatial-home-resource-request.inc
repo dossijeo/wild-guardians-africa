@@ -202,6 +202,13 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_restore_encounter_home(double session,double
 // Retarget a genuine live Idle. The immutable preceding settlement keeps its
 // body association while the new semantic request awaits prepared resources.
 // Its historical home flag is never rewritten and no body/route is recreated.
+static std::shared_ptr<NativeHomeResourceRequest> homeFromSettlement(const IntentState& s,const ActiveIntent& intent){
+ const auto& h=intent.settlementBinding->actual.header;
+ auto request=std::make_shared<NativeHomeResourceRequest>();request->actor=intent.actor;request->session=s.session;
+ request->body=s.workers.at(intent.actor).body;request->radius=h[12];request->bodyFlags=int(h[19]);request->profile=int(h[18]);request->at=s.effectiveTime;
+ request->x=h[9];request->z=h[10];request->yaw=h[11];request->runPhase=h[13];request->walkPhase=h[14];request->carryPhase=h[15];request->runRemaining=h[16];
+ return request;
+}
 EMSCRIPTEN_KEEPALIVE int nav_intent_idle_home_request(double actor,double session,double settlementSequence,double village,double homeX,double homeZ){
  auto& s=state();if(!integer(actor)||session!=double(s.session)||!integer(settlementSequence)||!integer(village)||!coordinate(homeX)||!coordinate(homeZ))return -1;
  const auto found=s.activeIntents.find(uint64_t(actor));if(found==s.activeIntents.end())return 0;auto& intent=found->second;
@@ -212,9 +219,7 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_idle_home_request(double actor,double sessio
  if(intent.home||intent.state!=PlanningState::StationaryActive)return -2;
  for(const auto& [id,task]:s.tasks)if(task.assigned==uint64_t(actor))return -2;
  auto& worker=s.workers.at(uint64_t(actor));if(worker.actionActive)return -2;
- auto request=std::make_shared<NativeHomeResourceRequest>();request->actor=uint64_t(actor);request->session=s.session;request->village=uint64_t(village);request->homeX=homeX;request->homeZ=homeZ;
- request->body=worker.body;request->radius=h[12];request->bodyFlags=int(h[19]);request->profile=int(h[18]);request->at=s.effectiveTime;
- request->x=h[9];request->z=h[10];request->yaw=h[11];request->runPhase=h[13];request->walkPhase=h[14];request->carryPhase=h[15];request->runRemaining=h[16];
+ auto request=homeFromSettlement(s,intent);request->village=uint64_t(village);request->homeX=homeX;request->homeZ=homeZ;
  const auto owners=s.byTarget.find(intent.target);if(owners!=s.byTarget.end()){owners->second.erase(intent.actor);if(owners->second.empty())s.byTarget.erase(owners);}
  intent.target=0;intent.home=true;intent.state=PlanningState::AwaitingResources;intent.approachKnown=true;intent.approachX=float(homeX);intent.approachZ=float(homeZ);intent.homeRequest=std::move(request);worker.eligible=false;
  intent.homeRequest->sequence=emitIntentChange(s,intent);s.entityRevision++;return 1;
@@ -394,7 +399,8 @@ static int requestStoppedTaskHome(double actor,double session,double assignment,
   const auto targetOwners=s.byTarget.find(intent.target);
   if(targetOwners!=s.byTarget.end()){targetOwners->second.erase(intent.actor);if(targetOwners->second.empty())s.byTarget.erase(targetOwners);}
   if(carriedTarget){
-    intent.delivery=false;intent.carriedTarget=0;intent.restoredDelivery.reset();
+    s.workers.at(intent.actor).eligible=false;
+   intent.delivery=false;intent.carriedTarget=0;intent.restoredDelivery.reset();
   }else task->second.assigned=0;
   worker->second.eligible=false;
   intent.task=0;intent.target=0;intent.lease=false;intent.home=true;
@@ -823,16 +829,30 @@ static void replaceCivilReturn(IntentState& s,ActiveIntent& intent,std::shared_p
  request->sequence=s.intentSequence+1;intent.homeRequest=std::move(request);
  emitIntentChange(s,intent);s.entityRevision++;
 }
-static std::shared_ptr<NativeHomeResourceRequest> flightFromDelivery(IntentState& s,const ActiveIntent& intent,
+static std::shared_ptr<NativeHomeResourceRequest> flightFromCivil(IntentState& s,const ActiveIntent& intent,
     const double* row,double event){
- if(!intent.carriedTarget||row[6]!=double(intent.carriedTarget))return {};
+ if(row[6]!=double(intent.carriedTarget)||bool(row[6])!=intent.delivery)return {};
  auto request=std::make_shared<NativeHomeResourceRequest>();
- if(restoredDeliveryBodyCurrent(s,intent)){
+ if(intent.idleCycle){
+  if(!nativeIdleCycleCurrent(s,intent))return {};
+  const auto& cycle=*intent.idleCycle->binding;
+  if(row[2]!=double(cycle.cycleSequence)||row[1]!=double(cycle.source.body))return {};
+  static_cast<NativeWorkerPoseResourceRequest&>(*request)=cycle.source;
+ }else if(intent.settlementBinding){
+  const auto& binding=*intent.settlementBinding;
+  const auto& h=binding.actual.header;
+  if(intent.state!=PlanningState::StationaryActive||!nativeSettlementBodyCurrent(s,intent)||
+     row[1]!=h[2]||row[2]!=double(binding.settlementSequence)||
+     (h[21]&&(row[3]!=h[21]||row[4]!=h[22]||row[5]!=h[23])))return {};
+  request=homeFromSettlement(s,intent);
+ }else if(restoredDeliveryBodyCurrent(s,intent)){
   const auto& r=*intent.restoredDelivery;
   if(row[2]!=double(r.sequence)||row[1]!=double(r.body))return {};
   static_cast<NativeWorkerPoseResourceRequest&>(*request)=r;
  }else{
-  if(!nativeDeliveryBodyCurrent(s,intent)||row[2]!=double(intent.assignmentSequence))return {};
+  if(row[2]!=double(intent.assignmentSequence))return {};
+  if(intent.delivery ? !nativeDeliveryBodyCurrent(s,intent) :
+     !nativeFarmArrivalBodyCurrent(s,intent)&&!currentIdleStroll(double(intent.actor)))return {};
   const auto& route=s.routeSlots[intent.slot];const auto& pose=route.executionPose;SpatialBodyView body;
   if(row[1]!=double(route.reservationBody)||pose!=sampleRouteTiming(route,s.effectiveTime)||
      !gatedHomeFlightGateCut(s,route,intent.slot)||!spatialReadBody(route.reservationBody,body))return {};
@@ -842,10 +862,10 @@ static std::shared_ptr<NativeHomeResourceRequest> flightFromDelivery(IntentState
   request->walkPhase=pose[10];request->carryPhase=pose[11];request->runRemaining=pose[14];
  }
  request->at=s.effectiveTime;request->village=uint64_t(row[3]);request->homeX=row[4];request->homeZ=row[5];
- request->raidSpawnSequence=uint64_t(event);request->deliverySourceSequence=uint64_t(row[2]);
+ request->raidSpawnSequence=uint64_t(event);request->civilSourceSequence=uint64_t(row[2]);
  return request;
 }
-// Each row identifies a released task or cargo and its actual refuge. Positions,
+// Each row identifies a civil program and its actual refuge. Positions,
 // body, clock and eligibility are read back from the native owner.
 EMSCRIPTEN_KEEPALIVE double* nav_intent_home_flight_sources(int count){
  auto& s=state();s.flightSourceInput.clear();
@@ -858,7 +878,8 @@ EMSCRIPTEN_KEEPALIVE double* nav_intent_home_flight_sources(int count){
 EMSCRIPTEN_KEEPALIVE int nav_intent_home_flight_group(double session,double event,int count){
  auto& s=state();std::vector<double> actions;actions.swap(s.flightSourceInput);
  if(session!=double(s.session)||!integer(event)||count<1||size_t(count)!=s.activeIntents.size())return -1;
- if(s.drainingStops||!s.executionEnabled||s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen||
+ // Route execution may be off when every acquired body is stationary.
+ if(s.drainingStops||s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen||
     spatial_body_count()!=count)return -4;
  std::map<uint64_t,std::shared_ptr<NativeHomeResourceRequest>> stationary;
  for(size_t i=0;i<actions.size();i+=7){
@@ -866,8 +887,8 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_home_flight_group(double session,double even
   if(!integer(row[0])||!integer(row[1])||!integer(row[2])||!integer(row[3])||!coordinate(row[4])||!coordinate(row[5]))return -1;
   auto it=s.activeIntents.find(uint64_t(row[0]));NativeTaskCancellationSource source;
   if(it==s.activeIntents.end()||stationary.count(it->first)||!integer(row[6],true))return -2;
-  if(row[6]){
-   const auto source=flightFromDelivery(s,it->second,row,event);if(!source)return -2;
+  if(!it->second.actionBinding||row[6]){
+   const auto source=flightFromCivil(s,it->second,row,event);if(!source)return -2;
    stationary.emplace(it->first,source);continue;
   }
   if(!captureTaskCancellationSource(s,it->second,source)||source.values[1]!=15||source.values[6]!=row[2]||source.values[9]!=row[1]||
@@ -886,8 +907,9 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_home_flight_group(double session,double even
  for(auto& request:requests){
   auto& intent=s.activeIntents.at(request->actor);
   if(request->actionSourceSequence)replaceActionAtBirth(s,intent,std::move(request));
-  else if(request->deliverySourceSequence){
+  else if(request->civilSourceSequence){
    releaseIntent(s,intent.actor,PlanningState::AwaitingResources,false,!s.gates.empty());
+   s.workers.at(intent.actor).eligible=false;
    intent.delivery=false;intent.carriedTarget=0;intent.restoredDelivery.reset();
    intent.lease=false;intent.home=true;intent.approachKnown=true;
    intent.approachX=float(request->homeX);intent.approachZ=float(request->homeZ);intent.approachRadius=0;

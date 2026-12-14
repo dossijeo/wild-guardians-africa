@@ -1651,28 +1651,91 @@ test('two grounded animals do not drop the corridor of a third one during save a
  assert(progressed);
 });
 
-async function paidDelivery(t,count){
+test('a raid after the final delivery takes every worker home without paying twice',{timeout:240000},async t=>{
+ const {submit}=await simulationWorker(t,disk('sabana712-after-shift'));
+ const events=[];
+ let allSafe=false;
+ for(let i=0;i<330;i++){
+  const result=await submit({...step,steps:10,nightFastForward:true});
+  const state=JSON.parse(result.snapshot);
+  events.push(...result.events);
+  if(state.raid){
+   const attack=chooseGuardianAttack(state,'defend-return-'+i);
+   if(attack){
+    const hit=await submit(attack);
+    assert.equal(hit.value,true,hit.rejection);
+    events.push(...hit.events);
+   }
+  }
+  if(state.raid&&state.workers.every(w=>w.status==='home'))allSafe=true;
+  if(result.events.some(e=>e.type==='RaidEnded'))break;
+  for(const key of result.residency.missing)await submit({kind:'addChunk',key});
+ }
+ const delivered=events.filter(e=>e.type==='CrateDelivered');
+ assert.equal(delivered.length,2);
+ assert.equal(new Set(delivered.map(e=>e.targetId)).size,2);
+ assert(!events.some(e=>e.type==='CrateDropped'));
+ assert(allSafe);
+ for(const type of ['RaidSpawned','RaidEnded'])assert.equal(events.filter(e=>e.type===type).length,1);
+});
+
+async function paidDelivery(t,count,workers=1,idle=false){
  const {submit,snapshot,client}=await simulationWorker(t,disk('sabana714-d3-before-paid-harvest'));
  await submit({kind:'setNavigationView',view:savedNativeAuthorityOptions(snapshot).navigationView});
- const hired=await submit({kind:'hire',id:'carry-hire',selection:{youngMale:1}});
- assert.equal(hired.events.filter(e=>e.type==='HiringConfirmed'&&e.count===1).length,1);
+ const hired=await submit({kind:'hire',id:'carry-hire',selection:{youngMale:workers}});
+ assert.equal(hired.events.filter(e=>e.type==='HiringConfirmed'&&e.count===workers).length,1);
  for(const [x,z] of [[95,-7],[92,-3]].slice(0,count)){
   const planted=await submit({kind:'plant',id:'carry-millet-'+x,species:'mijo',x,z});
   assert.equal(planted.value,true);
   assert(planted.events.some(e=>e.type==='CropPlaced'));
  }
- for(let i=0;i<100;i++){
-  const result=await submit({...step,steps:8});
+ for(let i=0;i<800;i++){
+  const result=await submit({...step,steps:workers>1?1:8});
   const state=JSON.parse(result.snapshot),[worker]=state.workers;
-  if(worker.nativeRouteAdmission!=='native-delivery'||!(worker.carryPhase>0))continue;
+  if(idle?!state.workers.every(w=>w.nativeRouteAdmission==='native-idle'):
+     worker.nativeRouteAdmission!=='native-delivery'||!(worker.carryPhase>0))continue;
   const checkpoint=await submit({kind:'snapshot',nativeAuthorityCheckpoint:true});
   const saved=prepareWorkerCheckpoint(checkpoint,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:1});
   assert.equal(saved.saved,true,saved.reason);
   client.dispose();
   return saved.state;
  }
- assert.fail('Expected a moving delivery after hiring');
+ assert.fail('Civil program not reached after hiring');
 }
+
+for(const idle of [false,true])test('daytime evacuation of two active workers from '+(idle?'rest':'delivery and arrival'),{timeout:120000},async t=>{
+ const state=await paidDelivery(t,0,2,idle);
+ assert.deepEqual(state.workers.map(w=>w.nativeRouteAdmission),idle?['native-idle','native-idle']:['native-delivery','native-farm-arrival']);
+ const crate=state.workers[0].crateId;
+ state.dayPlan={at:state.time+.15,done:false,group:['warthog']};
+ let {submit,client}=await simulationWorker(t,JSON.stringify(state));
+ const events=[];
+ let home=false,ended=false,reloaded=false,returned=false;
+ for(let i=0;i<400;i++){
+  const result=await submit({...step,seconds:.05,steps:i<10?1:10});
+  const current=JSON.parse(result.snapshot);
+  events.push(...result.events);
+  if(current.raid){
+   if(!reloaded&&current.workers.every(w=>w.status==='fleeing'&&w.nativeRouteAdmission==='native-home')){
+    const cut=await submit({kind:'snapshot',nativeAuthorityCheckpoint:true});
+    const saved=prepareWorkerCheckpoint(cut,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:1});
+    assert(saved.saved,saved.reason);
+    assert.equal(saved.state.workerNativeAuthorityCheckpoint.shiftReturns.workers.length,2);
+    client.dispose();
+    ({submit,client}=await simulationWorker(t,JSON.stringify(saved.state)));
+    reloaded=true;
+   }
+   home||=current.workers.every(w=>w.status==='home');
+  }
+  if(result.events.some(e=>e.type==='RaidEnded'))ended=true;
+  if(ended&&current.workers.every(w=>!w.raidReturn)){returned=true;break;}
+  for(const key of result.residency.missing)await submit({kind:'addChunk',key});
+ }
+ assert(reloaded&&home&&ended&&returned);
+ assert.deepEqual(events.filter(e=>e.type==='CrateDropped').map(e=>e.targetId),idle?[]:[crate]);
+ for(const type of ['RaidSpawned','RaidEnded'])assert.equal(events.filter(e=>e.type===type).length,1);
+ assert(events.some(e=>e.type==='AnimalLogicalHit'));
+});
 
 for(const [gate,count,species='warthog',defend=false,peer=false,midFlight=false] of [
  [true,0,'warthog',false,false,true],[false,0,'warthog',false,false,true],

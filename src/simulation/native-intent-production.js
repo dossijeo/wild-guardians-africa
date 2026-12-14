@@ -48,6 +48,9 @@ export function createNativeIntentProduction({state,planner,presentation='draw',
  }
  const rejectedRuins=new Map();
  const retriedPreparation=new WeakMap();
+ // Physical contention can last several seconds. Bound replanning per
+ // waiting worker in simulation time, without delaying other actions.
+ const retryArrivalAt=new WeakMap();
  const blockedCropActors=new Set();
  let blockedCropBoundary=-1,restoredTurn=null;
  function animalStart(animals){
@@ -101,6 +104,7 @@ export function createNativeIntentProduction({state,planner,presentation='draw',
    const actorId=worker.id,marker=worker.nativeRouteAdmission;
    if(onlyActor!==null&&actorId!==onlyActor||attempted?.has(actorId))continue;
    if(marker==='pending-farm-flight-restore'&&planner.nativeFarmArrivalRequestReference(actorId))return {actorId,kind:'farm-arrival',operation:'startNativeFarmArrivalAfterGpuQuiescence',prepare:'prepareNativeFarmArrivalResources'};
+   if(marker==='pending-farm-arrival-resources'&&state.elapsed<(retryArrivalAt.get(worker)??0))continue;
    if(marker==='pending-farm-arrival-resources'&&planner.nativeFarmArrivalRequestReference?.(actorId))return {actorId,kind:'farm-arrival',operation:'startNativeFarmArrivalAfterGpuQuiescence',prepare:'prepareNativeFarmArrivalResources',urgent:!worker.raidReturn&&urgentWork(state,worker)};
    if(flightStopMarkers.has(marker)){
     const stopRequest=planner.nativeRaidFlightStopRequest(actorId);
@@ -317,6 +321,10 @@ export function createNativeIntentProduction({state,planner,presentation='draw',
     }
     if(wakeKey!==undefined&&['unsupported','blocked'].includes(result.status))rejectedRuins.set(request.actorId,wakeKey);else rejectedRuins.delete(request.actorId);
     last={actorId:request.actorId,kind:request.kind,status:result.status,...(result.status==='committed'?{publicationSequence:publicationSequence()}:{}),...(result.error?{error:String(result.error)}:{})};
+    if(detached&&request.kind==='farm-arrival'&&result.status==='blocked'){
+     const worker=state.workers.find(w=>w.id===request.actorId);
+     if(worker?.nativeRouteAdmission==='pending-farm-arrival-resources')retryArrivalAt.set(worker,state.elapsed+.25);
+    }
     if(programs&&result.status==='committed'&&typeof request.actorId==='string'&&request.actorId.startsWith('worker-')){
      const worker=state.workers.find(w=>w.id===request.actorId);
      const route=result.resources?.presentation;

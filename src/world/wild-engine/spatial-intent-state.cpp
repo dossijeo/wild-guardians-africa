@@ -204,7 +204,7 @@ struct NativeHomeResourceRequest:NativeWorkerPoseResourceRequest {
  uint32_t stoppedTaskSourceGeneration=0;
  uint64_t stoppedDeliveryCrate=0;
  bool restoredRaidFlight=false;
- uint64_t actionSourceSequence=0,deliverySourceSequence=0;
+ uint64_t actionSourceSequence=0,civilSourceSequence=0;
  // A return with no paired encounter uses the reservation table for clearance.
  bool independentFlight=false;
  uint64_t homeFlightSourceSequence=0;
@@ -1300,7 +1300,7 @@ static bool homeReturnCensus(const IntentState& s,uint64_t event,uint64_t animal
    source=route.homeBinding->requestSource.get();
   }
   if(source&&source->raidSpawnSequence){
-   if(!source->independentFlight||(!source->homeFlightSourceSequence&&!source->actionSourceSequence&&!source->deliverySourceSequence&&!source->restoredRaidFlight)||(event&&event!=source->raidSpawnSequence))return false;
+   if(!source->independentFlight||(!source->homeFlightSourceSequence&&!source->actionSourceSequence&&!source->civilSourceSequence&&!source->restoredRaidFlight)||(event&&event!=source->raidSpawnSequence))return false;
    event=source->raidSpawnSequence;
   }else if(animal||wave||intent.homeRequest)return false;
   count++;
