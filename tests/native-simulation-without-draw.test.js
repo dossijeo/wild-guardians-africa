@@ -722,6 +722,29 @@ test('native hire, harvest and delivery survive a disk restart without any rende
  assert.equal(BigInt(end.ledger.balance.n)-BigInt(saved.state.ledger.balance.n),321n);
 });
 
+test('a gate rests on its posts on gently sloping ground outside the village',{timeout:60000},async t=>{
+ const text=disk('sabana714-d1-two-paid-workers-before-home');
+ const {authority,dispatch}=await simulation(text);
+ t.after(()=>authority.dispose());
+ const buy={kind:'placeStructure',id:'slope-gate',structure:{kind:'wall',gate:true,material:'zarzas',x:110,z:20,yaw:0}};
+ const result=await dispatch(buy);
+ assert.equal(result.value,true,result.rejection);
+ const paid=JSON.parse(result.snapshot);
+ const gate=paid.structures.find(s=>s.gate&&s.x===110&&s.z===20);
+ assert(gate);
+ assert.equal(result.events.filter(e=>e.type==='PlacementCommitted'&&e.targetId===gate.id).length,1);
+ assert.deepEqual(paid.ledger.entries[buy.id],{n:'-10',d:'1'});
+ const cut=await dispatch({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true});
+ const saved=prepareWorkerCheckpoint(cut,{slotId:paid.slotId,policy:{nativeAuthority:true},savedAt:1});
+ assert(saved.saved,saved.reason);
+ const {submit}=await simulationWorker(t,JSON.stringify(saved.state));
+ const resumed=await submit({...step,seconds:.02,steps:5});
+ const restored=JSON.parse(resumed.snapshot);
+ assert.equal(restored.structures.find(s=>s.id===gate.id).gateOpen,0);
+ assert.deepEqual(restored.ledger,paid.ledger);
+ assert(!resumed.events.some(e=>e.type==='PlacementCommitted'));
+});
+
 test('all paid workers can start at the same clock and finish their own shifts without Draw',{timeout:90000},async t=>{
  const saved=disk('sabana714-d1-two-paid-workers-before-home');
  const {authority,dispatch}=await simulation(saved);

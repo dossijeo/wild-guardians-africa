@@ -10,7 +10,8 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
  const errors=[],events=[],report=e=>errors.push(String(e?.message??e));
  const {port1,port2}=new MessageChannel(),canvas=document.createElement('canvas');
  canvas.width=512;canvas.height=384;document.body.appendChild(canvas);
- const actor=state.raid?.animals.find(a=>a.magicDown)??(campaign?state.structures[0]:workerWorld?state.workers[0]:barriers?{x:99,z:-9}:wave?state.structures[0]:shield==='civil'?state.plants.find(p=>p.alive):estuary||shield?state.plants.at(-1):state.raid.animals[0]),camera={x:actor.x+7,y:12,z:actor.z+12,targetX:actor.x,targetY:0,targetZ:actor.z};
+ const actor=state.raid?.animals.find(a=>a.magicDown)??(campaign?state.structures[0]:workerWorld?state.workers[0]:barriers==='slope'?{x:110,z:20}:barriers?{x:99,z:-9}:wave?state.structures[0]:shield==='civil'?state.plants.find(p=>p.alive):estuary||shield?state.plants.at(-1):state.raid.animals[0]),camera={x:actor.x+7,y:12,z:actor.z+12,targetX:actor.x,targetY:0,targetZ:actor.z};
+ if(barriers==='slope')Object.assign(camera,{y:18,targetY:9.5});
  let losing=false,replacement=null;
  const loss=[];
  const open=(canvas,scene)=>createWebGpuWorldClient({canvas,session,width:512,height:384,camera,
@@ -92,7 +93,7 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
  try{
   await gpu.ready;
   const first=await runtime.start();
-  runtime.observeSceneMotion(port1,{workers:!!campaign||workerWorld||shield==='civil'});
+  runtime.observeSceneMotion(port1,{workers:!!campaign||workerWorld||shield==='civil'||barriers==='slope'});
   if(contact){
    const paused=await runtime.submit({kind:'pause',reason:'menu'});
    const id=state.raid.animals[0].id,worker=state.workers[0].id;
@@ -310,6 +311,19 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
     await runtime.submit({kind:'resume',reason:'menu'});
    }
    await confirm(0);
+   if(barriers==='slope'){
+    const id='slope-gate';
+    const buy=await runtime.submit({kind:'placeStructure',id,structure:{kind:'wall',gate:true,material:'zarzas',x:110,z:20,yaw:0}});
+    const gate=state.structures.find(s=>s.gate&&s.x===110&&s.z===20);
+    if(!buy.value||!gate||state.ledger.entries[id]?.n!=='-10')throw Error('Missing sloped gate '+buy.rejection);
+    await until(()=>state.elapsed>buy.elapsed);
+    await confirm(1);
+    await replaceViewer();
+    await confirm(1);
+    if(errors.length||events.filter(e=>e.type==='PlacementCommitted'&&e.targetId===gate.id).length!==1)
+     throw Error('Invalid observed mounting '+JSON.stringify(errors));
+    return {evidence,target:gate.id,replacement,errors};
+   }
    const id='observed-enclosure';
    const paid=await runtime.submit({kind:'buildWallChain',id,material:'zarzas',
     points:[[96,-5],[102,-5],[102,-13],[96,-13],[96,-5]],options:{smooth:false,snap:false,requireComplete:true}});

@@ -10,8 +10,8 @@ import {NativeWall} from '../src/rendering/walls.js';
 import {articulateGate} from '../src/rendering/gate-articulation.js';
 import {gateFrameFootprints} from '../src/world/gate-passages.js';
 
-function setup({material='zarzas',yaw=0,baseScaleX=1,opening=0,flat=true,install=true}={}){
- const f=fixture(),p=f.point(0,0);if(flat)f.session.core.setSettlement(p.x,p.z,10,10);
+function setup({material='zarzas',yaw=0,baseScaleX=1,opening=0,flat=true,steep=false,install=true}={}){
+ const f=fixture(),p=steep?{x:-4,z:-20}:f.point(0,0);if(flat)f.session.core.setSettlement(p.x,p.z,10,10);
  const entity={id:'structure-990001',kind:'wall',gate:true,status:'intact',material,...p,yaw,baseScaleX,gateOpen:opening,hp:60,maxHp:60},
   service=createSpatialGateIntents(f.session,f.state);assert(service.register(entity));
  const result=install?service.installMechanism(entity.id,material):null;
@@ -79,8 +79,18 @@ test('animal wall policy remains blocked at the opening while the real worker co
  }finally{f.session.dispose();}
 });
 
-test('native support rejects nonflat or unavailable ground without moving the root or installing partial physics',()=>{
- const f=setup({flat:false,install:false});try{
+test('a worker can pass under the lintel on sloping terrain once the leaf is fully open',()=>{
+ const f=setup({opening:1,flat:false});try{
+  body(f);
+  const mechanism=f.bridge.nativeGateMechanism(f.entity.id),pose=f.bridge.nativeGateMechanismPose(f.entity.id);
+  assert(mechanism.supportMax>mechanism.supportMin);
+  assert.equal(f.bridge.nativeGateMechanismSegment(f.entity.id,1,world(pose,.05,-2),world(pose,.05,2)).status,'clear');
+ }finally{f.session.dispose();}
+});
+
+test('native support rejects steep or unavailable ground without moving the root or installing partial physics',()=>{
+ const f=setup({flat:false,steep:true,install:false});try{
+  assert(Math.abs(f.w.spatial_surface_anywhere(-5,-20)-f.w.spatial_surface_anywhere(-3,-20))>1);
   const before=f.service.read(f.entity.id),snapshot=f.session.core.snapshot();
   assert.equal(f.service.installMechanism(f.entity.id,f.entity.material).status,'unsupported-support');
   assert.equal(f.bridge.nativeGateMechanismPose(f.entity.id),null);assert.deepEqual(f.service.read(f.entity.id),before);assert.deepEqual(f.session.core.snapshot(),snapshot);

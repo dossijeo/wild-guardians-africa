@@ -1977,17 +1977,13 @@ int spatialGateMountSupport(double x,double z,double minX,double minZ,double max
   // Invalid query bounds are distinct from terrain that cannot mount this gate.
   double range[2];const int status=gateTerrainRange(minX,minZ,maxX,maxZ,range);if(status!=1)return status;
   double height;if(!executionSurface(float(x),float(z),height))return -1;
-  // Current supported mounting class is a flat native datum, matching the
-  // existing centre-ground + .025 root without transporting it vertically.
-  if(range[1]-range[0]>1e-6)return 0;
+  // Bounds describe clearance during travel. Only the frame rests on the ground.
   out[0]=double(float(height))+.025;out[1]=range[0];out[2]=range[1];return 1;
 }
-int spatialGateWorkerHeightRange(double minX,double minZ,double maxX,double maxZ,double* out){
-  const int status=gateTerrainRange(minX,minZ,maxX,maxZ,out);
-  if(status!=1)return status;
-  const double floor=workerTravelFloor();
-  out[0]=std::max(out[0],floor);out[1]=std::max(out[1],floor);
-  return 1;
+bool spatialGateFrameSupported(double x,double z,double base){
+  double height;
+  // Same allowance as building foundations, measured from the centre datum.
+  return executionSurface(float(x),float(z),height)&&std::abs(height-base)<=.12;
 }
 
 // Main-thread-only staging buffer; workers never access eviction requests.

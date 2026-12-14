@@ -4,8 +4,19 @@ int proveGateMechanismCandidate(IntentState& s,NativeGate& candidate,std::set<ui
   const int mounted=spatialGateMountSupport(candidate.x,candidate.z,b.minX,b.minZ,b.maxX,b.maxZ,support);
   if(mounted!=1)return mounted==0?-3:mounted;
   candidate.baseY=support[0];candidate.supportMin=support[1];candidate.supportMax=support[2];
-  candidate.workerParts=gateMeshParts(candidate,(candidate.supportMin+.025-candidate.baseY-1e-5)/candidate.sz,
-    (candidate.supportMax+.025+candidate.mesh->height-candidate.baseY+1e-5)/candidate.sz);
+  // Test both fixed posts once at installation, never the swept circle of the moving leaf.
+  if(candidate.supportMax-candidate.supportMin>.12){
+    const auto root=gateRootMatrix(candidate);
+    for(int side=0;side<2;side++){
+      const auto& post=candidate.fullParts[side];
+      for(size_t i=0;i<post.size();i+=2){
+        const auto p=gateTransform(root,{post[i],0,post[i+1]});
+        if(!spatialGateFrameSupported(p.x,p.z,candidate.baseY-.025))return -3;
+      }
+    }
+  }
+  // Headroom belongs to the mounted frame, independent of the slope on approach.
+  candidate.workerParts=gateMeshParts(candidate,-1e-5/candidate.sz,(candidate.mesh->height+1e-5)/candidate.sz);
   struct Bodies {const NativeGate& gate;bool clear=true;};Bodies bodies{candidate};
   spatialVisitBodiesBox(b.minX,b.minZ,b.maxX,b.maxZ,[](uint64_t,const SpatialBodyView& body,void* opaque){auto& q=*static_cast<Bodies*>(opaque);
     if(!q.clear||!(body.flags&1))return;const auto& bounds=q.gate.unsupported;

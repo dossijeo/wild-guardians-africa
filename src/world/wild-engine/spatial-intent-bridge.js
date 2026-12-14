@@ -4178,7 +4178,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     if(wasm.nav_gate_mechanism_pose(numericId(gateId))!==1)return null;
     const a=Array.from(new Float64Array(wasm.memory.buffer,wasm.nav_gate_mechanism_pose_ptr(),typeof wasm.nav_gate_mechanism_install_travel==='function'?42:typeof wasm.nav_gate_mechanism_install_reverse==='function'?41:40));
     return Object.freeze({version:1,authorityEpoch:epoch(),nativeSession:wasm.nav_intent_session(),entityId:gateId,gateId:a[0],modelId:a[1],mechanism:a[2],
-      collisionModel:'kinematic-union',supportClass:'flat-native-datum',visualClass:'intact-full-health',baseY:a[3],supportMin:a[4],supportMax:a[5],sampledAt:a[6],opening:a[7],
+      collisionModel:'kinematic-union',supportClass:'fixed-posts',visualClass:'intact-full-health',baseY:a[3],supportMin:a[4],supportMax:a[5],sampledAt:a[6],opening:a[7],
       ...(a[40]===-1?{openingDirection:-1}:{}),...(a[41]<90?{openingDegrees:a[41]}:{}),rootMatrix:Object.freeze(a.slice(8,24)),leafMatrix:Object.freeze(a.slice(24,40)),authorizedPassage:false,authorizedAutonomy:false});
   };
   const nativeGateMechanism=gateId=>{

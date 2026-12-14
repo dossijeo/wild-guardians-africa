@@ -182,7 +182,7 @@ for(const [biome,culture,x,z,yaw] of [
  }finally{await restored.close();}
 });
 
-test('a sloping Canyon proposal purchases no motor or proxy',async()=>{
+test('a Canyon gate without leaf clearance purchases no motor or proxy',async()=>{
  const opening=await createSpatialCampaignOpening({seed:712,biome:'gran-canon',culture:'musgum'});
  const {state,loaded}=opening,chunkKeys=[...loaded.keys()];
  await opening.dispose();
@@ -194,7 +194,7 @@ test('a sloping Canyon proposal purchases no motor or proxy',async()=>{
   const result=await withPreparedFrame(f,f.structureCommand(command));
   await withPreparedFrame(f,f.authority.finishNativeStructureCommand(command));
   assert.equal(result.value,false);
-  assert.match(result.rejection,/apoyo nativo/);
+  assert.match(result.rejection,/no tiene espacio/);
   const after=f.snapshot();
   assert.equal(after.nextId,before.nextId);
   assert.deepEqual(after.structures,before.structures);

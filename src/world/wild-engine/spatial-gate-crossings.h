@@ -103,8 +103,7 @@ int compileGateCrossings(IntentState& s,RouteSlot& candidate,std::map<uint64_t,N
   return routeTimingRepresentable(candidate);
 }
 int gateCrossingFixedClear(const NativeGate& gate,const RouteSlot& route,const SpatialBodyView& physical){
-  // Restrict the terrain/body-height query to this gate's native dependency
-  // region; distant route edges need not fit a gate-sized terrain query.
+  // Only test the portion of the route within reach of the gate.
   const auto& b=gate.unsupported;double x=route.originX,z=route.originZ;
   for(size_t i=0;i<route.points.size();i+=2){const double nx=route.points[i],nz=route.points[i+1];double range[2];
     const int hit=spatialNativeGateCircleRange(x,z,nx,nz,b.x,b.z,b.circleRadius+route.radius+.001,range);

@@ -2015,3 +2015,41 @@ El guardado de W108 llega a una oleada con seis trabajadores en movimiento. Tras
 - Guardado y vuelta desde la caída del trabajador, su recuperación y la marcha posterior. Se rechazan la cuota alterada y la desaparición del hecho del golpe. `tests/native-simulation-without-draw.test.js`, selección «a raid finds a clear entrance», 23/23, y 17/17 sobre pthread para el encuadre frontal. 7/7 con el binario candidato en `native-desert-pending-second-home.test.js` incluido el cruce previo con portón, la lectura de las versiones 4 y 5 y los negativos. Vite WebGPU Worker y bancos pasaron. SHA-256 standalone `0e0a339c371959f6586f20b342cbde38fc5f50ce7e501cb217ffb530e4342ac9`, pthread `eb1b2f51a393171e0c9909a82188276d055a129d65ddac347888469cba4e66b0`, adaptador sin cambios.
 - El primer `node tools/guardian/audit-astra-motion.mjs --contact-gate` descubrió un error de textura al destruir Draw. En el Host, la petición de destrucción adelantaba a una subida en cola antes de resolverse lost. Reproducción dirigida en `tests/remote-webgpu.test.js` y corrección en 86bfbc74a, 188/188. La petición pendiente recibe ahora el fallo real por el mismo mecanismo que las demás solicitudes. Se conserva el rechazo de texturas inválidas en uso normal.
 - Repetición Edge/NVIDIA. Pérdida a 12,40 s, sustituto a 14,55 con el portón presente, 116 muros frente a 115 en W122b. Ataques 29210, 29213 y 29216, vida 560, 520, 480, fin y turno retomado a 27,75. Cero errores adicionales.
+
+## W125 · Apoyo en los postes y paso de altura constante
+
+Sabana 714, guardado de dos contratos antes de Home. En (110,20) Zarzas
+tenía 9,42 cm de desnivel de un extremo al otro. Antes del cambio, el Worker
+rechazaba la compra sin cobrar porque el cuadrado completo del giro debía
+ser plano a una micra. Se conserva la raíz visual central a +2,5 cm. Al
+instalar se comprueban los apoyos fijos. Se ha adoptado como criterio de
+montaje el margen de 12 cm respecto al centro de las cimentaciones de
+`spatial-placement.js`. Es una decisión de montaje. El relieve fuera del
+marco no altera la altura libre. Un desnivel superior a un metro entre postes
+y un terreno ausente siguen rechazados. El caso (9,-18) del Cañón se rechaza
+por falta de espacio de la hoja, sin coste ni instalación parcial.
+
+El primer candidato admitía la compra pero reconstruía recortes de la malla
+por cada segmento sobre terreno irregular. Rechazaba el paso con la hoja
+abierta. Ahora se reutilizan las cuatro huellas del marco calculadas en el
+montaje. `node tools/guardian/audit-astra-gate-ground-cost.mjs 150000` mide
+el segmento de 1 m a x=110,05 con radio 0,28. Medianas de siete series tras
+calentar, CPU por consulta: 2.970 µs en el candidato intermedio (300, bloqueo
+incorrecto), 6,77 y 8,13 µs en la corrección (150.000, libre). El ensayo
+también mueve un cuerpo por el paso en 41 posiciones de 10 cm. Es una
+comprobación física aislada. En la partida, el trabajador enviado al cultivo
+cercano lo rodeó. No se cuenta como cruce de tarea en pendiente.
+
+- `native-simulation-without-draw`, caso «a gate rests on its posts»,
+  compra 480 → 470, una colocación, recarga y avance en Worker. Repetido
+  con memoria compartida y ambos arranques pthread. Pasa el control de
+  mecanismos (10), apertura tardía y dos ocupantes del vano.
+- `audit-astra-motion.mjs --slope`, NVIDIA. Envíos con 0 → 1 → 1 muros.
+  Pérdida provocada a 249,10 s, reconexión 251,30 s, confirmación a 254,50 s.
+  Cero errores gráficos y una sola compra. Build WebGPU Worker completada.
+- SHA-256 standalone `913aca1c1f27cba2bd0ae9a3cc95c4ea0066b7dc6e16faee18118c8240a4a2ee`,
+  pthread `a1915b388d9b774213c750ee465d5d0a96ea810ba4e8d7a508257ef2a6e0d531`.
+  La selección amplia dio 374/393 en la primera ejecución. Los controles
+  de hashes con CRLF y de Surface se repitieron 22/22 tras 468a61637.
+  Se separan las regresiones de arcos fijos y de dos tareas con hoja
+  compartida de la medición del suelo.

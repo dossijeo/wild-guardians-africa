@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 const {chromium}=createRequire(import.meta.url)(resolve(process.env.PLAYWRIGHT_CORE??'.cache/microevent-qa/node_modules/playwright-core'));
 const civil=process.argv.includes('--civil'),hosted=process.argv.includes('--hosted');
-const barriers=process.argv.includes('--barriers');
+const barriers=process.argv.includes('--slope')?'slope':process.argv.includes('--barriers');
 const workerRoute=process.argv.includes('--worker-route');
 const task=process.argv.includes('--water-world')?'water':process.argv.includes('--harvest-world')?'harvest':null;
 const carry=process.argv.includes('--carry-raid');
@@ -13,7 +13,7 @@ const contact=process.argv.includes('--contact')||process.argv.includes('--conta
 const workerWorld=contact||carry||!!task||process.argv.includes('--worker-world');
 const estuary=process.argv.includes('--estuary-crop'),shield=process.argv.includes('--divert-shield')?'divert':process.argv.includes('--wave-shield')?'wave':process.argv.includes('--civil-shield')?'civil':process.argv.includes('--shield');
 const campaign=process.argv.includes('--after-shift')?'shift':process.argv.includes('--evacuation')?'evacuation':process.argv.includes('--campaign');
-const fixture=carry?'desierto-carry-moving-gate':campaign==='shift'?'sabana712-after-shift':campaign==='evacuation'?'sabana712-cargo-evacuation':campaign?'sabana712-wave-awakening':civil||shield==='civil'?'sabana714-d3-before-paid-harvest':shield===true?'sabana714-d2-before-hyena-paid-crop-raid':estuary?'manglares712-estuary-crop-gate':task==='water'?'manglares712-mid-water':task==='harvest'?'sabana714-mid-harvest':workerWorld||workerRoute?'manglares712-civil-farm-palisade':barriers?'desierto712-two-crops-prehire':'gran-rio712-pressure-center-strike';
+const fixture=barriers==='slope'?'sabana714-d1-two-paid-workers-before-home':carry?'desierto-carry-moving-gate':campaign==='shift'?'sabana712-after-shift':campaign==='evacuation'?'sabana712-cargo-evacuation':campaign?'sabana712-wave-awakening':civil||shield==='civil'?'sabana714-d3-before-paid-harvest':shield===true?'sabana714-d2-before-hyena-paid-crop-raid':estuary?'manglares712-estuary-crop-gate':task==='water'?'manglares712-mid-water':task==='harvest'?'sabana714-mid-harvest':workerWorld||workerRoute?'manglares712-civil-farm-palisade':barriers?'desierto712-two-crops-prehire':'gran-rio712-pressure-center-strike';
 let snapshot=gunzipSync(readFileSync('tests/fixtures/'+fixture+'.json.gz')).toString();
 if(process.argv.includes('--grounded')){
  const {openCampaignWorker}=await import('./campaign-worker.mjs');
