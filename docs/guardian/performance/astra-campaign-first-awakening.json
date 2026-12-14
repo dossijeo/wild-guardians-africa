@@ -1,0 +1,154 @@
+{
+  "revision": "9ed1d087a75665d2f300a325c2ccdae956385be3",
+  "status": "partial",
+  "configuration": {
+    "seed": 712,
+    "biome": "sabana",
+    "culture": "mapungubwe",
+    "fresh": true,
+    "worker": true,
+    "presentation": "none",
+    "dynamicPhysics": true,
+    "nativeWorkerLifecycle": true,
+    "authoredCenterTemplates": true,
+    "wasm": "src/world/wild-engine/spatial-savanna.wasm",
+    "wasmSha256": "07aa1674e2977d41ddafe9400dae4f955582d8d24c0c1322fa99c2d533a54001",
+    "node": "v20.19.0"
+  },
+  "comparison": {
+    "worker-beast-physics.js": {
+      "overlay": "758254119ff9e164ba9039fb8f76ae487af7bef9c0f8e78cefd220fa38c5af60",
+      "checkout": "758254119ff9e164ba9039fb8f76ae487af7bef9c0f8e78cefd220fa38c5af60"
+    },
+    "simulation-authority.js": {
+      "overlay": "301aa1b3473149f3c13b4ad9345bb67b9433343ae2551f12fd47ea9f98da0498",
+      "checkout": "301aa1b3473149f3c13b4ad9345bb67b9433343ae2551f12fd47ea9f98da0498"
+    }
+  },
+  "guardianHits": 47,
+  "firstGuardianHit": {
+    "sequence": 435,
+    "command": "castAttack",
+    "event": "GuardianMagicHit",
+    "id": "event-471",
+    "time": 370.60181618888276,
+    "targetId": "animal-278",
+    "damage": 28,
+    "health": 56
+  },
+  "awakeningEvaluations": [
+    {
+      "sequence": 518,
+      "command": "advance",
+      "event": "AwakeningDayEvaluated",
+      "id": "event-530",
+      "time": 599.999999999963,
+      "day": 1,
+      "before": 0,
+      "earned": 11.219669,
+      "after": 11.219669
+    },
+    {
+      "sequence": 956,
+      "command": "advance",
+      "event": "AwakeningDayEvaluated",
+      "id": "event-1057",
+      "time": 1199.9999999994598,
+      "day": 2,
+      "before": 11.219669,
+      "earned": 16.111373,
+      "after": 27.331042
+    },
+    {
+      "sequence": 1555,
+      "command": "advance",
+      "event": "AwakeningDayEvaluated",
+      "id": "event-1884",
+      "time": 1799.9999999988477,
+      "day": 3,
+      "before": 27.331042,
+      "earned": 17.75537,
+      "after": 45.086412
+    },
+    {
+      "sequence": 2058,
+      "command": "advance",
+      "event": "AwakeningDayEvaluated",
+      "id": "event-2455",
+      "time": 2399.999999998222,
+      "day": 4,
+      "before": 45.086412,
+      "earned": 17.880508,
+      "after": 62.96692
+    },
+    {
+      "sequence": 2670,
+      "command": "advance",
+      "event": "AwakeningDayEvaluated",
+      "id": "event-3189",
+      "time": 2999.999999997626,
+      "day": 5,
+      "before": 62.96692,
+      "earned": 15.829878,
+      "after": 78.796798
+    },
+    {
+      "sequence": 3280,
+      "command": "advance",
+      "event": "AwakeningDayEvaluated",
+      "id": "event-3855",
+      "time": 3599.999999997003,
+      "day": 6,
+      "before": 78.796798,
+      "earned": 18.478622,
+      "after": 97.27542
+    },
+    {
+      "sequence": 3841,
+      "command": "advance",
+      "event": "AwakeningDayEvaluated",
+      "id": "event-4500",
+      "time": 4199.999999996859,
+      "day": 7,
+      "before": 97.27542,
+      "earned": 17.878226,
+      "after": 100
+    }
+  ],
+  "ready": {
+    "sequence": 3841,
+    "command": "advance",
+    "event": "AwakeningReady",
+    "id": "event-4501",
+    "time": 4199.999999996859
+  },
+  "blessing": {
+    "sequence": 3843,
+    "command": "bless",
+    "event": "BlessingApplied",
+    "id": "event-4603",
+    "time": 4199.999999996859,
+    "commandId": "campaign-bless-3842",
+    "targetId": "plant-2103"
+  },
+  "verification": "Run tools/guardian/audit-astra-campaign.mjs from a fresh game. Check GuardianMagicHit against damage, AwakeningDayEvaluated against history and before/after progress, AwakeningReady against the threshold, and BlessingApplied against the command. IDs identify observations in this run only. The overlay hashes cover two files, not a bundle.",
+  "lastPublished": {
+    "sequence": 4350,
+    "elapsed": 4645.101614086919,
+    "nights": 7,
+    "attack": {
+      "attempts": 55,
+      "rejected": 0,
+      "verified": 55,
+      "errors": 0
+    },
+    "awakening": {
+      "attempts": 1,
+      "rejected": 0,
+      "verified": 1,
+      "errors": 0
+    },
+    "earned": 1
+  },
+  "failure": "Native game execution still requires projection for this intention class"
+}

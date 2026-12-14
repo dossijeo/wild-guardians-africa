@@ -1578,3 +1578,10 @@ La validación de la raíz en el paso de Rapier se aplicaba únicamente en Desie
 
 * Rojo previo en `sabana712-wave-landing`, cuerpos 2275 y 2278 a 3519,58 s. En verde la misma rutina del jugador verifica impactos, caídas simultáneas, separación en las muestras, retirada de todos, fin de incursión y cambio de día. También cubre la oleada anterior al primer Despertar. 50/50 en jugador, interrupciones nativas del guardián, inicialización de física, combate y checkpoint de caída.
 * Vite WebGPU Worker y paquete en NVIDIA. Continuar desde 3500 s y salida con nueva escritura de la misma ranura a 3521,98 s, sin errores. La campaña sin Draw verifica las retiradas. No se atribuye al menú la secuencia de ataques del jugador virtual.
+
+### W73b. Primer Despertar de una campaña iniciada desde cero
+
+[Registro parcial del jugador](performance/astra-campaign-first-awakening.json). Terra inició Sabana 712 en el Worker de autoridad con física nativa, sin Draw ni GPU. Los dos módulos utilizados en copia coinciden por SHA-256 con los publicados en 9ed1d087a. El hash del WASM es el de W72. No es una comparación binaria de todo el programa.
+
+* Antes de gastar la primera carga se confirmaron 47 impactos del guardián. Al evaluar el día siete la progresión pasó de 97,27542 al máximo de 100. Tras la contratación, Game emitió BlessingApplied para plant-2103 en el mismo amanecer. Se comprobaron los siete informes diarios, la carga y el gasto frente al registro del Worker.
+* Siete incursiones completas. El último estado publicado a 4645,101614 s acumula 55/55 ataques verificados y una carga ganada y usada. En la octava incursión hubo un Escudo rechazado sobre una ruta y otro aceptado tras el siguiente impacto. El avance siguiente falló en la ejecución nativa. La ejecución se mantiene incompleta. Ninguna continuación de diagnóstico puede cerrar las cien noches.
