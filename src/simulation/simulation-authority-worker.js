@@ -31,6 +31,9 @@ function publishFarVisualState(){
 function stageTerrain(chunk,capturedAt){if(terrainPublication)try{if(!terrainPublication.stage(chunk,capturedAt)&&terrainHistory)throw Error('Terrain history staging unavailable');}catch(error){terrainPublication.fail(error);if(terrainHistory){fatalTerrainError=error;throw error;}}}
 function commitTerrain(sequence){if(terrainPublication)try{if(!terrainPublication.commit(sequence)&&(terrainJournalEnabled||terrainHistory))throw Error('Terrain journal publication unavailable');}catch(error){terrainPublication.fail(error);if(terrainHistory)fatalTerrainError=error;if(terrainJournalEnabled||terrainHistory)throw error;}}
 function makeTerrainPublication(port,epoch,initialState=null){return createTerrainPublication({port,session,epoch,...(initialState?{initialState}:{}),...(terrainHistory?{retainRevisions:true,...terrainHistory,onPressure:(blocked,failure)=>{if(failure){fatalTerrainError=failure;postMessage({kind:'terrainHistoryFailure',session,message:String(failure.message??failure)});}else postMessage({kind:'terrainPressure',session,blocked});}}:{}),...(recoverHistoricalTerrainFailures?{onDetached:error=>postMessage({kind:'terrainHistoryDetached',session,message:String(error.message??error)})}:{}),...(terrainJournalEnabled?{onCommitted:(sequence,chunks,terrainManifest)=>{if(sequence>0)postMessage({kind:'terrainJournal',session,sequence,chunks,terrainManifest});}}:{})});}
+function motionPublisher(port,workers){
+ return createSceneMotionPublisher(port,{workers,canSample:()=>!executingCommand});
+}
 // A new viewer receives the resident regions and active programs at the
 // snapshot publication. Nothing from this viewer is awaited by the clock.
 function installLiveViewer({terrainPort,motionPort},sequence){
@@ -38,7 +41,7 @@ function installLiveViewer({terrainPort,motionPort},sequence){
  try{
   replacement=makeTerrainPublication(terrainPort,crypto.randomUUID());
   bootstrapTerrainPublication(authority,replacement,sequence);
-  const viewer=createSceneMotionPublisher(motionPort,{workers:true});
+  const viewer=motionPublisher(motionPort,true);
   terrainPublication?.dispose();
   motionViewer?.close();
   terrainPublication=replacement;
@@ -74,7 +77,7 @@ self.onmessage=async ({data})=>{
   if(data?.kind==='dispose'){motionViewer?.close();nativeProductionHold=null;terrainPublication?.dispose();authority?.dispose();authority=null;close();return;}
   if(data.kind==='observeSceneMotion'){
    motionViewer?.close();
-   motionViewer=createSceneMotionPublisher(data.port,{workers:data.workers===true});
+   motionViewer=motionPublisher(data.port,data.workers===true);
    // A concurrent subscription first sees the next committed state.
    if(!executingCommand)motionViewer.publish(authority);
    return;

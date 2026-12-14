@@ -1,0 +1,157 @@
+{
+  "scope": "Gran Rio, separate runs. Hosted stalls the world channel. Rejoin destroys the NVIDIA device in Edge. Readbacks are asynchronous. Only the unit test holds exactly 500 motion publications.",
+  "commands": [
+    "node tools/guardian/audit-astra-motion.mjs --hosted --stall-world",
+    "node tools/guardian/audit-astra-motion.mjs --world --rejoin"
+  ],
+  "host": {
+    "commands": 400,
+    "worldSequence": 1133,
+    "worldHits": 8,
+    "worldEnd": 1,
+    "worldDeliveries": 2,
+    "loads": 12,
+    "retired": 12,
+    "start": 451.9999999999021,
+    "attached": 452.7999999999014,
+    "unread": 452.7999999999014,
+    "replacement": 453.84999999990043,
+    "actors": 3,
+    "publications": 1133,
+    "delivered": 460,
+    "packets": 32,
+    "fullPrograms": 12,
+    "hits": 8,
+    "end": 489.24999999986824,
+    "errors": []
+  },
+  "rejoin": {
+    "held": {
+      "visible": 3,
+      "programs": 3,
+      "observed": {
+        "closed": false,
+        "serial": 3,
+        "sequence": 48,
+        "elapsed": 452.84999999990134,
+        "count": 3,
+        "requestedPrograms": 3
+      },
+      "draw": {
+        "revision": 496,
+        "generation": 81,
+        "elapsed": 452.84999999990134,
+        "epoch": 451.9999999999021,
+        "sequence": null
+      },
+      "motion": {
+        "revision": 428,
+        "generation": 81,
+        "elapsed": 452.84999999990134,
+        "epoch": 0,
+        "sequence": 3
+      },
+      "observedBindings": 16,
+      "vendor": "nvidia",
+      "gpuErrors": 0
+    },
+    "moving": {
+      "visible": 3,
+      "programs": 3,
+      "observed": {
+        "closed": false,
+        "serial": 17,
+        "sequence": 640,
+        "elapsed": 480.8499999998759,
+        "count": 3,
+        "requestedPrograms": 3
+      },
+      "draw": {
+        "revision": 642,
+        "generation": 63,
+        "elapsed": 479.54999999987706,
+        "epoch": 455.5499999998989,
+        "sequence": null
+      },
+      "motion": {
+        "revision": 639,
+        "generation": 63,
+        "elapsed": 480.90712499987865,
+        "epoch": 0,
+        "sequence": 16
+      },
+      "observedBindings": 24,
+      "vendor": "nvidia",
+      "gpuErrors": 0
+    },
+    "replacement": {
+      "loss": [
+        "Error: WebGPU device lost: Device was destroyed.\n    at http://127.0.0.1:5374/src/rendering/webgpu-world-surface.js:211:833"
+      ],
+      "lost": 452.84999999990134,
+      "at": 455.5499999998989,
+      "sequence": 267,
+      "visible": {
+        "visible": 3,
+        "programs": 3,
+        "observed": {
+          "closed": false,
+          "serial": 17,
+          "sequence": 640,
+          "elapsed": 480.8499999998759,
+          "count": 3,
+          "requestedPrograms": 3
+        },
+        "draw": {
+          "revision": 641,
+          "generation": 63,
+          "elapsed": 479.54999999987706,
+          "epoch": 455.5499999998989,
+          "sequence": null
+        },
+        "motion": {
+          "revision": 638,
+          "generation": 63,
+          "elapsed": 480.832954833863,
+          "epoch": 0,
+          "sequence": 16
+        },
+        "observedBindings": 24,
+        "vendor": "nvidia",
+        "gpuErrors": 0
+      }
+    },
+    "final": {
+      "visible": 0,
+      "programs": 0,
+      "observed": {
+        "closed": false,
+        "serial": 22,
+        "sequence": 771,
+        "elapsed": 489.34999999986815,
+        "count": 0,
+        "requestedPrograms": 0
+      },
+      "draw": {
+        "revision": 880,
+        "generation": 82,
+        "elapsed": 489.34999999986815,
+        "epoch": 455.5499999998989,
+        "sequence": null
+      },
+      "motion": {
+        "revision": 877,
+        "generation": 82,
+        "elapsed": 489.34999999986815,
+        "epoch": 0,
+        "sequence": 22
+      },
+      "observedBindings": 0,
+      "vendor": "nvidia",
+      "gpuErrors": 0
+    },
+    "end": 489.34999999986815,
+    "hits": 8,
+    "errors": []
+  }
+}

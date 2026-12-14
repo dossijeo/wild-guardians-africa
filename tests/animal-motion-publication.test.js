@@ -48,6 +48,39 @@ test('clock anchors are sparse but a program change, pause, rate, stop or depart
  assert.equal(port.onmessage,null);
 });
 
+test('a slow observer only materializes the latest committed poses, with the original clock anchor',()=>{
+ const packets=[],port={postMessage:p=>packets.push(p),close(){}};
+ let reading=true,sequence=0,reads=0;
+ const publisher=createSceneMotionPublisher(port,{workers:true,canSample:()=>reading});
+ const receive=serial=>port.onmessage({data:{kind:'motionReceived',serial}});
+ const authority={captureSceneMotion({workers,anchorMs}){
+  reads++;
+  assert.equal(workers,true);
+  assert.equal(reading,true);
+  return {sequence,elapsed:sequence,anchorMs,rate:1,paused:false,actors:[],raidId:sequence};
+ }};
+ const send=()=>{sequence++;publisher.publish(authority,1000+sequence);};
+ send();
+ for(let i=0;i<500;i++)send();
+ assert.equal(reads,1);
+ receive(1);
+ assert.equal(reads,2);
+ assert.equal(packets[1].sequence,501);
+ assert.equal(packets[1].anchorMs,1501);
+ send();
+ reading=false;
+ receive(2);
+ assert.equal(reads,2);
+ reading=true;
+ send();
+ assert.equal(packets[2].sequence,503);
+ assert.equal(packets[2].anchorMs,1503);
+ send();
+ port.onmessage({data:{kind:'motionDetached'}});
+ assert.equal(reads,3);
+ assert.equal(packets.at(-1).kind,'motionClosed');
+});
+
 test('a ticket without its program cannot animate a replacement viewer or receive a receipt',()=>{
  const packets=[],errors=[];
  const port={postMessage:p=>packets.push(p),close(){}};

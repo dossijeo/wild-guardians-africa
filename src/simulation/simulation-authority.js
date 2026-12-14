@@ -4669,7 +4669,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
       return (allowRetired?nativeResourcePreparation?.settleForRecovery():nativeResourcePreparation?.flush())??Promise.resolve(null);
     },
     pendingWaveAdmission,
-    captureSceneMotion({workers=false}={}){
+    captureSceneMotion({workers=false,anchorMs=performance.timeOrigin+performance.now()}={}){
       if(closed||presentation!=='none'||!nativeProduction)throw Error('Native motion observation unavailable');
       const clock=planner.nativeCausalClock();
       if(!clock||clock.committedThrough!==game.elapsed)throw Error('Motion observation lacks a committed clock');
@@ -4689,7 +4689,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
         crateId:worker.crateId??null,running:!!worker.running,gateWaiting:!!worker.gateWaiting,
         program:nativeProduction.workerProgram(worker,bodyId,game.elapsed)});
       }
-      return {sequence,elapsed:game.elapsed,paused:clock.paused,rate:clock.rate,anchorMs:performance.timeOrigin+performance.now(),
+      return {sequence,elapsed:game.elapsed,paused:clock.paused,rate:clock.rate,anchorMs,
         raidId:game.raid?.id??null,actors,...(workers?{motors:planner.observedGateMotors()}: {})};
     },
     nativeIntentProductionStatus:()=>nativeProduction?{...nativeProduction.status(),publicationSequence:sequence}:{phase:nativeRestoration?'unsupported-cohort':'inactive',fault:null,active:null,last:null},

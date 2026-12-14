@@ -1,10 +1,10 @@
 // Passive, replaceable subscription. Receipt bounds the mailbox only. No
 // callback from the viewer can grant, cancel or suspend native execution.
-export function createSceneMotionPublisher(port,{workers=false}={}){
- let closed=false,outstanding=null,latest=null,next=0;
+export function createSceneMotionPublisher(port,{workers=false,canSample=()=>true}={}){
+ let closed=false,outstanding=null,pending=null,anchorMs,next=0;
  function close(reason){
   if(closed)return;
-  closed=true;latest=null;sent=null;outstanding=null;
+  closed=true;pending=null;sent=null;outstanding=null;
   try{port.postMessage(reason?{kind:'motionError',message:String(reason.message??reason)}:{kind:'motionClosed'});}catch{}
   port.onmessage=port.onmessageerror=null;
   port.close();
@@ -13,7 +13,11 @@ export function createSceneMotionPublisher(port,{workers=false}={}){
  // once per viewer. A membership change replaces the entire previous roster.
  let sent=null;
  function flush(){
-  if(closed||outstanding!==null||!latest)return;
+  // A receipt may arrive while the Worker is executing an async command.
+  // Read only committed state. The next commit replaces the pending anchor.
+  if(closed||outstanding!==null||!pending||!canSample())return;
+  const latest=pending.captureSceneMotion({workers,anchorMs});
+  pending=null;
   const {actors,motors=[],...clock}=latest;
   const prior=sent?.actors;
   const unchanged=(actor,i)=>{
@@ -28,7 +32,7 @@ export function createSceneMotionPublisher(port,{workers=false}={}){
    // Clock drift correction only. Pauses and stationary rosters need none.
    const moving=motors.length||actors.some(a=>a.program);
    const interval=actors.some(a=>a.program?.reference.kind===27)?1:3;
-   if(!moving||clock.paused||clock.elapsed-sent.elapsed<interval){latest=null;return;}
+   if(!moving||clock.paused||clock.elapsed-sent.elapsed<interval)return;
   }
   // Removing a peer shifts array positions, not the programs already
   // held by this viewer. Only the last delivered roster is reusable.
@@ -42,7 +46,7 @@ export function createSceneMotionPublisher(port,{workers=false}={}){
     ...(!sent?.motors?.includes(gate)?{gate}:{})}));
   outstanding=++next;
   port.postMessage({kind:'sceneMotion',version:1,serial:outstanding,...clock,actors:rows,...(gates.length?{gates}:{})});
-  sent=latest;latest=null;
+  sent=latest;
  }
  port.onmessage=({data})=>{
   if(data?.kind==='motionDetached'){close();return;}
@@ -51,10 +55,10 @@ export function createSceneMotionPublisher(port,{workers=false}={}){
   try{flush();}catch(error){close(error);}
  };
  port.onmessageerror=()=>close(Error('Invalid motion channel'));
- return {close,publish(authority){
+ return {close,publish(authority,committedAt=performance.timeOrigin+performance.now()){
   if(closed)return;
   try{
-   latest=authority.captureSceneMotion({workers});
+   pending=authority;anchorMs=committedAt;
    flush();
   }catch(error){close(error);}
  }};
