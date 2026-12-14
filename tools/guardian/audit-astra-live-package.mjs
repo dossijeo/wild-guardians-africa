@@ -8,9 +8,10 @@ import {gunzipSync} from 'node:zlib';
 import assert from 'node:assert/strict';
 const {chromium}=createRequire(import.meta.url)(resolve(process.env.PLAYWRIGHT_CORE??'.cache/microevent-qa/node_modules/playwright-core'));
 const [dir,fixture,...flags]=process.argv.slice(2);
-const dawn=flags.includes('--next-shift');
+const mixed=flags.includes('--next-shift');
+const dawn=mixed||flags.includes('--hire');
 if(dawn&&!fixture)throw Error('Provide a pre-raid save for the next-shift audit');
-if(flags.some(f=>!['--next-shift','--tag-legacy'].includes(f)))throw Error('Unknown package audit option');
+if(flags.some(f=>!['--next-shift','--hire','--tag-legacy'].includes(f)))throw Error('Unknown package audit option');
 if(!dir)throw Error('Pass an existing Vite build directory and optionally the save fixture name');
 const outDir=resolve(dir);
 readFileSync(resolve(outDir,'index.html'));
@@ -98,7 +99,8 @@ try{
    const db=open.result,tx=db.transaction('slots'),req=tx.objectStore('slots').get(slot);
    req.onsuccess=()=>{
     const state=JSON.parse(req.result.primary);
-    resolve({...(dawn?{day:state.day,raid:!!state.raid,workers:state.workers.map(w=>[w.id,w.status,w.nativeRouteAdmission]),
+    resolve({...(dawn?{day:state.day,raid:!!state.raid,hired:state.events.findLast(e=>e.type==='HiringConfirmed')?.count,paid:state.hiringPaidDay,
+     workers:state.workers.map(w=>[w.id,w.status,w.nativeRouteAdmission,w.contractDay]),
      events:state.events.map(e=>[e.id,e.type,e.targetId]),hp:state.structures.map(s=>[s.id,s.hp])}:{}),biome:state.biome,elapsed:state.elapsed,world:state.wildEngineWorldVersion,checkpoint:state.workerNativeAuthorityCheckpoint?.version});
    };
    tx.onabort=()=>reject(tx.error);
@@ -114,7 +116,12 @@ try{
   assert.equal(recent.filter(kind=>kind==='RaidEnded').length,1);
   assert(recent.indexOf('Dawn')>recent.indexOf('RaidEnded'));
   assert(recent.indexOf('HiringConfirmed')>recent.indexOf('Dawn'));
-  assert(saved.workers.some(([,status,owner])=>status!=='home'&&owner?.startsWith('pending-')));
+  assert.equal(recent.filter(kind=>kind==='HiringConfirmed').length,1);
+  assert.equal(saved.paid,saved.day);
+  assert(saved.hired>0);
+  assert.equal(saved.workers.filter(([,,,day])=>day===saved.day).length,saved.hired);
+  // Only the mixed-crew audit needs a pending order alongside an acquired one.
+  if(mixed)assert(saved.workers.some(([,status,owner])=>status!=='home'&&owner?.startsWith('pending-')));
   assert(saved.workers.some(([,status,owner])=>status!=='home'&&owner?.startsWith('native-')));
   assert.equal(new Set(saved.events.map(([id])=>id)).size,saved.events.length);
  }
