@@ -284,6 +284,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     throw Error('Unsupported native prop mutation service; rebuild Wild Engine');
   if(wasm.nav_intent_terrain_mutation_version()!==1)
     throw Error('Unsupported native terrain mutation service; rebuild Wild Engine');
+  const shelteredReturns=new Map();
   let raidFlight=null,refuge=null,ordinaryRefuge=null,restoredRefuge=null,restoredFarm=null,movingHomeGateSource=null;
   let sequence=0,initialized=false,owningState=null,legacyCropHomes=false,lastIntentSequence=0,restoredWallRepairs=[],coldAnimalWave=null;
   let animalBirthDraft=null,liveAnimalWave=null;
@@ -408,7 +409,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
       // Initial semantic absence grants no route or body permission. A reused
       // core can retain old bodies after nav_intent_reset; never bless those
       // as inactive merely because their new JS row says home.
-      raidFlight=null;refuge=null;restoredRefuge=null;restoredFarm=null;movingHomeGateSource=null;coldAnimalWave=null;liveAnimalWave=null;heldWaveApproaches.clear();heldWaveRetreats.clear();heldWaveCropLosses.clear();
+      shelteredReturns.clear();raidFlight=null;refuge=null;restoredRefuge=null;restoredFarm=null;movingHomeGateSource=null;coldAnimalWave=null;liveAnimalWave=null;heldWaveApproaches.clear();heldWaveRetreats.clear();heldWaveCropLosses.clear();
       legacyCropHomes=!!wasm.nav_animal_crop_state&&wasm.spatial_body_count()===0&&state.biome!=='desierto'&&!!state.raid?.animals[0]&&
         !state.structures.some(v=>v.gate&&v.status!=='ruined')&&
         !!(nativeShelteredPressureWave(state)||nativeCropRouteSubject(state,state.raid.animals[0])||
@@ -5740,8 +5741,9 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     const {startTime,endTime,origin:{x,z,yaw,runPhase,walkPhase,carryPhase,runRemaining},points}=cut.program;
     restoredFarm={worker,at:cut.at,pose:cut.pose,points,seed:[startTime,x,z,yaw,runPhase,walkPhase,carryPhase,runRemaining,endTime]};
   }
-  function takeRefugeReturn(state,endedRaid,event){
+  function takeRefugeReturn(state,endedRaid,event,civil){
     if(restoredRefuge){
+      if(restoredRefuge.worker!==civil)return null;
       const {worker,raid,saved,declaration}=restoredRefuge;
       restoredRefuge=null;
       if(!civilRefugeReturnCurrent(state,endedRaid,event,worker,raid,saved)||
@@ -5749,8 +5751,9 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
         wasm.nav_intent_worker_inactive(saved.actorId)!==1)return null;
       return {worker,retiredSequence:declaration.retiredSequence,bodyId:null};
     }
-    const saved=refuge;
-    refuge=null;
+    const saved=shelteredReturns.get(civil)??(refuge?.worker===civil?refuge:null);
+    shelteredReturns.delete(civil);
+    if(saved===refuge)refuge=null;
     if(!saved||!civilRefugeReturnCurrent(state,endedRaid,event,saved.worker,saved.raid,saved))return null;
     const {worker,issued}=saved,r=issued.reference,home=nativeHomeRouteSource(r.sourceHome.reference).home;
     if(worker.x!==home.x||worker.z!==home.z||
@@ -5761,7 +5764,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
   }
   function civilRefugeReturnCurrent(state,endedRaid,event,worker,raid,saved){
     return qualifyFarmFlee&&state===owningState&&!state.raid&&endedRaid===raid&&endedRaid.daytime&&
-      state.workers.length===1&&state.workers[0]===worker&&worker.status==='arriving'&&worker.raidReturn===true&&
+      state.workers.includes(worker)&&worker.status==='arriving'&&worker.raidReturn===true&&
       !worker.nativeRouteAdmission&&worker.contractDay===saved.contractDay&&worker.centerId===saved.centerId&&!contractExpired(worker,state)&&
       state.time<(profileEnd.get(worker.profile)??0)&&event?.type==='RaidEnded'&&event.simulationTime===state.elapsed&&
       state.events.includes(event)&&endedRaid.animals.every(a=>a.status==='gone');
@@ -6704,6 +6707,9 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
           ...(retainApproach?{gateApproach}:{})};
         if(source.reference.sourceRequest.flightRecoveryHit)encounterImpact=null;
         raidFlight=null;
+      }else if(state.raid?.daytime&&source.reference.sourceRequest?.raidSpawnSequence&&
+         shiftReturnEvent(state,worker)===source.reference.sourceRequest.raidSpawnSequence){
+        shelteredReturns.set(worker,{worker,raid:state.raid,issued,contractDay:worker.contractDay,centerId:worker.centerId});
       }else if(!state.raid&&!worker.incapacitated){
         ordinaryRefuge={worker,raid:null,issued};
       }
@@ -8279,8 +8285,15 @@ export function createEventDrivenTaskPlanner(session,{presentation='draw',qualif
   };
   function returnFromRaidRefuge(state,endedRaid,event){
     if(!onNativeRefugeReturn)return false;
-    const source=bridge.takeRefugeReturn(state,endedRaid,event);
-    if(!source)return false;
+    let returned=false;
+    for(const worker of state.workers){
+      const source=bridge.takeRefugeReturn(state,endedRaid,event,worker);
+      if(!source)continue;
+      admitCivilReturn(state,source);returned=true;
+    }
+    return returned;
+  }
+  function admitCivilReturn(state,source){
     const {worker,retiredSequence,bodyId}=source;
     const readmit=onNativeRefugeReturn(worker.id,bodyId);
     const result=requestNativeFarmArrivalResources(state,worker,{canonical:true,retiredSequence});

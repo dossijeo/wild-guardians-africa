@@ -6,6 +6,7 @@ const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 export function validatePressureSnapshot(s){
  const memory=s.raidPressureMemory;
  if(memory){validateRaidPressureMemory(memory);if(memory.lastDay>s.day)throw Error('Future pressure sample');}
+ if(s.raid?.daytime&&s.raid.waveOrigin!==undefined&&!pressureWaveBirth(s))throw Error('Invalid retained daytime raid origin');
  const p=s.nightPlan;if(p?.pressureVersion===undefined){if(s.raid?.waves)throw Error('Wave without pressure plan');return;}
  if(p.pressureVersion!==1||p.night!==s.day||!Number.isFinite(p.at)||p.at<323||p.at>=548||typeof p.done!=='boolean'||!Array.isArray(p.waves)||!Array.isArray(p.actors))throw Error('Invalid pressure night plan');
  if(p.peaceful){if(!s.postgame||p.group.length||p.actors.length||p.waves.length||s.raid)throw Error('Invalid peaceful plan');return;}

@@ -1,6 +1,8 @@
 import {openCampaignWorker} from '../tools/guardian/campaign-worker.mjs';
 import test from 'node:test';
 import {WORKER_SPATIAL_PROFILE} from '../src/world/wild-engine/spatial-movement-profiles.js';
+import {pressureWaveBirth} from '../src/simulation/raid-wave-profile.js';
+import {emit as emitGameEvent} from '../src/simulation/game.js';
 import {animalSpec} from '../src/simulation/rules.js';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
 import assert from 'node:assert/strict';
@@ -1579,17 +1581,18 @@ async function paidDelivery(t,count){
  assert.fail('Expected a moving delivery after hiring');
 }
 
-for(const [gate,count,species='warthog'] of [[true,1],[true,0],[false,0],[false,1],[false,2],[false,0,'lion'],[false,0,'rhino'],[false,2,'lion'],[false,2,'rhino']])test('a daytime raid revokes a moving delivery and drops exactly its crate without a viewer, gate='+gate+', crops='+count+', species='+species,{timeout:120000},async t=>{
+for(const [gate,count,species='warthog'] of [[true,1],[true,0],[false,0],[false,1],[false,2],[false,0,'lion'],[false,0,'rhino'],[false,2,'lion'],[false,2,'rhino'],[false,1,'hyena+hyena'],[false,2,'warthog+buffalo'],[false,0,'hyena+hyena']])test('a daytime raid revokes a moving delivery and drops exactly its crate without a viewer, gate='+gate+', crops='+count+', species='+species,{timeout:120000},async t=>{
  // Schedule the same threat during deliveries obtained with and without gates.
  const initial=gate?JSON.parse(disk('desierto-carry-moving-gate')):await paidDelivery(t,count);
  if(gate&&!count)initial.plants.find(p=>p.alive).alive=false;
  const plots=initial.plants.filter(p=>p.alive).map(p=>p.id);
  assert.equal(plots.length,count);
- initial.dayPlan={at:initial.time+.65,done:false,group:[species]};
+ const group=species.split('+');
+ initial.dayPlan={at:initial.time+.65,done:false,group};
  const [worker]=initial.workers,crate=worker.crateId;
  let {submit,client}=await simulationWorker(t,JSON.stringify(initial));
  const events=[];
- const reloadFlight=count===2&&species==='lion';
+ const reloadFlight=count===2&&(species==='lion'||group.length>1);
  let current,home=false,stopped=false,restored=false;
  for(let i=0;i<600;i++){
   const result=await submit({...step,seconds:.25,steps:1});
@@ -1610,7 +1613,18 @@ for(const [gate,count,species='warthog'] of [[true,1],[true,0],[false,0],[false,
    assert.equal(actor.nativeRouteAdmission,'native-home');
    assert.equal(actor.status,'fleeing');
    assert.equal(actor.crateId,null);
-   assert.equal(current.raid.animals[0].species,species);
+   assert.deepEqual(current.raid.animals.map(a=>a.species),group);
+   if(group.length>1){
+    const copy=structuredClone(current);
+    assert(!copy.raid.waves);
+    const birth=pressureWaveBirth(copy);
+    assert.equal(birth.members.size,group.length);
+    for(let n=0;n<201;n++)emitGameEvent(copy,'Unrelated');
+    assert.deepEqual(pressureWaveBirth(copy).members,birth.members);
+    const actor=copy.raid.waveOrigin.raidFacts.actors[1];
+    actor.hitsRemaining=animalSpec(actor.species).hit_budget_max+1;
+    assert.equal(pressureWaveBirth(copy),null);
+   }
    const target=current.raid.animals[0].targetId;
    assert(count?plots.includes(target):target===initial.structures[0].id);
    stopped=true;
@@ -1634,6 +1648,14 @@ for(const [gate,count,species='warthog'] of [[true,1],[true,0],[false,0],[false,
   for(const key of result.residency.missing)await submit({kind:'addChunk',key});
  }
  assert(stopped&&home&&!current.raid);
+ if(group.length>1){
+  for(let i=0;i<80&&current.workers[0].status==='arriving';i++){
+   const r=await submit({...step,seconds:.1,steps:4});
+   current=JSON.parse(r.snapshot);
+   for(const key of r.residency.missing)await submit({kind:'addChunk',key});
+  }
+  assert(!current.workers[0].raidReturn,current.workers[0].nativeRouteAdmission);
+ }
  assert.equal(restored,reloadFlight);
  for(const type of ['CrateDropped','RaidSpawned','RaidEnded'])assert.equal(events.filter(e=>e.type===type).length,1);
  assert(!events.some(e=>e.type==='CrateDelivered'));

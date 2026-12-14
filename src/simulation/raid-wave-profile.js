@@ -1,4 +1,4 @@
-import {collapseThreshold} from './rules.js';
+import {animalSpec,collapseThreshold} from './rules.js';
 import {ANIMAL_ACTIONS} from './animal-actions-data.js';
 
 // Game divides a plan into batches before asking for entry positions.
@@ -16,6 +16,10 @@ export function hasRaidFootprint(animal){
 }
 export function nativePressureWaveMembers(raid){
  const {animals,waves,waveIndex=0}=raid??{};
+ // A daytime group is a single batch. Its quota is rolled at spawn,
+ // without a night plan, pressure recipe or future waves.
+ if(raid?.daytime===true&&waves===undefined&&raid.pressureFacts===undefined&&waveIndex===0&&!raid.pendingWavePlan&&
+    Array.isArray(animals)&&animals.length>1&&animals.length<=ACTIVE_WAVE_LIMIT&&animals.every(hasRaidFootprint))return animals;
  if(!Array.isArray(waves)||!waves.length||!Array.isArray(animals)||!animals.length||
     !Number.isSafeInteger(waveIndex)||waveIndex<0||waveIndex>=waves.length||
     waves.some(wave=>!Array.isArray(wave)||!wave.length||wave.length>ACTIVE_WAVE_LIMIT||wave.some(a=>!raidFootprintRadius(a?.species))))return null;
@@ -160,9 +164,9 @@ export function retainWaveEvidence(raid,event,next){
     source.cropPrefix={count,attackId:event.attackId,targetId:event.targetId,sequence:waveEventSequence(event.id),at:event.simulationTime};
   return;
  }
- if(!raid?.waves||!currentBirth(raid,event)||!nativePressureWaveMembers(raid))return;
+ if(!raid||!currentBirth(raid,event)||!nativePressureWaveMembers(raid))return;
  const {id,type,simulationTime,raidFacts:{actors}}=timedBirth(event);
- raid.waveOrigin={id,type,simulationTime,raidFacts:{id:raid.id,waveIndex:raid.waveIndex??0,actors:structuredClone(actors)}};
+ raid.waveOrigin={id,type,simulationTime,raidFacts:{id:raid.id,...(raid.daytime?{daytime:true}:{}),waveIndex:raid.waveIndex??0,actors:structuredClone(actors)}};
 }
 
 export function cropLossOrigin(state,animal,birth,until,loss){
@@ -181,22 +185,28 @@ function sameDamage(a,b){
  return a===b||!!a&&!!b&&Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>a[k]===b[k]);
 }
 
+function daytimeQuota(source,animal){
+ const spec=animalSpec(animal.species);
+ return source.hitsRemaining>=spec.hit_budget_min&&source.hitsRemaining<=spec.hit_budget_max&&
+   source.damageProfile===undefined&&animal.damageProfile===undefined;
+}
 export function pressureWaveBirth(state){
  const raid=state.raid,animals=nativePressureWaveMembers(raid);
  if(!animals||!Array.isArray(state.events))return null;
  const recent=state.events.findLast(e=>currentBirth(raid,e));
  const spawn=recent?timedBirth(recent):raid.waveOrigin;
- if(!currentBirth(raid,spawn))return null;
+ if(!currentBirth(raid,spawn)||raid.daytime&&spawn.raidFacts.daytime!==true)return null;
  const sequence=waveEventSequence(spawn.id),members=spawn.raidFacts.actors,at=spawn.simulationTime;
  if(raid.waveOrigin!==undefined&&(recent||!(sequence<waveEventSequence(state.events[0]?.id))||
     at>state.events[0].simulationTime))return null;
  if(!sequence||sequence>=state.sequence||!Number.isFinite(at)||at<0||at>state.elapsed||
     !Array.isArray(members)||members.length!==animals.length)return null;
- const byId=new Map(),plan=raid.waves[raid.waveIndex??0];
+ const byId=new Map(),plan=raid.waves?.[raid.waveIndex??0];
  for(const [i,animal] of animals.entries()){
   const source=members[i];
   if(!source||source.id!==animal.id||byId.has(source.id)||source.species!==animal.species||
-     source.hitsRemaining!==plan[i].hits||!sameDamage(source.damageProfile,plan[i].damageProfile)||
+     (plan?source.hitsRemaining!==plan[i].hits||!sameDamage(source.damageProfile,plan[i].damageProfile):
+      !daytimeQuota(source,animal))||
      !Number.isSafeInteger(source.hitsRemaining)||!Number.isSafeInteger(animal.hitsRemaining)||
      animal.hitsRemaining<0||source.hitsRemaining<animal.hitsRemaining||
      ['x','z'].some(key=>!Number.isFinite(source.spawn?.[key])||!Number.isFinite(source.exit?.[key])||

@@ -1206,7 +1206,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
   };
   nav.resumeNativeGuardianImpact=resumeNativeGuardianImpact;
   function admitReturningWorkers(event){
-   if(!nativeWorkerLifecycle||!nativeBodies||!(nativeSingleCenterNight(game)||game.raid?.daytime===false&&nativePressureWaveMembers(game.raid))||
+   if(!nativeWorkerLifecycle||!nativeBodies||!(nativeSingleCenterNight(game)||nativePressureWaveMembers(game.raid))||
       game.raid.id!==event.raidFacts?.id||event.simulationTime!==game.elapsed||game.raid.animals[0].targetId)return;
    const roster=game.workers.filter(w=>!planner.nativeWorkerHomeInactive(w.id));
    if(!roster.length||session.core.wasm.spatial_body_count()!==roster.length)return;

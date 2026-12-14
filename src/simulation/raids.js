@@ -877,7 +877,7 @@ function shiftReturnRow(w){
 }
 export function captureShiftReturns(state){
  const workers=state.workers.filter(w=>returningFromShift(state,w));
- if(!workers.length||state.raid?.daytime!==false)return null;
+ if(!workers.length||!state.raid||state.raid.daytime!==false&&!pressureWaveBirth(state))return null;
  const spawn=shiftReturnEvent(state,workers[0]);
  if(!Number.isSafeInteger(spawn)||spawn<1||!shiftOrigin(state,spawn)||
     workers.some(w=>shiftReturnEvent(state,w)!==spawn))return null;
@@ -886,7 +886,7 @@ export function captureShiftReturns(state){
 export function declareShiftReturns(state,value,{disk=false}={}){
  const fail=()=>{throw Error('Invalid interrupted Home roster');};
  const active=state.workers.filter(w=>w.status!=='home');
- if(value?.version!==1||!state.raid||state.raid.daytime!==false||state.raid.id!==value.raid||state.elapsed!==value.at||
+ if(value?.version!==1||!state.raid||state.raid.daytime!==false&&!pressureWaveBirth(state)||state.raid.id!==value.raid||state.elapsed!==value.at||
     !Number.isSafeInteger(value.spawn)||value.spawn<1||!shiftOrigin(state,value.spawn)||
     !Array.isArray(value.workers)||!active.length||value.workers.length!==active.length)fail();
  const roster=new Map(value.workers.map(row=>[row?.id,row]));
@@ -1342,7 +1342,7 @@ function nativeShelteredWaveProfile(state){
  const {raid,structures,workers}=state;
  // A crop has a reference center. Each structural route owns its actual
  // target. A moving leaf also needs its clock and crossing reservations.
- const sheltered=raid?.daytime===false&&raid.pressureFacts?.introductory===false&&
+ const sheltered=(raid?.daytime===false&&raid.pressureFacts?.introductory===false||raid?.daytime===true&&!raid.pressureFacts&&raid.waves===undefined)&&
    structures[0]?.kind==='center'&&
    structures.every(s=>s.kind==='center'&&['intact','collapsing','ruined'].includes(s.status)||s.kind==='wall'&&s.status!=='collapsing'&&
      (!s.gate||isFixedGate(s)||nativeGateModelId(s.material)&&(s.gateOpen===0||s.gateOpen===1)))&&
@@ -2476,7 +2476,7 @@ export function updateRaid(s,dt,nav) {
               const previousHp=target.hp;hitStructure(target,animalStructureDamage(a),s.elapsed,s);
               // Capture outstanding crop leases on the hit itself. Later
               // selections, even in this step, use the surviving center.
-              const leases=paceSite&&!operational(target)&&s.raid.waves&&s.raid.animals.length>1?
+              const leases=paceSite&&!operational(target)&&nativePressureWaveMembers(s.raid)?
                 s.raid.animals.filter(b=>b.hitsRemaining>0&&b.targetId?.startsWith('plant-')&&b.approach&&
                   s.raid.reservations[b.reservation]===b.id).map(b=>({actor:b.id,target:b.targetId,quota:b.hitsRemaining})):null;
               const hitIds=s.raid.attackedStructureIds??=[],firstHitThisRaid=target.hp<previousHp&&!hitIds.includes(target.id);
@@ -2491,7 +2491,7 @@ export function updateRaid(s,dt,nav) {
             animal:{x:a.x,z:a.z,heading:a.heading},target:{x:target.x,z:target.z,kind:target.kind,...(target.kind==='center'?{culture:centerCulture(target,s),yaw:target.yaw??0}:{}),...(target.kind==='wall'?{material:target.material,gate:target.gate,yaw:target.yaw,baseScaleX:target.baseScaleX}:{})},
             shield:shield?{id:shield.id,x:shield.x,z:shield.z,radius:shield.radius}:null}});
         }else{
-          const loss=!target&&!expiredBorder&&crop&&crop.purpose===undefined&&s.raid.waves&&cropLostDuringStrike(s,a.targetId,crop.strike.at);
+          const loss=!target&&!expiredBorder&&crop&&crop.purpose===undefined&&nativePressureWaveMembers(s.raid)&&cropLostDuringStrike(s,a.targetId,crop.strike.at);
           emit(s,'AnimalLogicalMiss',{attackId:a.attackId,targetId:a.targetId,species:a.species,
             ...(crop?.purpose==='center'||loss?{animalId:a.id}:{}),
             ...(loss?{cropLoss:{id:loss.id,at:loss.simulationTime,start:crop.strike.at}}:{}),
