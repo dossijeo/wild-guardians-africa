@@ -1593,7 +1593,8 @@ static bool requestStoppedWaveRoute(IntentState& s,ActiveIntent& intent){
  if(!binding||!binding->source||binding->flightHome||!route.hasExecution||pose[6]||
     binding->assignmentSequence!=intent.assignmentSequence||binding->source->body!=route.reservationBody||
     binding->source->actor!=intent.actor||binding->source->target!=intent.target||
-    binding->source->shieldPolygon||
+    (binding->source->shieldPolygon&&!spatialShieldFootprintCurrent(binding->source->shieldPolygon,
+       binding->source->shieldX,binding->source->shieldZ,binding->source->shieldRadius))||
     !liveAnimalWaveBody(s,intent.actor,route.reservationBody)||
     !executionBindingCoherent(s,route.reservationBody,intent.slot)||
     !spatialReadBody(route.reservationBody,body)||body.kind!=1||body.flags!=1||

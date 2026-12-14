@@ -1856,6 +1856,53 @@ test('a wounded worker gets home while the animal rechecks its approach after lo
  assert(!events.some(e=>e.type==='WorkerHit'&&e.targetId===hit.targetId));
 });
 
+test('a protected crop remains reserved while another animal falls across the approach',{timeout:240000},async t=>{
+ const snapshot=disk('sabana712-shield-crossing');
+ const {submit,dispose}=await openCampaignWorker({...savedNativeAuthorityOptions(snapshot),authoredCenterTemplates:true});
+ t.after(dispose);
+ let state,events=[];
+ async function play(command){
+  const result=await submit(command);
+  if(command.kind!=='advance')assert.equal(result.value,true);
+  events.push(...result.events);
+  state=JSON.parse(result.snapshot);
+  for(const key of result.residency.missing)await submit({kind:'addChunk',key});
+ }
+ const advance=()=>play({...step,steps:10,nightFastForward:true});
+ await advance();
+ await advance();
+ const order=state.raid.animals.map(a=>a.id);
+ const member=i=>state.raid?.animals.find(a=>a.id===order[i]);
+ let id=0;
+ const hit=i=>{
+  const target=member(i);
+  return play({kind:'castAttack',id:'crossing-'+(++id),targetId:target.id,x:target.x,z:target.z});
+ };
+ for(const i of [0,1,2,3,4,0,1,2]){
+  await hit(i);
+  await advance();
+  if(id===8)await play({kind:'castShield',id:'crossing-shield',x:65,z:3});
+  await advance();
+ }
+ const {x,z,targetId,approachShieldId}=member(6);
+ assert(approachShieldId&&targetId);
+ await hit(5);
+ await advance();
+ assert(member(5).magicDown);
+ assert.equal(member(6).targetId,targetId);
+ assert.equal(member(6).approachShieldId,approachShieldId);
+ let moved=false;
+ for(let i=0;i<140&&state.raid;i++){
+  const peer=member(6);
+  if(peer&&Math.hypot(peer.x-x,peer.z-z)>.1)moved=true;
+  await advance();
+ }
+ assert(moved);
+ assert(!state.raid);
+ assert.equal(events.filter(e=>e.type==='GuardianMagicHit'&&e.targetId===order[5]).length,1);
+ assert.equal(events.filter(e=>e.type==='RaidEnded').length,1);
+});
+
 test('a live shield leaves other crop sites available to the wave',{timeout:240000},async t=>{
  const snapshot=disk('sabana712-shield-return');
  const open=s=>openCampaignWorker({...savedNativeAuthorityOptions(s),authoredCenterTemplates:true});
