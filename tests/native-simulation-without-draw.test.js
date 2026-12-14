@@ -1046,6 +1046,60 @@ test('a wave clears the enclosure with '+layout+' defenses',{timeout:90000},asyn
  assert.fail('raid did not finish');
 });
 
+test('a concurrent return and an attack on a different leaf survive save and load', {timeout:180000}, async t=>{
+ const snapshot=disk('desierto259-natural-second-dawn');
+ const chunkKeys=Array.from({length:90},(_,i)=>(Math.floor(i/9)-3)+','+(i%9-4));
+ const {dispatch,authority}=await simulation(snapshot,{chunkKeys,nativeWorkerLifecycle:true});
+ t.after(()=>authority.dispose());
+ await dispatch({kind:'setNavigationView',view:{bounds:[-120,-168,312,216],eye:{x:57,z:8},target:{x:60,z:0}}});
+ let submit=dispatch,paid,restored=false;
+ const hits=new Set(),damage=[],ruins=[];
+ for(let i=0;i<450;i++){
+  const out=await submit({...step,steps:10});
+  for(const key of out.residency?.missing??[])await submit({kind:'addChunk',key});
+  const state=JSON.parse(out.snapshot);
+  if(state.pauses.includes('hiring')){
+   const hire=await submit({kind:'hire',id:'hire',selection:{olderFemale:1}});
+   assert(hire.events.some(e=>e.type==='HiringConfirmed'));
+  }else if(!paid&&state.elapsed>=620){
+   const buy=await submit({kind:'placeStructure',id:'spare',structure:{kind:'wall',gate:true,material:'zarzas',x:55,z:-6,yaw:0}});
+   paid=buy.events.find(e=>e.type==='PlacementCommitted')?.targetId;
+   assert(paid,buy.rejection);
+  }
+  const [worker]=state.workers,animal=state.raid?.animals[0];
+  if(!restored&&animal?.status==='entering'&&worker?.nativeRouteAdmission==='native-home'){
+   const target=state.structures.find(s=>s.id===animal.targetId);
+   assert(target.gate&&target.gateOpen===0&&target.hp===20);
+   assert(state.structures.some(s=>s.gate&&s.id!==paid&&s.gateOpen===1));
+   const cut=await submit({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true,physicsCheckpoint:'encoded'});
+   const save=prepareWorkerCheckpoint(cut,{slotId:state.slotId,policy:{nativeAuthority:true,physics:true},savedAt:1});
+   assert(save.saved,save.reason);
+   authority.dispose();
+   ({submit}=await simulationWorker(t,JSON.stringify(save.state)));
+   restored=true;
+  }
+  for(const event of out.events){
+   if(event.type==='AnimalLogicalHit'){
+    assert(event.attackId&&!hits.has(event.attackId));
+    hits.add(event.attackId);
+    damage.push(event.targetId);
+   }
+   if(event.type==='StructureRuined')ruins.push(event.targetId);
+  }
+  if(out.events.some(e=>e.type==='RaidEnded')){
+   assert(restored);
+   assert.equal(worker.status,'home');
+   assert.equal(ruins.length,1);
+   const center=state.structures.find(s=>s.kind==='center');
+   assert.deepEqual(damage,[ruins[0],center.id,center.id]);
+   const other=state.structures.find(s=>s.id===paid);
+   assert.equal(other.hp,other.maxHp);
+   return;
+  }
+ }
+ assert.fail('raid did not finish');
+});
+
 test('a gate rests on its posts on gently sloping ground outside the village',{timeout:60000},async t=>{
  const text=disk('sabana714-d1-two-paid-workers-before-home');
  const {authority,dispatch}=await simulation(text);

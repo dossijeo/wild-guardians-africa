@@ -3303,11 +3303,10 @@ static bool waveGateOwner(const IntentState& s,const NativeAnimalRouteRequest& q
   // Only selection of a new target requires an intact, closed gate.
   const auto gate=s.gates.find(q.attackGate);
   return q.attackGateMechanism&&gate!=s.gates.end()&&gate->second.mechanism==q.attackGateMechanism&&
-    (coldAnimalBodyMatches(s,q.actor,q.body)||liveAnimalWaveBody(s,q.actor,q.body))&&
-    allWorkersSheltered(s);
+    (coldAnimalBodyMatches(s,q.actor,q.body)||liveAnimalWaveBody(s,q.actor,q.body));
 }
 static bool shelteredWallOwner(const IntentState& s,uint64_t actor,uint64_t body,uint64_t center){
-  if(coldAnimalBodyMatches(s,actor,body)||liveAnimalWaveBody(s,actor,body))return allWorkersSheltered(s);
+  if(coldAnimalBodyMatches(s,actor,body)||liveAnimalWaveBody(s,actor,body))return true;
   return !s.workers.empty()&&spatial_body_count()==1&&center&&allWorkersSheltered(s,center);
 }
 static bool shelteredAttackActors(const IntentState& s,uint64_t center){
@@ -7362,9 +7361,10 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_wave_structure(double session,double ev
   const auto target=s.targets.find(uint64_t(center));
   const auto site=s.targets.find(uint64_t(destination));
   const auto mechanism=barrier?0:waveGateMechanism(s,uint64_t(destination));
+  // Birth checks the complete wave and concurrent returns once at each end.
+  // A later approach must still belong to that wave.
   if(site==s.targets.end()||!waveDefensesCurrent(s)||
-     (!allWorkersSheltered(s)&&(barrier||mechanism||!homeReturnCensus(s,uint64_t(event),0,
-        birth?&s.animalBirthBodies:&s.liveAnimalWaveBodies)))||
+     (!birth&&!liveAnimalWaveBody(s,uint64_t(actor),uint64_t(body)))||
      (barrier?!intactAttackSolidWall(s,site->second,barrier):destination!=center&&!mechanism))return -2;
   SpatialBodyView origin;
   if((!birth&&(!s.animalBirthBodies.empty()||wait==s.animalWaveWaits.end()||wait->second.event!=event||

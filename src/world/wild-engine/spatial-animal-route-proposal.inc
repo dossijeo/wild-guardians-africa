@@ -137,7 +137,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_route_request(double actor,double bodyId,dou
  const auto mechanism=intent==s.activeIntents.end()?0:waveGateMechanism(s,intent->second.target);
  if(barrier||mechanism){
    if(barrier<0||(barrier&&mechanism)||s.causalClock||s.executionEnabled||
-      !coldAnimalBodyMatches(s,uint64_t(actor),uint64_t(bodyId))||!allWorkersSheltered(s))return -2;
+      !coldAnimalBodyMatches(s,uint64_t(actor),uint64_t(bodyId)))return -2;
  }
  return requestAnimalRoute(actor,bodyId,centerId,entering,heading,phase,false,mechanism,nullptr,0,nullptr,barrier);
 }
