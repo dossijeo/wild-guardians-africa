@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import {openCampaignWorker} from '../tools/guardian/campaign-worker.mjs';
+import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
+
+test('a pending arrival and a terrain change can share the same logical instant without Draw',async t=>{
+ const snapshot=gunzipSync(readFileSync(new URL('./fixtures/sabana712-busy-arrival.json.gz',import.meta.url))).toString();
+ const worker=await openCampaignWorker({...savedNativeAuthorityOptions(snapshot),authoredCenterTemplates:true});
+ t.after(()=>worker.dispose());
+ const advance={kind:'advance',seconds:.1,steps:10,nightFastForward:true};
+ let state=JSON.parse(snapshot);
+ for(let i=0;i<21;i++)state=JSON.parse((await worker.submit(advance)).snapshot);
+ const hired=await worker.submit({kind:'hireAdditional',id:'extra',selection:{olderFemale:1},centerId:'structure-2'});
+ assert.equal(hired.value,true,hired.rejection);
+ const next=JSON.parse(hired.snapshot);
+ const arrival=next.workers.find(w=>!state.workers.some(old=>old.id===w.id));
+ assert.equal(arrival.status,'arriving');
+ assert.equal(arrival.nativeRouteAdmission,'pending-farm-arrival-resources');
+ const plant={kind:'plant',id:'millet',species:'mijo',x:93.5,z:-21};
+ const blocked=await worker.submit({...plant,id:'obstacle',x:99.3,z:-3});
+ assert.equal(blocked.value,false);
+ assert.match(blocked.rejection,/roca/);
+ const placed=await worker.submit(plant);
+ assert.equal(placed.value,true,placed.rejection);
+ assert.equal(placed.elapsed,state.elapsed);
+ const committed=JSON.parse(placed.snapshot);
+ assert.equal(committed.suppressed.length,state.suppressed.length+1);
+ assert.equal(committed.plants.length,state.plants.length+1);
+ assert.equal(committed.workers.length,state.workers.length+1);
+ const duplicate=await worker.submit(plant);
+ assert.equal(duplicate.value,false);
+ const later=JSON.parse((await worker.submit(advance)).snapshot);
+ assert(later.elapsed>state.elapsed);
+ assert.equal(later.events.filter(e=>e.type==='CropPlaced'&&e.commandId===plant.id).length,1);
+});

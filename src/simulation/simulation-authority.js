@@ -1353,7 +1353,14 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
     if(!bindings.bindWorker(worker.id,body))throw Error('Native newborn body binding rejected');changed=true;
    }
    nativeBirthsPending=pending;nativeBirthRevision=dependency();
-   if(changed){const clock=planner.nativeCausalClock();if(!['committed','unchanged'].includes(planner.commitNativeCausalClock({rate:clock?.rate??1,paused:!!game.pauses.length||!!game.result}).status))throw Error('Native newborn body clock unavailable');}
+   // Declaring a new worker changes the intent sequence even when another
+   // body occupies the arrival point. Publish that declaration at the
+   // current cut before accepting another command at the same time.
+   const clock=planner.nativeCausalClock();
+   if(changed||clock?.intentSequence!==session.core.wasm.nav_intent_transition_sequence()){
+    const receipt=planner.commitNativeCausalClock({rate:clock?.rate??1,paused:!!game.pauses.length||!!game.result});
+    if(!['committed','unchanged'].includes(receipt.status))throw Error('Native newborn body clock unavailable');
+   }
   }
   function setNavigationView(view){if(!view||!Array.isArray(view.bounds)||![view.eye?.x,view.eye?.z,view.target?.x,view.target?.z].every(Number.isFinite))throw TypeError('Invalid navigation view');nav.setActiveBounds(view.bounds);nav.setRaidView(view.eye,view.target);}
   if(navigationView!==null)setNavigationView(navigationView);
