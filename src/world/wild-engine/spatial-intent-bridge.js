@@ -384,7 +384,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     }
     return sequence;
   };
-  const resetFromState=(state,refugeReturn=null)=>{
+  const resetFromState=(state,refugeReturn=null,restoreReturns=false)=>{
     normalizeNativeIntentRestoration(state,wasm);
     closeControlObservers('native-reset');
     wasm.nav_intent_reset();sequence=0;lastIntentSequence=0;
@@ -419,11 +419,22 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
         if(wasm.nav_home_inactive_restore_version?.()!==1)throw Error('Rebuild native inactive Home restoration');
         if(wasm.nav_intent_restore_home_inactive(numericId(worker.id),entry.x,entry.z)!==1)throw Error('Native inactive Home declaration rejected');
       }
+      const restoreRefugePose=(actorId,p)=>{
+        const sequence=wasm.nav_intent_restore_refuge_return(actorId,p.x,p.z,p.yaw,p.runPhase,p.walkPhase,p.carryPhase,p.runRemaining);
+        if(!Number.isSafeInteger(sequence)||sequence<=0)throw Error('Native refuge return declaration rejected');
+        return sequence;
+      };
+      if(restoreReturns)for(const worker of workers){
+        if(!inactiveHomeEntry(state,worker)||contractExpired(worker,state)||state.time>=(profileEnd.get(worker.profile)??0))continue;
+        const p=refugeWorkerPose(worker),actorId=numericId(worker.id);
+        const retiredSequence=restoreRefugePose(actorId,p);
+        shelteredReturns.set(worker,{worker,raid:state.raid,contractDay:worker.contractDay,centerId:worker.centerId,villageId:worker.villageId,
+          pose:p,actorId,retiredSequence});
+      }
       if(refugeReturn){
         const saved=validateRefugeReturnState(state,refugeReturn),p=saved.pose;
         if(typeof wasm.nav_intent_restore_refuge_return!=='function')throw Error('Rebuild native refuge return restoration');
-        const retiredSequence=wasm.nav_intent_restore_refuge_return(saved.actorId,p.x,p.z,p.yaw,p.runPhase,p.walkPhase,p.carryPhase,p.runRemaining);
-        if(!Number.isSafeInteger(retiredSequence)||retiredSequence<=0)throw Error('Native refuge return declaration rejected');
+        const retiredSequence=restoreRefugePose(saved.actorId,p);
         const declaration=copyRestoredRefugeReturn({version:1,authorityEpoch:epoch(),nativeSession:wasm.nav_intent_session(),
           retiredSequence,actorId:saved.actorId,animalId:saved.animalId,at:state.elapsed,pose:p});
         restoredRefuge={worker:workers[0],raid:state.raid,saved,declaration};
@@ -5771,6 +5782,11 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     shelteredReturns.delete(civil);
     if(saved===refuge)refuge=null;
     if(!saved||!civilRefugeReturnCurrent(state,endedRaid,event,saved.worker,saved.raid,saved))return null;
+    if(saved.retiredSequence){
+      if(civil.villageId!==saved.villageId||!sameRefugePose(refugeWorkerPose(civil),saved.pose)||
+         wasm.nav_intent_worker_inactive(saved.actorId)!==1)return null;
+      return {worker:civil,retiredSequence:saved.retiredSequence,bodyId:null};
+    }
     const {worker,issued}=saved,r=issued.reference,home=nativeHomeRouteSource(r.sourceHome.reference).home;
     if(worker.x!==home.x||worker.z!==home.z||
        numericId(worker.villageId)!==home.villageId||r.worldBoundary.authorityEpoch!==epoch()||
@@ -7749,7 +7765,7 @@ export function createEventDrivenTaskPlanner(session,{presentation='draw',qualif
     else eligible.delete(id);
     projectedPositions.set(id,[worker.x,worker.z]);
   };
-  const resetFromState=(state,{restoredEncounterApproach=false,restoredGateApproach=false,restoredGateRetreat=false,refugeReturn=null,deferSavedTaskRoutes=false}={})=>{
+  const resetFromState=(state,{restoredEncounterApproach=false,restoredGateApproach=false,restoredGateRetreat=false,refugeReturn=null,restoreReturns=false,deferSavedTaskRoutes=false}={})=>{
     normalizeNativeIntentRestoration(state,session.core.wasm);
     initialized=false;
     sourceState=state;
@@ -7758,7 +7774,7 @@ export function createEventDrivenTaskPlanner(session,{presentation='draw',qualif
       stopWorldObserver?.();stopWorldObserver=null;
       observedTaskState=null;
     }
-    const result=bridge.resetFromState(state,refugeReturn);
+    const result=bridge.resetFromState(state,refugeReturn,restoreReturns);
     const restored=bridge.restoreAssignedTasks(state,deferSavedTaskRoutes);
     const restoredAnimals=restoredEncounterApproach||restoredGateApproach?{pendingAttackRouteResults:[]}:bridge.restoreAttackIntents(state);
     const restoredRetreats=restoredGateRetreat?{restoredRetreatRouteIds:[]}:bridge.restoreRetreatIntents(state);

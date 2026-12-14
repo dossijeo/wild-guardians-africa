@@ -87,7 +87,8 @@ enum class IntentEvent:int {RouteAssigned=1,RouteInvalidated=2,RouteReplaced=3,
   IntentChanged=4,RouteCompleted=5};
 constexpr double maxId=9007199254740991.0;
 constexpr double pi=3.14159265358979323846;
-struct Worker {uint64_t id,center;double x,z;bool eligible,actionActive;double rank;bool bodyBound=false;uint64_t body=0,inactiveSequence=0;};
+struct RefugePose {double yaw,run,walk,carry,remaining;};
+struct Worker {uint64_t id,center;double x,z;bool eligible,actionActive;double rank;bool bodyBound=false;uint64_t body=0,inactiveSequence=0;std::optional<RefugePose> refuge;};
 #include "spatial-gate-state.h"
 // Target kind: 0 direct, 1 ordinary crop, 2 banana, 3 wall, 4 center.
 struct Target {
@@ -875,10 +876,6 @@ struct IntentState {
   std::array<double,52> homeArrivalResult{};
   std::shared_ptr<const NativeHomeResourceRequest> retiredCarryFlightHome;
   std::shared_ptr<const NativeHomeRouteBinding> retiredGateFlightHome;
-  struct RestoredRefugeReturn {
-    uint64_t actor=0,sequence=0;
-    double x=0,z=0,yaw=0,run=0,walk=0,carry=0,remaining=0;
-  } restoredRefugeReturn;
   std::array<double,19> homeRequestResult{};
   std::vector<double> homeRequestsResult;
   std::array<double,24> farmArrivalRequestResult{};std::vector<double> farmArrivalRequestsResult;
@@ -3824,7 +3821,7 @@ void nav_intent_reset(){
   if(!s.gates.empty())spatialGateSupportChanged();
   s.gates.clear();s.gateBodyActors.clear();s.gateInput.clear();s.gateResult.clear();
   cancelGateMotionProposal(s);s.gateMotionResult.fill(0);
-  s.barrierProposal=PendingBarrierProposal{};s.pendingShieldCropStops.clear();s.barrierProposalResult.fill(0);s.homeArrivalResult.fill(0);s.retiredCarryFlightHome.reset();s.retiredGateFlightHome.reset();s.restoredRefugeReturn={};s.gateRevision=0;s.worldMutationPreview=false;s.worldPreviewRetainsRoutes=true;s.worldPreviewStoppedRoutes.clear();
+  s.barrierProposal=PendingBarrierProposal{};s.pendingShieldCropStops.clear();s.barrierProposalResult.fill(0);s.homeArrivalResult.fill(0);s.retiredCarryFlightHome.reset();s.retiredGateFlightHome.reset();s.gateRevision=0;s.worldMutationPreview=false;s.worldPreviewRetainsRoutes=true;s.worldPreviewStoppedRoutes.clear();
   s.farmArrivalRequestResult.fill(0);s.farmArrivalRequestsResult.clear();s.farmArrivalRouteBindingResult.clear();s.farmArrivalExecutionResult.fill(0);
   s.homeRequestResult.fill(0);s.homeRequestsResult.clear();s.strollRequestResult.fill(0);s.strollRequestsResult.clear();s.strollFailedRestResult.fill(0);s.initialIdleRequestResult.fill(0);s.initialIdleRequestsResult.clear();s.initialIdleBodyBindingResult.clear();
   s.routeHoldResult.clear();s.routeKnotResult.clear();s.gateWaitSegments=0;
@@ -4179,7 +4176,9 @@ int nav_intent_apply_changes(double sequence,int count){
       Worker next{change.id,change.center,change.x,change.z,change.flag,change.target!=0,change.rank};
       if(const auto old=s.workers.find(change.id);old!=s.workers.end()){
         next.bodyBound=old->second.bodyBound;next.body=old->second.body;
-        if(!next.eligible&&!next.actionActive&&!next.bodyBound&&!next.body&&next.x==old->second.x&&next.z==old->second.z)next.inactiveSequence=old->second.inactiveSequence;}
+        if(!next.eligible&&!next.actionActive&&!next.bodyBound&&!next.body&&next.x==old->second.x&&next.z==old->second.z&&next.center==old->second.center){
+          next.inactiveSequence=old->second.inactiveSequence;next.refuge=old->second.refuge;
+        }}
       s.workers.insert_or_assign(change.id,next);
     }else if(change.kind==2){
       auto found=s.targets.find(change.id);

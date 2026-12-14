@@ -1582,9 +1582,10 @@ async function paidDelivery(t,count){
  assert.fail('Expected a moving delivery after hiring');
 }
 
-for(const [gate,count,species='warthog',defend=false] of [
- [true,1],[true,0],[true,1,'hyena+hyena'],[true,0,'warthog+buffalo'],[true,1,'lion'],[true,0,'rhino'],
- [false,0],[false,1],[false,2],[false,0,'lion'],[false,0,'rhino'],[false,2,'lion'],[false,2,'lion',true],[false,2,'rhino'],[false,1,'hyena+hyena'],[false,2,'warthog+buffalo'],[false,0,'hyena+hyena']])test('a daytime raid revokes a moving delivery and drops exactly its crate without a viewer, gate='+gate+', crops='+count+', species='+species+(defend?', Guardian':''),{timeout:120000},async t=>{
+for(const [gate,count,species='warthog',defend=false,peer=false,midFlight=false] of [
+ [true,0,'warthog',false,false,true],[false,0,'warthog',false,false,true],
+ [true,1],[true,0],[true,0,'warthog',false,true],[true,1,'hyena+hyena'],[true,0,'warthog+buffalo'],[true,1,'lion'],[true,0,'rhino'],
+ [false,0],[false,1],[false,2],[false,0,'lion'],[false,0,'rhino'],[false,2,'lion'],[false,2,'lion',true],[false,2,'rhino'],[false,1,'hyena+hyena'],[false,2,'warthog+buffalo'],[false,0,'hyena+hyena']])test('a daytime raid revokes a moving delivery and drops exactly its crate without a viewer, gate='+gate+', crops='+count+', species='+species+(defend?', Guardian':'')+(peer?', second sheltered worker':'')+(midFlight?', save on central approach':''),{timeout:120000},async t=>{
  // Schedule the same threat during deliveries obtained with and without gates.
  const initial=gate?JSON.parse(disk('desierto-carry-moving-gate')):await paidDelivery(t,count);
  if(gate&&!count)initial.plants.find(p=>p.alive).alive=false;
@@ -1595,7 +1596,8 @@ for(const [gate,count,species='warthog',defend=false] of [
  const [worker]=initial.workers,crate=worker.crateId;
  let {submit,client}=await simulationWorker(t,JSON.stringify(initial));
  const events=[];
- const reloadFlight=count===2&&(species==='lion'||group.length>1);
+ const reloadHome=!midFlight&&gate&&species==='warthog';
+ const reloadFlight=midFlight||count===2&&(species==='lion'||group.length>1);
  let current,home=false,stopped=false,restored=false;
  for(let i=0;i<600;i++){
   const result=await submit({...step,seconds:.25,steps:1});
@@ -1632,11 +1634,16 @@ for(const [gate,count,species='warthog',defend=false] of [
    assert(count?plots.includes(target):target===initial.structures[0].id);
    stopped=true;
   }
-  if(reloadFlight&&!restored&&stopped&&actor.status==='fleeing'&&current.raid.animals[0].status==='walking'){
+  if(!restored&&stopped&&(reloadFlight&&actor.status==='fleeing'||reloadHome&&actor.status==='home')&&current.raid?.animals[0].status==='walking'){
    const snapshot=await submit({kind:'snapshot',nativeAuthorityCheckpoint:true});
    const saved=prepareWorkerCheckpoint(snapshot,{slotId:initial.slotId,policy:{nativeAuthority:true},savedAt:1});
    assert.equal(saved.saved,true,saved.reason);
    client.dispose();
+   // Separate cardinality control. The unmodified slot is exercised above.
+   if(peer){
+    const first=saved.state.workers[0];
+    saved.state.workers.push({...first,id:'worker-900012',personId:'person-6',walkPhase:first.walkPhase+.25});
+   }
    ({submit,client}=await simulationWorker(t,JSON.stringify(saved.state)));
    restored=true;
   }else if(defend&&restored&&!events.some(e=>e.type==='SpellActivated')){
@@ -1658,16 +1665,21 @@ for(const [gate,count,species='warthog',defend=false] of [
   for(const key of result.residency.missing)await submit({kind:'addChunk',key});
  }
  assert(stopped&&home&&!current.raid);
- if(!gate){
-  for(let i=0;i<80&&current.workers[0].status==='arriving';i++){
+ if(!gate||reloadHome||midFlight){
+  if(peer){
+   assert.equal(current.workers.length,2);
+   assert(current.workers.every(w=>w.raidReturn&&w.status==='arriving'));
+   assert.equal(new Set(current.workers.map(w=>w.nativeRefugeSequence)).size,2);
+  }
+  for(let i=0;i<100&&current.workers.some(w=>w.raidReturn);i++){
    const r=await submit({...step,seconds:.1,steps:4});
    current=JSON.parse(r.snapshot);
    for(const key of r.residency.missing)await submit({kind:'addChunk',key});
   }
-  assert(!current.workers[0].raidReturn,current.workers[0].nativeRouteAdmission);
+  for(const w of current.workers)assert(!w.raidReturn,w.nativeRouteAdmission);
  }
  if(gate&&species==='rhino')assert.equal(events.filter(e=>e.type==='StructureRuined'&&e.targetId===initial.structures[0].id).length,1);
- assert.equal(restored,reloadFlight);
+ assert.equal(restored,reloadFlight||reloadHome);
  if(defend){
   for(const type of ['SpellActivated','GuardianMagicHit']){
    const hits=events.filter(e=>e.type===type);

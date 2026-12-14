@@ -25,18 +25,17 @@ static int requestFarmArrival(double retired,double actor,double workerProfile,d
    !worker.eligible&&!worker.inactiveSequence&&worker.x==returning->x&&worker.z==returning->z&&
    s.effectiveTime==returning->at&&s.clockThrough==returning->from&&s.activeIntents.empty()&&spatial_body_count()==1;
  if(retired&&!liveReturn){
-  // Both cold absence and live arrival are specific to one worker and epoch.
-  const auto& h=s.homeArrivalResult;
-  const auto& restored=s.restoredRefugeReturn;
-  const bool live=h[0]==1&&h[1]==retired&&h[29]==actor&&worker.x==h[45]&&worker.z==h[46]&&
-    yaw==h[38]&&runPhase==h[40]&&walkPhase==h[41]&&carryPhase==h[42]&&runRemaining==h[43];
-  const bool cold=double(restored.sequence)==retired&&double(restored.actor)==actor&&
-    worker.x==restored.x&&worker.z==restored.z&&yaw==restored.yaw&&runPhase==restored.run&&
-    walkPhase==restored.walk&&carryPhase==restored.carry&&runRemaining==restored.remaining;
-  const int biome=spatial_world_biome();
-  if(!integer(retired)||(biome!=0&&biome!=1)||(!live&&!cold)||
-     worker.inactiveSequence!=uint64_t(retired)||worker.eligible||worker.body||worker.bodyBound||
-     !s.activeIntents.empty()||spatial_body_count()!=0)return -2;
+  // Retirement belongs to a worker, not to the last Home result buffer.
+  const auto& pose=worker.refuge;
+  if(!integer(retired)||worker.inactiveSequence!=uint64_t(retired)||worker.eligible||
+     worker.body||worker.bodyBound||!pose||yaw!=pose->yaw||runPhase!=pose->run||
+     walkPhase!=pose->walk||carryPhase!=pose->carry||runRemaining!=pose->remaining||
+     spatial_body_count()!=0)return -2;
+  for(const auto& [id,peer]:s.activeIntents){
+   const auto& pending=peer.farmArrivalRequest;
+   if(!pending||pending->body||!pending->refugeSequence||pending->at!=s.effectiveTime||
+      !nativeFarmArrivalRequestCurrent(s,peer))return -2;
+  }
  }else if(!liveReturn&&(!worker.eligible||worker.inactiveSequence))return -2;
  if(worker.actionActive||!worker.center||center==s.targets.end()||!center->second.active||center->second.kind!=4||center->second.status!=0||!center->second.serviceKnown)return -2;
  if(worker.bodyBound&&(!worker.body||!spatialReadBody(worker.body,body)||body.kind!=0||!(body.flags&1)||(body.flags&2)||body.x!=worker.x||body.z!=worker.z||body.r<=0||body.r>2||s.reservedBodies.count(worker.body)||s.suspendedBodies.count(worker.body)))return -2;
@@ -55,7 +54,7 @@ static int requestFarmArrival(double retired,double actor,double workerProfile,d
  auto& stored=s.activeIntents.emplace(intent.actor,std::move(intent)).first->second;
  if(retired){
   found->second.inactiveSequence=0;
-  if(s.restoredRefugeReturn.sequence==uint64_t(retired))s.restoredRefugeReturn={};
+  found->second.refuge.reset();
  }
  stored.farmArrivalRequest->sequence=emitIntentChange(s,stored);s.entityRevision++;return 1;
 }

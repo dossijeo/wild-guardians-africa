@@ -35,7 +35,7 @@ EMSCRIPTEN_KEEPALIVE int nav_gate_bind_worker(double actor,double id){
   NativeWorkerPoseResourceRequest* request=intent==s.activeIntents.end()?nullptr:intent->second.homeRequest?static_cast<NativeWorkerPoseResourceRequest*>(intent->second.homeRequest.get()):intent->second.initialIdleRequest?static_cast<NativeWorkerPoseResourceRequest*>(intent->second.initialIdleRequest.get()):intent->second.farmArrivalRequest?static_cast<NativeWorkerPoseResourceRequest*>(intent->second.farmArrivalRequest.get()):intent->second.strollRequest.get();
   if((request||intent!=s.activeIntents.end()&&intent->second.heldIdleTaskSource)&&(id==0||body.r<=0||body.r>2))return 0;
   cancelGateMotionProposal(s);if(worker.bodyBound)s.gateBodyActors.erase(worker.body);
-  worker.bodyBound=true;worker.body=uint64_t(id);worker.inactiveSequence=0;s.gateBodyActors.insert_or_assign(worker.body,worker.id);
+  worker.bodyBound=true;worker.body=uint64_t(id);worker.inactiveSequence=0;worker.refuge.reset();s.gateBodyActors.insert_or_assign(worker.body,worker.id);
   if(intent!=s.activeIntents.end()&&intent->second.heldIdleTaskSource&&!intent->second.heldIdleTaskSource->body){auto completed=std::make_shared<NativeWorkerPoseResourceRequest>(*intent->second.heldIdleTaskSource);completed->body=worker.body;completed->radius=body.r;completed->bodyFlags=body.flags;intent->second.heldIdleTaskSource=std::move(completed);}
   if(request){auto& r=*request;r.body=worker.body;r.radius=body.r;r.bodyFlags=body.flags;r.at=s.effectiveTime;r.sequence=emitIntentChange(s,intent->second);}
   return 1;

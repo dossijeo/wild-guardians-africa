@@ -93,6 +93,7 @@ EMSCRIPTEN_KEEPALIVE int nav_home_arrival_proposal_commit_bound(double session,d
  }
  auto& worker=s.workers.at(uint64_t(actual[1]));worker.body=0;worker.inactiveSequence=s.intentSequence;worker.x=actual[17];worker.z=actual[18];s.entityRevision++;auto& out=s.homeArrivalResult;out[0]=1;out[1]=double(s.intentSequence);out[2]=preparedTicket;out[3]=ticket;
  std::copy(prepared.begin(),prepared.end(),out.begin()+4);std::copy(actual.begin(),actual.end(),out.begin()+28);
+ worker.refuge=RefugePose{out[38],out[40],out[41],out[42],out[43]};
  spatialRecordMotionResourceBoundary(session,ticket,time,19);return 1;
 }
 EMSCRIPTEN_KEEPALIVE const double* nav_home_arrival_result_ptr(){return state().homeArrivalResult.data();}
@@ -110,7 +111,7 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_restore_home_inactive(double actor,double x,
     worker.x!=x||worker.z!=z||s.activeIntents.count(uint64_t(actor)))return -2;
  if(worker.inactiveSequence)return 1;
  ActiveIntent absence;absence.actor=uint64_t(actor);absence.state=PlanningState::Cancelled;
- worker.inactiveSequence=emitIntentChange(s,absence);s.entityRevision++;return 1;
+ worker.refuge.reset();worker.inactiveSequence=emitIntentChange(s,absence);s.entityRevision++;return 1;
 }
 
 // Read the existing worker/intent records, not a historical completion map.
@@ -124,12 +125,11 @@ EMSCRIPTEN_KEEPALIVE double nav_intent_restore_refuge_return(double actor,double
  auto& s=state();
  for(double value:{x,z,yaw,run,walk,carry,remaining})if(!std::isfinite(value)||!std::isfinite(float(value)))return -1;
  if(run<0||walk<0||carry<0||remaining<0||!integer(actor))return -1;
- const int biome=spatial_world_biome();
- if((biome!=0&&biome!=1)||s.causalClock||s.executionEnabled||s.bodyDomainActive||s.proposalOpen||
-    s.barrierProposal.pending||s.worldMutationPreview||spatial_body_count()!=0||s.restoredRefugeReturn.actor||
+ if(s.causalClock||s.executionEnabled||s.bodyDomainActive||s.proposalOpen||
+    s.barrierProposal.pending||s.worldMutationPreview||spatial_body_count()!=0||
     !s.activeIntents.empty()||nav_intent_worker_inactive(actor)!=1)return -2;
- const auto& worker=s.workers.at(uint64_t(actor));
- if(worker.x!=x||worker.z!=z)return -2;
- s.restoredRefugeReturn={worker.id,worker.inactiveSequence,x,z,yaw,run,walk,carry,remaining};
+ auto& worker=s.workers.at(uint64_t(actor));
+ if(worker.x!=x||worker.z!=z||worker.refuge)return -2;
+ worker.refuge=RefugePose{yaw,run,walk,carry,remaining};
  return double(worker.inactiveSequence);
 }
