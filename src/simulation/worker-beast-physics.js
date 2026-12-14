@@ -76,15 +76,19 @@ export async function createWorkerBeastPhysics(game,nav,{actorId,actorIds=actorI
   lastCompletedStep=null;
   if((state.raid?.animals??[]).some(a=>!ids.has(a.id)&&(a.magicDown||a.magicImpact&&state.elapsed-guardianImpactTime(a.magicImpact)<.5)))throw Error('Worker physics lacks another active ragdoll');
   if(loaded.some(({animal})=>{const hit=animal.magicImpact;return manager.entries.has(animal.id)||manager.baked.has(animal.id)||hit&&state.elapsed>=guardianImpactTime(hit)&&state.elapsed-guardianImpactTime(hit)<.5;}))assertEnvironment();
-  for(const {animal,root,rig} of loaded)if(state.raid?.animals.includes(animal)){
+  let departed=false;
+  for(const {animal,root,rig} of loaded)if(animal.status!=='gone'&&state.raid?.animals.includes(animal)){
    manager.before(animal.id);sampleBaseRig(animal,root,rig,state.elapsed);manager.render(animal.id);if(!animal.magicDown)supportAnimalOnTerrain(rig,(x,z)=>nav.actorSurface(x,z));
-  }
+  }else departed=true;
   // A falling rig keeps a standing footprint for the next navigation
   // request. Each admitted impact owns its own native body.
   const footprints=[];
   for(const {animal} of loaded)if(nav.nativeGuardianImpactCurrent?.(state,animal))
    footprints.push({animal,x:animal.x,z:animal.z});
   const result=rawStep(state,dt);
+  // A standalone physics step can also observe a raid already replaced
+  // between steps. Let the solver release its entries before the rigs.
+  if(departed)manager.retireDeparted(state);
   for(const start of footprints)retainStandingFootprint(nav,start.animal,start);
   lastCompletedStep=state.elapsed;completedSteps++;return result;
  };
