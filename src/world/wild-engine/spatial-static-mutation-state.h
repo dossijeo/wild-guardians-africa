@@ -76,10 +76,18 @@ SpatialStaticTicket staticMutationBefore(IntentState& s,const SpatialStaticMutat
   }
   // No geometry/ID/revision has changed yet. Stop events and their held-disc
   // conflict closure precede the actual world mutation.
-  // Only the validated kind3 consume can supply a semantic crop stop.
-  if(s.pendingShieldCropStop&&s.pendingShieldCropStop->stop.source.protection)
-    affected.insert(uint64_t(s.pendingShieldCropStop->stop.source.actor));
+  // A validated Shield transaction captures the complete conflict closure.
+  // Stop it as one batch so stopping one member cannot reassign the
+  // corridor of a second member before its own source is consumed.
+  const bool batch=!s.pendingShieldCropStops.empty()&&!s.drainingStops;
+  if(batch)s.drainingStops=true;
+  for(const auto& hold:s.pendingShieldCropStops)
+    if(!hold.stop.request)affected.insert(uint64_t(hold.stop.source.actor));
   retireMutationRoutes(s,affected,s.staticMutationRevocations);
+  if(batch){
+    s.drainingStops=false;
+    drainStoppedReservations(s);
+  }
   return ticket;
 }
 void staticMutationCommitted(IntentState& s,const SpatialStaticTicket& ticket){

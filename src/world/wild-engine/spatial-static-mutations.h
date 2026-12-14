@@ -33,21 +33,21 @@ struct SpatialShieldCropRoute {
   double actor,body,slot,generation,assignment,ticket;
   std::optional<std::array<double,3>> protection;
 };
-struct SpatialShieldCropStop {SpatialShieldCropRoute source;double time,x,z,yaw,phase;bool running;};
+struct SpatialShieldCropStop {SpatialShieldCropRoute source;double time,x,z,yaw,phase;bool running;double request=0;};
 constexpr int spatialVillageFoundationKind=28;
 struct SpatialWorldProposalInput {
   int kind=0,mode=0;std::vector<float> floats;std::vector<int32_t> integers;
-  std::optional<SpatialShieldCropStop> shieldCrop;
+  std::vector<SpatialShieldCropStop> shieldCrops;
   bool requiresBoundBarrier=false;
   int fixedGateCount=0;
 };
 int spatialIntentStageWorld(const SpatialWorldProposalInput&,const SpatialStaticMutation*,int count,bool requireRetained=false,bool checkBodies=false);
-void spatialIntentCompleteShieldCropStop(const SpatialShieldCropStop&,int polygon);
+void spatialIntentCompleteShieldCropStops(int polygon);
 bool spatialShieldFootprintMatches(const float* xy,int count,double x,double z,double radius);
 bool spatialShieldFootprintCurrent(int polygon,double x,double z,double radius);
 bool spatialShieldPolygonAbsent(int polygon);
-bool spatialIntentCaptureShieldCropStop(const SpatialShieldCropStop&);
-int spatialIntentStageShieldCrop(const SpatialWorldProposalInput&,const SpatialStaticMutation*,const SpatialShieldCropRoute&);
+bool spatialIntentCaptureShieldCropStops(const std::vector<SpatialShieldCropStop>&);
+int spatialIntentStageShieldCrop(const SpatialWorldProposalInput&,const SpatialStaticMutation*,const SpatialShieldCropRoute*,const std::array<double,3>*);
 int spatialIntentTakeWorld(double,double,double,double,double,SpatialWorldProposalInput&,bool allowGate=false);
 constexpr int spatialCarryFlightStopMode=1;
 int spatialIntentRevalidateBarrierAddition(double,double,const SpatialStaticMutation*,int,std::array<double,8>&);

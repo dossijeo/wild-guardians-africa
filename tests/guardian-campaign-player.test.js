@@ -315,6 +315,54 @@ test('Guardian falls only exclude occupied ground for a shield that retains all 
  assert(!p.state.spells.some(s=>s.id===event.spellId));
 });
 
+
+for(const continued of [false,true])test('casting Shield over pending and moving attackers preserves the wave, further attacks='+continued,async t=>{
+ const {p,step}=await interruptedWave(t);
+ const spell={kind:'castShield',x:81.5,z:12,id:'wave-cover'};
+ assert.equal(previewSpell(p.state,'shield',spell.x,spell.z,null).valid,true);
+ const owners=p.state.raid.animals.filter(a=>a.targetId).map(a=>({
+  id:a.id,targetId:a.targetId,reservation:a.reservation,x:a.x,z:a.z
+ }));
+ assert(owners.length>1);
+ const result=await p.run(spell);
+ assert.equal(result.value,true,result.rejection);
+ const activated=result.events.filter(e=>e.type==='SpellActivated'&&e.kind==='shield');
+ assert.equal(activated.length,1);
+ const {spellId,simulationTime,duration}=activated[0];
+ for(const source of owners){
+  const a=p.state.raid.animals.find(b=>b.id===source.id);
+  for(const key of Object.keys(source))assert.equal(a[key],source[key]);
+  assert.equal(p.state.raid.reservations[a.reservation],a.id);
+  assert.equal(a.approachShieldId,spellId);
+ }
+ assert.equal((await p.run(spell)).value,false);
+ let ended=false,protectedHits=0;
+ const impacts=new Set();
+ for(let i=0;i<220&&!ended;i++){
+  const attack=continued&&chooseGuardianAttack(p.state,'follow-up-'+i);
+  if(attack){
+   const response=await p.run(attack);
+   assert.equal(response.value,true,response.rejection);
+  }
+  const r=await p.run(step);
+  for(const key of r.residency.missing)await p.run({kind:'addChunk',key});
+  for(const e of r.events){
+   if(e.type==='RaidEnded')ended=true;
+   if(e.type!=='AnimalLogicalHit'&&e.type!=='AnimalLogicalMiss')continue;
+   assert(!impacts.has(e.attackId));
+   impacts.add(e.attackId);
+   if(e.type==='AnimalLogicalHit'&&owners.some(a=>a.targetId===e.targetId)&&e.simulationTime<simulationTime+duration){
+    assert.equal(e.presentation.shield.id,spellId);
+    protectedHits++;
+   }
+  }
+ }
+ assert(!p.state.spells.some(s=>s.id===spellId));
+ assert(ended);
+ if(continued)assert(p.tracker.snapshot().attack.verified>4);
+ else assert(protectedHits>0);
+});
+
 test('awakening tracker verifies every evaluation and Ready in a multi-day batch',()=>{
  const summary=(day,before,after)=>({day,before,after});
  const a=summary(1,70,90),b=summary(2,90,100),c=summary(3,100,100);

@@ -919,7 +919,7 @@ struct IntentState {
   }
   std::array<double,29> animalCropState{};
   std::array<double,12> stoppedShieldCropResult{};
-  std::optional<StoppedShieldCrop> pendingShieldCropStop;
+  std::vector<StoppedShieldCrop> pendingShieldCropStops;
   bool worldMutationPreview=false,worldPreviewRetainsRoutes=true;
   std::set<uint64_t> worldPreviewStoppedRoutes;
   std::array<double,6> barrierProposalResult{};
@@ -2337,7 +2337,7 @@ bool projectWorldRouteStops(const IntentState& s,const std::set<uint64_t>& seeds
   }
   return true;
 }
-int stageWorldMutationBoundary(const SpatialStaticMutation* shapes,int count,uint64_t semanticStop=0,bool checkBodies=false){
+int stageWorldMutationBoundary(const SpatialStaticMutation* shapes,int count,const std::set<uint64_t>& semanticStops={},bool checkBodies=false){
   auto& s=state();if(s.barrierProposal.pending)return -4;
   if(!s.session||!s.causalClock||s.clockThrough!=s.effectiveTime||s.clockIntentSequence!=s.intentSequence||
      !gateStaticProofCurrent(s)||s.executionEnabled&&s.executionWorldStamp!=executionWorldStamp())return -2;
@@ -2347,7 +2347,7 @@ int stageWorldMutationBoundary(const SpatialStaticMutation* shapes,int count,uin
   if(count>=0&&!staticMutationPreflight(s,shapes,count,checkBodies))return 0;
   std::set<uint64_t> affected;uint64_t candidates=0,segments=0;
   if(count>=0&&s.executionEnabled&&!mutationAffectedRoutes(s,shapes,count,0,candidates,segments,affected))return -2;
-  if(semanticStop)affected.insert(semanticStop);
+  affected.insert(semanticStops.begin(),semanticStops.end());
   std::vector<double> routes,gates;if(!projectWorldRouteStops(s,count<0?s.worldPreviewStoppedRoutes:affected,routes,gates))return -2;
   auto& p=s.barrierProposal;p.routeEffects=std::move(routes);p.gateEffects=std::move(gates);p.pending=true;p.session=s.session;p.ticket=++s.nextBarrierProposal;p.at=s.effectiveTime;
   p.bodies=spatialBodiesMutationRevision();p.entities=s.entityRevision;p.facts=s.sequence;p.intents=s.intentSequence;
@@ -2362,7 +2362,7 @@ int spatialIntentStageBarrier(const SpatialBarrierProposalInput& input,const Spa
 void clearWorldMutationProposal(PendingBarrierProposal&);
 int spatialIntentStageWorld(const SpatialWorldProposalInput& input,const SpatialStaticMutation* shapes,int count,bool requireRetained,bool checkBodies){
   if(input.kind<2)return -1;
-  const int result=stageWorldMutationBoundary(shapes,count,0,checkBodies);if(result!=1)return result;
+  const int result=stageWorldMutationBoundary(shapes,count,{},checkBodies);if(result!=1)return result;
   auto& p=state().barrierProposal;
   if(requireRetained&&(!p.retainsRoutes||!p.routeEffects.empty()||!p.gateEffects.empty())){clearWorldMutationProposal(p);return 0;}
   // A shift change can wait for a safe stopping point. A peer delivering
@@ -3532,53 +3532,68 @@ int takeSolidWallShieldExpiry(double session,double ticket,double end,SpatialWor
     if(wall==s.targets.end()||wall->second.kind!=3||wall->second.status!=2||wall->second.hp!=0||
        !solidWallRuinCivilCohortCurrent(s,owner,end))return -2;
   }
-  input={4,0,{},{shield.polygon},std::nullopt,true};
+  input={4,0,{},{shield.polygon},{},true};
   owners=std::move(p.worldInput.integers);
   owners.push_back(shield.polygon);
   clearWorldMutationProposal(p);
   return 1;
 }
 int spatialIntentStageShieldCrop(const SpatialWorldProposalInput& input,const SpatialStaticMutation* shape,
-    const SpatialShieldCropRoute& crop){
-  auto& s=state();
-  const bool expiry=input.kind==4;
-  if((expiry?input.mode||!crop.protection||input.integers.size()!=1:input.kind!=3||input.mode!=1||!shape)||
-     !s.executionEnabled||!integer(crop.actor)||
-     !integer(crop.body)||!integer(crop.slot,true)||crop.slot>=s.routeSlots.size()||!integer(crop.generation)||
-     !integer(crop.assignment)||!integer(crop.ticket)||s.reservedBodies.size()!=1||spatial_body_count()!=1)return -2;
-  const auto it=s.activeIntents.find(uint64_t(crop.actor));
-  if(it==s.activeIntents.end())return -2;
-  const auto& intent=it->second;
-  const auto& slot=s.routeSlots[size_t(crop.slot)];
-  const auto& binding=slot.animalRouteBinding;
-  if(!intent.animal||intent.retreat||intent.animalStrike||!intent.approachKnown||!intent.lease||
-     intent.state!=PlanningState::RouteActive||intent.slot!=crop.slot||intent.generation!=crop.generation||
-     !binding||binding->source->attackCenter||binding->source->attackGateMechanism||binding->actual.ticket!=crop.ticket||
-     binding->assignmentSequence!=crop.assignment||slot.reservationBody!=crop.body||
-     (!expiry&&slot.executionPose[6])||!slot.hasExecution||!executionBindingCoherent(s,uint64_t(crop.body),intent.slot))return -2;
-  if(crop.protection){
-    const auto [x,z,radius]=*crop.protection;
-    const auto& source=*binding->source;
-    const bool footprint=expiry?source.shieldPolygon==input.integers[0]&&
-      spatialShieldFootprintCurrent(source.shieldPolygon,x,z,radius):
-      spatialShieldFootprintMatches(shape->xy,shape->count,x,z,radius);
-    if(!footprint||
-       std::hypot(source.targetX-x,source.targetZ-z)>radius)return -2;
+    const SpatialShieldCropRoute* owner,const std::array<double,3>* area){
+  auto& s=state();const bool expiry=input.kind==4;
+  if(owner&&owner->protection)area=&*owner->protection;
+  // Pending proposals have no execution yet. Their source is verified
+  // below without treating them as a reservation.
+  if((!s.executionEnabled&&(owner||!s.reservedBodies.empty()))||(expiry?input.mode||!area||input.integers.size()!=1:input.kind!=3||input.mode!=1||!shape))return -2;
+  if(area){
+    const auto [x,z,r]=*area;
+    if(!(expiry?spatialShieldFootprintCurrent(input.integers[0],x,z,r):spatialShieldFootprintMatches(shape->xy,shape->count,x,z,r)))return -2;
   }
-  // A covered crop changes interaction point even when the swept route has
-  // enough geometric clearance. Use its exact assignment in the same stop.
-  const int result=stageWorldMutationBoundary(shape,expiry?0:1,crop.protection?it->first:0);
+  std::set<uint64_t> covered;
+  std::vector<SpatialShieldCropStop> stops;
+  bool matched=!owner;
+  for(const auto& [actor,intent]:s.activeIntents){
+    if(!intent.animal||intent.retreat||intent.animalStrike||!intent.approachKnown||!intent.lease||
+       intent.slot>=s.routeSlots.size())continue;
+    const auto& route=s.routeSlots[intent.slot];const auto& b=route.animalRouteBinding;
+    const auto& q=b?b->source:intent.animalRouteRequest;
+    if(!q||q->attackCenter||q->attackGateMechanism||q->wallBarrier)continue;
+    const bool contact=area&&(expiry?q->shieldPolygon==input.integers[0]:
+      std::hypot(q->targetX-(*area)[0],q->targetZ-(*area)[1])<=(*area)[2]);
+    if(owner&&actor==owner->actor){
+      if(!b||intent.state!=PlanningState::RouteActive||intent.slot!=owner->slot||intent.generation!=owner->generation||
+        b->actual.ticket!=owner->ticket||b->assignmentSequence!=owner->assignment||route.reservationBody!=owner->body||
+        !route.hasExecution||(!expiry&&route.executionPose[6])||!executionBindingCoherent(s,route.reservationBody,intent.slot)||
+        (area&&!contact))return -2;
+      matched=true;
+    }
+    if(!contact)continue;
+    if(b)covered.insert(actor);
+    else{
+      // An unaccepted request owns a pose, but no reservation or route ticket.
+      if(owner||!animalRouteRequestCurrent(s,intent,true))return -2;
+      stops.push_back({{double(actor),double(q->body),double(intent.slot),double(intent.generation),
+        double(intent.assignmentSequence),0,*area},s.effectiveTime,q->x,q->z,q->heading,q->phase,q->entering,double(q->sequence)});
+    }
+  }
+  if(!matched)return -2;
+  const int result=stageWorldMutationBoundary(shape,expiry?0:1,covered);
   if(result!=1)return result;
-  auto& p=s.barrierProposal;
-  p.kind=input.kind;p.worldInput=input;
-  const auto& rows=p.routeEffects;
-  if(!p.gateEffects.empty()||(!p.retainsRoutes&&(rows.size()!=26||rows[0]!=crop.actor||
-      rows[1]!=crop.assignment||rows[2]!=crop.slot||rows[3]!=crop.generation||rows[4]!=crop.body||
-      rows[5]!=double(int(PlanningState::NeedsPlan))||rows[6]!=p.at||rows[7]!=0))){
-    clearWorldMutationProposal(p);return -2;
+  auto& p=s.barrierProposal;const auto& rows=p.routeEffects;
+  auto cancel=[&](){clearWorldMutationProposal(p);return -2;};
+  if(!p.gateEffects.empty()||(owner&&rows.size()>26))return cancel();
+  for(size_t i=0;i<rows.size();i+=26){
+    auto actor=uint64_t(rows[i]);
+    const auto& route=s.routeSlots[size_t(rows[i+2])];const auto& b=route.animalRouteBinding;
+    if(!b||!b->source||b->source->attackCenter||b->source->attackGateMechanism||b->source->wallBarrier||
+       !executionBindingCoherent(s,route.reservationBody,uint32_t(rows[i+2]))||
+       b->source->target==0||b->assignmentSequence!=rows[i+1]||!route.hasExecution||(!expiry&&route.executionPose[6])||
+       (owner&&actor!=owner->actor)||rows[i+5]!=double(int(PlanningState::NeedsPlan))||rows[i+6]!=p.at||rows[i+7]!=0)return cancel();
+    SpatialShieldCropRoute source{rows[i],rows[i+4],rows[i+2],rows[i+3],rows[i+1],double(b->actual.ticket)};
+    if(covered.count(actor))source.protection=*area;
+    stops.push_back({source,p.at,rows[i+8],rows[i+9],rows[i+12],rows[i+11],route.executionPose[15]==1});
   }
-  if(!p.retainsRoutes)p.worldInput.shieldCrop=SpatialShieldCropStop{
-    crop,p.at,rows[8],rows[9],rows[12],rows[11],slot.executionPose[15]==1};
+  p.kind=input.kind;p.worldInput=input;p.worldInput.shieldCrops=std::move(stops);
   return 1;
 }
 int spatialIntentWorldProposalSnapshot(std::array<double,6>& out){
@@ -3762,7 +3777,7 @@ void nav_intent_reset(){
   if(!s.gates.empty())spatialGateSupportChanged();
   s.gates.clear();s.gateBodyActors.clear();s.gateInput.clear();s.gateResult.clear();
   cancelGateMotionProposal(s);s.gateMotionResult.fill(0);
-  s.barrierProposal=PendingBarrierProposal{};s.pendingShieldCropStop.reset();s.barrierProposalResult.fill(0);s.homeArrivalResult.fill(0);s.retiredCarryFlightHome.reset();s.retiredGateFlightHome.reset();s.restoredRefugeReturn={};s.gateRevision=0;s.worldMutationPreview=false;s.worldPreviewRetainsRoutes=true;s.worldPreviewStoppedRoutes.clear();
+  s.barrierProposal=PendingBarrierProposal{};s.pendingShieldCropStops.clear();s.barrierProposalResult.fill(0);s.homeArrivalResult.fill(0);s.retiredCarryFlightHome.reset();s.retiredGateFlightHome.reset();s.restoredRefugeReturn={};s.gateRevision=0;s.worldMutationPreview=false;s.worldPreviewRetainsRoutes=true;s.worldPreviewStoppedRoutes.clear();
   s.farmArrivalRequestResult.fill(0);s.farmArrivalRequestsResult.clear();s.farmArrivalRouteBindingResult.clear();s.farmArrivalExecutionResult.fill(0);
   s.homeRequestResult.fill(0);s.homeRequestsResult.clear();s.strollRequestResult.fill(0);s.strollRequestsResult.clear();s.strollFailedRestResult.fill(0);s.initialIdleRequestResult.fill(0);s.initialIdleRequestsResult.clear();s.initialIdleBodyBindingResult.clear();
   s.routeHoldResult.clear();s.routeKnotResult.clear();s.gateWaitSegments=0;

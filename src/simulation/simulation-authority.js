@@ -1089,7 +1089,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
    }finally{if(nativeBodies!==bodies)bodies.dispose();}
   }
   const guardianImpacts=new Map(),guardianExits=new WeakMap();
-  let guardianShieldExit=null;
+  let guardianShieldExit=null,reservedLanding=null;
   function soleGuardianImpact(){
    return game.raid?.animals.length===1?guardianImpacts.get(game.raid.animals[0]):null;
   }
@@ -1188,7 +1188,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
    // substep see it, and an acquired corridor can still veto the move.
    return wasm.spatial_animal_attack_segment_clear(from.x,from.z,to.x,to.z,animal.radius)===1&&
      nativeBodies.clear(animal.id,from,to,-1)&&
-     wasm.spatial_body_upsert(body,to.x,to.z,animal.radius,1,1)===1;
+     (reservedLanding===animal||wasm.spatial_body_upsert(body,to.x,to.z,animal.radius,1,1)===1);
   };
   nav.resumeNativeGuardianImpact=resumeNativeGuardianImpact;
   function admitReturningWorkers(event){
@@ -2727,8 +2727,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
       workers.length>0&&game.workers.length===workers.length&&
       workers.every((worker,index)=>game.workers[index]===worker&&motion[index]?.())));
     const raid=game.raid;
-    const retained=()=>game.raid===raid&&!raid.animals.some(a=>a.approachShieldId===spell.id);
-    const direct=raid&&presentation==='none'&&civilShieldPhysicsAvailable()&&retained();
+    const retained=()=>game.raid===raid&&raid.animals.every(a=>{
+      if(a.approachShieldId!==spell.id)return true;
+      const q=planner.nativeAnimalCropState(a.id);
+      return q?.body===nativeBodies.id(a.id)&&q.shieldPolygon===session.shieldPolygonId(spell.id)&&q.shieldContact?.id===spell.id;
+    });
+    const direct=raid&&presentation==='none'&&(civilShieldPhysicsAvailable()||guardianShieldWorldCurrent())&&retained();
     const stopped=raid&&!direct&&(qualifyAnimalCrop||ordinaryShieldRaid())?raid.animals[0]:null;
     const guardian=nativeGuardianImpactCurrent(game)?soleGuardianImpact():null;
     const guardianExit=!guardian&&stopped?currentGuardianExit(stopped.id):null;
@@ -2808,7 +2812,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
     };
     let terminalStrike=null;
     const cohortCurrent=()=>guardian?guardianCurrent():guardianExit?guardianExitCurrent():
-      (civilShieldPhysicsAvailable()||shieldSettledGuardianPhysics(stopped))&&
+      (civilShieldPhysicsAvailable()||direct&&guardianShieldWorldCurrent()||shieldSettledGuardianPhysics(stopped))&&
       (terminalStrike?completedImpact():subject?.()===true);
     if(closed||nativeStructurePreparation||!nativeProduction||presentation==='draw'&&(!nativeResourcePreparation||!nativeIntentControl)||
        !cohortCurrent()||
@@ -2901,6 +2905,18 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
         if(!workdayCut)return consume();
         if(owner.lossRequested||owner.controller.signal.aborted)return;
         owner.uncommitted=null;
+        if(guardianCut){
+          // This atomic step has one body and no concurrent corridor.
+          // Preserve the reserved revision through consumption, then
+          // publish the solved footprint before any successor can run.
+          const animal=guardian.animal;
+          reservedLanding=animal;
+          try{advanceBoundary();}finally{reservedLanding=null;}
+          const result=consume();
+          if(nativeBodies.publish(animal.id,{x:animal.x,z:animal.z,radius:animal.radius,kind:1,flags:1})!==guardian.interrupted.body)
+            throw Error('Guardian landing changed its body at Shield expiry');
+          return result;
+        }
         advanceBoundary();
         if(strikeCut&&!!terminalStrike!==(strikeCut.end>=strikeCut.strike.reference.endTime))
           throw Error('Shield expiry resolved a different crop strike');
@@ -5586,7 +5602,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
        options.allowShelteredWorldCut=()=>civilShieldPhysicsAvailable()&&
          nativeGateOwners.length===0&&session.core.wasm.spatial_body_count()===0;
      if(shieldDue&&(qualifyShieldExpiry||civilShieldClock||ordinaryShieldRaid()||
-        presentation==='none'&&nativeWorkerLifecycle&&nativeProduction&&civilShieldPhysicsAvailable()))
+        presentation==='none'&&nativeWorkerLifecycle&&nativeProduction&&(civilShieldPhysicsAvailable()||guardianShieldWorldCurrent())))
        options.expireShield=(spell,advanceToExpiry,{crossesCalendar,workdayEnd,shelteredWorkdayEnd,shelteredCut,shelteredDawn,end,duration,rate})=>{
          if(civilShieldClock&&workdayEnd&&game.workers.length===1){
            const worker=game.workers[0],cycle=worker.nativeRouteAdmission==='native-idle'&&planner.nativeIdleCycleBinding(worker.id);

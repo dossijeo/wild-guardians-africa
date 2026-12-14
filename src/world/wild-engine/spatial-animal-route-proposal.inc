@@ -197,21 +197,29 @@ EMSCRIPTEN_KEEPALIVE const float* nav_animal_pending_gate_points_ptr(double acto
 }
 // The last acquired source is captured only by a scoped Shield commit.
 // No route is assigned while its replacement is being planned or prepared.
-extern "C++" bool spatialIntentCaptureShieldCropStop(const SpatialShieldCropStop& stop){
- auto& s=state();const auto& c=stop.source;
- if(c.slot>=s.routeSlots.size()||s.effectiveTime!=stop.time)return false;
- const auto i=s.activeIntents.find(uint64_t(c.actor));
- if(i==s.activeIntents.end())return false;
- auto& intent=i->second;const auto& route=s.routeSlots[size_t(c.slot)];
- const auto& b=route.animalRouteBinding;
- if(s.pendingShieldCropStop||intent.stoppedShieldCrop||intent.slot!=c.slot||intent.generation!=c.generation||
-    !b||b->actual.ticket!=c.ticket||b->assignmentSequence!=c.assignment||
-    !executionBindingCoherent(s,uint64_t(c.body),intent.slot)||!route.hasExecution||
-    route.executionPose[0]!=stop.x||route.executionPose[1]!=stop.z||
-    route.executionPose[4]!=stop.yaw||route.executionPose[3]!=stop.phase||
-    (route.executionPose[15]==1)!=stop.running)return false;
-
- s.pendingShieldCropStop=StoppedShieldCrop{stop,0,b->source};return true;
+extern "C++" bool spatialIntentCaptureShieldCropStops(const std::vector<SpatialShieldCropStop>& stops){
+ auto& s=state();if(!s.pendingShieldCropStops.empty())return false;
+ std::vector<StoppedShieldCrop> captured;
+ for(const auto& stop:stops){
+  const auto& c=stop.source;const auto i=s.activeIntents.find(uint64_t(c.actor));
+  if(i==s.activeIntents.end()||c.slot>=s.routeSlots.size()||s.effectiveTime!=stop.time)return false;
+  auto& intent=i->second;const auto& route=s.routeSlots[size_t(c.slot)];
+  if(intent.slot!=c.slot||intent.generation!=c.generation||intent.assignmentSequence!=c.assignment)return false;
+  if(stop.request){
+    const auto& q=intent.animalRouteRequest;
+    if(!q||q->sequence!=stop.request||q->body!=c.body||!animalRouteRequestCurrent(s,intent))return false;
+    captured.push_back({stop,0,q});
+  }else{
+    const auto& b=route.animalRouteBinding;
+    if(!b||b->actual.ticket!=c.ticket||b->assignmentSequence!=c.assignment||
+       !executionBindingCoherent(s,uint64_t(c.body),intent.slot)||!route.hasExecution||
+       route.executionPose[0]!=stop.x||route.executionPose[1]!=stop.z||
+       route.executionPose[4]!=stop.yaw||route.executionPose[3]!=stop.phase||
+       (route.executionPose[15]==1)!=stop.running)return false;
+    captured.push_back({stop,0,b->source});
+  }
+ }
+ s.pendingShieldCropStops=std::move(captured);return true;
 }
 static bool stoppedShieldCropCurrent(const IntentState& s,const ActiveIntent& intent,const StoppedShieldCrop& hold){
  const auto& p=hold.stop;const auto& q=*hold.routeSource;SpatialBodyView b;
@@ -341,13 +349,19 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_retire_expired_shield_request(double actor,d
  s.entityRevision++;
  return 1;
 }
-extern "C++" void spatialIntentCompleteShieldCropStop(const SpatialShieldCropStop& stop,int polygon){
- auto& s=state();auto captured=std::exchange(s.pendingShieldCropStop,std::nullopt);
- if(!captured||polygon<=0)return;
- const auto i=s.activeIntents.find(uint64_t(stop.source.actor));
- if(i==s.activeIntents.end())return;
- captured->polygon=polygon;
- if(stoppedShieldCropCurrent(s,i->second,*captured))i->second.stoppedShieldCrop=std::move(captured);
+extern "C++" void spatialIntentCompleteShieldCropStops(int polygon){
+ auto& s=state();
+ auto captured=std::exchange(s.pendingShieldCropStops,{});
+ if(polygon<=0)return;
+ for(auto& hold:captured){
+   auto& intent=s.activeIntents.at(uint64_t(hold.stop.source.actor));
+   if(hold.stop.request){
+     releaseRoute(s,intent);
+     intent.state=PlanningState::NeedsPlan;
+   }
+   hold.polygon=polygon;
+   if(stoppedShieldCropCurrent(s,intent,hold))intent.stoppedShieldCrop=std::move(hold);
+ }
 }
 EMSCRIPTEN_KEEPALIVE int nav_animal_stopped_shield_crop(double actor){
  auto& s=state();if(!integer(actor))return 0;const auto i=s.activeIntents.find(uint64_t(actor));

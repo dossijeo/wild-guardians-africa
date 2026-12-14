@@ -3151,7 +3151,7 @@ EMSCRIPTEN_KEEPALIVE const double* spatial_world_resource_header_ptr(){return wo
 EMSCRIPTEN_KEEPALIVE const int32_t* spatial_world_resource_changes_ptr(){return worldResourcePublication?worldResourcePublication->changes.data():nullptr;}
 // 2â€“5 overlays; 6/7 residency; 8/9 props; 10 terrain; 11 pthread publication;
 // 12/24/25 explicitly stop a native Idle stroll/Farm arrival/Task route without changing world geometry.
-int stageWorldProposal(int kind,int mode,int floatCount,int intCount,bool captureResources,const SpatialShieldCropRoute* crop=nullptr,int fixedGateCount=0){
+int stageWorldProposal(int kind,int mode,int floatCount,int intCount,bool captureResources,const SpatialShieldCropRoute* crop=nullptr,int fixedGateCount=0,const std::array<double,3>* area=nullptr){
   if(captureResources&&kind<6&&kind!=2&&kind!=3&&kind!=4)return -2;
   // A solid prepared polygon needs a work-center owner. Its optional input
   // triples are the resident props suppressed by the same placement.
@@ -3227,7 +3227,7 @@ int stageWorldProposal(int kind,int mode,int floatCount,int intCount,bool captur
   }else if(kind==spatialVillageFoundationKind){
     if(!captureResources)return -1;
   }else return -1;
-  const SpatialWorldProposalInput input{kind,mode,f,ids,std::nullopt,fixedGateCount>0,fixedGateCount};
+  const SpatialWorldProposalInput input{kind,mode,f,ids,{},fixedGateCount>0,fixedGateCount};
   if(centerAddition&&intCount>1){
     auto replacement=removedProps();
     if(!appendResidentSuppressions(ids,1,replacement))return -1;
@@ -3241,7 +3241,7 @@ int stageWorldProposal(int kind,int mode,int floatCount,int intCount,bool captur
     if(result!=1)return 0;
   }
   const bool requireRetained=captureResources&&(kind>=2&&kind<=4||kind==spatialVillageFoundationKind);
-  const int staged=crop?spatialIntentStageShieldCrop(input,shapes.empty()?nullptr:&shapes.front(),*crop):
+  const int staged=(crop||area)?spatialIntentStageShieldCrop(input,shapes.empty()?nullptr:&shapes.front(),crop,area):
     spatialIntentStageWorld(input,kind<=5?shapes.data():nullptr,kind<=5?int(shapes.size()):-1,requireRetained,centerAddition);
   if(staged==1&&captureResources){
     std::array<double,6> identity{};
@@ -3286,6 +3286,11 @@ EMSCRIPTEN_KEEPALIVE int spatial_center_ruin_stage_wave(int center,int polygon,d
   return stageCenterRuinResources(center,polygon,0,0,0,0,0,0,0,end,true);
 }
 EMSCRIPTEN_KEEPALIVE int spatial_world_proposal_stage(int kind,int mode,int floatCount,int intCount){return stageWorldProposal(kind,mode,floatCount,intCount,false);}
+EMSCRIPTEN_KEEPALIVE int spatial_shield_contacts_stage_resources(int kind,int count,double x,double z,double radius){
+  if(kind!=3&&kind!=4)return -1;
+  const std::array<double,3> area{x,z,radius};
+  return stageWorldProposal(kind,kind==3,count,kind==4,true,nullptr,0,&area);
+}
 EMSCRIPTEN_KEEPALIVE int spatial_shield_crop_stage_resources(int count,double actor,double body,double slot,double generation,double assignment,double routeTicket){
   const SpatialShieldCropRoute crop{actor,body,slot,generation,assignment,routeTicket};
   return stageWorldProposal(3,1,count,0,true,&crop);
@@ -3312,7 +3317,7 @@ EMSCRIPTEN_KEEPALIVE int spatial_world_fixed_gate_inspect(int gateCount,int floa
 static int stageStaticBarrierRemoval(const std::array<int,3>& ids,int count,double wall=0,double end=0,double rate=1){
   // Removing an obstacle opens the graph. Retain every acquired route and
   // bind this exact removal to its prepared draw at the current world stamp.
-  const SpatialWorldProposalInput input{2,count,{},std::vector<int32_t>(ids.begin(),ids.begin()+count),std::nullopt,true};
+  const SpatialWorldProposalInput input{2,count,{},std::vector<int32_t>(ids.begin(),ids.begin()+count),{},true};
   const int staged=wall==0?spatialIntentStageWorld(input,nullptr,0,true):
     stageSolidWallRuin(input,wall,worldProposalFloatInput.data(),end,rate);
   if(staged!=1)return staged;
@@ -3346,7 +3351,7 @@ static int stageSolidWallRuins(int count,double end,std::optional<SpatialWallShi
   if(count<(shield?1:2)||count>1024||worldProposalIntInput.size()!=size_t(count)*3||
      worldProposalFloatInput.size()!=size_t(count)*6)return -1;
   std::vector<uint64_t> walls;
-  SpatialWorldProposalInput input{2,count,{}, {},std::nullopt,true};
+  SpatialWorldProposalInput input{2,count,{}, {},{},true};
   std::unordered_set<int> unique;
   for(int i=0;i<count;++i){
     const uint64_t wall=uint64_t(uint32_t(worldProposalIntInput[3*i]))|(uint64_t(uint32_t(worldProposalIntInput[3*i+1]))<<32);
@@ -3567,7 +3572,7 @@ int commitWorldProposal(double session,double ticket,double sequence,double time
   if(valid!=1)return valid;
   if(input.kind==spatialVillageFoundationKind&&!villagePrepared)return -2;
   if(input.kind==3&&!input.integers.empty()&&(!hasPrepared||worldResourcePreview->workCenter!=input.integers[0]))return -2;
-  if(input.shieldCrop&&!spatialIntentCaptureShieldCropStop(*input.shieldCrop))return -2;
+  if(!input.shieldCrops.empty()&&!spatialIntentCaptureShieldCropStops(input.shieldCrops))return -2;
   worldProposalResult.clear();
   if(!stopBound&&(input.kind==12||input.kind==24||input.kind==25))stopBinding={1,ticket,time,ticket,time};
   std::map<std::pair<int,int>,int> resources;
@@ -3578,7 +3583,7 @@ int commitWorldProposal(double session,double ticket,double sequence,double time
   } recording(resources);
   const int result=removalBound?spatialIntentCommitGateRemoval(session,ticket,sequence,time,clockSequence,preparedTicket,input,barrierBinding,applyWorldProposalInput):gateBound?spatialIntentCommitGateAddition(session,ticket,sequence,time,clockSequence,preparedTicket,nextBarrierId,input,barrierBinding,applyWorldProposalInput):applyWorldProposalInput(input);
 
-  if(input.shieldCrop)spatialIntentCompleteShieldCropStop(*input.shieldCrop,
+  if(!input.shieldCrops.empty())spatialIntentCompleteShieldCropStops(
     result!=1?0:input.kind==4?input.integers[0]:worldProposalResult.size()==1?worldProposalResult.front():0);
   if((gateBound||removalBound)&&result!=1)return result;
   if(result==1&&(removalBound||hasPrepared&&worldResourcePreview->staticBarrierRemoval))
@@ -3618,7 +3623,7 @@ EMSCRIPTEN_KEEPALIVE int spatial_solid_wall_ruin_batch_consume(double session,do
   int32_t proxy=0;
   const int valid=takeSolidWallRuinBatchStep(session,ticket,wall,end,proxy);
   if(valid!=1)return valid;
-  const SpatialWorldProposalInput input{2,1,{},{proxy},std::nullopt,true};
+  const SpatialWorldProposalInput input{2,1,{},{proxy},{},true};
   if(applyWorldProposalInput(input)!=1)return -6;
   worldProposalResult.clear();
   const int completed=finishSolidWallRuinBatchStep(worldProposalResult);
@@ -3652,7 +3657,7 @@ EMSCRIPTEN_KEEPALIVE int spatial_workday_shield_expiry_stage(int polygon,double 
     double actor,double body,double cycle,double end,double village,double homeX,double homeZ,double rate){
   const auto it=polygonIndex().byId.find(polygon);
   if(it==polygonIndex().byId.end()||it->second.passMask!=1)return -2;
-  const SpatialWorldProposalInput input{4,0,{}, {polygon},std::nullopt,true};
+  const SpatialWorldProposalInput input{4,0,{}, {polygon},{},true};
   const int status=stageWorkdayShieldExpiry(input,polygonMutation(it->second),{polygon,x,z,radius},actor,body,cycle,end,village,homeX,homeZ,rate);
   return publishReservedShieldExpiry(status);
 }
@@ -3660,7 +3665,7 @@ EMSCRIPTEN_KEEPALIVE int spatial_protected_strike_shield_expiry_stage(int polygo
     double actor,double body,double assignment,double strikeTicket,double attack,double end){
   const auto it=polygonIndex().byId.find(polygon);
   if(it==polygonIndex().byId.end()||it->second.passMask!=1)return -2;
-  const SpatialWorldProposalInput input{4,0,{}, {polygon},std::nullopt,true};
+  const SpatialWorldProposalInput input{4,0,{}, {polygon},{},true};
   const int status=stageProtectedStrikeShieldExpiry(input,polygonMutation(it->second),{polygon,x,z,radius},actor,body,assignment,strikeTicket,attack,end);
   return publishReservedShieldExpiry(status);
 }
@@ -3668,7 +3673,7 @@ EMSCRIPTEN_KEEPALIVE int spatial_guardian_shield_expiry_stage(int polygon,double
     double actor,double body,double revocation,double end){
   const auto it=polygonIndex().byId.find(polygon);
   if(it==polygonIndex().byId.end()||it->second.passMask!=1)return -2;
-  const SpatialWorldProposalInput input{4,0,{}, {polygon},std::nullopt,true};
+  const SpatialWorldProposalInput input{4,0,{}, {polygon},{},true};
   return publishReservedShieldExpiry(stageGuardianShieldExpiry(input,polygonMutation(it->second),
     {polygon,x,z,radius},actor,body,revocation,end));
 }

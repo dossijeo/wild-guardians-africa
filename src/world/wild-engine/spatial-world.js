@@ -236,9 +236,12 @@ export function createSpatialWorld(module,{exports:runtimeExports}={}){
     const overlay=h[4]===2||h[4]===3||h[4]===4;
     const workCenter=h[4]===3?wasm.spatial_world_proposal_center_owner?.(nativeSession,ticket)??0:0;
     if(h[0]!==1||h[1]!==nativeSession||h[2]!==ticket||h[3]!==effectiveTime||!Number.isSafeInteger(h[4])||(h[4]<6&&!overlay)||(h[4]>12&&!stop&&h[4]!==NATIVE_VILLAGE_FOUNDATION)||!Number.isSafeInteger(count)||count<0||count>32768)throw Error('Native proposal resource identity mismatch');
-    const cropStop=(h[4]===3||h[4]===4)&&shieldCrop&&retention===0&&routeEffects.rows.length===26&&
-    [shieldCrop.actorId,shieldCrop.assignmentSequence,shieldCrop.routeHandle.slot,shieldCrop.routeHandle.generation,shieldCrop.bodyId,0,effectiveTime,0]
-      .every((value,index)=>value===routeEffects.rows[index]);
+    const owners=Array.isArray(shieldCrop)?shieldCrop:shieldCrop?[shieldCrop]:[];
+    const cropStop=(h[4]===3||h[4]===4)&&retention===0&&routeEffects.rows.length>0&&
+      routeEffects.rows.length%26===0&&routeEffects.rows.length<=owners.length*26&&
+      routeEffects.rows.every((value,i)=>i%26||owners.some(c=>
+        [c.actorId,c.assignmentSequence,c.routeHandle.slot,c.routeHandle.generation,c.bodyId,0,effectiveTime,0]
+          .every((field,j)=>field===routeEffects.rows[i+j])));
     if(overlay&&(!workCenter&&count!==0||!cropStop&&(retention!==1||routeEffects.rows.length)||gateEffects.rows.length))throw Error('Native overlay preview cannot change terrain or route owners');
     if(stop&&(count!==0||retention!==0||!routeEffects.rows.length))throw Error('Native route stop lacks its body-only effects');
     const rows=Array.from(new Int32Array(wasm.memory.buffer,wasm.spatial_world_proposal_resource_changes_ptr(),count*3)),chunks=[],removed=[],seen=new Set();
