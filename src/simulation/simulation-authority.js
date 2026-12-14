@@ -333,10 +333,6 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
   const planner=createEventDrivenTaskPlanner(session,{presentation,nativeGuardianImpactCurrent,qualifyFarmFlee:qualifyFarmFlee||ordinaryRaidFlight||!!savedFlight||!!savedRefuge,carryRaidFlight:mixedFlight,nativeWorkerLifecycle,
     farmBirthControlFor:nativeEncounter?(...args)=>nativeFarmBirthContact?.controlEvent(...args):null,
     farmBirthWorkerFor:nativeEncounter?(state,animal,options)=>nativeFarmBirthContact?.workerFor(state,animal,options):null,
-    farmBirthStopFor:nativeEncounter?(state,worker)=>{
-     const owner=nativeFarmBirthContact?.waitingForStop(state);
-     return owner?.spawnPublished&&owner.worker===worker?owner:null;
-    }:null,
     qualifyRaidEncounter:nativeEncounter,repairFlightTicket:source=>{
     const repair=repairFlightProposal;
     return repair?.actorId===source.actorId&&repair.actionSequence===source.sourceSequence&&repair.targetId===source.targetId&&
@@ -371,7 +367,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
   nativeIntentControl=createNativeIntentControlCohort({observe:planner.observeNativeIntentControl,
     publicationOptions:{advanceDrawClock},onError:error=>onNativeIntentControlError?.(error)});
   const nav=createSpatialNavigationMovement(session,game);stopTasks=planner.observeTasks(game);stopWorld=planner.observeWorld(game);nav.intentTaskPlanner=planner;nav.raidEntryResident=(entry,radii)=>[...raidEntryChunks(entry,radii)].every(key=>loaded.has(key));if(raidWaitBindings!==null||savedWaitBindings!==null)restoreRaidWaitBindings(game,nav,raidWaitBindings??savedWaitBindings);
-  if(nativeEncounter)nav.nativeFarmBirthContact=nativeFarmBirthContact=createNativeFarmBirthContact({session,planner,nav,bodies:()=>nativeBodies});
+  // Pre-separation saves can already contain the result of an overlapping birth.
+  if(restoringFarmBirth)nav.nativeFarmBirthContact=nativeFarmBirthContact=createNativeFarmBirthContact({session,planner,nav});
   if((savedWorkerLifecycle===1||savedCropWave)&&game.workers.some(worker=>worker.status==='home'&&!planner.nativeWorkerHomeInactive(worker.id)))
    throw Error('Saved native worker is not inactive at home');
   function projectNativeGateLeaves(){
@@ -461,18 +458,16 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
    installNativeProduction();
   }
   function installNativeProduction(){
-   nativeProduction=createNativeIntentProduction({state:game,planner,presentation,terrainReady:()=>cropWaveTerrain().every(key=>loaded.has(key)),beforeDispatch:beforeNativeProductionDispatch,bodyId:id=>nativeBodies.id(id),getPublication:()=>nativeIntentControl,getResources:()=>nativeResourcePreparation,publicationSequence:()=>sequence,terrainManifest:()=>getTerrainManifest?.()??null,stationaryTaskNavigation:nav,restoreRuinedWall:restoreNativeRuinedWall,ruinedWallWakeKey:nativeRuinedWallWakeKey,recoverableCivilSuccessorSource:recoverableOrdinaryCivilSuccessorSource,recoverableTaskStartSource,recoverableDeliveryRestoreSource,recoverableStoppedHomeSource:exactStoppedHomeRecovery,recoverableEncounterFlightSource,recoverablePendingCivilHomeSource,recoverableNightHomeArrivalSource,recoverableCropWaveRequest,recoverCropWaveSubmission,recoverableGuardianExitSource:id=>currentGuardianExit(id)?.pending.requestSequence??null,recoverableShelteredClosedGateApproachSource,confirmFarmBirthStop:id=>nativeFarmBirthContact?.waitingForStop(game)?.worker.id===id,recoverFarmBirthStopSubmission,awaitingFarmBirthImpact:id=>nativeFarmBirthContact?.waitingForImpact(game,id)===true,canPrepareAnimal,onError:error=>onNativeIntentControlError?.(error)});
+   nativeProduction=createNativeIntentProduction({state:game,planner,presentation,terrainReady:()=>cropWaveTerrain().every(key=>loaded.has(key)),beforeDispatch:beforeNativeProductionDispatch,bodyId:id=>nativeBodies.id(id),getPublication:()=>nativeIntentControl,getResources:()=>nativeResourcePreparation,publicationSequence:()=>sequence,terrainManifest:()=>getTerrainManifest?.()??null,stationaryTaskNavigation:nav,restoreRuinedWall:restoreNativeRuinedWall,ruinedWallWakeKey:nativeRuinedWallWakeKey,recoverableCivilSuccessorSource:recoverableOrdinaryCivilSuccessorSource,recoverableTaskStartSource,recoverableDeliveryRestoreSource,recoverableStoppedHomeSource:exactStoppedHomeRecovery,recoverableEncounterFlightSource,recoverablePendingCivilHomeSource,recoverableNightHomeArrivalSource,recoverableCropWaveRequest,recoverCropWaveSubmission,recoverableGuardianExitSource:id=>currentGuardianExit(id)?.pending.requestSequence??null,recoverableShelteredClosedGateApproachSource,canPrepareAnimal,onError:error=>onNativeIntentControlError?.(error)});
   }
   let encounterFlightCut=null;
   function publishEncounterSpawn(){
    const cut=encounterFlightCut;
-   const contact=nativeFarmBirthContact?.publishSpawn(game);
-   if(!contact&&cut?.phase!=='spawn')return null;
-   if(!contact&&(game.elapsed!==cut.at||!currentEncounterFlight(cut)))throw Error('Encounter flight lost its spawn');
+   if(cut?.phase!=='spawn')return null;
+   if(game.elapsed!==cut.at||!currentEncounterFlight(cut))throw Error('Encounter flight lost its spawn');
    const clock=planner.nativeCausalClock();
    if(!clock||!['committed','unchanged'].includes(planner.commitNativeCausalClock({rate:clock.rate,paused:clock.paused}).status))
     throw Error('Encounter flight lacks its spawn clock');
-   if(contact)return contact;
    cut.phase='stop';
    return {version:1,kind:24,phase:'spawn',actorId:cut.workerActor,worldBoundary:cut.farm.worldBoundary};
   }
@@ -483,7 +478,6 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
    return {version:1,kind:motion.kind,phase:'farm-birth',actorId:Number(motion.actor.split('-').at(-1)),at:game.elapsed,worldBoundary};
   }
   function currentEncounterFlight(cut){
-   if(cut.overlap)return nativeFarmBirthContact?.waitingForStop(game)===cut.overlap;
    return game.raid===cut.raid&&game.elapsed===cut.at&&
     planner.nativeRaidFlightMember(game,cut.animal)===cut.worker&&
     planner.nativeAnimalCropState(cut.animal.id)?.requestSequence===cut.requestSequence;
@@ -546,40 +540,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
    if(cut?.phase!=='stop'||!cut.loss||!currentEncounterFlight(cut)||
       !sameNativeWorldBoundary(cut.loss.world,cut.farm.worldBoundary)||
       !sameNativeWorldBoundary(cut.loss.world,planner.nativeWorldResourceBoundary())||!encounterFarmMotorsCurrent(cut))return null;
-   if(cut.overlap){
-    const farm=planner.nativeFarmArrivalRouteExecution(cut.worker.id);
-    if(!farm||farm.arrived||farm.executedThrough!==cut.at||farm.binding.gateIds.length||
-       !sameNativeFarmArrivalRouteReference(farm.binding.reference,cut.farm)||
-       farm.yaw!==cut.worker.heading||farm.running!==cut.worker.running||
-       !['x','z','runPhase','walkPhase','carryPhase','runRemaining'].every(key=>farm[key]===cut.worker[key]))return null;
-    return {farm,birth:{version:1,workerActor:farm.actorId,animalActor:Number(cut.animal.id.slice(7)),
-      raidSpawnSequence:cut.spawn,at:cut.at,bodyId:farm.bodyId}};
-   }
    const source=planner.nativeRestoredFarmFlight();
    return source?.farm.actorId===cut.workerActor&&source.pending.requestSequence===cut.requestSequence?{
     ...source,birth:{version:1,workerActor:source.farm.actorId,animalActor:Number(cut.animal.id.slice(7)),
       raidSpawnSequence:cut.spawn,at:cut.birthAt??cut.at,bodyId:source.farm.bodyId}
    }:null;
-  }
-  function acquiredEncounterFarmStop(cut){
-   if(!cut?.overlap||!currentEncounterFlight(cut))return null;
-   const source=planner.stoppedFarmArrivalRecovery(cut.worker.id);
-   if(!source||source.reference.bodyId!==cut.farm.bodyId||source.held.executedThrough!==cut.at||
-      !sameNativeFarmArrivalRouteReference(source.held.sourceReference,cut.farm)||
-      !sameNativeWorldBoundary(source.reference.worldBoundary,planner.nativeWorldResourceBoundary()))return null;
-   return source;
-  }
-  function heldEncounterFarmStop(){
-   const cut=encounterFlightCut,source=cut?.loss?.stoppedFarm&&acquiredEncounterFarmStop(cut);
-   return source&&JSON.stringify(source)===JSON.stringify(cut.loss.stoppedFarm)?source:null;
-  }
-  function recoverFarmBirthStopSubmission(actorId,data,consumer,resources){
-   if(closed||consumer!==nativeIntentControl||resources!==nativeResourcePreparation)return false;
-   const cut=encounterFlightCut??overlappingEncounterFarm(),source=acquiredEncounterFarmStop(cut);
-   return !!source&&cut.worker.id===actorId&&
-     (cut.loss?.stoppedFarm||resources.retirementObserved()||consumer.connections().current?.drained)&&
-     sameNativeWorldBoundary(source.reference.worldBoundary,data?.worldBoundary)&&
-     JSON.stringify(source.proof)===JSON.stringify(data?.nativeFarmArrivalStopBinding);
   }
   function heldEncounterPendingHome(){
    const cut=encounterFlightCut;
@@ -647,7 +612,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
     const recovered=pendingRecoveredHomeSource(actorId);
     if(recovered)return JSON.stringify(recovered.home);
    }
-   const cut=encounterFlightCut??(kind==='farm-arrival-stop'?overlappingEncounterFarm()??gatedEncounterFarm():kind==='home-route'?gatedEncounterPendingHome():
+   const cut=encounterFlightCut??(kind==='farm-arrival-stop'?gatedEncounterFarm():kind==='home-route'?gatedEncounterPendingHome():
      kind==='animal-crop-route'?gatedEncounterApproach():null);
    if(!cut||!currentEncounterFlight(cut)||!sameNativeWorldBoundary(cut.loss?.world??planner.nativeWorldResourceBoundary(),planner.nativeWorldResourceBoundary()))return null;
    const {worker,animal,farm,spawn}=cut;
@@ -655,11 +620,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
     const stop=planner.nativeRaidFlightStopRequest(actorId);
     if(stop?.eventId===spawn&&stop.binding.reference.bodyId===farm.bodyId&&encounterFarmMotorsCurrent(cut)&&
        sameNativeWorldBoundary(stop.binding.reference.worldBoundary,farm.worldBoundary)){
-     const source=JSON.stringify(stop);
-     if(cut.overlap)cut.stopSource=source;
-     return source;
+     return JSON.stringify(stop);
     }
-    if(cut.overlap&&acquiredEncounterFarmStop(cut))return cut.stopSource??null;
    }
    if(cut.phase==='home'&&kind==='home-route'&&actorId===worker.id&&worker.nativeRouteAdmission==='pending-raid-flight-resources'){
     if(cut.gated){
@@ -676,12 +638,6 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
        sameNativeWorldBoundary(home.binding.reference.worldBoundary,planner.nativeWorldResourceBoundary()))return cut.requestSequence;
    }
    return null;
-  }
-  function overlappingEncounterFarm(){
-   const overlap=nativeFarmBirthContact?.waitingForStop(game);
-   if(!overlap?.spawnPublished)return null;
-   const {raid,worker,animal,spawn,farm,from:at}=overlap;
-   return overlap.recoveryCut??={overlap,phase:'stop',raid,worker,animal,spawn,at,farm,workerActor:farm.actorId};
   }
   async function waitEncounterFlightReadiness(cut,actorId){
    cut.waitingActive=nativeProduction.status().active;
@@ -706,16 +662,16 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
    if(source==null||active.source!==undefined&&active.source!==source)return null;
    if(!Number.isSafeInteger(lossHoldId)||lossHoldId<1||cut.loss)
     return Promise.reject(Error('Invalid encounter flight loss hold'));
-   if(cut.gated||cut.overlap)encounterFlightCut=cut;
+   if(cut.gated)encounterFlightCut=cut;
    const pendingAdvance=cut.pendingAdvance;
    const resources=nativeResourcePreparation,consumer=nativeIntentControl;
-   const loss={id:lossHoldId,active,source,world:planner.nativeWorldResourceBoundary(),stoppedFarm:acquiredEncounterFarmStop(cut)};
+   const loss={id:lossHoldId,active,source,world:planner.nativeWorldResourceBoundary()};
    cut.loss=loss;
    loss.retirement=Promise.all([nativeProduction.quiesce({cancelEncounterFlightPreparation:true}),
     resources.settleForRecovery({waitForRetirement:true}),consumer.waitForTerminalDraw()]).then(([receipt,callback])=>{
     if(closed||!callback.terminal||!callback.callbacksSettled||!currentEncounterFlight(cut)||
        !sameNativeWorldBoundary(loss.world,consumer.connections().current?.worldBoundary)||
-       recoverableEncounterFlightSource(active.kind,active.actorId)!==source||loss.stoppedFarm&&!heldEncounterFarmStop()||
+       recoverableEncounterFlightSource(active.kind,active.actorId)!==source||
        !nativeProduction.isQuiesced(receipt))throw Error('Retirement changed the native encounter flight cut');
     return receipt;
    });
@@ -893,13 +849,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
    const originClear=desertCenter||carryCrop?session.core.wasm.nav_flight_center_origin_clear:session.core.wasm.nav_flight_crop_origin_clear;
    if(!seq)return;
    const clearance=movingHome?1:originClear?.(session.core.wasm.nav_intent_session(),Number(worker.id.split('-').at(-1)),seq,animal.x,animal.z,animal.radius);
-   if(clearance!==1){
-    // The usual route cannot start inside the worker. Stop retains that body
-    // until Game applies the original overlapping contact in the next substep.
-    if(clearance===0&&nativeWorkerLifecycle&&desertCenter&&!movingHome&&!nativeGateOwners.length&&stopRequest&&!stopRequest.task&&!stopRequest.stroll)
-     nativeFarmBirthContact?.retain(game,worker,animal,raidSpawnSequence,stopRequest.binding.reference);
-    return;
-   }
+   if(clearance!==1)return;
    const paceCenter=game.structures.find(operational);
    if(!paceCenter)return;
    const body=nativeBodies.publish(animal.id,{x:animal.x,z:animal.z,radius:animal.radius,kind:1,flags:1});
@@ -915,7 +865,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
      if(newFlightTerrain&&selected.target===movingHomeTarget?.target)
       for(const key of newFlightTerrain)nav.raidConnectivityDemand.delete(key);
      assignRaidTarget(game,animal,selected,nav);
-     if(nativeEncounter&&nativeWorkerLifecycle&&desertCenter&&!movingHome&&!nativeGateOwners.length&&
+     // Only the opt-in paired renderer needs publications between these intents.
+     // Independent play drains them in settleStep, letting a blocked actor wait.
+     if(presentation==='draw'&&nativeEncounter&&nativeWorkerLifecycle&&desertCenter&&!movingHome&&!nativeGateOwners.length&&
         stopRequest&&!stopRequest.task&&!stopRequest.stroll&&worker.nativeRouteAdmission==='pending-farm-flight-stop'&&
         selected.target.kind==='center'&&worker.hits===0&&nativeFarmFlightUsesBirthCut(game,animal)){
       const farm=stopRequest.binding.reference,requestSequence=planner.nativeAnimalCropState(animal.id)?.requestSequence;
@@ -4398,8 +4350,6 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
 
     const farm=heldEncounterFarm();
     if(farm)return {kind:23,actorId:farm.farm.actorId};
-    const stoppedFarm=heldEncounterFarmStop();
-    if(stoppedFarm)return {kind:24,actorId:stoppedFarm.reference.actorId};
     const pending=heldEncounterPendingHome();
     if(pending)return {version:2,pendingFlight:true,members:[]};
     const flight=heldEncounterApproach();
@@ -4588,13 +4538,6 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
       const farm=route.kind===23&&heldEncounterFarm();
       if(farm)return farm.farm.actorId===route.actorId?{executions:[farm.farm],pendingApproach:farm.pending,flightFarm:farm.birth}:null;
       const execution=recoveryExecution(route);
-      const stoppedFarm=route.kind===24&&heldEncounterFarmStop();
-      if(stoppedFarm){
-        const cut=encounterFlightCut;
-        if(!execution||route.actorId!==cut.workerActor)return null;
-        return {executions:[execution],flightFarm:{version:1,workerActor:cut.workerActor,
-          animalActor:Number(cut.animal.id.slice(7)),raidSpawnSequence:cut.spawn,at:cut.at,bodyId:execution.bodyId}};
-      }
       if(route.nightHomeAt!==undefined||nightHomeLoss)return execution&&route.kind===18&&nightHomeLossCurrent(nightHomeLoss)&&
         execution.actorId===nightHomeLoss.execution.actorId&&route.nightHomeAt===nightHomeLoss.at?
         {executions:[execution],nightHomeAt:nightHomeLoss.at}:null;
@@ -4725,7 +4668,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
 
     async terminalWorkerRoute({lossHoldId=null}={}){
       if(nativeProduction?.status().phase!=='suspended')return null;
-      if(encounterFlightCut?.overlap&&encounterFlightCut.loss.id!==lossHoldId)throw Error('Exact encounter flight loss hold required');
+      if(encounterFlightCut?.loss&&encounterFlightCut.loss.id!==lossHoldId)throw Error('Exact encounter flight loss hold required');
       if(encounterRecoveryLoss&&encounterRecoveryLoss.id!==lossHoldId)throw Error('Exact encounter recovery hold required');
       if(recoveredHomeLoss&&recoveredHomeLoss.id!==lossHoldId)throw Error('Exact recovered Home loss hold required');
       if(retainedShieldStrikeLoss&&retainedShieldStrikeLoss.holdId!==lossHoldId)throw Error('Exact retained Shield strike loss hold required');
@@ -4842,7 +4785,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
         if(pending&&(active.source===undefined||active.source===JSON.stringify(pending.home)))
           return retireRecoveredHome(active,pending,lossHoldId);
       }
-      const flight=forLostDraw&&(encounterFlightCut??overlappingEncounterFarm()??gatedEncounterFarm()??gatedEncounterPendingHome()??gatedEncounterApproach());
+      const flight=forLostDraw&&(encounterFlightCut??gatedEncounterFarm()??gatedEncounterPendingHome()??gatedEncounterApproach());
       if(flight){
         const hold=quiesceEncounterFlight(flight,lossHoldId);
         if(hold)return hold;
@@ -5089,8 +5032,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
     resumeNativeIntentProduction(receipt){
 
       const flightLoss=encounterFlightCut?.loss;
-      const stoppedBirth=flightLoss?.stoppedFarm&&heldEncounterFarmStop();
-      if(flightLoss&&(flightLoss.receipt!==receipt||!flightLoss.replacementProved||!(stoppedBirth||heldEncounterFarm()||heldEncounterApproach()||heldEncounterPendingHome())||
+      if(flightLoss&&(flightLoss.receipt!==receipt||!flightLoss.replacementProved||!(heldEncounterFarm()||heldEncounterApproach()||heldEncounterPendingHome())||
          nativeResourcePreparation?.status().phase!=='running'||nativeIntentControl.connections().current?.closed!==false))
         throw Error('Replacement has not submitted the held encounter flight');
       if(closed)throw Error('Simulation authority is closed');
@@ -5147,12 +5089,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
         // Hosted replays the interrupted substep before admitting the next
         // graphical action. Do not start Strike27 against the old world here.
         if(carryRaidLoss?.acquired)finishCarryRaidAnimal(carryRaidLoss);
-        if(stoppedBirth&&!planner.finishRecoveredRaidFarmStop(stoppedBirth))throw Error('Recovered Farm stop lost its pending refuge');
         const replannedStoppedTask=stoppedGateTask&&!stoppedGateTask.committed&&replanStructureTasks(stoppedGateTask.owner);
         if(replannedStoppedTask)stoppedTaskProjectionUnpublished=true;
         // The replacement still displays Stop25. The next publication must
         // establish the pending Task14 before its rig can prepare that route.
-        const resumed=nativeProduction.resume(receipt,{deferWake:!!replannedStoppedTask||!!carryRaidLoss||!!stoppedBirth||
+        const resumed=nativeProduction.resume(receipt,{deferWake:!!replannedStoppedTask||!!carryRaidLoss||
           owner===centerRuinAdvance&&!!owner&&!owner.uncommitted?.pendingApproach});
         if(resumed&&stoppedGateTask)stoppedGateTaskLoss=null;
         if(resumed&&owner)encounterDraftAdvance=centerRuinAdvance=null;
@@ -5169,7 +5110,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
         if(resumed&&gatedRefugeHold)gatedRefugeHold=null;
         if(resumed&&carryRaidLoss)carryRaidLoss=null;
         if(resumed&&flightLoss){
-          if(encounterFlightCut.gated||encounterFlightCut.overlap)encounterFlightCut=null;
+          if(encounterFlightCut.gated)encounterFlightCut=null;
           else encounterFlightCut.loss=null;
         }
         return resumed;
@@ -5195,7 +5136,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
     },
     async attachHeldWorkerRoute(port,transportSession,holdId,receipt,route){
       if(!Number.isSafeInteger(holdId)||holdId<1||closed||nativeProduction?.status().phase!=='suspended'||
-         encounterFlightCut?.overlap&&(encounterFlightCut.loss.id!==holdId||encounterFlightCut.loss.receipt!==receipt)||
+         encounterFlightCut?.loss&&(encounterFlightCut.loss.id!==holdId||encounterFlightCut.loss.receipt!==receipt)||
          retainedShieldStrikeLoss&&(retainedShieldStrikeLoss.holdId!==holdId||retainedShieldStrikeLoss.receipt!==receipt||(retainedShieldStrikeLoss.completed?!route.cropWave:route.retainedShieldStrike!==true))||
          shelteredShieldLoss&&(shelteredShieldLoss.holdId!==holdId||shelteredShieldLoss.receipt!==receipt||route.pendingWorkers!==true)||
          fixedGateLoss&&(fixedGateLoss.holdId!==holdId||fixedGateLoss.receipt!==receipt||
@@ -5435,11 +5376,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
        const cut=encounterFlightCut,waiting=heldEncounterApproach(),pending=heldEncounterPendingHome();
 
        const farm=heldEncounterFarm();
-       const stoppedFarm=heldEncounterFarmStop();
        const exact=farm&&route.kind===23&&route.actorId===farm.farm.actorId&&
          sameNativeFarmArrivalRouteAttestation(live.executions[0]?.binding,farm.farm.binding)||
-         stoppedFarm&&route.kind===24&&route.actorId===stoppedFarm.reference.actorId&&
-         nativeWorkerRouteRecoveryProfile(24).sameAttestation(live.executions[0]?.binding,stoppedFarm)||
          waiting&&route.kind===18&&route.actorId===waiting.home.actorId&&
          sameNativeHomeRouteAttestation(live.executions[0]?.binding,waiting.home.binding)||
          pending&&route.pendingFlight&&samePendingFlightRecovery(pending,live.pendingFlight);
@@ -5526,7 +5464,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
     if(centerRuinSubmission&&command.kind!=='snapshot')return centerRuinSubmission.presentation.then(()=>authority.execute(command));
     // The committed crop packet includes current peers. A tick could finish
     // one of them before Draw samples this acquisition and invalidate it.
-    const submitted=command.kind==='advance'&&!overlappingEncounterFarm()&&nativeProduction?.awaitingPresentation();
+    const submitted=command.kind==='advance'&&nativeProduction?.awaitingPresentation();
     if(submitted)return submitted.then(()=>authority.execute(command));
     const homeAtNight=command.kind==='advance'&&!game.pauses.length&&nightHomeEndpoint();
     const pendingNightHome=homeAtNight&&publishedNightHomeCurrent(game.workers[0],homeAtNight)?nightHomeRecoveryOwner(homeAtNight):null;
@@ -5753,25 +5691,6 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
        {worker:restoredHomeAtSavedCut,flight:openingFlight,resources:nativeResourcePreparation,consumer:nativeIntentControl}:null;
      const runSteps=first=>{
        if(restoringFarmFlight||restoringCivilFarm||restoringFarmBirth){stepsExecuted=0;return;}
-       const contact=nativeFarmBirthContact?.waitingForStop(game);
-       if(contact&&!game.pauses.length){
-        const cut=overlappingEncounterFarm();
-        if(cut){flightOwner=cut;cut.waitingActive=nativeProduction.status().active;}
-        const pending=nativeProduction.wake(contact.worker.id);
-        if(cut)cut.waitingActive??=nativeProduction.status().active;
-        return pending.then(async result=>{
-         if(result?.status==='retrying-preparation'&&nativeFarmBirthContact.waitingForStop(game)===contact)return runSteps(first);
-         if(cut&&result?.status==='cancelled'){
-           const motion=await encounterFlightLossBoundary(cut);
-           stepsExecuted=0;
-           pendingFlightRecoveryCut={...motion.encounterFlightLoss,remainingSeconds:command.seconds};
-           return;
-         }
-         if(result?.status!=='committed'||!nativeFarmBirthContact.ready(game))
-           throw Error('Farm birth requires its exact native Stop before contact');
-         return runSteps(first);
-        });
-       }
        const motion=nativeFarmBirthContact?.pendingMotion(game);
        if(motion&&!game.pauses.length)return nativeProduction.wake(motion.actor).then(result=>{
          const next=nativeFarmBirthContact.pendingMotion(game);

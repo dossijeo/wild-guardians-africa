@@ -5,7 +5,7 @@ import {copyNativeShieldWorld,sameNativeShieldWorld} from '../world/native-shiel
 import {terrainStopProposalProtocol,hasOtherTerrainStopField} from '../simulation/terrain-stop-reservation.js';
 import {sameNativeWorldBoundary} from '../world/native-world-boundary.js';
 import {copyNativeGateMotionResources,matchesNativeGateMotionSubmission} from '../world/native-gate-motion-resources.js';
-import {matchesCarryStopSubmission,matchesFarmStopSubmission,nativeFarmArrivalStopCodec,nativeTaskRouteStopCodec} from '../world/native-worker-route-stop-codec.js';
+import {matchesCarryStopSubmission,nativeTaskRouteStopCodec} from '../world/native-worker-route-stop-codec.js';
 
 const prepareKinds=new Set(['prepareNativeShieldGeometry','prepareNativeAnimalCropRouteResources','prepareNativeAnimalCropStrikeResources','prepareNativeFarmArrivalResources','prepareNativeIdleStrollResources','prepareNativeGateResources','prepareNativeBarrierAdditionResources','prepareNativeResumeResources','prepareNativeTaskStartResources','prepareNativeTaskActionResources','prepareNativeTaskConsequenceResources','prepareNativeTaskSettlementResources','prepareNativeInitialIdleBodyResources','prepareNativeIdleCycleResources','prepareNativeHomeRouteResources','prepareNativeHomeArrivalResources']);
 const refreshKinds=new Set(['refreshNativeAnimalCropRouteResources','refreshNativeAnimalCropStrikeResources','invalidateNativeAnimalCropRouteResources','invalidateNativeAnimalCropStrikeResources','invalidateNativeFarmArrivalResources','refreshNativeFarmArrivalResources','invalidateNativeIdleStrollResources','refreshNativeIdleStrollResources','invalidateNativeResumeResources','refreshNativeResumeResources','invalidateNativeTaskStartResources','refreshNativeTaskStartResources','invalidateNativeTaskActionResources','refreshNativeTaskActionResources','invalidateNativeTaskConsequenceResources','refreshNativeTaskConsequenceResources','invalidateNativeTaskSettlementResources','invalidateNativeInitialIdleBodyResources','invalidateNativeIdleCycleResources','refreshNativeTaskSettlementResources','refreshNativeInitialIdleBodyResources','refreshNativeIdleCycleResources','invalidateNativeHomeRouteResources','refreshNativeHomeRouteResources','invalidateNativeHomeArrivalResources','refreshNativeHomeArrivalResources']);
@@ -19,7 +19,7 @@ export function createNativeResourcePreparationReceiver({prepare,isRunning,canFl
  function abortHandle(item){try{item.controller.abort();item.handle?.abort();}catch(cause){closed=true;const error=Error('Native resource cleanup failed: '+String(cause?.message??cause),{cause});onError(error);throw error;}}
  function cancel(){const old=entry;entry=null;if(old)abortHandle(old);}
  function accept(data){
-  if(!prepareKinds.has(data?.kind)&&!refreshKinds.has(data?.kind)&&!['captureNativeShieldResources','commitNativeGateResources','commitEncounterRetreatResources','commitGateMotionWithSubmission','commitCropMotionWithSubmission','commitCenterRuinWithSubmission','commitCarryStopWithSubmission','commitFarmStopWithSubmission','commitShieldCompletionWithSubmission','abortNativeGateResources','flushNativeResources'].includes(data?.kind))return false;
+  if(!prepareKinds.has(data?.kind)&&!refreshKinds.has(data?.kind)&&!['captureNativeShieldResources','commitNativeGateResources','commitEncounterRetreatResources','commitGateMotionWithSubmission','commitCropMotionWithSubmission','commitCenterRuinWithSubmission','commitCarryStopWithSubmission','commitShieldCompletionWithSubmission','abortNativeGateResources','flushNativeResources'].includes(data?.kind))return false;
   if(!Number.isSafeInteger(data.id)||data.id<1)throw TypeError('Invalid native resource request');
   if(data.kind==='flushNativeResources'){
    // A retained failed renderer can drain the original endpoint while new
@@ -74,13 +74,7 @@ export function createNativeResourcePreparationReceiver({prepare,isRunning,canFl
         throw Error('Carry stop submission class mismatch');
       item.stopSubmission='Carry';
     }
-    if(data.confirmFarmStop!==undefined){
-      if(data.confirmFarmStop!==true||item.stop?.codec!==nativeFarmArrivalStopCodec||
-         item.encounter||item.cropMotion||item.gateMotion||item.confirmCenterRuin||item.stopSubmission)
-        throw Error('Farm stop submission class mismatch');
-      item.stopSubmission='Farm';
-    }
-    item.handle=await prepare(data.kind,data.resources,{...(item.encounter?{encounterRetreat:item.encounter}:{}),...(item.gateMotion?{confirmGateMotion:true}:{}),...(item.cropMotion?{confirmCropMotion:true}:{}),...(item.stopSubmission==='Farm'?{confirmFarmStop:true}:{}),signal:item.controller.signal,minSequence:data.minSequence,terrainManifest:data.terrainManifest,deferredStart:data.deferredStart,...(item.barrier?{nativeBarrierWallEntities:data.nativeBarrierWallEntities}:{})});
+    item.handle=await prepare(data.kind,data.resources,{...(item.encounter?{encounterRetreat:item.encounter}:{}),...(item.gateMotion?{confirmGateMotion:true}:{}),...(item.cropMotion?{confirmCropMotion:true}:{}),signal:item.controller.signal,minSequence:data.minSequence,terrainManifest:data.terrainManifest,deferredStart:data.deferredStart,...(item.barrier?{nativeBarrierWallEntities:data.nativeBarrierWallEntities}:{})});
     if(closed||item.controller.signal.aborted||entry!==item)throw new DOMException('Native gate preparation cancelled','AbortError');
     postMessage({kind:'nativeGateResourcesResult',id:data.id,result:item.geometry?{version:1,shieldGeometry:item.geometry}:receipt(item)});
    }catch(error){if(entry===item)entry=null;abortHandle(item);if(!closed&&isRunning())postMessage({kind:'nativeGateResourcesError',id:data.id,message:String(error?.message??error)});}finally{if(tracked)callbackFinished();}
@@ -125,7 +119,7 @@ export function createNativeResourcePreparationReceiver({prepare,isRunning,canFl
    if(!!item.gateMotion!==(data.kind==='commitGateMotionWithSubmission'))throw Error('Gate motor commit class mismatch');
    if(!!item.cropMotion!==(data.kind==='commitCropMotionWithSubmission'))throw Error('Crop submission commit class mismatch');
    if(!!item.confirmCenterRuin!==(data.kind==='commitCenterRuinWithSubmission'))throw Error('Center ruin submission commit class mismatch');
-   const stopClass=data.kind==='commitFarmStopWithSubmission'?'Farm':data.kind==='commitCarryStopWithSubmission'?'Carry':undefined;
+   const stopClass=data.kind==='commitCarryStopWithSubmission'?'Carry':undefined;
    if(item.stopSubmission!==stopClass)throw Error('Worker stop submission commit class mismatch');
    const shieldCompletion=shieldExpiryRequiresSubmission(item.workday);
    if(shieldCompletion!==(data.kind==='commitShieldCompletionWithSubmission'))throw Error('Shield completion commit class mismatch');
@@ -157,10 +151,8 @@ export function createNativeResourcePreparationReceiver({prepare,isRunning,canFl
     inflight++;onCommit();
     return Promise.race([item.handle.presented,cancelled]).then(draw=>{
       if(draw===null||closed)return;
-      const farm=item.stopSubmission==='Farm';
-      const matchesStop=farm?matchesFarmStopSubmission:matchesCarryStopSubmission;
-      const value=shieldCompletion?draw.shieldCompletionSubmission:stopped?(farm?draw.stoppedFarmSubmission:draw.stoppedCarrySubmission):item.confirmCenterRuin?draw.centerRuinSubmission:item.gateMotion?draw.gateMotionSubmission:draw.nativeSubmission;
-      if(draw.sequence!==sequence||(shieldCompletion?!matchesShieldCompletionSubmission(value,sequence,boundary):stopped?!matchesStop(value,sequence,stopped):item.confirmCenterRuin?!matchesCenterRuinSubmission(value,sequence,boundary):item.gateMotion?!matchesNativeGateMotionSubmission(value,item.gateMotion,sequence):
+      const value=shieldCompletion?draw.shieldCompletionSubmission:stopped?draw.stoppedCarrySubmission:item.confirmCenterRuin?draw.centerRuinSubmission:item.gateMotion?draw.gateMotionSubmission:draw.nativeSubmission;
+      if(draw.sequence!==sequence||(shieldCompletion?!matchesShieldCompletionSubmission(value,sequence,boundary):stopped?!matchesCarryStopSubmission(value,sequence,stopped):item.confirmCenterRuin?!matchesCenterRuinSubmission(value,sequence,boundary):item.gateMotion?!matchesNativeGateMotionSubmission(value,item.gateMotion,sequence):
          value?.version!==1||value.sequence!==sequence||value.assignment!==binding.assignmentSequence||
          value.elapsed!==boundary.effectiveTime||!sameNativeWorldBoundary(value.worldBoundary,boundary)))
         throw Error(item.gateMotion?'Draw did not submit the acquired gate motor packet':label+' draw did not submit the acquired packet');

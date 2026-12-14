@@ -31,6 +31,48 @@ async function simulation(snapshot,initial=savedNativeAuthorityOptions(snapshot)
  return {authority,dispatch:command=>executeWithDrawClock(authority,{...command,sequence:++sequence})};
 }
 
+for(const [x,hits,z=0,graze=false] of [[-15,2],[-14,3],[-13,4],[-16,2,.4],[-16,2,1,true],[-16,3,1,true]])
+test('a raid finds a clear entrance beside Farm ('+[x,z]+') and spends its '+hits+' hits without Draw',async t=>{
+ const {nativeFarmArrivalRouteFixture}=await import('./helpers/native-farm-arrival-route.js');
+ const {serialize}=await import('../src/persistence/snapshots.js');
+ const fixture=nativeFarmArrivalRouteFixture({peer:false});
+ const state=structuredClone(fixture.state);
+ fixture.close();
+ if(z)state.rng=3;
+ state.dayPlan={done:false,at:state.time+.8,group:['warthog'],actors:[{species:'warthog',hits}]};
+ const chunkKeys=Array.from({length:25},(_,i)=>[i%5-2,Math.floor(i/5)-2].join(','));
+ const {dispatch,authority}=await simulation(serialize(state),{nativeWorkerLifecycle:true,chunkKeys});
+ t.after(()=>authority.dispose());
+ await dispatch({kind:'setNavigationView',view:{bounds:[-48,-48,48,48],eye:{x,z},target:{x:z?-10:x+4,z:0}}});
+ const events=[];
+ let current;
+ for(let i=0;i<150;i++){
+  const result=await dispatch({...step,seconds:.02,steps:20});
+  current=JSON.parse(result.snapshot);
+  if(result.events.some(e=>e.type==='RaidSpawned')){
+   const [worker]=current.workers,[animal]=current.raid.animals;
+   assert(Math.hypot(worker.x-animal.spawn.x,worker.z-animal.spawn.z)>animal.radius+1.1);
+  }
+  events.push(...result.events);
+  if(result.events.some(e=>e.type==='RaidEnded'))break;
+ }
+ for(const kind of ['RaidSpawned','RaidEnded'])assert.equal(events.filter(e=>e.type===kind).length,1);
+ const contacts=events.filter(e=>e.type==='WorkerHit');
+ assert.equal(contacts.length,Number(graze));
+ if(graze){
+  assert.equal(contacts[0].collision,false);
+  assert(contacts[0].simulationTime>events.find(e=>e.type==='RaidSpawned').simulationTime);
+  assert.equal(current.workers[0].hits,1);
+ }
+ assert(!events.some(e=>e.type==='WorkerIncapacitated'));
+ const strikes=events.filter(e=>e.type==='StructureHit');
+ assert.equal(strikes.length,hits-contacts.length);
+ const impacts=events.filter(e=>e.type==='AnimalLogicalHit');
+ assert.equal(impacts.length,strikes.length);
+ assert.equal(new Set(impacts.map(e=>e.attackId)).size,strikes.length);
+ assert.equal(state.structures[0].hp-current.structures[0].hp,20*strikes.length);
+});
+
 test('simulation without Draw runs whole batches through two ruins with no presentation or terrain publisher',async t=>{
  const solo=await simulation(disk('savanna-pressure-wait'));
  t.after(()=>solo.authority.dispose());

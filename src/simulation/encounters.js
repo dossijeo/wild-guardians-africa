@@ -35,8 +35,9 @@ export function pushWorker(animal,worker,metres,nav){
   return push.distance;
 }
 
+export const workerEncounterRange=radius=>radius+1.1;
 export function classifyWorkerEncounter(animal,worker,previous,continuing,alreadyHit){
-  const range=animal.radius+1.1,close=distance(animal,worker)<range;
+  const range=workerEncounterRange(animal.radius),close=distance(animal,worker)<range;
   const collision=sweptDistance(animal,worker,previous[animal.id],previous[worker.id])<animal.radius+.28;
   if(!close&&!collision)return null;
   if(continuing&&(!collision||alreadyHit)||animal.hitsRemaining<=0)

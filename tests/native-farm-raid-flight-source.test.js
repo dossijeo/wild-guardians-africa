@@ -6,7 +6,6 @@ import {nativeFarmArrivalRouteFixture} from './helpers/native-farm-arrival-route
 import {nativeProductionAuthority, untilProduction} from './helpers/native-production-authority.js';
 import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
-import {NATIVE_STOP_POSE_FIELDS} from '../src/world/native-worker-route-stop-codec.js';
 import {serialize,deserialize} from '../src/persistence/snapshots.js';
 import {confirmedStateSaveAvailable} from '../src/simulation/confirmed-live-state.js';
 import {readFileSync} from 'node:fs';
@@ -546,10 +545,10 @@ for(const blockedRefuge of [false,true])test(`the northern center corridor waits
   }
 });
 
-for(const {name,eye,origin,clear} of [
-  {name:'uses the clear Farm suffix inside its expanded bounds',eye:{x:-16,z:1.4},origin:{x:-19.01890775019956,z:2.104411808379897},clear:true},
-  {name:'ignores the retired Farm prefix',eye:{x:-16,z:1},origin:{x:-19.057821163879645,z:1.5096368606466077},clear:true},
-  {name:'keeps an overlapping origin outside the qualified cohort',eye:{x:-14,z:0},origin:{x:-17.1,z:0},clear:false},
+for(const {name,eye,origin} of [
+  {name:'uses the clear Farm suffix inside its expanded bounds',eye:{x:-16,z:1.4},origin:{x:-19.01890775019956,z:2.104411808379897}},
+  {name:'ignores the retired Farm prefix',eye:{x:-16,z:1},origin:{x:-19.057821163879645,z:1.5096368606466077}},
+  {name:'replaces an occupied origin with a clear entrance',eye:{x:-14,z:0},origin:null},
 ])test(`Desert raid birth ${name}`,async()=>{
   const {state,chunkKeys}=mixedDesertRaid();
   let stopReady,releaseStop;
@@ -563,16 +562,16 @@ for(const {name,eye,origin,clear} of [
     for(let i=0;i<30&&!next?.raid;i++){next=world.advance(.02);await world.present();}
     assert(next?.raid);
     const [animal]=next.raid.animals,[worker]=next.workers;
-    assert.deepEqual(animal.spawn,origin);
+    if(origin)assert.deepEqual(animal.spawn,origin);
+    else assert.notDeepEqual(animal.spawn,{x:-17.1,z:0});
     const gap=Math.hypot(worker.x-animal.x,worker.z-animal.z);
-    assert(clear?gap>animal.radius+1.1:gap<animal.radius+.28);
-    assert.equal(animal.targetId,clear?'structure-2':null);
+    assert(gap>animal.radius+.28);
+    assert.equal(animal.targetId,'structure-2');
     assert.equal(worker.nativeRouteAdmission,'pending-farm-flight-stop');
     assert(!world.records.some(record=>record.kind==='animal-crop-route'));
-    if(!clear)return;
     for(let i=0;i<4;i++){
       next=world.advance(.02);await world.present();
-      assert.deepEqual([next.raid.animals[0].x,next.raid.animals[0].z],[origin.x,origin.z]);
+      assert.deepEqual([next.raid.animals[0].x,next.raid.animals[0].z],[animal.spawn.x,animal.spawn.z]);
       assert.equal(next.workers[0].hits,0);
       assert.equal(next.workers[0].nativeRouteAdmission,'pending-farm-flight-stop');
       assert(!world.records.some(record=>record.kind==='animal-crop-route'));
@@ -586,8 +585,9 @@ for(const {name,eye,origin,clear} of [
   }
 });
 
-test('ordinary Desert holds the overlapping birth until Stop24 and publishes one native contact',async()=>{
+test('ordinary Desert stops Farm for an adjacent spawn without damaging a worker at birth',async()=>{
   const {state,chunkKeys}=mixedDesertRaid();
+  state.dayPlan.actors=[{species:'warthog',hits:2}];
   let stop,releaseStop,advance,settled=false;
   const retained=new Promise(resolve=>{releaseStop=resolve;});
   const world=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,emptyBeastPhysics:true,drawCropCohort:true,
@@ -605,8 +605,9 @@ test('ordinary Desert holds the overlapping birth until Stop24 and publishes one
     assert.equal(boundary.kind,24);
     assert.equal(boundary.phase,'spawn');
     assert.equal(spawn.simulationTime,birth.elapsed);
-    assert.deepEqual(animal.spawn,{x:-17.1,z:0});
-    assert.equal(animal.targetId,null);
+    const worker=world.snapshot().workers[0];
+    assert(Math.hypot(animal.spawn.x-worker.x,animal.spawn.z-worker.z)>animal.radius+.28);
+    assert.equal(animal.targetId,'structure-2');
     await untilProduction(world,()=>!!stop);
     assert.equal(world.snapshot().workers[0].hits,0);
     advance=Promise.resolve(world.command({kind:'advance',seconds:.02,steps:1,nightFastForward:false}));
@@ -621,23 +622,11 @@ test('ordinary Desert holds the overlapping birth until Stop24 and publishes one
       await world.host.idle();await new Promise(resolve=>setImmediate(resolve));
     }
     assert.equal(stop.committed,true);
-    assert.equal(settled,false);
-    assert.equal(world.host.inspect().nativeCausalClock.committedThrough,birth.elapsed);
     await untilProduction(world,()=>settled,{publish:false});
-    const contact=await advance;
-    const [hit]=contact.events.filter(event=>event.type==='WorkerHit');
-    assert.equal(contact.events.filter(event=>event.type==='WorkerHit').length,1);
-    assert.equal(hit.simulationTime,birth.elapsed+.02);
-    assert.equal(hit.animalId,animal.id);
-    assert.equal(hit.collision,true);
-    assert.equal(world.snapshot().workers[0].hits,1);
+    const result=await advance;
+    assert.equal(result.events.filter(event=>event.type==='WorkerHit').length,0);
+    assert.equal(world.snapshot().workers[0].hits,0);
     assert.equal(world.snapshot().raid.animals[0].targetId,'structure-2');
-    await untilProduction(world,()=>world.records.some(record=>record.kind==='animal-crop-route'&&record.committed));
-    const approach=world.records.find(record=>record.kind==='animal-crop-route');
-    await world.present();await approach.packet.presented;
-    const binding=world.host.inspect().nativeRouteFrame.bindings.find(row=>row.nativeAnimalCrop);
-    assert.equal(binding.nativeAnimalCrop.bodyId,2);
-    assert.equal(binding.relativeTime,0);
     assert.deepEqual(world.faults,[]);
   }finally{
     releaseStop();
@@ -648,6 +637,7 @@ test('ordinary Desert holds the overlapping birth until Stop24 and publishes one
 
 for(const committed of [false,true])test(`ordinary Desert recovers ${committed?'acquired Stop24 before its first draw':'Farm23 with Stop24 READY retained'}`,{timeout:30000},async()=>{
   const {state,chunkKeys}=mixedDesertRaid();
+  state.dayPlan.actors=[{species:'warthog',hits:2}];
   let stop,release,replacement,acquiredStop,attached=false;
   const ready=new Promise(resolve=>{release=resolve;});
   const world=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,emptyBeastPhysics:true,drawCropCohort:true,
@@ -673,6 +663,13 @@ for(const committed of [false,true])test(`ordinary Desert recovers ${committed?'
       assert.equal(stop.committed,true);
     }
     const advance=()=>world.command({kind:'advance',seconds:.02,steps:1,nightFastForward:false});
+    // Once Stop is acquired the worker is already waiting for Home, even
+    // when the renderer has not shown the stop yet.
+    if(committed){
+      const stopped=await advance();
+      assert.equal(stopped.elapsed,birth.elapsed);
+      assert.equal(stopped.centerMotionPublication.phase,'stopped');
+    }
     const interrupted=advance();
     interrupted.catch(()=>{});
     const holding=world.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:holdId});
@@ -689,33 +686,28 @@ for(const committed of [false,true])test(`ordinary Desert recovers ${committed?'
     assert(retired.terminal&&retired.callbacksSettled);
     await assert.rejects(world.authority.terminalWorkerRoute({lossHoldId:holdId+1}),/Exact encounter flight loss hold/);
     const route=await world.authority.terminalWorkerRoute({lossHoldId:holdId});
-    assert.deepEqual(route,{kind:committed?24:23,actorId:900011});
+    assert.deepEqual(route,committed?{version:2,pendingFlight:true,members:[]}:{kind:23,actorId:900011});
     replacement=await drawFixture({capabilities:{nativeFarmArrivalVersion:1,nativeFarmArrivalStopVersion:1,nativeFarmArrivalStopClockVersion:1,
-      nativeAnimalCropVersion:1,nativeWorkerRouteRecoveryVersion:1}},
+      nativeHomeRouteVersion:1,nativeHomeArrivalVersion:1,nativeAnimalCropVersion:1,nativeWorkerRouteRecoveryVersion:1}},
       {intentControl:{port:ports.port2,session:'production-control',recoveryHold:holdId}});
     const {recoveredWorkerRoute:source}=await world.authority.attachHeldWorkerRoute(ports.port1,'production-control',holdId,hold,route);
-    const stopBinding=source.resources.stoppedTaskBinding;
-    const {reference}=stopBinding??source.resources.nativeFarmArrivalBinding;
-    const boundary=reference.worldBoundary,epoch=boundary.effectiveTime;
+    const reference=source.execution?.binding.reference;
+    const boundary=reference?.worldBoundary??source.worldBoundary;
     assert.deepEqual(boundary,committed?acquiredStop:birth.centerMotionPublication.worldBoundary);
-    assert.equal(source.execution.executedThrough,birth.elapsed);
-    assert.equal(reference.bodyId,1);
     await assert.rejects(world.authority.checkHeldDraw(holdId,hold,route),/Missing submitted/);
-    let group;
-    if(stopBinding){
-      const {client}=replacement,buffer=client.device.createBuffer({size:48,usage:72});
-      client.device.queue.writeBuffer(buffer,0,new Float32Array(12));
-      const binding={epoch:reference.epoch,nativeStopped:reference.selector};
-      client.registerClockBinding(buffer,{...binding,byteOffset:0,semantic:'relative'});
-      ['age',...Object.keys(NATIVE_STOP_POSE_FIELDS)].forEach((stopField,i)=>
-        client.registerClockBinding(buffer,{...binding,byteOffset:4*(i+1),semantic:'stop-value',stopField}));
-      group=client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]});
-    }else replacement.client.registerClockBinding(replacement.buffer,{byteOffset:0,semantic:'relative',epoch,
-      resourceEnd:nativeClockResourceEnd(epoch,reference.endTime),nativeFarmArrival:reference});
-    const metadata={clock:{...world.clock,elapsed:birth.elapsed,safeUntil:birth.elapsed,paused:true,segments:[]},nativeWorldBoundary:boundary};
-    if(stopBinding)await assert.rejects(replacement.frame(0,{...metadata,nativeWorldBoundary:birth.centerMotionPublication.worldBoundary},[group]));
+    if(committed){
+      assert.equal(source.pendingFlight.home.bodyId,1);
+      assert.equal(source.pendingFlight.home.requestedAt,birth.elapsed);
+    }else{
+      assert.equal(source.execution.executedThrough,birth.elapsed);
+      assert.equal(reference.bodyId,1);
+      replacement.client.registerClockBinding(replacement.buffer,{byteOffset:0,semantic:'relative',epoch:boundary.effectiveTime,
+        resourceEnd:nativeClockResourceEnd(boundary.effectiveTime,reference.endTime),nativeFarmArrival:reference});
+    }
+    const metadata={clock:{...world.clock,elapsed:birth.elapsed,safeUntil:birth.elapsed,paused:true,segments:[]},nativeWorldBoundary:boundary,
+      ...(committed?{recoveredPendingFlight:source.pendingFlight}:{})};
     let presented=false;
-    const frame=replacement.frame(1,metadata,group?[group]:undefined);
+    const frame=replacement.frame(1,metadata);
     frame.then(()=>{presented=true;},()=>{presented=true;});
     for(let i=0;i<100&&!presented;i++){
       await flush();await replacement.host.idle();replacement.host.present();
@@ -724,43 +716,14 @@ for(const committed of [false,true])test(`ordinary Desert recovers ${committed?'
     await frame;
     const proof=await world.authority.checkHeldDraw(holdId,hold,route);
     assert.equal(proof.elapsed,birth.elapsed);
-    if(stopBinding){
-      assert.deepEqual(proof.bodyReference,stopBinding.bodyReference);
-      assert.equal(proof.projection.x,Math.fround(stopBinding.held.pose.x));
-      assert.equal(proof.projection.yaw,Math.fround(stopBinding.held.pose.yaw));
-    }
-    await world.attachRecoveredResources(replacement,group?{stoppedFarmGroups:[{selector:reference.selector,group}]}:undefined);
+    if(committed)assert.equal(proof.pendingFlight.home.bodyId,1);
+    await world.attachRecoveredResources(replacement);
     attached=true;
     assert(world.authority.resumeNativeIntentProduction(hold));
-    let obsoleteFrame;
-    if(committed){
-      const observed=await world.command({kind:'snapshot'});
-      assert.equal(observed.elapsed,birth.elapsed);
-      assert.equal(world.authority.nativeIntentProductionStatus().active,null);
-      obsoleteFrame=replacement.frame(2,metadata,[group]);
-      obsoleteFrame.catch(()=>{});
-      for(let i=0;i<100&&replacement.host.inspect().pendingSequence===null;i++){
-        await flush();await replacement.host.idle();
-      }
-      assert.equal(replacement.host.inspect().pendingSequence,proof.frameSequence+1);
-    }
-    let done=false;
     const resumed=advance();
-    resumed.then(()=>{done=true;},()=>{done=true;});
-    if(obsoleteFrame){
-      await resumed;
-      for(let i=0;i<100&&replacement.host.inspect().pendingSequence!==null;i++){
-        // The replacement control uses a MessagePort while Draw's RAF is held.
-        await new Promise(resolve=>setImmediate(resolve));await replacement.host.idle();
-      }
-      assert.notEqual(replacement.host.inspect().pendingSequence,proof.frameSequence+1);
-      await assert.rejects(obsoleteFrame,{code:'remote-frame-native-route-obsolete'});
-      assert.equal(replacement.host.inspect().activeSequence,proof.frameSequence);
-      await untilProduction(world,()=>world.records.some(row=>row.kind==='animal-crop-route'&&row.committed));
-    }else await untilProduction(world,()=>done,{publish:false});
-    const [hit,...duplicates]=(await resumed).events.filter(row=>row.type==='WorkerHit');
-    assert.equal(duplicates.length,0);
-    assert.equal(hit.simulationTime,birth.elapsed+.02);
+    await untilProduction(world,()=>world.records.some(row=>row.kind===(committed?'home-route':'farm-arrival-stop')&&row.committed),{publish:false});
+    assert(!(await resumed).events.some(row=>row.type==='WorkerHit'));
+    assert.equal(world.snapshot().workers[0].hits,0);
     const stops=world.records.filter(row=>row.kind==='farm-arrival-stop');
     if(committed)assert.deepEqual(stops,[stop]);
     else{
@@ -814,6 +777,7 @@ test('ordinary Desert keeps the northern animal at birth until the gated refuge 
       const state=JSON.parse(step.snapshot),[worker]=state.workers,animal=state.raid?.animals[0];
       if(worker.nativeRouteAdmission==='native-home'&&animal){
         activeHomeSamples++;
+        assert(worker.z>gate.z+worker.radius);
         assert.deepEqual({x:animal.x,z:animal.z},animal.spawn);
         assert.equal(animal.targetId,center.id);
         assert.equal(worker.hits,0);
@@ -827,7 +791,10 @@ test('ordinary Desert keeps the northern animal at birth until the gated refuge 
     const [farm,,home,arrival,approach]=commits;
     const admitted=home.data.nativeHomeRouteBinding,absence=arrival.data.nativeHomeArrivalBinding.reference;
     const march=approach.data.nativeAnimalCropRouteBinding.reference;
-    assert.deepEqual(admitted.gateIds,[gateId]);
+    assert.deepEqual(farm.data.nativeFarmArrivalBinding.gateIds,[gateId]);
+    const {pose,home:refuge}=admitted.reference.sourceRequest;
+    assert(pose.z>gate.z+pose.radius&&refuge.z>gate.z+pose.radius);
+    assert.deepEqual(admitted.gateIds,[]);
     assert.equal(admitted.reference.bodyId,farm.data.nativeFarmArrivalBinding.reference.bodyId);
     assert.equal(absence.bodyId,admitted.reference.bodyId);
     assert.equal(absence.sourceHome.assignmentSequence,admitted.assignmentSequence);

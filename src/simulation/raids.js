@@ -24,7 +24,7 @@ import {contractExpired} from './workforce.js';
 import {cancelIdle} from './idle.js';
 import {releaseTask,replaceTasks,notifyWorkerPlanningChange} from './tasks.js';
 import {rational,compare} from './money.js';
-import {updateWorkerEncounters} from './encounters.js';
+import {updateWorkerEncounters,workerEncounterRange} from './encounters.js';
 import {animalExitConnector} from './animal-exit-connectors.js';
 import {ANIMAL_ACTIONS} from './animal-actions-data.js';
 import {actorBlockers,actorSegmentClear} from './actor-motion.js';
@@ -396,11 +396,18 @@ export function spawnRaid(s,plan,nav,daytime=false) {
   if(nav.raidEntryDemand?.key!==selectionKey)delete nav.raidEntryDemand;
   let cache=entrySelections.get(nav);if(!cache){cache=new Map();entrySelections.set(nav,cache);}let cached=cache.get(selectionKey);
   if(!prepared&&!cached&&!homeSpawnCheck){cached={key:selectionKey,entry:chooseRaidEntry(s,specs,bounds,preferredSide,nav)};if(cache.size>=4)cache.delete(cache.keys().next().value);cache.set(selectionKey,cached);}
-  // The civil pose moves while the night is pending. A cached layout cannot
-  // certify this tick's swept corridor, even when its terrain is unchanged.
-  const entry=homeSpawnCheck?chooseRaidEntry(s,specs,bounds,preferredSide,
-    Object.assign(Object.create(nav),{raidSpawnAllowed:homeSpawnCheck})):prepared?prepared.entry:cached.entry;
-  if(!entry&&homeSpawnCheck)delete nav.raidEntryDemand;
+  // A prepared formation proves terrain, not the current positions of civilians.
+  // Choose another whole formation only when the intended entrance is occupied.
+  const proposed=homeSpawnCheck?null:prepared?prepared.entry:cached.entry;
+  // Measure from the edge of each worker, outside frontal striking range.
+  const clear=(p,r)=>{
+    const range=workerEncounterRange(r);
+    return s.workers.every(w=>w.status==='home'||(w.x-p.x)**2+(w.z-p.z)**2>(range+(w.radius??.28))**2);
+  };
+  const retry=homeSpawnCheck||proposed?.entries.some((p,i)=>!clear(p,specs[i].radius));
+  const entry=retry?chooseRaidEntry(s,specs,bounds,preferredSide,Object.assign(Object.create(nav),
+    {raidSpawnAllowed:(p,r)=>clear(p,r)&&(!homeSpawnCheck||homeSpawnCheck(p,r))})):proposed;
+  if(!entry&&retry)delete nav.raidEntryDemand;
   const entries=entry?.entries,exits=entry?.exits;
   if(!entries){if(nav.raidEntryFailure?.key!==selectionKey){nav.raidEntryFailure={key:selectionKey,version:nav.version,group:[...group],bounds:[...bounds]};if(!s.messages.at(-1)?.text.includes('incursión espera una entrada físicamente exterior'))notice(s,'La incursión espera una entrada físicamente exterior transitable para su grupo completo.');}return false;}
   nav.raidEntryDemand={entry,radii:specs.map(v=>v.radius),key:selectionKey};

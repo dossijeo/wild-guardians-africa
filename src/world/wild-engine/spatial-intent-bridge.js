@@ -219,7 +219,7 @@ function heldFarmMatchesGame(state,worker,held){
     Object.keys(pose).every(key=>pose[key]===held.pose[key])&&Object.keys(goal).every(key=>goal[key]===request.goal[key]);
 }
 
-export function createSpatialIntentBridge(session,{presentation='draw',qualifyFarmFlee=false,carryRaidFlight=false,nativeWorkerLifecycle=false,qualifyRaidEncounter=false,authorityEpoch=globalThis.crypto.randomUUID(),onNativeWorldResources=null,farmBirthControlFor=null,farmBirthWorkerFor=null,farmBirthStopFor=null,nativeGuardianImpactCurrent=null}={}){
+export function createSpatialIntentBridge(session,{presentation='draw',qualifyFarmFlee=false,carryRaidFlight=false,nativeWorkerLifecycle=false,qualifyRaidEncounter=false,authorityEpoch=globalThis.crypto.randomUUID(),onNativeWorldResources=null,farmBirthControlFor=null,farmBirthWorkerFor=null,nativeGuardianImpactCurrent=null}={}){
   if(onNativeWorldResources!==null&&typeof onNativeWorldResources!=='function')throw TypeError('Invalid native world resource observer');
   if(typeof authorityEpoch!=='string'||!authorityEpoch||authorityEpoch.length>256)
     throw TypeError('Expected an authority epoch for native route handles');
@@ -1383,7 +1383,8 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     if(w.status!=='fleeing'||w.incapacitated||w.recovery||w.recoveryExitRemaining&&!exitHome?.flightRecoveryHit||w.fallRemaining||w.taskId||w.crateId||w.raidReturn)return null;
     if(w.nativeRouteAdmission==='pending-farm-flight-stop'){
       const motion=nativeFarmArrivalRouteBinding(w.id);
-      return motion?.assignmentSequence===f.farmSequence&&motion.reference.bodyId===f.workerBody?w:null;
+      const held=motion?null:nativeFarmArrivalHeldExecution(w.id);
+      return (motion??held)?.assignmentSequence===f.farmSequence&&(motion?.reference??held?.sourceReference)?.bodyId===f.workerBody?w:null;
     }
     if(w.nativeRouteAdmission==='pending-idle-flight-stop'){
       const motion=nativeIdleStrollBinding(w.id);
@@ -1533,7 +1534,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
   function centerPermitSource(state,animal,request){
     const f=raidFlight;
     if(!qualifyRaidEncounter||!f?.centerAttack||state!==owningState||state.raid!==f.raid||f.animal!==animal||
-      !f.raid.daytime||f.raid.animals.length!==1||animal.species!=='warthog'||animal.hitsRemaining!==2||
+      !f.raid.daytime||f.raid.animals.length!==1||animal.hitsRemaining<2||
       state.workers.length!==1||animal.targetId!==state.structures[0]?.id||
       f.worker.nativeRouteAdmission!=='native-home'||f.worker.hits!==0)return null;
     const home=nativeHomeRouteExecution(f.worker.id);
@@ -1818,7 +1819,8 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     if(a.magicDown||a.magicStunUntil>at||!a.hitsRemaining)return;
     const pair=a.id+':'+w.id,raid=state.raid;
     const contact=classifyWorkerEncounter(a,w,raid.encounterPositions??{},(raid.encounterContacts??raid.encounters??[]).includes(pair),(raid.encounterHits??[]).includes(pair));
-    if(!contact?.eligible)return;
+    // A glancing hit spends health but does not displace or stop Home.
+    if(!contact?.collision||!contact.eligible)return;
     const plan=prepareWorkerEncounter({elapsed:at,rng:state.rng},nav,a,w,contact.collision);
     if(!plan.hit||plan.hit.incapacitated)return;
     const result=plan.hit.push??{x:w.x,z:w.z,distance:0};
@@ -1830,7 +1832,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
       handle:home.binding.reference.expectedRouteHandle,assignment:sequence,workerBefore:w.hits,afterRng:plan.rng,afterBudget:a.hitsRemaining-1};
   }
   function consumeHomeEncounterImpact(state,w,a,{collision,pushed,presentation}){
-    if(!qualifyRaidEncounter)return null;
+    if(!qualifyRaidEncounter||!collision)return null;
     const q=encounterImpact,f=raidFlight,id=wasm.nav_intent_session();
     if(!q||!f||q.consumed||w!==f.worker||a!==f.animal||state.elapsed!==q.at||
       collision!==q.collision||pushed!==q.result.distance||w.x!==q.result.x||w.z!==q.result.z||
@@ -2912,7 +2914,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
        !nativeRecoveryCovers(cut,homeWorld)||!nativeRecoveryCovers(cut,cropWorld)||
        !rebuildBoth&&!retainedPair&&sameNativeWorldBoundary(cut,homeWorld)===sameNativeWorldBoundary(cut,cropWorld))return null;
     if(kind===27&&(crop.binding.reference.purpose!=='center'&&!nativeMovingHomeCropRaid(game,animal,worker)||
-       crop.binding.reference.restore&&!raidFlight.coldStrike||
+       crop.binding.reference.restore&&!raidFlight?.coldStrike||
        home.binding.assignmentSequence>=crop.binding.assignmentSequence||home.bodyId===crop.bodyId))return null;
     return [home,crop];
   }
@@ -4898,13 +4900,13 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
   const committedTaskStops=new Map();
   let preparedCarryForStop=null,committedTaskStop=null,committedStrollStop=null,taskStopRemoval=null;
 
-  const stopNativeWorkerRouteAfterGpuQuiescence=(kind,{actorId,getPublication,prepareResources,signal=null,sourceStillCurrent=null,confirmCarryStop=false,confirmFarmStop=false,removingGateId}={},carryFlight=null)=>{
+  const stopNativeWorkerRouteAfterGpuQuiescence=(kind,{actorId,getPublication,prepareResources,signal=null,sourceStillCurrent=null,confirmCarryStop=false,removingGateId}={},carryFlight=null)=>{
     const {motionKind,matches}=workerRouteStops[kind];
     const source=actor=>workerRouteStopSource(kind,actor,carryFlight);
     requireMotionPreparation(prepareResources,signal);
     const binding=source(actorId);if(!binding)return Promise.resolve({status:'unsupported',authorizedAutonomy:false,authorizedPassage:false});
     const actor=stopSourceRoute(binding).actorId,current=()=>matches(binding,source(actor))&&(!sourceStillCurrent||sourceStillCurrent());let candidate=null,preparedTicket=null,sourceTicket=null,translation=null,stopControlFloor=null;
-    const protocol={preparedFrameRequired:true,deferred:true,motionKind,confirmCarryStop,confirmFarmStop,
+    const protocol={preparedFrameRequired:true,deferred:true,motionKind,confirmCarryStop,
       retained(session,ticket){if(!current()||wasm.nav_intent_barrier_proposal_ticket()!==1)return false;const a=new Float64Array(wasm.memory.buffer,wasm.nav_intent_barrier_proposal_ticket_ptr(),6);return a[0]===session&&a[1]===ticket&&a[5]===kind;},
       revalidate(){if(!current())return {status:'stale'};const result=revalidateNativeWorkerRouteStopProposal(kind,sourceTicket);if(result.status==='revalidated'){candidate=result.proposal;sourceTicket=result.ticket;translation=result.timeTranslation;}return result;},
       binding(reference,preparedReference){
@@ -5044,15 +5046,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     if(!settledGates)return null;
     try{
       const worker=owningState.workers.find(item=>item.id==='worker-'+held.actorId);
-      const birth=farmBirthStopFor?.(owningState,worker);
-      if(birth){
-        const {pose,goal,centerId}=nativeFarmFlightState(owningState,worker,{executing:true});
-        const request=held.sourceReference.sourceRequest;
-        if(value.farm.gateIds.length||!sameNativeWorldBoundary(world,stopped)||held.suspendedAt!==birth.from||
-           !sameNativeFarmArrivalRouteReference(held.sourceReference,birth.farm)||centerId!==request.centerId||
-           worker.profile!==request.workerProfile||!Object.keys(pose).every(key=>pose[key]===held.pose[key])||
-           !Object.keys(goal).every(key=>goal[key]===request.goal[key]))return null;
-      }else if(!heldFarmMatchesGame(owningState,worker,held))return null;
+      if(!heldFarmMatchesGame(owningState,worker,held))return null;
       return {...copyStop24Source({...value,held,settledGates,...(removal?{removal}:{})}),farmTemplate:value.farmTemplate};
     }
     catch{return null;}
@@ -7735,10 +7729,10 @@ function structureCondition(structure){
 // deliver committed deltas at action boundaries; ordinary movement never
 // invokes the native planner. A pending physical result gets one bounded
 // recovery retry in case a dynamic obstruction produced no reliable event.
-export function createEventDrivenTaskPlanner(session,{presentation='draw',qualifyFarmFlee=false,carryRaidFlight=false,nativeWorkerLifecycle=false,qualifyRaidEncounter=false,retrySeconds=8,authorityEpoch,onNativeWorldResources=null,onNativeAnimalDeparted=null,onNativeRefugeReturn=null,repairFlightTicket=()=>0,farmBirthControlFor=null,farmBirthWorkerFor=null,farmBirthStopFor=null,nativeGuardianImpactCurrent=null}={}){
+export function createEventDrivenTaskPlanner(session,{presentation='draw',qualifyFarmFlee=false,carryRaidFlight=false,nativeWorkerLifecycle=false,qualifyRaidEncounter=false,retrySeconds=8,authorityEpoch,onNativeWorldResources=null,onNativeAnimalDeparted=null,onNativeRefugeReturn=null,repairFlightTicket=()=>0,farmBirthControlFor=null,farmBirthWorkerFor=null,nativeGuardianImpactCurrent=null}={}){
   if(!Number.isFinite(retrySeconds)||retrySeconds<=0)
     throw RangeError('retrySeconds must be positive');
-  const bridge=createSpatialIntentBridge(session,{presentation,qualifyFarmFlee,carryRaidFlight,nativeWorkerLifecycle,qualifyRaidEncounter,authorityEpoch,onNativeWorldResources,farmBirthControlFor,farmBirthWorkerFor,farmBirthStopFor,nativeGuardianImpactCurrent});
+  const bridge=createSpatialIntentBridge(session,{presentation,qualifyFarmFlee,carryRaidFlight,nativeWorkerLifecycle,qualifyRaidEncounter,authorityEpoch,onNativeWorldResources,farmBirthControlFor,farmBirthWorkerFor,nativeGuardianImpactCurrent});
   const eligible=new Set(),requests=new Map(),animalRequests=new Map(),
     workerPlanCounts=new Map(),animalPlanCounts=new Map(),
     workerPeakPerMinute=new Map(),animalPeakPerMinute=new Map(),
@@ -9151,13 +9145,6 @@ export function createEventDrivenTaskPlanner(session,{presentation='draw',qualif
       throw Error('Native flight request lacks its causal clock');
     return true;
   }
-  function finishRecoveredRaidFarmStop(source){
-    const pending=raidFlightStop,state=observedTaskState;
-    if(!pending||pending.task||pending.stroll||pending.raid!==state?.raid||!farmBirthStopFor?.(state,pending.worker))return false;
-    const live=bridge.stoppedFarmArrivalRecovery(pending.worker.id);
-    return sameStop24Source(source,live)&&sameNativeFarmArrivalRouteAttestation(live.farm,pending.binding)&&
-      completeRaidFlightStop(pending,live.held);
-  }
   function finishCarryRaidSpawn(state,worker,event,proof){
     const ref=proof?.reference,flight=ref?.carryFlight,crateId='crate-'+flight?.crateId;
     const drop=pendingWorldEvents.findLast(item=>item.type==='CrateDropped'&&item.targetId===crateId&&
@@ -9262,7 +9249,7 @@ export function createEventDrivenTaskPlanner(session,{presentation='draw',qualif
     flushTaskEvents,flushWorldEvents,reconcileNavigationRevision,requestReroute,
     reconcileWorkerRoutes,planIfNeeded,
     hasPendingAt,needsReconciliation,metrics,
-    commitTaskBatchToState,returnFromRaidRefuge,projectRaidFlightStop,nativeRaidFlightStopRequest,stopForRaidFlight,finishRecoveredRaidFarmStop,finishCarryRaidSpawn,nativeFarmArrivalContinuationSource,nativeFarmArrivalStopRequest,nativeIdleStrollStopRequest,nativeWorkerTaskEligible:actorId=>eligible.has(typeof actorId==='number'?actorId:numericId(actorId)),
+    commitTaskBatchToState,returnFromRaidRefuge,projectRaidFlightStop,nativeRaidFlightStopRequest,stopForRaidFlight,finishCarryRaidSpawn,nativeFarmArrivalContinuationSource,nativeFarmArrivalStopRequest,nativeIdleStrollStopRequest,nativeWorkerTaskEligible:actorId=>eligible.has(typeof actorId==='number'?actorId:numericId(actorId)),
     registerAttackIntent:(...args)=>{
       const result=bridge.registerAttackIntent(...args);
       pendingNativeChanges=true;

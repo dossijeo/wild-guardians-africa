@@ -126,10 +126,6 @@ export function matchesCarryStopSubmission(value,sequence,proof){
    value.crateId===flight.crateId&&value.raidSpawnSequence===flight.raidSpawnSequence;
 }
 
-export function matchesFarmStopSubmission(value,sequence,proof){
- return proof.reference.kind===nativeFarmArrivalStopCodec.referenceKind&&matchesWorkerStopSubmission(value,sequence,proof);
-}
-
 function matchesWorkerStopSubmission(value,sequence,proof){
  const ref=proof.reference;
  return !!proof.projection&&ref.routes.length===1&&value?.version===1&&
@@ -142,10 +138,6 @@ export function carryStopSubmission(frame,proof){
  const flight=proof?.reference?.carryFlight;
  const submission=flight&&workerStopSubmission(frame,proof,nativeTaskRouteStopCodec);
  return submission?{...submission,...flight}:null;
-}
-
-export function farmStopSubmission(frame,proof){
- return workerStopSubmission(frame,proof,nativeFarmArrivalStopCodec);
 }
 
 function workerStopSubmission(frame,proof,codec){
