@@ -2121,6 +2121,8 @@ export function tick(s,seconds,nav,{clockRate=1,expiringShield=null,centerRuin=n
     nav.beastPhysics?.step(s,step);
     if(tickProfile){tickProfile.physics+=performance.now()-tickMark;tickMark=performance.now();}
     updateRaid(s,step,nav);
+    // A retreat can end on this substep, before the next physics step.
+    nav.beastPhysics?.retireDeparted?.(s);
     nav.nativeFarmBirthContact?.verify(s);
     nav.intentTaskPlanner?.verifyEncounterBoundary?.(s);
     if(tickProfile){tickProfile.raid+=performance.now()-tickMark;tickMark=performance.now();}

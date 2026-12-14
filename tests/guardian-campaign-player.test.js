@@ -482,3 +482,38 @@ test('awakening tracker verifies every evaluation and Ready in a multi-day batch
  assert.throws(()=>run(events.map(e=>e.id==='eval-3'?{...e,id:'eval-1'}:e)),/awakening/i);
  assert.throws(()=>run(events,before,{awakenings:{progress:99,history:[a,b,c]}}),/awakening/i);
 });
+
+test('a shield expires through the native world after part of a wave leaves during another fall',{timeout:240000},async t=>{
+ const p=await player(t,read('sabana712-wave-shield-departures'));
+ let shield=null,overlap=false,expired=false,ended=false;
+ const shot=()=>p.run({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true});
+ for(let i=0;i<130&&!ended;i++){
+  const attack=chooseGuardianAttack(p.state,'hit-'+i);
+  if(attack)assert.equal((await p.run(attack)).value,true);
+  if(!shield&&p.state.raid){
+   for(const a of p.state.raid.animals){
+    const target=[...p.state.structures,...p.state.plants].find(x=>x.id===a.targetId);
+    if(!a.hitsRemaining||!target||Math.hypot(a.x-target.x,a.z-target.z)>=8)continue;
+    const cast=await p.run({kind:'castShield',id:'protect-'+i+'-'+a.id,x:target.x,z:target.z});
+    if(cast.value){shield=p.state.spells.find(x=>x.kind==='shield').id;break;}
+   }
+  }
+  const spell=p.state.spells.find(x=>x.id===shield);
+  const last=spell&&spell.remaining<=1+1e-9;
+  if(last){
+   const animals=p.state.raid.animals;
+   overlap=animals.some(a=>a.status==='gone')&&animals.some(a=>a.magicDown);
+   await shot();
+  }
+  const result=await p.run({kind:'advance',seconds:.1,steps:10,nightFastForward:true});
+  if(last){
+   await shot();
+   assert(!p.state.spells.some(x=>x.id===shield));
+   expired=true;
+  }
+  ended=result.events.some(e=>e.type==='RaidEnded');
+ }
+ assert(shield&&overlap&&expired&&ended);
+ assert(p.tracker.snapshot().attack.verified>1);
+ await shot();
+});

@@ -85,12 +85,18 @@ export async function createWorkerBeastPhysics(game,nav,{actorId,actorIds=actorI
   for(const {animal} of loaded)if(nav.nativeGuardianImpactCurrent?.(state,animal))
    footprints.push({animal,x:animal.x,z:animal.z});
   const result=rawStep(state,dt);
+  for(const start of footprints)retainStandingFootprint(nav,start.animal,start);
+  lastCompletedStep=state.elapsed;completedSteps++;return result;
+ };
+ manager.retireDeparted=state=>{
   // Physics releases active falls and baked recoveries in step(). Retire
   // their admission only afterwards, once the actor has left the raid.
   // Never treat a registered rig from a previous wave as a live body.
   for(let i=loaded.length-1;i>=0;i--){
    const entry=loaded[i],id=entry.animal.id;
-   if(state.raid?.animals.includes(entry.animal))continue;
+   // A wave keeps its departed rows until its last member leaves. The
+   // row is history once the actor is gone, not an owner of a rig.
+   if(entry.animal.status!=='gone'&&state.raid?.animals.includes(entry.animal))continue;
    if(manager.entries.has(id)||manager.baked.has(id))throw Error('Retired animal still owns physics');
    entry.rig.recoveryExit?.restore();
    delete entry.rig.recoveryExit;
@@ -98,8 +104,6 @@ export async function createWorkerBeastPhysics(game,nav,{actorId,actorIds=actorI
    loaded.splice(i,1);
    releaseEntries([entry]);
   }
-  for(const start of footprints)retainStandingFootprint(nav,start.animal,start);
-  lastCompletedStep=state.elapsed;completedSteps++;return result;
  };
  function sampleBaseRig(animal,root,rig,at){
   restoreAnimalImpact(rig);captureAnimalImpact(rig,animal,at);

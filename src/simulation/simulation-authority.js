@@ -5619,7 +5619,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
        options.allowShelteredWorldCut=()=>civilShieldPhysicsAvailable()&&
          nativeGateOwners.length===0&&session.core.wasm.spatial_body_count()===0;
      if(shieldDue&&(qualifyShieldExpiry||civilShieldClock||ordinaryShieldRaid()||
-        presentation==='none'&&nativeWorkerLifecycle&&nativeProduction&&(civilShieldPhysicsAvailable()||guardianShieldWorldCurrent())))
+        // Evaluate ownership at the expiry substep. It can change during
+        // this advance; a missed callback would remove the polygon in
+        // Game without committing its revision to the native world.
+        presentation==='none'&&nativeWorkerLifecycle&&nativeProduction))
        options.expireShield=(spell,advanceToExpiry,{crossesCalendar,workdayEnd,shelteredWorkdayEnd,shelteredCut,shelteredDawn,end,duration,rate})=>{
          if(civilShieldClock&&workdayEnd&&game.workers.length===1){
            const worker=game.workers[0],cycle=worker.nativeRouteAdmission==='native-idle'&&planner.nativeIdleCycleBinding(worker.id);
