@@ -1555,3 +1555,53 @@ test('a late physical pose defers locomotion locally without compiler retries or
  assert.equal(view.refresh(id),false);
  assert.deepEqual(errors,[]);
 });
+
+for(const crop of [true,false])test('a daytime raid revokes a moving delivery and drops exactly its crate without a viewer, crop='+crop,{timeout:120000},async t=>{
+ // Same saved delivery and scheduled raid as the Stop25 coupled-consumer
+ // test. The second case has already exhausted its last standing crop.
+ const initial=JSON.parse(disk('desierto-carry-moving-gate'));
+ if(!crop)initial.plants.find(p=>p.alive).alive=false;
+ initial.dayPlan={at:initial.time+.65,done:false,group:['warthog']};
+ const [worker]=initial.workers,crate=worker.crateId;
+ const {submit}=await simulationWorker(t,JSON.stringify(initial));
+ const events=[];
+ let current,home=false,stopped=false;
+ for(let i=0;i<240;i++){
+  const result=await submit({...step,seconds:.25,steps:1});
+  current=JSON.parse(result.snapshot);
+  events.push(...result.events);
+  const [actor]=current.workers;
+  if(!i){
+   assert.equal(actor.nativeRouteAdmission,'native-delivery');
+   assert.equal(actor.crateId,crate);
+   assert(current.structures.some(g=>g.gate&&g.gateOpen>0&&g.gateOpen<1));
+  }
+  if(result.events.some(e=>e.type==='RaidSpawned')){
+   const drop=events.filter(e=>e.type==='CrateDropped');
+   assert.equal(drop.length,1);
+   assert.equal(drop[0].targetId,crate);
+   assert.equal(drop[0].simulationTime,events.find(e=>e.type==='RaidSpawned').simulationTime);
+   assert(current.elapsed>drop[0].simulationTime,'the advance consumed its remainder');
+   assert.equal(actor.nativeRouteAdmission,'native-home');
+   assert.equal(actor.status,'fleeing');
+   assert.equal(actor.crateId,null);
+   assert.equal(current.raid.animals[0].targetId,crop?initial.plants.find(p=>p.alive).id:initial.structures[0].id);
+   stopped=true;
+  }
+  if(stopped){
+   const loose=current.crates.filter(c=>c.id===crate);
+   assert.equal(loose.length,1);
+   assert.equal(loose[0].carrierId,null);
+   assert.equal(loose[0].delivered,false);
+   home||=actor.status==='home';
+  }
+  if(result.events.some(e=>e.type==='RaidEnded'))break;
+  for(const key of result.residency.missing)await submit({kind:'addChunk',key});
+ }
+ assert(stopped&&home&&!current.raid);
+ for(const type of ['CrateDropped','RaidSpawned','RaidEnded'])assert.equal(events.filter(e=>e.type===type).length,1);
+ assert(!events.some(e=>e.type==='CrateDelivered'));
+ const hits=events.filter(e=>e.type==='AnimalLogicalHit');
+ assert(hits.length&&hits.some(e=>e.targetId===initial.structures[0].id));
+ assert.equal(new Set(hits.map(e=>e.attackId)).size,hits.length);
+});

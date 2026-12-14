@@ -4,7 +4,7 @@ import {createConfirmedStateReceiver} from '../../src/simulation/confirmed-state
 import {deserializeConfirmedState} from '../../src/simulation/confirmed-live-state.js';
 import {savedNativeAuthorityOptions} from '../../src/simulation/native-authority-checkpoint.js';
 
-export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=false,task=null,campaign=false,rejoin=false,stallWorld=false,estuary=false,shield=false}={}){
+export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=false,carry=false,task=null,campaign=false,rejoin=false,stallWorld=false,estuary=false,shield=false}={}){
  const session='observed-world',state=deserializeConfirmedState(snapshot);
  const divert=shield==='divert',wave=shield==='wave'||divert;
  const errors=[],events=[],report=e=>errors.push(String(e?.message??e));
@@ -53,12 +53,13 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
    await wait(50);
   }
  }
- async function replaceViewer({paused=false,duringLoss=null}={}){
+ async function replaceViewer({paused=false,duringLoss=null,resume=false}={}){
   losing=true;gpu.loseDeviceForQa();
   await until(()=>gpu.status().phase==='failed');
   if(!/device lost/i.test(gpu.status().failure))throw Error('Missing device loss '+JSON.stringify(loss));
   const lost=state.elapsed;
   gpu.dispose();losing=false;
+  if(resume)await runtime.submit({kind:'resume',reason:'menu'});
   if(duringLoss)await until(async()=>state.elapsed>lost&&await duringLoss());
   if(!paused)await until(()=>state.elapsed>=lost+2);
   const attach=runtime.openLiveScene();
@@ -85,13 +86,36 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
  let latest;
  async function inspect(){
   const p=await gpu.inspect(),draw=p.drawExecution?.consumer;
-  latest={actors:p.actors,...(shield?{effects:p.agricultureVfx?.active}:{}),...(shield==='civil'?{workers:p.workers}:{}),...(workerWorld?{workers:p.workers,observedGates:p.settlements?.observedGates,wallCount:p.settlements?.walls,workerStatus:state.workers[0]?.status,gate:state.structures.find(s=>s.gate)?.gateOpen}:{}),...(barriers?{sceneSequence:p.state?.sequence,plants:p.crops?.confirmedPlants,walls:p.settlements?.walls,selectable:p.settlements?.selectableReady,wallTextured:p.settlements?.wallTextured}:{}),draw:draw?.frameTime,motion:draw?.observedTime,observedBindings:draw?.observedBindings,bindings:draw?.clockBindings,vendor:draw?.adapterInfo?.vendor,gpuErrors:draw?.gpuErrors};
+  latest={actors:p.actors,...(carry?{crates:p.crates}:{}),...(shield?{effects:p.agricultureVfx?.active}:{}),...(shield==='civil'?{workers:p.workers}:{}),...(workerWorld?{workers:p.workers,observedGates:p.settlements?.observedGates,wallCount:p.settlements?.walls,workerStatus:state.workers[0]?.status,gate:state.structures.find(s=>s.gate)?.gateOpen}:{}),...(barriers?{sceneSequence:p.state?.sequence,plants:p.crops?.confirmedPlants,walls:p.settlements?.walls,selectable:p.settlements?.selectableReady,wallTextured:p.settlements?.wallTextured}:{}),draw:draw?.frameTime,motion:draw?.observedTime,observedBindings:draw?.observedBindings,bindings:draw?.clockBindings,vendor:draw?.adapterInfo?.vendor,gpuErrors:draw?.gpuErrors};
   return latest;
  }
  try{
   await gpu.ready;
   const first=await runtime.start();
   runtime.observeSceneMotion(port1,{workers:campaign||workerWorld||shield==='civil'});
+  if(carry){
+   const paused=await runtime.submit({kind:'pause',reason:'menu'});
+   const id=state.workers[0].crateId;
+   if(!id)throw Error('Missing delivery before device loss');
+   await until(async()=>{
+    const p=await inspect();
+    return p.workers?.native===1&&p.crates?.count===0&&p.motion?.elapsed===paused.elapsed&&p.draw?.elapsed===paused.elapsed;
+   });
+   const before=latest;
+   await replaceViewer({resume:true,duringLoss:()=>events.some(e=>e.type==='RaidSpawned')});
+   await until(async()=>{
+    const p=await inspect();
+    return p.crates?.ready===1&&p.crates.count===1&&p.draw?.elapsed>=replacement.at;
+   });
+   const after=latest;
+   await until(()=>events.some(e=>e.type==='RaidEnded'));
+   const drops=events.filter(e=>e.type==='CrateDropped');
+   if(drops.length!==1||drops[0].targetId!==id||drops[0].simulationTime<=replacement.lost||
+      drops[0].simulationTime>replacement.at||events.some(e=>e.type==='CrateDelivered')||
+      events.filter(e=>e.type==='RaidSpawned').length!==1||events.filter(e=>e.type==='RaidEnded').length!==1||
+      after.gpuErrors||errors.length)throw Error('Invalid detached carry '+JSON.stringify({drops,errors,replacement}));
+   return {before,after,replacement,drops,events:events.map(e=>[e.id,e.type,e.targetId]),errors};
+  }
   if(campaign){
    const {chooseGuardianAttack,chooseAwakening}=await import('../../tools/guardian/campaign-actions.mjs');
    const startDay=state.day,initial=state.awakenings.progress,spells=new Set(),hits=[];

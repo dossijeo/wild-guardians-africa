@@ -994,30 +994,35 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
    return (async()=>{
     try{
      const delivery=currentCarrySpawn(request),resources=nativeResourcePreparation,consumer=nativeIntentControl;
-     if(!delivery||!nativeProduction||!resources||!consumer)
+     const detached=presentation==='none';
+     if(!delivery||!nativeProduction||!detached&&(!resources||!consumer))
       throw Error('Native Carry raid requires its exact prepared stop');
-     Object.assign(owner,{consumer,resources,nativeRoute:delivery.nativeRoute,worldBoundary:planner.nativeWorldResourceBoundary()});
-     owner.receipt=await nativeProduction.quiesce();
-     if(closed||owner.controller.signal.aborted||nativeResourcePreparation!==resources||nativeIntentControl!==consumer)
-      throw Error('Native Carry raid consumer changed');
+     // The cut belongs to the delivery and its crate. Only the historical
+     // coupled consumer needs to yield its route before the native stop.
+     if(!detached){
+      Object.assign(owner,{consumer,resources,nativeRoute:delivery.nativeRoute,worldBoundary:planner.nativeWorldResourceBoundary()});
+      owner.receipt=await nativeProduction.quiesce();
+      if(closed||owner.controller.signal.aborted||nativeResourcePreparation!==resources||nativeIntentControl!==consumer)
+       throw Error('Native Carry raid consumer changed');
+     }
      const clock=planner.nativeCausalClock();
      if(!clock||!['committed','unchanged'].includes(planner.commitNativeCausalClock({rate:clock.rate,paused:clock.paused}).status))
       throw Error('Native Carry raid lacks its spawn clock');
      const worker=request.carrier;
      const result=await planner.stopNativeCarryFlightAfterGpuQuiescence({actorId:worker.id,
-      getPublication:()=>nativeIntentControl,carryFlight:{crateId:delivery.crateId,raidSpawnSequence:request.raidSpawnSequence},
+      getPublication:detached?null:()=>nativeIntentControl,carryFlight:{crateId:delivery.crateId,raidSpawnSequence:request.raidSpawnSequence},
       signal:owner.controller.signal,sourceStillCurrent:()=>!!currentCarrySpawn(request),confirmCarryStop:true,
-      prepareResources:({resources:proposal,signal})=>resources.prepareNativeGateResources(proposal,{signal,minSequence:sequence,confirmCarryStop:true})});
+      prepareResources:detached?null:({resources:proposal,signal})=>resources.prepareNativeGateResources(proposal,{signal,minSequence:sequence,confirmCarryStop:true})});
      if(result.status!=='committed')
       throw Error('Native Carry raid stop '+result.status+(result.error?': '+result.error:''));
-     result.submitted.catch(()=>{});
+     if(!detached)result.submitted.catch(()=>{});
      const proof=result.nativeTaskRouteStopBinding,spawn=request.commit();
      planner.finishCarryRaidSpawn(game,worker,spawn,proof);
      nav.projectNativeGateLeaves?.();
      owner.acquired={spawn,proof};owner.worldBoundary=proof.reference.worldBoundary;
-     await result.submitted;
+     if(!detached)await result.submitted;
      finishCarryRaidAnimal(owner);
-     nativeProduction.resume(owner.receipt,{deferWake:true});
+     if(!detached)nativeProduction.resume(owner.receipt,{deferWake:true});
      carryRaidAdvance=null;
     }catch(error){
      try{return await retireDeferredCarrySpawn(owner,error);}
