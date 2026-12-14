@@ -863,6 +863,49 @@ export function retreatAnimal(s,a,reason='magic',nav={}) {
  release(s,a,nav);a.hitApplied=true;a.attackRemaining=0;beginRetreat(s,a,nav,reason);
 }
 const returnFlights=new WeakMap();
+export function shiftReturnEvent(state,w){return returnFlights.get(state.raid)?.get(w)?.raidSpawnSequence;}
+function shiftOrigin(state,spawn){
+ const birth=state.events.findLast(e=>e.type==='RaidSpawned'&&e.raidFacts?.id===state.raid.id);
+ // A long wave can outlive the event ring. Only the validated retained
+ // origin can stand in for its missing birth.
+ return birth?birth.id==='event-'+spawn&&birth.simulationTime<=state.elapsed:pressureWaveBirth(state)?.sequence===spawn;
+}
+function shiftReturnRow(w){
+ const {id,villageId,centerId,profile,x,z,heading,runPhase,walkPhase,carryPhase,runRemaining}=w;
+ return {id,villageId,centerId,profile,x,z,heading,runPhase,walkPhase,carryPhase,runRemaining};
+}
+export function captureShiftReturns(state){
+ const workers=state.workers.filter(w=>returningFromShift(state,w));
+ if(!workers.length||state.raid?.daytime!==false)return null;
+ const spawn=shiftReturnEvent(state,workers[0]);
+ if(!Number.isSafeInteger(spawn)||spawn<1||!shiftOrigin(state,spawn)||
+    workers.some(w=>shiftReturnEvent(state,w)!==spawn))return null;
+ return {version:1,raid:state.raid.id,at:state.elapsed,spawn,workers:workers.map(shiftReturnRow)};
+}
+export function declareShiftReturns(state,value,{disk=false}={}){
+ const fail=()=>{throw Error('Invalid interrupted Home roster');};
+ const active=state.workers.filter(w=>w.status!=='home');
+ if(value?.version!==1||!state.raid||state.raid.daytime!==false||state.raid.id!==value.raid||state.elapsed!==value.at||
+    !Number.isSafeInteger(value.spawn)||value.spawn<1||!shiftOrigin(state,value.spawn)||
+    !Array.isArray(value.workers)||!active.length||value.workers.length!==active.length)fail();
+ const roster=new Map(value.workers.map(row=>[row?.id,row]));
+ if(roster.size!==active.length)fail();
+ for(const w of active){
+  const row=roster.get(w.id);
+  if(!row||w.status!=='fleeing'||w.incapacitated||w.hits||w.recovery||w.fallRemaining||w.raidReturn||w.taskId||w.crateId||w.path!==null||
+     (disk?w.nativeRouteAdmission!==undefined:!['native-home','pending-raid-flight-resources'].includes(w.nativeRouteAdmission))||
+     !state.villages.some(v=>v.id===w.villageId)||!state.structures.some(c=>c.id===w.centerId&&operational(c))||
+     !Object.entries(shiftReturnRow(w)).every(([k,v])=>v===row[k]))fail();
+ }
+ for(const w of active){
+  // A fresh request owns the saved position and phases. Running resumes
+  // only once the current body has a valid corridor.
+  if(disk){w.nativeRouteAdmission='pending-raid-flight-resources';w.running=false;}
+  recordReturnFlight(state.raid,w,{raidSpawnSequence:value.spawn});
+ }
+ return active;
+}
+
 export function recordReturnFlight(raid,worker,request){
  let roster=returnFlights.get(raid);
  if(!roster)returnFlights.set(raid,roster=new Map());

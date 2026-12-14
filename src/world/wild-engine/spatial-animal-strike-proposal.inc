@@ -147,12 +147,13 @@ static int requestRestoredAnimalStrike(double actor,double session,double bodyId
  const bool attackCenter=target!=s.targets.end()&&target->first==uint64_t(centerId)&&intactAttackCenter(target->second);
  std::shared_ptr<const NativeHomeResourceRequest> flightHome;
  const int biome=spatial_world_biome();
+ const bool independentReturns=spatial_body_count()>1&&homeReturnCensus(s,0,uint64_t(actor));
  const auto carryHome=attackCenter?nullptr:restoredCarryFlightHome(s,uint64_t(actor),uint64_t(bodyId));
  if(farmBirth){
   if(!attackCenter||gateWorker||shield||biome!=1||s.executionEnabled||s.causalClock||
      s.activeIntents.size()!=1||spatial_body_count()!=2||!s.restoredEncounterWorker)return -2;
  }else if(carryHome)flightHome=carryHome;
- else if(!coldAnimalBodyMatches(s,uint64_t(actor),uint64_t(bodyId))&&
+ else if(!independentReturns&&!coldAnimalBodyMatches(s,uint64_t(actor),uint64_t(bodyId))&&
          s.activeIntents.size()==2&&spatial_body_count()==2&&(attackCenter||biome==5)&&(biome==1||separatedCenterFlightBiome(biome))){
   for(const auto& [key,peer]:s.activeIntents){
    if(key==uint64_t(actor))continue;
@@ -160,7 +161,7 @@ static int requestRestoredAnimalStrike(double actor,double session,double bodyId
       (separatedCenterFlightBiome(biome)&&!movingHomeFlightSource(*peer.homeRequest)))return -2;
    flightHome=peer.homeRequest;
   }
- }else if((s.activeIntents.size()!=1||spatial_body_count()!=1)&&
+ }else if(!independentReturns&&(s.activeIntents.size()!=1||spatial_body_count()!=1)&&
           !coldAnimalBodyMatches(s,uint64_t(actor),uint64_t(bodyId)))return -2;
  SpatialBodyView body;
  if(!intent.animal||!intent.lease||!intent.approachKnown||intent.state!=PlanningState::ActionActive||

@@ -1,5 +1,6 @@
 import {deserialize,validateSnapshot} from './snapshots.js';
 import {confirmedStateSaveAvailable,deserializeConfirmedState} from '../simulation/confirmed-live-state.js';
+import {declareShiftReturns} from '../simulation/raids.js';
 import {validateNativeAuthorityCheckpoint,validateNightGateClosing} from '../simulation/native-authority-checkpoint.js';
 import {validateRaidWaitBindings} from '../simulation/raid-wait-handoff.js';
 import {nativeEncounterCheckpointActors} from '../simulation/native-encounter-checkpoint.js';
@@ -16,6 +17,8 @@ export function prepareWorkerCheckpoint(result,{slotId,policy,savedAt}){
  if(!result||!Number.isSafeInteger(result.sequence)||result.sequence<0||typeof result.saveAvailable!=='boolean'||typeof result.snapshot!=='string')throw TypeError('Invalid worker checkpoint');
  const physical=!result.saveAvailable&&policy.physics&&typeof result.physicsCheckpoint==='string'?result.physicsCheckpoint:null;
  if(!result.saveAvailable&&!physical)return {saved:false,reason:'physics-active',sequence:result.sequence};
+ if(!policy.nativeAuthority&&result.nativeAuthorityCheckpoint?.shiftReturns!==undefined)
+  throw Error('Shift returns require a native checkpoint policy');
  if(!policy.nativeAuthority&&result.nativeAuthorityCheckpoint?.cropWave!==undefined)
   throw Error('Native crop wave requires a native checkpoint policy');
  if(!policy.nativeAuthority&&result.nativeAuthorityCheckpoint?.nightGateClosing!==undefined)
@@ -29,7 +32,7 @@ export function prepareWorkerCheckpoint(result,{slotId,policy,savedAt}){
  const checkpoint=policy.nativeAuthority?validateNativeAuthorityCheckpoint(result.nativeAuthorityCheckpoint):null;
  const encounterHome=!!(checkpoint?.encounter?.home||checkpoint?.encounter?.homeProgram);
  const flight=checkpoint?.raidFlight;
- const state=physical||encounterHome||flight?deserializeConfirmedState(result.snapshot):deserialize(result.snapshot);
+ const state=physical||encounterHome||flight||checkpoint?.shiftReturns?deserializeConfirmedState(result.snapshot):deserialize(result.snapshot);
  if(state.slotId!==slotId)throw Error('Worker checkpoint slot mismatch');
  if(checkpoint?.civilFarmGate!==undefined){
   if(physical)throw Error('Civil Farm gate cannot store beast physics');
@@ -55,10 +58,14 @@ export function prepareWorkerCheckpoint(result,{slotId,policy,savedAt}){
   if(physical)throw Error('Night gate closing does not persist beast physics');
   validateNightGateClosing(state,checkpoint.nightGateClosing);
  }
+ if(physical&&checkpoint?.shiftReturns)throw Error('Shift returns cannot store beast physics');
+ const shifts=checkpoint?.shiftReturns?declareShiftReturns(state,checkpoint.shiftReturns):[];
  if(checkpoint?.cropWave){
   if(physical)throw Error('Native crop wave does not persist beast physics');
   validateNativeCropWaveCheckpoint(checkpoint.cropWave,state);
  }
+ for(const w of shifts)delete w.nativeRouteAdmission;
+ if(shifts.length)validateSnapshot(state);
  if(flight){
   const {worker}=nativeRaidFlightCheckpointActors(state,flight);
   const admission=flight.farmStop?'pending-farm-flight-stop':flight.homePending?'pending-raid-flight-resources':'native-home';

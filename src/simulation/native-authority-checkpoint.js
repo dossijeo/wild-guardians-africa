@@ -7,6 +7,7 @@ import {deserialize} from '../persistence/snapshots.js';
 import {deserializeConfirmedState} from './confirmed-live-state.js';
 import {copyNativeEncounterCheckpoint,nativeEncounterCheckpointActors} from './native-encounter-checkpoint.js';
 import {copyClosingGateCut,copyRefugeReturnCheckpoint,nativeDesertRefugeLayout,sameCheckpointGateOpenings,validateRefugeReturnState} from '../world/native-refuge-return.js';
+import {declareShiftReturns} from './raids.js';
 import {copyNativeRaidFlightCheckpoint,nativeRaidFlightCheckpointActors} from './native-raid-flight-checkpoint.js';
 import {validateNativeCropWaveCheckpoint} from './native-crop-wave-checkpoint.js';
 import {nativeDesertShelteredCenterRaid} from './raids.js';
@@ -56,6 +57,7 @@ export function validateNativeAuthorityCheckpoint(checkpoint){
    throw Error('Native refuge return requires its own worker lifecycle checkpoint');
   copyRefugeReturnCheckpoint(checkpoint.refugeReturn);
  }
+ if(checkpoint.shiftReturns!==undefined&&(checkpoint.shiftReturns?.version!==1||checkpoint.workerLifecycle!==1||['raidFlight','refugeReturn','encounter','nightGateClosing','civilFarmGate','civilFarmReturn','expiredShieldStrike'].some(k=>checkpoint[k]!==undefined)))throw Error('Invalid shift checkpoint');
  if(checkpoint.raidFlight!==undefined){
   if(checkpoint.version<3||checkpoint.workerLifecycle!==1||checkpoint.encounter!==undefined||checkpoint.refugeReturn!==undefined)
    throw Error('Native raid flight requires its own worker lifecycle checkpoint');
@@ -100,6 +102,10 @@ export function validateNativeAuthorityCheckpoint(checkpoint){
 export function savedNativeAuthorityOptions(snapshot){
  const raw=JSON.parse(snapshot),state=raw.workerPhysicsCheckpoint?deserializeConfirmedState(snapshot):deserialize(snapshot),checkpoint=validateNativeAuthorityCheckpoint(state.workerNativeAuthorityCheckpoint);
  validateRaidWaitBindings(state,state.workerRaidWaitBindings);
+ if(checkpoint.shiftReturns!==undefined){
+  if(raw.workerPhysicsCheckpoint)throw Error('Shift returns cannot restore beast physics');
+  declareShiftReturns(state,checkpoint.shiftReturns,{disk:true});
+ }
  if(checkpoint.encounter!==undefined)nativeEncounterCheckpointActors(state,checkpoint.encounter);
  if(checkpoint.refugeReturn!==undefined)validateRefugeReturnState(state,checkpoint.refugeReturn);
  if(checkpoint.raidFlight!==undefined)nativeRaidFlightCheckpointActors(state,checkpoint.raidFlight);

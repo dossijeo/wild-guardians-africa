@@ -1012,9 +1012,10 @@ static std::optional<std::array<double,11>> animalWaveWaitSnapshot(const IntentS
   const auto& w=found->second;
   return std::array<double,11>{double(actor),double(w.body),double(w.event),w.at,w.x,w.z,w.radius,w.yaw,w.phase,w.exitX,w.exitZ};
 }
+static bool homeReturnCensus(const IntentState&,uint64_t,uint64_t,const std::map<uint64_t,uint64_t>*);
 static bool coldAnimalCohortReady(const IntentState& s){
  if(s.coldAnimalBodies.empty())return true;
- if(s.activeIntents.size()+s.animalWaveWaits.size()!=s.coldAnimalBodies.size()||size_t(spatial_body_count())!=s.coldAnimalBodies.size())return false;
+ if(!homeReturnCensus(s,s.liveAnimalWaveEvent,0,&s.coldAnimalBodies))return false;
  for(const auto& [actor,id]:s.coldAnimalBodies){
   const auto found=s.activeIntents.find(actor);
   const auto wait=s.animalWaveWaits.find(actor);
@@ -1297,7 +1298,7 @@ static bool homeReturnCensus(const IntentState& s,uint64_t event,uint64_t animal
    source=route.homeBinding->requestSource.get();
   }
   if(source&&source->raidSpawnSequence){
-   if(!source->independentFlight||!source->homeFlightSourceSequence||(event&&event!=source->raidSpawnSequence))return false;
+   if(!source->independentFlight||(!source->homeFlightSourceSequence&&!source->restoredRaidFlight)||(event&&event!=source->raidSpawnSequence))return false;
    event=source->raidSpawnSequence;
   }else if(animal||wave||intent.homeRequest)return false;
   count++;
@@ -4881,8 +4882,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_cold_cohort_declare(double session,int count
  if(session!=double(s.session)||count<1||count>int(s.coldAnimalBodyInput.size()/2)||!integer(birth,true))return -1;
  if(s.causalClock||s.executionEnabled||s.proposalOpen||s.barrierProposal.pending||
     s.worldMutationPreview||!staticWaveDefenses(s)||!s.finishedAnimalStrikes.empty()||!s.coldAnimalBodies.empty()||!s.liveAnimalWaveBodies.empty()||
-    !s.reservedBodies.empty()||!s.suspendedBodies.empty()||size_t(count)!=s.activeIntents.size()+s.animalWaveWaits.size()||
-    count!=spatial_body_count())return -2;
+    !s.reservedBodies.empty()||!s.suspendedBodies.empty()||count>spatial_body_count())return -2;
  std::map<uint64_t,uint64_t> owners;
  std::set<uint64_t> bodies,targets;
  std::vector<const ActiveIntent*> sites;
@@ -4929,6 +4929,8 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_cold_cohort_declare(double session,int count
   if(!route.active||route.actor!=intent.actor||route.generation!=intent.generation||
      route.pendingResources||route.suspended||route.reserved||route.originX!=body.x||route.originZ!=body.z)return -2;
  }
+ if((!birth&&count!=spatial_body_count())||!homeReturnCensus(s,uint64_t(birth),0,&owners))return -2;
+ for(const auto& [id,wait]:s.animalWaveWaits)if(!owners.count(id))return -2;
  s.coldAnimalBodies=std::move(owners);
  s.liveAnimalWaveEvent=uint64_t(birth);
  return 1;
@@ -5653,7 +5655,8 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_restore_retreat_request(double actor,double 
   auto& s=state();SpatialBodyView body;
   if(!integer(actor)||session!=double(s.session)||!integer(bodyId)||!coordinate(exitX)||!coordinate(exitZ)||
      !std::isfinite(phase)||phase<0||!std::isfinite(yaw))return -1;
-  const bool coldCohort=coldAnimalBodyMatches(s,uint64_t(actor),uint64_t(bodyId));
+  const bool coldCohort=coldAnimalBodyMatches(s,uint64_t(actor),uint64_t(bodyId))||
+     (spatial_body_count()>1&&homeReturnCensus(s,0,uint64_t(actor)));
   const auto& encounter=s.restoredEncounterWorker;
   const bool encounterWorker=encounter&&
      nav_restored_encounter_worker_current(double(encounter->actor),double(encounter->hit))==1;

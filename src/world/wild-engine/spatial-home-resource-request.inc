@@ -25,6 +25,15 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_restore_home_request(double actor,double vil
  return restoreNativeHomeRequest(actor,village,homeX,homeZ,yaw,runPhase,walkPhase,carryPhase,runRemaining);
 }
 int nav_intent_worker_inactive(double actor);
+// Restore the intent to seek refuge. Its body and a safe corridor are
+// admitted by the same transaction used for a live interrupted return.
+EMSCRIPTEN_KEEPALIVE int nav_intent_restore_return_flight(double actor,double event,double village,double homeX,double homeZ,
+    double yaw,double run,double walk,double carry,double remaining){
+ if(!integer(event))return -1;
+ const int result=restoreNativeHomeRequest(actor,village,homeX,homeZ,yaw,run,walk,carry,remaining,uint64_t(event));
+ if(result==1)state().activeIntents.at(uint64_t(actor)).homeRequest->independentFlight=true;
+ return result;
+}
 static bool homeFlightRoster(const IntentState& s,uint64_t actor){
  return s.workers.count(actor)&&
     std::all_of(s.workers.begin(),s.workers.end(),[actor](const auto& peer){

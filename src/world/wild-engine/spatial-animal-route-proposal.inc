@@ -60,7 +60,7 @@ static std::shared_ptr<const NativeHomeResourceRequest> restoredCarryFlightHome(
  for(const auto& [key,peer]:s.activeIntents){
   if(key==actor)continue;
   const auto& home=peer.homeRequest;
-  if(home&&home->restoredRaidFlight&&home->body!=body&&nativeHomeRequestBodyCurrent(s,peer))return home;
+  if(home&&home->restoredRaidFlight&&!home->independentFlight&&home->body!=body&&nativeHomeRequestBodyCurrent(s,peer))return home;
  }
  return nullptr;
 }
