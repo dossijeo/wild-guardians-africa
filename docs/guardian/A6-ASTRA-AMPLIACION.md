@@ -2092,3 +2092,13 @@ sigue comparando el saldo, las estructuras y el trabajador antes de
 completar los cruces legales. Pasaron 4/4 en la copia y en el árbol con
 `native-farm-raid-flight-savanna` y el filtro
 `a paid fixed passage in Savanna|a paid Savanna .* opens for Farm`.
+
+### W128 · Girar ante un cultivo protegido y guardar la oleada
+
+La nueva partida de Sabana 712 sobre el Worker congelado de W125m (7e0ca31d7) se detuvo al pedir el checkpoint en t53450,80279, tras 88 noches. Se reprodujo desde el guardado real t53419,84496, ahora en `tests/fixtures/sabana712-shield-turn.json.gz`. El rumbo del facóquero 21804 difería en π al girar. Posición, reloj, fase y los siete puntos de la ruta eran correctos. La ruta ya aporta su orientación. Se conserva con la comprobación de finitud y se elimina la comparación con la pose anterior.
+
+El segundo rechazo ocurría al volver a abrir. El guardado del cultivo 21568 con el escudo 21808 exigía un único cuerpo. Restaurar usa ahora el mismo registro por actor que el juego en marcha y conserva la identidad del escudo, del cultivo y del cuerpo. Ya no hay una segunda variable para el último contacto restaurado.
+
+Control reproducible con Node 20, `--test --test-name-pattern="a change of direction at a shield" tests/native-simulation-without-draw.test.js`. Worker real sin Draw, cuatro ataques y un escudo. Guardar con física habilitada, rechazar el cambio de identidad del escudo, recargar, comprobar la reserva y la salud de los cuatro derribados, esperar recuperación y caducidad sin nuevos impactos. Pasa con standalone y con el núcleo pthread en la misma autoridad. También pasan los cinco relevos de escudo, dos derribados con otro corredor, reserva con caída simultánea y objetivos alternativos al escudo. Build Vite WebGPU Worker correcta. La repetición larga desde el checkpoint con el cambio de rumbo aislado es diagnóstica, no una campaña nueva del conjunto instalado.
+
+SHA-256 standalone `043eeea2f8af768b7011196cfd197c623394ca0897946c24d25e22927776dca7`, pthread `068b495c958086302bd19b20e0d56065e2aa359aabe704a18b86b0186d9eeb76`, módulo JS sin cambios `8b09bb97e146e9bc676043b6fe9ba1b25301312cc42b5b2f39a96aef6ded4b0d`.

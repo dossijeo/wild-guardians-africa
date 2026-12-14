@@ -1,5 +1,5 @@
 import {operational} from './rules.js';
-import {nativeShelteredCropRaid,waveCropPaceSite,nativeCropRouteSubject,nativeRetreatSubject,nativeShelteredPendingPressureWave,nativeShelteredPressureWave,nativeWaveApproachRetirement,nativeWaveWaitRetreatWitness,savedRaidStrike} from './raids.js';
+import {nativeProtectedCropCheckpoint,nativeShelteredCropRaid,waveCropPaceSite,nativeCropRouteSubject,nativeRetreatSubject,nativeShelteredPendingPressureWave,nativeShelteredPressureWave,nativeWaveApproachRetirement,nativeWaveWaitRetreatWitness,savedRaidStrike} from './raids.js';
 
 import {waveCropPaceCuts,cropLossOrigin,pressureWaveBirth as savedNativeWaveBirth,waveEventSequence as eventSequence} from './raid-wave-profile.js';
 export {savedNativeWaveBirth};
@@ -89,7 +89,7 @@ export function nativeCropWaveCheckpoint(state,pendingRetreats=new Set(),acquire
   ids.add(id);
   if(animal.status==='gone')continue;
   if(centerCollapsed&&animal.status!=='retreating')return null;
-  if(!Number.isFinite(animal.radius)||animal.radius<=0||animal.radius>2||animal.approachShieldId)return null;
+  if(!Number.isFinite(animal.radius)||animal.radius<=0||animal.radius>2||animal.approachShieldId&&(animal.magicDown||animal.status==='waiting'||animal.status==='retreating'))return null;
   if(animal.magicDown){
    if(!animal.magicImpact||animal.magicImpact.health!==animal.magicHealth||animal.targetId!==null||animal.reservation!==null||
       ![animal.x,animal.z,animal.heading,animal.motionPhase].every(Number.isFinite)||
@@ -109,7 +109,7 @@ export function nativeCropWaveCheckpoint(state,pendingRetreats=new Set(),acquire
    continue;
   }
   const pace=paceByActor?.get(id);
-  const subject=nativeCropRouteSubject(state,animal,null,pace);
+  const subject=animal.approachShieldId?nativeProtectedCropCheckpoint(state,animal):nativeCropRouteSubject(state,animal,null,pace);
   if(distinct&&subject&&!!pace!==(subject.purpose===undefined))return null;
   if((acquired!==undefined||paceByActor)&&subject&&subject.purpose===undefined&&
      (subject.center.id!==(cuts.get(id)??animal.approach?.paceSite??defaultSite?.id)||

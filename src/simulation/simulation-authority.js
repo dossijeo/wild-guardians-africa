@@ -1821,7 +1821,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
     const count=readCount?.(...source);
     if(count===undefined)return animal;
     if(count<0||count>4096||motion.executedThrough!==game.elapsed||motion.x!==animal.x||motion.z!==animal.z||
-       motion.yaw!==(animal.heading??0)||motion.phase!==(animal.motionPhase??0))
+       // A reserved turn can already face the next segment. Persist that
+       // heading with the corridor below instead of comparing it to the old pose.
+       !Number.isFinite(motion.yaw)||motion.phase!==(animal.motionPhase??0))
      throw Error('Native '+label+' checkpoint lost its pending route');
     const path=[];
     if(count){

@@ -390,7 +390,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     closeControlObservers('native-reset');
     wasm.nav_intent_reset();sequence=0;lastIntentSequence=0;
     acquiredAnimals.clear();cropWaveWorld=null;
-    shieldCropRequests.clear();issuedShieldCropStops.clear();restoredShieldCrop=null;guardianRetreatRequests.clear();
+    shieldCropRequests.clear();issuedShieldCropStops.clear();guardianRetreatRequests.clear();
     initialized=true;owningState=state;restoredWallRepairs=captureRestoredWallRepairs(state,epoch());
     try{
       syncBoundaryTime();
@@ -789,7 +789,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
       const initialIdleFlightSequence=homeFlight?wasm.nav_home_initial_idle_flight_source?.(home.actorId,home.requestSequence,home.raidSpawnSequence):0;
       const repairFlightSequence=homeFlight?wasm.nav_home_repair_flight_source?.(home.actorId,home.requestSequence,home.raidSpawnSequence):0;
       const stopped=issuedShieldCropStops.get(data[at]),shieldCropStop=stopped?.actorId===data[at]&&data[at+13]===2&&data[at+1]===0&&
-        stopped.worldBoundary.effectiveTime===data[at+9]&&stopped.slot===data[at+11]&&stopped.generation===data[at+12]?stopped:null;
+        stopped.worldBoundary?.effectiveTime===data[at+9]&&stopped.slot===data[at+11]&&stopped.generation===data[at+12]?stopped:null;
 
       const q=encounterExhaustion;
       const exhausted=q?.hit&&q.animal===data[at]&&q.at===data[at+9]&&data[at+13]===2&&data[at+1]===0&&
@@ -900,10 +900,10 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     return changes;
   };
   const shieldCropRequests=new Map(),issuedShieldCropStops=new Map();
-  let restoredShieldCrop=null,retainedShieldStrike=null,completedShieldStrike=null;
+  let retainedShieldStrike=null,completedShieldStrike=null;
   function replanNativeShieldCrop(actorId,nav){
     const actor=numericId(actorId),stop=issuedShieldCropStops.get(actor);
-    if(!stop||stop.actorId!==actor||stop.worldBoundary.authorityEpoch!==epoch()||wasm.nav_animal_stopped_shield_crop(actor)!==1)
+    if(!stop||stop.actorId!==actor||stop.worldBoundary?.authorityEpoch!==epoch()||wasm.nav_animal_stopped_shield_crop(actor)!==1)
       throw Error('Native Shield crop replan lost its stopped source');
     const animal=owningState?.raid?.animals.find(item=>item.id===actorId);
     const target=animal&&raidTarget(owningState,animal.targetId);
@@ -2093,12 +2093,12 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     syncBoundaryTime();
     if(restoreShield){
       const {shield}=source,polygonId=session.shieldPolygonId(shield.id),actorId=numericId(animal.id);
-      if(!polygonId||restoreGate||restoredShieldCrop||!animal.path?.length)return false;
+      if(!polygonId||restoreGate||issuedShieldCropStops.has(actorId)||!animal.path?.length)return false;
       const accepted=wasm.nav_animal_restore_protected_crop?.(wasm.nav_intent_session(),actorId,bodyId,numericId(source.center.id),
         animal.status==='entering'?1:0,animal.heading??0,animal.motionPhase??0,polygonId,shield.x,shield.z,shield.radius,
         animal.approach.x,animal.approach.z);
       if(accepted!==1)return false;
-      restoredShieldCrop={actorId,polygonId,spell:shield};
+      issuedShieldCropStops.set(actorId,{actorId,polygonId,spell:shield,center:numericId(source.center.id),centerX:source.center.x,centerZ:source.center.z});
       return true;
     }
     const barriers=source.purpose==='wall'?session.wallBarrierIds(source.target.id):null;
@@ -2122,17 +2122,17 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
       saved.attackId,saved.clip,saved.duration,saved.remaining,animal.motionPhase,animal.heading];
     if(expiredShield){
       const {spell,polygonId,strikeStartedAt,expiredAt}=expiredShield;
-      if(flightWorker||gate||restoredShieldCrop||bodyId!==expiredShield.bodyId||
+      if(flightWorker||gate||issuedShieldCropStops.has(args[0])||bodyId!==expiredShield.bodyId||
          wasm.nav_animal_restore_expired_shield_strike?.(...args,polygonId,spell.x,spell.z,
           spell.radius,animal.approach.x,animal.approach.z,strikeStartedAt,expiredAt)!==1)return false;
-      restoredShieldCrop={actorId:args[0],polygonId,spell,strikeStartedAt,expiredAt,expiredAttackId:saved.attackId};
+      issuedShieldCropStops.set(args[0],{actorId:args[0],polygonId,spell,strikeStartedAt,expiredAt,expiredAttackId:saved.attackId});
       return true;
     }
     if(protectedCrop){
       const {shield}=protectedCrop,polygonId=session.shieldPolygonId(shield.id);
-      if(!polygonId||restoredShieldCrop||wasm.nav_animal_restore_protected_strike?.(...args,polygonId,shield.x,shield.z,
+      if(!polygonId||issuedShieldCropStops.has(args[0])||wasm.nav_animal_restore_protected_strike?.(...args,polygonId,shield.x,shield.z,
         shield.radius,animal.approach.x,animal.approach.z)!==1)return false;
-      restoredShieldCrop={actorId:args[0],polygonId,spell:shield};
+      issuedShieldCropStops.set(args[0],{actorId:args[0],polygonId,spell:shield,center:args[3],centerX:subject.center.x,centerZ:subject.center.z});
       return true;
     }
     if(subject.purpose==='wall'){
@@ -2248,7 +2248,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     const center=centerCohort&&(collapsed||subject?.purpose==='center'&&subject.target.id==='structure-'+target||
       !animal.targetId&&state.events.some(event=>event.type==='AnimalLogicalHit'&&event.attackId===animal.attackId&&
         event.targetId==='structure-'+target&&event.presentation?.target?.kind==='center'));
-    const stop=issuedShieldCropStops.get(actor)??restoredShieldCrop;
+    const stop=issuedShieldCropStops.get(actor);
     const border=!retreat&&!center&&polygon>0&&stop?.actorId===actor&&stop.polygonId===polygon&&
       animal.approachShieldId===stop.spell?.id&&numericId(animal.targetId)===target&&
       Math.fround(animal.approach?.x)===x&&Math.fround(animal.approach?.z)===z;
@@ -2432,7 +2432,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     for(const {animal,body,mode,pace} of rows){
       if(mode==='waiting'||mode==='grounded')continue;
       const accepted=mode==='retreat'?requestRestoredAnimalRetreat(state,animal,body):
-        mode==='strike'?requestRestoredAnimalStrike(state,animal,body,null,null,pace):requestNativeAnimalCropRoute(state,animal,body,{pace});
+        mode==='strike'?requestRestoredAnimalStrike(state,animal,body,null,null,pace):requestNativeAnimalCropRoute(state,animal,body,{pace,restoreShield:!!animal.approachShieldId});
       if(!accepted)throw Error(`Native saved crop wave ${mode} rejected for ${animal.id}`);
     }
     // Only held motion is synchronous. Pending requests, waiters and
@@ -2642,7 +2642,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     }
     const retreat=h[4]===0&&h[5]===0;
     const purpose=retreat?'retreat':h[22]===1?'center':h[22]===2?'gate':h[22]===3?'wall':undefined;
-    const stop=issuedShieldCropStops.get(actor)??restoredShieldCrop;
+    const stop=issuedShieldCropStops.get(actor);
     const shieldPolygon=h[23]||0;
     const shieldContact=stop?.actorId===actor&&(mode===4||stop.polygonId===shieldPolygon)?stop.spell:null;
     const restore=h[24]>0?{attackId:h[24],clip:h[25],duration:h[26],remaining:h[27],requestedAt:h[28]}:null;
@@ -4817,7 +4817,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
         }
         if(shield.project({ids,worldBoundary,nativeShield})!==true)throw Error('Native shield Game projection was not synchronous and successful');
         if(kind===4&&(cropStop||shield.expiredRequest)){
-          const stop=issuedShieldCropStops.get(cropStop?.actorId??numericId(shield.expiredRequest.actorId))??(supersededStrike?restoredShieldCrop:null);
+          const stop=issuedShieldCropStops.get(cropStop?.actorId??numericId(shield.expiredRequest.actorId));
           const actorId=cropStop?'animal-'+cropStop.actorId:shield.expiredRequest.actorId;
           const animal=owningState.raid?.animals.find(item=>item.id===actorId);
           if(!stop||!animal||stop.actorId!==numericId(actorId)||stop.polygonId!==ids[0]||animal.approachShieldId!==nativeShield.spell.id)
@@ -4839,7 +4839,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
           }
           if(!supersededStrike){stop.removed=true;animal.approachShieldId=null;animal.path=null;}
         }
-        if(kind===4)for(const contact of [...issuedShieldCropStops.values(),restoredShieldCrop]){
+        if(kind===4)for(const contact of issuedShieldCropStops.values()){
           if(contact?.polygonId!==ids[0]||contact.spell?.id!==nativeShield.spell.id)continue;
           const q=nativeAnimalCropState('animal-'+contact.actorId);
           if(q?.mode===3&&q.shieldPolygon===ids[0]){

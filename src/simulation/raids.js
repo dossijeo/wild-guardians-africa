@@ -2068,7 +2068,7 @@ export function shelteredGateRetreatSubject(state,animal,{allowCollapsing=false}
  return operational(center)&&Number.isFinite(exit?.x)&&Number.isFinite(exit?.z)?{worker,target,center,exit}:null;
 }
 export function nativeProtectedCropCheckpoint(state,animal){
- if(!nativeShelteredCropRaid(state,animal)||(!['entering','walking'].includes(animal.status)&&!savedRaidStrike(animal))||
+ if(!animal||(!['entering','walking'].includes(animal.status)&&!savedRaidStrike(animal))||
     !Number.isFinite(animal.approach?.x)||!Number.isFinite(animal.approach?.z)||!animal.approachShieldId)return null;
  const shield=state.spells.find(s=>s.id===animal.approachShieldId&&s.kind==='shield'&&s.remaining>0);
  if(!shield)return null;

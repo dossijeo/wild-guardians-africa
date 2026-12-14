@@ -722,6 +722,57 @@ test('native hire, harvest and delivery survive a disk restart without any rende
  assert.equal(BigInt(end.ledger.balance.n)-BigInt(saved.state.ledger.balance.n),321n);
 });
 
+test('a change of direction at a shield preserves the pending crop and the four downed animals',{timeout:240000},async t=>{
+ const snapshot=disk('sabana712-shield-turn');
+ const worker=await simulationWorker(t,snapshot);
+ const advance=()=>worker.submit({...step,steps:10,nightFastForward:true});
+ let result;
+ for(let i=0;i<5;i++)result=await advance();
+ let state=JSON.parse(result.snapshot);
+ const ids=state.raid.animals.map(a=>a.id);
+ const hits=[];
+ for(let i=0;i<4;i++){
+  const target=state.raid.animals.find(a=>a.id===ids[i]);
+  const cast=await worker.submit({kind:'castAttack',id:'turn-'+i,targetId:target.id,x:target.x,z:target.z});
+  assert.equal(cast.value,true);
+  hits.push(...cast.events.filter(e=>e.type==='GuardianMagicHit'));
+  if(i===1)assert.equal((await worker.submit({kind:'castShield',id:'turn-shield',x:78.5,z:25.5})).value,true);
+  for(let j=0;j<2;j++){
+   result=await advance();
+   hits.push(...result.events.filter(e=>e.type==='GuardianMagicHit'));
+  }
+  state=JSON.parse(result.snapshot);
+ }
+ const protectedActor=state.raid.animals.find(a=>a.approachShieldId);
+ assert(protectedActor);
+ const down=state.raid.animals.filter(a=>a.magicDown).map(a=>[a.id,a.magicHealth]);
+ assert.equal(down.length,4);
+ const cut=await worker.submit({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true,physicsCheckpoint:'encoded'});
+ const checkpoint=prepareWorkerCheckpoint(cut,{slotId:state.slotId,policy:{nativeAuthority:true,physics:true},savedAt:1});
+ assert.deepEqual(hits.map(e=>e.targetId),ids.slice(0,4));
+ assert.equal(checkpoint.saved,true);
+ const altered=JSON.parse(cut.snapshot);
+ altered.raid.animals.find(a=>a.id===protectedActor.id).approachShieldId='spell-999999';
+ assert.throws(()=>prepareWorkerCheckpoint({...cut,snapshot:JSON.stringify(altered)},
+  {slotId:state.slotId,policy:{nativeAuthority:true,physics:true},savedAt:1}),/another source/);
+ worker.client.dispose();
+ const restored=await simulationWorker(t,JSON.stringify(checkpoint.state));
+ const after=await restored.submit({...step,steps:2});
+ const current=JSON.parse(after.snapshot);
+ assert.equal(current.raid.reservations[protectedActor.reservation],protectedActor.id);
+ assert.deepEqual(current.raid.animals.filter(a=>a.magicDown).map(a=>[a.id,a.magicHealth]),down);
+ assert(!after.events.some(e=>e.type==='GuardianMagicHit'));
+ let cleared=false;
+ for(let i=0;i<30;i++){
+  const out=await restored.submit({...step,steps:10,nightFastForward:true});
+  for(const key of out.residency.missing)await restored.submit({kind:'addChunk',key});
+  const resumed=JSON.parse(out.snapshot);
+  assert(!out.events.some(e=>e.type==='GuardianMagicHit'));
+  if(!resumed.spells.length&&!resumed.raid?.animals.some(a=>a.magicDown)){cleared=true;break;}
+ }
+ assert(cleared);
+});
+
 test('a gate rests on its posts on gently sloping ground outside the village',{timeout:60000},async t=>{
  const text=disk('sabana714-d1-two-paid-workers-before-home');
  const {authority,dispatch}=await simulation(text);
