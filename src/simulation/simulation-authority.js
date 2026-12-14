@@ -1891,6 +1891,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
       wallOwners:session.captureWallOwners(),spatialState:session.core.snapshot()};
   }
   async function admitNativeTerrainMutation(prepareMutation,publish,{addWithoutWorld=null,plantProjection=null,village=null}={}){
+    if(presentation==='none'&&addWithoutWorld){
+      // A resident region can join an active route in the same FIFO command.
+      // No renderer owns this publication or the running body's clock.
+      const result=await planner.mutateNativeWorldAfterGpuQuiescence({mutation:prepareMutation(),getPublication:null});
+      if(result.status!=='committed')throw Error('Native terrain addition '+result.status+(result.error?': '+result.error:''));
+      return publish(true,false);
+    }
     if(!prepareNativeTerrainResources||nativeStructurePreparation||
        ['quiescing','suspended'].includes(nativeProduction?.status().phase))
       throw Error('Native terrain addition requires the world resource owner');

@@ -4508,10 +4508,9 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
       kind=12;integers=nativeWorkerRouteStopInput(stopSourceRoute(binding));
     }else throw TypeError('Unsupported native world mutation');
     let retainedApproach=null,retainedGateStrike=null;
-    if(kind===6&&prepareResources){
-      const prepare=prepareResources;
-      prepareResources=options=>{
-        const {resources}=options,actor=owningState.raid?.animals[0];
+    const residency=kind===6&&presentation==='none';
+    function retainRegionMotion(resources){
+        const actor=owningState.raid?.animals[0];
         const gate=actor&&nativeGateCollapseSuccessor(owningState,actor)?.gate;
         const proof=actor&&acquiredAnimals.get(numericId(actor.id));
         const source=proof?.reference,previous=nativeWorldBoundary();
@@ -4524,28 +4523,29 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
           const execution=nativeAnimalCropRouteExecution(actor.id,{allowInitialTangent:true});
           if(execution?.binding.reference.purpose==='center')retainedApproach=execution.binding;
         }
-        return prepare(options);
-      };
+    }
+    if(kind===6&&prepareResources){
+      const prepare=prepareResources;
+      prepareResources=options=>{retainRegionMotion(options.resources);return prepare(options);};
     }
     let protocol=null,pendingShield=null,cropStop=null,cropExpiry=null,workday=null,shieldStrikeProposal=null;
     const supersededStrike=shield?.expiredRequest?.previousStrike;
-    if(foundation){
-      protocol={preparedFrameRequired:true,
+    if(residency||foundation||placement){
+      // These edits all use the same staged world proposal and native ticket.
+      protocol={residency,preparedFrameRequired:!residency,atCommitBoundary:center?.atCommitBoundary,
        capture:worldBoundary=>{
         const resources=session.core.captureNativeWorldProposalResources(worldBoundary);
-        if(!resources.retainsNativeAssignments||resources.kind!==kind||resources.removed.length||!resources.chunks.length)
-          throw Error('Native village proposal lost its terrain and footprint owner');
-        return {...resources,worldBoundary,nativeVillageFoundation:foundation};
-       },
-       ticket:()=>wasm.nav_intent_barrier_proposal_ticket(),ticketPtr:()=>wasm.nav_intent_barrier_proposal_ticket_ptr(),
-       snapshot:(...boundary)=>wasm.spatial_world_proposal_resource_snapshot(...boundary),
-       release:(...boundary)=>wasm.spatial_world_proposal_resource_release(...boundary),
-       cancel:(...boundary)=>wasm.nav_intent_barrier_proposal_cancel(...boundary)};
-    }
-    if(placement){
-      protocol={preparedFrameRequired:true,atCommitBoundary:center.atCommitBoundary,
-       capture:worldBoundary=>{
-        const resources=session.core.captureNativeWorldProposalResources(worldBoundary);
+        if(residency){
+          if(resources.kind!==kind||resources.removed.length||!resources.chunks.some(c=>c.cx===m.cx&&c.cz===m.cz))
+            throw Error('Native residency lost the requested region');
+          retainRegionMotion(resources);
+          return resources;
+        }
+        if(foundation){
+          if(!resources.retainsNativeAssignments||resources.kind!==kind||resources.removed.length||!resources.chunks.length)
+            throw Error('Native village proposal lost its terrain and footprint owner');
+          return {...resources,worldBoundary,nativeVillageFoundation:foundation};
+        }
         if(resources.workCenter!==integers[0]||!resources.retainsNativeAssignments||resources.kind!==3||resources.removed.length)
           throw Error('Native center proposal lost its physical owner');
         return {...resources,worldBoundary,nativeCenterPlacement:placement};
@@ -4673,7 +4673,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
         if(shield.protectedApproach)return wasm.spatial_shield_protected_crop_stage_resources(...owner,x,z,radius);
         return wasm.spatial_shield_crop_stage_resources(...owner);
       }
-      return (prepareResources?wasm.spatial_world_proposal_stage_resources:wasm.spatial_world_proposal_stage)(kind,mode,floats.length,integers.length);
+      return (prepareResources||residency?wasm.spatial_world_proposal_stage_resources:wasm.spatial_world_proposal_stage)(kind,mode,floats.length,integers.length);
     },(markCommitted,...boundary)=>{
       if(shield&&shield.validate()!==true||placement&&center.validate()!==true||foundation&&village.validate()!==true)return {status:-2};
       const home=workday?.home?nativeHomeRequestReference(workday.home.actorId):null;

@@ -175,6 +175,63 @@ test('production Worker restores and finishes a wave from commands alone, with n
  await playWave(submit,JSON.parse(snapshot));
 });
 
+for(const gate of [false,true])test('estuary raid adds terrain during a crop approach and finishes after reload, gate='+gate,{timeout:120000},async t=>{
+ const raw=disk('manglares712-estuary-crop'+(gate?'-gate':''));
+ const initial=JSON.parse(raw),center=initial.structures[0],plots=initial.plants.map(p=>p.id);
+ assert.equal(initial.mangroveSettlementVersion,2);
+ assert.equal(initial.workerNativeAuthorityCheckpoint.chunkKeys.length,9);
+ assert.equal(initial.workers[0].status,'home');
+ assert.equal(plots.length,2);
+ assert.equal(initial.structures.some(s=>s.gate),gate);
+ let {submit,client}=await simulationWorker(t,raw);
+ await submit({kind:'snapshot'});
+ const events=[],regions=new Set(),capture={kind:'snapshot',nativeAuthorityCheckpoint:true,visualTerrain:true};
+ let restored=false,current,selected;
+ for(let i=0;i<400;i++){
+  const result=await submit({...step,seconds:.05,steps:4,nightFastForward:true});
+  current=JSON.parse(result.snapshot);
+  events.push(...result.events);
+  const animal=current.raid?.animals[0];
+  if(!selected&&animal){
+   selected=animal.targetId;
+   assert(plots.includes(selected));
+   assert.equal(current.raid.reservations[animal.reservation],animal.id);
+  }
+  for(const key of result.residency.missing){
+   const add=await submit({kind:'addChunk',key});
+   assert.equal(add.value,true);
+   assert.equal(add.elapsed,result.elapsed);
+   assert(add.nativeWorldResources.some(r=>r.kind===6&&r.chunks.some(c=>c.cx+','+c.cz===key)));
+   assert(!regions.has(key));
+   regions.add(key);
+   const duplicate=await submit({kind:'addChunk',key});
+   assert.equal(duplicate.value,false);
+   assert.equal(duplicate.nativeWorldResources,undefined);
+  }
+  if(!restored&&animal?.status===(gate?'attacking':'walking')){
+   assert.equal(animal.targetId,selected);
+   assert(regions.size>0);
+   const snapshot=await submit(capture);
+   for(const key of regions)assert(snapshot.nativeAuthorityCheckpoint.chunkKeys.includes(key));
+   const saved=prepareWorkerCheckpoint(snapshot,{slotId:initial.slotId,policy:{nativeAuthority:true},savedAt:1});
+   assert(saved.saved,saved.reason);
+   client.dispose();
+   ({submit,client}=await simulationWorker(t,JSON.stringify(saved.state)));
+   await submit({kind:'snapshot'});
+   restored=true;
+  }
+  if(events.some(e=>e.type==='RaidEnded'))break;
+ }
+ assert(restored);
+ assert.equal(events.filter(e=>e.type==='RaidSpawned').length,1);
+ assert.deepEqual(events.filter(e=>e.type==='AnimalLogicalHit').map(e=>e.targetId),[selected,center.id]);
+ assert.equal(events.filter(e=>e.type==='RaidEnded').length,1);
+ assert.equal(current.structures[0].hp,center.hp-20);
+ assert.deepEqual(current.structures.slice(1),initial.structures.slice(1));
+ assert.equal(current.plants.filter(p=>p.alive).length,1);
+ assert.deepEqual(current.ledger,initial.ledger);
+});
+
 async function motionTerrain(t,snapshot){
  const {createSpatialGameSession}=await import('../src/world/wild-engine/spatial-game-session.js');
  const {createWebGpuTerrainResidency}=await import('../src/rendering/webgpu-terrain-residency.js');

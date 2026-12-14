@@ -6260,8 +6260,9 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_crop_birth(double session,double actor,
   if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -4;
   const auto target=s.targets.find(uint64_t(targetId)),center=s.targets.find(uint64_t(centerId));
   SpatialBodyView origin;
-  const int biome=spatial_world_biome();
-  if((biome<0||biome>5)||s.session!=session||!s.causalClock||!s.activeIntents.empty()||
+  // Terrain variants share the crop contract. The execution sweep checks
+  // the actual support, water, barriers and bodies along the route.
+  if(s.session!=session||!s.causalClock||!s.activeIntents.empty()||
      !s.finishedAnimalStrikes.empty()||target==s.targets.end()||!target->second.active||target->second.kind>=3||
      center==s.targets.end()||!intactAttackCenter(center->second)||spatial_body_count()!=1||
      !spatialReadBody(uint64_t(bodyId),origin)||origin.kind!=1||origin.flags!=1||
@@ -6651,15 +6652,14 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_center_after_crop(double actor,double a
   if(!integer(actor)||!integer(attack)||!integer(centerId)||count<1||count>4096||
      !coordinate(approachX)||!coordinate(approachZ))return -1;
   if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -4;
-  const int biome=spatial_world_biome();
-  if((biome<0||biome>5)||nav_animal_finished_strike_snapshot(actor)!=1)return 0;
+  if(nav_animal_finished_strike_snapshot(actor)!=1)return 0;
   const auto& finished=s.finishedAnimalStrikes.at(uint64_t(actor));
   const auto& home=finished.flightHome;
-  const bool canyonFlight=biome==5&&s.activeIntents.size()==1&&spatial_body_count()==2&&home&&home->requestSource&&
+  const bool movingFlight=s.activeIntents.size()==1&&spatial_body_count()==2&&home&&home->requestSource&&
      movingHomeFlightSource(*home->requestSource)&&nativeHomeBodyCurrent(s,s.activeIntents.begin()->second)&&
      s.routeSlots[s.activeIntents.begin()->second.slot].homeBinding==home;
   const bool wave=liveAnimalWaveBody(s,uint64_t(actor),finished.body);
-  if((!s.activeIntents.empty()||spatial_body_count()!=1)&&!canyonFlight&&!wave)return 0;
+  if((!s.activeIntents.empty()||spatial_body_count()!=1)&&!movingFlight&&!wave)return 0;
   const auto center=s.targets.find(uint64_t(centerId));
   SpatialBodyView origin;
   if(finished.attack!=attack||(!wave&&finished.center!=centerId)||finished.target==finished.center||finished.covered||
