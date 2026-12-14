@@ -642,7 +642,7 @@ test('one pressure wave admits the closed leaf and adjoining walls, including co
  assert.deepEqual([...gateCuts.keys()],['walking','attacking']);
  for(const {disk,prior} of gateCuts.values()){
   for(const forge of [
-   s=>{s.structures.find(w=>w.gate).gateOpen=1;},
+   s=>{s.structures.find(w=>w.gate).gateOpen=.5;},
    s=>{
     const owner=s.raid.animals.find(a=>a.targetId===gate.id);
     s.raid.reservations[owner.reservation]=s.raid.animals.find(a=>a!==owner).id;
@@ -652,16 +652,21 @@ test('one pressure wave admits the closed leaf and adjoining walls, including co
    forge(bad);
    assert.throws(()=>savedNativeAuthorityOptions(serialize(bad)),/another source/);
   }
-  // Geometry is checked by rebuilding the saved spatial index, not by
-  // the roster decoder. Neither edit may reach the first acquired ticket.
-  for(const forge of [leaf=>{leaf.material='zarzas';},leaf=>{leaf.x+=.1;}]){
+  // A selected leaf can open while a worker returns. Only the native
+  // reconstruction can tell whether this save supports that pose.
+  // Neither a forged opening nor changed geometry may acquire a ticket.
+  for(const [forge,rejection] of [
+   [leaf=>{leaf.gateOpen=1;},/Native saved crop wave body census rejected/],
+   [leaf=>{leaf.material='zarzas';},/bootstrap reconstruction mismatch/],
+   [leaf=>{leaf.x+=.1;},/bootstrap reconstruction mismatch/]
+  ]){
    const bad=deserialize(disk),commits=[];
    forge(bad.structures.find(w=>w.gate));
    const options=savedNativeAuthorityOptions(serialize(bad));
    await assert.rejects(async()=>{
     const run=await nativeProductionAuthority(bad,{...options,drawCropCohort:true,emptyBeastPhysics:true,onCommit:r=>commits.push(r)});
     await run.close();
-   },/bootstrap reconstruction mismatch/);
+   },rejection);
    assert.deepEqual(commits,[]);
   }
   assert.deepEqual(await resumeDefense(disk,false,{partial:false}),actual.trace.slice(prior));

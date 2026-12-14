@@ -51,6 +51,7 @@ export function createNativeIntentProduction({state,planner,presentation='draw',
  // Physical contention can last several seconds. Bound replanning per
  // waiting worker in simulation time, without delaying other actions.
  const retryArrivalAt=new WeakMap();
+ const blockedApproach=new WeakMap();
  const blockedCropActors=new Set();
  let blockedCropBoundary=-1,restoredTurn=null;
  function animalStart(animals){
@@ -85,7 +86,11 @@ export function createNativeIntentProduction({state,planner,presentation='draw',
       r?.retreat&&flight?.nativeRouteAdmission==='pending-raid-flight-resources'||
       sharedFlight&&(flight.nativeRouteAdmission==='pending-raid-flight-resources'||
         r.mode===1&&planner.nativeCenterFlightAnimalReady?.(state,animal,r.requestSequence)===false);
-    if(r?.mode===1&&!waitingForHome)return {actorId,kind:'animal-crop-route',operation:'acquireNativeAnimalRoute',prepare:'prepareNativeAnimalCropRouteResources',requestSequence:r.requestSequence};
+    if(r?.mode===1&&!waitingForHome){
+     const retry=blockedApproach.get(animal);
+     if(retry&&retry.request===r.requestSequence&&state.elapsed<retry.at)continue;
+     return {actorId,kind:'animal-crop-route',operation:'acquireNativeAnimalRoute',prepare:'prepareNativeAnimalCropRouteResources',requestSequence:r.requestSequence};
+    }
     if(r?.mode===5&&!waitingForHome||strikeReady&&(!sharedFlight||!arrivedHome&&planner.nativeCenterFlightStrikeReady?.(state,animal,r.requestSequence)))
       return {actorId,kind:'animal-crop-strike',operation:'acquireNativeAnimalStrike',prepare:'prepareNativeAnimalCropStrikeResources',requestSequence:r.requestSequence};
    }
@@ -311,6 +316,12 @@ export function createNativeIntentProduction({state,planner,presentation='draw',
     }
     if(wakeKey!==undefined&&['unsupported','blocked'].includes(result.status))rejectedRuins.set(request.actorId,wakeKey);else rejectedRuins.delete(request.actorId);
     last={actorId:request.actorId,kind:request.kind,status:result.status,...(result.status==='committed'?{publicationSequence:publicationSequence()}:{}),...(result.error?{error:String(result.error)}:{})};
+    // Let traffic move before checking the same occupied path again.
+    // A changed target or a new route can be processed immediately.
+    if(detached&&request.kind==='animal-crop-route'&&result.status==='blocked'){
+     const animal=state.raid?.animals.find(a=>a.id===request.actorId);
+     if(animal)blockedApproach.set(animal,{request:request.requestSequence,at:state.elapsed+.25});
+    }
     if(detached&&request.kind==='farm-arrival'&&result.status==='blocked'){
      const worker=state.workers.find(w=>w.id===request.actorId);
      if(worker?.nativeRouteAdmission==='pending-farm-arrival-resources')retryArrivalAt.set(worker,state.elapsed+.25);
