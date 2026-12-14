@@ -893,7 +893,7 @@ export function declareShiftReturns(state,value,{disk=false}={}){
  if(roster.size!==active.length)fail();
  for(const w of active){
   const row=roster.get(w.id);
-  if(!row||w.status!=='fleeing'||w.incapacitated||w.hits||w.recovery||w.fallRemaining||w.raidReturn||w.taskId||w.crateId||w.path!==null||
+  if(!row||w.status!=='fleeing'||w.incapacitated||w.hits>1||w.recovery||w.fallRemaining||w.raidReturn||w.taskId||w.crateId||w.path!==null||
      (disk?w.nativeRouteAdmission!==undefined:!['native-home','pending-raid-flight-resources'].includes(w.nativeRouteAdmission))||
      !state.villages.some(v=>v.id===w.villageId)||!state.structures.some(c=>c.id===w.centerId&&operational(c))||
      !Object.entries(shiftReturnRow(w)).every(([k,v])=>v===row[k]))fail();

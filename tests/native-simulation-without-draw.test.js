@@ -1728,6 +1728,44 @@ test('falling beast and running workers resume together after a Guardian hit',{t
  assert.fail('no fall during flight');
 });
 
+test('a wounded worker gets home while the animal rechecks its approach after loading',{timeout:240000},async t=>{
+ const snapshot=disk('sabana712-glancing-return');
+ const initial=JSON.parse(snapshot);
+ const hit=initial.events.findLast(e=>e.type==='WorkerHit');
+ assert.equal(hit.collision,false);
+ assert(initial.workerNativeAuthorityCheckpoint.cropWave.acquired.includes(hit.animalId));
+ const {submit,dispose}=await openCampaignWorker({...savedNativeAuthorityOptions(snapshot),authoredCenterTemplates:true});
+ t.after(dispose);
+ let home=false,moved=false;
+ const start=initial.raid.animals.find(a=>a.id===hit.animalId);
+ const events=[],interrupted=new Set();
+ for(let i=0;i<320;i++){
+  const result=await submit({...step,steps:10,nightFastForward:true});
+  events.push(...result.events);
+  const state=JSON.parse(result.snapshot);
+  const worker=state.workers.find(w=>w.id===hit.targetId);
+  assert.equal(worker.hits,1);
+  home||=worker.status==='home';
+  const animal=state.raid?.animals.find(a=>a.id===hit.animalId);
+  if(animal&&(animal.x!==start.x||animal.z!==start.z))moved=true;
+  if(!state.raid)break;
+  const command=chooseGuardianAttack(state,'guard-after-return-'+i);
+  if(command){
+   const target=state.raid.animals.find(a=>a.id===command.targetId);
+   const cast=await submit(command);
+   assert.equal(cast.value,true);
+   if(target.status==='attacking'&&!target.hitApplied)interrupted.add(target.attackId);
+   events.push(...cast.events);
+  }
+  for(const key of result.residency.missing)await submit({kind:'addChunk',key});
+ }
+ assert(home&&moved);
+ assert(interrupted.size>0);
+ assert(!events.some(e=>e.type==='AnimalLogicalHit'&&interrupted.has(e.attackId)));
+ assert.equal(events.filter(e=>e.type==='RaidEnded').length,1);
+ assert(!events.some(e=>e.type==='WorkerHit'&&e.targetId===hit.targetId));
+});
+
 async function paidDelivery(t,count,workers=1,idle=false){
  const {submit,snapshot,client}=await simulationWorker(t,disk('sabana714-d3-before-paid-harvest'));
  await submit({kind:'setNavigationView',view:savedNativeAuthorityOptions(snapshot).navigationView});

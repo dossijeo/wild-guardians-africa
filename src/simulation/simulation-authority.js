@@ -268,8 +268,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
   const savedCropWave=coldCropWave||legacyCropWave?game.raid.animals:null;
   const waitingForNextWave=coldCropWave?.version===3;
   const savedPendingRetreats=new Set(coldCropWave?.pendingRetreats);
-  const savedWaveOrder=coldCropWave?.acquired?.slice()??coldCropWave?.actors.filter(({id})=>!savedPendingRetreats.has(id)).map(row=>row.id);
   const savedPrograms=new Map(coldCropWave?.actors.map(row=>[row.id,row]));
+  // A strike already owes a timed game effect. Locomotion only owns a
+  // destination. Let ordinary admission resolve the current traffic instead
+  // of forcing all former routes to be free at the saved instant.
+  const savedWaveOrder=coldCropWave?.acquired?.filter(id=>presentation!=='none'||savedPrograms.get(id).mode==='strike')??
+   coldCropWave?.actors.filter(({id})=>!savedPendingRetreats.has(id)).map(row=>row.id);
   let activeCropWave=savedCropWave,liveCropWaveTerrain=[];
   let restoringWave=!!coldCropWave&&!waitingForNextWave&&(coldCropWave.version>=4||waveWithoutActiveCenter(game));
   if(savedRaidAnimal&&game.raid.daytime&&game.workers.length&&savedRefuge===undefined&&!savedFlight)
@@ -442,7 +446,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
     const actors=new Map(savedCropWave.map(animal=>[animal.id,animal]));
     const cohort=coldCropWave.actors.map(({id,mode,pace})=>{
      const animal=actors.get(id);
-     return {animal,body:publishAnimalBody(animal),mode,pace,acquired:coldCropWave.acquired?.includes(id)};
+     return {animal,body:publishAnimalBody(animal),mode,pace,acquired:coldCropWave.acquired!==undefined&&savedWaveOrder.includes(id)};
     });
     planner.declareColdAnimalWave(game,cohort,(animal,interrupted)=>{
      if(!guardianSubject(game,animal))throw Error('Unsupported saved Guardian target');
@@ -1127,9 +1131,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
       !game.workers.every(shelteredOrReturning))return false;
    // A Shield that missed this route can advance the world ticket while
    // WASM continues to own the exact same acquired animal binding.
-   const motion=animal.status==='attacking'?planner.nativeAnimalCropStrikeExecution(animal.id,{sharedCut:true}):
-    planner.nativeAnimalCropRouteExecution(animal.id,{sharedCut:true,allowInitialTangent:true,allowArrivedApproach:true,
-      wave:nativeShelteredPressureWave(game)});
+   const cut={sharedCut:true,wave:nativeShelteredPressureWave(game)};
+   const motion=animal.status==='attacking'?planner.nativeAnimalCropStrikeExecution(animal.id,cut):
+    planner.nativeAnimalCropRouteExecution(animal.id,{...cut,allowInitialTangent:true,allowArrivedApproach:true});
    const waiting=!motion&&animal.status!=='attacking'&&planner.interruptibleAnimalApproach(animal.id);
    const source=motion||waiting;
    if(!source||source.bodyId!==nativeBodies.id(animal.id)||
