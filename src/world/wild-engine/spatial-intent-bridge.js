@@ -2676,7 +2676,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
       allowCollapsingGateOrigin&&['gate','wall'].includes(r.purpose)&&nativePalisadeApproachAfterSolidWall(owningState,animal)?.target.id==='structure-'+r.targetId;
     const origin=(wave||allowInitialTangent||collapsingGateOrigin||sharedDamagedGate||sharedGateSuccessor)&&
       !live?.arrived&&live?.executedThrough===r.worldBoundary.effectiveTime;
-    const defaultPose=origin&&(wave||sharedDamagedGate)?0:undefined;
+    const defaultPose=origin&&(wave||sharedDamagedGate||animal?.status==='entering')?0:undefined;
     const heading=animal?.heading??defaultPose,phase=animal?.motionPhase??defaultPose;
     const arrived=live?.arrived&&(refuge?nativeRefugeApproachEndpoint(world,proof,live.executedThrough,refuge):
       allowArrivedApproach&&nativeAnimalApproachEndpoint(world,proof,live.executedThrough));

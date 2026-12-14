@@ -886,7 +886,7 @@ function surfaceControl({getRig,getBoundary,prepare,readiness}){
  const timelinePump=createConfirmedTimelinePump({stream});
  const control=new Function('stream','timelinePump','getRig','getBoundary','copyNativeAnimalCropProposal',
   'sameNativeWorldBoundary','sameNativeAnimalCropReference','prepareNativeResources','onPresentationReady',`
-   let closed=false,nativeRouteResourceRevision=1,nativeRouteRejected=false;
+   let closed=false,observedTerrain=null,nativeRouteResourceRevision=1,nativeRouteRejected=false;
    let roster=null,preparedNativeWorldBoundary=null,nativeGateProposal=null;
    ${slice('const nativePublicationWaiters=', 'const nativeFrameState=')}
    ${slice('function onNativeCropInterrupted(', 'function retainRejectedNativeFrame(')}

@@ -178,9 +178,12 @@ try {
       }
     }
     const r2 = await run({ kind: "advance", seconds: 0.1, steps: 10, nightFastForward: true });
-    if (r2.stepsExecuted !== 10 && !state.pauses.length && !state.result) {
-      console.log("SHORT", JSON.stringify({ steps: r2.stepsExecuted, residency: r2.residency, events: r2.events }));
-      break;
+    if (r2.residency.missing.length) {
+      // Navigation data is demanded by the authority even without a viewer.
+      // Resume decisions at the current cut, never repeat the executed steps.
+      for (const key of r2.residency.missing) await run({kind:"addChunk",key});
+    } else if (r2.stepsExecuted !== 10 && !state.pauses.length && !state.result) {
+      throw Error("Unexpected partial advance: "+r2.stepsExecuted);
     }
     if (state.day !== lastDay) {
       lastDay = state.day;

@@ -1096,12 +1096,16 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
    // A Shield that missed this route can advance the world ticket while
    // WASM continues to own the exact same acquired animal binding.
    const motion=animal.status==='attacking'?planner.nativeAnimalCropStrikeExecution(animal.id,{sharedCut:true}):
-    planner.nativeAnimalCropRouteExecution(animal.id,{sharedCut:true});
+    planner.nativeAnimalCropRouteExecution(animal.id,{sharedCut:true,allowInitialTangent:true});
    if(!motion||motion.bodyId!==nativeBodies.id(animal.id)||
       ['retreat','gate'].includes(motion.binding.reference.purpose))return false;
    const interrupted=planner.interruptNativeGuardianMotion(animal,motion);
    if(!interrupted)throw Error('Guardian hit did not release the acquired animal motion');
    const {reference,terminal,assignmentSequence}=motion.binding;
+   // Before the first advance a newly spawned animal still has no Game
+   // heading or gait. Carry the certified origin into the physics handoff.
+   animal.heading??=motion.yaw;
+   animal.motionPhase??=motion.phase;
    nativeGuardianExit=null;
    nativeGuardianImpact={animal,interrupted,impact:animal.magicImpact,remaining:animal.hitsRemaining,
      reference,assignmentSequence,terminalPhase:terminal?.phase??reference.phase};

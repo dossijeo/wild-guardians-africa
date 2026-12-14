@@ -82,3 +82,34 @@ test('campaign player requires a charge, consumes it once and cannot certify a s
  const resumed=createMechanicsTracker(metrics);
  assert.throws(()=>resumed.result(bless,r,before,p.state),/repeated campaign event/);
 });
+
+test('campaign player can hit the first acquired approach immediately after loading the requested terrain',async t=>{
+ const p=await player(t,read('sabana712-concurrent-home'));
+ let requested=false,ended=false,spawned=0;
+ for(let i=0;i<120&&!ended;i++){
+  const result=await p.run({kind:'advance',seconds:.1,steps:10,nightFastForward:true});
+  spawned+=result.events.filter(e=>e.type==='RaidSpawned').length;
+  ended=result.events.some(e=>e.type==='RaidEnded');
+  for(const key of result.residency.missing){
+   const add=await p.run({kind:'addChunk',key});
+   assert.equal(add.value,true);
+   requested=true;
+  }
+  const attack=chooseGuardianAttack(p.state,'campaign-first-'+i);
+  if(attack){
+   if(!p.tracker.snapshot().attack.verified){
+    assert(requested);
+    const animal=p.state.raid.animals.find(a=>a.id===attack.targetId);
+    assert.equal(animal.status,'entering');
+    assert.equal(animal.x,animal.spawn.x);
+    assert.equal(animal.z,animal.spawn.z);
+   }
+   const response=await p.run(attack);
+   assert.equal(response.value,true,response.rejection);
+  }
+ }
+ assert.equal(spawned,1);
+ assert(ended);
+ assert.equal(p.tracker.snapshot().attack.verified,Math.ceil(ATTACK.profiles.warthog.resilience/ATTACK.damage));
+ assert(p.state.workers.every(w=>w.status==='home'));
+});
