@@ -1492,3 +1492,11 @@ El primer avance de la incursión siguiente podía fallar tras un ataque del gua
 El paso físico retira los actores que han salido del grupo tras liberar las caídas y recuperaciones. Desvincula el modelo y su mezclador y libera los recursos del actor. Leer las poses no muta la simulación. El control `a scheduled impact` en `tests/worker-beast-physics-init.test.js` conserva la admisión hasta el paso, verifica las dos tablas y admite otro animal de la misma especie. Antes la identidad seguía activa tras el paso. Pasan la selección de 77 controles de W65 y el empaquetado WebGPU Worker.
 
 Terra repitió desde cero en la misma autoridad y sin Draw. Al cuarto día, con tres noches completadas, sumó diez impactos contra tres especies y 42,697063 puntos de Despertar de juego, sin carga completa aún. Es un resultado intermedio.
+
+### W67. Otra posición de trabajo cuando un compañero ocupa el destino
+
+Prueba nueva en `tests/native-simulation-without-draw.test.js`, guardado `sabana712-stationary-water` de la primera jornada, t274, ocho trabajadores y 44 cultivos. La comparación de 25 segundos con los mismos cuerpos dejaba ocho esperas y ningún riego. El destino provisional coincidía con el apoyo de un compañero, o la reserva no acreditaba un intervalo libre. Rodear el obstáculo manteniendo ese destino no resolvía el ciclo.
+
+Wild Engine vuelve a consultar los puntos de servicio de la misma tarea solo si su destino provisional está obstruido o falla la prueba temporal. Cada alternativa necesita camino, barrido y las mismas reservas de puertas. Sin alternativa conserva el rechazo. El ensayo pasó a siete riegos de cuatro trabajadores. No garantiza que toda distribución tenga salida.
+
+Regresión Node 20.19 con `--test --test-concurrency=1` sobre native-task-start-traffic, native-simulation-without-draw, native-idle-home y guardian-campaign-player, 67/67. En pthread también pasaron los tres controles de entrada compartida, cambio de turno y riego. SHA-256 standalone `ac45168f0342caf6ed7545ad16b72b25bacf9e812994f45da72bd8f33b5628bf`, pthread `539e8cb860b6677d5b952d5ed0c8aa99a08ecfe5d1ffbdc102c6cc08014b2c0d`. Cargador y worker sin cambios.

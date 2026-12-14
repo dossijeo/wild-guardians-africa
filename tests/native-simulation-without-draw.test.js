@@ -1413,3 +1413,33 @@ test('provisional tasks yield their real idle pose at shift end alongside a fina
  assert(!state.tasks.some(task=>task.workerId));
  assert(Number(state.ledger.balance.n)>Number(initial.ledger.balance.n));
 });
+
+test('a blocked watering site can be replaced without moving a stationary peer or changing the task',async t=>{
+ const saved=disk('sabana712-stationary-water'),initial=JSON.parse(saved);
+ assert.equal(initial.workers.length,8);
+ assert(initial.workers.every(w=>w.status==='waiting-task'&&w.nativeRouteAdmission==='pending-resources'));
+ const {authority,dispatch}=await simulation(saved);
+ t.after(()=>authority.dispose());
+ await dispatch({kind:'snapshot'});
+ const initialTasks=new Map(initial.tasks.filter(task=>task.workerId).map(task=>[task.workerId,task]));
+ const watered=new Set();
+ for(let i=0;i<25;i++){
+  const result=await dispatch({...step,steps:10});
+  const state=JSON.parse(result.snapshot);
+  for(const event of result.events)if(event.type==='WaterSatisfied'&&!watered.has(event.workerId)){
+   const task=initialTasks.get(event.workerId);
+   if(task.kind==='water'){
+    assert.equal(event.targetId,task.targetId);
+    watered.add(event.workerId);
+   }
+  }
+  for(const [index,w] of state.workers.entries()){
+   for(const peer of state.workers.slice(index+1))assert(Math.hypot(w.x-peer.x,w.z-peer.z)>2*WORKER_SPATIAL_PROFILE.radius);
+   if(w.status==='waiting-task'&&w.taskId===initialTasks.get(w.id).id){
+    const from=initial.workers.find(a=>a.id===w.id);
+    assert.deepEqual([w.x,w.z],[from.x,from.z]);
+   }
+  }
+ }
+ assert(watered.size>1);
+});

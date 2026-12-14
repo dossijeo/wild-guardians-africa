@@ -135,6 +135,41 @@ static int stageNativeTaskStartProposal(double session,double slot,double genera
       if(stationary)for(uint64_t id:draft.route.gateReservations)if(markEgress(id,blockerId,blocker))break;
     }
   }
+  // A provisional route has no actor lease on one particular side of the
+  // target. Try its other legal work sites before waiting for a peer to
+  // move. Every candidate must independently pass the full physical proof.
+  if((result==0&&s.reservationResult[0]==1)||(result==-7&&s.timingRejection==1)){
+    const auto task=s.tasks.find(intent.task);
+    const auto target=s.targets.find(intent.target);
+    if(task!=s.tasks.end()&&target!=s.targets.end()&&task->second.assigned==intent.actor&&
+       target->second.active&&task->second.target==intent.target){
+      const auto sites=servicePoints(worker->second,target->second,task->second.kind);
+      const auto witness=s.reservationResult;
+      const auto staticWitness=s.gateStaticResult;
+      const int rejection=s.timingRejection;
+      for(int i=0;i<sites.count;i++){
+        const auto& site=sites.values[size_t(i)];
+        const float x=float(site.x),z=float(site.z);
+        if(source->points.size()>=2&&source->points[source->points.size()-2]==x&&source->points.back()==z)continue;
+        selectProfile(intent.profile);
+        const int count=spatial_world_route_cached(float(body.x),float(body.z),x,z);
+        RouteSlot candidate;
+        if(count>0&&count<=4096){
+          const auto* path=spatial_world_route_ptr();
+          candidate.points.assign(path,path+count*2);
+        }
+        selectProfile(previous);
+        if(candidate.points.empty())continue;
+        std::map<uint64_t,NativeGate> gates;std::vector<GateCrossingBoundary> boundaries;uint32_t topology;
+        if(prove(candidate,gates,boundaries,topology)!=1||candidate.gateReservations!=draft.route.gateReservations)continue;
+        draft.route=std::move(candidate);draft.gates=std::move(gates);draft.boundaries=std::move(boundaries);draft.topology=topology;
+        endpointBlocker=0;pending.taskGateWait.reset();result=1;break;
+      }
+      if(result!=1){
+        s.reservationResult=witness;s.gateStaticResult=staticWitness;s.gateSweepResult=initialSweep;s.timingRejection=rejection;
+      }
+    }
+  }
   if(result!=1)return result;
   const int staged=stageWorldMutationBoundary(nullptr,0);if(staged!=1)return staged;
   auto& p=s.barrierProposal;p.kind=14;captureNativeMotionRows(draft);const auto& route=draft.route;
