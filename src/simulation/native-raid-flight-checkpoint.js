@@ -83,7 +83,7 @@ function completedCenterRuin(state,animal,center){
 export function nativeRaidFlightCheckpointLayout(state){
  const worker=nativeRaidFlightWorker(state),animal=state.raid?.animals[0];
  const center=state.structures.find(structure=>structure.id===worker?.centerId);
- if(center?.kind!=='center'||state.spells.length)return null;
+ if(center?.kind!=='center')return null;
  const gateSuccessor=nativeRaidFlightGateSuccessor(state);
  if(gateSuccessor)return gateSuccessor;
  const movingHome=nativeMovingHomeCenterRaid(state,animal);

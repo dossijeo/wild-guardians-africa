@@ -6450,8 +6450,9 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_moving_home_crop(double session,double 
  if(status==1&&carryHome)s.activeIntents.at(uint64_t(actor)).animalRouteRequest->carryFlightHome=carryHome;
  return status;
 }
-// A center can survive a strike. Its next action starts at the same validated
-// site, with a fresh preparation and the previous action's same physical body.
+// A target can survive a direct strike (including a shielded crop).
+// Keep the exported ABI and re-certify the same standing site and body.
+// A strike at a shield boundary has its own contact and expiry contract.
 EMSCRIPTEN_KEEPALIVE int nav_animal_plan_finished_center(double actorId,double attackId,double targetId,double approachX,double approachZ){
   auto& s=state();
   if(!integer(actorId)||!integer(attackId)||!integer(targetId)||
@@ -6460,8 +6461,10 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_finished_center(double actorId,double a
   if(nav_animal_finished_strike_snapshot(actorId)!=1)return 0;
   const auto& finished=s.finishedAnimalStrikes.at(uint64_t(actorId));
   const auto target=s.targets.find(finished.target);
-  if(finished.attack!=attackId||finished.target!=targetId||finished.target!=finished.center||
-     target==s.targets.end()||!intactAttackCenter(target->second)||
+  if(finished.attack!=attackId||finished.target!=targetId||finished.covered||
+     target==s.targets.end()||!target->second.active||
+     (finished.target==finished.center?!intactAttackCenter(target->second):
+       target->second.kind!=1&&target->second.kind!=2)||
      finished.x!=float(approachX)||finished.z!=float(approachZ))return -2;
   SpatialBodyView origin;
   if(!spatialReadBody(finished.body,origin))return -2;
@@ -6476,7 +6479,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_finished_center(double actorId,double a
        birth->rootExit||birth->flightHome||executionWorldStamp()!=birth->world||spatial_body_count()!=2||
        nav_farm_birth_contact_current(double(birth->home->actor),double(birth->home->body),double(birth->hit))!=1)return -2;
   }
-  const int result=requestAnimalAttackRoute(actorId,targetId,targetId,origin,double(finished.body),0,
+  const int result=requestAnimalAttackRoute(actorId,targetId,double(finished.center),origin,double(finished.body),0,
     approachX,approachZ,0,finished.yaw,finished.phase);
   if(result==1&&birthRepeat){
     birth->stationary=s.activeIntents.at(birth->animal).animalRouteRequest;

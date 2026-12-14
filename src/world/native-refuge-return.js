@@ -22,7 +22,7 @@ export function refugeWorkerPose(worker){
 }
 
 export function nativeDesertRefugeLayout(state){
-  if(state.biome!=='desierto'||state.spells.length||!state.structures.some(structure=>structure.kind==='center')||
+  if(state.biome!=='desierto'||!state.structures.some(structure=>structure.kind==='center')||
      state.structures.some(structure=>structure.kind!=='center'&&structure.kind!=='wall'))return null;
   const gates=state.structures.filter(isActiveGateMechanism);
   if(gates.length>1024||gates.some(gate=>gate.status!=='intact'||gate.hp!==gate.maxHp||

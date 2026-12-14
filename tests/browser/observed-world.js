@@ -9,7 +9,7 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
  const errors=[],events=[],report=e=>errors.push(String(e?.message??e));
  const {port1,port2}=new MessageChannel(),canvas=document.createElement('canvas');
  canvas.width=512;canvas.height=384;document.body.appendChild(canvas);
- const actor=workerWorld?state.workers[0]:barriers?{x:99,z:-9}:shield==='civil'?state.plants.find(p=>p.alive):estuary||shield?state.plants.at(-1):state.raid.animals[0],camera={x:actor.x+7,y:12,z:actor.z+12,targetX:actor.x,targetY:0,targetZ:actor.z};
+ const actor=workerWorld?state.workers[0]:barriers?{x:99,z:-9}:shield==='wave'?state.structures[0]:shield==='civil'?state.plants.find(p=>p.alive):estuary||shield?state.plants.at(-1):state.raid.animals[0],camera={x:actor.x+7,y:12,z:actor.z+12,targetX:actor.x,targetY:0,targetZ:actor.z};
  let losing=false,replacement=null;
  const loss=[];
  const open=(canvas,scene)=>createWebGpuWorldClient({canvas,session,width:512,height:384,camera,
@@ -188,16 +188,22 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
    if(shield==='civil'){
     const hire=await runtime.submit({kind:'hire',id:'observed-pair',selection:{youngMale:2}});
     if(state.workers.length!==2)throw Error('Missing civil hires '+hire.rejection);
-   }else await until(()=>state.elapsed>=974);
+   }else if(shield!=='wave')await until(()=>state.elapsed>=974);
    const animal=state.raid?.animals.find(a=>a.status==='walking'&&a.targetId?.startsWith('plant-'));
-   const crop=shield==='civil'?actor:state.plants.find(p=>p.id===animal?.targetId);
-   if(!crop)throw Error('Missing approach at '+state.elapsed);
-   const cast=await runtime.submit({kind:'castShield',x:crop.x,z:crop.z,id:'observed-shield'});
+   const site=shield===true?state.plants.find(p=>p.id===animal?.targetId):actor;
+   if(!site)throw Error('Missing approach at '+state.elapsed);
+   const cast=await runtime.submit({kind:'castShield',x:site.x,z:site.z,id:'observed-shield'});
    const spell=state.spells.find(s=>s.kind==='shield');
    if(!cast.value||!spell)throw Error('Shield failed '+cast.rejection);
+   const wave=shield==='wave';
+   if(wave)await runtime.submit({kind:'pause',reason:'menu'});
    const isShield=e=>e.family==='shield'||e.id==='shield:'+spell.id;
-   await until(async()=>{const p=await inspect();return p.effects?.some(e=>isShield(e)&&e.visible&&e.sprites+e.geometryVertices>0)&&p.draw?.elapsed>=cast.elapsed;});
+   await until(async()=>{const p=await inspect();return p.effects?.some(e=>isShield(e)&&e.visible&&e.sprites+e.geometryVertices>0)&&p.draw?.elapsed>=cast.elapsed&&(!wave||p.actors.visible===3&&p.actors.programs===3);});
    const active=latest;
+   if(wave){
+    await runtime.submit({kind:'resume',reason:'menu'});
+    if(rejoin)await replaceViewer();
+   }
    if(shield==='civil'){
     await until(()=>events.some(e=>e.type==='CrateDelivered'));
     const stop=await runtime.submit({kind:'pause',reason:'menu'});
@@ -214,11 +220,12 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
    const stop=await runtime.submit({kind:'pause',reason:'menu'});
    await until(async()=>{const p=await inspect();return p.draw?.elapsed===stop.elapsed&&p.effects&&!p.effects.some(isShield)&&p.actors.count===0;});
    const hits=events.filter(e=>e.type==='AnimalLogicalHit');
-   if(errors.length||active.gpuErrors||latest.gpuErrors||!state.plants.find(p=>p.id===crop.id)?.alive||
-      hits.length!==3||!hits.every(e=>e.targetId===crop.id&&e.presentation.shield)||
+   const intact=wave?state.structures.find(s=>s.id===site.id)?.hp===site.hp:state.plants.find(p=>p.id===site.id)?.alive;
+   if(errors.length||active.gpuErrors||latest.gpuErrors||!intact||
+      hits.length!==(wave?8:3)||!hits.every(e=>e.targetId===site.id&&e.presentation.shield?.id===spell.id)||
       events.filter(e=>e.type==='SpellActivated').length!==1||state.spells.some(s=>s.id===spell.id))
     throw Error('Unexpected shield outcome '+JSON.stringify({errors,hits}));
-   return {cast:cast.elapsed,active,absorbed:hits.map(e=>e.simulationTime),final:latest,errors};
+   return {cast:cast.elapsed,active,absorbed:hits.map(e=>e.simulationTime),replacement,final:latest,errors};
   }
   const actorCount=estuary?1:state.raid.animals.length;
   await until(()=>state.elapsed>=first.elapsed+.4&&(!estuary||state.raid?.animals.length===actorCount));

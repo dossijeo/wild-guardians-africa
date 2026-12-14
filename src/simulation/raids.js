@@ -895,7 +895,7 @@ function nativeDesertIntroductoryCohort(state,animal){
 function singleRaidOrigin(state,animal){
  const raid=state.raid,center=state.structures[0];
  if(raid?.daytime!==false||raid.animals.length!==1||raid.animals[0]!==animal||!hasRaidFootprint(animal)||
-    center?.kind!=='center'||!state.workers.length||state.spells.length||
+    center?.kind!=='center'||!state.workers.length||
     animal.magicDown||animal.magicImpact||animal.magicStunUntil>state.elapsed)return null;
  const worker=nativeRaidFlightWorker(state)??nativeShelterWitness(state);
  if(!worker||state.workers.some(w=>w.centerId!==center.id||w!==worker&&!shelteredWorker(w)))return null;
@@ -1039,11 +1039,11 @@ export const nativeInlandCenterBiome=biome=>biome==='gran-rio'||biome==='volcane
 // Home may be replaced at the executed pose. Game proves the roster and
 // current terrain objects. Wild Engine proves the lease, motor and sweeps.
 export function nativeGateFlightLayout(state,animal){
- const {raid,structures,spells,workers}=state,center=structures[0];
+ const {raid,structures,workers}=state,center=structures[0];
  if(raid?.daytime!==false||raid.animals.length!==1||raid.animals[0]!==animal||!animal||
     !hasRaidFootprint(animal)||
     animal.magicImpact||animal.magicDown||animal.magicStunUntil>state.elapsed||
-    spells.length||center?.kind!=='center'||!workers.length)return false;
+    center?.kind!=='center'||!workers.length)return false;
  let gates=0,active=0;
  for(const worker of workers){
    if(worker.centerId!==center.id||worker.incapacitated||worker.recovery||worker.fallRemaining||worker.raidReturn)return false;
@@ -1105,8 +1105,8 @@ export function nativeMovingHomeCropRaid(state,animal,worker){
    worker?.status==='fleeing'&&worker.centerId===state.structures[0].id;
 }
 function nativeClosedGateIntroductoryNightLayout(state,{damagedPalisades=false}={}){
- const {raid,structures,spells}=state;
- if(raid?.daytime!==false||raid.pressureFacts?.introductory!==true||raid.animals.length!==1||spells.length)return false;
+ const {raid,structures}=state;
+ if(raid?.daytime!==false||raid.pressureFacts?.introductory!==true||raid.animals.length!==1)return false;
  const walls=structures.slice(1);
  const gates=walls.filter(wall=>wall.gate);
  return gates.length===1&&nativeGateModelId(gates[0].material)!==undefined&&gates[0].gateOpen===0&&
@@ -1179,7 +1179,7 @@ function centerCollapseWalkDistance(animal){
  return Math.max(0,CENTER_COLLAPSE_SECONDS+.02-shortest)*APPROACH_SPEED;
 }
 function nativeCenterCollapseSuccessors(state,animal,target){
- if(state.biome!=='desierto'||state.spells.length||state.structures.some(structure=>
+ if(state.biome!=='desierto'||state.structures.some(structure=>
    structure.kind==='center'&&structure.status==='collapsing'))return null;
  const centers=state.structures.filter(center=>center!==target&&operational(center));
  const damage=animalStructureDamage(animal);
@@ -1304,11 +1304,11 @@ export function nativeRuinedPressureWave(state){
    structures.every(s=>s.status==='ruined'&&s.hp===0)&&activeCrops(plants).length===0;
 }
 function nativeShelteredWaveProfile(state){
- const {raid,structures,workers,spells}=state;
+ const {raid,structures,workers}=state;
  // A crop has a reference center. Each structural route owns its actual
  // target. A moving leaf also needs its clock and crossing reservations.
  const sheltered=raid?.daytime===false&&raid.pressureFacts?.introductory===false&&
-   spells.length===0&&structures[0]?.kind==='center'&&
+   structures[0]?.kind==='center'&&
    structures.every(s=>s.kind==='center'&&['intact','collapsing','ruined'].includes(s.status)||s.kind==='wall'&&s.status!=='collapsing'&&
      (!s.gate||isFixedGate(s)||nativeGateModelId(s.material)&&(s.gateOpen===0||s.gateOpen===1)))&&
    workers.every(w=>shelteredWorker(w)&&!w.incapacitated&&!w.hits);
@@ -1524,6 +1524,8 @@ export function nativeWaveCollapseHits(state,at,readIntent){
      strike.endTime<=state.elapsed||strike.endTime>at||hits?.has(animal.targetId))continue;
   const center=state.structures.find(s=>s.id===animal.targetId&&operational(s));
   if(!center||center.id!=='structure-'+action.target)continue;
+  // Game expires spells before applying the hits of this substep.
+  if(spellAt(state,'shield',center)?.remaining>at-state.elapsed+1e-9)continue;
   damage??=new Map();
   const damaged=damage.get(center)??{...center};
   hitStructure(damaged,animalStructureDamage(animal),at,state);
@@ -1727,7 +1729,7 @@ function shelteredBarrierActor(state,animal){
  // contributes no live civil route. The native sweep certifies its radius.
  return raid?.daytime===false&&raid.animals.length===1&&raid.animals[0]===animal&&
    hasRaidFootprint(animal)&&!animal.magicImpact&&!animal.magicDown&&!(animal.magicStunUntil>state.elapsed)&&
-   !state.spells.length&&!!nativeShelterWitness(state);
+   !!nativeShelterWitness(state);
 }
 export function nativeShelteredPalisadeRaid(state,animal){
  if(!shelteredBarrierActor(state,animal))return false;
@@ -1750,7 +1752,7 @@ export function nativeWaveBarrierPurpose(state,animal,target){
 export function nativeShelteredSolidWallTarget(state,animal,target){
  if(!intactBarrierSite(state,animal,target)||target.gate)return false;
  if(nativeShelteredPressureWave(state)&&state.raid.animals.includes(animal))return true;
- return target.material==='empalizada'&&state.workers.every(shelteredWorker)&&!state.spells.length&&
+ return target.material==='empalizada'&&state.workers.every(shelteredWorker)&&
    (nativeShelteredPalisadeRaid(state,animal)||nativePalisadeGateImpact(state,animal)!==null);
 }
 // Forecast only the next dependency. Game selects again at the actual
@@ -1815,7 +1817,7 @@ export function nativeShelteredSolidWallCollapseHit(state,animal,wall,hit,damage
    wall?.gate===false&&palisadeCollapseHit(state,animal,wall,hit,damage);
 }
 function palisadeCollapseHit(state,animal,wall,hit,damage){
- if(state.spells.length||!state.workers.every(shelteredWorker)||wall?.kind!=='wall'||
+ if(!state.workers.every(shelteredWorker)||wall?.kind!=='wall'||
     wall.material!=='empalizada'||!animal.hitApplied||![0,1].includes(animal.hitsRemaining)||
     hit?.type!=='AnimalLogicalHit'||hit.attackId!==animal.attackId||hit.targetId!==wall.id||
     hit.species!==animal.species||hit.simulationTime>state.elapsed||
@@ -1854,7 +1856,7 @@ function shelteredGateRaidWorker(state,animal,terminalGate=null){
  const raid=state.raid,worker=nativeShelterWitness(state);
  if((!singleRaidOrigin(state,animal)&&!terminalGate&&!nativeGateFlightLayout(state,animal)&&!nativeShelteredPalisadeRaid(state,animal)&&!nativePalisadeGateImpact(state,animal))||
     raid?.daytime!==false||raid.animals.length!==1||raid.animals[0]!==animal||
-    !(animal?.radius>0)||animal.radius!==ANIMAL_ACTIONS.animals[animal.species]?.presentation.footprint.radius||state.spells.length||!worker||animal.magicImpact)return null;
+    !(animal?.radius>0)||animal.radius!==ANIMAL_ACTIONS.animals[animal.species]?.presentation.footprint.radius||!worker||animal.magicImpact)return null;
  const spawn=state.events.findLast(e=>e.type==='RaidSpawned');
  if(spawn?.raidFacts?.id!==raid.id||!spawn.raidFacts.actors.some(row=>row.id===animal.id&&row.species===animal.species))return null;
  return {worker,spawn};
@@ -2030,9 +2032,9 @@ export function shelteredGateRetreatSubject(state,animal,{allowCollapsing=false}
 }
 export function nativeProtectedCropCheckpoint(state,animal){
  if(!nativeShelteredCropRaid(state,animal)||(!['entering','walking'].includes(animal.status)&&!savedRaidStrike(animal))||
-    !Number.isFinite(animal.approach?.x)||!Number.isFinite(animal.approach?.z)||state.spells.length!==1)return null;
- const [shield]=state.spells;
- if(shield.kind!=='shield'||shield.remaining<=0||shield.id!==animal.approachShieldId)return null;
+    !Number.isFinite(animal.approach?.x)||!Number.isFinite(animal.approach?.z)||!animal.approachShieldId)return null;
+ const shield=state.spells.find(s=>s.id===animal.approachShieldId&&s.kind==='shield'&&s.remaining>0);
+ if(!shield)return null;
  const subject=nativeCropRouteSubject(state,animal,null,null,shield);
  return subject?{...subject,shield}:null;
 }
@@ -2051,7 +2053,7 @@ export function nativeCropRouteSubject(state,animal,flightWorker=null,native=nul
  const target=raidTarget(state,animal.targetId);
  if(target?.kind==='center'&&(!native||native.purpose==='center')){
    const gate=nativeGateCenterSuccessor(state,animal,{allowUnboundHome:!!flightWorker});
-   if(gate?.center===target&&!animal.approachShieldId&&!spellAt(state,'shield',target)&&animal.approach&&
+   if(gate?.center===target&&!animal.approachShieldId&&animal.approach&&
       (flightWorker?flightWorker===gate.worker:shelteredWorker(gate.worker))&&
       (!native||native.target===Number(target.id.slice(10))&&native.center===native.target))
      return {target,center:target,purpose:'center'};
@@ -2065,7 +2067,7 @@ export function nativeCropRouteSubject(state,animal,flightWorker=null,native=nul
      target?.kind==='wall'&&target.gate&&target.status==='intact'&&
        (introductoryHomeLayout(state,animal,true)||nativeGateFlightLayout(state,animal)||nativeShelteredPalisadeRaid(state,animal));
    if(!validSite||
-      !operational(center)||!animal.approach||animal.approachShieldId||spellAt(state,'shield',target)||
+      !operational(center)||!animal.approach||animal.approachShieldId||
       animal.magicDown||(animal.magicStunUntil??0)>state.elapsed||animal.hitsRemaining<=0||
       !state.workers.every(w=>w===flightWorker||w.status==='home'&&!w.raidReturn&&!w.nativeRouteAdmission)||
       animal.reservation!==targetReservationKey(target,animal)||raid.reservations[animal.reservation]!==animal.id)return null;
@@ -2090,7 +2092,11 @@ export function nativeCropRouteSubject(state,animal,flightWorker=null,native=nul
     animal.hitsRemaining<=0)return null;
  if((centerAttack?!nativeCenterAttackSite(state,target):!target?.alive)||animal.reservation!==targetReservationKey(target,animal)||
     raid.reservations[animal.reservation]!==animal.id)return null;
+ // A shield can cover the target without touching
+ // the reserved stance. Damage is decided at impact.
  const shield=spellAt(state,'shield',target),contact=native?.shieldContact??checkpointShield;
+ const clearDirect=shield&&!animal.approachShieldId&&!contact&&!native?.shieldPolygon&&
+   Math.hypot(animal.approach.x-shield.x,animal.approach.z-shield.z)>=shield.radius+animal.radius;
  const pendingRemoval=!shield&&contact&&state.spells.some(spell=>spell.kind==='shield'&&spell.id===contact.id&&spell.remaining<=1e-9&&
    spell.x===contact.x&&spell.z===contact.z&&spell.radius===contact.radius&&Math.hypot(spell.x-target.x,spell.z-target.z)<=spell.radius);
  const expiredStrike=!shield&&!centerAttack&&!flightWorker&&native?.shieldPolygon>0&&contact&&animal.approachShieldId===contact.id&&
@@ -2098,7 +2104,7 @@ export function nativeCropRouteSubject(state,animal,flightWorker=null,native=nul
    (native.mode===3&&pendingRemoval||[3,5].includes(native.mode)&&native.shieldExpired&&!state.spells.some(s=>s.id===contact.id));
  const expiringApproach=pendingRemoval&&!centerAttack&&!flightWorker&&[1,2].includes(native?.mode)&&
    native.shieldPolygon>0&&animal.approachShieldId===contact.id;
- if((shield||animal.approachShieldId)&&!expiredStrike&&!expiringApproach){
+ if(!clearDirect&&(shield||animal.approachShieldId)&&!expiredStrike&&!expiringApproach){
    if(centerAttack||flightWorker||!contact||shield?.id!==contact.id||shield.x!==contact.x||shield.z!==contact.z||
       shield.radius!==contact.radius||(checkpointShield?shield!==checkpointShield||animal.approachShieldId!==shield.id:
        native.mode!==4&&(!native.shieldPolygon||animal.approachShieldId!==shield.id)))return null;
@@ -2286,7 +2292,7 @@ export function updateRaid(s,dt,nav) {
       if(!nav.intentTaskPlanner.requestNativeProtectedSuccessor(s,a,successor,nav))throw Error('Native protected strike lost its finished source');
       continue;
     }
-    if(successor?.purpose==='center'||successor?.purpose==='gate'||successor?.purpose==='wall'){
+    if(successor?.purpose){
       const selected=successor.collapsed?selectStrikeSuccessor(s,a,nav,successor):null;
       if(successor.collapsed&&!selected)continue;
       if(selected?.native&&selected.target.alive){
@@ -2294,9 +2300,9 @@ export function updateRaid(s,dt,nav) {
         confirmCropSuccessor(s,a,nav,successor);
         continue;
       }
-      const next=nav.intentTaskPlanner.requestNativeCenterSuccessor(s,a,successor,selected);
+      const next=nav.intentTaskPlanner.requestNativeStrikeSuccessor(s,a,successor,selected);
       if(next==='busy')continue;
-      if(!next)throw Error('Native center strike lost its successor');
+      if(!next)throw Error('Native strike lost its successor');
       if(selected)assignRaidTarget(s,a,{...selected,approach:{point:selected.approach.point,path:null}},nav);
       continue;
     }
@@ -2454,7 +2460,7 @@ export function updateRaid(s,dt,nav) {
       }
       const reconsider=nav.intentTaskPlanner?.finishAttackIntent(a.id);
       a.status='walking';a.path=null;
-      if(reconsider>0||!target||target.alive===false||(crop?.purpose==='center'||crop?.purpose==='gate'||crop?.purpose==='wall'||crop?.shieldPolygon>0)&&a.hitsRemaining===0||
+      if(reconsider>0||!target||target.alive===false||crop&&a.hitsRemaining===0||
         target.status&&target.status!=='intact')release(s,a,nav);
       else if(nav.intentTaskPlanner&&a.approach){
         if(dist(a,a.approach)>.1)release(s,a,nav);

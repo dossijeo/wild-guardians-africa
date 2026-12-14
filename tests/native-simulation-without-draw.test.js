@@ -289,6 +289,83 @@ for(const late of [false,true])test('shield is governed by the game clock on an 
  assert.equal((await submit(capture)).nativeAuthorityCheckpoint.shieldOwners?.length??0,0);
 });
 
+for(const scenario of ['pressure','protected','flight','edge'])test('Shield retains existing leases through save and expiry without Draw: '+scenario,{timeout:90000},async t=>{
+ const edge=scenario==='edge',flight=scenario==='flight'||edge,protect=scenario==='protected'||edge;
+ const initial=flight?disk('canyon712-mixed-crop-strike'):disk('gran-rio712-pressure-center-strike');
+ let {client,submit}=await simulationWorker(t,initial);
+ await submit({kind:'snapshot'});
+ const before=JSON.parse((await submit(step)).snapshot);
+ const site=before.structures[0],raid=before.raid,actor=raid.animals.find(a=>a.status==='attacking');
+ const target=flight?before.plants.find(p=>p.id===actor.targetId):site;
+ assert.equal(raid.animals.length,flight?1:3);
+ const castAt=(id,x,z)=>submit({kind:'castShield',x,z,id});
+ const invalid=await castAt('overlap',actor.x,actor.z);
+ assert.equal(invalid.value,false);
+ assert.match(invalid.rejection,/solapa/);
+ assert.equal(invalid.events.length,0);
+ assert.equal(JSON.parse(invalid.snapshot).spells.length,0);
+ // The shield covers the crop, while the acquired stance is outside its footprint.
+ const cast=await castAt('shield',target.x+(edge?-1.08:protect?0:12),target.z-(edge?1.5:0));
+ assert.equal(cast.value,true,cast.rejection);
+ assert.equal(cast.events.filter(e=>e.type==='SpellActivated').length,1);
+ const spell=JSON.parse(cast.snapshot).spells.find(s=>s.kind==='shield');
+ assert.equal(spell.remaining,20);
+ const capture={kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true};
+ await submit({...step,steps:6});
+ const cut=await submit(capture);
+ const owners=cut.nativeAuthorityCheckpoint.shieldOwners;
+ assert.equal(owners.length,1);
+ assert.equal(owners[0].spellId,spell.id);
+ if(flight){
+  assert(cut.nativeAuthorityCheckpoint.raidFlight?.strike);
+  assert.equal(JSON.parse(cut.snapshot).workers[0].status,'fleeing');
+ }else assert(cut.nativeAuthorityCheckpoint.cropWave);
+ const saved=prepareWorkerCheckpoint(cut,{slotId:before.slotId,policy:{nativeAuthority:true},savedAt:1});
+ assert(saved.saved,saved.reason);
+ client.dispose();
+ const forged=structuredClone(saved.state);
+ forged.workerNativeAuthorityCheckpoint.shieldOwners[0].polygonId=0;
+ assert.throws(()=>savedNativeAuthorityOptions(JSON.stringify(forged)),/shield/i);
+ const moved=structuredClone(saved.state);
+ moved.spells[0].x+=.25;
+ await assert.rejects(simulation(JSON.stringify(moved)),/shield/i);
+ ({client,submit}=await simulationWorker(t,JSON.stringify(saved.state)));
+ const restored=await submit(capture);
+ assert.equal(restored.elapsed,cut.elapsed);
+ assert.deepEqual(restored.nativeAuthorityCheckpoint.shieldOwners,owners);
+ const events=[];
+ let current;
+ for(let i=0;i<120;i++){
+  const result=await submit({...step,steps:6});
+  current=JSON.parse(result.snapshot);
+  events.push(...result.events);
+  if(!current.raid&&current.elapsed>cast.elapsed+20)break;
+ }
+ assert.equal(events.filter(e=>e.type==='RaidEnded').length,1);
+ const hits=events.filter(e=>e.type==='AnimalLogicalHit');
+ assert.equal(hits.length,raid.animals.reduce((sum,a)=>sum+a.hitsRemaining,0));
+ assert(hits.some(e=>e.attackId===actor.attackId));
+ assert.equal(new Set(hits.map(e=>e.attackId)).size,hits.length);
+ for(const hit of hits)assert.equal(hit.presentation.shield?.id,protect?spell.id:undefined);
+ if(flight){
+  assert.equal(current.workers[0].status,'home');
+  assert.equal(events.filter(e=>e.type==='CropDestroyed'&&e.targetId===target.id).length,edge?0:1);
+  if(edge){
+   assert(current.plants.find(p=>p.id===target.id)?.alive);
+   assert(hits.every(hit=>hit.targetId===target.id));
+  }
+ }
+ const damage=events.filter(e=>e.type==='StructureHit');
+ assert.equal(damage.length,protect?0:flight?1:hits.length);
+ const hp=damage.reduce((value,e)=>{
+  const a=raid.animals.find(a=>a.id===e.animalId);
+  return value-(a.damageProfile?.structureDamage??animalSpec(a.species).structure_hit_damage);
+ },site.hp);
+ assert.equal(current.structures[0].hp,hp);
+ assert(!current.spells.some(s=>s.id===spell.id));
+ assert.equal((await submit(capture)).nativeAuthorityCheckpoint.shieldOwners?.length??0,0);
+});
+
 test('shield survives a save with two hires and expires during harvest without a viewer',{timeout:60000},async t=>{
  let {submit,client}=await simulationWorker(t,disk('sabana714-d3-before-paid-harvest'));
  const hire=await submit({kind:'hire',id:'paid',selection:{youngMale:2}});
