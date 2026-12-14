@@ -118,3 +118,31 @@ test('an undefined saved pose must be resolved before certifying physical motor 
   assert.equal(service.reconcile().status,'updated');assert.equal(service.prepareMotion().status,'prepared');
  }finally{f.session.dispose();}
 });
+
+test('overlapping passage users keep the leaf open until the last body clears',()=>{
+ const f=setup(),{service,gate,w}=f;
+ function move(body,z,time,occupied){
+  at(f,time);
+  assert.equal(put(f,body,f.point(0,z),.28,0),1);
+  if(Math.abs(z)<1)assert(service.bindWorker('worker-'+(900010+body),body));
+  assert.equal(service.prepareMotion().status,'prepared');
+  const pose=service.read(gate.id);
+  assert.equal(pose.opening,1);
+  assert.equal(pose.occupied,occupied);
+  assert.equal(pose.target,Number(occupied));
+ }
+ try{
+  move(1,-.4,10,true);
+  move(2,.4,10.3,true);
+  move(1,-3,10.6,true);
+  move(2,3,10.9,false);
+  for(let i=1;i<=30;i++){
+   at(f,10.9+i*.02);
+   service.read(gate.id);
+   service.polygon(gate.id);
+  }
+  assert.equal(service.read(gate.id).opening,0);
+  assert.equal(w.nav_gate_sweep_evaluations(),0);
+  assert.equal(w.nav_gate_sweep_pairs(),0);
+ }finally{f.session.dispose();}
+});
