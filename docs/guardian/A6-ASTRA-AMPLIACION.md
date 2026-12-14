@@ -1746,3 +1746,9 @@ Game y Wild Engine exigían que no quedaran civiles fuera del refugio, aunque se
 * `native-simulation-without-draw.test.js` combina plantación viva o agotada con los recorridos con y sin portón. Las cuatro pasaron en Worker y pthread. El grupo dirigido de parada y caja dio 10/10. La partida de prueba usa una entrada diurna programada. En la copia privada el ataque al mijo fue seguido de dos al centro, una retirada y un final de incursión.
 * SHA-256 independiente `36644e3d569beeabaf1ed3a16609fc07e3ddff42166f16ca61469a3e6f93ec6e`, pthread `e852be6b38e31ef9b681197d3aeafe2395e9b08022cf5a7c3a29bc809efbe5cf`, cargador sin cambios `b68be2f75d012de6b26332eff2798f051500571caeb97de4ffeff9f7c1ac2178`.
 * El paquete de producción conserva ambos hashes. En NVIDIA, misma prueba de desconexión de W88 con la nueva cosecha comprada en Sabana. Dispositivo perdido a 1262,40 s, caja en el suelo a 1263,05 s, nueva vista desde 1264,55 s y una sola caja lista al inspeccionarla a 1277,15 s. Un impacto en el mijo, dos en el centro y un final de incursión, sin errores de GPU.
+
+### W91 · Varios cultivos vivos durante una entrega
+
+El muestreo de la campaña no acreditaba incursiones diurnas. Se programa su nacimiento en un guardado con entrega real y se exige consumir el resto del avance. Con dos siembras pagadas de mijo, antes se rechazaba el segundo cultivo incluso antes de seleccionar objetivo. Ahora se consulta el selector de Game y se valida la planta elegida, su protección y el acceso. El ensayo recorrió los dos cultivos y el centro hasta RaidEnded, con una sola caja en el suelo. No presupone orden entre plantas ni una traza de referencia.
+
+Pasaron 11 controles seleccionados de entrega y parada, incluidos los cinco recorridos sin Draw (con y sin hoja móvil), y los cinco sobre pthread. Sin cambios binarios respecto a W90. La amenaza programada de facóquero es un control de mecánica, no prueba de sorteo natural del grupo diurno.

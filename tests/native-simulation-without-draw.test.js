@@ -1556,13 +1556,13 @@ test('a late physical pose defers locomotion locally without compiler retries or
  assert.deepEqual(errors,[]);
 });
 
-async function paidDelivery(t,plant){
+async function paidDelivery(t,count){
  const {submit,snapshot,client}=await simulationWorker(t,disk('sabana714-d3-before-paid-harvest'));
  await submit({kind:'setNavigationView',view:savedNativeAuthorityOptions(snapshot).navigationView});
  const hired=await submit({kind:'hire',id:'carry-hire',selection:{youngMale:1}});
  assert.equal(hired.events.filter(e=>e.type==='HiringConfirmed'&&e.count===1).length,1);
- if(plant){
-  const planted=await submit({kind:'plant',id:'carry-millet',species:'mijo',x:95,z:-7});
+ for(const [x,z] of [[95,-7],[92,-3]].slice(0,count)){
+  const planted=await submit({kind:'plant',id:'carry-millet-'+x,species:'mijo',x,z});
   assert.equal(planted.value,true);
   assert(planted.events.some(e=>e.type==='CropPlaced'));
  }
@@ -1579,10 +1579,12 @@ async function paidDelivery(t,plant){
  assert.fail('Expected a moving delivery after hiring');
 }
 
-for(const {gate,crop} of [{gate:true,crop:true},{gate:true,crop:false},{gate:false,crop:false},{gate:false,crop:true}])test('a daytime raid revokes a moving delivery and drops exactly its crate without a viewer, gate='+gate+', crop='+crop,{timeout:120000},async t=>{
+for(const [gate,count] of [[true,1],[true,0],[false,0],[false,1],[false,2]])test('a daytime raid revokes a moving delivery and drops exactly its crate without a viewer, gate='+gate+', crops='+count,{timeout:120000},async t=>{
  // Schedule the same threat during deliveries obtained with and without gates.
- const initial=gate?JSON.parse(disk('desierto-carry-moving-gate')):await paidDelivery(t,crop);
- if(gate&&!crop)initial.plants.find(p=>p.alive).alive=false;
+ const initial=gate?JSON.parse(disk('desierto-carry-moving-gate')):await paidDelivery(t,count);
+ if(gate&&!count)initial.plants.find(p=>p.alive).alive=false;
+ const plots=initial.plants.filter(p=>p.alive).map(p=>p.id);
+ assert.equal(plots.length,count);
  initial.dayPlan={at:initial.time+.65,done:false,group:['warthog']};
  const [worker]=initial.workers,crate=worker.crateId;
  const {submit}=await simulationWorker(t,JSON.stringify(initial));
@@ -1607,7 +1609,8 @@ for(const {gate,crop} of [{gate:true,crop:true},{gate:true,crop:false},{gate:fal
    assert.equal(actor.nativeRouteAdmission,'native-home');
    assert.equal(actor.status,'fleeing');
    assert.equal(actor.crateId,null);
-   assert.equal(current.raid.animals[0].targetId,crop?initial.plants.find(p=>p.alive).id:initial.structures[0].id);
+   const target=current.raid.animals[0].targetId;
+   assert(count?plots.includes(target):target===initial.structures[0].id);
    stopped=true;
   }
   if(stopped){
@@ -1625,6 +1628,6 @@ for(const {gate,crop} of [{gate:true,crop:true},{gate:true,crop:false},{gate:fal
  assert(!events.some(e=>e.type==='CrateDelivered'));
  const hits=events.filter(e=>e.type==='AnimalLogicalHit');
  assert(hits.length&&hits.some(e=>e.targetId===initial.structures[0].id));
- assert.equal(hits.some(e=>initial.plants.some(p=>p.id===e.targetId)),crop);
+ assert.deepEqual(new Set(hits.filter(e=>plots.includes(e.targetId)).map(e=>e.targetId)),new Set(plots));
  assert.equal(new Set(hits.map(e=>e.attackId)).size,hits.length);
 });

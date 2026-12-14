@@ -420,15 +420,17 @@ export function spawnRaid(s,plan,nav,daytime=false) {
       !s.raid&&s.dayPlan===plan&&!plan.done;
     function previewCrop(){
       const {spec,radius}=specs[0],center=s.structures[0];
-      const [crop,other]=activeCrops(s.plants);
-      if(!crop?.alive||other||crop.blessing||plan.actors?.[0]?.damageProfile||
+      const living=activeCrops(s.plants);
+      if(!living.length||plan.actors?.[0]?.damageProfile||
          !operational(center)||carrier.centerId!==center.id)return null;
       const animal={id:`animal-${nextId}`,species:spec.id,...entries[0],radius,status:'entering',hitsRemaining:spec.hit_budget_max};
       if(!centerSurvivesStrikes(center,animal,plan.actors?.[0]?.hits??spec.hit_budget_max))return null;
       const state={...s,raid:{daytime,animals:[animal],reservations:{}}};
       const navPreview={...nav,state,intentTaskPlanner:null,planningObserver:null,raidSelectionStats:null};
       const selection=targetFor(state,animal,navPreview);
-      return selection?.target===crop&&!selection.shieldId&&selection.approach.path?.length?{animal,selection}:null;
+      const chosen=selection?.target;
+      return chosen?.alive&&living.includes(chosen)&&!chosen.blessing&&!selection.shieldId&&
+        selection.approach.path?.length?{animal,selection}:null;
     }
     if(nav.deferCarryRaidSpawn({carrier,at,raidSpawnSequence,valid,previewCrop,commit(){
       if(!valid())throw Error('Deferred Carry raid lost its Game spawn');
