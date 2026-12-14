@@ -76,7 +76,7 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
  let latest;
  async function inspect(){
   const p=await gpu.inspect(),draw=p.drawExecution?.consumer;
-  latest={actors:p.actors,...(workerWorld?{workers:p.workers,observedGates:p.settlements?.observedGates,wallCount:p.settlements?.walls,workerStatus:state.workers[0]?.status,gate:state.structures.find(s=>s.gate)?.gateOpen}:{}),...(barriers?{sceneSequence:p.state?.sequence,walls:p.settlements?.walls,selectable:p.settlements?.selectableReady,wallTextured:p.settlements?.wallTextured}:{}),draw:draw?.frameTime,motion:draw?.observedTime,observedBindings:draw?.observedBindings,bindings:draw?.clockBindings,vendor:draw?.adapterInfo?.vendor,gpuErrors:draw?.gpuErrors};
+  latest={actors:p.actors,...(workerWorld?{workers:p.workers,observedGates:p.settlements?.observedGates,wallCount:p.settlements?.walls,workerStatus:state.workers[0]?.status,gate:state.structures.find(s=>s.gate)?.gateOpen}:{}),...(barriers?{sceneSequence:p.state?.sequence,plants:p.crops?.confirmedPlants,walls:p.settlements?.walls,selectable:p.settlements?.selectableReady,wallTextured:p.settlements?.wallTextured}:{}),draw:draw?.frameTime,motion:draw?.observedTime,observedBindings:draw?.observedBindings,bindings:draw?.clockBindings,vendor:draw?.adapterInfo?.vendor,gpuErrors:draw?.gpuErrors};
   return latest;
  }
  try{
@@ -150,12 +150,13 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
   if(barriers){
    const evidence=[];
    async function confirm(walls){
+    const plants=state.plants.filter(p=>p.alive).length;
     const pause=await runtime.submit({kind:'pause',reason:'menu'});
     await until(async()=>{
      const p=await inspect();
-     return p.sceneSequence>=pause.sequence&&p.walls===walls&&p.selectable&&p.draw?.elapsed===pause.elapsed&&!p.gpuErrors;
+     return p.sceneSequence>=pause.sequence&&p.walls===walls&&p.plants===plants&&p.selectable&&p.draw?.elapsed===pause.elapsed&&!p.gpuErrors;
     });
-    evidence.push({walls,sceneSequence:latest.sceneSequence,sequence:pause.sequence,elapsed:pause.elapsed,generation:latest.draw.generation,vendor:latest.vendor,gpuErrors:latest.gpuErrors});
+    evidence.push({walls,plants,sceneSequence:latest.sceneSequence,sequence:pause.sequence,elapsed:pause.elapsed,generation:latest.draw.generation,vendor:latest.vendor,gpuErrors:latest.gpuErrors});
     await runtime.submit({kind:'resume',reason:'menu'});
    }
    await confirm(0);
@@ -173,7 +174,15 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
    await confirm(12);
    if(errors.length||events.filter(e=>e.type==='WallRemoved'&&e.targetId===solid.id&&e.refund===10).length!==1)
     throw Error('Invalid observed removal '+JSON.stringify(errors));
-   return {evidence,target:solid.id,refund:10,errors};
+   const order={kind:'plant',id:'observed-plant',species:'platano',x:233.25,z:36,nearTouch:true};
+   const bought=await runtime.submit(order);
+   if(!bought.value||state.ledger.entries[order.id]?.n!=='-150'||!state.suppressed.includes('spatial:3:15:2'))
+    throw Error('Missing plant or terrain purchase '+bought.rejection);
+   await until(()=>state.elapsed>bought.elapsed);
+   await confirm(12);
+   if(errors.length||evidence.at(-1).plants!==evidence.at(-2).plants+1)
+    throw Error('Invalid observed crop '+JSON.stringify(errors));
+   return {evidence,target:solid.id,refund:10,plant:state.plants.at(-1).id,errors};
   }
   const actorCount=estuary?1:state.raid.animals.length;
   await until(()=>state.elapsed>=first.elapsed+.4&&(!estuary||state.raid?.animals.length===actorCount));

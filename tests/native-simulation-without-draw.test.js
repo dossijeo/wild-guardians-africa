@@ -591,6 +591,79 @@ test('one simulation-only order buys a complete enclosure and its native ownersh
  assert.deepEqual(JSON.parse(restored.snapshot).ledger,JSON.parse(removal.snapshot).ledger);
 });
 
+async function verifyPurchaseReload(t,send,order){
+ const capture={kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true};
+ const before=await send(capture);
+ const state=JSON.parse(before.snapshot);
+ const saved=prepareWorkerCheckpoint(before,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:1});
+ assert(saved.saved,saved.reason);
+ const diskState=JSON.stringify(saved.state);
+ const restored=await simulationWorker(t,diskState);
+ const next=await restored.submit(capture);
+ assert.equal(next.elapsed,before.elapsed);
+ assert.deepEqual(next.nativeAuthorityCheckpoint.spatialState,JSON.parse(diskState).workerNativeAuthorityCheckpoint.spatialState);
+ const duplicate=await restored.submit(order);
+ assert.equal(duplicate.value,false);
+ assert.equal(duplicate.nativeWorldResources,undefined);
+ const after=JSON.parse(duplicate.snapshot);
+ for(const key of ['ledger','suppressed','plants','structures','villages'])assert.deepEqual(after[key],state[key],key);
+ assert.equal((await restored.submit(step)).stepsExecuted,1);
+}
+
+test('simulation-only terrain purchases keep the paid center and new village across reload',async t=>{
+ const {prepareFreshWorkerBootstrapFromOptions}=await import('../src/simulation/fresh-worker-bootstrap.js');
+ const {deserialize,serialize}=await import('../src/persistence/snapshots.js');
+ const payload=JSON.parse(readFileSync(new URL('../public/content/villages.json',import.meta.url))).find(row=>row.id==='mapungubwe');
+ const {initial}=await prepareFreshWorkerBootstrapFromOptions(wasm,{seed:712,biome:'desierto',culture:payload.id,slotId:'native-land'},payload);
+ const state=deserialize(initial.snapshot);
+ // Same post-campaign eligibility and treasury as the connected foundation test.
+ Object.assign(state,{day:101,completedNights:100,postgame:true,initialPreparation:false,pauses:[]});
+ state.tutorial.step='done';
+ state.ledger.balance={n:'200000',d:'1'};
+ const {authority,dispatch}=await simulation(serialize(state),{chunkKeys:initial.chunkKeys,nativeWorkerLifecycle:true,navigationView:initial.navigationView});
+ t.after(()=>authority.dispose());
+ await dispatch({kind:'snapshot'});
+ for(let i=0;i<26;i++)await dispatch({...step,seconds:.05});
+ const placement={kind:'placeStructure',id:'center',structure:{kind:'center',x:83.00000011278749,z:2.0645394727125677e-7,yaw:0}};
+ const placed=await dispatch(placement);
+ assert.equal(placed.value,true,placed.rejection);
+ assert.equal(JSON.parse(placed.snapshot).ledger.balance.n,'199200');
+ assert.equal(placed.events.filter(e=>e.type==='PlacementCommitted').length,1);
+ const conflict=await dispatch({...placement,id:'occupied'});
+ assert.equal(conflict.value,false);
+ assert.equal(JSON.parse(conflict.snapshot).ledger.balance.n,'199200');
+ const site={culture:payload.id,x:95,z:44,payload};
+ const preview=await dispatch({kind:'previewVillage',...site});
+ assert.equal(preview.value.valid,true,preview.rejection);
+ const order={kind:'foundVillage',id:'new-village',...site};
+ const founded=await dispatch(order);
+ assert.equal(founded.value,true,founded.rejection);
+ assert.equal(founded.elapsed,placed.elapsed);
+ assert.equal(founded.events.filter(e=>e.type==='VillageFounded').length,1);
+ assert.equal(JSON.parse(founded.snapshot).ledger.balance.n,'149200');
+ assert.equal(JSON.parse(founded.snapshot).villages.length,2);
+ await verifyPurchaseReload(t,dispatch,order);
+});
+
+test('simulation-only terrain purchases suppress vegetation once after enclosing the site',async t=>{
+ const {submit}=await simulationWorker(t,disk('desierto712-two-crops-prehire'));
+ await submit({kind:'snapshot'});
+ const paid=await submit({kind:'buildWallChain',id:'enclosure',material:'zarzas',
+  points:[[96,-5],[102,-5],[102,-13],[96,-13],[96,-5]],options:{smooth:false,snap:false,requireComplete:true}});
+ assert.equal(paid.value,true,paid.rejection);
+ const order={kind:'plant',id:'cold-native-crop',species:'platano',x:233.25,z:36,nearTouch:true};
+ const bought=await submit(order);
+ assert.equal(bought.value,true,bought.rejection);
+ assert.equal(bought.elapsed,paid.elapsed);
+ const before=JSON.parse(paid.snapshot),current=JSON.parse(bought.snapshot);
+ assert.equal(current.ledger.entries[order.id].n,'-150');
+ assert.equal(current.plants.length,before.plants.length+1);
+ assert.deepEqual(current.suppressed.filter(p=>!before.suppressed.includes(p)),['spatial:3:15:2']);
+ assert.deepEqual(current.structures,before.structures);
+ assert.deepEqual(bought.nativeWorldResources.map(r=>[r.kind,r.chunks]),[[9,[{cx:5,cz:1}]]]);
+ await verifyPurchaseReload(t,submit,order);
+});
+
 async function buyGateDuringFarm(t,offset){
  const {serialize,deserialize}=await import('../src/persistence/snapshots.js');
  const {WILD_ENGINE_WORLD_VERSION}=await import('../src/world/wild-engine/world-version.js');

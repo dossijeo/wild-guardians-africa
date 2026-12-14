@@ -4439,7 +4439,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     const pass=value=>Number.isInteger(value)&&value>=0&&value<=3,
       id=value=>Number.isInteger(value)&&value>0&&value<=2147483647;
     if(m.type==='foundVillage'){
-      if(!foundation||shield||placement||typeof prepareResources!=='function'||typeof village.validate!=='function'||
+      if(!foundation||shield||placement||presentation==='draw'&&typeof prepareResources!=='function'||typeof village.validate!=='function'||
          typeof village.project!=='function'||!Array.isArray(m.sites)||!m.sites.length)throw TypeError('Invalid prepared village owner');
       kind=NATIVE_VILLAGE_FOUNDATION;mode=m.sites.length;
       const buildings=foundation.entity.buildings.filter(b=>b.kind!=='Zona común');
@@ -4448,8 +4448,8 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
       integers=[buildings.length,...buildings.map(b=>b.footprint.length),...foundation.suppressed.flatMap(key=>key.split(':').slice(1).map(Number))];
     }else if(foundation)throw TypeError('Prepared village requires its own mutation');
     else if(m.type==='placeCenter'){
-      if(!placement||shield||typeof prepareResources!=='function'||typeof center.validate!=='function'||
-         typeof center.project!=='function'||typeof center.atCommitBoundary!=='function')throw TypeError('Invalid prepared center owner');
+      if(!placement||shield||presentation==='draw'&&typeof prepareResources!=='function'||typeof center.validate!=='function'||
+         typeof center.project!=='function'||presentation==='draw'&&typeof center.atCommitBoundary!=='function')throw TypeError('Invalid prepared center owner');
       kind=3;
       floats=centerFootprint(placement.entity,owningState).footprint.flatMap(p=>[p.x,p.z]);
       integers=[numericId(placement.entity.id),...placement.suppressed.flatMap(key=>key.split(':').slice(1).map(Number))];
@@ -4508,7 +4508,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
       kind=12;integers=nativeWorkerRouteStopInput(stopSourceRoute(binding));
     }else throw TypeError('Unsupported native world mutation');
     let retainedApproach=null,retainedGateStrike=null;
-    const residency=kind===6&&presentation==='none';
+    const terrain=presentation==='none'&&(kind===6||kind===9||!!foundation||!!placement);
     function retainRegionMotion(resources){
         const actor=owningState.raid?.animals[0];
         const gate=actor&&nativeGateCollapseSuccessor(owningState,actor)?.gate;
@@ -4530,15 +4530,18 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     }
     let protocol=null,pendingShield=null,cropStop=null,cropExpiry=null,workday=null,shieldStrikeProposal=null;
     const supersededStrike=shield?.expiredRequest?.previousStrike;
-    if(residency||foundation||placement){
+    if(terrain||foundation||placement){
       // These edits all use the same staged world proposal and native ticket.
-      protocol={residency,preparedFrameRequired:!residency,atCommitBoundary:center?.atCommitBoundary,
+      protocol={terrain,preparedFrameRequired:!terrain,atCommitBoundary:center?.atCommitBoundary,
        capture:worldBoundary=>{
         const resources=session.core.captureNativeWorldProposalResources(worldBoundary);
-        if(residency){
-          if(resources.kind!==kind||resources.removed.length||!resources.chunks.some(c=>c.cx===m.cx&&c.cz===m.cz))
-            throw Error('Native residency lost the requested region');
-          retainRegionMotion(resources);
+        if(kind===6||kind===9){
+          if(resources.kind!==kind||resources.removed.length||!resources.chunks.length)
+            throw Error('Native terrain proposal lost its regions');
+          if(kind===6){
+            if(!resources.chunks.some(c=>c.cx===m.cx&&c.cz===m.cz))throw Error('Native residency lost the requested region');
+            retainRegionMotion(resources);
+          }
           return resources;
         }
         if(foundation){
@@ -4673,7 +4676,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
         if(shield.protectedApproach)return wasm.spatial_shield_protected_crop_stage_resources(...owner,x,z,radius);
         return wasm.spatial_shield_crop_stage_resources(...owner);
       }
-      return (prepareResources||residency?wasm.spatial_world_proposal_stage_resources:wasm.spatial_world_proposal_stage)(kind,mode,floats.length,integers.length);
+      return (prepareResources||terrain?wasm.spatial_world_proposal_stage_resources:wasm.spatial_world_proposal_stage)(kind,mode,floats.length,integers.length);
     },(markCommitted,...boundary)=>{
       if(shield&&shield.validate()!==true||placement&&center.validate()!==true||foundation&&village.validate()!==true)return {status:-2};
       const home=workday?.home?nativeHomeRequestReference(workday.home.actorId):null;

@@ -1891,11 +1891,15 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
       wallOwners:session.captureWallOwners(),spatialState:session.core.snapshot()};
   }
   async function admitNativeTerrainMutation(prepareMutation,publish,{addWithoutWorld=null,plantProjection=null,village=null}={}){
-    if(presentation==='none'&&addWithoutWorld){
-      // A resident region can join an active route in the same FIFO command.
-      // No renderer owns this publication or the running body's clock.
-      const result=await planner.mutateNativeWorldAfterGpuQuiescence({mutation:prepareMutation(),getPublication:null});
-      if(result.status!=='committed')throw Error('Native terrain addition '+result.status+(result.error?': '+result.error:''));
+    if(presentation==='none'){
+      // Acquire terrain and apply its Game consequence in this FIFO command.
+      // No viewer owns this publication or the clocks of the retained bodies.
+      const result=await planner.mutateNativeWorldAfterGpuQuiescence({mutation:prepareMutation(),getPublication:null,village});
+      if(result.status!=='committed'){
+        if(village&&result.status!=='committed-control-failed'&&!closed)return publish(false,false,result);
+        throw Error('Native terrain addition '+result.status+(result.error?': '+result.error:''));
+      }
+      plantProjection?.project();
       return publish(true,false);
     }
     if(!prepareNativeTerrainResources||nativeStructurePreparation||
@@ -2915,9 +2919,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
   }
 
   function prepareNativeCenterCommand(owner){
-    if(!prepareNativeTerrainResources){owner.rejection='La colocación del centro necesita sus recursos de terreno';owner.ready=true;return {version:1};}
+    if(presentation==='draw'&&!prepareNativeTerrainResources){owner.rejection='La colocación del centro necesita sus recursos de terreno';owner.ready=true;return {version:1};}
     return prepareNativeCommandCommit(owner,async({waitForFifo,atCommitBoundary})=>{
-      try{await waitForFifo(owner.controller.signal);}
+      try{if(presentation==='draw')await waitForFifo(owner.controller.signal);}
       catch(error){if(error?.name==='AbortError'&&owner.controller.signal.aborted)return {status:'cancelled'};throw error;}
       if(!nativeCommandOwnerCurrent(owner))return {status:'stale'};
       const {plan,rejection,missingNativeChunks}=quoteStructureCommand(owner.command,[]);
@@ -2928,8 +2932,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
       const source=copyNativeCenterPlacement({version:1,commandId:owner.command.id,entity,suppressed});
       const valid=()=>nativeCommandOwnerCurrent(owner)&&game.elapsed===at&&sequence===sourceSequence&&
         entity.id===`structure-${game.nextId}`&&entity.created===game.sequence;
-      return planner.mutateNativeWorldAfterGpuQuiescence({mutation:{type:'placeCenter'},getPublication:()=>nativeIntentControl,
-        signal:owner.controller.signal,prepareResources:prepareVisualTerrainResources,center:{source,validate:valid,atCommitBoundary,
+      return planner.mutateNativeWorldAfterGpuQuiescence({mutation:{type:'placeCenter'},getPublication:presentation==='none'?null:()=>nativeIntentControl,
+        signal:owner.controller.signal,prepareResources:presentation==='none'?null:prepareVisualTerrainResources,center:{source,validate:valid,atCommitBoundary,
         project:proof=>{
           const adopt=session.prepareNativeCenterPlacementAdoption(entity,proof),sync=nav.setState;
           let adopted=false;
@@ -6084,8 +6088,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
      }
     }else if(command.kind==='buildWallChain'||command.kind==='placeStructure'){
      if(nativeBodies){
-      if(presentation==='none'&&(command.kind==='buildWallChain'||command.structure?.kind==='wall'))
-       return executeLocalBarrier();
+      if(presentation==='none')return executeLocalStructure();
       const owner=nativeStructurePreparation;
       if(nativeStructureFailure)throw nativeStructureFailure;
       if(owner?.fifoRetirement?.sequence===command.sequence&&owner.identity===structureIdentity(command)){value=false;rejection=owner.rejection;}
@@ -6129,7 +6132,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
      if(game.commandIds.includes(command.id)||Object.hasOwn(game.ledger.entries,command.id))value=false;
      else if(!saveAvailable()){rejection='Espera a que termine la física activa antes de fundar un poblado.';value=false;}
      else if(planner.nativeWorldResourceBoundary()||nativeProduction){
-      if(!prepareNativeTerrainResources){rejection='La fundación necesita preparar el terreno y el poblado';value=false;return publishResult();}
+      if(presentation==='draw'&&!prepareNativeTerrainResources){rejection='La fundación necesita preparar el terreno y el poblado';value=false;return publishResult();}
       if(nativeStructurePreparation||nativeBoundaryPending){villageTerrainRetry=nativeStructurePreparation?'owner':'projection';return publishResult();}
       const initial=captureNativeTopology(),snapshot=serializeConfirmedState(game),keys=[...loaded.keys()],
         input={id:command.id,culture:command.culture,x:command.x,z:command.z,payload:command.payload};
@@ -6193,7 +6196,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
      if(!duplicate&&!permission(game,'wall'))rejection='Esta acción no está disponible ahora';
      else if(!duplicate&&!target)rejection='No existe esa defensa';
      if(!duplicate&&!rejection&&nativeBodies&&nativeWallRemovalOwner(target)){
-      if(presentation==='none')return executeLocalBarrier();
+      if(presentation==='none')return executeLocalStructure();
       const owner=nativeStructurePreparation;if(nativeStructureFailure)throw nativeStructureFailure;
       if(!owner?.ready||owner.identity!==structureIdentity(command)||!nativeCommandOwnerCurrent(owner)||owner.rejection||!owner.consume){value=false;rejection=owner?.rejection??(target.gate?'La retirada de la puerta necesita preparación nativa':'La retirada de la defensa necesita preparación nativa');}
       else{
@@ -6217,7 +6220,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
      }else value=rejection?false:removeWall(game,command.id,command.targetId,nav);
     }else if(command.kind!=='snapshot')throw TypeError('Unknown simulation command');
     return settleAndPublish();
-    async function executeLocalBarrier(){
+    async function executeLocalStructure(){
      const result=await prepareStructure(command);
      const owner=nativeStructurePreparation;
      try{
