@@ -893,8 +893,14 @@ for(const mode of ['Desert','Savanna','introductory Desert','sheltered Desert'])
    assert(!nativeAnimalCropPublicationMatches(unrelated,matching));
    const withoutDeparture={...state,events:state.events.filter(event=>event.type!=='AnimalRetreating')};
    assert(!nativeAnimalCropPublicationMatches(withoutDeparture,matching));
-   const selecting=structuredClone(state),candidate=selecting.raid.animals[0];
-   candidate.status='walking';selecting.structures[0].status='collapsing';
+   // A ruined center cannot become a fresh target by changing its label.
+   const stale=structuredClone(state);
+   stale.raid.animals[0].status='walking';
+   stale.structures[0].status='collapsing';
+   assert(!nativeRetreatBudgetAllowed(stale,stale.raid.animals[0]));
+   // Test selection against the actual health, deadline and event of the collapse.
+   const selecting=structuredClone(previous),candidate=selecting.raid.animals[0];
+   candidate.status='walking';
    assert(nativeRetreatBudgetAllowed(selecting,candidate));
    const target=createPlant('plant-1000000','platano',86,-3,source.center);
    selecting.plants.push(target);
