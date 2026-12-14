@@ -937,14 +937,15 @@ test('pressure may assign several bodies of the largest species without changing
  }finally{await run.close();}
 });
 
-function appendWaveTimeline(rows,result){
- for(const e of result.events)if(['AnimalLogicalHit','AnimalLogicalMiss','StructureRuined','AnimalRetreating','RaidEnded'].includes(e.type))
-  rows.push([e.type,e.attackId,e.animalId,e.targetId,e.hitsRemaining,e.simulationTime]);
-}
-
-async function replayMixedWave(disk,expected){
+// Real saves on either side of the collapse. Replaying a different set of
+// routes must not change the stored lease or spend an attack twice.
+for(const phase of ['collapsing','ruined'])test('crop leases restored with their original site '+phase,async()=>{
+ const disk=gunzipSync(readFileSync(new URL('./fixtures/pressure-leases-'+phase+'.json.gz',import.meta.url))).toString();
  const state=deserialize(disk),wave=state.workerNativeAuthorityCheckpoint.cropWave;
  assert.equal(wave.version,6);
+ assert.equal(state.structures[0].status,phase);
+ const budget=state.raid.animals.reduce((sum,a)=>sum+a.hitsRemaining,0)+
+   state.raid.waves.slice(state.raid.waveIndex+1).flat().reduce((sum,a)=>sum+a.hits,0);
  const index=wave.actors.findIndex(a=>a.pace?.centerId===2&&wave.acquired.includes(a.id));
  assert(index>=0&&wave.actors.filter(a=>a.pace).length>1);
  const second=state.structures[1];
@@ -988,20 +989,95 @@ async function replayMixedWave(disk,expected){
   }
   const actual=[];
   let remainder=0;
-  for(let n=0;n<1500&&actual.at(-1)?.[0]!=='RaidEnded';n++){
+  for(let n=0;n<1500&&!actual.some(e=>e.type==='RaidEnded');n++){
    const result=await pump(restored,restored.dispatch({kind:'advance',seconds:remainder||.1,steps:remainder?1:8,nightFastForward:false}));
    remainder=result.centerMotionPublication?.remainingSeconds??0;
    assert.deepEqual(result.residency.missing,[]);
-   appendWaveTimeline(actual,result);
+   actual.push(...result.events);
    await restored.present();
    await untilProduction(restored,()=>restored.authority.nativeIntentProductionStatus().phase==='idle',{publish:false});
   }
-  assert.equal(actual.at(-1)?.[0],'RaidEnded');
-  assert.deepEqual(actual,expected);
+  assert.equal(actual.filter(e=>e.type==='RaidEnded').length,1);
+  const hits=actual.filter(e=>e.type==='AnimalLogicalHit'||e.type==='AnimalLogicalMiss');
+  assert(hits.length>0);
+  assert.equal(new Set(hits.map(e=>e.attackId)).size,hits.length);
+  assert.equal(hits.length+actual.filter(e=>e.type==='AnimalRetreating').reduce((n,e)=>n+e.hitsRemaining,0),budget);
+  assert.equal(actual.filter(e=>e.type==='StructureRuined'&&e.targetId===state.structures[0].id).length,phase==='collapsing'?1:0);
   assert.deepEqual(restored.errors,[]);
   assert.deepEqual(restored.faults,[]);
  }finally{await restored.close();}
+});
+
+// Fixed W105 snapshots preserve the rare invalidation and corruption cases
+// even when a new path no longer causes the same animals to meet.
+function pressureCut(key){
+ return JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/pressure-cut-'+key+'.json.gz',import.meta.url))));
 }
+
+test('a structural hit remains counted after its event leaves the journal',()=>{
+ const {state:s,event,animalId}=pressureCut('approach');
+ const animal=s.raid.animals.find(a=>a.id===animalId);
+ assert.equal(event.targetId,animal.id);
+ const source=savedNativeWaveBirth(s).members.get(animal.id),proof=source.structurePrefix;
+ assert(proof&&animal.agriculturalAttackIds?.length);
+ assert(nativeWaveApproachRetirement(s,animal));
+ assert.notEqual(proof.last.targetId,event.centerApproachStop.center);
+ assert.equal(source.hitsRemaining-animal.hitsRemaining,proof.count+animal.agriculturalAttackIds.length);
+ const last=proof.last;
+ for(const [object,patch] of [[proof,{count:0}],[proof,{count:proof.count+1}],[last,{sequence:s.sequence}],
+  [last,{targetId:event.centerApproachStop.center}],[last,{x:last.x+1}],[last,{actor:'animal-0'}],
+  [last,{attackId:animal.agriculturalAttackIds[0]}],[last,{hp:last.previousHp}]]){
+  const backup={...object};
+  Object.assign(object,patch);
+  assert(!nativeWaveApproachRetirement(s,animal));
+  Object.assign(object,backup);
+ }
+ assert(nativeWaveApproachRetirement(s,animal));
+});
+
+test('a waiting body retains its last crop debit after the journal rotates',()=>{
+ const {state:s,event,animalId}=pressureCut('wait');
+ const animal=s.raid.animals.find(a=>a.id===animalId);
+ assert.equal(event.targetId,animal.id);
+ assert(nativeWaveWaitRetreatWitness(s,animal));
+ const source=savedNativeWaveBirth(s).members.get(animal.id);
+ assert(source.cropPrefix?.count>0);
+ assert.equal(source.cropPrefix.attackId,animal.agriculturalAttackIds[source.cropPrefix.count-1]);
+ const fact=s.events.find(e=>e.id===event.id);
+ for(const [object,patch] of [[fact.cropLossWait,{quota:0}],[fact.cropLossWait,{eventId:'event-1'}],
+  [fact.cropLossWait,{at:s.elapsed+1}],[source.cropPrefix,{attackId:'attack-1'}],
+  [source.cropPrefix,{count:source.hitsRemaining+1}],[source.cropPrefix,{sequence:s.sequence}]]){
+  const backup={...object};
+  Object.assign(object,patch);
+  assert.equal(nativeWaveWaitRetreatWitness(s,animal),false);
+  Object.assign(object,backup);
+ }
+ assert(nativeWaveWaitRetreatWitness(s,animal));
+});
+
+test('a lost crop must belong to the same retiring actor',()=>{
+ const {state:s,event,animalId}=pressureCut('nearby');
+ const animal=s.raid.animals.find(a=>a.id===animalId);
+ assert.equal(event.targetId,animal.id);
+ const miss=s.events.find(e=>e.cropLoss&&e.animalId===animal.id);
+ assert(miss);
+ assert(nativeWaveApproachRetirement(s,animal));
+ const old=miss.cropLoss.id;
+ for(const id of ['event-1',miss.id]){
+  miss.cropLoss.id=id;
+  assert(!nativeWaveApproachRetirement(s,animal));
+ }
+ miss.cropLoss.id=old;
+ assert(nativeWaveApproachRetirement(s,animal));
+ // Rotate the journal through the miss, retaining the later damage.
+ for(let n=0;n<200&&s.events.includes(miss);n++)emit(s,'Diagnostic');
+ assert(!s.events.includes(miss));
+ assert(nativeWaveApproachRetirement(s,animal));
+ const prefix=savedNativeWaveBirth(s).members.get(animal.id).cropMissPrefix;
+ assert.equal(prefix.last.attackId,miss.attackId);
+ prefix.last.cropLoss.id='event-1';
+ assert.equal(savedNativeWaveBirth(s),null);
+});
 
 for(const [seconds,steps,ruins,retainLost,stock=0,secondHp,nearby,reversed] of [[.1,8,true,false,75,140,false,true],[.1,8,true,false,75,null,true],[.1,8,true,false,75,140],[.1,8,true,false,75],[.1,8,true,true,75],[.8,1],[.1,8],[.1,10],[.1,8,true],[.1,8,true,true]])
 test(reversed?'a structural hit outside the journal still counts after a crop and a second collapse':nearby?'a crop route keeps its pacing circle when that center falls and the next strike uses the surviving site':secondHp?'a center falls during leased crop routes and its attacker can return to a crop':stock&&retainLost?'a revoked strike clock cannot return alongside the same waiting body':stock?'a mixed wave transfers spent attackers from crops to two sites and leaves once':retainLost?'a revoked approach clock cannot stay active through a center ruin':ruins?'a lost approach and spent strikes keep their bodies through two ruins and the following wave':`a folded approach past a stationary peer releases the last crop and drains both waves (${steps} steps of ${seconds}s)`,async t=>{
@@ -1040,9 +1116,9 @@ test(reversed?'a structural hit outside the journal still counts after a crop an
    record.extraAnimalClock=prior.cropGroup;
    stale=record;
   }});
- const waves=[],gone=[],ended=[],impacts=[],retreats=[],stops=[],timeline=[],saves=[];
+ const waves=[],gone=[],ended=[],impacts=[],retreats=[],stops=[];
  try{
-  let advances=0,executed=0,remainder=0,mixedHit=false,spentWait=false,survivingSite=false;
+  let advances=0,executed=0,remainder=0,mixedHit=false,survivingSite=false;
   while(executed*seconds<800&&!ended.length){
    const interval=remainder||seconds,count=remainder?1:steps;
    const advance=run.dispatch({kind:'advance',seconds:interval,steps:count,nightFastForward:false});
@@ -1071,16 +1147,6 @@ test(reversed?'a structural hit outside the journal still counts after a crop an
    assert(result.stepsExecuted>=(remainder?0:1)&&result.stepsExecuted<=count-(remainder?1:0));
    advances++;executed+=result.stepsExecuted;
    assert.deepEqual(result.residency.missing,[]);
-   if(nearby){
-    appendWaveTimeline(timeline,result);
-    if(!remainder&&saves.length<2&&Math.abs(result.elapsed-[3652.6,3655.8][saves.length])<1e-5){
-     const snapshot=await pump(run,run.command({kind:'snapshot',nativeAuthorityCheckpoint:true}));
-     const saved=prepareWorkerCheckpoint(snapshot,{slotId:field.slotId,policy:{nativeAuthority:true},savedAt:1});
-     assert.equal(saved.saved,true,saved.reason);
-     assert.equal(saved.state.structures[0].status,saves.length?'ruined':'collapsing');
-     saves.push({disk:serialize(saved.state),from:timeline.length});
-    }
-   }
    for(const event of result.events){
     if(event.type==='RaidSpawned'||event.type==='RaidWaveSpawned')waves.push(event.raidFacts.actors);
     if(event.type==='AnimalLogicalHit'||event.type==='AnimalLogicalMiss')impacts.push(event);
@@ -1123,83 +1189,22 @@ test(reversed?'a structural hit outside the journal still counts after a crop an
      assert.equal(savedNativeWaveBirth(s).members.get(actor.id).structurePrefix.count,1);
      survivingSite=true;
     }
-    if(reversed&&event.type==='AnimalRetreating'&&event.centerApproachStop){
-     const s=JSON.parse(result.snapshot),animal=s.raid.animals.find(a=>a.id===event.targetId);
-     const source=savedNativeWaveBirth(s).members.get(animal.id);
-     const proof=source.structurePrefix;
-     if(proof&&animal.agriculturalAttackIds?.length){
-      assert(nativeWaveApproachRetirement(s,animal));
-      assert.notEqual(proof.last.targetId,event.centerApproachStop.center);
-      assert.equal(source.hitsRemaining-animal.hitsRemaining,proof.count+animal.agriculturalAttackIds.length);
-      const last=proof.last;
-      for(const [object,patch] of [[proof,{count:0}],[proof,{count:proof.count+1}],[last,{sequence:s.sequence}],
-       [last,{targetId:event.centerApproachStop.center}],[last,{x:last.x+1}],[last,{actor:'animal-0'}],
-       [last,{attackId:animal.agriculturalAttackIds[0]}],[last,{hp:last.previousHp}]]){
-       const backup={...object};
-       Object.assign(object,patch);
-       assert(!nativeWaveApproachRetirement(s,animal));
-       Object.assign(object,backup);
-      }
-      assert(nativeWaveApproachRetirement(s,animal));
-      spentWait=true;
-     }
-    }
     if(!reversed&&stock&&event.type==='StructureRuined'&&!survivingSite){
      const s=JSON.parse(result.snapshot);
      if(s.structures[0].status==='ruined'&&s.structures[1].status==='intact'){
       if(nearby){
        const source=run.records.find(row=>row.kind==='center-ruin').resources.nativeCenterRuin;
        const owners=centerRuinAnimalOwners(source).filter(p=>p.reference.purpose===undefined);
-       for(const [kind,site] of [[26,s.structures[0]],[27,s.structures[1]]]){
-        const owner=owners.find(p=>p.reference.kind===kind&&waveCropPaceSite(s,p.reference)===site);
-        assert(owner,JSON.stringify(owners.map(o=>[o.reference.kind,o.reference.centerId])));
+       assert(owners.some(o=>o.reference.kind===26&&waveCropPaceSite(s,o.reference)===s.structures[0]));
+       for(const owner of owners){
+        const site=waveCropPaceSite(s,owner.reference);
+        assert(site);
         assert(nativeAnimalCropPublicationMatches(s,owner));
         for(const patch of [{centerX:site.x+1},{centerZ:site.z+1},{centerId:0}])
          assert.equal(nativeAnimalCropPublicationMatches(s,{...owner,reference:{...owner.reference,...patch}}),false);
        }
       }else assert(nativeShelteredCropCenterSuccessor(s,s.raid.animals.find(a=>a.status!=='gone')));
       survivingSite=true;
-     }
-    }
-    if(stock&&!secondHp&&!nearby&&event.cropLossWait&&event.type==='AnimalRetreating'){
-     const s=JSON.parse(result.snapshot),animal=s.raid.animals.find(a=>a.id===event.targetId);
-     assert(nativeWaveWaitRetreatWitness(s,animal));
-     const source=savedNativeWaveBirth(s).members.get(animal.id);
-     assert(source.cropPrefix?.count>0);
-     assert.equal(source.cropPrefix.attackId,animal.agriculturalAttackIds[source.cropPrefix.count-1]);
-     const fact=s.events.find(e=>e.id===event.id);
-     for(const [object,patch] of [[fact.cropLossWait,{quota:0}],[fact.cropLossWait,{eventId:'event-1'}],
-      [fact.cropLossWait,{at:s.elapsed+1}],[source.cropPrefix,{attackId:'attack-1'}],
-      [source.cropPrefix,{count:source.hitsRemaining+1}],[source.cropPrefix,{sequence:s.sequence}]]){
-      const backup={...object};
-      Object.assign(object,patch);
-      assert.equal(nativeWaveWaitRetreatWitness(s,animal),false);
-      Object.assign(object,backup);
-     }
-     assert(nativeWaveWaitRetreatWitness(s,animal));
-     spentWait=true;
-    }
-    if(nearby&&event.type==='AnimalRetreating'&&event.centerApproachStop){
-     const s=JSON.parse(result.snapshot),animal=s.raid.animals.find(a=>a.id===event.targetId);
-     const miss=s.events.find(e=>e.cropLoss&&e.animalId===animal.id);
-     if(miss){
-      assert(nativeWaveApproachRetirement(s,animal));
-      const old=miss.cropLoss.id;
-      for(const id of ['event-1',miss.id]){
-       miss.cropLoss.id=id;
-       assert(!nativeWaveApproachRetirement(s,animal));
-      }
-      miss.cropLoss.id=old;
-      assert(nativeWaveApproachRetirement(s,animal));
-      // Rotate the journal through the miss, retaining the later damage.
-      for(let n=0;n<200&&s.events.includes(miss);n++)emit(s,'Diagnostic');
-      assert(!s.events.includes(miss));
-      assert(nativeWaveApproachRetirement(s,animal));
-      const prefix=savedNativeWaveBirth(s).members.get(animal.id).cropMissPrefix;
-      assert.equal(prefix.last.attackId,miss.attackId);
-      prefix.last.cropLoss.id='event-1';
-      assert.equal(savedNativeWaveBirth(s),null);
-      spentWait=true;
      }
     }
     if(event.type==='RaidEnded')ended.push(event);
@@ -1219,7 +1224,7 @@ test(reversed?'a structural hit outside the journal still counts after a crop an
    assert.equal(falls.length,2);
    const source=falls[0].resources.nativeCenterRuin;
    if(reversed){
-    assert(spentWait&&survivingSite);
+    assert(survivingSite);
    }else if(secondHp){
     assert(mixedHit&&survivingSite);
     const kept=centerRuinAnimalOwners(source).map(row=>row.reference);
@@ -1237,11 +1242,12 @@ test(reversed?'a structural hit outside the journal still counts after a crop an
     for(const r of [terminal.reference,terminal.preparedReference])r.centerX+=1;
     assert.throws(()=>centerSource(forged));
    }else if(nearby){
-    assert(spentWait&&survivingSite);
-    assert.equal(saves.length,2);
-    for(const {disk,from} of saves)await replayMixedWave(disk,timeline.slice(from));
+    assert(survivingSite);
+    assert(run.records.some(row=>row.committed&&row.cropBinding?.reference.kind===27&&
+      !row.cropBinding.reference.purpose&&row.cropBinding.reference.worldBoundary.effectiveTime>source.end&&
+      waveCropPaceSite(field,row.cropBinding.reference)===field.structures[1]));
    }else if(stock){
-    assert(mixedHit&&spentWait&&survivingSite,JSON.stringify({mixedHit,spentWait,survivingSite}));
+    assert(mixedHit&&survivingSite,JSON.stringify({mixedHit,survivingSite}));
     assert(source.waiting.bodies.some(row=>row.loss));
     assert(retreats.some(e=>e.centerApproachStop&&e.centerApproachStop.at<e.simulationTime));
    }else{

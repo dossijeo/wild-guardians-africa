@@ -2293,6 +2293,9 @@ export function updateRaid(s,dt,nav) {
       nav.intentTaskPlanner.applyRetreatEncounter(s,a);
     }
     const crop=nav.intentTaskPlanner?.nativeAnimalCropState?.(a.id);
+    // Do not release a body twice in the same logical step. A world
+    // change can already own this finished swing, regardless of its next target.
+    if(!crop&&a.hitApplied&&nav.intentTaskPlanner?.strikeInWorldChange?.(a))continue;
     const successor=!crop&&a.hitApplied&&a.hitsRemaining>0?nav.intentTaskPlanner?.nativeFinishedAnimalCrop?.(s,a):null;
     if(successor?.shieldPolygon){
       if(!nav.intentTaskPlanner.requestNativeProtectedSuccessor(s,a,successor,nav))throw Error('Native protected strike lost its finished source');
