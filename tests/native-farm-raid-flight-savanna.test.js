@@ -149,8 +149,8 @@ test('a paid fixed passage in Savanna preserves Farm and Home crossings after Co
  try{
   await untilProduction(live,()=>programs(live).length===1);
   assert(nodeOnPassage(programs(live)[0]));
-  const uneven={...gate,material:'empalizada',x:64,z:0};
-  uneven.z=-16-gatePortalPoints(uneven)[0].z;
+  // The west post drops 1.126 m below the threshold on this hillside.
+  const uneven={...gate,material:'empalizada',x:114,z:-32,yaw:0};
   const unsupported={kind:'placeStructure',id:'savanna-unsupported-moving-gate',
    structure:uneven};
   const before=live.snapshot();
@@ -501,7 +501,7 @@ test(`a paid Savanna ${material} opens for Farm, Home and the civilian return th
  let expected;
  try{
   await untilProduction(live,()=>live.records.some(row=>row.kind==='farm-arrival'&&row.committed));
-  const uneven={...gate,z:0};uneven.z=-16-gatePortalPoints(uneven)[0].z;
+  const uneven={...gate,x:114,z:-32,yaw:0};
   const before=live.snapshot();
   const rejected=await gateConstruction(live,{kind:'placeStructure',id:`savanna-uneven-${material}`,structure:uneven});
   assert.equal(rejected.value,false);

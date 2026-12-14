@@ -2081,3 +2081,14 @@ Repetición completa de la selección de portones con concurrencia dos,
 `gate-articulation`, `gate-passages`, `gates.`, `spatial-worker-gate` o
 `native-farm-restored-gate`. Incluye los usos de paso abierto, cierre
 diferido por ocupación, reanudación, daño, reparación y retirada.
+
+### W126b · El desnivel del negativo también debe ser real
+
+Con el apoyo por postes de W125 el lugar de los controles de compra de
+Sabana ya es legal. Terra comprobó otro punto del mismo suelo, (114, −32)
+sin giro, con 1,126 m de caída en el primer metro. La orden llega a la
+admisión física y se rechaza por apoyo. El control de compra anterior
+sigue comparando el saldo, las estructuras y el trabajador antes de
+completar los cruces legales. Pasaron 4/4 en la copia y en el árbol con
+`native-farm-raid-flight-savanna` y el filtro
+`a paid fixed passage in Savanna|a paid Savanna .* opens for Farm`.
