@@ -2053,3 +2053,31 @@ cercano lo rodeó. No se cuenta como cruce de tarea en pendiente.
   de hashes con CRLF y de Surface se repitieron 22/22 tras 468a61637.
   Se separan las regresiones de arcos fijos y de dos tareas con hoja
   compartida de la medición del suelo.
+
+## W126 · Liberar un paso compartido sin consultar el saldo del ataque
+
+En la prueba de compatibilidad con presentación acoplada, al salir hacia
+el refugio por Piedra o Adobe, el planificador podía aceptar el inicio del
+trámite y devolver `blocked` al reservar la ruta. Se exigía inmediatamente
+una aproximación por tener dos golpes disponibles. En su lugar se deja
+avanzar Home si el planificador está libre y la petición pendiente sigue
+siendo la del mismo nacimiento. El planificador decide la admisión una vez.
+A6 en juego independiente ya deja avanzar a los demás en ese caso.
+Se comprobaron los arcos fijos con compra, primera incursión, recarga y
+espera deliberada, además del caso nocturno con los dos cuerpos y el
+rechazo de Cañón. Pasaron los cuatro.
+
+La prueba de detención de dos tareas daba una sola reserva en 27a61248f
+y 2fe0f849a. El primer trayecto pasaba por fuera. Se acercó su origen al
+paso y se separó la entrada de ambos conservando los destinos. Se siguen
+exigiendo dos reservas de la misma hoja, una detención común, cancelación
+sin efectos y retirada sin mover los dos cuerpos. Los siete controles de
+`native-gate-removal-native` pasaron con los dos binarios instalados y al
+repetir usando el standalone anterior.
+
+Repetición completa de la selección de portones con concurrencia dos,
+393/393 en 310,7 s. Se usaron los archivos de tests que empiezan por
+`spatial-native-gate`, `native-gate-`, `spatial-desert-compound-gate`,
+`gate-articulation`, `gate-passages`, `gates.`, `spatial-worker-gate` o
+`native-farm-restored-gate`. Incluye los usos de paso abierto, cierre
+diferido por ocupación, reanudación, daño, reparación y retirada.

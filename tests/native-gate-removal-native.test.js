@@ -52,7 +52,9 @@ function verifySharedTaskStop(core){
  const f=nativeGateCrossingFixture({install:false,core});
  const {state,w,session}=f,gate={...f.gates[0],kind:'wall',created:29207,hp:60,maxHp:60,
   villageId:f.state.workers[0].villageId,cost:10,collapseRemaining:0},gateId=Number(gate.id.slice(10));
- const starts=[[-1.6,-2],[-.25,-5]],destinations=[[-2,5],[2,8]];
+ // Approach from the passage side of the left post. Farther left the first
+ // task can legally bypass the gate, leaving only one suspension to check.
+ const starts=[[-.8,-3],[-.25,-7]],destinations=[[-2,5],[2,8]];
  try{
   state.time=100;
   state.workers=state.workers.slice(0,2);

@@ -710,14 +710,15 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
     return {version:1,kind:18,actorId:workerActor,worldBoundary:proof.worldBoundary};
    }
    if(planner.nativeAnimalCropState(animal.id)?.mode===1){
-    // The fixed passage can keep the worker's Home corridor reserved.
-    // Let Home move until the native planner can admit the approach.
-    if(animal.hitsRemaining!==2&&!planner.nativeCenterFlightAnimalReady(game,animal,cut.requestSequence)){
+    const lost=await waitEncounterFlightReadiness(cut,animal.id);
+    if(lost)return lost;
+    // The planner can defer the request or reject a conflicting route.
+    // In both cases let Home advance while the same approach is pending.
+    const pending=planner.nativeAnimalCropState(animal.id);
+    if(pending?.mode===1&&currentEncounterFlight(cut)&&nativeProduction.status().phase==='idle'){
      encounterFlightCut=null;
      return null;
     }
-    const lost=await waitEncounterFlightReadiness(cut,animal.id);
-    if(lost)return lost;
    }
    const result=nativeProduction.unpublishedAnimalMotion(animal.id,sequence),proof=result?.reference;
    if(!currentEncounterFlight(cut)||!result||proof.purpose!=='center'||proof.worldBoundary.effectiveTime!==at)
