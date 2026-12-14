@@ -55,14 +55,14 @@ static bool centerStrikeCohort(const IntentState& s,const RouteSlot& crop,
  if(animal->carryFlightHome&&spatial_body_count()==1)return carryFlightHomeRetired(s,*animal);
  if((!animal->attackCenter&&!animal->carryFlightHome&&!animal->gateFlightHome&&biome!=5)||spatial_body_count()==1)return true;
  if(liveAnimalWaveBody(s,crop.actor,animal->body))return true;
- if((biome!=1&&!separatedCenterFlightBiome(biome))||spatial_body_count()!=2||s.activeIntents.size()!=2||crop.centerEncounter)return false;
+ if((!animal->carryFlightHome&&biome!=1&&!separatedCenterFlightBiome(biome))||spatial_body_count()!=2||s.activeIntents.size()!=2||crop.centerEncounter)return false;
  for(const auto& [actor,intent]:s.activeIntents){
   if(actor==crop.actor)continue;
   if(!nativeHomeBodyCurrent(s,intent))return false;
   const auto& route=s.routeSlots[intent.slot];
   const auto& binding=route.homeBinding;
   const auto& source=binding->requestSource;
-  if(animal->gateFlightHome&&source!=animal->gateFlightHome)return false;
+  if((animal->gateFlightHome&&source!=animal->gateFlightHome)||(animal->carryFlightHome&&source!=animal->carryFlightHome))return false;
   if(!source||!source->raidSpawnSequence||(separatedCenterFlightBiome(biome)&&!movingHomeFlightSource(*source))||source->body==animal->body||
      (binding->centerFlight.animal!=animal&&crop.animalRouteBinding->flightHome!=binding))return false;
   double contact;

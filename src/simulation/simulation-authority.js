@@ -77,7 +77,7 @@ import {createWorkerTutorial} from './worker-tutorial.js';
 import {dueCinematicAct,finishCinematicAct} from '../app/campaign-cinematics.js';
 import {reserveEvent,settleEvent,disableMicroEconomy,trackIncome,microState,validateMicroState} from '../microevents/economy.js';
 import {centerRuinAnimalOwners,matchesCenterRuinCommit,sameCenter} from '../world/native-center-ruin-source.js';
-import {captureShiftReturns,declareShiftReturns,nativeGateFlightLayout,nativeFarmFlightUsesBirthCut,nativeDamagedGateTarget,nativeGateCenterSuccessor,nativeGateCollapseSuccessor,shelteredGateCenterApproachSubject,assignRaidTarget,targetFor,canAttackCrop,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativePendingClosedGateApproachMatches,nativeShelteredNightCenterTarget,nativeShelteredCropRaid,nativeShelteredPressureWave,nativeRuinedPressureWave,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativePressureWaveMembers,nativeRetreatSubject,nativeInlandCenterBiome,nativeSingleCenterNight,returningFromShift,recordReturnFlight,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredDesertCarryCrop,nativeWaveCenterCollapseImpact,savedMovingHomeFlightRetreat,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateRetreatSubject} from './raids.js';
+import {captureShiftReturns,declareShiftReturns,nativeGateFlightLayout,nativeFarmFlightUsesBirthCut,nativeDamagedGateTarget,nativeGateCenterSuccessor,nativeGateCollapseSuccessor,shelteredGateCenterApproachSubject,assignRaidTarget,targetFor,canAttackCrop,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativePendingClosedGateApproachMatches,nativeShelteredNightCenterTarget,nativeShelteredCropRaid,nativeShelteredPressureWave,nativeRuinedPressureWave,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativePressureWaveMembers,nativeRetreatSubject,nativeInlandCenterBiome,nativeSingleCenterNight,returningFromShift,recordReturnFlight,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredCarryCrop,nativeWaveCenterCollapseImpact,savedMovingHomeFlightRetreat,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateRetreatSubject} from './raids.js';
 import {nativeNeighborStrikeAfterSolidWall,nativePalisadeApproachAfterSolidWall,nativePalisadeGateImpact,nativePalisadeTerminalGate,nativeShelteredPalisadeBirthTarget,nativeBarrierApproachAvailable,nativeShelteredPalisadeRaid} from './raids.js';
 import {nativeProtectedCropCheckpoint} from './raids.js';
 import {copyExpiredShieldStrike,expiredShieldStrikeSubject,validateExpiredShieldStrike} from './expired-shield-strike-checkpoint.js';
@@ -148,8 +148,8 @@ function shelteredCenterRetreat(state){
 function shelteredCropCheckpointAnimal(state,daytimeRefuge=false){
  const [animal]=state.raid?.animals??[];
  const savannaDay=daytimeRefuge&&state.biome==='sabana'&&state.raid?.daytime===true&&state.workers.length===1;
- const desertCarry=daytimeRefuge&&nativeShelteredDesertCarryCrop(state,animal);
- const supported=nativeShelteredCropRaid(state,animal)||animal?.species==='warthog'&&(savannaDay||desertCarry);
+ const carryRefuge=daytimeRefuge&&nativeShelteredCarryCrop(state,animal);
+ const supported=nativeShelteredCropRaid(state,animal)||animal?.species==='warthog'&&(savannaDay||carryRefuge);
  const protectedCrop=nativeProtectedCropCheckpoint(state,animal);
  if(!supported||state.raid.animals.length!==1||
     state.workers.some(worker=>(worker.status!=='home'&&!returningFromShift(state,worker))||worker.hits!==0||worker.incapacitated)||

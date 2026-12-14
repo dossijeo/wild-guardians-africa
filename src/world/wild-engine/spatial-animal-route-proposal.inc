@@ -980,7 +980,7 @@ EMSCRIPTEN_KEEPALIVE int nav_flight_crop_proposal_clear(double session,double ti
  const bool center=s.animalCropState[22]==1;
  const bool scopedGateFlight=mode==1&&routeRequest&&routeRequest->gateFlightHome&&routeRequest->attackGateMechanism;
  const auto& carryHome=restored?restored->source->carryFlightHome:routeRequest?routeRequest->carryFlightHome:nullptr;
- const bool carryCrop=biome==1&&carryHome;
+ const bool carryCrop=bool(carryHome);
  if((biome==1||separated&&biome!=5)&&!center&&!retreat&&!carryCrop&&!scopedGateFlight)return -2;
  const auto* ar=restored?nullptr:&s.routeSlots[ai.slot];
  ReservationPath crop{mode==1&&!center&&!restoredRetreat&&!carryCrop&&!scopedGateFlight&&biome!=5?nullptr:ar,s.animalCropState[9],s.animalCropState[10]};
@@ -1102,7 +1102,9 @@ EMSCRIPTEN_KEEPALIVE int nav_flight_crop_origin_clear(double session,double work
 }
 EMSCRIPTEN_KEEPALIVE int nav_flight_center_origin_clear(double session,double worker,double sequence,double x,double z,double radius){
  const int biome=spatial_world_biome();
- return flightCropOriginClear(session,worker,sequence,x,z,radius,1,separatedCenterFlightBiome(biome)?biome:1);
+ if(biome!=1&&!separatedCenterFlightBiome(biome)&&
+    (!integer(worker)||!integer(sequence)||!currentCarryFlightHome(state(),uint64_t(worker),uint64_t(sequence))))return -2;
+ return flightCropOriginClear(session,worker,sequence,x,z,radius,1,biome);
 }
 
 // Select the Desert birth before revoking Home. Use the same profile, exact

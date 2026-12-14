@@ -421,7 +421,7 @@ export function spawnRaid(s,plan,nav,daytime=false) {
     function previewCrop(){
       const {spec,radius}=specs[0],center=s.structures[0];
       const [crop,other]=activeCrops(s.plants);
-      if(s.biome!=='desierto'||!crop?.alive||other||crop.blessing||plan.actors?.[0]?.damageProfile||
+      if(!crop?.alive||other||crop.blessing||plan.actors?.[0]?.damageProfile||
          !operational(center)||carrier.centerId!==center.id)return null;
       const animal={id:`animal-${nextId}`,species:spec.id,...entries[0],radius,status:'entering',hitsRemaining:spec.hit_budget_max};
       if(!centerSurvivesStrikes(center,animal,plan.actors?.[0]?.hits??spec.hit_budget_max))return null;
@@ -1118,9 +1118,9 @@ export function nativeShelteredNightCenterTarget(state,animal,target){
 export function nativeShelteredSingleCenterNight(state,animal){
  return nativeSingleCenterNight(state)&&state.raid.animals[0]===animal&&state.workers.every(w=>shelteredWorker(w)||returningFromShift(state,w));
 }
-function nativeDesertCarryRaid(state,animal,worker){
+function nativeCarryRaid(state,animal,worker){
  const raid=state.raid;
- if(state.biome!=='desierto'||raid?.daytime!==true||raid.animals.length!==1||raid.animals[0]!==animal||
+ if(raid?.daytime!==true||raid.animals.length!==1||raid.animals[0]!==animal||
     animal?.species!=='warthog'||!worker||state.workers.length!==1||state.workers[0]!==worker||
     worker.centerId!==state.structures[0]?.id)return false;
  const index=state.events.findLastIndex(event=>event.type==='RaidSpawned'&&event.raidFacts?.id===raid.id);
@@ -1128,12 +1128,12 @@ function nativeDesertCarryRaid(state,animal,worker){
  return drop?.type==='CrateDropped'&&drop.simulationTime===spawn.simulationTime&&
    spawn.raidFacts.actors?.some(actor=>actor.id===animal.id&&actor.species===animal.species)===true;
 }
-export function nativeShelteredDesertCarryCrop(state,animal){
+export function nativeShelteredCarryCrop(state,animal){
  const worker=state.workers[0];
- return !!worker&&shelteredWorker(worker)&&nativeDesertCarryRaid(state,animal,worker);
+ return !!worker&&shelteredWorker(worker)&&nativeCarryRaid(state,animal,worker);
 }
 export function nativeMovingHomeCropRaid(state,animal,worker){
- return worker?.status==='fleeing'&&nativeDesertCarryRaid(state,animal,worker)||
+ return worker?.status==='fleeing'&&nativeCarryRaid(state,animal,worker)||
    state.biome==='gran-canon'&&nativeSingleCenterNight(state)&&state.raid.animals[0]===animal&&
    animal.species==='warthog'&&state.workers.length===1&&state.workers[0]===worker&&
    worker?.status==='fleeing'&&worker.centerId===state.structures[0].id;
@@ -1614,7 +1614,7 @@ export function nativeShelteredCropCenterSuccessor(state,animal,flightWorker=nul
  const wave=nativeShelteredWaveProfile(state)&&state.raid.animals.includes(animal);
  const supported=wave?state.structures.some(operational):
    !!state.structures[0]&&operational(state.structures[0])&&(flightWorker?nativeMovingHomeCropRaid(state,animal,flightWorker):
-     nativeShelteredCropRaid(state,animal)||nativeShelteredDesertCarryCrop(state,animal)&&nativeCenterAttackCohort(state));
+     nativeShelteredCropRaid(state,animal)||nativeShelteredCarryCrop(state,animal)&&nativeCenterAttackCohort(state));
  return supported&&!activeCrops(state.plants).some(plant=>canAttackCrop(state,plant));
 }
 export function nativeCenterPresentationActor(state,animal){
@@ -2117,7 +2117,7 @@ export function nativeCropRouteSubject(state,animal,flightWorker=null,native=nul
   !flightWorker&&nativeShelteredCenterActor(state,animal));
  const cropAttack=!centerAttack&&operational(state.structures[0])&&
    (flightWorker?nativeMovingHomeCropRaid(state,animal,flightWorker):
-    nativeShelteredCropRaid(state,animal)||nativeShelteredDesertCarryCrop(state,animal));
+    nativeShelteredCropRaid(state,animal)||nativeShelteredCarryCrop(state,animal));
  const daytime=state.biome==='sabana'&&raid.daytime===true&&animal.species==='warthog';
  if((!wave&&!daytime&&!centerAttack&&!cropAttack)||
     (centerAttack&&!wave&&animal.species!=='warthog'&&!(flightWorker?nativeMovingHomeCenterRaid(state,animal):nativeShelteredCenterActor(state,animal)))||

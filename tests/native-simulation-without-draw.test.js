@@ -1556,11 +1556,16 @@ test('a late physical pose defers locomotion locally without compiler retries or
  assert.deepEqual(errors,[]);
 });
 
-async function paidDelivery(t){
+async function paidDelivery(t,plant){
  const {submit,snapshot,client}=await simulationWorker(t,disk('sabana714-d3-before-paid-harvest'));
  await submit({kind:'setNavigationView',view:savedNativeAuthorityOptions(snapshot).navigationView});
  const hired=await submit({kind:'hire',id:'carry-hire',selection:{youngMale:1}});
  assert.equal(hired.events.filter(e=>e.type==='HiringConfirmed'&&e.count===1).length,1);
+ if(plant){
+  const planted=await submit({kind:'plant',id:'carry-millet',species:'mijo',x:95,z:-7});
+  assert.equal(planted.value,true);
+  assert(planted.events.some(e=>e.type==='CropPlaced'));
+ }
  for(let i=0;i<100;i++){
   const result=await submit({...step,steps:8});
   const state=JSON.parse(result.snapshot),[worker]=state.workers;
@@ -1574,16 +1579,16 @@ async function paidDelivery(t){
  assert.fail('Expected a moving delivery after hiring');
 }
 
-for(const {gate,crop} of [{gate:true,crop:true},{gate:true,crop:false},{gate:false,crop:false}])test('a daytime raid revokes a moving delivery and drops exactly its crate without a viewer, gate='+gate+', crop='+crop,{timeout:120000},async t=>{
+for(const {gate,crop} of [{gate:true,crop:true},{gate:true,crop:false},{gate:false,crop:false},{gate:false,crop:true}])test('a daytime raid revokes a moving delivery and drops exactly its crate without a viewer, gate='+gate+', crop='+crop,{timeout:120000},async t=>{
  // Schedule the same threat during deliveries obtained with and without gates.
- const initial=gate?JSON.parse(disk('desierto-carry-moving-gate')):await paidDelivery(t);
+ const initial=gate?JSON.parse(disk('desierto-carry-moving-gate')):await paidDelivery(t,crop);
  if(gate&&!crop)initial.plants.find(p=>p.alive).alive=false;
  initial.dayPlan={at:initial.time+.65,done:false,group:['warthog']};
  const [worker]=initial.workers,crate=worker.crateId;
  const {submit}=await simulationWorker(t,JSON.stringify(initial));
  const events=[];
  let current,home=false,stopped=false;
- for(let i=0;i<240;i++){
+ for(let i=0;i<600;i++){
   const result=await submit({...step,seconds:.25,steps:1});
   current=JSON.parse(result.snapshot);
   events.push(...result.events);
@@ -1620,5 +1625,6 @@ for(const {gate,crop} of [{gate:true,crop:true},{gate:true,crop:false},{gate:fal
  assert(!events.some(e=>e.type==='CrateDelivered'));
  const hits=events.filter(e=>e.type==='AnimalLogicalHit');
  assert(hits.length&&hits.some(e=>e.targetId===initial.structures[0].id));
+ assert.equal(hits.some(e=>initial.plants.some(p=>p.id===e.targetId)),crop);
  assert.equal(new Set(hits.map(e=>e.attackId)).size,hits.length);
 });

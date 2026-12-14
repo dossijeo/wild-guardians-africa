@@ -6540,7 +6540,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_moving_home_crop(double session,double 
   const auto target=s.targets.find(uint64_t(targetId)),center=s.targets.find(uint64_t(centerId));
   SpatialBodyView origin;
  const int biome=spatial_world_biome();
- const auto carryHome=biome==1?currentCarryFlightHome(s,uint64_t(worker),uint64_t(sourceSequence)):nullptr;
+ const auto carryHome=currentCarryFlightHome(s,uint64_t(worker),uint64_t(sourceSequence));
   if((biome!=5&&!carryHome)||!s.causalClock||s.activeIntents.size()!=1||!s.finishedAnimalStrikes.empty()||
      target==s.targets.end()||!target->second.active||target->second.kind>=3||center==s.targets.end()||!intactAttackCenter(center->second)||
      !spatialReadBody(uint64_t(bodyId),origin)||origin.kind!=1||origin.flags!=1||origin.r!=1.1||

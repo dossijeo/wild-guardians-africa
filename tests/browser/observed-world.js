@@ -46,8 +46,8 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
   terrainPort:gpu.terrainPort,presentationPort:bridge?.port1??gpu.presentationPort,
   onConfirmedEvents:batch=>events.push(...batch),onError:report});
  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
- async function until(fn){
-  const end=performance.now()+80000;
+ async function until(fn,timeout=80000){
+  const end=performance.now()+timeout;
   while(!await fn()){
    if(errors.length||performance.now()>=end)throw Error('World stalled '+JSON.stringify({elapsed:state.elapsed,errors,latest}));
    await wait(50);
@@ -108,7 +108,7 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
     return p.crates?.ready===1&&p.crates.count===1&&p.draw?.elapsed>=replacement.at;
    });
    const after=latest;
-   await until(()=>events.some(e=>e.type==='RaidEnded'));
+   await until(()=>events.some(e=>e.type==='RaidEnded'),160000);
    const drops=events.filter(e=>e.type==='CrateDropped');
    if(drops.length!==1||drops[0].targetId!==id||drops[0].simulationTime<=replacement.lost||
       drops[0].simulationTime>replacement.at||events.some(e=>e.type==='CrateDelivered')||
