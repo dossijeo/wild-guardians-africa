@@ -2161,3 +2161,9 @@ En NVIDIA, `tools/guardian/audit-astra-motion.mjs --two-gates --damaged --rejoin
 El control de dos centros con 75 cultivos aún exigía el instante de reasignación histórico. En el recorrido actual, el cuerpo 2 del actor 5419 concluye el ataque al centro y recibe la aproximación a plant-4687 a 3644,70 s. El derrumbe termina a 3647,86 s. La prueba comprueba ahora el cuerpo, el destino, el orden de las concesiones, la finalización del golpe, la caída de los dos centros y el agotamiento de las oleadas. 60 impactos y fin de incursión a 3734,50 s.
 
 Terra recuperó en W105 la fuente del primer derrumbe con aproximaciones y golpes de cultivo simultáneos y el relevo de 5419 después del derrumbe. La prueba independiente lee ambas concesiones y exige que el validador rechace una coordenada adulterada en las dos referencias de un ataque terminado. Es un testigo de autoridad y de la transición histórica, no un guardado de disco. En W105 el intento de guardar justo antes fue rechazado por `physics-active`. Pasan ambos controles de `tests/native-pressure-wave-admission.test.js`. Sin cambio de producto.
+
+### W135 · Volver a guardar tras retirar la hoja
+
+Conservando otra hoja cerrada, cada corte por separado pasaba. Al encadenar la recarga de la Empalizada intacta, la del derrumbe y la de la ruina, la última devolvía `physics-active`. Se unifica la salida después de la retirada de una muralla y de un portón. El obstáculo debe haber desaparecido de navegación y del conjunto de motores. Las demás hojas deben estar asentadas. Se conserva la comprobación del objetivo golpeado, el cuerpo de retirada y su salida.
+
+Se prueban las tres recargas en orden con 60 PV y las dos últimas con 40 PV. Las siete variantes acumulan 13 recargas sin Draw en cada binario. 7/7 standalone, 7/7 pthread y 19 casos de Gran Río y Empalizada con el consumidor anterior. Sin recompilar WASM.

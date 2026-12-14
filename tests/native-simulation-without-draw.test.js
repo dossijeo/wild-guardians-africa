@@ -795,7 +795,8 @@ test('the first raid attacks its chosen palisade at '+hp+' HP '+(legacy?'from a 
   text=serialize(game);
  }
  const hits=new Set(),ruins=[];
- let worker=await simulationWorker(t,text),saved=false;
+ let worker=await simulationWorker(t,text);
+ const restored=new Set();
  for(let i=0;i<80;i++){
   const out=await worker.submit({...step,steps:16});
   for(const key of out.residency?.missing??[])await worker.submit({kind:'addChunk',key});
@@ -817,16 +818,16 @@ test('the first raid attacks its chosen palisade at '+hp+' HP '+(legacy?'from a 
   }
   const gate=state.structures.find(s=>s.id===target.id);
   assert.equal(gate.hp,ruins.length?0:Math.max(20,hp-20*hits.size));
-  if(!saved&&hits.size===1){
+  if(hits.size&&!restored.has(gate.status)){
    const cut=await worker.submit({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true});
    const checkpoint=prepareWorkerCheckpoint(cut,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:1});
    assert(checkpoint.saved,checkpoint.reason);
    worker.client.dispose();
    worker=await simulationWorker(t,JSON.stringify(checkpoint.state));
-   saved=true;
+   restored.add(gate.status);
   }
   if(out.events.some(e=>e.type==='RaidEnded')){
-   assert(saved);
+   assert.deepEqual([...restored],hp===120?['intact']:hp===60?['intact','collapsing','ruined']:['collapsing','ruined']);
    assert.equal(hits.size,2);
    assert.equal(gate.status,hp===120?'intact':'ruined');
    assert.deepEqual(ruins,hp===120?[]:[target.id]);

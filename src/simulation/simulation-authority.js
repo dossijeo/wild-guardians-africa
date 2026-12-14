@@ -1664,14 +1664,15 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
   function gateRetreatCheckpoint({allowCollapsing=false}={}){
    if(!nativeWorkerLifecycle||!nativeBodies||!session.core.wasm.nav_animal_restore_gate_retreat||!civilShieldPhysicsAvailable())return null;
    const animal=game.raid?.animals[0],site=shelteredGateRetreatSubject(game,animal,{allowCollapsing});
-   const ruinedSolid=site?.target.gate===false&&site.target.status==='ruined'&&
-     !session.wallBarrierIds(site.target.id).length&&(nativeGateOwners.length===1&&settledGateCheckpointPose(nativeGateOwners[0])||
-       !nativeGateOwners.length&&nativePalisadeGateImpact(game,animal)?.gate.status==='ruined');
-   const ruinedPalisade=site?.target.gate&&site.target.status==='ruined'&&nativePalisadeTerminalGate(game,animal)===site.target&&
-     !nativeGateOwners.length&&!session.wallBarrierIds(site.target.id).length;
-   if(!site||!(ruinedSolid||ruinedPalisade||settledAttackBarrier(site.target))||!game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))return null;
+   if(!site||!game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))return null;
+   const ruined=site.target.status==='ruined';
+   if(ruined){
+    // Once the barrier is gone, check its absence and the remaining motors.
+    if(session.wallBarrierIds(site.target.id).length||nativeGateOwners.includes(site.target)||
+       !nativeGateOwners.every(settledGateCheckpointPose))return null;
+   }else if(!settledAttackBarrier(site.target))return null;
    const motion=planner.nativeAnimalCropState(animal.id);
-   if((motion?.mode!==1&&motion?.mode!==2)||site.target.gate&&!ruinedPalisade&&!motion.gateScoped||motion.arrived||
+   if((motion?.mode!==1&&motion?.mode!==2)||site.target.gate&&!ruined&&!motion.gateScoped||motion.arrived||
       motion.executedThrough!==game.elapsed||motion.body!==nativeBodies.id(animal.id)||
       motion.targetX!==site.exit.x||motion.targetZ!==site.exit.z||motion.x!==animal.x||motion.z!==animal.z||
       motion.phase!==animal.motionPhase)return null;
