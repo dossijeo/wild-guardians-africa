@@ -3145,7 +3145,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     const issued=currentRefuge();
     if(!issued)return null;
     const request=issued.reference.sourceHome.reference.sourceRequest;
-    if(refuge.worker.hits!==(request?.flightRecoveryHit?1:0))return null;
+    if(!nativeHomeHealthMatches(request,refuge.worker)||!request?.flightRecoveryHit&&refuge.worker.hits!==0)return null;
     return request?.raidSpawnSequence?captureRefugeReturnCheckpoint(owningState,refuge.worker,request.raidSpawnSequence,gates,motors,request.flightRecoveryHit):null;
   }
   function nativeOrdinaryRefugeRecovery({withActivePeer=false,retainedFixedGate=null}={}){

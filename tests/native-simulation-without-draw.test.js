@@ -34,6 +34,7 @@ async function simulation(snapshot,initial=savedNativeAuthorityOptions(snapshot)
 for(const [x,hits,z=0,graze=false,down=false,saveAt] of [
  [-16,3,1.4,false,true],[-16,4,1.4,false,true],
  [-16,3,1.4,false,true,'fall'],[-16,4,1.4,false,true,'recovery'],
+ [-16,3,1.4,false,true,'refuge'],[-16,4,1.4,false,true,'refuge'],
  [-15,2],[-14,3],[-13,4],[-16,2,.4],[-16,2,1,true],[-16,3,1,true]])
 test('a raid finds a clear entrance beside Farm ('+[x,z]+') and spends its '+hits+' hits without Draw'+(saveAt?' from '+saveAt:''),async t=>{
  const {nativeFarmArrivalRouteFixture}=await import('./helpers/native-farm-arrival-route.js');
@@ -53,17 +54,19 @@ test('a raid finds a clear entrance beside Farm ('+[x,z]+') and spends its '+hit
  for(let i=0;i<150;i++){
   const result=await dispatch({...step,seconds:.02,steps:20});
   current=JSON.parse(result.snapshot);
-  if(saveAt&&!restored&&current.workers[0].hits===2&&(saveAt==='fall'?current.workers[0].fallRemaining>0:current.workers[0].recovery)){
+  if(saveAt&&!restored&&current.workers[0].hits===2&&
+     (saveAt==='refuge'?current.workers[0].status==='home'&&current.raid:
+      saveAt==='fall'?current.workers[0].fallRemaining>0:current.workers[0].recovery)){
    const cut=await dispatch({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true});
    const saved=prepareWorkerCheckpoint(cut,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:1});
    assert(saved.saved,saved.reason);
    const text=JSON.stringify(saved.state);
    const forged=JSON.parse(text);
    forged.raid.animals[0].hitsRemaining++;
-   assert.throws(()=>savedNativeAuthorityOptions(JSON.stringify(forged)),/first impact/);
+   assert.throws(()=>savedNativeAuthorityOptions(JSON.stringify(forged)),/first impact|Native refuge return/);
    forged.raid.animals[0].hitsRemaining--;
    forged.events=forged.events.filter(e=>e.type!=='WorkerIncapacitated');
-   assert.throws(()=>savedNativeAuthorityOptions(JSON.stringify(forged)),/first impact/);
+   assert.throws(()=>savedNativeAuthorityOptions(JSON.stringify(forged)),/first impact|Native refuge return/);
    authority.dispose();
    ({dispatch,authority}=await simulation(text));
    restored=true;

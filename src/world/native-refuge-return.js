@@ -88,8 +88,8 @@ export function copyRefugeReturnCheckpoint(value){
 }
 
 function recoveredRefugeMatches(state,worker,animal,spawn,home,saved){
-  if(saved.firstImpact===undefined)return worker.hits===0;
-  if(state.biome!=='desierto'||worker.hits!==1||worker.recovery||worker.recoveryExitRemaining||worker.fallRemaining)return false;
+  if(saved.firstImpact===undefined)return worker.hits===0&&!worker.incapacitated;
+  if(worker.hits!==(worker.incapacitated?2:1)||worker.recovery||worker.recoveryExitRemaining||worker.fallRemaining)return false;
   return recoveredFlightImpactMatches(state,worker,animal,spawn,home,saved);
 }
 
@@ -98,6 +98,14 @@ export function recoveredFlightImpactMatches(state,worker,animal,spawn,home,save
   const fact=hits[0],impact=fact?.nativeHomeImpact;
   if(hits.length!==1||fact.id!=='event-'+saved.firstImpact||fact.animalId!==animal.id||fact.simulationTime>state.elapsed||
      impact?.version!==1||impact.event!==saved.firstImpact||impact.at!==fact.simulationTime)return false;
+  const disabled=state.events.find(row=>row.type==='WorkerIncapacitated'&&row.targetId===worker.id&&row.simulationTime>=fact.simulationTime);
+  if(!!disabled!==!!worker.incapacitated||disabled&&(disabled.animalId!==animal.id||disabled.simulationTime>state.elapsed))return false;
+  // In this single-animal raid a strike consumes one attack even on a miss.
+  const born=spawn.raidFacts.actors.find(actor=>actor.id===animal.id);
+  let spent=0;
+  for(const row of state.events)if((row.type==='AnimalLogicalHit'||row.type==='AnimalLogicalMiss')&&
+    row.simulationTime>=spawn.simulationTime&&row.simulationTime<=state.elapsed)spent++;
+  if(born?.hitsRemaining!==animal.hitsRemaining+worker.hits+spent)return false;
   const binding=copyNativeHomeRouteAttestation(impact.home),reference=binding.reference,source=reference.sourceRequest;
   return reference.actorId===saved.actorId&&source?.raidSpawnSequence===saved.spawnSequence&&!source.flightRecoveryHit&&
     reference.worldBoundary.effectiveTime<=impact.at&&reference.endTime>=impact.at&&
@@ -114,7 +122,7 @@ export function validateRefugeReturnState(state,value){
      state.raid?.daytime!==true||state.raid.animals.length!==1||state.workers.length!==1||
      animal?.id!=='animal-'+saved.animalId||!hasRaidFootprint(animal)||worker?.id!=='worker-'+saved.actorId||
      worker.status!=='home'||worker.running!==false||worker.gateWaiting!==false||worker.nativeRouteAdmission||
-     worker.raidReturn||worker.incapacitated||worker.taskId||worker.crateId||worker.path?.length||
+     worker.raidReturn||worker.taskId||worker.crateId||worker.path?.length||
      worker.personId!==saved.personId||worker.contractDay!==saved.contractDay||worker.centerId!==saved.centerId||
      worker.villageId!==saved.villageId||!home||worker.x!==home.x||worker.z!==home.z||
      !sameRefugePose(refugeWorkerPose(worker),saved.pose)||spawn?.id!=='event-'+saved.spawnSequence||
