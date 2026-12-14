@@ -4,7 +4,11 @@ double gateStaticError(const NativeGate& gate,double scale){
 // Validate only the rest positions. No collision queries along a visual rotation.
 template<class Overlap> GateSweepAnswer gateRestPositions(IntentState& s,const NativeGate& gate,double begin,double end,Overlap overlap){
   s.gateStaticPairs++;
-  for(double opening:{0.0,1.0}){
+  // A parked gate occupies one position. Validate a new destination
+  // when motion is proposed, not when loading a closed neighbour.
+  const int count=gateMotionPending(gate,begin)&&gate.from!=gate.target?2:1;
+  for(int endpoint=0;endpoint<count;endpoint++){
+    const double opening=endpoint?gate.from:gate.target;
     const auto leaf=gate.mesh?gatePartWorld(gate,gate.physicalLeaf,true,begin,opening):gateLeaf(gate,opening);
     s.gateStaticEvaluations++;
     if(overlap(leaf))return {false,1,begin,end};

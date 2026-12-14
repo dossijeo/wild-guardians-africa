@@ -144,6 +144,19 @@ test('exact authored frame polygons remain physical objects and do not receive a
  }
 });
 
+test('a parked closed gate does not require the unused open position to be empty',()=>{
+ const f=fixture();try{
+  const p=f.point(0,0),ptr=f.w.nav_gate_input_ptr(3);
+  new Float64Array(f.w.memory.buffer,ptr,6).set([0,0,1,-.00001,1,.00001]);
+  assert.equal(f.w.nav_gate_register(990001,p.x,p.z,0,1,1,0,0,0,0,3),1);
+  for(const dz of [-.9,.9])assert(f.session.core.addWall(p.x,p.z+dz,.005,.005)>0);
+  const service=createSpatialGateIntents(f.session,f.state);
+  assert.equal(service.prepareMotion({staticObjects:true}).status,'prepared');
+  assert.equal(service.read('structure-990001').target,0);
+  assert.equal(f.w.nav_gate_static_evaluations(),2);
+ }finally{f.session.dispose();}
+});
+
 test('an intermediate angle does not veto an otherwise clear opening',()=>{
  const f=fixture();try{
   const p=f.point(0,0),ptr=f.w.nav_gate_input_ptr(3);new Float64Array(f.w.memory.buffer,ptr,6).set([0,0,1,-.00001,1,.00001]);
