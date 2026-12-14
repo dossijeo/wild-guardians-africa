@@ -930,7 +930,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
    return execution&&!execution.arrived?execution:null;
   }
   if(mixedFlight)nav.deferCarryRaidSpawn=request=>{
-   if(!nativeBodies||!request.valid())return false;
+   // Only a gate motor can require a separate stop with a live crossing
+   // reservation. Open ground uses the same atomic roster as any group.
+   if(!nativeBodies||!request.valid()||nativeWorkerLifecycle&&!nativeGateOwners.length)return false;
    let crop=null;
    if(!carryCenterAvailable(request.carrier)){
     crop=request.previewCrop();
@@ -1906,9 +1908,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
   stopEvents=observeGameEvents(game,event=>{
     if(event.type==='RaidSpawned'){
       if(event.id!=='event-'+carryRaidAdvance?.request.raidSpawnSequence){
-        prepareRaidFlightAnimal(event);
-        prepareLiveCenterAttack(event);
-        const returning=admitReturningWorkers(event)??0;
+        let returning=game.raid?.daytime?admitReturningWorkers(event)??0:0;
+        if(!returning){
+          prepareRaidFlightAnimal(event);
+          prepareLiveCenterAttack(event);
+          if(!game.raid?.daytime)returning=admitReturningWorkers(event)??0;
+        }
         if(nativePressureWaveMembers(game.raid))prepareShelteredRaidWave(event);
         else prepareShelteredRaidAttack(event,returning);
       }
@@ -5851,6 +5856,14 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
        }
      };
      async function restoreWaveBeforeAdvance(){
+       // An approach may need the corridor of a worker who was already
+       // running at the cut. Offer each such Home once before declaring
+       // the animal route against a stationary body. A blocked Home remains
+       // pending and competes normally after the other actors have moved.
+       if(presentation==='none')for(const worker of game.workers){
+         if(worker.nativeRouteAdmission==='pending-raid-flight-resources'&&returningFromShift(game,worker))
+           await nativeProduction.wake(worker.id);
+       }
        // Reconstruct acquired programs at the saved clock. Only the legacy
        // presentation protocol needs an intermediate publication per binding.
        for(;;){

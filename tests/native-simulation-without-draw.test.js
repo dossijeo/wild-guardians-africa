@@ -1,6 +1,7 @@
 import {openCampaignWorker} from '../tools/guardian/campaign-worker.mjs';
 import test from 'node:test';
 import {WORKER_SPATIAL_PROFILE} from '../src/world/wild-engine/spatial-movement-profiles.js';
+import {chooseGuardianAttack} from '../tools/guardian/campaign-actions.mjs';
 import {pressureWaveBirth} from '../src/simulation/raid-wave-profile.js';
 import {emit as emitGameEvent} from '../src/simulation/game.js';
 import {animalSpec} from '../src/simulation/rules.js';
@@ -1581,7 +1582,7 @@ async function paidDelivery(t,count){
  assert.fail('Expected a moving delivery after hiring');
 }
 
-for(const [gate,count,species='warthog'] of [[true,1],[true,0],[false,0],[false,1],[false,2],[false,0,'lion'],[false,0,'rhino'],[false,2,'lion'],[false,2,'rhino'],[false,1,'hyena+hyena'],[false,2,'warthog+buffalo'],[false,0,'hyena+hyena']])test('a daytime raid revokes a moving delivery and drops exactly its crate without a viewer, gate='+gate+', crops='+count+', species='+species,{timeout:120000},async t=>{
+for(const [gate,count,species='warthog',defend=false] of [[true,1],[true,0],[false,0],[false,1],[false,2],[false,0,'lion'],[false,0,'rhino'],[false,2,'lion'],[false,2,'lion',true],[false,2,'rhino'],[false,1,'hyena+hyena'],[false,2,'warthog+buffalo'],[false,0,'hyena+hyena']])test('a daytime raid revokes a moving delivery and drops exactly its crate without a viewer, gate='+gate+', crops='+count+', species='+species+(defend?', Guardian':''),{timeout:120000},async t=>{
  // Schedule the same threat during deliveries obtained with and without gates.
  const initial=gate?JSON.parse(disk('desierto-carry-moving-gate')):await paidDelivery(t,count);
  if(gate&&!count)initial.plants.find(p=>p.alive).alive=false;
@@ -1614,14 +1615,14 @@ for(const [gate,count,species='warthog'] of [[true,1],[true,0],[false,0],[false,
    assert.equal(actor.status,'fleeing');
    assert.equal(actor.crateId,null);
    assert.deepEqual(current.raid.animals.map(a=>a.species),group);
-   if(group.length>1){
+   if(!gate){
     const copy=structuredClone(current);
     assert(!copy.raid.waves);
     const birth=pressureWaveBirth(copy);
     assert.equal(birth.members.size,group.length);
     for(let n=0;n<201;n++)emitGameEvent(copy,'Unrelated');
     assert.deepEqual(pressureWaveBirth(copy).members,birth.members);
-    const actor=copy.raid.waveOrigin.raidFacts.actors[1];
+    const actor=copy.raid.waveOrigin.raidFacts.actors.at(-1);
     actor.hitsRemaining=animalSpec(actor.species).hit_budget_max+1;
     assert.equal(pressureWaveBirth(copy),null);
    }
@@ -1636,6 +1637,13 @@ for(const [gate,count,species='warthog'] of [[true,1],[true,0],[false,0],[false,
    client.dispose();
    ({submit,client}=await simulationWorker(t,JSON.stringify(saved.state)));
    restored=true;
+  }else if(defend&&restored&&!events.some(e=>e.type==='SpellActivated')){
+   const attack=chooseGuardianAttack(current,'defend-crate');
+   if(attack){
+    const hit=await submit(attack);
+    assert.equal(hit.value,true,hit.rejection);
+    events.push(...hit.events);
+   }
   }
   if(stopped){
    const loose=current.crates.filter(c=>c.id===crate);
@@ -1648,7 +1656,7 @@ for(const [gate,count,species='warthog'] of [[true,1],[true,0],[false,0],[false,
   for(const key of result.residency.missing)await submit({kind:'addChunk',key});
  }
  assert(stopped&&home&&!current.raid);
- if(group.length>1){
+ if(!gate){
   for(let i=0;i<80&&current.workers[0].status==='arriving';i++){
    const r=await submit({...step,seconds:.1,steps:4});
    current=JSON.parse(r.snapshot);
@@ -1657,6 +1665,13 @@ for(const [gate,count,species='warthog'] of [[true,1],[true,0],[false,0],[false,
   assert(!current.workers[0].raidReturn,current.workers[0].nativeRouteAdmission);
  }
  assert.equal(restored,reloadFlight);
+ if(defend){
+  for(const type of ['SpellActivated','GuardianMagicHit']){
+   const hits=events.filter(e=>e.type===type);
+   assert.equal(hits.length,1);
+   assert.equal(hits[0].targetId,events.find(e=>e.type==='RaidSpawned').raidFacts.actors[0].id);
+  }
+ }
  for(const type of ['CrateDropped','RaidSpawned','RaidEnded'])assert.equal(events.filter(e=>e.type===type).length,1);
  assert(!events.some(e=>e.type==='CrateDelivered'));
  const hits=events.filter(e=>e.type==='AnimalLogicalHit');

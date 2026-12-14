@@ -19,7 +19,7 @@ export function nativePressureWaveMembers(raid){
  // A daytime group is a single batch. Its quota is rolled at spawn,
  // without a night plan, pressure recipe or future waves.
  if(raid?.daytime===true&&waves===undefined&&raid.pressureFacts===undefined&&waveIndex===0&&!raid.pendingWavePlan&&
-    Array.isArray(animals)&&animals.length>1&&animals.length<=ACTIVE_WAVE_LIMIT&&animals.every(hasRaidFootprint))return animals;
+    Array.isArray(animals)&&animals.length>0&&animals.length<=ACTIVE_WAVE_LIMIT&&animals.every(hasRaidFootprint))return animals;
  if(!Array.isArray(waves)||!waves.length||!Array.isArray(animals)||!animals.length||
     !Number.isSafeInteger(waveIndex)||waveIndex<0||waveIndex>=waves.length||
     waves.some(wave=>!Array.isArray(wave)||!wave.length||wave.length>ACTIVE_WAVE_LIMIT||wave.some(a=>!raidFootprintRadius(a?.species))))return null;
