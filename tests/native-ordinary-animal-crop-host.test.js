@@ -1040,7 +1040,7 @@ for(const forgePreviousTicket of [false,true])test(forgePreviousTicket?
 
 
 
-import {tick} from '../src/simulation/game.js';
+import {spellAt,spellRadius,tick} from '../src/simulation/game.js';
 import {canAttackCrop,targetFor,nativeCropCohortCurrent,previewRaidStrike,projectAcquiredRaidStrike} from '../src/simulation/raids.js';
 import {createSpatialGameSession} from '../src/world/wild-engine/spatial-game-session.js';
 import {createEventDrivenTaskPlanner} from '../src/world/wild-engine/spatial-intent-bridge.js';
@@ -1093,8 +1093,18 @@ try{
  assert.equal(w.nav_intent_actor(actor),0);
  for(let i=0;i<crops.length;i++){if(prior[i]===undefined)delete crops[i].attackHits;else crops[i].attackHits=prior[i];}
  s.raid.introCropLimit=limit;
- s.spells.push({id:'negative-shield',kind:'shield',x:animal.x,z:animal.z,remaining:10});
- assert.equal(targetFor(s,animal,nav,true),null);assert.equal(w.nav_intent_actor(actor),0);s.spells.pop();
+ const shields=crops.filter(p=>canAttackCrop(s,p)).map(p=>({
+  id:'shield-'+p.id,kind:'shield',x:p.x,z:p.z,radius:spellRadius('shield'),remaining:10
+ }));
+ const first=shields.find(spell=>spell.id==='shield-plant-337');
+ s.spells.push(first);
+ const alternative=targetFor(s,animal,nav,true);
+ assert(alternative?.target?.alive&&!spellAt(s,'shield',alternative.target));
+ planner.cancelAttackIntent(animal.id);
+ s.spells.pop();
+ s.spells.push(...shields);
+ assert(shields.length&&crops.every(p=>!canAttackCrop(s,p)||spellAt(s,'shield',p)));
+ assert.equal(targetFor(s,animal,nav,true),null);assert.equal(w.nav_intent_actor(actor),0);s.spells.splice(-shields.length);
  animal.motionPhase=before[2]+1;assert.equal(planner.nativeFinishedAnimalCrop(s,animal),null);animal.motionPhase=before[2];
  assert.equal(w.nav_animal_plan_finished_crop(actor,animal.x+1,animal.z,animal.radius,1,0,0,0),-2);
  assert.deepEqual(pose(),before);

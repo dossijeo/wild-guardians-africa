@@ -2167,3 +2167,11 @@ Terra recuperó en W105 la fuente del primer derrumbe con aproximaciones y golpe
 Conservando otra hoja cerrada, cada corte por separado pasaba. Al encadenar la recarga de la Empalizada intacta, la del derrumbe y la de la ruina, la última devolvía `physics-active`. Se unifica la salida después de la retirada de una muralla y de un portón. El obstáculo debe haber desaparecido de navegación y del conjunto de motores. Las demás hojas deben estar asentadas. Se conserva la comprobación del objetivo golpeado, el cuerpo de retirada y su salida.
 
 Se prueban las tres recargas en orden con 60 PV y las dos últimas con 40 PV. Las siete variantes acumulan 13 recargas sin Draw en cada binario. 7/7 standalone, 7/7 pthread y 19 casos de Gran Río y Empalizada con el consumidor anterior. Sin recompilar WASM.
+
+### W136 · Selección de cultivo o defensa
+
+`targetFor` comprueba reservas, espacio libre y transitabilidad en un único punto para la planta o la defensa propuesta por el planificador nativo. El selector de sucesor hacia el centro comprueba si queda una planta atacable antes de recorrer los actores, estructuras y trabajadores. Se conservan las comprobaciones físicas de aproximación y los criterios específicos de elegibilidad del cultivo.
+
+Medición CPU de `nativeShelteredCropCenterSuccessor` antes y después en Node 20.19 con las mismas instancias deserializadas. En cada proceso se alternaron ambas funciones durante 10 rondas de 1200 pasadas por la lista de animales, descartando 3 rondas y tomando la mediana de 7 en microsegundos por consulta. Dos procesos. En `pressure-before-retreat-stop` (16 animales, 75 cultivos vivos) 1,99→0,080 y 2,07→0,055. En `gran-rio712-pressure-gate-strike` (4 y 1) 1,19→0,087 y 0,70→0,079. En `gran-rio712-pressure-center-strike` (3 y 0) 1,06→1,08 y 0,62→0,57. Mismas decisiones. Son tiempos de la consulta aislada.
+
+85/85 en selección, regiones, movimiento y ataques y 7/7 recargas de portón. El control de escudo en `native-ordinary-animal-crop-host` ya fallaba sobre 115543a3f. Situaba un escudo sin radio en el animal y esperaba que todas las plantas quedasen protegidas. Se comprueba que con el radio de Game y una planta cubierta puede escogerse otra expuesta. Con todas cubiertas, la búsqueda de cultivo queda vacía sin gastar el golpe. La retirada y el rechazo de la concesión caducada siguen comprobándose.

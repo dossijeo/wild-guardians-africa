@@ -573,6 +573,12 @@ export function raidTarget(s,id){
   // the complete farm history for every animal and simulation step.
   return activeCrops(s.plants).find(eligible)??s.structures.find(eligible);
 }
+function attackSiteRejection(s,a,nav,{target,approach:{point}}){
+ if(targetReserved(s,a,target))return 'reserved-target';
+ if(!reservedApproachClear(s,a,point))return 'reserved-approach';
+ if(!actorSegmentClear(point,point,a,actorBlockers(s,a,false)))return 'occupied-approach';
+ return nav.walkable(point.x,point.z,a.radius,null,false)?null:'physical-approach';
+}
 export function targetFor(s,a,nav,nativeCropOnly=false,interruption=null) {
   nav.planningObserver?.({kind:'attackSelection',actorId:a.id,elapsed:s.elapsed});
   const stats=nav.raidSelectionStats;
@@ -612,12 +618,7 @@ export function targetFor(s,a,nav,nativeCropOnly=false,interruption=null) {
       }
     }
     if(native?.status==='found'){
-      const point=native.approach.point;
-      const rejected=!canAttackCrop(s,native.target)?'ineligible':
-        targetReserved(s,a,native.target)?'reserved-target':
-          !reservedApproachClear(s,a,point)?'reserved-approach':
-            !actorSegmentClear(point,point,a,actorBlockers(s,a,false))?'occupied-approach':
-              !nav.walkable(point.x,point.z,a.radius,null,false)?'physical-approach':null;
+      const rejected=canAttackCrop(s,native.target)?attackSiteRejection(s,a,nav,native):'ineligible';
       if(!rejected)
         return {...native,shieldId:null};
       if(interruption)throw Error('Guardian crop successor failed its acquired site check: '+rejected);
@@ -650,13 +651,7 @@ export function targetFor(s,a,nav,nativeCropOnly=false,interruption=null) {
           (stats.nativeWallResults[wall.status]??0)+1;
       }
       if(wall?.status==='found'){
-        const point=wall.approach.point;
-        const rejected=targetReserved(s,a,wall.target)?'reserved-target':
-          !reservedApproachClear(s,a,point)?'reserved-approach':
-            !actorSegmentClear(point,point,a,actorBlockers(s,a,false))?
-              'occupied-approach':
-              !nav.walkable(point.x,point.z,a.radius,null,false)?
-                'physical-approach':null;
+        const rejected=attackSiteRejection(s,a,nav,wall);
         if(!rejected)return {...wall,shieldId:null};
         nav.intentTaskPlanner.cancelAttackIntent(a.id);
         if(stats){
@@ -1617,13 +1612,14 @@ export function nativeShelteredWaveCenter(state,target){
  return nativeShelteredWaveProfile(state)&&nativeCenterAttackSite(state,target);
 }
 export function nativeShelteredCropCenterSuccessor(state,animal,flightWorker=null){
+ if(!state.raid||!animal||state.plants?.length&&activeCrops(state.plants).some(plant=>canAttackCrop(state,plant)))return false;
  // A wave can continue to any standing site. The bridge checks the
  // selected target against the native registry before granting its lease.
  const wave=nativeShelteredWaveProfile(state)&&state.raid.animals.includes(animal);
  const supported=wave?state.structures.some(operational):
    !!state.structures[0]&&operational(state.structures[0])&&(flightWorker?nativeMovingHomeCropRaid(state,animal,flightWorker):
      nativeShelteredCropRaid(state,animal)&&(!state.raid.daytime||nativeCenterAttackCohort(state)));
- return supported&&!activeCrops(state.plants).some(plant=>canAttackCrop(state,plant));
+ return supported;
 }
 export function nativeCenterPresentationActor(state,animal){
  if(nativeGateCenterSuccessor(state,animal))return true;
