@@ -2408,7 +2408,12 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
         entry.value.unmap(); entry.mapMode = 0; entry.mappedRange = null; break;
       }
       case 'ordered-texture-upload': {
-        if (!await orderPrivateTextureUpload(message.textureId)) {
+        // device.destroy() can overtake queued uploads. The lost notification
+        // rejects the client's outstanding requests with the actual cause.
+        if (deviceDestroyRequested) break;
+        const submitted = await orderPrivateTextureUpload(message.textureId);
+        if (deviceDestroyRequested) break;
+        if (!submitted) {
           reply(message, null, Error('Texture upload does not have an independent unpublished generation'));
         } else {
           reply(message, {kind:'remote-ordered-texture-upload', textureId:message.textureId, submitted:true});

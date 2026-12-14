@@ -2412,6 +2412,30 @@ test('private VFX palette submits actual pixels while unrelated published storag
   assert.equal(freed,0);assert.equal(f.host.inspect().failed,false);
 });
 
+test('a private upload during device destruction reports loss, not an unpublished texture error',async()=>{
+ const f=await fixture(),device=f.client.device,queue=device.queue;
+ const destroy=f.gpu.device.destroy.bind(f.gpu.device);
+ let requested=false;
+ f.gpu.device.destroy=()=>{requested=true;};
+ try{
+  const texture=device.createTexture({size:[1,1],format:'rgba8unorm',usage:6});
+  queue.writeTexture({texture},new Uint8Array([1,2,3,4]),{bytesPerRow:4},[1,1]);
+  await flush();await f.host.idle();
+  device.destroy();
+  await flush();
+  assert(requested);
+  const pending=queue.onPrivateTextureSubmissionOrdered(texture).catch(error=>error);
+  await flush();await f.host.idle();
+  destroy();
+  assert.equal((await device.lost).reason,'destroyed');
+  assert.match((await pending).message,/device lost/i);
+ }finally{
+  destroy();
+  await flush();
+  f.client.dispose();
+ }
+});
+
 test('private VFX upload refuses a texture in the active frame, a foreign proxy and an open encoder frame',async()=>{
   const f=await fixture(),queue=f.client.device.queue,record=textureCopies(f);
   const texture=f.client.device.createTexture({size:[1,1],format:'rgba8unorm',usage:6});
