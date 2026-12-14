@@ -2373,7 +2373,10 @@ export function updateRaid(s,dt,nav) {
       if(!source||!nativeCropOwnersMatch(source,a,crop)||crop.executedThrough!==s.elapsed)
         throw Error('Native crop action lost the current game source');
       if(crop.mode===4){
-        if(a.x!==crop.x||a.z!==crop.z||a.heading!==crop.yaw||a.motionPhase!==crop.phase)
+        // A stopped request can precede its body's first heading/phase sample.
+        const entering=a.status==='entering';
+        if(a.x!==crop.x||a.z!==crop.z||(entering?a.heading??0:a.heading)!==crop.yaw||
+           (entering?a.motionPhase??0:a.motionPhase)!==crop.phase)
           throw Error('Shield crop moved while stopped');
         nav.intentTaskPlanner.replanNativeShieldCrop(a.id,nav);
         continue;

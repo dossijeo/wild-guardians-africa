@@ -909,9 +909,19 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
       if(!approach)return false;
       out=wasm.nav_animal_replan_protected_crop(actor,stop.worldBoundary.nativeSession,stop.polygonId,
         spell.x,spell.z,spell.radius,approach.x,approach.z);
-    }else out=wasm.nav_animal_replan_shield_crop(actor,stop.worldBoundary.nativeSession,stop.polygonId);
+    }else{
+      out=wasm.nav_animal_replan_shield_crop(actor,stop.worldBoundary.nativeSession,stop.polygonId);
+      // A living shield can cover the old approach, but not the crop.
+      // Choose a clear point on the crop using the ordinary Game rule.
+      if((out===0||out===3)&&spell&&nav&&target&&presentation==='none'&&stop.center&&
+         stop.lastDirectRevision!==nav.version){
+        stop.lastDirectRevision=nav.version;
+        approach=reachableApproach(animal,target,nav)?.point;
+        if(approach)out=wasm.nav_animal_replan_expired_shield_crop(actor,stop.worldBoundary.nativeSession,stop.polygonId,approach.x,approach.z);
+      }
+    }
     if(out===0||out===3||out===-4)return false;
-    if(out===1&&approach){animal.approach=approach;animal.approachShieldId=spell?.id??null;animal.path=null;}
+    if(out===1&&approach){animal.approach=approach;animal.approachShieldId=covered?spell.id:null;animal.path=null;}
     if(out!==1)throw Error('Native Shield crop replan rejected: '+out);
     const q=nativeAnimalCropState(actorId);
     if(q.mode!==1||!['x','z','yaw','phase'].every(key=>q[key]===stop[key]))
@@ -4654,16 +4664,11 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
             strike:execution.binding};
         }
         if(contacts.size){
-          const {x,z,radius}=pendingShield.spell;
           const rows=captured.routeEffects.rows;
           for(const {q,binding} of contacts.values()){
-            if(q.mode===1){
-              if(kind===3?Math.hypot(q.targetX-x,q.targetZ-z)<=radius:q.shieldPolygon===pendingShield.polygonId)
-                stops.push({actorId:q.actor,bodyId:q.body,targetId:q.target,x:q.x,z:q.z,yaw:q.yaw,phase:q.phase,worldBoundary,request:q.requestSequence});
-            }else{
-              const i=rows.findIndex((v,i)=>i%26===0&&v===q.actor);
-              if(i>=0)stops.push(shieldCropStopFromProposal({...captured,routeEffects:{rows:rows.slice(i,i+26)}},binding,q.running));
-            }
+            if(q.mode!==2)continue;
+            const i=rows.findIndex((v,i)=>i%26===0&&v===q.actor);
+            if(i>=0)stops.push(shieldCropStopFromProposal({...captured,routeEffects:{rows:rows.slice(i,i+26)}},binding,q.running));
           }
         }
         const running=kind===4&&shield.crop?nativeAnimalCropState('animal-'+shield.crop.actorId)?.running:undefined;
@@ -4757,6 +4762,15 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
             throw Error('Shield stop changed its native crop');
           issuedShieldCropStops.set(cropStop.actorId,{...cropStop,polygonId:ids[0],
             spell:wasm.nav_animal_replan_protected_crop?nativeShield.spell:null});
+        }
+        // A pending path can cross the new polygon without its target being
+        // protected. Only the native mutation knows which requests stopped.
+        for(const {q,animal} of contacts.values()){
+          if(q.mode!==1)continue;
+          const next=nativeAnimalCropState(animal.id);
+          if(next?.mode===1&&next.requestSequence===q.requestSequence)continue;
+          if(next?.mode!==4)throw Error('Shield lost pending approach');
+          stops.push({actorId:q.actor,bodyId:q.body,targetId:q.target,x:q.x,z:q.z,yaw:q.yaw,phase:q.phase,worldBoundary,request:q.requestSequence});
         }
         for(const stop of stops){
           if(wasm.nav_animal_stopped_shield_crop(stop.actorId)!==1)throw Error('Missing Shield route source '+stop.actorId);

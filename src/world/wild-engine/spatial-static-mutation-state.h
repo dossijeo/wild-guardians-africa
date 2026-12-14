@@ -20,6 +20,19 @@ bool staticMutationPreflight(IntentState& s,const SpatialStaticMutation* shapes,
   return gateStaticOverlayPreflight(s,shapes,count)&&
     (!(checkBodies||s.bodyDomainActive)||mutationBodiesClear(shapes,count,0,s.staticMutationBodyChecks,s.staticMutationRejected));
 }
+static bool mutationBlocksSuffix(const SpatialStaticMutation& shape,const RouteSlot& route,size_t cursor,
+    double x,double z,double radius,int kind,uint64_t& segments){
+  if(cursor==route.points.size()/2){
+    segments++;
+    return spatialStaticMutationBlocks(shape,x,z,x,z,radius,kind);
+  }
+  for(size_t i=cursor*2;i<route.points.size();i+=2){
+    const double nx=route.points[i],nz=route.points[i+1];segments++;
+    if(spatialStaticMutationBlocks(shape,x,z,nx,nz,radius,kind))return true;
+    x=nx;z=nz;
+  }
+  return false;
+}
 bool mutationAffectedRoutes(IntentState& s,const SpatialStaticMutation* shapes,int count,double padding,
     uint64_t& candidateCount,uint64_t& segmentCount,std::set<uint64_t>& affected,bool allowPrepared=false){
   std::set<uint64_t> candidates;
@@ -41,16 +54,8 @@ bool mutationAffectedRoutes(IntentState& s,const SpatialStaticMutation* shapes,i
       const auto& shape=shapes[shapeIndex];
       double x=route.hasExecution?route.executionPose[0]:route.originX,
         z=route.hasExecution?route.executionPose[1]:route.originZ;
-      const int kind=intent.animal?1:0;
-      if(intent.routeCursor==route.points.size()/2){
-        segmentCount++;
-        if(spatialStaticMutationBlocks(shape,x,z,x,z,route.radius+padding,kind))affected.insert(actor);
-      }
-      for(size_t i=size_t(intent.routeCursor)*2;i<route.points.size();i+=2){
-        const double nx=route.points[i],nz=route.points[i+1];segmentCount++;
-        if(spatialStaticMutationBlocks(shape,x,z,nx,nz,route.radius+padding,kind)){affected.insert(actor);break;}
-        x=nx;z=nz;
-      }
+      if(mutationBlocksSuffix(shape,route,intent.routeCursor,x,z,route.radius+padding,intent.animal?1:0,segmentCount))
+        affected.insert(actor);
     }
   }
   return true;

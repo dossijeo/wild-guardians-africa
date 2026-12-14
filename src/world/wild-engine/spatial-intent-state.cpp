@@ -3567,7 +3567,11 @@ int spatialIntentStageShieldCrop(const SpatialWorldProposalInput& input,const Sp
         (area&&!contact))return -2;
       matched=true;
     }
-    if(!contact)continue;
+    // Pending requests have no reservation to hit in the spatial index.
+    // Test the same swept suffix even when the target lies outside the spell.
+    const bool crosses=!owner&&!expiry&&!b&&!contact&&
+      mutationBlocksSuffix(*shape,route,intent.routeCursor,q->x,q->z,q->radius,1,s.staticMutationSegments);
+    if(!contact&&!crosses)continue;
     if(b)covered.insert(actor);
     else{
       // An unaccepted request owns a pose, but no reservation or route ticket.
@@ -3590,7 +3594,7 @@ int spatialIntentStageShieldCrop(const SpatialWorldProposalInput& input,const Sp
        b->source->target==0||b->assignmentSequence!=rows[i+1]||!route.hasExecution||(!expiry&&route.executionPose[6])||
        (owner&&actor!=owner->actor)||rows[i+5]!=double(int(PlanningState::NeedsPlan))||rows[i+6]!=p.at||rows[i+7]!=0)return cancel();
     SpatialShieldCropRoute source{rows[i],rows[i+4],rows[i+2],rows[i+3],rows[i+1],double(b->actual.ticket)};
-    if(covered.count(actor))source.protection=*area;
+    if(area)source.protection=*area;
     stops.push_back({source,p.at,rows[i+8],rows[i+9],rows[i+12],rows[i+11],route.executionPose[15]==1});
   }
   p.kind=input.kind;p.worldInput=input;p.worldInput.shieldCrops=std::move(stops);

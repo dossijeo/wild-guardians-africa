@@ -363,6 +363,71 @@ for(const continued of [false,true])test('casting Shield over pending and moving
  else assert(protectedHits>0);
 });
 
+for(const [fixture,hits,count,x,z,continueAttacking] of [
+ ['sabana712-wave-delayed-shield',8,2,84.5,13.5,false],
+ ['sabana712-wave-shield-entry',2,6,83,16.5,true]
+])test('Shield reroutes approaches to exterior crops without granting protection in '+fixture,async t=>{
+ const p=await player(t,read(fixture));
+ const step={kind:'advance',seconds:.1,steps:10,nightFastForward:true};
+ for(let i=0;i<30&&p.tracker.snapshot().attack.verified<hits;i++){
+  const attack=chooseGuardianAttack(p.state,'guard-'+i);
+  if(attack){
+   const response=await p.run(attack);
+   assert.equal(response.value,true,response.rejection);
+   if(p.tracker.snapshot().attack.verified===hits)break;
+  }
+  await p.run(step);
+ }
+ assert.equal(p.tracker.snapshot().attack.verified,hits);
+ const spell={kind:'castShield',x,z,id:'late-cover'};
+ const targets=p.state.raid.animals.filter(a=>a.targetId);
+ assert.equal(targets.length,count);
+ const result=await p.run(spell);
+ assert.equal(result.value,true,result.rejection);
+ const active=p.state.spells.find(s=>s.kind==='shield');
+ assert(active);
+ const covered=new Set(),waiting=new Set();
+ let displaced=0;
+ for(const actor of targets){
+  const current=p.state.raid.animals.find(b=>b.id===actor.id);
+  const target=p.state.plants.find(plant=>plant.id===actor.targetId);
+  const inside=Math.hypot(active.x-target.x,active.z-target.z)<=active.radius;
+  covered.add(inside);
+  if(!inside&&Math.hypot(active.x-actor.approach.x,active.z-actor.approach.z)<active.radius+actor.radius){
+   assert(Math.hypot(active.x-current.approach.x,active.z-current.approach.z)>=active.radius+actor.radius);
+   displaced++;
+  }
+  assert.equal(current.targetId,target.id);
+  if(inside&&!current.approachShieldId)waiting.add(actor);
+  else assert.equal(current.approachShieldId,inside?active.id:null);
+  assert.equal(p.state.raid.reservations[current.reservation],actor.id);
+ }
+ assert.equal(covered.size,2);
+ assert(displaced>0);
+ for(let i=0;i<260&&p.state.raid;i++){
+  for(const actor of waiting){
+   const current=p.state.raid.animals.find(b=>b.id===actor.id);
+   assert.equal(current.targetId,actor.targetId);
+   if(current.approachShieldId===active.id)waiting.delete(actor);
+   else{
+    assert.equal(current.x,actor.x);
+    assert.equal(current.z,actor.z);
+    assert.notEqual(current.status,'attacking');
+   }
+  }
+  const attack=continueAttacking&&chooseGuardianAttack(p.state,'follow-'+i);
+  if(attack){
+   const response=await p.run(attack);
+   assert.equal(response.value,true,response.rejection);
+  }
+  const r=await p.run(step);
+  for(const key of r.residency.missing)await p.run({kind:'addChunk',key});
+ }
+ assert.equal(waiting.size,0);
+ assert(!p.state.raid);
+ assert(!p.state.spells.some(s=>s.id===active.id));
+});
+
 test('awakening tracker verifies every evaluation and Ready in a multi-day batch',()=>{
  const summary=(day,before,after)=>({day,before,after});
  const a=summary(1,70,90),b=summary(2,90,100),c=summary(3,100,100);

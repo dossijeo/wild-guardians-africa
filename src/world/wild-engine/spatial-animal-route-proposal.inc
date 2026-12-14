@@ -244,7 +244,13 @@ static int replanStoppedShieldCrop(double actor,double session,double polygon,co
  if(direct){
   const auto [x,z]=*direct;
   const auto& source=*hold->routeSource;
-  if(!hold->stop.source.protection||!spatialShieldPolygonAbsent(hold->polygon)||!coordinate(x)||!coordinate(z)||
+  if(!hold->stop.source.protection)return -2;
+  const auto [sx,sz,r]=*hold->stop.source.protection;
+  // The target may be outside a living shield while its old service
+  // point lies inside. Only a direct point on that target is legal.
+  const bool exterior=!source.shieldPolygon&&std::hypot(source.targetX-sx,source.targetZ-sz)>r&&
+    spatialShieldFootprintCurrent(hold->polygon,sx,sz,r);
+  if((!exterior&&!spatialShieldPolygonAbsent(hold->polygon))||!coordinate(x)||!coordinate(z)||
      std::abs(std::hypot(x-source.targetX,z-source.targetZ)-(source.radius+.6))>1e-8)return -2;
   goalX=float(x);goalZ=float(z);
  }
@@ -283,8 +289,15 @@ static int replanStoppedShieldCrop(double actor,double session,double polygon,co
  if(previous!=intent.profile)spatial_select_nav_profile_index(previous);
  if(count<0||clear==-1)return hold->lastResult=3;
  if(clear!=1)return hold->lastResult=0;
- const auto slot=uint32_t(p.source.slot);
- if(slot>=s.routeSlots.size()||s.routeSlots[slot].active)return -2;
+ // The old handle was revoked. A different actor may have acquired its
+ // slot while this one waited for an unobstructed approach.
+ auto slot=uint32_t(p.source.slot);
+ if(slot>=s.routeSlots.size())return -2;
+ if(s.routeSlots[slot].active){
+  slot=0;
+  while(slot<s.routeSlots.size()&&s.routeSlots[slot].active)++slot;
+  if(slot==s.routeSlots.size())s.routeSlots.emplace_back();
+ }
  auto request=std::make_shared<NativeAnimalRouteRequest>(*hold->routeSource);
  request->at=s.effectiveTime;request->x=p.x;request->z=p.z;request->heading=p.yaw;request->phase=p.phase;
  request->entering=p.running;
