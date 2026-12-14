@@ -165,7 +165,7 @@ export function createSceneMotionView(port,{prepare,onError=console.error,onChan
   // material immediately. A failed load retries only on explicit resync.
   refresh(id,retry=false){
    const row=actors.get(id),slot=row?.slot;
-   if(!slot||!(slot.failed&&retry||slot.resource?.valid?.()===false))return false;
+   if(!slot||!(slot.failed&&retry||slot.resource?.valid?.()===false)||slot.resource?.readyToRetry?.()===false)return false;
    retire(slot);
    row.slot={pose:row.pose,program:slot.program,controller:new AbortController(),resource:null};
    load(row.slot);

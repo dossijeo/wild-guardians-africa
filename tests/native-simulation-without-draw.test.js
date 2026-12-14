@@ -1518,3 +1518,40 @@ test('ending a shift preserves the crates of every worker whose reserved path cr
  assert(state.workers.every(w=>w.status==='home'&&!w.crateId&&!w.taskId));
  assert(!state.tasks.some(t=>t.workerId));
 });
+
+test('a late physical pose defers locomotion locally without compiler retries or a second message',async t=>{
+ const {client,submit}=await simulationWorker(t);
+ const {createSceneMotionView}=await import('../src/rendering/scene-motion-view.js');
+ const {port1,port2}=new MessageChannel();
+ await submit({kind:'snapshot'});
+ let physical=true,requests=0,id,first,retired=0;
+ const errors=[];
+ const view=createSceneMotionView(port2,{onError:e=>errors.push(e),prepare(program){
+  const r=program.reference;
+  if(r.kind!==26||id&&id!=='animal-'+r.actorId)return {valid:()=>true};
+  id='animal-'+r.actorId;
+  requests++;
+  if(physical){
+   first=r;
+   return {valid:()=>false,readyToRetry:()=>!physical,dispose(){retired++;}};
+  }
+  assert.equal(r,first);
+  return {valid:()=>true};
+ }});
+ t.after(()=>view.close());
+ client.observeSceneMotion(port1);
+ for(let i=0;i<1000&&!id&&!errors.length;i++)await new Promise(r=>setTimeout(r,2));
+ assert.deepEqual(errors,[]);
+ assert(id);
+ for(let i=0;i<200;i++)assert.equal(view.refresh(id,true),false);
+ assert.equal(requests,1);
+ assert.equal(view.sample(id).resource,undefined);
+ physical=false;
+ assert.equal(view.refresh(id),true);
+ await Promise.resolve();
+ assert.equal(requests,2);
+ assert.equal(retired,1);
+ assert.equal(view.sample(id).reference,first);
+ assert.equal(view.refresh(id),false);
+ assert.deepEqual(errors,[]);
+});

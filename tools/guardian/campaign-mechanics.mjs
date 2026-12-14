@@ -1,8 +1,8 @@
 import {isDeepStrictEqual} from 'node:util';
-import {dawnMinimum,permission,spellUnlocked} from '../../src/simulation/rules.js';
+import {dawnMinimum} from '../../src/simulation/rules.js';
 import {AWAKENINGS} from '../../src/simulation/awakening-config.js';
 import {eligibleBlessingTarget,blessingTarget} from '../../src/simulation/blessings.js';
-import {ATTACK,attackGestureActive,attackTargetAvailable} from '../../src/simulation/guardian-combat.js';
+import {ATTACK} from '../../src/simulation/guardian-combat.js';
 
 import {hiringCost} from '../../src/simulation/workforce.js';
 
@@ -23,28 +23,7 @@ export function dawnCrew(state,cash){
  return Math.min(desiredCrew(state),Math.max(1,Math.floor((cash-dawnMinimum(state))/wage)));
 }
 
-export function chooseGuardianAttack(state,id){
- if(!permission(state,'attack')||!spellUnlocked(state,'attack')||attackGestureActive(state))return null;
- const target=state.raid.animals.find(animal=>attackTargetAvailable(state,animal));
- return target?{kind:'castAttack',id,targetId:target.id,x:target.x,z:target.z}:null;
-}
-
-// Preserve the October policy's preference for a wall after recurrent crop
-// losses. Otherwise invest in a permanent source surrounded by live crops.
-export function chooseAwakening(state,id){
- const charge=state.awakenings;
- if(!charge||charge.enabled===false||charge.progress!==AWAKENINGS.maximum||!permission(state,'awakening'))return null;
- const plants=state.plants.filter(eligibleBlessingTarget);
- const walls=state.structures.filter(eligibleBlessingTarget);
- const recent=charge.history.slice(-3);
- const losses=recent.every(h=>Number.isFinite(h.facts?.losses))?recent.reduce((n,h)=>n+h.facts.losses,0):null;
- const damage=wall=>wall.maxHp-wall.hp;
- walls.sort((a,b)=>damage(b)-damage(a)||a.id.localeCompare(b.id));
- const scores=plants.map(p=>({p,count:plants.filter(q=>Math.hypot(p.x-q.x,p.z-q.z)<=AWAKENINGS.radius).length}));
- scores.sort((a,b)=>b.count-a.count||a.p.id.localeCompare(b.p.id));
- const target=losses!==null&&losses>3&&walls.length?walls[0]:scores[0]?.p??walls[0];
- return target?{kind:'bless',id,targetId:target.id}:null;
-}
+export {chooseGuardianAttack,chooseAwakening} from './campaign-actions.mjs';
 
 const metric=()=>({attempts:0,rejected:0,verified:0,errors:0});
 const kind=c=>c.kind==='castAttack'?'attack':c.kind==='bless'?'awakening':null;

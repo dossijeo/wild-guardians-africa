@@ -410,10 +410,16 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
   if(!support)throw Error('Observed animal lacks terrain support');
   if(!support.valid())return {valid:()=>false};
   entry.actor.update();
+  // Pose packets and motion programs arrive on independent ports. A new
+  // locomotion program can precede the end of a physical fall on Surface.
+  // Keep the latest ticket without retrying its pipeline on every frame.
+  const available=()=>entry.actor.nativeVariantSourceSafe?.()!==false;
+  const deferred={valid:()=>false,readyToRetry:available};
+  if(!available())return deferred;
   const staged=stageProgram(entry.actor,ref,support,clips);
   const {actor,binding,variant,meshes,clockNode}=staged;
   let active=false,retired=false;
-  const valid=()=>!retired&&active&&binding.current()&&variant.current()&&support.valid();
+  const valid=()=>!retired&&active&&binding.current()&&variant.current()&&support.valid()&&available();
   function dispose(){
    if(retired)return;
    retired=true;
@@ -426,7 +432,7 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
    signal.addEventListener('abort',dispose,{once:true});
    await pipelineAdmission.prepareAndPublish(actor.root,{signal,include:meshes,materialAlternatives:binding.materialAlternatives()},()=>{
     check();
-    if(!support.valid())return;
+    if(!support.valid()||!available())return;
     if(!binding.canActivate()||!variant.valid())throw Error('Observed animal rig changed');
     variant.activate();
     try{binding.activate();}catch(error){variant.rollbackActivation();throw error;}
@@ -435,6 +441,7 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
    });
    check();
    if(!support.valid()){dispose();return {valid:()=>false};}
+   if(!available()){dispose();return deferred;}
    if(!valid())throw Error('Observed program was not installed');
    return {clockNode,valid,dispose};
   }catch(error){dispose();throw error;}
@@ -598,7 +605,10 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
     if(!entity&&reference?.purpose==='retreat'&&state.elapsed>=reference.endTime)onNativeCropStrikeRetired(reference,owner.cropWaveId);
   }}
   for(const [id,entity] of desired){let entry=entries.get(id);if(entry){const sameProgram=observed&&entity.reference&&entity.reference===entry.entity.reference;const statusChanged=entry.lastStatus!==entity.status;entry.lastStatus=entity.status;entry.entity=entity;
-    if(observed){if(!sameProgram||view.refresh(id,true))entry.actor?.update();continue;}
+    if(observed){
+     if(!sameProgram||view.refresh(id,true)||poses.has(id)||entry.actor?.isPhysical?.())entry.actor?.update();
+     continue;
+    }
     const proof=entry.cropOwner?.proof,route=proof?.reference,impact=entity.magicImpact;
     if(route?.kind===26&&(!route.purpose||route.purpose==='retreat')&&entry.cropOwner.cropWaveId===state.raid.id){
      const stop=nativeWaveCropReservationRetirement(state,entity,route)??nativeWaveCropLossRetirement(state,entity,route);

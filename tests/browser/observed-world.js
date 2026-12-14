@@ -4,13 +4,13 @@ import {createConfirmedStateReceiver} from '../../src/simulation/confirmed-state
 import {deserializeConfirmedState} from '../../src/simulation/confirmed-live-state.js';
 import {savedNativeAuthorityOptions} from '../../src/simulation/native-authority-checkpoint.js';
 
-export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=false,task=null,rejoin=false,stallWorld=false,estuary=false,shield=false}={}){
+export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=false,task=null,campaign=false,rejoin=false,stallWorld=false,estuary=false,shield=false}={}){
  const session='observed-world',state=deserializeConfirmedState(snapshot);
  const divert=shield==='divert',wave=shield==='wave'||divert;
  const errors=[],events=[],report=e=>errors.push(String(e?.message??e));
  const {port1,port2}=new MessageChannel(),canvas=document.createElement('canvas');
  canvas.width=512;canvas.height=384;document.body.appendChild(canvas);
- const actor=workerWorld?state.workers[0]:barriers?{x:99,z:-9}:wave?state.structures[0]:shield==='civil'?state.plants.find(p=>p.alive):estuary||shield?state.plants.at(-1):state.raid.animals[0],camera={x:actor.x+7,y:12,z:actor.z+12,targetX:actor.x,targetY:0,targetZ:actor.z};
+ const actor=campaign?state.structures[0]:workerWorld?state.workers[0]:barriers?{x:99,z:-9}:wave?state.structures[0]:shield==='civil'?state.plants.find(p=>p.alive):estuary||shield?state.plants.at(-1):state.raid.animals[0],camera={x:actor.x+7,y:12,z:actor.z+12,targetX:actor.x,targetY:0,targetZ:actor.z};
  let losing=false,replacement=null;
  const loss=[];
  const open=(canvas,scene)=>createWebGpuWorldClient({canvas,session,width:512,height:384,camera,
@@ -53,12 +53,13 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
    await wait(50);
   }
  }
- async function replaceViewer({paused=false}={}){
+ async function replaceViewer({paused=false,duringLoss=null}={}){
   losing=true;gpu.loseDeviceForQa();
   await until(()=>gpu.status().phase==='failed');
   if(!/device lost/i.test(gpu.status().failure))throw Error('Missing device loss '+JSON.stringify(loss));
   const lost=state.elapsed;
   gpu.dispose();losing=false;
+  if(duringLoss)await until(async()=>state.elapsed>lost&&await duringLoss());
   if(!paused)await until(()=>state.elapsed>=lost+2);
   const attach=runtime.openLiveScene();
   if(!await runtime.openLiveScene().then(()=>false,()=>true))throw Error('Concurrent viewer admitted');
@@ -90,7 +91,50 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
  try{
   await gpu.ready;
   const first=await runtime.start();
-  runtime.observeSceneMotion(port1,{workers:workerWorld||shield==='civil'});
+  runtime.observeSceneMotion(port1,{workers:campaign||workerWorld||shield==='civil'});
+  if(campaign){
+   const {chooseGuardianAttack,chooseAwakening}=await import('../../tools/guardian/campaign-actions.mjs');
+   const startDay=state.day,initial=state.awakenings.progress,spells=new Set(),hits=[];
+   async function attack(){
+    const command=chooseGuardianAttack(state,'guardian-'+hits.length);
+    if(!command)return false;
+    const from=events.length,receipt=await runtime.submit(command);
+    if(!receipt.value)throw Error('Guardian attack failed '+receipt.rejection);
+    const hit=events.slice(from).find(e=>e.targetId===command.targetId&&e.type==='GuardianMagicHit');
+    if(!events.slice(from).some(e=>e.commandId===command.id&&e.type==='SpellActivated'&&e.targetId===command.targetId)||!hit||!hit.damage||spells.has(hit.id))throw Error('Missing unique damage '+JSON.stringify(hit));
+    spells.add(hit.id);hits.push({id:hit.id,at:receipt.elapsed,hp:hit.health});
+    return true;
+   }
+   await until(async()=>state.raid&&await attack());
+   await replaceViewer({duringLoss:attack});
+   let visible=null,seen=null;
+   await until(async()=>{
+    if(!state.raid)return true;
+    if(!visible){
+     const p=await inspect();
+     if(!seen||p.observedBindings>seen.bindings||p.actors?.visible>seen.visible)
+      seen={at:p.draw?.elapsed,visible:p.actors?.visible,bindings:p.observedBindings,physical:p.actors?.physicalApplied,programs:p.actors?.programs,observation:p.actors?.observation};
+     // During knockdown the skeleton is driven by the physics pose instead of a locomotion binding.
+     if(p.draw?.elapsed>=replacement.at&&p.motion?.elapsed>=replacement.at&&p.actors?.visible>0&&(p.observedBindings>0||p.actors.physicalApplied>0))
+      visible={at:p.draw.elapsed,count:p.actors.visible,bindings:p.observedBindings,physical:p.actors.physicalApplied};
+    }
+    await attack();return false;
+   });
+   runtime.setNightFastForward(true);
+   await until(()=>state.day>startDay);
+   runtime.setNightFastForward(false);
+   if(state.pauses.includes('hiring'))await runtime.submit({kind:'hire',id:'next-day',selection:{olderFemale:7}});
+   const blessing=chooseAwakening(state,'earned');
+   if(!blessing)throw Error('No earned charge '+JSON.stringify({at:state.elapsed,progress:state.awakenings.progress}));
+   const applied=await runtime.submit(blessing),duplicate=await runtime.submit(blessing);
+   await until(async()=>{const p=await inspect();return p.draw?.elapsed>applied.elapsed&&p.motion?.elapsed>applied.elapsed;});
+   const count=type=>events.filter(e=>e.type===type).length;
+   if(!visible||!applied.value||duplicate.value||!hits.some(h=>h.at>replacement.lost&&h.at<=replacement.at)||
+      count('GuardianMagicHit')!==hits.length||count('AwakeningReady')!==1||count('BlessingApplied')!==1||
+      count('RaidSpawned')!==1||count('RaidEnded')!==1||state.awakenings.progress!==0||
+      latest.gpuErrors||errors.length)throw Error('Invalid campaign '+JSON.stringify({errors,visible,seen,counts:events.reduce((a,e)=>(a[e.type]=(a[e.type]??0)+1,a),{}),progress:state.awakenings.progress,gpu:latest.gpuErrors,hits,replacement,initial,blessing,applied:applied.value,duplicate:duplicate.value}));
+   return {initial,hits,replacement,visible,blessing,at:applied.elapsed,progress:state.awakenings.progress,final:latest,errors};
+  }
   if(task){
    const expected=task==='water'?'Water':'Harvest';
    await until(()=>state.workers[0].nativeRouteAdmission==='native-action'&&state.elapsed>first.elapsed);
