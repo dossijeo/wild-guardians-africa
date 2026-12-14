@@ -5761,12 +5761,25 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
        finishWaveRestore();
        return runSteps(0);
      }
+     function continueRestoredHomes(worker){
+       restoredHomesAtSavedCut.delete(worker);
+       const next=restoredHomesAtSavedCut.keys().next().value;
+       return next?publishRestoredHomeAtSavedCut(next):runSteps(0);
+     }
      async function publishRestoredHomeAtSavedCut(worker=restoredHomeAtSavedCut){
        // Publish the acquired Home at the saved clock before a raid can
        // replace it, or before a restored leaf spends the rest of its turn.
 
        if(!planner.nativeHomeRouteExecution(worker.id)){
          const acquired=await nativeProduction.wake(worker.id);
+         // Another worker can lawfully reserve the entry first on reload.
+         // Keep the blocked body at its verified pose. Normal planning will
+         // retry it as the reservation changes. A raid handoff still has to
+         // prove its own source before replacing the interrupted action.
+         if(!closed&&presentation==='none'&&acquired?.status==='blocked'&&worker.status==='returning'&&
+            !game.raid&&worker.nativeRouteAdmission==='pending-home-resources'&&
+            planner.nativeHomeRequestReference(worker.id)&&planner.projectNativeHomeExecution(game,worker))
+           return continueRestoredHomes(worker);
          if(closed||acquired?.status!=='committed'){
            const error=Error('Saved Home requires an acquired route before advancing');
            if(acquired?.status!=='cancelled'||!opening||!openingHomeSourceCurrent(opening)||
@@ -5784,11 +5797,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
        const reference=planner.nativeHomeRouteExecution(worker.id)?.binding.reference;
        if(worker.nativeRouteAdmission!=='native-home'||reference?.worldBoundary.effectiveTime!==game.elapsed)
          throw Error('Saved Home lost its acquired clock');
+       if(presentation==='none')return continueRestoredHomes(worker);
        restoredHomesAtSavedCut.delete(worker);
-       if(presentation==='none'){
-         const next=restoredHomesAtSavedCut.keys().next().value;
-         return next?publishRestoredHomeAtSavedCut(next):runSteps(0);
-       }
        stepsExecuted=0;
        centerMotionPublication={version:1,kind:18,actorId:reference.actorId,worldBoundary:reference.worldBoundary,remainingSeconds:command.seconds};
      }

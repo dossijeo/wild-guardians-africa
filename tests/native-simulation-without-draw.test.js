@@ -289,6 +289,40 @@ for(const late of [false,true])test('shield is governed by the game clock on an 
  assert.equal((await submit(capture)).nativeAuthorityCheckpoint.shieldOwners?.length??0,0);
 });
 
+test('campaign reload allows physical contention for Home without requiring the same worker to move first',async t=>{
+ const initial=disk('sabana712-campaign-home'),before=JSON.parse(initial);
+ const returning=before.workers.filter(w=>w.status==='returning');
+ assert.equal(returning.length,6);
+ assert(returning.some(w=>w.nativeRouteAdmission==='native-home'));
+ let {client,submit}=await simulationWorker(t,initial);
+ await submit({kind:'snapshot'});
+ const capture={kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true};
+ for(let attempt=0;attempt<2;attempt++){
+  const result=await submit(step),state=JSON.parse(result.snapshot);
+  assert.equal(result.stepsExecuted,1);
+  assert(Math.abs(state.elapsed-before.elapsed-.1*(attempt+1))<1e-7);
+  const workers=state.workers.filter(w=>w.status==='returning');
+  assert.equal(workers.length,returning.length);
+  assert(workers.some(w=>w.nativeRouteAdmission==='native-home'));
+  for(const w of workers){
+   const old=returning.find(other=>other.id===w.id);
+   assert(old);
+   assert(Math.hypot(w.x-old.x,w.z-old.z)<1);
+   assert(['native-home','pending-home-resources'].includes(w.nativeRouteAdmission));
+   assert.equal(w.villageId,old.villageId);
+   assert.equal(w.centerId,old.centerId);
+  }
+  assert.equal(result.events.filter(e=>e.type==='RaidSpawned').length,0);
+  if(!attempt){
+   const saved=prepareWorkerCheckpoint(await submit(capture),{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:1});
+   assert(saved.saved,saved.reason);
+   client.dispose();
+   ({client,submit}=await simulationWorker(t,JSON.stringify(saved.state)));
+   await submit({kind:'snapshot'});
+  }
+ }
+});
+
 for(const scenario of ['pressure','protected','flight','edge'])test('Shield retains existing leases through save and expiry without Draw: '+scenario,{timeout:90000},async t=>{
  const edge=scenario==='edge',flight=scenario==='flight'||edge,protect=scenario==='protected'||edge;
  const initial=flight?disk('canyon712-mixed-crop-strike'):disk('gran-rio712-pressure-center-strike');
