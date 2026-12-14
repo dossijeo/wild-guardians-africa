@@ -775,30 +775,6 @@ static bool gatedHomeFlightGateCut(IntentState& s,const RouteSlot& route,uint32_
  }
  return true;
 }
-// Each physical peer must be an executed Home at this cut, or its
-// replacement request for the same raid. Refuges have no body.
-static bool homeReturnCensus(const IntentState& s,uint64_t event,uint64_t animal=0){
- size_t count=0;
- for(const auto& [id,intent]:s.activeIntents){
-  if(animal==id)continue;
-  if(!intent.home||!s.workers.count(id))return false;
-  const NativeHomeResourceRequest* source=nullptr;
-  if(intent.homeRequest){
-   if(!nativeHomeRequestBodyCurrent(s,intent))return false;
-   source=intent.homeRequest.get();
-  }else{
-   if(!nativeHomeBodyCurrent(s,intent))return false;
-   const auto& route=s.routeSlots[intent.slot];
-   source=route.homeBinding->requestSource.get();
-  }
-  if(source&&source->raidSpawnSequence){
-   if(!source->independentFlight||!source->homeFlightSourceSequence||(event&&event!=source->raidSpawnSequence))return false;
-   event=source->raidSpawnSequence;
-  }else if(animal||intent.homeRequest)return false;
-  count++;
- }
- return count+size_t(animal!=0)==size_t(spatial_body_count());
-}
 static std::shared_ptr<NativeHomeResourceRequest> movingHomeAtBirth(IntentState& s,const ActiveIntent& intent,uint64_t event){
  if(!nativeHomeBodyCurrent(s,intent))return {};
  const auto& route=s.routeSlots[intent.slot];

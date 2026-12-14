@@ -231,7 +231,7 @@ test('a campaign wave can be interrupted concurrently and the next earned awaken
  assert((await p.run({kind:'advance',seconds:.1,steps:5,nightFastForward:false})).stepsExecuted>0);
 });
 
-for(const [fixture,total] of [['sabana712-return-blockade',2],['sabana712-return-birth',7],['sabana712-delivery-return-birth',null]])
+for(const [fixture,total,waveSize] of [['sabana712-return-wave',2,7],['sabana712-return-wave-mixed',2,8],['sabana712-return-blockade',2],['sabana712-return-birth',7],['sabana712-delivery-return-birth',null]])
 test('a raid interrupts '+(total??'post-delivery')+' returns together and accepts Guardian attacks without a viewer in '+fixture,async t=>{
  const p=await player(t,read(fixture));
  const arrived=new Set(),actors=new Set(),delivered=new Set();
@@ -243,10 +243,16 @@ test('a raid interrupts '+(total??'post-delivery')+' returns together and accept
    assert.equal(response.value,true,response.rejection);
    attacks++;
   }
-  const r=await p.run({kind:'advance',seconds:.1,steps:spawn||!total?10:1,nightFastForward:true});
+  const r=await p.run({kind:'advance',seconds:.1,steps:spawn||!total||waveSize?10:1,nightFastForward:true});
   for(const key of r.residency.missing)await p.run({kind:'addChunk',key});
   for(const e of r.events)if(e.type==='CrateDelivered')delivered.add(e.workerId);
-  spawn+=r.events.filter(e=>e.type==='RaidSpawned').length;
+  for(const e of r.events)if(e.type==='RaidSpawned'){
+   if(waveSize){
+    assert.equal(e.raidFacts.actors.length,waveSize);
+    assert.equal(new Set(e.raidFacts.actors.map(a=>a.id)).size,waveSize);
+   }
+   spawn++;
+  }
   ended=r.events.some(e=>e.type==='RaidEnded');
   if(!spawn)continue;
   for(const w of p.state.workers){

@@ -1302,7 +1302,7 @@ function nativeShelteredWaveProfile(state){
    structures[0]?.kind==='center'&&
    structures.every(s=>s.kind==='center'&&['intact','collapsing','ruined'].includes(s.status)||s.kind==='wall'&&s.status!=='collapsing'&&
      (!s.gate||isFixedGate(s)||nativeGateModelId(s.material)&&(s.gateOpen===0||s.gateOpen===1)))&&
-   workers.every(w=>shelteredWorker(w)&&!w.incapacitated&&!w.hits);
+   workers.every(w=>(shelteredWorker(w)||returningFromShift(state,w))&&!w.incapacitated&&!w.hits);
  if(!sheltered)return false;
  // Membership describes the roster. A spell suspends only the struck
  // actor. Its owner is checked separately in nativeCropCohortCurrent.

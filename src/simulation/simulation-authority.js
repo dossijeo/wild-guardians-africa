@@ -1096,7 +1096,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
   function guardianSubject(state,animal){
    return nativeShelteredCropRaid(state,animal)||nativeShelteredPressureWave(state)&&state.raid.animals.includes(animal);
   }
-  function guardianWorkerOwned(worker){
+  function shelteredOrReturning(worker){
    if(planner.nativeWorkerHomeInactive(worker.id))return true;
    if(!returningFromShift(game,worker))return false;
    const source=worker.nativeRouteAdmission==='native-home'?planner.nativeHomeRouteExecution(worker.id)?.binding.reference.sourceRequest:planner.nativeHomeRequestReference(worker.id);
@@ -1105,7 +1105,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
   function interruptNativeGuardianMotion(state,animal){
    if(state!==game||!nativeBodies||
       !guardianSubject(game,animal)||guardianImpacts.has(animal)||
-      !game.workers.every(guardianWorkerOwned))return false;
+      !game.workers.every(shelteredOrReturning))return false;
    // A Shield that missed this route can advance the world ticket while
    // WASM continues to own the exact same acquired animal binding.
    const motion=animal.status==='attacking'?planner.nativeAnimalCropStrikeExecution(animal.id,{sharedCut:true}):
@@ -1136,7 +1136,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
     animal.magicImpact===record.impact&&animal.targetId===null&&animal.reservation===null&&animal.hitsRemaining===record.remaining&&
     (record.interrupted.retreat?animal.magicHealth===0&&animal.status==='retreating':animal.magicHealth>0)&&
     nativeBodies.id(animal.id)===record.interrupted.body&&physics?.supports(animal.id)&&
-    planner.nativeGuardianApproachCurrent(record.interrupted)&&game.workers.every(guardianWorkerOwned);
+    planner.nativeGuardianApproachCurrent(record.interrupted)&&game.workers.every(shelteredOrReturning);
   }
   function resumeNativeGuardianImpact(state,animal){
    const record=guardianImpacts.get(animal);
@@ -1192,7 +1192,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
   };
   nav.resumeNativeGuardianImpact=resumeNativeGuardianImpact;
   function admitReturningWorkers(event){
-   if(!nativeWorkerLifecycle||!nativeBodies||!nativeSingleCenterNight(game)||
+   if(!nativeWorkerLifecycle||!nativeBodies||!(nativeSingleCenterNight(game)||game.raid?.daytime===false&&nativePressureWaveMembers(game.raid))||
       game.raid.id!==event.raidFacts?.id||event.simulationTime!==game.elapsed||game.raid.animals[0].targetId)return;
    const roster=game.workers.filter(w=>!planner.nativeWorkerHomeInactive(w.id));
    if(!roster.length||session.core.wasm.spatial_body_count()!==roster.length||
@@ -1214,8 +1214,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
    }
    return roster.length;
   }
-  function prepareShelteredRaidAttack(event){
-   const returning=admitReturningWorkers(event)??0;
+  function prepareShelteredRaidAttack(event,returning){
    const animal=game.raid?.animals[0],center=game.structures[0];
    const shelteredCrop=nativeShelteredCropRaid(game,animal);
    const sheltered=nativeDesertShelteredCenterRaid(game,animal)||nativeShelteredCenterActor(game,animal)||
@@ -1250,7 +1249,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
    const retreatOnly=nativeRuinedPressureWave(game);
    if(!nativeWorkerLifecycle||!nativeBodies||!civilShieldPhysicsAvailable()||
       !nativeShelteredPressureWave(game)||!retreatOnly&&!game.structures.some(operational)||
-      session.core.wasm.spatial_body_count()!==0||!game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))return;
+      session.core.wasm.spatial_body_count()!==game.workers.filter(w=>returningFromShift(game,w)).length||
+      !game.workers.every(shelteredOrReturning))return;
    const {raid}=game,facts=event.raidFacts,index=raid.waveIndex??0;
    if(index>0?(event.type!=='RaidWaveSpawned'||activeCropWave!==raid.animals):
       (event.type!=='RaidSpawned'||activeCropWave===raid.animals))return;
@@ -1883,7 +1883,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
   stopEvents=observeGameEvents(game,event=>{
     if(event.type==='RaidSpawned'){
       if(event.id!=='event-'+carryRaidAdvance?.request.raidSpawnSequence){
-        prepareRaidFlightAnimal(event);prepareLiveCenterAttack(event);prepareShelteredRaidAttack(event);prepareShelteredRaidWave(event);
+        prepareRaidFlightAnimal(event);
+        prepareLiveCenterAttack(event);
+        const returning=admitReturningWorkers(event)??0;
+        if(nativePressureWaveMembers(game.raid))prepareShelteredRaidWave(event);
+        else prepareShelteredRaidAttack(event,returning);
       }
     }else if(event.type==='RaidWaveSpawned')prepareShelteredRaidWave(event);
     events.push(structuredClone(event));

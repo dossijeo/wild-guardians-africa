@@ -1279,10 +1279,36 @@ void updateResidencyPinRevision(IntentState& s,const SpatialBodyView* before,con
 void recordTimingResult(IntentState& s,int result){
   s.timingRejection=result==1?0:result==0?1:result==-1?2:result==-2?3:4;
 }
+// Each physical peer must be an executed Home at this cut, or its
+// replacement request for the same raid. Refuges have no body.
+static bool homeReturnCensus(const IntentState& s,uint64_t event,uint64_t animal=0,
+    const std::map<uint64_t,uint64_t>* wave=nullptr){
+ size_t count=0;
+ for(const auto& [id,intent]:s.activeIntents){
+  if(animal==id||(wave&&wave->count(id)))continue;
+  if(!intent.home||!s.workers.count(id))return false;
+  const NativeHomeResourceRequest* source=nullptr;
+  if(intent.homeRequest){
+   if(!nativeHomeRequestBodyCurrent(s,intent))return false;
+   source=intent.homeRequest.get();
+  }else{
+   if(!nativeHomeBodyCurrent(s,intent))return false;
+   const auto& route=s.routeSlots[intent.slot];
+   source=route.homeBinding->requestSource.get();
+  }
+  if(source&&source->raidSpawnSequence){
+   if(!source->independentFlight||!source->homeFlightSourceSequence||(event&&event!=source->raidSpawnSequence))return false;
+   event=source->raidSpawnSequence;
+  }else if(animal||wave||intent.homeRequest)return false;
+  count++;
+ }
+ return count+(wave?wave->size():size_t(animal!=0))==size_t(spatial_body_count());
+}
 bool liveAnimalWaveBody(const IntentState& s,uint64_t actor,uint64_t body){
   const auto owner=s.liveAnimalWaveBodies.find(actor);
   return owner!=s.liveAnimalWaveBodies.end()&&owner->second==body&&
-    s.liveAnimalWaveBodies.size()==size_t(spatial_body_count());
+    (s.liveAnimalWaveBodies.size()==size_t(spatial_body_count())||
+     homeReturnCensus(s,s.liveAnimalWaveEvent,0,&s.liveAnimalWaveBodies));
 }
 #ifdef WILD_DECLARATIVE_ATTACK
 bool validAttackTransients(const IntentState& s,int blockers,int reserved){
@@ -7151,9 +7177,9 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_begin_wave_birth(double session,double event
   // Membership certifies the physical bodies. Each route still needs its
   // own terrain, swept clearance and target lease before the batch commits.
   if(!s.causalClock||s.proposalOpen||s.barrierProposal.pending||
-     s.worldMutationPreview||!staticWaveDefenses(s)||!s.activeIntents.empty()||!s.finishedAnimalStrikes.empty()||
+     s.worldMutationPreview||!staticWaveDefenses(s)||!s.finishedAnimalStrikes.empty()||
      !s.animalBirthBodies.empty()||!s.liveAnimalWaveBodies.empty()||!s.animalWaveWaits.empty()||!s.coldAnimalBodies.empty()||!s.reservedBodies.empty()||!s.suspendedBodies.empty()||
-     count!=spatial_body_count())return -2;
+     count>spatial_body_count())return -2;
   std::map<uint64_t,uint64_t> owners;
   std::set<uint64_t> bodies;
   for(int i=0;i<count;i++){
@@ -7163,6 +7189,10 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_begin_wave_birth(double session,double event
        !bodies.insert(uint64_t(id)).second||!spatialReadBody(uint64_t(id),body)||
        body.kind!=1||body.flags!=1||!(body.r>0&&body.r<=2))return -2;
   }
+  // Count only actors in this draft. A concurrent return must have a
+  // separate current body and a Home source belonging to the same raid.
+  for(const auto& [id,body]:owners)if(s.activeIntents.count(id)||s.workers.count(id))return -2;
+  if(!homeReturnCensus(s,uint64_t(event),0,&owners))return -2;
   s.animalBirthBodies=std::move(owners);
   s.animalBirthEvent=uint64_t(event);
   return 1;
@@ -7273,7 +7303,9 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_wave_structure(double session,double ev
   const auto target=s.targets.find(uint64_t(center));
   const auto site=s.targets.find(uint64_t(destination));
   const auto mechanism=barrier?0:waveGateMechanism(s,uint64_t(destination));
-  if(site==s.targets.end()||!staticWaveDefenses(s)||!allWorkersSheltered(s)||
+  if(site==s.targets.end()||!staticWaveDefenses(s)||
+     (!allWorkersSheltered(s)&&(barrier||mechanism||!homeReturnCensus(s,uint64_t(event),0,
+        birth?&s.animalBirthBodies:&s.liveAnimalWaveBodies)))||
      (barrier?!intactAttackSolidWall(s,site->second,barrier):destination!=center&&!mechanism))return -2;
   SpatialBodyView origin;
   if((!birth&&(!s.animalBirthBodies.empty()||wait==s.animalWaveWaits.end()||wait->second.event!=event||
@@ -7303,8 +7335,8 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_finish_wave_birth(double session,double even
   const bool retreatOnly=commit==2;
   const bool stationary=commit>=2;
   if(commit){
-    if(s.activeIntents.empty()!=stationary||s.activeIntents.size()+s.animalWaveWaits.size()!=s.animalBirthBodies.size()||
-       size_t(spatial_body_count())!=s.animalBirthBodies.size())return -2;
+    if((s.animalWaveWaits.size()==s.animalBirthBodies.size())!=stationary||
+       !homeReturnCensus(s,uint64_t(event),0,&s.animalBirthBodies))return -2;
     if(stationary){
       bool ruined=false,intact=false;
       for(const auto& [id,target]:s.targets){

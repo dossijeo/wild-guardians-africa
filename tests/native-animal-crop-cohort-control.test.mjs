@@ -2264,6 +2264,10 @@ test('a native wave waiter retains its body and publishes only an accepted crop 
     assert.equal(w.spatial_body_upsert(1,37,z,radius,1,1),1);
     assert.equal(w.spatial_body_upsert(2,41,z,radius,1,1),1);
     new Float64Array(w.memory.buffer,w.nav_animal_cold_cohort_input(),4).set([63,1,64,2]);
+    // An unaccounted body is not a worker returning to its refuge.
+    assert.equal(w.spatial_body_upsert(99,55,z,.5,0,1),1);
+    assert.equal(w.nav_animal_begin_wave_birth(id,event,2),-2);
+    assert.equal(w.spatial_body_remove(99),1);
     assert.equal(w.nav_animal_begin_wave_birth(id,event,2),1);
     w.nav_intent_attack_blockers_ptr(0);w.nav_intent_attack_reserved_targets_ptr(0);
     assert.equal(w.nav_animal_plan_wave_birth_crop(63,37,z,radius,1,0,0,0,id,event,1,center,0,0),1);
