@@ -6,6 +6,28 @@ import {deserializeConfirmedState} from '../simulation/confirmed-live-state.js';
 import {validateTerrainResourceRemoval} from '../world/terrain-resource-removal.js';
 import {copyNativeWorldBoundary,sameNativeWorldBoundary} from '../world/native-world-boundary.js';
 
+// The same regional geometry and masks serve the latest-state viewer and
+// the historical batch. The caller adopts or aborts the returned token.
+export async function prepareRegionalTerrainRevision({payload,revision,epoch},options,{residency,signal,riverGroundPreparer,mudPreparer}){
+ const check=()=>{if(signal?.aborted)throw new DOMException('Terrain preparation cancelled','AbortError');};
+ check();
+ if(riverGroundPreparer&&(payload.riverGround||regionalWaterSource(payload))){
+  options.riverMask=await riverGroundPreparer.prepare(payload,signal,bed=>{options.waterBed=bed;});
+  check();
+ }
+ let mudGeometry=null;
+ try{
+  if(mudPreparer){
+   mudGeometry=await mudPreparer.prepare(payload,revision,{signal,onBank:bank=>{options.shoreMask=bank;},onWaterBed:bed=>{options.waterBed=bed;}});
+   check();
+  }
+  const token=residency.prepareRevision(payload,revision,epoch??null,{...options,mudGeometry,mudPrepared:!!mudPreparer});
+  if(!token)throw Error('Terrain preparation is stale');
+  mudGeometry=null;
+  return token;
+ }finally{mudGeometry?.dispose();}
+}
+
 export async function prepareWebGpuTemporalTerrain(messages,{signal,scene,residency,biome,coordinator,publicationEpoch,publicationOrder,validateInstances,suppressed,requireShadowTarget=false,mudPreparer=null,riverGroundPreparer=null,onPreparedIdentity=null,onDiscardIdentity=null,prepareDependents=null,validatePresentationSupport=null}={}){
  if(!Array.isArray(messages)||!messages.length||!scene?.isScene||typeof requireShadowTarget!=='boolean'||typeof residency?.prepareRevision!=='function'||typeof biome?.prepareRevision!=='function'||typeof biome?.requestSlots!=='function'||typeof coordinator?.prepareBatch!=='function'||typeof publicationEpoch!=='function'||typeof publicationOrder!=='function'||typeof validateInstances!=='function')throw TypeError('Invalid temporal terrain preparation');
  if(onPreparedIdentity!==null&&typeof onPreparedIdentity!=='function'||onDiscardIdentity!==null&&(typeof onDiscardIdentity!=='function'||onPreparedIdentity===null))throw TypeError('Invalid temporal identity observer');
@@ -32,22 +54,7 @@ export async function prepareWebGpuTemporalTerrain(messages,{signal,scene,reside
    }
    if(onDiscardIdentity)identities.push({payload,identity});onPreparedIdentity?.(payload,identity);
    let terrainToken=residency.prepareRetainedRevision?.(payload,revision,epoch??null,options);
-   if(!terrainToken){
-    if(riverGroundPreparer&&(payload.riverGround||regionalWaterSource(payload))){
-     options.riverMask=await riverGroundPreparer.prepare(payload,signal,bed=>{options.waterBed=bed;});
-     check();
-    }
-    let mudGeometry=null;
-    try{
-     if(mudPreparer){
-      mudGeometry=await mudPreparer.prepare(payload,revision,{signal,onBank:bank=>{options.shoreMask=bank;},onWaterBed:bed=>{options.waterBed=bed;}});
-      check();
-     }
-     terrainToken=residency.prepareRevision(payload,revision,epoch??null,{...options,mudGeometry,mudPrepared:!!mudPreparer});
-     if(!terrainToken)throw Error('Terrain preparation is stale');
-     mudGeometry=null;
-    }finally{mudGeometry?.dispose();}
-   }
+   if(!terrainToken)terrainToken=await prepareRegionalTerrainRevision(message,options,{residency,signal,riverGroundPreparer,mudPreparer});
    tokens.push(terrainToken);surfaceMeshes.set(`${payload.cx},${payload.cz}`,terrainToken.surfaceMesh);const biomePrepare=terrainToken.visualReadmission?biome.prepareVisualReadmission:biome.prepareRevision;if(typeof biomePrepare!=='function')throw Error('Biome visual readmission is unavailable');canonicalPropsUnmasked&&=payload.instances.every(items=>items.every(item=>!removed.has(item.id)));const biomeToken=biomePrepare.call(biome,payload,revision,{epoch:epoch??null,sequence},{...options,suppressed:[...removed],retainUnchangedSlots:true});if(!biomeToken)throw Error('Biome preparation is unavailable or stale');tokens.push(biomeToken);
   }
   const proposedView={get(cx,cz){const key=`${cx},${cz}`;return surfaceMeshes.has(key)?surfaceMeshes.get(key):(residency.getVisible??residency.get).call(residency,cx,cz);},changedKeys:new Set(surfaceMeshes.keys())};

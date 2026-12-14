@@ -24,6 +24,8 @@ const server=await createServer({
   if(live&&req.url.split('?')[0]==='/src/rendering/webgpu-world-worker.js'){blocked=true;gate.then(next);}
   else next();
  });},transform(code,id){
+  if(id.replaceAll('\\','/').split('?')[0].endsWith('/src/rendering/webgpu-world-surface.js'))
+   return code.replace('get waterReflectionStatus(){return {','get waterReflectionStatus(){const visible={regions:0,recipes:0,mud:0,masks:0,missing:0};residency?.forEachVisibleGround(({userData:d})=>{visible.regions++;if(d.checkpointMud)visible.recipes++;if(d.mudSurface)visible.mud++;if(d.riverGrassMask)visible.masks++;if(d.unrecordedMudInputs)visible.missing++;});return {visible,');
   if(id.replaceAll('\\','/').split('?')[0].endsWith('/src/app/main.js'))return code.replace('function cancelLoading(failure=null){',"function cancelLoading(failure=null){if(failure)console.error('Load failure '+failure.stack);").replace('function error(message,{silent=false,loadingFailure=false}={}){',"function error(message,{silent=false,loadingFailure=false}={}){console.error('App '+message);")+`
    let opened;
    window.cancelStatus=()=>({screen,closed:opened?.status().closed,canvases:document.querySelectorAll('canvas.qa-webgpu-world').length});
@@ -36,7 +38,7 @@ const server=await createServer({
       text:document.querySelector('#stage')?.getAttribute('aria-busy')};
    };
    window.readViewer=async()=>{const p=await world.webGpuWorld.client.inspect(),d=p.drawExecution?.consumer;
-    return {vendor:d?.adapterInfo?.vendor,gpuErrors:d?.gpuErrors,observed:d?.observedTime,bindings:d?.observedBindings,
+    return {ground:p.waterReflection?.visible,vendor:d?.adapterInfo?.vendor,gpuErrors:d?.gpuErrors,observed:d?.observedTime,bindings:d?.observedBindings,
       stationary:p.workers?.stationary,actors:p.actors?.observation,workerReady:p.workers?.ready,frame:d?.frameTime};};
   `;
  }}]});
@@ -89,6 +91,13 @@ try{
  if(!cancel){
  assert.deepEqual(errors,[]);assert.equal(viewer.vendor,'nvidia');assert.equal(viewer.gpuErrors,0);
  if(live){assert(last.live&&advanced);assert(viewer.observed.elapsed>=advanced.elapsed);}
+ if(live){
+  assert(viewer.ground.regions>0);assert.equal(viewer.ground.missing,0);
+  if(initial.biome==='manglares'&&process.env.VITE_WEBGPU_MUD_PRESENTATION!=='false'){
+   assert.equal(viewer.ground.recipes,viewer.ground.regions);assert(viewer.ground.mud>0);
+  }
+  if(initial.biome==='gran-rio')assert(viewer.ground.masks>0);
+ }
  console.log('passed',JSON.stringify({fixture,initial:initial.elapsed,advanced,last,viewer,errors}));
  }
 }finally{release();await browser?.close();await server.close();}
