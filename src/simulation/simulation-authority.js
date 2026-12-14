@@ -2751,8 +2751,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
     const cohortCurrent=()=>guardian?guardianCurrent():guardianExit?guardianExitCurrent():
       (civilShieldPhysicsAvailable()||shieldSettledGuardianPhysics(stopped))&&
       (terminalStrike?completedImpact():subject?.()===true);
-    if(closed||nativeStructurePreparation||!nativeProduction||!nativeResourcePreparation||
-       !nativeIntentControl||!cohortCurrent()||
+    if(closed||nativeStructurePreparation||!nativeProduction||presentation==='draw'&&(!nativeResourcePreparation||!nativeIntentControl)||
+       !cohortCurrent()||
        game.spells.filter(item=>item.kind==='shield').length!==1||
        ['suspended','quiescing'].includes(nativeProduction.status().phase))
       throw Error('Native shield expiry requires acquired civil workers or an acquired crop approach and their resource owner');
@@ -2777,7 +2777,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
       if(active?.kind!==pendingKind||active.actorId!==stopped.id||active.requestSequence!==pending.requestSequence)
         throw Error('Native shield expiry lacks its pending animal admission');
     }
-    owner.receipt=await nativeProduction.quiesce({cancelCrop});
+    if(presentation==='draw')owner.receipt=await nativeProduction.quiesce({cancelCrop});
     // A civil successor may finish admission while quiescence waits on it.
     // Take its acquired binding before staging kind4 at this same clock.
     if(current()&&civilBodies&&game.elapsed===beforeQuiescence&&!game.raid&&
@@ -2831,8 +2831,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
       (!guardian||planner.nativeCausalClock().intentSequence===guardian.interrupted.revocation);
     if(!validate())throw Error('Native shield expiry lost its clock or polygon at the cut');
     const result=await planner.mutateNativeWorldAfterGpuQuiescence({
-      mutation:{type:'removePolygon',id:polygonId},getPublication:()=>nativeIntentControl,signal:owner.controller.signal,
-      prepareResources:({resources,signal})=>{
+      mutation:{type:'removePolygon',id:polygonId},getPublication:presentation==='none'?null:()=>nativeIntentControl,signal:owner.controller.signal,
+      prepareResources:presentation==='none'?null:({resources,signal})=>{
         if(shelteredCut)owner.uncommitted.coldRefugeShield={prepared:resources.preparedWorkdayShield,acquired:null};
         return owner.resources.prepareNativeGateResources(resources,{signal,minSequence:sequence});
       },
@@ -3262,7 +3262,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
   async function prepareNativeShieldCommand(owner,ordinaryRunning){
     const {command}=owner,{id,x,z,selection=null}=command;
     if(typeof id!=='string'||!id||!Number.isFinite(x)||!Number.isFinite(z))throw TypeError('Invalid shield command');
-    owner.receipt=await nativeProduction?.quiesce()??null;
+    if(presentation==='draw')owner.receipt=await nativeProduction?.quiesce()??null;
     if(!nativeCommandOwnerCurrent(owner))throw Error('Native shield owner retired');
     const duplicate=()=>game.commandIds.includes(id)||Object.hasOwn(game.ledger.entries,id);
     const rejection=spellRejection(command,'shield');
@@ -3286,7 +3286,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
     const running=ordinaryRunning||qualifyRunningShield&&(!!crop||canPrepareRunningCivilShield());
     const runningSource=()=>crop?cropCurrent():canPrepareRunningCivilShield();
     const stage=(atCommitBoundary,prepareResources)=>planner.mutateNativeWorldAfterGpuQuiescence({
-      mutation:{type:'addPolygon',points:spatialShieldFootprint(spell),passMask:1},getPublication:()=>nativeIntentControl,signal:owner.controller.signal,
+      mutation:{type:'addPolygon',points:spatialShieldFootprint(spell),passMask:1},getPublication:presentation==='none'?null:()=>nativeIntentControl,signal:owner.controller.signal,
       prepareResources,
       shield:{source:{spell,polygonId:null},crop,protectedApproach,nav,validate:()=>validate()&&(!running||runningSource())&&(!crop||cropCurrent()),atCommitBoundary,project:proof=>{
         const adopt=session.prepareNativeShieldAdditionAdoption(spell,proof),sync=nav.setState;let adopted=false;
@@ -3301,6 +3301,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
       }}
     });
     return prepareNativeCommandCommit(owner,async({retain,atCommitBoundary})=>{
+      if(presentation==='none')return stage(null,null);
       if(!running)return stage(atCommitBoundary,async({resources,signal})=>retain(await owner.resources.prepareNativeGateResources(resources,{signal,minSequence}),signal));
       // Only the hidden dome is retained while time advances. The FIFO head
       // stages a new native preflight and records the whole scene at that time.
@@ -5499,10 +5500,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
      if(mixedFlight&&nativeBodies)options.finishCarryRaid=()=>finishCarryRaid(()=>advanceResult);
      const shieldDue=nativeBodies&&game.spells.some(spell=>spell.kind==='shield'&&
        spell.remaining<=command.seconds*steps*(command.nightFastForward?5:1)+1e-9);
-     const civilShieldClock=shieldDue&&nativeWorkerLifecycle&&!game.raid&&nativeProduction&&nativeIntentControl&&
-       nativeResourcePreparation&&civilShieldPhysicsAvailable()&&
+     const shieldOwner=presentation==='none'||nativeIntentControl&&nativeResourcePreparation;
+     const civilShieldClock=shieldDue&&nativeWorkerLifecycle&&!game.raid&&nativeProduction&&shieldOwner&&civilShieldPhysicsAvailable()&&
        game.workers.length>0&&game.workers.every(worker=>captureShieldExpiryWorker(worker)?.());
-     if(nativeWorkerLifecycle&&nativeBodies&&nativeProduction&&nativeIntentControl&&nativeResourcePreparation)
+     if(nativeWorkerLifecycle&&nativeBodies&&nativeProduction&&shieldOwner)
        options.allowShelteredWorldCut=()=>civilShieldPhysicsAvailable()&&
          nativeGateOwners.length===0&&session.core.wasm.spatial_body_count()===0;
      if(shieldDue&&(qualifyShieldExpiry||civilShieldClock||ordinaryShieldRaid()))
@@ -5879,7 +5880,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
            owner.published=recoveryCut;
          }else if(shieldAdvance||centerRuinAdvance||owner){
            if(centerRuinAdvance?.submitted)retainCenterRuinSubmission(centerRuinAdvance);
-           else nativeProduction.resume((shieldAdvance??centerRuinAdvance??owner).receipt);
+           else if(presentation==='draw'||(shieldAdvance??centerRuinAdvance??owner).receipt)nativeProduction.resume((shieldAdvance??centerRuinAdvance??owner).receipt);
            shieldAdvance=centerRuinAdvance=encounterDraftAdvance=null;
          }
          owner?.lossClaim?.resolve();
@@ -5969,6 +5970,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
      }
     }else if(command.kind==='castShield'){
      if(typeof command.id!=='string'||!command.id||!Number.isFinite(command.x)||!Number.isFinite(command.z))throw TypeError('Invalid shield command');
+     if(presentation==='none'&&canPrepareOrdinaryShield())return executeLocalStructure();
      const owner=nativeStructurePreparation,prepared=nativeBodies&&owner?.command.kind==='castShield';
      if(prepared){
       if(owner.identity!==structureIdentity(command)||!owner.ready||!nativeCommandOwnerCurrent(owner)){value=false;rejection='El Escudo tiene otra preparación pendiente';}

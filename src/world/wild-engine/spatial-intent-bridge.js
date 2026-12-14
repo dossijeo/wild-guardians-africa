@@ -4559,14 +4559,14 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
        cancel:(...boundary)=>wasm.nav_intent_barrier_proposal_cancel(...boundary)};
     }
     if(shield!==null){
-      if(!nativeShieldWorldKind(kind)||typeof prepareResources!=='function'||typeof shield.validate!=='function'||
-         typeof shield.project!=='function'||typeof shield.atCommitBoundary!=='function')throw TypeError('Invalid prepared shield owner');
+      if(!nativeShieldWorldKind(kind)||presentation==='draw'&&typeof prepareResources!=='function'||typeof shield.validate!=='function'||
+         typeof shield.project!=='function'||presentation==='draw'&&typeof shield.atCommitBoundary!=='function')throw TypeError('Invalid prepared shield owner');
       pendingShield=copyNativeShieldWorld(shield.source,kind,{proposal:true});
       if(kind===3){
         const expected=spatialShieldFootprint(pendingShield.spell).flatMap(point=>[point.x,point.z]);
         if(mode!==1||expected.length!==floats.length||expected.some((value,index)=>value!==floats[index]))throw Error('Native shield footprint changed');
       }else if(pendingShield.polygonId!==integers[0])throw Error('Native shield removal uses another polygon');
-      protocol={preparedFrameRequired:true,atCommitBoundary:shield.atCommitBoundary,
+      protocol={shield:true,preparedFrameRequired:presentation==='draw',atCommitBoundary:shield.atCommitBoundary,
        get preparedShieldCropExpiry(){return cropExpiry;}, get preparedWorkdayShield(){return workday;},
        capture:worldBoundary=>{
         const captured={...session.core.captureNativeWorldProposalResources(worldBoundary,shield.crop),worldBoundary,nativeShield:pendingShield};
@@ -4676,7 +4676,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
         if(shield.protectedApproach)return wasm.spatial_shield_protected_crop_stage_resources(...owner,x,z,radius);
         return wasm.spatial_shield_crop_stage_resources(...owner);
       }
-      return (prepareResources||terrain?wasm.spatial_world_proposal_stage_resources:wasm.spatial_world_proposal_stage)(kind,mode,floats.length,integers.length);
+      return (prepareResources||terrain||shield?wasm.spatial_world_proposal_stage_resources:wasm.spatial_world_proposal_stage)(kind,mode,floats.length,integers.length);
     },(markCommitted,...boundary)=>{
       if(shield&&shield.validate()!==true||placement&&center.validate()!==true||foundation&&village.validate()!==true)return {status:-2};
       const home=workday?.home?nativeHomeRequestReference(workday.home.actorId):null;

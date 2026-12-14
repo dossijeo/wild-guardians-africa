@@ -232,6 +232,88 @@ for(const gate of [false,true])test('estuary raid adds terrain during a crop app
  assert.deepEqual(current.ledger,initial.ledger);
 });
 
+for(const late of [false,true])test('shield is governed by the game clock on an acquired crop approach without Draw, late='+late,{timeout:90000},async t=>{
+ const snapshot=disk('sabana714-d2-before-hyena-paid-crop-raid');
+ let {client,submit}=await simulationWorker(t,snapshot);
+ let state,animal;
+ const tick=async()=>{
+  const result=await submit({...step,seconds:.05,steps:2});
+  state=JSON.parse(result.snapshot);
+  for(const key of result.residency.missing)await submit({kind:'addChunk',key});
+  return result.events;
+ };
+ await submit({kind:'snapshot'});
+ for(let i=0;i<1000;i++){
+  await tick();
+  animal=state.raid?.animals.find(a=>a.status==='walking'&&a.targetId?.startsWith('plant-'));
+  if(animal&&(!late||state.elapsed>=974))break;
+ }
+ assert.equal(animal?.species,'hyena');
+ const plot=state.plants.find(p=>p.id===animal.targetId),balance=state.ledger.balance;
+ const order={kind:'castShield',x:plot.x,z:plot.z,id:'native-shield'};
+ const cast=await submit(order);
+ assert.equal(cast.value,true,cast.rejection);
+ assert.equal(cast.elapsed,state.elapsed);
+ assert.equal(cast.events.filter(e=>e.type==='SpellActivated').length,1);
+ const spell=JSON.parse(cast.snapshot).spells.find(s=>s.kind==='shield');
+ assert.equal(spell.remaining,20);
+ const capture={kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true};
+ const current=await submit(capture);
+ assert.equal(current.nativeAuthorityCheckpoint.shieldOwners.length,1);
+ if(late){
+  const saved=prepareWorkerCheckpoint(current,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:1});
+  assert(saved.saved,saved.reason);
+  client.dispose();
+  ({client,submit}=await simulationWorker(t,JSON.stringify(saved.state)));
+  await submit({kind:'snapshot'});
+ }
+ const repeated=await submit(order);
+ assert.equal(repeated.value,false);
+ assert.equal(repeated.events.length,0);
+ assert.deepEqual(JSON.parse(repeated.snapshot).ledger.balance,balance);
+ const facts=[];
+ for(let i=0;i<900;i++){
+  facts.push(...await tick());
+  const active=state.spells.some(s=>s.id===spell.id);
+  if(Math.abs(state.elapsed-cast.elapsed-spell.remaining)>1e-6)assert.equal(active,state.elapsed<cast.elapsed+spell.remaining);
+  if(!state.raid&&!active)break;
+ }
+ assert.equal(facts.filter(e=>e.type==='RaidEnded').length,1);
+ const hits=facts.filter(e=>e.type==='AnimalLogicalHit');
+ assert.equal(hits.length,animal.hitsRemaining);
+ assert.equal(new Set(hits.map(e=>e.attackId)).size,hits.length);
+ assert.equal(hits[0].targetId,plot.id);
+ assert.equal(state.plants.find(p=>p.id===plot.id).alive,late);
+ if(late)assert(hits.every(hit=>hit.presentation.shield&&hit.simulationTime<cast.elapsed+spell.remaining));
+ else assert(hits[0].simulationTime>cast.elapsed+spell.remaining);
+ assert.equal((await submit(capture)).nativeAuthorityCheckpoint.shieldOwners?.length??0,0);
+});
+
+test('simulation-only expiry retains the civilian and releases the shield polygon',async t=>{
+ const fixture=JSON.parse(disk('desierto983-gated-flight-input'));
+ const {deserialize,serialize}=await import('../src/persistence/snapshots.js');
+ const state=deserialize(fixture.snapshot);
+ state.structures=state.structures.filter(item=>!item.gate);
+ state.dayPlan={done:true};
+ const due=31.925;
+ state.spells.push({id:'simultaneous-shield',kind:'shield',x:-14,z:8.2,radius:1.95,remaining:due-state.elapsed});
+ const {dispatch,authority}=await simulation(serialize(state),{nativeWorkerLifecycle:true,chunkKeys:fixture.chunkKeys,navigationView:fixture.navigationView});
+ t.after(()=>authority.dispose());
+ await dispatch({kind:'snapshot'});
+ let r;
+ for(let i=0;i<200;i++){
+  r=await dispatch({...step,seconds:.02,steps:10});
+  const current=JSON.parse(r.snapshot);
+  assert.equal(current.workers[0].id,state.workers[0].id);
+  if(r.elapsed>=due-1e-8){assert.equal(current.spells.length,0);break;}
+  assert.equal(current.spells.length,1);
+ }
+ assert(r.elapsed>=due-1e-8);
+ assert((await dispatch(step)).elapsed>due);
+ const result=await dispatch({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true});
+ assert.equal(result.nativeAuthorityCheckpoint.shieldOwners?.length??0,0);
+});
+
 async function motionTerrain(t,snapshot){
  const {createSpatialGameSession}=await import('../src/world/wild-engine/spatial-game-session.js');
  const {createWebGpuTerrainResidency}=await import('../src/rendering/webgpu-terrain-residency.js');

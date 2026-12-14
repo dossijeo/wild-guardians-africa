@@ -1,0 +1,139 @@
+{
+  "command": "node tools/guardian/audit-astra-motion.mjs --shield",
+  "fixture": "sabana714-d2-before-hyena-paid-crop-raid",
+  "scope": "Independent viewer. Effect status and the last draw clock are separate readings. No pixel test, and no assertion that the first observed frame was also the first rendered frame.",
+  "cast": 974.0499999996416,
+  "active": {
+    "actors": {
+      "closed": false,
+      "lastHistoricalStartRejection": null,
+      "motionPool": null,
+      "phasePool": null,
+      "count": 1,
+      "ready": 1,
+      "visible": 1,
+      "pending": 0,
+      "observation": {
+        "closed": false,
+        "serial": 10,
+        "sequence": 268,
+        "elapsed": 974.0499999996416,
+        "count": 1,
+        "requestedPrograms": 1
+      },
+      "programs": 1,
+      "physical": 0,
+      "physicalApplied": 0,
+      "bakedWalking": 1,
+      "provisionalFalling": 0,
+      "fallsReady": false,
+      "fallLoadError": null,
+      "provisionalImpacts": 0,
+      "historicalPhysical": {
+        "starts": 0,
+        "samples": 0,
+        "finishes": 0,
+        "active": 0
+      }
+    },
+    "effects": [
+      {
+        "id": "spell-22",
+        "family": "shield",
+        "time": 1.1000000000000156,
+        "visible": true,
+        "sprites": 15,
+        "fragments": 0,
+        "geometryVertices": 5568
+      }
+    ],
+    "draw": {
+      "revision": 757,
+      "generation": 102,
+      "elapsed": 974.0499999996416,
+      "epoch": 951.9999999996617,
+      "sequence": null
+    },
+    "motion": {
+      "revision": 644,
+      "generation": 102,
+      "elapsed": 975.7950200191729,
+      "epoch": 0,
+      "sequence": 10
+    },
+    "observedBindings": 0,
+    "bindings": 10,
+    "vendor": "nvidia",
+    "gpuErrors": 0
+  },
+  "absorbed": [
+    985.3999999996313,
+    987.0499999996298,
+    988.6999999996283
+  ],
+  "final": {
+    "actors": {
+      "closed": false,
+      "lastHistoricalStartRejection": null,
+      "motionPool": null,
+      "phasePool": null,
+      "count": 0,
+      "ready": 0,
+      "visible": 0,
+      "pending": 0,
+      "observation": {
+        "closed": false,
+        "serial": 31,
+        "sequence": 818,
+        "elapsed": 1009.5999999996093,
+        "count": 0,
+        "requestedPrograms": 0
+      },
+      "programs": 0,
+      "physical": 0,
+      "physicalApplied": 0,
+      "bakedWalking": 0,
+      "provisionalFalling": 0,
+      "fallsReady": false,
+      "fallLoadError": null,
+      "provisionalImpacts": 0,
+      "historicalPhysical": {
+        "starts": 0,
+        "samples": 0,
+        "finishes": 0,
+        "active": 0
+      }
+    },
+    "effects": [],
+    "draw": {
+      "revision": 1777,
+      "generation": 226,
+      "elapsed": 1009.5999999996093,
+      "epoch": 951.9999999996617,
+      "sequence": null
+    },
+    "motion": {
+      "revision": 1664,
+      "generation": 226,
+      "elapsed": 1009.5999999996093,
+      "epoch": 0,
+      "sequence": 31
+    },
+    "observedBindings": 0,
+    "bindings": 10,
+    "vendor": "nvidia",
+    "gpuErrors": 0
+  },
+  "errors": [],
+  "separatePackagedSmoke": {
+    "command": "node tools/guardian/audit-astra-live-package.mjs <A6 build> manglares712-estuary-crop-gate",
+    "fixture": "manglares712-estuary-crop-gate",
+    "saved": {
+      "biome": "manglares",
+      "elapsed": 378.00181618887433,
+      "world": 1,
+      "checkpoint": 3
+    },
+    "errors": []
+  }
+}

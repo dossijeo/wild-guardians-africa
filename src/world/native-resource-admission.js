@@ -21,7 +21,7 @@ export function createNativeResourceAdmission({presentation='draw',wasm,isReady,
     // Draw. A simulation-only session cannot acquire a GPU consumer later.
     const detached=presentation==='none';
     if(detached){
-      if(getPublication!==null||prepareResources!==null||!(protocol?.deferred||protocol?.gateMotion||protocol?.terrain))
+      if(getPublication!==null||prepareResources!==null||!(protocol?.deferred||protocol?.gateMotion||protocol?.terrain||protocol?.shield))
         throw Error('Unsupported native admission without presentation');
     }else if(typeof getPublication!=='function')throw TypeError('Expected current native control publication');
     if(wasm.nav_intent_barrier_proposal_version?.()!==1)throw Error('Rebuild native world proposal service');
@@ -105,7 +105,7 @@ export function createNativeResourceAdmission({presentation='draw',wasm,isReady,
       if(protocol?.deferred&&(!worldUnchanged()||!protocol.retained(nativeSession,ticket)))return outcome('stale');
       const quiescence=protocol?.deferred&&source?source.status():{sentSequence:sequence,sentTime:time,clockSequence};
       const preparedShieldCropExpiry=protocol?.preparedShieldCropExpiry,preparedWorkdayShield=protocol?.preparedWorkdayShield;
-      if(preparedWorkdayShield&&!sameWorkday(preparedWorkdayShield,preparedResources.preparedWorkdayShield))throw Error("Missing workday Shield resource READY");
+      if(!detached&&preparedWorkdayShield&&!sameWorkday(preparedWorkdayShield,preparedResources.preparedWorkdayShield))throw Error("Missing workday Shield resource READY");
       if(source)receipt=await source.quiesceGpuForMutation(preparedWorldBoundary?{preparedWorldBoundary,
         ...(preparedMotionTemplate?{[templateField]:preparedMotionTemplate}:{}),...(preparedWorkdayShield?{preparedWorkdayShield}:{}),...(preparedShieldCropExpiry?{preparedShieldCropExpiry}:{})}:undefined);
       let consumed=false,commitWindowOpen=true;
