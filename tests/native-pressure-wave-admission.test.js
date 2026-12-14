@@ -304,6 +304,22 @@ test('the FIFO keeps wave admissions, hits and the queued pause identical across
  }
 });
 
+test('a saved center collapse retains both kinds of crop leases until the attacker can move again',()=>{
+ const raw=JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/pressure-center-crop-handoff.json.gz',import.meta.url))));
+ const saved=centerSource(raw.source),owners=centerRuinAnimalOwners(saved);
+ for(const kind of [26,27])assert(owners.some(row=>row.reference.kind===kind&&!row.reference.purpose));
+ const prior=saved.finishedStrikes.find(row=>row.proof.reference.purpose==='center').proof;
+ assert.deepEqual(prior,raw.prior);
+ assert.equal(raw.next.reference.bodyId,prior.reference.bodyId);
+ assert.equal(raw.next.reference.actorId,prior.reference.actorId);
+ assert.equal(raw.next.reference.kind,26);
+ assert(!raw.next.reference.purpose);
+ assert(raw.next.assignmentSequence>prior.assignmentSequence&&raw.next.reference.worldBoundary.effectiveTime>saved.end);
+ const terminal=raw.source.finishedStrikes.find(row=>!row.proof.reference.purpose).proof;
+ for(const ref of [terminal.reference,terminal.preparedReference])ref.centerX+=1;
+ assert.throws(()=>centerSource(raw.source));
+});
+
 function checkRemoval(record){
  const source=record.resources.nativeCenterRuin;
  assert(record.committed);
@@ -1257,16 +1273,18 @@ test(reversed?'a structural hit outside the journal still counts after a crop an
     assert(survivingSite);
    }else if(secondHp){
     assert(mixedHit&&survivingSite);
-    const kept=centerRuinAnimalOwners(source).map(row=>row.reference);
-    for(const kind of [26,27])assert(kept.some(r=>r.kind===kind&&!r.purpose));
-    const prior=source.finishedStrikes.find(row=>row.proof.reference.purpose==='center').proof;
+    // The attacker can leave as soon as the center is lost, even before
+    // the rubble settles. Check its next assignment on the same body.
+    const prior=run.records.findLast(row=>row.committed&&row.cropBinding?.reference.kind===27&&
+      row.cropBinding.reference.purpose==='center'&&'structure-'+row.cropBinding.reference.targetId===field.structures[1].id)?.cropBinding;
+    assert(prior);
     const next=run.records.find(row=>row.committed&&row.cropBinding?.reference.actorId===prior.reference.actorId&&
       row.cropBinding.assignmentSequence>prior.assignmentSequence);
     assert(next?.cropBinding);
     const ref=next.cropBinding.reference;
     assert.deepEqual([ref.kind,ref.purpose,ref.bodyId],[26,undefined,prior.reference.bodyId]);
     assert(field.plants.some(p=>p.id==='plant-'+ref.targetId));
-    assert(ref.worldBoundary.effectiveTime>source.end);
+    assert(ref.worldBoundary.effectiveTime>=prior.reference.endTime-1e-8);
     const forged=structuredClone(source);
     const terminal=forged.finishedStrikes.find(row=>!row.proof.reference.purpose).proof;
     for(const r of [terminal.reference,terminal.preparedReference])r.centerX+=1;
