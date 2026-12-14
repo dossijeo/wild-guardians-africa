@@ -161,3 +161,44 @@ test('a live crop keeps its native attacker after surviving a direct hit, withou
  assert.equal(events.filter(e=>e.type==='BlessingThreatened').length,1);
  assert.equal(events.filter(e=>e.type==='BlessingDestroyed').length,1);
 });
+
+test('a campaign wave can be interrupted concurrently and the next earned awakening spent once without a viewer',async t=>{
+ const p=await player(t,read('sabana712-wave-awakening'));
+ const day=p.state.day,initial=p.state.awakenings.progress;
+ assert(initial>0&&initial<AWAKENINGS.maximum);
+ const hit=new Set(),departures=new Set();
+ let simultaneous=false,ended=false,spawned=0;
+ for(let i=0;i<200&&p.state.day===day;i++){
+  const attack=chooseGuardianAttack(p.state,'wave-hit-'+i);
+  if(attack){
+   const response=await p.run(attack);
+   assert.equal(response.value,true,response.rejection);
+   hit.add(attack.targetId);
+   assert.equal(chooseGuardianAttack(p.state,'busy'),null);
+   simultaneous||=p.state.raid.animals.filter(a=>a.magicDown||a.magicStunUntil>p.state.elapsed).length>1;
+   for(const e of response.events)if(e.type==='AnimalRetreating')departures.add(e.targetId);
+  }
+  const r=await p.run({kind:'advance',seconds:.1,steps:10,nightFastForward:true});
+  for(const key of r.residency.missing)await p.run({kind:'addChunk',key});
+  spawned+=r.events.filter(e=>e.type==='RaidSpawned').length;
+  ended||=r.events.some(e=>e.type==='RaidEnded');
+ }
+ assert(simultaneous&&ended);
+ assert.equal(spawned,1);
+ assert(hit.size>1);
+ assert.deepEqual(departures,hit);
+ assert(p.tracker.snapshot().attack.verified>=hit.size);
+ assert.equal(p.tracker.snapshot().earned,1);
+ if(p.state.pauses.includes('hiring')){
+  const hire=await p.run({kind:'hire',id:'next-day',selection:{olderFemale:7}});
+  assert(hire.events.some(e=>e.type==='HiringConfirmed'));
+ }
+ const bless=chooseAwakening(p.state,'earned');
+ assert(bless);
+ const r=await p.run(bless);
+ assert.equal(r.value,true,r.rejection);
+ assert.equal((await p.run(bless)).value,false);
+ assert.equal(p.tracker.snapshot().awakening.verified,1);
+ assert.equal(p.state.awakenings.progress,0);
+ assert((await p.run({kind:'advance',seconds:.1,steps:5,nightFastForward:false})).stepsExecuted>0);
+});

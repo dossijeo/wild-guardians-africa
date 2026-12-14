@@ -562,14 +562,14 @@ export function raidTarget(s,id){
   // the complete farm history for every animal and simulation step.
   return activeCrops(s.plants).find(eligible)??s.structures.find(eligible);
 }
-export function targetFor(s,a,nav,nativeCropOnly=false) {
+export function targetFor(s,a,nav,nativeCropOnly=false,interruption=null) {
   nav.planningObserver?.({kind:'attackSelection',actorId:a.id,elapsed:s.elapsed});
   const stats=nav.raidSelectionStats;
   const started=stats?performance.now():0;
   if(stats)stats.selections=(stats.selections??0)+1;
   try{
     const protectedFarm=nativeShelteredCropCenterSuccessor(s,a,nav.intentTaskPlanner?.nativeRaidFlightMember?.(s,a));
-    const native=protectedFarm?null:nav.intentTaskPlanner?.planAttackCrop?.(s,a);
+    const native=protectedFarm?null:nav.intentTaskPlanner?.planAttackCrop?.(s,a,{interruption});
     if(native&&stats){
       stats.nativeCropPlans=(stats.nativeCropPlans??0)+1;
       stats.nativeCropRegionQueries=(stats.nativeCropRegionQueries??0)+
@@ -609,6 +609,7 @@ export function targetFor(s,a,nav,nativeCropOnly=false) {
               !nav.walkable(point.x,point.z,a.radius,null,false)?'physical-approach':null;
       if(!rejected)
         return {...native,shieldId:null};
+      if(interruption)throw Error('Guardian crop successor failed its acquired site check: '+rejected);
       if(stats){
         stats.nativeCropRejections??={};
         stats.nativeCropRejections[rejected]=
@@ -1313,10 +1314,9 @@ function nativeShelteredWaveProfile(state){
      (!s.gate||isFixedGate(s)||nativeGateModelId(s.material)&&(s.gateOpen===0||s.gateOpen===1)))&&
    workers.every(w=>shelteredWorker(w)&&!w.incapacitated&&!w.hits);
  if(!sheltered)return false;
- const members=nativePressureWaveMembers(raid);
- if(!members)return false;
- return members.every(a=>!a.magicDown&&
-     !(a.magicStunUntil>state.elapsed)&&!a.magicImpact);
+ // Membership describes the roster. A spell suspends only the struck
+ // actor. Its owner is checked separately in nativeCropCohortCurrent.
+ return !!nativePressureWaveMembers(raid);
 }
 function waveBirth(state,animal){
  const birth=pressureWaveBirth(state),source=birth?.members.get(animal.id);
@@ -1602,7 +1602,8 @@ export function guardianRetreatWitness(state,animal){
    event.simulationTime===impact.at&&event.reason==='magic-resilience-exhausted'&&event.hitsRemaining===animal.hitsRemaining);
 }
 export function nativeRetreatBudgetAllowed(state,animal){
- return animal.hitsRemaining===0||nativeShelteredCropRaid(state,animal)&&guardianRetreatWitness(state,animal)||
+ return animal.hitsRemaining===0||(nativeShelteredCropRaid(state,animal)||
+   nativeShelteredPressureWave(state)&&state.raid.animals.includes(animal))&&guardianRetreatWitness(state,animal)||
   (nativeCenterPresentationActor(state,animal)||
    nativeShelteredPressureWave(state)&&state.raid.animals.includes(animal))&&centerCollapseRetreatWitness(state,animal)||
   nativeWaveWaitRetreatWitness(state,animal)||nativeWaveCenterMissRetreat(state,animal)||
@@ -2170,10 +2171,12 @@ function nativeRetreatOwnersMatch(state,animal,native,planner){
    (!native.previousStrike||animal.attackId==='attack-'+native.previousStrike.attackId)&&
    animal.radius===native.radius&&exit.x===native.targetX&&exit.z===native.targetZ;
 }
-export function nativeCropCohortCurrent(state,planner){
+export function nativeCropCohortCurrent(state,planner,interrupted){
+ const current=animal=>interrupted?.(state,animal)||
+   !animal?.magicDown&&!(animal?.magicStunUntil>state.elapsed)&&nativeCropActorCurrent(state,animal,planner);
  if(state.raid?.animals.length>1)return (state.raid.pendingWavePlan?nativeShelteredPendingPressureWave(state):nativeShelteredPressureWave(state))&&state.raid.animals.every(animal=>animal.status==='gone'?
-   !planner?.nativeAnimalCropState?.(animal.id):nativeCropActorCurrent(state,animal,planner));
- return nativeCropActorCurrent(state,state.raid?.animals[0],planner);
+   !planner?.nativeAnimalCropState?.(animal.id):current(animal));
+ return current(state.raid?.animals[0]);
 }
 function nativeCropActorCurrent(state,animal,planner){
  if(animal&&(planner?.nativeAnimalWaveWait?.(state,animal)||planner?.nativeWaveApproachHeld?.(state,animal)))return true;

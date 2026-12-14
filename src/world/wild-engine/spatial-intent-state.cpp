@@ -910,7 +910,11 @@ struct IntentState {
   // Only the completed native attack attests this stationary body's handoff.
   // Keep the small terminal receipt after revoking the old route and bindings.
   std::unordered_map<uint64_t,FinishedAnimalStrike> finishedAnimalStrikes;
-  std::optional<GuardianApproachInterrupt> guardianApproachInterrupt;
+  std::map<uint64_t,GuardianApproachInterrupt> guardianInterrupts;
+  const GuardianApproachInterrupt* guardianSource(uint64_t actor) const {
+    const auto it=guardianInterrupts.find(uint64_t(actor));
+    return it==guardianInterrupts.end()?nullptr:&it->second;
+  }
   std::array<double,29> animalCropState{};
   std::array<double,12> stoppedShieldCropResult{};
   std::optional<StoppedShieldCrop> pendingShieldCropStop;
@@ -3475,7 +3479,8 @@ int takeWorkdayShieldExpiry(double session,double ticket,double end,SpatialWorld
   if(!startsHome){
     if(!s.reservedBodies.empty()||!s.suspendedBodies.empty())return -3;
     if(cut.guardianRevocation){
-      const auto& source=s.guardianApproachInterrupt;
+      if(s.guardianInterrupts.size()!=1||!s.activeIntents.empty()||spatial_body_count()!=1)return -3;
+      const auto* source=&s.guardianInterrupts.begin()->second;
       if(!source||!nav_animal_guardian_interrupt_current(session,double(source->actor),double(source->body),double(cut.guardianRevocation)))return -3;
     }else if(!s.activeIntents.empty()||spatial_body_count()!=0)return -3;
     out=std::move(p.worldInput);
@@ -3690,7 +3695,8 @@ void spatialIntentBodyRemoving(uint64_t id){
     if(strike->second.body==id)strike=s.finishedAnimalStrikes.erase(strike);
     else ++strike;
   }
-  if(s.guardianApproachInterrupt&&s.guardianApproachInterrupt->body==id)s.guardianApproachInterrupt.reset();
+  for(auto it=s.guardianInterrupts.begin();it!=s.guardianInterrupts.end();)
+    if(it->second.body==id)it=s.guardianInterrupts.erase(it);else ++it;
   if(const auto binding=s.gateBodyActors.find(id);binding!=s.gateBodyActors.end()){
     const auto intent=s.activeIntents.find(binding->second);
     if(intent!=s.activeIntents.end()&&(intent->second.actionBinding||intent->second.restoredActionSource||intent->second.homeRequest||intent->second.farmArrivalRequest||intent->second.initialIdleRequest||intent->second.initialIdleBodyBinding||intent->second.idleCycle||intent->second.heldIdleTaskSource||intent->second.strollRequest)){releaseIntent(s,intent->first,PlanningState::Cancelled);s.activeIntents.erase(intent);}
@@ -3706,7 +3712,7 @@ void spatialIntentBodiesResetting(){
   s.liveAnimalWaveEvent=0;
   s.animalWaveWaits.clear();
   s.finishedAnimalStrikes.clear();
-  s.guardianApproachInterrupt.reset();
+  s.guardianInterrupts.clear();
   std::vector<uint64_t> actions;for(const auto& [actor,intent]:s.activeIntents)if(intent.actionBinding||intent.restoredActionSource||intent.settlementBinding||intent.homeRequest||intent.farmArrivalRequest||intent.initialIdleRequest||intent.initialIdleBodyBinding||intent.idleCycle||intent.heldIdleTaskSource||intent.strollRequest)actions.push_back(actor);
   std::sort(actions.begin(),actions.end());for(uint64_t actor:actions){releaseIntent(s,actor,PlanningState::Cancelled);s.activeIntents.erase(actor);}
   for(auto& [id,worker]:s.workers)worker.bodyBound=false;s.gateBodyActors.clear();
@@ -3754,7 +3760,7 @@ void nav_intent_reset(){
   s.session++;
   if(!s.session)s.session=1;
   s.farmBirthContact.reset();
-  s.finishedAnimalStrikes.clear();s.guardianApproachInterrupt.reset();s.activeIntents.clear();s.byTarget.clear();s.byTask.clear();
+  s.finishedAnimalStrikes.clear();s.guardianInterrupts.clear();s.activeIntents.clear();s.byTarget.clear();s.byTask.clear();
   s.routeSubscribers.clear();s.changedRouteActors.clear();
   for(auto& actors:s.profileParticipants)actors.clear();
   for(auto& actors:s.waitingSubscribers)actors.clear();
@@ -5872,13 +5878,13 @@ EMSCRIPTEN_KEEPALIVE int nav_farm_birth_contact_approach(double session,double h
   updateResidencyPinRevision(s,&before,&animal);s.entityRevision++;
   return 1;
 }
-static bool guardianInterruptBoundary(const IntentState& s,double session){
+static bool guardianInterruptBoundary(const IntentState& s,double session,double actor,double body){
   // The acquired route or strike proves terrain support. Only its current
   // owner may revoke it at the committed clock boundary.
   return session==double(s.session)&&
-    !s.guardianApproachInterrupt&&!s.proposalOpen&&!s.barrierProposal.pending&&!s.worldMutationPreview&&
+    !s.guardianSource(actor)&&!s.proposalOpen&&!s.barrierProposal.pending&&!s.worldMutationPreview&&
     s.causalClock&&s.clockThrough==s.effectiveTime&&s.clockIntentSequence==s.intentSequence&&
-    s.activeIntents.size()==1&&spatial_body_count()==1;
+    (liveAnimalWaveBody(s,uint64_t(actor),uint64_t(body))||(s.activeIntents.size()==1&&spatial_body_count()==1));
 }
 static double retainGuardianInterruption(IntentState& s,uint64_t actor,uint64_t body,double phase,double radius,bool entering,
                                             double retreat,double exitX,double exitZ){
@@ -5887,14 +5893,14 @@ static double retainGuardianInterruption(IntentState& s,uint64_t actor,uint64_t 
   if(retreat==1)exit=std::array<double,2>{exitX,exitZ};
   releaseIntent(s,actor,PlanningState::Cancelled);
   s.activeIntents.erase(actor);
-  s.guardianApproachInterrupt=GuardianApproachInterrupt{actor,body,s.intentSequence,phase,radius,entering,exit};
+  s.guardianInterrupts[actor]=GuardianApproachInterrupt{actor,body,s.intentSequence,phase,radius,entering,exit};
   return double(s.intentSequence);
 }
 EMSCRIPTEN_KEEPALIVE double nav_animal_guardian_interrupt(double session,double actor,double body,double slot,
     double generation,double assignment,double entering,double retreat,double exitX,double exitZ){
   auto& s=state();
   if(!integer(actor)||!integer(body)||!integer(slot,true)||!integer(generation)||!integer(assignment)||
-     (entering!=0&&entering!=1)||!guardianInterruptBoundary(s,session)||slot>=s.routeSlots.size())return 0;
+     (entering!=0&&entering!=1)||!guardianInterruptBoundary(s,session,actor,body)||slot>=s.routeSlots.size())return 0;
   const auto found=s.activeIntents.find(uint64_t(actor));
   if(found==s.activeIntents.end())return 0;
   const auto& intent=found->second;
@@ -5902,16 +5908,30 @@ EMSCRIPTEN_KEEPALIVE double nav_animal_guardian_interrupt(double session,double 
   const auto& binding=route.animalRouteBinding;
   if(!intent.animal||intent.retreat||intent.state!=PlanningState::RouteActive||intent.slot!=slot||
      intent.generation!=generation||!binding||binding->assignmentSequence!=assignment||binding->source->attackGateMechanism||
-     !route.hasExecution||route.executionPose[6]!=0||route.executionPose[15]!=entering||
+     !route.hasExecution||route.executionPose[15]!=entering||
+     (route.executionPose[6]!=0&&(route.executionPose[6]!=1||route.executionPose[7]>s.effectiveTime||nav_animal_crop_state(actor)!=2))||
      !executionBindingCoherent(s,uint64_t(body),uint32_t(slot)))return 0;
   return retainGuardianInterruption(s,uint64_t(actor),uint64_t(body),route.executionPose[3],binding->source->radius,
     entering==1,retreat,exitX,exitZ);
+}
+// An actor waiting for a clear corridor already owns a physical body.
+// Revoke its precise request, without fabricating a route assignment.
+EMSCRIPTEN_KEEPALIVE double nav_animal_guardian_interrupt_request(double session,double actor,double body,double sequence,
+    double entering,double retreat,double exitX,double exitZ){
+  auto& s=state();
+  if(!integer(actor)||!integer(body)||!integer(sequence)||(entering!=0&&entering!=1)||
+     !guardianInterruptBoundary(s,session,actor,body))return 0;
+  const auto found=s.activeIntents.find(uint64_t(actor));
+  if(found==s.activeIntents.end()||found->second.retreat||!animalRouteRequestCurrent(s,found->second))return 0;
+  const auto& q=*found->second.animalRouteRequest;
+  if(q.body!=body||q.sequence!=sequence||q.entering!=(entering==1)||q.attackGateMechanism)return 0;
+  return retainGuardianInterruption(s,q.actor,q.body,q.phase,q.radius,q.entering,retreat,exitX,exitZ);
 }
 EMSCRIPTEN_KEEPALIVE double nav_animal_guardian_interrupt_strike(double session,double actor,double body,double ticket,double attack,
     double retreat,double exitX,double exitZ){
   auto& s=state();
   if(!integer(actor)||!integer(body)||!integer(ticket)||!integer(attack)||
-     !guardianInterruptBoundary(s,session)||nav_animal_strike_snapshot(actor)!=1)return 0;
+     !guardianInterruptBoundary(s,session,actor,body)||nav_animal_strike_snapshot(actor)!=1)return 0;
   const auto& strike=*s.activeIntents.at(uint64_t(actor)).animalStrike;
   const auto& header=strike.header;
   const auto& source=*strike.source();
@@ -5924,10 +5944,12 @@ EMSCRIPTEN_KEEPALIVE double nav_animal_guardian_interrupt_strike(double session,
 }
 EMSCRIPTEN_KEEPALIVE int nav_animal_guardian_interrupt_current(double session,double actor,double body,double revocation){
   auto& s=state();
-  const auto& source=s.guardianApproachInterrupt;
+  if(!integer(actor))return 0;
+  const auto* source=s.guardianSource(actor);
   SpatialBodyView current;
   return source&&session==double(s.session)&&actor==double(source->actor)&&body==double(source->body)&&
-    revocation==double(source->revocation)&&s.activeIntents.empty()&&spatial_body_count()==1&&
+    revocation==double(source->revocation)&&!s.activeIntents.count(source->actor)&&
+    (liveAnimalWaveBody(s,source->actor,source->body)||(s.activeIntents.empty()&&spatial_body_count()==1))&&
     spatialReadBody(source->body,current)&&current.kind==1&&current.flags==1&&current.r==source->radius;
 }
 EMSCRIPTEN_KEEPALIVE int nav_animal_plan_guardian_approach(double session,double actor,double body,double revocation,
@@ -5935,9 +5957,9 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_guardian_approach(double session,double
   auto& s=state();
   if(s.proposalOpen||s.barrierProposal.pending||s.worldMutationPreview)return -4;
   if(!nav_animal_guardian_interrupt_current(session,actor,body,revocation)||
-     s.guardianApproachInterrupt->exit||
+     s.guardianSource(actor)->exit||
      !integer(targetId)||!integer(centerId)||count<1||count>4096||!coordinate(approachX)||!coordinate(approachZ)||
-     !std::isfinite(yaw)||phase!=s.guardianApproachInterrupt->phase)return -2;
+     !std::isfinite(yaw)||phase!=s.guardianSource(actor)->phase)return -2;
   const auto target=s.targets.find(uint64_t(targetId)),center=s.targets.find(uint64_t(centerId));
   if(target==s.targets.end()||!target->second.active||center==s.targets.end()||!intactAttackCenter(center->second)||
      (target!=center&&target->second.kind>=3)||
@@ -5946,13 +5968,14 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_guardian_approach(double session,double
   SpatialBodyView origin;
   if(!spatialReadBody(uint64_t(body),origin))return -2;
   const int status=requestAnimalAttackRoute(actor,targetId,centerId,origin,body,count,approachX,approachZ,
-    s.guardianApproachInterrupt->entering?1:0,yaw,phase);
-  if(status==1)s.guardianApproachInterrupt.reset();
+    s.guardianSource(actor)->entering?1:0,yaw,phase);
+  if(status==1)s.guardianInterrupts.erase(uint64_t(actor));
   return status;
 }
 EMSCRIPTEN_KEEPALIVE int nav_animal_plan_guardian_retreat(double session,double actor,double body,double revocation,
     double exitX,double exitZ,double yaw,double phase){
-  auto& s=state();const auto& source=s.guardianApproachInterrupt;
+  if(!integer(actor))return -2;
+  auto& s=state();const auto* source=s.guardianSource(actor);
   if(s.proposalOpen||s.barrierProposal.pending||s.worldMutationPreview)return -4;
   if(!nav_animal_guardian_interrupt_current(session,actor,body,revocation)||!source->exit||
      exitX!=(*source->exit)[0]||exitZ!=(*source->exit)[1]||!std::isfinite(yaw)||phase!=source->phase)return -2;
@@ -5963,7 +5986,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_guardian_retreat(double session,double 
   request->x=origin.x;request->z=origin.z;request->heading=yaw;request->phase=phase;request->radius=source->radius;
   request->targetX=exitX;request->targetZ=exitZ;
   const int status=planAnimalRetreat(request,actor,origin.x,origin.z,exitX,exitZ);
-  if(status==1)s.guardianApproachInterrupt.reset();
+  if(status==1)s.guardianInterrupts.erase(uint64_t(actor));
   return status;
 }
 // Cold admission of the approach retained by a confirmed first worker hit.
@@ -6969,8 +6992,8 @@ static int planAttackCrop(double actorId,double startX,double startZ,
       if(lastRegisterResult!=1)
         return false;
       if(start){
-        // This actor has no executable assignment until the renderer is ready.
-        // Publish only the resource request, after both leases have been attached.
+        // A selected site is not an executable corridor. Publish the
+        // request only after both leases have been attached.
         const double center=start->center?start->center:double(crop.id);
         lastRegisterResult=requestAnimalRoute(actorId,start->body,center,start->entering,start->yaw,start->phase,
           start->deferRequest);
@@ -7033,6 +7056,21 @@ static int planAttackCrop(double actorId,double startX,double startZ,
   s.attackResult[7]=unknownCauses;
   s.attackResult[8]=regionQueries;s.attackResult[9]=routeQueries;
   return int(s.attackResult[0]);
+}
+// Use the same lease and occupancy search for a body released by physics.
+EMSCRIPTEN_KEEPALIVE int nav_animal_plan_guardian_crop(double actor,double x,double z,double radius,
+ int cropsEligible,int blockers,int reserved,int timed,double paceCenter,double session,double body,double revocation,double yaw,double phase){
+  auto& s=state();
+  if(!nav_animal_guardian_interrupt_current(session,actor,body,revocation)||timed!=0||!integer(paceCenter)||!std::isfinite(yaw))return -2;
+  const auto* source=s.guardianSource(uint64_t(actor));
+  SpatialBodyView origin;
+  const auto site=s.targets.find(uint64_t(paceCenter));
+  if(source->exit||phase!=source->phase||!spatialReadBody(source->body,origin)||x!=origin.x||z!=origin.z||radius!=origin.r||
+     site==s.targets.end()||!intactAttackCenter(site->second))return -2;
+  const AnimalCropStart start{body,paceCenter,yaw,phase,source->entering};
+  const int result=planAttackCrop(actor,x,z,radius,cropsEligible,blockers,reserved,0,&start,true);
+  if(result==1)s.guardianInterrupts.erase(uint64_t(actor));
+  return result;
 }
 EMSCRIPTEN_KEEPALIVE int nav_animal_plan_finished_crop(double actor,double x,double z,double radius,
                                 int cropsEligible,int blockers,int reserved,int timed,double paceCenter){
