@@ -1856,7 +1856,7 @@ function updateWorkers(s,dt,nav) {
         continue;
       }
       if(ended&&nativeExecutionActive&&w.nativeRouteAdmission==='pending-resources'&&
-         nav.intentTaskPlanner.nativePendingTaskHomeSource?.(s,w)?.restoredHome)continue;
+         nav.intentTaskPlanner.nativePendingTaskHomeSource?.(s,w)?.waitingHome)continue;
       if(ended&&!['acting','carrying'].includes(w.status)) {cancelIdle(w);releaseTask(s,w);w.status='returning';w.path=null;notifyWorkerPlanningChange(s,w);continue;}
       if(w.status==='arriving') {
         const urgent=!w.raidReturn&&(urgency?urgency.urgent(w):urgentWork(s,w));

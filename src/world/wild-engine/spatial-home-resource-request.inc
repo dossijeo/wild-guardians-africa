@@ -415,10 +415,23 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_restored_waiting_task_home(double actor,doub
      !integer(village)||!coordinate(homeX)||!coordinate(homeZ)||(declare!=0&&declare!=1))return -1;
   const auto found=s.activeIntents.find(uint64_t(actor));if(found==s.activeIntents.end())return 0;
   auto& intent=found->second;
-  if(!intent.restoredWaitingTaskMotion)return 0;
-  if(*intent.restoredWaitingTaskMotion!=std::array<double,5>{yaw,run,walk,carry,remaining}||
+  // A provisional assignment has not moved the worker. Validate the pose
+  // against its actual owner, whether that pose survived a reload or the
+  // previous delivery. Do not infer ownership from a free route slot.
+  std::array<double,5> motion;
+  if(intent.settlementBinding){
+    if(!nativeSettlementBodyCurrent(s,intent))return -2;
+    const auto& h=intent.settlementBinding->actual.header;
+    motion={h[11],h[13],h[14],h[15],h[16]};
+  }else if(intent.heldIdleTaskSource){
+    if(!nativeHeldIdleTaskBodyCurrent(s,intent))return -2;
+    const auto& pose=*intent.heldIdleTaskSource;
+    motion={pose.yaw,pose.runPhase,pose.walkPhase,pose.carryPhase,pose.runRemaining};
+  }else if(intent.restoredWaitingTaskMotion)motion=*intent.restoredWaitingTaskMotion;
+  else return 0;
+  if(motion!=std::array<double,5>{yaw,run,walk,carry,remaining}||
      intent.task!=uint64_t(taskId)||intent.target!=uint64_t(targetId)||!intent.requiresResources||!intent.lease||
-     intent.animal||intent.home||intent.delivery||intent.actionBinding||intent.restoredActionSource||intent.heldIdleTaskSource)return -2;
+     intent.animal||intent.home||intent.delivery||intent.actionBinding||intent.restoredActionSource)return -2;
   const bool waiting=!intent.generation&&(intent.state==PlanningState::WaitingBlocked||intent.state==PlanningState::WaitingUnknown);
   const bool pending=intent.state==PlanningState::AwaitingResources&&
     pendingTaskRoute(session,intent.slot,intent.generation,double(intent.resourceRequestSequence));

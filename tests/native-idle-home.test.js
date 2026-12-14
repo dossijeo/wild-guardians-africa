@@ -50,10 +50,29 @@ test('shift expiry requests Home for Idle and retains a peer Task until its stop
  }finally{f.close();}
 });
 
-test('a pending next task cannot cross expiry by retaining its preceding Idle body',()=>{
+test('an unacquired task yields the preceding delivery pose only at expiry with the exact body',()=>{
  const f=nativeIdleHomeFixture({configureSave:s=>{s.time=249.95;s.workers[1].profile='youngFemale';}});try{
   const target=createPlant(`plant-${f.state.nextId++}`,'mijo',f.target.x,f.target.z,f.worker.centerId);target.growth=999999;target.harvestRequested=true;f.state.plants.push(target);emit(f.state,'CropPlaced',{targetId:target.id});enqueue(f.state,f.worker.centerId,'harvest',target.id);f.planner.flushWorldEvents();f.planner.flushTaskEvents();const plan=f.planner.planIfNeeded(f.state.elapsed);assert.equal(f.planner.commitTaskBatchToState(f.state,plan,{navVersion:f.nav.version,pendingResources:true}),1);assert.equal(f.worker.status,'waiting-task');assert(f.worker.taskId);assert(f.planner.nativeTaskSettlementBinding(f.actor));
-  const body=f.body(1),elapsed=f.state.elapsed;assert.throws(()=>tick(f.state,.1,f.nav),/unsupported return boundary/);assert.equal(f.state.elapsed,elapsed);assert.deepEqual(f.body(1),body);assert.equal(f.planner.nativeHomeRequestReference(f.actor),null);
+  const body=f.body(1),elapsed=f.state.elapsed,heading=f.worker.heading,ledger=structuredClone(f.state.ledger);
+  assert.throws(()=>f.planner.requestNativePendingTaskHome(f.state,f.worker),/stationary owner/);
+  f.worker.heading+=.1;
+  assert.equal(f.planner.nativePendingTaskHomeSource(f.state,f.worker),null);
+  assert.equal(f.state.elapsed,elapsed);
+  assert.deepEqual(f.body(1),body);
+  assert.equal(f.planner.nativeHomeRequestReference(f.actor),null);
+  f.worker.heading=heading;
+  tick(f.state,.1,f.nav);
+  const request=f.planner.nativeHomeRequestReference(f.actor);
+  assert.equal(request.bodyId,f.idle.reference.bodyId);
+  assert.deepEqual(request.pose,f.idle.reference.pose);
+  assert.equal(f.worker.status,'returning');
+  assert.equal(f.worker.taskId,null);
+  assert.equal(f.worker.nativeRouteAdmission,'pending-home-resources');
+  assert.deepEqual(f.body(1),body);
+  assert.deepEqual(f.state.ledger,ledger);
+  assert.equal(f.planner.nativeGameExecutionState(),1);
+  tick(f.state,.1,f.nav);
+  assert.deepEqual(f.planner.nativeHomeRequestReference(f.actor),request);
  }finally{f.close();}
 });
 

@@ -1385,3 +1385,31 @@ test('campaign Home arrivals share one entrance in time without overlapping or p
  assert(concurrent>1);
  assert.equal(present.size,0);
 });
+
+test('provisional tasks yield their real idle pose at shift end alongside a final crate and concurrent Home routes',async t=>{
+ const saved=disk('sabana712-shift-delivery'),initial=JSON.parse(saved);
+ const blocked=initial.workers.filter(w=>w.nativeRouteAdmission==='pending-resources');
+ assert.equal(blocked.length,2);
+ const {authority,dispatch}=await simulation(saved);
+ t.after(()=>authority.dispose());
+ await dispatch({kind:'snapshot'});
+ const delivered=new Set(),waitingAfterDelivery=new Set();
+ let state=initial,afterHours=false;
+ for(let i=0;i<140&&state.workers.some(w=>w.status!=='home');i++){
+  const result=await dispatch({...step,steps:10,nightFastForward:true});
+  assert.equal(result.stepsExecuted,10);
+  state=JSON.parse(result.snapshot);
+  for(const event of result.events)if(event.type==='CrateDelivered'){
+   assert(!delivered.has(event.targetId));
+   delivered.add(event.targetId);
+   if(state.time>=300)afterHours=true;
+   else waitingAfterDelivery.add(event.workerId);
+  }
+  assert(!state.raid);
+ }
+ assert(afterHours);
+ assert(waitingAfterDelivery.size);
+ assert(state.workers.every(w=>w.status==='home'&&!w.crateId&&!w.taskId));
+ assert(!state.tasks.some(task=>task.workerId));
+ assert(Number(state.ledger.balance.n)>Number(initial.ledger.balance.n));
+});

@@ -605,11 +605,14 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     // The cold gate bootstrap still needs to install the leaf and check it
     // against the restored bodies. Declare their pose before bodies exist, and
     // wait for the real gate geometry before selecting a corridor.
-    const routed=restored&&!deferRoutes?wasm.nav_intent_replan_pending_routes():0;
-    for(const worker of state.workers)if(worker.nativeRouteAdmission==='pending-resources'&&(deferRoutes||!pendingTaskRoute(worker.id))){
+    // Even an immediately plannable route can remain provisional if its
+    // corridor is occupied. Preserve the source pose until acquisition,
+    // including the case where the shift expires first.
+    for(const worker of state.workers)if(worker.nativeRouteAdmission==='pending-resources'){
       if(wasm.nav_intent_restore_waiting_task_motion?.(numericId(worker.id),worker.heading??0,worker.runPhase??0,
         worker.walkPhase??0,worker.carryPhase??0,worker.runRemaining)!==1)throw Error('Native saved waiting Task lost its pose');
     }
+    const routed=restored&&!deferRoutes?wasm.nav_intent_replan_pending_routes():0;
     return {restored,routed};
   };
   const pendingTaskRoute=actorId=>{
@@ -6316,7 +6319,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
       throw Error('Native blocked Task Home requires its retained assignment');
     return declareNativeTaskHomeFromHeld(source,home);
   };
-  const restoredWaitingTaskHome=(worker,task,home,declare=false)=>{
+  const waitingTaskHome=(worker,task,home,declare=false)=>{
     if(declare)syncBoundaryTime();
     const actor=numericId(worker.id);
     const status=wasm.nav_intent_restored_waiting_task_home?.(actor,wasm.nav_intent_session(),numericId(task.id),numericId(task.targetId),
@@ -6324,9 +6327,9 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
       home.villageId,home.x,home.z,declare?1:0);
     if(!declare)return status===1;
     if(status===-4)return null;
-    if(status!==1)throw Error('Native restored waiting Task Home source changed');
+    if(status!==1)throw Error('Native waiting Task Home source changed');
     const request=nativeHomeRequestReference(actor);
-    if(!request)throw Error('Native restored waiting Task lost its Home declaration');
+    if(!request)throw Error('Native waiting Task lost its Home declaration');
     return request;
   };
   const requestNativeIdleCycleHome=(source,home,raidSpawnSequence=0)=>{
@@ -7507,7 +7510,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     nativeIdleStrollFailedRestReference,startNativeIdleStrollAfterGpuQuiescence,nativeIdleStrollBinding,nativeIdleStrollBindings,nativeIdleStrollExecution,nativeIdleStrollHeldExecution,prepareNativeIdleStrollStopProposal,captureNativeIdleStrollStopProposal,revalidateNativeIdleStrollStopProposal,cancelNativeIdleStrollStopProposal,nativeIdleStrollStopBinding,prepareNativeFarmArrivalStopProposal,captureNativeFarmArrivalStopProposal,revalidateNativeFarmArrivalStopProposal,cancelNativeFarmArrivalStopProposal,nativeFarmArrivalStopBinding,prepareNativeIdleStrollProposal,captureNativeIdleStrollProposal,revalidateNativeIdleStrollProposal,cancelNativeIdleStrollProposal,
     prepareNativeTaskRouteStopProposal,captureNativeTaskRouteStopProposal,revalidateNativeTaskRouteStopProposal,cancelNativeTaskRouteStopProposal,nativeTaskRouteStopBinding,
     stopNativeTaskRouteAfterGpuQuiescence,stopNativeCarryFlightAfterGpuQuiescence,requestNativeCarryFlightHomeFromStop,
-    requestNativeTaskHomeFromCompletion,requestNativeTaskHomeFromStop,requestNativeTaskHomeFromBlocked,restoredWaitingTaskHome,requestNativeRepairFlight,
+    requestNativeTaskHomeFromCompletion,requestNativeTaskHomeFromStop,requestNativeTaskHomeFromBlocked,waitingTaskHome,requestNativeRepairFlight,
     prepareNativeSolidWallRuin,prepareNativeGateRuin,stationaryGateStrike,stationaryGateAfterRuin,nativePendingGateCenterSuccessor,nativePendingStrikeSuccessor,nativeIdleCycleBinding,nativePendingTaskIdleCycle,nativeIdleCycleBindings,nativeIdleCycleNextRequest,nativeIdleCycleExecution,prepareNativeIdleCycleProposal,startNativeIdleCycleAfterGpuQuiescence,captureNativeIdleCycleProposal,revalidateNativeIdleCycleProposal,cancelNativeIdleCycleProposal,
     prepareNativeFarmArrivalContinuationProposal,prepareNativeFarmArrivalRouteProposal,captureNativeFarmArrivalRouteProposal,revalidateNativeFarmArrivalRouteProposal,cancelNativeFarmArrivalRouteProposal,nativeFarmArrivalRouteSourceRequestReference,nativeFarmArrivalRouteBinding,nativeFarmArrivalRouteBindings,nativeFarmArrivalRouteExecution,nativeFarmArrivalHeldExecution,
     nativeFarmArrivalRequestReference,nativeFarmArrivalRequestReferences,nativeFarmArrivalDeclarationReference,nativeFarmArrivalIdleSource,nativeSettlementIdleSource,
@@ -8335,15 +8338,15 @@ export function createEventDrivenTaskPlanner(session,{presentation='draw',qualif
     if(!task)return null;
     const village=state.villages.find(row=>row.id===worker.villageId),home=village?.entry??village;
     if(!home)return null;
-    const restoredHome={villageId:numericId(village.id),x:home.x,z:home.z};
-    if(bridge.restoredWaitingTaskHome(worker,task,restoredHome))return {task,restoredHome};
+    const waitingHome={villageId:numericId(village.id),x:home.x,z:home.z};
+    if(bridge.waitingTaskHome(worker,task,waitingHome))return {task,waitingHome};
     return nativePendingStationaryTask(state,worker);
   };
   const requestNativePendingTaskHome=(state,worker)=>{
     const source=nativePendingTaskHomeSource(state,worker);
     if(!source||!contractExpired(worker,state)&&state.time<(profileEnd.get(worker.profile)??0))throw Error('Expired provisional Task lost its native stationary owner');
-    if(source.restoredHome){
-      const request=bridge.restoredWaitingTaskHome(worker,source.task,source.restoredHome,true);
+    if(source.waitingHome){
+      const request=bridge.waitingTaskHome(worker,source.task,source.waitingHome,true);
       if(!request)return null;
       releaseTask(state,worker);cancelIdle(worker);
       Object.assign(worker,{status:'returning',path:null,destinationId:null,nativeRouteAdmission:'pending-home-resources',running:false,gateWaiting:false});

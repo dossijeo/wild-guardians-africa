@@ -147,7 +147,7 @@ export function createNativeIntentProduction({state,planner,presentation='draw',
     if(contractExpired(worker,state)||state.time>=profileEnd.get(worker.profile))return null;
    }
    if(marker==='pending-resources'){
-    if((contractExpired(worker,state)||state.time>=profileEnd.get(worker.profile))&&planner.nativePendingTaskHomeSource?.(state,worker)?.restoredHome)continue;
+    if((contractExpired(worker,state)||state.time>=profileEnd.get(worker.profile))&&planner.nativePendingTaskHomeSource?.(state,worker)?.waitingHome)continue;
     const id=bodyId(actorId);
     if(id===undefined||onlyActor===null&&planner.nativeTaskStartEndpointWaiting?.(actorId,id))continue;
     const request=planner.pendingTaskRoute(actorId);

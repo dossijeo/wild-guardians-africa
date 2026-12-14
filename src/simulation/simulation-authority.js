@@ -3859,7 +3859,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
       const pendingWorkers=copyPendingWorkerRecovery({version:1,at,delivery,idle,gates:gateSamples});
       return pendingWorkerRecoveryMatches(game,pendingWorkers)?{members:[],executions:[],pendingWorkers}:null;
     }
-    if(!deferSavedTaskRoutes||!planner.nativePendingTaskHomeSource(game,worker)?.restoredHome)return null;
+    if(!deferSavedTaskRoutes||!planner.nativePendingTaskHomeSource(game,worker)?.waitingHome)return null;
     const taskRequest=planner.pendingTaskRoute(worker.id);
     if(!taskRequest||taskRequest.requestedAt!==at||request.requestedAt!==at||home&&home.version!==1)return null;
     const {x,z,heading:yaw,runPhase,walkPhase,carryPhase,runRemaining}=worker;
