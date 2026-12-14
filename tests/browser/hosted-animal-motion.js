@@ -11,6 +11,9 @@ export async function auditHostedMotion(snapshot,{stallWorld=false}={}){
  const events=[],errors=[],fail=e=>errors.push(String(e?.stack??e));
  const receiver=createConfirmedStateReceiver(state,session);
  const world=stallWorld?new MessageChannel():null;
+ const visualState=deserializeConfirmedState(snapshot);
+ const visualReceiver=createConfirmedStateReceiver(visualState,session);
+ const visualEvents=[];
  let pending=0,commands=0,worldSequence=0,worldHits=0,worldEnd=0,worldDeliveries=0,release=false;
  function acknowledge(){
   world.port2.postMessage({kind:'publicationAck',session,sequence:pending});
@@ -20,6 +23,12 @@ export async function auditHostedMotion(snapshot,{stallWorld=false}={}){
   if(data.kind!=='publication'||pending||data.publication.sequence<=worldSequence){
    fail(Error(data.message??'Invalid world delivery'));return;
   }
+  try{
+   const p=data.publication;
+   const accepted=(p.unchanged?visualReceiver.acceptUnchanged:visualReceiver.accept)(p,{firstSequence:data.firstSequence});
+   if(!accepted.accepted)throw Error('Rejected scene '+accepted.reason);
+   visualEvents.push(...p.events.map(e=>e.id));
+  }catch(error){fail(error);return;}
   worldDeliveries++;
   worldSequence=pending=data.publication.sequence;
   worldHits+=data.publication.events.filter(e=>e.type==='AnimalLogicalHit').length;
@@ -53,13 +62,13 @@ export async function auditHostedMotion(snapshot,{stallWorld=false}={}){
   await until(()=>state.elapsed>=attached+.5);
   const paused=await runtime.submit({kind:'pause',reason:'menu'});
   if(world){
-   // Non-mergeable commands exceed the old 128-publication dispatch fence.
+   // Exceed the old hard limit of 256 queued snapshots.
    // Do not acknowledge even the first scene until the whole raid is over.
    let timer;
    try{
     await Promise.race([(async()=>{
-     while(commands<132){await runtime.submit({kind:'snapshot'});commands++;}
-    })(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Stalled after '+commands+' snapshots')),20000);})]);
+     while(commands<400){await runtime.submit({kind:'snapshot'});commands++;}
+    })(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Stalled after '+commands+' snapshots')),50000);})]);
    }finally{clearTimeout(timer);}
   }
   const delayed=[];
@@ -93,7 +102,11 @@ export async function auditHostedMotion(snapshot,{stallWorld=false}={}){
    release=true;
    acknowledge();
    await until(()=>worldSequence===last.sequence);
-   if(worldHits!==hits||worldEnd!==1)throw Error('Visual events lost on catch-up');
+   if(worldHits!==hits||worldEnd!==1||JSON.stringify(visualEvents)!==JSON.stringify(events.map(e=>e.id)))
+    throw Error('Visual events lost on catch-up');
+   if(visualState.elapsed!==last.elapsed||visualState.raid||!visualState.pauses.includes('menu'))
+    throw Error('Stale visual state on catch-up');
+   if(worldDeliveries>2)throw Error('Obsolete scenes replayed '+worldDeliveries);
   }
   return {...(world?{commands,worldSequence,worldHits,worldEnd,worldDeliveries}:{}),loads,retired,start:first.elapsed,attached,unread:delayed[0].elapsed,replacement:recovery.elapsed,
    actors:recovery.actors.length,publications:last.sequence-first.sequence+1,delivered,packets:received.filter(p=>p.kind==='sceneMotion').length,

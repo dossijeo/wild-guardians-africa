@@ -4,7 +4,7 @@ import {createConfirmedStateReceiver} from '../../src/simulation/confirmed-state
 import {deserializeConfirmedState} from '../../src/simulation/confirmed-live-state.js';
 import {savedNativeAuthorityOptions} from '../../src/simulation/native-authority-checkpoint.js';
 
-export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=false,task=null,rejoin=false}={}){
+export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=false,task=null,rejoin=false,stallWorld=false}={}){
  const session='observed-world',state=deserializeConfirmedState(snapshot);
  const errors=[],events=[],report=e=>errors.push(String(e?.message??e));
  const {port1,port2}=new MessageChannel(),canvas=document.createElement('canvas');
@@ -16,10 +16,33 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
   experimentalAllActors:true,remoteDraw:true,quality:'baja',...scene,
   onError:e=>losing?loss.push(String(e.message??e)):report(e),onResourceError:(name,e)=>report(name+':'+String(e?.message??e))});
  let gpu=open(canvas,{snapshot,sceneMotionPort:port2});
+ // Hold a real Surface acknowledgement while motion, terrain and Main
+ // continue on their own ports. Do not retain or rewrite scene packets.
+ const bridge=stallWorld?new MessageChannel():null;
+ let hold=false,withheld=null,catchup=null;
+ const sceneEvents=[];
+ if(bridge){
+  const scene=gpu.presentationPort;
+  scene.onmessage=({data})=>{
+   if(hold&&data.kind==='publicationAck'){
+    if(withheld)throw Error('Multiple visual publications outstanding');
+    withheld=data;
+   }else bridge.port2.postMessage(data);
+  };
+  bridge.port2.onmessage=({data})=>{
+   if(data.kind==='publication')sceneEvents.push(...data.publication.events.map(e=>e.id));
+   if(data.kind==='publication'&&catchup&&!catchup.sequence){
+    const p=data.publication;
+    Object.assign(catchup,{first:data.firstSequence,sequence:p.sequence,elapsed:p.elapsed,
+     events:p.events.map(e=>e.id),facts:p.presentationJournal?.length});
+   }
+   scene.postMessage(data);
+  };
+ }
  const runtime=createWorkerHostedRuntime({session,confirmedReceiver:createConfirmedStateReceiver(state,session),
   clientOptions:{...savedNativeAuthorityOptions(snapshot),snapshot,dynamicPhysics:true,presentation:'none'},
   runtimeOptions:{stepSeconds:.05,maxBatchSteps:16,nightFastForward:false,coalescePublications:!workerWorld},
-  terrainPort:gpu.terrainPort,presentationPort:gpu.presentationPort,
+  terrainPort:gpu.terrainPort,presentationPort:bridge?.port1??gpu.presentationPort,
   onConfirmedEvents:batch=>events.push(...batch),onError:report});
  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  async function until(fn){
@@ -164,6 +187,12 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
     p.motion.elapsed===pause.elapsed&&p.draw?.elapsed===pause.elapsed;
   });
   const held=latest;
+  if(bridge){
+   hold=true;
+   await runtime.submit({kind:'snapshot'});
+   await until(()=>withheld);
+   for(let i=0;i<300;i++)await runtime.submit({kind:'snapshot'});
+  }
   await runtime.submit({kind:'resume',reason:'menu'});
   if(rejoin){
    await replaceViewer();
@@ -183,6 +212,15 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
   await until(()=>events.some(e=>e.type==='RaidEnded'));
   await until(async()=>!(await inspect()).actors.count);
   const stopped=await runtime.submit({kind:'pause',reason:'menu'});
+  if(bridge){
+   catchup={held:withheld.sequence,stopped:stopped.sequence,commands:300,earlier:sceneEvents.slice()};
+   hold=false;
+   bridge.port2.postMessage(withheld);
+   await until(()=>catchup.sequence);
+   if(catchup.first!==catchup.held+1||catchup.sequence<stopped.sequence||catchup.elapsed!==stopped.elapsed||
+      JSON.stringify(sceneEvents)!==JSON.stringify(events.map(e=>e.id)))
+    throw Error('Incomplete visual catch-up '+JSON.stringify({catchup,all:events.map(e=>e.id),elapsed:stopped.elapsed}));
+  }
   await until(async()=>{
    const p=await inspect();
    return p.actors.count===0&&p.motion?.sequence===p.actors.observation.serial&&
@@ -191,6 +229,6 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
   const hits=events.filter(e=>e.type==='AnimalLogicalHit').length;
   if(errors.length||hits!==8||latest.gpuErrors||events.filter(e=>e.type==='RaidEnded').length!==1)
    throw Error('Invalid observed world '+JSON.stringify({errors,hits,latest}));
-  return {held,moving,...(replacement?{replacement}:{}),final:latest,end:stopped.elapsed,hits,errors};
- }finally{runtime.dispose();gpu.dispose();}
+  return {held,moving,...(catchup?{catchup}:{}),...(replacement?{replacement}:{}),final:latest,end:stopped.elapsed,hits,errors};
+ }finally{runtime.dispose();gpu.dispose();bridge?.port2.close();}
 }

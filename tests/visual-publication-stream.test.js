@@ -284,3 +284,45 @@ test('a passive scene never fences the game, including at the hard memory or pub
  }
  assert.throws(()=>openVisualStream({},'s',()=>{},{passive:true,receiptAcknowledgements:true}),/Passive presentation/);
 });
+
+test('live scene folding preserves exact input, motion and heading identity boundaries',()=>{
+ for(const boundary of [
+  {presentationInput:7},{motionInvalidation:{actorId:'w'}},{motionTrace:{}},{worldMotionTrace:{}},
+  {presentationWorkerHeadings:[{id:'w',yaw:1,add:true}]},{presentationWorkerHeadings:[{id:'w',yaw:null}]},
+  {terrainCheckpoint:{sequence:3}},{futureProtocol:true}
+ ]){
+  const sent=[],port={postMessage:m=>sent.push(m),start(){},close(){}};
+  const stream=openVisualStream(port,'s',()=>{},{passive:true});
+  try{
+   for(let sequence=1;sequence<=5;sequence++)stream.publish({sequence,elapsed:1,snapshot:'{}',events:[],physicsPose:null,
+    ...(sequence===3?boundary:{})},false);
+   for(const sequence of [1,2,3])port.onmessage({data:{kind:'publicationAck',session:'s',sequence}});
+   assert.deepEqual(sent.map(m=>[m.firstSequence,m.publication.sequence]),[[1,1],[2,2],[3,3],[4,5]]);
+   assert.deepEqual(sent[2].publication[Object.keys(boundary)[0]],Object.values(boundary)[0]);
+  }finally{stream.close();}
+ }
+});
+
+test('passive scene batches retain ordered facts and values on both sides of the accounting limit',()=>{
+ const sent=[],port={postMessage:m=>sent.push(m),start(){},close(){}};
+ const stream=openVisualStream(port,'s',()=>{},{passive:true,diagnostics:true});
+ try{
+  for(let n=1;n<=601;n++)stream.publish({
+   sequence:n,elapsed:n,snapshot:'{}',events:[{id:'event-'+n,simulationTime:n}],physicsPose:null,
+   presentationJournalVersion:2,presentationJournal:[{kind:'event',eventId:'event-'+n,at:n}],
+   presentationWorkerHeadings:[{id:'worker-1',yaw:n/1000}],
+   ...(n%80===0?{settlements:[{at:n}]}:{})
+  },true);
+  assert.equal(stream.status().retained.eventFacts,1207);
+  assert.equal(stream.status().queued,3);
+  for(const item of sent){
+   const {sequence,presentationWorkerHeadings}=item.publication;
+   assert.equal(presentationWorkerHeadings[0].yaw,sequence/1000);
+   port.onmessage({data:{kind:'publicationAck',session:'s',sequence}});
+  }
+  assert.equal(sent.length,4);
+  assert.deepEqual(sent.flatMap(m=>m.publication.events.map(e=>e.simulationTime)),Array.from({length:601},(_,i)=>i+1));
+  assert.deepEqual(sent.flatMap(m=>m.publication.settlements??[]).map(s=>s.at),[80,160,240,320,400,480,560]);
+  assert.equal(stream.status().retained.bytes,0);
+ }finally{stream.close();}
+});

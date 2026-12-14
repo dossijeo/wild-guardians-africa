@@ -273,3 +273,47 @@ test('confirmed recovery exit is superseded by a new physical pose in order',()=
   assert.deepEqual(events,['recovery-exit','physical']);assert.deepEqual(errors,[]);assert.equal(stream.status().sequence,2);
  }finally{stream.dispose();}
 });
+
+test('a late live viewer gets current state, timed events and retirements once on an incremental channel',()=>{
+ const state=fixture(),game=deserialize(serialize(state)),sent=[],acks=[],observed=[],errors=[],confirmed=[];
+ const up={postMessage:m=>sent.push(structuredClone(m)),start(){},close(){}};
+ const down={postMessage:m=>acks.push(structuredClone(m)),start(){},close(){}};
+ const sender=openVisualStream(up,'s',()=>{},{passive:true,diagnostics:true,incrementalTransport:true});
+ const receiver=createConfirmedPresentationStream({port:down,session:'s',state,terrain:{confirm:n=>confirmed.push(n)},
+  onConfirmed:m=>observed.push(m),onError:e=>errors.push(e)});
+ const publish=(sequence,events=[],journal=[])=>sender.publish({session:'s',sequence,elapsed:game.elapsed,
+  physicsPose:null,snapshot:serializeConfirmedState(game),events,presentationJournal:journal,
+  ...(events.length?{presentationJournalVersion:2}:{}),terrainChanged:sequence===4},sequence!==3);
+ try{
+  publish(1);
+  down.onmessage({data:sent.shift()});
+  const expected=[];
+  for(let n=2;n<=12;n++){
+   game.elapsed+=.1;
+   if(n===4){publish(n,[],[{kind:'animalGone',actorId:'former',at:game.elapsed}]);continue;}
+   if(n!==2&&n!==9){publish(n);continue;}
+   emit(game,'NightStarted');
+   const event=game.events.at(-1);
+   expected.push(event);
+   publish(n,[event],[{kind:'event',eventId:event.id,at:event.simulationTime}]);
+  }
+  assert.equal(sent.length,0);
+  assert.equal(sender.status().queued,1);
+  assert.equal(sender.status().retained.eventFacts,5);
+  up.onmessage({data:acks.shift()});
+  const wire=sent.shift();
+  assert.equal(wire.firstSequence,2);
+  assert.equal(wire.publication.sequence,12);
+  assert.ok(wire.publication.snapshotDelta);
+  down.onmessage({data:wire});
+  assert.deepEqual(errors,[]);
+  assert.deepEqual(confirmed,[1,12]);
+  assert.deepEqual(observed[1].events,expected);
+  assert.deepEqual(observed[1].presentationJournal.map(f=>f.kind),['event','animalGone','event']);
+  assert.ok(observed[1].terrainChanged);
+  assert.deepEqual(state,game);
+  up.onmessage({data:acks.shift()});
+  assert.equal(sender.status().retained.bytes,0);
+  assert.equal(sender.status().acknowledged,12);
+ }finally{receiver.dispose();sender.close();}
+});
