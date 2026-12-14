@@ -14,14 +14,48 @@ static bool taskStartBodyCurrent(IntentState& s,const PendingNativeMotionDraft& 
     intent.heldIdleTaskSource==draft.heldIdleTaskSource&&(!draft.heldIdleTaskSource||nativeHeldIdleTaskBodyCurrent(s,intent));
 }
 EMSCRIPTEN_KEEPALIVE int nav_task_start_proposal_version(){return 1;}
-static bool readStationaryTaskBlocker(const IntentState& s,uint64_t blockerId,
+static bool readStationaryWorkerBlocker(const IntentState& s,uint64_t blockerId,
     const SpatialBodyView& worker,SpatialBodyView& blocker){
   return blockerId&&!s.reservedBodies.count(blockerId)&&!s.suspendedBodies.count(blockerId)&&
     spatialReadBody(blockerId,blocker)&&blocker.kind==0&&reservationParticipates(worker,blocker);
 }
-static bool taskEndpointOverlaps(const RouteSlot& route,double radius,const SpatialBodyView& blocker){
+static bool workerEndpointOverlaps(const RouteSlot& route,double radius,const SpatialBodyView& blocker){
   return !route.points.empty()&&
     std::hypot(route.points[route.points.size()-2]-blocker.x,route.points.back()-blocker.z)<=radius+blocker.r;
+}
+extern "C++" {
+template<class Proof>
+static bool detourStationaryWorker(PendingNativeMotionDraft& draft,const SpatialBodyView& body,
+    const SpatialBodyView& blocker,int profile,double conflict,Proof prove){
+  const auto& original=draft.route.points;
+  if(original.empty())return false;
+  const int previous=lazy_selected_context();
+  const double radius=body.r;
+  // Rejoin the current route just beyond the stationary disc. Keep the
+  // destination and gate sequence, and certify the whole new timetable.
+  const auto& distances=draft.route.distances;
+  const double hit=sampleRouteTiming(draft.route,conflict)[2],reach=2*(radius+blocker.r);
+  const size_t first=std::upper_bound(distances.begin(),distances.end(),hit-reach)-distances.begin(),
+    join=std::lower_bound(distances.begin(),distances.end(),hit+reach)-distances.begin();
+  const double x=first?original[first*2-2]:body.x,z=first?original[first*2-1]:body.z;
+  for(size_t i=join;i<distances.size()&&i-join<4;i++){
+    const double goalX=original[i*2],goalZ=original[i*2+1];
+    if(std::hypot(goalX-x,goalZ-z)>8)break;
+    if(previous!=profile)spatial_select_nav_profile_index(profile);
+    const int count=spatialBodyDetourFrom(draft.body,x,z,goalX,goalZ,-1);
+    if(previous!=profile)spatial_select_nav_profile_index(previous);
+    if(count<=0||first+size_t(count)+distances.size()-i-1>4096)continue;
+    const auto* points=spatial_bodies_result_ptr();
+    RouteSlot candidate;candidate.points.assign(original.begin(),original.begin()+first*2);
+    candidate.points.insert(candidate.points.end(),points,points+size_t(count)*2);
+    candidate.points.insert(candidate.points.end(),original.begin()+i*2+2,original.end());
+    std::map<uint64_t,NativeGate> gates;std::vector<GateCrossingBoundary> boundaries;uint32_t topology;
+    if(prove(candidate,gates,boundaries,topology)!=1||candidate.gateReservations!=draft.route.gateReservations)continue;
+    draft.route=std::move(candidate);draft.gates=std::move(gates);draft.boundaries=std::move(boundaries);draft.topology=topology;
+    return true;
+  }
+  return false;
+}
 }
 // Only a previously witnessed endpoint conflict can put this request to sleep.
 // A reservation on the blocker wakes proof immediately, before it moves.
@@ -35,7 +69,7 @@ EMSCRIPTEN_KEEPALIVE int nav_task_start_endpoint_waiting(double actor,double bod
   const auto worker=s.workers.find(uint64_t(actor));SpatialBodyView body,blocker;
   return worker!=s.workers.end()&&worker->second.body==uint64_t(bodyId)&&gateBody(worker->second,body)&&
     body.x==route->originX&&body.z==route->originZ&&
-    readStationaryTaskBlocker(s,route->taskEndpointBlocker,body,blocker)&&taskEndpointOverlaps(*route,body.r,blocker);
+    readStationaryWorkerBlocker(s,route->taskEndpointBlocker,body,blocker)&&workerEndpointOverlaps(*route,body.r,blocker);
 }
 static int stageNativeTaskStartProposal(double session,double slot,double generation,double requestSequence,
     double bodyId,double radius,int flags,double runBudget,const std::array<double,3>& phaseSeed){
@@ -93,7 +127,7 @@ static int stageNativeTaskStartProposal(double session,double slot,double genera
   const auto initialSweep=s.gateSweepResult;
   if(result==-7&&initialSweep[0]&&initialSweep[4]==1&&initialSweep[1]!=bodyId){
     const auto blockerId=uint64_t(initialSweep[1]);SpatialBodyView blocker;
-    if(readStationaryTaskBlocker(s,blockerId,body,blocker))markEgress(uint64_t(initialSweep[0]),blockerId,blocker);
+    if(readStationaryWorkerBlocker(s,blockerId,body,blocker))markEgress(uint64_t(initialSweep[0]),blockerId,blocker);
   }
   if(result==0&&s.reservationResult[0]==1){
     const auto witness=s.reservationResult;
@@ -101,34 +135,9 @@ static int stageNativeTaskStartProposal(double session,double slot,double genera
     const int rejection=s.timingRejection;
     const auto blockerId=uint64_t(witness[1]);
     SpatialBodyView blocker;
-    const auto& original=draft.route.points;
-    const bool stationary=readStationaryTaskBlocker(s,blockerId,body,blocker);
-    if(stationary&&taskEndpointOverlaps(draft.route,radius,blocker))endpointBlocker=blockerId;
-    if(stationary&&!endpointBlocker&&!original.empty()){
-      // Rejoin the current route just beyond the stationary disc. Keep the
-      // destination and gate sequence, and certify the whole new timetable.
-      const auto& distances=draft.route.distances;
-      const double hit=sampleRouteTiming(draft.route,witness[3])[2],reach=2*(radius+blocker.r);
-      const size_t first=std::upper_bound(distances.begin(),distances.end(),hit-reach)-distances.begin(),
-        join=std::lower_bound(distances.begin(),distances.end(),hit+reach)-distances.begin();
-      const double x=first?original[first*2-2]:body.x,z=first?original[first*2-1]:body.z;
-      for(size_t i=join;i<distances.size()&&i-join<4;i++){
-        const double goalX=original[i*2],goalZ=original[i*2+1];
-        if(std::hypot(goalX-x,goalZ-z)>8)break;
-        selectProfile(intent.profile);
-        const int count=spatialBodyDetourFrom(draft.body,x,z,goalX,goalZ,-1);
-        selectProfile(previous);
-        if(count<=0||first+size_t(count)+distances.size()-i-1>4096)continue;
-        const auto* points=spatial_bodies_result_ptr();
-        RouteSlot candidate;candidate.points.assign(original.begin(),original.begin()+first*2);
-        candidate.points.insert(candidate.points.end(),points,points+size_t(count)*2);
-        candidate.points.insert(candidate.points.end(),original.begin()+i*2+2,original.end());
-        std::map<uint64_t,NativeGate> gates;std::vector<GateCrossingBoundary> boundaries;uint32_t topology;
-        if(prove(candidate,gates,boundaries,topology)!=1||candidate.gateReservations!=draft.route.gateReservations)continue;
-        draft.route=std::move(candidate);draft.gates=std::move(gates);draft.boundaries=std::move(boundaries);draft.topology=topology;
-        result=1;break;
-      }
-    }
+    const bool stationary=readStationaryWorkerBlocker(s,blockerId,body,blocker);
+    if(stationary&&workerEndpointOverlaps(draft.route,radius,blocker))endpointBlocker=blockerId;
+    if(stationary&&!endpointBlocker&&detourStationaryWorker(draft,body,blocker,intent.profile,witness[3],prove))result=1;
     s.gateStaticResult=staticWitness;
     if(result!=1){
       s.reservationResult=witness;s.gateSweepResult=initialSweep;s.timingRejection=rejection;

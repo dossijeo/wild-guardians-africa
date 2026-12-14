@@ -1414,6 +1414,33 @@ test('provisional tasks yield their real idle pose at shift end alongside a fina
  assert(Number(state.ledger.balance.n)>Number(initial.ledger.balance.n));
 });
 
+test('Home routes can pass stationary peers without displacing them or entering a shared disc',async t=>{
+ const saved=disk('sabana712-return-blockade'),initial=JSON.parse(saved);
+ const {authority,dispatch}=await simulation(saved);
+ t.after(()=>authority.dispose());
+ await dispatch({kind:'snapshot'});
+ const peers=['worker-739','worker-744'];
+ const returning=new Set();
+ for(let i=0;i<50;i++){
+  const result=await dispatch({...step,nightFastForward:true});
+  assert.equal(result.stepsExecuted,1);
+  const state=JSON.parse(result.snapshot);
+  assert(!state.raid);
+  const active=state.workers.filter(w=>w.status!=='home');
+  for(const [index,w] of active.entries()){
+   for(const other of active.slice(index+1))
+    assert(Math.hypot(w.x-other.x,w.z-other.z)>2*WORKER_SPATIAL_PROFILE.radius);
+   if(!peers.includes(w.id))continue;
+   const start=initial.workers.find(a=>a.id===w.id);
+   assert.equal(w.status,'returning');
+   const distance=Math.hypot(w.x-start.x,w.z-start.z);
+   if(w.nativeRouteAdmission==='pending-home-resources')assert.equal(distance,0);
+   else if(w.nativeRouteAdmission==='native-home'&&distance>1)returning.add(w.id);
+  }
+ }
+ assert.deepEqual(returning,new Set(peers));
+});
+
 test('a blocked watering site can be replaced without moving a stationary peer or changing the task',async t=>{
  const saved=disk('sabana712-stationary-water'),initial=JSON.parse(saved);
  assert.equal(initial.workers.length,8);

@@ -181,13 +181,16 @@ static int stageHomeRoute(double actor,double session,double sourceSequence,cons
   if(result==1){const float* points=spatial_world_route_ptr();d.route.points.assign(points,points+size_t(count)*2);}
  }
  if(result==1&&(d.route.points[d.route.points.size()-2]!=float(h.homeX)||d.route.points.back()!=float(h.homeZ)))result=0;
- if(result==1&&!saved){
-  const int motionFlags=homeMotionFlags(d.homeRequestSource.get());
-  result=prepareRouteTiming(d.route,uint64_t(actor),h.x,h.z,s.effectiveTime,h.radius,2,
-    motionFlags,h.runRemaining,true,false,motionFlags!=0||usesInlandWorkerProof());
-  if(result==1){d.route.originYaw=h.yaw;d.route.preserveOriginYaw=true;
-    d.route.motionOffset[2]=h.runPhase;d.route.motionOffset[3]=h.walkPhase;d.route.motionOffset[4]=h.carryPhase;}
- }
+ const auto prepareHome=[&](RouteSlot& route){
+  const int flags=homeMotionFlags(d.homeRequestSource.get());
+  const int timing=prepareRouteTiming(route,uint64_t(actor),h.x,h.z,s.effectiveTime,h.radius,2,
+    flags,h.runRemaining,true,false,flags!=0||usesInlandWorkerProof());
+  if(timing==1){route.originYaw=h.yaw;route.preserveOriginYaw=true;
+    route.motionOffset[2]=h.runPhase;route.motionOffset[3]=h.walkPhase;route.motionOffset[4]=h.carryPhase;
+    route.retireOnArrival=retireOnArrival;}
+  return timing;
+ };
+ if(result==1&&!saved)result=prepareHome(d.route);
  d.topology=lazy_route_revision();if(previous!=h.profile)spatial_select_nav_profile_index(previous);
  if(result!=1)return result;
  SpatialBodyView body;if(!spatialReadBody(d.body,body))return -3;
@@ -208,7 +211,32 @@ static int stageHomeRoute(double actor,double session,double sourceSequence,cons
  s.reservationResult.fill(0);d.gates=s.gates;
  if(openingCut&&!restoreHomeOpeningDraft(s,d,*openingCut))return -2;
  d.route.retireOnArrival=retireOnArrival;
- result=proveGateRouteAdmission(s,found->second,d.route,d.body,body,d.gates,d.boundaries,false,nullptr,d.stationarySource.get(),d.homeRequestSource.get());if(result!=1)return result;
+ const auto admit=[&](RouteSlot& route,std::map<uint64_t,NativeGate>& gates,std::vector<GateCrossingBoundary>& boundaries){
+  return proveGateRouteAdmission(s,found->second,route,d.body,body,gates,boundaries,false,nullptr,d.stationarySource.get(),d.homeRequestSource.get());
+ };
+ result=admit(d.route,d.gates,d.boundaries);
+ if(result==0&&s.reservationResult[0]==1&&!openingCut&&!saved){
+  const auto witness=s.reservationResult;
+  const auto sweep=s.gateSweepResult;
+  const auto stat=s.gateStaticResult;
+  const auto rejection=s.timingRejection;
+  SpatialBodyView blocker;
+  const auto prove=[&](RouteSlot& route,std::map<uint64_t,NativeGate>& gates,
+                       std::vector<GateCrossingBoundary>& boundaries,uint32_t& topology){
+   if(previous!=h.profile)spatial_select_nav_profile_index(h.profile);
+   const int timing=prepareHome(route);
+   topology=lazy_route_revision();
+   if(previous!=h.profile)spatial_select_nav_profile_index(previous);
+   if(timing!=1)return timing;
+   gates=s.gates;s.reservationResult.fill(0);s.gateSweepResult.fill(0);
+   return admit(route,gates,boundaries);
+  };
+  if(readStationaryWorkerBlocker(s,uint64_t(witness[1]),body,blocker)&&!workerEndpointOverlaps(d.route,h.radius,blocker)&&
+     detourStationaryWorker(d,body,blocker,h.profile,witness[3],prove))result=1;
+  s.gateStaticResult=stat;
+  if(result!=1){s.reservationResult=witness;s.gateSweepResult=sweep;s.timingRejection=rejection;}
+ }
+ if(result!=1)return result;
  if(openingCut){
   for(size_t i=0;i<openingCut->size();i+=homeOpeningWidth){
    const auto id=uint64_t((*openingCut)[i]);
