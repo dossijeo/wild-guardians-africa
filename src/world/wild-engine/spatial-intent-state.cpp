@@ -194,6 +194,7 @@ struct RestoredDeliveryRequest : NativeWorkerPoseResourceRequest {
 struct NativeHomeResourceRequest:NativeWorkerPoseResourceRequest {
  uint64_t raidSpawnSequence=0;
  uint64_t recoveryHit=0,flightRecoveryHit=0;
+ bool incapacitated=false;
  double recoveryExit=.24;
  std::vector<float> restoredHomePath;
  uint64_t village=0,initialIdleSourceSequence=0,idleCycleSourceSequence=0,idleStrollSourceSequence=0;

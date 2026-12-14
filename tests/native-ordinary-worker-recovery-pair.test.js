@@ -48,7 +48,7 @@ async function assertRecoveredSurfaceWaitsForGates(source,homeBoundary,ids){
     recoveredIdleCycleCurrent:()=>true,nativeRouteCurrent:()=>true},
    admitRecoveredNativeWorld:async boundary=>{installed.push('frame');return boundary;},onPresentationReady(){}
   };
-  const start=new Function(...Object.keys(deps),`let closed=false,timelineRecovering=true,preparedNativeWorldBoundary=null,
+  const start=new Function(...Object.keys(deps),`let closed=false,observedTerrain=null,timelineRecovering=true,preparedNativeWorldBoundary=null,
     nativeRoutePreparations=0,nativeWorldFrameAdmission=null,nativeRouteResourceRevision=0,nativeRouteRejected=false;
    ${code}\nreturn {prepareRecoveredWorkerRoute,wakeNativePublications,firstFrame:()=>firstReplacementFrame};`);
   const api=start(...Object.values(deps)),promise=api.prepareRecoveredWorkerRoute(source,signal.signal);

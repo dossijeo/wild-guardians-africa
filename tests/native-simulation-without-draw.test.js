@@ -31,14 +31,14 @@ async function simulation(snapshot,initial=savedNativeAuthorityOptions(snapshot)
  return {authority,dispatch:command=>executeWithDrawClock(authority,{...command,sequence:++sequence})};
 }
 
-for(const [x,hits,z=0,graze=false] of [[-15,2],[-14,3],[-13,4],[-16,2,.4],[-16,2,1,true],[-16,3,1,true]])
+for(const [x,hits,z=0,graze=false,down=false] of [[-16,3,1.4,false,true],[-16,4,1.4,false,true],[-15,2],[-14,3],[-13,4],[-16,2,.4],[-16,2,1,true],[-16,3,1,true]])
 test('a raid finds a clear entrance beside Farm ('+[x,z]+') and spends its '+hits+' hits without Draw',async t=>{
  const {nativeFarmArrivalRouteFixture}=await import('./helpers/native-farm-arrival-route.js');
  const {serialize}=await import('../src/persistence/snapshots.js');
  const fixture=nativeFarmArrivalRouteFixture({peer:false});
  const state=structuredClone(fixture.state);
  fixture.close();
- if(z)state.rng=3;
+ if(z)state.rng=down?811107:3;
  state.dayPlan={done:false,at:state.time+.8,group:['warthog'],actors:[{species:'warthog',hits}]};
  const chunkKeys=Array.from({length:25},(_,i)=>[i%5-2,Math.floor(i/5)-2].join(','));
  const {dispatch,authority}=await simulation(serialize(state),{nativeWorkerLifecycle:true,chunkKeys});
@@ -49,6 +49,7 @@ test('a raid finds a clear entrance beside Farm ('+[x,z]+') and spends its '+hit
  for(let i=0;i<150;i++){
   const result=await dispatch({...step,seconds:.02,steps:20});
   current=JSON.parse(result.snapshot);
+  if(down&&current.workers[0].status==='home')assert(current.workers[0].incapacitated);
   if(result.events.some(e=>e.type==='RaidSpawned')){
    const [worker]=current.workers,[animal]=current.raid.animals;
    assert(Math.hypot(worker.x-animal.spawn.x,worker.z-animal.spawn.z)>animal.radius+1.1);
@@ -58,15 +59,22 @@ test('a raid finds a clear entrance beside Farm ('+[x,z]+') and spends its '+hit
  }
  for(const kind of ['RaidSpawned','RaidEnded'])assert.equal(events.filter(e=>e.type===kind).length,1);
  const contacts=events.filter(e=>e.type==='WorkerHit');
- assert.equal(contacts.length,Number(graze));
+ assert.equal(contacts.length,Number(graze||down));
  if(graze){
   assert.equal(contacts[0].collision,false);
   assert(contacts[0].simulationTime>events.find(e=>e.type==='RaidSpawned').simulationTime);
   assert.equal(current.workers[0].hits,1);
  }
- assert(!events.some(e=>e.type==='WorkerIncapacitated'));
+ const collapses=events.filter(e=>e.type==='WorkerIncapacitated');
+ assert.equal(collapses.length,Number(down));
+ if(down){
+  assert(contacts[0].collision);
+  assert.equal(contacts[0].targetId,collapses[0].targetId);
+  assert.equal(current.workers[0].hits,2);
+  assert.equal(current.workers[0].status,'home');
+ }
  const strikes=events.filter(e=>e.type==='StructureHit');
- assert.equal(strikes.length,hits-contacts.length);
+ assert.equal(strikes.length,hits-contacts.length-collapses.length);
  const impacts=events.filter(e=>e.type==='AnimalLogicalHit');
  assert.equal(impacts.length,strikes.length);
  assert.equal(new Set(impacts.map(e=>e.attackId)).size,strikes.length);
@@ -561,7 +569,9 @@ test('a late viewer receives current native programs and a slow rig never delays
  await until(()=>release&&view.status().elapsed===next.elapsed);
  assert.equal(received[1].sequence,pause.sequence);
  assert.equal(received[1].paused,true);
- const route=received[0].actors.find(a=>a.program?.reference.kind===26);
+ const route=received.at(-1).actors.find(a=>a.program?.reference.kind===26);
+ assert(route,'Expected a currently acquired animal route');
+ await until(()=>!!view.sample(route.id)?.resource);
  const sample=view.sample(route.id,received[1].anchorMs);
  assert(sample.age>0);
  const {motion,clockNode,sampleAt}=sample.resource;
@@ -580,7 +590,9 @@ test('a late viewer receives current native programs and a slow rig never delays
  assert.equal(shared.observed,true);
  assert.equal(shared.sequence,received.at(-1).serial);
  assert(Object.isFrozen(shared)&&Object.isFrozen(shared.segments));
- const horizons=received[0].actors.map(a=>a.program.reference.endTime);
+ const programs=new Map(received.flatMap(p=>p.actors.filter(a=>a.program).map(a=>[a.id+':'+a.ticket,a.program.reference])));
+ const horizons=received.at(-1).actors.filter(a=>a.ticket!==null).map(a=>programs.get(a.id+':'+a.ticket)?.endTime);
+ assert(horizons.length>=2&&horizons.every(Number.isFinite));
  assert.equal(shared.safeUntil,Math.max(...horizons));
  assert(Math.min(...horizons)<shared.safeUntil);
  assert.equal(view.sample(route.id,received.at(-1).anchorMs+600000).elapsed,sample.reference.endTime);
@@ -1569,7 +1581,8 @@ test('a late physical pose defers locomotion locally without compiler retries or
  const {createSceneMotionView}=await import('../src/rendering/scene-motion-view.js');
  const {port1,port2}=new MessageChannel();
  await submit({kind:'snapshot'});
- let physical=true,requests=0,id,first,retired=0;
+ let physical=true,requests=0,id,first,retired=0,messages=0;
+ port2.addEventListener('message',()=>messages++);
  const errors=[];
  const view=createSceneMotionView(port2,{onError:e=>errors.push(e),prepare(program){
   const r=program.reference;
@@ -1585,9 +1598,15 @@ test('a late physical pose defers locomotion locally without compiler retries or
  }});
  t.after(()=>view.close());
  client.observeSceneMotion(port1);
+ for(let i=0;i<50&&!id&&!errors.length;i++){
+  await submit({...step,steps:1});
+  await new Promise(resolve=>setImmediate(resolve));
+ }
  for(let i=0;i<1000&&!id&&!errors.length;i++)await new Promise(r=>setTimeout(r,2));
  assert.deepEqual(errors,[]);
  assert(id);
+ await new Promise(resolve=>setImmediate(resolve));
+ const beforeMessages=messages;
  for(let i=0;i<200;i++)assert.equal(view.refresh(id,true),false);
  assert.equal(requests,1);
  assert.equal(view.sample(id).resource,undefined);
@@ -1598,6 +1617,8 @@ test('a late physical pose defers locomotion locally without compiler retries or
  assert.equal(retired,1);
  assert.equal(view.sample(id).reference,first);
  assert.equal(view.refresh(id),false);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(messages,beforeMessages,'refresh must not require another message');
  assert.deepEqual(errors,[]);
 });
 

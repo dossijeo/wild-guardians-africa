@@ -3,7 +3,7 @@ import {nativeCropCohortCurrent} from './raids.js';
 import {advanceWorkerRecovery,prepareWorkerRecovery,applyWorkerRecovery,RECOVERY_EXIT_SECONDS,workerRecoveryExitRemaining} from './worker-recovery.js';
 import {flightRecoveryHomeCurrent} from './worker-recovery.js';
 import {returningFromShift} from './raids.js';
-import {nativeHomeWorkerStatus} from '../world/native-home-request-reference.js';
+import {nativeHomeWorkerStatus,nativeHomeHealthMatches} from '../world/native-home-request-reference.js';
 import {nativeEntityNumericId} from '../world/native-entity-id.js';
 import {copyNativeTaskConsequenceAttestation,nativeConsequenceCratePlantMatches} from '../world/native-task-consequence.js';
 import {copyNativeFarmArrivalRouteAttestation,copyNativeFarmArrivalHeldExecution} from '../world/native-farm-arrival-route.js';
@@ -1345,14 +1345,14 @@ export function projectNativeHomeRouteExecution(s,w,native){
     if(!['pending-home-resources','pending-raid-flight-resources'].includes(w.nativeRouteAdmission))return null;
     const request=native?.nativeHomeRequestReference?.(w.id)??native?.nativeHomeDeclarationReference?.(w.id),home=request?.home,village=home&&s.villages.find(v=>nativeEntityNumericId(v.id)===home.villageId),entry=village?.entry??village,p=request?.pose;
     if(!request||!s.workers.includes(w)||w.nativeRouteAdmission!==(request.raidSpawnSequence?'pending-raid-flight-resources':'pending-home-resources')||
-      w.status!==nativeHomeWorkerStatus(request)||w.taskId||w.crateId||w.path!==null||
+      w.status!==nativeHomeWorkerStatus(request,w)||w.taskId||w.crateId||w.path!==null||
       (request.recoveryHit?!w.incapacitated||w.hits!==2||w.recoveryExitRemaining!==(request.recoveryExit??RECOVERY_EXIT_SECONDS):request.flightRecoveryHit?!flightRecoveryHomeCurrent(s,w,request,0):w.incapacitated||w.recoveryExitRemaining)||
       w.recovery||w.fallRemaining||w.raidReturn||w.running!==false||w.gateWaiting!==false||w.heading!==p.yaw||request.requestedAt>s.elapsed||nativeEntityNumericId(w.villageId)!==home.villageId||entry?.x!==home.x||entry?.z!==home.z||!['x','z','runPhase','walkPhase','carryPhase','runRemaining'].every(k=>w[k]===p[k]))throw Error('Pending Home has no current native semantic body');
     return Object.freeze({kind:'native-home-awaiting-resources',version:1,sourceRequest:request,authorizedAutonomy:false});
   }
   const binding=copyNativeHomeRouteAttestation(execution.binding),r=binding.reference,source=nativeHomeRouteSource(r),home=source.home,village=s.villages.find(v=>nativeEntityNumericId(v.id)===home.villageId),entry=village?.entry??village,crate=r.sourceSettlement&&s.crates.find(c=>nativeEntityNumericId(c.id)===source.crateId);
-  if(!s.workers.includes(w)||w.status!==nativeHomeWorkerStatus(source)||
-    (source.recoveryHit?!w.incapacitated||w.hits!==2:source.flightRecoveryHit?w.incapacitated||w.hits!==1:w.incapacitated||w.recoveryExitRemaining)||
+  if(!s.workers.includes(w)||w.status!==nativeHomeWorkerStatus(source,w)||
+    !nativeHomeHealthMatches(source,w)||(!source.recoveryHit&&!source.flightRecoveryHit&&w.recoveryExitRemaining)||
     w.recovery||w.fallRemaining||w.raidReturn||w.taskId||w.crateId||w.nativeRouteAdmission!==undefined&&!['native-home',source.raidSpawnSequence?'pending-raid-flight-resources':'pending-home-resources'].includes(w.nativeRouteAdmission)||execution.actorId!==nativeEntityNumericId(w.id)||execution.bodyId!==r.bodyId||execution.executedThrough!==s.elapsed||execution.villageId!==home.villageId||nativeEntityNumericId(w.villageId)!==home.villageId||entry?.x!==home.x||entry?.z!==home.z||r.sourceSettlement&&(!crate?.delivered||crate.carrierId))throw Error('Native Home projection is not the executed game boundary');
   const changed=w.nativeRouteAdmission!=='native-home';Object.assign(w,{x:execution.x,z:execution.z,heading:execution.yaw,runPhase:execution.runPhase,walkPhase:execution.walkPhase,carryPhase:execution.carryPhase,runRemaining:execution.runRemaining,running:execution.running,gateWaiting:!execution.arrived&&execution.currentSpeed===0,path:null,nativeRouteAdmission:'native-home'});
   if(source.recoveryHit||source.flightRecoveryHit)w.recoveryExitRemaining=workerRecoveryExitRemaining(s.elapsed-r.worldBoundary.effectiveTime,source.recoveryExit);

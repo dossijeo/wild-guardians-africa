@@ -2172,7 +2172,7 @@ export function nativeRetreatSubject(state,animal,flightWorker=null,native=null)
    const exit=animal.exit??animal.spawn;
    return exit?.x===native.targetX&&exit?.z===native.targetZ?exit:null;
  }
- const peer=nativeMovingHomeCenterRaid(state,animal)&&flightWorker?.nativeRouteAdmission==='native-home'?flightWorker:null;
+ const peer=flightWorker?.nativeRouteAdmission==='native-home'?flightWorker:null;
  return retreatSubject(state,animal,peer);
 }
 

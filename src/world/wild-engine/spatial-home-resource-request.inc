@@ -83,7 +83,7 @@ static bool snapshotHomeRequest(IntentState& s,const NativeHomeResourceRequest* 
  s.homeRequestResult={r->recoveryHit?3.:r->raidSpawnSequence?2.:1.,double(r->actor),double(r->session),double(r->sequence),r->at,double(r->village),r->homeX,r->homeZ,r->x,r->z,r->yaw,r->runPhase,r->walkPhase,r->carryPhase,r->runRemaining,double(r->profile),double(r->body),r->radius,double(r->bodyFlags)};return true;
 }
 static int declareEncounterHome(IntentState& s,const RestoredEncounterWorker& source,
-    uint64_t village,double homeX,double homeZ,int profile,double exitRemaining,std::vector<float> path={},uint64_t spawn=0){
+    uint64_t village,double homeX,double homeZ,int profile,double exitRemaining,std::vector<float> path={},uint64_t spawn=0,bool incapacitated=false){
  const auto w=s.workers.find(source.actor);
  if(w==s.workers.end()||w->second.actionActive||w->second.inactiveSequence)return -2;
  for(const auto& [id,task]:s.tasks)if(task.assigned==source.actor)return -2;
@@ -94,6 +94,7 @@ static int declareEncounterHome(IntentState& s,const RestoredEncounterWorker& so
  auto request=std::make_shared<NativeHomeResourceRequest>();
  request->actor=source.actor;request->session=s.session;request->village=village;
  request->homeX=homeX;request->homeZ=homeZ;request->raidSpawnSequence=spawn;
+ request->incapacitated=incapacitated;
  if(spawn)request->flightRecoveryHit=source.hit;else request->recoveryHit=source.hit;
  request->recoveryExit=exitRemaining;request->restoredHomePath=std::move(path);
  request->at=s.effectiveTime;request->x=pose.x;request->z=pose.z;request->yaw=source.yaw;
@@ -156,7 +157,8 @@ static const RouteSlot* restoredGatedHomePeer(const IntentState& s,const NativeH
     worker->firstFallGate->village!=source.village||worker->firstFallGate->homeX!=source.homeX||worker->firstFallGate->homeZ!=source.homeZ)return nullptr;
  return restoredGatedApproachRoute(s,*worker);
 }
-extern "C" EMSCRIPTEN_KEEPALIVE int nav_intent_recovered_flight_home(double session,double actor,double spawn,double hit,double yaw){
+extern "C" EMSCRIPTEN_KEEPALIVE int nav_intent_recovered_flight_home(double session,double actor,double spawn,double hit,double yaw,double incapacitated){
+ if(incapacitated!=0&&incapacitated!=1)return -1;
  auto& s=state();const auto& q=s.homeEncounterImpact;
  if(session!=double(s.session)||!integer(actor)||!integer(spawn)||!integer(hit)||hit<=spawn)return -1;
  if(spatial_world_biome()!=1||s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen||!s.causalClock||
@@ -176,7 +178,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE int nav_intent_recovered_flight_home(double sess
  const auto& old=*q->priorHome;
  const RestoredEncounterWorker source{q->worker,q->workerBody,uint64_t(hit),q->resultX,q->resultZ,
     yaw,q->pose[9],q->pose[10],q->pose[11],q->pose[14],true};
- return declareEncounterHome(s,source,old.village,old.homeX,old.homeZ,old.profile,.24,{},q->spawn);
+ return declareEncounterHome(s,source,old.village,old.homeX,old.homeZ,old.profile,.24,{},q->spawn,incapacitated==1);
 }
 EMSCRIPTEN_KEEPALIVE int nav_intent_restore_encounter_home(double session,double actor,double hit,double village,
     double homeX,double homeZ,double exitRemaining,int count){

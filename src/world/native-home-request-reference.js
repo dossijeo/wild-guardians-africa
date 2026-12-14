@@ -25,7 +25,13 @@ function copyReference(value,bound){
 }
 export const copyNativeHomeRequestReference=value=>copyReference(value,true);
 export const copyNativeHomeDeclarationReference=value=>copyReference(value,false);
-export const nativeHomeWorkerStatus=source=>source?.recoveryHit?'incapacitated':source?.raidSpawnSequence?'fleeing':'returning';
+// A second hit can disable the worker without interrupting the animal's raid.
+export function nativeHomeHealthMatches(source,worker){
+ if(source?.recoveryHit)return worker.incapacitated&&worker.hits===2;
+ if(source?.flightRecoveryHit)return worker.hits===(worker.incapacitated?2:1);
+ return !worker.incapacitated;
+}
+export const nativeHomeWorkerStatus=(source,worker)=>source?.recoveryHit||source?.flightRecoveryHit&&worker?.incapacitated?'incapacitated':source?.raidSpawnSequence?'fleeing':'returning';
 export function sameNativeHomeRequestReference(a,b){try{return JSON.stringify(copyNativeHomeRequestReference(a))===JSON.stringify(copyNativeHomeRequestReference(b));}catch{return false;}}
 // Both inputs have already passed their typed boundary validation. This links
 // a new request to the actual held Idle; it grants no execution by itself.

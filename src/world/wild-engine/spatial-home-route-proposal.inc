@@ -67,7 +67,9 @@ static bool proveRecoveredFlightHome(const IntentState& s,PendingNativeMotionDra
   if(routeTimeAtDistance(*approach,approach->distances[i])<=s.effectiveTime)continue;
   suffix.points.push_back(approach->points[i*2]);suffix.points.push_back(approach->points[i*2+1]);
  }
- if(!separatedFlightRoutes({&draft.route},{&suffix},approach->radius+std::max(1.1,source.radius)))return false;
+ // Game excludes incapacitated workers from further attacks. Keep physical clearance.
+ const double gap=source.incapacitated?source.radius:std::max(1.1,source.radius);
+ if(!separatedFlightRoutes({&draft.route},{&suffix},approach->radius+gap))return false;
  draft.centerFlight={approach->animalRouteBinding->source,s.effectiveTime};return true;
 }
 static constexpr size_t homeOpeningWidth=4;

@@ -13,8 +13,9 @@ export function woundedHomeSourceCurrent(state,worker,{recoveryHit,requestedAt,r
 
 export function flightRecoveryHomeCurrent(state,worker,request,age){
  const {flightRecoveryHit,raidSpawnSequence,requestedAt,recoveryExit}=request;
- return !!flightRecoveryHit&&age>=0&&state.raid?.daytime&&worker?.status==='fleeing'&&
-  !worker.incapacitated&&worker.hits===1&&!worker.recovery&&!worker.fallRemaining&&
+ return !!flightRecoveryHit&&age>=0&&state.raid?.daytime&&
+  (!worker?.incapacitated||state.events.some(event=>event.type==='WorkerIncapacitated'&&
+    event.targetId===worker.id&&event.animalId===state.raid.animals[0]?.id&&event.simulationTime<=requestedAt))&&(worker?.incapacitated?worker.status==='incapacitated'&&worker.hits===2:worker?.status==='fleeing'&&worker.hits===1)&&!worker.recovery&&!worker.fallRemaining&&
   worker.recoveryExitRemaining===workerRecoveryExitRemaining(age,recoveryExit)&&
   state.events.some(event=>event.id==='event-'+raidSpawnSequence&&event.type==='RaidSpawned'&&event.raidFacts?.id===state.raid.id)&&
   state.events.some(event=>event.id==='event-'+flightRecoveryHit&&event.type==='WorkerHit'&&
