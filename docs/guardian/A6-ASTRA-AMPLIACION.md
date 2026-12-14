@@ -1752,3 +1752,9 @@ Game y Wild Engine exigían que no quedaran civiles fuera del refugio, aunque se
 El muestreo de la campaña no acreditaba incursiones diurnas. Se programa su nacimiento en un guardado con entrega real y se exige consumir el resto del avance. Con dos siembras pagadas de mijo, antes se rechazaba el segundo cultivo incluso antes de seleccionar objetivo. Ahora se consulta el selector de Game y se valida la planta elegida, su protección y el acceso. El ensayo recorrió los dos cultivos y el centro hasta RaidEnded, con una sola caja en el suelo. No presupone orden entre plantas ni una traza de referencia.
 
 Pasaron 11 controles seleccionados de entrega y parada, incluidos los cinco recorridos sin Draw (con y sin hoja móvil), y los cinco sobre pthread. Sin cambios binarios respecto a W90. La amenaza programada de facóquero es un control de mecánica, no prueba de sorteo natural del grupo diurno.
+
+### W91b · Procedencia del jugador de cien noches
+
+El informe de arranque de audit-astra-campaign identifica desde la primera línea si hay restauración, el reloj, las noches previas y el número de órdenes anteriores. Registra hashes de la instantánea inicial, el checkpoint si existe, el módulo de autoridad empaquetado y el WASM. El Worker recibe los mismos bytes de WASM que usó el arranque para que una compilación en paralelo no cambie la prueba a mitad de inicialización. No se atribuyen estos campos retroactivamente a las campañas iniciadas antes del cambio.
+
+Control acotado a un avance. Partida nueva a cero y restauración en día 46 con 26.120 órdenes anteriores se clasificaron como incompletas, con procedencias distintas. Un archivo cuyo contenido era null fue rechazado antes de iniciar la campaña. Una restauración sigue sin poder certificar continuidad.

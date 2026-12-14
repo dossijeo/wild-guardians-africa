@@ -17,19 +17,28 @@ import { campaignReserve, dawnCrew, desiredCrew, chooseGuardianAttack, chooseAwa
 const output = resolve(process.env.WG_CAMPAIGN_OUTPUT ?? `.cache/astra-campaign/${Date.now()}`);
 mkdirSync(output, { recursive: true });
 const wasmPath = "src/world/wild-engine/spatial-savanna.wasm";
-console.log("PROVENANCE", JSON.stringify({ output, seed: 712, biome: "sabana", culture: "mapungubwe", wasm: wasmPath, sha256: createHash("sha256").update(readFileSync(wasmPath)).digest("hex"), node: process.version }));
-const wasm = new WebAssembly.Module(readFileSync(wasmPath));
+const sha256 = bytes => createHash("sha256").update(bytes).digest("hex");
+const binary = readFileSync(wasmPath);
+const wasm = new WebAssembly.Module(binary);
 const payload = JSON.parse(readFileSync("public/content/villages.json", "utf8")).find((x) => x.id === "mapungubwe");
 const resumePath = process.env.WG_CAMPAIGN_RESUME;
-const resume = resumePath ? JSON.parse(readFileSync(resumePath, "utf8")) : null;
-if (resume && (resume.version !== 1 || resume.state?.seed !== "712" || resume.state.biome !== "sabana" || resume.state.culture !== "mapungubwe" || !resume.policy || !resume.metrics)) {
+const checkpoint = resumePath ? readFileSync(resumePath) : null;
+const resume = checkpoint ? JSON.parse(checkpoint.toString("utf8")) : null;
+if (checkpoint && (resume?.version !== 1 || resume.state?.seed !== "712" || resume.state.biome !== "sabana" || resume.state.culture !== "mapungubwe" || !resume.policy || !resume.metrics)) {
   throw new Error("Invalid campaign checkpoint: state, policy and metrics are required");
 }
 const initial = resume
   ? { ...savedNativeAuthorityOptions(JSON.stringify(resume.state)), snapshot: JSON.stringify(resume.state) }
   : (await prepareFreshWorkerBootstrapFromOptions(wasm, { seed: 712, biome: "sabana", culture: "mapungubwe", slotId: "terra-campaign" }, payload)).initial;
-const worker = await openCampaignWorker({...initial, nativeWorkerLifecycle:true, authoredCenterTemplates:true});
+const worker = await openCampaignWorker({...initial, nativeWorkerLifecycle:true, authoredCenterTemplates:true}, "campaign", binary);
 let seq = resume?.policy.seq ?? 0, state = JSON.parse(initial.snapshot);
+console.log("PROVENANCE", JSON.stringify({
+  output, seed: 712, biome: "sabana", culture: "mapungubwe", node: process.version,
+  wasm: wasmPath, sha256: sha256(binary), authorityBundleSha256: worker.authorityBundleSha256,
+  start: resume ? "resume" : "fresh", initialSnapshotSha256: sha256(initial.snapshot),
+  resumePath: resumePath || null, checkpointSha256: checkpoint ? sha256(checkpoint) : null,
+  day: state.day, completed: state.completedNights, elapsed: state.elapsed, previousCommands: seq
+}));
 const tracker = createMechanicsTracker(resume?.metrics);
 const run = async (c) => {
   seq++;
