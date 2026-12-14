@@ -150,12 +150,12 @@ static const RouteSlot* recoveredFlightApproach(const IntentState& s,const HomeE
     permit->homeAssignment!=q.workerAssignment||permit->workerBody!=q.workerBody)return nullptr;
  return &route;
 }
-static const RouteSlot* restoredGatedHomePeer(const IntentState& s,const NativeHomeResourceRequest& source){
+static const RestoredEncounterWorker* restoredFlightMember(const IntentState& s,const NativeHomeResourceRequest& source){
  const auto& worker=s.restoredEncounterWorker;
- if(!worker||!worker->firstFallGate||!worker->recovered||worker->actor!=source.actor||worker->body!=source.body||
+ if(!worker||!worker->flightHome||!worker->recovered||worker->actor!=source.actor||worker->body!=source.body||
     worker->spawn!=source.raidSpawnSequence||worker->hit!=source.flightRecoveryHit||worker->x!=source.x||worker->z!=source.z||
-    worker->firstFallGate->village!=source.village||worker->firstFallGate->homeX!=source.homeX||worker->firstFallGate->homeZ!=source.homeZ)return nullptr;
- return restoredGatedApproachRoute(s,*worker);
+    worker->flightHome->village!=source.village||worker->flightHome->homeX!=source.homeX||worker->flightHome->homeZ!=source.homeZ)return nullptr;
+ return &*worker;
 }
 extern "C" EMSCRIPTEN_KEEPALIVE int nav_intent_recovered_flight_home(double session,double actor,double spawn,double hit,double yaw,double incapacitated){
  if(incapacitated!=0&&incapacitated!=1)return -1;
@@ -165,12 +165,11 @@ extern "C" EMSCRIPTEN_KEEPALIVE int nav_intent_recovered_flight_home(double sess
     !(s.clockThrough<s.effectiveTime)||s.effectiveTime-s.clockThrough>.021)return -2;
  if(!q){
   const auto& source=s.restoredEncounterWorker;
-  if(!source||!source->firstFallGate||!source->recovered||source->spawn!=uint64_t(spawn)||source->yaw!=yaw||s.encounterRetreat||
+  if(!source||!source->flightHome||!source->recovered||source->spawn!=uint64_t(spawn)||source->yaw!=yaw||s.encounterRetreat||
      nav_restored_encounter_worker_current(actor,hit)!=1)return -2;
-  const auto* approach=restoredGatedApproachRoute(s,*source);
-  if(!approach||approach->executionPose[6]||approach->executionPose[7]!=s.effectiveTime)return -2;
-  const auto& gate=*source->firstFallGate;
-  return declareEncounterHome(s,*source,gate.village,gate.homeX,gate.homeZ,lazy_selected_context(),.24,{},source->spawn);
+  if(!restoredFlightApproachRoute(s,*source))return -2;
+  const auto& gate=*source->flightHome;
+  return declareEncounterHome(s,*source,gate.village,gate.homeX,gate.homeZ,lazy_selected_context(),.24,{},source->spawn,incapacitated==1);
  }
  if(!q->consumed||!q->recovered||!q->priorHome||
     q->worker!=uint64_t(actor)||q->spawn!=uint64_t(spawn)||q->hit!=uint64_t(hit)||yaw!=q->pose[4]||

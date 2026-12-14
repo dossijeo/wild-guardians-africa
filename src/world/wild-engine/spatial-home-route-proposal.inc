@@ -41,7 +41,10 @@ bool farmBirthFlightRouteClear(const IntentState& s,const RouteSlot& route,const
 }
 static const RouteSlot* recoveredFlightHomePeer(const IntentState& s,const NativeHomeResourceRequest& source){
  const auto& q=s.homeEncounterImpact;
- if(!q)return restoredGatedHomePeer(s,source);
+ if(!q){
+  const auto* worker=restoredFlightMember(s,source);
+  return worker?restoredFlightApproachRoute(s,*worker):nullptr;
+ }
  if(!q->consumed||!q->recovered||q->spawn!=source.raidSpawnSequence||q->worker!=source.actor||
     q->workerBody!=source.body||q->hit!=source.flightRecoveryHit||q->resultX!=source.x||q->resultZ!=source.z)return nullptr;
  return recoveredFlightApproach(s,*q);

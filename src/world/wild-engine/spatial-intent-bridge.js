@@ -1591,11 +1591,11 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
       gate={id:leaf.id,opening:1};
     }else if(marker.gate)return null;
     if(marker.version>=3){
-      if(!f||state.raid!==f.raid||worker?.hits!==1||!encounterRecoveryCurrent(state,worker))return null;
-      const getUp=gate&&worker.fallRemaining===0&&worker.recovery;
+      if(!f||state.raid!==f.raid||!encounterRecoveryCurrent(state,worker))return null;
+      const getUp=worker.fallRemaining===0&&worker.recovery;
       if(!getUp&&(!(worker.fallRemaining>0)||worker.recovery))return null;
       const route=nativeAnimalCropState(f.animal.id);
-      if(route?.mode!==2||route.purpose!=='center'||route.executedThrough!==state.elapsed||route.arrived||
+      if(route?.mode!==2||route.purpose!=='center'||route.executedThrough!==state.elapsed||
          route.body!==f.animalBody||route.x!==f.animal.x||route.z!==f.animal.z||route.phase!==f.animal.motionPhase||route.yaw!==f.animal.heading)
         return null;
       if(!captureCorridor)return gate?{...marker,gate}:marker;
@@ -1604,8 +1604,8 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
       if(binding?.bodyId!==route.body||!sample||sample.x!==route.x||sample.z!==route.z||sample.phase!==route.phase)
         throw Error('Native encounter checkpoint lost its executed approach');
       // The live path still supplies the heading of the next presentation trace.
-      const approachPath=remainingEncounterPath(binding.routeHandle,sample.firstRemainingPoint);
-      const saved={version:getUp?5:gate?4:3,workerId:marker.workerId,animalId:marker.animalId,hit:marker.hit,spawn:marker.spawn,approachPath,
+      const approachPath=route.arrived?[{x:route.x,z:route.z}]:remainingEncounterPath(binding.routeHandle,sample.firstRemainingPoint);
+      const saved={version:gate?(getUp?5:4):3,workerId:marker.workerId,animalId:marker.animalId,hit:marker.hit,spawn:marker.spawn,approachPath,
         ...(gate?{gate}:{}),...(getUp?{getUp}:{})};
       nativeEncounterCheckpointActors(state,saved);
       return saved;
@@ -1715,8 +1715,8 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
       writeAttackRouteInput(animal,marker.approachPath);
       const args=[...identity,marker.approachPath.length,animal.approach.x,animal.approach.z,
         animal.status==='entering'?1:0,animal.heading,animal.motionPhase];
-      status=marker.gate?wasm.nav_restore_gated_first_fall_approach?.(...args,numericId(marker.gate.id),
-        numericId(worker.villageId),refuge.x,refuge.z):wasm.nav_restore_encounter_approach?.(...args);
+      status=wasm.nav_restore_encounter_approach(...args,marker.gate?numericId(marker.gate.id):0,
+        numericId(worker.villageId),refuge.x,refuge.z);
     }
     if(status!==1)return false;
     const pending=nativeAnimalCropState(animal.id);
@@ -1746,19 +1746,15 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
   }
   function encounterRecoveryCurrent(state,w){
     if((w.fallRemaining>0||w.recovery)&&farmBirthWorkerFor?.(state,state.raid?.animals[0],{includeGetUp:true})===w)return true;
-    if(restoredEncounter&&state===owningState&&w===restoredEncounter.worker){
-      const fallingBeforeSecond=restoredEncounter.marker.version>=3&&!encounterExhaustion?.confirmed;
-      const matches=fallingBeforeSecond?w.status==='fleeing'&&!w.incapacitated&&w.hits===1:
-        w.status==='incapacitated'&&w.incapacitated&&w.hits===2;
-      return matches&&(w.fallRemaining>0||w.recovery)&&
-        wasm.nav_restored_encounter_worker_current(restoredEncounter.marker.workerId,restoredEncounter.marker.hit)===1;
+    const fallen=w.incapacitated?w.status==='incapacitated'&&w.hits===2:w.status==='fleeing'&&w.hits===1;
+    if(state!==owningState||!fallen||!(w.fallRemaining>0||w.recovery))return false;
+    if(restoredEncounter&&w===restoredEncounter.worker){
+      const marker=restoredEncounter.marker;
+      return (marker.version>=3||w.incapacitated)&&wasm.nav_restored_encounter_worker_current(marker.workerId,marker.hit)===1;
     }
     const f=raidFlight;
-
-    const fallen=w.status==='fleeing'&&!w.incapacitated&&w.hits===1||
-      w.status==='incapacitated'&&w.incapacitated&&w.hits===2;
-    return !!encounterImpact?.consumed&&f&&state===owningState&&w===f.worker&&fallen&&
-      (state.raid===f.raid||!state.raid&&w.incapacitated)&&(w.fallRemaining>0||w.recovery)&&
+    return !!encounterImpact?.consumed&&f&&w===f.worker&&
+      (state.raid===f.raid||!state.raid&&w.incapacitated)&&
       w.x===encounterImpact.result.x&&w.z===encounterImpact.result.z&&wasm.nav_home_encounter_impact_current(encounterImpact.worker,encounterImpact.animal,f.event)===1;
   }
   function finishEncounterRecovery(state,w,prepared){
@@ -1766,7 +1762,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
       const {marker}=restoredEncounter,dest=prepared.destination;
       if(wasm.nav_finish_restored_encounter_worker(wasm.nav_intent_session(),marker.workerId,marker.hit,
          state.elapsed,w.x,w.z,dest.x,dest.z,dest.heading)!==1)throw Error('Restored encounter recovery final shift failed');
-      if(marker.gate){
+      if(marker.version>=3&&marker.version<6){
         encounterImpact.result={x:dest.x,z:dest.z};
         encounterImpact.recovered=true;
       }
@@ -1789,7 +1785,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
       session.actorSectorRevision({worker:true});
       const result=wasm.nav_intent_recovered_flight_home(wasm.nav_intent_session(),first.worker,f.event,first.hit,worker.heading,worker.incapacitated?1:0);
       if(result!==1)throw Error('Recovered flight Home source rejected: '+result);
-      if(restoredEncounter?.marker.gate)restoredEncounter=null;
+      restoredEncounter=null;
       Object.assign(worker,{nativeRouteAdmission:'pending-raid-flight-resources',path:null,running:false,gateWaiting:false});
       return true;
     }

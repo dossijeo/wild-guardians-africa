@@ -5488,8 +5488,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
       JSON.stringify(taskLoss.route?recoveryGroup(taskLoss.route):pendingWorkerRecovery({unpublishedTask:true}))===JSON.stringify(taskLoss.group);
     if(!publishesTaskLoss&&(command.nativeTaskLossHold!==undefined||taskLoss&&(!taskLoss.published||command.kind!=='snapshot')))
       throw Error(taskLoss?.route?'Acquired Home is held for visual recovery':'Acquired Task is held for visual recovery');
-    if(savedEncounter&&!nativeBodies&&command.kind==='advance')
-      throw Error('Saved encounter requires native control before advancing');
+    if(savedEncounter&&!nativeBodies&&command.kind==='advance'){
+      if(presentation!=='none')throw Error('Saved encounter requires native control before advancing');
+      prepareColdNativeEncounter();
+    }
     if(presentation==='none'&&restoringCivilFarm&&command.kind==='advance'&&
        nativeProduction.status().last?.kind!=='farm-arrival'){
      return nativeProduction.wake().then(result=>{

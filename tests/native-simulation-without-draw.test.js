@@ -31,8 +31,11 @@ async function simulation(snapshot,initial=savedNativeAuthorityOptions(snapshot)
  return {authority,dispatch:command=>executeWithDrawClock(authority,{...command,sequence:++sequence})};
 }
 
-for(const [x,hits,z=0,graze=false,down=false] of [[-16,3,1.4,false,true],[-16,4,1.4,false,true],[-15,2],[-14,3],[-13,4],[-16,2,.4],[-16,2,1,true],[-16,3,1,true]])
-test('a raid finds a clear entrance beside Farm ('+[x,z]+') and spends its '+hits+' hits without Draw',async t=>{
+for(const [x,hits,z=0,graze=false,down=false,saveAt] of [
+ [-16,3,1.4,false,true],[-16,4,1.4,false,true],
+ [-16,3,1.4,false,true,'fall'],[-16,4,1.4,false,true,'recovery'],
+ [-15,2],[-14,3],[-13,4],[-16,2,.4],[-16,2,1,true],[-16,3,1,true]])
+test('a raid finds a clear entrance beside Farm ('+[x,z]+') and spends its '+hits+' hits without Draw'+(saveAt?' from '+saveAt:''),async t=>{
  const {nativeFarmArrivalRouteFixture}=await import('./helpers/native-farm-arrival-route.js');
  const {serialize}=await import('../src/persistence/snapshots.js');
  const fixture=nativeFarmArrivalRouteFixture({peer:false});
@@ -41,14 +44,30 @@ test('a raid finds a clear entrance beside Farm ('+[x,z]+') and spends its '+hit
  if(z)state.rng=down?811107:3;
  state.dayPlan={done:false,at:state.time+.8,group:['warthog'],actors:[{species:'warthog',hits}]};
  const chunkKeys=Array.from({length:25},(_,i)=>[i%5-2,Math.floor(i/5)-2].join(','));
- const {dispatch,authority}=await simulation(serialize(state),{nativeWorkerLifecycle:true,chunkKeys});
+ let {dispatch,authority}=await simulation(serialize(state),{nativeWorkerLifecycle:true,chunkKeys});
  t.after(()=>authority.dispose());
+ let restored=false;
  await dispatch({kind:'setNavigationView',view:{bounds:[-48,-48,48,48],eye:{x,z},target:{x:z?-10:x+4,z:0}}});
  const events=[];
  let current;
  for(let i=0;i<150;i++){
   const result=await dispatch({...step,seconds:.02,steps:20});
   current=JSON.parse(result.snapshot);
+  if(saveAt&&!restored&&current.workers[0].hits===2&&(saveAt==='fall'?current.workers[0].fallRemaining>0:current.workers[0].recovery)){
+   const cut=await dispatch({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true});
+   const saved=prepareWorkerCheckpoint(cut,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:1});
+   assert(saved.saved,saved.reason);
+   const text=JSON.stringify(saved.state);
+   const forged=JSON.parse(text);
+   forged.raid.animals[0].hitsRemaining++;
+   assert.throws(()=>savedNativeAuthorityOptions(JSON.stringify(forged)),/first impact/);
+   forged.raid.animals[0].hitsRemaining--;
+   forged.events=forged.events.filter(e=>e.type!=='WorkerIncapacitated');
+   assert.throws(()=>savedNativeAuthorityOptions(JSON.stringify(forged)),/first impact/);
+   authority.dispose();
+   ({dispatch,authority}=await simulation(text));
+   restored=true;
+  }
   if(down&&current.workers[0].status==='home')assert(current.workers[0].incapacitated);
   if(result.events.some(e=>e.type==='RaidSpawned')){
    const [worker]=current.workers,[animal]=current.raid.animals;
@@ -68,6 +87,7 @@ test('a raid finds a clear entrance beside Farm ('+[x,z]+') and spends its '+hit
  const collapses=events.filter(e=>e.type==='WorkerIncapacitated');
  assert.equal(collapses.length,Number(down));
  if(down){
+  assert.equal(restored,!!saveAt);
   assert(contacts[0].collision);
   assert.equal(contacts[0].targetId,collapses[0].targetId);
   assert.equal(current.workers[0].hits,2);

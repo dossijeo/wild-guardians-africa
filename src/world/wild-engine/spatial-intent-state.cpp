@@ -756,7 +756,7 @@ struct EncounterRetreatCut {
   std::optional<PendingNativeMotionDraft> graphicalDraft;
   std::array<double,6> graphicalBoundary{};
 };
-struct RestoredFallGate {
+struct RestoredFlightHome {
  uint64_t id,village;
  double homeX,homeZ;
 };
@@ -767,7 +767,7 @@ struct RestoredEncounterWorker {
  bool recovered=false;
  uint64_t spawn=0;
  std::shared_ptr<const NativeAnimalRouteRequest> approach;
- std::optional<RestoredFallGate> firstFallGate;
+ std::optional<RestoredFlightHome> flightHome;
 };
 struct IntentState {
  std::optional<EncounterRetreatCut> encounterRetreat;
@@ -6103,16 +6103,18 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_guardian_retreat(double session,double 
   return status;
 }
 // Cold admission of the approach retained by a confirmed first worker hit.
-static int restoreEncounterApproach(double session,double worker,double hit,double spawn,
+EMSCRIPTEN_KEEPALIVE int nav_restore_encounter_approach(double session,double worker,double hit,double spawn,
     double actor,double targetId,double bodyId,int count,double approachX,double approachZ,
-    double entering,double yaw,double phase,std::optional<RestoredFallGate> gate){
+    double entering,double yaw,double phase,double gateId,double village,double homeX,double homeZ){
+  if((gateId!=0&&!integer(gateId))||!integer(village)||!coordinate(homeX)||!coordinate(homeZ))return -1;
+  const RestoredFlightHome home{uint64_t(gateId),uint64_t(village),homeX,homeZ};
   auto& s=state();auto& source=s.restoredEncounterWorker;
   if(session!=double(s.session)||!integer(spawn)||!integer(actor)||!integer(targetId)||!integer(bodyId)||
      count<1||count>4096||!coordinate(approachX)||!coordinate(approachZ)||
      (entering!=0&&entering!=1)||!std::isfinite(yaw)||!std::isfinite(phase)||phase<0)return -1;
   if(s.causalClock||s.executionEnabled||s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen||
      !s.activeIntents.empty()||!s.finishedAnimalStrikes.empty()||s.encounterRetreat||
-     (gate?!restoredFallGateCurrent(s,*gate):!s.gates.empty())||
+     !restoredFlightHomeCurrent(s,home)||
      spatial_body_count()!=2||spatial_execution_profile_kind()!=1)return -4;
   const auto target=s.targets.find(uint64_t(targetId));SpatialBodyView origin;
   if(!source||source->recovered||source->approach||hit!=spawn+1||actor==worker||bodyId==double(source->body)||
@@ -6124,13 +6126,9 @@ static int restoreEncounterApproach(double session,double worker,double hit,doub
   if(status==1){
     source->spawn=uint64_t(spawn);
     source->approach=s.activeIntents.at(uint64_t(actor)).animalRouteRequest;
-    source->firstFallGate=gate;
+    source->flightHome=home;
   }
   return status;
-}
-EMSCRIPTEN_KEEPALIVE int nav_restore_encounter_approach(double session,double worker,double hit,double spawn,
-    double actor,double targetId,double bodyId,int count,double approachX,double approachZ,double entering,double yaw,double phase){
-  return restoreEncounterApproach(session,worker,hit,spawn,actor,targetId,bodyId,count,approachX,approachZ,entering,yaw,phase,std::nullopt);
 }
 struct FarmBirthSavedStrike {
   double attack,clip,duration,remaining;
@@ -6261,13 +6259,6 @@ EMSCRIPTEN_KEEPALIVE int nav_farm_birth_restored_home_request(double session,dou
   birth->restoredHomeStrike={uint64_t(attack),uint64_t(strikeTicket)};
  }
  return result;
-}
-extern "C" EMSCRIPTEN_KEEPALIVE int nav_restore_gated_first_fall_approach(double session,double worker,double hit,double spawn,
-    double actor,double targetId,double bodyId,int count,double approachX,double approachZ,double entering,double yaw,double phase,
-    double gate,double village,double homeX,double homeZ){
-  if(!integer(gate)||!integer(village)||!coordinate(homeX)||!coordinate(homeZ))return -1;
-  return restoreEncounterApproach(session,worker,hit,spawn,actor,targetId,bodyId,count,approachX,approachZ,entering,yaw,phase,
-    RestoredFallGate{uint64_t(gate),uint64_t(village),homeX,homeZ});
 }
 // A live birth publishes the initial resource request without an executable route.
 EMSCRIPTEN_KEEPALIVE int nav_animal_plan_center_birth(double session,double actor,double targetId,double bodyId,

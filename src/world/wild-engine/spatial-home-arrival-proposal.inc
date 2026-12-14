@@ -68,8 +68,9 @@ EMSCRIPTEN_KEEPALIVE int nav_home_arrival_proposal_commit_bound(double session,d
    d.source->centerFlight.animal->gateFlightHome==request?d.source:nullptr;
  const auto recovery=request?request->recoveryHit:0;
  const auto flightRecovery=request?request->flightRecoveryHit:0;
- const auto* restoredPeer=flightRecovery?restoredGatedHomePeer(s,*request):nullptr;
- const bool restoredFall=restoredPeer&&restoredPeer->animalRouteBinding->source==d.source->centerFlight.animal;
+ // Home owns the admitted source. The animal may have finished it before this arrival.
+ const auto* restored=flightRecovery?restoredFlightMember(s,*request):nullptr;
+ const bool restoredFall=restored&&restored->approach&&restored->approach==d.source->centerFlight.animal;
  if(flightRecovery&&!restoredFall&&(coldRecoveredFlightHome(*request)?!coldRecoveredFlightRetirement(s,d):
     !s.homeEncounterImpact||!s.homeEncounterImpact->recovered||s.homeEncounterImpact->worker!=request->actor||
     s.homeEncounterImpact->workerBody!=request->body||s.homeEncounterImpact->spawn!=request->raidSpawnSequence||s.homeEncounterImpact->hit!=flightRecovery)){
