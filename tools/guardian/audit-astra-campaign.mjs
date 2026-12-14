@@ -11,7 +11,7 @@ import { centerFootprint } from "../../src/world/centers.js";
 import { wallStroke } from "../../src/world/wall-layout.js";
 import { affordableOpening } from "../native-campaign-protocol.mjs";
 import { savedNativeAuthorityOptions } from "../../src/simulation/native-authority-checkpoint.js";
-import { chooseGuardianAttack, chooseAwakening, createMechanicsTracker, campaignResultKind } from "./campaign-mechanics.mjs";
+import { campaignReserve, dawnCrew, desiredCrew, chooseGuardianAttack, chooseAwakening, createMechanicsTracker, campaignResultKind } from "./campaign-mechanics.mjs";
 // The same production Worker drives fresh play and resume. No Game.tick, visual
 // acknowledgements, seeded charges or direct mutation of a live world.
 const output = resolve(process.env.WG_CAMPAIGN_OUTPUT ?? `.cache/astra-campaign/${Date.now()}`);
@@ -88,7 +88,8 @@ try {
   if (!Number.isSafeInteger(maxAdvances) || maxAdvances < 1) throw new Error("Invalid advance limit");
   for (let i = 0; i < maxAdvances && !state.result; i++) {
     if (state.pauses.includes("hiring")) {
-      staff = Math.max(1, Math.min(Math.ceil(state.plants.filter((p2) => p2.alive).length / 6), Math.floor(money() / 30)));
+      staff = dawnCrew(state, money());
+      if (!staff) throw Error('Unaffordable hiring pause at dawn');
       const hired = await run({ kind: "hire", id: "campaign-hire-" + seq, selection: { olderFemale: staff } });
       if (!hired.events.some(e => e.type === "HiringConfirmed")) throw Error("Dawn hiring failed: " + hired.rejection);
       continue;
@@ -110,10 +111,10 @@ try {
       } else console.log("CHECKPOINT", JSON.stringify({ elapsed: state.elapsed, saved: false, reason: saved.reason }));
     }
     if (!state.raid && state.time < 280 && permission(state, "plant")) {
-      const desired = Math.max(1, Math.ceil(state.plants.filter((p2) => p2.alive).length / 6)), extra = desired - staff, center = state.structures.find((c) => c.kind === "center" && c.status === "intact");
+      const desired = desiredCrew(state), extra = desired - staff, center = state.structures.find((c) => c.kind === "center" && c.status === "intact");
       if (extra > 0 && center) {
         const selection = { olderFemale: extra }, cost = Number(hiringCost(selection, { time: state.time }));
-        if (money() >= cost + desired * 30) {
+        if (money() >= cost + campaignReserve(state, desired)) {
           const hire = await run({ kind: "hireAdditional", id: "campaign-extra-" + seq, selection, centerId: center.id });
           if (hire.events.some((e) => e.type === "HiringConfirmed")) staff += extra;
         }
@@ -122,7 +123,7 @@ try {
     if (!state.raid && state.time < 280 && permission(state, "plant")) {
       const species = state.day >= 10 && money() > 1e3 ? ["mijo", "girasol", "sorgo", "maiz", "batata", "algodon", "yuca", "platano"][plantedSequence % 8] : "mijo";
       const price = Number(cropSpec(species).plant_cost);
-      if (money() >= staff * 30 + price) {
+      if (money() >= campaignReserve(state, staff, 1) + price) {
         let bought = false;
         for (const source of state.plants.filter((p2) => p2.alive && p2.blessing)) {
           for (const [dx, dz] of [[1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5], [1.4, 1.4], [-1.4, 1.4], [1.4, -1.4], [-1.4, -1.4]]) {
@@ -152,7 +153,7 @@ try {
         if (previousBounds) bounds = [Math.min(bounds[0], previousBounds[0]), Math.min(bounds[1], previousBounds[1]), Math.max(bounds[2], previousBounds[2]), Math.max(bounds[3], previousBounds[3])];
         let [x0, z0, x1, z1] = bounds, points = [[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]], options = { smooth: false, snap: false };
         let slots = wallStroke(points, state.structures, options);
-        if (slots.length && money() >= staff * 30 + slots.length * Number(wallSpec("zarzas").cost)) {
+        if (slots.length && money() >= campaignReserve(state, staff) + slots.length * Number(wallSpec("zarzas").cost)) {
           let order = await run({ kind: "buildWallChain", id: "campaign-wall-" + seq, material: "zarzas", points, options });
           if (order.value) previousBounds = bounds;
         }

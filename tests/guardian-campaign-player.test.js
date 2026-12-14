@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {openCampaignWorker} from '../tools/guardian/campaign-worker.mjs';
-import {chooseGuardianAttack,chooseAwakening,createMechanicsTracker,campaignResultKind} from '../tools/guardian/campaign-mechanics.mjs';
+import {campaignReserve,dawnCrew,desiredCrew,chooseGuardianAttack,chooseAwakening,createMechanicsTracker,campaignResultKind} from '../tools/guardian/campaign-mechanics.mjs';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {previewSpell} from '../src/simulation/game.js';
 import {ATTACK} from '../src/simulation/guardian-combat.js';
@@ -11,6 +11,19 @@ import {AWAKENINGS} from '../src/simulation/awakening-config.js';
 import {validateAwakenings} from '../src/simulation/awakenings.js';
 
 const read=name=>JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/'+name+'.json.gz',import.meta.url))));
+test('campaign player protects the projected wage bill and budgets for a day with no deliveries',()=>{
+ const state={plants:Array.from({length:69},()=>({alive:true})),structures:[{kind:'center',status:'intact'}],crates:[]};
+ assert.equal(desiredCrew(state),12);
+ assert.equal(dawnCrew(state,122),3);
+ assert.equal(dawnCrew(state,32),1);
+ assert.equal(dawnCrew(state,29),0);
+ assert.equal(campaignReserve(state,4),360);
+ for(const p of state.plants.slice(6))p.alive=false;
+ assert.equal(campaignReserve(state,1),30);
+ assert.equal(campaignReserve(state,1,1),60);
+ assert.equal(campaignReserve(state,3,1),90);
+ assert.equal(dawnCrew(state,900),1);
+});
 async function player(t,save){
  const worker=await openCampaignWorker({...savedNativeAuthorityOptions(JSON.stringify(save)),nativeWorkerLifecycle:true,authoredCenterTemplates:true});
  t.after(()=>worker.dispose());
