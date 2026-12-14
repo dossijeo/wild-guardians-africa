@@ -6398,7 +6398,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     if(!declare)return status===1;
     if(status===-4)return null;
     if(status!==1)throw Error('Native waiting Task Home source changed');
-    const request=nativeHomeRequestReference(actor);
+    const request=nativeHomeRequestReference(actor)??nativeHomeDeclarationReference(actor);
     if(!request)throw Error('Native waiting Task lost its Home declaration');
     return request;
   };

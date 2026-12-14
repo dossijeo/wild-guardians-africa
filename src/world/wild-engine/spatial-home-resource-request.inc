@@ -448,15 +448,22 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_restored_waiting_task_home(double actor,doub
   const auto worker=s.workers.find(intent.actor);const auto task=s.tasks.find(intent.task);SpatialBodyView body;
   if(worker==s.workers.end()||task==s.tasks.end()||task->second.assigned!=intent.actor||task->second.target!=intent.target||
      task->second.center!=worker->second.center||worker->second.eligible||worker->second.actionActive||worker->second.inactiveSequence||
-     !worker->second.bodyBound||!worker->second.body||!spatialReadBody(worker->second.body,body)||body.kind!=0||
-     !(body.flags&1)||(body.flags&2)||body.x!=x||body.z!=z||worker->second.x!=x||worker->second.z!=z||
-     s.reservedBodies.count(worker->second.body)||s.suspendedBodies.count(worker->second.body))return -2;
+     worker->second.x!=x||worker->second.z!=z)return -2;
+  // Only an unbound Farm entrance can lend a bodyless pose to a Task.
+  // Its lease and pending route were validated above. Preserve the original
+  // request until physical admission, never an executable body with id zero.
+  const auto* entrance=intent.heldIdleTaskSource&&!intent.heldIdleTaskSource->body?intent.heldIdleTaskSource.get():nullptr;
+  if(!entrance&&(!worker->second.bodyBound||!worker->second.body||!spatialReadBody(worker->second.body,body)||body.kind!=0||
+     !(body.flags&1)||(body.flags&2)||body.x!=x||body.z!=z||
+     s.reservedBodies.count(worker->second.body)||s.suspendedBodies.count(worker->second.body)))return -2;
   if(!declare)return 1;
   if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -4;
   auto request=std::make_shared<NativeHomeResourceRequest>();
   request->actor=intent.actor;request->session=s.session;request->village=uint64_t(village);
   request->homeX=homeX;request->homeZ=homeZ;request->at=s.effectiveTime;
-  request->body=worker->second.body;request->radius=body.r;request->profile=intent.profile;request->bodyFlags=body.flags;
+  request->profile=intent.profile;
+  if(entrance)request->farmRequestSourceSequence=entrance->sequence;
+  else {request->body=worker->second.body;request->radius=body.r;request->bodyFlags=body.flags;}
   request->x=x;request->z=z;request->yaw=yaw;request->runPhase=run;request->walkPhase=walk;
   request->carryPhase=carry;request->runRemaining=remaining;
   task->second.assigned=0;

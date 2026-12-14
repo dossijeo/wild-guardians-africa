@@ -35,3 +35,36 @@ test('a pending arrival and a terrain change can share the same logical instant 
  assert(later.elapsed>state.elapsed);
  assert.equal(later.events.filter(e=>e.type==='CropPlaced'&&e.commandId===plant.id).length,1);
 });
+
+test('an unbound hire returns its provisional task at shift end without borrowing a body',{timeout:150000},async t=>{
+ const snapshot=gunzipSync(readFileSync(new URL('./fixtures/sabana712-shift-busy-arrival.json.gz',import.meta.url))).toString();
+ const worker=await openCampaignWorker(savedNativeAuthorityOptions(snapshot));
+ t.after(()=>worker.dispose());
+ const run=async command=>JSON.parse((await worker.submit(command)).snapshot);
+ const step={kind:'advance',seconds:.1,steps:10,nightFastForward:true};
+ let state=await run({kind:'snapshot'});
+ const peers=new Set(state.workers.map(w=>w.id));
+ for(let i=0;i<25;i++)state=await run(step);
+ state=await run({kind:'hireAdditional',id:'extra',selection:{olderFemale:1},centerId:'structure-2'});
+ const arrival=state.workers.find(w=>!peers.has(w.id));
+ assert.equal(arrival.nativeRouteAdmission,'pending-farm-arrival-resources');
+ const current=()=>state.workers.find(w=>w.id===arrival.id);
+ for(let i=0;i<34;i++)state=await run(step);
+ const task=current().taskId;
+ assert(task);
+ assert.equal(state.tasks.find(t=>t.id===task)?.workerId,arrival.id);
+ assert.equal(current().nativeRouteAdmission,'pending-resources');
+ assert.equal(current().x,arrival.x);
+ assert.equal(current().z,arrival.z);
+ state=await run(step);
+ assert.equal(current().taskId,null);
+ assert(!state.tasks.some(t=>t.workerId===arrival.id));
+ assert.equal(current().nativeRouteAdmission,'pending-home-resources');
+ assert.equal(current().x,arrival.x);
+ assert.equal(current().z,arrival.z);
+ for(let i=0;i<30&&current().status!=='home';i++)state=await run(step);
+ assert.equal(current().status,'home');
+ assert.equal(state.workers.length,peers.size+1);
+ assert(state.workers.every(w=>peers.has(w.id)||w.id===arrival.id));
+ await run({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true});
+});
