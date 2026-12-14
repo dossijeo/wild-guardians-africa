@@ -2571,9 +2571,11 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
       if(wait?.bodyId===held.bodyId&&wait.at===held.poseAt&&wait.x===animal.x&&wait.z===animal.z&&
          wait.yaw===animal.heading&&wait.phase===animal.motionPhase&&wait.exitX===animal.exit?.x&&wait.exitZ===animal.exit?.z)return wait;
     }
-    if(state!==owningState||liveAnimalWave?.raid!==state.raid||!nativeShelteredPressureWave(state)||
-       !animal||!(['entering','waiting'].includes(animal.status)||nativeWaveWaitRetreatWitness(state,animal))||
+    if(state!==owningState||liveAnimalWave?.raid!==state.raid||!animal||
        animal.targetId||animal.reservation||animal.path)return null;
+    if(animal.status==='entering'||animal.status==='waiting'){
+      if(!nativeShelteredPressureWave(state))return null;
+    }else if(!nativeWaveWaitRetreatWitness(state,animal))return null;
     const wait=readNativeAnimalWaveWait(animal.id);
     return wait&&wait.event===liveAnimalWave.cohort.raidSpawnSequence&&wait.x===animal.x&&wait.z===animal.z&&
       wait.radius===animal.radius&&wait.yaw===(animal.heading??0)&&wait.phase===(animal.motionPhase??0)&&

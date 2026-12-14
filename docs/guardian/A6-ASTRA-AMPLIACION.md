@@ -2117,3 +2117,11 @@ Una puerta ya elegida puede abrirse durante la vuelta del trabajador. Para elegi
 Sigue abierto el grupo de regresiones de oleadas densas de `native-pressure-wave-admission`. Hay diferencias de cobertura por selección de otra ruta y rechazos reales en la frontera de derrumbe y en una comprobación de cohorte. Se reprodujeron por separado en la base anterior.
 
 Controles instalados adicionales, 80/80 en ruina de centro, empalizada, escudo, pausa y entrada de oleada, 7/7 Worker sin Draw, 3/3 pthread y build WebGPU Worker. El diagnóstico de W128 reanudado tras la noche 88 llegó a CampaignWon con 2445 ataques verificados y 13 despertares en el acumulado. Terra inició desde cero otro control congelado en 207329012.
+
+### W131 · Evitar censos innecesarios al consultar la espera
+
+En `nativeAnimalWaveWait` se conservan primero las dos retenciones nativas de ruta. A continuación una reserva, un objetivo o un camino bastan para descartar una espera ordinaria. Solo se consulta el perfil de oleada al entrar o esperar. La retirada ya lo valida en su propio testigo.
+
+Contraste local en la partida de 16 participantes de `native-pressure-wave-admission`, caso de cultivos próximos al centro. En una copia privada se ejecutaron ambas funciones sobre los mismos objetos y se compararon sus resultados durante los primeros 35 segundos lógicos. Sin divergencias. Doce cortes desde 3600,01 hasta 3633,02 espaciados al menos 3 s, con 12–15 actores con objetivo. Por corte, nueve pares en orden alterno de cien pasadas completas de 16 consultas, descartando los tres primeros. Mediana de las medianas por grupo con `process.hrtime.bigint`, 53,84 → 4,95 μs de tiempo transcurrido en hilo de CPU. No mide duración de fotograma ni de la partida. Los identificadores y la comparación A/B no entran en producto.
+
+Instalado, 12/12 en dos vistas de ribera, rotación del registro, cola, seis biomas, defensas y Continuar con y sin preparación previa.
