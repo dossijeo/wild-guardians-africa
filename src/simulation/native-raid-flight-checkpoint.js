@@ -133,12 +133,12 @@ export function copyNativeRaidFlightCheckpoint(value){
         !gates.some(row=>row?.id===gateCollapse.gateId&&row.opening===0&&row.reservedByHome===false)):gateCollapse!==undefined)||
     (recovered?!homeRecovery||Object.keys(homeRecovery).length!==3||
       (pendingRecovery?reserved||homePending!==true||homeRecovery.startedAt!==at||homeRecovery.exitRemaining!==RECOVERY_EXIT_SECONDS:!reserved||homePending)||
-      farmStop!==undefined||strike!==undefined||retreat!==undefined||
+      farmStop!==undefined||
       !positive(homeRecovery.firstImpact)||homeRecovery.firstImpact<=spawnSequence||
       !Number.isFinite(homeRecovery.startedAt)||homeRecovery.startedAt<0||homeRecovery.startedAt>at||
       !Number.isFinite(homeRecovery.exitRemaining)||homeRecovery.exitRemaining<0||homeRecovery.exitRemaining>RECOVERY_EXIT_SECONDS||
       Math.abs(homeRecovery.exitRemaining-workerRecoveryExitRemaining(at-homeRecovery.startedAt))>1e-12||
-      gate?.opening!==1||gate.reservedByHome!==false:homeRecovery!==undefined)||
+      gate&&(gate.opening!==1||gate.reservedByHome!==false):homeRecovery!==undefined)||
     (version===1||recovered?gates!==undefined||gate!==undefined&&(!validCheckpointGateOpening(gate)||
       gate.reservedByHome!==undefined&&(gate.reservedByHome!==false||!reserved&&!pendingRecovery)||reserved&&gate.reservedByHome!==false&&gate.opening!==1):
       gate!==undefined||!Array.isArray(gates)||gates.length<(ruined?0:openingVersion||gateSuccessor?1:2)||gates.length>(gateSuccessor?2:1024)||
@@ -213,8 +213,8 @@ export function nativeRaidFlightCheckpointActors(state,marker){
       state.events.some(event=>event.attackId===animal.attackId&&['AnimalLogicalHit','AnimalLogicalMiss'].includes(event.type))||
       animal.x!==Math.fround(animal.approach.x)||animal.z!==Math.fround(animal.approach.z):
       !value.retreat&&!['entering','walking'].includes(animal.status))||value.farmStop&&(state.biome!=='desierto'||animal.status!=='entering'||subject?.purpose!=='center')||
-    worker?.status!=='fleeing'||worker.hits!==(recovery?1:0)||
-    worker.incapacitated||worker.recovery||(recovery?worker.recoveryExitRemaining!==recovery.exitRemaining:worker.recoveryExitRemaining)||worker.fallRemaining||worker.raidReturn||
+    worker?.status!==(worker?.incapacitated?'incapacitated':'fleeing')||worker.hits!==(recovery?worker.incapacitated?2:1:0)||
+    !recovery&&worker.incapacitated||worker.recovery||(recovery?worker.recoveryExitRemaining!==recovery.exitRemaining:worker.recoveryExitRemaining)||worker.fallRemaining||worker.raidReturn||
     worker.taskId||worker.crateId||worker.path!==null||worker.gateWaiting!==(value.farmStop?.waiting??value.homeOpening?.waiting??false)||
     ![undefined,admission].includes(worker.nativeRouteAdmission)||value.homePending&&worker.running!==false||
     worker.id!=='worker-'+value.actorId||
@@ -229,9 +229,8 @@ export function nativeRaidFlightCheckpointActors(state,marker){
       !subject||!strike&&(!approachEnd||approachEnd.x!==Math.fround(animal.approach.x)||approachEnd.z!==Math.fround(animal.approach.z)))||
     spawn?.id!=='event-'+value.spawnSequence||spawn.raidFacts?.daytime!==daytime||spawn.raidFacts.id!==state.raid.id||
     spawn.raidFacts.day!==state.day||spawn.simulationTime>value.at||
-    !spawned||recovery&&(state.biome!=='desierto'||layout.gates[0]?.material!=='zarzas'||
-      subject?.purpose!=='center'||spawned.hitsRemaining!==2||animal.hitsRemaining!==1||animal.hitApplied!==false||
-      animal.attackRemaining!==0||animal.attackId||animal.magicDown||animal.magicStunUntil>value.at||
+    !spawned||recovery&&(!value.retreat&&subject?.purpose!=='center'||
+      animal.magicDown||animal.magicStunUntil>value.at||
       !recoveredFlightImpactMatches(state,worker,animal,spawn,home,{...value,firstImpact:recovery.firstImpact})||
       state.events.find(event=>event.id==='event-'+recovery.firstImpact).simulationTime>recovery.startedAt)||
     state.events.some(event=>event.type==='RaidEnded'&&event.simulationTime>=spawn.simulationTime))

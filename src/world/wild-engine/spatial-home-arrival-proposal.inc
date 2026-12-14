@@ -47,15 +47,6 @@ static RouteSlot* homeArrivalEncounterPeer(IntentState& s,const PendingHomeArriv
     !centerEncounterExecuted(s,*permit,peer->second,route))return nullptr;
  return &route;
 }
-static bool coldRecoveredFlightRetirement(const IntentState& s,const PendingHomeArrivalDraft& arrival){
- const auto& source=arrival.source->centerFlight.animal;
- if(!source||s.homeEncounterImpact||spatial_body_count()!=2)return false;
- const auto peer=s.activeIntents.find(source->actor);
- if(peer==s.activeIntents.end()||peer->second.slot>=s.routeSlots.size()||
-    !executionBindingCoherent(s,source->body,peer->second.slot))return false;
- const auto& route=s.routeSlots[peer->second.slot];
- return route.animalRouteBinding&&route.animalRouteBinding->source==source&&route.animalRouteBinding->flightHome==arrival.source;
-}
 EMSCRIPTEN_KEEPALIVE int nav_home_arrival_proposal_commit_bound(double session,double ticket,double sequence,double time,double clockSequence,double preparedTicket){
  auto& s=state();const auto& p=s.barrierProposal;if(!p.pending||p.kind!=19||!p.homeArrival||!integer(preparedTicket))return -1;
  const int valid=takeWorldMutationBoundary(session,ticket,sequence,time,clockSequence,19);if(valid!=1)return valid;
@@ -71,7 +62,7 @@ EMSCRIPTEN_KEEPALIVE int nav_home_arrival_proposal_commit_bound(double session,d
  // Home owns the admitted source. The animal may have finished it before this arrival.
  const auto* restored=flightRecovery?restoredFlightMember(s,*request):nullptr;
  const bool restoredFall=restored&&restored->approach&&restored->approach==d.source->centerFlight.animal;
- if(flightRecovery&&!restoredFall&&(coldRecoveredFlightHome(*request)?!coldRecoveredFlightRetirement(s,d):
+ if(flightRecovery&&!restoredFall&&(coldRecoveredFlightHome(*request)?!d.source->centerFlight.animal:
     !s.homeEncounterImpact||!s.homeEncounterImpact->recovered||s.homeEncounterImpact->worker!=request->actor||
     s.homeEncounterImpact->workerBody!=request->body||s.homeEncounterImpact->spawn!=request->raidSpawnSequence||s.homeEncounterImpact->hit!=flightRecovery)){
   clearWorldMutationProposal(s.barrierProposal);return -2;

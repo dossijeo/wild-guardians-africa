@@ -2177,7 +2177,7 @@ export function nativeRetreatSubject(state,animal,flightWorker=null,native=null)
 }
 
 export function savedMovingHomeFlightRetreat(state,animal,worker){
- if(!nativeMovingHomeCenterRaid(state,animal)||nativeRaidFlightWorker(state)!==worker||worker?.status!=='fleeing'||
+ if(!nativeCenterAttackCohort(state,worker)||nativeRaidFlightWorker(state)!==worker||worker?.status!==(worker?.incapacitated?'incapacitated':'fleeing')||
     ![undefined,'pending-raid-flight-resources','native-home'].includes(worker.nativeRouteAdmission)||
     !animal.attackId)return null;
  const at=state.events.findLastIndex(event=>event.type==='AnimalLogicalHit'&&event.targetId===worker.centerId&&

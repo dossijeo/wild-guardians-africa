@@ -5695,7 +5695,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_restore_retreat_request(double actor,double 
   const bool encounterWorker=encounter&&
      nav_restored_encounter_worker_current(double(encounter->actor),double(encounter->hit))==1;
   std::shared_ptr<const NativeHomeResourceRequest> restoredHome;
-  if(!encounterWorker&&separatedCenterFlightBiome(spatial_world_biome())&&s.activeIntents.size()==2&&spatial_body_count()==2){
+  if(!encounterWorker&&s.activeIntents.size()==2&&spatial_body_count()==2){
     for(const auto& [peer,intent]:s.activeIntents)if(peer!=uint64_t(actor)&&intent.homeRequest&&
        !intent.homeRequest->restoredHomePath.empty()&&movingHomeFlightSource(*intent.homeRequest)&&
        intent.homeRequest->body!=uint64_t(bodyId)&&nativeHomeRequestBodyCurrent(s,intent))restoredHome=intent.homeRequest;

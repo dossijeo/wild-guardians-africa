@@ -1626,19 +1626,17 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
    }
    const request=home.binding.reference.sourceRequest;
    if(request?.flightRecoveryHit){
-    const [approach]=game.raid.animals,[gate]=gates;
+    const [approach]=game.raid.animals;
     const spawn=game.events.findLast(event=>event.type==='RaidSpawned');
     const start=home.binding.reference.worldBoundary.effectiveTime;
-    if(game.biome!=='desierto'||gates.length!==1||movingGates.length||gate.material!=='zarzas'||gate.gateOpen!==1||
-       strike||home.binding.gateIds.length||animal.binding.reference.purpose!=='center'||
-       !['entering','walking'].includes(approach.status)||approach.hitsRemaining!==1||approach.hitApplied!==false||
-       approach.attackRemaining!==0||approach.attackId||
+    if(movingGates.length||gates.some(g=>g.gateOpen!==1)||home.binding.gateIds.length||
+       !['center','retreat'].includes(animal.binding.reference.purpose)||
        spawn?.id!=='event-'+request.raidSpawnSequence||!flightRecoveryHomeCurrent(game,worker,request,game.elapsed-start)||
        !recoveredFlightImpactMatches(game,worker,approach,spawn,request.home,{actorId:request.actorId,villageId:worker.villageId,
         spawnSequence:request.raidSpawnSequence,firstImpact:request.flightRecoveryHit}))return null;
     const previous=savedFlight?.marker.homeRecovery;
     const startedAt=previous?.firstImpact===request.flightRecoveryHit?previous.startedAt:start;
-    return {home,gates,gateIds:[],homeRecovery:{firstImpact:request.flightRecoveryHit,startedAt,exitRemaining:worker.recoveryExitRemaining}};
+    return {home,gates,gateIds:[],strike,homeRecovery:{firstImpact:request.flightRecoveryHit,startedAt,exitRemaining:worker.recoveryExitRemaining}};
    }
    const handle=home.nativeRoute.routeHandle,gateIds=[],motors=[];
    for(const id of home.binding.gateIds){
@@ -5713,7 +5711,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
            throw Error('Farm birth return requires its native Farm before advancing');
          return runSteps(first);
        });
-       if(savedFlight?.marker.strike&&restoredAnimal&&planner.nativeAnimalCropState(restoredAnimal.id)?.mode===5){stepsExecuted=0;return;}
+       if(savedFlight?.marker.strike&&restoredAnimal&&planner.nativeAnimalCropState(restoredAnimal.id)?.mode===5){
+         if(presentation!=='none'||game.pauses.length){stepsExecuted=0;return;}
+         return nativeProduction.wake().then(result=>{
+           if(result?.status!=='committed')throw Error('Saved flight lost its active strike');
+           return runSteps(first);
+         });
+       }
        const restoredMotion=restoredAnimal&&planner.nativeAnimalCropState(restoredAnimal.id);
        const wallStrike=restoredMotion?.mode===5&&restoredMotion.purpose==='wall';
        const gateRetreat=restoredMotion?.mode===1&&restoredMotion.retreat&&nativePalisadeTerminalGate(game,restoredAnimal);

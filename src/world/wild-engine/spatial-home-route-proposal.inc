@@ -256,14 +256,8 @@ static int stageHomeRoute(double actor,double session,double sourceSequence,cons
   }
   d.homeOpeningCut=*openingCut;
  }
- if(d.homeRequestSource&&d.homeRequestSource->flightRecoveryHit){
-  if(coldRecoveredFlightHome(*d.homeRequestSource)){
-   if(s.gates.size()!=1||!d.route.gateReservations.empty()||!gateStaticProofCurrent(s))return -2;
-   const auto& gate=s.gates.begin()->second;
-   if(!gate.mesh||gate.mesh->id!=1||gate.status!=0||!gate.defined||gate.target!=1||
-      !gate.crossings.empty()||gateMotionPending(gate,s.effectiveTime)||gateOpening(gate,s.effectiveTime)!=1)return -2;
-  }else if(!proveRecoveredFlightHome(s,d))return 0;
- }
+ if(d.homeRequestSource&&d.homeRequestSource->flightRecoveryHit&&!coldRecoveredFlightHome(*d.homeRequestSource)&&
+    !proveRecoveredFlightHome(s,d))return 0;
  result=stageWorldMutationBoundary(nullptr,0);if(result!=1)return result;
  auto& p=s.barrierProposal;p.kind=18;captureNativeMotionRows(d,saved?std::optional<double>{p.at}:std::nullopt);const auto& route=d.route;
  const auto cut=saved?sampleRouteTiming(route,p.at):std::array<double,18>{};

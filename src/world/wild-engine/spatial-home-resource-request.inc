@@ -75,7 +75,6 @@ extern "C" EMSCRIPTEN_KEEPALIVE int nav_intent_restore_recovered_flight_home(dou
     double village,double homeX,double homeZ,double yaw,double run,double walk,double carry,double budget,int count,double exitRemaining){
  if(!integer(event)||!integer(hit)||hit<=event||!std::isfinite(exitRemaining)||exitRemaining<0||exitRemaining>.24||
     count<0||(count==0&&exitRemaining!=.24))return -1;
- if(spatial_world_biome()!=1)return -4;
  return restoreRaidFlightHome(actor,event,village,homeX,homeZ,yaw,run,walk,carry,budget,count,uint64_t(hit),exitRemaining);
 }
 static bool snapshotHomeRequest(IntentState& s,const NativeHomeResourceRequest* r){

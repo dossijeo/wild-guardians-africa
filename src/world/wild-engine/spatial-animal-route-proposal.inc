@@ -39,7 +39,7 @@ static bool finishedCenterFlightSource(const IntentState& s,const NativeAnimalRo
  const bool gateSuccessor=h&&h->gateSource&&q.gateFlightHome&&q.gateFlightHome==h->gateSource->gateFlightHome&&
    q.attackGate==h->target&&q.attackGateMechanism==h->gateSource->attackGateMechanism&&
    ((q.target==h->target&&q.center==h->center)||(!q.target&&!q.center));
- const bool flightRetreat=separatedCenterFlightBiome(biome)&&!q.target&&!q.center&&h&&h->target&&h->target==h->center;
+ const bool flightRetreat=!q.target&&!q.center&&h&&h->target&&h->target==h->center;
  return home&&h&&h->flightHome.get()==home&&h->session==s.session&&h->actor==q.actor&&h->body==q.body&&
    h->at<=q.at&&h->x==q.x&&h->z==q.z&&h->radius==q.radius&&h->yaw==q.heading&&h->phase==q.phase&&
    (q.attackCenter||flightCrop||flightRetreat||gateSuccessor)&&!q.entering;
@@ -932,7 +932,7 @@ EMSCRIPTEN_KEEPALIVE int nav_center_flight_animal_ready(double worker,double ani
   return s.effectiveTime>=clearance.readyAt?1:0;
  }
  if(spatial_body_count()!=2||!finishedCenterFlightSource(s,*q,&home))return -1;
- const auto& crop=s.routeSlots[a->second.slot];const double reach=q->radius+std::max(1.1,homeRoute.radius);
+ const auto& crop=s.routeSlots[a->second.slot];const double reach=q->radius+(a->second.retreat?homeRoute.radius:std::max(1.1,homeRoute.radius));
  return centerFlightClearAt(homeRoute,crop,{q->x,q->z},reach,s.effectiveTime)<=s.effectiveTime?1:0;
 }
 EMSCRIPTEN_KEEPALIVE double nav_qa_wall_ready_at(double worker,double animal){
@@ -972,7 +972,7 @@ EMSCRIPTEN_KEEPALIVE int nav_flight_crop_proposal_clear(double session,double ti
   return farmBirthFlightRouteClear(s,p.home->route,wi.homeRequest.get(),birth->animalBody)?1:0;
  const auto& routeRequest=ai.animalRouteRequest;
  const auto restoredRetreat=routeRequest?routeRequest->restoredFlightHome:nullptr;
- const bool retreat=separated&&ai.retreat&&(p.kind==26||restoredRetreat);
+ const bool retreat=ai.retreat&&(p.kind==26||restoredRetreat);
  if(ai.retreat&&!retreat)return -2;
  const int mode=nav_animal_crop_state(animal);
  const auto& restored=ai.restoredAnimalStrike;
@@ -996,23 +996,18 @@ EMSCRIPTEN_KEEPALIVE int nav_flight_crop_proposal_clear(double session,double ti
  if(separated&&!movingHomeFlightSource(*source))return -2;
  ReservationPath home{hr,source->x,source->z};
  // Game.updateWorkerEncounters includes the frontal-attack radius as well as collision.
- const double reach=s.animalCropState[8]+std::max(1.1,source->radius);
+ const double reach=s.animalCropState[8]+(retreat||source->incapacitated?source->radius:std::max(1.1,source->radius));
  if(p.kind==18){
   if(!p.home||p.home->homeRequestSource!=source||p.home->route.actor!=wi.actor||p.home->body!=source->body)return -2;
   home.route=&p.home->route;
-  if(separated&&!scopedGateFlight){
+  if(separated&&!restoredRetreat&&!scopedGateFlight){
    if(mode==5?restored->flightHome!=source:mode!=1||!animalRouteRequestCurrent(s,ai))return -2;
    if(!separatedFlightRoutes(home,crop,reach))return 0;
    p.home->centerFlight={mode==5?restored->source:ai.animalRouteRequest,s.effectiveTime};
    return 1;
   }
-  if(source->flightRecoveryHit){
-   if(!coldRecoveredFlightHome(*source))return mode==2&&p.home->centerFlight.animal&&p.home->centerFlight.readyAt==s.effectiveTime?1:0;
-   if(mode!=1||!center||!ar||!animalRouteRequestCurrent(s,ai)||!p.home->route.gateReservations.empty())return -2;
-   if(!separatedFlightRoutes(home,crop,reach))return 0;
-   p.home->centerFlight={ai.animalRouteRequest,s.effectiveTime};
-   return 1;
-  }
+  if(source->flightRecoveryHit&&!coldRecoveredFlightHome(*source))
+   return mode==2&&p.home->centerFlight.animal&&p.home->centerFlight.readyAt==s.effectiveTime?1:0;
   if(mode==5){
    if((!center&&!carryCrop)||restored->flightHome!=source)return -2;
    double contact;
@@ -1020,7 +1015,7 @@ EMSCRIPTEN_KEEPALIVE int nav_flight_crop_proposal_clear(double session,double ti
    p.home->centerFlight={restored->source,s.effectiveTime};
    return 1;
   }
-  if((center||carryCrop||scopedGateFlight)&&mode==1){
+  if((center||carryCrop||scopedGateFlight||restoredRetreat)&&mode==1){
    if(!ai.animalRouteRequest||!animalRouteRequestCurrent(s,ai))return -2;
    // Only Home can acquire now. The animal is stationary until its own GO.
    double contact;
@@ -1034,9 +1029,10 @@ EMSCRIPTEN_KEEPALIVE int nav_flight_crop_proposal_clear(double session,double ti
   if((separated||carryCrop||scopedGateFlight)&&!hr)return -2;
   crop.route=&p.animalRoute->route;
   if(retreat){
-   if(!routeRequest||(restoredRetreat?hr->homeBinding->centerFlight.animal!=routeRequest:
+   if(!hr||!routeRequest||(restoredRetreat?hr->homeBinding->centerFlight.animal!=routeRequest:
        !finishedCenterFlightSource(s,*routeRequest,hr->homeBinding.get())))return -2;
-   if(!separatedFlightRoutes(home,crop,reach))return 0;
+   double contact;
+   if(!separatedFlightRoutes(home,crop,reach)&&reservationConflict(home,crop,reach,s.effectiveTime,contact))return 0;
    p.animalRoute->animalFlightHome=hr->homeBinding;
    return 1;
   }
