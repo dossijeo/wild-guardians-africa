@@ -1500,3 +1500,11 @@ Prueba nueva en `tests/native-simulation-without-draw.test.js`, guardado `sabana
 Wild Engine vuelve a consultar los puntos de servicio de la misma tarea solo si su destino provisional está obstruido o falla la prueba temporal. Cada alternativa necesita camino, barrido y las mismas reservas de puertas. Sin alternativa conserva el rechazo. El ensayo pasó a siete riegos de cuatro trabajadores. No garantiza que toda distribución tenga salida.
 
 Regresión Node 20.19 con `--test --test-concurrency=1` sobre native-task-start-traffic, native-simulation-without-draw, native-idle-home y guardian-campaign-player, 67/67. En pthread también pasaron los tres controles de entrada compartida, cambio de turno y riego. SHA-256 standalone `ac45168f0342caf6ed7545ad16b72b25bacf9e812994f45da72bd8f33b5628bf`, pthread `539e8cb860b6677d5b952d5ed0c8aa99a08ecfe5d1ffbdc102c6cc08014b2c0d`. Cargador y worker sin cambios.
+
+### W67b. El cultivo bendecido que sobrevive al primer golpe conserva al atacante
+
+Terra continuó el censo de Sabana 712 con una política de diagnóstico que deja actuar a las oleadas múltiples sin lanzar escudo ni ataque contra ellas. Parte de las primeras cinco noches con los 20 impactos del guardián. Al amanecer del día 8 se emitió `AwakeningReady` tras pasar de 97,262457 a 100 y se consumió la carga con `campaign-bless-3920` sobre el mijo plant-1857. Quedaron progreso cero y una aplicación de ordinal 1. No se inyectaron puntos.
+
+`tests/fixtures/sabana712-blessed-millet.json.gz` conserva la partida de t4700,26256. A t4707,38256, attack-4566 dejó la planta viva con un daño de dos. El puente solo reconocía un golpe con escudo y el siguiente paso rechazaba al actor. Ahora reconoce además el impacto agrícola central confirmado con el mismo atacante, ataque, destino, hora y contador sobre el cultivo vivo. La segunda acción consumió el punto restante a t4710,78256. Hubo un aviso de amenaza y una destrucción, sin duplicados. Terra alcanzó el límite diagnóstico de diez noches. La campaña completa con defensa activa en las oleadas sigue abierta.
+
+El control nuevo en guardian-campaign-player falló antes y pasó después. Node 20.19, `--test --test-concurrency=1` sobre guardian-campaign-player, awakenings, awakening-authority-outcome y native-awakening-task-handoff, 24/24.

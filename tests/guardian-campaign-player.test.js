@@ -139,3 +139,25 @@ test('campaign agricultural picks keep the same target from preview to commit, e
   assert.equal((await p.run(order)).value,false);
  }
 });
+
+test('a live crop keeps its native attacker after surviving a direct hit, without a shield',async t=>{
+ const p=await player(t,read('sabana712-blessed-millet'));
+ const plant=()=>p.state.plants.find(row=>row.id==='plant-1857');
+ assert.equal(plant().blessing.ordinal,1);
+ assert.equal(plant().attackHitPoints,2);
+ const events=[];
+ for(let i=0;i<30&&plant()?.alive;i++){
+  const result=await p.run({kind:'advance',seconds:.1,steps:10,nightFastForward:false});
+  events.push(...result.events);
+ }
+ const hits=events.filter(e=>e.type==='CropHit'&&e.targetId==='plant-1857');
+ assert.deepEqual(hits.map(e=>[e.before,e.after,e.destroyed]),[[0,1,false],[1,2,true]]);
+ assert.equal(new Set(hits.map(e=>e.attackId)).size,2);
+ for(const hit of hits){
+  const logical=events.filter(e=>e.type==='AnimalLogicalHit'&&e.attackId===hit.attackId);
+  assert.equal(logical.length,1);
+  assert.equal(logical[0].presentation.shield,null);
+ }
+ assert.equal(events.filter(e=>e.type==='BlessingThreatened').length,1);
+ assert.equal(events.filter(e=>e.type==='BlessingDestroyed').length,1);
+});
