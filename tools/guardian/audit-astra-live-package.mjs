@@ -1,0 +1,98 @@
+// Exercise the compiled WebGPU Worker application as shipped. Only the
+// optional stored slot is seeded. The game and its Workers are unmodified.
+import {preview} from 'vite';
+import {createRequire} from 'node:module';
+import {resolve} from 'node:path';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import assert from 'node:assert/strict';
+const {chromium}=createRequire(import.meta.url)(resolve(process.env.PLAYWRIGHT_CORE??'.cache/microevent-qa/node_modules/playwright-core'));
+const [dir,fixture]=process.argv.slice(2);
+if(!dir)throw Error('Pass an existing Vite build directory and optionally the save fixture name');
+const outDir=resolve(dir);
+readFileSync(resolve(outDir,'index.html'));
+const server=await preview({build:{outDir},preview:{host:'127.0.0.1',port:5377,strictPort:true}});
+let browser,page;
+try{
+ browser=await chromium.launch({channel:'msedge',headless:true,args:['--enable-unsafe-webgpu']});
+ page=await browser.newPage({viewport:{width:1280,height:800},reducedMotion:'reduce'});
+ const errors=[],workers=new Set();
+ page.on('worker',worker=>workers.add(new URL(worker.url()).pathname));
+ page.on('pageerror',error=>{errors.push(error.message.slice(0,320));console.log('pageerror',errors.at(-1));});
+ page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))console.log('response',r.status(),r.url());});
+ page.on('console',m=>{if(m.type()==='error'&&!m.location().url.endsWith('favicon.ico'))console.log('console',m.text().slice(0,320));});
+ await page.goto(server.resolvedUrls.local[0],{waitUntil:'domcontentloaded'});
+ let seed;
+ const menu=page.frameLocator('#native-menu');
+ if(fixture){
+  const text=gunzipSync(readFileSync('tests/fixtures/'+fixture+'.json.gz')).toString(),{slotId}=JSON.parse(text);
+  seed=JSON.parse(text);
+  await page.evaluate(({slotId,text})=>new Promise((resolve,reject)=>{
+   const open=indexedDB.open('wild-guardians-saves',1);
+   open.onupgradeneeded=()=>open.result.createObjectStore('slots',{keyPath:'slotId'});
+   open.onerror=()=>reject(open.error);
+   open.onsuccess=()=>{
+    const db=open.result,tx=db.transaction('slots','readwrite');
+    tx.objectStore('slots').put({slotId,primary:text});
+    tx.onabort=()=>reject(tx.error);
+    tx.oncomplete=()=>{db.close();resolve();};
+   };
+  }),{slotId,text});
+  await menu.locator('#hot-continue').click({timeout:50000});
+  await menu.locator('[data-production-save="'+slotId+'"]').click({timeout:40000});
+ }else{
+  await menu.locator('#hot-new').click({timeout:50000});
+  const selector=menu.frameLocator('#panel iframe');
+  await selector.locator('#confirmButton[aria-label]').waitFor({state:'visible',timeout:40000});
+  const readStep=()=>selector.locator('#app').evaluate(el=>({step:el.dataset.step,ready:!!el.ownerDocument.defaultView.WildGuardiansNewGameMenu}));
+  console.log('biome',await readStep());
+  await selector.locator('#confirmButton').press('Enter');
+  console.log('culture',await readStep());
+  await selector.locator('#app[data-step="culture"] #confirmButton').press('Enter',{timeout:20000});
+ }
+ console.log('menu accepted');
+ const end=Date.now()+150000;
+ let prior='';
+ for(;;){
+  const progress=await page.evaluate(()=>({
+   busy:document.querySelector('#stage')?.getAttribute('aria-busy'),menu:!!document.querySelector('#native-menu'),
+   canvas:document.querySelectorAll('canvas.qa-webgpu-world').length,
+   text:document.body.innerText.trim().slice(0,120)
+  }));
+  const key=JSON.stringify(progress);
+  if(key!==prior){console.log('progress',key);prior=key;}
+  if(progress.canvas===1&&progress.busy==='false')break;
+  if(errors.length||Date.now()>end||progress.menu&&Date.now()>end-135000)throw Error('World did not open. Workers '+[...workers].join(','));
+  await page.waitForTimeout(1000);
+ }
+ const canvasCount=await page.locator('canvas.qa-webgpu-world').count();
+ assert.equal(canvasCount,1);
+ console.log('ready',JSON.stringify({fixture,canvasCount,errors,workers:[...workers].filter(w=>w.startsWith('/assets/'))}));
+ for(const prefix of ['simulation-authority-worker','webgpu-draw-worker','webgpu-world-worker'])assert.ok([...workers].some(w=>w.startsWith('/assets/'+prefix+'-')),prefix);
+ await page.locator('#menuButton').click({timeout:20000});
+ await page.locator('#modal #exit').click({timeout:12000});
+ await menu.locator('#hot-continue').click({timeout:55000});
+ const slot=await menu.locator('[data-production-save]').first().getAttribute('data-production-save',{timeout:15000});
+ const saved=await page.evaluate(slot=>new Promise((resolve,reject)=>{
+  const open=indexedDB.open('wild-guardians-saves',1);
+  open.onerror=()=>reject(open.error);
+  open.onsuccess=()=>{
+   const db=open.result,tx=db.transaction('slots'),req=tx.objectStore('slots').get(slot);
+   req.onsuccess=()=>{
+    const state=JSON.parse(req.result.primary);
+    resolve({biome:state.biome,elapsed:state.elapsed,world:state.wildEngineWorldVersion,checkpoint:state.workerNativeAuthorityCheckpoint?.version});
+   };
+   tx.onabort=()=>reject(tx.error);
+   tx.oncomplete=()=>db.close();
+  };
+ }),slot);
+ if(seed){assert.equal(slot,seed.slotId);assert.equal(saved.biome,seed.biome);assert.ok(saved.elapsed>seed.elapsed);}
+ assert.equal(saved.world,1);
+ assert.ok(saved.checkpoint);
+ assert.deepEqual(errors,[]);
+ assert.equal(await page.locator('canvas.qa-webgpu-world').count(),0);
+ console.log('passed',JSON.stringify({fixture:fixture??'new',saved,errors}));
+}catch(error){
+ if(page)console.log('state',await page.evaluate(()=>({text:document.body.innerText.slice(0,420),buttons:[...document.querySelectorAll('button')].map(b=>b.id).slice(0,18),frames:[...document.querySelectorAll('iframe')].map(f=>f.src)})).catch(()=>null));
+ throw error;
+}finally{await browser?.close();await server.close();}

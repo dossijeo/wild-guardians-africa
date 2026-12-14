@@ -14,7 +14,11 @@ assert.equal(initial.wildEngineWorldVersion,1);
 const live=!process.argv.includes('--historical'),cancel=process.argv.includes('--cancel');
 assert(live||!cancel);
 Object.assign(process.env,{VITE_PRESENTATION_BACKEND:'webgpu-worker',VITE_WEBGPU_REMOTE_DRAW:'true',VITE_WEBGPU_NATIVE_WORKER_LIFECYCLE:'true',
- VITE_HISTORICAL_PRESENTATION_RECOVERY:String(!live),VITE_HISTORICAL_EVENT_BOUNDARIES:String(!live)});
+ ...(!live?{VITE_HISTORICAL_PRESENTATION_RECOVERY:'true',VITE_HISTORICAL_EVENT_BOUNDARIES:'true'}:{})});
+if(live){
+ assert.equal(process.env.VITE_HISTORICAL_PRESENTATION_RECOVERY,undefined);
+ assert.equal(process.env.VITE_HISTORICAL_EVENT_BOUNDARIES,undefined);
+}
 let release,blocked=false;
 const gate=new Promise(r=>release=r);
 const server=await createServer({
