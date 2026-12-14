@@ -6240,17 +6240,18 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
      if(publishesTaskLoss&&(game.elapsed!==taskLoss.at||
         JSON.stringify(taskLoss.route?recoveryGroup(taskLoss.route):pendingWorkerRecovery())!==JSON.stringify(taskLoss.group)))
        throw Error('Acquired worker route changed during recovery publication');
-     if(command.kind==='pause'||command.kind==='resume'){
-      const clock=planner.nativeCausalClock(),paused=game.pauses.length>0||!!game.result;
-      // The command runs without a simulation step. Publish its policy at
-      // the boundary already executed by the native owner.
+     const paused=game.pauses.length>0||!!game.result,suspensionChanged=wasSuspended!==paused;
+     if(suspensionChanged||command.kind==='pause'||command.kind==='resume'){
+      // Guidance, hiring and other game decisions can change suspension
+      // between ticks. Anchor the new policy at the last executed boundary.
+      const clock=planner.nativeCausalClock();
       if(clock?.committedThrough===game.elapsed&&clock.paused!==paused){
        const receipt=planner.commitNativeCausalClock({rate:clock.rate,paused});
        if(receipt.status==='invalid')throw Error('Native pause policy could not commit its causal boundary');
       }
      }
      planner.flushNativeIntentControl();
-     const tutorialOnly=['tutorialStart','tutorialCommand','tutorialActionPause','tutorialGuideTarget'].includes(command.kind),suspensionChanged=wasSuspended!==(game.pauses.length>0||!!game.result);
+     const tutorialOnly=['tutorialStart','tutorialCommand','tutorialActionPause','tutorialGuideTarget'].includes(command.kind);
     const invalidated=previousTrackedActor&&!plantPlacementRegions&&!plantTerrainRetry&&!villagePlacementRegions&&!villageTerrainRetry&&command.kind!=='advance'&&!['snapshot','setNavigationView','raidCameraFocus','previewVillage'].includes(command.kind)&&(command.kind!=='trackPathMotion'||value===true)&&(!tutorialOnly||suspensionChanged);
     // Until event-level dependencies and continuous contacts are certified,
     // stop at the beginning of an affected batch rather than extrapolating

@@ -40,3 +40,17 @@ test('native obsolete frames require recovery capability, coalesce and rebuild a
   assert.equal(auto.trigger(Error('remote-frame-native-mutation-obsolete')),false);
  }finally{auto.dispose();}
 });
+
+test('detached viewer loss coalesces without negotiating a pause with the simulation',async()=>{
+ let count=0;
+ const auto=createWebGpuAutoRecovery({isCurrent:()=>true,markLost:null,recover:()=>{count++;}});
+ const loss=Error('WebGPU device lost: Device was destroyed.');
+ assert.equal(auto.trigger(loss),true);
+ assert.equal(auto.trigger(loss),true);
+ await auto.pendingRecovery();
+ assert.equal(count,1);
+ assert.equal(auto.status().blocked,false);
+ assert.equal(auto.trigger(Error('unrelated')),false);
+ auto.dispose();
+ assert.throws(()=>createWebGpuAutoRecovery({isCurrent:()=>true,markLost:null,recover(){},historicalRecovery:true}),/Invalid/);
+});

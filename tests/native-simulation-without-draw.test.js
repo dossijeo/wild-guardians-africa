@@ -925,3 +925,94 @@ test('late observer projects the saved '+clip+' phase and retires it on completi
  assert(['Idle','Alert'].includes(cycle.resource.motion.sampleClip(cycle.age)));
  assert.deepEqual(errors,[]);
 });
+
+test('a late scene receives occupied terrain and all active bodies without any previous viewer acknowledgements',{timeout:60000},async t=>{
+ const {client,submit,snapshot}=await simulationWorker(t);
+ const {once}=await import('node:events');
+ const regions=savedNativeAuthorityOptions(snapshot).chunkKeys;
+ function open(){
+  const {port1:terrainPort,port2:terrain}=new MessageChannel();
+  const {port1:motionPort,port2:motion}=new MessageChannel();
+  t.after(()=>{terrain.close();motion.close();});
+  const result=client.submit({kind:'snapshot'},{terrainPort,motionPort}).result;
+  return {terrain,motion,result};
+ }
+ const first=await submit({kind:'snapshot'});
+ const old=open();
+ await old.result;
+ const progress=await submit({...step,steps:6});
+ assert(progress.elapsed>first.elapsed);
+ const paused=await submit({kind:'pause',reason:'menu'});
+ const fresh=open();
+ const scene=await fresh.result;
+ assert.equal(scene.elapsed,paused.elapsed);
+ const [packet]=await once(fresh.motion,'message');
+ assert.equal(packet.kind,'sceneMotion');
+ assert.equal(packet.sequence,scene.sequence);
+ assert.equal(packet.elapsed,scene.elapsed);
+ assert.ok(packet.paused);
+ assert.equal(packet.actors.length,3);
+ assert(packet.actors.some(actor=>actor.program));
+ const seen=new Set();
+ for(let i=0;i<regions.length;i++){
+  const [tile]=await once(fresh.terrain,'message');
+  assert.equal(tile.kind,'terrain');
+  assert.equal(tile.sequence,scene.sequence);
+  assert.equal(tile.payload.capturedAt,scene.elapsed);
+  assert.equal(tile.revision,1);
+  assert.ok(tile.payload.riverGround);
+  seen.add(tile.payload.cx+','+tile.payload.cz);
+  fresh.terrain.postMessage({kind:'terrainAck',session:'no-renderer',id:tile.id});
+ }
+ assert.deepEqual(seen,new Set(regions));
+ await submit({kind:'resume',reason:'menu'});
+ const neverRead=open();
+ const later=await neverRead.result;
+ assert.equal(later.elapsed,paused.elapsed);
+ const advanced=await submit({...step,steps:4});
+ assert(advanced.elapsed>later.elapsed);
+});
+
+test('observer follows tutorial suspension and nested menu without reissuing the water program',{timeout:60000},async t=>{
+ const save=JSON.parse(disk('manglares712-mid-water'));
+ save.tutorial.step='plant';
+ const {client,submit}=await simulationWorker(t,JSON.stringify(save));
+ const {port1,port2}=new MessageChannel(),packets=[];
+ async function until(condition){
+  for(let i=0;i<200&&!condition();i++)await new Promise(resolve=>setTimeout(resolve,10));
+  assert.ok(condition(),'expected motion publication after tutorial command');
+ }
+ t.after(()=>port2.close());
+ port2.onmessage=({data})=>{
+  packets.push(data);
+  port2.postMessage({kind:'motionReceived',serial:data.serial});
+ };
+ await submit(step);
+ client.observeSceneMotion(port1,{workers:true});
+ await until(()=>packets.length);
+ assert.equal(packets[0].paused,false);
+ const guide={kind:'tutorialActionPause',hudTarget:true,worldTarget:false,selectionOpen:false};
+ const held=await submit(guide);
+ assert.equal(held.value,true);
+ assert.equal((await submit(step)).elapsed,held.elapsed);
+ await until(()=>packets.length>1);
+ assert.equal(packets[1].paused,true);
+ assert.equal(packets[1].elapsed,held.elapsed);
+ assert.equal(packets[1].sequence,held.sequence);
+ assert.ok(packets[0].actors[0].program);
+ assert.equal(packets[1].actors[0].program,undefined);
+ await submit({kind:'pause',reason:'menu'});
+ assert.equal((await submit(guide)).value,false);
+ assert.equal((await submit(step)).elapsed,held.elapsed);
+ await submit({kind:'resume',reason:'menu'});
+ await until(()=>packets.length>2);
+ assert.equal(packets[2].paused,false);
+ assert.ok((await submit(step)).elapsed>held.elapsed);
+ assert.equal((await submit(guide)).value,true);
+ await until(()=>packets.length>3);
+ const free=await submit({...guide,hudTarget:false});
+ await until(()=>packets.length>4);
+ assert.equal(packets[4].sequence,free.sequence);
+ assert.equal(packets[4].paused,false);
+ assert.ok((await submit(step)).elapsed>free.elapsed);
+});

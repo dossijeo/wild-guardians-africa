@@ -21,10 +21,10 @@ try{
  page.on('pageerror',e=>console.error(e.message));
  page.on('console',e=>{if(e.type()==='error')console.error(e.text().slice(0,600));});
  await page.goto(server.resolvedUrls.local[0]+'probe.html');
- const result=workerWorld||barriers||process.argv.includes('--world')?await page.evaluate(async ({snapshot,barriers,workerWorld,task})=>{
+ const result=workerWorld||barriers||process.argv.includes('--world')?await page.evaluate(async ({snapshot,barriers,workerWorld,task,rejoin})=>{
   const {auditObservedWorld}=await import('/tests/browser/observed-world.js');
-  return Promise.race([auditObservedWorld(snapshot,{barriers,workerWorld,task}),new Promise((_,reject)=>setTimeout(()=>reject(Error('Observed world timeout')),150000))]);
- },{snapshot,barriers,workerWorld,task}):hosted?await page.evaluate(async ({snapshot,stallWorld})=>{
+  return Promise.race([auditObservedWorld(snapshot,{barriers,workerWorld,task,rejoin}),new Promise((_,reject)=>setTimeout(()=>reject(Error('Observed world timeout')),150000))]);
+ },{snapshot,barriers,workerWorld,task,rejoin:process.argv.includes('--rejoin')}):hosted?await page.evaluate(async ({snapshot,stallWorld})=>{
   const {auditHostedMotion}=await import('/tests/browser/hosted-animal-motion.js');
   return auditHostedMotion(snapshot,{stallWorld});
  },{snapshot,stallWorld:process.argv.includes('--stall-world')}):civil?await page.evaluate(async snapshot=>{

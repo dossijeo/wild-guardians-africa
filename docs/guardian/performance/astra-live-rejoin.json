@@ -1,0 +1,635 @@
+{
+  "scope": "Edge / NVIDIA, real remote WebGPU device destroyed on request in Vite, explicit live scene profile. The device lost event is expected. Elapsed readings are logical seconds. Inspection replies are asynchronous. These are not measurements of frame cadence.",
+  "commands": [
+    "audit-astra-motion.mjs --world --rejoin",
+    "audit-astra-motion.mjs --water-world --rejoin",
+    "audit-astra-live-startup.mjs manglares712-mid-water --lose"
+  ],
+  "wave": {
+    "held": {
+      "draw": {
+        "revision": 452,
+        "generation": 76,
+        "elapsed": 452.74999999990143,
+        "epoch": 451.9999999999021,
+        "sequence": null
+      },
+      "motion": {
+        "revision": 378,
+        "generation": 76,
+        "elapsed": 452.74999999990143,
+        "epoch": 0,
+        "sequence": 3
+      },
+      "observedBindings": 16,
+      "vendor": "nvidia",
+      "gpuErrors": 0,
+      "observation": {
+        "closed": false,
+        "serial": 3,
+        "sequence": 53,
+        "elapsed": 452.74999999990143,
+        "count": 3,
+        "requestedPrograms": 2
+      },
+      "visible": 3,
+      "programs": 2
+    },
+    "replacement": {
+      "loss": "Error: WebGPU device lost: Device was destroyed.",
+      "lost": 452.74999999990143,
+      "at": 455.49999999989893,
+      "sequence": 241,
+      "visible": {
+        "draw": {
+          "revision": 564,
+          "generation": 65,
+          "elapsed": 476.3999999998799,
+          "epoch": 455.49999999989893,
+          "sequence": null
+        },
+        "motion": {
+          "revision": 560,
+          "generation": 65,
+          "elapsed": 477.42371020495966,
+          "epoch": 0,
+          "sequence": 17
+        },
+        "observedBindings": 24,
+        "vendor": "nvidia",
+        "gpuErrors": 0,
+        "observation": {
+          "closed": false,
+          "serial": 17,
+          "sequence": 525,
+          "elapsed": 474.6499999998815,
+          "count": 3,
+          "requestedPrograms": 3
+        },
+        "visible": 3,
+        "programs": 3
+      }
+    },
+    "final": {
+      "draw": {
+        "revision": 921,
+        "generation": 101,
+        "elapsed": 489.34999999986815,
+        "epoch": 455.49999999989893,
+        "sequence": null
+      },
+      "motion": {
+        "revision": 917,
+        "generation": 101,
+        "elapsed": 489.34999999986815,
+        "epoch": 0,
+        "sequence": 25
+      },
+      "observedBindings": 0,
+      "vendor": "nvidia",
+      "gpuErrors": 0,
+      "observation": {
+        "closed": false,
+        "serial": 25,
+        "sequence": 743,
+        "elapsed": 489.34999999986815,
+        "count": 0,
+        "requestedPrograms": 0
+      },
+      "visible": 0,
+      "programs": 0
+    },
+    "end": 489.34999999986815,
+    "hits": 8,
+    "errors": []
+  },
+  "paused": {
+    "held": {
+      "wallCount": 1,
+      "workerStatus": "acting",
+      "gate": 0,
+      "draw": {
+        "revision": 603,
+        "generation": 78,
+        "elapsed": 96.49999999999795,
+        "epoch": 96.39999999999796,
+        "sequence": null
+      },
+      "motion": {
+        "revision": 471,
+        "generation": 78,
+        "elapsed": 96.49999999999795,
+        "epoch": 0,
+        "sequence": 2
+      },
+      "observedBindings": 20,
+      "vendor": "nvidia",
+      "gpuErrors": 0,
+      "observation": {
+        "closed": false,
+        "serial": 2,
+        "sequence": 36,
+        "elapsed": 96.49999999999795,
+        "count": 1,
+        "requestedPrograms": 1
+      },
+      "visible": 0,
+      "programs": 0,
+      "stationary": [
+        {
+          "id": "worker-7",
+          "age": 0.09999999403953552,
+          "clip": "Water",
+          "start": 96.39999999999796,
+          "end": 98.56666666666464
+        }
+      ],
+      "workerReady": 1
+    },
+    "replacement": {
+      "loss": "Error: WebGPU device lost: Device was destroyed.",
+      "lost": 96.49999999999795,
+      "at": 96.49999999999795,
+      "sequence": 285,
+      "visible": {
+        "wallCount": 1,
+        "workerStatus": "acting",
+        "gate": 0,
+        "draw": {
+          "revision": 659,
+          "generation": 77,
+          "elapsed": 96.49999999999795,
+          "epoch": 96.49999999999795,
+          "sequence": null
+        },
+        "motion": {
+          "revision": 659,
+          "generation": 77,
+          "elapsed": 96.49999999999795,
+          "epoch": 0,
+          "sequence": 1
+        },
+        "observedBindings": 20,
+        "vendor": "nvidia",
+        "gpuErrors": 0,
+        "observation": {
+          "closed": false,
+          "serial": 1,
+          "sequence": 285,
+          "elapsed": 96.49999999999795,
+          "count": 1,
+          "requestedPrograms": 1
+        },
+        "visible": 0,
+        "programs": 0,
+        "stationary": [
+          {
+            "id": "worker-7",
+            "age": 0.09999999403953552,
+            "clip": "Water",
+            "start": 96.39999999999796,
+            "end": 98.56666666666464
+          }
+        ],
+        "workerReady": 1
+      }
+    },
+    "final": {
+      "wallCount": 1,
+      "workerStatus": "idle",
+      "gate": 0,
+      "draw": {
+        "revision": 793,
+        "generation": 98,
+        "elapsed": 98.64999999999783,
+        "epoch": 96.49999999999795,
+        "sequence": null
+      },
+      "motion": {
+        "revision": 793,
+        "generation": 98,
+        "elapsed": 98.64999999999783,
+        "epoch": 0,
+        "sequence": 5
+      },
+      "observedBindings": 8,
+      "vendor": "nvidia",
+      "gpuErrors": 0,
+      "observation": {
+        "closed": false,
+        "serial": 5,
+        "sequence": 683,
+        "elapsed": 98.64999999999783,
+        "count": 1,
+        "requestedPrograms": 1
+      },
+      "visible": 0,
+      "programs": 0,
+      "stationary": [
+        {
+          "id": "worker-7",
+          "age": 0,
+          "clip": "Idle",
+          "start": 98.64999999999783,
+          "end": 110.2916668891885
+        }
+      ],
+      "workerReady": 1
+    },
+    "task": "water",
+    "water": 1,
+    "picked": 0,
+    "delivered": 0,
+    "errors": []
+  },
+  "application": {
+    "before": {
+      "screen": "game",
+      "elapsed": 123.69999999999641,
+      "sequence": 469,
+      "fault": null,
+      "busy": false,
+      "queued": 0,
+      "steps": 0,
+      "hidden": false,
+      "pauses": [
+        "tutorial-action"
+      ],
+      "live": true,
+      "viewer": "running",
+      "text": "false"
+    },
+    "detached": {
+      "screen": "game",
+      "elapsed": 123.7999999999964,
+      "sequence": 472,
+      "fault": null,
+      "busy": false,
+      "queued": 0,
+      "steps": 0,
+      "hidden": false,
+      "pauses": [
+        "tutorial-action"
+      ],
+      "live": true,
+      "text": "false"
+    },
+    "after": {
+      "screen": "game",
+      "elapsed": 126.64999999999624,
+      "sequence": 596,
+      "fault": null,
+      "busy": false,
+      "queued": 0,
+      "steps": 0,
+      "hidden": false,
+      "pauses": [
+        "tutorial-action"
+      ],
+      "live": true,
+      "viewer": "running",
+      "text": "false"
+    },
+    "sameRuntime": true,
+    "canvases": 1,
+    "observed": {
+      "readStart": 126.64999999999624,
+      "readEnd": 126.64999999999624,
+      "readMs": 69.13000002503395,
+      "status": {
+        "screen": "game",
+        "elapsed": 126.64999999999624,
+        "sequence": 745,
+        "fault": null,
+        "busy": false,
+        "queued": 0,
+        "steps": 0,
+        "hidden": false,
+        "pauses": [
+          "tutorial-action"
+        ],
+        "live": true,
+        "viewer": "running",
+        "text": "false"
+      },
+      "ground": {
+        "regions": 9,
+        "recipes": 9,
+        "mud": 9,
+        "masks": 0,
+        "missing": 0
+      },
+      "vendor": "nvidia",
+      "gpuErrors": 0,
+      "observed": {
+        "revision": 486,
+        "generation": 70,
+        "elapsed": 126.64999999999624,
+        "epoch": 0,
+        "sequence": 2
+      },
+      "bindings": 8,
+      "stationary": [
+        {
+          "id": "worker-7",
+          "age": 4.699999809265137,
+          "clip": "Idle",
+          "start": 121.9499999999965,
+          "end": 141.19166679381976
+        }
+      ],
+      "actors": {
+        "closed": false,
+        "serial": 2,
+        "sequence": 558,
+        "elapsed": 126.64999999999624,
+        "count": 1,
+        "requestedPrograms": 1
+      },
+      "workerReady": 1,
+      "frame": {
+        "revision": 610,
+        "generation": 70,
+        "elapsed": 126.64999999999624,
+        "epoch": 123.8499999999964,
+        "sequence": null
+      }
+    },
+    "samples": [
+      {
+        "from": 126.64999999999624,
+        "to": 126.64999999999624,
+        "scene": 126.64999999999624,
+        "actor": 126.64999999999624,
+        "source": 126.64999999999624,
+        "bindings": 8,
+        "regions": 9,
+        "readMs": 7.074999988079071,
+        "status": {
+          "screen": "game",
+          "elapsed": 126.64999999999624,
+          "sequence": 751,
+          "fault": null,
+          "busy": false,
+          "queued": 0,
+          "steps": 0,
+          "hidden": false,
+          "pauses": [
+            "tutorial-action"
+          ],
+          "live": true,
+          "viewer": "running",
+          "text": "false"
+        }
+      },
+      {
+        "from": 126.64999999999624,
+        "to": 126.64999999999624,
+        "scene": 126.64999999999624,
+        "actor": 126.64999999999624,
+        "source": 126.64999999999624,
+        "bindings": 8,
+        "regions": 9,
+        "readMs": 177.36500000953674,
+        "status": {
+          "screen": "game",
+          "elapsed": 126.64999999999624,
+          "sequence": 757,
+          "fault": null,
+          "busy": true,
+          "queued": 0,
+          "steps": 3,
+          "hidden": false,
+          "pauses": [
+            "tutorial-action"
+          ],
+          "live": true,
+          "viewer": "running",
+          "text": "false"
+        }
+      },
+      {
+        "from": 126.64999999999624,
+        "to": 126.64999999999624,
+        "scene": 126.64999999999624,
+        "actor": 126.64999999999624,
+        "source": 126.64999999999624,
+        "bindings": 8,
+        "regions": 9,
+        "readMs": 168.19999998807907,
+        "status": {
+          "screen": "game",
+          "elapsed": 126.64999999999624,
+          "sequence": 764,
+          "fault": null,
+          "busy": false,
+          "queued": 0,
+          "steps": 0,
+          "hidden": false,
+          "pauses": [
+            "tutorial-action"
+          ],
+          "live": true,
+          "viewer": "running",
+          "text": "false"
+        }
+      },
+      {
+        "from": 126.64999999999624,
+        "to": 126.64999999999624,
+        "scene": 126.64999999999624,
+        "actor": 126.64999999999624,
+        "source": 126.64999999999624,
+        "bindings": 8,
+        "regions": 9,
+        "readMs": 163.8949999809265,
+        "status": {
+          "screen": "game",
+          "elapsed": 126.64999999999624,
+          "sequence": 771,
+          "fault": null,
+          "busy": false,
+          "queued": 0,
+          "steps": 0,
+          "hidden": false,
+          "pauses": [
+            "tutorial-action"
+          ],
+          "live": true,
+          "viewer": "running",
+          "text": "false"
+        }
+      },
+      {
+        "from": 126.64999999999624,
+        "to": 126.64999999999624,
+        "scene": 126.64999999999624,
+        "actor": 126.64999999999624,
+        "source": 126.64999999999624,
+        "bindings": 8,
+        "regions": 9,
+        "readMs": 157.86000001430511,
+        "status": {
+          "screen": "game",
+          "elapsed": 126.64999999999624,
+          "sequence": 778,
+          "fault": null,
+          "busy": true,
+          "queued": 0,
+          "steps": 2,
+          "hidden": false,
+          "pauses": [
+            "tutorial-action"
+          ],
+          "live": true,
+          "viewer": "running",
+          "text": "false"
+        }
+      },
+      {
+        "from": 126.64999999999624,
+        "to": 126.64999999999624,
+        "scene": 126.64999999999624,
+        "actor": 126.64999999999624,
+        "source": 126.64999999999624,
+        "bindings": 8,
+        "regions": 9,
+        "readMs": 113.56999999284744,
+        "status": {
+          "screen": "game",
+          "elapsed": 126.64999999999624,
+          "sequence": 785,
+          "fault": null,
+          "busy": false,
+          "queued": 0,
+          "steps": 0,
+          "hidden": false,
+          "pauses": [
+            "tutorial-action"
+          ],
+          "live": true,
+          "viewer": "running",
+          "text": "false"
+        }
+      },
+      {
+        "from": 126.64999999999624,
+        "to": 126.64999999999624,
+        "scene": 126.64999999999624,
+        "actor": 126.64999999999624,
+        "source": 126.64999999999624,
+        "bindings": 8,
+        "regions": 9,
+        "readMs": 28.775000005960464,
+        "status": {
+          "screen": "game",
+          "elapsed": 126.64999999999624,
+          "sequence": 790,
+          "fault": null,
+          "busy": false,
+          "queued": 0,
+          "steps": 0,
+          "hidden": false,
+          "pauses": [
+            "tutorial-action"
+          ],
+          "live": true,
+          "viewer": "running",
+          "text": "false"
+        }
+      },
+      {
+        "from": 126.64999999999624,
+        "to": 126.64999999999624,
+        "scene": 126.64999999999624,
+        "actor": 126.64999999999624,
+        "source": 126.64999999999624,
+        "bindings": 8,
+        "regions": 9,
+        "readMs": 44.8299999833107,
+        "status": {
+          "screen": "game",
+          "elapsed": 126.64999999999624,
+          "sequence": 796,
+          "fault": null,
+          "busy": false,
+          "queued": 0,
+          "steps": 0,
+          "hidden": false,
+          "pauses": [
+            "tutorial-action"
+          ],
+          "live": true,
+          "viewer": "running",
+          "text": "false"
+        }
+      }
+    ]
+  },
+  "preFixTutorialPause": [
+    {
+      "scene": 125.34999999999631,
+      "actor": 137.51881005859008,
+      "confirmed": 125.34999999999631,
+      "pauses": [
+        "tutorial-action"
+      ]
+    },
+    {
+      "scene": 125.34999999999631,
+      "actor": 138.15368994140258,
+      "confirmed": 125.34999999999631,
+      "pauses": [
+        "tutorial-action"
+      ]
+    },
+    {
+      "scene": 125.34999999999631,
+      "actor": 138.78558007812134,
+      "confirmed": 125.34999999999631,
+      "pauses": [
+        "tutorial-action"
+      ]
+    },
+    {
+      "scene": 125.34999999999631,
+      "actor": 139.42118505859008,
+      "confirmed": 125.34999999999631,
+      "pauses": [
+        "tutorial-action"
+      ]
+    },
+    {
+      "scene": 125.34999999999631,
+      "actor": 140.08545507812133,
+      "confirmed": 125.34999999999631,
+      "pauses": [
+        "tutorial-action"
+      ]
+    },
+    {
+      "scene": 125.34999999999631,
+      "actor": 140.72020996093383,
+      "confirmed": 125.34999999999631,
+      "pauses": [
+        "tutorial-action"
+      ]
+    },
+    {
+      "scene": 125.34999999999631,
+      "actor": 141.19166679381976,
+      "confirmed": 125.34999999999631,
+      "pauses": [
+        "tutorial-action"
+      ]
+    },
+    {
+      "scene": 125.34999999999631,
+      "actor": 141.19166679381976,
+      "confirmed": 125.34999999999631,
+      "pauses": [
+        "tutorial-action"
+      ]
+    }
+  ]
+}

@@ -30,7 +30,7 @@ export function createWorkerHostedRuntime({world,confirmedReceiver=null,session,
  const recoveryReplies={markVisualLost:'visualRecoveryLost',prepareVisualRecovery:'visualRecoveryPrepared',attachVisualRecovery:'visualRecoveryAttached',cancelVisualRecovery:'visualRecoveryCancelled',rejectVisualRecovery:'visualRecoveryRejected',finishVisualRecoveryConfirmed:'visualRecoveryFinished',stageRecoveryVisibility:'visualRecoveryVisibilityStaged',activateVisualRecovery:'visualRecoveryActivated'};
  const worker=workerFactory(),receiver=confirmedReceiver??world.createConfirmedReceiver(session),pending=new Map(),expiredRecovery=new Map(),receptionSamples=[],mainDecoder=!hudOnly&&runtimeOptions.mainThreadProjection===true&&runtimeOptions.coalescePublications===true?createMainSnapshotDecoder():null;let phase='new',next=1,resolveStart,rejectStart,resolvePrepare,rejectPrepare,lastStatus={},lastPublication=null,lastAttackDiagnostic=null,lastGuideVersion=0,fault=null,visualDispatchFault=null,visualDispatchEpoch=0,liveness=null,authorityCheckpoint=null,authorityCheckpointThrough=null,authorityCheckpointTicket=null;
  const runningRecoveryDecoder=createRunningAuthorityRecoveryDecoder();
- let runningAuthorityCut=false;
+ let runningAuthorityCut=false,liveRequest=null;
  const dispatchFence=clientOptions.nativeAuthorityCheckpoints===true&&globalThis.crossOriginIsolated===true&&
    typeof SharedArrayBuffer==='function'?createAuthorityDispatchFence():null;
  function startLiveness(){
@@ -49,7 +49,7 @@ export function createWorkerHostedRuntime({world,confirmedReceiver=null,session,
     currentStatus().sequence===authorityCheckpointThrough;
   const supplied=authorityCut?.sequence===authorityCheckpointThrough&&authorityCut?.elapsed===authorityCheckpoint?.elapsed;
   if(!exact||!supplied&&!(lostHosted&&dispatchFence?.seal(authorityCheckpointTicket,{allowUnclaimedAdvance:runningAuthorityCut})))authorityCheckpoint=null;
-  fault=error instanceof Error?error:Error(String(error));phase='failed';liveness?.dispose();rejectPrepare?.(fault);rejectStart?.(fault);for(const p of pending.values())p.reject(fault);pending.clear();expiredRecovery.clear();mainDecoder?.dispose();hudReceiver?.dispose();runningRecoveryDecoder.dispose();lastPublication=null;worker.terminate();try{onError(fault);}catch{}}
+  fault=error instanceof Error?error:Error(String(error));phase='failed';liveness?.dispose();rejectPrepare?.(fault);rejectStart?.(fault);liveRequest?.reject(fault);liveRequest=null;for(const p of pending.values())p.reject(fault);pending.clear();expiredRecovery.clear();mainDecoder?.dispose();hudReceiver?.dispose();runningRecoveryDecoder.dispose();lastPublication=null;worker.terminate();try{onError(fault);}catch{}}
  worker.onmessage=({data})=>{if(phase==='closed'||phase==='failed')return;try{
   if(data?.session!==session)throw Error('Runtime host session mismatch');
   if(data.kind==='hostProbeResult'){
@@ -77,6 +77,14 @@ export function createWorkerHostedRuntime({world,confirmedReceiver=null,session,
    runningAuthorityCut=authorityCheckpoint!==null&&recovery?.running===true;
    if(p.tutorialGuideRevision!==undefined)lastGuideVersion=p.tutorialGuideRevision;if(onConfirmedState)try{onConfirmedState(p.sequence,hud);}catch(error){try{onViewError(error instanceof Error?error:Error(String(error)));}catch{}}if(p.diagnostics?.kind==='castAttack')lastAttackDiagnostic=p.diagnostics;if(onConfirmedEvents&&(p.events?.length||settlements.length))try{onConfirmedEvents(p.events??[],settlements);}catch(error){try{onViewError(error instanceof Error?error:Error(String(error)));}catch{}}if(runtimeOptions.diagnostics===true||runtimeOptions.coalescePublications===true)worker.postMessage({kind:'publicationAck',session,sequence:p.sequence});if(receptionStarted!==null){receptionSamples.push(performance.now()-receptionStarted);if(receptionSamples.length>512)receptionSamples.shift();}return;}
   if(data.kind==='visualRecoveryPrepared'||data.kind==='visualRecoveryAttached'||data.kind==='visualRecoveryCancelled'||data.kind==='visualRecoveryRejected'||data.kind==='visualRecoveryFinished'||data.kind==='visualRecoveryVisibilityStaged'||data.kind==='visualRecoveryActivated'||data.kind==='visualRecoveryLost'||data.kind==='visualRecoveryFailed'){const item=pending.get(data.id);if(!item){const expected=expiredRecovery.get(data.id);if(expected){if(data.kind===expected||data.kind==='visualRecoveryFailed')expiredRecovery.delete(data.id);return;}throw Error('Unexpected visual recovery response');}if(item.kind!=='visualRecovery')throw Error('Unexpected visual recovery response');const expected=recoveryReplies[item.request];if(data.kind!==expected&&data.kind!=='visualRecoveryFailed'){pending.delete(data.id);if(expiredRecovery.size>=1024)throw Error('Too many unresolved visual recovery requests');expiredRecovery.set(data.id,expected);const error=Error('Visual recovery response does not match its request');error.code='visual-recovery-indeterminate';item.reject(error);return;}pending.delete(data.id);if(data.kind==='visualRecoveryFailed'){const error=Error(data.message);if(data.retryable===true)error.retryable=true;item.reject(error);}else item.resolve(data);return;}
+   if(data.kind==='liveScene'||data.kind==='liveSceneError'){
+    if(!liveRequest||liveRequest.id!==data.id)throw Error('Unexpected live scene reply');
+    const item=liveRequest;liveRequest=null;
+    if(data.kind==='liveSceneError'){item.reject(Error(data.message));return;}
+    const {snapshot,initialSequence,sceneMotionPort,terrain,presentation}=data;
+    item.resolve({snapshot,initialSequence,sceneMotionPort,livePorts:{terrain,presentation}});
+    return;
+   }
    if(data.kind==='clockActivated'){const item=pending.get(data.id);if(!item||item.kind!=='clockActivation')throw Error('Unexpected clock activation');pending.delete(data.id);item.resolve();return;}
    if(['nativeIntentProductionQuiesced','nativeIntentProductionResumed','nativeIntentProductionControlError'].includes(data.kind)){
     if(!Number.isSafeInteger(data.id)||data.id<1||data.id>=next)throw Error('Invalid native production response identity');
@@ -127,6 +135,15 @@ export function createWorkerHostedRuntime({world,confirmedReceiver=null,session,
    resumeNativeIntentProduction(holdId){return nativeProductionRequest('resume',holdId);},
    // Pass through the subscription once. No per-frame relay via Main or
    // Hosted, and no pending command tied to this viewer's lifetime.
+   openLiveScene(){
+    if(phase!=='running'||clientOptions.presentation!=='none'||recovery.enabled||timeline||liveRequest)return Promise.reject(Error('Live scene unavailable'));
+    const id=next++;
+    return new Promise((resolve,reject)=>{
+     liveRequest={id,resolve,reject};
+     try{worker.postMessage({kind:'openLiveScene',session,id});}
+     catch(error){liveRequest=null;reject(error);}
+    });
+   },
    observeSceneMotion(port,{workers=false}={}){
     if(phase!=='running'||clientOptions.presentation!=='none'||typeof port?.postMessage!=='function')
      throw Error('Scene motion subscription unavailable');
@@ -185,6 +202,6 @@ export function createWorkerHostedRuntime({world,confirmedReceiver=null,session,
   setNavigationView(view){if(visualDispatchFault)throw visualDispatchFault;if(phase!=='running'||!runtimeOptions.backgroundViews)throw Error('Background navigation view unavailable');worker.postMessage({kind:'view',session,command:{kind:'setNavigationView',view}});},
   setNightFastForward(value){if(visualDispatchFault)throw visualDispatchFault;if(phase!=='running'||typeof value!=='boolean')throw TypeError('Invalid hosted runtime speed');worker.postMessage({kind:'speed',session,value});},
   status(){const current=currentStatus(),recoveryRequests=[...pending.values()].filter(item=>item.kind==='visualRecovery').map(item=>item.request);return {...lastStatus,...(recoveryRequests.length?{pendingRecoveryRequests:recoveryRequests}:{}),running:phase==='running',closed:phase==='closed',fault:fault?.message??null,...(visualDispatchFault?{visualDispatchBlocked:true,visualDispatchReason:visualDispatchFault.message}:{}),confirmedSequence:current.sequence,confirmedElapsed:current.lastElapsed,tutorialGuideRevision:lastPublication?.tutorialGuideRevision??null,tutorialUpdate:lastPublication?.tutorialUpdate??null,saveAvailable:lastPublication?.saveAvailable??false,...(runtimeOptions.diagnostics===true?{reception:receptionStats()}:{}),...(lastAttackDiagnostic?{lastAttackDiagnostic}:{})};},
-  dispose(){if(phase==='closed')return;liveness?.dispose();authorityCheckpoint=null;if(phase==='failed'){phase='closed';return;}const error=Error('Hosted runtime disposed');if(phase==='preparing')rejectPrepare?.(error);if(phase==='starting')rejectStart?.(error);for(const p of pending.values())p.reject(error);pending.clear();expiredRecovery.clear();mainDecoder?.dispose();hudReceiver?.dispose();runningRecoveryDecoder.dispose();lastPublication=null;try{worker.postMessage({kind:'dispose',session});}catch{}worker.terminate();phase='closed';},
+  dispose(){if(phase==='closed')return;liveness?.dispose();authorityCheckpoint=null;if(phase==='failed'){phase='closed';return;}const error=Error('Hosted runtime disposed');if(phase==='preparing')rejectPrepare?.(error);if(phase==='starting')rejectStart?.(error);liveRequest?.reject(error);liveRequest=null;for(const p of pending.values())p.reject(error);pending.clear();expiredRecovery.clear();mainDecoder?.dispose();hudReceiver?.dispose();runningRecoveryDecoder.dispose();lastPublication=null;try{worker.postMessage({kind:'dispose',session});}catch{}worker.terminate();phase='closed';},
  };
 }

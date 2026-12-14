@@ -399,3 +399,32 @@ test('a passive subscription transfers only the port after startup and does not 
   }finally{runtime.dispose();port1.close();port2.close();}
  }
 });
+
+test('live viewer replacement never takes command capacity or blocks ordinary dispatch',async()=>{
+ const messages=[],worker={postMessage:m=>messages.push(m),terminate(){}};
+ let sequence=0;
+ const receiver={accept(p){sequence=p.sequence;return {accepted:true};},acceptUnchanged(){throw Error('unexpected');},status:()=>({sequence,lastElapsed:0})};
+ const runtime=createWorkerHostedRuntime({session:'s',confirmedReceiver:receiver,clientOptions:{presentation:'none'},maxPending:1,workerFactory:()=>worker});
+ const send=data=>worker.onmessage({data:{session:'s',...data}});
+ try{
+  await assert.rejects(runtime.openLiveScene(),/unavailable/);
+  const started=runtime.start();
+  send({kind:'publication',publication:{sequence:1,elapsed:0,events:[]}});
+  send({kind:'started',sequence:1,status:{}});
+  await started;
+  const attach=runtime.openLiveScene(),request=messages.at(-1);
+  assert.equal(request.kind,'openLiveScene');
+  await assert.rejects(runtime.openLiveScene(),/unavailable/);
+  const next=runtime.submit({kind:'setNavigationView'}),command=messages.at(-1);
+  assert.equal(command.kind,'command');
+  send({kind:'publication',publication:{sequence:2,elapsed:0,events:[]}});
+  send({kind:'commandResult',sequence:2,id:command.id});
+  await next;
+  send({kind:'liveSceneError',id:request.id,message:'observer refused'});
+  await assert.rejects(attach,/observer refused/);
+  assert.equal(runtime.status().fault,null);
+  const cancelled=runtime.openLiveScene();
+  runtime.dispose();
+  await assert.rejects(cancelled,/disposed/);
+ }finally{runtime.dispose();}
+});

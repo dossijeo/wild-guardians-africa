@@ -31,6 +31,24 @@ function publishFarVisualState(){
 function stageTerrain(chunk,capturedAt){if(terrainPublication)try{if(!terrainPublication.stage(chunk,capturedAt)&&terrainHistory)throw Error('Terrain history staging unavailable');}catch(error){terrainPublication.fail(error);if(terrainHistory){fatalTerrainError=error;throw error;}}}
 function commitTerrain(sequence){if(terrainPublication)try{if(!terrainPublication.commit(sequence)&&(terrainJournalEnabled||terrainHistory))throw Error('Terrain journal publication unavailable');}catch(error){terrainPublication.fail(error);if(terrainHistory)fatalTerrainError=error;if(terrainJournalEnabled||terrainHistory)throw error;}}
 function makeTerrainPublication(port,epoch,initialState=null){return createTerrainPublication({port,session,epoch,...(initialState?{initialState}:{}),...(terrainHistory?{retainRevisions:true,...terrainHistory,onPressure:(blocked,failure)=>{if(failure){fatalTerrainError=failure;postMessage({kind:'terrainHistoryFailure',session,message:String(failure.message??failure)});}else postMessage({kind:'terrainPressure',session,blocked});}}:{}),...(recoverHistoricalTerrainFailures?{onDetached:error=>postMessage({kind:'terrainHistoryDetached',session,message:String(error.message??error)})}:{}),...(terrainJournalEnabled?{onCommitted:(sequence,chunks,terrainManifest)=>{if(sequence>0)postMessage({kind:'terrainJournal',session,sequence,chunks,terrainManifest});}}:{})});}
+// A new viewer receives the resident regions and active programs at the
+// snapshot publication. Nothing from this viewer is awaited by the clock.
+function installLiveViewer({terrainPort,motionPort},sequence){
+ let replacement;
+ try{
+  replacement=makeTerrainPublication(terrainPort,crypto.randomUUID());
+  bootstrapTerrainPublication(authority,replacement,sequence);
+  const viewer=createSceneMotionPublisher(motionPort,{workers:true});
+  terrainPublication?.dispose();
+  motionViewer?.close();
+  terrainPublication=replacement;
+  motionViewer=viewer;
+ }catch(error){
+  replacement?.fail(error);
+  try{motionPort.postMessage({kind:'motionError',message:String(error.message??error)});}catch{}
+  motionPort.close();terrainPort.close();
+ }
+}
 self.onmessage=async ({data})=>{
  try{
   if(data?.kind==='initialize'){
@@ -170,6 +188,7 @@ self.onmessage=async ({data})=>{
   executingCommand=true;
   if(data.command?.kind==='qaGuardianOrigin'&&!import.meta.env.DEV)throw Error('Guardian origin query requires QA');if(data.command?.guardianContext!==undefined&&(!guardianPlacementEnabled||!['castAttack','tutorialGuideTarget'].includes(data.command.kind)))throw Error('Guardian placement unavailable');if(data.command?.guardianContext!==undefined&&guardianMetadataReady)await guardianMetadataReady;if(data.command?.nativeAuthorityCheckpoint===true&&!nativeCheckpointsEnabled&&!import.meta.env.DEV)throw Error('Native authority checkpoint is experimental');const begin=diagnostics?performance.now():0;if(qaAttackDelayMs&&data.command?.kind==='castAttack'){const delay=qaAttackDelayMs;qaAttackDelayMs=0;await new Promise(resolve=>setTimeout(resolve,delay));}if(import.meta.env.DEV&&qaPlantDelayMs&&data.command?.kind==='plant')await new Promise(resolve=>setTimeout(resolve,qaPlantDelayMs));if(import.meta.env.DEV&&qaStructureDelayMs&&['placeStructure','buildWallChain'].includes(data.command?.kind))await new Promise(resolve=>setTimeout(resolve,qaStructureDelayMs));if(dynamicPhysics&&data.command?.kind==='castAttack')await authority.prepareBeastAttack(data.command);if(import.meta.env.DEV&&data.command?.kind==='qaGuardianOrigin'||['castAttack','tutorialGuideTarget'].includes(data.command?.kind)&&data.command.guardianContext!==undefined)authority.setGuardianTerrainEpoch(terrainPublication?.manifest()?.epoch??null,terrainPublication?.manifest()??null);if(['buildWallChain','placeStructure','bless','removeWall','castShield'].includes(data.command?.kind))await authority.beginNativeStructureCommand(data.command);const prepared=diagnostics?performance.now():0,execution=executeWithDrawClock(authority,data.command,advanceDrawClock),result=execution instanceof Promise?await execution:execution;commitTerrain(result.sequence);if(data.command.kind==='addChunks'&&result.value===true)authority.confirmColdWaveTerrainPublication(result.sequence);if(terrainJournalEnabled&&result.terrainCheckpoint)result.terrainCheckpoint.terrainManifest=terrainPublication?.manifest()??null;if(result.worldMotionTrace)result.worldMotionTrace.terrainManifest=terrainPublication?.manifest()??null;const finished=diagnostics?performance.now():0,response={kind:'result',session:data.session};Object.defineProperties(response,Object.getOwnPropertyDescriptors(result));if(farVisualQueries)response.farVisualRevision=authority.farVisualRevision();if(diagnostics)response.diagnostics={kind:data.command.kind,preparationMs:prepared-begin,executionMs:finished-prepared};const wire=resultEncoder?resultEncoder.encode({kind:'publication',publication:response},{forceFull:data.command.kind==='snapshot'||!!result.terrainCheckpoint,preparedFields:result[authoritySnapshotFields]??null}).publication:response;if(diagnostics)wire.diagnostics.transportPreparationMs=performance.now()-finished;publishFarVisualState();
   executingCommand=false;
+  if(data.liveScene)installLiveViewer(data.liveScene,result.sequence);
   motionViewer?.publish(authority);
   const staged=resultSlot?.write(data.advanceDispatchTicket,wire);
   postMessage(staged?{kind:'stagedResult',session,sequence:result.sequence,ticket:data.advanceDispatchTicket}:wire);

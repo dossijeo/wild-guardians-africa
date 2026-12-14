@@ -347,14 +347,27 @@ async function installWorkerGame(owner,ownerState,navigation,{visualRecovery=nul
     }
     owner.workerRuntime=runtime;owner.earlyNativeRuntime=null;
    }
+   function openWorldClient(canvas,source){
+    let client;
+    client=createWebGpuWorldClient({canvas,session,camera:camera(),width:owner.canvas.width,height:owner.canvas.height,
+      ...worldOptions,...source,liveMud:early?.liveMud===true,quality:owner.quality??'media',onResourceError:onGpuResourceError,
+      onStructureFrame:id=>owner.structureInputFeedback?.remove(id,client),
+      onGuardianPresence:(id,origin)=>{
+       if(owner===world&&ownerState===state&&owner.workerGpuOnly&&!owner.disposed&&owner.webGpuWorld?.client===client)
+        owner.onGuardianPresence?.(id,origin,()=>!owner.disposed&&owner.webGpuWorld?.client===client);
+      },
+      onError:failure=>{if(owner.pendingQualityClient!==client)handleGpuError(client,canvas,failure);}
+    });
+    return client;
+   }
    let nativeIntentControlChannel=null,liveInitial=null;
    const sceneChannel=early?.liveScene?new MessageChannel():null;
    if(presentationCapabilities!==null||import.meta.env.DEV&&params.has('qa-webgpu-world')){
      if(!hosted)throw Error('WebGPU world requires hosted simulation');
      if(!sceneChannel&&import.meta.env.VITE_WEBGPU_REMOTE_DRAW==='true')nativeIntentControlChannel=new MessageChannel();
      gpuCanvas=document.createElement('canvas');gpuCanvas.className='qa-webgpu-world';gpuCanvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1';owner.canvas.parentElement.append(gpuCanvas);
-    const onGpuError=failure=>handleGpuError(gpuClient,gpuCanvas,failure);
-     gpuClient=createWebGpuWorldClient({canvas:gpuCanvas,session,snapshot:clientOptions.snapshot,presentationWorkerHeadingSeed,camera:camera(),width:owner.canvas.width,height:owner.canvas.height,...worldOptions,sceneMotionPort:sceneChannel?.port2??null,liveMud:early?.liveMud===true,intentControlPort:nativeIntentControlChannel?.port2??null,quality:owner.quality??'media',onResourceError:onGpuResourceError,onStructureFrame:id=>owner.structureInputFeedback?.remove(id,gpuClient),onGuardianPresence:(id,origin)=>{if(owner===world&&ownerState===state&&owner.workerGpuOnly&&!owner.disposed&&owner.webGpuWorld?.client===gpuClient)owner.onGuardianPresence?.(id,origin,()=>!owner.disposed&&owner.webGpuWorld?.client===gpuClient);},onError:onGpuError});
+     gpuClient=openWorldClient(gpuCanvas,{snapshot:clientOptions.snapshot,presentationWorkerHeadingSeed,
+       sceneMotionPort:sceneChannel?.port2??null,intentControlPort:nativeIntentControlChannel?.port2??null});
      try{
       if(sceneChannel){
        liveInitial=await startLiveWorkerScene({runtime:early.runtime,client:gpuClient,port:sceneChannel.port1,signal:owner.loading?.signal,
@@ -436,6 +449,37 @@ async function installWorkerGame(owner,ownerState,navigation,{visualRecovery=nul
    }
    function installVisualRecovery(){
     if(owner.webGpuRecovery)return;
+    if(liveInitial){
+     const isCurrent=()=>owner===world&&ownerState===state&&!owner.disposed&&owner.workerRuntime===runtime;
+     // This is a new observer of a running game. No replay, visibility
+     // pause, input fence, saved game or device acknowledgement in Hosted.
+     owner.webGpuRecovery=async()=>{
+      if(owner.pendingQualityClient||owner.webGpuWorld||!isCurrent())throw Error('Live viewer is not detached');
+      const source=await runtime.openLiveScene();
+      const current=()=>isCurrent()&&!owner.webGpuWorld;
+      let canvas,client;
+      try{
+       if(!current())throw Error('World changed during live attachment');
+       canvas=gpuCanvas.cloneNode();canvas.style.visibility='hidden';
+       owner.canvas.parentElement.append(canvas);
+       client=openWorldClient(canvas,source);
+       owner.pendingQualityClient=client;
+       await client.ready;
+       if(!current())throw Error('World changed during live attachment');
+       client.setPresentationVisibility(document.hidden);
+       await handoffWebGpuSurface({client,canvas,previous:null,isCurrent:current,readCamera:camera,
+        readSize:()=>({width:owner.canvas.width,height:owner.canvas.height}),bind:()=>bindWebGpuWorld(client,canvas),
+        commit:next=>{owner.webGpuWorld=next;},minSequence:source.initialSequence+1,timeoutMs:RECOVERY_REQUEST_MS});
+      }catch(error){
+       client?.dispose();canvas?.remove();
+       for(const port of [source.sceneMotionPort,...Object.values(source.livePorts)])port.close();
+       throw error;
+      }finally{if(owner.pendingQualityClient===client)owner.pendingQualityClient=null;}
+      if(isCurrent())microevents?.presentationReady(client);
+     };
+     owner.autoGpuRecovery=autoRecovery=createWebGpuAutoRecovery({isCurrent,markLost:null,recover:owner.webGpuRecovery,onError});
+     return;
+    }
     if(gpuClient&&recoveryProfile.enabled)owner.webGpuRecovery=async()=>{
       if(owner.pendingQualityClient)throw Error('Visual recovery is already active');
       owner.pendingQualityClient=owner.webGpuWorld?.client??gpuClient;runtime.blockVisualRecoveryDispatch();owner.confirmedAutosave?.setSuspended(true);if(owner===world)microevents?.presentationLost();
@@ -491,7 +535,7 @@ async function installWorkerGame(owner,ownerState,navigation,{visualRecovery=nul
 const exitDesktop=createDesktopExit({host:window,save,hasGame:()=>!!state,onError:failure=>error(moneyLocale().startsWith('es')?'No se pudo cerrar la aplicación: '+failure.message:'Could not close the application: '+failure.message)});
 function bind(id,fn){document.getElementById(id)?.addEventListener('click',()=>safe(fn));}
 
-function clearWorld(){if(import.meta.env.DEV){delete globalThis.wildGuardiansEarlyGpuQa;delete globalThis.wildGuardiansGuardianOriginQa;delete globalThis.wildGuardiansEarlyGpuSaveTutorialQa;}runtimeErrorWorld=null;awakeningHud?.dispose();awakeningHud=null;microevents?.dispose();microevents=null;if(import.meta.env.DEV)delete window.__microevents;nativeIntentCleanup?.();nativeIntentCleanup=null;if(import.meta.env.DEV)delete globalThis.wildGuardiansSpatialQa;campaignCinema?.dispose();campaignCinema=null;juice?.dispose();juice=null;gameplayGpuQa?.close();clearLoadingPresentation();libraryViewer?.dispose();libraryViewer=null;dialogVoice.stop();raidLoading?.remove();raidLoading=null;noticeLifetime.reset();eventCards=null;surfaces.reset();uiAudio.reset();toolSession.clear();manualMagicActivity.reset();budgetWarningUntil=0;lastBudgetBalance=Infinity;reserveWarningShown=false;pendingVillage=null;commandFeedback='';setTutorialInteraction(false);tutorial?.dispose?.();tutorial=null;hudHand?.dispose();hudHand=null;guardian?.dispose();guardian=null;world?.structureInputFeedback?.dispose();world?.workerTutorialGuide?.dispose();world?.confirmedAutosave?.dispose();world?.autoGpuRecovery?.dispose();world?.webGpuWorld?.dispose();if(world){world.webGpuRecovery=null;world.autoGpuRecovery=null;}world?.workerRuntime?.dispose();world?.earlyNativeRuntime?.runtime.dispose();world?.dispose();world=null;wildEngineSession?.dispose();wildEngineSession=null;nav=null;audio.stop();tool=null;selection=null;document.querySelector('#native-hud-style')?.remove();}
+function clearWorld(){if(import.meta.env.DEV){delete globalThis.wildGuardiansEarlyGpuQa;delete globalThis.wildGuardiansGuardianOriginQa;delete globalThis.wildGuardiansEarlyGpuSaveTutorialQa;}runtimeErrorWorld=null;awakeningHud?.dispose();awakeningHud=null;microevents?.dispose();microevents=null;if(import.meta.env.DEV)delete window.__microevents;nativeIntentCleanup?.();nativeIntentCleanup=null;if(import.meta.env.DEV)delete globalThis.wildGuardiansSpatialQa;campaignCinema?.dispose();campaignCinema=null;juice?.dispose();juice=null;gameplayGpuQa?.close();clearLoadingPresentation();libraryViewer?.dispose();libraryViewer=null;dialogVoice.stop();raidLoading?.remove();raidLoading=null;noticeLifetime.reset();eventCards=null;surfaces.reset();uiAudio.reset();toolSession.clear();manualMagicActivity.reset();budgetWarningUntil=0;lastBudgetBalance=Infinity;reserveWarningShown=false;pendingVillage=null;commandFeedback='';setTutorialInteraction(false);tutorial?.dispose?.();tutorial=null;hudHand?.dispose();hudHand=null;guardian?.dispose();guardian=null;world?.structureInputFeedback?.dispose();world?.workerTutorialGuide?.dispose();world?.confirmedAutosave?.dispose();world?.autoGpuRecovery?.dispose();if(world?.liveWorkerScene)world.pendingQualityClient?.dispose();world?.webGpuWorld?.dispose();if(world){world.webGpuRecovery=null;world.autoGpuRecovery=null;}world?.workerRuntime?.dispose();world?.earlyNativeRuntime?.runtime.dispose();world?.dispose();world=null;wildEngineSession?.dispose();wildEngineSession=null;nav=null;audio.stop();tool=null;selection=null;document.querySelector('#native-hud-style')?.remove();}
 function reportAuthorityFailure(owner,ownerState,failure){
   if(owner!==world||ownerState!==state)return;
   const failedRuntime=failedAuthorityRuntime(owner);

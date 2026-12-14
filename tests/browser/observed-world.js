@@ -4,15 +4,18 @@ import {createConfirmedStateReceiver} from '../../src/simulation/confirmed-state
 import {deserializeConfirmedState} from '../../src/simulation/confirmed-live-state.js';
 import {savedNativeAuthorityOptions} from '../../src/simulation/native-authority-checkpoint.js';
 
-export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=false,task=null}={}){
+export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=false,task=null,rejoin=false}={}){
  const session='observed-world',state=deserializeConfirmedState(snapshot);
  const errors=[],events=[],report=e=>errors.push(String(e?.message??e));
  const {port1,port2}=new MessageChannel(),canvas=document.createElement('canvas');
  canvas.width=512;canvas.height=384;document.body.appendChild(canvas);
  const actor=workerWorld?state.workers[0]:barriers?{x:99,z:-9}:state.raid.animals[0],camera={x:actor.x+7,y:12,z:actor.z+12,targetX:actor.x,targetY:0,targetZ:actor.z};
- const gpu=createWebGpuWorldClient({canvas,session,snapshot,width:512,height:384,camera,
-  experimentalAllActors:true,remoteDraw:true,sceneMotionPort:port2,quality:'baja',
-  onError:report,onResourceError:(name,e)=>report(name+':'+String(e?.message??e))});
+ let losing=false,replacement=null;
+ const loss=[];
+ const open=(canvas,scene)=>createWebGpuWorldClient({canvas,session,width:512,height:384,camera,
+  experimentalAllActors:true,remoteDraw:true,quality:'baja',...scene,
+  onError:e=>losing?loss.push(String(e.message??e)):report(e),onResourceError:(name,e)=>report(name+':'+String(e?.message??e))});
+ let gpu=open(canvas,{snapshot,sceneMotionPort:port2});
  const runtime=createWorkerHostedRuntime({session,confirmedReceiver:createConfirmedStateReceiver(state,session),
   clientOptions:{...savedNativeAuthorityOptions(snapshot),snapshot,dynamicPhysics:true,presentation:'none'},
   runtimeOptions:{stepSeconds:.05,maxBatchSteps:16,nightFastForward:false,coalescePublications:!workerWorld},
@@ -25,6 +28,22 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
    if(errors.length||performance.now()>=end)throw Error('World stalled '+JSON.stringify({elapsed:state.elapsed,errors,latest}));
    await wait(50);
   }
+ }
+ async function replaceViewer({paused=false}={}){
+  losing=true;gpu.loseDeviceForQa();
+  await until(()=>gpu.status().phase==='failed');
+  if(!/device lost/i.test(gpu.status().failure))throw Error('Missing device loss '+JSON.stringify(loss));
+  const lost=state.elapsed;
+  gpu.dispose();losing=false;
+  if(!paused)await until(()=>state.elapsed>=lost+2);
+  const attach=runtime.openLiveScene();
+  if(!await runtime.openLiveScene().then(()=>false,()=>true))throw Error('Concurrent viewer admitted');
+  const scene=await attach,at=JSON.parse(scene.snapshot).elapsed;
+  if(!paused)await until(()=>state.elapsed>=at+1);
+  const next=canvas.cloneNode();canvas.replaceWith(next);
+  gpu=open(next,scene);
+  await gpu.ready;
+  replacement={loss,lost,at,sequence:scene.initialSequence+1};
  }
  function stationaryAt(p,time){
   const cycle=p.workers?.stationary?.[0];
@@ -52,6 +71,15 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
       Math.abs(program.end-pause.elapsed-(action.duration-action.elapsed))<1e-5;
    });
    const held=latest;
+   if(rejoin){
+    await replaceViewer({paused:true});
+    await until(async()=>{
+     const p=await inspect();
+     return p.workers?.stationary?.[0]?.clip===expected&&stationaryAt(p,pause.elapsed)&&p.draw?.elapsed===pause.elapsed;
+    });
+    replacement.visible=latest;
+    if(state.elapsed!==pause.elapsed||replacement.at!==pause.elapsed)throw Error('User pause changed on replacement');
+   }
    await runtime.submit({kind:'resume',reason:'menu'});
    const count=type=>events.filter(e=>e.type===type).length;
    await until(()=>count(task==='water'?'WaterSatisfied':'CrateDelivered')===1);
@@ -62,7 +90,7 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
     return ['Idle','Alert'].includes(p.workers?.stationary?.[0]?.clip)&&stationaryAt(p,stopped.elapsed);
    });
    if(errors.length||latest.gpuErrors||count('CropPicked')!==(task==='water'?0:1))throw Error('Observed task failed '+JSON.stringify(errors));
-   return {task,action,held,final:latest,water:count('WaterSatisfied'),picked:count('CropPicked'),delivered:count('CrateDelivered'),errors};
+   return {task,action,held,...(replacement?{replacement}:{}),final:latest,water:count('WaterSatisfied'),picked:count('CropPicked'),delivered:count('CrateDelivered'),errors};
   }
   if(workerWorld){
    const pause=await runtime.submit({kind:'pause',reason:'menu'});
@@ -137,6 +165,16 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
   });
   const held=latest;
   await runtime.submit({kind:'resume',reason:'menu'});
+  if(rejoin){
+   await replaceViewer();
+   const {at}=replacement;
+   await until(async()=>{
+    const p=await inspect();
+    return p.actors?.observation?.count===3&&p.actors.visible===3&&p.actors.programs>0&&
+     p.observedBindings>0&&p.motion?.elapsed>=at&&p.draw?.elapsed>=at;
+   });
+   replacement.visible=latest;
+  }
   await until(async()=>{
    const p=await inspect();
    return p.motion?.elapsed>pause.elapsed&&p.actors.programs>0;
@@ -153,6 +191,6 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
   const hits=events.filter(e=>e.type==='AnimalLogicalHit').length;
   if(errors.length||hits!==8||latest.gpuErrors||events.filter(e=>e.type==='RaidEnded').length!==1)
    throw Error('Invalid observed world '+JSON.stringify({errors,hits,latest}));
-  return {held,moving,final:latest,end:stopped.elapsed,hits,errors};
+  return {held,moving,...(replacement?{replacement}:{}),final:latest,end:stopped.elapsed,hits,errors};
  }finally{runtime.dispose();gpu.dispose();}
 }

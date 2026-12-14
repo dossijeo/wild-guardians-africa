@@ -34,11 +34,22 @@ const server=await createServer({
     if(runtime)opened=runtime;
     const r=runtime?.status(),client=world?.webGpuWorld?.client;
     return {screen,phase:r?.phase,elapsed:r?.confirmedElapsed,sequence:r?.confirmedSequence,fault:r?.fault,
+      busy:r?.busy,queued:r?.queued,steps:r?.pendingSteps,paused:r?.pausedQuiescent,hidden:document.hidden,
       pauses:world?.actorAudio?.pauses,live:world?.liveWorkerScene,viewer:client?.status()?.phase,
       text:document.querySelector('#stage')?.getAttribute('aria-busy')};
    };
-   window.readViewer=async()=>{const p=await world.webGpuWorld.client.inspect(),d=p.drawExecution?.consumer;
-    return {ground:p.waterReflection?.visible,vendor:d?.adapterInfo?.vendor,gpuErrors:d?.gpuErrors,observed:d?.observedTime,bindings:d?.observedBindings,
+   window.loseViewer=async()=>{
+    const source=world.webGpuWorld.client,runtime=world.workerRuntime;
+    const before=window.startupStatus();
+    source.loseDeviceForQa();
+    while(world?.webGpuWorld?.client===source)await new Promise(r=>setTimeout(r,25));
+    const detached=window.startupStatus();
+    await world.autoGpuRecovery.pendingRecovery();
+    return {before,detached,after:window.startupStatus(),sameRuntime:runtime===world.workerRuntime,
+      blocked:runtime.status().visualDispatchBlocked,canvases:document.querySelectorAll('canvas.qa-webgpu-world').length};
+   };
+   window.readViewer=async()=>{const started=performance.now(),readStart=window.startupStatus().elapsed,p=await world.webGpuWorld.client.inspect(),d=p.drawExecution?.consumer,readEnd=window.startupStatus().elapsed;
+    return {readStart,readEnd,readMs:performance.now()-started,status:window.startupStatus(),ground:p.waterReflection?.visible,vendor:d?.adapterInfo?.vendor,gpuErrors:d?.gpuErrors,observed:d?.observedTime,bindings:d?.observedBindings,
       stationary:p.workers?.stationary,actors:p.actors?.observation,workerReady:p.workers?.ready,frame:d?.frameTime};};
   `;
  }}]});
@@ -98,6 +109,41 @@ try{
   }
   if(initial.biome==='gran-rio')assert(viewer.ground.masks>0);
  }
- console.log('passed',JSON.stringify({fixture,initial:initial.elapsed,advanced,last,viewer,errors}));
+ let loss;
+ if(process.argv.includes('--lose')){
+  const replaced=await page.evaluate(()=>Promise.race([window.loseViewer(),new Promise((_,reject)=>setTimeout(()=>reject(Error('Live viewer timeout '+JSON.stringify(window.startupStatus()))),125000))]));
+  console.log('replacement',JSON.stringify(replaced));
+  assert.equal(replaced.after.viewer,'running');
+  assert.equal(replaced.after.screen,'game');assert(replaced.sameRuntime);assert(!replaced.blocked);
+  assert.equal(replaced.canvases,1);assert(replaced.after.elapsed>replaced.before.elapsed);
+  const end=Date.now()+65000;
+  let observed;
+  do{
+   observed=await page.evaluate(()=>window.readViewer());
+   if(observed.ground?.regions&&observed.observed?.elapsed>=replaced.detached.elapsed&&observed.bindings>0)break;
+   if(Date.now()>end)throw Error('Missing replacement '+JSON.stringify(observed));
+   await page.waitForTimeout(100);
+  }while(true);
+  assert.equal(observed.gpuErrors,0);assert.equal(observed.vendor,'nvidia');assert.deepEqual(errors,[]);
+  const samples=[];
+  for(let i=0;i<8;i++){
+   await page.waitForTimeout(600);
+   const p=await page.evaluate(()=>window.readViewer());
+   samples.push({from:p.readStart,to:p.readEnd,scene:p.frame?.elapsed,actor:p.observed?.elapsed,
+    source:p.actors?.elapsed,bindings:p.bindings,regions:p.ground?.regions,readMs:p.readMs,status:p.status});
+   assert.equal(p.gpuErrors,0);
+  }
+  loss={...replaced,observed,samples};
+  console.log('samples',JSON.stringify(samples));
+  assert(samples.every(p=>!p.status.fault));
+  // Once a pause has propagated to the replacement, the actor clock must
+  // stop on the same boundary, including pauses initiated by guidance.
+  const tail=samples.slice(-3);
+  if(tail.every(p=>p.status.pauses?.length&&p.from===tail[0].from&&p.to===p.from)){
+   assert.equal(tail.at(-1).scene,tail[0].from);
+   assert.equal(tail.at(-1).actor,tail[0].from);
+  }
+ }
+ console.log('passed',JSON.stringify({fixture,initial:initial.elapsed,advanced,last,viewer,loss,errors}));
  }
 }finally{release();await browser?.close();await server.close();}

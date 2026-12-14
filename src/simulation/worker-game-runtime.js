@@ -48,7 +48,7 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
   }
   if(!item.recoverySnapshot&&!canDispatch(command))return;
    if(item.kind==='steps'){item.count-=planned;if(!item.count)queue.splice(index,1);}else{queue.splice(index,1);delete item.undispatchedHostId;}
-  let request;try{request=client.submit(command);if(!request.accepted)throw request.error??Error('Worker command not admitted: '+request.reason);busy=true;activeItem=item;activeSteps=planned;}
+  let request;try{request=item.liveScene?client.submit(command,item.liveScene.authority):client.submit(command);if(!request.accepted)throw request.error??Error('Worker command not admitted: '+request.reason);busy=true;activeItem=item;activeSteps=planned;}
   catch(error){if(item.kind==='command')item.reject(error);fail(error);return;}
   request.result.then(result=>{
    if(closed||fault)return;
@@ -232,7 +232,7 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
    }
    const quiet=result.pausedQuiescent===true;if(result.pausedQuiescent!==undefined&&(result.pausedQuiescent!==true||!Array.isArray(result.pauses)||!result.pauses.length))throw TypeError('Invalid paused quiescence certificate');delete result.pausedQuiescent;if(result.unchanged===true&&command.kind!=='setNavigationView'&&!(command.kind==='advance'&&result.pausedAdvance===true))throw Error('Unexpected unchanged publication');
    const commandDeferred=placementDeferred||retryCropCommand;
-   const meta=retryCropCommand?{kind:'snapshot',backgroundView:false}:{kind:command.kind,backgroundView:item.backgroundView===true,
+   const meta=item.liveScene?{kind:'liveScene',presentationPort:item.liveScene.presentationPort}:retryCropCommand?{kind:'snapshot',backgroundView:false}:{kind:command.kind,backgroundView:item.backgroundView===true,
     ...(item.presentationInput===undefined||commandDeferred?{}:{presentationInput:item.presentationInput})};
    let publication=result;
    if(result.liveSnapshot!==undefined){
@@ -275,9 +275,10 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
    const initial=await submit(startupCommand??{kind:'snapshot'});if(closed||fault)throw fault??Error('Worker runtime closed');last=now();fraction=0;if(clockArmed)timer=schedule(wake,stepSeconds*batchWindowSteps*1000);return initial;
   }catch(error){fail(error);throw error;}finally{starting=false;}
  }
-  function submit(command,{backgroundView=false,presentationInput=undefined,nativeTerrainOwner=false,hostCommandId=undefined}={}){
+  function submit(command,{backgroundView=false,presentationInput=undefined,nativeTerrainOwner=false,hostCommandId=undefined,liveScene=null}={}){
   if(!running||closed||fault)return Promise.reject(fault??Error('Worker runtime is not running'));
   if(!command||typeof command!=='object'||Array.isArray(command)||['advance','addChunk','addChunks'].includes(command.kind))return Promise.reject(TypeError('Invalid external worker runtime command'));
+  if(liveScene&&(command.kind!=='snapshot'||!liveScene.authority||!liveScene.presentationPort))return Promise.reject(TypeError('Invalid live scene snapshot'));
   if(typeof nativeTerrainOwner!=='boolean')return Promise.reject(TypeError('Invalid native terrain owner claim'));
   if(backgroundView&&command.kind!=='setNavigationView')return Promise.reject(TypeError('Invalid background view'));
    if(presentationInput!==undefined&&(!Number.isSafeInteger(presentationInput)||presentationInput<1||backgroundView))return Promise.reject(TypeError('Invalid presentation input'));
@@ -286,7 +287,7 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
    // Only views with no intervening tick or command are observationally
    // equivalent to their last value. Never cross a simulation boundary.
    if(backgroundView&&previous?.kind==='command'&&previous.backgroundView){previous.command=captured;return previous.promise;}
-    const count=queue.filter(item=>item.kind==='command').length,control=['pause','resume','snapshot'].includes(command.kind);if(count>=maxCommands+(control?controlReserve:0))return Promise.reject(Error('Worker runtime command queue is full'));let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});queue.push({kind:'command',command:captured,resolve,reject,backgroundView,presentationInput,nativeTerrainOwner,promise,...(hostCommandId===undefined?{}:{undispatchedHostId:hostCommandId})});pump();return promise;
+    const count=queue.filter(item=>item.kind==='command'&&!item.liveScene).length,control=['pause','resume','snapshot'].includes(command.kind);if(count>=maxCommands+(control?controlReserve:0))return Promise.reject(Error('Worker runtime command queue is full'));let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});queue.push({kind:'command',command:captured,resolve,reject,backgroundView,presentationInput,nativeTerrainOwner,promise,liveScene,...(hostCommandId===undefined?{}:{undispatchedHostId:hostCommandId})});pump();return promise;
   }catch(error){fail(error);return Promise.reject(error);}
   }
   // A retried placement has already crossed the authority boundary and is not certified here.
