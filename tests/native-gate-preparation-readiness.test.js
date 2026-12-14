@@ -13,7 +13,7 @@ const sourcePath=new URL('../src/rendering/webgpu-world-surface.js',import.meta.
 const source=readFileSync(sourcePath,'utf8');
 const a=source.indexOf('  const nativePublicationWaiters='),b=source.indexOf('  const nativeFrameState=',a);
 assert(a>=0&&b>a);
-const createWaiter=new Function('stream',source.slice(a,b)+'return {wait:waitNativePublication,wake:wakeNativePublications,size:()=>nativePublicationWaiters.size};');
+const createWaiter=new Function('stream','const observedTerrain=null;'+source.slice(a,b)+'return {wait:waitNativePublication,wake:wakeNativePublications,size:()=>nativePublicationWaiters.size};');
 
 async function fixture({ruined=false}={}){
  const previousFetch=globalThis.fetch;
@@ -130,7 +130,7 @@ function motionSurface(){
   return {requests:[],valid:()=>true,activate(){},cancel(){}};
  }};
  const {prepare,waiting}=Function('stream','roster',`
-  const state={},closed=false,remoteGpu={async whenFrameSettled(){},beginFrame(){},cancelFrame(){},
+  const observedTerrain=null,state={},closed=false,remoteGpu={async whenFrameSettled(){},beginFrame(){},cancelFrame(){},
    async prepareNativeWorldFrame(){return {sequence:8,valid:()=>true,abort(){}};}},terrain={status:()=>({})};
   const nativeRouteResourceRevision=0,renderScene=()=>true,remoteFrameMetadata=()=>({});
   const copyNativeResumeProposal=null,nativeResumeSuccessor=null,onPresentationReady=()=>{};
