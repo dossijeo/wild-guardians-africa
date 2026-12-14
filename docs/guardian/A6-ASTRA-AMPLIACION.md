@@ -1856,3 +1856,10 @@ La regla común conserva el impacto, el gasto, el daño y la notificación de ju
 
 - 28/28 controles directos, incluyendo los tres de `tests/frontal-contact.test.js`. 53/53 en aceptación frontal y encuentro nativo sobre la misma candidata JS. Sin cambios de WASM.
 - Con la autoridad de campaña instalada sin Draw, el guardado de 35.272,5945 s superó los dos puntos que fallaban y llegó al fin real de la incursión en 35.390,5315 s (evento 30386). Es una continuación de diagnóstico, no acredita cien noches nuevas.
+
+### W105 · Volver a guardar tras levantarse y conservar a quien sigue caminando
+
+- Al guardar una oleada se comprueban también sus interrupciones por magia al obtener los recorridos. En Gran Río dos animales caídos ya no eliminan la ruta del tercero. Una captura de física aislada sin una oleada restaurable no autoriza por sí sola el guardado de ese grupo nativo.
+- La disponibilidad para guardar una marcha o un ataque considera la actividad real de la caída. Conservar el modelo cargado después de levantarse no vuelve físico el resto del recorrido. La admisión de una oleada restaurada comparte la misma regla con su captura, incluso para un único animal que ya reanudó la marcha.
+- `tests/native-simulation-without-draw.test.js`, filtros `campaign Worker restores a falling|two grounded animals`, 3/3 con Worker de producto y 3/3 con pthread. Sabana, guardado de la marcha después de levantarse tanto en continuo como tras recarga, nueva apertura y movimiento sin daño adicional. Gran Río, dos impactos distintos en 452,00 y 453,80 s, dos animales incorporándose y un tercero con objetivo y progresión propios, sin nueva orden del jugador. Otros 13/13 en persistencia, pausa y codec. Sin recompilar el motor.
+- Una regresión ampliada descubrió que la comprobación de W102 rechazaba seis restauraciones de defensas cerradas por una posible posición futura de la hoja. Seguimiento separado del guardado de animales.

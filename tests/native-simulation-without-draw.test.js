@@ -1559,7 +1559,7 @@ test('a late physical pose defers locomotion locally without compiler retries or
  assert.deepEqual(errors,[]);
 });
 
-test('the campaign Worker restores a falling beast on the ground and never spends the same hit twice',{timeout:120000},async t=>{
+for(const reload of [true,false])test('the campaign Worker restores a falling beast on the ground and never spends the same hit twice, reload='+reload,{timeout:120000},async t=>{
  let {submit,client}=await simulationWorker(t,disk('sabana714-d2-before-hyena-paid-crop-raid'));
  const read=async(steps=1)=>JSON.parse((await submit({...step,seconds:.05,steps})).snapshot);
  let state,animal;
@@ -1577,19 +1577,22 @@ test('the campaign Worker restores a falling beast on the ground and never spend
   animal=state.raid.animals.find(a=>a.id===id);
  }
  assert.equal(animal.magicDown.phase,'falling');
- const checkpoint=await submit({kind:'snapshot',nativeAuthorityCheckpoint:true,physicsCheckpoint:'encoded'});
- const saved=prepareWorkerCheckpoint(checkpoint,{slotId:state.slotId,policy:{nativeAuthority:true,physics:true},savedAt:1});
- assert(saved.saved&&saved.state.workerPhysicsCheckpoint);
- assert.equal(saved.state.workerNativeAuthorityCheckpoint.workerLifecycle,1);
- client.dispose();
- ({submit,client}=await simulationWorker(t,JSON.stringify(saved.state)));
- const start=await submit({kind:'snapshot'});
- const restored=JSON.parse(start.snapshot).raid.animals.find(a=>a.id===id);
- assert.equal(restored.magicDown.phase,'recovering');
- assert.deepEqual([restored.magicHealth,restored.hitsRemaining,restored.x,restored.z],
-  [animal.magicHealth,animal.hitsRemaining,animal.x,animal.z]);
- let next=restored;
- for(let i=0;i<40&&(next.magicDown||next.x===animal.x&&next.z===animal.z);i++){
+ let next=animal;
+ if(reload){
+  const checkpoint=await submit({kind:'snapshot',nativeAuthorityCheckpoint:true,physicsCheckpoint:'encoded'});
+  const saved=prepareWorkerCheckpoint(checkpoint,{slotId:state.slotId,policy:{nativeAuthority:true,physics:true},savedAt:1});
+  assert(saved.saved&&saved.state.workerPhysicsCheckpoint);
+  assert.equal(saved.state.workerNativeAuthorityCheckpoint.workerLifecycle,1);
+  client.dispose();
+  ({submit,client}=await simulationWorker(t,JSON.stringify(saved.state)));
+  const start=await submit({kind:'snapshot'});
+  const restored=JSON.parse(start.snapshot).raid.animals.find(a=>a.id===id);
+  assert.equal(restored.magicDown.phase,'recovering');
+  assert.deepEqual([restored.magicHealth,restored.hitsRemaining,restored.x,restored.z],
+   [animal.magicHealth,animal.hitsRemaining,animal.x,animal.z]);
+  next=restored;
+ }
+ for(let i=0;i<85&&(next.magicDown||next.x===animal.x&&next.z===animal.z);i++){
   const result=await submit({...step,seconds:.05,steps:5});
   assert(!result.events.some(e=>e.type==='GuardianMagicHit'));
   next=JSON.parse(result.snapshot).raid.animals.find(a=>a.id===id);
@@ -1597,6 +1600,55 @@ test('the campaign Worker restores a falling beast on the ground and never spend
  }
  assert(!next.magicDown);
  assert(next.x!==animal.x||next.z!==animal.z);
+ const walking=await submit({kind:'snapshot',nativeAuthorityCheckpoint:true,physicsCheckpoint:'encoded'});
+ const again=prepareWorkerCheckpoint(walking,{slotId:state.slotId,policy:{nativeAuthority:true,physics:true},savedAt:2});
+ assert(again.saved&&!again.state.workerPhysicsCheckpoint);
+ client.dispose();
+ ({submit}=await simulationWorker(t,JSON.stringify(again.state)));
+ const moved=await read(5),same=moved.raid.animals.find(a=>a.id===id);
+ assert(!same.magicDown&&same.magicHealth===animal.magicHealth);
+ assert(same.x!==next.x||same.z!==next.z);
+});
+
+test('two grounded animals do not drop the corridor of a third one during save and reload',{timeout:120000},async t=>{
+ let {submit,client}=await simulationWorker(t,disk('gran-rio712-pressure-center-strike'));
+ let state=JSON.parse((await submit({kind:'snapshot'})).snapshot);
+ const struck=new Set();
+ for(let i=0;i<80&&struck.size<2;i++){
+  const target=state.raid.animals.find(a=>!struck.has(a.id)&&['walking','attacking'].includes(a.status));
+  if(target){
+   const attack=await submit({kind:'castAttack',id:'interrupt-'+i,targetId:target.id,x:target.x,z:target.z});
+   if(attack.value)struck.add(target.id);
+  }
+  state=JSON.parse((await submit({...step,seconds:.05,steps:2})).snapshot);
+ }
+ for(let i=0;i<20&&state.raid.animals.filter(a=>a.magicDown).length<2;i++)
+  state=JSON.parse((await submit({...step,seconds:.05})).snapshot);
+ const walkers=state.raid.animals.filter(a=>!a.magicDown);
+ assert.equal(state.raid.animals.length-walkers.length,2);
+ assert.equal(walkers.length,1);
+ const [peer]=walkers;
+ const snapshot=await submit({kind:'snapshot',nativeAuthorityCheckpoint:true,physicsCheckpoint:'encoded'});
+ const diskCut=prepareWorkerCheckpoint(snapshot,{slotId:state.slotId,policy:{nativeAuthority:true,physics:true},savedAt:1});
+ assert(diskCut.saved&&diskCut.state.workerPhysicsCheckpoint);
+ assert.equal(diskCut.state.workerNativeAuthorityCheckpoint.workerLifecycle,1);
+ client.dispose();
+ ({submit}=await simulationWorker(t,JSON.stringify(diskCut.state)));
+ let progressed=false;
+ for(let i=0;i<30;i++){
+  const result=await submit({...step,seconds:.05,steps:5});
+  assert(!result.events.some(e=>e.type==='GuardianMagicHit'));
+  const animals=JSON.parse(result.snapshot).raid.animals;
+  for(const a of animals.filter(a=>struck.has(a.id))){
+   assert.equal(a.magicHealth,state.raid.animals.find(b=>b.id===a.id).magicHealth);
+   if(!i)assert.equal(a.magicDown.phase,'recovering');
+   if(i===29)assert(!a.magicDown);
+  }
+  const other=animals.find(a=>a.id===peer.id);
+  if(!i)assert.equal(other.targetId,peer.targetId);
+  progressed||=other.x!==peer.x||other.z!==peer.z||other.status!==peer.status;
+ }
+ assert(progressed);
 });
 
 async function paidDelivery(t,count){

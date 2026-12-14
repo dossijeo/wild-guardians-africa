@@ -1837,7 +1837,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
    const animal=game.raid?.animals[0];
    if(!nativeBodies||!animal)return game;
    if(game.raid.animals===activeCropWave){
-    if(!nativeCropCohortCurrent(game,planner))return game;
+    if(!nativeCropCohortCurrent(game,planner,nativeGuardianImpactCurrent))return game;
     const animals=game.raid.animals.map(animal=>waveCorridor(animal));
     return animals.some((member,i)=>member!==game.raid.animals[i])?{...game,raid:{...game.raid,animals}}:game;
    }
@@ -6509,7 +6509,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
      }
      const crop=expiredShieldStrike?animal:
        nativeWorkerLifecycle||refugeReturn?shelteredCropCheckpointAnimal(snapshotState,!!refugeReturn):null;
-     const raidAnimal=captureNativeCheckpoint&&(nativeWorkerLifecycle||refugeReturn)&&civilShieldPhysicsAvailable()?
+     // A loaded rig can outlive a fall. Once the native route has
+     // resumed, the rig is not evidence that motion is still interrupted.
+     const canSaveMotion=captureNativeCheckpoint&&(nativeWorkerLifecycle||refugeReturn)&&!guardianImpacts.size&&
+       !restoringPhysics&&!physicsInitializing&&!game.raid?.animals.some(a=>a.magicDown);
+     const raidAnimal=canSaveMotion?
        shelteredCenterRetreat(snapshotState)??shelteredCenterApproach(snapshotState)??((gateApproach||gateRetreat)?snapshotState.raid.animals[0]:null)??(crop?.status!=='attacking'?crop:null):null;
      const restorableRaidRoute=raidAnimal&&(snapshotState!==game||raidAnimal===savedRaidRoute&&
        raidAnimal.path?.length&&planner.nativeAnimalCropState(raidAnimal.id)?.mode===1);
@@ -6525,14 +6529,14 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
            spawnId:spawn?.id,gates:gates.map(({id,gateOpen})=>({id,opening:gateOpen})),motors});
        }
      }
-     const strike=captureNativeCheckpoint&&(nativeWorkerLifecycle||refugeReturn)&&civilShieldPhysicsAvailable()?
+     const strike=canSaveMotion?
        gateStrike??shelteredCenterStrike(game)??(crop?.status==='attacking'?crop:null):null;
      const strikeSource=strike&&planner.nativeAnimalCropState(strike.id);
      const restorableStrike=strikeSource&&(strikeSource.purpose==='center'||gateStrike===strike&&['gate','wall'].includes(strikeSource.purpose)||crop===strike&&!strikeSource.purpose)&&
        (strikeSource.mode===3&&strike.attackId==='attack-'+strikeSource.strike.attackId||
        strike===savedStrike&&strikeSource.mode===5&&strike.attackId==='attack-'+strikeSource.restore.attackId);
      let cropWave=null;
-     if(captureNativeCheckpoint&&game.raid&&(game.raid.animals===activeCropWave&&civilShieldPhysicsAvailable()||physical&&guardianImpacts.size)){
+     if(captureNativeCheckpoint&&game.raid&&(guardianImpacts.size?physical:game.raid.animals===activeCropWave)){
        const pendingRetreats=new Set(),acquired=[],paceByActor=new Map(),centerCollapsed=waveWithoutActiveCenter(game);
        const current=game.raid.animals.every(animal=>{
          if(animal.magicDown)return nativeGuardianImpactCurrent(game,animal);
@@ -6583,6 +6587,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
      checkpoint=checkpointState(false);
     }
     const {snapshotState,nativeAuthorityCheckpoint}=checkpoint;
+    // A physics blob alone cannot restore the other members of a live raid.
+    const saveFall=physical&&(!nativeWorkerLifecycle||!guardianImpacts.size||nativeAuthorityCheckpoint?.cropWave);
     function canSave(checkpoint){
      const {encounter,captureNativeCheckpoint,gateCut,gateCollapse,civilCheckpoint,activeNightClosing,workerLifecycle,nativeAuthorityCheckpoint,snapshotState}=checkpoint;
      return !!civilCheckpoint&&saveAvailable(refugeReturn,flight,nativeAuthorityCheckpoint?.cropWave,gateCut&&workerLifecycle,gateCollapse&&workerLifecycle,
@@ -6594,7 +6600,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
          activeNightClosing&&!nativeAuthorityCheckpoint?.nightGateClosing);
     }
     const projectedPaths=compactPresentationPaths&&!captureHistoricalEvents&&command.kind==='advance'&&!terrainCheckpoint&&!motionTrace&&!motionInvalidation&&(game.workers.some(actor=>Array.isArray(actor.path)&&actor.path.length>1)||(game.raid?.animals??[]).some(actor=>Array.isArray(actor.path)&&actor.path.length>1));
-    const preparedState=prepareTransportSnapshots?prepareConfirmedStateTransport(snapshotState,{projectPaths:projectedPaths}):null;const result={sequence,value,...(pausedQuiescent?{pausedQuiescent:true}:{}),...(tutorialGuideRevision===null?{}:{tutorialGuideRevision}),...(projectedPaths?{presentationPaths:'head-v1'}:{}),...(nativeAuthorityCheckpoint?{nativeAuthorityCheckpoint}:{}),...(presentationWorkerHeadings?.length?{presentationWorkerHeadings}:{}),...(terrainCheckpoint?{terrainCheckpoint}:{}),...(command.steps!==undefined?{stepsExecuted}:{}),...(clockCapture?{clockSegments:clockCapture}:{}),...(eventBoundaries&&emitted.length?{historicalEventBoundaries:eventBoundaries.finish(emitted)}:{}),...(motionTrace?{motionTrace}:{}),...(worldMotionTrace?{worldMotionTrace}:{}),...(motionInvalidation?{motionInvalidation}:{}),...(rejection?{rejection}:{}),...(commandLoadedChunks.length?{commandLoadedChunks}:{}),...(physical===undefined?{}:{physicsCheckpoint:physical&&command.physicsCheckpoint==='encoded'?encodePhysicsCheckpoint(physical):physical}),residency:resident,physicsPose:physicsPoses?.[0]??null,...(physicsPoses?.length>1?{physicsPoses}:{}),elapsed:game.elapsed,pauses:[...game.pauses],events:emitted,...(emittedSettlements.length?{settlements:emittedSettlements}:{}),...(emitted.length?{presentationJournalVersion:2}:{}),presentationJournal:lifecycle,...(!checkpointRaidWaitsOnly||saveCommand||checkpoint.captureNativeCheckpoint?{raidWaitBindings:captureRaidWaitBindings(game,nav)}:{}),saveAvailable:canSave(checkpoint),snapshot:preparedState?null:(projectedPaths?serializeConfirmedPresentationState(snapshotState):serializeConfirmedState(snapshotState)),terrainChanged:takeTerrainChanged()};if(preparedState){Object.defineProperty(result,'snapshot',{enumerable:true,configurable:true,get:()=>preparedState.snapshot});Object.defineProperty(result,authoritySnapshotFields,{value:preparedState.fields});}
+    const preparedState=prepareTransportSnapshots?prepareConfirmedStateTransport(snapshotState,{projectPaths:projectedPaths}):null;const result={sequence,value,...(pausedQuiescent?{pausedQuiescent:true}:{}),...(tutorialGuideRevision===null?{}:{tutorialGuideRevision}),...(projectedPaths?{presentationPaths:'head-v1'}:{}),...(nativeAuthorityCheckpoint?{nativeAuthorityCheckpoint}:{}),...(presentationWorkerHeadings?.length?{presentationWorkerHeadings}:{}),...(terrainCheckpoint?{terrainCheckpoint}:{}),...(command.steps!==undefined?{stepsExecuted}:{}),...(clockCapture?{clockSegments:clockCapture}:{}),...(eventBoundaries&&emitted.length?{historicalEventBoundaries:eventBoundaries.finish(emitted)}:{}),...(motionTrace?{motionTrace}:{}),...(worldMotionTrace?{worldMotionTrace}:{}),...(motionInvalidation?{motionInvalidation}:{}),...(rejection?{rejection}:{}),...(commandLoadedChunks.length?{commandLoadedChunks}:{}),...(physical===undefined?{}:{physicsCheckpoint:!saveFall?null:command.physicsCheckpoint==='encoded'?encodePhysicsCheckpoint(physical):physical}),residency:resident,physicsPose:physicsPoses?.[0]??null,...(physicsPoses?.length>1?{physicsPoses}:{}),elapsed:game.elapsed,pauses:[...game.pauses],events:emitted,...(emittedSettlements.length?{settlements:emittedSettlements}:{}),...(emitted.length?{presentationJournalVersion:2}:{}),presentationJournal:lifecycle,...(!checkpointRaidWaitsOnly||saveCommand||checkpoint.captureNativeCheckpoint?{raidWaitBindings:captureRaidWaitBindings(game,nav)}:{}),saveAvailable:canSave(checkpoint),snapshot:preparedState?null:(projectedPaths?serializeConfirmedPresentationState(snapshotState):serializeConfirmedState(snapshotState)),terrainChanged:takeTerrainChanged()};if(preparedState){Object.defineProperty(result,'snapshot',{enumerable:true,configurable:true,get:()=>preparedState.snapshot});Object.defineProperty(result,authoritySnapshotFields,{value:preparedState.fields});}
     // The corridor in a disk checkpoint is needed for cold restoration. The
     // live actor still belongs to the current admission and keeps its pose.
     if(snapshotState!==game)result.liveSnapshot=serializeConfirmedState(game);

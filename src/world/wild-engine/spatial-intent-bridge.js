@@ -22,7 +22,7 @@ import {nativeCarryRaid,shiftReturnEvent,nativeGateFlightLayout,nativeFarmFlight
 import {nativeShelterWitness,nativeNeighborStrikeAfterSolidWall,nativePalisadeApproachAfterSolidWall,nativePalisadeGateImpact,nativePalisadeTerminalGate,nativeShelteredPalisadeBirthTarget,nativeShelteredPalisadeRaid,nativeWaveBarrierPurpose,nativeShelteredSolidWallTarget,nativeShelteredSolidWallCollapseHit,raidApproachSamples} from '../../simulation/raids.js';
 import {nativeCropOwnersMatch,nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativePressureWaveMembers,nativeWaveCenterCollapseImpact,nativeWaveCollapseHits,nativeProtectedCropCheckpoint} from '../../simulation/raids.js';
 import {expiredShieldStrikeSubject} from '../../simulation/expired-shield-strike-checkpoint.js';
-import {matchesNativeWaveBirthRetreat,nativeCropWaveCheckpoint,savedNativeWaveBirth,savedNativeWaveWait} from '../../simulation/native-crop-wave-checkpoint.js';
+import {matchesNativeWaveBirthRetreat,nativeCropWaveCheckpoint,supportsAnimalWaveCheckpoint,savedNativeWaveBirth,savedNativeWaveWait} from '../../simulation/native-crop-wave-checkpoint.js';
 import {nativeFinishedStrikeSuccessorMatches,nativePendingClosedGateApproachMatches,nativePendingNightCenterMatches} from '../../simulation/raids.js';
 import {samePendingAnimalCrop,nativeBarrierRetarget} from '../native-animal-crop-resource.js';
 import {captureRefugeReturnCheckpoint,copyRestoredRefugeReturn,nativeDesertRefugeLayout,refugeCheckpointGateFields,refugeWorkerPose,sameRefugePose,validateRefugeReturnState} from '../native-refuge-return.js';
@@ -2406,7 +2406,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
   };
   const declareColdAnimalWave=(state,rows,onGrounded)=>{
     if(state!==owningState||coldAnimalWave||!wasm.nav_animal_cold_cohort_declare||!wasm.nav_animal_cold_cohort_input||
-       !(nativeShelteredPressureWave(state)||rows.some(r=>r.mode==='grounded')))throw Error('Native saved crop wave requires a fresh cohort');
+       !supportsAnimalWaveCheckpoint(state))throw Error('Native saved crop wave requires a fresh cohort');
     syncBoundaryTime();
     const sessionId=wasm.nav_intent_session(),waiting=[],raidSpawnSequence=savedNativeWaveBirth(state)?.sequence??0;
     for(const {animal,body,mode} of rows){

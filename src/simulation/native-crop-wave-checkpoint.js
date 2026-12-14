@@ -64,9 +64,12 @@ export const waveWithoutActiveCenter=state=>!state.structures.some(operational);
 
 // Older wave saves did not distinguish pacing sites. When one lease keeps an
 // earlier site, persist every crop's site so omission cannot change its speed.
+export function supportsAnimalWaveCheckpoint(state){
+ const actors=state.raid?.animals;
+ return nativeShelteredPressureWave(state)||actors?.length===1&&nativeShelteredCropRaid(state,actors[0]);
+}
 export function nativeCropWaveCheckpoint(state,pendingRetreats=new Set(),acquired,paceByActor){
- const grounded=state.raid?.animals.find(a=>a.magicDown);
- if(!(nativeShelteredPressureWave(state)||grounded&&nativeShelteredCropRaid(state,grounded))||!Number.isFinite(state.elapsed)||state.elapsed<0)return null;
+ if(!supportsAnimalWaveCheckpoint(state)||!Number.isFinite(state.elapsed)||state.elapsed<0)return null;
  const {raid}=state,actors=[],ids=new Set(),targets=new Set(),attacks=new Set();
  if(raid.pendingWavePlan){
   const lastActorId=raid.animals.at(-1).id;
