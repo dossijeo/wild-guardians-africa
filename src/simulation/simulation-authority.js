@@ -376,8 +376,15 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
   if((savedWorkerLifecycle===1||savedCropWave)&&game.workers.some(worker=>worker.status==='home'&&!planner.nativeWorkerHomeInactive(worker.id)))
    throw Error('Saved native worker is not inactive at home');
   function projectNativeGateLeaves(){
-   const active=game.structures.filter(isActiveGateMechanism);
-   if(active.length!==nativeGateOwners.length||active.some(gate=>!nativeGateOwners.includes(gate)))throw Error('Native gate projection has another structure owner');
+   // Usually both arrays have insertion order. Only allocate a set if a
+   // caller has reordered the structures. Either order must have the same owners.
+   let count=0,remaining;
+   for(const gate of game.structures)if(isActiveGateMechanism(gate)){
+    if(!remaining&&nativeGateOwners[count]!==gate)remaining=new Set(nativeGateOwners.slice(count));
+    if(remaining&&!remaining.delete(gate))throw Error('Native gate projection has another structure owner');
+    count++;
+   }
+   if(count!==nativeGateOwners.length)throw Error('Native gate projection has another structure owner');
    for(const gate of nativeGateOwners){
     const pose=planner.nativeGateMechanismPose(gate.id);
     if(!pose||pose.sampledAt!==game.elapsed||pose.openingDirection!==gate.gateOpenDirection||pose.openingDegrees!==gate.gateOpenDegrees||!Number.isFinite(gate.maxHp)||
@@ -775,17 +782,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
       nativeGateOwners.includes(movingHomeTarget?.target)&&isActiveGateMechanism(movingHomeTarget.target)&&
       (damagedGateFlight?nativeDamagedGateTarget(game,animal,movingHomeTarget.target):
        centerSurvivesStrikes(movingHomeTarget.target,animal,animal.hitsRemaining));
-    if(damagedGateFlight&&gateAttack&&nativeGateOwners.length>1&&nativeGateOwners.every(gate=>gate.gateOpen===0)){
-     const peer=nativeGateOwners.find(gate=>gate!==movingHomeTarget.target);
-     const motor=peer&&gateBindings.read(peer.id);
-     const gateId=peer&&Number(peer.id.slice('structure-'.length));
-     const crossing=motor&&planner.nativeGateCrossings(peer.id)?.find(row=>row.actorId===moving.actorId&&
-       row.bodyId===moving.bodyId&&row.routeHandle.session===handle.session&&row.routeHandle.slot===handle.slot&&
-       row.routeHandle.generation===handle.generation);
-     if(nativeGateOwners.length!==2||!motor||motor.sampledAt!==game.elapsed||motor.opening!==0||
-        motor.target!==1||!(motor.at>=game.elapsed&&motor.endsAt>motor.at)||
-        !moving.binding.gateIds.includes(gateId)||!(crossing?.from>=motor.endsAt))return;
-    }
+    // A worker with no gate lease returns independently of the attacking wave.
+    if(gateAttack&&!moving.binding.gateIds.length)return;
     if(!movingHomeTarget||damagedGateFlight&&!gateAttack&&movingHomeTarget.target!==center||
        !(gateAttack||(movingHomeTarget.target===center?centerCohort:movingCrop&&canAttackCrop(game,movingHomeTarget.target)))||
        movingHomeTarget.native||movingHomeTarget.shieldId||!movingHomeTarget.approach.path?.length||
@@ -2350,8 +2348,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
       walls[0].status==='collapsing'&&walls[0].material==='empalizada'&&
       (shelteredGateRetreatSubject(game,animal)?.target===walls[0]||
        nativePalisadeApproachAfterSolidWall(game,animal)?.wall===walls[0]||nativeNeighborStrikeAfterSolidWall(game,animal,walls[0]))&&
-      (nativeGateOwners.length===1&&settledGateCheckpointPose(nativeGateOwners[0])||
-       nativeGateOwners.length===0&&nativePalisadeGateImpact(game,animal)?.gate.status==='ruined')&&
+      nativeGateOwners.every(settledGateCheckpointPose)&&
       game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id));
     const retainedRouteCurrent=()=>{
       if(!solidRaidWall())return null;
@@ -4214,8 +4211,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
       (live.mode===5||live.mode===2&&live.purpose!=='retreat'&&live.arrived))?live.requestSequence:null;
   }
   function recoverableShelteredClosedGateApproachSource(actorId){
-    const [gate]=nativeGateOwners;
-    if(game.raid?.animals[0]?.id!==actorId||nativeGateOwners.length!==1||!settledGateCheckpointPose(gate)||
+    if(game.raid?.animals[0]?.id!==actorId||!nativeGateOwners.every(settledGateCheckpointPose)||
        !civilShieldPhysicsAvailable()||!game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id))||
        planner.nativeWorldResourceBoundary()||session.core.wasm.spatial_body_count()!==1)return null;
     const request=planner.nativePendingAnimalCrop();

@@ -1041,14 +1041,10 @@ function introductoryHomeLayout(state,animal,requiresGate=false){
  const origin=movingHomeOrigin(state,animal);
  if(!origin)return false;
  const gates=state.structures.filter(wall=>wall.gate);
- const movingGates=gates.filter(wall=>!isFixedGate(wall));
  const wounded=gates.filter(wall=>wall.hp!==wall.maxHp);
  const breach=wounded.length===1&&breachedOnContact(state,animal,wounded[0],origin);
  const validHealth=!wounded.length||breach&&(animal.hitsRemaining===origin.budget||directCenterSpentHits(state,animal,origin));
- // The second closed leaf must have a proven future crossing in Home.
- const closedPeer=breach&&gates.length===2&&movingGates.length===2&&movingGates.every(wall=>wall.gateOpen===0);
- return (!requiresGate||gates.length>0)&&validHealth&&
-   (!movingGates.length||movingGates.some(wall=>wall.gateOpen>0)||closedPeer);
+ return (!requiresGate||gates.length>0)&&validHealth;
 }
 export function nativeFarmFlightUsesBirthCut(state,animal){
  return animal.hitsRemaining===2||animal.hitsRemaining>0&&state.structures.some(wall=>wall.status==='intact'&&isFixedGate(wall));
@@ -1081,7 +1077,7 @@ export function nativeGateFlightLayout(state,animal){
     !hasRaidFootprint(animal)||
     animal.magicImpact||animal.magicDown||animal.magicStunUntil>state.elapsed||
     center?.kind!=='center'||!workers.length)return false;
- let gates=0,active=0;
+ let hasGate=false,active=0;
  for(const worker of workers){
    if(worker.centerId!==center.id||worker.incapacitated||worker.recovery||worker.fallRemaining||worker.raidReturn)return false;
    if(!shelteredWorker(worker)&&(worker.status!=='fleeing'||++active>1))return false;
@@ -1089,9 +1085,11 @@ export function nativeGateFlightLayout(state,animal){
  for(let i=1;i<structures.length;i++){
    const wall=structures[i];
    if(wall.kind!=='wall'||wall.status!=='intact')return false;
-   if(wall.gate&&(!nativeGateModelId(wall.material)||++gates>1||wall.gateOpen!==0&&wall.gateOpen!==1))return false;
+   if(!wall.gate)continue;
+   if(!nativeGateModelId(wall.material)||wall.gateOpen!==0&&wall.gateOpen!==1)return false;
+   hasGate=true;
  }
- if(!gates)return false;
+ if(!hasGate)return false;
  const spawn=state.events.findLast(event=>event.type==='RaidSpawned'&&event.raidFacts?.id===raid.id);
  return spawn?.raidFacts.day===state.day&&spawn.raidFacts.daytime===false&&spawn.simulationTime<=state.elapsed&&
    spawn.raidFacts.actors?.some(actor=>actor.id===animal.id&&actor.species===animal.species)===true;
@@ -1146,7 +1144,7 @@ function nativeClosedGateIntroductoryNightLayout(state,{damagedPalisades=false}=
  if(raid?.daytime!==false||raid.pressureFacts?.introductory!==true||raid.animals.length!==1)return false;
  const walls=structures.slice(1);
  const gates=walls.filter(wall=>wall.gate);
- return gates.length===1&&nativeGateModelId(gates[0].material)!==undefined&&gates[0].gateOpen===0&&
+ return gates.length>0&&gates.every(gate=>nativeGateModelId(gate.material)!==undefined&&gate.gateOpen===0)&&
    walls.every(wall=>wall.kind==='wall'&&wall.status==='intact'&&
      (wall.hp===wall.maxHp||damagedPalisades&&wall.material==='empalizada'));
 }
@@ -1165,7 +1163,7 @@ export function nativePendingClosedGateApproachMatches(state,request){
    const wall=state.structures.find(row=>row.id==='structure-'+request.targetId);
    return nativeShelteredSolidWallTarget(state,animal,wall)&&pendingShelteredApproachMatches(state,animal,center,wall,request);
  }
- const gate=state.structures.find(wall=>wall.gate);
+ const gate=state.structures.find(wall=>wall.id==='structure-'+request.targetId);
  return request.purpose==='gate'&&nativeShelteredPalisadeBirthTarget(state,animal,gate)&&
    pendingShelteredApproachMatches(state,animal,center,gate,request);
 }
@@ -1764,14 +1762,14 @@ function shelteredBarrierActor(state,animal){
    hasRaidFootprint(animal)&&!animal.magicImpact&&!animal.magicDown&&!(animal.magicStunUntil>state.elapsed)&&
    !!nativeShelterWitness(state);
 }
+const closedPalisade=wall=>wall?.kind==='wall'&&wall.gate&&wall.status==='intact'&&wall.material==='empalizada'&&wall.gateOpen===0;
 export function nativeShelteredPalisadeRaid(state,animal){
  if(!shelteredBarrierActor(state,animal))return false;
- const gates=state.structures.filter(row=>row.gate&&row.status==='intact');
- return gates.length===1&&gates[0].material==='empalizada'&&gates[0].gateOpen===0;
+ return state.structures.some(closedPalisade);
 }
 export function nativeShelteredPalisadeBirthTarget(state,animal,target){
  return nativeShelteredPalisadeRaid(state,animal)&&nativeShelteredClosedGateCenterNight(state)&&
-   target===state.structures.find(s=>s.gate)&&animal.hitsRemaining>0;
+   closedPalisade(target)&&state.structures.includes(target)&&animal.hitsRemaining>0;
 }
 function intactBarrierSite(state,animal,target){
  return target?.kind==='wall'&&target.status==='intact'&&state.structures.includes(target)&&
