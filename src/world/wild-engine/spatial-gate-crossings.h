@@ -13,12 +13,12 @@ bool gateRouteBindingsCoherent(const IntentState& s,const RouteSlot& route,uint3
 }
 // An Idle route can leave a stationary gate on the side where its body
 // already stands. Its entire swept disc must clear the fixed mechanism, and
-// its endpoint must also be clear of the full motor envelope.
+// the parked leaf must remain clear when the waiting worker opens the gate.
 bool gateStationaryEgressClear(const IntentState& s,const NativeGate& gate,double x,double z,
     const std::vector<float>& points,const SpatialBodyView& body){
   if(!gate.mesh||!gate.defined||gate.status!=0||!gate.staticSweepCertified||!gateStaticProofCurrent(s)||
      !gate.crossings.empty()||gateMotionPending(gate,s.effectiveTime)||points.size()<2||
-     clearOfGateEnvelope(gate,x,z,body.r)||!clearOfGateEnvelope(gate,points[points.size()-2],points.back(),body.r))return false;
+     clearOfGateEnvelope(gate,x,z,body.r))return false;
   const double side=gateSide(gate,x,z),direction=side<0?-1:1;
   if(std::abs(side)<=body.r+.001)return false;
   const auto& envelope=gate.unsupported;
@@ -30,18 +30,16 @@ bool gateStationaryEgressClear(const IntentState& s,const NativeGate& gate,doubl
     if(hit<0)return false;
     int mask;
     if(hit&&gateMechanismSegment(gate,body,x+(nx-x)*range[0],z+(nz-z)*range[0],
-       x+(nx-x)*range[1],z+(nz-z)*range[1],mask)!=1)return false;
+       x+(nx-x)*range[1],z+(nz-z)*range[1],mask,15,1)!=1)return false;
     x=nx;z=nz;
   }
   return true;
 }
-// A route inside the broad envelope may clear both the mounted frame and
-// every leaf angle. Prove that before allowing it without a motor reservation.
+// The permanent frame still obstructs paths that miss the passage.
 bool gateRouteClearsMechanism(IntentState& s,const NativeGate& gate,const RouteSlot& route){
   const auto& bounds=gate.unsupported;
   std::array<std::vector<double>,3> fixed;
   for(size_t i=0;i<fixed.size();i++)fixed[i]=gatePartWorld(gate,gate.fullParts[i],false,s.effectiveTime);
-  const double speed=gateLeafSpeedBound(gate)*nativeGateMoveSeconds;
   double x=route.originX,z=route.originZ;
   for(size_t i=0;i<route.points.size();i+=2){
     const double nx=route.points[i],nz=route.points[i+1];double range[2];
@@ -52,13 +50,6 @@ bool gateRouteClearsMechanism(IntentState& s,const NativeGate& gate,const RouteS
         radius=route.radius+gateStaticError(gate,scale);
       for(const auto& part:fixed)if(!part.empty()&&
         spatialNativePolygonDistance(part.data(),int(part.size()/2),x,z,nx,nz)<=radius)return false;
-      s.gateSweepPairs++;
-      const auto clearance=gateSweepIntervals({},0,1,speed,[&](double opening){
-        const auto leaf=gatePartWorld(gate,gate.physicalLeaf,true,s.effectiveTime,opening);
-        s.gateSweepEvaluations++;
-        return spatialNativePolygonDistance(leaf.data(),int(leaf.size()/2),x,z,nx,nz)-radius;
-      });
-      if(!clearance.clear)return false;
     }
     x=nx;z=nz;
   }
@@ -79,18 +70,14 @@ int compileGateCrossings(IntentState& s,RouteSlot& candidate,std::map<uint64_t,N
     }
     if(!relevant)continue;
     if(!gate.mesh||!gate.defined||gate.status!=0||!gate.staticSweepCertified||gate.crossings.size()>=4096)return -2;
-    // The acquired route still participates in gateSweepBodies if a later
-    // motor proposal tries to change this gate while the worker is leaving.
     if(idleEgress&&gateStationaryEgressClear(s,gate,candidate.originX,candidate.originZ,candidate.points,*idleEgress))continue;
-    std::vector<GateRouteRange> nearby,closed,swing;
-    if(gateRouteRanges(s,gate,candidate,nearby,closed,swing)!=1)return -2;
-    const double ahead=std::max(4.0,gate.trigger+1),crossing=gateFirstActivation(s,candidate,nearby,closed,gate.closed,ahead),
-      swept=gateFirstActivation(s,candidate,nearby,swing,gate.swing,ahead);
-    if(crossing<0&&swept<0){
+    std::vector<GateRouteRange> nearby,closed;
+    if(gateRouteRanges(s,gate,candidate,nearby,closed)!=1)return -2;
+    const double distance=gateFirstActivation(s,candidate,nearby,closed,gate.closed,std::max(4.0,gate.trigger+1));
+    if(distance<0){
       if(gateRouteClearsMechanism(s,gate,candidate))continue;
       return -2;
     }
-    const double distance=crossing<0?swept:swept<0?crossing:std::min(crossing,swept);
     last=std::max(last,distance);
     boundaries.push_back({id,distance,last});
   }
@@ -123,7 +110,7 @@ int gateCrossingFixedClear(const NativeGate& gate,const RouteSlot& route,const S
     const int hit=spatialNativeGateCircleRange(x,z,nx,nz,b.x,b.z,b.circleRadius+route.radius+.001,range);
     if(hit<0)return -2;
     if(hit){int mask;const int clear=gateMechanismSegment(gate,physical,x+(nx-x)*range[0],z+(nz-z)*range[0],
-        x+(nx-x)*range[1],z+(nz-z)*range[1],mask,7);
+        x+(nx-x)*range[1],z+(nz-z)*range[1],mask,15,1);
       if(clear!=1)return clear;
     }
     x=nx;z=nz;
@@ -136,7 +123,6 @@ int proveGateRouteAdmission(IntentState& s,const ActiveIntent& intent,RouteSlot&
   int result=compileGateCrossings(s,candidate,proposed,boundaries,requireGate,idleEgress?&body:nullptr);
   if(result==1)for(uint64_t id:candidate.gateReservations){
     result=gateCrossingFixedClear(proposed.at(id),candidate,body);if(result!=1)break;
-    if(!gateSweepBodies(s,proposed.at(id),&candidate,bodyId)){result=0;break;}
   }
   recordTimingResult(s,result);if(result!=1)return -7;
   s.reservationChecks++;

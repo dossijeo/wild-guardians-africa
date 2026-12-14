@@ -638,12 +638,6 @@ static int stageAnimalRoute(double actor,double session,double requestSequence,
   if(restoring)return -2;
   if(!prepareAnimalPeerDetour(s,intent,q,body,d))return 0;
  }
- // A new route can enter a sweep that the stationary body cleared.
- // Include the actual detour, after the peer reservation check.
- if(liveAnimalWaveBody(s,q->actor,q->body))for(const auto& [id,gate]:s.gates){
-  if(gateMotionPending(gate,s.effectiveTime)&&
-     !gateSweepPair(s,gate,{&d.route},d.route.radius,s.effectiveTime,gateMotionEnd(gate)).clear)return 0;
- }
  result=stageWorldMutationBoundary(nullptr,0);if(result!=1)return result;
  auto& p=s.barrierProposal;p.kind=26;captureAnimalRouteDraft(d,p.intents);
  p.animalRoute=std::move(d);return 1;

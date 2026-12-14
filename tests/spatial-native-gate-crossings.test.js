@@ -63,11 +63,11 @@ test('motor policy cannot freeze or close a reserved crossing, and gate removal 
 
 test('a failure at a later gate leaves every route, lease and motor unchanged',()=>{
  const f=setup({materials:['zarzas','empalizada'],positions:[-3,3]});try{
-  // Physically clear now, but inside the second leaf's future sweep.
-  const p=f.point(.2,3.8);assert.equal(f.w.spatial_body_upsert(77,p.x,p.z,.1,1,1),1);
+  // Directly in the second passage, not just near the rotating leaf.
+  const p=f.point(.05,3.8);assert.equal(f.w.spatial_body_upsert(77,p.x,p.z,.1,1,1),1);
   const r=f.route({origin:[.05,-9],points:[[.05,9]]}),before=f.gates.map(g=>f.service.read(g.id)),
    sequence=f.w.nav_intent_transition_sequence(),snapshot=f.session.core.snapshot();
-  assert.equal(f.admit(r).status,'blocked');assert.equal(f.w.nav_intent_transition_sequence(),sequence);
+  assert.equal(f.admit(r).status,'conflict');assert.equal(f.w.nav_intent_transition_sequence(),sequence);
   assert.deepEqual(f.bridge.routePoints(r.handle),r.points);assert.deepEqual(f.gates.map(g=>f.service.read(g.id)),before);
   assert.equal(f.w.nav_intent_route_reservation_count(),0);assert.deepEqual(f.session.core.snapshot(),snapshot);
   for(const gate of f.gates)assert.deepEqual(f.bridge.nativeGateCrossings(gate.id),[]);

@@ -86,7 +86,7 @@ GateFacts gateFacts(IntentState& s,const NativeGate& gate){
     }
     if(!(body.flags&1)||std::hypot(body.x-gate.x,body.z-gate.z)>gate.trigger)continue;
     s.gateWorkerChecks++;
-    out.occupied|=spatialNativePolygonDistance(gate.swing.data(),24,body.x,body.z,body.x,body.z)<body.r;
+    out.occupied|=spatialNativePolygonDistance(gate.closed.data(),int(gate.closed.size()/2),body.x,body.z,body.x,body.z)<=body.r;
     out.requested|=gateRouteHits(s,worker,body,gate.closed,gate.trigger+1);
   }
   return out;

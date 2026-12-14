@@ -183,7 +183,7 @@ function gatedHarvestWithParkedPeer({parkedZ=5.1,watch=false}={}){
  return {state,worker,peer,gate,crop,chunkKeys};
 }
 
-test('a proved leaf obstruction can leave a closed gate without acquiring its motor',()=>{
+test('a worker blocking the exit can leave a closed gate without acquiring its motor',()=>{
  const f=nativeInitialIdleGameFixture({peer:true,admitPeer:false,mode:'watch',configureState(state,{point}){
   const [idle,waiting]=state.workers,center=state.structures.find(s=>s.id===idle.centerId);
   idle.centerId='structure-1000002';
@@ -221,9 +221,7 @@ test('a proved leaf obstruction can leave a closed gate without acquiring its mo
   const request=planner.pendingTaskRoute(waiting.id),policy={bodyId:3,radius:.28,urgent:false,
    runRemaining:waiting.runRemaining,runPhase:waiting.runPhase,walkPhase:waiting.walkPhase,carryPhase:waiting.carryPhase};
   const attempt=()=>planner.prepareNativeTaskStartProposal(request,policy);
-  assert.equal(attempt().status,'unsupported');
-  const sweep=new Float64Array(w.memory.buffer,w.nav_gate_sweep_result_ptr(),6);
-  assert.deepEqual([sweep[0],sweep[1],sweep[4]],[990001,1,1]);
+  assert.equal(attempt().status,'conflict');
   assert.equal(w.nav_intent_barrier_proposal_ticket(),0);
   const closed=service.read(gate.id);
   assert.equal(closed.opening,0);
@@ -596,7 +594,7 @@ test('ordinary Harvest waits for Idle22 to clear the occupied gate exit at its f
     assert.deepEqual(pose(parked),waiting.peer);
     assert.deepEqual(pose(harvester),waiting.actor);
     assert.equal(harvester.taskId,waiting.taskId);
-    assert.equal(final.structures.find(s=>s.id===gate.id).gateOpen,1);
+    assert.equal(final.structures.find(s=>s.id===gate.id).gateOpen,0);
     assert.equal(final.plants.find(s=>s.id===crop.id).alive,true);
     assert.deepEqual(final.ledger,state.ledger);
     assert(!commits.has('task-start'));
@@ -745,7 +743,7 @@ test('one Harvest survives public reloads from an occupied gate, Task14, Action1
    const view=original.snapshot(),[harvester,peer]=view.workers;
    if(harvester.nativeRouteAdmission!=='pending-resources'||peer.nativeRouteAdmission!=='native-idle'||
       original.authority.nativeIntentProductionStatus().last?.status!=='blocked')continue;
-   assert.equal(opening(view),1);
+   assert.equal(opening(view),0);
    assert.deepEqual([harvester.x,harvester.z,peer.x,peer.z],[-14,3.2,-14,9.1]);
    disk=await save(original);
    break;

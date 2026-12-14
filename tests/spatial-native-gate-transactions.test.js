@@ -44,7 +44,7 @@ test('native gate staging does not change motors and consumes its ticket once wi
  const f=setup();try{
   const safe=f.point(.3,-.9);assert.equal(f.w.spatial_body_upsert(77,safe.x,safe.z,.02,1,1),1);
   const before=f.service.read(f.gate.id),p=stage(f);assert.equal(p.count,1);
-  assert(f.w.nav_gate_sweep_evaluations()>0);
+  assert.equal(f.w.nav_gate_sweep_evaluations(),0);
   assert.deepEqual(f.service.read(f.gate.id),before);assert.equal(f.service.bodySweepCertified(f.gate.id),false);
   assert.equal(f.w.nav_gate_motion_stage(1),-4);assert.equal(f.w.nav_gate_motion_cancel(p.session,p.ticket+1),0);
   const checks=[f.w.nav_gate_worker_checks(),f.w.nav_gate_sweep_evaluations(),f.w.nav_intent_route_queries()];
@@ -127,10 +127,10 @@ test('cursor projection is a native gate-policy fact and retires an older staged
  }finally{f.session.dispose();}
 });
 
-test('a blocked preflight creates no pending ticket and leaves every live motor unchanged',()=>{
+test('an unbound worker at the passage cannot obtain a motor ticket',()=>{
  const f=setup();try{
-  const p=f.point(.3,.9);assert.equal(f.w.spatial_body_upsert(77,p.x,p.z,.02,1,1),1);
-  const before=f.service.read(f.gate.id);assert.equal(f.w.nav_gate_motion_stage(1),-3);
+  const p=f.point(0,0);assert.equal(f.w.spatial_body_upsert(77,p.x,p.z,.28,0,1),1);
+  const before=f.service.read(f.gate.id);assert.equal(f.w.nav_gate_motion_stage(1),-2);
   assert.equal(f.w.nav_gate_motion_ticket(),0);assert.deepEqual(f.service.read(f.gate.id),before);
  }finally{f.session.dispose();}
 });
@@ -196,7 +196,7 @@ test('an object sweep certificate becomes live only after the current GPU receip
  const f=setup(),c=await controlled(f);try{
   const pending=f.bridge.prepareNativeGateMotionAfterGpuFence({getPublication:c.getPublication,staticObjects:true});await c.received;
   assert.equal(f.service.staticObjectsCertified(f.gate.id),false);c.ack();assert.equal((await pending).status,'committed');
-  assert(f.service.staticObjectsCertified(f.gate.id));const p=f.point(.3,.9);assert.equal(f.session.core.addWall(p.x,p.z,.005,.005),0);
+  assert(f.service.staticObjectsCertified(f.gate.id));const p=f.point(.3,0);assert.equal(f.session.core.addWall(p.x,p.z,.005,.005),0);
  }finally{c.dispose();f.session.dispose();}
 });
 

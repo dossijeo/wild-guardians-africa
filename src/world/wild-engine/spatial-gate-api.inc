@@ -84,8 +84,7 @@ EMSCRIPTEN_KEEPALIVE int nav_gate_worker_waiting(double actor){
   const auto& worker=s.workers.at(uint64_t(actor));SpatialBodyView body;if(!gateBody(worker,body))return -1;if(!(body.flags&1))return 0;
   for(const auto& [id,gate]:s.gates){if(gate.status==2||std::hypot(body.x-gate.x,body.z-gate.z)>gate.trigger)continue;
     const double opening=gateOpening(gate,s.effectiveTime),ahead=std::max(4.0,gate.trigger+1);
-    if((gateRouteHits(s,worker,body,gate.closed,ahead)&&(gate.status!=0||opening<1))||
-       (opening>0&&opening<1&&gateRouteHits(s,worker,body,gate.swing,ahead)))return 1;
+    if((gate.status!=0||opening<1)&&gateRouteHits(s,worker,body,gate.closed,ahead))return 1;
   }return 0;
 }
 EMSCRIPTEN_KEEPALIVE double nav_gate_boundaries(){return double(state().gateBoundaries);}

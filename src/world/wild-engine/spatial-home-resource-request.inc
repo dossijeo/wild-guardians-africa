@@ -794,9 +794,9 @@ static bool gatedHomeFlightGateCut(IntentState& s,const RouteSlot& route,uint32_
   if(gate.target!=1||lease==gate.crossings.end()||
      std::find(route.gateReservations.begin(),route.gateReservations.end(),id)==route.gateReservations.end()||
      at>lease->second.until||
-     !gateStaticProofCurrent(s)||gateMechanismSegment(gate,body,pose[0],pose[1],pose[0],pose[1],mask)!=1)return false;
-  if(moving&&!gateSweepPair(s,gate,{nullptr,pose[0],pose[1]},route.radius,at,
-       std::max(at,gateMotionEnd(gate))).clear)return false;
+     !gateStaticProofCurrent(s)||gateMechanismSegment(gate,body,pose[0],pose[1],pose[0],pose[1],mask,7)!=1)return false;
+  if(gateOpening(gate,at)!=1&&spatialNativePolygonDistance(gate.closed.data(),int(gate.closed.size()/2),
+       pose[0],pose[1],pose[0],pose[1])<=route.radius)return false;
  }
  return true;
 }

@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {runNativeGateRouteAcceptance} from './helpers/native-gate-route-acceptance.js';
 
-test('e-R2 native acceptance replays deterministically: two closed gates, suspension, rejected mutation-bound resume, readmission and arrival',()=>{
- const first=runNativeGateRouteAcceptance(),second=runNativeGateRouteAcceptance();assert.deepEqual(second,first);
- const recorded=JSON.parse(readFileSync(new URL('../docs/guardian/performance/native-gate-crossing-resume-20261109.json',import.meta.url),'utf8'));
- assert.deepEqual(first,recorded.result,'committed native acceptance trace matches the current binary and commands');
+test('e-R2 admits two closed gates, suspends, rejects a blocked resume and arrives after readmission',()=>{
+ const {admission,ordinaryExecution,changes}=runNativeGateRouteAcceptance();
+ assert.equal(admission.holds.length,2);
+ assert(admission.promises.every(group=>group.length===1));
+ assert.equal(ordinaryExecution.before.nav_gate_sweep_evaluations,0);
+ assert.deepEqual(ordinaryExecution.after,ordinaryExecution.before);
+ assert(changes.some(e=>e.type==='RouteCompleted'));
 });

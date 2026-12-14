@@ -18,12 +18,12 @@ int proposeGateMotion(IntentState& s,int enabled,std::map<uint64_t,NativeGate>& 
     const double current=gateOpening(gate,s.effectiveTime);
     gate.precedingMotor=false;
     if(!enabled||gate.status==1){gate.from=gate.target=current;gate.at=s.effectiveTime;
-      if(!gateSweepBodies(s,gate)){s.gateSweepRejected++;return -3;}continue;}
+      continue;}
     if(gate.status==2){gate.from=gate.target=0;gate.at=s.effectiveTime;gate.defined=true;continue;}
     const auto facts=gateFacts(s,gate);if(!facts.complete)return -2;
     gate.from=current;gate.target=facts.requested||facts.occupied?1:0;
     gate.at=s.effectiveTime;gate.defined=true;gate.requested=facts.requested;gate.occupied=facts.occupied;
-    if(!gateSweepBodies(s,gate)){s.gateSweepRejected++;return -3;}
+
   }
   if(staticObjects||mechanisms){const int result=gateSweepStaticObjects(s,proposed,!staticObjects);if(result!=1)return result;}
   for(auto& [id,gate]:proposed)gate.bodySweepCertified=gate.status!=2;

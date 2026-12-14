@@ -1,56 +1,29 @@
-// Continuous body-clearance proof for a rotating authored polygon. This does
-// not grant passage or yet replace gate/frame/leaf physical contacts in product.
-double gateLeafSpeedBound(const NativeGate& gate){
-  double radius=0;
-  for(size_t i=0;i<gate.local.size();i+=2)
-    radius=std::max(radius,std::hypot(gate.local[i]-gate.hx,gate.local[i+1]-gate.hz));
-  return std::max(radius,gate.physicalRadius)*std::max(gate.sx,gate.sz)*(pi/2)/nativeGateMoveSeconds*(1+1e-12);
-}
 struct GateSweepAnswer {bool clear=true;int reason=0;double from=0,to=0;};
-// One interval proof kernel for bodies, canonical static objects and leaf pairs.
-template<class Gap> GateSweepAnswer gateSweepIntervals(std::vector<double> times,
-    double begin,double end,double speed,Gap gap){
-  if(!std::isfinite(begin)||!std::isfinite(end)||end<begin||!std::isfinite(speed)||speed<0)
-    return {false,2,begin,end};
-  times.push_back(begin);times.push_back(end);
-  times.erase(std::remove_if(times.begin(),times.end(),[&](double at){return at<begin||at>end;}),times.end());
-  std::sort(times.begin(),times.end());times.erase(std::unique(times.begin(),times.end()),times.end());
-  uint64_t budget=32768;
-  struct Interval {double a,b;int depth;};std::vector<Interval> pending;
-  for(double at:times){const double value=gap(at);
-    if(!std::isfinite(value)||value<=0)return {false,std::isfinite(value)?1:2,at,at};}
-  if(times.size()==1)return {};
-  for(size_t i=times.size()-1;i>0;i--)pending.push_back({times[i-1],times[i],0});
-  while(!pending.empty()){
-    const auto interval=pending.back();pending.pop_back();const double mid=interval.a+(interval.b-interval.a)*.5;
-    if(!budget--)return {false,2,interval.a,interval.b};
-    const double value=gap(mid);
-    if(!std::isfinite(value))return {false,2,interval.a,interval.b};
-    if(value<=0)return {false,1,interval.a,interval.b};
-    // Distance is Lipschitz under polygon Hausdorff displacement plus body
-    // displacement. A midpoint and a proven speed bound cover the WHOLE interval.
-    if(value>speed*(interval.b-interval.a)*.5)continue;
-    if(interval.depth>=32||mid<=interval.a||mid>=interval.b||interval.b-interval.a<1e-9)
-      return {false,2,interval.a,interval.b};
-    pending.push_back({mid,interval.b,interval.depth+1});pending.push_back({interval.a,mid,interval.depth+1});
-  }
-  return {};
-}
+// Construction and read-only route queries use the fixed obstacle at the
+// requested endpoint. Runtime passage is admitted by gate holds and occupancy.
 GateSweepAnswer gateSweepPair(IntentState& s,const NativeGate& gate,const ReservationPath& path,double radius,double begin,double end){
   s.gateSweepPairs++;
   if(!std::isfinite(radius)||radius<0)return {false,2,begin,end};
-  const double bodySpeed=path.route?std::max(path.route->speed,path.route->runSpeed):0,
-    speed=(gateHasMotion(gate)?gateLeafSpeedBound(gate):0)+bodySpeed;
-  std::vector<double> times;reservationKnots(path,begin,times);
-  const auto motor=gateMotionKnots(gate);times.insert(times.end(),motor.begin(),motor.end());
-  return gateSweepIntervals(std::move(times),begin,end,speed,[&](double at){
-    const auto point=reservationPosition(path,at);const auto leaf=gateCollisionLeaf(gate,at);s.gateSweepEvaluations++;
-    const double scale=std::max({1.0,std::abs(gate.x),std::abs(gate.z),std::abs(point.first),std::abs(point.second)}),
-      // Enclose arithmetic and snapping at both the sampled pose and any
-      // interval pose, including the legacy 1e-9 opening endpoint snap.
-      error=1e-7+256*std::numeric_limits<double>::epsilon()*scale+2*gateLeafSpeedBound(gate)*nativeGateMoveSeconds*1e-9;
-    return spatialNativePolygonDistance(leaf.data(),int(leaf.size()/2),point.first,point.second,point.first,point.second)-radius-error;
-  });
+  const auto leaf=gateCollisionLeaf(gate,end);
+  const auto initial=reservationPosition(path,begin);double x=initial.first,z=initial.second;
+  auto segment=[&](double nx,double nz){
+    s.gateSweepEvaluations++;
+    const bool clear=spatialNativePolygonDistance(leaf.data(),int(leaf.size()/2),x,z,nx,nz)>radius+1e-7;
+    x=nx;z=nz;return clear;
+  };
+  if(!segment(x,z))return {false,1,begin,end};
+  if(path.route){
+    const auto& route=*path.route;
+    for(size_t i=0;i<route.distances.size();i++){
+      const double at=routeTimeAtDistance(route,route.distances[i]);
+      if(at<=begin)continue;
+      if(at>end)break;
+      if(!segment(route.points[2*i],route.points[2*i+1]))return {false,1,begin,end};
+    }
+    const auto to=reservationPosition(path,end);
+    if(!segment(to.first,to.second))return {false,1,begin,end};
+  }
+  return {};
 }
 bool gateSweepBodies(IntentState& s,const NativeGate& proposal,const RouteSlot* replacement=nullptr,uint64_t replacementBody=0,const std::set<uint64_t>* inspectedStops=nullptr){
   std::set<uint64_t> bodies;
@@ -85,9 +58,9 @@ bool gateMotionBodyCanChange(IntentState& s,const SpatialBodyView& body){
     if(!gate.bodySweepCertified)continue;
     const auto& b=gate.unsupported;
     if(std::abs(body.x-b.x)>b.circleRadius+body.r+1e-6||std::abs(body.z-b.z)>b.circleRadius+body.r+1e-6)continue;
-    const double finish=std::max(s.effectiveTime,gateMotionEnd(gate));
-    const auto answer=gateSweepPair(s,gate,{nullptr,body.x,body.z},body.r,s.effectiveTime,finish);
-    if(!answer.clear){s.gateSweepRejected++;s.gateSweepResult={double(id),0,answer.from,answer.to,double(answer.reason),0};return false;}
+    // Only the aperture has gameplay collision. The motor angle is visual.
+    if(gateOpening(gate,s.effectiveTime)!=1&&
+       spatialNativePolygonDistance(gate.closed.data(),int(gate.closed.size()/2),body.x,body.z,body.x,body.z)<=body.r)return false;
   }
   return true;
 }

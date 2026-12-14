@@ -1775,15 +1775,8 @@ static int attackGateSegmentClear(uint64_t target,uint64_t mechanism,double x,do
   if(clearance!=1)return clearance;
   const auto& gate=found->second;
   SpatialBodyView body{};body.kind=1;body.flags=1;body.r=radius;
-  int mask=0;const int fixed=gateMechanismSegment(gate,body,x,z,nx,nz,mask,7);
-  if(fixed!=1)return fixed;
-  const auto answer=gateSweepIntervals({},0,1,gateLeafSpeedBound(gate)*nativeGateMoveSeconds,[&](double opening){
-    const auto leaf=gatePartWorld(gate,gate.physicalLeaf,true,s.effectiveTime,opening);
-    const float scale=float(std::max({1.0,std::abs(x),std::abs(z),std::abs(nx),std::abs(nz),std::abs(gate.x),std::abs(gate.z)}));
-    const double error=std::max(1e-5,4.0*double(std::nextafter(scale,std::numeric_limits<float>::infinity())-scale));
-    return spatialNativePolygonDistance(leaf.data(),int(leaf.size()/2),x,z,nx,nz)-radius-error;
-  });
-  return answer.clear?1:answer.reason==1?0:-2;
+  int mask=0;
+  return gateMechanismSegment(gate,body,x,z,nx,nz,mask,7);
 }
 
 #include "spatial-gate-static-sweep.h"
