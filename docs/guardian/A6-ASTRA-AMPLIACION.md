@@ -1618,3 +1618,23 @@ La prueba «Guardian interrupts an animal waiting for Shield access» falla sobr
 SHA-256 standalone `6357b6a69b1a01b84164155003e768dc3e891d275f1bf6388a0d553881b4258a`, pthread `ef204d4c742c30d230b4d8c08d4f1c6e257efacb9d05a4dbf94c99a9899a637b`, cargador `84e48b2b5ae711f3e9cc23b5b4dfce88435c508e7be6efb661fa1118fbd32032`. El cambio del cargador es el argumento de polígono.
 
 Regresión 52/52, Node 20.19 con concurrencia 2 en `tests/guardian-native-interruption.test.js`, `tests/guardian-campaign-player.test.js`, `tests/native-raid-shield-reroute.test.js`.
+
+### W77. Coste del terreno en los reintentos de una reserva
+
+El perfil del Worker en la mañana del día 2 atribuyó el 88 % de las muestras a la comprobación continua de segmentos al preparar rutas de trabajo. Los cuerpos ya se habían movido y había que volver a comprobar sus conflictos. La pendiente se calculaba de nuevo incluso en tramos con idéntica geometría.
+
+Se guardan hasta 2048 resultados positivos del cálculo de pendiente, unos 160 KiB por módulo. Para reutilizar un resultado se comparan los cuatro extremos ordenados, radio, margen de error, cota de vadeo, prueba de cauce seco y revisiones de terreno y residencia. Una colisión de índice solo provoca recálculo. No se guarda ningún resultado desconocido. Las pruebas de obstáculos, cauces de interior, puertas, cuerpo, reserva y reloj se ejecutan como antes.
+
+Desde el primer guardado regular del día 2 del piloto con previsión salarial (t611, ocho trabajadores, 46 plantas), mismo Worker, 100 órdenes de avance de diez pasos de 0,1 s y 105 respuestas en total hasta t711. Comparación CPU local en Node 20.19 con otros procesos activos. Son observaciones de ese intervalo, no una proyección al resto de la campaña.
+
+| Magnitud | b2b9df349 | Con reutilización |
+|---|---:|---:|
+| Comprobaciones de segmento | 1.185.183 | 1.185.183 |
+| Muestras de pendiente | 88.972.905 | 1.075.945 |
+| Duración observada en segundos | 93,19 | 21,42 |
+
+La prueba de reintentos de `tests/spatial-execution-clearance.test.js` repetía 3.200 muestras adicionales en W76 y ahora ninguna. Cambiar el destino 1 mm obliga a recalcular, retirar el terreno da desconocido y reponerlo vuelve a muestrear. La prueba contigua de intrusión entre puntos sigue comprobando un polígono nuevo sobre un tramo ya recorrido.
+
+WASM SHA-256 standalone `df8fa977c7157dba1eee0d107b780e49c9dc4876219ca1084036f21caddfa30e`, pthread `5b710678236ad08f99834968fc57aee602f33ba5564a0a0c9e0f777cee616540`. Cargador conservado. El paquete WebGPU Worker llegó por Continuar a t4556,835 desde `sabana712-wave-guardian-shield` con guardado y sin errores en NVIDIA.
+
+Regresión conjunta W77 y W78, 121/121 en Node 20.19 con concurrencia 2, `tests/spatial-execution-clearance.test.js`, `tests/spatial-native-route-execution.test.js`, `tests/spatial-native-route-timing.test.js`, `tests/spatial-native-route-reservations.test.js`, `tests/spatial-native-gate-sweep.test.js`, `tests/spatial-native-gate-transactions.test.js`, `tests/spatial-native-gate-mechanism.test.js`, `tests/spatial-native-gate-multiwaits.test.js`, `tests/spatial-native-gate-waits.test.js`, `tests/spatial-native-gate-route-acceptance.test.js`, `tests/guardian-campaign-player.test.js`.

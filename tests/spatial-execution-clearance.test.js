@@ -97,6 +97,28 @@ test('continuous execution clearance is a read-only admission operation, not a r
  }finally{f.session.dispose();}
 });
 
+test('retries reuse only proved terrain and stop at an unloaded region',()=>{
+ const f=fixture();
+ try{
+  const {start,end}=segment(f),samples=()=>f.wasm.spatial_execution_slope_samples();
+  const first=samples();
+  assert(first>0);
+  for(let i=0;i<32;i++)assert.equal(f.clear(start,end),1);
+  assert.equal(samples(),first,'retrying a route must not resample identical terrain');
+  const shifted={x:end.x-.001,z:end.z};
+  assert.equal(f.clear(start,shifted),1);
+  assert(samples()>first,'a different segment needs a new proof');
+  assert.equal(f.session.core.removeChunk(0,0),1);
+  f.session.actorSectorRevision({worker:false,species:'warthog'});
+  assert.equal(f.clear(start,end),-1,'never reuse a successful proof across eviction');
+  assert(f.session.core.addChunk(0,0)>=0);
+  f.session.actorSectorRevision({worker:false,species:'warthog'});
+  const before=samples();
+  assert.equal(f.clear(start,end),1);
+  assert(samples()>before,'restored terrain needs a fresh proof');
+ }finally{f.session.dispose();}
+});
+
 test('unsupported execution classes are explicit rather than falsely authorized',()=>{
  const f=fixture('sabana');
  try{assert.equal(f.clear({x:0,z:0},{x:1,z:0}),-2);}

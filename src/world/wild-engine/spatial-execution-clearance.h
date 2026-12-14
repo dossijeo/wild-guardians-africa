@@ -152,6 +152,30 @@ int executionTerrain(ExecutionPoint a,ExecutionPoint b,double radius,double coor
   }
   return 1;
 }
+// Conflict resolution may retry exactly the same segment at a later clock.
+// Cache only a successful terrain proof. Solid geometry, reservations, gates
+// and bodies are always tested separately against the current world.
+int checkedExecutionTerrain(ExecutionPoint a,ExecutionPoint b,double radius,double error,double floor,bool canyonDry){
+  struct Proof {
+    uint64_t terrain,residency;
+    std::array<double,7> inputs;
+    bool canyon;
+  };
+  static std::array<Proof,2048> proofs{};
+  const std::array<double,7> inputs{a.x,a.z,b.x,b.z,radius,error,floor};
+  uint64_t hash=0;
+  for(double value:inputs){
+    uint64_t bits;std::memcpy(&bits,&value,sizeof(bits));
+    hash=(hash^bits)*0x9e3779b97f4a7c15ULL;
+    hash^=hash>>31;
+  }
+  auto& slot=proofs[hash%proofs.size()];
+  if(slot.terrain==terrainInputRevision&&slot.residency==residencyRevision&&
+     slot.canyon==canyonDry&&slot.inputs==inputs)return 1;
+  const int result=executionTerrain(a,b,radius,error,floor,canyonDry);
+  if(result==1)slot={terrainInputRevision,residencyRevision,inputs,canyonDry};
+  return result;
+}
 int executionSolids(ExecutionPoint a,ExecutionPoint b,double radius,bool gateCandidate=false){
   const int minCx=int(std::floor((std::min(a.x,b.x)-radius+24)/side)),
     maxCx=int(std::floor((std::max(a.x,b.x)+radius+24)/side)),
@@ -269,7 +293,7 @@ int executionSegmentClear(double x,double z,double nx,double nz,double radius,bo
     const ExecutionPoint a{x+(nx-x)*from,z+(nz-z)*from},b{x+(nx-x)*to,z+(nz-z)*to};
     if(inlandAnimal||inlandWorker){const int dry=executionInlandDry(a,b,effectiveRadius,inlandAnimal&&worldBiome==0);if(dry!=1)return dry;}
     const int solid=executionSolids(a,b,effectiveRadius,gateCandidate);if(solid!=1)return solid;
-    const int terrain=executionTerrain(a,b,radius,rounding,floor,canyonAnimal);if(terrain!=1)return terrain;
+    const int terrain=checkedExecutionTerrain(a,b,radius,rounding,floor,canyonAnimal);if(terrain!=1)return terrain;
   }
   return 1;
 }
