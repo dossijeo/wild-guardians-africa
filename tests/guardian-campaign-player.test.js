@@ -254,3 +254,49 @@ test('a resumed campaign cannot certify an unbroken run',()=>{
  assert.equal(campaignResultKind(tracker,state,true),'diagnostic-resume');
  assert.equal(campaignResultKind({complete:()=>false},state,true),'incomplete');
 });
+
+async function interruptedWave(t){
+ const p=await player(t,read('sabana712-wave-guardian-shield'));
+ const step={kind:'advance',seconds:.1,steps:10,nightFastForward:true};
+ for(let i=0;i<60;i++){
+  const attack=chooseGuardianAttack(p.state,'wave-shield-hit-'+i);
+  if(attack){
+   const response=await p.run(attack);
+   assert.equal(response.value,true,response.rejection);
+  }
+  const r=await p.run(step);
+  for(const key of r.residency.missing)await p.run({kind:'addChunk',key});
+  if(p.tracker.snapshot().attack.verified===4)return {p,step};
+ }
+ assert.fail('campaign did not reach concurrent Guardian impacts');
+}
+
+test('Guardian falls only exclude occupied ground for a shield that retains all routes',async t=>{
+ const {p,step}=await interruptedWave(t);
+ const bodies=p.state.raid.animals.filter(a=>a.magicDown);
+ assert(bodies.length>1);
+ const spell={kind:'castShield',x:83,z:-9,id:'wave-free-shield'};
+ const blocked={...spell,id:'wave-occupied-shield',x:bodies[0].x,z:bodies[0].z};
+ const before=p.state.ledger.balance;
+ assert.equal(previewSpell(p.state,'shield',blocked.x,blocked.z,null).valid,false);
+ assert.equal((await p.run(blocked)).value,false);
+ assert.deepEqual(p.state.ledger.balance,before);
+ assert.equal(previewSpell(p.state,'shield',spell.x,spell.z,null).valid,true);
+ const r=await p.run(spell);
+ assert.equal(r.value,true,r.rejection);
+ const [event]=r.events.filter(e=>e.type==='SpellActivated'&&e.kind==='shield');
+ assert.equal(event.commandId,spell.id);
+ assert.deepEqual(p.state.ledger.balance,before);
+ assert.deepEqual(p.state.raid.animals.filter(a=>a.magicDown).map(a=>a.id),bodies.map(a=>a.id));
+ const cooldown=p.state.cooldowns.shield;
+ assert(cooldown>0);
+ assert.equal((await p.run(spell)).value,false);
+ assert.equal(p.state.cooldowns.shield,cooldown);
+ assert.deepEqual(p.state.spells.filter(s=>s.kind==='shield').map(s=>s.id),[event.spellId]);
+ for(let i=0;i<40&&p.state.elapsed<=event.simulationTime+event.duration;i++){
+  const u=await p.run(step);
+  for(const key of u.residency.missing)await p.run({kind:'addChunk',key});
+ }
+ assert(p.state.elapsed>event.simulationTime+event.duration);
+ assert(!p.state.spells.some(s=>s.id===event.spellId));
+});

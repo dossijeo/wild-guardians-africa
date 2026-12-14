@@ -2641,11 +2641,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
     owner.presentation.catch(error=>{if(!closed)onNativeIntentControlError?.(error);});
   }
   function civilShieldPhysicsAvailable(){return !restoringPhysics&&!physicsInitializing&&!physics?.actorIds.length;}
-  function shieldSettledGuardianPhysics(animal){
+  function settledGuardianBody(animal){
     const exit=guardianExits.get(animal),impact=animal?.magicImpact;
     return !!impact&&exit?.animal===animal&&exit.impact===impact&&
-      exit.pending.bodyId===nativeBodies?.id(animal.id)&&game.elapsed>=guardianImpactTime(impact)&&!animal.magicDown&&
-      !restoringPhysics&&!physicsInitializing&&physics?.actorIds.length===1&&physics.actorIds[0]===animal.id&&
+      exit.pending.bodyId===nativeBodies?.id(animal.id)&&game.elapsed>=guardianImpactTime(impact)&&!animal.magicDown;
+  }
+  function shieldSettledGuardianPhysics(animal){
+    return settledGuardianBody(animal)&&!restoringPhysics&&!physicsInitializing&&physics?.actorIds.length===1&&physics.actorIds[0]===animal.id&&
       !workerPhysicsActivity(physics);
   }
   function captureShieldExpiryWorker(worker){
@@ -3306,7 +3308,17 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
   }
   // A local shield is a topology mutation. The native preflight decides
   // which leased corridors it can retain, independent of the roster.
-  const canPrepareShieldWorld=()=>!!nativeBodies&&civilShieldPhysicsAvailable()&&
+  // A falling animal still excludes its occupied ground. Game checks the
+  // discs and the native world preflight checks retained route clearance.
+  function guardianShieldWorldCurrent(){
+   if(presentation!=='none'||!nativeWorkerLifecycle||!game.raid||!nativeBodies||
+      restoringPhysics||physicsInitializing||!physics?.actorIds.length)return false;
+   return physics.actorIds.every(id=>{
+    const a=game.raid.animals.find(a=>a.id===id);
+    return !!a&&(nativeGuardianImpactCurrent(game,a)||settledGuardianBody(a));
+   });
+  }
+  const canPrepareShieldWorld=()=>!!nativeBodies&&(civilShieldPhysicsAvailable()||guardianShieldWorldCurrent())&&
     (presentation==='none'||!game.raid&&game.workers.length===1&&
      ['native-farm-arrival','native-idle'].includes(game.workers[0].nativeRouteAdmission));
   const canPrepareRaidShield=()=>ordinaryShieldRaid()&&
