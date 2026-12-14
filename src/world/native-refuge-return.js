@@ -1,3 +1,4 @@
+import {hasRaidFootprint} from '../simulation/raid-wave-profile.js';
 import {isActiveGateMechanism,nativeGateModelId,validGateOpening} from './gate-passages.js';
 import {GATE_MOVE_SECONDS} from '../simulation/gates.js';
 import {copyNativeHomeRouteAttestation} from './native-home-route.js';
@@ -111,7 +112,7 @@ export function validateRefugeReturnState(state,value){
   if(!layout||!sameCheckpointGateOpenings(layout.gates,saved)||saved.motors&&(saved.at!==state.elapsed||
      !['walking','retreating'].includes(animal?.status)||typeof animal.targetId!=='string'&&animal.status!=='retreating')||
      state.raid?.daytime!==true||state.raid.animals.length!==1||state.workers.length!==1||
-     animal?.id!=='animal-'+saved.animalId||animal.species!=='warthog'||worker?.id!=='worker-'+saved.actorId||
+     animal?.id!=='animal-'+saved.animalId||!hasRaidFootprint(animal)||worker?.id!=='worker-'+saved.actorId||
      worker.status!=='home'||worker.running!==false||worker.gateWaiting!==false||worker.nativeRouteAdmission||
      worker.raidReturn||worker.incapacitated||worker.taskId||worker.crateId||worker.path?.length||
      worker.personId!==saved.personId||worker.contractDay!==saved.contractDay||worker.centerId!==saved.centerId||

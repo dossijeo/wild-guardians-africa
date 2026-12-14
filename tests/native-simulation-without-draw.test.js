@@ -1579,17 +1579,18 @@ async function paidDelivery(t,count){
  assert.fail('Expected a moving delivery after hiring');
 }
 
-for(const [gate,count] of [[true,1],[true,0],[false,0],[false,1],[false,2]])test('a daytime raid revokes a moving delivery and drops exactly its crate without a viewer, gate='+gate+', crops='+count,{timeout:120000},async t=>{
+for(const [gate,count,species='warthog'] of [[true,1],[true,0],[false,0],[false,1],[false,2],[false,0,'lion'],[false,0,'rhino'],[false,2,'lion'],[false,2,'rhino']])test('a daytime raid revokes a moving delivery and drops exactly its crate without a viewer, gate='+gate+', crops='+count+', species='+species,{timeout:120000},async t=>{
  // Schedule the same threat during deliveries obtained with and without gates.
  const initial=gate?JSON.parse(disk('desierto-carry-moving-gate')):await paidDelivery(t,count);
  if(gate&&!count)initial.plants.find(p=>p.alive).alive=false;
  const plots=initial.plants.filter(p=>p.alive).map(p=>p.id);
  assert.equal(plots.length,count);
- initial.dayPlan={at:initial.time+.65,done:false,group:['warthog']};
+ initial.dayPlan={at:initial.time+.65,done:false,group:[species]};
  const [worker]=initial.workers,crate=worker.crateId;
- const {submit}=await simulationWorker(t,JSON.stringify(initial));
+ let {submit,client}=await simulationWorker(t,JSON.stringify(initial));
  const events=[];
- let current,home=false,stopped=false;
+ const reloadFlight=count===2&&species==='lion';
+ let current,home=false,stopped=false,restored=false;
  for(let i=0;i<600;i++){
   const result=await submit({...step,seconds:.25,steps:1});
   current=JSON.parse(result.snapshot);
@@ -1609,9 +1610,18 @@ for(const [gate,count] of [[true,1],[true,0],[false,0],[false,1],[false,2]])test
    assert.equal(actor.nativeRouteAdmission,'native-home');
    assert.equal(actor.status,'fleeing');
    assert.equal(actor.crateId,null);
+   assert.equal(current.raid.animals[0].species,species);
    const target=current.raid.animals[0].targetId;
    assert(count?plots.includes(target):target===initial.structures[0].id);
    stopped=true;
+  }
+  if(reloadFlight&&!restored&&stopped&&actor.status==='fleeing'&&current.raid.animals[0].status==='walking'){
+   const snapshot=await submit({kind:'snapshot',nativeAuthorityCheckpoint:true});
+   const saved=prepareWorkerCheckpoint(snapshot,{slotId:initial.slotId,policy:{nativeAuthority:true},savedAt:1});
+   assert.equal(saved.saved,true,saved.reason);
+   client.dispose();
+   ({submit,client}=await simulationWorker(t,JSON.stringify(saved.state)));
+   restored=true;
   }
   if(stopped){
    const loose=current.crates.filter(c=>c.id===crate);
@@ -1624,6 +1634,7 @@ for(const [gate,count] of [[true,1],[true,0],[false,0],[false,1],[false,2]])test
   for(const key of result.residency.missing)await submit({kind:'addChunk',key});
  }
  assert(stopped&&home&&!current.raid);
+ assert.equal(restored,reloadFlight);
  for(const type of ['CrateDropped','RaidSpawned','RaidEnded'])assert.equal(events.filter(e=>e.type===type).length,1);
  assert(!events.some(e=>e.type==='CrateDelivered'));
  const hits=events.filter(e=>e.type==='AnimalLogicalHit');

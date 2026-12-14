@@ -6543,7 +6543,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_moving_home_crop(double session,double 
  const auto carryHome=currentCarryFlightHome(s,uint64_t(worker),uint64_t(sourceSequence));
   if((biome!=5&&!carryHome)||!s.causalClock||s.activeIntents.size()!=1||!s.finishedAnimalStrikes.empty()||
      target==s.targets.end()||!target->second.active||target->second.kind>=3||center==s.targets.end()||!intactAttackCenter(center->second)||
-     !spatialReadBody(uint64_t(bodyId),origin)||origin.kind!=1||origin.flags!=1||origin.r!=1.1||
+     !spatialReadBody(uint64_t(bodyId),origin)||origin.kind!=1||origin.flags!=1||
      flightCropOriginClear(session,worker,sourceSequence,origin.x,origin.z,origin.r,2,biome)!=1||
      s.attackRouteInput.size()!=size_t(count)*2||s.attackRouteInput.back()!=float(approachZ)||
      s.attackRouteInput[size_t(count)*2-2]!=float(approachX))return -2;

@@ -1,4 +1,4 @@
-import {nativeDamagedGateTarget,nativeCenterCollapseImpact,nativeCropRouteSubject,nativeGateCenterSuccessor,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,savedMovingHomeFlightRetreat,savedRaidStrike} from './raids.js';
+import {nativeCarryRaid,nativeDamagedGateTarget,nativeCenterCollapseImpact,nativeCropRouteSubject,nativeGateCenterSuccessor,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,savedMovingHomeFlightRetreat,savedRaidStrike} from './raids.js';
 import {checkpointGateOpenings,nativeDesertRefugeLayout,recoveredFlightImpactMatches,refugeWorkerPose,sameCheckpointGateOpenings,sameRefugePose,validCheckpointGateOpening} from '../world/native-refuge-return.js';
 import {isActiveGateMechanism,validGateOpening} from '../world/gate-passages.js';
 import {CENTER_COLLAPSE_SECONDS,WALL_COLLAPSE_SECONDS} from './rules.js';
@@ -204,7 +204,7 @@ export function nativeRaidFlightCheckpointActors(state,marker){
     (collapse?value.gateCollapse?.gateId!==collapse.gateId||value.gateCollapse.hitId!==collapse.hitId||value.gateCollapse.ruinId!==collapse.ruinId:!!value.gateCollapse)||
     state.biome==='manglares'&&value.gate?.reservedByHome!==false||
     state.elapsed!==value.at||state.raid?.daytime!==daytime||state.raid.animals.length!==1||
-    !worker||!movingHome&&animal?.species!=='warthog'||
+    !worker||!movingHome&&animal?.species!=='warthog'&&!nativeCarryRaid(state,animal,worker)||
     value.version===4&&(!movingHome||state.biome!=='desierto'||subject?.purpose!=='center'||!spawn||
       value.homeOpening.motors.some(motor=>motor.start>spawn.simulationTime))||
     movingHome&&(value.version!==4&&!pendingFixedHome&&!value.homePath?.length||!value.retreat&&subject?.purpose!=='center'&&!movingCrop)||
