@@ -6,6 +6,8 @@ import {savedNativeAuthorityOptions} from '../../src/simulation/native-authority
 
 export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=false,contact=false,carry=false,task=null,campaign=false,rejoin=false,stallWorld=false,singleRaid=false,shield=false}={}){
  const session='observed-world',state=deserializeConfirmedState(snapshot);
+ const collapseBudget=singleRaid==='gates'&&state.structures.some(s=>s.gate&&s.status==='collapsing')?
+  state.raid.animals.reduce((sum,a)=>sum+a.hitsRemaining,0):null;
  const divert=shield==='divert',wave=shield==='wave'||divert;
  const errors=[],events=[],report=e=>errors.push(String(e?.message??e));
  const {port1,port2}=new MessageChannel(),canvas=document.createElement('canvas');
@@ -392,8 +394,8 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
     throw Error('Unexpected shield outcome '+JSON.stringify({errors,hits}));
    return {cast:cast.elapsed,active,[divert?'unprotected':'absorbed']:hits.map(e=>e.simulationTime),after,replacement,final:latest,errors};
   }
-  const damaged=singleRaid==='gates'&&state.structures.find(s=>s.gate)?.hp===40;
-  if(damaged)await until(()=>state.structures.some(s=>s.gate&&s.status==='collapsing'));
+  const damaged=collapseBudget!==null||singleRaid==='gates'&&state.structures.find(s=>s.gate)?.hp===40;
+  if(damaged&&collapseBudget===null)await until(()=>state.structures.some(s=>s.gate&&s.status==='collapsing'));
   const actorCount=singleRaid&&!damaged?1:state.raid.animals.length;
   const group=damaged&&actorCount>1;
   await until(()=>state.elapsed>=first.elapsed+.4&&(!singleRaid||state.raid?.animals.length===actorCount));
@@ -453,7 +455,8 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
   const targets=events.filter(e=>e.type==='AnimalLogicalHit').map(e=>e.targetId);
   if(singleRaid==='gates'){
    const [target,peer]=state.structures.filter(s=>s.gate);
-   const outcome=group?
+   const outcome=collapseBudget!==null?target.status==='ruined'&&!targets.includes(target.id)&&
+    events.filter(e=>e.type==='StructureRuined'&&e.targetId===target.id).length===1:group?
     target.status==='ruined'&&targets.includes(target.id)&&new Set(targets).size>1&&
      events.filter(e=>e.type==='StructureRuined'&&e.targetId===target.id).length===1:damaged?
     target.hp===0&&target.status==='ruined'&&events.filter(e=>e.type==='StructureRuined'&&e.targetId===target.id).length===1&&
@@ -464,7 +467,7 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
     throw Error('Incorrect gate attack '+JSON.stringify(targets));
   }else if(singleRaid&&(!state.plants.some(p=>p.id===targets[0]&&!p.alive)||targets[1]!==state.structures[0].id||
       state.structures[0].hp!==580||state.structures[1].hp!==120))throw Error('Incorrect raid outcomes '+JSON.stringify(targets));
-  if(errors.length||hits!==(group?10:singleRaid?2:8)||latest.gpuErrors||events.filter(e=>e.type==='RaidEnded').length!==1)
+  if(errors.length||hits!==(collapseBudget??(group?10:singleRaid?2:8))||latest.gpuErrors||events.filter(e=>e.type==='RaidEnded').length!==1)
    throw Error('Invalid observed world '+JSON.stringify({errors,hits,latest}));
   return {held,moving,...(singleRaid?{targets}:{}),...(catchup?{catchup}:{}),...(replacement?{replacement}:{}),final:latest,end:stopped.elapsed,hits,errors};
  }finally{runtime.dispose();gpu.dispose();bridge?.port2.close();}

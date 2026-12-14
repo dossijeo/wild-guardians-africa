@@ -36,7 +36,7 @@ import {sameNativeFarmArrivalRouteAttestation,sameNativeFarmArrivalRouteReferenc
 import {copyRecoveredWallRepair,recoveredWallRepairDeclaration,recoveredWallRepairProjectionMatches,recoveredWallRepairSampleMatches,restoredWallRepairReference} from '../world/restored-wall-repair-reference.js';
 import {BALANCE} from './balance.js';
 import {centerFootprint} from '../world/centers.js';
-import {gateScale,isActiveGateMechanism,isFixedGate,nativeGateModelId,validGateOpening} from '../world/gate-passages.js';
+import {gateScale,isActiveGateMechanism,isFrozenGateCollapse,isFixedGate,nativeGateModelId,validGateOpening} from '../world/gate-passages.js';
 import {createHistoricalEventBoundaryCapture} from './historical-event-boundaries.js';
 import {floorFloat32 as recoveryFloorFloat32} from '../float32-time.js';
 import {coldRefugeWallCommitted,copyPendingWorkerRecovery,pendingWorkerRecoveryMatches,samePendingWorkerRecovery,shelteredWorkerWorld} from '../world/native-pending-worker-recovery.js';
@@ -61,7 +61,7 @@ import {prepareNativeStationaryTaskConsequence,prepareNativeRuinedWallRepair,pro
 import {previewBlessing} from './blessings.js';
 import {AWAKENINGS} from './awakening-config.js';
 import {awakeningState} from './awakenings.js';
-import {collapseThreshold,isRuinedSolidRepairTarget,operational,permission} from './rules.js';
+import {collapseThreshold,WALL_COLLAPSE_SECONDS,isRuinedSolidRepairTarget,operational,permission} from './rules.js';
 import {ensurePurchaseBudget,RESERVE_MESSAGE} from './budget.js';
 import {createSpatialGameSession} from '../world/wild-engine/spatial-game-session.js';
 import {createSpatialNavigationMovement,SpatialChunkUnavailable} from '../world/wild-engine/spatial-navigation-movement.js';
@@ -293,10 +293,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
   const inactiveNativeRoster=nativeWorkerLifecycle&&
     (game.biome==='desierto'||usesInlandRiverTerrain(game.biome)||usesWadingWorkerTerrain(game.biome))&&!restoringPhysics&&
     (game.workers.length===0||savedWorkerLifecycle===1&&game.workers.every(worker=>worker.status==='home'));
+  const collapsingLeaf=gate=>gate.status==='collapsing'&&Number.isFinite(gate.hp)&&gate.hp>=0&&gate.hp<=collapseThreshold(gate)+1e-9&&
+    Number.isFinite(gate.collapseRemaining)&&gate.collapseRemaining>0&&gate.collapseRemaining<=WALL_COLLAPSE_SECONDS;
   const nativeRosterSupported=!savedEncounter&&(nativeRestoration||inactiveNativeRoster||savedFlight||savedCropWave||shiftHomes.length>0)&&
     (!game.raid||savedRaidAnimal||savedCropWave)&&nativeGateOwners.every(gate=>gate.kind==='wall'&&
       Number.isFinite(gate.maxHp)&&gate.hp<=gate.maxHp&&nativeGateModelId(gate.material)&&
-      (gate.status==='intact'&&gate.hp>0||gate===savedGateCollapse?.gate&&(gate.hp===0||savedGateCollapse===savedPalisadeSuccessor)||gate===savedTerminalGate))&&
+      (gate.status==='intact'&&gate.hp>0||collapsingLeaf(gate)&&isFrozenGateCollapse(gate)&&
+        (savedCropWave||gate===savedGateCollapse?.gate||gate===savedTerminalGate)))&&
     game.workers.every(worker=>nativeMarkers.has(worker.nativeRouteAdmission)||worker.status==='home'||worker===savedFlight?.worker||shiftHomes.includes(worker));
  if(nativeWorkerLifecycle&&!nativeRosterSupported&&!encounterAtLoad)throw Error('Native worker lifecycle cannot bootstrap this roster');
  try{
@@ -377,9 +380,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
    if(active.length!==nativeGateOwners.length||active.some(gate=>!nativeGateOwners.includes(gate)))throw Error('Native gate projection has another structure owner');
    for(const gate of nativeGateOwners){
     const pose=planner.nativeGateMechanismPose(gate.id);
-    const collapsing=gate.status==='collapsing'&&gate.hp>=0&&gate.hp<=collapseThreshold(gate)+1e-9&&gate.collapseRemaining>0;
     if(!pose||pose.sampledAt!==game.elapsed||pose.openingDirection!==gate.gateOpenDirection||pose.openingDegrees!==gate.gateOpenDegrees||!Number.isFinite(gate.maxHp)||
-       !(gate.status==='intact'&&gate.hp>0&&gate.hp<=gate.maxHp||collapsing))throw Error('Native gate projection lost its current mechanism');
+       !(gate.status==='intact'&&gate.hp>0&&gate.hp<=gate.maxHp||collapsingLeaf(gate)))throw Error('Native gate projection lost its current mechanism');
     gate.gateOpen=pose.opening;
    }
   }
@@ -387,8 +389,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
    // Bootstrap only: establish the original native mechanism before any GPU
    // consumer or causal clock. A saved absence of gateOpen is resolved by
    // native occupancy, never by assuming the gate is closed over a body.
-   const frozen=savedGateCollapse?.gate??savedTerminalGate;
-   for(const gate of nativeGateOwners)if(!bindings.register(gate,{frozenCollapse:gate===frozen}))
+   const frozen=nativeGateOwners.some(isFrozenGateCollapse);
+   for(const gate of nativeGateOwners)if(!bindings.register(gate,{frozenCollapse:isFrozenGateCollapse(gate)}))
     throw Error('Native restored gate registration rejected');
    if((!frozen&&bindings.reconcile({enabled:true}).status!=='updated')||
       bindings.reconcile({enabled:false}).status!=='updated')throw Error('Native restored gate occupancy unavailable');
@@ -6531,7 +6533,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
     const saveFall=physical&&(!nativeWorkerLifecycle||!guardianImpacts.size||nativeAuthorityCheckpoint?.cropWave);
     function canSave(checkpoint){
      const {encounter,captureNativeCheckpoint,gateCut,gateCollapse,civilCheckpoint,activeNightClosing,workerLifecycle,nativeAuthorityCheckpoint,snapshotState}=checkpoint;
-     return !!civilCheckpoint&&saveAvailable(refugeReturn,flight,workerLifecycle,gateCut&&workerLifecycle,gateCollapse&&workerLifecycle,
+     // A pending approach can still carry the previous leaf's clearance.
+     // Save the wave once the native route has actually been acquired.
+     const wave=nativeAuthorityCheckpoint?.cropWave;
+     const restorableGates=gateCollapse||wave&&nativeGateOwners.some(isFrozenGateCollapse)&&
+       nativeGateOwners.every(gate=>gate.status==='intact'||isFrozenGateCollapse(gate)&&settledGateCheckpointPose(gate))&&
+       wave.actors.every(a=>a.mode!=='approach'||wave.acquired?.includes(a.id));
+     return !!civilCheckpoint&&saveAvailable(refugeReturn,flight,workerLifecycle,gateCut&&workerLifecycle,restorableGates&&workerLifecycle,
        nativeAuthorityCheckpoint?.civilFarmReturn?snapshotState:game,nativeAuthorityCheckpoint?.encounter?.version>=6,!!nativeAuthorityCheckpoint?.shiftReturns)&&
        (!encounter||!!nativeAuthorityCheckpoint)&&
        !(captureNativeCheckpoint&&(savedGateStrike||savedGateApproach||savedGateRetreat)&&game.raid?.animals.includes(savedGateStrike??savedGateApproach??savedGateRetreat)&&!workerLifecycle)&&

@@ -25,6 +25,25 @@ if(singleRaid==='gates'&&process.argv.includes('--damaged')){
  }
  if(!hitStructure(gate,gate.hp-40,game.elapsed,game))throw Error('Missing gate damage');
  snapshot=serialize(game);
+ if(process.argv.includes('--reload-collapse')){
+  const {openCampaignWorker}=await import('./campaign-worker.mjs');
+  const {savedNativeAuthorityOptions}=await import('../../src/simulation/native-authority-checkpoint.js');
+  const {prepareWorkerCheckpoint}=await import('../../src/persistence/prepare-worker-checkpoint.js');
+  const {submit,client}=await openCampaignWorker(savedNativeAuthorityOptions(snapshot));
+  try{
+   for(let i=0;i<200;i++){
+    const out=await submit({kind:'advance',seconds:.1,steps:10,nightFastForward:false});
+    for(const key of out.residency?.missing??[])await submit({kind:'addChunk',key});
+    if(!JSON.parse(out.snapshot).structures.some(s=>s.id===gate.id&&s.status==='collapsing'))continue;
+    const cut=await submit({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true});
+    const save=prepareWorkerCheckpoint(cut,{slotId:game.slotId,policy:{nativeAuthority:true},savedAt:1});
+    if(!save.saved)throw Error('Collapse checkpoint rejected: '+save.reason);
+    snapshot=JSON.stringify(save.state);
+    break;
+   }
+   if(!JSON.parse(snapshot).structures.some(s=>s.id===gate.id&&s.status==='collapsing'))throw Error('No collapse');
+  }finally{client.dispose();}
+ }
 }
 if(process.argv.includes('--grounded')){
  const {openCampaignWorker}=await import('./campaign-worker.mjs');

@@ -886,12 +886,12 @@ test('a wave finishes its remaining attacks after losing a '+kind+' at '+hp+' HP
  const wall=kind==='gate'?gate:game.structures.find(s=>s.id==='structure-6');
  assert(hitStructure(wall,wall.hp-hp,game.elapsed,game));
  assert.equal(wall.hp,hp);
- const {submit}=await simulationWorker(t,serialize(game));
- const strikes=new Set(),hits=[],ruins=[];
+ let worker=await simulationWorker(t,serialize(game));
+ const strikes=new Set(),hits=[],ruins=[],resumed=[];
  let budget;
  for(let i=0;i<600;i++){
-  const out=await submit({...step,steps:16});
-  for(const key of out.residency?.missing??[])await submit({kind:'addChunk',key});
+  const out=await worker.submit({...step,steps:16});
+  for(const key of out.residency?.missing??[])await worker.submit({kind:'addChunk',key});
   const state=JSON.parse(out.snapshot);
   if(!budget&&state.raid?.animals.length===4)budget=new Map(state.raid.animals.map(a=>[a.id,a.hitsRemaining]));
   for(const e of out.events){
@@ -902,7 +902,27 @@ test('a wave finishes its remaining attacks after losing a '+kind+' at '+hp+' HP
    if(e.type==='StructureHit')hits.push(e);
    if(e.type==='StructureRuined')ruins.push(e.targetId);
   }
+  const status=state.structures.find(s=>s.id===wall.id).status;
+  if(status!=='intact'&&!resumed.includes(status)){
+   const cut=await worker.submit({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true});
+   const checkpoint=prepareWorkerCheckpoint(cut,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:1});
+   assert(checkpoint.saved,status+': '+checkpoint.reason);
+   if(kind==='gate'&&status==='collapsing'){
+    for(const change of [{hp:wall.maxHp},{gateOpen:.5},{collapseRemaining:8}]){
+     const invalid=structuredClone(checkpoint.state);
+     Object.assign(invalid.structures.find(s=>s.id===wall.id),change);
+     await assert.rejects(simulation(JSON.stringify(invalid)),/cannot bootstrap this roster/);
+    }
+   }
+   worker.client.dispose();
+   worker=await simulationWorker(t,JSON.stringify(checkpoint.state));
+   const first=await worker.submit({kind:'snapshot'});
+   assert.equal(first.elapsed,cut.elapsed);
+   assert.equal(JSON.parse(first.snapshot).structures.find(s=>s.id===wall.id).status,status);
+   resumed.push(status);
+  }
   if(out.events.some(e=>e.type==='RaidEnded')){
+   assert.deepEqual(resumed,['collapsing','ruined']);
    assert.equal(strikes.size,10);
    assert.deepEqual(ruins,[wall.id]);
    assert.equal(hits.length,strikes.size);
