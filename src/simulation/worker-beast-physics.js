@@ -82,6 +82,19 @@ export async function createWorkerBeastPhysics(game,nav,{actorId,actorIds=actorI
   const guardian=state.biome==='desierto'&&nav.nativeGuardianImpactCurrent?.(state)?state.raid.animals[0]:null;
   const start=guardian&&{x:guardian.x,z:guardian.z};
   const result=rawStep(state,dt);
+  // Physics releases active falls and baked recoveries in step(). Retire
+  // their admission only afterwards, once the actor has left the raid.
+  // Never treat a registered rig from a previous wave as a live body.
+  for(let i=loaded.length-1;i>=0;i--){
+   const entry=loaded[i],id=entry.animal.id;
+   if(state.raid?.animals.includes(entry.animal))continue;
+   if(manager.entries.has(id)||manager.baked.has(id))throw Error('Retired animal still owns physics');
+   entry.rig.recoveryExit?.restore();
+   delete entry.rig.recoveryExit;
+   world.objects.delete(id);world.mixers.delete(id);ids.delete(id);
+   loaded.splice(i,1);
+   releaseEntries([entry]);
+  }
   if(guardian)retainStandingFootprint(nav,guardian,start);
   lastCompletedStep=state.elapsed;completedSteps++;return result;
  };

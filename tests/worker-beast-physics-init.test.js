@@ -20,6 +20,18 @@ test('a scheduled impact keeps its registered actor without an active physics po
   assert.deepEqual(physics.poses({activeOnly:true}),[]);
   assert.deepEqual(physics.actorIds,[animal.id]);
   assert(physics.supports(animal.id));
+  // Querying poses does not change the simulation. The next physics step
+  // retires only actors outside this raid, even with no rendered frames.
+  physics.manager.step(game,.02);
+  assert.deepEqual(physics.actorIds,[]);
+  assert.equal(physics.supports(animal.id),false);
+  assert.equal(physics.manager.world.objects.has(animal.id),false);
+  assert.equal(physics.manager.world.mixers.has(animal.id),false);
+  const next={id:'animal-2',species:'warthog',status:'walking',heading:0,x:3,z:0};
+  game.raid={animals:[next]};
+  assert(await physics.admit(next.id));
+  assert.deepEqual(physics.actorIds,[next.id]);
+  assert.equal(physics.supports(animal.id),false);
  }finally{physics?.dispose();globalThis.fetch=previousFetch;}
 });
 

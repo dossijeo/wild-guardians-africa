@@ -1484,3 +1484,11 @@ Una ruta calculada para una tarea todavía puede estar bloqueada por otro cuerpo
 Al empezar el tercer día, una orden con coordenadas y sin identificador pasaba la previsualización, pero llegaba al compromiso con un identificador nulo. La autoridad ahora interpreta igual la selección omitida en ambos pasos. El jugador comprueba el destino con `previewSpell` y envía la identidad de la planta, como la interacción de producto.
 
 El control desde la partida de t1177 de Sabana 712 confirma contratación y lanzamiento en el día 3. Rechaza una posición que no pertenece a la planta seleccionada sin hechos, acepta tanto coordenadas solas como identidad explícita y no repite los efectos de una orden duplicada. Antes se interrumpía al procesar las coordenadas. Pasaron 77/77 en jugador, física del Worker, colocación de magia, Despertares y ataque WebGPU.
+
+### W66. Retirada física entre incursiones
+
+El primer avance de la incursión siguiente podía fallar tras un ataque del guardián. En la reproducción de t1692,191 el mapa no tenía cuerpos y los ocho trabajadores ya estaban en casa, pero la física todavía anunciaba a la hiena de la incursión anterior cuando nacía el búfalo. Recargar entre ambas ocultaba el defecto.
+
+El paso físico retira los actores que han salido del grupo tras liberar las caídas y recuperaciones. Desvincula el modelo y su mezclador y libera los recursos del actor. Leer las poses no muta la simulación. El control `a scheduled impact` en `tests/worker-beast-physics-init.test.js` conserva la admisión hasta el paso, verifica las dos tablas y admite otro animal de la misma especie. Antes la identidad seguía activa tras el paso. Pasan la selección de 77 controles de W65 y el empaquetado WebGPU Worker.
+
+Terra repitió desde cero en la misma autoridad y sin Draw. Al cuarto día, con tres noches completadas, sumó diez impactos contra tres especies y 42,697063 puntos de Despertar de juego, sin carga completa aún. Es un resultado intermedio.
