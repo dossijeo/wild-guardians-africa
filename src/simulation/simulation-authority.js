@@ -1180,9 +1180,15 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
   }
   nav.interruptNativeGuardianMotion=interruptNativeGuardianMotion;
   nav.nativeGuardianImpactCurrent=nativeGuardianImpactCurrent;
-  nav.guardianLandingClear=(animal,from,to)=>{
+  nav.tryGuardianLanding=(animal,from,to)=>{
+   const wasm=session.core.wasm,body=nativeBodies.id(animal.id);
+   if(!body||!guardianImpacts.has(animal))throw Error('Missing native landing owner');
    session.actorSectorRevision({worker:false,species:animal.species});
-   return session.core.wasm.spatial_animal_attack_segment_clear(from.x,from.z,to.x,to.z,animal.radius)===1;
+   // Keep the clear prefix in the spatial index. Later falls in this
+   // substep see it, and an acquired corridor can still veto the move.
+   return wasm.spatial_animal_attack_segment_clear(from.x,from.z,to.x,to.z,animal.radius)===1&&
+     nativeBodies.clear(animal.id,from,to,-1)&&
+     wasm.spatial_body_upsert(body,to.x,to.z,animal.radius,1,1)===1;
   };
   nav.resumeNativeGuardianImpact=resumeNativeGuardianImpact;
   function admitReturningWorkers(event){

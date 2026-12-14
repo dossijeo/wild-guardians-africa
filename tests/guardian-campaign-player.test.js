@@ -163,8 +163,8 @@ test('a live crop keeps its native attacker after surviving a direct hit, withou
  assert.equal(events.filter(e=>e.type==='BlessingDestroyed').length,1);
 });
 
-test('a campaign wave can be interrupted concurrently and the next earned awakening spent once without a viewer',async t=>{
- const p=await player(t,read('sabana712-wave-awakening'));
+async function repelWave(t,fixture){
+ const p=await player(t,read(fixture));
  const day=p.state.day,initial=p.state.awakenings.progress;
  assert(initial>0&&initial<AWAKENINGS.maximum);
  const hit=new Set(),departures=new Set();
@@ -181,6 +181,10 @@ test('a campaign wave can be interrupted concurrently and the next earned awaken
   }
   const r=await p.run({kind:'advance',seconds:.1,steps:10,nightFastForward:true});
   for(const key of r.residency.missing)await p.run({kind:'addChunk',key});
+  const actors=p.state.raid?.animals.filter(a=>a.status!=='gone')??[];
+  for(const [i,a] of actors.entries())for(const b of actors.slice(i+1)){
+   assert(Math.hypot(a.x-b.x,a.z-b.z)+1e-6>=a.radius+b.radius,'overlapping roots '+a.id+' / '+b.id+' at '+p.state.elapsed);
+  }
   spawned+=r.events.filter(e=>e.type==='RaidSpawned').length;
   ended||=r.events.some(e=>e.type==='RaidEnded');
  }
@@ -189,6 +193,16 @@ test('a campaign wave can be interrupted concurrently and the next earned awaken
  assert(hit.size>1);
  assert.deepEqual(departures,hit);
  assert(p.tracker.snapshot().attack.verified>=hit.size);
+ assert(p.state.day>day);
+ return p;
+}
+
+test('simultaneous Guardian landings keep distinct bodies and all defeated animals can leave',async t=>{
+ await repelWave(t,'sabana712-wave-landing');
+});
+
+test('a campaign wave can be interrupted concurrently and the next earned awakening spent once without a viewer',async t=>{
+ const p=await repelWave(t,'sabana712-wave-awakening');
  assert.equal(p.tracker.snapshot().earned,1);
  if(p.state.pauses.includes('hiring')){
   const hire=await p.run({kind:'hire',id:'next-day',selection:{olderFemale:7}});

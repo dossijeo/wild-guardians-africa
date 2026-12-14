@@ -1569,3 +1569,12 @@ Se evalúa el conjunto de paradas antes de adquirirlo. Si el cierre de conflicto
 El validador exige una secuencia de balances desde el progreso de entrada, la historia añadida por cada evaluación de día y una única carga al pasar del umbral, sin comparar los recorridos con octubre. Coteja la hora del hecho dentro de esa misma evaluación de Game. El control de tres amaneceres agrupados es sintético. Rechaza saldo final, procedencia, historia u hora adulterados, un identificador repetido y cargas omitidas o extra. La prueba con Worker reproduce el amanecer real, contratación y bendición después de una serie de ataques. 13/13 en `tests/guardian-campaign-player.test.js`.
 
 Terra comprobó además desde una partida guardada de la sexta noche que el jugador completa las noches sexta y séptima, alcanza la carga a 4200 s y la gasta en plant-1857. En la octava reaparece el rechazo espacial al Escudo sobre las rutas de acercamiento. Esta continuación diagnóstica no se suma a la campaña desde cero.
+
+### W73. Huella de cada animal tras el impacto del guardián
+
+En una campaña desde cero que superó el cambio de turno de W72, la sexta incursión no terminaba. El tiempo de partida superaba 4200 s, pero el reloj diario se quedaba en 600. De cuatro facóqueros, dos seguían en retirada y sus raíces distaban 1,84 m frente a 2,20 m de radio combinado. La partida de 3500 s reproduce el fallo de separación con el primer gesto.
+
+La validación de la raíz en el paso de Rapier se aplicaba únicamente en Desierto, con el primer animal. Se toma ahora cada cuerpo que conserva una interrupción nativa por impacto. El prefijo físicamente admisible debe respetar el terreno, los discos vecinos y los corredores adquiridos. Se publica en el índice de Wild Engine para el siguiente cuerpo. Se conserva la pose resuelta por Rapier. No se suprime el veto de colisión, ni se impone el resultado de una trayectoria anterior.
+
+* Rojo previo en `sabana712-wave-landing`, cuerpos 2275 y 2278 a 3519,58 s. En verde la misma rutina del jugador verifica impactos, caídas simultáneas, separación en las muestras, retirada de todos, fin de incursión y cambio de día. También cubre la oleada anterior al primer Despertar. 50/50 en jugador, interrupciones nativas del guardián, inicialización de física, combate y checkpoint de caída.
+* Vite WebGPU Worker y paquete en NVIDIA. Continuar desde 3500 s y salida con nueva escritura de la misma ranura a 3521,98 s, sin errores. La campaña sin Draw verifica las retiradas. No se atribuye al menú la secuencia de ataques del jugador virtual.

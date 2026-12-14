@@ -17,7 +17,7 @@ import {snapshotWorkerRapierPoses} from './worker-physics-pose-snapshot.js';
 function retainStandingFootprint(nav,animal,start){
  if(animal.x===start.x&&animal.z===start.z)return;
  const {x,z}=animal;
- const clearTo=point=>nav.guardianLandingClear(animal,start,point);
+ const clearTo=point=>nav.tryGuardianLanding(animal,start,point);
  if(clearTo({x,z}))return;
  // Constrain the logical root to the clear prefix of this physics step.
  // The Rapier links keep their solved transforms for the falling rig.
@@ -79,8 +79,11 @@ export async function createWorkerBeastPhysics(game,nav,{actorId,actorIds=actorI
   for(const {animal,root,rig} of loaded)if(state.raid?.animals.includes(animal)){
    manager.before(animal.id);sampleBaseRig(animal,root,rig,state.elapsed);manager.render(animal.id);if(!animal.magicDown)supportAnimalOnTerrain(rig,(x,z)=>nav.actorSurface(x,z));
   }
-  const guardian=state.biome==='desierto'&&nav.nativeGuardianImpactCurrent?.(state)?state.raid.animals[0]:null;
-  const start=guardian&&{x:guardian.x,z:guardian.z};
+  // A falling rig keeps a standing footprint for the next navigation
+  // request. Each admitted impact owns its own native body.
+  const footprints=[];
+  for(const {animal} of loaded)if(nav.nativeGuardianImpactCurrent?.(state,animal))
+   footprints.push({animal,x:animal.x,z:animal.z});
   const result=rawStep(state,dt);
   // Physics releases active falls and baked recoveries in step(). Retire
   // their admission only afterwards, once the actor has left the raid.
@@ -95,7 +98,7 @@ export async function createWorkerBeastPhysics(game,nav,{actorId,actorIds=actorI
    loaded.splice(i,1);
    releaseEntries([entry]);
   }
-  if(guardian)retainStandingFootprint(nav,guardian,start);
+  for(const start of footprints)retainStandingFootprint(nav,start.animal,start);
   lastCompletedStep=state.elapsed;completedSteps++;return result;
  };
  function sampleBaseRig(animal,root,rig,at){
