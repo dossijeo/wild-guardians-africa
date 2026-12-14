@@ -44,6 +44,15 @@ function currentBirth(raid,event){
    (event.raidFacts.waveIndex??0)===index;
 }
 
+// Older saves put the birth clock inside raidFacts, before emit stamped
+// every event. Never infer it from the current tick or overwrite the log.
+function timedBirth(event){
+ const at=event.raidFacts.elapsed;
+ if(!Object.hasOwn(event,'simulationTime'))return {...event,simulationTime:at};
+ if(at!==undefined&&at!==event.simulationTime)return {...event,simulationTime:null};
+ return event;
+}
+
 export function waveCropContact(event){
  if(event?.type!=='AnimalLogicalHit')return null;
  const hits=event.agriculturalImpact?.hits;
@@ -152,7 +161,7 @@ export function retainWaveEvidence(raid,event,next){
   return;
  }
  if(!raid?.waves||!currentBirth(raid,event)||!nativePressureWaveMembers(raid))return;
- const {id,type,simulationTime,raidFacts:{actors}}=event;
+ const {id,type,simulationTime,raidFacts:{actors}}=timedBirth(event);
  raid.waveOrigin={id,type,simulationTime,raidFacts:{id:raid.id,waveIndex:raid.waveIndex??0,actors:structuredClone(actors)}};
 }
 
@@ -176,7 +185,7 @@ export function pressureWaveBirth(state){
  const raid=state.raid,animals=nativePressureWaveMembers(raid);
  if(!animals||!Array.isArray(state.events))return null;
  const recent=state.events.findLast(e=>currentBirth(raid,e));
- const spawn=recent??raid.waveOrigin;
+ const spawn=recent?timedBirth(recent):raid.waveOrigin;
  if(!currentBirth(raid,spawn))return null;
  const sequence=waveEventSequence(spawn.id),members=spawn.raidFacts.actors,at=spawn.simulationTime;
  if(raid.waveOrigin!==undefined&&(recent||!(sequence<waveEventSequence(state.events[0]?.id))||

@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {gunzipSync} from 'node:zlib';
 import {Group,Bone} from 'three';import {deserialize,serialize} from '../src/persistence/snapshots.js';import {serializeConfirmedState} from '../src/simulation/confirmed-live-state.js';import {emit,observePresentationGameEvents} from '../src/simulation/game.js';import {createConfirmedSceneReceiver} from '../src/rendering/confirmed-scene-receiver.js';
 import {attackVfxPlans} from '../src/rendering/attack-vfx.js';import {materialVfxPlans} from '../src/rendering/material-vfx.js';import {shieldVfxPlans} from '../src/rendering/shield-vfx.js';
+import {pressureWaveBirth} from '../src/simulation/raid-wave-profile.js';
 const fixture=()=>deserialize(gunzipSync(readFileSync('tests/fixtures/manglares-123-d10-raid-state.json.gz')).toString());
 const transform=()=>[0,0,0,0,0,0,1,1,1,1];
 test('legacy VFX retain confirmed hit facts beyond the snapshot event ring',()=>{
@@ -38,4 +39,31 @@ test('scene accepts observed motion only with a confirmed publication',()=>{
  const invalidation={actorId:id,at:state.elapsed,x:1,z:0,reason:'pause'},next={session:'s',sequence:2,snapshot:serializeConfirmedState(state),events:[],physicsPose:null,elapsed:state.elapsed,motionInvalidation:invalidation};
  assert.throws(()=>receiver.accept({...next,motionInvalidation:{...invalidation,at:invalidation.at+1}}),/Invalid path motion invalidation/);assert.equal(world.lastObservedPathMotion,trace);assert.equal(receiver.accept(next).accepted,true);assert.equal(world.lastObservedPathMotion,null);assert.equal(world.lastObservedPathInvalidation,invalidation);
  const batch={...packet,sequence:3,elapsed:state.elapsed,motionInvalidation:{actorId:id,at:state.elapsed,x:actor.x,z:actor.z,reason:'simulation-event'}};assert.equal(receiver.accept(batch).accepted,true);assert.equal(world.lastObservedPathMotion,null);assert.equal(world.lastObservedPathInvalidation.reason,'simulation-event');
+});
+
+test('a saved wave predating event timestamps retains its own birth time across event rotation',()=>{
+ const state=fixture(),event=state.events.find(e=>e.type==='RaidSpawned'&&e.raidFacts?.id===state.raid.id);
+ assert.ok(event&&!Object.hasOwn(event,'simulationTime'));
+ const time=event.raidFacts.elapsed;
+ assert.ok(time>0&&time<state.elapsed);
+ const birth=pressureWaveBirth(state);
+ assert.equal(birth?.at,time);
+ assert.equal(birth.spawn.simulationTime,time);
+ assert.equal(Object.hasOwn(event,'simulationTime'),false);
+ for(const change of [
+  e=>{delete e.raidFacts.elapsed;},e=>{e.raidFacts.elapsed=state.elapsed+1;},
+  e=>{e.simulationTime=null;},e=>{e.simulationTime=time+.25;},
+  e=>{e.raidFacts.actors[0].spawn.x+=1;}
+ ]){
+  const copy=structuredClone(state);
+  change(copy.events.find(e=>e.id===event.id));
+  assert.equal(pressureWaveBirth(copy),null);
+  for(let i=0;i<201;i++)emit(copy,'Unrelated');
+  assert.throws(()=>serializeConfirmedState(copy),/Invalid retained wave origin/);
+ }
+ for(let i=0;i<201;i++)emit(state,'Unrelated');
+ const loaded=deserialize(serialize(state)),again=pressureWaveBirth(loaded);
+ assert.equal(again.at,time);
+ assert.equal(again.sequence,birth.sequence);
+ assert.deepEqual(again.members,birth.members);
 });
