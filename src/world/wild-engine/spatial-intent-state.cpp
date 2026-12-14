@@ -1731,7 +1731,7 @@ double gateOpening(const NativeGate&,double);
 bool gateStationaryEgressClear(const IntentState&,const NativeGate&,double,double,const std::vector<float>&,const SpatialBodyView&);
 #include "spatial-task-consequence-source.h"
 #include "spatial-idle-cycle.h"
-static const NativeGate* settledCenterEncounterGate(const IntentState&,const RouteSlot&,uint32_t);
+static bool encounterCrossingsReady(const IntentState&,const RouteSlot&,uint32_t);
 static bool centerEncounterAfterGate(const IntentState&,const RouteSlot&,uint32_t,double,double,double,double,double);
 static const NativeAnimalStrike* farmBirthGetUpStrike(const IntentState& s,const FarmBirthContact& birth,
     uint64_t attack,uint64_t ticket,double at){
@@ -1796,22 +1796,27 @@ static int attackGateSegmentClear(uint64_t target,uint64_t mechanism,double x,do
 #include "spatial-gate-addition.h"
 #include "spatial-gate-crossings.h"
 
-static const NativeGate* settledCenterEncounterGate(const IntentState& s,const RouteSlot& home,uint32_t slot){
- if(s.gates.size()!=1||home.gateReservations.size()!=1||!gateRouteBindingsCoherent(s,home,slot))return nullptr;
- const auto& gate=s.gates.begin()->second;
- if(gate.id!=home.gateReservations.front()||!gate.defined||gate.mesh->id!=1||
-    gateOpening(gate,s.effectiveTime)!=1||gateMotionPending(gate,s.effectiveTime)||
-    !gateStaticProofCurrent(s))return nullptr;
- return &gate;
+// An encounter depends on the crossings of this route, not on the number,
+// material or pose of unrelated gates elsewhere in the settlement.
+static bool encounterCrossingsReady(const IntentState& s,const RouteSlot& home,uint32_t slot){
+ if(home.gateReservations.empty())return true;
+ if(!gateRouteBindingsCoherent(s,home,slot)||!gateStaticProofCurrent(s))return false;
+ for(const auto id:home.gateReservations){
+  const auto& gate=s.gates.at(id);
+  if(!gate.defined||gateOpening(gate,s.effectiveTime)!=1||gateMotionPending(gate,s.effectiveTime))return false;
+ }
+ return true;
 }
 static bool centerEncounterAfterGate(const IntentState& s,const RouteSlot& home,uint32_t slot,double at,double x,double z,double resultX,double resultZ){
- if(home.gateReservations.empty())return s.gates.empty();
- const auto* gate=settledCenterEncounterGate(s,home,slot);
- return gate&&gate->crossings.at(home.actor).until<at&&
-   clearOfGateEnvelope(*gate,x,z,home.radius)&&clearOfGateEnvelope(*gate,resultX,resultZ,home.radius)&&
-   gateSide(*gate,x,z)*gateSide(*gate,resultX,resultZ)>0;
+ if(!encounterCrossingsReady(s,home,slot))return false;
+ for(const auto id:home.gateReservations){
+  const auto& gate=s.gates.at(id);
+  // Keep the crossing occupied until the body and its knockback have cleared the opening.
+  if(gate.crossings.at(home.actor).until>=at||
+     spatialNativePolygonDistance(gate.closed.data(),int(gate.closed.size()/2),x,z,resultX,resultZ)<=home.radius)return false;
+ }
+ return true;
 }
-
 
 #include "spatial-idle-stroll-source.h"
 static std::optional<IntentState::AnimalWaveWait> cropLossWait(const IntentState& s,const Change& change){

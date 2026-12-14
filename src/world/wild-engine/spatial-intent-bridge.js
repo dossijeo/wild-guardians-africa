@@ -27,7 +27,7 @@ import {matchesNativeWaveBirthRetreat,nativeCropWaveCheckpoint,supportsAnimalWav
 import {nativeFinishedStrikeSuccessorMatches,nativePendingClosedGateApproachMatches,nativePendingNightCenterMatches} from '../../simulation/raids.js';
 import {samePendingAnimalCrop,nativeBarrierRetarget} from '../native-animal-crop-resource.js';
 import {captureRefugeReturnCheckpoint,copyRestoredRefugeReturn,nativeDesertRefugeLayout,refugeCheckpointGateFields,refugeWorkerPose,sameRefugePose,validateRefugeReturnState} from '../native-refuge-return.js';
-import {nativeEncounterCheckpointActors} from '../../simulation/native-encounter-checkpoint.js';
+import {nativeEncounterCheckpointActors,settledEncounterCrossings} from '../../simulation/native-encounter-checkpoint.js';
 import {farmStopCutFromNative,savedRaidFlightHomeGateIds} from '../../simulation/native-raid-flight-checkpoint.js';
 import {nativeFarmGateProgramInput,validateNativeCivilFarmGateCheckpoint} from '../../simulation/native-civil-farm-gate-checkpoint.js';
 import {copyNativeCivilFarmReturnCheckpoint} from '../../simulation/native-civil-farm-return-checkpoint.js';
@@ -1584,12 +1584,17 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     if(!marker)return null;
     let gate;
     if(state.structures.some(s=>s.gate&&s.status!=='ruined')){
-      const layout=nativeDesertRefugeLayout(state),leaf=layout?.gates[0];
-      if(marker.version<3||layout?.gates.length!==1||leaf?.material!=='zarzas'||leaf.gateOpen!==1||
-         nativeGateCrossings(leaf.id)?.length!==0||marker.gate&&marker.gate.id!==leaf.id)return null;
-      const pose=nativeGateMechanismPose(leaf.id);
-      if(pose?.sampledAt!==state.elapsed||pose.opening!==1)return null;
-      gate={id:leaf.id,opening:1};
+      const layout=nativeDesertRefugeLayout(state);
+      const impact=state.events.find(e=>e.id==='event-'+marker.hit)?.nativeHomeImpact;
+      const used=impact?.home?.gateIds;
+      if(marker.version<3||!settledEncounterCrossings(layout,used))return null;
+      for(const leaf of layout.gates){
+        const pose=nativeGateMechanismPose(leaf.id);
+        if(nativeGateCrossings(leaf.id)?.length!==0||pose?.sampledAt!==state.elapsed||
+           pose.opening!==leaf.gateOpen)return null;
+        if(used[0]===numericId(leaf.id))gate={id:leaf.id,opening:1};
+      }
+      if(marker.gate&&marker.gate.id!==gate?.id)return null;
     }else if(marker.gate)return null;
     if(marker.version>=3){
       if(!f||state.raid!==f.raid||!encounterRecoveryCurrent(state,worker))return null;

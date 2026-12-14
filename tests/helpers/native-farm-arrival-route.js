@@ -2,6 +2,14 @@ import assert from 'node:assert/strict';
 import {nativeFarmArrivalGameFixture} from './native-farm-arrival-game.js';
 import {centerServicePoint} from '../../src/world/centers.js';
 
+// Closed gate on a level patch outside both the worker and animal corridors.
+export function addOffRouteGate(state){
+ const id='structure-'+state.nextId++;
+ state.structures.push({id,created:state.sequence,kind:'wall',material:'zarzas',gate:true,x:-12,z:7,yaw:0,gateOpen:0,
+  maxHp:60,hp:60,status:'intact',villageId:state.workers[0].villageId,cost:10,collapseRemaining:0});
+ return id;
+}
+
 // Trusted raw native ABI only. No graphical receipt or Game route projection.
 export function nativeFarmArrivalRouteFixture({inside=false,reverse=false,...options}={}){
  const f=nativeFarmArrivalGameFixture({...options,configureState(state,{point}){

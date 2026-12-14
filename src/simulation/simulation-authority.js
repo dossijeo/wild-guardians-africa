@@ -1019,17 +1019,18 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
   function prepareColdNativeEncounter(){
    if(!savedEncounter||nativeBodies)return;
    if(!nativeBootstrap||!encounterAtLoad||restoringPhysics||physicsInitializing||
-      physics?.actorIds.length||nativeGateOwners.length&&savedEncounter.version<4||session.core.wasm.spatial_body_count()!==0)
+      physics?.actorIds.length||nativeGateOwners.length&&savedEncounter.version<3||session.core.wasm.spatial_body_count()!==0)
      throw Error('Native encounter checkpoint requires a fresh compatible authority');
    const {marker,worker,animal}=nativeEncounterCheckpointActors(game,savedEncounter);
    const bodies=createSpatialDynamicBodies(session.core.wasm);
    try{
     const body=bodies.publish(worker.id,{x:worker.x,z:worker.z,radius:WORKER_SPATIAL_PROFILE.radius,kind:0,flags:1});
-    if(marker.gate){
+    if(nativeGateOwners.length){
+     const openings=nativeGateOwners.map(g=>g.gateOpen);
      const bindings=gateBindings=createSpatialGateIntents(session,game);
      if(!bindings.bindWorker(worker.id,body))throw Error('Native restored worker body binding rejected');
      installColdGates(bindings);
-     if(!sameCheckpointGateOpenings(nativeGateOwners,marker))throw Error('Saved encounter lost its gate opening');
+     if(nativeGateOwners.some((g,i)=>g.gateOpen!==openings[i]))throw Error('Saved encounter lost its gate opening');
     }
     planner.restoreEncounterWorker(game,marker,body);
     if(animal){
@@ -1570,10 +1571,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
     const pending=planner.nativeRaidFlightPendingCheckpoint();
     if(!pending)return null;
     if(pending.flightRecoveryHit){
-     const [animal]=game.raid.animals,[gate]=gates;
+     const [animal]=game.raid.animals;
      const motion=planner.nativeAnimalCropState(animal.id);
-     if(game.biome!=='desierto'||gates.length!==1||movingGates.length||gate.material!=='zarzas'||gate.gateOpen!==1||
-        planner.nativeGateCrossings(gate.id)?.length!==0||motion?.mode!==2||motion.purpose!=='center'||
+     if(movingGates.length||gates.some(gate=>planner.nativeGateCrossings(gate.id)?.length!==0)||motion?.mode!==2||motion.purpose!=='center'||
         motion.body!==nativeBodies?.id(animal.id)||pending.bodyId!==nativeBodies?.id(worker.id)||
         pending.recoveryExit!==RECOVERY_EXIT_SECONDS||!flightRecoveryHomeCurrent(game,worker,pending,0))return null;
      const spawn=game.events.findLast(event=>event.type==='RaidSpawned');
@@ -1630,7 +1630,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
     const [approach]=game.raid.animals;
     const spawn=game.events.findLast(event=>event.type==='RaidSpawned');
     const start=home.binding.reference.worldBoundary.effectiveTime;
-    if(movingGates.length||gates.some(g=>g.gateOpen!==1)||home.binding.gateIds.length||
+    if(movingGates.length||home.binding.gateIds.length||
        !['center','retreat'].includes(animal.binding.reference.purpose)||
        spawn?.id!=='event-'+request.raidSpawnSequence||!flightRecoveryHomeCurrent(game,worker,request,game.elapsed-start)||
        !recoveredFlightImpactMatches(game,worker,approach,spawn,request.home,{actorId:request.actorId,villageId:worker.villageId,

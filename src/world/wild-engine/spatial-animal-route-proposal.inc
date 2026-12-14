@@ -420,7 +420,7 @@ static const RouteSlot* centerEncounterHome(const IntentState& s,const ActiveInt
  if(!binding||!binding->requestSource||binding->requestSource->raidSpawnSequence!=event||
     binding->centerFlight.animal.get()!=&request||route.reservationBody==request.body||
     !route.hasExecution||route.executionPose[6]||route.executionPose[7]!=s.effectiveTime||
-    (route.gateReservations.empty()?!s.gates.empty():!settledCenterEncounterGate(s,route,found->second.slot)))return nullptr;
+    !encounterCrossingsReady(s,route,found->second.slot))return nullptr;
  return &route;
 }
 extern "C" EMSCRIPTEN_KEEPALIVE int nav_center_encounter_home(double worker,double animal,double assignment,double sequence,double event){

@@ -3,8 +3,7 @@ import {nativeRecoveryStrikeWindow} from '../world/native-animal-crop-resource.j
 import {nativeEntityNumericId} from '../world/native-entity-id.js';
 import {LOCOMOTION} from './locomotion-calibration.js';
 import {RECOVERY_EXIT_SECONDS,WORKER_RECOVERY,workerGetUpMatchesProfile,workerRecoveryExitRemaining} from './worker-recovery.js';
-import {copyNativeHomeRouteAttestation} from '../world/native-home-route.js';
-import {nativeDesertRefugeLayout,recoveredFlightImpactMatches,sameCheckpointGateOpenings} from '../world/native-refuge-return.js';
+import {nativeDesertRefugeLayout,recoveredFlightImpactMatches} from '../world/native-refuge-return.js';
 import {savedRaidStrike} from './raids.js';
 
 function validateFarmBirthApproach(state,marker){
@@ -114,6 +113,18 @@ function validateFarmBirthRetreat(state,marker,worker,animal,center,refuge,birth
  return {marker,worker,animal,exit,target:center,refuge,savedStrike:null};
 }
 
+// Home is already retired. Its impact retains all historical crossings.
+// Versions 4 and 5 carry the first one as their legacy opening witness.
+export function settledEncounterCrossings(layout,used){
+ if(!layout||!Array.isArray(used))return false;
+ const open=new Set();
+ for(const gate of layout.gates){
+  if(gate.gateOpen===1)open.add(nativeEntityNumericId(gate.id));
+  else if(gate.gateOpen!==0)return false;
+ }
+ return used.every(id=>open.delete(id));
+}
+
 function validateApproachCheckpoint(state,marker){
  const {workerId,animalId,hit,spawn,approachPath}=marker;
  const worker=state.workers[0],raid=state.raid,animal=raid?.animals[0];
@@ -123,7 +134,7 @@ function validateApproachCheckpoint(state,marker){
  const disabled=worker?.incapacitated;
  const spent=disabled?2:1;
  const second=state.events.find(event=>event.type==='WorkerIncapacitated'&&event.targetId===worker?.id&&event.simulationTime>=first?.simulationTime);
- const {gate,getUp}=marker,layout=gate&&nativeDesertRefugeLayout(state);
+ const {gate,getUp}=marker,layout=nativeDesertRefugeLayout(state);
  const village=state.villages.find(item=>item.id===worker?.villageId),refuge=village?.entry??village;
  const target=state.structures[0],claim='center:'+target?.id+':'+animal?.id;
  if(state.biome!=='desierto'||state.workers.length!==1||worker?.id!=='worker-'+workerId||
@@ -141,8 +152,7 @@ function validateApproachCheckpoint(state,marker){
     target?.kind!=='center'||target.status!=='intact'||animal.targetId!==target.id||animal.reservation!==claim||
     raid.reservations[claim]!==animal.id||!animal.approach||
     approachPath.at(-1).x!==Math.fround(animal.approach.x)||approachPath.at(-1).z!==Math.fround(animal.approach.z)||
-    (gate?layout?.gates.length!==1||layout.gates[0].material!=='zarzas'||!sameCheckpointGateOpenings(layout.gates,marker):
-      state.structures.some(structure=>structure.gate&&structure.status!=='ruined'))||
+    !settledEncounterCrossings(layout,impact?.home?.gateIds)||
     birth?.type!=='RaidSpawned'||!Number.isFinite(birth.simulationTime)||birth.raidFacts?.id!==raid.id||
     birth.raidFacts.actors?.length!==1||birth.raidFacts.actors[0].id!==animal.id||
     birth.raidFacts.actors[0].species!==animal.species||birth.raidFacts.actors[0].hitsRemaining!==animal.hitsRemaining+spent||
@@ -158,13 +168,10 @@ function validateApproachCheckpoint(state,marker){
   const lead=fall+getUp.elapsed-(state.elapsed-first.simulationTime);
   if(!(lead>=-1e-8&&lead<=.02+1e-8))throw Error('Saved encounter GetUp differs from the impact clock');
  }
- const home=copyNativeHomeRouteAttestation(impact.home);
- if(home.reference.actorId!==workerId||home.reference.sourceRequest?.raidSpawnSequence!==spawn||
-    home.reference.worldBoundary.effectiveTime>impact.at||home.reference.endTime<impact.at||
-    (gate?home.gateIds.length!==1||home.gateIds[0]!==nativeEntityNumericId(gate.id)||!refuge||
-      !recoveredFlightImpactMatches(state,worker,animal,birth,refuge,{
-       actorId:workerId,villageId:worker.villageId,spawnSequence:spawn,firstImpact:hit,
-      }):home.gateIds.length))
+ if((gate?nativeEntityNumericId(gate.id):undefined)!==impact.home.gateIds[0]||!refuge||
+    !recoveredFlightImpactMatches(state,worker,animal,birth,refuge,{
+     actorId:workerId,villageId:worker.villageId,spawnSequence:spawn,firstImpact:hit,
+    }))
    throw Error('First impact lacks its historical Home source');
  const exit=animal.exit??animal.spawn;
  if(!Number.isFinite(exit?.x)||!Number.isFinite(exit?.z))throw Error('Invalid saved encounter exit');

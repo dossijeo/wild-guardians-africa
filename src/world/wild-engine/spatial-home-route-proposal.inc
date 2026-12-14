@@ -194,20 +194,6 @@ static int stageHomeRoute(double actor,double session,double sourceSequence,cons
  d.topology=lazy_route_revision();if(previous!=h.profile)spatial_select_nav_profile_index(previous);
  if(result!=1)return result;
  SpatialBodyView body;if(!spatialReadBody(d.body,body))return -3;
- if(d.homeRequestSource&&d.homeRequestSource->recoveryHit&&!s.gates.empty()){
-  if(s.gates.size()!=1||!s.homeEncounterImpact||!gateStaticProofCurrent(s))return -2;
-  const auto& gate=s.gates.begin()->second;
-  if(!gate.mesh||gate.mesh->id!=1||gate.status!=0||!gate.defined||!gate.crossings.empty()||
-     gateMotionPending(gate,s.effectiveTime)||gateOpening(gate,s.effectiveTime)!=gate.target)return -2;
-  const auto& envelope=gate.unsupported;
-  double x=h.x,z=h.z;
-  for(size_t i=0;i<d.route.points.size();i+=2){
-   double range[2];
-   const double nx=d.route.points[i],nz=d.route.points[i+1];
-   if(spatialNativeGateCircleRange(x,z,nx,nz,envelope.x,envelope.z,envelope.circleRadius+h.radius+.001,range)!=0)return -2;
-   x=nx;z=nz;
-  }
- }
  s.reservationResult.fill(0);d.gates=s.gates;
  if(openingCut&&!restoreHomeOpeningDraft(s,d,*openingCut))return -2;
  d.route.retireOnArrival=retireOnArrival;

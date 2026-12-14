@@ -31,8 +31,9 @@ async function simulation(snapshot,initial=savedNativeAuthorityOptions(snapshot)
  return {authority,dispatch:command=>executeWithDrawClock(authority,{...command,sequence:++sequence})};
 }
 
-for(const [x,hits,z=0,contact=false,down=false,saveAt,species='warthog'] of [
+for(const [x,hits,z=0,contact=false,down=false,saveAt,species='warthog',offRoute=false] of [
  [-16,4,1.4,'collision',false,null,'lion'],
+ ...['fall','recovery','after contact'].map(cut=>[-16,4,1.4,'collision',false,cut,'lion',true]),
  ...['hyena','rhino','buffalo'].map(k=>[-16,4,1.4,false,true,null,k]),
  [-16,4,1.4,false,true,'fall','hyena'],[-16,4,1.4,false,true,'refuge','buffalo'],
  [-16,3,1.4,false,true],[-16,4,1.4,false,true],
@@ -40,12 +41,13 @@ for(const [x,hits,z=0,contact=false,down=false,saveAt,species='warthog'] of [
  [-16,4,1.4,false,true,'refuge after final attack'],[-16,4,1.4,false,true,'refuge'],
  [-16,3,1.4,false,true,'retreat'],[-16,4,1.4,false,true,'attack'],
  [-15,2],[-14,3],[-13,4],[-16,2,.4],[-16,2,1,'graze'],[-16,3,1,'graze']])
-test('a raid finds a clear entrance beside Farm ('+[x,z]+') and spends its '+hits+' hits without Draw as '+species+(saveAt?' from '+saveAt:''),async t=>{
- const {nativeFarmArrivalRouteFixture}=await import('./helpers/native-farm-arrival-route.js');
+test('a raid finds a clear entrance beside Farm ('+[x,z]+') and spends its '+hits+' hits without Draw as '+species+(saveAt?' from '+saveAt:'')+(offRoute?' beside a closed gate':''),async t=>{
+ const {nativeFarmArrivalRouteFixture,addOffRouteGate}=await import('./helpers/native-farm-arrival-route.js');
  const {serialize}=await import('../src/persistence/snapshots.js');
  const fixture=nativeFarmArrivalRouteFixture({peer:false});
  const state=structuredClone(fixture.state);
  fixture.close();
+ const gateId=offRoute&&addOffRouteGate(state);
  if(z)state.rng=down||contact==='collision'?811107:3;
  state.dayPlan={done:false,at:state.time+.8,group:[species],actors:[{species,hits}]};
  const chunkKeys=Array.from({length:25},(_,i)=>[i%5-2,Math.floor(i/5)-2].join(','));
@@ -56,10 +58,11 @@ test('a raid finds a clear entrance beside Farm ('+[x,z]+') and spends its '+hit
  const events=[];
  let current;
  for(let i=0;i<150;i++){
-  const result=await dispatch({...step,seconds:.02,steps:20});
+  const result=await dispatch({...step,seconds:.02,steps:offRoute?10:20});
   current=JSON.parse(result.snapshot);
   const actor=current.workers[0],phase=current.raid?.animals[0].status;
-  if(saveAt&&!restored&&actor.hits===2&&(
+  if(saveAt&&!restored&&actor.hits===(down?2:1)&&(
+     saveAt==='after contact'?actor.recoveryExitRemaining>0:
      saveAt==='refuge after final attack'?actor.status==='home'&&phase==='retreating':
      saveAt==='refuge'?actor.status==='home'&&current.raid:
      saveAt==='fall'?actor.fallRemaining>0:saveAt==='recovery'?actor.recovery:
@@ -72,7 +75,7 @@ test('a raid finds a clear entrance beside Farm ('+[x,z]+') and spends its '+hit
    forged.raid.animals[0].hitsRemaining++;
    assert.throws(()=>savedNativeAuthorityOptions(JSON.stringify(forged)),/first impact|Native refuge return|Native raid flight checkpoint/);
    forged.raid.animals[0].hitsRemaining--;
-   forged.events=forged.events.filter(e=>e.type!=='WorkerIncapacitated');
+   forged.events=forged.events.filter(e=>e.type!==(down?'WorkerIncapacitated':'WorkerHit'));
    assert.throws(()=>savedNativeAuthorityOptions(JSON.stringify(forged)),/first impact|Native refuge return|Native raid flight checkpoint/);
    authority.dispose();
    ({dispatch,authority}=await simulation(text));
@@ -102,8 +105,9 @@ test('a raid finds a clear entrance beside Farm ('+[x,z]+') and spends its '+hit
  }
  const collapses=events.filter(e=>e.type==='WorkerIncapacitated');
  assert.equal(collapses.length,Number(down));
+ assert.equal(restored,!!saveAt);
+ if(offRoute)assert.equal(current.structures.find(s=>s.id===gateId).gateOpen,0);
  if(down){
-  assert.equal(restored,!!saveAt);
   assert(contacts[0].collision);
   assert.equal(contacts[0].targetId,collapses[0].targetId);
   assert.equal(current.workers[0].hits,2);

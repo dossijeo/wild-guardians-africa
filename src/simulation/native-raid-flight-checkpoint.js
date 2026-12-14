@@ -139,11 +139,12 @@ export function copyNativeRaidFlightCheckpoint(value){
       !Number.isFinite(homeRecovery.startedAt)||homeRecovery.startedAt<0||homeRecovery.startedAt>at||
       !Number.isFinite(homeRecovery.exitRemaining)||homeRecovery.exitRemaining<0||homeRecovery.exitRemaining>RECOVERY_EXIT_SECONDS||
       Math.abs(homeRecovery.exitRemaining-workerRecoveryExitRemaining(at-homeRecovery.startedAt))>1e-12||
-      gate&&(gate.opening!==1||gate.reservedByHome!==false):homeRecovery!==undefined)||
-    (version===1||recovered?gates!==undefined||gate!==undefined&&(!validCheckpointGateOpening(gate)||
+      gate&&(gate.opening!==0&&gate.opening!==1||gate.reservedByHome!==false):homeRecovery!==undefined)||
+    (version===1||recovered&&gates===undefined?gates!==undefined||gate!==undefined&&(!validCheckpointGateOpening(gate)||
       gate.reservedByHome!==undefined&&(gate.reservedByHome!==false||!reserved&&!pendingRecovery)||reserved&&gate.reservedByHome!==false&&gate.opening!==1):
       gate!==undefined||!Array.isArray(gates)||gates.length<(ruined?0:openingVersion||gateSuccessor?1:2)||gates.length>(gateSuccessor?2:1024)||
       !gates.every(row=>validCheckpointGateOpening(row)&&typeof row.reservedByHome==='boolean'&&
+        (!recovered||!row.reservedByHome&&(row.opening===0||row.opening===1))&&
         (!gateSuccessor||row.opening===0||row.opening===1||row.reservedByHome&&openingVersion)&&
         (!row.reservedByHome||reserved&&(row.opening===1||version===3||gateSuccessor&&openingVersion&&row.opening>0)))||new Set(gates.map(row=>row.id)).size!==gates.length)||
     (homePending||farmStop!==undefined?homePath!==undefined:!Array.isArray(homePath)||!homePath.length||homePath.length>4096||

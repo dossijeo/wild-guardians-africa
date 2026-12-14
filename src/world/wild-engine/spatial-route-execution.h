@@ -254,10 +254,11 @@ extern "C" EMSCRIPTEN_KEEPALIVE int nav_restore_encounter_worker(double session,
 }
 
 static bool restoredFlightHomeCurrent(const IntentState& s,const RestoredFlightHome& gate){
- if(!gate.id)return s.gates.empty();
- if(spatial_world_biome()!=1||s.gates.size()!=1||!gateStaticProofCurrent(s))return false;
- const auto& [id,leaf]=*s.gates.begin();
- return id==gate.id&&leaf.mesh&&leaf.mesh->id==1&&leaf.status==0&&leaf.defined&&leaf.target==1&&
+ if(!gate.id)return true;
+ const auto found=s.gates.find(gate.id);
+ if(found==s.gates.end()||!gateStaticProofCurrent(s))return false;
+ const auto& leaf=found->second;
+ return leaf.mesh&&leaf.status==0&&leaf.defined&&leaf.target==1&&
    leaf.crossings.empty()&&!gateMotionPending(leaf,s.effectiveTime)&&gateOpening(leaf,s.effectiveTime)==1;
 }
 static const RouteSlot* restoredFlightApproachRoute(const IntentState& s,const RestoredEncounterWorker& worker){
@@ -302,7 +303,7 @@ static bool centerEncounterExecuted(const IntentState& s,const CenterEncounterPe
  const auto& home=s.routeSlots[c.homeSlot];
  return home.reservationBody==c.workerBody&&home.homeBinding->requestSource->raidSpawnSequence==c.spawn&&
    home.homeBinding->centerFlight.animal==route.animalRouteBinding->source&&
-   (home.gateReservations.empty()?s.gates.empty():settledCenterEncounterGate(s,home,c.homeSlot)!=nullptr);
+   encounterCrossingsReady(s,home,c.homeSlot);
 }
 extern "C" EMSCRIPTEN_KEEPALIVE int nav_center_encounter_active(double actor){
  const auto& s=state();
