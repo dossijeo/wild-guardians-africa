@@ -1,0 +1,194 @@
+{
+  "kind": "fresh",
+  "baseline": "76aaf97b0",
+  "runner": "node tools/guardian/audit-astra-campaign.mjs",
+  "presentation": "none",
+  "start": {
+    "seed": 712,
+    "biome": "sabana",
+    "culture": "mapungubwe",
+    "node": "v20.19.0",
+    "wasm": "src/world/wild-engine/spatial-savanna.wasm",
+    "sha256": "96b26b289010e89350385be36a62206f02dfd780ac8db9febc24c5d3a1a75d02",
+    "authorityBundleSha256": "ea2e720e93d0471f9f2c03224031001a7afbedcd90cdd9d5d9a531e87d29bc6b",
+    "start": "fresh",
+    "initialSnapshotSha256": "e02a197ad2558665e6083e6320532688db8671f2e1621b6c4440b0f5bd6e7658",
+    "resumePath": null,
+    "checkpointSha256": null,
+    "day": 1,
+    "completed": 0,
+    "elapsed": 0,
+    "previousCommands": 0
+  },
+  "end": {
+    "day": 101,
+    "time": 0,
+    "elapsed": 60514.3972899279,
+    "nights": 100,
+    "result": "victory",
+    "balance": {
+      "n": "338",
+      "d": "1"
+    }
+  },
+  "attack": {
+    "attempts": 2920,
+    "rejected": 0,
+    "verified": 2920,
+    "errors": 0
+  },
+  "awakening": {
+    "attempts": 13,
+    "rejected": 0,
+    "verified": 13,
+    "errors": 0
+  },
+  "earned": 13,
+  "commands": 61362,
+  "events": 39299,
+  "commandsByKind": {
+    "snapshot": 1925,
+    "tutorialStart": 1,
+    "tutorialCommand": 1,
+    "placeStructure": 1,
+    "plant": 4689,
+    "openInitialHiring": 1,
+    "hire": 100,
+    "advance": 43553,
+    "hireAdditional": 72,
+    "castAttack": 2920,
+    "castAgricultural": 7991,
+    "bless": 13,
+    "castShield": 90,
+    "addChunk": 5
+  },
+  "eventCounts": {
+    "TutorialMessageStarted": 2,
+    "PlacementCommitted": 1,
+    "CropPlaced": 2266,
+    "HiringConfirmed": 172,
+    "WaterSatisfied": 4491,
+    "CropMatured": 2234,
+    "HarvestRequested": 2236,
+    "CropPicked": 2223,
+    "CrateDelivered": 2223,
+    "TutorialCompleted": 1,
+    "NightStarted": 100,
+    "RaidSpawned": 100,
+    "GuardianMagicHit": 2920,
+    "SpellActivated": 10983,
+    "AnimalRetreating": 963,
+    "RaidEnded": 100,
+    "AwakeningDayEvaluated": 100,
+    "Dawn": 99,
+    "AgriculturalEventApplied": 25,
+    "AgriculturalSpellEnded": 7991,
+    "AwakeningReady": 13,
+    "BlessingApplied": 13,
+    "AnimalCropRouteStopped": 39,
+    "CrateDropped": 3,
+    "CampaignWon": 1
+  },
+  "blessings": [
+    {
+      "earned": "event-4621",
+      "applied": "event-4691",
+      "command": "campaign-bless-3828",
+      "target": "plant-2224",
+      "day": 8
+    },
+    {
+      "earned": "event-7914",
+      "applied": "event-7995",
+      "command": "campaign-bless-7296",
+      "target": "plant-4233",
+      "day": 14
+    },
+    {
+      "earned": "event-11925",
+      "applied": "event-12020",
+      "command": "campaign-bless-11393",
+      "target": "plant-6702",
+      "day": 21
+    },
+    {
+      "earned": "event-15301",
+      "applied": "event-15364",
+      "command": "campaign-bless-15299",
+      "target": "plant-8401",
+      "day": 28
+    },
+    {
+      "earned": "event-18334",
+      "applied": "event-18408",
+      "command": "campaign-bless-19127",
+      "target": "plant-10109",
+      "day": 35
+    },
+    {
+      "earned": "event-22208",
+      "applied": "event-22279",
+      "command": "campaign-bless-23300",
+      "target": "plant-12584",
+      "day": 42
+    },
+    {
+      "earned": "event-25824",
+      "applied": "event-25895",
+      "command": "campaign-bless-27393",
+      "target": "plant-14546",
+      "day": 49
+    },
+    {
+      "earned": "event-29528",
+      "applied": "event-29610",
+      "command": "campaign-bless-31759",
+      "target": "plant-16552",
+      "day": 56
+    },
+    {
+      "earned": "event-34024",
+      "applied": "event-34097",
+      "command": "campaign-bless-36869",
+      "target": "plant-18742",
+      "day": 64
+    },
+    {
+      "earned": "event-38738",
+      "applied": "event-38817",
+      "command": "campaign-bless-42095",
+      "target": "plant-21217",
+      "day": 72
+    },
+    {
+      "earned": "event-44229",
+      "applied": "event-44338",
+      "command": "campaign-bless-48044",
+      "target": "plant-24503",
+      "day": 81
+    },
+    {
+      "earned": "event-49582",
+      "applied": "event-49677",
+      "command": "campaign-bless-53962",
+      "target": "plant-27167",
+      "day": 90
+    },
+    {
+      "earned": "event-55862",
+      "applied": "event-55940",
+      "command": "campaign-bless-60730",
+      "target": "plant-30410",
+      "day": 100
+    }
+  ],
+  "witness": {
+    "logSha256": "f2983c9496eaa6d06c2be2e8edc0c9c2b2cf8a03ef7022bbfe1a33ff16e0c849",
+    "manifestSha256": "1f35718578cf43c596fabc194d9a83ddb53e43e5bed8610a0a5d017586be5f72",
+    "manifest": {
+      "checked": 2521,
+      "bad": []
+    },
+    "lastStateSha256": "677004e9a3ea7d6ec056b2f771a40a0c0c064a9cf6a771af699a6b4961d3703c"
+  }
+}
