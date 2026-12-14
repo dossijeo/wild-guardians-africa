@@ -289,6 +289,45 @@ for(const late of [false,true])test('shield is governed by the game clock on an 
  assert.equal((await submit(capture)).nativeAuthorityCheckpoint.shieldOwners?.length??0,0);
 });
 
+test('shield survives a save with two hires and expires during harvest without a viewer',{timeout:60000},async t=>{
+ let {submit,client}=await simulationWorker(t,disk('sabana714-d3-before-paid-harvest'));
+ const hire=await submit({kind:'hire',id:'paid',selection:{youngMale:2}});
+ const state=JSON.parse(hire.snapshot),crop=state.plants.find(p=>p.alive);
+ assert.equal(state.workers.length,2);
+ const order={kind:'castShield',x:crop.x,z:crop.z,id:'native-shield'};
+ const cast=await submit(order);
+ assert.equal(cast.value,true,cast.rejection);
+ assert.equal(cast.events.filter(e=>e.type==='SpellActivated').length,1);
+ const capture={kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true};
+ await submit({...step,steps:8});
+ const cut=await submit(capture);
+ const owners=cut.nativeAuthorityCheckpoint.shieldOwners;
+ assert.equal(owners.length,1);
+ const saved=prepareWorkerCheckpoint(cut,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:1});
+ assert(saved.saved,saved.reason);
+ client.dispose();
+ ({client,submit}=await simulationWorker(t,JSON.stringify(saved.state)));
+ const restored=await submit(capture);
+ assert.equal(restored.elapsed,cut.elapsed);
+ assert.deepEqual(restored.nativeAuthorityCheckpoint.shieldOwners,owners);
+ const again=await submit({...order,id:'cooldown'});
+ assert.equal(again.value,false);
+ assert.equal(again.events.length,0);
+ assert.deepEqual(JSON.parse(again.snapshot).ledger.balance,state.ledger.balance);
+ const events=[];
+ for(let i=0;i<60;i++){
+  const result=await submit({...step,steps:8});
+  const current=JSON.parse(result.snapshot);
+  assert.equal(current.workers.length,2);
+  assert.equal(current.spells.some(s=>s.id===owners[0].spellId),result.elapsed<cast.elapsed+20-1e-6);
+  events.push(...result.events);
+  if(events.some(e=>e.type==='CrateDelivered'))break;
+ }
+ for(const type of ['CropPicked','CrateDelivered'])assert.equal(events.filter(e=>e.type===type).length,1);
+ const end=await submit(capture);
+ assert.equal(end.nativeAuthorityCheckpoint.shieldOwners?.length??0,0);
+});
+
 test('simulation-only expiry retains the civilian and releases the shield polygon',async t=>{
  const fixture=JSON.parse(disk('desierto983-gated-flight-input'));
  const {deserialize,serialize}=await import('../src/persistence/snapshots.js');

@@ -9,7 +9,7 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
  const errors=[],events=[],report=e=>errors.push(String(e?.message??e));
  const {port1,port2}=new MessageChannel(),canvas=document.createElement('canvas');
  canvas.width=512;canvas.height=384;document.body.appendChild(canvas);
- const actor=workerWorld?state.workers[0]:barriers?{x:99,z:-9}:estuary||shield?state.plants.at(-1):state.raid.animals[0],camera={x:actor.x+7,y:12,z:actor.z+12,targetX:actor.x,targetY:0,targetZ:actor.z};
+ const actor=workerWorld?state.workers[0]:barriers?{x:99,z:-9}:shield==='civil'?state.plants.find(p=>p.alive):estuary||shield?state.plants.at(-1):state.raid.animals[0],camera={x:actor.x+7,y:12,z:actor.z+12,targetX:actor.x,targetY:0,targetZ:actor.z};
  let losing=false,replacement=null;
  const loss=[];
  const open=(canvas,scene)=>createWebGpuWorldClient({canvas,session,width:512,height:384,camera,
@@ -76,13 +76,13 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
  let latest;
  async function inspect(){
   const p=await gpu.inspect(),draw=p.drawExecution?.consumer;
-  latest={actors:p.actors,...(shield?{effects:p.agricultureVfx?.active}:{}),...(workerWorld?{workers:p.workers,observedGates:p.settlements?.observedGates,wallCount:p.settlements?.walls,workerStatus:state.workers[0]?.status,gate:state.structures.find(s=>s.gate)?.gateOpen}:{}),...(barriers?{sceneSequence:p.state?.sequence,plants:p.crops?.confirmedPlants,walls:p.settlements?.walls,selectable:p.settlements?.selectableReady,wallTextured:p.settlements?.wallTextured}:{}),draw:draw?.frameTime,motion:draw?.observedTime,observedBindings:draw?.observedBindings,bindings:draw?.clockBindings,vendor:draw?.adapterInfo?.vendor,gpuErrors:draw?.gpuErrors};
+  latest={actors:p.actors,...(shield?{effects:p.agricultureVfx?.active}:{}),...(shield==='civil'?{workers:p.workers}:{}),...(workerWorld?{workers:p.workers,observedGates:p.settlements?.observedGates,wallCount:p.settlements?.walls,workerStatus:state.workers[0]?.status,gate:state.structures.find(s=>s.gate)?.gateOpen}:{}),...(barriers?{sceneSequence:p.state?.sequence,plants:p.crops?.confirmedPlants,walls:p.settlements?.walls,selectable:p.settlements?.selectableReady,wallTextured:p.settlements?.wallTextured}:{}),draw:draw?.frameTime,motion:draw?.observedTime,observedBindings:draw?.observedBindings,bindings:draw?.clockBindings,vendor:draw?.adapterInfo?.vendor,gpuErrors:draw?.gpuErrors};
   return latest;
  }
  try{
   await gpu.ready;
   const first=await runtime.start();
-  runtime.observeSceneMotion(port1,{workers:workerWorld});
+  runtime.observeSceneMotion(port1,{workers:workerWorld||shield==='civil'});
   if(task){
    const expected=task==='water'?'Water':'Harvest';
    await until(()=>state.workers[0].nativeRouteAdmission==='native-action'&&state.elapsed>first.elapsed);
@@ -185,9 +185,12 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
    return {evidence,target:solid.id,refund:10,plant:state.plants.at(-1).id,errors};
   }
   if(shield){
-   await until(()=>state.elapsed>=974);
+   if(shield==='civil'){
+    const hire=await runtime.submit({kind:'hire',id:'observed-pair',selection:{youngMale:2}});
+    if(state.workers.length!==2)throw Error('Missing civil hires '+hire.rejection);
+   }else await until(()=>state.elapsed>=974);
    const animal=state.raid?.animals.find(a=>a.status==='walking'&&a.targetId?.startsWith('plant-'));
-   const crop=state.plants.find(p=>p.id===animal?.targetId);
+   const crop=shield==='civil'?actor:state.plants.find(p=>p.id===animal?.targetId);
    if(!crop)throw Error('Missing approach at '+state.elapsed);
    const cast=await runtime.submit({kind:'castShield',x:crop.x,z:crop.z,id:'observed-shield'});
    const spell=state.spells.find(s=>s.kind==='shield');
@@ -195,6 +198,18 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
    const isShield=e=>e.family==='shield'||e.id==='shield:'+spell.id;
    await until(async()=>{const p=await inspect();return p.effects?.some(e=>isShield(e)&&e.visible&&e.sprites+e.geometryVertices>0)&&p.draw?.elapsed>=cast.elapsed;});
    const active=latest;
+   if(shield==='civil'){
+    await until(()=>events.some(e=>e.type==='CrateDelivered'));
+    const stop=await runtime.submit({kind:'pause',reason:'menu'});
+    await until(async()=>{
+     const p=await inspect();
+     return p.draw?.elapsed===stop.elapsed&&p.effects&&!p.effects.some(isShield)&&p.workers?.ready===2;
+    });
+    const facts=events.filter(e=>['SpellActivated','CropPicked','CrateDelivered'].includes(e.type)).map(e=>[e.type,e.simulationTime]);
+    if(facts.length!==3||new Set(facts.map(row=>row[0])).size!==3||state.spells.some(s=>s.id===spell.id)||
+       errors.length||active.gpuErrors||latest.gpuErrors)throw Error('Civil shield failed '+JSON.stringify({facts,errors}));
+    return {cast:cast.elapsed,active,facts,final:latest,errors};
+   }
    await until(()=>events.some(e=>e.type==='RaidEnded'));
    const stop=await runtime.submit({kind:'pause',reason:'menu'});
    await until(async()=>{const p=await inspect();return p.draw?.elapsed===stop.elapsed&&p.effects&&!p.effects.some(isShield)&&p.actors.count===0;});

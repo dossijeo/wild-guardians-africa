@@ -2665,11 +2665,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
     if(shieldAdvance||centerRuinAdvance)throw Error('Native shield expiry already active');
     const owner={controller:new AbortController(),resources:nativeResourcePreparation,control:nativeIntentControl,receipt:null};
     if(workdayCut){owner.consumer=owner.control;centerRuinAdvance=owner;}else shieldAdvance=owner;
-    const workers=game.workers.slice(),motion=workers.map(captureShieldExpiryWorker);
+    // Only the historical Draw handshake can outlive a worker's current pose.
+    // In local execution the native mutation itself validates every retained route.
+    const workers=presentation==='draw'?game.workers.slice():null,motion=workers?.map(captureShieldExpiryWorker);
     let dawn=null;
-    const civil=()=>!game.raid&&(dawn?game.workers.length===0&&session.core.wasm.spatial_body_count()===0:
+    const civil=()=>!game.raid&&(!workers||(dawn?game.workers.length===0&&session.core.wasm.spatial_body_count()===0:
       workers.length>0&&game.workers.length===workers.length&&
-      workers.every((worker,index)=>game.workers[index]===worker&&motion[index]?.()));
+      workers.every((worker,index)=>game.workers[index]===worker&&motion[index]?.())));
     const raid=game.raid,stopped=raid&&(qualifyAnimalCrop||ordinaryShieldRaid())?raid.animals[0]:null;
     const guardian=nativeGuardianImpactCurrent(game)?nativeGuardianImpact:null;
     const guardianExit=!guardian&&stopped?currentGuardianExit(stopped.id):null;
@@ -2767,7 +2769,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
     const cancelCrop=guardianExit?{actorId:stopped.id,requestSequence:guardianExit.pending.requestSequence,kind:'animal-crop-route'}:
       approach?{actorId:stopped.id,requestSequence:approach.requestSequence,
       kind:approach.binding?'animal-crop-strike':'animal-crop-route'}:null;
-    const civilBodies=nativeWorkerLifecycle&&!game.raid&&!workdayCut?workers.map(worker=>nativeBodies.id(worker.id)):null;
+    const civilBodies=workers&&nativeWorkerLifecycle&&!game.raid&&!workdayCut?workers.map(worker=>nativeBodies.id(worker.id)):null;
     const beforeQuiescence=game.elapsed;
     if(pendingKind&&!guardianExit){
       // An unrelated Shield can wait for the pending action to acquire at the
@@ -2816,7 +2818,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
         if(game.time!==250||home?.version!==1||home.requestedAt!==at||!nativeHomeRequestContinuesIdleCycle(home,cycle))
           throw Error('Native shield expiry lost the Home request at workday end');
         workdayRequest=home;
-        motion[0]=()=>worker.status==='returning'&&worker.nativeRouteAdmission==='pending-home-resources'&&
+        if(motion)motion[0]=()=>worker.status==='returning'&&worker.nativeRouteAdmission==='pending-home-resources'&&
           nativeBodies.id(id)===home.bodyId&&sameNativeHomeRequestReference(home,planner.nativeHomeRequestReference(id));
       }
       if(completedImpact())terminalStrike={actorId:held.actor,bodyId:held.body,targetId:held.target,attackId:held.strike.attackId,
@@ -3253,8 +3255,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
       }
     }),{label:first.target.gate?'Native gate removal':'Native wall removal',rejection:'La retirada cambió durante su preparación'});
   }
-  const canPrepareRunningCivilShield=()=>!!nativeBodies&&civilShieldPhysicsAvailable()&&game.workers.length===1&&!game.raid&&
-    ['native-farm-arrival','native-idle'].includes(game.workers[0].nativeRouteAdmission);
+  const canPrepareRunningCivilShield=()=>!!nativeBodies&&civilShieldPhysicsAvailable()&&!game.raid&&
+    (presentation==='none'||game.workers.length===1&&['native-farm-arrival','native-idle'].includes(game.workers[0].nativeRouteAdmission));
   const canPrepareRaidShield=()=>ordinaryShieldRaid()&&
     (civilShieldPhysicsAvailable()||shieldSettledGuardianPhysics(game.raid.animals[0]))&&
     !game.spells.some(spell=>spell.kind==='shield')&&!!captureShieldExpiryCropRoute();
@@ -5502,7 +5504,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
        spell.remaining<=command.seconds*steps*(command.nightFastForward?5:1)+1e-9);
      const shieldOwner=presentation==='none'||nativeIntentControl&&nativeResourcePreparation;
      const civilShieldClock=shieldDue&&nativeWorkerLifecycle&&!game.raid&&nativeProduction&&shieldOwner&&civilShieldPhysicsAvailable()&&
-       game.workers.length>0&&game.workers.every(worker=>captureShieldExpiryWorker(worker)?.());
+       (presentation==='none'||game.workers.length>0&&game.workers.every(worker=>captureShieldExpiryWorker(worker)?.()));
      if(nativeWorkerLifecycle&&nativeBodies&&nativeProduction&&shieldOwner)
        options.allowShelteredWorldCut=()=>civilShieldPhysicsAvailable()&&
          nativeGateOwners.length===0&&session.core.wasm.spatial_body_count()===0;
