@@ -300,3 +300,19 @@ test('Guardian falls only exclude occupied ground for a shield that retains all 
  assert(p.state.elapsed>event.simulationTime+event.duration);
  assert(!p.state.spells.some(s=>s.id===event.spellId));
 });
+
+test('awakening tracker verifies every evaluation and Ready in a multi-day batch',()=>{
+ const summary=(day,before,after)=>({day,before,after});
+ const a=summary(1,70,90),b=summary(2,90,100),c=summary(3,100,100);
+ const before={awakenings:{progress:70,history:[]}},after={awakenings:{progress:100,history:[a,b,c]}};
+ const events=[{type:'AwakeningDayEvaluated',id:'eval-1',simulationTime:1,summary:a},{type:'AwakeningDayEvaluated',id:'eval-2',simulationTime:2,summary:b},{type:'AwakeningReady',id:'ready-2',simulationTime:2},{type:'AwakeningDayEvaluated',id:'eval-3',simulationTime:3,summary:c}];
+ const run=(input=events,from=before,to=after)=>{const tracker=createMechanicsTracker();tracker.result({kind:'advance'},{events:input},from,to);return tracker.snapshot();};
+ assert.equal(run().earned,1);
+ assert.throws(()=>run(events,{awakenings:{progress:0,history:[]}}),/Unconfirmed awakening/);
+ assert.throws(()=>run(events.filter(e=>e.type!=='AwakeningReady')),/awakening/i);
+ assert.throws(()=>run([...events,{type:'AwakeningReady',id:'ready-3',simulationTime:3}]),/awakening/i);
+ assert.throws(()=>run(events.map(e=>e.id==='ready-2'?{...e,simulationTime:2.1}:e)),/awakening/i);
+ assert.throws(()=>run(events,before,{awakenings:{progress:100,history:[a,{...b,before:99},c]}}),/awakening/i);
+ assert.throws(()=>run(events.map(e=>e.id==='eval-3'?{...e,id:'eval-1'}:e)),/awakening/i);
+ assert.throws(()=>run(events,before,{awakenings:{progress:99,history:[a,b,c]}}),/awakening/i);
+});

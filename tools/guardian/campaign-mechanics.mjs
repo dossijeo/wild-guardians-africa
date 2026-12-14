@@ -1,3 +1,4 @@
+import {isDeepStrictEqual} from 'node:util';
 import {permission,spellUnlocked} from '../../src/simulation/rules.js';
 import {AWAKENINGS} from '../../src/simulation/awakening-config.js';
 import {eligibleBlessingTarget,blessingTarget} from '../../src/simulation/blessings.js';
@@ -37,12 +38,33 @@ export function createMechanicsTracker(saved){
  }
  function result(command,response,before,state){
   const events=response.events??[];
-  for(const event of events)if(event.type==='AwakeningReady'){
-   const gain=state.awakenings.history.at(-1);
-   if(!gain||gain.before>=AWAKENINGS.maximum||gain.after!==AWAKENINGS.maximum||
-      state.awakenings.progress!==AWAKENINGS.maximum)throw Error('Unconfirmed awakening charge');
-   remember(event);
-   metrics.earned++;
+  const evaluations=events.filter(event=>event.type==='AwakeningDayEvaluated');
+  const ready=events.filter(event=>event.type==='AwakeningReady');
+  if(evaluations.length||ready.length){
+   const old=before.awakenings,now=state.awakenings,oldHistory=old?.history??[],history=now?.history;
+   if(!Array.isArray(oldHistory)||!Array.isArray(history)||history.length!==oldHistory.length+evaluations.length||
+      !isDeepStrictEqual(history.slice(0,oldHistory.length),oldHistory))throw Error('Unconfirmed awakening history');
+   let progress=old?.progress??0,previousDay=oldHistory.at(-1)?.day??0,lastTime=-Infinity;
+   const newIds=new Set();let pendingReady=false,index=0;
+   for(const event of events){
+    if(pendingReady&&event.type==='AwakeningDayEvaluated')throw Error('Missing awakening ready after evaluation');
+    if(event.type==='AwakeningDayEvaluated'){
+     const gain=event.summary,stored=history[oldHistory.length+index++];
+     if(!gain||!Number.isSafeInteger(gain.day)||gain.day<=previousDay||!Number.isFinite(event.simulationTime)||
+        event.simulationTime<lastTime||Number.isFinite(before.elapsed)&&event.simulationTime<before.elapsed||
+        Number.isFinite(state.elapsed)&&event.simulationTime>state.elapsed||
+        !event.id||ids.has(event.id)||newIds.has(event.id)||gain.before!==progress||!Number.isFinite(gain.after)||gain.after<0||gain.after>AWAKENINGS.maximum||
+        !isDeepStrictEqual(gain,stored))throw Error('Unconfirmed awakening evaluation');
+     newIds.add(event.id);previousDay=gain.day;lastTime=event.simulationTime;progress=gain.after;
+     pendingReady=gain.before<AWAKENINGS.maximum&&gain.after===AWAKENINGS.maximum;
+    }else if(event.type==='AwakeningReady'){
+     if(!pendingReady||event.simulationTime!==lastTime||!event.id||ids.has(event.id)||newIds.has(event.id))throw Error('Unconfirmed awakening charge');
+     newIds.add(event.id);pendingReady=false;
+    }
+   }
+   if(pendingReady||index!==evaluations.length||progress!==now.progress)throw Error('Unconfirmed awakening result');
+   for(const id of newIds)ids.add(id);
+   metrics.earned+=ready.length;
   }
   const key=kind(command);
   if(!key)return;
