@@ -61,7 +61,7 @@ import {prepareNativeStationaryTaskConsequence,prepareNativeRuinedWallRepair,pro
 import {previewBlessing} from './blessings.js';
 import {AWAKENINGS} from './awakening-config.js';
 import {awakeningState} from './awakenings.js';
-import {isRuinedSolidRepairTarget,operational,permission} from './rules.js';
+import {collapseThreshold,isRuinedSolidRepairTarget,operational,permission} from './rules.js';
 import {ensurePurchaseBudget,RESERVE_MESSAGE} from './budget.js';
 import {createSpatialGameSession} from '../world/wild-engine/spatial-game-session.js';
 import {createSpatialNavigationMovement,SpatialChunkUnavailable} from '../world/wild-engine/spatial-navigation-movement.js';
@@ -377,9 +377,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
    if(active.length!==nativeGateOwners.length||active.some(gate=>!nativeGateOwners.includes(gate)))throw Error('Native gate projection has another structure owner');
    for(const gate of nativeGateOwners){
     const pose=planner.nativeGateMechanismPose(gate.id);
-    const collapsing=gate.status==='collapsing'&&[0,1].includes(gate.gateOpen)&&
-      (gate.hp===0||nativePalisadeTerminalGate(game,game.raid?.animals[0])===gate||
-       nativePalisadeGateImpact(game,game.raid?.animals[0])?.gate===gate);
+    const collapsing=gate.status==='collapsing'&&gate.hp>=0&&gate.hp<=collapseThreshold(gate)+1e-9&&gate.collapseRemaining>0;
     if(!pose||pose.sampledAt!==game.elapsed||pose.openingDirection!==gate.gateOpenDirection||pose.openingDegrees!==gate.gateOpenDegrees||!Number.isFinite(gate.maxHp)||
        !(gate.status==='intact'&&gate.hp>0&&gate.hp<=gate.maxHp||collapsing))throw Error('Native gate projection lost its current mechanism');
     gate.gateOpen=pose.opening;
@@ -2261,6 +2259,27 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
   function prepareSolidWallRuin(walls,span,advanceSubstep,expiringShield=null,rate=1){
     const at=game.elapsed,end=at+span;
     const gate=walls.length===1&&walls[0].gate?walls[0]:null;
+    // A single disappearing obstacle uses the same native removal as the
+    // player's command. Only the normal collapse tick owns damage and events.
+    if(presentation==='none'&&walls.length===1&&!expiringShield&&nativeProduction){
+      const wall=walls[0],moving=gate&&!isFixedGate(gate);
+      const validate=()=>at===game.elapsed&&wall.status==='collapsing'&&wall.collapseRemaining<=span+1e-9&&
+        (!moving||nativeGateOwners.includes(gate));
+      planner.flushWorldEvents();planner.flushTaskEvents();planner.flushNativeIntentControl();
+      let removed=false;
+      return planner.addNativeBarriersAfterGpuQuiescence({
+        removal:nativeWallRemoval(wall),getPublication:null,prepareResources:null,validate,
+        project:proof=>{
+          session.prepareNativeWallRemovalAdoption(wall,proof)();
+          if(moving)nativeGateOwners.splice(nativeGateOwners.indexOf(gate),1);
+          removed=true;
+          return true;
+        }
+      }).then(()=>{
+        if(!removed)throw Error('Native collapse did not retire the barrier');
+        advanceSubstep(()=>{if(moving)gate.gateOpen=0;});
+      });
+    }
     const animal=game.raid?.animals[0];
     const successor=gate&&animal&&rate===1&&!expiringShield&&nativeWorkerLifecycle&&nativeBodies&&
       nativeProduction&&nativeIntentControl&&(presentation==='none'||nativeResourcePreparation)&&civilShieldPhysicsAvailable()&&
@@ -3258,11 +3277,17 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
        game.tasks.some(t=>t.targetId===target.id&&t.workerId))return {rejection:solid?
       'La retirada nativa necesita una defensa disponible sin reparación adquirida':
       'La retirada nativa necesita una puerta disponible sin reparación adquirida'};
-    const nativeIds=moving?null:session.wallBarrierIds(target.id);
-    if(!moving&&nativeIds.length!==(solid?1:3))throw Error('Native static wall removal requires its installed proxies');
-    const proxy=solid?Object.fromEntries(Object.entries(spatialStructureBarriers(target)[0]).map(([key,value])=>[key,Math.fround(value)])):null;
+    const removal=nativeWallRemoval(target);
     const {gateOpen,...identity}=target;
-    return {target,moving,removal:{entityId:target.id,...(!moving?{nativeIds,...(solid?{proxy}:{proxies:fixedGateProxies(target)})}:{})},signature:JSON.stringify({identity,nativeIds})};
+    return {target,moving,removal,signature:JSON.stringify({identity,nativeIds:removal.nativeIds??null})};
+  }
+  function nativeWallRemoval(target){
+    if(target.gate&&!isFixedGate(target))return {entityId:target.id};
+    const nativeIds=session.wallBarrierIds(target.id);
+    if(nativeIds.length!==(target.gate?3:1))throw Error('Native static wall removal requires its installed proxies');
+    if(target.gate)return {entityId:target.id,nativeIds,proxies:fixedGateProxies(target)};
+    const proxy=Object.fromEntries(Object.entries(spatialStructureBarriers(target)[0]).map(([key,value])=>[key,Math.fround(value)]));
+    return {entityId:target.id,nativeIds,proxy};
   }
   async function prepareNativeWallRemovalCommand(owner){
     const target=game.structures.find(s=>s.id===owner.command.targetId&&s.kind==='wall');

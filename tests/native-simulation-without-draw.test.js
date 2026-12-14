@@ -874,6 +874,52 @@ test('multiple crops lost together leave a clear exit in the live Worker',{timeo
  assert.fail('The retreat did not reach its exit');
 });
 
+for(const [kind,hp] of [['gate',40],['solid',60],['solid',45]])
+test('a wave finishes its remaining attacks after losing a '+kind+' at '+hp+' HP',{timeout:90000},async t=>{
+ const {planNight}=await import('../src/simulation/raids.js');
+ const {hitStructure}=await import('../src/simulation/rules.js');
+ const {deserialize,serialize}=await import('../src/persistence/snapshots.js');
+ const game=deserialize(disk('gran-rio712-two-gates-before-first-night'));
+ // Advance the pressure planner only. The paid enclosure is unchanged.
+ while(game.day<6){game.day++;game.nightPlan=null;planNight(game);}
+ const [gate,peer]=game.structures.filter(s=>s.gate);
+ const wall=kind==='gate'?gate:game.structures.find(s=>s.id==='structure-6');
+ assert(hitStructure(wall,wall.hp-hp,game.elapsed,game));
+ assert.equal(wall.hp,hp);
+ const {submit}=await simulationWorker(t,serialize(game));
+ const strikes=new Set(),hits=[],ruins=[];
+ let budget;
+ for(let i=0;i<600;i++){
+  const out=await submit({...step,steps:16});
+  for(const key of out.residency?.missing??[])await submit({kind:'addChunk',key});
+  const state=JSON.parse(out.snapshot);
+  if(!budget&&state.raid?.animals.length===4)budget=new Map(state.raid.animals.map(a=>[a.id,a.hitsRemaining]));
+  for(const e of out.events){
+   if(e.type==='AnimalLogicalHit'){
+    assert(!strikes.has(e.attackId));
+    strikes.add(e.attackId);
+   }
+   if(e.type==='StructureHit')hits.push(e);
+   if(e.type==='StructureRuined')ruins.push(e.targetId);
+  }
+  if(out.events.some(e=>e.type==='RaidEnded')){
+   assert.equal(strikes.size,10);
+   assert.deepEqual(ruins,[wall.id]);
+   assert.equal(hits.length,strikes.size);
+   for(const [id,count] of budget)assert.equal(hits.filter(e=>e.animalId===id).length,count);
+   const broken=state.structures.find(s=>s.id===wall.id);
+   assert.equal(broken.status,'ruined');assert.equal(broken.hp,0);
+   const survivor=state.structures.find(s=>s.id===peer.id);
+   assert.equal(survivor.hp,peer.hp);assert.equal(survivor.gateOpen,0);
+   assert.equal(state.structures[0].hp,game.structures[0].hp);
+   const contact=hits.find(e=>e.targetId===wall.id);
+   if(hp!==60)assert(hits.some(e=>e.animalId===contact.animalId&&e.targetId!==wall.id&&e.simulationTime>contact.simulationTime));
+   return;
+  }
+ }
+ assert.fail('raid did not finish');
+});
+
 test('a gate rests on its posts on gently sloping ground outside the village',{timeout:60000},async t=>{
  const text=disk('sabana714-d1-two-paid-workers-before-home');
  const {authority,dispatch}=await simulation(text);

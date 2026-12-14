@@ -394,7 +394,8 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
   }
   const damaged=singleRaid==='gates'&&state.structures.find(s=>s.gate)?.hp===40;
   if(damaged)await until(()=>state.structures.some(s=>s.gate&&s.status==='collapsing'));
-  const actorCount=singleRaid?1:state.raid.animals.length;
+  const actorCount=singleRaid&&!damaged?1:state.raid.animals.length;
+  const group=damaged&&actorCount>1;
   await until(()=>state.elapsed>=first.elapsed+.4&&(!singleRaid||state.raid?.animals.length===actorCount));
   const pause=await runtime.submit({kind:'pause',reason:'menu'});
   await until(async()=>{
@@ -452,16 +453,18 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
   const targets=events.filter(e=>e.type==='AnimalLogicalHit').map(e=>e.targetId);
   if(singleRaid==='gates'){
    const [target,peer]=state.structures.filter(s=>s.gate);
-   const outcome=damaged?
+   const outcome=group?
+    target.status==='ruined'&&targets.includes(target.id)&&new Set(targets).size>1&&
+     events.filter(e=>e.type==='StructureRuined'&&e.targetId===target.id).length===1:damaged?
     target.hp===0&&target.status==='ruined'&&events.filter(e=>e.type==='StructureRuined'&&e.targetId===target.id).length===1&&
      targets[0]===target.id&&state.structures.some(s=>s.id===targets[1]&&!s.gate&&s.kind==='wall'&&s.hp===s.maxHp-20):
     target.hp===80&&targets.every(id=>id===target.id);
    if(!outcome||peer.hp!==60||peer.gateOpen!==0||state.structures[0].hp!==600||
-      new Set(events.filter(e=>e.type==='AnimalLogicalHit').map(e=>e.attackId)).size!==2)
+      new Set(events.filter(e=>e.type==='AnimalLogicalHit').map(e=>e.attackId)).size!==hits)
     throw Error('Incorrect gate attack '+JSON.stringify(targets));
   }else if(singleRaid&&(!state.plants.some(p=>p.id===targets[0]&&!p.alive)||targets[1]!==state.structures[0].id||
       state.structures[0].hp!==580||state.structures[1].hp!==120))throw Error('Incorrect raid outcomes '+JSON.stringify(targets));
-  if(errors.length||hits!==(singleRaid?2:8)||latest.gpuErrors||events.filter(e=>e.type==='RaidEnded').length!==1)
+  if(errors.length||hits!==(group?10:singleRaid?2:8)||latest.gpuErrors||events.filter(e=>e.type==='RaidEnded').length!==1)
    throw Error('Invalid observed world '+JSON.stringify({errors,hits,latest}));
   return {held,moving,...(singleRaid?{targets}:{}),...(catchup?{catchup}:{}),...(replacement?{replacement}:{}),final:latest,end:stopped.elapsed,hits,errors};
  }finally{runtime.dispose();gpu.dispose();bridge?.port2.close();}

@@ -1347,7 +1347,7 @@ function nativeShelteredWaveProfile(state){
  const sheltered=typeof raid?.daytime==='boolean'&&(raid.waves===undefined?raid.pressureFacts===undefined:
    !raid.daytime&&typeof raid.pressureFacts?.introductory==='boolean')&&
    structures[0]?.kind==='center'&&
-   structures.every(s=>s.kind==='center'&&['intact','collapsing','ruined'].includes(s.status)||s.kind==='wall'&&s.status!=='collapsing'&&
+   structures.every(s=>s.kind==='center'&&['intact','collapsing','ruined'].includes(s.status)||s.kind==='wall'&&['intact','collapsing','ruined'].includes(s.status)&&
      (!s.gate||isFixedGate(s)||nativeGateModelId(s.material)&&s.gateOpen>=0&&s.gateOpen<=1))&&
    workers.every(w=>(shelteredWorker(w)||returningFromShift(state,w))&&!w.incapacitated);
  if(!sheltered)return false;
@@ -2306,7 +2306,7 @@ export function updateRaid(s,dt,nav) {
         confirmCropSuccessor(s,a,nav,successor);
         continue;
       }
-      const next=nav.intentTaskPlanner.requestNativeStrikeSuccessor(s,a,successor,selected);
+      const next=nav.intentTaskPlanner.requestNativeStrikeSuccessor(s,a,successor,selected,nav);
       if(next==='busy')continue;
       if(!next)throw Error('Native strike lost its successor');
       if(selected)assignRaidTarget(s,a,{...selected,approach:{point:selected.approach.point,path:null}},nav);

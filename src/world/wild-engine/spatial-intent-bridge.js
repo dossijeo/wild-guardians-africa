@@ -2209,7 +2209,9 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
          at>state.elapsed||!hit||hit.simulationTime!==at||hit.presentation?.target?.kind!=='wall'||
          hit.presentation.target.gate!==wall.gate||hit.presentation.shield!==null||damage?.structureHit?.hp!==wall.hp)return null;
       let retarget=false;
-      if(purpose==='wall'){
+      if(wave&&wall.status==='collapsing'){
+        retarget=!retreat;
+      }else if(purpose==='wall'){
         retarget=!retreat&&animal.hitsRemaining===1&&wall.status==='collapsing'&&nativeShelteredSolidWallCollapseHit(state,animal,wall,hit,damage);
         if(flight||!(retarget||nativeShelteredSolidWallTarget(state,animal,wall)||
            retreat&&nativeShelteredSolidWallCollapseHit(state,animal,wall,hit,damage)))return null;
@@ -2287,7 +2289,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     animal.destinationId=approach.id;animal.pathVersion=nav.version;
     return true;
   };
-  const requestNativeStrikeSuccessor=(state,animal,source,selected)=>{
+  const requestNativeStrikeSuccessor=(state,animal,source,selected,nav)=>{
     const finished=nativeFinishedAnimalCrop(state,animal);
     if(!finished||!['center','gate','wall','crop'].includes(finished.purpose)||source?.attackId!==finished.attackId||
        source.body!==finished.body||source.collapsed!==finished.collapsed)return false;
@@ -2299,11 +2301,11 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
       const [barrier,...extra]=nativeShelteredSolidWallTarget(state,animal,target)?session.wallBarrierIds(target.id):[];
       if((!barrier||extra.length)&&(!gate||target.material!=='empalizada'||target.gateOpen!==0)||
          selected.native||selected.shieldId||!approach?.path?.length)return false;
-      writeAttackRouteInput(animal,approach.path);
-      const next=barrier?wasm.nav_animal_plan_wall_after_wall?.(numericId(animal.id),finished.attackId,numericId(target.id),barrier,
-        approach.path.length,approach.point.x,approach.point.z):
-        wasm.nav_animal_plan_palisade_after_wall?.(numericId(animal.id),finished.attackId,gate.gateId,gate.mechanism,
-          numericId(nativeShelterWitness(state).id),approach.path.length,approach.point.x,approach.point.z);
+      const {result:next,approach:accepted}=requestAttackAccess(animal,target,approach,nav,(count,x,z)=>
+        barrier?wasm.nav_animal_plan_wall_after_wall?.(numericId(animal.id),finished.attackId,numericId(target.id),barrier,count,x,z):
+          wasm.nav_animal_plan_palisade_after_wall?.(numericId(animal.id),finished.attackId,gate.gateId,gate.mechanism,
+            numericId(nativeShelterWitness(state).id),count,x,z));
+      if(next===1)selected.approach=accepted;
       return next===-4?'busy':next===1;
     }
     if(finished.purpose==='wall'){
@@ -2329,7 +2331,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
       animal.approach.x,animal.approach.z);
     return result===-4&&nativeShelteredWaveCenter(state,raidTarget(state,animal.targetId))?'busy':result===1;
   };
-  // A coarse center path can fail the continuous sweep. Only -6 permits
+  // A coarse attack path can fail the continuous sweep. Only -6 permits
   // a different service point. Preserve the target and propagate busy,
   // invalid source and stale lease results without another declaration.
   function requestAttackAccess(animal,target,approach,nav,request){
@@ -2338,7 +2340,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
       return request(path.length,point.x,point.z);
     };
     let result=commit(approach.point,approach.path);
-    if(result!==-6||!nav||target.kind!=='center')return {result,approach};
+    if(result!==-6||!nav)return {result,approach};
     const alternative=reachableApproach(animal,target,nav,null,null,null,(point,path)=>{
       if(point.x===approach.point.x&&point.z===approach.point.z)return false;
       result=commit(point,path);

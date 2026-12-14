@@ -19,6 +19,10 @@ if(singleRaid==='gates'&&process.argv.includes('--damaged')){
  const {hitStructure}=await import('../../src/simulation/rules.js');
  const {deserialize,serialize}=await import('../../src/persistence/snapshots.js');
  const game=deserialize(snapshot),gate=game.structures.find(s=>s.gate);
+ if(process.argv.includes('--wave')){
+  const {planNight}=await import('../../src/simulation/raids.js');
+  while(game.day<6){game.day++;game.nightPlan=null;planNight(game);}
+ }
  if(!hitStructure(gate,gate.hp-40,game.elapsed,game))throw Error('Missing gate damage');
  snapshot=serialize(game);
 }

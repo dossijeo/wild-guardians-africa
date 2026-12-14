@@ -2784,7 +2784,16 @@ int spatialIntentCommitGateRemoval(double session,double ticket,double sequence,
   route.gateReservations.erase(dep);
   route.gateAdmitted=!route.gateReservations.empty();
  }
- const auto before=executionWorldStamp();s.gateRevision++;cancelGateMotionProposal(s);updateGateStaticDomain(s);acknowledgeGateSupport(s,before);return 1;
+ const auto before=executionWorldStamp();s.gateRevision++;cancelGateMotionProposal(s);updateGateStaticDomain(s);acknowledgeGateSupport(s,before);
+ for(const auto& [actor,intent]:s.activeIntents){
+  if(!intent.animal||intent.slot>=s.routeSlots.size()||intent.target==id)continue;
+  auto& route=s.routeSlots[intent.slot];
+  if(route.active&&route.actor==actor&&route.attackGate==id&&route.attackGateMechanism==node.mapped().mechanism){
+   route.attackGate=route.attackGateMechanism=0;
+   route.staticProofStamp=executionWorldStamp();
+  }
+ }
+ return 1;
 }
 static int gateAdditionProposalPose(double session,double ticket,double id){
  auto& s=state();s.gateMechanismPose.fill(0);std::array<double,6> boundary{};
@@ -6681,7 +6690,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_wall_after_wall(double actor,double att
       .22*wall->second.wallDepthScale,wall->second.yaw,0);
   SpatialBodyView origin;
   if(finished.attack!=attack||!(fixed||palisade)||oldWall==targetId||
-     !shelteredAttackActors(s,finished.center)||wall==s.targets.end()||
+     !shelteredWallOwner(s,finished.actor,finished.body,finished.center)||wall==s.targets.end()||
      !wall->second.active||!wall->second.damageKnown||wall->second.kind!=3||wall->second.status!=1||
      target==s.targets.end()||!intactAttackSolidWall(s,target->second,targetBarrier)||
      !spatialReadBody(finished.body,origin)||origin.kind!=1||origin.flags!=1||!spatialAnimalProfileMatches(origin.r)||
