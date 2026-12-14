@@ -505,7 +505,7 @@ export function* raidApproachSamples(a,target,state,shield=null){
       centerBoundaryPoint(target,angle+offset,a.radius+.5,state):{x:focus.x+Math.sin(angle+offset)*r,z:focus.z+Math.cos(angle+offset)*r})};
   }
 }
-export function reachableApproach(a,target,nav,shield=null,onUnknown=null,regionDecision=null){
+export function reachableApproach(a,target,nav,shield=null,onUnknown=null,regionDecision=null,accept=null){
   // Connectivity is decided by targetFor. These are local service points.
   for(const point of raidApproachSamples(a,target,nav.state,shield)){
     if(nav.state?.raid&&!reservedApproachClear(nav.state,a,point))continue;
@@ -553,7 +553,7 @@ export function reachableApproach(a,target,nav,shield=null,onUnknown=null,region
         previous=next;
       }
     }
-    if(path)return {point,path};
+    if(path&&(!accept||accept(point,path)))return {point,path};
   }
   return null;
 }
@@ -1345,7 +1345,7 @@ function nativeShelteredWaveProfile(state){
  const sheltered=(raid?.daytime===false&&raid.pressureFacts?.introductory===false||raid?.daytime===true&&!raid.pressureFacts&&raid.waves===undefined)&&
    structures[0]?.kind==='center'&&
    structures.every(s=>s.kind==='center'&&['intact','collapsing','ruined'].includes(s.status)||s.kind==='wall'&&s.status!=='collapsing'&&
-     (!s.gate||isFixedGate(s)||nativeGateModelId(s.material)&&(s.gateOpen===0||s.gateOpen===1)))&&
+     (!s.gate||isFixedGate(s)||nativeGateModelId(s.material)&&s.gateOpen>=0&&s.gateOpen<=1))&&
    workers.every(w=>(shelteredWorker(w)||returningFromShift(state,w))&&!w.incapacitated&&!w.hits);
  if(!sheltered)return false;
  // Membership describes the roster. A spell suspends only the struck
@@ -2628,7 +2628,7 @@ export function updateRaid(s,dt,nav) {
       }
       if(waveWait){
         const accepted=selected.target.kind==='center'||selected.target.kind==='wall'?
-          nav.intentTaskPlanner.requestNativeWaveStructure(s,a,selected):
+          nav.intentTaskPlanner.requestNativeWaveStructure(s,a,selected,nav):
           nav.intentTaskPlanner.acceptNativeAnimalWaveWaitCrop(a,selected);
         if(accepted==='busy'){if(a.raidWait)a.raidWait.epoch=null;continue;}
         if(!accepted)throw Error('Native wave waiting body has no prepared target request');

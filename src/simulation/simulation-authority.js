@@ -929,10 +929,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
    const execution=recoveryExecution({kind:16,actorId:request.carrier.id});
    return execution&&!execution.arrived?execution:null;
   }
-  if(mixedFlight)nav.deferCarryRaidSpawn=request=>{
-   // Only a gate motor can require a separate stop with a live crossing
-   // reservation. Open ground uses the same atomic roster as any group.
-   if(!nativeBodies||!request.valid()||nativeWorkerLifecycle&&!nativeGateOwners.length)return false;
+  // The legacy acknowledged protocol still publishes the intermediate stop.
+  if(mixedFlight&&presentation==='draw')nav.deferCarryRaidSpawn=request=>{
+   if(!nativeBodies||!request.valid())return false;
    let crop=null;
    if(!carryCenterAvailable(request.carrier)){
     crop=request.previewCrop();
@@ -1297,7 +1296,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
      if(selected?.unknown&&selected.waitReason==='contention'||!selected&&occupiedEligibleGroup(game,animal,plant=>canAttackCrop(game,plant)))
       return 'contention';
      if(selected?.target?.kind==='center'||selected?.target?.kind==='wall'){
-      if(!planner.requestNativeWaveStructure(game,animal,selected))return false;
+      if(!planner.requestNativeWaveStructure(game,animal,selected,nav))return false;
       assignRaidTarget(game,animal,{...selected,approach:{point:selected.approach.point,path:null}},nav);
       return true;
      }

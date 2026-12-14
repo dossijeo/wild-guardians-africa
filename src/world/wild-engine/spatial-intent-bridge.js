@@ -2320,6 +2320,23 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
       animal.approach.x,animal.approach.z);
     return result===-4&&nativeShelteredWaveCenter(state,raidTarget(state,animal.targetId))?'busy':result===1;
   };
+  // A coarse center path can fail the continuous sweep. Only -6 permits
+  // a different service point. Preserve the target and propagate busy,
+  // invalid source and stale lease results without another declaration.
+  function requestAttackAccess(animal,target,approach,nav,request){
+    const commit=(point,path)=>{
+      writeAttackRouteInput(animal,path);
+      return request(path.length,point.x,point.z);
+    };
+    let result=commit(approach.point,approach.path);
+    if(result!==-6||!nav||target.kind!=='center')return {result,approach};
+    const alternative=reachableApproach(animal,target,nav,null,null,null,(point,path)=>{
+      if(point.x===approach.point.x&&point.z===approach.point.z)return false;
+      result=commit(point,path);
+      return result!==-6;
+    });
+    return {result,approach:alternative};
+  }
   const requestNativeCenterAfterCrop=(state,animal,source,selected,nav)=>{
     const finished=nativeFinishedAnimalCrop(state,animal),center=selected?.target;
     const worker=nativeRaidFlightMember(state,animal);
@@ -2331,10 +2348,9 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     const approach=carryRefuge?
       sweptCarryFlightApproach(animal,center,selected.approach,nav):selected.approach;
     if(!approach?.path?.length)return false;
-    writeAttackRouteInput(animal,approach.path);
-    const result=wasm.nav_animal_plan_center_after_crop?.(numericId(animal.id),finished.attackId,numericId(center.id),
-      approach.path.length,approach.point.x,approach.point.z);
-    if(result===1)selected.approach=approach;
+    const {result,approach:accepted}=requestAttackAccess(animal,center,approach,nav,(count,x,z)=>
+      wasm.nav_animal_plan_center_after_crop?.(numericId(animal.id),finished.attackId,numericId(center.id),count,x,z));
+    if(result===1)selected.approach=accepted;
     return result===-4&&(nativeShelteredWaveCenter(state,center)||nativeRaidFlightMember(state,animal))?'busy':result===1;
   };
   let centerRuinFinishedHold=null;
@@ -2566,7 +2582,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
   };
   const acceptNativeAnimalWaveWaitCrop=(animal,selected)=>selected?.native===true&&selected.target?.alive===true&&
     wasm.nav_animal_accept_wave_wait_crop(numericId(animal.id),numericId(selected.target.id))===1;
-  const requestNativeWaveStructure=(state,animal,selected)=>{
+  const requestNativeWaveStructure=(state,animal,selected,nav)=>{
     const {target,approach,shieldId}=selected??{};
     if(state!==owningState||shieldId||!approach?.path?.length)return false;
     const center=target?.kind==='center'?target:state.structures[0];
@@ -2577,10 +2593,10 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     const draft=animalBirthDraft,wait=!draft&&nativeAnimalWaveWait(state,animal);
     const body=draft?.bodies.get(animal)??wait?.bodyId,event=draft?.event??wait?.event;
     if(!body||!event)return false;
-    writeAttackRouteInput(animal,approach.path);
-    const result=wasm.nav_animal_plan_wave_structure(wasm.nav_intent_session(),event,numericId(animal.id),body,
-      numericId(center.id),numericId(target.id),barrier??0,approach.path.length,approach.point.x,approach.point.z,animal.heading??0,animal.motionPhase??0);
-    if(result===1){animal.heading??=0;animal.motionPhase??=0;}
+    const {result,approach:accepted}=requestAttackAccess(animal,target,approach,nav,(count,x,z)=>
+      wasm.nav_animal_plan_wave_structure(wasm.nav_intent_session(),event,numericId(animal.id),body,
+        numericId(center.id),numericId(target.id),barrier??0,count,x,z,animal.heading??0,animal.motionPhase??0));
+    if(result===1){selected.approach=accepted;animal.heading??=0;animal.motionPhase??=0;}
     return result===-4&&!draft?'busy':result===1;
   };
   const finishNativeRetreat=(animal,native)=>{

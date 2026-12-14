@@ -2842,10 +2842,32 @@ static bool survivingWaveProgram(const IntentState& s,const ActiveIntent& intent
     q.target!=removed&&intent.target==q.target&&
     intent.actor==q.actor&&body==q.body&&animalRouteDestinationCurrent(s,intent,q);
 }
+static bool centerRuinGatesCurrent(IntentState& s,const PendingBarrierProposal::CenterCollapse& c,const RouteSlot* home){
+  for(const auto& [id,gate]:s.gates){
+    if(!gate.defined||!gate.mesh||gate.status!=0)return false;
+    if(!gate.crossings.empty()){
+      if(!home||gate.crossings.size()!=1||
+         std::find(home->gateReservations.begin(),home->gateReservations.end(),id)==home->gateReservations.end())return false;
+      const auto& [actor,crossing]=*gate.crossings.begin();
+      if(actor!=home->actor||crossing.body!=home->reservationBody||crossing.generation!=home->generation||
+         crossing.slot!=c.home->actual.header[20])return false;
+      continue;
+    }
+    const auto facts=gateFacts(s,gate);
+    if(!facts.complete||facts.occupied)return false;
+    // Keep only independent, already certified closing programs.
+    if(gateMotionPending(gate,s.clockThrough)||gateMotionEnd(gate)>s.clockThrough||
+       gateOpening(gate,s.clockThrough)!=gate.target){
+      if(!gate.mechanism||!gate.bodySweepCertified||!gate.staticSweepCertified||!gateStaticProofCurrent(s)||
+         gate.precedingMotor||facts.requested||gate.target!=0)return false;
+    }
+  }
+  return true;
+}
 static bool centerRuinWaveCurrent(const IntentState& s,const PendingBarrierProposal::CenterCollapse& c){
   const size_t count=c.wave.size();
   if(!count||count!=s.liveAnimalWaveBodies.size()||
-     count!=size_t(spatial_body_count())||!s.gates.empty())return false;
+     count!=size_t(spatial_body_count()))return false;
   size_t reserved=0,active=0;
   for(const auto& member:c.wave){
     const auto owner=s.liveAnimalWaveBodies.find(member.actor);
@@ -2906,7 +2928,7 @@ static bool centerRuinSourceCurrent(IntentState& s,const PendingBarrierProposal:
     const bool stationary=std::all_of(c.wave.begin(),c.wave.end(),[](const auto& member){
       return member.pending||member.finishedStrike||member.waiting;
     });
-    return (s.executionEnabled||stationary)&&centerRuinWaveCurrent(s,c);
+    return (s.executionEnabled||stationary)&&centerRuinGatesCurrent(s,c,nullptr)&&centerRuinWaveCurrent(s,c);
   }
   // A restored neighboring strike holds a stationary native body with no route slot.
   if(!s.executionEnabled&&!(keepNeighborStrike&&c.strike&&c.strike->restored))return false;
@@ -2914,25 +2936,7 @@ static bool centerRuinSourceCurrent(IntentState& s,const PendingBarrierProposal:
   if(s.activeIntents.size()!=bodies||spatial_body_count()!=bodies)return false;
   const auto* home=centerRuinHomeRoute(s,c);
   if(c.home&&!home)return false;
-  for(const auto& [id,gate]:s.gates){
-    if(!gate.defined||!gate.mesh||gate.status!=0)return false;
-    if(!gate.crossings.empty()){
-      if(!home||gate.crossings.size()!=1||
-         std::find(home->gateReservations.begin(),home->gateReservations.end(),id)==home->gateReservations.end())return false;
-      const auto& [actor,crossing]=*gate.crossings.begin();
-      if(actor!=home->actor||crossing.body!=home->reservationBody||crossing.generation!=home->generation||
-         crossing.slot!=c.home->actual.header[20])return false;
-      continue;
-    }
-    const auto facts=gateFacts(s,gate);
-    if(!facts.complete||facts.occupied)return false;
-    // Keep only independent, already certified closing programs.
-    if(gateMotionPending(gate,s.clockThrough)||gateMotionEnd(gate)>s.clockThrough||
-       gateOpening(gate,s.clockThrough)!=gate.target){
-      if(!gate.mechanism||!gate.bodySweepCertified||!gate.staticSweepCertified||!gateStaticProofCurrent(s)||
-         gate.precedingMotor||facts.requested||gate.target!=0)return false;
-    }
-  }
+  if(!centerRuinGatesCurrent(s,c,home))return false;
   const auto it=s.activeIntents.find(c.actor);
   if(it==s.activeIntents.end())return false;
   const auto& intent=it->second;
@@ -3247,6 +3251,15 @@ static bool solidWallRuinCivilCohortCurrent(const IntentState& s,uint64_t wall,d
   return true;
 }
 extern "C" int nav_intent_worker_inactive(double actor);
+// A live motor needs current static support and a swept body proof.
+ // A leaf being attacked still needs its own closed, unreserved identity.
+static bool waveDefensesCurrent(const IntentState& s){
+  return s.gates.empty()||(gateStaticProofCurrent(s)&&
+    std::all_of(s.gates.begin(),s.gates.end(),[](const auto& entry){
+      const auto& g=entry.second;
+      return g.mesh&&g.mechanism&&g.status==0&&g.bodySweepCertified&&g.staticSweepCertified;
+    }));
+}
 // An idle gate is a static obstacle for this batch. The registered proxies
 // still participate in every path query and swept execution check.
 static bool staticWaveDefenses(const IntentState& s){
@@ -6257,7 +6270,8 @@ static int certifiedGateApproach(IntentState& s,uint64_t target,uint64_t mechani
     const SpatialBodyView& origin,int count,float goalX,float goalZ){
   if(!spatialAnimalProfileMatches(origin.r))return 0;
   const auto clear=[&](double x,double z,double nx,double nz,double radius){
-    return attackGateSegmentClear(target,mechanism,x,z,nx,nz,radius)==1;
+    return (mechanism?attackGateSegmentClear(target,mechanism,x,z,nx,nz,radius):
+      spatial_animal_attack_segment_clear(x,z,nx,nz,radius))==1;
   };
   if(!clear(goalX,goalZ,goalX,goalZ,origin.r))return 0;
   double x=origin.x,z=origin.z;
@@ -6734,23 +6748,9 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_center_after_collapse(double actor,doub
      s.attackRouteInput[size_t(count)*2-2]!=float(approachX)||!spatialReadBody(finished.body,origin))return -2;
   const auto pendingGate=gateSuccessor?finished.gateSource:nullptr;
   if((pendingGate&&s.gates.size()>1)||gateRetired){
-    const auto clear=[&](double x,double z,double nx,double nz,double radius){
-      return pendingGate?attackGateSegmentClear(finished.target,pendingGate->attackGateMechanism,x,z,nx,nz,radius)==1:
-        spatial_animal_attack_segment_clear(x,z,nx,nz,radius)==1;
-    };
-    double x=origin.x,z=origin.z;
-    for(int i=0;i<count;i++){
-      const double nx=s.attackRouteInput[size_t(i)*2],nz=s.attackRouteInput[size_t(i)*2+1];
-      if(!clear(x,z,nx,nz,origin.r)){
-        const int alternative=spatialWorldGateSuccessorRoute(origin.x,origin.z,approachX,approachZ,origin.r,clear);
-        const float* points=spatial_world_route_ptr();
-        if(alternative<=0||alternative>4096||!points)return -6;
-        s.attackRouteInput.assign(points,points+size_t(alternative)*2);
-        count=alternative;
-        break;
-      }
-      x=nx;z=nz;
-    }
+    count=certifiedGateApproach(s,finished.target,pendingGate?pendingGate->attackGateMechanism:0,
+      origin,count,float(approachX),float(approachZ));
+    if(!count)return -6;
   }
   const int result=requestAnimalAttackRoute(actor,targetId,targetId,origin,double(finished.body),count,
     approachX,approachZ,0,finished.yaw,finished.phase);
@@ -6777,6 +6777,10 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_center_after_crop(double actor,double a
      s.targets.count(finished.target)||center==s.targets.end()||!intactAttackCenter(center->second)||
      s.attackRouteInput.size()!=size_t(count)*2||s.attackRouteInput.back()!=float(approachZ)||
      s.attackRouteInput[size_t(count)*2-2]!=float(approachX)||!spatialReadBody(finished.body,origin))return -2;
+  if(wave&&!s.gates.empty()){
+    count=certifiedGateApproach(s,uint64_t(centerId),0,origin,count,float(approachX),float(approachZ));
+    if(!count)return -6;
+  }
   return requestAnimalAttackRoute(actor,centerId,centerId,origin,double(finished.body),count,
     approachX,approachZ,0,finished.yaw,finished.phase);
 }
@@ -7061,7 +7065,12 @@ static int planAttackCrop(double actorId,double startX,double startZ,
       }
       groupRouteAttempted=true;
       routeQueries++;
-      const int count=spatial_world_route_cached(float(startX),float(startZ),px,pz);
+      // A graph path alone can commit an unreachable service point near
+      // a leaf. Include the same body sweep as the route lease here, while
+      // the selector can still offer another point on this crop.
+      const int count=start&&!s.gates.empty()?
+        spatial_world_animal_retreat_route(float(startX),float(startZ),px,pz,radius):
+        spatial_world_route_cached(float(startX),float(startZ),px,pz);
       lastRouteCount=count;
       if(count<0){unknown=true;unknownCauses|=8;return false;}
       if(!count)return false;
@@ -7187,7 +7196,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_begin_wave_birth(double session,double event
   // Membership certifies the physical bodies. Each route still needs its
   // own terrain, swept clearance and target lease before the batch commits.
   if(!s.causalClock||s.proposalOpen||s.barrierProposal.pending||
-     s.worldMutationPreview||!staticWaveDefenses(s)||!s.finishedAnimalStrikes.empty()||
+     s.worldMutationPreview||!waveDefensesCurrent(s)||!s.finishedAnimalStrikes.empty()||
      !s.animalBirthBodies.empty()||!s.liveAnimalWaveBodies.empty()||!s.animalWaveWaits.empty()||!s.coldAnimalBodies.empty()||!s.reservedBodies.empty()||!s.suspendedBodies.empty()||
      count>spatial_body_count())return -2;
   std::map<uint64_t,uint64_t> owners;
@@ -7313,7 +7322,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_wave_structure(double session,double ev
   const auto target=s.targets.find(uint64_t(center));
   const auto site=s.targets.find(uint64_t(destination));
   const auto mechanism=barrier?0:waveGateMechanism(s,uint64_t(destination));
-  if(site==s.targets.end()||!staticWaveDefenses(s)||
+  if(site==s.targets.end()||!waveDefensesCurrent(s)||
      (!allWorkersSheltered(s)&&(barrier||mechanism||!homeReturnCensus(s,uint64_t(event),0,
         birth?&s.animalBirthBodies:&s.liveAnimalWaveBodies)))||
      (barrier?!intactAttackSolidWall(s,site->second,barrier):destination!=center&&!mechanism))return -2;
@@ -7325,7 +7334,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_wave_structure(double session,double ev
      !spatialReadBody(uint64_t(body),origin)||origin.kind!=1||origin.flags!=1||
      s.attackRouteInput.size()!=size_t(count)*2||s.attackRouteInput.back()!=float(approachZ)||
      s.attackRouteInput[size_t(count)*2-2]!=float(approachX))return -2;
-  if(mechanism){
+  if(mechanism||(destination==center&&!s.gates.empty())){
     count=certifiedGateApproach(s,uint64_t(destination),mechanism,origin,count,float(approachX),float(approachZ));
     if(!count)return -6;
   }

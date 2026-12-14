@@ -1582,7 +1582,9 @@ async function paidDelivery(t,count){
  assert.fail('Expected a moving delivery after hiring');
 }
 
-for(const [gate,count,species='warthog',defend=false] of [[true,1],[true,0],[false,0],[false,1],[false,2],[false,0,'lion'],[false,0,'rhino'],[false,2,'lion'],[false,2,'lion',true],[false,2,'rhino'],[false,1,'hyena+hyena'],[false,2,'warthog+buffalo'],[false,0,'hyena+hyena']])test('a daytime raid revokes a moving delivery and drops exactly its crate without a viewer, gate='+gate+', crops='+count+', species='+species+(defend?', Guardian':''),{timeout:120000},async t=>{
+for(const [gate,count,species='warthog',defend=false] of [
+ [true,1],[true,0],[true,1,'hyena+hyena'],[true,0,'warthog+buffalo'],[true,1,'lion'],[true,0,'rhino'],
+ [false,0],[false,1],[false,2],[false,0,'lion'],[false,0,'rhino'],[false,2,'lion'],[false,2,'lion',true],[false,2,'rhino'],[false,1,'hyena+hyena'],[false,2,'warthog+buffalo'],[false,0,'hyena+hyena']])test('a daytime raid revokes a moving delivery and drops exactly its crate without a viewer, gate='+gate+', crops='+count+', species='+species+(defend?', Guardian':''),{timeout:120000},async t=>{
  // Schedule the same threat during deliveries obtained with and without gates.
  const initial=gate?JSON.parse(disk('desierto-carry-moving-gate')):await paidDelivery(t,count);
  if(gate&&!count)initial.plants.find(p=>p.alive).alive=false;
@@ -1615,7 +1617,7 @@ for(const [gate,count,species='warthog',defend=false] of [[true,1],[true,0],[fal
    assert.equal(actor.status,'fleeing');
    assert.equal(actor.crateId,null);
    assert.deepEqual(current.raid.animals.map(a=>a.species),group);
-   if(!gate){
+   {
     const copy=structuredClone(current);
     assert(!copy.raid.waves);
     const birth=pressureWaveBirth(copy);
@@ -1664,6 +1666,7 @@ for(const [gate,count,species='warthog',defend=false] of [[true,1],[true,0],[fal
   }
   assert(!current.workers[0].raidReturn,current.workers[0].nativeRouteAdmission);
  }
+ if(gate&&species==='rhino')assert.equal(events.filter(e=>e.type==='StructureRuined'&&e.targetId===initial.structures[0].id).length,1);
  assert.equal(restored,reloadFlight);
  if(defend){
   for(const type of ['SpellActivated','GuardianMagicHit']){
