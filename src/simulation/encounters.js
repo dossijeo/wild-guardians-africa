@@ -59,7 +59,8 @@ export function prepareWorkerEncounter(state,nav,animal,worker,collision){
     push=workerPush(animal,worker,min+nextRandom(random)*(max-min),nav);
   }
   const hits=(worker.hits??0)+1,incapacitated=hits>=2;
-  const fall=!incapacitated||!worker.fallRemaining&&!worker.recovery?
+  // A passing hit costs health. Only contact or incapacitation interrupts travel.
+  const fall=(collision||incapacitated)&&!worker.fallRemaining&&!worker.recovery?
     L.sources.find(s=>s.profile===worker.profile).fallSeconds:null;
   return {rng:random.rng,hit:{hits,incapacitated,fall,push,
     presentation:{elapsed:state.elapsed,x:worker.x,z:worker.z}}};
@@ -80,7 +81,8 @@ export function updateWorkerEncounters(state,nav){
       const {collision}=contact,{rng,hit}=prepareWorkerEncounter(state,nav,animal,worker,collision);
       if(state.rng!==rng)state.rng=rng;
       if(!hit)continue;
-      animal.hitsRemaining--;worker.hits=hit.hits;worker.path=null;
+      animal.hitsRemaining--;worker.hits=hit.hits;
+      if(collision||hit.incapacitated)worker.path=null;
       hits.add(pair);
       if(hit.push){worker.x=hit.push.x;worker.z=hit.push.z;}
       if(hit.fall!==null){
@@ -97,7 +99,7 @@ export function updateWorkerEncounters(state,nav){
         emit(state,'WorkerIncapacitated',{targetId:worker.id,animalId:animal.id,collision,pushed,presentation});
         nav.intentTaskPlanner?.observeRetreatEncounter?.(state,worker,animal,sequence,{collision,pushed,presentation});
       }else{
-        notifyWorkerPlanningChange(state,worker);
+        if(collision)notifyWorkerPlanningChange(state,worker);
 
         const consequence={collision,pushed,presentation};
         const farmBirthContact=nav.nativeFarmBirthContact?.consume(state,worker,animal,consequence);

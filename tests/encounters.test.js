@@ -66,7 +66,7 @@ test('A non-overlapping passage behind the animal never rolls or spends a hit',(
 });
 test('One continuing encounter hits once; leaving and returning permits the second hit of the same animal',()=>{
   const {s,worker,animal}=fixture();updateWorkerEncounters(s,nav);
-  assert.equal(worker.hits,1);assert.equal(worker.fallRemaining,L.sources.find(p=>p.profile===worker.profile).fallSeconds);
+  assert.equal(worker.hits,1);assert(!worker.fallRemaining);
   for(let i=0;i<20;i++)updateWorkerEncounters(s,nav);
   assert.equal(worker.hits,1);assert.equal(animal.hitsRemaining,3);
   worker.z=5;updateWorkerEncounters(s,nav);worker.z=1;updateWorkerEncounters(s,nav);
