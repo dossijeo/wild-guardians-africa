@@ -820,6 +820,42 @@ for(const [peer,legacy] of [[false,false],[true,false],[false,true]])test('the f
  assert.fail('raid did not end');
 });
 
+test('multiple crops lost together leave a clear exit in the live Worker',{timeout:150000},async t=>{
+ const snapshot=disk('pressure-before-retreat-stop');
+ const {submit}=await simulationWorker(t,snapshot);
+ const original=JSON.parse(snapshot);
+ const leaving=original.raid.animals.filter(a=>a.status==='retreating');
+ assert.equal(leaving.length,1);
+ const [actor]=leaving,exit=actor.exit??actor.spawn;
+ const attacks=new Set(),losses=new Set();
+ for(let n=0;n<50;n++){
+  const result=await submit({...step,seconds:.8,steps:1});
+  const state=JSON.parse(result.snapshot);
+  for(const key of result.residency.missing)await submit({kind:'addChunk',key});
+  for(const event of result.events){
+   if(event.type==='AnimalLogicalHit'||event.type==='AnimalLogicalMiss'){
+    assert(!attacks.has(event.attackId));
+    attacks.add(event.attackId);
+   }
+   if(event.type==='CropDestroyed'){
+    assert(!losses.has(event.targetId));
+    losses.add(event.targetId);
+    assert.equal(state.plants.find(p=>p.id===event.targetId)?.alive,false);
+   }
+   assert(!(event.type==='AnimalRetreating'&&event.targetId===actor.id));
+  }
+  const current=state.raid?.animals.find(a=>a.id===actor.id);
+  if(current?.status==='gone'){
+   assert.deepEqual([current.x,current.z],[Math.fround(exit.x),Math.fround(exit.z)]);
+   assert(losses.size>=2&&attacks.size>0);
+   return;
+  }
+  assert.equal(current?.status,'retreating');
+  assert.equal(current.hitsRemaining,0);
+ }
+ assert.fail('The retreat did not reach its exit');
+});
+
 test('a gate rests on its posts on gently sloping ground outside the village',{timeout:60000},async t=>{
  const text=disk('sabana714-d1-two-paid-workers-before-home');
  const {authority,dispatch}=await simulation(text);

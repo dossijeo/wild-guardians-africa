@@ -1889,11 +1889,6 @@ void invalidateDependents(IntentState& s,const Change& change){
     if(owners==s.byTarget.end())return;
     std::vector<uint64_t> actors(owners->second.begin(),owners->second.end());
     std::sort(actors.begin(),actors.end());
-    // Resolve the center's entire approach cut before testing stopped bodies
-    // against still-executing routes. A peer's discarded suffix cannot block
-    // that peer from retaining its own, already executed collapse pose.
-    const bool deferStops=change.assigned==1&&!s.waveApproachCuts.empty()&&!s.drainingStops;
-    if(deferStops)s.drainingStops=true;
     for(uint64_t actor:actors){
       const auto active=s.activeIntents.find(actor);
       if(active==s.activeIntents.end()||!active->second.animal)continue;
@@ -1925,10 +1920,6 @@ void invalidateDependents(IntentState& s,const Change& change){
         releaseIntent(s,actor,PlanningState::Cancelled);
         s.activeIntents.erase(actor);
       }
-    }
-    if(deferStops){
-      s.drainingStops=false;
-      drainStoppedReservations(s);
     }
     return;
   }
@@ -4141,6 +4132,11 @@ int nav_intent_apply_changes(double sequence,int count){
        found->second.status!=int(change.assigned))planningChange=true;
   }
   if(wallChange)s.wallRevision++;
+  // One hit can destroy several targets. Retain all affected bodies
+  // before replanning around them, or one stop invalidates a peer's
+  // route just before that route is cancelled by the same hit.
+  const bool batchStops=!s.drainingStops&&(!cropLossWaits.empty()||!s.waveApproachCuts.empty());
+  if(batchStops)s.drainingStops=true;
   for(const Change& change:parsed){
     if(change.kind==2||change.kind==5)s.cropProtection.erase(change.id);
     invalidateDependents(s,change);
@@ -4235,6 +4231,10 @@ int nav_intent_apply_changes(double sequence,int count){
       s.tasks.insert_or_assign(change.id,Task{change.id,change.center,
         change.target,change.assigned,change.created,change.rank,int(change.x)});
     }
+  }
+  if(batchStops){
+    s.drainingStops=false;
+    drainStoppedReservations(s);
   }
   s.sequence++;
   if(damageChange)s.damageRevision++;

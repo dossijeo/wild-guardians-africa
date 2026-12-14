@@ -1008,6 +1008,36 @@ for(const phase of ['collapsing','ruined'])test('crop leases restored with their
  }finally{await restored.close();}
 });
 
+test('a stopped retreat is replanned from its current body when the way becomes blocked',async()=>{
+ const disk=gunzipSync(readFileSync(new URL('./fixtures/pressure-before-retreat-stop.json.gz',import.meta.url))).toString();
+ const state=deserialize(disk),run=await nativeProductionAuthority(state,{...savedNativeAuthorityOptions(disk),emptyBeastPhysics:true,drawCropCohort:true});
+ try{
+  await untilProduction(run,()=>run.records.filter(r=>r.committed&&r.cropBinding).length===state.workerNativeAuthorityCheckpoint.cropWave.acquired.length);
+  let blocked=null;
+  for(let n=0;n<50;n++){
+   const result=await pump(run,run.dispatch({kind:'advance',seconds:.8,steps:1,nightFastForward:false}));
+   const stop=result.events.find(e=>e.type==='AnimalRetreatRouteStopped');
+   const animals=JSON.parse(result.snapshot).raid?.animals;
+   await run.present();
+   await untilProduction(run,()=>run.authority.nativeIntentProductionStatus().phase==='idle',{publish:false});
+   if(blocked){
+    const actor=animals?.find(a=>a.id===blocked.id);
+    if(!actor||actor.status==='gone'||actor.status==='retreating'&&Math.hypot(actor.x-blocked.x,actor.z-blocked.z)>.1){
+     assert.deepEqual(run.faults,[]);
+     assert.deepEqual(run.errors,[]);
+     return;
+    }
+   }else if(stop){
+    const actor=animals.find(a=>a.id===stop.targetId),exit=actor.exit??actor.spawn;
+    assert.deepEqual([stop.cropReservationStop.targetX,stop.cropReservationStop.targetZ],[exit.x,exit.z]);
+    assert.equal(actor.status,'retreating');
+    blocked=actor;
+   }
+  }
+  assert.fail('Expected a blocked retreat followed by departure');
+ }finally{await run.close();}
+});
+
 // Fixed W105 snapshots preserve the rare invalidation and corruption cases
 // even when a new path no longer causes the same animals to meet.
 function pressureCut(key){
@@ -1261,8 +1291,7 @@ test(reversed?'a structural hit outside the journal still counts after a crop an
     assert.equal(exit.hitsRemaining,a.hitsRemaining);
    }
   }
-  // A single coarse interval still exercises forced revocation.
-  if(seconds===.8)assert(stops.length,'expected a moving retreat to lose its corridor to a stationary peer');
+  // The saved obstruction above exercises revocation independently of route choice.
   for(const event of stops){
    const owner=actors.find(a=>a.id===event.targetId),exit=owner.exit??owner.spawn;
    assert.deepEqual([event.cropReservationStop.targetX,event.cropReservationStop.targetZ],[exit.x,exit.z]);
