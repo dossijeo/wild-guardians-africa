@@ -328,7 +328,7 @@ export function createNativeIntentProduction({state,planner,presentation='draw',
     }
     lastAnimalMotion=result.status==='committed'?(result.nativeAnimalCropRouteBinding??result.nativeAnimalCropStrikeBinding??null):null;
     lastHomeArrival=result.status==='committed'?(result.nativeHomeArrivalBinding??null):null;
-    if(result.status==='committed-control-failed')throw Error('Native production committed without a live graphical control: '+result.error);
+    if(result.status==='committed-control-failed')throw Error('Native '+request.kind+' committed but control finalization failed: '+result.error);
     if(result.status==='control-failed')throw Error(result.error??'Native production control failed');
     return result;
    }catch(error){if(!closed)reportError(error);return null;}

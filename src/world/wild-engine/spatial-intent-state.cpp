@@ -2365,6 +2365,17 @@ int spatialIntentStageWorld(const SpatialWorldProposalInput& input,const Spatial
   const int result=stageWorldMutationBoundary(shapes,count,0,checkBodies);if(result!=1)return result;
   auto& p=state().barrierProposal;
   if(requireRetained&&(!p.retainsRoutes||!p.routeEffects.empty()||!p.gateEffects.empty())){clearWorldMutationProposal(p);return 0;}
+  // A shift change can wait for a safe stopping point. A peer delivering
+  // a crate cannot lose its corridor without the paired crate transfer.
+  if(input.kind==12||input.kind==24||input.kind==25){
+    const auto& s=state();
+    for(size_t row=0;row<p.routeEffects.size();row+=26){
+      const auto peer=uint64_t(p.routeEffects[row]);
+      if(!s.worldPreviewStoppedRoutes.count(peer)&&s.activeIntents.at(peer).delivery){
+        clearWorldMutationProposal(p);return 0;
+      }
+    }
+  }
   p.kind=input.kind;p.worldInput=input;
   if(requireRetained&&input.kind==2)p.barrierAddition=PendingBarrierProposal::BarrierAdditionDraft{p.ticket,p.at,{}};
   if(input.kind==12||input.kind==24||input.kind==25)p.workerRouteStop=PendingBarrierProposal::WorkerRouteStopDraft{p.ticket,p.at,p.routeEffects,p.gateEffects,{}};

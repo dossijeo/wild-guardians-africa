@@ -1470,3 +1470,41 @@ test('a blocked watering site can be replaced without moving a stationary peer o
  }
  assert(watered.size>1);
 });
+
+test('ending a shift preserves the crates of every worker whose reserved path crosses a stop',async t=>{
+ const saved=disk('sabana712-shift-overlap'),initial=JSON.parse(saved);
+ const {authority,dispatch}=await simulation(saved);
+ t.after(()=>authority.dispose());
+ await dispatch({kind:'snapshot'});
+ const carried=new Map(initial.workers.filter(w=>w.crateId).map(w=>[w.crateId,w.id]));
+ const delivered=new Set();
+ let state=initial,afterShift=false;
+ for(let i=0;i<140&&state.workers.some(w=>w.status!=='home');i++){
+  const result=await dispatch({...step,steps:10,nightFastForward:true});
+  state=JSON.parse(result.snapshot);
+  for(const event of result.events){
+   if(event.type==='CropPicked'){
+    assert(!carried.has(event.crateId));
+    carried.set(event.crateId,event.workerId);
+   }
+   if(event.type==='CrateDelivered'){
+    assert.equal(carried.get(event.targetId),event.workerId);
+    assert(!delivered.has(event.targetId));
+    delivered.add(event.targetId);
+    afterShift||=state.time>=300;
+   }
+  }
+  for(const [crate,id] of carried)if(!delivered.has(crate)){
+   assert.equal(state.workers.find(w=>w.id===id).crateId,crate);
+   assert.equal(state.crates.find(c=>c.id===crate).carrierId,id);
+  }
+  const moving=state.workers.filter(w=>w.status!=='home');
+  for(const [i,w] of moving.entries())for(const other of moving.slice(i+1)){
+   assert(Math.hypot(w.x-other.x,w.z-other.z)+1e-6>=(w.radius??.28)+(other.radius??.28));
+  }
+ }
+ assert(afterShift&&delivered.size>=3);
+ assert.deepEqual(delivered,new Set(carried.keys()));
+ assert(state.workers.every(w=>w.status==='home'&&!w.crateId&&!w.taskId));
+ assert(!state.tasks.some(t=>t.workerId));
+});

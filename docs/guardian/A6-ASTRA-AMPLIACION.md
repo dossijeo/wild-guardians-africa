@@ -1553,3 +1553,13 @@ Desde el guardado de 4530 s, cuatro ataques legítimos del guardián dejan cuatr
 En `tests/guardian-campaign-player.test.js`, el Escudo libre en (83, −9) se activa una sola vez. No gasta dinero, sí inicia el enfriamiento, respeta las caídas, no se duplica al repetir la orden y caduca con la simulación. El control primero exigía un débito inexistente y se corrigió de acuerdo con `cast`. Pasaron 66/66 entre jugador, colisiones, autoridad, caducidad civil y en incursión, redirección y guardián.
 
 Queda abierto el Escudo válido en (81,5, 12). En el corte de 4564,285 s el actor 2707 aún tiene una solicitud pendiente (modo 1) y el 2708 una ruta adquirida (modo 2). Ambos objetivos quedan cubiertos y las dos aproximaciones directas entran en la nueva huella. La autoridad llega ya al control espacial, que rechaza cambiar esos corredores. La existencia de otras caídas no justifica ese rechazo.
+
+### W72. Fin de turno cuando el disco de parada afecta a una entrega
+
+En el sexto día de la campaña, desde Sabana 712 a 3291 s, la parada del trabajador 1950 suspendía por proximidad el corredor de 1949. El segundo conservaba una caja pero ya no podía acreditar su movimiento ni un traspaso. El siguiente avance de reloj fallaba en Wild Engine, incluso sin Draw. El guardado previo reproduce el fallo con los binarios de W71.
+
+Se evalúa el conjunto de paradas antes de adquirirlo. Si el cierre de conflictos arrastraría una entrega ajena sin la transferencia de su caja se descarta la propuesta provisional. Ambos movimientos conservan su validez y el paso siguiente puede volver a solicitar la parada. No se ampliaron radios ni se alteró el reloj. El error de una publicación incongruente identifica el tipo de solicitud también en ausencia de un visor.
+
+* `tests/native-simulation-without-draw.test.js`, `sabana712-shift-overlap`. Entregas únicas de tres cajas, conservación del porte y de la separación, siete trabajadores en casa sin tareas asignadas. 398/398 en la selección de simulación, jugador, parada de transporte, llegada y paseo. El mismo caso pasa además en pthread.
+* SHA-256 standalone `07aa1674e2977d41ddafe9400dae4f955582d8d24c0c1322fa99c2d533a54001`, pthread `7d1d6ab0e6e878d9de2d149811f30d195a21e51640d68e9c0e8307caa51f5e25`. Cargador y worker sin cambios. Vite WebGPU Worker y menú del paquete en NVIDIA desde el mismo guardado, salida con nueva escritura a 3296,95 s y cero errores. La salida precede a la parada; la verificación posterior es de simulación.
+* En otra ejecución desde cero se alcanza la sexta incursión. Dos animales en retirada se quedan sin avanzar tras los impactos del guardián. El reloj global sigue corriendo y la noche no termina. Investigación abierta.
