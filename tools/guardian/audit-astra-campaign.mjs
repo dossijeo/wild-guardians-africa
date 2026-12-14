@@ -6,7 +6,7 @@ import { prepareFreshWorkerBootstrapFromOptions } from "../../src/simulation/fre
 import { openCampaignWorker } from "./campaign-worker.mjs";
 import { hiringCost } from "../../src/simulation/workforce.js";
 import { permission, wallSpec, cropSpec } from "../../src/simulation/rules.js";
-import { isMature } from "../../src/simulation/crops.js";
+import { previewSpell } from "../../src/simulation/game.js";
 import { centerFootprint } from "../../src/world/centers.js";
 import { wallStroke } from "../../src/world/wall-layout.js";
 import { affordableOpening } from "../native-campaign-protocol.mjs";
@@ -160,10 +160,12 @@ try {
     }
     if (!state.raid && permission(state, "plant")) {
       for (const c of state.structures.filter((x) => x.kind === "center" && x.status === "intact" && x.hp < 600)) if (!state.tasks.some((t) => t.kind === "repair" && t.targetId === c.id)) await run({ kind: "requestRepair", id: "campaign-repair-" + seq, targetId: c.id });
-      const crops = state.plants.filter((p2) => p2.alive && !p2.blessing);
       for (const kind of ["multiply", "growth"]) if (state.day >= (kind === "multiply" ? 5 : 3) && state.cooldowns[kind] === 0) {
-        const eligible = crops.filter((p2) => kind === "multiply" ? !p2.multiplyHarvest : !isMature(p2) && p2.water.every((w) => w.status !== "due"));
-        if (eligible.length) await run({ kind: "castAgricultural", id: "campaign-" + kind + "-" + seq, spell: kind, x: eligible[0].x, z: eligible[0].z });
+        const target = state.plants.find(plant => plant.alive && !plant.blessing &&
+          (kind === "multiply" ? !plant.multiplyHarvest : plant.water.every(w => w.status !== "due")) &&
+          previewSpell(state,kind,plant.x,plant.z,null,plant.id).valid);
+        if (target) await run({kind:"castAgricultural", id:"campaign-" + kind + "-" + seq,
+          spell:kind, selection:{targetId:target.id}, x:target.x, z:target.z});
       }
     }
     const blessing = chooseAwakening(state, "campaign-bless-" + seq);

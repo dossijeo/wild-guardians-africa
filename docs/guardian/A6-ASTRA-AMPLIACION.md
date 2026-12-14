@@ -1478,3 +1478,9 @@ Una ruta calculada para una tarea todavía puede estar bloqueada por otro cuerpo
 - Reproducción desde t827, guardado real en `tests/fixtures/sabana712-shift-delivery.json.gz`. Antes fallaba al terminar el turno. Con el cambio hay cobros distintos antes y después del límite, los ocho trabajadores llegan al refugio y no quedan asignaciones huérfanas. La prueba nueva y la de W62 pasan también con pthread. El caso de pose manipulada en `native-idle-home` conserva la denegación y la pose correcta permite volver con el mismo cuerpo y sin nuevo pago.
 - Selección de 121 pruebas de jugador, Idle, Home, ciclo de producción y simulación sin visor. Primera pasada 119 correctas, un caso que exigía el bloqueo eliminado y un plazo agotado en la cosecha pausada. Tras actualizar el contrato, 13/13 de Idle y el caso de cosecha aislado pasaron sin cambiar el plazo. Queda independiente la falta de progreso de las tareas que se estorban durante la jornada.
 - SHA-256 standalone `7e63b6875d1d27681f180961141856f21d690fc962a9d6d11f32f729a3b99e15` y pthread `b583b6e0d1ea45762eb079064eb53f6dcfc10634ca52e9387f356acf0f308dc1`. Módulo de enlace y Worker sin cambios.
+
+### W65. Objetivo de magia agrícola
+
+Al empezar el tercer día, una orden con coordenadas y sin identificador pasaba la previsualización, pero llegaba al compromiso con un identificador nulo. La autoridad ahora interpreta igual la selección omitida en ambos pasos. El jugador comprueba el destino con `previewSpell` y envía la identidad de la planta, como la interacción de producto.
+
+El control desde la partida de t1177 de Sabana 712 confirma contratación y lanzamiento en el día 3. Rechaza una posición que no pertenece a la planta seleccionada sin hechos, acepta tanto coordenadas solas como identidad explícita y no repite los efectos de una orden duplicada. Antes se interrumpía al procesar las coordenadas. Pasaron 77/77 en jugador, física del Worker, colocación de magia, Despertares y ataque WebGPU.

@@ -1846,7 +1846,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
   const presentationJournal=createPresentationLifecycleJournal(game,observeGameEvents);
   function spellRejection(command,kind){
    if(game.commandIds.includes(command.id)||Object.hasOwn(game.ledger.entries,command.id))return null;
-   const draft=previewSpell(game,kind,command.x,command.z,nav,kind==='attack'?command.targetId:command.selection?.targetId);
+   const selection=command.selection??undefined;
+   const target=typeof selection==='object'?selection.targetId:selection;
+   const draft=previewSpell(game,kind,command.x,command.z,nav,kind==='attack'?command.targetId:target);
    if(!draft.valid)return draft.reason;
    // A restored strike has no acquired motion to revoke until its resource handoff.
    if(kind==='attack'&&nativeBodies?.id(command.targetId)&&planner.nativeAnimalCropState(command.targetId)?.mode===5)
@@ -6010,7 +6012,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
      }else{rejection=spellRejection(command,'shield');value=rejection?false:cast(game,command.id,'shield',command.x,command.z,nav,command.selection??null);}
     }else if(command.kind==='castAgricultural'){
      if(typeof command.id!=='string'||!command.id||!['growth','multiply'].includes(command.spell)||!Number.isFinite(command.x)||!Number.isFinite(command.z))throw TypeError('Invalid agricultural spell command');
-     rejection=spellRejection(command,command.spell);value=rejection?false:cast(game,command.id,command.spell,command.x,command.z,nav,command.selection??null);
+     rejection=spellRejection(command,command.spell);value=rejection?false:cast(game,command.id,command.spell,command.x,command.z,nav,command.selection??undefined);
     }else if(command.kind==='plant'){
      if(typeof command.id!=='string'||!command.id||typeof command.species!=='string'||!command.species||!Number.isFinite(command.x)||!Number.isFinite(command.z)||command.nearTouch!==undefined&&typeof command.nearTouch!=='boolean')throw TypeError('Invalid plant command');
      const point={x:command.x,z:command.z},resolveTarget=()=>command.nearTouch?plantTouchTarget(game,point,nav):point;

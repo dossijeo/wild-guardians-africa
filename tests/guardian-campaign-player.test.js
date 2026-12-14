@@ -5,6 +5,7 @@ import {gunzipSync} from 'node:zlib';
 import {openCampaignWorker} from '../tools/guardian/campaign-worker.mjs';
 import {chooseGuardianAttack,chooseAwakening,createMechanicsTracker} from '../tools/guardian/campaign-mechanics.mjs';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
+import {previewSpell} from '../src/simulation/game.js';
 import {ATTACK} from '../src/simulation/guardian-combat.js';
 import {AWAKENINGS} from '../src/simulation/awakening-config.js';
 
@@ -112,4 +113,29 @@ test('campaign player can hit the first acquired approach immediately after load
  assert(ended);
  assert.equal(p.tracker.snapshot().attack.verified,Math.ceil(ATTACK.profiles.warthog.resilience/ATTACK.damage));
  assert(p.state.workers.every(w=>w.status==='home'));
+});
+
+test('campaign agricultural picks keep the same target from preview to commit, even by coordinates alone',async t=>{
+ const p=await player(t,read('sabana712-before-growth'));
+ const step={kind:'advance',seconds:.1,steps:10,nightFastForward:true};
+ for(let i=0;i<10&&p.state.day===2;i++)await p.run(step);
+ assert.equal(p.state.day,3);
+ assert(p.state.pauses.includes('hiring'));
+ const hire=await p.run({kind:'hire',id:'hire-d3',selection:{olderFemale:8}});
+ assert(hire.events.some(e=>e.type==='HiringConfirmed'));
+ const eligible=p.state.plants.filter(plant=>plant.alive&&previewSpell(p.state,'growth',plant.x,plant.z,null,plant.id).valid);
+ assert(eligible.length>=2);
+ const [first,second]=eligible;
+ const command={kind:'castAgricultural',spell:'growth',x:first.x,z:first.z};
+ const stale=await p.run({...command,id:'stale',selection:{targetId:second.id}});
+ assert.equal(stale.value,false);
+ assert.equal(stale.events.length,0);
+ for(const target of [first,second]){
+  const id='growth-'+target.id;
+  const order={...command,id,x:target.x,z:target.z,...(target===second?{selection:{targetId:target.id}}:{})};
+  const result=await p.run(order);
+  assert.equal(result.value,true,result.rejection);
+  assert.deepEqual(result.events.filter(e=>e.type==='SpellActivated').map(e=>e.targetId),[target.id]);
+  assert.equal((await p.run(order)).value,false);
+ }
 });
