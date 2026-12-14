@@ -2787,6 +2787,15 @@ int spatialIntentCommitGateRemoval(double session,double ticket,double sequence,
  const auto before=executionWorldStamp();s.gateRevision++;cancelGateMotionProposal(s);updateGateStaticDomain(s);acknowledgeGateSupport(s,before);
  for(const auto& [actor,intent]:s.activeIntents){
   if(!intent.animal||intent.slot>=s.routeSlots.size()||intent.target==id)continue;
+  // A body waiting for its turn can outlive the obstacle too. Its
+  // destination is unchanged. Check the path against the current world.
+  if(const auto& pending=intent.animalRouteRequest){
+   const auto& gate=pending->collapsingGateSource;
+   if(gate&&gate->attackGate==id&&gate->attackGateMechanism==node.mapped().mechanism){
+    pending->collapsingGateSource.reset();
+    pending->restoredCollapsingGate=false;
+   }
+  }
   auto& route=s.routeSlots[intent.slot];
   if(route.active&&route.actor==actor&&route.attackGate==id&&route.attackGateMechanism==node.mapped().mechanism){
    route.attackGate=route.attackGateMechanism=0;
@@ -6767,7 +6776,10 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_center_after_collapse(double actor,doub
   const bool gateRetired=gateSource&&finished.retiredGateTicket>finished.ticket&&finished.center==targetId&&
     gate==s.gates.end()&&gateSource->attackGate==finished.target&&gateFlightHomeRetired(s,*gateSource)&&
     (previous==s.targets.end()||(previous->second.kind==3&&previous->second.damageKnown&&previous->second.status==2));
-  const bool previousMatches=gateRetired||(gateSuccessor?
+  const bool wallLost=finished.wallBarrier&&previous!=s.targets.end()&&previous->second.kind==3&&
+    previous->second.damageKnown&&previous->second.status==1&&previous->second.active&&
+    !s.gates.count(finished.target)&&shelteredWallOwner(s,finished.actor,finished.body,finished.center);
+  const bool previousMatches=wallLost||gateRetired||(gateSuccessor?
     previous!=s.targets.end()&&previous->second.active&&previous->second.damageKnown&&
       previous->second.status==1&&previous->second.kind==3:lostStrikeCenter(s,finished));
   if(finished.attack!=attack||finished.target==targetId||!previousMatches||
@@ -6775,7 +6787,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_center_after_collapse(double actor,doub
      s.attackRouteInput.size()!=size_t(count)*2||s.attackRouteInput.back()!=float(approachZ)||
      s.attackRouteInput[size_t(count)*2-2]!=float(approachX)||!spatialReadBody(finished.body,origin))return -2;
   const auto pendingGate=gateSuccessor?finished.gateSource:nullptr;
-  if((pendingGate&&s.gates.size()>1)||gateRetired){
+  if((pendingGate&&s.gates.size()>1)||gateRetired||wallLost){
     count=certifiedGateApproach(s,finished.target,pendingGate?pendingGate->attackGateMechanism:0,
       origin,count,float(approachX),float(approachZ));
     if(!count)return -6;
@@ -7362,7 +7374,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_wave_structure(double session,double ev
      !spatialReadBody(uint64_t(body),origin)||origin.kind!=1||origin.flags!=1||
      s.attackRouteInput.size()!=size_t(count)*2||s.attackRouteInput.back()!=float(approachZ)||
      s.attackRouteInput[size_t(count)*2-2]!=float(approachX))return -2;
-  if(mechanism||(destination==center&&!s.gates.empty())){
+  if(!s.gates.empty()){
     count=certifiedGateApproach(s,uint64_t(destination),mechanism,origin,count,float(approachX),float(approachZ));
     if(!count)return -6;
   }

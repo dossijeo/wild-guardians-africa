@@ -6,6 +6,7 @@ import {savedNativeAuthorityOptions} from '../../src/simulation/native-authority
 
 export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=false,contact=false,carry=false,task=null,campaign=false,rejoin=false,stallWorld=false,singleRaid=false,shield=false}={}){
  const session='observed-world',state=deserializeConfirmedState(snapshot);
+ const damagedWalls=singleRaid==='gates'&&state.structures.some(s=>s.kind==='wall'&&!s.gate&&s.hp===45);
  const collapseBudget=singleRaid==='gates'&&state.structures.some(s=>s.gate&&s.status==='collapsing')?
   state.raid.animals.reduce((sum,a)=>sum+a.hitsRemaining,0):null;
  const divert=shield==='divert',wave=shield==='wave'||divert;
@@ -462,7 +463,13 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
     target.hp===0&&target.status==='ruined'&&events.filter(e=>e.type==='StructureRuined'&&e.targetId===target.id).length===1&&
      targets[0]===target.id&&state.structures.some(s=>s.id===targets[1]&&!s.gate&&s.kind==='wall'&&s.hp===s.maxHp-20):
     target.hp===80&&targets.every(id=>id===target.id);
-   if(!outcome||peer.hp!==60||peer.gateOpen!==0||state.structures[0].hp!==600||
+   const ruins=events.filter(e=>e.type==='StructureRuined').map(e=>e.targetId);
+   const center=state.structures[0];
+   const centerHits=events.filter(e=>e.type==='StructureHit'&&e.targetId===center.id);
+   const defenses=damagedWalls?ruins.length>=4&&new Set(ruins).size===ruins.length&&
+    ruins.every(id=>latest.visibleRuins.includes(id))&&center.hp<600&&centerHits.at(-1)?.structureHit.hp===center.hp:
+    center.hp===600;
+   if(!outcome||peer.hp!==60||peer.gateOpen!==0||!defenses||
       new Set(events.filter(e=>e.type==='AnimalLogicalHit').map(e=>e.attackId)).size!==hits)
     throw Error('Incorrect gate attack '+JSON.stringify(targets));
   }else if(singleRaid&&(!state.plants.some(p=>p.id===targets[0]&&!p.alive)||targets[1]!==state.structures[0].id||

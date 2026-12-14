@@ -874,14 +874,19 @@ test('multiple crops lost together leave a clear exit in the live Worker',{timeo
  assert.fail('The retreat did not reach its exit');
 });
 
-for(const [kind,hp] of [['gate',40],['solid',60],['solid',45]])
-test('a wave finishes its remaining attacks after losing a '+kind+' at '+hp+' HP',{timeout:90000},async t=>{
+async function pressureEnclosure(name='gran-rio712-two-gates-before-first-night'){
  const {planNight}=await import('../src/simulation/raids.js');
  const {hitStructure}=await import('../src/simulation/rules.js');
  const {deserialize,serialize}=await import('../src/persistence/snapshots.js');
- const game=deserialize(disk('gran-rio712-two-gates-before-first-night'));
+ const game=deserialize(disk(name));
  // Advance the pressure planner only. The paid enclosure is unchanged.
  while(game.day<6){game.day++;game.nightPlan=null;planNight(game);}
+ return {game,serialize,hitStructure};
+}
+
+for(const [kind,hp] of [['gate',40],['solid',60],['solid',45]])
+test('a wave finishes its remaining attacks after losing a '+kind+' at '+hp+' HP',{timeout:90000},async t=>{
+ const {game,serialize,hitStructure}=await pressureEnclosure();
  const [gate,peer]=game.structures.filter(s=>s.gate);
  const wall=kind==='gate'?gate:game.structures.find(s=>s.id==='structure-6');
  assert(hitStructure(wall,wall.hp-hp,game.elapsed,game));
@@ -934,6 +939,60 @@ test('a wave finishes its remaining attacks after losing a '+kind+' at '+hp+' HP
    assert.equal(state.structures[0].hp,game.structures[0].hp);
    const contact=hits.find(e=>e.targetId===wall.id);
    if(hp!==60)assert(hits.some(e=>e.animalId===contact.animalId&&e.targetId!==wall.id&&e.simulationTime>contact.simulationTime));
+   return;
+  }
+ }
+ assert.fail('raid did not finish');
+});
+
+for(const layout of ['intact','adjacent','all'])
+test('a wave clears the enclosure with '+layout+' defenses',{timeout:90000},async t=>{
+ const intact=layout==='intact';
+ const {game,serialize,hitStructure}=await pressureEnclosure(intact?'gran-rio712-direct-palisade-before-night':undefined);
+ const [gate,peer]=game.structures.filter(s=>s.gate);
+ if(!intact){
+  assert(hitStructure(gate,gate.hp-40,game.elapsed,game));
+  for(const w of game.structures){
+   if(w.kind!=='wall'||w.gate||w.material!=='empalizada')continue;
+   if(layout==='all'||w.id==='structure-6'||w.id==='structure-7')assert(hitStructure(w,w.hp-45,game.elapsed,game));
+  }
+ }
+ const {submit,snapshot}=await simulationWorker(t,serialize(game));
+ if(intact){
+  const view={...savedNativeAuthorityOptions(snapshot).navigationView,eye:{x:88,z:20},target:{x:88,z:0}};
+  await submit({kind:'setNavigationView',view});
+ }
+ const attacks=new Set(),ruins=new Set(),byActor=new Map();
+ let budget;
+ for(let i=0;i<200;i++){
+  const out=await submit({...step,steps:16});
+  for(const key of out.residency?.missing??[])await submit({kind:'addChunk',key});
+  const state=JSON.parse(out.snapshot);
+  if(!budget&&state.raid?.animals.length===4)budget=new Map(state.raid.animals.map(a=>[a.id,a.hitsRemaining]));
+  for(const e of out.events){
+   if(e.type==='AnimalLogicalHit'){
+    assert(!attacks.has(e.attackId));
+    assert(!ruins.has(e.targetId));
+    attacks.add(e.attackId);
+   }
+   const id=e.type==='StructureHit'?e.animalId:
+    e.type==='AnimalLogicalHit'&&e.agriculturalImpact?.hits.find(h=>h.central)?.animalId;
+   if(id)byActor.set(id,(byActor.get(id)??0)+1);
+   if(e.type==='StructureRuined'){
+    assert(!ruins.has(e.targetId));
+    ruins.add(e.targetId);
+   }
+  }
+  if(out.events.some(e=>e.type==='RaidEnded')){
+   assert.equal(attacks.size,10);
+   assert.deepEqual(byActor,budget);
+   if(intact)assert.equal(ruins.size,0);
+   else{
+    assert(ruins.has(gate.id));
+    assert(ruins.size>=(layout==='all'?4:3));
+    assert.equal(state.structures.find(s=>s.id===peer.id).hp,peer.hp);
+    assert(state.structures[0].hp<game.structures[0].hp);
+   }
    return;
   }
  }

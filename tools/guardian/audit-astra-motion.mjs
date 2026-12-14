@@ -24,6 +24,10 @@ if(singleRaid==='gates'&&process.argv.includes('--damaged')){
   while(game.day<6){game.day++;game.nightPlan=null;planNight(game);}
  }
  if(!hitStructure(gate,gate.hp-40,game.elapsed,game))throw Error('Missing gate damage');
+ if(process.argv.includes('--damaged-walls')){
+  for(const w of game.structures)if(w.kind==='wall'&&!w.gate&&w.material==='empalizada')
+   if(!hitStructure(w,w.hp-45,game.elapsed,game))throw Error('Missing wall damage');
+ }
  snapshot=serialize(game);
  if(process.argv.includes('--reload-collapse')){
   const {openCampaignWorker}=await import('./campaign-worker.mjs');

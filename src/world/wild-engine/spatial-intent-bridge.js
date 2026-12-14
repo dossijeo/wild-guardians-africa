@@ -2294,7 +2294,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     if(!finished||!['center','gate','wall','crop'].includes(finished.purpose)||source?.attackId!==finished.attackId||
        source.body!==finished.body||source.collapsed!==finished.collapsed)return false;
     session.actorSectorRevision({worker:false,species:animal.species});
-    if(finished.collapsed&&(finished.purpose==='wall'||finished.purpose==='gate'&&selected?.target?.kind==='wall')){
+    if(finished.collapsed&&selected?.target?.kind==='wall'){
       if(!selected||selected.unknown)return 'busy';
       const target=selected.target,approach=selected.approach;
       const gate=finished.purpose==='wall'&&target?.gate&&nativeGateMechanismPose(target.id);
@@ -2308,7 +2308,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
       if(next===1)selected.approach=accepted;
       return next===-4?'busy':next===1;
     }
-    if(finished.purpose==='wall'){
+    if(!finished.collapsed&&finished.purpose==='wall'){
       const result=wasm.nav_animal_plan_finished_wall?.(numericId(animal.id),finished.attackId,numericId(animal.targetId));
       return result===-4?'busy':result===1;
     }
@@ -2319,13 +2319,13 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
       return result===-4?'busy':result===1;
     }
     if(finished.collapsed){
-      if(stationaryGateRuin?.advancing||finished.purpose==='gate'&&(!selected||selected.unknown))return 'busy';
+      if(stationaryGateRuin?.advancing||!selected||selected.unknown)return 'busy';
       const approach=selected?.approach;
       if(!nativeCenterAttackSite(state,selected?.target)||selected.native||selected.shieldId||!approach?.path?.length)return false;
-      writeAttackRouteInput(animal,approach.path);
-      const next=wasm.nav_animal_plan_center_after_collapse(numericId(animal.id),finished.attackId,numericId(selected.target.id),
-        approach.path.length,approach.point.x,approach.point.z);
-      return next===-6&&finished.purpose==='gate'?'busy':next===1;
+      const {result:next,approach:accepted}=requestAttackAccess(animal,selected.target,approach,nav,(count,x,z)=>
+        wasm.nav_animal_plan_center_after_collapse(numericId(animal.id),finished.attackId,numericId(selected.target.id),count,x,z));
+      if(next===1)selected.approach=accepted;
+      return next===-4||next===-6?'busy':next===1;
     }
     const result=wasm.nav_animal_plan_finished_center(numericId(animal.id),finished.attackId,numericId(animal.targetId),
       animal.approach.x,animal.approach.z);
@@ -7325,7 +7325,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     if(!initialized||!state.raid)throw Error('No native raid intention session');
     const finished=nativeFinishedAnimalCrop(state,animal);
     const paceCenter=state.structures.find(operational);
-    if(finished?.collapsed&&(!paceCenter||finished.purpose!=='center'||!nativeShelteredWaveCenter(state,paceCenter)))return null;
+    if(finished?.collapsed&&(!paceCenter||!nativeShelteredWaveCenter(state,paceCenter)))return null;
     const birth=raidFlight?.animal===animal&&!raidFlight.requestSequence&&nativeRaidFlightMember(state,animal)?raidFlight:null;
     if(birth?.centerAttack)return null;
     const waveBody=animalBirthDraft?.bodies.get(animal);
