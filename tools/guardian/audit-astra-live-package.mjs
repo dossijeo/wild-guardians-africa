@@ -7,7 +7,10 @@ import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import assert from 'node:assert/strict';
 const {chromium}=createRequire(import.meta.url)(resolve(process.env.PLAYWRIGHT_CORE??'.cache/microevent-qa/node_modules/playwright-core'));
-const [dir,fixture]=process.argv.slice(2);
+const [dir,fixture,...flags]=process.argv.slice(2);
+const dawn=flags.includes('--next-shift');
+if(dawn&&!fixture)throw Error('Provide a pre-raid save for the next-shift audit');
+if(flags.some(f=>!['--next-shift','--tag-legacy'].includes(f)))throw Error('Unknown package audit option');
 if(!dir)throw Error('Pass an existing Vite build directory and optionally the save fixture name');
 const outDir=resolve(dir);
 readFileSync(resolve(outDir,'index.html'));
@@ -25,8 +28,16 @@ try{
  let seed;
  const menu=page.frameLocator('#native-menu');
  if(fixture){
-  const text=gunzipSync(readFileSync('tests/fixtures/'+fixture+'.json.gz')).toString(),{slotId}=JSON.parse(text);
+  let text=gunzipSync(readFileSync('tests/fixtures/'+fixture+'.json.gz')).toString();
   seed=JSON.parse(text);
+  const {slotId}=seed;
+  if(flags.includes('--tag-legacy')){
+   // Imported QA fixtures can predate the version tag. Never change a
+   // versioned save or silently repair an ordinary negative test.
+   assert.equal(seed.wildEngineWorldVersion,undefined);
+   seed.wildEngineWorldVersion=1;
+   text=JSON.stringify(seed);
+  }
   await page.evaluate(({slotId,text})=>new Promise((resolve,reject)=>{
    const open=indexedDB.open('wild-guardians-saves',1);
    open.onupgradeneeded=()=>open.result.createObjectStore('slots',{keyPath:'slotId'});
@@ -69,24 +80,44 @@ try{
  assert.equal(canvasCount,1);
  console.log('ready',JSON.stringify({fixture,canvasCount,errors,workers:[...workers].filter(w=>w.startsWith('/assets/'))}));
  for(const prefix of ['simulation-authority-worker','webgpu-draw-worker','webgpu-world-worker'])assert.ok([...workers].some(w=>w.startsWith('/assets/'+prefix+'-')),prefix);
+ if(dawn){
+  await page.locator('#hireConfirm').waitFor({state:'visible',timeout:145000});
+  if(!await page.locator('#hireConfirm').isEnabled())await page.locator('[data-crew-step][data-delta="1"]').first().click();
+  await page.locator('#hireConfirm').click();
+  await page.locator('#hireConfirm').waitFor({state:'hidden',timeout:20000});
+  await page.waitForTimeout(1000);
+ }
  await page.locator('#menuButton').click({timeout:20000});
  await page.locator('#modal #exit').click({timeout:12000});
  await menu.locator('#hot-continue').click({timeout:55000});
  const slot=await menu.locator('[data-production-save]').first().getAttribute('data-production-save',{timeout:15000});
- const saved=await page.evaluate(slot=>new Promise((resolve,reject)=>{
+ const saved=await page.evaluate(({slot,dawn})=>new Promise((resolve,reject)=>{
   const open=indexedDB.open('wild-guardians-saves',1);
   open.onerror=()=>reject(open.error);
   open.onsuccess=()=>{
    const db=open.result,tx=db.transaction('slots'),req=tx.objectStore('slots').get(slot);
    req.onsuccess=()=>{
     const state=JSON.parse(req.result.primary);
-    resolve({biome:state.biome,elapsed:state.elapsed,world:state.wildEngineWorldVersion,checkpoint:state.workerNativeAuthorityCheckpoint?.version});
+    resolve({...(dawn?{day:state.day,raid:!!state.raid,workers:state.workers.map(w=>[w.id,w.status,w.nativeRouteAdmission]),
+     events:state.events.map(e=>[e.id,e.type,e.targetId]),hp:state.structures.map(s=>[s.id,s.hp])}:{}),biome:state.biome,elapsed:state.elapsed,world:state.wildEngineWorldVersion,checkpoint:state.workerNativeAuthorityCheckpoint?.version});
    };
    tx.onabort=()=>reject(tx.error);
    tx.oncomplete=()=>db.close();
   };
- }),slot);
+ }),{slot,dawn});
  if(seed){assert.equal(slot,seed.slotId);assert.equal(saved.biome,seed.biome);assert.ok(saved.elapsed>seed.elapsed);}
+ if(dawn){
+  assert.equal(saved.day,seed.day+1);
+  assert(!saved.raid);
+  const before=new Set(seed.events.map(e=>e.id));
+  const recent=saved.events.filter(([id])=>!before.has(id)).map(([,kind])=>kind);
+  assert.equal(recent.filter(kind=>kind==='RaidEnded').length,1);
+  assert(recent.indexOf('Dawn')>recent.indexOf('RaidEnded'));
+  assert(recent.indexOf('HiringConfirmed')>recent.indexOf('Dawn'));
+  assert(saved.workers.some(([,status,owner])=>status!=='home'&&owner?.startsWith('pending-')));
+  assert(saved.workers.some(([,status,owner])=>status!=='home'&&owner?.startsWith('native-')));
+  assert.equal(new Set(saved.events.map(([id])=>id)).size,saved.events.length);
+ }
  assert.equal(saved.world,1);
  assert.ok(saved.checkpoint);
  assert.deepEqual(errors,[]);
