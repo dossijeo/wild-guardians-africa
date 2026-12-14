@@ -1679,6 +1679,55 @@ test('a raid after the final delivery takes every worker home without paying twi
  for(const type of ['RaidSpawned','RaidEnded'])assert.equal(events.filter(e=>e.type===type).length,1);
 });
 
+test('falling beast and running workers resume together after a Guardian hit',{timeout:120000},async t=>{
+ let {submit,client}=await simulationWorker(t,disk('sabana712-after-shift'));
+ let target;
+ for(let i=0;i<150;i++){
+  const result=await submit({...step,steps:target?1:10,nightFastForward:true});
+  const state=JSON.parse(result.snapshot);
+  if(!state.raid)continue;
+  if(!target){
+   const attack=chooseGuardianAttack(state,'fall-during-flight');
+   if(!attack)continue;
+   const hit=await submit(attack);
+   assert.equal(hit.value,true,hit.rejection);
+   target=attack.targetId;
+   assert.equal(hit.events.filter(e=>e.type==='GuardianMagicHit').length,1);
+   continue;
+  }
+  const actor=state.raid.animals.find(a=>a.id===target);
+  if(actor?.magicDown?.phase!=='falling')continue;
+  const running=state.workers.filter(w=>w.status==='fleeing');
+  assert(running.length);
+  const checkpoint=await submit({kind:'snapshot',nativeAuthorityCheckpoint:true,physicsCheckpoint:'encoded'});
+  const saved=prepareWorkerCheckpoint(checkpoint,{slotId:state.slotId,policy:{nativeAuthority:true,physics:true},savedAt:1});
+
+  assert(saved.saved&&saved.state.workerPhysicsCheckpoint);
+  assert.equal(saved.state.workerNativeAuthorityCheckpoint.shiftReturns.workers.length,running.length);
+  const missingWave=structuredClone(saved.state);
+  delete missingWave.workerNativeAuthorityCheckpoint.cropWave;
+  assert.throws(()=>savedNativeAuthorityOptions(JSON.stringify(missingWave)),/Missing raid for saved Guardian impact/);
+  const missingFall=structuredClone(saved.state);
+  delete missingFall.workerPhysicsCheckpoint;
+  assert.throws(()=>savedNativeAuthorityOptions(JSON.stringify(missingFall)),/Unmatched saved Guardian impact|Invalid/);
+  client.dispose();
+  ({submit,client}=await simulationWorker(t,JSON.stringify(saved.state)));
+  const start=await submit({kind:'snapshot'});
+  const live=JSON.parse(start.snapshot),restored=live.raid.animals.find(a=>a.id===target);
+  assert.equal(restored.magicDown.phase,'recovering');
+  assert.equal(restored.magicHealth,actor.magicHealth);
+  assert.equal(restored.hitsRemaining,actor.hitsRemaining);
+  assert.equal(live.workers.filter(w=>w.status==='fleeing').length,running.length);
+  for(let n=0;n<80;n++){
+   const tick=await submit({...step,steps:10});
+   assert(!tick.events.some(e=>['GuardianMagicHit','CrateDelivered','CrateDropped','RaidSpawned'].includes(e.type)));
+   if(JSON.parse(tick.snapshot).workers.every(w=>w.status==='home'))return;
+  }
+  assert.fail('workers did not make it home');
+ }
+ assert.fail('no fall during flight');
+});
+
 async function paidDelivery(t,count,workers=1,idle=false){
  const {submit,snapshot,client}=await simulationWorker(t,disk('sabana714-d3-before-paid-harvest'));
  await submit({kind:'setNavigationView',view:savedNativeAuthorityOptions(snapshot).navigationView});

@@ -326,7 +326,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
    if(coldCropWave.version<4)return !savedPendingRetreats.has(id);
    return savedWaveOrder.find(owner=>!waveProgramAcquired(owner))===id;
   }
-  const planner=createEventDrivenTaskPlanner(session,{presentation,qualifyFarmFlee:qualifyFarmFlee||ordinaryRaidFlight||!!savedFlight||!!savedRefuge,carryRaidFlight:mixedFlight,nativeWorkerLifecycle,
+  const planner=createEventDrivenTaskPlanner(session,{presentation,nativeGuardianImpactCurrent,qualifyFarmFlee:qualifyFarmFlee||ordinaryRaidFlight||!!savedFlight||!!savedRefuge,carryRaidFlight:mixedFlight,nativeWorkerLifecycle,
     farmBirthControlFor:nativeEncounter?(...args)=>nativeFarmBirthContact?.controlEvent(...args):null,
     farmBirthWorkerFor:nativeEncounter?(state,animal,options)=>nativeFarmBirthContact?.workerFor(state,animal,options):null,
     farmBirthStopFor:nativeEncounter?(state,worker)=>{

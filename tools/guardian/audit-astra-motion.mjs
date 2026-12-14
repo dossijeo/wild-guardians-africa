@@ -18,16 +18,22 @@ if(process.argv.includes('--grounded')){
  const {openCampaignWorker}=await import('./campaign-worker.mjs');
  const {savedNativeAuthorityOptions}=await import('../../src/simulation/native-authority-checkpoint.js');
  const {prepareWorkerCheckpoint}=await import('../../src/persistence/prepare-worker-checkpoint.js');
- const raw=gunzipSync(readFileSync('tests/fixtures/sabana714-d2-before-hyena-paid-crop-raid.json.gz')).toString();
+ const raw=campaign==='shift'?snapshot:gunzipSync(readFileSync('tests/fixtures/sabana714-d2-before-hyena-paid-crop-raid.json.gz')).toString();
  const {submit,client}=await openCampaignWorker(savedNativeAuthorityOptions(raw));
  try{
   let animal;
   const step={kind:'advance',seconds:.05,steps:2,nightFastForward:false};
-  for(let i=0;i<1200&&!animal;i++)animal=JSON.parse((await submit(step)).snapshot).raid?.animals.find(a=>a.status==='walking');
+  const {chooseGuardianAttack}=await import('./campaign-actions.mjs');
+  for(let i=0;i<1200&&!animal;i++){
+   const state=JSON.parse((await submit(campaign==='shift'?{...step,seconds:.1,steps:10,nightFastForward:true}:step)).snapshot);
+   const target=campaign==='shift'?chooseGuardianAttack(state,'ground')?.targetId:null;
+   animal=state.raid?.animals.find(a=>campaign==='shift'?a.id===target:a.status==='walking');
+  }
   if(!animal||!(await submit({kind:'castAttack',id:'ground',targetId:animal.id,x:animal.x,z:animal.z})).value)throw Error('Missing attack');
   for(let i=0;i<70&&!animal.magicDown;i++)animal=JSON.parse((await submit(step)).snapshot).raid.animals.find(a=>a.id===animal.id);
   if(animal.magicDown?.phase!=='falling')throw Error('Missing fall');
   const cut=await submit({kind:'snapshot',nativeAuthorityCheckpoint:true,physicsCheckpoint:'encoded'});
+  if(campaign==='shift'&&!cut.nativeAuthorityCheckpoint?.shiftReturns?.workers.length)throw Error('Missing returning workers');
   snapshot=JSON.stringify(prepareWorkerCheckpoint(cut,{slotId:JSON.parse(raw).slotId,policy:{nativeAuthority:true,physics:true},savedAt:1}).state);
  }finally{client.dispose();}
 }

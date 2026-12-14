@@ -99,23 +99,28 @@ export function validateNativeAuthorityCheckpoint(checkpoint){
 
 // Restorable only from an explicitly captured checkpoint; old saves deliberately
 // use the existing scene path. Do not silently invent native residency or view.
+// Home uses the worker roster. A fallen animal belongs to the raid and
+// resumes on the ground, independently of those returning workers.
+export function validateRaidPrograms(state,checkpoint,physical,disk=false){
+ const wave=checkpoint?.cropWave;
+ const shifts=checkpoint?.shiftReturns?declareShiftReturns(state,checkpoint.shiftReturns,{disk}):[];
+ if(wave){
+  if(!!physical!==wave.actors.some(a=>a.mode==='grounded'))throw Error('Unmatched saved Guardian impact');
+  validateNativeCropWaveCheckpoint(wave,state);
+ }else if(physical&&shifts.length)throw Error('Missing raid for saved Guardian impact');
+ return shifts;
+}
+
 export function savedNativeAuthorityOptions(snapshot){
  const raw=JSON.parse(snapshot),state=raw.workerPhysicsCheckpoint?deserializeConfirmedState(snapshot):deserialize(snapshot),checkpoint=validateNativeAuthorityCheckpoint(state.workerNativeAuthorityCheckpoint);
  validateRaidWaitBindings(state,state.workerRaidWaitBindings);
- if(checkpoint.shiftReturns!==undefined){
-  if(raw.workerPhysicsCheckpoint)throw Error('Shift returns cannot restore beast physics');
-  declareShiftReturns(state,checkpoint.shiftReturns,{disk:true});
- }
+ validateRaidPrograms(state,checkpoint,raw.workerPhysicsCheckpoint,true);
  if(checkpoint.encounter!==undefined)nativeEncounterCheckpointActors(state,checkpoint.encounter);
  if(checkpoint.refugeReturn!==undefined)validateRefugeReturnState(state,checkpoint.refugeReturn);
  if(checkpoint.raidFlight!==undefined)nativeRaidFlightCheckpointActors(state,checkpoint.raidFlight);
  if(checkpoint.nightGateClosing!==undefined){
   if(raw.workerPhysicsCheckpoint)throw Error('Night gate closing does not restore beast physics');
   validateNightGateClosing(state,checkpoint.nightGateClosing);
- }
- if(checkpoint.cropWave!==undefined){
-  if(!!raw.workerPhysicsCheckpoint!==checkpoint.cropWave.actors.some(a=>a.mode==='grounded'))throw Error('Unmatched saved Guardian impact');
-  validateNativeCropWaveCheckpoint(checkpoint.cropWave,state);
  }
  if(checkpoint.civilFarmGate!==undefined){
   if(raw.workerPhysicsCheckpoint)throw Error('Civil Farm gate does not restore beast physics');

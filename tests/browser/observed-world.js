@@ -10,7 +10,7 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
  const errors=[],events=[],report=e=>errors.push(String(e?.message??e));
  const {port1,port2}=new MessageChannel(),canvas=document.createElement('canvas');
  canvas.width=512;canvas.height=384;document.body.appendChild(canvas);
- const actor=campaign?state.structures[0]:workerWorld?state.workers[0]:barriers?{x:99,z:-9}:wave?state.structures[0]:shield==='civil'?state.plants.find(p=>p.alive):estuary||shield?state.plants.at(-1):state.raid.animals[0],camera={x:actor.x+7,y:12,z:actor.z+12,targetX:actor.x,targetY:0,targetZ:actor.z};
+ const actor=state.raid?.animals.find(a=>a.magicDown)??(campaign?state.structures[0]:workerWorld?state.workers[0]:barriers?{x:99,z:-9}:wave?state.structures[0]:shield==='civil'?state.plants.find(p=>p.alive):estuary||shield?state.plants.at(-1):state.raid.animals[0]),camera={x:actor.x+7,y:12,z:actor.z+12,targetX:actor.x,targetY:0,targetZ:actor.z};
  let losing=false,replacement=null;
  const loss=[];
  const open=(canvas,scene)=>createWebGpuWorldClient({canvas,session,width:512,height:384,camera,
@@ -104,7 +104,7 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
    await runtime.submit({kind:'resume',reason:'menu'});
    await until(async()=>{
     const p=await inspect();
-    return p.draw?.elapsed>paused.elapsed&&p.actors?.visible&&p.observedBindings>0;
+    return !state.raid?.animals.find(a=>a.id===id)?.magicDown&&p.draw?.elapsed>paused.elapsed&&p.actors?.visible&&p.observedBindings>0;
    });
    const current=state.raid.animals.find(a=>a.id===id);
    if(current.magicDown||current.magicHealth!==magicHealth||events.some(e=>e.type==='GuardianMagicHit')||

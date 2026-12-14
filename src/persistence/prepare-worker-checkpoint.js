@@ -1,12 +1,10 @@
 import {deserialize,validateSnapshot} from './snapshots.js';
 import {confirmedStateSaveAvailable,deserializeConfirmedState} from '../simulation/confirmed-live-state.js';
-import {declareShiftReturns} from '../simulation/raids.js';
-import {validateNativeAuthorityCheckpoint,validateNightGateClosing} from '../simulation/native-authority-checkpoint.js';
+import {validateNativeAuthorityCheckpoint,validateNightGateClosing,validateRaidPrograms} from '../simulation/native-authority-checkpoint.js';
 import {validateRaidWaitBindings} from '../simulation/raid-wait-handoff.js';
 import {nativeEncounterCheckpointActors} from '../simulation/native-encounter-checkpoint.js';
 import {validateRefugeReturnState} from '../world/native-refuge-return.js';
 import {nativeRaidFlightCheckpointActors} from '../simulation/native-raid-flight-checkpoint.js';
-import {validateNativeCropWaveCheckpoint} from '../simulation/native-crop-wave-checkpoint.js';
 import {validateNativeCivilFarmGateCheckpoint} from '../simulation/native-civil-farm-gate-checkpoint.js';
 import {validateNativeCivilFarmReturnCheckpoint} from '../simulation/native-civil-farm-return-checkpoint.js';
 import {validateExpiredShieldStrike} from '../simulation/expired-shield-strike-checkpoint.js';
@@ -58,12 +56,7 @@ export function prepareWorkerCheckpoint(result,{slotId,policy,savedAt}){
   if(physical)throw Error('Night gate closing does not persist beast physics');
   validateNightGateClosing(state,checkpoint.nightGateClosing);
  }
- if(physical&&checkpoint?.shiftReturns)throw Error('Shift returns cannot store beast physics');
- const shifts=checkpoint?.shiftReturns?declareShiftReturns(state,checkpoint.shiftReturns):[];
- if(checkpoint?.cropWave){
-  if(!!physical!==checkpoint.cropWave.actors.some(a=>a.mode==='grounded'))throw Error('Unmatched saved Guardian impact');
-  validateNativeCropWaveCheckpoint(checkpoint.cropWave,state);
- }
+ const shifts=validateRaidPrograms(state,checkpoint,physical);
  for(const w of shifts)delete w.nativeRouteAdmission;
  if(shifts.length)validateSnapshot(state);
  if(flight){
