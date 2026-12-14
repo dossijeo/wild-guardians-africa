@@ -11,5 +11,5 @@ export function encodePhysicsCheckpoint(checkpoint){
 export function decodePhysicsCheckpoint(text){
  if(typeof text!=='string'||text.length>MAX_BYTES*2)throw Error('Invalid physics checkpoint encoding');
  const value=JSON.parse(text,(_key,item)=>{if(!item||typeof item!=='object'||Array.isArray(item)||!Object.hasOwn(item,TAG))return item;const keys=Object.keys(item),kind=item[TAG];if(kind==='bytes'&&keys.length===2&&Object.hasOwn(item,'value'))return base64ToBytes(item.value);if(keys.length===1&&kind==='infinity')return Infinity;if(keys.length===1&&kind==='-infinity')return -Infinity;if(keys.length===1&&kind==='negative-zero')return -0;throw Error('Invalid checkpoint value');});
- if(!value||value.version!==1||!value.fall||!(value.fall.solver?.world instanceof Uint8Array))throw Error('Invalid physics checkpoint');return value;
+ if(!value||value.version!==1||!value.fall||!(value.fall.version===2?Array.isArray(value.fall.entries)&&value.fall.entries.length>0:value.fall.solver?.world instanceof Uint8Array))throw Error('Invalid physics checkpoint');return value;
 }

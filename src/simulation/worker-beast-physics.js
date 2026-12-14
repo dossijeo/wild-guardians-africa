@@ -61,7 +61,10 @@ export async function createWorkerBeastPhysics(game,nav,{actorId,actorIds=actorI
  structures=structureTemplates===null?null:createWorkerStructureObjects(game,nav,structureTemplates);
  manager=new BeastCombatPhysics(world,R);manager.recoveryClips=recoveries;manager.baked=new BakedBeastFallbacks(world,falls,recoveries);
  if(checkpoint&&structures){for(const animal of animals)structures.sync(animal);for(const [id,object] of structures.objects)world.objects.set(id,object);}
- if(checkpoint)manager.restoreFall(checkpoint.fall);
+ if(checkpoint){
+  for(const {animal,root,rig} of loaded)if(animal.magicDown)sampleBaseRig(animal,root,rig,game.elapsed);
+  manager.restoreFall(checkpoint.fall);
+ }
  let disposed=false,admitting=false;
  async function admit(id){
   if(disposed||admitting)throw Error('Worker physics admission unavailable');if(ids.has(id))return false;
@@ -146,6 +149,6 @@ export async function createWorkerBeastPhysics(game,nav,{actorId,actorIds=actorI
  function poses({activeOnly=false}={}){const result=[];for(const {animal,root,rig} of loaded){
   const actorId=animal.id,model=rig.model,physical=manager.entries.has(actorId)||manager.baked.has(actorId);let transition=!physical&&!!rig.recoveryExit;if(activeOnly&&!physical&&!transition)continue;if(physical||transition){manager.before(actorId);root.position.set(animal.x,nav.actorSurface(animal.x,animal.z),animal.z);root.updateMatrixWorld(true);manager.render(actorId);root.updateMatrixWorld(true);transition=!physical&&!!rig.recoveryExit;if(activeOnly&&!physical&&!transition)continue;}result.push(snapshotPose(actorId,root,model,physical||transition,transition));
  }return result;}
- return {get actorId(){return loaded[0]?.animal.id;},get actorIds(){return [...ids];},supports:id=>ids.has(id),admit,manager,hasVisualTransition:()=>loaded.some(({animal,rig})=>game.raid?.animals?.includes(animal)&&!!rig.recoveryExit),assertEnvironment,checkpointFall(){if(!manager.canCheckpointFall())return null;return {version:1,actorIds:[...ids],fall:manager.checkpointFall()};},pose:()=>poses()[0],poses,pendingImpactPose,postStepPoses(){if(disposed)throw Error('Worker physics disposed');if(lastCompletedStep!==game.elapsed)return {version:1,at:game.elapsed,step:completedSteps,complete:false,reason:'no-completed-physics-step',poses:[]};return {...snapshotWorkerRapierPoses({game,nav,manager,loaded,at:lastCompletedStep}),step:completedSteps};},dispose(){if(disposed)return;disposed=true;try{manager.dispose();}finally{try{structures?.dispose();}finally{releaseLoaded();}}}};
+ return {get actorId(){return loaded[0]?.animal.id;},get actorIds(){return [...ids];},supports:id=>ids.has(id),admit,manager,hasVisualTransition:()=>loaded.some(({animal,rig})=>game.raid?.animals?.includes(animal)&&!!rig.recoveryExit),assertEnvironment,checkpointFall(){if(!manager.canCheckpointFall())return null;const fall=manager.checkpointFall();return {version:1,actorIds:fall.entries.map(row=>row.id),fall};},pose:()=>poses()[0],poses,pendingImpactPose,postStepPoses(){if(disposed)throw Error('Worker physics disposed');if(lastCompletedStep!==game.elapsed)return {version:1,at:game.elapsed,step:completedSteps,complete:false,reason:'no-completed-physics-step',poses:[]};return {...snapshotWorkerRapierPoses({game,nav,manager,loaded,at:lastCompletedStep}),step:completedSteps};},dispose(){if(disposed)return;disposed=true;try{manager.dispose();}finally{try{structures?.dispose();}finally{releaseLoaded();}}}};
  }catch(error){try{manager?.dispose();}catch{}try{structures?.dispose();}catch{}try{releaseLoaded();}catch{}throw error;}
 }

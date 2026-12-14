@@ -114,7 +114,7 @@ export function savedNativeAuthorityOptions(snapshot){
   validateNightGateClosing(state,checkpoint.nightGateClosing);
  }
  if(checkpoint.cropWave!==undefined){
-  if(raw.workerPhysicsCheckpoint)throw Error('Native crop wave does not restore beast physics');
+  if(!!raw.workerPhysicsCheckpoint!==checkpoint.cropWave.actors.some(a=>a.mode==='grounded'))throw Error('Unmatched saved Guardian impact');
   validateNativeCropWaveCheckpoint(checkpoint.cropWave,state);
  }
  if(checkpoint.civilFarmGate!==undefined){

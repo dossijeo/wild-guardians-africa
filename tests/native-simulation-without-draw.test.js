@@ -1559,6 +1559,46 @@ test('a late physical pose defers locomotion locally without compiler retries or
  assert.deepEqual(errors,[]);
 });
 
+test('the campaign Worker restores a falling beast on the ground and never spends the same hit twice',{timeout:120000},async t=>{
+ let {submit,client}=await simulationWorker(t,disk('sabana714-d2-before-hyena-paid-crop-raid'));
+ const read=async(steps=1)=>JSON.parse((await submit({...step,seconds:.05,steps})).snapshot);
+ let state,animal;
+ for(let i=0;i<1200&&!animal;i++){
+  state=await read(2);
+  animal=state.raid?.animals.find(a=>['walking','attacking'].includes(a.status));
+ }
+ assert(animal);
+ const attack=await submit({kind:'castAttack',id:'guard-before-reload',targetId:animal.id,x:animal.x,z:animal.z});
+ assert.equal(attack.value,true);
+ assert.equal(attack.events.filter(e=>e.type==='GuardianMagicHit').length,1);
+ const id=animal.id;
+ for(let i=0;i<70&&!animal.magicDown;i++){
+  state=await read();
+  animal=state.raid.animals.find(a=>a.id===id);
+ }
+ assert.equal(animal.magicDown.phase,'falling');
+ const checkpoint=await submit({kind:'snapshot',nativeAuthorityCheckpoint:true,physicsCheckpoint:'encoded'});
+ const saved=prepareWorkerCheckpoint(checkpoint,{slotId:state.slotId,policy:{nativeAuthority:true,physics:true},savedAt:1});
+ assert(saved.saved&&saved.state.workerPhysicsCheckpoint);
+ assert.equal(saved.state.workerNativeAuthorityCheckpoint.workerLifecycle,1);
+ client.dispose();
+ ({submit,client}=await simulationWorker(t,JSON.stringify(saved.state)));
+ const start=await submit({kind:'snapshot'});
+ const restored=JSON.parse(start.snapshot).raid.animals.find(a=>a.id===id);
+ assert.equal(restored.magicDown.phase,'recovering');
+ assert.deepEqual([restored.magicHealth,restored.hitsRemaining,restored.x,restored.z],
+  [animal.magicHealth,animal.hitsRemaining,animal.x,animal.z]);
+ let next=restored;
+ for(let i=0;i<40&&(next.magicDown||next.x===animal.x&&next.z===animal.z);i++){
+  const result=await submit({...step,seconds:.05,steps:5});
+  assert(!result.events.some(e=>e.type==='GuardianMagicHit'));
+  next=JSON.parse(result.snapshot).raid.animals.find(a=>a.id===id);
+  assert.equal(next.magicHealth,animal.magicHealth);
+ }
+ assert(!next.magicDown);
+ assert(next.x!==animal.x||next.z!==animal.z);
+});
+
 async function paidDelivery(t,count){
  const {submit,snapshot,client}=await simulationWorker(t,disk('sabana714-d3-before-paid-harvest'));
  await submit({kind:'setNavigationView',view:savedNativeAuthorityOptions(snapshot).navigationView});

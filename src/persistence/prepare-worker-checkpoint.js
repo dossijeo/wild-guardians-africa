@@ -61,7 +61,7 @@ export function prepareWorkerCheckpoint(result,{slotId,policy,savedAt}){
  if(physical&&checkpoint?.shiftReturns)throw Error('Shift returns cannot store beast physics');
  const shifts=checkpoint?.shiftReturns?declareShiftReturns(state,checkpoint.shiftReturns):[];
  if(checkpoint?.cropWave){
-  if(physical)throw Error('Native crop wave does not persist beast physics');
+  if(!!physical!==checkpoint.cropWave.actors.some(a=>a.mode==='grounded'))throw Error('Unmatched saved Guardian impact');
   validateNativeCropWaveCheckpoint(checkpoint.cropWave,state);
  }
  for(const w of shifts)delete w.nativeRouteAdmission;

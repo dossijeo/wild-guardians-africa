@@ -2404,12 +2404,20 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     return wasm.nav_animal_restore_retreat_request(numericId(animal.id),wasm.nav_intent_session(),body,
       exit.x,exit.z,animal.motionPhase,animal.heading)===1;
   };
-  const declareColdAnimalWave=(state,rows)=>{
+  const declareColdAnimalWave=(state,rows,onGrounded)=>{
     if(state!==owningState||coldAnimalWave||!wasm.nav_animal_cold_cohort_declare||!wasm.nav_animal_cold_cohort_input||
-       !nativeShelteredPressureWave(state))throw Error('Native saved crop wave requires a fresh cohort');
+       !(nativeShelteredPressureWave(state)||rows.some(r=>r.mode==='grounded')))throw Error('Native saved crop wave requires a fresh cohort');
     syncBoundaryTime();
     const sessionId=wasm.nav_intent_session(),waiting=[],raidSpawnSequence=savedNativeWaveBirth(state)?.sequence??0;
     for(const {animal,body,mode} of rows){
+      if(mode==='grounded'){
+        const actor=numericId(animal.id),retreat=animal.magicHealth===0,exit=retreat?animal.exit??animal.spawn:null;
+        const revocation=wasm.nav_animal_restore_guardian_body(sessionId,actor,body,animal.motionPhase,
+          animal.status==='entering'?1:0,retreat?1:0,exit?.x??0,exit?.z??0);
+        if(!revocation)throw Error('Saved Guardian body unavailable');
+        onGrounded(animal,{session:sessionId,actor,body,revocation,retreat});
+        continue;
+      }
       if(mode!=='waiting')continue;
       const origin=savedNativeWaveWait(state,animal);
       if(!origin||origin.event!==raidSpawnSequence||
@@ -2424,7 +2432,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     if(wasm.nav_animal_cold_cohort_declare(sessionId,rows.length,raidSpawnSequence)!==1)
       throw Error('Native saved crop wave body census rejected');
     for(const {animal,body,mode,pace} of rows){
-      if(mode==='waiting')continue;
+      if(mode==='waiting'||mode==='grounded')continue;
       const accepted=mode==='retreat'?requestRestoredAnimalRetreat(state,animal,body):
         mode==='strike'?requestRestoredAnimalStrike(state,animal,body,null,null,pace):requestNativeAnimalCropRoute(state,animal,body,{pace});
       if(!accepted)throw Error(`Native saved crop wave ${mode} rejected for ${animal.id}`);

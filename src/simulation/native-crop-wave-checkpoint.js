@@ -1,5 +1,5 @@
 import {operational} from './rules.js';
-import {waveCropPaceSite,nativeCropRouteSubject,nativeRetreatSubject,nativeShelteredPendingPressureWave,nativeShelteredPressureWave,nativeWaveApproachRetirement,nativeWaveWaitRetreatWitness,savedRaidStrike} from './raids.js';
+import {nativeShelteredCropRaid,waveCropPaceSite,nativeCropRouteSubject,nativeRetreatSubject,nativeShelteredPendingPressureWave,nativeShelteredPressureWave,nativeWaveApproachRetirement,nativeWaveWaitRetreatWitness,savedRaidStrike} from './raids.js';
 
 import {waveCropPaceCuts,cropLossOrigin,pressureWaveBirth as savedNativeWaveBirth,waveEventSequence as eventSequence} from './raid-wave-profile.js';
 export {savedNativeWaveBirth};
@@ -65,7 +65,8 @@ export const waveWithoutActiveCenter=state=>!state.structures.some(operational);
 // Older wave saves did not distinguish pacing sites. When one lease keeps an
 // earlier site, persist every crop's site so omission cannot change its speed.
 export function nativeCropWaveCheckpoint(state,pendingRetreats=new Set(),acquired,paceByActor){
- if(!nativeShelteredPressureWave(state)||!Number.isFinite(state.elapsed)||state.elapsed<0)return null;
+ const grounded=state.raid?.animals.find(a=>a.magicDown);
+ if(!(nativeShelteredPressureWave(state)||grounded&&nativeShelteredCropRaid(state,grounded))||!Number.isFinite(state.elapsed)||state.elapsed<0)return null;
  const {raid}=state,actors=[],ids=new Set(),targets=new Set(),attacks=new Set();
  if(raid.pendingWavePlan){
   const lastActorId=raid.animals.at(-1).id;
@@ -86,6 +87,13 @@ export function nativeCropWaveCheckpoint(state,pendingRetreats=new Set(),acquire
   if(animal.status==='gone')continue;
   if(centerCollapsed&&animal.status!=='retreating')return null;
   if(!Number.isFinite(animal.radius)||animal.radius<=0||animal.radius>2||animal.approachShieldId)return null;
+  if(animal.magicDown){
+   if(!animal.magicImpact||animal.magicImpact.health!==animal.magicHealth||animal.targetId!==null||animal.reservation!==null||
+      ![animal.x,animal.z,animal.heading,animal.motionPhase].every(Number.isFinite)||
+      !(animal.magicHealth===0?animal.status==='retreating':animal.magicHealth>0&&['walking','entering'].includes(animal.status)))return null;
+   actors.push({id,mode:'grounded'});
+   continue;
+  }
   if(animal.status==='waiting'){
    if(!savedNativeWaveWait(state,animal))return null;
    actors.push({id,mode:'waiting'});
@@ -138,7 +146,7 @@ export function nativeCropWaveCheckpoint(state,pendingRetreats=new Set(),acquire
 // Store only the acquisition order, never identifiers of expired native
 // leases. Pending bodies remain present but do not get a head start on reload.
 function validateAcquiredWave(actors,acquired,nextPending){
- const eligible=new Set(actors.filter(a=>a.mode!=='waiting').map(a=>a.id));
+ const eligible=new Set(actors.filter(a=>a.mode!=='waiting'&&a.mode!=='grounded').map(a=>a.id));
  if(!Array.isArray(acquired)||acquired.length>eligible.size||new Set(acquired).size!==acquired.length)
   throw TypeError('Invalid acquired wave members');
  if(acquired.some(id=>!eligible.delete(id)))throw Error('Native crop wave checkpoint has another source');
@@ -153,7 +161,7 @@ export function validateNativeCropWaveCheckpoint(value,state=null){
  if(![1,2,3,4,5,6].includes(version)||typeof raidId!=='string'||!raidId||!Number.isFinite(at)||at<0||
     !Array.isArray(actors)||(version===3?actors.length!==0:!actors.length)||actors.length>64||new Set(actors.map(row=>row?.id)).size!==actors.length||
     actors.some(row=>!actorId(row?.id)||
-      !['approach','strike','retreat','waiting'].includes(row.mode)||(row.mode==='strike'?
+      !['approach','strike','retreat','waiting','grounded'].includes(row.mode)||(row.mode==='strike'?
        !Number.isSafeInteger(row.attackId)||row.attackId<=0:row.attackId!==undefined)))
   throw TypeError('Invalid native crop wave checkpoint');
  if(version===3?(!Number.isSafeInteger(nextWaveIndex)||nextWaveIndex<1||!actorId(lastActorId)):

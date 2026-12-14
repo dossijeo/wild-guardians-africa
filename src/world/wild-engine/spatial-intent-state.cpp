@@ -1016,6 +1016,10 @@ static bool coldAnimalCohortReady(const IntentState& s){
  if(!homeReturnCensus(s,s.liveAnimalWaveEvent,0,&s.coldAnimalBodies))return false;
  for(const auto& [actor,id]:s.coldAnimalBodies){
   const auto found=s.activeIntents.find(actor);
+  if(const auto* grounded=s.guardianSource(actor)){
+   if(found!=s.activeIntents.end()||grounded->body!=id)return false;
+   continue;
+  }
   const auto wait=s.animalWaveWaits.find(actor);
   if(wait!=s.animalWaveWaits.end()){
    if(found!=s.activeIntents.end()||wait->second.body!=id||!animalWaveWaitBodyCurrent(s,wait->second))return false;
@@ -4882,6 +4886,24 @@ EMSCRIPTEN_KEEPALIVE const double* nav_intent_route_execution_ptr(){return state
 static bool restoredAnimalStrikeCurrent(const IntentState&,const ActiveIntent&,bool);
 // Pair the imported intents and bodies before any member declares resources.
 // The initial clock commit consumes this scope once every member is pending.
+// A saved fall has already spent the hit. Register its resting body directly
+// with the same owner used while the animal gets back up during live play.
+EMSCRIPTEN_KEEPALIVE double nav_animal_restore_guardian_body(double session,double actor,double body,double phase,
+    int entering,int retreat,double x,double z){
+ auto& s=state();SpatialBodyView disc;
+ if(session!=double(s.session)||!integer(actor)||!integer(body)||!std::isfinite(phase)||phase<0||
+    (entering!=0&&entering!=1)||(retreat!=0&&retreat!=1)||!coordinate(x)||!coordinate(z)||
+    s.causalClock||s.executionEnabled||s.proposalOpen||s.barrierProposal.pending||s.worldMutationPreview||
+    !s.animalBirthBodies.empty()||!s.coldAnimalBodies.empty()||!s.liveAnimalWaveBodies.empty()||
+    s.activeIntents.count(uint64_t(actor))||s.animalWaveWaits.count(uint64_t(actor))||s.guardianSource(uint64_t(actor))||
+    !spatialReadBody(uint64_t(body),disc)||disc.kind!=1||disc.flags!=1||!(disc.r>0&&disc.r<=2))return 0;
+ std::optional<std::array<double,2>> exit;
+ if(retreat)exit=std::array<double,2>{x,z};
+ ActiveIntent restored{};restored.actor=uint64_t(actor);restored.animal=true;restored.state=PlanningState::Cancelled;
+ const auto sequence=emitIntentChange(s,restored);
+ s.guardianInterrupts.emplace(uint64_t(actor),GuardianApproachInterrupt{uint64_t(actor),uint64_t(body),sequence,phase,disc.r,entering==1,exit});
+ return double(sequence);
+}
 EMSCRIPTEN_KEEPALIVE double* nav_animal_cold_cohort_input(){return state().coldAnimalBodyInput.data();}
 EMSCRIPTEN_KEEPALIVE int nav_animal_cold_cohort_declare(double session,int count,double birth){
  auto& s=state();
@@ -4897,6 +4919,10 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_cold_cohort_declare(double session,int count
   if(!integer(actor)||!integer(id))return -1;
   if(!owners.emplace(uint64_t(actor),uint64_t(id)).second||!bodies.insert(uint64_t(id)).second)return -2;
   const auto found=s.activeIntents.find(uint64_t(actor));
+  if(const auto* grounded=s.guardianSource(uint64_t(actor))){
+   if(found!=s.activeIntents.end()||grounded->body!=id)return -2;
+   continue;
+  }
   const auto wait=s.animalWaveWaits.find(uint64_t(actor));
   if(wait!=s.animalWaveWaits.end()){
    if(found!=s.activeIntents.end()||wait->second.body!=id||wait->second.event!=birth||
@@ -4937,6 +4963,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_cold_cohort_declare(double session,int count
  }
  if((!birth&&count!=spatial_body_count())||!homeReturnCensus(s,uint64_t(birth),0,&owners))return -2;
  for(const auto& [id,wait]:s.animalWaveWaits)if(!owners.count(id))return -2;
+ for(const auto& [id,hit]:s.guardianInterrupts)if(!owners.count(id))return -2;
  s.coldAnimalBodies=std::move(owners);
  s.liveAnimalWaveEvent=uint64_t(birth);
  return 1;

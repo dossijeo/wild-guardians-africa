@@ -93,6 +93,24 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
   await gpu.ready;
   const first=await runtime.start();
   runtime.observeSceneMotion(port1,{workers:!!campaign||workerWorld||shield==='civil'});
+  if(actor?.magicDown){
+   const {id,magicHealth}=actor;
+   const paused=await runtime.submit({kind:'pause',reason:'menu'});
+   await until(async()=>{
+    const p=await inspect();
+    return p.draw?.elapsed===paused.elapsed&&p.actors?.visible&&p.actors.physicalApplied>0;
+   });
+   const before=latest;
+   await runtime.submit({kind:'resume',reason:'menu'});
+   await until(async()=>{
+    const p=await inspect();
+    return p.draw?.elapsed>paused.elapsed&&p.actors?.visible&&p.observedBindings>0;
+   });
+   const current=state.raid.animals.find(a=>a.id===id);
+   if(current.magicDown||current.magicHealth!==magicHealth||events.some(e=>e.type==='GuardianMagicHit')||
+      latest.gpuErrors||errors.length)throw Error('Invalid restored fall '+JSON.stringify({current,events,errors}));
+   return {id,magicHealth,before,after:latest,errors};
+  }
   if(carry){
    const paused=await runtime.submit({kind:'pause',reason:'menu'});
    const id=state.workers[0].crateId;

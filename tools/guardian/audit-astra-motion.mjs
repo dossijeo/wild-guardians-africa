@@ -14,6 +14,23 @@ const estuary=process.argv.includes('--estuary-crop'),shield=process.argv.includ
 const campaign=process.argv.includes('--evacuation')?'evacuation':process.argv.includes('--campaign');
 const fixture=carry?'desierto-carry-moving-gate':campaign==='evacuation'?'sabana712-cargo-evacuation':campaign?'sabana712-wave-awakening':civil||shield==='civil'?'sabana714-d3-before-paid-harvest':shield===true?'sabana714-d2-before-hyena-paid-crop-raid':estuary?'manglares712-estuary-crop-gate':task==='water'?'manglares712-mid-water':task==='harvest'?'sabana714-mid-harvest':workerWorld||workerRoute?'manglares712-civil-farm-palisade':barriers?'desierto712-two-crops-prehire':'gran-rio712-pressure-center-strike';
 let snapshot=gunzipSync(readFileSync('tests/fixtures/'+fixture+'.json.gz')).toString();
+if(process.argv.includes('--grounded')){
+ const {openCampaignWorker}=await import('./campaign-worker.mjs');
+ const {savedNativeAuthorityOptions}=await import('../../src/simulation/native-authority-checkpoint.js');
+ const {prepareWorkerCheckpoint}=await import('../../src/persistence/prepare-worker-checkpoint.js');
+ const raw=gunzipSync(readFileSync('tests/fixtures/sabana714-d2-before-hyena-paid-crop-raid.json.gz')).toString();
+ const {submit,client}=await openCampaignWorker(savedNativeAuthorityOptions(raw));
+ try{
+  let animal;
+  const step={kind:'advance',seconds:.05,steps:2,nightFastForward:false};
+  for(let i=0;i<1200&&!animal;i++)animal=JSON.parse((await submit(step)).snapshot).raid?.animals.find(a=>a.status==='walking');
+  if(!animal||!(await submit({kind:'castAttack',id:'ground',targetId:animal.id,x:animal.x,z:animal.z})).value)throw Error('Missing attack');
+  for(let i=0;i<70&&!animal.magicDown;i++)animal=JSON.parse((await submit(step)).snapshot).raid.animals.find(a=>a.id===animal.id);
+  if(animal.magicDown?.phase!=='falling')throw Error('Missing fall');
+  const cut=await submit({kind:'snapshot',nativeAuthorityCheckpoint:true,physicsCheckpoint:'encoded'});
+  snapshot=JSON.stringify(prepareWorkerCheckpoint(cut,{slotId:JSON.parse(raw).slotId,policy:{nativeAuthority:true,physics:true},savedAt:1}).state);
+ }finally{client.dispose();}
+}
 if(carry){
  const initial=JSON.parse(snapshot);
  initial.dayPlan={at:initial.time+.65,done:false,group:['warthog']};
@@ -29,7 +46,7 @@ try{
  page.on('pageerror',e=>console.error(e.message));
  page.on('console',e=>{if(e.type()==='error')console.error(e.text().slice(0,600));});
  await page.goto(server.resolvedUrls.local[0]+'probe.html');
- const result=campaign||shield||estuary||workerWorld||barriers||process.argv.includes('--world')?await page.evaluate(async ({snapshot,carry,campaign,barriers,workerWorld,task,rejoin,stallWorld,estuary,shield})=>{
+ const result=campaign||shield||estuary||workerWorld||barriers||process.argv.includes('--grounded')||process.argv.includes('--world')?await page.evaluate(async ({snapshot,carry,campaign,barriers,workerWorld,task,rejoin,stallWorld,estuary,shield})=>{
   const {auditObservedWorld}=await import('/tests/browser/observed-world.js');
   return Promise.race([auditObservedWorld(snapshot,{carry,campaign,barriers,workerWorld,task,rejoin,stallWorld,estuary,shield}),new Promise((_,reject)=>setTimeout(()=>reject(Error('Observed world timeout')),campaign==='evacuation'?480000:campaign?240000:150000))]);
  },{snapshot,carry,campaign,barriers,workerWorld,task,estuary,shield,rejoin:process.argv.includes('--rejoin'),stallWorld:process.argv.includes('--stall-world')}):hosted?await page.evaluate(async ({snapshot,stallWorld})=>{

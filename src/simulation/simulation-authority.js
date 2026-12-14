@@ -195,7 +195,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
   const nativeGateOwners=game.structures.filter(isActiveGateMechanism);
   const savedWorkerLifecycle=savedCheckpoint?.workerLifecycle;
   if(savedWorkerLifecycle!==undefined&&(savedWorkerLifecycle!==1||![3,4].includes(savedCheckpoint.version)||
-    !nativeWorkerLifecycle||nativeBootstrap?.version!==savedCheckpoint.version||restoringPhysics))
+    !nativeWorkerLifecycle||nativeBootstrap?.version!==savedCheckpoint.version||restoringPhysics&&!savedCheckpoint.cropWave))
    throw Error('Invalid native worker lifecycle restoration');
   const encounterAtLoad=!!savedEncounter&&nativeEncounter;
   const savedRefuge=savedCheckpoint?.refugeReturn;
@@ -252,9 +252,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
   const savedGateCollapse=savedFlight?.gateCollapseSite??(savedGateCenter?.gate.status==='collapsing'?savedGateCenter:null)??
     (savedPalisadeSuccessor?.target?savedPalisadeSuccessor:null);
   const savedRaidAnimal=savedRaidRoute??savedStrike;
+  const guardianImpacts=new Map(),guardianExits=new WeakMap();
   const coldCropWave=savedCheckpoint?.cropWave;
   if(coldCropWave!==undefined){
-   if(savedWorkerLifecycle!==1||savedEncounter||savedFlightMarker!==undefined||savedRefuge!==undefined||restoringPhysics)
+   if(savedWorkerLifecycle!==1||savedEncounter||savedFlightMarker!==undefined||savedRefuge!==undefined||restoringPhysics!==coldCropWave.actors.some(a=>a.mode==='grounded'))
     throw Error('Saved native crop wave requires a native worker lifecycle checkpoint');
    validateNativeCropWaveCheckpoint(coldCropWave,game);
   }
@@ -443,7 +444,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
      const animal=actors.get(id);
      return {animal,body:publishAnimalBody(animal),mode,pace,acquired:coldCropWave.acquired?.includes(id)};
     });
-    planner.declareColdAnimalWave(game,cohort);
+    planner.declareColdAnimalWave(game,cohort,(animal,interrupted)=>{
+     if(!guardianSubject(game,animal))throw Error('Unsupported saved Guardian target');
+     guardianImpacts.set(animal,{animal,interrupted,impact:animal.magicImpact,remaining:animal.hitsRemaining,terminalPhase:animal.motionPhase});
+    });
    }else for(const animal of legacyCropWave?savedCropWave:[]){
     if(!planner.requestNativeAnimalCropRoute(game,animal,publishAnimalBody(animal)))
      throw Error(`Saved native crop request rejected for ${animal.id}`);
@@ -1103,7 +1107,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
     installNativeProduction();
    }finally{if(nativeBodies!==bodies)bodies.dispose();}
   }
-  const guardianImpacts=new Map(),guardianExits=new WeakMap();
+
   let guardianShieldExit=null,reservedLanding=null;
   function soleGuardianImpact(){
    return game.raid?.animals.length===1?guardianImpacts.get(game.raid.animals[0]):null;
@@ -5498,7 +5502,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
     if(expected.version===4&&JSON.stringify(session.capturePolygonOwners())!==JSON.stringify(sortSpatialPolygonOwners(expected.polygonOwners)))throw Error('Native bootstrap polygon owner reconstruction mismatch');
     return true;
    },
-   async enableBeastPhysics(actorId,{actorIds=undefined,structureTemplates=null,allowEmpty=false,checkpoint=null,shareSpeciesClips=false,shareSpeciesRigs=false,shareAdmissionSource=false}={}){if(closed||physics||physicsInitializing)throw Error('Worker physics unavailable');physicsInitializing=true;try{const {createWorkerBeastPhysics}=await import('./worker-beast-physics.js');const driver=await createWorkerBeastPhysics(game,nav,{actorId,actorIds,structureTemplates,allowEmpty,checkpoint,shareSpeciesClips,shareSpeciesRigs,shareAdmissionSource});if(closed){driver.dispose();throw Error('Simulation authority closed during physics initialization');}physics=driver;}finally{physicsInitializing=false;}},
+   async enableBeastPhysics(actorId,{actorIds=undefined,structureTemplates=null,allowEmpty=false,checkpoint=null,shareSpeciesClips=false,shareSpeciesRigs=false,shareAdmissionSource=false}={}){if(closed||physics||physicsInitializing)throw Error('Worker physics unavailable');physicsInitializing=true;try{const {createWorkerBeastPhysics}=await import('./worker-beast-physics.js');const driver=await createWorkerBeastPhysics(game,nav,{actorId,actorIds,structureTemplates,allowEmpty,checkpoint,shareSpeciesClips,shareSpeciesRigs,shareAdmissionSource});if(closed){driver.dispose();throw Error('Simulation authority closed during physics initialization');}physics=driver;if(checkpoint&&nativeWorkerLifecycle)restoringPhysics=false;}finally{physicsInitializing=false;}},
    async prepareBeastAttack(command){if(closed||physicsInitializing||!physics)throw Error('Worker physics unavailable');if(!command||command.kind!=='castAttack'||command.sequence!==sequence+1||typeof command.id!=='string'||!command.id||typeof command.targetId!=='string'||!command.targetId||!Number.isFinite(command.x)||!Number.isFinite(command.z))throw TypeError('Invalid attack command');if(game.commandIds.includes(command.id)||Object.hasOwn(game.ledger.entries,command.id)||spellRejection(command,'attack'))return false;if(!physics.supports(command.targetId)){physicsInitializing=true;try{return await physics.admit(command.targetId);}finally{physicsInitializing=false;}}return false;},
    execute(command){
     if(encounterFlightCut?.loss&&command.kind!=='snapshot')throw Error('Encounter flight awaits Draw recovery');
@@ -6528,9 +6532,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
        (strikeSource.mode===3&&strike.attackId==='attack-'+strikeSource.strike.attackId||
        strike===savedStrike&&strikeSource.mode===5&&strike.attackId==='attack-'+strikeSource.restore.attackId);
      let cropWave=null;
-     if(captureNativeCheckpoint&&game.raid?.animals===activeCropWave&&civilShieldPhysicsAvailable()){
+     if(captureNativeCheckpoint&&game.raid&&(game.raid.animals===activeCropWave&&civilShieldPhysicsAvailable()||physical&&guardianImpacts.size)){
        const pendingRetreats=new Set(),acquired=[],paceByActor=new Map(),centerCollapsed=waveWithoutActiveCenter(game);
        const current=game.raid.animals.every(animal=>{
+         if(animal.magicDown)return nativeGuardianImpactCurrent(game,animal);
          if(animal.status==='gone')return nativeBodies.id(animal.id)===undefined&&!planner.nativeAnimalCropState(animal.id);
          const motion=planner.nativeAnimalCropState(animal.id);
          if(!centerCollapsed&&motion&&motion.purpose===undefined)
@@ -6551,7 +6556,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
            centerCollapsed||game.raid.pendingWavePlan?undefined:restoringWave?savedWaveOrder.slice():
             acquired.sort((a,b)=>a.ticket-b.ticket).map(row=>row.id),paceByActor);
        if(cropWave?.version>=4){
-         const pending=new Set(cropWave.actors.filter(a=>a.mode!=='waiting').map(a=>a.id));
+         const pending=new Set(cropWave.actors.filter(a=>a.mode!=='waiting'&&a.mode!=='grounded').map(a=>a.id));
          for(const id of cropWave.acquired)pending.delete(id);
          if(pending.size>1){
            const turn=restoringWave?coldCropWave.nextPending:nativeProduction.pendingAnimalTurn(pending);
