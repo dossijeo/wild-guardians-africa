@@ -1606,3 +1606,15 @@ La campaña desde cero, con el candidato anterior a fa3baa36d, completó diez no
 - SHA-256 standalone `0dc6db4f366c7d691a371f19252fbfc74e129217a78c0f574ffbfc876c2eb1b1`, pthread `5518a973c6152674d58ce034ffdf49ad17601032155eed7d3fb4559cee107ff2`. Cargador sin cambios.
 - La reanudación diagnóstica desde la noche 11 llegó a 14 noches y 213 impactos acumulados antes de una derrota económica. No acredita cien noches. Se mantienen aparte el ataque contra un cuerpo en espera y el Escudo que invade varias reservas de centro.
 - Regresión 111/111 con Node 20.19 y concurrencia 2 en `tests/shield-placement-collision.test.js`, `tests/native-shield-authority.test.js`, `tests/native-civil-shield-expiry.test.js`, `tests/native-raid-shield-expiry.test.js`, `tests/native-raid-shield-reroute.test.js`, `tests/guardian-native-interruption.test.js`, `tests/guardian-campaign-player.test.js`, `tests/native-simulation-without-draw.test.js`.
+
+### W76. Interrumpir una aproximación detenida
+
+Terra atacó al animal 4091 en t6547,289 mientras esperaba ante el Escudo, antes de que recuperara una aproximación. Game admitía el golpe y el siguiente paso de 20 ms fallaba. El disco seguía vivo pero la reserva había sido revocada. La autoridad buscaba únicamente la trayectoria ejecutable o una solicitud pendiente.
+
+`interruptibleAnimalApproach` recupera también la fuente detenida. El mismo `nav_animal_guardian_interrupt_request` contrasta el cuerpo, la sesión, la secuencia de origen, la marcha y, si está parado, el polígono y la vigencia de la parada. Una petición vieja sin el polígono no tiene autorización para interrumpir esa fuente. En ambos estados `retainGuardianInterruption` entrega la física al mismo cuerpo. No se asigna un corredor ficticio ni se espera a Draw.
+
+La prueba «Guardian interrupts an animal waiting for Shield access» falla sobre W75. Exige inmovilidad previa, objetivo válido, baja de la reserva de Game, un impacto adicional, avance de 20 ms y final íntegro de la incursión. Pasa con WASM standalone y pthread, sin simular confirmaciones. Paquete nuevo con los tres indicadores de WebGPU Worker en NVIDIA, Continuar desde t4620 y guardado t4633,552 sin errores. Este último es un control de integración. El golpe en espera corresponde al recorrido del Worker en CPU.
+
+SHA-256 standalone `6357b6a69b1a01b84164155003e768dc3e891d275f1bf6388a0d553881b4258a`, pthread `ef204d4c742c30d230b4d8c08d4f1c6e257efacb9d05a4dbf94c99a9899a637b`, cargador `84e48b2b5ae711f3e9cc23b5b4dfce88435c508e7be6efb661fa1118fbd32032`. El cambio del cargador es el argumento de polígono.
+
+Regresión 52/52, Node 20.19 con concurrencia 2 en `tests/guardian-native-interruption.test.js`, `tests/guardian-campaign-player.test.js`, `tests/native-raid-shield-reroute.test.js`.

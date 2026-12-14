@@ -801,7 +801,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_crop_state(double actor){
   const auto& h=*intent.stoppedShieldCrop;const auto& p=h.stop;const auto& q=*h.routeSource;
   if(!stoppedShieldCropCurrent(s,intent,h))return -1;
   s.animalCropState={1,4,actor,double(q.body),double(q.target),double(q.center),q.centerX,q.centerZ,
-   q.radius,p.x,p.z,p.yaw,p.phase,0,0,0,s.effectiveTime,q.targetX,q.targetZ,0};
+   q.radius,p.x,p.z,p.yaw,p.phase,0,double(p.running),0,s.effectiveTime,q.targetX,q.targetZ,double(q.sequence)};
   return 4;
  }
  if(!intent.animal||intent.slot>=s.routeSlots.size())return 0;

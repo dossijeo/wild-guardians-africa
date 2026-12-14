@@ -365,8 +365,9 @@ for(const continued of [false,true])test('casting Shield over pending and moving
 
 for(const [fixture,hits,count,x,z,continueAttacking] of [
  ['sabana712-wave-delayed-shield',8,2,84.5,13.5,false],
- ['sabana712-wave-shield-entry',2,6,83,16.5,true]
-])test('Shield reroutes approaches to exterior crops without granting protection in '+fixture,async t=>{
+ ['sabana712-wave-shield-entry',2,6,83,16.5,true],
+ ['sabana712-wave-shield-entry',2,6,83,16.5,'interrupt']
+])test(continueAttacking==='interrupt'?'Guardian interrupts an animal waiting for Shield access':'Shield reroutes approaches to exterior crops without granting protection in '+fixture,async t=>{
  const p=await player(t,read(fixture));
  const step={kind:'advance',seconds:.1,steps:10,nightFastForward:true};
  for(let i=0;i<30&&p.tracker.snapshot().attack.verified<hits;i++){
@@ -404,6 +405,25 @@ for(const [fixture,hits,count,x,z,continueAttacking] of [
  }
  assert.equal(covered.size,2);
  assert(displaced>0);
+ if(continueAttacking==='interrupt'){
+  assert.equal(waiting.size,1);
+  const [held]=waiting;
+  for(let i=0;i<2;i++)await p.run(step);
+  const a=p.state.raid.animals.find(b=>b.id===held.id);
+  assert.equal(a.targetId,held.targetId);
+  assert.equal(a.approachShieldId,null);
+  assert.equal(a.x,held.x);
+  assert.equal(a.z,held.z);
+  const hit=await p.run({kind:'castAttack',id:'hit-stationary',targetId:a.id,x:a.x,z:a.z});
+  assert.equal(hit.value,true,hit.rejection);
+  const stopped=p.state.raid.animals.find(b=>b.id===a.id);
+  assert.equal(stopped.targetId,null);
+  assert.equal(stopped.reservation,null);
+  assert(!p.state.raid.reservations[held.reservation]);
+  assert.equal(p.tracker.snapshot().attack.verified,hits+1);
+  waiting.delete(held);
+  await p.run({kind:'advance',seconds:.02,steps:1,nightFastForward:false});
+ }
  for(let i=0;i<260&&p.state.raid;i++){
   for(const actor of waiting){
    const current=p.state.raid.animals.find(b=>b.id===actor.id);

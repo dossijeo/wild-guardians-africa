@@ -1111,7 +1111,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
    const motion=animal.status==='attacking'?planner.nativeAnimalCropStrikeExecution(animal.id,{sharedCut:true}):
     planner.nativeAnimalCropRouteExecution(animal.id,{sharedCut:true,allowInitialTangent:true,allowArrivedApproach:true,
       wave:nativeShelteredPressureWave(game)});
-   const waiting=!motion&&animal.status!=='attacking'&&planner.nativePendingAnimalCrop(animal.id);
+   const waiting=!motion&&animal.status!=='attacking'&&planner.interruptibleAnimalApproach(animal.id);
    const source=motion||waiting;
    if(!source||source.bodyId!==nativeBodies.id(animal.id)||
       ['retreat','gate'].includes(source.binding?.reference.purpose??source.purpose))return false;

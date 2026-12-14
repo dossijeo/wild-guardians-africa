@@ -932,6 +932,14 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
         slot:stop.slot,generation:stop.generation},routeTicket:stop.routeTicket}});
     return true;
   }
+  function interruptibleAnimalApproach(id){
+    const p=nativeAnimalCropState(id);
+    if(p?.mode!==4)return pendingAnimalCropReference(p);
+    const stop=issuedShieldCropStops.get(p.actor);
+    if(!stop||stop.bodyId!==p.body||stop.targetId!==p.target||!p.requestSequence)return null;
+    return {nativeSession:wasm.nav_intent_session(),actorId:p.actor,bodyId:p.body,requestSequence:p.requestSequence,
+      stoppedPolygon:stop.polygonId,yaw:p.yaw,phase:p.phase,running:p.running};
+  }
   function pendingAnimalCropReference(p){
     if(!p||p.mode!==1&&p.mode!==5)return null;
     const shieldCropRequest=shieldCropRequests.get(p.actor);
@@ -7155,7 +7163,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     if(animal.magicHealth===0&&(!Number.isFinite(exit?.x)||!Number.isFinite(exit?.z)))return null;
     const successor=[exit?1:0,exit?.x??0,exit?.z??0];
     const revocation=!reference?
-      wasm.nav_animal_guardian_interrupt_request(nativeSession,actorId,bodyId,motion.requestSequence,animal.status==='entering'?1:0,...successor):
+      wasm.nav_animal_guardian_interrupt_request(nativeSession,actorId,bodyId,motion.requestSequence,(motion.running??(animal.status==='entering'))?1:0,...successor,motion.stoppedPolygon??0):
       reference.kind===27?
       wasm.nav_animal_guardian_interrupt_strike(nativeSession,actorId,bodyId,ticket,attackId,...successor):
       wasm.nav_animal_guardian_interrupt(nativeSession,actorId,bodyId,slot,generation,assignmentSequence,motion.running?1:0,...successor);
@@ -7599,7 +7607,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     startNativeTaskSettlementAfterGpuQuiescence,nativeTaskSettlementBinding,nativeTaskSettlementBindings,nativeSettledWorkerExecution,prepareNativeTaskSettlementProposal,captureNativeTaskSettlementProposal,revalidateNativeTaskSettlementProposal,cancelNativeTaskSettlementProposal,
     nativeTaskConsequenceBinding,nativeDeliveryExecution,restoredDeliveryRequestReference,declareRestoredDeliveries,startNativeTaskConsequenceAfterGpuQuiescence,prepareNativeTaskConsequenceProposal,captureNativeTaskConsequenceProposal,revalidateNativeTaskConsequenceProposal,cancelNativeTaskConsequenceProposal,
     projectRouteProgress,processEventBoundary,requestReroute,
-    registerAttackIntent,requestNativeCenterBirth,requestNativeCropBirth,declareLiveAnimalWave,interruptNativeGuardianMotion,nativeGuardianApproachCurrent,nativePendingAnimalCrop:id=>id===undefined?readPendingAnimalCrop(false):pendingAnimalCropReference(nativeAnimalCropState(id)),requestNativeGuardianRetreat,
+    registerAttackIntent,requestNativeCenterBirth,requestNativeCropBirth,declareLiveAnimalWave,interruptNativeGuardianMotion,nativeGuardianApproachCurrent,interruptibleAnimalApproach,nativePendingAnimalCrop:id=>id===undefined?readPendingAnimalCrop(false):pendingAnimalCropReference(nativeAnimalCropState(id)),requestNativeGuardianRetreat,
     requestNativeGuardianApproach,requestNativeCenterAfterCrop,sweptCarryFlightApproach,planAttackCrop,planAttackWall,replanAttackRoute,
     nativeWaveApproachHeld,pendingNativeWaveApproach,claimNativeWaveApproach,nativeWaveCollapseNeedsFlush,projectNativeWaveRetreatStops,
     nativeAnimalWaveWait,acceptNativeAnimalWaveWaitCrop,requestNativeWaveWaitRetreat,requestNativeWaveStructure,
@@ -9172,6 +9180,7 @@ export function createEventDrivenTaskPlanner(session,{presentation='draw',qualif
       return interrupted;
     },
     nativeGuardianApproachCurrent:bridge.nativeGuardianApproachCurrent,
+    interruptibleAnimalApproach:bridge.interruptibleAnimalApproach,
     nativePendingAnimalCrop:bridge.nativePendingAnimalCrop,
     nativePendingGateCenterSuccessor:bridge.nativePendingGateCenterSuccessor,
     nativePendingStrikeSuccessor:bridge.nativePendingStrikeSuccessor,
