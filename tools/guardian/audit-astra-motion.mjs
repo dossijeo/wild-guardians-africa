@@ -11,9 +11,9 @@ const task=process.argv.includes('--water-world')?'water':process.argv.includes(
 const carry=process.argv.includes('--carry-raid');
 const contact=process.argv.includes('--contact')||process.argv.includes('--contact-gate');
 const workerWorld=contact||carry||!!task||process.argv.includes('--worker-world');
-const estuary=process.argv.includes('--estuary-crop'),shield=process.argv.includes('--divert-shield')?'divert':process.argv.includes('--wave-shield')?'wave':process.argv.includes('--civil-shield')?'civil':process.argv.includes('--shield');
+const singleRaid=process.argv.includes('--two-gates')?'gates':process.argv.includes('--estuary-crop')?'estuary':false,shield=process.argv.includes('--divert-shield')?'divert':process.argv.includes('--wave-shield')?'wave':process.argv.includes('--civil-shield')?'civil':process.argv.includes('--shield');
 const campaign=process.argv.includes('--after-shift')?'shift':process.argv.includes('--evacuation')?'evacuation':process.argv.includes('--campaign');
-const fixture=barriers==='slope'?'sabana714-d1-two-paid-workers-before-home':carry?'desierto-carry-moving-gate':campaign==='shift'?'sabana712-after-shift':campaign==='evacuation'?'sabana712-cargo-evacuation':campaign?'sabana712-wave-awakening':civil||shield==='civil'?'sabana714-d3-before-paid-harvest':shield===true?'sabana714-d2-before-hyena-paid-crop-raid':estuary?'manglares712-estuary-crop-gate':task==='water'?'manglares712-mid-water':task==='harvest'?'sabana714-mid-harvest':workerWorld||workerRoute?'manglares712-civil-farm-palisade':barriers?'desierto712-two-crops-prehire':'gran-rio712-pressure-center-strike';
+const fixture=singleRaid==='gates'?'gran-rio712-two-gates-before-first-night':barriers==='slope'?'sabana714-d1-two-paid-workers-before-home':carry?'desierto-carry-moving-gate':campaign==='shift'?'sabana712-after-shift':campaign==='evacuation'?'sabana712-cargo-evacuation':campaign?'sabana712-wave-awakening':civil||shield==='civil'?'sabana714-d3-before-paid-harvest':shield===true?'sabana714-d2-before-hyena-paid-crop-raid':singleRaid?'manglares712-estuary-crop-gate':task==='water'?'manglares712-mid-water':task==='harvest'?'sabana714-mid-harvest':workerWorld||workerRoute?'manglares712-civil-farm-palisade':barriers?'desierto712-two-crops-prehire':'gran-rio712-pressure-center-strike';
 let snapshot=gunzipSync(readFileSync('tests/fixtures/'+fixture+'.json.gz')).toString();
 if(process.argv.includes('--grounded')){
  const {openCampaignWorker}=await import('./campaign-worker.mjs');
@@ -80,10 +80,10 @@ try{
  page.on('pageerror',e=>console.error(e.message));
  page.on('console',e=>{if(e.type()==='error')console.error(e.text().slice(0,600));});
  await page.goto(server.resolvedUrls.local[0]+'probe.html');
- const result=campaign||shield||estuary||workerWorld||barriers||process.argv.includes('--grounded')||process.argv.includes('--world')?await page.evaluate(async ({snapshot,carry,campaign,barriers,workerWorld,contact,task,rejoin,stallWorld,estuary,shield})=>{
+ const result=campaign||shield||singleRaid||workerWorld||barriers||process.argv.includes('--grounded')||process.argv.includes('--world')?await page.evaluate(async ({snapshot,carry,campaign,barriers,workerWorld,contact,task,rejoin,stallWorld,singleRaid,shield})=>{
   const {auditObservedWorld}=await import('/tests/browser/observed-world.js');
-  return Promise.race([auditObservedWorld(snapshot,{carry,campaign,barriers,workerWorld,contact,task,rejoin,stallWorld,estuary,shield}),new Promise((_,reject)=>setTimeout(()=>reject(Error('Observed world timeout')),typeof campaign==='string'?480000:campaign?240000:150000))]);
- },{snapshot,carry,campaign,barriers,workerWorld,contact,task,estuary,shield,rejoin:process.argv.includes('--rejoin'),stallWorld:process.argv.includes('--stall-world')}):hosted?await page.evaluate(async ({snapshot,stallWorld})=>{
+  return Promise.race([auditObservedWorld(snapshot,{carry,campaign,barriers,workerWorld,contact,task,rejoin,stallWorld,singleRaid,shield}),new Promise((_,reject)=>setTimeout(()=>reject(Error('Observed world timeout')),typeof campaign==='string'?480000:campaign?240000:150000))]);
+ },{snapshot,carry,campaign,barriers,workerWorld,contact,task,singleRaid,shield,rejoin:process.argv.includes('--rejoin'),stallWorld:process.argv.includes('--stall-world')}):hosted?await page.evaluate(async ({snapshot,stallWorld})=>{
   const {auditHostedMotion}=await import('/tests/browser/hosted-animal-motion.js');
   return auditHostedMotion(snapshot,{stallWorld});
  },{snapshot,stallWorld:process.argv.includes('--stall-world')}):civil?await page.evaluate(async snapshot=>{

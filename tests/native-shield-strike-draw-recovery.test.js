@@ -85,6 +85,7 @@ for(const {cut,restore=false} of [{cut:'before READY'},{cut:'before READY',resto
     return pending;
    };
    const tick=async(seconds=.05,steps=2)=>{
+    await untilProduction(f,()=>f.authority.nativeIntentProductionStatus().phase==='idle');
     const value=await settle(f.command({kind:'advance',seconds,steps,nightFastForward:true}));
     for(const key of value.residency?.missing??[])f.command({kind:'addChunk',key});
     rig?.update(JSON.parse(value.snapshot));

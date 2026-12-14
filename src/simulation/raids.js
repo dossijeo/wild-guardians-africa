@@ -1349,7 +1349,8 @@ function nativeShelteredWaveProfile(state){
  const {raid,structures,workers}=state;
  // A crop has a reference center. Each structural route owns its actual
  // target. A moving leaf also needs its clock and crossing reservations.
- const sheltered=(raid?.daytime===false&&raid.pressureFacts?.introductory===false||raid?.daytime===true&&!raid.pressureFacts&&raid.waves===undefined)&&
+ const sheltered=typeof raid?.daytime==='boolean'&&(raid.waves===undefined?raid.pressureFacts===undefined:
+   !raid.daytime&&typeof raid.pressureFacts?.introductory==='boolean')&&
    structures[0]?.kind==='center'&&
    structures.every(s=>s.kind==='center'&&['intact','collapsing','ruined'].includes(s.status)||s.kind==='wall'&&s.status!=='collapsing'&&
      (!s.gate||isFixedGate(s)||nativeGateModelId(s.material)&&s.gateOpen>=0&&s.gateOpen<=1))&&
@@ -1594,7 +1595,6 @@ export function nativeWaveCenterCollapseImpact(state,center){
   const hit=nativeCenterCollapseImpact(state,animal,center,{ruined:center.status==='ruined'});
   if(hit&&state.structures.some(operational))return hit;
   if(animal.hitApplied&&hit?.attackId===animal.attackId&&
-     !(animal.hitsRemaining>1&&activeCrops(state.plants).some(crop=>canAttackCrop(state,crop)))&&
      nativePressureWaveMembers(state.raid).every(peer=>{
        if(peer===animal||peer.status==='gone'||peer.hitsRemaining===0)return true;
        if(waveCenterApproach(state,peer,center,hit.simulationTime)||unspentWaveWaitAtSpawn(state,peer)||
@@ -1784,50 +1784,13 @@ function intactBarrierSite(state,animal,target){
 export function nativeWaveBarrierPurpose(state,animal,target){
  if(!intactBarrierSite(state,animal,target)||!nativeShelteredPressureWave(state)||!state.raid.animals.includes(animal))return null;
  if(!target.gate)return 'wall';
- return nativeGateModelId(target.material)&&target.gateOpen===0?'gate':null;
+ return nativeGateModelId(target.material)&&(target.gateOpen===0||animal.targetId===target.id&&target.gateOpen===1)?'gate':null;
 }
 export function nativeShelteredSolidWallTarget(state,animal,target){
  if(!intactBarrierSite(state,animal,target)||target.gate)return false;
  if(nativeShelteredPressureWave(state)&&state.raid.animals.includes(animal))return true;
  return target.material==='empalizada'&&state.workers.every(shelteredWorker)&&
    (nativeShelteredPalisadeRaid(state,animal)||nativePalisadeGateImpact(state,animal)!==null);
-}
-// Forecast only the next dependency. Game selects again at the actual
-// impact. No speculative state or reservations escape this calculation.
-export function nativeBarrierApproachAvailable(state,animal,target,point,nav){
- if(target?.kind!=='wall'||!(target.gate?nativeShelteredPalisadeBirthTarget(state,animal,target):
-      nativeShelteredSolidWallTarget(state,animal,target))||!point||
-    !Number.isSafeInteger(animal.hitsRemaining)||animal.hitsRemaining<1)return false;
- if(centerSurvivesStrikes(target,animal,animal.hitsRemaining-1))return true;
- const collapsed={...target};
- let remaining=animal.hitsRemaining;
- while(remaining>1&&collapsed.status==='intact'){
-   if(!hitStructure(collapsed,animalStructureDamage(animal),state.elapsed,state))return false;
-   remaining--;
- }
- if(collapsed.status==='intact')return true;
- if(collapsed.status!=='collapsing')return false;
- const atAttack={...animal,status:'walking',targetId:null,reservation:null,
-   x:Math.fround(point.x),z:Math.fround(point.z),hitsRemaining:remaining};
- const reservations={...state.raid.reservations};
- if(reservations[animal.reservation]===animal.id)delete reservations[animal.reservation];
- const projected={...state,structures:state.structures.map(w=>w===target?collapsed:w),
-   raid:{...state.raid,animals:state.raid.animals.map(a=>a===animal?atAttack:a),reservations}};
- const next=targetForImpl(projected,atAttack,nav,null,{skipConnectivityDemand:true});
- const destination=next?.target,path=next?.approach?.path;
- if(!path?.length||!next.approach.point||next.native||next.shieldId||destination?.kind!=='wall'||
-    destination.material!=='empalizada'||destination.id===target.id||!centerSurvivesStrikes(destination,animal,0))return false;
- if(!target.gate&&!destination.gate)return nativeShelteredSolidWallTarget(state,animal,destination);
- // A gate removal commits during the approach. A fixed neighbor can
- // retain a strike, but a moving mechanism cannot lose its sweep early.
- if(destination.gate)return !target.gate&&destination.gateOpen===0&&
-   Math.hypot(next.approach.point.x-atAttack.x,next.approach.point.z-atAttack.z)>(WALL_COLLAPSE_SECONDS+.02)*APPROACH_SPEED;
- let distance=0,from=point;
- for(const to of path){
-   distance+=Math.hypot(Math.fround(to.x)-Math.fround(from.x),Math.fround(to.z)-Math.fround(from.z));
-   from=to;
- }
- return distance>(WALL_COLLAPSE_SECONDS+.02)*APPROACH_SPEED;
 }
 export function nativePalisadeApproachAfterSolidWall(state,animal){
  const target=state.structures.find(s=>s.id===animal?.targetId&&s.kind==='wall'&&s.material==='empalizada'&&s.status==='intact'&&
@@ -2111,7 +2074,11 @@ export function nativeCropRouteSubject(state,animal,flightWorker=null,native=nul
    return {target,center,purpose:barrierPurpose};
  }
  const pace=wave&&native&&waveCropPaceSite(state,native);
- if(wave&&native&&native.purpose===undefined&&!pace)return null;
+ // A Shield contact describes the spell, not an acquired corridor.
+ // Validate the site of a supplied route. For a contact without a
+ // route, use the same operational center as the target selector.
+ if(wave&&native&&native.purpose===undefined&&!pace&&
+    (native.center!==undefined||native.centerId!==undefined||!native.shieldContact))return null;
  if(!target&&pace&&native.mode===3&&!native.shieldPolygon){
    const lost=waveStrikeAfterCropLoss(state,animal,native.strike);
    if(lost)return {target:lost,center:pace};

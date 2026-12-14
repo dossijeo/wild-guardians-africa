@@ -3291,7 +3291,10 @@ static uint64_t waveGateMechanism(const IntentState& s,uint64_t id){
     gateMotionEnd(leaf)<=s.effectiveTime&&gateOpening(leaf,s.effectiveTime)==0?leaf.mechanism:0;
 }
 static bool waveGateOwner(const IntentState& s,const NativeAnimalRouteRequest& q){
-  return q.attackGateMechanism&&waveGateMechanism(s,q.attackGate)==q.attackGateMechanism&&
+  // A finished strike keeps its owner after making the gate collapse.
+  // Only selection of a new target requires an intact, closed gate.
+  const auto gate=s.gates.find(q.attackGate);
+  return q.attackGateMechanism&&gate!=s.gates.end()&&gate->second.mechanism==q.attackGateMechanism&&
     (coldAnimalBodyMatches(s,q.actor,q.body)||liveAnimalWaveBody(s,q.actor,q.body))&&
     allWorkersSheltered(s);
 }

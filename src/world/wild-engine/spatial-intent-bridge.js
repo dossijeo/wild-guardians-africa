@@ -7143,7 +7143,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
       }
     }
   };
-  const requestNativeCenterBirth=(state,animal,selection,body,pair=null,canStartGate=null)=>{
+  const requestNativeCenterBirth=(state,animal,selection,body,pair=null)=>{
     const {target,approach}=selection;
     const sheltered=!pair&&target===state.structures[0]&&(nativeDesertShelteredCenterRaid(state,animal)||
       nativeShelteredNightCenterTarget(state,animal,target));
@@ -7165,7 +7165,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
       // service samples must be tried before installing an unsafe endpoint.
       const plan=pair?wasm.nav_animal_plan_flight_gate:wasm.nav_animal_plan_sheltered_gate_birth;
       const owners=pair?[pair.birth.workerActor,pair.birth.sourceSequence]:[numericId(nativeShelterWitness(state).id)];
-      const declare=(point,count)=>canStartGate&&!canStartGate(point)?-6:plan?.(wasm.nav_intent_session(),numericId(animal.id),
+      const declare=(point,count)=>plan?.(wasm.nav_intent_session(),numericId(animal.id),
         gate.gateId,gate.mechanism,pair?.paceCenter??numericId(state.structures[0].id),body,
         count,point.x,point.z,animal.heading??0,animal.motionPhase??0,...owners);
       const initial=declare(approach.point,approach.path.length);
@@ -9245,15 +9245,10 @@ export function createEventDrivenTaskPlanner(session,{presentation='draw',qualif
       pendingAttackRoutes.delete(numericId(args[1].id));
       return result;
     },
-    requestNativeCenterBirth:(state,animal,selection,body,canStartGate=null)=>{
-      if(!bridge.requestNativeCenterBirth(state,animal,selection,body,null,canStartGate))return false;
+    requestNativeCenterBirth:(state,animal,selection,body)=>{
+      if(!bridge.requestNativeCenterBirth(state,animal,selection,body))return false;
       pendingNativeChanges=true;
       return true;
-    },
-    requestNativeCropBirth:(state,animal,selection,body)=>{
-      const requested=bridge.requestNativeCropBirth(state,animal,selection,body);
-      if(requested)pendingNativeChanges=true;
-      return requested;
     },
     interruptNativeGuardianMotion(animal,motion){
       const interrupted=bridge.interruptNativeGuardianMotion(animal,motion);

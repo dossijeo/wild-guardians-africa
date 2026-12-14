@@ -16,14 +16,14 @@ export function hasRaidFootprint(animal){
 }
 export function nativePressureWaveMembers(raid){
  const {animals,waves,waveIndex=0}=raid??{};
- // A daytime group is a single batch. Its quota is rolled at spawn,
- // without a night plan, pressure recipe or future waves.
- if(raid?.daytime===true&&waves===undefined&&raid.pressureFacts===undefined&&waveIndex===0&&!raid.pendingWavePlan&&
+ // Daytime raids and saves predating pressure plans carry one batch.
+ // Both draw the budget from the species instead of a planned row.
+ if(typeof raid?.daytime==='boolean'&&waves===undefined&&raid.pressureFacts===undefined&&waveIndex===0&&!raid.pendingWavePlan&&
     Array.isArray(animals)&&animals.length>0&&animals.length<=ACTIVE_WAVE_LIMIT&&animals.every(hasRaidFootprint))return animals;
  if(!Array.isArray(waves)||!waves.length||!Array.isArray(animals)||!animals.length||
     !Number.isSafeInteger(waveIndex)||waveIndex<0||waveIndex>=waves.length||
     waves.some(wave=>!Array.isArray(wave)||!wave.length||wave.length>ACTIVE_WAVE_LIMIT||wave.some(a=>!raidFootprintRadius(a?.species))))return null;
- if(waves.length===1&&(animals.length===1||raid.pendingWavePlan))return null;
+ if(waves.length===1&&raid.pendingWavePlan)return null;
  // Only the present wave occupies slots. Prior members are retained as
  // history and must already have left under their original identity.
  let first=0;
@@ -185,7 +185,7 @@ function sameDamage(a,b){
  return a===b||!!a&&!!b&&Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>a[k]===b[k]);
 }
 
-function daytimeQuota(source,animal){
+function speciesQuota(source,animal){
  const spec=animalSpec(animal.species);
  return source.hitsRemaining>=spec.hit_budget_min&&source.hitsRemaining<=spec.hit_budget_max&&
    source.damageProfile===undefined&&animal.damageProfile===undefined;
@@ -206,7 +206,7 @@ export function pressureWaveBirth(state){
   const source=members[i];
   if(!source||source.id!==animal.id||byId.has(source.id)||source.species!==animal.species||
      (plan?source.hitsRemaining!==plan[i].hits||!sameDamage(source.damageProfile,plan[i].damageProfile):
-      !daytimeQuota(source,animal))||
+      !speciesQuota(source,animal))||
      !Number.isSafeInteger(source.hitsRemaining)||!Number.isSafeInteger(animal.hitsRemaining)||
      animal.hitsRemaining<0||source.hitsRemaining<animal.hitsRemaining||
      ['x','z'].some(key=>!Number.isFinite(source.spawn?.[key])||!Number.isFinite(source.exit?.[key])||

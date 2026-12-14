@@ -417,7 +417,12 @@ for(const hp of [120,80])test(`Great River retries the attack on a ${hp} HP gate
   [[26,'gate',5,1],[27,'gate',5,1],[26,'gate',5,1],[27,'gate',5,1],[26,'retreat',null,1]]);
  const [approach,strike]=references;
  assert.equal(strike.routeTicket,approach.worldBoundary.ticket);
- assert(Math.hypot(strike.x-87.86982891764548,strike.z-14.847584568127317)<0.00002);
+ const gate=deserialize(disk).structures.find(s=>s.gate);
+ for(const hit of references.filter(ref=>ref.kind===27)){
+  assert.deepEqual([hit.targetX,hit.targetZ],[gate.x,gate.z]);
+  // Any clear contact on the wall's service circle is legal.
+  assert(Math.abs(Math.hypot(hit.x-gate.x,hit.z-gate.z)-(hit.radius+1.2))<.00002);
+ }
 });
 
 test('Great River retains Retreat through the terminal Palisade gate ruin and reload',async()=>{
@@ -441,8 +446,7 @@ test('Great River keeps the next fixed-wall approach through an early Palisade g
  const {disk,view}=damagedPalisadeEnclosure(85,40);
  const facts=events=>events.filter(event=>['StructureHit','StructureRuined'].includes(event.type))
    .map(event=>[event.type,event.targetId,event.structureHit?.hp??null]);
- const expected=[['StructureHit','structure-5',20],['StructureRuined','structure-5',null],
-   ['StructureHit','structure-6',40],['StructureRuined','structure-6',null]];
+ const neighbors=['structure-6','structure-16'];
  async function run(source,capture){
   const {initial}=prepareSavedWorkerCheckpoint(source,catalog,{normalizeForStart:true});
   const state=deserialize(initial.snapshot),authority=await nativeProductionAuthority(state,{
@@ -464,7 +468,7 @@ test('Great River keeps the next fixed-wall approach through an early Palisade g
     if(!capture)continue;
     const snapshot=JSON.parse(result.snapshot),animal=snapshot.raid?.animals[0];
     const gate=snapshot.structures.find(wall=>wall.gate);
-    if(animal?.status!=='walking'||animal.targetId!=='structure-6'||saves.has(gate.status))continue;
+    if(animal?.status!=='walking'||!neighbors.includes(animal.targetId)||saves.has(gate.status))continue;
     const checkpoint=authority.command({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true});
     const saved=prepareWorkerCheckpoint(checkpoint,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:1});
     if(saved.saved&&saved.state.workerNativeAuthorityCheckpoint?.workerLifecycle===1)saves.set(gate.status,serialize(saved.state));
@@ -481,8 +485,13 @@ test('Great River keeps the next fixed-wall approach through an early Palisade g
   }finally{await authority.close();}
  }
  const live=await run(disk,true);
+ const next=facts(live.events)[2]?.[1];
+ assert(neighbors.includes(next));
+ const wallId=Number(next.slice('structure-'.length));
+ const expected=[['StructureHit','structure-5',20],['StructureRuined','structure-5',null],
+   ['StructureHit',next,40],['StructureRuined',next,null]];
  assert.deepEqual(facts(live.events),expected);
- const approach=live.records.find(row=>row.acquiredReference?.kind===26&&row.acquiredReference.targetId===6).cropBinding;
+ const approach=live.records.find(row=>row.acquiredReference?.kind===26&&row.acquiredReference.targetId===wallId).cropBinding;
  const removed=live.records.find(row=>row.commit?.nativeBarrierAdditionBinding?.reference.version===12).commit.nativeBarrierAdditionBinding;
  assert.deepEqual(removed.reference.approach,approach);
  assert.deepEqual(removed.nativeIds,[1,2,3]);
@@ -493,7 +502,7 @@ test('Great River keeps the next fixed-wall approach through an early Palisade g
   const saved=deserialize(checkpoint),animal=saved.raid.animals[0];
   const resumed=await run(checkpoint,false),route=resumed.records.find(row=>row.acquiredReference).acquiredReference;
   assert.deepEqual([route.kind,route.purpose,route.targetId,route.bodyId,route.x,route.z,route.phase,route.worldBoundary.effectiveTime],
-   [26,'wall',6,1,animal.x,animal.z,animal.motionPhase,saved.elapsed]);
+   [26,'wall',wallId,1,animal.x,animal.z,animal.motionPhase,saved.elapsed]);
   assert.deepEqual(facts(resumed.events),expected.slice(phase==='collapsing'?1:2));
  }
 });

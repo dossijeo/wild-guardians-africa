@@ -268,7 +268,11 @@ for(const gate of [false,true])test('estuary raid adds terrain during a crop app
    assert(plots.includes(selected));
    assert.equal(current.raid.reservations[animal.reservation],animal.id);
   }
-  for(const key of result.residency.missing){
+  // With the batched route planner the approach can fit in the original
+  // nine chunks. Stream an adjacent camera region during that approach.
+  const chunks=new Set(result.residency.missing);
+  if(animal&&!regions.size)chunks.add('2,2');
+  for(const key of chunks){
    const add=await submit({kind:'addChunk',key});
    assert.equal(add.value,true);
    assert.equal(add.elapsed,result.elapsed);
@@ -771,6 +775,49 @@ test('a change of direction at a shield preserves the pending crop and the four 
   if(!resumed.spells.length&&!resumed.raid?.animals.some(a=>a.magicDown)){cleared=true;break;}
  }
  assert(cleared);
+});
+
+for(const [peer,legacy] of [[false,false],[true,false],[false,true]])test('the first raid attacks its chosen palisade '+(legacy?'from a pre-pressure plan':peer?'with an unrelated closed gate':'with no other gate'),{timeout:90000},async t=>{
+ const source=disk(peer?'gran-rio712-two-gates-before-first-night':'gran-rio712-direct-palisade-before-night');
+ const initial=JSON.parse(source);
+ if(legacy)for(const key of ['pressureVersion','pressureFacts','waves','actors'])delete initial.nightPlan[key];
+ const text=JSON.stringify(initial),gates=initial.structures.filter(s=>s.gate),[target,other]=gates;
+ assert.equal(gates.length,peer?2:1);
+ assert.equal(target.hp,120);
+ if(peer)assert.deepEqual(initial.ledger.entries['second-gate'],{n:'-10',d:'1'});
+ const hits=new Set();
+ let worker=await simulationWorker(t,text),saved=false;
+ for(let i=0;i<80;i++){
+  const out=await worker.submit({...step,steps:16});
+  for(const key of out.residency?.missing??[])await worker.submit({kind:'addChunk',key});
+  const state=JSON.parse(out.snapshot);
+  if(other){
+   const untouched=state.structures.find(s=>s.id===other.id);
+   assert.equal(untouched.gateOpen,0);
+   assert.equal(untouched.hp,other.hp);
+  }
+  for(const event of out.events)if(event.type==='AnimalLogicalHit'){
+   assert.equal(event.targetId,target.id);
+   assert(event.attackId&&!hits.has(event.attackId));
+   hits.add(event.attackId);
+  }
+  assert.equal(state.structures.find(s=>s.id===target.id).hp,120-20*hits.size);
+  if(!saved&&hits.size===1){
+   const cut=await worker.submit({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true});
+   const checkpoint=prepareWorkerCheckpoint(cut,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:1});
+   assert(checkpoint.saved,checkpoint.reason);
+   worker.client.dispose();
+   worker=await simulationWorker(t,JSON.stringify(checkpoint.state));
+   saved=true;
+  }
+  if(out.events.some(e=>e.type==='RaidEnded')){
+   assert(saved);
+   assert.equal(hits.size,2);
+   assert.equal(state.structures[0].hp,initial.structures[0].hp);
+   return;
+  }
+ }
+ assert.fail('raid did not end');
 });
 
 test('a gate rests on its posts on gently sloping ground outside the village',{timeout:60000},async t=>{

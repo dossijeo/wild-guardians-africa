@@ -4,13 +4,13 @@ import {createConfirmedStateReceiver} from '../../src/simulation/confirmed-state
 import {deserializeConfirmedState} from '../../src/simulation/confirmed-live-state.js';
 import {savedNativeAuthorityOptions} from '../../src/simulation/native-authority-checkpoint.js';
 
-export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=false,contact=false,carry=false,task=null,campaign=false,rejoin=false,stallWorld=false,estuary=false,shield=false}={}){
+export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=false,contact=false,carry=false,task=null,campaign=false,rejoin=false,stallWorld=false,singleRaid=false,shield=false}={}){
  const session='observed-world',state=deserializeConfirmedState(snapshot);
  const divert=shield==='divert',wave=shield==='wave'||divert;
  const errors=[],events=[],report=e=>errors.push(String(e?.message??e));
  const {port1,port2}=new MessageChannel(),canvas=document.createElement('canvas');
  canvas.width=512;canvas.height=384;document.body.appendChild(canvas);
- const actor=state.raid?.animals.find(a=>a.magicDown)??(campaign?state.structures[0]:workerWorld?state.workers[0]:barriers==='slope'?{x:110,z:20}:barriers?{x:99,z:-9}:wave?state.structures[0]:shield==='civil'?state.plants.find(p=>p.alive):estuary||shield?state.plants.at(-1):state.raid.animals[0]),camera={x:actor.x+7,y:12,z:actor.z+12,targetX:actor.x,targetY:0,targetZ:actor.z};
+ const actor=state.raid?.animals.find(a=>a.magicDown)??(campaign?state.structures[0]:workerWorld?state.workers[0]:barriers==='slope'?{x:110,z:20}:barriers?{x:99,z:-9}:wave?state.structures[0]:shield==='civil'?state.plants.find(p=>p.alive):singleRaid||shield?state.plants.at(-1):state.raid.animals[0]),camera={x:actor.x+7,y:12,z:actor.z+12,targetX:actor.x,targetY:0,targetZ:actor.z};
  if(barriers==='slope')Object.assign(camera,{y:18,targetY:9.5});
  let losing=false,replacement=null;
  const loss=[];
@@ -392,8 +392,8 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
     throw Error('Unexpected shield outcome '+JSON.stringify({errors,hits}));
    return {cast:cast.elapsed,active,[divert?'unprotected':'absorbed']:hits.map(e=>e.simulationTime),after,replacement,final:latest,errors};
   }
-  const actorCount=estuary?1:state.raid.animals.length;
-  await until(()=>state.elapsed>=first.elapsed+.4&&(!estuary||state.raid?.animals.length===actorCount));
+  const actorCount=singleRaid?1:state.raid.animals.length;
+  await until(()=>state.elapsed>=first.elapsed+.4&&(!singleRaid||state.raid?.animals.length===actorCount));
   const pause=await runtime.submit({kind:'pause',reason:'menu'});
   await until(async()=>{
    const p=await inspect();
@@ -446,10 +446,15 @@ export async function auditObservedWorld(snapshot,{barriers=false,workerWorld=fa
   });
   const hits=events.filter(e=>e.type==='AnimalLogicalHit').length;
   const targets=events.filter(e=>e.type==='AnimalLogicalHit').map(e=>e.targetId);
-  if(estuary&&(!state.plants.some(p=>p.id===targets[0]&&!p.alive)||targets[1]!==state.structures[0].id||
+  if(singleRaid==='gates'){
+   const [target,peer]=state.structures.filter(s=>s.gate);
+   if(targets.some(id=>id!==target.id)||target.hp!==80||peer.hp!==60||peer.gateOpen!==0||state.structures[0].hp!==600||
+      new Set(events.filter(e=>e.type==='AnimalLogicalHit').map(e=>e.attackId)).size!==2)
+    throw Error('Incorrect gate attack '+JSON.stringify(targets));
+  }else if(singleRaid&&(!state.plants.some(p=>p.id===targets[0]&&!p.alive)||targets[1]!==state.structures[0].id||
       state.structures[0].hp!==580||state.structures[1].hp!==120))throw Error('Incorrect raid outcomes '+JSON.stringify(targets));
-  if(errors.length||hits!==(estuary?2:8)||latest.gpuErrors||events.filter(e=>e.type==='RaidEnded').length!==1)
+  if(errors.length||hits!==(singleRaid?2:8)||latest.gpuErrors||events.filter(e=>e.type==='RaidEnded').length!==1)
    throw Error('Invalid observed world '+JSON.stringify({errors,hits,latest}));
-  return {held,moving,...(estuary?{targets}:{}),...(catchup?{catchup}:{}),...(replacement?{replacement}:{}),final:latest,end:stopped.elapsed,hits,errors};
+  return {held,moving,...(singleRaid?{targets}:{}),...(catchup?{catchup}:{}),...(replacement?{replacement}:{}),final:latest,end:stopped.elapsed,hits,errors};
  }finally{runtime.dispose();gpu.dispose();bridge?.port2.close();}
 }
