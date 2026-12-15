@@ -1,11 +1,19 @@
 # A6 · Ampliación de arquitectura antes del relevo
 
+> **Criterio operativo actualizado (15 de diciembre de 2026):** consultar
+> [A6 · Alcance y cierre vigentes](A6-CIERRE-VIGENTE.md). Este documento prevalece sobre
+> los requisitos arquitectónicos y de aceptación anteriores que entren en
+> conflicto con él. Los registros históricos son evidencia, no una lista
+> acumulativa de obligaciones ni una orden de reactivar el objetivo.
+
 Gabriel amplió el encargo el 13 de diciembre. El [primer corte](A6-RELEVO-ASTRA.md)
 y [G1–G8](A6-ASTRA.md) siguen siendo evidencia de regresión. El relevo está
 aplazado. Referencia local y remota 5f4848ad9c8366d01bc7741d887eac3028c3e16f,
 13 modificaciones ajenas presentes, índice libre. Sin reactivar a Sol.
 
-## Criterio vigente de Gabriel · 13 de diciembre
+## Criterio de Gabriel · 13 de diciembre
+
+El criterio de esta fecha se conserva como antecedente. Su desarrollo operativo y las simplificaciones posteriores están en [A6 · Alcance y cierre vigentes](A6-CIERRE-VIGENTE.md).
 
 La equivalencia es funcional. El control decisivo es que las acciones sean legales,
 las cuotas y los costes se apliquen una sola vez, los contactos y las reservas
@@ -31,6 +39,8 @@ preparación gráfica retenida pueda detener el reloj de la partida.
 
 ## Inventario abierto
 
+Inventario histórico para diagnóstico, no listado obligatorio de cierre. La simplificación de portones y la persistencia lógica prevalecen sobre los requisitos detallados de abajo. No iniciar una nueva familia de variantes si no demuestra un bloqueo real de los hitos vigentes.
+
 | Área | Regla por demostrar y primer control |
 |---|---|
 | Interrupciones | El dueño de un cuerpo adquirido, su destino y el volumen del hechizo determinan si hay que detenerlo. Escudo en Gran Río, luego impacto del guardián y reanudación. Validar geometría, permiso, caducidad, recarga y pérdida de Draw. |
@@ -41,10 +51,10 @@ preparación gráfica retenida pueda detener el reloj de la partida.
 | Continuidad | Rastrear usos de legacy y dueño de la siguiente acción, incluidos programas simultáneos, disco, preparación y pérdida de dispositivo. Probar identidad, generación, reloj y acuses tardíos. |
 | Coste y cierre | Separar las esperas de Continuar de los costes de Draw. Contrastar el cierre público cuando vuelve la tarea civil en Gran Río. e-R3, e-R4 y f-R4 abiertos hasta completar la integración y sus recorridos físicos. |
 
-Se reservan para después de congelar cada mecanismo una intervención sobre
-otro suelo con distinto apoyo, un orden de llegada invertido con una
-reserva futura y una recarga con otra cuota restante durante un relevo.
-Si revelan otro fallo, sustituir la reserva después de corregir la causa.
+Las variantes de regresión ya documentadas se conservan. Congelar la
+selección de aceptación y corregir únicamente fallos que impidan cumplir el
+criterio vigente. No renovar reservas de pruebas indefinidamente ni ampliar
+el alcance por cada combinación descubierta.
 
 ## Interrupciones · Referencia de Escudo
 

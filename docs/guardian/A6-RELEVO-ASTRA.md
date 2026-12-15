@@ -1,5 +1,9 @@
 # A6 · Entrega de Astra para Sol
 
+> **Registro histórico.** El criterio operativo vigente es
+> [A6 · Alcance y cierre vigentes](A6-CIERRE-VIGENTE.md); los pendientes y las
+> restricciones de esta entrega no prevalecen sobre él.
+
 **Relevo aplazado por Gabriel.** [Ampliación activa de arquitectura](A6-ASTRA-AMPLIACION.md). El corte siguiente conserva los resultados de la primera intervención.
 
 Rama `codex/guardian-3d-animation`. Recibida de Sol en

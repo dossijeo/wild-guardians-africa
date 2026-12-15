@@ -1,5 +1,9 @@
 # A6 · Generalización y relevo
 
+> **Registro histórico.** El criterio operativo vigente es
+> [A6 · Alcance y cierre vigentes](A6-CIERRE-VIGENTE.md); los pendientes y las
+> restricciones de esta entrega no prevalecen sobre él.
+
 ## Estado a la entrega
 
 [Resumen de la rama y evidencia por familia](A6-RELEVO-ASTRA.md).

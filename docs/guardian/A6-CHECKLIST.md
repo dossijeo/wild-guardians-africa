@@ -1,5 +1,11 @@
 # Seguimiento de cierre de A6
 
+> **Criterio operativo actualizado (15 de diciembre de 2026):** consultar
+> [A6 · Alcance y cierre vigentes](A6-CIERRE-VIGENTE.md). Este documento prevalece sobre
+> los requisitos arquitectónicos y de aceptación anteriores que entren en
+> conflicto con él. Los registros históricos son evidencia, no una lista
+> acumulativa de obligaciones ni una orden de reactivar el objetivo.
+
 [Astra · entrega y siguientes pasos](A6-RELEVO-ASTRA.md) ·
 [Registro de G1–G8](A6-ASTRA.md). Incursiones ordinarias de los seis biomas,
 presión con defensas fijas, relevo de barreras, contacto y formato v12.
@@ -1253,6 +1259,12 @@ ejecutor protegido de producto. A6 incluye todas las intenciones y trabajadores.
 
 ## Vista de entrega y pendientes fijos
 
+**Alcance actualizado:** los estados siguientes son evidencia de la
+arquitectura anterior, no un porcentaje vigente de producto. Los cinco
+hitos de [cierre vigente](A6-CIERRE-VIGENTE.md#4-prioridad-y-validación-de-cierre)
+son los controles principales. En particular, los portones binarios
+sustituyen los requisitos de motores y poses intermedias.
+
 **Situación de producto:** las compilaciones de calificación seleccionan el perfil
 WebGPU de Worker y su ciclo nativo. Hay recorridos ordinarios desde «Continuar» con
 trabajadores, portones y oleadas que terminan con el mismo productor y Draw.
@@ -1307,6 +1319,11 @@ no el indicador principal de avance.
 
 ### Entregables de cierre: 5 cerrados, 3 pendientes
 
+Cinco cierres corresponden al alcance técnico histórico. Los tres pendientes
+conservan su ID y se evalúan según la regla funcional de la tabla actualizada,
+sin exigir la implementación antigua de los motores de puerta, paridad de
+trazas ni un compromiso del efecto físico condicionado al visor.
+
 Se mantienen estos IDs al avanzar. Algunos comparten
 dependencias con A6-01/02/06/07/08/09; no se cuentan otra vez como trabajo nuevo.
 
@@ -1314,12 +1331,12 @@ dependencias con A6-01/02/06/07/08/09; no se cuentan otra vez como trabajo nuevo
 |---|---|---|
 | **A6-04.e-R1** | **CERRADO — Mecanismo físico marco/hoja y apoyo 3D.** | Un estado nativo coherente define marco, hoja y apoyo para colisión y dibujo; validar los materiales móviles sin ignorar falsamente sus contactos propios. [Evidencia de las tres mallas reales WASM/WebGPU](performance/native-gate-mechanism-20261109.json). |
 | **A6-04.e-R2** | **CERRADO — Aperturas futuras, reservas y admisión de cruces.** | Autorizar una ruta completa a través de puertas que inicialmente no estén abriendo; reservar el intervalo, impedir cierre sobre el cruce e invalidar/reanudar por eventos. [Aceptación nativa integrada y reproducible](performance/native-gate-crossing-resume-20261109.json). |
-| **A6-04.e-R3** | Integración de puertas con entidades y ciclo de vida. | Usar esas decisiones en las intenciones pertinentes de la partida, con llegadas/consecuencias, cancelación, guardado/restauración y recuperación; sin dos ejecutores autoritativos. |
-| **A6-04.e-R4** | Aceptación de puertas con personajes reales. | Partida WASM/WebGPU con trabajadores y animales, respetando qué puede cruzar cada uno; obstáculos, esperas, pausa/velocidad, acciones, guardado y determinismo. No basta el triángulo. |
+| **A6-04.e-R3** | Integración funcional de puertas con entidades y ciclo de vida. | Partida real con puertas binarias, navegación, llegadas, consecuencias, cancelación y restauración lógica; sin ejecutores específicos ni dos autoridades. |
+| **A6-04.e-R4** | Aceptación integrada con personajes reales. | Campaña de cien noches con WASM/WebGPU Worker y Draw activos; comportamiento legal, progreso, guardado funcional y consecuencias únicas, sin paridad temporal exacta. |
 | **A6-04.f-R1** | **CERRADO — Frontera causal de tiempo y comandos.** | Simulación y dibujo aplican avances, pausa, velocidad y revocaciones en una frontera segura; no presentar movimiento que ya no puede autorizarse ni corregirlo mediante rebobinado. [Ejecución real WASM/WebGPU y tres bloqueos de preparación](performance/native-causal-clock-20261109.json). |
 | **A6-04.f-R2** | **CERRADO — Commit condicionado para las demás mutaciones.** | Extender la propuesta todavía no efectiva y su commit seguro a overlays, residencia, props y terreno, no solo al motor de puerta. [Seis casos WASM/WebGPU](performance/native-world-mutations-20261109.json). |
 | **A6-04.f-R3** | **CERRADO — Todos los consumidores, relevo y fallos.** | La seguridad cubre consumidores activos/temporales, sustitución de Workers, pérdida de dispositivo y canal perdido o silencioso; un ACK viejo no permite aplicar cambios. [Relevo real WASM/WebGPU](performance/native-control-lifecycle-20261113.json) y [alcance/registro nativo](migration-checkpoint-20261113.md#cierre-del-criterio-de-seguridad-f-r3). |
-| **A6-04.f-R4** | Aplicación gráfica de la misma mutación. | Recursos y dibujo representan el cambio físico coordinado; probarlo con personajes reales y preparación bloqueada, sin depender de publicaciones periódicas de posición JS. [Retirada de Zarzas con Idle adquirido](performance/native-solid-wall-removal-20261204.json). [Derrumbe automático con Idle adquirido](performance/native-solid-wall-ruin-20261204.json) y [con Task14 en marcha](performance/native-solid-wall-ruin-task14-20261204.json). [Caducidad de Escudo tras perder Draw antes de READY con Strike27 protegido](performance/native-shield-expiry-before-ready-20261207.json). |
+| **A6-04.f-R4** | Presentación desacoplada de las mutaciones. | La simulación progresa con la preparación gráfica retenida o el dispositivo perdido, y Draw se reconstruye desde el estado vigente sin condicionar el efecto lógico ni duplicarlo. Evidencia histórica: [Retirada de Zarzas con Idle adquirido](performance/native-solid-wall-removal-20261204.json). [Derrumbe automático con Idle adquirido](performance/native-solid-wall-ruin-20261204.json) y [con Task14 en marcha](performance/native-solid-wall-ruin-task14-20261204.json). [Caducidad de Escudo tras perder Draw antes de READY con Strike27 protegido](performance/native-shield-expiry-before-ready-20261207.json). |
 
 Al perder Draw antes de adquirir el derrumbe automático de Zarzas, la autoridad
 conserva el muro en colapso y su huella. Game publica el prefijo ya avanzado y
@@ -2717,6 +2734,8 @@ si los hubiera, señalados expresamente. No añadir requisitos silenciosamente a
 esta lista ni presentar más pruebas aisladas como cierre del producto.
 
 ## Checklist principal y detalle técnico
+
+**Backlog y regresiones históricas.** No son nuevas puertas de aceptación. Evaluar cada punto solo si su causa afecta a un hito funcional o de rendimiento del [criterio vigente](A6-CIERRE-VIGENTE.md); no exigir posiciones, tiempos o poses exactas.
 
 - [ ] **A6-01 — Integración con gameplay.** Conectar ejecución nativa a entidades,
   llegadas, cambios de intención y fronteras de acción en la partida real, sin

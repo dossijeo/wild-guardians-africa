@@ -1,5 +1,11 @@
 # Objetivo activo: completar la migración integrada Wild Guardians
 
+> **Criterio operativo actualizado (15 de diciembre de 2026):** consultar
+> [A6 · Alcance y cierre vigentes](A6-CIERRE-VIGENTE.md). Este documento prevalece sobre
+> los requisitos arquitectónicos y de aceptación anteriores que entren en
+> conflicto con él. Los registros históricos son evidencia, no una lista
+> acumulativa de obligaciones ni una orden de reactivar el objetivo.
+
 **Relevo aplazado por Gabriel.** [Ampliación activa de arquitectura](A6-ASTRA-AMPLIACION.md). El corte siguiente conserva los resultados de la primera intervención.
 
 [Entrega de Astra para Sol](A6-RELEVO-ASTRA.md) y
@@ -1078,21 +1084,22 @@ f-R4 sigue parcial; quedan e-R3/e-R4/f-R4 y la aceptación integrada A/B/C.
 
 ## Objetivo y orden obligatorio
 
-Completar la migración del [plan integrado](integrated-gpu-migration-plan-20261104.md)
-en la rama actual, sin alterar `main`, las mecánicas ni los cambios locales ajenos.
-Trabajar autónomamente con commits pequeños y hacer push de cada commit terminado
-a `origin/codex/guardian-3d-animation`; resolver el siguiente bloqueo del
-camino crítico sin pedir autorización rutinaria entre hitos.
+Completar la migración en la rama actual sin alterar main ni los cambios
+ajenos. El [alcance y cierre vigentes](A6-CIERRE-VIGENTE.md) prevalece sobre el
+[plan integrado](integrated-gpu-migration-plan-20261104.md) y correcciones
+históricas en todo lo relativo a A6.
 
-1. **Infraestructura A completa y conectada**, con la
-   [corrección de movimiento por intenciones](intent-route-architecture-correction-20261108.md)
-   como contrato prevalente. No optimizar la reproducción histórica como sustituto
-   de planes completos autorizados. No retirar protecciones sin reemplazo.
-2. **Contenido B1–B7 completo**, sobre los mismos propietarios de A: mundo,
-   vegetación, economía/construcciones, personajes, guardián/combate, efectos y
-   flujo completo. No crear otros renderers, planificadores ni estados autoritativos.
-3. **Validación C1–C4 real**, funcional/determinista, visual/recursos,
-   desacoplamiento/fallos y costes estructurales CPU/GPU medidos por separado.
+1. Integrar la autoridad común del motor y el renderer WebGPU Worker/Draw en
+   una partida ordinaria; no reconstruir mecanismos ya funcionales.
+2. Completar el contenido y ciclo de juego sobre los mismos propietarios,
+   sin ejecutores específicos ni un renderer alternativo para cada caso.
+3. Aceptar mediante campaña integral con WebGPU activo, validación funcional
+   y métricas de rendimiento del producto. La equivalencia es funcional, no
+   determinista ni milimétrica.
+
+La reanudación del objetivo autónomo y cualquier relevo se mantienen bajo
+decisión de Gabriel. Al reanudar, resolver el camino crítico y hacer commits
+pequeños en la rama actual; no ampliar el alcance sin aprobación.
 
 ## Flujo de implementación arquitectónica
 
@@ -1107,34 +1114,25 @@ del usuario incorporada durante la continuación de f-R4.
 
 ## Condiciones de cierre
 
-- Las mutaciones normales conservan dispositivo, renderer y recursos gráficos
-  sin cambios; la preparación del delta precede al efecto físico. Un frame
-  rechazado con dispositivo sano no debe reconstruir toda la escena para perder
-  su bookkeeping de uploads. La reconstrucción de 3123 recursos del ensayo de
-  recuperación es evidencia de seguridad parcial, no cumplimiento de este punto.
+Aplicar únicamente el [criterio de cierre vigente](A6-CIERRE-VIGENTE.md).
+La simulación no aguarda a la presentación; el estado lógico autoriza efectos
+y el renderer se pone al día con la última información válida. No se exige
+preparar el delta gráfico antes del cambio físico, ni determinismo global.
 
-- Wild Engine es el único propietario de intenciones, navegación, vigencia,
-  conflictos, ejecución lógica y consecuencias; rutas completas como unidad.
-- A6 abarca todas las intenciones, incluidas las de los trabajadores, no solo
-  AttackCrops. La vertical AttackCrops es la primera prueba integrada, nunca el
-  criterio suficiente de cierre. Reloj, reservas, invalidación y ejecución deben
-  ser comunes; perfiles, velocidades, carga, puertas y fronteras de acción
-  conservan las reglas de cada intención. No crear un ejecutor por tarea ni
-  dejar la locomoción ordinaria de trabajadores en JS al declarar A6 cerrado.
-- Preparación gráfica separada de dibujo; GPU reproduce movimiento, orientación
-  y animación autorizados sin posiciones o validaciones periódicas desde JS.
-- Revocación oportuna independiente de cargas/compilaciones, aislamiento por
-  época/versión y política segura ante interrupciones de canal o preparación.
-- Aceptación A–F de la corrección: facóquero AttackCrops real con WASM/WebGPU,
-  muro, conflicto móvil anticipado, bloqueo real de preparación de 500 ms,
-  pausa/velocidad/acciones/guardado/device loss y contadores reales.
-- B sin funcionalidades esenciales solo QA; C con partidas y recursos reales,
-  campañas deterministas y evidencia reproducible. Una suite de contratos o un
-  build correctos no cierran infraestructura, contenido ni aceptación integrada.
-- Fallos preexistentes se reproducen y diagnostican; no se ocultan ni se cambian
-  fixtures/reglas para obtener resultados verdes artificiales.
+A6 abarca las intenciones ordinarias del juego, incluidas las de los
+trabajadores, con un mecanismo genérico y una sola autoridad por intención.
+Se acepta por legalidad, progreso, consecuencias únicas, campaña completa
+con WebGPU Worker/Draw activos, recuperación funcional y rendimiento medido
+sobre el producto. Las campañas sin visor, pruebas aisladas de WASM,
+comparaciones exactas de trazas y builds son evidencias parciales.
+
+Los portones y ragdolls adoptan la simplificación indicada en el criterio
+vigente. Conservar las reglas esenciales y no convertir las restricciones
+de la arquitectura antigua en requisitos adicionales de producto.
 
 ## Lista de trabajo persistente
+
+**Registro histórico:** los IDs se conservan para seguimiento, pero los pendientes se evalúan según [el cierre vigente](A6-CIERRE-VIGENTE.md), no por los criterios originales incompatibles.
 
 Seguimiento por IDs acordados: [checklist A6-01–A6-11](A6-CHECKLIST.md).
 La [vista de entrega y pendientes fijos](A6-CHECKLIST.md#vista-de-entrega-y-pendientes-fijos)
@@ -1287,12 +1285,14 @@ aceptación con personajes, sin publicaciones periódicas de posición JS.
 - [ ] B5 guardián/combate.
 - [ ] B6 efectos.
 - [ ] B7 flujo completo.
-- [ ] C1 funcionalidad/determinismo.
+- [ ] C1 funcionalidad integrada con WebGPU activo (criterio funcional, no determinismo exacto).
 - [ ] C2 paridad visual/recursos.
 - [ ] C3 desacoplamiento/fallos.
 - [ ] C4 rendimiento/cumplimiento estructural.
 
 ## Próximo bloqueo
+
+**Registro histórico, no orden de ejecución:** el siguiente trabajo se elige por los cinco hitos de [cierre vigente](A6-CIERRE-VIGENTE.md), priorizando una campaña integrada y sus bloqueos efectivos.
 
 En Desierto 983, NVIDIA confirmó la marcha simultánea del trabajador hacia su refugio y del facóquero hacia el segundo centro elegido por Game. Presentó el derrumbe del segundo centro tras el último golpe con Retreat todavía activo y, en otra partida, el derrumbe tras el tercero con la aproximación al centro siguiente ya adquirida. Ese relevo pasó con dos centros alternativos, y con uno y dos portones una vez completado Home19 y asentadas sus hojas. Las recargas durante la huida y desde el refugio durante aproximación, golpe y Retreat pasaron con dos centros y dos portones asentados. NVIDIA también recargó la aproximación durante el colapso y presentó la retirada con humo y escombros. En el control de cierre independiente, el primer dibujo de ruina conservó la aproximación y los dos motores en marcha tras Home19. La sustitución de Draw conservó esos tres relojes tanto después del GO como al perderse el Draw original con el fence pendiente. En este último caso, el FIFO adquirió un ticket nuevo en el subpaso interrumpido y publicó una única ruina. NVIDIA confirmó la recarga pública con ambas hojas en cierre antes y después de la retirada. Los dos motores y la aproximación partieron de la pose guardada, se aplicó una única ruina y ambos recorridos completaron el golpe pendiente y el regreso a Idle. Durante esa readmisión, NVIDIA confirmó la pérdida con READY retenido y con GO aplicado antes del primer envío. El sustituto readquirió los motores con ticket nuevo en el primer corte y retuvo el original en el segundo. Ambos casos conservaron el cuerpo y el instante guardados hasta la presentación del reemplazo, y completaron ruina, golpe, Idle y drenaje. [Derrumbe y sustitución con dos hojas en movimiento](native-desert-mixed-flight-center-20261125.md#derrumbe-mientras-se-cierran-dos-portones) · [Guardado con motores activos](native-desert-mixed-flight-center-20261125.md#guardado-público-con-las-dos-hojas-cerrándose).
 
