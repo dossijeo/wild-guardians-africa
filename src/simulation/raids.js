@@ -497,6 +497,7 @@ function requestUnknownRaidTerrain(nav,error,start,end,radius){
   nav.requestRaidConnectivity?.(start,end,radius);
 }
 export const RETREAT_SEARCH_SECONDS=90;
+const pendingRetreats=new WeakMap();
 export function finishUnknownRetreat(s,a,nav,reason,since=a.retreatRouteUnknown?.since??s.elapsed){
   emit(s,'AnimalRetreatExitAbandoned',{actorId:a.id,x:a.x,z:a.z,
     elapsed:s.elapsed,reason,hitsRemaining:a.hitsRemaining??0,
@@ -2364,6 +2365,14 @@ export function updateRaid(s,dt,nav) {
       if(!nativeRetreatOwnersMatch(s,a,crop,nav.intentTaskPlanner)||crop.executedThrough!==s.elapsed)throw Error('Native retreat changed its exit or actor');
       if(crop.mode===1){
         if(a.x!==crop.x||a.z!==crop.z||a.motionPhase!==crop.phase)throw Error('Pending retreat moved before acquisition');
+        // A clear path on the terrain can still be occupied by another
+        // retreating body. Bound the reservation wait just like path search.
+        const wait=pendingRetreats.get(a);
+        if(wait?.request!==crop.requestSequence)pendingRetreats.set(a,{request:crop.requestSequence,since:s.elapsed});
+        else if(s.elapsed-wait.since>=RETREAT_SEARCH_SECONDS){
+          nav.intentTaskPlanner.abandonNativeRetreat(a,crop);
+          finishUnknownRetreat(s,a,nav,'exit-reservation-timeout',wait.since);
+        }
       }else{
         a.x=crop.x;a.z=crop.z;a.heading=crop.yaw;a.motionPhase=crop.phase;
         if(crop.arrived){

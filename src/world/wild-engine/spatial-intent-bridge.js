@@ -7703,6 +7703,8 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
       idleBindings.delete(actor);
       shieldCropRequests.delete(actor);
       issuedShieldCropStops.delete(actor);
+      guardianRetreatRequests.delete(actor);
+      acquiredAnimals.delete(actor);
       return wasm.nav_intent_retire_actor(actor)===1;
     },
     reconcileTopology:()=>wasm.nav_intent_reconcile_topology(),
@@ -9347,8 +9349,9 @@ export function createEventDrivenTaskPlanner(session,{presentation='draw',qualif
       retreatRoutes.delete(numericId(animal.id));pendingNativeChanges=true;
       return true;
     },
-    abandonNativeRetreat:(animal,finished)=>{
-      onNativeAnimalDeparted(animal.id,finished.body);pendingNativeChanges=true;
+    abandonNativeRetreat:(animal,source)=>{
+      if(source.retreat&&source.mode===1&&!bridge.retireActor(animal.id))throw Error('Pending retreat could not be retired');
+      onNativeAnimalDeparted(animal.id,source.body);pendingNativeChanges=true;
     },
     finishNativeRetreat:(animal,native)=>{
       if(!bridge.finishNativeRetreat(animal,native))return false;

@@ -1046,7 +1046,8 @@ import {createSpatialGameSession} from '../src/world/wild-engine/spatial-game-se
 import {createEventDrivenTaskPlanner} from '../src/world/wild-engine/spatial-intent-bridge.js';
 import {createSpatialNavigationMovement} from '../src/world/wild-engine/spatial-navigation-movement.js';
 
-for(const interrupt of [false,true])test(interrupt?
+for(const outcome of ['arrive','interrupt','blocked'])test(outcome==='blocked'?
+ 'an occupied exit cannot retain a pending retreat reservation indefinitely':outcome==='interrupt'?
  'Guardian can interrupt the stationary body after crop damage, once':
  'completed crop honors quota and shields, rejects stale readiness and preserves the Retreat suffix',()=>{
  const module=new WebAssembly.Module(readFileSync(process.env.QA_BARRIER_WASM??new URL('../src/world/wild-engine/spatial-savanna.wasm',import.meta.url)));
@@ -1054,7 +1055,10 @@ for(const interrupt of [false,true])test(interrupt?
 const chunks=new Map(),session=createSpatialGameSession(module,s,{loaded:()=>chunks,onData:d=>chunks.set(d.cx+','+d.cz,d)});
 try{
  for(const key of chunkKeys){const [x,z]=key.split(',').map(Number);session.core.addChunk(x,z);chunks.set(key,session.core.chunkPayload());}
- const planner=createEventDrivenTaskPlanner(session),restored=planner.resetFromState(s),w=session.core.wasm;
+ const departures=[];
+ const planner=createEventDrivenTaskPlanner(session,{onNativeAnimalDeparted:(id,handle)=>{
+   departures.push([id,handle]);assert.equal(w.spatial_body_remove(handle),1);
+ }}),restored=planner.resetFromState(s),w=session.core.wasm;
  const nav=createSpatialNavigationMovement(session,s);nav.intentTaskPlanner=planner;
  planner.observeTasks(s);planner.observeWorld(s);
  const animal=s.raid.animals[0],phase=animal.motionPhase,actor=396,body=1,pose=()=>[animal.x,animal.z,animal.motionPhase];
@@ -1085,7 +1089,7 @@ try{
  for(let n=0;n<120&&animal.status==='attacking';n++)step();
  assert.equal(animal.status,'walking');assert.equal(animal.hitsRemaining,1);
  const before=pose();const previousId=animal.attackId;
- if(interrupt){
+ if(outcome==='interrupt'){
   const hit=Number(previousId.slice(7)),ticket=actual[1];
   planner.commitNativeCausalClock();
   const transfer=(id,lease)=>w.nav_animal_guardian_interrupt_strike(sid,actor,body,lease,id,0,0,0);
@@ -1166,6 +1170,19 @@ try{
  assert.equal(w.nav_intent_actor_planning_calls(actor),attempts);
  animal.exit=originalExit;
  step();const request=planner.nativeAnimalCropState(animal.id);assert(request.retreat);assert.equal(request.body,body);
+ if(outcome==='blocked'){
+  // Keep the reservation pending even though the terrain has a valid path.
+  for(let i=0;i<1799;i++)step();
+  assert.equal(animal.status,'retreating');assert.deepEqual(pose(),atExitHold);
+  assert.deepEqual(departures,[]);
+  for(let i=0;i<6;i++)step();
+  assert.equal(animal.status,'gone');
+  assert.deepEqual(departures,[[animal.id,body]]);
+  assert.equal(planner.nativeAnimalCropState(animal.id),null);
+  assert.equal(s.events.filter(e=>e.type==='AnimalRetreatExitAbandoned').length,1);
+  assert.equal(w.nav_animal_route_proposal_stage(actor,sid,request.requestSequence)===1,false);
+  return;
+ }
  assert.equal(w.nav_animal_route_proposal_stage(actor,sid,request.requestSequence),1);
  const cancelled=tuple();assert.equal(w.nav_animal_route_proposal_cancel(sid,cancelled[1]),1);
  assert.equal(w.nav_animal_route_proposal_stage(actor,sid,request.requestSequence),1);const retained=tuple();
