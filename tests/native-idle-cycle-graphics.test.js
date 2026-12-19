@@ -89,3 +89,32 @@ test('original finite Idle/Alert color and shadow programs retain both banks and
   assert(tags>0);assert(semantics.has('relative'));assert(semantics.has('idle-cycle-watch-knot'));assert.equal(f.planner.nativeIdleCycleBinding(f.nativeActor),null);assert.deepEqual(f.errors,[]);
  }finally{part?.cancel();f.close();}
 });
+
+test('a current idle cycle supersedes an older harvesting pose on the same displayed worker',async()=>{
+ const {stationaryWorkerProgram}=await import('../src/world/native-worker-stationary-program.js');
+ const {loadBakedWorkerWalkAsset}=await import('../src/rendering/baked-worker-walk-catalog.js');
+ const {webcrypto}=await import('node:crypto');
+ const f=await nativeIdleCycleGraphicsFixture();
+ let harvest;
+ try{
+  const actor=f.roster.get(f.actor),pose=f.state.workers[0];
+  const program=stationaryWorkerProgram(f.commit().nativeIdleCycleBinding);
+  assert(f.roster.releaseNativeInitialIdleBody(f.actor,f.bodyBinding));
+  const fetcher=async url=>{const bytes=await readFile('public'+url);return {ok:true,json:async()=>JSON.parse(bytes),arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)};};
+  harvest=await loadBakedWorkerWalkAsset(pose.profile,{clip:'Harvest',fetcher,subtle:webcrypto.subtle});
+  await actor.installBakedHarvest(harvest,{pipelineAdmission:f.admission});
+  f.state.workers=[{...pose,status:'acting',taskId:'task-87',actionRemaining:1,idleState:null}];
+  f.state.tasks=[{id:'task-87',kind:'harvest',workerId:f.actor}];
+  f.roster.sync();actor.update();
+  assert(actor.isBakedHarvesting());
+  const anchor=actor.root.position.clone();
+  const view=await f.roster.prepareObservedWorker(program,new AbortController().signal,pose,
+   ()=>program.worldBoundary.effectiveTime,{prepareTerrain:()=>f.support});
+  assert(view.valid());
+  assert.equal(f.roster.get(f.actor),actor);
+  assert(!actor.isBakedHarvesting());
+  assert.deepEqual(actor.root.position,anchor);
+  view.dispose();
+  assert.deepEqual(f.errors,[]);
+ }finally{f.close();harvest?.dispose();}
+});
