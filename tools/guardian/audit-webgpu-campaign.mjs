@@ -1,3 +1,4 @@
+import {observeMemory} from './webgpu-campaign-memory.mjs';
 import {preview} from 'vite';
 import {createRequire} from 'node:module';
 import {readFileSync,appendFileSync,writeFileSync,mkdirSync} from 'node:fs';
@@ -14,9 +15,10 @@ if(saveDir)mkdirSync(saveDir,{recursive:true});
 if(process.env.WG_SEED&&!/^\d+$/.test(process.env.WG_SEED))throw Error('Invalid seed');
 const server=await preview({build:{outDir},preview:{host:'127.0.0.1',port:5380,strictPort:true}});
 let browser;
-function gpuObserver(){
+function gpuObserver(memory){
  const g=self.framesSeen={submits:0,frames:0,errors:[]};
  const observe=(obj,key,cb)=>{const fn=obj[key];obj[key]=function(...args){const result=fn.apply(this,args);cb(result,this,args);return result}};
+ memory?.(observe);
  observe(GPUAdapter.prototype,'requestDevice',(p,a)=>p.then(d=>{
    const i=a.info;g.info={vendor:i.vendor,device:i.device,architecture:i.architecture,description:i.description,fallback:i.isFallbackAdapter};
    d.addEventListener('uncapturederror',e=>{g.errors.push(e.error.message);console.error('GPU '+e.error.message)});d.lost.then(e=>{g.lost=e.reason;console.warn('lost '+e.reason)});
@@ -56,7 +58,8 @@ function drawHooks(source){
  const submit=/if\(([\w$]+)&&!([\w$]+)\.firstUseTracked\)/;
  const clock=source.match(/\.firstUseTracked=!0\}.{0,230}?clockElapsed:([\w$]+),/)?.[1];
  if(!clock||!start.test(source)||!submit.test(source))throw Error('Missing draw observation site');
- return '('+gpuObserver+')();\n'+source.replace(start,'$1globalThis.opportunity();globalThis.drawStart=performance.now();').replace(submit,
+ const memory=process.argv.includes('--memory')?observeMemory.toString():'';
+ return '('+gpuObserver+')('+memory+');\n'+source.replace(start,'$1globalThis.opportunity();globalThis.drawStart=performance.now();').replace(submit,
   (s,submitted,frame)=>submitted+'&&globalThis.markFrame('+frame+'.sequence,'+clock+',!'+frame+'.firstUseTracked);'+s);
 }
 function observeGame(source){
@@ -125,13 +128,17 @@ try{
  });
  const bundle=await build({stdin:{contents:readFileSync(new URL('./webgpu-campaign-player.mjs',import.meta.url),'utf8'),resolveDir:resolve('tools/guardian')},bundle:true,write:false,platform:'browser',format:'iife',define:{'import.meta.env.DEV':'false'}});
  await host.evaluate('globalThis.realTimeSample='+sample+';'+bundle.outputFiles[0].text+'\n;true;');
- let n=0,stuck=0,last,lastDay=0;
+ let n=0,stuck=0,last,lastDay=0,memoryDay=0;
  while(true){
  await page.waitForTimeout(1800);
  await page.evaluate(()=>document.querySelector('.campaign-cinema__skip')?.click());
  const q=await host.evaluate(()=>{const s=JSON.parse(self.observed);return {day:s.day,elapsed:s.elapsed,completed:s.completedNights,pauses:s.pauses,tutorial:s.tutorial?.reading,issue:self.issue,done:self.done,result:s.result,status:self.host.status()}});
  if(q.elapsed===last)stuck++;else stuck=0;last=q.elapsed;
  const device=await gpu();
+ if(process.argv.includes('--memory')&&(q.day>memoryDay||q.done||q.issue)){
+   console.log('MEMORY',q.day,Date.now(),JSON.stringify(await draw.evaluate(()=>self.resourceCensus())));
+   memoryDay=q.day;
+ }
  if(n++%2===0||q.issue||q.done||stuck>2)console.log('AUDIT',JSON.stringify({at:Date.now(),...q,gpu:device}));
  if(q.done||q.issue||stuck===3)await page.screenshot({path:log+'.png'});
  if(saveDir&&q.day>lastDay){

@@ -17,6 +17,9 @@ juego usar las filas con `utcMs - frameMs >= READY` y `frameMs > 0`.
 | 23 · campaña acelerada con refresco del escritorio a 30 Hz, fd7661173 | 1797676785931 | 23677 | 27,48 | 33,61 / 61,77 / 88,12 | 128 | 745,59 |
 | 24 · acelerada, antes de compartir el mapa solar | 1797678445483 | 21792 | 27,60 | 33,67 / 58,27 / 83,88 | 81 | 610,59 |
 | 25 · acelerada, mapa solar compartido 6b1172a89 | 1797679254902 | 20333 | 29,50 | 33,32 / 39,98 / 53,08 | 62 | 579,22 |
+| 28 · acelerada, liberación de geometría dadf53891 | 1797680494020 | 29463 | 29,86 | 33,31 / 39,71 / 46,89 | 16 | 601,03 |
+| 31 · normal sin límite, antes de a7abd321f | 1797681695124 | 2957 | 46,74 | 19,88 / 35,29 / 50,78 | 4 | 190,86 |
+| 32 · normal sin límite, con dadf53891 | 1797681776623 | 6787 | 105,43 | 8,36 / 16,56 / 25,44 | 6 | 274,74 |
 
 Las pasadas 20 y 21 coincidieron con compilaciones. La mediana de escrituras
 por cuadro bajó de 209 a 86 al reutilizar cámara y reloj entre pases. El
@@ -62,6 +65,62 @@ en dos partidas independientes (27 y 28), no un contador de memoria de la
 GPU. La 28 coincidió al comienzo con la regresión de renderizado de 300
 pruebas. El cambio no precarga recursos.
 
+La 28 completó 24 noches, 261 entregas, 483 impactos del guardián y cuatro
+bendiciones sin eventos duplicados. Al final de la noche 25 un facóquero
+derrotado seguía inmóvil en (70,68, 7,29) más de 600 s después del final
+del día. La repetición desde el guardado del amanecer terminó con una
+oleada distinta. Se encontró una espera sin límite tras la recuperación,
+cuando el destino de retirada quedaba bloqueado y el mapa no cambiaba.
+El cambio 14bf8c989 permite reintentar cada segundo y reutiliza los 90 s
+de búsqueda de salida. En una prueba de fallo inducido en el Worker con
+`savanna-guardian-wait`, se devolvió `blocked` en la petición de retirada
+tras recuperación. Las cinco bajas abandonaron una sola vez a los 90 s
+de espera de cada una y la incursión terminó. Esa prueba aislada no
+demuestra que los cinco actores se hubieran atascado en una partida normal.
+
+Las mediciones 31 y 32 se realizaron en serie, sin compilar durante ellas.
+Incluyen colocación, contratación y trabajo en la primera jornada hasta los
+70 s de juego. En ambas hubo seis avisos de consultas de visibilidad de
+microeventos caducadas. En la 32 los seis intervalos de más de 100 ms no
+registraron ni creación de recursos ni subidas de textura ni compilación.
+El p95 de esta muestra inicial cabe en 16,67 ms. No se extrapola a oleadas
+tardías ni a fotogramas mostrados físicamente en la pantalla de 30 Hz.
+
+## Memoria y reinicio
+
+[Muestras de la prueba 30](restart-30.json) de dos partidas nuevas en una
+misma página, con vuelta al menú después de dos noches en cada caso. Se
+midió el contador de memoria dedicada de Windows del proceso GPU de Edge,
+no el total de la tarjeta ni solo la memoria de las texturas. Se usó la
+última muestra disponible antes de cada marca. Al volver al menú ya no
+había Workers de partida vivos según Playwright. Las dos salidas cancelaron
+solicitudes de audio en curso cuando correspondía.
+
+| Pasada | Antes de salir | Al volver al menú | 6,5 s más tarde | Cuadros |
+|---|---:|---:|---:|---:|
+| Primera | 1303 MiB | 329 MiB | 206 MiB | 879 |
+| Segunda | 1315 MiB | 327 MiB | 212 MiB | 947 |
+
+El censo de la primera partida al salir sumó 334,06 MiB RGBA8 lineal y
+sRGB, 16 MiB BC7, 8,35 MiB RGBA32F, 15,63 MiB de color multisample y
+23,53 MiB de profundidad, entre otros. El par de sombra de 1024² ocupa
+8 MiB incluidos en esas cifras. Los 2640 búferes de vértices sumaban
+89,1 MiB, los 444 de índices 19,03 MiB y los 4017 uniformes 0,64 MiB.
+El formato WebP reduce descarga pero no implica compresión residente. En
+el paquete de Sabana el atlas base, normal y rugosidad se abre como imagen.
+Los bancos de personajes y el color del árbol cercano que tiene una
+variante KTX2 nativa sí admiten BC7. En los recuentos posteriores con
+siete sRGB y dos lineales de 2048², los nueve mapas completos con mips
+suman unos 192 MiB en RGBA8. Serían unos 48 MiB en BC7, estimación sin
+medir descarga ni validar calidad de una conversión.
+
+Los contadores de objetos miden el tamaño lógico hasta destroy o
+finalización JS, incluida cualquier demora del recolector. No imputan el
+resto de la memoria dedicada a una fuga. No incluyen todas las reservas
+internas de Dawn, Three, el controlador y el compositor. Los datos de dos
+reinicios descartan retener una partida completa en ese intervalo, pero
+no establecen una cota para una campaña prolongada.
+
 ## Repetición
 
 Ejecutar `tools/guardian/audit-webgpu-campaign.mjs` con Node 20 y la ruta
@@ -73,3 +132,6 @@ para generar el resumen, los recursos y el registro completo. El archivo
 `-spikes.json` selecciona los intervalos mayores de 50 ms durante la partida,
 con su día, reloj, envío, costes y respuestas de recursos observadas en ese
 intervalo. El CSV conserva también los picos más breves y la carga inicial.
+La opción `--memory` del ejecutor añade una línea MEMORY por jornada con
+los tamaños lógicos por descriptor, usos y recuentos actuales y acumulados.
+El censo no lee la GPU ni pide esperar a la cola.
