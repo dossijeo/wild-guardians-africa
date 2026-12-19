@@ -107,3 +107,26 @@ test('a changing near footprint never renders the old apron over its new terrain
  }finally{owner.dispose();waterMaterial.dispose();}
  assert.equal(disposed,1);assert.equal(scene.children.length,0);
 });
+
+test('the first regional horizon skips provisional rectangles during near terrain admission',async()=>{
+ const scene=new Scene(),requests=[],errors=[];
+ let ready=false;
+ const visible={visualReady:()=>ready,forEachVisibleGround(visit){
+  visit(null,'0,0');
+  if(ready){visit(null,'1,0');visit(null,'2,0');}
+ }};
+ const stream={status:()=>({sequence:7}),farVisualRevision:()=>1,async queryFarVisualChunk({cx,cz}){
+  requests.push([cx,cz]);return {terrain:{biome:'mangrove'}};
+ }};
+ const regionalGround={update(){},async build(){return {root:new Group(),release(){}};},dispose(){}};
+ const admission={prepareTicket:async()=>({valid:()=>true}),deferRelease(_,release){release();}};
+ const owner=createWebGpuHorizon({scene,residency:visible,stream,regionalGround,biome:'mangrove',
+  waterColor:'#334455',wake(){},onError:e=>errors.push(e),admission});
+ try{
+  owner.update();assert.deepEqual(requests,[]);
+  ready=true;owner.invalidateRegion();owner.update();
+  await new Promise(resolve=>setImmediate(resolve));owner.update();
+  assert.deepEqual(errors,[]);assert.deepEqual(requests,[[1,0]]);
+  assert.deepEqual(owner.status().region.bounds,[-24,-24,120,24]);
+ }finally{owner.dispose();}
+});

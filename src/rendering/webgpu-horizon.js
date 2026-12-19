@@ -92,6 +92,9 @@ export function createWebGpuHorizon({scene,residency,stream,ground,waterMaterial
    // chunk while the replacement hole is being prepared.
    if(active)active.root.visible=sameRegion(active.target,target)&&(!regionalGround||active.revision===revision);
    if(!target||!Number.isSafeInteger(revision)||pending||performance.now()<nextTry)return;
+   // A single published tile can form a valid rectangle while the opening
+   // terrain is still being admitted. Don't build a whole grid around it.
+   if(!active&&regionalGround&&residency.visualReady?.()===false)return;
    if(active?.revision===revision&&sameRegion(active.target,target))return;
    const requestKey=target.bounds.join()+'/'+revision;
    if(failed===requestKey)return;

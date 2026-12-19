@@ -8,6 +8,7 @@ for(const biome of ['savanna','grand_river','mangrove','desert','volcanoes','can
  const live=createSpatialWorld(module);live.generate(712,0,0,biome);live.setSettlement(0,0,8,8);
  const before=live.terrainState(),expected=live.instances().slice(0,4).flat().filter(t=>t.x>=-24&&t.x<24&&t.z>=-24&&t.z<24).sort((a,b)=>a.id.localeCompare(b.id));
  const replica=createFarSpatialReplica(module,before),bounds={minX:-24,maxX:24,minZ:-24,maxZ:24};
+ replica.addChunk=()=>assert.fail('The horizon must not build gameplay chunks');
  const actual=collectSpatialFarTrees(replica,bounds);
  assert.deepEqual(actual,expected);assert.equal(replica.metrics().loadedChunks,0);
  assert.deepEqual(live.terrainState(),before);assert.equal(live.metrics().loadedChunks,1);
