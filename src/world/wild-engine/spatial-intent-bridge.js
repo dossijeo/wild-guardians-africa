@@ -949,7 +949,13 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     const p=nativeAnimalCropState(id);
     if(!p){
       const wait=readNativeAnimalWaveWait(id);
-      return wait&&{...wait,nativeSession:wasm.nav_intent_session(),waiting:true,requestSequence:wait.event};
+      if(wait)return {...wait,nativeSession:wasm.nav_intent_session(),waiting:true,requestSequence:wait.event};
+      const binding=acquiredAnimals.get(numericId(id));
+      if(binding?.reference.kind!==27)return null;
+      const animal=owningState.raid?.animals.find(a=>a.id===id);
+      const strike=nativeFinishedAnimalCrop(owningState,animal);
+      if(!strike||strike.attackId!==binding.attackId||strike.body!==binding.reference.bodyId)return null;
+      return {binding,bodyId:strike.body,phase:strike.phase,yaw:animal.heading};
     }
     if(p?.mode!==4)return pendingAnimalCropReference(p);
     const stop=issuedShieldCropStops.get(p.actor);
@@ -9340,6 +9346,9 @@ export function createEventDrivenTaskPlanner(session,{presentation='draw',qualif
       if(!bridge.requestRestoredAnimalRetreat(state,animal,body,encounter,null,options))return false;
       retreatRoutes.delete(numericId(animal.id));pendingNativeChanges=true;
       return true;
+    },
+    abandonNativeRetreat:(animal,finished)=>{
+      onNativeAnimalDeparted(animal.id,finished.body);pendingNativeChanges=true;
     },
     finishNativeRetreat:(animal,native)=>{
       if(!bridge.finishNativeRetreat(animal,native))return false;

@@ -1046,7 +1046,9 @@ import {createSpatialGameSession} from '../src/world/wild-engine/spatial-game-se
 import {createEventDrivenTaskPlanner} from '../src/world/wild-engine/spatial-intent-bridge.js';
 import {createSpatialNavigationMovement} from '../src/world/wild-engine/spatial-navigation-movement.js';
 
-test('completed crop honors quota and shields, rejects stale readiness and preserves the Retreat suffix',()=>{
+for(const interrupt of [false,true])test(interrupt?
+ 'Guardian can interrupt the stationary body after crop damage, once':
+ 'completed crop honors quota and shields, rejects stale readiness and preserves the Retreat suffix',()=>{
  const module=new WebAssembly.Module(readFileSync(process.env.QA_BARRIER_WASM??new URL('../src/world/wild-engine/spatial-savanna.wasm',import.meta.url)));
  const {s,chunkKeys}=fixture();
 const chunks=new Map(),session=createSpatialGameSession(module,s,{loaded:()=>chunks,onData:d=>chunks.set(d.cx+','+d.cz,d)});
@@ -1083,6 +1085,21 @@ try{
  for(let n=0;n<120&&animal.status==='attacking';n++)step();
  assert.equal(animal.status,'walking');assert.equal(animal.hitsRemaining,1);
  const before=pose();const previousId=animal.attackId;
+ if(interrupt){
+  const hit=Number(previousId.slice(7)),ticket=actual[1];
+  planner.commitNativeCausalClock();
+  const transfer=(id,lease)=>w.nav_animal_guardian_interrupt_strike(sid,actor,body,lease,id,0,0,0);
+  assert.equal(transfer(hit+1,ticket),0);
+  assert.equal(transfer(hit,ticket+1),0);
+  assert.equal(w.nav_animal_finished_strike_snapshot(actor),1);
+  const revoked=transfer(hit,ticket);
+  assert(revoked>0);
+  assert.equal(w.nav_animal_guardian_interrupt_current(sid,actor,body,revoked),1);
+  assert.equal(w.nav_animal_finished_strike_snapshot(actor),0);
+  assert.equal(transfer(hit,ticket),0);
+  assert.deepEqual(pose(),before);
+  return;
+ }
  // Exercise true game eligibility on the retained, signed endpoint.
  const limit=s.raid.introCropLimit;
  const crops=s.plants.filter(p=>p.alive),prior=crops.map(p=>p.attackHits);

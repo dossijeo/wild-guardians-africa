@@ -6026,8 +6026,8 @@ static double retainGuardianInterruption(IntentState& s,uint64_t actor,uint64_t 
   // strike pose just as a revoked approach does in retainAnimalWait.
   const auto* previous=finishedAnimalStrikeFor(s,actor);
   if(previous&&(previous->session!=s.session||previous->body!=body))return 0;
-  if(!s.activeIntents.count(actor)&&s.animalWaveWaits.erase(actor)){
-    // A waiting body has no corridor to release. Publish the end of its
+  if(!s.activeIntents.count(actor)&&(s.animalWaveWaits.erase(actor)||previous)){
+    // A stationary body has no corridor to release. Publish the end of its
     // stationary intent so physics owns the same disc as any other hit.
     ActiveIntent wait{};wait.actor=actor;wait.animal=true;wait.state=PlanningState::Cancelled;
     emitIntentChange(s,wait);
@@ -6093,7 +6093,15 @@ EMSCRIPTEN_KEEPALIVE double nav_animal_guardian_interrupt_strike(double session,
     double retreat,double exitX,double exitZ){
   auto& s=state();
   if(!integer(actor)||!integer(body)||!integer(ticket)||!integer(attack)||
-     !guardianInterruptBoundary(s,session,actor,body)||nav_animal_strike_snapshot(actor)!=1)return 0;
+     !guardianInterruptBoundary(s,session,actor,body))return 0;
+  // Between the hit and its successor the same strike still owns the
+  // stationary body. Its damage is final, only the pose transfers.
+  if(nav_animal_finished_strike_snapshot(actor)==1){
+    const auto& end=*finishedAnimalStrikeFor(s,uint64_t(actor));
+    if(end.body!=body||end.ticket!=ticket||end.attack!=attack)return 0;
+    return retainGuardianInterruption(s,end.actor,end.body,end.phase,end.radius,false,retreat,exitX,exitZ);
+  }
+  if(nav_animal_strike_snapshot(actor)!=1)return 0;
   const auto& strike=*s.activeIntents.at(uint64_t(actor)).animalStrike;
   const auto& header=strike.header;
   const auto& source=*strike.source();

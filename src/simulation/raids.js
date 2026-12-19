@@ -2322,14 +2322,21 @@ export function updateRaid(s,dt,nav) {
       assignRaidTarget(s,a,{...selected,approach:{point:selected.approach.point,path:null}},nav);
       continue;
     }
-    if(!crop&&a.hitApplied&&nav.intentTaskPlanner?.nativeFinishedAnimalRetreat?.(s,a)){
+    const leaving=!crop&&a.hitApplied&&nav.intentTaskPlanner?.nativeFinishedAnimalRetreat?.(s,a);
+    if(leaving){
       const exit=a.exit??a.spawn,prior=a.retreatRouteUnknown;
       const sectors=nav.spatialSectorRevision?.(a.radius,false)??0;
-      if(prior&&prior.sectors===sectors&&prior.topology===nav.version&&prior.exitX===exit?.x&&prior.exitZ===exit?.z)continue;
+      if(prior&&s.elapsed<prior.retryAt&&prior.sectors===sectors&&prior.topology===nav.version&&prior.exitX===exit?.x&&prior.exitZ===exit?.z)continue;
       const result=nav.intentTaskPlanner.requestNativeRetreat(s,a);
       if(result==='busy')continue;
       if(result==='unknown'||result==='blocked'){
-        a.retreatRouteUnknown={sectors,topology:nav.version,exitX:exit.x,exitZ:exit.z};
+        const since=prior?.since??s.elapsed;
+        if(s.elapsed-since>=RETREAT_SEARCH_SECONDS){
+          nav.intentTaskPlanner.abandonNativeRetreat(a,leaving);
+          finishUnknownRetreat(s,a,nav,'post-strike-exit-search-exhausted',since);
+          continue;
+        }
+        a.retreatRouteUnknown={sectors,topology:nav.version,exitX:exit.x,exitZ:exit.z,since,retryAt:s.elapsed+1};
         if(result==='unknown')nav.requestRaidConnectivity?.(a,exit,a.radius);
         continue;
       }
