@@ -1,4 +1,4 @@
-import {abs,attribute,cameraPosition,clamp,diffuseColor,dot,emissive,faceDirection,float,Fn,fwidth,materialColor,materialMetalness,materialRoughness,max,min,mix,normalWorld,normalWorldGeometry,normalize,positionGeometry,positionWorld,pow,reference,reflect,roughness,smoothstep,sRGBTransferOETF,varying,vec3,vec4,vertexColor} from 'three/tsl';
+import {abs,attribute,cameraPosition,clamp,diffuseColor,dot,emissive,faceDirection,float,Fn,fwidth,materialColor,materialMetalness,materialRoughness,max,min,mix,normalWorld,normalWorldGeometry,normalize,positionGeometry,positionView,positionWorld,pow,reference,reflect,roughness,smoothstep,sRGBTransferOETF,varying,vec3,vec4,vertexColor} from 'three/tsl';
 import {desertToonColor as africanToonColor} from './webgpu-desert-toon.js';
 import {sampleGroundSky} from './webgpu-sky-atmosphere.js';
 import {ART_PROFILES} from './biome-material-source.js';
@@ -107,15 +107,23 @@ export function worldArtOutput(biome,{light,night},shadowNode,{props=false}={}){
   albedo=mix(base,botanical,surface.leaf.mul(art.params[0]));
  }
  let lit=pow(clamp(albedo,0,1),2.2).mul(illumination);
+ if(biome==='sabana'){
+  // Keep the roof and the work houses on one exposure curve. Protect
+  // sunlit highlights and cool the yellow in the canopy at midday.
+  const exposure=props?mix(vec3(.87,.86,.93),vec3(.46,.79,.78),surface.leaf):vec3(.72,.74,.87);
+  lit=lit.mul(mix(exposure,vec3(1),night));
+ }
  if(props){
   const hot=smoothstep(.65,.93,base.r).mul(smoothstep(.12,.34,base.r.sub(base.g))).mul(smoothstep(.18,.35,base.b).oneMinus());
   lit=lit.mul(mix(1,surface.ao,.52)).mul(mix(1,smoothstep(.26,.91,surface.height).mul(.17).add(.83),surface.leaf)).add(pow(base,2.2).mul(hot).mul(1.65).mul(surface.glow.greaterThan(.5).select(1,0)));
  }
  const filmic=pow(clamp(lit.mul(lit.mul(2.51).add(.03)).div(lit.mul(lit.mul(2.43).add(.59)).add(.14)),0,1),1/2.2);
- const graded=mix(vec3(dot(filmic,luma)),filmic,art.params[3]);
+ const graded=mix(vec3(dot(filmic,luma)),filmic,biome==='sabana'?.93:art.params[3]);
  const view=normalize(cameraPosition.sub(positionWorld));
  let ink=smoothstep(.015,.10,abs(dot(geometric,view))).oneMinus().mul(art.shape[3]);
  if(props)ink=ink.mul(surface.leaf.mul(.86).oneMinus());
  const display=clamp(mix(graded,graded.mul(vec3(.48,.53,.53)),ink),0,1);
- return vec4(sRGBTransferOETF(pow(display,2.2)),diffuseColor.a);
+ const air=biome==='sabana'?smoothstep(37,114,positionView.z.negate()).mul(.24).mul(night.oneMinus()):null;
+ const toned=air?mix(display,vec3(.83,.74,.62),air):display;
+ return vec4(sRGBTransferOETF(pow(toned,2.2)),diffuseColor.a);
 }

@@ -1,0 +1,244 @@
+[
+  {
+    "tag": "control",
+    "readyMs": 6032,
+    "memory": {},
+    "views": [
+      {
+        "tag": "control",
+        "label": "plaza",
+        "p95": 33.505,
+        "max": "33.9",
+        "shadowTris": 1450918,
+        "shadowCalls": 181,
+        "shadowMs": 1.557,
+        "colorTris": 1130827,
+        "colorCalls": 146,
+        "colorMs": 4.207
+      },
+      {
+        "tag": "control",
+        "label": "giro",
+        "p95": 32.98,
+        "max": "35.4",
+        "shadowTris": 1478663,
+        "shadowCalls": 186,
+        "shadowMs": 1.929,
+        "colorTris": 1227002,
+        "colorCalls": 160,
+        "colorMs": 4.484
+      },
+      {
+        "tag": "control",
+        "label": "baja",
+        "p95": 33.45,
+        "max": "38.6",
+        "shadowTris": 1636582,
+        "shadowCalls": 205,
+        "shadowMs": 1.745,
+        "colorTris": 1431141,
+        "colorCalls": 179,
+        "colorMs": 4.28
+      },
+      {
+        "tag": "control",
+        "label": "cerca",
+        "p95": 33.01,
+        "max": "36.7",
+        "shadowTris": 1424213,
+        "shadowCalls": 204,
+        "shadowMs": 0.958,
+        "colorTris": 1408200,
+        "colorCalls": 195,
+        "colorMs": 2.816
+      }
+    ]
+  },
+  {
+    "tag": "yard3",
+    "readyMs": 6526,
+    "memory": {},
+    "views": [
+      {
+        "tag": "yard3",
+        "label": "plaza",
+        "p95": 33.3,
+        "max": "34.0",
+        "shadowTris": 709158,
+        "shadowCalls": 181,
+        "shadowMs": 1.443,
+        "colorTris": 656833,
+        "colorCalls": 148,
+        "colorMs": 4.522
+      },
+      {
+        "tag": "yard3",
+        "label": "giro",
+        "p95": 33.625,
+        "max": "35.2",
+        "shadowTris": 716576,
+        "shadowCalls": 185,
+        "shadowMs": 1.037,
+        "colorTris": 708719,
+        "colorCalls": 166,
+        "colorMs": 4.73
+      },
+      {
+        "tag": "yard3",
+        "label": "baja",
+        "p95": 33.195,
+        "max": "35.4",
+        "shadowTris": 755105,
+        "shadowCalls": 206,
+        "shadowMs": 0.495,
+        "colorTris": 769403,
+        "colorCalls": 192,
+        "colorMs": 2.378
+      },
+      {
+        "tag": "yard3",
+        "label": "cerca",
+        "p95": 33.005,
+        "max": "34.1",
+        "shadowTris": 717497,
+        "shadowCalls": 204,
+        "shadowMs": 1.004,
+        "colorTris": 808301,
+        "colorCalls": 208,
+        "colorMs": 3.758
+      }
+    ]
+  },
+  {
+    "tag": "controlb",
+    "readyMs": 5774,
+    "memory": {
+      "plaza": {
+        "privateMiB": 2415,
+        "dedicatedMiB": 864,
+        "sharedMiB": 105
+      },
+      "cerca": {
+        "privateMiB": 2494,
+        "dedicatedMiB": 935,
+        "sharedMiB": 108
+      }
+    },
+    "views": [
+      {
+        "tag": "controlb",
+        "label": "plaza",
+        "p95": 33.47,
+        "max": "34.2",
+        "shadowTris": 1450918,
+        "shadowCalls": 181,
+        "shadowMs": 1.949,
+        "colorTris": 1128673,
+        "colorCalls": 140,
+        "colorMs": 4.314
+      },
+      {
+        "tag": "controlb",
+        "label": "giro",
+        "p95": 32.22,
+        "max": "35.7",
+        "shadowTris": 1444022,
+        "shadowCalls": 185,
+        "shadowMs": 1.696,
+        "colorTris": 1205331,
+        "colorCalls": 168,
+        "colorMs": 4.684
+      },
+      {
+        "tag": "controlb",
+        "label": "baja",
+        "p95": 35.285,
+        "max": "37.1",
+        "shadowTris": 1714826,
+        "shadowCalls": 208,
+        "shadowMs": 1.745,
+        "colorTris": 1511911,
+        "colorCalls": 182,
+        "colorMs": 4.332
+      },
+      {
+        "tag": "controlb",
+        "label": "cerca",
+        "p95": 32.315,
+        "max": "39.0",
+        "shadowTris": 1426766,
+        "shadowCalls": 204,
+        "shadowMs": 1.645,
+        "colorTris": 1411031,
+        "colorCalls": 196,
+        "colorMs": 4.517
+      }
+    ]
+  },
+  {
+    "tag": "yard3b",
+    "readyMs": 6495,
+    "memory": {
+      "plaza": {
+        "privateMiB": 2401,
+        "dedicatedMiB": 848,
+        "sharedMiB": 107
+      },
+      "cerca": {
+        "privateMiB": 2515,
+        "dedicatedMiB": 963,
+        "sharedMiB": 110
+      }
+    },
+    "views": [
+      {
+        "tag": "yard3b",
+        "label": "plaza",
+        "p95": 33.795,
+        "max": "34.6",
+        "shadowTris": 709158,
+        "shadowCalls": 181,
+        "shadowMs": 1.024,
+        "colorTris": 657233,
+        "colorCalls": 149,
+        "colorMs": 4.53
+      },
+      {
+        "tag": "yard3b",
+        "label": "giro",
+        "p95": 32.87,
+        "max": "35.9",
+        "shadowTris": 707973,
+        "shadowCalls": 184,
+        "shadowMs": 1.018,
+        "colorTris": 701908,
+        "colorCalls": 179,
+        "colorMs": 5.323
+      },
+      {
+        "tag": "yard3b",
+        "label": "baja",
+        "p95": 33.96,
+        "max": "35.6",
+        "shadowTris": 754878,
+        "shadowCalls": 206,
+        "shadowMs": 1.113,
+        "colorTris": 767815,
+        "colorCalls": 192,
+        "colorMs": 4.813
+      },
+      {
+        "tag": "yard3b",
+        "label": "cerca",
+        "p95": 33.485,
+        "max": "39.3",
+        "shadowTris": 718219,
+        "shadowCalls": 204,
+        "shadowMs": 1.085,
+        "colorTris": 809294,
+        "colorCalls": 209,
+        "colorMs": 5.029
+      }
+    ]
+  }
+]
