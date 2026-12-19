@@ -2202,7 +2202,9 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
        animal.magicDown||(animal.magicStunUntil??0)>state.elapsed||
        !state.workers.every(w=>w===flight||w===birthWorker||returningFromShift(state,w)||w.status==='home'&&!w.raidReturn&&!w.nativeRouteAdmission))return null;
     if(!retreat&&!(animal.hitsRemaining>0)||retreat!==nativeRetreatBudgetAllowed(state,animal))return null;
-    if(gateStrike?.reference.kind===27&&['wall','gate'].includes(gateStrike.reference.purpose)){
+    // A departing animal only needs its finished strike and current body.
+    // Other attackers can change the former target while the exit is busy.
+    if(!retreat&&gateStrike?.reference.kind===27&&['wall','gate'].includes(gateStrike.reference.purpose)){
       const {reference,attackId}=gateStrike,{purpose}=reference;
       const wall=state.structures.find(s=>s.id==='structure-'+reference.targetId);
       if(wall?.kind!=='wall'||wall.gate!==(purpose==='gate')||
@@ -2220,28 +2222,26 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
          hit.presentation.target.gate!==wall.gate||hit.presentation.shield!==null||damage?.structureHit?.hp!==wall.hp)return null;
       let retarget=false;
       if(wave&&wall.status==='collapsing'){
-        retarget=!retreat;
+        retarget=true;
       }else if(purpose==='wall'){
-        retarget=!retreat&&animal.hitsRemaining===1&&wall.status==='collapsing'&&nativeShelteredSolidWallCollapseHit(state,animal,wall,hit,damage);
-        if(flight||!(retarget||nativeShelteredSolidWallTarget(state,animal,wall)||
-           retreat&&nativeShelteredSolidWallCollapseHit(state,animal,wall,hit,damage)))return null;
+        retarget=animal.hitsRemaining===1&&wall.status==='collapsing'&&nativeShelteredSolidWallCollapseHit(state,animal,wall,hit,damage);
+        if(flight||!(retarget||nativeShelteredSolidWallTarget(state,animal,wall)))return null;
       }else if(!wave||nativeWaveBarrierPurpose(state,animal,wall)!=='gate'){
-        const terminal=retreat&&nativePalisadeTerminalGate(state,animal)===wall;
-        const impact=!retreat&&nativePalisadeGateImpact(state,animal);
-        const collapse=!retreat&&(impact||nativeGateCollapseSuccessor(state,animal));
+        const impact=nativePalisadeGateImpact(state,animal);
+        const collapse=impact||nativeGateCollapseSuccessor(state,animal);
         retarget=collapse?.gate===wall&&collapse.hit.attackId===animal.attackId||
-          !retreat&&wall.status==='ruined'&&stationaryGateRuin?.gate===wall&&stationaryGateRuin.proof===gateStrike;
-        if(!retarget&&!nativeMovingHomeCenterRaid(state,animal)&&!nativeGateFlightLayout(state,animal)&&!terminal&&
+          wall.status==='ruined'&&stationaryGateRuin?.gate===wall&&stationaryGateRuin.proof===gateStrike;
+        if(!retarget&&!nativeMovingHomeCenterRaid(state,animal)&&!nativeGateFlightLayout(state,animal)&&
            impact?.gate!==wall&&!nativeShelteredPalisadeRaid(state,animal)||flight&&wall.status!=='intact'&&!(liveGateFlight&&retarget)||
-           wall.status!=='intact'&&!(retarget||retreat&&wall.status==='collapsing'&&(wall.hp===0||terminal)))return null;
+           wall.status!=='intact'&&!retarget)return null;
       }
-      if(retreat||retarget?animal.targetId||animal.reservation:
+      if(retarget?animal.targetId||animal.reservation:
          animal.targetId!==wall.id||state.raid.reservations[animal.reservation]!==animal.id)return null;
       return {body,attackId,phase,purpose,...(retarget?{collapsed:true}:{})};
     }
     const centerCohort=animalRouteV2&&(birthWorker||shelteredGateCenter||wave&&nativeShelteredPressureWave(state)||
       nativeCenterAttackCohort(state,flight)||!flight&&nativeShelteredCenterActor(state,animal));
-    if(!wave&&state.biome!=='sabana'&&!centerCohort&&!shelteredCrop||
+    if(!retreat&&!wave&&state.biome!=='sabana'&&!centerCohort&&!shelteredCrop||
        wasm.nav_animal_finished_strike_snapshot?.(numericId(animal.id))!==1)return null;
     const [version,nativeSession,actor,body,attackId,x,z,radius,phase,yaw,at,polygon,target,
       homeAssignment,homeTicket,homeActor,homeBody,spawn]=
