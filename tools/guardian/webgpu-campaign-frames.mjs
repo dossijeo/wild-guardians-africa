@@ -11,10 +11,22 @@ const pilot = [...log.matchAll(/^log PILOT (\[.*\])/gm)].map(m=>JSON.parse(m[1])
 const live = frames.filter(f => f[0]-f[3] >= ready && f[3]>0);
 const dawns = pilot.filter(e=>e[0]==='event'&&e[1]==='Dawn').map(e=>e[3]);
 const days = new Map();
+const spikes = [];
+let assetIndex = 0;
 for(const frame of live){
   const day=1+dawns.filter(at=>frame[1]>=at-.0005).length;
   if(!days.has(day))days.set(day,[]);
   days.get(day).push(frame);
+  if(frame[3] <= 50) continue;
+  const [utcMs,clock,sequence,frameMs,drawMs,firstUse,allocations,uploads,pipelines,queueCallbackMs,
+    resourceMs,longestMs,job,attempts] = frame;
+  // Correlate completions with the interval. A response does not imply
+  // decoding, a GPU upload or a stall on the same thread.
+  while(assetIndex < events.length && events[assetIndex].time < utcMs-frameMs) assetIndex++;
+  const responses=[];
+  for(let i=assetIndex;i<events.length && events[i].time<=utcMs;i++)responses.push(events[i].url);
+  spikes.push({day,utcMs,clock,sequence,frameMs,drawMs,firstUse,allocations,uploads,pipelines,
+    queueCallbackMs,resourceMs,longestMs,job,attempts,responses});
 }
 function stats(rows) {
   function distribution(i) {
@@ -51,4 +63,5 @@ if(output) {
   writeFileSync(output+'.json',JSON.stringify(result,null,2));
   writeFileSync(output+'.csv.gz',gzipSync(['utcMs,simulationSeconds,sequence,frameMs,hostDrawMs,firstUse,allocations,textureUploads,newPipelines,queueCallbackMs,resourceDispatchMs,longestResourceJobMs,job,drawAttempts,bufferWrites,submits',...frames.map(f=>f.concat(Array(16-f.length).fill(null)).join(','))].join('\n')));
   writeFileSync(output+'-assets.json',JSON.stringify(events));
+  writeFileSync(output+'-spikes.json',JSON.stringify(spikes,null,2));
 }
