@@ -79,7 +79,14 @@ async function play(){
   let atBoundary=null,reported=-Infinity;
   for(let i=0;i<190000&&!state.result;i++){
     refresh();
-    if(state.time<600||!state.raid)atBoundary=null;
+    if(state.time<600||state.result)atBoundary=null;
+    else if(!state.raid){
+      atBoundary??=state.elapsed;
+      if(state.elapsed-atBoundary>60){
+        note('waiting-for-raid',state.day,state.elapsed,state.nightPlan?.group,state.messages.at(-1)?.text);
+        throw Error('Day stalled at dawn without a raid');
+      }
+    }
     else {
       atBoundary??=state.elapsed;
       if(state.elapsed-reported>=30){

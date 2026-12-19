@@ -10,11 +10,13 @@ const audits = [...log.matchAll(/^AUDIT (.+)/gm)].map(m=>JSON.parse(m[1]));
 const pilot = [...log.matchAll(/^log PILOT (\[.*\])/gm)].map(m=>JSON.parse(m[1]));
 const live = frames.filter(f => f[0]-f[3] >= ready && f[3]>0);
 const dawns = pilot.filter(e=>e[0]==='event'&&e[1]==='Dawn').map(e=>e[3]);
+const start=pilot.find(e=>e[0]==='new'||e[0]==='continue');
+const firstDay=start?.[0]==='continue' ? (audits[0]?.day??pilot.find(e=>e[0]==='day')?.[1]??1) : 1;
 const days = new Map();
 const spikes = [];
 let assetIndex = 0;
 for(const frame of live){
-  const day=1+dawns.filter(at=>frame[1]>=at-.0005).length;
+  const day=firstDay+dawns.filter(at=>frame[1]>=at-.0005).length;
   if(!days.has(day))days.set(day,[]);
   days.get(day).push(frame);
   if(frame[3] <= 50) continue;
@@ -43,7 +45,7 @@ function stats(rows) {
 }
 const last = audits.at(-1);
 const result={ready,mode:log.match(/^MODE (.+)/m)?.[1],adapter:last?.gpu?.info,
-  seedAndLocation:pilot.find(e=>e[0]==='new')?.slice(1,4),
+  seedAndLocation:start?.slice(1,4),
   completed:last?.completed,result:last?.result,draw:last?.gpu?.frames,
   errors:log.split(/\r?\n/).filter(s=>/^(error |ERROR |CRASH|FAILED |warning worker )/.test(s)),
   metrics:JSON.parse(log.match(/^TOTAL (.+)/m)?.[1]??'null'),
