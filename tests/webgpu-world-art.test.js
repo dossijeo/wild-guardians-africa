@@ -4,9 +4,27 @@ import * as THREE from 'three';
 import {MeshStandardNodeMaterial,WebGPURenderer} from 'three/webgpu';
 import {attribute,lights,texture,uniform} from 'three/tsl';
 import {createWorldToonDecorator,worldArtOutput} from '../src/rendering/webgpu-world-art.js';
+import {cameraClearanceMask,cameraHidesHit} from '../src/rendering/webgpu-camera-clearance.js';
+
+test('eye clearance follows an individual rotated prop across translated chunks and compacted instances',()=>{
+ const geometry=new THREE.InstancedBufferGeometry();
+ for(const [name,width,values] of [['wgOffset',3,[4,1,2,20,1,2]],['wgScale',3,[2,1,-1,1,1,1]],['wgRotation',2,[0,1,1,0]]])
+  geometry.setAttribute(name,new THREE.InstancedBufferAttribute(new Float32Array(values),width));
+ const object=new THREE.Mesh(geometry);
+ object.position.set(48,0,-48);object.updateMatrixWorld();
+ Object.assign(object.userData,{cameraClearance:true,artMinCrown:new THREE.Vector4(-1,0,-1,0),artSizeLeaf:new THREE.Vector4(4,6,2,0)});
+ const eye=new THREE.Vector3(52,4,-52.8),hit={object,instanceId:0};
+ assert.equal(cameraHidesHit(hit,eye),true);
+ assert.equal(cameraHidesHit({...hit,instanceId:1},eye),false);
+ assert.equal(cameraHidesHit(hit,new THREE.Vector3(52,10,-52)),false);
+ geometry.attributes.wgOffset.setXYZ(0,20,1,2);
+ assert.equal(cameraHidesHit(hit,eye),false);
+ geometry.dispose();object.material.dispose();
+});
 
 test('instanced world art reads model-space bounds, keeps alpha and builds with the real WebGPU backend',()=>{
  const geometry=new THREE.InstancedBufferGeometry().copy(new THREE.BoxGeometry(1,2,1));
+ geometry.setAttribute('wgOffset',new THREE.InstancedBufferAttribute(new Float32Array([0,0,0]),3));
  geometry.setAttribute('wgScale',new THREE.InstancedBufferAttribute(new Float32Array([1,1,1]),3));
  geometry.setAttribute('wgRotation',new THREE.InstancedBufferAttribute(new Float32Array([1,0]),2));
  const material=new MeshStandardNodeMaterial({alphaTest:.35}),mesh=new THREE.Mesh(geometry,material);
@@ -14,12 +32,15 @@ test('instanced world art reads model-space bounds, keeps alpha and builds with 
  mesh.userData.artSizeLeaf=new THREE.Vector4(1,2,1,.8);
  mesh.userData.artWetGlow=new THREE.Vector2(.2,0);
  material.outputNode=worldArtOutput('manglares',{light:uniform(new THREE.Vector3(0,1,0)),night:uniform(0)},null,{props:true});
+ material.maskNode=cameraClearanceMask();
  const canvas={width:1,height:1,style:{},addEventListener(){},removeEventListener(){},getContext(){return null;}};
  const renderer=new WebGPURenderer({canvas});renderer.hasFeature=()=>true;
  try{
   const builder=renderer.backend.createNodeBuilder(mesh,renderer);
   builder.scene=new THREE.Scene();builder.camera=new THREE.PerspectiveCamera();builder.build();
   assert.match(builder.vertexShader,/wgScale/);assert.match(builder.vertexShader,/wgRotation/);
+  assert.match(builder.vertexShader,/wgOffset/);assert.match(builder.vertexShader,/smoothstep/);
+  assert.match(builder.fragmentShader,/fract/);
   assert.match(builder.fragmentShader,/fwidth/);assert.match(builder.fragmentShader,/discard/);
  }finally{geometry.dispose();material.dispose();}
 });

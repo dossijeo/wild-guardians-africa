@@ -4,6 +4,24 @@ import * as THREE from 'three';
 import {createWebGpuPicker,createCutoutHitTest,webGpuPickerReady} from '../src/rendering/webgpu-picker.js';
 import {confirmedSpellContact,pickedSpellCommand} from '../src/app/spell-placement.js';
 
+test('a rock cleared at the eye lets clicks through and blocks them again from a distance',()=>{
+ const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(45,1,.1,100);
+ const geometry=new THREE.BoxGeometry(4,4,4),material=new THREE.MeshBasicMaterial();
+ const rock=new THREE.InstancedMesh(geometry,material,1),building=new THREE.Mesh(geometry,material);
+ Object.assign(rock.userData,{nativePropSlot:18,cameraClearance:true,
+  artMinCrown:new THREE.Vector4(-2,-2,-2,0),artSizeLeaf:new THREE.Vector4(4,4,4,0)});
+ for(const [name,data] of [['wgOffset',[0,0,0]],['wgScale',[1,1,1]],['wgRotation',[1,0]]])
+  geometry.setAttribute(name,new THREE.InstancedBufferAttribute(new Float32Array(data),data.length));
+ building.position.z=-10;building.userData.entityId='house';scene.add(rock,building);
+ const picker=createWebGpuPicker({scene,camera,state:{},animals:new Map(),cropBounds:()=>[]});
+ try{
+  camera.position.z=2.83;
+  assert.equal(picker.pick({x:0,y:0}).entityId,'house');
+  camera.position.z=7;
+  assert.equal(picker.pick({x:0,y:0}).entityId,null);
+ }finally{rock.dispose();geometry.dispose();material.dispose();}
+});
+
 test('actor picking excludes retired invisible variants and their old clock callbacks before raycasting',()=>{
  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(45,1,.1,100),root=new THREE.Group(),geometry=new THREE.BoxGeometry(1,2,1),material=new THREE.MeshBasicMaterial(),live=new THREE.Mesh(geometry,material),retired=new THREE.Mesh(geometry,material),hiddenParent=new THREE.Group(),hiddenChild=new THREE.Mesh(geometry,material);let prepared=0,restored=0;
  camera.position.set(0,1,10);camera.lookAt(0,1,0);camera.updateProjectionMatrix();live.position.y=1;retired.visible=false;hiddenParent.visible=false;retired.raycast=hiddenChild.raycast=()=>{throw Error('Retired native action has no submitted clock');};hiddenParent.add(hiddenChild);root.add(live,retired,hiddenParent);scene.add(root);
