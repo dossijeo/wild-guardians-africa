@@ -1,5 +1,6 @@
 import {exteriorGroupWitness} from './raid-exterior-connectivity.js';
 import {prepareExteriorDetour,detourRaidFormation} from './raid-exterior-detour.js';
+import {raidExteriorBounds} from '../world/active-region.js';
 import {wallCollisionFrame} from '../world/wall-collision-frame.js';
 const outside=(p,r,b)=>p.x-r>b[2]||p.x+r<b[0]||p.z-r>b[3]||p.z+r<b[1];
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -140,7 +141,7 @@ export function exteriorRaidEntry(state,specs,bounds,side,nav,base,camera){
    const along=detourRaidFormation(proof,specs,expanded,nav);if(along)return along;
   }
  }
- const distributed=distributedExteriorFormation(state,specs,bounds,nav,camera,focus,box);
+ const distributed=distributedExteriorFormation(state,specs,raidExteriorBounds(bounds,box),nav,camera,focus,box);
  if(distributed||state.biome!=='desierto'||!box||!nav.spatialExteriorWitness)return distributed;
  // Recheck the original candidate after the ordinary exterior formations.
  // The actor still needs a native route to the resident boundary.

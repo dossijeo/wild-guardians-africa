@@ -4,7 +4,7 @@ import {sweptFootprintDistance} from '../footprints.js';
 import {createSpatialPlacement} from './spatial-placement.js';
 import {BIOME_IDS} from '../biome-ids.js';
 import {spatialStateObstacles} from './spatial-state-obstacles.js';
-import {validActiveBounds} from '../active-region.js';
+import {raidExteriorBounds,validActiveBounds} from '../active-region.js';
 
 const animalProfiles=Object.entries(ANIMAL_SPATIAL_PROFILES);
 const finitePoint=point=>Number.isFinite(point?.x)&&Number.isFinite(point?.z);
@@ -423,7 +423,7 @@ export function createSpatialNavigationMovement(session,state){
     return false;
   }
   view.spatialExteriorWitness=(point,radius,wallBox,sampleBoundary=false)=>{
-    const active=view.activeBounds;
+    const active=raidExteriorBounds(view.activeBounds,wallBox);
     if(!active||!(point.x-radius>wallBox[2]||point.x+radius<wallBox[0]||
       point.z-radius>wallBox[3]||point.z+radius<wallBox[1]))return false;
     if(exteriorRouteToBoundary(point,radius,active,sampleBoundary))return true;
