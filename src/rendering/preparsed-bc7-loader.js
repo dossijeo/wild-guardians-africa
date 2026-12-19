@@ -1,9 +1,9 @@
-import {CompressedTexture,RGBA_BPTC_Format,UnsignedByteType} from 'three';
+import {CompressedTexture,DataTexture,RGBAFormat,RGBA_BPTC_Format,UnsignedByteType} from 'three';
 
-function validPrepared(data){return data?.buffer instanceof ArrayBuffer&&data.format===RGBA_BPTC_Format&&data.type===UnsignedByteType&&Number.isSafeInteger(data.width)&&data.width>0&&Number.isSafeInteger(data.height)&&data.height>0&&Array.isArray(data.mipmaps)&&data.mipmaps.length>0&&data.mipmaps.every(level=>[level.offset,level.length,level.width,level.height].every(Number.isSafeInteger)&&level.offset>=0&&level.length>0&&level.width>0&&level.height>0&&level.offset+level.length<=data.buffer.byteLength);}
+function validPrepared(data){return data?.buffer instanceof ArrayBuffer&&(data.format===RGBA_BPTC_Format||data.format===RGBAFormat)&&data.type===UnsignedByteType&&Number.isSafeInteger(data.width)&&data.width>0&&Number.isSafeInteger(data.height)&&data.height>0&&Array.isArray(data.mipmaps)&&data.mipmaps.length>0&&data.mipmaps.every(level=>[level.offset,level.length,level.width,level.height].every(Number.isSafeInteger)&&level.offset>=0&&level.length>0&&level.width>0&&level.height>0&&level.offset+level.length<=data.buffer.byteLength);}
 export function createPreparsedBc7Texture(data){
  if(!validPrepared(data))throw TypeError('Invalid prepared BC7 texture');
- const mipmaps=data.mipmaps.map(level=>({data:new Uint8Array(data.buffer,level.offset,level.length),width:level.width,height:level.height,depth:0})),texture=new CompressedTexture(mipmaps,data.width,data.height,data.format,data.type);texture.colorSpace=data.colorSpace;texture.minFilter=data.minFilter;texture.magFilter=data.magFilter;texture.generateMipmaps=data.generateMipmaps;texture.needsUpdate=true;return texture;
+ const mipmaps=data.mipmaps.map(level=>({data:new Uint8Array(data.buffer,level.offset,level.length),width:level.width,height:level.height,depth:0})),texture=data.format===RGBAFormat?new DataTexture(mipmaps[0].data,data.width,data.height):new CompressedTexture(mipmaps,data.width,data.height,data.format,data.type);if(texture.isDataTexture)texture.mipmaps=mipmaps;texture.colorSpace=data.colorSpace;texture.minFilter=data.minFilter;texture.magFilter=data.magFilter;texture.generateMipmaps=data.generateMipmaps;texture.needsUpdate=true;return texture;
 }
 
 // GLTFLoader retains sampler assignment and texture associations. The native

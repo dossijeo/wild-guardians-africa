@@ -31,7 +31,7 @@ export async function openProgressiveWebGpuCharacter({renderer,packageUrl,specie
  const dispose=()=>{if(closed)return;closed=true;lifetime.abort();stable?.dispose();stream?.close();manager.abort();ktx?.dispose();bitmapLoader?.dispose();bc7Loader?.dispose();const resources=[...owned],images=new Set(ownedBitmaps);owned.clear();ownedBitmaps.clear();const release=()=>{for(const resource of resources){if(resource.isTexture&&typeof resource.source?.data?.close==='function')images.add(resource.source.data);resource.dispose();}for(const image of images)image.close();};if(uploadPending)void releaseAfterWebGpuUploads(renderer,release).catch(onError);else release();signal?.removeEventListener('abort',cancel);};
  signal?.addEventListener('abort',cancel,{once:true});
  try{
-  check();const features=renderer.hasFeature('texture-compression-bc')?['texture-compression-bc']:[];stream=await openStream(packageUrl,{features,signal});if(stream.id!==species)throw Error('Character package species mismatch');
+  check();const features=renderer.hasFeature('texture-compression-bc')?['texture-compression-bc']:['decode-bc7'];stream=await openStream(packageUrl,{features,signal});if(stream.id!==species)throw Error('Character package species mismatch');
   const loader=new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder),metadata=await stream.loadMetadata();
   // The package contains native BC7 KTX2, not Basis payloads, so no runtime
   // transcoder or development-only /node_modules URL is needed.
@@ -45,7 +45,13 @@ export async function openProgressiveWebGpuCharacter({renderer,packageUrl,specie
   stable=await makeStableVertexMaterials(renderer,preview,temp,metadata.mapping,{shareCompatibleMaterials,materialVariant});if(closed||signal?.aborted)stable.dispose();check();const configured=new Set();preview.scene.traverse(object=>{if(!object.isMesh)return;prepareObject(object);for(const material of Array.isArray(object.material)?object.material:[object.material])if(!configured.has(material)){configureMaterial(material,object);configured.add(material);}});
   async function hydrate(){
    const urls=[];try{
-    const {useBitmaps,useCompressed,data}=await loadCharacterTextureData(stream,metadata,{signal});if(useBitmaps){if(closed||signal?.aborted){for(const bitmap of data.values())bitmap.close();throw aborted();}for(const bitmap of data.values())ownedBitmaps.add(bitmap);bitmapLoader??=createPredecodedImageLoader(manager);}check();const full=structuredClone(metadata.materials);
+    let {useBitmaps,useCompressed,data}=await loadCharacterTextureData(stream,metadata,{signal});
+    if(stream.variant==='bc7'&&!useCompressed){
+     const {prepareNativeBc7Data}=await import('./prepare-native-bc7-data.js');
+     const expanded=features.includes('decode-bc7');
+     data=new Map(await Promise.all([...data].map(async([path,bytes])=>[path,await prepareNativeBc7Data(bytes,{expand:expanded})])));
+     useCompressed=true;
+    }if(useBitmaps){if(closed||signal?.aborted){for(const bitmap of data.values())bitmap.close();throw aborted();}for(const bitmap of data.values())ownedBitmaps.add(bitmap);bitmapLoader??=createPredecodedImageLoader(manager);}check();const full=structuredClone(metadata.materials);
     full.images.forEach((image,index)=>{const resource=data.get(metadata.texturePaths[index]);if(useBitmaps)image.uri=bitmapLoader.add(resource);else if(useCompressed)image.uri=bc7Loader.add(resource);else{const url=URL.createObjectURL(new Blob([resource],{type:stream.variant==='bc7'?'image/ktx2':'image/webp'}));urls.push(url);image.uri=url;}});
     const materials=await loader.parseAsync(JSON.stringify(full),new URL('.',new URL(packageUrl,globalThis.location.href)).href);
     const finalMaterials=await Promise.all((full.materials??[]).map((_,i)=>materials.parser.getDependency('material',i)));normalizeGltfDataTextures(finalMaterials,own);finalMaterials.forEach(ownMaterial);check();

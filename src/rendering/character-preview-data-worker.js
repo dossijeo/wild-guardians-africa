@@ -12,7 +12,7 @@ self.onmessage=async({data})=>{
   if(!Number.isSafeInteger(id)||id<1||!Number.isSafeInteger(session)||session<1)throw TypeError('Invalid character data request');
   if(kind==='open'){
    if(sessions.has(session))throw Error('Duplicate character data session');
-   const item={controller:new AbortController(),stream:null,metadata:new Map(),nextMetadata:1};sessions.set(session,item);
+   const item={controller:new AbortController(),expand:data.features?.includes("decode-bc7"),stream:null,metadata:new Map(),nextMetadata:1};sessions.set(session,item);
    const stream=await openCharacterPreviewStream(data.url,{features:data.features,signal:item.controller.signal});
    if(sessions.get(session)!==item){stream.close();return;}item.stream=stream;self.postMessage({id,session,result:{id:stream.id,variant:stream.variant,supportsBitmaps:typeof createImageBitmap==='function'}});return;
   }
@@ -32,7 +32,7 @@ self.onmessage=async({data})=>{
   if(kind==='native-bc7'){
    if(sessions.has(session)||typeof data.url!=='string'||!data.url||typeof data.sha256!=='string'||!/^[a-f0-9]{64}$/.test(data.sha256))throw TypeError('Invalid native BC7 request');
    const item={controller:new AbortController()};sessions.set(session,item);const response=await fetch(data.url,{signal:item.controller.signal});if(!response.ok)throw Error(`Native BC7 HTTP ${response.status}`);const declared=Number(response.headers.get('content-length'));if(Number.isFinite(declared)&&declared>64*1024*1024)throw Error('Native BC7 exceeds limit');const buffer=await response.arrayBuffer();if(buffer.byteLength>64*1024*1024)throw Error('Native BC7 exceeds limit');
-   if(sessions.get(session)!==item)return;const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',buffer))).map(value=>value.toString(16).padStart(2,'0')).join('');if(sessions.get(session)!==item)return;if(digest!==data.sha256)throw Error('Native BC7 checksum mismatch');const result=await prepareNativeBc7Data(new Uint8Array(buffer));if(sessions.get(session)!==item)return;self.postMessage({id,session,kind:'native-bc7',result},[result.buffer]);return;
+   if(sessions.get(session)!==item)return;const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',buffer))).map(value=>value.toString(16).padStart(2,'0')).join('');if(sessions.get(session)!==item)return;if(digest!==data.sha256)throw Error('Native BC7 checksum mismatch');const result=await prepareNativeBc7Data(new Uint8Array(buffer),{expand:data.expand===true});if(sessions.get(session)!==item)return;self.postMessage({id,session,kind:'native-bc7',result},[result.buffer]);return;
   }
   const item=sessions.get(session);if(!item)throw Error('Character data session closed');
   if(kind==='close'){sessions.delete(session);item.controller.abort();item.stream?.close();return;}
@@ -40,7 +40,7 @@ self.onmessage=async({data})=>{
   if(kind==='preview'){const source=await item.stream.loadPreview(),bytes=await decodeCharacterPreview(source,{signal:item.controller.signal});if(sessions.get(session)!==item)return;self.postMessage({id,session,result:bytes.buffer},[bytes.buffer]);return;}
   if(kind==='metadata'){const metadata=await item.stream.loadMetadata();if(sessions.get(session)!==item)return;const metadataId=item.nextMetadata++;item.metadata.set(metadataId,metadata);self.postMessage({id,session,result:{metadataId,metadata}});return;}
   if(kind==='textures'){const metadata=item.metadata.get(data.metadataId);if(!metadata)throw Error('Invalid character metadata');const files=await item.stream.loadTextures(metadata);if(sessions.get(session)!==item)return;const entries=[...files].map(([path,bytes])=>[path,bytes.buffer]);self.postMessage({id,session,result:entries},entries.map(([,buffer])=>buffer));return;}
-  if(kind==='compressed'){if(item.stream.variant!=='bc7')throw Error('Native BC7 unavailable');const metadata=item.metadata.get(data.metadataId);if(!metadata)throw Error('Invalid character metadata');const files=await item.stream.loadTextures(metadata),entries=await Promise.all([...files].map(async([path,bytes])=>[path,await prepareNativeBc7Data(bytes)]));if(sessions.get(session)!==item)return;self.postMessage({id,session,result:entries},entries.map(([,texture])=>texture.buffer));return;}
+  if(kind==='compressed'){if(item.stream.variant!=='bc7')throw Error('Native BC7 unavailable');const metadata=item.metadata.get(data.metadataId);if(!metadata)throw Error('Invalid character metadata');const files=await item.stream.loadTextures(metadata),entries=await Promise.all([...files].map(async([path,bytes])=>[path,await prepareNativeBc7Data(bytes,{expand:item.expand})]));if(sessions.get(session)!==item)return;self.postMessage({id,session,result:entries},entries.map(([,texture])=>texture.buffer));return;}
   if(kind==='bitmaps'){
    if(item.stream.variant!=='webp'||typeof createImageBitmap!=='function')throw Error('Character bitmap decoding unavailable');const metadata=item.metadata.get(data.metadataId);if(!metadata)throw Error('Invalid character metadata');const files=await item.stream.loadTextures(metadata),created=[];
    const results=await Promise.allSettled([...files].map(async([path,bytes])=>{const bitmap=await createImageBitmap(new Blob([bytes],{type:'image/webp'}),{premultiplyAlpha:'none',colorSpaceConversion:'none'});created.push(bitmap);return [path,bitmap];}));

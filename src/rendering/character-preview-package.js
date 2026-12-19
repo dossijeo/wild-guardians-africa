@@ -49,7 +49,8 @@ export function selectCharacterPreviewVariant(manifest, features) {
     }
     if (!variant.requires.every(feature => typeof feature === 'string' && feature.length > 0)) throw Error(`Invalid ${name} requirements`);
     if (name === 'bc7' && !variant.requires.includes('texture-compression-bc')) throw Error('BC7 capability requirement missing');
-    return variant.requires.every(feature => available.has(feature));
+    return variant.requires.every(feature => available.has(feature) ||
+      (name === 'bc7' && feature === 'texture-compression-bc' && (available.has('decode-bc7') || !variants.webp)));
   }
   // Validate both variants even when BC7 is supported; a broken fallback must
   // never silently escape validation on devices that happen to support BC7.
