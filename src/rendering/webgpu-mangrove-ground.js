@@ -1,3 +1,4 @@
+import {worldSurfaceMap} from './webgpu-world-texture.js';
 import * as THREE from 'three';
 import {MeshBasicNodeMaterial} from 'three/webgpu';
 import {cameraPosition,clamp,cross,dFdx,dFdy,dot,float,length,max,mix,normalize,normalWorld,positionWorld,pow,reflect,sRGBTransferOETF,shadow,smoothstep,texture,uniform,vec2,vec3,vec4} from 'three/tsl';
@@ -31,9 +32,9 @@ export async function createWebGpuMangroveGround({signal,fetchImpl=globalThis.fe
  const response=await fetchImpl(assetUrl('/content/ground-materials.json'),{signal});if(!response.ok)throw Error('Ground material catalogue unavailable');const tile=(await response.json()).mangrove;
  if(!tile?.base||!tile.normal||!tile.arh||!Number.isFinite(tile.scale))throw Error('Invalid mangrove ground material');
  const bitmaps=[],atlases=[];let closed=false,lastSeed,grassLeases=0,atlasesDisposed=false;
- function releaseAtlases(){if(!closed||grassLeases||atlasesDisposed)return;atlasesDisposed=true;for(const atlas of atlases)atlas.dispose();for(const bitmap of bitmaps)bitmap.close();}
- try{for(const url of [tile.base,tile.normal,tile.arh]){let bitmap;if(imageLoader)bitmap=await imageLoader(assetUrl(url),{signal});else{const image=await fetchImpl(assetUrl(url),{signal});if(!image.ok)throw Error('Mangrove ground texture unavailable');bitmap=await createImageBitmap(await image.blob());}if(signal?.aborted){bitmap.close();throw new DOMException('Ground load cancelled','AbortError');}const atlas=new THREE.Texture(bitmap);atlas.wrapS=atlas.wrapT=THREE.RepeatWrapping;atlas.minFilter=THREE.LinearMipmapLinearFilter;atlas.magFilter=THREE.LinearFilter;atlas.anisotropy=8;atlas.generateMipmaps=true;atlas.flipY=false;atlas.needsUpdate=true;if(renderer)await prepareWebGpuTexture({renderer,texture:atlas,signal,release(){atlas.dispose();bitmap.close();}});bitmaps.push(bitmap);atlases.push(atlas);}}
- catch(error){for(const atlas of atlases)atlas.dispose();for(const bitmap of bitmaps)bitmap.close();throw error;}
+ function releaseAtlases(){if(!closed||grassLeases||atlasesDisposed)return;atlasesDisposed=true;for(const atlas of atlases)atlas.dispose();for(const bitmap of bitmaps)bitmap.close?.();}
+ try{for(const url of [tile.base,tile.normal,tile.arh]){const atlas=await worldSurfaceMap(renderer,url,signal,{imageLoader,fetchImpl}),bitmap=atlas.image;atlas.wrapS=atlas.wrapT=THREE.RepeatWrapping;atlas.minFilter=THREE.LinearMipmapLinearFilter;atlas.magFilter=THREE.LinearFilter;atlas.anisotropy=8;atlas.flipY=false;atlas.needsUpdate=true;if(renderer)await prepareWebGpuTexture({renderer,texture:atlas,signal,release(){atlas.dispose();bitmap.close?.();}});bitmaps.push(bitmap);atlases.push(atlas);}}
+ catch(error){for(const atlas of atlases)atlas.dispose();for(const bitmap of bitmaps)bitmap.close?.();throw error;}
  const night=uniform(0),seed=uniform(new THREE.Vector2()),sunDirection=uniform(new THREE.Vector3(-.82,.52,.31).normalize()),visibility=shadows&&light?(shadowNode??shadow(light)).r:float(1);
  const lighting=mappedGroundLighting('mangrove',night,visibility);
  const contactAO=contact?.node??float(1),grassScale=uniform(tile.scale),grassNightLight=uniform(1.12),grassExposure=uniform(1);

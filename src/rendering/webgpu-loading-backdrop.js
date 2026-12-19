@@ -1,3 +1,4 @@
+import {usesWorldTextures,worldTexture} from './webgpu-world-texture.js';
 import * as THREE from 'three';
 import {MeshBasicNodeMaterial} from 'three/webgpu';
 import {attribute,clamp,float,mix,smoothstep,step,texture,uniform,uv,vec3} from 'three/tsl';
@@ -15,11 +16,14 @@ import {loadingBackdropRecipe} from './webgpu-material-graph-catalog.js';
 export function createWebGpuLoadingBackdrop({scene,camera,renderer,admission,fetchImpl=globalThis.fetch,decode=blob=>createImageBitmap(blob,{imageOrientation:'flipY'}),onError=()=>{}}={}){
  if(!scene?.isScene||!camera?.isCamera||!renderer?.backend?.isWebGPUBackend||typeof admission?.prepareAndPublish!=='function'||typeof admission?.deferRelease!=='function'||typeof fetchImpl!=='function'||typeof decode!=='function'||typeof onError!=='function')throw TypeError('Invalid loading backdrop');
  const abort=new AbortController(),night=uniform(0),fog=uniform(new THREE.Color('#decba6')),day=new THREE.Color('#decba6'),dark=new THREE.Color('#26364a');let closed=false,mesh=null,geometry=null,material=null,atlas=null,bitmap=null,published=false;
- const release=()=>{geometry?.dispose();material?.dispose();atlas?.dispose();bitmap?.close();geometry=material=atlas=bitmap=null;};
+ const release=()=>{geometry?.dispose();material?.dispose();atlas?.dispose();bitmap?.close?.();geometry=material=atlas=bitmap=null;};
  const ready=(async()=>{try{
-  const profile=mountainBackdropProfile('savanna',712),response=await fetchImpl(assetUrl(profile.atlas),{signal:abort.signal});if(!response.ok)throw Error('Loading mountain atlas unavailable');const image=await decode(await response.blob());if(closed||abort.signal.aborted){image.close();throw new DOMException('Loading backdrop cancelled','AbortError');}
-  const map=new THREE.Texture(image);map.colorSpace=THREE.SRGBColorSpace;map.flipY=false;map.generateMipmaps=true;map.needsUpdate=true;
-  await prepareWebGpuTexture({renderer,texture:map,signal:abort.signal,release(){map.dispose();image.close();}});atlas=map;bitmap=image;if(closed||abort.signal.aborted)throw new DOMException('Loading backdrop cancelled','AbortError');
+  const profile=mountainBackdropProfile('savanna',712);
+  let map,image;
+  if(usesWorldTextures(renderer)){map=await worldTexture(renderer,profile.atlas,abort.signal,true);image=map.image;}
+  else{const response=await fetchImpl(assetUrl(profile.atlas),{signal:abort.signal});if(!response.ok)throw Error('Loading mountain atlas unavailable');image=await decode(await response.blob());map=new THREE.Texture(image);}if(closed||abort.signal.aborted){image.close?.();throw new DOMException('Loading backdrop cancelled','AbortError');}
+  map.colorSpace=THREE.SRGBColorSpace;map.flipY=false;map.needsUpdate=true;
+  await prepareWebGpuTexture({renderer,texture:map,signal:abort.signal,release(){map.dispose();image.close?.();}});atlas=map;bitmap=image;if(closed||abort.signal.aborted)throw new DOMException('Loading backdrop cancelled','AbortError');
   const layout=loadingMountainLayout(profile);
   geometry=createMountainArcGeometry(35,layout);
   const [lo,,hi]=layout[0].uv,margin=(hi-lo)*.18;

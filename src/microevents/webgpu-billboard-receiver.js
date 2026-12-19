@@ -1,3 +1,4 @@
+import {usesWorldTextures,worldTexture} from '../rendering/webgpu-world-texture.js';
 import {Texture} from 'three';
 import {MICROEVENT_ATLAS} from './definitions.js';
 import {assetUrl} from '../rendering/asset-url.js';
@@ -9,7 +10,7 @@ async function loadAtlas(signal){
 
 // No microevent is created here: the controller owns selection, interaction
 // and authoritative economy. Resources are requested only when needed.
-export function createWebGpuMicroeventReceiver({scene,state,load=loadAtlas,pipelineAdmission=null}={}){
+export function createWebGpuMicroeventReceiver({scene,state,renderer=null,load=usesWorldTextures(renderer)?signal=>worldTexture(renderer,MICROEVENT_ATLAS.url,signal):loadAtlas,pipelineAdmission=null}={}){
  if(!scene?.isScene||!state||typeof load!=='function'||pipelineAdmission!==null&&(typeof pipelineAdmission.prepare!=='function'||typeof pipelineAdmission.deferRelease!=='function'))throw TypeError('Invalid microevent receiver');
  let closed=false,layer=null,pending=null,atlas=null;const abort=new AbortController();
  function release(){const old=layer,texture=atlas;layer=null;atlas=null;if(!old){texture?.image?.close?.();texture?.dispose();return;}old.hide();old.object.removeFromParent();const free=()=>{old.dispose();texture?.image?.close?.();};if(pipelineAdmission)pipelineAdmission.deferRelease(old.object,free);else free();}

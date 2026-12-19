@@ -1,3 +1,4 @@
+import {worldSurfaceMap} from './webgpu-world-texture.js';
 import * as THREE from 'three';
 import {MeshBasicNodeMaterial} from 'three/webgpu';
 import {Fn,If,Loop,Break,abs,cameraPosition,clamp,cross,dFdx,dFdy,dot,float,length,materialReference,max,mix,normalize,normalWorld,positionWorld,pow,property,reflect,sRGBTransferOETF,shadow,smoothstep,texture,uniform,vec2,vec3,vec4} from 'three/tsl';
@@ -21,8 +22,8 @@ export async function createWebGpuVolcanicGround({signal,fetchImpl=globalThis.fe
  if(!tile?.base||!tile.normal||!tile.arh||![tile.scale,tile.normalBoost,tile.relief].every(Number.isFinite))throw Error('Invalid volcanic ground material');
  const {scale,relief}=volcanicRockTile;
  const bitmaps=[],atlases=[];let closed=false,lastSeed;
- try{for(const url of [tile.base,tile.normal,tile.arh]){let bitmap;if(imageLoader)bitmap=await imageLoader(assetUrl(url),{signal});else{const image=await fetchImpl(assetUrl(url),{signal});if(!image.ok)throw Error('Volcanic ground texture unavailable');bitmap=await createImageBitmap(await image.blob());}if(signal?.aborted){bitmap.close();throw new DOMException('Ground load cancelled','AbortError');}const atlas=new THREE.Texture(bitmap);atlas.wrapS=atlas.wrapT=THREE.RepeatWrapping;atlas.minFilter=THREE.LinearMipmapLinearFilter;atlas.magFilter=THREE.LinearFilter;atlas.anisotropy=8;atlas.generateMipmaps=true;atlas.flipY=false;atlas.needsUpdate=true;if(renderer)await prepareWebGpuTexture({renderer,texture:atlas,signal,release(){atlas.dispose();bitmap.close();}});bitmaps.push(bitmap);atlases.push(atlas);}}
- catch(error){for(const atlas of atlases)atlas.dispose();for(const bitmap of bitmaps)bitmap.close();throw error;}
+ try{for(const url of [tile.base,tile.normal,tile.arh]){const atlas=await worldSurfaceMap(renderer,url,signal,{imageLoader,fetchImpl}),bitmap=atlas.image;atlas.wrapS=atlas.wrapT=THREE.RepeatWrapping;atlas.minFilter=THREE.LinearMipmapLinearFilter;atlas.magFilter=THREE.LinearFilter;atlas.anisotropy=8;atlas.flipY=false;atlas.needsUpdate=true;if(renderer)await prepareWebGpuTexture({renderer,texture:atlas,signal,release(){atlas.dispose();bitmap.close?.();}});bitmaps.push(bitmap);atlases.push(atlas);}}
+ catch(error){for(const atlas of atlases)atlas.dispose();for(const bitmap of bitmaps)bitmap.close?.();throw error;}
  const night=uniform(0),seed=uniform(new THREE.Vector2()),sunDirection=uniform(new THREE.Vector3(-.82,.52,.31).normalize()),visibility=shadows&&light?(shadowNode??shadow(light)).r:float(1),mask=materialReference('_wgGroundMask','texture'),min=materialReference('_wgGroundMin','vec2');
  const lighting=mappedGroundLighting('volcanoes',night,visibility);
  const groundColor=regional=>Fn(()=>{
@@ -101,5 +102,5 @@ export async function createWebGpuVolcanicGround({signal,fetchImpl=globalThis.fe
   if(local)roots?.bind(material,payload.cx,payload.cz);
   material.addEventListener('dispose',()=>groundMask.dispose());
   return material;
- },update(state){if(closed)throw Error('Ground provider disposed');night.value=skyNight(state);const value=String(state.seed);if(value!==lastSeed){seed.value.copy(mangroveGroundSeed(value));lastSeed=value;}if(light)sunDirection.value.copy(light.position).sub(light.target.position).normalize();},dispose(){if(closed)return;closed=true;for(const atlas of atlases)atlas.dispose();for(const bitmap of bitmaps)bitmap.close();}};
+ },update(state){if(closed)throw Error('Ground provider disposed');night.value=skyNight(state);const value=String(state.seed);if(value!==lastSeed){seed.value.copy(mangroveGroundSeed(value));lastSeed=value;}if(light)sunDirection.value.copy(light.position).sub(light.target.position).normalize();},dispose(){if(closed)return;closed=true;for(const atlas of atlases)atlas.dispose();for(const bitmap of bitmaps)bitmap.close?.();}};
 }

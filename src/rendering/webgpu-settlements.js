@@ -1,3 +1,4 @@
+import {usesWorldTextures,worldTexture} from './webgpu-world-texture.js';
 import {isNativeGateRuin} from '../world/native-barrier-addition.js';
 import * as THREE from 'three';
 import {copyNativeBarrierAdditionAttestation,nativeBarrierAdditionGates,nativeBarrierRemovalOwners,sameNativeBarrierAdditionReference} from '../world/native-barrier-addition.js';
@@ -75,7 +76,7 @@ export function createWebGpuSettlements({scene,state,residency,renderer=null,pip
  const read=async url=>{const response=await fetch(assetUrl(url),{signal:abort.signal});if(!response.ok)throw Error(`Settlement asset ${response.status}: ${url}`);return response;};
  const bytes=async url=>(await read(url)).arrayBuffer();
  const json=async url=>(await read(url)).json();
- async function texture(url){const bitmap=await createImageBitmap(await (await read(url)).blob());if(closed){bitmap.close();ensure();}ownBitmap(bitmap);const result=own(new THREE.Texture(bitmap));result.flipY=false;result.colorSpace=THREE.SRGBColorSpace;result.needsUpdate=true;return result;}
+ async function texture(url){if(usesWorldTextures(renderer))return own(await worldTexture(renderer,url,abort.signal,true));const bitmap=await createImageBitmap(await (await read(url)).blob());if(closed){bitmap.close();ensure();}ownBitmap(bitmap);const result=own(new THREE.Texture(bitmap));result.flipY=false;result.colorSpace=THREE.SRGBColorSpace;result.needsUpdate=true;return result;}
  async function uploadTexture(map){pendingUploads++;try{renderer.initTexture(map);await renderer.backend.device.queue.onSubmittedWorkDone();}finally{pendingUploads--;}}
  const surface=createSettlementHeightSampler(residency),previewMeshes=new Map(),waitingTerrain=new Map(),previewOutcomes=new Map(),previewWatches=new Set(),indicatorAnchors=new Map(),indicator=enableStructureIndicator?createStructureWaitIndicator({scene,own}):null,previewMaterials=createWebGpuStructurePreviewMaterials({pipelineAdmission,resourceRegistry,signal:abort.signal}),previews=createWebGpuStructurePreviewState({onRemove:(id,reason,record)=>{if(previewWatches.has(id))previewOutcomes.set(id,{reason,targets:record?.targetIds??(record?.targetId?[record.targetId]:[])});indicator?.remove(id);indicatorAnchors.delete(id);waitingTerrain.delete(id);const item=previewMeshes.get(id);if(!item)return;previewMeshes.delete(id);item.dispose();onSelectableChange?.();}});
  const debrisTerrain={

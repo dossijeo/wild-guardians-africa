@@ -1,3 +1,4 @@
+import {usesWorldTextures,worldTexture} from './webgpu-world-texture.js';
 import {BackSide,Color,Mesh,SRGBColorSpace,Texture} from 'three';
 import {MeshBasicNodeMaterial} from 'three/webgpu';
 import {attribute,cameraPosition,clamp,color,exp,mix,positionLocal,sRGBTransferOETF,texture,vec2,vec3,vec4} from 'three/tsl';
@@ -43,14 +44,16 @@ export function createWebGpuCanyonBackdrop({scene,renderer,admission,seed,site,a
  const ready=(async()=>{
   try{
    const profile=mountainBackdropProfile('canyons',seed);
-   const response=await fetchImpl(assetUrl(profile.atlas),{signal:abort.signal});
+   let atlas,bitmap;
+   if(usesWorldTextures(renderer)){atlas=await worldTexture(renderer,profile.atlas,abort.signal,true);bitmap=atlas.image;}
+   else{const response=await fetchImpl(assetUrl(profile.atlas),{signal:abort.signal});
    if(!response.ok)throw Error('Canyon backdrop atlas unavailable');
-   const bitmap=await decode(await response.blob());
+   bitmap=await decode(await response.blob());atlas=new Texture(bitmap);}
    if(abort.signal.aborted||bitmap.width!==profile.dimensions[0]||bitmap.height!==profile.dimensions[1]){
-    bitmap.close();abort.signal.throwIfAborted();throw Error('Invalid Canyon backdrop atlas dimensions');
+    bitmap.close?.();abort.signal.throwIfAborted();throw Error('Invalid Canyon backdrop atlas dimensions');
    }
-   const atlas=new Texture(bitmap);atlas.colorSpace=SRGBColorSpace;atlas.flipY=false;atlas.generateMipmaps=true;atlas.needsUpdate=true;
-   const release=()=>{atlas.dispose();bitmap.close();};
+   atlas.colorSpace=SRGBColorSpace;atlas.flipY=false;atlas.needsUpdate=true;
+   const release=()=>{atlas.dispose();bitmap.close?.();};
    await prepareWebGpuTexture({renderer,texture:atlas,signal:abort.signal,release,privateUpload:true});
    releaseAtlas=release;abort.signal.throwIfAborted();
    const geometry=createMountainArcGeometry(430,profile.arcLayout);

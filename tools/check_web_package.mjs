@@ -70,7 +70,9 @@ for(const profile of bakedAnimationSources.keys()){
   assert(name.startsWith(dir)&&inventory.has(name),'Character resource missing: '+name);
   return new Response(await readFile(resolve(root,name)));
  };
- for(const name of ['bc7','webp']){
+ const worldBc7=inventory.has('content/ktx2-native/world/index.json');
+ if(worldBc7)assert(!packaged.variants.webp,'Duplicate WebP character bank');
+ for(const name of (worldBc7?['bc7']:['bc7','webp'])){
   const {textureBank,...variant}=packaged.variants[name];
   assert(textureBank,'Missing character texture bank: '+profile+'/'+name);
   assert.deepEqual(variant,source.variants[name],'Character variant identity changed: '+profile+'/'+name);

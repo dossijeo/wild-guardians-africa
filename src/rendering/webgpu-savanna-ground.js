@@ -1,3 +1,4 @@
+import {worldSurfaceMap} from './webgpu-world-texture.js';
 import * as THREE from 'three';
 import {MeshBasicNodeMaterial} from 'three/webgpu';
 import {Fn,If,Loop,Break,abs,attribute,cameraPosition,clamp,cross,dFdx,dFdy,dot,float,length,materialReference,max,mix,normalize,normalWorld,positionWorld,pow,reflect,sRGBTransferOETF,shadow,smoothstep,texture,uniform,vec2,vec3,vec4} from 'three/tsl';
@@ -29,7 +30,7 @@ export async function createWebGpuSavannaGround({signal,fetchImpl=globalThis.fet
  // Grass borrows the ground atlas. Its owner must defer lease release until
  // pending admissions and GPU draws finish; disposing the ground alone cannot
  // free textures still in use by that admitted presentation.
- function releaseAtlases(){if(!closed||grassLeases||atlasesDisposed)return;atlasesDisposed=true;for(const atlas of atlases)atlas.dispose();for(const bitmap of bitmaps)bitmap.close();}
+ function releaseAtlases(){if(!closed||grassLeases||atlasesDisposed)return;atlasesDisposed=true;for(const atlas of atlases)atlas.dispose();for(const bitmap of bitmaps)bitmap.close?.();}
  const canyonMaterial = biome === 'canyons';
  const riverMaterial = biome === 'grand_river';
  const texturePaths=[tile.base,tile.normal,tile.arh];
@@ -39,8 +40,8 @@ export async function createWebGpuSavannaGround({signal,fetchImpl=globalThis.fet
   texturePaths.push(soil.base,soil.normal,soil.arh);
  }
  if(canyonMaterial)texturePaths.push(CANYON_ROCK_PATH,DESERT_SAND_NORMAL_PATH,'/assets/visual-lab/aerial_beach_01-color.png');
- try{for(const url of texturePaths){let bitmap;if(imageLoader)bitmap=await imageLoader(assetUrl(url),{signal});else{const image=await fetchImpl(assetUrl(url),{signal});if(!image.ok)throw Error('Savanna ground texture unavailable');bitmap=await createImageBitmap(await image.blob());}if(signal?.aborted){bitmap.close();throw new DOMException('Ground load cancelled','AbortError');}const atlas=new THREE.Texture(bitmap);atlas.wrapS=atlas.wrapT=THREE.RepeatWrapping;atlas.minFilter=THREE.LinearMipmapLinearFilter;atlas.magFilter=THREE.LinearFilter;atlas.anisotropy=8;atlas.generateMipmaps=true;atlas.flipY=false;atlas.needsUpdate=true;if(renderer)await prepareWebGpuTexture({renderer,texture:atlas,signal,release(){atlas.dispose();bitmap.close();}});bitmaps.push(bitmap);atlases.push(atlas);}}
- catch(error){for(const atlas of atlases)atlas.dispose();for(const bitmap of bitmaps)bitmap.close();throw error;}
+ try{for(const url of texturePaths){const atlas=await worldSurfaceMap(renderer,url,signal,{imageLoader,fetchImpl}),bitmap=atlas.image;atlas.wrapS=atlas.wrapT=THREE.RepeatWrapping;atlas.minFilter=THREE.LinearMipmapLinearFilter;atlas.magFilter=THREE.LinearFilter;atlas.anisotropy=8;atlas.flipY=false;atlas.needsUpdate=true;if(renderer)await prepareWebGpuTexture({renderer,texture:atlas,signal,release(){atlas.dispose();bitmap.close?.();}});bitmaps.push(bitmap);atlases.push(atlas);}}
+ catch(error){for(const atlas of atlases)atlas.dispose();for(const bitmap of bitmaps)bitmap.close?.();throw error;}
  const parameters=grassGroundParameters(biome),night=uniform(0),seed=uniform(new THREE.Vector2()),grassTint=uniform(new THREE.Vector3(...parameters.tint)),coverageFloor=uniform(parameters.coverageFloor),canyon=uniform(biome==='canyons'?1:0),tileScale=uniform(canyonMaterial ? .08 : tile.scale),normalBoost=uniform(tile.normalBoost),relief=uniform(tile.relief),sunDirection=uniform(new THREE.Vector3(-.82,.52,.31).normalize()),visibility=shadows&&light?(shadowNode??shadow(light)).r:float(1),mask=materialReference('_wgGroundMask','texture'),min=materialReference('_wgGroundMin','vec2');
  const fog=canyonMaterial?createGroundFog():null;
  const lighting=mappedGroundLighting(biome,night,visibility);

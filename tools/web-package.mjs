@@ -1,3 +1,4 @@
+import {worldFiles,packageWorldBc7,prefix as worldPrefix} from './package-world-bc7.mjs';
 import {packageWallBank} from './package-wall-bank.mjs';
 import {packageBakedAnimations} from './package-baked-animations.mjs';
 import {packageCharacterPreviews} from './package-character-previews.mjs';
@@ -91,7 +92,18 @@ export function webPackagePlugin({retainQaFixtures=false}={}){
       if(stagePublic)return {build:{copyPublicDir:false}};
     },
     configResolved(value){config=value;},
-    configureServer(server){server.middlewares.use((req,res,next)=>{try{const path=decodeURIComponent((req.url??'').split('?')[0]).replace(/^\//,'').replace(config.base.replace(/^\//,''),'');const file=resolve(config.root,'public',path);if(!file.startsWith(resolve(config.root,'public')+sep)||!['.html','.js','.json','.css'].includes(extname(file)))return next();const text=publicText(readFileSync(file,'utf8'),path,manifest());res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.json':'application/json','.css':'text/css'})[extname(file)]);res.end(text);}catch{next();}});},
+    configureServer(server){
+      let files;
+      server.middlewares.use((req,res,next)=>{
+        const path=(req.url??'').split('?')[0];
+        if(!path.startsWith('/'+worldPrefix))return next();
+        files??=worldFiles(config.root);
+        const name=path.slice(1+worldPrefix.length),file=files.get(name);
+        if(!file){res.statusCode=404;res.end();return;}
+        res.setHeader('Content-Type',name.endsWith('.json')?'application/json':'application/octet-stream');
+        res.end(name.endsWith('.ktx2')?readFileSync(file):file);
+      });
+      server.middlewares.use((req,res,next)=>{try{const path=decodeURIComponent((req.url??'').split('?')[0]).replace(/^\//,'').replace(config.base.replace(/^\//,''),'');const file=resolve(config.root,'public',path);if(!file.startsWith(resolve(config.root,'public')+sep)||!['.html','.js','.json','.css'].includes(extname(file)))return next();const text=publicText(readFileSync(file,'utf8'),path,manifest());res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.json':'application/json','.css':'text/css'})[extname(file)]);res.end(text);}catch{next();}});},
     writeBundle({ dir },bundle){
       const dist=resolve(config.root,config.build.outDir);
       if(!dir||resolve(dir)!==dist)return;
@@ -175,6 +187,7 @@ export function webPackagePlugin({retainQaFixtures=false}={}){
       console.log('Wall buffer bank:',packageWallBank(dist));
       console.log('Baked animation banks:',packageBakedAnimations(dist));
       console.log('Character preview banks:',packageCharacterPreviews(dist));
+      if(config.env.VITE_PRESENTATION_BACKEND==='webgpu-worker')console.log('World BC7 files:',packageWorldBc7(config.root,dist));
     }
   };
 }

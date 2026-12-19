@@ -1,3 +1,4 @@
+import {usesWorldTextures,worldTexture} from './webgpu-world-texture.js';
 import {worldArtOutput} from './webgpu-world-art.js';
 import {cloneWebGpuNodeMaterial} from './webgpu-clone-node-material.js';
 import {packWebGpuStaticVertexLayout} from './webgpu-static-vertex-layout.js';
@@ -12,14 +13,14 @@ import {biomeShadowCutout} from './webgpu-biome-shadow-cutout.js';
 import {biomeSurfaceRecipe} from './webgpu-material-graph-catalog.js';
 import {BIOME_IDS} from '../world/biome-ids.js';
 import {assetUrl} from './asset-url.js';
-import {nearTreeGeometry,nearTreeLodBins,removeReviewedTreeTriangles} from './near-tree-textures.js';
+import {nativeLodBins} from './lod-source.js';
+import {nearTreeGeometry,removeReviewedTreeTriangles} from './near-tree-textures.js';
 import {configureWebGpuNearTree,setNearTreeInstanceBounds} from './webgpu-near-tree-material.js';
 import {describeSurface} from './surface-source.js';
 import {activeChunkRegion} from '../world/active-region.js';
 import {farVegetationProfile} from './far-vegetation-profile.js';
 import {SLOTS} from '../world/terrain.js';
 import {validateTerrainResourceRemoval} from '../world/terrain-resource-removal.js';
-import {createPreparsedBc7Texture} from './preparsed-bc7-loader.js';
 
 let nextBiomeResourceOwner=0;
 // Three's WebGPU transparent list projects the geometry sphere. WebGL projects
@@ -55,14 +56,13 @@ export async function loadWebGpuBiomePack(biome,{signal,fetchImpl=globalThis.fet
 // payload used by the game. Navigation and suppression remain authoritative.
 // Slot 19 includes its authored fluid. World-space chunk bounds prevent
 // duplicate edges, and lava consumes the confirmed presentation clock.
-export function createWebGpuBiomeProps({scene,state,pipelineAdmission=null,resourceRegistry=null,coordinator=null,onError=()=>{},worldArt=null,worldShadow=null,instanceContract='native',shareCompatibleMaterials=instanceContract==='attributes',experimentalShadowCutout=false,onCameraTreeChunk=null,onGroundContactChange=null,onSelectableChange=null,initialSlots=null,confirmedClock=null,biomePack=null,fluidMaterial=null,imageLoader=null,byteLoader=null,nativeBc7=false,bc7Loader=null,demandDriven=false,initialLodEye=null,quality='media',visualReadmissionSnapshotBytes=0}={}){
+export function createWebGpuBiomeProps({scene,state,renderer=null,pipelineAdmission=null,resourceRegistry=null,coordinator=null,onError=()=>{},worldArt=null,worldShadow=null,instanceContract='native',shareCompatibleMaterials=instanceContract==='attributes',experimentalShadowCutout=false,onCameraTreeChunk=null,onGroundContactChange=null,onSelectableChange=null,initialSlots=null,confirmedClock=null,biomePack=null,fluidMaterial=null,imageLoader=null,byteLoader=null,demandDriven=false,initialLodEye=null,quality='media',visualReadmissionSnapshotBytes=0}={}){
  if(resourceRegistry!==null&&typeof resourceRegistry?.adopt!=='function'||!scene?.isScene||!state||!BIOME_IDS[state.biome]||pipelineAdmission!==null&&typeof pipelineAdmission.prepare!=='function'||typeof onError!=='function'||typeof shareCompatibleMaterials!=='boolean'||typeof experimentalShadowCutout!=='boolean'||onCameraTreeChunk!==null&&typeof onCameraTreeChunk!=='function'||onGroundContactChange!==null&&typeof onGroundContactChange!=='function'||onSelectableChange!==null&&typeof onSelectableChange!=='function'||!['native','attributes'].includes(instanceContract))throw TypeError('Invalid biome props');
  if(!Number.isSafeInteger(visualReadmissionSnapshotBytes)||visualReadmissionSnapshotBytes<0||visualReadmissionSnapshotBytes>16*1024*1024)throw TypeError('Invalid biome visual readmission budget');
  if(confirmedClock!==null&&!confirmedClock.node?.isNode)throw TypeError('Invalid biome clock');
  if(fluidMaterial!==null&&!fluidMaterial.isMaterial)throw TypeError('Invalid biome fluid material');
  if(imageLoader!==null&&typeof imageLoader!=='function')throw TypeError('Invalid biome image loader');
  if(byteLoader!==null&&typeof byteLoader!=='function')throw TypeError('Invalid biome binary loader');
- if(typeof nativeBc7!=='boolean'||bc7Loader!==null&&typeof bc7Loader!=='function'||nativeBc7&&!bc7Loader)throw TypeError('Invalid biome BC7 loader');
  if(typeof demandDriven!=='boolean'||demandDriven&&initialSlots!==null||initialLodEye!==null&&typeof initialLodEye!=='function')throw TypeError('Invalid biome demand profile');
  if(coordinator!==null&&(!pipelineAdmission||typeof coordinator?.offer!=='function'))throw TypeError('Invalid biome publication coordinator');
  if(biomePack!==null&&biomePack?.biomeId!==BIOME_IDS[state.biome])throw TypeError('Invalid shared biome manifest');
@@ -81,7 +81,9 @@ export function createWebGpuBiomeProps({scene,state,pipelineAdmission=null,resou
  const ownBitmap=bitmap=>{if(!bitmaps.has(bitmap)){track(bitmap,()=>bitmap.close(),'bitmap');bitmaps.add(bitmap);}return bitmap;};
  const load=async url=>{const response=await fetch(assetUrl(url),{signal:controller.signal});if(!response.ok)throw Error(`Biome asset ${response.status}: ${url}`);return response;};
  const bytes=async url=>{const buffer=byteLoader?await byteLoader(assetUrl(url),{signal:controller.signal}):await (await load(url)).arrayBuffer();if(!(buffer instanceof ArrayBuffer))throw TypeError('Invalid biome binary');return buffer;};
- async function image(url,color){const bitmap=imageLoader?await imageLoader(assetUrl(url),{signal:controller.signal}):await createImageBitmap(await (await load(url)).blob());if(closed){bitmap.close();ensure();}ownBitmap(bitmap);const texture=own(new THREE.Texture(bitmap));texture.flipY=false;texture.colorSpace=color?THREE.SRGBColorSpace:THREE.NoColorSpace;texture.needsUpdate=true;return texture;}
+ async function image(url,color){
+  if(usesWorldTextures(renderer))return own(await worldTexture(renderer,url,controller.signal,color));
+  const bitmap=imageLoader?await imageLoader(assetUrl(url),{signal:controller.signal}):await createImageBitmap(await (await load(url)).blob());if(closed){bitmap.close();ensure();}ownBitmap(bitmap);const texture=own(new THREE.Texture(bitmap));texture.flipY=false;texture.colorSpace=color?THREE.SRGBColorSpace:THREE.NoColorSpace;texture.needsUpdate=true;return texture;}
  const artOutput=worldArt&&instanceContract==='attributes'?worldArtOutput(state.biome,worldArt,worldShadow,{props:true}):null;
  const positionNode=instanceContract==='attributes'?Fn(()=>{const offset=attribute('wgOffset','vec3'),scale=attribute('wgScale','vec3'),rotation=attribute('wgRotation','vec2'),rotate=p=>vec3(rotation.x.mul(p.x).add(rotation.y.mul(p.z)),p.y,rotation.x.mul(p.z).sub(rotation.y.mul(p.x)));normalLocal.assign(rotate(normalLocal.div(scale)));return rotate(positionLocal.mul(scale)).add(offset);})():null;
  function detachMesh(mesh){const parent=mesh.parent;mesh.removeFromParent();if(parent?.userData.wgBiomeGroup&&!parent.children.length)parent.removeFromParent();}
@@ -160,9 +162,13 @@ export function createWebGpuBiomeProps({scene,state,pipelineAdmission=null,resou
   const usesLod=group===0||group===1||decorationLod(slot);
   if(!eye||!usesLod||proto.lodCount<2)return [{level:0,items:all}];
   const bounds=proto.geometry.boundingBox,size=bounds.getSize(new THREE.Vector3());
-  const descriptor={size:size.toArray(),centerY:(bounds.min.y+bounds.max.y)/2,role:proto.role,nearTextureDistance:proto.nearDistance??0};
-  const bins=nearTreeLodBins(all,descriptor,group,eye,quality,proto.lodCount+(proto.nearDistance?1:0));
-  return bins.map((ids,index)=>({level:proto.nearDistance?index:index+1,items:ids.map(id=>all[id])})).filter(bin=>bin.items.length);
+  // The finest mesh already carries both UV sets once its close atlas is
+  // admitted. Let the shader follow the current camera within that mesh.
+  // Swapping the very same geometry at the texture boundary can strand the
+  // original-only material on screen while the camera is moving.
+  const descriptor={size:size.toArray(),centerY:(bounds.min.y+bounds.max.y)/2,role:proto.role};
+  const bins=nativeLodBins(all,descriptor,group,eye,quality,proto.lodCount);
+  return bins.map((ids,level)=>({level,items:ids.map(id=>all[id])})).filter(bin=>bin.items.length);
  }
  function setQuality(value){
   if(quality===value)return;
@@ -170,7 +176,7 @@ export function createWebGpuBiomeProps({scene,state,pipelineAdmission=null,resou
   scheduleLodRefresh();
  }
  function lodKey(record,removed){if(!prototypes)return '';const parts=[];for(let slot=0;slot<slotCount;slot++){const all=record.instances[slot].filter(item=>!removed.has(item.id));for(const group of lodGroups(slot,all))parts.push([slot,group.level,group.items.map(item=>item.id)]);}return JSON.stringify(parts);}
- function lodPrototype(slot,level){const proto=prototypes[slot];if(!level)return proto;if(!proto.nearDistance)proto.originalMaterial=proto.material;if(!proto.originalMaterial){const material=own(proto.material.isNodeMaterial?cloneWebGpuNodeMaterial(proto.material):proto.material.clone());material.map=proto.originalMaps.baseColor??null;material.normalMap=proto.originalMaps.normal??null;material.roughnessMap=material.metalnessMap=proto.originalMaps.metallicRoughness??null;material.colorNode=null;material.roughnessNode=null;material.metalnessNode=null;if(material.castShadowNode)material.castShadowNode=biomeShadowCutout(material.map,{clip:nativeAssetClipRequired(slot,state.biome)}).node;material.needsUpdate=true;proto.originalMaterial=material;}const geometry=level===1?proto.originalGeometry:loadLodSource(slot,level-1).geometry;return {...proto,geometry,material:proto.originalMaterial,nearBounds:null,water:null};}
+ function lodPrototype(slot,level){const proto=prototypes[slot];if(!level)return proto;if(!proto.nearBounds)proto.originalMaterial=proto.material;if(!proto.originalMaterial){const material=own(proto.material.isNodeMaterial?cloneWebGpuNodeMaterial(proto.material):proto.material.clone());material.map=proto.originalMaps.baseColor??null;material.normalMap=proto.originalMaps.normal??null;material.roughnessMap=material.metalnessMap=proto.originalMaps.metallicRoughness??null;material.colorNode=null;material.roughnessNode=null;material.metalnessNode=null;if(material.castShadowNode)material.castShadowNode=biomeShadowCutout(material.map,{clip:nativeAssetClipRequired(slot,state.biome)}).node;material.needsUpdate=true;proto.originalMaterial=material;}const geometry=loadLodSource(slot,level).geometry;return {...proto,geometry,material:proto.originalMaterial,nearBounds:null,water:null};}
  function scheduleLodRefresh(){if(closed||lodRefreshQueued||!lodEye)return;lodRefreshQueued=true;queueMicrotask(()=>{lodRefreshQueued=false;if(closed||!lodEye||!prototypes)return;const removed=suppressed();for(const record of chunks.values()){if(record.visibleExtra)continue;const key=lodKey(record,removed);if(record.pending){if(!record.pending.lodOnly||record.pending.lodKey===key)continue;cancelPending(record);}if(key!==record.lodKey)rebuild(record,removed,null,null,true);}});}
  function updateCamera(camera){if(closed)return;if(!camera?.isCamera||![camera.position.x,camera.position.y,camera.position.z].every(Number.isFinite))throw TypeError('Invalid biome LOD camera');const eye=camera.position.toArray();if(lodEye&&eye.every((value,index)=>value===lodEye[index]))return;lodEye=eye;scheduleLodRefresh();scheduleNear();}
  function buildAssetWaterMesh(record,slot,base,items,dummy){
@@ -322,15 +328,6 @@ export function createWebGpuBiomeProps({scene,state,pipelineAdmission=null,resou
  const ready=(async()=>{
   const pack=biomePack??await (await load(`/content/biome-${BIOME_IDS[state.biome]}.json`)).json();ensure();const buffer=await bytes(pack.binary.url);ensure();
   const cache=new Map(),remember=(map,key,load)=>{if(!map.has(key)){const promise=Promise.resolve().then(load);map.set(key,promise);promise.catch(()=>{if(map.get(key)===promise)map.delete(key);});}return map.get(key);},loadTexture=(url,color)=>remember(cache,url+':'+color,()=>image(url,color));
-  function nearTexture(url,color,native){
-   if(!nativeBc7||!color||!native||native.source!==url||typeof native.url!=='string'||!native.url||!/^[a-f0-9]{64}$/.test(native.sha256??'')||!Number.isSafeInteger(native.width)||native.width<1||!Number.isSafeInteger(native.height)||native.height<1)return loadTexture(url,color);
-   const key='native-bc7:'+native.url+':'+native.sha256;return remember(cache,key,async()=>{try{
-    const data=await bc7Loader(assetUrl(native.url),{signal:controller.signal,sha256:native.sha256});ensure();
-    const count=Math.floor(Math.log2(Math.max(native.width,native.height)))+1;
-    if(data.width!==native.width||data.height!==native.height||data.colorSpace!==THREE.SRGBColorSpace||data.minFilter!==THREE.LinearMipmapLinearFilter||data.magFilter!==THREE.LinearFilter||data.generateMipmaps!==false||!Array.isArray(data.mipmaps)||data.mipmaps.length!==count||data.mipmaps.some((mip,index)=>{const w=Math.max(1,Math.floor(native.width/2**index)),h=Math.max(1,Math.floor(native.height/2**index));return mip.width!==w||mip.height!==h||mip.length!==Math.ceil(w/4)*Math.ceil(h/4)*16;}))throw Error('Invalid biome BC7 texture layout');
-    const texture=createPreparsedBc7Texture(data);texture.flipY=false;return own(texture);
-   }catch(error){if(closed||controller.signal.aborted)throw error;return loadTexture(url,color);}});
-  }
   async function textureSet(entries){return Object.fromEntries(await Promise.all(entries.map(async t=>[t.role,await loadTexture(t.base64.url,t.role==='baseColor')])));}
   const sets=new Map(),getSet=index=>remember(sets,index===undefined?'base':index,()=>textureSet(index===undefined?pack.textures:pack.textureSets[index]));const types={'<f4':Float32Array,'<u2':Uint16Array,'<u4':Uint32Array},attribute=desc=>new types[desc.type](buffer,desc.offset,desc.count);
   // Source geometries are requested only by a future visible LOD batch. They
@@ -348,7 +345,7 @@ export function createWebGpuBiomeProps({scene,state,pipelineAdmission=null,resou
   // Chunks can arrive before the catalogue. Publish their empty or incomplete
   // tree metadata now, even if no visible slot ever needs to be loaded.
   if(onCameraTreeChunk&&!coordinator){const removed=suppressed();for(const entry of chunks.values())publishTrees(entry,removed);}
-  loadAdditional=async (slots,{upgrade=false}={})=>{const pending=slots.filter(slot=>upgrade?nearFallbacks.has(slot):!prototypes[slot]),next=[],inputs=await Promise.all(pending.map(async slot=>{const asset=pack.assets[slot],maps={...await getSet(asset.textureSet)},originalMaps={...maps};let nearData=null;if(asset.nearTextures){if(upgrade)nearData=await Promise.all([bytes(asset.nearTextures.cornerUV),Promise.all(Object.entries(asset.nearTextures.textures).map(async([role,url])=>[role,await nearTexture(url,role==='baseColor',asset.nearTextures.nativeTextures?.[role])]))]);else nearFallbacks.add(slot);}return {slot,asset,maps,originalMaps,nearData};}));ensure();for(const {slot,asset,maps,originalMaps,nearData} of inputs){if(upgrade&&!nearVisible(slot))continue;
+  loadAdditional=async (slots,{upgrade=false}={})=>{const pending=slots.filter(slot=>upgrade?nearFallbacks.has(slot):!prototypes[slot]),next=[],inputs=await Promise.all(pending.map(async slot=>{const asset=pack.assets[slot],maps={...await getSet(asset.textureSet)},originalMaps={...maps};let nearData=null;if(asset.nearTextures){if(upgrade)nearData=await Promise.all([bytes(asset.nearTextures.cornerUV),Promise.all(Object.entries(asset.nearTextures.textures).map(async([role,url])=>[role,await loadTexture(url,role==='baseColor')]))]);else nearFallbacks.add(slot);}return {slot,asset,maps,originalMaps,nearData};}));ensure();for(const {slot,asset,maps,originalMaps,nearData} of inputs){if(upgrade&&!nearVisible(slot))continue;
    const lod=asset.lods[0],factor=pack.material.baseColorFactor??[1,1,1,1],geometry=own(new THREE.BufferGeometry());geometry.setAttribute('position',new THREE.BufferAttribute(attribute(lod.position),3));geometry.setAttribute('normal',new THREE.BufferAttribute(attribute(lod.normal),3));geometry.setAttribute('uv',new THREE.BufferAttribute(attribute(lod.uv),2));geometry.setIndex(new THREE.BufferAttribute(attribute(lod.index),1));geometry.computeBoundingBox();geometry.computeBoundingSphere();let selected=geometry;
    if(nearData){const [uv,entries]=nearData;selected=own(nearTreeGeometry(geometry,new Float32Array(uv)));for(const [role,near] of entries){const copy=own(near.clone());copy.channel=1;copy.needsUpdate=true;maps[role]=copy;}}
    removeReviewedTreeTriangles(selected,asset.geometryCleanup?.removedTriangles?.[0]);if(selected!==geometry)removeReviewedTreeTriangles(geometry,asset.geometryCleanup?.removedTriangles?.[0]);
@@ -362,7 +359,7 @@ export function createWebGpuBiomeProps({scene,state,pipelineAdmission=null,resou
    if(assetShore)installAssetWaterEdgeDistance(waterGeometry);
    const color=pack.profile?.colors?.water??'#366f75',waterMaterial=fluidMaterial??own(state.biome==='volcanes'?createWebGpuLavaMaterial({color,seed:lavaWorldSeed(state.seed),clockNode:fluidClock,assetShore}):new MeshBasicNodeMaterial({color,side:THREE.DoubleSide,alphaTest:.35,toneMapped:false}));if(!fluidMaterial&&!assetShore)waterMaterial.opacityNode=chunkClipOpacity;water={geometry:waterGeometry,material:waterMaterial};}const bounds=geometry.boundingBox,size=bounds.getSize(new THREE.Vector3()),group=pack.profile?.assetGroups?.[slot]??SLOTS[slot].g;
    const artBounds=artOutput?{artMinCrown:new THREE.Vector4(bounds.min.x,bounds.min.y,bounds.min.z,group===0?.68:.43),artSizeLeaf:new THREE.Vector4(size.x,size.y,size.z,surface.params[2]),artWetGlow:new THREE.Vector2(surface.params[3],pack.material.volcanicGlow??0)}:null;
-   next.push([slot,{artBounds,geometry:selected,originalGeometry:geometry,originalMaps,material,water,lodCount:usableLodCount(asset.lods),role:asset.role,nearDistance:nearData&&asset.nearTextures.textures.baseColor?asset.nearTextures.distance:null,nearBounds:nearData&&asset.nearTextures.textures.baseColor?selected.boundingBox:null}]);
+   next.push([slot,{artBounds,geometry:selected,originalGeometry:geometry,originalMaps,material,water,lodCount:usableLodCount(asset.lods),role:asset.role,nearBounds:nearData&&asset.nearTextures.textures.baseColor?selected.boundingBox:null}]);
   }
   ensure();for(const [slot,prototype] of next){prototypes[slot]=prototype;if(upgrade)nearFallbacks.delete(slot);}if(next.length){const removed=suppressed(),added=new Set(next.map(([slot])=>slot));for(const entry of chunks.values()){if([...added].some(slot=>entry.instances[slot].some(item=>!removed.has(item.id))))rebuild(entry,removed,upgrade?null:added);if(coordinator&&[...added].some(slot=>entry.visibleSnapshot?.instances[slot].some(item=>!removed.has(item.id))))requestVisibleExtra(entry,removed);}}return true;};
   await loadAdditional(initialSlots??(demandDriven?[]:Array.from({length:slotCount},(_,slot)=>slot)));if(coordinator){const removed=suppressed();for(const entry of chunks.values())if(!entry.pending&&!entry.coordinatorBuilt)rebuild(entry,removed);}initialized=true;scheduleNear();return true;

@@ -1,3 +1,4 @@
+import {worldSurfaceMap} from './webgpu-world-texture.js';
 import * as THREE from 'three';
 import {WebGPURenderer} from 'three/webgpu';
 import {uniform} from 'three/tsl';
@@ -28,13 +29,9 @@ async function prepareGround(){
  const response=await fetch(assetUrl('/content/ground-materials.json'),options);
  if(!response.ok)throw Error('Loading soil catalogue unavailable');
  const catalogue=await response.json();
- const image=await fetch(assetUrl(catalogue.canyons.base),options);
- if(!image.ok)throw Error('Loading soil unavailable');
- const loaded=await createImageBitmap(await image.blob());
- if(closed){loaded.close();return;}
- bitmap=loaded;
- // WebGPU allocates storage from the image dimensions at first admission.
- soil=new THREE.Texture(bitmap);
+ soil=await worldSurfaceMap(renderer,catalogue.canyons.base,soilAbort.signal,{fetchImpl:fetch});
+ if(closed){soil.dispose();soil.image.close?.();return;}
+ bitmap=soil.image;
  soil.wrapS=soil.wrapT=THREE.RepeatWrapping;
  soil.flipY=false;
  soil.needsUpdate=true;
@@ -68,4 +65,4 @@ async function initialize(canvas){
  postMessage({kind:'ready'});
 }
 async function draw(data){if(!renderer||closed||failed)return;const size=data.width+':'+data.height;if(size!==lastSize){renderer.setSize(data.width,data.height,false);lastSize=size;}camera.aspect=data.width/data.height;camera.fov=data.camera.fov;camera.position.fromArray(data.camera.position);camera.quaternion.fromArray(data.camera.quaternion);camera.updateProjectionMatrix();camera.updateMatrixWorld();state.elapsed=data.elapsed;environmentClock.value=data.elapsed;state.biome=data.biome;state.day=data.day;state.time=data.time;state.plants=data.plants.map(plant=>({...plant,alive:true}));contact.sync(state.plants);focus.update(state);diffuse.update(state);lighting.update(state);toon.update(state);sky.update(camera,state);backdrop.update(state);mist.update(state);sparkles.update(state,data.elapsed,data.reducedMotion===true);roster.sync();renderer.render(scene,camera);admission.notifyShadowTargets();if(!visibleReady&&ground?.visible&&sky.status().ready&&backdrop.status().ready&&mist.status().ready&&sparkles.status().ready&&roster.status().plants>=state.plants.length&&state.plants.length>0){visibleReady=true;postMessage({kind:'visible-ready'});}postMessage({kind:'frame'});}
-self.onmessage=({data})=>{if(data?.kind==='initialize'){initialize(data.canvas).catch(error);return;}if(data?.kind==='frame')Promise.resolve().then(()=>draw(data)).catch(error);else if(data?.kind==='dispose'){closed=true;soilAbort.abort();stopLossObserver?.();roster?.dispose();sky?.dispose();environment?.dispose();backdrop?.dispose();mist?.dispose();sparkles?.dispose();admission?.dispose();lighting?.dispose();soil?.dispose();bitmap?.close();ground?.geometry.dispose();ground?.material.dispose();renderer?.dispose();close();}};
+self.onmessage=({data})=>{if(data?.kind==='initialize'){initialize(data.canvas).catch(error);return;}if(data?.kind==='frame')Promise.resolve().then(()=>draw(data)).catch(error);else if(data?.kind==='dispose'){closed=true;soilAbort.abort();stopLossObserver?.();roster?.dispose();sky?.dispose();environment?.dispose();backdrop?.dispose();mist?.dispose();sparkles?.dispose();admission?.dispose();lighting?.dispose();soil?.dispose();bitmap?.close?.();ground?.geometry.dispose();ground?.material.dispose();renderer?.dispose();close();}};

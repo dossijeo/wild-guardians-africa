@@ -1,3 +1,4 @@
+import {usesWorldTextures,worldTexture} from './webgpu-world-texture.js';
 import * as THREE from 'three';
 import {uniform} from 'three/tsl';
 import {assetUrl} from './asset-url.js';
@@ -97,9 +98,12 @@ export function createWebGpuGrassOwner({scene,camera,residency,biome,state,groun
  function releaseFern(){if(fernReleased)return;fernReleased=true;for(const asset of fernAssets){asset.texture.dispose();asset.image.close?.();}fernAssets.length=0;}
  async function fernTexture(directory,kind,srgb){
   const url=assetUrl('/assets/visual-lab/'+directory+'/'+kind+'.png');let image;
-  if(imageLoader)image=await imageLoader(url,{signal:controller.signal});else{const response=await fetchImpl(url,{signal:controller.signal});if(!response.ok)throw Error('Fern texture unavailable');image=await createImageBitmap(await response.blob(),{imageOrientation:'none',premultiplyAlpha:'none',colorSpaceConversion:'none'});}
+  let texture;
+  if(usesWorldTextures(renderer)){texture=await worldTexture(renderer,url,controller.signal,srgb);image=texture.image;}
+  else if(imageLoader)image=await imageLoader(url,{signal:controller.signal});else{const response=await fetchImpl(url,{signal:controller.signal});if(!response.ok)throw Error('Fern texture unavailable');image=await createImageBitmap(await response.blob(),{imageOrientation:'none',premultiplyAlpha:'none',colorSpaceConversion:'none'});}
   if(closed||controller.signal.aborted){image.close?.();throw new DOMException('Fern texture cancelled','AbortError');}
-  const texture=new THREE.Texture(image);texture.flipY=true;texture.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.generateMipmaps=true;texture.needsUpdate=true;
+  if(!texture){texture=new THREE.Texture(image);texture.flipY=true;texture.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;texture.needsUpdate=true;}
+  texture.minFilter=THREE.LinearMipmapLinearFilter;
   await prepareWebGpuTexture({renderer,texture,signal:controller.signal,privateUpload:true,release(){texture.dispose();image.close?.();}});
   if(closed||controller.signal.aborted){releaseAfterWebGpuWork({renderer,admission,uploadsPending:true,release(){texture.dispose();image.close?.();}});throw new DOMException('Fern texture cancelled','AbortError');}
   fernAssets.push({texture,image});return texture;

@@ -14,6 +14,9 @@ import {authoredCropHeight} from './crop-authored-height.js';
 import {assetUrl} from './asset-url.js';
 import {createWebGpuProvisionalCrops} from './webgpu-provisional-crops.js';
 import {loadCropBridges} from './crop-library.js';
+import {worldTextureIndex,worldMapData,usesWorldTextures} from './webgpu-world-texture.js';
+import {registerNativeBc7Glb} from './native-bc7-glb.js';
+import {createPreparsedBc7Loader} from './preparsed-bc7-loader.js';
 import {createPredecodedImageLoader} from './predecoded-image-loader.js';
 import {biomeShadowCutout} from './webgpu-biome-shadow-cutout.js';
 import {createWebGpuCropPreviewFallback} from './webgpu-crop-preview-fallback.js';
@@ -212,9 +215,26 @@ export function createWebGpuCropRoster({scene,state,residency,sampleGroundHeight
  async function load(){
   let response;try{response=await fetch(assetUrl('/content/models.json'),{signal:abort.signal});}catch(error){if(!abort.signal.aborted&&error instanceof TypeError)error.cropRetryable=true;throw error;}if(!response.ok){const error=Error('Crop catalogue unavailable');error.cropRetryable=response.status===408||response.status===429||response.status>=500;throw error;}const catalogue=await response.json(),descriptor=catalogue.find(item=>item.source?.includes('Cultivos'));if(!descriptor)throw Error('Original crop model unavailable');
   let gltf,prepared=null;
-  if(!loadCropModel&&characterData?.prepareEmbeddedGlb){try{prepared=await characterData.prepareEmbeddedGlb(assetUrl(descriptor.url),{signal:abort.signal});}catch(error){if(abort.signal.aborted||error?.name==='AbortError')throw error;}}
+  if(!loadCropModel&&usesWorldTextures(renderer)){
+   const {crops}=await worldTextureIndex(),signal=abort.signal;
+   if(!assetUrl(descriptor.url).endsWith('/'+crops.model))throw Error('Missing BC7 crop model');
+   const [buffer,textures]=await Promise.all([
+    characterData?characterData.loadArrayBuffer(assetUrl('/content/ktx2-native/world/crops.glb'),{signal}):
+     fetch(assetUrl('/content/ktx2-native/world/crops.glb'),{signal}).then(response=>{
+      if(!response.ok)throw Error('Missing BC7 crop geometry');
+      return response.arrayBuffer();
+     }),
+    Promise.all(crops.textures.map(record=>worldMapData(renderer,record,signal)))
+   ]);
+   const decoded=createPreparsedBc7Loader(manager,{load(){throw Error('Unlisted crop texture');}});
+   try{
+    textures.forEach(texture=>decoded.add(texture));
+    const loader=new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder);
+    gltf=await registerNativeBc7Glb(loader,decoded.loader).parseAsync(buffer,'');
+   }finally{decoded.dispose();}
+  }else if(!loadCropModel&&characterData?.prepareEmbeddedGlb){try{prepared=await characterData.prepareEmbeddedGlb(assetUrl(descriptor.url),{signal:abort.signal});}catch(error){if(abort.signal.aborted||error?.name==='AbortError')throw error;}}
   if(prepared){const decoded=createPredecodedImageLoader(manager);let adopted=false;try{for(let i=0;i<prepared.images.length;i++)if(decoded.add(prepared.images[i])!==`data:application/x-wg-bitmap,${i}`)throw Error('Invalid prepared GLB image order');gltf=await new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder).parseAsync(prepared.buffer,'');adopted=true;}finally{decoded.dispose();if(!adopted)for(const image of prepared.images)image.close();}}
-  else gltf=loadCropModel?await loadCropModel(descriptor,abort.signal):await new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder).loadAsync(assetUrl(descriptor.url));
+  else if(!gltf)gltf=loadCropModel?await loadCropModel(descriptor,abort.signal):await new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder).loadAsync(assetUrl(descriptor.url));
   // A malformed or cancelled package must never publish a partial set of
   // stages. Keep its resources private until all 40 stages are verified.
   const staged=[],owned=new Set(),ownedImages=new Set(),meshes=[];
