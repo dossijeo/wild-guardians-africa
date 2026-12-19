@@ -1,5 +1,6 @@
 import {Box3,Vector3} from 'three';
 import {wallCollisionBounds} from '../world/wall-collision-frame.js';
+import {BEAST_CONTACT_RADIUS} from '../world/raid-entry-residency.js';
 
 // One set of terrain tiles/solids for the shared articulated world. Refresh on
 // admission/removal, not every frame; overlapping actors never duplicate ground.
@@ -26,7 +27,7 @@ export class BeastPhysicsEnvironment {
   const wanted=new Set(),w=this.world,s=this.solver;
   const keep=(key,create)=>{wanted.add(key);if(!this.colliders.has(key))this.colliders.set(key,create());};
   for(const animal of animals){
-   for(let tz=Math.floor((animal.z-8)/8);tz<=Math.floor((animal.z+8)/8);tz++)for(let tx=Math.floor((animal.x-8)/8);tx<=Math.floor((animal.x+8)/8);tx++){
+   for(let tz=Math.floor((animal.z-BEAST_CONTACT_RADIUS)/8);tz<=Math.floor((animal.z+BEAST_CONTACT_RADIUS)/8);tz++)for(let tx=Math.floor((animal.x-BEAST_CONTACT_RADIUS)/8);tx<=Math.floor((animal.x+BEAST_CONTACT_RADIUS)/8);tx++){
     keep(`ground:${tx}:${tz}`,()=>{const vertices=[],indices=[];
      for(let z=0;z<=8;z++)for(let x=0;x<=8;x++){const px=tx*8+x,pz=tz*8+z;vertices.push(px,w.nav.field.surface(px,pz),pz);}
      for(let z=0;z<8;z++)for(let x=0;x<8;x++){const i=z*9+x;indices.push(i,i+9,i+1,i+1,i+9,i+10);}
@@ -47,5 +48,5 @@ export function visitBeastSolids(w,animal,visit){
   if(structure.kind==='wall')visit('structure:'+structure.id,()=>{const b=wallCollisionBounds(structure,0),y=w.nav.field.surface(structure.x,structure.z);return new Box3(new Vector3(b[0],y,b[1]),new Vector3(b[2],y+2.5,b[3]));});
   else{const object=w.objects.get(structure.id);if(object)visit('structure:'+structure.id,()=>new Box3().setFromObject(object));}
  }
- for(const p of w.nav.propsAt?.(animal.x,animal.z,8)??[])if(p.slot<4||p.slot>=10&&p.slot<=12||p.slot>=18)visit(`prop:${p.slot}:${p.x}:${p.z}`,()=>{const r=p.radius??1,y=w.nav.field.surface(p.x,p.z);return new Box3(new Vector3(p.x-r,y,p.z-r),new Vector3(p.x+r,y+3,p.z+r));});
+ for(const p of w.nav.propsAt?.(animal.x,animal.z,BEAST_CONTACT_RADIUS)??[])if(p.slot<4||p.slot>=10&&p.slot<=12||p.slot>=18)visit(`prop:${p.slot}:${p.x}:${p.z}`,()=>{const r=p.radius??1,y=w.nav.field.surface(p.x,p.z);return new Box3(new Vector3(p.x-r,y,p.z-r),new Vector3(p.x+r,y+3,p.z+r));});
 }

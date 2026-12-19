@@ -4,7 +4,7 @@ import {createOpeningWorld} from '../tools/check_opening.mjs';
 import {RaidEntryPreparer} from '../src/world/raid-entry-preparer.js';
 import {computeRaidEntry} from '../src/world/compute-raid-entry.js';
 import {activeRaidEntryPlan,eligiblePendingRaidWavePlan,raidEntryKey,raidEntryRequest} from '../src/world/raid-entry-data.js';
-import {raidEntryChunks,raidResidentDemand} from '../src/world/raid-entry-residency.js';
+import {BEAST_CONTACT_RADIUS,raidEntryChunks,raidResidentDemand} from '../src/world/raid-entry-residency.js';
 import {ANIMAL_ACTIONS} from '../src/simulation/animal-actions-data.js';
 import {serialize,deserialize} from '../src/persistence/snapshots.js';
 import {readFileSync} from 'node:fs';
@@ -46,7 +46,9 @@ test('native complete16-actor prepared entry remains exterior/legal and keeps ex
  }
  worker.onmessage({data:reply});assert.equal(preparer.stats.accepted,1);assert.equal(nav.preparedRaidEntry(s,s.raid.pendingWavePlan.group,nav.activeBounds),reply);assert.equal(serialize(s),before);assert.equal(s.rng,rng);
  const loaded=deserialize(before);assert.equal(raidEntryKey(loaded,nav,loaded.raid.pendingWavePlan.group),raidEntryKey(s,nav,s.raid.pendingWavePlan.group));assert.deepEqual(loaded.raid.pendingWavePlan,s.raid.pendingWavePlan);
- const radii=Array(16).fill(radius);assert.deepEqual(raidResidentDemand(s,nav),raidEntryChunks(reply.entry,radii));preparer.dispose();assert.equal(raidResidentDemand(s,nav).size,0);
+ const radii=Array(16).fill(radius);
+ assert.deepEqual(raidResidentDemand(s,nav),raidEntryChunks(reply.entry,radii,BEAST_CONTACT_RADIUS));
+ preparer.dispose();assert.equal(raidResidentDemand(s,nav).size,0);
 });
 test('retained paid closed enclosure prepares an exterior mixed next wave from its inside camera',()=>{
  const retained=JSON.parse(readFileSync(new URL('../docs/qa/paid-enclosure-entry-risk/native-original/paid-enclosure-entry-04.json',import.meta.url),'utf8'));
