@@ -1,13 +1,13 @@
 {
   "biome": "canyons",
-  "source": "/assets/da0a0bf5ff1a7f03bc8f3be219cfa74e11b637aba845e436f69612876c21259d.bin",
-  "sourceSHA256": "da0a0bf5ff1a7f03bc8f3be219cfa74e11b637aba845e436f69612876c21259d",
-  "manifestSHA256": "a0da0d39766ef48e44ef82bc9b9ab6093bce0ae2bf6abd3035a626792823ff6d",
+  "source": "/assets/trees-20261026/canyons.bin",
+  "sourceSHA256": "cd3e63f9cb68c880d36e9c00a91d27c54ba1d820244c5942c79d397843627962",
+  "manifestSHA256": "0501181ed8d6ef393ad12e8b8b5429f640e84c5a61e3d7fa251c9d1ce5ff0213",
   "samples": 32,
   "encoding": "uint8-normalized",
-  "byteLength": 164098,
-  "outputSHA256": "346c5067d6efb8594f3eeb6fcad37acb750f90ba962b9a2eab6c16b651f2123a",
-  "seconds": 15.220472400076687,
+  "byteLength": 151746,
+  "outputSHA256": "0be9349f092c56e9ade1d03b0664ce8bf0ea4054945c0b9a4bd8150db3b924a3",
+  "seconds": 23.17878760000167,
   "records": [
     {
       "slot": "tree_01",
@@ -265,42 +265,42 @@
       "slot": "plant_01",
       "level": 0,
       "offset": 99628,
-      "count": 4656,
+      "count": 240,
       "radius": 0.2176639938354492,
       "alphaTested": false,
       "minimum": 0,
-      "mean": 87.41365979381443,
+      "mean": 136.95833333333334,
       "traversalLimit": 0,
       "invalidNormals": 0
     },
     {
       "slot": "plant_01",
       "level": 1,
-      "offset": 104284,
-      "count": 4469,
+      "offset": 99868,
+      "count": 108,
       "radius": 0.2176639938354492,
       "alphaTested": false,
-      "minimum": 0,
-      "mean": 88.4497650481092,
+      "minimum": 16,
+      "mean": 122.77777777777777,
       "traversalLimit": 0,
       "invalidNormals": 0
     },
     {
       "slot": "plant_01",
       "level": 2,
-      "offset": 108753,
-      "count": 3632,
-      "radius": 0.21680916309356688,
+      "offset": 99976,
+      "count": 57,
+      "radius": 0.2176639938354492,
       "alphaTested": false,
-      "minimum": 0,
-      "mean": 89.6329845814978,
+      "minimum": 16,
+      "mean": 127.10526315789474,
       "traversalLimit": 0,
       "invalidNormals": 0
     },
     {
       "slot": "plant_02",
       "level": 0,
-      "offset": 112385,
+      "offset": 100033,
       "count": 2716,
       "radius": 0.2531184482574463,
       "alphaTested": false,
@@ -312,7 +312,7 @@
     {
       "slot": "plant_02",
       "level": 1,
-      "offset": 115101,
+      "offset": 102749,
       "count": 2588,
       "radius": 0.2531184482574463,
       "alphaTested": false,
@@ -324,7 +324,7 @@
     {
       "slot": "plant_02",
       "level": 2,
-      "offset": 117689,
+      "offset": 105337,
       "count": 2031,
       "radius": 0.2531173896789551,
       "alphaTested": false,
@@ -336,7 +336,7 @@
     {
       "slot": "plant_03",
       "level": 0,
-      "offset": 119720,
+      "offset": 107368,
       "count": 2295,
       "radius": 0.1976295518875122,
       "alphaTested": false,
@@ -348,7 +348,7 @@
     {
       "slot": "plant_03",
       "level": 1,
-      "offset": 122015,
+      "offset": 109663,
       "count": 2190,
       "radius": 0.1976295518875122,
       "alphaTested": false,
@@ -360,7 +360,7 @@
     {
       "slot": "plant_03",
       "level": 2,
-      "offset": 124205,
+      "offset": 111853,
       "count": 1900,
       "radius": 0.19722410202026366,
       "alphaTested": false,
@@ -372,7 +372,7 @@
     {
       "slot": "rock_01",
       "level": 0,
-      "offset": 126105,
+      "offset": 113753,
       "count": 947,
       "radius": 0.6259973716735839,
       "alphaTested": false,
@@ -384,7 +384,7 @@
     {
       "slot": "rock_01",
       "level": 1,
-      "offset": 127052,
+      "offset": 114700,
       "count": 928,
       "radius": 0.6259973716735839,
       "alphaTested": false,
@@ -396,7 +396,7 @@
     {
       "slot": "rock_01",
       "level": 2,
-      "offset": 127980,
+      "offset": 115628,
       "count": 730,
       "radius": 0.6238212776184082,
       "alphaTested": false,
@@ -408,7 +408,7 @@
     {
       "slot": "rock_02",
       "level": 0,
-      "offset": 128710,
+      "offset": 116358,
       "count": 1385,
       "radius": 1.2340193939208983,
       "alphaTested": false,
@@ -420,7 +420,7 @@
     {
       "slot": "rock_02",
       "level": 1,
-      "offset": 130095,
+      "offset": 117743,
       "count": 1374,
       "radius": 1.2340193939208983,
       "alphaTested": false,
@@ -432,7 +432,7 @@
     {
       "slot": "rock_02",
       "level": 2,
-      "offset": 131469,
+      "offset": 119117,
       "count": 1201,
       "radius": 1.2224355697631835,
       "alphaTested": false,
@@ -444,7 +444,7 @@
     {
       "slot": "rock_03",
       "level": 0,
-      "offset": 132670,
+      "offset": 120318,
       "count": 1170,
       "radius": 0.4163176918029785,
       "alphaTested": false,
@@ -456,7 +456,7 @@
     {
       "slot": "rock_03",
       "level": 1,
-      "offset": 133840,
+      "offset": 121488,
       "count": 1120,
       "radius": 0.4163176918029785,
       "alphaTested": false,
@@ -468,7 +468,7 @@
     {
       "slot": "rock_03",
       "level": 2,
-      "offset": 134960,
+      "offset": 122608,
       "count": 912,
       "radius": 0.41497504234313964,
       "alphaTested": false,
@@ -480,7 +480,7 @@
     {
       "slot": "debris_01",
       "level": 0,
-      "offset": 135872,
+      "offset": 123520,
       "count": 1341,
       "radius": 0.5773230171203613,
       "alphaTested": false,
@@ -492,7 +492,7 @@
     {
       "slot": "debris_01",
       "level": 1,
-      "offset": 137213,
+      "offset": 124861,
       "count": 1324,
       "radius": 0.5773230171203613,
       "alphaTested": false,
@@ -504,7 +504,7 @@
     {
       "slot": "debris_01",
       "level": 2,
-      "offset": 138537,
+      "offset": 126185,
       "count": 1057,
       "radius": 0.5729348373413086,
       "alphaTested": false,
@@ -516,7 +516,7 @@
     {
       "slot": "debris_02",
       "level": 0,
-      "offset": 139594,
+      "offset": 127242,
       "count": 1249,
       "radius": 0.4964590072631836,
       "alphaTested": false,
@@ -528,7 +528,7 @@
     {
       "slot": "debris_02",
       "level": 1,
-      "offset": 140843,
+      "offset": 128491,
       "count": 1205,
       "radius": 0.4960769462585449,
       "alphaTested": false,
@@ -540,7 +540,7 @@
     {
       "slot": "debris_02",
       "level": 2,
-      "offset": 142048,
+      "offset": 129696,
       "count": 976,
       "radius": 0.4951796150207519,
       "alphaTested": false,
@@ -552,7 +552,7 @@
     {
       "slot": "debris_03",
       "level": 0,
-      "offset": 143024,
+      "offset": 130672,
       "count": 887,
       "radius": 0.27021386146545406,
       "alphaTested": false,
@@ -564,7 +564,7 @@
     {
       "slot": "debris_03",
       "level": 1,
-      "offset": 143911,
+      "offset": 131559,
       "count": 853,
       "radius": 0.27021386146545406,
       "alphaTested": false,
@@ -576,7 +576,7 @@
     {
       "slot": "debris_03",
       "level": 2,
-      "offset": 144764,
+      "offset": 132412,
       "count": 608,
       "radius": 0.26898244857788084,
       "alphaTested": false,
@@ -588,7 +588,7 @@
     {
       "slot": "debris_04",
       "level": 0,
-      "offset": 145372,
+      "offset": 133020,
       "count": 2801,
       "radius": 0.47245619773864744,
       "alphaTested": false,
@@ -600,7 +600,7 @@
     {
       "slot": "debris_04",
       "level": 1,
-      "offset": 148173,
+      "offset": 135821,
       "count": 2701,
       "radius": 0.47245619773864744,
       "alphaTested": false,
@@ -612,7 +612,7 @@
     {
       "slot": "debris_04",
       "level": 2,
-      "offset": 150874,
+      "offset": 138522,
       "count": 1898,
       "radius": 0.47245619773864744,
       "alphaTested": false,
@@ -624,7 +624,7 @@
     {
       "slot": "special_01",
       "level": 0,
-      "offset": 152772,
+      "offset": 140420,
       "count": 1207,
       "radius": 0.5630245971679687,
       "alphaTested": false,
@@ -636,7 +636,7 @@
     {
       "slot": "special_01",
       "level": 1,
-      "offset": 153979,
+      "offset": 141627,
       "count": 1201,
       "radius": 0.5630245971679687,
       "alphaTested": false,
@@ -648,7 +648,7 @@
     {
       "slot": "special_01",
       "level": 2,
-      "offset": 155180,
+      "offset": 142828,
       "count": 1068,
       "radius": 0.5616296195983886,
       "alphaTested": false,
@@ -660,7 +660,7 @@
     {
       "slot": "special_02",
       "level": 0,
-      "offset": 156248,
+      "offset": 143896,
       "count": 1850,
       "radius": 2.1567377471923828,
       "alphaTested": false,
@@ -672,7 +672,7 @@
     {
       "slot": "special_02",
       "level": 1,
-      "offset": 158098,
+      "offset": 145746,
       "count": 1749,
       "radius": 2.1567377471923828,
       "alphaTested": false,
@@ -684,7 +684,7 @@
     {
       "slot": "special_02",
       "level": 2,
-      "offset": 159847,
+      "offset": 147495,
       "count": 1265,
       "radius": 2.1432103729248047,
       "alphaTested": false,
@@ -696,7 +696,7 @@
     {
       "slot": "special_03",
       "level": 0,
-      "offset": 161112,
+      "offset": 148760,
       "count": 1148,
       "radius": 1.116807632446289,
       "alphaTested": false,
@@ -708,7 +708,7 @@
     {
       "slot": "special_03",
       "level": 1,
-      "offset": 162260,
+      "offset": 149908,
       "count": 1051,
       "radius": 1.116807632446289,
       "alphaTested": false,
@@ -720,7 +720,7 @@
     {
       "slot": "special_03",
       "level": 2,
-      "offset": 163311,
+      "offset": 150959,
       "count": 787,
       "radius": 1.1116609954833985,
       "alphaTested": false,

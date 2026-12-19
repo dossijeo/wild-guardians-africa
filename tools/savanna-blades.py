@@ -1,6 +1,6 @@
-"""Blender -b -t 2 -P tools/savanna-blades.py -- <original public directory> <destination public directory>.
+"""Blender -b -t 2 -P tools/savanna-blades.py -- <original public directory> <destination public directory> [biome].
 
-Author three low-poly fans, retaining the original atlas patches and the
+Author low-poly leaf fans, retaining the original atlas patches and the
 authored extents used by World. Run from a clean source, never on a derivative.
 """
 import bpy
@@ -11,15 +11,27 @@ from pathlib import Path
 from math import sin, cos, pi
 import numpy as np
 
-source, dest = map(Path, sys.argv[sys.argv.index('--') + 1:])
-manifest = 'content/biome-savanna.json'
+args = sys.argv[sys.argv.index('--') + 1:]
+source, dest = map(Path, args[:2])
+biome = args[2] if len(args)>2 else 'savanna'
+# Original triangle count, blade counts by LOD, width, midrib height.
+# Source for savanna: bcd9a6f84. For the other five: f2f2e5e1d.
+recipes = {
+    'savanna': {7:(5325,(50,43,22),1,.63),8:(2922,(35,30,17),1,.63),9:(6411,(59,49,26),1,.63)},
+    'grand_river': {7:(5397,(68,46,22),.78,.78),8:(3621,(43,30,16),1.2,.73)},
+    'desert': {6:(2935,(37,26,13),.83,.56),8:(3877,(32,24,16),2,.68)},
+    'canyons': {7:(2411,(48,36,19),.93,.7)},
+    'mangrove': {6:(6660,(28,21,15),2.65,.88),7:(2876,(45,31,16),1.23,.74)},
+    'volcanoes': {7:(2454,(45,30,16),.86,.65),9:(2835,(31,23,15),1.92,.56)}
+}
+recipe=recipes[biome]
+manifest = 'content/biome-'+biome+'.json'
 pack = json.loads((source / manifest).read_text(encoding='utf-8'))
 binary = pack['binary']['url'].lstrip('/')
 original = (source / binary).read_bytes()
 assets = pack['assets']
-assert pack['biomeId']=='savanna' and [a['slot'] for a in assets[7:10]]==['plant_01','plant_02','plant_03']
-assert [a['lods'][0]['triangles'] for a in assets[7:10]] == [5325,2922,6411]
-assert (source / binary).resolve() != (dest / binary).resolve()
+assert pack['biomeId']==biome and source.resolve()!=dest.resolve()
+assert all(assets[i]['lods'][0]['index']['count']==3*spec[0] for i,spec in recipe.items())
 
 def read(desc, stride):
     return np.frombuffer(original, dtype=desc['type'], count=desc['count'], offset=desc['offset']).reshape(-1,stride)
@@ -39,14 +51,14 @@ def pigments(lod):
         result.append(tri*.74 + .26*tri.mean(axis=0))
     return result
 
-def fan(asset, count, level, palette):
+def fan(asset, count, level, palette, breadth, midrib):
     randomizer = random.Random(asset['slot'])
     verts,faces,uvs = [],[],[]
     for i in range(count):
         theta = i*2.39996323
         c,s = cos(theta),sin(theta)
         reach = randomizer.uniform(.24,1)
-        w = randomizer.uniform(.044,.094) * [1,1.58,2.4][level]
+        w = randomizer.uniform(.044,.094) * breadth * [1,1.58,2.4][level]
         h = randomizer.uniform(.66,1.1)*(1.27-reach*.45)
         u,v,t = palette[randomizer.randrange(len(palette))]
         offset = len(verts)
@@ -56,7 +68,7 @@ def fan(asset, count, level, palette):
         pair(.22*reach,0,w)
         uvs.extend([u,v])
         if level==0:
-            pair(.53*reach,h*.63,w*.74)
+            pair(.53*reach,h*midrib,w*.74)
             uvs.extend([.56*u+.44*t,.56*v+.44*t])
             faces.extend([(offset,offset+1,offset+2),(offset+2,offset+1,offset+3)])
             offset+=2
@@ -77,31 +89,45 @@ def fan(asset, count, level, palette):
     bpy.data.meshes.remove(mesh)
     return dict(position=xyz,normal=normal,uv=uvs,index=index)
 
-data=bytearray(original[:assets[7]['lods'][0]['position']['offset']])
-for asset,counts in zip(assets[7:10],[(50,43,22),(35,30,17),(59,49,26)]):
-    palette=pigments(asset['lods'][0])
-    asset['doubleSidedFoliage']=True
-    for level,count in enumerate(counts):
-        lod=asset['lods'][level]
-        geometry=fan(asset,count,level,palette)
-        for key,array in geometry.items():
-            value=np.asarray(array,dtype=lod[key]['type'])
-            assert np.isfinite(value).all()
-            data.extend(bytes(-len(data)%4))
-            lod[key].update(offset=len(data),count=value.size)
-            data.extend(value.tobytes())
-        lod.update(vertices=len(geometry['position']),triangles=len(geometry['index'])//3)
-    print(asset['slot'],[lod['triangles'] for lod in asset['lods']])
-data.extend(bytes(-len(data)%4))
-start=assets[10]['lods'][0]['position']['offset']
-delta=len(data)-start
-data.extend(original[start:])
-for asset in assets[10:]:
+# Only splice the selected plants. Other LODs can share vertex streams.
+data=bytearray()
+cursor=0
+for i,asset in enumerate(assets):
+    start=asset['lods'][0]['position']['offset']
+    end=assets[i+1]['lods'][0]['position']['offset'] if i+1<len(assets) else len(original)
+    assert start==cursor
     for lod in asset['lods']:
         for key in ('position','normal','uv','index'):
-            lod[key]['offset']+=delta
-pack['notes'][0]='Tres gramíneas de Sabana con hojas trianguladas y pigmento del atlas original.'
+            d=lod[key]
+            assert start<=d['offset'] and d['offset']+d['count']*np.dtype(d['type']).itemsize<=end
+    if i not in recipe:
+        delta=len(data)-start
+        data.extend(original[start:end])
+        for lod in asset['lods']:
+            for key in ('position','normal','uv','index'):
+                lod[key]['offset']+=delta
+    else:
+        _,counts,width,midrib=recipe[i]
+        palette=pigments(asset['lods'][0])
+        asset['doubleSidedFoliage']=True
+        for level,count in enumerate(counts):
+            lod=asset['lods'][level]
+            geometry=fan(asset,count,level,palette,width,midrib)
+            for key,array in geometry.items():
+                value=np.asarray(array,dtype=lod[key]['type'])
+                assert np.isfinite(value).all()
+                data.extend(bytes(-len(data)%4))
+                lod[key].update(offset=len(data),count=value.size)
+                data.extend(value.tobytes())
+            lod.update(vertices=len(geometry['position']),triangles=len(geometry['index'])//3)
+        data.extend(bytes(-len(data)%4))
+    cursor=end
+if biome=='canyons':
+    binary='assets/trees-20261026/canyons.bin'
+    pack['binary']['url']='/'+binary
+if biome=='savanna':
+    pack['notes'][0]='Tres gramíneas de Sabana con hojas trianguladas y pigmento del atlas original.'
 for name,content in [(binary,data),(manifest,json.dumps(pack,ensure_ascii=False,separators=(',',':')).encode('utf-8'))]:
     (dest / name).parent.mkdir(exist_ok=True,parents=True)
     (dest / name).write_bytes(content)
-print('Savanna pack bytes',len(original),len(data))
+print(biome,'pack bytes',len(original),len(data))
