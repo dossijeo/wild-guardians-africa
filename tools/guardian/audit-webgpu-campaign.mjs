@@ -103,11 +103,30 @@ try{
  });
  await page.goto(server.resolvedUrls.local[0],{waitUntil:'domcontentloaded'});
  const menu=page.frameLocator('#native-menu');
- await menu.locator('#hot-new').click({timeout:50000});
- const selector=menu.frameLocator('#panel iframe');
- await selector.locator('#confirmButton[aria-label]').waitFor({state:'visible',timeout:40000});
- await selector.locator('#confirmButton').press('Enter');
- await selector.locator('#app[data-step="culture"] #confirmButton').press('Enter',{timeout:20000});
+ if(process.env.WG_CONTINUE){
+  const text=readFileSync(process.env.WG_CONTINUE,'utf8');
+  const {slotId,seed,elapsed,completedNights}=JSON.parse(text);
+  console.log('CONTINUE',JSON.stringify({slotId,seed,elapsed,completedNights}));
+  await page.evaluate(({slotId,text})=>new Promise((resolve,reject)=>{
+   const open=indexedDB.open('wild-guardians-saves',1);
+   open.onupgradeneeded=()=>open.result.createObjectStore('slots',{keyPath:'slotId'});
+   open.onerror=()=>reject(open.error);
+   open.onsuccess=()=>{
+    const db=open.result,tx=db.transaction('slots','readwrite');
+    tx.objectStore('slots').put({slotId,primary:text});
+    tx.onabort=()=>reject(tx.error);
+    tx.oncomplete=()=>{db.close();resolve();};
+   };
+  }),{slotId,text});
+  await menu.locator('#hot-continue').click({timeout:50000});
+  await menu.locator('[data-production-save="'+slotId+'"]').click({timeout:40000});
+ }else{
+  await menu.locator('#hot-new').click({timeout:50000});
+  const selector=menu.frameLocator('#panel iframe');
+  await selector.locator('#confirmButton[aria-label]').waitFor({state:'visible',timeout:40000});
+  await selector.locator('#confirmButton').press('Enter');
+  await selector.locator('#app[data-step="culture"] #confirmButton').press('Enter',{timeout:20000});
+ }
  console.log('accepted',Date.now());page.on('requestfailed',r=>console.log('FAILED',r.url().slice(-100),r.failure()));
  await page.waitForSelector('#stage[aria-busy="false"] canvas.qa-webgpu-world',{timeout:125000});
  console.log('READY',Date.now());

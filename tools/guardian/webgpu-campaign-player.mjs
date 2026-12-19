@@ -41,9 +41,11 @@ async function play(){
  };
  if(!self.realTimeSample)self.testTime=performance.now();
  await host.queueBarrier();refresh();
- note('new',state.seed,state.biome,state.culture,state.elapsed,state.tutorial,state.pauses);
+ const resumed=state.structures.some(c=>c.kind==='center');
+ if(resumed)seq=state.commandIds.reduce((n,id)=>Math.max(n,Number(/^campaign-.*-(\d+)$/.exec(id)?.[1]??0)),0);
+ note(resumed?'continue':'new',state.seed,state.biome,state.culture,state.elapsed,state.tutorial,state.pauses);
  if(state.tutorial.reading)await run({kind:'tutorialCommand',action:'dismiss',automatic:false,messageId:state.tutorial.reading,variant:null});
- {
+ if(!resumed){
     const p = state.villages[0].center;
     let r = await run({ kind: "placeStructure", id: "campaign-center", structure: { kind: "center", x: p.x, z: p.z, yaw: 0 } });
     if (!r.value) throw Error("First center rejected: " + r.rejection);
