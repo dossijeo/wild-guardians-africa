@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "integrationBase": "e79b7c1bf2cd70344ef789aa4586be296d86fec6",
+  "baseline": {
+    "biome": "gran-canon",
+    "clock": 379.09999999996955,
+    "attackId": "attack-23",
+    "workerStatus": "home",
+    "oldConsumerDrained": true,
+    "callbacksSettled": true,
+    "recoveryRoute": null
+  },
+  "physical": {
+    "entry": "Continuar desde el guardado público anterior a la incursión",
+    "biome": "gran-canon",
+    "seed": "712",
+    "trace": {
+      "file": "native-canyon-post-home19-strike-loss-v2-20261201-extended.json",
+      "sha256": "dc9c9b3e83e8854f7217495181329cf1f2e3272142fe63621544283e1113d9e0"
+    },
+    "preRaidCheckpointSha256": "a527f21842517d60e15ccd45c96d6b814c8c7d5fd87ae0b2c6dbbec44ebad6ad",
+    "adapter": {"vendor": "nvidia", "architecture": "turing"},
+    "strike": {
+      "actorId": 15,
+      "bodyId": 2,
+      "attackId": "attack-24",
+      "targetId": "plant-3",
+      "ticket": 8,
+      "assignmentSequence": 8,
+      "startedAt": 376.5018161888757,
+      "endTime": 381.0434830132463
+    },
+    "homeArrival": {
+      "actorId": 8,
+      "retiredBodyId": 1,
+      "ticket": 10,
+      "retiredSequence": 9,
+      "at": 379.20181618887324,
+      "firstFrame": 72
+    },
+    "replacement": {
+      "holdId": 89,
+      "publicationFloor": 290,
+      "firstFrame": 1,
+      "worldTicket": 10,
+      "clock": 379.30181618887315,
+      "strikeAge": 2.799999952316284,
+      "homeClockBindings": 0,
+      "submittedBeforeActivation": true,
+      "oldConsumerDrained": true,
+      "callbacksSettled": true
+    },
+    "hits": [
+      {"attackId": "attack-24", "targetId": "plant-3", "simulationTime": 381.05181618887156},
+      {"attackId": "attack-29", "targetId": "structure-2", "simulationTime": 398.75181618885546}
+    ],
+    "centerHp": 580,
+    "cropIdsRemaining": ["plant-5"],
+    "absenceFrame": 176,
+    "consumersDrained": 2
+  },
+  "deterministic": {
+    "test": "tests/native-canyon-moving-home-crop.test.js",
+    "checks": [
+      "El fence mantiene el hold hasta que se somete Strike27 y se acredita Home19.",
+      "Un ticket mundial ajeno, la secuencia del cuerpo retirado, un cuerpo coincidente o un golpe ya acabado invalidan la relación.",
+      "El guardado público recarga el ID, la pose, la fase y el tiempo restante de Strike27 con la trabajadora refugiada."
+    ]
+  },
+  "scope": [
+    "El arnés retiene el primer READY de Strike27 para ordenar los dos compromisos y solicita la pérdida después del primer dibujo de Home19.",
+    "La recarga en frío de Strike27 tras Home19 usa Draw determinista. La pérdida terminal desde Continuar se probó en NVIDIA.",
+    "Este recibo cubre la reconstrucción y los efectos del juego. La selección por píxel y la cadencia quedan fuera de esta captura."
+  ]
+}

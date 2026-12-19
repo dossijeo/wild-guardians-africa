@@ -1,0 +1,189 @@
+{
+  "fixture": "tests/fixtures/gran-rio712-pressure-center-strike.json.gz",
+  "sha256": "b5db86c027622f56b11bfee0a76eb4301f5ea3c8fdbb9f6636026fb3cb16215c",
+  "standalone": "cbc9b5752a51151ee94c193a5bb8e51b26d7f5aef4d99851ef419ce1549c6833",
+  "pthread": "878ca21c25e00207df44ad72a57fa5931ad3400b5b5a33ab037ca7904a3f19d1",
+  "adapter": "NVIDIA GeForce GTX 1660",
+  "driver": "32.0.15.8129",
+  "backend": "WebGPU",
+  "threadsRequested": 1,
+  "interrupt": {
+    "actor": 23,
+    "sequence": 38,
+    "ticket": 31,
+    "time": 466.79999999988866
+  },
+  "firstFrame": {
+    "frame": 1,
+    "time": 466.79999999988866,
+    "ticket": 30,
+    "programs": 0,
+    "pending": [
+      {
+        "actorId": 22,
+        "bodyId": 1,
+        "requestSequence": 32,
+        "phase": 34.623725356079255,
+        "yaw": -2.469350583013301,
+        "x": 85.61930847167969,
+        "z": 3.2909605503082275,
+        "targetX": 108.41901601420476,
+        "targetZ": 32.76272106865297,
+        "previousStrike": {
+          "attackId": 43,
+          "ticket": 22
+        }
+      },
+      {
+        "actorId": 23,
+        "bodyId": 2,
+        "requestSequence": 38,
+        "phase": 30.272236590521214,
+        "yaw": -2.02843631623215,
+        "x": 88.1048812866211,
+        "z": 2.5142197608947754,
+        "targetX": 96.83492619725185,
+        "targetZ": 39.091138178228455,
+        "previousStrike": {
+          "attackId": 52,
+          "ticket": 30
+        }
+      },
+      {
+        "actorId": 24,
+        "bodyId": 3,
+        "requestSequence": 21,
+        "phase": 28.308319391751674,
+        "yaw": 2.5213634997060206,
+        "x": 80.6136245727539,
+        "z": 3.341069221496582,
+        "targetX": 91.04288128877538,
+        "targetZ": 42.2553467330162,
+        "previousStrike": {
+          "attackId": 35,
+          "ticket": 14
+        }
+      }
+    ]
+  },
+  "departures": [
+    {
+      "ticket": 32,
+      "frame": 133,
+      "actor": 23,
+      "body": 2,
+      "kind": 26,
+      "purpose": "retreat",
+      "age": 0,
+      "time": 466.79999999988866
+    },
+    {
+      "ticket": 34,
+      "frame": 247,
+      "actor": 22,
+      "body": 1,
+      "kind": 26,
+      "purpose": "retreat",
+      "age": 0,
+      "time": 468.4999999998871
+    },
+    {
+      "ticket": 36,
+      "frame": 341,
+      "actor": 24,
+      "body": 3,
+      "kind": 26,
+      "purpose": "retreat",
+      "age": 0,
+      "time": 468.54999999988706
+    }
+  ],
+  "hits": [
+    {
+      "actor": "animal-24",
+      "target": "structure-2",
+      "time": 452.74999999990143,
+      "hp": 584,
+      "attack": "attack-28"
+    },
+    {
+      "actor": "animal-24",
+      "target": "structure-2",
+      "time": 454.39999999989993,
+      "hp": 568,
+      "attack": "attack-32"
+    },
+    {
+      "actor": "animal-24",
+      "target": "structure-2",
+      "time": 457.7199999998969,
+      "hp": 552,
+      "attack": "attack-35"
+    },
+    {
+      "actor": "animal-22",
+      "target": "structure-2",
+      "time": 458.89999999989584,
+      "hp": 536,
+      "attack": "attack-36"
+    },
+    {
+      "actor": "animal-23",
+      "target": "structure-2",
+      "time": 461.8199999998932,
+      "hp": 520,
+      "attack": "attack-40"
+    },
+    {
+      "actor": "animal-22",
+      "target": "structure-2",
+      "time": 462.71999999989237,
+      "hp": 504,
+      "attack": "attack-43"
+    },
+    {
+      "actor": "animal-23",
+      "target": "structure-2",
+      "time": 463.4499999998917,
+      "hp": 488,
+      "attack": "attack-46"
+    },
+    {
+      "actor": "animal-23",
+      "target": "structure-2",
+      "time": 466.7699999998887,
+      "hp": 472,
+      "attack": "attack-52"
+    }
+  ],
+  "ended": [
+    489.23999999986825
+  ],
+  "terminalBindings": 0,
+  "gpuErrors": [
+    0,
+    0
+  ],
+  "postLossIntervals": {
+    "n": 717,
+    "p50": 33.3349609375,
+    "p95": 35.820068359375,
+    "max": 356.885009765625
+  },
+  "errors": [],
+  "http": [],
+  "console": [
+    [
+      "favicon.ico",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    [
+      "favicon.ico",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    [
+      "chunk-H5AY572K.js?v=fcc50e33",
+      "THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: Device was destroyed.\nReason: destroyed"
+    ]
+  ]
+}

@@ -1,0 +1,172 @@
+{
+  "case": "A6-04.f-R4. Replacement Draw after committed Shield expiry retains an acquired crop Strike27",
+  "biome": "desierto",
+  "seed": 712,
+  "fixture": {
+    "source": "tests/fixtures/desierto712-d1-paid-gate-before-night.json.gz",
+    "sourceSha256": "2917627df7793e24e2a98b57241ad223eccdd1245fb95424ec4bd53176cf7724",
+    "savedSha256": "aeaa7136d50c672c7d68ee5b0e169b975e7706fb1ad22697e66f3d495016b669",
+    "savedAt": 422.5999999999821,
+    "setup": "Progress the paid-gate fixture in Game and canonical WASM to a native crop approach. Cast Shield at 403 s on plant-3. Save after the first protected strike acquires and has spent 0.20 s of its clip."
+  },
+  "profiles": {
+    "menu": "Continuar",
+    "renderer": "WebGPU Worker with remote Draw and ordinary native lifecycle",
+    "viewport": [
+      1280,
+      800
+    ],
+    "gpu": "NVIDIA via Edge",
+    "host": "Device loss injected into real Draw at the specified committed cut",
+    "productChanges": "No changes to WASM or deadlines. Only the diagnostic cut destroys the device."
+  },
+  "scenarios": [
+    {
+      "cut": "after committed release and before first kind4 submit",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing",
+        "device": "",
+        "description": "",
+        "imageCopyPreparation": {
+          "version": 1,
+          "formats": [
+            "rgba8unorm",
+            "rgba8unorm-srgb"
+          ],
+          "completed": true,
+          "milliseconds": 86.96500000357628
+        }
+      },
+      "initial": {
+        "frame": 47,
+        "at": 422.5999999999821,
+        "age": 0,
+        "savedRemaining": 4.3416668243708045
+      },
+      "expiry": {
+        "at": 422.99999999998175,
+        "ticket": 3,
+        "polygonId": 10
+      },
+      "lastOldDraw": {
+        "frame": 61,
+        "worldTicket": 2,
+        "at": 422.99999999998175
+      },
+      "replacement": {
+        "frame": 1,
+        "holdId": 31,
+        "at": 423.6999999999811,
+        "worldTicket": 3,
+        "strikeTicket": 2,
+        "actorId": 18,
+        "bodyId": 1,
+        "requestSequence": 4,
+        "clip": 3,
+        "age": 1.0999999046325684,
+        "pose": [
+          97.11923217773438,
+          -4.473104953765869,
+          2.5017495777021943,
+          51.680396402981465
+        ]
+      },
+      "miss": {
+        "id": "attack-25",
+        "targetId": "plant-3",
+        "at": 426.94999999997816,
+        "reason": "shield-expired"
+      },
+      "successor": {
+        "frame": 35,
+        "at": 428.5499999999767,
+        "bodyId": 1
+      },
+      "gate": {
+        "hp": 60,
+        "opening": 0
+      },
+      "errors": []
+    },
+    {
+      "cut": "after first kind4 submit",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing",
+        "device": "",
+        "description": "",
+        "imageCopyPreparation": {
+          "version": 1,
+          "formats": [
+            "rgba8unorm",
+            "rgba8unorm-srgb"
+          ],
+          "completed": true,
+          "milliseconds": 99.10500001907349
+        }
+      },
+      "initial": {
+        "frame": 27,
+        "at": 422.5999999999821,
+        "age": 0,
+        "savedRemaining": 4.3416668243708045
+      },
+      "expiry": {
+        "at": 422.99999999998175,
+        "ticket": 3,
+        "polygonId": 10
+      },
+      "lastOldDraw": {
+        "frame": 40,
+        "worldTicket": 3,
+        "at": 423.0499999999817
+      },
+      "replacement": {
+        "frame": 1,
+        "holdId": 40,
+        "at": 423.09999999998166,
+        "worldTicket": 3,
+        "strikeTicket": 2,
+        "actorId": 18,
+        "bodyId": 1,
+        "requestSequence": 4,
+        "clip": 3,
+        "age": 0.4999999701976776,
+        "pose": [
+          97.11923217773438,
+          -4.473104953765869,
+          2.5017495777021943,
+          51.680396402981465
+        ]
+      },
+      "miss": {
+        "id": "attack-25",
+        "targetId": "plant-3",
+        "at": 426.94999999997816,
+        "reason": "shield-expired"
+      },
+      "successor": {
+        "frame": 38,
+        "at": 428.69999999997657,
+        "bodyId": 1
+      },
+      "gate": {
+        "hp": 60,
+        "opening": 0
+      },
+      "errors": []
+    }
+  ],
+  "qualification": {
+    "focused": "Three deterministic Game, WASM and Host tests, including reload before expiry",
+    "priorRegression": "270 passed across Shield, recovery checkpoints, center replacement and remote Draw",
+    "build": "Vite production build and asset packaging passed",
+    "remaining": "A loss before READY is still rejected during the world mutation. No FPS qualification.",
+    "finalRegression": "65 passed across the retained strike, startup, expiry boundaries, center replacement and checkpoint validation"
+  },
+  "readyBaseline": {
+    "at": 422.99999999998175,
+    "result": "Native production is held by a world mutation"
+  }
+}

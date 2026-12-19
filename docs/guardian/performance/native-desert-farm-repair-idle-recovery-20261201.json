@@ -1,0 +1,201 @@
+{
+  "baseline": "ba3037151709e9fdac05352d7895e121434b7f8e",
+  "scope": "Two workers in the Desert public save. The affected worker has acquired the replacement Farm23 corridor. The repaired wall is still morphing. Draw is lost once with the repairer in Idle20 and again in a separate run with Idle21 already acquired.",
+  "deterministic": {
+    "retirementOrders": 2,
+    "acquiredRepairerKinds": [
+      20,
+      21
+    ],
+    "wallClockRequiredAtBothFences": true,
+    "unrelatedActionRejected": true,
+    "wrongWorldTimeRejected": true,
+    "baselineMissingWallClockAccepted": true,
+    "baselineTapSha256": "4029a23c6aa17dd076335caa133a8802edb1bb3dd66add285107919cd1f1e7a5",
+    "baselineRawSha256": "5a2810254e14ddb24574143698ea8e50c6e38068367d727f8a71bc5833a63304"
+  },
+  "nvidia": [
+    {
+      "kind": 20,
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "heldAt": 11.699999999999964,
+      "firstFrame": 1,
+      "retiredFloor": 99,
+      "firstPublishedWorld": 20,
+      "worker": {
+        "actor": "worker-900011",
+        "body": 1,
+        "ticket": 20,
+        "age": 0.04999999701976776,
+        "sampledFrame": 1,
+        "originalAction": 10
+      },
+      "farm": {
+        "actor": "worker-900012",
+        "body": 2,
+        "ticket": 18,
+        "age": 0.14999999105930328
+      },
+      "wall": {
+        "id": "structure-749",
+        "nativeId": 115,
+        "ticket": 16,
+        "age": 0.29999998211860657,
+        "origin": 11.39999999999997,
+        "hp": 100
+      },
+      "repair": {
+        "taskId": "task-1000000",
+        "paymentId": "repair:task-1000000",
+        "paidCoins": 10,
+        "previousHp": 0,
+        "previousStatus": "ruined",
+        "restoredHp": 100,
+        "maxHp": 100
+      },
+      "obstacleCount": 115,
+      "balance": {
+        "n": "99990",
+        "d": "1"
+      },
+      "abandonedTicket": 21,
+      "successorTicket": 23,
+      "resumedAt": 11.749999999999963,
+      "drains": 2,
+      "pageErrors": [],
+      "httpErrors": [],
+      "raw": "native-desert-farm-repair-idle20-loss-20261201-extended.json",
+      "rawSha256": "1b3fcc4d5632f67c84164f7bf996675d7c1e2ba0de47a82a795d587a0f721bc5"
+    },
+    {
+      "kind": 21,
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "heldAt": 11.84999999999996,
+      "firstFrame": 1,
+      "retiredFloor": 107,
+      "firstPublishedWorld": 22,
+      "worker": {
+        "actor": "worker-900011",
+        "body": 1,
+        "ticket": 22,
+        "age": 0,
+        "sampledFrame": 1,
+        "originalAction": 10
+      },
+      "farm": {
+        "actor": "worker-900012",
+        "body": 2,
+        "ticket": 18,
+        "age": 0.19999998807907104
+      },
+      "wall": {
+        "id": "structure-749",
+        "nativeId": 115,
+        "ticket": 16,
+        "age": 0.3999999761581421,
+        "origin": 11.449999999999969,
+        "hp": 100
+      },
+      "repair": {
+        "taskId": "task-1000000",
+        "paymentId": "repair:task-1000000",
+        "paidCoins": 10,
+        "previousHp": 0,
+        "previousStatus": "ruined",
+        "restoredHp": 100,
+        "maxHp": 100
+      },
+      "obstacleCount": 115,
+      "balance": {
+        "n": "99990",
+        "d": "1"
+      },
+      "resumedAt": 11.89999999999996,
+      "drains": 2,
+      "pageErrors": [],
+      "httpErrors": [],
+      "raw": "native-desert-farm-repair-idle21-loss-20261201-extended.json",
+      "rawSha256": "dfc3bdd2334b5540a797c07527a12d1c3c799296b7ba738cb683ffdd358cfa70"
+    }
+  ],
+  "regression": {
+    "passed": 315,
+    "failed": 0,
+    "skipped": 0,
+    "sha256": "f0aa51bb6fdb8e854b2d56adf718a3d00b92f5cba95a9e263b555c94a2cd23ca"
+  },
+  "productionBuild": {
+    "modules": 760,
+    "seconds": 57.31,
+    "sha256": "29fb4ec12a8692fb6957c66e80f1190741fbe08939e6f77a33df26792eb576b6"
+  },
+  "nextCut": {
+    "scope": "CPU only, one worker without Farm. The candidate is a private loader.",
+    "base": [
+      {
+        "kind": 15,
+        "route": null
+      },
+      {
+        "kind": 20,
+        "route": {
+          "version": 2,
+          "members": [
+            {
+              "kind": 20,
+              "actorId": 900011
+            }
+          ]
+        },
+        "omissionAccepted": true
+      },
+      {
+        "kind": 21,
+        "route": {
+          "version": 2,
+          "members": [
+            {
+              "kind": 21,
+              "actorId": 900011
+            }
+          ]
+        },
+        "omissionAccepted": true
+      }
+    ],
+    "candidate": [
+      {
+        "kind": 15,
+        "omissionRejected": true,
+        "wallAge": 0.019999999552965164,
+        "resumedAt": 16.98000000000001,
+        "successorTicket": 13
+      },
+      {
+        "kind": 20,
+        "omissionRejected": true,
+        "wallAge": 0.05999999865889549,
+        "resumedAt": 17.020000000000017,
+        "successorTicket": 15
+      },
+      {
+        "kind": 21,
+        "omissionRejected": true,
+        "wallAge": 0.09999999403953552,
+        "resumedAt": 16.940000000000005
+      }
+    ],
+    "baselineSha256": "7efe261ecbfed0e94692f0fe17697acd6528de34a05171162282372dd6bbc185",
+    "candidateSha256": "952fa025b8045d469b809b741728ba86f91c7e7fb2b7788f4a23032838e5372a"
+  },
+  "evidence": {
+    "harnessSha256": "c07c68f4a4f296c5cd2902da897e6d5756ed08866232d185524e0c9efd63ec06",
+    "archiveSha256": "45a2c560db92a111ac4b0133041f40457c07b4caa70f6aca6f473a853cb8cfa8"
+  }
+}

@@ -1,0 +1,415 @@
+{
+  "source": "3b8aa5e821b67edbf4247c0df448f73d15c2485f",
+  "fixture": "tests/fixtures/desierto259-moving-peer-before-ruin.json.gz",
+  "fixtureSha256": "8e8037d3cd38f41f0fe93086134fb07fad52ce19c653a22f03240ca4af80f5c3",
+  "harnessSha256": "29f99a54de61ce3e697bca0d207d788165445322dddd7a3778c8908a9ba4661e",
+  "binaries": {
+    "standaloneSha256": "186fcca4db62334b0852142d7da405d0f18c7547df67c74e17734e081114098f",
+    "threadedSha256": "5f38471c8152d039563f5ef64f8fc8ecd60f3704cb2495ae1396908151940826"
+  },
+  "scope": "NVIDIA Turing, ordinary Continue and clock. Both runs start at the moving Home18 and prepared approach, with an observed menu pause before resuming. In the reload run the first joint frame is saved via menu, both owners are drained, and the same slot is opened again before resuming. QA observes the stages without retaining READY or changing the deadline.",
+  "checks": "Exact equality of the five native programs, including all acquired clocks, durations, poses and bodies, plus the complete logical facts and final economy. Frame sequence and wall readiness can differ.",
+  "priorHistoricalTicket": {
+    "sha256": "63d2cc4bee6e6ae178535d32474a407c263332014e14c91901f4f85eb0fd46e3",
+    "harnessSha256": "be31fd5e2c15e22422b6fc4e638b96269d08b6e285c5e3101ce2033c6cd95d45",
+    "beforeTerrainMs": 19.64,
+    "enteredProposalMs": 27.01,
+    "historicalTicketSettledMs": 5249.57,
+    "historicalTicketWaitMs": 5222.56,
+    "rigReadyMs": 5276.25,
+    "nativeTicketsReadyMs": 7863.38,
+    "scope": "One additional opening of the same save, stopped after the first joint frame. The rig had Walking installed before the normal awaits. The held clock and readiness conditions were the same."
+  },
+  "continuous": {
+    "sha256": "d41a960c64ee565144d6700e759e741c4853a23afc0562093bb28c6a8ddff928",
+    "start": 929.3999999996147,
+    "joint": [
+      {
+        "frame": 83,
+        "at": 929.3999999996147,
+        "workerBody": 1,
+        "workerAge": 0,
+        "animalBody": 2,
+        "animalAge": 0
+      }
+    ],
+    "starts": [
+      {
+        "ticket": 1,
+        "minSequence": 1,
+        "receivedMs": 1.63,
+        "appliedSequence": 1,
+        "publicationReadyMs": 7.87,
+        "gateOwnersReadyMs": 8.28,
+        "heldSourceMs": 8.4,
+        "atRigAwaitMs": 5687.63,
+        "walkingAlreadyInstalled": true,
+        "walkingInstallSettledMs": 5688.12,
+        "nativeClipsReadyMs": 5715.82,
+        "rigReadyMs": 5725.43,
+        "ticketsReadyMs": 8668.19,
+        "sceneRecordedMs": 8697.88,
+        "readyMs": 8786.2
+      }
+    ],
+    "programs": [
+      {
+        "frame": 83,
+        "kind": 26,
+        "purpose": "center",
+        "request": 4,
+        "actor": 15,
+        "body": 2,
+        "at": 929.3999999996147,
+        "end": 951.0122749225582,
+        "age": 0,
+        "x": 61.21178357555084,
+        "z": 14,
+        "yaw": 1.5707963267948966,
+        "phase": 1.4454682155941239
+      },
+      {
+        "frame": 278,
+        "kind": 27,
+        "purpose": "center",
+        "request": 4,
+        "actor": 15,
+        "body": 2,
+        "at": 951.0122749225582,
+        "end": 954.2206082546497,
+        "age": 0,
+        "x": 78.51171875,
+        "z": 2.63218092918396,
+        "yaw": 2.101197716230039,
+        "phase": 23.057743138537596
+      },
+      {
+        "frame": 288,
+        "kind": 26,
+        "purpose": "center",
+        "request": 10,
+        "actor": 15,
+        "body": 2,
+        "at": 954.2499999995921,
+        "end": 954.2499999995921,
+        "age": 0,
+        "x": 78.51171875,
+        "z": 2.63218092918396,
+        "yaw": 2.101197716230039,
+        "phase": 23.057743138537596
+      },
+      {
+        "frame": 289,
+        "kind": 27,
+        "purpose": "center",
+        "request": 10,
+        "actor": 15,
+        "body": 2,
+        "at": 954.2499999995921,
+        "end": 955.7916667047534,
+        "age": 0,
+        "x": 78.51171875,
+        "z": 2.63218092918396,
+        "yaw": 2.101197716230039,
+        "phase": 23.057743138537596
+      },
+      {
+        "frame": 294,
+        "kind": 26,
+        "purpose": "retreat",
+        "request": 14,
+        "actor": 15,
+        "body": 2,
+        "at": 955.8199999995907,
+        "end": 961.7020558528861,
+        "age": 0,
+        "x": 78.51171875,
+        "z": 2.63218092918396,
+        "yaw": 2.101197716230039,
+        "phase": 23.057743138537596
+      }
+    ],
+    "gateRuinFrame": 107,
+    "facts": [
+      {
+        "id": "event-35",
+        "type": "StructureRuined",
+        "at": 929.4499999996146,
+        "targetId": "structure-5"
+      },
+      {
+        "id": "event-39",
+        "type": "StructureHit",
+        "at": 954.2399999995921,
+        "targetId": "structure-2",
+        "hp": 575
+      },
+      {
+        "id": "event-40",
+        "type": "AnimalLogicalHit",
+        "at": 954.2399999995921,
+        "targetId": "structure-2",
+        "attackId": "attack-38"
+      },
+      {
+        "id": "event-42",
+        "type": "StructureHit",
+        "at": 955.7999999995907,
+        "targetId": "structure-2",
+        "hp": 550
+      },
+      {
+        "id": "event-43",
+        "type": "AnimalLogicalHit",
+        "at": 955.7999999995907,
+        "targetId": "structure-2",
+        "attackId": "attack-41"
+      },
+      {
+        "id": "event-45",
+        "type": "RaidEnded",
+        "at": 961.7199999995853
+      }
+    ],
+    "structures": [
+      {
+        "id": "structure-2",
+        "hp": 550,
+        "status": "intact"
+      },
+      {
+        "id": "structure-5",
+        "hp": 0,
+        "status": "ruined",
+        "gateOpen": 0
+      },
+      {
+        "id": "structure-6",
+        "hp": 60,
+        "status": "intact",
+        "gateOpen": 0
+      }
+    ],
+    "workers": [
+      {
+        "id": "worker-13",
+        "status": "home"
+      }
+    ],
+    "absence": {
+      "frame": 322,
+      "at": 961.8699999995853
+    },
+    "drains": 2,
+    "pageErrors": 0
+  },
+  "reloaded": {
+    "sha256": "1a7ab11a80fa663dc7aa72748bba41b93986f96dbb1865f6f9b62d9d65a8132e",
+    "start": 929.3999999996147,
+    "joint": [
+      {
+        "frame": 68,
+        "at": 929.3999999996147,
+        "workerBody": 1,
+        "workerAge": 0,
+        "animalBody": 2,
+        "animalAge": 0
+      },
+      {
+        "frame": 67,
+        "at": 929.3999999996147,
+        "workerBody": 1,
+        "workerAge": 0,
+        "animalBody": 2,
+        "animalAge": 0
+      }
+    ],
+    "starts": [
+      {
+        "ticket": 1,
+        "minSequence": 1,
+        "receivedMs": 1.69,
+        "appliedSequence": 1,
+        "publicationReadyMs": 7.9,
+        "gateOwnersReadyMs": 8.25,
+        "heldSourceMs": 8.34,
+        "atRigAwaitMs": 5363.22,
+        "walkingAlreadyInstalled": true,
+        "walkingInstallSettledMs": 5363.56,
+        "nativeClipsReadyMs": 5386.26,
+        "rigReadyMs": 5392.05,
+        "ticketsReadyMs": 8292.6,
+        "sceneRecordedMs": 8320.54,
+        "readyMs": 8393.84
+      },
+      {
+        "ticket": 1,
+        "minSequence": 1,
+        "receivedMs": 1.42,
+        "appliedSequence": 1,
+        "publicationReadyMs": 8.06,
+        "gateOwnersReadyMs": 8.53,
+        "heldSourceMs": 8.92,
+        "atRigAwaitMs": 5590.29,
+        "walkingAlreadyInstalled": true,
+        "walkingInstallSettledMs": 5590.54,
+        "nativeClipsReadyMs": 5619.85,
+        "rigReadyMs": 5625.8,
+        "ticketsReadyMs": 8129.11,
+        "sceneRecordedMs": 8156.02,
+        "readyMs": 8221.98
+      }
+    ],
+    "programs": [
+      {
+        "frame": 67,
+        "kind": 26,
+        "purpose": "center",
+        "request": 4,
+        "actor": 15,
+        "body": 2,
+        "at": 929.3999999996147,
+        "end": 951.0122749225582,
+        "age": 0,
+        "x": 61.21178357555084,
+        "z": 14,
+        "yaw": 1.5707963267948966,
+        "phase": 1.4454682155941239
+      },
+      {
+        "frame": 269,
+        "kind": 27,
+        "purpose": "center",
+        "request": 4,
+        "actor": 15,
+        "body": 2,
+        "at": 951.0122749225582,
+        "end": 954.2206082546497,
+        "age": 0,
+        "x": 78.51171875,
+        "z": 2.63218092918396,
+        "yaw": 2.101197716230039,
+        "phase": 23.057743138537596
+      },
+      {
+        "frame": 279,
+        "kind": 26,
+        "purpose": "center",
+        "request": 10,
+        "actor": 15,
+        "body": 2,
+        "at": 954.2499999995921,
+        "end": 954.2499999995921,
+        "age": 0,
+        "x": 78.51171875,
+        "z": 2.63218092918396,
+        "yaw": 2.101197716230039,
+        "phase": 23.057743138537596
+      },
+      {
+        "frame": 280,
+        "kind": 27,
+        "purpose": "center",
+        "request": 10,
+        "actor": 15,
+        "body": 2,
+        "at": 954.2499999995921,
+        "end": 955.7916667047534,
+        "age": 0,
+        "x": 78.51171875,
+        "z": 2.63218092918396,
+        "yaw": 2.101197716230039,
+        "phase": 23.057743138537596
+      },
+      {
+        "frame": 283,
+        "kind": 26,
+        "purpose": "retreat",
+        "request": 14,
+        "actor": 15,
+        "body": 2,
+        "at": 955.8199999995907,
+        "end": 961.7020558528861,
+        "age": 0,
+        "x": 78.51171875,
+        "z": 2.63218092918396,
+        "yaw": 2.101197716230039,
+        "phase": 23.057743138537596
+      }
+    ],
+    "gateRuinFrame": 95,
+    "facts": [
+      {
+        "id": "event-35",
+        "type": "StructureRuined",
+        "at": 929.4499999996146,
+        "targetId": "structure-5"
+      },
+      {
+        "id": "event-39",
+        "type": "StructureHit",
+        "at": 954.2399999995921,
+        "targetId": "structure-2",
+        "hp": 575
+      },
+      {
+        "id": "event-40",
+        "type": "AnimalLogicalHit",
+        "at": 954.2399999995921,
+        "targetId": "structure-2",
+        "attackId": "attack-38"
+      },
+      {
+        "id": "event-42",
+        "type": "StructureHit",
+        "at": 955.7999999995907,
+        "targetId": "structure-2",
+        "hp": 550
+      },
+      {
+        "id": "event-43",
+        "type": "AnimalLogicalHit",
+        "at": 955.7999999995907,
+        "targetId": "structure-2",
+        "attackId": "attack-41"
+      },
+      {
+        "id": "event-45",
+        "type": "RaidEnded",
+        "at": 961.7199999995853
+      }
+    ],
+    "structures": [
+      {
+        "id": "structure-2",
+        "hp": 550,
+        "status": "intact"
+      },
+      {
+        "id": "structure-5",
+        "hp": 0,
+        "status": "ruined",
+        "gateOpen": 0
+      },
+      {
+        "id": "structure-6",
+        "hp": 60,
+        "status": "intact",
+        "gateOpen": 0
+      }
+    ],
+    "workers": [
+      {
+        "id": "worker-13",
+        "status": "home"
+      }
+    ],
+    "absence": {
+      "frame": 310,
+      "at": 962.1199999995853
+    },
+    "drains": 4,
+    "pageErrors": 0
+  },
+  "limits": "This comparison covers deterministic continuation when the pre-ruin save opens successfully. The cold Home18 timeout reproduced in earlier attempts remains a separate reliability issue."
+}

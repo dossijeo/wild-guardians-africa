@@ -1,0 +1,218 @@
+{
+  "revision": "1be43c006d89e9da2d835b89396f6075c1902b9c",
+  "fixture": "tests/fixtures/desierto712-d1-guardian-shield-acquired-strike.json.gz",
+  "fixtureSha256": "09098aadad87b7221f45e946c76daafc6d7ad17221276a1cdb7b617e5aee2bf3",
+  "wasmSha256": {
+    "standalone": "ed54204d74abfe56c2d7722710ad7aeca3266daf82af5ea6d34e6bc966ec2055",
+    "pthread": "d99508f66dbbb0a2dc34bb79f380b053e3b59accb44fe96df5300587181dbbd5"
+  },
+  "profile": "Installed native world, Game and Rapier, product WebGPU Worker and independent Draw in Edge on NVIDIA Turing.",
+  "method": "Continue in Desert 712 from an acquired protected Strike27. The harness pins the cast clock at 425.15 s, uses 50 ms ordinary batches, and changes only the remaining time of the saved Shield to arrange contact in the expiry substep. Unrelated local rendering edits were pinned to the tested revision.",
+  "fixtureTiming": {
+    "originalRemaining": 0.4000000000002064,
+    "adjustedRemaining": 2.8,
+    "attackRemaining": 4.3416668243708045
+  },
+  "castAt": 425.1499999999798,
+  "cpu": {
+    "suite": "tests/native-guardian-route-handoff.test.js",
+    "passed": 4,
+    "failed": 0,
+    "skipped": 37
+  },
+  "runs": [
+    {
+      "loss": "before READY",
+      "sourceTicket": 2,
+      "sourceSequence": 69,
+      "reserved": {
+        "from": 425.3899999999796,
+        "through": 425.39999999997957,
+        "ticket": 3
+      },
+      "firstReplacement": {
+        "sequence": 1,
+        "ticket": 2,
+        "time": 425.3899999999796,
+        "phase": "before-impact",
+        "actor": 18,
+        "body": 1,
+        "revocation": 6,
+        "quota": 2,
+        "active": false
+      },
+      "contact": 425.3899999999798,
+      "firstPhysical": 425.39999999997957,
+      "shieldRemaining": 0,
+      "acquiredTicket": 4,
+      "route26": {
+        "sequence": 101,
+        "body": 1,
+        "age": 0
+      },
+      "hits": [
+        {
+          "attackId": "attack-30",
+          "targetId": "plant-3",
+          "simulationTime": 446.0499999999608
+        },
+        {
+          "attackId": "attack-34",
+          "targetId": "structure-2",
+          "simulationTime": 453.3999999999541
+        }
+      ],
+      "raidEnded": 485.6999999999247,
+      "firstAbsence": 323,
+      "disposeReplies": 1,
+      "identitiesRecorded": false,
+      "diagnosticStatus": "Error: Timed out: two Draw drains"
+    },
+    {
+      "loss": "after GO before first submit",
+      "sourceTicket": 2,
+      "sourceSequence": 71,
+      "reserved": {
+        "from": 425.3899999999796,
+        "through": 425.39999999997957,
+        "ticket": 3
+      },
+      "firstReplacement": {
+        "sequence": 1,
+        "ticket": 3,
+        "time": 425.39999999997957,
+        "phase": "falling",
+        "actor": 18,
+        "body": 1,
+        "revocation": 6,
+        "quota": 2,
+        "active": true
+      },
+      "contact": 425.3899999999798,
+      "firstPhysical": 425.39999999997957,
+      "shieldRemaining": 0,
+      "acquiredTicket": 3,
+      "route26": {
+        "sequence": 100,
+        "body": 1,
+        "age": 0
+      },
+      "hits": [
+        {
+          "attackId": "attack-30",
+          "targetId": "plant-3",
+          "simulationTime": 446.94999999995997
+        },
+        {
+          "attackId": "attack-35",
+          "targetId": "structure-2",
+          "simulationTime": 455.0499999999526
+        }
+      ],
+      "raidEnded": 487.64999999992295,
+      "firstAbsence": 319,
+      "disposeReplies": 2,
+      "identitiesRecorded": false,
+      "diagnosticStatus": "completed original harness"
+    },
+    {
+      "loss": "after first submit with acknowledgment withheld",
+      "sourceTicket": 3,
+      "sourceSequence": 86,
+      "reserved": {
+        "from": 425.3899999999796,
+        "through": 425.39999999997957,
+        "ticket": 3
+      },
+      "firstReplacement": {
+        "sequence": 1,
+        "ticket": 3,
+        "time": 425.39999999997957,
+        "phase": "falling",
+        "actor": 18,
+        "body": 1,
+        "revocation": 6,
+        "quota": 2,
+        "active": true
+      },
+      "contact": 425.3899999999798,
+      "firstPhysical": 425.39999999997957,
+      "shieldRemaining": 0,
+      "acquiredTicket": 3,
+      "route26": {
+        "sequence": 104,
+        "body": 1,
+        "age": 0
+      },
+      "hits": [
+        {
+          "attackId": "attack-30",
+          "targetId": "plant-3",
+          "simulationTime": 445.84999999996097
+        },
+        {
+          "attackId": "attack-34",
+          "targetId": "structure-2",
+          "simulationTime": 453.0499999999544
+        }
+      ],
+      "raidEnded": 485.4999999999249,
+      "firstAbsence": 324,
+      "disposeReplies": 1,
+      "identitiesRecorded": false,
+      "diagnosticStatus": "Error: Timed out: two Draw drains"
+    }
+  ],
+  "identifiedShutdown": {
+    "loss": "before READY with owner identifiers",
+    "sourceTicket": 2,
+    "sourceSequence": 69,
+    "reserved": {
+      "from": 425.3899999999796,
+      "through": 425.39999999997957,
+      "ticket": 3
+    },
+    "firstReplacement": {
+      "sequence": 1,
+      "ticket": 2,
+      "time": 425.3899999999796,
+      "phase": "before-impact",
+      "actor": 18,
+      "body": 1,
+      "revocation": 6,
+      "quota": 2,
+      "active": false
+    },
+    "contact": 425.3899999999798,
+    "firstPhysical": 425.39999999997957,
+    "shieldRemaining": 0,
+    "acquiredTicket": 4,
+    "route26": {
+      "sequence": 106,
+      "body": 1,
+      "age": 0
+    },
+    "hits": [
+      {
+        "attackId": "attack-30",
+        "targetId": "plant-3",
+        "simulationTime": 446.3499999999605
+      },
+      {
+        "attackId": "attack-34",
+        "targetId": "structure-2",
+        "simulationTime": 453.7499999999538
+      }
+    ],
+    "raidEnded": 486.34999999992414,
+    "firstAbsence": 327,
+    "disposeReplies": 2,
+    "identitiesRecorded": true,
+    "diagnosticStatus": "Error: Timed out: both devices released their resources and Preparer closed",
+    "replacementDisposeReplies": 2,
+    "replacementResourceCleanups": 1,
+    "preparerCloses": 2,
+    "lostDrawResourceCleanupsObserved": 0
+  },
+  "limits": "A raw dispose reply count can double-count the replacement. The identified repeat confirms replacement cleanup; it does not certify cleanup of the lost Draw. The other captures establish the handoff and game outcomes only. Cadence remains unqualified."
+}

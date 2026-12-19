@@ -1,0 +1,141 @@
+{
+  "fixture": "tests/fixtures/desert-farm-birth-v7-v11.json.br",
+  "source": "cdeda2afb",
+  "fixtureSha256": "b360df05c1546f87f8c1c407388b544cd29762ab493fb6e70ced225692180bf0",
+  "profile": "Vite webgpu-worker / remote draw / native worker lifecycle / standalone / Edge headless 1280x800 reduced motion / GTX 1660",
+  "scope": "Same logical cut from the recorded v11 save. The second input is normalized by the v12 reader. Both are stamped with the current WorldVersion at import. CPU suites running in parallel. Intervals include startup. drawMs is host CPU, not GPU elapsed. No drain assertion.",
+  "passes": [
+    {
+      "version": 11,
+      "sha256": "acad5c7e47cf87ca5f16333964479e07ffad7588ffd7a890cb84ec0c2a467d06",
+      "stage": "passed",
+      "adapter": "nvidia",
+      "clickedToPairMs": 43449,
+      "frame": 105,
+      "at": 21.059999999999764,
+      "paused": true,
+      "home": [
+        900011,
+        1,
+        0
+      ],
+      "animal": [
+        1000000,
+        2,
+        0
+      ],
+      "events": [
+        [
+          "AnimalRetreating",
+          21.079999999999764
+        ],
+        [
+          "RaidEnded",
+          22.009999999999778
+        ]
+      ],
+      "terminal": 138,
+      "bindings": [
+        "Idle",
+        "Idle",
+        "Idle"
+      ],
+      "metrics": {
+        "drawMs": {
+          "n": 163,
+          "p50": 5.06005859375,
+          "p95": 8.90478515625,
+          "max": 32.3251953125
+        },
+        "intervalMs": {
+          "n": 163,
+          "p50": 33.33984375,
+          "p95": 37.699951171875,
+          "max": 3800.22998046875
+        },
+        "gpuErrors": 0,
+        "nativeFrames": 1191,
+        "packets": 136,
+        "queueWrites": 14095,
+        "replayFrames": 1055
+      },
+      "errors": [],
+      "warnings": [
+        [
+          "http://127.0.0.1:5314/favicon.ico",
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ],
+        [
+          "http://127.0.0.1:5314/favicon.ico",
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ]
+      ]
+    },
+    {
+      "version": 12,
+      "sha256": "0aa8efb10e8196381f7078cd69f935d8f29d3ea93ec2fb21089734f82b9934a3",
+      "stage": "passed",
+      "adapter": "nvidia",
+      "clickedToPairMs": 47129,
+      "frame": 114,
+      "at": 21.059999999999764,
+      "paused": true,
+      "home": [
+        900011,
+        1,
+        0
+      ],
+      "animal": [
+        1000000,
+        2,
+        0
+      ],
+      "events": [
+        [
+          "AnimalRetreating",
+          21.079999999999764
+        ],
+        [
+          "RaidEnded",
+          22.009999999999778
+        ]
+      ],
+      "terminal": 144,
+      "bindings": [
+        "Idle",
+        "Idle",
+        "Idle"
+      ],
+      "metrics": {
+        "drawMs": {
+          "n": 147,
+          "p50": 4.830078125,
+          "p95": 7.85986328125,
+          "max": 8.97998046875
+        },
+        "intervalMs": {
+          "n": 147,
+          "p50": 33.34521484375,
+          "p95": 38.289794921875,
+          "max": 3832.68505859375
+        },
+        "gpuErrors": 0,
+        "nativeFrames": 1243,
+        "packets": 142,
+        "queueWrites": 12920,
+        "replayFrames": 1101
+      },
+      "errors": [],
+      "warnings": [
+        [
+          "http://127.0.0.1:5314/favicon.ico",
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ],
+        [
+          "http://127.0.0.1:5314/favicon.ico",
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ]
+      ]
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "save": "docs/qa/visual-parity-20261203/saves/manglares.json.gz",
+  "sha256": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+  "pose": {
+    "position": [
+      76,
+      25.319999933242798,
+      37
+    ],
+    "target": [
+      60,
+      6.319999933242798,
+      0
+    ],
+    "biome": "manglares",
+    "quality": "media",
+    "clock": 300.3,
+    "elapsed": 533.5000000000095,
+    "pauses": [
+      "visual-comparison"
+    ],
+    "backend": "gpu"
+  },
+  "state": {
+    "position": [
+      76,
+      25.319999933242798,
+      37
+    ],
+    "target": [
+      60,
+      6.319999933242798,
+      0
+    ],
+    "time": 300.3,
+    "elapsed": 533.5000000000095,
+    "backend": "WebGPU",
+    "sky": {
+      "closed": false,
+      "ready": true,
+      "night": 0.5132477440400416,
+      "failure": null
+    },
+    "resident": 25,
+    "ground": {
+      "experimental": true,
+      "error": null,
+      "chunks": 25
+    },
+    "lighting": {
+      "night": 0.5132477440400416,
+      "sun": 1.6655558654958917,
+      "ambient": 1.5380770303639626
+    },
+    "quality": "media"
+  },
+  "errors": []
+}

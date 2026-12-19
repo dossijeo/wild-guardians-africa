@@ -1,0 +1,130 @@
+{
+  "scope": "Gran Rio, pressure, Vite, explicit live scene. Held acknowledgement only on the world port. Commands count snapshot requests while paused. Program feed, terrain and Main have separate channels. No cadence or pixel claim.",
+  "commands": [
+    "audit-astra-motion.mjs --hosted --stall-world",
+    "audit-astra-motion.mjs --world --stall-world"
+  ],
+  "before": "400 requests with first world acknowledgement withheld: Host publication capacity exceeded at the viewer. Hosted remained live.",
+  "edgeNoGpu": {
+    "commands": 400,
+    "worldSequence": 1142,
+    "worldHits": 8,
+    "worldEnd": 1,
+    "worldDeliveries": 2,
+    "loads": 12,
+    "retired": 12,
+    "start": 451.9999999999021,
+    "attached": 452.74999999990143,
+    "unread": 452.74999999990143,
+    "replacement": 453.7999999999005,
+    "actors": 3,
+    "publications": 1142,
+    "delivered": 459,
+    "packets": 33,
+    "fullPrograms": 12,
+    "hits": 8,
+    "end": 489.2999999998682,
+    "errors": []
+  },
+  "edgeWebGpu": {
+    "catchup": {
+      "held": 193,
+      "stopped": 1034,
+      "commands": 300,
+      "earlier": [
+        "event-29",
+        "event-30"
+      ],
+      "first": 194,
+      "sequence": 1034,
+      "elapsed": 489.34999999986815,
+      "events": [
+        "event-32",
+        "event-33",
+        "event-36",
+        "event-37",
+        "event-38",
+        "event-40",
+        "event-41",
+        "event-43",
+        "event-44",
+        "event-46",
+        "event-47",
+        "event-48",
+        "event-49",
+        "event-50",
+        "event-52",
+        "event-53",
+        "event-54",
+        "event-55"
+      ],
+      "facts": 21
+    },
+    "end": 489.34999999986815,
+    "hits": 8,
+    "errors": [],
+    "held": {
+      "draw": {
+        "revision": 430,
+        "generation": 79,
+        "elapsed": 452.84999999990134,
+        "epoch": 451.9999999999021,
+        "sequence": null
+      },
+      "motion": {
+        "revision": 369,
+        "generation": 79,
+        "elapsed": 452.84999999990134,
+        "epoch": 0,
+        "sequence": 3
+      },
+      "observedBindings": 16,
+      "gpuErrors": 0,
+      "vendor": "nvidia",
+      "visible": 3,
+      "programs": 3
+    },
+    "moving": {
+      "draw": {
+        "revision": 473,
+        "generation": 82,
+        "elapsed": 452.84999999990134,
+        "epoch": 451.9999999999021,
+        "sequence": null
+      },
+      "motion": {
+        "revision": 412,
+        "generation": 82,
+        "elapsed": 453.64196997060446,
+        "epoch": 0,
+        "sequence": 4
+      },
+      "observedBindings": 24,
+      "gpuErrors": 0,
+      "vendor": "nvidia",
+      "visible": 3,
+      "programs": 3
+    },
+    "final": {
+      "draw": {
+        "revision": 1524,
+        "generation": 206,
+        "elapsed": 489.34999999986815,
+        "epoch": 451.9999999999021,
+        "sequence": null
+      },
+      "motion": {
+        "revision": 1463,
+        "generation": 206,
+        "elapsed": 489.34999999986815,
+        "epoch": 0,
+        "sequence": 33
+      },
+      "observedBindings": 0,
+      "gpuErrors": 0,
+      "vendor": "nvidia",
+      "visible": 0,
+      "programs": 0
+    }
+  }
+}

@@ -1,0 +1,129 @@
+{
+  "scope": "W29, mixed bodies on replacement, against bd81d21f5. No cadence or full physical raid claim. A device loss and two local 404s were logged.",
+  "test": "tests/native-animal-crop-cohort-control.test.mjs / terminal Draw replacement keeps the unassigned bodies",
+  "cpu": {
+    "kind": "Deterministic Draw Host, three crops, both centers, Sabana, camera 7*pi/8, not the physical run",
+    "at": 51.60000000000247,
+    "frame": 6,
+    "members": 6,
+    "pending": [
+      70,
+      72,
+      73
+    ],
+    "waiting": [
+      74
+    ],
+    "forgedBaseline": {
+      "actor": 72,
+      "x": -15.418492734554317,
+      "at": 51.60000000000247
+    },
+    "rejected": "Replacement requires its bound worker clock at the loss cut",
+    "correctRaidEnd": 102.61999999999672
+  },
+  "command": "QA_LOSE_WAVE_REQUEST=<cut> QA_OUTPUT=<unused.json> node tools/guardian/audit-astra-encounter.mjs",
+  "physical": [
+    {
+      "cut": "opening",
+      "inspectionAfterLossSignalMs": 51629,
+      "rawSha256": "0b96b5a9467087e4b17ca35d91dd0925f73ea3b27436810d9cff2dc72008fe7b",
+      "device": "NVIDIA GeForce GTX 1660",
+      "driver": "32.0.15.8129",
+      "threadQuery": 0,
+      "at": 0.10799999999999274,
+      "interrupted": {
+        "actorId": 65,
+        "bodyId": 2,
+        "requestSequence": 2,
+        "ticket": 3
+      },
+      "replacement": {
+        "frame": 1,
+        "clock": 0.10799999999999274,
+        "active": [
+          64
+        ],
+        "pending": [
+          65,
+          66,
+          67,
+          68,
+          69,
+          70,
+          71,
+          72,
+          73,
+          74
+        ],
+        "waiting": [],
+        "finished": []
+      },
+      "resumed": {
+        "sequence": 38,
+        "clock": 9.757999999999866,
+        "actorId": 65,
+        "bodyId": 2,
+        "ticket": 10,
+        "grantedAt": 0.2579999999999927
+      },
+      "errors": [],
+      "console": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "THREE.WebGPURenderer: WebGPU Device Lost:"
+      ]
+    },
+    {
+      "cut": "retarget",
+      "inspectionAfterLossSignalMs": 127774,
+      "raidEndedAt": 97.82800000000077,
+      "inspectionAfterRaidEndedMs": 1885,
+      "rawSha256": "a492a50c667788bb3020bb3cbf7843fde18cc56367f84e787e5d713b37fc378b",
+      "device": "NVIDIA GeForce GTX 1660",
+      "driver": "32.0.15.8129",
+      "threadQuery": 0,
+      "at": 49.00800000000141,
+      "interrupted": {
+        "actorId": 72,
+        "bodyId": 9,
+        "requestSequence": 17,
+        "ticket": 59
+      },
+      "replacement": {
+        "frame": 1,
+        "clock": 49.00800000000141,
+        "active": [
+          64,
+          65,
+          66,
+          67,
+          68
+        ],
+        "pending": [
+          72
+        ],
+        "waiting": [
+          70,
+          71,
+          73,
+          74
+        ],
+        "finished": [
+          69
+        ]
+      },
+      "resumed": {
+        "sequence": 234,
+        "clock": 108.22800000000018
+      },
+      "errors": [],
+      "console": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "THREE.WebGPURenderer: WebGPU Device Lost:"
+      ]
+    }
+  ],
+  "limits": "Inspection latency includes recovery, queueing and diagnostics, not time to first presented pixels. A separate private probe for actor 72 at 65.958 s reached RaidEnded without capturing a replacement frame. No physical verdict for that cut."
+}

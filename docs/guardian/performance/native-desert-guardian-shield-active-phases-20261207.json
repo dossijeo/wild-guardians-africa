@@ -1,0 +1,361 @@
+{
+  "preimage": "1543bea2e40f7ffcfbd745cc13058e5f350eb1f3",
+  "fixture": "tests/fixtures/desierto712-d1-guardian-shield-acquired-strike.json.gz",
+  "sha256": "09098aadad87b7221f45e946c76daafc6d7ad17221276a1cdb7b617e5aee2bf3",
+  "wasmSha256": {
+    "standalone": "ed54204d74abfe56c2d7722710ad7aeca3266daf82af5ea6d34e6bc966ec2055",
+    "pthread": "d99508f66dbbb0a2dc34bb79f380b053e3b59accb44fe96df5300587181dbbd5"
+  },
+  "scenario": "Continue in Desert 712 from an acquired, protected crop Strike27, with both civilians at home and the paid gate closed. Wait for Strike27 to appear in Draw, then cast Guardian Attack through Hosted. The harness extends the saved Shield duration and casts at a chosen Game time so real simulation expires Shield during the tested phase.",
+  "cpu": {
+    "passed": 235,
+    "tests": [
+      "tests/native-guardian-route-handoff.test.js",
+      "tests/native-production-lifecycle.test.js",
+      "tests/worker-game-runtime.test.js",
+      "tests/worker-runtime-host-historical-recovery.test.js",
+      "tests/worker-runtime-host-retained-recovery.test.js",
+      "tests/native-publication-floor.test.js",
+      "tests/native-shield-expiry-at-strike-cut.test.js",
+      "tests/native-shield-strike-draw-recovery.test.js",
+      "tests/native-civil-shield-expiry.test.js",
+      "tests/native-raid-shield-expiry.test.js",
+      "tests/beast-combat-physics.test.js",
+      "tests/beast-combat-fall-checkpoint.test.js",
+      "tests/confirmed-animal-pose.test.js",
+      "tests/webgpu-guardian-worker-boundary.test.js"
+    ],
+    "phases": [
+      "falling",
+      "rolling",
+      "recovering"
+    ],
+    "cuts": [
+      "READY withheld",
+      "after GO before submit",
+      "after submit"
+    ],
+    "fifo": [
+      "a lost Guardian draw without a published cut announces the exact capture to Hosted",
+      "a journaled cut does not request another snapshot",
+      "an in-flight tutorial command journals the held world, keeps its FIFO position and completes after retry"
+    ]
+  },
+  "originalFailure": {
+    "message": "Error: Error: Error: Acquired crop frame is held for visual recovery",
+    "carrier": {
+      "kind": "tutorialCommand",
+      "action": "update",
+      "narrating": "mechanic.first-raid",
+      "sequence": 316
+    }
+  },
+  "taggedSnapshotControl": {
+    "publication": {
+      "kind": "lossJournal",
+      "cut": {
+        "version": 1,
+        "holdId": 134,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "7c34d14e-5fa0-4009-871a-d1447833050f/1",
+          "nativeSession": 1,
+          "ticket": 3,
+          "effectiveTime": 434.1499999999716
+        },
+        "remainingSeconds": 0
+      },
+      "publicationSequence": 331,
+      "sequence": 330
+    },
+    "replacement": {
+      "sequence": 1,
+      "elapsed": 434.1499999999716,
+      "ticket": 3,
+      "phase": "recovering"
+    },
+    "reached": "First replacement draw verified. The QA logger accidentally reused kind for its command field and the final diagnostic assertion stopped the run. The final integrated run repeated the no-advance scenario with the logger corrected. The command carrier is covered by the real authority fixture and the Hosted FIFO test."
+  },
+  "build": "Vite packaged the WebGPU worker with the same canonical WASM; unrelated local edits in three rendering modules were pinned to HEAD for this build and the physical probes.",
+  "runs": [
+    {
+      "probe": "Phase extension and authority-Worker receipt before the FIFO retry delta.",
+      "cut": "after GO before submit",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "fixtureTiming": {
+        "originalRemaining": 0.4000000000002064,
+        "adjustedRemaining": 8.65,
+        "attackRemaining": 4.3416668243708045
+      },
+      "castAt": 425.39999999997957,
+      "prepared": {
+        "version": 1,
+        "authorityEpoch": "b995a499-db43-4113-b527-267ead839093/1",
+        "nativeSession": 1,
+        "ticket": 3,
+        "effectiveTime": 431.23999999997426
+      },
+      "commit": {
+        "version": 1,
+        "authorityEpoch": "b995a499-db43-4113-b527-267ead839093/1",
+        "nativeSession": 1,
+        "ticket": 3,
+        "effectiveTime": 431.24999999997425
+      },
+      "previousFrame": {
+        "sequence": 109,
+        "ticket": 2
+      },
+      "recovery": {
+        "sequence": 1,
+        "elapsed": 431.24999999997425,
+        "ticket": 3,
+        "body": 1,
+        "phase": "rolling",
+        "quota": 2,
+        "revocation": 6
+      },
+      "successor": {
+        "sequence": 61,
+        "elapsed": 439.6499999999666,
+        "body": 1,
+        "age": 0
+      },
+      "publication": {
+        "kind": "lossJournal",
+        "cut": {
+          "version": 1,
+          "holdId": 109,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "b995a499-db43-4113-b527-267ead839093/1",
+            "nativeSession": 1,
+            "ticket": 3,
+            "effectiveTime": 431.24999999997425
+          },
+          "remainingSeconds": 0.05
+        },
+        "publicationSequence": 267,
+        "sequence": 266
+      },
+      "carrier": {
+        "kind": "advance",
+        "seconds": 0.05,
+        "nightFastForward": true,
+        "captureClockSegments": true,
+        "sequence": 267
+      },
+      "guard": 425.39999999997957,
+      "hits": [
+        {
+          "attackId": "attack-30",
+          "targetId": "plant-3",
+          "simulationTime": 446.19999999996065
+        },
+        {
+          "attackId": "attack-34",
+          "targetId": "structure-2",
+          "simulationTime": 453.34999999995415
+        }
+      ],
+      "raidEnded": 485.0499999999253,
+      "absence": 304,
+      "gate": {
+        "id": "structure-7",
+        "open": 0,
+        "hp": 60
+      },
+      "drawDrains": 2,
+      "textureMessages": 0
+    },
+    {
+      "probe": "Phase extension and authority-Worker receipt before the FIFO retry delta.",
+      "cut": "after submit before ACK",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "fixtureTiming": {
+        "originalRemaining": 0.4000000000002064,
+        "adjustedRemaining": 11.55,
+        "attackRemaining": 4.3416668243708045
+      },
+      "castAt": 425.19999999997975,
+      "prepared": {
+        "version": 1,
+        "authorityEpoch": "d36d83f1-f929-4f17-9512-db6d66d215b6/1",
+        "nativeSession": 1,
+        "ticket": 3,
+        "effectiveTime": 434.1399999999716
+      },
+      "commit": {
+        "version": 1,
+        "authorityEpoch": "d36d83f1-f929-4f17-9512-db6d66d215b6/1",
+        "nativeSession": 1,
+        "ticket": 3,
+        "effectiveTime": 434.1499999999716
+      },
+      "previousFrame": {
+        "sequence": 155,
+        "ticket": 3
+      },
+      "recovery": {
+        "sequence": 1,
+        "elapsed": 434.1499999999716,
+        "ticket": 3,
+        "body": 1,
+        "phase": "recovering",
+        "quota": 2,
+        "revocation": 6
+      },
+      "successor": {
+        "sequence": 37,
+        "elapsed": 439.59999999996666,
+        "body": 1,
+        "age": 0
+      },
+      "publication": {
+        "kind": "lossJournal",
+        "cut": {
+          "version": 1,
+          "holdId": 118,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "d36d83f1-f929-4f17-9512-db6d66d215b6/1",
+            "nativeSession": 1,
+            "ticket": 3,
+            "effectiveTime": 434.1499999999716
+          },
+          "remainingSeconds": 0.05
+        },
+        "publicationSequence": 307,
+        "sequence": 306
+      },
+      "carrier": {
+        "kind": "advance",
+        "seconds": 0.05,
+        "nightFastForward": true,
+        "captureClockSegments": true,
+        "steps": 2,
+        "sequence": 307
+      },
+      "guard": 425.19999999997975,
+      "hits": [
+        {
+          "attackId": "attack-30",
+          "targetId": "plant-3",
+          "simulationTime": 446.84999999996006
+        },
+        {
+          "attackId": "attack-34",
+          "targetId": "structure-2",
+          "simulationTime": 453.89999999995365
+        }
+      ],
+      "raidEnded": 485.89999999992455,
+      "absence": 291,
+      "gate": {
+        "id": "structure-7",
+        "open": 0,
+        "hp": 60
+      },
+      "drawDrains": 2,
+      "textureMessages": 0
+    },
+    {
+      "probe": "Final source. QA retains ACK and blocks ordinary advances after kind4 so Hosted must journal the cut without an advance.",
+      "cut": "after submit before ACK",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "fixtureTiming": {
+        "originalRemaining": 0.4000000000002064,
+        "adjustedRemaining": 11.55,
+        "attackRemaining": 4.3416668243708045
+      },
+      "castAt": 425.39999999997957,
+      "prepared": {
+        "version": 1,
+        "authorityEpoch": "65282cb1-69bd-4b06-a2dc-0b46f86b40aa/1",
+        "nativeSession": 1,
+        "ticket": 3,
+        "effectiveTime": 434.1399999999716
+      },
+      "commit": {
+        "version": 1,
+        "authorityEpoch": "65282cb1-69bd-4b06-a2dc-0b46f86b40aa/1",
+        "nativeSession": 1,
+        "ticket": 3,
+        "effectiveTime": 434.1499999999716
+      },
+      "previousFrame": {
+        "sequence": 126,
+        "ticket": 3
+      },
+      "recovery": {
+        "sequence": 1,
+        "elapsed": 434.1499999999716,
+        "ticket": 3,
+        "body": 1,
+        "phase": "recovering",
+        "quota": 2,
+        "revocation": 6
+      },
+      "successor": {
+        "sequence": 26,
+        "elapsed": 439.59999999996666,
+        "body": 1,
+        "age": 0
+      },
+      "publication": {
+        "kind": "lossJournal",
+        "cut": {
+          "version": 1,
+          "holdId": 133,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "65282cb1-69bd-4b06-a2dc-0b46f86b40aa/1",
+            "nativeSession": 1,
+            "ticket": 3,
+            "effectiveTime": 434.1499999999716
+          },
+          "remainingSeconds": 0
+        },
+        "publicationSequence": 336,
+        "sequence": 335
+      },
+      "carrier": {
+        "kind": "snapshot",
+        "nativeCropLossHold": 133,
+        "sequence": 336
+      },
+      "guard": 425.39999999997957,
+      "hits": [
+        {
+          "attackId": "attack-30",
+          "targetId": "plant-3",
+          "simulationTime": 446.94999999995997
+        },
+        {
+          "attackId": "attack-34",
+          "targetId": "structure-2",
+          "simulationTime": 454.9499999999527
+        }
+      ],
+      "raidEnded": 487.3499999999232,
+      "absence": 248,
+      "gate": {
+        "id": "structure-7",
+        "open": 0,
+        "hp": 60
+      },
+      "drawDrains": 2,
+      "textureMessages": 0
+    }
+  ],
+  "limits": "An expiry exactly as Rapier relinquishes the actor to its next route was not qualified. The device runs measured the causal boundary with headless Edge and do not qualify C4 scanout or frame cadence."
+}

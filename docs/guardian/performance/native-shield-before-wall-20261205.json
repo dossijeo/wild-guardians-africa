@@ -1,0 +1,42 @@
+{
+  "date": "2026-12-05",
+  "base": "7f0b32f0cbdd3f7ef550e87302df9f5d6bc957d6",
+  "scope": "A6. Una caducidad de Escudo civil antes de uno o más derrumbes de Zarzas.",
+  "fixture": "tests/fixtures/desierto983-native-idle-solid-wall.json.gz",
+  "baseline": [
+    {"case": "Zarza en el tramo restante del subpaso de caducidad", "error": "Native world changed outside its committed resource boundary", "receipt": ".cache/a6-pending-wall-ruin/shield-before-wall.tap"},
+    {"case": "Zarza en un subpaso posterior de la misma orden", "error": "Native wall ruin cannot share another advance owner", "receipt": ".cache/a6-pending-wall-ruin/shield-before-later-wall.tap"},
+    {"case": "Continuar con el trabajador ya refugiado al vencer el Escudo", "error": "Native world changed outside its committed resource boundary", "receipt": ".cache/a6-pending-wall-ruin/shield-before-wall-product-browser.json"}
+  ],
+  "deterministic": {
+    "testFile": "tests/native-gate-removal-authority.test.js",
+    "test": "the Hosted clock publishes each Zarzas substep in a single advance (shield-first)",
+    "stepSeconds": 0.2,
+    "elapsedAdvanceSeconds": 1,
+    "expiryOffsetSeconds": 0.705,
+    "substepTailSeconds": 0.015,
+    "wallEventOffsetsSeconds": [0.72, 0.74],
+    "publicationKinds": [4, 2, 2],
+    "usesDevQualification": false
+  },
+  "hardware": {
+    "entry": "Continuar, Edge, WebGPU Worker y Draw remoto en NVIDIA",
+    "preparation": "Escudo adquirido por la vía civil. Se alinean los temporizadores del guardado y se espera el retorno del trabajador al refugio durante la partida. Se conserva la cadencia ordinaria y la configuración de admisión.",
+    "cuts": [
+      {"event": "Shield expiry", "effectiveTime": 60.355, "requestedSeconds": 0.05, "remainingSeconds": 0.045, "substepTailSeconds": 0.015, "ticket": 9, "publication": 545, "firstDraw": 150},
+      {"event": "structure-749", "effectiveTime": 60.37, "requestedSeconds": 0.015, "remainingSeconds": 0, "ticket": 10, "publication": 546, "firstDraw": 152},
+      {"event": "structure-774", "effectiveTime": 60.39, "requestedSeconds": 0.03, "remainingSeconds": 0.01, "ticket": 11, "publication": 547, "firstDraw": 154}
+    ],
+    "checkpointWallOwners": [],
+    "checkpointShieldOwners": 0,
+    "drainedFrame": 169,
+    "errors": [],
+    "receipt": ".cache/a6-pending-wall-ruin/shield-before-wall-drained-browser.json"
+  },
+  "regression": {
+    "shieldAndHosted": {"passed": 65, "failed": 0, "skipped": 0, "receipt": ".cache/a6-pending-wall-ruin/shield-before-wall-related.tap"},
+    "wallTargeted": {"passed": 6, "failed": 0, "skippedByName": 48, "receipt": ".cache/a6-pending-wall-ruin/shield-before-wall-wall-regression.tap"},
+    "webgpuWorkerProductBuild": "passed",
+    "buildReceipt": ".cache/a6-pending-wall-ruin/shield-before-wall-product.log"
+  }
+}

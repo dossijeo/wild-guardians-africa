@@ -1,0 +1,2114 @@
+{
+  "save": "../saves/gran-canon.json.gz",
+  "sha": "21e1413aab9087fee26d36ab9d2df74c469fbb15d586f5339ddd2cd31723fdf2",
+  "framebuffer": [
+    832,
+    512
+  ],
+  "conditions": "Two fixed views of the bank from Continue, medium quality. Day and twilight start from the same original public Canyon save with QA time-of-day set to 100 or 296, preserving elapsed and the native checkpoint. The ordinary WebGPU simulation advances until reflection textures finish their fade, then pauses. WebGL starts at identical recorded time and elapsed. Night reference preserves the original save hour. Measures are evaluated at native resolution in the union/intersection of the two magenta ID passes. Each mask nudges the eye 0.00002 m on x in both backends. Panel crops are scaled for display.",
+  "method": "Each RGB error is against the corresponding WebGL frame at exactly the same simulation time, camera and environment weight. Before and after have independently recorded times. Shore mask is defined by a threshold on the composited ID color, including underlying gravel. Left pair: matched WebGL and previous WebGPU. Right pair: matched WebGL and final WebGPU. At twilight the pre/post solar weights differ; within each pair they match. The intermediate two-sided caster fixed the water but darkened a sunlit wall in view A. The final product uses BackSide for the same PCF depth pass as approved WebGL and preserves the color-pass side. The cliff and gravel rectangles are unmasked screenshot crops. Whole-frame statistics also include buildings, plants, and the horizon. Color-pass clocks and shadow camera callbacks refer to different pipeline stages.",
+  "shadowControl": {
+    "conditions": "Before enabling the new caster, repeated both night views with normal color, magenta water ID, directional visibility forced to one in both water shaders and a per-family water ID on the frozen camera. Other materials and scene shadows unchanged. open/open is the solid unclipped water family common to both tags.",
+    "rows": [
+      {
+        "k": 0,
+        "zones": {
+          "edge/edge": {
+            "pixels": 9058,
+            "original": 5.8438,
+            "unshadowed": 1.2374,
+            "glWhenLit": 5.9856,
+            "gpuWhenLit": 1.3783,
+            "exact": 886,
+            "exactWhenLit": 2261
+          },
+          "open/open": {
+            "pixels": 177041,
+            "original": 3.4089,
+            "unshadowed": 0.0051,
+            "glWhenLit": 7.22,
+            "gpuWhenLit": 3.8157,
+            "exact": 79764,
+            "exactWhenLit": 175159
+          },
+          "open/edge": {
+            "pixels": 3,
+            "original": 7.4444,
+            "unshadowed": 0.6667,
+            "glWhenLit": 6.7778,
+            "gpuWhenLit": 0,
+            "exact": 0,
+            "exactWhenLit": 1
+          },
+          "edge/open": {
+            "pixels": 121,
+            "original": 6.7107,
+            "unshadowed": 0.6942,
+            "glWhenLit": 6.719,
+            "gpuWhenLit": 0.7025,
+            "exact": 0,
+            "exactWhenLit": 14
+          }
+        },
+        "elapsed": 370.60181618888106,
+        "draws": [
+          60,
+          67,
+          71,
+          81
+        ],
+        "pose": {
+          "eye": [
+            -45,
+            7.8,
+            130
+          ],
+          "look": [
+            -53.5,
+            3.28,
+            119.5
+          ]
+        }
+      },
+      {
+        "k": 1,
+        "zones": {
+          "edge/edge": {
+            "pixels": 19442,
+            "original": 4.8545,
+            "unshadowed": 0.9941,
+            "glWhenLit": 6.1408,
+            "gpuWhenLit": 2.2805,
+            "exact": 5668,
+            "exactWhenLit": 7030
+          },
+          "open/open": {
+            "pixels": 231099,
+            "original": 4.4548,
+            "unshadowed": 0.0078,
+            "glWhenLit": 7.2055,
+            "gpuWhenLit": 2.7576,
+            "exact": 74347,
+            "exactWhenLit": 227367
+          },
+          "edge/open": {
+            "pixels": 231,
+            "original": 7.1457,
+            "unshadowed": 0.6176,
+            "glWhenLit": 6.7706,
+            "gpuWhenLit": 0.2424,
+            "exact": 1,
+            "exactWhenLit": 10
+          }
+        },
+        "elapsed": 370.60181618888106,
+        "draws": [
+          88,
+          97,
+          106,
+          115
+        ],
+        "pose": {
+          "eye": [
+            -57,
+            7,
+            124
+          ],
+          "look": [
+            -48,
+            3.28,
+            120
+          ]
+        }
+      }
+    ]
+  },
+  "rows": [
+    {
+      "before": {
+        "phase": "day",
+        "variant": "solar",
+        "camera": 0,
+        "pose": {
+          "eye": [
+            -45,
+            7.8,
+            130
+          ],
+          "look": [
+            -53.5,
+            3.28,
+            119.5
+          ]
+        },
+        "time": 101.99999999999989,
+        "elapsed": 368.99999999997476,
+        "draw": 79,
+        "drawClock": 368.99999999997476,
+        "maskDraw": 88,
+        "materialClock": 368.9999694824219,
+        "environmentAt": 367,
+        "night": 0,
+        "referenceWaterClock": 239.8499999999836,
+        "maskIoU": 0.9885146546379631,
+        "zones": {
+          "both": {
+            "pixels": 184959,
+            "mae": 5.148,
+            "lumaGL": 85.069,
+            "lumaGPU": 90.3894
+          },
+          "union": {
+            "pixels": 187108,
+            "mae": 5.391,
+            "lumaGL": 85.0872,
+            "lumaGPU": 90.6694
+          },
+          "reference": {
+            "pixels": 184961,
+            "mae": 5.1482,
+            "lumaGL": 85.069,
+            "lumaGPU": 90.3897
+          },
+          "gpuOnly": {
+            "pixels": 2147,
+            "mae": 26.3049,
+            "lumaGL": 86.6507,
+            "lumaGPU": 114.7608
+          },
+          "refOnly": {
+            "pixels": 2,
+            "mae": 30.6667,
+            "lumaGL": 91.7135,
+            "lumaGPU": 123.2548
+          }
+        },
+        "maskClock": 368.99999999997476,
+        "sha": "21e1413aab9087fee26d36ab9d2df74c469fbb15d586f5339ddd2cd31723fdf2"
+      },
+      "after": {
+        "phase": "day",
+        "variant": "backface",
+        "camera": 0,
+        "pose": {
+          "eye": [
+            -45,
+            7.8,
+            130
+          ],
+          "look": [
+            -53.5,
+            3.28,
+            119.5
+          ]
+        },
+        "time": 101.6999999999999,
+        "elapsed": 368.69999999997503,
+        "draw": 53,
+        "drawClock": 368.69999999997503,
+        "maskDraw": 62,
+        "materialClock": 368.6999816894531,
+        "environmentAt": 367,
+        "night": 0,
+        "referenceWaterClock": 239.65499999998377,
+        "maskIoU": 0.9994272313661072,
+        "zones": {
+          "both": {
+            "pixels": 184960,
+            "mae": 0.0118,
+            "lumaGL": 85.0671,
+            "lumaGPU": 85.074
+          },
+          "union": {
+            "pixels": 185066,
+            "mae": 0.0123,
+            "lumaGL": 85.0701,
+            "lumaGPU": 85.0775
+          },
+          "reference": {
+            "pixels": 184961,
+            "mae": 0.0118,
+            "lumaGL": 85.0672,
+            "lumaGPU": 85.074
+          },
+          "gpuOnly": {
+            "pixels": 105,
+            "mae": 1.0254,
+            "lumaGL": 90.294,
+            "lumaGPU": 91.1879
+          },
+          "refOnly": {
+            "pixels": 1,
+            "mae": 0,
+            "lumaGL": 85.5278,
+            "lumaGPU": 85.5278
+          }
+        }
+      },
+      "pixels": {
+        "before": {
+          "whole": {
+            "pixels": 425984,
+            "mae": 19.6811,
+            "withinTwo": 184794
+          },
+          "water": {
+            "pixels": 187108,
+            "withinTwo": 85432,
+            "exact": 79949,
+            "overEight": 85836
+          }
+        },
+        "after": {
+          "whole": {
+            "pixels": 425984,
+            "mae": 1.5886,
+            "withinTwo": 322633
+          },
+          "water": {
+            "pixels": 185066,
+            "withinTwo": 184932,
+            "exact": 180611,
+            "overEight": 1
+          }
+        }
+      },
+      "maskClock": 368.69999999997503,
+      "intermediateBothFaces": {
+        "water": {
+          "phase": "day",
+          "variant": "casters",
+          "camera": 0,
+          "pose": {
+            "eye": [
+              -45,
+              7.8,
+              130
+            ],
+            "look": [
+              -53.5,
+              3.28,
+              119.5
+            ]
+          },
+          "time": 101.8499999999999,
+          "elapsed": 368.8499999999749,
+          "draw": 78,
+          "drawClock": 368.8499999999749,
+          "maskDraw": 88,
+          "materialClock": 368.8499755859375,
+          "environmentAt": 367,
+          "night": 0,
+          "referenceWaterClock": 239.75249999998368,
+          "maskIoU": 0.9994272313661072,
+          "zones": {
+            "both": {
+              "pixels": 184960,
+              "mae": 0.0116,
+              "lumaGL": 85.0682,
+              "lumaGPU": 85.0752
+            },
+            "union": {
+              "pixels": 185066,
+              "mae": 0.0122,
+              "lumaGL": 85.0712,
+              "lumaGPU": 85.0787
+            },
+            "reference": {
+              "pixels": 184961,
+              "mae": 0.0116,
+              "lumaGL": 85.0682,
+              "lumaGPU": 85.0752
+            },
+            "gpuOnly": {
+              "pixels": 105,
+              "mae": 1.0254,
+              "lumaGL": 90.2939,
+              "lumaGPU": 91.1926
+            },
+            "refOnly": {
+              "pixels": 1,
+              "mae": 0,
+              "lumaGL": 85.5278,
+              "lumaGPU": 85.5278
+            }
+          }
+        },
+        "wall": {
+          "pixels": 7920,
+          "mae": 42.84486531986532,
+          "lumaGPUminusGL": -48.89756217172065,
+          "withinTwoChannelsRGB": 0
+        }
+      },
+      "wall": {
+        "roi": {
+          "x": 18,
+          "y": 15,
+          "width": 180,
+          "height": 44
+        },
+        "before": {
+          "pixels": 7920,
+          "mae": 1.925,
+          "lumaGPUminusGL": -2.22223679292929,
+          "withinTwoChannelsRGB": 7166
+        },
+        "after": {
+          "pixels": 7920,
+          "mae": 2.940151515151515,
+          "lumaGPUminusGL": -3.413924444444388,
+          "withinTwoChannelsRGB": 6611
+        }
+      },
+      "groundInLastObservedShadowPass": {
+        "shadowSide": 1,
+        "rendererFrame": 522,
+        "regions": 22,
+        "triangles": 101376,
+        "chunks": [
+          [
+            -3,
+            5
+          ],
+          [
+            -3,
+            4
+          ],
+          [
+            -3,
+            3
+          ],
+          [
+            -2,
+            5
+          ],
+          [
+            -3,
+            2
+          ],
+          [
+            -2,
+            4
+          ],
+          [
+            -2,
+            3
+          ],
+          [
+            -2,
+            2
+          ],
+          [
+            -2,
+            1
+          ],
+          [
+            -1,
+            4
+          ],
+          [
+            -1,
+            3
+          ],
+          [
+            -1,
+            2
+          ],
+          [
+            0,
+            4
+          ],
+          [
+            -1,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            1,
+            4
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            3
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            1,
+            1
+          ],
+          [
+            -3,
+            1
+          ]
+        ]
+      },
+      "gravel": {
+        "roi": {
+          "x": 24,
+          "y": 176,
+          "width": 190,
+          "height": 112
+        },
+        "before": {
+          "pixels": 21280,
+          "mae": 26.857785087719297,
+          "lumaGPUminusGL": 28.588157312016726,
+          "withinTwoChannelsRGB": 5808
+        },
+        "after": {
+          "pixels": 21280,
+          "mae": 2.131375313283208,
+          "lumaGPUminusGL": 1.726411522555317,
+          "withinTwoChannelsRGB": 5911
+        }
+      }
+    },
+    {
+      "before": {
+        "phase": "day",
+        "variant": "solar",
+        "camera": 1,
+        "pose": {
+          "eye": [
+            -57,
+            7,
+            124
+          ],
+          "look": [
+            -48,
+            3.28,
+            120
+          ]
+        },
+        "time": 101.99999999999989,
+        "elapsed": 368.99999999997476,
+        "draw": 94,
+        "drawClock": 368.99999999997476,
+        "maskDraw": 103,
+        "materialClock": 368.9999694824219,
+        "environmentAt": 367,
+        "night": 0,
+        "referenceWaterClock": 239.8499999999836,
+        "maskIoU": 0.9846471172765459,
+        "zones": {
+          "both": {
+            "pixels": 248713,
+            "mae": 6.3816,
+            "lumaGL": 90.0154,
+            "lumaGPU": 96.6741
+          },
+          "union": {
+            "pixels": 252591,
+            "mae": 6.686,
+            "lumaGL": 89.8945,
+            "lumaGPU": 96.8893
+          },
+          "reference": {
+            "pixels": 248713,
+            "mae": 6.3816,
+            "lumaGL": 90.0154,
+            "lumaGPU": 96.6741
+          },
+          "gpuOnly": {
+            "pixels": 3878,
+            "mae": 26.2047,
+            "lumaGL": 82.1379,
+            "lumaGPU": 110.6927
+          },
+          "refOnly": {
+            "pixels": 0,
+            "mae": null,
+            "lumaGL": null,
+            "lumaGPU": null
+          }
+        },
+        "maskClock": 368.99999999997476,
+        "sha": "21e1413aab9087fee26d36ab9d2df74c469fbb15d586f5339ddd2cd31723fdf2"
+      },
+      "after": {
+        "phase": "day",
+        "variant": "backface",
+        "camera": 1,
+        "pose": {
+          "eye": [
+            -57,
+            7,
+            124
+          ],
+          "look": [
+            -48,
+            3.28,
+            120
+          ]
+        },
+        "time": 101.6999999999999,
+        "elapsed": 368.69999999997503,
+        "draw": 70,
+        "drawClock": 368.69999999997503,
+        "maskDraw": 74,
+        "materialClock": 368.6999816894531,
+        "environmentAt": 367,
+        "night": 0,
+        "referenceWaterClock": 239.65499999998377,
+        "maskIoU": 0.9996744294476555,
+        "zones": {
+          "both": {
+            "pixels": 248713,
+            "mae": 0.0092,
+            "lumaGL": 90.0137,
+            "lumaGPU": 90.0176
+          },
+          "union": {
+            "pixels": 248794,
+            "mae": 0.0095,
+            "lumaGL": 90.0157,
+            "lumaGPU": 90.0198
+          },
+          "reference": {
+            "pixels": 248713,
+            "mae": 0.0092,
+            "lumaGL": 90.0137,
+            "lumaGPU": 90.0176
+          },
+          "gpuOnly": {
+            "pixels": 81,
+            "mae": 1.0905,
+            "lumaGL": 95.9925,
+            "lumaGPU": 96.9386
+          },
+          "refOnly": {
+            "pixels": 0,
+            "mae": null,
+            "lumaGL": null,
+            "lumaGPU": null
+          }
+        }
+      },
+      "pixels": {
+        "before": {
+          "whole": {
+            "pixels": 425984,
+            "mae": 12.7135,
+            "withinTwo": 160793
+          },
+          "water": {
+            "pixels": 252591,
+            "withinTwo": 85243,
+            "exact": 77130,
+            "overEight": 151005
+          }
+        },
+        "after": {
+          "whole": {
+            "pixels": 425984,
+            "mae": 0.6982,
+            "withinTwo": 380967
+          },
+          "water": {
+            "pixels": 248794,
+            "withinTwo": 248692,
+            "exact": 243373,
+            "overEight": 2
+          }
+        }
+      },
+      "maskClock": 368.69999999997503,
+      "intermediateBothFaces": {
+        "water": {
+          "phase": "day",
+          "variant": "casters",
+          "camera": 1,
+          "pose": {
+            "eye": [
+              -57,
+              7,
+              124
+            ],
+            "look": [
+              -48,
+              3.28,
+              120
+            ]
+          },
+          "time": 101.8499999999999,
+          "elapsed": 368.8499999999749,
+          "draw": 94,
+          "drawClock": 368.8499999999749,
+          "maskDraw": 102,
+          "materialClock": 368.8499755859375,
+          "environmentAt": 367,
+          "night": 0,
+          "referenceWaterClock": 239.75249999998368,
+          "maskIoU": 0.9996744294476555,
+          "zones": {
+            "both": {
+              "pixels": 248713,
+              "mae": 0.0093,
+              "lumaGL": 90.0144,
+              "lumaGPU": 90.0182
+            },
+            "union": {
+              "pixels": 248794,
+              "mae": 0.0096,
+              "lumaGL": 90.0163,
+              "lumaGPU": 90.0204
+            },
+            "reference": {
+              "pixels": 248713,
+              "mae": 0.0093,
+              "lumaGL": 90.0144,
+              "lumaGPU": 90.0182
+            },
+            "gpuOnly": {
+              "pixels": 81,
+              "mae": 1.0782,
+              "lumaGL": 95.9485,
+              "lumaGPU": 96.8805
+            },
+            "refOnly": {
+              "pixels": 0,
+              "mae": null,
+              "lumaGL": null,
+              "lumaGPU": null
+            }
+          }
+        }
+      },
+      "groundInLastObservedShadowPass": {
+        "shadowSide": 1,
+        "rendererFrame": 609,
+        "regions": 22,
+        "triangles": 101376,
+        "chunks": [
+          [
+            -3,
+            5
+          ],
+          [
+            -3,
+            4
+          ],
+          [
+            -3,
+            3
+          ],
+          [
+            -2,
+            5
+          ],
+          [
+            -3,
+            2
+          ],
+          [
+            -2,
+            4
+          ],
+          [
+            -2,
+            3
+          ],
+          [
+            -2,
+            2
+          ],
+          [
+            -2,
+            1
+          ],
+          [
+            -1,
+            4
+          ],
+          [
+            -1,
+            3
+          ],
+          [
+            -1,
+            2
+          ],
+          [
+            0,
+            4
+          ],
+          [
+            -1,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            1,
+            4
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            3
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            1,
+            1
+          ],
+          [
+            -3,
+            1
+          ]
+        ]
+      }
+    },
+    {
+      "before": {
+        "phase": "twilight",
+        "variant": "solar",
+        "camera": 0,
+        "pose": {
+          "eye": [
+            -45,
+            7.8,
+            130
+          ],
+          "look": [
+            -53.5,
+            3.28,
+            119.5
+          ]
+        },
+        "time": 300.5000000000001,
+        "elapsed": 371.49999999997306,
+        "draw": 83,
+        "drawClock": 371.49999999997306,
+        "maskDraw": 92,
+        "materialClock": 371.4999694824219,
+        "environmentAt": 367,
+        "night": 0.6988057880878801,
+        "referenceWaterClock": 241.4749999999825,
+        "maskIoU": 0.994247035298395,
+        "zones": {
+          "both": {
+            "pixels": 185958,
+            "mae": 4.1705,
+            "lumaGL": 53.7458,
+            "lumaGPU": 57.592
+          },
+          "union": {
+            "pixels": 187034,
+            "mae": 4.2252,
+            "lumaGL": 53.8231,
+            "lumaGPU": 57.7252
+          },
+          "reference": {
+            "pixels": 185958,
+            "mae": 4.1705,
+            "lumaGL": 53.7458,
+            "lumaGPU": 57.592
+          },
+          "gpuOnly": {
+            "pixels": 1076,
+            "mae": 13.6722,
+            "lumaGL": 67.1721,
+            "lumaGPU": 80.7401
+          },
+          "refOnly": {
+            "pixels": 0,
+            "mae": null,
+            "lumaGL": null,
+            "lumaGPU": null
+          }
+        },
+        "maskClock": 371.49999999997306,
+        "sha": "21e1413aab9087fee26d36ab9d2df74c469fbb15d586f5339ddd2cd31723fdf2"
+      },
+      "after": {
+        "phase": "twilight",
+        "variant": "backface",
+        "camera": 0,
+        "pose": {
+          "eye": [
+            -45,
+            7.8,
+            130
+          ],
+          "look": [
+            -53.5,
+            3.28,
+            119.5
+          ]
+        },
+        "time": 300.25000000000006,
+        "elapsed": 371.249999999973,
+        "draw": 87,
+        "drawClock": 371.249999999973,
+        "maskDraw": 95,
+        "materialClock": 371.2499694824219,
+        "environmentAt": 367,
+        "night": 0.45118836390604844,
+        "referenceWaterClock": 241.31249999998246,
+        "maskIoU": 0.9996444272045514,
+        "zones": {
+          "both": {
+            "pixels": 185550,
+            "mae": 0.0101,
+            "lumaGL": 65.7504,
+            "lumaGPU": 65.7543
+          },
+          "union": {
+            "pixels": 185616,
+            "mae": 0.0104,
+            "lumaGL": 65.7543,
+            "lumaGPU": 65.7583
+          },
+          "reference": {
+            "pixels": 185550,
+            "mae": 0.0101,
+            "lumaGL": 65.7504,
+            "lumaGPU": 65.7543
+          },
+          "gpuOnly": {
+            "pixels": 66,
+            "mae": 0.6566,
+            "lumaGL": 76.594,
+            "lumaGPU": 77.1511
+          },
+          "refOnly": {
+            "pixels": 0,
+            "mae": null,
+            "lumaGL": null,
+            "lumaGPU": null
+          }
+        }
+      },
+      "pixels": {
+        "before": {
+          "whole": {
+            "pixels": 425984,
+            "mae": 9.7802,
+            "withinTwo": 202108
+          },
+          "water": {
+            "pixels": 187034,
+            "withinTwo": 85721,
+            "exact": 80230,
+            "overEight": 87294
+          }
+        },
+        "after": {
+          "whole": {
+            "pixels": 425984,
+            "mae": 0.979,
+            "withinTwo": 354293
+          },
+          "water": {
+            "pixels": 185616,
+            "withinTwo": 185578,
+            "exact": 181155,
+            "overEight": 0
+          }
+        }
+      },
+      "maskClock": 371.249999999973,
+      "intermediateBothFaces": {
+        "water": {
+          "phase": "twilight",
+          "variant": "casters",
+          "camera": 0,
+          "pose": {
+            "eye": [
+              -45,
+              7.8,
+              130
+            ],
+            "look": [
+              -53.5,
+              3.28,
+              119.5
+            ]
+          },
+          "time": 300.5000000000001,
+          "elapsed": 371.49999999997306,
+          "draw": 92,
+          "drawClock": 371.49999999997306,
+          "maskDraw": 102,
+          "materialClock": 371.4999694824219,
+          "environmentAt": 367,
+          "night": 0.6988057880878801,
+          "referenceWaterClock": 241.4749999999825,
+          "maskIoU": 0.9997849439241282,
+          "zones": {
+            "both": {
+              "pixels": 185958,
+              "mae": 0.0069,
+              "lumaGL": 53.7458,
+              "lumaGPU": 53.7489
+            },
+            "union": {
+              "pixels": 185998,
+              "mae": 0.007,
+              "lumaGL": 53.7493,
+              "lumaGPU": 53.7524
+            },
+            "reference": {
+              "pixels": 185958,
+              "mae": 0.0069,
+              "lumaGL": 53.7458,
+              "lumaGPU": 53.7489
+            },
+            "gpuOnly": {
+              "pixels": 40,
+              "mae": 0.6,
+              "lumaGL": 69.5924,
+              "lumaGPU": 70.0713
+            },
+            "refOnly": {
+              "pixels": 0,
+              "mae": null,
+              "lumaGL": null,
+              "lumaGPU": null
+            }
+          }
+        },
+        "wall": {
+          "pixels": 7920,
+          "mae": 4.055345117845118,
+          "lumaGPUminusGL": -4.471976818181313,
+          "withinTwoChannelsRGB": 0
+        }
+      },
+      "wall": {
+        "roi": {
+          "x": 18,
+          "y": 15,
+          "width": 180,
+          "height": 44
+        },
+        "before": {
+          "pixels": 7920,
+          "mae": 0.20404040404040405,
+          "lumaGPUminusGL": -0.2201556818181816,
+          "withinTwoChannelsRGB": 7554
+        },
+        "after": {
+          "pixels": 7920,
+          "mae": 1.0159511784511785,
+          "lumaGPUminusGL": -1.13459883838383,
+          "withinTwoChannelsRGB": 6880
+        }
+      },
+      "groundInLastObservedShadowPass": {
+        "shadowSide": 1,
+        "rendererFrame": 657,
+        "regions": 22,
+        "triangles": 101376,
+        "chunks": [
+          [
+            -3,
+            5
+          ],
+          [
+            -3,
+            4
+          ],
+          [
+            -3,
+            3
+          ],
+          [
+            -2,
+            5
+          ],
+          [
+            -3,
+            2
+          ],
+          [
+            -2,
+            4
+          ],
+          [
+            -2,
+            3
+          ],
+          [
+            -2,
+            2
+          ],
+          [
+            -2,
+            1
+          ],
+          [
+            -1,
+            4
+          ],
+          [
+            -1,
+            3
+          ],
+          [
+            -1,
+            2
+          ],
+          [
+            0,
+            4
+          ],
+          [
+            -1,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            1,
+            4
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            3
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            1,
+            1
+          ],
+          [
+            -3,
+            1
+          ]
+        ]
+      },
+      "gravel": {
+        "roi": {
+          "x": 24,
+          "y": 176,
+          "width": 190,
+          "height": 112
+        },
+        "before": {
+          "pixels": 21280,
+          "mae": 12.155999373433584,
+          "lumaGPUminusGL": 12.476816353380388,
+          "withinTwoChannelsRGB": 12690
+        },
+        "after": {
+          "pixels": 21280,
+          "mae": 1.381062030075188,
+          "lumaGPUminusGL": 1.1207882048865478,
+          "withinTwoChannelsRGB": 13733
+        }
+      }
+    },
+    {
+      "before": {
+        "phase": "twilight",
+        "variant": "solar",
+        "camera": 1,
+        "pose": {
+          "eye": [
+            -57,
+            7,
+            124
+          ],
+          "look": [
+            -48,
+            3.28,
+            120
+          ]
+        },
+        "time": 300.5000000000001,
+        "elapsed": 371.49999999997306,
+        "draw": 100,
+        "drawClock": 371.49999999997306,
+        "maskDraw": 109,
+        "materialClock": 371.4999694824219,
+        "environmentAt": 367,
+        "night": 0.6988057880878801,
+        "referenceWaterClock": 241.4749999999825,
+        "maskIoU": 0.9936459524717245,
+        "zones": {
+          "both": {
+            "pixels": 250208,
+            "mae": 5.2564,
+            "lumaGL": 56.3201,
+            "lumaGPU": 61.1961
+          },
+          "union": {
+            "pixels": 251808,
+            "mae": 5.311,
+            "lumaGL": 56.346,
+            "lumaGPU": 61.2793
+          },
+          "reference": {
+            "pixels": 250208,
+            "mae": 5.2564,
+            "lumaGL": 56.3201,
+            "lumaGPU": 61.1961
+          },
+          "gpuOnly": {
+            "pixels": 1600,
+            "mae": 13.8467,
+            "lumaGL": 60.3986,
+            "lumaGPU": 74.2851
+          },
+          "refOnly": {
+            "pixels": 0,
+            "mae": null,
+            "lumaGL": null,
+            "lumaGPU": null
+          }
+        },
+        "maskClock": 371.49999999997306,
+        "sha": "21e1413aab9087fee26d36ab9d2df74c469fbb15d586f5339ddd2cd31723fdf2"
+      },
+      "after": {
+        "phase": "twilight",
+        "variant": "backface",
+        "camera": 1,
+        "pose": {
+          "eye": [
+            -57,
+            7,
+            124
+          ],
+          "look": [
+            -48,
+            3.28,
+            120
+          ]
+        },
+        "time": 300.25000000000006,
+        "elapsed": 371.249999999973,
+        "draw": 105,
+        "drawClock": 371.249999999973,
+        "maskDraw": 115,
+        "materialClock": 371.2499694824219,
+        "environmentAt": 367,
+        "night": 0.45118836390604844,
+        "referenceWaterClock": 241.31249999998246,
+        "maskIoU": 0.9997997340468142,
+        "zones": {
+          "both": {
+            "pixels": 249618,
+            "mae": 0.0068,
+            "lumaGL": 69.46,
+            "lumaGPU": 69.462
+          },
+          "union": {
+            "pixels": 249668,
+            "mae": 0.007,
+            "lumaGL": 69.4619,
+            "lumaGPU": 69.464
+          },
+          "reference": {
+            "pixels": 249618,
+            "mae": 0.0068,
+            "lumaGL": 69.46,
+            "lumaGPU": 69.462
+          },
+          "gpuOnly": {
+            "pixels": 50,
+            "mae": 0.7867,
+            "lumaGL": 79.1029,
+            "lumaGPU": 79.7712
+          },
+          "refOnly": {
+            "pixels": 0,
+            "mae": null,
+            "lumaGL": null,
+            "lumaGPU": null
+          }
+        }
+      },
+      "pixels": {
+        "before": {
+          "whole": {
+            "pixels": 425984,
+            "mae": 7.5665,
+            "withinTwo": 173032
+          },
+          "water": {
+            "pixels": 251808,
+            "withinTwo": 85838,
+            "exact": 78852,
+            "overEight": 150896
+          }
+        },
+        "after": {
+          "whole": {
+            "pixels": 425984,
+            "mae": 0.5589,
+            "withinTwo": 390126
+          },
+          "water": {
+            "pixels": 249668,
+            "withinTwo": 249610,
+            "exact": 245340,
+            "overEight": 0
+          }
+        }
+      },
+      "maskClock": 371.249999999973,
+      "intermediateBothFaces": {
+        "water": {
+          "phase": "twilight",
+          "variant": "casters",
+          "camera": 1,
+          "pose": {
+            "eye": [
+              -57,
+              7,
+              124
+            ],
+            "look": [
+              -48,
+              3.28,
+              120
+            ]
+          },
+          "time": 300.5000000000001,
+          "elapsed": 371.49999999997306,
+          "draw": 111,
+          "drawClock": 371.49999999997306,
+          "maskDraw": 121,
+          "materialClock": 371.4999694824219,
+          "environmentAt": 367,
+          "night": 0.6988057880878801,
+          "referenceWaterClock": 241.4749999999825,
+          "maskIoU": 0.9998481494209698,
+          "zones": {
+            "both": {
+              "pixels": 250208,
+              "mae": 0.0052,
+              "lumaGL": 56.3201,
+              "lumaGPU": 56.3214
+            },
+            "union": {
+              "pixels": 250246,
+              "mae": 0.0053,
+              "lumaGL": 56.3222,
+              "lumaGPU": 56.3235
+            },
+            "reference": {
+              "pixels": 250208,
+              "mae": 0.0052,
+              "lumaGL": 56.3201,
+              "lumaGPU": 56.3214
+            },
+            "gpuOnly": {
+              "pixels": 38,
+              "mae": 0.5702,
+              "lumaGL": 69.9233,
+              "lumaGPU": 70.3618
+            },
+            "refOnly": {
+              "pixels": 0,
+              "mae": null,
+              "lumaGL": null,
+              "lumaGPU": null
+            }
+          }
+        }
+      },
+      "groundInLastObservedShadowPass": {
+        "shadowSide": 1,
+        "rendererFrame": 760,
+        "regions": 22,
+        "triangles": 101376,
+        "chunks": [
+          [
+            -3,
+            5
+          ],
+          [
+            -3,
+            4
+          ],
+          [
+            -3,
+            3
+          ],
+          [
+            -2,
+            5
+          ],
+          [
+            -3,
+            2
+          ],
+          [
+            -2,
+            4
+          ],
+          [
+            -2,
+            3
+          ],
+          [
+            -2,
+            2
+          ],
+          [
+            -2,
+            1
+          ],
+          [
+            -1,
+            4
+          ],
+          [
+            -1,
+            3
+          ],
+          [
+            -1,
+            2
+          ],
+          [
+            0,
+            4
+          ],
+          [
+            -1,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            1,
+            4
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            3
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            1,
+            1
+          ],
+          [
+            -3,
+            1
+          ]
+        ]
+      }
+    },
+    {
+      "before": {
+        "phase": "night",
+        "variant": "certified",
+        "camera": 0,
+        "pose": {
+          "eye": [
+            -45,
+            7.8,
+            130
+          ],
+          "look": [
+            -53.5,
+            3.28,
+            119.5
+          ]
+        },
+        "time": 370.6018161889197,
+        "elapsed": 370.60181618888106,
+        "draw": 62,
+        "drawClock": 370.60181618888106,
+        "maskDraw": 66,
+        "materialClock": 370.601806640625,
+        "environmentAt": 367,
+        "night": 1,
+        "referenceWaterClock": 240.8911805227727,
+        "maskIoU": 0.9978566414643425,
+        "zones": {
+          "both": {
+            "pixels": 186223,
+            "mae": 3.5296,
+            "lumaGL": 36.4438,
+            "lumaGPU": 39.4277
+          },
+          "union": {
+            "pixels": 186623,
+            "mae": 3.5388,
+            "lumaGL": 36.471,
+            "lumaGPU": 39.4638
+          },
+          "reference": {
+            "pixels": 186223,
+            "mae": 3.5296,
+            "lumaGL": 36.4438,
+            "lumaGPU": 39.4277
+          },
+          "gpuOnly": {
+            "pixels": 400,
+            "mae": 7.8142,
+            "lumaGL": 49.1476,
+            "lumaGPU": 56.3111
+          },
+          "refOnly": {
+            "pixels": 0,
+            "mae": null,
+            "lumaGL": null,
+            "lumaGPU": null
+          }
+        },
+        "maskClock": 370.60181618888106,
+        "sha": "21e1413aab9087fee26d36ab9d2df74c469fbb15d586f5339ddd2cd31723fdf2"
+      },
+      "after": {
+        "phase": "night",
+        "variant": "backface",
+        "camera": 0,
+        "pose": {
+          "eye": [
+            -45,
+            7.8,
+            130
+          ],
+          "look": [
+            -53.5,
+            3.28,
+            119.5
+          ]
+        },
+        "time": 370.9518161889194,
+        "elapsed": 370.95181618888074,
+        "draw": 68,
+        "drawClock": 370.95181618888074,
+        "maskDraw": 73,
+        "materialClock": 370.9518127441406,
+        "environmentAt": 367,
+        "night": 1,
+        "referenceWaterClock": 241.11868052277248,
+        "maskIoU": 0.9998979816474353,
+        "zones": {
+          "both": {
+            "pixels": 186222,
+            "mae": 0.0035,
+            "lumaGL": 36.4402,
+            "lumaGPU": 36.4424
+          },
+          "union": {
+            "pixels": 186241,
+            "mae": 0.0036,
+            "lumaGL": 36.4415,
+            "lumaGPU": 36.4437
+          },
+          "reference": {
+            "pixels": 186223,
+            "mae": 0.0035,
+            "lumaGL": 36.4402,
+            "lumaGPU": 36.4424
+          },
+          "gpuOnly": {
+            "pixels": 18,
+            "mae": 0.3148,
+            "lumaGL": 49.2343,
+            "lumaGPU": 49.4967
+          },
+          "refOnly": {
+            "pixels": 1,
+            "mae": 0.3333,
+            "lumaGL": 44.5438,
+            "lumaGPU": 43.8286
+          }
+        }
+      },
+      "pixels": {
+        "before": {
+          "whole": {
+            "pixels": 425984,
+            "mae": 5.3056,
+            "withinTwo": 209635
+          },
+          "water": {
+            "pixels": 186623,
+            "withinTwo": 86052,
+            "exact": 80650,
+            "overEight": 87227
+          }
+        },
+        "after": {
+          "whole": {
+            "pixels": 425984,
+            "mae": 0.4399,
+            "withinTwo": 394213
+          },
+          "water": {
+            "pixels": 186241,
+            "withinTwo": 186241,
+            "exact": 184574,
+            "overEight": 0
+          }
+        }
+      },
+      "maskClock": 370.95181618888074,
+      "intermediateBothFaces": {
+        "water": {
+          "phase": "night",
+          "variant": "casters",
+          "camera": 0,
+          "pose": {
+            "eye": [
+              -45,
+              7.8,
+              130
+            ],
+            "look": [
+              -53.5,
+              3.28,
+              119.5
+            ]
+          },
+          "time": 370.80181618891953,
+          "elapsed": 370.8018161888809,
+          "draw": 69,
+          "drawClock": 370.8018161888809,
+          "maskDraw": 76,
+          "materialClock": 370.8017883300781,
+          "environmentAt": 367,
+          "night": 1,
+          "referenceWaterClock": 241.02118052277257,
+          "maskIoU": 0.9998979816474353,
+          "zones": {
+            "both": {
+              "pixels": 186222,
+              "mae": 0.0035,
+              "lumaGL": 36.4415,
+              "lumaGPU": 36.4437
+            },
+            "union": {
+              "pixels": 186241,
+              "mae": 0.0035,
+              "lumaGL": 36.4428,
+              "lumaGPU": 36.445
+            },
+            "reference": {
+              "pixels": 186223,
+              "mae": 0.0035,
+              "lumaGL": 36.4416,
+              "lumaGPU": 36.4438
+            },
+            "gpuOnly": {
+              "pixels": 18,
+              "mae": 0.3148,
+              "lumaGL": 49.2343,
+              "lumaGPU": 49.4967
+            },
+            "refOnly": {
+              "pixels": 1,
+              "mae": 0.3333,
+              "lumaGL": 44.5438,
+              "lumaGPU": 43.8286
+            }
+          }
+        },
+        "wall": {
+          "pixels": 7920,
+          "mae": 0.003493265993265993,
+          "lumaGPUminusGL": 0.0010541666666666668,
+          "withinTwoChannelsRGB": 7920
+        }
+      },
+      "wall": {
+        "roi": {
+          "x": 18,
+          "y": 15,
+          "width": 180,
+          "height": 44
+        },
+        "before": {
+          "pixels": 7920,
+          "mae": 0.003493265993265993,
+          "lumaGPUminusGL": 0.0010541666666666668,
+          "withinTwoChannelsRGB": 7920
+        },
+        "after": {
+          "pixels": 7920,
+          "mae": 0.003493265993265993,
+          "lumaGPUminusGL": 0.0010541666666666668,
+          "withinTwoChannelsRGB": 7920
+        }
+      },
+      "groundInLastObservedShadowPass": {
+        "shadowSide": 1,
+        "rendererFrame": 626,
+        "regions": 22,
+        "triangles": 101376,
+        "chunks": [
+          [
+            -3,
+            5
+          ],
+          [
+            -3,
+            4
+          ],
+          [
+            -3,
+            3
+          ],
+          [
+            -2,
+            5
+          ],
+          [
+            -3,
+            2
+          ],
+          [
+            -2,
+            4
+          ],
+          [
+            -2,
+            3
+          ],
+          [
+            -2,
+            2
+          ],
+          [
+            -2,
+            1
+          ],
+          [
+            -1,
+            4
+          ],
+          [
+            -1,
+            3
+          ],
+          [
+            -1,
+            2
+          ],
+          [
+            0,
+            4
+          ],
+          [
+            -1,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            1,
+            4
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            3
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            1,
+            1
+          ],
+          [
+            -3,
+            1
+          ]
+        ]
+      },
+      "gravel": {
+        "roi": {
+          "x": 24,
+          "y": 176,
+          "width": 190,
+          "height": 112
+        },
+        "before": {
+          "pixels": 21280,
+          "mae": 5.4296835839599,
+          "lumaGPUminusGL": 5.350404595863653,
+          "withinTwoChannelsRGB": 13365
+        },
+        "after": {
+          "pixels": 21280,
+          "mae": 0.5865914786967419,
+          "lumaGPUminusGL": 0.4850726127819936,
+          "withinTwoChannelsRGB": 20690
+        }
+      }
+    },
+    {
+      "before": {
+        "phase": "night",
+        "variant": "certified",
+        "camera": 1,
+        "pose": {
+          "eye": [
+            -57,
+            7,
+            124
+          ],
+          "look": [
+            -48,
+            3.28,
+            120
+          ]
+        },
+        "time": 370.6018161889197,
+        "elapsed": 370.60181618888106,
+        "draw": 74,
+        "drawClock": 370.60181618888106,
+        "maskDraw": 82,
+        "materialClock": 370.601806640625,
+        "environmentAt": 367,
+        "night": 1,
+        "referenceWaterClock": 240.8911805227727,
+        "maskIoU": 0.997533732179226,
+        "zones": {
+          "both": {
+            "pixels": 250772,
+            "mae": 4.4883,
+            "lumaGL": 37.4359,
+            "lumaGPU": 41.2006
+          },
+          "union": {
+            "pixels": 251392,
+            "mae": 4.4982,
+            "lumaGL": 37.4496,
+            "lumaGPU": 41.2241
+          },
+          "reference": {
+            "pixels": 250772,
+            "mae": 4.4883,
+            "lumaGL": 37.4359,
+            "lumaGPU": 41.2006
+          },
+          "gpuOnly": {
+            "pixels": 620,
+            "mae": 8.5059,
+            "lumaGL": 42.9675,
+            "lumaGPU": 50.7301
+          },
+          "refOnly": {
+            "pixels": 0,
+            "mae": null,
+            "lumaGL": null,
+            "lumaGPU": null
+          }
+        },
+        "maskClock": 370.60181618888106,
+        "sha": "21e1413aab9087fee26d36ab9d2df74c469fbb15d586f5339ddd2cd31723fdf2"
+      },
+      "after": {
+        "phase": "night",
+        "variant": "backface",
+        "camera": 1,
+        "pose": {
+          "eye": [
+            -57,
+            7,
+            124
+          ],
+          "look": [
+            -48,
+            3.28,
+            120
+          ]
+        },
+        "time": 370.9518161889194,
+        "elapsed": 370.95181618888074,
+        "draw": 78,
+        "drawClock": 370.95181618888074,
+        "maskDraw": 86,
+        "materialClock": 370.9518127441406,
+        "environmentAt": 367,
+        "night": 1,
+        "referenceWaterClock": 241.11868052277248,
+        "maskIoU": 0.9999521500574199,
+        "zones": {
+          "both": {
+            "pixels": 250772,
+            "mae": 0.0021,
+            "lumaGL": 37.4348,
+            "lumaGPU": 37.4357
+          },
+          "union": {
+            "pixels": 250784,
+            "mae": 0.0021,
+            "lumaGL": 37.4354,
+            "lumaGPU": 37.4363
+          },
+          "reference": {
+            "pixels": 250772,
+            "mae": 0.0021,
+            "lumaGL": 37.4348,
+            "lumaGPU": 37.4357
+          },
+          "gpuOnly": {
+            "pixels": 12,
+            "mae": 0.4444,
+            "lumaGL": 49.4959,
+            "lumaGPU": 49.8835
+          },
+          "refOnly": {
+            "pixels": 0,
+            "mae": null,
+            "lumaGL": null,
+            "lumaGPU": null
+          }
+        }
+      },
+      "pixels": {
+        "before": {
+          "whole": {
+            "pixels": 425984,
+            "mae": 5.0879,
+            "withinTwo": 180656
+          },
+          "water": {
+            "pixels": 251392,
+            "withinTwo": 86114,
+            "exact": 80018,
+            "overEight": 150906
+          }
+        },
+        "after": {
+          "whole": {
+            "pixels": 425984,
+            "mae": 0.3671,
+            "withinTwo": 405448
+          },
+          "water": {
+            "pixels": 250784,
+            "withinTwo": 250780,
+            "exact": 249411,
+            "overEight": 0
+          }
+        }
+      },
+      "maskClock": 370.95181618888074,
+      "intermediateBothFaces": {
+        "water": {
+          "phase": "night",
+          "variant": "casters",
+          "camera": 1,
+          "pose": {
+            "eye": [
+              -57,
+              7,
+              124
+            ],
+            "look": [
+              -48,
+              3.28,
+              120
+            ]
+          },
+          "time": 370.80181618891953,
+          "elapsed": 370.8018161888809,
+          "draw": 82,
+          "drawClock": 370.8018161888809,
+          "maskDraw": 91,
+          "materialClock": 370.8017883300781,
+          "environmentAt": 367,
+          "night": 1,
+          "referenceWaterClock": 241.02118052277257,
+          "maskIoU": 0.9999521500574199,
+          "zones": {
+            "both": {
+              "pixels": 250772,
+              "mae": 0.0021,
+              "lumaGL": 37.4353,
+              "lumaGPU": 37.4362
+            },
+            "union": {
+              "pixels": 250784,
+              "mae": 0.0022,
+              "lumaGL": 37.4359,
+              "lumaGPU": 37.4368
+            },
+            "reference": {
+              "pixels": 250772,
+              "mae": 0.0021,
+              "lumaGL": 37.4353,
+              "lumaGPU": 37.4362
+            },
+            "gpuOnly": {
+              "pixels": 12,
+              "mae": 0.4444,
+              "lumaGL": 49.4782,
+              "lumaGPU": 49.8658
+            },
+            "refOnly": {
+              "pixels": 0,
+              "mae": null,
+              "lumaGL": null,
+              "lumaGPU": null
+            }
+          }
+        }
+      },
+      "groundInLastObservedShadowPass": {
+        "shadowSide": 1,
+        "rendererFrame": 718,
+        "regions": 22,
+        "triangles": 101376,
+        "chunks": [
+          [
+            -3,
+            5
+          ],
+          [
+            -3,
+            4
+          ],
+          [
+            -3,
+            3
+          ],
+          [
+            -2,
+            5
+          ],
+          [
+            -3,
+            2
+          ],
+          [
+            -2,
+            4
+          ],
+          [
+            -2,
+            3
+          ],
+          [
+            -2,
+            2
+          ],
+          [
+            -2,
+            1
+          ],
+          [
+            -1,
+            4
+          ],
+          [
+            -1,
+            3
+          ],
+          [
+            -1,
+            2
+          ],
+          [
+            0,
+            4
+          ],
+          [
+            -1,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            1,
+            4
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            3
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            1,
+            1
+          ],
+          [
+            -3,
+            1
+          ]
+        ]
+      }
+    }
+  ]
+}

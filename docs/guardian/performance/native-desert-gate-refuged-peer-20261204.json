@@ -1,0 +1,51 @@
+{
+  "date": "2026-12-04",
+  "scope": "Desert 712 introductory night with two paid workers, one admitted Home18 in the open leaf and one native Home absence. The documented control tests the existing paired flight before and after a public save.",
+  "fixture": {
+    "path": "tests/fixtures/desierto712-d1-two-paid-workers-gate-crossing.json.gz",
+    "serialisedSha256": "4e8d9747d28d6356fab16220c0776619907c685916f2d8244726ce04bf82a92d",
+    "entryElapsed": 305.9999999999627,
+    "movingWorker": "worker-21",
+    "shelteredWorker": "worker-23",
+    "gate": "structure-7",
+    "distanceFromGateAtEntry": 0.14314398327188171,
+    "derivation": "Two hires in a paid enclosure, followed through ordinary work, the first Home19 and the second worker's civil Home18. The regression changes the night-plan clock to place the birth in the existing crossing and reverses the worker array."
+  },
+  "preimage": {
+    "revision": "10330047c",
+    "error": "Native task game cohort contains an unsupported mover",
+    "nativeRequestResultAfterCorrectingTheJsRosterSelection": -4,
+    "source": "The first guard counted both Game workers, and the Home flight WASM entry counted both registry rows. There was one civil body."
+  },
+  "ownership": "Home18 and Route26 still use the same paired admission, clock and resource tickets. WASM admits additional Desert peer rows after proving each Home absence through the registry. The checkpoint names the moving actor and preserves the other paid worker in the roster. A sheltered row with a displaced position fails native restoration even if its status says home.",
+  "deterministicHostControl": {
+    "spawnAt": 306.0099999999627,
+    "target": "structure-2",
+    "centerHpAfterEachHit": [580, 560],
+    "newEpochFirstFrame": "Both roles and the gate at the saved clock, relative age zero for Home18 and Route26, no advance before presentation.",
+    "comparison": "With the same advance inputs and preparation settled at each cut, the continuous and cold-reloaded runs match all recorded hit, retreat and raid-end times, attack IDs and HP. Each worker returns home without an impact and the ledger is identical.",
+    "negative": "Move the sheltered worker 0.25 m before reload, leaving status home. Home flight restore rejects -4."
+  },
+  "hardwareStartup": {
+    "adapter": "NVIDIA Turing, Edge",
+    "entry": "Ordinary Hosted application bootstrap called by the audit with a disposable saved slot",
+    "spatialBuild": "standalone",
+    "fixtureSha256": "101ec826d492669b14e1b9e0544a7afcf839913131eafb7c1fdfb57b4673d49d",
+    "receiptSha256": "7cc87791158012247f74dee2ba34cd42673db848154354e2e10be15f1bf6f8f0",
+    "firstSubmittedSequence": 74,
+    "savedElapsed": 306.19999999996253,
+    "home18Age": 0,
+    "approach26Age": 0,
+    "gate": "structure-7",
+    "shelteredPeerAbsentFromDraw": "worker-23",
+    "firstObservedAdvance": 306.29999999996244,
+    "drainedAtSequence": 93,
+    "drainedThrough": 307.899999999961,
+    "scope": "The audit exercises loaded startup and resumed advancement. It calls the application's bootstrap directly and leaves the full raid to the deterministic Host comparison. Two browser console 404s did not interrupt startup or drain."
+  },
+  "binaries": {
+    "standaloneSha256": "e59926b05c7ebf17975846a4a039c8a0d4ae0795a7ae5c0d3637093f33f5c18f",
+    "pthreadSha256": "074fb83007c97da9d9c914cecc9307c8bd59b2bd9b26335f43b5271237915004",
+    "validation": "Standalone ABI 4/4. The installed standalone passed the focused regression. The pthread module instantiated with shared memory and the existing five-parameter Home flight export. The production Vite build completed and packed the asset banks."
+  }
+}

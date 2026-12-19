@@ -1,0 +1,317 @@
+{
+  "scope": "Civil Home18 through two restored Desert gates with real worker rig, authority, Surface and NVIDIA Draw. Both removals preserve the original native Home timetable. The production preparation port holds one actual READY for at least 500 ms. Device replacement after the removal is covered separately by the deterministic Draw control.",
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "nativeGateRemovalAbi": 4,
+  "builds": {
+    "standalone": "17665131b9f0ac7ea526e359e66b6e6131baef840d53c3f9129d859b2e977a3d",
+    "pthread": "3bcb8a497381bc7113043fdd24396d23471429c45c53ce3340dc34ac501acf05",
+    "pthreadRuntime": "5cf9320a29c331e18bc87f8caf3fce74b1facfdf0e75b0ff23362fc2c9de857d"
+  },
+  "cases": {
+    "opening": {
+      "rawSha256": "676c1e81dc302b8fca99cb0121f4a089fd2c9b119e34c9d9dbf0c074260964cd",
+      "baseRevision": "0a3404c3f50761cc3dd0198c08f30412b292c9d9",
+      "fixtureSha256": "ce009511bfb9f3aab8e67410fe33bb931ab1006178ce655bdfb4cd74c1a697f2",
+      "originalHome": {
+        "version": 1,
+        "authorityEpoch": "301cf7eb-ae52-4298-a77a-9b4909fb5e5c/1",
+        "nativeSession": 1,
+        "ticket": 2,
+        "effectiveTime": 10
+      },
+      "request": {
+        "elapsed": 10.149999999999997,
+        "opening": 0.0956074284247066
+      },
+      "retainedOwner": {
+        "actorId": 900011,
+        "assignmentSequence": 3,
+        "slot": 0,
+        "generation": 2,
+        "bodyId": 1
+      },
+      "preparedWorldBoundary": {
+        "version": 1,
+        "authorityEpoch": "301cf7eb-ae52-4298-a77a-9b4909fb5e5c/1",
+        "nativeSession": 1,
+        "ticket": 3,
+        "effectiveTime": 10.149999999999997
+      },
+      "duringReady": [
+        {
+          "sequence": 20,
+          "elapsed": 10.399999999999991,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "301cf7eb-ae52-4298-a77a-9b4909fb5e5c/1",
+            "nativeSession": 1,
+            "ticket": 2,
+            "effectiveTime": 10
+          },
+          "home": [
+            {
+              "bodyId": 1,
+              "executionEpoch": 10,
+              "relativeTime": 0.3999999761581421
+            }
+          ],
+          "motors": [
+            {
+              "id": 1000000,
+              "opening": 0.5122732100872459
+            },
+            {
+              "id": 1000001,
+              "opening": 0
+            }
+          ],
+          "oldGateRoot": {
+            "id": 519,
+            "visible": true
+          }
+        },
+        {
+          "sequence": 20,
+          "elapsed": 10.89999999999998,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "301cf7eb-ae52-4298-a77a-9b4909fb5e5c/1",
+            "nativeSession": 1,
+            "ticket": 2,
+            "effectiveTime": 10
+          },
+          "home": [
+            {
+              "bodyId": 1,
+              "executionEpoch": 10,
+              "relativeTime": 0.8999999761581421
+            }
+          ],
+          "motors": [
+            {
+              "id": 1000000,
+              "opening": 1
+            },
+            {
+              "id": 1000001,
+              "opening": 0
+            }
+          ],
+          "oldGateRoot": {
+            "id": 519,
+            "visible": true
+          }
+        }
+      ],
+      "capturedOldGateRoots": [
+        {
+          "id": 519,
+          "visible": false
+        }
+      ],
+      "firstAfterRemoval": {
+        "sequence": 21,
+        "elapsed": 10.94999999999998,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "301cf7eb-ae52-4298-a77a-9b4909fb5e5c/1",
+          "nativeSession": 1,
+          "ticket": 4,
+          "effectiveTime": 10.94999999999998
+        },
+        "home": [
+          {
+            "bodyId": 1,
+            "executionEpoch": 10,
+            "relativeTime": 0.949999988079071
+          }
+        ],
+        "motors": [
+          {
+            "id": 1000001,
+            "opening": 0
+          }
+        ],
+        "oldGateRoot": null
+      },
+      "terminal": {
+        "sequence": 87,
+        "elapsed": 17.8499999999999,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "301cf7eb-ae52-4298-a77a-9b4909fb5e5c/1",
+          "nativeSession": 1,
+          "ticket": 6,
+          "effectiveTime": 17.799999999999898
+        },
+        "home": [],
+        "motors": [
+          {
+            "id": 1000001,
+            "opening": 1
+          }
+        ],
+        "oldGateRoot": null
+      },
+      "refund": {
+        "n": "10",
+        "d": "1"
+      },
+      "drained": true
+    },
+    "closed": {
+      "rawSha256": "0fdcdb030e23107ace9180d5bbd9b375caf159028836d1ebee582466557a0208",
+      "baseRevision": "0a3404c3f50761cc3dd0198c08f30412b292c9d9",
+      "fixtureSha256": "ce009511bfb9f3aab8e67410fe33bb931ab1006178ce655bdfb4cd74c1a697f2",
+      "originalHome": {
+        "version": 1,
+        "authorityEpoch": "4d723f00-3ebd-41f2-bb31-9d923288d87f/1",
+        "nativeSession": 1,
+        "ticket": 2,
+        "effectiveTime": 10
+      },
+      "request": {
+        "elapsed": 10.149999999999997,
+        "opening": 0
+      },
+      "retainedOwner": {
+        "actorId": 900011,
+        "assignmentSequence": 3,
+        "slot": 0,
+        "generation": 2,
+        "bodyId": 1
+      },
+      "preparedWorldBoundary": {
+        "version": 1,
+        "authorityEpoch": "4d723f00-3ebd-41f2-bb31-9d923288d87f/1",
+        "nativeSession": 1,
+        "ticket": 3,
+        "effectiveTime": 10.149999999999997
+      },
+      "duringReady": [
+        {
+          "sequence": 22,
+          "elapsed": 10.399999999999991,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "4d723f00-3ebd-41f2-bb31-9d923288d87f/1",
+            "nativeSession": 1,
+            "ticket": 2,
+            "effectiveTime": 10
+          },
+          "home": [
+            {
+              "bodyId": 1,
+              "executionEpoch": 10,
+              "relativeTime": 0.3999999761581421
+            }
+          ],
+          "motors": [
+            {
+              "id": 1000000,
+              "opening": 0.5122732100872459
+            },
+            {
+              "id": 1000001,
+              "opening": 0
+            }
+          ],
+          "oldGateRoot": {
+            "id": 396,
+            "visible": true
+          }
+        },
+        {
+          "sequence": 22,
+          "elapsed": 10.94999999999998,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "4d723f00-3ebd-41f2-bb31-9d923288d87f/1",
+            "nativeSession": 1,
+            "ticket": 2,
+            "effectiveTime": 10
+          },
+          "home": [
+            {
+              "bodyId": 1,
+              "executionEpoch": 10,
+              "relativeTime": 0.949999988079071
+            }
+          ],
+          "motors": [
+            {
+              "id": 1000000,
+              "opening": 1
+            },
+            {
+              "id": 1000001,
+              "opening": 0
+            }
+          ],
+          "oldGateRoot": {
+            "id": 396,
+            "visible": true
+          }
+        }
+      ],
+      "capturedOldGateRoots": [
+        {
+          "id": 396,
+          "visible": false
+        }
+      ],
+      "firstAfterRemoval": {
+        "sequence": 23,
+        "elapsed": 11.049999999999978,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "4d723f00-3ebd-41f2-bb31-9d923288d87f/1",
+          "nativeSession": 1,
+          "ticket": 4,
+          "effectiveTime": 10.999999999999979
+        },
+        "home": [
+          {
+            "bodyId": 1,
+            "executionEpoch": 10,
+            "relativeTime": 1.0499999523162842
+          }
+        ],
+        "motors": [
+          {
+            "id": 1000000,
+            "opening": 1
+          }
+        ],
+        "oldGateRoot": null
+      },
+      "terminal": {
+        "sequence": 86,
+        "elapsed": 17.8499999999999,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "4d723f00-3ebd-41f2-bb31-9d923288d87f/1",
+          "nativeSession": 1,
+          "ticket": 6,
+          "effectiveTime": 17.799999999999898
+        },
+        "home": [],
+        "motors": [
+          {
+            "id": 1000000,
+            "opening": 1
+          }
+        ],
+        "oldGateRoot": null
+      },
+      "refund": {
+        "n": "10",
+        "d": "1"
+      },
+      "drained": true
+    }
+  }
+}

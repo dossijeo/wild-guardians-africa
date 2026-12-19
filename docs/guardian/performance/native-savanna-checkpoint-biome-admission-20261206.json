@@ -1,0 +1,61 @@
+{
+  "date": "2026-12-06",
+  "baseCommit": "012d3c53477a83224d9ed15884de7f9a7e46a182",
+  "scenario": {
+    "biome": "Sabana",
+    "day": 18,
+    "entry": "Continuar",
+    "fixture": "rhino-paid-single-wave-before-raid.json",
+    "fixtureSha256": "ebaa773edebda39c4e801849b36052a60b146bad34acb200cc969c0e014cd2cf",
+    "adapterVendor": "nvidia",
+    "animalCount": 16,
+    "liveCropCount": 149,
+    "decorationRegions": 25,
+    "activeStrike": { "actorId": 5377, "bodyId": 1, "id": "attack-9555" },
+    "harnessSha256": "7b19351b48afa4fd2033d7248964d8454e2302bddd09d19cf7b3b7b762d6baec"
+  },
+  "reference": {
+    "lossRequestedAt": 3663.4079999975875,
+    "frozenAt": 3663.6579999975884,
+    "decorationOnlyPendingAfterMs": 5933.03,
+    "allOwnersReadyAfterMs": 17611.055,
+    "sceneTicketReadyAfterMs": 19165.725,
+    "otherJobsQueuedAtFirstSceneTicket": 8,
+    "firstReplacementFrame": 1,
+    "confirmedFences": [1, 2],
+    "certifiedPrograms": 11,
+    "strikePresentationAge": 0.25,
+    "rawSha256": "1a444ef890d2af5738c524d9615fa7a33a59bb31e9dfd581b5e578ec922c2b9d",
+    "logSha256": "93dad8069e2c59b68a8929337d24d2fa53f184cd45d2706bde60b08b0aa2597b",
+    "observationLimit": "El arnés intentó leer el nuevo cliente antes de su activación pública. Las dos certificaciones se observaron antes de ese error del arnés."
+  },
+  "candidate": {
+    "lossRequestedAt": 3664.407999997591,
+    "frozenAt": 3664.607999997592,
+    "decorationOnlyPendingAfterMs": 6137.945,
+    "allOwnersReadyAfterMs": 16791.205,
+    "sceneTicketReadyAfterMs": 18135.820,
+    "otherJobsQueuedAtFirstSceneTicket": 9,
+    "firstReplacementFrame": 1,
+    "confirmedFences": [1, 2],
+    "certifiedPrograms": 11,
+    "strikePresentationAge": 0.5999999642372131,
+    "clockObservedAfterResumingAt": 3667.0079999976006,
+    "recoveredStrike": {
+      "at": 3665.5579999975953,
+      "logicalHits": 1,
+      "events": ["AnimalLogicalHit", "CropHit", "CropDestroyed"]
+    },
+    "drainedDrawSessions": 2,
+    "pageErrors": 0,
+    "runtimeFault": null,
+    "rawSha256": "204b261f255d7549de36acf5f480557b380a3f814248a4bc406e34299f251358",
+    "logSha256": "9c00dbf11b50203aad343daf7dbc09d61c218b311a7b829fa5137152ef9245a6"
+  },
+  "validation": {
+    "focusedTestsPassed": 359,
+    "focusedTestsSkipped": 0,
+    "viteWorkerBuild": { "emittedInMemory": 46, "entryChunks": 1 },
+    "scope": "Las dos pérdidas corresponden al mismo golpe en distintos instantes. Los tiempos se miden desde el inicio de la primera admisión de escena. Son observaciones puntuales. El candidato conserva la comprobación completa de escena y picking. La pasada candidata acaba tras reanudar, verificar el único impacto recuperado y drenar ambos Draw."
+  }
+}

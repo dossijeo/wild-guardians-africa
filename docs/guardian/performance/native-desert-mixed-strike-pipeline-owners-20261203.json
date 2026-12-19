@@ -1,0 +1,368 @@
+{
+  "revision": "fa90922d5fae09f79915dd4eb5da191d357a2eba",
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "checkpointSha256": "4909d3e6963110cdb61149e5c3e9c52f1dffff0e28eb10ddf8e3db8b49ac2444",
+  "checkpointElapsed": 260.95000000002415,
+  "source": "Desert 712 paid-gate cycle. Both runs use the same checkpoint and continue on the ordinary Hosted scheduler. Vite serves HEAD versions of the three locally modified runtime modules. Instrumentation observes the synchronous Three r180 recording of the first Strike27 return ticket.",
+  "qualification": {
+    "sameOutcome": true,
+    "sameEvents": true,
+    "sameEventTimes": false,
+    "sameDrawTimes": false,
+    "comparisonExit": 1,
+    "firstTimingDifference": {
+      "acquisition": {
+        "index": 1,
+        "live": 301.39999999998736,
+        "reload": 300.4999999999882,
+        "reloadMinusLive": -0.8999999999991815
+      },
+      "submittedFrame": {
+        "index": 1,
+        "live": 301.39999999998736,
+        "reload": 300.4999999999882,
+        "reloadMinusLive": -0.8999999999991815
+      },
+      "event": {
+        "index": 0,
+        "live": 302.94999999998595,
+        "reload": 302.04999999998677,
+        "reloadMinusLive": -0.8999999999991815
+      }
+    },
+    "shaderFingerprint": "WGSL length and FNV-1a 32-bit hash, observed per stage",
+    "scope": "Three calls that create modules or pipelines. The trace does not measure work in the GPU process or identify the earlier admission that supplied the reused pipelines.",
+    "perMeshCreation": "Unavailable for this capture because the probe read pipeline.id, which Three r180 does not expose. Pass totals count actual backend calls."
+  },
+  "live": {
+    "rawSha256": "d2c4649f5c1b5e0e730bf0ecc529df0ba3cd930d286d8d56395cfe00b30324ad",
+    "timing": {
+      "dispatch": 298.1499999999903,
+      "prepared": 298.1499999999903,
+      "ready": 300.8999999999878,
+      "acquired": 301.39999999998736,
+      "firstDraw": 301.39999999998736,
+      "prepareToReadySeconds": 2.749999999997499,
+      "readyToAcquiredSeconds": 0.49999999999954525,
+      "prepareToReadyMs": 2794.405029296875,
+      "readyToResultMs": 549.22509765625
+    },
+    "returnAdmissionMilliseconds": {
+      "queue": 0.06982421875,
+      "priorFramePost": 0.030029296875,
+      "recording": 268.330078125,
+      "settling": 551.9150390625,
+      "other": 37.56005859375
+    },
+    "outcome": {
+      "absenceSequence": 474,
+      "centerHp": 560,
+      "gateOpening": 0,
+      "ledgerUnchanged": true,
+      "drained": {
+        "kind": "draw-drained",
+        "harvestEpochs": [],
+        "gateEpochs": [
+          "31b65f98-9df2-40d6-896a-d1ca77c1a6a5/1"
+        ],
+        "maxElapsed": 335.3399999999659,
+        "maxSequence": 476,
+        "maxHarvestAge": null
+      }
+    }
+  },
+  "reload": {
+    "rawSha256": "e9c4a1fd535935c08988ddfff8691e1935c11b1bc7689b4d435199de9887a680",
+    "timing": {
+      "dispatch": 298.09999999999036,
+      "prepared": 298.09999999999036,
+      "ready": 299.9499999999887,
+      "acquired": 300.4999999999882,
+      "firstDraw": 300.4999999999882,
+      "prepareToReadySeconds": 1.8499999999983174,
+      "readyToAcquiredSeconds": 0.5499999999994998,
+      "prepareToReadyMs": 1879.875,
+      "readyToResultMs": 537.405029296875
+    },
+    "returnAdmissionMilliseconds": {
+      "queue": 0.085205078125,
+      "priorFramePost": 0.030029296875,
+      "recording": 7.08984375,
+      "settling": 0.294921875,
+      "other": 30.39990234375
+    },
+    "outcome": {
+      "absenceSequence": 466,
+      "centerHp": 560,
+      "gateOpening": 0,
+      "ledgerUnchanged": true,
+      "drained": {
+        "kind": "draw-drained",
+        "harvestEpochs": [],
+        "gateEpochs": [
+          "68277922-6335-442f-8c36-0f187d12d926/1"
+        ],
+        "maxElapsed": 337.08999999996746,
+        "maxSequence": 569,
+        "maxHarvestAge": null
+      }
+    }
+  },
+  "passes": [
+    {
+      "name": "color",
+      "live": {
+        "modulesCreated": 7,
+        "pipelinesCreated": 4,
+        "creationPromises": 4
+      },
+      "reload": {
+        "modulesCreated": 0,
+        "pipelinesCreated": 0,
+        "creationPromises": 0
+      },
+      "rows": [
+        {
+          "material": "Background.material",
+          "layout": [
+            "normal",
+            "position",
+            "uv"
+          ],
+          "vertexFingerprint": [
+            1273,
+            571281954
+          ],
+          "fragmentFingerprint": [
+            11482,
+            1988091928
+          ],
+          "live": {
+            "nodeState": "already-assigned"
+          },
+          "reload": {
+            "nodeState": "already-assigned"
+          }
+        },
+        {
+          "material": "Material_0",
+          "layout": [
+            "color",
+            "normal",
+            "position",
+            "skinIndex",
+            "skinWeight",
+            "uv",
+            "wgOriginalColor"
+          ],
+          "vertexFingerprint": [
+            11848,
+            927687471
+          ],
+          "fragmentFingerprint": [
+            32702,
+            4136963622
+          ],
+          "live": {
+            "nodeState": "new"
+          },
+          "reload": {
+            "nodeState": "already-assigned"
+          }
+        },
+        {
+          "material": "Mane repairs",
+          "layout": [
+            "normal",
+            "position",
+            "skinIndex",
+            "skinWeight",
+            "uv"
+          ],
+          "vertexFingerprint": [
+            11498,
+            1349716284
+          ],
+          "fragmentFingerprint": [
+            29548,
+            4179754588
+          ],
+          "live": {
+            "nodeState": "new"
+          },
+          "reload": {
+            "nodeState": "already-assigned"
+          }
+        },
+        {
+          "material": "Warthog oral tissue",
+          "layout": [
+            "color",
+            "normal",
+            "position",
+            "skinIndex",
+            "skinWeight"
+          ],
+          "vertexFingerprint": [
+            11506,
+            790490400
+          ],
+          "fragmentFingerprint": [
+            29548,
+            4179754588
+          ],
+          "live": {
+            "nodeState": "new"
+          },
+          "reload": {
+            "nodeState": "already-assigned"
+          }
+        },
+        {
+          "material": "Actor eyelid original fur",
+          "layout": [
+            "color",
+            "normal",
+            "position",
+            "skinIndex",
+            "skinWeight",
+            "uv",
+            "wgOriginalColor"
+          ],
+          "vertexFingerprint": [
+            11848,
+            2691738410
+          ],
+          "fragmentFingerprint": [
+            30520,
+            1293258193
+          ],
+          "live": {
+            "nodeState": "new"
+          },
+          "reload": {
+            "nodeState": "already-assigned"
+          }
+        }
+      ]
+    },
+    {
+      "name": "shadow",
+      "live": {
+        "modulesCreated": 5,
+        "pipelinesCreated": 4,
+        "creationPromises": 4
+      },
+      "reload": {
+        "modulesCreated": 0,
+        "pipelinesCreated": 0,
+        "creationPromises": 0
+      },
+      "rows": [
+        {
+          "material": "Material_0",
+          "layout": [
+            "color",
+            "normal",
+            "position",
+            "skinIndex",
+            "skinWeight",
+            "uv",
+            "wgOriginalColor"
+          ],
+          "vertexFingerprint": [
+            10995,
+            1287705060
+          ],
+          "fragmentFingerprint": [
+            780,
+            329205274
+          ],
+          "live": {
+            "nodeState": "new"
+          },
+          "reload": {
+            "nodeState": "already-assigned"
+          }
+        },
+        {
+          "material": "Mane repairs",
+          "layout": [
+            "normal",
+            "position",
+            "skinIndex",
+            "skinWeight",
+            "uv"
+          ],
+          "vertexFingerprint": [
+            10987,
+            334219996
+          ],
+          "fragmentFingerprint": [
+            780,
+            329205274
+          ],
+          "live": {
+            "nodeState": "new"
+          },
+          "reload": {
+            "nodeState": "already-assigned"
+          }
+        },
+        {
+          "material": "Warthog oral tissue",
+          "layout": [
+            "color",
+            "normal",
+            "position",
+            "skinIndex",
+            "skinWeight"
+          ],
+          "vertexFingerprint": [
+            10995,
+            1492517240
+          ],
+          "fragmentFingerprint": [
+            780,
+            329205274
+          ],
+          "live": {
+            "nodeState": "new"
+          },
+          "reload": {
+            "nodeState": "already-assigned"
+          }
+        },
+        {
+          "material": "Actor eyelid original fur",
+          "layout": [
+            "color",
+            "normal",
+            "position",
+            "skinIndex",
+            "skinWeight",
+            "uv",
+            "wgOriginalColor"
+          ],
+          "vertexFingerprint": [
+            10995,
+            4006266246
+          ],
+          "fragmentFingerprint": [
+            780,
+            329205274
+          ],
+          "live": {
+            "nodeState": "new"
+          },
+          "reload": {
+            "nodeState": "already-assigned"
+          }
+        }
+      ]
+    }
+  ]
+}

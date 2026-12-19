@@ -1,0 +1,82 @@
+{
+  "date": "2026-12-03",
+  "baseCommit": "197e2cf63eab647e96643d6873d960e41e77abfd",
+  "testedCommit": "7cd161ee4369e46c590a6dfb0b4125948e598ed4",
+  "scope": "Terminal Draw loss before the first Stop25 GO with two Task14 assignments sharing a Desierto gate",
+  "fixture": {
+    "sha256": "5c25c2adc80e3734842aeccd59939db9bc8df633329c3bb20a4d4f802f7cb143",
+    "saveElapsed": 10.600000000000009,
+    "control": "Public Continue with the saved tutorial-action pause. The preparer withholds the actual first READY, then the harness destroys the original WebGPU device and observes the ordinary replacement path."
+  },
+  "baseControl": {
+    "error": "Native production is held by a world mutation",
+    "sha256": "8f16e5b48a7f0e3fdadcec9d2456a64b5920d7c806676b24b44893cd65eaaada"
+  },
+  "tests": {
+    "gateRecovery": {"passed": 19, "failed": 0, "outsideFilter": 49, "sha256": "40ac4f4a5d66bf7be0f236f4407e253ebd57318582627e71b244187cc106dcfd"},
+    "transport": {"passed": 211, "failed": 0, "sha256": "7ef9ee22bf6671c84d7db009a0c260213976241853d76a8a759cf5c766ab7536"},
+    "productionBuild": {"passed": true}
+  },
+  "nvidia": {
+    "architecture": "turing",
+    "receiptSha256": "9b1ae5148ee0a53d876d3e623dec045bb8d6198520e9f38da804feecafab4b3e",
+    "withheld": {"request": 3, "ticket": 5, "bodyId": 1, "kind": 25, "acquired": false},
+    "retirement": {"cancelled": true, "deviceDestroyed": true, "refund": false},
+    "originalFrame": 37,
+    "replacement": {
+      "holdId": 17,
+      "fences": [1, 2],
+      "effectiveTime": 10.600000000000009,
+      "heldFrame": 1,
+      "ordinaryFrameBetweenFences": 2,
+      "publicationBetweenFences": 134,
+      "worldTicket": 4,
+      "members": [
+        {"kind": 14, "actorId": 900011, "bodyId": 1, "assignmentSequence": 3, "slot": 0, "generation": 3, "age": 0},
+        {"kind": 14, "actorId": 900012, "bodyId": 2, "assignmentSequence": 4, "slot": 1, "generation": 3, "age": 0, "gateId": 1000000}
+      ],
+      "gateOpening": 1,
+      "picksOnFrame2": ["worker-900011", "worker-900012"]
+    },
+    "advancedTo": 10.75,
+    "saveableAtSequence": 216,
+    "drainedOnMenuExit": true
+  },
+  "opening": {
+    "testedCommit": "d9d6c21dc9aab4775346360aae57e64d00857609",
+    "fixtureSha256": "fd09efcde664221b7adb4c03abe90b436d1c7b93e3c40f937100d21176109130",
+    "receiptSha256": "cfa4d04aa3a9c8d61ef0e637ce38979cec1e9304b8ddb3bb103bb53334f92d8a",
+    "baseControlSha256": "27c7b7d468dd4fdf0693566a42ebda60086d256a30e6ab2c881594871afffd48",
+    "tests": {
+      "gateRecovery": {"passed": 21, "failed": 0, "outsideFilter": 49, "sha256": "84f2db70b311878bf2d498982d03b34459e8718e6ccde3018d4cba4056ce99e7"},
+      "gateAuthority": {"passed": 15, "failed": 0, "sha256": "0834e86e824cc89ddbd3d11f39b7b2d56defb3e8cdf73355183c00fd3c0e4950"},
+      "productionBuild": {"passed": true, "sha256": "a21a840923419807ec9b1e58491cd529471abcc435761dc0b24f6e812adaccb9"}
+    },
+    "nvidia": {
+      "architecture": "turing",
+      "withheld": {"request": 3, "ticket": 5, "bodies": [1, 2], "kind": 25, "acquired": false},
+      "retirement": {"cancelled": true, "deviceDestroyed": true, "refund": false},
+      "originalFrame": 41,
+      "replacement": {
+        "holdId": 17,
+        "fences": [1, 2],
+        "effectiveTime": 10.05,
+        "heldFrame": 1,
+        "ordinaryFrameBetweenFences": 2,
+        "publicationBetweenFences": 156,
+        "worldTicket": 4,
+        "members": [
+          {"kind": 14, "actorId": 900011, "bodyId": 1, "assignmentSequence": 3, "slot": 0, "generation": 3, "age": 0},
+          {"kind": 14, "actorId": 900012, "bodyId": 2, "assignmentSequence": 4, "slot": 1, "generation": 3, "age": 0, "gateId": 1000000}
+        ],
+        "gateOpening": 0.08333333333333452,
+        "picksOnFrame2": ["worker-900011", "worker-900012"]
+      },
+      "advancedTo": 10.25,
+      "gateOpeningAfterResume": 0.24999999999999764,
+      "saveableAtSequence": 254,
+      "drainedOnMenuExit": true
+    }
+  },
+  "limits": ["The physical controls use freshly restored Task14 programs at age zero. The deterministic controls verify ages of 0.6 and 0.05 seconds and both orders of endpoint retirement.", "The controls qualify loss before the first Stop25 for two Task14 workers and one shared gate. Cadence remains unqualified."]
+}

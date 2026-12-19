@@ -1,0 +1,64 @@
+{
+  "revision": "46532fbc3a540e98ceea497c37bd50b8bf443d5f",
+  "baselineRevision": "ce030c05e6f302cd2b1e2b9e43085d5c65222f2f",
+  "scope": "Desert 712, one sheltered worker, one gate and an introductory night raid against the center. The deterministic fixture moves the scheduled raid birth inside the closing interval after the original Home19. Edge loads the resulting public save with the configured native worker profile and local rendering edits present.",
+  "savedCut": {
+    "nightGateClosingVersion": 1,
+    "clock": 275.0500000000108,
+    "raidSpawnAt": 275.00000000001086,
+    "animal": "animal-28",
+    "target": "structure-2",
+    "gate": "structure-7",
+    "opening": 0.6666666666669698,
+    "motor": {"from": 1, "target": 0, "start": 274.850000000011, "end": 275.450000000011}
+  },
+  "deterministicComparison": {
+    "baselineSaveAccepted": true,
+    "baselineMotorRecorded": false,
+    "baselineOpeningAfterOneSecondAndAtRaidEnded": 0.6666666666669698,
+    "candidateOpeningAfterOneSecondAndAtRaidEnded": 0,
+    "liveAndRestoredHitTimes": [316.2999999999733, 320.94999999996907],
+    "liveAndRestoredRaidEndedAt": 343.4499999999486,
+    "directRegressionPassed": true,
+    "rejectedMarkers": ["foreign animal", "foreign spawn event", "motor deadline inconsistent with the saved sample"]
+  },
+  "browser": {
+    "adapter": {"vendor": "nvidia", "architecture": "turing"},
+    "route": {"frame": 37, "goTicket": 2, "bodyId": 1, "firstAge": 0},
+    "closingReady": {"requestId": 2, "ticket": 3, "rows": [275.0500000000108, 0.6666666666669698, 275.450000000011, 0]},
+    "firstSharedSubmit": {"frame": 39, "worldTicket": 3, "clock": 275.0500000000108, "gateId": 7, "approachAge": 0},
+    "hits": [{"attackId": "attack-38", "clock": 318.9499999999709}, {"attackId": "attack-42", "clock": 326.3999999999641}],
+    "centerHp": 560,
+    "finalGateOpening": 0,
+    "raidEndedAt": 349.86999999994276,
+    "firstRecordedAnimalAbsenceFrame": 453,
+    "drained": true,
+    "pageErrors": 0,
+    "consoleDiagnostics": ["Two favicon 404s"],
+    "qualification": "The deterministic time comparison uses the controlled Draw queue. The browser receipt qualifies save restoration, a shared submit and the raid outcome on the ordinary Hosted clock. It does not establish wall-time parity or frame cadence."
+  },
+  "regression": {
+    "initialPass": 22,
+    "initialTotal": 24,
+    "inheritedFailures": "Two existing recovery tests before motor GO failed at line 150 with the same error on the candidate and baseline. The deterministic helper retained only the prepared reference while the replacement had registered the acquired one.",
+    "helperRevision": "26ddb1cf85c6b843a42be6548d4c78cb515030a6",
+    "closingRecoveryRetestPassed": 6,
+    "baselineWithCorrectedHelperPreviouslyFailingTestsPassed": 2
+  },
+  "evidence": {
+    "browserDirectory": "D:/wild-guardians-qa",
+    "native-desert-night-closing-reload-verified-20261201-extended.json": "aeee6fb3baae371ed52a542defd63cfda627577b2b2f3d8ed308928f5a8a77e6",
+    "night-refuge-closing-fixed.save.json": "8c877e459c97f38d8836652f172ba22ad3509be19bc32c1b2dba20e66beb0f34",
+    "closing-birth-baseline.log": "4fc9329ce6483b68a38e75093c503139798dfe8c271b0992eb563bf55c65bdf9",
+    "closing-birth-reload-baseline.log": "1d03454964b5a17c788427dd805535349cddb9a2ca8a7e69f2e0bea2b9f1e42b",
+    "closing-birth-reload-fixed.log": "90fb4653b860beb7d2e7960bb21ec8b0d8442e171522d3e171ec9fa6a7482cc7",
+    "closing-birth-preimage.tap": "aae7bf9d4b6e1d4a558f19be7f1ab982c5c784c11376a13abfc7445fca1d1e02",
+    "closing-birth-focal-final.tap": "c07a95397d0a686bd5fa70dfc629cf18a6965caf8ac744a233d8d3dfa749133d",
+    "closing-birth-regression.tap": "a64478ef5e9c457e9e1c585393ce53e004a8df2207b28efce5bc6286a6986543",
+    "closing-birth-legacy-preimage.tap": "0eaf72f32a8f0a1548c98f87c141b48878527d234ba90b749099a00a4e5a6736",
+    "closing-birth-recovery-helper.tap": "830c09e907aa7e9d56bacf796e275079f6ce92f51934c89150b6329238f8e70b",
+    "closing-birth-legacy-preimage-fixed-helper.tap": "5fb8abdf3c55c00d499e42fbd3cbf9039d5c2cd776f8b0cd0d9d2a8c8c7b8893",
+    "harness": ".cache/carry-disk/desert-night-closing-reload-nvidia.mjs",
+    "harnessSha256": "5b62525038af24015c7c9ad15247dcef86254c44646ff235c1058f904b132dd7"
+  }
+}

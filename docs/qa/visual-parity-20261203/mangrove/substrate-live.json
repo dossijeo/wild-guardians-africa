@@ -1,0 +1,119 @@
+{
+  "source": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+  "pose": {
+    "position": [
+      97,
+      10.339999914169312,
+      15.87908124923706
+    ],
+    "target": [
+      92,
+      3.3399999141693115,
+      7.8790812492370605
+    ],
+    "biome": "manglares",
+    "quality": "media",
+    "clock": 100,
+    "elapsed": 533.5000000000095,
+    "pauses": [
+      "visual-comparison"
+    ],
+    "backend": "gl"
+  },
+  "region": [
+    2,
+    0
+  ],
+  "fixtureFed": true,
+  "derivedNativeInputs": {
+    "wetBank": {
+      "mismatched": 0,
+      "bytes": 1225
+    },
+    "groundMask": {
+      "mismatched": 0,
+      "bytes": 4900
+    },
+    "seedComponents": {
+      "mismatched": 0,
+      "length": 2
+    }
+  },
+  "regions": {
+    "bareBank": {
+      "rect": {
+        "left": 45,
+        "top": 107,
+        "width": 255,
+        "height": 118
+      },
+      "before": {
+        "rgb8": 40.0317,
+        "linearY": 0.06189
+      },
+      "after": {
+        "rgb8": 14.173,
+        "linearY": 0.02207
+      },
+      "change": {
+        "rgb8": 29.9705,
+        "linearY": 0.05401
+      }
+    },
+    "bankAndLeaves": {
+      "rect": {
+        "left": 60,
+        "top": 182,
+        "width": 240,
+        "height": 160
+      },
+      "before": {
+        "rgb8": 43.4838,
+        "linearY": 0.07863
+      },
+      "after": {
+        "rgb8": 16.8233,
+        "linearY": 0.03498
+      },
+      "change": {
+        "rgb8": 32.1154,
+        "linearY": 0.06357
+      }
+    },
+    "pondInterior": {
+      "rect": {
+        "left": 411,
+        "top": 419,
+        "width": 52,
+        "height": 72
+      },
+      "before": {
+        "rgb8": 34.2755,
+        "linearY": 0.13165
+      },
+      "after": {
+        "rgb8": 34.2755,
+        "linearY": 0.13165
+      },
+      "change": {
+        "rgb8": 0,
+        "linearY": 0
+      }
+    },
+    "full": {
+      "rect": null,
+      "before": {
+        "rgb8": 38.8016,
+        "linearY": 0.08539
+      },
+      "after": {
+        "rgb8": 25.7974,
+        "linearY": 0.06475
+      },
+      "change": {
+        "rgb8": 16.1528,
+        "linearY": 0.0307
+      }
+    }
+  }
+}

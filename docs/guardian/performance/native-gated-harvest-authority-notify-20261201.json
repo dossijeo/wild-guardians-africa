@@ -1,0 +1,115 @@
+{
+  "revision": "6502eb299115cb85a5739a7bffed8fa10f46d68f",
+  "baselineRevision": "48ad9fc98e42a8d0ac7ee3cf99e4c38ce9c83b14",
+  "scenario": {
+    "browser": "Edge",
+    "vendor": "nvidia",
+    "architecture": "turing",
+    "biome": "desierto",
+    "seed": 983,
+    "checkpointElapsed": 22.89999999999997,
+    "profile": "DEV nativeWorkerLifecycle, standalone WASM",
+    "oldClock": "Hosted startup clock held by the auditor",
+    "trigger": "The auditor calls the real onNativeIntentControlError callback inside the running authority Worker. No browser exception or simulation command follows the injection."
+  },
+  "baseline": {
+    "childError": "QA Harvest authority fault",
+    "observationMs": 1700,
+    "fault": null,
+    "dialogCount": 0,
+    "running": true,
+    "postFaultCommands": 0
+  },
+  "candidate": {
+    "childError": "QA Harvest authority fault",
+    "hostError": "Error: QA Harvest authority fault",
+    "observedInMainWithinMs": 107.93505859375,
+    "observation": "Main state sampled by Playwright polling, bounds the observed notification time",
+    "postFaultCommands": 0,
+    "dialog": "La simulación se ha detenido\n\nVuelve al menú para continuar desde el último guardado. Se perderán los cambios posteriores a ese guardado.\n\nVolver al menú",
+    "storedSnapshotUnchanged": true,
+    "authorityEpochs": [
+      "ad5c18c3-5e7c-4208-8c12-55174315bbc8/1",
+      "77865d63-3d34-41ce-a80c-2721063d41ba/1"
+    ],
+    "restored": {
+      "elapsed": 22.89999999999997,
+      "age": 0,
+      "body": 1,
+      "worker": "worker-900011",
+      "task": "task-1000004"
+    },
+    "cropPicked": {
+      "id": "event-29210",
+      "type": "CropPicked",
+      "workerId": "worker-900011",
+      "targetId": "plant-1000003",
+      "crateId": "crate-1000005",
+      "simulationTime": 28.000000000000043,
+      "presentation": {
+        "x": -14,
+        "z": 11.8
+      }
+    },
+    "crateDelivered": {
+      "id": "event-29211",
+      "type": "CrateDelivered",
+      "workerId": "worker-900011",
+      "targetId": "crate-1000005",
+      "species": "mijo",
+      "multiplyIncome": {
+        "n": "0",
+        "d": "1"
+      },
+      "simulationTime": 39.20000000000071
+    },
+    "deliveries": 1,
+    "credit": {
+      "n": "14",
+      "d": "1"
+    },
+    "balance": {
+      "n": "177",
+      "d": "1"
+    },
+    "retiredDrawDrained": true,
+    "newDrawDrained": true,
+    "pageErrors": [],
+    "httpErrors": []
+  },
+  "node": {
+    "baseline": {
+      "pass": 1,
+      "fail": 2,
+      "scope": "Expected failures in the two new controls with original Hosted and authority-client sources"
+    },
+    "finalFocused": {
+      "pass": 3,
+      "fail": 0,
+      "scope": "Prepared, clock suspended and retained Carry READY with ordinary pause"
+    },
+    "finalHostRegression": {
+      "pass": 134,
+      "fail": 0
+    },
+    "broaderFirstCandidate": {
+      "pass": 174,
+      "fail": 2,
+      "detail": "Pre-start validation retry regression fixed and passed in the final Host selection. One timeout waiting for the first Carry occurred in the broad run. The same case passed on both revisions in focused runs."
+    }
+  },
+  "productionBuild": {
+    "backend": "webgpu-worker with remote Draw",
+    "result": "passed",
+    "bundleSeconds": 51.25
+  },
+  "scope": "Explicit terminal notification from the existing authority control path. No inference about silent termination without a notification or transparent simulation replacement.",
+  "sha256": {
+    "harness": "5e84278ff0034a7a13835a83350f11b9a397845f851509efbec1061c8fcddcc6",
+    "baseline": "457a2911512e3b753222ca157476607c50a95b0930572b349969e3c6672f8b35",
+    "candidate": "1e4ad0275e930d3906cce2bf2b9df12053991dc043abb65d29cb452ce9ff912e",
+    "nodeBaseline": "ca2f500693af8abc1843b41d925bfb0ecab8e71217ef433ad73224c7b138c593",
+    "nodeFinalFocused": "34a29ce0867de950a1eb37408057c5f820c9ff68415e1deadb5922f70b809ab5",
+    "nodeFinalHostRegression": "ddc1800429aa31b31e3f1e86015b109da5febfe77f38bcbd78e5ac72e3d0b2d2"
+  }
+}

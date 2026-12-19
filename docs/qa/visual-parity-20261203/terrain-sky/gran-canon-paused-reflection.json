@@ -1,0 +1,217 @@
+{
+  "method": "Continue, day 100; read the confirmed water textures. Only the water material was instrumented. Separate scalar controls expose the uploaded slope signal or the reflected panorama at full weight while leaving game, Draw and fade clocks fixed. Magenta classifies the opaque water surface in WebGPU. A final render restores ordinary factors.",
+  "frames": [
+    {
+      "item": "baseline",
+      "a": {
+        "cam": 48,
+        "draw": {
+          "sequence": 249,
+          "cam": 48,
+          "clock": 366.9999999999766
+        }
+      },
+      "b": {
+        "cam": 48,
+        "draw": {
+          "sequence": 252,
+          "cam": 48,
+          "clock": 366.9999999999766
+        }
+      },
+      "water": {
+        "clock": 366.9999694824219,
+        "active": 1,
+        "start": 367,
+        "slope": 256,
+        "day": 256
+      }
+    },
+    {
+      "item": "slope",
+      "a": {
+        "cam": 50,
+        "draw": {
+          "sequence": 256,
+          "cam": 50,
+          "clock": 366.9999999999766
+        }
+      },
+      "b": {
+        "cam": 50,
+        "draw": {
+          "sequence": 258,
+          "cam": 50,
+          "clock": 366.9999999999766
+        }
+      },
+      "water": {
+        "clock": 366.9999694824219,
+        "active": 1,
+        "start": 367,
+        "slope": 256,
+        "day": 256
+      }
+    },
+    {
+      "item": "reflection",
+      "a": {
+        "cam": 52,
+        "draw": {
+          "sequence": 262,
+          "cam": 52,
+          "clock": 366.9999999999766
+        }
+      },
+      "b": {
+        "cam": 52,
+        "draw": {
+          "sequence": 264,
+          "cam": 52,
+          "clock": 366.9999999999766
+        }
+      },
+      "water": {
+        "clock": 366.9999694824219,
+        "active": 1,
+        "start": 367,
+        "slope": 256,
+        "day": 256
+      }
+    },
+    {
+      "item": "both",
+      "a": {
+        "cam": 54,
+        "draw": {
+          "sequence": 268,
+          "cam": 54,
+          "clock": 366.9999999999766
+        }
+      },
+      "b": {
+        "cam": 54,
+        "draw": {
+          "sequence": 270,
+          "cam": 54,
+          "clock": 366.9999999999766
+        }
+      },
+      "water": {
+        "clock": 366.9999694824219,
+        "active": 1,
+        "start": 367,
+        "slope": 256,
+        "day": 256
+      }
+    },
+    {
+      "item": "marked",
+      "a": {
+        "cam": 56,
+        "draw": {
+          "sequence": 274,
+          "cam": 56,
+          "clock": 366.9999999999766
+        }
+      },
+      "b": {
+        "cam": 56,
+        "draw": {
+          "sequence": 276,
+          "cam": 56,
+          "clock": 366.9999999999766
+        }
+      },
+      "water": {
+        "clock": 366.9999694824219,
+        "active": 1,
+        "start": 367,
+        "slope": 256,
+        "day": 256
+      }
+    },
+    {
+      "item": "restored",
+      "a": {
+        "cam": 58,
+        "draw": {
+          "sequence": 279,
+          "cam": 58,
+          "clock": 366.9999999999766
+        }
+      },
+      "b": {
+        "cam": 58,
+        "draw": {
+          "sequence": 281,
+          "cam": 58,
+          "clock": 366.9999999999766
+        }
+      },
+      "water": {
+        "clock": 366.9999694824219,
+        "active": 1,
+        "start": 367,
+        "slope": 256,
+        "day": 256
+      }
+    }
+  ],
+  "zones": {
+    "full": {
+      "n": 425984,
+      "mae": {
+        "product": 3.656520745693109,
+        "baseline": 3.656519963191106,
+        "slope": 3.6655938564202724,
+        "reflection": 1.4312869340945513,
+        "both": 1.2442407852564104,
+        "restored": 3.656524658203125
+      },
+      "restoreMAE": 0.0000046950120192307695,
+      "stockToProbedMAE": 0.000003912510016025641
+    },
+    "opaqueWater": {
+      "n": 74938,
+      "mae": {
+        "product": 13.627665536843791,
+        "baseline": 13.627665536843791,
+        "slope": 13.67332550463939,
+        "reflection": 2.259418897399628,
+        "both": 1.3181963756705544,
+        "restored": 13.627665536843791
+      },
+      "restoreMAE": 0,
+      "stockToProbedMAE": 0
+    }
+  },
+  "guardado": "../saves/gran-canon.json.gz",
+  "capture": {
+    "position": [
+      -27.935836791992188,
+      24.359999895095825,
+      115
+    ],
+    "target": [
+      -43.93583679199219,
+      5.359999895095825,
+      78
+    ],
+    "biome": "gran-canon",
+    "quality": "media",
+    "clock": 100,
+    "elapsed": 366.9999999999766,
+    "pauses": [
+      "visual-comparison"
+    ],
+    "backend": "gpu"
+  },
+  "crop": {
+    "left": 0,
+    "top": 208,
+    "width": 476,
+    "height": 230
+  },
+  "control": "Only the two controls in the water shader were changed. The actual texture bindings, confirmed activation timestamp, sea level, exposure, camera, geometry and paused Draw clock were identical. The unmodified product and instrumented baseline agree exactly on opaque water."
+}

@@ -1,0 +1,143 @@
+{
+  "schemaVersion": 1,
+  "integrationBase": "183131c061a6c956e6b6ec143c9189647512341e",
+  "biome": "gran-canon",
+  "seed": "712",
+  "baseline": {
+    "deterministicError": "Native intent production failed: Native resource preparer closed"
+  },
+  "terminalLoss": {
+    "trace": {
+      "file": "native-canyon-moving-home-crop-arrival-loss-20261201-extended.json",
+      "sha256": "10521262643212ac3b86e2eced9bbc4cae98d98bebd044b26975886bf6af5856"
+    },
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing",
+      "device": "",
+      "description": "",
+      "imageCopyPreparation": {
+        "version": 1,
+        "formats": [
+          "rgba8unorm",
+          "rgba8unorm-srgb"
+        ],
+        "completed": true,
+        "milliseconds": 85.0750000178814
+      }
+    },
+    "preRaidCheckpointSha256": "a527f21842517d60e15ccd45c96d6b814c8c7d5fd87ae0b2c6dbbec44ebad6ad",
+    "oldPreparedStrike": {
+      "ticket": 7,
+      "clock": 372.80181618887906,
+      "committed": false
+    },
+    "held": {
+      "id": 42,
+      "clock": 376.00181618887615,
+      "base": 131,
+      "floor": 195,
+      "oldConsumerDrained": true,
+      "callbacksSettled": true
+    },
+    "replacement": {
+      "frame": 1,
+      "ticket": 6,
+      "world": {
+        "version": 1,
+        "authorityEpoch": "1bb3df03-eb6a-4f83-b3d9-3e0004a90549/1",
+        "nativeSession": 1,
+        "ticket": 6,
+        "effectiveTime": 372.2018161888796
+      },
+      "authorityClock": 376.00181618887615,
+      "assignments": [
+        {
+          "kind": 18,
+          "actorId": 8,
+          "bodyId": 1,
+          "assignment": 6,
+          "relativeTime": 5.249999523162842,
+          "executedThrough": 376.00181618887615
+        },
+        {
+          "kind": 26,
+          "actorId": 15,
+          "bodyId": 2,
+          "assignment": 7,
+          "relativeTime": 0.5571473836898804,
+          "executedThrough": 376.00181618887615
+        }
+      ],
+      "approachEnd": 372.75896168778183,
+      "submittedBeforeActivation": true
+    },
+    "retry": {
+      "preparedTicket": 8,
+      "goTicket": 9,
+      "bodyId": 2,
+      "targetId": 3
+    },
+    "hits": [
+      {
+        "attackId": "attack-24",
+        "targetId": "plant-3",
+        "simulationTime": 380.6518161888719
+      },
+      {
+        "attackId": "attack-29",
+        "targetId": "structure-2",
+        "simulationTime": 397.4018161888567
+      }
+    ],
+    "absenceFrame": 211,
+    "cropIdsRemaining": [
+      "plant-5"
+    ],
+    "centerHp": 580,
+    "workerHome": true,
+    "drained": true
+  },
+  "continueFromEndpoint": {
+    "trace": {
+      "file": "native-canyon-moving-home-crop-arrival-continue-v2-20261201-extended.json",
+      "sha256": "86f6f2dc4b6c37e429779c661d6b9dba4eee3bf4f6b632717e6a2df19398fe73"
+    },
+    "checkpoint": {
+      "time": 371.5999999999764,
+      "sha256": "30e24ee23b4d5cec485a3ad4c7c7880611572fabedf295204f02686720fa2acc",
+      "pose": [
+        -34.0919303894043,
+        149.91314697265625,
+        -2.479541767947497,
+        0.5571454989022472
+      ],
+      "remainingPath": [
+        {
+          "x": -34.0919303894043,
+          "z": 149.91314697265625
+        }
+      ]
+    },
+    "first": {
+      "frame": 65,
+      "relativeTime": 0,
+      "authorityEpoch": "d3480c19-e307-4029-bb9c-7f18ba53ebe7/1"
+    },
+    "hits": [
+      {
+        "attackId": "attack-26",
+        "targetId": "plant-3",
+        "simulationTime": 380.4999999999683
+      },
+      {
+        "attackId": "attack-31",
+        "targetId": "structure-2",
+        "simulationTime": 396.89999999995337
+      }
+    ],
+    "absenceFrame": 293,
+    "drained": true
+  },
+  "scope": "One paid Canyon opening. Forced terminal loss before delivery of the held READY; no claim about picking or steady-state cadence."
+}

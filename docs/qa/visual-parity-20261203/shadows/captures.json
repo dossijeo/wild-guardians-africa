@@ -1,0 +1,314 @@
+{
+  "worker-atlas-gl": {
+    "saveHash": "5eec424feb5b75dd3f9f1cc3ba63ec3443c17dd7e4d994801396eefb6fb1c1fd",
+    "pose": {
+      "position": [
+        -10.9,
+        19.628699493408202,
+        18.600000190734864
+      ],
+      "target": [
+        -14,
+        17.978699493408204,
+        13.800000190734863
+      ],
+      "biome": "desierto",
+      "quality": "media",
+      "clock": 109.39999999999947,
+      "elapsed": 19.39999999999992,
+      "pauses": [
+        "visual-comparison"
+      ],
+      "backend": "gl"
+    },
+    "draw": null
+  },
+  "worker-atlas-color": {
+    "saveHash": "5eec424feb5b75dd3f9f1cc3ba63ec3443c17dd7e4d994801396eefb6fb1c1fd",
+    "pose": {
+      "position": [
+        -10.9,
+        19.628699493408202,
+        18.600000190734864
+      ],
+      "target": [
+        -14,
+        17.978699493408204,
+        13.800000190734863
+      ],
+      "biome": "desierto",
+      "quality": "media",
+      "clock": 109.39999999999947,
+      "elapsed": 19.39999999999992,
+      "pauses": [
+        "visual-comparison"
+      ],
+      "backend": "gpu"
+    },
+    "draw": 62
+  },
+  "worker-atlas-color-product": {
+    "saveHash": "5eec424feb5b75dd3f9f1cc3ba63ec3443c17dd7e4d994801396eefb6fb1c1fd",
+    "pose": {
+      "position": [
+        -10.9,
+        19.628699493408202,
+        18.600000190734864
+      ],
+      "target": [
+        -14,
+        17.978699493408204,
+        13.800000190734863
+      ],
+      "biome": "desierto",
+      "quality": "media",
+      "clock": 109.39999999999947,
+      "elapsed": 19.39999999999992,
+      "pauses": [
+        "visual-comparison"
+      ],
+      "backend": "gpu"
+    },
+    "draw": 71
+  },
+  "worker-atlas-uv": {
+    "saveHash": "5eec424feb5b75dd3f9f1cc3ba63ec3443c17dd7e4d994801396eefb6fb1c1fd",
+    "pose": {
+      "position": [
+        -10.9,
+        19.628699493408202,
+        18.600000190734864
+      ],
+      "target": [
+        -14,
+        17.978699493408204,
+        13.800000190734863
+      ],
+      "biome": "desierto",
+      "quality": "media",
+      "clock": 109.39999999999947,
+      "elapsed": 19.39999999999992,
+      "pauses": [
+        "visual-comparison"
+      ],
+      "backend": "gpu"
+    },
+    "draw": 62
+  },
+  "worker-atlas-albedo": {
+    "saveHash": "5eec424feb5b75dd3f9f1cc3ba63ec3443c17dd7e4d994801396eefb6fb1c1fd",
+    "pose": {
+      "position": [
+        -10.9,
+        19.628699493408202,
+        18.600000190734864
+      ],
+      "target": [
+        -14,
+        17.978699493408204,
+        13.800000190734863
+      ],
+      "biome": "desierto",
+      "quality": "media",
+      "clock": 109.39999999999947,
+      "elapsed": 19.39999999999992,
+      "pauses": [
+        "visual-comparison"
+      ],
+      "backend": "gpu"
+    },
+    "draw": 65
+  },
+  "worker-atlas-normal": {
+    "saveHash": "5eec424feb5b75dd3f9f1cc3ba63ec3443c17dd7e4d994801396eefb6fb1c1fd",
+    "pose": {
+      "position": [
+        -10.9,
+        19.628699493408202,
+        18.600000190734864
+      ],
+      "target": [
+        -14,
+        17.978699493408204,
+        13.800000190734863
+      ],
+      "biome": "desierto",
+      "quality": "media",
+      "clock": 109.39999999999947,
+      "elapsed": 19.39999999999992,
+      "pauses": [
+        "visual-comparison"
+      ],
+      "backend": "gpu"
+    },
+    "draw": 63
+  },
+  "worker-atlas-shadow": {
+    "saveHash": "5eec424feb5b75dd3f9f1cc3ba63ec3443c17dd7e4d994801396eefb6fb1c1fd",
+    "pose": {
+      "position": [
+        -10.9,
+        19.628699493408202,
+        18.600000190734864
+      ],
+      "target": [
+        -14,
+        17.978699493408204,
+        13.800000190734863
+      ],
+      "biome": "desierto",
+      "quality": "media",
+      "clock": 109.39999999999947,
+      "elapsed": 19.39999999999992,
+      "pauses": [
+        "visual-comparison"
+      ],
+      "backend": "gpu"
+    },
+    "draw": 63
+  },
+  "worker-atlas-shadow-filter": {
+    "saveHash": "5eec424feb5b75dd3f9f1cc3ba63ec3443c17dd7e4d994801396eefb6fb1c1fd",
+    "pose": {
+      "position": [
+        -10.9,
+        19.628699493408202,
+        18.600000190734864
+      ],
+      "target": [
+        -14,
+        17.978699493408204,
+        13.800000190734863
+      ],
+      "biome": "desierto",
+      "quality": "media",
+      "clock": 109.39999999999947,
+      "elapsed": 19.39999999999992,
+      "pauses": [
+        "visual-comparison"
+      ],
+      "backend": "gpu"
+    },
+    "draw": 68
+  },
+  "ground-shadow-gl": {
+    "saveHash": "35c72d55c4ffaa4a6cb81b3d13d915df3db2bf39215f09aec159095f3de4d45d",
+    "pose": {
+      "position": [
+        76,
+        39.44037437438965,
+        37
+      ],
+      "target": [
+        60,
+        20.44037437438965,
+        0
+      ],
+      "biome": "desierto",
+      "quality": "media",
+      "clock": 100,
+      "elapsed": 10.900000000000013,
+      "pauses": [
+        "visual-comparison"
+      ],
+      "backend": "gl"
+    },
+    "draw": null
+  },
+  "ground-shadow-before": {
+    "saveHash": "35c72d55c4ffaa4a6cb81b3d13d915df3db2bf39215f09aec159095f3de4d45d",
+    "pose": {
+      "position": [
+        76,
+        39.44037437438965,
+        37
+      ],
+      "target": [
+        60,
+        20.44037437438965,
+        0
+      ],
+      "biome": "desierto",
+      "quality": "media",
+      "clock": 100,
+      "elapsed": 10.900000000000013,
+      "pauses": [
+        "visual-comparison"
+      ],
+      "backend": "gpu"
+    },
+    "draw": 62
+  },
+  "ground-shadow-final": {
+    "saveHash": "35c72d55c4ffaa4a6cb81b3d13d915df3db2bf39215f09aec159095f3de4d45d",
+    "pose": {
+      "position": [
+        76,
+        39.44037437438965,
+        37
+      ],
+      "target": [
+        60,
+        20.44037437438965,
+        0
+      ],
+      "biome": "desierto",
+      "quality": "media",
+      "clock": 100,
+      "elapsed": 10.900000000000013,
+      "pauses": [
+        "visual-comparison"
+      ],
+      "backend": "gpu"
+    },
+    "draw": 66
+  },
+  "ground-shadow-before-field": {
+    "saveHash": "35c72d55c4ffaa4a6cb81b3d13d915df3db2bf39215f09aec159095f3de4d45d",
+    "pose": {
+      "position": [
+        76,
+        39.44037437438965,
+        37
+      ],
+      "target": [
+        60,
+        20.44037437438965,
+        0
+      ],
+      "biome": "desierto",
+      "quality": "media",
+      "clock": 100,
+      "elapsed": 10.900000000000013,
+      "pauses": [
+        "visual-comparison"
+      ],
+      "backend": "gpu"
+    },
+    "draw": 63
+  },
+  "ground-shadow-field": {
+    "saveHash": "35c72d55c4ffaa4a6cb81b3d13d915df3db2bf39215f09aec159095f3de4d45d",
+    "pose": {
+      "position": [
+        76,
+        39.44037437438965,
+        37
+      ],
+      "target": [
+        60,
+        20.44037437438965,
+        0
+      ],
+      "biome": "desierto",
+      "quality": "media",
+      "clock": 100,
+      "elapsed": 10.900000000000013,
+      "pauses": [
+        "visual-comparison"
+      ],
+      "backend": "gpu"
+    },
+    "draw": 62
+  }
+}

@@ -1,0 +1,185 @@
+{
+  "revision": "fd7bede5801add71033f4f2389968c7b81680cc3",
+  "scope": "Integrated ordinary Continue with the JS source of fd7bede58 frozen from Git and its installed standalone WASM. NVIDIA device loss, three crossing programs, two crop hits and physical menu drain.",
+  "fixture": {
+    "path": ".cache/home-gate-removal/savanna-flanked-palisade-flight.save.json",
+    "sha256": "d1af72cb94ee991af0c827516cc94ce4426f871ed6662ea4718f2d5028e3615d"
+  },
+  "fixtureRecipe": {
+    "path": ".cache/home-gate-removal/probe-savanna-gate-support.mjs",
+    "sha256": "d26f3c29e2c82e7efcc97e20107613e7a718ea450fe94bc240686de17fc58105"
+  },
+  "launcher": {
+    "path": ".cache/home-gate-removal/run-savanna-palisade-product-menu.mjs",
+    "sha256": "a415968a652a9865349d6a16a02a761ed568ac4e67553f0941c4d25e3ab58463"
+  },
+  "browser": {
+    "path": ".cache/home-gate-removal/savanna-palisade-product-menu.mjs",
+    "sha256": "eebe37615e9a03a81daa7724a47c9e6ea122452fbefad8c854af737268c5e7fc"
+  },
+  "capture": {
+    "path": ".cache/home-gate-removal/savanna-palisade-product-nvidia.json",
+    "sha256": "9b0cc86e0b03ca8a9d2347742a1bae5623698fa3b3f0e466d58e3ea9293b0631"
+  },
+  "standalone": {
+    "path": "src/world/wild-engine/spatial-savanna.wasm",
+    "sha256": "337fe316e4189209bf1769d1c8210dd4a881c249850055f20f1edc47224ddfcf"
+  },
+  "adapter": "nvidia",
+  "saved": {
+    "savedAt": 600.9999999999891,
+    "z": 0,
+    "opening": 0.3351522950028615,
+    "gateId": 32
+  },
+  "hold": {
+    "id": 23,
+    "base": 1,
+    "readySequence": 20,
+    "activatedSequence": 20,
+    "firstFrame": 1,
+    "time": 600.9999999999891,
+    "age": 0,
+    "pose": [
+      60.646821312837396,
+      0,
+      1.5707963267948966,
+      0.8983629344963852,
+      0,
+      0
+    ],
+    "body": 1
+  },
+  "crossings": {
+    "farm": {
+      "body": 1,
+      "worldTicket": 2,
+      "before": {
+        "frame": 1,
+        "at": 600.9999999999891,
+        "xz": [
+          60.646821312837396,
+          0
+        ]
+      },
+      "after": {
+        "frame": 38,
+        "at": 609.3999999999814,
+        "xz": [
+          67,
+          2.6808775555164637
+        ]
+      }
+    },
+    "home": {
+      "body": 1,
+      "worldTicket": 7,
+      "before": {
+        "frame": 49,
+        "at": 615.2999999999761,
+        "xz": [
+          67,
+          2.6808779674955168
+        ]
+      },
+      "after": {
+        "frame": 68,
+        "at": 620.6499999999712,
+        "xz": [
+          60,
+          0
+        ]
+      }
+    },
+    "returnFarm": {
+      "body": 3,
+      "worldTicket": 19,
+      "before": {
+        "frame": 112,
+        "at": 635.5999999999576,
+        "xz": [
+          60,
+          0
+        ]
+      },
+      "after": {
+        "frame": 228,
+        "at": 666.7499999999293,
+        "xz": [
+          88,
+          1.9994935989379883
+        ]
+      }
+    }
+  },
+  "completion": {
+    "hits": [
+      {
+        "targetId": "plant-5",
+        "attackId": "attack-63",
+        "simulationTime": 621.8499999999701
+      },
+      {
+        "targetId": "plant-7",
+        "attackId": "attack-67",
+        "simulationTime": 627.3499999999651
+      }
+    ],
+    "goneAt": 632.7399999999602,
+    "raidEndedAt": 632.7399999999602,
+    "worker": "worker-21",
+    "admission": "native-idle",
+    "wounds": 0,
+    "drainedViaMenu": true
+  },
+  "deterministicControl": {
+    "arrivedAt": 701.199999999898,
+    "crossings": [
+      {
+        "crossing": "native-farm-arrival",
+        "at": 604.5999999999858,
+        "z": 2.775550367101008e-17,
+        "lateral": -0.037950241101048,
+        "opening": 1
+      },
+      {
+        "crossing": "native-home",
+        "at": 610.5999999999804,
+        "z": 2.775550367101033e-17,
+        "lateral": -0.037950241101048,
+        "opening": 1
+      },
+      {
+        "crossing": "native-farm-arrival",
+        "at": 673.599999999923,
+        "z": 2.7755503671010238e-17,
+        "lateral": -0.037950241101048,
+        "opening": 1
+      }
+    ],
+    "continuous": {
+      "path": ".cache/home-gate-removal/savanna-palisade-flight-live.json",
+      "sha256": "0734ce2c556eb26fabd18ef4d88064117bf96936ad44d572a8d7f79a856e6049"
+    },
+    "cold": {
+      "path": ".cache/home-gate-removal/savanna-palisade-flight-cold.json",
+      "sha256": "0e81fda65f6b3e1931ccb65ab0a47fab0748a61dc04627598265398c723f0016"
+    }
+  },
+  "pthread": {
+    "path": "public/wild-engine/spatial-threaded.wasm",
+    "sha256": "bb03b1caa3ce5184b2c55d37f162c0101c47cad1ddf848aec252c805db2ea877"
+  },
+  "regression": {
+    "path": ".cache/home-gate-removal/savanna-product-impact.tap",
+    "sha256": "b0f3cb915d9500f3ba8a5ac50b36cd2809d8659831836cc65bfa29effe954757"
+  },
+  "initialAttempt": {
+    "stage": "Reload the worker at the opening empalizada gate",
+    "notice": "WG_CROSS_STARTUP {\"message\":\"Error: Simulation worker failed\\n    at worker.onerror (http://127.0.0.1:5264/src/simulation/simulation-authority-client.js:268:17)\",\"loadingFailure\":true}",
+    "receipt": {
+      "path": ".cache/home-gate-removal/savanna-palisade-product-first-nvidia.json",
+      "sha256": "1b520ed01b1e334e857d5f3dc772df1c3302e3668c02cdcaa95116d78f52a342"
+    }
+  }
+}

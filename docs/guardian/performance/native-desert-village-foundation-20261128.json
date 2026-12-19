@@ -1,0 +1,50 @@
+{
+  "integrationBase": "e8cea32db4092cb5e8e909d4109b912e736f6271",
+  "scope": "Desert seed 712, Mapungubwe, prepared postgame fixture with the previously paid center in the saved topology. The browser uses the actual Hosted runtime, Surface, terrain channels and remote Draw on Edge with NVIDIA Turing. The harness manually holds the READY for the same purchase.",
+  "nativeResources": {
+    "kind": 28,
+    "proposalTime": 1.300000000000001,
+    "commandSequence": 3,
+    "ticket": 1,
+    "village": "village-3",
+    "entry": [95, 44],
+    "centerRetainsItsEarlierPolygon": 9,
+    "newFootprints": [10, 11, 12, 13, 14, 15, 16, 17],
+    "regions": [[1,0],[1,1],[1,2],[2,0],[2,1],[2,2],[3,0],[3,1],[3,2]],
+    "suppressedProps": ["spatial:2:20:6", "spatial:5:1:0"]
+  },
+  "browser": {
+    "readyHoldMsRequested": 250,
+    "balanceBeforeAndWhileHeld": 199200,
+    "villagesWhileHeld": 1,
+    "recordedBuildingMeshes": 10,
+    "firstNativeSubmitSequence": 31,
+    "clockElapsed": 1.300000000000001,
+    "balanceAfter": 149200,
+    "villagesAfter": 2,
+    "villageFoundedEvents": 1,
+    "duplicateAccepted": false,
+    "checkpointVersion": 4,
+    "submittedDrawsAtDrain": 115,
+    "runtimeErrors": [],
+    "browserConsole": ["One HTTP 404 diagnostic"]
+  },
+  "failureBeforeBiomeAdoptionFix": "The native frame submitted with the exact buildings after GO, but the biome participant tried to apply its previous suppression set and the logical batch rejected. The final control prepares the newly acquired suppression set in the same batch.",
+  "regression": {
+    "passed": 105,
+    "skipped": 0,
+    "includes": "Resident and cold paid purchases, withheld graphics and retry, invalid building proof, same scene meshes through adoption, the cold-region FIFO, native prop and terrain preparation in standalone and pthread, and Shield-adjacent boundary validation."
+  },
+  "evidenceSha256": {
+    "village-foundation-nvidia.json": "7ffd159e1e0144f939b09fa8c65e1294a3d9bbfaf6c5171dcd8f0b7db17fcc4c",
+    "village-foundation-nvidia-biome-before.json": "ad4d4cbe1f4b3dc17b4d1be32cd3acf7eb11641c6b3be4322e92614ae8902be7",
+    "qualify-village-foundation-nvidia.mjs": "9680872a25184bed2f62b55705048c8566080bca9741e1347f385f6aab1b8f5c",
+    "village-foundation-nvidia-page.mjs": "5e8a7eb2c3f91b390e8e03c286a9e28f89a6ea9eef28b6e68ce3a6105d18ce96",
+    "spatial-savanna.wasm": "f926cf9ca19c22dfd3a0158184c5e24f3e446aa2eba81d7671c76ad623bd4887",
+    "spatial-threaded.wasm": "8a9ade89ce0fa9f24e40cfe5bb6b46aa346629ba0708fdfb2fb1f590e50dbdb3"
+  },
+  "limits": [
+    "The first submitted packet and its building meshes were identified by ticket. The test checks normal selectable readiness after the submit. Pixel readback and the new village's picking ray were outside this run.",
+    "The browser run starts at a saved fixture with the required regions. The native reservation is qualified here for Desert. Other biomes and full campaign cadence remain open."
+  ]
+}

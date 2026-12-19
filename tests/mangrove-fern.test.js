@@ -25,11 +25,16 @@ test('native fern owns its near maps and far atlases and depth materials across 
  const borrowed=new THREE.Texture();let borrowedDisposed=0;borrowed.addEventListener('dispose',()=>borrowedDisposed++);
  const ground={uGroundDetailMap:{value:borrowed},uGroundSeed:{value:new THREE.Vector2()},uGroundParams:{value:new THREE.Vector4(.2,0,0,0)}};
  const world={biomeGround:{},state:{biome:'manglares',elapsed:2,plants:[],structures:[],events:[],sequence:0},scene:new THREE.Scene(),quality:'media',toon:{uniforms:{},shadowUniforms:{}},renderer:{shadowMap:{enabled:true}},sun:new THREE.DirectionalLight(),releaseNativeShadow:{cache:{invalidate(){}}},terrainMeshes:[{material:{userData:{biomeGround:ground}}}],chunks:new Map(),objects:new Map(),nav:{obstacles:[],field:{seed:712}},camera:new THREE.PerspectiveCamera()};
+ world.toon.finalDaylight=true;
  let q;
  try{
   q=await createContinuousGrass(world);assert.equal(owned.length,5);assert.ok(q.chunks.has('0,0'),'chunk arriving during texture loading is reconciled before activation');assert.equal(q.spacing,.65);assert.equal(world.sun.shadow.mapSize.x,2048);assert.equal(q.audit().castShadow,true);
   let disposed=0;for(const t of owned)t.addEventListener('dispose',()=>disposed++);
   assert.equal(q.screenLod,true);assert.equal(q.meshes[0].mesh.geometry.index.count,96);assert.equal(q.meshes[1].mesh.geometry.index.count,24);assert.equal(q.meshes[0].mesh.castShadow,true);assert.equal(q.meshes[1].mesh.castShadow,false);
+  const nearShader=q.meshes[0].mesh.material.fragmentShader;
+  assert.match(nearShader,/leafAmbient=.*vec3\(\.17,\.28,\.34\)/);
+  assert.match(nearShader,/leafSun=.*vec3\(2\.46,2\.28,1\.54\)/);
+  assert.match(q.meshes[1].mesh.material.fragmentShader,/c\.rgb\*mix\(vec3\(1\.12,1\.02,\.85\),vec3\(1\.\),uNight\)/);
   const shadow=world.scene.getObjectByName('fern-prebaked-shadow');assert.ok(shadow);q.meshes[1].mesh.geometry.instanceCount=7;q.meshes[1].mesh.visible=true;q.syncLod();assert.equal(shadow.geometry.instanceCount,7);assert.equal(shadow.visible,true);
   const farMaterial=q.meshes[1].mesh.material;assert.equal(farMaterial.fog,true);assert.equal(shadow.material.fog,true);assert.ok(farMaterial.uniforms.fogColor.value.isColor);assert.notEqual(farMaterial.uniforms.fogColor,THREE.UniformsLib.fog.fogColor);assert.equal(shadow.material.uniforms.fogColor,farMaterial.uniforms.fogColor);
   for(const e of q.meshes)e.mesh.customDepthMaterial.addEventListener('dispose',()=>disposed++);

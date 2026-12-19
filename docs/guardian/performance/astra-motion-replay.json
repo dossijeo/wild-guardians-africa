@@ -1,0 +1,84 @@
+{
+  "command": "node tools/guardian/audit-astra-motion.mjs --remote-rig",
+  "base": "181697ec274c92673a696825f7b572b696327464",
+  "environment": "Windows, Edge, WebGPU, Draw Worker with normal RAF, 256x256",
+  "threshold": 32,
+  "units": "movingAlpha and restoredAlpha in pixels, changed / colorDeltaAfterPause / held in channels",
+  "samples": [
+    {
+      "id": "animal-22",
+      "coverage": 15827,
+      "movingAlpha": 4391,
+      "restoredAlpha": 0,
+      "before": {
+        "vendor": "nvidia",
+        "bindings": 12,
+        "revision": 5,
+        "generation": 2,
+        "elapsed": 452.6401647948234,
+        "epoch": 0,
+        "sequence": 3
+      },
+      "after": {
+        "vendor": "nvidia",
+        "bindings": 12,
+        "revision": 10,
+        "generation": 2,
+        "elapsed": 452.8068098143547,
+        "epoch": 0,
+        "sequence": 3
+      },
+      "paused": {
+        "vendor": "nvidia",
+        "bindings": 12,
+        "revision": 12,
+        "generation": 3,
+        "elapsed": 452.59999999990157,
+        "epoch": 0,
+        "sequence": 4
+      },
+      "changed": 14703,
+      "colorDeltaAfterPause": 829,
+      "held": 0
+    },
+    {
+      "id": "animal-24",
+      "coverage": 9154,
+      "movingAlpha": 480,
+      "restoredAlpha": 0,
+      "before": {
+        "vendor": "nvidia",
+        "bindings": 12,
+        "revision": 20,
+        "generation": 5,
+        "elapsed": 452.65521972646405,
+        "epoch": 0,
+        "sequence": 5
+      },
+      "after": {
+        "vendor": "nvidia",
+        "bindings": 12,
+        "revision": 25,
+        "generation": 5,
+        "elapsed": 452.8218647459953,
+        "epoch": 0,
+        "sequence": 5
+      },
+      "paused": {
+        "vendor": "nvidia",
+        "bindings": 12,
+        "revision": 27,
+        "generation": 6,
+        "elapsed": 452.59999999990157,
+        "epoch": 0,
+        "sequence": 6
+      },
+      "changed": 2387,
+      "colorDeltaAfterPause": 0,
+      "held": 0
+    }
+  ],
+  "hits": 8,
+  "count": 6,
+  "errors": []
+}

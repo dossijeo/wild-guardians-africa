@@ -1,0 +1,25 @@
+{
+  "date": "2026-12-07",
+  "base": "3be463e87d65e2811a6b03c23129299576311ccd",
+  "scope": "Sabana 714, hiena y trabajador refugiado. Guardado de Game generado por la autoridad de prueba y recargado mediante Hosted en Edge con las opciones de calificación de Escudo. La caducidad ocurre todavía durante la marcha protegida. El recorrido arranca desde el guardado directo de calificación.",
+  "fixture": "tests/fixtures/sabana714-d2-before-hyena-paid-crop-raid.json.gz",
+  "sha256": {
+    "checkpoint": "43acbfc2cc2d4afa63a4d8ad0962631579bc5c96b869c9b72b5129dd0b03ff35",
+    "standalone": "6984206536983dedddb95a777ab2795076f2695deef445fe2e1f13042ad89dfa",
+    "threaded": "75c1c5b76ca07a5f369c064e5bd3c31b8b9c8ee22e3710a4fdd797af6caa2086",
+    "raw": "b347e218171619573b6f5ead3492bc03781952bdcdda5c2b4160b4cc907516d6",
+    "launcher": "ad201719e87a5b85a9c203971e479bf3e59b0ef5fc1f4307dde8065d7fb0adc1",
+    "browser": "6c6df9bece6122f82678da8d7237f647b1eca307fbb292559487aae61876a91b"
+  },
+  "nvidia": {
+    "architecture": "turing",
+    "bodyId": 1,
+    "targetId": 14,
+    "shield": "spell-22",
+    "polygonId": 10,
+    "reload": { "frame": 45, "ticket": 2, "at": 954.2999999996596, "generation": 3, "age": 0 },
+    "expiry": { "frame": 251, "ticket": 3, "at": 973.7999999996418, "oldBindingAbsent": true, "pose": [77, 3.2456375575783625], "phase": 19.99999999998181 },
+    "successor": { "frame": 252, "ticket": 5, "at": 975.7499999996401, "generation": 8, "age": 0, "wallMsAfterExpiryFrame": 666.699951171875 },
+    "drained": true
+  }
+}

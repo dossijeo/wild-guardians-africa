@@ -1,0 +1,191 @@
+{
+  "revision": "e57d4ae9b1f1246a08ee1ff0421a26bfd8f76049",
+  "scope": "Continue in Edge from a two-worker native checkpoint. Headless WebGPU on NVIDIA, with the old Draw held after the authenticated gate removal and destroyed before its first draw of the new world.",
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "rawSha256": "d3b1c6d6bfe2189f503029977f9d540bd90106b0f04b57da5df9483ec6b09c84",
+  "inputSha256": "a5fa445de13bd28b8f9fa9f12fb19875eef365e5b89e13b75a6873b5711418f4",
+  "oldDraw": {
+    "sequence": 44,
+    "elapsed": 11.54696508789063,
+    "worldBoundary": {
+      "version": 1,
+      "authorityEpoch": "b1acd59f-052a-4ac5-8377-90e1cb4626e3/1",
+      "nativeSession": 1,
+      "ticket": 6,
+      "effectiveTime": 10.400000000000006
+    },
+    "actors": [
+      {
+        "actorId": 900012,
+        "bodyId": 2,
+        "kind": 18,
+        "age": 1.1469650268554688,
+        "epoch": 10.400000000000006
+      },
+      {
+        "actorId": 900011,
+        "bodyId": 1,
+        "kind": 21,
+        "age": 1.1469650268554688,
+        "epoch": 10.400000000000006
+      }
+    ],
+    "gateIds": [
+      1000001,
+      1000000
+    ]
+  },
+  "validation": {
+    "usedRecordedDraws": true,
+    "preparedHomeTicket": 3,
+    "acquiredHomeTicket": 4
+  },
+  "committedButNotSubmitted": {
+    "stage": "committed removal before first draw",
+    "boundary": {
+      "version": 1,
+      "authorityEpoch": "b1acd59f-052a-4ac5-8377-90e1cb4626e3/1",
+      "nativeSession": 1,
+      "ticket": 8,
+      "effectiveTime": 11.549999999999981
+    },
+    "drawn": {
+      "version": 1,
+      "authorityEpoch": "b1acd59f-052a-4ac5-8377-90e1cb4626e3/1",
+      "nativeSession": 1,
+      "ticket": 6,
+      "effectiveTime": 10.400000000000006
+    },
+    "pending": 45,
+    "submitted": 44
+  },
+  "removal": {
+    "id": "event-29208",
+    "type": "WallRemoved",
+    "targetId": "structure-1000000",
+    "refund": 10,
+    "presentation": {
+      "x": -14,
+      "z": 8.2
+    },
+    "simulationTime": 11.549999999999981
+  },
+  "held": {
+    "at": 11.799999999999976,
+    "holdId": 29,
+    "fenceIds": [
+      1,
+      2
+    ],
+    "firstSequence": 1,
+    "home": {
+      "id": 900012,
+      "body": 2,
+      "age": 1.399999976158142,
+      "motor": 1000001
+    },
+    "idle": {
+      "id": 900011,
+      "body": 1,
+      "age": 1.399999976158142
+    }
+  },
+  "ordinaryBetweenFences": {
+    "sequence": 2,
+    "elapsed": 11.799999999999976,
+    "worldBoundary": {
+      "version": 1,
+      "authorityEpoch": "b1acd59f-052a-4ac5-8377-90e1cb4626e3/1",
+      "nativeSession": 1,
+      "ticket": 8,
+      "effectiveTime": 11.549999999999981
+    },
+    "actors": [
+      {
+        "actorId": 900012,
+        "bodyId": 2,
+        "kind": 18,
+        "age": 1.399999976158142,
+        "epoch": 10.400000000000006
+      },
+      {
+        "actorId": 900011,
+        "bodyId": 1,
+        "kind": 21,
+        "age": 1.399999976158142,
+        "epoch": 10.400000000000006
+      }
+    ],
+    "gateIds": [
+      1000001
+    ]
+  },
+  "picking": [
+    {
+      "actor": "worker-900012",
+      "heldPublication": 191,
+      "hit": {
+        "height": 1,
+        "coordinate": {
+          "x": 0,
+          "y": 6.050271383847595e-16
+        },
+        "entityId": "worker-900012",
+        "hitPoint": {
+          "x": -13.81191907982196,
+          "y": 18.707441862582293,
+          "z": 4.501507923504434
+        }
+      }
+    },
+    {
+      "actor": "worker-900011",
+      "heldPublication": 191,
+      "hit": {
+        "height": 1,
+        "coordinate": {
+          "x": 0,
+          "y": 0
+        },
+        "entityId": "worker-900011",
+        "hitPoint": {
+          "x": -10.547529165673492,
+          "y": 18.566981896073287,
+          "z": 11.882454168227442
+        }
+      }
+    }
+  ],
+  "home19": {
+    "at": 19.84999999999994,
+    "body": 2,
+    "first": {
+      "sequence": 80,
+      "elapsed": 19.84999999999994,
+      "worldBoundary": {
+        "version": 1,
+        "authorityEpoch": "b1acd59f-052a-4ac5-8377-90e1cb4626e3/1",
+        "nativeSession": 1,
+        "ticket": 10,
+        "effectiveTime": 19.84999999999994
+      },
+      "actors": [
+        {
+          "actorId": 900011,
+          "bodyId": 1,
+          "kind": 21,
+          "age": 9.449999809265137,
+          "epoch": 10.400000000000006
+        }
+      ],
+      "gateIds": [
+        1000001
+      ]
+    }
+  },
+  "resumedAt": 12.09999999999997,
+  "drained": true
+}

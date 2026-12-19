@@ -1,0 +1,244 @@
+{
+  "method": "Continue, ordinary medium settings, 832×512, fixed camera. WebGL control changes only the compiled ground fragment: ordinary fog, disabled, factor, solid owner ID, ordinary again. Day WebGPU reference and candidate use the same save/pose. Twilight and night controls use the sheltered-worker Desert save (seed 712), with the time of day changed identically in both profiles. Metrics in RGB8. Distant mask selects WebGL ground ID and a fog factor of at least 64/255. Near mask selects a factor of zero on fully covered ground.",
+  "sources": {
+    "day": "../saves/desierto-fases.json.gz",
+    "civil": "../saves/desierto-refugio.json.gz"
+  },
+  "day": {
+    "webgl": {
+      "matched": 1,
+      "near": 90,
+      "far": 480,
+      "color": [
+        0.450785782828426,
+        0.46207699964472876,
+        0.5271151256969157
+      ],
+      "elapsed": 10.900000000000013,
+      "time": 100
+    },
+    "zones": {
+      "image": {
+        "n": 425984,
+        "ref_base": 3.6081777719350963,
+        "disabled_base": 0.9964443108974359,
+        "ref_restored": 0,
+        "ref_after": 0.9463759202223557,
+        "base_after": 2.7244505270933495
+      },
+      "ground": {
+        "n": 358174,
+        "ref_base": 3.701511928094539,
+        "disabled_base": 0.5967388289862842,
+        "ref_restored": 0,
+        "ref_after": 0.537638131187635,
+        "base_after": 3.2378694898754983
+      },
+      "fogged": {
+        "n": 59941,
+        "ref_base": 18.490899384394655,
+        "disabled_base": 0.8625314892978095,
+        "ref_restored": 0,
+        "ref_after": 0.519638755887734,
+        "base_after": 18.171190559605833
+      },
+      "distant": {
+        "n": 24862,
+        "ref_base": 32.581704341297296,
+        "disabled_base": 1.4582361301048454,
+        "ref_restored": 0,
+        "ref_after": 0.6796583809293969,
+        "base_after": 31.998149786823266
+      },
+      "near": {
+        "n": 241592,
+        "ref_base": 0.5517290859520735,
+        "disabled_base": 0.5505783855977571,
+        "ref_restored": 0,
+        "ref_after": 0.5506984226850778,
+        "base_after": 0.003188571365497754
+      }
+    }
+  },
+  "rows": [
+    {
+      "phase": "day",
+      "saveSHA256": "35c72d55c4ffaa4a6cb81b3d13d915df3db2bf39215f09aec159095f3de4d45d",
+      "camera": [
+        76,
+        39.44037437438965,
+        37
+      ],
+      "target": [
+        60,
+        20.44037437438965,
+        0
+      ],
+      "time": 100,
+      "elapsed": 10.900000000000013,
+      "regions": 12,
+      "draws": [
+        196,
+        197
+      ],
+      "fog": {
+        "matched": 1,
+        "near": 90,
+        "far": 480,
+        "color": [
+          0.450785782828426,
+          0.46207699964472876,
+          0.5271151256969157
+        ],
+        "elapsed": 10.900000000000013,
+        "time": 100
+      },
+      "zones": {
+        "image": {
+          "pixels": 425984,
+          "corrected": 0.9463759202223557,
+          "withoutReferenceFog": 3.6564870981069713,
+          "repeat": 0
+        },
+        "ground": {
+          "pixels": 358174,
+          "corrected": 0.537638131187635,
+          "withoutReferenceFog": 3.7590565851606574,
+          "repeat": 0
+        },
+        "distant": {
+          "pixels": 24862,
+          "corrected": 0.6796583809293969,
+          "withoutReferenceFog": 33.36972085914247,
+          "repeat": 0
+        },
+        "near": {
+          "pixels": 241592,
+          "corrected": 0.5506984226850778,
+          "withoutReferenceFog": 0.5516366435974701,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "phase": "twilight",
+      "saveSHA256": "26aa0bc76b4440ca596b7e252e44a514afc60c8af151982140a65fba8c613378",
+      "camera": [
+        76,
+        37.39186954498291,
+        37
+      ],
+      "target": [
+        60,
+        18.39186954498291,
+        0
+      ],
+      "time": 300.3,
+      "elapsed": 2726.000000000304,
+      "regions": 25,
+      "draws": [
+        222,
+        224
+      ],
+      "fog": {
+        "matched": 1,
+        "near": 90,
+        "far": 480,
+        "color": [
+          0.24493277959823265,
+          0.2520476298338241,
+          0.2828884104286675
+        ],
+        "elapsed": 2726.000000000304,
+        "time": 300.3
+      },
+      "zones": {
+        "image": {
+          "pixels": 425984,
+          "corrected": 1.3794000087640224,
+          "withoutReferenceFog": 3.072456555488782,
+          "repeat": 0.0000805977063301282
+        },
+        "ground": {
+          "pixels": 357750,
+          "corrected": 0.41666154204518985,
+          "withoutReferenceFog": 2.4309573724668065,
+          "repeat": 0
+        },
+        "distant": {
+          "pixels": 18315,
+          "corrected": 0.3340977340977341,
+          "withoutReferenceFog": 22.838329238329237,
+          "repeat": 0
+        },
+        "near": {
+          "pixels": 248315,
+          "corrected": 0.40653068347327653,
+          "withoutReferenceFog": 0.4071642872963776,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "phase": "night",
+      "saveSHA256": "26aa0bc76b4440ca596b7e252e44a514afc60c8af151982140a65fba8c613378",
+      "camera": [
+        76,
+        37.39186954498291,
+        37
+      ],
+      "target": [
+        60,
+        18.39186954498291,
+        0
+      ],
+      "time": 400,
+      "elapsed": 2726.000000000304,
+      "regions": 25,
+      "draws": [
+        220,
+        223
+      ],
+      "fog": {
+        "matched": 1,
+        "near": 90,
+        "far": 480,
+        "color": [
+          0.04970656597728773,
+          0.05286064701616472,
+          0.051269458367115384
+        ],
+        "elapsed": 2726.000000000304,
+        "time": 400
+      },
+      "zones": {
+        "image": {
+          "pixels": 425984,
+          "corrected": 1.1183534279847755,
+          "withoutReferenceFog": 1.68623782426883,
+          "repeat": 0.00009077023237179487
+        },
+        "ground": {
+          "pixels": 357803,
+          "corrected": 0.40634278266718465,
+          "withoutReferenceFog": 1.081712562499476,
+          "repeat": 0
+        },
+        "distant": {
+          "pixels": 18323,
+          "corrected": 0.2751732794848005,
+          "withoutReferenceFog": 7.675271516673034,
+          "repeat": 0
+        },
+        "near": {
+          "pixels": 248318,
+          "corrected": 0.4086856369655039,
+          "withoutReferenceFog": 0.40884269364282894,
+          "repeat": 0
+        }
+      }
+    }
+  ],
+  "cost": "Adds one camera-space smoothstep and an RGB mix to the existing terrain color graph. Shares the per-provider fog color across resident chunks and the horizon. No extra texture, geometry or draw pass. GPU frame time was not measured.",
+  "limits": "The first unpinned daytime attempt timed out before game entry. The pinned daytime opening passed. A twilight copy of the active two-worker save subsequently timed out before game entry; both rejected runs are excluded. Changing the civil bridge save to twilight failed the native Idle declaration at serialization because the paid shift had ended. One opening of the sheltered save hit a Vite error overlay left by a QA import check before the menu click. Restarting that private server cleared it. The two later hours use the independently admitted sheltered-worker Desert save (seed 712)."
+}

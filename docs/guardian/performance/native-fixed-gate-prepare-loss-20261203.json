@@ -1,0 +1,265 @@
+{
+  "base": "9cdd8c28304cbb8f952bf3adb21c146d09f5f4f4",
+  "scope": "Public Continue in Edge on NVIDIA, Desert 983. Test hooks retain a single fixed adobe purchase before GO, then destroy Draw and recover the original assignments and world. The same purchase ID is retried after both replacement fences. The Hosted clock is held at the saved origin until the retry is drawn. No cadence measurement.",
+  "saveSha256": "35c72d55c4ffaa4a6cb81b3d13d915df3db2bf39215f09aec159095f3de4d45d",
+  "sourceSha256Lf": {
+    "src/simulation/simulation-authority.js": "fff2b8847021275b3e5cf17baa78219cee913f2a17886369a050f6ea7a92f3d8",
+    "src/simulation/simulation-authority-client.js": "98e56fc03b72e8c74400b85fe984ea5c3cc31bfd966cbd7b158721b1f53a1e4f",
+    "src/simulation/worker-runtime-host.js": "3744c801168943e8a4ddc9d754ea6b376413d4cedf26b2c25195b69db5235431"
+  },
+  "runs": [
+    {
+      "cut": "before-ready",
+      "sha256": "caef7745b7e7df9ee597341f850dcfe3d25eb62cb8492c9e492efafd03e1a13b",
+      "time": 10.900000000000013,
+      "abandoned": {
+        "trigger": "READY held",
+        "preparedWorldTicket": 6,
+        "sameRequestForwardedLate": true,
+        "holdMilliseconds": 2513.034912109375,
+        "outcome": {
+          "error": "Error: page.evaluate: Error: Native wall preparation control-failed: Native resource preparer closed\n    at worker.onmessage (http://127.0.0.1:5262/src/simulation/worker-hosted-runtime.js:113:72)"
+        }
+      },
+      "recovery": {
+        "worldTicket": 4,
+        "exactPose": true,
+        "exactGeometry": true,
+        "fences": [
+          {
+            "draw": 1,
+            "time": 10.900000000000013,
+            "worldTicket": 4,
+            "workers": [
+              {
+                "kind": 14,
+                "actorId": 900011,
+                "bodyId": 1,
+                "assignmentSequence": 4,
+                "age": 0
+              },
+              {
+                "kind": 18,
+                "actorId": 900012,
+                "bodyId": 2,
+                "assignmentSequence": 5,
+                "age": 0
+              }
+            ],
+            "motor": 1000000
+          },
+          {
+            "draw": 1,
+            "time": 10.900000000000013,
+            "worldTicket": 4,
+            "workers": [
+              {
+                "kind": 14,
+                "actorId": 900011,
+                "bodyId": 1,
+                "assignmentSequence": 4,
+                "age": 0
+              },
+              {
+                "kind": 18,
+                "actorId": 900012,
+                "bodyId": 2,
+                "assignmentSequence": 5,
+                "age": 0
+              }
+            ],
+            "motor": 1000000
+          }
+        ]
+      },
+      "retry": {
+        "sameCommandId": true,
+        "ticket": 9,
+        "preparedTicket": 8,
+        "draw": 5,
+        "nativeIds": [
+          119,
+          120,
+          121
+        ],
+        "entityId": "structure-1000003"
+      },
+      "homeObservedAt": 24.500000000000025,
+      "homeObservedDraw": 89,
+      "returnedToMenu": true,
+      "disposeAcknowledgements": {
+        "beforeExit": 1,
+        "afterExit": 2
+      },
+      "errors": 0
+    },
+    {
+      "cut": "after-ready",
+      "sha256": "8e85d1db362cb3d0e26de87063eb240e9fefb133f34aad4b183f693ac3a53636",
+      "time": 10.900000000000013,
+      "abandoned": {
+        "trigger": "READY held before enqueue",
+        "outcome": {
+          "error": "Error: page.evaluate: Error: Native structure preparation interrupted by recovery\n    at worker.onmessage (http://127.0.0.1:5262/src/simulation/worker-hosted-runtime.js:113:72)"
+        }
+      },
+      "recovery": {
+        "worldTicket": 4,
+        "exactPose": true,
+        "exactGeometry": true,
+        "fences": [
+          {
+            "draw": 1,
+            "time": 10.900000000000013,
+            "worldTicket": 4,
+            "workers": [
+              {
+                "kind": 14,
+                "actorId": 900011,
+                "bodyId": 1,
+                "assignmentSequence": 4,
+                "age": 0
+              },
+              {
+                "kind": 18,
+                "actorId": 900012,
+                "bodyId": 2,
+                "assignmentSequence": 5,
+                "age": 0
+              }
+            ],
+            "motor": 1000000
+          },
+          {
+            "draw": 1,
+            "time": 10.900000000000013,
+            "worldTicket": 4,
+            "workers": [
+              {
+                "kind": 14,
+                "actorId": 900011,
+                "bodyId": 1,
+                "assignmentSequence": 4,
+                "age": 0
+              },
+              {
+                "kind": 18,
+                "actorId": 900012,
+                "bodyId": 2,
+                "assignmentSequence": 5,
+                "age": 0
+              }
+            ],
+            "motor": 1000000
+          }
+        ]
+      },
+      "retry": {
+        "sameCommandId": true,
+        "ticket": 9,
+        "preparedTicket": 8,
+        "draw": 5,
+        "nativeIds": [
+          119,
+          120,
+          121
+        ],
+        "entityId": "structure-1000003"
+      },
+      "homeObservedAt": 24.25000000000002,
+      "homeObservedDraw": 90,
+      "returnedToMenu": true,
+      "disposeAcknowledgements": {
+        "beforeExit": 1,
+        "afterExit": 2
+      },
+      "errors": 0
+    },
+    {
+      "cut": "fifo",
+      "sha256": "ef55873b061649c900e580f0117b0161748475f264ea8efeaff537a7e3ba27dd",
+      "time": 10.900000000000013,
+      "abandoned": {
+        "trigger": "FIFO fence held",
+        "preparedWorldTicket": 6,
+        "pendingDraw": 37,
+        "orderedCancellation": false,
+        "outcome": {
+          "value": false,
+          "rejection": "La construcción cambió durante su preparación: control-failed"
+        }
+      },
+      "recovery": {
+        "worldTicket": 4,
+        "exactPose": true,
+        "exactGeometry": true,
+        "fences": [
+          {
+            "draw": 1,
+            "time": 10.900000000000013,
+            "worldTicket": 4,
+            "workers": [
+              {
+                "kind": 14,
+                "actorId": 900011,
+                "bodyId": 1,
+                "assignmentSequence": 4,
+                "age": 0
+              },
+              {
+                "kind": 18,
+                "actorId": 900012,
+                "bodyId": 2,
+                "assignmentSequence": 5,
+                "age": 0
+              }
+            ],
+            "motor": 1000000
+          },
+          {
+            "draw": 1,
+            "time": 10.900000000000013,
+            "worldTicket": 4,
+            "workers": [
+              {
+                "kind": 14,
+                "actorId": 900011,
+                "bodyId": 1,
+                "assignmentSequence": 4,
+                "age": 0
+              },
+              {
+                "kind": 18,
+                "actorId": 900012,
+                "bodyId": 2,
+                "assignmentSequence": 5,
+                "age": 0
+              }
+            ],
+            "motor": 1000000
+          }
+        ]
+      },
+      "retry": {
+        "sameCommandId": true,
+        "ticket": 9,
+        "preparedTicket": 8,
+        "draw": 5,
+        "nativeIds": [
+          119,
+          120,
+          121
+        ],
+        "entityId": "structure-1000003"
+      },
+      "homeObservedAt": 24.05000000000002,
+      "homeObservedDraw": 92,
+      "returnedToMenu": true,
+      "disposeAcknowledgements": {
+        "beforeExit": 1,
+        "afterExit": 2
+      },
+      "errors": 0
+    }
+  ]
+}

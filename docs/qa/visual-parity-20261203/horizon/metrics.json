@@ -1,0 +1,182 @@
+{
+  "metric": "mean absolute RGB8 channel error against the aligned WebGL capture; order before, after",
+  "result": {
+    "gran-canon-day": {
+      "files": [
+        "scenes/gran-canon-gl-day",
+        "canyon/gran-canon-gpu-day",
+        "horizon/gran-canon-gpu-day"
+      ],
+      "regions": {
+        "horizon": [
+          640,
+          0,
+          180,
+          65
+        ],
+        "whole": [
+          0,
+          0,
+          832,
+          512
+        ]
+      },
+      "stats": {
+        "horizon": [
+          64.6868,
+          21.0946
+        ],
+        "whole": [
+          18.6685,
+          15.1676
+        ]
+      },
+      "horizon": {
+        "region": {
+          "cx": -1,
+          "cz": 3,
+          "range": 2,
+          "bounds": [
+            -168,
+            24,
+            72,
+            264
+          ]
+        },
+        "revision": 11,
+        "pending": false,
+        "failed": null
+      }
+    },
+    "gran-canon-twilight": {
+      "files": [
+        "scenes/gran-canon-gl-twilight",
+        "canyon/gran-canon-gpu-twilight",
+        "horizon/gran-canon-gpu-twilight"
+      ],
+      "regions": {
+        "horizon": [
+          640,
+          0,
+          180,
+          65
+        ],
+        "whole": [
+          0,
+          0,
+          832,
+          512
+        ]
+      },
+      "stats": {
+        "horizon": [
+          45.9362,
+          11.8744
+        ],
+        "whole": [
+          12.0781,
+          9.9518
+        ]
+      },
+      "horizon": {
+        "region": {
+          "cx": -1,
+          "cz": 3,
+          "range": 2,
+          "bounds": [
+            -168,
+            24,
+            72,
+            264
+          ]
+        },
+        "revision": 11,
+        "pending": false,
+        "failed": null
+      }
+    },
+    "gran-canon-night": {
+      "files": [
+        "scenes/gran-canon-gl-night",
+        "canyon/gran-canon-gpu-night",
+        "horizon/gran-canon-gpu-night"
+      ],
+      "regions": {
+        "horizon": [
+          640,
+          0,
+          180,
+          65
+        ],
+        "whole": [
+          0,
+          0,
+          832,
+          512
+        ]
+      },
+      "stats": {
+        "horizon": [
+          37.2437,
+          8.078
+        ],
+        "whole": [
+          6.9155,
+          4.8974
+        ]
+      },
+      "horizon": {
+        "region": {
+          "cx": -1,
+          "cz": 3,
+          "range": 2,
+          "bounds": [
+            -168,
+            24,
+            72,
+            264
+          ]
+        },
+        "revision": 11,
+        "pending": false,
+        "failed": null
+      }
+    },
+    "desierto-day": {
+      "files": [
+        "scenes/desierto-gl-day",
+        "scenes/desierto-gpu-day-art",
+        "horizon/desierto-gpu-day"
+      ],
+      "regions": {
+        "whole": [
+          0,
+          0,
+          832,
+          512
+        ]
+      },
+      "stats": {
+        "whole": [
+          19.8083,
+          10.3519
+        ]
+      },
+      "horizon": {
+        "region": {
+          "cx": 0,
+          "cz": 0,
+          "bounds": [
+            -72,
+            -72,
+            120,
+            72
+          ]
+        },
+        "revision": 3,
+        "pending": false,
+        "failed": null
+      }
+    }
+  }
+}

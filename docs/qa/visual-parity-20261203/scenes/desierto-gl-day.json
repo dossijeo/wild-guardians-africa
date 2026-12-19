@@ -1,0 +1,41 @@
+{
+  "save": ".cache/home-gate-removal/shared-home-task-save.json",
+  "sha256": "35c72d55c4ffaa4a6cb81b3d13d915df3db2bf39215f09aec159095f3de4d45d",
+  "pose": {
+    "position": [
+      76,
+      39.44037437438965,
+      37
+    ],
+    "target": [
+      60,
+      20.44037437438965,
+      0
+    ],
+    "y": 17.44037437438965,
+    "biome": "desierto",
+    "quality": "media",
+    "clock": 100,
+    "elapsed": 10.900000000000013,
+    "pauses": [
+      "visual-comparison"
+    ],
+    "backend": "gl"
+  },
+  "state": {
+    "position": [
+      76,
+      39.44037437438965,
+      37
+    ],
+    "target": [
+      60,
+      20.44037437438965,
+      0
+    ],
+    "time": 100,
+    "elapsed": 10.900000000000013,
+    "quality": "media"
+  },
+  "errors": []
+}

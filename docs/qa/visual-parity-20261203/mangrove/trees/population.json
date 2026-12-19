@@ -1,0 +1,120 @@
+[
+  {
+    "biome": "manglares",
+    "save": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+    "eye": [
+      76,
+      25.319999933242798,
+      37
+    ],
+    "slots": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "regions": 170,
+    "reference": 677,
+    "replica": 677,
+    "gl": "4f87b00ea6f4e125e60024b194ddb4754eb5e7a828a8acb55469353f79a6e442",
+    "gpu": "4f87b00ea6f4e125e60024b194ddb4754eb5e7a828a8acb55469353f79a6e442"
+  },
+  {
+    "biome": "sabana",
+    "save": "3fe4fed72fb4ddc06975ea194a22859cd70294696f2ab3a1a72967ea799c2cc2",
+    "eye": [
+      76,
+      28.668869972229004,
+      37
+    ],
+    "slots": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "regions": 170,
+    "reference": 1090,
+    "replica": 1090,
+    "gl": "b2bc2740a94f300f94dade34a3eaf309883deaac501d547850f7e0adf53842ec",
+    "gpu": "b2bc2740a94f300f94dade34a3eaf309883deaac501d547850f7e0adf53842ec"
+  },
+  {
+    "biome": "volcanes",
+    "save": "a2afd47a3bccf51503135600e2fd214395d23b6bf71b9a10aab4648f87a0c4ba",
+    "eye": [
+      76,
+      28.668869972229004,
+      37
+    ],
+    "slots": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "regions": 170,
+    "reference": 776,
+    "replica": 776,
+    "gl": "b5c5e3c9d904e2e29a032228a3e855062c8b0c1390d04b5ef65607cd6a0fb709",
+    "gpu": "b5c5e3c9d904e2e29a032228a3e855062c8b0c1390d04b5ef65607cd6a0fb709"
+  },
+  {
+    "biome": "gran-rio",
+    "save": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+    "eye": [
+      76,
+      28.668869972229004,
+      37
+    ],
+    "slots": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "regions": 170,
+    "reference": 1265,
+    "replica": 1265,
+    "gl": "acb1a417cee8957697f1740f8c1d86f7ed08f8d78aa2315b7ff748b4b2d8fcf6",
+    "gpu": "acb1a417cee8957697f1740f8c1d86f7ed08f8d78aa2315b7ff748b4b2d8fcf6"
+  },
+  {
+    "biome": "gran-canon",
+    "save": "21e1413aab9087fee26d36ab9d2df74c469fbb15d586f5339ddd2cd31723fdf2",
+    "eye": [
+      -27.935836791992188,
+      24.359999895095825,
+      115
+    ],
+    "slots": [
+      0,
+      1
+    ],
+    "regions": 168,
+    "reference": 2,
+    "replica": 2,
+    "gl": "2b81efaee2444e6859a7c42bbd3c90037a2d9ea1219b26675d19908a53fdc66a",
+    "gpu": "2b81efaee2444e6859a7c42bbd3c90037a2d9ea1219b26675d19908a53fdc66a"
+  },
+  {
+    "biome": "desierto",
+    "save": "35c72d55c4ffaa4a6cb81b3d13d915df3db2bf39215f09aec159095f3de4d45d",
+    "eye": [
+      76,
+      39.44037437438965,
+      37
+    ],
+    "slots": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "regions": 170,
+    "reference": 299,
+    "replica": 299,
+    "gl": "f6b9e5dda61428756a8488d83c666b43ab51d26b1cf89b133badb74e5e97688a",
+    "gpu": "f6b9e5dda61428756a8488d83c666b43ab51d26b1cf89b133badb74e5e97688a"
+  }
+]

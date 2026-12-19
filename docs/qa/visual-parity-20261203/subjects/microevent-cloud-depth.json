@@ -1,0 +1,120 @@
+{
+  "scene": "Desierto, Continue, medium, selected raincloud at age 0.75. Same instance payload and real submitted camera. Pixels sampled on the original 832 × 512 framebuffer.",
+  "pose": {
+    "focus": [
+      -16,
+      20.44037437438965,
+      13.2
+    ],
+    "eye": [
+      -8,
+      23.94037437438965,
+      27.2
+    ],
+    "groundY": 17.44037437438965,
+    "entity": "plant-1000001",
+    "time": 100,
+    "elapsed": 10.900000000000013,
+    "renderer": "gpu"
+  },
+  "instances": {
+    "hash": "001c4a2bc3feb847baa1f3b6ff9c045f4a37283b0be2804eedf2ca951bcdea94",
+    "count": 33,
+    "light": 1,
+    "origin": [
+      -16,
+      21.44037437438965,
+      13.2
+    ]
+  },
+  "draw": {
+    "sent": 46,
+    "active": 46,
+    "seq": 47,
+    "last": 47
+  },
+  "controls": [
+    {
+      "name": "base",
+      "draw": {
+        "sent": 47,
+        "active": 47,
+        "seq": 50,
+        "last": 50
+      },
+      "visibleFadeMeshes": 24
+    },
+    {
+      "name": "sorted",
+      "draw": {
+        "sent": 48,
+        "active": 48,
+        "seq": 57,
+        "last": 57
+      },
+      "visibleFadeMeshes": 24
+    },
+    {
+      "name": "base2",
+      "draw": {
+        "sent": 49,
+        "active": 49,
+        "seq": 66,
+        "last": 66
+      },
+      "visibleFadeMeshes": 24
+    },
+    {
+      "name": "hideFade",
+      "draw": {
+        "sent": 50,
+        "active": 50,
+        "seq": 76,
+        "last": 76
+      },
+      "visibleFadeMeshes": 24
+    },
+    {
+      "name": "sorted2",
+      "draw": {
+        "sent": 51,
+        "active": 51,
+        "seq": 85,
+        "last": 85
+      },
+      "visibleFadeMeshes": 24
+    },
+    {
+      "name": "depthNear",
+      "draw": {
+        "sent": 52,
+        "active": 52,
+        "seq": 93,
+        "last": 93
+      },
+      "visibleFadeMeshes": 24
+    },
+    {
+      "name": "nearHidden",
+      "draw": {
+        "sent": 53,
+        "active": 53,
+        "seq": 101,
+        "last": 101
+      },
+      "visibleFadeMeshes": 24
+    }
+  ],
+  "opaqueWebGLPixels": 22238,
+  "meanOpaqueRgbError": {
+    "previous": 2.372530503342625,
+    "product": 0.396183709566209
+  },
+  "pixelsChangedBySortOver12": 470,
+  "matchReferenceExactly": 470,
+  "repeatable": 449,
+  "matchHiddenFade": 470,
+  "matchProductReferenceWithinOne": 470,
+  "undergroundSpriteMatchesHiddenWithinOne": 469,
+  "undergroundVsHiddenMean": 0.09787234042553193
+}

@@ -1,0 +1,181 @@
+{
+  "date": "2026-12-06",
+  "revision": "3368f4f1fa457ae1585f29c86bf7e8f653beae8f",
+  "environment": "NVIDIA WebGPU, Edge headless, producción Worker con admisión nativa. Continuar desde el guardado con la compra ya aplicada. El arnés orienta la cámara al norte con el reloj de entrada retenido y reanuda el reloj de juego para toda la incursión. Validación funcional.",
+  "fixtureSha256": "a56e44f450c86676cc8c1855a9943675a0524d2b4b8022fa6403424c3c121ad7",
+  "harnessSha256": "a9ce7485036338915eefd05dd00da4432fb37bffa615b28050a8049e9fac541e",
+  "launcherSha256": "dc71eb3f8e396079e2ebc4254059709336090f80be8b0be917aa1d7c1a452286",
+  "rawSha256": "7c25d7434b5e9b10d6660f9ebbe2822f42d4a5fe042048e831669a6b58c9198d",
+  "oldProbe": "native-fixed-adobe-day-flight-20261203.json",
+  "gate": {
+    "id": "structure-1000001",
+    "material": "adobe",
+    "x": -14,
+    "z": 8.2
+  },
+  "farm": [
+    {
+      "at": 10,
+      "bodyId": 1,
+      "position": [
+        -14,
+        11.799999999999999
+      ],
+      "relativeTime": 0,
+      "sequence": 15
+    },
+    {
+      "at": 15.099999904632568,
+      "bodyId": 1,
+      "position": [
+        -14,
+        6.292000102996823
+      ],
+      "relativeTime": 5.099999904632568,
+      "sequence": 44
+    }
+  ],
+  "home": [
+    {
+      "at": 15.19999999999989,
+      "bodyId": 1,
+      "position": [
+        -14,
+        6.292000000000116
+      ],
+      "relativeTime": 0,
+      "sequence": 46
+    },
+    {
+      "at": 17.66166658401478,
+      "bodyId": 1,
+      "position": [
+        -14,
+        11.80000019836414
+      ],
+      "relativeTime": 2.4616665840148926,
+      "sequence": 53
+    }
+  ],
+  "animal": {
+    "bodyId": 2,
+    "crossingX": 60,
+    "clearanceAtCrossing": {
+      "radius": 1.1,
+      "outerEdge": -12.323454022407532,
+      "margin": 71.22345402240754
+    },
+    "minimumSweptDistance": 1.3221306800842285,
+    "submittedAcrossPlane": {
+      "reference": {
+        "version": 1,
+        "kind": 26,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "170564cb-2a36-49e1-83aa-90a340004118/1",
+          "nativeSession": 1,
+          "ticket": 10,
+          "effectiveTime": 21.44999999999995
+        },
+        "sourceControlSequence": 8,
+        "endTime": 97.48452505017364,
+        "purpose": "center",
+        "actorId": 1000002,
+        "bodyId": 2,
+        "targetId": 2,
+        "centerId": 2,
+        "requestSequence": 4,
+        "slot": 1,
+        "generation": 3,
+        "radius": 1.1,
+        "x": 30.690593304013973,
+        "z": 34.47956033584442,
+        "phase": 0,
+        "yaw": 0,
+        "targetX": -18.954998779296876,
+        "targetZ": 3.2,
+        "centerX": -18.954998779296876,
+        "centerZ": 3.2
+      },
+      "epoch": 21.44999999999995,
+      "executionEpoch": 23.449999999999978,
+      "relativeTime": 18.299999237060547,
+      "elapsed": 39.74999923706049,
+      "sequence": 166,
+      "clockElapsed": 41.75000000000093,
+      "position": [
+        60,
+        8.030713525701627
+      ]
+    },
+    "hits": [
+      {
+        "at": 104.65000000000052,
+        "target": "structure-2",
+        "hp": 580
+      },
+      {
+        "at": 109.30000000000025,
+        "target": "structure-2",
+        "hp": 560
+      },
+      {
+        "at": 116.34999999999985,
+        "target": "structure-2",
+        "hp": 540
+      },
+      {
+        "at": 122.6199999999995,
+        "target": "structure-2",
+        "hp": 520
+      }
+    ],
+    "retreat": {
+      "sequence": 537,
+      "at": 123.49999999999945,
+      "boundary": {
+        "version": 1,
+        "authorityEpoch": "170564cb-2a36-49e1-83aa-90a340004118/1",
+        "nativeSession": 1,
+        "ticket": 27,
+        "effectiveTime": 123.49999999999945
+      },
+      "programs": [
+        {
+          "kind": 26,
+          "purpose": "retreat",
+          "bodyId": 2,
+          "actorId": 1000002,
+          "sequence": 26,
+          "age": 0
+        }
+      ]
+    },
+    "goneAt": 178.03999999998422,
+    "raidEndedAt": 178.03999999998422,
+    "firstObservedAbsentFrame": {
+      "sequence": 807,
+      "at": 178.14999999998423,
+      "boundary": {
+        "version": 1,
+        "authorityEpoch": "170564cb-2a36-49e1-83aa-90a340004118/1",
+        "nativeSession": 1,
+        "ticket": 27,
+        "effectiveTime": 123.49999999999945
+      },
+      "programs": []
+    }
+  },
+  "terminal": {
+    "worker": {
+      "id": "worker-900011",
+      "status": "home",
+      "hits": 0
+    },
+    "dayClock": 268.34999999999013,
+    "centerHp": 520,
+    "drawDisposeAcknowledgements": 1,
+    "pageAndConsoleErrors": 0
+  },
+  "limits": "El cierre prolonga el recorrido norte previo, cuyo auditor exigía Idle aunque el turno había acabado. Solo se observa el acuse público de cierre del World Worker. Las marcas corresponden al reloj de simulación y no califican la cadencia ni la igualdad temporal entre ejecuciones."
+}

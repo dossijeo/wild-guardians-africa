@@ -1,0 +1,202 @@
+{
+  "baseline": "066cdf3671b453e3046e55f982180b80fd9b1e0f",
+  "scope": "Three paid Sabana 714 workers, acquired Idle22 stroll, Farm23 arrival and Task14. Cold public reload in Edge/NVIDIA with wildEngineWorldVersion:1 supplied to the archived input. Explicit GPU device destruction. The harness steps the Hosted clock with 50 ms inputs up to resume and 150 ms inputs through watering. No gate or raid. Shared motor claims are rejected in the protocol control.",
+  "deterministic": {
+    "cut": 34.34999999999964,
+    "resume": 34.44999999999965,
+    "members": [
+      {
+        "kind": 23,
+        "age": 0.8999999761581421,
+        "actor": 8
+      },
+      {
+        "kind": 14,
+        "age": 0.14999999105930328,
+        "actor": 10
+      },
+      {
+        "kind": 22,
+        "age": 1.7999999523162842,
+        "actor": 6
+      }
+    ],
+    "requiresAllThreeClocks": true,
+    "rejectsBeforeSubmit": true,
+    "rejectsStaleFarmPresentationCut": true,
+    "rejectsDuplicateGateOwners": true,
+    "originalWateringOnce": true,
+    "baselineMissingDescriptor": true
+  },
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "physical": {
+    "oldFrame": 70,
+    "holdId": 23,
+    "publicationFloor": 25,
+    "originalDrained": true,
+    "callbacksSettled": true,
+    "at": 34.59999999999966,
+    "firstReplacementFrame": 1,
+    "worldTicket": 6,
+    "clocks": [
+      {
+        "actor": 6,
+        "kind": "nativeStroll",
+        "ticket": 2,
+        "bodyId": 1,
+        "age": 0.25
+      },
+      {
+        "actor": 8,
+        "kind": "nativeFarmArrival",
+        "ticket": 4,
+        "bodyId": 2,
+        "age": 0.25
+      },
+      {
+        "actor": 10,
+        "kind": "nativeStart",
+        "ticket": 6,
+        "bodyId": 3,
+        "age": 0.25
+      }
+    ],
+    "picks": [
+      "worker-8",
+      "worker-10",
+      "worker-6"
+    ],
+    "positions": [
+      {
+        "actorId": "worker-8",
+        "atCut": {
+          "x": 61.242000000000246,
+          "z": 0
+        },
+        "afterResume": {
+          "x": 61.40400000000026,
+          "z": 0
+        }
+      },
+      {
+        "actorId": "worker-10",
+        "atCut": {
+          "x": 60,
+          "z": -0.10799999999998622
+        },
+        "afterResume": {
+          "x": 60,
+          "z": -0.27
+        }
+      },
+      {
+        "actorId": "worker-6",
+        "atCut": {
+          "x": 88,
+          "z": -0.21349359893845338
+        },
+        "afterResume": {
+          "x": 88,
+          "z": -0.3754935989384672
+        }
+      }
+    ],
+    "beforeActivation": true,
+    "resumed": {
+      "at": 34.74999999999967,
+      "frame": 9
+    },
+    "watering": {
+      "id": "event-8",
+      "type": "WaterSatisfied",
+      "workerId": "worker-10",
+      "targetId": "plant-3",
+      "simulationTime": 86.3500000000009,
+      "observedAt": 86.65000000000089,
+      "count": 1
+    },
+    "ledgerPreserved": true,
+    "balance": {
+      "n": "450",
+      "d": "1"
+    },
+    "replacementDrained": true,
+    "pageErrors": [],
+    "httpErrors": [],
+    "consoleDiagnostics": [
+      {
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:5298/favicon.ico"
+      },
+      {
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:5298/favicon.ico"
+      },
+      {
+        "text": "THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: Device was destroyed.\nReason: destroyed",
+        "url": "http://127.0.0.1:5298/.cache/flee-mixed/vite-menu-phase-cuts/deps/chunk-4LGQLZ6N.js?v=108c2005"
+      }
+    ]
+  },
+  "initialPass": {
+    "raw": "native-savanna-farm23-task14-idle22-terminal-20261201-extended.json",
+    "sha256": "94ba9055c28de357e016ff9f884ee80d374e75237039b97cfd875a451be7df48",
+    "result": "The replacement submitted the three clocks. The original framing excluded worker-6 from the pick trials. The completed pass increases the camera distance to cover the village and farm."
+  },
+  "remainingCut": {
+    "at": 73.95000000000297,
+    "workers": [
+      [
+        "worker-6",
+        "native-idle"
+      ],
+      [
+        "worker-8",
+        "native-farm-arrival"
+      ],
+      [
+        "worker-10",
+        "native-action"
+      ]
+    ],
+    "terminal": true,
+    "recoveryDescriptor": null,
+    "sha256": "f082cea35370cbb159a5b48df5decabd9c65a7142d38c3081da32f100ba51067"
+  },
+  "regression": {
+    "passed": 395,
+    "failed": 0,
+    "skipped": 0,
+    "originalSelection": {
+      "passed": 387,
+      "failed": 8,
+      "sha256": "612580ccc9108e93a1987a537e44e70c5925b06d1cb4af03d2e53332634c274a"
+    },
+    "originalFarmOracleBeforeChange": {
+      "passed": 33,
+      "failed": 8,
+      "sha256": "cb5ed22b4c456f8c4ff36e1e4ddc2152dc7da0cd2b7a6ed8c269118efdc2c351"
+    },
+    "correctedFarmOracle": {
+      "passed": 41,
+      "sha256": "10731b897f817894b7b9e22b998692d12f2523bdbf747389319ecebe72462f9f",
+      "basePendingCasesVerified": 8,
+      "baseSha256": "b9fe23ed1c2b48b29f9d153be8215e5089ab15d88921a2e3579e6ab70c483480"
+    }
+  },
+  "productionBuild": {
+    "modules": 760,
+    "seconds": 95,
+    "sha256": "373672ebaf3089a3b632027ea316d4a8e5c129f786e776abb68449473ca01369"
+  },
+  "evidence": {
+    "raw": "native-savanna-farm23-task14-idle22-terminal-20261201-wide-extended.json",
+    "rawSha256": "271c6af2632f3749757ed379d50115b2c4d7356203fb11ec7a438cdf4b5376fe",
+    "saveSha256": "4014dc987a63412bd716ea0e2efc898e7b976bc0a4e9b51bd860a32fa89da0e0",
+    "harnessSha256": "eaf82ad2537076ce7d70e69143fb307d4d65a87be33173e3979221d45fc85f47",
+    "baselineTapSha256": "18627f0a66f8fb9dfd3570571583ac2f2e3d84a1cba9b7a873d831c7ff93ebe4"
+  }
+}

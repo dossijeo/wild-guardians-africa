@@ -1,0 +1,97 @@
+{
+  "command": "node tools/guardian/audit-astra-motion.mjs --worker-world",
+  "fixture": "manglares712-civil-farm-palisade.json.gz",
+  "held": {
+    "workerStatus": "arriving",
+    "workers": {
+      "ready": 1,
+      "native": 1,
+      "observedGates": [
+        {
+          "id": "structure-5",
+          "at": 0.7000000000000004,
+          "opening": 0.16881702840328217
+        }
+      ]
+    },
+    "wallCount": 1,
+    "gate": 0.1688170290780842,
+    "draw": {
+      "revision": 651,
+      "generation": 105,
+      "elapsed": 0.7000000000000004,
+      "epoch": 0.7000000000000004,
+      "sequence": null
+    },
+    "motion": {
+      "revision": 510,
+      "generation": 105,
+      "elapsed": 0.7000000000000004,
+      "epoch": 0,
+      "sequence": 1
+    },
+    "observedBindings": 10,
+    "vendor": "nvidia",
+    "gpuErrors": 0
+  },
+  "moving": {
+    "workerStatus": "arriving",
+    "workers": {
+      "ready": 1,
+      "native": 1,
+      "observedGates": [
+        {
+          "id": "structure-5",
+          "at": 1.7562600097656254,
+          "opening": 1
+        }
+      ]
+    },
+    "wallCount": 1,
+    "gate": 1,
+    "draw": {
+      "revision": 683,
+      "generation": 111,
+      "elapsed": 0.7000000000000004,
+      "epoch": 0.7000000000000004,
+      "sequence": null
+    },
+    "motion": {
+      "revision": 542,
+      "generation": 111,
+      "elapsed": 1.7319201660156254,
+      "epoch": 0,
+      "sequence": 2
+    },
+    "observedBindings": 10,
+    "vendor": "nvidia",
+    "gpuErrors": 0
+  },
+  "final": {
+    "workerStatus": "idle",
+    "workers": {
+      "ready": 1,
+      "native": 0
+    },
+    "wallCount": 1,
+    "gate": 0,
+    "draw": {
+      "revision": 1926,
+      "generation": 381,
+      "elapsed": 43.0000000000009,
+      "epoch": 0.7000000000000004,
+      "sequence": null
+    },
+    "motion": {
+      "revision": 1785,
+      "generation": 381,
+      "elapsed": 43.0000000000009,
+      "epoch": 0,
+      "sequence": 18
+    },
+    "observedBindings": 0,
+    "vendor": "nvidia",
+    "gpuErrors": 0
+  },
+  "errors": []
+}

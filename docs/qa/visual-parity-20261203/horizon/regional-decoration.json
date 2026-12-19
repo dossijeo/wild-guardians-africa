@@ -1,0 +1,589 @@
+{
+  "scope": "Same Continue save and fixed camera/clock for each three-way comparison, medium quality, 832x512. Baseline already includes regional fog. Each ordinary WebGPU sample has two distinct submitted frames with matching clock/camera and settled tree region. Rows Sabana, Gran Rio, Volcanes; columns WebGL, previous WebGPU, integrated WebGPU.",
+  "geometry": "Counts of visible regional decoration instances (slots 7–16) before frustum clipping and triangles from the index count per instance. Both samples match WebGL slot, ID and index count. Counts describe selected geometry, not frame time.",
+  "metrics": "MAE in RGB8; changed subset requires mean absolute change above 12 between the two WebGPU series. The stable subset further requires both repeated frames for every renderer/variant to agree within two levels in every channel.",
+  "rows": [
+    {
+      "biome": "sabana",
+      "phase": "day",
+      "variant": "regional-decor",
+      "saveSha256": "3fe4fed72fb4ddc06975ea194a22859cd70294696f2ab3a1a72967ea799c2cc2",
+      "camera": [
+        76,
+        28.668869972229004,
+        37
+      ],
+      "target": [
+        60,
+        9.668869972229004,
+        0
+      ],
+      "time": 100,
+      "elapsed": 612.8999999999783,
+      "viewport": [
+        832,
+        512
+      ],
+      "populations": [
+        {
+          "total": 843,
+          "only": 0,
+          "missing": 0,
+          "otherLod": 0,
+          "triangles": 750964,
+          "draw": [
+            null,
+            null
+          ],
+          "eye": [
+            76,
+            28.668869972229004,
+            37
+          ],
+          "look": [
+            60,
+            9.668869972229004,
+            0
+          ]
+        },
+        {
+          "total": 4994,
+          "only": 4151,
+          "missing": 0,
+          "otherLod": 842,
+          "triangles": 23087934,
+          "draw": [
+            {
+              "seq": 260,
+              "cam": 48,
+              "clock": 612.8999999999783
+            },
+            {
+              "seq": 264,
+              "cam": 50,
+              "clock": 612.8999999999783
+            }
+          ],
+          "trees": {
+            "wanted": 170,
+            "offered": 170
+          },
+          "eye": [
+            76,
+            28.668869972229004,
+            37
+          ],
+          "look": [
+            60,
+            9.668869972229004,
+            0
+          ]
+        },
+        {
+          "total": 843,
+          "only": 0,
+          "missing": 0,
+          "otherLod": 0,
+          "triangles": 750964,
+          "draw": [
+            {
+              "seq": 257,
+              "cam": 49,
+              "clock": 612.8999999999783
+            },
+            {
+              "seq": 262,
+              "cam": 51,
+              "clock": 612.8999999999783
+            }
+          ],
+          "trees": {
+            "wanted": 170,
+            "offered": 170
+          },
+          "eye": [
+            76,
+            28.668869972229004,
+            37
+          ],
+          "look": [
+            60,
+            9.668869972229004,
+            0
+          ]
+        }
+      ],
+      "totals": {
+        "whole": {
+          "pixels": 425984,
+          "before": 7.0095,
+          "after": 2.6691,
+          "improved": 42441,
+          "beforeWithin2": 317184,
+          "afterWithin2": 343192
+        },
+        "changed": {
+          "pixels": 37839,
+          "before": 52.6964,
+          "after": 4.536,
+          "improved": 36751,
+          "beforeWithin2": 3,
+          "afterWithin2": 23734
+        },
+        "repeatStableChanged": {
+          "pixels": 37829,
+          "before": 52.7032,
+          "after": 4.5349,
+          "improved": 36743,
+          "beforeWithin2": 3,
+          "afterWithin2": 23734
+        }
+      }
+    },
+    {
+      "biome": "gran-rio",
+      "phase": "day",
+      "variant": "regional-decor",
+      "saveSha256": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+      "camera": [
+        76,
+        28.668869972229004,
+        37
+      ],
+      "target": [
+        60,
+        9.668869972229004,
+        0
+      ],
+      "time": 100,
+      "elapsed": 370.4999999999774,
+      "viewport": [
+        832,
+        512
+      ],
+      "populations": [
+        {
+          "total": 338,
+          "only": 0,
+          "missing": 0,
+          "otherLod": 0,
+          "triangles": 218577,
+          "draw": [
+            null,
+            null
+          ],
+          "eye": [
+            76,
+            28.668869972229004,
+            37
+          ],
+          "look": [
+            60,
+            9.668869972229004,
+            0
+          ]
+        },
+        {
+          "total": 1914,
+          "only": 1576,
+          "missing": 0,
+          "otherLod": 337,
+          "triangles": 6094895,
+          "draw": [
+            {
+              "seq": 245,
+              "cam": 47,
+              "clock": 370.4999999999774
+            },
+            {
+              "seq": 249,
+              "cam": 49,
+              "clock": 370.4999999999774
+            }
+          ],
+          "trees": {
+            "wanted": 170,
+            "offered": 170
+          },
+          "eye": [
+            76,
+            28.668869972229004,
+            37
+          ],
+          "look": [
+            60,
+            9.668869972229004,
+            0
+          ]
+        },
+        {
+          "total": 338,
+          "only": 0,
+          "missing": 0,
+          "otherLod": 0,
+          "triangles": 218577,
+          "draw": [
+            {
+              "seq": 251,
+              "cam": 48,
+              "clock": 370.4999999999774
+            },
+            {
+              "seq": 255,
+              "cam": 50,
+              "clock": 370.4999999999774
+            }
+          ],
+          "trees": {
+            "wanted": 170,
+            "offered": 170
+          },
+          "eye": [
+            76,
+            28.668869972229004,
+            37
+          ],
+          "look": [
+            60,
+            9.668869972229004,
+            0
+          ]
+        }
+      ],
+      "totals": {
+        "whole": {
+          "pixels": 425984,
+          "before": 4.7235,
+          "after": 3.2794,
+          "improved": 20035,
+          "beforeWithin2": 290426,
+          "afterWithin2": 303321
+        },
+        "changed": {
+          "pixels": 16718,
+          "before": 39.9121,
+          "after": 4.2864,
+          "improved": 16061,
+          "beforeWithin2": 2,
+          "afterWithin2": 10870
+        },
+        "repeatStableChanged": {
+          "pixels": 16718,
+          "before": 39.9121,
+          "after": 4.2864,
+          "improved": 16061,
+          "beforeWithin2": 2,
+          "afterWithin2": 10870
+        }
+      }
+    },
+    {
+      "biome": "volcanes",
+      "phase": "dusk",
+      "variant": "regional-decor",
+      "saveSha256": "a2afd47a3bccf51503135600e2fd214395d23b6bf71b9a10aab4648f87a0c4ba",
+      "camera": [
+        76,
+        28.668869972229004,
+        37
+      ],
+      "target": [
+        60,
+        9.668869972229004,
+        0
+      ],
+      "time": 300.3,
+      "elapsed": 370.4999999999774,
+      "viewport": [
+        832,
+        512
+      ],
+      "populations": [
+        {
+          "total": 682,
+          "only": 0,
+          "missing": 0,
+          "otherLod": 0,
+          "triangles": 301450,
+          "draw": [
+            null,
+            null
+          ],
+          "eye": [
+            76,
+            28.668869972229004,
+            37
+          ],
+          "look": [
+            60,
+            9.668869972229004,
+            0
+          ]
+        },
+        {
+          "total": 3849,
+          "only": 3167,
+          "missing": 0,
+          "otherLod": 680,
+          "triangles": 7235226,
+          "draw": [
+            {
+              "seq": 238,
+              "cam": 48,
+              "clock": 370.4999999999774
+            },
+            {
+              "seq": 243,
+              "cam": 50,
+              "clock": 370.4999999999774
+            }
+          ],
+          "trees": {
+            "wanted": 170,
+            "offered": 170
+          },
+          "eye": [
+            76,
+            28.668869972229004,
+            37
+          ],
+          "look": [
+            60,
+            9.668869972229004,
+            0
+          ]
+        },
+        {
+          "total": 682,
+          "only": 0,
+          "missing": 0,
+          "otherLod": 0,
+          "triangles": 301450,
+          "draw": [
+            {
+              "seq": 310,
+              "cam": 47,
+              "clock": 370.4999999999774
+            },
+            {
+              "seq": 314,
+              "cam": 49,
+              "clock": 370.4999999999774
+            }
+          ],
+          "trees": {
+            "wanted": 170,
+            "offered": 170
+          },
+          "eye": [
+            76,
+            28.668869972229004,
+            37
+          ],
+          "look": [
+            60,
+            9.668869972229004,
+            0
+          ]
+        }
+      ],
+      "totals": {
+        "whole": {
+          "pixels": 425984,
+          "before": 13.1333,
+          "after": 12.0466,
+          "improved": 39118,
+          "beforeWithin2": 64050,
+          "afterWithin2": 64898
+        },
+        "changed": {
+          "pixels": 34547,
+          "before": 23.8266,
+          "after": 11.2591,
+          "improved": 30058,
+          "beforeWithin2": 1,
+          "afterWithin2": 729
+        },
+        "repeatStableChanged": {
+          "pixels": 34543,
+          "before": 23.8256,
+          "after": 11.2593,
+          "improved": 30054,
+          "beforeWithin2": 1,
+          "afterWithin2": 729
+        }
+      }
+    }
+  ],
+  "cpu": {
+    "scope": "CPU geometry selection at the six saved daytime camera poses, over 3x3 central regions. Uses WebGL distance bins and WebGPU provider; no frustum, rasterization, visual rejection or pixel claim.",
+    "rows": [
+      {
+        "biome": "manglares",
+        "saveSha256": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+        "eye": [
+          76,
+          25.319999933242798,
+          37
+        ],
+        "slots": [
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16
+        ],
+        "source": 2195,
+        "webglExpected": 1059,
+        "webgpuPrepared": 1059,
+        "extra": 0,
+        "missing": 0,
+        "differentIndexCount": 0
+      },
+      {
+        "biome": "sabana",
+        "saveSha256": "3fe4fed72fb4ddc06975ea194a22859cd70294696f2ab3a1a72967ea799c2cc2",
+        "eye": [
+          76,
+          28.668869972229004,
+          37
+        ],
+        "slots": [
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16
+        ],
+        "source": 1647,
+        "webglExpected": 843,
+        "webgpuPrepared": 843,
+        "extra": 0,
+        "missing": 0,
+        "differentIndexCount": 0
+      },
+      {
+        "biome": "volcanes",
+        "saveSha256": "a2afd47a3bccf51503135600e2fd214395d23b6bf71b9a10aab4648f87a0c4ba",
+        "eye": [
+          76,
+          28.668869972229004,
+          37
+        ],
+        "slots": [
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16
+        ],
+        "source": 1282,
+        "webglExpected": 682,
+        "webgpuPrepared": 682,
+        "extra": 0,
+        "missing": 0,
+        "differentIndexCount": 0
+      },
+      {
+        "biome": "gran-rio",
+        "saveSha256": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+        "eye": [
+          76,
+          28.668869972229004,
+          37
+        ],
+        "slots": [
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16
+        ],
+        "source": 584,
+        "webglExpected": 338,
+        "webgpuPrepared": 338,
+        "extra": 0,
+        "missing": 0,
+        "differentIndexCount": 0
+      },
+      {
+        "biome": "gran-canon",
+        "saveSha256": "21e1413aab9087fee26d36ab9d2df74c469fbb15d586f5339ddd2cd31723fdf2",
+        "eye": [
+          -27.935836791992188,
+          24.359999895095825,
+          115
+        ],
+        "slots": [
+          2,
+          3,
+          4,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16
+        ],
+        "source": 468,
+        "webglExpected": 227,
+        "webgpuPrepared": 227,
+        "extra": 0,
+        "missing": 0,
+        "differentIndexCount": 0
+      },
+      {
+        "biome": "desierto",
+        "saveSha256": "35c72d55c4ffaa4a6cb81b3d13d915df3db2bf39215f09aec159095f3de4d45d",
+        "eye": [
+          76,
+          39.44037437438965,
+          37
+        ],
+        "slots": [
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16
+        ],
+        "source": 21,
+        "webglExpected": 9,
+        "webgpuPrepared": 9,
+        "extra": 0,
+        "missing": 0,
+        "differentIndexCount": 0
+      }
+    ]
+  }
+}

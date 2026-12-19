@@ -1,0 +1,221 @@
+{
+  "scope": "Pérdida de Draw durante el derrumbe automático de Zarzas con Idle21 congelado y Task14 pendiente",
+  "base": "cfe23efe9",
+  "input": {
+    "path": "tests/fixtures/desierto983-native-idle-solid-wall.json.gz",
+    "sha256": "f517c654c04ced5c7806258a8d93a0b7ca37d2178e884e0dba50e320c36e1922"
+  },
+  "binaries": [
+    {
+      "path": "src/world/wild-engine/spatial-savanna.wasm",
+      "sha256": "7c0fdc856f563af64aa1e30b73bfc62b41f4c669f24cc5126ca2b6e3d2e5d992"
+    },
+    {
+      "path": "public/wild-engine/spatial-threaded.wasm",
+      "sha256": "cb9df0a74d71ca7b7d2c830ad36aca2b56dffc2d6c43578f53252501ae5395ee"
+    },
+    {
+      "path": "public/wild-engine/spatial-threaded.mjs",
+      "sha256": "a5d300d5f601d2e9a306007974e1469c0c98dc2fde0063c43544fc9420d25b4a"
+    }
+  ],
+  "profile": {
+    "backend": "webgpu-worker",
+    "draw": "remoto",
+    "browser": "Edge",
+    "threads": 0
+  },
+  "nvidia": [
+    {
+      "loss": "READY retenido",
+      "adapter": "nvidia",
+      "recipe": {
+        "path": ".cache/a6-pending-wall-ruin/browser-frozen-ready-loss.mjs",
+        "sha256": "8d653913f229f199a2be61cec20ec3d6e5cd2fd1cb065b96b4c9d4e437297b6a"
+      },
+      "report": {
+        "path": ".cache/a6-pending-wall-ruin/frozen-ready-loss-browser.json",
+        "sha256": "6337cdeeff33b0567224920379aa82fde14cb5807983e9069de960e64b97fea8"
+      },
+      "task": {
+        "requestSequence": 5,
+        "requestedAt": 42.370000000000985,
+        "bodyId": 1,
+        "taskId": 1000000
+      },
+      "oldFrame": 159,
+      "firstReplacement": {
+        "holdId": 29,
+        "elapsed": 43.7400000000011,
+        "ticket": 4,
+        "bodyId": 1,
+        "idleAge": 0.019999999552965164
+      },
+      "ruin": {
+        "elapsed": 43.7500000000011,
+        "ticket": 7,
+        "triangles": 3175,
+        "replayedSeconds": 0.010000000000000002,
+        "abandonedTicket": 6
+      },
+      "successor": {
+        "taskId": 1000000,
+        "requestSequence": 5,
+        "bodyId": 1
+      },
+      "eventCount": 1,
+      "picking": {
+        "entityId": "structure-749",
+        "sequence": 395
+      },
+      "drain": {
+        "holdId": 29,
+        "frame": 32,
+        "boundary": {
+          "version": 1,
+          "authorityEpoch": "a4670a3d-ce89-4e0c-b5ba-f6adc48458c7/1",
+          "nativeSession": 1,
+          "ticket": 9,
+          "effectiveTime": 46.20000000000131
+        }
+      },
+      "checkpoint": {
+        "wallOwner": false,
+        "proxy": false
+      },
+      "persisted": {
+        "hp": 0,
+        "wallOwner": false,
+        "proxy": false
+      }
+    },
+    {
+      "loss": "GO adquirido antes del primer dibujo de ruina",
+      "adapter": "nvidia",
+      "recipe": {
+        "path": ".cache/a6-pending-wall-ruin/browser-frozen-go-loss.mjs",
+        "sha256": "e6ebb8b6bcaf0f0a3dace31595b1032a04e98af84e643e7d18f6d9c5f07522ba"
+      },
+      "report": {
+        "path": ".cache/a6-pending-wall-ruin/frozen-go-loss-browser.json",
+        "sha256": "3bdb93c4df59822418b6bc3bdf04bdda5713bda9c41f8f910b5a37952dacf68f"
+      },
+      "task": {
+        "requestSequence": 5,
+        "requestedAt": 42.370000000000985,
+        "bodyId": 1,
+        "taskId": 1000000
+      },
+      "oldFrame": 54,
+      "firstReplacement": {
+        "holdId": 32,
+        "elapsed": 43.7500000000011,
+        "ticket": 6,
+        "bodyId": 1,
+        "idleAge": 0.019999999552965164
+      },
+      "ruin": {
+        "elapsed": 43.7500000000011,
+        "ticket": 6,
+        "triangles": 3175,
+        "discardedOldSubmission": true
+      },
+      "successor": {
+        "taskId": 1000000,
+        "requestSequence": 5,
+        "bodyId": 1
+      },
+      "eventCount": 1,
+      "picking": {
+        "entityId": "structure-749",
+        "sequence": 254
+      },
+      "drain": {
+        "holdId": 32,
+        "frame": 28,
+        "boundary": {
+          "version": 1,
+          "authorityEpoch": "2412a9bd-e6b5-4c92-871f-3bf8b433f508/1",
+          "nativeSession": 1,
+          "ticket": 9,
+          "effectiveTime": 45.800000000001276
+        }
+      },
+      "checkpoint": {
+        "wallOwner": false,
+        "proxy": false
+      },
+      "persisted": {
+        "hp": 0,
+        "wallOwner": false,
+        "proxy": false
+      }
+    }
+  ],
+  "deterministic": {
+    "cuts": [
+      "READY",
+      "fence de mutación",
+      "tras GO"
+    ],
+    "focused": {
+      "path": ".cache/a6-pending-wall-ruin/recovery-focused-final.tap",
+      "sha256": "63f15522b95f2ad68a3d58c58ff30ef3fca4c005245cac0318a960aa3ff64bfc",
+      "passed": 3,
+      "failed": 0,
+      "skipped": 30
+    },
+    "regression": {
+      "path": ".cache/a6-pending-wall-ruin/recovery-regression.tap",
+      "sha256": "5b9c0f1d45fd13bbe14409e4dc5a8d56089f0392021846fe2b355752a4909ae4",
+      "passed": 138,
+      "failed": 0,
+      "skipped": 0
+    },
+    "installed": {
+      "path": ".cache/a6-pending-wall-ruin/recovery-installed.tap",
+      "sha256": "c25c0ec17385efa25cb2116cada0f232a23b1e9b0c71d5d4a5b9b42fe345d0e5",
+      "passed": 40,
+      "failed": 0,
+      "skipped": 0
+    },
+    "baseline": {
+      "path": ".cache/a6-pending-wall-ruin/recovery-installed-base.tap",
+      "sha256": "6c6e088295c89d6b09d400d55b2305b57ecebee017d1be0d2ea0fcd3828836d1",
+      "passed": 0,
+      "failed": 3,
+      "skipped": 30
+    },
+    "withoutGoProtection": {
+      "path": ".cache/a6-pending-wall-ruin/recovery-unprotected-go.tap",
+      "sha256": "1ee21d0859b98d39e9a67dd902f6f7fd440a6005e43cbc757869f2552c9f7417",
+      "passed": 0,
+      "failed": 1,
+      "skipped": 32
+    }
+  },
+  "build": {
+    "path": ".cache/a6-pending-wall-ruin/recovery-product-build.log",
+    "sha256": "1591209ba47a27a7d7bd79472addf028903f2dcec139a0a09d4be7241101eeb2"
+  },
+  "remaining": [
+    "Recuperación del origen Idle21 tras una aproximación fallida",
+    "Combinaciones de varias rutas civiles, portones e incursión",
+    "Aceptación de cadencia e infraestructura B/C/D"
+  ],
+  "beforeGoProtection": {
+    "path": ".cache/a6-pending-wall-ruin/frozen-go-loss-before-protection.json",
+    "sha256": "0c4207c29da7252ae5d155e67f4dcd6b1988057d27dcf9eb98082cccaf37e89d"
+  },
+  "packageValidation": {
+    "path": ".cache/a6-pending-wall-ruin/recovery-package.tap",
+    "sha256": "b682d597f8a79b9196cf505576ac6efbaa1ee0c59846bd072ec94738cc7bf220",
+    "files": 1251,
+    "bytes": 789411729,
+    "limits": {
+      "files": 1000,
+      "bytes": 500000000
+    },
+    "prior": "native-solid-wall-ruin-task14-loss-20261204.json"
+  }
+}

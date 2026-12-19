@@ -1,0 +1,50 @@
+{
+  "date": "2026-12-07",
+  "base": "7e31c18d868623cbcdd39b6a64f83faebb071a3b",
+  "scope": "Incursión diurna de facóquero en Desierto con un trabajador en Farm23, objetivo centro y vano fijo. La frontera de nacimiento permite confirmar Stop24 y Home18 en la pose que había al nacer la incursión. Solo retiene el avance para adquirir la aproximación si el planificador nativo admite el corredor con Home18 presente.",
+  "previousCut": "native-fixed-adobe-stop24-determinism-cut-20261206.json",
+  "viteWorkerBuild": { "emittedInMemory": 46, "entryChunks": 1 },
+  "cpu": {
+    "gateAdditionPassed": 18,
+    "materials": ["adobe", "piedra"],
+    "heldReadyDrawTurns": 65,
+    "observations": ["misma hora y pose de Home18", "un solo Stop24 adquirido", "mismo blanco y permiso de paso por el vano", "cuatro impactos y fin de incursión con las mismas horas al recargar"],
+    "loss": {
+      "adapter": "Host de producción con cola GPU determinista",
+      "cuts": ["Stop24 pendiente", "Home18 pendiente", "Approach26 pendiente"],
+      "orders": ["durante un avance", "entre avances", "tras retirar el preparador entre avances"],
+      "fixedAdobePassed": 9,
+      "fixedAdobeHarnessSha256": "c9f6f3855c0999c98f5f43fe24858b9df4f34465cf8f51be4c17410eec42ef77",
+      "originalDesertPassed": 9
+    }
+  },
+  "nvidiaInstalled": {
+    "rawSha256": "b3b5b4efef85af9a59d0ff9de61e16d212b89032fea360d79dac193a2b0aa89d",
+    "harnessSha256": "d72d5e4c1715a80ca6552e207187a4a1e254dafdf21e5ccc638e246d8cf621a1",
+    "readyTicket": 3,
+    "readyHeldAt": 13.399999999999928,
+    "recoveryHold": 50,
+    "publicationFloor": 99,
+    "firstReplacement": { "frame": 1, "at": 13.399999999999928, "farmBody": 1 },
+    "resumedHome": { "frame": 4, "at": 13.399999999999928, "body": 1, "age": 0 },
+    "approach": { "frame": 11, "at": 16.999999999999886, "body": 2, "age": 0 },
+    "replacementDrainedFromMenu": true,
+    "errors": 0,
+    "scope": "Continuar con Adobe, pérdida de dispositivo tras preparar Stop24 y cierre durante la primera aproximación confirmada."
+  },
+  "nvidiaExtended": {
+    "rawSha256": "182a1b451e7f9cdb19edecc129397b15315faee57d4c809dc33f74883ff11fd7",
+    "readyHeldAt": 13.399999999999928,
+    "firstReplacement": { "frame": 1, "at": 13.399999999999928, "farmBody": 1, "farmAge": 3.3999998569488525 },
+    "resumedHome": { "frame": 5, "at": 13.399999999999928, "body": 1, "age": 0 },
+    "approach": { "frame": 12, "at": 17.19999999999989, "body": 2, "age": 0 },
+    "laterCut": {
+      "at": 96.050000000001,
+      "publication": 2143,
+      "recoveryCheckpointCandidate": 2081,
+      "journalEntries": 127,
+      "error": "Native resource preparation timed out",
+      "scope": "El timeout se produjo más tarde, después de dibujar Approach26 y antes del primer impacto observado. El recibo ubica la presión de publicación, sin atribuir la espera a un paquete ni a un propietario."
+    }
+  }
+}

@@ -1,0 +1,209 @@
+{
+  "date": "2026-12-07",
+  "base": "c81cdb16dd8943273c91b36c056fc6712ffe67bf",
+  "scenario": "Desierto 712 first-night closed paid gate. The QA checkpoint was captured after the real kind4 mutation during Strike27 and seeded into the save repository. NVIDIA loaded that slot through Continuar on the ordinary WebGPU Worker profile. The second checkpoint was captured through the running authority and validated by prepareWorkerCheckpoint.",
+  "profile": {
+    "backend": "webgpu-worker",
+    "nativeWorkerLifecycle": true,
+    "remoteDraw": true,
+    "adapter": "nvidia",
+    "simulationWasm": "standalone"
+  },
+  "sha256": {
+    "hardware": "855950734b3d60b58fd26b3abf0cef05e08004c9e445372f8c68f7bacd26516f",
+    "harness": "0295826ea46d82a9ee65b93eac0193ad9027df057b29ca5bb8108a63c90be8b2",
+    "save": "863b695bafacf9df8945e8ca4ecf77d21a93c1f172001004bc8e42ef32bcee1e",
+    "standalone": "cc1bd2d990246d4671971941d9c5a6722dcea3a6cbee3197ff754b2253e51ba2",
+    "pthread": "2eeba19bce769c5564936bff746e1766151cd1b46f97425400c014e1403190cf",
+    "loader": "c4a9499fdbf6d135a3c8197734c46246fe02cb9f1df69e27f8658dacdd44d756"
+  },
+  "cpu": {
+    "regression": {
+      "tests": 84,
+      "pass": 84,
+      "fail": 0,
+      "skipped": 0
+    },
+    "expiredStrikeReload": [
+      "Sabana during the held protected strike",
+      "Desierto during the acquired protected strike"
+    ],
+    "before": "The installed authority rejected the Desierto save at 423 after the kind4 mutation with 3.9416668243711683 s on attack-25.",
+    "rejectedMarkers": [
+      "another attack id",
+      "future expiry",
+      "a still present polygon"
+    ],
+    "packaging": "Standalone and pthread builds plus WebGPU Worker Vite bundle. Both WASM files and pthread loader verified against the candidates."
+  },
+  "firstDraw": {
+    "sequence": 41,
+    "clockElapsed": 426.2499999999788,
+    "presentationElapsed": 426.2499694824219,
+    "worldBoundary": {
+      "version": 1,
+      "authorityEpoch": "99ea7571-0d6c-49f9-8613-2916da1fcc2c/1",
+      "nativeSession": 1,
+      "ticket": 3,
+      "effectiveTime": 426.2499999999788
+    },
+    "bindings": [
+      {
+        "nativeAnimalCrop": {
+          "version": 1,
+          "kind": 27,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "99ea7571-0d6c-49f9-8613-2916da1fcc2c/1",
+            "nativeSession": 1,
+            "ticket": 2,
+            "effectiveTime": 422.99999999998175
+          },
+          "sourceControlSequence": 4,
+          "endTime": 426.9416668243529,
+          "restore": {
+            "attackId": 25,
+            "clip": 3,
+            "duration": 4.541666824370623,
+            "remaining": 3.9416668243711683,
+            "requestedAt": 422.99999999998175
+          },
+          "clip": 3,
+          "duration": 4.541666824370623,
+          "actorId": 18,
+          "bodyId": 1,
+          "targetId": 3,
+          "centerId": 2,
+          "requestSequence": 4,
+          "radius": 1.1,
+          "x": 97.11923217773438,
+          "z": -4.473104953765869,
+          "phase": 51.680396402981465,
+          "yaw": 2.5017495777021943,
+          "targetX": 99,
+          "targetZ": -7,
+          "centerX": 95,
+          "centerZ": 0
+        },
+        "relativeTime": 0,
+        "semantic": "relative",
+        "epoch": 422.99999999998175,
+        "executionEpoch": 426.2499999999788,
+        "elapsed": 422.99999999998175
+      }
+    ]
+  },
+  "firstClipAge": 0.6000000238418579,
+  "resave": {
+    "saved": true,
+    "elapsed": 426.29999999997875,
+    "attackId": "attack-25",
+    "spells": [],
+    "cut": {
+      "version": 1,
+      "actorId": 18,
+      "attackId": 25,
+      "bodyId": 1,
+      "targetId": 3,
+      "strikeStartedAt": 422.3999999999823,
+      "expiredAt": 422.99999999998175,
+      "spell": {
+        "id": "spell-19",
+        "kind": "shield",
+        "x": 99,
+        "z": -7,
+        "radius": 1.95,
+        "remaining": 0
+      },
+      "polygonId": 10
+    },
+    "polygons": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ]
+  },
+  "outcome": {
+    "id": "event-27",
+    "type": "AnimalLogicalMiss",
+    "attackId": "attack-25",
+    "targetId": "plant-3",
+    "species": "warthog",
+    "reason": "shield-expired",
+    "simulationTime": 430.1999999999752
+  },
+  "successor": {
+    "sequence": 81,
+    "clockElapsed": 432.14999999997343,
+    "presentationElapsed": 431.2166442871094,
+    "worldBoundary": {
+      "version": 1,
+      "authorityEpoch": "99ea7571-0d6c-49f9-8613-2916da1fcc2c/1",
+      "nativeSession": 1,
+      "ticket": 5,
+      "effectiveTime": 432.0499999999735
+    },
+    "bindings": [
+      {
+        "nativeAnimalCrop": {
+          "version": 1,
+          "kind": 26,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "99ea7571-0d6c-49f9-8613-2916da1fcc2c/1",
+            "nativeSession": 1,
+            "ticket": 4,
+            "effectiveTime": 430.24999999997516
+          },
+          "sourceControlSequence": 7,
+          "endTime": 431.21666651466,
+          "actorId": 18,
+          "bodyId": 1,
+          "targetId": 3,
+          "centerId": 2,
+          "requestSequence": 7,
+          "slot": 0,
+          "generation": 3,
+          "radius": 1.1,
+          "x": 97.11923217773438,
+          "z": -4.473104953765869,
+          "phase": 51.680396402981465,
+          "yaw": 2.5017495777021943,
+          "targetX": 99,
+          "targetZ": -7,
+          "centerX": 95,
+          "centerZ": 0
+        },
+        "relativeTime": 0,
+        "semantic": "relative",
+        "epoch": 430.24999999997516,
+        "executionEpoch": 432.0499999999735,
+        "elapsed": 430.24999999997516
+      }
+    ]
+  },
+  "paidGate": {
+    "hp": 60,
+    "opening": 0,
+    "status": "intact"
+  },
+  "pending": {
+    "readyRequest": {
+      "accepted": false,
+      "error": "Native production is held by a world mutation",
+      "ticket": 8,
+      "at": 422.99999999998175,
+      "phase": "proposal",
+      "retained": true,
+      "routeEffects": 0
+    },
+    "receiptSha256": "e10aabad58a3ac42da5d96fccd99ac2da69d6ddc92bb8b891a38214c3bb9e6d6",
+    "scope": "The request for replacement while kind4 READY is outstanding was rejected. No terminal Draw loss was injected in this check."
+  }
+}

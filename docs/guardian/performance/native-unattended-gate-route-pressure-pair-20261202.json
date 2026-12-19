@@ -1,0 +1,971 @@
+{
+  "scope": "First center Route26; not a full raid or cadence test",
+  "resumedMinusControl": {
+    "dispatch": 0.040000000000020464,
+    "prepared": 0.040000000000020464,
+    "ready": -0.20999999999975216,
+    "acquired": -0.20999999999975216,
+    "firstDraw": -0.20999999999975216,
+    "prepareToReadySeconds": -0.24999999999977263,
+    "readyToAcquiredSeconds": 0,
+    "prepareToReadyMs": -611.0849609375,
+    "readyToResultMs": 9.715087890625,
+    "preparedStart": 0.040000000000020464,
+    "preparedEnd": 0.040000000000020464,
+    "preparedDuration": 0
+  },
+  "phaseWallMsDelta": {
+    "publication": -2.130126953125,
+    "participants": -388.864990234375,
+    "packet": -259.119873046875,
+    "readyHandoff": 0.03466796875,
+    "opportunity": -3.854736328125,
+    "quiescence": 12.384765625
+  },
+  "cases": [
+    {
+      "mode": "gate",
+      "revision": "2e4e3e02eda8e0f230c4b2e74943a9715e91b0b0",
+      "fixtureSha256": "bd5f354468e615f750e71b597eb5f93af084969a9f02cb8aa94002188b3dd050",
+      "rawSha256": "4de3e74039b2119761d0cb2744b91e652cb359ff4ac7910f4d0924c7d68237e2",
+      "clockSource": "hosted-50ms-per-100ms",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "source": {
+        "actor": 28,
+        "body": 1,
+        "target": 2,
+        "center": 2,
+        "x": 106.03049078124027,
+        "z": 20.191177939522696,
+        "targetX": 95,
+        "targetZ": 0
+      },
+      "prepared": {
+        "start": 370.5118161888811,
+        "end": 407.6871180465143,
+        "duration": 37.1753018576332
+      },
+      "timing": {
+        "dispatch": 370.5118161888811,
+        "prepared": 370.5118161888811,
+        "ready": 372.0118161888797,
+        "acquired": 372.0118161888797,
+        "firstDraw": 372.0118161888797,
+        "prepareToReadySeconds": 1.4999999999986358,
+        "readyToAcquiredSeconds": 0,
+        "prepareToReadyMs": 5330.72998046875,
+        "readyToResultMs": 550.349853515625
+      },
+      "stages": [
+        {
+          "kind": "route-stage",
+          "stage": "dispatch",
+          "actorId": "animal-28",
+          "requestSequence": 2,
+          "sequence": 1728,
+          "elapsed": 370.5118161888811,
+          "at": 1796201472894.67
+        },
+        {
+          "kind": "route-stage",
+          "stage": "prepare",
+          "actorId": "animal-28",
+          "requestSequence": 2,
+          "sequence": 1728,
+          "elapsed": 370.5118161888811,
+          "at": 1796201472910.155,
+          "boundary": {
+            "version": 1,
+            "authorityEpoch": "3a27d326-5198-4899-9f19-4281beea36fe/1",
+            "nativeSession": 1,
+            "ticket": 2,
+            "effectiveTime": 370.5118161888811
+          }
+        },
+        {
+          "kind": "route-stage",
+          "stage": "ready",
+          "actorId": "animal-28",
+          "requestSequence": 2,
+          "sequence": 1818,
+          "elapsed": 372.0118161888797,
+          "at": 1796201478240.885,
+          "boundary": {
+            "version": 1,
+            "authorityEpoch": "3a27d326-5198-4899-9f19-4281beea36fe/1",
+            "nativeSession": 1,
+            "ticket": 2,
+            "effectiveTime": 370.5118161888811
+          }
+        },
+        {
+          "kind": "route-stage",
+          "stage": "admission-result",
+          "actorId": "animal-28",
+          "requestSequence": 2,
+          "sequence": 1818,
+          "elapsed": 372.0118161888797,
+          "at": 1796201478791.2349,
+          "status": "committed",
+          "boundary": {
+            "version": 1,
+            "authorityEpoch": "3a27d326-5198-4899-9f19-4281beea36fe/1",
+            "nativeSession": 1,
+            "ticket": 3,
+            "effectiveTime": 372.0118161888797
+          },
+          "preparedBoundary": {
+            "version": 1,
+            "authorityEpoch": "3a27d326-5198-4899-9f19-4281beea36fe/1",
+            "nativeSession": 1,
+            "ticket": 2,
+            "effectiveTime": 370.5118161888811
+          }
+        }
+      ],
+      "phases": {
+        "surface": [
+          {
+            "kind": "route-surface",
+            "stage": "surface-entry",
+            "boundary": {
+              "version": 1,
+              "authorityEpoch": "3a27d326-5198-4899-9f19-4281beea36fe/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 370.5118161888811
+            },
+            "sequence": 1728,
+            "elapsed": 370.5118161888811,
+            "at": 1796201473031.08
+          },
+          {
+            "kind": "route-surface",
+            "stage": "publication-ready",
+            "boundary": {
+              "version": 1,
+              "authorityEpoch": "3a27d326-5198-4899-9f19-4281beea36fe/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 370.5118161888811
+            },
+            "sequence": 1728,
+            "elapsed": 370.5118161888811,
+            "at": 1796201473036.09
+          },
+          {
+            "kind": "route-surface",
+            "stage": "participants-ready",
+            "boundary": {
+              "version": 1,
+              "authorityEpoch": "3a27d326-5198-4899-9f19-4281beea36fe/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 370.5118161888811
+            },
+            "sequence": 1728,
+            "elapsed": 370.5118161888811,
+            "at": 1796201476402.645
+          },
+          {
+            "kind": "route-surface",
+            "stage": "packet-ready",
+            "boundary": {
+              "version": 1,
+              "authorityEpoch": "3a27d326-5198-4899-9f19-4281beea36fe/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 370.5118161888811
+            },
+            "sequence": 1728,
+            "elapsed": 370.5118161888811,
+            "at": 1796201478240.275
+          }
+        ],
+        "fence": [
+          {
+            "kind": "route-fence",
+            "stage": "opportunity-request",
+            "boundary": {
+              "version": 1,
+              "authorityEpoch": "3a27d326-5198-4899-9f19-4281beea36fe/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 370.5118161888811
+            },
+            "elapsed": 372.0118161888797,
+            "at": 1796201478241.27
+          },
+          {
+            "kind": "route-fence",
+            "stage": "opportunity-ready",
+            "boundary": {
+              "version": 1,
+              "authorityEpoch": "3a27d326-5198-4899-9f19-4281beea36fe/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 370.5118161888811
+            },
+            "elapsed": 372.0118161888797,
+            "at": 1796201478266.18
+          },
+          {
+            "kind": "route-fence",
+            "stage": "quiescence-ack",
+            "boundary": {
+              "version": 1,
+              "authorityEpoch": "3a27d326-5198-4899-9f19-4281beea36fe/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 370.5118161888811
+            },
+            "elapsed": 372.0118161888797,
+            "at": 1796201478782.895
+          }
+        ],
+        "wallMs": {
+          "publication": 5.010009765625,
+          "participants": 3366.554931640625,
+          "packet": 1837.6298828125,
+          "readyHandoff": 0.9951171875,
+          "opportunity": 24.909912109375,
+          "quiescence": 516.715087890625
+        }
+      },
+      "stepFlow": {
+        "session": "9c3e70d3-d3a0-46dc-a550-67ea0db70e82",
+        "prepareToReady": {
+          "requested": 0,
+          "received": 0,
+          "captured": 53,
+          "dispatched": 30,
+          "results": 27,
+          "wallMs": 5330.72998046875
+        },
+        "readyToResult": {
+          "requested": 0,
+          "received": 0,
+          "captured": 5,
+          "dispatched": 0,
+          "results": 0,
+          "wallMs": 550.349853515625
+        },
+        "longestBetweenAdvances": {
+          "afterSequence": 1817,
+          "wallMs": 2868.449951171875,
+          "endedBy": "admission-result",
+          "stepsCaptured": 28
+        },
+        "decisionTrace": {
+          "prepareToReady": {
+            "queuedStateTransitions": {
+              "eligible:steps:-": 26,
+              "eligible:tutorialCommand:-": 1,
+              "eligible:setNavigationView:-": 2,
+              "in-flight:steps:setNavigationView": 1,
+              "in-flight:steps:steps": 1,
+              "host-guard:steps:-": 1
+            },
+            "guardTransitions": {
+              "presentation:advance": 1
+            },
+            "visualPressure": {
+              "lastObservedAtStart": null,
+              "changes": [
+                {
+                  "kind": "visual-pressure",
+                  "session": "9c3e70d3-d3a0-46dc-a550-67ea0db70e82",
+                  "reason": "candidate-pressure",
+                  "at": 1796201476034.26,
+                  "detached": false,
+                  "queue": {
+                    "inFlight": 0,
+                    "queued": 90,
+                    "received": 32,
+                    "lastReceived": 1760,
+                    "window": {
+                      "maxPublications": 32,
+                      "maxBytes": 67108864,
+                      "publications": 32,
+                      "bytes": 3511012
+                    },
+                    "inFlightCount": 0,
+                    "coalesced": 0,
+                    "acknowledged": 1728,
+                    "foldedViewCount": 0,
+                    "capacity": {
+                      "queued": 256,
+                      "snapshotChars": 134217728,
+                      "eventFacts": 65536,
+                      "bytes": 536870912
+                    },
+                    "retained": {
+                      "snapshotChars": 1585025,
+                      "eventFacts": 2,
+                      "bytes": 12923500
+                    }
+                  },
+                  "queueWatermarks": {
+                    "publications": 128,
+                    "bytes": 402653184
+                  },
+                  "candidateSequence": 1756,
+                  "journal": {
+                    "base": 1691,
+                    "candidate": 1756,
+                    "through": 1818,
+                    "entries": 127,
+                    "bytes": 7860208,
+                    "entryBytes": 4174674,
+                    "overheadBytes": 3685534,
+                    "capacity": 256,
+                    "highWatermark": 128,
+                    "maxBytes": 268435456,
+                    "highWatermarkBytes": 201326592,
+                    "pendingTerrain": false,
+                    "saturated": false,
+                    "encoderFault": false,
+                    "checkpointDeferred": false,
+                    "checkpointRetry": false,
+                    "closed": false
+                  },
+                  "reserve": false,
+                  "exhausted": false
+                }
+              ]
+            }
+          },
+          "readyToResult": {
+            "queuedStateTransitions": {},
+            "guardTransitions": {},
+            "visualPressure": {
+              "lastObservedAtStart": {
+                "kind": "visual-pressure",
+                "session": "9c3e70d3-d3a0-46dc-a550-67ea0db70e82",
+                "reason": "candidate-pressure",
+                "at": 1796201476034.26,
+                "detached": false,
+                "queue": {
+                  "inFlight": 0,
+                  "queued": 90,
+                  "received": 32,
+                  "lastReceived": 1760,
+                  "window": {
+                    "maxPublications": 32,
+                    "maxBytes": 67108864,
+                    "publications": 32,
+                    "bytes": 3511012
+                  },
+                  "inFlightCount": 0,
+                  "coalesced": 0,
+                  "acknowledged": 1728,
+                  "foldedViewCount": 0,
+                  "capacity": {
+                    "queued": 256,
+                    "snapshotChars": 134217728,
+                    "eventFacts": 65536,
+                    "bytes": 536870912
+                  },
+                  "retained": {
+                    "snapshotChars": 1585025,
+                    "eventFacts": 2,
+                    "bytes": 12923500
+                  }
+                },
+                "queueWatermarks": {
+                  "publications": 128,
+                  "bytes": 402653184
+                },
+                "candidateSequence": 1756,
+                "journal": {
+                  "base": 1691,
+                  "candidate": 1756,
+                  "through": 1818,
+                  "entries": 127,
+                  "bytes": 7860208,
+                  "entryBytes": 4174674,
+                  "overheadBytes": 3685534,
+                  "capacity": 256,
+                  "highWatermark": 128,
+                  "maxBytes": 268435456,
+                  "highWatermarkBytes": 201326592,
+                  "pendingTerrain": false,
+                  "saturated": false,
+                  "encoderFault": false,
+                  "checkpointDeferred": false,
+                  "checkpointRetry": false,
+                  "closed": false
+                },
+                "reserve": false,
+                "exhausted": false
+              },
+              "changes": []
+            }
+          },
+          "longestGap": {
+            "resultToHostedMs": 0.344970703125,
+            "queuedStateTransitions": {
+              "host-guard:steps:-": 1
+            },
+            "guardTransitions": {
+              "presentation:advance": 1
+            },
+            "visualPressure": {
+              "lastObservedAtStart": null,
+              "changes": [
+                {
+                  "kind": "visual-pressure",
+                  "session": "9c3e70d3-d3a0-46dc-a550-67ea0db70e82",
+                  "reason": "candidate-pressure",
+                  "at": 1796201476034.26,
+                  "detached": false,
+                  "queue": {
+                    "inFlight": 0,
+                    "queued": 90,
+                    "received": 32,
+                    "lastReceived": 1760,
+                    "window": {
+                      "maxPublications": 32,
+                      "maxBytes": 67108864,
+                      "publications": 32,
+                      "bytes": 3511012
+                    },
+                    "inFlightCount": 0,
+                    "coalesced": 0,
+                    "acknowledged": 1728,
+                    "foldedViewCount": 0,
+                    "capacity": {
+                      "queued": 256,
+                      "snapshotChars": 134217728,
+                      "eventFacts": 65536,
+                      "bytes": 536870912
+                    },
+                    "retained": {
+                      "snapshotChars": 1585025,
+                      "eventFacts": 2,
+                      "bytes": 12923500
+                    }
+                  },
+                  "queueWatermarks": {
+                    "publications": 128,
+                    "bytes": 402653184
+                  },
+                  "candidateSequence": 1756,
+                  "journal": {
+                    "base": 1691,
+                    "candidate": 1756,
+                    "through": 1818,
+                    "entries": 127,
+                    "bytes": 7860208,
+                    "entryBytes": 4174674,
+                    "overheadBytes": 3685534,
+                    "capacity": 256,
+                    "highWatermark": 128,
+                    "maxBytes": 268435456,
+                    "highWatermarkBytes": 201326592,
+                    "pendingTerrain": false,
+                    "saturated": false,
+                    "encoderFault": false,
+                    "checkpointDeferred": false,
+                    "checkpointRetry": false,
+                    "closed": false
+                  },
+                  "reserve": false,
+                  "exhausted": false
+                }
+              ]
+            }
+          }
+        }
+      },
+      "drain": {
+        "kind": "draw-drained",
+        "harvestEpochs": [],
+        "gateEpochs": [
+          "3a27d326-5198-4899-9f19-4281beea36fe/1"
+        ],
+        "maxElapsed": 372.0118161888797,
+        "maxSequence": 803,
+        "maxHarvestAge": null
+      },
+      "errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    },
+    {
+      "mode": "gate-resume",
+      "revision": "2e4e3e02eda8e0f230c4b2e74943a9715e91b0b0",
+      "fixtureSha256": "bd5f354468e615f750e71b597eb5f93af084969a9f02cb8aa94002188b3dd050",
+      "rawSha256": "d3adbee11c1b87061355084ded9c5f00539ffcccb91c45d0b5d76a0f75896f34",
+      "clockSource": "hosted-50ms-per-100ms",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "source": {
+        "actor": 28,
+        "body": 1,
+        "target": 2,
+        "center": 2,
+        "x": 106.03049078124027,
+        "z": 20.191177939522696,
+        "targetX": 95,
+        "targetZ": 0
+      },
+      "prepared": {
+        "start": 370.5518161888811,
+        "end": 407.7271180465143,
+        "duration": 37.1753018576332
+      },
+      "timing": {
+        "dispatch": 370.5518161888811,
+        "prepared": 370.5518161888811,
+        "ready": 371.80181618887997,
+        "acquired": 371.80181618887997,
+        "firstDraw": 371.80181618887997,
+        "prepareToReadySeconds": 1.2499999999988631,
+        "readyToAcquiredSeconds": 0,
+        "prepareToReadyMs": 4719.64501953125,
+        "readyToResultMs": 560.06494140625
+      },
+      "stages": [
+        {
+          "kind": "route-stage",
+          "stage": "dispatch",
+          "actorId": "animal-28",
+          "requestSequence": 2,
+          "sequence": 1742,
+          "elapsed": 370.5518161888811,
+          "at": 1796201628314.755
+        },
+        {
+          "kind": "route-stage",
+          "stage": "prepare",
+          "actorId": "animal-28",
+          "requestSequence": 2,
+          "sequence": 1742,
+          "elapsed": 370.5518161888811,
+          "at": 1796201628325.165,
+          "boundary": {
+            "version": 1,
+            "authorityEpoch": "a7384df8-0479-4294-9eeb-da9ee2124b28/1",
+            "nativeSession": 1,
+            "ticket": 2,
+            "effectiveTime": 370.5518161888811
+          }
+        },
+        {
+          "kind": "route-stage",
+          "stage": "ready",
+          "actorId": "animal-28",
+          "requestSequence": 2,
+          "sequence": 1818,
+          "elapsed": 371.80181618887997,
+          "at": 1796201633044.81,
+          "boundary": {
+            "version": 1,
+            "authorityEpoch": "a7384df8-0479-4294-9eeb-da9ee2124b28/1",
+            "nativeSession": 1,
+            "ticket": 2,
+            "effectiveTime": 370.5518161888811
+          }
+        },
+        {
+          "kind": "route-stage",
+          "stage": "admission-result",
+          "actorId": "animal-28",
+          "requestSequence": 2,
+          "sequence": 1818,
+          "elapsed": 371.80181618887997,
+          "at": 1796201633604.875,
+          "status": "committed",
+          "boundary": {
+            "version": 1,
+            "authorityEpoch": "a7384df8-0479-4294-9eeb-da9ee2124b28/1",
+            "nativeSession": 1,
+            "ticket": 3,
+            "effectiveTime": 371.80181618887997
+          },
+          "preparedBoundary": {
+            "version": 1,
+            "authorityEpoch": "a7384df8-0479-4294-9eeb-da9ee2124b28/1",
+            "nativeSession": 1,
+            "ticket": 2,
+            "effectiveTime": 370.5518161888811
+          }
+        }
+      ],
+      "phases": {
+        "surface": [
+          {
+            "kind": "route-surface",
+            "stage": "surface-entry",
+            "boundary": {
+              "version": 1,
+              "authorityEpoch": "a7384df8-0479-4294-9eeb-da9ee2124b28/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 370.5518161888811
+            },
+            "sequence": 1747,
+            "elapsed": 370.60181618888106,
+            "at": 1796201628485.0952
+          },
+          {
+            "kind": "route-surface",
+            "stage": "publication-ready",
+            "boundary": {
+              "version": 1,
+              "authorityEpoch": "a7384df8-0479-4294-9eeb-da9ee2124b28/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 370.5518161888811
+            },
+            "sequence": 1747,
+            "elapsed": 370.60181618888106,
+            "at": 1796201628487.975
+          },
+          {
+            "kind": "route-surface",
+            "stage": "participants-ready",
+            "boundary": {
+              "version": 1,
+              "authorityEpoch": "a7384df8-0479-4294-9eeb-da9ee2124b28/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 370.5518161888811
+            },
+            "sequence": 1747,
+            "elapsed": 370.60181618888106,
+            "at": 1796201631465.665
+          },
+          {
+            "kind": "route-surface",
+            "stage": "packet-ready",
+            "boundary": {
+              "version": 1,
+              "authorityEpoch": "a7384df8-0479-4294-9eeb-da9ee2124b28/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 370.5518161888811
+            },
+            "sequence": 1747,
+            "elapsed": 370.60181618888106,
+            "at": 1796201633044.175
+          }
+        ],
+        "fence": [
+          {
+            "kind": "route-fence",
+            "stage": "opportunity-request",
+            "boundary": {
+              "version": 1,
+              "authorityEpoch": "a7384df8-0479-4294-9eeb-da9ee2124b28/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 370.5518161888811
+            },
+            "elapsed": 371.80181618887997,
+            "at": 1796201633045.2048
+          },
+          {
+            "kind": "route-fence",
+            "stage": "opportunity-ready",
+            "boundary": {
+              "version": 1,
+              "authorityEpoch": "a7384df8-0479-4294-9eeb-da9ee2124b28/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 370.5518161888811
+            },
+            "elapsed": 371.80181618887997,
+            "at": 1796201633066.26
+          },
+          {
+            "kind": "route-fence",
+            "stage": "quiescence-ack",
+            "boundary": {
+              "version": 1,
+              "authorityEpoch": "a7384df8-0479-4294-9eeb-da9ee2124b28/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 370.5518161888811
+            },
+            "elapsed": 371.80181618887997,
+            "at": 1796201633595.3599
+          }
+        ],
+        "wallMs": {
+          "publication": 2.8798828125,
+          "participants": 2977.68994140625,
+          "packet": 1578.510009765625,
+          "readyHandoff": 1.02978515625,
+          "opportunity": 21.05517578125,
+          "quiescence": 529.099853515625
+        }
+      },
+      "stepFlow": {
+        "session": "fa95ddca-c216-4125-9db8-efa806510617",
+        "prepareToReady": {
+          "requested": 0,
+          "received": 0,
+          "captured": 47,
+          "dispatched": 25,
+          "results": 21,
+          "wallMs": 4719.64501953125
+        },
+        "readyToResult": {
+          "requested": 0,
+          "received": 0,
+          "captured": 6,
+          "dispatched": 0,
+          "results": 0,
+          "wallMs": 560.06494140625
+        },
+        "longestBetweenAdvances": {
+          "afterSequence": 1817,
+          "wallMs": 2853.525146484375,
+          "endedBy": "admission-result",
+          "stepsCaptured": 28
+        },
+        "decisionTrace": {
+          "prepareToReady": {
+            "queuedStateTransitions": {
+              "eligible:steps:-": 20,
+              "eligible:setNavigationView:-": 1,
+              "in-flight:steps:steps": 1,
+              "host-guard:steps:-": 1
+            },
+            "guardTransitions": {
+              "presentation:advance": 1
+            },
+            "visualPressure": {
+              "lastObservedAtStart": null,
+              "changes": [
+                {
+                  "kind": "visual-pressure",
+                  "session": "fa95ddca-c216-4125-9db8-efa806510617",
+                  "reason": "candidate-pressure",
+                  "at": 1796201630891.195,
+                  "detached": false,
+                  "queue": {
+                    "inFlight": 0,
+                    "queued": 71,
+                    "received": 32,
+                    "lastReceived": 1779,
+                    "window": {
+                      "maxPublications": 32,
+                      "maxBytes": 67108864,
+                      "publications": 32,
+                      "bytes": 3515344
+                    },
+                    "inFlightCount": 0,
+                    "coalesced": 0,
+                    "acknowledged": 1747,
+                    "foldedViewCount": 0,
+                    "capacity": {
+                      "queued": 256,
+                      "snapshotChars": 134217728,
+                      "eventFacts": 65536,
+                      "bytes": 536870912
+                    },
+                    "retained": {
+                      "snapshotChars": 1093833,
+                      "eventFacts": 0,
+                      "bytes": 11083394
+                    }
+                  },
+                  "queueWatermarks": {
+                    "publications": 128,
+                    "bytes": 402653184
+                  },
+                  "candidateSequence": 1756,
+                  "journal": {
+                    "base": 1691,
+                    "candidate": 1756,
+                    "through": 1818,
+                    "entries": 127,
+                    "bytes": 7827588,
+                    "entryBytes": 4148500,
+                    "overheadBytes": 3679088,
+                    "capacity": 256,
+                    "highWatermark": 128,
+                    "maxBytes": 268435456,
+                    "highWatermarkBytes": 201326592,
+                    "pendingTerrain": false,
+                    "saturated": false,
+                    "encoderFault": false,
+                    "checkpointDeferred": false,
+                    "checkpointRetry": false,
+                    "closed": false
+                  },
+                  "reserve": false,
+                  "exhausted": false
+                }
+              ]
+            }
+          },
+          "readyToResult": {
+            "queuedStateTransitions": {},
+            "guardTransitions": {},
+            "visualPressure": {
+              "lastObservedAtStart": {
+                "kind": "visual-pressure",
+                "session": "fa95ddca-c216-4125-9db8-efa806510617",
+                "reason": "candidate-pressure",
+                "at": 1796201630891.195,
+                "detached": false,
+                "queue": {
+                  "inFlight": 0,
+                  "queued": 71,
+                  "received": 32,
+                  "lastReceived": 1779,
+                  "window": {
+                    "maxPublications": 32,
+                    "maxBytes": 67108864,
+                    "publications": 32,
+                    "bytes": 3515344
+                  },
+                  "inFlightCount": 0,
+                  "coalesced": 0,
+                  "acknowledged": 1747,
+                  "foldedViewCount": 0,
+                  "capacity": {
+                    "queued": 256,
+                    "snapshotChars": 134217728,
+                    "eventFacts": 65536,
+                    "bytes": 536870912
+                  },
+                  "retained": {
+                    "snapshotChars": 1093833,
+                    "eventFacts": 0,
+                    "bytes": 11083394
+                  }
+                },
+                "queueWatermarks": {
+                  "publications": 128,
+                  "bytes": 402653184
+                },
+                "candidateSequence": 1756,
+                "journal": {
+                  "base": 1691,
+                  "candidate": 1756,
+                  "through": 1818,
+                  "entries": 127,
+                  "bytes": 7827588,
+                  "entryBytes": 4148500,
+                  "overheadBytes": 3679088,
+                  "capacity": 256,
+                  "highWatermark": 128,
+                  "maxBytes": 268435456,
+                  "highWatermarkBytes": 201326592,
+                  "pendingTerrain": false,
+                  "saturated": false,
+                  "encoderFault": false,
+                  "checkpointDeferred": false,
+                  "checkpointRetry": false,
+                  "closed": false
+                },
+                "reserve": false,
+                "exhausted": false
+              },
+              "changes": []
+            }
+          },
+          "longestGap": {
+            "resultToHostedMs": 1.400146484375,
+            "queuedStateTransitions": {
+              "host-guard:steps:-": 1
+            },
+            "guardTransitions": {
+              "presentation:advance": 1
+            },
+            "visualPressure": {
+              "lastObservedAtStart": null,
+              "changes": [
+                {
+                  "kind": "visual-pressure",
+                  "session": "fa95ddca-c216-4125-9db8-efa806510617",
+                  "reason": "candidate-pressure",
+                  "at": 1796201630891.195,
+                  "detached": false,
+                  "queue": {
+                    "inFlight": 0,
+                    "queued": 71,
+                    "received": 32,
+                    "lastReceived": 1779,
+                    "window": {
+                      "maxPublications": 32,
+                      "maxBytes": 67108864,
+                      "publications": 32,
+                      "bytes": 3515344
+                    },
+                    "inFlightCount": 0,
+                    "coalesced": 0,
+                    "acknowledged": 1747,
+                    "foldedViewCount": 0,
+                    "capacity": {
+                      "queued": 256,
+                      "snapshotChars": 134217728,
+                      "eventFacts": 65536,
+                      "bytes": 536870912
+                    },
+                    "retained": {
+                      "snapshotChars": 1093833,
+                      "eventFacts": 0,
+                      "bytes": 11083394
+                    }
+                  },
+                  "queueWatermarks": {
+                    "publications": 128,
+                    "bytes": 402653184
+                  },
+                  "candidateSequence": 1756,
+                  "journal": {
+                    "base": 1691,
+                    "candidate": 1756,
+                    "through": 1818,
+                    "entries": 127,
+                    "bytes": 7827588,
+                    "entryBytes": 4148500,
+                    "overheadBytes": 3679088,
+                    "capacity": 256,
+                    "highWatermark": 128,
+                    "maxBytes": 268435456,
+                    "highWatermarkBytes": 201326592,
+                    "pendingTerrain": false,
+                    "saturated": false,
+                    "encoderFault": false,
+                    "checkpointDeferred": false,
+                    "checkpointRetry": false,
+                    "closed": false
+                  },
+                  "reserve": false,
+                  "exhausted": false
+                }
+              ]
+            }
+          }
+        }
+      },
+      "drain": {
+        "kind": "draw-drained",
+        "harvestEpochs": [],
+        "gateEpochs": [
+          "a7384df8-0479-4294-9eeb-da9ee2124b28/1"
+        ],
+        "maxElapsed": 373.25181618887865,
+        "maxSequence": 803,
+        "maxHarvestAge": null
+      },
+      "errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    }
+  ]
+}

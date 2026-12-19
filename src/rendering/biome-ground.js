@@ -2,7 +2,7 @@ import {riverBankMask,riverBankEnabled} from './river-bank-mask.js';
 import {mangroveShoreEnabled,createShoreMask} from './mangrove-shore.js';
 import {mangroveMossEnabled} from './global-mangrove-moss.js';
 import {riverYardsEnabled,createRiverYardSites,riverYardIslands} from './river-yard-islands.js';
-import {volcanicRockEnabled,volcanicDepositsEnabled} from './global-volcanic-rock.js';
+import {volcanicRockEnabled,volcanicDepositsEnabled,volcanicRockTile} from './global-volcanic-rock.js';
 import {riverSoilEnabled} from './global-river-soil.js';
 import {mangroveSubstrateEnabled} from './global-mangrove-substrate.js';
 import {canyonSandEnabled,canyonSandFull,canyonSandSoft} from './global-canyon-sand.js';
@@ -35,7 +35,7 @@ export class BiomeGround {
     this.canyonSand=biome==='canyons'&&canyonSandEnabled(this.visualSearch);this.canyonSandFull=this.canyonSand&&canyonSandFull(this.visualSearch);this.canyonSandSoft=this.canyonSand&&canyonSandSoft(this.visualSearch);
     this.volcanicRock=biome==='volcanoes'&&volcanicRockEnabled(this.visualSearch);this.volcanicDeposits=this.volcanicRock&&volcanicDepositsEnabled(this.visualSearch);
     this.volcanicAsh=this.volcanicRock?'mask':biome==='volcanoes'?volcanicAshMode(this.visualSearch):null;
-    this.tile=this.desertSand?{...tiles[biome],normal:DESERT_SAND_NORMAL_PATH,scale:1/30,normalBoost:1,relief:0,jitter:0}:tiles[biome];this.assertOpen();if(this.canyonSand)this.tile={...this.tile,scale:.08};if(this.volcanicRock)this.tile={...this.tile,scale:.06,relief:.44};
+    this.tile=this.desertSand?{...tiles[biome],normal:DESERT_SAND_NORMAL_PATH,scale:1/30,normalBoost:1,relief:0,jitter:0}:tiles[biome];this.assertOpen();if(this.canyonSand)this.tile={...this.tile,scale:.08};if(this.volcanicRock)this.tile={...this.tile,...volcanicRockTile};
     try{
       for(const role of ['base','normal','arh']){
         const texture=this.tile[role]?await assets.texture(this.tile[role],false):new THREE.DataTexture(new Uint8Array([255,230,128,255]),1,1);

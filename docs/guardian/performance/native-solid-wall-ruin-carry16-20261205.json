@@ -1,0 +1,272 @@
+{
+  "base": "e14a8e6d7ed9487f2649169f299394d096c5b0de",
+  "scenario": {
+    "biome": "desert",
+    "seed": 983,
+    "wall": "structure-749",
+    "material": "zarzas",
+    "gate": false,
+    "save": {
+      "path": ".cache/a6-pending-wall-ruin/action15-before-ruin.save.json",
+      "sha256": "4ca728fa5fbb5fdab7988a56a455caffe3c3645e1f9b592fb160bf3bc6fe9066"
+    },
+    "fixture": "Se fija collapseRemaining a 9 s en la copia de prueba de un guardado con Harvest15 adquirido a edad 0,15 s. La consecuencia y la entrega siguen su ruta ordinaria.",
+    "wasmSHA256": "c1e814dd473b89c9400ea49499bdad8df6d1b31afa7dd1a1385c911b6e0eec15"
+  },
+  "deterministic": {
+    "log": {
+      "path": ".cache/a6-pending-wall-ruin/carry-ruin-through-delivery.log",
+      "sha256": "13c703eba4969d56ae89ebe7bbbbccb7e17390160e96542ba0a5482db49068ae"
+    },
+    "recipe": {
+      "path": ".cache/a6-pending-wall-ruin/carry-ruin-through-delivery.mjs",
+      "sha256": "17ec557703e5b815d64cc284d19506d4501d19bf16b0c4433f7010de1724184a"
+    },
+    "command": "node .cache/a6-pending-wall-ruin/carry-ruin-through-delivery.mjs 6.7 through '81,10,2.4,-0.5'",
+    "sourceAt": 49.04,
+    "ruinAt": 49.05,
+    "bodyId": 1,
+    "crateId": 1000001,
+    "drawFrame": 6,
+    "drawAge": 0.699999988079071,
+    "deliveredAt": 55.25,
+    "wallOwner": false,
+    "proxy": false
+  },
+  "physical": [
+    {
+      "cut": "ready",
+      "run": {
+        "path": ".cache/a6-pending-wall-ruin/carry-action-ruin-ready-loss-browser.json",
+        "sha256": "56c0d2a17bbdccd267d7cc5e20be49129914778441675bb19741a1eb2888f19a"
+      },
+      "recipe": {
+        "path": ".cache/a6-pending-wall-ruin/browser-carry-action-ruin-ready.mjs",
+        "sha256": "817b43ab9e555e695c4bc7f46c667095cabf1cbd62cc65a0eaaabd4b737d1926"
+      },
+      "vendor": "nvidia",
+      "originalReadyTicket": 5,
+      "committedTicket": 6,
+      "sourceAt": 55.04000000000207,
+      "ruinAt": 55.050000000002065,
+      "ruinEvent": "event-29211",
+      "triangles": 3175,
+      "carry": {
+        "kind": 16,
+        "assignmentSequence": 3,
+        "actorId": 900011,
+        "bodyId": 1,
+        "crateId": 1000001,
+        "centerId": 2,
+        "startedAt": 52.50000000000185,
+        "endTime": 59.31566993395672,
+        "ageAtReplacement": 2.5399999618530273,
+        "route": {
+          "session": 1,
+          "slot": 0,
+          "generation": 2
+        }
+      },
+      "replacement": {
+        "at": 55.04000000000207,
+        "frame": 1,
+        "ticket": 4,
+        "holdId": 90
+      },
+      "ruinSubmitSequence": 3,
+      "pick": "structure-749",
+      "harvest": {
+        "id": "event-29210",
+        "at": 52.50000000000185
+      },
+      "delivery": {
+        "id": "event-29213",
+        "at": 60.800000000002555
+      },
+      "persisted": {
+        "wallOwner": false,
+        "proxy": false,
+        "delivered": true
+      },
+      "drainedFrame": 49
+    },
+    {
+      "cut": "go",
+      "run": {
+        "path": ".cache/a6-pending-wall-ruin/carry-action-ruin-go-loss-browser.json",
+        "sha256": "35078ed5e721a0cd79bb32b7c0853dbb0639881d367400045ac08cc5aaeed4f8"
+      },
+      "recipe": {
+        "path": ".cache/a6-pending-wall-ruin/browser-carry-action-ruin-go.mjs",
+        "sha256": "b8addbb254cdb2db552fc0059d54acd0effc6fe155c299997e314cbda0729525"
+      },
+      "vendor": "nvidia",
+      "originalReadyTicket": 5,
+      "committedTicket": 5,
+      "sourceAt": 55.04000000000207,
+      "ruinAt": 55.050000000002065,
+      "ruinEvent": "event-29211",
+      "triangles": 3175,
+      "carry": {
+        "kind": 16,
+        "assignmentSequence": 3,
+        "actorId": 900011,
+        "bodyId": 1,
+        "crateId": 1000001,
+        "centerId": 2,
+        "startedAt": 52.45000000000184,
+        "endTime": 59.265669933956715,
+        "ageAtReplacement": 2.5999999046325684,
+        "route": {
+          "session": 1,
+          "slot": 0,
+          "generation": 2
+        }
+      },
+      "replacement": {
+        "at": 55.050000000002065,
+        "frame": 1,
+        "ticket": 5,
+        "holdId": 96
+      },
+      "ruinSubmitSequence": 1,
+      "pick": "structure-749",
+      "harvest": {
+        "id": "event-29210",
+        "at": 52.45000000000184
+      },
+      "delivery": {
+        "id": "event-29213",
+        "at": 60.85000000000256
+      },
+      "persisted": {
+        "wallOwner": false,
+        "proxy": false,
+        "delivered": true
+      },
+      "drainedFrame": 53
+    }
+  ],
+  "wallAdmissionContrast": {
+    "negative": {
+      "run": {
+        "path": ".cache/a6-pending-wall-ruin/carry-action-ruin-forced-negative.json",
+        "sha256": "3cf9adc2abcdcdfbf2a5b61857edf0bb13fd262d095a63f1dae421105d97e7b1"
+      },
+      "observedWall": {
+        "id": "s:structure-749",
+        "at": 55.04000000000207,
+        "published": 54.950000000002056,
+        "kind": "wall",
+        "ready": true,
+        "upToDate": false,
+        "visible": true,
+        "parent": true,
+        "parts": [
+          {
+            "stage": "zarzas_intacto>zarzas_danado|zarzas_danado>zarzas_intacto",
+            "status": "collapsing",
+            "visible": true
+          },
+          {
+            "stage": "zarzas_danado>zarzas_destruido|zarzas_destruido>zarzas_danado",
+            "status": "collapsing",
+            "visible": false
+          }
+        ],
+        "aborted": false
+      },
+      "error": "Native wall removal owner unavailable",
+      "ready": false
+    },
+    "positive": {
+      "cut": "go",
+      "run": {
+        "path": ".cache/a6-pending-wall-ruin/carry-action-ruin-forced-positive.json",
+        "sha256": "e1c291395a316e5b617838a9b2b971e2dc1b12ce9388b11799b1a49f4ca9b496"
+      },
+      "recipe": {
+        "path": ".cache/a6-pending-wall-ruin/browser-carry-action-ruin-forced.mjs",
+        "sha256": "66edb4d9556b5b460c7ddc1fd68b85306ddfab775814b7ddf5c1c58a9c089cf3"
+      },
+      "vendor": "nvidia",
+      "originalReadyTicket": 5,
+      "committedTicket": 5,
+      "sourceAt": 55.04000000000207,
+      "ruinAt": 55.050000000002065,
+      "ruinEvent": "event-29211",
+      "triangles": 3175,
+      "carry": {
+        "kind": 16,
+        "assignmentSequence": 3,
+        "actorId": 900011,
+        "bodyId": 1,
+        "crateId": 1000001,
+        "centerId": 2,
+        "startedAt": 52.350000000001835,
+        "endTime": 59.16566993395671,
+        "ageAtReplacement": 2.8499999046325684,
+        "route": {
+          "session": 1,
+          "slot": 0,
+          "generation": 2
+        }
+      },
+      "replacement": {
+        "at": 55.20000000000208,
+        "frame": 1,
+        "ticket": 5,
+        "holdId": 87
+      },
+      "ruinSubmitSequence": 1,
+      "pick": "structure-749",
+      "harvest": {
+        "id": "event-29210",
+        "at": 52.350000000001835
+      },
+      "delivery": {
+        "id": "event-29213",
+        "at": 61.10000000000258
+      },
+      "persisted": {
+        "wallOwner": false,
+        "proxy": false,
+        "delivered": true
+      },
+      "drainedFrame": 45,
+      "probeStages": [
+        "qa-carry-stage armed",
+        "qa-carry-stage claimed",
+        "qa-carry-stage armed"
+      ],
+      "observedWall": {
+        "id": "s:structure-749",
+        "at": 55.04000000000207,
+        "published": 55.00000000000206,
+        "kind": "wall",
+        "ready": true,
+        "upToDate": true,
+        "visible": true,
+        "parent": true,
+        "parts": [
+          {
+            "stage": "zarzas_danado>zarzas_destruido|zarzas_destruido>zarzas_danado",
+            "status": "collapsing",
+            "visible": true
+          }
+        ],
+        "aborted": false
+      }
+    },
+    "scope": "La sonda retuvo la compilación ya programada de la última variante de colapso. Sin esperar, el propietario previo seguía visible y la variante requerida permanecía oculta. La admisión prioritaria dejó pasar READY y GO a la misma hora de Game. La sonda volvió a armarse en el Worker sustituto, y el recuento inicial de marcadores lo incluyó por error después de que pasaran las comprobaciones de entrega, guardado y drenaje."
+  },
+  "verification": {
+    "focused": "302/304. Las dos pruebas de portón agotan el plazo también con las cuatro fuentes originales e14a8e6d7. Ambos controles de la variante del muro pasan.",
+    "build": "Vite WebGPU Worker y empaquetado completos."
+  },
+  "limits": [
+    "Un trabajador civil y un muro fijo, corredor sin portón.",
+    "Se ejerce pérdida de Draw y recarga del guardado inicial.",
+    "El contraste de imagen no mide cadencia."
+  ]
+}

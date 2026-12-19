@@ -1,0 +1,440 @@
+{
+  "standalone": "f1c96127ad0148540cf70fc6dd16c3cf771d8205cd8c81d0f939e024d9657f84",
+  "pthread": "4fbebc37aed8ebd130bd737cda904e228fe59b6825a80d9cd34f72dfc1255f86",
+  "runs": [
+    {
+      "fixture": "tests/fixtures/savanna712-pressure-collapsing.json.gz",
+      "sha256": "1b3fa8d5678da1c6c9acd1ab95371f8a6a4bf461da3d51879103fec4cd0b0fc7",
+      "collapsed": [
+        [
+          "structure-2",
+          159.57000000000693
+        ]
+      ],
+      "loss": false,
+      "start": 156.4000000000062,
+      "adapter": "NVIDIA GeForce GTX 1660",
+      "driver": "32.0.15.8129",
+      "backend": "WebGPU",
+      "threadsRequested": 1,
+      "frames": [
+        {
+          "kind": "reveal",
+          "time": 156.4000000000062,
+          "programs": [
+            {
+              "actor": 66,
+              "body": 3,
+              "kind": 26,
+              "target": 63,
+              "age": 0
+            }
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "actor": "animal-66",
+          "target": "structure-63",
+          "time": 163.95000000000792,
+          "hp": 583,
+          "attack": "attack-73"
+        },
+        {
+          "actor": "animal-66",
+          "target": "structure-63",
+          "time": 167.7700000000088,
+          "hp": 566,
+          "attack": "attack-76"
+        },
+        {
+          "actor": "animal-64",
+          "target": "structure-63",
+          "time": 184.1000000000125,
+          "hp": 549,
+          "attack": "attack-81"
+        },
+        {
+          "actor": "animal-64",
+          "target": "structure-63",
+          "time": 187.42000000001326,
+          "hp": 532,
+          "attack": "attack-84"
+        },
+        {
+          "actor": "animal-65",
+          "target": "structure-63",
+          "time": 190.15000000001388,
+          "hp": 515,
+          "attack": "attack-85"
+        },
+        {
+          "actor": "animal-65",
+          "target": "structure-63",
+          "time": 191.80000000001425,
+          "hp": 498,
+          "attack": "attack-91"
+        }
+      ],
+      "retreats": [
+        [
+          "animal-66",
+          167.7900000000088
+        ],
+        [
+          "animal-64",
+          187.44000000001327
+        ],
+        [
+          "animal-65",
+          191.82000000001426
+        ]
+      ],
+      "ended": [
+        199.79000000001608
+      ],
+      "remaining": 0,
+      "gpuErrors": 0,
+      "nativeFrames": 1641,
+      "intervalMs": {
+        "n": 1640,
+        "p50": 33.3349609375,
+        "p95": 35.130126953125,
+        "max": 2066.830078125
+      },
+      "drawMs": {
+        "n": 1641,
+        "p50": 6.199951171875,
+        "p95": 10.570068359375,
+        "max": 38.64501953125
+      },
+      "errors": [],
+      "http": [],
+      "console": [
+        [
+          "favicon.ico",
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ],
+        [
+          "favicon.ico",
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ]
+      ]
+    },
+    {
+      "fixture": "tests/fixtures/savanna712-pressure-ruined.json.gz",
+      "sha256": "c86508fb233c32a0621edd725124ac8ac8706afb1ec4882450bc383af1904758",
+      "collapsed": [],
+      "loss": true,
+      "start": 159.56000000000782,
+      "adapter": "NVIDIA GeForce GTX 1660",
+      "driver": "32.0.15.8129",
+      "backend": "WebGPU",
+      "threadsRequested": 1,
+      "frames": [
+        {
+          "kind": "original",
+          "time": 159.56000000000782,
+          "programs": [
+            {
+              "actor": 66,
+              "body": 3,
+              "kind": 26,
+              "target": 63,
+              "age": 0
+            },
+            {
+              "actor": 65,
+              "body": 2,
+              "kind": 26,
+              "target": 63,
+              "age": 0
+            },
+            {
+              "actor": 64,
+              "body": 1,
+              "kind": 26,
+              "target": 63,
+              "age": 0
+            }
+          ]
+        },
+        {
+          "kind": "replacement",
+          "frame": 1,
+          "time": 159.56000000000782,
+          "programs": [
+            {
+              "actor": 64,
+              "body": 1,
+              "kind": 26,
+              "target": 63,
+              "age": 0
+            },
+            {
+              "actor": 65,
+              "body": 2,
+              "kind": 26,
+              "target": 63,
+              "age": 0
+            },
+            {
+              "actor": 66,
+              "body": 3,
+              "kind": 26,
+              "target": 63,
+              "age": 0
+            }
+          ]
+        },
+        {
+          "kind": "reveal",
+          "time": 159.56000000000782,
+          "programs": [
+            {
+              "actor": 64,
+              "body": 1,
+              "kind": 26,
+              "target": 63,
+              "age": 0
+            },
+            {
+              "actor": 65,
+              "body": 2,
+              "kind": 26,
+              "target": 63,
+              "age": 0
+            },
+            {
+              "actor": 66,
+              "body": 3,
+              "kind": 26,
+              "target": 63,
+              "age": 0
+            }
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "actor": "animal-66",
+          "target": "structure-63",
+          "time": 163.96000000000882,
+          "hp": 583,
+          "attack": "attack-73"
+        },
+        {
+          "actor": "animal-66",
+          "target": "structure-63",
+          "time": 167.7800000000097,
+          "hp": 566,
+          "attack": "attack-76"
+        },
+        {
+          "actor": "animal-64",
+          "target": "structure-63",
+          "time": 184.21000000001342,
+          "hp": 549,
+          "attack": "attack-81"
+        },
+        {
+          "actor": "animal-64",
+          "target": "structure-63",
+          "time": 187.53000000001418,
+          "hp": 532,
+          "attack": "attack-84"
+        },
+        {
+          "actor": "animal-65",
+          "target": "structure-63",
+          "time": 190.11000000001476,
+          "hp": 515,
+          "attack": "attack-85"
+        },
+        {
+          "actor": "animal-65",
+          "target": "structure-63",
+          "time": 191.76000000001514,
+          "hp": 498,
+          "attack": "attack-91"
+        }
+      ],
+      "retreats": [
+        [
+          "animal-66",
+          167.8000000000097
+        ],
+        [
+          "animal-64",
+          187.5500000000142
+        ],
+        [
+          "animal-65",
+          191.78000000001515
+        ]
+      ],
+      "ended": [
+        199.75000000001697
+      ],
+      "remaining": 0,
+      "gpuErrors": 0,
+      "nativeFrames": 1136,
+      "intervalMs": {
+        "n": 1135,
+        "p50": 33.3349609375,
+        "p95": 37.56494140625,
+        "max": 933.5400390625
+      },
+      "drawMs": {
+        "n": 1136,
+        "p50": 8.360107421875,
+        "p95": 15.425048828125,
+        "max": 32.18505859375
+      },
+      "errors": [],
+      "http": [],
+      "console": [
+        [
+          "favicon.ico",
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ],
+        [
+          "favicon.ico",
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ],
+        [
+          "chunk-H5AY572K.js?v=fcc50e33",
+          "THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: Device was destroyed.\nReason: destroyed"
+        ]
+      ]
+    },
+    {
+      "fixture": "tests/fixtures/savanna712-pressure-ruined.json.gz",
+      "sha256": "c86508fb233c32a0621edd725124ac8ac8706afb1ec4882450bc383af1904758",
+      "collapsed": [],
+      "loss": false,
+      "start": 159.56000000000782,
+      "adapter": "NVIDIA GeForce GTX 1660",
+      "driver": "32.0.15.8129",
+      "backend": "WebGPU",
+      "threadsRequested": 1,
+      "frames": [
+        {
+          "kind": "reveal",
+          "time": 159.56000000000782,
+          "programs": [
+            {
+              "actor": 66,
+              "body": 3,
+              "kind": 26,
+              "target": 63,
+              "age": 0
+            },
+            {
+              "actor": 65,
+              "body": 2,
+              "kind": 26,
+              "target": 63,
+              "age": 0
+            },
+            {
+              "actor": 64,
+              "body": 1,
+              "kind": 26,
+              "target": 63,
+              "age": 0
+            }
+          ]
+        }
+      ],
+      "hits": [
+        {
+          "actor": "animal-66",
+          "target": "structure-63",
+          "time": 163.96000000000882,
+          "hp": 583,
+          "attack": "attack-73"
+        },
+        {
+          "actor": "animal-66",
+          "target": "structure-63",
+          "time": 167.7800000000097,
+          "hp": 566,
+          "attack": "attack-76"
+        },
+        {
+          "actor": "animal-64",
+          "target": "structure-63",
+          "time": 184.21000000001342,
+          "hp": 549,
+          "attack": "attack-81"
+        },
+        {
+          "actor": "animal-64",
+          "target": "structure-63",
+          "time": 187.53000000001418,
+          "hp": 532,
+          "attack": "attack-84"
+        },
+        {
+          "actor": "animal-65",
+          "target": "structure-63",
+          "time": 190.11000000001476,
+          "hp": 515,
+          "attack": "attack-85"
+        },
+        {
+          "actor": "animal-65",
+          "target": "structure-63",
+          "time": 191.76000000001514,
+          "hp": 498,
+          "attack": "attack-91"
+        }
+      ],
+      "retreats": [
+        [
+          "animal-66",
+          167.8000000000097
+        ],
+        [
+          "animal-64",
+          187.5500000000142
+        ],
+        [
+          "animal-65",
+          191.78000000001515
+        ]
+      ],
+      "ended": [
+        199.75000000001697
+      ],
+      "remaining": 0,
+      "gpuErrors": 0,
+      "nativeFrames": 1701,
+      "intervalMs": {
+        "n": 1700,
+        "p50": 33.330078125,
+        "p95": 37.199951171875,
+        "max": 1066.875
+      },
+      "drawMs": {
+        "n": 1701,
+        "p50": 6.965087890625,
+        "p95": 14.9951171875,
+        "max": 41.190185546875
+      },
+      "errors": [],
+      "http": [],
+      "console": [
+        [
+          "favicon.ico",
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ],
+        [
+          "favicon.ico",
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ]
+      ]
+    }
+  ]
+}

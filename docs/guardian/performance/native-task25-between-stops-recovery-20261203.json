@@ -1,0 +1,189 @@
+{
+  "date": "2026-12-03",
+  "baseCommit": "62a060f95c1e367682461d43e064dd8a31c25add",
+  "testedCommit": "d5d8f46db76bbc089737440a9de6dcd928256779",
+  "scope": "Terminal Draw recovery during the unacquired second Stop25 on a fully open shared Desierto gate",
+  "fixture": {
+    "sha256": "5c25c2adc80e3734842aeccd59939db9bc8df633329c3bb20a4d4f802f7cb143",
+    "saveElapsed": 10.600000000000009,
+    "control": "The QA harness withholds the real READY for the second stop, retains the saved tutorial-action pause and uses the public recovery path. The advancing variant feeds elapsed time to the ordinary Hosted scheduler before pausing and losing Draw."
+  },
+  "tests": {
+    "gateRecovery": {
+      "passed": 17,
+      "failed": 0,
+      "outsideFilter": 49,
+      "sha256": "f09f73b33a91678b936a292e52c2f5381961815355aa8f0a5e42aff3f1958df6"
+    },
+    "transport": {
+      "passed": 211,
+      "failed": 0,
+      "outsideFilter": 0,
+      "sha256": "c592bf424435e279da02474513938b2fd6f2fbe2e80b4720e6e93a32aadbc26e"
+    },
+    "productionBuild": {
+      "passed": true,
+      "sha256": "116bd93a8eecc6824fb1b838371723cb51019c0cbd5ebc192938403c4086914f"
+    }
+  },
+  "deterministic": [
+    {
+      "stopAt": 10.600000000000009,
+      "recoveryAt": 10.600000000000009,
+      "liveAge": 0.5999999642372131
+    },
+    {
+      "stopAt": 10.600000000000009,
+      "recoveryAt": 10.700000000000006,
+      "liveAge": 0.699999988079071
+    }
+  ],
+  "deterministicOrders": [
+    "Recovery takes hold first",
+    "The terminal resource preparer retires first"
+  ],
+  "priorFailure": {
+    "message": "Native production is held by a world mutation",
+    "sha256": "be028c7074a5ec1b93d66f32a40c9ab6606495c3a39cfca21dca49307175ade5"
+  },
+  "physical": [
+    {
+      "mode": "Saved clock holds at the first stop",
+      "at": 10.600000000000009,
+      "stoppedAt": 10.600000000000009,
+      "stopWorldTicket": 6,
+      "secondStopPreparedTicket": 7,
+      "secondReadyRequest": 4,
+      "predecessorFrame": 40,
+      "ordinaryFrameBetweenFences": 2,
+      "gateOpening": 1,
+      "gateId": 1000000,
+      "stoppedPose": {
+        "age": 0,
+        "x": -15.600000381469727,
+        "z": 6.199999809265137,
+        "yaw": -0.058755822479724884,
+        "phase": 0,
+        "runPhase": 0,
+        "walkPhase": 1.3322676295501878e-14,
+        "carryPhase": 0,
+        "arrived": 0
+      },
+      "predecessorLiveAge": 0,
+      "liveAge": 0,
+      "fences": [
+        {
+          "holdId": 16,
+          "fenceId": 1,
+          "firstSubmittedFrame": 1,
+          "liveAge": 0,
+          "liveGateElapsed": 10.600000000000009
+        },
+        {
+          "holdId": 16,
+          "fenceId": 2,
+          "firstSubmittedFrame": 1,
+          "liveAge": 0,
+          "liveGateElapsed": 10.600000000000009
+        }
+      ],
+      "picking": [
+        "worker-900011",
+        "worker-900012"
+      ],
+      "assignments": [
+        {
+          "actorId": "worker-900011",
+          "bodyId": 1,
+          "taskId": "task-1000003",
+          "originalGeneration": 3,
+          "finalGeneration": 7
+        },
+        {
+          "actorId": "worker-900012",
+          "bodyId": 2,
+          "taskId": "task-1000004",
+          "originalGeneration": 3,
+          "finalGeneration": 3
+        }
+      ],
+      "resumedElapsed": 10.750000000000005,
+      "drained": true,
+      "refundCoins": 0,
+      "rawSha256": "6f05d8975e9c8f4d7c60823a28070a89a55adc329ba197b7a1f8caf162d73fc2",
+      "screenshotSha256": "67c832a6b606ea3e3ce9694ad11c4137cfc9852ba3bc682b023a37083527c4f7",
+      "harnessSha256": "3a60c14ac33f5c1b77734ceacb5fcfa31e595f2adbeb368dfe9c86608e3c37a0"
+    },
+    {
+      "mode": "Internal clock advances during the second READY",
+      "at": 10.700000000000006,
+      "stoppedAt": 10.600000000000009,
+      "stopWorldTicket": 6,
+      "secondStopPreparedTicket": 7,
+      "secondReadyRequest": 4,
+      "predecessorFrame": 40,
+      "ordinaryFrameBetweenFences": 2,
+      "gateOpening": 1,
+      "gateId": 1000000,
+      "stoppedPose": {
+        "age": 0,
+        "x": -15.600000381469727,
+        "z": 6.199999809265137,
+        "yaw": -0.058755822479724884,
+        "phase": 0,
+        "runPhase": 0,
+        "walkPhase": 1.3322676295501878e-14,
+        "carryPhase": 0,
+        "arrived": 0
+      },
+      "predecessorLiveAge": 0.09999999403953552,
+      "liveAge": 0.09999999403953552,
+      "fences": [
+        {
+          "holdId": 21,
+          "fenceId": 1,
+          "firstSubmittedFrame": 1,
+          "liveAge": 0.09999999403953552,
+          "liveGateElapsed": 10.699999994039544
+        },
+        {
+          "holdId": 21,
+          "fenceId": 2,
+          "firstSubmittedFrame": 1,
+          "liveAge": 0.09999999403953552,
+          "liveGateElapsed": 10.699999994039544
+        }
+      ],
+      "picking": [
+        "worker-900011",
+        "worker-900012"
+      ],
+      "assignments": [
+        {
+          "actorId": "worker-900011",
+          "bodyId": 1,
+          "taskId": "task-1000003",
+          "originalGeneration": 3,
+          "finalGeneration": 7
+        },
+        {
+          "actorId": "worker-900012",
+          "bodyId": 2,
+          "taskId": "task-1000004",
+          "originalGeneration": 3,
+          "finalGeneration": 3
+        }
+      ],
+      "resumedElapsed": 10.850000000000003,
+      "drained": true,
+      "refundCoins": 0,
+      "rawSha256": "7c813d73ca3e04e848a6e677134c8037218fead75b3c202d92968ceb059e5e62",
+      "screenshotSha256": "9145d1a16ddaf00161faeacb2493639237a97cccfdd47e257c71f50274ed02ef",
+      "harnessSha256": "5d92eed95b8e29618f5d173b46a8a9c231bf562434ca50a1e726bbe35f97d6a7"
+    }
+  ],
+  "limits": [
+    "Loss before the first Stop25 acquires",
+    "No cadence or final delivery measured"
+  ]
+}

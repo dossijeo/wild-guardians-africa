@@ -1,0 +1,114 @@
+{
+  "fixture": "tests/fixtures/gran-rio712-pressure-center-strike.json.gz",
+  "browser": "Edge headless, physical WebGPU, dedicated Worker",
+  "reproduce": "node tools/guardian/audit-astra-motion.mjs --cold-rig and --rig",
+  "description": {
+    "groundPixels": "256 x 256 terrain coverage before rig release, null means zero previous render calls",
+    "coverage": "alpha > 127",
+    "still": "alpha delta > 64 from paused to same age after resume",
+    "moving": "alpha delta > 64 after 100 ms on the same anchor",
+    "picks": "ray hits and covered hits at initial and advanced ages",
+    "rebound": "coverage after local terrain replacement with no new packet",
+    "successor": "same rig and body on next attack"
+  },
+  "cold": {
+    "vendor": "nvidia",
+    "loads": 3,
+    "groundPixels": null,
+    "frames": [
+      {
+        "id": "animal-22",
+        "kind": 26,
+        "species": "warthog",
+        "coverage": 15827,
+        "still": 0,
+        "moving": 3123,
+        "picks": [
+          37,
+          37,
+          41,
+          41
+        ]
+      },
+      {
+        "id": "animal-24",
+        "kind": 27,
+        "species": "warthog",
+        "coverage": 9154,
+        "still": 0,
+        "moving": 571,
+        "picks": [
+          38,
+          38,
+          36,
+          36
+        ]
+      }
+    ],
+    "rebound": 15827,
+    "successor": {
+      "id": "animal-24",
+      "previous": 6,
+      "current": 10,
+      "kind": 27,
+      "body": 3,
+      "picked": 35,
+      "overlap": 35,
+      "coverage": 9180
+    },
+    "hits": 8,
+    "packets": 27,
+    "elapsedAtLoad": 452.59999999990157,
+    "errors": []
+  },
+  "warm": {
+    "vendor": "nvidia",
+    "loads": 3,
+    "groundPixels": 65536,
+    "frames": [
+      {
+        "id": "animal-22",
+        "kind": 26,
+        "species": "warthog",
+        "coverage": 15827,
+        "still": 0,
+        "moving": 3123,
+        "picks": [
+          37,
+          37,
+          41,
+          41
+        ]
+      },
+      {
+        "id": "animal-24",
+        "kind": 27,
+        "species": "warthog",
+        "coverage": 9154,
+        "still": 0,
+        "moving": 571,
+        "picks": [
+          38,
+          38,
+          36,
+          36
+        ]
+      }
+    ],
+    "rebound": 15827,
+    "successor": {
+      "id": "animal-24",
+      "previous": 6,
+      "current": 10,
+      "kind": 27,
+      "body": 3,
+      "picked": 35,
+      "overlap": 35,
+      "coverage": 9180
+    },
+    "hits": 8,
+    "packets": 27,
+    "elapsedAtLoad": 452.59999999990157,
+    "errors": []
+  }
+}

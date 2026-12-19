@@ -1,0 +1,180 @@
+{
+  "revision": "6e61541175525890d0c75669de8ade9e715b2dab",
+  "scope": "Public save to IndexedDB, exit and Continue from the menu in Edge with NVIDIA WebGPU. A single returning worker in Desert with one gate removed. The partial-opening run suspends Hosted clock capture before the removal to preserve the input cut.",
+  "cases": [
+    {
+      "removedGate": 1000001,
+      "survivingGate": 1000000,
+      "rawSha256": "0e54e15d2f697bb9c69042c4fdcfb087618ccf1d0162eadd09564e82aba1afb3",
+      "saved": {
+        "elapsed": 11.749999999999963,
+        "workerId": "worker-900011",
+        "admission": "native-home",
+        "gateOpen": 0,
+        "refund": {
+          "n": "10",
+          "d": "1"
+        },
+        "checkpoint": true,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "91d5cce9-2bb5-480a-918a-86d4f3fc4acb/1",
+          "nativeSession": 1,
+          "ticket": 4,
+          "effectiveTime": 11.549999999999967
+        },
+        "drawSequence": 30
+      },
+      "continued": {
+        "authorityEpoch": "3649ee87-5d42-4299-9699-28cb8d4ae07e/1",
+        "pose": {
+          "x": -13.984617097442516,
+          "z": 4.441904733185605,
+          "yaw": 0.012385906506801088,
+          "radius": 0.28,
+          "runPhase": 23.25,
+          "walkPhase": 8.849999999999945,
+          "carryPhase": 9.5,
+          "runRemaining": 40
+        },
+        "age": 0,
+        "elapsed": 11.749999999999963,
+        "bodyId": 1,
+        "motorIds": [
+          1000000
+        ],
+        "drawSequence": 17
+      },
+      "home19": {
+        "elapsed": 19.499999999999922,
+        "arrivalBoundary": {
+          "version": 1,
+          "authorityEpoch": "3649ee87-5d42-4299-9699-28cb8d4ae07e/1",
+          "nativeSession": 1,
+          "ticket": 4,
+          "effectiveTime": 19.499999999999922
+        },
+        "drawSequence": 87,
+        "admission": null
+      },
+      "drainedBeforeContinue": true,
+      "drainedAfterHome19": true
+    },
+    {
+      "removedGate": 1000000,
+      "survivingGate": 1000001,
+      "rawSha256": "3e7a4f9080330b1f3522f32a038424019e9bdd00fccd909d64d747813a687d6b",
+      "saved": {
+        "elapsed": 11.649999999999965,
+        "workerId": "worker-900011",
+        "admission": "native-home",
+        "gateOpen": 1,
+        "refund": {
+          "n": "10",
+          "d": "1"
+        },
+        "checkpoint": true,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "b30e6140-3070-4f1a-8dbd-906ca125bf83/1",
+          "nativeSession": 1,
+          "ticket": 4,
+          "effectiveTime": 11.499999999999968
+        },
+        "drawSequence": 33
+      },
+      "continued": {
+        "authorityEpoch": "94ef235c-fb78-49ed-9051-eacde4b24667/1",
+        "pose": {
+          "x": -13.985954741143168,
+          "z": 4.333913017256421,
+          "yaw": 0.012385906506801088,
+          "radius": 0.28,
+          "runPhase": 23.25,
+          "walkPhase": 8.699999999999948,
+          "carryPhase": 9.5,
+          "runRemaining": 40
+        },
+        "age": 0,
+        "elapsed": 11.649999999999965,
+        "bodyId": 1,
+        "motorIds": [
+          1000001
+        ],
+        "drawSequence": 15
+      },
+      "home19": {
+        "elapsed": 18.949999999999914,
+        "arrivalBoundary": {
+          "version": 1,
+          "authorityEpoch": "94ef235c-fb78-49ed-9051-eacde4b24667/1",
+          "nativeSession": 1,
+          "ticket": 4,
+          "effectiveTime": 18.849999999999913
+        },
+        "drawSequence": 84,
+        "admission": null
+      },
+      "drainedBeforeContinue": true,
+      "drainedAfterHome19": true
+    },
+    {
+      "removedGate": 1000000,
+      "survivingGate": 1000001,
+      "rawSha256": "7da3c6b2dad8a4733d7a29f416f26bf5317032fb5894a15b00750f082f0f07ae",
+      "saved": {
+        "elapsed": 10.299999999999994,
+        "workerId": "worker-900011",
+        "admission": "native-home",
+        "gateOpen": 0.49999999999998934,
+        "refund": {
+          "n": "10",
+          "d": "1"
+        },
+        "checkpoint": true,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "8540095d-4621-4856-8f04-b8da00e99ebb/1",
+          "nativeSession": 1,
+          "ticket": 4,
+          "effectiveTime": 10.299999999999994
+        },
+        "drawSequence": 28
+      },
+      "continued": {
+        "authorityEpoch": "a908da48-20f7-4722-8378-767de4a7be73/1",
+        "pose": {
+          "x": -14,
+          "z": 3.2,
+          "yaw": 0.012385906506801088,
+          "radius": 0.28,
+          "runPhase": 23.25,
+          "walkPhase": 7.125,
+          "carryPhase": 9.5,
+          "runRemaining": 40
+        },
+        "age": 0,
+        "elapsed": 10.299999999999994,
+        "bodyId": 1,
+        "motorIds": [
+          1000001
+        ],
+        "drawSequence": 15
+      },
+      "home19": {
+        "elapsed": 18.899999999999913,
+        "arrivalBoundary": {
+          "version": 1,
+          "authorityEpoch": "a908da48-20f7-4722-8378-767de4a7be73/1",
+          "nativeSession": 1,
+          "ticket": 4,
+          "effectiveTime": 18.799999999999912
+        },
+        "drawSequence": 91,
+        "admission": null
+      },
+      "drainedBeforeContinue": true,
+      "drainedAfterHome19": true
+    }
+  ]
+}

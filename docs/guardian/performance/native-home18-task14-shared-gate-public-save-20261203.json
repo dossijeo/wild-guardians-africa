@@ -1,0 +1,114 @@
+{
+  "product": "1adf8cbe116de365b14a2cf1a802d1bea61c6bdd",
+  "scope": "Edge on NVIDIA. Two public Continue loads of the same slot and one public Save to IndexedDB between them. The Game checkpoint and graphics use the production authority, Workers and Host. The probes only capture submissions and pause or resume the test. This run does not induce device loss.",
+  "rawReceiptSha256": "e3beb5b164717ff4e9ffb572d328ced2fe574b735576c6b9dfda2f1500fd6f4b",
+  "adapter": "nvidia",
+  "loads": [
+    {
+      "authorityEpoch": "47ef3bb4-a2d2-4f73-ad8d-629bf0996360/1",
+      "elapsed": 10.900000000000013,
+      "firstTaskDraw": 15,
+      "firstSharedDraw": 16,
+      "sharedDrawTicket": 4,
+      "routes": [
+        {
+          "kind": 14,
+          "actorId": 900011,
+          "bodyId": 1,
+          "age": 0
+        },
+        {
+          "kind": 18,
+          "actorId": 900012,
+          "bodyId": 2,
+          "age": 0
+        }
+      ],
+      "gate": {
+        "id": 1000000,
+        "preparedTicket": 3
+      }
+    },
+    {
+      "authorityEpoch": "f468b5cc-8226-45f9-9137-91574f2e8da6/1",
+      "elapsed": 11.350000000000003,
+      "firstTaskDraw": 17,
+      "firstSharedDraw": 18,
+      "sharedDrawTicket": 4,
+      "routes": [
+        {
+          "kind": 14,
+          "actorId": 900011,
+          "bodyId": 1,
+          "age": 0
+        },
+        {
+          "kind": 18,
+          "actorId": 900012,
+          "bodyId": 2,
+          "age": 0
+        }
+      ],
+      "gate": {
+        "id": 1000000,
+        "preparedTicket": 3
+      }
+    }
+  ],
+  "written": {
+    "elapsed": 11.350000000000003,
+    "nativeCheckpointVersion": 3,
+    "gateOpen": 1,
+    "poses": [
+      {
+        "id": "worker-900011",
+        "taskId": "task-1000002",
+        "x": -15.638051870224553,
+        "z": 6.846881793817399,
+        "heading": -0.05875582271572271,
+        "runPhase": 0,
+        "walkPhase": 0.9000000000000022,
+        "carryPhase": 0,
+        "runRemaining": 0
+      },
+      {
+        "id": "worker-900012",
+        "taskId": null,
+        "x": -14.210241098956683,
+        "z": 3.7385343348272397,
+        "heading": 0.07369428013990365,
+        "runPhase": 0,
+        "walkPhase": 0.7499999999999868,
+        "carryPhase": 0,
+        "runRemaining": 0
+      }
+    ],
+    "ledgerEqualToSeed": true
+  },
+  "continued": {
+    "sequence": 27,
+    "elapsed": 11.400000000000002
+  },
+  "home19": {
+    "sequence": 97,
+    "elapsed": 24.80000000000003,
+    "ticket": 10,
+    "retiredSequence": 8,
+    "actorId": 900012,
+    "bodyId": 2,
+    "remainingCarry": {
+      "actorId": 900011,
+      "bodyId": 1
+    },
+    "gateId": 1000000
+  },
+  "drains": [
+    {
+      "disposed": true
+    },
+    {
+      "disposed": true
+    }
+  ],
+  "errors": []
+}

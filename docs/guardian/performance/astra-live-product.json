@@ -1,0 +1,169 @@
+{
+  "profile": {
+    "VITE_PRESENTATION_BACKEND": "webgpu-worker",
+    "VITE_WEBGPU_REMOTE_DRAW": "true",
+    "VITE_WEBGPU_NATIVE_WORKER_LIFECYCLE": "true"
+  },
+  "browser": "Edge headless, local Vite preview, reduced motion. A new browser per packaged run. No script replacement or diagnostic query.",
+  "modelTransport": {
+    "preimage": "Vite preview GET youngMale/preview.glb.gz sends Content-Encoding gzip. 1602850 stored bytes became 3018340 before the Worker, and failure removed the world view before reveal.",
+    "verifiedOpaqueBanks": 9,
+    "totalStoredBytes": 14221073,
+    "decodedSizeAndSHA256Matched": true
+  },
+  "packaged": [
+    {
+      "canvasCount": 1,
+      "errors": [],
+      "workers": [
+        "/assets/worker-loading-diorama-render-WR3dIw68.js",
+        "/assets/fresh-worker-bootstrap-worker-DB0obPkG.js",
+        "/assets/snapshot-decode-worker-D-KAp7P6.js",
+        "/assets/worker-runtime-host-DxP4czEN.js",
+        "/assets/guardian-3d-worker-CVNHDtqK.js",
+        "/assets/simulation-authority-worker-B-sj5vZY.js",
+        "/assets/sky-pixels-worker-TPp-8HSF.js",
+        "/assets/far-visual-replica-worker-CXVni2_f.js",
+        "/assets/webgpu-world-worker-BPLf4kiu.js",
+        "/assets/webgpu-draw-worker-CM-SRrwA.js",
+        "/assets/character-preview-data-worker-DNtmcJbS.js",
+        "/assets/river-ground-worker-Bqqg9_-n.js",
+        "/assets/far-scene-worker-yl0coWva.js",
+        "/assets/worker-checkpoint-store-C5RaCgXc.js"
+      ],
+      "fixture": "new",
+      "saved": {
+        "biome": "sabana",
+        "elapsed": 5.499999999999963,
+        "world": 1,
+        "checkpoint": 3
+      }
+    },
+    {
+      "fixture": "manglares712-mid-water",
+      "canvasCount": 1,
+      "errors": [],
+      "workers": [
+        "/assets/worker-loading-diorama-render-WR3dIw68.js",
+        "/assets/sky-pixels-worker-TPp-8HSF.js",
+        "/assets/snapshot-decode-worker-D-KAp7P6.js",
+        "/assets/fresh-worker-bootstrap-worker-DB0obPkG.js",
+        "/assets/worker-runtime-host-DxP4czEN.js",
+        "/assets/guardian-3d-worker-CVNHDtqK.js",
+        "/assets/simulation-authority-worker-B-sj5vZY.js",
+        "/assets/far-visual-replica-worker-CXVni2_f.js",
+        "/assets/webgpu-draw-worker-CM-SRrwA.js",
+        "/assets/webgpu-world-worker-BPLf4kiu.js",
+        "/assets/character-preview-data-worker-DNtmcJbS.js",
+        "/assets/mud-worker-browser-C8xpzTY_.js",
+        "/assets/far-scene-worker-yl0coWva.js",
+        "/assets/worker-checkpoint-store-C5RaCgXc.js"
+      ],
+      "saved": {
+        "biome": "manglares",
+        "elapsed": 103.99999999999753,
+        "world": 1,
+        "checkpoint": 3
+      }
+    }
+  ],
+  "delayedSurface": [
+    {
+      "fixture": "manglares712-mid-water",
+      "initial": 96.39999999999796,
+      "held": {
+        "screen": "loading",
+        "elapsed": 99.54999999999778,
+        "sequence": 32,
+        "fault": null,
+        "busy": false,
+        "queued": 0,
+        "steps": 0,
+        "hidden": false,
+        "pauses": [],
+        "text": "true"
+      },
+      "firstObservedGame": {
+        "screen": "game",
+        "elapsed": 108.29999999999728,
+        "sequence": 116,
+        "fault": null,
+        "busy": false,
+        "queued": 0,
+        "steps": 0,
+        "hidden": false,
+        "pauses": [],
+        "live": true,
+        "viewer": "running",
+        "text": "false"
+      },
+      "vendor": "nvidia",
+      "gpuErrors": 0,
+      "ground": {
+        "regions": 9,
+        "recipes": 9,
+        "mud": 9,
+        "masks": 0,
+        "missing": 0
+      },
+      "frame": 123.34999999999643,
+      "observed": {
+        "revision": 631,
+        "generation": 84,
+        "elapsed": 123.42711523437151,
+        "epoch": 0,
+        "sequence": 9
+      },
+      "errors": []
+    },
+    {
+      "fixture": "gran-rio712-pressure-center-strike",
+      "initial": 451.9999999999021,
+      "held": {
+        "screen": "loading",
+        "elapsed": 455.449999999899,
+        "sequence": 35,
+        "fault": null,
+        "busy": false,
+        "queued": 0,
+        "steps": 0,
+        "hidden": false,
+        "pauses": [],
+        "text": "true"
+      },
+      "firstObservedGame": {
+        "screen": "game",
+        "elapsed": 465.29999999989,
+        "sequence": 126,
+        "fault": null,
+        "busy": true,
+        "queued": 12,
+        "steps": 3,
+        "hidden": false,
+        "pauses": [],
+        "live": true,
+        "viewer": "running",
+        "text": "false"
+      },
+      "vendor": "nvidia",
+      "gpuErrors": 0,
+      "ground": {
+        "regions": 9,
+        "recipes": 0,
+        "mud": 0,
+        "masks": 9,
+        "missing": 0
+      },
+      "frame": 476.89999999987947,
+      "observed": {
+        "revision": 481,
+        "generation": 85,
+        "elapsed": 477.4787250975378,
+        "epoch": 0,
+        "sequence": 11
+      },
+      "errors": []
+    }
+  ],
+  "limits": "Delayed Surface runs use the Vite startup observer, unlike packaged runs. First observed game time is sampled, not an exact input latency. Simulation time can elapse behind the loading screen."
+}

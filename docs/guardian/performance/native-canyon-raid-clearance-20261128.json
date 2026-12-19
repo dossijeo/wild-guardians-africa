@@ -1,0 +1,51 @@
+{
+  "baseCommit": "968d860ffdbdb5f7c0c17c7bc53aefa94e51cc84",
+  "biome": "gran-canon",
+  "seed": 712,
+  "workerFlight": {
+    "scope": "Completed Farm23 transfers its real body to a flight Home18 in a component test. Uses the authored village entry and the same flooded crossing.",
+    "baselinePreparation": "unsupported",
+    "candidatePreparation": "proposed",
+    "speedMetresPerSecond": 2.4000000000000004,
+    "runDistanceEqualsRouteDistance": true,
+    "retainsBodyAndRunBudgetAfterAdvancing": true,
+    "routeContainsWater": true,
+    "testedBuilds": ["standalone", "pthread"]
+  },
+  "animalRoute": {
+    "scope": "The standard planner stages Route26 for the center approach using the actual seed 712 birth pose with no peer body in the component test.",
+    "bodyRadius": 1.1,
+    "birthPose": [-33.57818450927734, 150.57230564951897],
+    "approach": [-31.87076168700896, 142.17926758526997],
+    "baselineStage": -7,
+    "candidateStage": 1,
+    "stageAfterThinSolidAdded": -7,
+    "testedBuilds": ["standalone", "pthread"],
+    "diagnosticScope": "Identical clearance source with a private query export to verify the native return codes directly.",
+    "drySegmentsCertifiedInBothDirections": 17,
+    "riverBedSample": [-45.5794792175293, 85],
+    "riverBedGroundHeight": 2.359999895095825,
+    "riverBedBothDirectionCodes": [0, 0],
+    "missingResidencyCode": -1,
+    "wrongProfileCode": -3
+  },
+  "campaign": {
+    "scope": "Real opening and paid hire under production authority with deterministic Draw. The candidate reproduces the baseline event and exact birth state.",
+    "raidAt": 370.50227023610876,
+    "remainingRejection": "Native task game cohort contains an unsupported mover",
+    "reason": "RaidSpawned still changes the active Home18 worker to fleeing before a native continuation exists. The proof tests do not enable that transition or qualify a GPU frame."
+  },
+  "nativeBuildSha256": {
+    "spatial-savanna.wasm": "dbd5747caefe54439d8b2ba24c987b19b3729311dd9c8e13f7677f4801ee9149",
+    "spatial-threaded.wasm": "6dce99193b69c6cbd645b9ad7b387657939f07d00d2669acdf97e6d4cc30b245"
+  },
+  "focusedTests": {"passed": 9, "failed": 0, "skipped": 0},
+  "relatedRegressions": {"passed": 37, "scope": "All other cases in the three-file impact run. The two component failures in that run came from the harness advancing without beginning and committing the newly acquired Home execution. The final focused run includes the corrected sequence on the same product binaries."},
+  "evidenceSha256": {
+    "canyon-raid-clearance-base.tap": "f5ed89fe33530d14323d112a5b0863f02295d342aeb9ddf7df00f1b6da3e8b65",
+    "canyon-raid-clearance-final.tap": "cf2c5cda2dcd2b4c03ad4ee39479963a28785ff41f843d5ae9fdb811f3a32d56",
+    "canyon-raid-clearance-impact.tap": "8c3a8dc17b1fc33261298cd648cf988367198f535b13a0989355fb7ca033b91e",
+    "canyon-animal-water-sweep-diagnostic.json": "5c9f4a854e7ce62f05361f068b99eb1d5352ea5783d8cf68f250fb5538951320",
+    "first-night-gran-canon-712-with-clearance.json": "af08eea80770dbb6c732a881c797da393866ed7f07ef261ccc34a98323570188"
+  }
+}

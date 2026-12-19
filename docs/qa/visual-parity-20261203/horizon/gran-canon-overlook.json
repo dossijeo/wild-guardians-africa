@@ -1,0 +1,233 @@
+{
+  "save": "../saves/gran-canon.json.gz",
+  "saveSha256": "21e1413aab9087fee26d36ab9d2df74c469fbb15d586f5339ddd2cd31723fdf2",
+  "quality": "media",
+  "viewport": [
+    832,
+    512
+  ],
+  "fov": 38,
+  "state": {
+    "time": 100.64999999999996,
+    "elapsed": 367.649999999976,
+    "pauses": [
+      "visual-comparison"
+    ],
+    "biome": "gran-canon"
+  },
+  "setup": "Edge, real Continue on both backends. Translate the elevated camera 54 m west over 120 animation callbacks and return. Both runs paused at the same clock. A/B at each endpoint only bypasses the display range of ordinary decorations; same session, eye, clock and resources. No flag needed in product.",
+  "order": [
+    "previous",
+    "corrected"
+  ],
+  "mask": "Mean absolute change between previous and corrected above 12 RGB8 levels per pixel. All MAE use original 832 x 512 PNG RGB, prior to evidence-sheet encoding.",
+  "poses": [
+    {
+      "pose": "start",
+      "eye": [
+        -37,
+        80,
+        134
+      ],
+      "look": [
+        -127,
+        24,
+        112
+      ],
+      "referenceBounds": [
+        -168,
+        24,
+        72,
+        264
+      ],
+      "omittedBatchesBySlot": {
+        "2": 4,
+        "3": 1,
+        "4": 1,
+        "5": 4,
+        "6": 4,
+        "7": 16,
+        "8": 16,
+        "9": 16,
+        "10": 16,
+        "11": 15,
+        "12": 13,
+        "13": 16,
+        "14": 15,
+        "15": 8,
+        "16": 9
+      },
+      "wholeRgbMae": [
+        11.05503,
+        6.40222
+      ],
+      "maskPixels": 24827,
+      "closerToReference": 24400,
+      "maskRgbMae": [
+        88.17186,
+        8.37964
+      ],
+      "firstVsRepeatRgbMae": 0
+    },
+    {
+      "pose": "west",
+      "eye": [
+        -91,
+        80,
+        134
+      ],
+      "look": [
+        -181,
+        24,
+        112
+      ],
+      "referenceBounds": [
+        -216,
+        24,
+        24,
+        264
+      ],
+      "omittedBatchesBySlot": {
+        "2": 4,
+        "3": 2,
+        "4": 3,
+        "5": 3,
+        "6": 3,
+        "7": 16,
+        "8": 16,
+        "9": 16,
+        "10": 16,
+        "11": 16,
+        "12": 13,
+        "13": 15,
+        "14": 15,
+        "15": 8,
+        "16": 7
+      },
+      "wholeRgbMae": [
+        8.66114,
+        8.55052
+      ],
+      "maskPixels": 677,
+      "closerToReference": 669,
+      "maskRgbMae": [
+        76.25455,
+        6.95716
+      ],
+      "firstVsRepeatRgbMae": 0
+    }
+  ],
+  "returnRgbMae": 0,
+  "draws": [
+    {
+      "pose": "start",
+      "sequence": 69,
+      "clock": 367.649999999976,
+      "cameraVersion": 47
+    },
+    {
+      "pose": "start-previous",
+      "sequence": 74,
+      "clock": 367.649999999976,
+      "cameraVersion": 49
+    },
+    {
+      "pose": "start-repeat",
+      "sequence": 79,
+      "clock": 367.649999999976,
+      "cameraVersion": 51
+    },
+    {
+      "pose": "west",
+      "sequence": 105,
+      "clock": 367.649999999976,
+      "cameraVersion": 171
+    },
+    {
+      "pose": "west-previous",
+      "sequence": 111,
+      "clock": 367.649999999976,
+      "cameraVersion": 173
+    },
+    {
+      "pose": "west-repeat",
+      "sequence": 116,
+      "clock": 367.649999999976,
+      "cameraVersion": 175
+    },
+    {
+      "pose": "return",
+      "sequence": 144,
+      "clock": 367.649999999976,
+      "cameraVersion": 295
+    }
+  ],
+  "observedDistinctSubmissions": 76,
+  "visibleNearKeys": [
+    "-1,1",
+    "-1,2",
+    "-1,3",
+    "-1,4",
+    "-1,5",
+    "-2,1",
+    "-2,2",
+    "-2,3",
+    "-2,4",
+    "-2,5",
+    "-3,1",
+    "-3,2",
+    "-3,3",
+    "-3,4",
+    "-3,5",
+    "0,1",
+    "0,2",
+    "0,3",
+    "0,4",
+    "0,5",
+    "1,1",
+    "1,2",
+    "1,3",
+    "1,4",
+    "1,5"
+  ],
+  "visibleHorizon": {
+    "region": {
+      "cx": -1,
+      "cz": 3,
+      "bounds": [
+        -168,
+        24,
+        72,
+        264
+      ]
+    },
+    "revision": 11,
+    "pending": false,
+    "failed": null
+  },
+  "limits": "The confirmed near rectangle remained resident during the pan. This verifies decoration coverage and its return, not replacement of that rectangle, all-day shadow agreement, terrain texture agreement or frame pacing.",
+  "distantGroundCrop": {
+    "pose": "west",
+    "rect": {
+      "left": 32,
+      "top": 26,
+      "width": 192,
+      "height": 84
+    },
+    "metric": "Rec.709 luma on displayed RGB8. Compare neighboring pixels inside a clear patch of the distant plateau.",
+    "results": {
+      "gl-west": {
+        "meanLuma": 177.8055,
+        "meanHorizontalNeighborDifference": 1.0656
+      },
+      "gpu-west-previous": {
+        "meanLuma": 185.1909,
+        "meanHorizontalNeighborDifference": 6.9511
+      },
+      "gpu-west-repeat": {
+        "meanLuma": 185.1909,
+        "meanHorizontalNeighborDifference": 6.9511
+      }
+    }
+  }
+}

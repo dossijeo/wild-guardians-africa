@@ -1,0 +1,903 @@
+{
+  "setup": {
+    "save": "../../desert-millet-harvest.json.gz",
+    "sha256": "5eec424feb5b75dd3f9f1cc3ba63ec3443c17dd7e4d994801396eefb6fb1c1fd",
+    "biome": "desierto",
+    "time": 400,
+    "quality": "media",
+    "viewport": [
+      832,
+      512
+    ],
+    "charge": 100,
+    "command": "qa-visual-awakening",
+    "target": "plant-900098",
+    "origin": {
+      "x": -11.627790346543367,
+      "y": 19.15307616511796,
+      "z": 7.187488272238529
+    },
+    "contact": {
+      "x": -14,
+      "y": 17.128699493408202,
+      "z": 5.7
+    },
+    "scope": "Confirmed blessing via Game and Hosted. Fixed visual age and placement for both engines. Four phases at the same camera. The unlit leaf material of the product is used unchanged in the third run."
+  },
+  "receipts": [
+    {
+      "backend": "WebGL",
+      "begin": {
+        "placement": {
+          "origin": {
+            "x": -11.627790346543367,
+            "y": 19.15307616511796,
+            "z": 7.187488272238529
+          },
+          "contact": {
+            "x": -14,
+            "y": 17.128699493408202,
+            "z": 5.7
+          }
+        },
+        "ok": true
+      },
+      "initial": {
+        "elapsed": 19.39999999999992,
+        "target": "plant-900098",
+        "charge": 100,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "worker": false
+      },
+      "frames": [
+        {
+          "phase": "reveal",
+          "age": 0.24,
+          "eye": [
+            -6.627790346543367,
+            21.15307616511796,
+            9.187488272238529
+          ],
+          "look": [
+            -11.627790346543367,
+            19.75307616511796,
+            7.187488272238529
+          ],
+          "frames": [
+            {
+              "pass": "all"
+            },
+            {
+              "pass": "hidden"
+            },
+            {
+              "pass": "repeat"
+            }
+          ],
+          "pose": {
+            "opacity": 0.995328,
+            "reveal": 0.39423999999999987,
+            "dissolve": 0,
+            "windBones": 24,
+            "confirmedCommand": "qa-visual-awakening"
+          }
+        },
+        {
+          "phase": "solid",
+          "age": 1,
+          "eye": [
+            -6.627790346543367,
+            21.15307616511796,
+            9.187488272238529
+          ],
+          "look": [
+            -11.627790346543367,
+            19.75307616511796,
+            7.187488272238529
+          ],
+          "frames": [
+            {
+              "pass": "all"
+            },
+            {
+              "pass": "hidden"
+            },
+            {
+              "pass": "noLeaves"
+            },
+            {
+              "pass": "repeat"
+            }
+          ],
+          "pose": {
+            "opacity": 1,
+            "reveal": 1.12,
+            "dissolve": 0,
+            "windBones": 24,
+            "confirmedCommand": "qa-visual-awakening"
+          }
+        },
+        {
+          "phase": "dissolve",
+          "age": 2.52,
+          "eye": [
+            -6.627790346543367,
+            21.15307616511796,
+            9.187488272238529
+          ],
+          "look": [
+            -11.627790346543367,
+            19.75307616511796,
+            7.187488272238529
+          ],
+          "frames": [
+            {
+              "pass": "all"
+            },
+            {
+              "pass": "hidden"
+            },
+            {
+              "pass": "repeat"
+            }
+          ],
+          "pose": {
+            "opacity": 0.6796817558299042,
+            "reveal": 1.12,
+            "dissolve": 0.3363341563786006,
+            "windBones": 24,
+            "confirmedCommand": "qa-visual-awakening"
+          }
+        },
+        {
+          "phase": "late",
+          "age": 2.68,
+          "eye": [
+            -6.627790346543367,
+            21.15307616511796,
+            9.187488272238529
+          ],
+          "look": [
+            -11.627790346543367,
+            19.75307616511796,
+            7.187488272238529
+          ],
+          "frames": [
+            {
+              "pass": "all"
+            },
+            {
+              "pass": "hidden"
+            },
+            {
+              "pass": "repeat"
+            }
+          ],
+          "pose": {
+            "opacity": 0.17540740740740723,
+            "reveal": 1.12,
+            "dissolve": 0.8658222222222225,
+            "windBones": 24,
+            "confirmedCommand": "qa-visual-awakening"
+          }
+        }
+      ]
+    },
+    {
+      "backend": "WebGPU before",
+      "begin": {
+        "placement": {
+          "origin": {
+            "x": -11.627790346543367,
+            "y": 19.15307616511796,
+            "z": 7.187488272238529
+          },
+          "contact": {
+            "x": -14,
+            "y": 17.128699493408202,
+            "z": 5.7
+          }
+        },
+        "ok": true,
+        "seq": 147
+      },
+      "initial": {
+        "elapsed": 19.39999999999992,
+        "target": "plant-900098",
+        "charge": 100,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "worker": true
+      },
+      "frames": [
+        {
+          "phase": "reveal",
+          "age": 0.24,
+          "eye": [
+            -6.627790346543367,
+            21.15307616511796,
+            9.187488272238529
+          ],
+          "look": [
+            -11.627790346543367,
+            19.75307616511796,
+            7.187488272238529
+          ],
+          "frames": [
+            {
+              "pass": "all",
+              "seq": 52,
+              "cameraVersion": 48,
+              "elapsed": 20.89999999999994
+            },
+            {
+              "pass": "hidden",
+              "seq": 59,
+              "cameraVersion": 50,
+              "elapsed": 20.89999999999994
+            },
+            {
+              "pass": "repeat",
+              "seq": 66,
+              "cameraVersion": 52,
+              "elapsed": 20.89999999999994
+            }
+          ],
+          "pose": {
+            "opacity": 0.995328,
+            "reveal": 0.39423999999999987,
+            "dissolve": 0,
+            "windBones": 24,
+            "confirmedCommand": "qa-visual-awakening"
+          }
+        },
+        {
+          "phase": "solid",
+          "age": 1,
+          "eye": [
+            -6.627790346543367,
+            21.15307616511796,
+            9.187488272238529
+          ],
+          "look": [
+            -11.627790346543367,
+            19.75307616511796,
+            7.187488272238529
+          ],
+          "frames": [
+            {
+              "pass": "all",
+              "seq": 73,
+              "cameraVersion": 54,
+              "elapsed": 20.89999999999994
+            },
+            {
+              "pass": "hidden",
+              "seq": 80,
+              "cameraVersion": 56,
+              "elapsed": 20.89999999999994
+            },
+            {
+              "pass": "noLeaves",
+              "seq": 86,
+              "cameraVersion": 58,
+              "elapsed": 20.89999999999994
+            },
+            {
+              "pass": "encoded",
+              "seq": 93,
+              "cameraVersion": 60,
+              "elapsed": 20.89999999999994
+            },
+            {
+              "pass": "repeat",
+              "seq": 98,
+              "cameraVersion": 62,
+              "elapsed": 20.89999999999994
+            }
+          ],
+          "pose": {
+            "opacity": 1,
+            "reveal": 1.12,
+            "dissolve": 0,
+            "windBones": 24,
+            "confirmedCommand": "qa-visual-awakening"
+          }
+        },
+        {
+          "phase": "dissolve",
+          "age": 2.52,
+          "eye": [
+            -6.627790346543367,
+            21.15307616511796,
+            9.187488272238529
+          ],
+          "look": [
+            -11.627790346543367,
+            19.75307616511796,
+            7.187488272238529
+          ],
+          "frames": [
+            {
+              "pass": "all",
+              "seq": 105,
+              "cameraVersion": 64,
+              "elapsed": 20.89999999999994
+            },
+            {
+              "pass": "hidden",
+              "seq": 110,
+              "cameraVersion": 66,
+              "elapsed": 20.89999999999994
+            },
+            {
+              "pass": "repeat",
+              "seq": 116,
+              "cameraVersion": 68,
+              "elapsed": 20.89999999999994
+            }
+          ],
+          "pose": {
+            "opacity": 0.6796817558299042,
+            "reveal": 1.12,
+            "dissolve": 0.3363341563786006,
+            "windBones": 24,
+            "confirmedCommand": "qa-visual-awakening"
+          }
+        },
+        {
+          "phase": "late",
+          "age": 2.68,
+          "eye": [
+            -6.627790346543367,
+            21.15307616511796,
+            9.187488272238529
+          ],
+          "look": [
+            -11.627790346543367,
+            19.75307616511796,
+            7.187488272238529
+          ],
+          "frames": [
+            {
+              "pass": "all",
+              "seq": 121,
+              "cameraVersion": 70,
+              "elapsed": 20.89999999999994
+            },
+            {
+              "pass": "hidden",
+              "seq": 129,
+              "cameraVersion": 72,
+              "elapsed": 20.89999999999994
+            },
+            {
+              "pass": "repeat",
+              "seq": 134,
+              "cameraVersion": 74,
+              "elapsed": 20.89999999999994
+            }
+          ],
+          "pose": {
+            "opacity": 0.17540740740740723,
+            "reveal": 1.12,
+            "dissolve": 0.8658222222222225,
+            "windBones": 24,
+            "confirmedCommand": "qa-visual-awakening"
+          }
+        }
+      ]
+    },
+    {
+      "backend": "WebGPU after",
+      "begin": {
+        "placement": {
+          "origin": {
+            "x": -11.627790346543367,
+            "y": 19.15307616511796,
+            "z": 7.187488272238529
+          },
+          "contact": {
+            "x": -14,
+            "y": 17.128699493408202,
+            "z": 5.7
+          }
+        },
+        "ok": true,
+        "seq": 162
+      },
+      "initial": {
+        "elapsed": 19.39999999999992,
+        "target": "plant-900098",
+        "charge": 100,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "worker": true
+      },
+      "frames": [
+        {
+          "phase": "reveal",
+          "age": 0.24,
+          "eye": [
+            -6.627790346543367,
+            21.15307616511796,
+            9.187488272238529
+          ],
+          "look": [
+            -11.627790346543367,
+            19.75307616511796,
+            7.187488272238529
+          ],
+          "frames": [
+            {
+              "pass": "all",
+              "seq": 49,
+              "cameraVersion": 49,
+              "elapsed": 20.14999999999993
+            },
+            {
+              "pass": "hidden",
+              "seq": 55,
+              "cameraVersion": 51,
+              "elapsed": 20.14999999999993
+            },
+            {
+              "pass": "repeat",
+              "seq": 61,
+              "cameraVersion": 53,
+              "elapsed": 20.14999999999993
+            }
+          ],
+          "pose": {
+            "opacity": 0.995328,
+            "reveal": 0.39423999999999987,
+            "dissolve": 0,
+            "windBones": 24,
+            "confirmedCommand": "qa-visual-awakening"
+          }
+        },
+        {
+          "phase": "solid",
+          "age": 1,
+          "eye": [
+            -6.627790346543367,
+            21.15307616511796,
+            9.187488272238529
+          ],
+          "look": [
+            -11.627790346543367,
+            19.75307616511796,
+            7.187488272238529
+          ],
+          "frames": [
+            {
+              "pass": "all",
+              "seq": 68,
+              "cameraVersion": 55,
+              "elapsed": 20.14999999999993
+            },
+            {
+              "pass": "hidden",
+              "seq": 74,
+              "cameraVersion": 57,
+              "elapsed": 20.14999999999993
+            },
+            {
+              "pass": "noLeaves",
+              "seq": 79,
+              "cameraVersion": 59,
+              "elapsed": 20.14999999999993
+            },
+            {
+              "pass": "repeat",
+              "seq": 85,
+              "cameraVersion": 61,
+              "elapsed": 20.14999999999993
+            }
+          ],
+          "pose": {
+            "opacity": 1,
+            "reveal": 1.12,
+            "dissolve": 0,
+            "windBones": 24,
+            "confirmedCommand": "qa-visual-awakening"
+          }
+        },
+        {
+          "phase": "dissolve",
+          "age": 2.52,
+          "eye": [
+            -6.627790346543367,
+            21.15307616511796,
+            9.187488272238529
+          ],
+          "look": [
+            -11.627790346543367,
+            19.75307616511796,
+            7.187488272238529
+          ],
+          "frames": [
+            {
+              "pass": "all",
+              "seq": 90,
+              "cameraVersion": 63,
+              "elapsed": 20.14999999999993
+            },
+            {
+              "pass": "hidden",
+              "seq": 96,
+              "cameraVersion": 65,
+              "elapsed": 20.14999999999993
+            },
+            {
+              "pass": "repeat",
+              "seq": 102,
+              "cameraVersion": 67,
+              "elapsed": 20.14999999999993
+            }
+          ],
+          "pose": {
+            "opacity": 0.6796817558299042,
+            "reveal": 1.12,
+            "dissolve": 0.3363341563786006,
+            "windBones": 24,
+            "confirmedCommand": "qa-visual-awakening"
+          }
+        },
+        {
+          "phase": "late",
+          "age": 2.68,
+          "eye": [
+            -6.627790346543367,
+            21.15307616511796,
+            9.187488272238529
+          ],
+          "look": [
+            -11.627790346543367,
+            19.75307616511796,
+            7.187488272238529
+          ],
+          "frames": [
+            {
+              "pass": "all",
+              "seq": 107,
+              "cameraVersion": 69,
+              "elapsed": 20.14999999999993
+            },
+            {
+              "pass": "hidden",
+              "seq": 112,
+              "cameraVersion": 71,
+              "elapsed": 20.14999999999993
+            },
+            {
+              "pass": "repeat",
+              "seq": 119,
+              "cameraVersion": 73,
+              "elapsed": 20.14999999999993
+            }
+          ],
+          "pose": {
+            "opacity": 0.17540740740740723,
+            "reveal": 1.12,
+            "dissolve": 0.8658222222222225,
+            "windBones": 24,
+            "confirmedCommand": "qa-visual-awakening"
+          }
+        }
+      ]
+    }
+  ],
+  "leaves": {
+    "crop": {
+      "left": 300,
+      "top": 285,
+      "width": 270,
+      "height": 170
+    },
+    "threshold": "Maximum RGB8 change of at least 8 when hiding the leaves. Repeated visible frames differ by at most 2 in every channel.",
+    "coverage": [
+      3950,
+      4107,
+      4107
+    ],
+    "union": 4135,
+    "common": 3922,
+    "unstable": 2,
+    "commonMAE": [
+      31.719020907701267,
+      4.90294067652558
+    ],
+    "core": 2723,
+    "coreRule": "common, WebGL pixel within two RGB8 levels of authored #38ffd1",
+    "coreMAE": [
+      30.792385848941368,
+      0.24458318031582818
+    ],
+    "meanCoreRGB": [
+      [
+        56,
+        255,
+        209.01505692251195
+      ],
+      [
+        10.165993389643775,
+        254.67939772309953,
+        162.7925082629453
+      ],
+      [
+        56.08226221079691,
+        254.67939772309953,
+        208.70767535806095
+      ]
+    ]
+  },
+  "guardian": {
+    "crop": {
+      "left": 303,
+      "top": 112,
+      "width": 235,
+      "height": 377
+    },
+    "method": "Difference between full composition and composition with guardian body hidden. Coverage uses max absolute RGB8 delta of 6 in stable pixels. finalMAE compares the visible images over their mask union, mae compares the signed contributions including occlusion of the background.",
+    "before": [
+      {
+        "age": 0.24,
+        "phase": "reveal",
+        "opacity": 0.995328,
+        "reveal": 0.39423999999999987,
+        "dissolve": 0,
+        "stable": 88594,
+        "union": 26527,
+        "coverage": [
+          26460,
+          26449
+        ],
+        "common": 26382,
+        "iou": 0.9945338711501489,
+        "mae": 2.2077003304808938,
+        "finalMAE": 1.3718726831781456,
+        "signalPerUnionPixel": [
+          58.3104384212312,
+          58.3028612357221
+        ],
+        "p90": 5.666666666666667,
+        "repeat": [
+          0.00038376883571307637,
+          0.00012416050567187764
+        ],
+        "submits": [
+          52,
+          59,
+          66
+        ]
+      },
+      {
+        "age": 1,
+        "phase": "solid",
+        "opacity": 1,
+        "reveal": 1.12,
+        "dissolve": 0,
+        "stable": 88588,
+        "union": 23562,
+        "coverage": [
+          23491,
+          23349
+        ],
+        "common": 23278,
+        "iou": 0.9879466938290468,
+        "mae": 6.1117335823218175,
+        "finalMAE": 1.6816059757236228,
+        "signalPerUnionPixel": [
+          47.99690179101944,
+          46.891562685680334
+        ],
+        "p90": 30.333333333333332,
+        "repeat": [
+          0.0008804108584005869,
+          0.001230317738021333
+        ],
+        "submits": [
+          73,
+          80,
+          86,
+          93,
+          98
+        ]
+      },
+      {
+        "age": 2.52,
+        "phase": "dissolve",
+        "opacity": 0.6796817558299042,
+        "reveal": 1.12,
+        "dissolve": 0.3363341563786006,
+        "stable": 88577,
+        "union": 24763,
+        "coverage": [
+          24637,
+          24663
+        ],
+        "common": 24537,
+        "iou": 0.9908734805960505,
+        "mae": 1.8728075488968756,
+        "finalMAE": 1.4075435124984856,
+        "signalPerUnionPixel": [
+          33.55691959778702,
+          33.53851848860531
+        ],
+        "p90": 5,
+        "repeat": [
+          0.0023590496077656752,
+          0.0001015858682769908
+        ],
+        "submits": [
+          105,
+          110,
+          116
+        ]
+      },
+      {
+        "age": 2.68,
+        "phase": "late",
+        "opacity": 0.17540740740740723,
+        "reveal": 1.12,
+        "dissolve": 0.8658222222222225,
+        "stable": 88595,
+        "union": 2209,
+        "coverage": [
+          2175,
+          2187
+        ],
+        "common": 2153,
+        "iou": 0.974649162516976,
+        "mae": 0.9734419797796892,
+        "finalMAE": 2.179417534329259,
+        "signalPerUnionPixel": [
+          22.64252301192093,
+          22.634827221970724
+        ],
+        "p90": 3.3333333333333335,
+        "repeat": [
+          0,
+          0
+        ],
+        "submits": [
+          121,
+          129,
+          134
+        ]
+      }
+    ],
+    "after": [
+      {
+        "age": 0.24,
+        "phase": "reveal",
+        "opacity": 0.995328,
+        "reveal": 0.39423999999999987,
+        "dissolve": 0,
+        "stable": 88594,
+        "union": 26527,
+        "coverage": [
+          26460,
+          26449
+        ],
+        "common": 26382,
+        "iou": 0.9945338711501489,
+        "mae": 2.1937774091805835,
+        "finalMAE": 1.3719229464319374,
+        "signalPerUnionPixel": [
+          58.3104384212312,
+          58.31462283710936
+        ],
+        "p90": 5.666666666666667,
+        "repeat": [
+          0.00038376883571307637,
+          0.00033861956092330267
+        ],
+        "submits": [
+          49,
+          55,
+          61
+        ]
+      },
+      {
+        "age": 1,
+        "phase": "solid",
+        "opacity": 1,
+        "reveal": 1.12,
+        "dissolve": 0,
+        "stable": 88585,
+        "union": 23559,
+        "coverage": [
+          23488,
+          23346
+        ],
+        "common": 23275,
+        "iou": 0.9879451589626045,
+        "mae": 3.2514113502270896,
+        "finalMAE": 1.6389065749819602,
+        "signalPerUnionPixel": [
+          48.00058010385274,
+          47.03061816432503
+        ],
+        "p90": 8.333333333333334,
+        "repeat": [
+          0.0008804108584005869,
+          0.001072295276257125
+        ],
+        "submits": [
+          68,
+          74,
+          79,
+          85
+        ]
+      },
+      {
+        "age": 2.52,
+        "phase": "dissolve",
+        "opacity": 0.6796817558299042,
+        "reveal": 1.12,
+        "dissolve": 0.3363341563786006,
+        "stable": 88577,
+        "union": 24763,
+        "coverage": [
+          24637,
+          24663
+        ],
+        "common": 24537,
+        "iou": 0.9908734805960505,
+        "mae": 1.8625233883885906,
+        "finalMAE": 1.4046224878514988,
+        "signalPerUnionPixel": [
+          33.55691959778702,
+          33.544495147330025
+        ],
+        "p90": 5,
+        "repeat": [
+          0.0023590496077656752,
+          0.0005756532535696145
+        ],
+        "submits": [
+          90,
+          96,
+          102
+        ]
+      },
+      {
+        "age": 2.68,
+        "phase": "late",
+        "opacity": 0.17540740740740723,
+        "reveal": 1.12,
+        "dissolve": 0.8658222222222225,
+        "stable": 88595,
+        "union": 2209,
+        "coverage": [
+          2175,
+          2187
+        ],
+        "common": 2153,
+        "iou": 0.974649162516976,
+        "mae": 0.9734419797796892,
+        "finalMAE": 2.179417534329259,
+        "signalPerUnionPixel": [
+          22.64252301192093,
+          22.634827221970724
+        ],
+        "p90": 3.3333333333333335,
+        "repeat": [
+          0,
+          0
+        ],
+        "submits": [
+          107,
+          112,
+          119
+        ]
+      }
+    ]
+  }
+}

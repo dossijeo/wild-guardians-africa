@@ -1,0 +1,447 @@
+{
+  "baseRevision": "f0efaac757c7512d1021191ceca311c469131cfb",
+  "sourceSha256": {
+    "src/simulation/simulation-authority.js": "93ad2152a6a32f59bcaa3086ed19dd3125d55cd1da69b974d5daa620b2c94bd6",
+    "src/simulation/simulation-authority-client.js": "b335494dadfdba04fafa0621abd705a9db7259dfeac87d9f81182214e488dbca",
+    "src/world/wild-engine/spatial-intent-bridge.js": "38624579daf81da1947c0c7613ce6ade069ee8c61d97c763fd62cef085e13bb9"
+  },
+  "scope": "Ordinary Continue in Edge, standalone WASM authority and real NVIDIA WebGPU. The harness delays the old Draw after the direct authenticated removal GO, destroys that device, and records the replacement proof, picking, Home19 and GPU drain.",
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "cases": {
+    "opens": {
+      "input": {
+        "slotId": "qa-active-home-gate-removal-loss",
+        "actor": "worker-900011",
+        "elapsed": 10,
+        "quality": "muy_baja"
+      },
+      "rawSha256": "a223c8165f32584128ea349c6f86f7e59cd15d0cd360232a2343ca747ecbda9e",
+      "loss": [
+        "THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: Device was destroyed.\nReason: destroyed"
+      ],
+      "oldDraw": {
+        "sequence": 36,
+        "elapsed": 11.149999999999975,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "1be89b34-2087-49cd-977b-f198b7bc83e5/1",
+          "nativeSession": 1,
+          "ticket": 2,
+          "effectiveTime": 10
+        },
+        "home": [
+          {
+            "bodyId": 1,
+            "epoch": 10,
+            "age": 1.149999976158142
+          }
+        ],
+        "motors": [
+          {
+            "id": 1000001,
+            "elapsed": 11.149999976158142
+          },
+          {
+            "id": 1000000,
+            "elapsed": 11.149999976158142
+          }
+        ]
+      },
+      "committedButNotSubmitted": {
+        "stage": "committed removal before first draw",
+        "boundary": {
+          "version": 1,
+          "authorityEpoch": "1be89b34-2087-49cd-977b-f198b7bc83e5/1",
+          "nativeSession": 1,
+          "ticket": 4,
+          "effectiveTime": 11.149999999999975
+        },
+        "drawn": {
+          "version": 1,
+          "authorityEpoch": "1be89b34-2087-49cd-977b-f198b7bc83e5/1",
+          "nativeSession": 1,
+          "ticket": 2,
+          "effectiveTime": 10
+        },
+        "pending": 37,
+        "submitted": 36
+      },
+      "removal": {
+        "id": "event-29208",
+        "type": "WallRemoved",
+        "targetId": "structure-1000001",
+        "refund": 10,
+        "presentation": {
+          "x": -14,
+          "z": 5.3
+        },
+        "simulationTime": 11.149999999999975
+      },
+      "fences": [
+        {
+          "fenceId": 1,
+          "holdId": 32,
+          "at": 11.349999999999971,
+          "frameSequence": 1,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "1be89b34-2087-49cd-977b-f198b7bc83e5/1",
+            "nativeSession": 1,
+            "ticket": 4,
+            "effectiveTime": 11.149999999999975
+          },
+          "removedGateId": 1000001,
+          "assignmentSequence": 3,
+          "nativeHome": {
+            "actorId": 900011,
+            "bodyId": 1,
+            "slot": 0,
+            "generation": 2,
+            "sourceTicket": 2,
+            "epoch": 10
+          },
+          "age": 1.3499999046325684,
+          "motor": {
+            "gateId": 1000000,
+            "worldBoundary": {
+              "version": 1,
+              "authorityEpoch": "1be89b34-2087-49cd-977b-f198b7bc83e5/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 10
+            }
+          },
+          "gateElapsed": 11.349999904632568
+        },
+        {
+          "fenceId": 2,
+          "holdId": 32,
+          "at": 11.349999999999971,
+          "frameSequence": 1,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "1be89b34-2087-49cd-977b-f198b7bc83e5/1",
+            "nativeSession": 1,
+            "ticket": 4,
+            "effectiveTime": 11.149999999999975
+          },
+          "removedGateId": 1000001,
+          "assignmentSequence": 3,
+          "nativeHome": {
+            "actorId": 900011,
+            "bodyId": 1,
+            "slot": 0,
+            "generation": 2,
+            "sourceTicket": 2,
+            "epoch": 10
+          },
+          "age": 1.3499999046325684,
+          "motor": {
+            "gateId": 1000000,
+            "worldBoundary": {
+              "version": 1,
+              "authorityEpoch": "1be89b34-2087-49cd-977b-f198b7bc83e5/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 10
+            }
+          },
+          "gateElapsed": 11.349999904632568
+        }
+      ],
+      "retiredMotorChecks": [
+        {
+          "fenceId": 1,
+          "retired": true
+        },
+        {
+          "fenceId": 2,
+          "retired": true
+        }
+      ],
+      "ordinaryBetweenFences": {
+        "sequence": 2,
+        "elapsed": 11.349999999999971,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "1be89b34-2087-49cd-977b-f198b7bc83e5/1",
+          "nativeSession": 1,
+          "ticket": 4,
+          "effectiveTime": 11.149999999999975
+        },
+        "home": [
+          {
+            "bodyId": 1,
+            "epoch": 10,
+            "age": 1.3499999046325684
+          }
+        ],
+        "motors": [
+          {
+            "id": 1000000,
+            "elapsed": 11.349999904632568
+          }
+        ]
+      },
+      "picking": {
+        "frameSequence": 2,
+        "publication": 119,
+        "height": 1,
+        "coordinate": {
+          "x": 0,
+          "y": 0
+        },
+        "entityId": "worker-900011",
+        "hitPoint": {
+          "x": -13.80317358860168,
+          "y": 18.720494181006963,
+          "z": 4.303471429479982
+        }
+      },
+      "resumedElapsed": 11.949999999999958,
+      "home19": {
+        "firstSequence": 77,
+        "at": 19.549999999999923,
+        "latest": {
+          "sequence": 78,
+          "elapsed": 19.749999999999925,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "1be89b34-2087-49cd-977b-f198b7bc83e5/1",
+            "nativeSession": 1,
+            "ticket": 6,
+            "effectiveTime": 19.549999999999923
+          },
+          "home": [],
+          "motors": [
+            {
+              "id": 1000000,
+              "elapsed": 19.16386318206787
+            }
+          ]
+        }
+      },
+      "saveableSequence": 327,
+      "drained": true
+    },
+    "closed": {
+      "input": {
+        "slotId": "qa-active-home-gate-removal-loss",
+        "actor": "worker-900011",
+        "elapsed": 10,
+        "quality": "muy_baja"
+      },
+      "rawSha256": "686d7abd7ff13ea40408078c138d9c2c13f1258ec5557ea6c0df93924aadc218",
+      "loss": [
+        "THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: Device was destroyed.\nReason: destroyed"
+      ],
+      "oldDraw": {
+        "sequence": 31,
+        "elapsed": 10.89999999999998,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "bfd8334c-a65b-428b-a6ff-91ec19fde23a/1",
+          "nativeSession": 1,
+          "ticket": 2,
+          "effectiveTime": 10
+        },
+        "home": [
+          {
+            "bodyId": 1,
+            "epoch": 10,
+            "age": 0.8999999761581421
+          }
+        ],
+        "motors": [
+          {
+            "id": 1000001,
+            "elapsed": 10.899999976158142
+          },
+          {
+            "id": 1000000,
+            "elapsed": 10.899999976158142
+          }
+        ]
+      },
+      "committedButNotSubmitted": {
+        "stage": "committed removal before first draw",
+        "boundary": {
+          "version": 1,
+          "authorityEpoch": "bfd8334c-a65b-428b-a6ff-91ec19fde23a/1",
+          "nativeSession": 1,
+          "ticket": 4,
+          "effectiveTime": 10.89999999999998
+        },
+        "drawn": {
+          "version": 1,
+          "authorityEpoch": "bfd8334c-a65b-428b-a6ff-91ec19fde23a/1",
+          "nativeSession": 1,
+          "ticket": 2,
+          "effectiveTime": 10
+        },
+        "pending": 32,
+        "submitted": 31
+      },
+      "removal": {
+        "id": "event-29208",
+        "type": "WallRemoved",
+        "targetId": "structure-1000000",
+        "refund": 10,
+        "presentation": {
+          "x": -14,
+          "z": 8.2
+        },
+        "simulationTime": 10.89999999999998
+      },
+      "fences": [
+        {
+          "fenceId": 1,
+          "holdId": 30,
+          "at": 11.049999999999978,
+          "frameSequence": 1,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "bfd8334c-a65b-428b-a6ff-91ec19fde23a/1",
+            "nativeSession": 1,
+            "ticket": 4,
+            "effectiveTime": 10.89999999999998
+          },
+          "removedGateId": 1000000,
+          "assignmentSequence": 3,
+          "nativeHome": {
+            "actorId": 900011,
+            "bodyId": 1,
+            "slot": 0,
+            "generation": 2,
+            "sourceTicket": 2,
+            "epoch": 10
+          },
+          "age": 1.0499999523162842,
+          "motor": {
+            "gateId": 1000001,
+            "worldBoundary": {
+              "version": 1,
+              "authorityEpoch": "bfd8334c-a65b-428b-a6ff-91ec19fde23a/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 10
+            }
+          },
+          "gateElapsed": 11.049999952316284
+        },
+        {
+          "fenceId": 2,
+          "holdId": 30,
+          "at": 11.049999999999978,
+          "frameSequence": 1,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "bfd8334c-a65b-428b-a6ff-91ec19fde23a/1",
+            "nativeSession": 1,
+            "ticket": 4,
+            "effectiveTime": 10.89999999999998
+          },
+          "removedGateId": 1000000,
+          "assignmentSequence": 3,
+          "nativeHome": {
+            "actorId": 900011,
+            "bodyId": 1,
+            "slot": 0,
+            "generation": 2,
+            "sourceTicket": 2,
+            "epoch": 10
+          },
+          "age": 1.0499999523162842,
+          "motor": {
+            "gateId": 1000001,
+            "worldBoundary": {
+              "version": 1,
+              "authorityEpoch": "bfd8334c-a65b-428b-a6ff-91ec19fde23a/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 10
+            }
+          },
+          "gateElapsed": 11.049999952316284
+        }
+      ],
+      "retiredMotorChecks": [
+        {
+          "fenceId": 1,
+          "retired": true
+        },
+        {
+          "fenceId": 2,
+          "retired": true
+        }
+      ],
+      "ordinaryBetweenFences": {
+        "sequence": 2,
+        "elapsed": 11.049999999999978,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "bfd8334c-a65b-428b-a6ff-91ec19fde23a/1",
+          "nativeSession": 1,
+          "ticket": 4,
+          "effectiveTime": 10.89999999999998
+        },
+        "home": [
+          {
+            "bodyId": 1,
+            "epoch": 10,
+            "age": 1.0499999523162842
+          }
+        ],
+        "motors": [
+          {
+            "id": 1000001,
+            "elapsed": 11.049999952316284
+          }
+        ]
+      },
+      "picking": {
+        "frameSequence": 2,
+        "publication": 116,
+        "height": 1,
+        "coordinate": {
+          "x": 0,
+          "y": 6.050271383847595e-16
+        },
+        "entityId": "worker-900011",
+        "hitPoint": {
+          "x": -13.840781327612287,
+          "y": 18.682100114825637,
+          "z": 3.926704440693111
+        }
+      },
+      "resumedElapsed": 11.799999999999962,
+      "home19": {
+        "firstSequence": 81,
+        "at": 19.39999999999992,
+        "latest": {
+          "sequence": 82,
+          "elapsed": 19.649999999999924,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "bfd8334c-a65b-428b-a6ff-91ec19fde23a/1",
+            "nativeSession": 1,
+            "ticket": 6,
+            "effectiveTime": 19.39999999999992
+          },
+          "home": [],
+          "motors": [
+            {
+              "id": 1000001,
+              "elapsed": 19.16386318206787
+            }
+          ]
+        }
+      },
+      "saveableSequence": 333,
+      "drained": true
+    }
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "save": ".cache/inland-crop-night-gran-rio.save.json",
+  "sha256": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+  "pose": {
+    "position": [
+      76,
+      28.668869972229004,
+      37
+    ],
+    "target": [
+      60,
+      9.668869972229004,
+      0
+    ],
+    "y": 6.668869972229004,
+    "biome": "gran-rio",
+    "quality": "media",
+    "clock": 300.3,
+    "elapsed": 370.4999999999774,
+    "pauses": [
+      "visual-comparison"
+    ],
+    "backend": "gl"
+  },
+  "state": {
+    "position": [
+      76,
+      28.668869972229004,
+      37
+    ],
+    "target": [
+      60,
+      9.668869972229004,
+      0
+    ],
+    "time": 300.3,
+    "elapsed": 370.4999999999774,
+    "quality": "media"
+  },
+  "errors": []
+}

@@ -1,0 +1,519 @@
+{
+  "order": [
+    "WebGL",
+    "WebGL with fog disabled on horizon water",
+    "WebGPU before",
+    "WebGPU corrected"
+  ],
+  "mask": "Opaque horizon water identified by the WebGL color override, conserving geometry, depth, clipping and alpha. The fogged subset requires a visible fog contribution greater than one level in at least one channel.",
+  "rows": [
+    {
+      "phase": "day",
+      "width": 832,
+      "height": 512,
+      "save": "docs/qa/visual-parity-20261203/saves/gran-canon.json.gz",
+      "saveSHA256": "21e1413aab9087fee26d36ab9d2df74c469fbb15d586f5339ddd2cd31723fdf2",
+      "pose": {
+        "position": [
+          -27.935836791992188,
+          24.359999895095825,
+          121
+        ],
+        "target": [
+          -43.93583679199219,
+          5.359999895095825,
+          78
+        ],
+        "biome": "gran-canon",
+        "quality": "media",
+        "clock": 100,
+        "elapsed": 366.9999999999766,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "bounds": [
+        [
+          -168,
+          24,
+          72,
+          264
+        ],
+        [
+          -168,
+          24,
+          72,
+          264
+        ],
+        [
+          -168,
+          24,
+          72,
+          264
+        ]
+      ],
+      "drawSequences": {
+        "baseline": [
+          241,
+          245
+        ],
+        "corrected": [
+          238,
+          242
+        ]
+      },
+      "farTrees": {
+        "before": 168,
+        "after": 168
+      },
+      "fog": {
+        "fog": {
+          "near": 90,
+          "far": 480,
+          "linear": [
+            0.450785782828426,
+            0.46207699964472876,
+            0.5271151256969157
+          ],
+          "srgb": [
+            0.701964805106695,
+            0.7098078578839543,
+            0.7529446254993551
+          ]
+        },
+        "water": [
+          {
+            "transparent": true,
+            "triangles": 1536
+          },
+          {
+            "transparent": false,
+            "triangles": 1536
+          }
+        ]
+      },
+      "screenshots": {
+        "canyon-fog-day-gl": "f62f3653654cdc6cb6b0c12f219cb6f146c6052461745d3c8d2236e8cd560d00",
+        "canyon-fog-day-gl-no-fog": "e0ace19eb10a6f6161918b8ac46d2c9aab8037975a1ac70e235fbfcdf4da5a7c",
+        "canyon-fog-day-gl-restored": "92980f8dc8972089bb4af1be42643e2f555c19616eafa95cde04eb74a5471e8f",
+        "canyon-fog-day-gl-mask": "cd6dddea1ccceae58022395864a1bc7986752897e3e352dee5e74092ee976d94",
+        "matched-linear-gran-canon-day-gpu": "cb0125390a9255ff71b9d48f61762ce547545d3bb0b210a83221f9499872e341",
+        "canyon-fog-day-gpu": "5749479748dbe06282a90d489b7b2a6aeb822b6a01e4ad5eeddb692964eadf9d"
+      },
+      "full": {
+        "pixels": 425984,
+        "changedPixels": 5222,
+        "box": {
+          "left": 0,
+          "top": 0,
+          "width": 832,
+          "height": 512
+        },
+        "disableFog": 0.042678441756810896,
+        "restoreFog": 0.0000054775140224358975,
+        "baselineVsDisabledReference": 0.7021233974358975,
+        "baseline": 0.743186755058093,
+        "corrected": 0.6943468925280448,
+        "changedByFix": 0.054250081380208336
+      },
+      "opaqueHorizonWater": {
+        "pixels": 5759,
+        "changedPixels": 4339,
+        "box": {
+          "left": 670,
+          "top": 28,
+          "width": 161,
+          "height": 123
+        },
+        "disableFog": 2.7501881113619264,
+        "restoreFog": 0,
+        "baselineVsDisabledReference": 0.057591016958962786,
+        "baseline": 2.796087283671934,
+        "corrected": 0.05631764773976963,
+        "changedByFix": 2.7507669155524686
+      },
+      "foggedOpaqueHorizonWater": {
+        "pixels": 2930,
+        "changedPixels": 2930,
+        "box": {
+          "left": 714,
+          "top": 28,
+          "width": 117,
+          "height": 86
+        },
+        "disableFog": 5.135153583617748,
+        "restoreFog": 0,
+        "baselineVsDisabledReference": 0.0080773606370876,
+        "baseline": 5.142775881683732,
+        "corrected": 0.008418657565415245,
+        "changedByFix": 5.135039817974971
+      },
+      "bend": {
+        "pixels": 1664,
+        "changedPixels": 40,
+        "box": {
+          "left": 728,
+          "top": 0,
+          "width": 52,
+          "height": 32
+        },
+        "disableFog": 0.3125,
+        "restoreFog": 0,
+        "baselineVsDisabledReference": 13.390625,
+        "baseline": 13.689102564102564,
+        "corrected": 13.287259615384615,
+        "changedByFix": 0.44911858974358976
+      }
+    },
+    {
+      "phase": "twilight",
+      "width": 832,
+      "height": 512,
+      "save": "docs/qa/visual-parity-20261203/saves/gran-canon.json.gz",
+      "saveSHA256": "21e1413aab9087fee26d36ab9d2df74c469fbb15d586f5339ddd2cd31723fdf2",
+      "pose": {
+        "position": [
+          -27.935836791992188,
+          24.359999895095825,
+          121
+        ],
+        "target": [
+          -43.93583679199219,
+          5.359999895095825,
+          78
+        ],
+        "biome": "gran-canon",
+        "quality": "media",
+        "clock": 300.3,
+        "elapsed": 366.9999999999766,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "bounds": [
+        [
+          -168,
+          24,
+          72,
+          264
+        ],
+        [
+          -168,
+          24,
+          72,
+          264
+        ],
+        [
+          -168,
+          24,
+          72,
+          264
+        ]
+      ],
+      "drawSequences": {
+        "baseline": [
+          236,
+          240
+        ],
+        "corrected": [
+          238,
+          241
+        ]
+      },
+      "farTrees": {
+        "before": 168,
+        "after": 168
+      },
+      "fog": {
+        "fog": {
+          "near": 90,
+          "far": 480,
+          "linear": [
+            0.24493277959823265,
+            0.2520476298338241,
+            0.2828884104286675
+          ],
+          "srgb": [
+            0.5320738629116831,
+            0.5391200476135652,
+            0.568393730521177
+          ]
+        },
+        "water": [
+          {
+            "transparent": true,
+            "triangles": 1536
+          },
+          {
+            "transparent": false,
+            "triangles": 1536
+          }
+        ]
+      },
+      "screenshots": {
+        "canyon-fog-twilight-gl": "8384c7c97a3984d254d82677fb37d353e835a6ac5a7b2628a3ea65606da05c97",
+        "canyon-fog-twilight-gl-no-fog": "4f9f7f8a2782e31b941313fcbd6c9e235c5c166af5fe65cf89a86361239e4b2e",
+        "canyon-fog-twilight-gl-restored": "5959cf6460ee4652d328d505630864bb6bfee9b9524caeb4984c423434042783",
+        "canyon-fog-twilight-gl-mask": "b8bf6cc83bcbc211927d8ccb088cf7d1422ddf3108bdc355f9e80a671af6b78f",
+        "matched-linear-gran-canon-twilight-gpu": "307c0135422c9c48ce0d4f05ca711116e9d35979772d7648fc6482e87ae7e86d",
+        "canyon-fog-twilight-gpu": "4e3d8261b1075c1de9c4957581cb287337ac6d163682abc51121086491707348"
+      },
+      "full": {
+        "pixels": 425984,
+        "changedPixels": 4976,
+        "box": {
+          "left": 0,
+          "top": 0,
+          "width": 832,
+          "height": 512
+        },
+        "disableFog": 0.032991849459134616,
+        "restoreFog": 0.0000015650040064102564,
+        "baselineVsDisabledReference": 0.683876233223157,
+        "baseline": 0.7163954514723557,
+        "corrected": 0.6759033203125,
+        "changedByFix": 0.041817689553285256
+      },
+      "opaqueHorizonWater": {
+        "pixels": 5760,
+        "changedPixels": 4182,
+        "box": {
+          "left": 670,
+          "top": 28,
+          "width": 161,
+          "height": 123
+        },
+        "disableFog": 2.129976851851852,
+        "restoreFog": 0,
+        "baselineVsDisabledReference": 0.055092592592592596,
+        "baseline": 2.1748842592592594,
+        "corrected": 0.05619212962962963,
+        "changedByFix": 2.128761574074074
+      },
+      "foggedOpaqueHorizonWater": {
+        "pixels": 2734,
+        "changedPixels": 2734,
+        "box": {
+          "left": 714,
+          "top": 28,
+          "width": 117,
+          "height": 85
+        },
+        "disableFog": 4.203730797366496,
+        "restoreFog": 0,
+        "baselineVsDisabledReference": 0.007681053401609363,
+        "baseline": 4.209217264081931,
+        "corrected": 0.009387954157522556,
+        "changedByFix": 4.2022677395757135
+      },
+      "bend": {
+        "pixels": 1664,
+        "changedPixels": 40,
+        "box": {
+          "left": 728,
+          "top": 0,
+          "width": 52,
+          "height": 32
+        },
+        "disableFog": 0.2624198717948718,
+        "restoreFog": 0,
+        "baselineVsDisabledReference": 30.236979166666668,
+        "baseline": 30.494991987179485,
+        "corrected": 30.127604166666668,
+        "changedByFix": 0.375
+      }
+    },
+    {
+      "phase": "night",
+      "width": 832,
+      "height": 512,
+      "save": "docs/qa/visual-parity-20261203/saves/gran-canon.json.gz",
+      "saveSHA256": "21e1413aab9087fee26d36ab9d2df74c469fbb15d586f5339ddd2cd31723fdf2",
+      "pose": {
+        "position": [
+          -27.935836791992188,
+          24.359999895095825,
+          121
+        ],
+        "target": [
+          -43.93583679199219,
+          5.359999895095825,
+          78
+        ],
+        "biome": "gran-canon",
+        "quality": "media",
+        "clock": 400,
+        "elapsed": 366.9999999999766,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "bounds": [
+        [
+          -168,
+          24,
+          72,
+          264
+        ],
+        [
+          -168,
+          24,
+          72,
+          264
+        ],
+        [
+          -168,
+          24,
+          72,
+          264
+        ]
+      ],
+      "drawSequences": {
+        "baseline": [
+          234,
+          238
+        ],
+        "corrected": [
+          233,
+          238
+        ]
+      },
+      "farTrees": {
+        "before": 168,
+        "after": 168
+      },
+      "fog": {
+        "fog": {
+          "near": 90,
+          "far": 480,
+          "linear": [
+            0.04970656597728773,
+            0.05286064701616472,
+            0.051269458367115384
+          ],
+          "srgb": [
+            0.24706486800773764,
+            0.254908035103743,
+            0.25098645195783614
+          ]
+        },
+        "water": [
+          {
+            "transparent": true,
+            "triangles": 1536
+          },
+          {
+            "transparent": false,
+            "triangles": 1536
+          }
+        ]
+      },
+      "screenshots": {
+        "canyon-fog-night-gl": "00f1a241ff5728aa5d0eb1f8b350ca55c42aff42cdd6f480d1cc7bf06a1302b4",
+        "canyon-fog-night-gl-no-fog": "bf5e5b975749b0d64ba49a4bc572610edf58b21118c30da6a2ba966ed9458394",
+        "canyon-fog-night-gl-restored": "566135c32a1536792f9db9ba263f686d1e4ee84543f9cb472ede40e48dac2c5e",
+        "canyon-fog-night-gl-mask": "6766bc89861ed86b45ea9a4ae8d1c91483d3b30da22736d0296faf77f7f521c8",
+        "matched-linear-gran-canon-night-gpu": "49e7f1ec3a483351478bb95e21c02501b6e3bb623fbb38453e858aafa549552b",
+        "canyon-fog-night-gpu": "bd0c4ef3036b69b063b3ced844b62984c48100ff4286a59b5898f79daccb6eee"
+      },
+      "full": {
+        "pixels": 425984,
+        "changedPixels": 4377,
+        "box": {
+          "left": 0,
+          "top": 0,
+          "width": 832,
+          "height": 512
+        },
+        "disableFog": 0.027317927433894232,
+        "restoreFog": 0.0000023475060096153847,
+        "baselineVsDisabledReference": 0.5511811085236378,
+        "baseline": 0.5782095102163461,
+        "corrected": 0.5439820900941507,
+        "changedByFix": 0.03461397611177885
+      },
+      "opaqueHorizonWater": {
+        "pixels": 5759,
+        "changedPixels": 3658,
+        "box": {
+          "left": 670,
+          "top": 28,
+          "width": 161,
+          "height": 123
+        },
+        "disableFog": 1.7514036001620652,
+        "restoreFog": 0,
+        "baselineVsDisabledReference": 0.04410487931932627,
+        "baseline": 1.7905307634427274,
+        "corrected": 0.043178792614458526,
+        "changedByFix": 1.7519824043526075
+      },
+      "foggedOpaqueHorizonWater": {
+        "pixels": 2052,
+        "changedPixels": 2052,
+        "box": {
+          "left": 714,
+          "top": 28,
+          "width": 116,
+          "height": 70
+        },
+        "disableFog": 4.474496426250812,
+        "restoreFog": 0,
+        "baselineVsDisabledReference": 0.0011371020142949967,
+        "baseline": 4.473684210526316,
+        "corrected": 0.0004873294346978557,
+        "changedByFix": 4.474171539961014
+      },
+      "bend": {
+        "pixels": 1664,
+        "changedPixels": 39,
+        "box": {
+          "left": 728,
+          "top": 0,
+          "width": 52,
+          "height": 32
+        },
+        "disableFog": 0.2692307692307692,
+        "restoreFog": 0,
+        "baselineVsDisabledReference": 35.65344551282051,
+        "baseline": 35.90865384615385,
+        "corrected": 35.55428685897436,
+        "changedByFix": 0.38842147435897434
+      }
+    }
+  ],
+  "reference": "Approved WebGL profile pinned to 80330ab6f plus the three source pins from the matched Canyon matrix",
+  "webGpuBefore": "7a3d49415, matched baseline rendered at c368b7244 with identical product shader",
+  "capture": "Windows Edge on NVIDIA from Continue. The same saved slot and paused camera, quality, clock and near bounds were used. Each WebGPU capture waited for two increasing Draw submissions with stable terrain and far-tree coverage.",
+  "backdropControl": {
+    "probe": {
+      "name": "biome-2d-backdrop",
+      "children": 1,
+      "position": [
+        -28.031870933564928,
+        2.359999895095825,
+        122.46909130006286
+      ]
+    },
+    "rectangle": {
+      "left": 728,
+      "top": 0,
+      "width": 52,
+      "height": 32
+    },
+    "pixelsChangedByHidingBackdrop": 1278,
+    "rgb8": {
+      "gpuVsWebGl": 39.00652060511216,
+      "gpuVsWebGlWithoutBackdrop": 0.3111632759520083,
+      "webGlBackdropContribution": 39.1283255086072
+    },
+    "screenshots": {
+      "canyon-fog-twilight-gl-restored": "5959cf6460ee4652d328d505630864bb6bfee9b9524caeb4984c423434042783",
+      "canyon-fog-twilight-gl-without-backdrop": "bb0424d84335dbfd6404b18dff4eac16acf6d0bb1f33f09fb85de8077b31c7b9",
+      "canyon-fog-twilight-gpu": "4e3d8261b1075c1de9c4957581cb287337ac6d163682abc51121086491707348"
+    }
+  }
+}

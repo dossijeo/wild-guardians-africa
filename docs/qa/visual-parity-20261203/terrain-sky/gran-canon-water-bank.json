@@ -1,0 +1,619 @@
+{
+  "save": "../saves/gran-canon.json.gz",
+  "saveSha256": "21e1413aab9087fee26d36ab9d2df74c469fbb15d586f5339ddd2cd31723fdf2",
+  "quality": "media",
+  "framebuffer": [
+    832,
+    512
+  ],
+  "conditions": "Continue in ordinary WebGPU; two static night views at native save time after environment fade. For each before/after pair WebGL used identical save, pose, time and elapsed. Measurements on original RGB8 screenshots; magenta tagging follows the same depth and opacity rules. The composite is resized for viewing.",
+  "rows": [
+    {
+      "before": {
+        "phase": "night",
+        "variant": "baseline",
+        "camera": 0,
+        "pose": {
+          "eye": [
+            -45,
+            7.8,
+            130
+          ],
+          "look": [
+            -53.5,
+            3.28,
+            119.5
+          ]
+        },
+        "time": 370.250000000016,
+        "elapsed": 370.2499999999773,
+        "draw": 46,
+        "drawClock": 370.2499999999773,
+        "maskDraw": 54,
+        "materialClock": 370.2499694824219,
+        "environmentAt": 367,
+        "night": 1,
+        "referenceWaterClock": 240.66249999998527,
+        "maskIoU": 0.852692839546874,
+        "zones": {
+          "both": {
+            "pixels": 186223,
+            "mae": 3.6184,
+            "lumaGL": 36.4496,
+            "lumaGPU": 39.0855
+          },
+          "union": {
+            "pixels": 218394,
+            "mae": 6.9412,
+            "lumaGL": 40.5933,
+            "lumaGPU": 39.3565
+          },
+          "reference": {
+            "pixels": 186223,
+            "mae": 3.6184,
+            "lumaGL": 36.4496,
+            "lumaGPU": 39.0855
+          },
+          "gpuOnly": {
+            "pixels": 32171,
+            "mae": 26.175,
+            "lumaGL": 64.5794,
+            "lumaGPU": 40.9251
+          },
+          "refOnly": {
+            "pixels": 0,
+            "mae": null,
+            "lumaGL": null,
+            "lumaGPU": null
+          }
+        },
+        "referenceNight": 1,
+        "eyeSent": 46,
+        "eyeSubmitted": 46,
+        "waterMaskProvenance": [
+          {
+            "camera": {
+              "eye": [
+                -45,
+                7.8,
+                130
+              ],
+              "look": [
+                -53.5,
+                3.28,
+                119.5
+              ]
+            },
+            "materialTime": 240.66249999998527
+          },
+          {
+            "camera": {
+              "eye": [
+                -45,
+                7.8,
+                130
+              ],
+              "look": [
+                -53.5,
+                3.28,
+                119.5
+              ]
+            },
+            "materialTime": 370.2499694824219
+          }
+        ]
+      },
+      "after": {
+        "phase": "night",
+        "variant": "certified",
+        "camera": 0,
+        "pose": {
+          "eye": [
+            -45,
+            7.8,
+            130
+          ],
+          "look": [
+            -53.5,
+            3.28,
+            119.5
+          ]
+        },
+        "time": 370.6018161889197,
+        "elapsed": 370.60181618888106,
+        "draw": 62,
+        "drawClock": 370.60181618888106,
+        "maskDraw": 66,
+        "materialClock": 370.601806640625,
+        "environmentAt": 367,
+        "night": 1,
+        "referenceWaterClock": 240.8911805227727,
+        "maskIoU": 0.9978566414643425,
+        "zones": {
+          "both": {
+            "pixels": 186223,
+            "mae": 3.5296,
+            "lumaGL": 36.4438,
+            "lumaGPU": 39.4277
+          },
+          "union": {
+            "pixels": 186623,
+            "mae": 3.5388,
+            "lumaGL": 36.471,
+            "lumaGPU": 39.4638
+          },
+          "reference": {
+            "pixels": 186223,
+            "mae": 3.5296,
+            "lumaGL": 36.4438,
+            "lumaGPU": 39.4277
+          },
+          "gpuOnly": {
+            "pixels": 400,
+            "mae": 7.8142,
+            "lumaGL": 49.1476,
+            "lumaGPU": 56.3111
+          },
+          "refOnly": {
+            "pixels": 0,
+            "mae": null,
+            "lumaGL": null,
+            "lumaGPU": null
+          }
+        }
+      },
+      "maskClock": 370.60181618888106,
+      "observedMaterials": [
+        {
+          "part": "interior",
+          "mesh": 94,
+          "geometry": 78,
+          "texture": 48,
+          "depthWrite": true,
+          "transparent": false,
+          "revision": 1
+        },
+        {
+          "part": "shore",
+          "mesh": 93,
+          "geometry": 78,
+          "texture": 48,
+          "depthWrite": false,
+          "transparent": true,
+          "revision": 1
+        },
+        {
+          "part": "interior",
+          "mesh": 100,
+          "geometry": 80,
+          "texture": 50,
+          "depthWrite": true,
+          "transparent": false,
+          "revision": 1
+        },
+        {
+          "part": "shore",
+          "mesh": 99,
+          "geometry": 80,
+          "texture": 50,
+          "depthWrite": false,
+          "transparent": true,
+          "revision": 1
+        },
+        {
+          "part": "interior",
+          "mesh": 145,
+          "geometry": 119,
+          "texture": 54,
+          "depthWrite": true,
+          "transparent": false,
+          "revision": 1
+        },
+        {
+          "part": "shore",
+          "mesh": 144,
+          "geometry": 119,
+          "texture": 54,
+          "depthWrite": false,
+          "transparent": true,
+          "revision": 1
+        },
+        {
+          "part": "interior",
+          "mesh": 207,
+          "geometry": 168,
+          "texture": 59,
+          "depthWrite": true,
+          "transparent": false,
+          "revision": 1
+        },
+        {
+          "part": "shore",
+          "mesh": 206,
+          "geometry": 168,
+          "texture": 59,
+          "depthWrite": false,
+          "transparent": true,
+          "revision": 1
+        },
+        {
+          "part": "interior",
+          "mesh": 255,
+          "geometry": 205,
+          "texture": 66,
+          "depthWrite": true,
+          "transparent": false,
+          "revision": 1
+        },
+        {
+          "part": "shore",
+          "mesh": 254,
+          "geometry": 205,
+          "texture": 66,
+          "depthWrite": false,
+          "transparent": true,
+          "revision": 1
+        },
+        {
+          "part": "interior",
+          "mesh": 268,
+          "geometry": 214,
+          "texture": 68,
+          "depthWrite": true,
+          "transparent": false,
+          "revision": 1
+        },
+        {
+          "part": "shore",
+          "mesh": 267,
+          "geometry": 214,
+          "texture": 68,
+          "depthWrite": false,
+          "transparent": true,
+          "revision": 1
+        },
+        {
+          "part": "interior",
+          "mesh": 413,
+          "geometry": 328,
+          "texture": 82,
+          "depthWrite": true,
+          "transparent": false,
+          "revision": 1
+        },
+        {
+          "part": "shore",
+          "mesh": 412,
+          "geometry": 328,
+          "texture": 82,
+          "depthWrite": false,
+          "transparent": true,
+          "revision": 1
+        },
+        {
+          "part": "interior",
+          "mesh": 463,
+          "geometry": 373,
+          "texture": 85,
+          "depthWrite": true,
+          "transparent": false,
+          "revision": 1
+        },
+        {
+          "part": "shore",
+          "mesh": 462,
+          "geometry": 373,
+          "texture": 85,
+          "depthWrite": false,
+          "transparent": true,
+          "revision": 1
+        }
+      ]
+    },
+    {
+      "before": {
+        "phase": "night",
+        "variant": "baseline",
+        "camera": 1,
+        "pose": {
+          "eye": [
+            -57,
+            7,
+            124
+          ],
+          "look": [
+            -48,
+            3.28,
+            120
+          ]
+        },
+        "time": 370.250000000016,
+        "elapsed": 370.2499999999773,
+        "draw": 62,
+        "drawClock": 370.2499999999773,
+        "maskDraw": 71,
+        "materialClock": 370.2499694824219,
+        "environmentAt": 367,
+        "night": 1,
+        "referenceWaterClock": 240.66249999998527,
+        "maskIoU": 0.8231884057971014,
+        "zones": {
+          "both": {
+            "pixels": 250772,
+            "mae": 4.6683,
+            "lumaGL": 37.4371,
+            "lumaGPU": 40.8689
+          },
+          "union": {
+            "pixels": 304635,
+            "mae": 7.5884,
+            "lumaGL": 40.1155,
+            "lumaGPU": 40.9532
+          },
+          "reference": {
+            "pixels": 250772,
+            "mae": 4.6683,
+            "lumaGL": 37.4371,
+            "lumaGPU": 40.8689
+          },
+          "gpuOnly": {
+            "pixels": 53863,
+            "mae": 21.184,
+            "lumaGL": 52.5853,
+            "lumaGPU": 41.3456
+          },
+          "refOnly": {
+            "pixels": 0,
+            "mae": null,
+            "lumaGL": null,
+            "lumaGPU": null
+          }
+        },
+        "referenceNight": 1,
+        "eyeSent": 48,
+        "eyeSubmitted": 48,
+        "waterMaskProvenance": [
+          {
+            "camera": {
+              "eye": [
+                -57,
+                7,
+                124
+              ],
+              "look": [
+                -48,
+                3.28,
+                120
+              ]
+            },
+            "materialTime": 240.66249999998527
+          },
+          {
+            "camera": {
+              "eye": [
+                -57,
+                7,
+                124
+              ],
+              "look": [
+                -48,
+                3.28,
+                120
+              ]
+            },
+            "materialTime": 370.2499694824219
+          }
+        ]
+      },
+      "after": {
+        "phase": "night",
+        "variant": "certified",
+        "camera": 1,
+        "pose": {
+          "eye": [
+            -57,
+            7,
+            124
+          ],
+          "look": [
+            -48,
+            3.28,
+            120
+          ]
+        },
+        "time": 370.6018161889197,
+        "elapsed": 370.60181618888106,
+        "draw": 74,
+        "drawClock": 370.60181618888106,
+        "maskDraw": 82,
+        "materialClock": 370.601806640625,
+        "environmentAt": 367,
+        "night": 1,
+        "referenceWaterClock": 240.8911805227727,
+        "maskIoU": 0.997533732179226,
+        "zones": {
+          "both": {
+            "pixels": 250772,
+            "mae": 4.4883,
+            "lumaGL": 37.4359,
+            "lumaGPU": 41.2006
+          },
+          "union": {
+            "pixels": 251392,
+            "mae": 4.4982,
+            "lumaGL": 37.4496,
+            "lumaGPU": 41.2241
+          },
+          "reference": {
+            "pixels": 250772,
+            "mae": 4.4883,
+            "lumaGL": 37.4359,
+            "lumaGPU": 41.2006
+          },
+          "gpuOnly": {
+            "pixels": 620,
+            "mae": 8.5059,
+            "lumaGL": 42.9675,
+            "lumaGPU": 50.7301
+          },
+          "refOnly": {
+            "pixels": 0,
+            "mae": null,
+            "lumaGL": null,
+            "lumaGPU": null
+          }
+        }
+      },
+      "maskClock": 370.60181618888106,
+      "observedMaterials": [
+        {
+          "part": "interior",
+          "mesh": 94,
+          "geometry": 78,
+          "texture": 48,
+          "depthWrite": true,
+          "transparent": false,
+          "revision": 1
+        },
+        {
+          "part": "shore",
+          "mesh": 93,
+          "geometry": 78,
+          "texture": 48,
+          "depthWrite": false,
+          "transparent": true,
+          "revision": 1
+        },
+        {
+          "part": "interior",
+          "mesh": 100,
+          "geometry": 80,
+          "texture": 50,
+          "depthWrite": true,
+          "transparent": false,
+          "revision": 1
+        },
+        {
+          "part": "shore",
+          "mesh": 99,
+          "geometry": 80,
+          "texture": 50,
+          "depthWrite": false,
+          "transparent": true,
+          "revision": 1
+        },
+        {
+          "part": "interior",
+          "mesh": 145,
+          "geometry": 119,
+          "texture": 54,
+          "depthWrite": true,
+          "transparent": false,
+          "revision": 1
+        },
+        {
+          "part": "shore",
+          "mesh": 144,
+          "geometry": 119,
+          "texture": 54,
+          "depthWrite": false,
+          "transparent": true,
+          "revision": 1
+        },
+        {
+          "part": "interior",
+          "mesh": 207,
+          "geometry": 168,
+          "texture": 59,
+          "depthWrite": true,
+          "transparent": false,
+          "revision": 1
+        },
+        {
+          "part": "shore",
+          "mesh": 206,
+          "geometry": 168,
+          "texture": 59,
+          "depthWrite": false,
+          "transparent": true,
+          "revision": 1
+        },
+        {
+          "part": "interior",
+          "mesh": 255,
+          "geometry": 205,
+          "texture": 66,
+          "depthWrite": true,
+          "transparent": false,
+          "revision": 1
+        },
+        {
+          "part": "shore",
+          "mesh": 254,
+          "geometry": 205,
+          "texture": 66,
+          "depthWrite": false,
+          "transparent": true,
+          "revision": 1
+        },
+        {
+          "part": "interior",
+          "mesh": 268,
+          "geometry": 214,
+          "texture": 68,
+          "depthWrite": true,
+          "transparent": false,
+          "revision": 1
+        },
+        {
+          "part": "shore",
+          "mesh": 267,
+          "geometry": 214,
+          "texture": 68,
+          "depthWrite": false,
+          "transparent": true,
+          "revision": 1
+        },
+        {
+          "part": "interior",
+          "mesh": 413,
+          "geometry": 328,
+          "texture": 82,
+          "depthWrite": true,
+          "transparent": false,
+          "revision": 1
+        },
+        {
+          "part": "shore",
+          "mesh": 412,
+          "geometry": 328,
+          "texture": 82,
+          "depthWrite": false,
+          "transparent": true,
+          "revision": 1
+        },
+        {
+          "part": "interior",
+          "mesh": 463,
+          "geometry": 373,
+          "texture": 85,
+          "depthWrite": true,
+          "transparent": false,
+          "revision": 1
+        },
+        {
+          "part": "shore",
+          "mesh": 462,
+          "geometry": 373,
+          "texture": 85,
+          "depthWrite": false,
+          "transparent": true,
+          "revision": 1
+        }
+      ]
+    }
+  ],
+  "resources": "Eight wet regions in the original 25. Total 93064 RGBA8 bed bytes. One extra opaque mesh per wet region shares positions and texture with the translucent shore. Observations identify submitted clock and prepared color-pass material state. No timing comparison.",
+  "excluded": "First post-change camera A still replayed a frame at an earlier simulation time. Both views were retaken requiring submitted elapsed to match.",
+  "limits": "Night bank coverage and brightness in the two fixed views. Interior radiance and daylight/motion remain separate."
+}

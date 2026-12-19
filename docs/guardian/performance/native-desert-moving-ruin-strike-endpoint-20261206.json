@@ -1,0 +1,40 @@
+{
+  "base": "7045df7abd3fcd091f8c5cbeea023b269c120a6b",
+  "fixture": "tests/fixtures/desierto259-moving-peer-before-ruin.json.gz",
+  "parentReceipt": "native-desert-moving-ruin-strike-stages-20261206.json",
+  "candidateStatus": "Private trial. Gameplay and recovery changes were not installed in the shared branch.",
+  "candidatePatchSha256": "8d655515ffd798ce667ce5ee063131d57397a992dd73186a8cce5f65dd9f2ec0",
+  "source": "For the second-night center approach after the gate ruin, with its worker already sheltered, stop the advance at the acquired native route end. Publish the endpoint before waiting for Strike27. Requeue the unconsumed substep and subsequent commands in FIFO order.",
+  "deterministic": {
+    "nativeRouteEnd": 951.0122749225582,
+    "baseClockAtDelayedReadyRelease": 951.5999999995945,
+    "baseTapSha256": "c005ebbd006e8a2144d0fd8c5f23138711f5024e1327a78234e0c69c5e973378",
+    "candidateClockAtDelayedReadyRelease": 951.0122749225582,
+    "candidateStrikeExecution": 951.0122749225582,
+    "delayedTurns": 12,
+    "identicalRaidFactsAtFixedInputs": true,
+    "adjacentDesertControlsPassed": 3,
+    "finalHostedRuntimeControlsPassed": 54
+  },
+  "hardware": {
+    "adapter": "NVIDIA Turing",
+    "continuousReceiptSha256": "1b4e73b3736b27fddaad0411236a77ff197a3954598ae20f71ddb89def2ea461",
+    "gateRuinAt": 929.4499999996146,
+    "strikeRequestAt": 951.0122749225582,
+    "strikeReadyAt": 951.0122749225582,
+    "strikeExecutionAt": 951.0122749225582,
+    "firstDrawClock": 951.019999999595,
+    "firstDrawStrikeAge": 0,
+    "endHp": 550,
+    "raidEndedAt": 964.9399999995824,
+    "firstAbsenceFrame": 318,
+    "menuDrained": true,
+    "reload": "Two reload-mode attempts timed out during initial native resource preparation before the first joint Home and Approach submission. No paired timing result."
+  },
+  "recoveryNegative": {
+    "cut": "Destroy Draw and retire the resource endpoint immediately before releasing the held center Strike READY.",
+    "failure": "Native intent production failed: Native resource preparer closed",
+    "tapSha256": "d523a2976a7a931c40dfe64e43ea40c9a9628c2f1aba171be46988d6eae4fb8e",
+    "nextBoundary": "Keep the exact arrived Approach and outstanding advance budget through resource retirement. The replacement needs to submit the stationary endpoint before the new attack can acquire. Qualifying this path also requires verifying later approach and retreat admissions and the effect of different step partitions."
+  }
+}

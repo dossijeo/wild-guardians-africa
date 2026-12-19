@@ -1,0 +1,349 @@
+{
+  "workerCosts": {
+    "sabana": {
+      "gridWorkerWallMs": 1888.7071,
+      "seamWorkerWallMs": 114.05030000000033,
+      "gridVertices": 4821,
+      "gridTriangles": 9424,
+      "gridAttributeAndIndexBytes": 325212,
+      "seamVertices": 2036,
+      "seamTriangles": 2028,
+      "seamAttributeAndIndexBytes": 122064,
+      "maskWidth": 217,
+      "maskHeight": 217,
+      "maskBytesIncludingMips": 250452
+    },
+    "gran-rio": {
+      "gridWorkerWallMs": 1089.2011000000002,
+      "seamWorkerWallMs": 60.116399999999885,
+      "gridVertices": 5118,
+      "gridTriangles": 10018,
+      "gridAttributeAndIndexBytes": 345408,
+      "seamVertices": 2048,
+      "seamTriangles": 2040,
+      "seamAttributeAndIndexBytes": 122784,
+      "maskWidth": 217,
+      "maskHeight": 217,
+      "maskBytesIncludingMips": 250452
+    }
+  },
+  "workerCostMethod": "Single Node 20 run of each existing worker implementation with the canonical WASM in the same process, including compilation and generation. Wall time is not a GPU or frame timing. Bytes describe attributes, indices and the RGBA mip chain only.",
+  "mask": "Identical fixed pixels classified as regional ground in the daytime WebGL view of each biome. Phase-specific whole-frame differences are also reported.",
+  "rows": [
+    {
+      "biome": "sabana",
+      "phase": "day",
+      "sha256": "3fe4fed72fb4ddc06975ea194a22859cd70294696f2ab3a1a72967ea799c2cc2",
+      "pose": {
+        "position": [
+          76,
+          28.668869972229004,
+          37
+        ],
+        "target": [
+          60,
+          9.668869972229004,
+          0
+        ],
+        "y": 6.668869972229004,
+        "biome": "sabana",
+        "quality": "media",
+        "clock": 100,
+        "elapsed": 612.8999999999783,
+        "pauses": [
+          "qa-refuge-disk-cut",
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "submission": 68,
+      "horizon": {
+        "region": {
+          "cx": 2,
+          "cz": 0,
+          "bounds": [
+            -24,
+            -120,
+            216,
+            120
+          ]
+        },
+        "revision": 3,
+        "pending": false,
+        "failed": null
+      },
+      "pixels": 44130,
+      "maskedMae": [
+        40.916844172520584,
+        27.813656620590677
+      ],
+      "wholeMae": [
+        17.995184482672276,
+        15.646017221304087
+      ],
+      "source": "same camera following center transfer, prior to regional ground"
+    },
+    {
+      "biome": "sabana",
+      "phase": "twilight",
+      "sha256": "3fe4fed72fb4ddc06975ea194a22859cd70294696f2ab3a1a72967ea799c2cc2",
+      "pose": {
+        "position": [
+          76,
+          28.668869972229004,
+          37
+        ],
+        "target": [
+          60,
+          9.668869972229004,
+          0
+        ],
+        "y": 6.668869972229004,
+        "biome": "sabana",
+        "quality": "media",
+        "clock": 300.3,
+        "elapsed": 612.8999999999783,
+        "pauses": [
+          "qa-refuge-disk-cut",
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "submission": 72,
+      "horizon": {
+        "region": {
+          "cx": 2,
+          "cz": 0,
+          "bounds": [
+            -24,
+            -120,
+            216,
+            120
+          ]
+        },
+        "revision": 3,
+        "pending": false,
+        "failed": null
+      },
+      "pixels": 44130,
+      "maskedMae": [
+        38.05917365359922,
+        23.384470126142457
+      ],
+      "wholeMae": [
+        14.891823010566908,
+        13.088763114733574
+      ],
+      "source": "same camera following center transfer, prior to regional ground"
+    },
+    {
+      "biome": "sabana",
+      "phase": "night",
+      "sha256": "3fe4fed72fb4ddc06975ea194a22859cd70294696f2ab3a1a72967ea799c2cc2",
+      "pose": {
+        "position": [
+          76,
+          28.668869972229004,
+          37
+        ],
+        "target": [
+          60,
+          9.668869972229004,
+          0
+        ],
+        "y": 6.668869972229004,
+        "biome": "sabana",
+        "quality": "media",
+        "clock": 400,
+        "elapsed": 612.8999999999783,
+        "pauses": [
+          "qa-refuge-disk-cut",
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "submission": 71,
+      "horizon": {
+        "region": {
+          "cx": 2,
+          "cz": 0,
+          "bounds": [
+            -24,
+            -120,
+            216,
+            120
+          ]
+        },
+        "revision": 3,
+        "pending": false,
+        "failed": null
+      },
+      "pixels": 44130,
+      "maskedMae": [
+        32.401148122970014,
+        14.522494146083542
+      ],
+      "wholeMae": [
+        10.43117425380609,
+        8.107601067958734
+      ],
+      "source": "same camera following center transfer, prior to regional ground"
+    },
+    {
+      "biome": "gran-rio",
+      "phase": "day",
+      "sha256": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+      "pose": {
+        "position": [
+          76,
+          28.668869972229004,
+          37
+        ],
+        "target": [
+          60,
+          9.668869972229004,
+          0
+        ],
+        "y": 6.668869972229004,
+        "biome": "gran-rio",
+        "quality": "media",
+        "clock": 100,
+        "elapsed": 370.4999999999774,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "submission": 60,
+      "horizon": {
+        "region": {
+          "cx": 2,
+          "cz": 0,
+          "bounds": [
+            -24,
+            -120,
+            216,
+            120
+          ]
+        },
+        "revision": 3,
+        "pending": false,
+        "failed": null
+      },
+      "pixels": 33327,
+      "maskedMae": [
+        47.91138316280093,
+        32.61153619187645
+      ],
+      "wholeMae": [
+        35.41075642903646,
+        31.97481986803886
+      ],
+      "source": "same camera following center transfer, prior to regional ground"
+    },
+    {
+      "biome": "gran-rio",
+      "phase": "twilight",
+      "sha256": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+      "pose": {
+        "position": [
+          76,
+          28.668869972229004,
+          37
+        ],
+        "target": [
+          60,
+          9.668869972229004,
+          0
+        ],
+        "y": 6.668869972229004,
+        "biome": "gran-rio",
+        "quality": "media",
+        "clock": 300.3,
+        "elapsed": 370.4999999999774,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "submission": 59,
+      "horizon": {
+        "region": {
+          "cx": 2,
+          "cz": 0,
+          "bounds": [
+            -24,
+            -120,
+            216,
+            120
+          ]
+        },
+        "revision": 3,
+        "pending": false,
+        "failed": null
+      },
+      "pixels": 33327,
+      "maskedMae": [
+        22.622918354487354,
+        23.52676008441604
+      ],
+      "wholeMae": [
+        27.334154177934696,
+        26.85037544446114
+      ],
+      "source": "b43d7504c Surface without regional ground"
+    },
+    {
+      "biome": "gran-rio",
+      "phase": "night",
+      "sha256": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+      "pose": {
+        "position": [
+          76,
+          28.668869972229004,
+          37
+        ],
+        "target": [
+          60,
+          9.668869972229004,
+          0
+        ],
+        "y": 6.668869972229004,
+        "biome": "gran-rio",
+        "quality": "media",
+        "clock": 400,
+        "elapsed": 370.4999999999774,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "submission": 61,
+      "horizon": {
+        "region": {
+          "cx": 2,
+          "cz": 0,
+          "bounds": [
+            -24,
+            -120,
+            216,
+            120
+          ]
+        },
+        "revision": 3,
+        "pending": false,
+        "failed": null
+      },
+      "pixels": 33327,
+      "maskedMae": [
+        13.210049909482802,
+        12.251657814984847
+      ],
+      "wholeMae": [
+        17.78174767127404,
+        17.61015358949319
+      ],
+      "source": "b43d7504c Surface without regional ground"
+    }
+  ]
+}

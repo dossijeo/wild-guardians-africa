@@ -1,0 +1,1630 @@
+{
+  "scene": "Gran Río, seed 712, game opened via Continue using saves/gran-rio.json.gz; medium quality; ordinary reflection from environment. Native WebGPU remote Draw and WebGL legacy.",
+  "resolution": [
+    832,
+    512
+  ],
+  "conditions": "Day starts from the same saved world with day time set to 100. Night starts at its saved 370.5. After environment admission and fade the authority was paused, the submitted native clock checked, then WebGL was opened at the matching time and elapsed. Independent before/after sessions can pause at different times. Both endpoints in each pair use the same camera. The separate water-ID pass shifts eye.x 0.00002 m in both renderers to force a new camera packet. pre restores the original opaque Grand River material by disabling the regional factory only for that biome in the QA response. bank uses the product material.",
+  "method": "Water-ID threshold R>200 G<65 B>200. RGB error is mean absolute difference of 8-bit display channels; luma is weighted display code value. Images downsized for the contact sheet; measurements use original PNG. GPU receipt uses submitted sequence and clock, with observed active camera version for matching sequence if omitted in individual sample.",
+  "captures": [
+    {
+      "phase": "day",
+      "variant": "pre",
+      "camera": 0,
+      "pose": {
+        "eye": [
+          -12,
+          7,
+          5
+        ],
+        "look": [
+          -18,
+          3.55,
+          -4
+        ]
+      },
+      "time": 104.74999999999973,
+      "elapsed": 375.24999999997306,
+      "draw": 128,
+      "drawClock": 375.24999999997306,
+      "maskDraw": 134,
+      "materialClock": 375.2499694824219,
+      "environmentAt": 370.5,
+      "night": 0,
+      "referenceWaterClock": 243.9124999999825,
+      "maskIoU": 0.8398124074788212,
+      "zones": {
+        "both": {
+          "pixels": 202530,
+          "mae": 0.2329,
+          "lumaGL": 106.2175,
+          "lumaGPU": 106.1668
+        },
+        "union": {
+          "pixels": 241161,
+          "mae": 7.9725,
+          "lumaGL": 108.8975,
+          "lumaGPU": 106.0153
+        },
+        "reference": {
+          "pixels": 204433,
+          "mae": 0.6332,
+          "lumaGL": 106.559,
+          "lumaGPU": 106.149
+        },
+        "gpuOnly": {
+          "pixels": 36728,
+          "mae": 48.8244,
+          "lumaGL": 121.9143,
+          "lumaGPU": 105.2708
+        },
+        "refOnly": {
+          "pixels": 1903,
+          "mae": 43.233,
+          "lumaGL": 142.9027,
+          "lumaGPU": 104.2623
+        }
+      }
+    },
+    {
+      "phase": "day",
+      "variant": "bank",
+      "camera": 0,
+      "pose": {
+        "eye": [
+          -12,
+          7,
+          5
+        ],
+        "look": [
+          -18,
+          3.55,
+          -4
+        ]
+      },
+      "time": 105.2499999999997,
+      "elapsed": 375.7499999999726,
+      "draw": 124,
+      "drawClock": 375.7499999999726,
+      "maskDraw": 130,
+      "materialClock": 375.7499694824219,
+      "environmentAt": 370.5,
+      "night": 0,
+      "referenceWaterClock": 244.2374999999822,
+      "maskIoU": 0.9903614811337362,
+      "zones": {
+        "both": {
+          "pixels": 202521,
+          "mae": 0.0133,
+          "lumaGL": 106.2169,
+          "lumaGPU": 106.2104
+        },
+        "union": {
+          "pixels": 204492,
+          "mae": 0.4144,
+          "lumaGL": 106.5562,
+          "lumaGPU": 106.1926
+        },
+        "reference": {
+          "pixels": 204430,
+          "mae": 0.4141,
+          "lumaGL": 106.5563,
+          "lumaGPU": 106.1923
+        },
+        "gpuOnly": {
+          "pixels": 62,
+          "mae": 1.5968,
+          "lumaGL": 106.1866,
+          "lumaGPU": 107.3478
+        },
+        "refOnly": {
+          "pixels": 1909,
+          "mae": 42.9265,
+          "lumaGL": 142.5652,
+          "lumaGPU": 104.2651
+        }
+      }
+    },
+    {
+      "phase": "day",
+      "variant": "pre",
+      "camera": 1,
+      "pose": {
+        "eye": [
+          -22,
+          7,
+          -6
+        ],
+        "look": [
+          -18,
+          3.55,
+          3
+        ]
+      },
+      "time": 104.74999999999973,
+      "elapsed": 375.24999999997306,
+      "draw": 140,
+      "drawClock": 375.24999999997306,
+      "maskDraw": 145,
+      "materialClock": 375.2499694824219,
+      "environmentAt": 370.5,
+      "night": 0,
+      "referenceWaterClock": 243.9124999999825,
+      "maskIoU": 0.9480799388176039,
+      "zones": {
+        "both": {
+          "pixels": 245456,
+          "mae": 0.0929,
+          "lumaGL": 118.8892,
+          "lumaGPU": 118.8802
+        },
+        "union": {
+          "pixels": 258898,
+          "mae": 2.5301,
+          "lumaGL": 119.3474,
+          "lumaGPU": 119.1574
+        },
+        "reference": {
+          "pixels": 245760,
+          "mae": 0.1666,
+          "lumaGL": 118.925,
+          "lumaGPU": 118.8634
+        },
+        "gpuOnly": {
+          "pixels": 13138,
+          "mae": 46.7417,
+          "lumaGL": 127.2486,
+          "lumaGPU": 124.656
+        },
+        "refOnly": {
+          "pixels": 304,
+          "mae": 59.7237,
+          "lumaGL": 147.8064,
+          "lumaGPU": 105.2997
+        }
+      }
+    },
+    {
+      "phase": "day",
+      "variant": "bank",
+      "camera": 1,
+      "pose": {
+        "eye": [
+          -22,
+          7,
+          -6
+        ],
+        "look": [
+          -18,
+          3.55,
+          3
+        ]
+      },
+      "time": 105.2499999999997,
+      "elapsed": 375.7499999999726,
+      "draw": 136,
+      "drawClock": 375.7499999999726,
+      "maskDraw": 143,
+      "materialClock": 375.7499694824219,
+      "environmentAt": 370.5,
+      "night": 0,
+      "referenceWaterClock": 244.2374999999822,
+      "maskIoU": 0.9986736105460168,
+      "zones": {
+        "both": {
+          "pixels": 245454,
+          "mae": 0.0078,
+          "lumaGL": 118.8627,
+          "lumaGPU": 118.8588
+        },
+        "union": {
+          "pixels": 245780,
+          "mae": 0.0824,
+          "lumaGL": 118.8989,
+          "lumaGPU": 118.8425
+        },
+        "reference": {
+          "pixels": 245760,
+          "mae": 0.0819,
+          "lumaGL": 118.8988,
+          "lumaGPU": 118.842
+        },
+        "gpuOnly": {
+          "pixels": 20,
+          "mae": 6.2833,
+          "lumaGL": 120.3416,
+          "lumaGPU": 125.7116
+        },
+        "refOnly": {
+          "pixels": 306,
+          "mae": 59.5588,
+          "lumaGL": 147.8613,
+          "lumaGPU": 105.3778
+        }
+      }
+    },
+    {
+      "phase": "night",
+      "variant": "pre",
+      "camera": 0,
+      "pose": {
+        "eye": [
+          -12,
+          7,
+          5
+        ],
+        "look": [
+          -18,
+          3.55,
+          -4
+        ]
+      },
+      "time": 378.55181618890924,
+      "elapsed": 378.5518161888866,
+      "draw": 75,
+      "drawClock": 378.5518161888866,
+      "maskDraw": 81,
+      "materialClock": 378.5517883300781,
+      "environmentAt": 370.5,
+      "night": 1,
+      "referenceWaterClock": 246.0586805227763,
+      "maskIoU": 0.8380298061355805,
+      "zones": {
+        "both": {
+          "pixels": 201873,
+          "mae": 0.0896,
+          "lumaGL": 47.262,
+          "lumaGPU": 47.2798
+        },
+        "union": {
+          "pixels": 240890,
+          "mae": 3.2848,
+          "lumaGL": 47.5546,
+          "lumaGPU": 47.3811
+        },
+        "reference": {
+          "pixels": 203766,
+          "mae": 0.206,
+          "lumaGL": 47.2911,
+          "lumaGPU": 47.3705
+        },
+        "gpuOnly": {
+          "pixels": 37124,
+          "mae": 20.1837,
+          "lumaGL": 49.0004,
+          "lumaGPU": 47.4393
+        },
+        "refOnly": {
+          "pixels": 1893,
+          "mae": 12.6262,
+          "lumaGL": 50.404,
+          "lumaGPU": 57.046
+        }
+      }
+    },
+    {
+      "phase": "night",
+      "variant": "bank",
+      "camera": 0,
+      "pose": {
+        "eye": [
+          -12,
+          7,
+          5
+        ],
+        "look": [
+          -18,
+          3.55,
+          -4
+        ]
+      },
+      "time": 378.10181618890965,
+      "elapsed": 378.101816188887,
+      "draw": 70,
+      "drawClock": 378.101816188887,
+      "maskDraw": 76,
+      "materialClock": 378.101806640625,
+      "environmentAt": 370.5,
+      "night": 1,
+      "referenceWaterClock": 245.76618052277658,
+      "maskIoU": 0.9906513161769036,
+      "zones": {
+        "both": {
+          "pixels": 201867,
+          "mae": 0.0051,
+          "lumaGL": 47.242,
+          "lumaGPU": 47.242
+        },
+        "union": {
+          "pixels": 203772,
+          "mae": 0.1223,
+          "lumaGL": 47.2715,
+          "lumaGPU": 47.333
+        },
+        "reference": {
+          "pixels": 203765,
+          "mae": 0.1223,
+          "lumaGL": 47.2714,
+          "lumaGPU": 47.3329
+        },
+        "gpuOnly": {
+          "pixels": 7,
+          "mae": 0.8571,
+          "lumaGL": 49.8253,
+          "lumaGPU": 50.5706
+        },
+        "refOnly": {
+          "pixels": 1898,
+          "mae": 12.5834,
+          "lumaGL": 50.3943,
+          "lumaGPU": 57.0004
+        }
+      }
+    },
+    {
+      "phase": "night",
+      "variant": "pre",
+      "camera": 1,
+      "pose": {
+        "eye": [
+          -22,
+          7,
+          -6
+        ],
+        "look": [
+          -18,
+          3.55,
+          3
+        ]
+      },
+      "time": 378.55181618890924,
+      "elapsed": 378.5518161888866,
+      "draw": 88,
+      "drawClock": 378.5518161888866,
+      "maskDraw": 94,
+      "materialClock": 378.5517883300781,
+      "environmentAt": 370.5,
+      "night": 1,
+      "referenceWaterClock": 246.0586805227763,
+      "maskIoU": 0.9475018354650488,
+      "zones": {
+        "both": {
+          "pixels": 245204,
+          "mae": 0.0359,
+          "lumaGL": 52.6299,
+          "lumaGPU": 52.6367
+        },
+        "union": {
+          "pixels": 258790,
+          "mae": 1.1811,
+          "lumaGL": 52.544,
+          "lumaGPU": 52.8937
+        },
+        "reference": {
+          "pixels": 245510,
+          "mae": 0.0547,
+          "lumaGL": 52.6348,
+          "lumaGPU": 52.6407
+        },
+        "gpuOnly": {
+          "pixels": 13280,
+          "mae": 22.0052,
+          "lumaGL": 50.8655,
+          "lumaGPU": 57.5703
+        },
+        "refOnly": {
+          "pixels": 306,
+          "mae": 15.1547,
+          "lumaGL": 56.5599,
+          "lumaGPU": 55.8363
+        }
+      }
+    },
+    {
+      "phase": "night",
+      "variant": "bank",
+      "camera": 1,
+      "pose": {
+        "eye": [
+          -22,
+          7,
+          -6
+        ],
+        "look": [
+          -18,
+          3.55,
+          3
+        ]
+      },
+      "time": 378.10181618890965,
+      "elapsed": 378.101816188887,
+      "draw": 85,
+      "drawClock": 378.101816188887,
+      "maskDraw": 90,
+      "materialClock": 378.101806640625,
+      "environmentAt": 370.5,
+      "night": 1,
+      "referenceWaterClock": 245.76618052277658,
+      "maskIoU": 0.9986844409688705,
+      "zones": {
+        "both": {
+          "pixels": 245200,
+          "mae": 0.0034,
+          "lumaGL": 52.6316,
+          "lumaGPU": 52.6313
+        },
+        "union": {
+          "pixels": 245523,
+          "mae": 0.0225,
+          "lumaGL": 52.6366,
+          "lumaGPU": 52.6355
+        },
+        "reference": {
+          "pixels": 245510,
+          "mae": 0.0222,
+          "lumaGL": 52.6366,
+          "lumaGPU": 52.6353
+        },
+        "gpuOnly": {
+          "pixels": 13,
+          "mae": 4.2564,
+          "lumaGL": 53.2355,
+          "lumaGPU": 56.6145
+        },
+        "refOnly": {
+          "pixels": 310,
+          "mae": 14.9473,
+          "lumaGL": 56.5449,
+          "lumaGPU": 55.8161
+        }
+      }
+    }
+  ],
+  "snapshots": [
+    {
+      "phase": "day",
+      "camera": 0,
+      "variant": "pre",
+      "mode": "gl",
+      "rawSaveSha256": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+      "state": {
+        "time": 104.74999999999973,
+        "elapsed": 375.24999999997306,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "biome": "gran-rio",
+        "backend": "gl"
+      },
+      "normal": {
+        "water": {
+          "clock": 243.9124999999825,
+          "night": 0,
+          "offset": [
+            22.072,
+            0
+          ],
+          "tex": 256,
+          "slope": true,
+          "yaw": 0,
+          "nightLight": 1.55,
+          "light": [
+            -0.804501724269551,
+            0.5101718251465446,
+            0.30414089576044007
+          ]
+        }
+      },
+      "mask": {
+        "water": {
+          "clock": 243.9124999999825,
+          "night": 0,
+          "offset": [
+            22.072,
+            0
+          ],
+          "tex": 256,
+          "slope": true,
+          "yaw": 0,
+          "nightLight": 1.55,
+          "light": [
+            -0.804501724269551,
+            0.5101718251465446,
+            0.30414089576044007
+          ]
+        }
+      }
+    },
+    {
+      "phase": "day",
+      "camera": 0,
+      "variant": "pre",
+      "mode": "gpu",
+      "rawSaveSha256": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+      "state": {
+        "time": 104.74999999999973,
+        "elapsed": 375.24999999997306,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "biome": "gran-rio",
+        "backend": "gpu"
+      },
+      "normal": {
+        "submitted": 128,
+        "observed": 128,
+        "cameraSent": 46,
+        "cameraActive": 46,
+        "submitCamera": 46,
+        "clock": 375.24999999997306,
+        "water": {
+          "clock": 375.2499694824219,
+          "at": 370.5,
+          "ready": 1,
+          "night": 0,
+          "light": [
+            -0.804501724269551,
+            0.5101718251465446,
+            0.30414089576044007
+          ],
+          "installed": true,
+          "dayWidth": 256
+        }
+      },
+      "mask": {
+        "submitted": 134,
+        "observed": 134,
+        "cameraSent": 47,
+        "cameraActive": 47,
+        "submitCamera": 47,
+        "clock": 375.24999999997306,
+        "water": {
+          "clock": 375.2499694824219,
+          "at": 370.5,
+          "ready": 1,
+          "night": 0,
+          "light": [
+            -0.804501724269551,
+            0.5101718251465446,
+            0.30414089576044007
+          ],
+          "installed": true,
+          "dayWidth": 256
+        }
+      }
+    },
+    {
+      "phase": "day",
+      "camera": 0,
+      "variant": "bank",
+      "mode": "gl",
+      "rawSaveSha256": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+      "state": {
+        "time": 105.2499999999997,
+        "elapsed": 375.7499999999726,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "biome": "gran-rio",
+        "backend": "gl"
+      },
+      "normal": {
+        "water": {
+          "clock": 244.2374999999822,
+          "night": 0,
+          "offset": [
+            22.072,
+            0
+          ],
+          "tex": 256,
+          "slope": true,
+          "yaw": 0,
+          "nightLight": 1.55,
+          "light": [
+            -0.804501724269551,
+            0.5101718251465446,
+            0.30414089576044007
+          ]
+        }
+      },
+      "mask": {
+        "water": {
+          "clock": 244.2374999999822,
+          "night": 0,
+          "offset": [
+            22.072,
+            0
+          ],
+          "tex": 256,
+          "slope": true,
+          "yaw": 0,
+          "nightLight": 1.55,
+          "light": [
+            -0.804501724269551,
+            0.5101718251465446,
+            0.30414089576044007
+          ]
+        }
+      }
+    },
+    {
+      "phase": "day",
+      "camera": 0,
+      "variant": "bank",
+      "mode": "gpu",
+      "rawSaveSha256": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+      "state": {
+        "time": 105.2499999999997,
+        "elapsed": 375.7499999999726,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "biome": "gran-rio",
+        "backend": "gpu"
+      },
+      "normal": {
+        "submitted": 124,
+        "observed": 124,
+        "cameraSent": 46,
+        "cameraActive": 46,
+        "submitCamera": 46,
+        "clock": 375.7499999999726,
+        "water": {
+          "clock": 375.7499694824219,
+          "at": 370.5,
+          "ready": 1,
+          "night": 0,
+          "light": [
+            -0.804501724269551,
+            0.5101718251465446,
+            0.30414089576044007
+          ],
+          "installed": true,
+          "dayWidth": 256
+        }
+      },
+      "mask": {
+        "submitted": 130,
+        "observed": 130,
+        "cameraSent": 47,
+        "cameraActive": 47,
+        "submitCamera": 47,
+        "clock": 375.7499999999726,
+        "water": {
+          "clock": 375.7499694824219,
+          "at": 370.5,
+          "ready": 1,
+          "night": 0,
+          "light": [
+            -0.804501724269551,
+            0.5101718251465446,
+            0.30414089576044007
+          ],
+          "installed": true,
+          "dayWidth": 256
+        }
+      }
+    },
+    {
+      "phase": "day",
+      "camera": 1,
+      "variant": "pre",
+      "mode": "gl",
+      "rawSaveSha256": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+      "state": {
+        "time": 104.74999999999973,
+        "elapsed": 375.24999999997306,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "biome": "gran-rio",
+        "backend": "gl"
+      },
+      "normal": {
+        "water": {
+          "clock": 243.9124999999825,
+          "night": 0,
+          "offset": [
+            22.072,
+            0
+          ],
+          "tex": 256,
+          "slope": true,
+          "yaw": 0,
+          "nightLight": 1.55,
+          "light": [
+            -0.804501724269551,
+            0.5101718251465446,
+            0.30414089576044007
+          ]
+        }
+      },
+      "mask": {
+        "water": {
+          "clock": 243.9124999999825,
+          "night": 0,
+          "offset": [
+            22.072,
+            0
+          ],
+          "tex": 256,
+          "slope": true,
+          "yaw": 0,
+          "nightLight": 1.55,
+          "light": [
+            -0.804501724269551,
+            0.5101718251465446,
+            0.30414089576044007
+          ]
+        }
+      }
+    },
+    {
+      "phase": "day",
+      "camera": 1,
+      "variant": "pre",
+      "mode": "gpu",
+      "rawSaveSha256": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+      "state": {
+        "time": 104.74999999999973,
+        "elapsed": 375.24999999997306,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "biome": "gran-rio",
+        "backend": "gpu"
+      },
+      "normal": {
+        "submitted": 140,
+        "observed": 140,
+        "cameraSent": 48,
+        "cameraActive": 48,
+        "submitCamera": 48,
+        "clock": 375.24999999997306,
+        "water": {
+          "clock": 375.2499694824219,
+          "at": 370.5,
+          "ready": 1,
+          "night": 0,
+          "light": [
+            -0.804501724269551,
+            0.5101718251465446,
+            0.30414089576044007
+          ],
+          "installed": true,
+          "dayWidth": 256
+        }
+      },
+      "mask": {
+        "submitted": 145,
+        "observed": 145,
+        "cameraSent": 49,
+        "cameraActive": 49,
+        "submitCamera": 49,
+        "clock": 375.24999999997306,
+        "water": {
+          "clock": 375.2499694824219,
+          "at": 370.5,
+          "ready": 1,
+          "night": 0,
+          "light": [
+            -0.804501724269551,
+            0.5101718251465446,
+            0.30414089576044007
+          ],
+          "installed": true,
+          "dayWidth": 256
+        }
+      }
+    },
+    {
+      "phase": "day",
+      "camera": 1,
+      "variant": "bank",
+      "mode": "gl",
+      "rawSaveSha256": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+      "state": {
+        "time": 105.2499999999997,
+        "elapsed": 375.7499999999726,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "biome": "gran-rio",
+        "backend": "gl"
+      },
+      "normal": {
+        "water": {
+          "clock": 244.2374999999822,
+          "night": 0,
+          "offset": [
+            22.072,
+            0
+          ],
+          "tex": 256,
+          "slope": true,
+          "yaw": 0,
+          "nightLight": 1.55,
+          "light": [
+            -0.804501724269551,
+            0.5101718251465446,
+            0.30414089576044007
+          ]
+        }
+      },
+      "mask": {
+        "water": {
+          "clock": 244.2374999999822,
+          "night": 0,
+          "offset": [
+            22.072,
+            0
+          ],
+          "tex": 256,
+          "slope": true,
+          "yaw": 0,
+          "nightLight": 1.55,
+          "light": [
+            -0.804501724269551,
+            0.5101718251465446,
+            0.30414089576044007
+          ]
+        }
+      }
+    },
+    {
+      "phase": "day",
+      "camera": 1,
+      "variant": "bank",
+      "mode": "gpu",
+      "rawSaveSha256": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+      "state": {
+        "time": 105.2499999999997,
+        "elapsed": 375.7499999999726,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "biome": "gran-rio",
+        "backend": "gpu"
+      },
+      "normal": {
+        "submitted": 136,
+        "observed": 136,
+        "cameraSent": 48,
+        "cameraActive": 48,
+        "submitCamera": 48,
+        "clock": 375.7499999999726,
+        "water": {
+          "clock": 375.7499694824219,
+          "at": 370.5,
+          "ready": 1,
+          "night": 0,
+          "light": [
+            -0.804501724269551,
+            0.5101718251465446,
+            0.30414089576044007
+          ],
+          "installed": true,
+          "dayWidth": 256
+        }
+      },
+      "mask": {
+        "submitted": 143,
+        "observed": 143,
+        "cameraSent": 49,
+        "cameraActive": 49,
+        "submitCamera": 49,
+        "clock": 375.7499999999726,
+        "water": {
+          "clock": 375.7499694824219,
+          "at": 370.5,
+          "ready": 1,
+          "night": 0,
+          "light": [
+            -0.804501724269551,
+            0.5101718251465446,
+            0.30414089576044007
+          ],
+          "installed": true,
+          "dayWidth": 256
+        }
+      }
+    },
+    {
+      "phase": "night",
+      "camera": 0,
+      "variant": "pre",
+      "mode": "gl",
+      "rawSaveSha256": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+      "state": {
+        "time": 378.55181618890924,
+        "elapsed": 378.5518161888866,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "biome": "gran-rio",
+        "backend": "gl"
+      },
+      "normal": {
+        "water": {
+          "clock": 246.0586805227763,
+          "night": 1,
+          "offset": [
+            22.072,
+            0
+          ],
+          "tex": 256,
+          "slope": true,
+          "yaw": 0,
+          "nightLight": 1.55,
+          "light": [
+            -0.804501724269551,
+            0.5101718251465446,
+            0.30414089576044007
+          ]
+        }
+      },
+      "mask": {
+        "water": {
+          "clock": 246.0586805227763,
+          "night": 1,
+          "offset": [
+            22.072,
+            0
+          ],
+          "tex": 256,
+          "slope": true,
+          "yaw": 0,
+          "nightLight": 1.55,
+          "light": [
+            -0.804501724269551,
+            0.5101718251465446,
+            0.30414089576044007
+          ]
+        }
+      }
+    },
+    {
+      "phase": "night",
+      "camera": 0,
+      "variant": "pre",
+      "mode": "gpu",
+      "rawSaveSha256": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+      "state": {
+        "time": 378.55181618890924,
+        "elapsed": 378.5518161888866,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "biome": "gran-rio",
+        "backend": "gpu"
+      },
+      "normal": {
+        "submitted": 75,
+        "observed": 75,
+        "cameraSent": 45,
+        "cameraActive": 45,
+        "submitCamera": null,
+        "clock": 378.5518161888866,
+        "water": {
+          "clock": 378.5517883300781,
+          "at": 370.5,
+          "ready": 1,
+          "night": 1,
+          "light": [
+            -0.804501724269551,
+            0.5101718251465446,
+            0.30414089576044007
+          ],
+          "installed": true,
+          "dayWidth": 256
+        }
+      },
+      "mask": {
+        "submitted": 81,
+        "observed": 81,
+        "cameraSent": 46,
+        "cameraActive": 46,
+        "submitCamera": null,
+        "clock": 378.5518161888866,
+        "water": {
+          "clock": 378.5517883300781,
+          "at": 370.5,
+          "ready": 1,
+          "night": 1,
+          "light": [
+            -0.804501724269551,
+            0.5101718251465446,
+            0.30414089576044007
+          ],
+          "installed": true,
+          "dayWidth": 256
+        }
+      }
+    },
+    {
+      "phase": "night",
+      "camera": 0,
+      "variant": "bank",
+      "mode": "gl",
+      "rawSaveSha256": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+      "state": {
+        "time": 378.10181618890965,
+        "elapsed": 378.101816188887,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "biome": "gran-rio",
+        "backend": "gl"
+      },
+      "normal": {
+        "water": {
+          "clock": 245.76618052277658,
+          "night": 1,
+          "offset": [
+            22.072,
+            0
+          ],
+          "tex": 256,
+          "slope": true,
+          "yaw": 0,
+          "nightLight": 1.55,
+          "light": [
+            -0.804501724269551,
+            0.5101718251465446,
+            0.30414089576044007
+          ]
+        }
+      },
+      "mask": {
+        "water": {
+          "clock": 245.76618052277658,
+          "night": 1,
+          "offset": [
+            22.072,
+            0
+          ],
+          "tex": 256,
+          "slope": true,
+          "yaw": 0,
+          "nightLight": 1.55,
+          "light": [
+            -0.804501724269551,
+            0.5101718251465446,
+            0.30414089576044007
+          ]
+        }
+      }
+    },
+    {
+      "phase": "night",
+      "camera": 0,
+      "variant": "bank",
+      "mode": "gpu",
+      "rawSaveSha256": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+      "state": {
+        "time": 378.10181618890965,
+        "elapsed": 378.101816188887,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "biome": "gran-rio",
+        "backend": "gpu"
+      },
+      "normal": {
+        "submitted": 70,
+        "observed": 70,
+        "cameraSent": 46,
+        "cameraActive": 46,
+        "submitCamera": null,
+        "clock": 378.101816188887,
+        "water": {
+          "clock": 378.101806640625,
+          "at": 370.5,
+          "ready": 1,
+          "night": 1,
+          "light": [
+            -0.804501724269551,
+            0.5101718251465446,
+            0.30414089576044007
+          ],
+          "installed": true,
+          "dayWidth": 256
+        }
+      },
+      "mask": {
+        "submitted": 76,
+        "observed": 76,
+        "cameraSent": 47,
+        "cameraActive": 47,
+        "submitCamera": null,
+        "clock": 378.101816188887,
+        "water": {
+          "clock": 378.101806640625,
+          "at": 370.5,
+          "ready": 1,
+          "night": 1,
+          "light": [
+            -0.804501724269551,
+            0.5101718251465446,
+            0.30414089576044007
+          ],
+          "installed": true,
+          "dayWidth": 256
+        }
+      }
+    },
+    {
+      "phase": "night",
+      "camera": 1,
+      "variant": "pre",
+      "mode": "gl",
+      "rawSaveSha256": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+      "state": {
+        "time": 378.55181618890924,
+        "elapsed": 378.5518161888866,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "biome": "gran-rio",
+        "backend": "gl"
+      },
+      "normal": {
+        "water": {
+          "clock": 246.0586805227763,
+          "night": 1,
+          "offset": [
+            22.072,
+            0
+          ],
+          "tex": 256,
+          "slope": true,
+          "yaw": 0,
+          "nightLight": 1.55,
+          "light": [
+            -0.804501724269551,
+            0.5101718251465446,
+            0.30414089576044007
+          ]
+        }
+      },
+      "mask": {
+        "water": {
+          "clock": 246.0586805227763,
+          "night": 1,
+          "offset": [
+            22.072,
+            0
+          ],
+          "tex": 256,
+          "slope": true,
+          "yaw": 0,
+          "nightLight": 1.55,
+          "light": [
+            -0.804501724269551,
+            0.5101718251465446,
+            0.30414089576044007
+          ]
+        }
+      }
+    },
+    {
+      "phase": "night",
+      "camera": 1,
+      "variant": "pre",
+      "mode": "gpu",
+      "rawSaveSha256": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+      "state": {
+        "time": 378.55181618890924,
+        "elapsed": 378.5518161888866,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "biome": "gran-rio",
+        "backend": "gpu"
+      },
+      "normal": {
+        "submitted": 88,
+        "observed": 88,
+        "cameraSent": 47,
+        "cameraActive": 47,
+        "submitCamera": null,
+        "clock": 378.5518161888866,
+        "water": {
+          "clock": 378.5517883300781,
+          "at": 370.5,
+          "ready": 1,
+          "night": 1,
+          "light": [
+            -0.804501724269551,
+            0.5101718251465446,
+            0.30414089576044007
+          ],
+          "installed": true,
+          "dayWidth": 256
+        }
+      },
+      "mask": {
+        "submitted": 94,
+        "observed": 94,
+        "cameraSent": 48,
+        "cameraActive": 48,
+        "submitCamera": null,
+        "clock": 378.5518161888866,
+        "water": {
+          "clock": 378.5517883300781,
+          "at": 370.5,
+          "ready": 1,
+          "night": 1,
+          "light": [
+            -0.804501724269551,
+            0.5101718251465446,
+            0.30414089576044007
+          ],
+          "installed": true,
+          "dayWidth": 256
+        }
+      }
+    },
+    {
+      "phase": "night",
+      "camera": 1,
+      "variant": "bank",
+      "mode": "gl",
+      "rawSaveSha256": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+      "state": {
+        "time": 378.10181618890965,
+        "elapsed": 378.101816188887,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "biome": "gran-rio",
+        "backend": "gl"
+      },
+      "normal": {
+        "water": {
+          "clock": 245.76618052277658,
+          "night": 1,
+          "offset": [
+            22.072,
+            0
+          ],
+          "tex": 256,
+          "slope": true,
+          "yaw": 0,
+          "nightLight": 1.55,
+          "light": [
+            -0.804501724269551,
+            0.5101718251465446,
+            0.30414089576044007
+          ]
+        }
+      },
+      "mask": {
+        "water": {
+          "clock": 245.76618052277658,
+          "night": 1,
+          "offset": [
+            22.072,
+            0
+          ],
+          "tex": 256,
+          "slope": true,
+          "yaw": 0,
+          "nightLight": 1.55,
+          "light": [
+            -0.804501724269551,
+            0.5101718251465446,
+            0.30414089576044007
+          ]
+        }
+      }
+    },
+    {
+      "phase": "night",
+      "camera": 1,
+      "variant": "bank",
+      "mode": "gpu",
+      "rawSaveSha256": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+      "state": {
+        "time": 378.10181618890965,
+        "elapsed": 378.101816188887,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "biome": "gran-rio",
+        "backend": "gpu"
+      },
+      "normal": {
+        "submitted": 85,
+        "observed": 85,
+        "cameraSent": 48,
+        "cameraActive": 48,
+        "submitCamera": null,
+        "clock": 378.101816188887,
+        "water": {
+          "clock": 378.101806640625,
+          "at": 370.5,
+          "ready": 1,
+          "night": 1,
+          "light": [
+            -0.804501724269551,
+            0.5101718251465446,
+            0.30414089576044007
+          ],
+          "installed": true,
+          "dayWidth": 256
+        }
+      },
+      "mask": {
+        "submitted": 90,
+        "observed": 90,
+        "cameraSent": 49,
+        "cameraActive": 49,
+        "submitCamera": null,
+        "clock": 378.101816188887,
+        "water": {
+          "clock": 378.101806640625,
+          "at": 370.5,
+          "ready": 1,
+          "night": 1,
+          "light": [
+            -0.804501724269551,
+            0.5101718251465446,
+            0.30414089576044007
+          ],
+          "installed": true,
+          "dayWidth": 256
+        }
+      }
+    }
+  ],
+  "preparation": {
+    "regionsExamined": 20,
+    "wetMatchingReference": [
+      {
+        "cx": -1,
+        "cz": -2,
+        "samples": 2664,
+        "bytes": 10656
+      },
+      {
+        "cx": -1,
+        "cz": -1,
+        "samples": 75,
+        "bytes": 300
+      },
+      {
+        "cx": -1,
+        "cz": 0,
+        "samples": 7722,
+        "bytes": 30888
+      },
+      {
+        "cx": -1,
+        "cz": 1,
+        "samples": 7326,
+        "bytes": 29304
+      },
+      {
+        "cx": -1,
+        "cz": 2,
+        "samples": 3025,
+        "bytes": 12100
+      },
+      {
+        "cx": 0,
+        "cz": -2,
+        "samples": 2613,
+        "bytes": 10452
+      },
+      {
+        "cx": 0,
+        "cz": -1,
+        "samples": 8316,
+        "bytes": 33264
+      },
+      {
+        "cx": 0,
+        "cz": 0,
+        "samples": 4312,
+        "bytes": 17248
+      },
+      {
+        "cx": 0,
+        "cz": 2,
+        "samples": 4600,
+        "bytes": 18400
+      },
+      {
+        "cx": 1,
+        "cz": -2,
+        "samples": 676,
+        "bytes": 2704
+      },
+      {
+        "cx": 1,
+        "cz": -1,
+        "samples": 168,
+        "bytes": 672
+      },
+      {
+        "cx": 1,
+        "cz": 2,
+        "samples": 625,
+        "bytes": 2500
+      },
+      {
+        "cx": 2,
+        "cz": -2,
+        "samples": 676,
+        "bytes": 2704
+      },
+      {
+        "cx": 2,
+        "cz": -1,
+        "samples": 676,
+        "bytes": 2704
+      },
+      {
+        "cx": 2,
+        "cz": 2,
+        "samples": 576,
+        "bytes": 2304
+      }
+    ],
+    "dry": 5,
+    "timing": "Node 20, canonical WASM, same saved settlement recipe. Ten alternating warmed pairs per region, one independent private field per variant. Excludes GPU, browser message transport and first-time generation.",
+    "paired": [
+      {
+        "cx": 0,
+        "cz": 0,
+        "bytes": 17248,
+        "pairs": [
+          {
+            "base": 1.7282000000000153,
+            "bank": 15.376699999999971
+          },
+          {
+            "bank": 7.734999999999957,
+            "base": 0.7159000000000333
+          },
+          {
+            "base": 0.4540000000000646,
+            "bank": 5.794800000000009
+          },
+          {
+            "bank": 6.1269000000000915,
+            "base": 0.46859999999992397
+          },
+          {
+            "base": 0.7367000000000417,
+            "bank": 4.747200000000021
+          },
+          {
+            "bank": 4.8303999999999405,
+            "base": 0.5335999999999785
+          },
+          {
+            "base": 0.4354999999999336,
+            "bank": 4.79970000000003
+          },
+          {
+            "bank": 5.306699999999978,
+            "base": 0.4459000000000515
+          },
+          {
+            "base": 0.3785000000000309,
+            "bank": 4.365800000000036
+          },
+          {
+            "bank": 4.522399999999948,
+            "base": 0.866100000000074
+          }
+        ],
+        "medianBaseMs": 0.5010999999999513,
+        "medianBankMs": 5.068549999999959,
+        "medianPairedDeltaMs": 4.612500000000011
+      },
+      {
+        "cx": -1,
+        "cz": 0,
+        "bytes": 30888,
+        "pairs": [
+          {
+            "base": 0.7445999999999913,
+            "bank": 14.024700000000053
+          },
+          {
+            "bank": 15.632799999999975,
+            "base": 0.7567000000000235
+          },
+          {
+            "base": 0.6999999999999318,
+            "bank": 15.466499999999996
+          },
+          {
+            "bank": 12.311300000000074,
+            "base": 0.7476999999998952
+          },
+          {
+            "base": 0.730199999999968,
+            "bank": 11.611599999999953
+          },
+          {
+            "bank": 11.840299999999957,
+            "base": 0.7442999999999529
+          },
+          {
+            "base": 0.7109000000000378,
+            "bank": 11.980300000000057
+          },
+          {
+            "bank": 11.940200000000004,
+            "base": 0.7169999999999845
+          },
+          {
+            "base": 0.7100000000000364,
+            "bank": 11.472899999999981
+          },
+          {
+            "bank": 11.927000000000021,
+            "base": 0.750699999999938
+          }
+        ],
+        "medianBaseMs": 0.7372499999999604,
+        "medianBankMs": 11.96025000000003,
+        "medianPairedDeltaMs": 11.24630000000002
+      },
+      {
+        "cx": 2,
+        "cz": 0,
+        "bytes": 0,
+        "pairs": [
+          {
+            "base": 0.8216999999999643,
+            "bank": 0.7815999999999121
+          },
+          {
+            "bank": 0.83949999999993,
+            "base": 0.8281000000000631
+          },
+          {
+            "base": 0.7617999999999938,
+            "bank": 0.7656999999999243
+          },
+          {
+            "bank": 1.5191999999999553,
+            "base": 0.7917999999999665
+          },
+          {
+            "base": 0.7740999999999758,
+            "bank": 0.7851000000000568
+          },
+          {
+            "bank": 0.8786000000000058,
+            "base": 0.9057000000000244
+          },
+          {
+            "base": 0.796100000000024,
+            "bank": 0.8059000000000651
+          },
+          {
+            "bank": 0.793399999999906,
+            "base": 0.7918000000000802
+          },
+          {
+            "base": 0.7574000000000751,
+            "bank": 0.7799999999999727
+          },
+          {
+            "bank": 0.75,
+            "base": 0.7727999999999611
+          }
+        ],
+        "medianBaseMs": 0.7918000000000234,
+        "medianBankMs": 0.7892499999999814,
+        "medianPairedDeltaMs": 0.006849999999985812
+      }
+    ]
+  }
+}

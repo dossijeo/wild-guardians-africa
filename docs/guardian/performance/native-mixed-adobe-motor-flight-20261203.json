@@ -1,0 +1,176 @@
+{
+  "baselineRevision": "90191cc12556b25735b76ecaffaddda8794b311c",
+  "scope": "Desert 983 public Continue after an ordinary purchase of the Adobe passage across the existing Farm corridor. Saved between the Adobe and the opening motor. Worker build profile, standalone WASM, real NVIDIA draw. Camera set south before clock intake. Functional coverage only.",
+  "from": {
+    "path": ".cache/home-gate-removal/mixed-adobe-motor-public-save.json",
+    "sha256": "56825e2fe099acdcdf793c4f0570eb2a0e5439a08e67cd05b34f9b6e045178ba"
+  },
+  "control": {
+    "path": ".cache/home-gate-removal/mixed-gate-cold-success.json",
+    "sha256": "b0f8d6688ab1a523ada9333ef13e8368df10580a8d5cf42eebf1befdb4f2416c"
+  },
+  "capture": {
+    "path": ".cache/home-gate-removal/mixed-adobe-motor-nvidia.json",
+    "sha256": "a777b78675fa206f639b0738dabe46ebd031a0d2f714e749264e6086e578b460"
+  },
+  "test": {
+    "result": {
+      "path": ".cache/home-gate-removal/mixed-adobe-motor-impact.tap",
+      "sha256": "45063a0706570612171c86cc65ebc5defc6f80a7bb9a2c0b9f7b36d607aa9561"
+    },
+    "pass": 26,
+    "fail": 0,
+    "skipped": 0
+  },
+  "fixed": {
+    "id": "structure-1000001",
+    "position": [
+      -14,
+      11.55,
+      0
+    ],
+    "nativePolygonIds": [
+      119,
+      120,
+      121
+    ],
+    "cost": 35
+  },
+  "motor": {
+    "id": "structure-1000000",
+    "gateId": 1000000,
+    "savedOpening": 0.21582444533267225,
+    "savedZ": 8.2
+  },
+  "firstDraw": {
+    "sequence": 24,
+    "cut": {
+      "savedAt": 10.49999999999999,
+      "z": 11.399983810442837,
+      "opening": 0.21582444533267225,
+      "gateId": 1000000
+    },
+    "farmAge": 0,
+    "bodyId": 1,
+    "motorElapsed": 10.49999999999999
+  },
+  "sharedHomeDraw": {
+    "sequence": 66,
+    "clockElapsed": 19.99999999999993,
+    "motorId": 1000000
+  },
+  "passages": {
+    "farm": [
+      {
+        "frame": 16,
+        "elapsed": 10.49999999999999,
+        "position": [
+          -13.989817815680736,
+          11.399983810442837
+        ],
+        "bodyId": 1,
+        "ticket": 1
+      },
+      {
+        "frame": 64,
+        "elapsed": 15.899999999999874,
+        "position": [
+          -13.964368031544195,
+          6.0767332194780685
+        ],
+        "bodyId": 1,
+        "ticket": 1
+      }
+    ],
+    "home": [
+      {
+        "frame": 66,
+        "elapsed": 19.99999999999993,
+        "position": [
+          -13.965036894834537,
+          6.022736950008004
+        ],
+        "bodyId": 1,
+        "ticket": 5
+      },
+      {
+        "frame": 76,
+        "elapsed": 23.399999999999977,
+        "position": [
+          -14,
+          11.800000190734863
+        ],
+        "bodyId": 1,
+        "ticket": 5
+      }
+    ],
+    "animal": [
+      {
+        "frame": 68,
+        "elapsed": 22.09999999999996,
+        "position": [
+          -13.299999999999999,
+          -16.81428571428572
+        ],
+        "bodyId": 2,
+        "ticket": 7
+      },
+      {
+        "frame": 223,
+        "elapsed": 45.30000000000123,
+        "position": [
+          -17.943817138671875,
+          -0.3787960112094879
+        ],
+        "bodyId": 2,
+        "ticket": 7
+      }
+    ],
+    "returnFarm": [
+      {
+        "frame": 345,
+        "elapsed": 73.90000000000227,
+        "position": [
+          -14,
+          11.799999999999999
+        ],
+        "bodyId": 3,
+        "ticket": 27
+      },
+      {
+        "frame": 373,
+        "elapsed": 80.10000000000191,
+        "position": [
+          -13.97523021697998,
+          5.199846267700195
+        ],
+        "bodyId": 3,
+        "ticket": 27
+      }
+    ]
+  },
+  "completion": {
+    "raidEnded": 71.32000000000241,
+    "targetHp": 520,
+    "attackIds": [
+      "attack-29213",
+      "attack-29217",
+      "attack-29220",
+      "attack-29223"
+    ],
+    "workerId": "worker-900011",
+    "admission": "native-idle",
+    "hits": 0,
+    "drainedAtPublicMenu": true
+  },
+  "tools": {
+    "fixture": {
+      "path": ".cache/home-gate-removal/probe-mixed-gate-save.mjs",
+      "sha256": "2de5866fa5058baea6ab04a0fe020561d0f204dd590baf250ff43d4822c5b931"
+    },
+    "browser": {
+      "path": ".cache/home-gate-removal/mixed-adobe-motor-menu.mjs",
+      "sha256": "745cfaa1163d938b35ab02ba3ac5916aee2188be20e0a7e0fef864357aec0b51"
+    }
+  }
+}

@@ -1,0 +1,168 @@
+{
+  "scope": "Edge, real menu via Vite with read-only browser observations. Surface worker download withheld until at least 3s of committed time. No legacy recovery in live runs. Initial visibility does not certify every actor is loaded.",
+  "tool": "tools/guardian/audit-astra-live-startup.mjs",
+  "historical": {
+    "fixture": "manglares712-mid-water",
+    "base": "e5f83d1c4",
+    "baseError": "Native publication boundary did not arrive",
+    "comparisonError": "Native publication boundary did not arrive",
+    "stage": "loading-reveal"
+  },
+  "beforeFix": {
+    "fixture": "manglares712-mid-water",
+    "diagnostic": "Native initial Idle body has no matching pending worker",
+    "pending": "loading",
+    "aborted": true
+  },
+  "live": [
+    {
+      "fixture": "manglares712-mid-water",
+      "initial": 96.39999999999796,
+      "advanced": {
+        "screen": "loading",
+        "elapsed": 99.59999999999778,
+        "sequence": 32,
+        "fault": null,
+        "pauses": [],
+        "text": "true"
+      },
+      "last": {
+        "screen": "game",
+        "elapsed": 120.79999999999657,
+        "sequence": 498,
+        "fault": null,
+        "pauses": [],
+        "live": true,
+        "viewer": "running",
+        "text": "false"
+      },
+      "viewer": {
+        "vendor": "nvidia",
+        "gpuErrors": 0,
+        "observed": {
+          "revision": 510,
+          "generation": 64,
+          "elapsed": 120.85857006835603,
+          "epoch": 0,
+          "sequence": 8
+        },
+        "bindings": 8,
+        "stationary": [
+          {
+            "id": "worker-7",
+            "age": 10.425589561462402,
+            "clip": "Alert",
+            "start": 110.29999999999717,
+            "end": 121.94166688918784
+          }
+        ],
+        "actors": {
+          "closed": false,
+          "serial": 8,
+          "sequence": 462,
+          "elapsed": 119.44999999999665,
+          "count": 1,
+          "requestedPrograms": 1
+        },
+        "workerReady": 1,
+        "frame": {
+          "revision": 510,
+          "generation": 64,
+          "elapsed": 120.3999999999966,
+          "epoch": 96.39999999999796,
+          "sequence": null
+        }
+      },
+      "errors": [],
+      "firstGameObservation": {
+        "screen": "game",
+        "elapsed": 104.04999999999752,
+        "sequence": 80,
+        "fault": null,
+        "pauses": [],
+        "live": true,
+        "viewer": "running",
+        "text": "false"
+      }
+    },
+    {
+      "fixture": "gran-rio712-pressure-center-strike",
+      "initial": 451.9999999999021,
+      "advanced": {
+        "screen": "loading",
+        "elapsed": 455.49999999989893,
+        "sequence": 36,
+        "fault": null,
+        "pauses": [],
+        "text": "true"
+      },
+      "last": {
+        "screen": "game",
+        "elapsed": 482.29999999987456,
+        "sequence": 601,
+        "fault": null,
+        "pauses": [],
+        "live": true,
+        "viewer": "running",
+        "text": "false"
+      },
+      "viewer": {
+        "vendor": "nvidia",
+        "gpuErrors": 0,
+        "observed": {
+          "revision": 655,
+          "generation": 91,
+          "elapsed": 482.816145019406,
+          "epoch": 0,
+          "sequence": 13
+        },
+        "bindings": 16,
+        "actors": {
+          "closed": false,
+          "serial": 13,
+          "sequence": 591,
+          "elapsed": 482.09999999987474,
+          "count": 2,
+          "requestedPrograms": 2
+        },
+        "workerReady": 0,
+        "frame": {
+          "revision": 655,
+          "generation": 91,
+          "elapsed": 482.29999999987456,
+          "epoch": 451.9999999999021,
+          "sequence": null
+        }
+      },
+      "errors": [],
+      "firstGameObservation": {
+        "screen": "game",
+        "elapsed": 460.84999999989407,
+        "sequence": 92,
+        "fault": null,
+        "pauses": [],
+        "live": true,
+        "viewer": "running",
+        "text": "false"
+      }
+    }
+  ],
+  "cancel": {
+    "fixture": "manglares712-mid-water",
+    "initial": 96.39999999999796,
+    "advanced": {
+      "screen": "loading",
+      "elapsed": 99.44999999999779,
+      "sequence": 31,
+      "fault": null,
+      "pauses": [],
+      "text": "true"
+    },
+    "cancelled": {
+      "screen": "menu",
+      "closed": true,
+      "canvases": 0
+    },
+    "errors": []
+  }
+}

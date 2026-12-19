@@ -1,0 +1,188 @@
+{
+  "environment": "Dev browser with the ordinary WebGPU Worker and native lifecycle profile, Edge and NVIDIA. Continue from the mid-crossing public save. The harness stops the clock only until completion of the initial Farm23 draw. For the loss cases it destroys the original Draw after preparing the retained packet or after native GO before that packet can submit.",
+  "fixture": {
+    "path": "tests/fixtures/manglares712-civil-farm-palisade.json.gz",
+    "sha256": "680242151bcdf19972e357bdf6589113aa676971021733d5acf7d7e5e50263b9"
+  },
+  "sources": [
+    {
+      "path": "src/world/native-gate-motion-resources.js",
+      "sha256": "63f0da4fa13a1682d9ddb0c509598fcb8c8720713ba2109e5e7d5f216c962417"
+    },
+    {
+      "path": "src/world/native-worker-route-recovery.js",
+      "sha256": "7831628484c40c9450e2e54ec5a728c46d0a2e620ba7b3834e7a2bf06d8c937b"
+    },
+    {
+      "path": "src/world/wild-engine/spatial-intent-bridge.js",
+      "sha256": "38718ff77a3dc1259862e52ab6a94e160f9dcb29f9666bdaaea7b308f0442079"
+    },
+    {
+      "path": "src/simulation/simulation-authority.js",
+      "sha256": "123c4861da944d9e551e4082300abb12dac0a77bd476e7b2c684e1f02b27e7fe"
+    },
+    {
+      "path": "src/rendering/remote-webgpu-host.js",
+      "sha256": "f644a25a9a5c17232f9f874693f83303e254afd6039a5dd0f9434fcb9420de6f"
+    },
+    {
+      "path": "src/rendering/webgpu-world-surface.js",
+      "sha256": "5435370208280caa09e26c011ba0b6eccafc8c9e34c89943ab9c5f38d9c0dc98"
+    }
+  ],
+  "controls": {
+    "path": ".cache/regional-gate-close/civil-recovery-installed.tap",
+    "sha256": "0f091b302ea92f885f48ff198b8dc9ae27ff6e66c6f0b1497588a86a9f19e28f"
+  },
+  "deterministicCut": {
+    "path": ".cache/regional-gate-close/civil-proof-summary.json",
+    "sha256": "b7c3fb154bcef0fcaa678f0964cab2b70d0741629d0410479d0a140a4cc65b86"
+  },
+  "browserHarness": [
+    {
+      "path": ".cache/regional-gate-close/civil-browser.mjs",
+      "sha256": "ed5ae00fb4990e75d57392b9ee1f4c72f94b79592a8bb78a4b892169d7449378"
+    },
+    {
+      "path": ".cache/regional-gate-close/civil-browser-hooks.mjs",
+      "sha256": "b0b100a18909fdb9dacf96052942ecb7c3eb40fac9bc43479b51c60c7a811fe1"
+    },
+    {
+      "path": ".cache/regional-gate-close/civil-recovery-overlay.mjs",
+      "sha256": "a495c07ef78ac5c2d56e571f794281139373b7c6b0241ce81ad74bf1f9159834"
+    }
+  ],
+  "modes": {
+    "none": {
+      "receipt": {
+        "path": ".cache/regional-gate-close/mangrove-civil-auto-close-none-nvidia.json",
+        "sha256": "2686734af88085dcb0c04adb2d6415e3707c71ef241ae39651f7df39e31e167b"
+      },
+      "body": 1,
+      "from": 0.7000000000000004,
+      "crossed": 4.449999999999985,
+      "at": 44.100000000000996,
+      "ticket": 7,
+      "frame": 459,
+      "cut": null,
+      "recovered": null,
+      "closed": {
+        "frame": 460,
+        "at": 44.900000000001064,
+        "opening": 0,
+        "worker": "worker-7"
+      },
+      "drain": {
+        "disposed": true
+      }
+    },
+    "ready": {
+      "receipt": {
+        "path": ".cache/regional-gate-close/mangrove-civil-auto-close-ready-nvidia.json",
+        "sha256": "c09aa6e3ec73f78b228f8e6597052ac5c3e0f09bfa1e4a313e323071f85b17f6"
+      },
+      "body": 1,
+      "from": 0.7000000000000004,
+      "crossed": 4.649999999999981,
+      "at": 44.150000000001,
+      "ticket": 8,
+      "frame": 4,
+      "cut": {
+        "world": {
+          "version": 1,
+          "authorityEpoch": "d5c16007-0f94-4e93-8e18-85fbb453d087/1",
+          "nativeSession": 1,
+          "ticket": 7,
+          "effectiveTime": 44.150000000001
+        },
+        "id": 4,
+        "body": 1
+      },
+      "recovered": {
+        "frame": 1,
+        "time": 44.150000000001,
+        "ticket": 6,
+        "idleAge": 0.09999999403953552,
+        "gates": [],
+        "pending": {
+          "preparedWorldBoundary": {
+            "version": 1,
+            "authorityEpoch": "d5c16007-0f94-4e93-8e18-85fbb453d087/1",
+            "nativeSession": 1,
+            "ticket": 7,
+            "effectiveTime": 44.150000000001
+          },
+          "gates": [
+            {
+              "gateId": 5,
+              "opening": 1
+            }
+          ]
+        }
+      },
+      "closed": {
+        "frame": 7,
+        "at": 44.85000000000106,
+        "opening": 0,
+        "worker": "worker-7"
+      },
+      "drain": {
+        "disposed": true
+      }
+    },
+    "go": {
+      "receipt": {
+        "path": ".cache/regional-gate-close/mangrove-civil-auto-close-go-nvidia.json",
+        "sha256": "55a1201c5156f59ac55872072b86c195738c725cfe1429aa9c266a585e8e39d7"
+      },
+      "body": 1,
+      "from": 0.7000000000000004,
+      "crossed": 4.549999999999983,
+      "at": 45.00000000000107,
+      "ticket": 7,
+      "frame": 1,
+      "cut": {
+        "world": {
+          "version": 1,
+          "authorityEpoch": "1549a69d-266a-46bc-bf6c-203783ca9d18/1",
+          "nativeSession": 1,
+          "ticket": 7,
+          "effectiveTime": 45.00000000000107
+        },
+        "sequence": 456,
+        "body": 1
+      },
+      "recovered": {
+        "frame": 1,
+        "time": 45.00000000000107,
+        "ticket": 7,
+        "idleAge": 0.04999999701976776,
+        "gates": [
+          {
+            "nativeGate": {
+              "gateId": 5,
+              "worldBoundary": {
+                "version": 1,
+                "authorityEpoch": "1549a69d-266a-46bc-bf6c-203783ca9d18/1",
+                "nativeSession": 1,
+                "ticket": 7,
+                "effectiveTime": 45.00000000000107
+              }
+            },
+            "gateElapsed": 45.00000000000107
+          }
+        ],
+        "pending": null
+      },
+      "closed": {
+        "frame": 3,
+        "at": 45.70000000000113,
+        "opening": 0,
+        "worker": "worker-7"
+      },
+      "drain": {
+        "disposed": true
+      }
+    }
+  }
+}

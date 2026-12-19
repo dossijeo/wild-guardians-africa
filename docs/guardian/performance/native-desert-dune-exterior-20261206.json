@@ -1,0 +1,1443 @@
+{
+  "biome": "desierto",
+  "seed": 709,
+  "fixture": "tests/fixtures/desierto709-two-gates-pending-night.json.gz",
+  "setup": {
+    "paidGates": [
+      [
+        75,
+        11
+      ],
+      [
+        87,
+        0
+      ]
+    ],
+    "residentBounds": [
+      -24,
+      -72,
+      216,
+      168
+    ],
+    "regions": 25,
+    "checkpoint": 342.45
+  },
+  "baseline": {
+    "birth": null,
+    "missingRegions": [],
+    "failure": "None of the original exterior formations certified both endpoints."
+  },
+  "witness": {
+    "exampleInsetPoint": [
+      168,
+      -68.9
+    ],
+    "birth": {
+      "x": 93.08471694415393,
+      "z": 31.712077660375723
+    },
+    "exit": {
+      "x": 94.52299355996654,
+      "z": 34.34482534604684
+    },
+    "requiredNativeStatus": "found"
+  },
+  "hosted": {
+    "draw": "deterministic",
+    "raidSpawned": 324.7823808535468,
+    "overlap": {
+      "frame": 7,
+      "time": 324.7859046828374,
+      "homeBody": 1,
+      "approachBody": 2,
+      "age": [
+        0,
+        0
+      ]
+    },
+    "damages": [
+      {
+        "time": 352.9059046828118,
+        "target": "structure-2",
+        "hp": 580
+      },
+      {
+        "time": 357.58590468280755,
+        "target": "structure-2",
+        "hp": 560
+      }
+    ],
+    "raidEnded": 365.72590468280015,
+    "absence": {
+      "day": 1,
+      "elapsed": 365.77590468280016,
+      "frame": 14
+    },
+    "drained": true
+  },
+  "regression": {
+    "file": "tests/spatial-desert-exterior-formation.test.js",
+    "baselineHasNoEntry": true,
+    "focusedSuitePassed": 70,
+    "preexistingCameraFixtureFailures": 4,
+    "preexistingCameraFixtureError": "Plan de incursión incoherente"
+  },
+  "reloadAfterCrossing": {
+    "fixture": "tests/fixtures/desierto709-dune-home-before-raid.json.gz",
+    "elapsed": 319.7999999999989,
+    "baseline": {
+      "firstHomeFrame": 29,
+      "remainingGateLeases": [],
+      "failedAtRaidSpawn": 324.7823808535468,
+      "error": "Native task game cohort contains an unsupported mover"
+    },
+    "deterministicHost": {
+      "unit": "a Desert raid takes over a restored Home after its last gate crossing",
+      "retainedCivilBody": true,
+      "jointDraw": true,
+      "centerHitPoints": [580, 560],
+      "raidEnded": true,
+      "bothGateHitPoints": [60, 60],
+      "focusedSuitePassed": 49
+    },
+    "nvidia": {
+      "firstHomeFrame": 29,
+      "firstHomeAge": 0,
+      "raidSpawned": 324.7823808535468,
+      "lastConfirmedElapsed": 324.78590468283744,
+      "error": "Native terrain addition control-failed: Prepared world frame unavailable",
+      "approachSubmitted": false,
+      "repeatBeforeCapture": {
+        "owner": "prepareNativeTerrainProposal / completePreparation",
+        "error": "A fence cannot cover uncommitted changes to a published frame",
+        "retainedPreparation": true,
+        "pendingPacket": false
+      },
+      "diagnosticWithoutPreCaptureRemoteFence": {
+        "preparedTicket": 4,
+        "effectiveTime": 324.78590468283744,
+        "hostAdmissionCode": "native-home-admission-obsolete",
+        "hostError": "Native Home is obsolete or lacks direct stationary/assignment proof",
+        "productGuardChanged": false
+      }
+    },
+    "build": {
+      "standaloneSha256": "2cca2580d319e0f6c481d7e17a41bb86cb2ff939a6cb511c1dbf29fa6764f526",
+      "threadedSha256": "55b239207657053c6dc7b1cfb4162f928688c06f261712f416347dbe2051cba3",
+      "importsAndExportsUnchanged": true
+    }
+  },
+  "discardedCropFrontier": {
+    "key": "5,-1",
+    "requestedBy": "cropRegionDecision",
+    "selectedTarget": "structure-2",
+    "requestedAt": 324.7823808535468,
+    "deterministicHost": {
+      "baselineRequestsRegionAtSpawn": true,
+      "withRegionWithheld": "Home, Approach26, both center hits and RaidEnded completed",
+      "productKeepsPreviouslyRequestedRegions": true,
+      "focusedSuitePassed": 55
+    },
+    "nvidia": {
+      "pendingChunksAfterDiscard": 0,
+      "lastObservedElapsed": 335.0859046828281,
+      "approachSubmitted": false,
+      "firstSuccessorHomeAuthorityResult": {
+        "status": "blocked",
+        "elapsed": 324.78590468283744,
+        "minimumPublication": 58
+      },
+      "nativeClearanceCut": {
+        "check": "nav_flight_crop_proposal_clear",
+        "result": 0,
+        "proposedHomeTicket": 3,
+        "civilBody": 1,
+        "animalBody": 2,
+        "civilPose": [75.896997010337, 9],
+        "animalBirth": [70.36397803178758, 6.528047877989894],
+        "selectedTarget": "structure-2"
+      },
+      "nextFailureCode": "remote-frame-native-route-obsolete",
+      "nextFailure": "Native Home is obsolete or lacks direct stationary/assignment proof"
+    }
+  },
+  "continueCameraClearance": {
+    "view": {
+      "bounds": [-24, -120, 216, 120],
+      "eye": [81.54427161156724, 17.470671997662546],
+      "target": [72, 0]
+    },
+    "previousBirth": [70.36397803178758, 6.528047877989894],
+    "selectedBirth": [71.11539211834015, 39.074596566872344],
+    "selectedExit": [68.73362063836005, 40.89864827040308],
+    "nativeCheck": "nav_desert_home_spawn_clear",
+    "deterministicHost": {
+      "spawnAt": 324.7823808535468,
+      "sharedHomeAndApproach": true,
+      "target": "structure-2",
+      "centerHitPoints": [580, 560],
+      "raidEnded": 374.5199999999491,
+      "focusedSuitePassed": 68
+    },
+    "nvidiaContinue": {
+      "adapter": "NVIDIA Turing",
+      "homeFrame": 29,
+      "homeAge": 0,
+      "jointFrame": 59,
+      "jointDrawElapsed": 331.1859046828316,
+      "bodies": [1, 2],
+      "animalProgramFrames": [59, 164, 173, 176, 188],
+      "animalProgramKinds": [26, 27, 26, 27, 26],
+      "animalProgramAges": [0, 0, 0, 0, 0],
+      "centerHitPoints": [580, 560],
+      "gateHitPoints": [60, 60],
+      "raidEnded": 386.7059046827811,
+      "absenceFrame": 223,
+      "drained": true
+    },
+    "build": {
+      "standaloneSha256": "44f26b8243d700e398ebf55eed271747ff3957f98ccf6321644f220d68915f0c",
+      "threadedSha256": "fe237fd32ede7cdb7fc9085376288dd1dd6e5eff6926a899ef40fe57fe5caea4",
+      "addedExport": "nav_desert_home_spawn_clear"
+    }
+  },
+  "gateApproachDuringHome": {
+    "fixture": "tests/fixtures/desierto709-dune-home-before-raid.json.gz",
+    "cameraEyeXZ": [65, 13],
+    "cameraTargetXZ": [72, 0],
+    "priorDrawRejection": "Animal crop preparation lacks its current native source",
+    "focusedSuitePassed": 54,
+    "nvidiaContinue": {
+      "adapter": "NVIDIA Turing",
+      "homeFrame": 31,
+      "jointFrame": 52,
+      "jointDrawElapsed": 331.3359046828315,
+      "bodies": [1, 2],
+      "homeAgeAtJointFrame": 3.6999998092651367,
+      "homeExecutionEpoch": 327.63590468283485,
+      "animalProgramFrames": [52, 118, 147, 150, 190],
+      "animalProgramKinds": [26, 27, 26, 27, 26],
+      "animalProgramAges": [0, 0, 0, 0, 0],
+      "hitTarget": "structure-5",
+      "hitTimes": [342.855904682821, 350.48590468281407],
+      "targetHitPoints": [60, 40, 20],
+      "otherGateHitPoints": 60,
+      "raidEnded": 358.9059046828064,
+      "absenceFrame": 244,
+      "drained": true
+    },
+    "limit": "Both impacts occurred after Home19. This run establishes concurrent approach."
+  },
+  "gateStrikeDuringHome": {
+    "fixture": "tests/fixtures/desierto709-dune-home-before-raid.json.gz",
+    "cameraEyeXZ": [70, 8],
+    "cameraTargetXZ": [72, 0],
+    "priorRegression": "Draw must present the acquired first strike alongside Home18",
+    "focusedSuitePassed": 71,
+    "deterministicHost": {
+      "firstStrike": 324.9499999999942,
+      "firstHit": 328.16999999999126,
+      "homeArrival": 330.2999999999893,
+      "secondHit": 334.9499999999851,
+      "gateHitPoints": [60, 40, 20],
+      "otherGateHitPoints": 60,
+      "forgedDamageOwnerRejected": true,
+      "ordinarySaveRejectedDuringSharedHit": true
+    },
+    "nvidiaContinue": {
+      "adapter": "NVIDIA Turing",
+      "animalProgramFrames": [48, 52, 84, 87, 130],
+      "animalProgramKinds": [26, 27, 26, 27, 26],
+      "animalProgramAges": [0, 0, 0, 0, 0],
+      "strikeFrameElapsed": 332.4359046828305,
+      "strikeFrameBodies": [1, 2],
+      "homeAgeAtStrikeFrame": 4.899999618530273,
+      "homeExecutionEndpoint": 332.99548964332644,
+      "hitTimes": [335.65590468282755, 343.4359046828205],
+      "raidEnded": 345.9559046828182,
+      "absenceFrame": 142,
+      "drained": true
+    },
+    "nvidiaPacedHostedClock": {
+      "revision": "2820cf38f",
+      "fixtureSha256": "9d7eb51661eb074fd13a31f36c6a46eed258dc103e8b569e491c6668121469bb",
+      "adapter": "NVIDIA Turing",
+      "hostedClockCaptureRate": 0.19,
+      "animalProgramFrames": [100, 105, 294, 298, 480],
+      "animalProgramAges": [0, 0, 0, 0, 0],
+      "strikeFrameElapsed": 325.98590468283635,
+      "strikeFrameBodies": [1, 2],
+      "homeAgeAtStrikeFrame": 0.699999988079071,
+      "hitTimes": [329.2059046828334, 335.7359046828275],
+      "homeExecutionEndpoint": 330.7454892737835,
+      "home19Commit": 330.83590468283194,
+      "home19MinimumPublication": 325,
+      "gateHitPoints": [60, 40, 20],
+      "otherGateHitPoints": 60,
+      "raidEnded": 337.30590468282605,
+      "absenceFrame": 531,
+      "drained": true,
+      "pageErrors": 0,
+      "unidentifiedConsoleResource404s": 2
+    },
+    "nvidiaSingleStepDiagnostic": {
+      "method": "Suspend automatic Hosted clock capture and enqueue 0.05 s through the normal step queue, stopping after the birth.",
+      "revokedOrdinaryFrameElapsed": 321.849999999997,
+      "revokedHomeTicket": 1,
+      "ordinaryFrameWorldTicket": 2,
+      "retainedUploadPreparations": true,
+      "operationKinds": ["writeBuffer", "beginRenderPass"],
+      "replacementHomeCommitted": 324.7999999999943,
+      "surfaceWorldTicketAtFailure": 4,
+      "result": "The ordinary predecessor was rejected. The preparer retry expired while the stepped clock remained held."
+    },
+    "forcedLethalDeterministicDiagnostic": {
+      "method": "In the existing gate strike case, replace only the damage passed to hitStructure on the first hit with the target's current HP.",
+      "firstHit": 328.16999999999126,
+      "attack": "attack-16",
+      "gate": "structure-5",
+      "gateHitPoints": [60, 0],
+      "workerPoseXZ": [72, 5.0630029896703075],
+      "workerAdmission": "native-home",
+      "remainingAnimalHits": 1,
+      "nextTickRejection": "Native task game cohort contains an unsupported mover",
+      "nextRuinProposalReached": false
+    },
+    "limit": "The impact before Home19 is verified on NVIDIA with paced Hosted capture. Ordinary GPU cadence, lethal strike, ruin and a moving independent motor remain open."
+  },
+  "gateRuinDuringHomePrototype": {
+    "baseRevision": "68f2e26f2",
+    "scope": "Private lethal stimulus at the first strike, authority and deterministic Draw. The stage comparison used the same Game and bridge overlays with the published standalone WASM and the private rebuild.",
+    "privateWasmSha256": "51660d340d18464c439faae2c8e03f118a1028312970943c1f4bfd68f09750a9",
+    "publishedStage": -2,
+    "candidateStage": 1,
+    "candidateConsume": 1,
+    "targetGate": [5, 1],
+    "removedProxies": [1, 2, 3],
+    "preparedTicket": 9,
+    "preparedAt": 329.54999999999,
+    "consumedAt": 329.56999999999,
+    "confirmedInsideConsume": 329.54999999999,
+    "bodyCountAtConsume": 2,
+    "retainedHome": {
+      "body": 1,
+      "assignment": 6,
+      "preparedTicket": 3,
+      "acquiredTicket": 4,
+      "arrival": 330.26999999998935
+    },
+    "peerGate": {"gate": 6, "mechanism": 2, "hitPoints": 60, "opening": 1, "moving": false},
+    "drawTransport": 5,
+    "drawGateStrikeClocks": 0,
+    "nativeWitnessNegatives": {
+      "wrongAttack": -2,
+      "wrongStrikeTicket": -2,
+      "wrongBody": -2,
+      "wrongMechanism": -2,
+      "pendingTicketAfterNegatives": false
+    },
+    "drawReadyNegatives": {
+      "omittedHomeClock": "Center ruin lacks its acquired animal, Home or crossing clocks",
+      "omittedHomeProof": "Stationary gate ruin lacks its completed strike",
+      "consumedInEitherCase": false
+    },
+    "centerHit": 356.7199999999653,
+    "centerHitPoints": 580,
+    "raidEnded": 365.98999999995686,
+    "limits": ["The attack damage was injected. The intact peer had a settled motor. No hardware run or recovery qualification. The private implementation includes exploratory Game and transport overlays."]
+  },
+  "naturalGateRuinWithCivilAndPeerOpening": {
+    "command": "node tools/guardian/replay_desert_gate_ruin_flight.mjs",
+    "exportReferenceDawn": "node tools/guardian/replay_desert_gate_ruin_flight.mjs <new-save-path>",
+    "reference": "Canonical Game and terrain WASM with the legacy movement adapter and two paid gates.",
+    "seed": 259,
+    "centerXZ": [83, 0],
+    "plantXZ": [173, 4],
+    "attackedGate": {"id": "structure-5", "xz": [63, 11], "material": "zarzas"},
+    "peerGate": {"id": "structure-6", "xz": [60, 1.3], "yaw": 0.15, "material": "zarzas"},
+    "cameraEyeXZ": [57, 8],
+    "cameraTargetXZ": [60, 0],
+    "firstNight": {"species": "warthog", "hitTimes": [363.20000000001437, 367.8000000000154], "gateHP": [60, 40, 20]},
+    "secondNight": {
+      "species": "hyena",
+      "birth": 926.289519494497,
+      "lethalImpact": 927.9499999996364,
+      "gateHP": 0,
+      "ruin": 929.3499999996351,
+      "workerStatusAtRuin": "fleeing",
+      "workerXZAtRuin": [60.10752784210953, 0],
+      "peerOpeningBeforeAndAfter": [0.6666666666666669, 0.7500000000000002],
+      "peerHP": 60,
+      "workerHome": 929.499999999635,
+      "raidEnded": 965.9499999996018
+    },
+    "movingPeerNativeExperiment": {
+      "scope": "Controlled native transaction with both routes acquired through production Game, resource ports and deterministic Host. The probe calls the WASM gate cut directly after driving Game to its pre-step boundary.",
+      "startingPoint": "Desert seed 259, post-lethal-hit checkpoint from the second night. The fixture moves the Home origin to the other side of gate 6 and starts that leaf closed. A loader override admits the synthetic closed reserved leaf in the v7 checkpoint codec.",
+      "simulationTime": [
+        929.4399999996147,
+        929.4499999996146
+      ],
+      "gateEntityRemoved": 5,
+      "gateMechanismRemoved": 1,
+      "peerEntityRetained": 6,
+      "homeBody": 1,
+      "approachBody": 2,
+      "baseStandaloneSha256": "bba70a2c946b61a618a4fb4d01040b6d06befaada48ae1ebfb72c61170412bb6",
+      "trialStandaloneSha256": "7c6bb3cb8458a95484c5ae53246c2a81d2344328fe1050bc56b5e9a3995c0345",
+      "fixtureSha256": "63581fb76b40de821b0496415707f8e2e98ce6e8ec02e0d7d0670bd78f33487d",
+      "baseReservationStatus": -2,
+      "trialReservationStatus": 1,
+      "cancelledReservation": {
+        "status": 1,
+        "barriers": [
+          6,
+          6
+        ]
+      },
+      "rejected": {
+        "wrongBody": -2,
+        "wrongMechanism": -2,
+        "concurrentReservation": -4,
+        "beforeSubstep": -2,
+        "foreignGate": -2,
+        "secondConsumption": -2
+      },
+      "advancedRoutes": 2,
+      "consumptionStatus": 1,
+      "barriers": [
+        6,
+        3
+      ],
+      "peerOpening": {
+        "atReservation": 0.7070014440525559,
+        "beforeConsumption": 0.7236681107192074,
+        "afterConsumption": 0.7236681107192074
+      },
+      "unchangedAcrossConsumption": {
+        "homeExecutionRow": true,
+        "approachExecutionRow": true,
+        "peerGatePoseRow": true
+      },
+      "candidateAdmission": {
+        "deterministic": "The timed FIFO uses production Game, authority ports and Draw Host with a deterministic GPU queue. Exactly one gate ruin, two following center hits, RaidEnded.",
+        "missingPeerMotor": "Rejected before commit by Draw. No StructureRuined fact.",
+        "hardware": "NVIDIA Turing, real Surface and Draw in Edge. The candidate runs through the Continue menu with the controlled checkpoint codec override.",
+        "candidatePthreadSha256": "dd0441b969e0d50416726380e409357dc089a2f6e36ee9b6a3fc65ba1ffd51cc",
+        "sameFixtureSha256": "63581fb76b40de821b0496415707f8e2e98ce6e8ec02e0d7d0670bd78f33487d",
+        "firstJointFrame": 64,
+        "firstRuinFrame": 89,
+        "ticket": 5,
+        "clockElapsed": 929.4499999996146,
+        "bindings": [
+          {
+            "body": 1,
+            "elapsed": 929.4499998804065,
+            "relativeTime": 1.2499998807907104
+          },
+          {
+            "gate": 6,
+            "elapsed": 929.4499998804065
+          },
+          {
+            "body": 2,
+            "elapsed": 929.4499998804065,
+            "relativeTime": 1.2499998807907104
+          }
+        ],
+        "confirmedCenterHits": [
+          956.2699999995903,
+          960.6499999995863
+        ],
+        "firstAbsenceFrame": 348,
+        "drained": true,
+        "runtimeErrors": [],
+        "console404s": 2
+      },
+      "open": "The candidate stays private. The physical run uses a controlled checkpoint. Qualification still requires an ordinary checkpoint and Draw replacement with the paired gate ruin prepared and committed."
+    },
+    "movingPeerFromDawn": {
+      "fixture": "tests/fixtures/desierto259-late-peer-dawn.json.gz",
+      "fixtureSha256": "a7916f8094f5c8ea7e734ab723d53da4263818d3febb546cd3a4c82df23bae45",
+      "uncompressedSaveSha256": "798bcfd18e3677f92e747709dca95f60ce8b7c5bdb98a76c22eb9425934eb470",
+      "initial": "Day 2 dawn saved by the native authority. The first night used Game with the canonical terrain and legacy movement, including the two recorded hits on structure-5. The second center is at x85.",
+      "purchase": {
+        "at": 840.999999999749,
+        "placed": true,
+        "spec": {
+          "kind": "wall",
+          "material": "zarzas",
+          "gate": true,
+          "x": 60,
+          "z": 1.3,
+          "yaw": 0.15
+        },
+        "gates": [
+          [
+            "structure-5",
+            20,
+            0
+          ],
+          [
+            "structure-14",
+            60,
+            0
+          ]
+        ],
+        "worker": [
+          [
+            "worker-12",
+            "arriving",
+            "native-farm-arrival",
+            90,
+            1.9994935989379883
+          ]
+        ]
+      },
+      "birthAt": 926.2895194945065,
+      "openingAt": 929.3049226982387,
+      "fullyOpenAt": 929.9049226982387,
+      "collapseAt": 929.3999999996147,
+      "apertureAtCollapse": 0.15846216896003779,
+      "civilAdmissionAtCollapse": "native-home",
+      "subsequentHits": [
+        {
+          "at": 955.469999999591,
+          "hp": 575
+        },
+        {
+          "at": 958.1999999995885,
+          "hp": 550
+        }
+      ],
+      "raidEndedAt": 964.5199999995828,
+      "baseline": {
+        "revision": "85dd0a0bd",
+        "observedThrough": 926.2499999996176,
+        "paidPlacement": true,
+        "firstFailure": "Error: Native task game cohort contains an unsupported mover"
+      },
+      "checks": "Canonical standalone WASM, real authority and production ports, deterministic Draw, with ordinary hire and paid gate placement. The fold retains both bodies and the gate clock. All 63 selected tests and the packed WebGPU Worker build pass.",
+      "lossWhileRuinWaitsForCenterApproach": {
+        "revision": "6e8c979daaf36bd22fbeec5723a8a2b2bece2e96",
+        "fixture": "tests/fixtures/desierto259-late-peer-dawn.json.gz",
+        "fixtureSha256": "a7916f8094f5c8ea7e734ab723d53da4263818d3febb546cd3a4c82df23bae45",
+        "scope": "Production authority, standalone WASM and Draw ports with a deterministic device. Buy the peer gate in the second day and retain the center Approach26 READY until the first gate-ruin substep enters production quiescence. Destroy the retiring device and close its resource endpoint before allowing the route to acquire. No earlier device loss.",
+        "preparedControl": {
+          "path": ".cache/desert-engaged-gate/moving-peer/pending-approach-loss.patch",
+          "sha256": "e2d61b16cd9d3e71b57550275a3cdcbb681e80d1c98fc56e21a244cf08d37f60",
+          "commandAfterApplying": ["node", "--test", "--test-name-pattern", "recovers Draw while gate ruin waits", "tests/native-desert-second-night-gate-ruin.test.js"],
+          "receiptSha256": "b3bc394a1ef09fcdeac9492b2dc81b1445af468c0f8996e4a9b99992128908d1"
+        },
+        "lastPublishedAt": 936.9999999996078,
+        "production": {"phase": "quiescing", "active": "animal-crop-route", "actorId": "animal-15", "targetId": "structure-2", "quota": 2},
+        "civil": {"actorId": "worker-12", "bodyId": 1, "program": 18, "bindingTicket": 11},
+        "lethalHit": {"eventId": "event-33", "targetId": "structure-5", "hp": 0, "at": 935.649999999609},
+        "collapsingGate": {"targetId": "structure-5", "remainingSeconds": 0.04999999999999891},
+        "peerGate": {"targetId": "structure-14", "opening": 1, "hp": 60, "bindingTicket": 11},
+        "lastSampledDraw": {"frame": 8, "at": 935.599999999609, "worldTicket": 16, "animalBodyId": 2, "animalProgram": 27, "animalBindingTicket": 15},
+        "result": "Native production is held by a world mutation",
+        "adjacentControls": {"passed": 2, "scope": "Publish an acquired center approach before ruin, and replace Draw after the ruin proposal is already retained."},
+        "ownership": "The advance owns the wall-ruin slot and is still awaiting producer quiescence. The barrier draft and its uncommitted recovery source are constructed only after that wait. The loss request therefore hits the generic active-mutation guard. The old Draw frame still names the previous gate Strike27. Recovery cannot infer the pending center route from this frame.",
+        "acceptanceStillNeeded": "Prove the old Draw retirement, the live Home and peer gate, the finished hit and the exact still-pending center request at the authority cut. After the replacement presents the surviving owners, reprepare the same successor, publish its acquired route, and replay precisely the unspent advance. Verify one ruin, no duplicated hit or quota charge, completion of the raid and drain.",
+        "protectedPreparationBeforeRuinAdvance": {
+          "control": "Retire the actual resource endpoint with the center route held before READY and before the advance enters the ruin substep.",
+          "preimageWithoutProtection": "Native resource preparer closed",
+          "result": "Pending approach preparation cancelled. Game time, both actors, raid quota and structures unchanged. The acquired source is checked against the actual WASM pending attack, ticket and pose.",
+          "limits": "Deterministic Draw. No replacement is installed in this control."
+        },
+        "interruptedAdvanceOwnership": {
+          "control": "The deterministic Desierto 259 second-night fixture loses the device while the gate-ruin advance is quiescing with Approach26 held before READY.",
+          "preimage": "Native production is held by a world mutation",
+          "result": "The retired resource endpoint settles the pending approach without committing it. The active advance publishes pendingRuinRecoveryCut with the current native world ticket and exactly 0.01 seconds left. The damaged gate is still collapsing, the independent gate retains 60 HP and the hyena keeps both remaining strikes.",
+          "prematureResume": "Interrupted advance still owns native production",
+          "adjacentControlsPassed": 2,
+          "limits": "This control only qualifies the authority's retirement and interrupted advance receipt. Replacement and the retained substep are covered separately below.",
+          "recoveryDeclaration": "pendingGateApproach",
+          "recoveryDeclarationControl": "The authority copies and revalidates the shared declaration at quiescence. From the same production fixture the copier requires exactly one live Home18, the finished gate Strike27 and the exact still-pending center request. Negative controls substitute the body, target, center coordinates, prior attack, prior ticket, held time or hit time. A missing Home or an additional pending gate-ruin declaration is also rejected.",
+          "replacementDrawControl": {
+            "scope": "From the interrupted advance fixture, send the recovery baseline through a test-owned control port to the production Host on a deterministic device.",
+            "negative": "Without the finished body evidence, the first packet is rejected before a canvas submission.",
+            "positive": "Home18 and its peer gate are submitted at the held time. The direct fence returns their recovery receipt and the finished body's exact actor, body, pose, attack and hit time. The finished Strike27 is not an active route binding.",
+            "routeControl": "The pending center approach is eligible for preparation only after Home18 is installed. The old gate Strike27 cannot acquire a draw permit.",
+            "limits": "The isolated test supplied the baseline and finished body packet metadata."
+          },
+          "integratedReplacement": {
+            "scope": "Production authority and control/resource ports with a deterministic Draw. The authority issues the recovery baseline and validates the direct GPU fence. The harness prepares the finished hyena pose separately with the original asset and production roster.",
+            "negative": "The replacement frame without the finished body evidence is rejected, with no canvas submission. The authority also rejects resuming before the replacement receipt.",
+            "result": "The replacement submits the retained Home18 and peer gate. After the fence, the producer reacquires the center approach. Retrying the 10 ms tail consumes one gate ruin at the original boundary. There is one lethal gate hit, then two center hits (600 to 575 to 550) and one RaidEnded.",
+            "limits": "The Surface integration uses the same stationary roster owner. The deterministic control does not run the entire Surface or use a physical GPU."
+          },
+          "physicalContinue": {
+            "receipt": "native-desert-pending-approach-recovery-20261206.nvidia.json.gz",
+            "sourceReceiptSha256": "f3c808556278bf9060315faa7137d40d4104d256a34b267ab18a884c60d0f53c",
+            "entry": "Ordinary Continue from the second dawn of Desierto 259 with the real Hosted, Surface, hyena rig and NVIDIA Turing Draw.",
+            "sourceRevision": "The integration working tree that became f9433f8ee, before the final alternate-group rejection and client normalization edits. The deterministic regression checks the committed code.",
+            "controls": "The harness destroyed Draw once during the initial gate approach, temporarily used 0.30x between the first raid Home and the gate Strike, then restored 1x. It held center READY 17 and destroyed the replacement as the ordinary gate-ruin advance entered quiescence. This observes the selected recovery cut, not unforced cadence or continuous versus disk-reload equivalence.",
+            "peerGatePurchasedAt": 840.999999999749,
+            "firstReplacementAt": 935.2316155955477,
+            "interruptedAt": 938.9216155955444,
+            "heldReadyTicket": 17,
+            "replacementFrame": 1,
+            "replacementWorldTicket": 16,
+            "replacementWorkerBody": 1,
+            "replacementPeerGate": 14,
+            "replacementFinishedAnimalBody": 2,
+            "newApproachFrame": 2,
+            "newApproachTicket": 18,
+            "ruinFrame": 4,
+            "ruinTicket": 20,
+            "ruinAt": 938.9316155955444,
+            "centerHp": [600, 575, 550],
+            "firstAbsentAnimalFrame": 268,
+            "raidEndedAt": 980.3316155955067,
+            "menuDrainReceipts": 2,
+            "pageErrors": 0
+          }
+        }
+      },
+      "physicalFromDawnBeforeGatePresentation": {
+        "adapter": "NVIDIA Turing",
+        "entry": "Ordinary Continue from the same uncompressed save with the ordinary runtime scheduler and night fast-forward enabled",
+        "farmFrame": 41,
+        "purchaseAt": 840.7999999997492,
+        "homeFrame": 1951,
+        "homeFrameAt": 905.2499999996685,
+        "nightRate": 5,
+        "lastSurfaceSequence": 6869,
+        "lastConfirmedSequence": 6871,
+        "lastConfirmedAt": 936.6316155955465,
+        "firstFailure": "Animal crop source or original clip bank unavailable",
+        "gateRuinSubmitted": false,
+        "diagnostic": "The journal was not saturated. The wait for the ruin timed out after the runtime reported the Surface preparation failure. The night clock accelerated before the raid and returned to rate 1 at the raid."
+      },
+      "gatePresentation": {
+        "baseline": "89d25c40b",
+        "physicalRejectionAt": 937.5816155955456,
+        "physicalRejectionTicket": 19,
+        "physicalRejectionKind": 26,
+        "actorId": 15,
+        "bodyId": 2,
+        "gateId": 5,
+        "centerId": 2,
+        "terrainSupportValid": true,
+        "clipBankHandlesPresent": ["Walking", "Running", "Strike"],
+        "cause": "The roster treated the hyena's gate request as a crop route and rejected the source. The post-submit adoption predicate had the same classification.",
+        "checks": "The candidate accepts the captured reference and rejects the same reference without its target reservation. The Dawn regression now prepares and commits both Approach26 and Strike27 with the original hyena rig and checks their confirmed adoption. Foreign target coordinates and missing reservation remain rejected. The regression selection passes 78 tests, the final two-rig-admissions focal passes, and the packed WebGPU Worker build passes.",
+        "physicalCandidateFromDawn": {
+          "adapter": "NVIDIA Turing",
+          "purchaseAt": 840.7999999997492,
+          "homeFrame": 2114,
+          "firstGateApproachFrame": 2163,
+          "firstGateApproachAt": 937.9316155955453,
+          "homeAndApproachSubmittedTogether": true,
+          "firstGraphicsFailure": "Native Home is obsolete or lacks direct stationary/assignment proof",
+          "lastConfirmedAt": 948.2316155955359,
+          "lastConfirmedSequence": 7018,
+          "pendingRecovery": "markVisualLost",
+          "gateStrikeSubmitted": false,
+          "gateRuinSubmitted": false
+        },
+        "ordinaryHomeFrameRejection": {
+          "revision": "33827d910",
+          "frame": 2274,
+          "activeFrame": 2273,
+          "homeWorldTicket": 6,
+          "homeWorldAt": 906.7499999996685,
+          "revocationObservedThrough": 926.3316155955558,
+          "cause": "native-route",
+          "reason": "Acquired native program ended before its first presentation",
+          "wasPending": true,
+          "preparedWorldFrame": false,
+          "resourcePreparationsRetained": true,
+          "subsequentFault": "Native resource preparation timed out",
+          "lastConfirmedAt": 938.0816155955451,
+          "lastConfirmedSequence": 6958,
+          "controls": "All 34 cases pass in the selected Home and gated Desert tests. They do not reproduce the producer-side failure after this physical rejection."
+        },
+        "homeFlightRetryWatchdog": {
+          "baseline": "5dcca4980",
+          "oldFrame": 2295,
+          "oldWorldTicket": 6,
+          "replacementWorldTicket": 20,
+          "bodyId": 1,
+          "replacementSubmittedAfterRejectionMs": 9909.7001953125,
+          "watchdogFailedAfterReplacementSubmissionMs": 323.69482421875,
+          "correction": "Draw identifies the rejected Home reference when the ordinary packet has retained resources. A submitted Home flight clears the old frame retry only when its verified predecessor covers that reference and its issued request continues that predecessor.",
+          "verification": "All 219 selected controls pass, including the late-packet and already-pending rejections on the two ports and the matching and mismatched acknowledgements at the old deadline. The packed WebGPU Worker build passes.",
+          "checkpointPhysical": {
+            "startingAt": 915.0499999996277,
+            "firstGateApproachFrame": 77,
+            "firstGateStrikeFrame": 86,
+            "gateHitAt": 942.1416155955144,
+            "civilStatus": "home",
+            "firstFailureAfterGateHit": "Native task game cohort contains an unsupported mover"
+          },
+          "dawnPhysical": {
+            "rejectedHomeFrame": 2071,
+            "gateApproachFrame": 2078,
+            "gateStrikeFrame": 2081,
+            "centerApproachFrame": 2088,
+            "wallRuinSourceAt": 945.3216155955386,
+            "surfaceSourceSequence": 7054,
+            "waitingForApproachAdoptionSequence": 7055,
+            "firstFailure": "Native publication boundary did not arrive",
+            "gateRuinSubmitted": false
+          }
+        },
+        "refugedGateRuinAndSourcePublication": {
+          "baseline": "09e27e887",
+          "reference": "DetourCrowd 1.6.0 keeps an agent when resetting its target. DetourTileCache revalidates the obstacle reference before processing deferred removal. Wild Guardians keeps the established body owner and checks the exact gate and acquired approach before the existing publication cut.",
+          "referenceSources": [
+            "https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/DetourCrowd/Source/DetourCrowd.cpp#L608-L626",
+            "https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/DetourTileCache/Source/DetourTileCache.cpp#L502-L554"
+          ],
+          "stationaryRegression": "Hold the gate Approach READY until Home arrives, then verify Home19 commits before Strike27. The previous bridge rejects the next tick after the lethal hit. The completed strike now supplies the stationary pose while the gate is collapsing and the worker is natively inactive.",
+          "publicationRegression": "Hold the Approach26 toward the center until quiescence reaches the due ruin substep with the worker already in refuge. The retiring gate needs the exact acquired approach to be published before Surface can adopt it. The cut preserves the unspent substep. Removing this branch leaves the publication test red.",
+          "finalFocusedRegression": {
+            "passed": 4,
+            "includes": "Both Home19 orderings and both moving-peer recovery cuts.",
+            "reasonForScope": "The broader publication cut failed recovery with the peer still moving. Requiring the worker to be natively inactive restores the existing ordering for that case."
+          },
+          "build": "Packed WebGPU Worker bundle passed.",
+          "physicalFromDawn": {
+            "adapter": "NVIDIA Turing",
+            "seed": 259,
+            "rejectedHomeFrame": 2037,
+            "rejectedHomeTicket": 6,
+            "retryDeadlineElapsedMs": 10093.33,
+            "surfaceAppliedSequenceAtFailure": 6815,
+            "authorityConfirmedSequence": 6876,
+            "replacementPresentedBeforeDeadline": false,
+            "outcome": "The original Home retry expired while waiting for the replacement. This run stopped before the first submitted gate approach."
+          },
+          "physicalFromDawnInstrumented": {
+            "revision": "fac62f069",
+            "adapter": "NVIDIA Turing",
+            "seed": 259,
+            "startingAt": 599.9999999999682,
+            "gatePurchasedAt": 840.5499999997494,
+            "gateApproachFrame": 2304,
+            "gateStrikeFrame": 2307,
+            "gateHitAt": 942.781615595541,
+            "ruinFrame": 2317,
+            "ruinAt": 944.1816155955396,
+            "barrierVersion": 12,
+            "retainedGateId": 14,
+            "retainedGateOpeningAtRuin": 1,
+            "workerHasRetired": true,
+            "centerHits": [575, 550],
+            "raidEndedAt": 987.0316155955006,
+            "firstAnimalAbsenceFrame": 2422,
+            "drawDrained": true,
+            "pageErrors": 0,
+            "consoleMissingResourceMessages": 2,
+            "homeRetry": {
+              "rejectedFrame": 2296,
+              "disposition": "Six candidates reached READY and obtained a Draw hold. Native revalidation reported incompatible gate data for all six, and incompatible motion data for the first two. Every rejected candidate released its hold without committing. The next candidate committed.",
+              "rejectedPreparationTickets": [7, 9, 11, 13, 15, 17],
+              "acceptedPreparationTicket": 19,
+              "acceptedWorldTicket": 20,
+              "firstRequestToReadyMs": 3802.28,
+              "retryArmedToCommittedMs": 9678.38,
+              "scope": "A complete ordinary-clock run with private observation only. The previous failure remains evidence of limited wall-clock margin.",
+              "controlledReadyReplay": {
+                "productPath": "Game, WASM and Draw with a deterministic GPU queue. The test delayed READY with the observed stage lengths rounded to the normal test step.",
+                "gateId": 14,
+                "absoluteOpeningStart": 935.504922698233,
+                "absoluteOpeningEnd": 936.104922698233,
+                "failedGateProofs": 6,
+                "failedMotionProofs": 2,
+                "firstStableGatePreparationAt": 936.2999999996084,
+                "firstStableGateAcquisitionAt": 936.9499999996078,
+                "observation": "The original Home still owns the gate's absolute motor schedule. Moving the origin of the replacement route moves the relative knot offsets in its prepared gate data. After the absolute opening ends, both proposals encode a fully open gate and revalidation succeeds.",
+                "absoluteCurveControl": "The installed predecessor curve and each of the seven revalidated gate curves agree at every absolute knot and each interval midpoint, including the terminal open plateau. A 20 ms shift changes the opening by 0.0333 in every candidate that spans the active motor. A different gate ID is rejected. This compares gate functions only. The first two candidates also change the worker motion."
+              }
+            }
+          },
+          "physicalFromHomeCheckpoint": {
+            "adapter": "NVIDIA Turing",
+            "startingAt": 915.0499999996277,
+            "gateApproachFrame": 75,
+            "gateStrikeFrame": 86,
+            "gateHitAt": 941.3916155955151,
+            "ruinFrame": 94,
+            "ruinAt": 942.7916155955138,
+            "barrierVersion": 12,
+            "retainedGateId": 14,
+            "retainedAnimalBodyId": 2,
+            "workerHasRetired": true,
+            "centerHits": [575, 550],
+            "raidEndedAt": 983.9416155954764,
+            "firstAnimalAbsenceFrame": 192,
+            "drawDrained": true,
+            "pageErrors": 0,
+            "consoleMissingResourceMessages": 2
+          }
+        },
+        "absoluteHomeGateClock": {
+          "baseline": "b1f5f81eb",
+          "nativeProof": "A moving Home flight can reuse the prepared gate clock at its original epoch when the current native draft proves the same gate geometry and absolute motor schedule. The replacement still revalidates the full physical crossing and must match its Float32 movement. The previous packet cannot cover a longer interval unless it reaches the same terminal opening before its own end.",
+          "drawProof": "Home keeps the acquired execution epoch and first age zero. Draw uses the prepared gate epoch for the separately attested motor. Surface independently compares the absolute curves, including a possible terminal plateau.",
+          "publishedStandaloneSha256": "186fcca4db62334b0852142d7da405d0f18c7547df67c74e17734e081114098f",
+          "publishedPthreadSha256": "5f38471c8152d039563f5ef64f8fc8ecd60f3704cb2495ae1396908151940826",
+          "liveRevalidationStandaloneSha256": "d972347763a4738acef88f2d7132886adc9e7f41f577717b3d92da2b10d170d0",
+          "liveRevalidationPthreadSha256": "5782a1b04da273228799ffddbb78bae1f90c6fbc0281df84fd32db27abd2da35",
+          "drawAndWorkerRegressionPassed": 354,
+          "packedWebGpuWorkerBuildPassed": true,
+          "deterministicReplay": {
+            "legacyPreparedTickets": [7, 9, 11, 13, 15, 17, 19],
+            "legacyAcquiredAt": 936.9499999996078,
+            "preparedTickets": [7, 9, 11],
+            "preparedAt": 933.2499999996112,
+            "acquiredAt": 933.9499999996106,
+            "motorStartsAt": 935.504922698233,
+            "motorEndsAt": 936.104922698233,
+            "firstTwoRejectedForMotion": true,
+            "firstDrawWorkerAge": 0,
+            "firstDrawGateEpochIsPreparedAt": true,
+            "shiftedGateRejected": true,
+            "legacyProjectionRejectedForSamePacket": true,
+            "testRedWithPreviousBinary": true,
+            "liveDrawReplacementWhileOpening": {
+              "gateId": 14,
+              "sameOpeningAtFloat32Precision": true,
+              "preservesMotorEnd": true,
+              "homeAndAnimalClockWitnessBeforeResume": true,
+              "centerHits": [575, 550],
+              "raidEnded": true
+            }
+          },
+          "physicalFromHomeCheckpoint": {
+            "adapter": "NVIDIA Turing",
+            "startingAt": 915.0499999996277,
+            "gateApproachFrame": 77,
+            "gateStrikeFrame": 88,
+            "ruinFrame": 96,
+            "ruinAt": 942.4916155955141,
+            "firstAnimalAbsenceFrame": 194,
+            "drawDrained": true,
+            "absoluteProjectionUsed": false
+          },
+          "physicalFromDawn": {
+            "adapter": "NVIDIA Turing",
+            "seed": 259,
+            "startingAt": 599.9999999999682,
+            "gatePurchasedAt": 840.8999999997491,
+            "firstHomeFrame": 2050,
+            "firstHomeAge": 0,
+            "homeExecutionEpoch": 935.6816155955473,
+            "gateEpoch": 934.5316155955484,
+            "firstSubmittedGateClock": 935.6816155717065,
+            "preparedTicket": 11,
+            "acquiredTicket": 12,
+            "projectionVersion": 2,
+            "watchdogArmedToReplacementCommitMs": 7358.13,
+            "rejectedProposalsWithChangedMotion": 2,
+            "gateApproachFrame": 2051,
+            "gateStrikeFrame": 2055,
+            "ruinFrame": 2065,
+            "ruinAt": 943.0316155955406,
+            "centerHits": [575, 550],
+            "raidEndedAt": 986.8316155955008,
+            "firstAnimalAbsenceFrame": 2164,
+            "drawDrained": true,
+            "pageErrors": 0,
+            "consoleMissingResourceMessages": 2
+          },
+          "damagedGateApproachRecovery": {
+            "baseline": "da2cb2611",
+            "regressionPassed": 359,
+            "packedWebGpuWorkerBuildPassed": true,
+            "preimageFromDawn": {
+              "acquiredHomeAt": 935.1816155955478,
+              "firstSharedFrame": 2166,
+              "firstSharedFrameAt": 936.8316155955463,
+              "observedPendingOperation": "markVisualLost",
+              "replacementSubmitted": false
+            },
+            "deterministic": {
+              "acquiredHomeProjectionVersion": 2,
+              "gateMotorId": 14,
+              "animalTargetGateId": 5,
+              "lossBeforeApproachArrival": true,
+              "lossAfterArrivalWithStrikeReadyPending": true,
+              "damagedGateCannotOwnBothRoutes": true,
+              "hits": [["structure-5", 0], ["structure-2", 575], ["structure-2", 550]],
+              "singleRuinAndRaidEnd": true
+            },
+            "candidateFromDawn": {
+              "acquiredHomeAt": 939.6816155955437,
+              "homeProjectionVersion": 2,
+              "lastConfirmedElapsed": 941.331615595542,
+              "outcome": "The harness reached its deadline waiting for the first damaged-gate approach submit. Device loss was not triggered in this run."
+            },
+            "physicalLossFromDawnBeforePairedRuinFix": {
+              "revision": "e3d438227",
+              "acquiredHomeAt": 935.6316155955474,
+              "acquiredHomeFrame": 2269,
+              "firstSharedFrame": 2270,
+              "firstSharedFrameAt": 937.8316155955454,
+              "lossCutAt": 938.0316155955452,
+              "firstReplacementFrame": 1,
+              "replacementGateClock": 938.0316154524962,
+              "replacementAnimalAge": 0.15304234623908997,
+              "firstStrikeFrame": 2,
+              "gateHitAt": 940.5316155955429,
+              "ruinPreludeAt": 941.9216155955417,
+              "ruinPreludeAnimalIntent": "Center approach awaiting acquisition",
+              "failure": "Invalid spatial topology transaction; no barrier was changed"
+            },
+            "pairedRuinRegression": {
+              "selectedTestsPassed": 5,
+              "packedWebGpuWorkerBuildPassed": true,
+              "preimageFailsAtTheSameTopologyTransaction": true,
+              "pendingCenterApproachReleasedOnlyDuringQuiescence": true,
+              "centerApproachPublicationPrecedesRuin": true,
+              "homeStillActiveAtRuin": true,
+              "singleRuinAndRaidEnd": true
+            },
+            "physicalLossFromDawnWithPairedRuinFix": {
+              "adapter": "NVIDIA Turing",
+              "saveSha256": "798bcfd18e3677f92e747709dca95f60ce8b7c5bdb98a76c22eb9425934eb470",
+              "acquiredHomeAt": 937.5316155955456,
+              "acquiredHomeFrame": 1969,
+              "acquiredHomeProjectionVersion": 2,
+              "lossCutAt": 939.9316155955435,
+              "firstReplacementFrame": 1,
+              "replacementGateId": 14,
+              "replacementGateClock": 939.9316154524945,
+              "replacementAnimalAge": 0.09999999403953552,
+              "firstStrikeFrame": 7,
+              "gateHitAt": 943.2816155955404,
+              "centerApproachFrame": 28,
+              "centerApproachAt": 944.6716155955392,
+              "ruinFrame": 30,
+              "ruinAt": 944.6816155955391,
+              "homeWasShelteredAtRuin": true,
+              "centerHits": [575, 550],
+              "raidEndedAt": 986.2816155955013,
+              "firstAnimalAbsenceFrame": 300,
+              "drains": 2,
+              "pageErrors": 0,
+              "consoleMissingResourceMessages": 2,
+              "intentionalDeviceLostMessages": 1
+            },
+            "physicalPendingApproachWithHomeMoving": {
+              "adapter": "NVIDIA Turing",
+              "productRevision": "7d37433907f5dbfe7231cdd15ea6efb772bafea8",
+              "saveSha256": "798bcfd18e3677f92e747709dca95f60ce8b7c5bdb98a76c22eb9425934eb470",
+              "rawReceiptSha256": "3924ecda2357af930bd6a097fd4d90454e877f32d49a3eb7a8f7021b72053c1d",
+              "harness": {
+                "hostClockRateBetweenAcquiredHomeAndFirstGateStrikeFrame": 0.3,
+                "hostClockRateAfterFirstGateStrikeFrame": 1,
+                "centerReadyHeldBeforeGateRuin": true
+              },
+              "acquiredHomeAt": 934.931615595548,
+              "acquiredHomeFrame": 2127,
+              "acquiredHomeProjectionVersion": 2,
+              "lossCutAt": 935.6816155955473,
+              "firstReplacementFrame": 1,
+              "workerBodyId": 1,
+              "animalBodyId": 2,
+              "replacementGateId": 14,
+              "replacementGateClock": 935.6816155359434,
+              "replacementHomeAge": 0.7499999403953552,
+              "replacementAnimalAge": 0.04999999701976776,
+              "firstStrikeFrame": 6,
+              "gateHitAt": 937.8316155955454,
+              "centerApproachTicket": 17,
+              "centerReadyHeldAt": 937.8816155955453,
+              "centerReadyReleasedAt": 939.2216155955441,
+              "centerApproachModesAtRuinAdmission": [1, 2],
+              "centerApproachFrame": 23,
+              "centerApproachAt": 939.2216155955441,
+              "ruinFrame": 26,
+              "ruinAt": 939.2316155955441,
+              "homeExecutionEndsAt": 941.2515428233039,
+              "homeStillActiveAtRuin": true,
+              "survivingGateAtRuin": 14,
+              "gateHits": 1,
+              "gateRuins": 1,
+              "centerHits": [575, 550],
+              "raidEndedAt": 979.3816155955076,
+              "firstAnimalAbsenceFrame": 300,
+              "drains": 2,
+              "pageErrors": 0,
+              "consoleMissingResourceMessages": 2,
+              "intentionalDeviceLostMessages": 1
+            }
+          },
+          "physicalReloadDuringOpening": {
+            "adapter": "NVIDIA Turing",
+            "saveSha256": "b141b09e8095afb6a4cea60acf297f84e5e0116683eee71dadce7fd20b2dadee",
+            "startingAt": 935.7999999996089,
+            "gateId": 14,
+            "savedOpening": 0.49179550229306795,
+            "savedMotorStartsAt": 935.504922698233,
+            "savedMotorEndsAt": 936.104922698233,
+            "firstHomeFrame": 59,
+            "firstHomeAge": 0,
+            "firstGateClock": 935.7999999996089,
+            "workerBodyId": 1,
+            "centerApproachFrame": 61,
+            "centerStrikeFrame": 247,
+            "ruinFrame": 82,
+            "ruinAt": 937.0499999996077,
+            "centerHits": [575, 550],
+            "firstAnimalAbsenceFrame": 322,
+            "drawDrained": true,
+            "pageErrors": 0,
+            "consoleMissingResourceMessages": 2,
+            "preimageFailsBeforeReady": true,
+            "deviceLossAfterReload": {
+              "cutAt": 935.8499999996088,
+              "holdId": 73,
+              "firstReplacementFrame": 1,
+              "firstReplacementWorkerBody": 1,
+              "firstReplacementAnimalBody": 2,
+              "firstReplacementGateId": 14,
+              "firstReplacementGateClock": 935.8499999966286,
+              "ruinAt": 937.0499999996077,
+              "centerHits": [575, 550],
+              "raidEndedAt": 980.3699999995683,
+              "firstAnimalAbsenceFrame": 239,
+              "drawDrained": true,
+              "pageErrors": 0,
+              "consoleMissingResourceMessages": 3
+            }
+          }
+        },
+        "gatedHomeReplayAcknowledgement": {
+          "baseline": "342304b01",
+          "scope": "A retained Draw submission with the exact revoked Home at its stopped age and an independently advancing gate settles only the obsolete ordinary frame. It grants no replacement movement or frame admission.",
+          "regressionPassed": 241,
+          "build": "Packed WebGPU Worker bundle passed.",
+          "cpuControls": [
+            "The same certified replay clears the matching watchdog whether the receipt arrives before or after rejection. A receipt for an unrelated assignment preserves the watchdog.",
+            "With READY held, the production Host and client deliver a single notice before the pending Home can acquire. The previous Host fails the new assertion. An ordinary revocation without a certified gated flight delivers no notice."
+          ],
+          "physicalFromHomeCheckpoint": {
+            "adapter": "NVIDIA Turing",
+            "startingAt": 915.0499999996277,
+            "rejectedFrame": 72,
+            "drawnReplaySequence": 71,
+            "reportedWorkerExecutionCut": 926.289519494504,
+            "submittedWorkerClock": 926.2895191188904,
+            "submittedGateClock": 926.3033788677308,
+            "retainedGateId": 14,
+            "watchdogArmedToReplayReceiptMs": 22.19,
+            "watchdogArmedToReplacementCommitMs": 5237.61,
+            "gateStrikeFrame": 86,
+            "ruinFrame": 93,
+            "ruinAt": 942.1416155955144,
+            "centerHits": [575, 550],
+            "firstAnimalAbsenceFrame": 198,
+            "drawDrained": true,
+            "pageErrors": 0,
+            "consoleMissingResourceMessages": 2
+          },
+          "physicalFromDawn": {
+            "adapter": "NVIDIA Turing",
+            "seed": 259,
+            "startingAt": 599.9999999999682,
+            "gatePurchasedAt": 840.7999999997492,
+            "rejectedFrame": 1971,
+            "drawnReplaySequence": 1970,
+            "reportedWorkerExecutionCut": 926.2895194945277,
+            "submittedWorkerClock": 926.2895183559917,
+            "submittedGateClock": 926.3244533535503,
+            "retainedGateId": 14,
+            "watchdogArmedToReplayReceiptMs": 50.60,
+            "watchdogArmedToReplacementCommitMs": 8731.47,
+            "rejectedPreparedProposals": 5,
+            "replacementTicket": 18,
+            "gateApproachFrame": 1978,
+            "gateStrikeFrame": 1981,
+            "ruinFrame": 1990,
+            "ruinAt": 943.78161559554,
+            "barrierVersion": 12,
+            "retainedGateOpeningAtRuin": 1,
+            "centerHits": [575, 550],
+            "raidEndedAt": 987.2816155955004,
+            "firstAnimalAbsenceFrame": 2091,
+            "drawDrained": true,
+            "pageErrors": 0,
+            "consoleMissingResourceMessages": 2
+          }
+        }
+      }
+    },
+    "movingPeerDiskProduct": {
+      "fixture": "tests/fixtures/desierto259-moving-peer-before-ruin.json.gz",
+      "scope": "Desert seed 259, a controlled starting position for Home18 creates an acquired moving peer motor. Both recorded checkpoints were produced by the ordinary save command.",
+      "standaloneSha256": "b459a869647085379237d76c9bc5123e14784d1d46959e8f733ddae2c698df8a",
+      "pthreadSha256": "efd7f6efd77d5ac57a16a73f3c841cd3868a9248b7155cd2dafe4c79b917890d",
+      "savedMotor": {
+        "gate": 6,
+        "start": 929.0157991331831,
+        "end": 929.6157991331831,
+        "before": 0.6403347773859499,
+        "after": 0.7236681107192074
+      },
+      "hardware": {
+        "adapter": "NVIDIA Turing",
+        "entry": "Continue from both ordinary saves, with the production checkpoint codec",
+        "runs": [
+          {
+            "cut": "before",
+            "checkpoint": 929.3999999996147,
+            "checkpointSha256": "72778d6da7e581ab35d43515f175f5ddcc7c221721bc626f2ef7bd8a660cce0c",
+            "firstFrame": 68,
+            "firstMotor": 6,
+            "firstHomeAge": 0,
+            "firstApproachAge": 0,
+            "ruinFrame": 86,
+            "ruinAt": 929.4499999996146,
+            "firstAbsenceFrame": 338,
+            "drained": true,
+            "runtimeErrors": [],
+            "console404s": 2
+          },
+          {
+            "cut": "after",
+            "checkpoint": 929.4499999996146,
+            "checkpointSha256": "2fd2339dcde375d10fecf9a28539cf3fa59edd130c347be91dfa2bc4ac5af89e",
+            "firstFrame": 67,
+            "firstMotor": 6,
+            "firstHomeAge": 0,
+            "firstApproachAge": 0,
+            "firstAbsenceFrame": 327,
+            "drained": true,
+            "runtimeErrors": [],
+            "console404s": 2
+          }
+        ]
+      },
+      "hardwareReplacement": [
+        {
+          "cut": "prepared READY held",
+          "originalTicket": 5,
+          "replacementFrame": 1,
+          "at": 929.4399999996147,
+          "restoredWorldTicket": 4,
+          "removedGateId": null,
+          "motor": 6,
+          "homeBody": 1,
+          "approachBody": 2,
+          "ruinTicket": 6,
+          "ruinFrame": 5,
+          "absence": 261,
+          "drained": true,
+          "runtimeErrors": [],
+          "console404s": 3
+        },
+        {
+          "cut": "device destroyed on first ruin submit",
+          "originalTicket": 5,
+          "replacementFrame": 1,
+          "at": 929.4499999996146,
+          "restoredWorldTicket": 5,
+          "removedGateId": 5,
+          "motor": 6,
+          "homeBody": 1,
+          "approachBody": 2,
+          "ruinTicket": 5,
+          "ruinFrame": 88,
+          "absence": 268,
+          "drained": true,
+          "runtimeErrors": [],
+          "console404s": 3
+        }
+      ],
+      "deterministic": {
+        "test": "tests/native-desert-second-night-gate-ruin.test.js",
+        "relatedTestsPassed": 191,
+        "finalFocusedTestsPassed": 2,
+        "webgpuWorkerBundle": "passed",
+        "pending": "Replacement keeps the two route ages at the held time and uses a new ruin ticket.",
+        "committed": "Replacement proves the removed gate ID and both route ages at the original ruin time.",
+        "forgeriesRejected": [
+          "moving program for the ruined gate",
+          "unrelated ruin event ID"
+        ],
+        "pauseAndPendingSubstep": {
+          "fixture": "tests/fixtures/desierto259-moving-peer-before-ruin.json.gz",
+          "pausedAt": 929.3999999996147,
+          "frozenBodies": [1, 2],
+          "movingGateId": 6,
+          "openingAtPause": 0.6403347773859499,
+          "pausedAdvanceRequests": [{"seconds":0.5,"steps":2,"nightFastForward":false},{"seconds":0.5,"steps":2,"nightFastForward":true}],
+          "ruinCommitAt": 929.4499999996146,
+          "heldRecoveryAt": 929.4399999996147,
+          "retrySeconds": 0.010000000000000002,
+          "scope": "The deterministic fixture now consumes the remainder of the advance after publishing the approaching animal, as the production Worker runtime does. Reissuing the full 50 ms had caused the next substep to overshoot the original ruin time by 10 ms.",
+          "focusedCasesPassed": 4,
+          "tapSha256": "2b57b271ffb8d54c3e05738d82760fa19be66c048c3b102d5034a0d61e07bded",
+          "oldHarnessTraceSha256": "767a634114000e4e7d9c972376a716bb6566f303e59a60466f83a4e0af7f4a6f"
+        }
+      },
+      "pauseNvidia": {
+        "build": "26db1e09e",
+        "fixture": "tests/fixtures/desierto259-moving-peer-before-ruin.json.gz",
+        "uncompressedSaveSha256": "72778d6da7e581ab35d43515f175f5ddcc7c221721bc626f2ef7bd8a660cce0c",
+        "scope": "Continue from the saved moving gate. The QA harness submits the ordinary menu pause before releasing the loading pause. The player-facing Resume button resumes the simulation.",
+        "frozenAt": 929.3999999996147,
+        "pauseObservationMs": 650,
+        "frames": [80, 83],
+        "replayFramesDuringObservation": 10,
+        "frozenBodies": [1, 2],
+        "peerGateId": 6,
+        "openingAtPause": 0.6403347773859499,
+        "collapseRemainingAtPause": 0.04999999999999891,
+        "ruinAt": 929.4499999996146,
+        "ruinFrame": 87,
+        "ruinTicket": 5,
+        "ruinRate": 1,
+        "centerHpSequence": [575, 550],
+        "raidEndedAt": 967.6899999995799,
+        "absenceFrame": 347,
+        "absenceRate": 5,
+        "drained": true,
+        "pageErrors": 0,
+        "console404s": 2,
+        "receipt": ".cache/desert-engaged-gate/moving-peer/menu-pause-before-ruin-observed.nvidia.json",
+        "receiptSha256": "8bc65983cf0f4680f6d71def1e06573579ab82103f303d5f53e7efe6b1669210",
+        "logSha256": "441a314a04fc810b7fc16966b8c4c52a60d45dfd3743bb7e75d0a1776afbf6b6",
+        "firstLoad": {
+          "stage": "Before the first joint Home18 and Approach26 frame",
+          "issue": "Native resource preparation timed out",
+          "receiptSha256": "ee570f553721b701cd3d4511a9bf38c28b5daa447ab5dbc1bb8ba82634711344"
+        }
+      },
+      "open": "The starting position in this physical test is controlled. The movingPeerFromDawn case records the corresponding ordinary campaign path."
+    },
+    "nativeSecondNightProduct": {
+      "fixture": "tests/fixtures/desierto259-natural-second-dawn.json.gz",
+      "dawnSha256": "61321b269122fa971d4eb1c81efb1284fdbadaaedf0f97572622dd70a76393a1",
+      "generator": "node tools/guardian/replay_desert_gate_ruin_flight.mjs <new-save-path>",
+      "regression": "node --test tests/native-desert-second-night-gate-ruin.test.js",
+      "environment": "Product Game selectors, canonical standalone WASM, production resource ports and deterministic Host.",
+      "gatedCohort": "One second-night hyena with three natural strikes and authenticated damage to its gate during the first raid.",
+      "lifeSequence": [["structure-5", 0], ["structure-2", 575], ["structure-2", 550]],
+      "ruinAt": 929.4499999996146,
+      "raidEnded": 961.8399999995852,
+      "existingFlightAndRuinCasesPassed": 51,
+      "checkpointCuts": {
+        "sharedApproach": {"at": 928.1999999996158, "saved": true, "raidFlightVersion": 7, "gateStatus": "collapsing", "coldApproach": true, "coldHome": true},
+        "afterHome19": {"at": 928.5999999996154, "saved": true, "gateStatus": "collapsing", "coldApproach": true},
+        "afterRuin": {"at": 929.5499999996146, "saved": true, "gateStatus": "ruined", "coldApproach": true},
+        "regression": "The shared Home18 and both settled-Home disk reloads preserve the exact starting poses and reproduce only the remaining events. The paired checkpoint refuses a foreign lethal-impact ID."
+      },
+      "drawLossAfterGateRuin": {
+        "backend": "Deterministic GPU with production Host and authority ports, canonical WASM and original hyena rig.",
+        "cut": "After the first submitted ruin frame and the containing advance publication.",
+        "proof": "Held Approach26 has the same body, position, yaw, phase and executed time. The first replacement submission samples its exact age, carries no Home binding and witnesses removal of gate 5.",
+        "negative": "Native production cannot resume while the replacement has not submitted the held gate world.",
+        "continuesThrough": ["Both center hits", "Retreat26", "RaidEnded"]
+      },
+      "drawLossBeforeGateRuin": {
+        "backend": "Same production authority, client, Host and original rig with a deterministic GPU.",
+        "cut": "The original Draw has prepared the removal packet, and the authority has not yet acquired it.",
+        "proof": "The held prefix still has the collapsing leaf. The replacement submits the same Approach26 at the held time. A new ticket repeats the same substep and exact Home19 proof. The first removal submission uses the event time, followed by both center hits and RaidEnded.",
+        "negative": "A packet using the abandoned ticket is rejected by Draw. Draw's retry predicate also rejects a different gate mechanism or substitution of retained terrain for the exact Home19 proof."
+      },
+      "drawLossWithHome18": {
+        "backend": "Canonical WASM, production authority, client and Host with a deterministic GPU.",
+        "at": 928.1999999996158,
+        "home": {"actorId": 13, "ticket": 6, "gateClock": 6},
+        "approach": {"actorId": 15, "ticket": 12},
+        "proof": "The replacement presents both existing route clocks at the held time. Home19 then retires the civil. Draw checks that Home receipt for the same Approach26 at gate removal, and the original raid completes."
+      },
+      "coldHome18Nvidia": {
+        "saveSha256": "94c2f314c69201f6bf797caa7e1a25905edfb26d11344a7d76819ff2fc9e368f",
+        "adapter": "NVIDIA Turing via Edge WebGPU",
+        "entry": "Continuar through the ordinary menu, with observation of Host submissions and the Surface publication waits.",
+        "pairedFirstSubmission": {"frame": 68, "at": 928.1999999996158, "homeBody": 1, "animalBody": 2, "relativeAges": [0,0]},
+        "homePublication": 929.4399999996147,
+        "ruin": {"frame": 90, "at": 929.4499999996146, "entity": "structure-5", "retainedAnimalBody": 2},
+        "centerHitTimes": [956.4699999995901, 960.5499999995864],
+        "raidEnded": 968.2899999995793,
+        "absenceFrame": 313,
+        "drained": true,
+        "before": "The first physical run attempted the ordinary wall mirror during Home19 preparation. Waiting for Home19 without publishing it then left Surface waiting for the Home absence. The final control publishes Home19 before reserving the same ruin substep.",
+        "console": "No page exceptions or runtime fault. Two HTTP 404 messages were reported without resource URLs in the receipt."
+      },
+      "arch": {
+        "standalone": "bba70a2c946b61a618a4fb4d01040b6d06befaada48ae1ebfb72c61170412bb6",
+        "pthread": "6d0b2d630077378f05936b6bb0b0c67c73e53f8485734af0c753ca503b8ecf7e"
+      },
+      "limits": ["The second night uses the genuine dawn produced by the legacy movement reference. The native peer gate is at a settled open pose by the collapse, so this receipt does not qualify a moving peer leaf at the ruin."]
+    },
+    "nativeAttemptFromReferenceDawn": {
+      "revision": "36d09572d",
+      "dawnSaveSha256": "61321b269122fa971d4eb1c81efb1284fdbadaaedf0f97572622dd70a76393a1",
+      "bootstrap": "Deterministic authority bootstrapped at dawn from the ordinary Game state, using the reference run's resident chunk keys. Native Farm23 and Home18 acquired.",
+      "homeAcquired": 899.9999999996414,
+      "lastPublished": 926.2499999996176,
+      "birthCallback": 926.2895194945065,
+      "cohortSelected": false,
+      "error": "Native task game cohort contains an unsupported mover",
+      "animalProgramAcquired": false
+    },
+    "privateNativeBirthCut": {
+      "changes": "Permit the day-two hyena, its 0.9 m radius and the previously damaged gate during birth selection, with diagnostic return codes in standalone WASM.",
+      "at": 926.2895194945065,
+      "workerBody": 1,
+      "homeGateIds": [6],
+      "peerGateOpening": 1,
+      "peerGateCurrentPoseSegment": "clear",
+      "crossingActor": 13,
+      "crossingSlot": 0,
+      "crossingGeneration": 5,
+      "crossingFrom": 927.4530708463868,
+      "crossingUntil": 931.4819503709952,
+      "rejectingCheck": "gatedHomeFlightGateCut",
+      "animalProgramAcquired": false
+    },
+    "futureOpenGateHomeReplacement": {
+      "test": "tests/native-desert-gated-night-flight.test.js",
+      "environment": "Game, standalone WASM, production resource ports and deterministic Host",
+      "requestedAt": 251.85,
+      "oldCrossingFrom": 251.91683788039987,
+      "oldCrossingUntil": 258.9577439467038,
+      "baselineRequestedAt": 251.95,
+      "candidateRequestedAt": 251.85,
+      "sameBody": 1,
+      "reacquiredGate": 7,
+      "coldReload": true
+    },
+    "privateNativeHandoff": {
+      "environment": "Private day-two hyena, radius and damage admission trial on the reference dawn, with deterministic Host",
+      "oldCrossingStop": 926.2895194945065,
+      "home": {"readyAt": 926.2999999996175, "oldAssignment": 5, "preparedTicket": 5, "acquiredTicket": 6, "body": 1, "peerGate": 6},
+      "approach": {"at": 926.35, "preparedTicket": 7},
+      "strike": {"at": 926.5, "preparedTicket": 9, "acquiredTicket": 10, "attack": "attack-32"},
+      "lethalImpact": {"at": 928.0499999996159, "target": "structure-5", "hp": 0, "collapseRemaining": 1.4, "peerOpening": 1, "workerAdmission": "native-home"},
+      "firstRejection": "Solicitud de recursos nativa inválida",
+      "afterPrivateLiveReceiptValidation": {
+        "lastPublished": 928.0499999996159,
+        "remainingHits": 2,
+        "nextStepRejection": "Native task game cohort contains an unsupported mover"
+      },
+      "stationarySuccessorCut": {
+        "revision": "a33ff33b4",
+        "at": 928.0699999996159,
+        "wasmFinishedStrike": {
+          "result": 1,
+          "session": 1,
+          "actor": 15,
+          "body": 2,
+          "attack": 32,
+          "target": 5,
+          "xz": [61.58985137939453, 12.556109428405762],
+          "radius": 0.9,
+          "phase": 0.14546821559530618,
+          "yaw": 2.4053618821164804,
+          "home": {"assignment": 8, "ticket": 6, "actor": 13, "body": 1, "spawnSequence": 31}
+        },
+        "nativeRaidFlightMember": "worker-13",
+        "nativeMovingHomeCenterRaid": false,
+        "nativeGateCollapseSuccessor": false,
+        "privateSuccessorSelection": {
+          "target": "structure-2",
+          "endpoint": [78.51171595964982, 2.6321809603024717],
+          "waypoints": 36,
+          "planResult": -2,
+          "gateSweepBlockedEdgesZeroBased": [7, 8, 9],
+          "continuousMinimumDistanceToRemainingHome": 11.191043815343296,
+          "combinedBodyRadii": 1.18,
+          "nativeSweptAlternative": {
+            "planner": "spatialWorldGateSuccessorRoute with attackGateSegmentClear",
+            "probeWasmSha256": "b9fc21a8c52bc91ceee7b54b1bd0120fe084f5b6d79b7e8e1e95d19d5c7da1f0",
+            "waypoints": 35,
+            "clearSegments": 35,
+            "endpointFloat32": [78.51171875, 2.63218092918396],
+            "continuousMinimumDistanceToRemainingHome": 11.40194888069808,
+            "admitted": false
+          }
+        },
+        "home": {
+          "gate": "structure-6",
+          "openingAtCut": 1,
+          "leaseFrom": 926.2999999996175,
+          "leaseUntil": 928.4882547270058,
+          "routeTerminalAt": 928.4882547270058
+        }
+      },
+      "privateLiveCenterApproachAndGateRuin": {
+        "revision": "3ac6fe6bf",
+        "candidateWasmSha256": "d07cd2c24cc9b347dcccbca7ce30d343a0c18237f1c15a04edd23c5537f9f379",
+        "approach": {
+          "requestedAt": 928.0699999996159,
+          "preparedTicket": 11,
+          "acquiredTicket": 12,
+          "firstSubmission": 6,
+          "at": 928.0999999996159,
+          "assignment": 13,
+          "actor": 15,
+          "body": 2,
+          "inheritsStrike": 32,
+          "homeBodyInFirstPacket": 1,
+          "peerGateClockInFirstPacket": 6
+        },
+        "homeArrival": {
+          "at": 928.4999999996155,
+          "preparedTicket": 13,
+          "acquiredTicket": 14,
+          "workerInactive": true,
+          "bodyRetired": 1,
+          "retainedAnimalTicket": 12
+        },
+        "ruin": {
+          "readyAt": 929.4399999996147,
+          "at": 929.4499999996146,
+          "ticket": 15,
+          "event": "event-35",
+          "entity": "structure-5",
+          "firstSubmission": 8,
+          "retainedAnimalTicket": 12,
+          "animalBodyInFirstPacket": 2,
+          "peerOpeningAtCut": 1,
+          "peerSettledAtCut": true
+        },
+        "controls": [
+          "The old planner returned -2. The private WASM can declare the same successor while the exact Home acquired by the strike is still present. Its preparation and commit reuse the already implemented paired route validation.",
+          "Removing the private Home19 adoption proof leaves the animal in native motion but fails the JavaScript gate ruin selector on tickets 12 and 14. The ordinary wall mirror rejects removing the registered native gate.",
+          "The trial reused the retainedTerrain envelope for the proof of Home19. This shows the substep and Host can complete. The product needs provenance for this Home19 transition."
+        ],
+        "nextCenterStrike": {
+          "preparedAt": 951.049999999595,
+          "preparedTicket": 16,
+          "acquired": true,
+          "firstFollowingStepRejection": "Native task game cohort contains an unsupported mover"
+        },
+        "privateContinuationThroughRaidEnd": {
+          "centerHitTimes": [954.269999999592, 955.8999999995906],
+          "centerHitPoints": [600, 575, 550],
+          "lastAttack": "attack-39",
+          "retreat": {"at": 955.9499999995905, "preparedTicket": 22, "acquiredTicket": 23, "actor": 15, "body": 2},
+          "raidEnded": {"event": "event-43", "at": 961.8399999995852},
+          "reportedFaults": 0
+        }
+      },
+      "retiredHomeContract": {
+        "codec": "Version 12 gate collapse carries the Home19 attestation when Home retirement advanced the world after the retained approach.",
+        "draw": "The stored Home19 from the same raid birth is checked at preparation and release along with the exact retained animal clocks.",
+        "positive": {"homeTicket": 14, "approachTicket": 12, "ruinTicket": 15, "ruinSubmission": 8, "raidEnded": 961.8399999995852},
+        "negative": [
+          "A forged arrival yaw passes the resource codec and is rejected by Draw before any StructureRuined event.",
+          "Replacing retiredHome with retainedTerrain passes the old structural shape and is rejected by Draw for the actual Home19 boundary."
+        ],
+        "canonicalTests": {"coreAndClearance": 38, "selectedGatedFlightAndRuin": 10},
+        "nativeWasmSha256": "56b13323c43083c27d62859aed3ff9c5c5cd269e075f0b358a7f0593a469a966",
+        "threadedWasmSha256": "eaa6e23fe18feae7a33e39644cf54eace77c1bd3ee59c1b61491154205bfe5b0"
+      },
+      "limits": ["The hyena birth and Game cohort selectors remain private. The natural run uses a private radius qualification and a deterministic device. The civil has already retired Home18 before the targeted gate collapses, and the peer gate is at a settled open pose. Recovery from the impact and physical GPU remain unqualified."]
+    }
+  },
+  "limits": [
+    "The working center took the two hits; neither gate collapsed.",
+    "The shared flight and retreat completed from the pre-birth Continue checkpoint."
+  ]
+}

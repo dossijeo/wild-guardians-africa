@@ -1,0 +1,129 @@
+{
+  "scope": "Focused Route26 without injected delay on the route fence; gate delay retained; not a cadence test",
+  "heldReferenceRevision": "0987d6c6b2275dc20d7ba560fb51acdd9da05a9e",
+  "routeFenceDelayMs": 0,
+  "cases": [
+    {
+      "mode": "gate",
+      "revision": "22e2bf54ce5a7fe6d56884a5d90b95b5bcfea2e3",
+      "fixtureSha256": "bd5f354468e615f750e71b597eb5f93af084969a9f02cb8aa94002188b3dd050",
+      "rawSha256": "f08cfc78866d4ed22e3fcd2ba567b0a4e63b124413a1d30812251797cecba889",
+      "source": {
+        "actor": 28,
+        "body": 1,
+        "target": 2,
+        "center": 2,
+        "x": 106.03049078124027,
+        "z": 20.191177939522696,
+        "targetX": 95,
+        "targetZ": 0
+      },
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "clockSource": "hosted-50ms-per-100ms",
+      "gateDelayMs": 501.48486328125,
+      "holdMs": 1815.9599609375,
+      "retainedPublication": 1796,
+      "phasesMs": {
+        "publication": 1.60009765625,
+        "participants": 10.3349609375,
+        "packet": 1740.294921875,
+        "readyHandoff": 1.119873046875,
+        "opportunity": 28.565185546875,
+        "quiescence": 12.22998046875
+      },
+      "packetMs": {
+        "pipelineTickets": 1588.044921875,
+        "previousFrame": 17.949951171875,
+        "recordScene": 39.4150390625,
+        "encodeAndEnqueue": 5.860107421875,
+        "packetReceiptWait": 89.02490234375
+      },
+      "pressure": [],
+      "timing": {
+        "dispatch": 370.5518161888811,
+        "prepared": 370.5518161888811,
+        "ready": 373.15181618887874,
+        "acquired": 373.2018161888787,
+        "firstDraw": 373.2018161888787,
+        "prepareToReadySeconds": 2.5999999999976353,
+        "readyToAcquiredSeconds": 0.049999999999954525,
+        "prepareToReadyMs": 5290.519775390625,
+        "readyToResultMs": 49.175048828125
+      },
+      "drain": {
+        "kind": "draw-drained",
+        "harvestEpochs": [],
+        "gateEpochs": [
+          "96ea07fc-5fe4-4853-8043-41755a5b588f/1"
+        ],
+        "maxElapsed": 373.25181618887865,
+        "maxSequence": 826,
+        "maxHarvestAge": null
+      }
+    },
+    {
+      "mode": "gate-resume",
+      "revision": "22e2bf54ce5a7fe6d56884a5d90b95b5bcfea2e3",
+      "fixtureSha256": "bd5f354468e615f750e71b597eb5f93af084969a9f02cb8aa94002188b3dd050",
+      "rawSha256": "169d13eb0bc09d908803a04660445e7424c7d32fa73f98ca5d60991cb84b0621",
+      "source": {
+        "actor": 28,
+        "body": 1,
+        "target": 2,
+        "center": 2,
+        "x": 106.03049078124027,
+        "z": 20.191177939522696,
+        "targetX": 95,
+        "targetZ": 0
+      },
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "clockSource": "hosted-50ms-per-100ms",
+      "gateDelayMs": 502.1748046875,
+      "holdMs": 1529.494873046875,
+      "retainedPublication": 1796,
+      "phasesMs": {
+        "publication": 5.034912109375,
+        "participants": 9.005126953125,
+        "packet": 1452.919921875,
+        "readyHandoff": 1.02001953125,
+        "opportunity": 32.81005859375,
+        "quiescence": 12.945068359375
+      },
+      "packetMs": {
+        "pipelineTickets": 1319.989990234375,
+        "previousFrame": 7.73486328125,
+        "recordScene": 34.485107421875,
+        "encodeAndEnqueue": 7.48486328125,
+        "packetReceiptWait": 83.22509765625
+      },
+      "pressure": [],
+      "timing": {
+        "dispatch": 370.5518161888811,
+        "prepared": 370.5518161888811,
+        "ready": 372.851816188879,
+        "acquired": 372.90181618887897,
+        "firstDraw": 372.90181618887897,
+        "prepareToReadySeconds": 2.299999999997908,
+        "readyToAcquiredSeconds": 0.049999999999954525,
+        "prepareToReadyMs": 4696.97998046875,
+        "readyToResultMs": 54.199951171875
+      },
+      "drain": {
+        "kind": "draw-drained",
+        "harvestEpochs": [],
+        "gateEpochs": [
+          "be1e609f-0c94-4263-8f45-36182236a552/1"
+        ],
+        "maxElapsed": 373.0018161888789,
+        "maxSequence": 843,
+        "maxHarvestAge": null
+      }
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "date": "2026-12-03",
+  "baseCommit": "c32f6183f25acb0d62b3b712e37ddba64dd9afac",
+  "testedCommit": "a8471afc138d8f1a4323a9c2f45e8426f6b791b3",
+  "scope": "Terminal Draw loss during gate removal with an acquired Farm23 and its first Stop24 READY held before GO.",
+  "tests": {
+    "baseline": {"failed": 2, "sha256": "10db8eaeed78a03ecfde5a874e631c552cc34233c0d1bf527bdd1867b9974399"},
+    "focused": {"passed": 2, "failed": 0, "sha256": "cc474793d0b9115be411a18eb6f48cfb73759e655994fcfffe4884fb5a0bc171"},
+    "gateRemoval": {"passed": 17, "failed": 0, "sha256": "eb957bab3004fc8dd68de509a2067e0d47aa472f018854b9d9fc869ff79abc70"},
+    "taskRecovery": {"passed": 13, "failed": 0, "outsideFilter": 62, "sha256": "c8e5f7a594bc1d4ff89e6ad280dc7edfed63b0b4a0dda88ce038a98b38e67dc0"},
+    "productionBuild": {"passed": true, "profile": "webgpu-worker with native worker lifecycle", "sha256": "665a46fe330f7fc300a6e4cb61bda43f0ad96d5223989d20034c4f04bd2e91f9"}
+  },
+  "nvidia": {
+    "adapter": {"vendor": "nvidia", "architecture": "turing"},
+    "saveSha256": "117cc45101d1f88f4fae43ffc1f095c01cbfcd648d8cdf0e2c3a1ce6a460b665",
+    "receiptSha256": "0bdbde28b764df40d326f3edd907c0877f71467cca3781e5bcfec06ea1794e3b",
+    "path": "Public Continue, pause at the restored cut, hold the real Stop24 READY, destroy Draw, observe the replacement fence and ordinary submission, resume through the reserved gate and return to menu.",
+    "originalFrame": 39,
+    "effectiveTime": 10.399999999999991,
+    "worldTicket": 2,
+    "cancelledStopTicket": 3,
+    "holdId": 16,
+    "fences": [1, 2],
+    "heldFrame": 1,
+    "ordinaryFrameBetweenFences": 2,
+    "publicationBetweenFences": 100,
+    "farm": {"actorId": 900011, "bodyId": 1, "assignmentSequence": 3, "slot": 0, "generation": 2, "age": 0},
+    "gate": {"id": 1000000, "openingBetweenFences": 0.049157778666006166},
+    "picked": "worker-900011",
+    "crossed": {"at": 14.6999999999999, "workerZ": 7.372641344984143, "gateOpening": 1},
+    "saveableAtSequence": 238,
+    "removalRefund": false,
+    "drainedOnMenuExit": true
+  },
+  "nextUnqualifiedCut": {
+    "scope": "Stop24 already acquired while the removal READY remains pending, tested with Game, WASM and the deterministic Draw.",
+    "worldTicket": 4,
+    "withheldRemovalTicket": 5,
+    "bodyAdmission": "native-farm-arrival-held",
+    "observed": "The producer hold transferred, and terminalWorkerRoute returned null. A replacement has yet to prove the stopped body and retained gate at this cut.",
+    "logSha256": "32dc26c4d831e249886ab59be51ab6a3ed9961eef2d0b2732550ba2e1818d39b"
+  },
+  "limits": ["The physical run covers loss before Stop24 GO with one opening gate in Desierto.", "The deterministic tests exercise both retirement orderings and verify a Farm program already running for 0.4 seconds. Integrated cadence remains unqualified."]
+}

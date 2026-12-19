@@ -1,0 +1,128 @@
+{
+  "case": "A6-04.f-R4. Draw loss before READY when the protected crop strike finishes in the Shield expiry substep",
+  "fixture": {
+    "biome": "desierto",
+    "seed": 712,
+    "base": "tests/fixtures/desierto712-d1-paid-gate-before-night.json.gz",
+    "workerSaveSha256": "aeaa7136d50c672c7d68ee5b0e169b975e7706fb1ad22697e66f3d495016b669",
+    "timingOverride": {
+      "originalRemaining": 0.4000000000002064,
+      "adjustedRemaining": 4.343666824370804,
+      "attackRemaining": 4.3416668243708045
+    },
+    "description": "QA extends only the protected crop Shield remaining time, placing expiry 2 ms after the saved strike deadline. Continuar restores the original body and attack through the ordinary profile."
+  },
+  "binaries": {
+    "standaloneSha256": "e12d3b08beacdd65d032edce91e4dfd49d0a156a0af327c9573afd822a832c37",
+    "pthreadSha256": "a922db86d3108c6fb1f2ae50453c360d5e2ad7fc9aebc87810c18bad19d6a1f1"
+  },
+  "native": {
+    "biome": "sabana",
+    "seed": 712,
+    "fixture": "tests/fixtures/sabana712-d1-native-active-raid.json.gz",
+    "at": 394.9900000000071,
+    "end": 394.99999999998914,
+    "actor": 396,
+    "body": 1,
+    "pose": [
+      89.20535278320312,
+      10.54811954498291,
+      2.886568277546447,
+      19.19385470902147
+    ],
+    "intent": [
+      15,
+      16
+    ],
+    "clock": [
+      1161,
+      1162
+    ],
+    "bodyRevision": 885,
+    "polygonCounts": [
+      1,
+      1,
+      0
+    ],
+    "cancelledTicket": 8,
+    "retryTicket": 9,
+    "rejected": {
+      "alienBody": -2,
+      "alienAssignment": -2,
+      "alienFootprint": -2,
+      "alienAttack": -2,
+      "earlyConsume": -2,
+      "genericConsume": -1,
+      "cancelledConsume": -1,
+      "repeatedConsume": -2
+    }
+  },
+  "nvidia": {
+    "menu": "Continuar",
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing",
+      "device": "",
+      "description": "",
+      "imageCopyPreparation": {
+        "version": 1,
+        "formats": [
+          "rgba8unorm",
+          "rgba8unorm-srgb"
+        ],
+        "completed": true,
+        "milliseconds": 90.1700000166893
+      }
+    },
+    "bodyId": 1,
+    "actorId": 18,
+    "targetId": 3,
+    "oldFrame": {
+      "sequence": 80,
+      "world": 2,
+      "elapsed": 426.93999999997817
+    },
+    "prepared": {
+      "ticket": 3,
+      "at": 426.93999999997817,
+      "end": 426.943666824349,
+      "strikeEnd": 426.9416668243529
+    },
+    "replacement": {
+      "sequence": 1,
+      "holdId": 79,
+      "world": 2,
+      "at": 426.93999999997817,
+      "submittedAge": 4.339999675750732
+    },
+    "removal": {
+      "sequence": 10,
+      "world": 4,
+      "elapsed": 426.943666824349,
+      "bindingCount": 0
+    },
+    "miss": {
+      "id": "event-27",
+      "attackId": "attack-25",
+      "reason": "shield-expired",
+      "at": 426.943666824349
+    },
+    "nextRoute": {
+      "sequence": 11,
+      "world": 6,
+      "bodyId": 1
+    },
+    "gate": {
+      "hp": 60,
+      "opening": 0
+    }
+  },
+  "verification": {
+    "tests": 267,
+    "nativeCut": "passed",
+    "physical": "passed",
+    "productionWebBuild": "passed",
+    "focalRerun": "The broad pass covered the other tests. The two terminal cases passed separately after correcting a name collision in the test."
+  },
+  "scope": "Pre-READY device loss with a single sheltered crop actor. Post-GO device loss at this stationary endpoint and integrated cadence remain open."
+}

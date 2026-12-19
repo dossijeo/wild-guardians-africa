@@ -1,0 +1,90 @@
+{
+  "date": "2026-12-04",
+  "scope": "Paid solid-wall removal with a retained native worker, through the ordinary kind-2 graphical admission used for wall changes.",
+  "fixture": {
+    "path": "tests/fixtures/desierto983-native-idle-solid-wall.json.gz",
+    "compressedSha256": "f517c654c04ced5c7806258a8d93a0b7ca37d2178e884e0dba50e320c36e1922",
+    "source": "The visual parity save used to reproduce the failure after an awakening on the same wall",
+    "elapsed": 42.35000000000098,
+    "target": "structure-749",
+    "material": "zarzas",
+    "nativeIds": [1],
+    "worker": "worker-900011"
+  },
+  "preimage": {
+    "revision": "3a35effed",
+    "commandValue": true,
+    "nextVisualTerrainCheckpointError": "Native world changed outside its committed resource boundary",
+    "unpreparedNativeKind2": {"stage": 1, "retainsRoutes": 1, "resourceSnapshot": 0},
+    "preparedNativeKind2": {"stage": -1}
+  },
+  "candidateNativeControl": {
+    "foreignProxy": -2,
+    "wrongGeometry": -2,
+    "exactSolidProxy": 1,
+    "routeRetention": 1,
+    "resourceSnapshot": 1,
+    "commitWithoutBoundPreparation": -1,
+    "cancel": 1,
+    "committedBoundaryUnchangedAfterCancel": true
+  },
+  "deterministicHostControl": {
+    "ready": "The existing wall and ledger stay intact while the graphical preparation is retained. Cancelling leaves the owner and balance intact. Retrying prepares a new ticket. Losing Draw during READY preserves the same prior world and the acquired Idle owner.",
+    "go": "The new boundary carries the attestation for the exact proxy. Game records one WallRemoved and a refund of 10. The next visual checkpoint names the same new world and excludes that proxy.",
+    "worker": "The control covers the original Idle pose and acquired Idle21 through a terminal Draw loss after GO but before the first submit. The replacement needs both the committed removal and the matching submitted worker clock before production resumes. A separate Farm control retains its acquired route away from the wall without issuing Stop24."
+  },
+  "hardwareSubmission": {
+    "adapter": "NVIDIA, Edge, ordinary Continue with the restored Desert save and standalone WASM",
+    "receiptSha256": "9eb12efa5f36ac969db2ff44293b771ab93032a1a8bce7dc65e17b7e53fc3768",
+    "prepared": {
+      "frameSequence": 51,
+      "ticket": 5,
+      "elapsed": 42.45000000000099,
+      "wallHiddenInRecording": true,
+      "wallVisibleWhileReadyWasRetained": true
+    },
+    "submitted": {
+      "frameSequence": 51,
+      "ticket": 6,
+      "elapsed": 43.35000000000107,
+      "worker": 900011,
+      "body": 1
+    },
+    "producerReceipt": {
+      "retainedPublicationSequence": 164,
+      "surfaceTicketBeforeAdoption": 4
+    },
+    "surfaceAdoption": {
+      "publicationSequence": 175,
+      "ticket": 6,
+      "elapsed": 43.35000000000107,
+      "wallAbsent": true,
+      "rootDetached": true
+    },
+    "hostedCheckpoint": {
+      "publicationSequence": 180,
+      "ticket": 6,
+      "elapsed": 43.65000000000109,
+      "wallOwnerRemoved": true,
+      "nativeProxyRemoved": true
+    },
+    "game": {
+      "removedWalls": 1,
+      "refund": 10
+    },
+    "scope": "The audit uses Continue, resumes the game and sends the standard Hosted removeWall command. Draw records the actual submit including the worker clock, Surface records the adopted state and detached root, and Hosted records the full checkpoint before projecting to Main. The game progresses by another 0.30 seconds by that checkpoint.",
+    "priorSubmitOnlyReceiptSha256": "98e330336bbf61b29f66f21e77092fa64e922b2b772782b6026f38d69616541e"
+  },
+  "checks": {
+    "finalRemovalSelection": {"passed": 20, "total": 20},
+    "finalRenderingAndCodecSelection": {"passed": 25, "total": 25},
+    "initialBroaderSelection": {"passed": 165, "total": 168, "failures": "Three existing gate loss tests expected the original gate-specific preparation error label. That label was restored and the complete removal selection passed."},
+    "productBuild": "Vite finished successfully. The post-build packager completed the shared GLB images, wall buffers, baked clips and actor preview banks."
+  },
+  "binaries": {
+    "standaloneSha256": "5b9e76af1b3954502d8a6c5fd2b995aa0a54f7ae6312a29e7f792eec01df9cda",
+    "pthreadSha256": "adc6e2bc2e8174f80fd1f8284e258de84811b28e4c40780499a36274c2665c2a",
+    "pthreadRuntimeSha256": "101243698565c0d43016987d3ef662186deb16912797e41683edba054dbcdf9a",
+    "validation": "Standalone ABI 4/4. The pthread module instantiates with shared memory, the new single-proxy entry and the existing three-proxy fixed gate entry."
+  }
+}

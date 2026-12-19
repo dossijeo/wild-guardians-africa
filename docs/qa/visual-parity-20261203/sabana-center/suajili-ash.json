@@ -1,0 +1,822 @@
+{
+  "rect": {
+    "left": 115,
+    "top": 170,
+    "width": 530,
+    "height": 238
+  },
+  "threshold": 5,
+  "quality": "media",
+  "units": "Mean absolute difference per sRGB8 channel. Coverage requires mean RGB change >= threshold between a frame and the corresponding view without its ash. The pre-change material used the same frame without ash as the current one.",
+  "rows": [
+    {
+      "hp": 185,
+      "save": "saves/manglares-centro-danado.json.gz",
+      "saveSha256": "8015601fac324537ae63fb8a46c485d5f04ffb63adb81f298db9b0bc9dd7d160",
+      "pose": {
+        "eye": [
+          105.59110991546882,
+          10.319999933242798,
+          17.10582854123025
+        ],
+        "look": [
+          95.59110991546882,
+          4.9199999332427975,
+          3.105828541230249
+        ]
+      },
+      "elapsed": 2734.999999998106,
+      "captures": {
+        "gl": {
+          "hp": 185,
+          "time": 335.00000000000796,
+          "elapsed": 2734.999999998106,
+          "buildings": 1
+        },
+        "old": {
+          "variant": "product",
+          "visible": true,
+          "cast": true,
+          "clip": true,
+          "uniformFade": 1,
+          "sequence": 42,
+          "settlements": {
+            "closed": false,
+            "villages": 1,
+            "units": 7,
+            "centers": 1,
+            "walls": 1,
+            "damagedCenters": 1,
+            "selectableReady": true,
+            "provisional": 0,
+            "previewHistorySaturated": false,
+            "destruction": [
+              {
+                "smoke": 0,
+                "debris": 0,
+                "emitted": 0
+              }
+            ],
+            "banks": 3,
+            "failure": null,
+            "textureFailure": null,
+            "villagePreviews": 1,
+            "villageTextured": 1,
+            "centerPreviews": 1,
+            "centerTextured": 1,
+            "wallPreviews": 1,
+            "wallTextured": 1
+          },
+          "hp": 185,
+          "elapsed": 2734.999999998106,
+          "phase": "intact",
+          "remaining": 0
+        },
+        "villageGrade": {
+          "variant": "product",
+          "visible": true,
+          "cast": true,
+          "clip": true,
+          "uniformFade": 1,
+          "sequence": 45,
+          "settlements": {
+            "closed": false,
+            "villages": 1,
+            "units": 7,
+            "centers": 1,
+            "walls": 1,
+            "damagedCenters": 1,
+            "selectableReady": true,
+            "provisional": 0,
+            "previewHistorySaturated": false,
+            "destruction": [
+              {
+                "smoke": 0,
+                "debris": 0,
+                "emitted": 0
+              }
+            ],
+            "banks": 3,
+            "failure": null,
+            "textureFailure": null,
+            "villagePreviews": 1,
+            "villageTextured": 1,
+            "centerPreviews": 1,
+            "centerTextured": 1,
+            "wallPreviews": 1,
+            "wallTextured": 1
+          },
+          "hp": 185,
+          "elapsed": 2734.999999998106,
+          "phase": "intact",
+          "remaining": 0
+        },
+        "current": {
+          "variant": "product",
+          "visible": true,
+          "cast": true,
+          "clip": true,
+          "uniformFade": 1,
+          "sequence": 43,
+          "settlements": {
+            "closed": false,
+            "villages": 1,
+            "units": 7,
+            "centers": 1,
+            "walls": 1,
+            "damagedCenters": 1,
+            "selectableReady": true,
+            "provisional": 0,
+            "previewHistorySaturated": false,
+            "destruction": [
+              {
+                "smoke": 0,
+                "debris": 0,
+                "emitted": 0
+              }
+            ],
+            "banks": 3,
+            "failure": null,
+            "textureFailure": null,
+            "villagePreviews": 1,
+            "villageTextured": 1,
+            "centerPreviews": 1,
+            "centerTextured": 1,
+            "wallPreviews": 1,
+            "wallTextured": 1
+          },
+          "hp": 185,
+          "elapsed": 2734.999999998106,
+          "phase": "intact",
+          "remaining": 0
+        },
+        "glNoAsh": {
+          "hp": 185,
+          "time": 335.00000000000796,
+          "elapsed": 2734.999999998106,
+          "buildings": 1
+        },
+        "gpuNoAsh": {
+          "variant": "product",
+          "visible": true,
+          "cast": true,
+          "clip": true,
+          "uniformFade": 1,
+          "sequence": 38,
+          "settlements": {
+            "closed": false,
+            "villages": 1,
+            "units": 7,
+            "centers": 1,
+            "walls": 1,
+            "damagedCenters": 1,
+            "selectableReady": true,
+            "provisional": 0,
+            "previewHistorySaturated": false,
+            "destruction": [
+              {
+                "smoke": 0,
+                "debris": 0,
+                "emitted": 0
+              }
+            ],
+            "banks": 3,
+            "failure": null,
+            "textureFailure": null,
+            "villagePreviews": 1,
+            "villageTextured": 1,
+            "centerPreviews": 1,
+            "centerTextured": 1,
+            "wallPreviews": 1,
+            "wallTextured": 1
+          },
+          "hp": 185,
+          "elapsed": 2734.999999998106,
+          "phase": "intact",
+          "remaining": 0
+        }
+      },
+      "coverage": {
+        "gl": 19,
+        "old": 13312,
+        "current": 1289
+      },
+      "overlap": {
+        "old": 18,
+        "current": 18
+      },
+      "iou": {
+        "old": 0.0013520618943889432,
+        "current": 0.013953488372093023
+      },
+      "metrics": {
+        "rect": {
+          "pixels": 126140,
+          "before": 10.820104645630657,
+          "villageGrade": 9.025640822365677,
+          "after": 9.035143491357804
+        },
+        "union": {
+          "pixels": 13402,
+          "before": 19.616922847336248,
+          "villageGrade": 2.998607173058865,
+          "after": 3.089190668059609
+        },
+        "common": {
+          "pixels": 18,
+          "before": 16.962962962962965,
+          "villageGrade": 10.814814814814817,
+          "after": 2.5925925925925926
+        },
+        "reference": {
+          "pixels": 19,
+          "before": 17.087719298245617,
+          "villageGrade": 10.87719298245614,
+          "after": 3.087719298245614
+        }
+      }
+    },
+    {
+      "hp": 125,
+      "save": "saves/manglares-centro-en-caida.json.gz",
+      "saveSha256": "ff5e0bc2d64835b458f5b47ef578884566151c74fb4dd9f72ade5e9719ffb673",
+      "pose": {
+        "eye": [
+          105.59110991546882,
+          10.319999933242798,
+          17.10582854123025
+        ],
+        "look": [
+          95.59110991546882,
+          4.9199999332427975,
+          3.105828541230249
+        ]
+      },
+      "elapsed": 2765.4357055847295,
+      "captures": {
+        "gl": {
+          "hp": 125,
+          "time": 365.43570558649765,
+          "elapsed": 2765.4357055847295,
+          "buildings": 1
+        },
+        "old": {
+          "variant": "product",
+          "visible": true,
+          "cast": true,
+          "clip": true,
+          "uniformFade": 1,
+          "sequence": 47,
+          "settlements": {
+            "closed": false,
+            "villages": 1,
+            "units": 7,
+            "centers": 1,
+            "walls": 1,
+            "damagedCenters": 1,
+            "selectableReady": true,
+            "provisional": 0,
+            "previewHistorySaturated": false,
+            "destruction": [
+              {
+                "smoke": 53,
+                "debris": 214,
+                "emitted": 39
+              }
+            ],
+            "banks": 3,
+            "failure": null,
+            "textureFailure": null,
+            "villagePreviews": 1,
+            "villageTextured": 1,
+            "centerPreviews": 1,
+            "centerTextured": 1,
+            "wallPreviews": 1,
+            "wallTextured": 1
+          },
+          "hp": 125,
+          "elapsed": 2765.4357055847295,
+          "phase": "collapsing",
+          "remaining": 1.570000000000004
+        },
+        "villageGrade": {
+          "variant": "product",
+          "visible": true,
+          "cast": true,
+          "clip": true,
+          "uniformFade": 1,
+          "sequence": 49,
+          "settlements": {
+            "closed": false,
+            "villages": 1,
+            "units": 7,
+            "centers": 1,
+            "walls": 1,
+            "damagedCenters": 1,
+            "selectableReady": true,
+            "provisional": 0,
+            "previewHistorySaturated": false,
+            "destruction": [
+              {
+                "smoke": 53,
+                "debris": 214,
+                "emitted": 39
+              }
+            ],
+            "banks": 3,
+            "failure": null,
+            "textureFailure": null,
+            "villagePreviews": 1,
+            "villageTextured": 1,
+            "centerPreviews": 1,
+            "centerTextured": 1,
+            "wallPreviews": 1,
+            "wallTextured": 1
+          },
+          "hp": 125,
+          "elapsed": 2765.4357055847295,
+          "phase": "collapsing",
+          "remaining": 1.570000000000004
+        },
+        "current": {
+          "variant": "product",
+          "visible": true,
+          "cast": true,
+          "clip": true,
+          "uniformFade": 1,
+          "sequence": 55,
+          "settlements": {
+            "closed": false,
+            "villages": 1,
+            "units": 7,
+            "centers": 1,
+            "walls": 1,
+            "damagedCenters": 1,
+            "selectableReady": true,
+            "provisional": 0,
+            "previewHistorySaturated": false,
+            "destruction": [
+              {
+                "smoke": 53,
+                "debris": 214,
+                "emitted": 39
+              }
+            ],
+            "banks": 3,
+            "failure": null,
+            "textureFailure": null,
+            "villagePreviews": 1,
+            "villageTextured": 1,
+            "centerPreviews": 1,
+            "centerTextured": 1,
+            "wallPreviews": 1,
+            "wallTextured": 1
+          },
+          "hp": 125,
+          "elapsed": 2765.4357055847295,
+          "phase": "collapsing",
+          "remaining": 1.570000000000004
+        },
+        "glNoAsh": {
+          "hp": 125,
+          "time": 365.43570558649765,
+          "elapsed": 2765.4357055847295,
+          "buildings": 1
+        },
+        "gpuNoAsh": {
+          "variant": "product",
+          "visible": true,
+          "cast": true,
+          "clip": true,
+          "uniformFade": 1,
+          "sequence": 51,
+          "settlements": {
+            "closed": false,
+            "villages": 1,
+            "units": 7,
+            "centers": 1,
+            "walls": 1,
+            "damagedCenters": 1,
+            "selectableReady": true,
+            "provisional": 0,
+            "previewHistorySaturated": false,
+            "destruction": [
+              {
+                "smoke": 53,
+                "debris": 214,
+                "emitted": 39
+              }
+            ],
+            "banks": 3,
+            "failure": null,
+            "textureFailure": null,
+            "villagePreviews": 1,
+            "villageTextured": 1,
+            "centerPreviews": 1,
+            "centerTextured": 1,
+            "wallPreviews": 1,
+            "wallTextured": 1
+          },
+          "hp": 125,
+          "elapsed": 2765.4357055847295,
+          "phase": "collapsing",
+          "remaining": 1.570000000000004
+        }
+      },
+      "coverage": {
+        "gl": 2339,
+        "old": 13320,
+        "current": 5759
+      },
+      "overlap": {
+        "old": 2122,
+        "current": 2187
+      },
+      "iou": {
+        "old": 0.15675555883873826,
+        "current": 0.3699881576721367
+      },
+      "metrics": {
+        "rect": {
+          "pixels": 126140,
+          "before": 15.398189841974096,
+          "villageGrade": 13.966510755244062,
+          "after": 13.863754558425692
+        },
+        "union": {
+          "pixels": 15105,
+          "before": 19.96162418625183,
+          "villageGrade": 8.041266688734199,
+          "after": 7.18987090367402
+        },
+        "common": {
+          "pixels": 2187,
+          "before": 21.67062947721387,
+          "villageGrade": 10.149824721841178,
+          "after": 2.0786465477823506
+        },
+        "reference": {
+          "pixels": 2339,
+          "before": 21.63844947983474,
+          "villageGrade": 10.758728801482121,
+          "after": 3.1650277896536925
+        }
+      }
+    },
+    {
+      "hp": 0,
+      "save": "saves/manglares-centro-en-ruinas.json.gz",
+      "saveSha256": "861d05d1278a8cdafeba4dfeb103e6533b3820f3b295e31cc763f78b1c10f410",
+      "pose": {
+        "eye": [
+          105.59110991546882,
+          10.319999933242798,
+          17.10582854123025
+        ],
+        "look": [
+          95.59110991546882,
+          4.9199999332427975,
+          3.105828541230249
+        ]
+      },
+      "elapsed": 2767.0357055847353,
+      "captures": {
+        "gl": {
+          "hp": 0,
+          "time": 367.0357055864962,
+          "elapsed": 2767.0357055847353,
+          "buildings": 1,
+          "matrix": [
+            1,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            94.59110991546882,
+            3.3449999332427978,
+            3.105828541230249,
+            1
+          ],
+          "ashHash": "f0134ea78e11e51d73179f23d712ae3396ecfea81cff73004eed80e27b78d161",
+          "ashVertices": 17280,
+          "ash": true,
+          "ashAge": 100
+        },
+        "old": {
+          "variant": "product",
+          "visible": false,
+          "ash": true,
+          "matrix": [
+            1,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            94.59110991546882,
+            3.3449999332427978,
+            3.105828541230249,
+            1
+          ],
+          "ashHash": "f0134ea78e11e51d73179f23d712ae3396ecfea81cff73004eed80e27b78d161",
+          "ashVertices": 17280,
+          "cast": true,
+          "clip": true,
+          "uniformFade": 1,
+          "sequence": 58,
+          "settlements": {
+            "closed": false,
+            "villages": 1,
+            "units": 7,
+            "centers": 1,
+            "walls": 1,
+            "damagedCenters": 1,
+            "selectableReady": true,
+            "provisional": 0,
+            "previewHistorySaturated": false,
+            "destruction": [
+              {
+                "smoke": 0,
+                "debris": 175,
+                "emitted": 0
+              }
+            ],
+            "banks": 3,
+            "failure": null,
+            "textureFailure": null,
+            "villagePreviews": 1,
+            "villageTextured": 1,
+            "centerPreviews": 1,
+            "centerTextured": 1,
+            "wallPreviews": 1,
+            "wallTextured": 1
+          },
+          "hp": 0,
+          "elapsed": 2767.0357055847353,
+          "phase": "ruined",
+          "remaining": 2.886579864025407e-15
+        },
+        "villageGrade": {
+          "variant": "product",
+          "visible": false,
+          "ash": true,
+          "matrix": [
+            1,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            94.59110991546882,
+            3.3449999332427978,
+            3.105828541230249,
+            1
+          ],
+          "ashHash": "f0134ea78e11e51d73179f23d712ae3396ecfea81cff73004eed80e27b78d161",
+          "ashVertices": 17280,
+          "cast": true,
+          "clip": true,
+          "uniformFade": 1,
+          "sequence": 49,
+          "settlements": {
+            "closed": false,
+            "villages": 1,
+            "units": 7,
+            "centers": 1,
+            "walls": 1,
+            "damagedCenters": 1,
+            "selectableReady": true,
+            "provisional": 0,
+            "previewHistorySaturated": false,
+            "destruction": [
+              {
+                "smoke": 0,
+                "debris": 175,
+                "emitted": 0
+              }
+            ],
+            "banks": 3,
+            "failure": null,
+            "textureFailure": null,
+            "villagePreviews": 1,
+            "villageTextured": 1,
+            "centerPreviews": 1,
+            "centerTextured": 1,
+            "wallPreviews": 1,
+            "wallTextured": 1
+          },
+          "hp": 0,
+          "elapsed": 2767.0357055847353,
+          "phase": "ruined",
+          "remaining": 2.886579864025407e-15
+        },
+        "current": {
+          "variant": "product",
+          "visible": false,
+          "ash": true,
+          "matrix": [
+            1,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            94.59110991546882,
+            3.3449999332427978,
+            3.105828541230249,
+            1
+          ],
+          "ashHash": "f0134ea78e11e51d73179f23d712ae3396ecfea81cff73004eed80e27b78d161",
+          "ashVertices": 17280,
+          "cast": true,
+          "clip": true,
+          "uniformFade": 1,
+          "sequence": 51,
+          "settlements": {
+            "closed": false,
+            "villages": 1,
+            "units": 7,
+            "centers": 1,
+            "walls": 1,
+            "damagedCenters": 1,
+            "selectableReady": true,
+            "provisional": 0,
+            "previewHistorySaturated": false,
+            "destruction": [
+              {
+                "smoke": 0,
+                "debris": 175,
+                "emitted": 0
+              }
+            ],
+            "banks": 3,
+            "failure": null,
+            "textureFailure": null,
+            "villagePreviews": 1,
+            "villageTextured": 1,
+            "centerPreviews": 1,
+            "centerTextured": 1,
+            "wallPreviews": 1,
+            "wallTextured": 1
+          },
+          "hp": 0,
+          "elapsed": 2767.0357055847353,
+          "phase": "ruined",
+          "remaining": 2.886579864025407e-15
+        },
+        "glNoAsh": {
+          "hp": 0,
+          "time": 367.0357055864962,
+          "elapsed": 2767.0357055847353,
+          "buildings": 1,
+          "matrix": [
+            1,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            94.59110991546882,
+            3.3449999332427978,
+            3.105828541230249,
+            1
+          ],
+          "ashHash": "f0134ea78e11e51d73179f23d712ae3396ecfea81cff73004eed80e27b78d161",
+          "ashVertices": 17280,
+          "ash": false,
+          "ashAge": 100
+        },
+        "gpuNoAsh": {
+          "variant": "product",
+          "visible": false,
+          "ash": true,
+          "matrix": [
+            1,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            94.59110991546882,
+            3.3449999332427978,
+            3.105828541230249,
+            1
+          ],
+          "ashHash": "f0134ea78e11e51d73179f23d712ae3396ecfea81cff73004eed80e27b78d161",
+          "ashVertices": 17280,
+          "cast": true,
+          "clip": true,
+          "uniformFade": 1,
+          "sequence": 49,
+          "settlements": {
+            "closed": false,
+            "villages": 1,
+            "units": 7,
+            "centers": 1,
+            "walls": 1,
+            "damagedCenters": 1,
+            "selectableReady": true,
+            "provisional": 0,
+            "previewHistorySaturated": false,
+            "destruction": [
+              {
+                "smoke": 0,
+                "debris": 175,
+                "emitted": 0
+              }
+            ],
+            "banks": 3,
+            "failure": null,
+            "textureFailure": null,
+            "villagePreviews": 1,
+            "villageTextured": 1,
+            "centerPreviews": 1,
+            "centerTextured": 1,
+            "wallPreviews": 1,
+            "wallTextured": 1
+          },
+          "hp": 0,
+          "elapsed": 2767.0357055847353,
+          "phase": "ruined",
+          "remaining": 2.886579864025407e-15
+        }
+      },
+      "coverage": {
+        "gl": 33490,
+        "old": 43115,
+        "current": 31987
+      },
+      "overlap": {
+        "old": 32215,
+        "current": 31927
+      },
+      "iou": {
+        "old": 0.7257265149808515,
+        "current": 0.9516244411326379
+      },
+      "metrics": {
+        "rect": {
+          "pixels": 126140,
+          "before": 11.100615717984592,
+          "villageGrade": 2.3374293113469484,
+          "after": 0.8077797156597535
+        },
+        "union": {
+          "pixels": 44390,
+          "before": 30.289915146054348,
+          "villageGrade": 5.390328151986277,
+          "after": 1.043598408049883
+        },
+        "common": {
+          "pixels": 31927,
+          "before": 32.179377955962934,
+          "villageGrade": 6.600672367170965,
+          "after": 0.5455988139610174
+        },
+        "reference": {
+          "pixels": 33490,
+          "before": 31.433044689957995,
+          "villageGrade": 7.011028167612221,
+          "after": 1.2481735841544714
+        }
+      }
+    }
+  ]
+}

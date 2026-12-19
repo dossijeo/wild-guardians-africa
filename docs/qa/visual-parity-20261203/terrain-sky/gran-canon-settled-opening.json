@@ -1,0 +1,84 @@
+{
+  "metrics": {
+    "full": {
+      "pixels": 425984,
+      "before": 3.656520745693109,
+      "after": 1.2442407852564104,
+      "againstIsolatedControl": 0.0000046950120192307695,
+      "within2": 377158,
+      "within8": 401400
+    },
+    "water": {
+      "pixels": 74938,
+      "before": 13.627665536843791,
+      "after": 1.3181963756705544,
+      "againstIsolatedControl": 0,
+      "within2": 71683,
+      "within8": 72075
+    },
+    "outsideWater": {
+      "pixels": 351046,
+      "before": 1.5279744914721527,
+      "after": 1.2284534410495112,
+      "againstIsolatedControl": 0.000005697259048671684,
+      "within2": 305475,
+      "within8": 329325
+    }
+  },
+  "save": "../saves/gran-canon.json.gz",
+  "sha256": "21e1413aab9087fee26d36ab9d2df74c469fbb15d586f5339ddd2cd31723fdf2",
+  "pose": {
+    "position": [
+      -27.935836791992188,
+      24.359999895095825,
+      115
+    ],
+    "target": [
+      -43.93583679199219,
+      5.359999895095825,
+      78
+    ],
+    "biome": "gran-canon",
+    "quality": "media",
+    "clock": 100,
+    "elapsed": 366.9999999999766,
+    "pauses": [
+      "visual-comparison"
+    ],
+    "backend": "gpu"
+  },
+  "draw": [
+    253,
+    256
+  ],
+  "errors": [],
+  "framebuffer": [
+    832,
+    512
+  ],
+  "phase": "day",
+  "fieldOfView": 42,
+  "reference": "WebGL approved profile; ordinary-six-gran-canon-gl, same original save, camera and clock.",
+  "mode": "Product WebGPU Worker, remote Draw, native lifecycle. Capture through Continue with no shader overrides. At the two submitted frames the horizon and requested far trees were stable.",
+  "mask": "Opaque water pixels from gran-canon-paused-reflection.json, tested against its original magenta pass. MAE in RGB8; within2 and within8 count pixels where all three channel errors are at most the given threshold.",
+  "negative": "Using the lower float32 shader time as the opening boundary left the error at 13.627665536843791. Frame clock 366.9999999999766, shader clock 366.9999694824219, journal timestamp 367.",
+  "recovery": "Deterministic tests cover acknowledgement, journal replay, checkpoint renewal, restoration of settled and partial fades. The product screenshot covers an ordinary paused opening on NVIDIA.",
+  "treeCoverage": 168,
+  "horizon": [
+    -168,
+    24,
+    72,
+    264
+  ],
+  "crop": {
+    "left": 0,
+    "top": 208,
+    "width": 476,
+    "height": 230
+  },
+  "panels": [
+    "WebGL",
+    "WebGPU anterior",
+    "WebGPU integrado"
+  ]
+}

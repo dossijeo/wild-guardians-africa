@@ -1,0 +1,60 @@
+.cinematic-gallery {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: clamp(1.25rem, 5vw, 4rem);
+  border: 0;
+  background: #131f1c;
+  color: #f5e1b5;
+}
+
+.cinematic-gallery-content {
+  max-width: 64rem;
+  margin: 0 auto;
+}
+
+.cinematic-gallery-content header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.cinematic-gallery-chapters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.cinematic-gallery-chapters li {
+  display: flex;
+  flex-direction: column;
+  padding: 1rem;
+  border: 1px solid #786441;
+  border-radius: .6rem;
+}
+
+.cinematic-gallery-chapters h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.cinematic-gallery-chapters p {
+  color: #c4c6ad;
+}
+
+.cinematic-gallery-chapters button {
+  margin-top: auto;
+}
+
+.cinematic-gallery-chapters button:disabled {
+  opacity: .65;
+  cursor: default;
+}

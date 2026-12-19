@@ -1,0 +1,151 @@
+{
+  "revision": "65bd7e78dec97e3b3dad36ad0a6eeb1e2e194c63",
+  "profile": "Ordinary WebGPU Worker and native lifecycle selected in the build. Passive QA reads, normal application clock and menu.",
+  "adapter": "nvidia",
+  "standaloneSha256": "337fe316e4189209bf1769d1c8210dd4a881c249850055f20f1edc47224ddfcf",
+  "fixture": {
+    "path": ".cache/home-gate-removal/savanna-paid-fixed-crossing.save.json",
+    "sha256": "fba8ecbd3fa3fb98504bfa82c710f9c16ea5fcaa7e7aee168fe68ff28254309b"
+  },
+  "browser": {
+    "path": ".cache/home-gate-removal/savanna-adobe-menu.mjs",
+    "sha256": "b6c4d5425a4e16d08b98f4b0bb03f714dceb2a3f831f65b7defc310aff120d2f"
+  },
+  "launcher": {
+    "path": ".cache/home-gate-removal/run-savanna-adobe-menu.mjs",
+    "sha256": "10ebab76e97b058bf406761485d030b8f355789616e643bd8ef33b5b5694d16e"
+  },
+  "nativeOwner": {
+    "entityId": "structure-22",
+    "ids": [
+      1,
+      2,
+      3
+    ]
+  },
+  "placement": {
+    "id": "structure-22",
+    "material": "adobe",
+    "position": [
+      62,
+      0.03957031071186073
+    ],
+    "yaw": 1.5707963267948966,
+    "cost": 35,
+    "debit": {
+      "n": "-35",
+      "d": "1"
+    }
+  },
+  "initialAttempt": {
+    "path": ".cache/home-gate-removal/savanna-adobe-natural-nvidia.json",
+    "sha256": "f1e44bbd069221372822af751e4dedee3ec104f5d658edf2d4dd5f15dd4a10b7",
+    "cause": "The second QA interception for simulation-authority.js shadowed the event collector.",
+    "finalConfirmedTime": 872.5499999997153,
+    "drawCount": 1865
+  },
+  "physical": {
+    "capture": {
+      "path": ".cache/home-gate-removal/savanna-adobe-events-nvidia.json",
+      "sha256": "9fe0294104c4c157a5cc185ef65672aa507c82877f8192362d8097ae47c53f69"
+    },
+    "restored": {
+      "bodyId": 1,
+      "ticket": 1,
+      "first": {
+        "sequence": 64,
+        "clock": 602.0999999999881,
+        "relativeTime": 0,
+        "position": [
+          62.05199999999813,
+          0
+        ]
+      },
+      "savedPose": {
+        "x": 62.05199999999813,
+        "z": 0,
+        "yaw": 1.5707963267948966,
+        "radius": 0.28,
+        "runPhase": 0,
+        "walkPhase": 2.8499999999974084,
+        "carryPhase": 0,
+        "runRemaining": 105.80409353316266
+      },
+      "preparedTime": 601.8999999999883
+    },
+    "crossings": {
+      "toRefuge": {
+        "ticket": 7,
+        "bodyId": 1,
+        "a": {
+          "sequence": 94,
+          "clock": 617.3499999999742,
+          "relativeTime": 2.1499998569488525,
+          "position": [
+            62.07600034331609,
+            0
+          ]
+        },
+        "b": {
+          "sequence": 94,
+          "clock": 617.7499999999739,
+          "relativeTime": 2.549999952316284,
+          "position": [
+            61.11600011443441,
+            0
+          ]
+        },
+        "lateral": 0
+      },
+      "toWork": {
+        "ticket": 19,
+        "bodyId": 3,
+        "a": {
+          "sequence": 318,
+          "clock": 694.7999999999038,
+          "relativeTime": 1.8499999046325684,
+          "position": [
+            61.997999897003176,
+            0
+          ]
+        },
+        "b": {
+          "sequence": 318,
+          "clock": 694.898244873035,
+          "relativeTime": 1.9482448101043701,
+          "position": [
+            62.10410439491272,
+            0
+          ]
+        },
+        "lateral": 0
+      }
+    },
+    "hits": [
+      {
+        "id": "attack-52",
+        "target": "plant-5",
+        "at": 660.6999999999348
+      },
+      {
+        "id": "attack-56",
+        "target": "plant-7",
+        "at": 667.8999999999282
+      }
+    ],
+    "spawnAt": 603.9999999999864,
+    "goneAt": 689.7399999999084,
+    "raidEndedAt": 689.7399999999084,
+    "return": {
+      "id": "worker-21",
+      "hits": 0,
+      "admission": "native-idle"
+    },
+    "browserErrors": 0,
+    "disposedAcknowledgements": 1,
+    "drawDrain": {
+      "disposed": true
+    }
+  },
+  "scope": "The save starts just east of the passage. The physical run witnesses both later crossings. The paired CPU control covers the original eastbound crossing and exact agreement after the save."
+}

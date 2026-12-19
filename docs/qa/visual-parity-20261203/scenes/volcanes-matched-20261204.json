@@ -1,0 +1,166 @@
+{
+  "biome": "volcanes",
+  "webGpuHead": "5d8ab9efe",
+  "solarSampler": "2fc29f1d7",
+  "method": "Whole unmasked canvas at fixed hour in medium quality. Both renderers must share the source save, simulation age, camera and actual near extent. Capture after stable submitted terrain and far trees. Errors in RGB8; linear luminance uses IEC sRGB and Rec.709 weights. Thumbnails at 50%; differences calculated on the full-resolution images.",
+  "reference": "WebGL approved profile pinned to 80330ab6f and the 3 previously recorded source pins",
+  "drawAtCapture": "Sequences bracketing the canvas read. Before reading, the capture requires two observations with increasing draw sequences and the same admitted coverage.",
+  "rows": [
+    {
+      "phase": "day",
+      "label": "Día",
+      "biome": "volcanes",
+      "save": "docs/qa/visual-parity-20261203/saves/volcanes.json.gz",
+      "sourceSaveSHA256": "a2afd47a3bccf51503135600e2fd214395d23b6bf71b9a10aab4648f87a0c4ba",
+      "camera": [
+        76,
+        28.668869972229004,
+        23
+      ],
+      "target": [
+        60,
+        9.668869972229004,
+        0
+      ],
+      "elapsed": 370.4999999999774,
+      "time": 100,
+      "nearBounds": [
+        -24,
+        -120,
+        216,
+        120
+      ],
+      "regions": 25,
+      "farCells": 168,
+      "drawAtCapture": [
+        235,
+        236
+      ],
+      "quality": "media",
+      "rgbMAE": 1.3144124348958333,
+      "linearLuminanceMAE": 0.0028422263337404335,
+      "p95Channel": 7,
+      "pctPixelsWithin2_4_12_32": [
+        86.33962777944711,
+        89.76839505709134,
+        95.6390380859375,
+        98.89878493088942
+      ],
+      "largestTile": {
+        "left": 0,
+        "top": 0,
+        "width": 52,
+        "height": 32,
+        "rgbMAE": 16.400841346153847
+      },
+      "pngSHA256": [
+        "e1f6ab259cb78e4209ef23acc6277494d8cfc621992bd2af1a5cd3bf36e99b2f",
+        "eb03045dd4f1fde4d9c2da4a0eb945297dcc7d39d03c0e412beb518265cb696c"
+      ]
+    },
+    {
+      "phase": "twilight",
+      "label": "Atardecer",
+      "biome": "volcanes",
+      "save": "docs/qa/visual-parity-20261203/saves/volcanes.json.gz",
+      "sourceSaveSHA256": "a2afd47a3bccf51503135600e2fd214395d23b6bf71b9a10aab4648f87a0c4ba",
+      "camera": [
+        76,
+        28.668869972229004,
+        23
+      ],
+      "target": [
+        60,
+        9.668869972229004,
+        0
+      ],
+      "elapsed": 370.4999999999774,
+      "time": 300.3,
+      "nearBounds": [
+        -24,
+        -120,
+        216,
+        120
+      ],
+      "regions": 25,
+      "farCells": 168,
+      "drawAtCapture": [
+        238,
+        239
+      ],
+      "quality": "media",
+      "rgbMAE": 1.1181562374799678,
+      "linearLuminanceMAE": 0.002107698509535538,
+      "p95Channel": 5,
+      "pctPixelsWithin2_4_12_32": [
+        87.76526817908653,
+        91.5301983173077,
+        96.53883713942308,
+        99.1138164813702
+      ],
+      "largestTile": {
+        "left": 312,
+        "top": 32,
+        "width": 52,
+        "height": 32,
+        "rgbMAE": 16.39122596153846
+      },
+      "pngSHA256": [
+        "0b1646b7a8c1a713c3ec71e44b12a284db33f224bd20c86789fa44c23ea6d0de",
+        "28ccba392b7ed42b0a4d23f89e674ce562b7ae6bfff95e9ac6dea783981bd615"
+      ]
+    },
+    {
+      "phase": "night",
+      "label": "Noche",
+      "biome": "volcanes",
+      "save": "docs/qa/visual-parity-20261203/saves/volcanes.json.gz",
+      "sourceSaveSHA256": "a2afd47a3bccf51503135600e2fd214395d23b6bf71b9a10aab4648f87a0c4ba",
+      "camera": [
+        76,
+        28.668869972229004,
+        23
+      ],
+      "target": [
+        60,
+        9.668869972229004,
+        0
+      ],
+      "elapsed": 370.4999999999774,
+      "time": 400,
+      "nearBounds": [
+        -24,
+        -120,
+        216,
+        120
+      ],
+      "regions": 25,
+      "farCells": 168,
+      "drawAtCapture": [
+        235,
+        237
+      ],
+      "quality": "media",
+      "rgbMAE": 0.8396129119090545,
+      "linearLuminanceMAE": 0.0013184413438043637,
+      "p95Channel": 3,
+      "pctPixelsWithin2_4_12_32": [
+        91.13558255709134,
+        94.15917029747597,
+        97.61516864483173,
+        99.43495530348558
+      ],
+      "largestTile": {
+        "left": 312,
+        "top": 32,
+        "width": 52,
+        "height": 32,
+        "rgbMAE": 16.47596153846154
+      },
+      "pngSHA256": [
+        "1b00ad3cfb73af226bef8175a29b14b5df3b0549a9ef65c979e561cc684bb4c4",
+        "108b539dcea90953770fca0f812b55fb5fa816068a4b8d08c2571670349cabe1"
+      ]
+    }
+  ]
+}

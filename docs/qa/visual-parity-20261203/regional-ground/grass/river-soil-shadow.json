@@ -1,0 +1,141 @@
+{
+  "order": [
+    "WebGL",
+    "WebGPU before",
+    "WebGPU with soil",
+    "WebGPU with soil and intact center caster"
+  ],
+  "cuts": {
+    "full": null,
+    "sunlitPath": {
+      "left": 720,
+      "top": 287,
+      "width": 50,
+      "height": 16
+    },
+    "underEaves": {
+      "left": 695,
+      "top": 241,
+      "width": 50,
+      "height": 15
+    }
+  },
+  "metrics": {
+    "day": {
+      "time": 100,
+      "save": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+      "pose": {
+        "eye": [
+          96.58567560930943,
+          11.296212420829583,
+          10.738062103141568
+        ],
+        "look": [
+          90.29283780465471,
+          8.599979560558223,
+          6.369031051570784
+        ]
+      },
+      "anchors": 418,
+      "draw": [
+        58,
+        60,
+        60
+      ],
+      "regions": [
+        25,
+        25,
+        25
+      ],
+      "meanAbsoluteRgb8": {
+        "full": [
+          12.935235439202724,
+          11.536750989082533,
+          9.89801494891827
+        ],
+        "sunlitPath": [
+          16.045833333333334,
+          0.08041666666666666,
+          0.08041666666666666
+        ],
+        "underEaves": [
+          69.928,
+          64.94488888888888,
+          0.264
+        ]
+      }
+    },
+    "night": {
+      "time": 400,
+      "save": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+      "pose": {
+        "eye": [
+          96.58567560930943,
+          11.296212420829583,
+          10.738062103141568
+        ],
+        "look": [
+          90.29283780465471,
+          8.599979560558223,
+          6.369031051570784
+        ]
+      },
+      "anchors": 418,
+      "draw": [
+        59,
+        62,
+        64
+      ],
+      "regions": [
+        25,
+        25,
+        25
+      ],
+      "meanAbsoluteRgb8": {
+        "full": [
+          6.216830522586138,
+          5.281150622245593,
+          4.789179092798477
+        ],
+        "sunlitPath": [
+          11.271666666666667,
+          0.045,
+          0.045
+        ],
+        "underEaves": [
+          16.706222222222223,
+          11.202222222222222,
+          0.09333333333333334
+        ]
+      }
+    }
+  },
+  "webglWithoutSoilOnly": {
+    "full": 1.6474656325120192,
+    "sunlitPath": 15.75875,
+    "underEaves": 9.85511111111111
+  },
+  "textures": [
+    {
+      "role": "base",
+      "url": "/assets/9943235b3605983c3890ad20c266441dcbd35f161e0da7e1b3ffb3529dd9cd3f.jpg",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 1753093
+    },
+    {
+      "role": "normal",
+      "url": "/assets/8d860446c06bc548b750cdbd8ed5a25f0132a72ca9de22d738571e36242a8da9.jpg",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 2236056
+    },
+    {
+      "role": "arh",
+      "url": "/assets/72472a81bc5a18a0591a7dcf91772c16e60cd03ca606d51b2d7c890cfbaeff5f.png",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 2016192
+    }
+  ]
+}

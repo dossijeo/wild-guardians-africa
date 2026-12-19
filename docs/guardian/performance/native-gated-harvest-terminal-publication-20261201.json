@@ -1,0 +1,106 @@
+{
+  "revision": "b0584805da09ee21df4d38174c04bca1cc174efa",
+  "baseRevision": "dd78c5ceee1bd5c84536b7e898730a951b4db772",
+  "fixture": "Desert 983 continued during the original gated Harvest15",
+  "fixtureSha256": "f8c9b05cb6f5dc7d55e70ee580dbce0cf0459a205dedef89261e8a0ece963ece",
+  "browser": {
+    "name": "Microsoft Edge",
+    "backend": "WebGPU Worker",
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "controls": "Both independent browser runs used the same saved game with tutorial guidance dispatch disabled after startup and the ordinary clock resumed. QA retained one Window ACK so later committed states remained queued. The nested authority received the successor advance and threw before entering its Game handler. The candidate released the ACK after confirming that no terminal notification had reached Window. The replacement alone was briefly held to compare its first draw at the recovered time.",
+  "base": {
+    "rawSha256": "9c0ec08737e57b680e1ec21fae1c141769ba644e2b3f42f353c177c991f7fdd5",
+    "cut": {
+      "sequence": 171,
+      "elapsed": 23.59999999999998
+    },
+    "savedElapsed": 22.89999999999997,
+    "unclaimedAdvanceSequence": 172,
+    "heldAckSequence": 165,
+    "queuedPublicationsAtFailure": 6,
+    "pendingWindowCommands": [],
+    "pauses": [],
+    "windowSequenceAtTerminal": 165,
+    "hostedRecoveryReceipt": {
+      "sequence": 171,
+      "elapsed": 23.59999999999998
+    },
+    "runningPublicationsSentAfterLoss": [],
+    "hostedDetectionToTerminalMs": 2.060302734375,
+    "usedSavedGameFallback": true
+  },
+  "candidate": {
+    "rawSha256": "fba5372a27ea4a11328f5d03fbe740ab4fc425f94953c1b369df90e20cc0c3d7",
+    "cut": {
+      "sequence": 167,
+      "elapsed": 23.54999999999998
+    },
+    "savedElapsed": 22.89999999999997,
+    "unclaimedAdvanceSequence": 168,
+    "heldAckSequence": 163,
+    "queuedPublicationsAtFailure": 4,
+    "pendingWindowCommands": [],
+    "pauses": [],
+    "windowSequenceAtTerminal": 167,
+    "hostedRecoveryReceipt": {
+      "sequence": 167,
+      "elapsed": 23.54999999999998
+    },
+    "runningPublicationsSentAfterLoss": [
+      164,
+      165,
+      166,
+      167
+    ],
+    "hostedDetectionToTerminalMs": 194.3349609375,
+    "usedSavedGameFallback": false,
+    "draw": {
+      "sequence": 19,
+      "elapsed": 23.54999999999998,
+      "bodyId": 1,
+      "age": 0,
+      "epoch": "d3e59a58-94f1-436f-ab67-aec2d1b35e28/1",
+      "pose": {
+        "x": -14,
+        "z": 11.800000190734863
+      },
+      "walkPhase": 19.070768976570378,
+      "runPhase": 23.25,
+      "carryPhase": 9.5,
+      "actionRemaining": 1.6499999999999893
+    },
+    "retiredDrawDrainedBeforeReplacement": true,
+    "replacementDrained": true,
+    "settlement": {
+      "picks": 1,
+      "deliveries": 1,
+      "time": 39.30000000000072,
+      "credit": {
+        "n": "14",
+        "d": "1"
+      },
+      "balance": {
+        "n": "177",
+        "d": "1"
+      }
+    }
+  },
+  "intermediateRun": {
+    "rawSha256": "56c766089650e480fae0a77985ec2fb2a296c04496b6f8915ca3e428e8286c27",
+    "hostedCutSequence": 165,
+    "windowSequenceAtTerminal": 159,
+    "hostedOrderedNoticeObserved": false,
+    "scope": "With ordered publication drain alone, the uncanceled child error reached Window through Worker.onerror before Hosted could forward its ordered terminal message. The final candidate cancels that duplicate propagation in the supervising client."
+  },
+  "regression": {
+    "testsPassed": 178,
+    "testsFailed": 0,
+    "testsSkipped": 0,
+    "testLogSha256": "12976215102c96e9bc4a1535057719c10d2ab33829bcdc8b793f6c3611ad8be8",
+    "productionBuild": true,
+    "buildLogSha256": "05d2f95c8b61a8527ac6b9307a9d104e6565bb45eaf89e85803e68a431089473"
+  },
+  "scope": "The recovered state has completed Game and reached the Hosted publication queue before the loss. This does not recover an advance that was claimed and lost before an exact publication reached Hosted. The deterministic control also retains a committed event through the queue and rejects a mismatched ACK."
+}

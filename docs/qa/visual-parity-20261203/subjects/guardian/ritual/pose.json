@@ -1,0 +1,503 @@
+{
+  "save": "../../desert-millet-harvest.json.gz",
+  "saveSHA256": "5eec424feb5b75dd3f9f1cc3ba63ec3443c17dd7e4d994801396eefb6fb1c1fd",
+  "charge": 100,
+  "target": "plant-900098",
+  "quality": "media",
+  "size": [
+    832,
+    512
+  ],
+  "modelWindow": {
+    "left": 340,
+    "top": 136,
+    "width": 160,
+    "height": 204
+  },
+  "states": {
+    "gl": {
+      "initial": {
+        "elapsed": 19.39999999999992,
+        "target": "plant-900098",
+        "charge": 100,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "worker": false
+      },
+      "begin": {
+        "placement": {
+          "origin": {
+            "x": -11.627790346543367,
+            "y": 19.15307616511796,
+            "z": 7.187488272238529
+          },
+          "contact": {
+            "x": -14,
+            "y": 17.128699493408202,
+            "z": 5.7
+          }
+        },
+        "ok": true
+      },
+      "shots": [
+        {
+          "name": "west",
+          "sample": {
+            "age": 1,
+            "origin": {
+              "x": -11.627790346543367,
+              "y": 19.15307616511796,
+              "z": 7.187488272238529
+            },
+            "contact": [
+              -14,
+              17.128699493408202,
+              5.7
+            ],
+            "camera": [
+              -16.627790346543367,
+              21.15307616511796,
+              9.187488272238529
+            ],
+            "yaw": -1.1902899496825317,
+            "wind": 24,
+            "provisional": false,
+            "command": "qa-visual-awakening",
+            "ageSinceReset": 18.749999999999922,
+            "leaf": true,
+            "firstLeaf": [
+              -12.636494636535645,
+              17.966794967651367,
+              6.910824298858643
+            ],
+            "height": 0.64107620488502
+          },
+          "draw": null
+        },
+        {
+          "name": "east",
+          "sample": {
+            "age": 1,
+            "origin": {
+              "x": -11.627790346543367,
+              "y": 19.15307616511796,
+              "z": 7.187488272238529
+            },
+            "contact": [
+              -14,
+              17.128699493408202,
+              5.7
+            ],
+            "camera": [
+              -6.627790346543367,
+              21.15307616511796,
+              9.187488272238529
+            ],
+            "yaw": 1.1902899496825317,
+            "wind": 24,
+            "provisional": false,
+            "command": "qa-visual-awakening",
+            "ageSinceReset": 18.749999999999922,
+            "leaf": true,
+            "firstLeaf": [
+              -12.636494636535645,
+              17.966794967651367,
+              6.910824298858643
+            ],
+            "height": 0.64107620488502
+          },
+          "draw": null
+        },
+        {
+          "name": "pulse",
+          "sample": {
+            "age": 2.05,
+            "origin": {
+              "x": -11.627790346543367,
+              "y": 19.15307616511796,
+              "z": 7.187488272238529
+            },
+            "contact": [
+              -14,
+              17.128699493408202,
+              5.7
+            ],
+            "camera": [
+              -6.627790346543367,
+              21.15307616511796,
+              9.197488272238528
+            ],
+            "yaw": 1.1885670016975503,
+            "wind": 24,
+            "provisional": false,
+            "command": "qa-visual-awakening",
+            "ageSinceReset": 18.749999999999922,
+            "leaf": true,
+            "firstLeaf": [
+              -14,
+              17.128700256347656,
+              5.699999809265137
+            ],
+            "height": 0.64107620488502
+          },
+          "draw": null
+        }
+      ]
+    },
+    "old": {
+      "initial": {
+        "elapsed": 19.39999999999992,
+        "target": "plant-900098",
+        "charge": 100,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "worker": true
+      },
+      "begin": {
+        "placement": {
+          "origin": {
+            "x": -11.627790346543367,
+            "y": 19.15307616511796,
+            "z": 7.187488272238529
+          },
+          "contact": {
+            "x": -14,
+            "y": 17.128699493408202,
+            "z": 5.7
+          }
+        },
+        "ok": true,
+        "seq": 128
+      },
+      "shots": [
+        {
+          "name": "west",
+          "sample": {
+            "age": 1,
+            "origin": {
+              "x": -11.627790346543367,
+              "y": 19.15307616511796,
+              "z": 7.187488272238529
+            },
+            "contact": [
+              -14,
+              17.128699493408202,
+              5.7
+            ],
+            "yaw": 0,
+            "wind": 0,
+            "provisional": false,
+            "command": "qa-visual-awakening",
+            "leaf": true,
+            "firstLeaf": [
+              -12.636494636535645,
+              17.966794967651367,
+              6.910824298858643
+            ],
+            "height": 1
+          },
+          "draw": {
+            "sequence": 54,
+            "current": true,
+            "frame": {
+              "sequence": 143,
+              "terrainGeneration": 12,
+              "selectableGeneration": 529,
+              "cameraVersion": 47,
+              "viewportVersion": 1
+            },
+            "active": {
+              "id": "qa-visual-awakening",
+              "targetId": "plant-900098",
+              "provisional": false,
+              "kind": "awakening"
+            }
+          }
+        },
+        {
+          "name": "east",
+          "sample": {
+            "age": 1,
+            "origin": {
+              "x": -11.627790346543367,
+              "y": 19.15307616511796,
+              "z": 7.187488272238529
+            },
+            "contact": [
+              -14,
+              17.128699493408202,
+              5.7
+            ],
+            "yaw": 0,
+            "wind": 0,
+            "provisional": false,
+            "command": "qa-visual-awakening",
+            "leaf": true,
+            "firstLeaf": [
+              -12.636494636535645,
+              17.966794967651367,
+              6.910824298858643
+            ],
+            "height": 1
+          },
+          "draw": {
+            "sequence": 64,
+            "current": true,
+            "frame": {
+              "sequence": 153,
+              "terrainGeneration": 12,
+              "selectableGeneration": 562,
+              "cameraVersion": 48,
+              "viewportVersion": 1
+            },
+            "active": {
+              "id": "qa-visual-awakening",
+              "targetId": "plant-900098",
+              "provisional": false,
+              "kind": "awakening"
+            }
+          }
+        },
+        {
+          "name": "pulse",
+          "sample": {
+            "age": 2.05,
+            "origin": {
+              "x": -11.627790346543367,
+              "y": 19.15307616511796,
+              "z": 7.187488272238529
+            },
+            "contact": [
+              -14,
+              17.128699493408202,
+              5.7
+            ],
+            "yaw": 0,
+            "wind": 0,
+            "provisional": false,
+            "command": "qa-visual-awakening",
+            "leaf": true,
+            "firstLeaf": [
+              -14,
+              17.128700256347656,
+              5.699999809265137
+            ],
+            "height": 1
+          },
+          "draw": {
+            "sequence": 74,
+            "current": true,
+            "frame": {
+              "sequence": 164,
+              "terrainGeneration": 12,
+              "selectableGeneration": 594,
+              "cameraVersion": 49,
+              "viewportVersion": 1
+            },
+            "active": {
+              "id": "qa-visual-awakening",
+              "targetId": "plant-900098",
+              "provisional": false,
+              "kind": "awakening"
+            }
+          }
+        }
+      ]
+    },
+    "fixed": {
+      "initial": {
+        "elapsed": 19.39999999999992,
+        "target": "plant-900098",
+        "charge": 100,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "worker": true
+      },
+      "begin": {
+        "placement": {
+          "origin": {
+            "x": -11.627790346543367,
+            "y": 19.15307616511796,
+            "z": 7.187488272238529
+          },
+          "contact": {
+            "x": -14,
+            "y": 17.128699493408202,
+            "z": 5.7
+          }
+        },
+        "ok": true,
+        "seq": 121
+      },
+      "shots": [
+        {
+          "name": "west",
+          "sample": {
+            "age": 1,
+            "origin": {
+              "x": -11.627790346543367,
+              "y": 19.15307616511796,
+              "z": 7.187488272238529
+            },
+            "contact": [
+              -14,
+              17.128699493408202,
+              5.7
+            ],
+            "camera": [
+              -16.627790346543367,
+              21.15307616511796,
+              9.187488272238529
+            ],
+            "yaw": -1.1902899496825317,
+            "wind": 24,
+            "provisional": false,
+            "command": "qa-visual-awakening",
+            "leaf": true,
+            "firstLeaf": [
+              -12.636494636535645,
+              17.966794967651367,
+              6.910824298858643
+            ],
+            "height": 1
+          },
+          "draw": {
+            "sequence": 56,
+            "current": true,
+            "frame": {
+              "sequence": 134,
+              "terrainGeneration": 12,
+              "selectableGeneration": 524,
+              "cameraVersion": 46,
+              "viewportVersion": 1
+            },
+            "active": {
+              "id": "qa-visual-awakening",
+              "targetId": "plant-900098",
+              "provisional": false,
+              "kind": "awakening"
+            }
+          }
+        },
+        {
+          "name": "east",
+          "sample": {
+            "age": 1,
+            "origin": {
+              "x": -11.627790346543367,
+              "y": 19.15307616511796,
+              "z": 7.187488272238529
+            },
+            "contact": [
+              -14,
+              17.128699493408202,
+              5.7
+            ],
+            "camera": [
+              -6.627790346543367,
+              21.15307616511796,
+              9.187488272238529
+            ],
+            "yaw": 1.1902899496825317,
+            "wind": 24,
+            "provisional": false,
+            "command": "qa-visual-awakening",
+            "leaf": true,
+            "firstLeaf": [
+              -12.636494636535645,
+              17.966794967651367,
+              6.910824298858643
+            ],
+            "height": 1
+          },
+          "draw": {
+            "sequence": 67,
+            "current": true,
+            "frame": {
+              "sequence": 145,
+              "terrainGeneration": 12,
+              "selectableGeneration": 560,
+              "cameraVersion": 47,
+              "viewportVersion": 1
+            },
+            "active": {
+              "id": "qa-visual-awakening",
+              "targetId": "plant-900098",
+              "provisional": false,
+              "kind": "awakening"
+            }
+          }
+        },
+        {
+          "name": "pulse",
+          "sample": {
+            "age": 2.05,
+            "origin": {
+              "x": -11.627790346543367,
+              "y": 19.15307616511796,
+              "z": 7.187488272238529
+            },
+            "contact": [
+              -14,
+              17.128699493408202,
+              5.7
+            ],
+            "camera": [
+              -6.627790346543367,
+              21.15307616511796,
+              9.197488272238528
+            ],
+            "yaw": 1.1885670016975503,
+            "wind": 24,
+            "provisional": false,
+            "command": "qa-visual-awakening",
+            "leaf": true,
+            "firstLeaf": [
+              -14,
+              17.128700256347656,
+              5.699999809265137
+            ],
+            "height": 1
+          },
+          "draw": {
+            "sequence": 78,
+            "current": true,
+            "frame": {
+              "sequence": 157,
+              "terrainGeneration": 12,
+              "selectableGeneration": 594,
+              "cameraVersion": 48,
+              "viewportVersion": 1
+            },
+            "active": {
+              "id": "qa-visual-awakening",
+              "targetId": "plant-900098",
+              "provisional": false,
+              "kind": "awakening"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "errors": {
+    "west": {
+      "gl": 0,
+      "old": 26.130504493464052,
+      "fixed": 1.5211192810457517
+    },
+    "east": {
+      "gl": 0,
+      "old": 24.456290849673202,
+      "fixed": 3.1716809640522876
+    },
+    "pulse": {
+      "gl": 0,
+      "old": 25.624315767973854,
+      "fixed": 2.845894607843137
+    }
+  }
+}

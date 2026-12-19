@@ -1,0 +1,256 @@
+{
+  "save": "../saves/gran-canon.json.gz",
+  "sha256": "21e1413aab9087fee26d36ab9d2df74c469fbb15d586f5339ddd2cd31723fdf2",
+  "quality": "media",
+  "viewport": [
+    832,
+    512
+  ],
+  "state": {
+    "time": 101.04999999999994,
+    "elapsed": 368.0499999999756,
+    "pauses": [
+      "visual-comparison"
+    ],
+    "biome": "gran-canon"
+  },
+  "setup": "Continue with the same save. Pause, translate the camera 54 m west over 120 animation callbacks and return over 120. Send navigation updates on both legs. Match the clock at the west and return endpoints.",
+  "gpuFrames": [
+    {
+      "sequence": 63,
+      "cameraVersion": 46,
+      "clock": 367.34999999997626
+    },
+    {
+      "sequence": 64,
+      "cameraVersion": 46,
+      "clock": 367.7499999999759
+    },
+    {
+      "sequence": 65,
+      "cameraVersion": 46,
+      "clock": 368.0499999999756
+    },
+    {
+      "sequence": 66,
+      "cameraVersion": 48,
+      "clock": 368.0499999999756
+    },
+    {
+      "sequence": 67,
+      "cameraVersion": 74,
+      "clock": 368.0499999999756
+    },
+    {
+      "sequence": 68,
+      "cameraVersion": 110,
+      "clock": 368.0499999999756
+    },
+    {
+      "sequence": 69,
+      "cameraVersion": 123,
+      "clock": 368.0499999999756
+    },
+    {
+      "sequence": 70,
+      "cameraVersion": 153,
+      "clock": 368.0499999999756
+    },
+    {
+      "sequence": 71,
+      "cameraVersion": 166,
+      "clock": 368.0499999999756
+    },
+    {
+      "sequence": 72,
+      "cameraVersion": 166,
+      "clock": 368.0499999999756
+    },
+    {
+      "sequence": 73,
+      "cameraVersion": 166,
+      "clock": 368.0499999999756
+    },
+    {
+      "sequence": 74,
+      "cameraVersion": 167,
+      "clock": 368.0499999999756
+    },
+    {
+      "sequence": 75,
+      "cameraVersion": 171,
+      "clock": 368.0499999999756
+    },
+    {
+      "sequence": 76,
+      "cameraVersion": 179,
+      "clock": 368.0499999999756
+    },
+    {
+      "sequence": 77,
+      "cameraVersion": 191,
+      "clock": 368.0499999999756
+    },
+    {
+      "sequence": 78,
+      "cameraVersion": 215,
+      "clock": 368.0499999999756
+    },
+    {
+      "sequence": 79,
+      "cameraVersion": 247,
+      "clock": 368.0499999999756
+    },
+    {
+      "sequence": 80,
+      "cameraVersion": 277,
+      "clock": 368.0499999999756
+    },
+    {
+      "sequence": 81,
+      "cameraVersion": 286,
+      "clock": 368.0499999999756
+    }
+  ],
+  "gpuVisibleChunkKeys": [
+    "-1,1",
+    "-1,2",
+    "-1,3",
+    "-1,4",
+    "-1,5",
+    "-2,1",
+    "-2,2",
+    "-2,3",
+    "-2,4",
+    "-2,5",
+    "-3,1",
+    "-3,2",
+    "-3,3",
+    "-3,4",
+    "-3,5",
+    "0,1",
+    "0,2",
+    "0,3",
+    "0,4",
+    "0,5",
+    "1,1",
+    "1,2",
+    "1,3",
+    "1,4",
+    "1,5"
+  ],
+  "gpuHorizonThroughout": {
+    "region": {
+      "cx": -1,
+      "cz": 3,
+      "bounds": [
+        -168,
+        24,
+        72,
+        264
+      ]
+    },
+    "revision": 11,
+    "pending": false,
+    "failed": null
+  },
+  "observations": [
+    {
+      "where": "start",
+      "eye": [
+        -37,
+        24.36,
+        134
+      ],
+      "look": [
+        -53,
+        5.36,
+        97
+      ],
+      "gpuDemand": [
+        -168,
+        24,
+        72,
+        264
+      ],
+      "gpuPresentedCamera": 46,
+      "webglDemand": [
+        -168,
+        72,
+        72,
+        312
+      ],
+      "webglHorizon": [
+        -168,
+        72,
+        72,
+        312
+      ]
+    },
+    {
+      "where": "west",
+      "eye": [
+        -91,
+        24.36,
+        134
+      ],
+      "look": [
+        -107,
+        5.36,
+        97
+      ],
+      "gpuDemand": [
+        -216,
+        24,
+        24,
+        264
+      ],
+      "gpuPresentedCamera": 166,
+      "webglDemand": [
+        -216,
+        24,
+        24,
+        264
+      ],
+      "webglHorizon": [
+        -216,
+        24,
+        24,
+        264
+      ]
+    },
+    {
+      "where": "return",
+      "eye": [
+        -37,
+        24.36,
+        134
+      ],
+      "look": [
+        -53,
+        5.36,
+        97
+      ],
+      "gpuDemand": [
+        -168,
+        24,
+        72,
+        264
+      ],
+      "gpuPresentedCamera": 286,
+      "webglDemand": [
+        -168,
+        24,
+        72,
+        264
+      ],
+      "webglHorizon": [
+        -168,
+        24,
+        72,
+        264
+      ]
+    }
+  ],
+  "limits": "The west camera intersects the canyon wall. Both views lose the landscape at that endpoint. At the initial camera, the submitted WebGPU clock predates the pause and the WebGL ring is still settling. This probe records region selection. It cannot certify pixel continuity over a change of confirmed residency."
+}

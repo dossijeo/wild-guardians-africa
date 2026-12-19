@@ -1,0 +1,646 @@
+{
+  "scope": "Pérdida de Draw durante el derrumbe automático de Zarzas con Task14 adquirida en Desierto 983",
+  "branchBase": "204e9f8651a97039b3973e9264e27123a9ea118a",
+  "input": {
+    "save": {
+      "path": ".cache/a6-moving-ruin/task14-collapse.save.json",
+      "sha256": "9b09b10c6b582acb4821fb7512799bf101b88a807c73415889fe140a2456ca6a"
+    },
+    "recipe": {
+      "path": ".cache/a6-moving-ruin/save-task.mjs",
+      "sha256": "f4ae9a19938293f5b99c36d1ec16eac6a21ea24e27044e2172264949f6a70642"
+    },
+    "source": "tests/fixtures/desierto983-native-idle-solid-wall.json.gz"
+  },
+  "profile": {
+    "backend": "webgpu-worker",
+    "nativeWorkerLifecycle": true,
+    "remoteDraw": true,
+    "browser": "Edge",
+    "adapter": "nvidia",
+    "threads": 0,
+    "native": {
+      "path": "src/world/wild-engine/spatial-savanna.wasm",
+      "sha256": "4e6034d262411f6afe0824344f7144fc871270c672437ea76c75476b999a35e3"
+    }
+  },
+  "product": [
+    {
+      "path": "src/rendering/webgpu-world-surface.js",
+      "sha256": "fe7172a95d455368f24224ca711fd4600b7be94d20243e6166191b1307b4074d"
+    },
+    {
+      "path": "src/simulation/simulation-authority-client.js",
+      "sha256": "586ee6258fb0a61e95f051c0f00d2de2515f6b50706dde4742d03f3c66823a39"
+    },
+    {
+      "path": "src/simulation/simulation-authority.js",
+      "sha256": "4e5dcb9345db205b8b5dd783cac5cdbe84fe383f248ae2432a9e3013add31a8c"
+    },
+    {
+      "path": "src/world/native-worker-route-recovery.js",
+      "sha256": "0b500dcc4bec5d253d681019136d90f8787ee9c4664e79136342076f9d200d03"
+    }
+  ],
+  "runs": {
+    "ready": {
+      "probe": {
+        "path": ".cache/a6-moving-ruin/browser-task14-ready-loss.mjs",
+        "sha256": "782652c03b5c92bae75a3b09b7b55ba77e58206632d4db27e34ce815202e6b41"
+      },
+      "receipt": {
+        "path": ".cache/a6-moving-ruin/task14-ready-loss-result.json",
+        "sha256": "2b05ad4bf776669e148ad8018c9529198c546e851a786bd617b68807c72bbadc"
+      },
+      "images": [
+        {
+          "path": ".cache/a6-moving-ruin/ready-complete-before.png",
+          "sha256": "727015d89a5edd1ff6ae6cb4a1fa4ec7becbc7ba25688fa450d7bc6e46ae3b4d"
+        },
+        {
+          "path": ".cache/a6-moving-ruin/ready-complete-after.png",
+          "sha256": "f1475e94f0bd7cff354b42455c2737a659a262da011b28498a03e26bedbfe2a7"
+        }
+      ],
+      "ready": {
+        "world": {
+          "version": 1,
+          "authorityEpoch": "3eb4652a-5bc6-475b-892d-a89424a43577/1",
+          "nativeSession": 1,
+          "ticket": 3,
+          "effectiveTime": 43.7400000000011
+        },
+        "cut": {
+          "at": 43.7400000000011,
+          "end": 43.7500000000011,
+          "clockSequence": 51,
+          "previous": {
+            "version": 1,
+            "authorityEpoch": "3eb4652a-5bc6-475b-892d-a89424a43577/1",
+            "nativeSession": 1,
+            "ticket": 2,
+            "effectiveTime": 42.95000000000103
+          }
+        },
+        "oldVisible": true,
+        "ruinVisible": false,
+        "preparedFrame": 49,
+        "triangles": 3175
+      },
+      "lastOriginal": {
+        "frame": 48,
+        "world": {
+          "version": 1,
+          "authorityEpoch": "3eb4652a-5bc6-475b-892d-a89424a43577/1",
+          "nativeSession": 1,
+          "ticket": 2,
+          "effectiveTime": 42.95000000000103
+        },
+        "task": {
+          "actor": 900011,
+          "body": 1,
+          "task": 1000000,
+          "target": 900098,
+          "slot": 0,
+          "generation": 3,
+          "origin": 42.95000000000103,
+          "end": 46.0696391326817,
+          "acquisitionTicket": 1,
+          "age": 0.7899999618530273
+        }
+      },
+      "lostBeforeRuinSubmit": true,
+      "interruption": {
+        "cut": {
+          "version": 1,
+          "holdId": 25,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "3eb4652a-5bc6-475b-892d-a89424a43577/1",
+            "nativeSession": 1,
+            "ticket": 2,
+            "effectiveTime": 42.95000000000103
+          },
+          "remainingSeconds": 0.010000000000000002
+        },
+        "publicationSequence": 127
+      },
+      "firstReplacement": {
+        "frame": 1,
+        "holdId": 25,
+        "elapsed": 43.7400000000011,
+        "world": {
+          "version": 1,
+          "authorityEpoch": "3eb4652a-5bc6-475b-892d-a89424a43577/1",
+          "nativeSession": 1,
+          "ticket": 2,
+          "effectiveTime": 42.95000000000103
+        },
+        "task": {
+          "actor": 900011,
+          "body": 1,
+          "task": 1000000,
+          "target": 900098,
+          "slot": 0,
+          "generation": 3,
+          "origin": 42.95000000000103,
+          "end": 46.0696391326817,
+          "acquisitionTicket": 2,
+          "assignment": 2,
+          "age": 0.7899999618530273
+        }
+      },
+      "ruin": {
+        "sequence": 3,
+        "boundary": {
+          "version": 1,
+          "authorityEpoch": "3eb4652a-5bc6-475b-892d-a89424a43577/1",
+          "nativeSession": 1,
+          "ticket": 4,
+          "effectiveTime": 43.7500000000011
+        },
+        "clockElapsed": 43.7500000000011,
+        "trigger": "mutation-release",
+        "task": [
+          {
+            "start": {
+              "kind": "native-task-start-reference",
+              "version": 1,
+              "actorId": 900011,
+              "bodyId": 1,
+              "taskId": 1000000,
+              "targetId": 900098,
+              "requestSequence": 1,
+              "requestedAt": 42.95000000000103,
+              "sourceControlSequence": 1,
+              "endTime": 46.0696391326817,
+              "sourceRequestHandle": {
+                "kind": "native-task-route-request-handle",
+                "authorityEpoch": "3eb4652a-5bc6-475b-892d-a89424a43577/1",
+                "session": 1,
+                "slot": 0,
+                "generation": 1
+              },
+              "expectedRouteHandle": {
+                "authorityEpoch": "3eb4652a-5bc6-475b-892d-a89424a43577/1",
+                "session": 1,
+                "slot": 0,
+                "generation": 3
+              },
+              "worldBoundary": {
+                "version": 1,
+                "authorityEpoch": "3eb4652a-5bc6-475b-892d-a89424a43577/1",
+                "nativeSession": 1,
+                "ticket": 2,
+                "effectiveTime": 42.95000000000103
+              }
+            },
+            "age": 0.7999999523162842,
+            "executionEpoch": 42.95000000000103
+          }
+        ],
+        "partRecorded": {
+          "sequence": 3,
+          "old": false,
+          "ruin": true,
+          "sameRoot": true,
+          "stage": "zarzas_destruido>null",
+          "triangles": 3175
+        },
+        "adoption": {
+          "sequence": 128,
+          "boundary": {
+            "version": 1,
+            "authorityEpoch": "3eb4652a-5bc6-475b-892d-a89424a43577/1",
+            "nativeSession": 1,
+            "ticket": 4,
+            "effectiveTime": 43.7500000000011
+          },
+          "row": "ruined",
+          "group": true,
+          "sameMesh": true
+        }
+      },
+      "event": {
+        "id": "event-29210",
+        "type": "StructureRuined",
+        "targetId": "structure-749",
+        "structureKind": "wall",
+        "presentation": {
+          "x": 73.06666666666666,
+          "z": -12
+        },
+        "simulationTime": 43.7500000000011
+      },
+      "checkpoint": {
+        "elapsed": 44.950000000001204,
+        "world": {
+          "version": 1,
+          "authorityEpoch": "3eb4652a-5bc6-475b-892d-a89424a43577/1",
+          "nativeSession": 1,
+          "ticket": 4,
+          "effectiveTime": 43.7500000000011
+        },
+        "wallOwner": false,
+        "proxy": false
+      },
+      "pick": {
+        "entityId": "structure-749",
+        "hitPoint": {
+          "x": 72.52257393983514,
+          "y": 9.768539029864108,
+          "z": -11.620735240960773
+        },
+        "point": {
+          "x": 71.88824902899701,
+          "z": -12.250758224900446
+        },
+        "sequence": 167
+      },
+      "drained": {
+        "holdId": 25,
+        "frame": 19,
+        "boundary": {
+          "version": 1,
+          "authorityEpoch": "3eb4652a-5bc6-475b-892d-a89424a43577/1",
+          "nativeSession": 1,
+          "ticket": 4,
+          "effectiveTime": 43.7500000000011
+        }
+      },
+      "persisted": {
+        "elapsed": 44.950000000001204,
+        "status": "ruined",
+        "hp": 0,
+        "proxy": false,
+        "wallOwner": false,
+        "worker": "worker-900011",
+        "task": "task-1000000",
+        "admission": "native-task"
+      },
+      "lostDevices": 1,
+      "errors": []
+    },
+    "go": {
+      "probe": {
+        "path": ".cache/a6-moving-ruin/browser-task14-go-loss.mjs",
+        "sha256": "91f89e5fde87975d10b1d4761e27ddc40df1d42388504ffdaeaaa4e1036b36a2"
+      },
+      "receipt": {
+        "path": ".cache/a6-moving-ruin/task14-go-loss-result.json",
+        "sha256": "4439e83b1432668b643957adb0e2be6058fde6b791de57180b6847da8c90f9ba"
+      },
+      "images": [
+        {
+          "path": ".cache/a6-moving-ruin/task14-go-loss-before.png",
+          "sha256": "188bcf7fa83b89bbe612d383daeb1b40afcf23c15b5f03ce1d52c5d56b9e40bc"
+        },
+        {
+          "path": ".cache/a6-moving-ruin/task14-go-loss-after.png",
+          "sha256": "87913caace4a9544d559fc02e279438047743cb0204f4448e659ce0e5cb7bd3d"
+        }
+      ],
+      "ready": {
+        "world": {
+          "version": 1,
+          "authorityEpoch": "a4d04491-39d0-42c8-812a-59d458ba60ea/1",
+          "nativeSession": 1,
+          "ticket": 3,
+          "effectiveTime": 43.7400000000011
+        },
+        "cut": {
+          "at": 43.7400000000011,
+          "end": 43.7500000000011,
+          "clockSequence": 51,
+          "previous": {
+            "version": 1,
+            "authorityEpoch": "a4d04491-39d0-42c8-812a-59d458ba60ea/1",
+            "nativeSession": 1,
+            "ticket": 2,
+            "effectiveTime": 42.95000000000103
+          }
+        },
+        "oldVisible": true,
+        "ruinVisible": false,
+        "preparedFrame": 52,
+        "triangles": 3175
+      },
+      "lastOriginal": {
+        "frame": 51,
+        "world": {
+          "version": 1,
+          "authorityEpoch": "a4d04491-39d0-42c8-812a-59d458ba60ea/1",
+          "nativeSession": 1,
+          "ticket": 2,
+          "effectiveTime": 42.95000000000103
+        },
+        "task": {
+          "actor": 900011,
+          "body": 1,
+          "task": 1000000,
+          "target": 900098,
+          "slot": 0,
+          "generation": 3,
+          "origin": 42.95000000000103,
+          "end": 46.0696391326817,
+          "acquisitionTicket": 1,
+          "age": 0.7899999618530273
+        }
+      },
+      "lostBeforeRuinSubmit": true,
+      "firstReplacement": {
+        "frame": 1,
+        "holdId": 25,
+        "elapsed": 43.800000000001106,
+        "world": {
+          "version": 1,
+          "authorityEpoch": "a4d04491-39d0-42c8-812a-59d458ba60ea/1",
+          "nativeSession": 1,
+          "ticket": 3,
+          "effectiveTime": 43.7500000000011
+        },
+        "task": {
+          "actor": 900011,
+          "body": 1,
+          "task": 1000000,
+          "target": 900098,
+          "slot": 0,
+          "generation": 3,
+          "origin": 42.95000000000103,
+          "end": 46.0696391326817,
+          "acquisitionTicket": 2,
+          "assignment": 2,
+          "age": 0.8499999642372131
+        }
+      },
+      "ruin": {
+        "triangles": 3175,
+        "elapsed": 43.800000000001106,
+        "status": "ruined",
+        "committedWorld": {
+          "version": 1,
+          "authorityEpoch": "a4d04491-39d0-42c8-812a-59d458ba60ea/1",
+          "nativeSession": 1,
+          "ticket": 3,
+          "effectiveTime": 43.7500000000011
+        }
+      },
+      "event": {
+        "id": "event-29210",
+        "type": "StructureRuined",
+        "targetId": "structure-749",
+        "structureKind": "wall",
+        "presentation": {
+          "x": 73.06666666666666,
+          "z": -12
+        },
+        "simulationTime": 43.7500000000011
+      },
+      "checkpoint": {
+        "elapsed": 45.25000000000123,
+        "world": {
+          "version": 1,
+          "authorityEpoch": "a4d04491-39d0-42c8-812a-59d458ba60ea/1",
+          "nativeSession": 1,
+          "ticket": 3,
+          "effectiveTime": 43.7500000000011
+        },
+        "wallOwner": false,
+        "proxy": false
+      },
+      "pick": {
+        "entityId": "structure-749",
+        "hitPoint": {
+          "x": 72.52257393983514,
+          "y": 9.768539029864108,
+          "z": -11.620735240960773
+        },
+        "point": {
+          "x": 71.88824902899701,
+          "z": -12.250758224900446
+        },
+        "sequence": 174
+      },
+      "drained": {
+        "holdId": 25,
+        "frame": 16,
+        "boundary": {
+          "version": 1,
+          "authorityEpoch": "a4d04491-39d0-42c8-812a-59d458ba60ea/1",
+          "nativeSession": 1,
+          "ticket": 3,
+          "effectiveTime": 43.7500000000011
+        }
+      },
+      "persisted": {
+        "elapsed": 45.25000000000123,
+        "status": "ruined",
+        "hp": 0,
+        "proxy": false,
+        "wallOwner": false,
+        "worker": "worker-900011",
+        "task": "task-1000000",
+        "admission": "native-task"
+      },
+      "lostDevices": 1,
+      "errors": []
+    }
+  },
+  "cpu": {
+    "command": "node --test --test-name-pattern 'automatic Zarzas' tests/native-gate-removal-authority.test.js",
+    "report": {
+      "path": ".cache/a6-moving-ruin/terminal-ruin-recheck.tap",
+      "sha256": "d6e8a4bc4e8080bd0c071f32f345037931254d706a6af1b0c0ee282abe40f826"
+    },
+    "checks": "Idle y Task14 con READY retenido, en el fence y tras GO. El reemplazo tras GO rechaza un paquete sin su reloj y una frontera obsoleta. El relevo antes de GO confirma 0,01 s pendientes, ejecuta el subpaso una sola vez y exige un ticket nuevo.",
+    "regression": {
+      "command": "node --test --test-concurrency=1 tests/native-gate-removal-authority.test.js tests/native-barrier-quiescence.test.js tests/native-barrier-mutation-evidence.test.js tests/native-task-wall-handoff.test.js tests/native-ordinary-worker-recovery-pair.test.js tests/native-terminal-worker-task-recovery.test.js",
+      "report": {
+        "path": ".cache/a6-moving-ruin/terminal-ruin-regression.tap",
+        "sha256": "e778595b521a4c6699f278a1a36f8cc5a4d124b3b57f7c1547acee348578c7f6"
+      },
+      "passed": 173,
+      "failed": 0,
+      "skipped": 0
+    }
+  },
+  "webPackage": {
+    "profile": "WebGPU Worker con Draw remoto y ciclo nativo. Ambos builds de Vite terminan.",
+    "comparison": {
+      "path": ".cache/a6-moving-ruin/recovery-package-comparison.json",
+      "sha256": "5ae7aa2159b0b54ed89808b313d90beddfd4b506a84ed3973674146eb0590c16"
+    },
+    "baseline": {"revision": "204e9f865", "files": 1251, "bytes": 789387650},
+    "withRecovery": {"revision": "0f22d78d8", "files": 1251, "bytes": 789389161},
+    "sharedStaticFiles": 1176,
+    "sharedStaticBytes": 768662534,
+    "sharedStaticFilesByteIdentical": true,
+    "validatorLimits": {"files": 1000, "bytes": 500000000},
+    "limit": "El verificador de itch.io rechaza ambos paquetes. La preimagen se construyó sustituyendo los cuatro módulos de producto por los blobs de la revisión anterior en el mismo árbol."
+  },
+  "open": {
+    "pendingTask": {
+      "stationaryWitness": {
+        "path": ".cache/a6-moving-ruin/inspect-pending-task-cut.json",
+        "sha256": "6d0a86134bfa2bc17ae4b38f0f9f306c6dd2b78b51c20ee837a32646e4d3fa7b",
+        "result": "A t43,74 el cuerpo 1 sigue en AwaitingResources con la solicitud 5. El comparador nativo del cuerpo estacionario devuelve 1 con cancel=0 y devuelve −2 ante otra secuencia o una pose desplazada 1 mm. El último Draw conserva el Idle congelado a t42,37."
+      },
+      "probe": {
+        "path": ".cache/a6-moving-ruin/pending-task-cut.mjs",
+        "sha256": "7c03a44372f56d51ab7397c2c8bff1602ba0d9d99a9976ce95757345650216f7"
+      },
+      "receipt": {
+        "path": ".cache/a6-moving-ruin/pending-task-cut.json",
+        "sha256": "f91c0632e26a3f469eb95aa6e6a485d05b2605ea20284205d17c9191640d4fca"
+      },
+      "result": {
+        "elapsed": 43.7500000000011,
+        "remaining": -1.0894063429134349e-15,
+        "status": "ruined",
+        "actor": {
+          "id": "worker-900011",
+          "x": -15.343073844909668,
+          "z": -0.29678818583488464,
+          "taskId": "task-1000000",
+          "admission": "pending-resources",
+          "status": "waiting-task"
+        },
+        "ruins": [
+          {
+            "id": "event-29209",
+            "type": "StructureRuined",
+            "targetId": "structure-749",
+            "structureKind": "wall",
+            "presentation": {
+              "x": 73.06666666666666,
+              "z": -12
+            },
+            "simulationTime": 43.7500000000011
+          }
+        ],
+        "native": []
+      },
+      "failure": "Native world changed outside its committed resource boundary",
+      "releasedAtCut": {
+        "receipt": {
+          "path": ".cache/a6-moving-ruin/pending-task-released.json",
+          "sha256": "93024ca00c14be7a867f468a51047599d67bce1af79afd8267562d6b3a8add28"
+        },
+        "before": {
+          "elapsed": 43.740000000001096,
+          "remaining": 0.010000000000000002,
+          "status": "collapsing",
+          "actor": {
+            "id": "worker-900011",
+            "x": -15.343073844909668,
+            "z": -0.29678818583488464,
+            "taskId": "task-1000000",
+            "admission": "pending-resources",
+            "status": "waiting-task"
+          }
+        },
+        "afterProducerCommit": {
+          "elapsed": 43.740000000001096,
+          "remaining": 0.010000000000000002,
+          "status": "collapsing",
+          "actor": {
+            "id": "worker-900011",
+            "x": -15.343073844909668,
+            "z": -0.29678818583488464,
+            "taskId": "task-1000000",
+            "admission": "pending-resources",
+            "status": "waiting-task"
+          }
+        },
+        "afterSubstep": {
+          "elapsed": 43.750000000001094,
+          "remaining": 1.734723475976807e-18,
+          "status": "ruined",
+          "actor": {
+            "id": "worker-900011",
+            "x": -15.33490601408511,
+            "z": -0.2897223143655363,
+            "taskId": "task-1000000",
+            "admission": "native-task",
+            "status": "walking"
+          },
+          "ruins": [
+            {
+              "id": "event-29209",
+              "type": "StructureRuined",
+              "targetId": "structure-749",
+              "structureKind": "wall",
+              "presentation": {
+                "x": 73.06666666666666,
+                "z": -12
+              },
+              "simulationTime": 43.750000000001094
+            }
+          ],
+          "native": []
+        },
+        "failure": "Native world changed outside its committed resource boundary"
+      },
+      "privateOverlay": {
+        "loader": {
+          "path": ".cache/a6-moving-ruin/pending-cut-loader.mjs",
+          "sha256": "b6290a8071e9de5835f677affbe8bcaad59371c7e0ed73e20e4c6f7335ecabf1"
+        },
+        "positive": {
+          "path": ".cache/a6-moving-ruin/pending-task-released-candidate.json",
+          "sha256": "47ca69ef346397e45feccc5d436756af48dbde4f002457665d48cb4c8dd30c65"
+        },
+        "afterSubstep": {
+          "elapsed": 43.750000000001094,
+          "remaining": 1.734723475976807e-18,
+          "status": "ruined",
+          "actor": {
+            "id": "worker-900011",
+            "x": -15.33490601408511,
+            "z": -0.2897223143655363,
+            "taskId": "task-1000000",
+            "admission": "native-task",
+            "status": "walking"
+          },
+          "ruins": [
+            {
+              "id": "event-29209",
+              "type": "StructureRuined",
+              "targetId": "structure-749",
+              "structureKind": "wall",
+              "presentation": {
+                "x": 73.06666666666666,
+                "z": -12
+              },
+              "simulationTime": 43.750000000001094
+            }
+          ],
+          "native": [
+            {
+              "version": 1,
+              "authorityEpoch": "1a22171c-e029-457a-a340-ac4f0b59d627/1",
+              "nativeSession": 1,
+              "ticket": 7,
+              "effectiveTime": 43.750000000001094
+            }
+          ]
+        },
+        "negative": {
+          "path": ".cache/a6-moving-ruin/pending-task-loss-during-cut-candidate.json",
+          "sha256": "805be5815d442a9f5ec5f4608a85034feff753f49d084afe0992ea96b29037e3"
+        },
+        "loss": {
+          "accepted": false,
+          "error": "Native production is held by a world mutation"
+        },
+        "installed": false
+      }
+    },
+    "remaining": [
+      "otras rutas y acciones en hardware",
+      "incursión",
+      "motor de portón",
+      "derrumbes simultáneos"
+    ]
+  }
+}

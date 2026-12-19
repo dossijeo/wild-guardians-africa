@@ -1,0 +1,186 @@
+{
+  "command": "QA_RESTORE_WAVE=1 QA_RETREAT_THREADS=1 QA_OUTPUT=<new file> node20 tools/guardian/audit-astra-encounter.mjs",
+  "fixtureSha256": "4cee6dcb9623a74dca2dad60cd46752ec1cb16ace7ad3fe3b58dd40fa1d97156",
+  "standalone": "aedaaf9608f46b3a6849937be24ff863349fae712ef997edf9c6d5a7ed1a7597",
+  "pthread": "0d73d12322925a45f940d8e316861880619f4b1a758d192659dfc0edb1679791",
+  "hitFields": [
+    "attackId",
+    "targetId",
+    "simulationTime"
+  ],
+  "sameTranscript": false,
+  "runs": [
+    {
+      "run": 1,
+      "rawSha256": "863a55ad53b13775f6ebfd42bd6d3607f420e3531f723fec8e288caba69a294a",
+      "gpu": "NVIDIA GeForce GTX 1660",
+      "driver": "32.0.15.8129",
+      "vendor": "nvidia",
+      "requestedThreads": 1,
+      "reveal": {
+        "sequence": 32,
+        "at": 151.00000000000344,
+        "actors": [
+          {
+            "actor": 92,
+            "kind": 26,
+            "relativeTime": 0
+          },
+          {
+            "actor": 94,
+            "kind": 26,
+            "relativeTime": 0
+          },
+          {
+            "actor": 91,
+            "kind": 27,
+            "relativeTime": 0
+          }
+        ]
+      },
+      "hits": [
+        [
+          "attack-95",
+          "structure-83",
+          153.420000000004
+        ],
+        [
+          "attack-99",
+          "structure-83",
+          156.77000000000476
+        ],
+        [
+          "attack-102",
+          "structure-83",
+          158.45000000000513
+        ],
+        [
+          "attack-106",
+          "structure-2",
+          168.3700000000074
+        ],
+        [
+          "attack-109",
+          "structure-2",
+          171.67000000000814
+        ],
+        [
+          "attack-114",
+          "structure-2",
+          177.50000000000946
+        ],
+        [
+          "attack-115",
+          "structure-2",
+          177.6000000000095
+        ],
+        [
+          "attack-120",
+          "structure-2",
+          179.30000000000987
+        ],
+        [
+          "attack-121",
+          "structure-2",
+          181.07000000001028
+        ]
+      ],
+      "exits": [
+        "animal-91",
+        "animal-92",
+        "animal-94",
+        "animal-93"
+      ],
+      "raidEnded": 187.49000000001175,
+      "terminalBindings": 0,
+      "errors": [],
+      "gpuErrors": 0
+    },
+    {
+      "run": 2,
+      "rawSha256": "f03f19fd18da4aee59089bcc4b74b3bcd108582153c2dbf1e821ac075a7c3ba1",
+      "gpu": "NVIDIA GeForce GTX 1660",
+      "driver": "32.0.15.8129",
+      "vendor": "nvidia",
+      "requestedThreads": 1,
+      "reveal": {
+        "sequence": 29,
+        "at": 151.00000000000344,
+        "actors": [
+          {
+            "actor": 92,
+            "kind": 26,
+            "relativeTime": 0
+          },
+          {
+            "actor": 94,
+            "kind": 26,
+            "relativeTime": 0
+          },
+          {
+            "actor": 91,
+            "kind": 27,
+            "relativeTime": 0
+          }
+        ]
+      },
+      "hits": [
+        [
+          "attack-95",
+          "structure-83",
+          153.420000000004
+        ],
+        [
+          "attack-99",
+          "structure-83",
+          156.72000000000475
+        ],
+        [
+          "attack-102",
+          "structure-83",
+          158.45000000000513
+        ],
+        [
+          "attack-106",
+          "structure-2",
+          168.32000000000738
+        ],
+        [
+          "attack-109",
+          "structure-2",
+          171.67000000000814
+        ],
+        [
+          "attack-115",
+          "structure-2",
+          177.50000000000946
+        ],
+        [
+          "attack-114",
+          "structure-2",
+          177.50000000000946
+        ],
+        [
+          "attack-120",
+          "structure-2",
+          179.30000000000987
+        ],
+        [
+          "attack-121",
+          "structure-2",
+          181.07000000001028
+        ]
+      ],
+      "exits": [
+        "animal-91",
+        "animal-92",
+        "animal-94",
+        "animal-93"
+      ],
+      "raidEnded": 187.49000000001175,
+      "terminalBindings": 0,
+      "errors": [],
+      "gpuErrors": 0
+    }
+  ]
+}

@@ -3,6 +3,11 @@
 @media(max-width:520px){.screen{padding:20px}.cards{gap:10px}.card img{height:115px}.card-body{padding:12px}.card h3{font-size:23px}.card p{font-size:12px}.selection-head{margin:25px 0 18px}.selection-head h2{font-size:30px}.hud{gap:5px;top:8px}.hud-pill{font-size:11px;padding:8px}.hud-pill strong{font-size:14px}.hud-menu{font-size:12px;padding:9px}.toolbar{top:66px}.toolbar button{min-width:94px;padding:9px}.action-panel{left:110px;top:66px;width:calc(100vw - 120px);padding:12px;max-height:50dvh}.context{right:10px;bottom:115px;width:210px}.narrator{bottom:8px;left:8px;right:8px;gap:10px;padding:12px}.narrator p{font-size:12px}.spirit{font-size:30px}.narrator button{font-size:12px;padding:8px}.hire-grid{gap:8px}.hire-card{padding:10px;font-size:13px}.dialog{padding:20px}.notices{right:8px;bottom:120px;max-width:190px}.hint{font-size:12px;bottom:10px;width:90vw}.library-grid{grid-template-columns:1fr}.menu-footer{gap:20px}.menu-content p{font-size:16px}}
 .spirit{width:72px;height:92px;object-fit:contain;flex-shrink:0}@media(max-width:520px){.spirit{width:45px;height:65px}}
 /* Production host for the original HUD Lab recruitment artwork. */
+#stage:not(.portrait) #actions button .action-label{left:38%;right:6%}
+#stage.portrait #actions button .action-label{left:5%;right:5%}
+#stage.portrait #actions{right:calc(12px + env(safe-area-inset-right,0px))}
+#stage #actions button.active,#stage #actions button:hover{transform:none}
+#stage #actions button:active{transform:scale(.96)}
 .native-hiring .hiring-panel{width:min(1060px,calc(100vw - 16px));max-height:calc(100dvh - 24px);color:#62492b}
 #stage .native-hiring{z-index:50;background:#21382b78;backdrop-filter:blur(3px)}
 #stage #toolbar[hidden]{display:none}
@@ -23,7 +28,8 @@ html[lang="en"] #stage.portrait .hiring-pause span:after{content:none}
 
 /* Reserve room for Ga Maamli overhang beside the native decorative frame. */
 #panel.native-panel-host .panel-title{margin-left:10px}
-.world-loading>:not(#world):not(#world-loading){visibility:hidden;pointer-events:none}
+.world-loading>:not(#world):not(#world-loading):not(.worker-loading-diorama){visibility:hidden;pointer-events:none}
+.world-revealing>:not(#world):not(.qa-webgpu-world){visibility:hidden;pointer-events:none}
 #world-loading{position:fixed;inset:0;z-index:100;background:#172c22;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px}
 #world-loading h2{font-size:clamp(26px,7vw,38px)}
 .surface-close{position:absolute;right:12px;top:12px;z-index:2;width:44px;height:44px;padding:0;font-size:26px}
@@ -39,26 +45,27 @@ html[lang="en"] #stage.portrait .hiring-pause span:after{content:none}
   #stage #context .context{left:8px;right:8px;width:auto;max-height:calc(100dvh - var(--header) - 24px)}
 }
 
-#stage .notices{right:calc(var(--action-w) + 26px + env(safe-area-inset-right));max-width:min(310px,calc(100vw - var(--action-w) - 50px));z-index:20;pointer-events:auto}
-.notice-card{display:flex;align-items:stretch;background:#203629ef;border-radius:8px}.notice-card [data-notice]{flex:1;min-width:0;background:transparent}.notice-card [data-dismiss-notice]{flex:none;padding:8px;background:transparent;align-self:flex-start}
+#stage .notices{right:calc(var(--action-w) + 26px + env(safe-area-inset-right));max-width:min(310px,calc(100vw - var(--action-w) - 50px));z-index:25;pointer-events:auto}
+.notice-card{display:flex;align-items:stretch;background:#203629ef;border-radius:8px}.notice-card [data-notice]{flex:1;min-width:0;background:transparent}
 
 /* Original HUD Lab icon toast, with its lifetime driven by NoticeLifetime. */
 #stage .notices{left:calc(18px + env(safe-area-inset-left));right:auto;top:calc(var(--header) + 12px);bottom:auto;width:254px;max-width:calc(100vw - var(--action-w) - 40px);max-height:calc(100dvh - var(--header) - var(--reserve) - 24px);overflow:auto;overflow-x:hidden;padding:5px 0 5px 9px;gap:9px;pointer-events:none}
-.notice-card{position:relative;min-height:62px;border:1px solid #b38c4b80;border-radius:12px;background:linear-gradient(110deg,#3d382df2,#4b3929e6);color:#f7eac7;box-shadow:0 4px 13px #27312b2e;pointer-events:auto;text-align:left;flex:none}
-.notice-card .notice-visit{display:flex;align-items:center;gap:8px;width:100%;padding:8px 26px 12px 54px;border:0;border-radius:12px;text-align:left;color:inherit;position:relative}
+.notice-card{--notice-inset:58px;position:relative;min-height:62px;border:1px solid #b38c4b80;border-radius:12px;background:linear-gradient(110deg,#3d382df2,#4b3929e6);color:#f7eac7;box-shadow:0 4px 13px #27312b2e;pointer-events:auto;text-align:left;flex:none}
+.notice-card .notice-visit{display:flex;align-items:center;padding:9px 0 12px var(--notice-inset);overflow-wrap:anywhere;border:0;border-radius:12px;text-align:left;color:inherit;position:relative}
 .notice-card .notice-visit:hover{background:#ffe6af12}
-.notice-card img{position:absolute;width:68px;height:68px;left:-9px;top:50%;transform:translateY(-50%);object-fit:contain;filter:drop-shadow(0 3px 3px #281c1c33);pointer-events:none}
+.notice-card img{position:absolute;width:62px;height:62px;left:-9px;top:50%;transform:translateY(-50%);object-fit:contain;filter:drop-shadow(0 3px 3px #281c1c33);pointer-events:none}
 .notice-card strong{display:block;font-size:12.5px;line-height:1.24}
 .notice-card small{display:block;font-size:10px;line-height:1.3;color:#e0c89e;margin-top:3px;font-weight:400}
 .notice-card.urgent{border-color:#ed955a;background:linear-gradient(100deg,#673b2af5,#4a302aec)}
-.notice-card [data-dismiss-notice]{position:absolute;right:2px;top:2px;border:0;background:transparent;color:#d4ba99;font-size:20px;line-height:28px;width:28px;height:28px;padding:0}
-.notice-card .life{position:absolute;left:54px;right:12px;bottom:4px;height:2px;background:#d8b364;transform-origin:left;border-radius:2px;pointer-events:none}
+.notice-card [data-dismiss-notice]{flex:none;align-self:center;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;background:transparent;color:#eed7ad;font-size:20px;line-height:1}
+.notice-card [data-dismiss-notice]:is(:hover,:focus-visible){background:#ffe6af18;color:#fff4d8}
+.notice-card .life{position:absolute;left:var(--notice-inset);right:44px;bottom:4px;height:2px;background:#d8b364;transform-origin:left;border-radius:2px;pointer-events:none}
 .notice-card.urgent .life{background:#f09961}
 #stage.short .notices{width:240px}
-#stage.short .notice-card{min-height:52px}
-#stage.short .notice-visit{padding-left:46px}
-#stage.short .notice-card img{width:56px;height:56px}
-#stage.short .notice-card .life{left:46px}
+#stage.short .notice-card{--notice-inset:50px;min-height:52px}
+#stage.short .notice-card strong{font-size:11px}
+@media(max-width:360px){#stage.portrait .notice-card{--notice-inset:39px}#stage.portrait .notice-card img{width:44px;height:44px}}
+#stage.short .notice-card img{width:54px;height:54px}
 #stage.portrait .notices{left:calc(10px + env(safe-area-inset-left));width:min(254px,calc(100vw - var(--action-w) - 30px))}
 
 .interactive-loading-progress{position:fixed;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:101;max-width:80vw;color:#fff6df;text-shadow:0 1px 3px #172c22;font-size:13px;pointer-events:none}
@@ -115,3 +122,9 @@ html[lang="en"] #stage.portrait .hiring-pause span:after{content:none}
 @media(orientation:portrait){.loading-ornament .interactive-loading-info{width:calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right));}.loading-ornament .interactive-loading-heading,.loading-ornament .interactive-loading-heading #loading-progress{font-size:clamp(13px,3.2vw,21px);}.loading-ornament .interactive-loading-help{font-size:clamp(11px,2.7vw,16px);}}
 
 @media(orientation:portrait){.loading-ornament .interactive-loading-help{padding-inline:8px;box-sizing:border-box;}}
+
+/* Keep the reason for unavailable magic readable on the parchment panel. */
+#stage .spell-card:disabled{opacity:1;background:#e3c58b55;border-style:dashed}
+#stage .spell-card:disabled .spell-symbol{filter:grayscale(.65);opacity:.55}
+#stage .spell-card:disabled .detail{color:#624829}
+#stage .spell-card:disabled .spell-status{font-weight:700}

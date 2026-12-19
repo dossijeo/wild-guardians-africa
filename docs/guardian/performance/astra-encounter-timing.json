@@ -1,0 +1,187 @@
+{
+  "revision": "b46aba091",
+  "tool": "tools/guardian/audit-astra-encounter.mjs",
+  "instrumentation": "QA_TIMESTAMPS=1",
+  "profile": "webgpu-worker / remote draw / native lifecycle / Vite / headless Edge 1280x800 dpr1",
+  "clock": "21.060001 < clockElapsed <= 26.000001",
+  "runs": [
+    {
+      "version": 11,
+      "status": "passed",
+      "threads": 0,
+      "sha256": "8ed5a7bba44edbc82714cea6954980f7a6f4a2528156aee6b8da9c2b2a15572a",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing",
+        "device": "",
+        "description": "",
+        "isFallbackAdapter": null
+      },
+      "vendor": "32.0.15.8129",
+      "startup": {
+        "frame": 95,
+        "at": 21.059999999999764,
+        "homeAge": 0,
+        "animalAge": 0,
+        "waitFromButtonMs": 31515
+      },
+      "events": [
+        [
+          "AnimalRetreating",
+          21.079999999999764,
+          32878
+        ],
+        [
+          "RaidEnded",
+          22.009999999999778,
+          33565
+        ]
+      ],
+      "terminal": {
+        "sequence": 127,
+        "bindings": [
+          [
+            "nativeIdleCycle"
+          ],
+          [
+            "nativeIdleCycle"
+          ],
+          [
+            "nativeIdleCycle"
+          ]
+        ]
+      },
+      "peakPublicationBacklog": 4,
+      "window": {
+        "first": 591,
+        "last": 657,
+        "drawMs": {
+          "n": 67,
+          "p50": 5.3701171875,
+          "p95": 10.85498046875,
+          "max": 11.965087890625
+        },
+        "intervalMs": {
+          "n": 67,
+          "p50": 33.33984375,
+          "p95": 142.2900390625,
+          "max": 3232.699951171875
+        },
+        "workMs": {
+          "n": 66,
+          "p50": 6.29712,
+          "p95": 11.323936,
+          "max": 13.5688
+        },
+        "spanMs": {
+          "n": 66,
+          "p50": 11.264,
+          "p95": 17.7408,
+          "max": 23.314816
+        }
+      },
+      "session": {
+        "resourceJobMaxMs": 6.920166015625,
+        "gpuErrors": 0,
+        "nativeFrames": 719,
+        "packets": 125,
+        "queueWrites": 13380,
+        "replayFrames": 594,
+        "dropped": 1,
+        "skippedPasses": 0,
+        "errors": [],
+        "hostErrors": [],
+        "http": []
+      }
+    },
+    {
+      "version": 12,
+      "status": "passed",
+      "threads": 0,
+      "sha256": "5b9f877bf7f4fee6b9f0abacab4c0148262588aaf06c9415b2fc924ad081ebb0",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing",
+        "device": "",
+        "description": "",
+        "isFallbackAdapter": null
+      },
+      "vendor": "32.0.15.8129",
+      "startup": {
+        "frame": 95,
+        "at": 21.059999999999764,
+        "homeAge": 0,
+        "animalAge": 0,
+        "waitFromButtonMs": 29830
+      },
+      "events": [
+        [
+          "AnimalRetreating",
+          21.079999999999764,
+          31155
+        ],
+        [
+          "RaidEnded",
+          22.009999999999778,
+          31789
+        ]
+      ],
+      "terminal": {
+        "sequence": 122,
+        "bindings": [
+          [
+            "nativeIdleCycle"
+          ],
+          [
+            "nativeIdleCycle"
+          ],
+          [
+            "nativeIdleCycle"
+          ]
+        ]
+      },
+      "peakPublicationBacklog": 4,
+      "window": {
+        "first": 578,
+        "last": 620,
+        "drawMs": {
+          "n": 43,
+          "p50": 4.58984375,
+          "p95": 8.31494140625,
+          "max": 9.219970703125
+        },
+        "intervalMs": {
+          "n": 43,
+          "p50": 33.35986328125,
+          "p95": 275.179931640625,
+          "max": 3199.77001953125
+        },
+        "workMs": {
+          "n": 41,
+          "p50": 10.25552,
+          "p95": 14.267168000000002,
+          "max": 17.817120000000003
+        },
+        "spanMs": {
+          "n": 41,
+          "p50": 12.83072,
+          "p95": 18.100512,
+          "max": 19.263488
+        }
+      },
+      "session": {
+        "resourceJobMaxMs": 5.960205078125,
+        "gpuErrors": 0,
+        "nativeFrames": 678,
+        "packets": 120,
+        "queueWrites": 12070,
+        "replayFrames": 558,
+        "dropped": 2,
+        "skippedPasses": 0,
+        "errors": [],
+        "hostErrors": [],
+        "http": []
+      }
+    }
+  ]
+}

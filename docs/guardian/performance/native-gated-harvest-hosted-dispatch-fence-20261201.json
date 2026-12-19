@@ -1,0 +1,75 @@
+{
+  "revision": "cbf4078bcfadfcdfa2db6b70691a2a130e7bfa2d",
+  "baseRevision": "350789e01d17fa92bd6eeea94de357bd325d0757",
+  "fixture": "Desert 983 continued during the original gated Harvest15",
+  "fixtureSha256": "f8c9b05cb6f5dc7d55e70ee580dbce0cf0459a205dedef89261e8a0ece963ece",
+  "browser": {
+    "name": "Microsoft Edge",
+    "backend": "WebGPU Worker",
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "controls": "Independent runs from the same public checkpoint; Escape used the normal menu pause with the scheduler and tutorial active. The actual Hosted Worker closed its event loop without posting a terminal failure. The scheduler received no QA clock hold during the measured pause.",
+  "base": {
+    "rawSha256": "391392d8394254c6672e924f16566b27342c993e09422a5053a1e3c079bf6fcc",
+    "pauseSequence": 180,
+    "cut": {
+      "sequence": 202,
+      "elapsed": 23.49999999999998
+    },
+    "savedElapsed": 22.89999999999997,
+    "sharedValueBeforeClosure": null,
+    "probeAtMsAfterClosure": 1995.83984375,
+    "timeoutAfterProbeMs": 20008.905029296875,
+    "closureToDetectionMs": 22004.744873046875,
+    "usedSavedGameFallback": true
+  },
+  "candidate": {
+    "rawSha256": "bd78dce1a9773e195cce530bf386a9d1e34c2601e2b24e8d2cf3d586b95f422a",
+    "pauseSequence": 182,
+    "cut": {
+      "sequence": 205,
+      "elapsed": 23.449999999999978
+    },
+    "savedElapsed": 22.89999999999997,
+    "sharedValueBeforeClosure": 425,
+    "probeAtMsAfterClosure": 1977.93505859375,
+    "timeoutAfterProbeMs": 20002.864990234375,
+    "closureToDetectionMs": 21980.800048828125,
+    "usedSavedGameFallback": false,
+    "receiptBase": 197,
+    "draw": {
+      "sequence": 16,
+      "elapsed": 23.449999999999978,
+      "bodyId": 1,
+      "age": 0,
+      "epoch": "67bbf0d6-adcc-41d9-bb1d-9ca2e74a7dc3/1"
+    },
+    "closureToFirstDrawMs": 36802.945068359375,
+    "keptMenuPause": true,
+    "retiredDrawDrainedBeforeReplacement": true,
+    "replacementDrained": true,
+    "settlement": {
+      "picks": 1,
+      "deliveries": 1,
+      "time": 39.0500000000007,
+      "credit": {
+        "n": "14",
+        "d": "1"
+      },
+      "balance": {
+        "n": "177",
+        "d": "1"
+      }
+    }
+  },
+  "regression": {
+    "testsPassed": 213,
+    "testsFailed": 0,
+    "testsSkipped": 0,
+    "testLogSha256": "90ca3639826e98ee89e6deca6ab4861b56628ef4eab40b88eee28315b9d57471",
+    "productionBuild": true,
+    "buildLogSha256": "64fb5f71bdfe062d99f56233b0d0fd5bb7144057624b686ae317989f4012a115"
+  },
+  "scope": "Hosted replacement requires an isolated Window, an accepted recovery capture and the matching dispatch token to be idle and atomically sealable. An in-flight command or native producer invalidates it. The physical run exercised the idle order. The rejection of a later admission and environments without isolation were exercised by deterministic controls. Recovery while the gameplay clock is running remains open."
+}

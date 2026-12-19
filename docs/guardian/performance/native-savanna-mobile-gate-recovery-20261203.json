@@ -1,0 +1,358 @@
+{
+  "testedSourceRevision": "f36764ea57b5e09c7328c6c6c06b82469f0cb013",
+  "environment": "Edge headless on NVIDIA, ordinary hosted WebGPU configuration, native WASM. The QA clock allows an exact cut at cold startup or after two ordinary steps. It requests real GPUDevice destruction and then follows the regular recovery and menu paths.",
+  "wasm": {
+    "path": "src/world/wild-engine/spatial-savanna.wasm",
+    "sha256": "641b05e0b97f8ef59671bdac15ddc4fd5049dcc37342346a18196c70dc75bcbe"
+  },
+  "pthread": {
+    "path": "public/wild-engine/spatial-threaded.wasm",
+    "sha256": "f2d5530d08024286c65d655c89467c06c3b4a06a0bb63c2238a3320c366537d4"
+  },
+  "earlierChecks": {
+    "firstZarzasCut": {
+      "path": ".cache/home-gate-removal/savanna-gate-materials/zarzas-recovery-first-submit-nvidia.json",
+      "sha256": "62da9205b9781362f44f52fbed4e07b811818581ed7c5d563ea825b049e39029"
+    },
+    "coldWalkFailure": {
+      "path": ".cache/home-gate-removal/savanna-gate-materials/zarzas-recovery-walk-before-nvidia.json",
+      "sha256": "e561f94a781914a61b115e65024521acb68153357169191c2541795002bc185f"
+    },
+    "zarzasThroughIdle": {
+      "path": ".cache/home-gate-removal/savanna-gate-materials/zarzas-recovery-idle-nvidia.json",
+      "sha256": "452bf612ca2263af3015701f2af392fbe6ab5e034b96a3d527bfdb728c626932"
+    },
+    "limits": "The first replacement submitted and activated before the probe stopped at a missing Worker marker. The third cut submitted the civilian return and Idle but lacked the event marker and did not reach the public menu. The final pass adds both production markers at module load. The cold Walking failure lacked the clip-busy state; CPU reproduced one sufficient order and the physical retest used the patched roster."
+  },
+  "browser": {
+    "path": ".cache/home-gate-removal/savanna-two-material-recovery-menu.mjs",
+    "sha256": "505ff7dab7013f20f084c7d885086b1163406f33341fa1bd80f8f4e12b83fd23"
+  },
+  "launcher": {
+    "path": ".cache/home-gate-removal/run-savanna-two-material-recovery-menu.mjs",
+    "sha256": "21f3a6cfeb40e0b6a039378124b5134e8655f3b3e40b0d6a89206749c8e1bafe"
+  },
+  "cpu": {
+    "receipt": {
+      "path": ".cache/home-gate-removal/savanna-gate-materials/recovery-two-cpu.json",
+      "sha256": "28c303131a0a65a5623a31d31535286afc88a9b97e89c3c70d79cfdf212641f2"
+    },
+    "rows": [
+      {
+        "material": "zarzas",
+        "at": 601.099999999989,
+        "source": 600.9999999999891,
+        "age": 0.09999999403953552,
+        "opening": 0.43148624549075976,
+        "modelId": 1,
+        "gate": 32,
+        "body": 1,
+        "negative": "missing native gate clock rejected",
+        "after": 601.1999999999889
+      },
+      {
+        "material": "reforzado",
+        "at": 600.7999999999893,
+        "source": 600.6999999999894,
+        "age": 0.09999999403953552,
+        "opening": 0.5197532283095068,
+        "modelId": 3,
+        "gate": 31,
+        "body": 1,
+        "negative": "missing native gate clock rejected",
+        "after": 600.8999999999892
+      }
+    ],
+    "test": "tests/native-farm-raid-flight-savanna.test.js"
+  },
+  "runs": [
+    {
+      "material": "zarzas",
+      "fixture": {
+        "path": ".cache/home-gate-removal/savanna-gate-materials/product-zarzas.save.json",
+        "sha256": "918235bb932ef029a5512b68dc6d0fd3572c862634cc1598aec9120f6670138c"
+      },
+      "capture": {
+        "path": ".cache/home-gate-removal/savanna-gate-materials/zarzas-recovery-nvidia.json",
+        "sha256": "cfcdd186c98988673a209eb38f52ef4598e9c8b819f984f6738d4244cdb23238"
+      },
+      "cold": {
+        "draw": 78,
+        "at": 600.9999999999891,
+        "opening": 0.2648195788242447
+      },
+      "loss": {
+        "at": 600.9999999999891,
+        "pose": [
+          60.80039691292097,
+          0,
+          1.5707963267948966,
+          1.1116623790569002,
+          0,
+          0
+        ],
+        "opening": 0.2648195788242447,
+        "age": 0,
+        "body": 1,
+        "assignment": 3,
+        "resourceBoundary": {
+          "version": 1,
+          "authorityEpoch": "f9343fd1-8648-4667-8448-17358cc403f7/1",
+          "nativeSession": 1,
+          "ticket": 2,
+          "effectiveTime": 600.9999999999891
+        },
+        "gate": 32,
+        "model": 1,
+        "gateElapsed": 600.9999999999891,
+        "vertices": 17415,
+        "hold": 45,
+        "base": 1,
+        "authorityFloor": 42,
+        "replacementDraw": 1,
+        "activatedSequence": 42,
+        "terminalQuiesce": true,
+        "callbackAndDrainMarker": {
+          "callbacksSettled": true,
+          "consumerDrained": true
+        }
+      },
+      "passage": {
+        "farm": {
+          "body": 1,
+          "ticket": 2,
+          "from": {
+            "sequence": 1,
+            "at": 600.9999999999891,
+            "xz": [
+              60.80039691292097,
+              0
+            ]
+          },
+          "to": {
+            "sequence": 56,
+            "at": 613.149999999978,
+            "xz": [
+              70.75623148743607,
+              3
+            ]
+          }
+        },
+        "home": {
+          "body": 1,
+          "ticket": 6,
+          "from": {
+            "sequence": 65,
+            "at": 617.0499999999745,
+            "xz": [
+              70.75623189941146,
+              3
+            ]
+          },
+          "to": {
+            "sequence": 97,
+            "at": 622.8999999999692,
+            "xz": [
+              60,
+              0
+            ]
+          }
+        },
+        "civil": {
+          "body": 3,
+          "ticket": 158,
+          "from": {
+            "sequence": 338,
+            "at": 704.3499999998951,
+            "xz": [
+              60,
+              0
+            ]
+          },
+          "to": {
+            "sequence": 442,
+            "at": 735.5499999998667,
+            "xz": [
+              88,
+              1.9994935989379883
+            ]
+          }
+        }
+      },
+      "hits": [
+        {
+          "attackId": "attack-64",
+          "targetId": "plant-5",
+          "simulationTime": 675.5999999999212
+        },
+        {
+          "attackId": "attack-68",
+          "targetId": "plant-7",
+          "simulationTime": 680.9499999999164
+        }
+      ],
+      "terminal": {
+        "goneAt": 701.2399999998979,
+        "raidEndedAt": 701.2399999998979,
+        "worker": "worker-21",
+        "admission": "native-idle",
+        "wounds": 0,
+        "absence": {
+          "frame": 337,
+          "at": 701.6999999998975
+        },
+        "idle": {
+          "frame": 445,
+          "at": 737.449999999865
+        },
+        "publicMenuDrain": {
+          "disposed": true
+        }
+      }
+    },
+    {
+      "material": "reforzado",
+      "fixture": {
+        "path": ".cache/home-gate-removal/savanna-gate-materials/product-reforzado.save.json",
+        "sha256": "154f7d0a0692818546d6c413fad0843fdf8f31188e0ec4b29e4241f714d4ecc7"
+      },
+      "capture": {
+        "path": ".cache/home-gate-removal/savanna-gate-materials/reforzado-recovery-nvidia.json",
+        "sha256": "878c4e8048dfb6c6cd9f8e282c98adcb8a322181f50da9bda057ab2d981b9c29"
+      },
+      "cold": {
+        "draw": 87,
+        "at": 600.6999999999894,
+        "opening": 0.3530865616429916
+      },
+      "loss": {
+        "at": 600.7999999999893,
+        "pose": [
+          60.41919990805471,
+          0,
+          1.5707963267948966,
+          0.582222094520428,
+          0,
+          0
+        ],
+        "opening": 0.5197532283095068,
+        "age": 0.09999999403953552,
+        "body": 1,
+        "assignment": 3,
+        "resourceBoundary": {
+          "version": 1,
+          "authorityEpoch": "722b02ef-8ce6-430d-9e10-92c6b15ddfbd/1",
+          "nativeSession": 1,
+          "ticket": 2,
+          "effectiveTime": 600.6999999999894
+        },
+        "gate": 31,
+        "model": 3,
+        "gateElapsed": 600.7999999940289,
+        "vertices": 6861,
+        "hold": 48,
+        "base": 1,
+        "authorityFloor": 46,
+        "replacementDraw": 1,
+        "activatedSequence": 46,
+        "terminalQuiesce": true,
+        "callbackAndDrainMarker": {
+          "callbacksSettled": true,
+          "consumerDrained": true
+        }
+      },
+      "passage": {
+        "farm": {
+          "body": 1,
+          "ticket": 2,
+          "from": {
+            "sequence": 1,
+            "at": 600.7999999999893,
+            "xz": [
+              60.41919990805472,
+              0
+            ]
+          },
+          "to": {
+            "sequence": 49,
+            "at": 613.199999999978,
+            "xz": [
+              70.58047683600611,
+              3
+            ]
+          }
+        },
+        "home": {
+          "body": 1,
+          "ticket": 6,
+          "from": {
+            "sequence": 59,
+            "at": 617.9999999999736,
+            "xz": [
+              70.5804778659621,
+              3
+            ]
+          },
+          "to": {
+            "sequence": 81,
+            "at": 623.9999999999682,
+            "xz": [
+              60,
+              0
+            ]
+          }
+        },
+        "civil": {
+          "body": 3,
+          "ticket": 146,
+          "from": {
+            "sequence": 314,
+            "at": 706.4499999998932,
+            "xz": [
+              60,
+              0
+            ]
+          },
+          "to": {
+            "sequence": 422,
+            "at": 737.9499999998645,
+            "xz": [
+              88,
+              1.9994935989379883
+            ]
+          }
+        }
+      },
+      "hits": [
+        {
+          "attackId": "attack-63",
+          "targetId": "plant-5",
+          "simulationTime": 677.2499999999197
+        },
+        {
+          "attackId": "attack-67",
+          "targetId": "plant-7",
+          "simulationTime": 682.5499999999149
+        }
+      ],
+      "terminal": {
+        "goneAt": 702.9899999998963,
+        "raidEndedAt": 702.9899999998963,
+        "worker": "worker-21",
+        "admission": "native-idle",
+        "wounds": 0,
+        "absence": {
+          "frame": 313,
+          "at": 703.1999999998961
+        },
+        "idle": {
+          "frame": 425,
+          "at": 739.8999999998628
+        },
+        "publicMenuDrain": {
+          "disposed": true
+        }
+      }
+    }
+  ]
+}

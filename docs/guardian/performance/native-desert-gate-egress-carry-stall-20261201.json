@@ -1,0 +1,187 @@
+{
+  "schemaVersion": 1,
+  "sourceCommit": "7363aa0a6cae51a8f915ad15a824434715609c3f",
+  "rawReportSha256": "a32ee9759573647005754dcbb5ef84492157ac9f4390229c6dc00d1288e75325",
+  "savedTaskSha256": "b7cba31a27b7fef3906cf4f15ac2b50b8e7369083736bf08b6702698f045774c",
+  "wasmSha256": "9cbf8b1a3d12a164150b847257e3abc5269b69016fb012d298854beaf34bd1b4",
+  "scenario": {
+    "biome": "desierto",
+    "gateId": 1000000,
+    "actorId": 900011,
+    "bodyId": 1,
+    "peer": "worker-900012",
+    "savedAt": 14.499999999999904,
+    "profile": "DEV native worker lifecycle with standalone WASM",
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing"
+    }
+  },
+  "preparation": {
+    "injection": "Synchronous busy loop in the presentation Worker after Carry16 participants are prepared and before prepared packet recording.",
+    "ticket": 9,
+    "sourceTime": 25,
+    "durationMs": 550.06494,
+    "submittedDuringBlock": 16,
+    "spanMs": 499.78003,
+    "maxIntervalMs": 35.26001,
+    "samples": [
+      {
+        "sequence": 460,
+        "clock": 25.200000000000003,
+        "age": 2.3999998569488525,
+        "body": 1,
+        "action": "harvest",
+        "offsetMs": 31.84009
+      },
+      {
+        "sequence": 460,
+        "clock": 25.200000000000003,
+        "age": 2.3999998569488525,
+        "body": 1,
+        "action": "harvest",
+        "offsetMs": 64.18994
+      },
+      {
+        "sequence": 460,
+        "clock": 25.200000000000003,
+        "age": 2.3999998569488525,
+        "body": 1,
+        "action": "harvest",
+        "offsetMs": 95.74512
+      },
+      {
+        "sequence": 460,
+        "clock": 25.200000000000003,
+        "age": 2.3999998569488525,
+        "body": 1,
+        "action": "harvest",
+        "offsetMs": 129.41992
+      },
+      {
+        "sequence": 460,
+        "clock": 25.240000000000002,
+        "age": 2.3999998569488525,
+        "body": 1,
+        "action": "harvest",
+        "offsetMs": 164.56494
+      },
+      {
+        "sequence": 460,
+        "clock": 25.250000000000004,
+        "age": 2.3999998569488525,
+        "body": 1,
+        "action": "harvest",
+        "offsetMs": 197.98999
+      },
+      {
+        "sequence": 460,
+        "clock": 25.250000000000004,
+        "age": 2.3999998569488525,
+        "body": 1,
+        "action": "harvest",
+        "offsetMs": 230.55005
+      },
+      {
+        "sequence": 460,
+        "clock": 25.250000000000004,
+        "age": 2.3999998569488525,
+        "body": 1,
+        "action": "harvest",
+        "offsetMs": 263.98999
+      },
+      {
+        "sequence": 460,
+        "clock": 25.250000000000004,
+        "age": 2.3999998569488525,
+        "body": 1,
+        "action": "harvest",
+        "offsetMs": 296.05005
+      },
+      {
+        "sequence": 460,
+        "clock": 25.250000000000004,
+        "age": 2.3999998569488525,
+        "body": 1,
+        "action": "harvest",
+        "offsetMs": 331.31006
+      },
+      {
+        "sequence": 460,
+        "clock": 25.250000000000004,
+        "age": 2.3999998569488525,
+        "body": 1,
+        "action": "harvest",
+        "offsetMs": 362.96509
+      },
+      {
+        "sequence": 460,
+        "clock": 25.300000000000004,
+        "age": 2.3999998569488525,
+        "body": 1,
+        "action": "harvest",
+        "offsetMs": 397.68506
+      },
+      {
+        "sequence": 460,
+        "clock": 25.300000000000004,
+        "age": 2.3999998569488525,
+        "body": 1,
+        "action": "harvest",
+        "offsetMs": 429.73511
+      },
+      {
+        "sequence": 460,
+        "clock": 25.300000000000004,
+        "age": 2.3999998569488525,
+        "body": 1,
+        "action": "harvest",
+        "offsetMs": 463.50513
+      },
+      {
+        "sequence": 460,
+        "clock": 25.300000000000004,
+        "age": 2.3999998569488525,
+        "body": 1,
+        "action": "harvest",
+        "offsetMs": 498.13013
+      },
+      {
+        "sequence": 460,
+        "clock": 25.300000000000004,
+        "age": 2.3999998569488525,
+        "body": 1,
+        "action": "harvest",
+        "offsetMs": 531.62012
+      }
+    ]
+  },
+  "carry": {
+    "preparedTicket": 9,
+    "acquiredTicket": 9,
+    "clock": 25.550000000000008,
+    "bodyId": 1,
+    "sequence": 461,
+    "relativeTime": 0,
+    "gateIds": [
+      1000000
+    ],
+    "acquisitionMsAfterBlock": 1864.71509
+  },
+  "settlement": {
+    "crateId": "crate-1000005",
+    "sourcePlantId": "plant-1000003",
+    "sequence": 823,
+    "simulationTime": 35.75000000000042,
+    "ledgerKey": "deliver:crate-1000005",
+    "balanceChange": {
+      "n": "14",
+      "d": "1"
+    },
+    "drained": true
+  },
+  "limits": [
+    "The public save resumes at Task14 with a manually advanced Hosted test clock.",
+    "This measures submissions during a synchronous preparation block, with the old Harvest packet still authorized. It does not certify 60 FPS or the default gameplay profile."
+  ]
+}

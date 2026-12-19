@@ -1,0 +1,84 @@
+{
+  "base": "2d93f712eafbd5ba50f8986f5afeff9701a0863d",
+  "fixture": "tests/fixtures/desierto259-moving-peer-before-ruin.json.gz",
+  "fixtureSha256": "8e8037d3cd38f41f0fe93086134fb07fad52ce19c653a22f03240ca4af80f5c3",
+  "regression": {
+    "file": "tests/webgpu-worker-roster.test.js",
+    "baseline": "Late selection enqueues one historical ticket for the stopped source",
+    "candidate": "Ordinary rig admission is present, late historical ticket is deferred, and normal late selection resumes on the same actor when the native request is cleared",
+    "testsPassed": 192
+  },
+  "baseline": {
+    "sha256": "63d2cc4bee6e6ae178535d32474a407c263332014e14c91901f4f85eb0fd46e3",
+    "harnessSha256": "be31fd5e2c15e22422b6fc4e638b96269d08b6e285c5e3101ce2033c6cd95d45",
+    "ticket": 1,
+    "hasHistoricalTicket": true,
+    "proposalEnteredMs": 27.01,
+    "historicalWaitMs": 5222.56,
+    "walkingResident": true,
+    "rigReadyMs": 5276.25,
+    "nativeTicketsReadyMs": 7863.38,
+    "readyMs": 7963.82
+  },
+  "candidate": {
+    "sha256": "2b29f6cc4b93151d823bd28d00b9176010554900041805e19ccbf411f90e0c18",
+    "harnessSha256": "75652fb5cbffa43d58c61db2d76ef2cda2bc3e647940afd7d545a60415416cd4",
+    "ticket": 1,
+    "hasHistoricalTicket": false,
+    "proposalEnteredMs": 26.03,
+    "historicalWaitMs": 0.05,
+    "walkingResident": true,
+    "rigReadyMs": 57.87,
+    "nativeTicketsReadyMs": 5035.04,
+    "readyMs": 5127.91
+  },
+  "integrated": {
+    "sha256": "08a52a301a929e402ffdb39d62f47b6fdef68c4b3aa1a43a09c790b4e36871ba",
+    "harnessSha256": "9e1741d7cdfdc26d66f1c09f031dc10109b46160331de1ca6d1608fd53b13b44",
+    "starts": [
+      {
+        "ticket": 1,
+        "hasHistoricalTicket": false,
+        "proposalEnteredMs": 32.68,
+        "historicalWaitMs": 0.07,
+        "walkingResident": true,
+        "rigReadyMs": 64.3,
+        "nativeTicketsReadyMs": 5078.69,
+        "readyMs": 5173.58
+      },
+      {
+        "ticket": 1,
+        "hasHistoricalTicket": false,
+        "proposalEnteredMs": 36.55,
+        "historicalWaitMs": 0.09,
+        "walkingResident": true,
+        "rigReadyMs": 72.09,
+        "nativeTicketsReadyMs": 5419.24,
+        "readyMs": 5509.31
+      }
+    ],
+    "joint": [
+      {
+        "frame": 68,
+        "at": 929.3999999996147,
+        "workerBody": 1,
+        "workerAge": 0,
+        "animalBody": 2,
+        "animalAge": 0
+      },
+      {
+        "frame": 73,
+        "at": 929.3999999996147,
+        "workerBody": 1,
+        "workerAge": 0,
+        "animalBody": 2,
+        "animalAge": 0
+      }
+    ],
+    "end": 961.7199999995853,
+    "centerHp": 550,
+    "drains": 4,
+    "pageErrors": 0
+  },
+  "limits": "This comparison covers an unwounded, stopped worker in the pending native raid-flight Home state. The existing native readiness deadline and attestations apply. Individual native pipeline compilation and other classes of startup timeouts remain separate."
+}

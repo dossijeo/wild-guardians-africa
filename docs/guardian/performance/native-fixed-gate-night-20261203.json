@@ -1,0 +1,209 @@
+{
+  "scope": "Desert 712, one civilian and one introductory warthog. Production simulation and direct GPU route ownership, with fixed Piedra purchased through the prepared structure command.",
+  "binaries": {
+    "src/world/wild-engine/spatial-savanna.wasm": "a14bc4e1e3432c2725aba64c0acf1c8624391d764f6808133bcec2452ee65695",
+    "public/wild-engine/spatial-threaded.wasm": "78c28c02eeaa7cb87460282f5354415a5dfa30fff8c562db6c593235c7cecabe"
+  },
+  "deterministic": {
+    "impactPassed": 26,
+    "focusedPassed": 1,
+    "baseline": "The fixed passage is traversable, but the prior native cut refuses to release the civil Home at RaidSpawned.",
+    "saveAt": 273.20000000001255,
+    "worker": 21,
+    "animal": 29,
+    "homePath": [
+      {
+        "x": 88,
+        "z": 0
+      }
+    ],
+    "preRaidReplacement": {
+      "removed": "structure-7",
+      "placed": "structure-28",
+      "civilSaveAt": 251.10000000002705
+    },
+    "raw": {
+      "fixed-night-final.tap": "334696cd5cb2d7ccb6194827087ee0ca1d071656256ee0f7dc48754412f98d5a",
+      "fixed-night-impact.tap": "aa2eebe6bbf632a6503a8865d4c37a90875740db01351e8a7d864e94b7f7ee27",
+      "fixed-night-baseline.tap": "d4a4bc2a85a9373d9568f74c387e4db1fb655dab49ade43ecd3c0f0ef3badfa7",
+      "fixed-night-probe.json": "5496934d65f219b73abd091706176242821e3ab49b296a087aa21e5547245173",
+      "fixed-night-shared-save.json": "1c6242aba3a3ccf150634cbc964fbb0cfc61cff3e8947bc40fe47c255b47315e"
+    }
+  },
+  "nvidia": [
+    {
+      "variant": "fixed-night",
+      "vendor": "nvidia",
+      "architecture": "turing",
+      "input": {
+        "file": "fixed-night-civil-save.json",
+        "sha256": "1fb4a86baacf37403c9fdc2c979e2a631d2a2d1d65b257829ffd502e9ffe4760",
+        "elapsed": 251.10000000002705,
+        "time": 301.099999999999,
+        "workerPose": [
+          98.8026608702917,
+          -8
+        ]
+      },
+      "gate": {
+        "id": "structure-28",
+        "material": "piedra",
+        "x": 97.07692307692307,
+        "z": -5,
+        "hp": 300,
+        "motorBound": false
+      },
+      "spawn": {
+        "event": "event-39",
+        "elapsed": 273.00000000002694,
+        "body": 1,
+        "pose": {
+          "x": 86.84933912970818,
+          "z": 0,
+          "yaw": 1.5707963267948966,
+          "radius": 0.28,
+          "runPhase": 0,
+          "walkPhase": 111.0199217831307,
+          "carryPhase": 0,
+          "runRemaining": 105.80409353316266
+        }
+      },
+      "packages": {
+        "before": 26,
+        "flight": 68,
+        "mixed": null,
+        "firstApproach": 73,
+        "absence": 510
+      },
+      "home": {
+        "ordinaryTicket": 1,
+        "flightTicket": 3,
+        "arrivalTicket": 7
+      },
+      "approach": {
+        "ticket": 8,
+        "body": 2,
+        "firstAge": 0
+      },
+      "hits": [
+        {
+          "id": "attack-41",
+          "target": "structure-2",
+          "at": 319.3199999999848
+        },
+        {
+          "id": "attack-44",
+          "target": "structure-2",
+          "at": 325.96999999997877
+        }
+      ],
+      "centerHp": 560,
+      "endedAt": 341.3099999999648,
+      "drained": true,
+      "errors": [],
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "url": "http://127.0.0.1:5298/favicon.ico"
+        },
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "url": "http://127.0.0.1:5298/favicon.ico"
+        }
+      ],
+      "receipt": {
+        "name": "native-desert-fixed-night-20261203-extended.json",
+        "sha256": "cc67dbdc5d54a3f378cd6e1d5f85a58adf08bfdaaccdf53e9ec9b7b9f4d2bf58"
+      }
+    },
+    {
+      "variant": "fixed-night-occupied",
+      "vendor": "nvidia",
+      "architecture": "turing",
+      "input": {
+        "file": "fixed-night-occupied-save.json",
+        "sha256": "4ec7176477c96ab0372de86f7215d8adb804f10e2d14073596b5080849bc02a2",
+        "elapsed": 251.10000000002705,
+        "time": 318.70000000002705,
+        "workerPose": [
+          98.8026608702917,
+          -8
+        ]
+      },
+      "gate": {
+        "id": "structure-28",
+        "material": "piedra",
+        "x": 97.07692307692307,
+        "z": -5,
+        "hp": 300,
+        "motorBound": false
+      },
+      "spawn": {
+        "event": "event-39",
+        "elapsed": 255.39999999999904,
+        "body": 1,
+        "pose": {
+          "x": 97,
+          "z": -5.158660870321956,
+          "yaw": 0,
+          "radius": 0.28,
+          "runPhase": 0,
+          "walkPhase": 84.61992178308884,
+          "carryPhase": 0,
+          "runRemaining": 105.80409353316266
+        }
+      },
+      "packages": {
+        "before": 27,
+        "flight": 40,
+        "mixed": 42,
+        "firstApproach": 42,
+        "absence": 477
+      },
+      "home": {
+        "ordinaryTicket": 1,
+        "flightTicket": 3,
+        "arrivalTicket": 8
+      },
+      "approach": {
+        "ticket": 5,
+        "body": 2,
+        "firstAge": 0
+      },
+      "hits": [
+        {
+          "id": "attack-41",
+          "target": "structure-2",
+          "at": 301.03999999995824
+        },
+        {
+          "id": "attack-44",
+          "target": "structure-2",
+          "at": 307.7899999999521
+        }
+      ],
+      "centerHp": 560,
+      "endedAt": 323.0799999999382,
+      "drained": true,
+      "errors": [],
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "url": "http://127.0.0.1:5298/favicon.ico"
+        },
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "url": "http://127.0.0.1:5298/favicon.ico"
+        }
+      ],
+      "receipt": {
+        "name": "native-desert-fixed-night-occupied-20261203-extended.json",
+        "sha256": "9aff7bf9e45aab04359a302f1abdca95bd24b4ac24915b14305cd503308872fa"
+      }
+    }
+  ],
+  "limits": [
+    "The deterministic test saves and resumes both already acquired programs.",
+    "Hardware runs are functional cuts from a public civil Home save. Cadence and other layouts are outside this receipt."
+  ]
+}

@@ -1,0 +1,91 @@
+{
+  "parentRevision": "346244d14edffda62c2f656528e54db3ee84b3b3",
+  "scope": "Desert 983, public Carry16 save, one worker, two already open gates. Edge headless, actual WebGPU/NVIDIA. The harness loads the original gameplay cut with a navigation view saved by the authority, explicitly selects the native worker profile, requests a snapshot after GO without advancing, then drives Hosted in 50 ms steps.",
+  "hardware": {
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "checkpoint": {
+    "elapsed": 21.699999999999953,
+    "worker": "worker-900011",
+    "crate": "crate-1000004",
+    "pose": {
+      "x": -13.998632477584168,
+      "z": 13.692008849033584,
+      "yaw": 3.1289300706129217,
+      "radius": 0.28,
+      "runPhase": 23.25,
+      "walkPhase": 18.376567503352916,
+      "carryPhase": 9.650000000000002,
+      "runRemaining": 40
+    },
+    "gatesOpen": true
+  },
+  "carry": {
+    "frame": 19,
+    "preparedTicket": 1,
+    "acquiredTicket": 2,
+    "body": 1,
+    "assignmentSequence": 2,
+    "routeHandle": {
+      "authorityEpoch": "27a7b6fc-e39a-4e51-b927-43e93bbdf59d/1",
+      "session": 1,
+      "slot": 0,
+      "generation": 2
+    },
+    "age": 0,
+    "epoch": 21.699999999999953,
+    "gates": [
+      {
+        "id": "structure-1000001",
+        "elapsed": 21.699999999999953
+      },
+      {
+        "id": "structure-1000000",
+        "elapsed": 21.699999999999953
+      }
+    ],
+    "pick": [
+      {
+        "height": 0.7,
+        "id": "worker-900011"
+      }
+    ]
+  },
+  "delivery": {
+    "frame": 374,
+    "ticket": 4,
+    "at": 30.300000000000075,
+    "crate": "crate-1000004",
+    "credit": {
+      "n": "14",
+      "d": "1"
+    },
+    "event": "event-29213",
+    "cropPickedCountUnchanged": true
+  },
+  "drain": {
+    "observed": true
+  },
+  "errors": [],
+  "consoleErrors": [
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:5298/favicon.ico"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:5298/favicon.ico"
+    }
+  ],
+  "httpErrors": [],
+  "evidence": {
+    "raw": "native-desert-cold-carry16-two-gates-20261129-final-extended.json",
+    "rawSha256": "823758c14347145fc42634edbe0775a215757f304fcd5665a4ed420ae4f7bf56",
+    "checkpointSha256": "449cd993c037bc0a79c8166461b59cef090c6f3829b21912b0ff1f9adf96da75",
+    "previousCheckpointWithoutViewSha256": "f7f0e8dc1d660c7838dbbc1a66029dc2daee77d15cfe5cd0e7b5b0690139f354",
+    "harnessSha256": "e11256962dfe29139415bbc91cc891fecb5de847a7b78e5514aad88870b2040b",
+    "standaloneWasmSha256": "6f8f8e9c7342e2f84e2fe3fde3af01aa49bd5835a1d10277680f826a815ed137",
+    "pthreadWasmSha256": "240886017c83dac200b1436eb9a1db9cb7c8eb631d45aee2669f715233f9ecf2"
+  }
+}

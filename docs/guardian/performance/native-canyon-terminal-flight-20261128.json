@@ -1,0 +1,57 @@
+{
+  "base": "8ed865f48576a6fed701d1ea5a12125767663f66",
+  "scenario": {
+    "biome": "gran-canon",
+    "seed": 712,
+    "profile": "nativeWorkerLifecycle",
+    "sourceElapsed": 369.99999999997897,
+    "raidSpawnedAt": 370.50227023610876,
+    "lossMode": "Explicit destruction of the original NVIDIA device after Home18 and the center approach had both moved in the live raid. The input predates RaidSpawned.",
+    "timing": "The harness issues exact 50 ms steps through the recovery cut. The replacement is activated through the Hosted recovery path before the ordinary automatic clock resumes. Cadence measurement remains open."
+  },
+  "hardware": {
+    "vendor": "nvidia",
+    "architecture": "turing",
+    "hold": 19,
+    "checkpointPublication": 1,
+    "replayedThroughPublication": 17,
+    "activatedPublication": 17,
+    "originalDrawSequence": 50,
+    "firstReplacementDrawSequence": 1,
+    "heldElapsed": 370.6499999999784,
+    "worldTicket": 6,
+    "members": [
+      {"kind": 18, "entity": "worker-4", "bodyId": 1, "ticket": 4, "slot": 1, "generation": 2, "age": 0.09999999403953552},
+      {"kind": 26, "entity": "animal-5", "bodyId": 2, "ticket": 6, "slot": 0, "generation": 6, "age": 0.09999999403953552}
+    ],
+    "pickedBeforeActivation": ["worker-4", "animal-5"],
+    "firstReplacementMatchesOriginalPoseAndPhases": true,
+    "workerAbsenceDraw": 54,
+    "animalAbsenceDraw": 211,
+    "hitIds": ["attack-7", "attack-10"],
+    "centerHp": [600, 580, 560],
+    "ledgerPreserved": true,
+    "dawnElapsed": 599.999999999963,
+    "replacementDrained": true,
+    "replacementDrawErrors": [],
+    "browserConsole": ["Expected device destruction", "HTTP 404 with URL unavailable in the capture"]
+  },
+  "controls": {
+    "baseline": "The terminal retirement receipt is present, but the authority returns no paired route descriptor.",
+    "candidate": "The authority rejects the fence before submission, verifies both submitted ages and assignments, then advances both original actors.",
+    "canyonTests": {"passed": 2, "failed": 0, "skipped": 0},
+    "relatedSavannaAndAnimalTestsPassed": 50,
+    "regressionRunNote": "The wider run used the earlier test assertion that compared double-precision time exactly. The final Canyon run compares a 50 ms elapsed delta within 1e-10 s and verifies that one logical step completed. The product source was identical in both runs."
+  },
+  "limits": "The verified recovery cut is Home18 with the center approach acquired. Device loss while waiting for either first GO or during the strike is outside this particular run. A preliminary run with the automatic clock observed Home at age 0.05 s on its first sampled submit before reaching the recovery cut.",
+  "evidenceSha256": {
+    "canyon-mixed-public-save.json": "a93a85b0e362a30136eb71a158a3ccd8b8519afd298d5c94f744aa1cb6ae75e5",
+    "canyon-terminal-red.tap": "c2bb78ca2d3dcec9a53c1187f41bf33ff2d4d3751b1a3597258d23a56e0026a2",
+    "canyon-terminal-final.tap": "0f8e328b74b551a428d6d74693b4e520179078fcb8d13cb125da0605c4ff5a02",
+    "canyon-terminal-regression.tap": "d67fe3d6d74dfb4353acef9d4e7130e36be68b6192f4a694407264b1cf025a54",
+    "canyon-terminal-nvidia.json": "0f1db6496bbcf67fcbc9cf7199963bdf19316d03769ca830d5ed3f8013b34ed2",
+    "canyon-terminal-generate.mjs": "5b88ea5f60e1db3b609c0b6da94a7eb174997703b070656c32cc024ee4ef94e8",
+    "canyon-terminal-physical-run.mjs": "23e1f88f0aa49ea81350b979aee4563c892cf744f88a6a2737b1f840173928fb",
+    "canyon-terminal-first-home-age.json": "13a1de5a416d5e86e609c0298cd59479dddd5c827dca5c2187fc3eaf7a7303c4"
+  }
+}

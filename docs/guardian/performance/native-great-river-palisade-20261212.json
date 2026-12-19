@@ -1,0 +1,783 @@
+{
+  "base": "ea54e08b3ab3d491365b06b4afd85d267b5f82dd",
+  "scope": "A6-04.e-R3 and e-R4. A single civilian in the Gran Río opening, seed 712, Mapungubwe. The Palisade is purchased before hiring, at (65, 2), with a yaw of pi/2. Game and the installed standalone WASM produce the save during the opening. The browser uses public Continue in the WebGPU Worker profile with remote Draw and the native worker lifecycle.",
+  "deterministicDraw": {
+    "test": "tests/native-gate-addition-authority.test.js",
+    "focusedCasesPassed": 3,
+    "recoveryChecks": [
+      "The worker is stationary during successive partial-opening publications.",
+      "The public save carries the exact worker pose and native gate program.",
+      "The first submitted Farm23 after Continue uses the saved clock, body and leaf, with route age zero.",
+      "The worker passes through the aperture with the leaf fully open.",
+      "The successor stroll has no gate lease. Removal refunds the gate once and leaves the Idle pose unchanged."
+    ]
+  },
+  "nvidia": {
+    "adapterVendor": "nvidia",
+    "gateId": 5,
+    "workerId": "worker-7",
+    "bodyId": 1,
+    "firstObservedFarm": {"frame": 77, "clock": 2.3000000000000003, "opening": 0.2711415813253004, "routeAge": 0},
+    "crossing": {"frame": 109, "drawClock": 7.249999999999925, "workerX": 65.07399999999993, "workerZ": 2, "opening": 1},
+    "drawLossAfterGateMotionGo": {"preparedFrame": 354, "clock": 53.100000000001764, "ticket": 7},
+    "replacement": {"frame": 1, "clock": 53.100000000001764, "ticket": 7, "idleAge": 0.09999999403953552},
+    "closedGate": {"frame": 4, "observedAt": 56.400000000002045, "opening": 0, "workerX": 87, "workerZ": -7},
+    "resumed": {"frame": 9, "clock": 56.90000000000209},
+    "menuExitDrainAcknowledged": true,
+    "unexpectedErrors": 0,
+    "sha256": "31e57ee62dd8196576ddcc9b90695baab14818662003295a334125431b215a82"
+  },
+  "firstNight": {
+    "scope": "The same Gran Río settlement, after the worker reaches refuge and the purchased gate closes. The ordinary first-night selector chooses the center. Authority certifies that the native leaf has settled before declaring the animal's request. The wall retains its original ownership and the same closed pose.",
+    "fixture": "tests/fixtures/gran-rio712-palisade-before-first-night.json.gz",
+    "fixtureSha256": "4d763378ef28dfe20bd7a756c2b3eaf28fdba7d43ffe0c9436731ed94007cc4d",
+    "baseline": "The test fails on 790b1da7e with Native task game cohort contains an unsupported mover when the raid starts. Removing the gate through a prepared paid command before dusk lets the animal acquire the center approach.",
+    "deterministicDraw": "The same aperture stays closed through a saved approach and its reload. The restored body is drawn at age zero and all of its route segments clear the closed gate without a lease. The raid deals two distinct center hits, ends once and leaves the center at 560 HP. The worker stays at home and the ledger is unchanged.",
+    "nvidia": {
+      "adapter": "NVIDIA Turing",
+      "navigation": {"scheduledAt": 370.5022702361457, "viewAppliedAt": 388.74999999998323, "bounds": [24, -72, 168, 72], "outcome": "Before changing the view, Game reported no traversable exterior entry and the raid plan was still pending. The harness submitted the saved view through the ordinary navigation command. The first raid then spawned once."},
+      "animalBody": 1,
+      "frames": [71, 148, 173, 176, 199],
+      "kinds": [26, 27, 26, 27, 26],
+      "purposes": ["center", "center", "center", "center", "retreat"],
+      "ages": [0, 0, 0, 0, 0],
+      "hitsAt": [419.099999999956, 427.549999999948],
+      "raidEndedAt": 439.069999999937,
+      "centerHp": 560,
+      "gateUnchanged": true,
+      "menuExitDrainAcknowledged": true,
+      "sha256": "1fdb132dc05aec3a732e6995118b702dc55aa10ae0023ff13a42a70c49804ecc"
+    },
+    "webGpuWorkerBuild": "passed"
+  },
+  "defaultCameraEntry": {
+    "baseline": {
+      "viewBounds": [-24, -120, 216, 120],
+      "residentBounds": [24, -72, 168, 72],
+      "residentChunks": 9,
+      "requiredChunks": ["1,0", "2,0"],
+      "missingChunks": [],
+      "failedAt": 370.50227023610876,
+      "sha256": "741754c87e34acbdea4200b009f794b7eaa9a798134b15e7581d3ba9a7414aae"
+    },
+    "ownership": "When the usual camera-boundary probes fail, the native exterior witness can retry against the resident extent inside the same camera. The inset must clear the wall envelope. Both the endpoint and the complete route still require native physical proof for that actor radius. This retry adds no terrain demand and does not change the view.",
+    "deterministicDraw": "The first-night regression sets the default Continue view on the public save and asserts the exact same nine authority chunk keys after the approach. With the previous witness the approach never acquires. The new proof maintains the two center hits, clearance from the leaf, retreat, and unchanged ledger through the approach reload.",
+    "nvidia": {
+      "adapter": "NVIDIA Turing",
+      "spawnedAt": 370.50227023610876,
+      "frames": [46, 142, 168, 170, 193],
+      "ageAtAcquisition": [0, 0, 0, 0, 0],
+      "bodyId": 1,
+      "hitsAt": [399.101816188857, 406.65181618885],
+      "raidEndedAt": 416.241816188841,
+      "gateUnchanged": true,
+      "centerHp": 560,
+      "menuExitDrainAcknowledged": true,
+      "sha256": "4d00d9596df8dcf5d46d1b70552e4cd48e20a99e6354d3018ecc350883e770e2"
+    },
+    "regression": {"exteriorAndResidencyTestsPassed": 109, "focusedEnclosureTestsPassed": 1, "failed": 0, "webGpuWorkerBuild": "passed"}
+  },
+  "raidDrawRecovery": {
+    "scope": "Ordinary Continue with the default camera in Gran Río 712. Device loss during the acquired center approach, Strike27 and Retreat26 on NVIDIA Turing. Each replacement submitted the existing assignment with the same actor, body, request, resource duration and geometry, with no reset of draw age. The original Draw reports the prepared reference and the execution epoch. The replacement uses the acquired reference at that epoch.",
+    "acquired": [
+      {"phase":"approach","lostFrame":46,"lostAge":3.7291691303253174,"replacementFrame":1,"replacementAge":3.8999998569488525,"executionEpoch":372.7518161888808,"preparedTicket":1,"acquiredTicket":2,"hitsAt":[398.4018161888575,405.501816188851],"raidEndedAt":414.9918161888424,"sha256":"08b59122719aed469d2fdb0cae51a8c001547c1bc0682e166202f9dc97ba1019"},
+      {"phase":"strike","lostFrame":143,"lostAge":0.18253900110721588,"replacementFrame":1,"replacementAge":0.29999998211860657,"executionEpoch":394.15181618886135,"preparedTicket":3,"acquiredTicket":4,"hitsAt":[398.7018161888572,406.70181618884993],"raidEndedAt":416.491816188841,"sha256":"fec9bcaa002dbf331e7320153f31537d8f69d990a0a40d68882f4308914067d2"},
+      {"phase":"retreat","lostFrame":208,"lostAge":0.18714886903762817,"replacementFrame":1,"replacementAge":0.29999998211860657,"executionEpoch":407.1518161888495,"preparedTicket":9,"acquiredTicket":10,"hitsAt":[398.7018161888572,405.8518161888507],"raidEndedAt":415.59181618884185,"sha256":"4984f6835d3a225fb3f36e0a28bc3bd61135f0020a9b728e7ff55921d938e673"}
+    ],
+    "outcome": {"worker":"home","bodyId":1,"gateUnchanged":true,"centerHp":560,"menuExitDrainAcknowledged":true,"unexpectedErrors":0},
+    "beforeReady": {
+      "baseline": "Retiring the unacquired first center approach faults production with Native resource preparer closed, in either retirement order. Protecting only the request leaves the browser on the ordinary recovery path with Recovery activation idle timeout.",
+      "ownership": "The first sheltered center request beside a settled closed gate uses the existing unacquired recovery proof. A successful replacement submission certifies the same pending request at the committed clock before resources can be reattached and a fresh preparation started.",
+      "held": {"actorId":11,"bodyId":1,"requestSequence":2,"preparedTicket":1,"preparedAt":370.5518161888828},
+      "replacement": {"frame":1,"clock":372.4018161888811,"worldBoundary":null,"activeMotionBindings":0,"gateOpen":0},
+      "retry": {"frame":4,"clock":372.50181618888104,"age":0,"actorId":11,"bodyId":1,"requestSequence":2,"preparedTicket":2},
+      "hitsAt": [399.85181618885616,407.65181618884907],
+      "raidEndedAt": 417.89181618883975,
+      "sha256": "5fea3d17163e708d00db165c18822dfbc51534e69b95ed3c04a0237570707ebd"
+    },
+    "deterministicDraw": "The Great River regression checks both the prepared and acquired attestation, assignment sequence, native pose and the exact submitted age after device replacement. It also checks that the first unacquired request survives both callback retirement orders using a replacement that submits the same stationary body before the request can acquire a fresh ticket.",
+    "regression": {"selectedTestsPassed":12,"failed":0,"webGpuWorkerPackagedBuild":"passed"}
+  },
+  "directGateAttack": {
+    "scope": "Gran Río 712, first nocturnal warthog, one sheltered worker, paid closed Palisade 5 in a sealed banana enclosure. The ordinary Game selector must choose the gate. The approach preserves its service point and admits only a certified continuous sweep. The same gate sweep can search for the exit.",
+    "fixture": {
+      "path": "tests/fixtures/gran-rio712-direct-palisade-before-night.json.gz",
+      "sha256": "ce7f3f1a0d55f2fc09075e54564c484bdcf6028247bcf2a39bc3084f01cdee0b"
+    },
+    "beforeNight": {
+      "viewCommandAt": 368.24999999997857,
+      "view": {
+        "bounds": [
+          24,
+          -72,
+          168,
+          72
+        ],
+        "eye": {
+          "x": 99.70247532024266,
+          "z": 30.57367599590944
+        },
+        "target": {
+          "x": 83,
+          "z": 0
+        }
+      },
+      "frames": [
+        {
+          "sequence": 46,
+          "clock": 373.8518161888798,
+          "age": 0,
+          "actor": 22,
+          "body": 1,
+          "kind": 26,
+          "purpose": "gate",
+          "ticket": 1,
+          "target": 5
+        },
+        {
+          "sequence": 103,
+          "clock": 390.65181618886453,
+          "age": 0,
+          "actor": 22,
+          "body": 1,
+          "kind": 27,
+          "purpose": "gate",
+          "ticket": 3,
+          "target": 5
+        },
+        {
+          "sequence": 126,
+          "clock": 397.90181618885794,
+          "age": 0,
+          "actor": 22,
+          "body": 1,
+          "kind": 26,
+          "purpose": "gate",
+          "ticket": 5,
+          "target": 5
+        },
+        {
+          "sequence": 129,
+          "clock": 399.1518161888568,
+          "age": 0,
+          "actor": 22,
+          "body": 1,
+          "kind": 27,
+          "purpose": "gate",
+          "ticket": 7,
+          "target": 5
+        },
+        {
+          "sequence": 153,
+          "clock": 405.9518161888506,
+          "age": 0,
+          "actor": 22,
+          "body": 1,
+          "kind": 26,
+          "purpose": "retreat",
+          "ticket": 9,
+          "target": null
+        }
+      ],
+      "hits": [
+        {
+          "at": 395.2018161888604,
+          "id": "structure-5",
+          "before": 120,
+          "after": 100
+        },
+        {
+          "at": 403.70181618885266,
+          "id": "structure-5",
+          "before": 100,
+          "after": 80
+        }
+      ],
+      "raidEndedAt": 414.8718161888425,
+      "menuExitDrainAcknowledged": true,
+      "sha256": "4c0f25884ae87b5138e1ca4b1a1696b1ffe874f2652bb23973a2b5a9cae30e53"
+    },
+    "savedApproach": {
+      "frames": [
+        {
+          "sequence": 39,
+          "clock": 379.6018161888746,
+          "age": 0,
+          "actor": 22,
+          "body": 1,
+          "kind": 26,
+          "purpose": "gate",
+          "ticket": 1,
+          "target": 5
+        },
+        {
+          "sequence": 100,
+          "clock": 389.1518161888659,
+          "age": 0,
+          "actor": 22,
+          "body": 1,
+          "kind": 27,
+          "purpose": "gate",
+          "ticket": 3,
+          "target": 5
+        },
+        {
+          "sequence": 128,
+          "clock": 395.2018161888604,
+          "age": 0,
+          "actor": 22,
+          "body": 1,
+          "kind": 26,
+          "purpose": "gate",
+          "ticket": 5,
+          "target": 5
+        },
+        {
+          "sequence": 131,
+          "clock": 396.3018161888594,
+          "age": 0,
+          "actor": 22,
+          "body": 1,
+          "kind": 27,
+          "purpose": "gate",
+          "ticket": 7,
+          "target": 5
+        },
+        {
+          "sequence": 157,
+          "clock": 402.50181618885375,
+          "age": 0,
+          "actor": 22,
+          "body": 1,
+          "kind": 26,
+          "purpose": "retreat",
+          "ticket": 9,
+          "target": null
+        }
+      ],
+      "hits": [
+        {
+          "at": 393.70181618886176,
+          "id": "structure-5",
+          "before": 120,
+          "after": 100
+        },
+        {
+          "at": 400.85181618885525,
+          "id": "structure-5",
+          "before": 100,
+          "after": 80
+        }
+      ],
+      "raidEndedAt": 411.42181618884564,
+      "menuExitDrainAcknowledged": true,
+      "sha256": "da32713b93c18c05edd8fdb54f125d58c177d34532310295f6ce7754ee45f67e"
+    },
+    "deterministic": {
+      "lostBeforeReady": "Both orders of retirement and authority hold preserve request, pose and body through the replacement submission and a fresh ticket.",
+      "lostDuringApproach": "The replacement submits the acquired ticket, original pose and age at the held clock before production resumes.",
+      "savedPhases": [
+        "approach",
+        "strike",
+        "retreat"
+      ],
+      "gateHp": [
+        120,
+        100,
+        80
+      ],
+      "bodyId": 1,
+      "centerHp": 600
+    },
+    "regression": {
+      "installedBinaryTestsPassed": 38,
+      "closedGateFootprintFollowup": "passed",
+      "webGpuWorkerPackagedBuild": "passed",
+      "neighboringSabanaWave": "The wider prototype run reported one mismatch in the saved wave. In isolated controls the installed candidate and the original standalone WASM both passed that case."
+    },
+    "binaries": {
+      "standaloneSha256": "6753e92dabe39990cfec5e23e12ce0a8e9ac6aa441f8fcd840393b3bbfe04aa3",
+      "pthreadSha256": "74c6990059f3f612ee49db784d9a9a573ccb18435b0bb4c409ef6a14d37124fc"
+    },
+    "limits": "In this new fixture the default opening view changes the spawn and selects fixed segment 6. That preimage stopped with an unsupported mover; see solidWallAttack for the subsequent qualification. The pre-night direct-gate run restored the saved navigation view via the authority before the spawn. The run from the acquired approach used the ordinary Continue camera. Device replacement for the gate was verified on deterministic Draw. Integrated cadence is open."
+  },
+  "solidWallAttack": {
+    "scope": "Gran Río 712, first nocturnal warthog, same paid Palisade enclosure and the ordinary initial Continue camera. The selector chooses the rigid part 6. Every one of the original 12 segments passes the animal sweep, with the original service point. Route26 and Strike27 attest the solid target; WASM retains the actual barrier registry ID and footprint without a gate motor.",
+    "originalFailure": {
+      "at": 370.50227023610876,
+      "actorId": 22,
+      "targetId": 6,
+      "barrierId": 4,
+      "error": "Native task game cohort contains an unsupported mover",
+      "origin": [
+        94.03049078124027,
+        20.191177939522696
+      ],
+      "service": [
+        90.18308767769352,
+        14.01902596587275
+      ]
+    },
+    "nativeNegative": {
+      "foreignBarrierId": 5,
+      "status": -2,
+      "intentSequenceUnchanged": true
+    },
+    "defaultContinue": {
+      "frames": [
+        {"sequence":46,"clock":373.4518161888802,"age":0,"actor":22,"body":1,"kind":26,"purpose":"wall","ticket":1,"target":6},
+        {"sequence":66,"clock":383.1018161888714,"age":0,"actor":22,"body":1,"kind":27,"purpose":"wall","ticket":3,"target":6},
+        {"sequence":93,"clock":390.5518161888646,"age":0,"actor":22,"body":1,"kind":26,"purpose":"wall","ticket":5,"target":6},
+        {"sequence":97,"clock":392.4518161888629,"age":0,"actor":22,"body":1,"kind":27,"purpose":"wall","ticket":7,"target":6},
+        {"sequence":121,"clock":399.95181618885607,"age":0,"actor":22,"body":1,"kind":26,"purpose":"retreat","ticket":9,"target":null}
+      ],
+      "hits": [
+        {"at":387.65181618886726,"id":"structure-6","before":200,"after":180},
+        {"at":397.00181618885875,"id":"structure-6","before":180,"after":160}
+      ],
+      "raidEndedAt": 403.82181618885255,
+      "menuExitDrainAcknowledged": true,
+      "sha256": "b1b61a6d0b311242037c75aea96a1443bce184ab2092cf32a285cb720710f145"
+    },
+    "savedStrike": {
+      "frames": [
+        {"sequence":28,"clock":382.80181618887167,"age":0,"actor":22,"body":1,"kind":27,"purpose":"wall","ticket":1,"target":6},
+        {"sequence":49,"clock":388.55181618886644,"age":0,"actor":22,"body":1,"kind":26,"purpose":"wall","ticket":3,"target":6},
+        {"sequence":53,"clock":390.20181618886494,"age":0,"actor":22,"body":1,"kind":27,"purpose":"wall","ticket":5,"target":6},
+        {"sequence":85,"clock":396.55181618885916,"age":0,"actor":22,"body":1,"kind":26,"purpose":"retreat","ticket":7,"target":null}
+      ],
+      "hits": [
+        {"at":385.751816188869,"id":"structure-6","before":200,"after":180},
+        {"at":394.6518161888609,"id":"structure-6","before":180,"after":160}
+      ],
+      "raidEndedAt": 400.42181618885564,
+      "menuExitDrainAcknowledged": true,
+      "sha256": "26b08a62a940750e20205d49f53e39106d9e48d6f2a38aae9608fbae8c8284d8",
+      "savedAt": 382.80181618887167,
+      "attackId": "attack-28",
+      "saveSha256": "b8b1d17c6f41e40600ab5e207c93c13044909844f7dec24759bbd0e6c4640a33"
+    },
+    "deterministic": {
+      "recapturedPhases": [
+        "approach",
+        "strike",
+        "retreat"
+      ],
+      "lostBeforeReady": "Both callback retirement orders pass with the same pending request, body, pose and a fresh ticket.",
+      "lostDuringApproach": "The replacement first submits the original world, age and pose before resuming the same attack.",
+      "gateHp": 120,
+      "solidHp": 160,
+      "centerHp": 600
+    },
+    "regression": {"nativeTestsPassed": 63, "startupAndRosterTestsPassed": 34, "failed": 0, "webGpuWorkerPackagedBuild": "passed"},
+    "binaries": {
+      "standaloneSha256": "42d611f07918fc3cdfb075ee775a577024a48e692240c4c2b038097abdca5191",
+      "pthreadSha256": "da77538f4d1957bd54dd7825a8714c689bdaf7227d207ae9ab53fc4ca0ec58ea"
+    },
+    "limits": "This qualification covers the surviving fixed Palisade piece with the civil worker sheltered. See solidWallRuin for the terminal hit."
+  },
+  "solidWallRuin": {
+    "base": "66b774a82765f687c2c3676c66c003895f2ce5c5",
+    "fixture": "The real Gran Río 712 paid-enclosure checkpoint starts before the raid. The test applies 120 prior damage to structure-6 using hitStructure, leaving 80 of 200 HP. The browser uses its ordinary initial camera and public Continue. The two raid hits deal 20 each.",
+    "source": {"wallId": "structure-6", "proxy": 4, "actor": "animal-22", "body": 1, "protectedGate": "structure-5", "wallHpAtCollapse": 40},
+    "deterministicHost": {
+      "test": "tests/native-great-river-palisade-attack.test.js",
+      "savedCollapse": "Restores the live Retreat from a saved collapsing wall, spends the same wall substep, and emits no extra hit.",
+      "retreatPending": "Consumes the new Retreat publication before retrying the same unspent 20 ms substep. The admitted wall-removal packet then keeps that exact route.",
+      "lossBeforeReady": {"cancelledTicket": 11, "replacementSourceTicket": 10, "newRemovalTicket": 12, "cut": 398.34181618885754, "ruined": 398.3618161888575},
+      "lossAfterFirstSubmit": {"removalTicket": 11, "replacementWallHp": 0, "body": 1, "newHits": 0}
+    },
+    "nvidia": {
+      "adapterVendor": "nvidia",
+      "ordinaryContinue": {"strikeTimes": [386.3018161888685, 395.0518161888605], "ruined": 396.45181618885925, "firstRemovalFrame": 125, "removalTicket": 11, "acquiredRetreatTicket": 10, "drawUniformTicket": 9, "firstRemovalRetreatAge": 0.00999999977648258, "raidEnded": 400.32181618885573, "drained": true},
+      "lossBeforeReady": {"lostPacket": 135, "cancelledTicket": 11, "replacementFrame": 1, "replacementSourceTicket": 10, "replacementClock": 395.4918161888601, "retryFrame": 4, "newRemovalTicket": 12, "ruined": 395.5018161888601, "body": 1, "raidEnded": 399.3718161888566, "drained": true},
+      "lossAfterGoBeforeSubmit": {"lostPreparedFrame": 117, "oldRemovalFrameSubmitted": false, "ruined": 397.851816188858, "retainedRemovalTicket": 11, "replacementFrame": 1, "replacementClock": 398.0518161888578, "replacementRetreatAge": 0.209999993443489, "body": 1, "raidEnded": 401.72181618885446, "drained": true}
+    },
+    "packagedWebGpuWorkerBuild": "passed",
+    "binaries": {
+      "standaloneSha256": "6464d8dfa9a24ef19aa7656892212d2676aed35a58fc641432d0647b8c1ba7ff",
+      "pthreadSha256": "7f7c9cb35a1d613ca7f8e83043d4f9a5ea8459d8350deecca3a72cf91e633ac0"
+    },
+    "limits": "The fatal second hit exhausts the attack budget. See solidWallRuinGateSuccessor for the earlier collapse with a live approach. The integrated cadence campaign remains open. The drain receipt is for the renderer that reaches the menu."
+  },
+  "solidWallRuinGateSuccessor": {
+    "base": "07833db983f15264752a2fe0c1b9e489660739b0",
+    "fixture": "The real Gran Río 712 paid-enclosure checkpoint starts before the raid. Applying 140 earlier damage with hitStructure leaves the fixed piece at 60 of 200 HP. Public Continue uses the ordinary initial camera.",
+    "facts": {"actor": "animal-22", "body": 1, "wallId": "structure-6", "proxy": 4, "wallHpAtCollapse": 40, "successor": "structure-5", "gateOpening": 0, "gateHpAfterStrike": 100, "centerHp": 600},
+    "deterministicHost": {
+      "test": "tests/native-great-river-palisade-attack.test.js",
+      "savedApproach": "Before and after the wall removal, Continue places the same body at its saved pose and phase on the remaining Palisade approach. The solid-wall hit does not replay.",
+      "foreignWall": "Changing only the struck wall in the direct intent handoff rejects the successor before READY, with no acquired wall removal.",
+      "lossBeforeApproachReady": {"priorStrikeTarget": "structure-6", "pendingApproachTarget": "structure-5", "body": 1, "cancelledBeforeGo": true, "replacementSubmitsStationaryBody": true, "retryKeepsRequestAndTime": true, "retryUsesNewTicket": true, "replayedHits": 0},
+      "lossBeforeWallReady": {"replacementSourceTicket": 6, "cancelledTicket": 7, "retryTicket": 8, "ruined": 385.56181618886916},
+      "lossAfterFirstSubmit": {"replacementSourceTicket": 7, "ruined": 385.56181618886916, "body": 1, "gateTarget": 5}
+    },
+    "nvidia": {
+      "adapterVendor": "nvidia",
+      "ordinaryContinue": {"strikeTimes": [386.5018161888683, 396.4018161888593], "ruined": 387.90181618886703, "removalTicket": 7, "firstRemovalFrame": 96, "approachTicket": 6, "firstRemovalApproachAge": 0.00999999977648258, "raidEnded": 403.7418161888526, "drained": true},
+      "lossBeforeApproachReady": {
+        "build": "66f4a7c049f6229d2aefb29f728b07494d13e964",
+        "adapterArchitecture": "turing",
+        "rawReceiptSha256": "7e71d988bcf1f5ced4333a5528e34a2372681c1e8237da002bda4bc8c8b4bec4",
+        "standaloneSha256": "e0fac45a297cc1d89e8844abf92d50b7e33f866c703cbb6db54a36404cef38ec",
+        "lostPreparedFrame": 80,
+        "cancelledApproachTicket": 5,
+        "replacementFrame": 1,
+        "replacementClock": 387.67181618886724,
+        "previousStrikeTicket": 4,
+        "previousAttackId": 29,
+        "stationaryPose": {"actor": 22, "body": 1, "x": 90.18309020996094, "z": 14.019025802612305, "yaw": -2.584180676724675, "phase": 6.918446820788567, "activeBindings": 0},
+        "retriedApproach": {"target": 5, "request": 6, "preparedTicket": 6, "acquiredTicket": 7, "effectiveTime": 387.67181618886724, "firstFrame": 2, "firstDrawClock": 387.7218161888672, "firstDrawAge": 0},
+        "strikeTimes": [387.65181618886726, 396.0518161888596],
+        "ruined": 389.051816188866,
+        "removalTicket": 8,
+        "firstRemovalFrame": 8,
+        "raidEnded": 402.29181618885394,
+        "drained": true
+      },
+      "lossBeforeWallReady": {"lostPreparedFrame": 85, "cancelledRemovalTicket": 7, "replacementFrame": 1, "replacementClock": 388.54181618886645, "retainedApproachTicket": 6, "replacementApproachAge": 0, "body": 1, "gateTarget": 5, "retryRemovalTicket": 8, "firstRemovalFrame": 4, "ruined": 388.55181618886644, "strikeTimes": [387.1518161888677, 397.5018161888583], "raidEnded": 403.8918161888525, "drained": true},
+      "lossAfterGoBeforeSubmit": {"lostPreparedFrame": 97, "oldRemovalFrameSubmitted": false, "ruined": 387.75181618886717, "removalTicket": 7, "replacementFrame": 1, "replacementClock": 387.8518161888671, "body": 1, "gateTarget": 5, "raidEnded": 403.84181618885253, "drained": true}
+    },
+    "validation": {"focusedTestsPassed": 33, "packagedWebGpuWorkerBuild": "passed"},
+    "pendingApproachValidation": {
+      "focusedTestsPassed": 34,
+      "desertSuccessorRecoveryRegressionPassed": true,
+      "packagedWebGpuWorkerBuild": "passed",
+      "discardedPhysicalAttempts": {
+        "sha256": "67d2bca9fd62cac35471244917e17c4aae04f617e3c0bfa368d4c3bf360df6a8",
+        "reason": "The harness served an older standalone WASM that lacked nav_animal_plan_sheltered_wall_birth and nav_animal_plan_palisade_after_wall. Neither attempt exercised the product birth or reached the device-loss injection."
+      }
+    },
+    "binaries": {
+      "standaloneSha256": "e0fac45a297cc1d89e8844abf92d50b7e33f866c703cbb6db54a36404cef38ec",
+      "pthreadSha256": "73bf9e30f1165c83b96e2065a876244b3fd618db98afc1b94eb0ccce50970087"
+    },
+    "limits": "This scope retains the approach to a closed Palisade gate, including NVIDIA loss before READY of the approach itself. Distinct successor target types and integrated cadence remain open. The drain receipt is for the Draw that reaches the menu."
+  },
+  "solidWallRuinNeighborWallReference": {
+    "base": "9c41d51331741101705791fe990a7fdcbef7ac8e",
+    "fixture": "Gran Río seed 712, paid enclosure, civil worker already in refuge, fixed wall structure-6 at 60 HP from 140 points of earlier damage. The neighboring structure-7 starts at 200 HP. The raid view eye is (96.38261212717717, 14.862896509547884) and looks at the settlement center (83, 0).",
+    "ordinaryGame": {
+      "firstHit": {"wall": "structure-6", "beforeHp": 60, "afterHp": 40, "at": 382.80181618887167},
+      "ruin": {"wall": "structure-6", "at": 384.2018161888704, "animalStatus": "attacking", "target": "structure-7", "attackId": "attack-31", "strikeRemaining": 3.741666824370634},
+      "secondHit": {"wall": "structure-7", "beforeHp": 200, "afterHp": 180, "at": 387.941816188867},
+      "centerToFootprintMetres": {"bodyRadius": 1.1, "oldWallAlongApproach": 1.4586060463376727, "oldWallAtRuin": 1.4586060463376727, "newWallAlongApproach": 1.5517168720454895},
+      "raidEnded": 392.4418161888629
+    },
+    "headingSweep": {
+      "fixtureDifference": "Set each fixed piece to 60 HP using the ordinary damage rule. Retained the paid gate and refuge. Sampled 15 initial eye bearings at radius 20 m.",
+      "ordinaryRaidsCompleted": 15,
+      "fixedWallSuccessorsWalkingAtFirstRuin": [0, 135, 335],
+      "fixedWallSuccessorsAttackingAtFirstRuin": [25, 48, 110, 160]
+    },
+    "nativeBaseline": "The installed authority refuses the birth for the fixed-wall successor because the forecast currently admits a closed gate. A private control admitting only that birth acquired the first Route26 and Strike27. Game then selected structure-7 at 385.78181618886896 and the remaining native case stopped with Native center strike lost its successor.",
+    "deterministicPrototype": {
+      "wasmSha256": "a6f6f1842e0f480647a0a7321a4703c36a1e70c86439a1ad6ce53fb2ad3a2d77",
+      "declaration": {"priorAttack": 28, "priorTicket": 4, "target": 7, "request": 6, "body": 1, "accepted": 1, "wrongAttack": -2, "wrongProxy": -2, "rejectedRequestsPreservedWorld": true},
+      "adjacentStrike": {"target": 7, "attack": 31, "body": 1, "routeTicket": 6, "strikeTicket": 8, "strikeStart": 387.94852350580607, "strikeEnd": 392.4901903301767},
+      "oldWallRemovalCut": {"oldProxy": 4, "at": 388.74852350580534, "end": 388.7685235058053, "existingNativeStageResult": -2, "pendingTicket": false, "unchangedStrikeClockWorldAndProxy": true},
+      "control": "The isolated declaration certifies the corridor with the two current wall identities. The Host then admits the neighboring Route26 and Strike27 at a published approach endpoint. The old wall removal was only staged for the rejection control. The experiment stops before mutating the wall."
+    },
+    "isolatedNativeRemoval": {
+      "wasmSha256": "3556924704e93b24581510048297b0c82c5dc71e1d20e7015bd2769c2546f6b4",
+      "stageCancel": {"stageResult": 1, "wrongEntity": -2, "wrongProxy": -2, "ticket": 9, "cancelResult": 1, "unchanged": true},
+      "consume": {"at": 387.1485235058068, "end": 387.1685235058068, "result": 1, "removedProxy": 4, "neighborProxyPresent": true, "retainedStrikeTicket": 8, "retainedStrikeEnd": 390.89019033017814, "retainedAttack": 31, "body": 1},
+      "scope": "The separate consume run calls WASM at the exact Game callback and stops before JS mirror adoption or graphical release. It proves removal of the authorized proxy while the native strike remains on the same body, with its ticket, clock and position intact."
+    },
+    "integrated": {
+      "wasmSha256": "d7c5958786bd992947eb36c7da9da2eb3210ff462b1068cc5d614a20248f610e",
+      "tests": {"passed": 35, "failed": 0, "skipped": 0},
+      "hostDeterministic": {
+        "walking": {"from": 9, "to": 8, "body": 1, "ruinAt": 393.5618161888619, "secondHitAt": 399.7218161888563, "raidEndedAt": 406.92181618884973},
+        "beforeReady": {"target": 7, "body": 1, "strikeTicket": 8, "replacementClock": 385.54852350580825, "clipAge": 0.7999999523162842, "cancelledBeforeCommit": true},
+        "afterSubmit": {"target": 7, "body": 1, "strikeTicket": 8, "worldTicket": 9, "replacementClock": 385.56852350580823, "clipAge": 0.8199999928474426},
+        "reload": "The focused test saves during the same neighboring strike before and after the first wall ruins. Reload restores attack, position, phase and body at the saved clock. The remaining hit and RaidEnded follow once on each reload."
+      },
+      "nvidiaWalkingAfterGoBeforeSubmit": {
+        "entry": "Continue, seed 712, wall 9 prepared at 60 HP. Navigation view pinned to the established zero degree reference. The harness destroys Draw at the removal GO before the first submit.",
+        "saveSha256": "e56021043f622b03e19702e2a8ac73776be08c61a200881261501138d1c7b3e4",
+        "backend": "WebGPU", "vendor": "nvidia", "architecture": "turing",
+        "preparedAt": 395.8418161888598, "ruinAt": 395.8518161888598, "removedProxy": 7, "ruinTicket": 7,
+        "retainedRoute": {"actor": 22, "body": 1, "target": 8, "request": 6, "ticket": 6, "epoch": 394.47181618886106, "arrival": 396.9188554505406},
+        "replacementFrame": {"sequence": 1, "presentationClock": 395.8518161888598, "routeAge": 1.3799999952316284, "sameAcquiredRuinProof": true},
+        "wallHp": [[9, 60, 40], [8, 200, 180]], "secondHitAt": 403.15181618885316, "raidEndedAt": 411.4718161888456, "crashesOrValidationErrors": 0, "disposed": true
+      },
+      "nvidiaAfterGoBeforeSubmit": {
+        "entry": "Continue, seed 712, first wall prepared at 60 HP. The harness pins the navigation view to the established 48 degree reference and destroys the first Draw device at the wall removal GO.",
+        "backend": "WebGPU", "vendor": "nvidia", "architecture": "turing",
+        "preparedAt": 388.6918161888663, "ruinAt": 388.7018161888663, "removedProxy": 4, "ruinTicket": 9,
+        "retainedStrike": {"attack": 32, "actor": 22, "body": 1, "target": 7, "ticket": 8, "epoch": 387.8885235058061},
+        "replacementFrame": {"sequence": 1, "presentationClock": 388.85181618886617, "clipAge": 0.96329265832901, "sameAcquiredRuinProof": true},
+        "wallHp": [[6, 60, 40], [7, 200, 180]], "raidEndedAt": 399.30181618885666, "crashesOrValidationErrors": 0, "disposed": true
+      }
+    },
+    "limits": "Hardware covered the zero degree moving approach and the 48 degree strike from Continue, both with loss after GO before submit. Disk reloads and the other loss cuts used the deterministic Host. The 150 ms between the 48 degree ruin cut and the replacement presentation clock does not measure a wall-time stall. Cadence and cleanup of the lost device by resource identity remain open."
+  },
+  "damagedStandingEnclosure": {
+    "saveSha256": "6c04fd07394959a307433ed243512d2dd39bf842ec8d221e28a69c03e0bf11ee",
+    "fixture": "Gran Río seed 712 with an inactive worker in refuge. Paid closed Palisade gate at 120 HP. Every fixed Palisade piece stands intact at 60 HP.",
+    "bearingSweep": {
+      "compared": 15, "matchingGameBefore": 8, "matchingGameAfterCenterAdmission": 14, "matchingGameAfterGateAlternative": 15,
+      "reference": "The same selected targets and HP after impact, the same ruined entities, and exactly one RaidEnded. Compared against the previously recorded ordinary Game sweep. Wall-time and precise event time are outside this comparison.",
+      "centerBearingsRecovered": [185, 210, 235, 260, 285, 310],
+      "consecutiveRuinBearingsVerifiedWithHost": [0, 25, 48, 110, 135, 160, 335],
+      "gateAlternative": {
+        "bearing": 85, "target": 5, "jsAdmissionPassed": true, "nativeBirthResult": -6,
+        "stage": "swept corridor certification at birth",
+        "preferredPoint": {"x": 86.16217573979411, "z": 15.275054893670994, "nativePoseClear": false},
+        "firstAlternative": {"x": 87.86982891764548, "z": 14.847584568127317, "nativePoseClear": true, "nativeDirectSweepClear": true},
+        "acceptance": "After the preferred route fails swept clearance, the ordinary birth submits the other service points of the same target to the existing native declaration until one is certified. The focused test asserts the route ticket, strike pose, continuous gate clearance and same body all the way through retreat."
+      }
+    },
+    "nvidiaCenter": {
+      "entry": "Continue with the navigation view pinned to the 185 degree bearing, on the ordinary WebGPU Worker profile.",
+      "wasmSha256": "d7c5958786bd992947eb36c7da9da2eb3210ff462b1068cc5d614a20248f610e",
+      "backend": "WebGPU", "vendor": "nvidia", "architecture": "turing",
+      "programs": [26, 27, 26, 27, 26], "tickets": [1, 3, 5, 7, 9], "firstDrawAges": [0, 0, 0, 0, 0], "body": 1,
+      "centerHp": [600, 580, 560], "impactTimes": [415.8518161888416, 424.1018161888341], "raidEndedAt": 440.4018161888193,
+      "fixedWallsAndGateUnchanged": true, "crashesOrValidationErrors": 0, "disposed": true
+    },
+    "nvidiaGate": {
+      "entry": "Continue with the navigation view pinned to the 85 degree bearing. No graphics loss injected.",
+      "wasmSha256": "d7c5958786bd992947eb36c7da9da2eb3210ff462b1068cc5d614a20248f610e",
+      "backend": "WebGPU", "vendor": "nvidia", "architecture": "turing",
+      "programs": [26, 27, 26, 27, 26], "tickets": [1, 3, 5, 7, 9], "firstDrawAges": [0, 0, 0, 0, 0], "body": 1,
+      "target": 5, "strikePose": [87.86982727050781, 14.84758472442627], "gateHp": [120, 100, 80], "gateOpening": 0,
+      "impactTimes": [385.5018161888692, 393.25181618886216], "raidEndedAt": 399.64181618885635,
+      "fixedWallsAndCenterUnchanged": true, "crashesOrValidationErrors": 0, "disposed": true
+    }
+  },
+  "damagedClosedGate": {
+    "reference": "Gran Río seed 712 with a paid closed Palisade gate, one civil worker in refuge and the 85 degree navigation view. Gate damage in each save was applied through the ordinary hit rule before the raid.",
+    "ordinaryGame": [
+      {"initialGateHp": 80, "hits": [[5, 60], [5, 40]], "ruins": []},
+      {"initialGateHp": 60, "hits": [[5, 40], [5, 20]], "ruins": [5]},
+      {"initialGateHp": 40, "hits": [[5, 20], [16, 40]], "ruins": [5, 16]}
+    ],
+    "nvidiaStandingGate": {
+      "saveSha256": "193598aedb428c021d404011ae5b4cfd2feb4b200ad62d39a550b137814bd62f",
+      "wasmSha256": "d7c5958786bd992947eb36c7da9da2eb3210ff462b1068cc5d614a20248f610e",
+      "entry": "Continue, 85 degree navigation view in the harness, ordinary WebGPU Worker admission, NVIDIA Turing.",
+      "programs": [26, 27, 26, 27, 26], "tickets": [1, 3, 5, 7, 9], "firstDrawAges": [0, 0, 0, 0, 0], "body": 1,
+      "gateHp": [80, 60, 40], "gateOpening": 0, "impactTimes": [385.0518161888696, 392.1018161888632],
+      "raidEndedAt": 398.2918161888576, "fixedWallsAndCenterUnchanged": true, "errors": [], "disposed": true
+    },
+    "terminalGateRuin": {
+      "saveSha256": "d4798182583e5ffd17a7b335ad406572965ce975b59c7ae93024015cf199d4cc",
+      "standaloneSha256": "074faf196ab1355a18405109240a8c76ea069515a6ec68b66c391808f9feebc6",
+      "pthreadSha256": "a83173347fdbb5ef6d678933e6f43329cd4a9428f69db9aae42cd53400d0ade0",
+      "entry": "Continue, seed 712, gate at 60 HP, 85 degree navigation view, ordinary WebGPU Worker on NVIDIA Turing.",
+      "validation": {"testsPassed": 132, "diskReloads": ["collapsing", "ruined"]},
+      "both": {"hpAtImpacts": [40,20], "body": 1, "removedGateProxies": [1,2,3], "drawErrors": 0, "disposed": true},
+      "ordinary": {"retreatTicket": 10, "ruinTicket": 11, "ruinAt": 393.80181618886166, "firstRuinFrame": 135,
+        "clock": 393.80181618886166, "routeAge": 0.009999999776482582, "raidEndedAt": 398.1418161888577},
+      "lossAfterGoBeforeSubmit": {"retreatTicket": 10, "ruinTicket": 11, "ruinAt": 393.3018161888621,
+        "replacementFrame": 1, "clock": 393.451816188862, "routeAge": 0.1599999964237213, "raidEndedAt": 397.6418161888582},
+      "lossBeforeReady": {"retreatTicket": 10, "cancelledRuinTicket": 11, "retryRuinTicket": 12, "replacementFrame": 1,
+        "clock": 393.8918161888616, "routeAge": 0, "firstRuinFrame": 4, "ruinAt": 393.9018161888616, "raidEndedAt": 398.2418161888576},
+      "scope": "The frame proof checks the prepared template identity and the acquired route clock separately. The deterministic Host restores both disk cuts at the saved clock and emits the ruin only when still due. Physical reload remains untested."
+    },
+    "firstHitGateRuin": {
+      "saveSha256": "3078c21dac5a29935ec172926dcede92df440f532df7a3976aa43eddc0abdebd",
+      "standaloneSha256": "9b4bb7e5a6ef4a3a0aefd82a946ab8764145098450d523b214f04997cc1dec77",
+      "pthreadSha256": "c0ecc372fa68110544c1864978c88521a27eb8cf0711bf1550a49d3560a7fca0",
+      "entry": "Continue, Gran Río seed 712, one sheltered worker, closed Palisade at 40 HP, fixed Palisade walls at 60 HP. The harness fixes the navigation view at 85 degrees and samples first submits on NVIDIA Turing.",
+      "validation": {
+        "testsPassed": 42,
+        "workerBuild": true,
+        "diskReloads": [
+          "wall approach while the gate is collapsing",
+          "wall approach after the gate is ruined"
+        ]
+      },
+      "ordinaryGameAtCertifiedGatePose": {
+        "point": [
+          87.86982891764548,
+          14.847584568127317
+        ],
+        "hits": [
+          [
+            5,
+            20
+          ],
+          [
+            6,
+            40
+          ]
+        ],
+        "ruins": [
+          5,
+          6
+        ]
+      },
+      "body": 1,
+      "removedGateProxies": [
+        1,
+        2,
+        3
+      ],
+      "disposed": true,
+      "ordinary": {
+        "programs": [
+          {
+            "kind": 26,
+            "purpose": "gate",
+            "target": 5,
+            "ticket": 1,
+            "age": 0
+          },
+          {
+            "kind": 27,
+            "purpose": "gate",
+            "target": 5,
+            "ticket": 3,
+            "age": 0
+          },
+          {
+            "kind": 26,
+            "purpose": "wall",
+            "target": 6,
+            "ticket": 5,
+            "age": 0
+          },
+          {
+            "kind": 27,
+            "purpose": "wall",
+            "target": 6,
+            "ticket": 8,
+            "age": 0
+          },
+          {
+            "kind": 26,
+            "purpose": "retreat",
+            "target": null,
+            "ticket": 10,
+            "age": 0
+          }
+        ],
+        "firstGateRuin": {
+          "sequence": 93,
+          "ticket": 7,
+          "clock": 388.4018161888666,
+          "routeEpoch": 387.02181618886783,
+          "routeAge": 1.3799999952316284
+        },
+        "events": [
+          {
+            "type": "StructureHit",
+            "id": "structure-5",
+            "time": 387.00181618886785,
+            "hp": 20
+          },
+          {
+            "type": "StructureRuined",
+            "id": "structure-5",
+            "time": 388.4018161888666
+          },
+          {
+            "type": "StructureHit",
+            "id": "structure-6",
+            "time": 393.8418161888616,
+            "hp": 40
+          },
+          {
+            "type": "StructureRuined",
+            "id": "structure-6",
+            "time": 395.24181618886035
+          },
+          {
+            "type": "RaidEnded",
+            "time": 398.5918161888573
+          }
+        ]
+      },
+      "lossBeforeReady": {
+        "discardedRuinTicket": 7,
+        "replacement": {
+          "sequence": 1,
+          "ticket": 6,
+          "clock": 387.09181618886777,
+          "routeEpoch": 385.721816188869,
+          "routeAge": 1.369999885559082
+        },
+        "retriedGateRuin": {
+          "sequence": 4,
+          "ticket": 8,
+          "clock": 387.10181618886776,
+          "routeEpoch": 385.721816188869,
+          "routeAge": 1.3799999952316284
+        },
+        "events": [
+          {
+            "type": "StructureHit",
+            "id": "structure-5",
+            "time": 385.70181618886903,
+            "hp": 20
+          },
+          {
+            "type": "StructureRuined",
+            "id": "structure-5",
+            "time": 387.10181618886776
+          },
+          {
+            "type": "StructureHit",
+            "id": "structure-6",
+            "time": 392.5418161888628,
+            "hp": 40
+          },
+          {
+            "type": "StructureRuined",
+            "id": "structure-6",
+            "time": 393.94181618886154
+          },
+          {
+            "type": "RaidEnded",
+            "time": 397.2718161888585
+          }
+        ]
+      },
+      "lossAfterGoBeforeSubmit": {
+        "acquiredRuinTicket": 7,
+        "replacement": {
+          "sequence": 1,
+          "ticket": 7,
+          "clock": 388.45181618886653,
+          "routeEpoch": 386.9718161888679,
+          "routeAge": 1.4799998998641968
+        },
+        "events": [
+          {
+            "type": "StructureHit",
+            "id": "structure-5",
+            "time": 386.9518161888679,
+            "hp": 20
+          },
+          {
+            "type": "StructureRuined",
+            "id": "structure-5",
+            "time": 388.3518161888666
+          },
+          {
+            "type": "StructureHit",
+            "id": "structure-6",
+            "time": 393.7918161888617,
+            "hp": 40
+          },
+          {
+            "type": "StructureRuined",
+            "id": "structure-6",
+            "time": 395.1918161888604
+          },
+          {
+            "type": "RaidEnded",
+            "time": 398.4718161888574
+          }
+        ]
+      },
+      "scope": "The deterministic Host verifies reloads from both sides of the gate removal and draws each acquired program. The hardware runs verify the first gate ruin and the two Draw replacement cuts, with no cadence claim or physical disk reload. The gate service-point admission is limited to a route to an eligible fixed Palisade after the first hit."
+    },
+    "limits": "At the collision-certified attack pose, ordinary Game selects wall 6. At the rejected service point it selects wall 16. The same Game rules select the targets in both controls. Other first-hit successors and gate motion remain outside this qualification."
+  },
+  "saveSha256": "1a9449fccfd2205248755bc0f6d03c705e100e963406743949e081c56e2a985f",
+  "limitations": "The animal bypasses the closed Palisade and attacks the center. The directGateAttack entry qualifies a separate fixture. Cadence remains unverified. The replacement drain acknowledgements do not account for the lost device's resources by identity."
+}

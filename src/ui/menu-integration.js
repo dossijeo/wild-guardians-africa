@@ -9,27 +9,39 @@ window.addEventListener('wildguardians:action',event=>{
  if(!parent.__TAURI_INTERNALS__){state='end';$('#end').classList.add('visible');$('#panelstage').inert=true;$('#end-back').focus();}
 });
 let productionLabViewer=null;
+let cinematicGalleryTrigger=null;
 const nativeStartMenuMusic=startMenuMusic;
 startMenuMusic=async function(...args){
- if(productionLabViewer?.key==='sfx')return false;
+ if(cinematicGalleryTrigger)return false;
  const started=await nativeStartMenuMusic(...args);
- // A play promise started before entering the lab may settle afterwards.
- if(productionLabViewer?.key==='sfx'){menuMusic.pause();return false;}
+ // A play promise started before entering the gallery may settle afterwards.
+ if(cinematicGalleryTrigger){menuMusic.pause();return false;}
  return started;
 };
-function closeProductionLab({resumeMusic=true}={}){
+function openProductionCinematics(trigger){
+ if(cinematicGalleryTrigger)return;
+ cinematicGalleryTrigger=trigger;
+ menuMusic.pause();
+ sendProduction('open-cinematics');
+}
+function closeProductionCinematics(){
+ if(!cinematicGalleryTrigger)return;
+ const trigger=cinematicGalleryTrigger;
+ cinematicGalleryTrigger=null;
+ trigger.focus({preventScroll:true});
+ if(audioOn&&!document.hidden)startMenuMusic(true);
+}
+function closeProductionLab(){
  if(!productionLabViewer)return false;
- const {root,frame,inert,trigger,childDocument,childKeydown,key}=productionLabViewer;
+ const {root,frame,inert,trigger,childDocument,childKeydown}=productionLabViewer;
  childDocument?.removeEventListener('keydown',childKeydown);frame.onload=null;
  frame.src='about:blank';root.remove();productionLabViewer=null;
  for(const [element,value] of inert)if(element.isConnected)element.inert=value;
  lastFrame=performance.now();trigger?.focus({preventScroll:true});
- if(resumeMusic&&key==='sfx'&&audioOn&&!document.hidden)startMenuMusic(true);
- return key==='sfx';
 }
 function openProductionLab(key,title,trigger){
- if(!['crops','walls','destruction','sfx'].includes(key))return;
- const wasSfx=closeProductionLab({resumeMusic:false});
+ if(!['crops','walls','destruction'].includes(key))return;
+ closeProductionLab();
  const root=document.createElement('main');root.className='production-lab-viewer';
  const header=document.createElement('header');header.className='production-lab-header';
  const backButton=document.createElement('button');backButton.type='button';backButton.className='secondary';backButton.textContent='← Biblioteca';backButton.onclick=closeProductionLab;
@@ -40,8 +52,6 @@ function openProductionLab(key,title,trigger){
  const inert=Array.from(document.body.children,element=>[element,element.inert]);
  for(const [element] of inert)element.inert=true;
  productionLabViewer={root,frame,inert,trigger,key};
- if(key==='sfx')menuMusic.pause();
- else if(wasSfx&&audioOn&&!document.hidden)startMenuMusic(true);
  frame.onload=()=>{
   if(productionLabViewer?.frame!==frame)return;
   const viewer=productionLabViewer;
@@ -80,9 +90,10 @@ renderPanel=function(id){
   replace('<div class="sectionmark">Tu refugio</div><h1>Volver a casa.</h1><div id="production-saves" aria-live="polite">Consultando tus poblados…</div>');sendProduction('request-saves');
  }
  if(id==='library'){
-  replace('<div class="sectionmark">El mundo que te rodea</div><h1>Pequeños descubrimientos.</h1><div id="production-library">'+[['crops','Cultivos'],['walls','Bastión'],['destruction','Destrucción'],['sfx','Sonidos']].map(([key,title])=>`<button class="secondary" data-production-lab="${key}">${title} →</button>`).join('')+'</div>');
+  replace('<div class="sectionmark">El mundo que te rodea</div><h1>Pequeños descubrimientos.</h1><div id="production-library">'+[['crops','Cultivos'],['walls','Bastión'],['destruction','Destrucción']].map(([key,title])=>`<button class="secondary" data-production-lab="${key}">${title} →</button>`).join('')+'<button class="secondary" id="production-cinematics">Cinemáticas →</button></div>');
   panel.insertAdjacentHTML('beforeend','<p class="fineprint">Ga Maamli · Banga · SIL OFL 1.1<br><a style="color:inherit;text-underline-offset:3px" href="../licenses/ga.txt" target="_blank" rel="noopener">Ga Maamli</a> · <a style="color:inherit;text-underline-offset:3px" href="../licenses/banga.txt" target="_blank" rel="noopener">Banga</a> · <a style="color:inherit;text-underline-offset:3px" href="../licenses/bangaAuthors.txt" target="_blank" rel="noopener">David Sargent</a></p>');
   $$('[data-production-lab]').forEach(button=>button.onclick=()=>openProductionLab(button.dataset.productionLab,button.textContent.replace(/\s*→\s*$/,''),button));
+  const gallery=$('#production-cinematics');gallery.onclick=()=>openProductionCinematics(gallery);
  }
  if(id==='options'){
   panel.insertAdjacentHTML('afterbegin','<label class="field"><span>Idioma</span><select data-language-select id="menu-language"><option value="en">English</option><option value="es">Español</option></select></label>');$('#menu-language').value=window.WildGuardiansLanguage?.getLanguage()??'en';
@@ -93,6 +104,7 @@ renderPanel=function(id){
 window.addEventListener('message',event=>{
  if(event.origin!==location.origin)return;
  if(event.source===parent&&event.data?.type==='wild-guardians:menu-data'){
+  if(event.data.cinematicGalleryClosed===true)closeProductionCinematics();
   if(event.data.slots&&$('#production-saves')){
    $('#production-saves').innerHTML=event.data.slots.length?event.data.slots.map(slot=>`<div class="savecard"><strong>${esc(slot.cultureName)}</strong><span>Día ${slot.day} · ${esc(slot.biomeName)} · ${esc(slot.money)} monedas</span><button class="secondary" data-production-save="${esc(slot.slotId)}">Continuar →</button><button class="secondary" data-production-delete="${esc(slot.slotId)}">Eliminar partida</button></div>`).join(''):'<p class="lede">Todavía no hay poblados guardados.</p>';
    $$('[data-production-save]').forEach(button=>button.onclick=()=>sendProduction('load-slot',{slotId:button.dataset.productionSave}));

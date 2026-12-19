@@ -1,0 +1,543 @@
+{
+  "quality": "media",
+  "viewport": [
+    832,
+    512
+  ],
+  "crop": {
+    "left": 121,
+    "top": 326,
+    "width": 101,
+    "height": 57
+  },
+  "method": "Continue; identical saved state, camera and game hour. Paused presentation. Each GPU capture includes two separate submitted frames with camera and elapsed confirmed, 25 resident terrain regions and 170 of 170 far tree regions. Pixel classes derived from ray intersections with saved WASM terrain and the approved mud outline weights. Rows of the image are day, dusk and night. In the diagnostic each of the four signals uses its own interleaved rows of the framebuffer.",
+  "preparation": {
+    "totals": {
+      "patches": 174,
+      "addedAttributeBytes": 435912,
+      "additionalInputCopyBytes": 1411500
+    },
+    "regions": [
+      {
+        "cx": 0,
+        "cz": -1,
+        "patches": 6,
+        "addedAttributeBytes": 13704,
+        "additionalInputCopyBytes": 56460
+      },
+      {
+        "cx": 1,
+        "cz": -1,
+        "patches": 7,
+        "addedAttributeBytes": 17688,
+        "additionalInputCopyBytes": 56460
+      },
+      {
+        "cx": 2,
+        "cz": -1,
+        "patches": 7,
+        "addedAttributeBytes": 15144,
+        "additionalInputCopyBytes": 56460
+      },
+      {
+        "cx": 3,
+        "cz": -1,
+        "patches": 9,
+        "addedAttributeBytes": 24360,
+        "additionalInputCopyBytes": 56460
+      },
+      {
+        "cx": 4,
+        "cz": -1,
+        "patches": 8,
+        "addedAttributeBytes": 23568,
+        "additionalInputCopyBytes": 56460
+      },
+      {
+        "cx": 0,
+        "cz": 0,
+        "patches": 4,
+        "addedAttributeBytes": 10392,
+        "additionalInputCopyBytes": 56460
+      },
+      {
+        "cx": 1,
+        "cz": 0,
+        "patches": 9,
+        "addedAttributeBytes": 24048,
+        "additionalInputCopyBytes": 56460
+      },
+      {
+        "cx": 2,
+        "cz": 0,
+        "patches": 7,
+        "addedAttributeBytes": 15744,
+        "additionalInputCopyBytes": 56460
+      },
+      {
+        "cx": 3,
+        "cz": 0,
+        "patches": 7,
+        "addedAttributeBytes": 20928,
+        "additionalInputCopyBytes": 56460
+      },
+      {
+        "cx": 4,
+        "cz": 0,
+        "patches": 4,
+        "addedAttributeBytes": 8928,
+        "additionalInputCopyBytes": 56460
+      },
+      {
+        "cx": 0,
+        "cz": 1,
+        "patches": 5,
+        "addedAttributeBytes": 14112,
+        "additionalInputCopyBytes": 56460
+      },
+      {
+        "cx": 1,
+        "cz": 1,
+        "patches": 9,
+        "addedAttributeBytes": 23112,
+        "additionalInputCopyBytes": 56460
+      },
+      {
+        "cx": 2,
+        "cz": 1,
+        "patches": 7,
+        "addedAttributeBytes": 15672,
+        "additionalInputCopyBytes": 56460
+      },
+      {
+        "cx": 3,
+        "cz": 1,
+        "patches": 8,
+        "addedAttributeBytes": 18384,
+        "additionalInputCopyBytes": 56460
+      },
+      {
+        "cx": 4,
+        "cz": 1,
+        "patches": 8,
+        "addedAttributeBytes": 16632,
+        "additionalInputCopyBytes": 56460
+      },
+      {
+        "cx": 0,
+        "cz": 2,
+        "patches": 5,
+        "addedAttributeBytes": 13608,
+        "additionalInputCopyBytes": 56460
+      },
+      {
+        "cx": 1,
+        "cz": 2,
+        "patches": 7,
+        "addedAttributeBytes": 20088,
+        "additionalInputCopyBytes": 56460
+      },
+      {
+        "cx": 2,
+        "cz": 2,
+        "patches": 6,
+        "addedAttributeBytes": 16656,
+        "additionalInputCopyBytes": 56460
+      },
+      {
+        "cx": 3,
+        "cz": 2,
+        "patches": 7,
+        "addedAttributeBytes": 16632,
+        "additionalInputCopyBytes": 56460
+      },
+      {
+        "cx": 4,
+        "cz": 2,
+        "patches": 8,
+        "addedAttributeBytes": 19200,
+        "additionalInputCopyBytes": 56460
+      },
+      {
+        "cx": 0,
+        "cz": 3,
+        "patches": 10,
+        "addedAttributeBytes": 23064,
+        "additionalInputCopyBytes": 56460
+      },
+      {
+        "cx": 1,
+        "cz": 3,
+        "patches": 6,
+        "addedAttributeBytes": 16152,
+        "additionalInputCopyBytes": 56460
+      },
+      {
+        "cx": 2,
+        "cz": 3,
+        "patches": 8,
+        "addedAttributeBytes": 20736,
+        "additionalInputCopyBytes": 56460
+      },
+      {
+        "cx": 3,
+        "cz": 3,
+        "patches": 7,
+        "addedAttributeBytes": 14064,
+        "additionalInputCopyBytes": 56460
+      },
+      {
+        "cx": 4,
+        "cz": 3,
+        "patches": 5,
+        "addedAttributeBytes": 13296,
+        "additionalInputCopyBytes": 56460
+      }
+    ]
+  },
+  "baseline": "47d54bdda, confirmed panorama, ordinary mud material",
+  "rows": {
+    "day": {
+      "metrics": {
+        "whole": {
+          "pixels": 425984,
+          "before": {
+            "maeRGB8": 4.0358,
+            "maeLinearY": 0.01174
+          },
+          "after": {
+            "maeRGB8": 3.6873,
+            "maeLinearY": 0.010906
+          }
+        },
+        "patch": {
+          "pixels": 1450,
+          "before": {
+            "maeRGB8": 12.1676,
+            "maeLinearY": 0.035677
+          },
+          "after": {
+            "maeRGB8": 2.3143,
+            "maeLinearY": 0.007788
+          }
+        },
+        "terrain": {
+          "pixels": 39,
+          "before": {
+            "maeRGB8": 1.3761,
+            "maeLinearY": 0.001349
+          },
+          "after": {
+            "maeRGB8": 0.1624,
+            "maeLinearY": 0.000549
+          }
+        },
+        "edge": {
+          "pixels": 9,
+          "before": {
+            "maeRGB8": 22.4815,
+            "maeLinearY": 0.023668
+          },
+          "after": {
+            "maeRGB8": 1.4444,
+            "maeLinearY": 0.005243
+          }
+        },
+        "mixed": {
+          "pixels": 624,
+          "before": {
+            "maeRGB8": 15.1042,
+            "maeLinearY": 0.042166
+          },
+          "after": {
+            "maeRGB8": 1.8616,
+            "maeLinearY": 0.006185
+          }
+        },
+        "interior": {
+          "pixels": 778,
+          "before": {
+            "maeRGB8": 10.2339,
+            "maeLinearY": 0.032332
+          },
+          "after": {
+            "maeRGB8": 2.7952,
+            "maeLinearY": 0.009466
+          }
+        }
+      },
+      "saveSHA256": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+      "camera": [
+        76,
+        25.319999933242798,
+        37
+      ],
+      "target": [
+        60,
+        6.319999933242798,
+        0
+      ],
+      "clock": 100,
+      "elapsed": 533.5000000000095,
+      "draws": [
+        [
+          {
+            "seq": 210,
+            "cam": 48,
+            "clock": 533.5000000000095
+          },
+          {
+            "seq": 216,
+            "cam": 50,
+            "clock": 533.5000000000095
+          }
+        ],
+        [
+          {
+            "seq": 223,
+            "cam": 48,
+            "clock": 533.5000000000095
+          },
+          {
+            "seq": 228,
+            "cam": 50,
+            "clock": 533.5000000000095
+          }
+        ]
+      ],
+      "rawRGBSha256": [
+        "43ea9e756799015630db2d59542f7fd02b48a65c564e083f3dd2941ca5a08c74",
+        "c5f2833c01a424f4396e72e808b5634240f986007abc092b896ad5f7aad434fe",
+        "50bfa2e6a1e878d83974b08be7c6b09b5c12b94accdc2fa8ce0a01265d2d19e4"
+      ]
+    },
+    "dusk": {
+      "metrics": {
+        "whole": {
+          "pixels": 425984,
+          "before": {
+            "maeRGB8": 3.3617,
+            "maeLinearY": 0.007728
+          },
+          "after": {
+            "maeRGB8": 3.0232,
+            "maeLinearY": 0.007129
+          }
+        },
+        "patch": {
+          "pixels": 1450,
+          "before": {
+            "maeRGB8": 13.5814,
+            "maeLinearY": 0.029347
+          },
+          "after": {
+            "maeRGB8": 2.097,
+            "maeLinearY": 0.005411
+          }
+        },
+        "terrain": {
+          "pixels": 39,
+          "before": {
+            "maeRGB8": 1.2564,
+            "maeLinearY": 0.000666
+          },
+          "after": {
+            "maeRGB8": 0.0855,
+            "maeLinearY": 0.000208
+          }
+        },
+        "edge": {
+          "pixels": 9,
+          "before": {
+            "maeRGB8": 21.963,
+            "maeLinearY": 0.016491
+          },
+          "after": {
+            "maeRGB8": 1.1481,
+            "maeLinearY": 0.00303
+          }
+        },
+        "mixed": {
+          "pixels": 624,
+          "before": {
+            "maeRGB8": 15.1213,
+            "maeLinearY": 0.030629
+          },
+          "after": {
+            "maeRGB8": 1.6693,
+            "maeLinearY": 0.004148
+          }
+        },
+        "interior": {
+          "pixels": 778,
+          "before": {
+            "maeRGB8": 12.8672,
+            "maeLinearY": 0.029906
+          },
+          "after": {
+            "maeRGB8": 2.5518,
+            "maeLinearY": 0.006711
+          }
+        }
+      },
+      "saveSHA256": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+      "camera": [
+        76,
+        25.319999933242798,
+        37
+      ],
+      "target": [
+        60,
+        6.319999933242798,
+        0
+      ],
+      "clock": 300.3,
+      "elapsed": 533.5000000000095,
+      "draws": [
+        [
+          {
+            "seq": 214,
+            "cam": 49,
+            "clock": 533.5000000000095
+          },
+          {
+            "seq": 219,
+            "cam": 51,
+            "clock": 533.5000000000095
+          }
+        ],
+        [
+          {
+            "seq": 216,
+            "cam": 49,
+            "clock": 533.5000000000095
+          },
+          {
+            "seq": 221,
+            "cam": 51,
+            "clock": 533.5000000000095
+          }
+        ]
+      ],
+      "rawRGBSha256": [
+        "8feebeb40d991f85b31f6bf99a32654211d86555baf5377fb059a68e07bcf16a",
+        "18ebd19ea8a31ae72af18f72010a96c8e1ab65472572eef4644ba19dd8386af9",
+        "135f64206220e6fdd842017a764182a29c5cf962daf8bfe081ec057da8ab9d1e"
+      ]
+    },
+    "night": {
+      "metrics": {
+        "whole": {
+          "pixels": 425984,
+          "before": {
+            "maeRGB8": 2.6212,
+            "maeLinearY": 0.004075
+          },
+          "after": {
+            "maeRGB8": 2.2836,
+            "maeLinearY": 0.003705
+          }
+        },
+        "patch": {
+          "pixels": 1450,
+          "before": {
+            "maeRGB8": 15.6811,
+            "maeLinearY": 0.021272
+          },
+          "after": {
+            "maeRGB8": 1.6708,
+            "maeLinearY": 0.002775
+          }
+        },
+        "terrain": {
+          "pixels": 39,
+          "before": {
+            "maeRGB8": 1.0342,
+            "maeLinearY": 0.00026
+          },
+          "after": {
+            "maeRGB8": 0.0769,
+            "maeLinearY": 0.000061
+          }
+        },
+        "edge": {
+          "pixels": 9,
+          "before": {
+            "maeRGB8": 18.4815,
+            "maeLinearY": 0.009086
+          },
+          "after": {
+            "maeRGB8": 0.6296,
+            "maeLinearY": 0.000912
+          }
+        },
+        "mixed": {
+          "pixels": 624,
+          "before": {
+            "maeRGB8": 14.8397,
+            "maeLinearY": 0.018799
+          },
+          "after": {
+            "maeRGB8": 1.3264,
+            "maeLinearY": 0.002017
+          }
+        },
+        "interior": {
+          "pixels": 778,
+          "before": {
+            "maeRGB8": 17.0578,
+            "maeLinearY": 0.024449
+          },
+          "after": {
+            "maeRGB8": 2.039,
+            "maeLinearY": 0.003539
+          }
+        }
+      },
+      "saveSHA256": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+      "camera": [
+        76,
+        25.319999933242798,
+        37
+      ],
+      "target": [
+        60,
+        6.319999933242798,
+        0
+      ],
+      "clock": 400,
+      "elapsed": 533.5000000000095,
+      "draws": [
+        [
+          {
+            "seq": 216,
+            "cam": 48,
+            "clock": 533.5000000000095
+          },
+          {
+            "seq": 221,
+            "cam": 50,
+            "clock": 533.5000000000095
+          }
+        ],
+        [
+          {
+            "seq": 226,
+            "cam": 48,
+            "clock": 533.5000000000095
+          },
+          {
+            "seq": 232,
+            "cam": 50,
+            "clock": 533.5000000000095
+          }
+        ]
+      ],
+      "rawRGBSha256": [
+        "9295387647b4e1c199a4df7555fc438b28e3f9f9603ca408f06008f00d5e930d",
+        "e6b800d9e32b7a31d9bb3450086033c95a3f98bd335445ff1ff27289f735e9ad",
+        "c83253441d2d10c9e70958000e9f7fbed84cfd66c518ee30b652d9fb3e05c616"
+      ]
+    }
+  }
+}

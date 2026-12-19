@@ -1,0 +1,167 @@
+{
+  "sourceBaseline": "9f8cdceefb3a19a1b47fc5350521b757f777f87d",
+  "savedWorldSha256": "1bde6661683136c7fba4b2aa087ef58304adfaaa32a1687d50b73c436b58133a",
+  "scenario": "Desierto 259, scheduled Home opening of gate 14 while the recovered hyena approaches the center. Pause via the existing menu handler during the swing, then destroy the current Draw device while the menu is open.",
+  "baseline": {
+    "rawSha256": "79ae7d58bab9e372fa6a4ab2856e2d2f043129c2a527b2377cd2b5e6d1be0e70",
+    "clock": 929.3999999996147,
+    "expectedWorkerKind": 18,
+    "gateId": 14,
+    "bothBodiesBound": true,
+    "motorBound": false,
+    "worldAndClockMatched": true,
+    "firstReplacementSubmit": false
+  },
+  "frustumControl": {
+    "rawSha256": "a4d1751616a48dd0dc9aadf51a220df98a1293ed970bc461fe1287fb2220185a",
+    "mesh": {
+      "gateId": 14,
+      "visible": true,
+      "meshVisible": true,
+      "culled": true,
+      "inFrustum": false,
+      "valid": true
+    },
+    "firstReplacementSubmit": 1,
+    "limit": "The probe disabled culling for the diagnostic frame, then tried to read the snapshot before the new Surface had published. It ended at the runtime dispatch guard."
+  },
+  "production": {
+    "rawSha256": "72268f60c2d7eab39df89a136e4e4120d2897bd8c1cffbf889b1966dca8f9efb",
+    "adapter": "nvidia/turing",
+    "oldPacket": 81,
+    "pausedSubmits": 6,
+    "heldClock": 929.6499999996145,
+    "heldBy": [
+      "menu"
+    ],
+    "oldBindings": {
+      "nativeHome": {
+        "body": 1,
+        "actor": 12,
+        "ticket": 1,
+        "elapsed": 929.6499999042494,
+        "relativeTime": 2.5999999046325684
+      },
+      "nativeAnimalCrop": {
+        "body": 2,
+        "actor": 16,
+        "ticket": 3,
+        "elapsed": 929.6499999042494,
+        "relativeTime": 2.5999999046325684
+      },
+      "nativeGate": {
+        "gate": 14,
+        "ticket": 1,
+        "elapsed": 929.6499999042494
+      }
+    },
+    "replacementFrame": 1,
+    "replacementBindings": {
+      "nativeHome": {
+        "body": 1,
+        "actor": 12,
+        "ticket": 2,
+        "elapsed": 929.6499999042494,
+        "relativeTime": 2.5999999046325684
+      },
+      "nativeAnimalCrop": {
+        "body": 2,
+        "actor": 16,
+        "ticket": 4,
+        "elapsed": 929.6499999042494,
+        "relativeTime": 2.5999999046325684
+      },
+      "nativeGate": {
+        "gate": 14,
+        "ticket": 2,
+        "elapsed": 929.6499999042494
+      }
+    },
+    "firstFrameMotor": {
+      "gateId": 14,
+      "visible": true,
+      "meshVisible": true,
+      "culled": false,
+      "inFrustum": false,
+      "valid": true
+    },
+    "resumeFrame": 7,
+    "resumedGateClock": 929.6708798881514,
+    "centerHp": [
+      575,
+      550,
+      525
+    ],
+    "attackIds": [
+      "attack-37",
+      "attack-40",
+      "attack-43"
+    ],
+    "raidEnded": 970.7499999995771,
+    "firstAbsence": 237,
+    "dawn": {
+      "packet": 372,
+      "elapsed": 1199.999999999417
+    },
+    "drainMessages": 2,
+    "expectedDeviceLosses": 1,
+    "authorityFailures": 0
+  },
+  "regression": {
+    "adjacentTestsPassed": 58,
+    "desertFocalTestsPassed": 2,
+    "desertTestsExcludedByName": 25,
+    "deterministicReplayPreservedAuthoritativeSuffix": true,
+    "productionWorkerBundleBuiltInMemory": true
+  },
+  "offCameraBodyControl": {
+    "source": "5199889adcb82c649290caeff3af92d23cae892f",
+    "rawSha256": "dd1be94388713dbe1016a89e630f62db38fb9964e2899b83365218b54c1f8c56",
+    "camera": "The probe points the first replacement camera away from both bodies and the gate. It leaves per-mesh culling flags to production.",
+    "outsideFrustum": {"Home18Meshes": 3, "Approach26Meshes": 4, "movingGates": 1},
+    "bodyMeshesAlreadyUnculled": true,
+    "replacementFrame": 1,
+    "heldClock": 929.5499999996146,
+    "resumeFrame": 4,
+    "firstAbsence": 271,
+    "dawnFrame": 417,
+    "drainMessages": 2
+  },
+  "earlyMenuInputControl": {
+    "adapter": "NVIDIA Turing",
+    "input": "Trusted click on Volver a la finca followed by Escape, after visualDispatchBlocked and before the first replacement submit.",
+    "reference": {
+      "rawSha256": "4c3b69e08a4b50d48de6a0e2f90c0518654f97ddd9a488c751a26b51336a6903",
+      "menuRemainedOpen": false,
+      "confirmedClock": 929.4499999996146,
+      "dispatchBlocked": true
+    },
+    "candidate": {
+      "rawSha256": "bfec221e8f810d3bb98c6ef7b5b27c02a2e95eda38a7172d496d3811e44450b4",
+      "menuRemainedOpen": true,
+      "resumeDisabled": true,
+      "dispatchBlocked": true,
+      "confirmedClock": 929.6499999996145,
+      "firstReplacementFrame": 1,
+      "pauseAfterRecovery": [
+        "menu"
+      ],
+      "resumeFrame": 4,
+      "resumedGateClock": 929.6801100250227,
+      "centerHp": [
+        575,
+        550,
+        525
+      ],
+      "firstAbsence": 273,
+      "dawn": {
+        "packet": 610,
+        "elapsed": 1199.9999999994488
+      },
+      "drainMessages": 2,
+      "authorityFailures": 0
+    },
+    "adjacentTestsPassed": 27
+  },
+  "scope": "Physical headless replays with temporary device loss at a confirmed menu pause. Draw certifies the off-camera gate binding at the held clock. The evidence covers native bindings and game state, with no framebuffer angle, post-resume wall-clock determinism, or cadence measurement."
+}

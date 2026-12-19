@@ -1,0 +1,243 @@
+{
+  "source": "cabfbf91b + estuary crop and local region admission",
+  "wasm": {
+    "standalone": "680975351c9a4db2aa265edd9ff328b4ae8448d159b718cdd6b97e2bdfda22e5",
+    "pthread": "b6b9f477af664e6a75ae259dd6487f2c9595f6e81e094b0effcfb9c0a054b570"
+  },
+  "fixture": "manglares712-estuary-crop-gate",
+  "initial": {
+    "elapsed": 370.5,
+    "regions": 9,
+    "worker": "home",
+    "plots": 2,
+    "centerHp": 600,
+    "balance": 340
+  },
+  "sharedMemoryControl": {
+    "method": "Node 20 with spatial session factory replaced by createThreadedSpatialWorld for this control only",
+    "log": [
+      "shared true",
+      "start 370.4999999999774 manglares [",
+      "  [ 'center', undefined, 'structure-2', 600 ],",
+      "  [ 'wall', undefined, 'structure-5', 120 ]",
+      "] [ [ 'plant-3', true ], [ 'plant-8', true ] ] [ [ 'home', undefined ] ]",
+      "370.5518161888811 [[\"warthog\",\"plant-8\",\"entering\",2]] [ [ 'RaidSpawned', undefined ] ]",
+      "375.1518161888769 [[\"warthog\",\"plant-8\",\"walking\",2]] []",
+      "400.351816188854 [[\"warthog\",\"plant-8\",\"attacking\",2]] []",
+      "404.9518161888498 [[\"warthog\",\"structure-2\",\"walking\",1]] [",
+      "  [ 'CropHit', 'plant-8' ],",
+      "  [ 'CropDestroyed', 'plant-8' ],",
+      "  [ 'AnimalLogicalHit', 'plant-8' ]",
+      "]",
+      "408.3518161888467 [[\"warthog\",\"structure-2\",\"attacking\",1]] []",
+      "412.95181618884254 [[\"warthog\",null,\"retreating\",0]] [",
+      "  [ 'StructureHit', 'structure-2' ],",
+      "  [ 'AnimalLogicalHit', 'structure-2' ],",
+      "  [ 'AnimalRetreating', 'animal-15' ]",
+      "]",
+      "422.95181618883373 undefined [ [ 'RaidEnded', undefined ] ]"
+    ]
+  },
+  "observer": {
+    "command": "node tools/guardian/audit-astra-motion.mjs --world --estuary-crop",
+    "gpu": {
+      "held": {
+        "actors": {
+          "closed": false,
+          "lastHistoricalStartRejection": null,
+          "motionPool": null,
+          "phasePool": null,
+          "count": 1,
+          "ready": 1,
+          "visible": 1,
+          "pending": 0,
+          "observation": {
+            "closed": false,
+            "serial": 2,
+            "sequence": 35,
+            "elapsed": 371.64999999997633,
+            "count": 1,
+            "requestedPrograms": 1
+          },
+          "programs": 1,
+          "physical": 0,
+          "physicalApplied": 0,
+          "bakedWalking": 1,
+          "provisionalFalling": 0,
+          "fallsReady": false,
+          "fallLoadError": null,
+          "provisionalImpacts": 0,
+          "historicalPhysical": {
+            "starts": 0,
+            "samples": 0,
+            "finishes": 0,
+            "active": 0
+          }
+        },
+        "draw": {
+          "revision": 553,
+          "generation": 108,
+          "elapsed": 371.64999999997633,
+          "epoch": 370.4999999999774,
+          "sequence": null
+        },
+        "motion": {
+          "revision": 392,
+          "generation": 108,
+          "elapsed": 371.64999999997633,
+          "epoch": 0,
+          "sequence": 2
+        },
+        "observedBindings": 8,
+        "bindings": 24,
+        "vendor": "nvidia",
+        "gpuErrors": 0
+      },
+      "moving": {
+        "actors": {
+          "closed": false,
+          "lastHistoricalStartRejection": null,
+          "motionPool": null,
+          "phasePool": null,
+          "count": 1,
+          "ready": 1,
+          "visible": 1,
+          "pending": 0,
+          "observation": {
+            "closed": false,
+            "serial": 3,
+            "sequence": 207,
+            "elapsed": 371.64999999997633,
+            "count": 1,
+            "requestedPrograms": 1
+          },
+          "programs": 1,
+          "physical": 0,
+          "physicalApplied": 0,
+          "bakedWalking": 1,
+          "provisionalFalling": 0,
+          "fallsReady": false,
+          "fallLoadError": null,
+          "provisionalImpacts": 0,
+          "historicalPhysical": {
+            "starts": 0,
+            "samples": 0,
+            "finishes": 0,
+            "active": 0
+          }
+        },
+        "draw": {
+          "revision": 568,
+          "generation": 110,
+          "elapsed": 371.64999999997633,
+          "epoch": 370.4999999999774,
+          "sequence": null
+        },
+        "motion": {
+          "revision": 407,
+          "generation": 110,
+          "elapsed": 372.07663500974195,
+          "epoch": 0,
+          "sequence": 3
+        },
+        "observedBindings": 8,
+        "bindings": 24,
+        "vendor": "nvidia",
+        "gpuErrors": 0
+      },
+      "targets": [
+        "plant-8",
+        "structure-2"
+      ],
+      "final": {
+        "actors": {
+          "closed": false,
+          "lastHistoricalStartRejection": null,
+          "motionPool": null,
+          "phasePool": null,
+          "count": 0,
+          "ready": 0,
+          "visible": 0,
+          "pending": 0,
+          "observation": {
+            "closed": false,
+            "serial": 33,
+            "sequence": 960,
+            "elapsed": 422.7999999999298,
+            "count": 0,
+            "requestedPrograms": 0
+          },
+          "programs": 0,
+          "physical": 0,
+          "physicalApplied": 0,
+          "bakedWalking": 0,
+          "provisionalFalling": 0,
+          "fallsReady": false,
+          "fallLoadError": null,
+          "provisionalImpacts": 0,
+          "historicalPhysical": {
+            "starts": 0,
+            "samples": 0,
+            "finishes": 0,
+            "active": 0
+          }
+        },
+        "draw": {
+          "revision": 2064,
+          "generation": 277,
+          "elapsed": 422.7999999999298,
+          "epoch": 370.4999999999774,
+          "sequence": null
+        },
+        "motion": {
+          "revision": 1903,
+          "generation": 277,
+          "elapsed": 422.7999999999298,
+          "epoch": 0,
+          "sequence": 33
+        },
+        "observedBindings": 0,
+        "bindings": 18,
+        "vendor": "nvidia",
+        "gpuErrors": 0
+      },
+      "end": 422.7999999999298,
+      "hits": 2,
+      "errors": []
+    }
+  },
+  "menu": {
+    "command": "node tools/guardian/audit-astra-live-package.mjs <A6 build> manglares712-estuary-crop-gate",
+    "ready": {
+      "fixture": "manglares712-estuary-crop-gate",
+      "canvasCount": 1,
+      "errors": [],
+      "workers": [
+        "/assets/worker-loading-diorama-render-WR3dIw68.js",
+        "/assets/sky-pixels-worker-TPp-8HSF.js",
+        "/assets/snapshot-decode-worker-D-KAp7P6.js",
+        "/assets/fresh-worker-bootstrap-worker-C7PpqKCu.js",
+        "/assets/worker-runtime-host-C0xXbmHw.js",
+        "/assets/guardian-3d-worker-CVNHDtqK.js",
+        "/assets/simulation-authority-worker-BwSisFjE.js",
+        "/assets/far-visual-replica-worker-Cu1PwYyt.js",
+        "/assets/webgpu-draw-worker-CM-SRrwA.js",
+        "/assets/webgpu-world-worker-vPiKG_ai.js",
+        "/assets/character-preview-data-worker-DNtmcJbS.js",
+        "/assets/mud-worker-browser-BXHdGWrH.js",
+        "/assets/far-scene-worker-B2TAuNhV.js",
+        "/assets/worker-checkpoint-store-C5RaCgXc.js"
+      ]
+    },
+    "passed": {
+      "fixture": "manglares712-estuary-crop-gate",
+      "saved": {
+        "biome": "manglares",
+        "elapsed": 378.8018161888736,
+        "world": 1,
+        "checkpoint": 3
+      },
+      "errors": []
+    }
+  }
+}
