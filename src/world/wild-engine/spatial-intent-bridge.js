@@ -389,7 +389,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     normalizeNativeIntentRestoration(state,wasm);
     closeControlObservers('native-reset');
     wasm.nav_intent_reset();sequence=0;lastIntentSequence=0;
-    acquiredAnimals.clear();cropWaveWorld=null;
+    acquiredAnimals.clear();idleBindings.clear();cropWaveWorld=null;
     shieldCropRequests.clear();issuedShieldCropStops.clear();guardianRetreatRequests.clear();
     initialized=true;owningState=state;restoredWallRepairs=captureRestoredWallRepairs(state,epoch());
     try{
@@ -6176,10 +6176,18 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     if(actors.some(actor=>!Number.isSafeInteger(actor)||actor<=0)||new Set(actors).size!==actors.length)throw Error('Invalid native Idle cycle actor identity');
     return Object.freeze(actors.map(actor=>{const binding=nativeIdleCycleBinding(actor);if(!binding)throw Error('Native Idle cycle lost its current body source');return binding;}));
   };
+  // The sequence changes on every assignment. Only the frozen owner is
+  // constant between ticks. Always sample the phase and next decision in WASM.
+  const idleBindings=new Map();
   const nativeIdleCycleExecution=actorId=>{
-    const actor=typeof actorId==='number'?actorId:numericId(actorId);if(wasm.nav_idle_cycle_execution?.(actor)!==1)return null;
+    const actor=typeof actorId==='number'?actorId:numericId(actorId);
+    if(wasm.nav_idle_cycle_execution?.(actor)!==1){idleBindings.delete(actor);return null;}
     const a=Array.from(new Float64Array(wasm.memory.buffer,wasm.nav_idle_cycle_execution_ptr(),14));
-    return decodeIdleCycleExecution(a,nativeIdleCycleBinding(actor));
+    const previous=idleBindings.get(actor);
+    const binding=previous?.cycleSequence===a[3]?previous:nativeIdleCycleBinding(actor);
+    const view=decodeIdleCycleExecution(a,binding);
+    if(binding!==previous)idleBindings.set(actor,binding);
+    return view;
   };
   const decodeIdleCycleExecution=(a,binding)=>{
     if(a[0]!==1||!a.every(Number.isFinite)||!binding||a[2]!==binding.reference.bodyId||a[3]!==binding.cycleSequence||![1,2].includes(a[5])||![0,1].includes(a[10])||![0,1,-2,-6].includes(a[11])||a[13]!==binding.reference.worldBoundary.effectiveTime+binding.reference.duration)throw Error('Invalid native Idle cycle execution');
@@ -7686,6 +7694,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     },
     retireActor(actorId){
       const actor=numericId(actorId);
+      idleBindings.delete(actor);
       shieldCropRequests.delete(actor);
       issuedShieldCropStops.delete(actor);
       return wasm.nav_intent_retire_actor(actor)===1;
@@ -8387,9 +8396,15 @@ export function createEventDrivenTaskPlanner(session,{presentation='draw',qualif
     if(!lastPlanFacts||![...lastPlanFacts.values()].some(f=>numericId(f.workerId)===actor&&f.awaitingIdleStrollTransfer))return;
     lastPlan=null;lastPlanFacts=null;dirty=true;pendingNativeChanges=true;
   };
+  const projectedIdleBodies=new WeakMap();
   const projectNativeIdleCycle=(state,worker)=>{
     if(state!==sourceState&&state!==observedTaskState)throw Error('Native Idle cycle belongs to another game');
-    const view=bridge.nativeIdleCycleExecution(worker.id);if(!view)return null;const q=nativeIdleCycleBodyState(view.binding.reference.sourceBody);
+    const view=bridge.nativeIdleCycleExecution(worker.id);if(!view)return null;
+    let q=projectedIdleBodies.get(view.binding);
+    if(!q){
+      q=nativeIdleCycleBodyState(view.binding.reference.sourceBody);
+      projectedIdleBodies.set(view.binding,q);
+    }
     if(!state.workers.includes(worker)||view.executedThrough!==state.elapsed||view.actorId!==numericId(worker.id)||worker.profile!==q.workerProfile||numericId(worker.centerId)!==q.centerId||worker.crateId||worker.incapacitated||worker.recovery||worker.recoveryExitRemaining||worker.fallRemaining||worker.raidReturn||worker.running!==false||worker.gateWaiting!==false||
       ['x','z','runPhase','walkPhase','carryPhase','runRemaining'].some(k=>worker[k]!==q.pose[k])||worker.heading!==q.pose.yaw)throw Error('Native Idle cycle is not the executed game boundary');
     const pending=worker.status==='waiting-task'&&worker.nativeRouteAdmission==='pending-resources'&&worker.path===null&&!!worker.taskId&&bridge.pendingTaskRoute(worker.id)?.taskId===numericId(worker.taskId);
