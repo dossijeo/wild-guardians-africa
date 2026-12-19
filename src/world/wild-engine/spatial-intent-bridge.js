@@ -7221,13 +7221,16 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     wasm.nav_animal_guardian_interrupt_current(session,actor,body,revocation)===1;
   const requestNativeGuardianApproach=(state,animal,{target,approach},source)=>{
     const center=state.structures[0];
+    const barrier=nativeWaveBarrierPurpose(state,animal,target);
     if(state!==owningState||!(nativeShelteredCropRaid(state,animal)||nativeShelteredPressureWave(state)&&state.raid.animals.includes(animal))||!nativeCenterAttackSite(state,center)||
-       (target!==center&&!canAttackCrop(state,target))||!approach.path?.length||
+       (target!==center&&!barrier&&!canAttackCrop(state,target))||!approach.path?.length||
        numericId(animal.id)!==source.actor||!nativeGuardianApproachCurrent(source))return false;
+    const walls=barrier==='wall'?session.wallBarrierIds(target.id):null;
+    if(walls&&walls.length!==1)return false;
     syncBoundaryTime();
     writeAttackRouteInput(animal,approach.path);
     return wasm.nav_animal_plan_guardian_approach(source.session,source.actor,source.body,source.revocation,numericId(target.id),
-      numericId(center.id),approach.path.length,approach.point.x,approach.point.z,animal.heading,animal.motionPhase)===1;
+      numericId(center.id),approach.path.length,approach.point.x,approach.point.z,animal.heading,animal.motionPhase,walls?.[0]??0)===1;
   };
   const requestNativeGuardianRetreat=(state,animal,source)=>{
     const exit=nativeRetreatSubject(state,animal);

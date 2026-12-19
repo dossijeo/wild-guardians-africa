@@ -1090,7 +1090,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
    const waiting=!motion&&animal.status!=='attacking'&&planner.interruptibleAnimalApproach(animal.id);
    const source=motion||waiting;
    if(!source||source.bodyId!==nativeBodies.id(animal.id)||
-      ['retreat','gate'].includes(source.binding?.reference.purpose??source.purpose))return false;
+      (source.binding?.reference.purpose??source.purpose)==='retreat')return false;
    const interrupted=planner.interruptNativeGuardianMotion(animal,source);
    if(!interrupted)throw Error('Guardian hit did not release the acquired animal motion');
    const {reference,terminal,assignmentSequence}=source.binding??{};

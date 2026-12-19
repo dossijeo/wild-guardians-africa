@@ -6035,7 +6035,7 @@ EMSCRIPTEN_KEEPALIVE double nav_animal_guardian_interrupt(double session,double 
   const auto& route=s.routeSlots[size_t(slot)];
   const auto& binding=route.animalRouteBinding;
   if(!intent.animal||intent.retreat||intent.state!=PlanningState::RouteActive||intent.slot!=slot||
-     intent.generation!=generation||!binding||binding->assignmentSequence!=assignment||binding->source->attackGateMechanism||
+     intent.generation!=generation||!binding||binding->assignmentSequence!=assignment||
      !route.hasExecution||route.executionPose[15]!=entering||
      (route.executionPose[6]!=0&&(route.executionPose[6]!=1||route.executionPose[7]>s.effectiveTime||nav_animal_crop_state(actor)!=2))||
      !executionBindingCoherent(s,uint64_t(body),uint32_t(slot)))return 0;
@@ -6057,12 +6057,12 @@ EMSCRIPTEN_KEEPALIVE double nav_animal_guardian_interrupt_request(double session
     const auto& intent=found->second;const auto& hold=intent.stoppedShieldCrop;
     if(!hold||hold->polygon!=stoppedPolygon||!stoppedShieldCropCurrent(s,intent,*hold))return 0;
     const auto& q=*hold->routeSource;const auto& p=hold->stop;
-    if(q.body!=body||q.sequence!=sequence||p.running!=(entering==1)||q.attackGateMechanism)return 0;
+    if(q.body!=body||q.sequence!=sequence||p.running!=(entering==1))return 0;
     return retainGuardianInterruption(s,q.actor,q.body,p.phase,q.radius,p.running,retreat,exitX,exitZ);
   }
   if(!animalRouteRequestCurrent(s,found->second))return 0;
   const auto& q=*found->second.animalRouteRequest;
-  if(q.body!=body||q.sequence!=sequence||q.entering!=(entering==1)||q.attackGateMechanism)return 0;
+  if(q.body!=body||q.sequence!=sequence||q.entering!=(entering==1))return 0;
   return retainGuardianInterruption(s,q.actor,q.body,q.phase,q.radius,q.entering,retreat,exitX,exitZ);
 }
 EMSCRIPTEN_KEEPALIVE double nav_animal_guardian_interrupt_strike(double session,double actor,double body,double ticket,double attack,
@@ -6074,7 +6074,7 @@ EMSCRIPTEN_KEEPALIVE double nav_animal_guardian_interrupt_strike(double session,
   const auto& header=strike.header;
   const auto& source=*strike.source();
   SpatialBodyView held;
-  if(source.body!=body||header[17]!=ticket||strike.attackId!=attack||source.attackGateMechanism||
+  if(source.body!=body||header[17]!=ticket||strike.attackId!=attack||
      s.effectiveTime<header[15]||s.effectiveTime>=header[16]||
      !spatialReadBody(source.body,held)||held.kind!=1||held.flags!=1||
      held.x!=header[11]||held.z!=header[12]||held.r!=source.radius)return 0;
@@ -6091,7 +6091,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_guardian_interrupt_current(double session,do
     spatialReadBody(source->body,current)&&current.kind==1&&current.flags==1&&current.r==source->radius;
 }
 EMSCRIPTEN_KEEPALIVE int nav_animal_plan_guardian_approach(double session,double actor,double body,double revocation,
-    double targetId,double centerId,int count,double approachX,double approachZ,double yaw,double phase){
+    double targetId,double centerId,int count,double approachX,double approachZ,double yaw,double phase,int wallBarrier){
   auto& s=state();
   if(s.proposalOpen||s.barrierProposal.pending||s.worldMutationPreview)return -4;
   if(!nav_animal_guardian_interrupt_current(session,actor,body,revocation)||
@@ -6100,13 +6100,19 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_guardian_approach(double session,double
      !std::isfinite(yaw)||phase!=s.guardianSource(actor)->phase)return -2;
   const auto target=s.targets.find(uint64_t(targetId)),center=s.targets.find(uint64_t(centerId));
   if(target==s.targets.end()||!target->second.active||center==s.targets.end()||!intactAttackCenter(center->second)||
-     (target!=center&&target->second.kind>=3)||
      s.attackRouteInput.size()!=size_t(count)*2||s.attackRouteInput.back()!=float(approachZ)||
      s.attackRouteInput[size_t(count)*2-2]!=float(approachX))return -2;
+  // The new target may be a defence between the landing and the farm.
+  // Use the ordinary route's live gate or wall binding, just as at spawn.
+  const auto gate=s.gates.find(target->first);
+  const auto mechanism=gate==s.gates.end()?0:gate->second.mechanism;
+  if(mechanism?wallBarrier||!intactAttackGate(s,target->second,mechanism):
+     wallBarrier?!intactAttackSolidWall(s,target->second,wallBarrier):
+     target!=center&&target->second.kind>=3)return -2;
   SpatialBodyView origin;
   if(!spatialReadBody(uint64_t(body),origin))return -2;
   const int status=requestAnimalAttackRoute(actor,targetId,centerId,origin,body,count,approachX,approachZ,
-    s.guardianSource(actor)->entering?1:0,yaw,phase);
+    s.guardianSource(actor)->entering?1:0,yaw,phase,false,mechanism,nullptr,0,wallBarrier);
   if(status==1)s.guardianInterrupts.erase(uint64_t(actor));
   return status;
 }

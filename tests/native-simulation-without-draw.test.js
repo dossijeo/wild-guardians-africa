@@ -821,6 +821,36 @@ async function paidGateEnclosure(t,count){
 }
 
 const savedEnclosures=['gran-rio712-direct-palisade-before-night','gran-rio712-two-gates-before-first-night'];
+test('Guardian interruption preserves an enclosure as a valid attack target', {timeout:90000}, async t=>{
+ const {submit}=await simulationWorker(t,disk('gran-rio712-direct-palisade-before-night'));
+ let interrupted,hitCount=0;
+ for(let i=0;i<180;i++){
+  const out=await submit({...step,steps:16});
+  for(const key of out.residency?.missing??[])await submit({kind:'addChunk',key});
+  const state=JSON.parse(out.snapshot);
+  if(!interrupted){
+   const attack=chooseGuardianAttack(state,'interrupt-at-enclosure');
+   if(!attack)continue;
+   const hit=await submit(attack);
+   assert.equal(hit.value,true,hit.rejection);
+   assert.equal(hit.events.filter(e=>e.type==='GuardianMagicHit').length,1);
+   interrupted=attack.targetId;
+   continue;
+  }
+  for(const e of out.events){
+   if(e.type==='StructureHit'&&e.animalId===interrupted){
+    assert.equal(state.structures.find(s=>s.id===e.targetId)?.kind,'wall');
+    hitCount++;
+   }
+   if(e.type==='RaidEnded'){
+    assert.equal(hitCount,2);
+    return;
+   }
+  }
+ }
+ assert.fail('raid did not finish after interruption');
+});
+
 for(const [count,legacy,hp=120] of [[1,true],...[120,60,40].flatMap(hp=>savedEnclosures.map((_,i)=>[i+1,false,hp])),...[3,5,8].map(n=>[n,false,40])])
 test('the first raid attacks its chosen palisade at '+hp+' HP '+(legacy?'from a pre-pressure plan':'with '+count+' gates'),{timeout:240000},async t=>{
  const fixture=savedEnclosures[count-1];
