@@ -917,7 +917,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       !event.pendingAnimalCrop.previousStrike&&!event.pendingAnimalCrop.previousShieldCrop;
     const waveTargetBirth=cropBirth||centerBirth||barrierBirth;
     const cropReservationStop=event.type==='RouteInvalidated'&&(cropBirth||
-      centerBirth&&!successor.restore&&!event.pendingAnimalCrop.previousShieldCrop||
+      (centerBirth||barrierBirth)&&!successor.restore&&!event.pendingAnimalCrop.previousShieldCrop||
       successor?.purpose==='retreat'&&!successor.restore&&!event.pendingAnimalCrop.previousStrike&&!event.pendingAnimalCrop.previousShieldCrop);
     let startingWaveBirth=null;
     if(event.cropWaveBirth!==undefined){

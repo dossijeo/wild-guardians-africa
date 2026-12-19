@@ -8717,7 +8717,9 @@ export function createEventDrivenTaskPlanner(session,{presentation='draw',qualif
         const destination=retreat?
           animal.status==='retreating'&&!animal.targetId&&!animal.reservation&&!request.targetId&&!request.centerId&&
             exit?.x===request.targetX&&exit?.z===request.targetZ:
-          (!request.purpose||request.purpose==='center'&&request.centerId===request.targetId)&&['entering','walking'].includes(animal.status)&&numericId(animal.targetId)===request.targetId&&
+          (!request.purpose||request.purpose==='center'&&request.centerId===request.targetId||
+            nativeWaveBarrierPurpose(state,animal,state.structures.find(s=>s.id===animal.targetId))===request.purpose)&&
+            ['entering','walking'].includes(animal.status)&&numericId(animal.targetId)===request.targetId&&
             state.raid.reservations[animal.reservation]===animal.id;
         if(!destination||animal.radius!==request.radius||(animal.motionPhase??0)>request.phase)
           throw Error('Native wave replan lost its stopped pose or destination');
@@ -8727,7 +8729,7 @@ export function createEventDrivenTaskPlanner(session,{presentation='draw',qualif
         const {bodyId,targetId,radius,x,z,yaw,phase}=request;
         emit(state,retreat?'AnimalRetreatRouteStopped':'AnimalCropRouteStopped',{targetId:animal.id,species:animal.species,
           cropReservationStop:{bodyId,targetId,radius,x,z,yaw,phase,handle:change.revokedRouteHandle,
-            ...(request.purpose==='center'?{purpose:request.purpose}:{}),
+            ...(!retreat&&request.purpose?{purpose:request.purpose}:{}),
             ...(retreat?{targetX:request.targetX,targetZ:request.targetZ}:{})}});
         continue;
       }

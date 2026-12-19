@@ -1694,7 +1694,7 @@ export function nativeWaveCropLossRetirement(state,animal,reference){
 }
 export function nativeWaveCropReservationRetirement(state,animal,reference){
  const retreat=reference?.purpose==='retreat';
- if(reference?.kind!==26||reference.purpose&&!retreat&&reference.purpose!=='center'||reference.shieldPolygon||animal.id!=='animal-'+reference.actorId)return null;
+ if(reference?.kind!==26||reference.purpose&&!retreat&&!['center','gate','wall'].includes(reference.purpose)||reference.shieldPolygon||animal.id!=='animal-'+reference.actorId)return null;
  if(retreat&&(reference.targetId||reference.centerId))return null;
  const boundary=reference.worldBoundary;
  return state.events.findLast(event=>{
