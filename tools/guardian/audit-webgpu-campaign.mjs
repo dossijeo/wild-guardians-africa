@@ -181,10 +181,11 @@ try{
  if(sample&&q.elapsed>=70){console.log('SAMPLE',JSON.stringify(device));break}
  if(stuck===3)console.log('PAGE',await page.evaluate(()=>document.body.innerText.slice(0,480)));
  if(q.issue||q.done||stuck>16){
-   const total=await host.evaluate(()=>self.metrics);
+   // Per-run counters restart on Continue. The campaign count survives in the save.
+   const total=await host.evaluate(()=>({...self.metrics,awakenings:JSON.parse(self.observed).awakenings?.total}));
    console.log('TOTAL',JSON.stringify(total));
    if(q.issue||!q.done||q.result!=='victory'||q.completed!==100||!device.frames||!device.info||
-      !total.events.GuardianMagicHit||!total.events.BlessingApplied||total.duplicates.length)throw Error('Pilot interrupted or incomplete');
+      !total.events.GuardianMagicHit||!(total.awakenings>0)||total.duplicates.length)throw Error('Pilot interrupted or incomplete');
    break;
  }
  }

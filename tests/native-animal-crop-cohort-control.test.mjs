@@ -38,7 +38,7 @@ test('a moved crop waiter can reload only from its confirmed loss and exact stop
     spawn:{x:40,z:115.65},exit:{x:40,z:118.65},raidWait:{reason:'contention',since:8,retryAt:16,moveRetryAt:8}};
   const other={...animal,id:'animal-65',status:'gone',spawn:{x:44,z:115.65},exit:{x:44,z:118.65}};
   state.elapsed=8.4;state.sequence=100;
-  state.raid={id:'raid-6-night',daytime:false,pressureFacts:{introductory:false},waves:[[animal,other].map(({species})=>({species}))],
+  state.raid={id:'raid-6-night',daytime:false,pressureFacts:{introductory:false},waves:[[animal,other].map(({species})=>({species,hits:4}))],
     animals:[animal,other],reservations:{},waitQueue:[animal.id]};
   state.events=[{id:'event-60',type:'RaidSpawned',simulationTime:1,raidFacts:{id:state.raid.id,
     actors:[animal,other].map(({id,species,spawn,exit})=>({id,species,spawn,exit,hitsRemaining:4}))}},
@@ -150,8 +150,9 @@ test('an ordinary live crop wave keeps its born bodies stationary through corrid
   const frozen=rows=>rows.map(({id,x,z,heading,motionPhase})=>[id,x,z,heading??0,motionPhase??0]);
   try{
     const waiting=run.command(step);
-    assert.deepEqual(waiting.residency.missing,['1,3']);
-    await run.command({kind:'addChunk',key:'1,3'});
+    // The full footprint for ground contact can touch adjacent sectors.
+    assert(waiting.residency.missing.includes('1,3'));
+    for(const key of waiting.residency.missing)await run.command({kind:'addChunk',key});
     const born=await run.command(step),state=JSON.parse(born.snapshot);
     assert.deepEqual(born.events.find(event=>event.type==='RaidSpawned'),legacySpawn);
     assert.deepEqual(state.raid.animals.map(a=>a.targetId),legacyTargets);
@@ -2666,7 +2667,8 @@ test('a public checkpoint reload restores the sole surviving retreat of a crop w
  const run=await nativeProductionAuthority(original,{...options,qualifyAnimalCrop:true});
  let disk,actor,source;
  try{
-  for(let i=0;i<1600;i++){
+  // An advance can publish after just one 50 ms step. Keep the 160 s budget.
+  for(let i=0;i<3200;i++){
    const publication=await withDraw(run,run.command(step));
    const live=JSON.parse(publication.snapshot).raid?.animals.filter(animal=>animal.status!=='gone')??[];
    await run.present();
@@ -2792,7 +2794,8 @@ test('the saved Sabana wave presents concurrent routes and finishes all eight an
         return q?.kind===26&&q.actorId===strike.actorId&&!q.purpose&&q.targetId!==strike.targetId&&q.worldBoundary.effectiveTime>=hit.simulationTime;
       });
     };
-    for(let i=0;i<1400&&sim.raid;i++){
+    // A cut after step one need not consume both steps requested below.
+    for(let i=0;i<2800&&sim.raid&&sim.elapsed-state.elapsed<140;i++){
       // Keep each ordinary publication paired with its Draw receipt. Native
       // proposals can still prepare and revalidate while Game advances.
       await withDraw(run,frame);
