@@ -485,6 +485,27 @@ for(const scenario of ['pressure','protected','flight','edge','divert','cover-an
  assert.equal((await submit(capture)).nativeAuthorityCheckpoint.shieldOwners?.length??0,0);
 });
 
+test('a save immediately after hiring queues workers sharing the village doorway',async t=>{
+ const first=await simulationWorker(t,disk('sabana714-d3-before-paid-harvest'));
+ const hire=await first.submit({kind:'hire',id:'crew',selection:{olderFemale:2}});
+ const state=JSON.parse(hire.snapshot);
+ assert.equal(state.workers.length,2);
+ const cut=await first.submit({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true});
+ const saved=prepareWorkerCheckpoint(cut,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:1});
+ assert(saved.saved,saved.reason);
+ first.client.dispose();
+ const {submit}=await simulationWorker(t,JSON.stringify(saved.state));
+ const moved=new Set();
+ for(let i=0;i<20&&moved.size<2;i++){
+   const next=JSON.parse((await submit({...step,steps:10})).snapshot);
+   for(const w of next.workers){
+     const start=state.workers.find(a=>a.id===w.id);
+     if(Math.hypot(w.x-start.x,w.z-start.z)>1)moved.add(w.id);
+   }
+ }
+ assert.equal(moved.size,2);
+});
+
 test('shield survives a save with two hires and expires during harvest without a viewer',{timeout:60000},async t=>{
  let {submit,client}=await simulationWorker(t,disk('sabana714-d3-before-paid-harvest'));
  const hire=await submit({kind:'hire',id:'paid',selection:{youngMale:2}});

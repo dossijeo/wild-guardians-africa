@@ -411,7 +411,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
   if(nativeBodies){
    const bindings=gateBindings=createSpatialGateIntents(session,game);
    for(const worker of game.workers)if(worker.status!=='home'){
-    const body=nativeBodies.publish(worker.id,{x:worker.x,z:worker.z,radius:WORKER_SPATIAL_PROFILE.radius,kind:0,flags:1});
+    // Several hires can still share a doorway on disk. Use the same
+    // admission queue as a live hire until the previous arrival clears it.
+    const place=worker.nativeRouteAdmission==='pending-farm-arrival-resources'?nativeBodies.admit:nativeBodies.publish;
+    const body=place(worker.id,{x:worker.x,z:worker.z,radius:WORKER_SPATIAL_PROFILE.radius,kind:0,flags:1});
+    if(body===null){nativeBirthsPending=true;continue;}
     if(!bindings.bindWorker(worker.id,body))throw Error('Native restored worker body binding rejected');
    }
    if(nativeGateOwners.length){
