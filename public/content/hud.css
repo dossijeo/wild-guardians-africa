@@ -142,3 +142,11 @@
 
 
 .spell-symbol.amber{background:radial-gradient(circle at 35% 25%,#f5bc69,#ae4928 75%);}
+
+/* Keep hiring steppers easy to tap in compact layouts. */
+#stage.portrait .hire-stepper, #stage.short:not(.portrait) .hire-stepper{grid-template-columns:44px minmax(20px,1fr) 44px;gap:3px}
+#stage.portrait .hire-stepper button, #stage.short:not(.portrait) .hire-stepper button{height:44px;padding:0}
+@media(max-width:360px){#stage.portrait .hiring-grid{grid-template-columns:1fr}}
+
+#stage.portrait .hire-stepper input, #stage.short:not(.portrait) .hire-stepper input{height:44px}
+#stage.portrait .hire-confirm, #stage.short:not(.portrait) .hire-confirm, #stage.portrait .hire-clear, #stage.short:not(.portrait) .hire-clear{min-height:44px}

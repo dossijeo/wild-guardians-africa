@@ -131,6 +131,7 @@ import {hiringConfirmation} from '../ui/hiring-confirmation.js';
 import {AudioSystem} from '../audio/audio.js';
 import {ASSETS,hudMarkup,renderHudCounters,layoutHud as layoutNativeHud,hiringMarkup,NPC_TYPES,framePaint,spellSVG} from '../ui/native-hud.js';
 import {AwakeningHud} from '../ui/awakening-hud.js';
+import {createPauseFocus} from '../ui/pause-focus.js';
 import '../ui/awakening-hud.css';
 import {NativeGuardian} from '../ui/guardian.js';
 import {hudShortcut} from '../ui/hud-shortcuts.js';
@@ -257,7 +258,7 @@ const uiAudio=new UiAudio((id,options)=>audio.sound(id,options));
 if(import.meta.env.DEV&&new URLSearchParams(location.search).has('qa-loading'))installLoadingAudioQa(audio);
 const dialogVoice=new SpiritVoice({url:assetUrl,volume:()=>settings.sfx});
 let commandFeedback='',hudSize='',frameImages=null,guardian=null,eventCards=null,hudHand=null,tutorial=null,tutorialInert=null,tutorialFocus=null;
-const surfaces=new GameSurfaces(),toolSession=new ToolSession();
+const surfaces=new GameSurfaces(),toolSession=new ToolSession(),pauseFocus=createPauseFocus(document);
 const manualMagicActivity=new ManualMagicActivity();
 if(import.meta.env.DEV&&new URLSearchParams(location.search).has('qa-magic-activity'))globalThis.wildGuardiansMagicActivity=()=>manualMagicActivity.report(state);
 let libraryViewer=null;
@@ -892,7 +893,7 @@ function closeSurface(){
   const kind=surfaces.close({resolved:!confirmedUiState().pauses.includes('hiring')});uiAudio.close();
   document.querySelector('#panel').replaceChildren();document.querySelector('#context').replaceChildren();document.querySelector('#modal').replaceChildren();
   document.querySelector('#stage').classList.remove('hiring-open');selection=null;
-  if(kind==='modal')changeSimulationPause(false,'menu',{sound:true});
+  if(kind==='modal'){changeSimulationPause(false,'menu',{sound:true});pauseFocus.restore();}
   if(pendingVillage)cancelVillagePreview();
 }
 let cropSelectionGeneration=0;
@@ -1130,15 +1131,16 @@ function hiringDialog(centerId=null) {
 window.addEventListener('resize',()=>{if(screen==='game')layoutHud(document.querySelector('#stage'));});
 function pauseDialog({pauseAlreadyConfirmed=false}={}) {
   if(!openSurface('modal','pause'))return;
+  pauseFocus.capture();
   if(!pauseAlreadyConfirmed)changeSimulationPause(true,'menu',{sound:true});document.querySelector('#modal').innerHTML=`<div class="overlay"><section class="dialog" role="dialog" aria-modal="true"><h2>Un respiro</h2><p>El tiempo se detiene mientras escuchas al poblado.</p><div class="menu-actions">${button('resume','Volver a la finca')}${button('save','Guardar partida')}${button('game-settings','Ajustes')}${button('exit','Guardar y volver al menú')}</div></section></div>`;
-  bind('resume',closeSurface);bind('save',()=>save({confirm:true}));bind('game-settings',()=>settingsDialog(true));bind('exit',menu);
+  bind('resume',closeSurface);bind('save',()=>save({confirm:true}));bind('game-settings',()=>settingsDialog(true));bind('exit',menu);pauseFocus.focus();
 }
 function settingsDialog(inGame=false) {
   const html=`<div class="overlay"><section class="dialog" role="dialog" aria-modal="true"><h2>A tu ritmo</h2><label class="settings-row">Idioma<select data-language-select id="game-language"><option value="en">English</option><option value="es">Español</option></select></label><label class="settings-row">Sonidos<input id="sfx-volume" type="range" min="0" max="1" step=".05" value="${settings.sfx}"></label><label class="settings-row">Música<input id="music-volume" type="range" min="0" max="1" step=".05" value="${settings.music}"></label><label class="settings-row">Microeventos<select id="microevent-frequency">${[['off','Desactivados'],['low','Baja'],['adaptive','Adaptativa'],['high','Alta']].map(([id,label])=>`<option value="${id}" ${settings.microevents===id?'selected':''}>${label}</option>`).join('')}</select></label><label class="settings-row">Calidad<select id="quality">${[['muy_baja','Muy baja'],['baja','Baja'],['media','Media'],['alta','Alta']].map(([id,label])=>`<option value="${id}" ${settings.quality===id?'selected':''}>${label}</option>`).join('')}</select></label><label class="settings-row">Resolución del mundo<select id="world-resolution">${WORLD_RESOLUTIONS.map(([id,label])=>`<option value="${id}" ${settings.resolution===id?'selected':''}>${label}</option>`).join('')}</select></label><p>Reduce la nitidez del mundo 3D; el HUD conserva su resolución.</p><div class="dialog-actions">${button('close-settings','Volver')}</div></section></div>`;
   if(inGame){if(!openSurface('modal','settings'))return;document.querySelector('#modal').innerHTML=html;}else {const el=document.createElement('div');el.id='settings-overlay';el.innerHTML=html;app.append(el);}
   document.querySelector('#game-language').value=window.WildGuardiansLanguage.getLanguage();
   for(const id of ['sfx-volume','music-volume','quality','world-resolution','microevent-frequency'])document.getElementById(id).oninput=()=>{settings.microevents=document.querySelector('#microevent-frequency').value;installMicroevents();settings.sfx=Number(document.querySelector('#sfx-volume').value);settings.music=Number(document.querySelector('#music-volume').value);const previous=settings.quality;settings.quality=document.querySelector('#quality').value;settings.resolution=worldResolution(document.querySelector('#world-resolution').value);if(world)applyWorldResolution(world,settings.resolution);localStorage.setItem('wild-guardians:settings',JSON.stringify(settings));audio.volume();guardian?.voice?.refreshVolume();dialogVoice.refreshVolume();if(world&&previous!==settings.quality){world.qualitySetting(settings.quality);if(!world.workerGpuOnly)world.syncChunks();}};
-  bind('close-settings',()=>inGame?pauseDialog():document.querySelector('#settings-overlay').remove());
+  bind('close-settings',()=>inGame?pauseDialog():document.querySelector('#settings-overlay').remove());if(inGame)pauseFocus.focus();
 }
 function resultDialog() {
   openSurface('result');
@@ -1160,6 +1162,7 @@ function libraryScreen() {
   bind('back',menu);document.querySelectorAll('[data-demo]').forEach(el=>el.onclick=()=>{libraryViewer=new LibraryViewer(app,el.dataset.demo,{onBack:libraryScreen,onMenu:menu});});
 }
 document.addEventListener('visibilitychange',()=>{world?.webGpuWorld?.client?.setPresentationVisibility?.(document.hidden);if(state){if(document.hidden){changeSimulationPause(true,'hidden');guardian?.hide({immediate:true});dialogVoice.stop();campaignCinema?.voice.pause();audio.suspend();}else {changeSimulationPause(false,'hidden');lastFrame=performance.now();audio.resume();if(campaignCinema?.active)campaignCinema.voice.play().catch(()=>{});else narrateResultDialog();}}});
+document.addEventListener('keydown',e=>{if(surfaces.active==='modal')pauseFocus.trap(e);});
 document.addEventListener('keydown',e=>hudShortcut(e,document,{enabled:screen==='game'&&!!state&&!starting&&!campaignCinema?.active&&!document.getElementById('authority-failure-dialog')?.open&&!tutorial?.presentation({record:false})?.blocking&&!document.querySelector('#modal')?.children.length}));
 document.addEventListener('keydown',e=>{if(leaving)return;if(e.key==='Escape'&&document.getElementById('authority-failure-dialog')?.open){e.preventDefault();return;}if(e.key==='Escape'&&campaignCinema?.active){e.preventDefault();campaignCinema.finish();return;}if(e.key==='Escape'&&state&&screen==='game'&&!starting){if(tutorial?.presentation({record:false})?.blocking){tutorial.dismiss({automatic:true});save();}else if(surfaces.active){closeSurface();}else if(tool){world?.cancelTutorialFocus?.();tool=null;commandFeedback='';hideHudPanel();}else if(confirmedUiState().pauses.includes('menu')){if(!menuResumeFenced()){changeSimulationPause(false,'menu');document.querySelector('#modal').innerHTML='';}}else pauseDialog();updateUI(true);}});
 document.addEventListener('pointerdown',()=>{if(campaignCinema?.active)return;audio.unlock().then(()=>screen==='loading'?loadingAudio?.start():screen==='menu'?audio.menu():state?audio.gameplay(confirmedUiState().day):null).catch(()=>{});});
