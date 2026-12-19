@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Scene, PerspectiveCamera, Mesh, PlaneGeometry } from 'three';
-import { MeshBasicNodeMaterial, WebGPURenderer } from 'three/webgpu';
+import { Scene, PerspectiveCamera } from 'three';
+import { WebGPURenderer } from 'three/webgpu';
 import { createWebGpuNativeSky } from '../src/rendering/webgpu-native-sky.js';
 import { createWebGpuBlessingVfx } from '../src/rendering/webgpu-blessing-vfx.js';
 
@@ -20,15 +20,21 @@ test('sky WGSL reads the live camera basis and projection without CPU camera sam
   fetchImpl: async url => url.includes('skies.json') ? { ok:true,json:async()=>({panoramas:[{url:'day'},{url:'night'}]}) } : { ok:true,arrayBuffer:async()=>new ArrayBuffer(1) },
   prepare: async () => ({image:{width:1,height:1,pixels:new Uint8Array([1,2,3,128])}}),
  });
- const geometry = new PlaneGeometry(2,2), material = new MeshBasicNodeMaterial();
+
  try {
   assert.equal(await sky.ready, true);
   sky.update({ isPerspectiveCamera:true, updateMatrixWorld(){throw Error('CPU camera sampling');} }, {elapsed:0});
-  material.fragmentNode = scene.backgroundNode;
-  const builder = build(renderer(),new Mesh(geometry,material),scene);
+  const mesh=scene.getObjectByName('panorama-sky');
+  assert.equal(mesh.frustumCulled,false);
+  assert.equal(mesh.material.depthTest,false);
+  assert.equal(mesh.material.depthWrite,false);
+  assert.ok(mesh.renderOrder < -1000); // behind the mountain backdrop
+  assert.deepEqual([...mesh.geometry.getAttribute('position').array],[-1,-1,0,3,-1,0,-1,3,0]);
+  const builder = build(renderer(),mesh,scene);
+  assert.doesNotMatch(builder.vertexShader,/cameraViewMatrix|cameraProjectionMatrix|modelWorldMatrix/);
   assert.match(builder.fragmentShader,/cameraWorldMatrix/);
   assert.match(builder.fragmentShader,/cameraProjectionMatrixInverse/);
- } finally { sky.dispose(); geometry.dispose(); material.dispose(); }
+ } finally { sky.dispose(); }
 });
 test('blessing billboard WGSL reads the live camera basis without a CPU prepare dependency', () => {
  const scene = new Scene(), effect = createWebGpuBlessingVfx({scene,state:{elapsed:0,plants:[],structures:[],events:[]},residency:{get:()=>null}});
@@ -36,6 +42,8 @@ test('blessing billboard WGSL reads the live camera basis without a CPU prepare 
   effect.prepare({updateWorldMatrix(){throw Error('CPU camera sampling');}});
   const mesh = scene.children.find(item=>item.isMesh);
   const builder = build(renderer(),mesh,scene);
-  assert.match(builder.vertexShader,/cameraWorldMatrix/);
+  // The sprite is expanded in clip space after the live view transform.
+  assert.match(builder.vertexShader,/cameraViewMatrix/);
+  assert.match(builder.vertexShader,/cameraProjectionMatrix/);
  } finally { effect.dispose(); }
 });

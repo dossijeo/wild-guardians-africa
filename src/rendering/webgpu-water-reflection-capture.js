@@ -8,7 +8,7 @@ let nextReflectionResourceOwner=0;
 // Alpha-tested opaque foliage remains eligible. Mixed material arrays are
 // conservatively omitted until they can be split into opaque draw groups.
 function excludedFromReflection(object){
- if(object.userData?.nativeFluid)return true;
+ if(object.userData?.nativeFluid||object.userData?.panoramaSky)return true;
  if(!object.isMesh&&!object.isLine&&!object.isPoints&&!object.isSprite)return false;
  const materials=Array.isArray(object.material)?object.material:[object.material];
  return materials.some(material=>material?.transparent);

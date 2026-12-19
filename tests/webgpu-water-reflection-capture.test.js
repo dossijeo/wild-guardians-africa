@@ -21,6 +21,24 @@ test('capture excludes water and transparent objects and restores all state',()=
  }finally{capture.dispose();f.dispose();}assert.throws(()=>capture.render(f.renderer,f.scene,f.camera),/disposed/);
 });
 
+test('reflection omits the screen-space panorama and restores it for the main pass',()=>{
+ const f=fixture(),capture=createWebGpuWaterReflectionCapture(2,2);
+ const sky=new THREE.Mesh(f.ground.geometry,f.ground.material);
+ sky.userData.panoramaSky=true;
+ f.scene.add(sky);
+ const render=f.renderer.render;
+ let observed=false;
+ f.renderer.render=function(object,...args){
+  if(object===f.scene){observed=true;assert.equal(sky.visible,false);}
+  return render.call(this,object,...args);
+ };
+ try{
+  capture.render(f.renderer,f.scene,f.camera);
+  assert.ok(observed);
+  assert.equal(sky.visible,true);
+ }finally{capture.dispose();f.dispose();}
+});
+
 test('capture restores visibility and renderer state on scene or reduction failure',()=>{
  for(const failAt of [1,2]){const f=fixture({failAt}),capture=createWebGpuWaterReflectionCapture(2,2);try{assert.throws(()=>capture.render(f.renderer,f.scene,f.camera),/draw failed/);assert.deepEqual([f.ground.visible,f.water.visible,f.mist.visible,f.mixed.visible,f.hidden.visible],[true,true,true,true,false]);assert.equal(f.target,f.previous);assert.equal(f.currentMrt,f.mrt);assert.deepEqual(f.renderer.shadowMap,{autoUpdate:true,needsUpdate:true});assert.ok(f.scene.background.isColor);assert.deepEqual(f.scene.backgroundNode,{sentinel:true});assert.deepEqual([f.renderer.autoClear,f.renderer.autoClearColor,f.renderer.autoClearDepth],[false,false,false]);}finally{capture.dispose();f.dispose();}}
 });

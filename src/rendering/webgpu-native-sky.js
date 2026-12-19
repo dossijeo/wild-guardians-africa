@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import {acos,atan,cameraProjectionMatrixInverse,cameraWorldMatrix,clamp,dot,exp,exp2,float,floor,fract,length,max,min,mix,normalize,pow,screenUV,sin,smoothstep,step,texture,uniform,vec2,vec3,vec4} from 'three/tsl';
+import {MeshBasicNodeMaterial} from 'three/webgpu';
+import {positionGeometry,acos,atan,cameraProjectionMatrixInverse,cameraWorldMatrix,clamp,dot,exp,exp2,float,floor,fract,length,max,min,mix,normalize,pow,screenUV,sin,smoothstep,step,texture,uniform,vec2,vec3,vec4} from 'three/tsl';
 import {assetUrl} from './asset-url.js';
 import {prepareSkyPixelsAsync} from './prepare-sky-pixels.js';
 import {approvedDaySkyUv} from './webgpu-sky-atmosphere.js';
@@ -7,15 +8,39 @@ import {skyNight} from './sky.js';
 
 let nextSkyResourceOwner=0;
 
+// Draw can replay a prepared frame from a newer camera position. A world-space
+// background sphere would stay at the old eye. Only the panorama direction
+// depends on the live camera, never the coverage of the sky.
+function panoramaMesh(color){
+ const geometry=new THREE.BufferGeometry();
+ geometry.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
+ const material=new MeshBasicNodeMaterial({depthWrite:false,depthTest:false,toneMapped:false,fog:false});
+ material.allowOverride=false;
+ material.vertexNode=vec4(positionGeometry.xy,1,1);
+ material.fragmentNode=color;
+ const mesh=new THREE.Mesh(geometry,material);
+ mesh.name='panorama-sky';mesh.userData.panoramaSky=true;
+ mesh.frustumCulled=false;mesh.renderOrder=-2000;
+ return mesh;
+}
+
 // Same RGBE panoramas and sky recipe as NativeSky. Background preparation is
 // asynchronous, cancellable and owned by the presentation Worker. A single
 // node material mixes the endpoints from the confirmed simulation clock.
 export function createWebGpuNativeSky({scene,pipelineAdmission=null,resourceRegistry=null,onError=()=>{},onEnvironment=null,fetchImpl=globalThis.fetch,prepare=prepareSkyPixelsAsync}={}){
- if(resourceRegistry!==null&&typeof resourceRegistry?.adopt!=='function'||typeof document!=='undefined'||!scene?.isScene||pipelineAdmission!==null&&(typeof pipelineAdmission?.prepareBackgroundAndPublish!=='function'||typeof pipelineAdmission?.deferCompilations!=='function')||typeof onError!=='function'||onEnvironment!==null&&typeof onEnvironment!=='function'||typeof fetchImpl!=='function'||typeof prepare!=='function')throw TypeError('Invalid WebGPU sky');
+ if(resourceRegistry!==null&&typeof resourceRegistry?.adopt!=='function'||typeof document!=='undefined'||!scene?.isScene||pipelineAdmission!==null&&(typeof pipelineAdmission?.prepareAndPublish!=='function'||typeof pipelineAdmission?.deferCompilations!=='function')||typeof onError!=='function'||onEnvironment!==null&&typeof onEnvironment!=='function'||typeof fetchImpl!=='function'||typeof prepare!=='function')throw TypeError('Invalid WebGPU sky');
  const resourceOwner=++nextSkyResourceOwner,leases=new Map();let nextTexture=0;
  // Camera basis and lens are evaluated from the same remote GPU uniforms as
  // the world; a stalled preparation worker cannot freeze the sky orientation.
- const abort=new AbortController(),textures=[],forward=cameraWorldMatrix.element(2).xyz.negate(),right=cameraWorldMatrix.element(0).xyz,up=cameraWorldMatrix.element(1).xyz,viewScale=vec2(cameraProjectionMatrixInverse.element(0).x,cameraProjectionMatrixInverse.element(1).y),night=uniform(0),fallback=scene.backgroundNode;let closed=false,installed=null,failure=null;
+ const abort=new AbortController(),textures=[],forward=cameraWorldMatrix.element(2).xyz.negate(),right=cameraWorldMatrix.element(0).xyz,up=cameraWorldMatrix.element(1).xyz,viewScale=vec2(cameraProjectionMatrixInverse.element(0).x,cameraProjectionMatrixInverse.element(1).y),night=uniform(0),fallback=scene.backgroundNode;let closed=false,installed=null,pending=null,failure=null;
+ function releaseMesh(){
+  const mesh=installed??pending;
+  if(!mesh)return;
+  installed=pending=null;
+  mesh.removeFromParent();
+  const free=()=>{mesh.geometry.dispose();mesh.material.dispose();};
+  if(pipelineAdmission)pipelineAdmission.deferCompilations(free);else free();
+ }
  let finishEnvironment;
  const environmentReady=onEnvironment?new Promise(resolve=>{finishEnvironment=resolve;}):null;
  const check=()=>{if(closed||abort.signal.aborted)throw new DOMException('Sky disposed','AbortError');};
@@ -42,8 +67,9 @@ export function createWebGpuNativeSky({scene,pipelineAdmission=null,resourceRegi
   if(onEnvironment)Promise.resolve().then(()=>{check();return onEnvironment(payloads.map(payload=>payload.environment),payloads[0].waterSlope);})
    .then(()=>finishEnvironment(true),error=>{finishEnvironment(false);if(!closed&&!abort.signal.aborted)onError(error);});
   const xy=vec2(screenUV.x.mul(2).sub(1),float(1).sub(screenUV.y.mul(2))),ray=normalize(forward.add(right.mul(xy.x).mul(viewScale.x)).add(up.mul(xy.y).mul(viewScale.y))),uv=vec2(atan(ray.z,ray.x).div(2*Math.PI).add(.5),acos(clamp(ray.y,-1,1)).div(Math.PI)),day=endpoint(textures[0],payloads[0].image.width,payloads[0].image.height,uv,ray.y,1.33,1.28,false),dark=endpoint(textures[1],payloads[1].image.width,payloads[1].image.height,uv,ray.y,.62,1.10,true),candidate=vec4(mix(day,dark,night),1);
-  const publish=()=>{check();if(scene.backgroundNode!==fallback)throw Error('Sky background ownership changed');for(const tex of textures)leases.get(tex)?.commit();scene.backgroundNode=candidate;installed=candidate;};
-  if(pipelineAdmission)await pipelineAdmission.prepareBackgroundAndPublish(candidate,{signal:abort.signal},publish);else publish();return true;
- }catch(error){const report=!closed&&!abort.signal.aborted;abort.abort();finishEnvironment?.(false);releaseTextures();if(report){failure=String(error?.message??error);onError(error);}return false;}})();
- return {ready,environmentReady,update(camera,state){if(closed)throw Error('Sky disposed');if(!camera?.isPerspectiveCamera||!state)throw TypeError('Invalid sky camera or state');night.value=skyNight(state);},status(){return {closed,ready:!!installed,night:night.value,failure};},dispose(){if(closed)return;closed=true;abort.abort();finishEnvironment?.(false);if(scene.backgroundNode===installed)scene.backgroundNode=fallback??null;installed=null;releaseTextures();}};
+  pending=panoramaMesh(candidate);
+  const publish=()=>{check();if(scene.backgroundNode!==fallback)throw Error('Sky background ownership changed');for(const tex of textures)leases.get(tex)?.commit();scene.add(pending);installed=pending;pending=null;};
+  if(pipelineAdmission)await pipelineAdmission.prepareAndPublish(pending,{signal:abort.signal,shadowPass:false},publish);else publish();return true;
+ }catch(error){const report=!closed&&!abort.signal.aborted;abort.abort();finishEnvironment?.(false);releaseMesh();releaseTextures();if(report){failure=String(error?.message??error);onError(error);}return false;}})();
+ return {ready,environmentReady,update(camera,state){if(closed)throw Error('Sky disposed');if(!camera?.isPerspectiveCamera||!state)throw TypeError('Invalid sky camera or state');night.value=skyNight(state);},status(){return {closed,ready:!!installed,night:night.value,failure};},dispose(){if(closed)return;closed=true;abort.abort();finishEnvironment?.(false);releaseMesh();releaseTextures();}};
 }
