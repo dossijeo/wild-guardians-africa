@@ -193,3 +193,71 @@ llegó el amanecer del día 25 con 4.413 monedas y 11 plantas vivas.
 La primera espera sigue siendo de 0,25 s. Los siguientes reintentos esperan
 un segundo del reloj de juego. Una nueva orden entra de inmediato.
 Esta comparación no mide FPS y no cambió el binario de la pasada 48.
+
+## Continuidad de la campaña con Draw
+
+La pasada 48 empezó por Nueva partida. Después de un fallo, la siguiente
+pasada carga el último amanecer íntegro mediante Continuar. El parámetro
+`WG_CONTINUE` indica el fichero de guardado de IndexedDB. Se copia el texto
+sin modificarlo en la misma ranura del perfil vacío de Edge y se pulsa
+la opción pública de carga. El piloto reconoce el poblado existente y
+continúa la numeración de sus órdenes. Mismo mundo en todos los tramos,
+ranura `74d477cb-c5a9-4506-8355-8bc21e747eb7`. Las partes de noche que
+se repiten por un fallo no suman noches completadas.
+
+| Pasada | Entrada | Último amanecer comprobado | Evento | Reloj lógico | SHA-256 del guardado |
+| --- | --- | --- | --- | --- | --- |
+| 48 | Nueva partida | 41 | 11826 | 24693,867807 | `2a2914a16bde39a576491f6fb586b9eca01f299de749c7b1bab1d3c5ce093513` |
+| 51 | Continuar 41 | 42 | 12144 | 25293,867807 | `a02978a97b3b11ce86e47b0dfaa79a741c1df2c6f8510918ed4a4556f53f8db3` |
+| 52 | Continuar 42 | 43 | 12561 | 25893,867807 | `a45f5ea63b79543326b39edc8704dca1e17b70294d74b67d56b525e27ff3eba6` |
+
+Las pasadas 48 y 51 se interrumpieron durante las noches 41 y 42,
+respectivamente. La primera mostró un rechazo de la comprobación de
+movimientos de grupo. La segunda rechazó la ruta de retirada al recibir
+magia. En la primera se pudo reproducir la misma excepción con un
+facóquero tras completar un golpe, aunque se desconoce el actor exacto
+del fallo original. En la segunda se reprodujo el rechazo con una hiena
+en el mismo instante lógico de la incursión. Los dos casos en CPU
+llegaron al amanecer siguiente al permitir que el guardián interrumpa
+la pose final de ataque. Los animales sin golpes que ya esperan
+retirada dejan de ofrecerse como blancos. Los efectos de ataques
+consumados se conservan.
+
+| Pasada acelerada a 30 Hz | Intervalos | p95 ms | p99 ms | >100 ms | Máximo ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 48 | 72.684 | 40,48 | 48,06 | 22 | 650,85 |
+| 51 | 6.033 | 41,04 | 48,01 | 4 | 756,32 |
+
+En la 48 hubo compilaciones y pruebas concurrentes, incluidas otras
+aperturas de Edge durante las jornadas 16 a 19. En el tramo 29 a 33,
+sin esos trabajos, tres de 15.025 intervalos superaron 100 ms. El peor
+fue de 247,45 ms con 224,44 ms de CPU de Draw, sin altas ni subidas
+de recursos. El máximo de la 51 coincide con la reanudación, quince
+subidas y una compilación. Estos datos no miden el techo de FPS.
+
+Binarios de la pasada 52, SHA-256 contrastados en el paquete tras compilar
+
+- Standalone `99f11018f925035d45a0b29ed4746bba9699e24038069c6cc7ed9b5abc6f7fef`
+- Pthread `7da688bd5cd80ab5fc2097fa7ddffedb9e99c8317bfbcc1f054642b54e918be3`
+
+Las pruebas dirigidas de la pasada 52 cubren 47 casos de combate,
+movimiento e interfaz y cuatro de simulación con el Worker. El caso nuevo
+de daño ya consumado fallaba con el WASM anterior y acepta la interrupción
+una sola vez con el actual. Rechaza cambiar tanto el ataque como el ticket.
+
+Dos correcciones posteriores al empaquetado de la pasada 52 se probaron
+por separado y quedan fuera de sus medidas gráficas.
+
+- Se forzó en CPU el rechazo de la salida después de terminar los golpes
+  del día 42. Al variar el estado de la muralla, un animal perdido volvía
+  a intentar iniciar una retirada sin ruta válida. La retirada utiliza
+  ahora el cuerpo y el golpe consumado, sin exigir que el anterior
+  objetivo conserve la misma vida. Tres animales agotaron su búsqueda
+  tras 90,92, 90,38 y 90,02 segundos lógicos y se alcanzó el día 43.
+- El retorno de Gran Río fallaba también en la base 859b264f1 al perder
+  la última reserva, con una puerta todavía abierta. Solo un portón
+  cerrado permite delegar su ataque en la oleada independiente.
+  Pasaron los controles de 1, 16 y 32 pasos. En Manglares se comprueba
+  la apertura completa y la procedencia de la incursión en la función
+  que valida el portón. El derecho a regresar a casa por sí solo no
+  certifica que se pueda cruzar la hoja.
