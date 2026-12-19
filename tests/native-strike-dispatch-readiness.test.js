@@ -30,6 +30,15 @@ test('occupied paths retry on the game clock while new orders and free peers pro
   state.elapsed+=.25;
   await producer.settleStep();
   assert.deepEqual(calls,[1,7,2,2]);
+  state.elapsed+=.75;
+  await producer.settleStep();
+  assert.deepEqual(calls,[1,7,2,2],'let the same traffic clear after a second refusal');
+  state.elapsed+=.25;
+  await producer.settleStep();
+  assert.deepEqual(calls,[1,7,2,2,2]);
+  sequence=3;
+  await producer.settleStep();
+  assert.deepEqual(calls,[1,7,2,2,2,3],'a changed order bypasses the wait');
   assert.deepEqual(errors,[]);
  }finally{producer.dispose();}
 });

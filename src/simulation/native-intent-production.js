@@ -316,11 +316,14 @@ export function createNativeIntentProduction({state,planner,presentation='draw',
     }
     if(wakeKey!==undefined&&['unsupported','blocked'].includes(result.status))rejectedRuins.set(request.actorId,wakeKey);else rejectedRuins.delete(request.actorId);
     last={actorId:request.actorId,kind:request.kind,status:result.status,...(result.status==='committed'?{publicationSequence:publicationSequence()}:{}),...(result.error?{error:String(result.error)}:{})};
-    // Let traffic move before checking the same occupied path again.
+    // Retry a transient obstruction quickly, then allow traffic a second to move.
     // A changed target or a new route can be processed immediately.
     if(detached&&request.kind==='animal-crop-route'&&result.status==='blocked'){
      const animal=state.raid?.animals.find(a=>a.id===request.actorId);
-     if(animal)blockedApproach.set(animal,{request:request.requestSequence,at:state.elapsed+.25});
+     if(animal){
+      const same=blockedApproach.get(animal)?.request===request.requestSequence;
+      blockedApproach.set(animal,{request:request.requestSequence,at:state.elapsed+(same?1:.25)});
+     }
     }
     if(detached&&request.kind==='farm-arrival'&&result.status==='blocked'){
      const worker=state.workers.find(w=>w.id===request.actorId);

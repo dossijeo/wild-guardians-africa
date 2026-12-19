@@ -176,3 +176,20 @@ guardián. Los laboratorios siguen leyendo la textura de murallas y el
 modelo de cultivos. En el paquete de prueba anterior al cambio por franjas
 se pasó de 1.149.085.820 a 1.011.687.727 bytes. El verificador llegó al
 límite de itch.io y falló por volumen y número de archivos (1.219).
+
+## Espera cuando el paso sigue ocupado
+
+Repetición de CPU de la noche 24 del guardado de la pasada 44, con la
+autoridad de simulación y el mismo WASM standalone. Se midió cada llamada
+a nav_animal_route_proposal_stage desde la primera solicitud (14.375,01 s)
+hasta cruzar 14.400 s de partida. La versión anterior hizo 420 intentos,
+14 admisiones y 209.947 consultas de terreno sin acierto en caché.
+Al espaciar los reintentos de una misma petición ya rechazada dos veces,
+se registraron 144 intentos, 14 admisiones y 73.263 consultas sin acierto.
+La suma de tiempos de pared dentro de las llamadas pasó de 49,85 a 16,89 s.
+Hubo carga concurrente distinta, por lo que la medida de trabajo se basa
+en las llamadas y consultas. En ambas partidas completas de esa noche
+llegó el amanecer del día 25 con 4.413 monedas y 11 plantas vivas.
+La primera espera sigue siendo de 0,25 s. Los siguientes reintentos esperan
+un segundo del reloj de juego. Una nueva orden entra de inmediato.
+Esta comparación no mide FPS y no cambió el binario de la pasada 48.
