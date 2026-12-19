@@ -45,6 +45,20 @@ test('the guardian keeps every geometry, rig and animation view while sharing it
   assert.deepEqual(new Uint8Array(src.buffer,src.byteOffset+from,view.byteLength),new Uint8Array(bin.buffer,bin.byteOffset+to,view.byteLength));
  }
 });
+test('software BC7 decodes the large guardian map without exhausting the decoder heap',async()=>{
+ const {expandBc7}=await import('../src/rendering/expand-bc7.js');
+ const image=guardian.textures.find(t=>t.width===2048);
+ const packed=await prepareNativeBc7Data(new Uint8Array(await readFile(files.get(image.sha256+'.ktx2'))));
+ const decoded=await expandBc7(packed);
+ const {width,height,offset}=packed.mipmaps[0];
+ assert.equal(decoded.mipmaps[0].length,width*height*4);
+ // Compare separately decoded blocks across strip boundaries and at the end.
+ for(const y of [0,124,128,height-4]){
+  const block=await expandBc7({...packed,mipmaps:[{width,height:4,offset:offset+y*width,length:4*width}]});
+  assert.deepEqual(new Uint8Array(decoded.buffer,4*y*width,16*width),new Uint8Array(block.buffer));
+ }
+});
+
 for(const native of [true,false])test('biome atlas and near tree share one BC7 path, GPU support '+native,async t=>{
  const pack=JSON.parse(await readFile('public/content/biome-savanna.json','utf8'));
  const source=pack.assets[0].nearTextures.textures.baseColor.slice(1);
