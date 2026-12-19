@@ -496,10 +496,11 @@ function requestUnknownRaidTerrain(nav,error,start,end,radius){
     nav.requestRaidFrontier?.({x:cx*48,z:cz*48});
   nav.requestRaidConnectivity?.(start,end,radius);
 }
-function finishUnknownRetreat(s,a,nav,reason){
+export const RETREAT_SEARCH_SECONDS=90;
+export function finishUnknownRetreat(s,a,nav,reason,since=a.retreatRouteUnknown?.since??s.elapsed){
   emit(s,'AnimalRetreatExitAbandoned',{actorId:a.id,x:a.x,z:a.z,
     elapsed:s.elapsed,reason,hitsRemaining:a.hitsRemaining??0,
-    seconds:s.elapsed-(a.retreatRouteUnknown?.since??s.elapsed)});
+    seconds:s.elapsed-since});
   a.status='gone';publishAnimalGone(s,a.id);a.path=null;
   delete a.retreatRouteUnknown;delete a.exitConnectorSearch;
   nav.intentTaskPlanner?.finishRetreatIntent?.(a.id);
@@ -2512,7 +2513,7 @@ export function updateRaid(s,dt,nav) {
             a.path=route;a.destinationId=exit.id;a.pathVersion=nav.version;
             delete a.retreatRouteUnknown;
           }else{
-            if(a.exitConnectorSearch?.exhausted&&s.elapsed-pending.since>=90)
+            if(a.exitConnectorSearch?.exhausted&&s.elapsed-pending.since>=RETREAT_SEARCH_SECONDS)
               finishUnknownRetreat(s,a,nav,'unknown-route-bounded-search-exhausted');
             continue;
           }

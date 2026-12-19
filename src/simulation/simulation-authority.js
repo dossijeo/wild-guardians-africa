@@ -79,7 +79,7 @@ import {reserveEvent,settleEvent,disableMicroEconomy,trackIncome,microState,vali
 import {centerRuinAnimalOwners,matchesCenterRuinCommit,sameCenter} from '../world/native-center-ruin-source.js';
 import {captureShiftReturns,declareShiftReturns,nativeGateFlightLayout,nativeFarmFlightUsesBirthCut,nativeDamagedGateTarget,nativeGateCenterSuccessor,nativeGateCollapseSuccessor,shelteredGateCenterApproachSubject,assignRaidTarget,targetFor,canAttackCrop,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativePendingClosedGateApproachMatches,nativeShelteredCropRaid,nativeShelteredPressureWave,nativeRuinedPressureWave,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativePressureWaveMembers,nativeRetreatSubject,nativeInlandCenterBiome,nativeSingleCenterNight,returningFromShift,recordReturnFlight,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeWaveCenterCollapseImpact,savedMovingHomeFlightRetreat,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateRetreatSubject} from './raids.js';
 import {nativeNeighborStrikeAfterSolidWall,nativePalisadeApproachAfterSolidWall,nativePalisadeGateImpact,nativePalisadeTerminalGate} from './raids.js';
-import {nativeProtectedCropCheckpoint} from './raids.js';
+import {nativeProtectedCropCheckpoint,finishUnknownRetreat,RETREAT_SEARCH_SECONDS} from './raids.js';
 import {copyExpiredShieldStrike,expiredShieldStrikeSubject,validateExpiredShieldStrike} from './expired-shield-strike-checkpoint.js';
 import {nativeCropWaveCheckpoint,validateNativeCropWaveCheckpoint,waveWithoutActiveCenter} from './native-crop-wave-checkpoint.js';
 import {enqueueWait,occupiedEligibleGroup} from './raid-contention.js';
@@ -1132,14 +1132,24 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
    }
    const exit=record.interrupted.retreat?nativeRetreatSubject(game,animal):null;
    const sectors=exit?(nav.spatialSectorRevision?.(animal.radius,false)??0):0;
-   if(exit&&record.blocked?.sectors===sectors&&record.blocked.topology===nav.version)return true;
+   // A defeated animal may land in a pocket with no traversable exit.
+   // Keep the body while searching, but never hold dawn on an unchanged map.
+   const blocked=record.blocked;
+   if(exit&&blocked&&state.elapsed<blocked.retryAt&&blocked.sectors===sectors&&blocked.topology===nav.version)return true;
    const body=nativeBodies.publish(animal.id,{x:animal.x,z:animal.z,radius:animal.radius,kind:1,flags:1});
    if(body!==record.interrupted.body)throw Error('Guardian exit changed its native body');
    const selected=record.interrupted.retreat?null:targetFor(game,animal,nav,false,record.interrupted);
    if(record.interrupted.retreat){
     const result=planner.requestNativeGuardianRetreat(game,animal,record.interrupted);
     if(result!=='pending'){
-     record.blocked={sectors,topology:nav.version};
+     const since=blocked?.since??state.elapsed;
+     if(state.elapsed-since>=RETREAT_SEARCH_SECONDS){
+      if(!nativeBodies.remove(animal.id))throw Error('Blocked retreat lost its native body');
+      guardianImpacts.delete(animal);
+      finishUnknownRetreat(state,animal,nav,'recovered-exit-search-exhausted',since);
+      return true;
+     }
+     record.blocked={sectors,topology:nav.version,since,retryAt:state.elapsed+1};
      if(result==='unknown')nav.requestRaidConnectivity?.(animal,exit,animal.radius);
      return true;
     }
