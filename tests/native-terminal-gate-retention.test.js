@@ -5,6 +5,7 @@ import {gateMeshPrototype} from '../tests/helpers/gate-mesh-source.js';
 import {nativeGateCrossingFixture} from '../tests/helpers/native-gate-crossings.js';
 import {createWebGpuAdmittedWall} from '../src/rendering/webgpu-wall-admission.js';
 import {createNativeGateGpuClock} from '../src/rendering/native-gate-gpu-clock.js';
+import {copyNativeTaskSettlementReference} from '../src/world/native-task-settlement.js';
 import {createSpatialIntentBridge} from '../src/world/wild-engine/spatial-intent-bridge.js';
 const configs=[
  {name:'settlement',capture:'carry',sha:'027d01682c58586d0fb5dc962514e4b37d91f552320f372f11e63abf174dc753',key:'nativeSettlement',source:'sourceCarry',proof:'nativeTaskSettlementBinding',kind:'native-task-settlement-attestation',counter:'settlementSequence',version:'nav_task_settlement_proposal_version',prepare:'prepareNativeTaskSettlementProposal'},
@@ -20,6 +21,13 @@ function capture(config){const f=structuredClone(captures[config.capture]);asser
 // and receipt delivery remain doubles, not native-v2 or hardware acceptance.
 async function fixture(config){
  const facts=capture(config),resources=facts.records.at(-1).resources,gate=facts.records.at(-2).resources.gates[0],reference=resources[config.key],original=facts.commits.at(-1).data.resources.presentation.gates[0];
+ // The archived Carry sample predates bodyFlags. Model a live, unblocked
+ // body only on the test copy, after checking the old wire shape is rejected.
+ if(config.key==='nativeSettlement'){
+  assert.equal(reference.bodyFlags,undefined);
+  assert.throws(()=>copyNativeTaskSettlementReference(reference),/arrived Carry body/);
+  reference.bodyFlags=1;
+ }
  const prototype=gateMeshPrototype('zarzas');prototype.material.dispose();prototype.material=new MeshStandardNodeMaterial({side:DoubleSide});const retired=[],errors=[];
  const view=createWebGpuAdmittedWall({prototypes:{zarzas_puerta:prototype},entity:facts.gate,elapsed:gate.startTime,pipelineAdmission:{prepare:async()=>{},deferRelease:(_,fn)=>retired.push(fn)},onError:e=>errors.push(e)});await turn();assert(view.upToDate);assert.deepEqual(errors,[]);
  const wall=view.group.children[0];new Matrix4().fromArray(gate.rootMatrix).decompose(view.group.position,view.group.quaternion,view.group.scale);view.group.scale.divide(wall.scale);
