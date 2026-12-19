@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {villageLayout} from '../src/world/villages.js';
 import {paintYard} from '../src/rendering/savanna-yard.js';
+import {createYardOccupancy} from '../src/rendering/yard-occupancy.js';
 import {yardTufts} from '../src/rendering/webgpu-savanna-yard.js';
 
 const villages=JSON.parse(readFileSync('public/content/villages.json'));
@@ -44,6 +45,30 @@ test('Meadow instances avoid traffic and walls, with no simulation or pick geome
  accent.material.dispose();
  m.geometry.dispose();
  m.material.dispose();
+});
+test('Confirmed crops and buildings clear the verge until their footprint is free',()=>{
+ const field=paintYard(village(villages[0]),985);
+ const payload={cx:1,cz:0,authority:'spatial-wasm',groundMask:new Uint8Array(4900),terrain:{positions:new Float32Array(49*49*3)}};
+ const meshes=yardTufts(field,payload),m=meshes[0];
+ const roots=m.geometry.attributes.meadowRoot;
+ const x=roots.getX(0)+48,z=roots.getZ(0),scale=roots.getW(0);
+ const owner=createYardOccupancy();
+ owner.sync({plants:[{x,z}]});
+ owner.add(m,1,0);
+ assert.equal(roots.getW(0),0);
+ const version=roots.version;
+ owner.sync({plants:[{x,z,growth:.9}]});
+ assert.equal(roots.version,version);
+ owner.sync({plants:[{x,z,alive:false}]});
+ assert.equal(roots.getW(0),scale);
+ const center={kind:'center',x,z,culture:'mapungubwe'};
+ owner.sync({structures:[center]});
+ assert.equal(roots.getW(0),0);
+ owner.sync({structures:[{...center,status:'ruined'}]});
+ assert.equal(roots.getW(0),scale);
+ for(const part of meshes){part.geometry.dispose();part.material.dispose();}
+ owner.sync({structures:[center]});
+ assert.equal(roots.getW(0),scale);
 });
 test('The three grass LOD chains fit the shared binary and retain authored bounds',()=>{
  const pack=JSON.parse(readFileSync('public/content/biome-savanna.json'));

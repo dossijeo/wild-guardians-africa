@@ -1,3 +1,4 @@
+import {createVillageYard} from './webgpu-village-yard.js';
 import {worldSurfaceMap} from './webgpu-world-texture.js';
 import * as THREE from 'three';
 import {MeshBasicNodeMaterial} from 'three/webgpu';
@@ -15,7 +16,7 @@ import {ashMask} from './global-volcanic-ash.js';
 import {volcanicRockTile} from './global-volcanic-rock.js';
 
 // Native volcano ground: atlas and lighting shared, context mask per chunk.
-export async function createWebGpuVolcanicGround({signal,fetchImpl=globalThis.fetch,imageLoader=null,renderer=null,light=null,shadows=false,shadowNode=null,environment=null,contact=null,roots=null}={}){
+export async function createWebGpuVolcanicGround({village=null,worldSeed=0,signal,fetchImpl=globalThis.fetch,imageLoader=null,renderer=null,light=null,shadows=false,shadowNode=null,environment=null,contact=null,roots=null}={}){
  if(renderer!==null&&(!renderer?.backend?.isWebGPUBackend||typeof renderer.initTexture!=='function'||typeof renderer.backend.device?.queue?.onSubmittedWorkDone!=='function')||imageLoader!==null&&typeof imageLoader!=='function'||light!==null&&!light?.isDirectionalLight||shadowNode!==null&&(!shadows||!light||!shadowNode.isShadowNode||shadowNode.light!==light)||environment!==null&&(!environment.day?.isTextureNode||!environment.dark?.isTextureNode||!environment.blend?.isNode||!environment.night?.isNode))throw TypeError('Invalid volcanic ground options');
  if(contact!==null&&!contact?.node?.isNode)throw TypeError('Invalid ground contact node');
  const response=await fetchImpl(assetUrl('/content/ground-materials.json'),{signal});if(!response.ok)throw Error('Ground material catalogue unavailable');const tile=(await response.json()).volcanoes;
@@ -26,6 +27,7 @@ export async function createWebGpuVolcanicGround({signal,fetchImpl=globalThis.fe
  catch(error){for(const atlas of atlases)atlas.dispose();for(const bitmap of bitmaps)bitmap.close?.();throw error;}
  const night=uniform(0),seed=uniform(new THREE.Vector2()),sunDirection=uniform(new THREE.Vector3(-.82,.52,.31).normalize()),visibility=shadows&&light?(shadowNode??shadow(light)).r:float(1),mask=materialReference('_wgGroundMask','texture'),min=materialReference('_wgGroundMin','vec2');
  const lighting=mappedGroundLighting('volcanoes',night,visibility);
+ const yard=createVillageYard('volcanoes',village,worldSeed,night,visibility);
  const groundColor=regional=>Fn(()=>{
   const contactAO=regional?float(1):contact?.node??float(1);
   const world=positionWorld,geometric=normalize(normalWorld),view=normalize(cameraPosition.sub(world)),context=mask.context({getUV:()=>world.xz.sub(min).div(1.5).add(1.5).div(35)}),baseUv=vec2(world.x.mul(.8).add(world.z.mul(.6)),world.x.mul(-.6).add(world.z.mul(.8))).mul(scale).add(seed),footprint=max(length(dFdx(world)),length(dFdy(world))),up=smoothstep(.3,.82,geometric.y),reliefFade=smoothstep(.065,.20,footprint).oneMinus(),tangent=normalize(vec3(.8,0,.6).sub(geometric.mul(dot(vec3(.8,0,.6),geometric)))),bitangent=normalize(cross(geometric,tangent));
@@ -74,6 +76,7 @@ export async function createWebGpuVolcanicGround({signal,fetchImpl=globalThis.fe
   }
   paint=mix(paint,vec3(.30,.285,.265).mul(dot(paint,weights).mul(.38).add(.86)),ash.mul(.78));
   const rough=mix(clamp(arh.g,.26,.99),.96,ash.mul(.8)),ao=mix(mix(.45,1,arh.r),1,ash.mul(.65));
+  if(yard&&!regional)paint=yard.paint(paint,world,up);
   const albedo=pow(clamp(paint,0,1),2.2),half=normalize(view.add(sunDirection)),nv=max(dot(normal,view),.015),nl=max(dot(normal,sunDirection),0),nh=max(dot(normal,half),0),a=max(.045,rough.mul(rough)),a2=a.mul(a),den=nh.mul(nh).mul(a2.sub(1)).add(1),distribution=a2.div(max(den.mul(den).mul(Math.PI),.0001)),k=rough.add(1).mul(rough.add(1)).mul(.125),geometry=nv.div(nv.mul(k.oneMinus()).add(k)).mul(nl.div(nl.mul(k.oneMinus()).add(k))),fresnel=vec3(.04).add(vec3(.96).mul(pow(clamp(dot(half,view),0,1).oneMinus(),5))),brdf=fresnel.oneMinus().mul(albedo).div(Math.PI).add(fresnel.mul(distribution).mul(geometry).div(max(nv.mul(max(nl,.001)).mul(4),.001))).mul(nl),sun=lighting.sun,ambient=lighting.ambient(normal);
   let lit=brdf.mul(sun).mul(visibility.mul(.93).add(.07)).mul(mix(.48,1,ao)).add(albedo.mul(ambient).mul(ao).mul(contactAO).mul(clamp(normal.y,0,1).mul(.24).add(.76)));
   if(environment){const direction=normalize(reflect(view.negate(),normal)),reflection=sampleGroundSky(environment,direction,rough,night),groundFresnel=pow(float(1).sub(clamp(dot(normal,view),0,1)),5).mul(.96).add(.04);lit=lit.add(reflection.mul(groundFresnel).mul(float(1).sub(rough.mul(.72))).mul(.48).mul(ao).mul(contactAO));}
@@ -83,7 +86,7 @@ export async function createWebGpuVolcanicGround({signal,fetchImpl=globalThis.fe
  const result=roots?vec4(sRGBTransferOETF(roots.shade(linear)),1):ordinary;
  const farResult=vec4(sRGBTransferOETF(groundColor(true)),1);
  const recipe=volcanicGroundRecipe({textures:atlases,scale,normalBoost:tile.normalBoost,relief,light,shadowNode,shadows,environment});
- return {createFarMaterial(){
+ return {yard,createFarMaterial(){
   if(closed)throw Error('Ground provider disposed');
   const material=new MeshBasicNodeMaterial(recipe.structural.state);
   material.outputNode=farResult;
@@ -102,5 +105,5 @@ export async function createWebGpuVolcanicGround({signal,fetchImpl=globalThis.fe
   if(local)roots?.bind(material,payload.cx,payload.cz);
   material.addEventListener('dispose',()=>groundMask.dispose());
   return material;
- },update(state){if(closed)throw Error('Ground provider disposed');night.value=skyNight(state);const value=String(state.seed);if(value!==lastSeed){seed.value.copy(mangroveGroundSeed(value));lastSeed=value;}if(light)sunDirection.value.copy(light.position).sub(light.target.position).normalize();},dispose(){if(closed)return;closed=true;for(const atlas of atlases)atlas.dispose();for(const bitmap of bitmaps)bitmap.close?.();}};
+ },update(state){if(closed)throw Error('Ground provider disposed');night.value=skyNight(state);const value=String(state.seed);if(value!==lastSeed){seed.value.copy(mangroveGroundSeed(value));lastSeed=value;}if(light)sunDirection.value.copy(light.position).sub(light.target.position).normalize();},dispose(){if(closed)return;closed=true;yard?.dispose();for(const atlas of atlases)atlas.dispose();for(const bitmap of bitmaps)bitmap.close?.();}};
 }

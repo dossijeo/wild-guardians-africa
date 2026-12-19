@@ -20,7 +20,7 @@ export function createWebGpuWaterMaterial({color,seed,clockNode,environment,sun=
  const regionalSurface=globalSurface&&!clip&&['sabana','manglares','gran-rio','gran-canon'].includes(biome);
  if(bed!==null){if(!regionalSurface)throw TypeError('Water bed requires regional terrain water');validateWaterBed(bed);}
  if(reflectionBindings!==null&&(!reflectionBindings.depth?.isNode||!reflectionBindings.color?.isNode||!Array.isArray(reflectionBindings.levels)||!['resolution','maxDistance','thickness','strength'].every(key=>reflectionBindings[key]?.isNode)))throw TypeError('Invalid water reflection bindings');
- let caches=graphs.get(environment);if(!caches){caches={standard:new Map(),reflected:new WeakMap()};graphs.set(environment,caches);}let cache=caches.standard;if(reflectionBindings){cache=caches.reflected.get(reflectionBindings);if(!cache){cache=new Map();caches.reflected.set(reflectionBindings,cache);}}const offset=waterSeed(seed),palette=waterPalette(color,false,biome),recipe=waterColorRecipe({offset,palette,sun,shadowNode,globalSurface,biome,clip,reflection:!!reflectionBindings}),deepEstuary=bed!==null&&biome==='manglares',key=regionalBank?recipe.graphKey+'|mangrove-estuary':deepEstuary?recipe.graphKey+'|mangrove-bed':recipe.graphKey;let item=cache.get(key);if(item&&item.clock!==clockNode)throw Error('Water environment clock changed');
+ let caches=graphs.get(environment);if(!caches){caches={standard:new Map(),reflected:new WeakMap()};graphs.set(environment,caches);}let cache=caches.standard;if(reflectionBindings){cache=caches.reflected.get(reflectionBindings);if(!cache){cache=new Map();caches.reflected.set(reflectionBindings,cache);}}const offset=waterSeed(seed),palette=waterPalette(color,false,biome),recipe=waterColorRecipe({offset,palette,sun,shadowNode,globalSurface,biome,clip,reflection:!!reflectionBindings}),deepEstuary=bed!==null&&biome==='manglares',canyonBed=bed!==null&&biome==='gran-canon',key=canyonBed?recipe.graphKey+'|canyon-bed':regionalBank?recipe.graphKey+'|mangrove-estuary':deepEstuary?recipe.graphKey+'|mangrove-bed':recipe.graphKey;let item=cache.get(key);if(item&&item.clock!==clockNode)throw Error('Water environment clock changed');
  if(!item){const graph=Fn(()=>{
   const t=clockNode.mul(WATER_DEFAULTS.speed).toVar(),world=positionWorld,ink=Array.from({length:4},(_,i)=>materialReference(`_wgFluidInk${i}`,'vec3')),fluidOffset=materialReference('_wgFluidOffset','vec2');let paint=null;
   if(!globalSurface){const wp=world.zx.mul(vec2(.22,.45)).mul(WATER_DEFAULTS.scale).toVar(),px=max(length(dFdx(wp)),length(dFdy(wp))).toVar(),p=wp.add(fluidOffset).toVar(),x=p.x.sub(t.mul(.19)).toVar();
@@ -37,7 +37,17 @@ export function createWebGpuWaterMaterial({color,seed,clockNode,environment,sun=
   const visibility=sun?float(1).sub(float(1).sub((shadowNode??shadow(sun)).r).mul(.93)):float(1),base=deepEstuary?mix(ink[0].mul(.72),vec3(.16,.29,.22),smoothstep(.10,.85,waterBedDepth)):globalSurface?ink[0].mul(.72):mix(ink[1],paint,.42).mul(.72),ambient=mix(vec3(.82,.90,.92),vec3(.12,.22,.43).mul(globalSurface ? 1.55 : 1.12),environment.night);const bank=regionalBank?regionalBankColor(base):base;let lit=pow(max(bank,vec3(0)),vec3(2.2)).mul(ambient).mul(visibility.mul(.30).add(.70));lit=mix(lit,finalReflection.mul(.75),clamp(fresnel.mul(.78),globalSurface ? .18 : .03,.75));
   const l=environment.light,hv=normalize(view.add(l)),nv=max(dot(normal,view),.015),nl=max(dot(normal,l),0),nh=max(dot(normal,hv),0),rough=.22,a=rough*rough,a2=a*a,den=nh.mul(nh).mul(a2-1).add(1),D=float(a2).div(max(den.mul(den).mul(Math.PI),.0001)),k=(rough+1)*(rough+1)*.125,G=nv.div(nv.mul(1-k).add(k)).mul(nl.div(nl.mul(1-k).add(k))),F=pow(float(1).sub(clamp(dot(hv,view),0,1)),5).mul(.96).add(.04),spec=float(D).mul(F).mul(G).div(max(nv.mul(nl).mul(4),.001)).mul(nl),diffuse=float(1).sub(F).mul(.004/Math.PI).mul(nl),sunColor=mix(vec3(3.35,2.90,2.28),vec3(.26,.40,.72).mul(globalSurface ? 1.55 : 1.12),environment.night);lit=lit.add(spec.add(diffuse).mul(sunColor).mul(visibility).mul(.55)).toVar();
   const filmic=pow(clamp(lit.mul(lit.mul(2.51).add(.03)).div(lit.mul(lit.mul(2.43).add(.59)).add(.14)),0,1),vec3(1/2.2)),graded=filmic.mul(vec3(.99,1.03,1.07)).toVar(),lum=dot(graded,vec3(.299,.587,.114)),display=mix(vec3(lum),graded,1.02);
-  return globalSurface&&biome==='gran-canon'?applyGroundFog(display,groundFogColorNode(environment.night)):display;
+  if(globalSurface&&biome==='gran-canon'){
+   // Reflect the warm bank in shallow water. The same blue-green channel
+   // and the same slope field continue into the unbounded horizon.
+   const dayWeight=environment.night.oneMinus();
+   const glint=smoothstep(.035,.081,slope.y.add(slope.x.mul(.4)));
+   const channel=display.mul(vec3(.64,1.12,.99)).add(vec3(.024,.048,.014))
+    .add(vec3(.27,.29,.24).mul(glint).mul(visibility));
+   const water=canyonBed?mix(channel,vec3(.36,.69,.55),smoothstep(.12,1,waterBedDepth).oneMinus().mul(.70)):channel;
+   return applyGroundFog(mix(display,water,dayWeight),groundFogColorNode(environment.night));
+  }
+  return display;
  });item={clock:clockNode,node:graph()};cache.set(key,item);}
  const material=new MeshBasicNodeMaterial(recipe.structural.state);material._wgFluidOffset=new THREE.Vector2(...offset);palette.forEach((rgb,i)=>material[`_wgFluidInk${i}`]=new THREE.Vector3(...rgb));material.colorNode=item.node;if(clip)material.opacityNode=chunkClipOpacity;
  if(bed){

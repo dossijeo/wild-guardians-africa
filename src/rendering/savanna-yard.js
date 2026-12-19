@@ -20,10 +20,15 @@ function approaches(buildings, x, z) {
     .map(({angle}) => [Math.cos(angle),Math.sin(angle)]);
 }
 
-export function paintYard(village, seed) {
+export function paintYard(village, seed, {density=.87, accents=12, scaleFactor=1, riverBanks=false}={}) {
   if (!village?.buildings?.length) return null;
-  const {x,z,buildings} = village;
-  const paths = approaches(buildings,x,z);
+  const {buildings} = village;
+  // Riverside buildings extend downstream from the village origin.
+  const center=key=>buildings.reduce((n,b)=>n+b[key],0)/buildings.length;
+  const x=riverBanks?center('x'):village.x, z=riverBanks?center('z'):village.z;
+  const paths = riverBanks?[]:approaches(buildings,x,z);
+  const a=Math.atan2(z-village.z,x-village.x), c=Math.cos(a), s=Math.sin(a);
+  const bank=riverBanks?buildings.reduce((n,b)=>n+Math.abs((b.x-x)*s-(b.z-z)*c),0)/buildings.length-2.15:0;
   const size = 256, span = 80, step = span/size;
   const pixels = new Uint8Array(size*size*4);
   // R worn soil, G contact occlusion, B meadow variation, A local blend.
@@ -36,7 +41,9 @@ export function paintYard(village, seed) {
     const fine=noise(px*1.14,pz*1.14,seed^772);
     const pasture=low*.46+mid*.37+fine*.17;
     const edge=(mid-.5)*1.3+(fine-.5)*.81;
-    let wear=1-ease(5.5,10,r+edge+(low-.5)*3);
+    let wear=riverBanks
+      ? 1-ease(.35,1.52,Math.abs(Math.abs(dx*s-dz*c)+edge*.6+low-.5-bank))
+      : 1-ease(5.5,10,r+edge+(low-.5)*3);
     for(const [u,v] of paths){
       const along=dx*u+dz*v;
       if(along<3)continue;
@@ -79,15 +86,18 @@ export function paintYard(village, seed) {
       const k=(v*size+u)*4;
       if(pixels[k]>94||pixels[k+1]>55||pixels[k+3]<8)continue;
       const green=pixels[k+2]/255,lush=clamp((green-.28)*3.25);
-      if((bits>>>24)>lush*pixels[k+3]*.87)continue;
+      // Along the two banks the rendered water sheet extends under
+      // dry land. Concentrate clusters on the water side of each trail.
+      const shore=riverBanks&&Math.abs((px-x)*s-(pz-z)*c)<bank;
+      if((bits>>>24)>lush*pixels[k+3]*(shore ? .69 : density))continue;
       const scatter=((bits>>>16)&255)/255;
       const scale=(.39+.74*scatter+.34*lush)*(1-pixels[k]/230);
       const cx=Math.floor((px+24)/48),cz=Math.floor((pz+24)/48);
       const key=cx+','+cz;
       if(!beds.has(key))beds.set(key,[]);
       const extra=hashCell(seed,i,j,784);
-      const accent=(extra&255)<12;
-      beds.get(key).push({px,pz,scale,angle:(extra>>>16)*.000095874,straw:clamp(1.54-green*1.94+scatter*.27),accent});
+      const accent=(extra&255)<(shore?73:accents);
+      beds.get(key).push({px,pz,scale:scale*scaleFactor,angle:(extra>>>16)*.000095874,straw:clamp(1.54-green*1.94+scatter*.27),accent});
     }
   }
   for(const rows of beds.values())for(const row of rows){
@@ -97,5 +107,5 @@ export function paintYard(village, seed) {
       pixels[k]=Math.max(pixels[k],(row.accent?196:112)*Math.min(1,row.scale)/(1+(row.accent?.88:2.7)*(i*i+j*j)));
     }
   }
-  return {x,z,span,size,pixels,beds};
+  return {x,z,span,size,pixels,beds,riverBanks};
 }

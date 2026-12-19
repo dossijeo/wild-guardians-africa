@@ -7,9 +7,9 @@ export function canyonWallColor(world, normal, flat, vertexColor, cliffTexture) 
  const phase = height.mod(5.6);
  const pale = smoothstep(3.85,4.05,phase).mul(smoothstep(4.7,4.92,phase).oneMinus());
  const thin = smoothstep(1.7,1.82,phase).mul(smoothstep(1.97,2.06,phase).oneMinus());
- const strata = mix(vec3(.67,.29,.16),vec3(.84,.48,.27),height.mul(1.1).sin().mul(.07).add(.40));
+ const strata = mix(vec3(.64,.235,.12),vec3(.79,.40,.245),height.mul(1.1).sin().mul(.07).add(.40));
  const stone = mix(strata,vec3(.91,.66,.40),pale.mul(.24).add(thin.mul(.10)));
- const aboveFloor = smoothstep(1.4,4,height);
+ const aboveFloor = smoothstep(-1.8,2.1,height);
  const original = mix(vertexColor,stone,aboveFloor.mul(.90));
  const xFace = abs(normal.x).greaterThan(abs(normal.z));
  const uv = xFace.select(vec2(world.z.mul(normal.x.sign()),world.y.negate()),

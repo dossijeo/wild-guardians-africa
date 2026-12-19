@@ -1,5 +1,4 @@
-import {paintYard} from './savanna-yard.js';
-import {yardMaterial,yardTufts} from './webgpu-savanna-yard.js';
+import {createVillageYard} from './webgpu-village-yard.js';
 import {worldSurfaceMap} from './webgpu-world-texture.js';
 import * as THREE from 'three';
 import {MeshBasicNodeMaterial} from 'three/webgpu';
@@ -44,15 +43,8 @@ export async function createWebGpuSavannaGround({village=null,worldSeed=0,signal
  if(canyonMaterial)texturePaths.push(CANYON_ROCK_PATH,DESERT_SAND_NORMAL_PATH,'/assets/visual-lab/aerial_beach_01-color.png');
  try{for(const url of texturePaths){const atlas=await worldSurfaceMap(renderer,url,signal,{imageLoader,fetchImpl}),bitmap=atlas.image;atlas.wrapS=atlas.wrapT=THREE.RepeatWrapping;atlas.minFilter=THREE.LinearMipmapLinearFilter;atlas.magFilter=THREE.LinearFilter;atlas.anisotropy=8;atlas.flipY=false;atlas.needsUpdate=true;if(renderer)await prepareWebGpuTexture({renderer,texture:atlas,signal,release(){atlas.dispose();bitmap.close?.();}});bitmaps.push(bitmap);atlases.push(atlas);}}
  catch(error){for(const atlas of atlases)atlas.dispose();for(const bitmap of bitmaps)bitmap.close?.();throw error;}
- const field=biome==='savanna'?paintYard(village,worldSeed):null;
- let yard=null;
- if(field){
-  yard=new THREE.DataTexture(field.pixels,field.size,field.size,THREE.RGBAFormat);
-  yard.minFilter=yard.magFilter=THREE.LinearFilter;
-  yard.needsUpdate=true;
- }
  const parameters=grassGroundParameters(biome),night=uniform(0),seed=uniform(new THREE.Vector2()),grassTint=uniform(new THREE.Vector3(...parameters.tint)),coverageFloor=uniform(parameters.coverageFloor),canyon=uniform(biome==='canyons'?1:0),tileScale=uniform(canyonMaterial ? .08 : tile.scale),normalBoost=uniform(tile.normalBoost),relief=uniform(tile.relief),sunDirection=uniform(new THREE.Vector3(-.82,.52,.31).normalize()),visibility=shadows&&light?(shadowNode??shadow(light)).r:float(1),mask=materialReference('_wgGroundMask','texture'),min=materialReference('_wgGroundMin','vec2');
- const tufts=field?yardMaterial(night,visibility):null;
+ const yard=createVillageYard(biome,village,worldSeed,night,visibility);
  const fog=canyonMaterial?createGroundFog():null;
  const lighting=mappedGroundLighting(biome,night,visibility);
  const contactAO=contact?.node??float(1),grassNightLight=uniform(1.12),grassExposure=uniform(1);
@@ -69,8 +61,8 @@ export async function createWebGpuSavannaGround({village=null,worldSeed=0,signal
    ? canyonSandLayer({world,rotatedXZ,seed,flat:canyonFlat,footprint,geometric,tangent,bitangent,fade,
                       color:baseColor,normal:baseNormal,rough:baseRough,ao:baseAO,sandNormal:atlases[4],sandBase:atlases[5]})
    : {color:baseColor,normal:baseNormal,rough:baseRough,ao:baseAO};
-  if(field){
-   const garden=texture(yard,world.xz.sub(vec2(field.x,field.z)).div(field.span).add(.5));
+  if(yard&&biome==='savanna'){
+   const garden=yard.sample(world);
    const variation=garden.b;
    const blend=garden.a.mul(up);
    const detail=tex.g.sub(.5);
@@ -83,20 +75,23 @@ export async function createWebGpuSavannaGround({village=null,worldSeed=0,signal
    surface.color=surface.color.mul(garden.g.mul(blend).mul(.53).oneMinus());
    surface.ao=surface.ao.mul(variation.mul(.28).mul(blend).oneMinus());
   }
+  if(yard&&canyonMaterial)surface.color=yard.paint(surface.color,world,canyonFlat);
   if(riverMaterial){
    const soilUv=rotatedXZ.mul(.2).add(seed),dx=dFdx(soilUv),dy=dFdy(soilUv);
-   const color=surface.color.toVar(),normal=surface.normal.toVar(),rough=surface.rough.toVar(),ao=surface.ao.toVar();
-   If(soilWeight.greaterThan(.001),()=>{
+   const garden=yard?.sample(world);
+   const soilAmount=garden?mix(soilWeight,smoothstep(.12,.79,garden.r.add(tex.g.sub(.5).mul(.4))),garden.a.mul(up)):soilWeight;
+   const color=(garden?mix(surface.color,tex,garden.a.mul(up)):surface.color).toVar(),normal=surface.normal.toVar(),rough=surface.rough.toVar(),ao=surface.ao.toVar();
+   If(soilAmount.greaterThan(.001),()=>{
     const dirt=texture(atlases[3],soilUv).grad(dx,dy).rgb;
     const map=texture(atlases[4],soilUv).grad(dx,dy).rgb.mul(2).sub(1);
     const soilArh=texture(atlases[5],soilUv).grad(dx,dy).rgb;
     const soilNormal=normalize(tangent.mul(map.x.mul(.65).mul(fade)).add(bitangent.mul(map.y.mul(.65).mul(fade))).add(geometric.mul(max(map.z,.08))));
-    color.assign(mix(color,dirt.mul(vec3(.68,.60,.48)),soilWeight));
-    normal.assign(normalize(mix(normal,soilNormal,soilWeight)));
-    rough.assign(mix(rough,max(.86,soilArh.g),soilWeight));
-    ao.assign(mix(ao,mix(.65,1,soilArh.r),soilWeight));
+    color.assign(mix(color,dirt.mul(garden?vec3(.75,.59,.46):vec3(.68,.60,.48)),soilAmount));
+    normal.assign(normalize(mix(normal,soilNormal,soilAmount)));
+    rough.assign(mix(rough,max(.86,soilArh.g),soilAmount));
+    ao.assign(mix(ao,mix(.65,1,soilArh.r),soilAmount));
    });
-   Object.assign(surface,{color,normal,rough,ao});
+   Object.assign(surface,{color:garden?yard.paint(color,world,up,garden):color,normal,rough,ao});
   }
   const {normal,rough,ao}=surface,albedo=pow(surface.color,2.2),half=normalize(view.add(sunDirection)),nv=max(dot(normal,view),.015),nl=max(dot(normal,sunDirection),0),nh=max(dot(normal,half),0),a=max(.045,rough.mul(rough)),a2=a.mul(a),den=nh.mul(nh).mul(a2.sub(1)).add(1),distribution=a2.div(max(den.mul(den).mul(Math.PI),.0001)),k=rough.add(1).mul(rough.add(1)).mul(.125),geometry=nv.div(nv.mul(k.oneMinus()).add(k)).mul(nl.div(nl.mul(k.oneMinus()).add(k))),fresnel=vec3(.04).add(vec3(.96).mul(pow(clamp(dot(half,view),0,1).oneMinus(),5))),brdf=fresnel.oneMinus().mul(albedo).div(Math.PI).add(fresnel.mul(distribution).mul(geometry).div(max(nv.mul(max(nl,.001)).mul(4),.001))).mul(nl),sun=lighting.sun,ambient=lighting.ambient(normal);
   let lit=brdf.mul(sun).mul(visibility.mul(.93).add(.07)).mul(mix(.48,1,ao)).add(albedo.mul(ambient).mul(ao).mul(contactAO).mul(clamp(normal.y,0,1).mul(.24).add(.76)));
@@ -109,9 +104,6 @@ export async function createWebGpuSavannaGround({village=null,worldSeed=0,signal
  }
  const ordinary=output(groundColor),mapped=roots?output(roots.shade(groundColor)):ordinary;
  const recipe=savannaGroundRecipe({textures:atlases.slice(0,3),canyonLayers:canyonMaterial ? atlases.slice(3) : null,riverLayers:riverMaterial ? atlases.slice(3) : null,scale:tileScale.value,normalBoost:tile.normalBoost,relief:tile.relief,light,shadowNode,shadows,environment});
- return {acquireGrassResources(){if(closed)throw Error('Ground provider disposed');grassLeases++;let released=false;return Object.freeze({atlas:atlases[0],seed,scale:tileScale,night,nightLight:grassNightLight,exposure:grassExposure,sunDirection,shadowVisibility:visibility,release(){if(released)return;released=true;grassLeases--;releaseAtlases();}});},create(payload,{local=true}={}){if(closed)throw Error('Ground provider disposed');if(!Number.isSafeInteger(payload?.cx)||!Number.isSafeInteger(payload?.cz)||payload.groundMask!==undefined&&(!(payload.groundMask instanceof Uint8Array)||payload.groundMask.length!==35*35*4))throw TypeError('Invalid savanna ground mask');const data=payload.groundMask??new Uint8Array([128,128,166,0]),size=payload.groundMask?35:1,groundMask=new THREE.DataTexture(data,size,size,THREE.RGBAFormat);groundMask.minFilter=groundMask.magFilter=THREE.LinearFilter;groundMask.generateMipmaps=false;groundMask.needsUpdate=true;const material=new MeshBasicNodeMaterial(recipe.structural.state);if(field)material.userData.attachVerge=mesh=>{
-   const strip=yardTufts(field,payload,tufts);
-   for(const part of strip){mesh.add(part);material.addEventListener('dispose',()=>part.geometry.dispose());}
-  };
-  material._wgGroundMask=groundMask;material._wgGroundMin=new THREE.Vector2(payload.cx*48-24,payload.cz*48-24);material.outputNode=local?mapped:ordinary;if(local)roots?.bind(material,payload.cx,payload.cz);material.addEventListener('dispose',()=>groundMask.dispose());return material;},update(state){if(closed)throw Error('Ground provider disposed');night.value=skyNight(state);fog?.update(night.value);const value=String(state.seed);if(value!==lastSeed){seed.value.copy(mangroveGroundSeed(value));lastSeed=value;}if(light)sunDirection.value.copy(light.position).sub(light.target.position).normalize();},dispose(){if(closed)return;closed=true;yard?.dispose();tufts?.dispose();releaseAtlases();}};
+ return {yard,acquireGrassResources(){if(closed)throw Error('Ground provider disposed');grassLeases++;let released=false;return Object.freeze({atlas:atlases[0],seed,scale:tileScale,night,nightLight:grassNightLight,exposure:grassExposure,sunDirection,shadowVisibility:visibility,release(){if(released)return;released=true;grassLeases--;releaseAtlases();}});},create(payload,{local=true}={}){if(closed)throw Error('Ground provider disposed');if(!Number.isSafeInteger(payload?.cx)||!Number.isSafeInteger(payload?.cz)||payload.groundMask!==undefined&&(!(payload.groundMask instanceof Uint8Array)||payload.groundMask.length!==35*35*4))throw TypeError('Invalid savanna ground mask');const data=payload.groundMask??new Uint8Array([128,128,166,0]),size=payload.groundMask?35:1,groundMask=new THREE.DataTexture(data,size,size,THREE.RGBAFormat);groundMask.minFilter=groundMask.magFilter=THREE.LinearFilter;groundMask.generateMipmaps=false;groundMask.needsUpdate=true;const material=new MeshBasicNodeMaterial(recipe.structural.state);
+  material._wgGroundMask=groundMask;material._wgGroundMin=new THREE.Vector2(payload.cx*48-24,payload.cz*48-24);material.outputNode=local?mapped:ordinary;if(local)roots?.bind(material,payload.cx,payload.cz);material.addEventListener('dispose',()=>groundMask.dispose());return material;},update(state){if(closed)throw Error('Ground provider disposed');night.value=skyNight(state);fog?.update(night.value);const value=String(state.seed);if(value!==lastSeed){seed.value.copy(mangroveGroundSeed(value));lastSeed=value;}if(light)sunDirection.value.copy(light.position).sub(light.target.position).normalize();},dispose(){if(closed)return;closed=true;yard?.dispose();releaseAtlases();}};
 }
