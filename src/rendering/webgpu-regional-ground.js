@@ -79,7 +79,7 @@ export function createWebGpuRegionalGround({state,profile,quality,ground,waterMa
    const field=data.ground,map=field.colorMap;
    const mask=new DataTexture(map.data,map.width,map.height,RGBAFormat);
    mask.colorSpace=SRGBColorSpace;mask.magFilter=LinearFilter;mask.minFilter=LinearMipmapLinearFilter;mask.generateMipmaps=true;mask.needsUpdate=true;
-   const entry={key,field,geometry:regionalGeometry(field,map),mask,refs:1};
+   const entry={key,field,trees:data.trees,geometry:regionalGeometry(field,map),mask,refs:1};
    if(options.regionalWaterBed){
     try{
      if(!field.waterBed||!waterMaterial?.userData.createRegionalWater)throw Error('Missing regional estuary resources');
@@ -130,7 +130,7 @@ export function createWebGpuRegionalGround({state,profile,quality,ground,waterMa
     root.add(water);
    }else root.add(fluid(entry.geometry,false),fluid(seamGeometry,true));
    root.updateMatrixWorld(true);
-   return {root,release,backdropAltitude:seam.data.backdropAltitude};
+   return {root,release,trees:entry.trees,backdropAltitude:seam.data.backdropAltitude};
   }catch(error){release();throw error;}
  }
  return {build,update,dispose(){closed=true;drop(cache);cache=null;}};

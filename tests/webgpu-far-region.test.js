@@ -73,3 +73,19 @@ test('without native revision a new confirmed sequence cancels a pending query',
  let seq=1,signal,finish;const owner=createWebGpuFarRegion({start:0,end:1,currentSequence:()=>seq,onChunk:()=>true,onRemove:()=>{},onInvalidate:()=>{},query:(_,options)=>{signal=options.signal;return new Promise(resolve=>{finish=resolve;});}});
  try{owner.updateCamera({x:0,z:0});owner.pump();await turn();owner.confirmRevision(null);assert.equal(signal.aborted,false);seq=2;owner.confirmRevision(null);assert.equal(signal.aborted,true);assert.equal(owner.status().pending,null);finish(null);}finally{owner.dispose();}
 });
+test('regional canopy avoids requesting exterior 3D chunks and admits new resident trees without camera motion',async()=>{
+ const queried=[],accepted=[];
+ let resident=false;
+ const owner=createWebGpuFarRegion({start:0,end:90,currentSequence:()=>1,
+  eligible:(cx,cz)=>resident&&cx===1&&cz===0,
+  query:async({cx,cz})=>{queried.push([cx,cz]);return {cx,cz,sequence:1,revision:1,instances:trees(tree('incoming'))};},
+  onChunk:value=>accepted.push(value),onRemove(){},onInvalidate:assert.fail});
+ try{
+  owner.updateCamera({x:0,z:0});
+  assert.equal(owner.pump(),false);
+  resident=true;
+  assert.equal(owner.pump(),true);await turn();
+  assert.deepEqual(queried,[[1,0]]);assert.equal(accepted.length,1);
+  assert.equal(owner.pump(),false);
+ }finally{owner.dispose();}
+});

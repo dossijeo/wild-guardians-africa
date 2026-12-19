@@ -76,6 +76,8 @@ export function createWebGpuHorizon({scene,residency,stream,ground,waterMaterial
   }finally{if(!retained&&candidate.root)release(candidate);}
  }
  return {
+  regional:!!regionalGround,
+  get trees(){return active?.trees;},
   invalidateRegion(){dirty=true;},
   update(){
    if(closed)return;

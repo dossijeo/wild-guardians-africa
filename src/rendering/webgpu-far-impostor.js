@@ -55,7 +55,7 @@ export function configureWebGpuFarModelCoverage(material,{start=60,end=90,partia
 // The far atlas contains premultiplied linear colour encoded as sRGB: blend
 // in linear space, then unpremultiply exactly once before the opaque draw.
 // The owner must coordinate the complementary 3D coverage before publishing.
-export function createWebGpuFarImpostor({metadata,day,night,trees,radii=null,centers=null,fogColor=null,start=60,end=90}={}){
+export function createWebGpuFarImpostor({metadata,day,night,trees,exterior=false,radii=null,centers=null,fogColor=null,start=60,end=90}={}){
  if(!metadata||metadata.views!==8||metadata.rotationViews!==8||metadata.viewResolution!==128||metadata.atlasWidth!==1024||metadata.atlasHeight!==1024||metadata.prelitAlphaEncoding!=='srgb-encoded-linear-premultiplied'||![metadata.impostorWidth,metadata.impostorHeight,metadata.baseV,start,end].every(Number.isFinite)||metadata.impostorWidth<=0||metadata.impostorHeight<=0||start<0||end<=start||!day?.isTexture||!night?.isTexture||!Array.isArray(trees)||trees.some(t=>typeof t?.id!=='string'||!t.id||![t.x,t.y,t.z,t.yaw,t.sx??t.scale,t.sy??t.scale,t.sz??t.scale].every(Number.isFinite)||Math.min(t.sx??t.scale,t.sy??t.scale,t.sz??t.scale)<=0)||new Set(trees.map(t=>t.id)).size!==trees.length||trees.some(t=>!Number.isFinite(Math.fround(metadata.impostorWidth*.5*Math.max(t.sx??t.scale,t.sz??t.scale))))||radii!==null&&(!Array.isArray(radii)||radii.length!==trees.length||radii.some((radius,i)=>!Number.isFinite(radius)||radius<Math.fround(metadata.impostorWidth*.5*Math.max(trees[i].sx??trees[i].scale,trees[i].sz??trees[i].scale)))))throw TypeError('Invalid WebGPU far impostor');
  const localBase=metadata.localBase??[0,0,0];
  if(!Array.isArray(localBase)||localBase.length!==3||!localBase.every(Number.isFinite))throw TypeError('Invalid far atlas anchor');
@@ -65,10 +65,16 @@ export function createWebGpuFarImpostor({metadata,day,night,trees,radii=null,cen
  const bases=new Float32Array(trees.length*3),scales=new Float32Array(trees.length*3),yaws=new Float32Array(trees.length),farRadii=new Float32Array(trees.length),ready=new Float32Array(trees.length).fill(1),ids=new Map();
  for(let i=0;i<trees.length;i++){const t=trees[i];ids.set(t.id,i);bases.set([t.x,t.y,t.z],i*3);scales.set([t.sx??t.scale,t.sy??t.scale,t.sz??t.scale],i*3);yaws[i]=t.yaw;farRadii[i]=radii?.[i]??metadata.impostorWidth*.5*Math.max(t.sx??t.scale,t.sz??t.scale);}
  geometry.setAttribute('wgFarBase',new THREE.InstancedBufferAttribute(bases,3));geometry.setAttribute('wgFarRadius',new THREE.InstancedBufferAttribute(farRadii,1));geometry.setAttribute('wgFarScale',new THREE.InstancedBufferAttribute(scales,3));geometry.setAttribute('wgFarYaw',new THREE.InstancedBufferAttribute(yaws,1));geometry.setAttribute('wgFarReady',new THREE.InstancedBufferAttribute(ready,1));
- centers??=createFarAtlasCenters(metadata,trees);
+ if(!exterior)centers??=createFarAtlasCenters(metadata,trees);
  if(centers)geometry.setAttribute('wgFarAtlas',centers);
- const phase=uniform(0),graph=impostorGraph(!!centers),material=new MeshBasicNodeMaterial({side:THREE.DoubleSide,alphaTest:.35,toneMapped:false});Object.assign(material,{_wgFarPhase:phase,_wgFarAnchor:new THREE.Vector3(...localBase),_wgFarSize:new THREE.Vector3(metadata.impostorWidth,metadata.impostorHeight,metadata.baseV),_wgFarRange:new THREE.Vector2(start,end),_wgFarDay:day,_wgFarNight:night,positionNode:graph.position,colorNode:graph.color,maskNode:graph.full});
+ const phase=uniform(0),graph=impostorGraph(!!centers,exterior),material=new MeshBasicNodeMaterial({side:THREE.DoubleSide,alphaTest:.35,toneMapped:false});Object.assign(material,{_wgFarPhase:phase,_wgFarAnchor:new THREE.Vector3(...localBase),_wgFarSize:new THREE.Vector3(metadata.impostorWidth,metadata.impostorHeight,metadata.baseV),_wgFarRange:new THREE.Vector2(start,end),_wgFarDay:day,_wgFarNight:night,positionNode:graph.position,colorNode:graph.color,maskNode:graph.full});
  material._wgFarFog=fogColor??writeGroundFogColor(new THREE.Color(),0);
+ if(exterior){
+  // Outside the published 3D footprint there is no model to cross-fade.
+  const mesh=new THREE.Mesh(geometry,material);
+  mesh.frustumCulled=false;mesh.raycast=()=>{};mesh.name='regional-trees';
+  return {mesh,setNight(value){phase.value=value;},dispose(){geometry.dispose();material.dispose();}};
+ }
  // Only intermediate weights enter the sorted transparent pass.
  const fadeMaterial=new MeshBasicNodeMaterial({side:THREE.FrontSide,transparent:true,depthWrite:false,alphaTest:.35,toneMapped:false,forceSinglePass:true});
  Object.assign(fadeMaterial,{_wgFarPhase:phase,_wgFarAnchor:material._wgFarAnchor,_wgFarSize:material._wgFarSize,_wgFarRange:material._wgFarRange,_wgFarDay:day,_wgFarNight:night,positionNode:graph.position,colorNode:graph.color,maskNode:graph.part,outputNode:graph.partColor});
@@ -79,7 +85,7 @@ export function createWebGpuFarImpostor({metadata,day,night,trees,radii=null,cen
 }
 
 // Atlas, dimensions, night phase and distance are data, not graph identity.
-function impostorGraph(atlasCentered){const key=Number(atlasCentered);if(impostorGraphs[key])return impostorGraphs[key];
+function impostorGraph(atlasCentered,exterior){const key=exterior?2:Number(atlasCentered);if(impostorGraphs[key])return impostorGraphs[key];
  const phase=materialReference('_wgFarPhase.value','float'),size=materialReference('_wgFarSize','vec3'),range=materialReference('_wgFarRange','vec2'),day='_wgFarDay',night='_wgFarNight',base=attribute('wgFarBase','vec3'),scale=attribute('wgFarScale','vec3'),yaw=attribute('wgFarYaw','float');
  // Frame the rendered quad on the transformed base of the baked source bounds.
  const offset=materialReference('_wgFarAnchor','vec3').mul(scale),c=cos(yaw),s=sin(yaw);
@@ -98,5 +104,9 @@ function impostorGraph(atlasCentered){const key=Number(atlasCentered);if(imposto
   const display=applyGroundFog(sRGBTransferOETF(rgb),materialReference('_wgFarFog','color'));
   return vec4(renderer.outputColorSpace===THREE.LinearSRGBColorSpace?display:sRGBTransferEOTF(display),sample.a);
  })(color);
+ if(exterior){
+  const show=attribute('wgFarReady','float').greaterThan(.5).and(distance.lessThan(range.y));
+  return impostorGraphs[key]={position:select(show,local,anchor),color:output,full:null};
+ }
  return impostorGraphs[key]={position:local,color:output,full:coverage.greaterThanEqual(.999),part:coverage.greaterThanEqual(.002).and(coverage.lessThan(.999)),partColor:vec4(output.rgb,coverage)};
 }

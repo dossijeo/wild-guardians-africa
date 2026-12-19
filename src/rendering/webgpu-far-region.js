@@ -2,7 +2,7 @@
 // queried one chunk at a time and remains the only owner of world state.
 // The receiver owns graphical admission and must preserve 3D coverage while
 // replacing or retiring a chunk.
-export function createWebGpuFarRegion({query,currentSequence,currentRevision=()=>null,onChunk,onRemove,onInvalidate,getSuppressed=()=>[],now=()=>performance.now(),slots=[0,1,2,3],start=90,end=330,retryMs=100,maxChunks=256}={}){
+export function createWebGpuFarRegion({query,eligible=null,currentSequence,currentRevision=()=>null,onChunk,onRemove,onInvalidate,getSuppressed=()=>[],now=()=>performance.now(),slots=[0,1,2,3],start=90,end=330,retryMs=100,maxChunks=256}={}){
  if(typeof query!=='function'||typeof currentSequence!=='function'||typeof currentRevision!=='function'||typeof onChunk!=='function'||typeof onRemove!=='function'||typeof onInvalidate!=='function'||typeof getSuppressed!=='function'||typeof now!=='function'||!Array.isArray(slots)||!slots.length||slots.some(slot=>!Number.isInteger(slot)||slot<0||slot>=20)||new Set(slots).size!==slots.length||![start,end,retryMs].every(Number.isFinite)||start<0||end<=start||retryMs<0||!Number.isSafeInteger(maxChunks)||maxChunks<1)throw TypeError('Invalid far region');
  const selectedSlots=[...slots],wanted=new Map(),offered=new Map(),known=new Map(),deferred=new Set(),retryAt=new Map();let closed=false,pending=null,generation=0,revision=null,nextRetry=0,camera=null;
  const sequence=()=>{const n=currentSequence();if(!Number.isSafeInteger(n)||n<0)throw Error('Invalid confirmed sequence');return n;};
@@ -28,7 +28,7 @@ export function createWebGpuFarRegion({query,currentSequence,currentRevision=()=
   const at=sequence(),affected=chunks?.map(({cx,cz})=>({cx,cz}))??null;if(affected){const ids=new Set(affected.map(item=>key(item.cx,item.cz)));if(pending&&ids.has(pending.key))cancel();}else{generation++;cancel();}onInvalidate({reason,sequence:at,chunks:affected});if(affected){for(const item of affected){const id=key(item.cx,item.cz);offered.delete(id);deferred.delete(id);retryAt.delete(id);}}else{offered.clear();deferred.clear();retryAt.clear();revision=null;}nextRetry=0;
  }
  function pump(){
-  if(closed||!camera||pending)return false;const time=now();if(time<nextRetry)return false;const at=sequence(),item=[...wanted.entries()].find(([id])=>!offered.has(id)&&!deferred.has(id)&&time>=(retryAt.get(id)??0));if(!item)return false;
+  if(closed||!camera||pending)return false;const time=now();if(time<nextRetry)return false;const at=sequence(),item=[...wanted.entries()].find(([id,c])=>!offered.has(id)&&!deferred.has(id)&&time>=(retryAt.get(id)??0)&&(!eligible||eligible(c.cx,c.cz)));if(!item)return false;
   // Request the current native revision so an unannounced revision change can
   // be detected instead of repeatedly receiving a stale-revision null.
   const [id,{cx,cz}]=item,controller=new AbortController(),expectedRevision=currentRevision();if(expectedRevision!==null&&(!Number.isSafeInteger(expectedRevision)||expectedRevision<1))throw Error('Invalid confirmed far visual revision');const request={cx,cz,slots:[...selectedSlots],expectedSequence:at,expectedRevision},ticket={key:id,controller,generation,sequence:at,expectedRevision,phase:'query',started:time};pending=ticket;const current=()=>expectedRevision===null?sequence()===at:currentRevision()===expectedRevision&&sequence()>=at;
