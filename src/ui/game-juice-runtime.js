@@ -47,7 +47,15 @@ export class GameJuice {
     let effect=this.effects.find(e=>e.moneySign===sign&&e.end>now);
     if(!effect){effect=this.add('juice-money '+sign);effect.moneySign=sign;effect.value=0n;}
     effect.value+=value;effect.node.textContent=(effect.value>0n?'+':'−')+(effect.value>0n?effect.value:-effect.value).toLocaleString(String(this.language()).startsWith('es')?'es-ES':'en-US');
-    const box=this.stage.querySelector('#money');if(box){effect.node.style.left=box.style.left;effect.node.style.top=`${box.offsetTop+box.offsetHeight+(sign==='expense'?30:0)}px`;this.pulse(box);}
+    const box=this.stage.querySelector('#money');
+    if(box){
+     const card=this.stage.querySelector('.notice-card');
+     const side=card?.parentElement;
+     const clear=side?side.offsetLeft+side.offsetWidth+6:0;
+     effect.node.style.left=clear>box.offsetLeft&&clear+effect.node.offsetWidth<=this.stage.clientWidth?`${clear}px`:box.style.left;
+     effect.node.style.top=`${box.offsetTop+box.offsetHeight+(sign==='expense'?30:0)}px`;
+     this.pulse(box);
+    }
    }
    this.pending.clear();this.flushAt=0;
   }

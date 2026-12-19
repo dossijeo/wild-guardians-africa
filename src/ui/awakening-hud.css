@@ -51,7 +51,6 @@
 #awakeningHud.is-compact-medallion #awakeningButton::before{left:-12%;right:auto;top:0;width:124%;height:auto;aspect-ratio:1}
 #awakeningHud.is-compact-medallion .awakening-ring{left:-12%;top:-3%;width:124%;height:100%}
 #awakeningHud.is-compact-medallion .awakening-icon{left:-5%;top:37%;width:110%;height:72%}
-#stage .notice-card [data-dismiss-notice]{width:44px;height:44px;line-height:44px;right:0;top:0}
 #stage #guardian-root .tutorial-close{width:44px;height:44px;right:0;top:0}
 #stage.portrait.awakening-urgent-over-tutorial .notices{top:calc(var(--header) - 11px)}
 #stage.portrait.awakening-urgent-over-tutorial .notice-card.urgent .notice-visit{padding-top:5px;padding-bottom:7px}

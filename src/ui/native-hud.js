@@ -100,7 +100,7 @@ export function layoutHud(stage){
  stage.style.setProperty('--hud-actions-safe-right',portrait?'0px':px(aw+(short&&w<=600?30:24)));
  stage.style.setProperty('--action-font',px(portrait?clamp(aw*.143,10,15):clamp(aw*.082,10,11)));
 
- Object.assign($('events').style,{width:px(portrait?Math.min(240,w-aw-35):short?208:254),
+ Object.assign($('events').style,{width:px(portrait?Math.min(240,w-aw-35):short?240:254),
   left:px(short?12:17),top:px(header+(portrait?10:9))});
  $('placementBanner').style.top=px(header+8);
  // These bounds remain valid while the HUD is display:none during loading.
