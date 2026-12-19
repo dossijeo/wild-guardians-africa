@@ -35,3 +35,19 @@ test('cancelled ordered preparation retains its resource until an actual complet
  controller.abort();await rejected;order({kind:'remote-ordered-submission',submitted:true});await turn();assert.equal(f.releases,0);
  f.finish();await turn();assert.equal(f.releases,1);f.lose({reason:'destroyed'});await turn();assert.equal(f.releases,1);
 });
+test('completed work shares one device loss listener and leaves no pending releases',async()=>{
+ const f=fixture(),lost=f.renderer.backend.device.lost;
+ let listeners=0;
+ const then=lost.then.bind(lost);
+ lost.then=(...args)=>{listeners++;return then(...args);};
+ f.finish();
+ for(let i=0;i<100;i++){
+  await waitForWebGpuUploads(f.renderer);
+  await releaseAfterWebGpuUploads(f.renderer,f.release);
+ }
+ assert.equal(listeners,1);
+ assert.equal(f.releases,100);
+ f.lose({reason:'destroyed'});
+ await turn();
+ assert.equal(f.releases,100);
+});

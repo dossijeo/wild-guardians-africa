@@ -1,3 +1,4 @@
+import {raceWithLifetime,withDeviceLoss} from './webgpu-work-lifetime.js';
 import {Group} from 'three';
 import {webGpuTextureBinding} from './webgpu-texture-binding.js';
 import {compileAdmissionColor,compileWithAdmissionSceneLighting} from './webgpu-admission-scene.js';
@@ -95,7 +96,7 @@ export function createWebGpuPipelineAdmission({renderer,scene,camera,onFatal=()=
  function flushUploads(){uploadScheduled=false;if(uploadActive||!uploadBatch.size)return;uploadActive=true;const batch=[...uploadBatch];uploadBatch.clear();let submitted;try{const queue=renderer.backend.device.queue;
    // Only disposal callbacks use this batch. A remote consumer retains
    // exact generations still owned by a displayed or rejected frame.
-   submitted=Promise.resolve(queue.onRetirementWorkDone?queue.onRetirementWorkDone(retirementOwner.signal,{deferUntilReplacement:true}):queue.onSubmittedWorkDone());}catch(error){submitted=Promise.reject(error);}const loss=renderer.backend.device.lost?.then(()=>null,()=>null);Promise.race([submitted,...(loss?[loss]:[])]).catch(error=>{if(!closed)retire(error);}).finally(()=>{for(const object of batch){const record=uploadingObjects.get(object);if(!record||--record.count)continue;uploadingObjects.delete(object);for(const release of record.releases){try{release();}catch(error){retire(error);}}}uploadActive=false;scheduleUploads();});}
+   submitted=Promise.resolve(queue.onRetirementWorkDone?queue.onRetirementWorkDone(retirementOwner.signal,{deferUntilReplacement:true}):queue.onSubmittedWorkDone());}catch(error){submitted=Promise.reject(error);}withDeviceLoss(renderer.backend.device,submitted,true).catch(error=>{if(!closed)retire(error);}).finally(()=>{for(const object of batch){const record=uploadingObjects.get(object);if(!record||--record.count)continue;uploadingObjects.delete(object);for(const release of record.releases){try{release();}catch(error){retire(error);}}}uploadActive=false;scheduleUploads();});}
  function rejectWaiting(error){for(const item of queue.splice(0)){if(item.onAbort)item.signal.removeEventListener('abort',item.onAbort);item.reject(error);}}
  function retire(error){if(!closed){closed=true;retirementOwner.abort();generation++;cancel();lights.clear();auxiliaryTargets.clear();rejectWaiting(Error('Pipeline admission closed'));try{onFatal(error);}catch{}}}
  function notifyShadowTargets(){for(const waiter of targetWaiters)if(waiter.ready())waiter.resolve();}
@@ -212,7 +213,7 @@ export function createWebGpuPipelineAdmission({renderer,scene,camera,onFatal=()=
   // compile can overlap a new request or poison its cache afterwards.
   if(serial){inflightCompiles++;compilesStarted++;compileStarts.set(object,performance.now());const deferred=[],members=relatedNodes(object);compilingObjects.set(object,deferred);compilationMembers.set(object,members);const finish=error=>{if(error&&signal?.aborted)retire(error);if(deferred.length)trackUploads(object,members);compilingObjects.delete(object);compilationMembers.delete(object);for(const release of deferred){try{release();}catch(error){retire(error);}}inflightCompiles--;compilesSettled++;compileStarts.delete(object);pump();};compilation.then(()=>finish(null),finish);}
   else compilation.catch(error=>{if(signal?.aborted)retire(error);});
-  let error;try{error=await Promise.race([compilation.then(()=>null),cancelled,...(lost?[lost]:[]),...(aborted?[aborted]:[])]);}finally{if(onAbort)signal.removeEventListener('abort',onAbort);}
+  let error;try{error=await raceWithLifetime(compilation.then(()=>null),cancelled,lost,aborted);}finally{if(onAbort)signal.removeEventListener('abort',onAbort);}
   if(error)throw error;
  }
  async function waitForShadowTarget(light,signal,lightVersion){
