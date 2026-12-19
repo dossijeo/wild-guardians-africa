@@ -17,6 +17,8 @@ test('eye clearance follows an individual rotated prop across translated chunks 
  assert.equal(cameraHidesHit(hit,eye),true);
  assert.equal(cameraHidesHit({...hit,instanceId:1},eye),false);
  assert.equal(cameraHidesHit(hit,new THREE.Vector3(52,10,-52)),false);
+ assert.equal(cameraHidesHit(hit,new THREE.Vector3(52,9.49,-52)),true);
+ assert.equal(cameraHidesHit(hit,new THREE.Vector3(52,9.5,-52)),false);
  geometry.attributes.wgOffset.setXYZ(0,20,1,2);
  assert.equal(cameraHidesHit(hit,eye),false);
  geometry.dispose();object.material.dispose();
@@ -39,8 +41,8 @@ test('instanced world art reads model-space bounds, keeps alpha and builds with 
   const builder=renderer.backend.createNodeBuilder(mesh,renderer);
   builder.scene=new THREE.Scene();builder.camera=new THREE.PerspectiveCamera();builder.build();
   assert.match(builder.vertexShader,/wgScale/);assert.match(builder.vertexShader,/wgRotation/);
-  assert.match(builder.vertexShader,/wgOffset/);assert.match(builder.vertexShader,/smoothstep/);
-  assert.match(builder.fragmentShader,/fract/);
+  assert.match(builder.vertexShader,/wgOffset/);assert.match(builder.vertexShader,/dot\(/);
+  assert.doesNotMatch(builder.fragmentShader,/52\.9829/);
   assert.match(builder.fragmentShader,/fwidth/);assert.match(builder.fragmentShader,/discard/);
  }finally{geometry.dispose();material.dispose();}
 });
