@@ -47,38 +47,57 @@ export function worldFiles(root){
  add(catalog('vfx').atlas,true);
  for(const r of records)if(r.output.startsWith(prefix))add(r.source.slice(7),r.flipY);
 
- // The crop meshopt stream follows a prefix of embedded WebP views. Remove
- // that prefix, including unused images. Preserve accessor and view indices.
- const model=key(catalog('models').find(d=>d.source?.includes('Cultivos')).url);
- const {json:gltf,bin}=readGlb(readFileSync(resolve(root,'public',model)));
- const images=new Set(gltf.images.map(i=>i.bufferView)),textures=[];
- let start=0;
- for(const index of images){
-  const v=gltf.bufferViews[index];
-  if(v.buffer!==0||v.byteOffset!==start)throw Error('Unexpected crop image layout');
-  start=(start+v.byteLength+3)&~3;
- }
- for(const [index,v] of gltf.bufferViews.entries()){
-  if(images.has(index)){gltf.bufferViews[index]={buffer:0,byteLength:4};continue;}
-  for(const part of [v,v.extensions?.EXT_meshopt_compression])if(part?.buffer===0){
-   if(!(part.byteOffset>=start))throw Error('Overlapping crop geometry');
-   part.byteOffset-=start;
+ // Strip embedded images, including orphaned views. Keep accessor indices
+ // stable and relocate ordinary and meshopt streams around the removed spans.
+ function modelFile(name,model){
+  const {json:gltf,bin}=readGlb(readFileSync(resolve(root,'public',model)));
+  const images=new Set(gltf.images.map(i=>i.bufferView)),textures=[];
+  const spans=[...images].map(index=>{
+   const v=gltf.bufferViews[index],start=v.byteOffset??0;
+   if(v.buffer!==0||start%4)throw Error('Unexpected image layout in '+model);
+   return [start,(start+v.byteLength+3)&~3];
+  }).sort((a,b)=>a[0]-b[0]);
+  const parts=[];
+  let cursor=0;
+  for(const [start,end] of spans){
+   if(start<cursor||end>bin.length)throw Error('Overlapping images in '+model);
+   parts.push(bin.subarray(cursor,start));
+   cursor=end;
   }
+  parts.push(bin.subarray(cursor));
+  for(const [index,v] of gltf.bufferViews.entries()){
+   if(images.has(index)){gltf.bufferViews[index]={buffer:0,byteLength:4};continue;}
+   for(const part of [v,v.extensions?.EXT_meshopt_compression])if(part?.buffer===0){
+    const offset=part.byteOffset??0;
+    let removed=0;
+    for(const [start,end] of spans){
+     if(offset>=end)removed+=end-start;
+     else if(offset+part.byteLength>start)throw Error('Overlapping geometry in '+model);
+    }
+    part.byteOffset=offset-removed;
+   }
+  }
+  const used=new Set(gltf.materials.flatMap(m=>[m.normalTexture,m.occlusionTexture,m.emissiveTexture,
+   m.pbrMetallicRoughness?.baseColorTexture,m.pbrMetallicRoughness?.metallicRoughnessTexture].filter(Boolean).map(t=>t.index)));
+  for(const [i,t] of gltf.textures.entries()){
+   const source=t.extensions?.EXT_texture_webp?.source??t.source;
+   delete t.source;
+   if(used.has(i)){
+    const r=records.find(r=>r.uses?.some(u=>u.model===model&&u.imageIndex===source));
+    if(!r)throw Error('Missing BC7 texture '+i+' for '+model);
+    t.extensions={WG_native_ktx2:{source:textures.length}};textures.push(include(r));
+   }else t.extensions={WG_native_ktx2:{source:0}};
+  }
+  gltf.images=textures.map((_,i)=>({uri:'data:application/x-wg-bc7,'+i}));
+  for(const key of ['extensionsUsed','extensionsRequired'])gltf[key]=[...(gltf[key]??[]).filter(x=>x!=='EXT_texture_webp'),'WG_native_ktx2'];
+  const compact=Buffer.concat(parts);
+  gltf.buffers[0].byteLength=compact.length;
+  files.set(name+'.glb',writeGlb(gltf,compact));
+  return {model,textures};
  }
- const used=new Set(gltf.materials.flatMap(m=>[m.normalTexture?.index,m.pbrMetallicRoughness?.baseColorTexture?.index]));
- for(const [i,t] of gltf.textures.entries()){
-  const source=t.extensions.EXT_texture_webp.source;
-  if(used.has(i)){
-   const r=records.find(r=>r.uses?.some(u=>u.model===model&&u.imageIndex===source));
-   if(!r)throw Error('Missing crop BC7 texture '+i);
-   t.extensions={WG_native_ktx2:{source:textures.length}};textures.push(include(r));
-  }else t.extensions={WG_native_ktx2:{source:0}};
- }
- gltf.images=textures.map((_,i)=>({uri:'data:application/x-wg-bc7,'+i}));
- for(const name of ['extensionsUsed','extensionsRequired'])gltf[name]=gltf[name].map(x=>x==='EXT_texture_webp'?'WG_native_ktx2':x);
- gltf.buffers[0].byteLength-=start;
- files.set('crops.glb',writeGlb(gltf,bin.subarray(start)));
- files.set('index.json',JSON.stringify({maps,crops:{model,textures}}));
+ const crops=modelFile('crops',key(catalog('models').find(d=>d.source?.includes('Cultivos')).url));
+ const guardian=modelFile('guardian','content/guardian/guardian.glb');
+ files.set('index.json',JSON.stringify({maps,crops,guardian}));
  return files;
 }
 export function packageWorldBc7(root,dist){

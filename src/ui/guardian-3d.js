@@ -8,8 +8,8 @@ import {assetUrl} from '../rendering/asset-url.js';
 import {compileLoadingPrograms} from '../rendering/loading-programs.js';
 import {initializeValidatedProgramBindings} from '../rendering/program-bindings.js';
 export class Guardian3D {
- constructor(canvas,{modelUrl='content/guardian/guardian.glb',viewport=null,resolve=assetUrl,renderer=null,createVortex=()=>new GuardianVortex(),prepareModel=()=>{}}={}){
-  this.modelUrl=modelUrl;this.resolve=resolve;
+ constructor(canvas,{modelUrl='content/guardian/guardian.glb',viewport=null,resolve=assetUrl,renderer=null,loadModel=null,createVortex=()=>new GuardianVortex(),prepareModel=()=>{}}={}){
+  this.modelUrl=modelUrl;this.resolve=resolve;this.loadModel=loadModel;
   this.canvas=canvas;this.viewport=viewport;this.prepareModel=prepareModel;this.renderer=renderer??new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'low-power'});this.renderer.setPixelRatio(Math.min(viewport?.dpr??globalThis.devicePixelRatio??1,1.5));this.renderer.setClearColor(0,0);this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.15;
   this.pendingProgramPreparation=this.renderer.isWebGLRenderer&&import.meta.env.DEV&&new URLSearchParams(location.search).has('qa-guardian-program-warm')&&!!this.renderer.getContext().getExtension('KHR_parallel_shader_compile');
   this.scene=new THREE.Scene();this.camera=new THREE.OrthographicCamera(-.56,.56,.56,-.56,.01,10);this.camera.position.set(0,0,2);this.camera.lookAt(0,0,0);
@@ -19,7 +19,7 @@ export class Guardian3D {
   this.eyeTargets={};this.target=new THREE.Vector3(0,.27,2);this.gazeOffset=new THREE.Vector3();this.temp=new THREE.Vector3();this.q=new THREE.Quaternion();this.yAxis=new THREE.Vector3(0,1,0);this.manual={};this.record=null;this.ready=this.load();
  }
  async load(){
-  const gltf=await new GLTFLoader().loadAsync(this.resolve(this.modelUrl));
+  const gltf=this.loadModel?await this.loadModel():await new GLTFLoader().loadAsync(this.resolve(this.modelUrl));
   if(this.disposed){this.release(gltf.scene);return;}
   this.model=gltf.scene;this.prepareModel(this.model,this.renderer);this.scene.add(this.model);this.mixer=new THREE.AnimationMixer(this.model);this.pose=new GuardianPose(this.model,this.mixer);this.actions=new Map(gltf.animations.map(clip=>[clip.name,this.mixer.clipAction(clip)]));
   for(const a of this.actions.values())a.play();

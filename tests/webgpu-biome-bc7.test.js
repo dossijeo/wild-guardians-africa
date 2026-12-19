@@ -10,7 +10,7 @@ import {prepareNativeBc7Data} from '../src/rendering/prepare-native-bc7-data.js'
 
 const readBuffer=async url=>{const bytes=await readFile('public'+url);return bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);};
 const files=worldFiles('.');
-const {maps,crops}=JSON.parse(files.get('index.json'));
+const {maps,crops,guardian}=JSON.parse(files.get('index.json'));
 test('every world sample has BC7 blocks, including the four maps actually sampled by the crop materials',()=>{
  assert.ok(Object.keys(maps).length>=132);
  const {json,bin}=readGlb(files.get('crops.glb'));
@@ -23,6 +23,27 @@ test('every world sample has BC7 blocks, including the four maps actually sample
   if(stream)assert.ok(stream.byteOffset>=0&&stream.byteOffset+stream.byteLength<=bin.length);
  }
  for(const r of [...Object.values(maps),...crops.textures])assert.ok(files.has(r.sha256+'.ktx2'));
+});
+test('the six authored skylines have flipped BC7 atlases in the worker catalogue',()=>{
+ for(const biome of ['savanna','grand_river','volcanoes','mangrove','canyons','desert']){
+  const entry=maps['assets/far-vegetation/'+biome+'-hq-backdrop.webp'];
+  assert.equal(entry.width,2048);
+  assert.equal(entry.height,512);
+ }
+});
+test('the guardian keeps every geometry, rig and animation view while sharing its four BC7 maps',async()=>{
+ const {json:original,bin:src}=readGlb(await readFile('public/'+guardian.model));
+ const {json,bin}=readGlb(files.get('guardian.glb'));
+ const removed=new Set(original.images.map(image=>image.bufferView));
+ assert.equal(guardian.textures.length,4);
+ assert.ok(guardian.textures.every(r=>files.has(r.sha256+'.ktx2')));
+ assert.ok(json.images.every(i=>i.uri.startsWith('data:application/x-wg-bc7,')));
+ assert.equal(json.buffers[0].byteLength,bin.length);
+ for(const [index,view] of original.bufferViews.entries()){
+  if(removed.has(index))continue;
+  const from=view.byteOffset??0,to=json.bufferViews[index].byteOffset;
+  assert.deepEqual(new Uint8Array(src.buffer,src.byteOffset+from,view.byteLength),new Uint8Array(bin.buffer,bin.byteOffset+to,view.byteLength));
+ }
 });
 for(const native of [true,false])test('biome atlas and near tree share one BC7 path, GPU support '+native,async t=>{
  const pack=JSON.parse(await readFile('public/content/biome-savanna.json','utf8'));

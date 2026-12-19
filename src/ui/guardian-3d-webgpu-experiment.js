@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {WebGPURenderer} from 'three/webgpu';
 import {output,sRGBTransferOETF,toneMapping,uniform,vec4} from 'three/tsl';
+import {loadWorldGlb} from '../rendering/webgpu-world-glb.js';
 import {Guardian3D} from './guardian-3d.js';
 import {GuardianVortexWebGPU} from '../rendering/guardian-vortex-webgpu.js';
 
@@ -17,5 +18,6 @@ export async function createGuardianWebGPU(canvas,{nativeOutput=false,derivative
    if(!variants.has(adjust)){const node=renderer.library.fromMaterial(source);if(!node)throw Error('Unsupported guardian material '+source.type);if(adjust){node.normalScale=node.normalScale.clone();node.normalScale.y*=-1;}if(!nativeOutput)node.outputNode=vec4(sRGBTransferOETF(toneMapping(THREE.ACESFilmicToneMapping,exposure,output.rgb)),output.a);variants.set(adjust,node);}return variants.get(adjust);};
   object.material=Array.isArray(object.material)?sources.map(convert):convert(sources[0]);
  });
- const actor=new Guardian3D(canvas,{...guardianOptions,renderer,createVortex:()=>new GuardianVortexWebGPU(),prepareModel});if(!nativeOutput){renderer.outputColorSpace=THREE.LinearSRGBColorSpace;renderer.toneMapping=THREE.NoToneMapping;}return actor;
+ const loadModel=import.meta.env?.VITE_PRESENTATION_BACKEND==='webgpu-worker'?()=>loadWorldGlb('guardian',renderer):null;
+ const actor=new Guardian3D(canvas,{...guardianOptions,renderer,loadModel,createVortex:()=>new GuardianVortexWebGPU(),prepareModel});if(!nativeOutput){renderer.outputColorSpace=THREE.LinearSRGBColorSpace;renderer.toneMapping=THREE.NoToneMapping;}return actor;
 }
