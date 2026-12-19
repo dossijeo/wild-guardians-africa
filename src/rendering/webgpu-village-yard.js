@@ -15,9 +15,9 @@ export const yardProfiles={
  },
  desert:{
   flowers:false,density:.042,accents:60,blades:12,width:1.3,scaleFactor:1.17,leafSize:1.22,stoneSize:2.18,
-  cool:[.67,.43,.27],warm:[1.35,.86,.54],rockTint:[1.23,.74,.58],petal:[1.6,.47,.16],
+  cool:[.67,.43,.27],warm:[1.35,.86,.54],rockTint:[1.14,.91,.69],petal:[1.6,.47,.16],
   leaf:[.04,.26,.23],tip:[.31,.58,.43],
-  path:[.57,.344,.25],light:[1.02,1.03,1.04],deep:[.91,.86,.97]
+  path:[.66,.58,.395],pathMix:.6,light:[1.025,1.03,1.045],deep:[.90,.90,.94]
  },
  canyons:{
   riverBanks:true,density:.185,accents:44,blades:16,width:1.32,leafSize:1.49,stoneSize:2.41,

@@ -38,7 +38,8 @@ export async function createWebGpuDesertGround({village=null,worldSeed=0,signal,
   const paint=original.mul(1+.30*(.94-1)).mul(context.g.sub(.5).mul(.035).add(1).sub(grainFade.mul(.08*.028))).mul(mix(vec3(1),vec3(.99,.975,.955),wear.mul(.25)));
   const dune=mix(original,paint,tile.blend);
   const garden=yard?.sample(world);
-  const sand=yard?yard.paint(dune.mul(vec3(1,.89,1.23)),world,up,garden):dune;
+  // Keep the dunes golden in morning light and soften the yellow with a little blue.
+  const sand=yard?yard.paint(dune.mul(vec3(.97,1,1.18)),world,up,garden):dune;
   const albedo=pow(clamp(sand,0,1),2.2);
   const mapN=texture(atlases[0],uv).grad(dFdx(uv),dFdy(uv)).rgb.mul(2).sub(1);
   const axis=vec3(.8,0,.6),tangent=normalize(axis.sub(geometric.mul(dot(geometric,axis)))),bitangent=normalize(cross(geometric,tangent));

@@ -43,6 +43,10 @@ Los veinte encuadres pasan de 673.382 a 557.044 triángulos de color de media (�
 
 En Volcanes repetimos ambos recorridos porque el tiempo de color de la primera pareja subía pese al descenso de triángulos. La segunda pareja figura en `repeat` del JSON. El color pasó de 3,89 a 3,36 ms y la sombra de 1,21 a 0,66 ms. El giro pasó de 32,86 a 33,37 ms en p95. Se mantienen los resultados originales en la tabla. El cambio de signo aconseja evitar conclusiones de velocidad con una sola ejecución.
 
+## Revisión del color de Desierto
+
+Las tablas anteriores conservan la medición de la primera entrega. La revisión `desierto-gold` recupera tonos de arena dorada en el suelo, las sendas y las rocas pequeñas. Conserva la vegetación y el relieve. El comparador usa las cuatro capturas nuevas de WebGPU. En la vista baja, la misma zona de duna (x 780, y 581, 420 × 187 píxeles) dio un RGB medio de (211, 165, 61) en el original, (210, 143, 87) en la versión rojiza y (206, 161, 79) tras la corrección. La última toma registró 32,69 ms de intervalo p95 durante el giro y 4,73 ms de media de las medianas del pase de color. Una sola repetición no permite atribuir la variación de tiempos al cambio de paleta.
+
 ## Comprobaciones y reproducción
 
 - Las sesiones `base` usan Sabana aprobada como punto de partida. Las capturas nuevas son de la segunda revisión en cuatro biomas y de la tercera en Gran Cañón. La tercera corrigió la distribución en las orillas de Gran Cañón y sirvió para la segunda medición de Volcanes. Se revisó Sabana como control. En la compilación final se construyó un centro de trabajo y se seleccionó antes y después de girar la cámara, con 600/600 PV en ambos casos.
