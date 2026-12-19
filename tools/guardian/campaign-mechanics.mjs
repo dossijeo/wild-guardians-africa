@@ -1,29 +1,9 @@
 import {isDeepStrictEqual} from 'node:util';
-import {dawnMinimum} from '../../src/simulation/rules.js';
 import {AWAKENINGS} from '../../src/simulation/awakening-config.js';
 import {eligibleBlessingTarget,blessingTarget} from '../../src/simulation/blessings.js';
 import {ATTACK} from '../../src/simulation/guardian-combat.js';
 
-import {hiringCost} from '../../src/simulation/workforce.js';
-
-const wage=Number(hiringCost({olderFemale:1}));
-const living=state=>state.plants.reduce((n,plant)=>n+Number(plant.alive===true),0);
-export const desiredCrew=(state,additional=0)=>Math.max(1,Math.ceil((living(state)+additional)/6));
-
-// Keep the October player's forecast for the next morning even when
-// the current crew is smaller than the farm needs.
-export function campaignReserve(state,staff,additional=0){
- return wage*Math.max(staff,desiredCrew(state,additional));
-}
-export function dawnCrew(state,cash){
- const affordable=Math.floor(cash/wage);
- if(!affordable)return 0;
- // Staff at least one farmhand when possible, but do not spend the
- // next dawn's survival minimum on additional hires.
- return Math.min(desiredCrew(state),Math.max(1,Math.floor((cash-dawnMinimum(state))/wage)));
-}
-
-export {chooseGuardianAttack,chooseAwakening} from './campaign-actions.mjs';
+export {chooseGuardianAttack,chooseAwakening,desiredCrew,campaignReserve,dawnCrew} from './campaign-actions.mjs';
 
 const metric=()=>({attempts:0,rejected:0,verified:0,errors:0});
 const kind=c=>c.kind==='castAttack'?'attack':c.kind==='bless'?'awakening':null;
