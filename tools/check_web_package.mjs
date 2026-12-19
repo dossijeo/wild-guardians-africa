@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {checkDistribution} from './check-distribution.mjs';
 import {createHash,webcrypto} from 'node:crypto';
 import {publicText,UNUSED_WORKER_LAB_MODELS,UNUSED_CROP_LAB_MODEL,UNUSED_ANIMAL_LAB_MODELS,QA_ONLY_VISUAL_DIRECTORIES,RETIRED_MENU_ASSETS,QA_ONLY_VILLAGE_FILES,QA_ONLY_GROUND_FILES} from './web-package.mjs';
 import {replacedWorldFiles} from './package-world-bc7.mjs';
@@ -180,6 +181,5 @@ for(const record of allSpiritRecords){
  assert.deepEqual(cueBank.records[record.id],JSON.parse(publicText(await readFile(`public/content/guardian/lipsync/${record.id}.json`,'utf8'),`content/guardian/lipsync/${record.id}.json`,packagedAssets)),'Packed cues must preserve every authored timing and gesture');
  assert(!inventory.has(`content/guardian/lipsync/${record.id}.json`),'Individual cues duplicated in release');
 }
-assert(files<=1000&&bytes<=500_000_000,
- `itch.io package has ${files} files and ${bytes} bytes; limits are 1000 files and 500000000 bytes`);
+checkDistribution(inventory,bytes,process.argv[3]);
 console.log(`PASS: ${files} files / ${bytes} bytes, ${links} relative links, ${packagedAssets.records.filter(item=>item.runtime.endsWith('.glb')).length} runtime GLBs, no unused worker labs, original GLBs, demo village or superseded ground duplicates`);
