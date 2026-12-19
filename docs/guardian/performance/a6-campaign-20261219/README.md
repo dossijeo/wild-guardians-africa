@@ -135,3 +135,44 @@ intervalo. El CSV conserva también los picos más breves y la carga inicial.
 La opción `--memory` del ejecutor añade una línea MEMORY por jornada con
 los tamaños lógicos por descriptor, usos y recuentos actuales y acumulados.
 El censo no lee la GPU ni pide esperar a la cola.
+
+## Texturas y horizonte de Sabana
+
+La pasada 44 salió de Nueva partida con 5ffa2b2bc. Desde READY 1797685085067
+se midieron 37.243 cuadros, 29,83 FPS con el escritorio a 30 Hz, p50 de
+33,29 ms, p95 de 40,09 y p99 de 47,86. De los 31 intervalos mayores de
+100 ms, 15 coincidieron con preparación y 16 se produjeron fuera de ella.
+El mayor, de 521,71 ms, incluyó una escritura de textura. Esta pasada
+coincidió con otras pruebas y compilaciones. Sirve para localizar picos.
+En la incursión 28, tras 27 noches completas, el cambio de cosecha a
+reposo rechazó el material. La regresión de fbfd4cc25 reproduce ese fallo.
+
+[Mediciones de recursos y aislamiento de capas](worker-world.json).
+La suma lógica de texturas RGBA8 en el tercer día fue 62,1 MiB y la de
+BC7 fue 76,0 MiB. En el día 28 fueron 64,2 y 94,7 MiB respectivamente.
+De 3.181 geometrías registradas, 3.050 usaban instancias. Los índices y
+atributos sumaron 154,8 MiB contando cada matriz compartida una vez.
+Las columnas de matrices, buffers, texturas y heap de JS se solapan o
+pertenecen a espacios distintos y no deben sumarse como VRAM dedicada.
+
+En la pasada 50 se desactivó para los cargadores la detección de BC7 en
+la GTX 1660. Se registraron 37 KTX2 distintos y ninguna solicitud a las
+150 imágenes originales del catálogo. La versión anterior del decodificador
+agotaba su heap al expandir la textura de 2048 × 2048 del guardián.
+La versión por franjas abrió el juego y alcanzó el día 2. Falta contraste
+en un adaptador físicamente carente de BC7.
+
+Con el reloj a las 12:48 del día 2 y la misma cámara se ocultaron por
+separado montañas e impostores. Cada lectura cuenta las llamadas a
+onBeforeRender de la cámara principal durante el intervalo anterior.
+Los pares de pases de fundido con igual posición no representan árboles
+adicionales. Los recuentos de modelos e impostores son muestras de la
+zona derecha del encuadre. La cordillera dibujó 96 triángulos por pase.
+El anclaje es el poblado inicial. La cobertura de las seis texturas
+se verificó en el catálogo, la captura física corresponde a Sabana.
+
+El empaquetado del Worker excluye 149 imágenes y el GLB antiguo del
+guardián. Los laboratorios siguen leyendo la textura de murallas y el
+modelo de cultivos. En el paquete de prueba anterior al cambio por franjas
+se pasó de 1.149.085.820 a 1.011.687.727 bytes. El verificador llegó al
+límite de itch.io y falló por volumen y número de archivos (1.219).
