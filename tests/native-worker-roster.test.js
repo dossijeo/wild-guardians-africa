@@ -186,6 +186,35 @@ test('Walk to Carry prepares hidden attachments and publishes their native mater
 });
 
 
+test('a live return route can overtake a late crate material after delivery',async()=>{
+ const f=await fixture({withCarry:true});
+ try{
+  for(let i=0;i<200&&!f.roster.get(f.entity.id)?.hasBakedWalking();i++)await new Promise(r=>setImmediate(r));
+  const actor=f.roster.get(f.entity.id);
+  assert(actor.hasBakedWalking());
+  f.hold=true;
+  f.entity.status='carrying';f.entity.crateId='crate-900020';
+  f.state.crates=[{id:f.entity.crateId,carrierId:f.entity.id,delivered:false}];
+  f.roster.sync();
+  const carry=await pendingAfter(f);
+  f.entity.status='returning';f.entity.crateId=null;f.state.crates=[];
+  f.roster.sync();f.hold=false;
+  const result=f.roster.prepareObservedWorker({route:f.packet},new AbortController().signal,
+   {...f.entity},f.getPickTime,{prepareTerrain:()=>f.support},
+   {observedGateReadiness:()=>()=>true,prepareNativeRouteGates:()=>[]});
+  const settled=Promise.allSettled([result]);
+  await new Promise(r=>setImmediate(r));
+  carry.finish();
+  await settled;
+  const view=await result;
+  assert(view.valid());
+  assert.equal(f.roster.get(f.entity.id),actor);
+  assert(actor.isBakedWalking());
+  assert.deepEqual(f.errors,[]);
+  view.dispose();
+ }finally{f.close();}
+});
+
 test('Carry to Walk retires GPU and original crate geometry visibility without replacing the worker rig',async()=>{
  const f=await fixture({carrying:true,withCarry:true});try{await f.start();const actor=f.roster.get(f.entity.id),root=actor.root,meshes=geometry(root),anchor=root.position.clone();f.entity.status='walking';f.entity.crateId=null;f.state.crates[0].carrierId=null;f.roster.sync();const next=f.next();await f.roster.prepareNativeRoute(f.entity.id,next.support,{getPickTime:f.getPickTime});assert.equal(actor.isBakedWalking(),true);assert.equal(actor.isBakedCarrying(),false);assert(crateMeshes(root).every(mesh=>!mesh.visible));const originalCrates=[];root.traverse(node=>{if(f.carryBake.meta.attachments.some(item=>item.name===node.name))originalCrates.push(node);});assert.equal(originalCrates.length,9);assert(originalCrates.every(mesh=>!mesh.visible));assert(root.position.equals(anchor));sameGeometry(meshes);assert.equal(f.acquires,1);assert.deepEqual(f.errors,[]);}finally{f.close();}
 });

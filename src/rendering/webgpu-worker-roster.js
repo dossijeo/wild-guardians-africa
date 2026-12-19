@@ -574,9 +574,11 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
    if((observed||recovery)&&entry.motionPreparing?.ready){await entry.motionPreparing.ready;check();}
    await entry.runRequestPromise;check();requestBakedWalk(actorId,entry);await entry.bakeResourcePromise;check();requestBakedWalk(actorId,entry);await entry.bakeRequestPromise;check();await entry.idleRequestPromise;check();requestBakedWalk(actorId,entry);await entry.bakeRequestPromise;check();
    if(observed||recovery?.binding.nativeHome){
-    // A fresh Walking install can start Running for the replayed Home pose.
-    while(entry.runPending||entry.idlePending||entry.bakePending||entry.bakeLoading){
-     await Promise.all([entry.runRequestPromise,entry.idleRequestPromise,entry.bakeRequestPromise,entry.bakeResourcePromise]);
+    // The crate can already be delivered while Carry is installing on this
+    // rig. Let that local install retire before reusing the walking material.
+    while(entry.runPending||entry.idlePending||entry.bakePending||entry.bakeLoading||entry.carryPending){
+     await Promise.all([entry.runRequestPromise,entry.idleRequestPromise,entry.bakeRequestPromise,
+      entry.bakeResourcePromise,entry.carryRequestPromise]);
      check();requestBakedWalk(actorId,entry);
     }
    }
