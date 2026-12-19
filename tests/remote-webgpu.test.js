@@ -1696,20 +1696,27 @@ test('explicit proxy device destruction reaches the native device and resolves l
   assert.equal(f.errors.length, 0);
 });
 
-test('clock offsets override stale multipass uniforms and baseline restoration before every submission', async () => {
+test('clock offsets are shared across passes until an intervening upload replaces them', async () => {
   const f = await fixture();
   f.client.registerClockBinding(f.buffer, { byteOffset: 4, semantic: 'absolute', epoch: 0 });
+  let patches=0;
+  const queue=f.gpu.device.queue, writeBuffer=queue.writeBuffer.bind(queue);
+  queue.writeBuffer=(buffer,offset,...args)=>{
+    if(offset===4)patches++;
+    return writeBuffer(buffer,offset,...args);
+  };
   const values = [], submit = f.gpu.device.queue.submit;
   f.gpu.device.queue.submit = commands => { values.push(new Float32Array(f.gpu.buffers[0].data.buffer)[1]); submit(commands); };
   f.client.beginFrame({ clock: { version: 1, epoch: 0, elapsed: 5, safeUntil: 5, anchorAbsoluteMs: 0, paused: true, segments: [] } });
-  for (const write of [false, true]) {
+  for (const write of [false, false, true, false]) {
     if (write) f.client.device.queue.writeBuffer(f.buffer, 0, new Float32Array([11, 99, 12, 13]));
     const encoder = f.client.device.createCommandEncoder(), pass = encoder.beginRenderPass({});
     pass.setBindGroup(0, f.group); pass.draw(3); pass.end();
     f.client.device.queue.submit([encoder.finish()]);
   }
   const receipt = f.client.endFrame(); await flush(); await f.host.idle(); f.host.present(); await receipt; f.host.present();
-  assert.deepEqual(values, [5, 5, 5, 5]);
+  assert.deepEqual(values, Array(8).fill(5));
+  assert.equal(patches,4);
 });
 
 test('frame and fence diagnostics distinguish posting, admission, first draw, ACK and local refusal', async () => {

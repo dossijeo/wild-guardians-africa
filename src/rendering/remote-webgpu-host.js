@@ -679,7 +679,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
     return count ? encoder.finish() : null;
   }
   function nativeRetiringError(){const error=Error('Native GPU consumer is retiring');error.code='native-gpu-consumer-retiring';return error;}
-  function applyQueue(op, replay = false, initialized = false, closeImage = true) {
+  function applyQueue(op, replay = false, initialized = false, closeImage = true, overwritten = null) {
     if(nativeConsumerRetirement)throw nativeRetiringError();
     if (!QUEUE.has(op.method)) throw Error(`Unsupported remote queue method ${op.method}`);
     if (op.method === 'submit') {
@@ -689,6 +689,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
       } else if (!replay&&!initialized || (op.method === 'writeBuffer' && active?.replayWriteBuffers?.has(op.args[0][REF]))) {
       device.queue[op.method](...resolve(op.args)); metrics.queueWrites++;
       if (op.method === 'writeBuffer') {
+        overwritten?.add(op.args[0][REF]);
         const entry = resolutionResources?.get(op.args[0][REF]) || resources.get(op.args[0][REF]);
         if (entry?.uniformShadow) entry.uniformShadow.set(new Uint8Array(op.args[2].buffer || op.args[2], op.args[2].byteOffset || 0, op.args[2].byteLength), op.args[1]);
       }
@@ -786,9 +787,10 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
     port.postMessage({type:'retained-home-flight-presented',sequence:frame.sequence,
       source:replay.cut.source,request:replay.cut.request});
   }
-  function patchPresentation(elapsed, camera, nativeTimes, originDraws, homeReplay, observedElapsed) {
+  function patchPresentation(elapsed, camera, nativeTimes, originDraws, homeReplay, observedElapsed, overwritten) {
     if (elapsed !== null) {
       for (const binding of active.clockBindings) {
+        if (overwritten && !overwritten.has(binding.id)) continue;
         if (!active?.retained?.has(binding.id)) continue;
         // A scene can contain long-lived independent motors and a finite
         // resumed body. Each binding retains its own data and revocation cap.
@@ -854,6 +856,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
       }
     }
     if (camera) for (const binding of active.cameraBindings) {
+      if (overwritten && !overwritten.has(binding.id)) continue;
       if (!active?.retained?.has(binding.id)) continue;
       const value = camera.values[binding.semantic];
       if (!value) throw Error(`Unknown remote camera semantic ${binding.semantic}`);
@@ -1090,16 +1093,23 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
         samePendingFlightRecovery(active.metadata.recoveredPendingFlight,pendingFlight)?
         recoveredGateOpeningUniforms(active.metadata.recoveredFlightGateWitness,pendingFlight.openingGates):null;
       const gateDrawn=gateUniforms?new Set():null;
+      // One camera and one time sample per frame. Later passes only need
+      // these values restored if an intervening operation wrote the buffer.
+      let overwritten=null;
       for (const op of active.operations) {
         let witness=null,guardianWitness=null,gateWitness=null;
         if(op.method==='submit'){
-          originDraws=patchPresentation(clockElapsed,camera,nativeTimes,originDraws,homeReplay,observedTicket?.elapsed??clockElapsed);
+          if(!overwritten || overwritten.size)
+            originDraws=patchPresentation(clockElapsed,camera,nativeTimes,originDraws,homeReplay,observedTicket?.elapsed??clockElapsed,overwritten);
+          overwritten??=new Set();
+          overwritten.clear();
+          for(const id of active.gpuWrittenBuffers)overwritten.add(id);
           if(pose&&!active.gpuWrittenBuffers.has(active.metadata.recoveryPoseWitness?.id))
             witness=submittedRecoveryPose(op,active.resourceSnapshot,active.metadata.recoveryPoseWitness,pose.phase);
           if(guardianUniforms)guardianWitness=submittedGuardianPose(op,active.resourceSnapshot,guardianUniforms,active.gpuWrittenBuffers);
           if(gateUniforms)gateWitness=gateUniforms.filter(gate=>submittedGateOpening(op,active.resourceSnapshot,gate,active.gpuWrittenBuffers));
         }
-        if(applyQueue(op, !next,active.initializedPreparation)===true){submitted=true;if(witness)recoveredPose=witness;
+        if(applyQueue(op, !next,active.initializedPreparation,true,overwritten)===true){submitted=true;if(witness)recoveredPose=witness;
           if(guardianWitness)for(const id of guardianWitness)guardianDrawn.add(id);
           if(gateWitness)for(const {gateId} of gateWitness)gateDrawn.add(gateId);}
       }
