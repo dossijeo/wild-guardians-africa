@@ -6045,9 +6045,9 @@ EMSCRIPTEN_KEEPALIVE double nav_animal_guardian_interrupt(double session,double 
 // An actor waiting for a clear corridor already owns a physical body.
 // Revoke its precise request, without fabricating a route assignment.
 EMSCRIPTEN_KEEPALIVE double nav_animal_guardian_interrupt_request(double session,double actor,double body,double sequence,
-    double entering,double retreat,double exitX,double exitZ,double stoppedPolygon){
+    double retreat,double exitX,double exitZ,double stoppedPolygon){
   auto& s=state();
-  if(!integer(actor)||!integer(body)||!integer(sequence)||(entering!=0&&entering!=1)||
+  if(!integer(actor)||!integer(body)||!integer(sequence)||
      !guardianInterruptBoundary(s,session,actor,body))return 0;
   const auto found=s.activeIntents.find(uint64_t(actor));
   if(found==s.activeIntents.end()||found->second.retreat)return 0;
@@ -6057,12 +6057,14 @@ EMSCRIPTEN_KEEPALIVE double nav_animal_guardian_interrupt_request(double session
     const auto& intent=found->second;const auto& hold=intent.stoppedShieldCrop;
     if(!hold||hold->polygon!=stoppedPolygon||!stoppedShieldCropCurrent(s,intent,*hold))return 0;
     const auto& q=*hold->routeSource;const auto& p=hold->stop;
-    if(q.body!=body||q.sequence!=sequence||p.running!=(entering==1))return 0;
+    if(q.body!=body||q.sequence!=sequence)return 0;
     return retainGuardianInterruption(s,q.actor,q.body,p.phase,q.radius,p.running,retreat,exitX,exitZ);
   }
   if(!animalRouteRequestCurrent(s,found->second))return 0;
   const auto& q=*found->second.animalRouteRequest;
-  if(q.body!=body||q.sequence!=sequence||q.entering!=(entering==1))return 0;
+  // The pending path owns its gait. Game may still display the pre-stop
+  // status while this request waits behind another animal.
+  if(q.body!=body||q.sequence!=sequence)return 0;
   return retainGuardianInterruption(s,q.actor,q.body,q.phase,q.radius,q.entering,retreat,exitX,exitZ);
 }
 EMSCRIPTEN_KEEPALIVE double nav_animal_guardian_interrupt_strike(double session,double actor,double body,double ticket,double attack,

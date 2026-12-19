@@ -7211,7 +7211,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     if(animal.magicHealth===0&&(!Number.isFinite(exit?.x)||!Number.isFinite(exit?.z)))return null;
     const successor=[exit?1:0,exit?.x??0,exit?.z??0];
     const revocation=!reference?
-      wasm.nav_animal_guardian_interrupt_request(nativeSession,actorId,bodyId,motion.requestSequence,(motion.running??(animal.status==='entering'))?1:0,...successor,motion.stoppedPolygon??0):
+      wasm.nav_animal_guardian_interrupt_request(nativeSession,actorId,bodyId,motion.requestSequence,...successor,motion.stoppedPolygon??0):
       reference.kind===27?
       wasm.nav_animal_guardian_interrupt_strike(nativeSession,actorId,bodyId,ticket,attackId,...successor):
       wasm.nav_animal_guardian_interrupt(nativeSession,actorId,bodyId,slot,generation,assignmentSequence,motion.running?1:0,...successor);
