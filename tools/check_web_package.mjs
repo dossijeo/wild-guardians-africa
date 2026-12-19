@@ -1,15 +1,32 @@
 import assert from 'node:assert/strict';
 import {createHash,webcrypto} from 'node:crypto';
 import {publicText,UNUSED_WORKER_LAB_MODELS,UNUSED_CROP_LAB_MODEL,UNUSED_ANIMAL_LAB_MODELS,QA_ONLY_VISUAL_DIRECTORIES,RETIRED_MENU_ASSETS,QA_ONLY_VILLAGE_FILES,QA_ONLY_GROUND_FILES} from './web-package.mjs';
+import {replacedWorldFiles} from './package-world-bc7.mjs';
 import {bakedAnimationSources} from './package-baked-animations.mjs';
 import {BAKE_BANK_DIRECTORY,readPackedBakedAnimation} from '../src/rendering/baked-animation-assets.js';
 import {openCharacterPreviewStream} from '../src/rendering/character-preview-stream.js';
 import {readFile,readdir,stat} from 'node:fs/promises';
 import {resolve,extname,dirname,relative} from 'node:path';
-const root=resolve('dist'),manifest=JSON.parse(await readFile('content/manifests/web-assets.json','utf8'));let files=0,bytes=0,links=0;
+const root=resolve(process.argv[2]??'dist'),manifest=JSON.parse(await readFile('content/manifests/web-assets.json','utf8'));let files=0,bytes=0,links=0;
 const inventory=new Set();
 async function collect(dir){for(const name of await readdir(dir)){const path=resolve(dir,name);if((await stat(path)).isDirectory())await collect(path);else inventory.add(relative(root,path).replaceAll('\\','/'));}}
 await collect(root);
+const worldPrefix='content/ktx2-native/world/',worldBc7=inventory.has(worldPrefix+'index.json');
+const replaced=new Set();
+if(worldBc7){
+ const index=JSON.parse(await readFile(resolve(root,worldPrefix+'index.json')));
+ const wall=JSON.parse(await readFile(resolve(root,'library/walls/bastion-assets.json'))).texture;
+ assert(inventory.has(wall)&&inventory.has(index.crops.model),'Missing Library art');
+ for(const path of replacedWorldFiles(index,wall)){
+  assert(!inventory.has(path),'Duplicate world asset '+path);
+  replaced.add(path);
+ }
+ for(const name of ['guardian.glb','crops.glb'])assert(inventory.has(worldPrefix+name));
+ for(const {sha256} of [...Object.values(index.maps),...index.guardian.textures,...index.crops.textures]){
+  assert.match(sha256,/^[a-f0-9]{64}$/);
+  assert.equal(createHash('sha256').update(await readFile(resolve(root,worldPrefix+sha256+'.ktx2'))).digest('hex'),sha256);
+ }
+}
 // GLB external buffers resolve beside the model, including nested deployment.
 for(const file of inventory){if(!file.endsWith('.glb'))continue;const data=await readFile(resolve(root,file));const json=JSON.parse(data.subarray(20,20+data.readUInt32LE(12)));for(const buffer of json.buffers??[]){if(!buffer.uri)continue;assert(!/^(?:[a-z]+:|\/)/i.test(buffer.uri),'External GLB buffer must be relative');const target=resolve(dirname(resolve(root,file)),buffer.uri);assert(inventory.has(relative(root,target).replaceAll('\\','/')),'Missing GLB buffer: '+file+' -> '+buffer.uri);assert((await stat(target)).size>=buffer.byteLength,'Truncated GLB external buffer');}}
 for(const path of inventory)if(['.js','.mjs','.json','.html','.css'].includes(extname(path))){const text=await readFile(resolve(root,path),'utf8');for(const name of QA_ONLY_VISUAL_DIRECTORIES)assert(!text.includes('assets/visual-lab/'+name+'/'),'Packaged code references excluded QA assets: '+path+' -> '+name);}
@@ -70,7 +87,6 @@ for(const profile of bakedAnimationSources.keys()){
   assert(name.startsWith(dir)&&inventory.has(name),'Character resource missing: '+name);
   return new Response(await readFile(resolve(root,name)));
  };
- const worldBc7=inventory.has('content/ktx2-native/world/index.json');
  if(worldBc7)assert(!packaged.variants.webp,'Duplicate WebP character bank');
  for(const name of (worldBc7?['bc7']:['bc7','webp'])){
   const {textureBank,...variant}=packaged.variants[name];
@@ -112,6 +128,7 @@ const {default:sharp}=await import('sharp');
 for(const item of imageManifest.records){
  assert(!await exists(resolve(root,item.source)),'Original image duplicated: '+item.source);
  if(RETIRED_MENU_ASSETS.has(item.source)){assert(!await exists(resolve(root,item.runtime)),'Retired menu image still ships');continue;}
+ if(replaced.has(item.runtime))continue;
  const output=await readFile(resolve(root,item.runtime));assert.equal(sha(output),item.runtimeSha256,'Runtime image bytes changed');
  if(item.kind==='data-image'){const {compareDataPixels}=await import('./lossless-data-image.mjs');const comparison=await compareDataPixels(await readFile(resolve('public',item.source)),output);assert(comparison.rawPixelsEqual,'Shader data channels changed');assert.equal(comparison.runtimePixelSha256,item.runtimePixelSha256);}
  const info=await sharp(output).metadata();assert.equal(info.format,'webp');assert.equal(info.width,item.width);assert.equal(info.height,item.height);assert.equal(info.hasAlpha,item.hasAlpha);
@@ -134,7 +151,7 @@ async function walk(dir){for(const name of await readdir(dir)){const path=resolv
  const context=path.startsWith(resolve(root,'library')+ (process.platform==='win32'?'\\':'/'))?root:dirname(path);
  for(const url of urls){if(/^(?:https?:|data:|#|blob:)/.test(url))continue;assert(await exists(resolve(context,url.split(/[?#]/)[0])),'Missing relative resource '+url+' from '+path);links++;}
  if(extname(path)==='.json'&&path!==resolve(root,'content/web-assets.json')){
-  async function values(value){if(typeof value==='string'&&/^(?:assets|library|content)\//.test(value)){assert(await exists(resolve(root,value)),'Missing JSON resource '+value+' from '+path);links++;}else if(value&&typeof value==='object')for(const item of Object.values(value))await values(item);}
+  async function values(value){if(typeof value==='string'&&/^(?:assets|library|content)\//.test(value)){assert(replaced.has(value)&&relative(root,path).startsWith('content')||await exists(resolve(root,value)),'Missing JSON resource '+value+' from '+path);links++;}else if(value&&typeof value==='object')for(const item of Object.values(value))await values(item);}
   await values(JSON.parse(text));
  }
 }}
@@ -146,7 +163,7 @@ for(const url of biomeArchive.archiveOnly)assert(!await exists(resolve(root,url.
 
 const groundBake=JSON.parse(await readFile('content/manifests/mangrove-ground-bake.json','utf8'));
 for(const url of groundBake.archiveOnly)assert(!await exists(resolve(root,url.slice(1))),'Original mangrove texture duplicated in package');
-for(const item of Object.values({...groundBake.maps,...Object.fromEntries(Object.entries(groundBake.mudMaps??{}).map(([k,v])=>['mud-'+k,v]))}))assert(await exists(resolve(root,item.url.slice(1))),'Baked mangrove texture missing');
+for(const item of Object.values({...groundBake.maps,...Object.fromEntries(Object.entries(groundBake.mudMaps??{}).map(([k,v])=>['mud-'+k,v]))}))assert(replaced.has(item.url.slice(1))||await exists(resolve(root,item.url.slice(1))),'Baked mangrove texture missing');
 
 const retiredBiomes=JSON.parse(await readFile('content/manifests/retired-biome-geometry.json','utf8'));
 for(const record of retiredBiomes.records){

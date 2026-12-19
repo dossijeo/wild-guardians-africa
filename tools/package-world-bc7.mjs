@@ -100,6 +100,16 @@ export function worldFiles(root){
  files.set('index.json',JSON.stringify({maps,crops,guardian}));
  return files;
 }
+// The Worker uses the old URLs only as catalogue keys. Two Library labs
+// still load a wall bitmap and the original embedded crop GLB directly.
+export function replacedWorldFiles(index,libraryWall){
+ const {maps,guardian}=index;
+ if(!Object.hasOwn(maps,libraryWall))throw Error('Unknown Library wall texture');
+ const paths=Object.keys(maps).filter(path=>path!==libraryWall);
+ if(paths.some(path=>!/^(?:assets|content)\/[a-z0-9_\/-]+\.(?:jpg|png|webp)$/i.test(path))||
+    guardian.model!=='content/guardian/guardian.glb')throw Error('Invalid world source path');
+ return [...paths,guardian.model];
+}
 export function packageWorldBc7(root,dist){
  const dir=resolve(dist,prefix);mkdirSync(dir,{recursive:true});
  const files=worldFiles(root);
@@ -108,6 +118,8 @@ export function packageWorldBc7(root,dist){
   if(name.endsWith('.ktx2')&&digest(bytes)+'.ktx2'!==name)throw Error('Corrupt BC7 '+name);
   writeFileSync(resolve(dir,name),bytes);
  }
+ const libraryWall=JSON.parse(readFileSync(resolve(dist,'library/walls/bastion-assets.json'))).texture;
+ for(const path of replacedWorldFiles(JSON.parse(files.get('index.json')),libraryWall))unlinkSync(resolve(dist,path));
  for(const bank of ['character-preview','structure-preview']){
   const base=resolve(dist,'content',bank);
   for(const name of readdirSync(base,{withFileTypes:true}).filter(e=>e.isDirectory()).map(e=>e.name)){
