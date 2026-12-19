@@ -74,8 +74,21 @@ async function play(){
   let lastDefense = -Infinity;
   let enclosed = false, lastOrder;
   let plantedSequence = 1;
+  let atBoundary=null,reported=-Infinity;
   for(let i=0;i<190000&&!state.result;i++){
     refresh();
+    if(state.time<600||!state.raid)atBoundary=null;
+    else {
+      atBoundary??=state.elapsed;
+      if(state.elapsed-reported>=30){
+        reported=state.elapsed;
+        const alive=state.raid.animals.filter(a=>a.status!=='gone');
+        note('overtime',state.day,state.elapsed,state.raid.waveIndex,alive.length,!!state.raid.pendingWavePlan);
+        for(const a of alive)note('actor',a.id,a.species,a.status,a.x,a.z,a.targetId,a.hitsRemaining,
+          a.magicHealth,a.magicDown?.until,a.retreatRouteUnknown,a.exit??a.spawn);
+      }
+      if(state.elapsed-atBoundary>600)throw Error('Night still active after a full day of overtime');
+    }
     if(state.tutorial.reading){
       const current=await run({kind:'tutorialCommand',action:'update',narrating:null});
       const msg=current.value?.presentation;
