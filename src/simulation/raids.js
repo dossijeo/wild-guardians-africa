@@ -857,6 +857,7 @@ export function warmRaidApproaches(state,specs,entry,nav){
 // Recovery must select a fresh route from the displaced physical position.
 export function interruptAnimalAttack(s,a,nav) {
  const interrupted=nav?.interruptNativeGuardianMotion?.(s,a);
+ if(interrupted&&a.status==='waiting'){leaveWait(s.raid,a);a.status='entering';}
  if(!interrupted&&a.status==='attacking')nav?.intentTaskPlanner?.finishAttackIntent(a.id);
  release(s,a,interrupted?null:nav);a.destinationId=null;a.hitApplied=true;a.attackRemaining=0;
  if(a.status==='attacking')a.status='walking';

@@ -82,7 +82,7 @@ import {nativeNeighborStrikeAfterSolidWall,nativePalisadeApproachAfterSolidWall,
 import {nativeProtectedCropCheckpoint} from './raids.js';
 import {copyExpiredShieldStrike,expiredShieldStrikeSubject,validateExpiredShieldStrike} from './expired-shield-strike-checkpoint.js';
 import {nativeCropWaveCheckpoint,validateNativeCropWaveCheckpoint,waveWithoutActiveCenter} from './native-crop-wave-checkpoint.js';
-import {occupiedEligibleGroup} from './raid-contention.js';
+import {enqueueWait,occupiedEligibleGroup} from './raid-contention.js';
 import {prepareVillageIsolated,applyVillageIsolatedPlan,previewVillageIsolated} from './isolated-village-preflight.js';
 import {observePathMotion} from './locomotion.js';
 import {captureMotionPeers} from './worker-motion-peers.js';
@@ -1140,7 +1140,16 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
      return true;
     }
    }else{
-    if(!selected?.target||selected.unknown)return true;
+    if(!selected?.target||selected.unknown){
+     // Recovery can end before a target is free. Rejoin the wave queue
+     // at the landing point, so a later hit owns a fresh interruption.
+     if(nativeShelteredPressureWave(game)&&planner.resumeWaveWait(game,animal,record.interrupted)){
+      guardianImpacts.delete(animal);
+      animal.hitApplied=false;
+      enqueueWait(game,animal,selected?.waitReason);
+     }
+     return true;
+    }
     if(!selected.native&&(selected.shieldId||!selected.approach.path?.length||
        !planner.requestNativeGuardianApproach(game,animal,selected,record.interrupted)))
      throw Error('Guardian exit could not declare the native successor');

@@ -2144,6 +2144,28 @@ for(const reload of [true,false])test('the campaign Worker restores a falling be
  assert(same.x!==next.x||same.z!==next.z);
 });
 
+test('a waiting wave member can recover without a free target and take another Guardian hit',{timeout:90000},async t=>{
+ const {submit}=await simulationWorker(t,disk('savanna-guardian-wait'));
+ const hits=new Map();
+ let waited=false,ended=false;
+ for(let i=0;i<80;i++){
+  const result=await submit({...step,steps:i?20:1});
+  for(const key of result.residency.missing)await submit({kind:'addChunk',key});
+  if(result.events.some(e=>e.type==='RaidEnded')){ended=true;break;}
+  const state=JSON.parse(result.snapshot);
+  const attack=chooseGuardianAttack(state,'assist-wait-'+i);
+  if(!attack)continue;
+  const target=state.raid.animals.find(a=>a.id===attack.targetId);
+  const hit=await submit(attack);
+  if(!hit.value)continue;
+  assert.equal(hit.events.filter(e=>e.type==='GuardianMagicHit'&&e.targetId===target.id).length,1);
+  if(target.status==='waiting'&&hits.has(target.id))waited=true;
+  hits.set(target.id,(hits.get(target.id)??0)+1);
+ }
+ assert(waited);
+ assert(ended);
+});
+
 test('two grounded animals do not drop the corridor of a third one during save and reload',{timeout:120000},async t=>{
  let {submit,client}=await simulationWorker(t,disk('gran-rio712-pressure-center-strike'));
  let state=JSON.parse((await submit({kind:'snapshot'})).snapshot);

@@ -6018,8 +6018,15 @@ static double retainGuardianInterruption(IntentState& s,uint64_t actor,uint64_t 
   // strike pose just as a revoked approach does in retainAnimalWait.
   const auto* previous=finishedAnimalStrikeFor(s,actor);
   if(previous&&(previous->session!=s.session||previous->body!=body))return 0;
-  releaseIntent(s,actor,PlanningState::Cancelled);
-  s.activeIntents.erase(actor);
+  if(!s.activeIntents.count(actor)&&s.animalWaveWaits.erase(actor)){
+    // A waiting body has no corridor to release. Publish the end of its
+    // stationary intent so physics owns the same disc as any other hit.
+    ActiveIntent wait{};wait.actor=actor;wait.animal=true;wait.state=PlanningState::Cancelled;
+    emitIntentChange(s,wait);
+  }else{
+    releaseIntent(s,actor,PlanningState::Cancelled);
+    s.activeIntents.erase(actor);
+  }
   s.finishedAnimalStrikes.erase(actor);
   s.guardianInterrupts[actor]=GuardianApproachInterrupt{actor,body,s.intentSequence,phase,radius,entering,exit};
   return double(s.intentSequence);
@@ -6045,10 +6052,17 @@ EMSCRIPTEN_KEEPALIVE double nav_animal_guardian_interrupt(double session,double 
 // An actor waiting for a clear corridor already owns a physical body.
 // Revoke its precise request, without fabricating a route assignment.
 EMSCRIPTEN_KEEPALIVE double nav_animal_guardian_interrupt_request(double session,double actor,double body,double sequence,
-    double retreat,double exitX,double exitZ,double stoppedPolygon){
+    double retreat,double exitX,double exitZ,double stoppedPolygon,double waiting){
   auto& s=state();
   if(!integer(actor)||!integer(body)||!integer(sequence)||
      !guardianInterruptBoundary(s,session,actor,body))return 0;
+  if(waiting){
+    const auto found=s.animalWaveWaits.find(uint64_t(actor));
+    if(found==s.animalWaveWaits.end()||s.activeIntents.count(uint64_t(actor))||stoppedPolygon)return 0;
+    const auto& wait=found->second;
+    if(wait.body!=body||wait.event!=sequence||!animalWaveWaitBodyCurrent(s,wait))return 0;
+    return retainGuardianInterruption(s,uint64_t(actor),wait.body,wait.phase,wait.radius,true,retreat,exitX,exitZ);
+  }
   const auto found=s.activeIntents.find(uint64_t(actor));
   if(found==s.activeIntents.end()||found->second.retreat)return 0;
   // A stopped approach has a live disc and a retained source but no
@@ -7275,15 +7289,20 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_restore_wave_wait(double session,double even
   return s.animalWaveWaits.emplace(uint64_t(actor),IntentState::AnimalWaveWait{uint64_t(body),uint64_t(event),
     since,origin.x,origin.z,origin.r,yaw,phase,exitX,exitZ}).second?1:-2;
 }
-EMSCRIPTEN_KEEPALIVE int nav_animal_stage_wave_wait(double session,double event,double actor,double body,double yaw,double phase,double exitX,double exitZ){
+EMSCRIPTEN_KEEPALIVE int nav_animal_stage_wave_wait(double session,double event,double actor,double body,double yaw,double phase,double exitX,double exitZ,double revocation){
   auto& s=state();SpatialBodyView origin;
-  if(session!=double(s.session)||event!=double(s.animalBirthEvent)||!integer(actor)||!integer(body)||
+  if(session!=double(s.session)||!integer(actor)||!integer(body)||
      !std::isfinite(yaw)||!std::isfinite(phase)||phase<0||!coordinate(exitX)||!coordinate(exitZ))return -1;
-  const auto owner=s.animalBirthBodies.find(uint64_t(actor));
-  if(owner==s.animalBirthBodies.end()||owner->second!=body||s.activeIntents.count(owner->first)||
+  const auto& bodies=revocation?s.liveAnimalWaveBodies:s.animalBirthBodies;
+  const auto owner=bodies.find(uint64_t(actor));
+  if(event!=double(revocation?s.liveAnimalWaveEvent:s.animalBirthEvent)||
+     owner==bodies.end()||owner->second!=body||s.activeIntents.count(owner->first)||
      !spatialReadBody(owner->second,origin)||origin.kind!=1||origin.flags!=1)return -2;
-  return s.animalWaveWaits.emplace(owner->first,IntentState::AnimalWaveWait{owner->second,s.animalBirthEvent,
-    s.effectiveTime,origin.x,origin.z,origin.r,yaw,phase,exitX,exitZ}).second?1:-2;
+  if(revocation&&(!nav_animal_guardian_interrupt_current(session,actor,body,revocation)||s.guardianSource(actor)->exit))return -2;
+  if(!s.animalWaveWaits.emplace(owner->first,IntentState::AnimalWaveWait{owner->second,uint64_t(event),
+    s.effectiveTime,origin.x,origin.z,origin.r,yaw,phase,exitX,exitZ}).second)return -2;
+  if(revocation)s.guardianInterrupts.erase(owner->first);
+  return 1;
 }
 EMSCRIPTEN_KEEPALIVE int nav_animal_wave_wait(double actor){
   auto& s=state();if(!integer(actor))return 0;
