@@ -2285,3 +2285,11 @@ La proyección en cada paso recorría todo el inventario por cada hoja. Ahora co
 Repetición de producto sobre los WASM W150. Node 20, filtro `a concurrent return and an attack|a wave finishes|a wave clears|the first raid attacks its chosen palisade`, 17/17, incluido el Worker al recargar. El recorrido de la hiena también pasó en pthread y el empaquetado WebGPU Worker remoto terminó. Otros 30/30 en `native-gate-inventory`, `native-desert-gated-flight-checkpoint`, `native-farm-restored-gate` y `native-refuge-closing-gates-recovery`.
 
 Límites de la evidencia. La batería histórica de la segunda noche de Desierto no está verde. El protocolo antiguo de Draw presupone que no hay otro cuerpo activo al recibir el nacimiento del grupo. En la variante privada que mantuvo la pareja antigua, se comprobó además que `nativeAnimalCropPublicationMatches` aceptaba una coordenada del objetivo alterada y una reserva ausente. Tras contrastar esas dos condiciones solo en diagnóstico, el regreso readmitido abrió el motor 14 entre 927,08 y 927,68 y terminó a 929,92. El derrumbe comenzó a 939,95. Ese recorrido ya no prueba simultaneidad. No se suprimieron los controles. Tampoco se ha generalizado aquí el acceso por posición de la estructura en el arranque mixto histórico de Manglares ni se han certificado miles de maniobras simultáneas. El objetivo autónomo de A6 figura en pausa.
+
+## Cierre según A6-CIERRE-VIGENTE · 19 de diciembre de 2026
+
+[Informe de integración, regresiones y rendimiento](performance/a6-campaign-20261219/README.md)
+y [registro de las 100 noches con WebGPU Worker y Draw](performance/a6-campaign-20261219/campaign.json).
+Victoria en la misma ranura con cuatro continuaciones. El informe separa
+las pruebas de recuperación, los picos de arranque y los casos históricos
+que siguen sin pasar. A6 terminado con el alcance vigente.

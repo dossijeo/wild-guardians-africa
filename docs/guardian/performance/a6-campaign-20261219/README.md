@@ -1,5 +1,10 @@
 # Campaña integrada A6 · 19 de diciembre
 
+**Victoria en la noche 100.** [Registro por noche](campaign.json) y
+[comprobaciones de cierre](#cierre-de-la-partida). Una sola partida de
+Sabana, con cuatro reanudaciones desde el menú tras corregir bloqueos.
+No fue una ejecución ininterrumpida de una única versión.
+
 ## Condiciones
 
 Nueva partida en la aplicación empaquetada con WebGPU Worker y Draw remoto.
@@ -25,7 +30,7 @@ Las pasadas 20 y 21 coincidieron con compilaciones. La mediana de escrituras
 por cuadro bajó de 209 a 86 al reutilizar cámara y reloj entre pases. El
 tiempo de CPU dentro de Draw bajó de 15,26 a 13,69 ms de mediana, pero
 los picos persistieron. Hubo cuatro consultas de visibilidad de microeventos
-caducadas por pasada. La referencia de 60 FPS sigue sin acreditarse.
+caducadas por pasada. Estas dos pasadas no acreditaban la referencia de 60 FPS.
 
 La 23 completó 19 noches. La noche 20 permaneció en el límite del calendario
 aunque la autoridad avanzó hasta 16114,87 s y Draw siguió enviando cuadros.
@@ -211,6 +216,8 @@ se repiten por un fallo no suman noches completadas.
 | 51 | Continuar 41 | 42 | 12144 | 25293,867807 | `a02978a97b3b11ce86e47b0dfaa79a741c1df2c6f8510918ed4a4556f53f8db3` |
 | 52 | Continuar 42 | 43 | 12561 | 25893,867807 | `a45f5ea63b79543326b39edc8704dca1e17b70294d74b67d56b525e27ff3eba6` |
 | 52 | Continuar 42 | 86 | 31120 | 53019,584276 | `e5a6342b2436f46dce7b24ad53b3e993e32fe01c5f49623d01fc6086274c0c1a` |
+| 53 | Continuar 86 | 99 | 36492 | 61115,907587 | `90c28b954e9375e934b0cf033bc4a5ae15fc3d82bf4fe25d4773de39fce41174` |
+| 54 | Continuar 99 | victoria | 37332 | 62315,907587 | CampaignWon |
 
 Las pasadas 48 y 51 se interrumpieron durante las noches 41 y 42,
 respectivamente. La primera mostró un rechazo de la comprobación de
@@ -299,3 +306,129 @@ terminar el día 45 a 4.203 MiB al terminar el 73. Entre los días
 74 y 85 osciló entre 4.107 y 4.239 MiB. Es memoria del proceso medida
 por Windows, con cachés y asignaciones del navegador. La prueba de
 reinicio y las estimaciones por recurso se detallan más arriba.
+
+## Cierre de la partida
+
+| Tramo contabilizado | Noches | Muestras de auditoría | Cuadros acumulados de Draw al último corte |
+| --- | ---: | ---: | ---: |
+| 48 | 1–40 | 692 | 72.241 |
+| 51 | 41 | 55 | 5.697 |
+| 52 | 42–85 | 1.068 | 116.535 |
+| 53 | 86–98 | 356 | 38.853 |
+| 54 | 99–100 | 82 | 8.803 |
+
+Se cotejaron las cuatro continuaciones con ranura, semilla, reloj y
+noches del guardado anterior. Cada noche aporta un RaidSpawned y un
+RaidEnded, y termina en Dawn o, en la última, CampaignWon. Se exigió que
+avanzaran los envíos y que el reloj de dibujo superara el cierre anterior.
+En 2.253 muestras de los tramos aceptados, adaptador NVIDIA de hardware,
+sin errores WebGPU, pérdida de dispositivo ni fallo de autoridad. Los
+242.129 cuadros incluyen arranque y repeticiones. Se excluyeron los
+intentos interrumpidos después del último amanecer válido de cada tramo.
+Hubo una petición de voz es_05.ogg cancelada en la 48.
+
+La 53 volvió a abrir el día 86 y superó la entrada remota. Durante la 99,
+una hiena y un facóquero se estorbaron al salir. Existía camino, pero las
+dos reservas seguían pendientes. La prueba en CPU reprodujo el bloqueo
+durante más de 185 s. Con 82908974e el mismo límite de 90 s de búsqueda
+también cubre la espera de reserva. Se cancela la intención pendiente y se
+retira el cuerpo una sola vez. En la repetición con el guardado del 99 se
+retiró animal-12304 tras 90,02 s y se alcanzó el día 100. En otro ensayo
+se mantuvieron cinco reservas bloqueadas hasta su retirada y el cierre.
+La prueba WASM comprueba además el rechazo de la autorización caducada.
+
+La 54 volvió a abrir el día 99 y alcanzó la cinemática final. En el
+último muestreo el reloj de Draw era 62.238,82 s y el del juego
+62.315,91 s. Se observó el resultado de la victoria, sin exigir al visor
+el mismo instante ni verificar la reproducción de toda la cinemática.
+El resumen de los dos últimos días incluye 97 impactos, 14 entregas,
+12 cultivos destruidos y una reparación. El recuento de esos dos días
+no incluye una bendición nueva. Por eso el verificador inicial lanzó
+`Pilot interrupted or incomplete` después de registrar `victory`.
+Se corrigió la comprobación para leer el total de despertares de la
+partida. La condición actual se verificó contra la instantánea final y
+cinco controles negativos. Se mantuvo intacto el registro original.
+
+El recuento independiente de los cinco tramos dio 3.826 GuardianMagicHit
+y 17 BlessingApplied, el mismo total de bendiciones que almacena el
+estado final. Sin identificadores repetidos en los 4.143 eventos
+rastreados entre tramos válidos. El contador de duplicados de todos los
+eventos del último tramo también quedó a cero.
+
+[Pasada 53](run-53.csv.gz), READY 1797694928397. Incluido el intento
+interrumpido hubo 43.640 intervalos y 27 superiores a 100 ms. Entre la
+primera muestra del 86 y la del 99 hubo 38.457 intervalos, 29,88 FPS,
+p95 de 40,30 ms, p99 de 46,73 ms y 23 intervalos superiores a 100 ms.
+El máximo de 467,84 ms en ese tramo incluyó 23,14 ms de CPU en Draw,
+sin creaciones, subidas ni compilación en ese envío.
+
+[Pasada 54](run-54.csv.gz), READY 1797696912349. En 8.552 intervalos,
+29,90 FPS, p95 de 39,47 ms, p99 de 45,39 ms y cuatro picos superiores
+a 100 ms. El peor, de 331,97 ms, coincidió con el cambio de jornada
+y solo 25,18 ms de CPU en Draw. Sin altas, subidas ni compilación en los
+cuatro. Hubo pruebas de CPU concurrentes. Son mediciones del recorrido
+acelerado con refresco a 30 Hz.
+
+## Rendimiento del paquete de victoria
+
+Nueva partida, misma semilla, resolución y GPU. Reloj ordinario con
+`--normal-speed --uncapped`. Se evaluó el tramo completo desde READY.
+La 55 coincidió con la prueba de oleada en CPU. En la 56 ya había acabado.
+
+| Muestra | READY ms Unix | Intervalos | FPS de Draw | p50 / p95 / p99 ms | ≤16,67 ms | >100 ms | Máximo ms |
+| --- | ---: | ---: | ---: | --- | ---: | ---: | ---: |
+| [55](run-55.csv.gz) | 1797697563903 | 6.284 | 98,93 | 8,73 / 17,79 / 28,46 | 93,6 % | 6 | 347,24 |
+| [56](run-56.csv.gz) | 1797697701131 | 5.706 | 94,36 | 9,18 / 18,67 / 29,68 | 92,7 % | 8 | 180,92 |
+
+En 13 de los 14 picos el cuadro llegó antes de tres segundos tras READY.
+Solo tres de los catorce coincidieron con preparación. El máximo de la
+56 incluyó 27 altas, una subida y una compilación. Draw consumió 6,60 ms
+de CPU en ese envío. En otro intervalo de 105,70 ms hubo un aviso de
+finalización de cola a 171,8 ms. Es una medida asíncrona que incluye
+planificación del navegador. La excepción tardía de la 55 duró 171,73 ms
+a +13,28 s y la CPU de Draw ocupó 169,13 ms. Hubo seis y siete avisos de
+consultas de visibilidad caducadas, respectivamente. Sin errores WebGPU.
+
+La mediana de CPU dentro de Draw en la 56 fue de 5,13 ms. La muestra
+inicial supera la referencia de 60 FPS de media, con margen respecto a
+la 31. El p95 excede el presupuesto de 16,67 ms en 2 ms. Persisten
+tirones perceptibles al comienzo. No se certifican 60 FPS sostenidos,
+ni se extrapola la tasa sin límite a las 100 noches o a otros equipos.
+
+## Evaluación del cierre vigente
+
+- **Flujo real y ciclos de juego.** Nueva partida, cuatro entradas por
+  Continuar, economía, contratación, cultivos, defensas, reparaciones,
+  magia, despertares y victoria en el paquete WebGPU Worker. El
+  [reinicio](restart-30.json) y la salida con recursos retenidos se
+  comprobaron por separado. La partida larga usó un jugador automatizado
+  y reloj acelerado en la autoridad de la aplicación. La instrumentación
+  registra el Host y los envíos reales. Los pasos se procesaron en el
+  motor, sin adelantar el calendario por edición de estado.
+- **Desacoplamiento.** En [W83](../../A6-ASTRA-AMPLIACION.md#L1699)
+  el golpe de 3.956,85 s ocurrió tras perder el dispositivo y antes de
+  conectar el sustituto. Se rechazó el segundo gasto de la bendición.
+  En [W123](../../A6-ASTRA-AMPLIACION.md#L2014) se volvió al menú con la
+  animación del trabajador aún pendiente. [W143–144](../../A6-ASTRA-AMPLIACION.md#L2229)
+  cubren Gran Río, seis golpes y amanecer sin liberar la descarga del
+  facóquero. [W147](../../A6-ASTRA-AMPLIACION.md#L2253) contrasta la
+  recuperación gráfica. Son pruebas acotadas independientes de la victoria.
+- **Pruebas complementarias.** Pasaron 56 controles de entrada de oleadas.
+  La selección adicional de retirada, ataques y grupos dio 107 de 139 en
+  la ejecución conjunta. Se contrastaron los 32 fallos con 9dd988690,
+  anterior al ajuste de la 99. Se reprodujeron 31. Los casos 1, 5, 59 y
+  61 pasaron al repetirlos juntos con el plan de golpes explícito, las
+  regiones de contacto requeridas y margen para publicaciones de un
+  único paso. En el 61 salieron los ocho cuerpos y se probaron dos
+  recargas. Siguen fallando 28 controles históricos de
+  `native-animal-crop-cohort-control.test.mjs` en la selección original
+  y en el contraste previo. Son los casos 17, 20, 25–45, 47, 50 y 53–55.
+  Incluyen el montaje de terreno sin responsable de recursos, secuencias
+  de derrumbe, ocupación y sustitución de Draw. No se suprimieron ni
+  se dan por validados. Con esos resultados no se ha demostrado otro
+  bloqueo general en el flujo de juego de la aplicación.
+
+La evaluación cumple los cinco criterios de integración, experiencia
+funcional y medición de A6. Se cierra con los costes anteriores y la
+deuda de QA indicada. El límite de distribución de itch.io es
+independiente de la ejecución local de WebGPU.
