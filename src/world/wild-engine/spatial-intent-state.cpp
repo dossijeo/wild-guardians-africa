@@ -5223,6 +5223,14 @@ int nav_intent_reconcile_topology(){
       spatial_select_nav_profile_index(intent.profile);
     const uint32_t revision=lazy_route_revision();
     if(intent.topology==revision)continue;
+    // A pending animal owns a stationary body and a destination, not a
+    // traversable corridor. Admission sweeps the candidate against the live
+    // world (and replans if necessary). The generic graph test would revoke
+    // the request before that sweep, leaving its actor without an owner.
+    if(intent.animalRouteRequest&&animalRouteRequestCurrent(s,intent)){
+      intent.topology=revision;
+      continue;
+    }
     if((intent.state==PlanningState::RouteActive||intent.state==PlanningState::AwaitingResources)&&activeRouteClear(s,intent)){
       intent.topology=revision;
       continue;
