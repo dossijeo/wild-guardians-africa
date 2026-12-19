@@ -1,5 +1,5 @@
 import {BufferAttribute,BufferGeometry,DataTexture,DoubleSide,Group,LinearFilter,LinearMipmapLinearFilter,Mesh,RGBAFormat,SRGBColorSpace} from 'three';
-import {mix,positionWorld,pow,sRGBTransferOETF,smoothstep,texture,uniform,uv,vec3,vec4} from 'three/tsl';
+import {positionWorld,texture,uv,vec4} from 'three/tsl';
 import {BIOME_IDS} from '../world/biome-ids.js';
 import {assetUrl} from './asset-url.js';
 import {approvedVisualSearch} from './approved-visual-profile.js';
@@ -58,11 +58,11 @@ export function createWebGpuRegionalGround({state,profile,quality,ground,waterMa
  }}){
  const biome=BIOME_IDS[state.biome];
  const options=farVegetationProfile({biome,quality},farGroundReviewOverrides(biome,approvedVisualSearch(state.biome)));
- const night=uniform(0),fog=createGroundFog(options);
+ const fog=createGroundFog(options);
  let species=null,cache=null,previousNight=-1,closed=false;
  function update(){
   const value=skyNight(state);
-  if(value!==previousNight){previousNight=value;night.value=value;fog.update(value);}
+  if(value!==previousNight){previousNight=value;fog.update(value);}
  }
  function drop(entry){
   if(entry&&--entry.refs===0){entry.geometry.dispose();entry.mask.dispose();entry.estuary?.dispose();}
@@ -99,28 +99,36 @@ export function createWebGpuRegionalGround({state,profile,quality,ground,waterMa
    const seam=await load({spatialTerrain:terrain,backdropSite,nearBounds:target.bounds,ground:{positions,indices,bounds,nx,nz,contactCells}},{signal,workerFactory:seamWorker});
    if(signal.aborted||closed)throw new DOMException('Regional seam cancelled','AbortError');
    const [x0,z0,x1,z1]=target.bounds;
-   function material(isSeam){
+   const exterior=positionWorld.x.lessThan(x0).or(positionWorld.x.greaterThan(x1)).or(positionWorld.z.lessThan(z0)).or(positionWorld.z.greaterThan(z1));
+   const coverage=texture(entry.mask,uv()).a;
+   function land(isSeam){
     const m=ground.createFarMaterial?ground.createFarMaterial():ground.create({cx:0,cz:0},{local:false});ownedMaterials.push(m);
     if(isSeam)m.side=DoubleSide;
-    else m.maskNode=positionWorld.x.lessThan(x0).or(positionWorld.x.greaterThan(x1)).or(positionWorld.z.lessThan(z0)).or(positionWorld.z.greaterThan(z1));
-    let rgb=m.outputNode.rgb;
-    if(!entry.estuary){
-     const water=biome==='grand_river'?[.30,.44,.48]:field.colorMap.waterColor;
-     const wet=smoothstep(.45,.55,texture(entry.mask,uv()).a);
-     rgb=mix(rgb,sRGBTransferOETF(pow(vec3(...water),2.2).mul(mix(vec3(1),vec3(.187675676,.302022472,.661818182),night))),wet);
-    }
-    m.outputNode=vec4(fog.apply(rgb),1);
+    if(entry.estuary)m.maskNode=isSeam?null:exterior;
+    else m.maskNode=isSeam?coverage.lessThan(.5):exterior.and(coverage.lessThan(.5));
+    m.outputNode=vec4(fog.apply(m.outputNode.rgb),1);
     return m;
+   }
+   // The regional grid already follows the water level. Share its vertices
+   // and split coverage before shading so dry pixels never run the fluid graph.
+   function fluid(geometry,isSeam){
+    const m=waterMaterial.userData.createRegionalWater();
+    ownedMaterials.push(m);
+    m.maskNode=isSeam?coverage.greaterThanEqual(.5):exterior.and(coverage.greaterThanEqual(.5));
+    m.colorNode=fog.apply(m.colorNode);
+    const mesh=new Mesh(geometry,m);
+    mesh.receiveShadow=true;mesh.userData.nativeFluid='horizon';
+    return mesh;
    }
    seamGeometry=regionalGeometry(seam.data,field.colorMap);
    root.name='native-regional-ground';
-   root.add(new Mesh(entry.geometry,material(false)),new Mesh(seamGeometry,material(true)));
+   root.add(new Mesh(entry.geometry,land(false)),new Mesh(seamGeometry,land(true)));
    if(entry.estuary){
     waterGeometry=estuaryGeometry(field.colorMap,target.bounds);
     const water=new Mesh(waterGeometry,entry.estuary);
     water.receiveShadow=true;water.userData.nativeFluid='horizon';
     root.add(water);
-   }
+   }else root.add(fluid(entry.geometry,false),fluid(seamGeometry,true));
    root.updateMatrixWorld(true);
    return {root,release,backdropAltitude:seam.data.backdropAltitude};
   }catch(error){release();throw error;}

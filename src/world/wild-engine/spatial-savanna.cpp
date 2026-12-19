@@ -327,7 +327,15 @@ double workerTravelFloor(){
   return -std::numeric_limits<double>::infinity();
 }
 double mainRiverReach(double z){return worldBiome==5?canyonWaterHalf(z)+.6:6.1;}
-double settlementBlend(const Settlement& site,double x,double z);
+// Round the shoulder without extending the six-metre terrain dependency.
+// At 3 m radius the cut on either axis is 0.88 m, inside the 1.25 m
+// foundation margin. Height and wetland coverage use the same contour.
+double settlementEdge(const Settlement& site,double x,double z){
+  const double dx=std::abs(x-site.x)-site.hx,dz=std::abs(z-site.z)-site.hz;
+  const double r=std::min({3.0,site.hx,site.hz});
+  if(dx>=6||dz>=6||dx<=-r||dz<=-r)return std::max(dx,dz);
+  return std::sqrt((dx+r)*(dx+r)+(dz+r)*(dz+r))-r;
+}
 double estuaryMask(double x,double z){
   // Warped cell boundaries form a connected network, rather than two isolated
   // world axes. Interior islands stay dry; broad low-frequency basins never flood.
@@ -366,8 +374,7 @@ double wetlandMask(double x,double z){
   // never on the selected chunk's settlement shortlist.
   for(const Settlement& site:settlements){
     if(std::abs(x-site.x)>=site.hx+6||std::abs(z-site.z)>=site.hz+6)continue;
-    const double edge=std::max(std::abs(x-site.x)-site.hx,std::abs(z-site.z)-site.hz);
-    mask*=site.waterFalloff==6?1-settlementBlend(site,x,z):blend(edge/site.waterFalloff);
+    mask*=blend(settlementEdge(site,x,z)/site.waterFalloff);
   }
   return std::clamp(mask,0.0,1.0);
 }
@@ -420,11 +427,6 @@ double baseHeight(double x,double z){
   const double channel=3.6-.63+blend((d-1.8)/4.2)*.68;
   return channel+(dry-channel)*blend((d-17)/75);
 }
-double settlementBlend(const Settlement& site,double x,double z){
-  const double edge=std::max(std::abs(x-site.x)-site.hx,
-    std::abs(z-site.z)-site.hz);
-  return 1-blend(edge/6);
-}
 bool settlementNearChunk(const Settlement& site,int cx,int cz){
   const double minX=cx*side-24,maxX=minX+side,minZ=cz*side-24,maxZ=minZ+side;
   const double px=std::clamp(site.x,minX,maxX),pz=std::clamp(site.z,minZ,maxZ);
@@ -470,7 +472,7 @@ double height(double x,double z){
   double weight=0,level=h;
   for(const size_t i:nearbySettlements){
     const Settlement& site=settlements[i];
-    const double influence=settlementBlend(site,x,z);
+    const double influence=1-blend(settlementEdge(site,x,z)/6);
     if(influence>weight){weight=influence;level=site.y;}
   }
   if(worldBiome==5&&std::abs(x-riverX(z))<mainRiverReach(z))return h;
