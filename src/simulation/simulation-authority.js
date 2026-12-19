@@ -786,8 +786,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
       nativeGateOwners.includes(movingHomeTarget?.target)&&isActiveGateMechanism(movingHomeTarget.target)&&
       (damagedGateFlight?nativeDamagedGateTarget(game,animal,movingHomeTarget.target):
        centerSurvivesStrikes(movingHomeTarget.target,animal,animal.hitsRemaining));
-    // A worker with no gate lease returns independently of the attacking wave.
-    if(gateAttack&&!moving.binding.gateIds.length)return;
+    // Only closed gates can be assigned independently to the wave. An
+    // open one still belongs to the current passage after the last crossing.
+    if(gateAttack&&!moving.binding.gateIds.length&&movingHomeTarget.target.gateOpen===0)return;
     if(!movingHomeTarget||damagedGateFlight&&!gateAttack&&movingHomeTarget.target!==center||
        !(gateAttack||(movingHomeTarget.target===center?centerCohort:movingCrop&&canAttackCrop(game,movingHomeTarget.target)))||
        movingHomeTarget.native||movingHomeTarget.shieldId||!movingHomeTarget.approach.path?.length||

@@ -18,7 +18,7 @@ import {sameNativeHomeRouteReference} from '../src/world/native-home-route.js';
 import {sameNativeHomeArrivalAttestation} from '../src/world/native-home-arrival.js';
 import {CENTER_COLLAPSE_SECONDS} from '../src/simulation/rules.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
-import {nativeMovingHomeCenterRaid,nativeShelteredNightCenterTarget} from '../src/simulation/raids.js';
+import {nativeGateFlightLayout,nativeMovingHomeCenterRaid,nativeShelteredNightCenterTarget} from '../src/simulation/raids.js';
 import {fixture as drawFixture,flush,pair} from './helpers/remote-webgpu-fixture.js';
 
 test('the estuary lion preserves the civil Home body when it spawns after the Palisade crossing',async()=>{
@@ -67,13 +67,16 @@ test('the estuary lion preserves the civil Home body when it spawns after the Pa
   assert.equal(state.structures.find(row=>row.gate).gateOpen,1);
   assert(nativeMovingHomeCenterRaid(state,lion));
   assert.equal(nativeShelteredNightCenterTarget(state,lion,state.structures[0]),false);
+  // Returning home is legal independently of the leaf. The gate layout
+  // is the predicate that verifies the settled leaf and the raid origin.
+  assert(nativeGateFlightLayout(state,lion));
   const unsupported=structuredClone(state);
   const gate=unsupported.structures.find(row=>row.gate);
   gate.gateOpen=.99;
-  assert.equal(nativeMovingHomeCenterRaid(unsupported),false);
+  assert.equal(nativeGateFlightLayout(unsupported,unsupported.raid.animals[0]),false);
   gate.gateOpen=1;
   unsupported.events=unsupported.events.filter(event=>event.id!==spawn.id);
-  assert.equal(nativeMovingHomeCenterRaid(unsupported),false);
+  assert.equal(nativeGateFlightLayout(unsupported,unsupported.raid.animals[0]),false);
   const source=held.resources.nativeHome.sourceRequest;
   assert.equal(source.bodyId,oldHome.reference.bodyId);
   assert.equal(source.homeFlightSourceSequence,oldHome.assignmentSequence);
