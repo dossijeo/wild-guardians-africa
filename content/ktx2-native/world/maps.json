@@ -179,6 +179,46 @@
       "flipY": true,
       "output": "content/ktx2-native/world/0560b1df95f8b1308b623f621b27187cc778fdee882b80f7c493df9d2fcdae73.ktx2",
       "outputSha256": "0560b1df95f8b1308b623f621b27187cc778fdee882b80f7c493df9d2fcdae73"
+    },
+    {
+      "source": "public/assets/far-vegetation/grand_river-hq-backdrop.webp",
+      "sourceSha256": "3ab8bd01b1026a83558a95f2bdd30677c631d6a75315f17821d1c5bf2f69c287",
+      "width": 2048,
+      "height": 512,
+      "kind": "color",
+      "flipY": true,
+      "output": "content/ktx2-native/world/750d8dcbd0e5897464c0a2b4255ec35f8227cea6c4db9f3d881723996268401a.ktx2",
+      "outputSha256": "750d8dcbd0e5897464c0a2b4255ec35f8227cea6c4db9f3d881723996268401a"
+    },
+    {
+      "source": "public/assets/far-vegetation/mangrove-hq-backdrop.webp",
+      "sourceSha256": "d656c67f54a6da0cf19b95ca74671d673e1be633fa9f3307202c2d3bbeca8e95",
+      "width": 2048,
+      "height": 512,
+      "kind": "color",
+      "flipY": true,
+      "output": "content/ktx2-native/world/ac35815eb8532e09bfc3101756af11245f5b48f61babdffdc7b8693d97dcc6ab.ktx2",
+      "outputSha256": "ac35815eb8532e09bfc3101756af11245f5b48f61babdffdc7b8693d97dcc6ab"
+    },
+    {
+      "source": "public/assets/far-vegetation/volcanoes-hq-backdrop.webp",
+      "sourceSha256": "ce51252c27c05f7446edf83e039c9163b753f044eddb94f42608aa5ce1670d5b",
+      "width": 2048,
+      "height": 512,
+      "kind": "color",
+      "flipY": true,
+      "output": "content/ktx2-native/world/e07d0564410c634809eaaacef74cfe53edceb98827de7270ab810c596f875dbb.ktx2",
+      "outputSha256": "e07d0564410c634809eaaacef74cfe53edceb98827de7270ab810c596f875dbb"
+    },
+    {
+      "source": "public/assets/far-vegetation/desert-hq-backdrop.webp",
+      "sourceSha256": "cf78ca8f99dafa06eadd83139d560da598deae8a21426d2f7da61bfb03c0ccdb",
+      "width": 2048,
+      "height": 512,
+      "kind": "color",
+      "flipY": true,
+      "output": "content/ktx2-native/world/e74adbe5cc36546c7f542d18fd7c7ce37077be651d72bb4d9adcf2b5eacb355d.ktx2",
+      "outputSha256": "e74adbe5cc36546c7f542d18fd7c7ce37077be651d72bb4d9adcf2b5eacb355d"
     }
   ]
 }

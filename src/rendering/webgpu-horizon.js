@@ -18,7 +18,7 @@ export function visibleHorizonRegion(residency){
 const sameRegion=(a,b)=>a===b||!!a&&!!b&&a.bounds.every((v,i)=>v===b.bounds[i]);
 
 export function createWebGpuHorizon({scene,residency,stream,ground,waterMaterial,waterColor,biome,
- admission,wake,onError,regionalGround=null,canyonBackdrop=null,workerFactory=()=>new Worker(new URL('../world/wild-engine/spatial-horizon-worker.js',import.meta.url),{type:'module'})}){
+ admission,wake,onError,regionalGround=null,mountainBackdrop=null,workerFactory=()=>new Worker(new URL('../world/wild-engine/spatial-horizon-worker.js',import.meta.url),{type:'module'})}){
  let generationError=null;
  const abort=new AbortController(),generator=regionalGround?null:new HorizonGenerator({workerFactory,onFallback:error=>{generationError=error;}});
  const color=[1,3,5].map(i=>parseInt(waterColor.slice(i,i+2),16)/255);
@@ -46,10 +46,10 @@ export function createWebGpuHorizon({scene,residency,stream,ground,waterMaterial
   const candidate={key,revision,target,root:null};
   let retained=false;
   try{
+   const backdropSite=mountainBackdrop&&!backdrop?mountainBackdrop.site:undefined;
    if(regionalGround){
-    Object.assign(candidate,await regionalGround.build({target,terrain:recipe.terrain,signal:abort.signal}));
+    Object.assign(candidate,await regionalGround.build({target,terrain:recipe.terrain,signal:abort.signal,backdropSite}));
    }else{
-    const backdropSite=canyonBackdrop&&!backdrop?canyonBackdrop.site:undefined;
     if(!generator.plan({key,region:target,state:recipe.terrain,waterColor:color,river:biome==='canyons',backdropSite,
      exteriorWater:true,smoothNormals:biome==='canyons'}))throw generationError??Error('Native horizon generator unavailable');
     await generator.whenReady();
@@ -85,7 +85,7 @@ export function createWebGpuHorizon({scene,residency,stream,ground,waterMaterial
     const item=prepared;prepared=null;
     if(matches(item.target,item.revision)&&item.ticket.valid()){
      const previous=active;active=item;scene.add(item.root);release(previous);failed=null;
-     if(canyonBackdrop&&!backdrop&&Number.isFinite(item.backdropAltitude))backdrop=canyonBackdrop.create(item.backdropAltitude);
+     if(mountainBackdrop&&!backdrop&&Number.isFinite(item.backdropAltitude))backdrop=mountainBackdrop.create(item.backdropAltitude);
     }else release(item);
    }
    // A previous river or dune apron must not overlap a newly admitted near
@@ -100,7 +100,7 @@ export function createWebGpuHorizon({scene,residency,stream,ground,waterMaterial
     pending=false;nextTry=performance.now()+100;
    });
   },
-  status:()=>({region:active?.root.visible?active.target:null,revision:active?.root.visible?active.revision:null,pending,failed,...(canyonBackdrop?{backdrop:backdrop?.visible??false}:{})}),
+  status:()=>({region:active?.root.visible?active.target:null,revision:active?.root.visible?active.revision:null,pending,failed,...(mountainBackdrop?{backdrop:backdrop?.visible??false}:{})}),
   dispose(){
    if(closed)return;
    closed=true;abort.abort();generator?.dispose();regionalGround?.dispose();backdrop?.dispose();

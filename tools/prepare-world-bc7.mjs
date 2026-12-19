@@ -11,7 +11,7 @@ const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
 const maps=[
  ...json('villages').map(v=>[v.textures.color,true]),
  [json('walls').texture,true],[json('vfx').atlas,false,true],['/content/microevents/atlas.webp',false,true],
- ...['savanna','canyons'].map(name=>['/assets/far-vegetation/'+name+'-hq-backdrop.webp',true,true]),
+ ...Object.keys(json('far-vegetation').biomes).map(name=>['/assets/far-vegetation/'+name+'-hq-backdrop.webp',true,true]),
  ...['cliff_side-Diffuse.jpg','aerial_beach_01-color.png','aerial_beach_01-normal.png'].map(file=>['/assets/visual-lab/'+file,false]),
  ...['color','normal'].map(name=>['/assets/visual-lab/holly-fern-frond-20261023/'+name+'.png',name==='color',true]),
  ...['fern-day','fern-night','shadow-solar'].map(name=>['/assets/visual-lab/holly-fern-lod-20261023/'+name+'.png',name!=='shadow-solar',true])

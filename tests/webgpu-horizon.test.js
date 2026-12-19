@@ -36,7 +36,7 @@ test('a later revision cannot publish a previously prepared horizon',async()=>{
   deferRelease(_,release){release();},deferCompilations(release){release();}};
  const errors=[];
  const owner=createWebGpuHorizon({scene,waterMaterial,ground,residency,stream,admission,waterColor:'#336699',biome:'canyons',
-  canyonBackdrop:{site,create:()=>assert.fail('stale terrain has no backdrop authority')},wake(){},workerFactory:()=>worker,onError:e=>errors.push(e)});
+  mountainBackdrop:{site,create:()=>assert.fail('stale terrain has no backdrop authority')},wake(){},workerFactory:()=>worker,onError:e=>errors.push(e)});
  try{
   owner.update();await prepared;
   assert.equal(scene.children.length,0);

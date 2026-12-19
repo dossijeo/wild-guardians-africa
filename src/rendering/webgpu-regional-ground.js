@@ -67,7 +67,7 @@ export function createWebGpuRegionalGround({state,profile,quality,ground,waterMa
  function drop(entry){
   if(entry&&--entry.refs===0){entry.geometry.dispose();entry.mask.dispose();entry.estuary?.dispose();}
  }
- async function build({target,terrain,signal}){
+ async function build({target,terrain,signal,backdropSite}){
   const center=nativeFarInitialCenter({x:target.cx*48,z:target.cz*48},true);
   const key=JSON.stringify([center,terrain]);
   if(cache?.key!==key){
@@ -96,7 +96,7 @@ export function createWebGpuRegionalGround({state,profile,quality,ground,waterMa
   const release=()=>{seamGeometry?.dispose();waterGeometry?.dispose();for(const m of ownedMaterials)m.dispose();drop(entry);};
   try{
    const {positions,indices,bounds,nx,nz,contactCells}=field;
-   const seam=await load({spatialTerrain:terrain,nearBounds:target.bounds,ground:{positions,indices,bounds,nx,nz,contactCells}},{signal,workerFactory:seamWorker});
+   const seam=await load({spatialTerrain:terrain,backdropSite,nearBounds:target.bounds,ground:{positions,indices,bounds,nx,nz,contactCells}},{signal,workerFactory:seamWorker});
    if(signal.aborted||closed)throw new DOMException('Regional seam cancelled','AbortError');
    const [x0,z0,x1,z1]=target.bounds;
    function material(isSeam){
@@ -122,7 +122,7 @@ export function createWebGpuRegionalGround({state,profile,quality,ground,waterMa
     root.add(water);
    }
    root.updateMatrixWorld(true);
-   return {root,release};
+   return {root,release,backdropAltitude:seam.data.backdropAltitude};
   }catch(error){release();throw error;}
  }
  return {build,update,dispose(){closed=true;drop(cache);cache=null;}};

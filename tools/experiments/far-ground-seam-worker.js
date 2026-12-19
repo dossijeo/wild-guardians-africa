@@ -8,6 +8,7 @@ self.onmessage=async({data:request})=>{
  try{
   const start=performance.now(),field=request.spatialTerrain?createSpatialTerrainView(createFarSpatialReplica(await WebAssembly.compile(await (await fetch(wasmUrl)).arrayBuffer()),request.spatialTerrain)):new TerrainField(request.config),seam=farGroundSeam(request.ground,request.nearBounds,{nativeHeightAt:(x,z)=>field.surface(x,z)});
   const data={positions:seam.positions,indices:seam.indices,nearBounds:seam.nearBounds,columns:seam.columns.length};
+  if(request.backdropSite)data.backdropAltitude=field.surface(request.backdropSite.x,request.backdropSite.z);
   self.postMessage({data,buildMs:performance.now()-start},[data.positions.buffer,data.indices.buffer]);
  }catch(error){self.postMessage({error:String(error.stack??error)});}
 };
