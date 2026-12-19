@@ -210,6 +210,7 @@ se repiten por un fallo no suman noches completadas.
 | 48 | Nueva partida | 41 | 11826 | 24693,867807 | `2a2914a16bde39a576491f6fb586b9eca01f299de749c7b1bab1d3c5ce093513` |
 | 51 | Continuar 41 | 42 | 12144 | 25293,867807 | `a02978a97b3b11ce86e47b0dfaa79a741c1df2c6f8510918ed4a4556f53f8db3` |
 | 52 | Continuar 42 | 43 | 12561 | 25893,867807 | `a45f5ea63b79543326b39edc8704dca1e17b70294d74b67d56b525e27ff3eba6` |
+| 52 | Continuar 42 | 86 | 31120 | 53019,584276 | `e5a6342b2436f46dce7b24ad53b3e993e32fe01c5f49623d01fc6086274c0c1a` |
 
 Las pasadas 48 y 51 se interrumpieron durante las noches 41 y 42,
 respectivamente. La primera mostró un rechazo de la comprobación de
@@ -261,3 +262,40 @@ por separado y quedan fuera de sus medidas gráficas.
   la apertura completa y la procedencia de la incursión en la función
   que valida el portón. El derecho a regresar a casa por sí solo no
   certifica que se pueda cruzar la hoja.
+
+## Entrada de una oleada fuera de la vista del jugador
+
+La pasada 52 completó las noches 42 a 85, con 44 comienzos y finales de
+incursión, 2.021 impactos del guardián y nueve bendiciones. La 86 no llegó
+a empezar la incursión. Se interrumpió el navegador tras comprobar que
+Draw seguía activo y el calendario seguía en el segundo 600 de esa jornada.
+El reloj acumulado superó 300.000 s durante el bloqueo. Se descartó ese
+intento y se conservó el autoguardado del amanecer 86.
+
+El guardado reprodujo el bloqueo en la autoridad sin Draw. La vista
+abarcaba X entre −360 y −120 m. El recinto estaba entre 71,78 y 96,22 m.
+La comprobación de salida buscaba una ruta hasta el borde de la zona de
+la cámara y la búsqueda distribuida de entradas excluía el recinto.
+En 461dce1aa ambas usan el perímetro de las defensas más una región
+cuando la cámara no contiene el recinto. Se sigue exigiendo acceso
+exterior transitable y espacio para todos los cuerpos. El ensayo con
+otro reparto de especies en el guardado del día 11 falla sin el cambio,
+admite a los 16 con él y vuelve a rechazar la entrada si se bloquea
+la ruta al exterior. Pasaron 56 controles de entrada de oleadas.
+
+[Intervalos de la pasada 52](run-52.csv.gz), READY 1797689999874.
+El fichero incluye la carga y el bloqueo, para conservar los picos.
+En juego se registraron 131.052 intervalos, con 1.076 sobre 50 ms y
+57 sobre 100 ms. Para aislar la partida en curso se usó el intervalo
+UTC [1797690002238, 1797693902392) entre la primera muestra del día
+42 y la primera del 86. De 116.293 intervalos, 55 superaron 100 ms.
+La media fue de 29,82 FPS con el límite de escritorio a 30 Hz, p95 de
+41,08 ms y p99 de 49,09 ms. El peor intervalo fue de 472,80 ms, con
+21,11 ms en Draw, diez altas de recursos, dos compilaciones y ninguna
+subida de textura. La coincidencia no atribuye toda la demora a la GPU.
+
+La memoria dedicada del proceso GPU de Edge pasó de 2.872 MiB al
+terminar el día 45 a 4.203 MiB al terminar el 73. Entre los días
+74 y 85 osciló entre 4.107 y 4.239 MiB. Es memoria del proceso medida
+por Windows, con cachés y asignaciones del navegador. La prueba de
+reinicio y las estimaciones por recurso se detallan más arriba.
