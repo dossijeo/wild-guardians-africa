@@ -2304,7 +2304,7 @@ int spatialIntentStopWorkerRoute(const SpatialWorldProposalInput& input){
  // Neither preview nor resource capture mutates this actor or its trajectory.
  if(s.worldMutationPreview){s.worldPreviewStoppedRoutes.insert(actor);s.worldPreviewRetainsRoutes=false;return 1;}
  std::set<uint64_t> stoppedTasks;
- if(input.kind==25&&!carryFlight){
+ if(!carryFlight){
    // Read the executed sources before the first suspension freezes a shared
    // motor and makes dependent routes ineligible for execution reads.
    std::vector<double> routes,gates;
