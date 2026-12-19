@@ -55,6 +55,25 @@ test('expands only bounded main-camera draw eligibility and leaves auxiliary pas
  owner.dispose(); model.geometry.dispose(); model.material.dispose();
 });
 
+test('a packet prepared at rest covers the first turn and still rejects a distant jump', () => {
+ const main = camera(), model = new Mesh(new BoxGeometry(1,1,1), new MeshBasicMaterial());
+ const admitted = [];
+ const renderer = { _projectObject(object) { if (!object.frustumCulled) admitted.push(object); } };
+ const owner = installRemoteCameraEnvelope({ renderer, camera: main });
+ // A mesh on the edge of the next view, outside the displayed frustum.
+ model.position.set(350, 0, -180);
+ model.updateMatrixWorld();
+ const projection = main.projectionMatrix.clone();
+ owner.begin();
+ renderer._projectObject(model, main);
+ const resting = owner.end();
+ assert.deepEqual(admitted, [model]);
+ assert.ok(main.projectionMatrix.equals(projection));
+ assert.equal(remoteCameraWithinEnvelope(sample(0, 28), resting), true);
+ assert.equal(remoteCameraWithinEnvelope(sample(0, -150), resting), false);
+ owner.dispose(); model.geometry.dispose(); model.material.dispose();
+});
+
 test('restores per-object culling after an interrupted preparation pass', () => {
  const main = camera(), renderer = { _projectObject() { throw Error('test'); } };
  const owner = installRemoteCameraEnvelope({ renderer, camera: main });

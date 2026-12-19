@@ -7,7 +7,9 @@ import { WebGPUCoordinateSystem } from 'three/src/constants.js';
 // Only renderables intersecting this envelope bypass Three's narrower cull;
 // visibility/layers/material visibility, sorting and auxiliary cameras remain
 // Three's responsibility. No scene traversal or global frustum patch is used.
-export function installRemoteCameraEnvelope({ renderer, camera, angularMargin = 12, translationMargin = 16 } = {}) {
+// Cover the start of a turn even when the last packet was recorded at rest.
+// The wider projection only selects draws, never changes the displayed FOV.
+export function installRemoteCameraEnvelope({ renderer, camera, angularMargin = 30, translationMargin = 16 } = {}) {
  if (typeof renderer?._projectObject !== 'function' || !camera?.isPerspectiveCamera ||
      !Number.isFinite(angularMargin) || angularMargin < 0 || angularMargin > 45 ||
      !Number.isFinite(translationMargin) || translationMargin < 0) throw TypeError('Invalid remote camera envelope');

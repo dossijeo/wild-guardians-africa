@@ -40,7 +40,9 @@ function contextualPose(camera,field,target,theta,phi,distance){
 }
 
 export function configureTerrainControls(controls){
-  Object.assign(controls,{minPolarAngle:.065,maxPolarAngle:1.47,minDistance:4,maxDistance:65,screenSpacePanning:false});
+  // OrbitControls consumes a fraction of the remaining drag per update.
+  // Keep the glide short even when the display only delivers 30 Hz.
+  Object.assign(controls,{dampingFactor:.4,minPolarAngle:.065,maxPolarAngle:1.47,minDistance:4,maxDistance:65,screenSpacePanning:false});
 }
 
 export function protectTerrainCamera(camera,controls,field){

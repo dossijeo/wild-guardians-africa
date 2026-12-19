@@ -6,6 +6,30 @@ Propuesta para escritorio a partir de la [Beta 1](../BETA-1-20261219.md), revisi
 
 Atacar en paralelo las interrupciones al jugar y la memoria retenida. Elegir los modelos y texturas que se optimizarán según el coste acumulado de dibujarlos y el detalle que se aprecia en la cámara del jugador. Mantener el primer plano, las animaciones, el tono de las casas, la lectura de ataques y la continuidad de las partidas. No trasladar el trabajo a una pantalla de carga más larga.
 
+## Prioridad de juego · respuesta de la cámara
+
+Medir primero el arrastre continuo con inversión de sentido, el desplazamiento y el zoom al entrar y con la partida estable. Usar una partida normal, sin piloto ni grabación de pantalla. Registrar por separado la entrada, la pose publicada y la que usa Draw. Contar cuánto tarda en reaccionar, cuánto se congela la pose mientras continúa el gesto y qué ocurre al soltar. Distinguir la amortiguación normal, las pausas y los límites del terreno.
+
+Comparar los mismos gestos antes y después, con la misma calidad y frecuencia de pantalla. Comprobar que el movimiento sigue al jugador sin saltos, huecos en la escena ni desajustes al seleccionar. Mantener el avance de la simulación independiente. La media de FPS por sí sola no acredita una cámara fluida.
+
+### Primera corrección · 19 de diciembre
+
+OrbitControls aplicaba solo el 5 % del desplazamiento pendiente en cada actualización. Además, Draw podía quedarse en una pose anterior al salir del volumen preparado mientras llegaba la siguiente lista de objetos. La nueva configuración aplica el 40 % y prepara con 30° de margen en vez de 12°. El campo de visión del jugador y la validación del volumen permanecen iguales. Ampliar el margen solo al detectar rotación dejó 11 rechazos al empezar desde reposo, porque la lista anterior ya estaba en uso.
+
+Dos pasadas instrumentadas de la misma base Beta 1, con los valores sustituidos en memoria. Edge 159, NVIDIA Turing, 1280 × 800, escritorio a 30 Hz, calidad media, Sabana, semilla 1797673238643. Tutorial omitido desde el perfil de prueba, sin pausas, piloto ni grabación. Una pasada por configuración. Las cifras miden el envío de Draw, sin incluir la presentación física del monitor.
+
+| Medida | Entrada anterior | Entrada nueva | Tras 30 s anterior | Tras 30 s nueva |
+|---|---:|---:|---:|---:|
+| Invertir el giro hasta observar retroceso | 313 ms | 20 ms | 384 ms | 46 ms |
+| Ángulo pendiente 100 ms después de soltar | 11,97° | 0,22° | 11,97° | 0,22° |
+| Muestras de cámara rechazadas en 10 s | 0 | 0 | 32 | 0 |
+| Tiempo entre envíos, p95 | 34,63 ms | 34,38 ms | 35,70 ms | 36,03 ms |
+| Escrituras de búfer por envío, mediana | 81 | 83 | 180 | 221 |
+
+Para repetir, arrastrar con el botón derecho desde (560, 420) hasta (710, 420) y volver, con 30 movimientos de 5 px por sentido y 40 ms de espera entre eventos. Soltar, esperar 800 ms, desplazar con el izquierdo 100 px en 25 pasos y probar cinco impulsos de rueda. Repetir a los 30 s. La inversión se mide desde el primer evento en sentido contrario hasta el primer envío con retroceso de más de 0,09° respecto al giro máximo, calculado con el ojo y el centro de órbita. Durante el giro anterior estable, 12 envíos usaron la cámara grabada sin publicar su matriz en la sonda. Se excluyeron del cálculo angular, conservando los rechazos.
+
+El margen mayor puede subir el coste de renderizado. En el tramo estable el p95 de trabajo de Draw pasó de 6,86 a 6,85 ms. Los resultados no garantizan la misma respuesta en equipos más lentos o giros más rápidos. Pruebas de regresión de [arrastre](../../../tests/terrain-camera-response.test.js) y [cobertura](../../../tests/remote-camera-envelope.test.js).
+
 ## Evidencia y límites
 
 | Señal medida | Lectura útil para Beta 2 |

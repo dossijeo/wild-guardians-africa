@@ -9,7 +9,7 @@ test('authored camera route drives native controls, preserves simulation and res
  const camera=new THREE.PerspectiveCamera(),controls=new OrbitControls(camera,null),field={surface:()=>0},root=new THREE.Group();
  controls.enableDamping=true;root.userData.nativeBuilding=true;root.damage=0;
  const bounds=new THREE.Box3(new THREE.Vector3(-5,0,-5),new THREE.Vector3(5,10,5));root.template={culling:{boxes:{still:bounds,fall:bounds,ash:bounds}}};
- const world={camera,controls,nav:{field},objects:new Map([[1,root]]),state:{biome:'fixture',culture:'fixture',elapsed:0,villages:[],structures:[{id:1,kind:'center',x:0,z:0}]}};
+ const world={camera,controls,nav:{field},cameraField:WorldScene.prototype.cameraField,objects:new Map([[1,root]]),state:{biome:'fixture',culture:'fixture',elapsed:0,villages:[],structures:[{id:1,kind:'center',x:0,z:0}]}};
  world.focus=p=>focusTerrainCamera(camera,controls,field,p);world.render=()=>updateTerrainCamera(camera,controls,field);
  const release=installTerrainCameraIntent(camera,controls,()=>field);
  WorldScene.prototype.setCameraExclusion.call(world,true,{centerMargin:{horizontal:6,vertical:.6}});
