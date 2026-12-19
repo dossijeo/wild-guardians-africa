@@ -1,13 +1,13 @@
 {
   "biome": "savanna",
   "source": "/assets/trees-20261026/savanna.bin",
-  "sourceSHA256": "af8a7dc2642f6433c7e2410dbe9a1c990686ea78d41fd0b41a5150f7b7f97999",
+  "sourceSHA256": "0616aa7a44180b8090f91f823b0b944a67a9a7314f01c29b3edfc00a5b1f08f5",
   "manifestSHA256": "3a4b518df29178db683f850044d2c56f0b653f259aa1449e64a1550d4d188d8b",
   "samples": 32,
   "encoding": "uint8-normalized",
   "byteLength": 206853,
-  "outputSHA256": "db2d5cd03ea46c60cf36271ff85bcfa2a0d3688deb565682ec91f51d910262a1",
-  "seconds": 25.484496999997646,
+  "outputSHA256": "42a28aa509bfb90d2a338e62f7b71e6908d83f4307a8f544ec01150b7aec34c2",
+  "seconds": 25.655828399998427,
   "records": [
     {
       "slot": "tree_01",
@@ -377,7 +377,7 @@
       "radius": 0.4767904758453369,
       "alphaTested": false,
       "minimum": 0,
-      "mean": 149.17787418655098,
+      "mean": 154.16847433116413,
       "traversalLimit": 0,
       "invalidNormals": 0
     },
@@ -389,7 +389,7 @@
       "radius": 0.47488812446594236,
       "alphaTested": false,
       "minimum": 0,
-      "mean": 162.59185700099306,
+      "mean": 167.07944389275073,
       "traversalLimit": 0,
       "invalidNormals": 0
     },
@@ -401,7 +401,7 @@
       "radius": 0.47180909156799317,
       "alphaTested": false,
       "minimum": 0,
-      "mean": 198.73239436619718,
+      "mean": 205.91549295774647,
       "traversalLimit": 0,
       "invalidNormals": 0
     },
@@ -413,7 +413,7 @@
       "radius": 0.5627989196777343,
       "alphaTested": false,
       "minimum": 0,
-      "mean": 180.73661771672192,
+      "mean": 188.18285172903836,
       "traversalLimit": 0,
       "invalidNormals": 0
     },
@@ -425,7 +425,7 @@
       "radius": 0.5619460487365723,
       "alphaTested": false,
       "minimum": 0,
-      "mean": 182.55528700906345,
+      "mean": 190.50332326283987,
       "traversalLimit": 0,
       "invalidNormals": 0
     },
@@ -437,7 +437,7 @@
       "radius": 0.552821044921875,
       "alphaTested": false,
       "minimum": 0,
-      "mean": 199.42262540021343,
+      "mean": 208.09391675560298,
       "traversalLimit": 0,
       "invalidNormals": 0
     },
@@ -449,7 +449,7 @@
       "radius": 0.49952711105346675,
       "alphaTested": false,
       "minimum": 0,
-      "mean": 148.06712113266912,
+      "mean": 151.8862087047719,
       "traversalLimit": 0,
       "invalidNormals": 0
     },
@@ -461,7 +461,7 @@
       "radius": 0.49706851959228515,
       "alphaTested": false,
       "minimum": 0,
-      "mean": 150.63387978142077,
+      "mean": 153.5389344262295,
       "traversalLimit": 0,
       "invalidNormals": 0
     },
@@ -473,7 +473,7 @@
       "radius": 0.4918087577819824,
       "alphaTested": false,
       "minimum": 0,
-      "mean": 170.72295514511873,
+      "mean": 174.89182058047493,
       "traversalLimit": 0,
       "invalidNormals": 0
     },

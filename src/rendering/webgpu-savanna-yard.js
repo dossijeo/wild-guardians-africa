@@ -54,15 +54,24 @@ function verge({flowers=true,leafSize=1,stoneSize=1,petal=[1.3,1.5,1.6],rockTint
   const stones=[[.33,.16,.24],[.24,-.19,.137],[-.16,.33,.09]];
   const sides=flowers?6:5;
   for(const [x,z,r] of flowers?stones:stones.slice(0,2)){
-    const rock=(i,f,y)=>{
-      const a=i*Math.PI*2/sides, l=r*f*(1+.19*Math.sin(2*a+r*20));
-      return [x+Math.cos(a)*l,r*(y+.17*Math.sin(a+r*40)),z+Math.sin(a)*l*.87];
-    };
+    // Bake a soft ellipsoid normal into the existing vertex colours. Adjacent
+    // faces share the lighting at the shoulder, including the wraparound.
+    const bottom=[],rim=[],tones=[];
     for(let i=0;i<sides;i++){
-      const a=rock(i,1,-.63),b=rock(i+1,1,-.63),c=rock(i,.77,.39),d=rock(i+1,.77,.39);
-      const q=.18+.084*Math.cos(i),side=[q,q*.89,q*.87],top=[q+.18,q+.17,q+.16];
-      const highlight=stoneSize>1?top.map(x=>x*(.79+.31*Math.cos(i))):top;
-      face(a,b,c,dark,dark,side);face(b,c,d,dark,side,side);face(c,d,[x+.04,r*.72,z],highlight,highlight,top);
+      const a=i*Math.PI*2/sides,dx=Math.cos(a),dz=Math.sin(a);
+      const l=r*(1+.14*Math.sin(2*a+r*20)),tilt=.12*Math.sin(a+r*40);
+      bottom.push([x+dx*l,-r*(.24-tilt),z+dz*l*.87]);
+      rim.push([x+dx*l*.80,r*(.42+tilt),z+dz*l*.70]);
+      const light=Math.max(0,(-.57*dx+.33*dz/.87+.75*.82)/Math.hypot(dx,.82,dz/.87));
+      const q=.135+.25*light;
+      tones.push([q,q*.92,q*.84]);
+    }
+    const crown=[x+r*.12,r*.68,z-r*.07],top=[.36,.34,.30],foot=[.048,.042,.036];
+    for(let i=0;i<sides;i++){
+      const j=(i+1)%sides;
+      face(bottom[i],bottom[j],rim[i],foot,foot,tones[i]);
+      face(bottom[j],rim[i],rim[j],foot,tones[i],tones[j]);
+      face(rim[i],rim[j],crown,tones[i],tones[j],top);
     }
   }
   for(let i=rockStart;i<p.length;i++){

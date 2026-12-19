@@ -5,6 +5,7 @@ import {BufferGeometry,Mesh} from 'three';
 import {float} from 'three/tsl';
 import {villageLayout} from '../src/world/villages.js';
 import {createVillageYard,yardProfiles} from '../src/rendering/webgpu-village-yard.js';
+import {vergeShapes} from '../src/rendering/webgpu-savanna-yard.js';
 import {paintYard} from '../src/rendering/savanna-yard.js';
 
 const culture=JSON.parse(readFileSync('public/content/villages.json'))[0];
@@ -13,6 +14,21 @@ function payload(){
  return {authority:'spatial-wasm',cx:0,cz:0,groundMask:new Uint8Array(35*35*4),
   terrain:{positions:new Float32Array(49*49*3)}};
 }
+test('Pebbles share lighting across seams, keeping the three triangles per side',()=>{
+ for(const profile of Object.values(yardProfiles)){
+  const {p,tints}=vergeShapes(profile)[1];
+  const sides=profile.flowers===false?5:6,stones=profile.flowers===false?2:3;
+  const first=p.length-9*3*sides*stones;
+  assert.equal(first,(profile.flowers===false?20:profile.leafSize>1?81:53)*9);
+  const seen=new Map();
+  for(let i=first;i<p.length;i+=3){
+   const key=p.slice(i,i+3).join(','),tone=tints.slice(i,i+3);
+   if(seen.has(key))assert.deepEqual(seen.get(key),tone);
+   seen.set(key,tone);
+  }
+  assert.equal(seen.size,(sides*2+1)*stones);
+ }
+});
 const simplified={
  savanna:[7,8,9],grand_river:[7,8],desert:[6,8],canyons:[7],mangrove:[6,7],volcanoes:[7,9]
 };
