@@ -90,6 +90,9 @@ export async function mountWildUI({host,assetUrl,selector,settings,actions,signa
    }
    const state=input.state(),seconds=now*.001;
    const current=items.find(item=>item.id===state.focus);
+   const screen=trip.moving?'transition':menu.screen;
+   if(canvas.dataset.screen!==screen)canvas.dataset.screen=screen;
+   if(canvas.dataset.focus!==(state.focus??''))canvas.dataset.focus=state.focus??'';
    const name=[current?.aria??current?.label??'Wild Guardians',current?.detail,current?.adjust?Math.round(current.value*100)+' %':null].filter(Boolean).join(', ');
    if(canvas.getAttribute('aria-label')!==name)canvas.setAttribute('aria-label',name);
    background.update(menu.style.reduced?0:seconds,view.width,view.height,menu.style,trip);

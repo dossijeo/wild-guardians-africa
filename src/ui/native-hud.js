@@ -70,8 +70,10 @@ export function layoutHud(stage){
  const headerCenterY=8+Math.max(clockHeight*CLOCK_FACE_CENTER,plateHalfHeight);
  const header=Math.max(headerMin,Math.ceil(headerCenterY+plateHalfHeight));
  stage.style.setProperty('--header',px(header));
+ const boxes={};
  function box(id,x,width,center=.5){
   const height=spriteHeight(id,width);
+  boxes[id]={x,y:headerCenterY-height*center,w:width,h:height};
   Object.assign($(id).style,{left:px(x),top:px(headerCenterY-height*center),width:px(width),height:px(height)});
  }
  box('clock',clockX,clockW,CLOCK_FACE_CENTER);
@@ -81,6 +83,7 @@ export function layoutHud(stage){
  $('clockValue').style.fontSize=px(clamp(clockW*.12,11,17));
  $('moneyValue').style.fontSize=px(clamp(moneyW*.112,11,16));
  $('dayValue').style.fontSize=px(clamp(moneyW*.103,11,15));
+ boxes.menu={x:menuLeft,y:headerCenterY-menuSize/2,w:menuSize,h:menuSize};
  Object.assign($('menuButton').style,{right:px(menuRight),top:px(headerCenterY-menuSize/2),width:px(menuSize),height:px(menuSize)});
 
  const nav=$('actions'),actionCount=nav.children.length;
@@ -104,7 +107,7 @@ export function layoutHud(stage){
   left:px(short?12:17),top:px(header+(portrait?10:9))});
  $('placementBanner').style.top=px(header+8);
  // These bounds remain valid while the HUD is display:none during loading.
- return {w,h,portrait,short,reserve,header,headerCenterY,aw,actionBottom:actionTop+actionHeight,actionGap,
+ return {w,h,portrait,short,reserve,header,headerCenterY,aw,boxes,actionTop,actionHeight:aw/ratio,actionBottom:actionTop+actionHeight,actionGap,
   statsRight:dayX+moneyW,menuLeft};
 }
 export function framePaint(host,dims,A){const c=host.querySelector('.frame-canvas');if(!c)return;const panel=c.parentElement,w=panel.clientWidth,h=panel.clientHeight,dpr=Math.min(devicePixelRatio||1,2);c.width=Math.ceil(w*dpr);c.height=Math.ceil(h*dpr);const ctx=c.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);const cw=dims.short?74:dims.portrait?81:98,ch=cw*330/400;

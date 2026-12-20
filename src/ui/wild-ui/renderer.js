@@ -12,7 +12,7 @@ export function createWildRenderer({surface=(w,h)=>new OffscreenCanvas(w,h)}={})
   const w=Math.ceil(item.w*ratio),h=Math.ceil(item.h*ratio);
   const target=surface(w,h),ctx=target.getContext('2d');
   ctx.scale(w/item.w,h/item.h);
-  paint(ctx,item,image);
+  (item.paint??paint)(ctx,item,image);
   const map=new CanvasTexture(target);
   map.colorSpace=SRGBColorSpace;map.generateMipmaps=false;map.minFilter=LinearFilter;
   const mesh=new Mesh(quad,new MeshBasicMaterial({map,transparent:true,depthTest:false,depthWrite:false,toneMapped:false}));
@@ -27,7 +27,7 @@ export function createWildRenderer({surface=(w,h)=>new OffscreenCanvas(w,h)}={})
   for(const [index,item] of items.entries()){
    const image=images.get(item.kind==='logo'?'logo':item.image);
    const id=item.id??'#'+index;
-   const key=JSON.stringify([item.kind,item.label,item.detail,item.icon,item.chosen,item.primary,item.danger,item.disabled,item.adjust?item.value:null,
+   const key=JSON.stringify([item.kind,item.variant,item.label,item.detail,item.icon,item.chosen,item.primary,item.danger,item.disabled,item.adjust?item.value:null,
     item.w,item.h,image?item.image??'logo':null,ratio]);
    const old=sprites.get(id);
    let mesh;
@@ -44,6 +44,7 @@ export function createWildRenderer({surface=(w,h)=>new OffscreenCanvas(w,h)}={})
   for(const {mesh,item} of sprites.values()){
    const focused=item.action&&item.id===(state.hover??state.focus);
    let scale=focused?1.035:1;
+   if(state.pulse!=null&&state.pulse===item.id)scale*=1+state.strength;
    if(item.action&&state.pressed===item.id)scale=.96;
    let {x,y,w,h}=item;
    if(item.kind==='door'){
@@ -55,7 +56,7 @@ export function createWildRenderer({surface=(w,h)=>new OffscreenCanvas(w,h)}={})
     else w*=item.value;
     mesh.visible=w>0;
    }
-   mesh.material.opacity=(item.disabled ? .76 : 1)*intro*opacity;
+   mesh.material.opacity=(item.disabled&&!item.keepBright ? .76 : 1)*intro*opacity;
    mesh.material.color.setScalar(focused?1.32+.25*style.glow:item.action&&!item.primary ? .86 : 1);
    mesh.scale.set(w*scale,h*scale,1);
    mesh.position.set(x+w/2,height-y-h/2-(1-intro)*14,0);

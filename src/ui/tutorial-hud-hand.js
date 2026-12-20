@@ -18,6 +18,6 @@ export function tutorialHudHandTarget(state,message,toolKind=null,toolSpell=null
 export class TutorialHudGuide{
  constructor(stage){this.stage=stage;this.visible=false;}
  show(selector){this.selector=selector;this.place();}
- place(){const target=this.selector&&this.stage.querySelector(this.selector),rect=target?.getBoundingClientRect();this.visible=!!rect?.width&&!!rect?.height&&!target.disabled&&!document.hidden;this.rect=this.visible?rect:null;}
+ place(){const target=this.selector&&this.stage.querySelector(this.selector),rect=this.stage.wildHud?.rect(target)??target?.getBoundingClientRect();this.visible=!!rect?.width&&!!rect?.height&&!target.disabled&&!document.hidden;this.rect=this.visible?rect:null;}
  dispose(){}
 }

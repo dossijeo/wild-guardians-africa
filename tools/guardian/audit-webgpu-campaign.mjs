@@ -102,7 +102,14 @@ try{
   await route.fulfill({response:await route.fetch(),contentType:'text/javascript',body:path.includes('runtime-host')?instrument(source):path.includes('webgpu-draw-worker')?drawHooks(source):observeGame(source)});
  });
  await page.goto(server.resolvedUrls.local[0],{waitUntil:'domcontentloaded'});
- const menu=page.frameLocator('#native-menu');
+ await page.waitForSelector('#native-menu,#wild-ui[data-screen="home"]',{timeout:60000});
+ const menu=page.frameLocator('#native-menu'),wild=await page.locator('#wild-ui').count();
+ const choose=async (screen,focus)=>{
+  const canvas=page.locator('#wild-ui[data-screen="'+screen+'"]');
+  await canvas.waitFor({timeout:40000});
+  if(focus)await page.waitForFunction(id=>document.querySelector('#wild-ui')?.dataset.focus===id,focus,{timeout:40000});
+  await canvas.press('Enter');
+ };
  if(process.env.WG_CONTINUE){
   const text=readFileSync(process.env.WG_CONTINUE,'utf8');
   const {slotId,seed,elapsed,completedNights}=JSON.parse(text);
@@ -118,8 +125,18 @@ try{
     tx.oncomplete=()=>{db.close();resolve();};
    };
   }),{slotId,text});
-  await menu.locator('#hot-continue').click({timeout:50000});
-  await menu.locator('[data-production-save="'+slotId+'"]').click({timeout:40000});
+  if(wild){
+   await page.locator('#wild-ui').press('ArrowUp');
+   await choose('home','continue');
+   await choose('continue','load-'+slotId);
+  }else{
+   await menu.locator('#hot-continue').click({timeout:50000});
+   await menu.locator('[data-production-save="'+slotId+'"]').click({timeout:40000});
+  }
+ }else if(wild){
+  await choose('home','new');
+  await choose('biome');
+  await choose('culture');
  }else{
   await menu.locator('#hot-new').click({timeout:50000});
   const selector=menu.frameLocator('#panel iframe');

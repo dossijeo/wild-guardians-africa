@@ -159,16 +159,11 @@
     localStorage.setItem('wild-guardians:desktop-smoke', 'roundtrip');
     if (localStorage.getItem('wild-guardians:desktop-smoke') !== 'roundtrip') throw Error('Storage failed');
     localStorage.removeItem('wild-guardians:desktop-smoke'); report.checks.storage = true;
-    const end = performance.now() + 60000;
-    while (!document.querySelector('#app iframe') && performance.now() < end) await new Promise(resolve => setTimeout(resolve, 100));
-    const menu = document.querySelector('#app iframe');
-    if (!menu) throw Error('Native menu iframe did not appear');
-    report.checks.menu = menu.src;
-    const send = data => dispatchEvent(new MessageEvent('message', {origin: location.origin, source: menu.contentWindow, data: {type: 'wild-guardians:menu', ...data}}));
-    send({action: 'settings-change', settings: {quality: 'muy_baja', sfx: 0, music: 0}});
+    const navigation = await window.desktopMenuQa();
+    report.checks.menu = navigation.menu.src || navigation.menu.id;
     const fixture = await window.__TAURI_INTERNALS__.invoke('desktop_smoke_fixture');
-    if (fixture) {localStorage.setItem('wild-guardians:slot:'+fixture.slotId,fixture.snapshot);send({action:'load-slot',slotId:fixture.slotId});}
-    else send({action: 'start', biome: 'gran-canon', culture: 'mapungubwe'});
+    if (fixture) localStorage.setItem('wild-guardians:slot:'+fixture.slotId,fixture.snapshot);
+    await navigation.start(fixture);
     worldStartedAt = performance.now();
     const worldEnd = worldStartedAt + worldTimeoutMs;
     while (document.querySelector('#stage')?.getAttribute('aria-busy') !== 'false' && performance.now() < worldEnd) {

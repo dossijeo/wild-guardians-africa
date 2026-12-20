@@ -47,6 +47,7 @@ function icon(c,key,x,y,size,color){
  c.strokeStyle=color;c.lineWidth=2;c.lineJoin='round';c.lineCap='round';
  c.stroke(new Path2D(paths[key]));c.restore();
 }
+export {panel,gradient,text,diamond,ivory,gold,ink};
 export function paint(c,item,image){
  const {w,h,kind,label,detail,primary,chosen,value}=item;
  const bright=primary||chosen;

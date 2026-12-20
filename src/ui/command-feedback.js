@@ -15,7 +15,7 @@ export function renderCommandFeedback(document,{label='',message='',onCancel,onD
     if(message){if(!feedback){feedback=document.createElement('p');feedback.className='command-feedback';feedback.setAttribute('role','alert');panel.append(feedback);}setText(feedback,message);}
     else feedback?.remove();
   }
-  const visible=!panel&&Boolean(label||message);banner.hidden=!visible;banner.style.display=visible?'flex':'none';
+  const visible=!panel&&Boolean(label||message);if(banner.hidden===visible)banner.hidden=!visible;banner.style.display=visible?'flex':'none';
   if(!visible)return;
   let copy=banner.querySelector('[data-placement-copy]');
   if(!copy){

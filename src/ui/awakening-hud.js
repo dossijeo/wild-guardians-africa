@@ -59,6 +59,7 @@ export class AwakeningHud {
     const days=this.stage.querySelector('#days'),menu=this.stage.querySelector('#menuButton');
     const safeBottom=parseFloat(getComputedStyle(this.element.querySelector('.awakening-safe-probe')).paddingBottom)||0;
     const placement=awakeningHudPlacement(dims,{statsRight:dims.statsRight??days.offsetLeft+days.offsetWidth,menuLeft:dims.menuLeft??menu.offsetLeft,safeBottom});
+    this.placement=placement;
     this.element.classList.toggle('is-medallion',placement.portrait);
     this.element.classList.toggle('is-compact-medallion',placement.portrait&&placement.width<65);
     this.element.classList.toggle('is-header',!placement.portrait&&!placement.noticeOffset);

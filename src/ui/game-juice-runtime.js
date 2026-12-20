@@ -15,6 +15,7 @@ export class GameJuice {
  copy(){return COPY[String(this.language()).startsWith('es')?'es':'en'];}
  pulse(node,frames=[{scale:'1'},{scale:'1.065'},{scale:'1'}],duration=280){
   if(!node||this.motion.matches||this.animations.size>=8)return;
+  if(this.stage.wildHud?.rect(node))return this.stage.wildHud.pulse(node,duration);
   const animation=node.animate(frames,{duration,easing:'ease-out'});this.animations.add(animation);animation.finished.catch(()=>{}).finally(()=>this.animations.delete(animation));
  }
  add(className,text='',point=null,duration=900){
@@ -51,9 +52,10 @@ export class GameJuice {
     if(box){
      const card=this.stage.querySelector('.notice-card');
      const side=card?.parentElement;
-     const clear=side?side.offsetLeft+side.offsetWidth+6:0;
-     effect.node.style.left=clear>box.offsetLeft&&clear+effect.node.offsetWidth<=this.stage.clientWidth?`${clear}px`:box.style.left;
-     effect.node.style.top=`${box.offsetTop+box.offsetHeight+(sign==='expense'?30:0)}px`;
+     const rect=this.stage.wildHud?.rect(box);
+     const clear=side?(this.stage.wildHud?.rect(card.querySelector('[data-notice]'))?.right??side.offsetLeft+side.offsetWidth)+6:0;
+     effect.node.style.left=clear>(rect?.left??box.offsetLeft)&&clear+effect.node.offsetWidth<=this.stage.clientWidth?`${clear}px`:box.style.left;
+     effect.node.style.top=`${(rect?.bottom??box.offsetTop+box.offsetHeight)+(sign==='expense'?30:0)}px`;
      this.pulse(box);
     }
    }
