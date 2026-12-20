@@ -120,6 +120,7 @@ export async function mountWildUI({host,assetUrl,selector,settings,actions,signa
   signal.throwIfAborted();
   await renderer.init();
   if(!renderer.backend.isWebGPUBackend)throw Error('WebGPU unavailable');
+  renderer.shadowMap.enabled=true;
   signal.throwIfAborted();
   listen(signal,'abort',dispose);
   menu=createMenu({selector,storage,settings,language,refresh,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,

@@ -4,9 +4,51 @@ import {controls,viewport,hit} from '../src/ui/wild-ui/controls.js';
 import {createMenu} from '../src/ui/wild-ui/menu.js';
 import {loadingLayout} from '../src/ui/wild-ui/loading.js';
 import {readFileSync} from 'node:fs';
+import {PerspectiveCamera,Scene} from 'three';
+import {createFireflies} from '../src/ui/wild-ui/fireflies.js';
 
 const selector=JSON.parse(readFileSync(new URL('../public/content/selector.json',import.meta.url)));
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
+
+test('Sanctuary fireflies move and illuminate in model space, respect settings and release their batch',t=>{
+ const original=globalThis.OffscreenCanvas;
+ t.after(()=>{
+  if(original)globalThis.OffscreenCanvas=original;
+  else delete globalThis.OffscreenCanvas;
+ });
+ globalThis.OffscreenCanvas=class {
+  getContext(){return {createRadialGradient(){return {addColorStop(){}};},fillRect(){}};}
+ };
+ const scene=new Scene(),camera=new PerspectiveCamera();
+ const effect=createFireflies(scene);
+ const swarm=scene.children.find(o=>o.isInstancedMesh);
+ const lamps=scene.children.filter(o=>o.isPointLight);
+ const settings={quality:'balanced',fireflies:true,firePower:1,reduced:false};
+ const update=t=>effect.update(camera,t,settings);
+ update(0);
+ const initial=swarm.instanceMatrix.array.slice();
+ assert.ok(lamps.length&&lamps.every(l=>l.intensity>0));
+ assert.ok(swarm.material.depthTest&&!swarm.material.depthWrite);
+ update(1);
+ assert.notDeepEqual(swarm.instanceMatrix.array,initial);
+ for(const [i,light] of lamps.entries()){
+  const centre=swarm.instanceMatrix.array.slice(16*i+12,16*i+15);
+  assert.deepEqual(centre,Float32Array.from(light.position.toArray()));
+ }
+ settings.reduced=true;update(5);
+ assert.deepEqual(swarm.instanceMatrix.array,initial);
+ settings.reduced=false;settings.quality='high';
+ for(let i=0;i<60;i++){
+  update(i);
+  assert.ok(swarm.instanceMatrix.array.every(Number.isFinite));
+ }
+ const high=swarm.count;
+ settings.quality='low';update(1);
+ assert.ok(swarm.count>0&&swarm.count<high);
+ settings.fireflies=false;update(2);
+ assert.ok(!swarm.visible&&lamps.every(l=>l.intensity===0));
+ effect.dispose();assert.equal(scene.children.length,0);
+});
 function fixture(size=[1280,800],override={}){
  const view=viewport(...size);
  const history=[],storage=new Map(),settings={sfx:.5,music:.7,quality:'alta',resolution:'profile'};

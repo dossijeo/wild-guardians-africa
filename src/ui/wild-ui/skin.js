@@ -71,10 +71,16 @@ export function paint(c,item,image){
   panel(c,w-r,h*.776,2.4,gradient(c,0,h,base),7);
   text(c,label,h*.63,y-h*.112,h*.375,ivory,w-h*1.62,'left');
   diamond(c,w-r-h*.26,y-h*.112,h*.07,light);diamond(c,w-r-h*.26,y-h*.112,h*.034,ink);c.restore();
-  const circle=(size,color)=>{c.fillStyle=color;c.beginPath();c.arc(x,y,r*size,0,Math.PI*2);c.fill();};
-  circle(.99,'#251307');circle(.918,gradient(c,0,h,[ivory,'#d68827','#fff5a8']));
-  circle(.824,'#361607');circle(.748,gradient(c,0,h,base));
-  c.shadowBlur=6;c.shadowColor=light;icon(c,item.icon,x,y,h*.485,light);
+  // Cut the plaque away behind the medallion. The terrace lights remain
+  // visible through the tinted centre, even when the symbol has focus.
+  c.save();
+  c.beginPath();c.arc(x,y,r*.89,0,Math.PI*2);
+  c.globalCompositeOperation='destination-out';c.fillStyle='#fff';c.fill();
+  c.globalCompositeOperation='source-over';c.fillStyle=primary?'#213910be':'#341904ae';c.fill();
+  c.strokeStyle='#321803';c.lineWidth=3.5;c.stroke();
+  c.shadowBlur=5;c.shadowColor=light;c.strokeStyle=light;c.lineWidth=1.65;c.stroke();
+  icon(c,item.icon,x,y,h*.49,primary?'#ebffb1':'#fff0bc');
+  c.restore();
   return;
  }
  if(kind==='title'||kind==='caption'){

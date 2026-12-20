@@ -1,4 +1,5 @@
 import {Scene,PerspectiveCamera,Vector3,HemisphereLight,DirectionalLight,PointLight,Box3,PlaneGeometry,Mesh,MeshBasicMaterial,CanvasTexture,SRGBColorSpace,Sprite,SpriteMaterial,AdditiveBlending} from 'three';
+import {createFireflies} from './fireflies.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 
@@ -71,12 +72,32 @@ export async function createTotem(url,signal){
  const scale=10/(box.max.y-box.min.y);
  model.scale.setScalar(scale);
  model.position.set(-center.x,-box.min.y,-center.z).multiplyScalar(scale);
- const sun=new DirectionalLight(0xffdfab,2.25),rim=new DirectionalLight(0xff9a42,3.8);
- sun.position.set(-6,10,7);rim.position.set(6,5,-4);
+ // The valley sun is behind the right-hand terraces. Neither the sun nor
+ // the building moves, so the depth map can be reused across camera moves.
+ const sun=new DirectionalLight(0xffb358,3.8);
+ sun.position.set(9,12,-6);
+ sun.target.position.set(0,4.8,0);
+ sun.castShadow=true;
+ sun.shadow.mapSize.set(1024,1024);
+ Object.assign(sun.shadow.camera,{left:-6,right:6,top:6,bottom:-6,near:.5,far:24});
+ sun.shadow.camera.updateProjectionMatrix();
+ sun.shadow.normalBias=.018;sun.shadow.bias=-.0003;
+ sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;
+ model.traverse(object=>{
+  if(!object.isMesh)return;
+  object.castShadow=true;object.receiveShadow=true;
+  const material=object.material;
+  material.normalScale.setScalar(.78);
+  material.roughness=.81;
+  material.metalness=.28;
+  material.aoMap=material.roughnessMap;
+ });
+ const fill=new DirectionalLight(0xffebcc,.25);fill.position.set(-4,6,9);
  const lamp=new PointLight(0xffab39,8,7);
- const fire=new PointLight(0xff9a27,13,5);fire.position.set(.9,1.8,3.8);
- const ambient=new HemisphereLight(0xffe7d4,0xba85b6,.65);
- scene.add(model,ambient,sun,rim,lamp,fire);
+ const fire=new PointLight(0xff9a27,5,4);fire.position.set(.9,1.8,3.8);
+ const ambient=new HemisphereLight(0xc2cdff,0xf5ae7f,.28);
+ scene.add(model,ambient,sun,sun.target,fill,lamp,fire);
+ const fireflies=createFireflies(scene);
  let door=doors.new,travel=0;
  function draw(renderer,view,seconds,style,home,focus,dt){
   if(home&&doors[focus])door=doors[focus];
@@ -84,19 +105,22 @@ export async function createTotem(url,signal){
   travel=style.reduced?target:travel+(target-travel)*(1-Math.exp(-dt*6));
   frame(camera,view,travel,door,style.reduced?0:Math.sin(seconds*.5)*.021);
   lamp.position.set(door[0],door[1],door[2]+2);
-  lamp.intensity=style.glow*(20+Math.sin(seconds*2)*3);
-  lamp.color.set(door===doors.new?0x9fff36:0xffac29);
-  sun.intensity=.84+style.sun*3;
+  lamp.intensity=style.glow*(16+Math.sin(seconds*2)*2);
+  lamp.color.set(door===doors.new?0xb4ff46:0xffac29);
+  sun.intensity=2.2+style.sun*5;
+  fill.intensity=.20+style.sun*.55;
+  fireflies.update(camera,seconds,style);
   for(const {anchor,light} of lights){
    const active=anchor===door;
    light.scale.setScalar(active?2.45:1.75);
-   light.material.opacity=style.glow*(active ? .82+.12*Math.sin(seconds*2.7):.4)*(1-travel);
+   light.material.opacity=style.glow*(active ? .58+.08*Math.sin(seconds*2.7):.32)*(1-travel);
   }
   const clear=renderer.autoClear;
   try{renderer.autoClear=false;renderer.render(scene,camera);}
   finally{renderer.autoClear=clear;}
  }
  function dispose(){
+  fireflies.dispose();sun.shadow.dispose();
   const textures=new Set();
   scene.traverse(object=>{
    if(!object.isMesh)return;
