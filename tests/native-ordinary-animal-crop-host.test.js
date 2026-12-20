@@ -1046,7 +1046,8 @@ import {createSpatialGameSession} from '../src/world/wild-engine/spatial-game-se
 import {createEventDrivenTaskPlanner} from '../src/world/wild-engine/spatial-intent-bridge.js';
 import {createSpatialNavigationMovement} from '../src/world/wild-engine/spatial-navigation-movement.js';
 
-for(const outcome of ['arrive','interrupt','blocked'])test(outcome==='blocked'?
+for(const outcome of ['arrive','interrupt','blocked','miss'])test(outcome==='miss'?
+ 'a missed crop contact consumes one swing and retains the native body for the next strike':outcome==='blocked'?
  'an occupied exit cannot retain a pending retreat reservation indefinitely':outcome==='interrupt'?
  'Guardian can interrupt the stationary body after crop damage, once':
  'completed crop honors quota and shields, rejects stale readiness and preserves the Retreat suffix',()=>{
@@ -1086,10 +1087,23 @@ try{
  assert.equal(w.nav_animal_strike_proposal_commit_bound(...actual.slice(0,5),prepared[1],s.sequence),1);
  assert.equal(w.nav_animal_strike_snapshot(actor),1);const h=new Float64Array(w.memory.buffer,w.nav_animal_strike_snapshot_ptr(),24);
  projectAcquiredRaidStrike(s,animal,{actor:h[1],body:h[2],target:h[3],clip:h[7],duration:h[8],targetX:h[9],targetZ:h[10],x:h[11],z:h[12],yaw:h[14],at:h[15],attackId:h[19]});
+ const plant=s.plants.find(p=>p.id===animal.targetId),walkable=nav.walkable;
+ if(outcome==='miss'){
+  animal.damageProfile={cropDamage:1,structureDamage:21,attackRadius:.8,areaCap:3};
+  // The committed swing loses contact before its deadline.
+  nav.walkable=()=>false;
+ }
  for(let n=0;n<120&&animal.status==='attacking';n++)step();
  assert.equal(animal.status,'walking');assert.equal(animal.hitsRemaining,1);
  const before=pose();const previousId=animal.attackId;
- if(outcome==='interrupt'){
+ if(outcome==='miss'){
+  nav.walkable=walkable;
+  const misses=s.events.filter(e=>e.type==='AnimalLogicalMiss'&&e.attackId===previousId);
+  assert.equal(misses.length,1);assert.equal(misses[0].agriculturalImpact.blocked,'contact');
+  assert.equal(plant.alive,true);assert.equal(plant.attackHits??0,0);
+  assert.equal(w.nav_animal_finished_strike_snapshot(actor),1);
+  assert(nativeCropCohortCurrent(s,planner));
+ }else if(outcome==='interrupt'){
   const hit=Number(previousId.slice(7)),ticket=actual[1];
   planner.commitNativeCausalClock();
   const transfer=(id,lease)=>w.nav_animal_guardian_interrupt_strike(sid,actor,body,lease,id,0,0,0);
@@ -1103,7 +1117,7 @@ try{
   assert.equal(transfer(hit,ticket),0);
   assert.deepEqual(pose(),before);
   return;
- }
+ }else{
  // Exercise true game eligibility on the retained, signed endpoint.
  const limit=s.raid.introCropLimit;
  const crops=s.plants.filter(p=>p.alive),prior=crops.map(p=>p.attackHits);
@@ -1130,8 +1144,10 @@ try{
  assert.equal(w.nav_animal_plan_finished_crop(actor,animal.x+1,animal.z,animal.radius,1,0,0,0),-2);
  assert.deepEqual(pose(),before);
  assert.deepEqual(planner.nativeFinishedAnimalCrop(s,animal),{body,attackId:661,phase:before[2]});
+ }
  step();
- assert.equal(animal.targetId,'plant-337');assert.equal(animal.attackId,previousId);assert.deepEqual(pose(),before);
+ assert.equal(animal.targetId,outcome==='miss'?plant.id:'plant-337');assert.equal(animal.attackId,previousId);assert.deepEqual(pose(),before);
+ assert.equal(s.raid.reservations[animal.reservation],animal.id);
  const pending=planner.nativeAnimalCropState(animal.id);assert.equal(pending.mode,1);
  assert.equal(w.nav_animal_route_proposal_stage(actor,sid,pending.requestSequence),1);
  const stale=tuple();assert.equal(w.nav_animal_route_proposal_cancel(sid,stale[1]),1);
@@ -1155,6 +1171,14 @@ try{
  while(animal.status==='attacking')step();
  assert.equal(animal.hitsRemaining,0);assert.equal(w.nav_animal_finished_strike_snapshot(actor),1);
 
+ if(outcome==='miss'){
+  assert.notEqual(animal.attackId,previousId);
+  const hits=s.events.filter(e=>e.type==='CropHit'&&e.targetId===plant.id);
+  assert.equal(hits.length,1);assert.equal(hits[0].attackId,animal.attackId);
+  assert.equal(plant.alive,false);
+  step();assert(planner.nativeAnimalCropState(animal.id).retreat);
+  return;
+ }
  const originalExit=animal.exit,atExitHold=pose();
  const absent={x:202,z:96},cx=Math.floor((absent.x+24)/48),cz=Math.floor((absent.z+24)/48);
  assert(session.core.selectChunk(cx,cz)<0,'negative requires a missing destination chunk');

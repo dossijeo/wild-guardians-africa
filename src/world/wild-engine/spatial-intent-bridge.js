@@ -2261,10 +2261,13 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     const subject=(centerCohort||shelteredCrop||wave)&&nativeCropRouteSubject(state,animal,flight||birthWorker||null);
     const standingCrop=!retreat&&!polygon&&subject?.target?.alive&&subject.target.id==='plant-'+target&&
       Math.fround(animal.approach.x)===x&&Math.fround(animal.approach.z)===z&&
-      state.events.some(e=>e.type==='AnimalLogicalHit'&&e.attackId===animal.attackId&&e.targetId===animal.targetId&&
-        e.simulationTime===at&&(e.presentation?.shield||e.agriculturalImpact?.hits.some(hit=>
+      // A blocked swing spends a charge but leaves the crop and its reservation intact.
+      state.events.some(e=>e.attackId===animal.attackId&&e.targetId===animal.targetId&&e.simulationTime===at&&(
+        e.type==='AnimalLogicalMiss'&&animal.agriculturalAttackIds?.at(-1)===animal.attackId&&
+          (e.agriculturalImpact?.blocked==='contact'||e.agriculturalImpact?.blocked==='shield')||
+        e.type==='AnimalLogicalHit'&&(e.presentation?.shield||e.agriculturalImpact?.hits.some(hit=>
           hit.central&&hit.targetId===animal.targetId&&hit.animalId===animal.id&&hit.attackId===animal.attackId&&
-          hit.damage>0&&!hit.destroyed&&hit.after===subject.target.attackHits)));
+          hit.damage>0&&!hit.destroyed&&hit.after===subject.target.attackHits))));
     const collapse=centerCohort&&!retreat&&wasm.nav_animal_plan_center_after_collapse&&
       !animal.targetId&&!animal.reservation&&nativeCenterCollapseSite(state,animal,at);
     const collapsed=(collapse?.status==='collapsing'||wave&&collapse?.status==='ruined')&&collapse.id==='structure-'+target;
