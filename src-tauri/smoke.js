@@ -54,6 +54,18 @@
     report.ok = !error && report.errors.length === 0;
     await window.__TAURI_INTERNALS__.invoke('desktop_smoke_report', {report});
   }
+  // In worker mode #world receives gestures. The picture comes from a
+  // sibling canvas, and a replacement can exist before it becomes visible.
+  function worldCapture() {
+    const layers = Array.from(document.querySelectorAll('#stage canvas.qa-webgpu-world'));
+    if (!layers.length) return {canvas: document.querySelector('#world'), layer: 'world'};
+    const canvas = layers.reverse().find(node => {
+      const style = getComputedStyle(node);
+      return style.visibility === 'visible' && style.display !== 'none' && Number(style.opacity) > 0;
+    });
+    if (!canvas) throw Error('WebGPU presentation canvas is hidden');
+    return {canvas, layer: 'webgpu-worker'};
+  }
   async function checkVisibility(fixture) {
     const transitions=[],wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
     report.checks.visibility={passed:false,phase:'visible-baseline',transitions};
@@ -124,7 +136,8 @@
     const models = manifest.records.filter(record => record.source.endsWith('.glb') && record.runtime.endsWith('.glb'));
     if (!models.length) throw Error('No runtime models in package manifest');
     for (const model of models) {
-      const decoded = await decodeWebGlb(await (await load(model.runtime)).arrayBuffer());
+      const response = await load(model.runtime);
+      const decoded = await decodeWebGlb(await response.arrayBuffer(), response.url);
       if (new DataView(decoded).getUint32(0, true) !== 0x46546c67) throw Error('Invalid decoded GLB');
       report.checks.models.push(model.runtime);
     }
@@ -166,9 +179,9 @@
     if (document.querySelector('#stage')?.getAttribute('aria-busy') !== 'false') throw Error('Production world did not finish loading');
     worldReadyAt = performance.now();
     await new Promise(resolve => setTimeout(resolve, 1000));
-    const world = document.querySelector('#world');
+    const {canvas: world, layer} = worldCapture();
     if (!world || world.width === 0 || world.height === 0) throw Error('Production world canvas missing');
-    report.checks.world = {biome: 'gran-canon', culture: 'mapungubwe', width: world.width, height: world.height};
+    report.checks.world = {biome: 'gran-canon', culture: 'mapungubwe', layer, width: world.width, height: world.height};
     await new Promise(resolve => requestAnimationFrame(resolve));
     report.worldPng = world.toDataURL('image/png');
     if (fixture) report.checks.visibility = await checkVisibility(fixture);

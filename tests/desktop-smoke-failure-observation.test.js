@@ -5,6 +5,40 @@ import {runInNewContext} from 'node:vm';
 
 const source = await readFile(new URL('../src-tauri/smoke.js', import.meta.url), 'utf8');
 
+test('desktop model preflight resolves external buffers against the final GLB URL',async()=>{
+ const loop=source.slice(source.indexOf('    for (const model of models)'),source.indexOf('    const canvas = document.createElement'));
+ const models=[{runtime:'models/beast.glb'}],report={checks:{models:[]}};
+ const url='http://tauri.localhost/content/animals/beast.glb';
+ const decoded=new Uint8Array([0x67,0x6c,0x54,0x46]).buffer;
+ await runInNewContext(`(async()=>{${loop}})()`,{
+  models,report,load:async()=>({url,arrayBuffer:async()=>decoded}),
+  decodeWebGlb:async(buffer,base)=>{
+   assert.equal(new URL('mesh.bin',base).href,'http://tauri.localhost/content/animals/mesh.bin');
+   return buffer;
+  }
+ });
+ assert.deepEqual(report.checks.models,['models/beast.glb']);
+});
+
+test('desktop captures the visible Draw layer rather than its input surface or a hidden replacement',async()=>{
+ const capture=source.slice(source.indexOf('  function worldCapture()'),source.indexOf('  async function checkVisibility(fixture)'));
+ const body=source.slice(source.indexOf('    const {canvas: world, layer}'),source.indexOf('    if (fixture) report.checks.visibility'));
+ const canvas=(name,width,visibility='visible')=>({width,height:720,visibility,display:'block',opacity:'1',toDataURL:()=>name});
+ const input=canvas('input',1280),active=canvas('draw',960),replacement=canvas('replacement',800,'hidden');
+ const run=layers=>runInNewContext(`(async()=>{const report={checks:{}}; ${capture} ${body} return report;})()`,{
+  document:{querySelector:s=>s==='#world'?input:null,querySelectorAll:s=>s==='#stage canvas.qa-webgpu-world'?layers:[]},
+  getComputedStyle:node=>node, requestAnimationFrame:cb=>cb()
+ });
+ const report=await run([active,replacement]);
+ assert.equal(report.worldPng,'draw');
+ assert.equal(report.checks.world.layer,'webgpu-worker');
+ assert.equal(report.checks.world.width,960);
+ await assert.rejects(run([replacement]),/canvas is hidden/);
+ replacement.visibility='visible';
+ assert.equal((await run([active,replacement])).worldPng,'replacement');
+ assert.equal((await run([])).worldPng,'input');
+});
+
 async function failedPreflight({query, focused = true, visualRequested=false, visual=null, worldTimeout} = {}) {
   let report;
   const context = {
