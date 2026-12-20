@@ -2581,12 +2581,12 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     }
     return projected;
   }
-  const stopSpentApproach=(state,animal,crop)=>{
+  const stopWaveApproach=(state,animal,crop)=>{
     if(state!==owningState||![1,2].includes(crop.mode)||crop.retreat||crop.actor!==numericId(animal.id)||
        !nativeShelteredPressureWave(state)||!animal.reservation||state.raid.reservations[animal.reservation]!==animal.id)return false;
     const exit=animal.exit??animal.spawn;
     if(wasm.nav_animal_encounter_wave_wait(wasm.nav_intent_session(),crop.actor,crop.body,exit.x,exit.z)!==1)
-      throw Error('Cannot release spent animal approach');
+      throw Error('Cannot release animal approach');
     acquiredAnimals.delete(crop.actor);return true;
   };
   const nativeAnimalWaveWait=(state,animal)=>{
@@ -7709,7 +7709,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     registerAttackIntent,requestNativeCenterBirth,requestNativeCropBirth,declareLiveAnimalWave,interruptNativeGuardianMotion,nativeGuardianApproachCurrent,interruptibleAnimalApproach,nativePendingAnimalCrop:id=>id===undefined?readPendingAnimalCrop(false):pendingAnimalCropReference(nativeAnimalCropState(id)),requestNativeGuardianRetreat,resumeWaveWait,
     requestNativeGuardianApproach,requestNativeCenterAfterCrop,sweptCarryFlightApproach,planAttackCrop,planAttackWall,replanAttackRoute,
     nativeWaveApproachHeld,pendingNativeWaveApproach,claimNativeWaveApproach,nativeWaveCollapseNeedsFlush,projectNativeWaveRetreatStops,
-    stopSpentApproach,
+    stopWaveApproach,
     nativeAnimalWaveWait,acceptNativeAnimalWaveWaitCrop,requestNativeWaveWaitRetreat,requestNativeWaveStructure,
     planRetreatRoute,planHomeRoute,
     cancelHomeIntent:actorId=>wasm.nav_intent_cancel_home(numericId(actorId))===1,
@@ -9503,7 +9503,7 @@ export function createEventDrivenTaskPlanner(session,{presentation='draw',qualif
       flushWorldEvents();
       return bridge.claimNativeWaveApproach(state,animal);
     },
-    stopSpentApproach:bridge.stopSpentApproach,
+    stopWaveApproach:bridge.stopWaveApproach,
     requestNativeWaveWaitRetreat:(...args)=>{
       const result=bridge.requestNativeWaveWaitRetreat(...args);
       if(result==='pending')pendingNativeChanges=true;

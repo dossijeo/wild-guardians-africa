@@ -2553,7 +2553,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
     const impact=readImpact(),peer=!wave&&animal&&planner.nativeRaidFlightMember(game,animal);
     const flight=peer?.nativeRouteAdmission==='native-home'?peer:null;
     const eligible=()=>impact&&!closed&&!shieldAdvance&&!nativeStructurePreparation&&nativeProduction&&(presentation==='none'||nativeResourcePreparation)&&
-      civilShieldPhysicsAvailable()&&game.workers.every(worker=>worker===flight?planner.nativeRaidFlightMember(game,animal)===worker&&
+      // Recovered animals retain their rigs while following native routes.
+      !restoringPhysics&&!physicsInitializing&&!workerPhysicsActivity(physics)&&
+      game.workers.every(worker=>worker===flight?planner.nativeRaidFlightMember(game,animal)===worker&&
         planner.nativeHomeRouteExecution(worker.id)?.executedThrough===game.elapsed:planner.nativeWorkerHomeInactive(worker.id))&&
       readImpact()===impact&&center.kind==='center'&&center.status==='collapsing'&&
       (wave?game.raid.animals===activeCropWave:game.raid?.animals.length===1&&game.raid.animals[0]===animal&&

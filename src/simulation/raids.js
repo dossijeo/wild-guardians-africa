@@ -497,7 +497,14 @@ function requestUnknownRaidTerrain(nav,error,start,end,radius){
   nav.requestRaidConnectivity?.(start,end,radius);
 }
 export const RETREAT_SEARCH_SECONDS=90;
-const pendingRetreats=new WeakMap();
+const pendingRoutes=new WeakMap();
+function expiredReservation(s,a,route){
+  const wait=pendingRoutes.get(a);
+  if(wait?.request!==route.requestSequence)
+    pendingRoutes.set(a,{request:route.requestSequence,since:s.elapsed});
+  else if(s.elapsed-wait.since>=RAID_WAIT_SECONDS)return wait;
+  return null;
+}
 export function finishUnknownRetreat(s,a,nav,reason,since=a.retreatRouteUnknown?.since??s.elapsed){
   emit(s,'AnimalRetreatExitAbandoned',{actorId:a.id,x:a.x,z:a.z,
     elapsed:s.elapsed,reason,hitsRemaining:a.hitsRemaining??0,
@@ -663,17 +670,20 @@ export function targetFor(s,a,nav,nativeCropOnly=false,interruption=null) {
         }
       }
     }
+    // A resumed body needs a new route. A shield edge belongs to an existing
+    // approach, so try other targets first and let the normal wait queue retry.
+    const unshieldedOnly=!!interruption||!!nav.intentTaskPlanner?.nativeAnimalWaveWait?.(s,a);
     // The native crop planner can leave interaction sites unresolved even
     // when the graph certifies that a wall separates the raid from the farm.
     // Ask the existing region/perimeter selector only for physical barriers;
     // do not re-enter its per-crop approach search on an unknown crop region.
     if(native?.status==='unknown'){
-      const barrier=targetForImpl(s,a,nav,stats,{structuresOnly:true,
+      const barrier=targetForImpl(s,a,nav,stats,{structuresOnly:true,unshieldedOnly,
         skipConnectivityDemand:!!native.frontier});
       return barrier?.target?barrier:{unknown:true};
     }
     if(native?.status==='occupied')return {unknown:true,waitReason:'contention'};
-    const fallback=targetForImpl(s,a,nav,stats);
+    const fallback=targetForImpl(s,a,nav,stats,{unshieldedOnly});
     if(stats){
       const reason=native?.status??'unsupported',
         result=fallback?.unknown?'unknown':fallback?.target?.kind??
@@ -705,7 +715,7 @@ export function targetFor(s,a,nav,nativeCropOnly=false,interruption=null) {
   }
 }
 function targetForImpl(s,a,nav,stats,
-  {structuresOnly=false,skipConnectivityDemand=false}={}){
+  {structuresOnly=false,skipConnectivityDemand=false,unshieldedOnly=false}={}){
   let unknown=false;
   const sealedWallSides=new Map();
   const sealedCropRepresentatives=[];
@@ -776,7 +786,9 @@ function targetForImpl(s,a,nav,stats,
       eligible.sort((p,q)=>dist(a,p)-dist(a,q));
       for(const p of eligible){
         if(stats)stats.cropAttempts=(stats.cropAttempts??0)+1;
-        const shield=spellAt(s,'shield',p),approach=reachableApproach(a,p,nav,shield,markUnknown,
+        const shield=spellAt(s,'shield',p);
+        if(shield&&unshieldedOnly){unknown=true;continue;}
+        const approach=reachableApproach(a,p,nav,shield,markUnknown,
           scope?{scope,origin,sectors:sectorRevision}:null);
         if(approach)return {target:p,reservation:targetReservationKey(p,a),approach,shieldId:shield?.id??null};
       }
@@ -830,6 +842,7 @@ function targetForImpl(s,a,nav,stats,
     const old=key&&scope.decisions.get(key);
     if(old?.status==='unknown'&&old.sectors===sectorRevision&&s.elapsed-old.at<RAID_REGION_RETRY_SECONDS){unknown=true;continue;}
     const shield=spellAt(s,'shield',structure);
+    if(shield&&unshieldedOnly){unknown=true;continue;}
     let unresolved=false;
     const approach=reachableApproach(a,structure,nav,shield,()=>{unresolved=true;markUnknown();},
       scope?{scope,origin,sectors:sectorRevision}:null);
@@ -1579,11 +1592,17 @@ export function nativeWaveCollapseHits(state,at,readIntent){
  }
  return hits;
 }
+// With the last center down at dawn, finish the current strike and leave.
+// Remaining crops may have no reachable attack site.
+function cropsKeepRaidOpen(state){
+ if(state.time>=600)return false;
+ return activeCrops(state.plants).some(crop=>canAttackCrop(state,crop));
+}
 function finishedCropAtLastSite(state,animal,before){
  if(!state.raid.animals.includes(animal)||!animal.hitApplied||!animal.attackId||animal.targetId||animal.reservation||
     animal.agriculturalAttackIds?.at(-1)!==animal.attackId||
     !['walking','retreating'].includes(animal.status)||state.structures.some(operational)||
-    activeCrops(state.plants).some(crop=>canAttackCrop(state,crop)))return false;
+    cropsKeepRaidOpen(state))return false;
  const birth=waveSpentOrigin(state,animal,before);
  return !!birth&&(animal.status==='walking'||!!waveRetreatFact(state,animal,birth));
 }
@@ -1654,7 +1673,7 @@ export function nativeRetreatBudgetAllowed(state,animal){
 function nativeWaveCenterMissRetreat(state,animal){
  if(!['walking','retreating'].includes(animal.status)||!animal.hitApplied||animal.targetId||animal.reservation||
     !nativeShelteredWaveProfile(state)||!state.raid.animals.includes(animal)||
-    state.structures.some(operational)||activeCrops(state.plants).some(crop=>canAttackCrop(state,crop)))return false;
+    state.structures.some(operational)||cropsKeepRaidOpen(state))return false;
  return !!missedCenterSite(state,animal);
 }
 function spentCropLossRetreat(state,animal){
@@ -1671,7 +1690,7 @@ function centerCollapseRetreatWitness(state,animal){
  if(!animal.hitApplied||!animal.attackId||animal.targetId||animal.reservation||animal.hitsRemaining<=0)return false;
  const retreating=animal.status==='retreating';
  if(!retreating&&(state.structures.some(operational)||animal.status!=='walking'||
-   state.biome!=='desierto'&&activeCrops(state.plants).length))return false;
+   state.time<600&&state.biome!=='desierto'&&activeCrops(state.plants).length))return false;
  const hit=state.events.findLast(e=>e.type==='AnimalLogicalHit'&&e.attackId===animal.attackId);
  const center=hit&&state.structures.find(s=>s.id===hit.targetId);
  if(!center||nativeCenterCollapseImpact(state,animal,center,{ruined:retreating&&center.status==='ruined'})!==hit)return false;
@@ -2372,9 +2391,8 @@ export function updateRaid(s,dt,nav) {
         if(a.x!==crop.x||a.z!==crop.z||a.motionPhase!==crop.phase)throw Error('Pending retreat moved before acquisition');
         // A clear path on the terrain can still be occupied by another
         // retreating body. Bound the reservation wait just like path search.
-        const wait=pendingRetreats.get(a);
-        if(wait?.request!==crop.requestSequence)pendingRetreats.set(a,{request:crop.requestSequence,since:s.elapsed});
-        else if(s.elapsed-wait.since>=RETREAT_SEARCH_SECONDS){
+        const wait=expiredReservation(s,a,crop);
+        if(wait){
           nav.intentTaskPlanner.abandonNativeRetreat(a,crop);
           finishUnknownRetreat(s,a,nav,'exit-reservation-timeout',wait.since);
         }
@@ -2404,7 +2422,7 @@ export function updateRaid(s,dt,nav) {
     }
     if(crop){
       const source=nativeCropRouteSubject(s,a,nav.intentTaskPlanner?.nativeRaidFlightMember?.(s,a),crop);
-      if(!source&&a.hitsRemaining===0&&nav.intentTaskPlanner?.stopSpentApproach?.(s,a,crop)){
+      if(!source&&a.hitsRemaining===0&&nav.intentTaskPlanner?.stopWaveApproach?.(s,a,crop)){
         Object.assign(a,{x:crop.x,z:crop.z,heading:crop.yaw,motionPhase:crop.phase});
         release(s,a);publishRetreat(s,a,'budget-exhausted');continue;
       }
@@ -2430,6 +2448,11 @@ export function updateRaid(s,dt,nav) {
         if(!['entering','walking'].includes(a.status))throw Error('Native crop route has another semantic action');
         if(crop.mode===1){
           if(a.x!==crop.x||a.z!==crop.z||(a.motionPhase??0)!==crop.phase)throw Error('Pending crop route moved before acquisition');
+          // A route that never starts must not hold its target past dawn.
+          if(s.time>=600&&expiredReservation(s,a,crop)&&nav.intentTaskPlanner.stopWaveApproach?.(s,a,crop)){
+            release(s,a);
+            publishRetreat(s,a,'waiting-expired-or-stage-blocked');
+          }
         }else{
           a.x=crop.x;a.z=crop.z;a.heading=crop.yaw;a.motionPhase=crop.phase;
           if(!crop.running)a.status='walking';

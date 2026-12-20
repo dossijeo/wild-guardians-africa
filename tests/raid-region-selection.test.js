@@ -3,6 +3,36 @@ import assert from 'node:assert/strict';
 import {targetFor,reachableApproach} from '../src/simulation/raids.js';
 import {raidResidentDemand} from '../src/world/raid-entry-residency.js';
 
+test('a resumed raid skips shielded targets, waits if necessary and can retry after expiry',()=>{
+ const animal={id:'animal-1',species:'warthog',x:10,z:-10,radius:1.1,hitsRemaining:3,status:'entering'};
+ const wall={id:'structure-2',kind:'wall',material:'zarzas',status:'intact',x:0,z:0,yaw:0,hp:80,maxHp:100,cost:10};
+ const other={...wall,id:'structure-3',x:-12};
+ const shield={id:'spell-4',kind:'shield',x:0,z:0,radius:2,remaining:17};
+ const state={plants:[],structures:[wall],spells:[shield],workers:[],elapsed:0,
+  raid:{animals:[animal],reservations:{},waitRevision:0}};
+ const planner={planAttackCrop:()=>({status:'blocked'})};
+ const nav={state,intentTaskPlanner:planner,walkable:()=>true,path:(_,point)=>[point],segmentClear:()=>true};
+ const resume=()=>targetFor(state,animal,nav,false,{actor:1,body:1,revocation:1});
+ const select=()=>targetFor(state,animal,nav);
+ assert.equal(select().shieldId,shield.id,'ordinary targeting still supports a shield edge');
+ assert.equal(resume().unknown,true);
+ state.structures.push(other);
+ assert.equal(resume().target,other);
+ animal.status='waiting';
+ planner.nativeAnimalWaveWait=()=>({bodyId:1});
+ assert.equal(select().target,other);
+ state.structures.pop();
+ assert.equal(select().unknown,true);
+ state.spells=[];
+ assert.equal(select().target,wall);
+ const farm=fixture();
+ farm.state.spells=[{...shield,x:14,z:4,radius:12}];
+ farm.setConnectivity(true);
+ farm.nav.intentTaskPlanner=planner;
+ assert.equal(targetFor(farm.state,farm.animal,farm.nav).unknown,true);
+ assert.equal(farm.routes(),0,'protected crops do not start an unusable route');
+});
+
 function fixture(){
   const animal={id:'animal-1',species:'warthog',x:0,z:0,radius:1.1,hitsRemaining:2,
     status:'waiting',spawn:{x:0,z:0},exit:{x:0,z:-3}};

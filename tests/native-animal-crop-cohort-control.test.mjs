@@ -2324,6 +2324,29 @@ test('a native wave waiter retains its body and publishes only an accepted crop 
       [63,1,event,state.elapsed,37,z,radius,0,0,37,z+3]);
     assert(w.nav_animal_pending_crop_points(64,id,sequence+1)>0);
     assert.equal(w.spatial_body_upsert(1,37.1,z,radius,1,1),0);
+
+    // The pending crop request can yield its stationary body and lease.
+    assert.equal(w.nav_animal_encounter_wave_wait(id,64,1,41,z+3),-2);
+    assert.equal(w.nav_animal_encounter_wave_wait(id,64,2,41,z+3),1);
+    assert.equal(w.nav_animal_crop_state(64),0);
+    assert.equal(w.nav_animal_pending_crop_points(64,id,sequence+1),-1);
+    assert.equal(w.nav_animal_wave_wait(64),1);
+    assert.deepEqual(Array.from(new Float64Array(w.memory.buffer,w.nav_animal_wave_wait_ptr(),11)),
+      [64,2,event,state.elapsed,41,z,radius,0,0,41,z+3]);
+    assert.equal(planner.commitNativeCausalClock().status,'committed');
+
+    // Leave the released crop as the only eligible target for the waiting peer.
+    const reserved=state.plants.filter(p=>p.alive&&Number(p.id.slice(6))!==target)
+      .map(p=>Number(p.id.slice(6)));
+    w.nav_intent_attack_blockers_ptr(0);
+    new Float64Array(w.memory.buffer,w.nav_intent_attack_reserved_targets_ptr(reserved.length),reserved.length).set(reserved);
+    assert.equal(w.nav_animal_plan_wave_wait_crop(63,37,z,radius,1,0,reserved.length,0,center),1);
+    assert.equal(new Float64Array(w.memory.buffer,w.nav_intent_attack_result_ptr(),2)[1],target);
+    assert.equal(w.nav_animal_accept_wave_wait_crop(63,target),1);
+    assert.equal(w.nav_animal_crop_state(63),1);
+    const accepted=new Float64Array(w.memory.buffer,w.nav_animal_crop_state_ptr(),20);
+    assert.deepEqual([accepted[2],accepted[3],accepted[4]],[63,1,target]);
+
   }finally{session.dispose();}
 });
 

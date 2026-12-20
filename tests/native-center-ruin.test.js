@@ -905,6 +905,9 @@ for(const mode of ['Desert','Savanna','introductory Desert','sheltered Desert'])
    const target=createPlant('plant-1000000','platano',86,-3,source.center);
    selecting.plants.push(target);
    assert(!nativeRetreatBudgetAllowed(selecting,candidate));
+   // At dawn the last center is already lost. An untouched crop cannot
+   // keep the animal that delivered the final hit on the field.
+   assert(nativeRetreatBudgetAllowed({...selecting,time:600},candidate));
    candidate.status='retreating';
    assert(nativeAnimalCropPublicationMatches(selecting,matching));
   }
