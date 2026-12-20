@@ -2187,6 +2187,51 @@ test('a waiting wave member can recover without a free target and take another G
  assert(ended);
 });
 
+test('a shield expires while a recovered wave member waits with an inactive rig',{timeout:120000},async t=>{
+ let {submit,client}=await simulationWorker(t,disk('savanna-guardian-wait'));
+ const hitActors=new Set(),hitIds=new Set();
+ let shieldId,expired=false,recovered=false,hitAfterExpiry=false,ended=false,state;
+ for(let i=0;i<80;i++){
+  const result=await submit({...step,steps:i?20:1});
+  state=JSON.parse(result.snapshot);
+  for(const key of result.residency.missing)await submit({kind:'addChunk',key});
+  if(result.events.some(e=>e.type==='RaidEnded')){ended=true;break;}
+  if(!shieldId){
+   const animal=state.raid.animals[0];
+   const overlap=await submit({kind:'castShield',id:'overlap',x:animal.x,z:animal.z});
+   assert.equal(overlap.value,false);
+   assert(!overlap.events.some(e=>e.type==='SpellActivated'));
+   const cast=await submit({kind:'castShield',id:'protect',x:83,z:3});
+   assert.equal(cast.value,true,cast.rejection);
+   assert.equal(cast.events.filter(e=>e.type==='SpellActivated').length,1);
+   shieldId=JSON.parse(cast.snapshot).spells.find(s=>s.kind==='shield').id;
+  }else if(state.spells.some(s=>s.id===shieldId)){
+   assert(!expired);
+   recovered||=state.raid.animals.some(a=>hitActors.has(a.id)&&a.status==='waiting'&&!a.targetId&&!a.magicDown&&!a.recovery);
+  }else expired=true;
+  const attack=chooseGuardianAttack(state,'assist-shield-'+i);
+  if(!attack)continue;
+  const hit=await submit(attack);
+  if(!hit.value)continue;
+  const hits=hit.events.filter(e=>e.type==='GuardianMagicHit'&&e.targetId===attack.targetId);
+  assert.equal(hits.length,1);
+  assert(!hitIds.has(hits[0].id));
+  hitIds.add(hits[0].id);
+  hitActors.add(attack.targetId);
+  hitAfterExpiry||=expired;
+ }
+ assert(recovered&&expired&&hitAfterExpiry&&ended);
+ const cut=await submit({kind:'snapshot',nativeAuthorityCheckpoint:true,physicsCheckpoint:'encoded'});
+ assert.equal(cut.nativeAuthorityCheckpoint?.shieldOwners?.length??0,0);
+ const saved=prepareWorkerCheckpoint(cut,{slotId:state.slotId,policy:{nativeAuthority:true,physics:true},savedAt:1});
+ assert(saved.saved,saved.reason);
+ client.dispose();
+ ({submit,client}=await simulationWorker(t,JSON.stringify(saved.state)));
+ const resumed=JSON.parse((await submit({...step,steps:1})).snapshot);
+ assert(resumed.elapsed>state.elapsed);
+ assert(!resumed.spells.some(s=>s.id===shieldId));
+});
+
 test('two grounded animals do not drop the corridor of a third one during save and reload',{timeout:120000},async t=>{
  let {submit,client}=await simulationWorker(t,disk('gran-rio712-pressure-center-strike'));
  let state=JSON.parse((await submit({kind:'snapshot'})).snapshot);

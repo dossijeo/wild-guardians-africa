@@ -3361,7 +3361,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
       restoringPhysics||physicsInitializing||!physics?.actorIds.length)return false;
    return physics.actorIds.every(id=>{
     const a=game.raid.animals.find(a=>a.id===id);
-    return !!a&&(nativeGuardianImpactCurrent(game,a)||settledGuardianBody(a));
+    if(!a)return false;
+    if(nativeGuardianImpactCurrent(game,a)||settledGuardianBody(a))return true;
+    // A recovered wave member can keep its rig after returning to a native
+    // wait. Other members of the same wave may still be falling.
+    const wait=planner.nativeAnimalWaveWait(game,a),body=nativeBodies.id(id);
+    return !!wait&&body!==undefined&&wait.bodyId===body&&!guardianImpacts.has(a)&&
+      !guardianExits.has(a)&&!physics.hasActorActivity(a);
    });
   }
   const canPrepareShieldWorld=()=>!!nativeBodies&&(civilShieldPhysicsAvailable()||guardianShieldWorldCurrent())&&
