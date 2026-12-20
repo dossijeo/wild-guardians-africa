@@ -7375,15 +7375,19 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
       throw TypeError('Native timed AttackCrops currently requires a walking intention');
     if(!initialized||!state.raid)throw Error('No native raid intention session');
     const finished=nativeFinishedAnimalCrop(state,animal);
-    const paceCenter=state.structures.find(operational);
-    if(finished?.collapsed&&(!paceCenter||!nativeShelteredWaveCenter(state,paceCenter)))return null;
+    let paceCenter=state.structures.find(operational);
+    if(finished?.collapsed&&paceCenter&&!nativeShelteredWaveCenter(state,paceCenter))return null;
     const birth=raidFlight?.animal===animal&&!raidFlight.requestSequence&&nativeRaidFlightMember(state,animal)?raidFlight:null;
     if(birth?.centerAttack)return null;
     const waveBody=animalBirthDraft?.bodies.get(animal);
     const waveWait=!waveBody&&nativeAnimalWaveWait(state,animal);
-    // The waiting-body crop search needs its intact center for approach pacing.
-    // When no crop remains, the raid selector can proceed to the existing retreat.
-    if((waveWait||finished)&&!paceCenter&&!activeCrops(state.plants).some(crop=>canAttackCrop(state,crop)))return null;
+    if((waveWait||finished)&&!paceCenter){
+      if(!activeCrops(state.plants).some(crop=>canAttackCrop(state,crop)))return null;
+      // Preserve the pacing circle used just before the last center fell.
+      const lastHit=state.events.findLast(e=>e.type==='StructureHit'&&e.structureHit?.kind==='center');
+      paceCenter=state.structures.find(s=>s.id===lastHit?.targetId);
+      if(!nativeWaveCenterCollapseImpact(state,paceCenter))return null;
+    }
     const transient=prepareAttackTransients(state,animal,!!(finished||birth||waveWait||interruption||waveBody));
     if(!transient)return null;
     const plan=interruption?wasm.nav_animal_plan_guardian_crop:waveBody?wasm.nav_animal_plan_wave_birth_crop:waveWait?wasm.nav_animal_plan_wave_wait_crop:
@@ -7395,7 +7399,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
         birth?[wasm.nav_intent_session(),birth.birth.workerActor,
         birth.birth.sourceSequence,birth.animalBody,birth.paceCenter,animal.heading??0,animal.motionPhase??0]:
         waveBody?[wasm.nav_intent_session(),animalBirthDraft.event,waveBody,numericId(state.structures[0].id),
-          animal.heading??0,animal.motionPhase??0]:waveWait||finished?[paceCenter?numericId(paceCenter.id):0]:[]));
+          animal.heading??0,animal.motionPhase??0]:waveWait||finished?[numericId(paceCenter.id)]:[]));
     if(status<0)throw Error(`Native crop intention rejected: ${status}`);
     const values=new Float64Array(wasm.memory.buffer,
       wasm.nav_intent_attack_result_ptr(),13);

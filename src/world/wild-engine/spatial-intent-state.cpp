@@ -1564,8 +1564,8 @@ static bool intactAttackSolidWall(const IntentState& s,const Target& target,int 
 static double animalAttackPurpose(const NativeAnimalRouteRequest& request){
  return request.wallBarrier?3.:request.attackGateMechanism?2.:request.attackCenter?1.:0.;
 }
-// An existing crop program owns its original 25 m pacing circle even
-// after the corresponding center loses its polygon. No new lease here.
+// A wave can still pace crop approaches around a fallen center. The
+// lease belongs to the live crop, never to the lost site.
 static bool wavePaceSite(const IntentState& s,uint64_t actor,uint64_t body,const Target& site){
  return site.kind==4&&site.damageKnown&&(liveAnimalWaveBody(s,actor,body)||coldAnimalBodyMatches(s,actor,body))&&
    (site.status==2?site.hp==0:site.active&&(site.status==0||site.status==1));
@@ -7289,7 +7289,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_finished_crop(double actor,double x,dou
     if(finished.center==finished.target&&!lostStrikeCenter(s,finished))return -2;
     if(!integer(paceCenter))return -2;
     const auto site=s.targets.find(uint64_t(paceCenter));
-    if(site==s.targets.end()||!intactAttackCenter(site->second))return -2;
+    if(site==s.targets.end()||!wavePaceSite(s,finished.actor,finished.body,site->second))return -2;
     center=paceCenter;
   }
   const AnimalCropStart start{double(finished.body),center,finished.yaw,finished.phase,false};
@@ -7395,7 +7395,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_wave_wait_crop(double actor,double x,do
   if(timed!=0||!integer(center)||!s.causalClock||nav_animal_wave_wait(actor)!=1||!s.animalBirthBodies.empty())return -2;
   const auto& wait=s.animalWaveWaits.at(uint64_t(actor));
   const auto target=s.targets.find(uint64_t(center));
-  if(x!=wait.x||z!=wait.z||radius!=wait.radius||target==s.targets.end()||!intactAttackCenter(target->second))return -2;
+  if(x!=wait.x||z!=wait.z||radius!=wait.radius||target==s.targets.end()||!wavePaceSite(s,uint64_t(actor),wait.body,target->second))return -2;
   if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return 4;
   const AnimalCropStart start{double(wait.body),center,wait.yaw,wait.phase,true,true};
   return planAttackCrop(actor,x,z,radius,cropsEligible,blockers,reserved,0,&start);

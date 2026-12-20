@@ -10,7 +10,7 @@ import {matchesNativeWaveWait,savedNativeWaveBirth} from '../src/simulation/nati
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {ANIMAL_ACTIONS} from '../src/simulation/animal-actions-data.js';
 import {transact,rational} from '../src/simulation/money.js';
-import {nativeWaveCropReservationRetirement,nativeWaveApproachRetirement,waveCropPaceSite,nativeAnimalCropPublicationMatches,canAttackCrop,planNight,nativeShelteredPressureWave,nativeWaveWaitRetreatWitness,nativeShelteredCropCenterSuccessor,nativeCenterRuinPriorStrikeMatches} from '../src/simulation/raids.js';
+import {nativeWaveCropReservationRetirement,nativeWaveApproachRetirement,waveCropPaceSite,nativeAnimalCropPublicationMatches,canAttackCrop,planNight,nativeShelteredPressureWave,nativeWaveCenterCollapseImpact,nativeRetreatSubject,nativeWaveWaitRetreatWitness,nativeShelteredCropCenterSuccessor,nativeCenterRuinPriorStrikeMatches} from '../src/simulation/raids.js';
 import {waveCropPaceCuts} from '../src/simulation/raid-wave-profile.js';
 import {targetReservationKey} from '../src/simulation/raid-target-reservations.js';
 import {centerSource,centerRuinAnimalOwners,verifiesCenter} from '../src/world/native-center-ruin-source.js';
@@ -958,6 +958,26 @@ test('pressure may assign several bodies of the largest species without changing
  }finally{await run.close();}
 });
 
+test('the last center can fall while a peer keeps a crop lease and another animal leaves',()=>{
+ for(const phase of ['collapsing','ruined']){
+  const state=deserialize(gunzipSync(readFileSync(new URL('./fixtures/pressure-leases-'+phase+'.json.gz',import.meta.url))).toString());
+  // Isolate the last-site rule using the recorded collapse and wave.
+  const [center,other]=state.structures;
+  Object.assign(other,{status:'ruined',hp:0});
+  const leaving=state.raid.animals.find(a=>a.status==='retreating'&&a.hitsRemaining===0);
+  const peer=state.raid.animals.find(a=>a.targetId?.startsWith('plant-')&&state.raid.reservations[a.reservation]===a.id);
+  assert(leaving&&peer);
+  const impact=nativeWaveCenterCollapseImpact(state,center);
+  assert(impact);
+  assert(nativeShelteredPressureWave(state));
+  assert.deepEqual(nativeRetreatSubject(state,leaving),leaving.exit??leaving.spawn);
+  assert.equal(state.raid.reservations[peer.reservation],peer.id);
+  impact.targetId=other.id;
+  assert.equal(nativeWaveCenterCollapseImpact(state,center),null);
+  assert.equal(nativeShelteredPressureWave(state),false);
+ }
+});
+
 // Real saves on either side of the collapse. Replaying a different set of
 // routes must not change the stored lease or spend an attack twice.
 for(const phase of ['collapsing','ruined'])test('crop leases restored with their original site '+phase,async()=>{
@@ -1144,7 +1164,7 @@ test(reversed?'a structural hit outside the journal still counts after a crop an
   for(const p of field.plants)if(!selected.has(p))p.alive=false;
   const shop=await nativeProductionAuthority(field,{chunkKeys,navigationView});
   try{
-   const buy=await shop.command({kind:'placeStructure',id:'second',structure:{kind:'center',x:nearby?83:47,z:nearby?16:-8,yaw:0}});
+   const buy=await shop.command({kind:'placeStructure',id:'second',structure:{kind:'center',x:nearby?83:47,z:nearby?15:-8,yaw:0}});
    assert.equal(buy.value,true,buy.rejection);
    field=deserialize(buy.snapshot);
    assert.equal(Number(field.ledger.entries.second.n),-800);

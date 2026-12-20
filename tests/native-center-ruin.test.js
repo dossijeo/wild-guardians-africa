@@ -908,6 +908,14 @@ for(const mode of ['Desert','Savanna','introductory Desert','sheltered Desert'])
    // At dawn the last center is already lost. An untouched crop cannot
    // keep the animal that delivered the final hit on the field.
    assert(nativeRetreatBudgetAllowed({...selecting,time:600},candidate));
+   // A crop can keep the attacker busy until after the center has become rubble.
+   const late=structuredClone(withoutDeparture),last=late.raid.animals[0];
+   last.status='walking';
+   late.plants.push(target);
+   assert(!nativeRetreatBudgetAllowed(late,last));
+   assert(nativeRetreatBudgetAllowed({...late,time:600},last));
+   late.events=late.events.filter(event=>event.type!=='StructureRuined');
+   assert(!nativeRetreatBudgetAllowed({...late,time:600},last));
    candidate.status='retreating';
    assert(nativeAnimalCropPublicationMatches(selecting,matching));
   }

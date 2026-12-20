@@ -44,7 +44,7 @@ const reservationReconciliation=new WeakMap();
 const successorWait=new WeakMap();
 function confirmCropSuccessor(s,a,nav,successor){
  const request=nav.intentTaskPlanner.nativeAnimalCropState(a.id);
- const subject=nativeCropRouteSubject(s,a,nav.intentTaskPlanner?.nativeRaidFlightMember?.(s,a));
+ const subject=nativeCropRouteSubject(s,a,nav.intentTaskPlanner?.nativeRaidFlightMember?.(s,a),request);
  if(!request||request.mode!==1||request.body!==successor.body||!subject||!nativeCropOwnersMatch(subject,a,request))release(s,a,nav);
 }
 // A completed strike still owns a stationary body. Use the same lease
@@ -1424,12 +1424,6 @@ function waveSpentOrigin(state,animal,before){
  }
  return crops===(animal.agriculturalAttackIds?.length??0)&&lastAttack===animal.attackId&&spent===birth.source.hitsRemaining-animal.hitsRemaining?birth.spawn:null;
 }
-function waveCenterApproach(state,peer,center,impactAt){
- return ['entering','walking'].includes(peer.status)&&peer.targetId===center.id&&
-   peer.reservation===targetReservationKey(center,peer)&&
-   (!operational(center)||state.raid.reservations[peer.reservation]===peer.id)&&
-   !!(waveUnspentOrigin(state,peer)||waveSpentOrigin(state,peer,impactAt));
-}
 function waveRetreatFact(state,animal,spawn){
  if(!spawn||!['retreating','gone'].includes(animal.status)||animal.targetId||animal.reservation)return null;
  return state.events.findLast(event=>event.type==='AnimalRetreating'&&event.targetId===animal.id&&
@@ -1438,13 +1432,6 @@ function waveRetreatFact(state,animal,spawn){
    event.simulationTime>=spawn.simulationTime&&event.simulationTime<=state.elapsed)??null;
 }
 function unspentWaveRetreatFact(state,animal){return waveRetreatFact(state,animal,waveUnspentOrigin(state,animal));}
-function unspentWaveWaitAtSpawn(state,animal){
- if(!['entering','waiting'].includes(animal.status)||animal.targetId||animal.reservation||animal.path||
-    animal.approach||(animal.motionPhase??0)!==0)return false;
- const spawned=waveUnspentOrigin(state,animal)?.raidFacts.actors.find(actor=>actor?.id===animal.id);
- return !!spawned?.spawn&&animal.x===spawned.spawn.x&&animal.z===spawned.spawn.z&&
-   animal.spawn?.x===spawned.spawn.x&&animal.spawn?.z===spawned.spawn.z;
-}
 function waveCenterStrike(state,animal,center){
  if(animal.targetId!==center.id||animal.approachShieldId||animal.hitsRemaining<=0)return null;
  const key=targetReservationKey(center,animal);
@@ -1609,22 +1596,11 @@ function finishedCropAtLastSite(state,animal,before){
 export function nativeWaveCenterCollapseImpact(state,center){
  if(!center||!state.structures.includes(center)||!nativeShelteredWaveProfile(state)||
     !['collapsing','ruined'].includes(center.status))return null;
+ // The hit belongs to the center. Peers can keep a crop lease, finish a
+ // different strike or leave while it falls. Their routes are checked separately.
  for(const animal of state.raid.animals){
-  if(!animal.attackId)continue;
   const hit=nativeCenterCollapseImpact(state,animal,center,{ruined:center.status==='ruined'});
-  if(hit&&state.structures.some(operational))return hit;
-  if(animal.hitApplied&&hit?.attackId===animal.attackId&&
-     nativePressureWaveMembers(state.raid).every(peer=>{
-       if(peer===animal||peer.status==='gone'||peer.hitsRemaining===0)return true;
-       if(waveCenterApproach(state,peer,center,hit.simulationTime)||unspentWaveWaitAtSpawn(state,peer)||
-          waveCenterStrike(state,peer,center)||waveCenterMiss(state,peer,center,hit))return true;
-       const retreat=unspentWaveRetreatFact(state,peer);
-       if(retreat&&!retreat.centerApproachStop)return true;
-       if(peer.targetId||peer.reservation)return false;
-       const stop=nativeWaveApproachRetirement(state,peer);
-       if(stop)return stop.center!==center.id||stop.attackId===hit.attackId&&stop.at===hit.simulationTime;
-       return !!missedCenterSite(state,peer)||finishedCropAtLastSite(state,peer,hit.simulationTime);
-     }))return hit;
+  if(hit)return hit;
  }
  return null;
 }
@@ -1693,7 +1669,7 @@ function centerCollapseRetreatWitness(state,animal){
    state.time<600&&state.biome!=='desierto'&&activeCrops(state.plants).length))return false;
  const hit=state.events.findLast(e=>e.type==='AnimalLogicalHit'&&e.attackId===animal.attackId);
  const center=hit&&state.structures.find(s=>s.id===hit.targetId);
- if(!center||nativeCenterCollapseImpact(state,animal,center,{ruined:retreating&&center.status==='ruined'})!==hit)return false;
+ if(!center||nativeCenterCollapseImpact(state,animal,center,{ruined:center.status==='ruined'})!==hit)return false;
  // Once the raid has decided to leave, later crop or center changes cannot give it a new target.
  return !retreating||state.events.some(event=>event.type==='AnimalRetreating'&&event.targetId===animal.id&&
    event.reason==='no-reachable-unleased-target'&&event.hitsRemaining===animal.hitsRemaining&&event.simulationTime>=hit.simulationTime);
