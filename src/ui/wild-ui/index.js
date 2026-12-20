@@ -1,5 +1,6 @@
 import {WebGPURenderer} from 'three/webgpu';
 import {viewport,controls} from './controls.js';
+import {createJourney} from './journey.js';
 import {createTotem} from './totem.js';
 import {loadingStrip} from './loading.js';
 import {createMenu} from './menu.js';
@@ -21,6 +22,8 @@ export async function mountWildUI({host,assetUrl,selector,settings,actions,signa
  let storage;
  try{storage=window.localStorage;}catch{}
  let background,totem,menu,view,items=[],frame=0,last=0,entered=0,dirty=true,suspended=false,pointer=null,musicOn=true;
+ const journey=createJourney();
+ let needsLayout=true;
  const input=controls({change:()=>{dirty=true;},back:()=>menu.back()});
  const stopped=()=>life.signal.aborted;
  function audio(){
@@ -57,8 +60,10 @@ export async function mountWildUI({host,assetUrl,selector,settings,actions,signa
   items=menu.layout(view);
   input.set(items,focus,transition);
   for(const item of items)if(item.image)picture(item.image);
-  ui.layout(items,view,images,Math.min(2,Math.max(1,view.scale*renderer.getPixelRatio())));
-  if(transition){entered=performance.now();audio();}
+  needsLayout=true;
+  const now=performance.now();
+  journey.go(menu.section,now,menu.style.reduced);
+  if(transition){entered=now;audio();}
   dirty=true;
  }
  function resize(){
@@ -71,17 +76,24 @@ export async function mountWildUI({host,assetUrl,selector,settings,actions,signa
   if(stopped()||suspended||document.hidden||!view)return;
   const moving=!menu.style.reduced;
   if(dirty||moving&&now-last>=1000/32){
-   const dt=Math.min(.09,(now-last)*.001);last=now;dirty=false;
+   last=now;dirty=false;
+   const trip=journey.sample(now);
+   // Keep the outgoing sprites just for their dissolve. Swap layouts while
+   // the scenery is unobstructed, including after an early reversal.
+   if(needsLayout&&!trip.departing){
+    ui.layout(items,view,images,Math.min(2,Math.max(1,view.scale*renderer.getPixelRatio())));
+    needsLayout=false;
+   }
    const state=input.state(),seconds=now*.001;
    const current=items.find(item=>item.id===state.focus);
    const name=[current?.aria??current?.label??'Wild Guardians',current?.detail,current?.adjust?Math.round(current.value*100)+' %':null].filter(Boolean).join(', ');
    if(canvas.getAttribute('aria-label')!==name)canvas.setAttribute('aria-label',name);
-   background.update(menu.style.reduced?0:seconds,view.width,view.height,menu.style);
+   background.update(menu.style.reduced?0:seconds,view.width,view.height,menu.style,trip);
    renderer.render(background.scene,background.camera);
-   totem?.draw(renderer,view,menu.style.reduced?0:seconds,menu.style,menu.screen==='home',state.hover??state.focus,dt);
+   totem.draw(renderer,view,menu.style.reduced?0:seconds,menu.style,trip,state.hover??state.focus);
    renderer.autoClear=false;
    try{renderer.render(background.front,background.camera);}finally{renderer.autoClear=true;}
-   ui.draw(renderer,state,seconds,menu.style,(now-entered)*.001);
+   if(trip.opacity>0)ui.draw(renderer,state,seconds,menu.style,trip.moving?1:(now-entered)*.001,false,trip.opacity);
   }
   frame=requestAnimationFrame(draw);
  }
@@ -94,10 +106,17 @@ export async function mountWildUI({host,assetUrl,selector,settings,actions,signa
   suspended=true;cancelAnimationFrame(frame);audio();
   actions.open(key,()=>{suspended=false;resume();canvas.focus({preventScroll:true});});
  }
+ // A fresh tap can skip a flight, but must never activate an unseen target.
+ function skipFlight(){
+  const trip=journey.sample(performance.now());
+  if(!trip.moving)return false;
+  journey.finish();dirty=true;
+  return trip.departing||trip.opacity<.45;
+ }
  function pointerEvent(e){
   if(!e.isPrimary||suspended||!view||(pointer!==null&&pointer!==e.pointerId))return;
   if(e.type==='pointerdown'){
-   if(e.button!==0)return;
+   if(e.button!==0||skipFlight())return;
    pointer=e.pointerId;canvas.setPointerCapture(pointer);canvas.focus({preventScroll:true});audio();
   }
   if(e.type==='pointerup'&&e.pointerId!==pointer)return;
@@ -109,6 +128,9 @@ export async function mountWildUI({host,assetUrl,selector,settings,actions,signa
  function key(e){
   if(suspended||e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;
   audio();
+  if(e.key!=='Escape'&&!e.repeat&&['Enter',' ','ArrowDown','ArrowUp','ArrowLeft','ArrowRight','Tab','Home','End'].includes(e.key)){
+   if(skipFlight()&&(e.key==='Enter'||e.key===' ')){e.preventDefault();return;}
+  }
   if(e.key.toLowerCase()==='v'&&!e.repeat)menu.zoom();
   else if(e.key.toLowerCase()==='f'&&!e.repeat){
    const result=document.fullscreenElement?document.exitFullscreen?.():host.requestFullscreen?.();

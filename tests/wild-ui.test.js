@@ -6,9 +6,55 @@ import {loadingLayout} from '../src/ui/wild-ui/loading.js';
 import {readFileSync} from 'node:fs';
 import {PerspectiveCamera,Scene} from 'three';
 import {createFireflies} from '../src/ui/wild-ui/fireflies.js';
+import {createJourney} from '../src/ui/wild-ui/journey.js';
+import {frame} from '../src/ui/wild-ui/totem.js';
 
 const selector=JSON.parse(readFileSync(new URL('../public/content/selector.json',import.meta.url)));
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
+
+test('A mid-flight return retraces the current pose, even with late layout updates',()=>{
+ const trip=createJourney();
+ trip.go('continue',100,false);
+ const first=trip.sample(650);
+ assert.ok(first.moving&&first.progress>0&&first.progress<1);
+ assert.equal(first.opacity,0);
+ trip.go('continue',680,false);
+ const midway=trip.sample(950);
+ trip.go(null,950,false);
+ const reversed=trip.sample(950);
+ assert.equal(reversed.progress,midway.progress);
+ assert.equal(reversed.door,'continue');
+ assert.ok(Math.abs(trip.sample(1250).progress-first.progress)<1e-6);
+ assert.equal(trip.sample(1900).progress,0);
+ assert.equal(trip.sample(1900).opacity,1);
+ assert.equal(trip.sample(1900).moving,false);
+});
+
+test('Skipping and reduced motion settle on the selected terrace with a fixed lens',()=>{
+ const view=viewport(1280,800);
+ const camera=new PerspectiveCamera(32,1,.1,120);
+ for(const reduced of [true,false]){
+  const trip=createJourney();
+  frame(camera,view,trip.sample(0));
+  const start=camera.position.clone();
+  let lastHeight=Infinity;
+  for(const section of ['continue','new','options','library','exit']){
+   trip.go(section,0,reduced);
+   if(!reduced)trip.finish();
+   const end=trip.sample(1);
+   assert.equal(end.opacity,1);
+   assert.equal(end.moving,false);
+   frame(camera,view,end);
+   assert.ok(camera.position.z<start.z&&camera.position.y<lastHeight);
+   lastHeight=camera.position.y;
+   assert.equal(camera.fov,32);
+   trip.go(null,2,reduced);
+   if(!reduced)trip.finish();
+   frame(camera,view,trip.sample(3));
+   assert.ok(camera.position.distanceTo(start)<1e-6);
+  }
+ }
+});
 
 test('Sanctuary fireflies move and illuminate in model space, respect settings and release their batch',t=>{
  const original=globalThis.OffscreenCanvas;
@@ -94,8 +140,10 @@ test('Wild UI lays out real selector and menu targets on touch and desktop surfa
    if(id==='options'){click('light');bounds();menu.back();}
    menu.back();assert.equal(menu.screen,'home');
   }
-  click('new');bounds();const biome=selector.biomes.at(-1).id;click(biome);
+  click('new');bounds();assert.equal(menu.section,'new');
+  const biome=selector.biomes.at(-1).id;click(biome);
   click('zoom');bounds();menu.back();click('confirm');bounds();
+  assert.equal(menu.section,'new');
   const culture=selector.cultures.at(-1).id;click(culture);click('confirm');
   assert.deepEqual(history,['prepare','cancel','prepare',{biome,culture}]);
   assert.deepEqual(JSON.parse(storage.get('wildguardians.newGameMenu.v2')),{biomeId:biome,cultureId:culture});

@@ -32,7 +32,7 @@ export function createFireflies(scene){
  const lights=Array.from({length:4},(_,i)=>new PointLight(palette[i],0,4.2,1.65));
  scene.add(swarm,...lights);
  const position=new Vector3(),size=new Vector3(),matrix=new Matrix4(),tint=new Color();
- function update(camera,time,style){
+ function update(camera,time,style,arc=0,door){
   const t=style.reduced?0:time;
   const power=style.fireflies?style.firePower:0;
   swarm.visible=power>0;
@@ -49,6 +49,12 @@ export function createFireflies(scene){
    const radius=hero?1.85-y*.083:3.85-y*.22;
    const x=radius*Math.sin(phase+t*(hero ? .47:.22))+.3*Math.cos(t*.55+phase);
    position.set(x,y,edge+.84+.48*Math.sin(phase+t*.72));
+   if(i===0&&arc>0){
+    // One of the existing lights accompanies the flight.
+    position.x+=(door[0]+Math.sin(t*2)*.82-position.x)*arc;
+    position.y+=(door[1]+.3+Math.cos(t*2)*.42-position.y)*arc;
+    position.z+=(door[2]+1.6-position.z)*arc;
+   }
    const pulse=.5+.5*Math.sin(phase+t*(1.9+i%4*.24));
    const strength=.23+.77*pulse*pulse;
    const diameter=(hero ? .69:.34+.14*(i%3))*(.77+.32*pulse);

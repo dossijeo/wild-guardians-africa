@@ -31,12 +31,23 @@ export async function createSanctuary({renderer,assetUrl,signal}={}){
  const veil=new DataTexture(veilData,64,64,RGBAFormat,UnsignedByteType);
  veil.colorSpace=SRGBColorSpace;veil.magFilter=LinearFilter;veil.needsUpdate=true;
  const shade=plate(veil,2);front.add(shade);
- function update(seconds,width,height,style={}){
+ function update(seconds,width,height,style={},trip={}){
   if(disposed)return;if(!Number.isFinite(seconds)||!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0)throw TypeError('Invalid sanctuary viewport');
   background.material.color.setScalar(.76+(style.sun??.24));
   const aspect=width/height;camera.left=-aspect;camera.right=aspect;camera.top=1;camera.bottom=-1;camera.updateProjectionMatrix();
-  for(const [mesh,image,overscan] of [[background,images[0],1.035],[foreground,images[1],1.05]]){const imageAspect=image.width/image.height,scale=Math.max(2,2*aspect/imageAspect)*overscan;mesh.scale.set(scale*imageAspect,scale,1)}
-  background.position.x=Math.sin(seconds*.08)*.012;foreground.position.x=Math.sin(seconds*.11+.8)*.018;foreground.position.y=Math.sin(seconds*.09)*.008;shade.scale.set(2*aspect,2,1);
+  const {progress=0,sway=0}=trip;
+  // The valley is almost at infinity. The children pass close to the eye
+  // and leave the frame before the camera reaches the terrace.
+  function layer(mesh,image,zoom,dx,dy){
+   const ratio=image.width/image.height;
+   const cover=Math.max(2,2*aspect/ratio)*zoom;
+   mesh.scale.set(cover*ratio,cover,1);
+   mesh.position.set(dx*aspect,dy,0);
+  }
+  layer(background,images[0],1.035+.14*progress,Math.sin(seconds*.08)*.012+sway*.018,-progress*.045);
+  layer(foreground,images[1],1.05+3.5*progress,Math.sin(seconds*.11+.8)*.018-sway*.32,
+   Math.sin(seconds*.09)*.008-progress*.55);
+  shade.scale.set(2*aspect,2,1);
  }
  function dispose(){if(disposed)return;disposed=true;scene.clear();front.clear();geometry.dispose();for(const mesh of [background,foreground,shade])mesh.material.dispose();veil.dispose();for(const texture of textures)texture.dispose();for(const image of images)image.close()}
  update(0,16,9);return {scene,front,camera,update,dispose};

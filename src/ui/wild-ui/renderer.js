@@ -39,7 +39,7 @@ export function createWildRenderer({surface=(w,h)=>new OffscreenCanvas(w,h)}={})
   for(const {mesh} of sprites.values())remove(mesh);
   sprites=next;
  }
- function draw(renderer,state,seconds,style,age,clearFrame=false){
+ function draw(renderer,state,seconds,style,age,clearFrame=false,opacity=1){
   const intro=style.reduced?1:1-Math.pow(Math.max(0,1-age/.26),3);
   for(const {mesh,item} of sprites.values()){
    const focused=item.action&&item.id===(state.hover??state.focus);
@@ -55,7 +55,7 @@ export function createWildRenderer({surface=(w,h)=>new OffscreenCanvas(w,h)}={})
     else w*=item.value;
     mesh.visible=w>0;
    }
-   mesh.material.opacity=(item.disabled ? .5 : 1)*intro;
+   mesh.material.opacity=(item.disabled ? .5 : 1)*intro*opacity;
    mesh.material.color.setScalar(focused?1.32+.25*style.glow:item.action&&!item.primary ? .86 : 1);
    mesh.scale.set(w*scale,h*scale,1);
    mesh.position.set(x+w/2,height-y-h/2-(1-intro)*14,0);

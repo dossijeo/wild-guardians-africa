@@ -8,16 +8,24 @@ const doors={
  continue:[.091,8.567,-1.746],new:[.14,7.02,1.09],options:[.162,4.866,1.646],
  library:[.154,2.996,1.176],exit:[.085,1.015,1.127]
 };
-function frame(camera,{width,height,portrait},travel=0,door=doors.new,sway=0){
+export function frame(camera,{width,height,portrait},trip={},drift=0){
+ const {progress:t=0,sway=0,arc=0}=trip;
+ const door=doors[trip.door]??doors.new;
  const distance=10/(2*Math.tan(16*Math.PI/180)*Math.min(.652,width/height*1.03));
- const z=distance*(1-travel*.53);
- const y=4.85+(door[1]-4.85)*travel;
+ const end=portrait?11.8:10.2;
+ const y=4.85+(door[1]-4.85)*t;
+ // Fixed field of view. Approach the chosen terrace on a shallow arc,
+ // with the eye travelling farther sideways than the gaze.
  camera.aspect=width/height;
- camera.position.set(z*(.014+sway),y+z*.115,z);
- camera.lookAt(0,y,0);
+ camera.position.set(
+  distance*(.014+drift)*(1-t)+(door[0]+.72)*t+sway,
+  y+distance*.115*(1-t)+.65*t+.38*arc,
+  distance*(1-t)+(door[2]+end)*t+.68*arc
+ );
+ camera.lookAt(door[0]*t+sway*.18,y,door[2]*t);
  camera.updateProjectionMatrix();
- camera.projectionMatrix.elements[8]=(portrait ? .23 : .035)*(1-travel);
- camera.projectionMatrix.elements[9]=.115*(1-travel);
+ camera.projectionMatrix.elements[8]=(portrait ? .23 : .035)*(1-t);
+ camera.projectionMatrix.elements[9]=.115*(1-t);
  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
  camera.updateMatrixWorld();
 }
@@ -98,22 +106,19 @@ export async function createTotem(url,signal){
  const ambient=new HemisphereLight(0xc2cdff,0xf5ae7f,.28);
  scene.add(model,ambient,sun,sun.target,fill,lamp,fire);
  const fireflies=createFireflies(scene);
- let door=doors.new,travel=0;
- function draw(renderer,view,seconds,style,home,focus,dt){
-  if(home&&doors[focus])door=doors[focus];
-  const target=home?0:1;
-  travel=style.reduced?target:travel+(target-travel)*(1-Math.exp(-dt*6));
-  frame(camera,view,travel,door,style.reduced?0:Math.sin(seconds*.5)*.021);
+ function draw(renderer,view,seconds,style,trip,focus){
+  const door=doors[trip.moving||trip.progress?trip.door:focus]??doors.new;
+  frame(camera,view,trip,style.reduced?0:Math.sin(seconds*.5)*.021);
   lamp.position.set(door[0],door[1],door[2]+2);
   lamp.intensity=style.glow*(16+Math.sin(seconds*2)*2);
   lamp.color.set(door===doors.new?0xb4ff46:0xffac29);
   sun.intensity=2.2+style.sun*5;
   fill.intensity=.20+style.sun*.55;
-  fireflies.update(camera,seconds,style);
+  fireflies.update(camera,seconds,style,trip.arc,door);
   for(const {anchor,light} of lights){
    const active=anchor===door;
    light.scale.setScalar(active?2.45:1.75);
-   light.material.opacity=style.glow*(active ? .58+.08*Math.sin(seconds*2.7):.32)*(1-travel);
+   light.material.opacity=style.glow*(active ? .58+.08*Math.sin(seconds*2.7):.32)*(1-trip.progress);
   }
   const clear=renderer.autoClear;
   try{renderer.autoClear=false;renderer.render(scene,camera);}

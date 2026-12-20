@@ -18,7 +18,7 @@ export function createMenu({selector,settings,storage,actions,language,refresh,n
  const previous=read(storage,choiceKey);
  let biome=selector.biomes.find(b=>b.id===(previous.biomeId??read(storage,'wildguardians.biomeMenu.v1').selected))??selector.biomes[0];
  let culture=selector.cultures.find(c=>c.id===previous.cultureId)??selector.cultures[0];
- let screen='home',page=0,slots=[],busy=false,error=false,selected=null,arm=0,music=true,disposed=false,version=0;
+ let screen='home',section=null,page=0,slots=[],busy=false,error=false,selected=null,arm=0,music=true,disposed=false,version=0;
  const t=source=>language.translate(source),en=()=>language.getLanguage()==='en';
  const say=(es,english)=>en()?english:es;
  const go=(next,focus)=>{version++;screen=next;error=false;refresh(focus,true);};
@@ -37,7 +37,8 @@ export function createMenu({selector,settings,storage,actions,language,refresh,n
   if(screen==='light'){go('options','light');return;}
   if(screen==='continue'||screen==='biome')actions.cancel();
   busy=false;
-  go('home',screen==='biome'?'new':screen);
+  const focus=section??screen;
+  section=null;go('home',focus);
  }
  async function list(remove){
   if(remove&&(busy||now()<arm))return;
@@ -61,6 +62,7 @@ export function createMenu({selector,settings,storage,actions,language,refresh,n
   go('busy');actions.start(detail);
  }
  function open(id){
+  section=id;
   if(id==='continue'||id==='new')actions.prepare();
   if(id==='continue'){slots=[];page=0;go(id);void list(false);}
   else if(id==='new')go('biome',biome.id);
@@ -185,5 +187,5 @@ export function createMenu({selector,settings,storage,actions,language,refresh,n
   }
   return items;
  }
- return {layout,back,zoom,style,get screen(){return screen;},dispose(){disposed=true;version++;}};
+ return {layout,back,zoom,style,get section(){return section;},get screen(){return screen;},dispose(){disposed=true;version++;}};
 }
