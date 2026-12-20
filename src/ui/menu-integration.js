@@ -18,6 +18,38 @@ startMenuMusic=async function(...args){
  if(cinematicGalleryTrigger){menuMusic.pause();return false;}
  return started;
 };
+function confirmSaveDeletion(button){
+ if($('#save-delete-confirm'))return;
+ const slotId=button.dataset.productionDelete,card=button.closest('.savecard');
+ const english=window.WildGuardiansLanguage?.getLanguage?.()==='en';
+ const dialog=document.createElement('dialog');
+ dialog.id='save-delete-confirm';
+ dialog.setAttribute('aria-labelledby','save-delete-title');
+ dialog.setAttribute('aria-describedby','save-delete-detail save-delete-warning');
+ dialog.style.cssText='max-width:min(32rem,85vw);padding:1.5rem;background:#28342b;color:#fff4d8;border:2px solid #d6b97a;border-radius:12px;box-shadow:0 12px 45px #0009';
+ dialog.innerHTML=`<form method="dialog">
+  <h2 id="save-delete-title">${english?'Delete saved game?':'¿Eliminar partida?'}</h2>
+  <p id="save-delete-detail"></p>
+  <p id="save-delete-warning">${english?'This cannot be undone.':'Esta acción no se puede deshacer.'}</p>
+  <button class="secondary" value="cancel" autofocus>${english?'Cancel':'Cancelar'}</button>
+  <button class="secondary" value="delete" disabled>${english?'Delete saved game':'Eliminar partida'}</button>
+ </form>`;
+ dialog.querySelector('#save-delete-detail').textContent=
+  [card.querySelector('strong').textContent,card.querySelector('span').textContent].join(' · ');
+ // Keep the panel's Escape and Tab handlers out of the modal.
+ dialog.addEventListener('keydown',event=>event.stopPropagation());
+ $('#panel').append(dialog);
+ dialog.showModal();
+ // A second tap at the original position must not confirm deletion.
+ const arm=setTimeout(()=>{dialog.querySelector('[value="delete"]').disabled=false;},400);
+ dialog.addEventListener('close',()=>{
+  clearTimeout(arm);
+  dialog.remove();
+  if(!button.isConnected||button.dataset.productionDelete!==slotId)return;
+  button.focus({preventScroll:true});
+  if(dialog.returnValue==='delete')sendProduction('delete-slot',{slotId:button.dataset.productionDelete});
+ },{once:true});
+}
 function openProductionCinematics(trigger){
  if(cinematicGalleryTrigger)return;
  cinematicGalleryTrigger=trigger;
@@ -108,7 +140,7 @@ window.addEventListener('message',event=>{
   if(event.data.slots&&$('#production-saves')){
    $('#production-saves').innerHTML=event.data.slots.length?event.data.slots.map(slot=>`<div class="savecard"><strong>${esc(slot.cultureName)}</strong><span>Día ${slot.day} · ${esc(slot.biomeName)} · ${esc(slot.money)} monedas</span><button class="secondary" data-production-save="${esc(slot.slotId)}">Continuar →</button><button class="secondary" data-production-delete="${esc(slot.slotId)}">Eliminar partida</button></div>`).join(''):'<p class="lede">Todavía no hay poblados guardados.</p>';
    $$('[data-production-save]').forEach(button=>button.onclick=()=>sendProduction('load-slot',{slotId:button.dataset.productionSave}));
-   $$('[data-production-delete]').forEach(button=>button.onclick=()=>sendProduction('delete-slot',{slotId:button.dataset.productionDelete}));
+   $$('[data-production-delete]').forEach(button=>button.onclick=()=>confirmSaveDeletion(button));
   }
   if(event.data.settings&&$('#production-sfx')){const settings=event.data.settings;$('#production-sfx').value=settings.sfx;$('#production-music').value=settings.music;$('#production-quality').value=settings.quality;$('#production-resolution').value=settings.resolution??'profile';}
  }
