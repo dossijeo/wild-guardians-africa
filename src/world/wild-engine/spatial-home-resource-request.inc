@@ -28,10 +28,13 @@ int nav_intent_worker_inactive(double actor);
 // Restore the intent to seek refuge. Its body and a safe corridor are
 // admitted by the same transaction used for a live interrupted return.
 EMSCRIPTEN_KEEPALIVE int nav_intent_restore_return_flight(double actor,double event,double village,double homeX,double homeZ,
-    double yaw,double run,double walk,double carry,double remaining){
+    double yaw,double run,double walk,double carry,double remaining,int incapacitated){
  if(!integer(event))return -1;
  const int result=restoreNativeHomeRequest(actor,village,homeX,homeZ,yaw,run,walk,carry,remaining,uint64_t(event));
- if(result==1)state().activeIntents.at(uint64_t(actor)).homeRequest->independentFlight=true;
+ if(result==1){
+  auto& request=state().activeIntents.at(uint64_t(actor)).homeRequest;
+  request->independentFlight=true;request->incapacitated=incapacitated!=0;
+ }
  return result;
 }
 static bool homeFlightRoster(const IntentState& s,uint64_t actor){
@@ -79,7 +82,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE int nav_intent_restore_recovered_flight_home(dou
 }
 static bool snapshotHomeRequest(IntentState& s,const NativeHomeResourceRequest* r){
  s.homeRequestResult.fill(0);if(!r||!r->body||r->session!=s.session)return false;
- s.homeRequestResult={r->recoveryHit?3.:r->raidSpawnSequence?2.:1.,double(r->actor),double(r->session),double(r->sequence),r->at,double(r->village),r->homeX,r->homeZ,r->x,r->z,r->yaw,r->runPhase,r->walkPhase,r->carryPhase,r->runRemaining,double(r->profile),double(r->body),r->radius,double(r->bodyFlags)};return true;
+ s.homeRequestResult={r->recoveryHit?3.:r->raidSpawnSequence?2.:1.,double(r->actor),double(r->session),double(r->sequence),r->at,double(r->village),r->homeX,r->homeZ,r->x,r->z,r->yaw,r->runPhase,r->walkPhase,r->carryPhase,r->runRemaining,double(r->profile),double(r->body),r->radius,double(r->bodyFlags),double(r->independentFlight&&r->incapacitated)};return true;
 }
 static int declareEncounterHome(IntentState& s,const RestoredEncounterWorker& source,
     uint64_t village,double homeX,double homeZ,int profile,double exitRemaining,std::vector<float> path={},uint64_t spawn=0,bool incapacitated=false){
@@ -645,14 +648,6 @@ extern "C" EMSCRIPTEN_KEEPALIVE double nav_home_flight_recovery_event(double act
  const auto& intent=s.activeIntents.at(uint64_t(actor));
  const auto& request=intent.homeRequest?intent.homeRequest:s.routeSlots[intent.slot].homeBinding->requestSource;
  return request?double(request->flightRecoveryHit):0;
-}
-extern "C" EMSCRIPTEN_KEEPALIVE int nav_home_wave_recovered(double actor,double ticket){
- if(nav_home_request_snapshot(actor,ticket)!=1)return 0;
- const auto& s=state();
- if(ticket){const auto& q=s.barrierProposal.home->homeRequestSource;return q&&q->waveRecoveredFlight&&q->incapacitated&&q->flightRecoveryHit?1:0;}
- const auto& intent=s.activeIntents.at(uint64_t(actor));
- const auto& q=intent.homeRequest?intent.homeRequest:s.routeSlots[intent.slot].homeBinding->requestSource;
- return q&&q->waveRecoveredFlight&&q->incapacitated&&q->flightRecoveryHit?1:0;
 }
 EMSCRIPTEN_KEEPALIVE double nav_home_recovery_exit(double actor,double ticket){
  if(nav_home_request_snapshot(actor,ticket)!=1)return -1;

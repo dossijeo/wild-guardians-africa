@@ -1,5 +1,4 @@
 import bank from '../../content/manifests/worker-recovery.json' with {type:'json'};
-import {pressureWaveBirth} from './raid-wave-profile.js';
 export const WORKER_RECOVERY=bank.profiles;
 export const RECOVERY_EXIT_SECONDS=.24;
 export const workerRecoveryExitRemaining=(age,initial=RECOVERY_EXIT_SECONDS)=>Math.max(0,initial-age);
@@ -13,14 +12,6 @@ export function woundedHomeSourceCurrent(state,worker,{recoveryHit,requestedAt,r
 }
 
 export function flightRecoveryHomeCurrent(state,worker,request,age){
- const waveHit=request.waveRecoveredFlight&&state.events?.find(event=>event.id==='event-'+request.flightRecoveryHit&&event.type==='WorkerIncapacitated'&&event.targetId===worker?.id);
- if(waveHit&&state.raid?.animals.some(a=>a.id===waveHit.animalId)&&waveHit.simulationTime<=request.requestedAt){
-  return age>=0&&worker?.status==='incapacitated'&&worker.incapacitated&&worker.hits===2&&!worker.recovery&&!worker.fallRemaining&&
-   worker.recoveryExitRemaining===workerRecoveryExitRemaining(age,request.recoveryExit)&&
-   (state.events.some(event=>event.id==='event-'+request.raidSpawnSequence&&['RaidSpawned','RaidWaveSpawned'].includes(event.type)&&event.raidFacts?.id===state.raid.id)||
-    pressureWaveBirth(state)?.sequence===request.raidSpawnSequence);
- }
-
  const {flightRecoveryHit,raidSpawnSequence,requestedAt,recoveryExit}=request;
  return !!flightRecoveryHit&&age>=0&&state.raid?.daytime&&
   (!worker?.incapacitated||state.events.some(event=>event.type==='WorkerIncapacitated'&&
@@ -61,7 +52,7 @@ function blockedRootTravel(worker,nav,{dx,dz},from,to){
 
 // Predict the next phase and final body position using confirmed terrain.
 // A terrain query that throws leaves the current phase available for retry.
-export function prepareWorkerRecovery(worker,dt,nav){
+export function prepareWorkerRecovery(worker,dt,nav,stationary=false){
  if(!(dt>=0&&Number.isFinite(dt)))throw Error('Invalid worker recovery step');
  const exit=worker.recoveryExitRemaining>0?Math.max(0,worker.recoveryExitRemaining-dt):null;
  if(!(worker.fallRemaining>0)&&!worker.recovery&&exit===null)return null;
@@ -74,7 +65,7 @@ export function prepareWorkerRecovery(worker,dt,nav){
   const spec=WORKER_RECOVERY[worker.profile];
   if(!spec)throw Error('Missing worker recovery profile');
   offset=rootOffset(spec,fall.heading);
-  const fraction=blockedRootTravel(worker,nav,offset,0,1)??1;
+  const fraction=stationary?0:blockedRootTravel(worker,nav,offset,0,1)??1;
   recovery={elapsed:0,duration:spec.duration,heading:fall.heading,
    dx:offset.dx*fraction,dz:offset.dz*fraction,fraction};
  }else if(recovery)recovery={...recovery};
@@ -123,6 +114,6 @@ export function applyWorkerRecovery(worker,prepared){
  return true;
 }
 
-export function advanceWorkerRecovery(worker,dt,nav){
- return applyWorkerRecovery(worker,prepareWorkerRecovery(worker,dt,nav));
+export function advanceWorkerRecovery(worker,dt,nav,stationary=false){
+ return applyWorkerRecovery(worker,prepareWorkerRecovery(worker,dt,nav,stationary));
 }

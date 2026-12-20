@@ -19,7 +19,7 @@ import {copyNativeShieldWorld,nativeShieldWorldKind,sameNativeShieldWorld,shield
 import {fixedBarrierOwnerMatches,solidWallRuinMatches,spatialStructureBarriers} from './spatial-wall-bridge.js';
 import {spatialShieldFootprint} from './spatial-shield-mirror.js';
 import {hasRaidFootprint} from '../../simulation/raid-wave-profile.js';
-import {nativeCarryRaid,shiftReturnEvent,nativeGateFlightLayout,nativeFarmFlightUsesBirthCut,nativeDamagedGatePresentation,nativeGateCenterSuccessor,nativeGateCollapseSuccessor,canAttackCrop,nativeCenterAttackCohort,nativeCenterAttackSite,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeShelteredCenterActor,nativeShelteredNightCenterTarget,returningFromShift,markWaveWorkerFall,markWaveWorkerSheltered,nativeShelteredSingleCenterNight,nativeShelteredCropRaid,nativeShelteredPressureWave,nativeRuinedPressureWave,nativeShelteredWaveCenter,nativeShelteredCropCenterSuccessor,nativeDesertShelteredCenterRaid,nativeCropRouteSubject,nativeCropCohortCurrent,nativeRetreatBudgetAllowed,nativeRetreatSubject,nativeWaveWaitRetreatWitness,reachableApproach,raidTarget,previewRaidStrike,projectAcquiredRaidStrike,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredCarryCrop,savedMovingHomeFlightRetreat,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateCenterApproachSubject,shelteredGateRetreatSubject} from '../../simulation/raids.js';
+import {nativeCarryRaid,shiftReturnEvent,nativeGateFlightLayout,nativeFarmFlightUsesBirthCut,nativeDamagedGatePresentation,nativeGateCenterSuccessor,nativeGateCollapseSuccessor,canAttackCrop,nativeCenterAttackCohort,nativeCenterAttackSite,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeShelteredCenterActor,nativeShelteredNightCenterTarget,returningFromShift,nativeShelteredSingleCenterNight,nativeShelteredCropRaid,nativeShelteredPressureWave,nativeRuinedPressureWave,nativeShelteredWaveCenter,nativeShelteredCropCenterSuccessor,nativeDesertShelteredCenterRaid,nativeCropRouteSubject,nativeCropCohortCurrent,nativeRetreatBudgetAllowed,nativeRetreatSubject,nativeWaveWaitRetreatWitness,reachableApproach,raidTarget,previewRaidStrike,projectAcquiredRaidStrike,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredCarryCrop,savedMovingHomeFlightRetreat,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateCenterApproachSubject,shelteredGateRetreatSubject} from '../../simulation/raids.js';
 import {nativeShelterWitness,nativeNeighborStrikeAfterSolidWall,nativePalisadeApproachAfterSolidWall,nativePalisadeGateImpact,nativePalisadeTerminalGate,nativeShelteredPalisadeBirthTarget,nativeShelteredPalisadeRaid,nativeWaveBarrierPurpose,nativeShelteredSolidWallTarget,nativeShelteredSolidWallCollapseHit,raidApproachSamples} from '../../simulation/raids.js';
 import {nativeCropOwnersMatch,nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativePressureWaveMembers,nativeWaveCenterCollapseImpact,nativeWaveCollapseHits,nativeProtectedCropCheckpoint} from '../../simulation/raids.js';
 import {expiredShieldStrikeSubject} from '../../simulation/expired-shield-strike-checkpoint.js';
@@ -146,17 +146,14 @@ const taskTargetLookup=state=>{
     id.startsWith('crate-')?crate(id):structure(id);
 };
 
-function nativeShieldStopHeadingMatches(actual,expected){
-  return Number.isFinite(actual)&&Number.isFinite(expected)&&
-    Math.abs(actual-expected)<=8*Number.EPSILON*Math.max(1,Math.abs(actual),Math.abs(expected));
-}
 export function applyNativeShieldCropStop(animal,p){
-  if(animal.targetId!=='plant-'+p.targetId||animal.x!==p.x||animal.z!==p.z||animal.motionPhase!==p.phase||!nativeShieldStopHeadingMatches(animal.heading,p.yaw))
+  if(animal.targetId!=='plant-'+p.targetId||![p.x,p.z,p.yaw,p.phase].every(Number.isFinite)||
+     !(Math.hypot(animal.x-p.x,animal.z-p.z)<=.01))
     throw Error('Native Shield stop Game source changed');
-  animal.heading=p.yaw;animal.path=null;
+  Object.assign(animal,{x:p.x,z:p.z,heading:p.yaw,motionPhase:p.phase,path:null});
 }
-function inactiveHomeEntry(state,worker,legacyCropHome=false,woundedHome=false){
-  if(!worker||worker.status!=='home'||worker.taskId||worker.crateId||worker.nativeRouteAdmission!==undefined||worker.nativeTaskAction!==undefined||worker.nativeDelivery!==undefined||worker.path?.length||worker.incapacitated&&!(woundedHome&&worker.hits===2)||worker.recovery||worker.recoveryExitRemaining||worker.fallRemaining>0||worker.raidReturn||worker.running!==false||worker.gateWaiting!==false&&!(legacyCropHome&&worker.gateWaiting===undefined))return null;
+function inactiveHomeEntry(state,worker,legacyCropHome=false){
+  if(!worker||worker.status!=='home'||worker.taskId||worker.crateId||worker.nativeRouteAdmission!==undefined||worker.nativeTaskAction!==undefined||worker.nativeDelivery!==undefined||worker.path?.length||worker.incapacitated&&worker.hits!==2||worker.recovery||worker.recoveryExitRemaining||worker.fallRemaining>0||worker.raidReturn||worker.running!==false||worker.gateWaiting!==false&&!(legacyCropHome&&worker.gateWaiting===undefined))return null;
   const village=state.villages.find(v=>v.id===worker.villageId),entry=village?.entry??village;
   return entry&&Number.isFinite(entry.x)&&Number.isFinite(entry.z)&&worker.x===entry.x&&worker.z===entry.z?entry:null;
 }
@@ -201,7 +198,7 @@ function normalizeNativeIntentRestoration(state,wasm){
     // An acquired Home can save while waiting on the leaf. Cold admission
     // keeps the pose and opening and recomputes the wait for its new route.
     const validGateWait=worker.nativeRouteAdmission==='native-home'?typeof worker.gateWaiting==='boolean':worker.gateWaiting===false;
-    if(!home||!numericId(village.id)||worker.status!=='returning'&&!returningFromShift(state,worker)||worker.taskId||worker.crateId||state.tasks.some(t=>t.workerId===worker.id)||worker.nativeTaskAction!==undefined||worker.nativeDelivery!==undefined||worker.path!==null||worker.incapacitated||worker.recovery||worker.recoveryExitRemaining||worker.fallRemaining||worker.raidReturn||worker.running!==false||!validGateWait||!['x','z'].every(k=>Number.isFinite(home[k])&&Math.abs(home[k])<2147483000&&Math.abs(worker[k])<2147483000)||!['x','z','heading','runPhase','walkPhase','carryPhase','runRemaining'].every(k=>Number.isFinite(worker[k])&&Number.isFinite(Math.fround(worker[k])))||['runPhase','walkPhase','carryPhase','runRemaining'].some(k=>worker[k]<0))throw Error('Invalid native Home restoration state');
+    if(!home||!numericId(village.id)||(worker.status==='returning'?worker.incapacitated||worker.recovery||worker.fallRemaining:!returningFromShift(state,worker))||worker.taskId||worker.crateId||state.tasks.some(t=>t.workerId===worker.id)||worker.nativeTaskAction!==undefined||worker.nativeDelivery!==undefined||worker.path!==null||worker.recoveryExitRemaining||worker.raidReturn||worker.running!==false||!validGateWait||!['x','z'].every(k=>Number.isFinite(home[k])&&Math.abs(home[k])<2147483000&&Math.abs(worker[k])<2147483000)||!['x','z','heading','runPhase','walkPhase','carryPhase','runRemaining'].every(k=>Number.isFinite(worker[k])&&Number.isFinite(Math.fround(worker[k])))||['runPhase','walkPhase','carryPhase','runRemaining'].some(k=>worker[k]<0))throw Error('Invalid native Home restoration state');
     return worker;
   });
   const deliveries=state.workers.filter(w=>w.nativeRouteAdmission==='native-delivery'||w.nativeDelivery!==undefined);
@@ -425,7 +422,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
         !!(nativeShelteredPressureWave(state)||nativeCropRouteSubject(state,state.raid.animals[0])||
           wasm.nav_animal_restore_retreat_request&&nativeRetreatSubject(state,state.raid.animals[0]));
       if(wasm.spatial_body_count()===0)for(const worker of workers){
-        const entry=inactiveHomeEntry(state,worker,legacyCropHomes,qualifyRaidEncounter);if(!entry)continue;
+        const entry=inactiveHomeEntry(state,worker,legacyCropHomes);if(!entry)continue;
         if(wasm.nav_home_inactive_restore_version?.()!==1)throw Error('Rebuild native inactive Home restoration');
         if(wasm.nav_intent_restore_home_inactive(numericId(worker.id),entry.x,entry.z)!==1)throw Error('Native inactive Home declaration rejected');
       }
@@ -435,7 +432,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
         return sequence;
       };
       if(restoreReturns)for(const worker of workers){
-        if(!inactiveHomeEntry(state,worker)||contractExpired(worker,state)||state.time>=(profileEnd.get(worker.profile)??0))continue;
+        if(worker.incapacitated||!inactiveHomeEntry(state,worker)||contractExpired(worker,state)||state.time>=(profileEnd.get(worker.profile)??0))continue;
         const p=refugeWorkerPose(worker),actorId=numericId(worker.id);
         const retiredSequence=restoreRefugePose(actorId,p);
         shelteredReturns.set(worker,{worker,raid:state.raid,contractDay:worker.contractDay,centerId:worker.centerId,villageId:worker.villageId,
@@ -1770,11 +1767,6 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     return animal.id;
   }
   function encounterRecoveryCurrent(state,w){
-    const wave=waveWorkerFalls.get(w?.id);
-    if(wave&&!wave.finished&&state===owningState&&state.raid===wave.raid&&w.status==='incapacitated'&&w.incapacitated&&w.hits===2&&(w.fallRemaining>0||w.recovery)){
-      const q=wave.request;return wave.ready?wasm.nav_wave_home_fall_current(wasm.nav_intent_session(),q.raidSpawnSequence,q.actorId,q.bodyId,wave.hit)===1:
-        state.elapsed===wave.at&&sameNativeHomeRequestReference(nativeHomeRequestReference(w.id),q);
-    }
     if((w.fallRemaining>0||w.recovery)&&farmBirthWorkerFor?.(state,state.raid?.animals[0],{includeGetUp:true})===w)return true;
     const fallen=w.incapacitated?w.status==='incapacitated'&&w.hits===2:w.status==='fleeing'&&w.hits===1;
     if(state!==owningState||!fallen||!(w.fallRemaining>0||w.recovery))return false;
@@ -1788,15 +1780,6 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
       w.x===encounterImpact.result.x&&w.z===encounterImpact.result.z&&wasm.nav_home_encounter_impact_current(encounterImpact.worker,encounterImpact.animal,f.event)===1;
   }
   function finishEncounterRecovery(state,w,prepared){
-    const wave=waveWorkerFalls.get(w?.id);
-    if(wave?.ready&&!wave.finished){const q=wave.request,dest=prepared.destination;
-      session.actorSectorRevision({worker:true});
-      const rc=wasm.nav_wave_home_fall_finish(wasm.nav_intent_session(),q.raidSpawnSequence,q.actorId,q.bodyId,wave.hit,state.elapsed,w.x,w.z,dest.x,dest.z,dest.heading);
-      if(rc!==1)throw Error('Native wave worker get-up rejected ('+rc+') for '+w.id);
-      wave.finished=true;
-      wave.request=nativeHomeRequestReference(w.id);
-      return;
-    }
     if(restoredEncounter?.worker===w){
       const {marker}=restoredEncounter,dest=prepared.destination;
       if(wasm.nav_finish_restored_encounter_worker(wasm.nav_intent_session(),marker.workerId,marker.hit,
@@ -1815,10 +1798,6 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     q.recovered=true;
   }
   function requestEncounterHome(state,worker){
-    const wave=waveWorkerFalls.get(worker?.id);
-    if(wave?.finished&&state===owningState&&state.raid===wave.raid){const q=nativeHomeRequestReference(worker.id);
-      if(!q||q.flightRecoveryHit!==wave.hit||q.bodyId!==wave.request?.bodyId||!worker.incapacitated||worker.hits!==2||worker.recovery||worker.fallRemaining||worker.recoveryExitRemaining!==RECOVERY_EXIT_SECONDS)throw Error('Wave get-up lost its Home source');return true;
-    }
     const first=encounterImpact,f=raidFlight;
     if(state===owningState&&f?.worker===worker&&f.raid===state.raid&&first?.consumed&&first.recovered&&(worker.hits===1||worker.hits===2)){
       if(worker.recoveryExitRemaining!==RECOVERY_EXIT_SECONDS||worker.recovery||worker.incapacitated!==(worker.hits===2)||
@@ -2010,6 +1989,11 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
   }
 
   function observeRetreatEncounter(state,w,a,sequence,hit){
+    if(w.incapacitated&&w.nativeRouteAdmission==='pending-raid-flight-resources'&&returningFromShift(state,w)){
+      if(wasm.nav_home_incapacitate(wasm.nav_intent_session(),numericId(w.id))!==1)
+        throw Error('Injured worker lost the return request');
+      return;
+    }
     const q=encounterExhaustion,f=raidFlight;
     if(!q)return;
     if(q.fact||q.at!==state.elapsed||w!==f.worker||a!==f.animal)throw Error('Encounter fact differs from its prepared substep');
@@ -2597,125 +2581,18 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     }
     return projected;
   }
-  const encounterWaveStops=new Map(),waveWorkerFalls=new Map();
-  // Retain a wounded Home receipt across raid boundaries only while that
-  // worker still needs it; completed stops belong to their original raid.
-  let encounterRecordsRaid;
-  const pruneEncounterWaveRecords=state=>{
-    if(state!==owningState||encounterRecordsRaid===state.raid)return;
-    encounterRecordsRaid=state.raid;
-    for(const [id,entry] of encounterWaveStops)
-      if(entry.raid!==state.raid&&entry.done)encounterWaveStops.delete(id);
-    for(const [id,entry] of waveWorkerFalls)
-      if(entry.raid!==state.raid&&entry.retirement&&
-         (!state.workers.includes(entry.worker)||!entry.worker.incapacitated||entry.worker.hits!==2))waveWorkerFalls.delete(id);
-  };
-  const queueEncounterWaveRetreat=(state,animal,crop)=>{
-    pruneEncounterWaveRecords(state);
-    if(state!==owningState||!nativeShelteredPressureWave(state)||!state.raid?.animals.includes(animal)||animal.hitsRemaining!==0||
-       ![1,2].includes(crop?.mode)||crop.retreat||crop.executedThrough!==state.elapsed||!animal.targetId||!animal.reservation||
-       state.raid.reservations[animal.reservation]!==animal.id||animal.magicDown||animal.magicStunUntil>state.elapsed||
-       !wasm.nav_animal_encounter_wave_wait)return null;
-    const hit=state.events.findLast(e=>['WorkerHit','WorkerIncapacitated'].includes(e.type)&&e.animalId===animal.id&&e.simulationTime===state.elapsed);
-    const worker=hit&&state.workers.find(w=>w.id===hit.targetId),binding=crop.mode===2?nativeAnimalRouteBinding(animal.id):pendingAnimalCropReference(crop),birth=savedNativeWaveBirth(state),exit=animal.exit??animal.spawn,member=birth?.members.get(animal.id);
-    if(!hit||!worker||(worker.hits??0)<1||hit.type==='WorkerIncapacitated'&&(!worker.incapacitated||worker.hits!==2)||!binding||!birth||!member||exit?.x!==member.exit.x||exit?.z!==member.exit.z||binding.actorId!==crop.actor||binding.bodyId!==crop.body||
-       binding.targetId!==crop.target||animal.targetId!==(crop.purpose?'structure-':'plant-')+crop.target||
-       binding.centerId!==crop.center||!Number.isFinite(exit?.x)||!Number.isFinite(exit?.z)||encounterWaveStops.has(animal.id))return null;
-    const stop={hit:hit.id};
-    encounterWaveStops.set(animal.id,{raid:state.raid,animal,event:birth.sequence,binding,crop:{...crop},exit:{...exit},stop,done:false});return stop;
-  };
-  const completeEncounterWaveRetreats=state=>{
-    pruneEncounterWaveRecords(state);
-    let completed=0;
-    for(const entry of encounterWaveStops.values()){
-      if(entry.done)continue;const {animal,crop,binding,event,exit,stop}=entry,clock=nativeCausalClock();
-      const hit=state.events.find(e=>e.id===stop.hit),retreat=state.events.findLast(e=>e.type==='AnimalRetreating'&&e.targetId===animal.id&&e.encounterStop?.hit===stop.hit);
-      if(state!==owningState||state.raid!==entry.raid||animal.status!=='retreating'||animal.hitsRemaining!==0||animal.targetId||animal.reservation||
-         !['WorkerHit','WorkerIncapacitated'].includes(hit?.type)||hit.animalId!==animal.id||hit.simulationTime!==state.elapsed||retreat?.simulationTime!==state.elapsed||
-         clock?.committedThrough!==state.elapsed||animal.x!==crop.x||animal.z!==crop.z||animal.heading!==crop.yaw||animal.motionPhase!==crop.phase)
-        throw Error('Encounter retreat lost its committed Game source');
-      const h=binding.routeHandle,rc=wasm.nav_animal_encounter_wave_wait(wasm.nav_intent_session(),event,crop.actor,crop.body,binding.assignmentSequence??binding.requestSequence,h?.slot??0,h?.generation??0,crop.x,crop.z,crop.yaw,crop.phase,exit.x,exit.z,crop.mode);
-      if(rc!==1)throw Error('Native exhausted wave transfer rejected ('+rc+')');
-      const wait=readNativeAnimalWaveWait(animal.id);
-      if(!wait||wait.bodyId!==crop.body||wait.event!==event||wait.at!==state.elapsed||wait.x!==crop.x||wait.z!==crop.z||wait.yaw!==crop.yaw||wait.phase!==crop.phase||wait.exitX!==exit.x||wait.exitZ!==exit.z)throw Error('Encounter wait lost the acquired body');
-      acquiredAnimals.delete(crop.actor);entry.done=true;completed++;
-    }
-    return completed;
-  };
-
-  function waveGetupSegmentClear(from,to,point,required){
-    const dx=to.x-from.x,dz=to.z-from.z,before=Math.hypot(from.x-point.x,from.z-point.z),after=Math.hypot(to.x-point.x,to.z-point.z);
-    if(before<required-1e-8)return (from.x-point.x)*dx+(from.z-point.z)*dz>=-1e-10&&after>=before-1e-8;
-    const len=dx*dx+dz*dz,t=len?Math.max(0,Math.min(1,((point.x-from.x)*dx+(point.z-from.z)*dz)/len)):0;
-    return Math.hypot(from.x+dx*t-point.x,from.z+dz*t-point.z)>=required-1e-8;
-  }
-  const reserveWaveWorkerGetup=(state,worker,prepared)=>{
-    const wave=waveWorkerFalls.get(worker?.id);if(!wave)return;
-    if(!wave.ready||wave.finished||wave.getup||state!==owningState||state.raid!==wave.raid||
-       !prepared?.fall||prepared.fall.remaining!==0||!prepared.recovery||worker.recovery)throw Error('Wave get-up reservation lost its source');
-    const q=wave.request;if(wasm.nav_wave_home_fall_current(wasm.nav_intent_session(),q.raidSpawnSequence,q.actorId,q.bodyId,wave.hit)!==1||
-       worker.x!==q.pose.x||worker.z!==q.pose.z)throw Error('Wave get-up reservation lost its body');
-    const origin={x:worker.x,z:worker.z},recovery=prepared.recovery;let dest={x:worker.x+recovery.dx,z:worker.z+recovery.dz};
-    // At the owned refuge entrance the rise does not need to displace the body
-    // away from its destination. The fall and full get-up duration remain real.
-    let blocked=origin.x===q.home.x&&origin.z===q.home.z;for(const peer of waveWorkerFalls.values()){
-      if(peer===wave||peer.finished||!peer.getup)continue;
-      const other=peer.request;if(wasm.nav_wave_home_fall_current(wasm.nav_intent_session(),other.raidSpawnSequence,other.actorId,other.bodyId,peer.hit)!==1)throw Error('Wave get-up peer lost its body');
-      const radius=q.pose.radius+other.pose.radius,held=peer.getup;
-      if(!waveGetupSegmentClear(origin,dest,held.dest,radius)||!waveGetupSegmentClear(held.origin,held.dest,dest,radius)){blocked=true;break;}
-    }
-    if(blocked){recovery.fraction=0;recovery.dx=0;recovery.dz=0;delete recovery.travelLimit;dest={...origin};}
-    wave.getup={origin,dest};
-  };
-  const nativeWaveRecoveryClear=(state,worker,to)=>{
-    const wave=waveWorkerFalls.get(worker?.id);if(!wave)return null;
-    const q=wave.request;if(!wave.ready||wave.finished||state!==owningState||state.raid!==wave.raid||
-       wasm.nav_wave_home_fall_current(wasm.nav_intent_session(),q.raidSpawnSequence,q.actorId,q.bodyId,wave.hit)!==1||
-       worker.x!==q.pose.x||worker.z!==q.pose.z||!Number.isFinite(to?.x)||!Number.isFinite(to?.z))return false;
-    return wasm.spatial_body_segment_clear(q.bodyId,worker.x,worker.z,to.x,to.z,-1)===1;
-  };
-  const queueWaveWorkerFalls=(state,firstSequence)=>{
-    pruneEncounterWaveRecords(state);
-    if(state!==owningState||!state.raid||!wasm.nav_wave_home_fall_begin)return;
-    const recent=[];
-    for(let i=state.events.length-1;i>=0;i--){
-      const event=state.events[i],sequence=numericId(event.id);
-      if(sequence<firstSequence)break;
-      if(event.type==='WorkerIncapacitated'&&event.simulationTime===state.elapsed)recent.push(event);
-    }
-    for(let i=recent.length-1;i>=0;i--){const event=recent[i];
-      const worker=state.workers.find(w=>w.id===event.targetId),previous=worker&&waveWorkerFalls.get(worker.id);
-      if(!worker||previous&&(!previous.retirement||previous.raid===state.raid||previous.worker!==worker))continue;
-      const q=nativeHomeRequestReference(worker.id),hit=numericId(event.id);
-      if(!q||q.version!==2||q.flightRecoveryHit||!hit||hit<=q.raidSpawnSequence||
-         worker.nativeRouteAdmission!=='pending-raid-flight-resources'||worker.status!=='incapacitated'||!worker.incapacitated||worker.hits!==2||
-         !(worker.fallRemaining>0)||worker.x!==q.pose.x||worker.z!==q.pose.z||worker.heading!==q.pose.yaw||
-         event.presentation?.x!==worker.x||event.presentation?.z!==worker.z||!markWaveWorkerFall(state,worker,q,event))continue;
-      waveWorkerFalls.set(worker.id,{raid:state.raid,worker,hit,at:state.elapsed,request:q,ready:false,finished:false});
-    }
-  };
-  const completeWaveWorkerFalls=state=>{
-    pruneEncounterWaveRecords(state);
-    for(const entry of waveWorkerFalls.values()){
-      if(entry.ready)continue;const {worker,hit,request:q}=entry,clock=nativeCausalClock();
-      const event=state.events.find(e=>e.id==='event-'+hit);
-      if(state!==owningState||state.raid!==entry.raid||state.elapsed!==entry.at||clock?.committedThrough!==state.elapsed||
-         event?.type!=='WorkerIncapacitated'||event.targetId!==worker.id||event.simulationTime!==state.elapsed||
-         !sameNativeHomeRequestReference(nativeHomeRequestReference(worker.id),q))throw Error('Wave fall lost its committed source');
-      const rc=wasm.nav_wave_home_fall_begin(wasm.nav_intent_session(),q.raidSpawnSequence,q.actorId,q.bodyId,q.requestSequence,hit);
-      if(rc!==1)throw Error('Native wave worker fall rejected ('+rc+')');
-      const next=nativeHomeRequestReference(worker.id);
-      if(!next||next.bodyId!==q.bodyId||next.requestSequence===q.requestSequence||JSON.stringify(next.pose)!==JSON.stringify(q.pose)||
-         wasm.nav_wave_home_fall_current(wasm.nav_intent_session(),q.raidSpawnSequence,q.actorId,q.bodyId,hit)!==1)throw Error('Wave fall lost its Home body');
-      entry.request=next;entry.ready=true;
-      if(!['committed','unchanged'].includes(commitNativeCausalClock({rate:clock.rate,paused:false}).status))throw Error('Wave fall could not commit');
-    }
+  const stopSpentApproach=(state,animal,crop)=>{
+    if(state!==owningState||![1,2].includes(crop.mode)||crop.retreat||crop.actor!==numericId(animal.id)||
+       !nativeShelteredPressureWave(state)||!animal.reservation||state.raid.reservations[animal.reservation]!==animal.id)return false;
+    const exit=animal.exit??animal.spawn;
+    if(wasm.nav_animal_encounter_wave_wait(wasm.nav_intent_session(),crop.actor,crop.body,exit.x,exit.z)!==1)
+      throw Error('Cannot release spent animal approach');
+    acquiredAnimals.delete(crop.actor);return true;
   };
   const nativeAnimalWaveWait=(state,animal)=>{
-    const exhausted=encounterWaveStops.get(animal?.id);
-    if(exhausted?.done&&state===owningState&&exhausted.raid===state.raid&&nativeWaveWaitRetreatWitness(state,animal)){
+    if(state===owningState&&animal?.hitsRemaining===0&&animal.status==='retreating'&&nativeWaveWaitRetreatWitness(state,animal)){
       const wait=readNativeAnimalWaveWait(animal.id);
-      if(wait?.bodyId===exhausted.crop.body&&wait.event===exhausted.event&&wait.x===animal.x&&wait.z===animal.z&&wait.yaw===animal.heading&&wait.phase===animal.motionPhase)return wait;
+      if(wait)return wait;
     }
     const stopped=heldWaveRetreats.get(animal?.id);
     if(stopped&&state===owningState&&animal.status==='retreating'&&!animal.targetId&&!animal.reservation){
@@ -5823,13 +5700,14 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
   };
   const nativeHomeRequestReference=(actorId,ticket=0)=>{
     const actor=typeof actorId==='number'?actorId:numericId(actorId);if(wasm.nav_home_request_snapshot?.(actor,ticket)!==1)return null;
-    const a=Array.from(new Float64Array(wasm.memory.buffer,wasm.nav_home_request_ptr(),19));if(![1,2,3].includes(a[0])||a[1]!==actor||!a.every(Number.isFinite))throw Error('Invalid native Home request snapshot');
+    const a=Array.from(new Float64Array(wasm.memory.buffer,wasm.nav_home_request_ptr(),20));if(![1,2,3].includes(a[0])||a[1]!==actor||!a.every(Number.isFinite))throw Error('Invalid native Home request snapshot');
     const homeFlightSourceSequence=a[0]===2?wasm.nav_home_flight_from_home?.(actor,ticket):0;
     const origin=a[0]===2?{raidSpawnSequence:wasm.nav_home_flight_event(actor,ticket),...(homeFlightSourceSequence?{homeFlightSourceSequence}:{})}:
       a[0]===3?{recoveryHit:wasm.nav_home_recovery_event(actor,ticket)}:{};
     if(a[0]===2){
+      if(a[19])origin.incapacitated=true;
       const flightRecoveryHit=wasm.nav_home_flight_recovery_event?.(actor,ticket);
-      if(flightRecoveryHit)Object.assign(origin,{flightRecoveryHit,recoveryExit:wasm.nav_home_recovery_exit(actor,ticket),...(wasm.nav_home_wave_recovered?.(actor,ticket)===1?{waveRecoveredFlight:true}:{})});
+      if(flightRecoveryHit)Object.assign(origin,{flightRecoveryHit,recoveryExit:wasm.nav_home_recovery_exit(actor,ticket)});
     }
     if(a[0]===3){
       const exit=wasm.nav_home_recovery_exit?.(actor,ticket)??RECOVERY_EXIT_SECONDS;
@@ -5845,7 +5723,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
   };
   const nativeHomeRequestReferences=()=>{
     if(wasm.nav_home_requests_snapshot===undefined)return Object.freeze([]);const count=wasm.nav_home_requests_snapshot();if(!Number.isSafeInteger(count)||count<0||count>32768)throw Error('Invalid pending native Home cohort');
-    const data=Array.from(new Float64Array(wasm.memory.buffer,wasm.nav_home_requests_ptr(),count*19));return Object.freeze(Array.from({length:count},(_,i)=>{const r=nativeHomeRequestReference(data[i*19+1]);if(!r)throw Error('Native Home request lost its physical owner');return r;}));
+    const data=Array.from(new Float64Array(wasm.memory.buffer,wasm.nav_home_requests_ptr(),count*20));return Object.freeze(Array.from({length:count},(_,i)=>{const r=nativeHomeRequestReference(data[i*20+1]);if(!r)throw Error('Native Home request lost its physical owner');return r;}));
   };
   const farmArrivalSourceReference=(a,actor,bound)=>{
     if(a[0]!==1||a[1]!==actor||!a.every(Number.isFinite))throw Error('Invalid native farm arrival snapshot');
@@ -6848,10 +6726,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
   };
   const nativeWorkerHomeInactive=actorId=>{
     const actor=typeof actorId==='number'?actorId:numericId(actorId),worker=owningState?.workers.find(w=>numericId(w.id)===actor);
-    const wave=waveWorkerFalls.get(worker?.id),arrival=wave?.retirement?.reference;
-    const wounded=!!(wave?.finished&&wave.worker===worker&&arrival?.actorId===actor&&arrival.bodyId===wave.request.bodyId&&
-      arrival.sourceHome?.reference?.sourceRequest?.waveRecoveredFlight&&arrival.sourceHome.reference.sourceRequest.flightRecoveryHit===wave.hit);
-    return !!inactiveHomeEntry(owningState,worker,legacyCropHomes,qualifyRaidEncounter||wounded)&&wasm.nav_intent_worker_inactive?.(actor)===1;
+    return !!inactiveHomeEntry(owningState,worker,legacyCropHomes)&&wasm.nav_intent_worker_inactive?.(actor)===1;
   };
   function requireMotionPreparation(prepareResources,signal){
     if((presentation==='none'?prepareResources!==null:typeof prepareResources!=='function')||
@@ -6889,15 +6764,11 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
         (sameNativeWorldBoundary(nativeWorldBoundary(),gateApproach.reference.worldBoundary)||
          retained&&sameNativeHomeRouteAttestation(gateRuin.binding.reference.home,source)&&
          matchesNativeGateRuinRoute(gateRuin,nativeWorldBoundary(),gateApproach));
-      const wave=source.reference.sourceRequest?.waveRecoveredFlight?waveWorkerFalls.get(worker.id):null;
-      if(source.reference.sourceRequest?.waveRecoveredFlight&&(!wave?.finished||wave.worker!==worker||wave.hit!==source.reference.sourceRequest.flightRecoveryHit||wave.request.bodyId!==source.reference.bodyId))throw Error('Wave Home arrival lost its recovered actor');
       const status=wasm.nav_home_arrival_proposal_commit_bound(...boundary,prepared.ticket.ticket);if(status!==1)return {status};mark();
       const a=Array.from(new Float64Array(wasm.memory.buffer,wasm.nav_home_arrival_result_ptr(),52));if(a[0]!==1||!a.every(Number.isFinite)||a[1]!==wasm.nav_intent_transition_sequence()||a[2]!==prepared.ticket.ticket||a[3]!==candidate.ticket.ticket||wasm.nav_intent_actor(actor)!==0||wasm.nav_intent_worker_inactive(actor)!==1||wasm.spatial_body_has_blockers(source.reference.bodyId,0)!==-1)throw Error('Native Home arrival did not retire its issued body');
       issued=copyNativeHomeArrivalAttestation({kind:'native-home-arrival-attestation',version:1,projectionVersion:1,retiredSequence:a[1],preparedReference:homeArrivalReference(a.slice(4,28),a[2],source),reference:homeArrivalReference(a.slice(28,52),a[3],source)});
       if(!sameNativeHomeArrivalReference(issued.reference,candidate.nativeHomeArrival)||!sameNativeHomeArrivalReference(issued.preparedReference,prepared.nativeHomeArrival))throw Error('Native Home arrival differs from the prepared consequence');
-      if(wave)wave.retirement=issued;
       const pose=issued.reference.pose;Object.assign(worker,{x:home.x,z:home.z,heading:pose.yaw,runPhase:pose.runPhase,walkPhase:pose.walkPhase,carryPhase:pose.carryPhase,runRemaining:pose.runRemaining,status:'home',path:[],running:false,gateWaiting:false});delete worker.nativeRouteAdmission;
-      if(wave&&!markWaveWorkerSheltered(state,worker,issued))throw Error('Wave Home arrival lost its roster proof');
       if(source.reference.sourceRequest?.recoveryHit){
         restoredEncounter=null;encounterImpact=null;encounterExhaustion=null;raidFlight=null;
         refuge={worker,raid:null,issued};
@@ -6955,7 +6826,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     requireMotionPreparation(prepareResources,signal);
     const actor=typeof actorId==='number'?actorId:numericId(actorId),state=owningState,worker=state?.workers.find(w=>numericId(w.id)===actor),flight=worker?.nativeRouteAdmission==='pending-raid-flight-resources',fresh=flight||worker?.nativeRouteAdmission==='pending-home-resources',source=fresh?nativeHomeRequestReference(actor):nativeTaskSettlementBinding(actor),r=fresh?source:source?.reference,home=r?.home,village=home&&state?.villages.find(v=>numericId(v.id)===home.villageId);
     if(!source||!home||!worker||!village)return Promise.resolve({status:'unsupported',authorizedAutonomy:false,authorizedPassage:false});
-    const current=()=>owningState===state&&state.workers.includes(worker)&&state.villages.includes(village)&&(flight?(farmBirthWorkerFor?.(state,state.raid?.animals[0],{home:r})===worker||returningFromShift(state,worker,r)||r.raidSpawnSequence===raidFlight?.event&&nativeRaidFlightMember(state,state.raid?.animals[0])===worker):worker.status===nativeHomeWorkerStatus(r))&&(r.recoveryHit?worker.incapacitated&&worker.hits===2&&worker.recoveryExitRemaining===(r.recoveryExit??RECOVERY_EXIT_SECONDS):r.flightRecoveryHit?flightRecoveryHomeCurrent(state,worker,r,0):!worker.incapacitated&&!worker.recoveryExitRemaining)&&!worker.recovery&&!worker.fallRemaining&&!worker.raidReturn&&worker.running===false&&worker.gateWaiting===false&&['x','z','runPhase','walkPhase','carryPhase','runRemaining'].every(k=>worker[k]===r.pose[k])&&!worker.taskId&&!worker.crateId&&(fresh?worker.nativeRouteAdmission===(flight?'pending-raid-flight-resources':'pending-home-resources')&&worker.heading===r.pose.yaw&&sameNativeHomeRequestReference(nativeHomeRequestReference(actor),source):!worker.nativeRouteAdmission)&&!worker.path?.length&&numericId(worker.villageId)===home.villageId&&(village.entry??village).x===home.x&&(village.entry??village).z===home.z;
+    const current=()=>owningState===state&&state.workers.includes(worker)&&state.villages.includes(village)&&(flight?(farmBirthWorkerFor?.(state,state.raid?.animals[0],{home:r})===worker||returningFromShift(state,worker,r)||r.raidSpawnSequence===raidFlight?.event&&nativeRaidFlightMember(state,state.raid?.animals[0])===worker):worker.status===nativeHomeWorkerStatus(r))&&(r.recoveryHit?worker.incapacitated&&worker.hits===2&&worker.recoveryExitRemaining===(r.recoveryExit??RECOVERY_EXIT_SECONDS):r.flightRecoveryHit?flightRecoveryHomeCurrent(state,worker,r,0):nativeHomeHealthMatches(r,worker)&&!worker.recoveryExitRemaining)&&!worker.recovery&&!worker.fallRemaining&&!worker.raidReturn&&worker.running===false&&worker.gateWaiting===false&&['x','z','runPhase','walkPhase','carryPhase','runRemaining'].every(k=>worker[k]===r.pose[k])&&!worker.taskId&&!worker.crateId&&(fresh?worker.nativeRouteAdmission===(flight?'pending-raid-flight-resources':'pending-home-resources')&&worker.heading===r.pose.yaw&&sameNativeHomeRequestReference(nativeHomeRequestReference(actor),source):!worker.nativeRouteAdmission)&&!worker.path?.length&&numericId(worker.villageId)===home.villageId&&(village.entry??village).x===home.x&&(village.entry??village).z===home.z;
     if(!current())return Promise.resolve({status:'unsupported',authorizedAutonomy:false,authorizedPassage:false});let candidate=null,translation=null,preparedTicket=null;
     const flightRouteClear=proposal=>{
       if(r.flightRecoveryHit)return !proposal.gates.length&&flightCandidateClear(proposal.ticket.session,proposal.ticket.ticket);
@@ -7764,7 +7635,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     for(const worker of [...state.workers].filter(w=>w.nativeRouteAdmission==='pending-home-resources'||returningFromShift(state,w)).sort((a,b)=>numericId(a.id)-numericId(b.id))){
       const village=state.villages.find(v=>v.id===worker.villageId),home=village.entry??village;session.actorSectorRevision({worker:true});
       const event=shiftReturnEvent(state,worker),args=[numericId(village.id),home.x,home.z,worker.heading,worker.runPhase,worker.walkPhase,worker.carryPhase,worker.runRemaining];
-      if((event?wasm.nav_intent_restore_return_flight(numericId(worker.id),event,...args):wasm.nav_intent_restore_home_request(numericId(worker.id),...args))!==1)throw Error('Native Home declaration rejected');
+      if((event?wasm.nav_intent_restore_return_flight(numericId(worker.id),event,...args,worker.incapacitated?1:0):wasm.nav_intent_restore_home_request(numericId(worker.id),...args))!==1)throw Error('Native Home declaration rejected');
     }
     const restoredHomeRouteIds=[];
     let invalidSavedHomeRoutes=0;
@@ -7838,7 +7709,7 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
     registerAttackIntent,requestNativeCenterBirth,requestNativeCropBirth,declareLiveAnimalWave,interruptNativeGuardianMotion,nativeGuardianApproachCurrent,interruptibleAnimalApproach,nativePendingAnimalCrop:id=>id===undefined?readPendingAnimalCrop(false):pendingAnimalCropReference(nativeAnimalCropState(id)),requestNativeGuardianRetreat,resumeWaveWait,
     requestNativeGuardianApproach,requestNativeCenterAfterCrop,sweptCarryFlightApproach,planAttackCrop,planAttackWall,replanAttackRoute,
     nativeWaveApproachHeld,pendingNativeWaveApproach,claimNativeWaveApproach,nativeWaveCollapseNeedsFlush,projectNativeWaveRetreatStops,
-    reserveWaveWorkerGetup,nativeWaveRecoveryClear,queueWaveWorkerFalls,completeWaveWorkerFalls,queueEncounterWaveRetreat,completeEncounterWaveRetreats,
+    stopSpentApproach,
     nativeAnimalWaveWait,acceptNativeAnimalWaveWaitCrop,requestNativeWaveWaitRetreat,requestNativeWaveStructure,
     planRetreatRoute,planHomeRoute,
     cancelHomeIntent:actorId=>wasm.nav_intent_cancel_home(numericId(actorId))===1,
@@ -9632,7 +9503,7 @@ export function createEventDrivenTaskPlanner(session,{presentation='draw',qualif
       flushWorldEvents();
       return bridge.claimNativeWaveApproach(state,animal);
     },
-    reserveWaveWorkerGetup:bridge.reserveWaveWorkerGetup,nativeWaveRecoveryClear:bridge.nativeWaveRecoveryClear,queueWaveWorkerFalls:bridge.queueWaveWorkerFalls,completeWaveWorkerFalls:bridge.completeWaveWorkerFalls,queueEncounterWaveRetreat:bridge.queueEncounterWaveRetreat,completeEncounterWaveRetreats:bridge.completeEncounterWaveRetreats,
+    stopSpentApproach:bridge.stopSpentApproach,
     requestNativeWaveWaitRetreat:(...args)=>{
       const result=bridge.requestNativeWaveWaitRetreat(...args);
       if(result==='pending')pendingNativeChanges=true;

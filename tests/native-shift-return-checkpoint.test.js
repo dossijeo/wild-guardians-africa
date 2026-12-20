@@ -64,3 +64,45 @@ for(const [name,count,animals] of [
  assert(state.workers.every(w=>w.status==='home'&&!w.nativeRouteAdmission));
  assert.equal(state.events.filter(e=>e.type==='RaidSpawned'&&e.raidFacts?.id===current.raid.id).length,1);
 });
+
+// From day 51 of the campaign. Eight workers with one previous hit are
+// positioned across a warthog's path. All subsequent contacts are simulated.
+test('a wave can save during a fall and a rise without replaying the last attack',async t=>{
+ const snapshot=gunzipSync(readFileSync(new URL('./fixtures/sabana-d51-worker-contact.json.gz',import.meta.url))).toString();
+ let worker=await open(snapshot);
+ t.after(()=>worker.dispose());
+ const {slotId,raid}=JSON.parse(snapshot);
+ const attacker=raid.animals.find(a=>a.id==='animal-8178');
+ const victims=new Set();
+ const step=async()=>{
+  const result=await worker.submit({kind:'advance',seconds:.1,steps:10,nightFastForward:true});
+  for(const event of result.events){
+   if(event.animalId!==attacker.id||!['WorkerHit','WorkerIncapacitated'].includes(event.type))continue;
+   assert.equal(event.type,'WorkerIncapacitated');
+   assert(!victims.has(event.targetId));victims.add(event.targetId);
+  }
+  const state=JSON.parse(result.snapshot);
+  const animal=state.raid.animals.find(a=>a.id===attacker.id);
+  assert.equal(animal.hitsRemaining,0);
+  assert(['retreating','gone'].includes(animal.status));
+  const hurt=state.workers.filter(w=>victims.has(w.id));
+  assert.equal(hurt.length,attacker.hitsRemaining);
+  assert(hurt.every(w=>w.hits===2&&w.incapacitated));
+  return hurt;
+ };
+ const reload=async()=>{
+  const cut=await worker.submit(inspect);
+  const saved=prepareWorkerCheckpoint(cut,{slotId,policy:{nativeAuthority:true},savedAt:1});
+  assert(saved.saved,saved.reason);
+  worker.dispose();
+  worker=await open(JSON.stringify(saved.state));
+ };
+ let hurt=await step();
+ assert(hurt.some(w=>w.fallRemaining>0));
+ await reload();
+ for(let i=0;i<8&&!hurt.some(w=>w.recovery);i++)hurt=await step();
+ assert(hurt.some(w=>w.recovery));
+ await reload();
+ for(let i=0;i<8&&hurt.some(w=>w.recovery);i++)hurt=await step();
+ assert(hurt.every(w=>!w.recovery&&!w.fallRemaining));
+});

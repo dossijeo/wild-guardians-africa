@@ -193,7 +193,7 @@ struct RestoredDeliveryRequest : NativeWorkerPoseResourceRequest {
 // Binding the first physical body completes the request; it grants no route.
 struct NativeHomeResourceRequest:NativeWorkerPoseResourceRequest {
  uint64_t raidSpawnSequence=0;
- uint64_t recoveryHit=0,flightRecoveryHit=0,waveFallHit=0;
+ uint64_t recoveryHit=0,flightRecoveryHit=0;
  bool incapacitated=false;
  double recoveryExit=.24;
  std::vector<float> restoredHomePath;
@@ -204,7 +204,7 @@ struct NativeHomeResourceRequest:NativeWorkerPoseResourceRequest {
  uint64_t stoppedTaskSourceSequence=0;
  uint32_t stoppedTaskSourceGeneration=0;
  uint64_t stoppedDeliveryCrate=0;
- bool restoredRaidFlight=false,waveRecoveredFlight=false;
+ bool restoredRaidFlight=false;
  uint64_t actionSourceSequence=0,civilSourceSequence=0;
  // A return with no paired encounter uses the reservation table for clearance.
  bool independentFlight=false;
@@ -217,7 +217,7 @@ static bool movingHomeFlightSource(const NativeHomeResourceRequest& request){
 }
 static int homeMotionFlags(const NativeHomeResourceRequest* request){
  if(!request)return 0;
- if(request->recoveryHit||request->waveRecoveredFlight&&request->incapacitated)return 2|4|32; // Flight budget, reduced speed, incapacitated.
+ if(request->recoveryHit||(request->independentFlight&&request->incapacitated))return 2|4|32; // Flight budget, reduced speed, incapacitated.
  return request->raidSpawnSequence?2:0;
 }
 // Semantic arrival goal on the existing owner; no route or Idle history.
@@ -877,7 +877,7 @@ struct IntentState {
   std::array<double,52> homeArrivalResult{};
   std::shared_ptr<const NativeHomeResourceRequest> retiredCarryFlightHome;
   std::shared_ptr<const NativeHomeRouteBinding> retiredGateFlightHome;
-  std::array<double,19> homeRequestResult{};
+  std::array<double,20> homeRequestResult{};
   std::vector<double> homeRequestsResult;
   std::array<double,24> farmArrivalRequestResult{};std::vector<double> farmArrivalRequestsResult;
   std::array<double,25> initialIdleRequestResult{};
@@ -4995,86 +4995,41 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_cold_cohort_declare(double session,int count
  return 1;
 }
 #include "spatial-animal-route-proposal.inc"
-// Hold this physical Home request while the worker's real fall is active.
-extern "C" EMSCRIPTEN_KEEPALIVE int nav_wave_home_fall_begin(double session,double event,double actor,double body,double requestSequence,double hit){
+// Game owns the fall and rise. Navigation only needs to know the return speed.
+extern "C" EMSCRIPTEN_KEEPALIVE int nav_home_incapacitate(double session,double actor){
  auto& s=state();
- if(session!=double(s.session)||!integer(event)||!integer(actor)||!integer(body)||!integer(requestSequence)||!integer(hit)||hit<=event)return -1;
- if(!s.causalClock||s.clockPaused||s.clockThrough!=s.effectiveTime||s.clockIntentSequence!=s.intentSequence||
-    s.proposalOpen||s.barrierProposal.pending||s.worldMutationPreview||event!=double(s.liveAnimalWaveEvent))return -2;
- const auto it=s.activeIntents.find(uint64_t(actor));if(it==s.activeIntents.end())return -2;
+ if(session!=double(s.session)||!integer(actor)||s.barrierProposal.pending)return -1;
+ const auto it=s.activeIntents.find(uint64_t(actor));
+ if(it==s.activeIntents.end())return -2;
  auto& intent=it->second;const auto& source=intent.homeRequest;
- if(!source||source->sequence!=uint64_t(requestSequence)||source->body!=uint64_t(body)||source->raidSpawnSequence!=uint64_t(event)||
-    source->waveFallHit||source->recoveryHit||source->flightRecoveryHit||!source->independentFlight||
-    !nativeHomeRequestBodyCurrent(s,intent))return -2;
- auto next=std::make_shared<NativeHomeResourceRequest>(*source);next->waveFallHit=uint64_t(hit);
- next->sequence=s.intentSequence+1;intent.homeRequest=std::move(next);emitIntentChange(s,intent);s.entityRevision++;return 1;
-}
-extern "C" EMSCRIPTEN_KEEPALIVE int nav_wave_home_fall_current(double session,double event,double actor,double body,double hit){
- auto& s=state();if(session!=double(s.session)||!integer(event)||!integer(actor)||!integer(body)||!integer(hit))return -1;
- const auto it=s.activeIntents.find(uint64_t(actor));if(it==s.activeIntents.end())return 0;
- const auto& intent=it->second;const auto& source=intent.homeRequest;
- return source&&source->raidSpawnSequence==uint64_t(event)&&source->body==uint64_t(body)&&source->waveFallHit==uint64_t(hit)&&
-   nativeHomeRequestBodyCurrent(s,intent)?1:0;
-}
-// Commit the verified get-up displacement to this same Home body.
-extern "C" EMSCRIPTEN_KEEPALIVE int nav_wave_home_fall_finish(double session,double event,double actor,double body,double hit,
- double at,double fromX,double fromZ,double toX,double toZ,double yaw){
- auto& s=state();
- if(session!=double(s.session)||!integer(event)||!integer(actor)||!integer(body)||!integer(hit)||
-    !coordinate(fromX)||!coordinate(fromZ)||!coordinate(toX)||!coordinate(toZ)||!std::isfinite(yaw))return -1;
- if(!s.causalClock||s.clockPaused||s.effectiveTime!=at||!(s.clockThrough<at)||at-s.clockThrough>.021||
-    s.proposalOpen||s.barrierProposal.pending||s.worldMutationPreview||
-    nav_wave_home_fall_current(session,event,actor,body,hit)!=1)return -2;
- auto& intent=s.activeIntents.at(uint64_t(actor));const auto& source=intent.homeRequest;SpatialBodyView before;
- if(source->x!=fromX||source->z!=fromZ||source->yaw!=yaw||!spatialReadBody(uint64_t(body),before))return -3;
- if(fromX!=toX||fromZ!=toZ){
-  const int clear=usesInlandWorkerProof()?spatialWorkerFlightSegmentClear(fromX,fromZ,toX,toZ,before.r):
-    usesWadingWorkerProof()?spatial_worker_wading_segment_clear(fromX,fromZ,toX,toZ,before.r):
-    spatial_execution_segment_clear(fromX,fromZ,toX,toZ,before.r);
-  if(clear!=1||spatial_body_segment_clear(body,fromX,fromZ,toX,toZ,-1)!=1)return -3;
- }
- if(!spatialMoveBodyFromIntent(uint64_t(body),toX,toZ))return -2;
- SpatialBodyView after=before;after.x=toX;after.z=toZ;updateResidencyPinRevision(s,&before,&after);
- auto& worker=s.workers.at(uint64_t(actor));worker.x=toX;worker.z=toZ;
- auto next=std::make_shared<NativeHomeResourceRequest>(*source);next->waveFallHit=0;next->flightRecoveryHit=uint64_t(hit);
- next->incapacitated=true;next->waveRecoveredFlight=true;next->recoveryExit=.24;next->at=s.effectiveTime;next->x=toX;next->z=toZ;
- next->sequence=s.intentSequence+1;intent.homeRequest=std::move(next);emitIntentChange(s,intent);s.entityRevision++;return 1;
+ if(!source||!source->independentFlight||!nativeHomeRequestBodyCurrent(s,intent))return -2;
+ auto next=std::make_shared<NativeHomeResourceRequest>(*source);
+ next->incapacitated=true;next->sequence=s.intentSequence+1;
+ intent.homeRequest=std::move(next);emitIntentChange(s,intent);s.entityRevision++;return 1;
 }
 
-
-// Transfer a current wave approach to its ordinary physical wait.
-// Game must first establish the exhausted encounter and commit this clock.
+// Give the existing body to the normal retreat planner before the tick commits.
 extern "C" EMSCRIPTEN_KEEPALIVE int nav_animal_encounter_wave_wait(
- double session,double event,double actor,double body,double assignment,double slot,double generation,
- double x,double z,double yaw,double phase,double exitX,double exitZ,int mode){
+ double session,double actor,double body,double exitX,double exitZ){
  auto& s=state();
- if(session!=double(s.session)||!integer(event)||!integer(actor)||!integer(body)||!integer(assignment)||
-    !integer(slot,true)||!integer(generation,true)||(mode!=1&&mode!=2)||!coordinate(exitX)||!coordinate(exitZ)||
-    !std::isfinite(x)||!std::isfinite(z)||!std::isfinite(yaw)||!std::isfinite(phase)||phase<0)return -1;
- if(!s.causalClock||s.clockPaused||s.clockThrough!=s.effectiveTime||s.clockIntentSequence!=s.intentSequence||
-    event!=double(s.liveAnimalWaveEvent)||s.proposalOpen||s.barrierProposal.pending||s.worldMutationPreview||
-    s.animalWaveWaits.count(uint64_t(actor))||s.guardianSource(uint64_t(actor)))return -2;
+ if(session!=double(s.session)||!integer(actor)||!integer(body)||!coordinate(exitX)||!coordinate(exitZ))return -1;
+ if(!s.liveAnimalWaveEvent||s.proposalOpen||s.barrierProposal.pending||s.worldMutationPreview||s.guardianSource(uint64_t(actor)))return -2;
  if(!liveAnimalWaveBody(s,uint64_t(actor),uint64_t(body))&&
     !(coldAnimalBodyMatches(s,uint64_t(actor),uint64_t(body))&&coldAnimalCohortReady(s)))return -2;
  const auto it=s.activeIntents.find(uint64_t(actor));if(it==s.activeIntents.end())return -2;
- const auto& intent=it->second;if(intent.slot>=s.routeSlots.size())return -2;
- const auto& route=s.routeSlots[intent.slot];SpatialBodyView physical;
- if(!intent.animal||intent.retreat||!intent.lease||!spatialReadBody(uint64_t(body),physical)||
-    physical.kind!=1||physical.flags!=1||physical.x!=x||physical.z!=z)return -2;
- if(mode==1){
+ const auto& intent=it->second;SpatialBodyView physical;
+ if(!intent.animal||intent.retreat||!intent.lease||intent.slot>=s.routeSlots.size()||!spatialReadBody(uint64_t(body),physical))return -2;
+ const auto& route=s.routeSlots[intent.slot];double yaw,phase;
+ if(intent.state==PlanningState::AwaitingResources){
   const auto& request=intent.animalRouteRequest;
-  if(slot!=0||generation!=0||intent.state!=PlanningState::AwaitingResources||!route.pendingResources||
-     !request||request->sequence!=assignment||request->body!=body||!animalRouteRequestCurrent(s,intent,true)||
-     request->x!=x||request->z!=z||request->heading!=yaw||request->phase!=phase||request->radius!=physical.r||
-     s.reservedBodies.count(uint64_t(body))||s.suspendedBodies.count(uint64_t(body)))return -2;
+  if(!request||request->body!=body||!animalRouteRequestCurrent(s,intent,true))return -2;
+  yaw=request->heading;phase=request->phase;
  }else{
-  const auto& binding=route.animalRouteBinding;
-  if(intent.state!=PlanningState::RouteActive||intent.slot!=slot||intent.generation!=generation||
-     intent.assignmentSequence!=assignment||!binding||binding->assignmentSequence!=assignment||!route.hasExecution||
-     !executionBindingCoherent(s,uint64_t(body),uint32_t(slot))||
-     route.executionPose[0]!=x||route.executionPose[1]!=z||route.executionPose[4]!=yaw||route.executionPose[3]!=phase)return -2;
+  if(intent.state!=PlanningState::RouteActive||!route.animalRouteBinding||!route.hasExecution||
+     !executionBindingCoherent(s,uint64_t(body),intent.slot))return -2;
+  yaw=route.executionPose[4];phase=route.executionPose[3];
  }
- const IntentState::AnimalWaveWait wait{uint64_t(body),uint64_t(event),s.effectiveTime,x,z,physical.r,yaw,phase,exitX,exitZ};
+ const IntentState::AnimalWaveWait wait{uint64_t(body),s.liveAnimalWaveEvent,s.effectiveTime,physical.x,physical.z,physical.r,yaw,phase,exitX,exitZ};
  if(!retainAnimalWait(s,uint64_t(actor),wait))return -2;
  releaseIntent(s,uint64_t(actor),PlanningState::Cancelled);s.activeIntents.erase(uint64_t(actor));s.entityRevision++;return 1;
 }

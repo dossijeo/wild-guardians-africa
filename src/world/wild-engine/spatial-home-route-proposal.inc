@@ -159,7 +159,6 @@ static int stageHomeRoute(double actor,double session,double sourceSequence,cons
  if(!integer(actor)||session!=double(s.session)||!integer(sourceSequence))return -1;
  const auto found=s.activeIntents.find(uint64_t(actor));
  if(found==s.activeIntents.end()||!found->second.home||!(found->second.homeRequest?nativeHomeRequestBodyCurrent(s,found->second):nativeSettlementBodyCurrent(s,found->second)))return -2;
- if(found->second.homeRequest&&found->second.homeRequest->waveFallHit)return -2;
  PendingNativeMotionDraft d;d.homeRequestSource=found->second.homeRequest;if(!d.homeRequestSource)d.stationarySource=found->second.settlementBinding;
  const auto h=homeRouteSourceView(d.stationarySource.get(),d.homeRequestSource.get());if(!h.village||double(h.sequence)!=sourceSequence)return -2;
  d.body=h.body;d.slot=uint32_t(s.routeSlots.size());
@@ -238,7 +237,7 @@ static int stageHomeRoute(double actor,double session,double sourceSequence,cons
   }
   d.homeOpeningCut=*openingCut;
  }
- if(d.homeRequestSource&&d.homeRequestSource->flightRecoveryHit&&!d.homeRequestSource->waveRecoveredFlight&&!coldRecoveredFlightHome(*d.homeRequestSource)&&
+ if(d.homeRequestSource&&d.homeRequestSource->flightRecoveryHit&&!coldRecoveredFlightHome(*d.homeRequestSource)&&
     !proveRecoveredFlightHome(s,d))return 0;
  result=stageWorldMutationBoundary(nullptr,0);if(result!=1)return result;
  auto& p=s.barrierProposal;p.kind=18;captureNativeMotionRows(d,saved?std::optional<double>{p.at}:std::nullopt);const auto& route=d.route;
@@ -310,12 +309,11 @@ EMSCRIPTEN_KEEPALIVE int nav_home_route_proposal_commit_bound(double session,dou
  const int valid=takeWorldMutationBoundary(session,ticket,sequence,time,clockSequence,18);if(valid!=1)return valid;
  const auto& d=*p.home;if(!homeRouteSourceCurrent(s,d)||d.slot>s.routeSlots.size()||d.slot<s.routeSlots.size()&&(s.routeSlots[d.slot].active||s.routeSlots[d.slot].generation!=d.generation)){clearWorldMutationProposal(s.barrierProposal);return -2;}
  const bool coldRecovered=d.homeRequestSource&&coldRecoveredFlightHome(*d.homeRequestSource);
- const bool waveRecovered=d.homeRequestSource&&d.homeRequestSource->waveRecoveredFlight;
  const auto& birth=s.farmBirthContact;
  const bool birthFlight=birth&&birth->flightHome&&birth->flightHome==d.homeRequestSource;
- const auto* recoveryPeer=d.homeRequestSource&&d.homeRequestSource->flightRecoveryHit&&!coldRecovered&&!birthFlight&&!waveRecovered?
+ const auto* recoveryPeer=d.homeRequestSource&&d.homeRequestSource->flightRecoveryHit&&!coldRecovered&&!birthFlight?
    recoveredFlightHomePeer(s,*d.homeRequestSource):nullptr;
- if(d.homeRequestSource&&d.homeRequestSource->flightRecoveryHit&&!coldRecovered&&!birthFlight&&!waveRecovered&&
+ if(d.homeRequestSource&&d.homeRequestSource->flightRecoveryHit&&!coldRecovered&&!birthFlight&&
     (!recoveryPeer||d.centerFlight.animal!=recoveryPeer->animalRouteBinding->source||d.centerFlight.readyAt!=s.effectiveTime||
      (d.slot<s.routeSlots.size()&&recoveryPeer==&s.routeSlots[d.slot]))){
   clearWorldMutationProposal(s.barrierProposal);return -2;

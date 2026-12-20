@@ -201,7 +201,7 @@ bool reserveRouteClear(IntentState& s,const ActiveIntent& intent,RouteSlot& rout
   // This route changes no position: the owned body's actual native pose
   // already equals its own Home endpoint. Existing stationary overlaps are not
   // introduced by admission, and other moving routes are still checked above.
-  const bool zeroHome=homeRequestFrom&&!homeRequestFrom->waveFallHit&&
+  const bool zeroHome=homeRequestFrom&&
     intent.homeRequest.get()==homeRequestFrom&&
     nativeHomeRequestBodyCurrent(s,intent)&&homeRequestFrom->body==body&&
     route.actor==intent.actor&&route.originX==homeRequestFrom->homeX&&route.originZ==homeRequestFrom->homeZ&&

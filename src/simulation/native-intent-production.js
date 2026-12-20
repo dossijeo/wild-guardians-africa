@@ -137,7 +137,7 @@ export function createNativeIntentProduction({state,planner,presentation='draw',
     if(failedStroll)return {actorId,kind:'idle-cycle',operation:'startNativeIdleCycleAfterGpuQuiescence',prepare:'prepareNativeIdleCycleResources',failedStroll};
     return {actorId,kind:'idle-stroll',operation:'startNativeIdleStrollAfterGpuQuiescence',prepare:'prepareNativeIdleStrollResources'};
    }
-   if((marker==='pending-home-resources'||marker==='pending-raid-flight-resources'&&
+   if((marker==='pending-home-resources'||marker==='pending-raid-flight-resources'&&!worker.fallRemaining&&!worker.recovery&&
        (returningFromShift(state,worker)||planner.nativeRaidFlightMember?.(state,state.raid?.animals[0])===worker))&&planner.nativeHomeRequestReference(actorId)||
       !marker&&worker.status==='returning'&&planner.nativeTaskSettlementBinding(actorId)?.reference.home)
     return {actorId,kind:'home-route',operation:'startNativeHomeRouteAfterGpuQuiescence',prepare:'prepareNativeHomeRouteResources'};

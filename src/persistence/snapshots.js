@@ -1,4 +1,3 @@
-import {workerGetUpMatchesProfile} from '../simulation/worker-recovery.js';
 import {nativeFarmArrivalState,nativeFarmArrivalExecutionState,nativeFarmArrivalHeldState,nativeFarmArrivalBoundState} from '../world/native-farm-arrival-state.js';
 import {copyNativeTaskActionProgress} from '../world/native-task-action-presentation.js';
 import {nativeInitialIdleLiveState,nativeInitialIdleSavedState} from '../world/native-initial-idle-state.js';
@@ -164,17 +163,9 @@ export function validateSnapshot(state,{livePhysics=false}={}) {
         !worker.incapacitated&&!worker.recovery&&!worker.fallRemaining&&!worker.raidReturn&&
         ['pending-farm-flight-restore','pending-farm-flight-stop','pending-idle-flight-stop','pending-task-flight-stop','pending-raid-flight-resources','native-home'].includes(worker.nativeRouteAdmission);
       const recoveringHome=livePhysics&&worker.status==='incapacitated'&&worker.incapacitated===true&&worker.hits===2&&
-        worker.path===null&&!worker.taskId&&!worker.crateId&&!worker.recovery&&!worker.fallRemaining&&!worker.raidReturn&&
-        ['native-home',state.raid?'pending-raid-flight-resources':'pending-home-resources'].includes(worker.nativeRouteAdmission)&&
-        state.events?.some(event=>event.type==='WorkerIncapacitated'&&event.targetId===worker.id&&event.simulationTime<=state.elapsed);
-      const waveFall=livePhysics&&!!state.raid&&worker.status==='incapacitated'&&worker.incapacitated===true&&worker.hits===2&&
-        worker.nativeRouteAdmission==='pending-raid-flight-resources'&&worker.path===null&&!worker.taskId&&!worker.crateId&&!worker.raidReturn&&
-        (Number.isFinite(worker.fallRemaining)&&worker.fallRemaining>0&&!worker.recovery&&Number.isFinite(worker.downHeading)||
-         worker.fallRemaining===0&&!!worker.recovery&&Number.isFinite(worker.recovery.elapsed)&&worker.recovery.elapsed>=0&&
-         worker.recovery.elapsed<=worker.recovery.duration&&workerGetUpMatchesProfile(worker,worker.recovery))&&
-        state.events?.some(event=>event.type==='WorkerIncapacitated'&&event.targetId===worker.id&&event.simulationTime<=state.elapsed&&
-          state.raid.animals?.some(animal=>animal.id===event.animalId));
-      if(!liveRaidFlight&&!recoveringHome&&!waveFall&&!farmArrival&&!strolling&&!initialIdle&&!carrying&&!returning&&(!worker.taskId||!pending&&!executing&&!acting))throw Error('Solicitud de recursos nativa inválida');
+        worker.path===null&&!worker.taskId&&!worker.crateId&&!worker.raidReturn&&
+        ['native-home',state.raid?'pending-raid-flight-resources':'pending-home-resources'].includes(worker.nativeRouteAdmission);
+      if(!liveRaidFlight&&!recoveringHome&&!farmArrival&&!strolling&&!initialIdle&&!carrying&&!returning&&(!worker.taskId||!pending&&!executing&&!acting))throw Error('Solicitud de recursos nativa inválida');
     }
     if(worker.nativeDelivery!==undefined||['native-delivery','pending-delivery-resources'].includes(worker.nativeRouteAdmission)){
       const delivery=worker.nativeDelivery;
