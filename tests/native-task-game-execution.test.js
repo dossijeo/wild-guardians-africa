@@ -1,4 +1,5 @@
-import {createNativeTaskGameFixture as fixture} from './helpers/native-task-game-execution.js';
+import {restoreNativeActionGame} from './helpers/native-task-action-restoration.js';
+import {createNativeTaskGameFixture as fixture,issueTaskRoute} from './helpers/native-task-game-execution.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {nativeTaskRequestFixture} from './helpers/native-task-resource-requests.js';
@@ -72,14 +73,64 @@ test('pthread executes the same game source projection and retains a real native
 });
 
 test('executed task snapshots retain position and phases but restore as fresh resource requests',()=>{
- for(const arrived of [false,true]){const f=fixture();try{tick(f.state,arrived?Math.max(...f.proposals.map(p=>p.endTime))-f.state.elapsed+.1:.1,f.nav);
-  assert.doesNotThrow(()=>serializeConfirmedState(f.state));const saved=deserialize(serialize(f.state)),worker=saved.workers[0],before={x:worker.x,z:worker.z,runPhase:worker.runPhase,walkPhase:worker.walkPhase,carryPhase:worker.carryPhase},old=f.planner.nativeTaskExecution(worker.id).nativeRoute;
-  assert.equal(worker.nativeRouteAdmission,'native-task');assert.deepEqual(worker.path,[]);assert.equal(worker.status,'walking');assert.equal(Object.hasOwn(worker,'nativeRoute'),false);
-  for(const change of [{status:'acting'},{path:[{x:worker.x,z:worker.z}]},{nativeRouteAdmission:'ready'}]){const invalid=structuredClone(saved);Object.assign(invalid.workers[0],change);assert.throws(()=>serialize(invalid),/recursos nativa/);}
+ for(const arrived of [false,true]){
+  const f=fixture();
+  let saved,old,oldEpoch;
+  try{
+   tick(f.state,arrived?Math.max(...f.proposals.map(p=>p.endTime))-f.state.elapsed+.1:.1,f.nav);
+   assert.doesNotThrow(()=>serializeConfirmedState(f.state));
+   saved=deserialize(serialize(f.state));
+   old=f.planner.nativeTaskExecution(saved.workers[0].id).nativeRoute;
+   oldEpoch=f.planner.authorityEpoch;
+  }finally{f.close();}
+  const worker=saved.workers[0];
+  assert.equal(worker.nativeRouteAdmission,'native-task');
+  assert.deepEqual(worker.path,[]);
+  assert.equal(worker.status,'walking');
+  assert.equal(Object.hasOwn(worker,'nativeRoute'),false);
+  for(const change of [{status:'acting'},{path:[{x:worker.x,z:worker.z}]},{nativeRouteAdmission:'ready'}]){
+   const invalid=structuredClone(saved);
+   Object.assign(invalid.workers[0],change);
+   assert.throws(()=>serialize(invalid),/recursos nativa/);
+  }
   assert.throws(()=>tick(saved,.1,{version:1}),/requires resource admission/);
-  f.planner.resetFromState(saved);assert.equal(worker.nativeRouteAdmission,'pending-resources');assert.equal(worker.status,'waiting-task');assert.equal(worker.path,null);for(const [key,value] of Object.entries(before))assert.equal(worker[key],value);
-  assert.equal(f.planner.nativeTaskExecution(worker.id),null);assert.equal(f.planner.nativeTaskActionRequest(worker.id),null);const request=f.planner.pendingTaskRoute(worker.id);assert(request);assert.notEqual(request.requestHandle.session,old.routeHandle.session);assert.equal(f.planner.nativeRouteTiming(old.routeHandle),null);assert.doesNotThrow(()=>serialize(saved));
- }finally{f.close();}}
+
+  // Loading declares the saved requests in a fresh session before it binds bodies.
+  const cold=restoreNativeActionGame(saved,{admitPeer:false,bindBodies:false});
+  try{
+   const {planner,state}=cold,restored=state.workers[0];
+   assert.equal(cold.w.spatial_body_count(),0);
+   assert.notEqual(planner.authorityEpoch,oldEpoch);
+   assert.equal(restored.nativeRouteAdmission,'pending-resources');
+   assert.equal(restored.status,'waiting-task');
+   assert.equal(restored.path,null);
+   for(const key of ['x','z','heading','runPhase','walkPhase','carryPhase','runRemaining'])assert.equal(restored[key],worker[key]);
+   assert.equal(planner.nativeTaskExecution(restored.id),null);
+   assert.equal(planner.nativeTaskActionRequest(restored.id),null);
+   const request=planner.pendingTaskRoute(restored.id);
+   assert(request);
+   assert.notEqual(request.requestHandle.authorityEpoch,old.routeHandle.authorityEpoch);
+   assert.equal(planner.nativeRouteTiming(old.routeHandle),null);
+   assert.doesNotThrow(()=>serialize(state));
+
+   cold.bind();
+   for(const [i,w] of state.workers.entries()){
+    const {runRemaining,runPhase,walkPhase,carryPhase}=w;
+    issueTaskRoute(cold,w.id,i?3:1,{urgent:i===0,runRemaining,runPhase,walkPhase,carryPhase});
+   }
+   assert.notDeepEqual(planner.nativeTaskExecution(restored.id).nativeRoute.routeHandle,old.routeHandle);
+   const initial=cold.body(1);
+   tick(state,.1,cold.nav);
+   const after=cold.body(1);
+   assert.equal(cold.w.spatial_body_count(),state.workers.length);
+   assert.equal(restored.x,after[1]);
+   assert.equal(restored.z,after[2]);
+   if(arrived){
+    assert.deepEqual(after,initial);
+    assert(planner.nativeTaskActionRequest(restored.id));
+   }else assert(Math.hypot(after[1]-initial[1],after[2]-initial[2])>0);
+  }finally{cold.close();}
+ }
 });
 
 test('native invalidation returns the executed task to a serializable pending-resource state',()=>{
