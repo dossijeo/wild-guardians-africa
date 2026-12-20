@@ -870,10 +870,19 @@ function selectConstruction(choice){
  });
 }
 const panelRules=()=>world?.workerGpuOnly?world.confirmedHud?.rules??confirmedUiState():state;
+let wallIcons;
 function toolPanel(type) {
  if(confirmedUiState().pauses.includes('hiring'))return;
  cancelTool();world.clearWallPreview();
  let gate=false;
+ if(type==='wall'&&!wallIcons){
+  // The model catalog already ships a thumbnail for each material.
+  wallIcons={};
+  json('/content/walls.json').then(catalog=>{
+   wallIcons=catalog.icons;
+   if(wildHud?.screen==='wall')wildHud.invalidate();
+  }).catch(()=>{wallIcons=null;});
+ }
  const title={plant:'Cultivar',wall:'Defensas',spell:'Magias del Espíritu'}[type];
  showHudPanel(type,title,()=>{
   const rules=panelRules(),coins=numberOf(confirmedUiState().ledger.balance);
@@ -887,7 +896,7 @@ function toolPanel(type) {
   };
   if(type==='wall')return {
    cards:B.walls.map(w=>({
-    id:'wall-'+w.id,label:w.name,image:'event8',detail:w.hp+' PV · '+w.cost+' monedas',
+    id:'wall-'+w.id,label:w.name,image:wallIcons?.[w.id]??'event8',detail:w.hp+' PV · '+w.cost+' monedas',
     disabled:!buildPermissions(rules,coins).material(w),
     action:()=>selectConstruction({kind:'wall',material:w.id,gate})
    })),

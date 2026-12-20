@@ -5,6 +5,25 @@ import {layoutHud} from '../src/ui/native-hud.js';
 import {sheet} from '../src/ui/wild-ui/sheets.js';
 import {hiringSheet} from '../src/ui/wild-ui/hiring.js';
 
+test('Wild panels keep every action inside the frame and separate at compact sizes',()=>{
+ for(const [w,h] of [[360,640],[393,851],[568,320],[740,360],[1280,800]]){
+  for(const [count,buttons] of [[8,0],[5,1],[4,0],[2,0],[0,7]]){
+   const items=[];
+   const options=n=>Array.from({length:n},(_,i)=>({id:'choice-'+i,label:'Mijo',action(){}}));
+   sheet(()=>({title:'Cultivar',close(){},body:'Selecciona una opción. '.repeat(5),cards:options(count),buttons:options(buttons)}))({w,h,put:item=>items.push(item)});
+   const frame=items.find(i=>i.id==='sheet'),actions=items.filter(i=>i.action);
+   assert.equal(frame.image,'hud-frame');
+   assert.equal(actions.length,count+buttons+1);
+   for(const a of actions){
+    assert(a.w>0&&a.h>0&&a.x>=frame.x&&a.y>=frame.y&&a.x+a.w<=frame.x+frame.w+.01&&a.y+a.h<=frame.y+frame.h+.01,a.id);
+    for(const b of actions)if(a!==b){
+     assert(a.x+a.w<=b.x+.01||b.x+b.w<=a.x+.01||a.y+a.h<=b.y+.01||b.y+b.h<=a.y+.01,a.id+' vs '+b.id);
+    }
+   }
+  }
+ }
+});
+
 function fixture(t){
  const calls=[],attributes=new Map();
  const stage=Object.assign(new EventTarget(),{id:'world',clientWidth:1280,clientHeight:800,classList:{toggle(){}},style:{},append(){},getAttribute(){}});
