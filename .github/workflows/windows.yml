@@ -32,7 +32,7 @@ jobs:
           workspaces: src-tauri -> target
       - run: npm ci
       - name: Test native Windows visual launcher preflight
-        run: node --test tests/native-loading-visual-launcher.test.js
+        run: node --test tests/native-loading-visual-launcher.test.js tests/nsis-payload-hash.test.mjs
       - name: Measure isolated camera resolver CPU cost
         run: node tools/benchmark_camera_usability.mjs "${{ runner.temp }}/camera-usability-cpu.json"
       - id: desktop-build
@@ -58,11 +58,13 @@ jobs:
           if (-not $setup.WaitForExit(300000)) { throw 'NSIS installation timed out' }
           if ($setup.ExitCode -ne 0) { throw "NSIS installation failed with code $($setup.ExitCode)" }
           $installed = Join-Path $installDir $binary.Name
-          if ((Get-FileHash -LiteralPath $installed).Hash -ne (Get-FileHash -LiteralPath $binary.FullName).Hash) {
-            throw 'Installed executable differs from build'
+          $actual = (Get-FileHash -LiteralPath $installed -Algorithm SHA256).Hash
+          $expected = node tools/nsis-payload-hash.mjs $binary.FullName
+          if ($LASTEXITCODE -ne 0 -or $actual -ne $expected) {
+            throw "Installed executable differs from expected NSIS payload (expected $expected, got $actual)"
           }
           "WG_NSIS_QA_EXE=$installed" >> $env:GITHUB_ENV
-          "NSIS installed executable matches build" >> $env:GITHUB_STEP_SUMMARY
+          "NSIS installed executable matches payload SHA256 $expected" >> $env:GITHUB_STEP_SUMMARY
       - name: Smoke test the packaged game in WebView2
         shell: pwsh
         run: |
