@@ -1,3 +1,4 @@
+import {skipCampaignCinematic} from './campaign-cinematic-input.mjs';
 import {observeMemory} from './webgpu-campaign-memory.mjs';
 import {preview} from 'vite';
 import {createRequire} from 'node:module';
@@ -167,7 +168,7 @@ try{
  let n=0,stuck=0,last,lastDay=0,memoryDay=0;
  while(true){
  await page.waitForTimeout(1800);
- await page.evaluate(()=>document.querySelector('.campaign-cinema__skip')?.click());
+ await skipCampaignCinematic(page);
  const q=await host.evaluate(()=>{const s=JSON.parse(self.observed);return {day:s.day,elapsed:s.elapsed,completed:s.completedNights,pauses:s.pauses,tutorial:s.tutorial?.reading,issue:self.issue,done:self.done,result:s.result,status:self.host.status()}});
  if(q.elapsed===last)stuck++;else stuck=0;last=q.elapsed;
  const device=await gpu();
