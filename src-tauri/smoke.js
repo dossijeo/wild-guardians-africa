@@ -181,7 +181,11 @@
     await new Promise(resolve => setTimeout(resolve, 1000));
     const {canvas: world, layer} = worldCapture();
     if (!world || world.width === 0 || world.height === 0) throw Error('Production world canvas missing');
-    report.checks.world = {biome: 'gran-canon', culture: 'mapungubwe', layer, width: world.width, height: world.height};
+    const presentation = globalThis.__wildGuardiansNativeLoadingSnapshot?.()?.presentation ?? null;
+    const webGpuActive = layer === 'webgpu-worker' && presentation?.backend === 'WebGPU' &&
+      presentation.phase === 'running' && presentation.firstFrameRendered === true;
+    report.checks.world = {biome: 'gran-canon', culture: 'mapungubwe', layer, width: world.width, height: world.height,
+      presentation, webGpuActive};
     await new Promise(resolve => requestAnimationFrame(resolve));
     report.worldPng = world.toDataURL('image/png');
     if (fixture) report.checks.visibility = await checkVisibility(fixture);

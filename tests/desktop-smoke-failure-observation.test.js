@@ -25,13 +25,23 @@ test('desktop captures the visible Draw layer rather than its input surface or a
  const body=source.slice(source.indexOf('    const {canvas: world, layer}'),source.indexOf('    if (fixture) report.checks.visibility'));
  const canvas=(name,width,visibility='visible')=>({width,height:720,visibility,display:'block',opacity:'1',toDataURL:()=>name});
  const input=canvas('input',1280),active=canvas('draw',960),replacement=canvas('replacement',800,'hidden');
- const run=layers=>runInNewContext(`(async()=>{const report={checks:{}}; ${capture} ${body} return report;})()`,{
+ const run=(layers,snapshot)=>runInNewContext(`(async()=>{const report={checks:{}}; ${capture} ${body} return report;})()`,{
+  __wildGuardiansNativeLoadingSnapshot:snapshot,
   document:{querySelector:s=>s==='#world'?input:null,querySelectorAll:s=>s==='#stage canvas.qa-webgpu-world'?layers:[]},
   getComputedStyle:node=>node, requestAnimationFrame:cb=>cb()
  });
  const report=await run([active,replacement]);
  assert.equal(report.worldPng,'draw');
  assert.equal(report.checks.world.layer,'webgpu-worker');
+ assert.equal(report.checks.world.webGpuActive,false);
+ const presentation={phase:'running',backend:'WebGPU',firstFrameRendered:false};
+ const snapshot=()=>({presentation});
+ assert.equal((await run([active],snapshot)).checks.world.webGpuActive,false);
+ presentation.firstFrameRendered=true;
+ assert.equal((await run([active],snapshot)).checks.world.webGpuActive,true);
+ assert.equal((await run([],snapshot)).checks.world.webGpuActive,false);
+ presentation.phase='closed';
+ assert.equal((await run([active],snapshot)).checks.world.webGpuActive,false);
  assert.equal(report.checks.world.width,960);
  await assert.rejects(run([replacement]),/canvas is hidden/);
  replacement.visibility='visible';

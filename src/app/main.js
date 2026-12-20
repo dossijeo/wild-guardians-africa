@@ -225,7 +225,11 @@ async function prepareLoadingScene(){
   owner.onLoadingSpan=span=>{previous?.(span);trace.witness(span);};
   owner.onLoadingSpan.onAwaitStart=trace.witness.onAwaitStart;
   owner.onLoadingSpan.onAwaitEnd=trace.witness.onAwaitEnd;
-  globalThis.__wildGuardiansNativeLoadingSnapshot=()=>({phases:trace.snapshot({at:performance.now()}),scheduler:globalFrameScheduler.snapshot()});
+  globalThis.__wildGuardiansNativeLoadingSnapshot=()=>{
+   const client=world?.webGpuWorld?.client?.status();
+   return {phases:trace.snapshot({at:performance.now()}),scheduler:globalFrameScheduler.snapshot(),
+    presentation:client?{backend:client.backend,phase:client.phase,firstFrameRendered:client.firstFrameRendered}:null};
+  };
  }
  diorama=profile.worker?new WorkerLoadingDiorama(owner):lightProbe?{prepared:false,plants:{progress:0},show(){},render(){},dispose(){}}:new LoadingDiorama(owner,{batchedUpload:import.meta.env.DEV&&new URLSearchParams(location.search).has('qa-loading')&&new URLSearchParams(location.search).has('qa-loading-diorama-batches')});const preparation={world:owner,diorama,canvas,transfers,startupProfile:profile};preparedLoading=preparation;
  preparation.pending=lightProbe?Promise.resolve():Promise.all([diorama.prepare(),prepareLoadingFrames(loadLoadingFrameImages,{signal:owner.loading.signal})]).then(([,images])=>{preparation.frameImages=images;if(!owner.disposed)progressQa?.lifecycle('app-preloading-ready');});preparation.pending.catch(()=>{});return preparation;
