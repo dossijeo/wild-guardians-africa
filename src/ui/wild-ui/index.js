@@ -1,6 +1,7 @@
 import {installWebGpuTextureBindingInitialization} from '../../rendering/webgpu-texture-binding-initialization.js';
 import {WebGPURenderer} from 'three/webgpu';
 import {viewport,controls} from './controls.js';
+import {openLaboratory} from './labs/index.js';
 import {WildCinema} from './cinema.js';
 import {createJourney} from './journey.js';
 import {createTotem} from './totem.js';
@@ -108,16 +109,16 @@ export async function mountWildUI({host,assetUrl,selector,settings,actions,signa
  function external(key,detail){
   if(suspended||stopped())return;
   suspended=true;cancelAnimationFrame(frame);audio();
-  const close=()=>{
+  const close=(home=false)=>{
    viewer=null;
    if(stopped())return;
-   suspended=false;resume();canvas.focus({preventScroll:true});
+   suspended=false;if(home)menu.back();resume();canvas.focus({preventScroll:true});
   };
   if(key==='cinema'){
    viewer=new WildCinema({renderer,reduced:menu.style.reduced,exitLabel:language.getLanguage()==='es'?'Volver a la galería':'Back to gallery',
     voiceVolume:()=>settings.sfx,onError(error){console.error('Wild UI playback',error.stack??error);detail.failed();},onClosed:close});
    void viewer.play(detail.act,{manifest:detail.manifest});
-  }else actions.open(key,close);
+  }else viewer=openLaboratory({key,landscape:background.landscape,renderer,assetUrl,language,style:menu.style,onClose:close});
  }
  // A fresh tap can skip a flight, but must never activate an unseen target.
  function skipFlight(){

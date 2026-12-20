@@ -609,12 +609,6 @@ const menuActions={
   selectedBiome=biome;selectedCulture=culture;return startGame();
  },
  settings(next){if(['muy_baja','baja','media','alta'].includes(next?.quality)&&[next.sfx,next.music].every(value=>Number.isFinite(value)&&value>=0&&value<=1)){Object.assign(settings,next);settings.resolution=worldResolution(settings.resolution);localStorage.setItem('wild-guardians:settings',JSON.stringify(settings));audio.volume();}},
- open(key,resume){
-  const surface=document.createElement('div');
-  app.append(surface);
-  const close=()=>{libraryViewer?.dispose();libraryViewer=null;surface.remove();};
-  libraryViewer=new LibraryViewer(surface,key,{onBack(){close();resume();},onMenu(){close();menu();}});
- },
  exit:()=>exitDesktop()
 };
 async function menu({failedRuntime=null}={}) {

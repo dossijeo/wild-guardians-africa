@@ -35,9 +35,10 @@ function createSettledDebrisPlacement(terrain){
 
 // Native debris and smoke simulation, isolated to presentation; the authoritative
 // state supplies damage and time. Uses the original geometry and noise texture.
-export function createWebGpuDestructionEffects({root,kernel,building,noise,softDepth=null,environment=null,debrisTerrain=null}={}){
+export function createWebGpuDestructionEffects({root,kernel,building,noise,softDepth=null,environment=null,debrisTerrain=null,editor=null}={}){
  if(!root?.isObject3D||!kernel||!building||!noise?.isTexture||softDepth!==null&&!softDepth?.depthNode?.isTextureNode)throw TypeError('Invalid destruction effects');
  const native=createNativeDestructionEffects(kernel,building),right=uniform(new THREE.Vector3(1,0,0)),up=uniform(new THREE.Vector3(0,1,0)),eye=new THREE.Vector3(),inverse=new THREE.Matrix4(),depthEnabled=uniform(0);let last=null,closed=false;
+ if(editor)editor.effects=native;
  const debrisGeo=new THREE.InstancedBufferGeometry(),shape=new THREE.InterleavedBuffer(destructionDebrisVertices,6),debrisBuffer=new THREE.InstancedInterleavedBuffer(new Float32Array(650*12),12).setUsage(THREE.DynamicDrawUsage);debrisGeo.setAttribute('position',new THREE.InterleavedBufferAttribute(shape,3,0));debrisGeo.setAttribute('normal',new THREE.InterleavedBufferAttribute(shape,3,3));for(const [name,offset] of [['aOffset',0],['aRotation',3],['aScale',6],['aColor',9]])debrisGeo.setAttribute(name,new THREE.InterleavedBufferAttribute(debrisBuffer,3,offset));debrisGeo.instanceCount=0;
  const placeSettled=debrisTerrain?createSettledDebrisPlacement(debrisTerrain):null;
  const rot=attribute('aRotation','vec3'),offset=attribute('aOffset','vec3'),scale=attribute('aScale','vec3'),col=attribute('aColor','vec3');function rotate(p){const cx=cos(rot.x),sx=sin(rot.x),cy=cos(rot.y),sy=sin(rot.y),cz=cos(rot.z),sz=sin(rot.z),a=vec3(p.x,p.y.mul(cx).sub(p.z.mul(sx)),p.y.mul(sx).add(p.z.mul(cx))),b=vec3(a.x.mul(cy).sub(a.z.mul(sy)),a.y,a.x.mul(sy).add(a.z.mul(cy)));return vec3(b.x.mul(cz).sub(b.y.mul(sz)),b.x.mul(sz).add(b.y.mul(cz)),b.z);}

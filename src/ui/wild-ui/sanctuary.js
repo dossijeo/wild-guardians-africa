@@ -50,5 +50,5 @@ export async function createSanctuary({renderer,assetUrl,signal}={}){
   shade.scale.set(2*aspect,2,1);
  }
  function dispose(){if(disposed)return;disposed=true;scene.clear();front.clear();geometry.dispose();for(const mesh of [background,foreground,shade])mesh.material.dispose();veil.dispose();for(const texture of textures)texture.dispose();for(const image of images)image.close()}
- update(0,16,9);return {scene,front,camera,update,dispose};
+ update(0,16,9);return {scene,front,camera,update,dispose,landscape:images[0]};
 }

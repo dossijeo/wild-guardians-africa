@@ -112,6 +112,10 @@ function packSmoke(smoke,eye){if(!smokeEnabled||!smoke.length)return {count:0,da
    return {debris:packDebris(nextDebris,1),smoke:packSmoke(nextSmoke,eye)};
   },
   get damage(){return damage;},get time(){return time;},get destructionAt(){return destructionAt;},
+  setOptions({smoke,debris,embers,density}){
+   if(!(density>=.1&&density<=1))throw TypeError('Invalid smoke density');
+   smokeEnabled=smoke;debrisEnabled=debris;embersEnabled=embers;smokeAmount=density;
+  },
   configure(value){if(!['low','medium','high'].includes(value))throw new Error('Calidad DEST desconocida');quality=value;},
   initialize(value){damage=clamp(value);updateHoles();lastHitStage=Math.floor(damage/.047);},
   restore(value){if(!Number.isFinite(value))throw new Error('Daño DEST no finito');this.clear();resetRandom();time=0;destructionAt=-100;this.initialize(value);},

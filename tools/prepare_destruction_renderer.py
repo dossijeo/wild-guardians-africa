@@ -99,6 +99,10 @@ export function createNativeDestructionEffects(kernel,building,{contactFloor=nul
    updateHoles();
   },
   get damage(){return damage;},get time(){return time;},get destructionAt(){return destructionAt;},
+  setOptions({smoke,debris,embers,density}){
+   if(!(density>=.1&&density<=1))throw TypeError('Invalid smoke density');
+   smokeEnabled=smoke;debrisEnabled=debris;embersEnabled=embers;smokeAmount=density;
+  },
   configure(value){if(!['low','medium','high'].includes(value))throw new Error('Calidad DEST desconocida');quality=value;},
   initialize(value){damage=clamp(value);updateHoles();lastHitStage=Math.floor(damage/.047);},
   restore(value){if(!Number.isFinite(value))throw new Error('Daño DEST no finito');this.clear();resetRandom();time=0;destructionAt=-100;this.initialize(value);},
@@ -129,6 +133,7 @@ effects = effects.replace('function updateEffects(dt){', 'function forEffectStep
 effects = effects.replace('for(let remaining=dt;remaining>1e-7;){const sub=Math.min(1/30,remaining);updateEffects(sub);remaining-=sub;}', 'forEffectSteps(dt,updateEffects);')
 effects = effects.replace('Number.isFinite(dt)&&dt>0&&dt<=.020000001', 'Number.isFinite(dt)&&dt>0')
 effects = effects.replace('if(dt>1e-7)integrateParticles(dt,nextSmoke,nextDebris,{...stats});', 'const nextStats={...stats};\n   forEffectSteps(dt,sub=>integrateParticles(sub,nextSmoke,nextDebris,nextStats));')
+effects = effects.replace(' if(debrisEnabled)for(const p of debris)', ' const settledCount=n;\n if(debrisEnabled)for(const p of debris)').replace('count:n,data:debrisUpload', 'count:n,settledCount,data:debrisUpload')
 effects_target = root/'src/rendering/destruction-effects-native.js'
 effects_target.write_text(effects,encoding='utf-8',newline='\n')
 inventory = json.loads((root/'content/manifests/assets.json').read_text(encoding='utf-8'))

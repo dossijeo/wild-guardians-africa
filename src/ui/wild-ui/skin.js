@@ -157,7 +157,8 @@ export function paint(c,item,image){
  const fg=bright?ink:ivory,accent=bright?'#682c10':gold;
  const size=Math.min(25,h*.43);
  if(item.adjust){
-  text(c,label,16,h*.5,size*.85,ivory,w*.43,'left');
+  text(c,label,16,h*(detail?.34:.5),size*.85,ivory,w*.4,'left');
+  if(detail)text(c,detail,16,h*.71,Math.min(16,h*.27),gold,w*.4,'left');
   c.fillStyle='#26170e';c.fillRect(w*.49,h/2-4,w*.43,8);
   c.fillStyle=gold;c.fillRect(w*.49,h/2-3,w*.43*value,6);
   diamond(c,w*(.49+.43*value),h/2,9,ivory);return;
