@@ -212,11 +212,11 @@ async function prepareLoadingScene(){
   preloadScreenOverlays();
  clearLoadingFailure(document);
  if(preparedLoading)return preparedLoading;progressQa?.lifecycle('app-preloading-created');
- const generation=loadingPreparationGeneration,params=new URLSearchParams(location.search),requestedProfile=workerPresentationProfile({backend:import.meta.env.VITE_PRESENTATION_BACKEND??'legacy',nativeWorkerLifecycle:import.meta.env.VITE_WEBGPU_NATIVE_WORKER_LIFECYCLE==='true',params,dev:import.meta.env.DEV});let profile=requestedProfile;if(requestedProfile.worker){const selection=await selectPresentationBackend({requested:'webgpu-worker'});if(generation!==loadingPreparationGeneration)throw Error('Carga de mundo cancelada');if(preparedLoading)return preparedLoading;if(selection.backend==='legacy'){profile=workerPresentationProfile();error(moneyLocale().startsWith('es')?'WebGPU no está disponible; se utilizará WebGL para esta partida.':'WebGPU is unavailable; WebGL will be used for this game.');}}const earlyGpuNoWebgl=profile.earlyGpu&&profile.noWebgl,lightProbe=profile.lightProbe;
+ const generation=loadingPreparationGeneration,params=new URLSearchParams(location.search),requestedProfile=workerPresentationProfile({backend:import.meta.env.VITE_PRESENTATION_BACKEND??'legacy',nativeWorkerLifecycle:import.meta.env.VITE_WEBGPU_NATIVE_WORKER_LIFECYCLE==='true',params,dev:import.meta.env.DEV});let profile=requestedProfile;if(requestedProfile.worker){const selection=await selectPresentationBackend({requested:'webgpu-worker'});if(generation!==loadingPreparationGeneration)throw new DOMException('Carga de mundo cancelada','AbortError');if(preparedLoading)return preparedLoading;if(selection.backend==='legacy'){profile=workerPresentationProfile();error(moneyLocale().startsWith('es')?'WebGPU no está disponible; se utilizará WebGL para esta partida.':'WebGPU is unavailable; WebGL will be used for this game.');}}const earlyGpuNoWebgl=profile.earlyGpu&&profile.noWebgl,lightProbe=profile.lightProbe;
  // The graphical Worker route must not load the legacy scene or construct a
  // WebGL context. A cancelled dynamic import cannot create a late world.
  let WorldScene,LoadingDiorama;if(!earlyGpuNoWebgl||!lightProbe){const isCurrent=()=>generation===loadingPreparationGeneration;[WorldScene,LoadingDiorama]=await Promise.all([earlyGpuNoWebgl?null:loadLegacyWorldScene({isCurrent}),lightProbe?null:loadLegacyLoadingDiorama({isCurrent})]);if(preparedLoading)return preparedLoading;}
- let legacyReceiver=null;if(import.meta.env.DEV&&earlyGpuNoWebgl&&['qa-worker-double-decode','qa-worker-path-trace'].some(key=>params.has(key))){let module;try{module=await import('../rendering/confirmed-scene-receiver.js');}catch(error){if(generation!==loadingPreparationGeneration)throw Error('Carga de mundo cancelada');throw error;}if(generation!==loadingPreparationGeneration)throw Error('Carga de mundo cancelada');if(preparedLoading)return preparedLoading;legacyReceiver=module.createConfirmedSceneReceiver;}
+ let legacyReceiver=null;if(import.meta.env.DEV&&earlyGpuNoWebgl&&['qa-worker-double-decode','qa-worker-path-trace'].some(key=>params.has(key))){let module;try{module=await import('../rendering/confirmed-scene-receiver.js');}catch(error){if(generation!==loadingPreparationGeneration)throw new DOMException('Carga de mundo cancelada','AbortError');throw error;}if(generation!==loadingPreparationGeneration)throw new DOMException('Carga de mundo cancelada','AbortError');if(preparedLoading)return preparedLoading;legacyReceiver=module.createConfirmedSceneReceiver;}
  const canvas=document.createElement('canvas');canvas.className='loading-prepared-canvas';canvas.style.cssText='position:fixed;inset:0;width:100%;height:100%;opacity:0;pointer-events:none';document.body.append(canvas);
  let owner,diorama;const transfers=new LoadingTransferOwner();
  try{owner=earlyGpuNoWebgl?createEarlyWorkerWorld(canvas,onPick,{legacyReceiver,confirmedCameraTerrain:profile.cameraTerrain,checkpointPolicy:{physics:profile.worker||experimentalWorkerPhysicsSave(),nativeAuthority:true}}):new WorldScene(canvas,onPick,{approvedVisuals:true});owner.guardianScreenExclusions=()=>{const canvasRect=canvas.getBoundingClientRect();if(!canvasRect.width||!canvasRect.height)return [];return [...document.querySelectorAll("#clock,#money,#days,#menuButton,#actions button,#awakeningHud")].filter(el=>el.getClientRects().length).map(el=>{const r=el.getBoundingClientRect(),pad=8;return {minX:2*(r.left-pad-canvasRect.left)/canvasRect.width-1,maxX:2*(r.right+pad-canvasRect.left)/canvasRect.width-1,minY:1-2*(r.bottom+pad-canvasRect.top)/canvasRect.height,maxY:1-2*(r.top-pad-canvasRect.top)/canvasRect.height};});};owner.guardianNarration=()=>guardian?.key?{audio:guardian.narrationAudio(),record:guardian.voiceRecord}:null;owner.onGuardianPresence=(id,p,isCurrent=()=>true)=>{playGuardianScenePresence(audio,owner,id,p,()=>owner===world&&isCurrent()).catch(()=>{});};owner.frameScheduler=globalFrameSchedulerEnabled()?globalFrameScheduler:null;if(import.meta.env.DEV&&new URLSearchParams(location.search).has('qa-loading')&&new URLSearchParams(location.search).has('qa-loading-far-full-scene'))owner.farIsolatedPreparation=false;if(import.meta.env.DEV&&new URLSearchParams(location.search).has('qa-loading')&&new URLSearchParams(location.search).has('qa-loading-zero-vertices'))owner.farZeroVertexPreparation=true;owner.loadingCpuBudget=!(import.meta.env.DEV&&new URLSearchParams(location.search).has('qa-loading-legacy-pacing'));owner.controls.enabled=false;owner.qualitySetting(settings.quality);applyWorldResolution(owner,settings.resolution);if(progressQa)owner.onLoadingSpan=span=>{if(!owner.disposed)progressQa.loadingSpan(span);};
@@ -595,11 +595,46 @@ function showCinematicGallery(onClosed){
   pencilBackend:import.meta.env.VITE_PRESENTATION_BACKEND==='webgpu-worker'?'webgpu-worker':'webgl',
   onClosed(){cinematicGallery=null;onClosed();}});
 }
+let wildMenu=null,wildView=null;
+function disposeWildMenu(){wildMenu?.abort();wildMenu=null;wildView=null;}
+const menuActions={
+ desktop:!!window.__TAURI_INTERNALS__,
+ async prepare(){progressQa?.lifecycle('app-menu-preparation-received');try{await prepareLoadingScene();}catch(failure){if(failure.name!=='AbortError')error(failure.message,{loadingFailure:true});}},
+ cancel:()=>cancelLoading(),
+ async list(){return (await listedSaves()).map(slot=>({...slot,cultureName:selector.cultures.find(c=>c.id===slot.culture)?.name??slot.culture,biomeName:selector.biomes.find(b=>b.id===slot.biome)?.name??slot.biome,money:localMoney(slot.money)}));},
+ remove:id=>saves.delete(id),
+ start({slotId,biome,culture}){
+  if(slotId!==undefined)return startGame(null,{slotId,preview:savePreviews.get(slotId)});
+  if(!Game.BIOMES.includes(biome)||!Game.CULTURES.includes(culture))return;
+  selectedBiome=biome;selectedCulture=culture;return startGame();
+ },
+ settings(next){if(['muy_baja','baja','media','alta'].includes(next?.quality)&&[next.sfx,next.music].every(value=>Number.isFinite(value)&&value>=0&&value<=1)){Object.assign(settings,next);settings.resolution=worldResolution(settings.resolution);localStorage.setItem('wild-guardians:settings',JSON.stringify(settings));audio.volume();}},
+ open(key,resume){
+  if(key==='cinema')return showCinematicGallery(resume);
+  const surface=document.createElement('div');
+  app.append(surface);
+  const close=()=>{libraryViewer?.dispose();libraryViewer=null;surface.remove();};
+  libraryViewer=new LibraryViewer(surface,key,{onBack(){close();resume();},onMenu(){close();menu();}});
+ },
+ exit:()=>exitDesktop()
+};
 async function menu({failedRuntime=null}={}) {
   if(leaving)return;leaving=true;
   try {
   if(failedRuntime&&failedRuntime!==failedAuthorityRuntime(world))return;
   if(state){if(!failedRuntime&&!await save())return;state=null;}cinematicGallery?.close();clearWorld();releasePreparedLoading();screen='menu';
+  disposeWildMenu();
+  if(import.meta.env.VITE_PRESENTATION_BACKEND==='webgpu-worker'&&navigator.gpu&&new URLSearchParams(location.search).get('wild-ui')==='1'){
+   const controller=wildMenu=new AbortController();
+   try{
+    const {mountWildUI}=await import('../ui/wild-ui/index.js');
+    wildView=await mountWildUI({host:app,assetUrl,selector,settings,actions:menuActions,signal:controller.signal});
+    return;
+   }catch(failure){
+    if(controller.signal.aborted)return;
+    console.error('Wild UI initialization',failure);disposeWildMenu();
+   }
+  }
   app.innerHTML=`<iframe id="native-menu" title="Santuario · Menú principal de Wild Guardians Africa" src="${assetUrl('/menu/index.html')}" style="position:fixed;inset:0;width:100%;height:100%;border:0"></iframe>`;
   }finally{leaving=false;}
 }
@@ -616,14 +651,14 @@ window.addEventListener('message',event=>{
    }
    if(cinematicGallery)return;
    if(data.action==='exit')return exitDesktop();
-   if(data.action==='prepare-loading'){progressQa?.lifecycle('app-menu-preparation-received');try{await prepareLoadingScene();}catch(failure){if(failure.name!=='AbortError')error(failure.message,{loadingFailure:true});}return;}
-   if(data.action==='cancel-loading'){cancelLoading();return;}
-   if(data.action==='request-saves')respond({slots:(await listedSaves()).map(slot=>({...slot,cultureName:selector.cultures.find(c=>c.id===slot.culture)?.name??slot.culture,biomeName:selector.biomes.find(b=>b.id===slot.biome)?.name??slot.biome,money:localMoney(slot.money)}))});
-   if(data.action==='delete-slot'){await saves.delete(data.slotId);respond({slots:(await listedSaves()).map(slot=>({...slot,cultureName:selector.cultures.find(c=>c.id===slot.culture)?.name??slot.culture,biomeName:selector.biomes.find(b=>b.id===slot.biome)?.name??slot.biome,money:localMoney(slot.money)}))});return;}
-   if(data.action==='load-slot')return startGame(null,{slotId:data.slotId,preview:savePreviews.get(data.slotId)});
-   if(data.action==='start'&&Game.BIOMES.includes(data.biome)&&Game.CULTURES.includes(data.culture)){selectedBiome=data.biome;selectedCulture=data.culture;return startGame();}
+   if(data.action==='prepare-loading')return menuActions.prepare();
+   if(data.action==='cancel-loading')return menuActions.cancel();
+   if(data.action==='delete-slot')await menuActions.remove(data.slotId);
+   if(data.action==='request-saves'||data.action==='delete-slot')respond({slots:await menuActions.list()});
+   if(data.action==='load-slot')return menuActions.start({slotId:data.slotId});
+   if(data.action==='start')return menuActions.start({biome:data.biome,culture:data.culture});
    if(data.action==='request-settings')respond({settings});
-   if(data.action==='settings-change'&&['muy_baja','baja','media','alta'].includes(data.settings?.quality)&&[data.settings.sfx,data.settings.music].every(value=>Number.isFinite(value)&&value>=0&&value<=1)){Object.assign(settings,data.settings);settings.resolution=worldResolution(settings.resolution);localStorage.setItem('wild-guardians:settings',JSON.stringify(settings));audio.volume();}
+   if(data.action==='settings-change')menuActions.settings(data.settings);
   });
 });
 let selectedBiome='sabana',selectedCulture='mapungubwe';
@@ -644,7 +679,7 @@ async function startGame(loaded=null,{slotId,preview,authorityReplacement=false}
   if(starting)return;progressQa?.lifecycle('app-start-game-received');starting=true;screen='loading';clearWorld();screenWakeLock.setActive(true);
   let prepared;const loadingToken=++loadingGeneration,assertLoading=()=>{if(loadingToken!==loadingGeneration||prepared?.world.disposed)throw new DOMException('Loading cancelled','AbortError');};
   // Retain the complete menu frame until the diorama has actually warmed.
-  if(!document.querySelector('#native-menu'))app.innerHTML='<div class="loading" role="status">Preparing your land…</div>';
+  if(!wildMenu&&!document.querySelector('#native-menu'))app.innerHTML='<div class="loading" role="status">Preparing your land…</div>';
   try {
     const audioUnlocked=audio.unlock().then(()=>true,()=>false);
     prepared=await prepareLoadingScene();assertLoading();
@@ -656,7 +691,9 @@ async function startGame(loaded=null,{slotId,preview,authorityReplacement=false}
     await prepared.pending;assertLoading();preparedLoading=null;loadingTransfers=prepared.transfers;world=prepared.world;world.onContextLost=()=>{if(screen==='loading')cancelLoading(new Error(moneyLocale().startsWith('es')?'Se ha perdido el contexto gráfico durante la carga.':'Graphics context lost during loading.'));};loadingDiorama=prepared.diorama;loadingDiorama.show(next);
     const decodeBootstrap=async text=>{const decoded=await world.loadReady(decodeSnapshotAsync(text,{signal:world.loading.signal,requireWorker:true,onDiagnostic:diagnostic=>progressQa?.snapshotDecode(diagnostic)}));assertLoading();return decoded;};
     const audioOwner=new LoadingAudio(audio,next);loadingAudio=audioOwner;loadingDiorama.onPlant=()=>audioOwner.plant();audioUnlocked.then(unlocked=>{if(unlocked&&loadingAudio===audioOwner&&screen==='loading')audioOwner.start();}).catch(()=>{});
-    const overlay=new LoadingOverlay({frameImages:prepared.frameImages,locale:moneyLocale(),pointer:matchMedia('(pointer:coarse)').matches?'touch':'mouse',onCancel:()=>cancelLoading()});loadingOverlay=overlay;
+    const loadingOptions={frameImages:prepared.frameImages,locale:moneyLocale(),pointer:matchMedia('(pointer:coarse)').matches?'touch':'mouse',onCancel:()=>cancelLoading()};
+    const overlay=wildView?.loading(loadingOptions)??new LoadingOverlay(loadingOptions);loadingOverlay=overlay;
+    wildMenu=null;wildView=null;
     loadingProgress=new LoadingProgress(startupProfile.worker?WORKER_LOADING_STAGES:LOADING_STAGES,{downloads:loadingTransfers.downloads,onChange:snapshot=>overlay.render(snapshot,loadingDiorama?.plants.progress??0,{night:loadingDiorama?.night??0,accepting:loadingDiorama?.interactive??false,plantingBlocked:loadingDiorama?.plantingBlocked??false,pointer:loadingDiorama?.pointerType??overlay.pointer})});
     prepared.canvas.style.cssText='width:100%;height:100%;touch-action:none';prepared.canvas.id='world';
     app.replaceChildren(prepared.canvas);
@@ -721,7 +758,7 @@ async function startGame(loaded=null,{slotId,preview,authorityReplacement=false}
     if(document.hidden)audio.suspend();
     const nativeStyle=document.createElement('link');nativeStyle.id='native-hud-style';nativeStyle.rel='stylesheet';nativeStyle.href=assetUrl('/content/hud.css');document.head.append(nativeStyle);
     app.innerHTML=`<main class="game world-loading" id="stage" aria-busy="true"><div id="world-loading" class="loading interactive-loading-indicator" role="status"><div class="eyebrow">Wild Guardians / Africa</div><h2>La tierra despierta</h2><p>Preparando terreno, poblado y cultivos originales…</p><p id="loading-progress"></p></div><canvas id="world" aria-label="Mundo de Wild Guardians Africa"></canvas>${hudMarkup}<nav id="toolbar" hidden></nav><aside id="panel"></aside><aside id="context"></aside><div id="narrator"></div><div class="notices" id="notices"></div><div id="events" hidden></div><div id="placementBanner" hidden></div><div id="modal"></div><small class="world-stats" id="stats"></small></main>`;
-    document.querySelector('#world').replaceWith(prepared.canvas);document.querySelector('#world-loading').replaceWith(overlay.element);loadingDiorama.render(0,loadingProgress.value);refreshLoadingOverlay();
+    document.querySelector('#world').replaceWith(prepared.canvas);document.querySelector('#world-loading').replaceWith(overlay.element);overlay.element.focus({preventScroll:true});loadingDiorama.render(0,loadingProgress.value);refreshLoadingOverlay();
     awakeningHud=new AwakeningHud(document.querySelector('#stage'),()=>safe(toggleAwakening));
     document.querySelectorAll('[data-sprite]').forEach(img=>img.src=ASSETS[img.dataset.sprite].src);layoutHud(document.querySelector('#stage'));
     // Warm the avatar during the loading garden, before the first tutorial message.
@@ -1169,7 +1206,7 @@ document.addEventListener('visibilitychange',()=>{world?.webGpuWorld?.client?.se
 document.addEventListener('keydown',e=>{if(surfaces.active==='modal')pauseFocus.trap(e);});
 document.addEventListener('keydown',e=>hudShortcut(e,document,{enabled:screen==='game'&&!!state&&!starting&&!campaignCinema?.active&&!document.getElementById('authority-failure-dialog')?.open&&!tutorial?.presentation({record:false})?.blocking&&!document.querySelector('#modal')?.children.length}));
 document.addEventListener('keydown',e=>{if(leaving)return;if(e.key==='Escape'&&document.getElementById('authority-failure-dialog')?.open){e.preventDefault();return;}if(e.key==='Escape'&&campaignCinema?.active){e.preventDefault();campaignCinema.finish();return;}if(e.key==='Escape'&&state&&screen==='game'&&!starting){if(tutorial?.presentation({record:false})?.blocking){tutorial.dismiss({automatic:true});save();}else if(surfaces.active){closeSurface();}else if(tool){world?.cancelTutorialFocus?.();tool=null;commandFeedback='';hideHudPanel();}else if(confirmedUiState().pauses.includes('menu')){if(!menuResumeFenced()){changeSimulationPause(false,'menu');document.querySelector('#modal').innerHTML='';}}else pauseDialog();updateUI(true);}});
-document.addEventListener('pointerdown',()=>{if(campaignCinema?.active)return;audio.unlock().then(()=>screen==='loading'?loadingAudio?.start():screen==='menu'?audio.menu():state?audio.gameplay(confirmedUiState().day):null).catch(()=>{});});
+document.addEventListener('pointerdown',()=>{if(campaignCinema?.active||wildMenu)return;audio.unlock().then(()=>screen==='loading'?loadingAudio?.start():screen==='menu'?audio.menu():state?audio.gameplay(confirmedUiState().day):null).catch(()=>{});});
 window.addEventListener('pagehide',()=>{guardian?.voice?.dispose();dialogVoice.dispose();});
 window.addEventListener('wild-guardians:language-change',()=>{if(state){dialogVoice.stop();if(guardian){guardian.voice?.stop();guardian.key=null;}updateUI(true);narrateResultDialog();}const draft=document.querySelector('#hireConfirm');if(draft){document.querySelector('#crewCount0').dispatchEvent(new Event('input'));for(const [i,profile] of NPC_TYPES.entries()){const pace=document.querySelector(`[data-crew-card="${i}"] .hire-stats b`);if(pace)pace.textContent='×'+profile.speed.toLocaleString(moneyLocale(),{minimumFractionDigits:2,maximumFractionDigits:2});}}});
 window.addEventListener('beforeunload',()=>{screenWakeLock.dispose();if(state)save();});

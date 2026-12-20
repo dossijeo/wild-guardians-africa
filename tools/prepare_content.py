@@ -29,4 +29,7 @@ for name,text in fonts['licences'].items():(licenses/(name+'.txt')).write_text(t
 print('Runtime manifests and font licenses prepared')
 menu=(refs/'Wild_Guardians_Africa_Menu_V2_8_CORREGIDO_Balafons_Call/markup.html').read_text(encoding='utf-8')
 audio=re.search(r'<audio[^>]*src="([^"]+)"',menu)
-write('menu.json',{'music':audio.group(1) if audio else None})
+logo=re.search(r'<header id="brand"><img src="([^"]+)"',menu)
+sanctuary=next(s for s in assets['sources'] if 'Africa_Menu_V2_8' in s['file'])
+totem=next(p['url'] for p in sanctuary['payloads'] if p['id']=='modeldata')
+write('menu.json',{'music':audio.group(1) if audio else None,'logo':logo.group(1),'totem':totem})

@@ -1,0 +1,113 @@
+import {Scene,PerspectiveCamera,Vector3,HemisphereLight,DirectionalLight,PointLight,Box3,PlaneGeometry,Mesh,MeshBasicMaterial,CanvasTexture,SRGBColorSpace,Sprite,SpriteMaterial,AdditiveBlending} from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+
+// Doorways on the original ten-unit sanctuary, from the authored menu.
+const doors={
+ continue:[.091,8.567,-1.746],new:[.14,7.02,1.09],options:[.162,4.866,1.646],
+ library:[.154,2.996,1.176],exit:[.085,1.015,1.127]
+};
+function frame(camera,{width,height,portrait},travel=0,door=doors.new,sway=0){
+ const distance=10/(2*Math.tan(16*Math.PI/180)*Math.min(.652,width/height*1.03));
+ const z=distance*(1-travel*.53);
+ const y=4.85+(door[1]-4.85)*travel;
+ camera.aspect=width/height;
+ camera.position.set(z*(.014+sway),y+z*.115,z);
+ camera.lookAt(0,y,0);
+ camera.updateProjectionMatrix();
+ camera.projectionMatrix.elements[8]=(portrait ? .23 : .035)*(1-travel);
+ camera.projectionMatrix.elements[9]=.115*(1-travel);
+ camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+ camera.updateMatrixWorld();
+}
+
+// The same resting camera projects the control centres and the model.
+export function doorLayout(view){
+ const camera=new PerspectiveCamera(32,1,.1,120);
+ frame(camera,view);
+ const {width:w,height:h}=view;
+ return Object.entries(doors).map(([id,point])=>{
+  const p=new Vector3(...point).project(camera);
+  const x=(p.x+1)*w/2,y=(1-p.y)*h/2;
+  const size=Math.min(52,h*.069),width=Math.min(size*4.05,w-x+size*.5-10);
+  return {id,x:x-size/2,y:y-size/2,w:width,h:size};
+ });
+}
+
+function ground(image){
+ const canvas=new OffscreenCanvas(1024,1024),ctx=canvas.getContext('2d');
+ ctx.drawImage(image,0,0,1024,1024);image.close();
+ // Bake the contact shadow and the soft perimeter once, in ground UVs.
+ const radial=(inner,outer,mode)=>{
+  const wash=ctx.createRadialGradient(512,512,inner,512,512,outer);
+  wash.addColorStop(0,'#1a0c06');wash.addColorStop(.55,'#1a0c0666');wash.addColorStop(1,'#1a0c0600');
+  ctx.globalCompositeOperation=mode;ctx.fillStyle=wash;ctx.fillRect(0,0,1024,1024);
+ };
+ radial(65,186,'source-over');radial(235,510,'destination-in');
+ const map=new CanvasTexture(canvas);map.colorSpace=SRGBColorSpace;
+ const plane=new Mesh(new PlaneGeometry(30,26),new MeshBasicMaterial({map,transparent:true,depthWrite:false}));
+ plane.rotation.x=-Math.PI/2;plane.position.y=-.065;
+ return plane;
+}
+export async function createTotem(url,signal){
+ const response=await fetch(url,{signal});
+ if(!response.ok)throw Error('Sanctuary model HTTP '+response.status);
+ const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+ const {scene:model}=await loader.parseAsync(await response.arrayBuffer(),'');
+ const scene=new Scene(),camera=new PerspectiveCamera(32,1,.1,120);
+ const glow=new OffscreenCanvas(128,128),painter=glow.getContext('2d');
+ const halo=painter.createRadialGradient(64,64,0,64,64,64);
+ halo.addColorStop(0,'#fff');halo.addColorStop(.28,'#ffffffaa');halo.addColorStop(1,'#ffffff00');
+ painter.fillStyle=halo;painter.fillRect(0,0,128,128);
+ const map=new CanvasTexture(glow);
+ const lights=Object.values(doors).map(anchor=>{
+  const light=new Sprite(new SpriteMaterial({map,color:anchor===doors.new?0xaeff37:0xffb134,depthWrite:false,
+   transparent:true,blending:AdditiveBlending,depthTest:false}));
+  light.position.fromArray(anchor);light.renderOrder=2;
+  scene.add(light);
+  return {anchor,light};
+ });
+ const box=new Box3().setFromObject(model),center=box.getCenter(new Vector3());
+ const scale=10/(box.max.y-box.min.y);
+ model.scale.setScalar(scale);
+ model.position.set(-center.x,-box.min.y,-center.z).multiplyScalar(scale);
+ const sun=new DirectionalLight(0xffdfab,2.25),rim=new DirectionalLight(0xff9a42,3.8);
+ sun.position.set(-6,10,7);rim.position.set(6,5,-4);
+ const lamp=new PointLight(0xffab39,8,7);
+ const fire=new PointLight(0xff9a27,13,5);fire.position.set(.9,1.8,3.8);
+ const ambient=new HemisphereLight(0xffe7d4,0xba85b6,.65);
+ scene.add(model,ambient,sun,rim,lamp,fire);
+ let door=doors.new,travel=0;
+ function draw(renderer,view,seconds,style,home,focus,dt){
+  if(home&&doors[focus])door=doors[focus];
+  const target=home?0:1;
+  travel=style.reduced?target:travel+(target-travel)*(1-Math.exp(-dt*6));
+  frame(camera,view,travel,door,style.reduced?0:Math.sin(seconds*.5)*.021);
+  lamp.position.set(door[0],door[1],door[2]+2);
+  lamp.intensity=style.glow*(20+Math.sin(seconds*2)*3);
+  lamp.color.set(door===doors.new?0x9fff36:0xffac29);
+  sun.intensity=.84+style.sun*3;
+  for(const {anchor,light} of lights){
+   const active=anchor===door;
+   light.scale.setScalar(active?2.45:1.75);
+   light.material.opacity=style.glow*(active ? .82+.12*Math.sin(seconds*2.7):.4)*(1-travel);
+  }
+  const clear=renderer.autoClear;
+  try{renderer.autoClear=false;renderer.render(scene,camera);}
+  finally{renderer.autoClear=clear;}
+ }
+ function dispose(){
+  const textures=new Set();
+  scene.traverse(object=>{
+   if(!object.isMesh)return;
+   object.geometry.dispose();
+   for(const value of Object.values(object.material))if(value?.isTexture)textures.add(value);
+   object.material.dispose();
+  });
+  for(const texture of textures){texture.dispose();texture.image?.close?.();}
+  for(const {light} of lights)light.material.dispose();
+  map.dispose();scene.clear();
+ }
+ if(signal.aborted){dispose();signal.throwIfAborted();}
+ return {draw,dispose,addGround:image=>scene.add(ground(image))};
+}
