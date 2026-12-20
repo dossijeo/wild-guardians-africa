@@ -40,6 +40,11 @@ jobs:
       - name: Check and install the Windows build on the clean runner
         shell: pwsh
         run: |
+          trap {
+            $reason = ($_.Exception.Message -split '[\r\n]')[0] -replace '%','%25'
+            Write-Host "::error title=Windows install check::$reason"
+            break
+          }
           $binary = Get-Item -LiteralPath src-tauri/target/release/wild-guardians-africa.exe
           $installer = @(Get-ChildItem -LiteralPath src-tauri/target/release/bundle/nsis -Filter '*-setup.exe' -File)
           if ($binary.Length -lt 1MB -or $installer.Count -ne 1) { throw 'Missing Windows deliverables' }
