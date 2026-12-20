@@ -1,4 +1,5 @@
 import bank from '../../content/manifests/worker-recovery.json' with {type:'json'};
+import {pressureWaveBirth} from './raid-wave-profile.js';
 export const WORKER_RECOVERY=bank.profiles;
 export const RECOVERY_EXIT_SECONDS=.24;
 export const workerRecoveryExitRemaining=(age,initial=RECOVERY_EXIT_SECONDS)=>Math.max(0,initial-age);
@@ -12,6 +13,14 @@ export function woundedHomeSourceCurrent(state,worker,{recoveryHit,requestedAt,r
 }
 
 export function flightRecoveryHomeCurrent(state,worker,request,age){
+ const waveHit=request.waveRecoveredFlight&&state.events?.find(event=>event.id==='event-'+request.flightRecoveryHit&&event.type==='WorkerIncapacitated'&&event.targetId===worker?.id);
+ if(waveHit&&state.raid?.animals.some(a=>a.id===waveHit.animalId)&&waveHit.simulationTime<=request.requestedAt){
+  return age>=0&&worker?.status==='incapacitated'&&worker.incapacitated&&worker.hits===2&&!worker.recovery&&!worker.fallRemaining&&
+   worker.recoveryExitRemaining===workerRecoveryExitRemaining(age,request.recoveryExit)&&
+   (state.events.some(event=>event.id==='event-'+request.raidSpawnSequence&&['RaidSpawned','RaidWaveSpawned'].includes(event.type)&&event.raidFacts?.id===state.raid.id)||
+    pressureWaveBirth(state)?.sequence===request.raidSpawnSequence);
+ }
+
  const {flightRecoveryHit,raidSpawnSequence,requestedAt,recoveryExit}=request;
  return !!flightRecoveryHit&&age>=0&&state.raid?.daytime&&
   (!worker?.incapacitated||state.events.some(event=>event.type==='WorkerIncapacitated'&&

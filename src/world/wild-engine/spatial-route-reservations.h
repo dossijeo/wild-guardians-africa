@@ -196,8 +196,19 @@ bool reserveRouteClear(IntentState& s,const ActiveIntent& intent,RouteSlot& rout
     const SpatialBodyView& physical;
     const std::set<uint64_t>& movingBodies;
     const NativeHomeResourceRequest* homeRequest;
+    bool zeroHome;
   };
-  Query query{s,route,body,physical,movingBodies,homeRequestFrom};
+  // This route changes no position: the owned body's actual native pose
+  // already equals its own Home endpoint. Existing stationary overlaps are not
+  // introduced by admission, and other moving routes are still checked above.
+  const bool zeroHome=homeRequestFrom&&!homeRequestFrom->waveFallHit&&
+    intent.homeRequest.get()==homeRequestFrom&&
+    nativeHomeRequestBodyCurrent(s,intent)&&homeRequestFrom->body==body&&
+    route.actor==intent.actor&&route.originX==homeRequestFrom->homeX&&route.originZ==homeRequestFrom->homeZ&&
+    physical.x==route.originX&&physical.z==route.originZ&&!route.distances.empty()&&
+    route.distances.back()==0&&route.points.size()>=2&&
+    route.points[route.points.size()-2]==float(homeRequestFrom->homeX)&&route.points.back()==float(homeRequestFrom->homeZ);
+  Query query{s,route,body,physical,movingBodies,homeRequestFrom,zeroHome};
   spatialVisitBodiesBox(minX-route.radius,minZ-route.radius,maxX+route.radius,maxZ+route.radius,
     [](uint64_t id,const SpatialBodyView& b,void* context){
       auto& q=*static_cast<Query*>(context);
@@ -205,6 +216,7 @@ bool reserveRouteClear(IntentState& s,const ActiveIntent& intent,RouteSlot& rout
       if(farmBirthApproachFallDeadline(q.s,q.route,id)>q.s.effectiveTime)return;
       if(farmBirthStationaryDeadline(q.s,q.route,id)>q.s.effectiveTime)return;
       if(farmBirthFlightRouteClear(q.s,q.route,q.homeRequest,id))return;
+      if(q.zeroHome)return;
       const auto& encounter=q.route.centerEncounter;
       if(encounter&&encounter->animal==q.route.actor&&encounter->animalBody==q.body&&encounter->workerBody==id){
         const auto peer=q.s.reservedBodies.find(id);

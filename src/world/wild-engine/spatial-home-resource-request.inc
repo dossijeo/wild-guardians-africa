@@ -646,6 +646,14 @@ extern "C" EMSCRIPTEN_KEEPALIVE double nav_home_flight_recovery_event(double act
  const auto& request=intent.homeRequest?intent.homeRequest:s.routeSlots[intent.slot].homeBinding->requestSource;
  return request?double(request->flightRecoveryHit):0;
 }
+extern "C" EMSCRIPTEN_KEEPALIVE int nav_home_wave_recovered(double actor,double ticket){
+ if(nav_home_request_snapshot(actor,ticket)!=1)return 0;
+ const auto& s=state();
+ if(ticket){const auto& q=s.barrierProposal.home->homeRequestSource;return q&&q->waveRecoveredFlight&&q->incapacitated&&q->flightRecoveryHit?1:0;}
+ const auto& intent=s.activeIntents.at(uint64_t(actor));
+ const auto& q=intent.homeRequest?intent.homeRequest:s.routeSlots[intent.slot].homeBinding->requestSource;
+ return q&&q->waveRecoveredFlight&&q->incapacitated&&q->flightRecoveryHit?1:0;
+}
 EMSCRIPTEN_KEEPALIVE double nav_home_recovery_exit(double actor,double ticket){
  if(nav_home_request_snapshot(actor,ticket)!=1)return -1;
  const auto& s=state();
@@ -833,7 +841,13 @@ static std::shared_ptr<NativeHomeResourceRequest> flightFromCivil(IntentState& s
     const double* row,double event){
  if(row[6]!=double(intent.carriedTarget)||bool(row[6])!=intent.delivery)return {};
  auto request=std::make_shared<NativeHomeResourceRequest>();
- if(intent.idleCycle){
+ if(intent.homeRequest){
+  const auto& home=*intent.homeRequest;
+  if(!nativeHomeRequestBodyCurrent(s,intent)||home.raidSpawnSequence||home.recoveryHit||home.flightRecoveryHit||
+     row[1]!=double(home.body)||row[2]!=double(home.sequence)||row[3]!=double(home.village)||
+     row[4]!=home.homeX||row[5]!=home.homeZ||row[6])return {};
+  static_cast<NativeWorkerPoseResourceRequest&>(*request)=home;
+ }else if(intent.idleCycle){
   if(!nativeIdleCycleCurrent(s,intent))return {};
   const auto& cycle=*intent.idleCycle->binding;
   if(row[2]!=double(cycle.cycleSequence)||row[1]!=double(cycle.source.body))return {};

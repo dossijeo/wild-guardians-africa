@@ -477,12 +477,12 @@ export function spawnRaid(s,plan,nav,daytime=false) {
   }
 }
 function release(s,a,nav) {nav?.intentTaskPlanner?.cancelAttackIntent(a.id);if(a.reservation&&s.raid.reservations[a.reservation]===a.id){delete s.raid.reservations[a.reservation];s.raid.waitRevision=((s.raid.waitRevision??0)+1)>>>0;}a.reservation=null;a.targetId=null;a.path=null;a.approach=null;a.approachShieldId=null;}
-function publishRetreat(s,a,reason,centerApproachStop=null){
+function publishRetreat(s,a,reason,centerApproachStop=null,encounterStop=null){
   const cropLossWait=a.nativeCropLossWait;
   if(!centerApproachStop&&!cropLossWait&&a.status==='waiting')centerApproachStop=nativeWaveApproachRetirement(s,a);
   leaveWait(s.raid,a);a.status='retreating';delete a.retreatRouteUnknown;delete a.nativeCropLossWait;
   emit(s,'AnimalRetreating',{targetId:a.id,species:a.species,
-    hitsRemaining:a.hitsRemaining,reason,...(cropLossWait?{cropLossWait}:{}),...(centerApproachStop?{centerApproachStop}:{})});
+    hitsRemaining:a.hitsRemaining,reason,...(cropLossWait?{cropLossWait}:{}),...(centerApproachStop?{centerApproachStop}:{}),...(encounterStop?{encounterStop}:{})});
 }
 function beginRetreat(s,a,nav,reason){
   publishRetreat(s,a,reason);
@@ -917,11 +917,52 @@ export function recordReturnFlight(raid,worker,request){
  if(!roster)returnFlights.set(raid,roster=new Map());
  roster.set(worker,request);
 }
+// Only a fall owned by this raid's returning roster lacks a resumable checkpoint.
+export function waveRecoveryPending(state){
+ const roster=returnFlights.get(state.raid);
+ if(!roster)return false;
+ for(const [worker,flight] of roster){
+   if(flight.waveFall&&!flight.waveShelter&&worker.incapacitated&&
+      (worker.fallRemaining>0||worker.recovery||worker.recoveryExitRemaining>0))return true;
+ }
+ return false;
+}
+export function markWaveWorkerFall(state,worker,source,event){
+ const roster=returnFlights.get(state.raid),held=roster?.get(worker);
+ if(!held||!source||held.raidSpawnSequence!==source.raidSpawnSequence||
+    held.actorId!==undefined&&held.actorId!==source.actorId||held.bodyId!==undefined&&held.bodyId!==source.bodyId||
+    event?.type!=='WorkerIncapacitated'||event.targetId!==worker.id||event.simulationTime!==state.elapsed||
+    worker.status!=='incapacitated'||!worker.incapacitated||worker.hits!==2||!(worker.fallRemaining>0))return false;
+ roster.set(worker,{...held,actorId:source.actorId,bodyId:source.bodyId,waveFall:{hit:event.id,animal:event.animalId,at:event.simulationTime}});return true;
+}
+export function markWaveWorkerSheltered(state,worker,receipt){
+ const roster=returnFlights.get(state.raid),held=roster?.get(worker),arrival=receipt?.reference,source=arrival?.sourceHome?.reference?.sourceRequest;
+ if(!held?.waveFall||!source?.waveRecoveredFlight||'event-'+source.flightRecoveryHit!==held.waveFall.hit||
+    source.raidSpawnSequence!==held.raidSpawnSequence||source.actorId!==held.actorId||source.bodyId!==held.bodyId||
+    arrival.actorId!==source.actorId||arrival.bodyId!==source.bodyId||!Number.isSafeInteger(receipt.retiredSequence)||
+    worker.status!=='home'||!worker.incapacitated||worker.hits!==2||worker.nativeRouteAdmission!==undefined)return false;
+ roster.set(worker,{...held,waveShelter:{hit:held.waveFall.hit,actorId:source.actorId,bodyId:source.bodyId,
+   retiredSequence:receipt.retiredSequence,villageId:worker.villageId}});return true;
+}
+function returningWaveFall(state,worker,request){
+ const fall=request?.waveFall,event=fall&&state.events.find(e=>e.id===fall.hit);
+ return !!fall&&event?.type==='WorkerIncapacitated'&&event.targetId===worker.id&&event.animalId===fall.animal&&
+   event.simulationTime===fall.at&&fall.at<=state.elapsed&&worker.status==='incapacitated'&&worker.incapacitated&&worker.hits===2&&
+   !worker.crateId&&!worker.taskId&&!worker.raidReturn&&['pending-raid-flight-resources','native-home'].includes(worker.nativeRouteAdmission);
+}
+function shelteredWaveFall(state,worker){
+ const held=returnFlights.get(state.raid)?.get(worker),fall=held?.waveFall,proof=held?.waveShelter;
+ const village=state.villages.find(v=>v.id===worker.villageId),entry=village?.entry??village;
+ return !!fall&&!!proof&&proof.hit===fall.hit&&proof.actorId===held.actorId&&proof.bodyId===held.bodyId&&
+   proof.villageId===worker.villageId&&Number.isSafeInteger(proof.retiredSequence)&&fall.at<=state.elapsed&&
+   worker.status==='home'&&worker.incapacitated&&worker.hits===2&&entry?.x===worker.x&&entry?.z===worker.z&&
+   !worker.nativeRouteAdmission&&!worker.crateId&&!worker.taskId&&!worker.raidReturn;
+}
 export function returningFromShift(state,worker,source){
  const request=returnFlights.get(state.raid)?.get(worker);
  return !!request&&(!source||source.raidSpawnSequence===request.raidSpawnSequence&&source.actorId===request.actorId&&source.bodyId===request.bodyId)&&
-   worker.status==='fleeing'&&!worker.incapacitated&&!worker.crateId&&!worker.taskId&&!worker.raidReturn&&
-   ['pending-raid-flight-resources','native-home'].includes(worker.nativeRouteAdmission);
+   (worker.status==='fleeing'&&!worker.incapacitated&&!worker.crateId&&!worker.taskId&&!worker.raidReturn&&
+   ['pending-raid-flight-resources','native-home'].includes(worker.nativeRouteAdmission)||returningWaveFall(state,worker,request));
 }
 const shelteredWorker=worker=>worker.status==='home'&&!worker.raidReturn&&!worker.nativeRouteAdmission;
 // Home is absent from the physical sweep only once its admission has
@@ -1350,7 +1391,7 @@ function nativeShelteredWaveProfile(state){
    structures[0]?.kind==='center'&&
    structures.every(s=>s.kind==='center'&&['intact','collapsing','ruined'].includes(s.status)||s.kind==='wall'&&['intact','collapsing','ruined'].includes(s.status)&&
      (!s.gate||isFixedGate(s)||nativeGateModelId(s.material)&&s.gateOpen>=0&&s.gateOpen<=1))&&
-   workers.every(w=>(shelteredWorker(w)||returningFromShift(state,w))&&!w.incapacitated);
+   workers.every(w=>shelteredWorker(w)&&(!w.incapacitated||shelteredWaveFall(state,w))||returningFromShift(state,w));
  if(!sheltered)return false;
  // Membership describes the roster. A spell suspends only the struck
  // actor. Its owner is checked separately in nativeCropCohortCurrent.
@@ -1658,9 +1699,17 @@ function spentCropLossRetreat(state,animal){
  return !!event?.cropLossWait&&!!cropLossOrigin(state,animal,birth,event.simulationTime,event.cropLossWait)&&
    !!waveSpentOrigin(state,animal,event.simulationTime);
 }
+function encounterWaveRetreatWitness(state,animal){
+ const origin=pressureWaveBirth(state)?.members.get(animal.id);
+ const retreat=state.events.findLast(e=>e.type==='AnimalRetreating'&&e.targetId===animal.id&&e.reason==='budget-exhausted'&&e.hitsRemaining===0&&e.encounterStop)??origin?.encounterRetreatPrefix;
+ const stop=retreat?.encounterStop,hit=stop&&(state.events.find(e=>e.id===stop.hit)??origin?.encounterHitPrefix);
+ return !!hit&&['WorkerHit','WorkerIncapacitated'].includes(hit.type)&&hit.animalId===animal.id&&hit.simulationTime===retreat.simulationTime&&
+  typeof hit.targetId==='string'&&state.workers.some(w=>w.id===hit.targetId&&(w.hits??0)>0)&&
+  Object.keys(stop).length===1&&typeof stop.hit==='string';
+}
 export function nativeWaveWaitRetreatWitness(state,animal){
  return animal?.status==='retreating'&&!animal.targetId&&!animal.reservation&&state.raid?.animals.includes(animal)&&
-   !!(unspentWaveRetreatFact(state,animal)||nativeWaveApproachRetirement(state,animal)||spentCropLossRetreat(state,animal))&&nativeShelteredPressureWave(state);
+   !!(unspentWaveRetreatFact(state,animal)||nativeWaveApproachRetirement(state,animal)||spentCropLossRetreat(state,animal)||encounterWaveRetreatWitness(state,animal))&&nativeShelteredPressureWave(state);
 }
 function centerCollapseRetreatWitness(state,animal){
  if(!animal.hitApplied||!animal.attackId||animal.targetId||animal.reservation||animal.hitsRemaining<=0)return false;
@@ -2263,7 +2312,9 @@ export function updateRaid(s,dt,nav) {
     if(tactical.has(animal.id)&&animal.status!=='attacking'&&animal.targetId)
       release(s,animal,nav);
   reconcileRaidReservationsOnChange(s,nav);
+  const encounterEventStart=s.sequence;
   updateWorkerEncounters(s,nav);
+  if(s.sequence!==encounterEventStart)nav.intentTaskPlanner?.queueWaveWorkerFalls?.(s,encounterEventStart);
   nav.dynamicBodies?.sync(s);
   observeWaitProgress(s);liveWaitQueue(s.raid);
   for(const a of s.raid.animals) {
@@ -2399,6 +2450,10 @@ export function updateRaid(s,dt,nav) {
     }
     if(crop){
       const source=nativeCropRouteSubject(s,a,nav.intentTaskPlanner?.nativeRaidFlightMember?.(s,a),crop);
+      if(!source&&a.hitsRemaining===0){
+        const stop=nav.intentTaskPlanner?.queueEncounterWaveRetreat?.(s,a,crop);
+        if(stop){Object.assign(a,{x:crop.x,z:crop.z,heading:crop.yaw,motionPhase:crop.phase});release(s,a);publishRetreat(s,a,'budget-exhausted',null,stop);continue;}
+      }
       if(!source||!nativeCropOwnersMatch(source,a,crop)||crop.executedThrough!==s.elapsed)
         throw Error('Native crop action lost the current game source');
       if(crop.mode===4){

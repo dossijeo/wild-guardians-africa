@@ -1695,7 +1695,8 @@ function expireNativeWorkerContracts(s,nav){
 }
 function nativeReturnBoundarySupported(state,w,planner){
   const settled=planner.nativeSettledWorkerExecution?.(w.id);
-  return w.status==='home'&&planner.nativeWorkerHomeInactive?.(w.id)||
+  return w.incapacitated&&(planner.encounterRecoveryCurrent?.(state,w)||!!planner.projectEncounterHome?.(state,w))||
+    w.status==='home'&&planner.nativeWorkerHomeInactive?.(w.id)||
     !!planner.nativeHomeRouteExecution?.(w.id)||
     w.status==='fleeing'&&w.nativeRouteAdmission==='pending-raid-flight-resources'&&
       (returningFromShift(state,w)||planner.nativeRaidFlightMember?.(state,state.raid?.animals[0])===w)&&
@@ -1786,7 +1787,10 @@ function updateWorkers(s,dt,nav) {
 
       const planner=nav.intentTaskPlanner;
       const ownedRecovery=planner?.encounterRecoveryCurrent?.(s,w);
-      const preparedRecovery=ownedRecovery?prepareWorkerRecovery(w,dt,nav):null;
+      const recoveryNav=ownedRecovery&&planner?.nativeWaveRecoveryClear?{walkable:nav.walkable,workerMotionClear:(from,to,radius)=>
+        (nav.workerMotionClear?.(from,to,radius)??true)&&planner.nativeWaveRecoveryClear(s,w,to)!==false}:nav;
+      const preparedRecovery=ownedRecovery?prepareWorkerRecovery(w,dt,recoveryNav):null;
+      if(ownedRecovery&&preparedRecovery?.fall?.remaining===0&&preparedRecovery.recovery&&!w.recovery)planner.reserveWaveWorkerGetup?.(s,w,preparedRecovery);
       if(preparedRecovery?.destination&&!nav.nativeFarmBirthContact?.finishGetUp(s,w,preparedRecovery))
         planner.finishEncounterRecovery(s,w,preparedRecovery);
       const woundedHome=w.incapacitated&&['pending-home-resources','native-home'].includes(w.nativeRouteAdmission)||
@@ -1811,7 +1815,7 @@ function updateWorkers(s,dt,nav) {
       if(nativeExecutionActive&&w.nativeRouteAdmission==='native-home'){
         const execution=nav.intentTaskPlanner?.projectNativeHomeExecution(s,w);
         if(!execution)throw Error('Native Home has no current execution projection');
-        if(execution.arrived&&(!s.raid&&w.status==='returning'||returningFromShift(s,w)))civilArrival=w;
+        if(execution.arrived&&!w.recoveryExitRemaining&&(!s.raid&&w.status==='returning'||returningFromShift(s,w)))civilArrival=w;
         continue;
       }
       if(nativeExecutionActive&&w.status==='returning'&&nav.intentTaskPlanner?.nativeSettledWorkerExecution?.(w.id)?.binding.reference.home){if(!nav.intentTaskPlanner.projectNativeSettledWorkerExecution(s,w))throw Error('Native pending Home has no current execution projection');continue;}
@@ -2136,6 +2140,8 @@ export function tick(s,seconds,nav,{clockRate=1,expiringShield=null,centerRuin=n
       if(s.time>=600 && !s.raid && !s.result && (!s.nightPlan?.group?.length||s.nightPlan.done))closeNight(s);
     }
     if(nativeExecution===1&&!['committed','unchanged'].includes(nav.intentTaskPlanner.commitNativeCausalClock({rate:clockRate,paused:!!s.pauses.length||!!s.result}).status))throw Error('Native task step could not commit its causal boundary');
+    if(nativeExecution===1&&nav.intentTaskPlanner.completeEncounterWaveRetreats?.(s)){if(!['committed','unchanged'].includes(nav.intentTaskPlanner.commitNativeCausalClock({rate:clockRate,paused:!!s.pauses.length||!!s.result}).status))throw Error('Encounter retreat could not commit its causal boundary');}
+    if(nativeExecution===1)nav.intentTaskPlanner.completeWaveWorkerFalls?.(s);
     if(home)return {nightHome:home,remainingSeconds:left};
   }
 }

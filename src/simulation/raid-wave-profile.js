@@ -132,6 +132,17 @@ export function waveCropPaceCuts(state){
 // The public ring can turn over while the same wave still owns bodies.
 // Keep only its birth and bounded summaries of previously spent charges.
 export function retainWaveEvidence(raid,event,next){
+ if(raid?.waveOrigin&&(event.type==='WorkerHit'||event.type==='WorkerIncapacitated')){
+  const source=raid.waveOrigin.raidFacts.actors.find(a=>a.id===event.animalId),animal=raid.animals.find(a=>a.id===event.animalId);
+  if(source&&animal?.hitsRemaining===0)source.encounterHitPrefix=structuredClone(event);
+  return;
+ }
+ if(raid?.waveOrigin&&event.type==='AnimalRetreating'&&event.reason==='budget-exhausted'&&event.encounterStop){
+  const source=raid.waveOrigin.raidFacts.actors.find(a=>a.id===event.targetId);
+  if(source&&source.species===event.species)source.encounterRetreatPrefix=structuredClone(event);
+  return;
+ }
+
  if(raid?.waveOrigin&&event.type==='StructureHit'){
   const last=waveStructureContact(event,next);
   if(last?.kind==='center'&&event.structureHit.leases){
@@ -211,6 +222,21 @@ export function pressureWaveBirth(state){
      animal.hitsRemaining<0||source.hitsRemaining<animal.hitsRemaining||
      ['x','z'].some(key=>!Number.isFinite(source.spawn?.[key])||!Number.isFinite(source.exit?.[key])||
        source.spawn[key]!==animal.spawn?.[key]||source.exit[key]!==animal.exit?.[key]))return null;
+  const encounterHit=source.encounterHitPrefix,encounterRetreat=source.encounterRetreatPrefix,head=state.events[0];
+  if(encounterHit!==undefined){
+   const n=waveEventSequence(encounterHit.id);
+   if(recent||!['WorkerHit','WorkerIncapacitated'].includes(encounterHit.type)||encounterHit.animalId!==animal.id||
+      !state.workers.some(w=>w.id===encounterHit.targetId)||!n||n<=sequence||n>=waveEventSequence(head?.id)||
+      !Number.isFinite(encounterHit.simulationTime)||encounterHit.simulationTime<at||encounterHit.simulationTime>head.simulationTime)return null;
+  }
+  if(encounterRetreat!==undefined){
+   const n=waveEventSequence(encounterRetreat.id),stop=encounterRetreat.encounterStop;
+   if(recent||!encounterHit||encounterRetreat.type!=='AnimalRetreating'||encounterRetreat.targetId!==animal.id||
+      encounterRetreat.species!==animal.species||encounterRetreat.reason!=='budget-exhausted'||encounterRetreat.hitsRemaining!==0||
+      stop?.hit!==encounterHit.id||Object.keys(stop).length!==1||!n||n<=waveEventSequence(encounterHit.id)||
+      n>=waveEventSequence(head?.id)||encounterRetreat.simulationTime!==encounterHit.simulationTime||
+      encounterRetreat.simulationTime>head.simulationTime)return null;
+  }
   const prefix=source.cropPrefix;
   if(prefix!==undefined){
    const ids=animal.agriculturalAttackIds;
