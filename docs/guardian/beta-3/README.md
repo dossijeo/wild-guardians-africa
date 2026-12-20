@@ -18,8 +18,15 @@ node tools/check_web_package.mjs .cache/beta3-windows --desktop
 En Windows con la cadena de compilación de Tauri disponible, ejecutar
 `npm run desktop:build`. El comando previo de Tauri genera WebGPU Worker
 en `dist` y verifica los recursos, enlaces y tres workers del paquete.
-La prueba del ejecutable en WebView2 y la de minimizar y restaurar están
-en [el flujo de Windows](../../../.github/workflows/windows.yml).
+El [flujo de Windows](../../../.github/workflows/windows.yml) instala el
+paquete NSIS en modo silencioso en una máquina temporal de GitHub. Exige
+una carpeta de instalación nueva y compara el SHA-256 del ejecutable
+instalado con el de la compilación. Desde la carpeta instalada prueba
+WebView2, minimizar y restaurar, y la persistencia al cerrar y reabrir.
+Para acreditar el resultado, comprobar que esos pasos finalizaron bien
+en la revisión elegida. El instalador puede estar disponible como artefacto
+aunque falle una prueba. La instalación interactiva y un equipo sin
+WebView2 previo quedan fuera de ese recorrido.
 Comprobar el backend efectivo en el equipo de destino sin opciones de QA.
 Que el paquete contenga los workers no demuestra que la GPU los haya usado.
 

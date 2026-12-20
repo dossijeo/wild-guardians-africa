@@ -37,20 +37,34 @@ jobs:
         run: node tools/benchmark_camera_usability.mjs "${{ runner.temp }}/camera-usability-cpu.json"
       - id: desktop-build
         run: npm run desktop:build
-      - name: Check Windows executable and installer
+      - name: Check and install the Windows build on the clean runner
         shell: pwsh
         run: |
           $binary = Get-Item -LiteralPath src-tauri/target/release/wild-guardians-africa.exe
-          $installer = Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe
+          $installer = @(Get-ChildItem -LiteralPath src-tauri/target/release/bundle/nsis -Filter '*-setup.exe' -File)
           if ($binary.Length -lt 1MB -or $installer.Count -ne 1) { throw 'Missing Windows deliverables' }
           "Windows executable: $($binary.Length) bytes" >> $env:GITHUB_STEP_SUMMARY
-          "NSIS installer: $($installer.Length) bytes" >> $env:GITHUB_STEP_SUMMARY
+          "NSIS installer: $($installer[0].Length) bytes" >> $env:GITHUB_STEP_SUMMARY
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'NSIS QA requires a GitHub-hosted runner' }
+          $product = (Get-Content -Raw -LiteralPath src-tauri/tauri.conf.json | ConvertFrom-Json).productName
+          $installDir = Join-Path $env:LOCALAPPDATA $product
+          if (Test-Path -LiteralPath $installDir) { throw 'NSIS QA requires a clean install directory' }
+          $setup = Start-Process -FilePath $installer[0].FullName -ArgumentList '/S' -WindowStyle Hidden -PassThru
+          if (-not $setup.WaitForExit(300000)) { throw 'NSIS installation timed out' }
+          if ($setup.ExitCode -ne 0) { throw "NSIS installation failed with code $($setup.ExitCode)" }
+          $installed = Join-Path $installDir $binary.Name
+          if ((Get-FileHash -LiteralPath $installed).Hash -ne (Get-FileHash -LiteralPath $binary.FullName).Hash) {
+            throw 'Installed executable differs from build'
+          }
+          "WG_NSIS_QA_EXE=$installed" >> $env:GITHUB_ENV
+          "NSIS installed executable matches build" >> $env:GITHUB_STEP_SUMMARY
       - name: Smoke test the packaged game in WebView2
         shell: pwsh
         run: |
           $report = Join-Path $env:RUNNER_TEMP 'desktop-smoke.json'
-          $binary = (Resolve-Path src-tauri/target/release/wild-guardians-africa.exe).Path
-          $process = Start-Process -FilePath $binary -ArgumentList '--smoke-report', $report -WindowStyle Hidden -PassThru
+          $binary = $env:WG_NSIS_QA_EXE
+          $arguments = '--smoke-report "{0}"' -f $report
+          $process = Start-Process -FilePath $binary -WorkingDirectory (Split-Path $binary) -ArgumentList $arguments -WindowStyle Hidden -PassThru
           if (-not $process.WaitForExit(540000)) { Stop-Process -Id $process.Id; throw 'WebView2 smoke timed out' }
           if (-not (Test-Path -LiteralPath $report)) { throw 'No WebView2 smoke report' }
           $result = Get-Content -Raw -LiteralPath $report | ConvertFrom-Json
@@ -68,8 +82,9 @@ jobs:
           node tools/create_desktop_visibility_fixture.mjs $fixture
           if ($LASTEXITCODE -ne 0) { throw 'Native visibility fixture failed' }
           $report = Join-Path $env:RUNNER_TEMP 'desktop-visibility.json'
-          $binary = (Resolve-Path src-tauri/target/release/wild-guardians-africa.exe).Path
-          $process = Start-Process -FilePath $binary -ArgumentList '--smoke-report', $report, '--smoke-fixture', $fixture -WindowStyle Hidden -PassThru
+          $binary = $env:WG_NSIS_QA_EXE
+          $arguments = '--smoke-report "{0}" --smoke-fixture "{1}"' -f $report, $fixture
+          $process = Start-Process -FilePath $binary -WorkingDirectory (Split-Path $binary) -ArgumentList $arguments -WindowStyle Hidden -PassThru
           if (-not $process.WaitForExit(1080000)) { Stop-Process -Id $process.Id; throw 'Native visibility timed out' }
           if (-not (Test-Path -LiteralPath $report)) { throw 'No native visibility report' }
           $result = Get-Content -Raw -LiteralPath $report | ConvertFrom-Json
@@ -83,11 +98,12 @@ jobs:
           $fixture = Join-Path $env:RUNNER_TEMP 'desktop-exit-fixture.json'
           node tools/create_desktop_exit_fixture.mjs $fixture
           if ($LASTEXITCODE -ne 0) { throw 'Native exit fixture failed' }
-          $binary = (Resolve-Path src-tauri/target/release/wild-guardians-africa.exe).Path
+          $binary = $env:WG_NSIS_QA_EXE
           foreach ($stage in @('create', 'restore')) {
             $report = Join-Path $env:RUNNER_TEMP "desktop-exit-$stage.json"
             $started = Get-Date
-            $process = Start-Process -FilePath $binary -ArgumentList '--exit-qa-report', $report, '--exit-qa-stage', $stage, '--exit-qa-fixture', $fixture -WindowStyle Hidden -PassThru
+            $arguments = '--exit-qa-report "{0}" --exit-qa-stage {1} --exit-qa-fixture "{2}"' -f $report, $stage, $fixture
+            $process = Start-Process -FilePath $binary -WorkingDirectory (Split-Path $binary) -ArgumentList $arguments -WindowStyle Hidden -PassThru
             if (-not $process.WaitForExit(540000)) { Stop-Process -Id $process.Id; throw "Menu exit $stage did not terminate application" }
             if (-not (Test-Path -LiteralPath $report)) { throw "Missing exit report $stage" }
             $result = Get-Content -Raw -LiteralPath $report | ConvertFrom-Json
