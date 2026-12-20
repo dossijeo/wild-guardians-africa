@@ -1,6 +1,20 @@
 import {Scene,OrthographicCamera,Mesh,PlaneGeometry,MeshBasicMaterial,CanvasTexture,SRGBColorSpace,LinearFilter} from 'three';
 import {paint} from './skin.js';
 
+// Menu, loading and HUD share one renderer. Only the final owner closes it.
+// Three r180 releases its caches without destroying the device it requested.
+export function disposeWildRenderer(renderer){
+ renderer.dispose();
+ const backend=renderer.backend;
+ if(!backend?.isWebGPUBackend||!backend.device||backend.parameters?.device!==undefined)return;
+ const onLost=renderer.onDeviceLost;
+ renderer.onDeviceLost=info=>{
+  if(info.reason!=='destroyed')onLost.call(renderer,info);
+ };
+ backend.context?.unconfigure();
+ backend.device.destroy();
+}
+
 // Retain each sprite across layout changes. Animation touches mesh transforms
 // and uniforms only. A scene change releases the previous screen's sprites.
 export function createWildRenderer({surface=(w,h)=>new OffscreenCanvas(w,h)}={}){

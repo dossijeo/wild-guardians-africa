@@ -2,6 +2,7 @@ import {CinematicPlayer} from '../src/ui/cinematic-player.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {controls,viewport,hit} from '../src/ui/wild-ui/controls.js';
+import {disposeWildRenderer} from '../src/ui/wild-ui/renderer.js';
 import {createMenu} from '../src/ui/wild-ui/menu.js';
 import {loadingLayout} from '../src/ui/wild-ui/loading.js';
 import {readFileSync} from 'node:fs';
@@ -9,6 +10,33 @@ import {PerspectiveCamera,Scene} from 'three';
 import {createFireflies} from '../src/ui/wild-ui/fireflies.js';
 import {createJourney} from '../src/ui/wild-ui/journey.js';
 import {frame} from '../src/ui/wild-ui/totem.js';
+
+test('Wild UI closes its own device after renderer cleanup and forwards unexpected losses',()=>{
+ const events=[];
+ const device={destroy(){events.push('destroy');}};
+ const renderer={
+  backend:{isWebGPUBackend:true,parameters:{},device,context:{unconfigure(){events.push('unconfigure');}}},
+  dispose(){events.push('dispose');},
+  onDeviceLost(info){assert.equal(this,renderer);events.push(info.reason);}
+ };
+ disposeWildRenderer(renderer);
+ renderer.onDeviceLost({reason:'destroyed'});
+ renderer.onDeviceLost({reason:'unknown'});
+ assert.deepEqual(events,['dispose','unconfigure','destroy','unknown']);
+});
+
+test('A borrowed WebGPU device or a fallback renderer keeps its original loss handler',()=>{
+ for(const borrowed of [true,false]){
+  const device={destroy:()=>assert.fail('unexpected device destruction')};
+  const backend={isWebGPUBackend:borrowed,parameters:borrowed?{device}:{},device};
+  const onDeviceLost=()=>{};
+  let disposed=false;
+  const renderer={backend,onDeviceLost,dispose(){disposed=true;}};
+  disposeWildRenderer(renderer);
+  assert.ok(disposed);
+  assert.equal(renderer.onDeviceLost,onDeviceLost);
+ }
+});
 
 const selector=JSON.parse(readFileSync(new URL('../public/content/selector.json',import.meta.url)));
 const tick=()=>new Promise(resolve=>setImmediate(resolve));

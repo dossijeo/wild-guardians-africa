@@ -7,7 +7,7 @@ import {createJourney} from './journey.js';
 import {createTotem} from './totem.js';
 import {loadingStrip} from './loading.js';
 import {createMenu} from './menu.js';
-import {createWildRenderer} from './renderer.js';
+import {createWildRenderer,disposeWildRenderer} from './renderer.js';
 import {createSanctuary} from './sanctuary.js';
 
 // The browser host owns the canvas, media and event sources. Menu actions
@@ -43,7 +43,7 @@ export async function mountWildUI({host,assetUrl,selector,settings,actions,signa
  let disposed=false;
  function dispose(){
   if(disposed)return;
-  disposed=true;releaseMenu();ui.dispose();renderer.dispose();canvas.remove();
+  disposed=true;releaseMenu();ui.dispose();disposeWildRenderer(renderer);canvas.remove();
  }
  function picture(src){
   if(images.has(src)||pending.has(src))return;
