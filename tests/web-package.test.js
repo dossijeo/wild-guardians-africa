@@ -26,13 +26,20 @@ test('native menu and library receive local decoding before their original parse
  const loader=publicText(readFileSync(new URL('../public/library.html',import.meta.url),'utf8'),'library.html',manifest);
  assert(loader.includes('decodeWebGlb(result,new URL(url,document.baseURI).href)'));assert(!loader.includes("fetch('/"));
 });
-test('unlinked worker lab models are omitted without removing gameplay worker rigs',()=>{
+test('the package omits retired lab rigs and houses while retaining gameplay models',()=>{
  const workers=JSON.parse(readFileSync(new URL('../public/content/worker-actions.json',import.meta.url)));
  for(const worker of Object.values(workers))assert(!UNUSED_WORKER_LAB_MODELS.has(worker.url.slice(1)));
+ const current=readFileSync(new URL('../public/content/destruction.json',import.meta.url),'utf8');
+ const houses=JSON.parse(current).buildings.map(house=>house.url.slice(1));
+ const masters=JSON.parse(readFileSync(new URL('../content/manifests/destruction-native.json',import.meta.url))).buildings;
+ const retired=new Set([...UNUSED_WORKER_LAB_MODELS,...masters.map(house=>house.url.slice(1)).filter(url=>!houses.includes(url))]);
+ const runtime=source=>manifest.records.find(record=>record.source===source).runtime;
  const original=readFileSync(new URL('../public/content/models.json',import.meta.url),'utf8');
+ const expected=JSON.parse(original).map(model=>model.url.slice(1)).filter(url=>!retired.has(url));
  const packaged=JSON.parse(publicText(original,'content/models.json',manifest));
- assert.equal(packaged.length,JSON.parse(original).length-UNUSED_WORKER_LAB_MODELS.size);
- for(const model of packaged)assert(![...UNUSED_WORKER_LAB_MODELS].some(source=>model.url.includes(source)));
+ assert.deepEqual(packaged.map(model=>model.url),expected.map(runtime));
+ const lab=JSON.parse(publicText(current,'content/destruction.json',manifest));
+ assert.deepEqual(lab.buildings.map(house=>house.url),houses.map(runtime));
 });
 
 test('editable facial sources remain repository provenance, never runtime download routes',()=>{
