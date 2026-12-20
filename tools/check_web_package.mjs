@@ -58,6 +58,11 @@ if(hasAstc)for(const path of inventory){
   }
  }finally{stream.close();}
 }
+for(const path of inventory){
+ if(/\.(?:css|html)$/i.test(path))assert.equal(path,'index.html','Legacy screen in package: '+path);
+ assert(!/^(?:menu|selector|library)\/.*\.js$/.test(path),'Legacy control script in package: '+path);
+}
+for(let i=0;i<4;i++)assert(inventory.has('content/spell-'+i+'.svg'),'Missing spell artwork '+i);
 // GLB external buffers resolve beside the model, including nested deployment.
 for(const file of inventory){if(!file.endsWith('.glb'))continue;const data=await readFile(resolve(root,file));const json=JSON.parse(data.subarray(20,20+data.readUInt32LE(12)));for(const buffer of json.buffers??[]){if(!buffer.uri)continue;assert(!/^(?:[a-z]+:|\/)/i.test(buffer.uri),'External GLB buffer must be relative');const target=resolve(dirname(resolve(root,file)),buffer.uri);assert(inventory.has(relative(root,target).replaceAll('\\','/')),'Missing GLB buffer: '+file+' -> '+buffer.uri);assert((await stat(target)).size>=buffer.byteLength,'Truncated GLB external buffer');}}
 for(const path of inventory)if(['.js','.mjs','.json','.html','.css'].includes(extname(path))){const text=await readFile(resolve(root,path),'utf8');for(const name of QA_ONLY_VISUAL_DIRECTORIES)assert(!text.includes('assets/visual-lab/'+name+'/'),'Packaged code references excluded QA assets: '+path+' -> '+name);}

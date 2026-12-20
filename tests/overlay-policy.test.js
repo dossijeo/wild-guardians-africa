@@ -5,3 +5,13 @@ test('overlays map fresh confirmed domain events, never history or saved mutatio
 
 test('rapid magic does not stack, restart or prolong the active overlay',()=>{const p=new OverlayPolicy();p.request('shield',0);const active=p.update(0);for(let at=100;at<2500;at+=100){assert.equal(p.request(at%300?'growth':'multiply',at),false);assert.equal(p.update(at),active);assert.equal(p.pending,null);}assert.equal(active.end,2500);assert.equal(p.update(2500),null);assert.equal(p.update(9000),null);});
 test('terminal results replace danger once and remain readable without a queued replay',()=>{const p=new OverlayPolicy();p.request('critical',0);p.update(0);p.request('victory',100);const result=p.update(100);assert.equal(result.id,'victory');assert.equal(result.end,3100);for(const id of ['growth','shield','critical','victory'])assert.equal(p.request(id,1500),false);assert.equal(p.update(3099),result);assert.equal(p.update(3100),null);assert.equal(p.pending,null);});
+
+test('explicit confirmed events are consumed once without mutating state or replaying old snapshots',()=>{
+ const state=Game.newGame({seed:712}),model=new GameJuiceModel(state);
+ try{
+  Game.emit(state,'RaidSpawned');const event=structuredClone(state.events.at(-1)),before=serialize(state);
+  assert.deepEqual(model.consume(state,[event]),[{kind:'overlay',effect:'raid'}]);
+  assert.deepEqual(model.consume(state,[event]),[]);
+  assert.equal(serialize(state),before);
+ }finally{model.dispose();}
+});

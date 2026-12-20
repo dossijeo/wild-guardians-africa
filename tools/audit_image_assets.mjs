@@ -179,9 +179,10 @@ export async function auditImageAssets(){
  }
  const nativeCatalogs={};
  for(const name of ['villages','walls','vfx'])nativeCatalogs[name]=JSON.parse(await readFile(resolve(root,'public/content/'+name+'.json'),'utf8'));
- nativeCatalogs.menuHtml=await readFile(resolve(root,'public/menu/index.html'),'utf8');
+ const {logo}=JSON.parse(await readFile(resolve(root,'public/content/menu.json'),'utf8'));
  for(const {path,reference} of nativeCatalogImageReferences(nativeCatalogs)){const refs=knownRoles.get(path)??[];refs.push(reference);knownRoles.set(path,refs);}
- const displayRefs=displayImageReferences({handsText:await readFile(resolve(root,'src/rendering/hands-native.js'),'utf8'),guardianText:await readFile(resolve(root,'src/ui/guardian-native.js'),'utf8'),destructionText:await readFile(resolve(root,'public/library/destruction/script-5.js'),'utf8'),supportProbeText:await readFile(resolve(root,'public/library/crops/script-3.js'),'utf8')});
+ const displayRefs=displayImageReferences({handsText:await readFile(resolve(root,'src/rendering/hands-native.js'),'utf8'),guardianText:await readFile(resolve(root,'src/ui/guardian-native.js'),'utf8')});
+ if(logo)displayRefs.push({path:logo.replace(/^\//,''),reference:{catalog:'content/menu.json',field:'logo',role:'color'}});
  for(const file of publicFiles.filter(file=>extname(file).toLowerCase()==='.html'))displayRefs.push(...displayImageReferences({markup:await readFile(file,'utf8'),catalog:publicPath(file)}));
  for(const {path,reference} of displayRefs){const refs=knownRoles.get(path)??[];refs.push(reference);knownRoles.set(path,refs);}
  const imageVariants=JSON.parse(await readFile(resolve(root,'content/manifests/image-runtime.json'),'utf8'));

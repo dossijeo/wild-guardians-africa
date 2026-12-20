@@ -46,7 +46,7 @@ export function createWildRenderer({surface=(w,h)=>new OffscreenCanvas(w,h)}={})
    const old=sprites.get(id);
    let mesh;
    if(old?.key===key){mesh=old.mesh;sprites.delete(id);}
-   else mesh=build(item,image,['veil','shade'].includes(item.kind)?32/Math.max(item.w,item.h):ratio);
+   else mesh=build(item,image,['veil','shade'].includes(item.kind)?32/Math.max(item.w,item.h):item.type==='overlay'?Math.min(ratio,720/Math.max(item.w,item.h)):ratio);
    mesh.renderOrder=index;
    next.set(id,{key,item,mesh});
   }
@@ -57,7 +57,7 @@ export function createWildRenderer({surface=(w,h)=>new OffscreenCanvas(w,h)}={})
   const intro=style.reduced?1:1-Math.pow(Math.max(0,1-age/.26),3);
   for(const {mesh,item} of sprites.values()){
    const focused=item.action&&item.id===(state.hover??state.focus);
-   let scale=focused?1.035:1;
+   let scale=item.scale??(focused?1.035:1);
    if(state.pulse!=null&&state.pulse===item.id)scale*=1+state.strength;
    if(item.action&&state.pressed===item.id)scale=.96;
    let {x,y,w,h}=item;
@@ -70,7 +70,7 @@ export function createWildRenderer({surface=(w,h)=>new OffscreenCanvas(w,h)}={})
     else w*=item.value;
     mesh.visible=w>0;
    }
-   mesh.material.opacity=(item.disabled&&!item.keepBright ? .76 : 1)*intro*opacity;
+   mesh.material.opacity=(item.disabled&&!item.keepBright ? .76 : 1)*intro*opacity*(item.opacity??1);
    mesh.material.color.setScalar(focused?1.32+.25*style.glow:item.action&&!item.primary ? .86 : 1);
    mesh.scale.set(w*scale,h*scale,1);
    mesh.position.set(x+w/2,height-y-h/2-(1-intro)*14,0);

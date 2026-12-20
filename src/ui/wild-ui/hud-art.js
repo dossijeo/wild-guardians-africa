@@ -8,7 +8,7 @@ function plaque(c,w,h,colors,edge=gold){
  panel(c,w,h,1.3,gradient(c,0,h,[ivory,edge,'#98501f',edge]),radius-1);
  panel(c,w,h,2.7,gradient(c,0,h,colors),radius-2);
 }
-function lines(c,str,x,y,width,h,size){
+export function lines(c,str,x,y,width,h,size){
  let rows;
  do{
   rows=[''];c.font='700 '+size+'px Banga,sans-serif';

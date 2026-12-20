@@ -7,7 +7,7 @@ window.desktopMenuQa = async function () {
       await new Promise(resolve => setTimeout(resolve, 50));
     }
   };
-  const root = () => document.querySelector('#wild-ui[data-screen="home"],#native-menu');
+  const root = () => document.querySelector('#wild-ui[data-screen="home"]');
   await wait('home', root);
   const menu = root();
   const key = name => menu.dispatchEvent(new KeyboardEvent('keydown', {key:name, bubbles:true, cancelable:true}));
@@ -27,12 +27,6 @@ window.desktopMenuQa = async function () {
   return {
     menu,
     async start(fixture) {
-      if (menu.id==='native-menu') {
-        const send = data => dispatchEvent(new MessageEvent('message', {origin:location.origin,source:menu.contentWindow,data:{type:'wild-guardians:menu',...data}}));
-        send({action:'settings-change',settings:{quality:'muy_baja',sfx:0,music:0}});
-        send(fixture ? {action:'load-slot',slotId:fixture.slotId} : {action:'start',biome:'gran-canon',culture:'mapungubwe'});
-        return;
-      }
       await select('home','options');
       for (const id of ['sfx','music']) {
         await focus('options', id);
@@ -51,15 +45,56 @@ window.desktopMenuQa = async function () {
       }
     },
     async prepareExit() {
-      if (menu.id==='native-menu') {
-        const doc=menu.contentDocument;
-        await wait('menu loading',()=>doc.querySelector('#loading')?.style.display==='none'&&doc.querySelector('#hot-exit'));
-        doc.querySelector('#hot-exit').click();
-        await wait('exit action',()=>doc.querySelector('#exit-action')&&!doc.querySelector('#panelstage').inert);
-        return ()=>doc.querySelector('#exit-action').click();
-      }
       await focus('home','exit');
       return ()=>key('Enter');
     }
+  };
+};
+
+// QA adapter for the real Wild HUD keyboard path, including hidden windows.
+window.desktopHudQa = function () {
+  const canvas = () => document.querySelector('#wild-hud');
+  const wait = async (label, condition) => {
+    const deadline = performance.now() + 20000;
+    while (!condition()) {
+      if (performance.now() > deadline) throw Error('HUD timeout: ' + label);
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+  };
+  const key = name => window.dispatchEvent(new KeyboardEvent('keydown', {key:name, bubbles:true, cancelable:true}));
+  const controls = () => {
+    const entries = JSON.parse(canvas()?.dataset.controls ?? 'null');
+    if (!Array.isArray(entries)) throw Error('HUD controls dataset missing');
+    return entries;
+  };
+  const screen = () => canvas()?.dataset.screen;
+  const focus = () => canvas()?.dataset.focus;
+  const saved = () => {
+    const value = canvas()?.dataset.saved;
+    if (!/^\d+$/.test(value ?? '') || !Number.isSafeInteger(Number(value))) throw Error('HUD saved counter missing or invalid');
+    return Number(value);
+  };
+  const activate = async (expected, id) => {
+    await wait('screen ' + expected, () => screen() === expected);
+    if (!controls().some(item => item[0] === id)) throw Error('HUD control unavailable: ' + id);
+    if (focus() !== id) {
+      const previous = focus(); key('Home');
+      await wait('Home focus', () => focus() !== previous || focus() === controls()[0]?.[0]);
+      for (let i=0; i<controls().length && focus() !== id; i++) {
+        const before = focus(); key('Tab');
+        await wait('Tab focus for ' + id, () => focus() !== before);
+      }
+    }
+    if (focus() !== id) throw Error('HUD focus unavailable: ' + id);
+    key('Enter');
+  };
+  return {
+    saved, activate,
+    async pause() {
+      await wait('game or pause', () => screen() === 'game' || screen() === 'pause');
+      if (screen() === 'game') { key('p'); await wait('pause', () => screen() === 'pause'); }
+    },
+    async resume() { await activate('pause','resume'); await wait('game', () => screen() === 'game'); },
+    async waitSavedAfter(previous) { await wait('new save confirmation', () => saved() > previous); return saved(); }
   };
 };

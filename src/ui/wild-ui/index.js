@@ -1,3 +1,4 @@
+import {lines} from './hud-art.js';
 import {installWebGpuTextureBindingInitialization} from '../../rendering/webgpu-texture-binding-initialization.js';
 import {WebGPURenderer} from 'three/webgpu';
 import {viewport,controls} from './controls.js';
@@ -26,8 +27,9 @@ export async function mountWildUI({host,assetUrl,selector,settings,actions,signa
  try{storage=window.localStorage;}catch{}
  let viewer,background,totem,menu,view,items=[],frame=0,last=0,entered=0,dirty=true,suspended=false,pointer=null,musicOn=true;
  const journey=createJourney();
- let needsLayout=true;
- const input=controls({change:()=>{dirty=true;},back:()=>menu.back()});
+ let needsLayout=true,alert='';
+ function dismiss(){alert='';refresh();}
+ const input=controls({change:()=>{dirty=true;},back:()=>alert?dismiss():menu.back()});
  const stopped=()=>life.signal.aborted;
  function audio(){
   if(!musicOn||suspended||document.hidden||menu?.screen==='busy'||stopped())music.pause();
@@ -61,6 +63,15 @@ export async function mountWildUI({host,assetUrl,selector,settings,actions,signa
   const quality=Math.min(window.devicePixelRatio||1,{low:1,balanced:1.5,high:2}[menu.style.quality]??1.5);
   if(renderer.getPixelRatio()!==quality)renderer.setPixelRatio(quality);
   items=menu.layout(view);
+  if(alert){
+   const w=Math.min(490,view.width-24),x=(view.width-w)/2,y=view.height/2-90;
+   items=[
+    {id:'veil',kind:'plate',x,y,w,h:180},
+    {id:'error-message',kind:'custom',x:x+14,y:y+8,w:w-28,h:98,label:alert,
+     paint(c,i){lines(c,i.label,4,0,i.w-8,i.h,18);}},
+    {id:'dismiss-error',kind:'button',label:language.translate('Cerrar'),aria:alert,x:x+30,y:y+114,w:w-60,h:50,action:dismiss}
+   ];
+  }
   input.set(items,focus,transition);
   for(const item of items)if(item.image)picture(item.image);
   needsLayout=true;
@@ -190,9 +201,24 @@ export async function mountWildUI({host,assetUrl,selector,settings,actions,signa
   listen(canvas,'pointerleave',()=>{if(pointer===null)input.pointer('cancel');});
   canvas.focus({preventScroll:true});
   if(data.music){music.src=assetUrl(data.music);audio();}
-  return {dispose,cinema:WildCinema,loading(options){
+  return {dispose,cinema:WildCinema,alert(message){alert=message;refresh('dismiss-error');},newGame(){menu.open('new');},loading(options){
    releaseMenu();
    return loadingStrip({canvas,renderer,ui,dispose},options);
   }};
+ }catch(error){dispose();throw error;}
+}
+
+// Direct checkpoint recovery bypasses the menu, but still uses the same HUD.
+export async function createLoadingView(){
+ const canvas=document.createElement('canvas'),renderer=new WebGPURenderer({canvas,antialias:false,alpha:true});
+ const ui=createWildRenderer();
+ canvas.tabIndex=0;
+ const dispose=()=>{ui.dispose();disposeWildRenderer(renderer);canvas.remove();};
+ try{
+  await renderer.init();
+  if(!renderer.backend.isWebGPUBackend)throw Error('WebGPU unavailable');
+  installWebGpuTextureBindingInitialization(renderer);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
+  return {dispose,cinema:WildCinema,loading:options=>loadingStrip({canvas,renderer,ui,dispose},options)};
  }catch(error){dispose();throw error;}
 }

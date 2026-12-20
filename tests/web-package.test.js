@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync,readdirSync} from 'node:fs';
+import {readFileSync,readdirSync,existsSync} from 'node:fs';
 import {publicText,UNUSED_WORKER_LAB_MODELS} from '../tools/web-package.mjs';
 import {assetUrl} from '../src/rendering/asset-url.js';
 const manifest=JSON.parse(readFileSync(new URL('../content/manifests/web-assets.json',import.meta.url)));
@@ -11,20 +11,31 @@ test('all original GLBs resolve to one distinct runtime variant',()=>{
  assert.equal(new Set(manifest.records.map(r=>r.runtime)).size,originals.length);
  for(const item of manifest.records){assert.equal(assetUrl('/'+item.source),'/'+item.runtime);assert(item.afterBytes<item.beforeBytes);}
 });
-test('native pages, injected scripts, JSON and stylesheets use their actual resolution context',()=>{
- assert.equal(publicText('<img src="/assets/x.webp"><iframe src="/selector/index.html">','menu/index.html',manifest),'<img src="../assets/x.webp"><iframe src="../selector/index.html">');
- assert.equal(publicText('fetch("/library/x.json")','library/worker/script.js',manifest),'fetch("library/x.json")');
+test('Wild UI menu and selector assets resolve through the real release manifests',()=>{
+ const images=JSON.parse(readFileSync(new URL('../content/manifests/image-runtime.json',import.meta.url)));
+ const audio=JSON.parse(readFileSync(new URL('../content/manifests/audio-runtime.json',import.meta.url)));
+ const sfx=JSON.parse(readFileSync(new URL('../content/manifests/sfx-runtime.json',import.meta.url)));
+ const all={...manifest,records:[...manifest.records,...audio.records,...sfx.records,...images.records]};
+ const read=name=>readFileSync(new URL('../public/content/'+name,import.meta.url),'utf8');
+ const menu=JSON.parse(read('menu.json')),selector=JSON.parse(read('selector.json'));
+ const mappedMenu=JSON.parse(publicText(JSON.stringify(menu),'content/menu.json',all));
+ const mappedSelector=JSON.parse(publicText(JSON.stringify(selector),'content/selector.json',all));
+ const check=(original,packaged)=>{
+  assert(original.startsWith('/assets/'));assert(existsSync(new URL('../public/'+original.slice(1),import.meta.url)),original);
+  assert.equal(packaged,assetUrl(original).replace(/^\//,''));
+  assert(!packaged.startsWith('/'));assert(!packaged.includes('..'));
+ };
+ for(const key of ['music','logo','totem'])check(menu[key],mappedMenu[key]);
+ for(const key of ['biomes','cultures']){
+  assert(selector[key].length>1);assert.equal(selector[key].length,mappedSelector[key].length);
+  selector[key].forEach((row,i)=>{assert.equal(mappedSelector[key][i].id,row.id);check(row.src,mappedSelector[key][i].src);});
+ }
+});
+test('release paths resolve from the root game document and nested stylesheets',()=>{
  assert.equal(publicText('{"url":"/assets/x.webp"}','content/models.json',manifest),'{"url":"assets/x.webp"}');
  assert.equal(publicText('url(/assets/font.woff2)','content/hud.css',manifest),'url(../assets/font.woff2)');
  assert.equal(publicText('url(/assets/font.woff2)','content/ui/fonts/type.css',manifest),'url(../../../assets/font.woff2)');
- assert.equal(publicText('<script src="../../assets/chunk.js">','tests/browser/qa.html',manifest),'<script src="../../assets/chunk.js">');
  assert.equal(publicText('<script src="./assets/chunk.js">','index.html',manifest),'<script src="./assets/chunk.js">');
-});
-test('native menu and library receive local decoding before their original parsers',()=>{
- const menu=publicText(readFileSync(new URL('../public/menu/index.html',import.meta.url),'utf8'),'menu/index.html',manifest);
- assert(menu.includes("from '../runtime/glb-legacy.js'"));assert(menu.includes('window.decodeWebGlb=decodeWebGlb'));
- const loader=publicText(readFileSync(new URL('../public/library.html',import.meta.url),'utf8'),'library.html',manifest);
- assert(loader.includes('decodeWebGlb(result,new URL(url,document.baseURI).href)'));assert(!loader.includes("fetch('/"));
 });
 test('the package omits retired lab rigs and houses while retaining gameplay models',()=>{
  const workers=JSON.parse(readFileSync(new URL('../public/content/worker-actions.json',import.meta.url)));

@@ -1,18 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {LoadingOverlay} from '../src/ui/loading-overlay.js';
+import {loadingStrip} from '../src/ui/wild-ui/loading.js';
 
-test('overlay owns resize observation and controls, while retained HUD images remain borrowed',()=>{
- const make=()=>({style:{},textContent:'',getAttribute(name){return this[name];},setAttribute(name,value){this[name]=value;}});
- const title=make(),percent=make(),bar=make(),track=make(),help=make(),label=make(),cancel=make(),wood=make();
- track.firstElementChild=bar;cancel.querySelector=()=>label;cancel.clientWidth=wood.clientWidth=0;
- const selectors={'.interactive-loading-title':title,'#loading-progress':percent,'.interactive-loading-track':track,'.interactive-loading-help':help,'#loading-cancel':cancel,'.interactive-loading-wood':wood};
- const element={dataset:{},querySelector:key=>selectors[key],remove(){this.removed=true;}};
- let callback,disconnected=0;const observed=[],images={frame_center:{src:'/borrowed.webp'}};
- const overlay=new LoadingOverlay({frameImages:images,document:{createElement:()=>element},observeResize:fn=>{callback=fn;return {observe:host=>observed.push(host),disconnect:()=>disconnected++};}});
- assert.deepEqual(observed,[wood,cancel]);assert.equal(help.style.backgroundImage,'url("/borrowed.webp")');
- overlay.render({pending:['crops'],progress:.6,ready:false,unchangedFor:0},.6);
- assert.equal(label.textContent,'Cancel');assert.equal(cancel.textContent,'');assert.equal(track['aria-valuenow'],'60');
- overlay.dispose();overlay.dispose();assert.equal(disconnected,1);assert.equal(cancel.onclick,null);assert.equal(element.removed,true);assert.equal(overlay.frameImages,null);
- assert.doesNotThrow(callback);assert.equal(images.frame_center.src,'/borrowed.webp');
+function target(){const listeners=new Map();return {addEventListener(type,fn,options={}){if(!listeners.has(type))listeners.set(type,[]);const entry={fn,signal:options.signal};listeners.get(type).push(entry)},emit(type,event){for(const e of listeners.get(type)??[])if(!e.signal?.aborted)e.fn({...event,type})}}}
+test('loading strip cancels from its real control and releases owned input without freeing borrowed art',async()=>{
+ const saved={window:globalThis.window,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame};let pending,disposed=0,cancels=0,layout,aria;
+ const win=target(),canvas=Object.assign(target(),{dataset:{},style:{},clientWidth:800,clientHeight:600,width:800,height:600,setAttribute(k,v){if(k==='aria-label')aria=v},matches:()=>false,getBoundingClientRect:()=>({left:0,top:0,width:800,height:600}),focus(){}});
+ const renderer={setClearColor(){},getPixelRatio:()=>1,setSize(){}},ui={layout(items){layout=items},draw(){}};let resolveArt;const frameImages=new Promise(r=>resolveArt=r),art={loading_ornament:{},close(){throw Error('borrowed art disposed')}};
+ globalThis.window=win;globalThis.requestAnimationFrame=fn=>(pending=fn,1);globalThis.cancelAnimationFrame=()=>{pending=null};
+ try{
+  const overlay=loadingStrip({canvas,renderer,ui,dispose:()=>disposed++},{locale:'en-US',pointer:'mouse',onCancel:()=>cancels++,frameImages});
+  overlay.render({pending:['crops'],progress:.6,ready:false,unchangedFor:0},.6);pending();assert(aria.includes('60 %'));assert.equal(layout.find(i=>i.id==='cancel').label,'Cancel');
+  const button=layout.find(i=>i.id==='cancel'),event={isPrimary:true,button:0,pointerId:1,clientX:button.x+2,clientY:button.y+2,preventDefault(){},stopImmediatePropagation(){}};
+  win.emit('pointerdown',event);win.emit('pointerup',event);assert.equal(cancels,1);
+  overlay.dispose();win.emit('pointerdown',event);win.emit('pointerup',event);assert.equal(cancels,1);assert.equal(disposed,1);
+  resolveArt(art);await Promise.resolve();assert.equal(pending,null);
+ }finally{for(const [k,v] of Object.entries(saved))if(v===undefined)delete globalThis[k];else globalThis[k]=v}
 });

@@ -20,7 +20,7 @@ test('completing placement immediately advances the visible text and hand withou
   syncTutorialActionPause(s,{hudTarget:tutorialHudHandTarget(s,c.presentation())});
   Game.placeStructure(s,'center',{x:10,z:0},nav);c.update();
   assert.equal(c.presentation().id,'basic.plant');
-  assert.equal(tutorialHudHandTarget(s,c.presentation()),'[data-menu="grow"]');
+  assert.equal(tutorialHudHandTarget(s,c.presentation()),'grow');
   assert.equal(records.filter(id=>id==='basic.center').length,1);
   c.update();assert.equal(records.filter(id=>id==='basic.center').length,1);
   Game.plant(s,'seed','mijo',18,0,nav);c.update();

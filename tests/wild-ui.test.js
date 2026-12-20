@@ -231,9 +231,10 @@ test('The loading strip only takes the cancel region from the interactive world'
 
 test('The sanctuary loads the original model and logo and keeps all five doors usable',()=>{
  const manifest=JSON.parse(readFileSync(new URL('../public/content/menu.json',import.meta.url)));
- const original=readFileSync(new URL('../public/menu/index.html',import.meta.url),'utf8');
+ assert.equal(manifest.logo,"/assets/f0b526251bd6723aea6e47de398f5297b2ad8cb69241196d82b37fa6110dd178.webp");
+ assert.equal(manifest.totem,"/assets/6fb0b48a96d820d1738c6e36ed2d1cacaf54844df37298450b79d68b4703d80c.glb");
  for(const path of [manifest.logo,manifest.totem]){
-  assert.ok(path.startsWith('/assets/')&&original.includes(path));
+  assert.ok(path.startsWith('/assets/')&&readFileSync(new URL('../public'+path,import.meta.url)).length>0);
  }
  for(const size of [[393,851],[851,393],[1280,800]]){
   const {at,input}=fixture(size);

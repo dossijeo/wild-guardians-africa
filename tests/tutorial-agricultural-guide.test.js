@@ -20,7 +20,7 @@ test('teaching waits for real water state on every live plant and pauses only fo
  const {s,c}=fixture();assert.equal(s.tutorial.reading,null);
  waterPlant(s.plants[0]);c.update();assert.equal(s.tutorial.reading,null);
  waterPlant(s.plants[1]);c.update();assert.equal(s.tutorial.reading,'magic.growth');
- assert.equal(tutorialHudHandTarget(s,c.presentation()),'[data-menu="magic"]');
+ assert.equal(tutorialHudHandTarget(s,c.presentation()),'magic');
  assert.equal(tutorialHandTarget(s,nav,'spell','multiply'),null);
  const target=tutorialHandTarget(s,nav,'spell','growth');assert.equal(target.target,s.plants[0].id);
  assert.equal(tutorialHudHandTarget(s,c.presentation(),'spell','growth'),null);

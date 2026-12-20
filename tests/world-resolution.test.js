@@ -28,12 +28,12 @@ test('world resolution settings resize only the canvas and restore the original 
 });
 
 test('both production settings surfaces expose and persist the same translated resolution options',()=>{
- const main=readFileSync('src/app/main.js','utf8'),menu=readFileSync('public/menu/native.js','utf8');
- assert.ok(main.includes('applyWorldResolution(world,settings.resolution)'));
+ const main=readFileSync('src/app/main.js','utf8'),menu=readFileSync('src/ui/wild-ui/menu.js','utf8');
+ assert.ok(main.includes('applyWorldResolution(world,worldResolution(value))'));
  assert.ok(main.includes("settings.resolution=worldResolution(settings.resolution)"));
- assert.ok(main.includes("worldResolution(document.querySelector('#world-resolution').value)"));
- for(const [id,label] of WORLD_RESOLUTIONS){assert.ok(menu.includes(`value="${id}"`));assert.notEqual(translate(label),label);}
- assert.ok(menu.includes("resolution:$('#production-resolution').value"));
+ assert.ok(main.includes("choice('resolution','Resolución del mundo',WORLD_RESOLUTIONS)"));
+ for(const [,label] of WORLD_RESOLUTIONS)assert.notEqual(translate(label),label);
+ assert.ok(menu.includes("cycle('resolution','Resolución del mundo',WORLD_RESOLUTIONS)"));
  assert.equal(translate('Resolución del mundo'),'World resolution');
  assert.equal(translate('Reduce la nitidez del mundo 3D; el HUD conserva su resolución.'),'Reduces the sharpness of the 3D world; the HUD keeps its resolution.');
 });

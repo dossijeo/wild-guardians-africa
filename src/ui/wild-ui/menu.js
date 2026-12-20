@@ -228,5 +228,5 @@ export function createMenu({selector,settings,storage,actions,language,refresh,n
   }
   return items;
  }
- return {layout,back,zoom,style,get section(){return section;},get screen(){return screen;},dispose(){disposed=true;version++;request?.abort();}};
+ return {layout,back,zoom,open,style,get section(){return section;},get screen(){return screen;},dispose(){disposed=true;version++;request?.abort();}};
 }

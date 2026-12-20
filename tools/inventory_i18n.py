@@ -25,8 +25,6 @@ for row in json.loads((ROOT/'.cache/i18n-literals.json').read_text(encoding='utf
  value=row['value'];path=row['file'].replace('\\','/')
  if '<' in value and '>' in value:Text(path).feed(value)
  else:add(value,path)
-for path in [ROOT/'index.html',*ROOT.glob('public/menu/*.html'),*ROOT.glob('public/selector/*.html'),ROOT/'public/library.html',*ROOT.glob('public/library/**/*.html')]:
- Text(path.relative_to(ROOT).as_posix()).feed(path.read_text(encoding='utf8'))
 for entries in json.loads((ROOT/'public/content/selector.json').read_text(encoding='utf8')).values():
  for entry in entries:
   for key in ['name','tag','description','alt']:add(entry[key],'public/content/selector.json')

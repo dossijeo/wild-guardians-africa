@@ -101,7 +101,7 @@ export function loadingStrip({canvas,renderer,ui,dispose},{locale,pointer,onCanc
   },
   toHud(options){
    controller.abort();cancelAnimationFrame(frame);
-   return mountHud({canvas,renderer,ui,dispose},options);
+   return mountHud({canvas,renderer,ui,dispose,frameImages},options);
   },
   dispose(){controller.abort();cancelAnimationFrame(frame);dispose();}
  };

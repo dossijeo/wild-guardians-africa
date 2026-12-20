@@ -9,8 +9,8 @@ export function paintLoadingFrame(host,images,{dpr=Math.min(globalThis.devicePix
  drawLoadingFrame(ctx,w,h,images);
  canvas.dataset.painted='true';return true;
 }
-export function drawLoadingFrame(ctx,w,h,images){
- const cw=Math.min(58,h*.77,w*.28),ch=cw*330/400,x=cw*.966;
+export function drawLoadingFrame(ctx,w,h,images,corner=58){
+ const cw=Math.min(corner,h*.77,w*.28),ch=cw*330/400,x=cw*.966;
  ctx.drawImage(images.frame_top,x,cw*.22,Math.max(1,w-x*2),cw*.19);
  ctx.drawImage(images.frame_bottom,x,h-cw*.45,Math.max(1,w-x*2),cw*.1975);
  ctx.drawImage(images.frame_left,cw*.245,cw*.79,cw*.19,Math.max(1,h-cw*1.58));

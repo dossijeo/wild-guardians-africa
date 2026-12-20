@@ -1,41 +1,79 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {hudShortcut} from '../src/ui/hud-shortcuts.js';
-test('awakening shortcut follows the live control and never bypasses an unavailable charge',()=>{
- let calls=0;const button={disabled:true,closest:()=>null,click:()=>calls++},root={querySelector:selector=>selector==='#awakeningButton'?button:null};
- const event=()=>({key:'5',preventDefault(){},target:{closest:()=>null}});
- assert.equal(hudShortcut(event(),root),false);assert.equal(calls,0);
- button.disabled=false;assert.equal(hudShortcut(event(),root),true);assert.equal(calls,1);
-});
+import {mountHud} from '../src/ui/wild-ui/hud.js';
+import {layoutHud} from '../src/ui/native-hud.js';
+import {sheet} from '../src/ui/wild-ui/sheets.js';
+import {hiringSheet} from '../src/ui/wild-ui/hiring.js';
 
-function fixture(){
-  const calls=[],buttons=new Map();
-  for(const selector of ['[data-menu="home"]','[data-menu="build"]','[data-menu="grow"]','[data-menu="magic"]','#menuButton']){
-    buttons.set(selector,{disabled:false,closest:()=>null,click:()=>calls.push(selector)});
-  }
-  const root={querySelector:selector=>buttons.get(selector)};
-  const event=(key,other={})=>({key,target:{closest:()=>null},preventDefault(){this.prevented=true;},...other});
-  return {calls,buttons,root,event};
+function fixture(t){
+ const calls=[],attributes=new Map();
+ const stage=Object.assign(new EventTarget(),{id:'world',clientWidth:1280,clientHeight:800,classList:{toggle(){}},style:{},append(){},getAttribute(){}});
+ const canvas={style:{},dataset:{},focus(){},setAttribute:(k,v)=>attributes.set(k,v),getAttribute:k=>attributes.get(k)};
+ let frame,items,enabled=true,submitted=0;
+ const flush=()=>{const fn=frame;frame=null;fn?.(performance.now());};
+ const env={window:new EventTarget(),document:new EventTarget(),Image:class {},requestAnimationFrame:fn=>{frame=fn;return 1;},cancelAnimationFrame:()=>{frame=null;}};
+ t.after(()=>hud.dispose());
+ for(const [key,val] of Object.entries(env)){
+  const old=Object.getOwnPropertyDescriptor(globalThis,key);
+  globalThis[key]=val;
+  t.after(()=>{if(old)Object.defineProperty(globalThis,key,old);else delete globalThis[key];});
+ }
+ const hud=mountHud({canvas,renderer:{setSize(){},getPixelRatio:()=>1},ui:{layout(list){items=list;},draw(){submitted++;}},dispose(){}},
+  {stage,dims:layoutHud(stage),run:fn=>fn(),onAction:id=>calls.push(id),enabled:()=>enabled});
+ const update=(progress=0)=>{hud.update({day:3,clock:'08:15',money:'140',energy:{label:'Despertar',progress,disabled:progress<100}});flush();};
+ const key=(key,extra={})=>{
+  const event=Object.assign(new Event('keydown',{cancelable:true}),{key,...extra});
+  window.dispatchEvent(event);flush();return event.defaultPrevented;
+ };
+ const pointer=(type,id)=>{
+  const [,clientX,clientY]=JSON.parse(canvas.dataset.controls).find(([key])=>key===id);
+  stage.dispatchEvent(Object.assign(new Event(type,{cancelable:true}),{pointerId:1,button:0,clientX,clientY}));flush();
+ };
+ update();
+ return {hud,stage,calls,canvas,update,key,pointer,flush,enable:v=>{enabled=v;},get submitted(){return submitted;},get items(){return items;}};
 }
-test('native menu shortcuts use live click handlers, including village and pause, without synthesizing commands',()=>{
-  const {calls,root,event}=fixture();
-  for(const key of ['1','2','3','4','H','P']){const e=event(key);assert.equal(hudShortcut(e,root),true);assert.equal(e.prevented,true);}
-  assert.deepEqual(calls,['[data-menu="home"]','[data-menu="build"]','[data-menu="grow"]','[data-menu="magic"]','[data-menu="home"]','#menuButton']);
-  for(const key of ['Escape','e','t','5'])assert.equal(hudShortcut(event(key),root),false);
-  assert.equal(calls.length,6);
+test('Wild HUD shortcuts dispatch the same actions as buttons and respect the confirmed charge',t=>{
+ const {key,calls,update,items}=fixture(t);
+ for(const k of ['1','2','3','4','H','P'])assert.equal(key(k),true);
+ assert.deepEqual(calls,['home','build','grow','magic','home','menu']);
+ for(const k of ['Escape','e','t','5'])assert.equal(key(k),false);
+ update(100);assert.ok(key('5'));assert.equal(calls.at(-1),'energy');
+ assert.equal(items.find(i=>i.id==='days-label').label,'Día 3');
+ assert.equal(items.find(i=>i.id==='money-label').label,'140');
 });
-test('typing, repeats, modified shortcuts and blocking overlays cannot activate HUD controls',()=>{
-  const {calls,root,event}=fixture();
-  for(const other of [{repeat:true},{ctrlKey:true},{altKey:true},{metaKey:true},{defaultPrevented:true},{target:{closest:()=>({})}}]){
-    const e=event('2',other);assert.equal(hudShortcut(e,root),false);assert.equal(e.prevented,undefined);
-  }
-  assert.equal(hudShortcut(event('2'),root,{enabled:false}),false);assert.deepEqual(calls,[]);
+test('modified shortcuts, composition, disabled and inert HUD and blocking dialogs suppress tools',t=>{
+ const {key,calls,enable,hud,stage,flush}=fixture(t);
+ for(const flag of ['ctrlKey','metaKey','altKey','repeat','isComposing'])assert.equal(key('2',{[flag]:true}),false);
+ enable(false);key('2');enable(true);stage.inert=true;key('2');stage.inert=false;
+ hud.show('pause',sheet(()=>({title:'Pausa',buttons:[{id:'resume',label:'Volver',action:()=>hud.close()}]})),true);
+ flush();key('2');assert.deepEqual(calls,[]);
+ key('Enter');key('2');assert.deepEqual(calls,['build']);
 });
-test('buttons becoming disabled or inert are observed at dispatch time and may become usable again',()=>{
-  const {calls,buttons,root,event}=fixture(),button=buttons.get('[data-menu="build"]');
-  button.disabled=true;assert.equal(hudShortcut(event('2'),root),false);
-  button.disabled=false;button.closest=()=>({});assert.equal(hudShortcut(event('2'),root),false);
-  button.closest=()=>null;assert.equal(hudShortcut(event('2'),root),true);
-  buttons.delete('[data-menu="build"]');assert.equal(hudShortcut(event('2'),root),false);
-  assert.deepEqual(calls,['[data-menu="build"]']);
+test('pointer activation requires the same enabled control on release',t=>{
+ const {pointer,calls}=fixture(t);
+ pointer('pointerdown','grow');pointer('pointercancel','grow');
+ pointer('pointerdown','build');pointer('pointerup','grow');assert.deepEqual(calls,[]);
+ pointer('pointerdown','build');pointer('pointerup','build');assert.deepEqual(calls,['build']);
+});
+test('minimized desktop keeps keyboard focus and save confirmations current without drawing frames',async t=>{
+ const f=fixture(t),{hud,canvas:{dataset},key}=f;
+ const count=f.submitted;
+ document.hidden=true;
+ hud.show('pause',sheet(()=>({title:'Pausa',buttons:[{id:'resume',label:'Volver',action:()=>hud.close()},{id:'save',label:'Guardar',action:()=>hud.saved()}]})),true);
+ await Promise.resolve();
+ assert.equal(dataset.screen,'pause');assert.equal(dataset.focus,'resume');
+ key('Tab');await Promise.resolve();assert.equal(dataset.focus,'save');
+ assert.equal(dataset.saved,'0');key('Enter');assert.equal(dataset.saved,'1');
+ key('Home');key('Enter');await Promise.resolve();assert.equal(dataset.screen,'game');
+ assert.equal(f.submitted,count);
+ document.hidden=false;document.dispatchEvent(new Event('visibilitychange'));f.flush();assert.equal(f.submitted,count+1);
+});
+test('hiring accepts numeric entry, edits and confirmation through the canvas',async t=>{
+ const {hud,canvas,key,flush}=fixture(t);
+ let result;
+ hud.show('hiring',hiringSheet({day:1,available:500,selection:{},close(){},confirm:crew=>{result=crew;},refresh:hud.invalidate}),true,'crew-count-0');
+ flush();key('1');key('2');assert.equal(JSON.parse(canvas.dataset.crew)[0],12);
+ key('Backspace');assert.equal(JSON.parse(canvas.dataset.crew)[0],1);
+ key('End');assert.equal(canvas.dataset.focus,'hireConfirm');
+ key('Enter');await Promise.resolve();assert.equal(result.youngMale,1);
 });

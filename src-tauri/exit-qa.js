@@ -18,8 +18,8 @@
   const initial=await window.desktopMenuQa();
   await initial.start(fixture);
   await until('restored world readiness',()=>document.querySelector('#stage')?.getAttribute('aria-busy')==='false',420000);
-  document.querySelector('#menuButton').click();await until('pause menu',()=>document.querySelector('#exit'));
-  document.querySelector('#exit').click();const returned=await window.desktopMenuQa();
+  const hud=window.desktopHudQa();await hud.pause();
+  await hud.activate('pause','exit');const returned=await window.desktopMenuQa();
   const committed=JSON.parse(await read());report.checks.committed=committed;
   if(committed.slotId!==fixture.slotId)throw Error('Wrong committed slot');
   if(stage==='restore'){

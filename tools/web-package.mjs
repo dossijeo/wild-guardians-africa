@@ -64,12 +64,7 @@ export function publicText(text,path,manifest){
       text=JSON.stringify({...report,decoded:'repository:'+report.decoded});
   }
   for(const item of manifest.records)text=text.replaceAll('/'+item.source,'/'+item.runtime);
-  if(path==='library.html')text=text.replace("const get=", "import {decodeWebGlb} from './runtime/glb-legacy.js';\nconst get=").replace('return response[type]();',"const result=await response[type]();return type==='arrayBuffer'&&url.endsWith('.glb')?decodeWebGlb(result,new URL(url,document.baseURI).href):result;");
-  if(path==='menu/native.js')text=text.replace('return await (await fetch(el.textContent.trim())).arrayBuffer();','return await window.decodeWebGlb(await (await fetch(el.textContent.trim())).arrayBuffer(),new URL(el.textContent.trim(),document.baseURI).href);');
-  if(path==='library/destruction/script-5.js')text=text.replaceAll('json.textures[index].source','(json.textures[index].extensions?.EXT_texture_webp?.source??json.textures[index].source)');
-  if(path==='menu/index.html')text=text.replace('<script src="/menu/native.js"></script>',`<script type="module">import {decodeWebGlb} from '/runtime/glb-legacy.js';window.decodeWebGlb=decodeWebGlb;const script=document.createElement('script');script.src='/menu/native.js';document.body.append(script);</script>`);
-  // JSON and injected library scripts resolve from the game/library document.
-  // Stylesheets and nested menu/selector pages resolve from their own directory.
+  // Runtime catalog paths resolve against the single game document.
   const prefix=path.endsWith('.css')?'../'.repeat(path.split('/').length-1):path.startsWith('menu/')||path.startsWith('selector/')?'../':'';
   return text.replace(/(?<![.\w/:+-])\/(assets|content|library|menu|selector|runtime|i18n)(?=\/|\.html)/g,prefix+'$1');
 }
@@ -79,7 +74,7 @@ function copyReleasePublic(source,dist,replaced,generated,retainQaFixtures){
     mkdirSync(resolve(dist,prefix),{recursive:true});
     for(const name of readdirSync(directory)){
       const path=prefix+name;
-      if(replaced.has(path)||generated.has(path)||(!retainQaFixtures&&path==='qa'))continue;
+      if(/\.(?:html|css)$/i.test(path)||path==='runtime'||replaced.has(path)||generated.has(path)||(!retainQaFixtures&&path==='qa'))continue;
       const input=resolve(directory,name);
       if(statSync(input).isDirectory())copy(input,path+'/');
       else copyFileSync(input,resolve(dist,path));

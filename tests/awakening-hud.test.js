@@ -1,8 +1,8 @@
 import {projectConfirmedHud} from '../src/simulation/confirmed-hud-projection.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {AwakeningHud,awakeningHudState,awakeningHudPlacement} from '../src/ui/awakening-hud.js';
-import {layoutHud,renderHudCounters} from '../src/ui/native-hud.js';
+import {awakeningHudState,awakeningHudPlacement} from '../src/ui/awakening-hud.js';
+import {layoutHud} from '../src/ui/native-hud.js';
 import {newGame} from '../src/simulation/game.js';
 import {awakeningState} from '../src/simulation/awakenings.js';
 
@@ -19,44 +19,26 @@ test('the HUD reads legacy progress without mutating the save and only enables a
   s.awakenings.enabled=false;assert.equal(awakeningHudState(s).available,false);
 });
 function layout(w,h){
-  const elements=new Map(),props=new Map();
-  const stage={clientWidth:w,clientHeight:h,classList:{toggle(){}},style:{setProperty:(name,value)=>props.set(name,value)},
-    querySelector(selector){
-      if(!elements.has(selector))elements.set(selector,{style:{},children:selector==='#actions'?Array(4):[]});
-      return elements.get(selector);
-    }};
-  return {dims:layoutHud(stage),elements,props};
+  return {dims:layoutHud({clientWidth:w,clientHeight:h,classList:{toggle(){}}})};
 }
-test('loading layout uses known HUD bounds while hidden DOM offsets are zero',()=>{
- const previous=globalThis.getComputedStyle;globalThis.getComputedStyle=()=>({paddingBottom:'0'});
- const classes=new Map(),hidden={offsetLeft:0,offsetWidth:0,style:{}};
- const element={style:{setProperty(){}},classList:{toggle:(name,on)=>classes.set(name,on)},querySelector:()=>hidden},hud={element,stage:{querySelector:()=>hidden}};
- try{
-  const {dims}=layout(1280,720);
-  AwakeningHud.prototype.layout.call(hud,dims);
-  assert.equal(parseFloat(element.style.left),dims.statsRight+10);
-  assert.equal(parseFloat(element.style.top)+27,dims.headerCenterY);
-  assert.equal(element.style.width,'180px');
-  assert.equal(element.style.height,'54px');
-  assert.equal(classes.get('is-header'),true);
-  for(const [w,h] of [[480,270],[390,844]]){
-   AwakeningHud.prototype.layout.call(hud,layout(w,h).dims);
-   assert.equal(classes.get('is-header'),false);
-  }
- }finally{if(previous===undefined)delete globalThis.getComputedStyle;else globalThis.getComputedStyle=previous;}
+test('layout needs only the logical stage size during loading',()=>{
+ const {dims}=layout(1280,720),meter=awakeningHudPlacement(dims,dims);
+ assert.equal(meter.left,dims.statsRight+10);
+ assert.equal(meter.top+27,dims.headerCenterY);
+ assert.equal(meter.width,180);
+ assert.equal(meter.height,54);
 });
 for(const [w,h] of [[1920,1080],[1280,720],[1024,768],[853,525],[844,390],[740,360],[640,360],[568,320],[480,270],[390,844],[360,640],[320,568],[768,1024]])
   test(`awakening layout fits ${w}×${h}, preserves the stats and leaves the tutorial reserve clear`,()=>{
-    const {dims:d,elements}=layout(w,h),{statsRight,menuLeft,headerCenterY}=d,p=awakeningHudPlacement(d,{statsRight,menuLeft});
+    const {dims:d}=layout(w,h),{statsRight,menuLeft,headerCenterY}=d,p=awakeningHudPlacement(d,{statsRight,menuLeft});
     const left=p.left??w-p.right-p.width,right=left+p.width;
-    const clock=elements.get('#clock').style;
-    const clockFace=parseFloat(elements.get('#clockValue').style.top)/100;
-    assert.ok(Math.abs(parseFloat(clock.top)+parseFloat(clock.height)*clockFace-headerCenterY)<1e-8);
-    assert.ok(parseFloat(clock.top)>=8-1e-8,'the sun stays inside the viewport');
-    for(const id of ['#money','#days','#menuButton']){
-      const {top,height}=elements.get(id).style;
-      assert.ok(Math.abs(parseFloat(top)+parseFloat(height)/2-headerCenterY)<1e-8);
-      assert.ok(parseFloat(top)+parseFloat(height)<=d.header,'the plate fits before the next row');
+    const clock=d.boxes.clock;
+    assert.ok(Math.abs(clock.y+clock.h*.77-headerCenterY)<1e-8);
+    assert.ok(clock.y>=8-1e-8);
+    for(const id of ['money','days','menu']){
+      const box=d.boxes[id];
+      assert.ok(Math.abs(box.y+box.h/2-headerCenterY)<1e-8);
+      assert.ok(box.y+box.h<=d.header);
     }
     assert.ok(statsRight<menuLeft);
     assert.ok(d.actionBottom<=h,'the last action stays inside the viewport');
@@ -86,82 +68,21 @@ test('landscape retains compact art and text at all resolutions with full action
     const meter=awakeningHudPlacement(viewport.dims,viewport.dims);
     assert.ok(meter.width<=180&&meter.height<=54);
     assert.ok(viewport.dims.aw<=128&&viewport.dims.aw/2.17>=44);
-    assert.ok(parseFloat(viewport.props.get('--action-font'))<=11);
-    assert.ok(parseFloat(viewport.elements.get('#clock').style.width)<=144);
-    assert.ok(parseFloat(viewport.elements.get('#clockValue').style.fontSize)<=17);
-    assert.ok(parseFloat(viewport.elements.get('#moneyValue').style.fontSize)<=16);
-    assert.ok(parseFloat(viewport.elements.get('#dayValue').style.fontSize)<=15);
+    assert.ok(viewport.dims.boxes.clock.w<=144);
   }
 });
 
-test('the actual HUD renders compact Worker awakening state and retains the last confirmed breakdown',()=>{
- const state=newGame({seed:712}),toggle=()=>{},style={setProperty(){}},node={setAttribute(){},textContent:''},hud={button:{setAttribute(){}},element:{classList:{toggle},style,querySelector:()=>node},stage:{classList:{toggle}}};
- const render=view=>AwakeningHud.prototype.render.call(hud,view);
- const compact=projectConfirmedHud(state,1).rules;render(compact);assert.ok(hud.button.title);
- render({...compact,awakenings:{progress:0,enabled:true}});
- awakeningState(state).history=[{day:1,agriculture:1,economy:2,defense:3,events:4},{day:2,agriculture:5,economy:6,defense:7,events:8}];
- const projected=projectConfirmedHud(state,2).rules;assert.equal(projected.awakenings.history.length,1);assert.notEqual(projected.awakenings.history[0],state.awakenings.history[1]);render(projected);assert.match(hud.button.title,/agricultura 5.0/);
-});
-
-test('HUD counters preserve localized DOM on repeat and update a replacement HUD',()=>{
- const nodes=new Map();
- const document={getElementById:id=>nodes.get(id)};
- const fresh=()=>{for(const id of ['clockValue','moneyValue','dayValue','days'])nodes.set(id,{textContent:'',title:''});};
- fresh();
- const first={clock:'07:05',money:'163',day:15,completedNights:14};
- renderHudCounters(document,first);
- assert.equal(nodes.get('clockValue').textContent,'07:05');
- assert.equal(nodes.get('dayValue').textContent,'Día 15');
- nodes.get('dayValue').textContent='Day 15';
- nodes.get('days').title='14/100 nights survived';
- renderHudCounters(document,{...first,money:'162'});
- assert.equal(nodes.get('moneyValue').textContent,'162');
- assert.equal(nodes.get('dayValue').textContent,'Day 15');
- assert.equal(nodes.get('days').title,'14/100 nights survived');
- fresh();
- renderHudCounters(document,first);
- assert.equal(nodes.get('dayValue').textContent,'Día 15');
- renderHudCounters(document,{...first,clock:'07:06',day:16,completedNights:15});
- assert.equal(nodes.get('clockValue').textContent,'07:06');
- assert.equal(nodes.get('dayValue').textContent,'Día 16');
- assert.equal(nodes.get('days').title,'15/100 noches superadas');
-});
-
-test('awakening keeps localization and writes the meter only when the displayed charge changes',()=>{
- const attributes=new Map(),values=new Map(),classes=new Map(),visualWrites=[];
- const meter={setAttribute:(name,value)=>attributes.set('meter:'+name,value)};
- const value={set textContent(text){values.set('value',text);visualWrites.push(text);}};
- const hud={
-  button:{setAttribute:(name,value)=>attributes.set(name,value)},
-  element:{
-   classList:{toggle:(name,on)=>classes.set(name,on)},
-   style:{setProperty:(name,value)=>visualWrites.push([name,value])},
-   querySelector(selector){
-    if(selector==='[role="progressbar"]')return meter;
-    assert.equal(selector,'.awakening-value');
-    return value;
-   }
-  },
-  stage:{classList:{toggle:(name,on)=>classes.set(name,on)}}
- };
+test('confirmed awakening describes the latest breakdown and fractional energy',()=>{
  const state=newGame({seed:712});
- const render=(progress,options)=>{
-  awakeningState(state).progress=progress;
-  AwakeningHud.prototype.render.call(hud,state,options);
- };
- render(17);
- assert.equal(values.get('value'),'17 / 100');
- attributes.set('aria-label','Awakening energy: 17 of 100');
- const before=visualWrites.length;
- render(17);
- assert.equal(visualWrites.length,before);
- assert.equal(attributes.get('aria-label'),'Awakening energy: 17 of 100');
- render(17.5);
- assert.equal(visualWrites.length,before+2);
- assert.equal(attributes.get('meter:aria-valuenow'),'17');
- render(18,{selecting:true});
- assert.equal(attributes.get('meter:aria-valuenow'),'18');
- assert.equal(attributes.get('aria-pressed'),'true');
- assert.equal(classes.get('awakening-selecting'),true);
- assert.equal(values.get('value'),'18 / 100');
+ const compact=projectConfirmedHud(state,1).rules;
+ assert.equal(awakeningHudState(compact).title,awakeningHudState(compact).label);
+ awakeningState(state).history=[{day:1,agriculture:1,economy:2,defense:3,events:4},{day:2,agriculture:5,economy:6,defense:7,events:8}];
+ state.awakenings.progress=17.5;
+ const projected=projectConfirmedHud(state,2).rules,view=awakeningHudState(projected);
+ assert.equal(projected.awakenings.history.length,1);
+ assert.notEqual(projected.awakenings.history[0],state.awakenings.history[1]);
+ assert.match(view.title,/agricultura 5.0/);
+ assert.equal(view.progress,17.5);
+ assert.match(view.label,/17 de 100/);
+ assert.match(awakeningHudState(projected,{selecting:true}).label,/Cancelar/);
 });

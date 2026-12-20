@@ -12,7 +12,6 @@ import {requestWorkerBlessingPreview} from './worker-blessing-preview.js';
 import {createConfirmedActorAudio,applyConfirmedActorAudio} from '../simulation/confirmed-actor-audio.js';
 import {playGuardianScenePresence} from '../audio/guardian-presence.js';
 import {updateGameAudio} from './game-audio-update.js';
-import {renderResultAvailability as renderSharedResultAvailability} from './result-availability.js';
 import {recoverWorkVfxForQa} from '../rendering/work-vfx-recovery-qa.js';
 import {createWebGpuAutoRecovery} from './webgpu-auto-recovery.js';
 import {deferVisibilityDuringVisualRecovery} from './visual-recovery-visibility.js';
@@ -26,10 +25,7 @@ import {workerPresentationGround} from './worker-presentation-ground.js';
 import {createNativeLoadingTrace} from './native-loading-trace.js';
 import {globalFrameScheduler,globalFrameSchedulerEnabled} from './global-frame-scheduler.js';
 import {createDesktopExit} from './desktop-exit.js';
-import {preloadScreenOverlays} from '../ui/screen-overlays.js';
-import {GameJuice} from '../ui/game-juice.js';
-import {CampaignCinematics} from '../ui/campaign-cinematics.js';
-import {openCinematicGallery} from '../ui/cinematic-gallery.js';
+import {GameJuice,preloadWildJuice} from '../ui/game-juice.js';
 import {dueCinematicAct,finishCinematicAct,initializeCinematicProgress} from './campaign-cinematics.js';
 import {installLoadingGameplayGpuQa} from './loading-gameplay-gpu-qa.js';
 import {exclusiveWebGpuDrawEnabled,renderWithOptionalWebGpuPresentation} from './webgpu-legacy-draw.js';
@@ -38,12 +34,9 @@ import {createStructureInputFeedback} from './structure-input-feedback.js';
 import {pickReadyTerrainStroke} from './webgpu-wall-stroke-ready.js';
 import {createWebGpuCameraPresentation,webGpuCameraPose} from './webgpu-camera-presentation.js';
 import {playWorkerLoadingReveal,runPausedWorkerLoadingReveal} from './worker-loading-reveal.js';
-import {LibraryViewer} from '../ui/library-viewer.js';
 import {EventCards} from '../ui/event-cards.js';
 import {LoadingAudio} from '../audio/loading-audio.js';
 import {prepareLoadingFrames} from '../ui/loading-frame-preparation.js';
-import {LoadingOverlay} from '../ui/loading-overlay.js';
-import {clearLoadingFailure,showLoadingFailure} from '../ui/loading-failure.js';
 import {LoadingCinematic} from '../rendering/loading-cinematic.js';
 import {LoadingProgress} from './loading-progress.js';
 import {LoadingTransferOwner} from './loading-transfer-owner.js';
@@ -60,7 +53,9 @@ const NO_CONFIRMED_EVENTS=Object.freeze([]);
 import {syncTutorialActionPause} from '../tutorial/action-pause.js';
 import {TutorialHudGuide,tutorialHudHandTarget} from '../ui/tutorial-hud-hand.js';
 import {GameScreenWakeLock} from '../ui/screen-wake-lock.js';
-import {spellCardsMarkup,refreshSpellCards} from '../ui/spell-cards.js';
+import {renderResultAvailability} from './result-availability.js';
+import {buildPermissions} from '../ui/build-permissions.js';
+import {spellPanel} from '../ui/spell-cards.js';
 import {dispatchPickedSpell,confirmedSpellContact} from './spell-placement.js';
 import {provisionalGuardianOrigin,provisionalAwakeningSelection} from './provisional-guardian-origin.js';
 import {closeAuthorityFailurePresentation,failedAuthorityRuntime} from './authority-failure-presentation.js';
@@ -68,11 +63,10 @@ import {createEarlyGpuAttackGesture} from './early-gpu-attack-gesture.js';
 import {plantNearTouch} from './plant-placement.js';
 import {UiAudio,guidedPlacementKind} from '../audio/ui-audio.js';
 import {ToolSession} from '../ui/tool-session.js';
-import {ManualMagicActivity,bindMagicSelectionContact,confirmedManualMagicApplication} from '../ui/manual-magic-activity.js';
-import {RESERVE_MESSAGE,HIRING_RESERVE,BUDGET_WARNING_THRESHOLD} from '../simulation/budget.js';
+import {ManualMagicActivity,confirmedManualMagicApplication} from '../ui/manual-magic-activity.js';
+import {RESERVE_MESSAGE,BUDGET_WARNING_THRESHOLD,HIRING_RESERVE} from '../simulation/budget.js';
 import {GameSurfaces} from '../ui/game-surfaces.js';
 import {resumeLoadedWorld} from './resume-loaded-world.js';
-import '../ui/styles.css';
 import {autosaveEventAfter,createConfirmedAutosaveController} from './autosave-events.js';
 import {saveGame,saveWorkerGame} from './save-game.js';
 import {createWorkerSaveCoordinator} from '../persistence/worker-save.js';
@@ -86,13 +80,10 @@ import {recordMicroeventFrame} from './microevents-frame-qa.js';
 import {disableMicroEconomy} from '../microevents/economy.js';
 import {agriculturalDawnMessage} from '../ui/agricultural-notice.js';
 import {WORLD_RESOLUTIONS,worldResolution,applyWorldResolution} from './world-resolution.js';
-import {renderCommandFeedback} from '../ui/command-feedback.js';
 import {BALANCE as B} from '../simulation/balance.js';
 import * as Game from '../simulation/game.js';
-import {PROFILES} from '../simulation/workforce.js';
 import {formatMoney,formatWholeCoins,numberOf} from '../simulation/money.js';
-import {isMature} from '../simulation/crops.js';
-import {cropSpec,permission,operational,attraction} from '../simulation/rules.js';
+import {permission,operational,attraction} from '../simulation/rules.js';
 import {BrowserSaveRepository} from '../persistence/browser-saves.js';
 import {serialize} from '../persistence/snapshots.js';
 import {decodeSnapshotAsync} from '../persistence/snapshot-decoder.js';
@@ -127,19 +118,15 @@ import {json} from '../rendering/assets.js';
 import {assetUrl} from '../rendering/asset-url.js';
 import {createFrameImageLoader} from '../ui/frame-image-loader.js';
 import {createLoadingFrameLoader} from '../ui/loading-ornament-loader.js';
-import {hiringConfirmation} from '../ui/hiring-confirmation.js';
 import {AudioSystem} from '../audio/audio.js';
-import {ASSETS,hudMarkup,renderHudCounters,layoutHud as layoutNativeHud,hiringMarkup,NPC_TYPES,framePaint,spellSVG} from '../ui/native-hud.js';
-import {AwakeningHud} from '../ui/awakening-hud.js';
-import {createPauseFocus} from '../ui/pause-focus.js';
-import '../ui/awakening-hud.css';
+import {ASSETS,layoutHud as layoutNativeHud} from '../ui/native-hud.js';
+import {awakeningHudState} from '../ui/awakening-hud.js';
+import {sheet} from '../ui/wild-ui/sheets.js';
+import {hiringSheet} from '../ui/wild-ui/hiring.js';
 import {NativeGuardian} from '../ui/guardian.js';
-import {hudShortcut} from '../ui/hud-shortcuts.js';
-import {refreshBuildPermissions} from '../ui/build-permissions.js';
 import {TutorialController} from '../tutorial/controller.js';
 import {createWorkerTutorialBridge} from '../tutorial/worker-bridge.js';
 import {TutorialProfile} from '../tutorial/profile.js';
-import '../ui/tutorial.css';
 
 const app=document.querySelector('#app'),saves=new BrowserSaveRepository(localStorage);
 const guidanceQa=import.meta.env.DEV&&new URLSearchParams(location.search).has('qa-guidance');
@@ -155,24 +142,22 @@ for(const item of Object.values(ASSETS))item.src=assetUrl(item.src);
 const loadFrameImages=createFrameImageLoader(ASSETS),loadLoadingFrameImages=createLoadingFrameLoader(loadFrameImages);
 const screenWakeLock=new GameScreenWakeLock();screenWakeLock.setActive(true);
 let juice=null;
-let awakeningHud=null,wildHud=null;
+let wildHud=null,preparingMagic=false,menuError='';
 function layoutHud(stage){
  const dims=layoutNativeHud(stage);
- awakeningHud?.layout(dims);
  wildHud?.layout(dims);
  return dims;
 }
 function revealWorkerHud(){
  if(!loadingOverlay)return;
- if(loadingOverlay.toHud){
-  const stage=document.getElementById('stage');
-  wildHud=loadingOverlay.toHud({stage,awakening:awakeningHud,dims:layoutHud(stage)});
-  stage.wildHud=wildHud;
- }else loadingOverlay.dispose();
+ const stage=document.getElementById('stage');
+ wildHud=loadingOverlay.toHud({stage,dims:layoutHud(stage),run:safe,onAction:hudAction,
+  enabled:()=>screen==='game'&&!starting&&!leaving&&!campaignCinema});
+ stage.wildHud=wildHud;
  loadingOverlay=null;
 }
 let campaignCinema=null;
-let selector,thumbnails,state=null,nav=null,world=null,tool=null,selection=null,screen='menu',lastFrame=0,starting=false,raidLoading=null,lastUI=0,villageCatalog=null,pendingVillage=null,initialHiringPending=null,runtimeErrorWorld=null;
+let selector,thumbnails,state=null,nav=null,world=null,tool=null,selection=null,screen='menu',lastFrame=0,starting=false,lastUI=0,villageCatalog=null,pendingVillage=null,initialHiringPending=null,runtimeErrorWorld=null;
 if(import.meta.env.DEV&&new URLSearchParams(location.search).has('qa-visibility'))globalThis.wildGuardiansVisibilityQa=()=>({
   hidden:document.hidden,screen,snapshot:state?JSON.stringify(state):null,
   frameAt:lastFrame,observedAt:performance.now(),
@@ -223,8 +208,7 @@ if(import.meta.env.DEV&&new URLSearchParams(location.search).has('qa-worker-game
 if(import.meta.env.DEV&&new URLSearchParams(location.search).has('qa-worker-game'))globalThis.wildGuardiansWorkerAwakeningStatusQa=id=>({blessed:!!state?.plants.find(p=>p.id===id)?.blessing,progress:state?.awakenings?.progress,queued:world?.guardianSummons?.pending.length,event:world?.guardianSummons?.slots[0]?.event?{commandId:world.guardianSummons.slots[0].event.commandId,kind:world.guardianSummons.slots[0].event.kind,provisional:!!world.guardianSummons.slots[0].event.provisional}:null});
 let preparedLoading=null,loadingPreparationGeneration=0,loadingDiorama=null,loadingProgress=null,loadingCinema=null,loadingMature=null,loadingDiagnostic=null,loadingGeneration=0,loadingAudio=null,loadingOverlay=null,loadingTransfers=null;
 async function prepareLoadingScene(){
-  preloadScreenOverlays();
- clearLoadingFailure(document);
+  preloadWildJuice();
  if(preparedLoading)return preparedLoading;progressQa?.lifecycle('app-preloading-created');
  const generation=loadingPreparationGeneration,params=new URLSearchParams(location.search),requestedProfile=workerPresentationProfile({backend:import.meta.env.VITE_PRESENTATION_BACKEND??'legacy',nativeWorkerLifecycle:import.meta.env.VITE_WEBGPU_NATIVE_WORKER_LIFECYCLE==='true',params,dev:import.meta.env.DEV});let profile=requestedProfile;if(requestedProfile.worker){const selection=await selectPresentationBackend({requested:'webgpu-worker'});if(generation!==loadingPreparationGeneration)throw new DOMException('Carga de mundo cancelada','AbortError');if(preparedLoading)return preparedLoading;if(selection.backend==='legacy'){profile=workerPresentationProfile();error(moneyLocale().startsWith('es')?'WebGPU no está disponible; se utilizará WebGL para esta partida.':'WebGPU is unavailable; WebGL will be used for this game.');}}const earlyGpuNoWebgl=profile.earlyGpu&&profile.noWebgl,lightProbe=profile.lightProbe;
  // The graphical Worker route must not load the legacy scene or construct a
@@ -233,7 +217,7 @@ async function prepareLoadingScene(){
  let legacyReceiver=null;if(import.meta.env.DEV&&earlyGpuNoWebgl&&['qa-worker-double-decode','qa-worker-path-trace'].some(key=>params.has(key))){let module;try{module=await import('../rendering/confirmed-scene-receiver.js');}catch(error){if(generation!==loadingPreparationGeneration)throw new DOMException('Carga de mundo cancelada','AbortError');throw error;}if(generation!==loadingPreparationGeneration)throw new DOMException('Carga de mundo cancelada','AbortError');if(preparedLoading)return preparedLoading;legacyReceiver=module.createConfirmedSceneReceiver;}
  const canvas=document.createElement('canvas');canvas.className='loading-prepared-canvas';canvas.style.cssText='position:fixed;inset:0;width:100%;height:100%;opacity:0;pointer-events:none';document.body.append(canvas);
  let owner,diorama;const transfers=new LoadingTransferOwner();
- try{owner=earlyGpuNoWebgl?createEarlyWorkerWorld(canvas,onPick,{legacyReceiver,confirmedCameraTerrain:profile.cameraTerrain,checkpointPolicy:{physics:profile.worker||experimentalWorkerPhysicsSave(),nativeAuthority:true}}):new WorldScene(canvas,onPick,{approvedVisuals:true});owner.guardianScreenExclusions=()=>{const canvasRect=canvas.getBoundingClientRect();if(!canvasRect.width||!canvasRect.height)return [];return [...document.querySelectorAll("#clock,#money,#days,#menuButton,#actions button,#awakeningHud")].map(el=>wildHud?wildHud.rect(el):el.getBoundingClientRect()).filter(r=>r?.width&&r.height).map(r=>{const pad=8;return {minX:2*(r.left-pad-canvasRect.left)/canvasRect.width-1,maxX:2*(r.right+pad-canvasRect.left)/canvasRect.width-1,minY:1-2*(r.bottom+pad-canvasRect.top)/canvasRect.height,maxY:1-2*(r.top-pad-canvasRect.top)/canvasRect.height};});};owner.guardianNarration=()=>guardian?.key?{audio:guardian.narrationAudio(),record:guardian.voiceRecord}:null;owner.onGuardianPresence=(id,p,isCurrent=()=>true)=>{playGuardianScenePresence(audio,owner,id,p,()=>owner===world&&isCurrent()).catch(()=>{});};owner.frameScheduler=globalFrameSchedulerEnabled()?globalFrameScheduler:null;if(import.meta.env.DEV&&new URLSearchParams(location.search).has('qa-loading')&&new URLSearchParams(location.search).has('qa-loading-far-full-scene'))owner.farIsolatedPreparation=false;if(import.meta.env.DEV&&new URLSearchParams(location.search).has('qa-loading')&&new URLSearchParams(location.search).has('qa-loading-zero-vertices'))owner.farZeroVertexPreparation=true;owner.loadingCpuBudget=!(import.meta.env.DEV&&new URLSearchParams(location.search).has('qa-loading-legacy-pacing'));owner.controls.enabled=false;owner.qualitySetting(settings.quality);applyWorldResolution(owner,settings.resolution);if(progressQa)owner.onLoadingSpan=span=>{if(!owner.disposed)progressQa.loadingSpan(span);};
+ try{owner=earlyGpuNoWebgl?createEarlyWorkerWorld(canvas,onPick,{legacyReceiver,confirmedCameraTerrain:profile.cameraTerrain,checkpointPolicy:{physics:profile.worker||experimentalWorkerPhysicsSave(),nativeAuthority:true}}):new WorldScene(canvas,onPick,{approvedVisuals:true});owner.guardianScreenExclusions=()=>{const canvasRect=canvas.getBoundingClientRect();if(!canvasRect.width||!canvasRect.height)return [];return ['clock','money','days','menu','home','build','grow','magic','energy'].map(id=>wildHud?.rect(id)).filter(r=>r?.width&&r.height).map(r=>{const pad=8;return {minX:2*(r.left-pad-canvasRect.left)/canvasRect.width-1,maxX:2*(r.right+pad-canvasRect.left)/canvasRect.width-1,minY:1-2*(r.bottom+pad-canvasRect.top)/canvasRect.height,maxY:1-2*(r.top-pad-canvasRect.top)/canvasRect.height};});};owner.guardianNarration=()=>guardian?.key?{audio:guardian.narrationAudio(),record:guardian.voiceRecord}:null;owner.onGuardianPresence=(id,p,isCurrent=()=>true)=>{playGuardianScenePresence(audio,owner,id,p,()=>owner===world&&isCurrent()).catch(()=>{});};owner.frameScheduler=globalFrameSchedulerEnabled()?globalFrameScheduler:null;if(import.meta.env.DEV&&new URLSearchParams(location.search).has('qa-loading')&&new URLSearchParams(location.search).has('qa-loading-far-full-scene'))owner.farIsolatedPreparation=false;if(import.meta.env.DEV&&new URLSearchParams(location.search).has('qa-loading')&&new URLSearchParams(location.search).has('qa-loading-zero-vertices'))owner.farZeroVertexPreparation=true;owner.loadingCpuBudget=!(import.meta.env.DEV&&new URLSearchParams(location.search).has('qa-loading-legacy-pacing'));owner.controls.enabled=false;owner.qualitySetting(settings.quality);applyWorldResolution(owner,settings.resolution);if(progressQa)owner.onLoadingSpan=span=>{if(!owner.disposed)progressQa.loadingSpan(span);};
  if(globalThis.__desktopSmokeStarted){
   const trace=createNativeLoadingTrace({enabled:true}),previous=owner.onLoadingSpan;
   owner.onLoadingSpan=span=>{previous?.(span);trace.witness(span);};
@@ -256,7 +240,11 @@ function clearLoadingPresentation(){const qaProgress=loadingProgress,qaTransfers
 function refreshLoadingOverlay(){progressQa?.update(loadingProgress);if(loadingOverlay&&loadingProgress&&loadingDiorama)loadingOverlay.render(loadingProgress.snapshot(),loadingDiorama.plants.progress,{night:loadingDiorama.night??0,accepting:loadingDiorama.interactive,plantingBlocked:loadingDiorama.plantingBlocked??false,pointer:loadingDiorama.pointerType??loadingOverlay.pointer});}
 function cancelLoading(failure=null){if(!starting){releasePreparedLoading();return;}loadingGeneration++;starting=false;state=null;clearWorld();releasePreparedLoading();menu();if(failure)error(failure.message,{loadingFailure:true});}
 window.addEventListener('keydown',event=>{if(event.key==='Escape'&&screen==='loading'){event.preventDefault();cancelLoading();}});
-const fontStyles=document.createElement('link');fontStyles.rel='stylesheet';fontStyles.href=assetUrl('/content/fonts.css');document.head.append(fontStyles);
+for(const [family,file,weight,style] of [
+ ['Ga Maamli','68466b07730b44635898ee56c5bac8d89903b62df2d93ef16e7d4120a00a6638','400','normal'],
+ ['Banga','2e06c546470eee639d78f49a2192bb167e7efd1a70cf0b1c6c9e1c1bc27c16b9','200 800','normal'],
+ ['Banga','dbeed383576368ce244b6e00a4e513113ddff73e66c052b8e44f103fb5bf80fe','200 800','italic']
+])document.fonts.add(new FontFace(family,'url("'+assetUrl('/assets/'+file+'.ttf')+'")',{weight,style}));
 const settings=(()=>{try{return {...{sfx:.7,music:.4,quality:'media'},...JSON.parse(localStorage.getItem('wild-guardians:settings')??'{}')};}catch{return {sfx:.7,music:.4,quality:'media'};}})();
 settings.microevents=['off','low','adaptive','high'].includes(settings.microevents)?settings.microevents:'adaptive';
 let microevents=null;
@@ -267,7 +255,7 @@ function installMicroevents(){
   }
   if(!state||screen!=='game'||!world||microevents)return;
   const runtime=world.workerRuntime,view=world.workerGpuOnly?world.microeventView??state:state,workerEconomy=runtime?createWorkerMicroeventEconomy(runtime,{pendingTicket:view.microevents?.ticket??null}):null;if(workerEconomy)workerEconomy.ready.catch(failure=>error(failure.message));if(workerEconomy)runtime.submit({kind:'microIncome',enabled:true}).catch(failure=>error(failure.message));
-  const owner=world,ownerState=state;microevents=new Microevents({state:view,world,stage:document.querySelector('#stage'),save:()=>owner===world&&ownerState===state?save():Promise.resolve(false),settings,workerEconomy,sound:id=>audio.sound(id,{bus:'world',emitter:'microevent',gain:.35}),context:()=>({surface:surfaces.active,tool:tool?.kind,tutorial:!!tutorial?.presentation({record:false}),cinematic:!!campaignCinema?.active,notification:budgetWarningVisible()||!!document.querySelector('.notice-card.urgent')}),debug:import.meta.env.DEV&&new URLSearchParams(location.search).has('qa-microevents')});
+  const owner=world,ownerState=state;microevents=new Microevents({state:view,world,stage:document.querySelector('#stage'),save:()=>owner===world&&ownerState===state?save():Promise.resolve(false),settings,workerEconomy,sound:id=>audio.sound(id,{bus:'world',emitter:'microevent',gain:.35}),context:()=>({surface:surfaces.active,tool:tool?.kind,tutorial:!!tutorial?.presentation({record:false}),cinematic:!!campaignCinema?.active,notification:budgetWarningVisible()||eventCards?.urgent}),debug:import.meta.env.DEV&&new URLSearchParams(location.search).has('qa-microevents')});
   if(import.meta.env.DEV&&new URLSearchParams(location.search).has('qa-microevents'))window.__microevents=microevents;
 }
 settings.resolution=worldResolution(settings.resolution);
@@ -277,22 +265,24 @@ if(import.meta.env.DEV&&new URLSearchParams(location.search).has('qa-game-audio'
 const uiAudio=new UiAudio((id,options)=>audio.sound(id,options));
 if(import.meta.env.DEV&&new URLSearchParams(location.search).has('qa-loading'))installLoadingAudioQa(audio);
 const dialogVoice=new SpiritVoice({url:assetUrl,volume:()=>settings.sfx});
-let commandFeedback='',hudSize='',frameImages=null,guardian=null,eventCards=null,hudHand=null,tutorial=null,tutorialInert=null,tutorialFocus=null;
-const surfaces=new GameSurfaces(),toolSession=new ToolSession(),pauseFocus=createPauseFocus(document);
+let commandFeedback='',hudSize='',guardian=null,eventCards=null,hudHand=null,tutorial=null;
+const surfaces=new GameSurfaces(),toolSession=new ToolSession();
 const manualMagicActivity=new ManualMagicActivity();
 if(import.meta.env.DEV&&new URLSearchParams(location.search).has('qa-magic-activity'))globalThis.wildGuardiansMagicActivity=()=>manualMagicActivity.report(state);
-let libraryViewer=null;
 let nativeIntentCleanup=null;
 let wildEngineSession=null;
 let budgetWarningUntil=0,lastBudgetBalance=Infinity,reserveWarningShown=false;
 const tutorialProfile=new TutorialProfile(localStorage);
 const moneyLocale=()=>window.WildGuardiansLanguage?.locale()??'en-US';
 const localMoney=value=>formatMoney(value,moneyLocale());
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const commandId=()=>crypto.randomUUID();
-const button=(id,text,cls='primary')=>`<button id="${id}" class="${cls}">${text}</button>`;
 const CONTEXT_LOST_MESSAGE='Se ha perdido el contexto gráfico. La partida está pausada.';
-function error(message,{silent=false,loadingFailure=false}={}){if(String(message)===RESERVE_MESSAGE){if(reserveWarningShown)return;reserveWarningShown=true;budgetWarningUntil=performance.now()+18000;}if(!silent)uiAudio.error();if(loadingFailure){showLoadingFailure(message,{document,locale:moneyLocale()});return;}if(state&&screen==='game'){commandFeedback=String(message);refreshCommandFeedback();return;}document.querySelector('.error-banner')?.remove();const el=document.createElement('div');el.className='error-banner';el.role='alert';el.textContent=message;document.body.append(el);setTimeout(()=>el.remove(),6000);}
+function error(message,{silent=false,loadingFailure=false}={}){if(String(message)===RESERVE_MESSAGE){if(reserveWarningShown)return;reserveWarningShown=true;budgetWarningUntil=performance.now()+18000;}if(!silent)uiAudio.error();if(wildHud?.screen==='failure')return;
+ if(state&&screen==='game'){commandFeedback=String(message);refreshCommandFeedback();return;}
+ const prefix=moneyLocale().startsWith('es')?'No se ha podido preparar tu mundo. ':'Your world could not be prepared. ';
+ menuError=(loadingFailure?prefix:'')+String(message);
+ wildView?.alert(menuError);
+}
 function safe(action){if(leaving)return;commandFeedback='';try{const result=action();if(result?.catch)result.catch(e=>error(e.message));}catch(e){error(e.message);}updateUI(true);}
 const confirmedUiState=()=>resolveConfirmedUiState(world,state);
 function changeSimulationPause(paused,reason,{sound=false}={}){
@@ -554,9 +544,8 @@ async function installWorkerGame(owner,ownerState,navigation,{visualRecovery=nul
    }
 }
 const exitDesktop=createDesktopExit({host:window,save,hasGame:()=>!!state,onError:failure=>error(moneyLocale().startsWith('es')?'No se pudo cerrar la aplicación: '+failure.message:'Could not close the application: '+failure.message)});
-function bind(id,fn){document.getElementById(id)?.addEventListener('click',()=>safe(fn));}
 
-function clearWorld(){if(import.meta.env.DEV){delete globalThis.wildGuardiansEarlyGpuQa;delete globalThis.wildGuardiansGuardianOriginQa;delete globalThis.wildGuardiansEarlyGpuSaveTutorialQa;}runtimeErrorWorld=null;wildHud?.dispose();wildHud=null;awakeningHud?.dispose();awakeningHud=null;microevents?.dispose();microevents=null;if(import.meta.env.DEV)delete window.__microevents;nativeIntentCleanup?.();nativeIntentCleanup=null;if(import.meta.env.DEV)delete globalThis.wildGuardiansSpatialQa;campaignCinema?.dispose();campaignCinema=null;juice?.dispose();juice=null;gameplayGpuQa?.close();clearLoadingPresentation();libraryViewer?.dispose();libraryViewer=null;dialogVoice.stop();raidLoading?.remove();raidLoading=null;noticeLifetime.reset();eventCards=null;surfaces.reset();uiAudio.reset();toolSession.clear();manualMagicActivity.reset();budgetWarningUntil=0;lastBudgetBalance=Infinity;reserveWarningShown=false;pendingVillage=null;commandFeedback='';setTutorialInteraction(false);tutorial?.dispose?.();tutorial=null;hudHand?.dispose();hudHand=null;guardian?.dispose();guardian=null;world?.structureInputFeedback?.dispose();world?.workerTutorialGuide?.dispose();world?.confirmedAutosave?.dispose();world?.autoGpuRecovery?.dispose();if(world?.liveWorkerScene)world.pendingQualityClient?.dispose();world?.webGpuWorld?.dispose();if(world){world.webGpuRecovery=null;world.autoGpuRecovery=null;}world?.workerRuntime?.dispose();world?.earlyNativeRuntime?.runtime.dispose();world?.dispose();world=null;wildEngineSession?.dispose();wildEngineSession=null;nav=null;audio.stop();tool=null;selection=null;document.querySelector('#native-hud-style')?.remove();}
+function clearWorld(){if(import.meta.env.DEV){delete globalThis.wildGuardiansEarlyGpuQa;delete globalThis.wildGuardiansGuardianOriginQa;delete globalThis.wildGuardiansEarlyGpuSaveTutorialQa;}runtimeErrorWorld=null;preparingMagic=false;microevents?.dispose();microevents=null;if(import.meta.env.DEV)delete window.__microevents;nativeIntentCleanup?.();nativeIntentCleanup=null;if(import.meta.env.DEV)delete globalThis.wildGuardiansSpatialQa;campaignCinema?.dispose();campaignCinema=null;juice?.dispose();juice=null;gameplayGpuQa?.close();clearLoadingPresentation();dialogVoice.stop();noticeLifetime.reset();eventCards?.dispose();eventCards=null;surfaces.reset();uiAudio.reset();toolSession.clear();manualMagicActivity.reset();budgetWarningUntil=0;lastBudgetBalance=Infinity;reserveWarningShown=false;pendingVillage=null;commandFeedback='';tutorial?.dispose?.();tutorial=null;hudHand?.dispose();hudHand=null;guardian?.dispose();guardian=null;wildHud?.dispose();wildHud=null;world?.structureInputFeedback?.dispose();world?.workerTutorialGuide?.dispose();world?.confirmedAutosave?.dispose();world?.autoGpuRecovery?.dispose();if(world?.liveWorkerScene)world.pendingQualityClient?.dispose();world?.webGpuWorld?.dispose();if(world){world.webGpuRecovery=null;world.autoGpuRecovery=null;}world?.workerRuntime?.dispose();world?.earlyNativeRuntime?.runtime.dispose();world?.dispose();world=null;wildEngineSession?.dispose();wildEngineSession=null;nav=null;audio.stop();tool=null;selection=null;}
 function reportAuthorityFailure(owner,ownerState,failure){
   if(owner!==world||ownerState!==state)return;
   const failedRuntime=failedAuthorityRuntime(owner);
@@ -589,29 +578,16 @@ function reportAuthorityFailure(owner,ownerState,failure){
   error(failure.message);
 }
 function showAuthorityFailureDialog(failedRuntime){
-  if(document.getElementById('authority-failure-dialog'))return;
-  const dialog=document.createElement('dialog');
-  dialog.id='authority-failure-dialog';
-  dialog.className='dialog';
-  dialog.setAttribute('role','alertdialog');
-  dialog.setAttribute('aria-labelledby','authority-failure-title');
-  dialog.setAttribute('aria-describedby','authority-failure-detail');
-  dialog.innerHTML='<h2 id="authority-failure-title">La simulación se ha detenido</h2>'+
-    '<p id="authority-failure-detail">Vuelve al menú para continuar desde el último guardado. Se perderán los cambios posteriores a ese guardado.</p>'+
-    '<div class="dialog-actions">'+button('authority-failure-menu','Volver al menú')+'</div>';
-  dialog.addEventListener('cancel',event=>event.preventDefault());
-  app.append(dialog);
-  bind('authority-failure-menu',()=>menu({failedRuntime}));
-  dialog.showModal();
+  if(!wildHud||wildHud.screen==='failure')return;
+  commandFeedback='';wildHud.feedback({});
+  guardian?.hide({immediate:true});
+  wildHud.show('failure',sheet(()=>({
+   title:'La simulación se ha detenido',
+   body:'Vuelve al menú para continuar desde el último guardado. Se perderán los cambios posteriores a ese guardado.',
+   buttons:[{id:'authority-failure-menu',label:'Volver al menú',action:()=>menu({failedRuntime})}]
+  })),true);
 }
-let leaving=false,cinematicGallery=null;
-function showCinematicGallery(onClosed){
- if(cinematicGallery)return;
- cinematicGallery=openCinematicGallery({host:app,listSaves:()=>saves.list(),voiceVolume:()=>settings.sfx,
-  pencilBackend:import.meta.env.VITE_PRESENTATION_BACKEND==='webgpu-worker'?'webgpu-worker':'webgl',
-  onClosed(){cinematicGallery=null;onClosed();}});
-}
-let wildMenu=null,wildView=null,cinemaPlayer=CampaignCinematics;
+let leaving=false,wildMenu=null,wildView=null,cinemaPlayer;
 function disposeWildMenu(){wildMenu?.abort();wildMenu=null;wildView=null;}
 const menuActions={
  desktop:!!window.__TAURI_INTERNALS__,
@@ -622,74 +598,36 @@ const menuActions={
  start({slotId,biome,culture}){
   if(slotId!==undefined)return startGame(null,{slotId,preview:savePreviews.get(slotId)});
   if(!Game.BIOMES.includes(biome)||!Game.CULTURES.includes(culture))return;
-  selectedBiome=biome;selectedCulture=culture;return startGame();
+  return startGame(null,{biome,culture});
  },
  settings(next){if(['muy_baja','baja','media','alta'].includes(next?.quality)&&[next.sfx,next.music].every(value=>Number.isFinite(value)&&value>=0&&value<=1)){Object.assign(settings,next);settings.resolution=worldResolution(settings.resolution);localStorage.setItem('wild-guardians:settings',JSON.stringify(settings));audio.volume();}},
  exit:()=>exitDesktop()
 };
-async function menu({failedRuntime=null}={}) {
+async function menu({failedRuntime=null,newGame=false}={}) {
   if(leaving)return;leaving=true;
   try {
   if(failedRuntime&&failedRuntime!==failedAuthorityRuntime(world))return;
-  if(state){if(!failedRuntime&&!await save())return;state=null;}cinematicGallery?.close();clearWorld();releasePreparedLoading();screen='menu';
-  disposeWildMenu();cinemaPlayer=CampaignCinematics;
-  if(import.meta.env.VITE_PRESENTATION_BACKEND==='webgpu-worker'&&navigator.gpu&&new URLSearchParams(location.search).get('wild-ui')!=='0'){
+  if(state){if(!failedRuntime&&!await save())return;state=null;}clearWorld();releasePreparedLoading();screen='menu';
+  disposeWildMenu();menuError='';
    const controller=wildMenu=new AbortController();
    try{
     const {mountWildUI}=await import('../ui/wild-ui/index.js');
     wildView=await mountWildUI({host:app,assetUrl,selector,settings,actions:menuActions,signal:controller.signal});
     cinemaPlayer=wildView.cinema;
+    if(menuError)wildView.alert(menuError);
+    else if(newGame)wildView.newGame();
     return;
    }catch(failure){
     if(controller.signal.aborted)return;
     console.error('Wild UI initialization',failure);disposeWildMenu();
+    app.textContent='Wild UI · '+failure.message;
    }
-  }
-  app.innerHTML=`<iframe id="native-menu" title="Santuario · Menú principal de Wild Guardians Africa" src="${assetUrl('/menu/index.html')}" style="position:fixed;inset:0;width:100%;height:100%;border:0"></iframe>`;
   }finally{leaving=false;}
 }
-window.addEventListener('message',event=>{
-  const menuFrame=document.querySelector('#native-menu');
-  if(event.origin!==location.origin||event.source!==menuFrame?.contentWindow||event.data?.type!=='wild-guardians:menu')return;
-  safe(async()=>{
-   const data=event.data,respond=detail=>event.source.postMessage({type:'wild-guardians:menu-data',...detail},location.origin);
-   if(data.action==='open-cinematics'&&screen==='menu'){
-    showCinematicGallery(()=>{
-     if(!menuFrame.isConnected)return;
-     menuFrame.focus({preventScroll:true});respond({cinematicGalleryClosed:true});
-    });return;
-   }
-   if(cinematicGallery)return;
-   if(data.action==='exit')return exitDesktop();
-   if(data.action==='prepare-loading')return menuActions.prepare();
-   if(data.action==='cancel-loading')return menuActions.cancel();
-   if(data.action==='delete-slot')await menuActions.remove(data.slotId);
-   if(data.action==='request-saves'||data.action==='delete-slot')respond({slots:await menuActions.list()});
-   if(data.action==='load-slot')return menuActions.start({slotId:data.slotId});
-   if(data.action==='start')return menuActions.start({biome:data.biome,culture:data.culture});
-   if(data.action==='request-settings')respond({settings});
-   if(data.action==='settings-change')menuActions.settings(data.settings);
-  });
-});
-let selectedBiome='sabana',selectedCulture='mapungubwe';
-function newGameScreen() {
-  screen='new';app.innerHTML=`<iframe id="native-selector" title="Nueva partida · Bioma y cultura" src="${assetUrl('/selector/index.html')}" style="position:fixed;inset:0;width:100%;height:100%;border:0"></iframe>`;
-}
-window.addEventListener('message',event=>{
- if(event.origin!==location.origin||event.source!==document.querySelector('#native-selector')?.contentWindow||event.data?.type!=='wild-guardians:selector')return;
- if(event.data.action==='back'){menu();return;}
- if(event.data.action==='start'&&Game.BIOMES.includes(event.data.biome)&&Game.CULTURES.includes(event.data.culture)){selectedBiome=event.data.biome;selectedCulture=event.data.culture;safe(()=>startGame());}
-});
-async function loadScreen() {
-  screen='load';const slots=await listedSaves();if(screen!=='load')return;app.innerHTML=`<main class="screen"><header class="topbar"><div class="brand">Tus poblados</div>${button('back','← Volver','ghost')}</header><h2>Retoma tu historia</h2><p class="muted">Cada partida conserva su propio mundo.</p><div class="slots">${slots.length?slots.map(s=>`<div class="slot"><div><h3>${esc(selector.cultures.find(c=>c.id===s.culture)?.name??s.culture)}</h3><p class="muted">Día ${s.day} · ${esc(selector.biomes.find(b=>b.id===s.biome)?.name??s.biome)} · ${localMoney(s.money)} monedas</p></div><button data-slot="${s.slotId}">Continuar →</button><button class="ghost" data-delete-slot="${s.slotId}">Eliminar partida</button></div>`).join(''):'<p class="muted">Todavía no hay partidas guardadas.</p>'}</div></main>`;bind('back',menu);
-  document.querySelectorAll('[data-slot]').forEach(el=>el.onclick=()=>safe(()=>startGame(null,{slotId:el.dataset.slot,preview:savePreviews.get(el.dataset.slot)})));
-  document.querySelectorAll('[data-delete-slot]').forEach(el=>el.onclick=()=>safe(async()=>{await saves.delete(el.dataset.deleteSlot);await loadScreen();}));
-}
-async function startGame(loaded=null,{slotId,preview,authorityReplacement=false}={}) {
+async function startGame(loaded=null,{slotId,preview,authorityReplacement=false,biome:selectedBiome='sabana',culture:selectedCulture='mapungubwe'}={}) {
   if(starting)return;progressQa?.lifecycle('app-start-game-received');starting=true;screen='loading';clearWorld();screenWakeLock.setActive(true);
   let prepared;const loadingToken=++loadingGeneration,assertLoading=()=>{if(loadingToken!==loadingGeneration||prepared?.world.disposed)throw new DOMException('Loading cancelled','AbortError');};
   // Retain the complete menu frame until the diorama has actually warmed.
-  if(!wildMenu&&!document.querySelector('#native-menu'))app.innerHTML='<div class="loading" role="status">Preparing your land…</div>';
   try {
     const audioUnlocked=audio.unlock().then(()=>true,()=>false);
     prepared=await prepareLoadingScene();assertLoading();
@@ -702,8 +640,13 @@ async function startGame(loaded=null,{slotId,preview,authorityReplacement=false}
     const decodeBootstrap=async text=>{const decoded=await world.loadReady(decodeSnapshotAsync(text,{signal:world.loading.signal,requireWorker:true,onDiagnostic:diagnostic=>progressQa?.snapshotDecode(diagnostic)}));assertLoading();return decoded;};
     const audioOwner=new LoadingAudio(audio,next);loadingAudio=audioOwner;loadingDiorama.onPlant=()=>audioOwner.plant();audioUnlocked.then(unlocked=>{if(unlocked&&loadingAudio===audioOwner&&screen==='loading')audioOwner.start();}).catch(()=>{});
     const loadingOptions={frameImages:prepared.frameImages,locale:moneyLocale(),pointer:matchMedia('(pointer:coarse)').matches?'touch':'mouse',onCancel:()=>cancelLoading()};
-    if(!startupProfile.worker)disposeWildMenu();
-    const overlay=wildView?.loading(loadingOptions)??new LoadingOverlay(loadingOptions);loadingOverlay=overlay;
+    if(!wildView){
+     const {createLoadingView}=await import('../ui/wild-ui/index.js');
+     const view=await createLoadingView();
+     if(loadingToken!==loadingGeneration){view.dispose();return;}
+     wildView=view;cinemaPlayer=view.cinema;
+    }
+    const overlay=wildView.loading(loadingOptions);loadingOverlay=overlay;
     wildMenu=null;wildView=null;
     loadingProgress=new LoadingProgress(startupProfile.worker?WORKER_LOADING_STAGES:LOADING_STAGES,{downloads:loadingTransfers.downloads,onChange:snapshot=>overlay.render(snapshot,loadingDiorama?.plants.progress??0,{night:loadingDiorama?.night??0,accepting:loadingDiorama?.interactive??false,plantingBlocked:loadingDiorama?.plantingBlocked??false,pointer:loadingDiorama?.pointerType??overlay.pointer})});
     prepared.canvas.style.cssText='width:100%;height:100%;touch-action:none';prepared.canvas.id='world';
@@ -767,21 +710,19 @@ async function startGame(loaded=null,{slotId,preview,authorityReplacement=false}
       const probeOwner=world,probeRuntime=early.runtime;cancelLoading();globalThis.wildGuardiansEarlyNativeProbe.cancelled=probeOwner.disposed;globalThis.wildGuardiansEarlyNativeProbe.runtimeClosed=probeRuntime.status().closed;return;
     }
     if(document.hidden)audio.suspend();
-    const nativeStyle=document.createElement('link');nativeStyle.id='native-hud-style';nativeStyle.rel='stylesheet';nativeStyle.href=assetUrl('/content/hud.css');document.head.append(nativeStyle);
-    app.innerHTML=`<main class="game world-loading" id="stage" aria-busy="true"><div id="world-loading" class="loading interactive-loading-indicator" role="status"><div class="eyebrow">Wild Guardians / Africa</div><h2>La tierra despierta</h2><p>Preparando terreno, poblado y cultivos originales…</p><p id="loading-progress"></p></div><canvas id="world" aria-label="Mundo de Wild Guardians Africa"></canvas>${hudMarkup}<nav id="toolbar" hidden></nav><aside id="panel"></aside><aside id="context"></aside><div id="narrator"></div><div class="notices" id="notices"></div><div id="events" hidden></div><div id="placementBanner" hidden></div><div id="modal"></div><small class="world-stats" id="stats"></small></main>`;
-    document.querySelector('#world').replaceWith(prepared.canvas);document.querySelector('#world-loading').replaceWith(overlay.element);overlay.element.focus({preventScroll:true});loadingDiorama.render(0,loadingProgress.value);refreshLoadingOverlay();
-    awakeningHud=new AwakeningHud(document.querySelector('#stage'),()=>safe(toggleAwakening));
-    if(!overlay.toHud)document.querySelectorAll('[data-sprite]').forEach(img=>img.src=ASSETS[img.dataset.sprite].src);
-    layoutHud(document.querySelector('#stage'));
+    const stage=document.createElement('main');
+    stage.id='stage';stage.className='game world-loading';stage.setAttribute('aria-busy','true');
+    stage.style.cssText='position:absolute;inset:0;overflow:hidden;touch-action:none;user-select:none';
+    prepared.canvas.setAttribute('aria-label','Mundo de Wild Guardians Africa');
+    stage.append(prepared.canvas,overlay.element);
+    app.replaceChildren(stage);
+    if(guidanceQa){const stats=document.createElement('output');stats.id='stats';stats.hidden=true;stage.append(stats);}
+    overlay.element.focus({preventScroll:true});loadingDiorama.render(0,loadingProgress.value);refreshLoadingOverlay();
+    layoutHud(stage);
     // Warm the avatar during the loading garden, before the first tutorial message.
     const guardianParams=new URLSearchParams(location.search);
     if((startupProfile.worker&&!authorityReplacement)||
       (guardianParams.get('guardianWorker')==='1'&&guardianParams.get('guardianWarm')==='1'))ensureGuardianView();
-    bind('menuButton',pauseDialog);
-    document.querySelector('[data-menu="home"]').onclick=()=>world.focusFarm();
-    document.querySelector('[data-menu="grow"]').onclick=()=>safe(()=>guidedHudAction('grow',()=>toolPanel('plant')));
-    document.querySelector('[data-menu="magic"]').onclick=()=>safe(()=>toolPanel('spell'));
-    document.querySelector('[data-menu="build"]').onclick=()=>safe(()=>guidedHudAction('build',buildPanel));
     world.onError=e=>{if(starting&&world===prepared.world){loadingProgress?.fail(e);cancelLoading(e);}else error(e.message);};world.onChunkProgress=progress=>{if(starting&&loadingProgress&&world===prepared.world)loadingProgress.update('chunks',progress.loaded,Math.max(1,progress.desired));};world.onWallStroke=points=>safe(()=>buildWallStroke(points));world.onWallGesture=phase=>uiAudio.wallGesture(phase);world.qualitySetting(settings.quality);applyWorldResolution(world,settings.resolution);world.onContextLost=()=>{if(screen==='loading'){cancelLoading(new Error(moneyLocale().startsWith('es')?'Se ha perdido el contexto gráfico durante la carga.':'Graphics context lost during loading.'));return;}changeSimulationPause(true,'context-lost');error(CONTEXT_LOST_MESSAGE);};world.onContextRestored=()=>{changeSimulationPause(false,'context-lost');if(commandFeedback===CONTEXT_LOST_MESSAGE){commandFeedback='';refreshCommandFeedback();}};
     world.destructionPass.onDestructionCue=(counts,entity)=>audio.destructionCue(counts,entity,{state,listener:world.controls.target});
     if(progressQa){progressQa.preparationPolicy(world.farIsolatedPreparation,world.farZeroVertexPreparation);world.onLoadingSpan=span=>progressQa.loadingSpan(span);world.onLoadingActorQueue=stats=>progressQa.actorQueue(stats);world.onLoadingGpuDraw=run=>progressQa.gpuInvocation('preparation-far-upload-draw',run);}
@@ -799,9 +740,7 @@ async function startGame(loaded=null,{slotId,preview,authorityReplacement=false}
       }
       const strokeOwner=world;strokeOwner.wallDrawing.tap=event=>strokeOwner.onDiscretePick?.(event,{});strokeOwner.wallDrawing.strokeContext=()=>{const rect=strokeOwner.canvas.getBoundingClientRect();return JSON.stringify([webGpuCameraPose(strokeOwner.camera,strokeOwner.controls),rect.left,rect.top,rect.width,rect.height,strokeOwner.canvas.width,strokeOwner.canvas.height]);};strokeOwner.wallDrawing.resolveStroke=(samples,{signal,strokeContext}={})=>{if(strokeOwner!==world||!strokeOwner.webGpuWorld)throw Error('World changed during wall stroke');const binding=strokeOwner.webGpuWorld,sourceState=state,sourceTool=tool,generation=strokeOwner.wallDrawing.resolveGeneration,minSequence=strokeOwner.workerRuntime.status().confirmedSequence,context=strokeContext??strokeOwner.wallDrawing.strokeContext();const current=()=>strokeOwner===world&&sourceState===state&&sourceTool===tool&&strokeOwner.webGpuWorld===binding&&strokeOwner.wallDrawing.enabled&&strokeOwner.wallDrawing.resolveGeneration===generation&&strokeOwner.wallDrawing.strokeContext()===context;const rect=strokeOwner.canvas.getBoundingClientRect();if(!rect.width||!rect.height)throw Error('Wall canvas unavailable');const coordinates=samples.map(([x,y])=>[2*(x-rect.left)/rect.width-1,1-2*(y-rect.top)/rect.height]);strokeOwner.structureInputFeedback??=createStructureInputFeedback({stage:document.querySelector('#stage'),camera:strokeOwner.camera,canvas:strokeOwner.canvas});const last=samples.at(-1),feedback=strokeOwner.structureInputFeedback.start({clientX:last[0],clientY:last[1]},strokeOwner.webGpuWorld.client);binding.sync();return pickReadyTerrainStroke({client:binding.client,samples:coordinates,minSequence,isCurrent:current,signal}).then(result=>{if(!Array.isArray(result.points)||result.points.length<2){feedback?.cancel();return result.points;}Object.defineProperty(result.points,'structureFeedback',{value:feedback,configurable:true});Object.defineProperty(result.points,'structureContextCurrent',{value:current});return result.points;},error=>{feedback?.cancel();throw error;});};strokeOwner.wallDrawing.onResolveError=failure=>{if(strokeOwner===world)error(failure.message==='Stale WebGPU pick'?'La cámara o el terreno cambiaron; vuelve a trazar la muralla.':failure.message);};
       world.controls.enabled=true;revealWorkerHud();loadingDiorama?.dispose();loadingDiorama=null;loadingAudio?.dispose();loadingAudio=null;clearInterval(loadingDiagnostic);loadingDiagnostic=null;loadingTransfers?.dispose();loadingTransfers=null;document.querySelector('#stage').classList.remove('world-loading','world-revealing');document.querySelector('#stage').setAttribute('aria-busy','false');
-      for(const button of document.querySelectorAll('#actions button'))if(button.dataset.menu!=='grow'&&button.dataset.menu!=='home'&&button.dataset.menu!=='build'&&!(button.dataset.menu==='magic'&&world.authoritativeGuardianPlacement))button.disabled=true;
-      const grow=document.querySelector('[data-menu="grow"]');grow.onclick=()=>{if(world)toolPanel('plant');};if(world.authoritativeGuardianPlacement){const magic=document.querySelector('[data-menu="magic"]');magic.onclick=()=>{const owner=world,version=++cropSelectionGeneration;magic.disabled=true;owner.webGpuWorld.client.prepareGuardian().then(()=>{if(owner===world&&magic.isConnected){magic.disabled=false;if(version===cropSelectionGeneration)toolPanel('spell');}},failure=>{if(owner===world&&magic.isConnected){magic.disabled=false;if(version===cropSelectionGeneration)error(failure.message);}});};}
-      screen='game';{const owner=world;juice=new GameJuice(document.querySelector('#stage'),owner.actorAudio??state,owner,{allowResult:()=>surfaces.active==='result'&&!guardian?.voice?.active&&!confirmedUiState()?.tutorial?.reading,priority:()=>!!surfaces.active||!!guardian?.voice?.active||!!tutorial?.presentation({record:false})||!!document.hidden,surface:(x,z)=>workerPresentationGround(owner,x,z)});}screenWakeLock.setActive(true);bind('pause',pauseDialog);lastFrame=performance.now();if(world.qaEarlyTutorial){ensureWorkerTutorial();if(import.meta.env.DEV)globalThis.wildGuardiansEarlyGpuSaveTutorialQa=()=>save();}if((world.microeventView??state).microevents?.ticket){const owner=world;createWorkerMicroeventEconomy(owner.workerRuntime,{pendingTicket:(owner.microeventView??state).microevents.ticket}).ready.catch(failure=>{if(owner===world)error(failure.message);});}installMicroevents();confirmedAutosave(world,state).request();if(import.meta.env.DEV)globalThis.wildGuardiansGuardianOriginQa=async targetId=>{const owner=world,ownerState=state,view=owner?.webGpuWorld,runtime=owner?.workerRuntime;if(!owner?.workerGpuOnly||!view||!runtime||typeof targetId!=='string')throw Error('Guardian origin QA unavailable');view.sync();const pose=JSON.stringify(webGpuCameraPose(owner.camera,owner.controls)),context=await view.client.guardianContextForQa();if(!context||owner!==world||ownerState!==state||pose!==JSON.stringify(webGpuCameraPose(owner.camera,owner.controls)))throw Error('Guardian view incomplete or changed');const result=await runtime.submit({kind:'qaGuardianOrigin',targetId,...context,exclusions:owner.guardianScreenExclusions?.()??[]});if(owner!==world||ownerState!==state||pose!==JSON.stringify(webGpuCameraPose(owner.camera,owner.controls)))throw Error('Guardian view changed');if(result.rejection)throw Error(result.rejection);return result.value;};if(import.meta.env.DEV)globalThis.wildGuardiansEarlyGpuQa=async()=>({backend:world?.webGpuWorld?.client.status().backend??null,renderer:await world.webGpuWorld.client.inspect(),plants:state.plants.length,workers:state.workers.length,pauses:[...state.pauses],centers:state.structures.filter(s=>s.kind==='center').length,walls:state.structures.filter(s=>s.kind==='wall').length,elapsed:state.elapsed,events:state.events.slice(-5),tool:tool?.kind??null,pending:world.provisionalCrops.entries.size});updateUI(true);if(authorityReplacement&&state.pauses.includes('menu'))pauseDialog({pauseAlreadyConfirmed:true});if(!campaignCinema?.active)audio.gameplay(confirmedUiState().day).catch(()=>{});return;
+      screen='game';{const owner=world;juice=new GameJuice(document.querySelector('#stage'),owner.actorAudio??state,owner,{allowResult:()=>surfaces.active==='result'&&!guardian?.voice?.active&&!confirmedUiState()?.tutorial?.reading,priority:()=>!!surfaces.active||!!guardian?.voice?.active||!!tutorial?.presentation({record:false})||!!document.hidden,surface:(x,z)=>workerPresentationGround(owner,x,z)});}screenWakeLock.setActive(true);lastFrame=performance.now();if(world.qaEarlyTutorial){ensureWorkerTutorial();if(import.meta.env.DEV)globalThis.wildGuardiansEarlyGpuSaveTutorialQa=()=>save();}if((world.microeventView??state).microevents?.ticket){const owner=world;createWorkerMicroeventEconomy(owner.workerRuntime,{pendingTicket:(owner.microeventView??state).microevents.ticket}).ready.catch(failure=>{if(owner===world)error(failure.message);});}installMicroevents();confirmedAutosave(world,state).request();if(import.meta.env.DEV)globalThis.wildGuardiansGuardianOriginQa=async targetId=>{const owner=world,ownerState=state,view=owner?.webGpuWorld,runtime=owner?.workerRuntime;if(!owner?.workerGpuOnly||!view||!runtime||typeof targetId!=='string')throw Error('Guardian origin QA unavailable');view.sync();const pose=JSON.stringify(webGpuCameraPose(owner.camera,owner.controls)),context=await view.client.guardianContextForQa();if(!context||owner!==world||ownerState!==state||pose!==JSON.stringify(webGpuCameraPose(owner.camera,owner.controls)))throw Error('Guardian view incomplete or changed');const result=await runtime.submit({kind:'qaGuardianOrigin',targetId,...context,exclusions:owner.guardianScreenExclusions?.()??[]});if(owner!==world||ownerState!==state||pose!==JSON.stringify(webGpuCameraPose(owner.camera,owner.controls)))throw Error('Guardian view changed');if(result.rejection)throw Error(result.rejection);return result.value;};if(import.meta.env.DEV)globalThis.wildGuardiansEarlyGpuQa=async()=>({backend:world?.webGpuWorld?.client.status().backend??null,renderer:await world.webGpuWorld.client.inspect(),plants:state.plants.length,workers:state.workers.length,pauses:[...state.pauses],centers:state.structures.filter(s=>s.kind==='center').length,walls:state.structures.filter(s=>s.kind==='wall').length,elapsed:state.elapsed,events:state.events.slice(-5),tool:tool?.kind??null,pending:world.provisionalCrops.entries.size});updateUI(true);if(authorityReplacement&&state.pauses.includes('menu'))pauseDialog({pauseAlreadyConfirmed:true});if(!campaignCinema?.active)audio.gameplay(confirmedUiState().day).catch(()=>{});return;
     }
     await world.load(state,nav,payload,{spatialSession,farVegetation:(spatialSession&&new URLSearchParams(world.visualSearch).get('spatialFar')!=='1')||settings.farVegetation===false?false:farVegetationProfile({quality:settings.quality,biome:nav.config.biome},farGroundReviewOverrides(nav.config.biome,world.visualSearch)),loadingProgress});assertLoading();
     const planner=createEventDrivenTaskPlanner(spatialSession);
@@ -821,22 +760,22 @@ async function startGame(loaded=null,{slotId,preview,authorityReplacement=false}
     await world.loadReady(prepareInitialFarWorld(world,{afterRender:()=>{assertLoading();loadingDiorama.render(0,loadingProgress.value);}}));assertLoading();
     await loadingDiorama.freezeForCinematic();assertLoading();
     progressQa?.cameraPose('before-cinematic',world);
-    loadingCinema=new LoadingCinematic(world,loadingDiorama,{reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches,autoStart:false,onSky:()=>{loadingOverlay?.dispose();loadingOverlay=null;},onHandoff:()=>loadingAudio?.dispose()});
+    loadingCinema=new LoadingCinematic(world,loadingDiorama,{reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches,autoStart:false,onSky:()=>{revealWorkerHud();},onHandoff:()=>loadingAudio?.dispose()});
     await loadingCinema.prepare({afterRender:()=>{assertLoading();loadingDiorama.render(0,loadingProgress.value);}});assertLoading();
     loadingProgress.update('visible-ready');loadingDiorama.loadingReady=true;loadingDiorama.stopPlanting();loadingDiorama.render(0,1,{ready:true});
     if(!loadingDiorama.plants.mature)await new Promise((resolve,reject)=>{loadingMature={resolve,reject};});assertLoading();loadingProgress.confirmReady();
     loadingCinema.start();await loadingCinema.finished;assertLoading();progressQa?.cameraPose('cinematic-completed',world);loadingCinema=null;loadingDiorama.dispose();loadingDiorama=null;loadingAudio?.dispose();loadingAudio=null;world.loadingActorQueue?.dispose();progressQa?.lifecycle('app-cinematic-restored-before-controls');progressQa?.close(loadingProgress,loadingTransfers);loadingTransfers.dispose();loadingTransfers=null;world.onLoadingSpan=null;world.onLoadingActorQueue=null;world.onLoadingGpuDraw=null;world.controls.enabled=true;clearInterval(loadingDiagnostic);loadingDiagnostic=null;
 
-    world.render(0);world.retainStreamingPrograms();loadingOverlay?.dispose();loadingOverlay=null;document.querySelector('#stage').classList.remove('world-loading');document.querySelector('#stage').setAttribute('aria-busy','false');tutorial=new TutorialController(state,tutorialProfile,{onError:e=>error('No se ha podido guardar la memoria del tutorial: '+e.message),isNarrating:id=>guardian?.voice?.active&&guardian?.key?.startsWith(id+':')});if(import.meta.env.DEV&&new URLSearchParams(location.search).has('qa-worker-game')){await installWorkerGame(world,state,nav);assertLoading();}screen='game';juice=new GameJuice(document.querySelector('#stage'),state,world,{allowResult:()=>surfaces.active==='result'&&!guardian?.voice?.active&&!state?.tutorial?.reading,priority:()=>!!surfaces.active||!!guardian?.voice?.active||!!tutorial?.presentation({record:false})||!!document.hidden});screenWakeLock.setActive(true);bind('pause',pauseDialog);lastFrame=performance.now();ensureWorkerTutorial();updateUI(true);save();if(!campaignCinema?.active)audio.gameplay(state.day).catch(()=>{});installMicroevents();
+    world.render(0);world.retainStreamingPrograms();revealWorkerHud();document.querySelector('#stage').classList.remove('world-loading');document.querySelector('#stage').setAttribute('aria-busy','false');tutorial=new TutorialController(state,tutorialProfile,{onError:e=>error('No se ha podido guardar la memoria del tutorial: '+e.message),isNarrating:id=>guardian?.voice?.active&&guardian?.key?.startsWith(id+':')});if(import.meta.env.DEV&&new URLSearchParams(location.search).has('qa-worker-game')){await installWorkerGame(world,state,nav);assertLoading();}screen='game';juice=new GameJuice(document.querySelector('#stage'),state,world,{allowResult:()=>surfaces.active==='result'&&!guardian?.voice?.active&&!state?.tutorial?.reading,priority:()=>!!surfaces.active||!!guardian?.voice?.active||!!tutorial?.presentation({record:false})||!!document.hidden});screenWakeLock.setActive(true);lastFrame=performance.now();ensureWorkerTutorial();updateUI(true);save();if(!campaignCinema?.active)audio.gameplay(state.day).catch(()=>{});installMicroevents();
   } catch(e){if(loadingToken===loadingGeneration){loadingProgress?.fail(e);state=null;clearWorld();releasePreparedLoading();menu();error(e.message,{loadingFailure:true});}}finally{if(loadingToken===loadingGeneration){starting=false;const stats=document.querySelector('#stats');if(stats)stats.textContent='';}}
 }
 function guidedHudAction(action,open){
-  const guided=!!hudHand&&hudHand.visible&&hudHand.selector===`[data-menu="${action}"]`;
+  const guided=!!hudHand&&hudHand.visible&&hudHand.target===action;
   open();
   if(surfaces.active==='panel')uiAudio.guidedTouch(action,{guided});
 }
 function onPick({entityId,point,hitPoint,guardianContext=null,gestureSeconds=null,structureFeedback=null}) {
-  if(!state||screen!=='game')return;
+  if(!state||screen!=='game'||['modal','result'].includes(surfaces.active)||wildHud?.screen==='failure')return;
   safe(()=>{
     const confirmed=confirmedUiState();
     if(confirmed.pauses.includes('hiring')){if(surfaces.active!=='hiring')hiringDialog();return;}
@@ -885,7 +824,9 @@ function onPick({entityId,point,hitPoint,guardianContext=null,gestureSeconds=nul
     } else {closeSurface();selection=entityId;}
   });
 }
-function hideHudPanel({silent=false}={}){document.querySelector('#panel').replaceChildren();if(surfaces.active==='panel'){surfaces.close();uiAudio.close({silent});}}
+function hideHudPanel({silent=false}={}){
+ if(surfaces.active==='panel'){wildHud.close();surfaces.close();uiAudio.close({silent});}
+}
 function buildWallStroke(points){
   if(confirmedUiState().pauses.includes('hiring')||tool?.kind!=='wall'||tool.gate){points.structureFeedback?.cancel();return;}
   if(world.workerRuntime){
@@ -897,42 +838,79 @@ function buildWallStroke(points){
   if(Game.buildWallChain(state,commandId(),tool.material,points,nav,{maxPieces})===false){uiAudio.error({force:true});return;}
   toolSession.used(performance.now()/1000);world.clearWallPreview();world.syncResidentProps();save();
 }
+function hudAction(id){
+ if(id==='menu')return pauseDialog();
+ if(id==='energy')return toggleAwakening();
+ if(id==='home')return world.focusFarm();
+ if(id==='build')return guidedHudAction(id,buildPanel);
+ if(id==='grow')return guidedHudAction(id,()=>toolPanel('plant'));
+ if(id!=='magic'||preparingMagic)return;
+ if(!world.workerGpuOnly)return toolPanel('spell');
+ if(!world.authoritativeGuardianPlacement)return;
+ const owner=world,version=++cropSelectionGeneration;
+ preparingMagic=true;
+ return owner.webGpuWorld.client.prepareGuardian().then(()=>{
+  if(owner===world&&version===cropSelectionGeneration)toolPanel('spell');
+ },failure=>{
+  if(owner===world&&version===cropSelectionGeneration)error(failure.message);
+ }).finally(()=>{if(owner===world){preparingMagic=false;updateUI(true);}});
+}
+function selectConstruction(choice){
+ const owner=world;
+ let version;
+ selectToolWithPreparation({
+  select(){armTool(choice);version=cropSelectionGeneration;hideHudPanel();updateUI(true);},
+  prepare:!owner.workerGpuOnly?null:()=>{
+   const client=owner.webGpuWorld.client;
+   return choice.kind==='plant'?client.prepareCropSpecies(choice.species):
+    client.prepareStructure(choice.kind,choice.material??owner.confirmedHud?.construction?.culture??state.culture);
+  },
+  isCurrent:()=>owner===world&&version===cropSelectionGeneration,
+  onError:failure=>error(failure.message)
+ });
+}
+const panelRules=()=>world?.workerGpuOnly?world.confirmedHud?.rules??confirmedUiState():state;
 function toolPanel(type) {
-  if(confirmedUiState().pauses.includes('hiring'))return;
-  cancelTool();
-  world.clearWallPreview();
-  let content='';
-  const price=value=>`<span class="price"><img src="${ASSETS.coin.src}" alt="">${value}</span>`;
-  if(type==='plant')content=`<div class="card-grid crop-grid">${B.crops.slice().sort((a,b)=>a.plant_cost-b.plant_cost).map(c=>`<button class="choice-card" data-crop="${c.id}" ${!permission(confirmedUiState(),'plant')||numberOf(confirmedUiState().ledger.balance)<c.plant_cost?'disabled':''}><img class="card-image" src="${thumbnails[c.id]}" alt=""><strong>${c.name}</strong>${price(c.plant_cost)}</button>`).join('')}</div><p class="panel-note">Elige una semilla y toca un espacio libre.</p>`;
-  if(type==='wall')content=`<div class="card-grid">${B.walls.map(w=>`<button class="choice-card" data-wall="${w.id}" ${!permission(confirmedUiState(),'wall')||numberOf(confirmedUiState().ledger.balance)<w.cost+HIRING_RESERVE?'disabled':''}><img class="card-image" src="${ASSETS.event8.src}" alt=""><strong>${w.name}</strong><span class="detail">${w.hp} PV</span>${price(w.cost)}</button>`).join('')}</div><label class="panel-note"><input id="gate" type="checkbox"> Colocar una puerta individual</label><p class="panel-note">Arrastra sobre el suelo para trazar una muralla. Se construye al soltar, reservando 30 monedas para contratar. Un recinto cerrado incluye su puerta sin recargo.</p>`;
-  if(type==='spell')content=spellCardsMarkup(confirmedUiState(),spellSVG);
-  showHudPanel({plant:'Cultivar',wall:'Defensas',spell:'Magias del Espíritu'}[type],content);
-  document.querySelectorAll('[data-crop]').forEach(el=>el.onclick=()=>{const owner=world,choice={kind:'plant',species:el.dataset.crop};let version;selectToolWithPreparation({select(){armTool(choice);version=cropSelectionGeneration;hideHudPanel();updateUI(true);},prepare:owner?.workerGpuOnly?()=>owner.webGpuWorld.client.prepareCropSpecies(choice.species):null,isCurrent:()=>owner===world&&version===cropSelectionGeneration,onError:failure=>error(failure.message)});});
-  document.querySelectorAll('[data-wall]').forEach(el=>el.onclick=()=>{const owner=world,choice={kind:'wall',material:el.dataset.wall,gate:document.querySelector('#gate').checked};let version;selectToolWithPreparation({select(){armTool(choice);version=cropSelectionGeneration;hideHudPanel();updateUI(true);},prepare:owner?.workerGpuOnly?()=>owner.webGpuWorld.client.prepareStructure('wall',choice.material):null,isCurrent:()=>owner===world&&version===cropSelectionGeneration,onError:failure=>error(failure.message)});});
-  document.querySelectorAll('[data-spell]').forEach(el=>{const contact=bindMagicSelectionContact(el);el.onclick=e=>{if(el.disabled)return;const seconds=contact();manualMagicActivity.selected(confirmedUiState().day,el.dataset.spell,e.isTrusted&&e.detail>0?seconds:null);armTool({kind:'spell',spell:el.dataset.spell});hideHudPanel({silent:true});uiAudio.selectSpell(el.dataset.spell);updateUI(true);};});
+ if(confirmedUiState().pauses.includes('hiring'))return;
+ cancelTool();world.clearWallPreview();
+ let gate=false;
+ const title={plant:'Cultivar',wall:'Defensas',spell:'Magias del Espíritu'}[type];
+ showHudPanel(type,title,()=>{
+  const rules=panelRules(),coins=numberOf(confirmedUiState().ledger.balance);
+  if(type==='plant')return {
+   cards:B.crops.slice().sort((a,b)=>a.plant_cost-b.plant_cost).map(c=>({
+    id:'crop-'+c.id,image:thumbnails[c.id],label:c.name,detail:c.plant_cost+' monedas',
+    disabled:!permission(rules,'plant')||coins<c.plant_cost+HIRING_RESERVE,
+    action:()=>selectConstruction({kind:'plant',species:c.id})
+   })),
+   body:'Elige una semilla y toca un espacio libre.'
+  };
+  if(type==='wall')return {
+   cards:B.walls.map(w=>({
+    id:'wall-'+w.id,label:w.name,image:'event8',detail:w.hp+' PV · '+w.cost+' monedas',
+    disabled:!buildPermissions(rules,coins).material(w),
+    action:()=>selectConstruction({kind:'wall',material:w.id,gate})
+   })),
+   buttons:[{id:'gate',label:'Colocar una puerta individual',chosen:gate,detail:gate?'Sí':'No',action:()=>{gate=!gate;}}],
+   body:'Arrastra sobre el suelo para trazar una muralla. Se construye al soltar, reservando 30 monedas para contratar. Un recinto cerrado incluye su puerta sin recargo.'
+  };
+  return spellPanel(rules,(spell,seconds)=>{
+   manualMagicActivity.selected(confirmedUiState().day,spell,seconds);
+   armTool({kind:'spell',spell});hideHudPanel({silent:true});uiAudio.selectSpell(spell);
+  });
+ });
 }
-function showHudPanel(title,body){
- if(!openSurface('panel',title))return false;
- const host=document.querySelector('#panel');host.className='native-panel-host';host.innerHTML=`<section class="panel" role="dialog" aria-label="${esc(title)}"><canvas class="frame-canvas" aria-hidden="true"></canvas><header class="panel-head"><h2 class="panel-title">${esc(title)}</h2><button class="close-panel" id="close-hud-panel" aria-label="Cerrar">×</button></header><div class="panel-body">${body}</div></section>`;
- bind('close-hud-panel',()=>{closeSurface();});
- paintPanelFrame(host,document.querySelector('#stage'),'No se ha podido cargar el marco del menú.');
-}
-function paintPanelFrame(host,stage,message){
- const panel=host.firstElementChild;
- const current=()=>host.isConnected&&host.firstElementChild===panel;
- if(frameImages){framePaint(host,layoutHud(stage),frameImages);return;}
- loadFrameImages().then(images=>{frameImages=images;if(current())framePaint(host,layoutHud(stage),images);}).catch(()=>{if(current())error(message);});
+function showHudPanel(id,title,model){
+ if(openSurface('panel',title))wildHud.show(id,sheet(()=>({title,close:closeSurface,...model()})));
 }
 function openSurface(kind,key=kind){
   if(confirmedUiState().pauses.includes('hiring')&&!['hiring','result'].includes(kind))return false;
   if(!surfaces.open(kind,{mandatory:kind==='hiring',force:kind==='result'}))return false;
   if(tool?.kind==='awakening')cancelTool();
   dialogVoice.stop();
-  setTutorialInteraction(false);if(!(kind==='panel'&&['basic.center','basic.plant','magic.growth','magic.multiply'].includes(confirmedUiState().tutorial.reading)))guardian?.hide({immediate:true,interrupt:true});
-  if(kind!=='context'){selection=null;document.querySelector('#context').replaceChildren();}
-  if(kind!=='panel')document.querySelector('#panel').replaceChildren();
-  if(kind!=='modal'&&kind!=='hiring'&&kind!=='result')document.querySelector('#modal').replaceChildren();
-  document.querySelector('#stage').classList.remove('hiring-open');
+  if(!(kind==='panel'&&['basic.center','basic.plant','magic.growth','magic.multiply'].includes(confirmedUiState().tutorial.reading)))guardian?.hide({immediate:true,interrupt:true});
+  if(kind!=='context')selection=null;
+  commandFeedback='';
   if(kind!=='modal')changeSimulationPause(false,'menu',{sound:true});
   uiAudio.surface(kind,key);return true;
 }
@@ -944,9 +922,8 @@ function closeSurface(){
   cropSelectionGeneration++;dialogVoice.stop();
   if(surfaces.mandatory&&confirmedUiState().pauses.includes('hiring'))return;
   const kind=surfaces.close({resolved:!confirmedUiState().pauses.includes('hiring')});uiAudio.close();
-  document.querySelector('#panel').replaceChildren();document.querySelector('#context').replaceChildren();document.querySelector('#modal').replaceChildren();
-  document.querySelector('#stage').classList.remove('hiring-open');selection=null;
-  if(kind==='modal'){changeSimulationPause(false,'menu',{sound:true});pauseFocus.restore();}
+  wildHud.close();selection=null;
+  if(kind==='modal')changeSimulationPause(false,'menu',{sound:true});
   if(pendingVillage)cancelVillagePreview();
 }
 let cropSelectionGeneration=0;
@@ -971,7 +948,7 @@ function startDueCinematic(){
   if(runtime?.status().visualDispatchBlocked)return true;
   microevents?.cancel('cinematic');guardian?.hide({immediate:true,interrupt:true});dialogVoice.stop();
   if(audio.musicGain)audio.musicGain.gain.value=0;
-  const owner=new cinemaPlayer({host:document.body,voiceVolume:()=>settings.sfx,pencilBackend:ownerWorld?.workerGpuOnly?'webgpu-worker':'webgl',onError:failure=>error((moneyLocale().startsWith('es')?'No se pudo reproducir la cinemática: ':'Could not play cinematic: ')+failure.message),onClosed:()=>{if(campaignCinema!==owner||world!==ownerWorld||state!==ownerState)return;campaignCinema=null;audio.volume();updateUI(true);},onComplete:()=>{
+  const owner=new cinemaPlayer({host:document.body,voiceVolume:()=>settings.sfx,onError:failure=>error((moneyLocale().startsWith('es')?'No se pudo reproducir la cinemática: ':'Could not play cinematic: ')+failure.message),onClosed:()=>{if(campaignCinema!==owner||world!==ownerWorld||state!==ownerState)return;campaignCinema=null;audio.volume();updateUI(true);},onComplete:()=>{
     if(campaignCinema!==owner)return;
     const complete=async()=>{if(runtime){const result=await runtime.submit({kind:'cinematicFinish',act});if(result.rejection)throw Error(result.rejection);}else finishCinematicAct(ownerState,act);if(campaignCinema!==owner||world!==ownerWorld||state!==ownerState)return;try{await save();}catch(failure){if(world===ownerWorld&&state===ownerState)error(failure.message);}};
     return complete();
@@ -991,63 +968,59 @@ function openInitialHiringWhenReady(){
 function renderConfirmedNotices(activeTutorial,now){
   const noticeState=world?.workerGpuOnly?world.confirmedHud?.notices??state:state,stage=document.querySelector('#stage');
   if(commandFeedback&&tutorialCoversNotice(noticeState,{text:commandFeedback},activeTutorial))commandFeedback='';
-  eventCards??=new EventCards(document.querySelector('#notices'),ASSETS);
-  const tutorialBubble=stage.querySelector('#guardian-root[aria-hidden="false"] .bubble');
+  eventCards??=new EventCards(stage,ASSETS,{
+   onDismiss(id){noticeLifetime.dismiss(id);updateUI(true);},
+   onVisit(id){
+    const view=world?.workerGpuOnly?world.confirmedHud?.notices??state:state;
+    if(view!==state){const target=confirmedNoticeFocus(view,id);if(target)world.focus(target);return;}
+    const message=view.messages.find(m=>m.id===id);if(!message)return;
+    const target=[...view.plants,...view.structures,...view.workers,...(view.raid?.animals??[])].find(e=>e.id===message.target);
+    if(target??message.location)world.focus(target??message.location);
+   }
+  });
+  const tutorialBubble=wildHud.rect('guardian-message');
   const allowAwakeningUrgent=stage.classList.contains('portrait')&&!!tutorialBubble&&!surfaces.active&&!document.hidden&&tool?.kind!=='awakening'&&
-    tutorialBubble.getBoundingClientRect().top-(wildHud?.noticeTop()??document.querySelector('#notices').getBoundingClientRect().top)>=150;
-  stage.classList.toggle('awakening-urgent-over-tutorial',allowAwakeningUrgent);
+    tutorialBubble.top-wildHud.noticeTop()>=150;
   eventCards.render(noticeLifetime.visible(noticeState,now/1000,activeTutorial,{tutorialVisible:(guardian?.lifecycle?.phase??'closed')!=='closed'||!!surfaces.active||document.hidden||tool?.kind==='awakening',maxVisible:stage.classList.contains('short')?2:3,allowAwakeningUrgent}),noticeLifetime,now/1000,{compactUrgent:allowAwakeningUrgent});
-  if(wildHud&&eventCards.cards.size)wildHud.invalidate();
-  document.querySelectorAll('[data-dismiss-notice]').forEach(el=>el.onclick=()=>{noticeLifetime.dismiss(el.dataset.dismissNotice);updateUI(true);});
-  document.querySelectorAll('[data-notice]').forEach(el=>el.onclick=()=>{if(noticeState!==state){const target=confirmedNoticeFocus(noticeState,el.dataset.notice);if(target)world.focus(target);return;}const message=state.messages.find(m=>m.id===el.dataset.notice);if(!message)return;const target=[...state.plants,...state.structures,...state.workers,...(state.raid?.animals??[])].find(e=>e.id===message.target);if(target??message.location)world.focus(target??message.location);});
 }
-function renderResultAvailability(){
-  renderSharedResultAvailability({state:confirmedUiState(),surfaces,stage:document.querySelector('#stage'),document,openResult:resultDialog,runSafe:safe});
+function renderGameHud(hud,rules){
+ const view=confirmedUiState();
+ const reopen=renderResultAvailability({state:view,surfaces,openResult:resultDialog});
+ wildHud.update({
+  day:hud.day,clock:Game.clockLabel(hud),money:localMoney(hud.balance??hud.ledger.balance),
+  noMagic:preparingMagic||world.workerGpuOnly&&!world.authoritativeGuardianPlacement,
+  energy:awakeningHudState(rules,{selecting:tool?.kind==='awakening',blocked:!!surfaces.active||world.workerGpuOnly&&!world.authoritativeGuardianPlacement}),
+  reopen,waiting:!world.workerGpuOnly&&!world.actorsReady(),hasNotices:!!eventCards?.cards.size
+ });
 }
 function updateUI(force=false) {
   if(world?.hudOnlyConfirmed)confirmedUiState();
   if(screen!=='game'||!state)return;
-  const resumeButton=document.getElementById('resume');
-  if(resumeButton){
-    const disabled=menuResumeFenced();
-    if(resumeButton.disabled!==disabled)resumeButton.disabled=disabled;
-  }
-  if(document.getElementById('authority-failure-dialog')?.open||campaignCinema||startDueCinematic())return;
-  if(world?.workerGpuOnly){const now=performance.now(),hud=world.confirmedHud??{time:state.time,day:state.day,completedNights:state.completedNights,balance:state.ledger.balance},hudState=hud.rules??state;openInitialHiringWhenReady();if(!hudState.pauses.includes('hiring'))surfaces.deferred.delete('hiring');if(hudState.pauses.includes('hiring')&&surfaces.shouldOpen('hiring',{mandatory:true}))hiringDialog();world.wallDrawing.setEnabled(tool?.kind==='wall'&&!tool.gate&&permission(hudState,'wall'));if(!force&&now-lastUI<200)return;lastUI=now;if(tool?.kind==='awakening'&&(hudState.awakenings?.progress??0)<100)cancelTool();if(tool&&(['plant','center','wall'].includes(tool.kind)||tool.kind==='spell'&&tool.spell!=='shield')&&toolSession.expired(now/1000,tool.kind==='wall'&&world.wallDrawing.active))cancelTool();awakeningHud?.render(hudState,{selecting:tool?.kind==='awakening',blocked:!!surfaces.active||!world.authoritativeGuardianPlacement});refreshSpellCards(document,hudState);refreshCommandFeedback();renderHudCounters(document,{clock:Game.clockLabel(hud),money:localMoney(hud.balance),day:hud.day,completedNights:hud.completedNights});manualMagicActivity.update(world.actorAudio??state);const balance=numberOf(hud.balance);if(balance>lastBudgetBalance&&balance>BUDGET_WARNING_THRESHOLD)reserveWarningShown=false;if(balance<=BUDGET_WARNING_THRESHOLD&&lastBudgetBalance>BUDGET_WARNING_THRESHOLD&&!reserveWarningShown){reserveWarningShown=true;budgetWarningUntil=now+18000;}lastBudgetBalance=balance;refreshBuildPermissions(document,hudState);contextPanel();const activeTutorial=world.qaEarlyTutorial?narrator():null;renderConfirmedNotices(activeTutorial,now);renderResultAvailability();refreshCommandFeedback();return;}
+  if(!wildHud||wildHud.screen==='failure'||campaignCinema||startDueCinematic())return;
+  if(world?.workerGpuOnly){const now=performance.now(),hud=world.confirmedHud??{time:state.time,day:state.day,completedNights:state.completedNights,balance:state.ledger.balance},hudState=hud.rules??state;openInitialHiringWhenReady();if(!hudState.pauses.includes('hiring'))surfaces.deferred.delete('hiring');if(hudState.pauses.includes('hiring')&&surfaces.shouldOpen('hiring',{mandatory:true}))hiringDialog();world.wallDrawing.setEnabled(tool?.kind==='wall'&&!tool.gate&&permission(hudState,'wall'));if(!force&&now-lastUI<200)return;lastUI=now;if(tool?.kind==='awakening'&&(hudState.awakenings?.progress??0)<100)cancelTool();if(tool&&(['plant','center','wall'].includes(tool.kind)||tool.kind==='spell'&&tool.spell!=='shield')&&toolSession.expired(now/1000,tool.kind==='wall'&&world.wallDrawing.active))cancelTool();manualMagicActivity.update(world.actorAudio??state);const balance=numberOf(hud.balance);if(balance>lastBudgetBalance&&balance>BUDGET_WARNING_THRESHOLD)reserveWarningShown=false;if(balance<=BUDGET_WARNING_THRESHOLD&&lastBudgetBalance>BUDGET_WARNING_THRESHOLD&&!reserveWarningShown){reserveWarningShown=true;budgetWarningUntil=now+18000;}lastBudgetBalance=balance;contextPanel();const activeTutorial=world.qaEarlyTutorial?narrator():null;renderConfirmedNotices(activeTutorial,now);renderGameHud(hud,hudState);refreshCommandFeedback();return;}
   const now=performance.now();if(!force&&now-lastUI<200)return;lastUI=now;
   if(tool?.kind==='awakening'&&(state.awakenings?.progress??0)<100)cancelTool();
   syncAwakeningPresentation();
-  awakeningHud?.render(state,{selecting:world.awakeningSelecting,blocked:!!surfaces.active});
   manualMagicActivity.update(state);
   if(tool&&(['plant','center','wall'].includes(tool.kind)||tool.kind==='spell'&&tool.spell!=='shield')&&toolSession.expired(now/1000,tool.kind==='wall'&&world.wallDrawing.active))cancelTool();
   openInitialHiringWhenReady();
   const balance=numberOf(state.ledger.balance);if(balance>lastBudgetBalance&&balance>BUDGET_WARNING_THRESHOLD)reserveWarningShown=false;if(balance<=BUDGET_WARNING_THRESHOLD&&lastBudgetBalance>BUDGET_WARNING_THRESHOLD&&!reserveWarningShown){reserveWarningShown=true;budgetWarningUntil=now+18000;}lastBudgetBalance=balance;
   world.wallDrawing.setEnabled(tool?.kind==='wall'&&!tool.gate&&permission(state,'wall'));
-  refreshBuildPermissions(document,state);refreshSpellCards(document,state);
-  if(guidanceQa){const stats=document.querySelector('#stats');stats.setAttribute('data-no-i18n','');stats.hidden=true;stats.textContent=JSON.stringify({step:state.tutorial.step,reading:state.tutorial.reading,guides:state.tutorial.guideAfterAuto,pauses:state.pauses,tool:tool?.kind,worldTool:world.tutorialToolKind,handsEnabled:world.tutorialHandsEnabled,worldHand:{visible:world.hands?.mesh.visible,textures:world.hands?.textures.size,...world.hands?.hints.getState()},hudHand:{hidden:!hudHand?.visible,loaded:!!guardian?.mesh?.model,selector:hudHand?.selector},voice:guardian?.voice?.status,camera:world.camera.position.toArray(),day:state.day,time:state.time,money:numberOf(state.ledger.balance),crates:state.crates.map(c=>({id:c.id,sourcePlantId:c.sourcePlantId,carrierId:c.carrierId,delivered:c.delivered,x:c.x,z:c.z})),raid:state.raid?{id:state.raid.id,animals:state.raid.animals.map(a=>({id:a.id,species:a.species,status:a.status,x:a.x,z:a.z}))}:null,plants:state.plants.map(p=>({id:p.id,growth:p.growth,water:p.water,alive:p.alive})),workers:state.workers.map(w=>({id:w.id,status:w.status,taskId:w.taskId,x:w.x,z:w.z}))});}
+  if(guidanceQa){const stats=document.querySelector('#stats');stats.setAttribute('data-no-i18n','');stats.hidden=true;stats.textContent=JSON.stringify({step:state.tutorial.step,reading:state.tutorial.reading,guides:state.tutorial.guideAfterAuto,pauses:state.pauses,tool:tool?.kind,worldTool:world.tutorialToolKind,handsEnabled:world.tutorialHandsEnabled,worldHand:{visible:world.hands?.mesh.visible,textures:world.hands?.textures.size,...world.hands?.hints.getState()},hudHand:{hidden:!hudHand?.visible,loaded:!!guardian?.mesh?.model,selector:hudHand?.target},voice:guardian?.voice?.status,camera:world.camera.position.toArray(),day:state.day,time:state.time,money:numberOf(state.ledger.balance),crates:state.crates.map(c=>({id:c.id,sourcePlantId:c.sourcePlantId,carrierId:c.carrierId,delivered:c.delivered,x:c.x,z:c.z})),raid:state.raid?{id:state.raid.id,animals:state.raid.animals.map(a=>({id:a.id,species:a.species,status:a.status,x:a.x,z:a.z}))}:null,plants:state.plants.map(p=>({id:p.id,growth:p.growth,water:p.water,alive:p.alive})),workers:state.workers.map(w=>({id:w.id,status:w.status,taskId:w.taskId,x:w.x,z:w.z}))});}
   const stage=document.querySelector('#stage'),size=`${stage.clientWidth}:${stage.clientHeight}`;
-  if(size!==hudSize){hudSize=size;const dims=layoutHud(stage);if(frameImages&&document.querySelector('#hiring-dialog'))framePaint(document.querySelector('#modal'),dims,frameImages);}
-  renderHudCounters(document,{clock:Game.clockLabel(state),money:localMoney(state.ledger.balance),day:state.day,completedNights:state.completedNights});
-  const toolbar=document.querySelector('#toolbar');
-  if(!toolbar.children.length||force) {
-    toolbar.innerHTML=`${button('center-action','⌂ Centro · 800')}${button('plant-action','✿ Cultivos')}${button('wall-action','▥ Defensas')}${button('spell-action','✧ Magias')}${button('focus-action','◎ Centro de trabajo')}${state.postgame?button('village-action','⌂ Nuevo poblado'):''}`;
-    bind('center-action',()=>{armTool({kind:'center'});hideHudPanel();});bind('plant-action',()=>toolPanel('plant'));bind('wall-action',()=>toolPanel('wall'));bind('spell-action',()=>toolPanel('spell'));bind('focus-action',()=>world.focusFarm());
-    bind('village-action',villageCulturePanel);
-  }
-  document.querySelector('#center-action').disabled=!permission(state,'center');document.querySelector('#plant-action').disabled=!permission(state,'plant');document.querySelector('#wall-action').disabled=!permission(state,'wall');document.querySelector('#spell-action').disabled=!permission(state,'shield');
-  if(surfaces.active==='panel'&&!document.querySelector('#panel').children.length)surfaces.active=null;
+  if(size!==hudSize){hudSize=size;layoutHud(stage);}
   contextPanel();const activeTutorial=narrator();
   renderConfirmedNotices(activeTutorial,now);
   if(!state.pauses.includes('hiring'))surfaces.deferred.delete('hiring');
   if(state.pauses.includes('hiring')&&surfaces.shouldOpen('hiring',{mandatory:true}))hiringDialog();
-  renderResultAvailability();
+  renderGameHud(state,state);
   refreshCommandFeedback();
 }
 function refreshCommandFeedback(){
   const selecting=tool?.kind==='awakening',draft=selecting&&tool.targetId?(world?.workerGpuOnly?tool.confirmedDraft??null:Game.previewBlessing(state,tool.targetId)):null;
   const label=selecting?(draft?.valid?(draft.kind==='plant'?'Bendecir planta · fuente permanente':'Bendecir muralla · protección permanente'):'Selecciona una planta o muralla'):null;
   const message=draft&&!draft.valid?draft.reason:commandFeedback||(draft?.valid?awakeningSelectionCopy(draft.kind):selecting?'Toca una planta o muralla. Cancelar conserva la carga.':'');
-  renderCommandFeedback(document,{label,message,
+  wildHud?.feedback({label,message,
     confirmation:draft?{label:'Bendecir',disabled:!draft.valid||!permission(world?.workerGpuOnly?world.confirmedHud?.rules??state:state,'awakening')||!!world?.pendingAwakening,onConfirm:()=>safe(confirmAwakening)}:null,
     onCancel:()=>{cancelTool();updateUI(true);},onDismiss:()=>{commandFeedback='';updateUI(true);}});
 }
@@ -1056,11 +1029,15 @@ function awakeningSelectionCopy(kind){return kind==='plant'?
   'Muralla: −25 % de daño propio y −10 % en secciones contiguas.';}
 
 function buildPanel(){
-  if(confirmedUiState().pauses.includes('hiring'))return;
+ if(confirmedUiState().pauses.includes('hiring'))return;
  cancelTool();
- showHudPanel('Construir',`<div class="card-grid two"><button class="choice-card" id="native-center"><img class="card-image" src="${ASSETS.home_icon.src}" alt=""><strong>Centro de trabajo</strong><span class="price">800 monedas</span></button><button class="choice-card" id="native-wall"><img class="card-image" src="${ASSETS.event8.src}" alt=""><strong>Murallas</strong></button></div><div class="menu-list">${confirmedUiState().postgame?button('native-village','Fundar poblado','wood-button'):''}</div>`);
- bind('native-center',()=>{const owner=world;let version;selectToolWithPreparation({select(){armTool({kind:'center'});version=cropSelectionGeneration;hideHudPanel();},prepare:owner?.workerGpuOnly?()=>owner.webGpuWorld.client.prepareStructure('center',owner.confirmedHud?.construction?.culture??state.culture):null,isCurrent:()=>owner===world&&version===cropSelectionGeneration,onError:failure=>error(failure.message)});});bind('native-wall',()=>toolPanel('wall'));bind('native-village',villageCulturePanel);bind('native-close',()=>document.querySelector('#panel').innerHTML='');
- document.querySelector('#native-center').disabled=!permission(confirmedUiState(),'center');document.querySelector('#native-wall').disabled=!permission(confirmedUiState(),'wall');
+ showHudPanel('build','Construir',()=>({
+  cards:[
+   {id:'native-center',label:'Centro de trabajo',detail:B.work_center.cost+' monedas',image:'home_icon',disabled:!buildPermissions(panelRules()).center||numberOf(confirmedUiState().ledger.balance)<B.work_center.cost+HIRING_RESERVE,action:()=>selectConstruction({kind:'center'})},
+   {id:'native-wall',label:'Murallas',image:'event8',disabled:!buildPermissions(panelRules()).wall,action:()=>toolPanel('wall')}
+  ],
+  buttons:confirmedUiState().postgame?[{id:'native-village',label:'Fundar poblado',action:villageCulturePanel}]:[]
+ }));
 }
 function cancelVillagePreview(){if(pendingVillage?.feedbackId)world?.structureInputFeedback?.remove(pendingVillage.feedbackId,world?.webGpuWorld?.client);world?.clearVillagePreview();pendingVillage=null;if(tool?.kind==='village')tool=null;hideHudPanel();}
 async function villageCulturePanel() {
@@ -1069,8 +1046,24 @@ async function villageCulturePanel() {
 }
 function villageConfirmPanel() {
   if(confirmedUiState().pauses.includes('hiring'))return;
-  const p=pendingVillage,unavailable=!!world.workerRuntime&&!(world.workerGpuOnly||import.meta.env.DEV&&new URLSearchParams(location.search).has('qa-worker-village'));showHudPanel('Fundar poblado',`<div><p>${p.pending?'Comprobando ubicación…':p.valid?'Ubicación válida':'Ubicación inválida: '+esc(p.reason)}</p><p>${formatWholeCoins(p.cost,moneyLocale())} monedas. Toca otra posición para recolocar.</p>${unavailable?'<p>La fundación aún no está disponible en esta partida experimental.</p>':''}${button('found-village','Confirmar poblado')}${button('cancel-village','Cancelar')}</div>`);document.querySelector('#found-village').disabled=unavailable||!p.valid||!permission(world?.workerGpuOnly?world.confirmedHud?.rules??state:state,'village');
-  let submitting=false;bind('found-village',async()=>{if(submitting)return;submitting=true;const button=document.querySelector('#found-village');if(button)button.disabled=true;try{const owner=world,ownerState=state,payload=villageCatalog.find(v=>v.id===(p.culture==='saheliana'?'saheliano':p.culture));if(owner.workerRuntime){if(!owner.workerGpuOnly&&(!import.meta.env.DEV||!new URLSearchParams(location.search).has('qa-worker-village')))throw Error('La fundación de poblados aún no está disponible en el modo experimental Worker.');ensureWorkerSave(owner,ownerState);const result=await owner.workerRuntime.submit({kind:'foundVillage',id:commandId(),culture:p.culture,x:p.x,z:p.z,payload});if(owner!==world||ownerState!==state)return;if(result.rejection)throw Error(result.rejection);if(!result.value)return;if(pendingVillage===p){const founded=result.events?.find(event=>event.type==='VillageFounded');if(owner.workerGpuOnly&&founded?.targetId)owner.webGpuWorld?.client.confirmVillagePreview(founded.targetId);else owner.clearVillagePreview();pendingVillage=null;tool=null;hideHudPanel();}owner.syncResidentProps();await owner.workerSave();if(owner===world&&ownerState===state)updateUI(true);return;}Game.foundVillage(ownerState,commandId(),p.culture,p.x,p.z,payload,nav);owner.clearVillagePreview();pendingVillage=null;tool=null;hideHudPanel();await save();owner.syncResidentProps();}finally{submitting=false;if(button?.isConnected)button.disabled=unavailable||!p.valid||!permission(confirmedUiState(),'village');}});bind('cancel-village',cancelVillagePreview);
+  const p=pendingVillage;
+  const unavailable=!!world.workerRuntime&&!(world.workerGpuOnly||import.meta.env.DEV&&new URLSearchParams(location.search).has('qa-worker-village'));
+  let submitting=false;
+  async function found(){
+   if(submitting||p!==pendingVillage)return;
+   submitting=true;
+   try{const owner=world,ownerState=state,payload=villageCatalog.find(v=>v.id===(p.culture==='saheliana'?'saheliano':p.culture));if(owner.workerRuntime){if(!owner.workerGpuOnly&&(!import.meta.env.DEV||!new URLSearchParams(location.search).has('qa-worker-village')))throw Error('La fundación de poblados aún no está disponible en el modo experimental Worker.');ensureWorkerSave(owner,ownerState);const result=await owner.workerRuntime.submit({kind:'foundVillage',id:commandId(),culture:p.culture,x:p.x,z:p.z,payload});if(owner!==world||ownerState!==state)return;if(result.rejection)throw Error(result.rejection);if(!result.value)return;if(pendingVillage===p){const founded=result.events?.find(event=>event.type==='VillageFounded');if(owner.workerGpuOnly&&founded?.targetId)owner.webGpuWorld?.client.confirmVillagePreview(founded.targetId);else owner.clearVillagePreview();pendingVillage=null;tool=null;hideHudPanel();}owner.syncResidentProps();await owner.workerSave();if(owner===world&&ownerState===state)updateUI(true);return;}Game.foundVillage(ownerState,commandId(),p.culture,p.x,p.z,payload,nav);owner.clearVillagePreview();pendingVillage=null;tool=null;hideHudPanel();await save();owner.syncResidentProps();}
+   finally{submitting=false;wildHud?.invalidate();}
+  }
+  showHudPanel('village','Fundar poblado',()=>({
+   side:true,body:[p.pending?'Comprobando ubicación…':p.valid?'Ubicación válida':'Ubicación inválida: '+p.reason,
+    formatWholeCoins(p.cost,moneyLocale())+' monedas. Toca otra posición para recolocar.',
+    unavailable?'La fundación aún no está disponible en esta partida experimental.':''].join(' '),
+   buttons:[
+    {id:'found-village',label:'Confirmar poblado',disabled:submitting||unavailable||!p.valid||!permission(panelRules(),'village'),action:found},
+    {id:'cancel-village',label:'Cancelar',action:cancelVillagePreview}
+   ]
+  }));
 }
 function repairStructure(targetId,{persist=false}={}){
   const owner=world,ownerState=state,runtime=owner.workerRuntime;if(!runtime){const value=Game.requestRepair(state,commandId(),targetId);if(persist)save();return value;}
@@ -1082,22 +1075,25 @@ function removeSelectedWall(targetId){
   ensureWorkerSave(owner,ownerState);
   return owner.workerRuntime.submit({kind:'removeWall',id:commandId(),targetId}).then(async result=>{if(owner!==world||ownerState!==state)return;if(result.rejection)throw Error(result.rejection);if(result.value){if(selection===targetId)selection=null;await owner.workerSave();}if(owner===world&&ownerState===state)updateUI(true);});
 }
-function contextPanel() {
-  const view=world?.workerGpuOnly?world.actorAudio??state:state,el=document.querySelector('#context');if(!view.structures.some(s=>s.id===selection)){selection=null;el.replaceChildren();if(surfaces.active==='context'){surfaces.active=null;uiAudio.close({silent:true});}return;}if(surfaces.active!=='context')openSurface('context');const scroll=el.querySelector('.context')?.scrollTop??0;const p=view.plants.find(p=>p.id===selection&&p.alive),structure=view.structures.find(s=>s.id===selection);
-  const key=JSON.stringify(p?[p.id,Math.floor(p.growth/cropSpec(p.species).growth_seconds*100),p.water.map(w=>w.status),p.harvestRequested,p.centerId,permission(view,'harvest')]:structure?[structure.id,structure.hp,structure.status,permission(view,'wall')]:null);if(el.dataset.key===key&&el.children.length)return;el.dataset.key=key;
-  if(p) {selection=null;el.replaceChildren();return;  } else if(structure) {
-    el.innerHTML=`<div class="context"><h3>${structure.kind==='center'?'Centro de trabajo':structure.gate?'Puerta':'Defensa'}</h3><p>${structure.status==='ruined'?'Ruinas':`${structure.hp}/${structure.maxHp} PV`}</p>${structure.hp<structure.maxHp?button('repair-action','Solicitar reparación'):''}${structure.kind==='wall'?button('remove-wall',structure.status==='ruined'?'Retirar escombros':'Eliminar muralla · +'+localMoney(Game.wallRefund(structure))+' monedas'):''}${button('close-context','Cerrar','ghost')}</div>`;bind('repair-action',()=>repairStructure(structure.id));
-    bind('remove-wall',()=>removeSelectedWall(structure.id));if(document.querySelector('#remove-wall'))document.querySelector('#remove-wall').disabled=!permission(view,'wall');
-  } else el.innerHTML='';if(el.querySelector('.context'))el.querySelector('.context').scrollTop=scroll;bind('close-context',closeSurface);
-}
-function setTutorialInteraction(blocking){
-  if(blocking&&!tutorialInert){
-    tutorialFocus=document.activeElement;tutorialInert=new Map();
-    for(const child of document.querySelector('#stage')?.children??[])if(child.id!=='narrator'){tutorialInert.set(child,child.inert);child.inert=true;}
-  }else if(!blocking&&tutorialInert){
-    for(const [child,inert] of tutorialInert)child.inert=inert;tutorialInert=null;
-    if(tutorialFocus?.isConnected&&!tutorialFocus.closest('#narrator'))tutorialFocus.focus({preventScroll:true});tutorialFocus=null;
-  }
+function contextPanel(){
+ const current=()=>confirmedUiState().structures.find(s=>s.id===selection);
+ if(!selection||!current()){
+  selection=null;
+  if(surfaces.active==='context'){wildHud.close();surfaces.active=null;uiAudio.close({silent:true});}
+  return;
+ }
+ if(surfaces.active==='context'||!openSurface('context'))return;
+ wildHud.show('context',sheet(()=>{
+  const structure=current();if(!structure)return {title:'',close:closeSurface};
+  const {id,kind,hp,maxHp,gate,status}=structure,ruined=status==='ruined',buttons=[];
+  if(hp<maxHp)buttons.push({id:'repair-action',label:'Solicitar reparación',action:()=>repairStructure(id)});
+  if(kind==='wall')buttons.push({
+   id:'remove-wall',label:ruined?'Retirar escombros':'Eliminar muralla · +'+localMoney(Game.wallRefund(structure))+' monedas',
+   disabled:!permission(panelRules(),'wall'),action:()=>removeSelectedWall(id)
+  });
+  return {title:kind==='center'?'Centro de trabajo':gate?'Puerta':'Defensa',side:true,
+   body:ruined?'Ruinas':hp+'/'+maxHp+' PV',buttons,close:closeSurface};
+ }));
 }
 const budgetWarningVisible=()=>performance.now()<budgetWarningUntil&&(!tutorialMessageShownToday(world?.workerGpuOnly?world.actorAudio??state:state,'budget.reserve')||guardian?.key?.startsWith('budget.reserve:'))||guardian?.key?.startsWith('budget.reserve:')&&guardian.voice?.active;
 function refreshTutorialGuidance(){
@@ -1105,7 +1101,7 @@ function refreshTutorialGuidance(){
   const view=world?.workerGpuOnly?world.actorAudio??state:state,warning=budgetWarningVisible(),message=tutorial?.presentation({record:false});
   const guidePanel=surfaces.active==='panel'&&['basic.center','basic.plant'].includes(view.tutorial.reading);
   const guideAllowed=(!surfaces.active||guidePanel)&&!warning&&!view.pauses.some(p=>['menu','hiring','hidden','context-lost'].includes(p));
-  hudHand??=new TutorialHudGuide(document.querySelector('#stage'));hudHand.show(guideAllowed?(guidePanel?(view.tutorial.reading==='basic.center'?'#native-center':'[data-crop]'):tutorialHudHandTarget(world?.workerGpuOnly?world.actorAudio??state:state,message,tool?.kind,tool?.spell)):null);
+  hudHand??=new TutorialHudGuide(document.querySelector('#stage'));hudHand.show(guideAllowed?(guidePanel?(view.tutorial.reading==='basic.center'?'native-center':'crop'):tutorialHudHandTarget(world?.workerGpuOnly?world.actorAudio??state:state,message,tool?.kind,tool?.spell)):null);
   const guidedStep=['magic.growth','magic.multiply'].includes(message?.id)||message?.id==='basic.'+view.tutorial.step||view.tutorial.guideAfterAuto?.includes('basic.'+view.tutorial.step);
   world.tutorialToolKind=tool?.kind??null;world.tutorialSpellKind=tool?.spell??null;world.tutorialHandsEnabled=guideAllowed&&guidedStep;
   guardian?.setGuide(hudHand.rect);
@@ -1130,13 +1126,13 @@ function refreshTutorialGuidance(){
   }
 }
 function ensureGuardianView() {
-  const el=document.querySelector('#narrator');guardian??=new NativeGuardian(el,e=>error(e.message),phase=>audio.guardianPhase(phase),new SpiritVoice({url:assetUrl,volume:()=>settings.sfx}));
+  const el=document.querySelector('#stage');guardian??=new NativeGuardian(el,e=>error(e.message),phase=>audio.guardianPhase(phase),new SpiritVoice({url:assetUrl,volume:()=>settings.sfx}));
   return guardian;
 }
 function updateTutorialUnlessMenu(){if(!(tutorial?.worker===true&&confirmedUiState().pauses.includes('menu')))tutorial?.update();}
 function narrator() {
   ensureGuardianView();
-  updateTutorialUnlessMenu();const view=world?.workerGpuOnly?world.actorAudio??state:state,warning=budgetWarningVisible();const message=surfaces.active&&!(surfaces.active==='panel'&&['basic.center','basic.plant','magic.growth','magic.multiply'].includes(view.tutorial.reading))?null:warning?{id:'budget.reserve',gesture:'warning',text:RESERVE_MESSAGE,blocking:false}:tutorial?.presentation();setTutorialInteraction(false);
+  updateTutorialUnlessMenu();const view=world?.workerGpuOnly?world.actorAudio??state:state,warning=budgetWarningVisible();const message=surfaces.active&&!(surfaces.active==='panel'&&['basic.center','basic.plant','magic.growth','magic.multiply'].includes(view.tutorial.reading))?null:warning?{id:'budget.reserve',gesture:'warning',text:RESERVE_MESSAGE,blocking:false}:tutorial?.presentation();
   refreshTutorialGuidance();
   if(!message){guardian.hide({immediate:view.pauses.some(p=>['menu','hiring','hidden','context-lost'].includes(p))});return null;}
   if(!world.workerRuntime)recordTutorialMessageToday(state,message.id);
@@ -1150,86 +1146,120 @@ function hiringDialog(centerId=null) {
   const additional=centerId!==null,view=()=>world?.workerGpuOnly?world.actorAudio??state:state,hiring=world?.workerGpuOnly?world.confirmedHud?.hiring:null;
   if(!openSurface(additional?'modal':'hiring',additional?'additional-hiring':undefined))return;
   if(additional)changeSimulationPause(true,'menu');
-  const selection=additional?{}:{...(hiring?.selection??state.hiringSelection)},modal=document.querySelector('#modal');
-  modal.innerHTML=`<div class="overlay native-hiring" id="hiring-dialog">${hiringMarkup({day:view().day,clock:Game.clockLabel(view()),hiring:{hasPrevious:view().day>1,draft:NPC_TYPES.map(p=>selection[p.id]??0)}})}</div>`;
-  const agricultural=hiring?hiring.agriculturalNotice:agriculturalDawnMessage(state);
-  if(agricultural&&!additional){const announcement=document.createElement('p');announcement.className='hiring-intro';announcement.id='hiringAgriculturalNotice';announcement.role='status';announcement.textContent=agricultural;document.querySelector('#hiringIntro').before(announcement);}
-  const stage=document.querySelector('#stage');stage.classList.add('hiring-open');
-  if(additional){
-    document.querySelector('#hiringTitle').textContent='Ampliar el equipo';
-    document.querySelector('.panel-subtitle').textContent='Jornada en curso';
-    document.querySelector('#hiringIntro').textContent='Contrata más personas para este centro. Pagas solo la parte de su jornada que queda, redondeada hacia arriba.';
-    const close=document.createElement('button');close.id='close-additional-hiring';close.textContent='Cerrar';document.querySelector('.hiring-footer').append(close);close.onclick=closeSurface;
-    const center=view().structures.find(s=>s.id===centerId);if(center.hp<center.maxHp){const repair=document.createElement('button');repair.textContent='Solicitar reparación';document.querySelector('.hiring-footer').append(repair);repair.onclick=()=>safe(()=>{closeSurface();return repairStructure(centerId,{persist:true});});}
-    for(const [i,p] of NPC_TYPES.entries()){
-      const card=document.querySelector(`[data-crew-card="${i}"]`),shift=card.querySelector('.hire-shift span');shift.textContent=Game.clockLabel(view())+'–'+shift.textContent.split('–')[1];
-      if(view().time>=PROFILES.find(profile=>profile.id===p.id).end){const input=document.querySelector(`#crewCount${i}`);input.disabled=true;document.querySelectorAll(`[data-crew-step="${i}"]`).forEach(button=>button.disabled=true);}
-    }
-  }
-  const refresh=()=>{
-    for(const [i,p] of NPC_TYPES.entries())selection[p.id]=Number(document.querySelector(`#crewCount${i}`).value);
-    if(!additional&&!world.workerRuntime)state.hiringSelection={...selection};
-    try {const available=numberOf(view().ledger.balance),{cost,canConfirm,message}=hiringConfirmation(selection,available,additional?{time:view().time}:{});document.querySelector('#hireAvailable').textContent=localMoney(view().ledger.balance);document.querySelector('#hireCost').textContent=cost.toLocaleString(window.WildGuardiansLanguage?.locale()??'en-US');document.querySelector('#hireBalance').textContent=(available-cost).toLocaleString(window.WildGuardiansLanguage?.locale()??'en-US');document.querySelector('#hireConfirm').disabled=!canConfirm;document.querySelector('#hireBudgetMessage').textContent=message;}
-    catch(e){document.querySelector('#hireConfirm').disabled=true;document.querySelector('#hireBudgetMessage').textContent=e.message;}
-  };
-  document.querySelectorAll('[data-crew-step]').forEach(el=>el.onclick=()=>{const input=document.querySelector(`#crewCount${el.dataset.crewStep}`);input.value=Math.max(0,Number(input.value)+Number(el.dataset.delta));refresh();});document.querySelectorAll('[data-crew-count]').forEach(el=>el.oninput=refresh);
-  document.querySelector('[data-hire="clear"]').onclick=()=>{document.querySelectorAll('[data-crew-count]').forEach(el=>el.value=0);refresh();};
-  bind('hireConfirm',()=>{if(!hiringConfirmation(selection,numberOf(view().ledger.balance),additional?{time:view().time}:{}).canConfirm)return;
-    const owner=world,ownerState=state,runtime=owner.workerRuntime;if(!runtime){additional?Game.hireAdditional(state,commandId(),selection,centerId):Game.hire(state,commandId(),selection);closeSurface();save();audio.gameplay(view().day).catch(()=>{});return;}
-    ensureWorkerSave(owner,ownerState);
-    const button=document.querySelector('#hireConfirm');button.disabled=true;const command={kind:additional?'hireAdditional':'hire',id:commandId(),selection:{...selection},...(additional?{centerId}:{})};
-    return owner.workerRuntime.submit(command).then(async result=>{if(owner!==world||ownerState!==state)return;if(result.rejection)throw Error(result.rejection);if(result.value===false){refresh();return;}closeSurface();await owner.workerSave();if(owner===world&&ownerState===state){audio.gameplay(view().day).catch(()=>{});updateUI(true);}}).catch(failure=>{if(owner===world&&ownerState===state&&button.isConnected)refresh();throw failure;});
-  });refresh();
-  paintPanelFrame(modal,stage,'No se ha podido cargar el marco de contratación.');
+  const selection=additional?{}:{...(hiring?.selection??state.hiringSelection)};
+  const center=additional?view().structures.find(s=>s.id===centerId):null;
+  const owner=world,ownerState=state,runtime=owner.workerRuntime,hud=wildHud;
+  const active=()=>owner===world&&ownerState===state&&hud===wildHud;
+  hud.show(additional?'additional':'hiring',hiringSheet({
+   day:view().day,clock:Game.clockLabel(view()),time:view().time,additional,selection,
+   available:numberOf(view().ledger.balance),agricultural:hiring?hiring.agriculturalNotice:agriculturalDawnMessage(state),
+   close:closeSurface,repair:center&&center.hp<center.maxHp?()=>repairStructure(centerId,{persist:true}):null,
+   refresh(){
+    if(!active())return;
+    if(!additional&&!runtime)state.hiringSelection={...selection};
+    hud.invalidate();
+   },
+   async confirm(draft){
+    if(!active())return;
+    if(runtime){
+     ensureWorkerSave(owner,ownerState);
+     const command={kind:additional?'hireAdditional':'hire',id:commandId(),selection:draft,...(additional?{centerId}:{})};
+     const result=await runtime.submit(command);
+     if(!active())return;
+     if(result.rejection)throw Error(result.rejection);
+     if(result.value===false)return;
+    }else if(additional)Game.hireAdditional(state,commandId(),draft,centerId);
+    else Game.hire(state,commandId(),draft);
+    closeSurface();
+    await save();
+    if(active()){audio.gameplay(view().day).catch(()=>{});updateUI(true);}
+   }
+  }),true);
+
 }
 window.addEventListener('resize',()=>{if(screen==='game')layoutHud(document.querySelector('#stage'));});
 function pauseDialog({pauseAlreadyConfirmed=false}={}) {
   if(!openSurface('modal','pause'))return;
-  pauseFocus.capture();
-  if(!pauseAlreadyConfirmed)changeSimulationPause(true,'menu',{sound:true});document.querySelector('#modal').innerHTML=`<div class="overlay"><section class="dialog" role="dialog" aria-modal="true"><h2>Un respiro</h2><p>El tiempo se detiene mientras escuchas al poblado.</p><div class="menu-actions">${button('resume','Volver a la finca')}${button('save','Guardar partida')}${button('game-settings','Ajustes')}${button('exit','Guardar y volver al menú')}</div></section></div>`;
-  bind('resume',closeSurface);bind('save',()=>save({confirm:true}));bind('game-settings',()=>settingsDialog(true));bind('exit',menu);pauseFocus.focus();
+  if(!pauseAlreadyConfirmed)changeSimulationPause(true,'menu',{sound:true});
+  wildHud.show('pause',sheet(()=>({
+   title:'Un respiro',body:'El tiempo se detiene mientras escuchas al poblado.',
+   buttons:[
+    {id:'resume',label:'Volver a la finca',action:closeSurface,disabled:menuResumeFenced(),primary:true},
+    {id:'save',label:'Guardar partida',action:()=>save({confirm:true})},
+    {id:'game-settings',label:'Ajustes',action:settingsDialog},
+    {id:'exit',label:'Guardar y volver al menú',action:()=>menu()}
+   ]
+  })),true,'resume');
 }
-function settingsDialog(inGame=false) {
-  const html=`<div class="overlay"><section class="dialog" role="dialog" aria-modal="true"><h2>A tu ritmo</h2><label class="settings-row">Idioma<select data-language-select id="game-language"><option value="en">English</option><option value="es">Español</option></select></label><label class="settings-row">Sonidos<input id="sfx-volume" type="range" min="0" max="1" step=".05" value="${settings.sfx}"></label><label class="settings-row">Música<input id="music-volume" type="range" min="0" max="1" step=".05" value="${settings.music}"></label><label class="settings-row">Microeventos<select id="microevent-frequency">${[['off','Desactivados'],['low','Baja'],['adaptive','Adaptativa'],['high','Alta']].map(([id,label])=>`<option value="${id}" ${settings.microevents===id?'selected':''}>${label}</option>`).join('')}</select></label><label class="settings-row">Calidad<select id="quality">${[['muy_baja','Muy baja'],['baja','Baja'],['media','Media'],['alta','Alta']].map(([id,label])=>`<option value="${id}" ${settings.quality===id?'selected':''}>${label}</option>`).join('')}</select></label><label class="settings-row">Resolución del mundo<select id="world-resolution">${WORLD_RESOLUTIONS.map(([id,label])=>`<option value="${id}" ${settings.resolution===id?'selected':''}>${label}</option>`).join('')}</select></label><p>Reduce la nitidez del mundo 3D; el HUD conserva su resolución.</p><div class="dialog-actions">${button('close-settings','Volver')}</div></section></div>`;
-  if(inGame){if(!openSurface('modal','settings'))return;document.querySelector('#modal').innerHTML=html;}else {const el=document.createElement('div');el.id='settings-overlay';el.innerHTML=html;app.append(el);}
-  document.querySelector('#game-language').value=window.WildGuardiansLanguage.getLanguage();
-  for(const id of ['sfx-volume','music-volume','quality','world-resolution','microevent-frequency'])document.getElementById(id).oninput=()=>{settings.microevents=document.querySelector('#microevent-frequency').value;installMicroevents();settings.sfx=Number(document.querySelector('#sfx-volume').value);settings.music=Number(document.querySelector('#music-volume').value);const previous=settings.quality;settings.quality=document.querySelector('#quality').value;settings.resolution=worldResolution(document.querySelector('#world-resolution').value);if(world)applyWorldResolution(world,settings.resolution);localStorage.setItem('wild-guardians:settings',JSON.stringify(settings));audio.volume();guardian?.voice?.refreshVolume();dialogVoice.refreshVolume();if(world&&previous!==settings.quality){world.qualitySetting(settings.quality);if(!world.workerGpuOnly)world.syncChunks();}};
-  bind('close-settings',()=>inGame?pauseDialog():document.querySelector('#settings-overlay').remove());if(inGame)pauseFocus.focus();
+function applyOption(key,value){
+ const previous=settings[key];settings[key]=value;
+ if(key==='microevents')installMicroevents();
+ if(key==='resolution')applyWorldResolution(world,worldResolution(value));
+ if(key==='quality'&&previous!==value){world.qualitySetting(value);if(!world.workerGpuOnly)world.syncChunks();}
+ localStorage.setItem('wild-guardians:settings',JSON.stringify(settings));
+ audio.volume();guardian?.voice?.refreshVolume();dialogVoice.refreshVolume();
 }
-function resultDialog() {
-  openSurface('result');
-  const won=confirmedUiState().result==='victory';changeSimulationPause(true,'result');document.querySelector('#modal').innerHTML=`<div class="overlay"><section class="dialog" id="result-dialog" role="dialog" aria-modal="true"><div class="eyebrow">El Espíritu</div><h2>${won?'La tierra respira libre':'Otra semilla, otro comienzo'}</h2><p>${won?'Resististe cien noches. La oscuridad ya no muerde: puedes seguir cultivando y fundar nuevos poblados en paz.':esc(guardianCopy((world?.workerGpuOnly?world.confirmedHud?.notices?.messages??state.messages:state.messages).at(-1)?.text??'Faltan recursos para alimentar otro mañana.'))}</p><div class="dialog-actions">${button('close-result','Cerrar','ghost')}${button('result-menu','Volver al menú')}${won?button('continue','Seguir en este mundo'):button('retry','Nueva partida')}</div></section></div>`;
-  narrateResultDialog();
-  bind('close-result',closeSurface);bind('result-menu',menu);bind('retry',async()=>{if(!await save())return;state=null;clearWorld();newGameScreen();});bind('continue',async()=>{const owner=world,ownerState=state;if(owner?.workerRuntime)await owner.workerRuntime.submit({kind:'continuePostgame'});else{Game.resume(state,'result');Game.continuePostgame(state);}if(owner!==world||ownerState!==state)return;closeSurface();await save();});
+function settingsDialog(){
+ if(!openSurface('modal','settings'))return;
+ const back=()=>pauseDialog({pauseAlreadyConfirmed:true});
+ const language=window.WildGuardiansLanguage;
+ function choice(key,label,options){
+  const index=Math.max(0,options.findIndex(([id])=>id===settings[key]));
+  return {id:key,label,detail:options[index][1],action:()=>applyOption(key,options[(index+1)%options.length][0])};
+ }
+ function volume(key,label){
+  const value=settings[key],adjust=v=>applyOption(key,Math.round(v*20)/20);
+  return {id:key,label,detail:Math.round(100*value)+' %',value,adjust,action:()=>adjust(value>=1?0:value+.1)};
+ }
+ wildHud.show('settings',sheet(()=>({
+  title:'A tu ritmo',buttons:[
+   {id:'language',label:'Idioma',detail:language.getLanguage()==='en'?'English':'Español',action:()=>language.setLanguage(language.getLanguage()==='en'?'es':'en')},
+   volume('sfx','Sonidos'),volume('music','Música'),
+   choice('microevents','Microeventos',[['off','Desactivados'],['low','Baja'],['adaptive','Adaptativa'],['high','Alta']]),
+   choice('quality','Calidad',[['muy_baja','Muy baja'],['baja','Baja'],['media','Media'],['alta','Alta']]),
+   choice('resolution','Resolución del mundo',WORLD_RESOLUTIONS),
+   {id:'close-settings',label:'Volver',action:back,primary:true}
+  ]
+ })),true);
+}
+function resultCopy(){
+ return confirmedUiState().result==='victory'?'Resististe cien noches. La oscuridad ya no muerde: puedes seguir cultivando y fundar nuevos poblados en paz.':
+  guardianCopy((world?.workerGpuOnly?world.confirmedHud?.notices?.messages??state.messages:state.messages).at(-1)?.text??'Faltan recursos para alimentar otro mañana.');
+}
+function resultDialog(){
+ openSurface('result');
+ const won=confirmedUiState().result==='victory';
+ changeSimulationPause(true,'result');
+ async function resume(){
+  const owner=world,ownerState=state;
+  if(owner?.workerRuntime)await owner.workerRuntime.submit({kind:'continuePostgame'});
+  else{Game.resume(state,'result');Game.continuePostgame(state);}
+  if(owner!==world||ownerState!==state)return;
+  closeSurface();await save();
+ }
+ wildHud.show('result',sheet(()=>({
+  title:won?'La tierra respira libre':'Otra semilla, otro comienzo',body:resultCopy(),
+  buttons:[
+   {id:'close-result',label:'Cerrar',action:closeSurface},
+   {id:'result-menu',label:'Volver al menú',action:()=>menu()},
+   won?{id:'continue',label:'Seguir en este mundo',action:resume,primary:true}:
+    {id:'retry',label:'Nueva partida',action:()=>menu({newGame:true}),primary:true}
+  ]
+ })),true);
+ narrateResultDialog();
 }
 function narrateResultDialog(){
-  const paragraph=document.querySelector('#result-dialog p');if(!paragraph)return;
-  const language=window.WildGuardiansLanguage?.getLanguage()??'en';
-  const source=confirmedUiState().result==='victory'?'Resististe cien noches. La oscuridad ya no muerde: puedes seguir cultivando y fundar nuevos poblados en paz.':guardianCopy((world?.workerGpuOnly?world.confirmedHud?.notices?.messages??state.messages:state.messages).at(-1)?.text??'Faltan recursos para alimentar otro mañana.');
-  const rendered=window.WildGuardiansLanguage?.translate(source,language)??source;
-  paragraph.setAttribute('data-no-i18n','');paragraph.textContent=rendered;
-  dialogVoice.play(spiritVoice(rendered,language),()=>safe(()=>{tutorial?.dismiss({automatic:true});closeSurface();save();}));
-}
-function libraryScreen() {
-  clearWorld();screen='library';app.innerHTML=`<main class="screen"><header class="topbar"><div class="brand">Biblioteca</div>${button('back','← Volver','ghost')}</header><h2>Los archivos del poblado</h2><p class="muted">Laboratorios originales aislados de tus partidas. Los recursos se cargan al abrir cada demostración.</p><div class="library-grid">${[['crops','Cultivos','Ocho especies, cinco etapas y transiciones locales.'],['walls','Bastión','Materiales, puertas reforzadas y estados de daño.'],['destruction','Destrucción','Daño normalizado y colapso de los edificios.']].map(([id,title,description])=>`<article class="library-card"><h3>${title}</h3><p class="muted">${description}</p><button data-demo="${id}">Abrir demostración →</button></article>`).join('')}<article class="library-card"><h3>Cinemáticas</h3><p class="muted">Vuelve a ver los actos desbloqueados en tus partidas guardadas.</p>${button('library-cinematics','Volver a ver →')}</article></div><p class="muted">Modelos originales Meshy · Audio original ElevenLabs y paquetes musicales suministrados · Ga Maamli y Banga bajo SIL OFL.</p></main>`;
-  bind('library-cinematics',()=>showCinematicGallery(()=>document.querySelector('#library-cinematics')?.focus()));
-  bind('back',menu);document.querySelectorAll('[data-demo]').forEach(el=>el.onclick=()=>{libraryViewer=new LibraryViewer(app,el.dataset.demo,{onBack:libraryScreen,onMenu:menu});});
+ if(wildHud?.screen!=='result')return;
+ const language=window.WildGuardiansLanguage.getLanguage();
+ const rendered=window.WildGuardiansLanguage.translate(resultCopy(),language);
+ dialogVoice.play(spiritVoice(rendered,language),()=>safe(()=>{tutorial?.dismiss({automatic:true});closeSurface();save();}));
 }
 document.addEventListener('visibilitychange',()=>{world?.webGpuWorld?.client?.setPresentationVisibility?.(document.hidden);if(state){if(document.hidden){changeSimulationPause(true,'hidden');guardian?.hide({immediate:true});dialogVoice.stop();campaignCinema?.voice.pause();audio.suspend();}else {changeSimulationPause(false,'hidden');lastFrame=performance.now();audio.resume();if(campaignCinema?.active)campaignCinema.voice.play().catch(()=>{});else narrateResultDialog();}}});
-document.addEventListener('keydown',e=>{if(surfaces.active==='modal')pauseFocus.trap(e);});
-document.addEventListener('keydown',e=>hudShortcut(e,document,{enabled:screen==='game'&&!!state&&!starting&&!campaignCinema?.active&&!document.getElementById('authority-failure-dialog')?.open&&!tutorial?.presentation({record:false})?.blocking&&!document.querySelector('#modal')?.children.length}));
-document.addEventListener('keydown',e=>{if(leaving)return;if(e.key==='Escape'&&document.getElementById('authority-failure-dialog')?.open){e.preventDefault();return;}if(e.key==='Escape'&&campaignCinema?.active){e.preventDefault();campaignCinema.finish();return;}if(e.key==='Escape'&&state&&screen==='game'&&!starting){if(tutorial?.presentation({record:false})?.blocking){tutorial.dismiss({automatic:true});save();}else if(surfaces.active){closeSurface();}else if(tool){world?.cancelTutorialFocus?.();tool=null;commandFeedback='';hideHudPanel();}else if(confirmedUiState().pauses.includes('menu')){if(!menuResumeFenced()){changeSimulationPause(false,'menu');document.querySelector('#modal').innerHTML='';}}else pauseDialog();updateUI(true);}});
+document.addEventListener('keydown',e=>{if(leaving)return;if(e.key==='Escape'&&wildHud?.screen==='failure'){e.preventDefault();return;}if(e.key==='Escape'&&campaignCinema?.active){e.preventDefault();campaignCinema.finish();return;}if(e.key==='Escape'&&state&&screen==='game'&&!starting){if(tutorial?.presentation({record:false})?.blocking){tutorial.dismiss({automatic:true});save();}else if(wildHud?.screen==='settings')pauseDialog({pauseAlreadyConfirmed:true});else if(surfaces.active){closeSurface();}else if(tool){cancelTool();hideHudPanel();}else if(confirmedUiState().pauses.includes('menu')){if(!menuResumeFenced()){changeSimulationPause(false,'menu');wildHud?.close();}}else pauseDialog();updateUI(true);}});
 document.addEventListener('pointerdown',()=>{if(campaignCinema?.active||wildMenu)return;audio.unlock().then(()=>screen==='loading'?loadingAudio?.start():screen==='menu'?audio.menu():state?audio.gameplay(confirmedUiState().day):null).catch(()=>{});});
 window.addEventListener('pagehide',()=>{guardian?.voice?.dispose();dialogVoice.dispose();});
-window.addEventListener('wild-guardians:language-change',()=>{if(state){dialogVoice.stop();if(guardian){guardian.voice?.stop();guardian.key=null;}updateUI(true);narrateResultDialog();}const draft=document.querySelector('#hireConfirm');if(draft){document.querySelector('#crewCount0').dispatchEvent(new Event('input'));for(const [i,profile] of NPC_TYPES.entries()){const pace=document.querySelector(`[data-crew-card="${i}"] .hire-stats b`);if(pace)pace.textContent='×'+profile.speed.toLocaleString(moneyLocale(),{minimumFractionDigits:2,maximumFractionDigits:2});}}});
+window.addEventListener('wild-guardians:language-change',()=>{if(state){dialogVoice.stop();if(guardian){guardian.voice?.stop();guardian.key=null;}updateUI(true);narrateResultDialog();}});
 window.addEventListener('beforeunload',()=>{screenWakeLock.dispose();if(state)save();});
-function updateRaidLoading(){
-  if(world.actorsReady()){raidLoading?.remove();raidLoading=null;return;}
-  if(raidLoading)return;
-  raidLoading=document.createElement('div');raidLoading.id='raid-loading';raidLoading.setAttribute('role','status');raidLoading.textContent='Cargando…';
-  raidLoading.style.cssText='position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:25;background:#17261eee;color:white;padding:16px;border-radius:12px;pointer-events:none';
-  document.querySelector('#stage').append(raidLoading);
-}
 function frame(now) {
   if(globalFrameSchedulerEnabled())globalFrameScheduler.beginFrame(now);
 
@@ -1250,7 +1280,7 @@ function frame(now) {
     ensureWorkerTutorial();
     const eventIndex=state.events.at(-1)?.id;
 
-    try {if(!campaignCinema?.active){updateTutorialUnlessMenu();if(tutorial?.advance(dt,{visible:!guardian?.voice?.active&&!surfaces.active&&!document.hidden&&!state.pauses.includes('menu')&&now>=budgetWarningUntil}))save();refreshTutorialGuidance();microevents?.beforeSimulation();syncWorkerNightSpeed(world.workerRuntime,!!microevents?.holdsNightSpeed);if(!world.workerRuntime&&world.actorsReady()&&!(import.meta.env.DEV&&new URLSearchParams(location.search).has('qa-microevents-fixture')))Game.advanceReal(state,dt,nav,{nightFastForward:!microevents?.holdsNightSpeed});updateTutorialUnlessMenu();const directEvents=world.workerRuntime?.confirmedEventDelivery&&world.confirmedEventsSeeded;juice?.process(state,directEvents?NO_CONFIRMED_EVENTS:null);if(gameplayGpuQa)gameplayGpuQa.frame(now,world.renderer,()=>world.render(dt));else renderWithOptionalWebGpuPresentation(world,dt,skipLegacyDrawQa);world.webGpuWorld?.sync();updateRaidLoading();updateGameAudio({audio,state,world,nav,emptyEvents:NO_CONFIRMED_EVENTS});updateUI();guardian?.setWorldPresence((world.guardianSummons?.stats.active??0)>0,world.guardianSummons?.guideScreenPosition());guardian?.update();juice?.update(state);}}
+    try {if(!campaignCinema?.active){updateTutorialUnlessMenu();if(tutorial?.advance(dt,{visible:!guardian?.voice?.active&&!surfaces.active&&!document.hidden&&!state.pauses.includes('menu')&&now>=budgetWarningUntil}))save();refreshTutorialGuidance();microevents?.beforeSimulation();syncWorkerNightSpeed(world.workerRuntime,!!microevents?.holdsNightSpeed);if(!world.workerRuntime&&world.actorsReady()&&!(import.meta.env.DEV&&new URLSearchParams(location.search).has('qa-microevents-fixture')))Game.advanceReal(state,dt,nav,{nightFastForward:!microevents?.holdsNightSpeed});updateTutorialUnlessMenu();const directEvents=world.workerRuntime?.confirmedEventDelivery&&world.confirmedEventsSeeded;juice?.process(state,directEvents?NO_CONFIRMED_EVENTS:null);if(gameplayGpuQa)gameplayGpuQa.frame(now,world.renderer,()=>world.render(dt));else renderWithOptionalWebGpuPresentation(world,dt,skipLegacyDrawQa);world.webGpuWorld?.sync();updateGameAudio({audio,state,world,nav,emptyEvents:NO_CONFIRMED_EVENTS});updateUI();guardian?.setWorldPresence((world.guardianSummons?.stats.active??0)>0,world.guardianSummons?.guideScreenPosition());guardian?.update();juice?.update(state);}}
 
     catch(e){const owner=world;runtimeErrorWorld=owner;if(owner.workerRuntime)owner.workerRuntime.submit({kind:'pause',reason:'runtime-error'}).catch(failure=>{if(owner===world)error(failure.message);});else Game.pause(state,'runtime-error');guardian?.hide({immediate:true});dialogVoice.stop();error(e.message);console.error(e);}
     if(!world.workerRuntime?.confirmedEventDelivery&&autosaveEventAfter(state.events,eventIndex))save();

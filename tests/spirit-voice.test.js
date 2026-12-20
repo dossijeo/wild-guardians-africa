@@ -55,10 +55,10 @@ test('actual ended preserves uncompleted center and planting actions, their hand
  const audio=new FakeAudio(),voice=new SpiritVoice({create:()=>audio});
  voice.play(record,()=>tutorial.dismiss({automatic:true}));audio.onended();assert.equal(tutorial.presentation().id,'basic.center');
  voice.play(record,()=>tutorial.dismiss({automatic:true}));audio.onended();assert.equal(state.structures.length,0);assert.equal(state.tutorial.step,'center');assert(state.tutorial.guideAfterAuto.includes('basic.center'));
- assert.equal(tutorial.presentation(),null);assert.equal(tutorialHudHandTarget(state,null),'[data-menu="build"]');assert(syncTutorialActionPause(state,{hudTarget:true}));assert(state.pauses.includes('tutorial-action'));
+ assert.equal(tutorial.presentation(),null);assert.equal(tutorialHudHandTarget(state,null),'build');assert(syncTutorialActionPause(state,{hudTarget:true}));assert(state.pauses.includes('tutorial-action'));
  const nav={placement:()=>({valid:true,suppress:[]}),setState(){},field:{surface:()=>0},path:(_a,b)=>[{x:b.x,z:b.z}]};
  Game.placeStructure(state,'center',{x:10,z:0},nav);tutorial.update();assert.equal(tutorial.presentation().id,'basic.plant');
- voice.play(record,()=>tutorial.dismiss({automatic:true}));audio.onended();assert.equal(state.plants.length,0);assert.equal(state.tutorial.step,'plant');assert(state.tutorial.guideAfterAuto.includes('basic.plant'));assert.equal(tutorialHudHandTarget(state,null),'[data-menu="grow"]');
+ voice.play(record,()=>tutorial.dismiss({automatic:true}));audio.onended();assert.equal(state.plants.length,0);assert.equal(state.tutorial.step,'plant');assert(state.tutorial.guideAfterAuto.includes('basic.plant'));assert.equal(tutorialHudHandTarget(state,null),'grow');
  voice.dispose();
 });
 

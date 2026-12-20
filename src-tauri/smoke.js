@@ -27,15 +27,15 @@
     // readiness or a GPU measurement; do not acquire another WebGL context.
     try {
       const stage = document.querySelector('#stage'), world = document.querySelector('#world');
-      const progress = document.querySelector('.interactive-loading-track');
+      const progress = document.querySelector('#world-loading')?.getAttribute('aria-label')?.match(/^(.*?) (\d+) %\./);
       report.checks.nativeLoadingTrace = window.__wildGuardiansNativeLoadingSnapshot?.() ?? null;
       report.checks.loadingAtFinish = {
         worldWaitMs: worldStartedAt === null ? null : (worldReadyAt ?? performance.now()) - worldStartedAt,
         readyGateReached: worldReadyAt !== null,
-        failure: document.querySelector('.loading-failure')?.textContent ?? null,
+        failure: document.querySelector('#wild-ui[data-focus="dismiss-error"]')?.getAttribute('aria-label') ?? null,
         stageBusy: stage?.getAttribute('aria-busy') ?? null,
-        displayedProgress: progress?.getAttribute('aria-valuenow') ?? null,
-        phaseLabel: document.querySelector('.interactive-loading-title')?.textContent ?? null,
+        displayedProgress: progress?.[2] ?? null,
+        phaseLabel: progress?.[1] ?? null,
         visibility: document.visibilityState, focused: document.hasFocus(),
         canvas: world ? {width: world.width, height: world.height} : null,
         scope: 'Presentation snapshot only; displayed progress and canvas dimensions do not establish world readiness or GPU identity.'
@@ -83,18 +83,18 @@
     });
     const sample=async({resume=true}={})=>{
       const previous=await readSlot();
-      if(!document.querySelector('#save'))document.querySelector('#menuButton').click();
-      const save=document.querySelector('#save');if(!save)throw Error('Pause/save UI missing');save.click();
+      const hud=window.desktopHudQa();
+      await hud.pause();
+      const savedBefore=hud.saved();
+      await hud.activate('pause','save');
       const deadline=performance.now()+20000;let text=await readSlot();
       while(!text||text===previous){if(performance.now()>deadline)throw Error('IndexedDB save did not commit');await wait(50);text=await readSlot();}
       const snapshot=JSON.parse(text);
       report.checks.saveBackend='IndexedDB';
-      // Native acceptance checks the presentation after the real commit, not
-      // just the save button or compilation. This runs only in smoke mode.
-      await until(()=>/Partida guardada|Game saved/.test(document.querySelector('.juice-saved.visible')?.textContent??''));
-      report.checks.manualSaveFeedback='confirmed-after-IndexedDB-commit';
+      const savedAfter=await hud.waitSavedAfter(savedBefore);
+      report.checks.manualSaveFeedback={savedBefore,savedAfter,scope:'Counter incremented after explicit save action; slot bytes changed'};
       if(snapshot.slotId!==fixture.slotId)throw Error('Wrong visibility slot');
-      if(resume)document.querySelector('#resume').click();
+      if(resume)await hud.resume();
       return snapshot;
     };
     if(document.hidden)throw Error('Visibility fixture starts hidden');
@@ -120,7 +120,7 @@
     if(visibleMenu.pauses.includes('hidden')||!visibleMenu.pauses.includes('menu'))throw Error('Native restore released the wrong pause');
     if(JSON.stringify(core(hiddenEnd))!==JSON.stringify(core(visibleMenu)))throw Error('Game advanced behind retained menu');
     report.checks.visibility.phase='resume';
-    document.querySelector('#resume').click();const resumedAt=performance.now();await wait(2000);const resumed=await sample();
+    await window.desktopHudQa().resume();const resumedAt=performance.now();await wait(2000);const resumed=await sample();
     const delta=resumed.elapsed-visibleMenu.elapsed,visibleMs=performance.now()-resumedAt;
     const maxScale=visibleMenu.raid&&resumed.raid&&visibleMenu.raid.id===resumed.raid.id?1:5;
     if(delta<=0||delta>visibleMs/1000*maxScale+.1)throw Error('Visible game failed to resume or caught up hidden time');
@@ -167,8 +167,8 @@
     worldStartedAt = performance.now();
     const worldEnd = worldStartedAt + worldTimeoutMs;
     while (document.querySelector('#stage')?.getAttribute('aria-busy') !== 'false' && performance.now() < worldEnd) {
-      const failure = document.querySelector('.loading-failure');
-      if (failure) throw Error(`Production loading failed: ${failure.textContent.trim()}`);
+      const failure = document.querySelector('#wild-ui[data-focus="dismiss-error"]');
+      if (failure) throw Error(`Production loading failed: ${failure.getAttribute('aria-label')}`);
       await new Promise(resolve => setTimeout(resolve, 100));
     }
     if (document.querySelector('#stage')?.getAttribute('aria-busy') !== 'false') throw Error('Production world did not finish loading');

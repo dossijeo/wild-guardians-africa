@@ -91,8 +91,7 @@ test('failure report observes loading UI without converting it into readiness or
   const elements = {
     '#stage': {getAttribute: () => 'true'},
     '#world': {width: 1024, height: 576, getContext() {throw Error('GPU access forbidden');}},
-    '.interactive-loading-track': {getAttribute: () => '82'},
-    '.interactive-loading-title': {textContent: 'Preparing your world…'}
+    '#world-loading': {getAttribute: name => name === 'aria-label' ? 'Preparing your world… 82 %. Cancel' : null}
   };
   const report = await failedPreflight({query: selector => elements[selector] ?? null, focused: false});
   assert.equal(report.ok, false);
@@ -101,6 +100,7 @@ test('failure report observes loading UI without converting it into readiness or
   assert.equal(observed.worldWaitMs, null, 'preflight is not world initialization time');
   assert.equal(observed.stageBusy, 'true');
   assert.equal(observed.displayedProgress, '82');
+  assert.equal(observed.phaseLabel, 'Preparing your world…');
   assert.equal(observed.focused, false);
   assert.equal(observed.canvas.width, 1024);
   assert.match(observed.scope, /do not establish world readiness/);

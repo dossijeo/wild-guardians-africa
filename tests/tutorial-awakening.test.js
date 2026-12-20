@@ -53,7 +53,7 @@ test('3D Guardian points at the available Awakening button beyond the opening tu
  const {state}=setup();state.day=4;state.tutorial.basicSkipped=true;state.tutorial.step='done';state.tutorial.reading=id;state.awakenings.progress=100;
  // The existing HUD permission requires a live operational center.
  state.structures.push({id:'guide-center',kind:'center',status:'intact'});
- assert.equal(tutorialHudHandTarget(state,{id}),'#awakeningButton');
+ assert.equal(tutorialHudHandTarget(state,{id}),'energy');
  assert.equal(syncTutorialActionPause(state,{hudTarget:true}),false);assert.deepEqual(state.pauses,[]);
  assert.equal(tutorialHudHandTarget(state,{id},'awakening'),null);
  state.awakenings.progress=99;assert.equal(tutorialHudHandTarget(state,{id}),null);

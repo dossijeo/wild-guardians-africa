@@ -1,14 +1,8 @@
-import {BALANCE} from '../simulation/balance.js';
 import {permission} from '../simulation/rules.js';
-import {numberOf} from '../simulation/money.js';
+import {HIRING_RESERVE} from '../simulation/budget.js';
 
-export function refreshBuildPermissions(root,state){
-  for(const [id,action] of [['native-center','center'],['native-wall','wall']]){
-    const button=root.querySelector('#'+id);
-    if(button)button.disabled=!permission(state,action);
-  }
-  for(const button of root.querySelectorAll('[data-wall]')){
-    const spec=BALANCE.walls.find(w=>w.id===button.dataset.wall);
-    button.disabled=!permission(state,'wall')||!spec||numberOf(state.ledger.balance)<spec.cost;
-  }
+export function buildPermissions(state,coins){
+ const wall=permission(state,'wall');
+ return {center:permission(state,'center'),wall,
+  material:spec=>wall&&!!spec&&coins>=spec.cost+HIRING_RESERVE};
 }

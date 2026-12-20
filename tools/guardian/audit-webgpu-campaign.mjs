@@ -1,3 +1,4 @@
+import {installWildCampaignHiring} from './wild-campaign-hiring.mjs';
 import {skipCampaignCinematic} from './campaign-cinematic-input.mjs';
 import {observeMemory} from './webgpu-campaign-memory.mjs';
 import {preview} from 'vite';
@@ -103,8 +104,7 @@ try{
   await route.fulfill({response:await route.fetch(),contentType:'text/javascript',body:path.includes('runtime-host')?instrument(source):path.includes('webgpu-draw-worker')?drawHooks(source):observeGame(source)});
  });
  await page.goto(server.resolvedUrls.local[0],{waitUntil:'domcontentloaded'});
- await page.waitForSelector('#native-menu,#wild-ui[data-screen="home"]',{timeout:60000});
- const menu=page.frameLocator('#native-menu'),wild=await page.locator('#wild-ui').count();
+ await page.waitForSelector('#wild-ui[data-screen="home"]',{timeout:60000});
  const choose=async (screen,focus)=>{
   const canvas=page.locator('#wild-ui[data-screen="'+screen+'"]');
   await canvas.waitFor({timeout:40000});
@@ -119,50 +119,22 @@ try{
    const open=indexedDB.open('wild-guardians-saves',1);
    open.onupgradeneeded=()=>open.result.createObjectStore('slots',{keyPath:'slotId'});
    open.onerror=()=>reject(open.error);
-   open.onsuccess=()=>{
-    const db=open.result,tx=db.transaction('slots','readwrite');
-    tx.objectStore('slots').put({slotId,primary:text});
-    tx.onabort=()=>reject(tx.error);
-    tx.oncomplete=()=>{db.close();resolve();};
-   };
+   open.onsuccess=()=>{const db=open.result,tx=db.transaction('slots','readwrite');tx.objectStore('slots').put({slotId,primary:text});tx.onabort=()=>reject(tx.error);tx.oncomplete=()=>{db.close();resolve();};};
   }),{slotId,text});
-  if(wild){
-   await page.locator('#wild-ui').press('ArrowUp');
-   await choose('home','continue');
-   await choose('continue','load-'+slotId);
-  }else{
-   await menu.locator('#hot-continue').click({timeout:50000});
-   await menu.locator('[data-production-save="'+slotId+'"]').click({timeout:40000});
-  }
- }else if(wild){
+  await page.locator('#wild-ui').press('ArrowUp');
+  await choose('home','continue');
+  await choose('continue','load-'+slotId);
+ }else{
   await choose('home','new');
   await choose('biome');
   await choose('culture');
- }else{
-  await menu.locator('#hot-new').click({timeout:50000});
-  const selector=menu.frameLocator('#panel iframe');
-  await selector.locator('#confirmButton[aria-label]').waitFor({state:'visible',timeout:40000});
-  await selector.locator('#confirmButton').press('Enter');
-  await selector.locator('#app[data-step="culture"] #confirmButton').press('Enter',{timeout:20000});
  }
  console.log('accepted',Date.now());page.on('requestfailed',r=>console.log('FAILED',r.url().slice(-100),r.failure()));
  await page.waitForSelector('#stage[aria-busy="false"] canvas.qa-webgpu-world',{timeout:125000});
  console.log('READY',Date.now());
  const gpu=()=>draw.evaluate(()=>{self.flushFrames?.();return self.framesSeen}).catch(e=>({lost:e.message}));
  console.log('GPU',JSON.stringify(await gpu()));
- await page.evaluate(()=>{
-   const link=self.crewChannel=new BroadcastChannel('hire');
-   link.onmessage=({data})=>{
-    const timer=setInterval(()=>{
-      if(!document.getElementById('hireConfirm'))return;
-      clearInterval(timer);
-      document.querySelector('[data-hire="clear"]').click();
-      const plus=Array.from(document.querySelectorAll('[data-crew-step][data-delta="1"]')).at(-1);
-      for(let j=0;j<data;j++)plus.click();
-      document.getElementById('hireConfirm').click();
-    },40);
-   };
- });
+ await installWildCampaignHiring(page);
  const bundle=await build({stdin:{contents:readFileSync(new URL('./webgpu-campaign-player.mjs',import.meta.url),'utf8'),resolveDir:resolve('tools/guardian')},bundle:true,write:false,platform:'browser',format:'iife',define:{'import.meta.env.DEV':'false'}});
  await host.evaluate('globalThis.realTimeSample='+sample+';'+bundle.outputFiles[0].text+'\n;true;');
  let n=0,stuck=0,last,lastDay=0,memoryDay=0;
