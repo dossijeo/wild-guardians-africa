@@ -85,7 +85,7 @@ export async function openCharacterPreviewStream(packageUrl, { features = [], si
     const manifest = JSON.parse(encoder.decode(manifestBytes)), variant = selectCharacterPreviewVariant(manifest, features);
     const files = new Map(variant.files.map(file => [file.path, file]));
     const jsonPath = `${variant.name}/materials.gltf`, mappingPath = `${variant.name}/mapping.json`;
-    const bankFiles = variant.textureBank ? variant.files.filter(file => file.path.endsWith(variant.name === 'bc7' ? '.ktx2' : '.webp')) : null;
+    const bankFiles = variant.textureBank ? variant.files.filter(file => file.path.endsWith(variant.name === 'webp' ? '.webp' : '.ktx2')) : null;
     let closed = false; const validMetadata = new WeakSet();
     const assertOpen = () => { if (closed || controller.signal.aborted) throw abortError(); };
     async function download(resource, loadSignal) {

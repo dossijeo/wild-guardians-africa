@@ -8,13 +8,14 @@ const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
 const key=url=>assetUrl(url.replace(/^\.\//,'/')).replace(/^\//,'');
 export const prefix='content/ktx2-native/world/';
 
-export function worldFiles(root){
+export function worldFiles(root,sources){
  const json=path=>JSON.parse(readFileSync(resolve(root,path)));
  const catalog=name=>json('public/content/'+name+'.json');
  const records=[...json('content/ktx2-native/conversion-progress.json').records,...json(prefix+'maps.json').records];
  const maps={},files=new Map();
- function include(record){
+ function include(record,embedded){
   const {width,height,output,outputSha256:sha256}=record;
+  sources?.set(sha256,{record,embedded});
   files.set(sha256+'.ktx2',resolve(root,output));
   return {sha256,width,height};
  }
@@ -51,6 +52,7 @@ export function worldFiles(root){
  // stable and relocate ordinary and meshopt streams around the removed spans.
  function modelFile(name,model){
   const {json:gltf,bin}=readGlb(readFileSync(resolve(root,'public',model)));
+  const imageViews=sources&&gltf.images.map(i=>gltf.bufferViews[i.bufferView]);
   const images=new Set(gltf.images.map(i=>i.bufferView)),textures=[];
   const spans=[...images].map(index=>{
    const v=gltf.bufferViews[index],start=v.byteOffset??0;
@@ -85,7 +87,9 @@ export function worldFiles(root){
    if(used.has(i)){
     const r=records.find(r=>r.uses?.some(u=>u.model===model&&u.imageIndex===source));
     if(!r)throw Error('Missing BC7 texture '+i+' for '+model);
-    t.extensions={WG_native_ktx2:{source:textures.length}};textures.push(include(r));
+    t.extensions={WG_native_ktx2:{source:textures.length}};
+    const view=imageViews?.[source],offset=view?.byteOffset??0;
+    textures.push(include(r,sources&&bin.subarray(offset,offset+view.byteLength)));
    }else t.extensions={WG_native_ktx2:{source:0}};
   }
   gltf.images=textures.map((_,i)=>({uri:'data:application/x-wg-bc7,'+i}));

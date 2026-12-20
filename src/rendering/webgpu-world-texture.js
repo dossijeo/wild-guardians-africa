@@ -1,6 +1,6 @@
 import {assetUrl} from './asset-url.js';
-import {createPreparsedBc7Texture} from './preparsed-bc7-loader.js';
-import {prepareNativeBc7Data} from './prepare-native-bc7-data.js';
+import {createPreparsedKtx2Texture} from './preparsed-ktx2-loader.js';
+import {prepareNativeTextureData} from './prepare-native-texture-data.js';
 import {Texture,SRGBColorSpace,NoColorSpace} from 'three';
 
 const root='/content/ktx2-native/world/';
@@ -18,16 +18,19 @@ export function usesWorldTextures(renderer){
  return clients.has(renderer)||!!renderer?.backend?.isWebGPUBackend&&typeof renderer.hasFeature==='function'&&typeof self!=='undefined';
 }
 export async function worldMapData(renderer,record,signal){
- const url=assetUrl(root+record.sha256+'.ktx2');
- const expand=!renderer.hasFeature('texture-compression-bc');
+ const bc=renderer.hasFeature('texture-compression-bc');
+ const astc=!bc&&record.astcSha256&&renderer.hasFeature('texture-compression-astc');
+ const sha256=astc?record.astcSha256:record.sha256;
+ const url=assetUrl(root+sha256+'.ktx2');
+ const options={format:astc?'astc':'bc7',expand:!bc&&!astc};
  const client=clients.get(renderer);
  let data;
- if(client)data=await client.loadNativeBc7(url,{signal,sha256:record.sha256,expand});
+ if(client)data=await client.loadNativeTexture(url,{signal,sha256,...options});
  else{
   // The loading diorama can run before the auxiliary asset worker is present.
   const response=await fetch(url,{signal});
-  if(!response.ok)throw Error('BC7 HTTP '+response.status);
-  data=await prepareNativeBc7Data(new Uint8Array(await response.arrayBuffer()),{expand});
+  if(!response.ok)throw Error('KTX2 HTTP '+response.status);
+  data=await prepareNativeTextureData(new Uint8Array(await response.arrayBuffer()),options);
  }
  signal?.throwIfAborted();
  if(data.width!==record.width||data.height!==record.height)throw Error('World texture size mismatch');
@@ -36,8 +39,8 @@ export async function worldMapData(renderer,record,signal){
 export async function worldTexture(renderer,url,signal,color=false){
  const path=assetUrl(url.replace(/^\.\//,'/')).replace(/^.*?\/(assets|content)\//,'$1/');
  const record=(await worldTextureIndex()).maps[path];
- if(!record)throw Error('Missing world BC7 texture: '+path);
- const texture=createPreparsedBc7Texture(await worldMapData(renderer,record,signal));
+ if(!record)throw Error('Missing world KTX2 texture: '+path);
+ const texture=createPreparsedKtx2Texture(await worldMapData(renderer,record,signal));
  texture.flipY=false;
  texture.colorSpace=color?SRGBColorSpace:NoColorSpace;
  return texture;

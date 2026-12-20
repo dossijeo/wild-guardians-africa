@@ -1,4 +1,4 @@
-// Private experimental extension; BC7 is already GPU-compressed, not Basis.
+// The native extension delegates BC7 and ASTC material slots to the same loader.
 export function registerNativeBc7Glb(loader,ktx2Loader){
   loader.register(parser=>({
     name:'WG_native_ktx2',

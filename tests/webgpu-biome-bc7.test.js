@@ -6,7 +6,7 @@ import {worldFiles} from '../tools/package-world-bc7.mjs';
 import {readGlb} from '../tools/glb-container.mjs';
 import * as THREE from 'three';
 import {createWebGpuBiomeProps} from '../src/rendering/webgpu-biome-props.js';
-import {prepareNativeBc7Data} from '../src/rendering/prepare-native-bc7-data.js';
+import {prepareNativeTextureData} from '../src/rendering/prepare-native-texture-data.js';
 
 const readBuffer=async url=>{const bytes=await readFile('public'+url);return bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);};
 const files=worldFiles('.');
@@ -48,7 +48,7 @@ test('the guardian keeps every geometry, rig and animation view while sharing it
 test('software BC7 decodes the large guardian map without exhausting the decoder heap',async()=>{
  const {expandBc7}=await import('../src/rendering/expand-bc7.js');
  const image=guardian.textures.find(t=>t.width===2048);
- const packed=await prepareNativeBc7Data(new Uint8Array(await readFile(files.get(image.sha256+'.ktx2'))));
+ const packed=await prepareNativeTextureData(new Uint8Array(await readFile(files.get(image.sha256+'.ktx2'))));
  const decoded=await expandBc7(packed);
  const {width,height,offset}=packed.mipmaps[0];
  assert.equal(decoded.mipmaps[0].length,width*height*4);
@@ -69,11 +69,11 @@ for(const native of [true,false])test('biome atlas and near tree share one BC7 p
   return new Response(files.get('index.json'));
  });
  const renderer={hasFeature:name=>name==='texture-compression-bc'&&native};
- registerWorldTextureClient(renderer,{async loadNativeBc7(url,{sha256,expand}){
+ registerWorldTextureClient(renderer,{async loadNativeTexture(url,{sha256,expand}){
   assert.equal(expand,!native);
   assert.equal(url,'/content/ktx2-native/world/'+sha256+'.ktx2');
   requests.push(sha256);
-  return prepareNativeBc7Data(new Uint8Array(await readFile(files.get(sha256+'.ktx2'))),{expand});
+  return prepareNativeTextureData(new Uint8Array(await readFile(files.get(sha256+'.ktx2'))),{expand});
  }});
  const props=createWebGpuBiomeProps({scene,renderer,state:{biome:'sabana',suppressed:[]},biomePack:pack,initialSlots:[0],byteLoader:readBuffer,imageLoader:()=>assert.fail('Bitmap fallback')});
  try{

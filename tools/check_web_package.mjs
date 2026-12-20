@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {prepareNativeTextureData} from '../src/rendering/prepare-native-texture-data.js';
 import {checkDistribution} from './check-distribution.mjs';
 import {createHash,webcrypto} from 'node:crypto';
 import {publicText,UNUSED_WORKER_LAB_MODELS,UNUSED_CROP_LAB_MODEL,UNUSED_ANIMAL_LAB_MODELS,QA_ONLY_VISUAL_DIRECTORIES,RETIRED_MENU_ASSETS,QA_ONLY_VILLAGE_FILES,QA_ONLY_GROUND_FILES} from './web-package.mjs';
@@ -14,6 +15,7 @@ async function collect(dir){for(const name of await readdir(dir)){const path=res
 await collect(root);
 const worldPrefix='content/ktx2-native/world/',worldBc7=inventory.has(worldPrefix+'index.json');
 const replaced=new Set();
+let hasAstc=false;
 if(worldBc7){
  const index=JSON.parse(await readFile(resolve(root,worldPrefix+'index.json')));
  const wall=JSON.parse(await readFile(resolve(root,'library/walls/bastion-assets.json'))).texture;
@@ -23,10 +25,38 @@ if(worldBc7){
   replaced.add(path);
  }
  for(const name of ['guardian.glb','crops.glb'])assert(inventory.has(worldPrefix+name));
- for(const {sha256} of [...Object.values(index.maps),...index.guardian.textures,...index.crops.textures]){
-  assert.match(sha256,/^[a-f0-9]{64}$/);
-  assert.equal(createHash('sha256').update(await readFile(resolve(root,worldPrefix+sha256+'.ktx2'))).digest('hex'),sha256);
+ const textures=[...Object.values(index.maps),...index.guardian.textures,...index.crops.textures];
+ hasAstc=textures.some(record=>Object.hasOwn(record,'astcSha256'));
+ for(const record of textures){
+  for(const key of hasAstc?['sha256','astcSha256']:['sha256']){
+   const sha256=record[key];
+   assert.match(sha256,/^[a-f0-9]{64}$/);
+   const bytes=await readFile(resolve(root,worldPrefix+sha256+'.ktx2'));
+   assert.equal(createHash('sha256').update(bytes).digest('hex'),sha256);
+   if(key==='astcSha256')await checkAstc(bytes,record);
+  }
  }
+}
+async function checkAstc(bytes,{width,height}){
+ const texture=await prepareNativeTextureData(new Uint8Array(bytes),{format:'astc'});
+ assert.equal(texture.width,width);
+ assert.equal(texture.height,height);
+ assert.equal(texture.mipmaps.length,1+Math.floor(Math.log2(Math.max(width,height))));
+}
+if(hasAstc)for(const path of inventory){
+ if(!/^content\/(character|structure)-preview\/[^/]+\/package\.json$/.test(path))continue;
+ const stream=await openCharacterPreviewStream('https://package.test/'+path,{
+  features:['texture-compression-astc'],subtle:webcrypto.subtle,
+  fetchImpl:async url=>new Response(await readFile(resolve(root,new URL(url).pathname.slice(1))))
+ });
+ try{
+  assert.equal(stream.variant,'astc');
+  const metadata=await stream.loadMetadata(),textures=await stream.loadTextures(metadata);
+  for(const [name,bytes] of textures){
+   const original=await readFile(resolve('public',dirname(path),name.replace('astc/','bc7/').replace('-astc.ktx2','-bc7.ktx2')));
+   await checkAstc(bytes,{width:original.readUInt32LE(20),height:original.readUInt32LE(24)});
+  }
+ }finally{stream.close();}
 }
 // GLB external buffers resolve beside the model, including nested deployment.
 for(const file of inventory){if(!file.endsWith('.glb'))continue;const data=await readFile(resolve(root,file));const json=JSON.parse(data.subarray(20,20+data.readUInt32LE(12)));for(const buffer of json.buffers??[]){if(!buffer.uri)continue;assert(!/^(?:[a-z]+:|\/)/i.test(buffer.uri),'External GLB buffer must be relative');const target=resolve(dirname(resolve(root,file)),buffer.uri);assert(inventory.has(relative(root,target).replaceAll('\\','/')),'Missing GLB buffer: '+file+' -> '+buffer.uri);assert((await stat(target)).size>=buffer.byteLength,'Truncated GLB external buffer');}}

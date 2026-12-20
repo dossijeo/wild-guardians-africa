@@ -1,5 +1,9 @@
-// Pure capability selection for an experimental split character package.
-// This does not initiate network requests or imply the format is production-ready.
+// Choose one payload before fetching images. Older packages may only have BC7.
+export const isNativeTexture = name => name === 'bc7' || name === 'astc';
+export function nativeTextureFeatures(renderer) {
+  if (renderer.hasFeature('texture-compression-bc')) return ['texture-compression-bc'];
+  return renderer.hasFeature('texture-compression-astc') ? ['texture-compression-astc', 'decode-bc7'] : ['decode-bc7'];
+}
 const SHA256 = /^[a-f0-9]{64}$/;
 export const CHARACTER_FILE_LIMIT = 256 * 1024 * 1024;
 function safePath(value) {
@@ -37,7 +41,7 @@ export function selectCharacterPreviewVariant(manifest, features) {
     const paths = new Set();
     for (const file of variant.files) { validateFile(file, name); if (paths.has(file.path)) throw Error(`Duplicate ${name} file`); paths.add(file.path); }
     if (!paths.has(`${name}/materials.gltf`) || !paths.has(`${name}/mapping.json`)) throw Error(`Incomplete ${name} variant`);
-    const textures = variant.files.filter(file => file.path.endsWith(name === 'bc7' ? '.ktx2' : '.webp'));
+    const textures = variant.files.filter(file => file.path.endsWith(isNativeTexture(name) ? '.ktx2' : '.webp'));
     if (!textures.length) throw Error(`Missing ${name} textures`);
     if (Object.hasOwn(variant, 'textureBank')) {
       validateStored(variant.textureBank, `${name}/textures.bin`);
@@ -49,13 +53,14 @@ export function selectCharacterPreviewVariant(manifest, features) {
     }
     if (!variant.requires.every(feature => typeof feature === 'string' && feature.length > 0)) throw Error(`Invalid ${name} requirements`);
     if (name === 'bc7' && !variant.requires.includes('texture-compression-bc')) throw Error('BC7 capability requirement missing');
+    if (name === 'astc' && !variant.requires.includes('texture-compression-astc')) throw Error('ASTC capability requirement missing');
     return variant.requires.every(feature => available.has(feature) ||
       (name === 'bc7' && feature === 'texture-compression-bc' && (available.has('decode-bc7') || !variants.webp)));
   }
-  // Validate both variants even when BC7 is supported; a broken fallback must
-  // never silently escape validation on devices that happen to support BC7.
-  const webp = compatible('webp'), bc7 = compatible('bc7');
-  if (bc7) return { name: 'bc7', preview: manifest.preview, ...variants.bc7 };
-  if (webp) return { name: 'webp', preview: manifest.preview, ...variants.webp };
+  const webp = compatible('webp'), bc7 = compatible('bc7'), astc = compatible('astc');
+  // A native ASTC bank takes priority over software BC7 expansion.
+  const nativeBc = bc7 && available.has('texture-compression-bc');
+  const name = nativeBc ? 'bc7' : astc ? 'astc' : bc7 ? 'bc7' : webp ? 'webp' : null;
+  if (name) return { ...variants[name], name, preview: manifest.preview };
   throw Error('No compatible character package variant');
 }

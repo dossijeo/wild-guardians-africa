@@ -11,9 +11,16 @@ Object.assign(process.env,{
  VITE_WEBGPU_REMOTE_DRAW:'true',
  VITE_WEBGPU_NATIVE_WORKER_LIFECYCLE:'true'
 });
-const outDir=resolve(process.argv[2]??'dist');
-if (process.argv[2]!==undefined && existsSync(outDir)) throw Error('Choose a new directory for the WebGPU build');
+const args=process.argv.slice(2),astc=args.includes('--astc');
+const [output,...extra]=args.filter(arg=>arg!=='--astc');
+if(extra.length||output?.startsWith('--'))throw Error('Usage: build-webgpu.mjs [output] [--astc]');
+const outDir=resolve(output??'dist');
+if ((output!==undefined||astc) && existsSync(outDir)) throw Error('Choose a new directory for the WebGPU build');
 // A non-existent directory prevents project .env files from changing the profile.
 const envDir=resolve(tmpdir(),'wild-guardians-empty-env-'+randomUUID());
 // Use the same workers and packaging plugins as the default Vite build.
 await build({envDir,build:{outDir}});
+if(astc){
+ const {addAstcVariants}=await import('./package-astc.mjs');
+ console.log('Native ASTC 4x4',await addAstcVariants(process.cwd(),outDir));
+}

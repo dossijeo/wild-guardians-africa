@@ -27,7 +27,7 @@ export function observeMemory(observe) {
   });
   observe(GPUDevice.prototype, 'createTexture', t => {
     const f = t.format;
-    const block = f.startsWith('bc') ? 4 : 1;
+    const block = f.startsWith('bc') || f.startsWith('astc-4x4-') ? 4 : 1;
     const bytes = /^bc[14]/.test(f) ? 8 : block === 4 ? 16 :
       /^(r8|stencil8)/.test(f) ? 1 : /^(rg8|r16|depth16)/.test(f) ? 2 :
       /^rgba32/.test(f) ? 16 : /^(rgba16|rg32|depth32float-stencil8)/.test(f) ? 8 : 4;
