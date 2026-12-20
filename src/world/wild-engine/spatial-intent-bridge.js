@@ -8741,6 +8741,14 @@ export function createEventDrivenTaskPlanner(session,{presentation='draw',qualif
     for(const change of latest.values()){
       const worker=workers.get(change.actorId);
       if(worker&&bridge.nativeHomeRouteExecution(worker.id)){projectNativeHomeExecution(state,worker);continue;}
+      // Only a new pending request replaces a lost corridor. An acquired
+      // route can still expose its original request by actor ID.
+      if(worker?.nativeRouteAdmission==='native-home'&&change.homeRequest?.homeFlightSourceSequence&&
+         returningFromShift(state,worker,change.homeRequest)){
+        Object.assign(worker,{nativeRouteAdmission:'pending-raid-flight-resources',destinationId:null,running:false,gateWaiting:false});
+        projectNativeHomeExecution(state,worker);
+        continue;
+      }
       if(['pending-idle-flight-stop','pending-task-flight-stop'].includes(worker?.nativeRouteAdmission)&&projectRaidFlightStop(state,worker))continue;
       if(worker&&bridge.nativeIdleStrollHeldExecution(worker.id)){projectNativeIdleStroll(state,worker);continue;}
       if(worker&&change.state===4&&nativeStoppedTaskExecution(state,worker)){projectNativeTaskExecution(state,worker);continue;}

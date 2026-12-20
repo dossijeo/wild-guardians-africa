@@ -809,11 +809,11 @@ static bool gatedHomeFlightGateCut(IntentState& s,const RouteSlot& route,uint32_
  }
  return true;
 }
-static std::shared_ptr<NativeHomeResourceRequest> movingHomeAtBirth(IntentState& s,const ActiveIntent& intent,uint64_t event){
+static std::shared_ptr<NativeHomeResourceRequest> movingHomeAtBirth(IntentState& s,const ActiveIntent& intent,uint64_t event,bool repeatFlight=false){
  if(!nativeHomeBodyCurrent(s,intent))return {};
  const auto& route=s.routeSlots[intent.slot];
  const auto& pose=route.executionPose;
- if(route.motionFlags||pose[6]||pose!=sampleRouteTiming(route,s.effectiveTime)||
+ if((repeatFlight?route.motionFlags!=2:route.motionFlags!=0)||pose[6]||pose!=sampleRouteTiming(route,s.effectiveTime)||
     !gatedHomeFlightGateCut(s,route,intent.slot))return {};
  const auto source=homeRouteSourceView(route.homeBinding->source.get(),route.homeBinding->requestSource.get());
  auto request=std::make_shared<NativeHomeResourceRequest>();
@@ -831,6 +831,22 @@ static void replaceCivilReturn(IntentState& s,ActiveIntent& intent,std::shared_p
  releaseIntent(s,intent.actor,PlanningState::AwaitingResources,false,!s.gates.empty());
  request->sequence=s.intentSequence+1;intent.homeRequest=std::move(request);
  emitIntentChange(s,intent);s.entityRevision++;
+}
+// Only a live independent, uninjured raid return is handled here.
+// Capture the original owner before releaseIntent discards the route.
+bool replaceConflictedFlightHome(IntentState& s,ActiveIntent& intent){
+ if(!intent.home||intent.slot>=s.routeSlots.size())return false;
+ const auto& route=s.routeSlots[intent.slot];
+ if(!route.homeBinding)return false;
+ const auto source=route.homeBinding->requestSource;
+ if(!source||!source->raidSpawnSequence||!source->independentFlight||source->incapacitated||
+    source->recoveryHit||source->flightRecoveryHit||source->stoppedDeliveryCrate||
+    source->restoredRaidFlight||!source->restoredHomePath.empty())return false;
+ auto request=movingHomeAtBirth(s,intent,source->raidSpawnSequence,true);
+ if(!request)return false;
+ request->independentFlight=source->independentFlight;
+ replaceCivilReturn(s,intent,std::move(request));
+ return true;
 }
 static std::shared_ptr<NativeHomeResourceRequest> flightFromCivil(IntentState& s,const ActiveIntent& intent,
     const double* row,double event){

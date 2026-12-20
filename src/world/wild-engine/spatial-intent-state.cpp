@@ -1424,6 +1424,7 @@ void indexRouteDependencies(IntentState& s,ActiveIntent& intent){
   if(original!=intent.profile)spatial_select_nav_profile_index(original);
 }
 void drainStoppedReservations(IntentState& s,const std::set<uint64_t>* stoppedTasks=nullptr);
+extern "C" bool replaceConflictedFlightHome(IntentState& s,ActiveIntent& intent);
 bool intentHasSuspendedRoute(const IntentState& s,const ActiveIntent& intent){
   if(intent.slot>=s.routeSlots.size())return false;
   const auto& route=s.routeSlots[intent.slot];

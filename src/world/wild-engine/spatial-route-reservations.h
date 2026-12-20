@@ -335,6 +335,10 @@ void drainStoppedReservations(IntentState& s,const std::set<uint64_t>* stoppedTa
           return;
         }
       }
+      if(replaceConflictedFlightHome(s,intent)){
+        s.invalidations++;s.executionStopInvalidations++;
+        return;
+      }
       stopRouteForEvent(s,intent,stoppedTasks&&stoppedTasks->count(actor));
       s.invalidations++;s.executionStopInvalidations++;emitIntentChange(s,intent);
     });
