@@ -13,7 +13,7 @@ test('combat waits for upload and admission, then plays without CPU geometry upd
  const restore=assets(),{state,preview}=fixture(),scene=new THREE.Scene(),floor={},camera=new THREE.PerspectiveCamera(),clock=createConfirmedPresentationClock(1),support={valid:()=>true},fences=[],admissions=[],errors=[];let controlled=false,wakes=0,revision=1;
  camera.position.set(3,4,7);camera.lookAt(0,0,0);
  const renderer={backend:{isWebGPUBackend:true,device:{queue:{onSubmittedWorkDone:()=>controlled?new Promise(resolve=>fences.push(resolve)):Promise.resolve()}}},initTexture(){}},vfx=createWebGpuAgricultureVfx({scene,state,residency:{get:()=>floor,getVisible:()=>floor,surface:()=>0,revisionAt:(cx,cz)=>({cx,cz,epoch:1,revision})},includeCombat:true,confirmedClock:clock,remoteGpu:true,renderer,pipelineAdmission:{prepare:()=>new Promise(resolve=>admissions.push(resolve))},onError:error=>errors.push(error),onWorkCheckpointReady:()=>wakes++});
- try{await vfx.prepareAssets();vfx.sync();controlled=true;vfx.prepare(camera);await turn();const pending=vfx.prepareHistoricalMotion(preview,support);assert.equal(pending.preparationPending,true);assert.equal(pending.ok,false);assert.equal(vfx.status().combatResources.gpu,0);const before=vfx.status().active[0].time;
+ try{await vfx.prepareAssets();vfx.sync();controlled=true;vfx.prepare(camera);await turn();const pending=vfx.prepareHistoricalMotion(preview,support);assert.equal(pending.preparationPending,true);assert.equal(pending.ok,false);assert.equal(vfx.status().cameraAutonomous,true,'camera can move while combat admission is pending');assert.equal(vfx.status().combatResources.gpu,0);const before=vfx.status().active[0].time;
   fences.splice(0).forEach(resolve=>resolve());admissions.splice(0).forEach(resolve=>resolve());await turn();vfx.prepare(camera);await turn();admissions.splice(0).forEach(resolve=>resolve());await turn();vfx.prepare(camera);
   const prepared=vfx.prepareHistoricalMotion(preview,support);assert.equal(prepared.remoteAutonomous,true,JSON.stringify({prepared,status:vfx.status(),errors:errors.map(String)}));assert.ok(wakes>0);assert.equal(vfx.startHistoricalMotion(preview,support,prepared.token),true);
   const resources=[];scene.traverse(object=>{if(object._wgCombatSamples)resources.push([object,object._wgCombatSamples,object._wgCombatSamples.version,object.geometry.getAttribute('position').data?.version??object.geometry.getAttribute('position').version,object._wgCombatPhase,object._wgCombatElapsed,object._wgCombatRate]);});assert.equal(resources.length,2);
@@ -31,4 +31,27 @@ test('combat upload failure wakes the owner and does not leave an indefinite pre
  const restore=assets(),{state,preview}=fixture(),scene=new THREE.Scene(),floor={},clock=createConfirmedPresentationClock(1),camera=new THREE.PerspectiveCamera(),errors=[];let fail=false,wakes=0;
  const renderer={backend:{isWebGPUBackend:true,device:{queue:{onSubmittedWorkDone:()=>fail?Promise.reject(Error('device upload rejected')):Promise.resolve()}}},initTexture(){}},vfx=createWebGpuAgricultureVfx({scene,state,residency:{get:()=>floor,getVisible:()=>floor,surface:()=>0},includeCombat:true,confirmedClock:clock,remoteGpu:true,renderer,onError:error=>errors.push(error),onWorkCheckpointReady:()=>wakes++});
  try{await vfx.prepareAssets();vfx.sync();fail=true;vfx.prepare(camera);const pending=vfx.prepareHistoricalMotion(preview,{valid:()=>true});assert.equal(pending.preparationPending,true);const before=wakes;await turn();assert.ok(wakes>before);assert.equal(errors.length,1);const fallback=vfx.prepareHistoricalMotion(preview,{valid:()=>true});assert.notEqual(fallback.preparationPending,true);assert.equal(fallback.remoteAutonomous,false);}finally{vfx.dispose();clock.dispose();restore();}
+});
+
+test('only combat using camera-aware sprite and geometry graphs follows Draw',async()=>{
+ const restore=assets();
+ try{for(const remoteGpu of [false,true]){
+  const {state}=fixture(),scene=new THREE.Scene(),floor={},camera=new THREE.PerspectiveCamera(),clock=createConfirmedPresentationClock(1);
+  const vfx=createWebGpuAgricultureVfx({scene,state,residency:{get:()=>floor,getVisible:()=>floor,surface:()=>0},includeCombat:true,confirmedClock:clock,remoteGpu});
+  try {
+   await vfx.prepareAssets();vfx.sync();vfx.prepare(camera);
+   assert.ok(vfx.status().active.some(e=>e.family==='combat'&&e.visible));
+   assert.equal(vfx.status().cameraAutonomous,remoteGpu);
+   if(remoteGpu){
+    const graphs=[];scene.traverse(o=>{if(o._wgCombatSamples)graphs.push(o)});
+    assert.equal(graphs.length,2);
+    for(const o of graphs){
+     const tex=o._wgCombatSamples;o._wgCombatSamples=null;
+     assert.equal(vfx.status().cameraAutonomous,false);
+     o._wgCombatSamples=tex;
+     assert.equal(vfx.status().cameraAutonomous,true);
+    }
+   }
+  }finally{vfx.dispose();clock.dispose();}
+ }}finally{restore()}
 });

@@ -125,3 +125,39 @@ test('future footsteps remain hidden while admission is pending and become eligi
   assert.equal(vfx.startHistoricalMotion(preview,support,prepared.token),true);assert.ok(future.every(root=>root.visible),'future draw commands are present before birth; shader time controls visibility');vfx.cancelHistoricalMotion();
  }finally{for(const item of compiles)item.resolve();await turn();vfx.dispose();clock.dispose();authority.dispose();globalThis.fetch=oldFetch;globalThis.createImageBitmap=oldBitmap;}
 });
+
+test('two walking actors allow camera movement while footstep admission is pending',async()=>{
+ const oldFetch=globalThis.fetch,oldBitmap=globalThis.createImageBitmap,catalogue=JSON.parse(readFileSync('public/content/vfx.json'));
+ globalThis.fetch=async()=>({ok:true,json:async()=>catalogue,blob:async()=>new Blob(['x'])});globalThis.createImageBitmap=async()=>({width:4096,height:2048,close(){}});
+ const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(),clock=createConfirmedPresentationClock(0);
+ const renderer={backend:{isWebGPUBackend:true},compileAsync:async()=>{},getRenderTarget:()=>null,setRenderTarget(){}};
+ const admission=createWebGpuPipelineAdmission({renderer,scene,camera});
+ const worker={id:'w',profile:'youngMale',status:'walking',walkPhase:0,x:0,z:0,heading:0};
+ const state={time:0,elapsed:0,spells:[],events:[],structures:[],plants:[],tasks:[],workers:[worker,{...worker,id:'peer',z:1}]};
+ const floor={},turn=()=>new Promise(resolve=>setImmediate(resolve));
+ const vfx=createWebGpuAgricultureVfx({
+  scene,state,includeLocomotion:true,confirmedClock:clock,remoteGpu:true,pipelineAdmission:admission,
+  residency:{get:()=>floor,getVisible:()=>floor,surface:()=>0,revisionAt:(cx,cz)=>({cx,cz,epoch:1,revision:1})}
+ });
+ try{
+  await vfx.prepareAssets();vfx.sync();
+  for(const actor of state.workers){actor.x=.1;actor.walkPhase=4;}
+  state.elapsed=.1;clock.commit(.1);vfx.sync();vfx.prepare(camera);
+  const active=vfx.status().active.filter(e=>e.family==='footstep'&&e.visible);
+  assert.ok(active.length>=2,JSON.stringify(vfx.status()));
+  const meshes=[];
+  scene.traverse(m=>{if(m._wgFootstepSamples)meshes.push(m);});
+  assert.ok(meshes.length>=4);
+  assert.ok(meshes.some(m=>!m.visible));
+  assert.equal(vfx.status().cameraAutonomous,true,'pending footsteps must allow camera movement');
+  for(const mesh of meshes){
+   const binding=mesh._wgFootstepSamples;
+   mesh._wgFootstepSamples=null;
+   assert.equal(vfx.status().cameraAutonomous,false);
+   mesh._wgFootstepSamples=binding;
+  }
+  for(let i=0;i<3;i++){await turn();vfx.prepare(camera);}
+  assert.equal(vfx.status().cameraAutonomous,true);
+  assert.ok(meshes.some(m=>m.visible));
+ }finally{vfx.dispose();admission.dispose();clock.dispose();globalThis.fetch=oldFetch;globalThis.createImageBitmap=oldBitmap;}
+});
