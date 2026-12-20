@@ -14,8 +14,8 @@ function observe(object,key,notify){
   for(let p=Object.getPrototypeOf(object);!descriptor&&p;p=Object.getPrototypeOf(p))descriptor=Object.getOwnPropertyDescriptor(p,key);
   if(!descriptor){if(!Object.isExtensible(object))return null;descriptor={value:undefined,writable:true};}
   if(!own&&!Object.isExtensible(object)||own?.configurable===false||('value'in descriptor&&!descriptor.writable)||descriptor.get&&!descriptor.set)return null;
-  let value=descriptor.value,assigned=false;const subscribers=new Set(),read=descriptor.get?()=>descriptor.get.call(object):()=>value;
-  const get=()=>read(),set=next=>{assigned=true;const before=read();if(descriptor.set)descriptor.set.call(object,next);else value=next;const after=read();if(!Object.is(before,after))for(const callback of [...subscribers])callback(after,before);};
+  let value=descriptor.value,assigned=false;const subscribers=new Set(),get=descriptor.get?()=>descriptor.get.call(object):()=>value;
+  const set=next=>{assigned=true;const before=get();if(descriptor.set)descriptor.set.call(object,next);else value=next;const after=get();if(!Object.is(before,after))for(const callback of [...subscribers])callback(after,before);};
   Object.defineProperty(object,key,{configurable:true,enumerable:own?.enumerable??false,get,set});
   record={subscribers,get,set,restore(){const current=Object.getOwnPropertyDescriptor(object,key);if(current?.get!==get||current?.set!==set)return;if(own)Object.defineProperty(object,key,'value'in own?{...own,value}:own);else if(assigned&&'value'in descriptor)Object.defineProperty(object,key,{value,writable:true,configurable:true,enumerable:true});else delete object[key];}};properties.set(key,record);
  }
