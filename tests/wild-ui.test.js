@@ -1,3 +1,4 @@
+import {CinematicPlayer} from '../src/ui/cinematic-player.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {controls,viewport,hit} from '../src/ui/wild-ui/controls.js';
@@ -234,4 +235,53 @@ test('A failed save listing allows retry and opening a specific restored slot',a
  click('continue');await tick();
  available=true;click('retry');await tick();click('load-real-id');
  assert.deepEqual(history,['prepare',{slotId:'real-id'}]);
+});
+
+test('Gallery uses the furthest saved chapter and never starts a locked act',async()=>{
+ const manifest=JSON.parse(readFileSync(new URL('../public/cinematics/manifest.json',import.meta.url)));
+ for(const size of [[393,851],[851,393],[1280,800],[320,568]]){
+  const played=[];
+  const {click,menu,bounds,at,input}=fixture(size,{
+   list:async()=>[{unlockedCinematicAct:6},{unlockedCinematicAct:2},{}],
+   manifest:async()=>manifest,open:(key,detail)=>played.push([key,detail.act])
+  });
+  click('library');click('cinema');await tick();bounds();
+  assert.equal(input.state().focus,'act-1');
+  click('act-5');click('page');bounds();
+  assert.equal(input.state().focus,'act-6');
+  click('act-6');
+  for(let i=7;i<=10;i++){
+   const card=at('act-'+i);
+   assert.ok(card.disabled&&!card.image);
+   card.action();
+  }
+  assert.deepEqual(played,[['cinema',5],['cinema',6]]);
+  menu.back();assert.equal(input.state().focus,'cinema');
+  menu.back();assert.equal(input.state().focus,'library');
+ }
+});
+
+test('An abandoned gallery request cannot take focus from the library',async()=>{
+ let resolve,signal;
+ const {click,menu,input}=fixture(undefined,{manifest:s=>{
+  signal=s;return new Promise(done=>{resolve=done;});
+ }});
+ click('library');click('cinema');menu.back();
+ assert.ok(signal.aborted);
+ resolve({acts:[]});await tick();
+ assert.equal(menu.screen,'library');assert.equal(input.state().focus,'cinema');
+});
+
+test('A successful retry stays latched during the cinematic exit',async()=>{
+ let attempts=0,closed=0,retry;
+ const player=Object.assign(Object.create(CinematicPlayer.prototype),{
+  active:true,token:1,delay:0,voice:{pause(){},removeAttribute(){},load(){}},
+  cover(){},fade(){},unmount(){},retry(action){retry=action;},
+  onComplete(){if(++attempts===1)throw Error('refused');},onClosed(){closed++;}
+ });
+ await player.finish();
+ assert.equal(player.active,true);
+ retry();await Promise.resolve();retry();
+ await new Promise(resolve=>setTimeout(resolve,10));
+ assert.deepEqual([attempts,closed,player.active],[2,1,false]);
 });

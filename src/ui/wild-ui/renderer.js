@@ -27,12 +27,12 @@ export function createWildRenderer({surface=(w,h)=>new OffscreenCanvas(w,h)}={})
   for(const [index,item] of items.entries()){
    const image=images.get(item.kind==='logo'?'logo':item.image);
    const id=item.id??'#'+index;
-   const key=JSON.stringify([item.kind,item.label,item.detail,item.icon,item.chosen,item.primary,item.danger,item.adjust?item.value:null,
+   const key=JSON.stringify([item.kind,item.label,item.detail,item.icon,item.chosen,item.primary,item.danger,item.disabled,item.adjust?item.value:null,
     item.w,item.h,image?item.image??'logo':null,ratio]);
    const old=sprites.get(id);
    let mesh;
    if(old?.key===key){mesh=old.mesh;sprites.delete(id);}
-   else mesh=build(item,image,item.kind==='veil'?8/Math.max(item.w,item.h):ratio);
+   else mesh=build(item,image,['veil','shade'].includes(item.kind)?32/Math.max(item.w,item.h):ratio);
    mesh.renderOrder=index;
    next.set(id,{key,item,mesh});
   }
@@ -55,7 +55,7 @@ export function createWildRenderer({surface=(w,h)=>new OffscreenCanvas(w,h)}={})
     else w*=item.value;
     mesh.visible=w>0;
    }
-   mesh.material.opacity=(item.disabled ? .5 : 1)*intro*opacity;
+   mesh.material.opacity=(item.disabled ? .76 : 1)*intro*opacity;
    mesh.material.color.setScalar(focused?1.32+.25*style.glow:item.action&&!item.primary ? .86 : 1);
    mesh.scale.set(w*scale,h*scale,1);
    mesh.position.set(x+w/2,height-y-h/2-(1-intro)*14,0);

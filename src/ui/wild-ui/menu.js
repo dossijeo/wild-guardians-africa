@@ -1,3 +1,4 @@
+import {loadCinematicManifest} from '../cinematic-player.js';
 import {doorLayout} from './totem.js';
 import {grid} from './controls.js';
 import {WORLD_RESOLUTIONS} from '../../app/world-resolution.js';
@@ -15,6 +16,7 @@ function save(store,key,data){
 export function createMenu({selector,settings,storage,actions,language,refresh,now=()=>performance.now(),reduced=false}){
  const defaults={sun:.24,glow:.95,firePower:1.15,fireflies:true,reduced,quality:'balanced'};
  const style={...defaults,...read(storage,musicKey)};
+ let gallery=null,request=null;
  const previous=read(storage,choiceKey);
  let biome=selector.biomes.find(b=>b.id===(previous.biomeId??read(storage,'wildguardians.biomeMenu.v1').selected))??selector.biomes[0];
  let culture=selector.cultures.find(c=>c.id===previous.cultureId)??selector.cultures[0];
@@ -31,6 +33,7 @@ export function createMenu({selector,settings,storage,actions,language,refresh,n
  function back(){
   if(screen==='busy'||busy&&screen==='delete')return;
   if(screen==='home')return;
+  if(screen==='cinema'){request?.abort();gallery=null;busy=false;go('library','cinema');return;}
   if(screen==='delete'){go('continue','delete-'+selected.slotId);return;}
   if(screen==='preview'){go(selected.section,selected.id);return;}
   if(screen==='culture'){go('biome',biome.id);return;}
@@ -56,6 +59,20 @@ export function createMenu({selector,settings,storage,actions,language,refresh,n
   }catch{
    if(!disposed&&token===version){busy=false;error=true;refresh();}
   }
+ }
+ async function chapters(){
+  busy=true;page=0;go('cinema');
+  const token=version;
+  request=new AbortController();
+  try{
+   const [records,manifest]=await Promise.all([actions.list(),(actions.manifest??loadCinematicManifest)(request.signal)]);
+   if(disposed||token!==version)return;
+   gallery={manifest,unlocked:Math.max(0,...records.map(slot=>slot.unlockedCinematicAct??0))};
+  }catch{
+   if(disposed||token!==version)return;
+   error=true;
+  }
+  busy=false;refresh('act-1',true);
  }
  function start(detail){
   if(screen==='busy'||disposed)return;
@@ -172,10 +189,34 @@ export function createMenu({selector,settings,storage,actions,language,refresh,n
    title(t('Biblioteca'));
    const options=[['crops','Cultivos'],['walls','Bastión'],['destruction','Destrucción'],['cinema','Cinemáticas']];
    const width=Math.min(w-44,550);
-   items.push(...grid(options.map(([key,name])=>btn(key,t(name),()=>actions.open(key))),{x:cx-width/2,y:cy-155,w:width,h:250},1));
+   items.push(...grid(options.map(([key,name])=>btn(key,t(name),key==='cinema'?chapters:()=>actions.open(key))),{x:cx-width/2,y:cy-155,w:width,h:250},1));
    for(const [i,id] of ['ga','banga','bangaAuthors'].entries())
     put(btn(id,['Ga Maamli','Banga','David Sargent'][i],()=>actions.license(id)),cx-width/2+i*width/3,cy+116,width/3-4,46);
    footer(cancel);
+  }else if(screen==='cinema'){
+   title(t('Cinemáticas'));
+   if(!gallery){
+    label('caption',error?say('No se pudo cargar la galería.','Could not load gallery.'):say('Consultando tus partidas…','Checking your saves…'),cy-50,w-32,54);
+    footer(cancel,error?btn('retry',say('Reintentar','Retry'),chapters):null);
+   }else{
+    const {manifest,unlocked}=gallery;
+    const rows=manifest.acts.slice(page*5,page*5+5).map(act=>{
+     const title=act.roman+'  ·  '+(en()?act.titleEN:act.title);
+     const locked=act.number>unlocked;
+     const requirement=act.number===10?say('Gana la campaña','Win the campaign'):say('Supera la noche ','Complete night ')+act.afterNight;
+     const detail=locked?requirement:say('Reproducir','Play');
+     return btn('act-'+act.number,title,()=>{if(!locked)actions.open('cinema',{manifest,act:act.number,failed:()=>{error=true;}});},{
+      kind:'chapter',detail,disabled:locked,
+      image:locked?null:'cinematics/'+act.scenes[0].layers[0].image
+     });
+    });
+    const width=Math.min(w-32,660);
+    items.push(...grid(rows,{x:cx-width/2,y:cy-(portrait?236:175),w:width,h:portrait?427:318},1,7));
+    if(error)label('caption',say('No se pudo reproducir.','Playback failed.'),cy+(portrait?200:148),width,42);
+    footer(cancel,btn('page',page?say('Actos I – V','Acts I – V'):say('Actos VI – X','Acts VI – X'),()=>{
+     page=1-page;error=false;refresh('act-'+(page*5+1),true);
+    }));
+   }
   }else if(screen==='busy'){
    label('caption',say('Preparando tu tierra…','Preparing your land…'),cy-48,w-48,50);
    put({kind:'progress'},cx-w*.25,cy+20,w*.5,14);
@@ -187,5 +228,5 @@ export function createMenu({selector,settings,storage,actions,language,refresh,n
   }
   return items;
  }
- return {layout,back,zoom,style,get section(){return section;},get screen(){return screen;},dispose(){disposed=true;version++;}};
+ return {layout,back,zoom,style,get section(){return section;},get screen(){return screen;},dispose(){disposed=true;version++;request?.abort();}};
 }

@@ -1,0 +1,14 @@
+// Shared by the standalone pencil worker and the Three.js Wild UI material.
+export const strokes=`fn hash(v:vec2f)->f32 { var p=fract((v-floor(v/64.)*64.)*vec2f(123.34,345.45));p+=vec2f(dot(p,p+vec2f(34.345)));return fract(p.x*p.y); }
+fn noise(p:vec2f)->f32 {let i=floor(p);var f=fract(p);f=f*f*(vec2f(3.)-2.*f);return mix(mix(hash(i),hash(i+vec2f(1.,0.)),f.x),mix(hash(i+vec2f(0.,1.)),hash(i+vec2f(1.)),f.x),f.y);}
+fn stroke(px:vec2f,axis:vec2f,spacing:f32,base:f32,seed:f32,guide:texture_2d<f32>,linearSampler:sampler,params:vec4f)->f32 {
+ let normal=vec2f(-axis.y,axis.x);let q=vec2f(dot(px,axis),dot(px,normal));let row=floor(q.y/spacing);let r=hash(vec2f(row,seed));let len=mix(58.,134.,r);let offset=hash(vec2f(row+11.,seed+5.))*len;let cell=floor((q.x+offset)/len);let along=fract((q.x+offset)/len);let id=vec2f(cell,row)+vec2f(seed);let random=hash(id);let center=axis*((cell+.5)*len-offset)+normal*((row+.5)*spacing);let order=textureSampleLevel(guide,linearSampler,clamp(center/params.zw,vec2f(.001),vec2f(.999)),0.).b;
+ let begin=base+.50*order+.075*random;let duration=mix(.022,.047,hash(id+vec2f(7.)));let tip=clamp((params.x-begin)/duration,0.,1.);let travel=mix(along,1.-along,select(0.,1.,r>=.5));let written=(1.-smoothstep(tip-.014,tip+.008,travel))*select(0.,1.,tip>=.0001);let wobble=.38*sin(q.x*.075+r*6.28)+.20*sin(q.x*.19+random*8.);let across=abs((q.y-floor(q.y/spacing)*spacing)-spacing*.5+wobble);let width=mix(.55,1.,random);return (1.-smoothstep(width,width+.75,across))*written*smoothstep(0.,.025,along)*(1.-smoothstep(.965,1.,along));
+}
+`;
+export const drawPencil=`fn drawPencil(coords:vec2f,image:texture_2d<f32>,guide:texture_2d<f32>,linearSampler:sampler,params:vec4f)->vec4f {
+ let original=textureSample(image,linearSampler,coords).rgb;if(params.x>=1.){return vec4f(original,1.);}
+ let g=textureSample(guide,linearSampler,coords).rgb;let px=coords*params.zw;let grain=noise(px*.72);let cloud=noise(px*.009);let paper=vec3f(.91,.85,.73)+vec3f((grain-.5)*.032+(cloud-.5)*.022);if(params.x<=0.){return vec4f(paper,1.);}
+ let pathTime=.018+.405*g.g;let outline=g.r*smoothstep(pathTime-.005,pathTime+.009,params.x);let sketch=mix(paper,mix(vec3f(.24,.19,.135),original,.12),outline*.88*(.72+.28*grain));
+ let h1=stroke(px,vec2f(.88295,-.46947),5.2,.13,params.y+1.,guide,linearSampler,params);let h2=stroke(px,vec2f(.81915,.57358),4.6,.25,params.y+19.,guide,linearSampler,params);let h3=stroke(px,vec2f(.95630,-.29237),3.,.37,params.y+43.,guide,linearSampler,params);let h4=stroke(px,vec2f(.74314,.66913),2.7,.46,params.y+71.,guide,linearSampler,params);let density=1.-(1.-h1*.79)*(1.-h2*.80)*(1.-h3*.92)*(1.-h4*.92);var result=mix(sketch,mix(paper,original,.91),density*(.88+.12*grain));let order=clamp(g.b+(noise(px*.095)-.5)*.07,0.,1.);result=mix(result,original,smoothstep(.53+.28*order,.70+.28*order,params.x));result=mix(result,original,smoothstep(.94,1.,params.x));return vec4f(result,1.);
+}`;

@@ -1,5 +1,7 @@
+import {installWebGpuTextureBindingInitialization} from '../../rendering/webgpu-texture-binding-initialization.js';
 import {WebGPURenderer} from 'three/webgpu';
 import {viewport,controls} from './controls.js';
+import {WildCinema} from './cinema.js';
 import {createJourney} from './journey.js';
 import {createTotem} from './totem.js';
 import {loadingStrip} from './loading.js';
@@ -21,7 +23,7 @@ export async function mountWildUI({host,assetUrl,selector,settings,actions,signa
  const music=new Audio();music.loop=true;music.volume=.55;
  let storage;
  try{storage=window.localStorage;}catch{}
- let background,totem,menu,view,items=[],frame=0,last=0,entered=0,dirty=true,suspended=false,pointer=null,musicOn=true;
+ let viewer,background,totem,menu,view,items=[],frame=0,last=0,entered=0,dirty=true,suspended=false,pointer=null,musicOn=true;
  const journey=createJourney();
  let needsLayout=true;
  const input=controls({change:()=>{dirty=true;},back:()=>menu.back()});
@@ -32,7 +34,7 @@ export async function mountWildUI({host,assetUrl,selector,settings,actions,signa
  }
  function releaseMenu(){
   if(stopped())return;
-  life.abort();cancelAnimationFrame(frame);menu?.dispose();music.pause();music.removeAttribute('src');music.load();
+  life.abort();viewer?.dispose();viewer=null;cancelAnimationFrame(frame);menu?.dispose();music.pause();music.removeAttribute('src');music.load();
   background?.dispose();background=null;totem?.dispose();totem=null;
   for(const image of images.values())image?.close();
   images.clear();
@@ -54,7 +56,7 @@ export async function mountWildUI({host,assetUrl,selector,settings,actions,signa
   }).catch(error=>{if(!stopped()){images.set(src,null);console.warn(error);}}).finally(()=>pending.delete(src));
  }
  function refresh(focus,transition=false){
-  if(stopped()||!view)return;
+  if(stopped()||suspended||!view)return;
   const quality=Math.min(window.devicePixelRatio||1,{low:1,balanced:1.5,high:2}[menu.style.quality]??1.5);
   if(renderer.getPixelRatio()!==quality)renderer.setPixelRatio(quality);
   items=menu.layout(view);
@@ -67,6 +69,7 @@ export async function mountWildUI({host,assetUrl,selector,settings,actions,signa
   dirty=true;
  }
  function resize(){
+  if(suspended)return;
   const {clientWidth:w,clientHeight:h}=canvas;
   if(!w||!h)return;
   view=viewport(w,h);
@@ -102,9 +105,19 @@ export async function mountWildUI({host,assetUrl,selector,settings,actions,signa
   cancelAnimationFrame(frame);audio();
   if(!suspended&&!document.hidden){resize();frame=requestAnimationFrame(draw);}
  }
- function external(key){
+ function external(key,detail){
+  if(suspended||stopped())return;
   suspended=true;cancelAnimationFrame(frame);audio();
-  actions.open(key,()=>{suspended=false;resume();canvas.focus({preventScroll:true});});
+  const close=()=>{
+   viewer=null;
+   if(stopped())return;
+   suspended=false;resume();canvas.focus({preventScroll:true});
+  };
+  if(key==='cinema'){
+   viewer=new WildCinema({renderer,reduced:menu.style.reduced,exitLabel:language.getLanguage()==='es'?'Volver a la galería':'Back to gallery',
+    voiceVolume:()=>settings.sfx,onError(error){console.error('Wild UI playback',error.stack??error);detail.failed();},onClosed:close});
+   void viewer.play(detail.act,{manifest:detail.manifest});
+  }else actions.open(key,close);
  }
  // A fresh tap can skip a flight, but must never activate an unseen target.
  function skipFlight(){
@@ -142,6 +155,7 @@ export async function mountWildUI({host,assetUrl,selector,settings,actions,signa
   signal.throwIfAborted();
   await renderer.init();
   if(!renderer.backend.isWebGPUBackend)throw Error('WebGPU unavailable');
+  installWebGpuTextureBindingInitialization(renderer);
   renderer.shadowMap.enabled=true;
   signal.throwIfAborted();
   listen(signal,'abort',dispose);
@@ -172,7 +186,7 @@ export async function mountWildUI({host,assetUrl,selector,settings,actions,signa
   listen(canvas,'pointerleave',()=>{if(pointer===null)input.pointer('cancel');});
   canvas.focus({preventScroll:true});
   if(data.music){music.src=assetUrl(data.music);audio();}
-  return {dispose,loading(options){
+  return {dispose,cinema:WildCinema,loading(options){
    releaseMenu();
    return loadingStrip({canvas,renderer,ui,dispose},options);
   }};

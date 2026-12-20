@@ -595,7 +595,7 @@ function showCinematicGallery(onClosed){
   pencilBackend:import.meta.env.VITE_PRESENTATION_BACKEND==='webgpu-worker'?'webgpu-worker':'webgl',
   onClosed(){cinematicGallery=null;onClosed();}});
 }
-let wildMenu=null,wildView=null;
+let wildMenu=null,wildView=null,cinemaPlayer=CampaignCinematics;
 function disposeWildMenu(){wildMenu?.abort();wildMenu=null;wildView=null;}
 const menuActions={
  desktop:!!window.__TAURI_INTERNALS__,
@@ -610,7 +610,6 @@ const menuActions={
  },
  settings(next){if(['muy_baja','baja','media','alta'].includes(next?.quality)&&[next.sfx,next.music].every(value=>Number.isFinite(value)&&value>=0&&value<=1)){Object.assign(settings,next);settings.resolution=worldResolution(settings.resolution);localStorage.setItem('wild-guardians:settings',JSON.stringify(settings));audio.volume();}},
  open(key,resume){
-  if(key==='cinema')return showCinematicGallery(resume);
   const surface=document.createElement('div');
   app.append(surface);
   const close=()=>{libraryViewer?.dispose();libraryViewer=null;surface.remove();};
@@ -623,12 +622,13 @@ async function menu({failedRuntime=null}={}) {
   try {
   if(failedRuntime&&failedRuntime!==failedAuthorityRuntime(world))return;
   if(state){if(!failedRuntime&&!await save())return;state=null;}cinematicGallery?.close();clearWorld();releasePreparedLoading();screen='menu';
-  disposeWildMenu();
+  disposeWildMenu();cinemaPlayer=CampaignCinematics;
   if(import.meta.env.VITE_PRESENTATION_BACKEND==='webgpu-worker'&&navigator.gpu&&new URLSearchParams(location.search).get('wild-ui')==='1'){
    const controller=wildMenu=new AbortController();
    try{
     const {mountWildUI}=await import('../ui/wild-ui/index.js');
     wildView=await mountWildUI({host:app,assetUrl,selector,settings,actions:menuActions,signal:controller.signal});
+    cinemaPlayer=wildView.cinema;
     return;
    }catch(failure){
     if(controller.signal.aborted)return;
@@ -959,7 +959,7 @@ function startDueCinematic(){
   if(runtime?.status().visualDispatchBlocked)return true;
   microevents?.cancel('cinematic');guardian?.hide({immediate:true,interrupt:true});dialogVoice.stop();
   if(audio.musicGain)audio.musicGain.gain.value=0;
-  const owner=new CampaignCinematics({host:document.body,voiceVolume:()=>settings.sfx,pencilBackend:ownerWorld?.workerGpuOnly?'webgpu-worker':'webgl',onError:failure=>error((moneyLocale().startsWith('es')?'No se pudo reproducir la cinemática: ':'Could not play cinematic: ')+failure.message),onClosed:()=>{if(campaignCinema!==owner||world!==ownerWorld||state!==ownerState)return;campaignCinema=null;audio.volume();updateUI(true);},onComplete:()=>{
+  const owner=new cinemaPlayer({host:document.body,voiceVolume:()=>settings.sfx,pencilBackend:ownerWorld?.workerGpuOnly?'webgpu-worker':'webgl',onError:failure=>error((moneyLocale().startsWith('es')?'No se pudo reproducir la cinemática: ':'Could not play cinematic: ')+failure.message),onClosed:()=>{if(campaignCinema!==owner||world!==ownerWorld||state!==ownerState)return;campaignCinema=null;audio.volume();updateUI(true);},onComplete:()=>{
     if(campaignCinema!==owner)return;
     const complete=async()=>{if(runtime){const result=await runtime.submit({kind:'cinematicFinish',act});if(result.rejection)throw Error(result.rejection);}else finishCinematicAct(ownerState,act);if(campaignCinema!==owner||world!==ownerWorld||state!==ownerState)return;try{await save();}catch(failure){if(world===ownerWorld&&state===ownerState)error(failure.message);}};
     return complete();

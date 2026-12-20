@@ -11,6 +11,8 @@ El perfil WebGPU permite probar el santuario añadiendo `?wild-ui=1` a la URL de
 - `skin.js` rasteriza los elementos estáticos y los textos en superficies fuera de pantalla. `renderer.js` conserva texturas y mallas mientras su contenido no cambia. El renderizado en pantalla se hace en WebGPU.
 - `loading.js` reutiliza el dispositivo del menú, muestra el progreso que facilita el juego y conserva la interacción con el diorama. Al terminar o cancelar se retira la interfaz de carga.
 
+- La galería abre los actos desbloqueados en las partidas locales. En la biblioteca, la reproducción utiliza el dispositivo del menú. Durante la campaña, el visor se superpone al mundo y espera a que la autoridad confirme el cierre. Los dos casos comparten secuencia, voz, capas y sombreado de lápiz. Un rechazo permite reintentar sin repetir la orden durante la salida.
+
 ## Comprobación
 
 Ejecutar `node --test tests/wild-ui.test.js` con Node 20. Para comprobar el paquete, construir con `npm run build:webgpu`, servir por HTTP local con las cabeceras de aislamiento del proyecto y abrir la URL de prueba. Verificar que aparece el canvas `#wild-ui`, que no existe el iframe `#native-menu` y que funcionan los siguientes recorridos.
@@ -21,4 +23,4 @@ Ejecutar `node --test tests/wild-ui.test.js` con Node 20. Para comprobar el paqu
 4. Comprobar a distintas relaciones de aspecto el texto, los símbolos y la zona de pulsación. Verificar el juego tras terminar la carga.
 5. Interrumpir el viaje con Escape y comprobar el regreso sin salto. Repetir hacia Juego nuevo, tocar donde aparecerá Continuar a mitad del recorrido y verificar que se muestra el selector de bioma. Con movimiento reducido debe abrirse de inmediato.
 
-El HUD, las ventanas de partida, los visores y las pruebas de escritorio que automatizan el menú anterior aún dependen de la interfaz existente. El canvas conserva navegación por teclado. La semántica individual de cada control para lectores de pantalla sigue pendiente. La página mínima que hospeda el canvas sigue siendo necesaria en navegador y WebView2.
+El HUD, las ventanas de partida, los laboratorios y las pruebas de escritorio que automatizan el menú anterior aún dependen de la interfaz existente. El canvas conserva navegación por teclado. La semántica individual de cada control para lectores de pantalla sigue pendiente. La página mínima que hospeda el canvas sigue siendo necesaria en navegador y WebView2.

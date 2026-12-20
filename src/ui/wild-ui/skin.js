@@ -89,6 +89,25 @@ export function paint(c,item,image){
   text(c,label,w/2,h*(title?.38:.5),title?h*.65:Math.min(21,h*.68),title?ivory:gold,w*.96,'center',title);
   if(title)ornament(c,w,h*.86);return;
  }
+ if(kind==='subtitle'){
+  c.shadowColor='#08040a';c.shadowBlur=6;c.shadowOffsetY=1;
+  let size=20,lines;
+  do{
+   c.font='700 '+size+'px "Banga", sans-serif';
+   lines=[''];
+   for(const word of label.split(/\s+/)){
+    const line=(lines.at(-1)+' '+word).trim();
+    if(c.measureText(line).width>w-16)lines.push(word);
+    else lines[lines.length-1]=line;
+   }
+   if(lines.length*size*1.2<h-8)break;
+  }while(--size>11);
+  lines.forEach((line,i)=>text(c,line,w/2,h-9-(lines.length-i-.5)*size*1.2,size,ivory,w-12));
+  return;
+ }
+ if(kind==='shade'){
+  c.fillStyle=gradient(c,0,h,['#0d080300','#0d0803b0','#0d0803ec']);c.fillRect(0,0,w,h);return;
+ }
  if(kind==='plate'){
   panel(c,w,h,0,ink);panel(c,w,h,2,gold);panel(c,w,h,4,gradient(c,0,h,['#62391e','#281610','#422517']));
   return;
@@ -105,6 +124,21 @@ export function paint(c,item,image){
  panel(c,w,h,0,'#1c0d0a',r+2);
  panel(c,w,h,2,gradient(c,0,h,bright?['#fff2a1','#fa9d23','#fff5a8']:['#ffc478','#a15b29','#df9956']),r);
  panel(c,w,h,4,bright?gradient(c,0,h,['#ffe398','#ffb332','#e48015']):gradient(c,0,h,base),r-2);
+ if(kind==='chapter'){
+  const art=Math.round(Math.min(w*.24,h*1.52));
+  if(image){
+   c.save();c.beginPath();c.roundRect(5,5,art,h-10,9);c.clip();
+   c.drawImage(image,5,5,art,h-10);c.restore();
+  }else{
+   diamond(c,art/2+5,h/2,17,'#91532e');
+   c.strokeStyle=gold;c.lineWidth=2;c.beginPath();c.arc(art/2+5,h/2-2,4,Math.PI,2*Math.PI);c.stroke();
+   c.fillStyle=gold;c.fillRect(art/2-1,h/2-2,12,9);
+  }
+  text(c,label,art+16,h*.36,Math.min(23,h*.33),ivory,w-art-50,'left');
+  text(c,detail,art+16,h*.72,Math.min(15,h*.26),gold,w-art-48,'left');
+  if(!item.disabled)icon(c,'play',w-23,h/2,20,gold);
+  return;
+ }
  if(kind==='card'){
   c.save();c.beginPath();c.roundRect(5,5,w-10,h-10,r-3);c.clip();
   if(image){

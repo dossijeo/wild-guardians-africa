@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
+import {strokes,drawPencil} from '../src/ui/pencil-wgsl.js';
 import {prepareCinematicGuide} from '../src/ui/cinematic-pencil-guide.js';
 
 test('WebGPU supplies a guide URL without decoding on the interface thread; WebGL keeps its existing loader',async()=>{
@@ -18,7 +19,8 @@ test('WebGPU supplies a guide URL without decoding on the interface thread; WebG
 test('a missing WebGPU guide skips only that scene and a later scene remains available',async()=>{
  const messages=[],self={},device={lost:new Promise(()=>{}),createShaderModule:()=>({}),createRenderPipelineAsync:async()=>({getBindGroupLayout:()=>({})}),createSampler:()=>({}),createBuffer:()=>({destroy(){}}),createTexture:()=>({createView:()=>({}),destroy(){}}),createBindGroup:()=>({}),queue:{copyExternalImageToTexture(){},onSubmittedWorkDone:async()=>{}}};
  const context={self,postMessage:message=>messages.push(message),navigator:{gpu:{requestAdapter:async()=>({requestDevice:async()=>device}),getPreferredCanvasFormat:()=> 'rgba8unorm'}},GPUBufferUsage:{UNIFORM:1,COPY_DST:2},GPUTextureUsage:{TEXTURE_BINDING:1,COPY_DST:2,RENDER_ATTACHMENT:4},fetch:async url=>({ok:url!=='missing',blob:async()=>({})}),createImageBitmap:async()=>({width:2,height:2,close(){}}),AbortController,Promise,Float32Array,close(){}};
- vm.runInNewContext(await readFile(new URL('../src/ui/cinematic-pencil-webgpu-worker.js',import.meta.url),'utf8'),context);
+ const source=await readFile(new URL('../src/ui/cinematic-pencil-webgpu-worker.js',import.meta.url),'utf8');
+ vm.runInNewContext(source.replace(/^import .*$/m,''),Object.assign(context,{strokes,drawPencil}));
  self.onmessage({data:{kind:'initialize',canvas:{getContext:()=>({configure(){}})}}});
  await new Promise(resolve=>setImmediate(resolve));
  self.onmessage({data:{kind:'scene',scene:1,image:'image',guide:'missing',seed:0,width:2,height:2}});
