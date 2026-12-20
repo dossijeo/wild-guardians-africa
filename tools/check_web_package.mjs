@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {prepareNativeTextureData} from '../src/rendering/prepare-native-texture-data.js';
 import {checkDistribution} from './check-distribution.mjs';
 import {createHash,webcrypto} from 'node:crypto';
-import {publicText,UNUSED_WORKER_LAB_MODELS,UNUSED_CROP_LAB_MODEL,UNUSED_ANIMAL_LAB_MODELS,QA_ONLY_VISUAL_DIRECTORIES,RETIRED_MENU_ASSETS,QA_ONLY_VILLAGE_FILES,QA_ONLY_GROUND_FILES} from './web-package.mjs';
+import {publicText,UNUSED_LAB_MODELS,QA_ONLY_VISUAL_DIRECTORIES,RETIRED_MENU_ASSETS,QA_ONLY_VILLAGE_FILES,QA_ONLY_GROUND_FILES} from './web-package.mjs';
 import {replacedWorldFiles} from './package-world-bc7.mjs';
 import {bakedAnimationSources} from './package-baked-animations.mjs';
 import {BAKE_BANK_DIRECTORY,readPackedBakedAnimation} from '../src/rendering/baked-animation-assets.js';
@@ -65,6 +65,11 @@ for(const name of QA_ONLY_VISUAL_DIRECTORIES)assert(![...inventory].some(path=>p
 for(const name of [...QA_ONLY_VILLAGE_FILES,...QA_ONLY_GROUND_FILES]){assert(!inventory.has('assets/visual-lab/'+name),'Workshop QA asset must not ship: '+name);for(const path of inventory)if(path.endsWith('.js'))assert(!(await readFile(resolve(root,path),'utf8')).includes(name),'Release code references workshop experiment: '+path+' -> '+name);}
 const libraryManifest=JSON.parse(await readFile(resolve(root,'library/manifest.json'),'utf8'));
 assert.deepEqual(Object.keys(libraryManifest).sort(),['crops','destruction','sfx','walls'],'Only linked Library labs should ship');
+const centers=JSON.parse(await readFile(resolve(root,'content/destruction.json'),'utf8')).buildings;
+for(const {dataId,culture,url} of centers){
+ assert.equal(libraryManifest.destruction.payloads.find(item=>item.id===dataId)?.url,url,'Library must use the gameplay house for '+culture);
+ assert(inventory.has(url),'Missing house '+url);
+}
 const gameplayCrop=JSON.parse(await readFile(resolve(root,'content/models.json'),'utf8')).find(model=>model.source.includes('Cultivos'));
 assert(gameplayCrop,'Gameplay crop model missing');
 assert.equal(libraryManifest.crops.payloads.find(payload=>payload.id==='assetData')?.url,gameplayCrop.url.replace(/^\//,''),'Library must use gameplay crop GLB');
@@ -83,7 +88,7 @@ for(const record of spiritManifest.records){
 async function exists(file){return inventory.has(relative(root,file).replaceAll('\\','/'));}
 for(const item of manifest.records){
  assert(!await exists(resolve(root,item.source)),'Original GLB duplicated in dist');
- assert.equal(await exists(resolve(root,item.runtime)),!new Set([...UNUSED_WORKER_LAB_MODELS,UNUSED_CROP_LAB_MODEL,...UNUSED_ANIMAL_LAB_MODELS]).has(item.source),'Incorrect runtime GLB inventory: '+item.source);
+ assert.equal(await exists(resolve(root,item.runtime)),!UNUSED_LAB_MODELS.has(item.source),'Incorrect runtime GLB inventory: '+item.source);
 }
 const packagedModels=JSON.parse(await readFile(resolve(root,'content/models.json'),'utf8'));
 const packagedAssets=JSON.parse(await readFile(resolve(root,'content/web-assets.json'),'utf8'));
@@ -136,7 +141,7 @@ for(const profile of bakedAnimationSources.keys()){
   }finally{stream.close();}
  }
 }
-for(const source of [...UNUSED_WORKER_LAB_MODELS,UNUSED_CROP_LAB_MODEL,...UNUSED_ANIMAL_LAB_MODELS]){
+for(const source of UNUSED_LAB_MODELS){
  assert(!packagedModels.some(model=>model.url.replace(/^\//,'')===source),'Unused worker lab model listed in runtime catalogue');
  assert(!packagedAssets.records.some(item=>item.source===source),'Unused worker lab model listed in runtime asset map');
 }

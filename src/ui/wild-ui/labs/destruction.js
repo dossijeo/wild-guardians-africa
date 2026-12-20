@@ -2,10 +2,6 @@ import { BufferAttribute, Raycaster, Vector3, Box3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { createWebGpuCenterDestructionTemplate } from '../../../rendering/webgpu-center-destruction.js';
-import catalogue from '../../../../content/manifests/destruction-native.json' with { type: 'json' };
-
-// Original laboratory models. The campaign uses a separate, optimized set.
-const buildings = catalogue.buildings;
 const english = {
   suajili: 'Swahili house',
   etiope: 'Ethiopian house',
@@ -54,6 +50,10 @@ export async function createLab({
 }) {
   if (!scene?.isScene || !camera?.isCamera || !renderer?.library || typeof assetUrl !== 'function')
     throw TypeError('Invalid destruction host');
+  // This is the same optimized source used to bake the world's progressive meshes.
+  const response = await fetch(assetUrl('/content/destruction.json'), { signal });
+  if (!response.ok) throw Error('Building catalogue HTTP ' + response.status);
+  const { buildings } = await response.json();
   const controller = new AbortController(),
     abort = () => {
       controller.abort();
@@ -86,7 +86,7 @@ export async function createLab({
     debris = true,
     embers = true,
     interior = true,
-    repair = true,
+    repair = false,
     density = 0.65,
     clickDamage = true,
     auto = false,
@@ -120,7 +120,7 @@ export async function createLab({
     editor.effects.configure(level);
     editor.effects.setOptions({ smoke, debris, embers, density });
     editor.interior.value = interior ? 0.31 : 1;
-    const normal = repair && buildings[active].repairPlaster ? repairNormals : originalNormals;
+    const normal = repair ? repairNormals : originalNormals;
     if (editor.body.geometry.getAttribute('normal') !== normal) {
       editor.body.geometry.setAttribute('normal', normal);
       editor.body.material.needsUpdate = true;
@@ -502,7 +502,6 @@ export async function createLab({
             id: 'wall-repair',
             label: t('Corrección de paredes', 'Wall normal repair'),
             detail: repair ? t('Sí', 'On') : t('No', 'Off'),
-            disabled: !buildings[active].repairPlaster,
             action: () => {
               repair = !repair;
               applyEditor();

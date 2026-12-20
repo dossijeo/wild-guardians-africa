@@ -19,10 +19,10 @@
 (async function(){
 const $=id=>document.getElementById(id), canvas=$('canvas'), host=$('sceneHost');
 const BUILDINGS=[
- {id:'casa-suajili',name:'Casa Suajili',dataId:'model-data',preview:$('buildingThumbnail').src,previewKind:'reference',seed:57021,repairPlaster:true},
- {id:'edificio-2',name:'Casa etíope',dataId:'model-data-2',preview:"/assets/34b8b7358f43fe77db052c134ea894c765635d1d15491790e32e618dd610c61b.jpg",previewKind:'reference',seed:66173,repairPlaster:false,fitSites:true},
- {id:'edificio-3',name:'Casa Mapungubwe',dataId:'model-data-3',preview:"/assets/94e78f8e48e5777204314722453d773eb10ae73b3f0b2318a0b9db50ffbd3b6b.jpg",previewKind:'reference',seed:75329,repairPlaster:false,fitSites:true},
- {id:'edificio-4',name:'Casa saheliana',dataId:'model-data-4',preview:"/assets/ad7e13ebfcbcec8c4eaceb4194aa3a4064e1ab5bf66e1e8abdf0efad667ddb72.jpg",previewKind:'reference',seed:84503,repairPlaster:false,fitSites:true,fitGround:true,roofCap:{heightRatio:.525,insetX:.158,insetZ:.09,selectionMargin:.0,capYellow:true}},
+ {id:'casa-suajili',name:'Casa Suajili',dataId:'model-data',preview:$('buildingThumbnail').src,previewKind:'reference',seed:57021,repairPlaster:false,fitSites:true,fitGround:true},
+ {id:'edificio-2',name:'Casa etíope',dataId:'model-data-2',preview:"/assets/34b8b7358f43fe77db052c134ea894c765635d1d15491790e32e618dd610c61b.jpg",previewKind:'reference',seed:66173,repairPlaster:false,fitSites:true,fitGround:true},
+ {id:'edificio-3',name:'Casa Mapungubwe',dataId:'model-data-3',preview:"/assets/94e78f8e48e5777204314722453d773eb10ae73b3f0b2318a0b9db50ffbd3b6b.jpg",previewKind:'reference',seed:75329,repairPlaster:false,fitSites:true,fitGround:true},
+ {id:'edificio-4',name:'Casa saheliana',dataId:'model-data-4',preview:"/assets/ad7e13ebfcbcec8c4eaceb4194aa3a4064e1ab5bf66e1e8abdf0efad667ddb72.jpg",previewKind:'reference',seed:84503,repairPlaster:false,fitSites:true,fitGround:true},
  {id:'edificio-5',name:'Casa musgum',dataId:'model-data-5',preview:"/assets/b040fb0ebcc6095ae67d72314b36a0354298c4928866b43049f122a520636223.jpg",previewKind:'reference',seed:91217,repairPlaster:false,fitSites:true,fitGround:true}
 ];
 // Keep encoded assets in the registry, not as enormous live DOM text nodes.

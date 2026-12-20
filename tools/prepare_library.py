@@ -4,6 +4,8 @@ root=pathlib.Path(__file__).resolve().parents[1]
 manifest=json.loads((root/'content/manifests/assets.json').read_text(encoding='utf-8'))
 crop_assets=json.loads((root/'content/manifests/crops-v4.json').read_text(encoding='utf-8'))
 selected={'crops':'Bioma_Cultivos','walls':'Bastion_Lab','destruction':'BIOMA_Destruccion','sfx':'Wild_Guardians_SFX'}
+centers=json.loads((root/'public/content/destruction.json').read_text(encoding='utf-8'))['buildings']
+house_urls={b['dataId']:b['url'] for b in centers}
 result={}
 for key,prefix in selected.items():
     source=next(s for s in manifest['sources'] if s['file'].startswith(prefix))
@@ -12,6 +14,8 @@ for key,prefix in selected.items():
     shutil.copyfile(root/source['markup'],folder/'markup.html')
     for payload in source['payloads']:
         data=dict(payload)
+        if key=='destruction' and data['id'] in house_urls:
+            data['url']=house_urls[data['id']]
         # The crops lab decompresses assetData before parsing its GLB. Asset
         # extraction stores the decompressed resource, so restore that envelope.
         if key=='crops' and data['id']=='assetData':
@@ -28,9 +32,9 @@ for key,prefix in selected.items():
     if key=='crops':result[key]['payloads'].append({'id':'bakedBridges','url':crop_assets['bridges']['url'],'encoding':'gzip-binary'})
     for code in source['code']:
         path=root/code
-        # The production crop asset adapter is maintained in public/library;
-        # the archived V3 lab script remains untouched under references/.
-        if key!='crops' or path.name!='script-4.js':shutil.copyfile(path,folder/path.name)
+        # Production adapters match the active geometry (including repaired roofs).
+        if (key,path.name) not in {('crops','script-4.js'),('destruction','script-5.js')}:
+            shutil.copyfile(path,folder/path.name)
         result[key]['scripts'].append(f'/library/{key}/{path.name}')
 (root/'public/library/manifest.json').write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf-8')
 print(f'{len(selected)} isolated original libraries prepared')
