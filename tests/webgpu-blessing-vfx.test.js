@@ -149,6 +149,61 @@ test('a confirmed wall supplies glow while particle admission is pending',async(
  try{await new Promise(resolve=>setImmediate(resolve));assert.equal(effect.hasConfirmedGlowSources,true);assert.equal(effect.hasVisibleParticles,false);state.structures[0].status='destroyed';effect.sync();assert.equal(effect.hasConfirmedGlowSources,false);finish();await new Promise(resolve=>setImmediate(resolve));assert.equal(effect.hasVisibleParticles,false);}finally{effect.dispose();floor.geometry.dispose();floor.material.dispose();}
 });
 
+for(const scenario of ['loaded','timed out','superseded','removed']){
+ test('a cold guardian keeps the blessing pulse with its gesture: '+scenario,async t=>{
+  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera();
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(10,10),new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));
+  floor.rotation.x=-Math.PI/2;floor.updateMatrixWorld(true);
+  const plant={id:'p',species:'mijo',alive:true,x:0,z:0,growth:1};
+  const state={elapsed:0,plants:[plant],structures:[],events:[]};
+  let load,effect;
+  const guardian=createWebGpuGuardianAttack({
+   scene,state,renderer:{backend:{isWebGPUBackend:true}},clock:()=>state.elapsed*1000,
+   loadModel:()=>new Promise(resolve=>{load=resolve;}),
+   onAwakeningPulseChanged:(id,at)=>effect.rescheduleAwakening(id,at)
+  });
+  effect=createWebGpuBlessingVfx({scene,state,residency:{get:()=>floor},
+   confirmedAwakeningPulse:(id,target)=>guardian.confirmedAwakeningPulse(id,target)});
+  t.after(()=>{effect.dispose();guardian.dispose();floor.geometry.dispose();floor.material.dispose();});
+  const selection={origin:{x:1,y:2,z:1},contact:{x:0,y:0,z:0}};
+  assert(guardian.beginAwakening({kind:'bless',id:'cast',targetId:'p',selection}));
+  await new Promise(resolve=>setImmediate(resolve));
+  state.elapsed=.1;
+  plant.blessing={at:state.elapsed};
+  state.events.push({id:'bless',type:'BlessingApplied',commandId:'cast',targetId:'p',presentation:{elapsed:.1}});
+  if(scenario==='superseded'){
+   state.events.push({id:'shield',type:'SpellActivated',kind:'shield',commandId:'next',presentation:{elapsed:.1,...selection}});
+  }
+  guardian.sync(null,state.events);
+  effect.sync(false,state.events);
+  if(scenario==='superseded'){
+   assert.equal(guardian.status().active.id,'next');
+   assert.equal(effect.status().sources,1);
+   assert.equal(guardian.confirmedAwakeningPulse('cast','p'),null);
+   return;
+  }
+  state.elapsed=3;
+  guardian.tick(camera);effect.sync();
+  assert.equal(guardian.status().active.kind,'awakening');
+  assert.equal(effect.status().sources,0);
+  if(scenario==='loaded'){
+   load({scene:new THREE.Group(),animations:[]});
+   await guardian.prepare({awakening:true});
+   guardian.tick(camera);
+   assert.equal(effect.visibleAt('p'),state.elapsed+RITUAL.pulse);
+   state.elapsed+=RITUAL.pulse+.01;
+   guardian.tick(camera);effect.sync();
+   assert.equal(effect.status().sources,1);
+  }else{
+   if(scenario==='removed')plant.alive=false;
+   else state.elapsed=11;
+   guardian.tick(camera);effect.sync();
+   assert.equal(guardian.status().active,null);
+   assert.equal(effect.status().sources,scenario==='removed'?0:1);
+  }
+ });
+}
+
 test('the confirmed guardian pulse reveals its own target and survives recovery at that time',()=>{
  const scene=new THREE.Scene(),wall={id:'w',kind:'wall',status:'intact',x:0,z:0};
  const state={elapsed:10,plants:[],structures:[wall],events:[]};
