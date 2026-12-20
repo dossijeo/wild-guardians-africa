@@ -1,4 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import * as THREE from 'three';import {WebGPURenderer} from 'three/webgpu';import {createWebGpuBlessingGlow} from '../src/rendering/webgpu-blessing-glow.js';
+import {createWebGpuPipelineAdmission} from '../src/rendering/webgpu-pipeline-admission.js';
+import {closeWebGpuRenderer} from '../src/rendering/webgpu-world-surface.js';
 const turn=()=>new Promise(resolve=>setImmediate(resolve));
 function fixture({prepareTexture=async()=>{},holdEveryPass=false}={}){
  const deferred=[],requests=[],draws=[],errors=[],copies=[],seen=new WeakSet();
@@ -14,10 +16,40 @@ function fixture({prepareTexture=async()=>{},holdEveryPass=false}={}){
   if(seen.has(mesh.geometry)&&!holdEveryPass)return Promise.resolve({valid:()=>true});
   seen.add(mesh.geometry);
   return new Promise(resolve=>deferred.push({mesh,options,resolve}));
- },deferCompilations:fn=>fn()};
+ }};
  const glow=createWebGpuBlessingGlow({renderer,admission,prepareTexture,onError:error=>errors.push(error.message)});
- return {renderer,glow,deferred,requests,draws,errors,copies,resize(w,h){width=w;height=h;}};
+ return {renderer,admission,glow,deferred,requests,draws,errors,copies,resize(w,h){width=w;height=h;}};
 }
+test('glow materials retire before the renderer on the same queue fence',async()=>{
+ const f=fixture(),events=[];
+ const {renderer,glow}=f;
+ let finishUpload;
+ const upload=new Promise(resolve=>{finishUpload=resolve;});
+ renderer.backend.device.queue.onRetirementWorkDone=async()=>{};
+ renderer.backend.device.queue.onSubmittedWorkDone=()=>upload;
+ renderer.dispose=()=>events.push('renderer');
+ renderer.compileAsync=async()=>{};
+ const admission=createWebGpuPipelineAdmission({renderer,scene:new THREE.Scene(),camera:new THREE.PerspectiveCamera()});
+ f.admission.deferCompilations=admission.deferCompilations;
+ glow.render();await turn();f.deferred[0].resolve({valid:()=>true});await turn();
+ for(const {mesh} of f.requests)mesh.material.addEventListener('dispose',()=>events.push('material'));
+ glow.dispose();admission.dispose();
+ await closeWebGpuRenderer(renderer,admission);
+ finishUpload();await turn();
+ assert.deepEqual(events,['material','material','material','material','renderer']);
+ assert.deepEqual(f.errors,[]);
+});
+test('one material disposal failure is reported without abandoning subsequent passes',async()=>{
+ const f=fixture();
+ f.glow.render();await turn();f.deferred[0].resolve({valid:()=>true});await turn();
+ let disposed=0;
+ for(const {mesh} of f.requests)mesh.material.addEventListener('dispose',()=>{
+  if(++disposed===1)throw Error('material disposal failed');
+ });
+ f.glow.dispose();await turn();
+ assert.equal(disposed,4);
+ assert.deepEqual(f.errors,['material disposal failed']);
+});
 test('glow waits for admission, renders after preparation and restores renderer state',async()=>{const f=fixture();try{assert.equal(f.glow.render(),false);await turn();assert.equal(f.deferred.length,1);assert.equal(f.draws.length,0);f.deferred[0].resolve({valid:()=>true});await turn();assert.equal(f.glow.render(),true);assert.equal(f.draws.length,4);assert.equal(f.draws[0].autoClear,false);assert.equal(f.renderer.autoClear,true);}finally{f.glow.dispose();}});
 test('resizing never draws the old framebuffer and ignores superseded admissions',async()=>{const f=fixture();try{f.glow.render();await turn();f.deferred[0].resolve({valid:()=>true});await turn();assert.equal(f.glow.render(),true);f.resize(200,120);assert.equal(f.glow.render(),false);await turn();assert.equal(f.deferred.length,2);f.resize(300,180);assert.equal(f.glow.render(),false);await turn();assert.equal(f.deferred.length,3);f.deferred[1].resolve({valid:()=>true});await turn();assert.equal(f.glow.render(),false);f.deferred[2].resolve({valid:()=>true});await turn();assert.equal(f.glow.render(),true);assert.deepEqual([f.glow.status().width,f.glow.status().height],[300,180]);}finally{f.glow.dispose();}});
 test('glow graph builds screen extraction and blur WGSL without a GPU',async()=>{const f=fixture(),canvas={width:1,height:1,style:{},addEventListener(){},removeEventListener(){},getContext(){return null;}},renderer=new WebGPURenderer({canvas});renderer.hasFeature=()=>true;renderer.backend.renderer=renderer;try{f.glow.render();await turn();const {mesh,options}=f.deferred[0],builder=renderer.backend.createNodeBuilder(mesh,renderer);builder.scene=options.targetScene;builder.camera=options.passCamera;builder.build();assert.match(builder.fragmentShader,/textureSample/);assert.match(builder.fragmentShader,/smoothstep/);const captures=builder.updateBeforeNodes.filter(node=>node.isOutputTextureNode);assert.equal(captures.length,0,'compilation must not sample the canvas');assert.equal(mesh.material.depthWrite,false);assert.equal(mesh.material.blending,THREE.NoBlending);assert.deepEqual([options.target.width,options.target.height],[50,40]);}finally{f.glow.dispose();}});

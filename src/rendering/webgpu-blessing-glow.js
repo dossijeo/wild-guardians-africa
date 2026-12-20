@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {MeshBasicNodeMaterial} from 'three/webgpu';
 import {max,min,positionLocal,smoothstep,texture,uv,vec2,vec3,vec4} from 'three/tsl';
-import {prepareWebGpuTexture,releaseAfterWebGpuWork} from './webgpu-texture-upload.js';
+import {prepareWebGpuTexture,releaseAfterWebGpuUploads} from './webgpu-texture-upload.js';
 
 // Both blur passes run at half resolution on unorm targets, as in AwakeningGlow.
 // Extraction happens after filtering the input at the horizontal pass's texels.
@@ -22,8 +22,25 @@ function blur(source,step,extract){
 export function createWebGpuBlessingGlow({renderer,admission,signal,onError=()=>{},prepareTexture=prepareWebGpuTexture,now=()=>performance.now()}={}){
  if(!renderer?.backend?.isWebGPUBackend||typeof renderer.getDrawingBufferSize!=='function'||typeof renderer.render!=='function'||typeof renderer.copyFramebufferToTexture!=='function'||typeof renderer.getRenderTarget!=='function'||typeof renderer.setRenderTarget!=='function'||typeof admission?.prepareTicket!=='function'||typeof onError!=='function'||typeof prepareTexture!=='function'||typeof now!=='function')throw TypeError('Invalid blessing glow');
  const size=new THREE.Vector2();let closed=false,active=null,pending=null,generation=0,retryAt=0;
- function release(item){if(!item||item.released)return;item.released=true;item.controller.abort();const done=()=>{for(const pass of item.passes){pass.scene.remove(pass.mesh);pass.mesh.material.dispose();pass.target?.dispose();}item.geometry.dispose();if(!item.textureDisposed){item.textureDisposed=true;item.capture.dispose();}};// Surface publishes its synchronous packet before any queue-wide fence.
-  void Promise.resolve().then(()=>releaseAfterWebGpuWork({renderer,admission,uploadsPending:true,release:done,onError})).catch(onError);}
+ function release(item){
+  if(!item||item.released)return;
+  item.released=true;
+  item.controller.abort();
+  const done=()=>{
+   const dispose=resource=>{try{resource?.dispose();}catch(error){onError(error);}};
+   for(const pass of item.passes){
+    pass.scene.remove(pass.mesh);
+    dispose(pass.mesh.material);
+    dispose(pass.target);
+   }
+   dispose(item.geometry);
+   if(!item.textureDisposed){item.textureDisposed=true;dispose(item.capture);}
+  };
+  // Register before renderer teardown. Admission already waits for compilation
+  // and submitted work, so a separate fence could outlive Three's node cache.
+  if(admission.deferCompilations)admission.deferCompilations(done);
+  else void Promise.resolve().then(()=>releaseAfterWebGpuUploads(renderer,done)).catch(onError);
+ }
  function make(width,height){
   const capture=new THREE.FramebufferTexture(width,height);
   capture.minFilter=capture.magFilter=THREE.LinearFilter;capture.generateMipmaps=false;capture.needsUpdate=true;
