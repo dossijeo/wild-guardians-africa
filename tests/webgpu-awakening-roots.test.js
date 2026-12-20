@@ -8,6 +8,7 @@ import {createWebGpuVolcanicGround} from '../src/rendering/webgpu-volcanic-groun
 import {createWebGpuMangroveGround} from '../src/rendering/webgpu-mangrove-ground.js';
 import {AwakeningRoots} from '../src/rendering/awakening-roots.js';
 import {createWebGpuAwakeningRoots} from '../src/rendering/webgpu-awakening-roots.js';
+import {createWebGpuResourceRegistry} from '../src/rendering/webgpu-resource-registry.js';
 import {prepareAwakeningMask} from '../src/rendering/prepare-awakening-mask.js';
 import {createWebGpuDesertGround} from '../src/rendering/webgpu-desert-ground.js';
 
@@ -69,6 +70,27 @@ test('a late mask upload cannot publish after restoring a pending ritual or evic
   maps[1].addEventListener('dispose',()=>releases++);m.dispose();fences.shift()();await settle();
   assert.equal(releases,2);assert.deepEqual(errors,[]);
  }finally{roots.dispose();}
+});
+
+test('closing World drops unfinished masks and lets an outstanding upload retire once',async()=>{
+ const registry=createWebGpuResourceRegistry(),errors=[],masks=[],fences=[];
+ const renderer={backend:{isWebGPUBackend:true,device:{queue:{onSubmittedWorkDone:()=>new Promise(done=>fences.push(done))}}},
+  initTexture(map){map.addEventListener('dispose',()=>releases++);}};
+ let releases=0;
+ const roots=createWebGpuAwakeningRoots({renderer,registry,clock:{elapsed:7,node:uniform(7)},
+  state:{plants:[{id:'p',alive:true,x:23.5,z:0,blessing:{at:5}}]},onError:error=>errors.push(error),
+  queueFactory:()=>({submit:()=>new Promise(done=>masks.push(done)),cancel(){},dispose(){}})});
+ const a=new THREE.MeshBasicMaterial(),b=new THREE.MeshBasicMaterial();
+ roots.bind(a,0,0);roots.bind(b,1,0);
+ masks[0](new Uint8Array(1024*1024*2));await settle();
+ assert.equal(fences.length,1);
+ roots.stop();registry.dispose();
+ masks[1](new Uint8Array(1024*1024*2));await settle();
+ assert.deepEqual(errors,[]);assert.equal(fences.length,1);
+ roots.dispose();a.dispose();b.dispose();
+ assert.equal(releases,0);
+ fences[0]();await settle();
+ assert.equal(releases,1);assert.deepEqual(registry.status().owned,[]);assert.deepEqual(errors,[]);
 });
 
 test('the distant desert material has no local root binding',async()=>{

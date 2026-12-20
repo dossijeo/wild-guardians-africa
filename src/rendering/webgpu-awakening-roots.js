@@ -16,7 +16,7 @@ function maskTexture(bytes,size){
 
 export function createWebGpuAwakeningRoots({renderer,clock,state,registry,admission=null,onError,queueFactory=()=>createGrassGenerationQueue(new Worker(new URL('./awakening-mask-worker.js',import.meta.url),{type:'module'}))}){
  const empty=maskTexture(new Uint8Array(2),1),tiles=new Map(),lifetime=new AbortController();
- let sources=[],pulses=new Map(),signature=null,retry=false,queue=null,closed=false,nextId=0,pending=0,revision=0,nextExpiry=Infinity;
+ let sources=[],pulses=new Map(),signature=null,retry=false,queue=null,closed=false,disposed=false,nextId=0,pending=0,revision=0,nextExpiry=Infinity;
  const rect=materialReference('_wgRootsRect','vec4'),info=materialReference('_wgRootsChange','vec2'),map=materialReference('_wgRootsTexture','texture');
 
  function shade(base){
@@ -148,7 +148,10 @@ export function createWebGpuAwakeningRoots({renderer,clock,state,registry,admiss
   for(const tile of tiles.values())update(tile,restore,restore);
  }
  sync(null);
- return {shade,bind(material,cx,cz){
+ // World stops new masks before closing the registry. Materials may still be
+ // compiling, so keep their sampled textures alive until deferred disposal.
+ function stop(){if(closed)return;closed=true;lifetime.abort();queue?.dispose();}
+ return {stop,shade,bind(material,cx,cz){if(closed)throw Error('Awakening roots closed');
   const id=cx+','+cz;
   let tile=tiles.get(id);
   if(!tile){tile={id,box:chunkBounds(cx,cz),materials:new Set(),current:null,key:null,pulse:null,lease:null,serial:0,changeAt:0,expiry:Infinity};tiles.set(id,tile);update(tile,true);}
@@ -161,7 +164,7 @@ export function createWebGpuAwakeningRoots({renderer,clock,state,registry,admiss
   };
   material.addEventListener('dispose',dispose);
  },sync,expire,get revision(){return revision;},canReplayUntil(end){return pending===0&&end<nextExpiry;},dispose(){
-  if(closed)return;closed=true;lifetime.abort();queue?.dispose();
+  if(disposed)return;disposed=true;stop();
   for(const tile of tiles.values())clear(tile);
   tiles.clear();empty.dispose();
  }};
