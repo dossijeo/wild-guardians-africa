@@ -10,7 +10,7 @@ const translations={
     locked:'Locked',play:'Play',night:n=>`Complete night ${n}`,victory:'Win the campaign'}
 };
 
-export function openCinematicGallery({host,listSaves,pencilBackend,onClosed}){
+export function openCinematicGallery({host,listSaves,pencilBackend,onClosed,voiceVolume}){
   const spanish=window.WildGuardiansLanguage?.getLanguage?.()==='es';
   const text=translations[spanish?'es':'en'];
   const owner=new AbortController(),{signal}=owner;
@@ -24,7 +24,7 @@ export function openCinematicGallery({host,listSaves,pencilBackend,onClosed}){
   const header=document.createElement('header');header.append(heading,back);
   content.append(header,status,chapters);dialog.append(content);
   let trigger=null,resumeVoice=false;
-  const player=new CampaignCinematics({host:dialog,pencilBackend,exitLabel:text.return,
+  const player=new CampaignCinematics({host:dialog,pencilBackend,exitLabel:text.return,voiceVolume,
     onError(){status.textContent=text.playError;},
     onClosed(){content.inert=false;trigger?.focus({preventScroll:true});}});
   function close(){

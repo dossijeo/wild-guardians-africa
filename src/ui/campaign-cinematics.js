@@ -17,10 +17,10 @@ export async function loadCinematicManifest(signal){
 }
 
 export class CampaignCinematics{
-  constructor({host=document.body,onComplete,onClosed,onError,pencilBackend='webgl',exitLabel=null}={}){
+  constructor({host=document.body,onComplete,onClosed,onError,pencilBackend='webgl',exitLabel=null,voiceVolume=()=>1}={}){
     if(!['webgl','webgpu-worker'].includes(pencilBackend))throw TypeError('Invalid cinematic pencil backend');this.pencilBackend=pencilBackend;
     this.host=host;this.onComplete=onComplete;this.onClosed=onClosed;this.onError=onError;this.exitLabel=exitLabel;this.token=0;this.active=false;this.finishing=false;
-    this.voice=new Audio();this.voice.preload='metadata';this.voice.playsInline=true;
+    this.voiceVolume=voiceVolume;this.voice=new Audio();this.voice.preload='metadata';this.voice.playsInline=true;
   }
   async play(actNumber,{manifest=null}={}){
     if(this.active)return;
@@ -78,7 +78,7 @@ export class CampaignCinematics{
     requestAnimationFrame(()=>{if(token!==this.token||!stack.isConnected)return;stack.classList.add('is-visible');this.element?.querySelector('.campaign-cinema__veil')?.classList.add('is-clear');});
     if(previous){await sleep(DELAY);previous.remove();}
     if(token!==this.token)return;
-    this.voice.pause();this.voice.src=imageUrl(scene.audio[lang].file);this.voice.load();
+    this.voice.pause();this.voice.volume=this.voiceVolume();this.voice.src=imageUrl(scene.audio[lang].file);this.voice.load();
     let ended=false;this.voice.onended=()=>{ended=true;};
     try{await this.voice.play();}catch{ /* The slide still advances if playback is blocked. */ }
     let elapsed=0,last=performance.now();
