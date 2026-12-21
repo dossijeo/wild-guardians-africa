@@ -11,6 +11,7 @@
 #include <charconv>
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 using Json = nlohmann::json;
 namespace fs = std::filesystem;
@@ -32,7 +33,7 @@ fs::path slot(const fs::path &root, const std::string &id) {
                 std::string::npos);
     return root / "slots" / ("slot-" + id + ".json");
 }
-void publish(const fs::path &dest, const std::string &data, bool replace) {
+fs::path stageFile(const fs::path &dest, const std::string &data) {
     fs::create_directories(dest.parent_path());
     const auto temp = dest.parent_path() / (uuid() + ".tmp");
     try {
@@ -40,14 +41,17 @@ void publish(const fs::path &dest, const std::string &data, bool replace) {
         out.exceptions(std::ios::failbit | std::ios::badbit);
         out.write(data.data(), data.size());
         out.close();
-        if (!MoveFileExW(temp.c_str(), dest.c_str(),
-                         MOVEFILE_WRITE_THROUGH | (replace ? MOVEFILE_REPLACE_EXISTING : 0)))
-            throw std::runtime_error("Cannot commit " + dest.filename().u8string());
+        return temp;
     } catch (...) {
         std::error_code ignored;
         fs::remove(temp, ignored);
         throw;
     }
+}
+void commitFile(const fs::path &temp, const fs::path &dest, bool replace) {
+    if (!MoveFileExW(temp.c_str(), dest.c_str(),
+                     MOVEFILE_WRITE_THROUGH | (replace ? MOVEFILE_REPLACE_EXISTING : 0)))
+        throw std::runtime_error("Cannot commit " + dest.filename().u8string());
 }
 std::string bytes(const fs::path &src, size_t maxBytes) {
     require(fs::is_regular_file(src));
@@ -96,6 +100,7 @@ Campaign decode(std::string data) {
     c.nights = number(j.at("completedNights"), 0, c.day);
     require(j.at("time").is_number() && j.at("time") >= 0 && j.at("elapsed").is_number() &&
             j.at("elapsed") >= 0);
+    c.time = j.at("time").get<double>();
     c.unlocked = c.nights >= 100 && (j.at("result") == "victory" || j.at("postgame") == true)
                      ? 10
                      : std::min(9, c.nights / 10);
@@ -159,9 +164,37 @@ Preferences Profile::read() const {
 }
 void Profile::write(const Preferences &p) const {
     require(!root.empty());
-    publish(root / "settings.json", encode(p).dump(), true);
+    const auto dest = root / "settings.json", tmp = stageFile(dest, encode(p).dump());
+    try {
+        commitFile(tmp, dest, true);
+    } catch (...) {
+        std::error_code ec;
+        fs::remove(tmp, ec);
+        throw;
+    }
+}
+PendingCampaign::~PendingCampaign() {
+    if (!temporary.empty()) {
+        std::error_code ec;
+        fs::remove(temporary, ec);
+    }
+}
+void PendingCampaign::stage(const fs::path &file) {
+    destination = file;
+    temporary = stageFile(destination, state.snapshot);
+}
+Campaign PendingCampaign::finish() {
+    require(!state.id.empty());
+    if (!temporary.empty()) {
+        commitFile(temporary, destination, false);
+        temporary.clear();
+    }
+    return std::exchange(state, Campaign{});
 }
 Campaign Profile::start(int biome, int culture) const {
+    return prepareStart(biome, culture)->finish();
+}
+std::unique_ptr<PendingCampaign> Profile::prepareStart(int biome, int culture) const {
     auto state = templates().at(biome).at(culture);
     auto stamp = std::chrono::duration_cast<std::chrono::milliseconds>(
                      std::chrono::system_clock::now().time_since_epoch())
@@ -170,9 +203,9 @@ Campaign Profile::start(int biome, int culture) const {
     state["seed"] = std::to_string(stamp);
     state["savedAt"] = stamp;
     state["rng"] = uint32_t(stamp) ? uint32_t(stamp) : 918271u;
-    auto c = decode(state.dump());
-    publish(slot(root, c.id), c.snapshot, false);
-    return c;
+    auto pending = std::make_unique<PendingCampaign>(decode(state.dump()));
+    pending->stage(slot(root, pending->preview().id));
+    return pending;
 }
 Campaign Profile::load(const std::string &id) const {
     const auto file = slot(root, id);
@@ -182,15 +215,19 @@ Campaign Profile::load(const std::string &id) const {
     return c;
 }
 Campaign Profile::importCopy(const fs::path &path) const {
+    return prepareImport(path)->finish();
+}
+std::unique_ptr<PendingCampaign> Profile::prepareImport(const fs::path &path) const {
     auto c = decode(bytes(path, 64 * 1024 * 1024));
     const auto dest = slot(root, c.id);
     if (fs::exists(dest)) {
         auto existing = load(c.id);
         require(existing.snapshot == c.snapshot);
-        return existing;
+        return std::make_unique<PendingCampaign>(std::move(existing));
     }
-    publish(dest, c.snapshot, false);
-    return c;
+    auto pending = std::make_unique<PendingCampaign>(std::move(c));
+    pending->stage(dest);
+    return pending;
 }
 void Profile::erase(const std::string &id) const {
     const auto file = slot(root, id);

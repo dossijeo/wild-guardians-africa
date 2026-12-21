@@ -1,4 +1,4 @@
-#include "profile.h"
+#include "campaign-loader.h"
 #include <fstream>
 #include <cstdio>
 #include <chrono>
@@ -51,6 +51,59 @@ int main() {
     check(rows.size() == 30 && !damaged);
     const auto id = rows.at(0).id;
     const auto file = p.root / "slots" / ("slot-" + id + ".json");
+    // Nothing becomes visible before the animation and user interaction finish.
+    Profile staging{temp / "pending"};
+    {
+        auto prepared = staging.prepareStart(1, 2);
+        check(staging.list(damaged).empty() && !damaged);
+    }
+    check(fs::is_empty(staging.root / "slots"));
+    {
+        auto prepared = staging.prepareImport(file);
+        check(prepared->preview().id == id);
+    }
+    check(fs::is_empty(staging.root / "slots"));
+    {
+        auto prepared = staging.prepareImport(file);
+        auto conflict = staging.root / "slots" / file.filename();
+        std::ofstream(conflict) << "other";
+        rejects([&] { prepared->finish(); });
+        check(fs::file_size(conflict) == 5);
+        fs::remove(conflict);
+    }
+    check(fs::is_empty(staging.root / "slots"));
+    {
+        CampaignLoader loader;
+        using Source = CampaignLoader::Source;
+        auto wait = [&] {
+            auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+            do {
+                if (auto result = loader.poll())
+                    return result;
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            } while (std::chrono::steady_clock::now() < end);
+            throw std::runtime_error("campaign I/O timeout");
+        };
+        loader.request(staging, Source::New, 0, 0, "");
+        loader.cancel();
+        check(!loader.poll());
+        loader.request(staging, Source::Slot, 0, 0, id);
+        auto missing = false;
+        try {
+            wait();
+        } catch (const std::exception &error) {
+            check(std::string(error.what()) != "campaign I/O timeout");
+            missing = true;
+        }
+        check(missing);
+        loader.request(staging, Source::Import, 0, 0, "", file);
+        auto saved = wait()->finish();
+        check(saved.id == id && saved.snapshot == p.load(id).snapshot);
+        loader.request(staging, Source::Slot, 0, 0, id);
+        check(wait()->finish().snapshot == saved.snapshot);
+    }
+    check(staging.list(damaged).size() == 1 && !damaged);
+    check(std::distance(fs::directory_iterator(staging.root / "slots"), fs::directory_iterator{}) == 1);
     auto imported = copy.importCopy(file);
     check(copy.importCopy(file).snapshot == imported.snapshot);
     auto edit = imported.snapshot;

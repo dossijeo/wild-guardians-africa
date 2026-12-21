@@ -22,7 +22,14 @@ function sources(root) {
   const library = ["crops", "walls", "destruction", "cinema"].map(id => ({
     id, file: path.join(__dirname, "art", "library", id + ".png")
   }));
-  return { acts, library, fonts: FONT_PATHS.map(asset), logo: asset(menu.logo), biomes: selector.biomes.map((x) => asset(x.src)), cultures: selector.cultures.map((x) => asset(x.src)), manifest: [source, path.join(publicDir, "content/menu.json"), path.join(publicDir, "content/selector.json")] };
+  const hudSource=path.join(root,"src/ui/native-hud.js"), hud=fs.readFileSync(hudSource,"utf8");
+  const match=hud.match(/^const ASSETS=(\{[^\r\n]+\});/m);
+  if(!match) throw Error("Missing HUD artwork catalogue");
+  const hudAssets=JSON.parse(match[1]);
+  const names=["frame_top","frame_bottom","frame_left","frame_right","frame_tl","frame_tr","frame_bl","frame_br"];
+  const loadingFrames=Object.fromEntries(names.map(name=>{if(!hudAssets[name]?.src)throw Error("Missing frame "+name);return [name,asset(hudAssets[name].src)];}));
+  const loadingGarden=asset("/assets/ui/loading-ornament-v2.webp");
+  return { acts, library, loadingFrames, loadingGarden, fonts: FONT_PATHS.map(asset), logo: asset(menu.logo), biomes: selector.biomes.map((x) => asset(x.src)), cultures: selector.cultures.map((x) => asset(x.src)), manifest: [source, hudSource, path.join(publicDir, "content/menu.json"), path.join(publicDir, "content/selector.json")] };
 }
 const xml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c]);
 function svg(w, h, inner) {
@@ -85,7 +92,7 @@ async function main() {
   if (!arg) throw Error("Expected repository root and output file, or --inputs <repository-root>");
   const isInputs = arg === "--inputs", root = path.resolve(isInputs ? outArg ?? "." : arg), src = sources(root);
   const dependencyFiles = [__filename, path.join(__dirname, "package.json"), path.join(__dirname, "package-lock.json"), path.join(root, "package.json")];
-  const inputs = [...dependencyFiles, ...src.manifest, ...src.fonts, src.logo, ...src.library.map(item => item.file), ...src.acts, ...src.biomes, ...src.cultures];
+  const inputs = [...dependencyFiles, ...src.manifest, ...src.fonts, src.logo, src.loadingGarden, ...Object.values(src.loadingFrames), ...src.library.map(item => item.file), ...src.acts, ...src.biomes, ...src.cultures];
   for (const file of inputs) if (!fs.statSync(file).isFile()) throw Error("Missing input " + file);
   if (isInputs) {
     console.log(JSON.stringify(inputs));
@@ -123,6 +130,25 @@ async function main() {
   await raw("panel", panel());
   await raw("help", help());
   await raw("focus", focus());
+  // Original loading artwork. The screen places the garden at 3:1;
+  // the cancel frame is composed once at four times the 150x56 reference.
+  await raw("loading-garden", await sharp(src.loadingGarden).resize(960,320,{fit:"fill"}).png().toBuffer());
+  const fw=600,fh=224,cw=168,ch=Math.round(cw*330/400),frameX=cw*.966;
+  const frameParts=[
+    ["frame_top",frameX,cw*.22,fw-frameX*2,cw*.19],
+    ["frame_bottom",frameX,fh-cw*.45,fw-frameX*2,cw*.1975],
+    ["frame_left",cw*.245,cw*.79,cw*.19,Math.max(4,fh-cw*1.58)],
+    ["frame_right",fw-cw*.4325,cw*.79,cw*.19,Math.max(4,fh-cw*1.58)],
+    ["frame_tl",0,0,cw,ch],["frame_tr",fw-cw,0,cw,ch],
+    ["frame_bl",0,fh-ch,cw,ch],["frame_br",fw-cw,fh-ch,cw,ch]
+  ];
+  const overlays=[];
+  for(const [id,left,top,width,height] of frameParts) {
+    const w=Math.max(1,Math.round(width)),h=Math.max(1,Math.round(height));
+    overlays.push({input:await sharp(src.loadingFrames[id]).resize(w,h,{fit:"fill"}).png().toBuffer(),left:Math.round(left),top:Math.round(top)});
+  }
+  const cancelBase=svg(fw,fh,'<defs><linearGradient id="b" x2="0" y2="1"><stop stop-color="#9b683c"/><stop offset="1" stop-color="#55321c"/></linearGradient></defs><rect x="58" y="52" width="484" height="116" rx="46" fill="url(#b)"/>');
+  await raw("loading-frame",await sharp(cancelBase).composite(overlays).png().toBuffer());
   const roundIcon = inner => svg(112,112,defs + '<circle cx="56" cy="56" r="53" fill="#24130b"/><circle cx="56" cy="56" r="49" fill="url(#gold)"/><circle cx="56" cy="56" r="44" fill="url(#wood)"/>' + inner);
   const note = '<path fill="#fff1c6" d="M47 36l32-9v44a11 9 0 1 1-7-8V43l-18 5v30a11 9 0 1 1-7-8Z"/>';
   await raw("sound-on",roundIcon(note));

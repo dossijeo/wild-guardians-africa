@@ -1,20 +1,30 @@
 # Wild Guardians · Wild UI nativa
 
-La fase 3 presenta el menú del santuario en Windows x64 mediante C++, SDL3, SDL_GPU y Direct3D 12. La ventana y la interfaz usan un mismo dispositivo de gráficos. El ejecutable funciona sin navegador, WebView2, servidor, Node ni JavaScript.
+La fase 4 presenta el menú del santuario y el jardín de carga interactivo en Windows x64 mediante C++, SDL3, SDL_GPU y Direct3D 12. La ventana y la interfaz usan un mismo dispositivo de gráficos. El ejecutable funciona sin navegador, WebView2, servidor, Node ni JavaScript.
 
 ## Abrir el menú
 
-Descomprime el ZIP y ejecuta `wild-native.exe`. Mantén a su lado la DLL, los tres archivos de recursos y las carpetas `media` y `licenses`. Hace falta un controlador compatible con D3D12 y la biblioteca del sistema `D3DCompiler_47.dll`.
+Descomprime el ZIP y ejecuta `wild-native.exe`. Mantén a su lado la DLL, los tres archivos de recursos y las carpetas `media`, `loading` y `licenses`. Hace falta un controlador compatible con D3D12 y la biblioteca del sistema `D3DCompiler_47.dll`.
 
-- **Juego nuevo** combina seis biomas y cinco culturas. Puedes ampliar cada imagen antes de elegir. Al confirmar, crea una partida inicial en una ranura nueva y abre su ficha. La ficha es de solo lectura y la simulación jugable sigue pendiente de migración.
+- **Juego nuevo** combina seis biomas y cinco culturas. Puedes ampliar cada imagen antes de elegir. Al terminar la carga, crea una partida inicial en una ranura nueva y abre su ficha. La ficha es de solo lectura y la simulación jugable sigue pendiente de migración.
 - **Continuar** permite consultar las ranuras, importar una copia JSON de campaña o borrar una ranura local con confirmación. También puedes arrastrar un JSON al menú. La versión nativa guarda los datos por separado en el directorio de preferencias de SDL, bajo `Wild Guardians/Wild Native`. Para pruebas, `WG_NATIVE_PROFILE` permite elegir otro directorio. La aplicación no lee IndexedDB.
 - **Opciones** conserva idioma, música, volumen, iluminación, luciérnagas, movimiento, calidad del menú y preferencias de calidad y resolución para el futuro mundo jugable.
 - **Biblioteca** reúne tres laboratorios 3D, cinemáticas, dos galerías y los créditos tipográficos. Consulta los detalles más abajo.
 - **Salir** abre una confirmación. El botón de cierre de Windows cierra directamente la aplicación.
 
+## Jardín de carga
+
+Juego nuevo, Continuar e Importar abren una parcela con cuatro plantas de maíz. Pulsa sobre terreno libre para sembrar. La cámara se detiene mientras tocas la escena y retoma la órbita al soltar. El reloj del guardado determina la iluminación. De día, un haz dorado ilumina el maíz y la tierra. De noche aparecen la luz azul, las estrellas y el ambiente nocturno. El límite es de 18 plantas, sujeto al espacio disponible. El jardín es temporal y no afecta a los recursos de la partida.
+
+- **Cancelar** o **Esc** vuelve a la pantalla anterior. Si estabas creando una partida o importando una copia, se descarta la escritura provisional.
+- **Continuar**, **Intro** o **Espacio** permiten terminar cuando aparece el botón. El jardín también avanza automáticamente tras unos segundos de inactividad. Los últimos brotes tienen tiempo de crecer antes del fundido.
+- **Movimiento reducido** detiene la órbita y sustituye la subida de cámara por un fundido breve. El volumen de efectos controla el ambiente y la siembra.
+
+La preparación del archivo se realiza en un hilo de trabajo. El porcentaje sigue el crecimiento del jardín una vez preparada la partida y enviado el primer cuadro. Al acabar se abre la ficha de campaña de solo lectura. La entrada al mundo jugable requiere la siguiente parte de la migración.
+
 ## Biblioteca
 
-En **Cultivos**, elige una de las ocho especies, planta, cambia el ritmo de crecimiento y recoge la cosecha. En **Bastión**, alterna entre órbita y trazado, prueba muros y portones, golpea, repara o deshaz cambios. En **Destrucción**, explora cinco casas, aplica impactos, derrumba y reinicia. Los laboratorios guardan sus escenas en el perfil local, separadas de las campañas.
+En **Cultivos**, elige una de las ocho especies, planta, cambia el ritmo de crecimiento y recoge la cosecha. En **Bastión**, alterna entre órbita y trazado, prueba muros y portones, golpea, repara o deshaz cambios. En **Destrucción**, explora cinco casas, aplica impactos, derrumba y reinicia. Los tres laboratorios presentan el paisaje del santuario difuminado tras un degradado. Al derrumbar un edificio, el sombreado del daño aparece gradualmente en las zonas afectadas. Los laboratorios guardan sus escenas en el perfil local, separadas de las campañas.
 
 **Cinemáticas** presenta diez actos con cinco escenas cada uno, voz y subtítulos en español e inglés. El acceso sigue el progreso de las partidas locales, con un acto por cada diez noches y el último tras la victoria. Una instalación sin progreso muestra capítulos bloqueados. Puedes importar una copia de tu partida desde Continuar.
 
@@ -48,6 +58,8 @@ El modelo original es estático. El movimiento procede de la cámara, la ilumina
 `convert-ui.cjs` prepara el atlas de la interfaz a partir de los TTF del juego, el logotipo, las imágenes de `selector.json` y los diseños de controles. Fontkit obtiene el contorno y las métricas de Banga en peso 700 y Ga Maamli en peso 400. Sharp rasteriza los glifos y las imágenes durante la compilación. Se incluyen las licencias tipográficas en el paquete.
 
 El atlas WGUI v1 guarda dimensiones, rectángulos y métricas seguidos de una textura RGBA8. Wild UI compone el texto en UTF-8 con los glifos disponibles del atlas latino. Un mismo lote de triángulos dibuja imágenes, fondos y rótulos al final de la escena. El foco, la navegación y la detección de pulsaciones se calculan en C++.
+
+El jardín reutiliza las cinco mallas de maíz de `wild-labs.wgl`. Los conversores de carga preparan los cuatro puentes de geometría, las texturas de terreno y montaña y tres sonidos. Las transiciones entre etapas se han alargado para que sean visibles durante el crecimiento acelerado.
 
 ## Compilar y comprobar
 

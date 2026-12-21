@@ -1,5 +1,7 @@
 #pragma once
 #include <filesystem>
+#include <memory>
+#include <utility>
 #include <string>
 #include <vector>
 
@@ -7,6 +9,7 @@ struct Campaign {
     std::string id, seed;
     int day = 0, biome = 0, culture = 0, money = 0, nights = 0, unlocked = 0;
     int buildings = 0, workers = 0, plants = 0;
+    double time = 0;
     long long updated = 0;
     std::string snapshot;
 };
@@ -38,12 +41,31 @@ struct Preferences {
     bool operator==(const Preferences &p) const;
 };
 
+// A prepared save stays private until the loading screen completes. Dropping
+// the handle, including on asynchronous cancellation, discards the temporary file.
+class PendingCampaign {
+    friend struct Profile;
+    Campaign state;
+    std::filesystem::path temporary, destination;
+    void stage(const std::filesystem::path &file);
+
+  public:
+    explicit PendingCampaign(Campaign value) : state(std::move(value)) {}
+    PendingCampaign(const PendingCampaign &) = delete;
+    PendingCampaign &operator=(const PendingCampaign &) = delete;
+    ~PendingCampaign();
+    const Campaign &preview() const { return state; }
+    Campaign finish();
+};
+
 // Operations either publish a complete file or throw. Loads never rewrite a save.
 struct Profile {
     std::filesystem::path root;
     Preferences read() const;
     void write(const Preferences &) const;
     std::vector<Campaign> list(bool &damaged) const;
+    std::unique_ptr<PendingCampaign> prepareStart(int biome, int culture) const;
+    std::unique_ptr<PendingCampaign> prepareImport(const std::filesystem::path &) const;
     Campaign start(int biome, int culture) const;
     Campaign load(const std::string &id) const;
     Campaign importCopy(const std::filesystem::path &) const;

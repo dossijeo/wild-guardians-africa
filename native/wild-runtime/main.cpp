@@ -21,6 +21,7 @@
 #include "media.h"
 #include "labs.h"
 #include "campaign-view.h"
+#include "loading-screen.h"
 
 namespace {
 
@@ -43,7 +44,9 @@ struct App {
     bool labsReady = false, suspended = false, automated = false;
     Profile profile;
     Preferences saved;
+    LoadingScreen loading;
     CampaignView campaign;
+    float reveal = 0.f;
     LicenseView license;
 
     void toggleFullscreen() {
@@ -52,10 +55,13 @@ struct App {
             SDL_Log("Fullscreen: %s", SDL_GetError());
     }
 
-    bool viewer() const { return license.active || labs.active || media.active || campaign.active; }
+    bool viewer() const {
+        return loading.active || license.active || labs.active || media.active || campaign.active;
+    }
     void audio() {
         media.reducedMotion(wildMenu.reduced);
-        media.settings(wildMenu.musicOn, wildMenu.music, wildMenu.sfx, suspended);
+        media.settings(wildMenu.musicOn, wildMenu.music, wildMenu.sfx, suspended || loading.active);
+        loading.suspend(suspended);
     }
     void refresh() {
         auto &m = wildMenu;
@@ -129,22 +135,19 @@ struct App {
             return;
         try {
             if (id == "start" || id == "load" || id == "import") {
-                Campaign state;
-                if (id == "start")
-                    state = profile.start(m.biome, m.culture);
-                else if (id == "load")
-                    state = profile.load(m.slotId);
-                else {
-                    auto path = drop.empty() ? chooseSave() : drop;
+                std::filesystem::path path;
+                if (id == "import") {
+                    path = drop.empty() ? chooseSave() : drop;
                     if (path.empty())
                         return;
-                    state = profile.importCopy(path);
                 }
-                m.slotId = state.id;
-                refresh();
-                if (id != "start")
-                    m.show("continue", "load-" + m.slotId);
-                campaign.open(std::move(state), Preferences::from(m), id == "start");
+                using Source = LoadingScreen::Source;
+                loading.begin(profile,
+                              id == "start"  ? Source::New
+                              : id == "load" ? Source::Slot
+                                             : Source::Import,
+                              Preferences::from(m), m.slotId, path);
+                audio();
             } else if (id == "erase" || id == "retry") {
                 if (id == "erase")
                     profile.erase(m.slotId);
@@ -185,6 +188,42 @@ struct App {
                 m.showError(en ? "Could not open this resource." : "No se pudo abrir este recurso.");
         }
     }
+    void loadingFailed(const std::exception &e) {
+        SDL_Log("Campaign preparation: %s", e.what());
+        loading.cancel();
+        audio();
+        wildMenu.cancelPointer();
+        if (loading.source == LoadingScreen::Source::Import)
+            wildMenu.showError(wildMenu.english ? "Invalid save or slot already in use."
+                                                : "Guardado incompatible o ranura ocupada.");
+        else
+            wildMenu.showError(wildMenu.english ? "Could not prepare the campaign."
+                                                : "No se pudo preparar la partida.");
+    }
+    void completeLoading(double now) {
+        const bool fresh = loading.source == LoadingScreen::Source::New;
+        auto state = loading.finish();
+        auto &m = wildMenu;
+        m.slotId = state.id;
+        // Update the single affected row. Re-enumerating all saves here would
+        // synchronously re-read every snapshot on the presentation thread.
+        auto row =
+            std::find_if(m.slots.begin(), m.slots.end(), [&](const auto &s) { return s.id == state.id; });
+        WildSlot entry{state.id, state.day, state.biome, state.culture, state.money};
+        if (row == m.slots.end())
+            m.slots.insert(m.slots.begin(), entry);
+        else
+            *row = entry;
+        m.unlocked = std::max(m.unlocked, state.unlocked);
+        if (!fresh) {
+            m.show("continue", "load-" + m.slotId);
+            journey.go("continue", now, true);
+        }
+        m.cancelPointer();
+        campaign.open(std::move(state), Preferences::from(m), fresh);
+        reveal = m.reduced ? .12f : .45f;
+        audio();
+    }
     bool initialized = false;
     bool claimed = false;
     bool idleWaited = false;
@@ -199,6 +238,7 @@ struct App {
     ~App() {
         if (gpu) {
             waitIdle();
+            loading.release();
             media.release();
             labs.release();
             uiRenderer.release();
@@ -266,6 +306,8 @@ bool initialize(App &app) {
         std::fprintf(stderr, "ERROR media: %s\n", app.media.error.c_str());
         return false;
     }
+    if (!app.loading.init(app.gpu, SDL_GetGPUSwapchainTextureFormat(app.gpu, app.window)))
+        return fail("diorama de carga");
     app.configure();
     SDL_SetWindowMinimumSize(app.window, 320, 320);
     int w = 0, h = 0;
@@ -293,6 +335,8 @@ std::string journeyDoor(const std::string &screen) {
 }
 void drawOverlay(void *context, SDL_GPUCommandBuffer *cmd, SDL_GPURenderPass *pass, Uint32 w, Uint32 h) {
     auto &app = *static_cast<App *>(context);
+    if (app.loading.active)
+        app.loading.draw(cmd, pass, int(w), int(h));
     if (app.labs.active)
         app.labs.draw(cmd, pass, w, h);
     if (app.media.active)
@@ -304,28 +348,56 @@ void drawOverlay(void *context, SDL_GPUCommandBuffer *cmd, SDL_GPURenderPass *pa
 
 int main(int argc, char **argv) {
     bool smoke = false;
-    bool smokeInput = false;
+    bool smokeInput = false, smokeGarden = false;
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--smoke") == 0)
             smoke = true;
         else if (std::strcmp(argv[i], "--smoke-input") == 0)
             smokeInput = true;
+        else if (std::strcmp(argv[i], "--smoke-garden") == 0)
+            smokeGarden = true;
         else {
-            std::fprintf(stderr, "Uso: wild-native [--smoke | --smoke-input]\n");
+            std::fprintf(stderr, "Uso: wild-native [--smoke | --smoke-input | --smoke-garden]\n");
             return 2;
         }
     }
-    if (smoke && smokeInput) {
-        std::fprintf(stderr, "ERROR: --smoke y --smoke-input son independientes\n");
+    if (int(smoke) + int(smokeInput) + int(smokeGarden) > 1) {
+        std::fprintf(stderr, "ERROR: elige una prueba por ejecución\n");
         return 2;
     }
 
+    // The test directory outlives the I/O thread. Never use a player's profile in smoke tests.
+    struct GardenSmoke {
+        std::filesystem::path root;
+        ~GardenSmoke() {
+            if (root.empty())
+                return;
+            std::error_code ec;
+            std::filesystem::remove_all(root, ec);
+        }
+    } test;
     App app;
-    app.automated = smoke || smokeInput;
+    app.automated = smoke || smokeInput || smokeGarden;
     if (!initialize(app))
         return 1;
     if (smokeInput)
         app.wildMenu.reduced = true;
+    if (smokeGarden) {
+        try {
+            const auto temp = std::filesystem::temp_directory_path() /
+                              ("wild-garden-" + std::to_string(GetCurrentProcessId()) + "-" +
+                               std::to_string(SDL_GetTicksNS()));
+            if (!std::filesystem::create_directory(temp))
+                return 1;
+            test.root = temp;
+            app.profile.root = temp;
+            app.loading.begin(app.profile, LoadingScreen::Source::New, Preferences{}, {}, {});
+            app.audio();
+        } catch (const std::exception &e) {
+            std::fprintf(stderr, "ERROR smoke-garden: %s\n", e.what());
+            return 1;
+        }
+    }
     app.displayedMenu = app.wildMenu;
     bool running = true;
     bool resized = false;
@@ -406,7 +478,9 @@ int main(int argc, char **argv) {
                 const double eventNow = double(SDL_GetTicks()) * .001;
                 const WildTrip flight = app.journey.sample(eventNow);
                 if (app.viewer()) {
-                    if (app.media.active)
+                    if (app.loading.active)
+                        app.loading.event(scaled, pixelW, pixelH);
+                    else if (app.media.active)
                         app.media.event(scaled);
                     else if (app.labs.active) {
                         app.labs.event(scaled);
@@ -532,7 +606,7 @@ int main(int argc, char **argv) {
         if (!paused)
             time += dt;
         previous = now;
-        if ((smoke || smokeInput) && SDL_GetTicks() - start > 20000) {
+        if (app.automated && SDL_GetTicks() - start > 20000) {
             std::fprintf(stderr, "ERROR smoke: tiempo agotado\n");
             return 1;
         }
@@ -595,6 +669,14 @@ int main(int argc, char **argv) {
                                                         : "No se pudo cargar la escena.");
             app.ui.begin();
         }
+        if (app.loading.active) {
+            try {
+                app.loading.prepare(cmd, app.ui, int(width), int(height), dt);
+            } catch (const std::exception &e) {
+                app.loadingFailed(e);
+                app.ui.begin();
+            }
+        }
         if (app.license.active)
             app.license.draw(app.ui, int(width), int(height));
         if (app.campaign.active)
@@ -613,6 +695,11 @@ int main(int argc, char **argv) {
                 return 1;
             }
         }
+        if (app.reveal > 0) {
+            app.ui.sprite("white", 0, 0, float(width), float(height),
+                          uint32_t(255.f * app.reveal / (app.wildMenu.reduced ? .12f : .45f)));
+            app.reveal = std::max(0.f, app.reveal - dt);
+        }
         if (!app.uiRenderer.prepare(cmd, app.ui.vertices)) {
             const std::string original = SDL_GetError();
             SDL_SubmitGPUCommandBuffer(cmd);
@@ -622,7 +709,8 @@ int main(int argc, char **argv) {
         const float sceneTime = app.wildMenu.reduced ? 0.f : time;
         if (!app.menu.draw(cmd, target, width, height, sceneTime, yaw, pitch, zoom, app.wildMenu.sun,
                            app.wildMenu.glow, app.wildMenu.fireflies, showUI ? drawOverlay : nullptr,
-                           showUI ? &app : nullptr, trip, app.wildMenu.firePower, app.wildMenu.menuQuality)) {
+                           showUI ? &app : nullptr, trip, app.wildMenu.firePower, app.wildMenu.menuQuality,
+                           app.loading.active)) {
             const std::string original = SDL_GetError();
             // The swapchain texture is already acquired: SDL requires submission.
             if (!SDL_SubmitGPUCommandBuffer(cmd))
@@ -634,9 +722,72 @@ int main(int argc, char **argv) {
             fail("SDL_SubmitGPUCommandBuffer");
             return 1;
         }
+        if (app.loading.active) {
+            app.loading.submitted();
+            if (app.loading.complete()) {
+                try {
+                    app.completeLoading(journeyNow);
+                } catch (const std::exception &e) {
+                    app.loadingFailed(e);
+                }
+            }
+        }
         ++submissions;
         drewUI |= showUI && !app.ui.vertices.empty();
 
+        if (smokeGarden) {
+            if (inputPhase == 3) {
+                if (app.loading.active || app.campaign.active || !app.waitIdle())
+                    return 1;
+                bool damaged = false;
+                if (!app.profile.list(damaged).empty() || damaged)
+                    return 1;
+                std::printf("smoke-garden=ok plants=6 cancelled=1 submissions=%u\n", submissions);
+                return 0;
+            }
+            if (!app.loading.active || app.ui.vertices.empty() ||
+                app.loading.plantCount() != size_t(4 + inputPhase)) {
+                std::fprintf(stderr, "ERROR smoke-garden: entrada o presentación, fase %d\n", inputPhase);
+                return 1;
+            }
+            SDL_Event e{};
+            const auto id = SDL_GetWindowID(app.window);
+            if (inputPhase == 0) {
+                int w, h;
+                if (!SDL_GetWindowSize(app.window, &w, &h))
+                    return 1;
+                e.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+                e.button.windowID = id;
+                e.button.button = SDL_BUTTON_LEFT;
+                e.button.down = true;
+                e.button.x = w * .50f;
+                e.button.y = h * 390.f / 720.f;
+                if (!SDL_PushEvent(&e))
+                    return 1;
+                e.type = SDL_EVENT_MOUSE_BUTTON_UP;
+                e.button.down = false;
+            } else if (inputPhase == 1) {
+                e.type = SDL_EVENT_FINGER_DOWN;
+                e.tfinger.windowID = id;
+                e.tfinger.fingerID = 1;
+                e.tfinger.touchID = 1;
+                e.tfinger.x = 700.f / 1280.f;
+                e.tfinger.y = 400.f / 720.f;
+                if (!SDL_PushEvent(&e))
+                    return 1;
+                e.type = SDL_EVENT_FINGER_UP;
+            } else {
+                if (now - start < 3000)
+                    continue;
+                e.type = SDL_EVENT_KEY_DOWN;
+                e.key.windowID = id;
+                e.key.key = SDLK_ESCAPE;
+                e.key.down = true;
+            }
+            if (!SDL_PushEvent(&e))
+                return 1;
+            ++inputPhase;
+        }
         if (smokeInput) {
             if (inputPhase == 3) {
                 if (!drewUI || app.ui.vertices.empty()) {
@@ -726,7 +877,7 @@ int main(int argc, char **argv) {
             return 0;
         }
     }
-    if (smoke || smokeInput) {
+    if (app.automated) {
         std::fprintf(stderr, "ERROR smoke: ventana cerrada antes de completar\n");
         return 1;
     }

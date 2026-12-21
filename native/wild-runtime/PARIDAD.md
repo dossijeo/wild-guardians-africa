@@ -30,6 +30,13 @@ Referencias de cámara y controles en `src/ui/wild-ui/`, especialmente `journey.
 | Cinemáticas | Acceso según progreso, escenas, fundidos, sonido, subtítulos, movimiento reducido, avance y salida en ambos idiomas | `wild-media-input-test` y `wild-library-test`. Este último usa una salida de audio simulada y verifica cambios en los datos de interfaz |
 | Créditos | Licencias completas, páginas, flechas, rueda, volver al control anterior | Revisión visual en los tres tamaños, con teclado y ratón |
 
+## Jardín y transición de los laboratorios
+
+- Contrasta el jardín con `worker-loading-diorama.js`, `loading-plants.js`, `loading-orbit.js` y la franja de carga de Wild UI. Verifica cuatro plantas iniciales, separación, siembra cerca de otra planta, gesto arrastrado, última siembra, frenado, ambiente de día y noche, cancelación y movimiento reducido.
+- `wild-garden-test` comprueba la proyección, las etapas del maíz y el centrado de los rótulos con el atlas real en los dos idiomas y tres tamaños. `wild-native-smoke-garden` introduce eventos de ratón y dedo en SDL, llega a seis plantas y cancela sobre un perfil temporal. `wild-profile-test` cubre el descarte de preparados, la colisión de ranura y el reintento asíncrono. Revisa también que al reabrir un guardado se conserve su contenido.
+- Comprueba en pantalla las proporciones de la montaña y del marco en escritorio, apaisado bajo y vertical. Compara una partida recién creada y un guardado de noche. Las cuatro franjas del haz deben coincidir en la niebla, las plantas y la tierra, y atenuarse al elevarse la cámara. Usa `webgpu-loading-mist.js`, `webgpu-loading-diffuse.js` y `skyNight` como referencias. El cielo y la iluminación son una recreación nativa. El porcentaje representa la animación del jardín y la transición acaba en la ficha.
+- En Biblioteca, compara cada fondo con el paisaje difuminado del estudio. En Destrucción, fija la cámara y captura la fachada intacta, el inicio de Derrumbar, el impacto y la ruina. El primer cuadro debe mantener la iluminación en las paredes intactas. Revisa por separado cómo se mueven los fragmentos.
+
 ## Diferencias que siguen abiertas
 
 - La ficha de campaña lee el estado y muestra sus datos. Faltan la ejecución de la simulación, la recuperación de la sesión jugable y el uso de los ajustes del mundo dentro de ella. La validación al importar comprueba la estructura necesaria para el menú. La admisión completa del estado por el motor es una comprobación independiente.

@@ -379,7 +379,7 @@ struct MenuRenderer {
     using Overlay = void (*)(void*, SDL_GPUCommandBuffer*, SDL_GPURenderPass*, Uint32, Uint32);
     bool draw(SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* target, Uint32 width, Uint32 height, float time,
               float yaw, float pitch, float zoom, float sun, float glow, bool firefliesEnabled,
-              Overlay overlay, void* overlayContext, const WildTrip& trip, float firePower, int quality) {
+              Overlay overlay, void* overlayContext, const WildTrip& trip, float firePower, int quality, bool overlayOnly = false) {
         if (!resizeDepth(width, height)) return false;
         SDL_GPUColorTargetInfo color{};
         color.texture = target;
@@ -395,6 +395,11 @@ struct MenuRenderer {
         z.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
         SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(cmd, &color, 1, &z);
         if (!pass) return false;
+        if (overlayOnly && overlay) {
+            overlay(overlayContext, cmd, pass, width, height);
+            SDL_EndGPURenderPass(pass);
+            return true;
+        }
         V3 eye;
         Matrix vp = camera(float(width), float(height), time, yaw, pitch, zoom, eye, trip);
         Uniform uniform{};

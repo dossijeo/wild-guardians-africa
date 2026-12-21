@@ -103,15 +103,18 @@ O meshVS(V v){O o;float3 p=(v.p-centerScale.xyz)*centerScale.w;
  p+=translation.xyz;o.p=mul(vp,float4(p,1));o.n=normal;o.uv=v.uv;o.height=p.y;o.damage=options.x;o.original=original;return o;}
 float4 meshPS(O i,bool front:SV_IsFrontFace):SV_Target {float4 c=map.Sample(smp,i.uv);clip(c.a-.12);
  float3 n=normalize(i.n)*(front?1:-1);float sun=saturate(dot(n,normalize(float3(3,5,4))));
- float grain=frac(sin(dot(floor(i.original*6),float3(12.9898,78.233,37.719)))*43758.5453);
+ // The light rig does not change on impact. Scorch only the exposed edges.
+ float soot=0;
  if(i.damage>.05){
   float r0=.45*smoothstep(.05,.72,i.damage),r1=.38*smoothstep(.22,.85,i.damage),r2=.35*smoothstep(.4,.96,i.damage);
   float field=min(length(i.original-float3(-.65,1.05,1.25))-r0,
               min(length(i.original-float3(.65,2.05,1.25))-r1,length(i.original-float3(0,2.7,-1.15))-r2));
-  clip(field+(grain-.5)*.08);
+  float jagged=sin(dot(i.original,float3(17,9,37)))*sin(dot(i.original,float3(43,31,3)));
+  field+=jagged*.035;
+  clip(field);
+  soot=(1-smoothstep(0,.27,field))*smoothstep(.05,.45,i.damage)*.58;
  }
- float soot=smoothstep(.12,.95,i.damage)*(.25+.35*grain);
- float3 l=float3(.43,.39,.33)+sun*float3(.74,.67,.53);return float4(saturate(c.rgb*l*(1-soot)),c.a);}
+ float3 l=float3(.43,.39,.33)+sun*float3(.74,.67,.53);return float4(saturate(c.rgb*l*(1-soot)),1);}
 struct G {float4 p:SV_Position;float2 world:TEXCOORD0;};
 G groundVS(uint v:SV_VertexID){static const float2 q[6]={float2(-1,-1),float2(1,-1),float2(1,1),float2(-1,-1),float2(1,1),float2(-1,1)};
  G o;o.world=q[v]*6;o.p=mul(vp,float4(o.world.x,-.03,o.world.y,1));return o;}
@@ -119,10 +122,21 @@ float4 groundPS(G i):SV_Target{float2 cell=abs(frac(i.world*.5)-.5);float grid=1
  float vignette=saturate(1-length(i.world)/9);float shadow=0;
  [loop] for(int j=0;j<int(shadowCount.x);j++){float2 d=i.world-shadows[j].xy;
   shadow=max(shadow,shadows[j].w*exp(-dot(d,d)*shadows[j].z));}
- return float4((float3(.21,.14,.08)*(.7+.3*vignette)+grid*.025)*(1-shadow),1);}
+ float radius=length(i.world);
+ float edge=1-smoothstep(5.72,5.97,radius);
+ clip(edge-.001);
+ float grain=frac(sin(dot(floor(i.world*92),float2(12.9898,78.233)))*43758.5453);
+ float3 clay=lerp(float3(.29,.145,.07),float3(.67,.47,.29),smoothstep(0,.16,5.9-radius));
+ float3 ground=clay*(.75+.23*vignette+.04*grain)*(.94+.06*grid)*(1-shadow);
+ return float4(ground*edge,edge);}
 struct Q {float4 p:SV_Position;float2 uv:TEXCOORD0;};
 Q screenVS(uint id:SV_VertexID){Q o;float2 q=float2((id<<1)&2,id&2);o.p=float4(q*float2(2,-2)+float2(-1,1),0,1);o.uv=q;return o;}
-float4 screenPS(Q i):SV_Target{return map.Sample(smp,i.uv);}
+Texture2D landscape : register(t1,space2);
+SamplerState studioSampler : register(s1,space2);
+float4 screenPS(Q i):SV_Target{
+ float4 scene=map.Sample(smp,i.uv);
+ return float4(scene.rgb+landscape.Sample(studioSampler,i.uv).rgb*(1-scene.a),1);
+}
 struct P {float4 p:SV_Position;float2 uv:TEXCOORD0;float4 color:COLOR0;};
 P particleVS(uint v:SV_VertexID,uint instance:SV_InstanceID){
  static const float2 quad[6]={float2(-1,-1),float2(1,-1),float2(1,1),float2(-1,-1),float2(1,1),float2(-1,1)};
@@ -192,6 +206,7 @@ struct WildLabs::Impl {
     SDL_GPUTextureFormat format{};
     SDL_GPUBuffer *vertices = nullptr, *indices = nullptr;
     std::vector<Texture> textures;
+    Uint32 studio = 0;
     std::vector<Mesh> meshes;
     std::unordered_map<std::string, size_t> byName;
     SDL_GPUSampler *sampler = nullptr;
@@ -279,6 +294,9 @@ bool WildLabs::Impl::load() {
         return SDL_SetError("Índice WGL inválido");
     uint64_t vertexBytes = 0, indexBytes = 0;
     meshes.reserve(count);
+    if (!u32(20) || u32(20) > texCount)
+        return SDL_SetError("Falta fondo de laboratorio");
+    studio = u32(20) - 1;
     textures.resize(texCount);
     for (uint32_t i = 0; i < count; i++) {
         size_t at = 24 + size_t(i) * 96, len = 0;
@@ -411,7 +429,7 @@ bool WildLabs::Impl::pipeline() {
     SDL_GPUShader *vs = compile(gpu, "meshVS", "vs_5_1", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0),
                   *ps = compile(gpu, "meshPS", "ps_5_1", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 1),
                   *sv = compile(gpu, "screenVS", "vs_5_1", SDL_GPU_SHADERSTAGE_VERTEX, 0, 0),
-                  *sp = compile(gpu, "screenPS", "ps_5_1", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 1),
+                  *sp = compile(gpu, "screenPS", "ps_5_1", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 2),
                   *pv = compile(gpu, "particleVS", "vs_5_1", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0),
                   *pp = compile(gpu, "particlePS", "ps_5_1", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0),
                   *gv = compile(gpu, "groundVS", "vs_5_1", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0),
@@ -741,9 +759,13 @@ void WildLabs::Impl::advance(float delta) {
             if (selectedPlant >= 0)
                 growth = plants[selectedPlant].growth;
         }
-        if (kind == "destruction" && damage >= .999f && visualDamage >= .79f)
-            visualDamage = std::min(damage, visualDamage + delta * (.21f / 3.2f));
-        else {
+        if (kind == "destruction" && damage >= .999f) {
+            // Ease into the break-up from the actual displayed state, including
+            // when the user collapses an intact house in one click.
+            const float rate = visualDamage < .79f ? .79f / .56f : .21f / 3.2f;
+            const float limit = visualDamage < .79f ? .79f : 1.f;
+            visualDamage = std::min(limit, visualDamage + delta * rate);
+        } else {
             const float rate = std::min(1.f, delta * 2.f);
             visualDamage += (damage - visualDamage) * rate;
         }
@@ -954,7 +976,6 @@ void WildLabs::Impl::activate(const std::string &id) {
             damage = std::min(1.f, damage + .2f);
             if (damage >= .79f) {
                 damage = 1;
-                visualDamage = std::max(.79f, visualDamage);
                 playing = true;
             }
         }
@@ -975,7 +996,6 @@ void WildLabs::Impl::activate(const std::string &id) {
             }
         } else {
             damage = 1;
-            visualDamage = std::max(.79f, visualDamage);
             playing = true;
         }
     } else if (id == "play")
@@ -1455,7 +1475,7 @@ bool WildLabs::prepare(SDL_GPUCommandBuffer *cmd, WildUI &ui, int w, int h, floa
     color.texture = p.color;
     color.load_op = SDL_GPU_LOADOP_CLEAR;
     color.store_op = SDL_GPU_STOREOP_STORE;
-    color.clear_color = {.105f, .07f, .045f, 1};
+    color.clear_color = {0, 0, 0, 0};
     SDL_GPUDepthStencilTargetInfo depth{};
     depth.texture = p.depth;
     depth.clear_depth = 1;
@@ -1559,8 +1579,9 @@ bool WildLabs::prepare(SDL_GPUCommandBuffer *cmd, WildUI &ui, int w, int h, floa
 void WildLabs::draw(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPass *pass, Uint32, Uint32) {
     if (!active || !impl || !impl->color || !cmd || !pass)
         return;
-    SDL_GPUTextureSamplerBinding texture{impl->color, impl->sampler};
+    SDL_GPUTextureSamplerBinding textures[] = {{impl->color, impl->sampler},
+                                                {impl->textures[impl->studio].gpu, impl->sampler}};
     SDL_BindGPUGraphicsPipeline(pass, impl->screenPipeline);
-    SDL_BindGPUFragmentSamplers(pass, 0, &texture, 1);
+    SDL_BindGPUFragmentSamplers(pass, 0, textures, 2);
     SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
 }

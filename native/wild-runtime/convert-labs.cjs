@@ -80,8 +80,24 @@ async function main(){
  function raw(buffer,components,kind){const size=kind==='f'?4:2;if(buffer.length%(components*size))throw Error('Invalid wall array');return {count:buffer.length/(components*size),get:(i,k=0)=>kind==='f'?buffer.readFloatLE((i*components+k)*4):buffer.readUInt16LE((i*components+k)*2)};}
  for(const [id,p] of Object.entries(walls.pieces))append(`wall:${id}`,raw(binary(p.p),3,'f'),raw(binary(p.n),3,'f'),raw(binary(p.uv),2,'f'),raw(binary(p.i),1,'u'),wallTexture);
  if(Object.keys(walls.pieces).length!==20)throw Error('Expected 20 wall variants');
+ // Match the defocused landscape and three-stop veil in Wild UI labs/studio.js.
+ const studio = await sharp(path.join(root, 'public/menu/art/sanctuary-valley-v1.png'))
+   .resize(688, 408, {fit:'fill'}).blur(8).extract({left:24,top:24,width:640,height:360})
+   .ensureAlpha().raw().toBuffer();
+ const stops = [[0x1c,0x13,0x0e,0xef],[0x36,0x19,0x08,0x55],[0x19,0x0e,0x09,0xdd]];
+ for (let y=0;y<360;y++) {
+   const v=(y+.5)/360, i=v<.38?0:1, t=i?(v-.38)/.62:v/.38;
+   const tint=stops[i].map((c,k)=>c*(1-t)+stops[i+1][k]*t);
+   const opacity=tint[3]/255;
+   for(let p=640*y*4;p<640*(y+1)*4;p+=4){
+     for(let k=0;k<3;k++)studio[p+k]=Math.round(studio[p+k]*(1-opacity)+tint[k]*opacity);
+     studio[p+3]=255;
+   }
+ }
+ textures.push({data:studio,width:640,height:360});
  // Header 24 bytes; each mesh 96 bytes, each texture 16 bytes, LE offsets absolute.
  const header=Buffer.alloc(24+meshes.length*96+textures.length*16);header.write('WGL1');header.writeUInt32LE(1,4);header.writeUInt32LE(meshes.length,8);header.writeUInt32LE(textures.length,12);
+ header.writeUInt32LE(textures.length,20); // one-based studio texture index
  let offset=header.length;const payload=[];
  for(let i=0;i<meshes.length;i++){
   const m=meshes[i],at=24+i*96;header.write(m.name,at,'ascii');header.writeUInt32LE(m.textureId,at+48);header.writeUInt32LE(m.vertices.length/32,at+52);header.writeUInt32LE(m.indices.length/4,at+56);

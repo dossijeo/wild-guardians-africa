@@ -65,7 +65,7 @@ add_custom_command(OUTPUT "${WILD_RUNTIME_DIR}/media/timeline.wgm"
 add_custom_command(OUTPUT "${WILD_RUNTIME_DIR}/wild-labs.wgl"
   COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/convert-labs.cjs" "${WILD_ASSET_ROOT}" "${WILD_RUNTIME_DIR}/wild-labs.wgl"
   DEPENDS convert-labs.cjs "${PUBLIC_DIR}/content/destruction.json" "${PUBLIC_DIR}/content/models.json"
-    "${PUBLIC_DIR}/library/walls/bastion-assets.json" VERBATIM)
+    "${PUBLIC_DIR}/library/walls/bastion-assets.json" "${PUBLIC_DIR}/menu/art/sanctuary-valley-v1.png" VERBATIM)
 add_custom_target(wild-library
   COMMAND ${CMAKE_COMMAND} -E make_directory "${WILD_RUNTIME_DIR}/licenses"
   COMMAND ${CMAKE_COMMAND} -E copy_if_different "${PUBLIC_DIR}/licenses/ga.txt"
