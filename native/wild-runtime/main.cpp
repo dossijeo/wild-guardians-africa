@@ -15,6 +15,7 @@
 #include "menu-renderer.h"
 #include "wild-ui.h"
 #include "wild-menu.h"
+#include "journey.h"
 
 namespace {
 
@@ -30,6 +31,8 @@ struct App {
     UiRenderer uiRenderer;
     WildUI ui;
     WildMenu wildMenu;
+    WildMenu displayedMenu;
+    WildJourney journey;
     bool initialized = false;
     bool claimed = false;
     bool idleWaited = false;
@@ -100,6 +103,13 @@ bool initialize(App& app) {
     return true;
 }
 
+// Subpages of one section share a single camera journey.
+std::string journeyDoor(const std::string& screen) {
+    if (screen == "biome" || screen == "culture" || screen == "summary") return "new";
+    if (screen == "library" || screen == "library-biome" || screen == "library-culture") return "library";
+    if (screen == "continue" || screen == "options" || screen == "exit") return screen;
+    return ""; // home and help
+}
 void drawOverlay(void* context, SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, Uint32 w, Uint32 h) {
     static_cast<UiRenderer*>(context)->draw(cmd, pass, w, h);
 }
@@ -126,6 +136,8 @@ int main(int argc, char** argv) {
 
     App app;
     if (!initialize(app)) return 1;
+    if (smokeInput) app.wildMenu.reduced = true;
+    app.displayedMenu = app.wildMenu;
     bool running = true;
     bool resized = false;
     bool resizeObserved = false;
@@ -153,6 +165,10 @@ int main(int argc, char** argv) {
                 running = false;
             if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) app.wildMenu.cancelPointer();
             if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_F2 && !event.key.repeat) {
+                // Camera mode starts from the phase-2 pose. Complete any pending
+                // transition so returning to UI restores the selected section.
+                app.journey.finish();
+                app.displayedMenu = app.wildMenu;
                 showUI = !showUI;
                 app.wildMenu.cancelPointer();
                 if (showUI) {
@@ -187,7 +203,33 @@ int main(int argc, char** argv) {
                         scaled.wheel.mouse_y *= float(pixelH) / logicalH;
                     }
                 }
+                const double eventNow = double(SDL_GetTicks()) * .001;
+                const WildTrip flight = app.journey.sample(eventNow);
+                const bool escape = scaled.type == SDL_EVENT_KEY_DOWN && scaled.key.key == SDLK_ESCAPE;
+                const bool pointerDown =
+                    (scaled.type == SDL_EVENT_MOUSE_BUTTON_DOWN && scaled.button.button == SDL_BUTTON_LEFT) ||
+                    scaled.type == SDL_EVENT_FINGER_DOWN;
+                const bool activationKey = scaled.type == SDL_EVENT_KEY_DOWN && !scaled.key.repeat &&
+                                           (scaled.key.key == SDLK_RETURN || scaled.key.key == SDLK_RETURN2 ||
+                                            scaled.key.key == SDLK_SPACE);
+                if (flight.moving && !escape) {
+                    // Motion never skips a flight. A fresh press completes it,
+                    // but neither that press nor its release activates a target.
+                    if (pointerDown || activationKey) {
+                        app.journey.finish();
+                        app.wildMenu.cancelPointer();
+                        app.displayedMenu = app.wildMenu;
+                    }
+                    continue;
+                }
+                const WildMenu beforeEvent = app.wildMenu;
+                const std::string oldDoor = journeyDoor(app.wildMenu.screen);
                 app.wildMenu.event(scaled);
+                const std::string newDoor = journeyDoor(app.wildMenu.screen);
+                if (newDoor != oldDoor) {
+                    if (!flight.moving) app.displayedMenu = beforeEvent;
+                    app.journey.go(newDoor, eventNow, app.wildMenu.reduced);
+                }
                 if (app.wildMenu.quit) running = false;
                 continue;
             }
@@ -277,10 +319,21 @@ int main(int argc, char** argv) {
             std::printf("size_resized=%ux%u\n", width, height);
         }
 
+        const double journeyNow = double(now) * .001;
+        WildTrip trip = app.journey.sample(journeyNow);
+        if (!showUI) {
+            // F2 camera controls operate from the unapproached phase-2 pose.
+            trip = WildTrip{};
+            trip.opacity = 1.f;
+        }
         app.ui.begin();
         if (showUI) {
             app.wildMenu.resize(int(width), int(height));
-            app.wildMenu.draw(app.ui, time);
+            // The outgoing section remains visible until its dissolve ends.
+            if (!trip.moving || !trip.departing) app.displayedMenu = app.wildMenu;
+            app.displayedMenu.resize(int(width), int(height));
+            app.displayedMenu.draw(app.ui, time);
+            app.ui.fade(trip.opacity);
             if ((smoke || smokeInput) && app.ui.vertices.empty()) {
                 SDL_SubmitGPUCommandBuffer(cmd);
                 std::fprintf(stderr, "ERROR smoke: interfaz sin geometría\n");
@@ -296,7 +349,7 @@ int main(int argc, char** argv) {
         const float sceneTime = app.wildMenu.reduced ? 0.f : time;
         if (!app.menu.draw(cmd, target, width, height, sceneTime, yaw, pitch, zoom, app.wildMenu.sun,
                            app.wildMenu.glow, app.wildMenu.fireflies, showUI ? drawOverlay : nullptr,
-                           showUI ? &app.uiRenderer : nullptr)) {
+                           showUI ? &app.uiRenderer : nullptr, trip)) {
             const std::string original = SDL_GetError();
             // The swapchain texture is already acquired: SDL requires submission.
             if (!SDL_SubmitGPUCommandBuffer(cmd))

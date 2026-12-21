@@ -2,8 +2,8 @@
 
 // SM 5.1: SDL GPU reserves spaces 0/1 for VS resources/uniforms and 2/3 for PS.
 static constexpr const char* menuShaders = R"HLSL(
-cbuffer Camera : register(b0, space1) { float4x4 viewProjection; float4 cameraParams; float4 cameraFireflies[4]; };
-cbuffer Scene : register(b0, space3) { float4 viewportTime; float4 imageInfo; float4 eyePosition; float4 sceneFireflies[4]; };
+cbuffer Camera : register(b0, space1) { float4x4 viewProjection; float4 cameraParams; float4 cameraFireflies[4]; float4 cameraTrip; };
+cbuffer Scene : register(b0, space3) { float4 viewportTime; float4 imageInfo; float4 eyePosition; float4 sceneFireflies[4]; float4 plateMotion; float4 activeLamp; };
 Texture2D albedoTex : register(t0, space2);
 Texture2D normalTex : register(t1, space2);
 Texture2D ormTex : register(t2, space2);
@@ -81,6 +81,7 @@ GlowOut glowVS(uint vertex:SV_VertexID,uint instance:SV_InstanceID) {
     o.uv=quad[vertex];
     float opacity=instance==1 ? .62+.1*sin(time*2.7) :
         (instance>=6 ? .68+.14*sin(time*2+float(instance)) : .42+.08*sin(time*2+float(instance)));
+    if(instance<5) opacity*=1-cameraTrip.x;
     o.color=float4(color,opacity*cameraParams.y); return o;
 }
 float4 glowPS(GlowOut i):SV_Target {
@@ -110,13 +111,14 @@ float4 meshPS(MeshOut i, bool front : SV_IsFrontFace) : SV_Target {
     float hemi=.10+.12*saturate(N.y*.5+.5);
     float sun=saturate(dot(N,normalize(float3(9,7.2,-6))))*2.4*viewportTime.w;
     float fill=saturate(dot(N,normalize(float3(-4,6,9))))*.18;
-    float3 delta=float3(.14,7.02,3.09)-i.world;
+    float3 delta=activeLamp.xyz-i.world;
     float pulse=.9+.1*sin(viewportTime.z*2.7);
-    float green=saturate(dot(N,normalize(delta)))/(1+dot(delta,delta)*.65)*2.1*pulse;
+    float lamp=saturate(dot(N,normalize(delta)))/(1+dot(delta,delta)*.65)*2.1*pulse*abs(activeLamp.w);
     float3 fireDelta=float3(.9,1.8,3.8)-i.world;
     float flicker=.86+.14*sin(viewportTime.z*7.7)*sin(viewportTime.z*3.1);
     float fire=saturate(dot(N,normalize(fireDelta)))/(1+dot(fireDelta,fireDelta)*.16)*flicker*2.0;
-    float3 light=hemi*float3(.75,.85,.82)+sun*float3(1,.63,.24)+fill*float3(.70,.80,1)+green*float3(.14,1,.32)+fire*float3(1,.28,.05);
+    float3 lampColor=activeLamp.w>=0 ? float3(.14,1,.32) : float3(1,.42,.08);
+    float3 light=hemi*float3(.75,.85,.82)+sun*float3(1,.63,.24)+fill*float3(.70,.80,1)+lamp*lampColor+fire*float3(1,.28,.05);
     [unroll] for(uint j=0;j<4;j++) {
         float3 offset=sceneFireflies[j].xyz-i.world;
         float distanceSquared=max(dot(offset,offset),1e-4);
@@ -142,7 +144,7 @@ ScreenOut screenVS(uint id:SV_VertexID) {
 float4 platePS(ScreenOut i) : SV_Target {
     float viewportAspect=viewportTime.x/viewportTime.y;
     float imageAspect=imageInfo.x/imageInfo.y;
-    float2 uv=i.uv-.5;
+    float2 uv=i.uv-.5-float2(plateMotion.x*.5,-plateMotion.y*.5);
     if(viewportAspect>imageAspect) uv.y*=imageAspect/viewportAspect;
     else uv.x*=viewportAspect/imageAspect;
     uv=uv/max(imageInfo.z,1)+.5;

@@ -93,6 +93,12 @@ struct WildUI {
         return true;
     }
     void begin() { vertices.clear(); }
+    // Fade the complete composed UI, including panels, text and the veil.
+    void fade(float opacity) {
+        opacity = std::clamp(opacity, 0.f, 1.f);
+        for (auto& vertex : vertices)
+            vertex.a *= opacity;
+    }
     void sprite(const std::string& id, float x, float y, float w, float h, uint32_t rgba = 0xffffffff) {
         auto found = entries.find(id);
         if (found == entries.end() || w <= 0 || h <= 0) return;

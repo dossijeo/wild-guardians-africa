@@ -2,6 +2,7 @@
 
 #include "assets.h"
 #include "menu-shaders.h"
+#include "journey.h"
 #include <d3dcompiler.h>
 #include <algorithm>
 #include <array>
@@ -278,13 +279,34 @@ struct MenuRenderer {
                     c.x[col * 4 + row] += a.x[k * 4 + row] * b.x[col * 4 + k];
         return c;
     }
-    static Matrix camera(float width, float height, float time, float yaw, float pitch, float zoom, V3& eye) {
+    static V3 doorPosition(const std::string& door) {
+        if (door == "continue") return {.091f, 8.567f, -1.746f};
+        if (door == "options") return {.162f, 4.866f, 1.646f};
+        if (door == "library") return {.154f, 2.996f, 1.176f};
+        if (door == "exit") return {.085f, 1.015f, 1.127f};
+        return {.14f, 7.02f, 1.09f};
+    }
+    static Matrix camera(float width, float height, float time, float yaw, float pitch, float zoom, V3& eye,
+                         const WildTrip& trip) {
         const float aspect = width / height;
         const float distance =
             10.f / (2 * std::tan(16.f * 3.14159265f / 180.f) * std::min(.652f, aspect * 1.03f)) * zoom;
-        const float theta = yaw + std::sin(time * .5f) * .021f + .014f;
-        eye = {distance * std::sin(theta), 4.85f + distance * (.115f + pitch), distance * std::cos(theta)};
-        V3 forward = unit(sub({0, 4.85f, 0}, eye)), right = unit(cross(forward, {0, 1, 0})),
+        const float t = std::clamp(trip.progress, 0.f, 1.f);
+        const V3 door = doorPosition(trip.door);
+        const float y = 4.85f + (door.y - 4.85f) * t;
+        const float drift = std::sin(time * .5f) * .021f;
+        const float end = height > width ? 11.8f : 10.2f;
+        eye = {distance * (.014f + drift + std::sin(yaw)) * (1 - t) + (door.x + .72f) * t + trip.sway,
+               y + distance * (.115f + pitch) * (1 - t) + .65f * t + .38f * trip.arc,
+               distance * std::cos(yaw) * (1 - t) + (door.z + end) * t + .68f * trip.arc};
+        // Preserve the phase-3 free-camera behavior while the journey is home.
+        if (t == 0 && (yaw != 0 || pitch != 0 || zoom != 1)) {
+            const float theta = yaw + .014f + drift;
+            eye = {distance * std::sin(theta), 4.85f + distance * (.115f + pitch),
+                   distance * std::cos(theta)};
+        }
+        const V3 target = {door.x * t + trip.sway * .18f, y, door.z * t};
+        V3 forward = unit(sub(target, eye)), right = unit(cross(forward, {0, 1, 0})),
            up = cross(right, forward);
         Matrix view;
         view.x[0] = right.x;
@@ -305,8 +327,8 @@ struct MenuRenderer {
         projection.x[0] = f / aspect;
         projection.x[5] = f;
         projection.x[10] = farZ / (farZ - nearZ);
-        projection.x[8] = -.035f;
-        projection.x[9] = -.115f;
+        projection.x[8] = -.035f * (1 - t);
+        projection.x[9] = -.115f * (1 - t);
         projection.x[11] = 1;
         projection.x[14] = -nearZ * farZ / (farZ - nearZ);
         return multiply(projection, view);
@@ -337,7 +359,7 @@ struct MenuRenderer {
     using Overlay = void (*)(void*, SDL_GPUCommandBuffer*, SDL_GPURenderPass*, Uint32, Uint32);
     bool draw(SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* target, Uint32 width, Uint32 height, float time,
               float yaw, float pitch, float zoom, float sun, float glow, bool firefliesEnabled,
-              Overlay overlay = nullptr, void* overlayContext = nullptr) {
+              Overlay overlay, void* overlayContext, const WildTrip& trip) {
         if (!resizeDepth(width, height)) return false;
         SDL_GPUColorTargetInfo color{};
         color.texture = target;
@@ -354,11 +376,17 @@ struct MenuRenderer {
         SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(cmd, &color, 1, &z);
         if (!pass) return false;
         V3 eye;
-        Matrix vp = camera(float(width), float(height), time, yaw, pitch, zoom, eye);
+        Matrix vp = camera(float(width), float(height), time, yaw, pitch, zoom, eye, trip);
         struct Uniform {
-            float viewport[4], image[4], eye[4], flies[4][4];
+            float viewport[4], image[4], eye[4], flies[4][4], plateMotion[4], lamp[4];
         } uniform{};
-        const auto fireflies = fireflyLights(time);
+        auto fireflies = fireflyLights(time);
+        const V3 selected = doorPosition(trip.door);
+        if (trip.arc > 0) {
+            fireflies[0][0] += (selected.x + std::sin(time * 2) * .82f - fireflies[0][0]) * trip.arc;
+            fireflies[0][1] += (selected.y + .3f + std::cos(time * 2) * .42f - fireflies[0][1]) * trip.arc;
+            fireflies[0][2] += (selected.z + 1.6f - fireflies[0][2]) * trip.arc;
+        }
         std::memcpy(uniform.flies, fireflies.data(), sizeof(uniform.flies));
         uniform.viewport[0] = float(width);
         uniform.viewport[1] = float(height);
@@ -368,22 +396,30 @@ struct MenuRenderer {
         uniform.eye[1] = eye.y;
         uniform.eye[2] = eye.z;
         uniform.eye[3] = firefliesEnabled ? 1.f : 0.f;
-        auto plate = [&](size_t i, float scale) {
+        uniform.lamp[0] = selected.x;
+        uniform.lamp[1] = selected.y;
+        uniform.lamp[2] = selected.z + 2.f;
+        uniform.lamp[3] = (trip.door.empty() || trip.door == "new" ? 1.f : -1.f) * glow;
+        auto plate = [&](size_t i, float scale, float dx, float dy) {
             uniform.image[0] = sizes[i][0];
             uniform.image[1] = sizes[i][1];
             uniform.image[2] = scale;
-            uniform.image[3] = i == 4 ? .003f : -.006f;
+            uniform.image[3] = 0;
+            uniform.plateMotion[0] = dx;
+            uniform.plateMotion[1] = dy;
             SDL_PushGPUFragmentUniformData(cmd, 0, &uniform, sizeof(uniform));
             SDL_GPUTextureSamplerBinding binding{textures[i], sampler};
             SDL_BindGPUGraphicsPipeline(pass, platePipeline);
             SDL_BindGPUFragmentSamplers(pass, 0, &binding, 1);
             SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
         };
-        plate(4, 1.035f);
+        plate(4, 1.035f + .14f * trip.progress, std::sin(time * .08f) * .012f + trip.sway * .018f,
+              -trip.progress * .045f);
         struct VertexUniform {
             Matrix matrix;
             float params[4];
             float flies[4][4];
+            float tripParams[4];
         } vertexUniform{};
         vertexUniform.matrix = vp;
         vertexUniform.params[0] = time;
@@ -391,6 +427,7 @@ struct MenuRenderer {
         vertexUniform.params[2] = float(height) / width;
         vertexUniform.params[3] = 1 / std::tan(16.f * 3.14159265f / 180.f);
         std::memcpy(vertexUniform.flies, fireflies.data(), sizeof(vertexUniform.flies));
+        vertexUniform.tripParams[0] = std::clamp(trip.progress, 0.f, 1.f);
         SDL_PushGPUVertexUniformData(cmd, 0, &vertexUniform, sizeof(vertexUniform));
         SDL_GPUTextureSamplerBinding ground{textures[3], sampler};
         SDL_BindGPUGraphicsPipeline(pass, groundPipeline);
@@ -407,7 +444,8 @@ struct MenuRenderer {
         SDL_DrawGPUIndexedPrimitives(pass, indexCount, 1, 0, 0, 0);
         SDL_BindGPUGraphicsPipeline(pass, glowPipeline);
         SDL_DrawGPUPrimitives(pass, 6, firefliesEnabled ? 49 : 6, 0, 0);
-        plate(5, 1.05f);
+        plate(5, 1.05f + 3.5f * trip.progress, std::sin(time * .11f + .8f) * .018f - trip.sway * .32f,
+              std::sin(time * .09f) * .008f - trip.progress * .55f);
         if (overlay) overlay(overlayContext, cmd, pass, width, height);
         SDL_EndGPURenderPass(pass);
         return true;
