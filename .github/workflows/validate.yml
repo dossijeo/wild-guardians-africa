@@ -17,8 +17,8 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    # Asset checkout can exceed 20 minutes on slow runners; keep time for tests and packaging.
-    timeout-minutes: 60
+    # The Node suite alone takes about 50 minutes, before checkout and packaging.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

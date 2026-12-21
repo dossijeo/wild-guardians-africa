@@ -64,10 +64,24 @@ jobs:
             throw "Installed executable differs from expected NSIS payload (expected $expected, got $actual)"
           }
           "WG_NSIS_QA_EXE=$installed" >> $env:GITHUB_ENV
-          # The hosted VM may have no hardware adapter. Only the installed-app tests need WebGPU.
-          "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--enable-unsafe-webgpu --use-webgpu-adapter=swiftshader" >> $env:GITHUB_ENV
-          "WebView2 functional tests request SwiftShader (software WebGPU). Hardware performance is out of scope." >> $env:GITHUB_STEP_SUMMARY
           "NSIS installed executable matches payload SHA256 $expected" >> $env:GITHUB_STEP_SUMMARY
+      - name: Request software WebGPU for the installed game on the disposable runner
+        id: software-gpu
+        shell: pwsh
+        run: |
+          # Elevated WebView2 hosts ignore WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS.
+          # Scope the policy to the QA executable, never to all WebView2 hosts.
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'WebView2 QA requires a disposable runner' }
+          $name = 'wild-guardians-africa.exe'
+          if ((Get-Item -LiteralPath $env:WG_NSIS_QA_EXE).Name -ne $name) { throw 'Unexpected QA executable' }
+          $key = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          if (-not (Test-Path -LiteralPath $key)) { New-Item -Path $key -Force | Out-Null }
+          if ((Get-Item -LiteralPath $key).GetValueNames() -contains $name) { throw 'Existing WebView2 policy for QA executable' }
+          $flags = '--enable-unsafe-webgpu --use-webgpu-adapter=swiftshader'
+          New-ItemProperty -LiteralPath $key -Name $name -PropertyType String -Value $flags | Out-Null
+          "created=true" >> $env:GITHUB_OUTPUT
+          if ((Get-ItemPropertyValue -LiteralPath $key -Name $name) -ne $flags) { throw 'WebView2 QA policy mismatch' }
+          "WebView2 functional tests request SwiftShader for $name only. Hardware performance is out of scope." >> $env:GITHUB_STEP_SUMMARY
       - name: Smoke test the packaged game in WebView2
         shell: pwsh
         run: |
@@ -133,6 +147,17 @@ jobs:
             $result | ConvertTo-Json -Depth 100 | Set-Content -LiteralPath $report
             "Native menu exit ${stage}: process ended with code 0" >> $env:GITHUB_STEP_SUMMARY
           }
+      - name: Remove the installed game's WebView2 test policy
+        if: always() && steps.software-gpu.outputs.created == 'true'
+        shell: pwsh
+        run: |
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'WebView2 QA requires a disposable runner' }
+          $key = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          $name = 'wild-guardians-africa.exe'
+          if ((Get-ItemPropertyValue -LiteralPath $key -Name $name) -ne '--enable-unsafe-webgpu --use-webgpu-adapter=swiftshader') {
+            throw 'Unexpected change to WebView2 QA policy'
+          }
+          Remove-ItemProperty -LiteralPath $key -Name $name
       - uses: actions/upload-artifact@v7
         if: always()
         with:
