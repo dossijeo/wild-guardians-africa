@@ -56,3 +56,7 @@ ctest --test-dir .cache/native-win --output-on-failure -V
 Para comprobar solo los controles sin GPU usa `ctest --test-dir .cache/native-win -R wild-menu-test --output-on-failure`. El test envía eventos SDL de teclado, ratón y dedo al menú. La prueba `wild-native-smoke` requiere una sesión gráfica de Windows. Comprueba el backend D3D12, la carga de recursos, la geometría de interfaz, el envío de cuadros y el cambio de tamaño.
 
 El test de cámara `wild-journey-test` comprueba la curva, la inversión y el modo reducido. La prueba gráfica de entrada con `--smoke-input` activa el movimiento reducido e introduce eventos sintéticos en la cola de SDL y comprueba las pantallas resultantes en el ejecutable. Para validar una pantalla táctil física hace falta probarla en ese dispositivo.
+
+## Antes de cerrar una migración
+
+Usa la [guía de paridad](PARIDAD.md) para contrastar recorridos y registrar diferencias. El valle anima bruma, aves y cascadas en la GPU. La prueba `wild-atmosphere-test` usa el mismo renderizado del fondo en D3D12 con el encuadre fijo y mide las tres regiones por separado.

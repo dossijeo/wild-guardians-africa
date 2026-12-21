@@ -356,6 +356,26 @@ struct MenuRenderer {
         return lights;
     }
 
+    struct Uniform {
+        float viewport[4], image[4], eye[4], flies[4][4], plateMotion[4], lamp[4];
+    };
+
+    // Shared by the game and the offscreen atmosphere test. Preserve the
+    // caller's viewport, eye, lights and lamp when updating the plate fields.
+    void plate(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, Uniform& uniform, size_t i, float scale,
+               float dx, float dy) {
+        uniform.image[0] = sizes[i][0];
+        uniform.image[1] = sizes[i][1];
+        uniform.image[2] = scale;
+        uniform.image[3] = i == 4 ? 1.f : 0.f;
+        uniform.plateMotion[0] = dx;
+        uniform.plateMotion[1] = dy;
+        SDL_PushGPUFragmentUniformData(cmd, 0, &uniform, sizeof(uniform));
+        SDL_GPUTextureSamplerBinding binding{textures[i], sampler};
+        SDL_BindGPUGraphicsPipeline(pass, platePipeline);
+        SDL_BindGPUFragmentSamplers(pass, 0, &binding, 1);
+        SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
+    }
     using Overlay = void (*)(void*, SDL_GPUCommandBuffer*, SDL_GPURenderPass*, Uint32, Uint32);
     bool draw(SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* target, Uint32 width, Uint32 height, float time,
               float yaw, float pitch, float zoom, float sun, float glow, bool firefliesEnabled,
@@ -377,9 +397,7 @@ struct MenuRenderer {
         if (!pass) return false;
         V3 eye;
         Matrix vp = camera(float(width), float(height), time, yaw, pitch, zoom, eye, trip);
-        struct Uniform {
-            float viewport[4], image[4], eye[4], flies[4][4], plateMotion[4], lamp[4];
-        } uniform{};
+        Uniform uniform{};
         auto fireflies = fireflyLights(time);
         const V3 selected = doorPosition(trip.door);
         if (trip.arc > 0) {
@@ -400,21 +418,9 @@ struct MenuRenderer {
         uniform.lamp[1] = selected.y;
         uniform.lamp[2] = selected.z + 2.f;
         uniform.lamp[3] = (trip.door.empty() || trip.door == "new" ? 1.f : -1.f) * glow;
-        auto plate = [&](size_t i, float scale, float dx, float dy) {
-            uniform.image[0] = sizes[i][0];
-            uniform.image[1] = sizes[i][1];
-            uniform.image[2] = scale;
-            uniform.image[3] = 0;
-            uniform.plateMotion[0] = dx;
-            uniform.plateMotion[1] = dy;
-            SDL_PushGPUFragmentUniformData(cmd, 0, &uniform, sizeof(uniform));
-            SDL_GPUTextureSamplerBinding binding{textures[i], sampler};
-            SDL_BindGPUGraphicsPipeline(pass, platePipeline);
-            SDL_BindGPUFragmentSamplers(pass, 0, &binding, 1);
-            SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
-        };
-        plate(4, 1.035f + .14f * trip.progress, std::sin(time * .08f) * .012f + trip.sway * .018f,
-              -trip.progress * .045f);
+
+        plate(cmd, pass, uniform, 4, 1.035f + .14f * trip.progress,
+              std::sin(time * .08f) * .012f + trip.sway * .018f, -trip.progress * .045f);
         struct VertexUniform {
             Matrix matrix;
             float params[4];
@@ -444,7 +450,8 @@ struct MenuRenderer {
         SDL_DrawGPUIndexedPrimitives(pass, indexCount, 1, 0, 0, 0);
         SDL_BindGPUGraphicsPipeline(pass, glowPipeline);
         SDL_DrawGPUPrimitives(pass, 6, firefliesEnabled ? 49 : 6, 0, 0);
-        plate(5, 1.05f + 3.5f * trip.progress, std::sin(time * .11f + .8f) * .018f - trip.sway * .32f,
+        plate(cmd, pass, uniform, 5, 1.05f + 3.5f * trip.progress,
+              std::sin(time * .11f + .8f) * .018f - trip.sway * .32f,
               std::sin(time * .09f) * .008f - trip.progress * .55f);
         if (overlay) overlay(overlayContext, cmd, pass, width, height);
         SDL_EndGPURenderPass(pass);
