@@ -1156,6 +1156,9 @@ function narrator() {
       preserveVoice:preserveInitialHiringVoice(surfaces.active)});
     return null;
   }
+  // The HUD can confirm payment before the tutorial publishes the next reading.
+  // Keep the current narration, but don't restart the hiring instructions.
+  if(message.id==='basic.hiring'&&world?.workerGpuOnly&&world.confirmedHud?.construction?.hiringPaidDay!=null&&!guardian.voice?.active)return null;
   if(!world.workerRuntime)recordTutorialMessageToday(state,message.id);
   const dismiss=(automatic=false)=>{if(warning){budgetWarningUntil=0;return;}const result=tutorial.dismiss({automatic,message});return tutorial.worker?result:save();};
   const advance=message.reading?()=>safe(()=>dismiss(true)):null;
