@@ -5635,11 +5635,16 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
          const ordinaryRaid=ordinaryShieldRaid();
          const guardian=nativeGuardianImpactCurrent(game)?soleGuardianImpact():null;
          const guardianPrelude=guardian&&!guardian.animal.magicDown&&game.elapsed<guardianImpactTime(guardian.impact);
+         // A lone recovered animal may still own the interruption when the
+         // shield protects its only target. Hold that exact owner until the
+         // polygon is removed, then select the successor at the same clock.
+         const awaitingTarget=presentation==='none'&&guardian&&!guardian.interrupted.retreat&&
+           !physics.hasActorActivity(guardian.animal)&&['entering','walking'].includes(guardian.animal.status);
          if(!crossesCalendar&&rate===1&&end-game.elapsed<=.020000001&&
             typeof session.core.wasm.spatial_guardian_shield_expiry_stage==='function'&&
-            guardian&&(guardian.animal.magicDown||guardianPrelude)&&
+            guardian&&(guardian.animal.magicDown||guardianPrelude||awaitingTarget)&&
             !game.structures.some(row=>row.status==='collapsing'&&row.collapseRemaining<=end-game.elapsed+1e-9)){
-           const retains=guardianPrelude||physics.manager.retainsFallThrough(guardian.animal.id,duration);
+           const retains=awaitingTarget?false:guardianPrelude||physics.manager.retainsFallThrough(guardian.animal.id,duration);
            if(retains!==null)return expireNativeShield(spell,advanceToExpiry,{guardianCut:{end,rate,exits:!retains}});
          }
          const actor=!crossesCalendar&&rate===1&&typeof session.core.wasm.spatial_protected_strike_shield_expiry_stage==='function'&&
