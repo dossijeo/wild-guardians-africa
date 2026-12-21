@@ -186,6 +186,34 @@ test('Walk to Carry prepares hidden attachments and publishes their native mater
 });
 
 
+test('an observed incapacitated worker follows the slower Home flight after getting up',async()=>{
+ const f=await fixture({nativeMotion:{flight:true,slow:true,incapacitated:true},withRunning:true,withIdle:true});
+ try{
+  assert.equal(f.packet.motionFlags,38);
+  assert(Math.abs(f.packet.rows[15]-.84)<1e-12);
+  Object.assign(f.entity,{status:'incapacitated',incapacitated:true,hits:2,running:true,fallRemaining:0});
+  f.roster.sync();
+  const observe=()=>f.roster.prepareObservedWorker({route:f.packet},new AbortController().signal,
+   {...f.entity},f.getPickTime,{prepareTerrain:(_program,_signal,ready)=>ready()?f.support:{valid:()=>false}},
+   {observedGateReadiness:()=>()=>true,prepareNativeRouteGates:()=>[]});
+  assert(!(await observe()).valid());
+  f.entity.nativeRouteAdmission='native-home';
+  f.entity.hits=1;
+  assert(!(await observe()).valid());
+  f.entity.hits=2;
+  f.entity.recoveryExitRemaining=.1;
+  assert(!(await observe()).valid());
+  f.entity.recoveryExitRemaining=0;
+  await assert.rejects(f.start(),/Native worker preparation unavailable/);
+  const view=await observe();
+  assert(view.valid());
+  assert(f.roster.nativeRouteCurrent(f.entity.id,f.packet.nativeRoute));
+  assert.deepEqual(f.errors,[]);
+  view.dispose();
+  assert(!view.valid());
+ }finally{f.close();}
+});
+
 test('a live return route can overtake a late crate material after delivery',async()=>{
  const f=await fixture({withCarry:true});
  try{

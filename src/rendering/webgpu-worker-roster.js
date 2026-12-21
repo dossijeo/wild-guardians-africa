@@ -372,6 +372,14 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
        else releaseNativeTaskAction(id,binding);
       }};
     }
+    // The passive viewer receives a committed route, not a recovery binding.
+    // Flight + slow + incapacitated is the native Home return after two hits.
+    const incapacitatedHomeFlags=2|4|32;
+    function observedIncapacitatedHome(packet,worker){
+     return packet.motionFlags===incapacitatedHomeFlags&&packet.nativeRoute.actorId===nativeEntityNumericId(worker.id)&&
+      worker.nativeRouteAdmission==='native-home'&&worker.hits===2&&!worker.taskId&&!worker.crateId&&
+      isWorkerIncapacitatedPresentation(worker);
+    }
     async function prepareObservedWorker(program,signal,pose,getPickTime,terrain,settlements){
      if(program.binding)return prepareObservedStationary(program,signal,pose,getPickTime,terrain);
      const packet=program.route,id=pose.id,carrying=!!(packet.motionFlags&8);
@@ -384,6 +392,7 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
       // catch up with the route before it takes over the same rig.
       return !signal.aborted&&!closed&&!!entry&&entry.profile===pose.profile&&entry.entity.status===pose.status&&
        !entry.entity.fallRemaining&&!entry.entity.recovery&&!entry.actor?.isBakedFalling?.()&&!entry.actor?.isBakedRecovering?.()&&
+       (packet.motionFlags!==incapacitatedHomeFlags||observedIncapacitatedHome(packet,entry.entity))&&
        (carrying?entry.entity.crateId===pose.crateId&&carryingConfirmed(entry.entity):!entry.entity.crateId);
      }
      const support=await terrain.prepareTerrain(program,signal,()=>current()&&gatesReady());
@@ -558,7 +567,8 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
   const entry=entries.get(actorId),packet=copyNativeRoutePresentation(support?.presentation),carrying=(packet.motionFlags&8)!==0,crateId=carrying?entry?.entity?.crateId:null;
   const woundedHome=!!recovery?.binding.nativeHome?.sourceRequest?.recoveryHit;
   if(entry?.nativePending?.nativeAction)throw Error('Native action preparation is in progress');
-  if(closed||!entry||historyRun||typeof getPickTime!=='function'||typeof isCurrent!=='function'||typeof pipelineAdmission?.prepareAndPublish!=='function'||packet?.motionMode!=='worker'||support.valid?.()!==true||signal?.aborted||isCurrent()!==true||!(recovery?recovery.current():observed||nativeLocomotionEntity(entry,carrying,packet.nativeCrossingAdmitted))||!!(packet.motionFlags&48)&&!woundedHome)throw Error('Native worker preparation unavailable');
+  if(closed||!entry||historyRun||typeof getPickTime!=='function'||typeof isCurrent!=='function'||typeof pipelineAdmission?.prepareAndPublish!=='function'||packet?.motionMode!=='worker'||support.valid?.()!==true||signal?.aborted||isCurrent()!==true||!(recovery?recovery.current():observed||nativeLocomotionEntity(entry,carrying,packet.nativeCrossingAdmitted))||
+     (packet.motionFlags&48)&&!woundedHome&&!(observed&&observedIncapacitatedHome(packet,entry.entity)))throw Error('Native worker preparation unavailable');
   // Running/walking phases and their boundary belong to the native table.
   let requiresRun=false,requiresIdle=!!recovery||!carrying&&packet.rows.length===16;for(let i=0;i+16<packet.rows.length;i+=16){if(packet.rows[i+15]<=0&&!carrying)requiresIdle=true;if(packet.rows[i+14]!==0)requiresRun=true;}
   if(carrying&&requiresRun)throw Error('Native carrying route cannot use running poses');
