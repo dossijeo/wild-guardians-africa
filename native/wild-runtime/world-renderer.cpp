@@ -7,6 +7,8 @@
 #include "defense-effects.h"
 #include "vortex-shaders.h"
 #include "actor-assets.h"
+#include "tutorial-guardian-gestures.h"
+#include "guardian-voice-pose.h"
 #include <d3dcompiler.h>
 #include <algorithm>
 #include <array>
@@ -319,7 +321,12 @@ struct ActorGpuImage {
 bool beastModel(const std::string &model) {
     return model == "warthog" || model == "lion" || model == "hyena" || model == "buffalo" || model == "rhino";
 }
+struct VoiceRig {
+    GuardianGestureBank cues;
+    GuardianVoicePose pose;
+};
 struct ActorGpu {
+    std::unique_ptr<VoiceRig> voiceRig;
     explicit ActorGpu(SDL_GPUDevice *device) : gpu(device) {}
     ActorGpu(const ActorGpu &) = delete;
     ActorGpu &operator=(const ActorGpu &) = delete;
@@ -577,6 +584,8 @@ struct WorldRenderer::Impl {
     SDL_GPUViewport guideViewport{};
     std::optional<WorldRenderer::GuideFlight> flight;
     std::vector<float> pointingPalette;
+    std::optional<GuardianGestureSample> speech;
+    Uint32 portraitOffset = 0;
     std::vector<Instance> visibleInstances;
     std::unordered_map<std::string, std::unique_ptr<ActorGpu>> actorAssets;
     SDL_GPUGraphicsPipeline *actorOpaque = nullptr, *actorBlend = nullptr;
@@ -1135,6 +1144,8 @@ void WorldRenderer::Impl::clearScene() {
     liveBonesOffsets.clear();
     visibleActors.clear();
     guideViewport = {};
+    guide.bones.clear();
+    speech.reset();
     flight.reset();
     std::vector<Instance>().swap(visibleInstances);
     cancelled = true;
@@ -1551,6 +1562,16 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
     if (cancelled)
         return false;
     auto &data = asset->data;
+    // Load the small shared tracks on the model reader, never in the render pass.
+    if (model == "guardian" && data.pointing && !data.clips.empty()) {
+        const auto dir = std::filesystem::u8path(base) / "tutorial";
+        try {
+            asset->voiceRig.reset(new VoiceRig{GuardianGestureBank::load(dir / "gestures.json"),
+                GuardianVoicePose::load(dir / "guardian-tracks.json", &data.clips.front().bones)});
+        } catch (const std::exception &e) {
+            SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Guardian voice poses unavailable: %s", e.what());
+        }
+    }
     // Missing albedo/normal has a defined identity texture, not an arbitrary
     // mesh material. Texture copies retain their sRGB/linear interpretation.
     static constexpr uint8_t whitePixel[] = {255, 255, 255, 255};
@@ -1773,7 +1794,21 @@ void WorldRenderer::tutorialPortrait(float x,float y,float size,float seconds) {
     if (!impl) return;
     impl->guideViewport = {x,y,size,size,0.f,.0001f};
     impl->guide.time = seconds;
+    impl->speech.reset();
+    impl->guide.bones.clear();
     impl->flight.reset();
+}
+const GuardianGestureBank *WorldRenderer::tutorialGestures() const {
+    if (!impl)
+        return nullptr;
+    auto it = impl->actorAssets.find("guardian");
+    return it != impl->actorAssets.end() && it->second->voiceRig ? &it->second->voiceRig->cues : nullptr;
+}
+void WorldRenderer::tutorialGesture(const GuardianGestureSample &sample) {
+    if (impl && sample.gestureWeight > 0 && sample.gestureWeight <= 1 &&
+        std::isfinite(sample.gestureTime) && sample.gestureTime >= 0 &&
+        (sample.clip == "Explain" || sample.clip == "Warning" || sample.clip == "Enthusiasm"))
+        impl->speech = sample;
 }
 void WorldRenderer::tutorialFlight(const GuideFlight &f) {
     if (!impl)
@@ -1862,19 +1897,32 @@ bool WorldRenderer::update(const std::vector<WorldActor> &actors, float night,
             if (impl->actorAssets.count(a.model))
                 impl->worldActors.push_back(a);
     }
-    if (impl->flight) {
+    impl->guide.bones.clear();
+    if (impl->flight || (impl->guideViewport.w > 0 && impl->speech)) {
         const auto found = impl->actorAssets.find("guardian");
         if (found != impl->actorAssets.end()) {
             const auto &asset = found->second->data;
             const auto *clip = actorClip(asset, "guardian", "Tutorial_Idle");
-            const auto &f = *impl->flight;
-            if (clip && asset.pointing && f.scale > 0 && std::isfinite(f.time) && f.time >= 0) {
+            auto *rig = found->second->voiceRig.get();
+            if (clip && rig && impl->speech) {
+                const auto &s = *impl->speech;
+                auto &out = impl->flight ? impl->pointingPalette : impl->guide.bones;
+                rig->pose.sample(out, impl->flight ? impl->flight->time : impl->guide.time,
+                                 s.clip, s.gestureTime, s.gestureWeight);
+            }
+            if (impl->flight && clip && asset.pointing && impl->flight->scale > 0 &&
+                std::isfinite(impl->flight->time) && impl->flight->time >= 0) {
+                const auto &f = *impl->flight;
                 const float c = std::cos(f.yaw), s = std::sin(f.yaw);
                 const float dx = f.targetX - f.x, dz = f.targetZ - f.z;
                 const GuardianRig::Vec aim{(dx * c - dz * s) / f.scale, (f.targetY - f.y) / f.scale,
                                            (dx * s + dz * c) / f.scale};
                 const float phase = float(std::fmod(f.time * clip->rate, double(clip->frames)));
-                asset.pointing->sample(impl->pointingPalette, clip->bones.size(), phase, aim, f.weight);
+                // The pointing arm has priority over the speech gesture.
+                if (rig && impl->speech)
+                    asset.pointing->point(impl->pointingPalette.data(), aim, std::clamp(f.weight, 0.f, 1.f));
+                else
+                    asset.pointing->sample(impl->pointingPalette, clip->bones.size(), phase, aim, f.weight);
                 impl->worldActors.push_back({"tutorial-guide", "guardian", "Tutorial_Idle", f.x, f.y, f.z,
                                              f.yaw, f.time, f.scale, 0, std::move(impl->pointingPalette)});
             }
@@ -1891,6 +1939,8 @@ bool WorldRenderer::Impl::prepareLiveBones(SDL_GPUCommandBuffer *cmd) {
         liveBonesOffsets[i] = Uint32(total / 4);
         total += worldActors[i].bones.size();
     }
+    portraitOffset = Uint32(total / 4);
+    total += guide.bones.size();
     if (!total)
         return true;
     if (total > 16ull * 1024 * 1024)
@@ -1929,6 +1979,8 @@ bool WorldRenderer::Impl::prepareLiveBones(SDL_GPUCommandBuffer *cmd) {
             at += a.bones.size();
         }
     }
+    if (!guide.bones.empty())
+        std::memcpy(mapped + at, guide.bones.data(), guide.bones.size() * sizeof(float));
     SDL_UnmapGPUTransferBuffer(gpu, liveBonesTransfer);
     SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(cmd);
     if (!copy)
@@ -2068,8 +2120,9 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
                 pose.offsets2[1] = clip->baseFloat4 + (hi * clip->frames + Uint32(b)) * stride;
                 if (!entity.bones.empty()) {
                     pose.timing[1] = pose.timing[2] = 0;
-                    pose.offsets[0] = pose.offsets[1] = liveBonesOffsets[actorIndex];
-                    pose.offsets2[0] = pose.offsets2[1] = liveBonesOffsets[actorIndex];
+                    const auto offset = portrait ? portraitOffset : liveBonesOffsets[actorIndex];
+                    pose.offsets[0] = pose.offsets[1] = offset;
+                    pose.offsets2[0] = pose.offsets2[1] = offset;
                 }
                 Material material{};
                 std::copy(mat.color.begin(), mat.color.end(), material.color);
@@ -2387,7 +2440,6 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
         p.drawActors(cmd, pass, true, float(w) / displayWidth);
         drawVortex(p.guide, true);
     }
-    if (p.guideViewport.w>0) p.drawActors(cmd,pass,true,float(w)/displayWidth);
     SDL_EndGPURenderPass(pass);
     p.prepared = true;
     error.clear();

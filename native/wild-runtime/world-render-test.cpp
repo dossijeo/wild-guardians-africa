@@ -7,6 +7,7 @@
 #include "profile.h"
 #include "world-frame.h"
 #include "world-renderer.h"
+#include "tutorial-guardian-gestures.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -507,6 +508,26 @@ int main() {
                 // The HUD is specified in output pixels even when the world supersamples.
                 r.renderer.tutorialPortrait(12, 214, 138, .25f);
                 if (!r.renderer.update({},frame.night) || !capture(r,close,initial)) return 1;
+                // Hold the camera, vortex and model clock fixed. Only speech may change the portrait.
+                const auto *cues = r.renderer.tutorialGestures();
+                if (!cues) {
+                    fail("Missing tutorial voice rig", r.renderer.error);
+                    return 1;
+                }
+                const auto explain = cues->sample("ES_01", "es", .25, 2.9, true, false);
+                if (!explain || explain->gestureWeight <= 0)
+                    return 1;
+                r.renderer.tutorialGesture(*explain);
+                if (!r.renderer.update({}, frame.night) || !capture(r, close, animated) ||
+                    changed(initial, animated) < 60) {
+                    fail("Missing speech pose", r.renderer.error);
+                    return 1;
+                }
+                r.renderer.tutorialPortrait(12, 214, 138, .25f);
+                if (!r.renderer.update({}, frame.night) || !capture(r, close, animated) || animated != initial) {
+                    fail("Stale speech pose", r.renderer.error);
+                    return 1;
+                }
                 // The idle pose repeats at 12 seconds. Only the vortex should move.
                 r.renderer.tutorialPortrait(12, 214, 138, 12.25f);
                 if (!capture(r, close, animated) || changed(initial, animated) < 60) {
@@ -532,7 +553,21 @@ int main() {
                 r.renderer.tutorialFlight(flight);
                 if (!r.renderer.update({}, frame.night) || !capture(r, close, initial))
                     return 1;
+                r.renderer.tutorialGesture(*explain);
+                if (!r.renderer.update({}, frame.night) || !capture(r, close, animated) ||
+                    changed(initial, animated) < 60) {
+                    fail("Missing speech in flight", r.renderer.error);
+                    return 1;
+                }
+                const auto speaking = animated;
                 flight.targetX -= 4.f;
+                r.renderer.tutorialFlight(flight);
+                if (!r.renderer.update({}, frame.night) || !capture(r, close, animated) ||
+                    changed(bare, initial) < 450 || changed(speaking, animated) < 60) {
+                    fail("Missing directional guardian pose during speech", r.renderer.error);
+                    return 1;
+                }
+                r.renderer.tutorialPortrait(0, 0, 0, 0);
                 r.renderer.tutorialFlight(flight);
                 if (!r.renderer.update({}, frame.night) || !capture(r, close, animated) ||
                     changed(bare, initial) < 450 || changed(initial, animated) < 60) {

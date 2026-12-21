@@ -1,4 +1,5 @@
 #pragma once
+#include "tutorial-guardian-gestures.h"
 #include "tutorial-presentation.h"
 #include "tutorial-voice.h"
 #include <SDL3/SDL.h>
@@ -25,6 +26,8 @@ class TutorialNarrator {
     std::optional<Key> active_, suppressed_;
     std::uint64_t generation_ = 0;
     bool closed_ = false;
+    bool audible_ = false;
+    std::optional<TutorialVoice::Observation> observation_;
     static Key key(const TutorialView &v) { return {v.id, v.variant, v.language}; }
 
   public:
@@ -43,6 +46,8 @@ class TutorialNarrator {
             SDL_Log("WG_TUTORIAL interrupt=%s", active_->id.c_str());
         voice_.interrupt();
         active_.reset();
+        observation_.reset();
+        audible_ = false;
         generation_ = 0;
     }
     std::optional<TutorialVoiceFinished> sync(TutorialPresentation &presentation, bool visible, bool focused,
@@ -50,6 +55,8 @@ class TutorialNarrator {
         if (closed_)
             return std::nullopt;
         const bool paused = !visible || !focused;
+        observation_.reset();
+        audible_ = !paused && audioAvailable && std::isfinite(gain) && gain > 0;
         voice_.volume(gain);
         voice_.suspend(paused);
         const auto &view = presentation.view();
@@ -85,24 +92,43 @@ class TutorialNarrator {
         if (!active_)
             return std::nullopt;
         const auto observation = voice_.poll();
+        if (observation.generation == generation_)
+            observation_ = observation;
         if (observation.status == TutorialVoice::Status::unavailable) {
             SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Tutorial: %s", observation.error.c_str());
             active_.reset();
+            observation_.reset();
+            audible_ = false;
             return std::nullopt;
         }
         if (!paused && observation.status == TutorialVoice::Status::ended &&
             observation.generation == generation_ && presentation.voiceEnded(generation_)) {
             TutorialVoiceFinished result{current.id, current.variant, current.language, generation_};
             active_.reset();
+            observation_.reset();
+            audible_ = false;
             generation_ = 0;
             return result;
         }
         return std::nullopt;
     }
+    // Uses the cached observation from sync; never polls the voice here.
+    std::optional<GuardianGestureSample> gesture(const GuardianGestureBank &bank, double visualTime,
+                                                 bool reduced) const {
+        if (closed_ || !active_ || !audible_ || !observation_ ||
+            observation_->status != TutorialVoice::Status::playing ||
+            observation_->generation != generation_ || observation_->language != active_->language ||
+            observation_->voiceId.empty())
+            return std::nullopt;
+        return bank.sample(observation_->voiceId, observation_->language, visualTime,
+                           observation_->playedSeconds, true, reduced);
+    }
     void close() {
         if (closed_)
             return;
         closed_ = true;
+        observation_.reset();
+        audible_ = false;
         voice_.interrupt();
         active_.reset();
         suppressed_.reset();

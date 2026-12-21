@@ -8,6 +8,8 @@
 
 // CPU-only draft. A BackgroundJob owns it until the window accepts or discards it.
 struct WorldPreparedAssets;
+class GuardianGestureBank;
+struct GuardianGestureSample;
 
 class WorldRenderer {
   public:
@@ -28,6 +30,9 @@ class WorldRenderer {
         float targetX, targetY, targetZ;
     };
     void tutorialFlight(const GuideFlight &);
+    // Valid until the next scene update. Absent while the model is streaming.
+    const GuardianGestureBank *tutorialGestures() const;
+    void tutorialGesture(const GuardianGestureSample &);
     bool update(const std::vector<WorldActor> &, float night, const std::vector<WorldItem> *items = nullptr);
     // update() publishes only fully uploaded models. Missing resources never
     // delay the clock, camera or the actors that are already available.

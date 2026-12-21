@@ -37,7 +37,14 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${gestureInputs})
 add_custom_command(OUTPUT "${gestureIndex}"
   COMMAND "${NODE_EXECUTABLE}" "${gestureTool}" "${WILD_ASSET_ROOT}" "${gestureIndex}"
   DEPENDS ${gestureInputs} VERBATIM)
-add_custom_target(wild-tutorial-assets DEPENDS "${gestureIndex}" "${tutorialDir}/index.json" ${tutorial_outputs})
+set(guardianTracks "${tutorialDir}/guardian-tracks.json")
+set(guardianModel "${WILD_ASSET_ROOT}/public/content/guardian/guardian.glb")
+add_custom_command(OUTPUT "${guardianTracks}"
+  COMMAND "${CMAKE_COMMAND}" -E make_directory "${tutorialDir}"
+  COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/convert-guardian-tracks.cjs"
+          "${WILD_ASSET_ROOT}" "${guardianTracks}"
+  DEPENDS convert-guardian-tracks.cjs "${guardianModel}" VERBATIM)
+add_custom_target(wild-tutorial-assets DEPENDS "${guardianTracks}" "${gestureIndex}" "${tutorialDir}/index.json" ${tutorial_outputs})
 add_dependencies(wild-native wild-tutorial-assets)
 if(BUILD_TESTING)
   foreach(name IN ITEMS session-clock tutorial-presentation)
@@ -56,7 +63,7 @@ target_link_libraries(wild-narration PRIVATE SDL3::SDL3-shared)
 target_include_directories(wild-narration PRIVATE "${WILD_JSON_DIR}")
 target_link_libraries(wild-native PRIVATE wild-narration)
 if(BUILD_TESTING)
-  foreach(name IN ITEMS tutorial-panel tutorial-voice tutorial-voice-observation tutorial-integration tutorial-routing tutorial-polish tutorial-narrator upload-stager upload-plan guide guide-query tutorial-guardian-gestures upload-gpu)
+  foreach(name IN ITEMS narrator-gesture guardian-voice-pose tutorial-panel tutorial-voice tutorial-voice-observation tutorial-integration tutorial-routing tutorial-polish tutorial-narrator upload-stager upload-plan guide guide-query tutorial-guardian-gestures upload-gpu)
     add_executable(wild-${name}-test ${name}-test.cpp)
     target_compile_features(wild-${name}-test PRIVATE cxx_std_17)
     target_include_directories(wild-${name}-test PRIVATE "${WILD_JSON_DIR}")
@@ -69,6 +76,20 @@ if(BUILD_TESTING)
       target_compile_options(wild-${name}-test PRIVATE /utf-8)
     endif()
   endforeach()
+  add_dependencies(wild-world-render-test wild-tutorial-assets)
+  target_include_directories(wild-world-render-test PRIVATE "${WILD_JSON_DIR}")
+  target_link_libraries(wild-narrator-gesture-test PRIVATE wild-narration)
+  add_test(NAME wild-narrator-gesture-test COMMAND wild-narrator-gesture-test "${tutorialDir}" "${gestureIndex}")
+  set_tests_properties(wild-narrator-gesture-test PROPERTIES TIMEOUT 20 ENVIRONMENT "SDL_AUDIO_DRIVER=dummy")
+  set(guardianReference "${CMAKE_CURRENT_BINARY_DIR}/guardian-reference.json")
+  add_custom_command(OUTPUT "${guardianReference}"
+    COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/guardian-mixer-reference.cjs" "${guardianReference}"
+    WORKING_DIRECTORY "${WILD_ASSET_ROOT}"
+    DEPENDS guardian-mixer-reference.cjs "${WILD_ASSET_ROOT}/tests/helpers/actor-geometry.js"
+            "${guardianModel}" ${gestureInputs} VERBATIM)
+  add_custom_target(guardian-reference DEPENDS "${guardianReference}")
+  add_dependencies(wild-guardian-voice-pose-test guardian-reference)
+  add_test(NAME wild-guardian-voice-pose-test COMMAND wild-guardian-voice-pose-test "${guardianTracks}" "${guardianReference}")
   add_dependencies(wild-tutorial-panel-test wild-assets)
   add_test(NAME wild-tutorial-panel-test COMMAND wild-tutorial-panel-test
     "${WILD_RUNTIME_DIR}/wild-ui.wgu" "${tutorialDir}/index.json")

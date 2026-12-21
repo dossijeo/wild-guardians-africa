@@ -1,0 +1,276 @@
+#pragma once
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <json.hpp>
+#include <map>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+// CPU palette in column-major format, compatible with GuardianRig::frames.
+// Inputs are the already-selected clip/time/weight from GuardianGestureSample.
+class GuardianVoicePose {
+    using V = std::array<double, 4>;
+    using M = std::array<double, 16>;
+    struct Node {
+        int parent;
+        V p, q, s;
+    };
+    struct Bone {
+        size_t node;
+        M inverse;
+    };
+    struct Track {
+        size_t node, times;
+        int property;
+        bool step;
+        std::vector<double> values;
+    };
+    struct Clip {
+        double duration;
+        std::vector<Track> tracks;
+    };
+    std::vector<Node> nodes_;
+    std::vector<Bone> bones_;
+    std::vector<std::vector<double>> times_;
+    std::map<std::string, Clip> clips_;
+    static V quat(V a, V b, double t) {
+        if (t == 0)
+            return a;
+        if (t == 1)
+            return b;
+        double cos = 0;
+        for (int i = 0; i < 4; i++)
+            cos += a[i] * b[i];
+        const double dir = cos >= 0 ? 1 : -1, sin2 = 1 - cos * cos;
+        double s = 1 - t, k = t;
+        if (sin2 > 2.220446049250313e-16) {
+            double sn = std::sqrt(sin2), len = std::atan2(sn, cos * dir);
+            s = std::sin(s * len) / sn;
+            k = std::sin(t * len) / sn;
+        }
+        V v{};
+        for (int i = 0; i < 4; i++)
+            v[i] = a[i] * s + b[i] * k * dir;
+        if (s == 1 - k) {
+            double n = 0;
+            for (double x : v)
+                n += x * x;
+            n = 1 / std::sqrt(n);
+            for (double &x : v)
+                x *= n;
+        }
+        return v;
+    }
+    static M multiply(const M &a, const M &b) {
+        M r{};
+        for (int c = 0; c < 4; c++)
+            for (int row = 0; row < 4; row++)
+                for (int k = 0; k < 4; k++)
+                    r[c * 4 + row] += a[k * 4 + row] * b[c * 4 + k];
+        return r;
+    }
+    static M matrix(const Node &n) {
+        const double x = n.q[0], y = n.q[1], z = n.q[2], w = n.q[3], x2 = x + x, y2 = y + y, z2 = z + z,
+                     xx = x * x2, xy = x * y2, xz = x * z2, yy = y * y2, yz = y * z2, zz = z * z2,
+                     wx = w * x2, wy = w * y2, wz = w * z2;
+        return {(1 - yy - zz) * n.s[0],
+                (xy + wz) * n.s[0],
+                (xz - wy) * n.s[0],
+                0,
+                (xy - wz) * n.s[1],
+                (1 - xx - zz) * n.s[1],
+                (yz + wx) * n.s[1],
+                0,
+                (xz + wy) * n.s[2],
+                (yz - wx) * n.s[2],
+                (1 - xx - yy) * n.s[2],
+                0,
+                n.p[0],
+                n.p[1],
+                n.p[2],
+                1};
+    }
+    static V array(const nlohmann::json &j, size_t n) {
+        if (!j.is_array() || j.size() != n)
+            throw std::runtime_error("Invalid pose vector");
+        V v{};
+        for (size_t i = 0; i < n; i++) {
+            v[i] = j[i].get<double>();
+            if (!std::isfinite(v[i]))
+                throw std::runtime_error("Nonfinite pose");
+        }
+        return v;
+    }
+    struct Acc {
+        V value{};
+        double weight = 0;
+    };
+    std::vector<std::array<Acc, 3>> acc;
+    std::vector<Node> nodes;
+    std::vector<M> world;
+
+  public:
+    static GuardianVoicePose load(const std::filesystem::path &file,
+                                  const std::vector<std::string> *boneNames = nullptr) {
+        if (std::filesystem::file_size(file) > 4 * 1024 * 1024)
+            throw std::runtime_error("Guardian tracks too large");
+        std::ifstream in(file, std::ios::binary);
+        if (!in)
+            throw std::runtime_error("Guardian tracks unavailable");
+        const auto j = nlohmann::json::parse(in);
+        if (j.at("version") != 1)
+            throw std::runtime_error("Bad Guardian tracks");
+        GuardianVoicePose p;
+        for (const auto &n : j.at("nodes")) {
+            Node v{n.at("parent").get<int>(), array(n.at("position"), 3), array(n.at("quaternion"), 4),
+                   array(n.at("scale"), 3)};
+            if (v.parent >= int(p.nodes_.size()) || v.parent < -1)
+                throw std::runtime_error("Invalid node hierarchy");
+            p.nodes_.push_back(v);
+        }
+        if (p.nodes_.empty() || p.nodes_.size() > 1024)
+            throw std::runtime_error("Invalid nodes");
+        for (const auto &b : j.at("bones")) {
+            Bone v{};
+            v.node = b.at("node").get<size_t>();
+            if (v.node >= p.nodes_.size() || b.at("inverse").size() != 16)
+                throw std::runtime_error("Invalid bone");
+            for (int i = 0; i < 16; i++) {
+                v.inverse[i] = b.at("inverse")[i].get<double>();
+                if (!std::isfinite(v.inverse[i]))
+                    throw std::runtime_error("Invalid bind");
+            }
+            if (boneNames && (p.bones_.size() >= boneNames->size() ||
+                              boneNames->at(p.bones_.size()) != j.at("nodes").at(v.node).at("name")))
+                throw std::runtime_error("Mismatched Guardian bone order");
+            p.bones_.push_back(v);
+        }
+        if ((boneNames && p.bones_.size() != boneNames->size()) || p.bones_.empty() || p.bones_.size() > 1024)
+            throw std::runtime_error("Invalid bones");
+        for (const auto &s : j.at("timeSets")) {
+            auto values = s.get<std::vector<double>>();
+            if (values.empty())
+                throw std::runtime_error("Empty times");
+            for (size_t i = 0; i < values.size(); i++)
+                if (!std::isfinite(values[i]) || values[i] < 0 || (i && values[i] <= values[i - 1]))
+                    throw std::runtime_error("Invalid times");
+            p.times_.push_back(std::move(values));
+        }
+        for (auto it = j.at("clips").begin(); it != j.at("clips").end(); ++it) {
+            Clip c{it.value().at("duration").get<double>(), {}};
+            if (!std::isfinite(c.duration) || c.duration <= 0)
+                throw std::runtime_error("Invalid duration");
+            for (const auto &t : it.value().at("tracks")) {
+                const std::string prop = t.at("property"), interp = t.at("interpolation");
+                Track tr{t.at("node").get<size_t>(), t.at("times").get<size_t>(),
+                         prop == "position"     ? 0
+                         : prop == "quaternion" ? 1
+                         : prop == "scale"      ? 2
+                                                : -1,
+                         interp == "step", t.at("values").get<std::vector<double>>()};
+                if (tr.node >= p.nodes_.size() || tr.times >= p.times_.size() || tr.property < 0 ||
+                    (interp != "step" && interp != "linear") ||
+                    tr.values.size() != p.times_[tr.times].size() * (tr.property == 1 ? 4 : 3) ||
+                    std::any_of(
+                        tr.values.begin(), tr.values.end(), [](double x) { return !std::isfinite(x); }))
+                    throw std::runtime_error("Invalid track");
+                c.tracks.push_back(std::move(tr));
+            }
+            p.clips_.emplace(it.key(), std::move(c));
+        }
+        for (const char *name : {"Idle", "Float", "Mantle_Breeze", "Explain", "Warning", "Enthusiasm"})
+            if (!p.clips_.count(name))
+                throw std::runtime_error("Missing Guardian animation");
+        p.acc.resize(p.nodes_.size());
+        p.nodes.resize(p.nodes_.size());
+        p.world.reserve(p.nodes_.size());
+        return p;
+    }
+    // Window thread only. Reuse scratch space and the caller’s palette across frames.
+    void sample(std::vector<float> &output, double visualTime, const std::string &gesture, double gestureTime,
+                float weight, bool reducedMotion = false) {
+        if (!std::isfinite(visualTime) || visualTime < 0 || !std::isfinite(gestureTime) || gestureTime < 0 ||
+            !std::isfinite(weight) || weight < 0 || weight > 1)
+            throw std::runtime_error("Invalid sample time or weight");
+        if (weight > 0 && gesture != "Explain" && gesture != "Warning" && gesture != "Enthusiasm")
+            throw std::runtime_error("Invalid gesture");
+        std::fill(acc.begin(), acc.end(), std::array<Acc, 3>{});
+        nodes = nodes_;
+        auto apply = [&](const std::string &name, double clock, double w, bool loop) {
+            if (w <= 0)
+                return;
+            const auto &clip = clips_.at(name);
+            const double time = loop ? std::fmod(clock, clip.duration) : std::min(clock, clip.duration);
+            for (const auto &t : clip.tracks) {
+                const auto &ts = times_[t.times];
+                auto it = std::upper_bound(ts.begin(), ts.end(), time);
+                size_t hi = size_t(it - ts.begin()), lo = hi ? hi - 1 : 0;
+                hi = std::min(hi, ts.size() - 1);
+                const double u =
+                    t.step || hi == lo ? 0 : std::clamp((time - ts[lo]) / (ts[hi] - ts[lo]), 0., 1.);
+                const size_t dim = t.property == 1 ? 4 : 3;
+                V a{}, b{}, v{};
+                for (size_t i = 0; i < dim; i++) {
+                    a[i] = t.values[lo * dim + i];
+                    b[i] = t.values[hi * dim + i];
+                }
+                if (t.property == 1) {
+                    v = quat(a, b, u);
+                    for (size_t i = 0; i < 4; i++)
+                        v[i] = float(v[i]);
+                } else
+                    for (size_t i = 0; i < 3; i++)
+                        v[i] = float(a[i] + (b[i] - a[i]) * u);
+                auto &x = acc[t.node][t.property];
+                if (x.weight == 0) {
+                    x.value = v;
+                    x.weight = w;
+                } else {
+                    const double mix = w / (x.weight + w);
+                    if (t.property == 1)
+                        x.value = quat(x.value, v, mix);
+                    else
+                        for (int i = 0; i < 3; i++)
+                            x.value[i] += (v[i] - x.value[i]) * mix;
+                    x.weight += w;
+                }
+            }
+        };
+        if (!reducedMotion) {
+            apply("Idle", visualTime, 1 - weight, true);
+            apply("Float", visualTime, 1, true);
+            apply("Mantle_Breeze", visualTime, 1, true);
+            if (weight > 0)
+                apply(gesture, gestureTime, weight, false);
+        }
+        for (size_t i = 0; i < nodes.size(); i++)
+            for (int p = 0; p < 3; p++) {
+                auto &a = acc[i][p];
+                if (a.weight <= 0)
+                    continue;
+                V &target = p == 0 ? nodes[i].p : p == 1 ? nodes[i].q : nodes[i].s;
+                if (a.weight < 1) {
+                    if (p == 1)
+                        target = quat(target, a.value, a.weight);
+                    else
+                        for (int k = 0; k < 3; k++)
+                            target[k] += (a.value[k] - target[k]) * a.weight;
+                } else
+                    target = a.value;
+            }
+        world.clear();
+        for (const auto &n : nodes) {
+            auto local = matrix(n);
+            world.push_back(n.parent < 0 ? local : multiply(world[size_t(n.parent)], local));
+        }
+        output.clear();
+        output.reserve(bones_.size() * 16);
+        for (const auto &b : bones_)
+            for (double x : multiply(world[b.node], b.inverse))
+                output.push_back(float(x));
+    }
+};

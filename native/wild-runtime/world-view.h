@@ -222,6 +222,11 @@ class WorldView {
                                   card.graphics.reduced ? 0.f : elapsed);
         if (goal)
             drawGuide(*goal, camera, w, h, guide, dt);
+        if (narrator && showReading() && !card.graphics.reduced) {
+            if (const auto *bank = renderer.tutorialGestures())
+                if (auto sample = narrator->gesture(*bank, elapsed, false))
+                    renderer.tutorialGesture(*sample);
+        }
         if (!renderer.update(live.actors(), frame->night, itemsChanged ? &frame->items : nullptr))
             return false;
         itemsChanged = false;
