@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <fstream>
 #include <limits>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <unordered_set>
@@ -24,7 +25,8 @@ struct ActorMaterial {
 };
 struct ActorImage {
     Uint32 width = 0, height = 0;
-    std::vector<uint8_t> pixels;
+    const uint8_t *pixels = nullptr;
+    size_t size() const { return size_t(width) * height * 4; }
 };
 struct ActorMesh {
     std::string name, channel, attachment;
@@ -41,16 +43,35 @@ struct ActorClip {
     std::vector<std::string> bones, attachments;
     std::vector<std::array<float, 6>> emit;
 };
+// Bulk data lives only until the upload is staged. All slices refer to the
+// validated file allocation (or to constant default texels). No decoded copy.
+struct ActorStream {
+    struct Slice {
+        const uint8_t *data;
+        size_t length;
+    };
+    std::vector<Slice> slices;
+    size_t bytes = 0;
+    void append(const uint8_t *source, size_t length) {
+        if (length > 512ull * 1024 * 1024 - bytes)
+            throw std::runtime_error("Flujo WGA excesivo");
+        slices.push_back({source, length});
+        bytes += length;
+    }
+};
+struct ActorUpload {
+    std::unique_ptr<uint8_t[]> file;
+    ActorStream vertices, indices, matrices;
+    std::vector<ActorImage> images;
+};
 struct ActorPackage {
-    std::vector<uint8_t> vertices, indices;
-    std::vector<float> matrices;
     std::vector<ActorMesh> meshes;
     std::vector<ActorMaterial> materials;
-    std::vector<ActorImage> images;
     std::vector<ActorClip> clips;
 };
 
-inline bool readActorPackage(const std::filesystem::path &path, ActorPackage &out, std::string &error) {
+inline bool readActorPackage(const std::filesystem::path &path, ActorPackage &out,
+                             ActorUpload &upload, std::string &error) {
     try {
         std::ifstream input(path, std::ios::binary | std::ios::ate);
         if (!input)
@@ -58,27 +79,30 @@ inline bool readActorPackage(const std::filesystem::path &path, ActorPackage &ou
         auto size = input.tellg();
         if (size < 16 || uint64_t(size) > 512ull * 1024 * 1024)
             throw std::runtime_error("Tamaño WGA inválido");
-        std::vector<uint8_t> bytes(size_t(size), 0);
+        ActorUpload source;
+        const size_t length = size_t(size);
+        source.file.reset(new uint8_t[length]);
+        auto *bytes = source.file.get();
         input.seekg(0);
-        if (!input.read(reinterpret_cast<char *>(bytes.data()), std::streamsize(bytes.size())))
+        if (!input.read(reinterpret_cast<char *>(bytes), std::streamsize(length)))
             throw std::runtime_error("WGA truncado");
         auto word = [&](size_t p) {
             return uint32_t(bytes[p]) | (uint32_t(bytes[p + 1]) << 8) | (uint32_t(bytes[p + 2]) << 16) |
                    (uint32_t(bytes[p + 3]) << 24);
         };
-        if (std::memcmp(bytes.data(), "WGA1", 4) || word(4) != 1)
+        if (std::memcmp(bytes, "WGA1", 4) || word(4) != 1)
             throw std::runtime_error("Cabecera WGA inválida");
         const uint32_t jsonSize = word(8), payload = word(12);
-        if (jsonSize > 16 * 1024 * 1024 || uint64_t(16) + jsonSize > bytes.size() ||
-            payload != (uint64_t(16) + jsonSize + 15) / 16 * 16 || payload > bytes.size())
+        if (jsonSize > 16 * 1024 * 1024 || uint64_t(16) + jsonSize > length ||
+            payload != (uint64_t(16) + jsonSize + 15) / 16 * 16 || payload > length)
             throw std::runtime_error("Índice WGA inválido");
-        auto json = nlohmann::json::parse(bytes.begin() + 16, bytes.begin() + 16 + jsonSize);
+        auto json = nlohmann::json::parse(bytes + 16, bytes + 16 + jsonSize);
         if (json.at("id").get<std::string>() != path.stem().u8string())
             throw std::runtime_error("Identidad WGA no coincide");
         auto region = [&](uint64_t off, uint64_t len) -> const uint8_t * {
-            if (off > bytes.size() - payload || len > bytes.size() - payload - off)
+            if (off > length - payload || len > length - payload - off)
                 throw std::runtime_error("Rango WGA inválido");
-            return bytes.data() + payload + size_t(off);
+            return bytes + payload + size_t(off);
         };
         auto matrix = [](const nlohmann::json &v) {
             if (!v.is_array() || v.size() != 16)
@@ -101,10 +125,10 @@ inline bool readActorPackage(const std::filesystem::path &path, ActorPackage &ou
                 len != uint64_t(image.width) * image.height * 4)
                 throw std::runtime_error("Textura WGA inválida");
             const auto *data = region(item.at("offset").get<uint64_t>(), len);
-            image.pixels.assign(data, data + len);
-            p.images.push_back(std::move(image));
+            image.pixels = data;
+            source.images.push_back(std::move(image));
         }
-        if (p.images.size() > 512)
+        if (source.images.size() > 512)
             throw std::runtime_error("Demasiadas texturas WGA");
         for (const auto &item : json.at("materials")) {
             ActorMaterial m;
@@ -127,8 +151,8 @@ inline bool readActorPackage(const std::filesystem::path &path, ActorPackage &ou
             auto mode = item.at("alphaMode").get<std::string>();
             m.alpha = mode == "OPAQUE" ? 0 : mode == "MASK" ? 1 : mode == "BLEND" ? 2 : -1;
             if (m.alpha < 0 || m.albedo < -1 || m.normal < -1 || m.metallicRoughness < -1 ||
-                m.albedo >= int(p.images.size()) || m.normal >= int(p.images.size()) ||
-                m.metallicRoughness >= int(p.images.size()) || !std::isfinite(m.metallic) ||
+                m.albedo >= int(source.images.size()) || m.normal >= int(source.images.size()) ||
+                m.metallicRoughness >= int(source.images.size()) || !std::isfinite(m.metallic) ||
                 !std::isfinite(m.roughness) || !std::isfinite(m.cutoff) || !std::isfinite(m.normalScale))
                 throw std::runtime_error("Material WGA inválido");
             p.materials.push_back(m);
@@ -158,8 +182,8 @@ inline bool readActorPackage(const std::filesystem::path &path, ActorPackage &ou
             }
             auto vertices = region(item.at("vertexOffset").get<uint64_t>(), uint64_t(m.vertices) * 60),
                  indices = region(item.at("indexOffset").get<uint64_t>(), uint64_t(m.indices) * 4);
-            if (p.vertices.size() + uint64_t(m.vertices) * 60 > UINT32_MAX ||
-                p.indices.size() + uint64_t(m.indices) * 4 > UINT32_MAX)
+            if (source.vertices.bytes + uint64_t(m.vertices) * 60 > UINT32_MAX ||
+                source.indices.bytes + uint64_t(m.indices) * 4 > UINT32_MAX)
                 throw std::runtime_error("Geometría WGA excesiva");
             for (Uint32 k = 0; k < m.indices; ++k) {
                 uint32_t idx;
@@ -174,10 +198,10 @@ inline bool readActorPackage(const std::filesystem::path &path, ActorPackage &ou
                     if (!std::isfinite(v))
                         throw std::runtime_error("Vértice WGA no finito");
                 }
-            m.vertexOffset = Uint32(p.vertices.size());
-            m.indexOffset = Uint32(p.indices.size());
-            p.vertices.insert(p.vertices.end(), vertices, vertices + size_t(m.vertices) * 60);
-            p.indices.insert(p.indices.end(), indices, indices + size_t(m.indices) * 4);
+            m.vertexOffset = Uint32(source.vertices.bytes);
+            m.indexOffset = Uint32(source.indices.bytes);
+            source.vertices.append(vertices, size_t(m.vertices) * 60);
+            source.indices.append(indices, size_t(m.indices) * 4);
             p.meshes.push_back(std::move(m));
         }
         if (p.meshes.empty() || p.meshes.size() > 1024)
@@ -214,17 +238,17 @@ inline bool readActorPackage(const std::filesystem::path &path, ActorPackage &ou
             const uint64_t floats =
                 uint64_t(c.frames) * c.layers * (c.bones.size() + c.attachments.size()) * 16;
             if (item.at("matrixCount").get<uint64_t>() != floats / 16 ||
-                p.matrices.size() + floats > UINT32_MAX)
+                (source.matrices.bytes / sizeof(float)) + floats > UINT32_MAX)
                 throw std::runtime_error("Paleta WGA inválida");
             auto data = region(item.at("matricesOffset").get<uint64_t>(), floats * 4);
-            c.baseFloat4 = Uint32(p.matrices.size() / 4);
+            c.baseFloat4 = Uint32((source.matrices.bytes / sizeof(float)) / 4);
             for (uint64_t j = 0; j < floats; ++j) {
                 float f;
                 std::memcpy(&f, data + j * 4, 4);
                 if (!std::isfinite(f))
                     throw std::runtime_error("Paleta no finita");
-                p.matrices.push_back(f);
             }
+            source.matrices.append(data, size_t(floats * 4));
             p.clips.push_back(std::move(c));
         }
         if (p.clips.empty() || p.clips.size() > 128)
@@ -240,12 +264,13 @@ inline bool readActorPackage(const std::filesystem::path &path, ActorPackage &ou
                 if (name.empty() || !names.insert(name).second)
                     throw std::runtime_error("Accesorio WGA inválido");
         }
-        for (const auto &mesh : p.meshes) {
+        for (size_t i = 0; i < p.meshes.size(); ++i) {
+            const auto &mesh = p.meshes[i];
             if (mesh.name.empty() || !meshNames.insert(mesh.name).second)
                 throw std::runtime_error("Nombre de malla WGA duplicado");
             if (!mesh.rigged)
                 continue;
-            const auto *v = p.vertices.data() + mesh.vertexOffset;
+            const auto *v = source.vertices.slices[i].data;
             for (Uint32 k = 0; k < mesh.vertices; ++k) {
                 const auto *entry = v + size_t(k) * 60;
                 float total = 0;
@@ -262,6 +287,7 @@ inline bool readActorPackage(const std::filesystem::path &path, ActorPackage &ou
                     throw std::runtime_error("Pesos WGA no normalizados");
             }
         }
+        upload = std::move(source);
         out = std::move(p);
         return true;
     } catch (const std::exception &e) {

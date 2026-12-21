@@ -15,6 +15,7 @@ struct Meadow {
     std::vector<Bed> beds[3];
     size_t meshes[3]{};
     std::vector<Path> paths;
+    std::vector<size_t> nearby;
     float x = 0, z = 0;
     int biome = 0;
     uint32_t seed = 0;
@@ -98,18 +99,19 @@ struct Meadow {
         return m;
     }
     void gather(std::vector<Instance> &out, std::vector<Batch> &batches,
-                const std::vector<WorldItem> &objects, V3 eye, V3 forward, float seconds) const {
+                const std::vector<WorldItem> &objects, V3 eye, V3 forward, float seconds) {
         for (int k = 0; k < 3; k++) {
             Uint32 base = Uint32(out.size());
             for (auto &cell : beds[k]) {
                 float dx = cell.x - eye.x, dz = cell.z - eye.z;
                 if (dx * dx + dz * dz > 54 * 54)
                     continue;
-                std::vector<const WorldItem *> nearby;
-                for (auto &object : objects) {
+                nearby.clear();
+                for (size_t n = 0; n < objects.size(); ++n) {
+                    const auto &object = objects[n];
                     float ox = object.x - cell.x, oz = object.z - cell.z;
                     if (ox * ox + oz * oz < (6 + object.radius) * (6 + object.radius))
-                        nearby.push_back(&object);
+                        nearby.push_back(n);
                 }
                 for (auto plant : cell.plants) {
                     V3 d = {plant.x - eye.x, plant.y - eye.y, plant.z - eye.z};
@@ -117,7 +119,8 @@ struct Meadow {
                     if (depth < 0 || d.x * d.x + d.z * d.z >= 48 * 48)
                         continue;
                     bool hidden = false;
-                    for (auto *o : nearby) {
+                    for (auto n : nearby) {
+                        const auto *o = &objects[n];
                         float ox = o->x - plant.x, oz = o->z - plant.z;
                         const float radius = o->radius + .22f;
                         if (ox * ox + oz * oz < radius * radius) {

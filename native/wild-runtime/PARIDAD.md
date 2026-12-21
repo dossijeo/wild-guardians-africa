@@ -1,5 +1,7 @@
 # Paridad al migrar Wild Guardians
 
+La referencia artística para la luz, el color y el ambiente es la versión SDL3 de la fase 8. Usa la Beta 3 WebGPU para identificar efectos, animaciones y detalles del juego que falta recuperar. Conserva las mejoras estéticas nativas aunque su resultado difiera del original. Una diferencia deliberada y revisada puede darse por válida. Evalúa el resultado en movimiento y el coste de memoria y tiempo antes de adoptar un cambio.
+
 Para cada componente, antes de cambiarlo, identifica la versión de referencia y guarda una secuencia reproducible con los mismos ajustes. Repite el recorrido en la versión nativa. Anota por separado lo comprobado, las diferencias intencionadas y lo pendiente. Si falta un comportamiento, mantenlo abierto aunque las pruebas de arranque pasen.
 
 1. Inventaría los estados y transiciones, incluidos los efectos que se ven antes de abrir o después de cerrar un panel. Anota entradas, preferencias, recursos, tiempos y tratamiento de errores.
@@ -7,6 +9,14 @@ Para cada componente, antes de cambiarlo, identifica la versión de referencia y
 3. Comprueba los controles afectados en horizontal y vertical. Incluye la entrada por teclado, puntero y toque, pérdida de foco, cambio de tamaño, retorno y movimiento reducido. Indica si las entradas son sintéticas y qué hardware se utilizó.
 4. Añade una prueba que detecte la pérdida de cada comportamiento verificable y comprueba su sensibilidad con el fallo original o con una copia de control. Conserva separadas las comprobaciones automáticas y la evaluación visual.
 5. Registra revisión, plataforma, recursos, resultados y límites. No declares paridad completa mientras queden diferencias sin resolver.
+
+## Memoria y fluidez del mundo
+
+Ejecuta `wild-world-render-test.exe` en Release con `WG_WORLD_PROFILE=1`. Repite en procesos nuevos con el mismo equipo y recursos. Las líneas `PROFILE` separan el primer cuadro de Sabana desde la carga del renderer, la primera aparición de cada modelo y el giro de cámara con cuatro actores ya cargados. Los primeros tiempos incluyen el envío, la espera de la GPU y la lectura de la imagen. Se excluyen el menú y la generación del terreno. El guardián ya ha inicializado el programa de sombreado de personajes al medir los nueve modelos restantes.
+
+El giro descarta 30 cuadros de calentamiento y mide 360 con hasta dos envíos en curso. Informa los percentiles en milisegundos y los recuentos por encima de 16,67 y 33,33 ms. Mide el ritmo de envío incluida la espera por capacidad de la cola, sin leer píxeles. La salida de 640 × 360 usa el supermuestreo normal del mundo. En Windows, `private_MiB` indica memoria privada actual y `peak_commit_MiB` y `peak_rss_MiB` son máximos acumulados del proceso. Hay que medir la memoria de vídeo y la presentación en pantalla por separado. Completa estas mediciones con una campaña real para detectar tirones durante las incursiones, la carga de recursos y el guardado.
+
+Para revisar una optimización sin cambios de aspecto, activa también `WG_ACTOR_CAPTURE` y `WG_WORLD_PARITY_DIR` con carpetas vacías. Contrasta los fotogramas de personajes y paisajes con una compilación anterior del mismo equipo.
 
 ## Comprobaciones del santuario
 
@@ -74,7 +84,7 @@ El control de cielo sitúa la geometría fuera del plano lejano. Compara una cá
 
 ## Diferencias que siguen abiertas
 
-- El paisaje cubre 25 sectores fijos. Los objetos usan su albedo original sin el conjunto completo de materiales cercanos. Quedan los reflejos en espacio de pantalla, el sedimento regional y el contraste de iluminación y sombras de la escena completa. Faltan la animación de puertas y daños, las transiciones de cultivo del mundo y los restos de centros derribados. Se conservan las huellas parcialmente superpuestas de dos pares de edificios del poblado etíope en cinco biomas.
+- El paisaje cubre 25 sectores fijos. Los objetos usan su albedo original sin el conjunto completo de materiales cercanos. Quedan los reflejos en espacio de pantalla, el sedimento regional y la revisión de las sombras en movimiento. Faltan la animación de puertas y daños, las transiciones de cultivo del mundo y los restos de centros derribados. Se conservan las huellas parcialmente superpuestas de dos pares de edificios del poblado etíope en cinco biomas.
 - Las murallas usan segmentos rectos definidos por dos puntos. La previsión del trazo no calcula obstáculos ni precio final. El apuntado por proyección no distingue todas las oclusiones. Tras lanzar el escudo, el ataque requiere que avance el reloj para confirmar la nueva ruta.
 - El guardián usa los gestos esqueléticos del GLB, sin mezcla facial, vórtice completo ni ritual de bendición. Sin origen confirmado, el lanzamiento se presenta junto al objetivo. Los pulsos, partículas, sonidos y sombras siguen siendo aproximaciones. El cliente carga las voces de efecto bajo demanda y mezcla hasta cuatro a la vez.
 - Faltan el tutorial, el flujo completo de eventos y el control de una campaña larga. No se reanuda una caída con física activa.

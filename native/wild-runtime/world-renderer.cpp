@@ -16,6 +16,7 @@
 #include <fstream>
 #include <iterator>
 #include <limits>
+#include <stdexcept>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -144,6 +145,70 @@ bool readBytes(const std::filesystem::path &path, std::vector<uint8_t> &out, siz
     out.resize(static_cast<size_t>(len));
     return bool(f.read(reinterpret_cast<char *>(out.data()), static_cast<std::streamsize>(out.size())));
 }
+// Plan a single upload without duplicating all pixels and geometry on the heap.
+// D3D12 can copy RGBA8 rows directly from 512-byte offsets with 256-byte pitch.
+class UploadLayout {
+    struct Span {
+        const void *data;
+        size_t bytes, pitch, rows, offset;
+    };
+    std::vector<Span> spans;
+    uint64_t size = 0;
+
+  public:
+    Uint32 buffer(const void *data, size_t bytes) {
+        const auto offset = size;
+        if (bytes)
+            spans.push_back({data, bytes, bytes, 1, size_t(offset)});
+        size += bytes;
+        return Uint32(offset);
+    }
+    Uint32 stream(const ActorStream &stream) {
+        const auto start = size;
+        for (const auto &slice : stream.slices)
+            buffer(slice.data, slice.length);
+        return Uint32(start);
+    }
+    static Uint32 rowPixels(Uint32 width) { return (width + 63u) & ~63u; }
+    Uint32 rgba(const uint8_t *pixels, size_t length, Uint32 width, Uint32 height) {
+        const auto offset = (size + 511) & ~uint64_t(511);
+        const size_t pitch = size_t(rowPixels(width)) * 4;
+        const size_t row = size_t(width) * 4;
+        if (!width || !height || uint64_t(row) * height != length)
+            throw std::runtime_error("Invalid upload dimensions");
+        spans.push_back({pixels, row, pitch, height, size_t(offset)});
+        size = offset + pitch * uint64_t(height);
+        return Uint32(offset);
+    }
+    SDL_GPUTransferBuffer *stage(SDL_GPUDevice *gpu) const {
+        if (!size || size > 512ull * 1024 * 1024) {
+            SDL_SetError("Invalid GPU upload size");
+            return nullptr;
+        }
+        SDL_GPUTransferBufferCreateInfo ti{};
+        ti.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+        ti.size = Uint32(size);
+        auto *transfer = SDL_CreateGPUTransferBuffer(gpu, &ti);
+        if (!transfer)
+            return nullptr;
+        auto *mapped = static_cast<uint8_t *>(SDL_MapGPUTransferBuffer(gpu, transfer, false));
+        if (!mapped) {
+            SDL_ReleaseGPUTransferBuffer(gpu, transfer);
+            return nullptr;
+        }
+        for (const auto &s : spans) {
+            auto *dst = mapped + s.offset;
+            auto *src = static_cast<const uint8_t *>(s.data);
+            if (s.bytes == s.pitch)
+                std::memcpy(dst, src, s.bytes * s.rows);
+            else
+                for (size_t y = 0; y < s.rows; ++y)
+                    std::memcpy(dst + y * s.pitch, src + y * s.bytes, s.bytes);
+        }
+        SDL_UnmapGPUTransferBuffer(gpu, transfer);
+        return transfer;
+    }
+};
 struct GroundVertex {
     float x, y, z, nx, ny, nz, u, v, r, g, b, wear = 0, cover = 0;
 };
@@ -374,6 +439,7 @@ struct WorldRenderer::Impl {
     std::vector<Uint32> liveBonesOffsets;
     bool prepareLiveBones(SDL_GPUCommandBuffer *);
     std::vector<size_t> visibleActors;
+    std::vector<Instance> visibleInstances;
     std::unordered_map<std::string, std::unique_ptr<ActorGpu>> actorAssets;
     SDL_GPUGraphicsPipeline *actorOpaque = nullptr, *actorBlend = nullptr;
     std::vector<Batch> batches;
@@ -610,37 +676,19 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame) {
         if (!t.gpu)
             return false;
     }
-    std::vector<uint8_t> upload;
-    upload.reserve(size_t(total));
-    auto pack = [&](const void *ptr, size_t count) {
-        Uint32 pos = Uint32(upload.size());
-        if (count) {
-            const auto *p = static_cast<const uint8_t *>(ptr);
-            upload.insert(upload.end(), p, p + count);
-        }
-        return pos;
-    };
-    Uint32 vo = pack(vertexData.data(), vertexData.size()), io = pack(indexData.data(), indexData.size());
-    Uint32 go = pack(terrainData.data(), size_t(groundBytes)),
-           gio = pack(terrainIndex.data(), size_t(groundIndexBytes));
-    Uint32 wo = pack(waterData.data(), size_t(waterBytes));
-    Uint32 sunOffset = pack(sunInstances.data(), sunInstances.size() * sizeof(Instance));
+    UploadLayout upload;
+    const auto vo = upload.buffer(vertexData.data(), vertexData.size());
+    const auto io = upload.buffer(indexData.data(), indexData.size());
+    const auto go = upload.buffer(terrainData.data(), size_t(groundBytes));
+    const auto gio = upload.buffer(terrainIndex.data(), size_t(groundIndexBytes));
+    const auto wo = upload.buffer(waterData.data(), size_t(waterBytes));
+    const auto sunOffset = upload.buffer(sunInstances.data(), sunInstances.size() * sizeof(Instance));
     std::vector<Uint32> textureOffsets;
     for (const auto &t : textures)
-        textureOffsets.push_back(pack(t.pixels.data(), t.pixels.size()));
-    SDL_GPUTransferBufferCreateInfo ti{};
-    ti.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
-    ti.size = Uint32(upload.size());
-    SDL_GPUTransferBuffer *transfer = SDL_CreateGPUTransferBuffer(gpu, &ti);
+        textureOffsets.push_back(upload.rgba(t.pixels.data(), t.pixels.size(), t.w, t.h));
+    auto *transfer = upload.stage(gpu);
     if (!transfer)
         return false;
-    void *mapped = SDL_MapGPUTransferBuffer(gpu, transfer, false);
-    if (!mapped) {
-        SDL_ReleaseGPUTransferBuffer(gpu, transfer);
-        return false;
-    }
-    std::memcpy(mapped, upload.data(), upload.size());
-    SDL_UnmapGPUTransferBuffer(gpu, transfer);
     SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(gpu);
     if (!cmd) {
         SDL_ReleaseGPUTransferBuffer(gpu, transfer);
@@ -670,7 +718,7 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame) {
         SDL_GPUTextureTransferInfo src{};
         src.transfer_buffer = transfer;
         src.offset = textureOffsets[i];
-        src.pixels_per_row = t.w;
+        src.pixels_per_row = UploadLayout::rowPixels(t.w);
         src.rows_per_layer = t.h;
         SDL_GPUTextureRegion dst{};
         dst.texture = t.gpu;
@@ -946,6 +994,7 @@ void WorldRenderer::Impl::clearScene() {
     liveBonesCapacity = 0;
     liveBonesOffsets.clear();
     visibleActors.clear();
+    std::vector<Instance>().swap(visibleInstances);
     for (auto &entry : actorAssets)
         releaseActor(gpu, *entry.second);
     actorAssets.clear();
@@ -1293,17 +1342,20 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
         return false;
     }
     auto asset = std::make_unique<ActorGpu>();
+    ActorUpload source;
     if (!readActorPackage(std::filesystem::u8path(base) / "world" / "actors" / (model + ".wga"), asset->data,
-                          message))
+                          source, message))
         return false;
     auto &data = asset->data;
     // Missing albedo/normal has a defined identity texture, not an arbitrary
     // mesh material. Texture copies retain their sRGB/linear interpretation.
-    const int white = int(data.images.size());
-    data.images.push_back({1, 1, {255, 255, 255, 255}});
-    const int flat = int(data.images.size());
-    data.images.push_back({1, 1, {128, 128, 255, 255}});
-    std::vector<bool> color(data.images.size()), normal(data.images.size());
+    static constexpr uint8_t whitePixel[] = {255, 255, 255, 255};
+    static constexpr uint8_t flatPixel[] = {128, 128, 255, 255};
+    const int white = int(source.images.size());
+    source.images.push_back({1, 1, whitePixel});
+    const int flat = int(source.images.size());
+    source.images.push_back({1, 1, flatPixel});
+    std::vector<bool> color(source.images.size()), normal(source.images.size());
     for (auto &m : data.materials) {
         if (m.albedo < 0)
             m.albedo = white;
@@ -1317,9 +1369,9 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
         normal[size_t(m.normal)] = true;
         normal[size_t(m.metallicRoughness)] = true;
     }
-    uint64_t total = data.vertices.size() + data.indices.size() + data.matrices.size() * sizeof(float);
-    for (const auto &img : data.images)
-        total += img.pixels.size();
+    uint64_t total = source.vertices.bytes + source.indices.bytes + source.matrices.bytes;
+    for (const auto &img : source.images)
+        total += img.size();
     if (total > 512ull * 1024 * 1024 || total > UINT32_MAX) {
         message = "Actores demasiado grandes";
         return false;
@@ -1331,19 +1383,19 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
     };
     SDL_GPUBufferCreateInfo b{};
     b.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
-    b.size = Uint32(data.vertices.size());
+    b.size = Uint32(source.vertices.bytes);
     asset->vertices = SDL_CreateGPUBuffer(gpu, &b);
     b.usage = SDL_GPU_BUFFERUSAGE_INDEX;
-    b.size = Uint32(data.indices.size());
+    b.size = Uint32(source.indices.bytes);
     asset->indices = SDL_CreateGPUBuffer(gpu, &b);
     b.usage = SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ;
-    b.size = Uint32(data.matrices.size() * sizeof(float));
+    b.size = Uint32(source.matrices.bytes);
     asset->matrices = SDL_CreateGPUBuffer(gpu, &b);
     if (!asset->vertices || !asset->indices || !asset->matrices)
         return fail();
-    asset->images.resize(data.images.size());
-    for (size_t i = 0; i < data.images.size(); ++i) {
-        const auto &img = data.images[i];
+    asset->images.resize(source.images.size());
+    for (size_t i = 0; i < source.images.size(); ++i) {
+        const auto &img = source.images[i];
         auto &dst = asset->images[i];
         for (Uint32 size = std::max(img.width, img.height); size > 1; size >>= 1)
             ++dst.levels;
@@ -1368,33 +1420,16 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
                 return fail();
         }
     }
-    std::vector<uint8_t> upload;
-    upload.reserve(size_t(total));
-    auto append = [&](const void *ptr, size_t length) {
-        Uint32 offset = Uint32(upload.size());
-        const auto *p = static_cast<const uint8_t *>(ptr);
-        upload.insert(upload.end(), p, p + length);
-        return offset;
-    };
-    const Uint32 vo = append(data.vertices.data(), data.vertices.size()),
-                 io = append(data.indices.data(), data.indices.size());
-    const Uint32 mo = append(data.matrices.data(), data.matrices.size() * sizeof(float));
+    UploadLayout upload;
+    const auto vo = upload.stream(source.vertices);
+    const auto io = upload.stream(source.indices);
+    const auto mo = upload.stream(source.matrices);
     std::vector<Uint32> imageOffsets;
-    for (const auto &img : data.images)
-        imageOffsets.push_back(append(img.pixels.data(), img.pixels.size()));
-    SDL_GPUTransferBufferCreateInfo ti{};
-    ti.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
-    ti.size = Uint32(upload.size());
-    SDL_GPUTransferBuffer *transfer = SDL_CreateGPUTransferBuffer(gpu, &ti);
+    for (const auto &img : source.images)
+        imageOffsets.push_back(upload.rgba(img.pixels, img.size(), img.width, img.height));
+    auto *transfer = upload.stage(gpu);
     if (!transfer)
         return fail();
-    void *mapped = SDL_MapGPUTransferBuffer(gpu, transfer, false);
-    if (!mapped) {
-        SDL_ReleaseGPUTransferBuffer(gpu, transfer);
-        return fail();
-    }
-    std::memcpy(mapped, upload.data(), upload.size());
-    SDL_UnmapGPUTransferBuffer(gpu, transfer);
     SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(gpu);
     if (!cmd) {
         SDL_ReleaseGPUTransferBuffer(gpu, transfer);
@@ -1411,16 +1446,16 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
         SDL_GPUBufferRegion dst{buffer, 0, size};
         SDL_UploadToGPUBuffer(copy, &src, &dst, false);
     };
-    push(asset->vertices, vo, Uint32(data.vertices.size()));
-    push(asset->indices, io, Uint32(data.indices.size()));
-    push(asset->matrices, mo, Uint32(data.matrices.size() * sizeof(float)));
-    for (size_t i = 0; i < data.images.size(); ++i) {
-        const auto &img = data.images[i];
+    push(asset->vertices, vo, Uint32(source.vertices.bytes));
+    push(asset->indices, io, Uint32(source.indices.bytes));
+    push(asset->matrices, mo, Uint32(source.matrices.bytes));
+    for (size_t i = 0; i < source.images.size(); ++i) {
+        const auto &img = source.images[i];
         const auto &gpuImage = asset->images[i];
         SDL_GPUTextureTransferInfo src{};
         src.transfer_buffer = transfer;
         src.offset = imageOffsets[i];
-        src.pixels_per_row = img.width;
+        src.pixels_per_row = UploadLayout::rowPixels(img.width);
         src.rows_per_layer = img.height;
         for (SDL_GPUTexture *tex : {gpuImage.srgb, gpuImage.linear})
             if (tex) {
@@ -1444,11 +1479,6 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
     SDL_ReleaseGPUTransferBuffer(gpu, transfer);
     if (!submitted)
         return fail();
-    std::vector<uint8_t>().swap(data.vertices);
-    std::vector<uint8_t>().swap(data.indices);
-    std::vector<float>().swap(data.matrices);
-    for (auto &img : data.images)
-        std::vector<uint8_t>().swap(img.pixels);
     actorAssets.emplace(model, std::move(asset));
     return true;
 }
@@ -1776,7 +1806,8 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
     }
     V3 eye, forward;
     Matrix vp = cameraMatrix(cam, float(w) / h, eye, forward);
-    std::vector<Instance> visible;
+    auto &visible = p.visibleInstances;
+    visible.clear();
     visible.reserve(p.instanceCapacity);
     p.batches.clear();
     for (size_t id = 0; id < p.groups.size(); id++) {

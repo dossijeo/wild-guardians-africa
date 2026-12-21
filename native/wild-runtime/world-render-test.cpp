@@ -20,6 +20,8 @@
 #include <string>
 #include <vector>
 #include <utility>
+#include <windows.h>
+#include <psapi.h>
 
 // CTest: D3D12 y recursos junto al ejecutable: wild-labs.wgl,
 // world/biome0..5.wgl y world/village0..4.wgl. Sin ventana ni swapchain.
@@ -85,13 +87,16 @@ bool fail(const char *where, const std::string &detail = {}) {
     std::fprintf(stderr, "ERROR %s: %s\n", where, detail.empty() ? SDL_GetError() : detail.c_str());
     return false;
 }
-bool capture(Resources &r, const WorldCamera &camera, std::vector<uint8_t> &out, float seconds = 0.f) {
+SDL_GPUCommandBuffer *render(Resources &r, const WorldCamera &camera, float seconds) {
     SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(r.gpu);
-    if (!cmd)
-        return fail("command buffer");
+    if (!cmd) {
+        fail("command buffer");
+        return nullptr;
+    }
     if (!r.renderer.prepare(cmd, camera, int(W), int(H), seconds)) {
         SDL_CancelGPUCommandBuffer(cmd);
-        return fail("prepare mundo", r.renderer.error);
+        fail("prepare mundo", r.renderer.error);
+        return nullptr;
     }
     SDL_GPUColorTargetInfo color{};
     color.texture = r.target;
@@ -101,10 +106,80 @@ bool capture(Resources &r, const WorldCamera &camera, std::vector<uint8_t> &out,
     SDL_GPURenderPass *pass = SDL_BeginGPURenderPass(cmd, &color, 1, nullptr);
     if (!pass) {
         SDL_CancelGPUCommandBuffer(cmd);
-        return fail("render pass");
+        fail("render pass");
+        return nullptr;
     }
     r.renderer.draw(cmd, pass, int(W), int(H));
     SDL_EndGPURenderPass(pass);
+    return cmd;
+}
+// Opt-in throughput probe. Two frames can be in flight, with no readback,
+// presentation or artificial idle inside the measured orbit.
+using Clock = std::chrono::steady_clock;
+double elapsedMs(Clock::time_point since) {
+    return std::chrono::duration<double, std::milli>(Clock::now() - since).count();
+}
+void reportMemory(const char *phase, double ms) {
+    PROCESS_MEMORY_COUNTERS_EX m{};
+    m.cb = sizeof(m);
+    if (!GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS *>(&m), m.cb))
+        throw std::runtime_error("GetProcessMemoryInfo");
+    std::printf("PROFILE %s ms=%.2f private_MiB=%.2f peak_commit_MiB=%.2f peak_rss_MiB=%.2f\n", phase, ms,
+                m.PrivateUsage / 1048576., m.PeakPagefileUsage / 1048576., m.PeakWorkingSetSize / 1048576.);
+}
+bool orbit(Resources &r, const WorldFrame &frame, WorldCamera camera) {
+    std::vector<WorldActor> actors;
+    for (const char *name : {"youngMale", "olderFemale", "buffalo", "lion"}) {
+        const float x = camera.x + 2.5f * float(actors.size()) - 3.75f;
+        actors.push_back({name, name, "walk", x, frame.heightAt(x, camera.z) + .025f, camera.z,
+                          1.f, 0.f, 1.f, 0.f, {}});
+    }
+    struct Queue {
+        SDL_GPUDevice *gpu;
+        SDL_GPUFence *pending[2]{};
+        ~Queue() {
+            for (auto *f : pending)
+                if (f)
+                    SDL_ReleaseGPUFence(gpu, f);
+        }
+    } queue{r.gpu};
+    std::vector<double> times;
+    times.reserve(360);
+    camera.distance = 24;
+    for (int i = 0; i < 390; ++i) {
+        const auto start = Clock::now();
+        auto &f = queue.pending[i % 2];
+        if (f) {
+            if (!SDL_WaitForGPUFences(r.gpu, true, &f, 1))
+                return fail("orbit wait");
+            SDL_ReleaseGPUFence(r.gpu, f);
+            f = nullptr;
+        }
+        const float time = i / 60.f;
+        camera.yaw = .5f + float(i - 30) * .01745329252f;
+        for (auto &a : actors)
+            a.time = time;
+        if (!r.renderer.update(actors, frame.night, &frame.items))
+            return fail("orbit update", r.renderer.error);
+        auto *cmd = render(r, camera, time);
+        if (!cmd || !(f = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd)))
+            return fail("orbit submit");
+        if (i >= 30)
+            times.push_back(elapsedMs(start));
+    }
+    if (!SDL_WaitForGPUIdle(r.gpu))
+        return fail("orbit drain");
+    std::sort(times.begin(), times.end());
+    std::printf("PROFILE orbit frames=%zu p50=%.3f p95=%.3f p99=%.3f max=%.3f over16=%zu over33=%zu\n",
+                times.size(), times[179], times[341], times[356], times.back(),
+                size_t(times.end() - std::upper_bound(times.begin(), times.end(), 1000. / 60)),
+                size_t(times.end() - std::upper_bound(times.begin(), times.end(), 1000. / 30)));
+    return true;
+}
+bool capture(Resources &r, const WorldCamera &camera, std::vector<uint8_t> &out, float seconds = 0.f) {
+    auto *cmd = render(r, camera, seconds);
+    if (!cmd)
+        return false;
     SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(cmd);
     if (!copy) {
         SDL_CancelGPUCommandBuffer(cmd);
@@ -228,8 +303,8 @@ bool checkWater(Resources &r, const WorldFrame &frame, const char *directory) {
     if (!r.renderer.update({}, 0.f) || !capture(r, camera, first) || !capture(r, camera, later, 3.f))
         return false;
     int motion = 0;
-    for (int y = H / 2 - 32; y < H / 2 + 32; ++y)
-        for (int x = W / 2 - 32; x < W / 2 + 32; ++x) {
+    for (Uint32 y = H / 2 - 32; y < H / 2 + 32; ++y)
+        for (Uint32 x = W / 2 - 32; x < W / 2 + 32; ++x) {
             const auto id = 4 * (y * W + x);
             for (int channel = 0; channel < 3; ++channel) {
                 if (std::abs(int(first[id + channel]) - int(later[id + channel])) >= 4) {
@@ -307,6 +382,8 @@ int main() {
                 std::fprintf(stderr, "ERROR bioma %d: identidad incorrecta o mundo vacío\n", biome);
                 return 1;
             }
+            const bool measure = biome == 0 && SDL_getenv("WG_WORLD_PROFILE");
+            const auto start = Clock::now();
             if (!r.renderer.load(frame)) {
                 fail("load mundo", r.renderer.error);
                 return 1;
@@ -321,6 +398,8 @@ int main() {
             std::vector<uint8_t> first, moved;
             if (!capture(r, camera, first))
                 return 1;
+            if (measure)
+                reportMemory("first-frame", elapsedMs(start));
             if (biome == 0) {
                 // Isolate skinning: same camera, illumination, water and wind.
                 // Both samples must differ from a static pose at the same spot.
@@ -364,10 +443,13 @@ int main() {
                                           "rhino", "hyena", "lion", "warthog"}) {
                     WorldActor a{"example", model, "walk", close.x, y + .025f, close.z,
                                  1.f,       0.f,   1.f,    0.f,     {}};
+                    const auto begin = Clock::now();
                     if (!r.renderer.update({a}, frame.night) || !capture(r, close, initial)) {
                         fail(model, r.renderer.error);
                         return 1;
                     }
+                    if (measure)
+                        reportMemory(model, elapsedMs(begin));
                     a.time = .27f;
                     if (!r.renderer.update({a}, frame.night) || !capture(r, close, animated)) {
                         fail(model, r.renderer.error);
@@ -389,6 +471,8 @@ int main() {
                     if (present < 100 || motion < 30)
                         return 1;
                 }
+                if (measure && !orbit(r, frame, camera))
+                    return 1;
                 if (!r.renderer.update({}, frame.night))
                     return 1;
             }
