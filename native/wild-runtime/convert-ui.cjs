@@ -11,7 +11,22 @@ function sources(root) {
     return path.join(publicDir, s);
   };
   if (selector.biomes?.length !== 6 || selector.cultures?.length !== 5) throw Error("Unexpected selector counts");
-  return { fonts: FONT_PATHS.map(asset), logo: asset(menu.logo), biomes: selector.biomes.map((x) => asset(x.src)), cultures: selector.cultures.map((x) => asset(x.src)), manifest: [path.join(publicDir, "content/menu.json"), path.join(publicDir, "content/selector.json")] };
+  const source = path.join(publicDir,"cinematics/manifest.json");
+  const chapters = JSON.parse(fs.readFileSync(source,"utf8")).acts;
+  const acts = chapters.map((act, i) => {
+    const file = act.scenes[0].layers[0].image;
+    if (act.number !== i+1 || !/^layers\/[a-z\d-]+\.webp$/i.test(file)) throw Error("Invalid chapter thumbnail "+file);
+    return path.join(publicDir, "cinematics", file);
+  });
+  if (acts.length !== 10) throw Error("Expected ten chapters");
+  const library = Object.entries({crops:9, walls:20, destruction:18, cinema:1}).map(([id, n]) => {
+    const scene=chapters.flatMap(a=>a.scenes).find(s=>Number(s.id)===n);
+    return {id, files:scene.layers.map(layer=>{
+      if(!/^layers\/[a-z\d-]+\.webp$/i.test(layer.image))throw Error("Invalid library illustration");
+      return path.join(publicDir,"cinematics",layer.image);
+    })};
+  });
+  return { acts, library, fonts: FONT_PATHS.map(asset), logo: asset(menu.logo), biomes: selector.biomes.map((x) => asset(x.src)), cultures: selector.cultures.map((x) => asset(x.src)), manifest: [source, path.join(publicDir, "content/menu.json"), path.join(publicDir, "content/selector.json")] };
 }
 const xml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c]);
 function svg(w, h, inner) {
@@ -74,7 +89,7 @@ async function main() {
   if (!arg) throw Error("Expected repository root and output file, or --inputs <repository-root>");
   const isInputs = arg === "--inputs", root = path.resolve(isInputs ? outArg ?? "." : arg), src = sources(root);
   const dependencyFiles = [__filename, path.join(__dirname, "package.json"), path.join(__dirname, "package-lock.json"), path.join(root, "package.json")];
-  const inputs = [...dependencyFiles, ...src.manifest, ...src.fonts, src.logo, ...src.biomes, ...src.cultures];
+  const inputs = [...dependencyFiles, ...src.manifest, ...src.fonts, src.logo, ...src.library.flatMap(l=>l.files), ...src.acts, ...src.biomes, ...src.cultures];
   for (const file of inputs) if (!fs.statSync(file).isFile()) throw Error("Missing input " + file);
   if (isInputs) {
     console.log(JSON.stringify(inputs));
@@ -112,12 +127,29 @@ async function main() {
   await raw("panel", panel());
   await raw("help", help());
   await raw("focus", focus());
+  const roundIcon = inner => svg(112,112,defs + '<circle cx="56" cy="56" r="53" fill="#24130b"/><circle cx="56" cy="56" r="49" fill="url(#gold)"/><circle cx="56" cy="56" r="44" fill="url(#wood)"/>' + inner);
+  const note = '<path fill="#fff1c6" d="M47 36l32-9v44a11 9 0 1 1-7-8V43l-18 5v30a11 9 0 1 1-7-8Z"/>';
+  await raw("sound-on",roundIcon(note));
+  await raw("sound-off",roundIcon(note+'<path d="M29 27L85 85" stroke="#35140e" stroke-width="14"/><path d="M29 27L85 85" stroke="#ffc98d" stroke-width="6"/>'));
+  await raw("zoom",roundIcon('<g stroke="#fff1c6" stroke-width="6" fill="none" stroke-linecap="round"><circle cx="49" cy="48" r="20"/><path d="M64 64L84 84M49 39V57M40 48H58"/></g>'));
   const cardMask = svg(320, 160, '<rect x="2" y="2" width="316" height="156" rx="14" fill="#fff"/>');
   for (const [prefix, files] of [["biome", src.biomes], ["culture", src.cultures]]) {
     for (let i = 0; i < files.length; i++) {
       const image = await sharp(files[i]).resize(320, 160, { fit: "cover" }).composite([{ input: cardMask, blend: "dest-in" }, { input: cardFrame() }]).png().toBuffer();
       await raw(prefix + i, image);
+      // Cards are two to one. The enlarged view preserves the complete 4:3 original.
+      await raw("full-" + prefix + i, await sharp(files[i]).resize(720,540,{fit:"contain"}).png().toBuffer());
     }
+  }
+  for (const [i,file] of src.acts.entries()) {
+    await raw("act" + (i+1), await sharp(file).resize(288,162).png().toBuffer());
+  }
+  // Composite original story artwork for the four main shelf illustrations.
+  for (const {id,files} of src.library) {
+    const layers=await Promise.all(files.map(file=>sharp(file).resize(512,288).png().toBuffer()));
+    const painting=await sharp(layers[0]).composite(layers.slice(1).map(input=>({input}))).png().toBuffer();
+    const mask=svg(512,216,'<rect x="1" y="1" width="510" height="214" rx="13" fill="white"/>');
+    await raw("shelf-"+id,await sharp(painting).resize(512,216,{fit:"cover"}).composite([{input:mask,blend:"dest-in"}]).png().toBuffer());
   }
   const width = 4096, pad = 2;
   items.sort((a, b) => b.h - a.h || b.w - a.w || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));

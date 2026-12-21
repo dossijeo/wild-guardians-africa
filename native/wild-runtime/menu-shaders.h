@@ -81,7 +81,7 @@ GlowOut glowVS(uint vertex:SV_VertexID,uint instance:SV_InstanceID) {
     o.uv=quad[vertex];
     float opacity=instance==1 ? .62+.1*sin(time*2.7) :
         (instance>=6 ? .68+.14*sin(time*2+float(instance)) : .42+.08*sin(time*2+float(instance)));
-    if(instance<5) opacity*=1-cameraTrip.x;
+    if(instance<5) opacity*=1-cameraTrip.x; if(instance>=6) opacity*=cameraTrip.y;
     o.color=float4(color,opacity*cameraParams.y); return o;
 }
 float4 glowPS(GlowOut i):SV_Target {
@@ -94,7 +94,7 @@ float4 meshPS(MeshOut i, bool front : SV_IsFrontFace) : SV_Target {
     float3 N=normalize(i.normal)*(front ? 1 : -1);
     float3 dp1=ddx(i.world), dp2=ddy(i.world);
     float2 du1=ddx(i.uv), du2=ddy(i.uv);
-    float3 mapped=normalTex.Sample(normalSampler,i.uv).xyz*2-1;
+    float3 mapped=normalTex.SampleBias(normalSampler,i.uv,plateMotion.w).xyz*2-1;
     float determinant=du1.x*du2.y-du1.y*du2.x;
     float3 tangent=dp1*du2.y-dp2*du1.y;
     float3 bitangent=dp2*du1.x-dp1*du2.x;
@@ -106,8 +106,8 @@ float4 meshPS(MeshOut i, bool front : SV_IsFrontFace) : SV_Target {
         float3 B=normalize(cross(N,T))*(dot(cross(N,T),rawB)<0 ? -1 : 1);
         N=normalize(T*mapped.x+B*mapped.y+N*mapped.z);
     }
-    float3 albedo=pow(albedoTex.Sample(albedoSampler,i.uv).rgb,2.2);
-    float3 orm=ormTex.Sample(ormSampler,i.uv).rgb;
+    float3 albedo=pow(albedoTex.SampleBias(albedoSampler,i.uv,plateMotion.w).rgb,2.2);
+    float3 orm=ormTex.SampleBias(ormSampler,i.uv,plateMotion.w).rgb;
     float hemi=.10+.12*saturate(N.y*.5+.5);
     float sun=saturate(dot(N,normalize(float3(9,7.2,-6))))*2.4*viewportTime.w;
     float fill=saturate(dot(N,normalize(float3(-4,6,9))))*.18;
@@ -126,7 +126,7 @@ float4 meshPS(MeshOut i, bool front : SV_IsFrontFace) : SV_Target {
         float reach=saturate(1-distance/4.2);
         float diffuse=saturate(dot(N,offset/distance));
         float strength=(.25+.75*sceneFireflies[j].w)*reach*reach/(1+distanceSquared*.3);
-        light+=fireflyColor(j)*diffuse*strength*1.7*eyePosition.w;
+        light+=fireflyColor(j)*diffuse*strength*1.7*eyePosition.w*plateMotion.z;
     }
     float3 view=normalize(eyePosition.xyz-i.world);
     float3 halfSun=normalize(normalize(float3(9,7.2,-6))+view);

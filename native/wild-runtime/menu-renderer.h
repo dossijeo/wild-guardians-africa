@@ -379,7 +379,7 @@ struct MenuRenderer {
     using Overlay = void (*)(void*, SDL_GPUCommandBuffer*, SDL_GPURenderPass*, Uint32, Uint32);
     bool draw(SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* target, Uint32 width, Uint32 height, float time,
               float yaw, float pitch, float zoom, float sun, float glow, bool firefliesEnabled,
-              Overlay overlay, void* overlayContext, const WildTrip& trip) {
+              Overlay overlay, void* overlayContext, const WildTrip& trip, float firePower, int quality) {
         if (!resizeDepth(width, height)) return false;
         SDL_GPUColorTargetInfo color{};
         color.texture = target;
@@ -409,7 +409,7 @@ struct MenuRenderer {
         uniform.viewport[0] = float(width);
         uniform.viewport[1] = float(height);
         uniform.viewport[2] = time;
-        uniform.viewport[3] = sun;
+        uniform.viewport[3] = sun; uniform.plateMotion[2] = firePower/1.15f; uniform.plateMotion[3]=quality==0?.85f:quality==2?-.4f:0.f;
         uniform.eye[0] = eye.x;
         uniform.eye[1] = eye.y;
         uniform.eye[2] = eye.z;
@@ -434,7 +434,7 @@ struct MenuRenderer {
         vertexUniform.params[3] = 1 / std::tan(16.f * 3.14159265f / 180.f);
         std::memcpy(vertexUniform.flies, fireflies.data(), sizeof(vertexUniform.flies));
         vertexUniform.tripParams[0] = std::clamp(trip.progress, 0.f, 1.f);
-        SDL_PushGPUVertexUniformData(cmd, 0, &vertexUniform, sizeof(vertexUniform));
+        vertexUniform.tripParams[1]=firePower/1.15f; SDL_PushGPUVertexUniformData(cmd, 0, &vertexUniform, sizeof(vertexUniform));
         SDL_GPUTextureSamplerBinding ground{textures[3], sampler};
         SDL_BindGPUGraphicsPipeline(pass, groundPipeline);
         SDL_BindGPUFragmentSamplers(pass, 0, &ground, 1);
@@ -449,7 +449,7 @@ struct MenuRenderer {
         SDL_BindGPUFragmentSamplers(pass, 0, material, 3);
         SDL_DrawGPUIndexedPrimitives(pass, indexCount, 1, 0, 0, 0);
         SDL_BindGPUGraphicsPipeline(pass, glowPipeline);
-        SDL_DrawGPUPrimitives(pass, 6, firefliesEnabled ? 49 : 6, 0, 0);
+        SDL_DrawGPUPrimitives(pass, 6, firefliesEnabled ? (quality==0 ? 25 : quality==2 ? 65 : 49) : 6, 0, 0);
         plate(cmd, pass, uniform, 5, 1.05f + 3.5f * trip.progress,
               std::sin(time * .11f + .8f) * .018f - trip.sway * .32f,
               std::sin(time * .09f) * .008f - trip.progress * .55f);

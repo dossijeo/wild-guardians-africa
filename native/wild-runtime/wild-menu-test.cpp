@@ -1,127 +1,361 @@
 #include "wild-menu.h"
+struct MenuInspection {
+    using Control = WildMenu::Control;
+    static auto layout(const WildMenu &menu) { return menu.layout(); }
+    static int selection(const WildMenu &menu, bool biome) {
+        return biome ? menu.galleryBiome : menu.galleryCulture;
+    }
+    static auto description(const WildMenu &menu, bool biome, int i) { return menu.description(biome, i); }
+};
 #include <cstdio>
+#include <utility>
+
 static int failures = 0;
-static void check(bool value, const char* message) {
+static void check(bool value, const char *message) {
     if (!value) {
         std::fprintf(stderr, "FAIL: %s\n", message);
         ++failures;
     }
 }
-static void key(WildMenu& m, SDL_Keycode value, SDL_Keymod mod = SDL_KMOD_NONE) {
-    SDL_Event e{};
-    e.type = SDL_EVENT_KEY_DOWN;
-    e.key.key = value;
-    e.key.mod = mod;
-    m.event(e);
+static void key(WildMenu &menu, SDL_Keycode code, SDL_Keymod mod = SDL_KMOD_NONE) {
+    SDL_Event event{};
+    event.type = SDL_EVENT_KEY_DOWN;
+    event.key.key = code;
+    event.key.mod = mod;
+    menu.event(event);
 }
-static void mouse(WildMenu& m, SDL_EventType type, float x, float y) {
-    SDL_Event e{};
-    e.type = type;
-    e.button.button = SDL_BUTTON_LEFT;
-    e.button.x = x;
-    e.button.y = y;
-    m.event(e);
+static void mouse(WildMenu &menu, SDL_EventType type, float x, float y) {
+    SDL_Event event{};
+    event.type = type;
+    event.button.button = SDL_BUTTON_LEFT;
+    event.button.x = x;
+    event.button.y = y;
+    menu.event(event);
 }
-static void finger(WildMenu& m, SDL_EventType type, float x, float y) {
-    SDL_Event e{};
-    e.type = type;
-    e.tfinger.touchID = 7;
-    e.tfinger.fingerID = 3;
-    e.tfinger.x = x;
-    e.tfinger.y = y;
-    m.event(e);
+static void finger(WildMenu &menu, SDL_EventType type, float x, float y) {
+    SDL_Event event{};
+    event.type = type;
+    event.tfinger.touchID = 7;
+    event.tfinger.fingerID = 3;
+    event.tfinger.x = x;
+    event.tfinger.y = y;
+    menu.event(event);
 }
-int main() {
-    WildMenu m;
-    m.resize(1280, 800);
-    check(m.focus == "new", "initial focus");
-    key(m, SDLK_DOWN);
-    check(m.focus == "options", "down to options");
-    key(m, SDLK_RETURN);
-    check(m.screen == "options", "enter options");
-    const float old = m.sun;
-    key(m, SDLK_RIGHT);
-    check(m.sun > old, "right changes sun");
-    const float increased = m.sun;
-    mouse(m, SDL_EVENT_MOUSE_BUTTON_DOWN, 466, 306);
-    mouse(m, SDL_EVENT_MOUSE_BUTTON_UP, 466, 306);
-    check(m.sun < increased, "pointer minus reduces sun");
-    mouse(m, SDL_EVENT_MOUSE_BUTTON_DOWN, 814, 306);
-    mouse(m, SDL_EVENT_MOUSE_BUTTON_UP, 814, 306);
-    check(m.sun > old, "pointer plus increases sun");
-    key(m, SDLK_ESCAPE);
-    check(m.screen == "home" && m.focus == "options", "escape to home");
-    key(m, SDLK_ESCAPE);
-    check(m.screen == "exit" && !m.quit, "escape asks before exit");
-    key(m, SDLK_ESCAPE);
-    check(m.screen == "home" && !m.quit, "exit cancel");
-    mouse(m, SDL_EVENT_MOUSE_BUTTON_DOWN, 1246, 34);
-    mouse(m, SDL_EVENT_MOUSE_BUTTON_UP, 100, 700);
-    check(m.screen == "home", "drag outside does not activate");
-    finger(m, SDL_EVENT_FINGER_DOWN, 1246.f / 1280.f, 34.f / 800.f);
-    finger(m, SDL_EVENT_FINGER_UP, 1246.f / 1280.f, 34.f / 800.f);
-    check(m.screen == "help", "normalized finger opens help");
-    key(m, SDLK_ESCAPE);
-    check(m.screen == "home", "return from help");
-    key(m, SDLK_ESCAPE);
-    key(m, SDLK_TAB);
-    key(m, SDLK_RETURN);
-    check(m.quit, "exit confirmed");
-    WildMenu n;
-    n.resize(390, 844);
-    finger(n, SDL_EVENT_FINGER_DOWN, 356.f / 390.f, 34.f / 844.f);
+static MenuInspection::Control control(const WildMenu &menu, const std::string &id) {
+    for (const auto &item : MenuInspection::layout(menu))
+        if (item.id == id)
+            return item;
+    check(false, ("missing control " + id).c_str());
+    return {};
+}
+static void click(WildMenu &menu, const std::string &id) {
+    const auto item = control(menu, id);
+    const float x = item.x + item.w * .5f, y = item.y + item.h * .5f;
+    mouse(menu, SDL_EVENT_MOUSE_BUTTON_DOWN, x, y);
+    mouse(menu, SDL_EVENT_MOUSE_BUTTON_UP, x, y);
+}
+static void touch(WildMenu &menu, const std::string &id, int w, int h) {
+    const auto item = control(menu, id);
+    const float x = (item.x + item.w * .5f) / w, y = (item.y + item.h * .5f) / h;
+    finger(menu, SDL_EVENT_FINGER_DOWN, x, y);
+    finger(menu, SDL_EVENT_FINGER_UP, x, y);
+}
+
+static void originalInteractions() {
+    WildMenu menu;
+    menu.resize(1280, 800);
+    check(menu.focus == "new", "initial focus");
+    key(menu, SDLK_DOWN);
+    check(menu.focus == "options", "down to options");
+    key(menu, SDLK_RETURN);
+    check(menu.screen == "options", "enter options");
+    menu.focus = "light";
+    key(menu, SDLK_RETURN);
+    check(menu.screen == "light", "enter sanctuary lighting");
+    const float initial = menu.sun;
+    key(menu, SDLK_RIGHT);
+    check(menu.sun > initial, "right increases sun");
+    const float increased = menu.sun;
+    click(menu, "sun-minus");
+    check(menu.sun < increased, "pointer minus reduces sun");
+    click(menu, "sun-plus");
+    check(menu.sun > initial, "pointer plus increases sun");
+    key(menu, SDLK_ESCAPE);
+    check(menu.screen == "options" && menu.focus == "light", "lighting returns to options");
+    key(menu, SDLK_ESCAPE);
+    check(menu.screen == "home" && menu.focus == "options", "options returns home");
+    key(menu, SDLK_ESCAPE);
+    check(menu.screen == "exit" && !menu.quit, "escape asks before exit");
+    key(menu, SDLK_ESCAPE);
+    check(menu.screen == "home" && !menu.quit, "exit cancellation");
+    mouse(menu, SDL_EVENT_MOUSE_BUTTON_DOWN, 1246, 34);
+    mouse(menu, SDL_EVENT_MOUSE_BUTTON_UP, 100, 700);
+    check(menu.screen == "home", "drag outside does not activate");
+    finger(menu, SDL_EVENT_FINGER_DOWN, 1246.f / 1280.f, 34.f / 800.f);
+    finger(menu, SDL_EVENT_FINGER_UP, 1246.f / 1280.f, 34.f / 800.f);
+    check(menu.screen == "help", "landscape normalized touch opens help");
+    key(menu, SDLK_ESCAPE);
+    check(menu.screen == "home", "return from help");
+    key(menu, SDLK_ESCAPE);
+    key(menu, SDLK_TAB);
+    key(menu, SDLK_RETURN);
+    check(menu.quit, "exit confirmation");
+
+    WildMenu portrait;
+    portrait.resize(390, 844);
+    finger(portrait, SDL_EVENT_FINGER_DOWN, 356.f / 390.f, 34.f / 844.f);
     SDL_Event lost{};
     lost.type = SDL_EVENT_WINDOW_FOCUS_LOST;
-    n.event(lost);
-    finger(n, SDL_EVENT_FINGER_UP, 356.f / 390.f, 34.f / 844.f);
-    check(n.screen == "home", "focus loss cancels touch");
-    finger(n, SDL_EVENT_FINGER_DOWN, 356.f / 390.f, 34.f / 844.f);
-    finger(n, SDL_EVENT_FINGER_UP, 356.f / 390.f, 34.f / 844.f);
-    check(n.screen == "help", "portrait touch help");
-    key(n, SDLK_ESCAPE);
-    key(n, SDLK_RETURN);
-    check(n.screen == "help", "return activates focused help");
-    key(n, SDLK_ESCAPE);
-    n.focus = "new";
-    key(n, SDLK_RETURN);
-    check(n.screen == "biome", "new opens biome");
-    finger(n, SDL_EVENT_FINGER_DOWN, 285.f / 390.f, 282.f / 844.f);
-    finger(n, SDL_EVENT_FINGER_UP, 285.f / 390.f, 282.f / 844.f);
-    check(n.screen == "biome" && n.focus == "biome1", "tap selects without advancing");
-    key(n, SDLK_LEFT);
-    check(n.focus == "biome0", "left selects biome");
-    key(n, SDLK_RIGHT);
-    check(n.focus == "biome1", "arrow changes biome focus");
-    key(n, SDLK_RETURN);
-    check(n.screen == "culture", "enter advances from biome");
-    key(n, SDLK_RETURN);
-    check(n.screen == "summary", "enter advances from culture to honest summary");
-    key(n, SDLK_ESCAPE);
-    check(n.screen == "culture", "summary returns to culture");
+    portrait.event(lost);
+    finger(portrait, SDL_EVENT_FINGER_UP, 356.f / 390.f, 34.f / 844.f);
+    check(portrait.screen == "home", "focus loss cancels touch");
+    touch(portrait, "help", 390, 844);
+    check(portrait.screen == "help", "portrait touch opens help");
+    key(portrait, SDLK_ESCAPE);
+    key(portrait, SDLK_RETURN);
+    check(portrait.screen == "help", "return activates focused help");
+    key(portrait, SDLK_ESCAPE);
+    portrait.focus = "new";
+    key(portrait, SDLK_RETURN);
+    check(portrait.screen == "biome", "new opens biome");
+    touch(portrait, "biome1", 390, 844);
+    check(portrait.screen == "biome" && portrait.focus == "biome1", "tap only selects biome");
+    key(portrait, SDLK_LEFT);
+    check(portrait.focus == "biome0" && portrait.biome == 0, "left selects biome");
+    key(portrait, SDLK_RIGHT);
+    check(portrait.focus == "biome1" && portrait.biome == 1, "right selects biome");
+    key(portrait, SDLK_RETURN);
+    check(portrait.screen == "culture", "Enter advances from biome");
+    key(portrait, SDLK_RETURN);
+    check(portrait.action == "start", "Enter on culture requests start");
+    portrait.action.clear();
+    portrait.show("summary", "back");
+    key(portrait, SDLK_ESCAPE);
+    check(portrait.screen == "culture", "summary returns to culture");
+
     WildMenu gallery;
     gallery.resize(740, 360);
     gallery.focus = "library";
     key(gallery, SDLK_RETURN);
+    gallery.action.clear(); // main consumes the list request.
+    gallery.focus = "gallery-biomes";
     key(gallery, SDLK_RETURN);
     key(gallery, SDLK_RIGHT);
-    check(gallery.focus == "biome1", "gallery biome arrow");
+    check(gallery.focus == "biome1" && MenuInspection::selection(gallery, true) == 1,
+          "gallery biome arrow and selection");
+    check(MenuInspection::description(gallery, true, MenuInspection::selection(gallery, true)) ==
+              "Un gran cauce entre bosques llenos de vida.",
+          "gallery biome description");
     key(gallery, SDLK_ESCAPE);
-    key(gallery, SDLK_DOWN);
+    gallery.focus = "gallery-cultures";
     key(gallery, SDLK_RETURN);
     check(gallery.screen == "library-culture", "gallery culture screen");
     key(gallery, SDLK_RIGHT);
-    check(gallery.focus == "culture1", "gallery culture arrow");
+    check(gallery.focus == "culture1" && MenuInspection::selection(gallery, false) == 1,
+          "gallery culture arrow and selection");
+    check(MenuInspection::description(gallery, false, MenuInspection::selection(gallery, false)) ==
+              "Adobe dorado, torres y patios con sombra.",
+          "gallery culture description");
     key(gallery, SDLK_ESCAPE);
     key(gallery, SDLK_ESCAPE);
     gallery.focus = "new";
     key(gallery, SDLK_RETURN);
-    check(gallery.focus == "biome0", "gallery leaves selected biome intact");
+    check(gallery.focus == "biome0", "gallery leaves biome choice intact");
     key(gallery, SDLK_RETURN);
-    check(gallery.focus == "culture0", "gallery leaves selected culture intact");
+    check(gallery.focus == "culture0", "gallery leaves culture choice intact");
+}
+
+static void menuFlows() {
+    WildMenu menu;
+    menu.resize(740, 360);
+    menu.focus = "continue";
+    key(menu, SDLK_RETURN);
+    check(menu.screen == "continue" && menu.action == "retry", "open saves requests list");
+    menu.action.clear();
+    menu.focus = "import";
+    key(menu, SDLK_RETURN);
+    check(menu.action == "import", "import with empty list");
+    menu.action.clear();
+    menu.slots = {
+        {"a", 1, 0, 0, 10}, {"b", 2, 1, 1, 20}, {"c", 3, 2, 2, 30}, {"d", 4, 3, 3, 40}, {"e", 5, 4, 4, 50}};
+    menu.show("continue", "load-e");
+    key(menu, SDLK_RETURN);
+    check(menu.action == "load" && menu.slotId == "e", "show locates page and loads slot");
+    menu.action.clear();
+    menu.show("continue", "load-a");
+    key(menu, SDLK_RETURN);
+    check(menu.action == "load" && menu.slotId == "a", "load first page");
+    menu.action.clear();
+    menu.focus = "page-next";
+    key(menu, SDLK_RETURN);
+    check(menu.focus == "load-e", "next page focuses fifth slot");
+    key(menu, SDLK_RETURN);
+    check(menu.action == "load" && menu.slotId == "e", "load second page");
+    menu.action.clear();
+    menu.focus = "delete-e";
+    key(menu, SDLK_RETURN);
+    check(menu.screen == "delete", "delete asks confirmation");
+    menu.focus = "erase";
+    key(menu, SDLK_RETURN);
+    check(menu.action.empty(), "delete guarded for 400 ms");
+    key(menu, SDLK_ESCAPE);
+    check(menu.screen == "continue", "delete cancel");
+    menu.focus = "delete-e";
+    key(menu, SDLK_RETURN);
+    menu.focus = "erase";
+    SDL_Delay(425);
+    key(menu, SDLK_RETURN);
+    check(menu.action == "erase" && menu.slotId == "e" && menu.screen == "continue", "delete after guard");
+    menu.action.clear();
+    menu.slotsError = true;
+    menu.show("continue", "load-e");
+    key(menu, SDLK_RETURN);
+    check(menu.action == "load" && menu.slotId == "e", "valid slot usable on partial read error");
+    menu.action.clear();
+    menu.show("continue", "retry");
+    key(menu, SDLK_RETURN);
+    check(menu.action == "retry" && !menu.slotsError, "retry on continue");
+    menu.action.clear();
+    menu.slotsError = true;
+    menu.show("library", "retry");
+    key(menu, SDLK_RETURN);
+    check(menu.action == "retry", "retry on library");
+    menu.action.clear();
+    for (const char *id : {"crops", "walls", "destruction", "ga", "banga", "bangaAuthors"}) {
+        const std::string option = id;
+        const bool credit = option == "ga" || option == "banga" || option == "bangaAuthors";
+        menu.show("library", credit ? "credits" : id);
+        if (credit) {
+            key(menu, SDLK_RETURN);
+            check(menu.screen == "credits", "credits open from library");
+            menu.focus = id;
+        }
+        key(menu, SDLK_RETURN);
+        check(menu.action == id, "library destination");
+        menu.action.clear();
+    }
+    menu.show("library", "cinema");
+    key(menu, SDLK_RETURN);
+    check(menu.screen == "cinema", "cinema opens");
+    menu.focus = "act-1";
+    key(menu, SDLK_RETURN);
+    check(menu.action.empty(), "locked act cannot start");
+    menu.unlocked = 6;
+    key(menu, SDLK_RETURN);
+    check(menu.action == "act-1", "unlocked act starts");
+    menu.action.clear();
+    menu.focus = "page";
+    key(menu, SDLK_RETURN);
+    check(menu.focus == "act-6", "cinema next page");
+    key(menu, SDLK_RETURN);
+    check(menu.action == "act-6", "sixth act starts");
+    menu.action.clear();
+    menu.show("options", "language");
+    key(menu, SDLK_RETURN);
+    check(menu.english, "language toggles");
+    check(menu.biomeName(4) == "Grand Canyon" && menu.cultureName(4) == "Ethiopian", "localized names");
+    menu.focus = "sfx-minus";
+    const float sfx = menu.sfx;
+    key(menu, SDLK_LEFT);
+    check(menu.sfx < sfx, "decrease sound volume");
+    menu.focus = "light";
+    key(menu, SDLK_RETURN);
+    menu.focus = "sun-minus";
+    const float sun = menu.sun;
+    key(menu, SDLK_LEFT);
+    check(menu.sun < sun, "decrease sunlight");
+    key(menu, SDLK_ESCAPE);
+    check(menu.screen == "options" && menu.focus == "light", "light back to options");
+    menu.show("biome", "biome0");
+    key(menu, SDLK_V);
+    check(menu.screen == "preview", "V opens preview");
+    key(menu, SDLK_ESCAPE);
+    check(menu.screen == "biome", "preview back");
+    key(menu, SDLK_RETURN);
+    key(menu, SDLK_RETURN);
+    check(menu.action == "start", "selector requests start");
+    menu.action.clear();
+    menu.show("credits", "ga");
+    menu.showError("error");
+    check(menu.screen == "error", "error page");
+    key(menu, SDLK_ESCAPE);
+    check(menu.screen == "credits" && menu.focus == "ga", "error restores context");
+    key(menu, SDLK_ESCAPE);
+    check(menu.screen == "library" && menu.focus == "credits", "return to library");
+    key(menu, SDLK_HOME);
+    check(menu.focus == "crops", "Home focuses first control");
+    key(menu, SDLK_END);
+    check(menu.focus == "back", "End focuses last control");
+    key(menu, SDLK_TAB, SDL_KMOD_SHIFT);
+    check(menu.focus != "back", "Shift Tab moves backward");
+}
+
+static void geometry() {
+    const std::pair<int, int> sizes[] = {{1280, 800}, {740, 360}, {390, 844}};
+    const char *pages[] = {"continue", "delete",  "options", "light", "library", "credits", "cinema",
+                           "preview",  "summary", "error",   "help",  "exit",    "biome",   "culture"};
+    for (const auto size : sizes) {
+        for (bool english : {false, true}) {
+            for (bool partialError : {false, true}) {
+                for (const char *page : pages) {
+                    WildMenu menu;
+                    menu.resize(size.first, size.second);
+                    menu.english = english;
+                    menu.unlocked = 10;
+                    menu.slots = {{"a", 1, 0, 0, 10},
+                                  {"b", 2, 1, 1, 20},
+                                  {"c", 3, 2, 2, 30},
+                                  {"d", 4, 3, 3, 40},
+                                  {"e", 5, 4, 4, 50}};
+                    menu.slotId = "a";
+                    menu.slotsError = partialError;
+                    menu.show(page, "back");
+                    const auto items = MenuInspection::layout(menu);
+                    for (size_t i = 0; i < items.size(); ++i) {
+                        const auto &a = items[i];
+                        check(a.x >= 0 && a.y >= 0 && a.x + a.w <= size.first + .1f &&
+                                  a.y + a.h <= size.second + .1f,
+                              "control inside viewport");
+                        if (a.id == "preview-art")
+                            check(std::abs(a.w * 3.f - a.h * 4.f) < .1f, "full illustration 4:3");
+                        else if (a.kind == 1)
+                            check(std::abs(a.w - 2 * a.h) < .1f, "card aspect 2:1");
+                        for (size_t j = i + 1; j < items.size(); ++j) {
+                            const auto &b = items[j];
+                            const bool overlap = a.x < b.x + b.w - .1f && b.x < a.x + a.w - .1f &&
+                                                 a.y < b.y + b.h - .1f && b.y < a.y + a.h - .1f;
+                            if (overlap) {
+                                std::fprintf(stderr, "FAIL: overlap %s/%s on %s at %dx%d\n", a.id.c_str(),
+                                             b.id.c_str(), page, size.first, size.second);
+                                ++failures;
+                            }
+                        }
+                    }
+                    if (std::string(page) == "cinema") {
+                        int acts = 0;
+                        for (const auto &item : items) {
+                            if (item.id.rfind("act-", 0) != 0)
+                                continue;
+                            ++acts;
+                            check(item.kind == 4 && item.sprite == "act" + item.id.substr(4),
+                                  "chapter thumbnail binding");
+                        }
+                        check(acts == 5, "five chapter rows");
+                    }
+                }
+            }
+        }
+    }
+}
+
+int main() {
+    originalInteractions();
+    menuFlows();
+    geometry();
     if (failures) {
         std::fprintf(stderr, "%d failures\n", failures);
         return 1;
     }
-    std::puts("wild-menu input checks passed");
+    std::puts("wild-menu input and geometry checks passed");
     return 0;
 }

@@ -5,6 +5,8 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #include <windows.h>
+#include <commdlg.h>
+#include "license-view.h"
 #include <d3dcompiler.h>
 
 #include <cstdio>
@@ -16,29 +18,180 @@
 #include "wild-ui.h"
 #include "wild-menu.h"
 #include "journey.h"
+#include "media.h"
+#include "labs.h"
+#include "campaign-view.h"
 
 namespace {
 
-bool fail(const char* operation) {
+bool fail(const char *operation) {
     std::fprintf(stderr, "ERROR %s: %s\n", operation, SDL_GetError());
     return false;
 }
 
 struct App {
-    SDL_Window* window = nullptr;
-    SDL_GPUDevice* gpu = nullptr;
+    SDL_Window *window = nullptr;
+    SDL_GPUDevice *gpu = nullptr;
     MenuRenderer menu;
     UiRenderer uiRenderer;
     WildUI ui;
     WildMenu wildMenu;
     WildMenu displayedMenu;
     WildJourney journey;
+    WildMedia media;
+    WildLabs labs;
+    bool labsReady = false, suspended = false, automated = false;
+    Profile profile;
+    Preferences saved;
+    CampaignView campaign;
+    LicenseView license;
+
+    void toggleFullscreen() {
+        const bool on = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
+        if (!SDL_SetWindowFullscreen(window, !on))
+            SDL_Log("Fullscreen: %s", SDL_GetError());
+    }
+
+    bool viewer() const { return license.active || labs.active || media.active || campaign.active; }
+    void audio() {
+        media.reducedMotion(wildMenu.reduced);
+        media.settings(wildMenu.musicOn, wildMenu.music, wildMenu.sfx, suspended);
+    }
+    void refresh() {
+        auto &m = wildMenu;
+        m.slots.clear();
+        m.unlocked = 0;
+        try {
+            for (const auto &c : profile.list(m.slotsError)) {
+                m.slots.push_back({c.id, c.day, c.biome, c.culture, c.money});
+                m.unlocked = std::max(m.unlocked, c.unlocked);
+            }
+        } catch (const std::exception &e) {
+            SDL_Log("Slots: %s", e.what());
+            m.slotsError = true;
+        }
+    }
+    void configure() {
+        if (!automated) {
+            if (const auto *location = SDL_getenv("WG_NATIVE_PROFILE"); location && *location)
+                profile.root = std::filesystem::absolute(std::filesystem::u8path(location));
+            else if (char *dir = SDL_GetPrefPath("Wild Guardians", "Wild Native")) {
+                profile.root = std::filesystem::u8path(dir);
+                SDL_free(dir);
+            }
+            try {
+                saved = profile.read();
+            } catch (const std::exception &e) {
+                SDL_Log("Preferences: %s", e.what());
+                wildMenu.showError("No se pudieron leer los ajustes. Se usarán los iniciales.");
+            }
+            saved.apply(wildMenu);
+            refresh();
+        }
+        audio();
+    }
+    void storeSettings() {
+        const auto next = Preferences::from(wildMenu);
+        if (automated || next == saved)
+            return;
+        audio();
+        try {
+            profile.write(next);
+            saved = next;
+        } catch (const std::exception &e) {
+            SDL_Log("Preferences: %s", e.what());
+            saved.apply(wildMenu);
+            audio();
+            wildMenu.showError(saved.english ? "Could not save your settings."
+                                             : "No se pudieron guardar los ajustes.");
+        }
+    }
+    std::filesystem::path chooseSave() {
+        wchar_t file[32768] = {};
+        OPENFILENAMEW dialog{};
+        dialog.lStructSize = sizeof(dialog);
+        dialog.hwndOwner = (HWND)SDL_GetPointerProperty(SDL_GetWindowProperties(window),
+                                                        SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
+        dialog.lpstrFilter = L"Wild Guardians (*.json)\0*.json\0\0";
+        dialog.lpstrTitle = wildMenu.english ? L"Import saved game" : L"Importar partida";
+        dialog.lpstrFile = file;
+        dialog.nMaxFile = 32768;
+        dialog.Flags = OFN_EXPLORER | OFN_NOCHANGEDIR | OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST;
+        if (!GetOpenFileNameW(&dialog) && CommDlgExtendedError() != 0)
+            throw std::runtime_error("File dialog failed");
+        return file;
+    }
+    void command(const std::filesystem::path &drop = {}) {
+        auto &m = wildMenu;
+        const auto id = std::exchange(m.action, std::string{});
+        const bool en = m.english;
+        if (id.empty() || automated)
+            return;
+        try {
+            if (id == "start" || id == "load" || id == "import") {
+                Campaign state;
+                if (id == "start")
+                    state = profile.start(m.biome, m.culture);
+                else if (id == "load")
+                    state = profile.load(m.slotId);
+                else {
+                    auto path = drop.empty() ? chooseSave() : drop;
+                    if (path.empty())
+                        return;
+                    state = profile.importCopy(path);
+                }
+                m.slotId = state.id;
+                refresh();
+                if (id != "start")
+                    m.show("continue", "load-" + m.slotId);
+                campaign.open(std::move(state), Preferences::from(m), id == "start");
+            } else if (id == "erase" || id == "retry") {
+                if (id == "erase")
+                    profile.erase(m.slotId);
+                refresh();
+                if (m.screen == "library")
+                    m.show("library", m.slotsError ? "retry" : "crops");
+                else if (id == "erase")
+                    m.show("continue", "back");
+                else
+                    m.show("continue", m.slotsError      ? "retry"
+                                       : m.slots.empty() ? "import"
+                                                         : "load-" + m.slots.front().id);
+            } else if (id == "ga" || id == "banga" || id == "bangaAuthors") {
+                if (!license.open(id, en))
+                    throw std::runtime_error("License unavailable");
+            } else if (id == "crops" || id == "walls" || id == "destruction") {
+                if (!labsReady) {
+                    labsReady = labs.init(gpu, SDL_GetGPUSwapchainTextureFormat(gpu, window));
+                    if (labsReady && !profile.root.empty())
+                        labs.storage(profile.root / "labs");
+                }
+                if (!labsReady || !labs.open(id, en))
+                    throw std::runtime_error(labs.error);
+            } else if (id.rfind("act-", 0) == 0) {
+                const int act = std::stoi(id.substr(4));
+                if (act > m.unlocked || !media.open(act, en))
+                    throw std::runtime_error(media.error);
+            }
+            m.cancelPointer();
+        } catch (const std::exception &e) {
+            SDL_Log("Action %s failed: %s", id.c_str(), e.what());
+            if (id == "import")
+                m.showError(en ? "Invalid save or slot already in use."
+                               : "Guardado incompatible o ranura ocupada.");
+            else if (id == "load" || id == "erase" || id == "start")
+                m.showError(en ? "Could not access the save." : "No se pudo acceder a la partida.");
+            else
+                m.showError(en ? "Could not open this resource." : "No se pudo abrir este recurso.");
+        }
+    }
     bool initialized = false;
     bool claimed = false;
     bool idleWaited = false;
 
     bool waitIdle() {
-        if (!gpu || idleWaited) return true;
+        if (!gpu || idleWaited)
+            return true;
         idleWaited = true;
         return SDL_WaitForGPUIdle(gpu) || fail("SDL_WaitForGPUIdle");
     }
@@ -46,35 +199,44 @@ struct App {
     ~App() {
         if (gpu) {
             waitIdle();
+            media.release();
+            labs.release();
             uiRenderer.release();
             menu.release();
-            if (claimed) SDL_ReleaseWindowFromGPUDevice(gpu, window);
+            if (claimed)
+                SDL_ReleaseWindowFromGPUDevice(gpu, window);
             SDL_DestroyGPUDevice(gpu);
         }
-        if (window) SDL_DestroyWindow(window);
-        if (initialized) SDL_Quit();
+        if (window)
+            SDL_DestroyWindow(window);
+        if (initialized)
+            SDL_Quit();
     }
 };
 
-bool initialize(App& app) {
+bool initialize(App &app) {
     SDL_SetMainReady();
-    if (!SDL_Init(SDL_INIT_VIDEO)) return fail("SDL_Init");
+    if (!SDL_Init(SDL_INIT_VIDEO))
+        return fail("SDL_Init");
     app.initialized = true;
     app.window =
         SDL_CreateWindow("Wild Guardians", 1280, 720, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
-    if (!app.window) return fail("SDL_CreateWindow");
+    if (!app.window)
+        return fail("SDL_CreateWindow");
 
     app.gpu = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_DXBC, false, "direct3d12");
-    if (!app.gpu) return fail("SDL_CreateGPUDevice direct3d12");
-    const char* driver = SDL_GetGPUDeviceDriver(app.gpu);
+    if (!app.gpu)
+        return fail("SDL_CreateGPUDevice direct3d12");
+    const char *driver = SDL_GetGPUDeviceDriver(app.gpu);
     if (!driver || std::strcmp(driver, "direct3d12") != 0) {
         std::fprintf(stderr, "ERROR backend inesperado: %s\n", driver ? driver : "null");
         return false;
     }
     std::printf("backend=%s\n", driver);
     SDL_PropertiesID properties = SDL_GetGPUDeviceProperties(app.gpu);
-    if (!properties) return fail("SDL_GetGPUDeviceProperties");
-    const char* adapter = SDL_GetStringProperty(properties, SDL_PROP_GPU_DEVICE_NAME_STRING, nullptr);
+    if (!properties)
+        return fail("SDL_GetGPUDeviceProperties");
+    const char *adapter = SDL_GetStringProperty(properties, SDL_PROP_GPU_DEVICE_NAME_STRING, nullptr);
     std::printf("adapter=%s\n", adapter ? adapter : "no comunicado por SDL");
     if (!(SDL_GetGPUShaderFormats(app.gpu) & SDL_GPU_SHADERFORMAT_DXBC)) {
         std::fprintf(stderr, "ERROR Direct3D12 no admite DXBC\n");
@@ -82,41 +244,65 @@ bool initialize(App& app) {
     }
     SDL_ClearError();
     if (!SDL_ClaimWindowForGPUDevice(app.gpu, app.window)) {
-        const char* error = SDL_GetError();
-        if (!error || !*error) SDL_SetError("No se pudo asociar la ventana al dispositivo D3D12");
+        const char *error = SDL_GetError();
+        if (!error || !*error)
+            SDL_SetError("No se pudo asociar la ventana al dispositivo D3D12");
         return fail("SDL_ClaimWindowForGPUDevice");
     }
     app.claimed = true;
 
     WildAssets assets;
-    if (!assets.load()) return false;
+    if (!assets.load())
+        return false;
     if (!app.menu.init(app.gpu, SDL_GetGPUSwapchainTextureFormat(app.gpu, app.window), assets))
         return fail("carga de recursos o creación del renderer");
-    if (!app.ui.load()) return fail("carga del atlas de interfaz");
+    if (!app.ui.load())
+        return fail("carga del atlas de interfaz");
     if (!app.uiRenderer.init(app.gpu, SDL_GetGPUSwapchainTextureFormat(app.gpu, app.window),
                              app.ui.pixels.data(), app.ui.width, app.ui.height))
         return fail("creación del renderer de interfaz");
     std::vector<uint8_t>().swap(app.ui.pixels);
+    if (!app.media.init(app.gpu, SDL_GetGPUSwapchainTextureFormat(app.gpu, app.window))) {
+        std::fprintf(stderr, "ERROR media: %s\n", app.media.error.c_str());
+        return false;
+    }
+    app.configure();
+    SDL_SetWindowMinimumSize(app.window, 320, 320);
     int w = 0, h = 0;
-    if (!SDL_GetWindowSizeInPixels(app.window, &w, &h)) return fail("tamaño de ventana");
-    if (w > 0 && h > 0) app.wildMenu.resize(w, h);
+    if (!SDL_GetWindowSizeInPixels(app.window, &w, &h))
+        return fail("tamaño de ventana");
+    if (w > 0 && h > 0)
+        app.wildMenu.resize(w, h);
     return true;
 }
 
 // Subpages of one section share a single camera journey.
-std::string journeyDoor(const std::string& screen) {
-    if (screen == "biome" || screen == "culture" || screen == "summary") return "new";
-    if (screen == "library" || screen == "library-biome" || screen == "library-culture") return "library";
-    if (screen == "continue" || screen == "options" || screen == "exit") return screen;
+std::string journeyDoor(const std::string &screen) {
+    if (screen == "biome" || screen == "culture" || screen == "preview")
+        return "new";
+    if (screen == "library" || screen == "library-biome" || screen == "library-culture" ||
+        screen == "cinema" || screen == "credits")
+        return "library";
+    if (screen == "delete")
+        return "continue";
+    if (screen == "light")
+        return "options";
+    if (screen == "continue" || screen == "options" || screen == "exit")
+        return screen;
     return ""; // home and help
 }
-void drawOverlay(void* context, SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, Uint32 w, Uint32 h) {
-    static_cast<UiRenderer*>(context)->draw(cmd, pass, w, h);
+void drawOverlay(void *context, SDL_GPUCommandBuffer *cmd, SDL_GPURenderPass *pass, Uint32 w, Uint32 h) {
+    auto &app = *static_cast<App *>(context);
+    if (app.labs.active)
+        app.labs.draw(cmd, pass, w, h);
+    if (app.media.active)
+        app.media.draw(cmd, pass, w, h);
+    app.uiRenderer.draw(cmd, pass, w, h);
 }
 
 } // namespace
 
-int main(int argc, char** argv) {
+int main(int argc, char **argv) {
     bool smoke = false;
     bool smokeInput = false;
     for (int i = 1; i < argc; ++i) {
@@ -135,8 +321,11 @@ int main(int argc, char** argv) {
     }
 
     App app;
-    if (!initialize(app)) return 1;
-    if (smokeInput) app.wildMenu.reduced = true;
+    app.automated = smoke || smokeInput;
+    if (!initialize(app))
+        return 1;
+    if (smokeInput)
+        app.wildMenu.reduced = true;
     app.displayedMenu = app.wildMenu;
     bool running = true;
     bool resized = false;
@@ -160,10 +349,18 @@ int main(int argc, char** argv) {
                 fail("tamaño de ventana");
                 return 1;
             }
-            if (pixelW > 0 && pixelH > 0) app.wildMenu.resize(pixelW, pixelH);
+            if (pixelW > 0 && pixelH > 0)
+                app.wildMenu.resize(pixelW, pixelH);
             if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
                 running = false;
-            if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) app.wildMenu.cancelPointer();
+            if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST)
+                app.wildMenu.cancelPointer();
+            if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_F && !event.key.repeat) {
+                app.toggleFullscreen();
+                continue;
+            }
+            if (app.viewer() && event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_F2)
+                continue;
             if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_F2 && !event.key.repeat) {
                 // Camera mode starts from the phase-2 pose. Complete any pending
                 // transition so returning to UI restores the selected section.
@@ -182,7 +379,8 @@ int main(int argc, char** argv) {
             if (showUI) {
                 SDL_Event scaled = event;
                 if (event.type == SDL_EVENT_MOUSE_MOTION) {
-                    if (event.motion.which == SDL_TOUCH_MOUSEID) continue;
+                    if (event.motion.which == SDL_TOUCH_MOUSEID)
+                        continue;
                     if (logicalW > 0 && logicalH > 0) {
                         scaled.motion.x *= float(pixelW) / logicalW;
                         scaled.motion.y *= float(pixelH) / logicalH;
@@ -191,13 +389,15 @@ int main(int argc, char** argv) {
                     }
                 } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN ||
                            event.type == SDL_EVENT_MOUSE_BUTTON_UP) {
-                    if (event.button.which == SDL_TOUCH_MOUSEID) continue;
+                    if (event.button.which == SDL_TOUCH_MOUSEID)
+                        continue;
                     if (logicalW > 0 && logicalH > 0) {
                         scaled.button.x *= float(pixelW) / logicalW;
                         scaled.button.y *= float(pixelH) / logicalH;
                     }
                 } else if (event.type == SDL_EVENT_MOUSE_WHEEL) {
-                    if (event.wheel.which == SDL_TOUCH_MOUSEID) continue;
+                    if (event.wheel.which == SDL_TOUCH_MOUSEID)
+                        continue;
                     if (logicalW > 0 && logicalH > 0) {
                         scaled.wheel.mouse_x *= float(pixelW) / logicalW;
                         scaled.wheel.mouse_y *= float(pixelH) / logicalH;
@@ -205,6 +405,30 @@ int main(int argc, char** argv) {
                 }
                 const double eventNow = double(SDL_GetTicks()) * .001;
                 const WildTrip flight = app.journey.sample(eventNow);
+                if (app.viewer()) {
+                    if (app.media.active)
+                        app.media.event(scaled);
+                    else if (app.labs.active) {
+                        app.labs.event(scaled);
+                        if (std::exchange(app.labs.toggleFullscreen, false))
+                            app.toggleFullscreen();
+                    } else if (app.license.active)
+                        app.license.event(scaled, pixelW, pixelH);
+                    else {
+                        bool fresh = app.campaign.fresh;
+                        app.campaign.event(scaled, pixelW, pixelH);
+                        if (!app.campaign.active && fresh) {
+                            app.displayedMenu = app.wildMenu;
+                            app.wildMenu.show("home", "new");
+                            app.journey.go("", eventNow, app.wildMenu.reduced);
+                        }
+                    }
+                    if (!app.viewer()) {
+                        app.audio();
+                        app.wildMenu.cancelPointer();
+                    }
+                    continue;
+                }
                 const bool escape = scaled.type == SDL_EVENT_KEY_DOWN && scaled.key.key == SDLK_ESCAPE;
                 const bool pointerDown =
                     (scaled.type == SDL_EVENT_MOUSE_BUTTON_DOWN && scaled.button.button == SDL_BUTTON_LEFT) ||
@@ -215,22 +439,48 @@ int main(int argc, char** argv) {
                 if (flight.moving && !escape) {
                     // Motion never skips a flight. A fresh press completes it,
                     // but neither that press nor its release activates a target.
-                    if (pointerDown || activationKey) {
+                    if (pointerDown || activationKey ||
+                        (scaled.type == SDL_EVENT_KEY_DOWN && !scaled.key.repeat &&
+                         (scaled.key.key == SDLK_TAB || scaled.key.key == SDLK_HOME ||
+                          scaled.key.key == SDLK_END || scaled.key.key == SDLK_UP ||
+                          scaled.key.key == SDLK_DOWN || scaled.key.key == SDLK_LEFT ||
+                          scaled.key.key == SDLK_RIGHT))) {
                         app.journey.finish();
                         app.wildMenu.cancelPointer();
                         app.displayedMenu = app.wildMenu;
                     }
                     continue;
                 }
+                if (scaled.type == SDL_EVENT_KEY_DOWN &&
+                    (scaled.key.mod & (SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_GUI)))
+                    continue;
+                if (scaled.type == SDL_EVENT_MOUSE_MOTION) {
+                    app.wildMenu.event(scaled);
+                    continue;
+                }
                 const WildMenu beforeEvent = app.wildMenu;
                 const std::string oldDoor = journeyDoor(app.wildMenu.screen);
-                app.wildMenu.event(scaled);
+                if (scaled.type == SDL_EVENT_DROP_FILE && scaled.drop.data) {
+                    app.wildMenu.action = "import";
+                    app.command(std::filesystem::u8path(scaled.drop.data));
+                } else {
+                    app.wildMenu.event(scaled);
+                    if (!app.wildMenu.action.empty() || beforeEvent.screen != app.wildMenu.screen ||
+                        !(Preferences::from(beforeEvent) == Preferences::from(app.wildMenu)))
+                        app.media.click();
+                    app.storeSettings();
+                    if (beforeEvent.screen != "cinema" && app.wildMenu.screen == "cinema")
+                        app.refresh();
+                    app.command();
+                }
                 const std::string newDoor = journeyDoor(app.wildMenu.screen);
-                if (newDoor != oldDoor) {
-                    if (!flight.moving) app.displayedMenu = beforeEvent;
+                if (newDoor != oldDoor && app.wildMenu.screen != "error") {
+                    if (!flight.moving)
+                        app.displayedMenu = beforeEvent;
                     app.journey.go(newDoor, eventNow, app.wildMenu.reduced);
                 }
-                if (app.wildMenu.quit) running = false;
+                if (app.wildMenu.quit)
+                    running = false;
                 continue;
             }
             if (event.type == SDL_EVENT_KEY_DOWN) {
@@ -246,7 +496,8 @@ int main(int argc, char** argv) {
                     }
                     break;
                 case SDLK_SPACE:
-                    if (!event.key.repeat) paused = !paused;
+                    if (!event.key.repeat)
+                        paused = !paused;
                     break;
                 default:
                     break;
@@ -255,9 +506,10 @@ int main(int argc, char** argv) {
             if (event.type == SDL_EVENT_MOUSE_WHEEL)
                 zoom = std::clamp(zoom * std::exp(-event.wheel.y * .10f), .55f, 1.8f);
         }
-        if (!running) break;
+        if (!running)
+            break;
         if (smokeInput && inputPhase > 0) {
-            const char* expected = inputPhase == 1 ? "biome" : inputPhase == 2 ? "home" : "help";
+            const char *expected = inputPhase == 1 ? "biome" : inputPhase == 2 ? "home" : "help";
             if (!showUI || app.wildMenu.screen != expected) {
                 std::fprintf(stderr, "ERROR smoke-input: fase %d esperaba %s, obtuvo %s\n", inputPhase,
                              expected, app.wildMenu.screen.c_str());
@@ -267,7 +519,7 @@ int main(int argc, char** argv) {
         const Uint64 now = SDL_GetTicks();
         const float dt = std::min(float(now - previous) * .001f, .1f);
         if (!showUI) {
-            const bool* keys = SDL_GetKeyboardState(nullptr);
+            const bool *keys = SDL_GetKeyboardState(nullptr);
             yaw += (float(keys[SDL_SCANCODE_RIGHT]) - float(keys[SDL_SCANCODE_LEFT])) * .8f * dt;
             pitch = std::clamp(pitch + (float(keys[SDL_SCANCODE_UP]) - float(keys[SDL_SCANCODE_DOWN])) *
                                            .25f * dt,
@@ -277,23 +529,30 @@ int main(int argc, char** argv) {
             pitch = 0;
             zoom = 1;
         }
-        if (!paused) time += dt;
+        if (!paused)
+            time += dt;
         previous = now;
         if ((smoke || smokeInput) && SDL_GetTicks() - start > 20000) {
             std::fprintf(stderr, "ERROR smoke: tiempo agotado\n");
             return 1;
         }
-        if (SDL_GetWindowFlags(app.window) & SDL_WINDOW_MINIMIZED) {
+        const bool hidden =
+            (SDL_GetWindowFlags(app.window) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN)) != 0;
+        if (hidden != app.suspended) {
+            app.suspended = hidden;
+            app.audio();
+        }
+        if (hidden) {
             SDL_Delay(50);
             continue;
         }
 
-        SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(app.gpu);
+        SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(app.gpu);
         if (!cmd) {
             fail("SDL_AcquireGPUCommandBuffer");
             return 1;
         }
-        SDL_GPUTexture* target = nullptr;
+        SDL_GPUTexture *target = nullptr;
         Uint32 width = 0, height = 0;
         if (!SDL_WaitAndAcquireGPUSwapchainTexture(cmd, app.window, &target, &width, &height)) {
             const std::string original = SDL_GetError();
@@ -327,10 +586,24 @@ int main(int argc, char** argv) {
             trip.opacity = 1.f;
         }
         app.ui.begin();
-        if (showUI) {
+        if (!app.media.prepare(cmd, app.ui, int(width), int(height), dt) ||
+            (app.labs.active && !app.labs.prepare(cmd, app.ui, int(width), int(height), dt))) {
+            SDL_Log("Viewer: %s %s", app.labs.error.c_str(), app.media.error.c_str());
+            app.media.close();
+            app.labs.close();
+            app.wildMenu.showError(app.wildMenu.english ? "Could not load this scene."
+                                                        : "No se pudo cargar la escena.");
+            app.ui.begin();
+        }
+        if (app.license.active)
+            app.license.draw(app.ui, int(width), int(height));
+        if (app.campaign.active)
+            app.campaign.draw(app.ui, app.wildMenu, int(width), int(height));
+        if (showUI && !app.viewer()) {
             app.wildMenu.resize(int(width), int(height));
             // The outgoing section remains visible until its dissolve ends.
-            if (!trip.moving || !trip.departing) app.displayedMenu = app.wildMenu;
+            if (!trip.moving || !trip.departing)
+                app.displayedMenu = app.wildMenu;
             app.displayedMenu.resize(int(width), int(height));
             app.displayedMenu.draw(app.ui, time);
             app.ui.fade(trip.opacity);
@@ -349,7 +622,7 @@ int main(int argc, char** argv) {
         const float sceneTime = app.wildMenu.reduced ? 0.f : time;
         if (!app.menu.draw(cmd, target, width, height, sceneTime, yaw, pitch, zoom, app.wildMenu.sun,
                            app.wildMenu.glow, app.wildMenu.fireflies, showUI ? drawOverlay : nullptr,
-                           showUI ? &app.uiRenderer : nullptr, trip)) {
+                           showUI ? &app : nullptr, trip, app.wildMenu.firePower, app.wildMenu.menuQuality)) {
             const std::string original = SDL_GetError();
             // The swapchain texture is already acquired: SDL requires submission.
             if (!SDL_SubmitGPUCommandBuffer(cmd))
@@ -370,7 +643,8 @@ int main(int argc, char** argv) {
                     std::fprintf(stderr, "ERROR smoke-input: ayuda sin interfaz\n");
                     return 1;
                 }
-                if (!app.waitIdle()) return 1;
+                if (!app.waitIdle())
+                    return 1;
                 std::printf("smoke-input=ok screen=help submissions=%u ui_vertices=%zu\n", submissions,
                             app.ui.vertices.size());
                 return 0;
@@ -446,7 +720,8 @@ int main(int argc, char** argv) {
             resized = true;
         }
         if (smoke && submissions >= 8 && resizeObserved && drewUI) {
-            if (!app.waitIdle()) return 1;
+            if (!app.waitIdle())
+                return 1;
             std::printf("submissions=%u ui_vertices=%zu smoke=ok\n", submissions, app.ui.vertices.size());
             return 0;
         }
@@ -455,7 +730,8 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "ERROR smoke: ventana cerrada antes de completar\n");
         return 1;
     }
-    if (!app.waitIdle()) return 1;
+    if (!app.waitIdle())
+        return 1;
     std::printf("submissions=%u\n", submissions);
     return 0;
 }

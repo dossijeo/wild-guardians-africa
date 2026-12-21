@@ -107,8 +107,17 @@ struct WildUI {
         else
             quad(found->second, x, y, w, h, rgba);
     }
+    // Preserve the artist's aspect ratio when the shelf changes shape.
+    void cover(const std::string& id,float x,float y,float w,float h,uint32_t tint=0xffffffff) {
+        auto it=entries.find(id);
+        if(it==entries.end() || w<=0 || h<=0)return;
+        const auto& e=it->second;
+        const float k=std::min(e.w/w,e.h/h);
+        float dx=(e.w-w*k)*.5f,dy=(e.h-h*k)*.5f;
+        quadRegion(e,x,y,w,h,dx,dy,e.w-dx,e.h-dy,tint);
+    }
     void text(const std::string& utf8, float cx, float cy, float size, float maxWidth,
-              uint32_t rgba = 0xfff4d2ff, bool heading = false) {
+              uint32_t rgba = 0xfff4d2ff, bool heading = false, bool left = false) {
         if (size <= 0 || maxWidth <= 0) return;
         const auto chars = decode(utf8);
         const char prefix = heading ? 'g' : 'b';
@@ -129,7 +138,7 @@ struct WildUI {
         }
         if (advance <= 0 || maxX <= minX || maxY < minY) return;
         float scale = std::min(size / 64.f, maxWidth / (maxX - minX));
-        float cursor = cx - (minX + maxX) * scale * .5f;
+        float cursor = left ? cx - minX*scale : cx - (minX + maxX) * scale * .5f;
         const float baseline = cy - (minY + maxY) * scale * .5f;
         for (uint32_t cp : chars) {
             if (cp == 32) {

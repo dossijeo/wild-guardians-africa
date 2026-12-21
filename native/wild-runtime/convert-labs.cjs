@@ -1,0 +1,96 @@
+// Offline conversion of the actual library meshes to WGL1; no browser runtime.
+// node convert-labs.cjs <repository-root> <output-file>
+'use strict';
+const fs=require('node:fs');
+const path=require('node:path');
+const {createRequire}=require('node:module');
+
+async function main(){
+ const [rootArg,output]=process.argv.slice(2);
+ if(!rootArg||!output)throw Error('Usage: convert-labs.cjs <repository-root> <output-file>');
+ const root=path.resolve(rootArg),sharp=createRequire(path.join(root,'package.json'))('sharp');
+ sharp.concurrency(1);
+ const readJSON=name=>JSON.parse(fs.readFileSync(path.join(root,'public',name),'utf8'));
+ const asset=url=>{
+  if(typeof url!=='string'||!/^\/assets\/[a-f0-9]+\.(?:glb|bin|jpg|webp|png)$/.test(url))throw Error('Invalid public asset '+url);
+  return path.join(root,'public',url.slice(1));
+ };
+ const models=readJSON('content/models.json'),crop=models.find(x=>x.source?.includes('Cultivos'));
+ const walls=readJSON('library/walls/bastion-assets.json');
+ const buildings=readJSON('content/destruction.json').buildings;
+ if(!crop||!walls.pieces||!Array.isArray(buildings)||buildings.length!==5)throw Error('Missing library manifests');
+ const meshes=[],textures=[],textureCache=new Map();
+ async function texture(key,input){
+  if(textureCache.has(key))return textureCache.get(key);
+  const {data,info}=await sharp(input).resize({width:1024,height:1024,fit:'inside',withoutEnlargement:true}).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+  if(info.channels!==4||!info.width||!info.height||data.length!==info.width*info.height*4)throw Error('Invalid texture '+key);
+  const id=textures.length;textures.push({width:info.width,height:info.height,data});textureCache.set(key,id);return id;
+ }
+ function glb(url){
+  const bytes=fs.readFileSync(asset(url));
+  if(bytes.length<28||bytes.readUInt32LE(0)!==0x46546c67||bytes.readUInt32LE(4)!==2||bytes.readUInt32LE(8)!==bytes.length)throw Error('Invalid GLB '+url);
+  const len=bytes.readUInt32LE(12);if(bytes.toString('ascii',16,20)!=='JSON'||20+len+8>bytes.length)throw Error('Invalid GLB header');
+  const doc=JSON.parse(bytes.toString('utf8',20,20+len)),binStart=20+len+8;
+  if(bytes.toString('ascii',binStart-4,binStart-1)!=='BIN'||doc.extensionsRequired?.includes('EXT_meshopt_compression'))throw Error('Unsupported GLB buffer '+url);
+  function view(id){const v=doc.bufferViews[id];if(!v||v.buffer!==0||v.extensions?.EXT_meshopt_compression)throw Error('Unsupported buffer view');const start=binStart+(v.byteOffset||0),end=start+v.byteLength;if(end>bytes.length)throw Error('Buffer outside GLB');return {v,start,end};}
+  function accessor(id,expected){
+   const a=doc.accessors[id];if(!a||a.type!==expected||a.sparse)throw Error('Unsupported accessor');
+   const {v,start,end}=view(a.bufferView),components=expected==='VEC3'?3:expected==='VEC2'?2:1;
+   const size=({5126:4,5125:4,5123:2,5121:1})[a.componentType];if(!size)throw Error('Unsupported component type');
+   const stride=v.byteStride||components*size,base=start+(a.byteOffset||0);
+   if(stride<components*size||base+(a.count-1)*stride+components*size>end)throw Error('Accessor out of bounds');
+   function get(i,k=0){const at=base+i*stride+k*size;switch(a.componentType){case 5126:return bytes.readFloatLE(at);case 5125:return bytes.readUInt32LE(at);case 5123:return bytes.readUInt16LE(at);default:return bytes[at];}}
+   return {count:a.count,get};
+  }
+  function imageFor(material){
+   const id=doc.materials?.[material]?.pbrMetallicRoughness?.baseColorTexture?.index;
+   if(id==null)throw Error('Material without albedo in '+url);
+   const tex=doc.textures[id],source=tex.extensions?.EXT_texture_webp?.source??tex.source,img=doc.images[source];
+   if(!img||img.uri)throw Error('Unsupported external image');const v=view(img.bufferView);return {key:url+':'+source,bytes:bytes.subarray(v.start,v.end)};
+  }
+  return {doc,accessor,imageFor};
+ }
+ function append(name,p,n,uv,index,textureId){
+  if(!p.count||p.count!==n.count||p.count!==uv.count||!index.count||index.count%3||p.count>2000000)throw Error('Invalid mesh '+name);
+  const vertices=Buffer.alloc(p.count*32),indices=Buffer.alloc(index.count*4),lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+  for(let i=0;i<p.count;i++){
+   const values=[p.get(i,0),p.get(i,1),p.get(i,2),n.get(i,0),n.get(i,1),n.get(i,2),uv.get(i,0),uv.get(i,1)];
+   for(let j=0;j<8;j++){const v=values[j];if(!Number.isFinite(v))throw Error('Nonfinite mesh '+name);vertices.writeFloatLE(v,i*32+j*4);if(j<3){lo[j]=Math.min(lo[j],v);hi[j]=Math.max(hi[j],v);}}
+  }
+  for(let i=0;i<index.count;i++){const x=index.get(i);if(x>=p.count)throw Error('Index out of bounds '+name);indices.writeUInt32LE(x,i*4);}
+  if(Buffer.byteLength(name,'ascii')>=48)throw Error('Mesh name too long');
+  meshes.push({name,vertices,indices,textureId,bounds:[...lo,...hi]});
+ }
+ async function glbMesh(g,primitive,name,url){
+  if(primitive.mode!=null&&primitive.mode!==4)throw Error('Unsupported primitive '+name);
+  const image=g.imageFor(primitive.material),t=await texture(image.key,image.bytes);
+  append(name,g.accessor(primitive.attributes.POSITION,'VEC3'),g.accessor(primitive.attributes.NORMAL,'VEC3'),
+   g.accessor(primitive.attributes.TEXCOORD_0,'VEC2'),g.accessor(primitive.indices,'SCALAR'),t);
+ }
+ const cg=glb(crop.url);
+ for(const node of cg.doc.nodes||[]){
+  if(node.mesh==null||!node.extras?.crop||!node.extras?.stage)continue;
+  const primitives=cg.doc.meshes[node.mesh].primitives;if(primitives.length!==1)throw Error('Unexpected crop primitive count');
+  await glbMesh(cg,primitives[0],`crop:${node.extras.crop}:${node.extras.stage}`,crop.url);
+ }
+ if(meshes.length!==40)throw Error('Expected 40 original crop stages, got '+meshes.length);
+ for(const b of buildings){const g=glb(b.url);if(g.doc.meshes?.length!==1||g.doc.meshes[0].primitives.length!==1)throw Error('Unsupported building '+b.culture);await glbMesh(g,g.doc.meshes[0].primitives[0],`house:${b.culture}`,b.url);}
+ const wallTexture=await texture(walls.texture,fs.readFileSync(asset(walls.texture)));
+ function binary(ref){if(ref?.encoding!=='external-binary'||!ref.url)throw Error('Unsupported wall binary');return fs.readFileSync(asset(ref.url));}
+ function raw(buffer,components,kind){const size=kind==='f'?4:2;if(buffer.length%(components*size))throw Error('Invalid wall array');return {count:buffer.length/(components*size),get:(i,k=0)=>kind==='f'?buffer.readFloatLE((i*components+k)*4):buffer.readUInt16LE((i*components+k)*2)};}
+ for(const [id,p] of Object.entries(walls.pieces))append(`wall:${id}`,raw(binary(p.p),3,'f'),raw(binary(p.n),3,'f'),raw(binary(p.uv),2,'f'),raw(binary(p.i),1,'u'),wallTexture);
+ if(Object.keys(walls.pieces).length!==20)throw Error('Expected 20 wall variants');
+ // Header 24 bytes; each mesh 96 bytes, each texture 16 bytes, LE offsets absolute.
+ const header=Buffer.alloc(24+meshes.length*96+textures.length*16);header.write('WGL1');header.writeUInt32LE(1,4);header.writeUInt32LE(meshes.length,8);header.writeUInt32LE(textures.length,12);
+ let offset=header.length;const payload=[];
+ for(let i=0;i<meshes.length;i++){
+  const m=meshes[i],at=24+i*96;header.write(m.name,at,'ascii');header.writeUInt32LE(m.textureId,at+48);header.writeUInt32LE(m.vertices.length/32,at+52);header.writeUInt32LE(m.indices.length/4,at+56);
+  header.writeUInt32LE(offset,at+60);payload.push(m.vertices);offset+=m.vertices.length;header.writeUInt32LE(offset,at+64);payload.push(m.indices);offset+=m.indices.length;
+  m.bounds.forEach((v,j)=>header.writeFloatLE(v,at+68+j*4));
+ }
+ for(let i=0;i<textures.length;i++){const t=textures[i],at=24+meshes.length*96+i*16;header.writeUInt32LE(t.width,at);header.writeUInt32LE(t.height,at+4);header.writeUInt32LE(offset,at+8);header.writeUInt32LE(t.data.length,at+12);payload.push(t.data);offset+=t.data.length;}
+ if(offset>120*1024*1024)throw Error('WGL exceeds 120 MiB: '+offset);
+ header.writeUInt32LE(offset,16);fs.mkdirSync(path.dirname(path.resolve(output)),{recursive:true});fs.writeFileSync(output,Buffer.concat([header,...payload],offset));
+ console.log(`WGL1 meshes=${meshes.length} textures=${textures.length} bytes=${offset}`);
+}
+main().catch(e=>{console.error(e.stack||e);process.exitCode=1;});

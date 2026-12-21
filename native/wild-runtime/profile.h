@@ -1,0 +1,51 @@
+#pragma once
+#include <filesystem>
+#include <string>
+#include <vector>
+
+struct Campaign {
+    std::string id, seed;
+    int day = 0, biome = 0, culture = 0, money = 0, nights = 0, unlocked = 0;
+    int buildings = 0, workers = 0, plants = 0;
+    long long updated = 0;
+    std::string snapshot;
+};
+
+struct Preferences {
+    bool english = false, musicOn = true, reduced = false, fireflies = true;
+    float music = .55f, sfx = 1, sun = 1, glow = 1, firePower = 1.15f;
+    int biome = 0, culture = 0, quality = 2, resolution = 0, menuQuality = 1;
+    template <class Menu> void apply(Menu &m) const {
+        m.english = english;
+        m.musicOn = musicOn;
+        m.reduced = reduced;
+        m.fireflies = fireflies;
+        m.music = music;
+        m.sfx = sfx;
+        m.sun = sun;
+        m.glow = glow;
+        m.firePower = firePower;
+        m.biome = biome;
+        m.culture = culture;
+        m.quality = quality;
+        m.resolution = resolution;
+        m.menuQuality = menuQuality;
+    }
+    template <class Menu> static Preferences from(const Menu &m) {
+        return {m.english, m.musicOn,   m.reduced, m.fireflies, m.music,   m.sfx,        m.sun,
+                m.glow,    m.firePower, m.biome,   m.culture,   m.quality, m.resolution, m.menuQuality};
+    }
+    bool operator==(const Preferences &p) const;
+};
+
+// Operations either publish a complete file or throw. Loads never rewrite a save.
+struct Profile {
+    std::filesystem::path root;
+    Preferences read() const;
+    void write(const Preferences &) const;
+    std::vector<Campaign> list(bool &damaged) const;
+    Campaign start(int biome, int culture) const;
+    Campaign load(const std::string &id) const;
+    Campaign importCopy(const std::filesystem::path &) const;
+    void erase(const std::string &id) const;
+};

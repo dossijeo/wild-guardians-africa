@@ -20,9 +20,18 @@ Referencias de cámara y controles en `src/ui/wild-ui/`, especialmente `journey.
 | Escena | Relieve, materiales, luz diurna, brillo de puertas, luciérnagas, sombras, oclusión, figuras del primer plano y paralaje | `wild-native-smoke` verifica el envío de cuadros y el cambio de tamaño. Contrastar las imágenes en movimiento |
 | Paneles | Seis biomas y cinco culturas, nombres, descripciones, precios donde correspondan, selección, imágenes sin recortes, foco y espacio entre elementos | Navegación con `wild-menu-test` y revisión del ejecutable en escritorio, vertical y horizontal bajo |
 
+## Perfiles y Biblioteca
+
+| Área | Qué comprobar | Control disponible |
+| --- | --- | --- |
+| Campañas | Crear, reabrir, importar, detectar archivos dañados, evitar sobrescrituras y confirmar borrado en un perfil temporal | `wild-profile-test` y `wild-menu-test` |
+| Preferencias | Cambiar idioma y ajustes, reiniciar y verificar tanto los valores como el efecto en el santuario | `wild-profile-test` cubre persistencia. Revisar luces, audio y pantalla completa en la ventana |
+| Laboratorios | Recorrer las especies, los materiales y las casas, manipular y recuperar escenas, comprobar encuadre y salida | `wild-library-test` recorre los visores con GPU. Comprobar además trazado, impactos y guardados en el ejecutable |
+| Cinemáticas | Acceso según progreso, escenas, fundidos, sonido, subtítulos, movimiento reducido, avance y salida en ambos idiomas | `wild-media-input-test` y `wild-library-test`. Este último usa una salida de audio simulada y verifica cambios en los datos de interfaz |
+| Créditos | Licencias completas, páginas, flechas, rueda, volver al control anterior | Revisión visual en los tres tamaños, con teclado y ratón |
+
 ## Diferencias que siguen abiertas
 
-- Juego nuevo llega a un resumen. Continuar muestra el estado vacío. Faltan la conexión con la simulación, las ranuras, la recuperación, la carga, los errores y la cancelación reales.
-- La Biblioteca del prototipo es una galería de biomas y culturas. Faltan los laboratorios, las cinemáticas desbloqueadas y la vista de licencias.
-- La interfaz está en español. Faltan la selección de idioma, música y sonido, calidad y resolución, preferencias persistentes y parte de los ajustes del santuario.
-- Queda por contrastar la ampliación, la pantalla completa y los atajos Inicio y Fin, así como la accesibilidad con lector de pantalla, el escalado de pantalla y el tacto físico.
+- La ficha de campaña lee el estado y muestra sus datos. Faltan la ejecución de la simulación, la recuperación de la sesión jugable y el uso de los ajustes del mundo dentro de ella. La validación al importar comprueba la estructura necesaria para el menú. La admisión completa del estado por el motor es una comprobación independiente.
+- Cultivos cambia de malla por etapas. Destrucción aproxima el derrumbe por grupos y Bastión cubre una parte de las herramientas del editor. Queda comparar las transiciones, la fragmentación y los portones con los laboratorios web. Los guardados nativos de laboratorio usan su propio formato.
+- Queda contrastar la accesibilidad con lector de pantalla, el escalado de pantalla, el tacto físico y la fidelidad de sonido en el dispositivo final.

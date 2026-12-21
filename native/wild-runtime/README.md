@@ -4,13 +4,23 @@ La fase 3 presenta el menú del santuario en Windows x64 mediante C++, SDL3, SDL
 
 ## Abrir el menú
 
-Descomprime el ZIP y ejecuta `wild-native.exe`. Conserva `SDL3.dll`, `wild-menu.wgn` y `wild-ui.wgu` junto al ejecutable. Hace falta un controlador compatible con D3D12 y la biblioteca del sistema `D3DCompiler_47.dll`.
+Descomprime el ZIP y ejecuta `wild-native.exe`. Mantén a su lado la DLL, los tres archivos de recursos y las carpetas `media` y `licenses`. Hace falta un controlador compatible con D3D12 y la biblioteca del sistema `D3DCompiler_47.dll`.
 
-- **Juego nuevo** permite combinar seis biomas y cinco culturas. El recorrido termina en una vista previa de la selección.
-- **Biblioteca** muestra las imágenes y descripciones de biomas y culturas.
-- **Opciones** ajusta la luz del sol, el brillo de los símbolos, las luciérnagas y el movimiento del santuario durante la sesión.
-- **Continuar** muestra el estado vacío. Esta fase todavía no arranca la simulación, reproduce música ni accede a las partidas del juego web.
+- **Juego nuevo** combina seis biomas y cinco culturas. Puedes ampliar cada imagen antes de elegir. Al confirmar, crea una partida inicial en una ranura nueva y abre su ficha. La ficha es de solo lectura y la simulación jugable sigue pendiente de migración.
+- **Continuar** permite consultar las ranuras, importar una copia JSON de campaña o borrar una ranura local con confirmación. También puedes arrastrar un JSON al menú. La versión nativa guarda los datos por separado en el directorio de preferencias de SDL, bajo `Wild Guardians/Wild Native`. Para pruebas, `WG_NATIVE_PROFILE` permite elegir otro directorio. La aplicación no lee IndexedDB.
+- **Opciones** conserva idioma, música, volumen, iluminación, luciérnagas, movimiento, calidad del menú y preferencias de calidad y resolución para el futuro mundo jugable.
+- **Biblioteca** reúne tres laboratorios 3D, cinemáticas, dos galerías y los créditos tipográficos. Consulta los detalles más abajo.
 - **Salir** abre una confirmación. El botón de cierre de Windows cierra directamente la aplicación.
+
+## Biblioteca
+
+En **Cultivos**, elige una de las ocho especies, planta, cambia el ritmo de crecimiento y recoge la cosecha. En **Bastión**, alterna entre órbita y trazado, prueba muros y portones, golpea, repara o deshaz cambios. En **Destrucción**, explora cinco casas, aplica impactos, derrumba y reinicia. Los laboratorios guardan sus escenas en el perfil local, separadas de las campañas.
+
+**Cinemáticas** presenta diez actos con cinco escenas cada uno, voz y subtítulos en español e inglés. El acceso sigue el progreso de las partidas locales, con un acto por cada diez noches y el último tras la victoria. Una instalación sin progreso muestra capítulos bloqueados. Puedes importar una copia de tu partida desde Continuar.
+
+Las galerías permiten explorar biomas y culturas sin alterar el mundo seleccionado. **Créditos y licencias** contiene las licencias de Ga Maamli y Banga y la autoría de Banga.
+
+## Controles
 
 | Control | Acción |
 | --- | --- |
@@ -19,6 +29,8 @@ Descomprime el ZIP y ejecuta `wild-native.exe`. Conserva `SDL3.dll`, `wild-menu.
 | Tab y Mayús + Tab | Recorrer los controles |
 | Intro o Espacio | Activar el control. En la selección de partida, elegir la tarjeta y avanzar |
 | Esc | Volver o pedir confirmación de salida desde el inicio |
+| V | Ampliar la tarjeta seleccionada en el selector |
+| F | Alternar pantalla completa |
 | F2 | Alternar entre la interfaz y la cámara libre |
 
 En cámara libre, las flechas giran e inclinan la vista y la rueda controla el zoom. Espacio pausa la animación, R restablece el encuadre y Esc cierra la ventana.
@@ -39,12 +51,15 @@ El atlas WGUI v1 guarda dimensiones, rectángulos y métricas seguidos de una te
 
 ## Compilar y comprobar
 
-Se necesitan CMake 3.21 o posterior, Ninja, un compilador C++17 de Windows x64, SDL3 3.4 compartida y Node con las dependencias del repositorio instaladas mediante `npm ci` para la conversión. Se han usado [LLVM-MinGW UCRT x64](https://github.com/mstorsjo/llvm-mingw/releases/tag/20261215) y [SDL3-devel-3.4.22-mingw.tar.gz](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.22).
+Se necesitan CMake 3.21 o posterior, Ninja, un compilador C++17 de Windows x64, SDL3 3.4 compartida, FFmpeg y Node con las dependencias del repositorio instaladas mediante `npm ci` para la conversión. Se han usado [LLVM-MinGW UCRT x64](https://github.com/mstorsjo/llvm-mingw/releases/tag/20261215) y [SDL3-devel-3.4.22-mingw.tar.gz](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.22).
+
+FFmpeg solo convierte medios al compilar. CMake descarga la cabecera y licencia de nlohmann/json 3.12.0 y verifica sus hashes. Para compilar sin red, indica una carpeta con `json.hpp` y `json-license.txt` mediante `-DWILD_JSON_DIR`.
 
 Desde la raíz del repositorio en PowerShell, con CMake, Ninja, Node y Clang en PATH, indica dónde descomprimiste el SDK. En un árbol parcial asigna a `$assets` la raíz del repositorio completo que contiene `public` y `node_modules`.
 
 ```powershell
 $assets = $PWD.Path
+$env:WG_FFMPEG = (Get-Command ffmpeg.exe).Source
 npm ci --prefix native/wild-runtime --ignore-scripts
 $sdk = 'C:\SDK\SDL3-3.4.22\x86_64-w64-mingw32'
 cmake -S native/wild-runtime -B .cache/native-win -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$sdk" "-DWILD_ASSET_ROOT=$assets"

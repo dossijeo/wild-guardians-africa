@@ -60,7 +60,7 @@ add_custom_target(wild-assets
   COMMAND ${CMAKE_COMMAND} -E copy_if_different "${WILD_PACKAGE}" "${WILD_RUNTIME_DIR}/wild-menu.wgn"
   COMMAND ${CMAKE_COMMAND} -E copy_if_different "${WILD_UI_PACKAGE}" "${WILD_RUNTIME_DIR}/wild-ui.wgu"
   DEPENDS "${WILD_PACKAGE}" "${WILD_UI_PACKAGE}" VERBATIM)
-add_executable(wild-native main.cpp assets.h menu-shaders.h menu-renderer.h wild-ui.h wild-menu.h ui-renderer.h ui-renderer.cpp)
+add_executable(wild-native main.cpp assets.h menu-shaders.h menu-renderer.h wild-ui.h wild-menu.h ui-renderer.h)
 set_target_properties(wild-native PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${WILD_RUNTIME_DIR}")
 add_dependencies(wild-native wild-assets)
 target_compile_features(wild-native PRIVATE cxx_std_17)
@@ -115,3 +115,4 @@ if(BUILD_TESTING)
   add_test(NAME wild-native-smoke-input COMMAND wild-native --smoke-input)
   set_tests_properties(wild-native-smoke-input PROPERTIES TIMEOUT 30 RESOURCE_LOCK wild-native-gpu)
 endif()
+include(library.cmake)
