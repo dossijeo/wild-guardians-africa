@@ -49,3 +49,15 @@ La guía recibe una publicación por respuesta. La UI guarda una sola solicitud 
 Al plantar por primera vez, el adaptador solicita la línea de contratación antes de abrir la modal. El campo hiringNarration solo conserva la narración confirmada durante la pausa. El panel de contratación tiene prioridad y la confirmación interrumpe esa voz. Una contratación rechazada no reinicia el audio previamente interrumpido.
 
 La lectura de archivos de voz se ejecuta en segundo plano. La apertura y el cierre del stream SDL, el encolado de muestras y la escritura atómica del perfil aún pueden bloquear la ventana. Faltan mediciones con hardware de audio y pruebas de perfiles simultáneos.
+
+## Ambiente de partida
+
+WorldView solicita la preparación del audio en una tarea independiente al entrar. La publicación del mundo y las órdenes siguen su curso aunque falle la carga o el dispositivo. La salida SDL abre en pausa, con PCM estéreo de 44,1 kHz. Una retrollamada mezcla en bloques de hasta 512 muestras por canal. Las ganancias se publican de forma atómica. Al cerrar se destruye el stream antes de liberar las muestras.
+
+Se comparten los archivos de aves y noche con el jardín. Viento e insectos completan las capas comunes. Solo se carga río en Gran Río y Gran Cañón, o costa en Manglares. La transición entre día y noche ocurre a los 300 s del reloj de partida, con suavizado exponencial de 80 ms. La pausa de juego reduce las ganancias al 25 %, la suspensión del dispositivo las interrumpe y el fin de sesión las desvanece. El control de efectos gobierna la mezcla.
+
+El punto de escucha es el objetivo de cámara. Se muestrea en el centro de celdas de 4 m usando los datos espaciales del terreno al generarlo. Una celda sumergida tiene distancia cero. Fuera de la tabla o con datos inválidos no se añade agua. La tabla es estática durante la sesión. No necesita leer texturas ni consultar al motor en el hilo de audio.
+
+## Entrega entre hilos
+
+Una vista completa reciente puede reemplazar a otra para representar poses, terreno, cámara y valores de HUD. Si el lector salta secuencias, necesita actualizar objetos e invalidar la interpolación obsoleta. Procesar por separado y en orden las pausas, los cambios de incursión, las respuestas de órdenes, los guardados, los mensajes del tutorial, los registros de perfil y los eventos de sonido. Un aviso emitido no acredita que el jugador lo haya visto. Una confirmación perdida al cerrar no autoriza a repetir una compra ni a avanzar otra vez.

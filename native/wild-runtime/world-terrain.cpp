@@ -28,6 +28,7 @@ unsigned char *spatial_ground_mask_ptr();
 float *spatial_water_triangles_ptr();
 int spatial_water_vertex_count();
 float spatial_water_shore_anywhere(float, float);
+float spatial_fluid_level_anywhere(float, float);
 float spatial_wetland_mask_resident(float, float);
 void *spatial_props_ptr();
 int spatial_prop_count();
@@ -413,6 +414,21 @@ WorldFrame generateWorld(const Campaign &game) {
             frame.chunks.push_back(readChunk(ax, az));
         }
     prepareWaterBed(frame, cx, cz, radius);
+    if (frame.biome == 1 || frame.biome == 2 || frame.biome == 4) {
+        // Only this reader holds the generator lock. Never query the global
+        // spatial engine from presentation or depend on the GPU water texture.
+        auto &grid = frame.shore;
+        grid.side = (2 * radius + 1) * side / 4;
+        grid.left = float(cx * side - grid.side * 2);
+        grid.top = float(cz * side - grid.side * 2);
+        grid.distances.reserve(size_t(grid.side) * grid.side);
+        for (int j = 0; j < grid.side; ++j) for (int i = 0; i < grid.side; ++i) {
+            const float px = grid.left + 4 * i + 2, pz = grid.top + 4 * j + 2;
+            const float level = spatial_fluid_level_anywhere(px, pz);
+            const float shore = level == 0 ? spatial_water_shore_anywhere(px, pz) : 0;
+            grid.distances.push_back(std::isfinite(level) && std::isfinite(shore) ? shore : -1.f);
+        }
+    }
     frame.y = frame.heightAt(frame.x, frame.z);
     require(std::isfinite(frame.y), "Missing focus height");
     return frame;

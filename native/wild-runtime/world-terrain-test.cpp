@@ -126,6 +126,14 @@ int main() {
                       "Expected village focus");
                 check(frame.items.size() == village.at("buildings").size() && frame.chunks.size() == 25,
                       "Missing objects");
+                const bool hasAmbientWater = biome == 1 || biome == 2 || biome == 4;
+                check((frame.shore.at(frame.x, frame.z) >= 0) == hasAmbientWater, "Listener sample");
+                check(frame.shore.at(frame.x + 500, frame.z) < 0, "Outside listener samples");
+                if (hasAmbientWater) {
+                    const auto &grid = frame.shore.distances;
+                    check(grid.size() == 3600 && *std::min_element(grid.begin(), grid.end()) == 0 &&
+                          *std::max_element(grid.begin(), grid.end()) > 0, "Missing shore gradient");
+                }
                 check(game.snapshot == before, "Exploring changed game");
                 if (culture == 0) {
                     const auto saved = draft->finish();

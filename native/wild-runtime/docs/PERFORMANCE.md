@@ -171,3 +171,15 @@ Con WILD_GUARDIAN_FACE_BANK=ON y WG_WORLD_PROFILE=1 en wild-world-render-test (D
 En el retrato de 138 px, ES_01 y EN_01 a 0,4 s cambiaron respectivamente 96 y 122 píxeles frente al reposo con el mismo reloj visual y un umbral de cuatro niveles en al menos un canal RGB. En vuelo se midieron 104 con ES_01. El resultado al retirar cada muestra coincidió exactamente con el previo. Las 31 capturas de referencia de mundo coincidieron con 4810fad92.
 
 En un prototipo aislado de transporte con el mismo motor, cinco segundos activos a 5× y un segundo de pausa, se observaron 166 respuestas a 166 avances de 0,15 s con consultas simuladas cada 33 ms, cada 100 ms y sin lector. En los tres casos el reloj del juego avanzó 24,9 s y quedaron 0,1 s acumulados. El lector simulado y el envío compartían hilo. No se ha sustituido el reloj de producción ni comprobado la entrega de eventos entre hilos.
+
+## Control de transporte con dos hilos
+
+Con el motor empaquetado anterior y dos hilos reales, el propietario de LivePipe publicó vistas inmutables y separó la respuesta al guardado. El lector hizo 145 consultas útiles con espera de 33 ms, 50 con espera de 100 ms y ninguna en el tercer escenario. No se detectaron mutaciones ni inversiones. Una solicitud de guardado recibió respuesta a los 68,7, 68,2 y 182,4 ms respectivamente. Son tres ensayos breves sin GPU.
+
+En los tres casos se generaron 25 s a 5× con un segundo adicional de pausa sin envíos de avance. Se recibieron 166 respuestas con 24,9 s observados y se cerró con el último avance de 0,1 s en vuelo. Su ejecución quedó indeterminada. El prototipo no conectó la cola de eventos ni los recibos de consumo del motor. El reloj de la aplicación continúa en el hilo actual.
+
+## Ambiente con tutorial
+
+Sesión de Sabana en Windows D3D12 a 1280×720 con el banco facial activado y salida SDL simulada. La mezcla de cuatro capas entregó PCM no silencioso. Se confirmó una sola voz de contratación, su interrupción, la lectura de trabajo y la copia en ranura nueva con dos trabajadores. El motor reabrió basic.work. No se comprobó la audición física.
+
+La traza de 824 cuadros de mundo registró p95 de 33,97 ms, p99 de 39,81 ms y máximo de 47,83 ms, con 45 cuadros con algún modelo pendiente. En el menú hubo cuatro intervalos por encima de 50 ms y en el jardín ninguno. Hubo capturas de la ventana y no se aisló el coste de audio. Los cuatro o cinco bucles residentes añaden unos 8,6 o 10,6 MiB de PCM. El coste real del proceso incluye otros recursos.

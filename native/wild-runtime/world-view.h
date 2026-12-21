@@ -2,6 +2,7 @@
 #include "campaign-loader.h"
 #include "campaign-view.h"
 #include "world-controls.h"
+#include "world-ambient.h"
 #include "world-renderer.h"
 #include "live-world.h"
 #include "tutorial-routing.h"
@@ -20,6 +21,8 @@ class WorldView {
     unsigned uploadPolls = 0;
     WorldControls controls;
     LiveWorld live;
+    BackgroundJob<std::unique_ptr<WorldAmbient>> soundReader;
+    std::unique_ptr<WorldAmbient> ambient;
     CampaignView card;
     TutorialRouting tutorial{live.reading};
     std::unique_ptr<TutorialVoice> voice;
@@ -145,6 +148,19 @@ class WorldView {
         card.active = false;
         controls.open(*frame, card.game, settings);
         live.open(card.game, *frame, profile, settings.english, settings.sfx, controls.live);
+        const auto *base = SDL_GetBasePath();
+        if (settings.sfx > 0 && base && controls.live.available) {
+            try {
+                soundReader.start(std::packaged_task<std::unique_ptr<WorldAmbient>()>(
+                    [dir = std::filesystem::u8path(base), biome = frame->biome] {
+                        auto result = std::make_unique<WorldAmbient>();
+                        result->open(biome, dir);
+                        return result;
+                    }));
+            } catch (const std::exception &e) {
+                SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Ambient start: %s", e.what());
+            }
+        }
         active = true;
         itemsChanged = false;
         elapsed = 0;
@@ -153,6 +169,7 @@ class WorldView {
     void suspend(bool paused) {
         suspended = paused;
         live.suspend(paused);
+        if (ambient) ambient->suspend(paused);
         if (voice)
             voice->suspend(paused);
     }
@@ -161,11 +178,16 @@ class WorldView {
         close();
         live.finishStartup();
         worker.shutdown();
+        soundReader.shutdown();
     }
     void close() {
         tutorial.cancel();
         narrator.reset();
         voice.reset();
+        soundReader.cancel();
+        if (ambient && SDL_getenv("WG_FRAME_TRACE"))
+            SDL_Log("WG_AMBIENT signal=%d", int(ambient->suppliedSignal()));
+        ambient.reset();
         live.close();
         if (loadCancelled)
             loadCancelled->store(true, std::memory_order_relaxed);
@@ -214,6 +236,23 @@ class WorldView {
     void advance(float dt) {
         // Keep the latest full publication across skipped presents.
         itemsChanged |= live.advance(card.game, *frame, controls, card.active, dt);
+        if (!ambient) {
+            try {
+                ambient = soundReader.poll();
+                if (ambient && SDL_getenv("WG_FRAME_TRACE"))
+                    SDL_Log("WG_AMBIENT biome=%d layers=%u", frame->biome, ambient->activeLayers());
+            } catch (const std::exception &e) {
+                SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Ambient load: %s", e.what());
+            }
+        }
+        if (ambient) {
+            const auto &camera = controls.camera;
+            const bool paused = controls.live.paused || controls.live.hiring || live.sessionPaused() ||
+                                controls.bloqueaReloj() || card.active;
+            ambient->update({card.game.time, paused, live.sessionStopped(),
+                             frame->shore.at(camera.x, camera.z)}, dt, card.graphics.sfx);
+            ambient->suspend(suspended);
+        }
         const auto &reading = live.reading.view();
         if (!narrator && reading && card.graphics.sfx > 0) {
             if (const auto *base = SDL_GetBasePath()) {

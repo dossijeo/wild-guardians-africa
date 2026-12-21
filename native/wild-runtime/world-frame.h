@@ -39,6 +39,17 @@ struct WorldFrame {
         float low = 0, span = 0;
         std::vector<uint8_t> pixels;
     } bed;
+    // Listener samples from the same resident terrain, at four-metre spacing.
+    struct ShoreGrid {
+        int side = 0;
+        float left = 0, top = 0;
+        std::vector<float> distances;
+        float at(float x, float z) const {
+            const float i = (x - left) / 4.f, j = (z - top) / 4.f;
+            if (!(i >= 0 && j >= 0 && i < side && j < side)) return -1;
+            return distances[size_t(j) * side + size_t(i)];
+        }
+    } shore;
     std::vector<WorldItem> items;
     float heightAt(float px, float pz) const;
 };

@@ -6,8 +6,8 @@
 #include <mutex>
 #include <thread>
 
-// One I/O lane, one queued request at most. Worker code never touches SDL or the
-// live profile. A cancelled request can finish reading but has no way to publish.
+// One I/O lane, one queued request at most. Tasks may prepare independent resources but never
+// touch the live profile or renderer. A cancelled request can finish reading but has no way to publish.
 template <class Draft> class BackgroundJob {
   protected:
     using Task = std::packaged_task<Draft()>;

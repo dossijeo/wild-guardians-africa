@@ -337,6 +337,8 @@ class LiveWorld {
   public:
     TutorialPresentation reading;
     std::optional<GuideTarget> guideTarget() const { return guide.target(); }
+    bool sessionStopped() const { return stopped; }
+    bool sessionPaused() const { return authorityPaused; }
     bool tutorialGuidePaused() const { return guidePaused; }
     bool requestTutorial(const TutorialDismiss &d) {
         if (pendingDismiss)
