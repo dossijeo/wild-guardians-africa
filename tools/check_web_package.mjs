@@ -13,6 +13,12 @@ const root=resolve(process.argv[2]??'dist'),manifest=JSON.parse(await readFile('
 const inventory=new Set();
 async function collect(dir){for(const name of await readdir(dir)){const path=resolve(dir,name);if((await stat(path)).isDirectory())await collect(path);else inventory.add(relative(root,path).replaceAll('\\','/'));}}
 await collect(root);
+// Desktop smoke imports this standalone decoder before launching the menu.
+if(process.argv.includes('--desktop')){
+ for(const file of ['glb-legacy.js','meshopt_decoder.module.js','LICENSE.meshoptimizer.txt']){
+  assert(inventory.has('runtime/'+file),'Missing desktop model decoder dependency: '+file);
+ }
+}
 const worldPrefix='content/ktx2-native/world/',worldBc7=inventory.has(worldPrefix+'index.json');
 const replaced=new Set();
 let hasAstc=false;

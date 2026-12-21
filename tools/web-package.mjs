@@ -75,7 +75,7 @@ function copyReleasePublic(source,dist,replaced,generated,retainQaFixtures){
     mkdirSync(resolve(dist,prefix),{recursive:true});
     for(const name of readdirSync(directory)){
       const path=prefix+name;
-      if(/\.(?:html|css)$/i.test(path)||path==='runtime'||replaced.has(path)||generated.has(path)||(!retainQaFixtures&&path==='qa'))continue;
+      if(/\.(?:html|css)$/i.test(path)||replaced.has(path)||generated.has(path)||(!retainQaFixtures&&path==='qa'))continue;
       const input=resolve(directory,name);
       if(statSync(input).isDirectory())copy(input,path+'/');
       else copyFileSync(input,resolve(dist,path));
