@@ -6,6 +6,15 @@
 #include <set>
 #include <sstream>
 
+// Non-owning byte view; caller keeps the WGA allocation alive for read().
+struct GuardianBytes {
+    const uint8_t *ptr;
+    size_t len;
+    const uint8_t *data() const { return ptr; }
+    size_t size() const { return len; }
+    uint8_t operator[](size_t i) const { return ptr[i]; }
+    const uint8_t *begin() const { return ptr; }
+};
 // Hash input in place: no second WGA allocation. Windows CNG is supplied by the OS.
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -13,8 +22,7 @@
 #include <windows.h>
 // BCrypt requires the Windows type declarations above.
 #include <bcrypt.h>
-
-inline std::string guardianSha256(const std::vector<uint8_t> &input) {
+inline std::string guardianSha256(GuardianBytes input) {
     std::vector<uint8_t> object;
     struct Handles {
         BCRYPT_ALG_HANDLE alg = nullptr;
@@ -59,13 +67,13 @@ struct GuardianMorphMesh {
     std::vector<GuardianMorphTarget> targets;
 };
 class GuardianFaceBank {
-    static uint32_t u32(const std::vector<uint8_t> &b, size_t p) {
+    static uint32_t u32(GuardianBytes b, size_t p) {
         if (p > b.size() || b.size() - p < 4)
             throw std::runtime_error("Truncated header");
         return uint32_t(b[p]) | (uint32_t(b[p + 1]) << 8) | (uint32_t(b[p + 2]) << 16) |
                (uint32_t(b[p + 3]) << 24);
     }
-    static nlohmann::json header(const std::vector<uint8_t> &b, const char *magic, size_t &base) {
+    static nlohmann::json header(GuardianBytes b, const char *magic, size_t &base) {
         if (b.size() < 16 || std::memcmp(b.data(), magic, 4) || u32(b, 4) != 1)
             throw std::runtime_error("Invalid asset header");
         size_t len = u32(b, 8);
@@ -81,9 +89,15 @@ class GuardianFaceBank {
     std::vector<GuardianMorphMesh> meshes;
     GuardianFaceUnit voices;
     static GuardianFaceBank read(std::vector<uint8_t> face, const std::vector<uint8_t> &wga) {
+        return read(std::move(face), GuardianBytes{wga.data(), wga.size()});
+    }
+    static GuardianFaceBank read(std::vector<uint8_t> face, GuardianBytes wga) {
+        if (!wga.ptr || face.size() > 16u * 1024 * 1024)
+            throw std::runtime_error("Invalid asset size");
         GuardianFaceBank result;
         size_t start = 0, wb = 0;
-        auto j = header(face, "WGF1", start), w = header(wga, "WGA1", wb);
+        GuardianBytes fv{face.data(), face.size()};
+        auto j = header(fv, "WGF1", start), w = header(wga, "WGA1", wb);
         if (start % 16 || j.at("version") != 1 || w.at("id") != "guardian" ||
             j.at("wgaSha256") != guardianSha256(wga))
             throw std::runtime_error("WGA mismatch");
@@ -127,6 +141,12 @@ class GuardianFaceBank {
         }
         if (end != face.size() - start || result.meshes.size() != 4)
             throw std::runtime_error("Truncated morph bank");
+        for (size_t i = start; i < face.size(); i += 4) {
+            float value;
+            std::memcpy(&value, face.data() + i, 4);
+            if (!std::isfinite(value))
+                throw std::runtime_error("Non-finite morph delta");
+        }
         result.voices = GuardianFaceUnit::fromJson(j);
         result.payload = start;
         result.bytes = std::move(face);

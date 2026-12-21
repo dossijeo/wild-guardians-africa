@@ -2,6 +2,9 @@
 #include "tutorial-guardian-gestures.h"
 #include "tutorial-presentation.h"
 #include "tutorial-voice.h"
+#ifdef WILD_GUARDIAN_FACE_BANK
+#include "guardian-face-sample.h"
+#endif
 #include <SDL3/SDL.h>
 #include <cmath>
 #include <cstdint>
@@ -112,17 +115,32 @@ class TutorialNarrator {
         }
         return std::nullopt;
     }
+  private:
+    bool canAnimate() const {
+        return !closed_ && active_ && audible_ && observation_ &&
+               observation_->status == TutorialVoice::Status::playing &&
+               observation_->generation == generation_ && observation_->language == active_->language &&
+               !observation_->voiceId.empty();
+    }
+  public:
     // Uses the cached observation from sync; never polls the voice here.
     std::optional<GuardianGestureSample> gesture(const GuardianGestureBank &bank, double visualTime,
                                                  bool reduced) const {
-        if (closed_ || !active_ || !audible_ || !observation_ ||
-            observation_->status != TutorialVoice::Status::playing ||
-            observation_->generation != generation_ || observation_->language != active_->language ||
-            observation_->voiceId.empty())
+        if (!canAnimate())
             return std::nullopt;
         return bank.sample(observation_->voiceId, observation_->language, visualTime,
                            observation_->playedSeconds, true, reduced);
     }
+#ifdef WILD_GUARDIAN_FACE_BANK
+    // Reuses the same observation cached by sync; no additional audio poll.
+    std::optional<GuardianFaceFrame> face(const GuardianFaceUnit &unit, double visualTime,
+                                          bool reduced) const {
+        if (!canAnimate())
+            return std::nullopt;
+        return unit.sample(observation_->voiceId, observation_->language, observation_->playedSeconds,
+                           visualTime, true, false, false, reduced);
+    }
+#endif
     void close() {
         if (closed_)
             return;

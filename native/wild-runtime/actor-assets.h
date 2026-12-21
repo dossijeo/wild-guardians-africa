@@ -2,6 +2,9 @@
 #include <SDL3/SDL.h>
 #include <json.hpp>
 #include "guardian-rig.h"
+#ifdef WILD_GUARDIAN_FACE_BANK
+#include "guardian-face-bank.h"
+#endif
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -62,6 +65,7 @@ struct ActorStream {
 };
 struct ActorUpload {
     std::unique_ptr<uint8_t[]> file;
+    size_t fileLength = 0;
     ActorStream vertices, indices, matrices;
     std::vector<ActorImage> images;
 };
@@ -84,6 +88,7 @@ inline bool readActorPackage(const std::filesystem::path &path, ActorPackage &ou
         ActorUpload source;
         const size_t length = size_t(size);
         source.file.reset(new uint8_t[length]);
+        source.fileLength = length;
         auto *bytes = source.file.get();
         input.seekg(0);
         if (!input.read(reinterpret_cast<char *>(bytes), std::streamsize(length)))
@@ -321,3 +326,29 @@ inline bool readActorPackage(const std::filesystem::path &path, ActorPackage &ou
         return false;
     }
 }
+
+#ifdef WILD_GUARDIAN_FACE_BANK
+// Call while ActorUpload still owns the guardian WGA allocation. The bank owns only WGF bytes.
+inline bool readGuardianFace(const std::filesystem::path &path, const ActorUpload &upload,
+                             GuardianFaceBank &out, std::string &error) {
+    try {
+        if (!upload.file || upload.fileLength < 16 || upload.fileLength > 512ull * 1024 * 1024)
+            throw std::runtime_error("WGA residente inválido");
+        std::ifstream input(path, std::ios::binary | std::ios::ate);
+        if (!input)
+            throw std::runtime_error("WGF no disponible");
+        auto n = input.tellg();
+        if (n < 16 || uint64_t(n) > 16ull * 1024 * 1024)
+            throw std::runtime_error("Tamaño WGF inválido");
+        std::vector<uint8_t> bytes(size_t(n), 0);
+        input.seekg(0);
+        if (!input.read(reinterpret_cast<char *>(bytes.data()), std::streamsize(n)))
+            throw std::runtime_error("WGF truncado");
+        out = GuardianFaceBank::read(std::move(bytes), GuardianBytes{upload.file.get(), upload.fileLength});
+        return true;
+    } catch (const std::exception &e) {
+        error = e.what();
+        return false;
+    }
+}
+#endif

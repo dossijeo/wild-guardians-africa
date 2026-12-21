@@ -61,15 +61,26 @@ class GuardianFaceUnit {
             double last = -1;
             for (const auto &c : item.at("mouthCues")) {
                 Cue q{c.at("start"), c.at("end"), viseme(c.at("value"))};
-                if (!std::isfinite(q.start) || !std::isfinite(q.end) || q.start < last || q.end <= q.start)
+                if (!std::isfinite(q.start) || !std::isfinite(q.end) || q.start < 0 || q.start < last ||
+                    q.end <= q.start || q.end > v.duration)
                     throw std::runtime_error("Invalid mouth cue");
                 last = q.end;
                 v.cues.push_back(q);
             }
-            for (const auto &p : item.at("pauses"))
-                v.pauses.push_back({p.at("start"), p.at("end")});
-            for (const auto &e : item.at("gestures"))
-                v.events.push_back({e.at("start"), e.at("end"), e.value("expression", std::string{})});
+            for (const auto &p : item.at("pauses")) {
+                Pause q{p.at("start"), p.at("end")};
+                if (!std::isfinite(q.start) || !std::isfinite(q.end) || q.start < 0 || q.end < q.start ||
+                    q.end > v.duration)
+                    throw std::runtime_error("Invalid pause");
+                v.pauses.push_back(q);
+            }
+            for (const auto &e : item.at("gestures")) {
+                Event q{e.at("start"), e.at("end"), e.value("expression", std::string{})};
+                if (!std::isfinite(q.start) || !std::isfinite(q.end) || q.start < 0 || q.end <= q.start ||
+                    q.end > v.duration)
+                    throw std::runtime_error("Invalid event");
+                v.events.push_back(q);
+            }
             if (v.duration <= 0 || !std::isfinite(v.duration) ||
                 !bank.voices_.emplace(item.at("id").get<std::string>(), std::move(v)).second)
                 throw std::runtime_error("Invalid face record");
