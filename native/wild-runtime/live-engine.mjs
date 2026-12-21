@@ -232,7 +232,9 @@ async function submit(input){
  }
  if(gesture&&game.elapsed-gesture.at>=2.2)gesture=null;
  const confirmation=!tracking?{}:receipt
-  ?{advanceAck:{requestId:input.requestId,inputSecondsConsumed:receipt.inputSecondsConsumed}}
+  ?{advanceAck:{requestId:input.requestId,inputSecondsConsumed:receipt.inputSecondsConsumed,
+    ...(receipt.inputStopReason && !game.pauses.length && !game.result && !game.raid
+      ? {inputStopReason:receipt.inputStopReason} : {})}}
   :{advanceUnconfirmed:{requestId:input.requestId}};
  return view(reply.rejection|| (reply.value===false?'rejected':''),{...confirmation,cues:defenseCues(confirmedEvents,game),...(action==='tutorialGuide'?{guide:{toolKind:input.toolKind,sequence:reply.sequence,target:reply.value??null,...(reply.rejection?{rejection:reply.rejection}:{})}}:{})});
 }

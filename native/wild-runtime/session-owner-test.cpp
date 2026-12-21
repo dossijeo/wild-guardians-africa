@@ -12,6 +12,10 @@ struct Fake {
     int sends = 0;
     bool busy = false, closed = false, unconfirmed = false, wrong = false, never = false;
     bool partial = false;
+    bool custom = false, marked = false;
+    std::string reason = "loop-residue";
+    double consumed = 0;
+    J extra = J::object();
     J command;
     void send(std::string s) {
         check(!busy, "overlap");
@@ -30,9 +34,13 @@ struct Fake {
                 j["advanceUnconfirmed"] = {{"requestId", id}};
             else
                 j["advanceAck"] = {{"requestId", id + (wrong ? 1 : 0)},
-                                   {"inputSecondsConsumed", partial ? J(.05) : command.at("seconds")}};
+                                   {"inputSecondsConsumed",
+                                    custom ? J(consumed) : (partial ? J(.05) : command.at("seconds"))}};
+            if (marked && j.contains("advanceAck"))
+                j["advanceAck"]["inputStopReason"] = reason;
         } else
             j["save"] = "snapshot";
+        j.update(extra);
         out = j.dump();
         return true;
     }
@@ -48,6 +56,107 @@ static void drain(ResponseEffects &q) {
 }
 int main() {
     try {
+        {
+            Fake t;
+            t.custom = true;
+            t.marked = true;
+            t.consumed = .14999999997281974;
+            t.extra = {{"pauses", J::array()}, {"hiring", false}, {"raid", false}, {"result", nullptr}};
+            VisualPublication v;
+            ResponseEffects q;
+            SessionOwner<Fake> o(t, v, q, 30);
+            o.step(.15);
+            check(t.sends == 1, "residue first request");
+            o.speed(2);
+            o.step(.05);
+            const double remainder = .15 - t.consumed;
+            check(!o.boundaryBlocked() && t.sends == 2 &&
+                      std::abs(t.command.at("seconds").get<double>() - (.1 + remainder)) < 1e-14,
+                  "certified residue debt or speed change");
+            auto b = q.take();
+            check(bool(b), "receipt event");
+            bool reason = false;
+            for (auto &e : b->events)
+                if (e.at("type") == "advanceAck")
+                    reason = e.at("value").at("inputStopReason") == "loop-residue";
+            check(reason && q.ack(30, b->sequence), "reason preserved");
+            o.close();
+        }
+        {
+            // These replies must not cause automatic boundary resumption.
+            for (int mode = 0; mode < 12; mode++) {
+                Fake t;
+                t.custom = true;
+                t.marked = true;
+                t.consumed = .14999999997281974;
+                t.extra = {{"pauses", J::array()}, {"hiring", false}, {"raid", false}, {"result", nullptr}};
+                if (mode == 0)
+                    t.marked = false;
+                if (mode == 1)
+                    t.consumed = .10;
+                if (mode == 2)
+                    t.extra["pauses"] = J::array({"menu"});
+                if (mode == 3)
+                    t.extra["hiring"] = true;
+                if (mode == 4)
+                    t.extra["result"] = "victory";
+                if (mode == 5)
+                    t.extra.erase("pauses");
+                if (mode == 6)
+                    t.extra["hiring"] = "false";
+                if (mode == 8)
+                    t.reason = "other";
+                if (mode == 9)
+                    t.consumed = .1499999989;
+                if (mode == 10)
+                    t.extra["raid"] = true;
+                if (mode == 11)
+                    t.extra.erase("raid");
+                VisualPublication v;
+                ResponseEffects q;
+                SessionOwner<Fake> o(t, v, q, 40 + mode);
+                o.step(.15);
+                if (mode == 7)
+                    o.paused(true);
+                o.step(0);
+                check(o.boundaryBlocked() && t.sends == 1, "uncertified or paused remainder resumed");
+                o.step(.1);
+                check(t.sends == 1, "blocked remainder resent");
+                o.close();
+            }
+        }
+        {
+            Fake t;
+            t.unconfirmed = true;
+            t.marked = true;
+            t.extra = {{"pauses", J::array()}, {"hiring", false}, {"raid", false}, {"result", nullptr}};
+            VisualPublication v;
+            ResponseEffects q;
+            SessionOwner<Fake> o(t, v, q, 50);
+            o.step(.15);
+            o.step(0);
+            check(o.state() == SessionOwner<Fake>::State::Unknown && o.faulted(), "unknown residue");
+            o.step(1);
+            check(t.sends == 1, "unknown retried");
+            o.close();
+        }
+        for (int mode = 0; mode < 2; mode++) {
+            Fake t;
+            t.custom = true;
+            t.marked = true;
+            t.consumed = mode ? .151 : .14999999997281974;
+            t.wrong = mode == 0;
+            t.extra = {{"pauses", J::array()}, {"hiring", false}, {"raid", false}, {"result", nullptr}};
+            VisualPublication v;
+            ResponseEffects q;
+            SessionOwner<Fake> o(t, v, q, 51 + mode);
+            o.step(.15);
+            o.step(0);
+            check(o.state() == SessionOwner<Fake>::State::Unknown && o.faulted(), "invalid marked ack");
+            o.step(1);
+            check(t.sends == 1, "invalid ack retried");
+            o.close();
+        }
         {
             Fake t;
             VisualPublication v;

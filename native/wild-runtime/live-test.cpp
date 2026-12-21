@@ -125,10 +125,19 @@ static void test() {
     check(defense.at("canWall") && defense.at("enabled") == Json::array({false, true, true, false}),
           "Daytime defense permissions");
     auto plant = defense.at("crops").at(0).at(0);
-    auto growth = run(host, {{"action", "growth"}, {"targetId", plant}});
+    WorldControls defenseControls;
+    std::uint64_t defenseId = 0;
+    auto defensePayload = [&](const char *action) {
+        defenseControls.action = action;
+        auto next = SessionCommandAdapter::controls(2, ++defenseId, defenseControls);
+        check(bool(next.command), "Defense command rejected by adapter");
+        return next.command->payload;
+    };
+    defenseControls.targetId = plant.get<std::string>();
+    auto growth = run(host, defensePayload("growth"));
     check(growth.at("note") == "" && growth.at("defense").at("effects").at(0).at(0) == "growth",
           "Growth must target a live crop");
-    auto overlap = run(host, {{"action", "multiply"}, {"targetId", plant}});
+    auto overlap = run(host, defensePayload("multiply"));
     check(overlap.at("note") != "" &&
               overlap.at("defense").at("effects") == growth.at("defense").at("effects") &&
               overlap.at("cues").empty(),
@@ -136,12 +145,16 @@ static void test() {
     const auto x = point.at("x").get<double>(), z = point.at("z").get<double>();
     auto field = run(host, {{"action", "plant"}, {"x", x - 6}, {"z", z - 6}, {"crop", 0}});
     check(field.at("defense").at("crops").size() == 2, "Second plot unavailable");
-    auto multiply =
-        run(host, {{"action", "multiply"}, {"targetId", field.at("defense").at("crops").back().at(0)}});
+    defenseControls.targetId = field.at("defense").at("crops").back().at(0).get<std::string>();
+    auto multiply = run(host, defensePayload("multiply"));
     check(multiply.at("note") == "" && multiply.at("defense").at("effects").size() == 2,
           "Multiply on separate crop");
-    Json chain = {{"action", "wall"}, {"material", 1}, {"startX", x},
-                  {"startZ", z + 6},  {"x", x + 4.4},  {"z", z + 6}};
+    defenseControls.material = 1;
+    defenseControls.startX = x;
+    defenseControls.startZ = z + 6;
+    defenseControls.pointX = x + 4.4;
+    defenseControls.pointZ = z + 6;
+    auto chain = defensePayload("wall");
     auto built = run(host, chain);
     const auto price = defense.at("cost").at(1).get<int>();
     check(built.at("note") == "" && built.at("placed").at("structures").size() == 4 &&

@@ -11,7 +11,13 @@ export function advanceReceipt(request, reply) {
   if (value === undefined) return null;
   if (!Number.isFinite(value) || value < 0 || value > request.seconds)
     throw new Error('Invalid authority consumption');
-  return {sequence: request.sequence, inputSecondsConsumed: value};
+  const reason = reply.inputStopReason;
+  if (reason !== undefined && (reason !== 'loop-residue' || value <= 0 ||
+      value >= request.seconds || request.seconds - value > 1e-9))
+    throw new Error('Invalid advance stop reason');
+  const receipt = {sequence: request.sequence, inputSecondsConsumed: value};
+  if (reason !== undefined) receipt.inputStopReason = reason;
+  return receipt;
 }
 export function notDispatchedReceipt(request) {
   validate(request);

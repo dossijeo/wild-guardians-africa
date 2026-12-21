@@ -148,6 +148,7 @@ template <class Transport> class SessionOwner {
         }
         try {
             bool bad = local_->contains("error");
+            bool resumeResidue = false;
             double applied = 0;
             if (action_ == "advance" && !bad) {
                 if (local_->contains("advanceUnconfirmed") || !local_->contains("advanceAck"))
@@ -161,6 +162,18 @@ template <class Transport> class SessionOwner {
                         applied = ack.at("inputSecondsConsumed").get<double>();
                         if (!std::isfinite(applied) || applied < 0 || applied > sentSeconds_)
                             bad = true;
+                        if (!bad && ack.contains("inputStopReason") &&
+                            ack.at("inputStopReason").is_string() &&
+                            ack.at("inputStopReason") == "loop-residue") {
+                            const double rest = sentSeconds_ - applied;
+                            resumeResidue = applied > 0 && rest > 0 && rest <= 1e-9 && !clock_.paused() &&
+                                            local_->contains("pauses") && local_->at("pauses").is_array() &&
+                                            local_->at("pauses").empty() && local_->contains("hiring") &&
+                                            local_->at("hiring").is_boolean() &&
+                                            !local_->at("hiring").get<bool>() && local_->contains("raid") &&
+                                            local_->at("raid") == false && local_->contains("result") &&
+                                            local_->at("result").is_null();
+                        }
                     }
                 }
             }
@@ -192,9 +205,11 @@ template <class Transport> class SessionOwner {
                     unknown();
                     return;
                 }
-                if (action_ == "advance")
+                if (action_ == "advance") {
                     clock_.completeAdvance(applied);
-                else
+                    if (resumeResidue)
+                        clock_.resumeBoundary();
+                } else
                     clock_.completeCommand();
             } else
                 unknown();
@@ -251,24 +266,39 @@ template <class Transport> class SessionOwner {
             return false;
         const auto a = j.at("action").get<std::string>();
         if (a != "plant" && a != "hire" && a != "recommended" && a != "tutorialDismiss" &&
-            a != "tutorialSkip" && a != "tutorialPresent" && a != "tutorialUpdate" && a != "save")
+            a != "tutorialSkip" && a != "tutorialPresent" && a != "tutorialUpdate" && a != "save" &&
+            a != "center" && a != "extra" && a != "wall" && a != "shield" && a != "attack" && a != "growth" &&
+            a != "multiply" && a != "bless")
             return false;
         // Reject malformed envelopes before the host dereferences crop and crew.
         // Price, availability and legality remain authority decisions.
-        if (a == "plant") {
+        if (a == "plant" || a == "center" || a == "shield" || a == "wall") {
             for (auto key : {"x", "z"})
                 if (!j.contains(key) || !j.at(key).is_number() || !std::isfinite(j.at(key).get<double>()))
                     return false;
-            if (!j.contains("crop") || !j.at("crop").is_number_integer() || j.at("crop") < 0 ||
-                j.at("crop") >= 8)
+            if (a == "plant" && (!j.contains("crop") || !j.at("crop").is_number_integer() ||
+                                 j.at("crop") < 0 || j.at("crop") >= 8))
                 return false;
         }
-        if (a == "hire") {
+        if (a == "hire" || a == "extra") {
             if (!j.contains("crew") || !j.at("crew").is_array() || j.at("crew").size() != 4)
                 return false;
             for (const auto &n : j.at("crew"))
                 if (!n.is_number_integer() || n < 0)
                     return false;
+        }
+        if (a == "wall") {
+            for (auto key : {"startX", "startZ"})
+                if (!j.contains(key) || !j.at(key).is_number() || !std::isfinite(j.at(key).get<double>()))
+                    return false;
+            if (!j.contains("material") || !j.at("material").is_number_integer() || j.at("material") < 0 ||
+                j.at("material") >= 5)
+                return false;
+        }
+        if (a == "attack" || a == "growth" || a == "multiply" || a == "bless") {
+            if (!j.contains("targetId") || !j.at("targetId").is_string() ||
+                j.at("targetId").get_ref<const std::string &>().empty())
+                return false;
         }
         if (a == "tutorialDismiss" && (!j.contains("messageId") || !j.at("messageId").is_string()))
             return false;
@@ -278,7 +308,13 @@ template <class Transport> class SessionOwner {
                 continue;
             if (a == "plant" && (k == "x" || k == "z" || k == "crop"))
                 continue;
-            if (a == "hire" && k == "crew")
+            if ((a == "hire" || a == "extra") && k == "crew")
+                continue;
+            if ((a == "center" || a == "shield") && (k == "x" || k == "z"))
+                continue;
+            if (a == "wall" && (k == "startX" || k == "startZ" || k == "x" || k == "z" || k == "material"))
+                continue;
+            if ((a == "attack" || a == "growth" || a == "multiply" || a == "bless") && k == "targetId")
                 continue;
             if ((a == "tutorialDismiss" || a == "tutorialSkip") &&
                 (k == "messageId" || k == "variant" || k == "automatic" || k == "narrating"))

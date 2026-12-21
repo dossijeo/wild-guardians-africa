@@ -14,3 +14,13 @@ test('older authority without data remains unknown; invalid data never confirms'
  for(const reply of [{sequence:6,inputSecondsConsumed:0},{sequence:5,inputSecondsConsumed:.16},{sequence:5,inputSecondsConsumed:-1},{sequence:5,inputSecondsConsumed:NaN}])assert.throws(()=>advanceReceipt(request,reply));
  assert.throws(()=>notDispatchedReceipt({sequence:0,seconds:.15}));
 });
+
+test('reason is propagated only with identity and a positive tiny remainder',()=>{
+ const q={sequence:3,seconds:.15};
+ assert.throws(()=>advanceReceipt({...q,seconds:1e-10},{sequence:3,inputSecondsConsumed:0,inputStopReason:'loop-residue'}));
+ const n=.14999999997281974;
+ assert.deepEqual(advanceReceipt(q,{sequence:3,inputSecondsConsumed:n,inputStopReason:'loop-residue'}),{sequence:3,inputSecondsConsumed:n,inputStopReason:'loop-residue'});
+ assert.equal(advanceReceipt(q,{sequence:3,inputStopReason:'loop-residue'}),null);
+ for(const r of [{sequence:4,inputSecondsConsumed:n,inputStopReason:'loop-residue'},{sequence:3,inputSecondsConsumed:.15,inputStopReason:'loop-residue'},{sequence:3,inputSecondsConsumed:.05,inputStopReason:'loop-residue'},{sequence:3,inputSecondsConsumed:n,inputStopReason:'other'}])assert.throws(()=>advanceReceipt(q,r));
+ assert.deepEqual(advanceReceipt(q,{sequence:3,inputSecondsConsumed:.05}),{sequence:3,inputSecondsConsumed:.05});
+});

@@ -47,6 +47,12 @@ int main() {
         if (result.error != A::Error::none || !result.command || result.command->session != session ||
             result.command->payload != expected)
             return false;
+        for (const char *reserved : {"requestId", "advanceAck", "ticket", "nonce"}) {
+            J injected = result.command->payload;
+            injected[reserved] = 123;
+            if (owner.command(result.command->id, injected))
+                return false;
+        }
         if (!owner.command(result.command->id, result.command->payload))
             return false;
         owner.step(0);
@@ -73,8 +79,27 @@ int main() {
     c.action = "save";
     CHECK(submit(A::controls(session, id++, c), J{{"action", "save"}}));
     c.action = "center";
-    CHECK(A::controls(session, id, c).error == A::Error::unsupported);
-    for (const char *x : {"extra", "wall", "attack", "play", "pause", "speed", ""}) {
+    c.pointX = 1.25f;
+    c.pointZ = -3.5f;
+    CHECK(submit(A::controls(session, id++, c), (J{{"action", "center"}, {"x", 1.25}, {"z", -3.5}})));
+    c.action = "extra";
+    c.crew = {1, 0, 2, 1};
+    CHECK(submit(A::controls(session, id++, c), (J{{"action", "extra"}, {"crew", J::array({1, 0, 2, 1})}})));
+    c.action = "shield";
+    CHECK(submit(A::controls(session, id++, c), (J{{"action", "shield"}, {"x", 1.25}, {"z", -3.5}})));
+    c.action = "wall";
+    c.startX = -2;
+    c.startZ = 4;
+    c.material = 4;
+    CHECK(submit(
+        A::controls(session, id++, c),
+        (J{{"action", "wall"}, {"startX", -2}, {"startZ", 4}, {"x", 1.25}, {"z", -3.5}, {"material", 4}})));
+    c.targetId = "target-19";
+    for (const char *x : {"attack", "growth", "multiply", "bless"}) {
+        c.action = x;
+        CHECK(submit(A::controls(session, id++, c), (J{{"action", x}, {"targetId", "target-19"}})));
+    }
+    for (const char *x : {"play", "pause", "speed", "dance", ""}) {
         c.action = x;
         CHECK(A::controls(session, id, c).error == A::Error::unsupported);
     }
@@ -90,6 +115,30 @@ int main() {
     c.action = "hire";
     c.crew = {-1, 0, 0, 0};
     CHECK(A::controls(session, id, c).error == A::Error::invalidData);
+    c.action = "wall";
+    c.material = 5;
+    CHECK(A::controls(session, id, c).error == A::Error::invalidData);
+    c.material = 0;
+    c.startX = std::numeric_limits<float>::infinity();
+    CHECK(A::controls(session, id, c).error == A::Error::invalidData);
+    c.action = "center";
+    c.pointZ = std::numeric_limits<float>::infinity();
+    CHECK(A::controls(session, id, c).error == A::Error::invalidData);
+    c.action = "attack";
+    c.targetId = "";
+    CHECK(A::controls(session, id, c).error == A::Error::invalidData);
+    c.targetId = std::string(8192, 'x');
+    CHECK(A::controls(session, id, c).error == A::Error::invalidData);
+    c.targetId = std::string(1, char(0xff));
+    CHECK(A::controls(session, id, c).error == A::Error::invalidData);
+    CHECK(!owner.command(
+        id, J{{"action", "wall"}, {"startX", 0}, {"startZ", 0}, {"x", 1}, {"z", 2}, {"material", 5}}));
+    CHECK(!owner.command(id, J{{"action", "wall"}, {"startX", 0}, {"startZ", 0}, {"x", 1}, {"z", 2}}));
+    CHECK(!owner.command(id, J{{"action", "growth"}, {"targetId", ""}}));
+    CHECK(!owner.command(id, J{{"action", "attack"}, {"targetId", "ok"}, {"x", 1}}));
+    CHECK(!owner.command(id, J{{"action", "extra"}, {"crew", J::array({0, 0, -1, 0})}}));
+    CHECK(!owner.command(id, J{{"action", "center"}, {"x", nullptr}, {"z", 1}}));
+    CHECK(!owner.command(id, J{{"action", "unexpected"}}));
     TutorialPresentation reading;
     TutorialFlow flow;
     TutorialScheduler scheduler(session, reading, flow);
@@ -158,6 +207,6 @@ int main() {
     CHECK(!reading.waiting());
     CHECK(!owner.command(id - 1, J{{"action", "save"}}));
     owner.close();
-    std::cout << "strict adapter with real SessionOwner and fake transport passed\n";
+    std::cout << "strict adapter with proposed SessionOwner validation and fake transport passed\n";
     return 0;
 }

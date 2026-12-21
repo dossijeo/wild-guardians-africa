@@ -38,7 +38,7 @@ class SessionCommandAdapter {
     }
 
   public:
-    // Any type with the public WorldControls action/pointX/pointZ/crop/crew fields.
+    // Reads only the WorldControls fields required by the selected action.
     template <class Controls>
     static Result controls(std::uint64_t session, std::uint64_t id, const Controls &c) {
         if (!session || !id)
@@ -51,11 +51,40 @@ class SessionCommandAdapter {
             return success(session, id,
                            Json{{"action", "plant"}, {"x", c.pointX}, {"z", c.pointZ}, {"crop", c.crop}});
         }
-        if (c.action == "hire") {
+        if (c.action == "hire" || c.action == "extra") {
             for (const auto n : c.crew)
                 if (n < 0)
                     return failure(Error::invalidData);
-            return success(session, id, Json{{"action", "hire"}, {"crew", c.crew}});
+            return success(session, id, Json{{"action", c.action}, {"crew", c.crew}});
+        }
+        if (c.action == "center" || c.action == "shield") {
+            if (!std::isfinite(c.pointX) || !std::isfinite(c.pointZ))
+                return failure(Error::invalidData);
+            return success(session, id, Json{{"action", c.action}, {"x", c.pointX}, {"z", c.pointZ}});
+        }
+        if (c.action == "wall") {
+            if (!std::isfinite(c.startX) || !std::isfinite(c.startZ) || !std::isfinite(c.pointX) ||
+                !std::isfinite(c.pointZ) || c.material < 0 || c.material >= 5)
+                return failure(Error::invalidData);
+            return success(session, id,
+                           Json{{"action", "wall"},
+                                {"startX", c.startX},
+                                {"startZ", c.startZ},
+                                {"x", c.pointX},
+                                {"z", c.pointZ},
+                                {"material", c.material}});
+        }
+        if (c.action == "attack" || c.action == "growth" || c.action == "multiply" || c.action == "bless") {
+            if (c.targetId.empty())
+                return failure(Error::invalidData);
+            Json payload = {{"action", c.action}, {"targetId", c.targetId}};
+            try {
+                if (payload.dump().size() > 8192)
+                    return failure(Error::invalidData);
+            } catch (const Json::exception &) {
+                return failure(Error::invalidData);
+            }
+            return success(session, id, std::move(payload));
         }
         return failure(Error::unsupported);
     }
