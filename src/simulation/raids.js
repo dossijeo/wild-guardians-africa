@@ -477,12 +477,13 @@ export function spawnRaid(s,plan,nav,daytime=false) {
   }
 }
 function release(s,a,nav) {nav?.intentTaskPlanner?.cancelAttackIntent(a.id);if(a.reservation&&s.raid.reservations[a.reservation]===a.id){delete s.raid.reservations[a.reservation];s.raid.waitRevision=((s.raid.waitRevision??0)+1)>>>0;}a.reservation=null;a.targetId=null;a.path=null;a.approach=null;a.approachShieldId=null;}
-function publishRetreat(s,a,reason,centerApproachStop=null){
+function publishRetreat(s,a,reason,centerApproachStop=null,expiredApproach=null){
   const cropLossWait=a.nativeCropLossWait;
   if(!centerApproachStop&&!cropLossWait&&a.status==='waiting')centerApproachStop=nativeWaveApproachRetirement(s,a);
   leaveWait(s.raid,a);a.status='retreating';delete a.retreatRouteUnknown;delete a.nativeCropLossWait;
   emit(s,'AnimalRetreating',{targetId:a.id,species:a.species,
-    hitsRemaining:a.hitsRemaining,reason,...(cropLossWait?{cropLossWait}:{}),...(centerApproachStop?{centerApproachStop}:{})});
+    hitsRemaining:a.hitsRemaining,reason,...(cropLossWait?{cropLossWait}:{}),...(centerApproachStop?{centerApproachStop}:{}),
+    ...(expiredApproach?{expiredApproach}:{})});
 }
 function beginRetreat(s,a,nav,reason){
   publishRetreat(s,a,reason);
@@ -1660,10 +1661,29 @@ function spentCropLossRetreat(state,animal){
  return !!event?.cropLossWait&&!!cropLossOrigin(state,animal,birth,event.simulationTime,event.cropLossWait)&&
    !!waveSpentOrigin(state,animal,event.simulationTime);
 }
+// A pending approach can time out at dawn after a previous hit or a
+// Guardian interruption. Neither transition restores the animal's budget.
+function expiredApproachRetreat(state,animal){
+ if(!animal.hitApplied||state.time<600)return false;
+ const birth=waveBirth(state,animal),event=waveRetreatFact(state,animal,birth?.spawn);
+ const stop=event?.expiredApproach;
+ if(!stop||event.reason!=='waiting-expired-or-stage-blocked'||event.centerApproachStop||event.cropLossWait||
+    !Number.isSafeInteger(stop.requestSequence)||stop.requestSequence<=0||
+    !Number.isFinite(stop.since)||stop.since<birth.spawn.simulationTime||
+    event.simulationTime-stop.since<RAID_WAIT_SECONDS||stop.attackId!==animal.attackId)return false;
+ if(animal.attackId)return !!waveSpentOrigin(state,animal,stop.since);
+ // A resisted spell cancels the swing even if the actor has never attacked.
+ const impact=animal.magicImpact;
+ return birth.source.hitsRemaining===animal.hitsRemaining&&impact?.health>0&&animal.magicHealth===impact.health&&
+   impact.at>=birth.spawn.simulationTime&&impact.impactAt<=stop.since&&state.events.some(e=>
+    e.type==='GuardianMagicHit'&&e.targetId===animal.id&&e.species===animal.species&&
+    e.simulationTime===impact.at&&e.health===impact.health&&e.presentation?.cueAt===impact.impactAt);
+}
 export function nativeWaveWaitRetreatWitness(state,animal){
  return animal?.status==='retreating'&&!animal.targetId&&!animal.reservation&&state.raid?.animals.includes(animal)&&
    nativeShelteredPressureWave(state)&&
-   (animal.hitsRemaining===0||!!unspentWaveRetreatFact(state,animal)||!!nativeWaveApproachRetirement(state,animal)||spentCropLossRetreat(state,animal));
+   (animal.hitsRemaining===0||!!unspentWaveRetreatFact(state,animal)||!!nativeWaveApproachRetirement(state,animal)||
+    spentCropLossRetreat(state,animal)||expiredApproachRetreat(state,animal));
 }
 function centerCollapseRetreatWitness(state,animal){
  if(!animal.hitApplied||!animal.attackId||animal.targetId||animal.reservation||animal.hitsRemaining<=0)return false;
@@ -2431,9 +2451,11 @@ export function updateRaid(s,dt,nav) {
         if(crop.mode===1){
           if(a.x!==crop.x||a.z!==crop.z||(a.motionPhase??0)!==crop.phase)throw Error('Pending crop route moved before acquisition');
           // A route that never starts must not hold its target past dawn.
-          if(s.time>=600&&expiredReservation(s,a,crop)&&nav.intentTaskPlanner.stopWaveApproach?.(s,a,crop)){
+          const expired=s.time>=600&&expiredReservation(s,a,crop);
+          if(expired&&nav.intentTaskPlanner.stopWaveApproach?.(s,a,crop)){
             release(s,a);
-            publishRetreat(s,a,'waiting-expired-or-stage-blocked');
+            publishRetreat(s,a,'waiting-expired-or-stage-blocked',null,
+              {requestSequence:expired.request,since:expired.since,attackId:a.attackId});
           }
         }else{
           a.x=crop.x;a.z=crop.z;a.heading=crop.yaw;a.motionPhase=crop.phase;
