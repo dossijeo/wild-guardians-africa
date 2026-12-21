@@ -30,6 +30,7 @@ struct LiveHud {
     float cooldown = 0;
     bool canWall = false, canCenter = false, canBless = false;
     std::string message;
+    bool saveConfirmation = false;
 };
 class WorldControls {
     struct Point {
@@ -1589,8 +1590,9 @@ class WorldControls {
                                                                                (tool         ? 52.f
                                                                                 : raidButton ? 64.f
                                                                                              : 0.f);
-            if (placementHint) {
-                w = std::min(w, 304.f);
+            const bool saved = live.saveConfirmation && !live.message.empty();
+            if (placementHint || saved) {
+                w = std::min(w, saved ? (english ? 224.f : 266.f) : 304.f);
                 ui.sprite("panel", 12, y, w, 39);
                 text(message, 12 + w / 2, y + 19.5f, 15, w - 38, 0xffedc6ff);
             } else {

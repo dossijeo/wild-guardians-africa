@@ -39,6 +39,7 @@ class LiveWorld {
     size_t units = 0;
     void message(LiveHud &h, const char *es, const char *en, float duration = 3) {
         h.message = english ? en : es;
+        h.saveConfirmation = false;
         notice = duration;
     }
     void send(Json request) {
@@ -211,6 +212,7 @@ class LiveWorld {
             try {
                 profile.saveCopy(j.at("save").get<std::string>());
                 message(h, "Copia guardada en Continuar", "Copy saved in Continue");
+                h.saveConfirmation = true;
                 SDL_Log("Campaign saved to a new slot");
             } catch (const std::exception &error) {
                 SDL_Log("Save: %s", error.what());
@@ -479,8 +481,10 @@ class LiveWorld {
     bool advance(Campaign &game, WorldFrame &frame, WorldControls &controls, bool info, float dt) {
         auto &h = controls.live;
         bool changed = false;
-        if (notice > 0 && (notice -= dt) <= 0)
+        if (notice > 0 && (notice -= dt) <= 0) {
             h.message.clear();
+            h.saveConfirmation = false;
+        }
         try {
 
             // No process handle is visible here until the worker publishes it.

@@ -272,6 +272,20 @@ int main() {
         viewportH = size.second;
         c.resize(viewportW, viewportH);
         geometry("live geometry");
+#ifndef WORLD_UI_TEST_CAPTURE
+        c.live.message = "Copia guardada en Continuar";
+        c.live.saveConfirmation = true;
+        renderBounds();
+        auto usesSprite = [&](const char *id) {
+            const auto &sprite = ui.entries.at(id);
+            return std::any_of(ui.vertices.begin(), ui.vertices.end(), [&](const UiVertex &v) {
+                return v.u == float(sprite.x) / ui.width && v.v == float(sprite.y) / ui.height;
+            });
+        };
+        check(usesSprite("panel") && !usesSprite("notice"), "save confirmation uses dark HUD panel");
+        c.live.message.clear();
+        c.live.saveConfirmation = false;
+#endif
         auto controls = c.testControls();
         auto pause = std::find_if(controls.begin(), controls.end(), [](auto &r) { return r[0] == 11; });
         auto speed = std::find_if(controls.begin(), controls.end(), [](auto &r) { return r[0] == 12; });
