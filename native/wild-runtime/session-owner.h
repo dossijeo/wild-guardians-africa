@@ -66,6 +66,31 @@ template <class Transport> class SessionOwner {
         lastCommandId_ = id;
         return true;
     }
+    static bool acceptsCommand(const Json &input) { return validCommand(input); }
+    bool hasQueuedCommand() const {
+        checkThread();
+        return queuedCommand_.has_value();
+    }
+    // Transfer a previously admitted mailbox entry before close, even if the
+    // current transport outcome has just become unknown. Never sends it.
+    bool cancelReserved(uint64_t id, const Json &input) {
+        checkThread();
+        if ((state_ != State::Running && state_ != State::Unknown) || queuedCommand_ || !id ||
+            id <= lastCommandId_ || !validCommand(input))
+            return false;
+        queuedCommand_ = input;
+        queuedIdentity_ = "cmd:" + std::to_string(id);
+        lastCommandId_ = id;
+        return true;
+    }
+    bool cancelLegacyReserved() {
+        checkThread();
+        if ((state_ != State::Running && state_ != State::Unknown) || queuedCommand_)
+            return false;
+        queuedCommand_ = Json{{"action", "save"}};
+        queuedIdentity_.clear();
+        return true;
+    }
     void step(double dt) {
         checkThread();
         if (state_ != State::Running)

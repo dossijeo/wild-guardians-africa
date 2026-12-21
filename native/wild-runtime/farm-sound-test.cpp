@@ -8,7 +8,7 @@ int main() {
     {
         DefenseSound p;
         for (const char *id : {"ui_buy", "farm_crop_to_crate", "eco_crop_sold", "farm_crate_move", "ui_click",
-                               "npc_hit", "npc_fall"}) {
+                               "npc_hit", "npc_fall", "beast_hit_character", "game_farmer_hurt"}) {
             p.open(0);
             ok &= !p.play(id);
             p.open(1);

@@ -3,6 +3,7 @@
 #include <chrono>
 #include <iostream>
 #include <thread>
+#include <vector>
 using J = ResponseEffects::Json;
 static void check(bool b, const char *s) {
     if (!b)
@@ -10,6 +11,7 @@ static void check(bool b, const char *s) {
 }
 struct Counters {
     std::atomic<int> sends{0}, closes{0}, wrongThread{0}, saves{0}, replies{0};
+    std::atomic<bool> hold{false};
 };
 struct Fake {
     Counters &c;
@@ -33,6 +35,8 @@ struct Fake {
         if (std::this_thread::get_id() != id)
             c.wrongThread++;
         if (!busy)
+            return false;
+        if (c.hold)
             return false;
         busy = false;
         J j = {{"money", c.sends.load()}};
@@ -69,6 +73,119 @@ static void drain(ResponseEffects &q, int &batches, bool &terminal) {
 }
 int main() {
     try {
+        {
+            Counters c;
+            VisualPublication v;
+            ResponseEffects q(1, 8192);
+            using T = SessionThread<Fake>;
+            {
+                T t([&] { return std::make_unique<Fake>(c, false); }, v, q, 12, 1, true);
+                for (int i = 0; i < 500 && t.status().phase != T::Phase::Running; i++)
+                    nap(1);
+                check(t.command(1, {{"action", "save"}}), "accepted successful command");
+                for (int i = 0; i < 500 && q.pending() == 0; i++)
+                    nap(1);
+                check(q.pending() == 1, "successful result absent");
+                c.hold = true;
+                bool accepted = false;
+                for (int i = 0; i < 500 && !accepted; i++) {
+                    accepted = t.command(2, {{"action", "recommended"}});
+                    if (!accepted)
+                        nap(1);
+                }
+                check(accepted, "second admitted");
+                for (int i = 0; i < 500 && c.sends < 2; i++)
+                    nap(1);
+                check(c.sends == 2, "second sent");
+                accepted = false;
+                for (int i = 0; i < 500 && !accepted; i++) {
+                    accepted = t.command(3, {{"action", "save"}});
+                    if (!accepted)
+                        nap(1);
+                }
+                check(accepted && !t.command(3, {{"action", "save"}}), "third reserved");
+            }
+            std::vector<std::string> ids;
+            bool terminal = false;
+            while (auto b = q.take()) {
+                ids.push_back(b->requestId);
+                for (auto &e : b->events)
+                    if (e.at("type") == "sessionClosed")
+                        terminal = true;
+                check(q.ack(b->session, b->sequence), "shutdown ack");
+            }
+            check(ids == std::vector<std::string>({"cmd:1", "cmd:2", "cmd:3", "close"}) && terminal &&
+                      c.sends == 2,
+                  "destructor tail or identity");
+        }
+        {
+            Counters c;
+            c.hold = true;
+            VisualPublication v;
+            ResponseEffects q(1, 8192);
+            using T = SessionThread<Fake>;
+            std::atomic<bool> start{false};
+            T t(
+                [&] {
+                    for (int i = 0; !start && i < 1000; ++i)
+                        nap(1);
+                    return std::make_unique<Fake>(c, false);
+                },
+                v, q, 11, 1, true);
+            check(!t.command(1, {{"action", "save"}}), "accepted before running");
+            start = true;
+            for (int i = 0; i < 500 && t.status().phase != T::Phase::Running; i++)
+                nap(1);
+            check(t.status().phase == T::Phase::Running, "startup");
+            check(!t.command(1, {{"action", "advance"}, {"seconds", 1}}), "injected advance");
+            check(t.command(1, {{"action", "save"}}), "first command accepted");
+            for (int i = 0; i < 500 && c.sends < 1; i++)
+                nap(1);
+            check(c.sends == 1, "first command dispatched");
+            bool accepted = false;
+            for (int i = 0; i < 500 && !accepted; i++) {
+                accepted = t.command(2, {{"action", "recommended"}});
+                if (!accepted)
+                    nap(1);
+            }
+            check(accepted && !t.command(3, {{"action", "save"}}), "bounded reservation");
+            t.requestStop();
+            std::vector<std::string> ids, errors;
+            bool terminal = false;
+            for (int i = 0; i < 500 && !t.joinIfFinished(); i++) {
+                if (auto b = q.take()) {
+                    ids.push_back(b->requestId);
+                    for (auto &e : b->events) {
+                        auto type = e.at("type");
+                        if (type == "error")
+                            errors.push_back(e.at("value"));
+                        if (type == "sessionClosed")
+                            terminal = true;
+                    }
+                    check(q.ack(b->session, b->sequence), "close ack");
+                }
+                t.wake();
+                nap(1);
+            }
+            check(t.joinIfFinished(), "identified close");
+            while (auto b = q.take()) {
+                ids.push_back(b->requestId);
+                for (auto &e : b->events) {
+                    auto type = e.at("type");
+                    if (type == "error")
+                        errors.push_back(e.at("value"));
+                    if (type == "sessionClosed")
+                        terminal = true;
+                }
+                check(q.ack(b->session, b->sequence), "tail ack");
+            }
+            check(ids == std::vector<std::string>({"cmd:1", "cmd:2", "close"}), "outcome ordering");
+            check(errors ==
+                      std::vector<std::string>({"session-outcome-unknown", "session-closed-before-send"}),
+                  "distinct outcomes");
+            check(terminal && c.sends == 1 && c.closes == 1 && !t.command(4, {{"action", "save"}}),
+                  "close or retry");
+        }
         for (int period : {1, 30, 0}) {
             Counters c;
             VisualPublication v;

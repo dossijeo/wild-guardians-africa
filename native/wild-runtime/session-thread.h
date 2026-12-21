@@ -7,6 +7,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 
@@ -47,6 +48,19 @@ template <class Transport> class SessionThread {
         return enqueue({Kind::Speed, value});
     }
     bool save() { return enqueue({Kind::Save, 0}); }
+    // At most one command waiting to be offered to the owner, with identity.
+    bool command(uint64_t id, const ResponseEffects::Json &input) {
+        if (!id || !SessionOwner<Transport>::acceptsCommand(input))
+            return false;
+        std::lock_guard<std::mutex> l(mu_);
+        if (phase_ != Phase::Running || stop_ || finished_ || commandSlot_ || id <= lastCommandId_)
+            return false;
+        reserved_ = Reserved{id, input};
+        commandSlot_ = true;
+        lastCommandId_ = id;
+        cv_.notify_one();
+        return true;
+    }
     bool resumeBoundary() { return enqueue({Kind::Resume, 0}); }
     void requestStop() {
         std::lock_guard<std::mutex> l(mu_);
@@ -80,11 +94,21 @@ template <class Transport> class SessionThread {
         Kind kind;
         int value;
     };
+    struct Reserved {
+        uint64_t id;
+        ResponseEffects::Json input;
+    };
     bool enqueue(Control c) {
         std::lock_guard<std::mutex> l(mu_);
         if (stop_ || finished_ || phase_ == Phase::Closing || phase_ == Phase::Error ||
             phase_ == Phase::Closed || queue_.size() >= 16)
             return false;
+        if (c.kind == Kind::Save) {
+            if (commandSlot_)
+                return false;
+            commandSlot_ = true;
+            legacyReserved_ = true;
+        }
         queue_.push_back(c);
         cv_.notify_one();
         return true;
@@ -105,13 +129,23 @@ template <class Transport> class SessionThread {
             auto previous = std::chrono::steady_clock::now();
             bool closing = false, tail = false;
             auto close = [&] {
+                std::optional<Reserved> pending;
+                bool legacy = false;
                 {
                     std::lock_guard<std::mutex> l(mu_);
                     phase_ = Phase::Closing;
                     stop_ = true;
                     cancelled_ += queue_.size();
                     queue_.clear();
+                    pending = std::move(reserved_);
+                    reserved_.reset();
+                    legacy = legacyReserved_;
+                    legacyReserved_ = false;
                 }
+                if (pending && !owner.cancelReserved(pending->id, pending->input))
+                    throw std::runtime_error("reserved cancellation rejected");
+                if (legacy && !owner.cancelLegacyReserved())
+                    throw std::runtime_error("legacy cancellation rejected");
                 closing = true;
                 owner.close();
             };
@@ -125,6 +159,9 @@ template <class Transport> class SessionThread {
                     std::lock_guard<std::mutex> l(mu_);
                     stop = stop_;
                     joining = joining_;
+                    // Capture the command and stop request under the same lock.
+                    if (!stop && reserved_ && owner.command(reserved_->id, reserved_->input))
+                        reserved_.reset();
                     if (!stop && !queue_.empty()) {
                         c = queue_.front();
                         has = true;
@@ -136,6 +173,11 @@ template <class Transport> class SessionThread {
                     owner.step(dt);
                     if (owner.state() == SessionOwner<Transport>::State::Unknown)
                         close();
+                    else {
+                        std::lock_guard<std::mutex> l(mu_);
+                        if (!reserved_ && !legacyReserved_ && !owner.hasQueuedCommand())
+                            commandSlot_ = false;
+                    }
                 }
                 if (closing && joining && !tail) {
                     effects_.reserveShutdownTail(session_);
@@ -159,6 +201,8 @@ template <class Transport> class SessionThread {
                     }
                     if (accepted) {
                         std::lock_guard<std::mutex> l(mu_);
+                        if (c.kind == Kind::Save)
+                            legacyReserved_ = false;
                         queue_.pop_front();
                     }
                 }
@@ -202,9 +246,12 @@ template <class Transport> class SessionThread {
     mutable std::mutex mu_;
     std::condition_variable cv_;
     std::deque<Control> queue_;
+    std::optional<Reserved> reserved_;
     Phase phase_ = Phase::Starting;
     std::string error_;
     size_t cancelled_ = 0;
     bool stop_ = false, finished_ = false, joining_ = false;
+    bool commandSlot_ = false, legacyReserved_ = false;
+    uint64_t lastCommandId_ = 0;
     std::thread worker_;
 };

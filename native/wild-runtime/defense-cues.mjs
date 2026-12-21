@@ -16,6 +16,8 @@ export function defenseCues(events,s){
    if(v?.kind==='wall')cue=event.type==='StructureRuined'?'wall_collapse_full':hits[v.material];
   }
   if(cue)sounds.add(cue);
+  if(event.type==='WorkerIncapacitated')sounds.add('game_farmer_hurt');
+  if(event.type==='WorkerHit'||event.type==='WorkerIncapacitated')sounds.add('beast_hit_character');
  }
  return [...sounds];
 }

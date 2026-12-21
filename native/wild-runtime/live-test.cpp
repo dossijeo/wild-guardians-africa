@@ -5,7 +5,9 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #include "live-pipe.h"
-#include "session-owner.h"
+#include "session-thread.h"
+#include "session-command-adapter.h"
+#include "world-controls.h"
 #include "tutorial-effects-consumer.h"
 #include "tutorial-profile.h"
 #include "visual-publication.h"
@@ -304,26 +306,37 @@ static void test() {
     auto skippedGuide = run(host, {{"action", "tutorialGuide"}, {"toolKind", "center"}});
     check(skippedGuide.at("guide").at("target").is_null(), "Skipped tutorial fabricated guide");
     host.close();
-    // Drive the real host through the owner without consuming visual snapshots.
-    host.open();
-    run(host, {{"action", "start"},
-               {"snapshot", fresh.snapshot},
-               {"tutorial", {{"enabled", true}, {"seen", Json::array()}, {"language", "es"}}}});
+    // Open and operate the real host only on its session thread. The clock stays
+    // paused so this also tests operation without a single visual snapshot read.
     {
         ResponseEffects events(1);
         VisualPublication views;
-        SessionOwner<LivePipe> session(host, views, events, 8);
-        session.paused(true);
+        using Thread = SessionThread<LivePipe>;
+        Thread session(
+            [&] {
+                auto pipe = std::make_unique<LivePipe>();
+                pipe->open();
+                run(*pipe, {{"action", "start"},
+                            {"snapshot", fresh.snapshot},
+                            {"tutorial", {{"enabled", true}, {"seen", Json::array()}, {"language", "es"}}}});
+                return pipe;
+            },
+            views, events, 8, 1, true);
+        auto waitUntil = [](auto ready) {
+            const auto deadline = SDL_GetTicks() + 15000;
+            while (!ready()) {
+                check(SDL_GetTicks() < deadline, "Thread response timeout");
+                SDL_Delay(1);
+            }
+        };
+        waitUntil([&] { return session.status().phase != Thread::Phase::Starting; });
+        check(session.status().phase == Thread::Phase::Running, "Session failed to open");
         uint64_t id = 0;
         auto execute = [&](const Json &request) {
             check(session.command(++id, request), "Owner rejected valid command");
-            session.step(0);
-            while (session.pending() && !session.faulted()) {
-                SDL_Delay(1);
-                session.step(0);
-            }
+            waitUntil([&] { return events.pending() || session.status().phase != Thread::Phase::Running; });
             auto batch = events.take();
-            check(!session.faulted() && batch && batch->requestId == "cmd:" + std::to_string(id) &&
+            check(batch && batch->requestId == "cmd:" + std::to_string(id) &&
                       batch->action == request.at("action") && batch->sequence == id,
                   "Owner command result identity");
             for (const auto &item : batch->events)
@@ -343,14 +356,26 @@ static void test() {
         auto dismissed = execute({{"action", "tutorialDismiss"}, {"messageId", "basic.introduction"}});
         check(has(dismissed, "tutorialResult", true) && has(dismissed, "profile", "basic.introduction"),
               "Owner intro dismissal");
-        check(has(execute({{"action", "recommended"}}), "transition", true, "center"), "Owner center");
+        WorldControls controls;
+        auto act = [&](const char *action) {
+            controls.action = action;
+            auto next = SessionCommandAdapter::controls(8, id + 1, controls);
+            check(next.command && next.command->session == 8 && next.command->id == id + 1,
+                  "Bad control mapping");
+            return execute(next.command->payload);
+        };
+        check(has(act("recommended"), "transition", true, "center"), "Owner center");
         const auto planted = Json::parse(saved.at("save").get<std::string>()).at("plants").at(0);
-        auto purchase =
-            execute({{"action", "plant"}, {"x", planted.at("x")}, {"z", planted.at("z")}, {"crop", 0}});
+        controls.pointX = planted.at("x");
+        controls.pointZ = planted.at("z");
+        controls.crop = 0;
+        auto purchase = act("plant");
         check(has(purchase, "cue", "ui_buy") && has(purchase, "transition", true, "hiring"), "Owner plant");
-        check(has(execute({{"action", "hire"}, {"crew", {1, 0, 0, 1}}}), "transition", false, "hiring"),
-              "Owner hire");
-        session.close();
+        controls.crew = {1, 0, 0, 1};
+        check(has(act("hire"), "transition", false, "hiring"), "Owner hire");
+        session.requestStop();
+        waitUntil([&] { return session.joinIfFinished(); });
+        check(session.status().phase == Thread::Phase::Closed, "Owner thread failed to close");
         auto end = events.take();
         check(end && has(end->events, "sessionClosed", "normal") && events.ack(8, end->sequence),
               "Owner shutdown");

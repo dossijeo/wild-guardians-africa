@@ -196,3 +196,7 @@ Ensayo de CPU, checkpoint del día 10 con dos empleados, SessionThread y LivePip
 | 5× | No | 365 | 14,984593 | 15,004725 | 83,97 |
 
 El nominal toma los instantes de envío de reanudar y pausar al buzón. El propietario aplica esos cambios de forma asíncrona. La diferencia máxima de 29,85 ms de entrada respecto al nominal no identifica por sí sola el tiempo pendiente. La separación entre recibos incluye sondeo y planificación del consumidor. No mide duración de cuadro, coste de GPU ni latencia aislada del motor. El ensayo no incluye incursiones.
+
+## Corte pendiente al final de la jornada
+
+En una prueba CPU con la variante de recibos y dos trabajadores, día 1 desde el segundo 248, la orden 14 confirmó 0,14999999997281974 de los 0,15 s solicitados. El propietario retuvo el resto y detuvo el avance. La autoridad no comunicó pausa ni incursión. Un cálculo separado reproduce el resto al cruzar el segundo 250 con el límite del bucle de advanceReal. Falta instrumentar la salida real. El tamaño del resto por sí solo no autoriza reanudar ni redondear a consumo completo.

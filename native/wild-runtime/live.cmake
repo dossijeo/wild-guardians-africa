@@ -32,7 +32,7 @@ wild_scene_resources(defense convert-defense
     game_attack_alert.wav game_attack_over.wav spirit_power_activate.wav beast_take_damage.wav
     build_place.wav build_wood.wav build_stone.wav build_adobe.wav build_repair.wav
     wall_hit_thorns.wav wall_hit_wood.wav wall_hit_stone.wav wall_hit_adobe.wav
-    wall_hit_reinforced_adobe.wav wall_collapse_full.wav npc_hit.wav npc_fall.wav
+    wall_hit_reinforced_adobe.wav wall_collapse_full.wav npc_hit.wav npc_fall.wav beast_hit_character.wav game_farmer_hurt.wav
     ui_buy.wav farm_crop_to_crate.wav eco_crop_sold.wav farm_crate_move.wav)
 wild_scene_resources(world/actors convert-actors olderMale.wga olderFemale.wga youngMale.wga youngFemale.wga
    warthog.wga lion.wga buffalo.wga rhino.wga hyena.wga guardian.wga)
@@ -41,7 +41,7 @@ if(BUILD_TESTING)
   foreach(name IN ITEMS advance-receipt farm-cues defense-cues)
     add_test(NAME wild-${name}-test COMMAND "${host}/node.exe" --test "${CMAKE_CURRENT_SOURCE_DIR}/${name}.test.mjs")
   endforeach()
-  foreach(name IN ITEMS farm-sound defense-sound)
+  foreach(name IN ITEMS farm-sound defense-sound defense-priority)
     add_executable(wild-${name}-test ${name}-test.cpp defense-sound.cpp)
     target_compile_features(wild-${name}-test PRIVATE cxx_std_17)
     target_link_libraries(wild-${name}-test PRIVATE SDL3::SDL3-shared Threads::Threads)
@@ -56,7 +56,7 @@ if(BUILD_TESTING)
   foreach(name IN ITEMS live async-live-pipe)
     add_executable(wild-${name}-test ${name}-test.cpp)
     target_include_directories(wild-${name}-test PRIVATE "${WILD_JSON_DIR}")
-    target_link_libraries(wild-${name}-test PRIVATE wild-profile SDL3::SDL3-shared)
+    target_link_libraries(wild-${name}-test PRIVATE wild-profile SDL3::SDL3-shared Threads::Threads)
     set_target_properties(wild-${name}-test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${WILD_RUNTIME_DIR}")
     add_dependencies(wild-${name}-test wild-sdl wild-live)
     if(MSVC)
