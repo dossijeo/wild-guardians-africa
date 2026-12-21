@@ -5,6 +5,9 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #include "live-pipe.h"
+#include "response-effects.h"
+#include "visual-publication.h"
+#include <algorithm>
 #include "profile.h"
 #include <json.hpp>
 #include <cstdio>
@@ -44,6 +47,7 @@ static void test() {
     s = run(host, {{"action", "plant"}, {"x", point.at("x")}, {"z", point.at("z")}, {"crop", 0}});
     check(s.at("note") != "" && s.at("money") == cash && s.at("placed").at("plants").empty(),
           "Overlapping plant");
+    check(!s.contains("cues") || s.at("cues").empty(), "Rejected crop made a sound");
     for (int z = -8; z <= 8 && s.at("placed").at("plants").empty(); ++z)
         for (int x = -8; x <= 8 && s.at("placed").at("plants").empty(); ++x)
             s = run(host, {{"action", "plant"},
@@ -51,6 +55,12 @@ static void test() {
                            {"z", point.at("z").get<double>() + z * 1.5},
                            {"crop", 0}});
     check(s.at("hiring") && s.at("placed").at("plants").size() == 1, "Plant and hire");
+    check(std::count(s.at("cues").begin(), s.at("cues").end(), "ui_buy") == 1, "Missing crop purchase");
+    auto paused = run(host, {{"action", "advance"}, {"seconds", .15}, {"requestId", 1}});
+    check(paused.at("advanceAck").at("requestId") == 1 &&
+              paused.at("advanceAck").at("inputSecondsConsumed") == 0 &&
+              paused.at("elapsed") == s.at("elapsed"),
+          "Hiring pause consumed time");
     s = run(host, {{"action", "hire"}, {"crew", {1, 0, 0, 1}}});
     check(!s.at("hiring") && s.at("note") == "", "Hiring confirmation");
     Json first;
@@ -156,6 +166,43 @@ static void test() {
         check(work.at("workers") == 2 && work.at("tutorial").at("hiringNarration").is_null() &&
                   work.at("tutorial").at("presentation").at("id") == "basic.work",
               "Hiring must retire the old line");
+        // A tutorial update issues a second command after the advance. The
+        // acknowledgement must belong to the first, even with a legacy authority.
+        const auto tick = run(host, {{"action", "advance"}, {"seconds", .15}, {"requestId", 7}});
+        const bool known = tick.contains("advanceAck");
+        check(known != tick.contains("advanceUnconfirmed") &&
+                  tick.at(known ? "advanceAck" : "advanceUnconfirmed").at("requestId") == 7,
+              "Lost advance identity during tutorial update");
+        ResponseEffects events;
+        VisualPublication views;
+        check(events.begin(1) && views.begin(1), "Session start");
+        auto publish = [&](unsigned seq, const char *action, const Json &reply) {
+            check(events.submit(1, seq, std::to_string(seq), action, reply) ==
+                      ResponseEffects::Status::accepted,
+                  "Event delivery");
+            check(views.publish(1, seq, reply.at("actors").dump()), "Actor delivery");
+        };
+        publish(1, "start", state);
+        publish(2, "tutorialDismiss", stale);
+        publish(3, "tutorialDismiss", accepted);
+        publish(4, "recommended", center);
+        publish(5, "plant", hiring);
+        publish(6, "hire", work);
+        publish(7, "advance", tick);
+        const auto pair = views.read(1);
+        check(pair && pair->previous->sequence == 6 && pair->latest->sequence == 7, "Visual pair");
+        unsigned purchases = 0, intros = 0, batches = 0;
+        while (auto batch = events.take()) {
+            check(batch->sequence == ++batches, "Event sequence");
+            for (const auto &event : batch->events) {
+                if (event.at("type") == "cue" && event.at("value") == "ui_buy")
+                    ++purchases;
+                if (event.at("type") == "profile" && event.at("value") == "basic.introduction")
+                    ++intros;
+            }
+            check(events.ack(1, batch->sequence), "Batch ack");
+        }
+        check(batches == 7 && purchases == 1 && intros == 1, "Slow reader lost or replayed effects");
         host.close();
     }
     // Optional skip is delegated to the real tutorial authority.

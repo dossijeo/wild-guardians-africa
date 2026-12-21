@@ -9,10 +9,11 @@
 #include <vector>
 
 namespace {
-constexpr std::array<const char *, 15> names = {
+constexpr std::array<const char *, 20> names = {
     {"game_attack_alert", "game_attack_over", "spirit_power_activate", "beast_take_damage", "build_place",
      "build_wood", "build_stone", "build_adobe", "build_repair", "wall_hit_thorns", "wall_hit_wood",
-     "wall_hit_stone", "wall_hit_adobe", "wall_hit_reinforced_adobe", "wall_collapse_full"}};
+     "wall_hit_stone", "wall_hit_adobe", "wall_hit_reinforced_adobe", "wall_collapse_full",
+     "ui_buy", "farm_crop_to_crate", "eco_crop_sold", "farm_crate_move", "ui_click"}};
 struct Clip {
     SDL_AudioSpec spec{};
     std::vector<Uint8> data;
@@ -35,7 +36,8 @@ struct DefenseSound::Impl {
         const char *base = SDL_GetBasePath();
         if (!base)
             return nullptr;
-        const auto file = std::filesystem::u8path(base) / "defense" / (id + ".wav");
+        const auto file = id == "ui_click" ? std::filesystem::u8path(base) / "media" / "click.wav"
+                                         : std::filesystem::u8path(base) / "defense" / (id + ".wav");
         Uint8 *bytes = nullptr;
         Uint32 size = 0;
         if (!SDL_LoadWAV(file.u8string().c_str(), &clip.spec, &bytes, &size)) {
@@ -70,17 +72,17 @@ void DefenseSound::open(float gain) {
         if (s)
             SDL_SetAudioStreamGain(s, p.gain);
 }
-void DefenseSound::play(const std::string &cue) {
+bool DefenseSound::play(const std::string &cue) {
     auto &p = *impl;
     if (!p.active || p.paused || p.deviceFailed || p.gain <= 0)
-        return;
+        return false;
     const Uint64 now = SDL_GetTicks();
     auto it = p.last.find(cue);
     if (it != p.last.end() && now - it->second < 180)
-        return;
+        return false;
     Clip *clip = p.get(cue);
     if (!clip)
-        return;
+        return false;
     for (auto &stream : p.streams) {
         if (stream && SDL_GetAudioStreamQueued(stream) > 0)
             continue;
@@ -93,7 +95,7 @@ void DefenseSound::play(const std::string &cue) {
         if (!stream) {
             p.deviceFailed = true;
             SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Defense audio unavailable: %s", SDL_GetError());
-            return;
+            return false;
         }
         SDL_SetAudioStreamGain(stream, p.gain);
         if (!SDL_PutAudioStreamData(stream, clip->data.data(), int(clip->data.size())) ||
@@ -101,12 +103,13 @@ void DefenseSound::play(const std::string &cue) {
             SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Defense audio playback failed: %s", SDL_GetError());
             SDL_DestroyAudioStream(stream);
             stream = nullptr;
-            return;
+            return false;
         }
-        p.last[cue] = now;
-        return;
+        p.last[cue] = SDL_GetTicks();
+        return true;
     }
     // Four active voices: drop excess instead of accumulating an unbounded queue.
+    return false;
 }
 void DefenseSound::suspend(bool paused) {
     auto &p = *impl;

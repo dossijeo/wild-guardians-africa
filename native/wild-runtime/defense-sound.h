@@ -10,7 +10,8 @@ class DefenseSound {
     DefenseSound(const DefenseSound &) = delete;
     DefenseSound &operator=(const DefenseSound &) = delete;
     void open(float gain);
-    void play(const std::string &cue);
+    // True once SDL has accepted this clip for playback.
+    bool play(const std::string &cue);
     void suspend(bool paused);
     void close();
 

@@ -1,3 +1,4 @@
+import {farmCue} from './farm-cues.mjs';
 // Project only confirmed simulation data. Target IDs survive camera movement and
 // delayed input. Resolve coordinates again on the FIFO head before spending.
 import {BALANCE} from 'game/src/simulation/balance.js';
@@ -76,7 +77,7 @@ const hits={zarzas:'wall_hit_thorns',empalizada:'wall_hit_wood',adobe:'wall_hit_
 export function defenseCues(events,s){
  const sounds=new Set();
  for(const event of events??[]){
-  let cue=cues[event.type];
+  let cue=cues[event.type] ?? farmCue(event);
   if(event.type==='WallChainBuilt'&&event.count>0)cue=build[event.material]??'build_place';
   if(event.type==='StructureHit'||event.type==='StructureRuined'){
    const v=s.structures.find(x=>x.id===event.targetId);

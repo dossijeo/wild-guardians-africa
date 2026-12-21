@@ -19,6 +19,8 @@ import villages from 'game/public/content/villages.json';
 import {ANIMAL_ACTIONS} from 'game/src/simulation/animal-actions-data.js';
 import {decodeCharacterPreview} from 'game/src/rendering/decode-character-preview.js';
 import {defenseView,defenseCommand,confirmedPalettes,defenseCues} from './defense.mjs';
+import {advanceReceipt,notDispatchedReceipt} from './advance-receipt.mjs';
+import {mergeConfirmedEvents} from './farm-cues.mjs';
 import {TUTORIAL_IDS} from 'game/src/tutorial/messages.js';
 import {translate as translateTutorial} from 'game/public/i18n/catalog.js';
 
@@ -124,6 +126,10 @@ function view(note='',extra={}){
 }
 async function submit(input){
  const {action}=input,id=session+'-'+(sequence+1);
+ const tracking=action==='advance'&&input.requestId!==undefined;
+ if(tracking&&(!Number.isSafeInteger(input.requestId)||input.requestId<1||
+    !Number.isFinite(input.seconds)||input.seconds<=0||input.seconds>1))
+  throw Error('Invalid advance identity or interval');
  tutorialRecords=[];tutorialResult=null;
  if(action==='start'){
   if(input.tutorial!==undefined&&(!input.tutorial||typeof input.tutorial!=='object'||Array.isArray(input.tutorial)||input.tutorial.enabled!==true||!Array.isArray(input.tutorial.seen)||!['es','en'].includes(input.tutorial.language)))throw Error('Invalid tutorial start');
@@ -158,8 +164,12 @@ async function submit(input){
    break;
   }
   case 'advance':
-   if(game.pauses.length||game.result)return view();
-   command={kind:'advance',seconds:input.seconds,steps:1,nightFastForward:false};break;
+   if(game.pauses.length||game.result){
+    if(!tracking)return view();
+    const ack=notDispatchedReceipt({sequence:input.requestId,seconds:input.seconds});
+    return view('',{advanceAck:{requestId:input.requestId,inputSecondsConsumed:ack.inputSecondsConsumed}});
+   }
+   command={kind:'advance',seconds:input.seconds,steps:1,nightFastForward:false,...(tracking?{captureInputConsumption:true}:{})};break;
   case 'center':case 'recommended':{
    const {x,z}=action==='recommended'?game.villages[0].center:input;
    command={kind:'placeStructure',id,structure:{kind:'center',x,z,yaw:0}};break;
@@ -186,7 +196,10 @@ async function submit(input){
   }
   default:throw Error('Invalid session command');
  }
+ const expected=sequence+1;
  let reply=await execute(command);
+ const receipt=tracking?advanceReceipt({sequence:expected,seconds:input.seconds},reply):null;
+ let confirmedEvents=reply.events??[];
  game=JSON.parse(reply.liveSnapshot??reply.snapshot);
  if(action==='tutorialUpdate'||action==='tutorialPresent'||action==='tutorialDismiss'||action==='tutorialSkip')acceptTutorial(reply.value);
  if(action==='plant'&&reply.value&&game.initialPreparation&&!game.pauses.includes('hiring')){
@@ -203,6 +216,7 @@ async function submit(input){
    }
   }
   reply=await execute({kind:'openInitialHiring'});
+  confirmedEvents=mergeConfirmedEvents(confirmedEvents,reply.events);
   game=JSON.parse(reply.liveSnapshot??reply.snapshot);
  }
  if(tutorialEnabled&&!['start','tutorialUpdate','tutorialPresent','tutorialDismiss','tutorialSkip','tutorialGuide'].includes(action)){
@@ -217,7 +231,10 @@ async function submit(input){
    gesture={kind,at:presentation.elapsed,origin:presentation.origin??null,contact:presentation.contact};
  }
  if(gesture&&game.elapsed-gesture.at>=2.2)gesture=null;
- return view(reply.rejection|| (reply.value===false?'rejected':''),{cues:defenseCues(reply.events,game),...(action==='tutorialGuide'?{guide:{toolKind:input.toolKind,sequence:reply.sequence,target:reply.value??null,...(reply.rejection?{rejection:reply.rejection}:{})}}:{})});
+ const confirmation=!tracking?{}:receipt
+  ?{advanceAck:{requestId:input.requestId,inputSecondsConsumed:receipt.inputSecondsConsumed}}
+  :{advanceUnconfirmed:{requestId:input.requestId}};
+ return view(reply.rejection|| (reply.value===false?'rejected':''),{...confirmation,cues:defenseCues(confirmedEvents,game),...(action==='tutorialGuide'?{guide:{toolKind:input.toolKind,sequence:reply.sequence,target:reply.value??null,...(reply.rejection?{rejection:reply.rejection}:{})}}:{})});
 }
 // SDL passes synchronous Win32 pipe handles. Node's async stream wrapper
 // expects overlapped handles. Only this dedicated child blocks between commands.

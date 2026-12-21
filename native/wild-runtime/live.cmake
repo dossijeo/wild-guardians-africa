@@ -13,7 +13,7 @@ endforeach()
 list(TRANSFORM liveFiles PREPEND "${host}/")
 add_custom_command(OUTPUT ${liveFiles}
   COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/convert-live.cjs" "${WILD_ASSET_ROOT}" "${host}"
-  DEPENDS convert-live.cjs live-engine.mjs actors-clips.cjs defense.mjs
+  DEPENDS convert-live.cjs live-engine.mjs actors-clips.cjs defense.mjs farm-cues.mjs advance-receipt.mjs
   DEPFILE "${host}/campaign.cjs.d" VERBATIM)
 set(notices "${WILD_RUNTIME_DIR}/licenses")
 set(threeLicense "${WILD_ASSET_ROOT}/node_modules/three/LICENSE")
@@ -32,11 +32,25 @@ wild_scene_resources(defense convert-defense
     game_attack_alert.wav game_attack_over.wav spirit_power_activate.wav beast_take_damage.wav
     build_place.wav build_wood.wav build_stone.wav build_adobe.wav build_repair.wav
     wall_hit_thorns.wav wall_hit_wood.wav wall_hit_stone.wav wall_hit_adobe.wav
-    wall_hit_reinforced_adobe.wav wall_collapse_full.wav)
+    wall_hit_reinforced_adobe.wav wall_collapse_full.wav
+    ui_buy.wav farm_crop_to_crate.wav eco_crop_sold.wav farm_crate_move.wav)
 wild_scene_resources(world/actors convert-actors olderMale.wga olderFemale.wga youngMale.wga youngFemale.wga
    warthog.wga lion.wga buffalo.wga rhino.wga hyena.wga guardian.wga)
 if(BUILD_TESTING)
   add_dependencies(wild-world-render-test convert-actors)
+  foreach(name IN ITEMS advance-receipt farm-cues)
+    add_test(NAME wild-${name}-test COMMAND "${host}/node.exe" --test "${CMAKE_CURRENT_SOURCE_DIR}/${name}.test.mjs")
+  endforeach()
+  add_executable(wild-farm-sound-test farm-sound-test.cpp defense-sound.cpp)
+  target_compile_features(wild-farm-sound-test PRIVATE cxx_std_17)
+  target_link_libraries(wild-farm-sound-test PRIVATE SDL3::SDL3-shared)
+  set_target_properties(wild-farm-sound-test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${WILD_RUNTIME_DIR}")
+  add_dependencies(wild-farm-sound-test wild-sdl wild-library convert-defense)
+  if(MINGW)
+    target_link_options(wild-farm-sound-test PRIVATE -static-libgcc -static-libstdc++)
+  endif()
+  add_test(NAME wild-farm-sound-test COMMAND wild-farm-sound-test)
+  set_tests_properties(wild-farm-sound-test PROPERTIES ENVIRONMENT "SDL_AUDIO_DRIVER=dummy" TIMEOUT 20)
   foreach(name IN ITEMS live async-live-pipe)
     add_executable(wild-${name}-test ${name}-test.cpp)
     target_include_directories(wild-${name}-test PRIVATE "${WILD_JSON_DIR}")
