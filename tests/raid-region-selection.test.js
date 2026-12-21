@@ -8,7 +8,8 @@ test('a resumed raid skips shielded targets, waits if necessary and can retry af
  const wall={id:'structure-2',kind:'wall',material:'zarzas',status:'intact',x:0,z:0,yaw:0,hp:80,maxHp:100,cost:10};
  const other={...wall,id:'structure-3',x:-12};
  const shield={id:'spell-4',kind:'shield',x:0,z:0,radius:2,remaining:17};
- const state={plants:[],structures:[wall],spells:[shield],workers:[],elapsed:0,
+ const center={id:'structure-1',kind:'center',status:'intact',x:-1,z:1,hp:600,cost:10};
+ const state={plants:[],structures:[center,wall],spells:[shield],workers:[],elapsed:0,
   raid:{animals:[animal],reservations:{},waitRevision:0}};
  const planner={planAttackCrop:()=>({status:'blocked'})};
  const nav={state,intentTaskPlanner:planner,walkable:()=>true,path:(_,point)=>[point],segmentClear:()=>true};
@@ -31,6 +32,33 @@ test('a resumed raid skips shielded targets, waits if necessary and can retry af
  farm.nav.intentTaskPlanner=planner;
  assert.equal(targetFor(farm.state,farm.animal,farm.nav).unknown,true);
  assert.equal(farm.routes(),0,'protected crops do not start an unusable route');
+});
+
+test('Guardian recovery defers crop selection until the wave can retry after the last center falls',()=>{
+ const {state,animal,nav,setConnectivity}=fixture();
+ animal.status='entering';
+ const center={id:'structure-2',kind:'center',status:'collapsing',hp:1,x:30,z:0};
+ state.structures.push(center);
+ setConnectivity(true);
+ const calls=[];
+ nav.intentTaskPlanner={planAttackCrop:(_s,_a,{interruption})=>{
+  calls.push(interruption);
+  return {status:'occupied'};
+ }};
+ const source={actor:1,body:1,revocation:1};
+ const resume=()=>targetFor(state,animal,nav,false,source);
+ assert.equal(resume(),null);
+ center.status='ruined';center.hp=0;
+ assert.equal(resume(),null);
+ assert.deepEqual(calls,[]);
+ assert.equal(animal.hitsRemaining,2);
+ assert.deepEqual(state.raid.reservations,{});
+ animal.status='waiting';
+ assert.equal(targetFor(state,animal,nav).waitReason,'contention');
+ animal.status='entering';
+ state.structures.push({...center,id:'structure-3',status:'intact',hp:600});
+ assert.equal(resume().waitReason,'contention');
+ assert.deepEqual(calls,[null,source]);
 });
 
 function fixture(){

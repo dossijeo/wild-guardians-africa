@@ -589,6 +589,9 @@ function attackSiteRejection(s,a,nav,{target,approach:{point}}){
  return nav.walkable(point.x,point.z,a.radius,null,false)?null:'physical-approach';
 }
 export function targetFor(s,a,nav,nativeCropOnly=false,interruption=null) {
+  // Both Guardian approach planners require an intact center. Let recovery
+  // transfer the body to wave wait, which can retry using the fallen site.
+  if(interruption&&!s.structures.some(operational))return null;
   nav.planningObserver?.({kind:'attackSelection',actorId:a.id,elapsed:s.elapsed});
   const stats=nav.raidSelectionStats;
   const started=stats?performance.now():0;
