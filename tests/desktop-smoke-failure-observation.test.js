@@ -142,6 +142,40 @@ test('CI functional tolerance is explicit and finite; local/default and malforme
  assert.match(source,/worldTimeoutMs === 420000 \? 960000 : 720000/);
 });
 
+test('a failed return to the menu preserves the pending alert and ends the world wait immediately',async()=>{
+ const appSource=await readFile(new URL('../src/app/main.js',import.meta.url),'utf8');
+ const menu=appSource.slice(appSource.indexOf('async function menu('),appSource.indexOf('async function startGame('))
+   .replace("import('../ui/wild-ui/index.js')",'loadMenu()');
+ const gate=source.slice(source.indexOf('    const worldEnd ='),source.indexOf('    worldReadyAt = performance.now()'));
+ const diagnostics=source.slice(source.indexOf('  async function probeMenuAdapter()'),source.indexOf('  // In worker mode'));
+ let calls=0;
+ const context={
+  report:{errors:[],checks:{}},finished:false,timeout:1,worldStartedAt:100,worldReadyAt:null,worldTimeoutMs:420000,
+  performance:{now:()=>200},setTimeout(_,ms){assert.equal(ms,3000);},clearTimeout(){},
+  document:{querySelector:()=>null,visibilityState:'visible',hasFocus:()=>true},
+  navigator:{gpu:{requestAdapter:async()=>{calls++;return null;}}},
+  window:{__TAURI_INTERNALS__:{invoke:async()=>{}}},AbortController,
+  leaving:false,state:null,app:{},clearWorld(){},releasePreparedLoading(){},disposeWildMenu(){},
+  loadMenu:async()=>{throw Error('WebGPU unavailable');},moneyLocale:()=>'es',menuStartupFailure:()=> 'unavailable',
+  console:{error(...args){context.report.errors.push(args.map(String).join(' '));}}
+ };
+ await runInNewContext(`(async()=>{
+  let menuError='',screen,wildMenu;
+  ${menu}
+  ${diagnostics}
+  const pending=menu();menuError='Character data transfer failed';await pending;
+  try{${gate}}catch(error){await finish(error);}
+ })()`,context);
+ assert.deepEqual(context.report.errors,[
+  'Pending Wild UI alert Character data transfer failed','Wild UI initialization Error: WebGPU unavailable',
+  'Error: Production loading failed and the menu could not reopen'
+ ]);
+ assert.equal(context.report.ok,false);
+ assert.equal(context.report.checks.loadingAtFinish.readyGateReached,false);
+ assert.equal(context.report.checks.menuAdapterProbe.status,'no-adapter');
+ assert.equal(calls,1);
+});
+
 test('failure report observes loading UI without converting it into readiness or masking failure', async () => {
   const elements = {
     '#stage': {getAttribute: () => 'true'},

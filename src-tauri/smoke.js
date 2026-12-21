@@ -97,7 +97,7 @@
       if (!error && (!visual || !visual.frames?.length)) report.errors.push('Requested loading visual evidence is missing');
       report.checks.loadingVisualRunScope = 'Opt-in PNG readback/encoding overhead; not a loading-time or GPU benchmark. Frames are existing diorama canvas, not a composited HUD screenshot.';
     }
-    if (error && worldStartedAt === null && report.errors.some(message => /WebGPU unavailable|Menu timeout home/.test(message))) {
+    if (error && worldReadyAt === null && report.errors.some(message => /WebGPU unavailable|Menu timeout home/.test(message))) {
       report.checks.menuAdapterProbe = await probeMenuAdapter();
     }
     const sky = report.errors.join('\n').match(/Sky worker failed \[parent=((?:webgpu-world-worker|worker-loading-diorama-render)-[\w-]+\.js) panorama=/);
@@ -220,6 +220,10 @@
     while (document.querySelector('#stage')?.getAttribute('aria-busy') !== 'false' && performance.now() < worldEnd) {
       const failure = document.querySelector('#wild-ui[data-focus="dismiss-error"]');
       if (failure) throw Error(`Production loading failed: ${failure.getAttribute('aria-label')}`);
+      // Returning to a failed menu leaves no alert canvas or running world.
+      if (report.errors.some(message => message.startsWith('Wild UI initialization '))) {
+        throw Error('Production loading failed and the menu could not reopen');
+      }
       await new Promise(resolve => setTimeout(resolve, 100));
     }
     if (document.querySelector('#stage')?.getAttribute('aria-busy') !== 'false') throw Error('Production world did not finish loading');

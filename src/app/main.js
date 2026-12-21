@@ -620,6 +620,8 @@ async function menu({failedRuntime=null,newGame=false}={}) {
     return;
    }catch(failure){
     if(controller.signal.aborted)return;
+    // The failed menu cannot present the error that brought us back here.
+    if(menuError)console.error('Pending Wild UI alert',menuError);
     console.error('Wild UI initialization',failure);disposeWildMenu();
     app.textContent=menuStartupFailure(failure,moneyLocale());
    }
