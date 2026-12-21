@@ -1,9 +1,11 @@
+#include <optional>
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
 #include "world-renderer.h"
 #include "world-shaders.h"
 #include "defense-effects.h"
+#include "vortex-shaders.h"
 #include "actor-assets.h"
 #include <d3dcompiler.h>
 #include <algorithm>
@@ -174,11 +176,12 @@ Matrix sunMatrix(const float bounds[4], float minY, float maxY) {
     return m;
 }
 SDL_GPUShader *compile(SDL_GPUDevice *gpu, const char *entry, const char *profile, SDL_GPUShaderStage stage,
-                       Uint32 uniforms, Uint32 samplers, Uint32 storageBuffers = 0) {
+                       Uint32 uniforms, Uint32 samplers, Uint32 storageBuffers = 0,
+                       const char *source = worldShaders) {
     ID3DBlob *code = nullptr;
     ID3DBlob *diag = nullptr;
-    HRESULT r = D3DCompile(worldShaders, std::strlen(worldShaders), "world.hlsl", nullptr, nullptr, entry,
-                           profile, D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &code, &diag);
+    HRESULT r = D3DCompile(source, std::strlen(source), "world.hlsl", nullptr, nullptr, entry, profile,
+                           D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &code, &diag);
     if (FAILED(r)) {
         std::fprintf(stderr, "ERROR shader mundo %s: %s\n", entry,
                      diag ? static_cast<const char *>(diag->GetBufferPointer()) : "D3DCompile");
@@ -540,6 +543,7 @@ struct WorldRenderer::Impl {
     SDL_GPUBuffer *defenseBuffer = nullptr;
     SDL_GPUTransferBuffer *defenseTransfer = nullptr;
     SDL_GPUGraphicsPipeline *defensePipeline = nullptr;
+    SDL_GPUGraphicsPipeline *vortexPipeline = nullptr;
     Uint32 defenseCapacity = 0, defenseCount = 0;
     bool defenseInit();
     bool defensePrepare(SDL_GPUCommandBuffer *);
@@ -571,6 +575,8 @@ struct WorldRenderer::Impl {
     std::vector<size_t> visibleActors;
     WorldActor guide{"tutorial-guide", "guardian", "Tutorial_Idle", 0,0,0,0,0,1,0,{}};
     SDL_GPUViewport guideViewport{};
+    std::optional<WorldRenderer::GuideFlight> flight;
+    std::vector<float> pointingPalette;
     std::vector<Instance> visibleInstances;
     std::unordered_map<std::string, std::unique_ptr<ActorGpu>> actorAssets;
     SDL_GPUGraphicsPipeline *actorOpaque = nullptr, *actorBlend = nullptr;
@@ -1129,6 +1135,7 @@ void WorldRenderer::Impl::clearScene() {
     liveBonesOffsets.clear();
     visibleActors.clear();
     guideViewport = {};
+    flight.reset();
     std::vector<Instance>().swap(visibleInstances);
     cancelled = true;
     if (loading.valid()) {
@@ -1152,6 +1159,9 @@ void WorldRenderer::Impl::destroy() {
     if (defensePipeline)
         SDL_ReleaseGPUGraphicsPipeline(gpu, defensePipeline);
     defensePipeline = nullptr;
+    if (vortexPipeline)
+        SDL_ReleaseGPUGraphicsPipeline(gpu, vortexPipeline);
+    vortexPipeline = nullptr;
     if (clampSampler)
         SDL_ReleaseGPUSampler(gpu, clampSampler);
     if (repeatSampler)
@@ -1291,7 +1301,24 @@ bool WorldRenderer::Impl::defenseInit() {
     defensePipeline = SDL_CreateGPUGraphicsPipeline(gpu, &p);
     SDL_ReleaseGPUShader(gpu, vs);
     SDL_ReleaseGPUShader(gpu, ps);
-    return defensePipeline != nullptr;
+    if (!defensePipeline)
+        return false;
+    vs = compile(gpu, "vortexVS", "vs_5_1", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0, 0, vortexShaders);
+    ps = compile(gpu, "vortexPS", "ps_5_1", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0, 0, vortexShaders);
+    if (vs && ps) {
+        p.vertex_shader = vs;
+        p.fragment_shader = ps;
+        p.vertex_input_state = {};
+        out.blend_state.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
+        out.blend_state.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ZERO;
+        out.blend_state.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
+        vortexPipeline = SDL_CreateGPUGraphicsPipeline(gpu, &p);
+    }
+    if (vs)
+        SDL_ReleaseGPUShader(gpu, vs);
+    if (ps)
+        SDL_ReleaseGPUShader(gpu, ps);
+    return vortexPipeline != nullptr;
 }
 bool WorldRenderer::Impl::defensePrepare(SDL_GPUCommandBuffer *cmd) {
     auto verts = defenseGeometry(defenseEffects, defenseTerrain);
@@ -1677,9 +1704,9 @@ void WorldRenderer::Impl::streamActors(const std::vector<WorldActor> &actors) {
             loadError = e.what();
             staged.reset();
         }
-        const bool wanted = (guideViewport.w>0 && loadingModel=="guardian") || std::any_of(actors.begin(), actors.end(), [&](const auto &a) {
-            return a.model == loadingModel;
-        });
+        const bool wanted =
+            ((guideViewport.w > 0 || flight) && loadingModel == "guardian") ||
+            std::any_of(actors.begin(), actors.end(), [&](const auto &a) { return a.model == loadingModel; });
         if (staged && wanted)
             actorAssets.emplace(loadingModel, std::move(staged));
         else if (wanted) {
@@ -1695,7 +1722,7 @@ void WorldRenderer::Impl::streamActors(const std::vector<WorldActor> &actors) {
     pending = 0;
     unavailable = false;
     threatMarkers.clear();
-    for (size_t i=0; i<actors.size()+size_t(guideViewport.w>0); ++i) {
+    for (size_t i = 0; i < actors.size() + size_t(guideViewport.w > 0 || flight); ++i) {
         const auto &a = i<actors.size() ? actors[i] : guide;
         auto available = actorAssets.find(a.model);
         if (available != actorAssets.end()) {
@@ -1746,6 +1773,13 @@ void WorldRenderer::tutorialPortrait(float x,float y,float size,float seconds) {
     if (!impl) return;
     impl->guideViewport = {x,y,size,size,0.f,.0001f};
     impl->guide.time = seconds;
+    impl->flight.reset();
+}
+void WorldRenderer::tutorialFlight(const GuideFlight &f) {
+    if (!impl)
+        return;
+    impl->guideViewport = {};
+    impl->flight = f;
 }
 size_t WorldRenderer::pendingActors() const {
     return impl ? impl->pending : 0;
@@ -1818,6 +1852,8 @@ bool WorldRenderer::update(const std::vector<WorldActor> &actors, float night,
         error = SDL_GetError();
         return false;
     }
+    if (!impl->worldActors.empty() && impl->worldActors.back().id == "tutorial-guide")
+        impl->worldActors.back().bones.swap(impl->pointingPalette);
     if (!impl->pending)
         impl->worldActors = actors;
     else {
@@ -1825,6 +1861,24 @@ bool WorldRenderer::update(const std::vector<WorldActor> &actors, float night,
         for (const auto &a : actors)
             if (impl->actorAssets.count(a.model))
                 impl->worldActors.push_back(a);
+    }
+    if (impl->flight) {
+        const auto found = impl->actorAssets.find("guardian");
+        if (found != impl->actorAssets.end()) {
+            const auto &asset = found->second->data;
+            const auto *clip = actorClip(asset, "guardian", "Tutorial_Idle");
+            const auto &f = *impl->flight;
+            if (clip && asset.pointing && f.scale > 0 && std::isfinite(f.time) && f.time >= 0) {
+                const float c = std::cos(f.yaw), s = std::sin(f.yaw);
+                const float dx = f.targetX - f.x, dz = f.targetZ - f.z;
+                const GuardianRig::Vec aim{(dx * c - dz * s) / f.scale, (f.targetY - f.y) / f.scale,
+                                           (dx * s + dz * c) / f.scale};
+                const float phase = float(std::fmod(f.time * clip->rate, double(clip->frames)));
+                asset.pointing->sample(impl->pointingPalette, clip->bones.size(), phase, aim, f.weight);
+                impl->worldActors.push_back({"tutorial-guide", "guardian", "Tutorial_Idle", f.x, f.y, f.z,
+                                             f.yaw, f.time, f.scale, 0, std::move(impl->pointingPalette)});
+            }
+        }
     }
     impl->night = night;
     error.clear();
@@ -2029,10 +2083,12 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
                 if (entity.model == "guardian") {
                     material.pbr[0] = entity.time;
                     material.pbr[1] = entity.y;
-                    material.pbr[3] = portrait ? 6.f : entity.clip == "Spell_Attack"   ? 2.f
-                                      : entity.clip == "Spell_Shield" ? 3.f
-                                      : entity.clip == "Spell_Grow"   ? 4.f
-                                                                      : 5.f;
+                    material.pbr[3] = portrait                         ? 6.f
+                                      : entity.clip == "Tutorial_Idle" ? 7.f
+                                      : entity.clip == "Spell_Attack"  ? 2.f
+                                      : entity.clip == "Spell_Shield"  ? 3.f
+                                      : entity.clip == "Spell_Grow"    ? 4.f
+                                                                       : 5.f;
                 }
                 material.pbr[2] = (format != SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB &&
                                    format != SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM_SRGB)
@@ -2076,7 +2132,7 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
         return false;
     }
     auto &p = *impl;
-    const int displayWidth = w;
+    const int displayWidth = w, displayHeight = h;
     // Supersample the fine geometry of the blades, roof trim and characters.
     // Resolve through the existing linear composite before drawing the HUD.
     if (w <= 1440 && h <= 1440 && uint64_t(w) * h <= 1050000) {
@@ -2292,8 +2348,45 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
         SDL_BindGPUVertexBuffers(pass, 0, &vb, 1);
         SDL_DrawGPUPrimitives(pass, p.defenseCount, 1, 0, 0);
     }
-    // Last draw uses its own orthographic viewport and near depth range.
-    // The guide shares the spell model's immutable buffers but never enters world physics.
+    auto drawVortex = [&](const WorldActor &a, bool portrait) {
+        const bool continuous = a.clip == "Tutorial_Idle";
+        if (!continuous && a.time >= 2.2f)
+            return;
+        const float span = portrait ? .96f : .95166f * a.scale;
+        const float radius = portrait ? .32f : continuous ? a.scale / 4.08f : 1.f;
+        const float width = portrait ? p.guideViewport.w : float(displayWidth);
+        const float height = portrait ? p.guideViewport.h : float(displayHeight);
+        struct Vortex {
+            Matrix matrix;
+            float origin[4], tint[4], dimensions[4], pixel[4];
+        };
+        Vortex u{vp,
+                 {a.x, a.y, a.z, a.time},
+                 {.479f, .847f, .617f, continuous ? .7f : a.time},
+                 {span, -span * .5f, radius, portrait ? 1.f : 0.f},
+                 {1.f / width, 1.f / height, portrait ? std::min(1.f, width / 235.f) : 1.f, 0}};
+        if (!continuous) {
+            V3 tint = a.clip == "Spell_Attack"   ? V3{1, .624f, .191f}
+                      : a.clip == "Spell_Shield" ? V3{.258f, .807f, .839f}
+                      : a.clip == "Spell_Grow"   ? V3{.392f, .847f, .258f}
+                                                 : V3{.784f, .456f, 1};
+            u.tint[0] = tint.x;
+            u.tint[1] = tint.y;
+            u.tint[2] = tint.z;
+        }
+        SDL_BindGPUGraphicsPipeline(pass, p.vortexPipeline);
+        SDL_PushGPUVertexUniformData(cmd, 0, &u, sizeof(u));
+        SDL_DrawGPUPrimitives(pass, (3 * 48 + 96) * 6, 1, 0, 0);
+    };
+    for (auto i : p.visibleActors)
+        if (p.worldActors[i].model == "guardian")
+            drawVortex(p.worldActors[i], false);
+    // Keep the portrait's orthographic viewport and near depth range for the glow.
+    if (p.guideViewport.w > 0 && p.actorAssets.count("guardian") &&
+        actorClip(p.actorAssets.at("guardian")->data, "guardian", p.guide.clip)) {
+        p.drawActors(cmd, pass, true, float(w) / displayWidth);
+        drawVortex(p.guide, true);
+    }
     if (p.guideViewport.w>0) p.drawActors(cmd,pass,true,float(w)/displayWidth);
     SDL_EndGPURenderPass(pass);
     p.prepared = true;

@@ -28,6 +28,42 @@ class WorldView {
     }
     float elapsed = 0;
     bool itemsChanged = false;
+    uint64_t guideSequence = 0;
+    float flightAge = 0;
+    void drawGuide(const GuideTarget &target, const WorldCamera &cam, int w, int h,
+                   const TutorialPanelRect &portrait, float dt) {
+        const float tx = float(target.x), ty = float(target.y), tz = float(target.z);
+        const float pitch = std::clamp(cam.pitch, .08f, 1.48f);
+        const float cp = std::cos(pitch), sp = std::sin(pitch), sy = std::sin(cam.yaw),
+                    cy = std::cos(cam.yaw);
+        const float ex = cam.x + cam.distance * cp * sy, ey = cam.y + cam.distance * sp,
+                    ez = cam.z + cam.distance * cp * cy;
+        const float angle = std::atan2(ex - tx, ez - tz);
+        const float rightX = std::cos(angle), rightZ = -std::sin(angle);
+        // Keep the landing beside the site. Float clear of rising terrain.
+        const float endX = tx - 2.55f * rightX, endZ = tz - 2.55f * rightZ;
+        const float endY = std::max(ty, frame->heightAt(endX, endZ)) + 2.54f;
+        flightAge += std::clamp(dt, 0.f, .06f);
+        const bool reduced = card.graphics.reduced;
+        auto smooth = [](float v) {
+            v = std::clamp(v, 0.f, 1.f);
+            return v * v * (3 - 2 * v);
+        };
+        const float u = reduced ? 1.f : smooth(flightAge / .85f);
+        // Start on the ray through the portrait and keep its projected size.
+        const float depth = std::min(cam.distance * .42f, 9.f);
+        const float pixel = 2 * depth * std::tan(.34906585f) / std::max(1, h);
+        const float side = (portrait.x + .5f * portrait.w - .5f * w) * pixel;
+        const float up = (.5f * h - portrait.y - .5f * portrait.h) * pixel;
+        const float startX = ex - depth * sy * cp + side * cy - up * sy * sp;
+        const float startY = ey - depth * sp + up * cp;
+        const float startZ = ez - depth * cy * cp - side * sy - up * cy * sp;
+        const float x = startX + (endX - startX) * u, z = startZ + (endZ - startZ) * u;
+        const float y = startY + (endY - startY) * u + 1.65f * 4 * u * (1 - u);
+        const float scale = portrait.h * pixel / 1.12f * (1 - u) + 4.08f * u;
+        renderer.tutorialFlight({x, y, z, std::atan2(ex - x, ez - z), scale, reduced ? 0.f : elapsed,
+                                 reduced ? 1.f : smooth((flightAge - .3f) / .6f), tx, ty, tz});
+    }
 
   public:
     WorldRenderer renderer;
@@ -72,6 +108,7 @@ class WorldView {
         active = true;
         itemsChanged = false;
         elapsed = 0;
+        guideSequence = 0;
     }
     void suspend(bool paused) {
         suspended = paused;
@@ -152,6 +189,18 @@ class WorldView {
     }
     bool prepare(SDL_GPUCommandBuffer *cmd, WildUI &ui, const WildMenu &menu, int w, int h, float dt) {
         controls.resize(w, h);
+        auto goal = live.guideTarget();
+        if (!goal)
+            guideSequence = 0;
+        if (card.active || controls.bloqueaReloj() || controls.guideTool().empty())
+            goal.reset();
+        if (goal && goal->sequence != guideSequence) {
+            flightAge = 0;
+            guideSequence = goal->sequence;
+            controls.focusCenter(float(goal->x), float(goal->z), false);
+            if (SDL_getenv("WG_FRAME_TRACE"))
+                SDL_Log("WG_TUTORIAL guide=%s x=%.2f z=%.2f", controls.guideTool().c_str(), goal->x, goal->z);
+        }
         if (!card.active)
             controls.update(dt);
         elapsed += dt;
@@ -163,11 +212,16 @@ class WorldView {
         }
         auto overlay = card.active ? std::vector<WorldEffect>{} : controls.preview();
         overlay.insert(overlay.end(), live.worldEffects().begin(), live.worldEffects().end());
+        if (goal && controls.guideProjection(float(goal->x), float(goal->z), camera))
+            overlay.push_back({"tutorial", float(goal->x), float(goal->y), float(goal->z), .36f,
+                               card.graphics.reduced ? 0.f : flightAge});
         renderer.effects(overlay);
         tutorial.panel().resize(w, h, controls.playbackLeft());
         auto guide = tutorial.panel().guardian();
         renderer.tutorialPortrait(guide.x, guide.y, showReading() ? guide.w : 0.f,
                                   card.graphics.reduced ? 0.f : elapsed);
+        if (goal)
+            drawGuide(*goal, camera, w, h, guide, dt);
         if (!renderer.update(live.actors(), frame->night, itemsChanged ? &frame->items : nullptr))
             return false;
         itemsChanged = false;

@@ -117,7 +117,7 @@ inline std::vector<DefenseVertex> defenseGeometry(const std::vector<WorldEffect>
         const float t = std::clamp(e.age / e.duration, 0.f, 1.f), pulse = .82f + .18f * std::sin(e.age * 3.f);
         // A negative normalTime.w marks placement guides only. The shader offsets
         // their depth through short meadow blades without shifting the ground hit.
-        const bool guide = e.kind == "wall" || e.kind == "aim" || e.kind == "invalid";
+        const bool guide = e.kind == "tutorial" || e.kind == "wall" || e.kind == "aim" || e.kind == "invalid";
         auto vertex = [guide](float x, float y, float z, float r, float g, float b, float a) {
             return DefenseVertex{x, y, z, r, g, b, guide ? .96f : a, 0, 0, 0, guide ? -1.f : 0.f};
         };
@@ -187,6 +187,9 @@ inline std::vector<DefenseVertex> defenseGeometry(const std::vector<WorldEffect>
             }
             ring(e.x, e.z, .3f, .06f, .68f, 1.f, .6f, .8f);
             ring(e.toX, e.toZ, .3f, .06f, .68f, 1.f, .6f, .8f);
+        } else if (e.kind == "tutorial") {
+            ring(e.x, e.z, e.radius + .045f * pulse, .022f, 1.f, .84f, .49f, .95f);
+            ring(e.x, e.z, .66f * e.radius, .014f, 1.f, .94f, .73f, .92f);
         } else if (e.kind == "aim" || e.kind == "invalid")
             ring(e.x, e.z, e.radius, .075f, e.kind == "invalid" ? 1.f : .95f,
                  e.kind == "invalid" ? .20f : .81f, e.kind == "invalid" ? .12f : .32f, .8f * pulse);

@@ -22,6 +22,12 @@ class WorldRenderer {
     bool load(const WorldFrame &, std::shared_ptr<WorldPreparedAssets>);
     // Pixel-space viewport for a presentation-only guide. Zero size hides it.
     void tutorialPortrait(float x, float y, float size, float seconds);
+    // Temporary visual placement. Never inserted into the campaign actor list.
+    struct GuideFlight {
+        float x, y, z, yaw, scale, time, weight;
+        float targetX, targetY, targetZ;
+    };
+    void tutorialFlight(const GuideFlight &);
     bool update(const std::vector<WorldActor> &, float night, const std::vector<WorldItem> *items = nullptr);
     // update() publishes only fully uploaded models. Missing resources never
     // delay the clock, camera or the actors that are already available.

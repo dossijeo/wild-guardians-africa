@@ -1,6 +1,7 @@
 #pragma once
 #include <SDL3/SDL.h>
 #include <json.hpp>
+#include "guardian-rig.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -68,6 +69,7 @@ struct ActorPackage {
     std::vector<ActorMesh> meshes;
     std::vector<ActorMaterial> materials;
     std::vector<ActorClip> clips;
+    std::unique_ptr<GuardianRig> pointing;
 };
 
 inline bool readActorPackage(const std::filesystem::path &path, ActorPackage &out,
@@ -247,6 +249,30 @@ inline bool readActorPackage(const std::filesystem::path &path, ActorPackage &ou
                 std::memcpy(&f, data + j * 4, 4);
                 if (!std::isfinite(f))
                     throw std::runtime_error("Paleta no finita");
+            }
+            if (c.name == "Tutorial_Idle" && item.contains("pointing")) {
+                const auto &joints = item.at("pointing");
+                if (!joints.is_array() || joints.size() != 6 || c.layers != 1 || !c.attachments.empty() ||
+                    floats > 1024 * 1024 || std::abs(c.duration * c.rate - c.frames) > .001)
+                    throw std::runtime_error("Datos de guía inválidos");
+                auto rig = std::make_unique<GuardianRig>();
+                for (size_t k = 0; k < 6; ++k) {
+                    const auto &joint = joints.at(k);
+                    auto &dst = rig->joints[k];
+                    joint.at("index").get_to(dst.index);
+                    joint.at("origin").get_to(dst.origin);
+                    joint.at("axis").get_to(dst.axis);
+                    const std::string part = k % 3 == 0 ? "Arm" : k % 3 == 1 ? "Forearm" : "Hand";
+                    const std::string side = k < 3 ? "L" : "R";
+                    if (dst.index >= c.bones.size() ||
+                        (c.bones[dst.index] != part + side && c.bones[dst.index] != part + "." + side) ||
+                        !std::isfinite(GuardianRig::dot(dst.origin, dst.origin)) ||
+                        !(std::abs(GuardianRig::dot(dst.axis, dst.axis) - 1.f) < .01f))
+                        throw std::runtime_error("Articulación de guía inválida");
+                }
+                rig->frames.resize(size_t(floats));
+                std::memcpy(rig->frames.data(), data, size_t(floats) * 4);
+                p.pointing = std::move(rig);
             }
             source.matrices.append(data, size_t(floats * 4));
             p.clips.push_back(std::move(c));

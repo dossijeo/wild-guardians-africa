@@ -90,6 +90,21 @@ async function bakeGuardian(plan,bytes,loader,three){
       if(!clip||!(clip.duration>0))throw Error('Missing tutorial Guardian clip '+name);
       return clip;
     });
+    // Joint centers and positive Y axes in bind space. Applying a skin
+    // palette reconstructs their current frame without a second skeleton.
+    const pointing=[];
+    for (const side of ['L','R']) {
+      let parent=null;
+      for(const part of ['Arm','Forearm','Hand']){
+        const index=bones.findIndex(n=>n.replace('.','')===part+side);
+        const bone=skeleton.bones[index];
+        if(!bone || (parent&&bone.parent!==parent))throw Error('Missing guardian joint '+part+side);
+        parent=bone;
+        const bind=skeleton.boneInverses[index].clone().invert().elements;
+        pointing.push({index,origin:bind.slice(12,15),axis:bind.slice(4,7)});
+      }
+      if(parent.children.length)throw Error('Guardian hand descendants require additional rotation');
+    }
     const actions=originals.map(clip=>mixer.clipAction(clip).play());
     const duration=Math.min(...originals.map(clip=>clip.duration)),sampleRate=30,frames=Math.ceil(duration*sampleRate),sampleTimes=Array.from({length:frames},(_,i)=>i/sampleRate);
     const palette=new Float32Array(frames*bones.length*16);
@@ -99,7 +114,7 @@ async function bakeGuardian(plan,bytes,loader,three){
     }
     mixer.stopAllAction();
     if(!palette.every(Number.isFinite))throw Error('Nonfinite tutorial Guardian pose');
-    clips.push({channels,sourceSha256,matrices:Buffer.from(palette.buffer),descriptor:{name:'Tutorial_Idle',frames,sampleRate,sampleTimes,duration,playback:'loop',layers:1,bones,matrixCount:frames*bones.length,attachments:[]}});
+    clips.push({channels,sourceSha256,matrices:Buffer.from(palette.buffer),descriptor:{name:'Tutorial_Idle',pointing,frames,sampleRate,sampleTimes,duration,playback:'loop',layers:1,bones,matrixCount:frames*bones.length,attachments:[]}});
   }
   return {gltf,clips};
 }

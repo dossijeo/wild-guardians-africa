@@ -507,6 +507,12 @@ int main() {
                 // The HUD is specified in output pixels even when the world supersamples.
                 r.renderer.tutorialPortrait(12, 214, 138, .25f);
                 if (!r.renderer.update({},frame.night) || !capture(r,close,initial)) return 1;
+                // The idle pose repeats at 12 seconds. Only the vortex should move.
+                r.renderer.tutorialPortrait(12, 214, 138, 12.25f);
+                if (!capture(r, close, animated) || changed(initial, animated) < 60) {
+                    fail("Missing luminous vortex", r.renderer.error);
+                    return 1;
+                }
                 r.renderer.tutorialPortrait(12, 214, 138, 1.8f);
                 if (!capture(r,close,animated) || changed(bare,initial)<450 || changed(initial,animated)<60) {
                     fail("Missing animated tutorial guide", r.renderer.error);
@@ -521,6 +527,22 @@ int main() {
                 }
                 r.renderer.tutorialPortrait(0,0,0,0);
                 if (!capture(r,close,animated) || changed(bare,animated)!=0) return 1;
+                WorldRenderer::GuideFlight flight{close.x, y + 1.6f, close.z,       close.yaw, 2.4f,
+                                                  3.8f,    1,        close.x + 2.f, y,         close.z};
+                r.renderer.tutorialFlight(flight);
+                if (!r.renderer.update({}, frame.night) || !capture(r, close, initial))
+                    return 1;
+                flight.targetX -= 4.f;
+                r.renderer.tutorialFlight(flight);
+                if (!r.renderer.update({}, frame.night) || !capture(r, close, animated) ||
+                    changed(bare, initial) < 450 || changed(initial, animated) < 60) {
+                    fail("Missing directional guardian pose", r.renderer.error);
+                    return 1;
+                }
+                r.renderer.tutorialPortrait(0, 0, 0, 0);
+                if (!r.renderer.update({}, frame.night) || !capture(r, close, animated) ||
+                    changed(bare, animated) != 0)
+                    return 1;
                 for (const char *model : {"youngMale", "youngFemale", "olderMale", "olderFemale", "buffalo",
                                           "rhino", "hyena", "lion", "warthog"}) {
                     WorldActor a{"example", model, "walk", close.x, y + .025f, close.z,

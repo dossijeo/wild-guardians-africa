@@ -246,7 +246,7 @@ float4 actorPS(ActorOut i,bool front:SV_IsFrontFace):SV_Target{
  // La luz y la curva fílmica trabajan sobre el albedo lineal del modelo.
  float3 sun=normalize(float3(-.4,.8,.6)),view=normalize(eyeNight.xyz-i.world);
  // Tutorial portrait: stable warm key and cool fill, independent of world fog.
- if(actorPbr.w>5.5){
+ if(actorPbr.w>5.5&&actorPbr.w<6.5){
   float key=saturate(dot(n,normalize(float3(-2,3,4))));
   float fill=saturate(dot(n,normalize(float3(2,1,2))));
   float rim=pow(1-saturate(abs(n.z)),3);
@@ -266,6 +266,7 @@ float4 actorPS(ActorOut i,bool front:SV_IsFrontFace):SV_Target{
   float glowTime=(age-(attack?.24:.48))/.14,glow=.13+.65*exp(-glowTime*glowTime);
   float reveal=1.12*(attack?smoothstep(.02,.14,age):smoothstep(.16,.56,age));
   float dissolve=smoothstep(1.5,2.2,age)*1.05;
+  if(actorPbr.w>6.5){tint=1;glow=.08;reveal=1.12;dissolve=0;}
   float noise=frac(sin(dot(floor(i.world*55),float3(12.9898,78.233,37.719)))*43758.5453);
   float boundary=h*.75+noise*.25;
   clip(boundary+.02-dissolve);

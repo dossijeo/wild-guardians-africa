@@ -6,6 +6,7 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -137,6 +138,36 @@ class WorldControls {
     float pointX = 0, pointZ = 0;
     int crop = 0;
     std::array<int, 4> crew{};
+    struct GuideScreenPoint {
+        float x = 0, y = 0;
+    };
+    // The selected tool is local. Only the authority can supply a placement target.
+    std::string guideTool() const { return tool == 1 ? "center" : tool == 2 ? "plant" : ""; }
+    // Pass exactly the camera sent to the renderer, including intro zoom/pitch.
+    // The host must also suppress this while its own campaign card is open.
+    std::optional<GuideScreenPoint> guideProjection(float x, float z, const WorldCamera &cam) const {
+        if (!world || guideTool().empty() || modal() || width <= 0 || height <= 0 || !std::isfinite(x) ||
+            !std::isfinite(z) || !std::isfinite(cam.x) || !std::isfinite(cam.y) || !std::isfinite(cam.z) ||
+            !std::isfinite(cam.yaw) || !std::isfinite(cam.pitch) || !std::isfinite(cam.distance))
+            return std::nullopt;
+        const float y = world->heightAt(x, z);
+        if (!std::isfinite(y))
+            return std::nullopt;
+        const float pitch = std::clamp(cam.pitch, .08f, 1.48f), dist = std::clamp(cam.distance, 2.f, 300.f);
+        const float sy = std::sin(cam.yaw), cy = std::cos(cam.yaw), sp = std::sin(pitch),
+                    cp = std::cos(pitch);
+        const float ex = cam.x + dist * sy * cp, ey = cam.y + dist * sp, ez = cam.z + dist * cy * cp;
+        const float dx = x - ex, dy = y - ey, dz = z - ez;
+        const float depth = dx * (-sy * cp) + dy * (-sp) + dz * (-cy * cp);
+        if (!std::isfinite(depth) || depth <= .1f || depth > 450.f)
+            return std::nullopt;
+        const float k = std::tan(20.f * pi / 180.f), aspect = float(width) / height;
+        const float px = (.5f + (dx * cy - dz * sy) / (depth * k * aspect) * .5f) * width;
+        const float py = (.5f - (dx * (-sy * sp) + dy * cp + dz * (-cy * sp)) / (depth * k) * .5f) * height;
+        if (!std::isfinite(px) || !std::isfinite(py) || px < 0 || py < 0 || px >= width || py >= height)
+            return std::nullopt;
+        return GuideScreenPoint{px, py};
+    }
     std::vector<WorldEffect> preview() const {
         if (!world || !tool || modal())
             return {};
@@ -242,11 +273,13 @@ class WorldControls {
         camera.distance = std::min(65.f, (canyon ? 52.f : village ? 25.f : 38.f) * portraitScale());
         correctHeight();
     }
-    void focusCenter(float x, float z) {
+    void focusCenter(float x, float z, bool setHome = true) {
         if (!world || !std::isfinite(x) || !std::isfinite(z) || !std::isfinite(world->heightAt(x, z)))
             return;
-        homeX = x;
-        homeZ = z;
+        if (setHome) {
+            homeX = x;
+            homeZ = z;
+        }
         travelDestX = x;
         travelDestZ = z;
         travelX = camera.x;
@@ -1533,7 +1566,8 @@ class WorldControls {
         std::string message = !live.message.empty() ? live.message : feedback;
         if (assetWarning && message.empty() && !tool)
             message = english ? "Model unavailable. Retrying..." : "Falta un modelo. Reintentando...";
-        if (message.empty() && tool)
+        const bool placementHint = message.empty() && tool;
+        if (placementHint)
             message = tool == 1   ? (english ? "Tap the ground to build" : "Pulsa el suelo para construir")
                       : tool == 2 ? (english ? "Tap the ground to plant" : "Pulsa el suelo para sembrar")
                       : tool == 3
@@ -1555,8 +1589,14 @@ class WorldControls {
                                                                                (tool         ? 52.f
                                                                                 : raidButton ? 64.f
                                                                                              : 0.f);
-            ui.sprite("notice", 12, y, w, 46);
-            text(message, 12 + w / 2, y + 22, 15, w - 22, 0x361b11ff);
+            if (placementHint) {
+                w = std::min(w, 304.f);
+                ui.sprite("panel", 12, y, w, 39);
+                text(message, 12 + w / 2, y + 19.5f, 15, w - 38, 0xffedc6ff);
+            } else {
+                ui.sprite("notice", 12, y, w, 46);
+                text(message, 12 + w / 2, y + 22, 15, w - 22, 0x361b11ff);
+            }
         }
     }
     void correctHeight() {

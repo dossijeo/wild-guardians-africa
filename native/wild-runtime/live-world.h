@@ -5,6 +5,7 @@
 #include "tutorial-flow.h"
 #include "tutorial-profile.h"
 #include "tutorial-pause.h"
+#include "guide-query.h"
 #include <cstdlib>
 #include <json.hpp>
 #include <optional>
@@ -25,6 +26,9 @@ class LiveWorld {
     bool english = false, stopped = false;
     bool tutorialEnabled = false, authorityPaused = false, guidePaused = false;
     TutorialFlow tutorialFlow;
+    GuideQuery guide;
+    std::optional<GuideRequest> issuedGuide;
+    bool guideYield = false;
     std::optional<TutorialDismiss> pendingDismiss;
     bool profileAvailable = true;
     size_t units = 0;
@@ -61,7 +65,7 @@ class LiveWorld {
             value.language = english ? "en" : "es";
             value.text = p.at("text").get<std::string>();
             value.reading = p.value("reading", false);
-            value.canSkip = p.value("canSkip",false);
+            value.canSkip = p.value("canSkip", false);
             if (value.id.empty() || value.text.size() > 65536)
                 throw std::runtime_error("Invalid tutorial presentation");
             next = std::move(value);
@@ -299,6 +303,8 @@ class LiveWorld {
     void fail(LiveHud &h, const std::exception &e) {
         SDL_Log("Campaign stopped: %s", e.what());
         pipe.close();
+        guide.reset();
+        issuedGuide.reset();
         if (tutorialEnabled) {
             tutorialFlow.resolve(reading);
             pendingDismiss.reset();
@@ -315,6 +321,7 @@ class LiveWorld {
 
   public:
     TutorialPresentation reading;
+    std::optional<GuideTarget> guideTarget() const { return guide.target(); }
     bool tutorialGuidePaused() const { return guidePaused; }
     bool requestTutorial(const TutorialDismiss &d) {
         if (pendingDismiss)
@@ -325,6 +332,7 @@ class LiveWorld {
         }
         // Queue one gesture while an advance is in flight. Validate identity again at dispatch.
         pendingDismiss = d;
+        guide.invalidate();
         return true;
     }
     void suspend(bool paused) { sounds.suspend(paused); }
@@ -338,6 +346,9 @@ class LiveWorld {
         queued = nullptr;
         sent.clear();
         tutorialFlow.reset();
+        guide.reset();
+        issuedGuide.reset();
+        guideYield = false;
         reading = TutorialPresentation{};
         pendingDismiss.reset();
         profileAvailable = true;
@@ -415,6 +426,8 @@ class LiveWorld {
                     return;
                 }
                 h.busy = true;
+                if (tutorialEnabled && action != "save")
+                    guide.invalidate();
                 if (action == "wall")
                     SDL_Log("Wall material=%d from=(%.2f,%.2f) to=(%.2f,%.2f)", controls.material,
                             controls.startX, controls.startZ, controls.pointX, controls.pointZ);
@@ -444,10 +457,25 @@ class LiveWorld {
             h.message.clear();
         try {
 
+            const auto tool = controls.guideTool();
+            const bool eligible = tutorialEnabled && h.active && !stopped && !h.hiring && !h.raid &&
+                                  game.day == 1 && (tool == "center" ? !h.center : h.center);
+            guide.setTool(eligible ? tool : "");
             std::string response;
             if (pipe.poll(response)) {
-                receive(game, frame, controls, Json::parse(response));
-                changed = true;
+                const auto reply = Json::parse(response);
+                if (sent == "tutorialGuide" && issuedGuide) {
+                    // An observation cannot reset interpolation, advance the clock or replay events.
+                    if (reply.contains("error"))
+                        throw std::runtime_error(reply.at("error").get<std::string>());
+                    guide.complete(*issuedGuide, reply.value("guide", Json{}));
+                    issuedGuide.reset();
+                } else {
+                    receive(game, frame, controls, reply);
+                    if (game.day != 1 || h.hiring || h.raid || stopped)
+                        guide.setTool({});
+                    changed = true;
+                }
             }
             if (pipe.running() && !stopped) {
                 if (h.active && !h.paused && !info && !h.hiring && !authorityPaused &&
@@ -465,6 +493,13 @@ class LiveWorld {
                                   {"variant", d.variant},
                                   {"automatic", d.automatic}});
                         });
+                    } else if (tutorialEnabled &&
+                               guideMaySend(h.active, !queued.is_null(), false, false, guideYield,
+                                            tutorialFlow.next(false, accumulated >= .032) !=
+                                                TutorialFlow::Next::None) &&
+                               (issuedGuide = guide.begin())) {
+                        send({{"action", "tutorialGuide"}, {"toolKind", issuedGuide->tool}});
+                        guideYield = true;
                     } else if (!tutorialEnabled) {
                         if (!queued.is_null()) {
                             send(std::move(queued));
@@ -489,6 +524,8 @@ class LiveWorld {
                         else if (next == Next::Update)
                             send({{"action", "tutorialUpdate"}});
                         tutorialFlow.sent(next);
+                        if (next != Next::None)
+                            guideYield = false;
                     }
                 }
             }
