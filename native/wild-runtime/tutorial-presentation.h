@@ -66,5 +66,9 @@ class TutorialPresentation {
         pending_.reset();
         return true;
     }
+    bool pendingMatches(const TutorialDismiss &d) const noexcept {
+        return pending_ && pending_->ticket == d.ticket && pending_->id == d.id &&
+               pending_->variant == d.variant && pending_->automatic == d.automatic && pending_->skip == d.skip;
+    }
     bool waiting() const noexcept { return pending_.has_value(); }
 };

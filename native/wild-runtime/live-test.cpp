@@ -5,7 +5,8 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #include "live-pipe.h"
-#include "response-effects.h"
+#include "session-owner.h"
+#include "tutorial-effects-consumer.h"
 #include "visual-publication.h"
 #include <algorithm>
 #include "profile.h"
@@ -80,10 +81,35 @@ static void test() {
             break;
     }
     check(moved && first.size() == 2, "Workers never moved");
-    auto saved = run(host, {{"action", "save"}});
+    // Hand the open pipe to the owner. Defer the consumer until after close.
+    VisualPublication frames;
+    ResponseEffects ordered(1);
+    SessionOwner<LivePipe> owner(host, frames, ordered, 1);
+    owner.paused(true);
+    check(owner.save(), "Queue real save");
+    owner.step(0);
+    while (owner.pending() && !owner.faulted()) {
+        SDL_Delay(1);
+        owner.step(0);
+    }
+    owner.close();
+    check(owner.state() == SessionOwner<LivePipe>::State::Closing, "Closing must wait for queue space");
+    auto result = ordered.take();
+    check(result && result->action == "save", "Missing ordered save");
+    Json saved;
+    for (const auto &e : result->events)
+        if (e.at("type") == "save")
+            saved["save"] = e.at("value");
     check(saved.contains("save"), "No save produced");
-    host.close();
+    auto frame = frames.read(1);
+    check(frame && !Json::parse(frame->latest->payload).contains("save"), "Save leaked into visual channel");
     auto second = profile.saveCopy(saved.at("save"));
+    check(ordered.ack(1, 1), "Save receipt");
+    owner.flush();
+    auto terminal = ordered.take();
+    check(terminal && terminal->action == "sessionClose" && ordered.ack(1, 2) &&
+              owner.state() == SessionOwner<LivePipe>::State::Closed,
+          "Terminal missing");
     check(fresh.id != second.id && profile.load(fresh.id).snapshot == fresh.snapshot, "Source slot changed");
     host.open();
     auto resumed = run(host, {{"action", "start"}, {"snapshot", profile.load(second.id).snapshot}});
@@ -192,7 +218,33 @@ static void test() {
         const auto pair = views.read(1);
         check(pair && pair->previous->sequence == 6 && pair->latest->sequence == 7, "Visual pair");
         unsigned purchases = 0, intros = 0, batches = 0;
+        TutorialPresentation reading;
+        TutorialFlow flow;
+        TutorialEffectsConsumer consumer(1, language, reading, flow);
+        std::vector<std::string> recorded;
+        auto persist = [&](uint64_t, uint64_t, const auto &values) {
+            recorded.insert(recorded.end(), values.begin(), values.end());
+            return true;
+        };
         while (auto batch = events.take()) {
+            if (batch->action == "tutorialDismiss") {
+                auto ticket = reading.dismiss(false);
+                check(ticket && consumer.trackSent(batch->requestId, *ticket), "Ticket correlation");
+            }
+            check(consumer.apply(*batch, persist) == TutorialEffectsConsumer::Status::applied,
+                  "Tutorial consumer");
+            if (batch->action == "tutorialDismiss") {
+                auto outcome = consumer.takeOutcome();
+                check(outcome && outcome->accepted.has_value() &&
+                          *outcome->accepted == (batch->sequence == 3),
+                      "Dismiss outcome");
+            }
+            if (batch->sequence == 1)
+                check(reading.view() && reading.view()->text == text, "Intro projection");
+            if (batch->sequence == 5)
+                check(reading.view() && reading.view()->id == "basic.hiring", "Hiring projection");
+            if (batch->sequence == 6)
+                check(reading.view() && reading.view()->id == "basic.work", "Work projection");
             check(batch->sequence == ++batches, "Event sequence");
             for (const auto &event : batch->events) {
                 if (event.at("type") == "cue" && event.at("value") == "ui_buy")
@@ -202,6 +254,7 @@ static void test() {
             }
             check(events.ack(1, batch->sequence), "Batch ack");
         }
+        check(std::count(recorded.begin(), recorded.end(), "basic.introduction") == 1, "Intro profile count");
         check(batches == 7 && purchases == 1 && intros == 1, "Slow reader lost or replayed effects");
         host.close();
     }
