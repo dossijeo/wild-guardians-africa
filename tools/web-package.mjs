@@ -28,6 +28,7 @@ export const UNUSED_LAB_MODELS=new Set([...UNUSED_WORKER_LAB_MODELS,UNUSED_CROP_
 // relief mask. Retain authoring originals, but exclude both original and mapped
 // runtime encodings from the two release distributions.
 export const RETIRED_MENU_ASSETS=new Set([
+ ...Object.values(JSON.parse(readFileSync(new URL('../content/manifests/retired-crop-thumbnails.json',import.meta.url)))).map(url=>url.slice(1)),
  'assets/edf8ac071ae8c889ef6bd95014334535b1144fdf7278d8a7af72415c38e42e90.jpg',
  'assets/a1458a9c5a3eee9dc6a0dde33da7790a12ed8a6514039305ab0006cda5357d5d.webp',
  'assets/c082908e08a10d89823c6d12be53e56cd96b67013b0845993f21aad264351926.png'

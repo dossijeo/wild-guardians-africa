@@ -169,13 +169,15 @@ export async function auditImageAssets(){
   for(const {path,reference} of biomeTextureReferences(payload,publicPath(file))){const refs=knownRoles.get(path)??[];refs.push(reference);knownRoles.set(path,refs);}
  }
  // These catalogs describe visual UI/sky/crop pictures, never data textures.
- for(const catalog of ['crop-thumbnails','menu','selector','skies']){
+ for(const catalog of ['crop-thumbnails','menu','selector','skies','retired-crop-thumbnails']){
   const visit=(value,field)=>{
    if(typeof value==='string'&&/^\/?assets\//.test(value)&&imageExtension.test(value)){
     const path=value.replace(/^\//,''),refs=knownRoles.get(path)??[];refs.push({catalog,field,role:'color'});knownRoles.set(path,refs);
    }else if(value&&typeof value==='object')for(const [key,next] of Object.entries(value))visit(next,field?field+'.'+key:key);
   };
-  visit(JSON.parse(await readFile(resolve(root,'public/content/'+catalog+'.json'),'utf8')),'');
+  // The retired portrait aliases remain auditable as authoring references.
+  const directory=catalog==='retired-crop-thumbnails'?'content/manifests':'public/content';
+  visit(JSON.parse(await readFile(resolve(root,directory,catalog+'.json'),'utf8')),'');
  }
  const nativeCatalogs={};
  for(const name of ['villages','walls','vfx'])nativeCatalogs[name]=JSON.parse(await readFile(resolve(root,'public/content/'+name+'.json'),'utf8'));

@@ -13,15 +13,18 @@ const runes={
 };
 function portrait(c,image,id,x,y,size){
  if(!image||size<4)return;
- const rune=runes[id],tile=id.startsWith('crop-')||id.startsWith('wall-');
+ const rune=runes[id],crop=id.startsWith('crop-');
  c.save();c.translate(x,y);
- if(tile||rune){
+ if(crop||rune||id.startsWith('wall-')){
   const r=size/2;
   disc(c,r,r,r,'#6a3013');
   disc(c,r,r,r-2,gradient(c,0,size,['#fff2ad','#c78328','#f6bd51']));
-  disc(c,r,r,r-4,rune?gradient(c,0,size,rune):ink);
-  c.clip();
-  const scale=rune?size*.72/Math.max(image.width,image.height):size/Math.min(image.width,image.height);
+  const backdrop=crop?['#ffeda7','#e7aa56','#a85629']:rune;
+  disc(c,r,r,r-4,backdrop?gradient(c,0,size,backdrop):ink);
+  // Transparent crop sprites fit inside the gold rim. Wall art fills its mask.
+  if(!crop)c.clip();
+  const inner=crop?Math.max(0,size-8):size*.72;
+  const scale=backdrop?inner/Math.max(image.width,image.height):size/Math.min(image.width,image.height);
   const dw=image.width*scale,dh=image.height*scale;
   c.drawImage(image,(size-dw)/2,(size-dh)/2,dw,dh);
  }else{
