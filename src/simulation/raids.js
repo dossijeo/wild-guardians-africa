@@ -52,7 +52,7 @@ function confirmCropSuccessor(s,a,nav,successor){
 function selectStrikeSuccessor(s,a,nav,source,cropOnly=false){
  const epoch=waitEpoch(s,nav,a),wait=successorWait.get(a);
  if(wait?.epoch===epoch&&wait.attack===a.attackId&&s.elapsed<wait.retryAt)return null;
- const selected=targetFor(s,a,nav,cropOnly);
+ const selected=targetFor(s,a,nav,cropOnly,null,source);
  // Never turn a failed static search into a permanently occupied approach.
  if(!selected&&source.purpose==='center'&&!occupiedEligibleGroup(s,a,p=>canAttackCrop(s,p)))
    throw Error('Native center strike has no reachable successor or competing reservation');
@@ -588,7 +588,7 @@ function attackSiteRejection(s,a,nav,{target,approach:{point}}){
  if(!actorSegmentClear(point,point,a,actorBlockers(s,a,false)))return 'occupied-approach';
  return nav.walkable(point.x,point.z,a.radius,null,false)?null:'physical-approach';
 }
-export function targetFor(s,a,nav,nativeCropOnly=false,interruption=null) {
+export function targetFor(s,a,nav,nativeCropOnly=false,interruption=null,finishedStrike=null) {
   // Both Guardian approach planners require an intact center. Let recovery
   // transfer the body to wave wait, which can retry using the fallen site.
   if(interruption&&!s.structures.some(operational))return null;
@@ -673,9 +673,9 @@ export function targetFor(s,a,nav,nativeCropOnly=false,interruption=null) {
         }
       }
     }
-    // A resumed body needs a new route. A shield edge belongs to an existing
-    // approach, so try other targets first and let the normal wait queue retry.
-    const unshieldedOnly=!!interruption||!!nav.intentTaskPlanner?.nativeAnimalWaveWait?.(s,a);
+    // A shield edge can retain an existing approach, but cannot start a new one.
+    // After collapse, keep the finished strike until a legal target is available.
+    const unshieldedOnly=!!finishedStrike?.collapsed||!!interruption||!!nav.intentTaskPlanner?.nativeAnimalWaveWait?.(s,a);
     // The native crop planner can leave interaction sites unresolved even
     // when the graph certifies that a wall separates the raid from the farm.
     // Ask the existing region/perimeter selector only for physical barriers;

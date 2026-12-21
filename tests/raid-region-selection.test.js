@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {targetFor,reachableApproach} from '../src/simulation/raids.js';
+import {targetFor,reachableApproach,updateRaid} from '../src/simulation/raids.js';
 import {raidResidentDemand} from '../src/world/raid-entry-residency.js';
 
 test('a resumed raid skips shielded targets, waits if necessary and can retry after expiry',()=>{
@@ -32,6 +32,39 @@ test('a resumed raid skips shielded targets, waits if necessary and can retry af
  farm.nav.intentTaskPlanner=planner;
  assert.equal(targetFor(farm.state,farm.animal,farm.nav).unknown,true);
  assert.equal(farm.routes(),0,'protected crops do not start an unusable route');
+});
+
+test('a finished wall strike holds its last hit until a new unshielded route is available',()=>{
+ const animal={id:'animal-1',species:'warthog',x:10,z:-10,radius:1.1,hitsRemaining:1,
+  status:'walking',attackId:'attack-7',hitApplied:true};
+ const wall={id:'structure-2',kind:'wall',material:'zarzas',status:'intact',x:0,z:0,yaw:0,hp:80,maxHp:100,cost:10};
+ const center={id:'structure-1',kind:'center',status:'intact',x:-1,z:1,hp:600,cost:10};
+ const shield={id:'spell-4',kind:'shield',x:0,z:0,radius:2,remaining:5};
+ const state={plants:[],structures:[center,wall],spells:[shield],workers:[],elapsed:0,events:[],
+  raid:{animals:[animal],reservations:{},waitRevision:0}};
+ const source={purpose:'wall',collapsed:true,body:13,attackId:7};
+ const calls=[];
+ const planner={planAttackCrop:()=>({status:'blocked'}),nativeFinishedAnimalCrop:()=>source,
+  requestNativeStrikeSuccessor(s,a,finished,selected){
+   assert.equal(finished,source);
+   calls.push(selected.target.id);
+   return !selected.shieldId;
+  }};
+ const nav={state,version:1,intentTaskPlanner:planner,walkable:()=>true,path:(_,point)=>[point],segmentClear:()=>true};
+ updateRaid(state,.02,nav);
+ assert.deepEqual(calls,[]);
+ assert.deepEqual(state.raid.reservations,{});
+ assert.equal(animal.hitsRemaining,1);
+ assert.equal(animal.hitApplied,true);
+ state.elapsed=1;
+ state.structures.push({...wall,id:'structure-3',x:-12});
+ nav.version++;
+ updateRaid(state,.02,nav);
+ assert.deepEqual(calls,['structure-3']);
+ assert.equal(animal.targetId,'structure-3');
+ assert.equal(state.raid.reservations[animal.reservation],animal.id);
+ assert.equal(animal.hitsRemaining,1);
+ assert.equal(wall.hp,80);
 });
 
 test('Guardian recovery defers crop selection until the wave can retry after the last center falls',()=>{
