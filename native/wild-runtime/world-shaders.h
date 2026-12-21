@@ -2,7 +2,11 @@
 static constexpr const char *worldShaders = R"HLSL(
 cbuffer Camera : register(b0,space1) {float4x4 vp;};
 // Tras worldBounds: hasta 12 entradas {x,y,z,peso}; peso cero desactiva la luz.
-cbuffer Scene : register(b0,space3) {float4 eyeNight;float4 visual;float4 fogColor;float4 worldBounds;float4 entranceLights[12];float4x4 sunVP;float4 footprints[12];};
+cbuffer Scene : register(b0,space3) {
+ float4 eyeNight, visual, fogColor, worldBounds, entranceLights[12];
+ float4x4 sunVP;
+ float4 footprints[12], viewForward, viewRight, viewUp, fluidOffset;
+};
 struct DefenseIn{float3 p:TEXCOORD0;float4 color:TEXCOORD1;float4 normalTime:TEXCOORD2;};
 struct DefenseOut{float4 p:SV_Position;float4 color:TEXCOORD0;float4 normalTime:TEXCOORD1;float3 world:TEXCOORD2;};
 DefenseOut defenseVS(DefenseIn i){
@@ -38,18 +42,49 @@ Texture2D<float> sunMap : register(t1,space2);SamplerComparisonState sunSampler 
 // SDL D3D12 expone buffers de almacenamiento como SRV RAW de 32 bits.
 ByteAddressBuffer actorMatrices : register(t0,space0);
 cbuffer ActorPose : register(b1,space1){float4x4 actorBind;float4x4 actorInverse;float4 actorPlacement;float4 actorTiming;uint4 actorOffsets;uint4 actorOffsets2;};
-Texture2D actorNormal : register(t2,space2);SamplerState actorNormalSampler : register(s2,space2);
-Texture2D actorMR : register(t3,space2);SamplerState actorMRSampler : register(s3,space2);
+Texture2D skyDay : register(t2,space2);SamplerState skyDaySampler : register(s2,space2);
+Texture2D skyNight : register(t3,space2);SamplerState skyNightSampler : register(s3,space2);
+// Actor: normal and metallic/roughness. Water: day and night environment.
+Texture2D detailA : register(t4,space2);SamplerState detailSamplerA : register(s4,space2);
+Texture2D detailB : register(t5,space2);SamplerState detailSamplerB : register(s5,space2);
 cbuffer ActorMaterial : register(b1,space3){float4 actorFactor;float4 actorSurface;float4 actorPbr;};
 struct FullOut {float4 p:SV_Position;float2 uv:TEXCOORD0;};
 FullOut screenVS(uint id:SV_VertexID){FullOut o;float2 p=float2((id<<1)&2,id&2);o.p=float4(p*float2(2,-2)+float2(-1,1),0,1);o.uv=p;return o;}
+// Both panoramas already include the latitude, exposure and atmosphere of
+// webgpu-native-sky.js. Sample level zero across the longitude seam.
+float2 panoramaUv(float3 dir){
+ return float2(atan2(dir.z,dir.x)*.15915494309+.5,acos(clamp(dir.y,-1,1))*.31830988618);
+}
+// Generate stars at fragment precision, as in the WebGPU sky. Baking them
+// into the HDR panorama blurs their sub-texel cores and changes cell hashes.
+float skyHash(float2 p){
+ float3 q=frac(p.xyx*float3(.1031,.1030,.0973));
+ q+=dot(q,q.yzx+19.19);
+ return frac((q.x+q.y)*q.z);
+}
+float starLayer(float2 p,float threshold){
+ float2 cell=floor(p);
+ float h=skyHash(cell);
+ [branch] if(h<threshold) return 0;
+ float2 shift=(float2(skyHash(cell+17.3),skyHash(cell+43.7))-.5)*.34;
+ float d=length((frac(p)-.5-shift)*float2(1,.82));
+ float strength=(h-threshold)/(1-threshold);
+ return (1-smoothstep(0,.16,d)+.45*(1-smoothstep(0,.36,d)))*strength*strength*strength;
+}
+float3 skyDirection(float3 dir){
+ float2 uv=panoramaUv(dir);
+ [branch] if(eyeNight.w<=0) return skyDay.SampleLevel(skyDaySampler,uv,0).rgb;
+ float stars=starLayer((uv+float2(.07,0))*float2(420,210),.9885)
+             +1.15*starLayer((uv*float2(1.07,1.21)+13.7)*float2(760,380),.9952);
+ float glow=.92+.08*sin(dot(uv,float2(1731,947))*6.28318530718);
+ float3 dark=saturate(skyNight.SampleLevel(skyNightSampler,uv,0).rgb+
+                      float3(.58,.70,1)*stars*(1-smoothstep(.58,.94,uv.y))*glow);
+ [branch] if(eyeNight.w>=1) return dark;
+ return lerp(skyDay.SampleLevel(skyDaySampler,uv,0).rgb,dark,eyeNight.w);
+}
 float3 skyColor(float2 uv){
- float y=saturate(1-uv.y),night=eyeNight.w;
- float3 day=lerp(fogColor.rgb,lerp(fogColor.rgb,float3(.28,.55,.72),.38),smoothstep(.15,.95,y));
- float3 dark=lerp(fogColor.rgb,float3(.035,.065,.12),smoothstep(.1,1,y));
- float3 c=lerp(day,dark,night);
- float cloud=pow(saturate(.5+.5*sin(uv.x*13+sin(uv.y*19)*.8+visual.x*.015)*sin(uv.x*24-uv.y*11)),5);
- return saturate(c+cloud*lerp(.07,.018,night));
+ float2 ndc=float2(2*uv.x-1,1-2*uv.y);
+ return skyDirection(normalize(viewForward.xyz+viewRight.xyz*ndc.x+viewUp.xyz*ndc.y));
 }
 float4 skyPS(FullOut i):SV_Target{return float4(skyColor(i.uv),1);}
 struct GroundIn{float3 p:TEXCOORD0;float3 n:TEXCOORD1;float2 uv:TEXCOORD2;float3 color:TEXCOORD3;float2 context:TEXCOORD4;};
@@ -154,7 +189,10 @@ float3 surfaceLight(float3 color,float3 normal,float3 world){
  return lit;
 }
 float3 lighting(float3 color,float3 normal,float3 world,float2 pixel){
- return lerp(surfaceLight(color,normal,world),skyColor(pixel/visual.zw),fogAmount(world));
+ float3 local=surfaceLight(color,normal,world);
+ float fog=fogAmount(world);
+ [branch] if(fog<=0) return local;
+ return lerp(local,skyColor(pixel/visual.zw),fog);
 }
 // Sombra suave en la tierra y las hojas que rodean al personaje.
 float actorShade(float2 p){
@@ -187,8 +225,8 @@ float4 propPS(Out i,bool front:SV_IsFrontFace):SV_Target{float4 c=map.Sample(smp
  return float4(saturate(lighting(c.rgb,i.normal*(front?1:-1),i.world,i.p.xy)),c.a);}
 float4 actorPS(ActorOut i,bool front:SV_IsFrontFace):SV_Target{
  float4 tex=map.Sample(smp,i.uv)*actorFactor*i.color;
- float3 sampled=actorNormal.Sample(actorNormalSampler,i.uv).xyz*2-1;
- float4 mr=actorMR.Sample(actorMRSampler,i.uv);
+ float3 sampled=detailA.Sample(detailSamplerA,i.uv).xyz*2-1;
+ float4 mr=detailB.Sample(detailSamplerB,i.uv);
  float3 dx=ddx(i.world),dy=ddy(i.world);float2 du=ddx(i.uv),dv=ddy(i.uv);
  if(actorSurface.x<.5&&!front)discard;
  if(actorSurface.z>.5&&actorSurface.z<1.5)clip(tex.a-actorSurface.w);
@@ -276,12 +314,117 @@ float4 actorPS(ActorOut i,bool front:SV_IsFrontFace):SV_Target{
  lit=lerp(lit,skyColor(i.p.xy/visual.zw),fogAmount(i.world));
  return float4(saturate(lit),actorSurface.z<1.5?1:tex.a);
 }
-float4 waterPS(Out i):SV_Target{
- float wave=sin(i.world.x*.18+i.world.z*.13-visual.x*.65)*.5+.5;
- float shimmer=pow(saturate(.5+.5*sin(i.world.x*.68-i.world.z*.36-visual.x*1.3)*sin(i.world.z*.42+visual.x*.37)),9);
- float3 c=lerp(float3(.08,.27,.29),float3(.23,.43,.38),wave*.5)+shimmer*float3(.18,.19,.14);
- return float4(saturate(lighting(c,float3(0,1,0),i.world,i.p.xy)),lerp(.88,1,fogAmount(i.world)));
+Texture2D waterBed : register(t6,space2);
+SamplerState bedSampler : register(s6,space2);
+float bankHash(float2 v){
+ return frac(sin(dot(v,float2(127.1,311.7)))*43758.5453);
 }
+float bankNoise(float2 p){
+ float2 cell=floor(p),r=frac(p),f=r*r*(3-2*r);
+ return lerp(lerp(bankHash(cell),bankHash(cell+float2(1,0)),f.x),
+             lerp(bankHash(cell+float2(0,1)),bankHash(cell+1),f.x),f.y);
+}
+float4 waterPS(Out i):SV_Target{
+ float t=visual.x*.65;
+ float night=saturate(eyeNight.w);
+ int biome=(int)floor(visual.y+.5);
+ float2 bedUV=((i.world.xz-worldBounds.xy)*2+.5)/((worldBounds.zw-worldBounds.xy)*2+1);
+ float3 bed=waterBed.SampleLevel(bedSampler,bedUV,0).rgb;
+ float height=fluidOffset.z+dot(bed.rg,float2(65280,255))*(fluidOffset.w/65535.);
+ float depth=max(0,i.world.y-height);
+ float3 result;
+ if(biome==3){
+  // Volcanic water in the WebGPU world is lava, with moving cellular crust.
+
+  float2 p=i.world.zx*float2(.22,.45)*(.55*4.0);
+  float2 flow0=p*.64+fluidOffset.xy+float2(-t*.018,t*.008);
+  float2 flow=flow0+float2(sin(flow0.y*.91+t*.034),sin(flow0.x*.72-t*.029))*(.19*.72);
+  float2 cell=floor(flow),q=frac(flow);
+  float first=10,second=10;
+  [unroll] for(int y=-1;y<=1;y++) [unroll] for(int x=-1;x<=1;x++){
+   float2 o=float2(x,y),site=cell+o;
+   float3 a=frac(float3(site.x+7.1,site.y+7.1,site.x+7.1)*float3(.1031,.1030,.0973));
+   a+=dot(a,a.yzx+19.19);
+   float hx=frac((a.x+a.y)*a.z);
+   float3 b=frac(float3(site.x+31.7,site.y+31.7,site.x+31.7)*float3(.1031,.1030,.0973));
+   b+=dot(b,b.yzx+19.19);
+   float hy=frac((b.x+b.y)*b.z);
+   float2 d=o+.18+float2(hx,hy)*.64-q;
+   float dist=dot(d,d);
+   second=min(second,max(first,dist));first=min(first,dist);
+  }
+  float gap=sqrt(second)-sqrt(first),aa=max(fwidth(gap),.008);
+  float edge=1-smoothstep(.07-aa,.22+aa,gap);
+  float core=1-smoothstep(.016-aa*.35,.055+aa*.35,gap);
+  float heat=.5+.5*sin(p.x*.38+p.y*.53-t*.08);
+  float3 paint=lerp(float3(66,29,22)/255.,float3(180,61,11)/255.,heat*.25+.40);
+  paint=lerp(paint,float3(237,92,24)/255.,edge*.90);
+  paint=lerp(paint,float3(255,226,132)/255.,core*.75);
+  paint=saturate(paint*(.96+.04*sin(t*.6+p.x*.21)));
+  float3 lit=pow(max(paint,0),2.2)*2.15;
+  float3 filmic=pow(saturate(lit*(lit*2.51+.03)/(lit*(lit*2.43+.59)+.14)),1./2.2);
+  float3 graded=filmic*float3(.99,1.03,1.07);
+  result=lerp(dot(graded,float3(.299,.587,.114)).xxx,graded,1.02);
+ }else{
+  // Same two travelling slopes, seed and spatial frequencies as webgpu-water-material.js.
+  float2 ripple=i.world.xz+fluidOffset.xy;
+  float2 slope=(map.Sample(smp,(ripple*1.05+float2(t*.12,t*.07))/32).rg*3-1.5)*.17
+              +(map.Sample(smp,(ripple*2.7+float2(-t*.16,t*.10))/32).rg*3-1.5)*.065;
+  float3 n=normalize(float3(slope.x,1,slope.y));
+  float3 view=normalize(eyeNight.xyz-i.world);
+  if(biome==4){
+   float calm=lerp(.25+.75*smoothstep(.12,.65,view.y),1,night);
+   n=normalize(float3(n.x*calm,n.y,n.z*calm));
+  }
+  float fresnel=.022+.978*pow(1-saturate(dot(n,view)),5);
+  float3 dir=normalize(reflect(-view,n));
+  float2 uv=panoramaUv(dir),dayUV=uv;
+  dayUV.y-=smoothstep(.10,.50,uv.y)*.025;
+  float3 dayLight=detailA.SampleLevel(detailSamplerA,dayUV,.7).rgb*4;
+  float3 nightLight=detailB.SampleLevel(detailSamplerB,uv,.7).rgb*4+float3(.025,.045,.10);
+  float3 reflected=lerp(dayLight,nightLight,night);
+  float3 base=biome==0?float3(98,121,103)/255.:
+              biome==1?float3(72,127,112)/255.:
+              biome==2?float3(135,154,66)/255.:
+              biome==4?float3(69,110,128)/255.:float3(.42,.52,.45);
+  base*=.72;
+  if(biome==2)base=lerp(base,float3(.16,.29,.22),smoothstep(.10,.85,depth));
+  float3 ambient=lerp(float3(.82,.90,.92),float3(.12,.22,.43)*1.55,night);
+  float visibility=sunVisibility(i.world,.8);
+  float3 lit=pow(max(base,0),2.2)*ambient*(visibility*.30+.70);
+  lit=lerp(lit,reflected*.75,clamp(fresnel*.78,.18,.75));
+  float3 l=normalize(float3(-.4,.8,.6)),halfway=normalize(view+l);
+  float nv=max(dot(n,view),.015),nl=max(dot(n,l),0),nh=max(dot(n,halfway),0);
+  const float rough=.22,a=rough*rough,a2=a*a,k=(rough+1)*(rough+1)*.125;
+  float den=nh*nh*(a2-1)+1,D=a2/max(den*den*3.14159265,.0001);
+  float G=nv/(nv*(1-k)+k)*nl/(nl*(1-k)+k);
+  float F=.04+.96*pow(1-saturate(dot(halfway,view)),5);
+  float spec=D*F*G/max(nv*nl*4,.001)*nl;
+  float diffuse=(1-F)*(.004/3.14159265)*nl;
+  float3 sunColor=lerp(float3(3.35,2.90,2.28),float3(.26,.40,.72)*1.55,night);
+  lit+=(spec+diffuse)*sunColor*visibility*.55;
+  float3 filmic=pow(saturate(lit*(lit*2.51+.03)/(lit*(lit*2.43+.59)+.14)),1./2.2);
+  float3 graded=filmic*float3(.99,1.03,1.07);
+  result=lerp(dot(graded,float3(.299,.587,.114)).xxx,graded,1.02);
+  if(biome==4){
+   float glint=smoothstep(.035,.081,slope.y+slope.x*.4);
+   float3 canyon=result*float3(.64,1.12,.99)+float3(.024,.048,.014)+float3(.27,.29,.24)*glint*visibility;
+   canyon=lerp(canyon,float3(.36,.69,.55),(1-smoothstep(.12,1,depth))*.70);
+   result=lerp(result,canyon,1-night);
+  }
+ }
+ float large=bankNoise(i.world.xz*.48),fine=bankNoise(i.world.xz*2.7);
+ float edge=lerp(.015,.19,large)+fine*.035;
+ float opacity=smoothstep(edge,edge+lerp(.075,.23,large),depth)*
+               smoothstep(large*.35+.04,large*.35+.48,bed.b*4);
+ if(biome==4){
+  edge=lerp(.015,.07,large)+fine*.02;
+  opacity=smoothstep(edge,edge+lerp(.24,.48,large),depth);
+ }
+ clip(opacity-.002);
+ return float4(saturate(lerp(result,skyColor(i.p.xy/visual.zw),fogAmount(i.world))),opacity);
+}
+
 struct ShadowIn{float4 placement:TEXCOORD0;float4 details:TEXCOORD1;};
 struct ShadowOut{float4 p:SV_Position;float2 uv:TEXCOORD0;};
 ShadowOut shadowVS(ShadowIn i,uint v:SV_VertexID){static const float2 a[6]={float2(-1,-1),float2(1,-1),float2(1,1),float2(-1,-1),float2(1,1),float2(-1,1)};

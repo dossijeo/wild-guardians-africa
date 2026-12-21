@@ -34,6 +34,11 @@ struct WorldFrame {
     float x = 0, y = 0, z = 0;  // camera focus
     float night = 0;
     std::vector<WorldChunk> chunks;
+    struct WaterBed {
+        int size = 0;
+        float low = 0, span = 0;
+        std::vector<uint8_t> pixels;
+    } bed;
     std::vector<WorldItem> items;
     float heightAt(float px, float pz) const;
 };

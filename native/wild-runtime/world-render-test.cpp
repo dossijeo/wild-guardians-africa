@@ -85,11 +85,11 @@ bool fail(const char *where, const std::string &detail = {}) {
     std::fprintf(stderr, "ERROR %s: %s\n", where, detail.empty() ? SDL_GetError() : detail.c_str());
     return false;
 }
-bool capture(Resources &r, const WorldCamera &camera, std::vector<uint8_t> &out) {
+bool capture(Resources &r, const WorldCamera &camera, std::vector<uint8_t> &out, float seconds = 0.f) {
     SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(r.gpu);
     if (!cmd)
         return fail("command buffer");
-    if (!r.renderer.prepare(cmd, camera, int(W), int(H), 0.f)) {
+    if (!r.renderer.prepare(cmd, camera, int(W), int(H), seconds)) {
         SDL_CancelGPUCommandBuffer(cmd);
         return fail("prepare mundo", r.renderer.error);
     }
@@ -159,6 +159,93 @@ size_t variation(const std::vector<uint8_t> &a) {
             ++n;
     }
     return n;
+}
+bool saveParityPng(const fs::path &folder, const std::string &name, std::vector<uint8_t> &pixels) {
+    const auto file = folder / name;
+    if (fs::exists(file))
+        return fail("captura ya existe", file.u8string());
+    SDL_Surface *surface = SDL_CreateSurfaceFrom(W, H, SDL_PIXELFORMAT_RGBA32, pixels.data(), W * 4);
+    if (!surface)
+        return fail("crear imagen");
+    const bool ok = SDL_SavePNG(surface, file.u8string().c_str());
+    SDL_DestroySurface(surface);
+    return ok || fail("guardar PNG");
+}
+bool checkSky(Resources &r, WorldCamera camera, const char *directory) {
+    // Keep every mesh beyond the far plane. A screen-space gradient must fail
+    // the rotation check even when geometry would otherwise cover the horizon.
+    camera.y += 1000;
+    camera.pitch = .12f;
+    camera.yaw = .5f;
+    std::vector<uint8_t> day, night, turned, translated;
+    if (!r.renderer.update({}, 0.f) || !capture(r, camera, day) || !r.renderer.update({}, 1.f) ||
+        !capture(r, camera, night))
+        return false;
+    camera.yaw = .85f;
+    if (!r.renderer.update({}, 0.f) || !capture(r, camera, turned))
+        return false;
+    camera.x += 8;
+    if (!capture(r, camera, translated))
+        return false;
+    const auto lighting = changed(day, night), rotation = changed(day, turned),
+               shift = changed(turned, translated);
+    std::printf("sky: day/night=%zu yaw=%zu translation=%zu\n", lighting, rotation, shift);
+    if (lighting < W * H / 2 || rotation < W * H / 100 || shift > 10)
+        return fail("sky direction, lighting or translation");
+    if (!directory)
+        return true;
+    const auto dir = fs::u8path(directory);
+    return saveParityPng(dir, "sky-day.png", day) && saveParityPng(dir, "sky-night.png", night) &&
+           saveParityPng(dir, "sky-yaw.png", turned);
+}
+
+bool checkWater(Resources &r, const WorldFrame &frame, const char *directory) {
+    const std::string stem = "biome" + std::to_string(frame.biome);
+    // The central 64x64 region in these two fixed starts is open water/lava.
+    const bool animated = frame.biome == 3 || frame.biome == 4;
+    if (!animated && !directory)
+        return true;
+    WorldCamera camera;
+    float best = -1;
+    for (const auto &chunk : frame.chunks) {
+        const auto &v = chunk.water;
+        for (size_t i = 0; i + 8 < v.size(); i += 9) {
+            const float x = (v[i] + v[i + 3] + v[i + 6]) / 3, y = (v[i + 1] + v[i + 4] + v[i + 7]) / 3,
+                        z = (v[i + 2] + v[i + 5] + v[i + 8]) / 3;
+            const float depth = y - frame.heightAt(x, z);
+            const float score = std::min(depth, 2.f) - .01f * std::hypot(x - frame.x, z - frame.z);
+            if (depth > 0 && score > best) {
+                best = score;
+                camera = {x, y, z, .5f, .8f, 14.f};
+            }
+        }
+    }
+    if (best == -1) {
+        std::printf("%s: no visible fluid sample\n", stem.c_str());
+        return !animated;
+    }
+    std::vector<uint8_t> first, later;
+    if (!r.renderer.update({}, 0.f) || !capture(r, camera, first) || !capture(r, camera, later, 3.f))
+        return false;
+    int motion = 0;
+    for (int y = H / 2 - 32; y < H / 2 + 32; ++y)
+        for (int x = W / 2 - 32; x < W / 2 + 32; ++x) {
+            const auto id = 4 * (y * W + x);
+            for (int channel = 0; channel < 3; ++channel) {
+                if (std::abs(int(first[id + channel]) - int(later[id + channel])) >= 4) {
+                    ++motion;
+                    break;
+                }
+            }
+        }
+    std::printf("%s: fluid center changed=%d\n", stem.c_str(), motion);
+    if (animated && motion < 64)
+        return fail("static water or lava");
+    if (!directory)
+        return true;
+    const auto folder = fs::u8path(directory);
+    return saveParityPng(folder, stem + "-fluid.png", first) &&
+           saveParityPng(folder, stem + "-fluid3.png", later);
 }
 } // namespace
 int main() {
@@ -316,6 +403,46 @@ int main() {
                 std::fprintf(stderr, "ERROR bioma %d: imagen uniforme o cambio insuficiente\n", biome);
                 return 1;
             }
+            // Opt-in captures: same time, focus, pose and resources for both
+            // lighting states. A yaw variant supplies a diagnostic comparison.
+            const char *raw = SDL_getenv("WG_WORLD_PARITY_DIR");
+            if (biome == 0 && !checkSky(r, camera, raw))
+                return 1;
+            if (raw) {
+                const fs::path folder = fs::u8path(raw);
+                if (!fs::is_directory(folder)) {
+                    fail("directorio QA inexistente", folder.u8string());
+                    return 1;
+                }
+                WorldCamera horizon = camera;
+                horizon.yaw = .5f;
+                horizon.pitch = .12f;
+                if (biome == 4) {
+                    // Above the canyon rim instead of inside the cliff.
+                    horizon.pitch = .64f;
+                }
+                std::vector<uint8_t> day, night, turn;
+                if (!r.renderer.update({}, 0.f) || !capture(r, horizon, day)) {
+                    fail("captura día", r.renderer.error);
+                    return 1;
+                }
+                if (!r.renderer.update({}, 1.f) || !capture(r, horizon, night)) {
+                    fail("captura noche", r.renderer.error);
+                    return 1;
+                }
+                horizon.yaw += .35f;
+                if (!r.renderer.update({}, 0.f) || !capture(r, horizon, turn)) {
+                    fail("captura giro", r.renderer.error);
+                    return 1;
+                }
+                const std::string stem = "biome" + std::to_string(biome);
+                if (!saveParityPng(folder, stem + "-day.png", day) ||
+                    !saveParityPng(folder, stem + "-night.png", night) ||
+                    !saveParityPng(folder, stem + "-yaw.png", turn))
+                    return 1;
+            }
+            if (!checkWater(r, frame, raw))
+                return 1;
             previous = std::move(first);
             if (!SDL_WaitForGPUIdle(r.gpu)) {
                 fail("idle antes de cerrar");

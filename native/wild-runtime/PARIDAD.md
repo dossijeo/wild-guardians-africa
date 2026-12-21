@@ -64,9 +64,17 @@ El pergamino y las ocho piezas del marco proceden de `src/ui/native-hud.js`. Las
 
 Al revisar Cultivar, comprobar que el orden por precio conserva la identidad de cada semilla y que al reabrir el panel Tab empieza en Mijo. En contratación, verificar el coste, la visibilidad de los controles y la conservación del equipo tras un rechazo. En Magias, comparar el bloqueo inicial con los segundos de recarga del escudo tras usarlo. El control de geometría cubre 1280 × 720, 740 × 360, 390 × 844, 360 × 640 y 320 × 320. Revisar también las imágenes en el ejecutable.
 
+## Cielo, agua y lava del mundo
+
+Las referencias de Beta 3 son `webgpu-native-sky.js`, `webgpu-water-material.js`, `webgpu-water-bed.js` y `webgpu-lava-material.js` en `src/rendering`. El conversor comprueba los dos HDR del catálogo. Prepara una textura por panorama y los mapas de entorno y pendiente con los generadores web. El shader calcula el campo de estrellas y mezcla los panoramas con la transición del reloj de la partida. El lecho se muestrea cada medio metro sobre una cuadrícula común a los sectores residentes.
+
+Para repetir la comparación, define `WG_WORLD_PARITY_DIR` con la ruta de un directorio vacío y ejecuta `wild-world-render-test`. Conserva las imágenes a 640 × 360. Compara los seis poblados de día, de noche y después del giro. En las vistas de agua y lava revisa el cambio entre 0 y 3 segundos con encuadre fijo. Comprueba en particular que el río del Gran Cañón no cambia bruscamente de profundidad al cruzar el límite de un sector. La muestra de Desierto puede carecer de agua.
+
+El control de cielo sitúa la geometría fuera del plano lejano. Compara una cámara de 40° verticales y elevación de 0,12 radianes en tres vistas. Usa un giro de 0,5 radianes de día y de noche, y de 0,85 de día. El control exige cambios al rotar y estabilidad al trasladar la cámara. En la web, usa `createWebGpuNativeSky` y la salida lineal del mundo. El filtrado de los panoramas ya procesados y el suavizado de píxeles de la versión nativa pueden afectar a las luces pequeñas.
+
 ## Diferencias que siguen abiertas
 
-- El paisaje cubre 25 sectores fijos. Los objetos usan su albedo original sin el conjunto completo de materiales cercanos. El agua, el cielo y las sombras requieren comparación visual. Faltan la animación de puertas y daños, las transiciones de cultivo del mundo y los restos de centros derribados. Se conservan las huellas parcialmente superpuestas de dos pares de edificios del poblado etíope en cinco biomas.
+- El paisaje cubre 25 sectores fijos. Los objetos usan su albedo original sin el conjunto completo de materiales cercanos. Quedan los reflejos en espacio de pantalla, el sedimento regional y el contraste de iluminación y sombras de la escena completa. Faltan la animación de puertas y daños, las transiciones de cultivo del mundo y los restos de centros derribados. Se conservan las huellas parcialmente superpuestas de dos pares de edificios del poblado etíope en cinco biomas.
 - Las murallas usan segmentos rectos definidos por dos puntos. La previsión del trazo no calcula obstáculos ni precio final. El apuntado por proyección no distingue todas las oclusiones. Tras lanzar el escudo, el ataque requiere que avance el reloj para confirmar la nueva ruta.
 - El guardián usa los gestos esqueléticos del GLB, sin mezcla facial, vórtice completo ni ritual de bendición. Sin origen confirmado, el lanzamiento se presenta junto al objetivo. Los pulsos, partículas, sonidos y sombras siguen siendo aproximaciones. El cliente carga las voces de efecto bajo demanda y mezcla hasta cuatro a la vez.
 - Faltan el tutorial, el flujo completo de eventos y el control de una campaña larga. No se reanuda una caída con física activa.

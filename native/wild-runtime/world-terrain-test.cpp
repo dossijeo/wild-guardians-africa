@@ -59,6 +59,30 @@ int main() {
             check(it->props.size() == size_t(expected[biome].props) &&
                       it->water.size() == size_t(expected[biome].water),
                   "WASM prop/water counts differ");
+            const auto &bed = frame.bed;
+            bool wet = false;
+            for (const auto &chunk : frame.chunks) {
+                if (chunk.water.empty())
+                    continue;
+                wet = true;
+                check(bed.size == 481 && bed.pixels.size() == 481 * 481 * 4, "Missing water bed");
+                // Endpoints and the center must align with the absolute terrain lattice.
+                for (int iz : {0, 24, 48})
+                    for (int ix : {0, 24, 48}) {
+                        int x = chunk.cx * 48 - 24 + ix, z = chunk.cz * 48 - 24 + iz;
+                        size_t pixel = size_t((2 * z + 240) * bed.size + 2 * x + 240) * 4;
+                        check(bed.pixels.at(pixel + 3) == 255, "Water bed hole at chunk edge");
+                        float height =
+                            bed.low + (256 * bed.pixels[pixel] + bed.pixels[pixel + 1]) * bed.span / 65535.f;
+                        if (biome == 2)
+                            check(height <= 3.341f, "Wetland bed above surface");
+                        else
+                            check(std::abs(height - chunk.heights.at(iz * 49 + ix)) <
+                                      bed.span / 65535.f + .001f,
+                                  "Bed diverged from terrain");
+                    }
+            }
+            check(wet == !bed.pixels.empty(), "Unexpected water texture");
             const std::array<int, 5> sample = {0, 25, 1200, 2375, 2400};
             for (size_t i = 0; i < sample.size(); i++)
                 check(std::abs(it->heights.at(sample[i]) - expected[biome].heights[i]) < .0002f,

@@ -42,6 +42,7 @@ Matrix multiply(const Matrix &a, const Matrix &b) {
                 c.x[x * 4 + y] += a.x[k * 4 + y] * b.x[x * 4 + k];
     return c;
 }
+constexpr float worldHalfFov = 20.f * 3.14159265f / 180.f;
 Matrix cameraMatrix(const WorldCamera &c, float aspect, V3 &eye, V3 &forward) {
     float pitch = std::clamp(c.pitch, .08f, 1.48f), distance = std::clamp(c.distance, 2.f, 300.f);
     V3 target{c.x, c.y, c.z};
@@ -64,7 +65,7 @@ Matrix cameraMatrix(const WorldCamera &c, float aspect, V3 &eye, V3 &forward) {
     v.x[14] = -dot(forward, eye);
     v.x[15] = 1;
     Matrix p;
-    const float nearZ = .1f, farZ = 450.f, k = 1 / std::tan(20.f * 3.14159265f / 180.f);
+    const float nearZ = .1f, farZ = 450.f, k = 1 / std::tan(worldHalfFov);
     p.x[0] = k / aspect;
     p.x[5] = k;
     p.x[10] = farZ / (farZ - nearZ);
@@ -157,6 +158,7 @@ struct Texture {
     Uint32 w = 0, h = 0, levels = 1;
     std::vector<uint8_t> pixels;
     SDL_GPUTexture *gpu = nullptr;
+    bool panorama = false;
 };
 struct Batch {
     size_t mesh = 0;
@@ -352,6 +354,12 @@ struct WorldRenderer::Impl {
                   *terrainIndices = nullptr, *waterVertices = nullptr, *instances = nullptr;
     SDL_GPUTransferBuffer *instanceTransfer = nullptr;
     SDL_GPUSampler *clampSampler = nullptr, *repeatSampler = nullptr, *sunSampler = nullptr;
+    SDL_GPUSampler *skySampler = nullptr;
+    size_t daySky = 0, nightSky = 0;
+    size_t dayEnvironment = 0, nightEnvironment = 0, slopeTexture = 0;
+    uint32_t waterSeed = 42;
+    size_t bedTexture = 0;
+    float bedLow = 0, bedSpan = 0;
     SDL_GPUGraphicsPipeline *sky = nullptr, *terrain = nullptr, *props = nullptr, *water = nullptr,
                             *sunPipeline = nullptr, *shadows = nullptr, *screen = nullptr;
     std::vector<Mesh> meshes;
@@ -430,6 +438,40 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame) {
     if (ground == byName.end())
         return SDL_SetError("Falta textura de suelo del bioma");
     groundTexture = meshes[ground->second].texture;
+    const auto loadTexture = [&](const char *name, size_t &id, Uint32 width, Uint32 height,
+                                 bool panorama = false) {
+        Texture t;
+        t.w = width;
+        t.h = height;
+        t.panorama = panorama;
+        const size_t bytes = size_t(t.w) * t.h * 4;
+        if (!readBytes(dir / "world" / name, t.pixels, bytes) || t.pixels.size() != bytes)
+            return SDL_SetError("Invalid world texture: %s", name);
+        id = textures.size();
+        textures.push_back(std::move(t));
+        return true;
+    };
+    if (!loadTexture("sky-day.rgba", daySky, 2048, 1024, true) ||
+        !loadTexture("sky-night.rgba", nightSky, 2048, 1024, true))
+        return false;
+    waterSeed = frame.seed ? frame.seed : 42;
+    if (!waterData.empty()) {
+        const auto &bed = frame.bed;
+        if (bed.size < 2 || bed.size > 4096 || size_t(bed.size) * bed.size * 4 != bed.pixels.size() ||
+            !finite(bed.low) || !finite(bed.span) || bed.span <= 0)
+            return SDL_SetError("Invalid water bed");
+        bedTexture = textures.size();
+        bedLow = bed.low;
+        bedSpan = bed.span;
+        Texture t;
+        t.w = t.h = Uint32(bed.size);
+        t.pixels = bed.pixels;
+        textures.push_back(std::move(t));
+    }
+    if (!waterData.empty() && (!loadTexture("environment-day.rgba", dayEnvironment, 256, 128) ||
+                               !loadTexture("environment-night.rgba", nightEnvironment, 256, 128) ||
+                               !loadTexture("water-slope.rgba", slopeTexture, 256, 256)))
+        return false;
     if (!byName.count("tuft") || !byName.count("verge"))
         return SDL_SetError("Missing village vegetation");
     meadow.meshes[0] = ground->second;
@@ -551,10 +593,14 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame) {
     for (auto &t : textures) {
         SDL_GPUTextureCreateInfo c{};
         c.type = SDL_GPU_TEXTURETYPE_2D;
-        c.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
-        c.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER | SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
-        for (Uint32 size = std::max(t.w, t.h); size > 1; size >>= 1)
-            ++t.levels;
+        c.format =
+            t.panorama ? SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+        c.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+        if (!t.panorama) {
+            c.usage |= SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
+            for (Uint32 size = std::max(t.w, t.h); size > 1; size >>= 1)
+                ++t.levels;
+        }
         c.width = t.w;
         c.height = t.h;
         c.layer_count_or_depth = 1;
@@ -676,12 +722,12 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame) {
 
 bool WorldRenderer::Impl::pipelines() {
     SDL_GPUShader *fullVS = compile(gpu, "screenVS", "vs_5_1", SDL_GPU_SHADERSTAGE_VERTEX, 0, 0),
-                  *skyPS = compile(gpu, "skyPS", "ps_5_1", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 0),
+                  *skyPS = compile(gpu, "skyPS", "ps_5_1", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4),
                   *terrainVS = compile(gpu, "terrainVS", "vs_5_1", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0),
-                  *terrainPS = compile(gpu, "terrainPS", "ps_5_1", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 2),
+                  *terrainPS = compile(gpu, "terrainPS", "ps_5_1", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4),
                   *propVS = compile(gpu, "propVS", "vs_5_1", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0),
-                  *propPS = compile(gpu, "propPS", "ps_5_1", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 2),
-                  *waterPS = compile(gpu, "waterPS", "ps_5_1", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 2),
+                  *propPS = compile(gpu, "propPS", "ps_5_1", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4),
+                  *waterPS = compile(gpu, "waterPS", "ps_5_1", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 7),
                   *sunPS = compile(gpu, "sunPS", "ps_5_1", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 1),
                   *shadowVS = compile(gpu, "shadowVS", "vs_5_1", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0),
                   *shadowPS = compile(gpu, "shadowPS", "ps_5_1", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0),
@@ -725,6 +771,7 @@ bool WorldRenderer::Impl::pipelines() {
         out.blend_state.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
         out.blend_state.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
         out.blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
+        p.depth_stencil_state.enable_depth_write = false;
         p.fragment_shader = waterPS;
         water = SDL_CreateGPUGraphicsPipeline(gpu, &p);
         SDL_GPUVertexBufferDescription sv{};
@@ -799,6 +846,8 @@ bool WorldRenderer::Impl::pipelines() {
     s.max_lod = 16;
     s.address_mode_u = s.address_mode_v = s.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
     clampSampler = SDL_CreateGPUSampler(gpu, &s);
+    s.address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_REPEAT;
+    skySampler = SDL_CreateGPUSampler(gpu, &s);
     s.address_mode_u = s.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_REPEAT;
     repeatSampler = SDL_CreateGPUSampler(gpu, &s);
     s.address_mode_u = s.address_mode_v = s.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
@@ -808,7 +857,7 @@ bool WorldRenderer::Impl::pipelines() {
     s.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST;
     s.max_lod = 0;
     sunSampler = SDL_CreateGPUSampler(gpu, &s);
-    return clampSampler && repeatSampler && sunSampler;
+    return clampSampler && repeatSampler && sunSampler && skySampler;
 }
 
 bool WorldRenderer::Impl::resize(Uint32 w, Uint32 h) {
@@ -915,6 +964,8 @@ void WorldRenderer::Impl::destroy() {
         SDL_ReleaseGPUSampler(gpu, clampSampler);
     if (repeatSampler)
         SDL_ReleaseGPUSampler(gpu, repeatSampler);
+    if (skySampler)
+        SDL_ReleaseGPUSampler(gpu, skySampler);
     if (sunSampler)
         SDL_ReleaseGPUSampler(gpu, sunSampler);
     if (sky)
@@ -1174,7 +1225,7 @@ bool WorldRenderer::Impl::actorPipelines() {
     if (actorOpaque && actorBlend)
         return true;
     SDL_GPUShader *vs = compile(gpu, "actorVS", "vs_5_1", SDL_GPU_SHADERSTAGE_VERTEX, 2, 0, 1);
-    SDL_GPUShader *ps = compile(gpu, "actorPS", "ps_5_1", SDL_GPU_SHADERSTAGE_FRAGMENT, 2, 4);
+    SDL_GPUShader *ps = compile(gpu, "actorPS", "ps_5_1", SDL_GPU_SHADERSTAGE_FRAGMENT, 2, 6);
     if (!vs || !ps) {
         if (vs)
             SDL_ReleaseGPUShader(gpu, vs);
@@ -1676,9 +1727,11 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
                 SDL_GPUTextureSamplerBinding textures[] = {
                     {asset.images[size_t(mat.albedo)].srgb, clampSampler},
                     {sunDepth, sunSampler},
+                    {this->textures[daySky].gpu, skySampler},
+                    {this->textures[nightSky].gpu, skySampler},
                     {asset.images[size_t(mat.normal)].linear, clampSampler},
                     {asset.images[size_t(mat.metallicRoughness)].linear, clampSampler}};
-                SDL_BindGPUFragmentSamplers(pass, 0, textures, 4);
+                SDL_BindGPUFragmentSamplers(pass, 0, textures, 6);
                 SDL_DrawGPUIndexedPrimitives(pass, mesh.indices, 1, 0, 0, 0);
             }
         }
@@ -1814,7 +1867,22 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
                                   {.57f, .55f, .53f}, {.75f, .64f, .52f}, {.81f, .73f, .61f}};
     struct Scene {
         float eyeNight[4], visual[4], fog[4], bounds[4], lamps[48], sunVP[16], footprints[12][4];
+        float viewForward[4], viewRight[4], viewUp[4], fluidOffset[4];
     } scene{};
+    const V3 right = unit(cross(forward, {0, 1, 0})), up = cross(right, forward);
+    auto axis = [](float *dst, V3 v, float scale) {
+        dst[0] = v.x * scale;
+        dst[1] = v.y * scale;
+        dst[2] = v.z * scale;
+    };
+    axis(scene.viewForward, forward, 1);
+    axis(scene.viewRight, right, std::tan(worldHalfFov) * float(w) / h);
+    axis(scene.viewUp, up, std::tan(worldHalfFov));
+    // world-atmosphere.js waterSeed, before conversion to float.
+    scene.fluidOffset[0] = (p.waterSeed % 1031u) * .031f;
+    scene.fluidOffset[1] = ((p.waterSeed >> 12) % 937u) * .037f;
+    scene.fluidOffset[2] = p.bedLow;
+    scene.fluidOffset[3] = p.bedSpan;
     // Los contactos de actores están al final de la lista, antes de la pradera.
     // Limitar las sombras sobre hojas para acotar el coste en oleadas grandes.
     const size_t actorCount = contacts - contactStart;
@@ -1842,23 +1910,19 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
     }
     SDL_PushGPUFragmentUniformData(cmd, 0, &scene, sizeof(scene));
     SDL_BindGPUGraphicsPipeline(pass, p.sky);
+    SDL_GPUTextureSamplerBinding ground[] = {{p.textures[p.groundTexture].gpu, p.repeatSampler},
+                                             {p.sunDepth, p.sunSampler},
+                                             {p.textures[p.daySky].gpu, p.skySampler},
+                                             {p.textures[p.nightSky].gpu, p.skySampler}};
+    SDL_BindGPUFragmentSamplers(pass, 0, ground, 4);
     SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
     SDL_PushGPUVertexUniformData(cmd, 0, &vp, sizeof(vp));
     SDL_BindGPUGraphicsPipeline(pass, p.terrain);
     SDL_GPUBufferBinding terrainV{p.terrainVertices, 0}, terrainI{p.terrainIndices, 0};
     SDL_BindGPUVertexBuffers(pass, 0, &terrainV, 1);
     SDL_BindGPUIndexBuffer(pass, &terrainI, SDL_GPU_INDEXELEMENTSIZE_32BIT);
-    SDL_GPUTextureSamplerBinding ground[] = {{p.textures[p.groundTexture].gpu, p.repeatSampler},
-                                             {p.sunDepth, p.sunSampler}};
-    SDL_BindGPUFragmentSamplers(pass, 0, ground, 2);
+    SDL_BindGPUFragmentSamplers(pass, 0, ground, 4);
     SDL_DrawGPUIndexedPrimitives(pass, p.terrainIndexCount, 1, 0, 0, 0);
-    if (p.waterCount) {
-        SDL_BindGPUGraphicsPipeline(pass, p.water);
-        SDL_BindGPUFragmentSamplers(pass, 0, ground, 2);
-        SDL_GPUBufferBinding waterV{p.waterVertices, 0};
-        SDL_BindGPUVertexBuffers(pass, 0, &waterV, 1);
-        SDL_DrawGPUPrimitives(pass, p.waterCount, 1, 0, 0);
-    }
     if (p.visibleCount) {
         SDL_BindGPUGraphicsPipeline(pass, p.shadows);
         SDL_GPUBufferBinding all{p.instances, 0};
@@ -1873,14 +1937,31 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
             SDL_GPUBufferBinding index{p.indices, m.ioffset};
             SDL_GPUTextureSamplerBinding tex[] = {
                 {p.textures[m.texture].gpu, m.texture == p.groundTexture ? p.repeatSampler : p.clampSampler},
-                {p.sunDepth, p.sunSampler}};
+                ground[1],
+                ground[2],
+                ground[3]};
             SDL_BindGPUVertexBuffers(pass, 0, bindings, 2);
             SDL_BindGPUIndexBuffer(pass, &index, SDL_GPU_INDEXELEMENTSIZE_32BIT);
-            SDL_BindGPUFragmentSamplers(pass, 0, tex, 2);
+            SDL_BindGPUFragmentSamplers(pass, 0, tex, 4);
             SDL_DrawGPUIndexedPrimitives(pass, m.icount, batch.count, 0, 0, 0);
         }
     }
     p.drawActors(cmd, pass);
+    // Composite the shore over the opaque scene without hiding submerged geometry.
+    if (p.waterCount) {
+        SDL_BindGPUGraphicsPipeline(pass, p.water);
+        SDL_GPUTextureSamplerBinding water[] = {{p.textures[p.slopeTexture].gpu, p.repeatSampler},
+                                                ground[1],
+                                                ground[2],
+                                                ground[3],
+                                                {p.textures[p.dayEnvironment].gpu, p.skySampler},
+                                                {p.textures[p.nightEnvironment].gpu, p.skySampler},
+                                                {p.textures[p.bedTexture].gpu, p.clampSampler}};
+        SDL_BindGPUFragmentSamplers(pass, 0, water, 7);
+        SDL_GPUBufferBinding waterV{p.waterVertices, 0};
+        SDL_BindGPUVertexBuffers(pass, 0, &waterV, 1);
+        SDL_DrawGPUPrimitives(pass, p.waterCount, 1, 0, 0);
+    }
     if (p.defenseCount) {
         SDL_BindGPUGraphicsPipeline(pass, p.defensePipeline);
         SDL_PushGPUVertexUniformData(cmd, 0, &vp, sizeof(vp));

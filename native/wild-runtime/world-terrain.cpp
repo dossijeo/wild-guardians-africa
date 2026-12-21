@@ -27,6 +27,8 @@ float *spatial_colors_ptr();
 unsigned char *spatial_ground_mask_ptr();
 float *spatial_water_triangles_ptr();
 int spatial_water_vertex_count();
+float spatial_water_shore_anywhere(float, float);
+float spatial_wetland_mask_resident(float, float);
 void *spatial_props_ptr();
 int spatial_prop_count();
 int32_t *spatial_removed_prop_restore_ptr(int);
@@ -308,6 +310,58 @@ float WorldFrame::heightAt(float px, float pz) const {
                               : h[b] * (1 - fz) + h[d] * (1 - fx) + h[c] * (fx + fz - 1));
 }
 
+// One continuous field for the resident square. Long water triangles span
+// banks and deep channels, so their corner heights cannot describe the bed.
+// The RG height and B shore encoding follows webgpu-water-bed.js.
+static void prepareWaterBed(WorldFrame &frame, int cx, int cz, int radius) {
+    if (std::none_of(frame.chunks.begin(), frame.chunks.end(),
+                     [](const WorldChunk &c) { return !c.water.empty(); }))
+        return;
+    auto &bed = frame.bed;
+    const int extent = side * (2 * radius + 1);
+    bed.size = extent * 2 + 1;
+    bed.pixels.resize(size_t(bed.size) * bed.size * 4);
+    float low = 0, high = 4;
+    for (const auto &chunk : frame.chunks) {
+        const auto range = std::minmax_element(chunk.heights.begin(), chunk.heights.end());
+        low = std::min(low, *range.first);
+        high = std::max(high, *range.second);
+    }
+    bed.low = low;
+    bed.span = high - low;
+    const float minX = float(cx * side - extent / 2), minZ = float(cz * side - extent / 2);
+    const float maxX = std::nextafter(minX + extent, minX), maxZ = std::nextafter(minZ + extent, minZ);
+    for (const auto &chunk : frame.chunks) {
+        if (chunk.water.empty())
+            continue;
+        const int left = (chunk.cx - cx + radius) * side * 2, top = (chunk.cz - cz + radius) * side * 2;
+        for (int j = top; j <= top + side * 2; ++j) {
+            const float z = std::min(minZ + j * .5f, maxZ);
+            for (int i = left; i <= left + side * 2; ++i) {
+                const float x = std::min(minX + i * .5f, maxX);
+                float height, shore;
+                if (frame.biome == 2) {
+                    // Same wetland profile as spatial-prepared-water.inc.
+                    const float mask = spatial_wetland_mask_resident(x, z);
+                    require(std::isfinite(mask), "Missing wetland mask");
+                    height = 3.34f - 3.f * std::max(0.f, mask - .61f);
+                    shore = std::abs(mask - .61f) * 52.f;
+                } else {
+                    height = frame.heightAt(x, z);
+                    shore = spatial_water_shore_anywhere(x, z);
+                }
+                require(std::isfinite(height) && std::isfinite(shore), "Missing water bed");
+                const auto value = std::lround(65535.f * std::clamp((height - low) / bed.span, 0.f, 1.f));
+                const size_t p = (size_t(j) * bed.size + i) * 4;
+                bed.pixels[p] = uint8_t(value >> 8);
+                bed.pixels[p + 1] = uint8_t(value);
+                bed.pixels[p + 2] = uint8_t(std::lround(255.f * std::clamp(shore / 4.f, 0.f, 1.f)));
+                bed.pixels[p + 3] = 255;
+            }
+        }
+    }
+}
+
 WorldFrame generateWorld(const Campaign &game) {
     std::lock_guard<std::mutex> lock(generatorMutex);
     require(game.biome >= 0 && game.biome < 6, "Unsupported biome index");
@@ -348,15 +402,17 @@ WorldFrame generateWorld(const Campaign &game) {
     frame.culture = game.culture;
     frame.x = float(x);
     frame.z = float(z);
-    frame.chunks.reserve(25);
-    for (int dz = -2; dz <= 2; dz++)
-        for (int dx = -2; dx <= 2; dx++) {
+    constexpr int radius = 2;
+    frame.chunks.reserve((2 * radius + 1) * (2 * radius + 1));
+    for (int dz = -radius; dz <= radius; dz++)
+        for (int dx = -radius; dx <= radius; dx++) {
             const int ax = cx + dx, az = cz + dz;
             if (dx || dz)
                 require(spatial_add_chunk(ax, az) > 0, "Native chunk generation failed");
             require(spatial_select_chunk(ax, az) > 0, "Native chunk selection failed");
             frame.chunks.push_back(readChunk(ax, az));
         }
+    prepareWaterBed(frame, cx, cz, radius);
     frame.y = frame.heightAt(frame.x, frame.z);
     require(std::isfinite(frame.y), "Missing focus height");
     return frame;
