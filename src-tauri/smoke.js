@@ -18,6 +18,25 @@
   let finished = false;
   let worldStartedAt = null;
   let worldReadyAt = null;
+  // Independent probe after menu failure. Never request a device or change readiness.
+  async function probeMenuAdapter() {
+    let timer;
+    try {
+      if (!navigator.gpu) return {status: 'no-api'};
+      const adapter = await Promise.race([
+        navigator.gpu.requestAdapter(),
+        new Promise(resolve => {timer = setTimeout(() => resolve(undefined), 3000);})
+      ]);
+      if (adapter === undefined) return {status: 'timeout'};
+      if (!adapter) return {status: 'no-adapter'};
+      const {vendor, architecture, isFallbackAdapter} = adapter.info ?? {};
+      return {status: 'available', vendor, architecture, isFallbackAdapter};
+    } catch (failure) {
+      return {status: 'error', message: String(failure).slice(0, 200)};
+    } finally {
+      clearTimeout(timer);
+    }
+  }
   async function finish(error) {
     if (finished) return;
     finished = true;
@@ -50,6 +69,9 @@
       // preflight errors intact and leave ordinary timing runs unchanged.
       if (!error && (!visual || !visual.frames?.length)) report.errors.push('Requested loading visual evidence is missing');
       report.checks.loadingVisualRunScope = 'Opt-in PNG readback/encoding overhead; not a loading-time or GPU benchmark. Frames are existing diorama canvas, not a composited HUD screenshot.';
+    }
+    if (error && worldStartedAt === null && report.errors.some(message => /WebGPU unavailable|Menu timeout home/.test(message))) {
+      report.checks.menuAdapterProbe = await probeMenuAdapter();
     }
     report.ok = !error && report.errors.length === 0;
     await window.__TAURI_INTERNALS__.invoke('desktop_smoke_report', {report});

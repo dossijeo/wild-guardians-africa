@@ -49,22 +49,42 @@ test('desktop captures the visible Draw layer rather than its input surface or a
  assert.equal((await run([])).worldPng,'input');
 });
 
-async function failedPreflight({query, focused = true, visualRequested=false, visual=null, worldTimeout} = {}) {
+async function failedPreflight({query, focused = true, visualRequested=false, visual=null, worldTimeout, gpu, failure='Original preflight failure'} = {}) {
   let report;
   const context = {
     window: {__desktopSmokeWorldTimeoutMs:worldTimeout,__desktopSmokeVisualCapture:visualRequested,__wildGuardiansLoadingVisualQa:visual,__TAURI_INTERNALS__: {invoke: async (command, args) => {
       assert.equal(command, 'desktop_smoke_report'); report = args.report;
     }}},
     location: {origin: 'http://tauri.localhost', href: 'http://tauri.localhost/'},
-    navigator: {userAgent: 'test'}, isSecureContext: true, URL,
+    navigator: {userAgent: 'test', gpu}, isSecureContext: true, URL,
     console: {error() {}}, addEventListener() {},
-    setTimeout: () => 1, clearTimeout() {}, performance: {now: () => 1234},
+    setTimeout: (callback,ms) => ms===3000 ? setImmediate(callback) : null,
+    clearTimeout: clearImmediate, performance: {now: () => 1234},
     document: {querySelector: query ?? (() => null), visibilityState: 'visible', hasFocus: () => focused},
-    fetch: async () => {throw Error('Original preflight failure');}
+    fetch: async () => {throw Error(failure);}
   };
   await runInNewContext(source, context);
   return report;
 }
+
+test('menu failure probes WebGPU once without masking the original failure or waiting indefinitely', async()=>{
+ const failure='Menu timeout home';
+ for(const [status,requestAdapter] of [
+   ['no-api',null],['no-adapter',async()=>null],['error',async()=>{throw Error('unavailable');}],
+   ['timeout',()=>new Promise(()=>{})],['available',async()=>({info:{architecture:'swiftshader'}})]
+ ]){
+   let calls=0;
+   const gpu=requestAdapter?{requestAdapter(){calls++;return requestAdapter();}}:undefined;
+   const report=await failedPreflight({failure,gpu});
+   assert.equal(calls,gpu?1:0);
+   assert.equal(report.ok,false);
+   assert.deepEqual(Array.from(report.errors),['Error: '+failure]);
+   assert.equal(report.checks.menuAdapterProbe.status,status);
+   if(status==='available')assert.equal(report.checks.menuAdapterProbe.architecture,'swiftshader');
+ }
+ const unrelated=await failedPreflight();
+ assert.equal(unrelated.checks.menuAdapterProbe,undefined);
+});
 
 test('CI functional tolerance is explicit and finite; local/default and malformed inputs retain 90 seconds',async()=>{
  for(const value of [undefined,0,-1,Infinity,'420000',300000,900000]){

@@ -89,7 +89,8 @@ jobs:
             $errors = $result.errors | Select-Object -First 1 -Last 1 -Unique | ForEach-Object {
               ([string]$_ -split '[\r\n]')[0] -replace '^(.{300}).+$','$1...'
             }
-            $detail = "Exit=$($process.ExitCode) visibility=$($loading.visibility) menu=$($result.checks.menu) worldMs=$($loading.worldWaitMs) ready=$($loading.readyGateReached) errors=$($errors -join ' | ')"
+            $probe = $result.checks.menuAdapterProbe | ConvertTo-Json -Compress
+            $detail = "Exit=$($process.ExitCode) visibility=$($loading.visibility) menu=$($result.checks.menu) worldMs=$($loading.worldWaitMs) ready=$($loading.readyGateReached) origin=$($result.origin) secure=$($result.secureContext) ua=$($result.userAgent) adapterProbe=$probe errors=$($errors -join ' | ')"
             Write-Host ('::error title=Windows WebView2 smoke::' + ($detail -replace '%','%25' -replace '[\r\n]',' '))
             throw 'WebView2 smoke failed'
           }
