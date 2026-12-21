@@ -36,7 +36,8 @@ static void test() {
     LivePipe host;
     host.open();
     auto s = run(host, {{"action", "start"}, {"snapshot", fresh.snapshot}});
-    check(!s.contains("tutorial") && s.at("day") == 1 && !s.at("center") && s.at("actors").empty(), "Unexpected opening");
+    check(!s.contains("tutorial") && s.at("day") == 1 && !s.at("center") && s.at("actors").empty(),
+          "Unexpected opening");
     s = run(host, {{"action", "recommended"}});
     check(s.at("center") && s.at("note") == "", "Recommended center");
     const auto cash = s.at("money");
@@ -123,20 +124,38 @@ static void test() {
     std::string firstLanguage;
     for (const char *language : {"es", "en"}) {
         host.open();
-        const Json options = {{"enabled",true},{"seen",Json::array()},{"language",language}};
-        auto state = run(host, {{"action","start"},{"snapshot",fresh.snapshot},{"tutorial",options}});
+        const Json options = {{"enabled", true}, {"seen", Json::array()}, {"language", language}};
+        auto state = run(host, {{"action", "start"}, {"snapshot", fresh.snapshot}, {"tutorial", options}});
         const auto intro = state.at("tutorial").at("presentation");
         const auto text = intro.at("text").get<std::string>();
-        check(intro.at("id") == "basic.introduction" && !text.empty() && text != firstLanguage, "Tutorial translation");
+        check(intro.at("id") == "basic.introduction" && !text.empty() && text != firstLanguage,
+              "Tutorial translation");
         firstLanguage = text;
-        auto stale = run(host, {{"action","tutorialDismiss"},{"messageId","basic.center"}});
+        auto stale = run(host, {{"action", "tutorialDismiss"}, {"messageId", "basic.center"}});
         const auto &rejected = stale.at("tutorial");
-        check(rejected.at("value")==false && rejected.at("presentation")==intro &&
-              rejected.at("profileRecords").empty(), "Stale tutorial identity");
-        auto accepted = run(host, {{"action","tutorialDismiss"},{"messageId",intro.at("id")}});
+        check(rejected.at("value") == false && rejected.at("presentation") == intro &&
+                  rejected.at("profileRecords").empty(),
+              "Stale tutorial identity");
+        auto accepted = run(host, {{"action", "tutorialDismiss"}, {"messageId", intro.at("id")}});
         const auto &confirmed = accepted.at("tutorial");
-        check(confirmed.at("value")==true && confirmed.at("profileRecords")==Json::array({"basic.introduction"})
-              && confirmed.at("presentation").at("id")=="basic.center", "Tutorial continuation");
+        check(confirmed.at("value") == true &&
+                  confirmed.at("profileRecords") == Json::array({"basic.introduction"}) &&
+                  confirmed.at("presentation").at("id") == "basic.center",
+              "Tutorial continuation");
+        // Use the successful seed position from the non-tutorial session.
+        const auto planted = Json::parse(saved.at("save").get<std::string>()).at("plants").at(0);
+        auto center = run(host, {{"action", "recommended"}});
+        check(center.at("center") == true, "Tutorial center");
+        auto hiring =
+            run(host, {{"action", "plant"}, {"x", planted.at("x")}, {"z", planted.at("z")}, {"crop", 0}});
+        const auto &guide = hiring.at("tutorial");
+        check(hiring.at("hiring") == true && guide.at("presentation").is_null() &&
+                  guide.at("hiringNarration").at("id") == "basic.hiring",
+              "Initial hiring narration");
+        auto work = run(host, {{"action", "hire"}, {"crew", {1, 0, 0, 1}}});
+        check(work.at("workers") == 2 && work.at("tutorial").at("hiringNarration").is_null() &&
+                  work.at("tutorial").at("presentation").at("id") == "basic.work",
+              "Hiring must retire the old line");
         host.close();
     }
     profile.erase(second.id);

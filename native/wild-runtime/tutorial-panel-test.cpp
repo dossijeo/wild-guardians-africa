@@ -61,7 +61,7 @@ int main(int argc, char **argv) {
     CHECK(atlas(ui, argv[1]));
     CHECK(ui.entries.count("panel"));
     CHECK(ui.entries.count("b65"));
-    for (auto size : std::vector<std::pair<int, int>>{{1280, 720}, {740, 360}, {390, 844}})
+    for (auto size : std::vector<std::pair<int, int>>{{1280, 720}, {740, 360}, {390, 844}, {320, 320}})
         for (const auto &record : records) {
             TutorialPresentation p;
             p.apply(TutorialView{record.id, record.variant, record.lang, record.text, true});
@@ -78,7 +78,8 @@ int main(int argc, char **argv) {
             std::string collected;
             for (auto &page : panel.pages()) {
                 CHECK(!page.empty());
-                CHECK(rect.y + 54 + (page.size() - 1) * 22 + 9 < button.y);
+                CHECK(panel.firstLine(page.size()) > rect.y + 42);
+                CHECK(panel.firstLine(page.size()) + (page.size() - 1) * 22 + 9 < button.y);
                 for (auto &line : page) {
                     if (!collected.empty())
                         collected += ' ';

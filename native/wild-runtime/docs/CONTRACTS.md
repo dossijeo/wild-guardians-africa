@@ -33,3 +33,13 @@ El componente aislado `TutorialPresentation` recibe publicaciones ordenadas. Ide
 El adaptador acepta el campo tutorial en start con enabled=true, seen e idioma language (es o en). Sin ese campo mantiene la partida anterior. tutorialPresent, tutorialUpdate y tutorialDismiss operan en la autoridad. La respuesta tutorial incluye presentation, profileRecords y value. Guardar los registros devueltos en cada respuesta antes de sustituirlos por los de la siguiente.
 
 El panel recibe una lectura confirmada y devuelve un ticket al solicitar cierre. El reproductor carga WAV en un único hilo auxiliar. Su estado ended estima el vaciado con dos períodos de margen del dispositivo. En el control SDL dummy se verificaron interrupción, suspensión y final natural. No acredita sonido físico ni autoriza un cambio de estado del juego.
+
+## Integración opcional del lote 11d
+
+Con WG_NATIVE_TUTORIAL=1, el cliente lee tutorial-profile.json del perfil y solicita el tutorial en start. Si el perfil está dañado, conserva el archivo y desactiva su escritura durante la sesión. La copia de partida sigue conservando el progreso de la simulación por separado. El archivo de perfil presupone un único escritor.
+
+La guía recibe una publicación por respuesta. La UI guarda una sola solicitud de cierre mientras termina una orden y vuelve a comprobar la identidad antes de enviarla. El cierre automático solo se solicita si la voz termina con una lectura visible de una página. En varias páginas se requiere continuar manualmente. El audio sigue a la lectura confirmada y no autoriza compras, avances ni guardados.
+
+Al plantar por primera vez, el adaptador solicita la línea de contratación antes de abrir la modal. El campo hiringNarration solo conserva la narración confirmada durante la pausa. El panel de contratación tiene prioridad y la confirmación interrumpe esa voz. Una contratación rechazada no reinicia el audio previamente interrumpido.
+
+La lectura de archivos de voz se ejecuta en segundo plano. La apertura y el cierre del stream SDL, el encolado de muestras y la escritura atómica del perfil aún pueden bloquear la ventana. Faltan mediciones con hardware de audio y pruebas de perfiles simultáneos.

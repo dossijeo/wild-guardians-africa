@@ -2,6 +2,10 @@
 #include "world-controls.h"
 #include "live-pipe.h"
 #include "defense-sound.h"
+#include "tutorial-flow.h"
+#include "tutorial-profile.h"
+#include "tutorial-pause.h"
+#include <cstdlib>
 #include <json.hpp>
 #include <optional>
 
@@ -19,6 +23,10 @@ class LiveWorld {
     double elapsed = 0, accumulated = 0;
     float blend = 1, period = .05f, notice = 0;
     bool english = false, stopped = false;
+    bool tutorialEnabled = false, authorityPaused = false, guidePaused = false;
+    TutorialFlow tutorialFlow;
+    std::optional<TutorialDismiss> pendingDismiss;
+    bool profileAvailable = true;
     size_t units = 0;
     void message(LiveHud &h, const char *es, const char *en, float duration = 3) {
         h.message = english ? en : es;
@@ -27,6 +35,39 @@ class LiveWorld {
     void send(Json request) {
         sent = request.at("action").get<std::string>();
         pipe.send(request.dump());
+    }
+    void applyTutorial(const Json &j) {
+        if (!tutorialEnabled)
+            return;
+        const auto &tutorial = j.at("tutorial");
+        const auto records = tutorial.at("profileRecords").get<std::vector<std::string>>();
+        if (profileAvailable && !records.empty()) {
+            try {
+                TutorialProfileStore(profile.root).add(records);
+            } catch (const std::exception &e) {
+                profileAvailable = false;
+                SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Tutorial profile: %s", e.what());
+            }
+        }
+        if (sent == "tutorialDismiss" && !tutorialFlow.resolve(reading))
+            throw std::runtime_error("Tutorial ticket mismatch");
+        const auto &p = j.at("hiring") == true ? tutorial.at("hiringNarration") : tutorial.at("presentation");
+        std::optional<TutorialView> next;
+        if (!p.is_null()) {
+            TutorialView value;
+            value.id = p.at("id").get<std::string>();
+            if (p.contains("variant") && !p.at("variant").is_null())
+                value.variant = p.at("variant").get<std::string>();
+            value.language = english ? "en" : "es";
+            value.text = p.at("text").get<std::string>();
+            value.reading = p.value("reading", false);
+            if (value.id.empty() || value.text.size() > 65536)
+                throw std::runtime_error("Invalid tutorial presentation");
+            next = std::move(value);
+        }
+        if (SDL_getenv("WG_FRAME_TRACE") && next && (!reading.view() || reading.view()->id != next->id))
+            SDL_Log("WG_TUTORIAL confirmed=%s lang=%s", next->id.c_str(), next->language.c_str());
+        tutorialFlow.apply(reading, std::move(next));
     }
     void defense(LiveHud &h, const WorldFrame &frame, const Json &d) {
         d.at("unlocked").get_to(h.unlocked);
@@ -103,6 +144,7 @@ class LiveWorld {
         auto &h = controls.live;
         if (j.contains("error"))
             throw std::runtime_error(j.at("error").get<std::string>());
+        applyTutorial(j);
         const auto note = j.value("note", "");
         if (sent != "advance" || !note.empty())
             SDL_Log("Campaign %s day=%d time=%.2f actors=%zu note=%s", sent.c_str(), j.at("day").get<int>(),
@@ -127,7 +169,7 @@ class LiveWorld {
         period = std::clamp(float(at - elapsed) / h.speed, .016f, .25f);
         elapsed = at;
         h.active = true;
-        if (sent != "advance")
+        if (sent != "advance" && (!tutorialEnabled || queued.is_null()))
             h.busy = false;
         if (sent == "extra" && note.empty())
             controls.extraAccepted();
@@ -165,7 +207,13 @@ class LiveWorld {
                 message(h, "No se pudo guardar la copia", "Could not save this copy");
             }
         }
-        if (!j.at("result").is_null() || (!j.at("pauses").empty() && !h.hiring)) {
+        if (tutorialEnabled) {
+            const auto pauses =
+                tutorialPauseState(j.at("pauses").get<std::vector<std::string>>(), !j.at("result").is_null());
+            authorityPaused = pauses.blocksAdvance();
+            guidePaused = pauses.guide;
+        }
+        if (!j.at("result").is_null() || (!tutorialEnabled && !j.at("pauses").empty() && !h.hiring)) {
             stopped = true;
             h.paused = true;
             message(h, "Campaña detenida. Consulta Información", "Campaign stopped. Open Information", 60);
@@ -250,6 +298,11 @@ class LiveWorld {
     void fail(LiveHud &h, const std::exception &e) {
         SDL_Log("Campaign stopped: %s", e.what());
         pipe.close();
+        if (tutorialEnabled) {
+            tutorialFlow.resolve(reading);
+            pendingDismiss.reset();
+            reading.apply(std::nullopt);
+        }
         stopped = true;
         h.paused = true;
         h.hiring = false;
@@ -260,6 +313,19 @@ class LiveWorld {
     }
 
   public:
+    TutorialPresentation reading;
+    bool tutorialGuidePaused() const { return guidePaused; }
+    bool requestTutorial(const TutorialDismiss &d) {
+        if (pendingDismiss)
+            return false;
+        if (!tutorialEnabled || stopped || !pipe.running()) {
+            reading.resolved(d.ticket);
+            return false;
+        }
+        // Queue one gesture while an advance is in flight. Validate identity again at dispatch.
+        pendingDismiss = d;
+        return true;
+    }
     void suspend(bool paused) { sounds.suspend(paused); }
     void close() {
         sounds.close();
@@ -270,6 +336,11 @@ class LiveWorld {
         visible.clear();
         queued = nullptr;
         sent.clear();
+        tutorialFlow.reset();
+        reading = TutorialPresentation{};
+        pendingDismiss.reset();
+        profileAvailable = true;
+        tutorialEnabled = authorityPaused = guidePaused = false;
         elapsed = accumulated = 0;
         blend = 1;
         stopped = false;
@@ -280,6 +351,8 @@ class LiveWorld {
         sounds.open(gain);
         english = en;
         profile = std::move(storage);
+        const char *tutorialFlag = std::getenv("WG_NATIVE_TUTORIAL");
+        tutorialEnabled = tutorialFlag && std::string(tutorialFlag) == "1";
         units = 0;
         while (units < frame.items.size() && frame.items[units].mesh.rfind("unit:", 0) == 0)
             ++units;
@@ -317,7 +390,19 @@ class LiveWorld {
             if (action == "play" && h.available && !pipe.running()) {
                 h.busy = true;
                 pipe.open();
-                send({{"action", "start"}, {"snapshot", game.snapshot}});
+                Json request = {{"action", "start"}, {"snapshot", game.snapshot}};
+                if (tutorialEnabled) {
+                    std::vector<std::string> seen;
+                    try {
+                        seen = TutorialProfileStore(profile.root).read();
+                    } catch (const std::exception &e) {
+                        profileAvailable = false;
+                        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Tutorial profile: %s", e.what());
+                    }
+                    request["tutorial"] = {
+                        {"enabled", true}, {"seen", seen}, {"language", english ? "en" : "es"}};
+                }
+                send(std::move(request));
             } else if (h.active) {
                 if (action == "pause") {
                     h.paused = !h.paused;
@@ -357,31 +442,59 @@ class LiveWorld {
         if (notice > 0 && (notice -= dt) <= 0)
             h.message.clear();
         try {
+
             std::string response;
             if (pipe.poll(response)) {
                 receive(game, frame, controls, Json::parse(response));
                 changed = true;
             }
             if (pipe.running() && !stopped) {
-                if (h.active && !h.paused && !info && !h.hiring && !controls.bloqueaReloj())
+                if (h.active && !h.paused && !info && !h.hiring && !authorityPaused &&
+                    !controls.bloqueaReloj())
                     accumulated = std::min(.2, accumulated + dt);
                 else
                     accumulated = 0;
                 if (!pipe.busy()) {
-                    if (!queued.is_null()) {
-                        send(std::move(queued));
-                        queued = nullptr;
-                    } else if (accumulated >= .032) {
-                        const auto seconds = std::min(.15, accumulated * h.speed);
-                        send({{"action", "advance"}, {"seconds", seconds}});
-                        accumulated -= seconds / h.speed;
+                    if (pendingDismiss) {
+                        auto dismiss = *pendingDismiss;
+                        pendingDismiss.reset();
+                        tutorialFlow.request(reading, dismiss, true, [&](const TutorialDismiss &d) {
+                            send({{"action", "tutorialDismiss"},
+                                  {"messageId", d.id},
+                                  {"variant", d.variant},
+                                  {"automatic", d.automatic}});
+                        });
+                    } else if (!tutorialEnabled) {
+                        if (!queued.is_null()) {
+                            send(std::move(queued));
+                            queued = nullptr;
+                        } else if (accumulated >= .032) {
+                            const auto seconds = std::min(.15, accumulated * h.speed);
+                            send({{"action", "advance"}, {"seconds", seconds}});
+                            accumulated -= seconds / h.speed;
+                        }
+                    } else {
+                        using Next = TutorialFlow::Next;
+                        const auto next = tutorialFlow.next(!queued.is_null(), accumulated >= .032);
+                        if (next == Next::Command) {
+                            send(std::move(queued));
+                            queued = nullptr;
+                        } else if (next == Next::Advance) {
+                            const auto seconds = std::min(.15, accumulated * h.speed);
+                            send({{"action", "advance"}, {"seconds", seconds}});
+                            accumulated -= seconds / h.speed;
+                        } else if (next == Next::Present)
+                            send({{"action", "tutorialPresent"}});
+                        else if (next == Next::Update)
+                            send({{"action", "tutorialUpdate"}});
+                        tutorialFlow.sent(next);
                     }
                 }
             }
         } catch (const std::exception &e) {
             fail(h, e);
         }
-        interpolate(frame, info || h.paused ? 0 : dt);
+        interpolate(frame, info || h.paused || authorityPaused ? 0 : dt);
         return changed;
     }
 };

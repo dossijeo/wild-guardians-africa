@@ -19,6 +19,7 @@ import villages from 'game/public/content/villages.json';
 import {ANIMAL_ACTIONS} from 'game/src/simulation/animal-actions-data.js';
 import {decodeCharacterPreview} from 'game/src/rendering/decode-character-preview.js';
 import {defenseView,defenseCommand,confirmedPalettes,defenseCues} from './defense.mjs';
+import {TUTORIAL_IDS} from 'game/src/tutorial/messages.js';
 import {translate as translateTutorial} from 'game/public/i18n/catalog.js';
 
 // The simulation may request only its own immutable local physics data.
@@ -97,6 +98,7 @@ async function execute(command){
  return reply;
 }
 let palettes=[],gesture=null;
+let hiringNarration=null;
 let tutorialEnabled=false,tutorialLanguage='es',tutorialPresentation=null,tutorialResult=null,tutorialRecords=[];
 function acceptTutorial(data){
  if(!data||!Array.isArray(data.profileRecords))throw Error('Invalid tutorial response');
@@ -104,7 +106,7 @@ function acceptTutorial(data){
 }
 function tutorialProjection(){
  const p=tutorialPresentation;
- return {presentation:p?{...p,text:translateTutorial(p.text,tutorialLanguage)}:null,profileRecords:[...tutorialRecords],value:tutorialResult};
+ return {hiringNarration:game.pauses.includes('hiring')?hiringNarration:null,presentation:p?{...p,text:translateTutorial(p.text,tutorialLanguage)}:null,profileRecords:[...tutorialRecords],value:tutorialResult};
 }
 function view(note='',extra={}){
  const s=game,center=s.structures.find(x=>x.kind==='center'&&x.status==='intact');
@@ -128,7 +130,9 @@ async function submit(input){
   await begin(input.snapshot);
   if(input.tutorial?.enabled===true){
    tutorialEnabled=true;tutorialLanguage=input.tutorial.language;
-   const initial=await execute({kind:'tutorialStart',seen:input.tutorial.seen});
+   // Ignore retired profile keys without changing the saved campaign or writing the profile.
+   const seen=[...new Set(input.tutorial.seen.filter(id=>TUTORIAL_IDS.includes(id)))];
+   const initial=await execute({kind:'tutorialStart',seen});
    game=JSON.parse(initial.liveSnapshot??initial.snapshot);acceptTutorial(initial.value);
   }
  }
@@ -176,6 +180,18 @@ async function submit(input){
  game=JSON.parse(reply.liveSnapshot??reply.snapshot);
  if(action==='tutorialUpdate'||action==='tutorialPresent'||action==='tutorialDismiss')acceptTutorial(reply.value);
  if(action==='plant'&&reply.value&&game.initialPreparation&&!game.pauses.includes('hiring')){
+  // Capture the confirmed hiring line before the modal hides the tutorial.
+  // Only presentation consumes this copy. No audio acknowledgement is needed.
+  if(tutorialEnabled){
+   const before=await execute({kind:'tutorialCommand',action:'update',narrating:null});
+   acceptTutorial(before.value);
+   hiringNarration=null;
+   if(tutorialPresentation?.id==='basic.hiring'){
+    const presented=await execute({kind:'tutorialCommand',action:'present',narrating:null});
+    acceptTutorial(presented.value);
+    if(tutorialPresentation?.id==='basic.hiring')hiringNarration=tutorialProjection().presentation;
+   }
+  }
   reply=await execute({kind:'openInitialHiring'});
   game=JSON.parse(reply.liveSnapshot??reply.snapshot);
  }
@@ -183,6 +199,7 @@ async function submit(input){
   const updated=await execute({kind:'tutorialCommand',action:'update',narrating:input.narrating??null});
   game=JSON.parse(updated.liveSnapshot??updated.snapshot);acceptTutorial(updated.value);
  }
+ if(!game.pauses.includes('hiring'))hiringNarration=null;
  palettes=await confirmedPalettes(reply,game);
  // Start a gesture only for an accepted command, never when reopening a save.
  for(const {type,kind,presentation} of reply.events??[]){

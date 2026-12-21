@@ -417,11 +417,11 @@ class WorldControls {
         camera.yaw += (rotateKeys[1] - rotateKeys[0]) * dt;
         correctHeight();
     }
-    void draw(WildUI &ui, bool assetWarning = false) const {
+    void draw(WildUI &ui, bool assetWarning = false, bool reading = false) const {
         if (!game)
             return;
         if (live.active || live.hiring) {
-            drawLive(ui, assetWarning);
+            drawLive(ui, assetWarning, reading);
             return;
         }
         static const char *esBiome[] = {"Sabana",   "Gran río",   "Manglares",
@@ -1238,7 +1238,7 @@ class WorldControls {
         }
         return active && modal();
     }
-    void drawLive(WildUI &ui, bool assetWarning) const {
+    void drawLive(WildUI &ui, bool assetWarning, bool reading) const {
         const float W = float(width), H = float(height);
         bool portrait = H > W * 1.08f;
         auto text = [&](const std::string &s, float x, float y, float size, float max,
@@ -1542,9 +1542,9 @@ class WorldControls {
         bool raidButton = !tool && live.raid && !live.beasts.empty();
         if (message.empty() && !tool && live.raid && !raidButton)
             message = english ? "Raid in progress" : "Incursión en curso";
-        if (message.empty() && !tool && !live.center)
+        if (!reading && message.empty() && !tool && !live.center)
             message = english ? "Build a center near the village" : "Construye un centro cerca del poblado";
-        if (message.empty() && !tool && live.center && game->plants == 0 && game->time < 300)
+        if (!reading && message.empty() && !tool && live.center && game->plants == 0 && game->time < 300)
             message = english ? "Choose a crop and plant it" : "Elige un cultivo y siembra en el terreno";
         if (!message.empty()) {
             float w = std::min(350.f, W - std::min(130.f, W * .26f) - 30), y = hudHeaderBottom() + 8 +

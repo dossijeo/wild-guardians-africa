@@ -4,6 +4,8 @@
 #include "world-controls.h"
 #include "world-renderer.h"
 #include "live-world.h"
+#include "tutorial-routing.h"
+#include "tutorial-narrator.h"
 #include <stdexcept>
 
 class WorldView {
@@ -17,6 +19,13 @@ class WorldView {
     WorldControls controls;
     LiveWorld live;
     CampaignView card;
+    TutorialRouting tutorial{live.reading};
+    std::unique_ptr<TutorialVoice> voice;
+    std::unique_ptr<TutorialNarrator> narrator;
+    bool suspended = false;
+    bool showReading() const {
+        return live.reading.view().has_value() && !card.active && !controls.bloqueaReloj();
+    }
     float elapsed = 0;
     bool itemsChanged = false;
 
@@ -26,11 +35,13 @@ class WorldView {
     bool fresh() const { return card.fresh; }
     bool ready() const { return bool(frame); }
     void begin(const Campaign &snapshot, float night) {
-        if (loadCancelled) loadCancelled->store(true, std::memory_order_relaxed);
+        if (loadCancelled)
+            loadCancelled->store(true, std::memory_order_relaxed);
         loadCancelled = std::make_shared<std::atomic_bool>(false);
         const auto cancelled = loadCancelled;
         const char *base = SDL_GetBasePath();
-        if (!base) throw std::runtime_error(SDL_GetError());
+        if (!base)
+            throw std::runtime_error(SDL_GetError());
         const auto dir = std::filesystem::u8path(base);
         worker.start(std::packaged_task<std::unique_ptr<Draft>()>([game = snapshot, night, dir, cancelled] {
             auto result = std::make_unique<Draft>();
@@ -62,10 +73,19 @@ class WorldView {
         itemsChanged = false;
         elapsed = 0;
     }
-    void suspend(bool paused) { live.suspend(paused); }
+    void suspend(bool paused) {
+        suspended = paused;
+        live.suspend(paused);
+        if (voice)
+            voice->suspend(paused);
+    }
     void close() {
+        tutorial.cancel();
+        narrator.reset();
+        voice.reset();
         live.close();
-        if (loadCancelled) loadCancelled->store(true, std::memory_order_relaxed);
+        if (loadCancelled)
+            loadCancelled->store(true, std::memory_order_relaxed);
         worker.cancel();
         loadCancelled.reset();
         controls = WorldControls{};
@@ -77,10 +97,25 @@ class WorldView {
     void event(const SDL_Event &ev, int w, int h) {
         controls.resize(w, h);
         if (card.active) {
+            tutorial.cancel();
             card.event(ev, w, h);
             return;
         }
+        const bool tutorialVisible = showReading();
+        std::optional<TutorialDismiss> request;
+        if (tutorial.event(ev, w, h, tutorialVisible, request)) {
+            controls.cancelPointer();
+            if (request) {
+                if (narrator)
+                    narrator->manualAdvance(live.reading);
+                live.requestTutorial(*request);
+            }
+            return;
+        }
         controls.event(ev);
+        if (controls.action == "hire" && narrator && live.reading.view() &&
+            live.reading.view()->id == "basic.hiring")
+            narrator->manualAdvance(live.reading);
         live.command(controls, card.game);
         if (std::exchange(controls.info, false)) {
             controls.cancelPointer();
@@ -92,6 +127,26 @@ class WorldView {
     void advance(float dt) {
         // Keep the latest full publication across skipped presents.
         itemsChanged |= live.advance(card.game, *frame, controls, card.active, dt);
+        const auto &reading = live.reading.view();
+        if (!narrator && reading && card.graphics.sfx > 0) {
+            if (const auto *base = SDL_GetBasePath()) {
+                voice = std::make_unique<TutorialVoice>(std::filesystem::u8path(base) / "tutorial");
+                narrator = std::make_unique<TutorialNarrator>(*voice);
+            }
+        }
+        if (narrator) {
+            const bool hiring =
+                reading && reading->id == "basic.hiring" && controls.live.hiring && !card.active;
+            auto done =
+                narrator->sync(live.reading, showReading() || hiring, !suspended, true, card.graphics.sfx);
+            // Never skip pages the user has not had a chance to read.
+            if (done && showReading() && tutorial.panel().pageCount() == 1) {
+                if (auto d = live.reading.dismiss(true))
+                    live.requestTutorial(*d);
+            }
+        }
+        if (!showReading())
+            tutorial.cancel();
         card.inPlay = controls.live.active;
     }
     bool prepare(SDL_GPUCommandBuffer *cmd, WildUI &ui, const WildMenu &menu, int w, int h, float dt) {
@@ -115,8 +170,13 @@ class WorldView {
             return false;
         if (card.active)
             card.draw(ui, menu, w, h);
-        else
-            controls.draw(ui, renderer.assetWarning());
+        else {
+            controls.draw(ui, renderer.assetWarning(), showReading());
+            if (showReading()) {
+                tutorial.panel().resize(w, h);
+                tutorial.panel().draw(ui);
+            }
+        }
         return true;
     }
 };

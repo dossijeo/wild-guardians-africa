@@ -96,12 +96,19 @@ class TutorialPanel {
         page_ = std::min(old, std::max(0, int(pages_.size()) - 1));
     }
     TutorialPanelRect panel() const {
-        const float width = std::min(float(w_) - 16.f, 680.f), height = std::min(float(h_) * .44f, 250.f);
-        return {(w_ - width) * .5f, float(h_) - height - 8.f, width, height};
+        const bool portrait = h_ > w_ * 1.08f;
+        const float side = portrait ? std::clamp(w_ * .20f, 60.f, 82.f) : std::clamp(w_ * .15f, 96.f, 128.f);
+        const float width = std::min(float(w_) - side - 26.f, 680.f),
+                    height = std::clamp(float(h_) - 235.f, 125.f, portrait ? 250.f : 214.f);
+        return {8.f, float(h_) - height - 116.f, width, height};
     }
     TutorialPanelRect button() const {
         auto r = panel();
         return {r.x + r.w - 148.f, r.y + r.h - 52.f, 132.f, 40.f};
+    }
+    float firstLine(std::size_t count) const {
+        const auto r = panel();
+        return r.y + (r.h - 18.f) * .5f - 11.f * (float(count) - 1.f);
     }
     int page() const { return page_; }
     int pageCount() const { return int(pages_.size()); }
@@ -115,18 +122,20 @@ class TutorialPanel {
         ui.sprite("panel", r.x, r.y, r.w, r.h);
         ui.text(v.language == "es" ? "Espíritu guardián" : "Guardian spirit", r.x + r.w * .5f, r.y + 25, 20,
                 r.w - 40, 0xfff4d2ff, true);
-        float y = r.y + 54;
+        float y = firstLine(pages_[page_].size());
         for (const auto &line : pages_[page_]) {
-            ui.text(line, r.x + r.w * .5f, y, 17, r.w - 48);
+            ui.text(line, r.x + r.w * .5f, y, 17, r.w - std::max(40.f, r.w * .15f));
             y += 22;
         }
         ui.sprite("button", b.x, b.y, b.w, b.h, presentation_.waiting() ? 0xffffff88 : 0xffffffff);
         ui.text(page_ + 1 < int(pages_.size()) ? (v.language == "es" ? "Siguiente" : "Next")
                                                : (v.language == "es" ? "Continuar" : "Continue"),
                 b.x + b.w * .5f, b.y + b.h * .5f, 17, b.w - 18);
-        if (pages_.size() > 1)
-            ui.text(std::to_string(page_ + 1) + " / " + std::to_string(pages_.size()), r.x + 45, b.y + 20, 15,
-                    70);
+        const std::string hint = v.language == "es" ? "F6 · Intro" : "F6 · Enter";
+        const std::string counter =
+            pages_.size() > 1 ? " " + std::to_string(page_ + 1) + "/" + std::to_string(pages_.size()) : "";
+        ui.text(hint + counter, r.x + std::min(94.f, (b.x - r.x) * .5f), b.y + 20, 13,
+                std::min(118.f, b.x - r.x - 22.f));
     }
     void cancelPointer() {
         held_ = 0;
