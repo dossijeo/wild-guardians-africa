@@ -10,9 +10,19 @@ Para cada componente, antes de cambiarlo, identifica la versión de referencia y
 4. Añade una prueba que detecte la pérdida de cada comportamiento verificable y comprueba su sensibilidad con el fallo original o con una copia de control. Conserva separadas las comprobaciones automáticas y la evaluación visual.
 5. Registra revisión, plataforma, recursos, resultados y límites. No declares paridad completa mientras queden diferencias sin resolver.
 
+## Carga de personajes bajo demanda
+
+La autoridad publica los actores de la partida. El cliente envía órdenes y recibe publicaciones antes de solicitar una imagen a la GPU. La vista conserva la última publicación y la usa también si ha saltado cuadros. La disponibilidad de las mallas, las esperas de GPU y los reintentos permanecen en la presentación. El anfitrión todavía marca el ritmo de envío de órdenes y conserva la suspensión al minimizar la ventana.
+
+El renderer solicita modelos presentes en el estado recibido, de uno en uno. Un hilo prepara los datos y espera el envío de GPU. Los personajes que comparten modelo usan una sola carga. Al terminar se dibujan con la pose actual. Una señal ámbar indica la posición de una bestia durante la espera. Si falla el recurso, la interfaz avisa y el renderer reintenta tras cinco segundos mientras persista la demanda. Los modelos sin uso se retiran tras quince segundos de margen, como máximo uno por cuadro. Al salir, el renderer cancela la tarea y espera su cierre antes de liberar el dispositivo.
+
+Comprueba la independencia en una copia de prueba que omita los modelos WGA de trabajadores. Contrata, comprueba los avisos y verifica que el reloj avanza, que el guardado contiene a los trabajadores y que la partida mantiene su punto de reanudación. El control de render comprueba además la desaparición antes de publicar, la demanda simultánea, el cierre y el movimiento de cámara mientras el modelo está pendiente.
+
 ## Memoria y fluidez del mundo
 
 Ejecuta `wild-world-render-test.exe` en Release con `WG_WORLD_PROFILE=1`. Repite en procesos nuevos con el mismo equipo y recursos. Las líneas `PROFILE` separan el primer cuadro de Sabana desde la carga del renderer, la primera aparición de cada modelo y el giro de cámara con cuatro actores ya cargados. Los primeros tiempos incluyen el envío, la espera de la GPU y la lectura de la imagen. Se excluyen el menú y la generación del terreno. El guardián ya ha inicializado el programa de sombreado de personajes al medir los nueve modelos restantes.
+
+Las líneas `STREAM` separan el número de cuadros renderizados durante la espera, el tiempo máximo de actualización de los actores, el cuadro más largo incluida su lectura y el tiempo total hasta ver el modelo. El primer uso también compila los sombreadores de actores. Una carga prolongada puede hacer que se pierda el inicio de un gesto breve. El tiempo total hasta ver un actor incluye los cuadros intermedios que siguieron dibujándose.
 
 El giro descarta 30 cuadros de calentamiento y mide 360 con hasta dos envíos en curso. Informa los percentiles en milisegundos y los recuentos por encima de 16,67 y 33,33 ms. Mide el ritmo de envío incluida la espera por capacidad de la cola, sin leer píxeles. La salida de 640 × 360 usa el supermuestreo normal del mundo. En Windows, `private_MiB` indica memoria privada actual y `peak_commit_MiB` y `peak_rss_MiB` son máximos acumulados del proceso. Hay que medir la memoria de vídeo y la presentación en pantalla por separado. Completa estas mediciones con una campaña real para detectar tirones durante las incursiones, la carga de recursos y el guardado.
 

@@ -8,6 +8,9 @@
 #include <d3dcompiler.h>
 #include <algorithm>
 #include <array>
+#include <atomic>
+#include <chrono>
+#include <future>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -234,26 +237,33 @@ struct ActorGpuImage {
     SDL_GPUTexture *srgb = nullptr, *linear = nullptr;
     Uint32 levels = 1;
 };
+bool beastModel(const std::string &model) {
+    return model == "warthog" || model == "lion" || model == "hyena" || model == "buffalo" || model == "rhino";
+}
 struct ActorGpu {
+    explicit ActorGpu(SDL_GPUDevice *device) : gpu(device) {}
+    ActorGpu(const ActorGpu &) = delete;
+    ActorGpu &operator=(const ActorGpu &) = delete;
+    ~ActorGpu();
+    SDL_GPUDevice *gpu;
+    Uint64 lastSeen = 0;
     ActorPackage data;
     SDL_GPUBuffer *vertices = nullptr, *indices = nullptr, *matrices = nullptr;
     std::vector<ActorGpuImage> images;
 };
-void releaseActor(SDL_GPUDevice *gpu, ActorGpu &a) {
-    if (a.vertices)
-        SDL_ReleaseGPUBuffer(gpu, a.vertices);
-    if (a.indices)
-        SDL_ReleaseGPUBuffer(gpu, a.indices);
-    if (a.matrices)
-        SDL_ReleaseGPUBuffer(gpu, a.matrices);
-    for (auto &image : a.images) {
+ActorGpu::~ActorGpu() {
+    if (vertices)
+        SDL_ReleaseGPUBuffer(gpu, vertices);
+    if (indices)
+        SDL_ReleaseGPUBuffer(gpu, indices);
+    if (matrices)
+        SDL_ReleaseGPUBuffer(gpu, matrices);
+    for (auto &image : images) {
         if (image.srgb)
             SDL_ReleaseGPUTexture(gpu, image.srgb);
         if (image.linear)
             SDL_ReleaseGPUTexture(gpu, image.linear);
     }
-    a.vertices = a.indices = a.matrices = nullptr;
-    a.images.clear();
 }
 const ActorClip *actorClip(const ActorPackage &asset, const std::string &model,
                            const std::string &requested) {
@@ -454,6 +464,15 @@ struct WorldRenderer::Impl {
     bool setItems(const std::vector<WorldItem> &);
     bool ensureInstanceCapacity(Uint32);
     bool updateSun(SDL_GPUCommandBuffer *);
+    std::future<void> loading;
+    std::atomic<bool> cancelled{false};
+    std::unique_ptr<ActorGpu> staged;
+    std::string loadingModel, loadError;
+    std::unordered_map<std::string, Uint64> retryAt;
+    std::vector<V3> threatMarkers;
+    size_t pending = 0;
+    bool unavailable = false;
+    void streamActors(const std::vector<WorldActor> &);
     bool loadActor(const std::string &, std::string &);
     bool actorPipelines();
     void drawActors(SDL_GPUCommandBuffer *, SDL_GPURenderPass *);
@@ -995,8 +1014,16 @@ void WorldRenderer::Impl::clearScene() {
     liveBonesOffsets.clear();
     visibleActors.clear();
     std::vector<Instance>().swap(visibleInstances);
-    for (auto &entry : actorAssets)
-        releaseActor(gpu, *entry.second);
+    cancelled = true;
+    if (loading.valid()) {
+        loading.wait();
+        loading = {};
+    }
+    staged.reset();
+    retryAt.clear();
+    threatMarkers.clear();
+    unavailable = false;
+    pending = 0;
     actorAssets.clear();
     batches.clear();
     terrainIndexCount = waterCount = instanceCapacity = visibleCount = 0;
@@ -1132,6 +1159,18 @@ bool WorldRenderer::Impl::defenseInit() {
 }
 bool WorldRenderer::Impl::defensePrepare(SDL_GPUCommandBuffer *cmd) {
     auto verts = defenseGeometry(defenseEffects, defenseTerrain);
+    // A small amber chevron stays at the confirmed threat until its mesh is
+    // visible. It has no collision, extra hit area or effect on the simulation.
+    for (const auto &p : threatMarkers) {
+        for (float side : {-1.f, 1.f}) {
+            DefenseVertex tip{p.x, p.y + .68f, p.z, 1.f, .58f, .12f, .94f};
+            DefenseVertex l{p.x + .28f * side, p.y + 1.24f, p.z, 1.f, .78f, .32f, .95f};
+            for (float z : {-1.f, 1.f}) {
+                DefenseVertex edge{p.x, l.y, p.z + .28f * z, 1.f, .74f, .28f, .95f};
+                verts.insert(verts.end(), {tip, l, edge});
+            }
+        }
+    }
     for (const auto &actor : worldActors) {
         if (actor.model != "guardian")
             continue;
@@ -1330,9 +1369,9 @@ bool WorldRenderer::Impl::actorPipelines() {
     return true;
 }
 bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &message) {
-    if (actorAssets.count(model))
-        return true;
-    if (!actorPipelines()) {
+    // First use creates both pipelines on this same lane. drawActors cannot
+    // read them before the first completed upload has been acquired via get().
+    if (cancelled || !actorPipelines()) {
         message = SDL_GetError();
         return false;
     }
@@ -1341,10 +1380,12 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
         message = SDL_GetError();
         return false;
     }
-    auto asset = std::make_unique<ActorGpu>();
+    auto asset = std::make_unique<ActorGpu>(gpu);
     ActorUpload source;
     if (!readActorPackage(std::filesystem::u8path(base) / "world" / "actors" / (model + ".wga"), asset->data,
                           source, message))
+        return false;
+    if (cancelled)
         return false;
     auto &data = asset->data;
     // Missing albedo/normal has a defined identity texture, not an arbitrary
@@ -1378,7 +1419,6 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
     }
     auto fail = [&]() {
         message = SDL_GetError();
-        releaseActor(gpu, *asset);
         return false;
     };
     SDL_GPUBufferCreateInfo b{};
@@ -1425,6 +1465,8 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
     const auto io = upload.stream(source.indices);
     const auto mo = upload.stream(source.matrices);
     std::vector<Uint32> imageOffsets;
+    if (cancelled)
+        return false;
     for (const auto &img : source.images)
         imageOffsets.push_back(upload.rgba(img.pixels, img.size(), img.width, img.height));
     auto *transfer = upload.stage(gpu);
@@ -1475,12 +1517,99 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
             if (img.linear)
                 SDL_GenerateMipmapsForGPUTexture(cmd, img.linear);
         }
-    const bool submitted = SDL_SubmitGPUCommandBuffer(cmd);
+    auto *fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
     SDL_ReleaseGPUTransferBuffer(gpu, transfer);
-    if (!submitted)
+    if (!fence)
         return fail();
-    actorAssets.emplace(model, std::move(asset));
+    source.file.reset();
+    const bool ready = SDL_WaitForGPUFences(gpu, true, &fence, 1);
+    SDL_ReleaseGPUFence(gpu, fence);
+    if (!ready)
+        return fail();
+    staged = std::move(asset);
     return true;
+}
+// The worker owns its buffers and command list. Only the main thread touches
+// the scene, the actor cache and the current presentation. Demand is rebuilt
+// from this frame, so a burst never queues obsolete poses or extra file reads.
+void WorldRenderer::Impl::streamActors(const std::vector<WorldActor> &actors) {
+    const auto now = SDL_GetTicks();
+    if (loading.valid() && loading.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+        try {
+            loading.get();
+        } catch (const std::exception &e) {
+            loadError = e.what();
+            staged.reset();
+        }
+        const bool wanted = std::any_of(actors.begin(), actors.end(), [&](const auto &a) {
+            return a.model == loadingModel;
+        });
+        if (staged && wanted)
+            actorAssets.emplace(loadingModel, std::move(staged));
+        else if (wanted) {
+            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Actor %s: %s", loadingModel.c_str(), loadError.c_str());
+            retryAt[loadingModel] = now + 5000;
+        }
+        staged.reset();
+        loadingModel.clear();
+    }
+
+    std::string next;
+    int best = 0;
+    pending = 0;
+    unavailable = false;
+    threatMarkers.clear();
+    for (const auto &a : actors) {
+        auto available = actorAssets.find(a.model);
+        if (available != actorAssets.end()) {
+            available->second->lastSeen = now;
+            continue;
+        }
+        ++pending;
+        const bool animal = beastModel(a.model);
+        if (animal)
+            threatMarkers.push_back({a.x, a.y, a.z});
+        auto retry = retryAt.find(a.model);
+        if (retry != retryAt.end() && now < retry->second) {
+            unavailable = true;
+            continue;
+        }
+        // A spell gesture is brief. Attackers precede workers on a restored raid.
+        const int priority = a.model == "guardian" ? 3 : animal ? 2 : 1;
+        if (!loading.valid() && priority > best) {
+            best = priority;
+            next = a.model;
+        }
+    }
+    // Returning actors can share their assets. Retire at most one unused model
+    // per frame, after a grace period for brief gaps between publications.
+    for (auto it = actorAssets.begin(); it != actorAssets.end(); ++it) {
+        if (now - it->second->lastSeen >= 15000) {
+            actorAssets.erase(it);
+            break;
+        }
+    }
+    if (!next.empty()) {
+        loadingModel = next;
+        loadError.clear();
+        cancelled = false;
+        try {
+            loading = std::async(std::launch::async, [this] {
+                if (!loadActor(loadingModel, loadError) || cancelled)
+                    staged.reset();
+            });
+        } catch (const std::exception &e) {
+            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Actor task %s: %s", next.c_str(), e.what());
+            retryAt[next] = now + 5000;
+            unavailable = true;
+        }
+    }
+}
+size_t WorldRenderer::pendingActors() const {
+    return impl ? impl->pending : 0;
+}
+bool WorldRenderer::assetWarning() const {
+    return impl && impl->unavailable;
 }
 bool WorldRenderer::update(const std::vector<WorldActor> &actors, float night,
                            const std::vector<WorldItem> *items) {
@@ -1504,10 +1633,12 @@ bool WorldRenderer::update(const std::vector<WorldActor> &actors, float night,
             error = "Actor de mundo inválido";
             return false;
         }
+    impl->streamActors(actors);
     for (const auto &a : actors) {
-        if (!impl->loadActor(a.model, error))
-            return false;
-        const auto &package = impl->actorAssets.at(a.model)->data;
+        auto asset = impl->actorAssets.find(a.model);
+        if (asset == impl->actorAssets.end())
+            continue;
+        const auto &package = asset->second->data;
         const auto *selected = a.bones.empty() ? actorClip(package, a.model, a.clip) : &package.clips.front();
         if (!selected) {
             error = "Animación no disponible: " + a.model + "/" + a.clip;
@@ -1545,7 +1676,14 @@ bool WorldRenderer::update(const std::vector<WorldActor> &actors, float night,
         error = SDL_GetError();
         return false;
     }
-    impl->worldActors = actors;
+    if (!impl->pending)
+        impl->worldActors = actors;
+    else {
+        impl->worldActors.clear();
+        for (const auto &a : actors)
+            if (impl->actorAssets.count(a.model))
+                impl->worldActors.push_back(a);
+    }
     impl->night = night;
     error.clear();
     return true;

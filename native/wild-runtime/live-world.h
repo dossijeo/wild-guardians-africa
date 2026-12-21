@@ -1,6 +1,5 @@
 #pragma once
 #include "world-controls.h"
-#include "world-renderer.h"
 #include "live-pipe.h"
 #include "defense-sound.h"
 #include <json.hpp>
@@ -347,8 +346,12 @@ class LiveWorld {
             fail(h, e);
         }
     }
-    bool update(Campaign &game, WorldFrame &frame, WorldControls &controls, WorldRenderer &renderer,
-                bool info, float dt) {
+    const std::vector<WorldActor> &actors() const { return visible; }
+    const std::vector<WorldEffect> &worldEffects() const { return effects; }
+
+    // True means a fresh publication was received. Simulation commands and
+    // interpolation never query the renderer or wait for a model.
+    bool advance(Campaign &game, WorldFrame &frame, WorldControls &controls, bool info, float dt) {
         auto &h = controls.live;
         bool changed = false;
         if (notice > 0 && (notice -= dt) <= 0)
@@ -379,9 +382,6 @@ class LiveWorld {
             fail(h, e);
         }
         interpolate(frame, info || h.paused ? 0 : dt);
-        auto overlay = info ? std::vector<WorldEffect>{} : controls.preview();
-        overlay.insert(overlay.end(), effects.begin(), effects.end());
-        renderer.effects(overlay);
-        return renderer.update(visible, frame.night, changed ? &frame.items : nullptr);
+        return changed;
     }
 };

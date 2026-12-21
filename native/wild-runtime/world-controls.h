@@ -417,11 +417,11 @@ class WorldControls {
         camera.yaw += (rotateKeys[1] - rotateKeys[0]) * dt;
         correctHeight();
     }
-    void draw(WildUI &ui) const {
+    void draw(WildUI &ui, bool assetWarning = false) const {
         if (!game)
             return;
         if (live.active || live.hiring) {
-            drawLive(ui);
+            drawLive(ui, assetWarning);
             return;
         }
         static const char *esBiome[] = {"Sabana",   "Gran río",   "Manglares",
@@ -1238,7 +1238,7 @@ class WorldControls {
         }
         return active && modal();
     }
-    void drawLive(WildUI &ui) const {
+    void drawLive(WildUI &ui, bool assetWarning) const {
         const float W = float(width), H = float(height);
         bool portrait = H > W * 1.08f;
         auto text = [&](const std::string &s, float x, float y, float size, float max,
@@ -1527,6 +1527,8 @@ class WorldControls {
             }
         }
         std::string message = !live.message.empty() ? live.message : feedback;
+        if (assetWarning && message.empty() && !tool)
+            message = english ? "Model unavailable. Retrying..." : "Falta un modelo. Reintentando...";
         if (message.empty() && tool)
             message = tool == 1   ? (english ? "Tap the ground to build" : "Pulsa el suelo para construir")
                       : tool == 2 ? (english ? "Tap the ground to plant" : "Pulsa el suelo para sembrar")

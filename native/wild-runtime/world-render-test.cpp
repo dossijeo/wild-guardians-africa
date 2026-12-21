@@ -235,6 +235,49 @@ size_t variation(const std::vector<uint8_t> &a) {
     }
     return n;
 }
+// Publish a moving camera and different pose while the file is in flight.
+// Keep rendering the real scene, then check the first visible frame uses the
+// latest sample instead of replaying the pose that triggered the request.
+bool reveal(Resources &r, const WorldCamera &camera, const WorldActor &actor, float night,
+            const std::vector<uint8_t> &bare, std::vector<uint8_t> &out, bool first) {
+    double worstUpdate = 0, worstFrame = 0;
+    int pendingFrames = 0;
+    const auto start = Clock::now();
+    for (;;) {
+        WorldActor sample = actor;
+        if (!pendingFrames && first)
+            sample.time += .18f;
+        const auto begin = Clock::now();
+        if (!r.renderer.update({sample}, night) || r.renderer.assetWarning())
+            return fail("actor update", r.renderer.error);
+        worstUpdate = std::max(worstUpdate, elapsedMs(begin));
+        const auto pending = r.renderer.pendingActors();
+        auto view = camera;
+        if (pending && pendingFrames)
+            view.yaw += .2f;
+        if (!capture(r, view, out))
+            return false;
+        worstFrame = std::max(worstFrame, elapsedMs(begin));
+        if (!pending)
+            break;
+        if (pending != 1 || !first || elapsedMs(start) > 10000)
+            return fail("actor pending", actor.model);
+        if (!pendingFrames) {
+            const bool marker = actor.model == "buffalo" || actor.model == "rhino" ||
+                                actor.model == "warthog" || actor.model == "hyena" || actor.model == "lion";
+            if ((changed(bare, out) > 0) != marker)
+                return fail("pending marker", actor.model);
+        } else if (changed(bare, out) < 200)
+            return fail("camera stalled", actor.model);
+        ++pendingFrames;
+    }
+    if (first && !pendingFrames)
+        return fail("synchronous first use", actor.model);
+    if (first && SDL_getenv("WG_WORLD_PROFILE"))
+        std::printf("STREAM %s frames=%d max_update_ms=%.3f max_readback_frame_ms=%.3f ready_ms=%.2f\n",
+                    actor.model.c_str(), pendingFrames, worstUpdate, worstFrame, elapsedMs(start));
+    return true;
+}
 bool saveParityPng(const fs::path &folder, const std::string &name, std::vector<uint8_t> &pixels) {
     const auto file = folder / name;
     if (fs::exists(file))
@@ -428,7 +471,8 @@ int main() {
                 for (const char *gesture : {"Spell_Grow", "Spell_Multiply", "Spell_Shield", "Spell_Attack"}) {
                     WorldActor spirit{"spirit", "guardian", gesture, close.x, y + 1.6f, close.z,
                                       0,        .60f,       2.4f,    0,       {}};
-                    if (!r.renderer.update({spirit}, frame.night) || !capture(r, close, initial)) {
+                    if (!reveal(r, close, spirit, frame.night, bare, initial,
+                                spirit.clip == "Spell_Grow")) {
                         fail(gesture, r.renderer.error);
                         return 1;
                     }
@@ -444,7 +488,7 @@ int main() {
                     WorldActor a{"example", model, "walk", close.x, y + .025f, close.z,
                                  1.f,       0.f,   1.f,    0.f,     {}};
                     const auto begin = Clock::now();
-                    if (!r.renderer.update({a}, frame.night) || !capture(r, close, initial)) {
+                    if (!reveal(r, close, a, frame.night, bare, initial, true)) {
                         fail(model, r.renderer.error);
                         return 1;
                     }
@@ -532,7 +576,37 @@ int main() {
                 fail("idle antes de cerrar");
                 return 1;
             }
+            if (biome == 1) {
+                WorldActor transient{"short", "rhino", "walk", frame.x, camera.y, frame.z,
+                                     0.f, 0.f, 1.f, 0.f, {}};
+                if (r.renderer.update({transient, transient}, frame.night) || r.renderer.error.empty())
+                    return 1;
+                WorldActor twin = transient;
+                twin.id = "twin";
+                twin.x += 2.f;
+                if (!r.renderer.update({transient, twin}, frame.night) || r.renderer.pendingActors() != 2)
+                    return 1;
+                // Both actors disappear before the job can publish. A different
+                // request must not bring them back or reuse their old pose.
+                if (!r.renderer.update({}, frame.night) || r.renderer.pendingActors())
+                    return 1;
+                WorldActor next{"next", "youngMale", "walk", frame.x, camera.y, frame.z,
+                                0.f, 0.f, 1.f, 0.f, {}};
+                const auto start = Clock::now();
+                do {
+                    if (!r.renderer.update({next}, frame.night) || r.renderer.assetWarning() ||
+                        elapsedMs(start) > 10000)
+                        return 1;
+                    SDL_Delay(1);
+                } while (r.renderer.pendingActors());
+                if (!r.renderer.update({next, transient, twin}, frame.night) ||
+                    r.renderer.pendingActors() != 2)
+                    return 1; // One ready worker, one new job shared by both rhinos.
+                // Close while the second job is live.
+            }
             r.renderer.close();
+            if (r.renderer.pendingActors() || r.renderer.assetWarning())
+                return 1;
             if (!SDL_WaitForGPUIdle(r.gpu)) {
                 fail("idle tras cerrar");
                 return 1;

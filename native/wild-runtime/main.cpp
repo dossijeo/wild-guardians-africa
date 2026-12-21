@@ -650,6 +650,9 @@ int main(int argc, char **argv) {
                 app.loadingFailed(e);
             }
         }
+        // Poll and send campaign commands even if this turn yields no swapchain image.
+        if (app.world.active)
+            app.world.advance(dt);
         SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(app.gpu);
         if (!cmd) {
             fail("SDL_AcquireGPUCommandBuffer");
