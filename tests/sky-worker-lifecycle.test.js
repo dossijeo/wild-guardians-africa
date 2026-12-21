@@ -1,6 +1,34 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {prepareSkyPixelsAsync} from '../src/rendering/prepare-sky-pixels.js';
+import {readFileSync} from 'node:fs';
+import {prepareSkyPixelsAsync,useSkyWorker} from '../src/rendering/prepare-sky-pixels.js';
+import {prepareSkyPixels} from '../src/rendering/sky-pixels.js';
+
+test('packaged Windows rendering workers decode panoramas locally while the window and web retain workers',async()=>{
+ const scope={Worker:class {},location:new URL('http://tauri.localhost/assets/parent.js')};
+ const workerAvailable=useSkyWorker(scope);
+ assert.equal(workerAvailable,false);
+ assert.equal(useSkyWorker({...scope,location:new URL('https://tauri.localhost/assets/parent.js')}),false);
+ assert.equal(useSkyWorker({...scope,document:{}}),true);
+ assert.equal(useSkyWorker({...scope,location:new URL('https://example.org/assets/parent.js')}),true);
+ assert.equal(useSkyWorker({}),false);
+ const catalogue=JSON.parse(readFileSync(new URL('../public/content/skies.json',import.meta.url)));
+ for(const [index,entry] of catalogue.panoramas.entries()){
+  const bytes=readFileSync(new URL('../public'+entry.url,import.meta.url));
+  const buffer=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
+  const result=await prepareSkyPixelsAsync(buffer,index,{workerAvailable,waterSlope:true,
+   createWorker:()=>assert.fail('unexpected nested worker')});
+  assert.deepEqual(result,prepareSkyPixels(buffer,index,{waterSlope:true}));
+ }
+});
+
+test('local panorama decode preserves cancellation and propagates invalid HDR errors',async()=>{
+ const bad=new ArrayBuffer(8),abort=new AbortController();
+ const pending=prepareSkyPixelsAsync(bad,0,{signal:abort.signal,workerAvailable:false});
+ abort.abort();
+ await assert.rejects(pending,/cancelled/);
+ await assert.rejects(prepareSkyPixelsAsync(bad,0,{workerAvailable:false}),/HDR/);
+});
 
 test('nested sky errors identify the caller and panorama even for a bare error event',async()=>{
  for(const [event,detail] of [

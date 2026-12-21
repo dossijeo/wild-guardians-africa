@@ -33,6 +33,8 @@ function surface(f,{barrierTemplate,prepareNativeWallAdditions,shield=false,time
  const camera=new PerspectiveCamera(),agricultureVfx=shield&&createWebGpuAgricultureVfx({scene:f.scene,state:f.state,residency:f.residency,pipelineAdmission:admission,includeShield:true,onError:error=>errors.push(error)});
  const injected={...stops,...boundaries,...barrierCodec,...shieldCodec,...workday,...centerRuinCodec,nativeCenterRuinPriorStrikeMatches,fixedBarrierOwnerMatches,spatialStructureBarriers,copyNativeGateMotionResources,assertNativeTerrainPresentationSupport,camera,agricultureVfx,
   state:f.state,roster:null,workers:f.roster,scene:f.scene,residency:f.residency,terrainSupport:f.terrain,
+  // This fixture publishes terrain directly, without a scene motion feed.
+  observedTerrain:null,
   settlements:{prepareVillageTerrain:()=>[],prepareNativeGateMotors:()=>[],prepareNativeWallAdditions},crops:null,crates:null,
   chunkCoordinator:coordinator,pipelineAdmission:admission,renderer:{shadowMap:{}},sun:{shadow:{}},
   remoteGpu:{whenFrameSettled:async()=>{},beginFrame(){},cancelFrame(){},async prepareNativeWorldFrame(meta){prepared++;if(shield){assert.deepEqual(meta.coverage,{start:meta.boundary.effectiveTime,end:50});}else if(barrierTemplate){assert.deepEqual(meta.nativeBarrierAdditionTemplate,barrierTemplate);assert.deepEqual(meta.coverage,{start:barrierTemplate.worldBoundary.effectiveTime,end:50});}else assert.deepEqual(meta.nativeFarmArrivalStopTemplate,f.preparedStop.proposal.nativeStop);return {preparedWorldBoundary:meta.boundary,valid:()=>true,abort:()=>true,commit:(boundary,proof)=>{assert(boundaries.sameNativeWorldBoundary(boundary,shield?meta.boundary:proof.reference.worldBoundary));return true;},presented};}},
