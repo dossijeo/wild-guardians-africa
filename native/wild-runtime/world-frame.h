@@ -1,0 +1,34 @@
+#pragma once
+#include "profile.h"
+#include <vector>
+#include <string>
+
+struct WorldProp {
+    float x = 0, y = 0, z = 0, scale = 1, yaw = 0, radius = 0;
+    int slot = 0;
+};
+struct WorldChunk {
+    int cx = 0, cz = 0;
+    std::vector<float> heights, colors, water; // 49*49, 49*49*3, triangle list xyz absolute
+    std::vector<unsigned char> mask;           // 35*35*4
+    std::vector<WorldProp> props;
+};
+struct WorldItem {
+    std::string mesh; // name as stored in WGL or world resources
+    float x = 0, y = 0, z = 0, scale = 1, yaw = 0, radius = 0, scaleX = 1;
+};
+struct WorldFrame {
+    int biome = 0, culture = 0; // selector indices
+    float x = 0, y = 0, z = 0;  // camera focus
+    float night = 0;
+    std::vector<WorldChunk> chunks;
+    std::vector<WorldItem> items;
+    float heightAt(float px, float pz) const;
+};
+struct WorldCamera {
+    float x = 0, y = 0, z = 0; // absolute target
+    float yaw = 0, pitch = .68f,
+          distance = 22; // radians above horizontal, eye offset (sin yaw, cos yaw) in XZ
+};
+WorldFrame generateWorld(const Campaign &game);
+void populateWorld(WorldFrame &, const Campaign &);

@@ -1,0 +1,265 @@
+#define SDL_MAIN_HANDLED
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_main.h>
+#include "profile.h"
+#include "world-frame.h"
+#include "world-renderer.h"
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
+#include <random>
+#include <stdexcept>
+#include <string>
+#include <vector>
+#include <utility>
+
+// CTest: D3D12 y recursos junto al ejecutable: wild-labs.wgl,
+// world/biome0..5.wgl y world/village0..4.wgl. Sin ventana ni swapchain.
+namespace {
+constexpr Uint32 W = 640, H = 360;
+constexpr Uint32 PITCH = ((W * 4 + 255) / 256) * 64;
+constexpr Uint32 BYTES = PITCH * H * 4;
+namespace fs = std::filesystem;
+
+// Sólo borra directorios recién creados y vacíos, nunca remove_all.
+struct TempProfile {
+    fs::path root;
+    TempProfile() {
+        const auto parent = fs::temp_directory_path();
+        std::random_device random;
+        for (int i = 0; i < 32; ++i) {
+            auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+            fs::path candidate =
+                parent / ("wild-world-qa-" + std::to_string(stamp) + "-" + std::to_string(random()));
+            std::error_code ec;
+            if (fs::create_directory(candidate, ec)) {
+                root = candidate;
+                return;
+            }
+            if (ec && ec != std::errc::file_exists)
+                throw std::runtime_error("crear perfil temporal: " + ec.message());
+        }
+        throw std::runtime_error("no se pudo reservar un perfil temporal único");
+    }
+    ~TempProfile() {
+        if (root.empty())
+            return;
+        std::error_code ec;
+        fs::remove(root / "slots", ec); // Pendings destruidos antes que TempProfile
+        ec.clear();
+        fs::remove(root, ec);
+        if (ec)
+            std::fprintf(stderr, "Aviso: no se pudo retirar directorio temporal vacío: %s\n",
+                         ec.message().c_str());
+    }
+};
+struct Resources {
+    SDL_GPUDevice *gpu = nullptr;
+    SDL_GPUTexture *target = nullptr;
+    SDL_GPUTransferBuffer *readback = nullptr;
+    WorldRenderer renderer;
+    bool sdl = false;
+    ~Resources() {
+        if (gpu) {
+            SDL_WaitForGPUIdle(gpu);
+            renderer.release();
+            if (readback)
+                SDL_ReleaseGPUTransferBuffer(gpu, readback);
+            if (target)
+                SDL_ReleaseGPUTexture(gpu, target);
+            SDL_DestroyGPUDevice(gpu);
+        }
+        if (sdl)
+            SDL_Quit();
+    }
+};
+bool fail(const char *where, const std::string &detail = {}) {
+    std::fprintf(stderr, "ERROR %s: %s\n", where, detail.empty() ? SDL_GetError() : detail.c_str());
+    return false;
+}
+bool capture(Resources &r, const WorldCamera &camera, std::vector<uint8_t> &out) {
+    SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(r.gpu);
+    if (!cmd)
+        return fail("command buffer");
+    if (!r.renderer.prepare(cmd, camera, int(W), int(H), 0.f)) {
+        SDL_CancelGPUCommandBuffer(cmd);
+        return fail("prepare mundo", r.renderer.error);
+    }
+    SDL_GPUColorTargetInfo color{};
+    color.texture = r.target;
+    color.load_op = SDL_GPU_LOADOP_CLEAR;
+    color.store_op = SDL_GPU_STOREOP_STORE;
+    color.clear_color = {0, 0, 0, 1};
+    SDL_GPURenderPass *pass = SDL_BeginGPURenderPass(cmd, &color, 1, nullptr);
+    if (!pass) {
+        SDL_CancelGPUCommandBuffer(cmd);
+        return fail("render pass");
+    }
+    r.renderer.draw(cmd, pass, int(W), int(H));
+    SDL_EndGPURenderPass(pass);
+    SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(cmd);
+    if (!copy) {
+        SDL_CancelGPUCommandBuffer(cmd);
+        return fail("copy pass");
+    }
+    SDL_GPUTextureRegion source{};
+    source.texture = r.target;
+    source.w = W;
+    source.h = H;
+    source.d = 1;
+    SDL_GPUTextureTransferInfo destination{};
+    destination.transfer_buffer = r.readback;
+    destination.pixels_per_row = PITCH;
+    destination.rows_per_layer = H;
+    SDL_DownloadFromGPUTexture(copy, &source, &destination);
+    SDL_EndGPUCopyPass(copy);
+    SDL_GPUFence *fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
+    if (!fence)
+        return fail("enviar y adquirir fence");
+    bool ready = SDL_WaitForGPUFences(r.gpu, true, &fence, 1);
+    SDL_ReleaseGPUFence(r.gpu, fence);
+    if (!ready)
+        return fail("esperar readback");
+    auto *data = static_cast<const uint8_t *>(SDL_MapGPUTransferBuffer(r.gpu, r.readback, false));
+    if (!data)
+        return fail("mapear readback");
+    out.resize(size_t(W) * H * 4);
+    for (Uint32 y = 0; y < H; ++y)
+        std::memcpy(out.data() + size_t(y) * W * 4, data + size_t(y) * PITCH * 4, size_t(W) * 4);
+    SDL_UnmapGPUTransferBuffer(r.gpu, r.readback);
+    return true;
+}
+size_t changed(const std::vector<uint8_t> &a, const std::vector<uint8_t> &b) {
+    size_t n = 0;
+    for (size_t p = 0; p < a.size(); p += 4) {
+        int diff = 0;
+        for (int c = 0; c < 3; ++c)
+            diff = std::max(diff, std::abs(int(a[p + c]) - int(b[p + c])));
+        if (diff >= 4)
+            ++n;
+    }
+    return n;
+}
+size_t variation(const std::vector<uint8_t> &a) {
+    // Cuenta píxeles distintos del primero; no exige un color golden de driver.
+    size_t n = 0;
+    for (size_t p = 0; p < a.size(); p += 4) {
+        int diff = 0;
+        for (int c = 0; c < 3; ++c)
+            diff = std::max(diff, std::abs(int(a[p + c]) - int(a[c])));
+        if (diff >= 4)
+            ++n;
+    }
+    return n;
+}
+} // namespace
+int main() {
+    SDL_SetMainReady();
+    Resources r;
+    try {
+        if (!SDL_Init(SDL_INIT_VIDEO)) {
+            fail("SDL_Init");
+            return 1;
+        }
+        r.sdl = true;
+        r.gpu = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_DXBC, false, "direct3d12");
+        if (!r.gpu) {
+            fail("crear D3D12");
+            return 1;
+        }
+        const char *driver = SDL_GetGPUDeviceDriver(r.gpu);
+        if (!driver || std::strcmp(driver, "direct3d12")) {
+            fail("backend distinto de D3D12");
+            return 1;
+        }
+        if (!r.renderer.init(r.gpu, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM)) {
+            fail("init mundo", r.renderer.error);
+            return 1;
+        }
+        SDL_GPUTextureCreateInfo desc{};
+        desc.type = SDL_GPU_TEXTURETYPE_2D;
+        desc.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+        desc.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
+        desc.width = W;
+        desc.height = H;
+        desc.layer_count_or_depth = 1;
+        desc.num_levels = 1;
+        desc.sample_count = SDL_GPU_SAMPLECOUNT_1;
+        r.target = SDL_CreateGPUTexture(r.gpu, &desc);
+        if (!r.target) {
+            fail("destino RGBA");
+            return 1;
+        }
+        SDL_GPUTransferBufferCreateInfo transfer{};
+        transfer.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;
+        transfer.size = BYTES;
+        r.readback = SDL_CreateGPUTransferBuffer(r.gpu, &transfer);
+        if (!r.readback) {
+            fail("readback");
+            return 1;
+        }
+        std::vector<uint8_t> previous;
+        for (int biome = 0; biome < 6; ++biome) {
+            TempProfile temp;
+            Profile profile;
+            profile.root = temp.root;
+            auto pending = profile.prepareStart(biome, biome % 5, true);
+            const Campaign game = pending->preview();
+            WorldFrame frame = generateWorld(game);
+            populateWorld(frame, game);
+            if (frame.biome != biome || frame.culture != biome % 5 || frame.items.empty() ||
+                frame.chunks.empty()) {
+                std::fprintf(stderr, "ERROR bioma %d: identidad incorrecta o mundo vacío\n", biome);
+                return 1;
+            }
+            if (!r.renderer.load(frame)) {
+                fail("load mundo", r.renderer.error);
+                return 1;
+            }
+            WorldCamera camera;
+            camera.x = frame.x;
+            camera.y = frame.heightAt(frame.x, frame.z) + .18f;
+            camera.z = frame.z;
+            camera.yaw = .5f;
+            camera.pitch = .68f;
+            camera.distance = 38.f;
+            std::vector<uint8_t> first, moved;
+            if (!capture(r, camera, first))
+                return 1;
+            camera.yaw += .35f;
+            if (!capture(r, camera, moved))
+                return 1;
+            const auto v = variation(first), m = changed(first, moved),
+                       b = previous.empty() ? 0 : changed(previous, first);
+            std::printf("bioma=%d cultura=%d chunks=%zu items=%zu variación=%zu giro=%zu cambio_bioma=%zu\n",
+                        biome, biome % 5, frame.chunks.size(), frame.items.size(), v, m, b);
+            if (v < 200 || m < 200 || (!previous.empty() && b < 200)) {
+                std::fprintf(stderr, "ERROR bioma %d: imagen uniforme o cambio insuficiente\n", biome);
+                return 1;
+            }
+            previous = std::move(first);
+            if (!SDL_WaitForGPUIdle(r.gpu)) {
+                fail("idle antes de cerrar");
+                return 1;
+            }
+            r.renderer.close();
+            if (!SDL_WaitForGPUIdle(r.gpu)) {
+                fail("idle tras cerrar");
+                return 1;
+            }
+        }
+        std::puts("WorldRenderer: seis biomas y giro verificados offscreen");
+        return 0;
+    } catch (const std::exception &e) {
+        std::fprintf(stderr, "ERROR excepción: %s\n", e.what());
+        return 1;
+    }
+}

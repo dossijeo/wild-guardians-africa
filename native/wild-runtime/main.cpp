@@ -20,7 +20,7 @@
 #include "journey.h"
 #include "media.h"
 #include "labs.h"
-#include "campaign-view.h"
+#include "world-view.h"
 #include "loading-screen.h"
 
 namespace {
@@ -45,7 +45,7 @@ struct App {
     Profile profile;
     Preferences saved;
     LoadingScreen loading;
-    CampaignView campaign;
+    WorldView world;
     float reveal = 0.f;
     LicenseView license;
 
@@ -56,11 +56,12 @@ struct App {
     }
 
     bool viewer() const {
-        return loading.active || license.active || labs.active || media.active || campaign.active;
+        return loading.active || license.active || labs.active || media.active || world.active;
     }
     void audio() {
         media.reducedMotion(wildMenu.reduced);
-        media.settings(wildMenu.musicOn, wildMenu.music, wildMenu.sfx, suspended || loading.active);
+        media.settings(wildMenu.musicOn, wildMenu.music, wildMenu.sfx,
+                       suspended || loading.active || world.active);
         loading.suspend(suspended);
     }
     void refresh() {
@@ -134,7 +135,7 @@ struct App {
         if (id.empty() || automated)
             return;
         try {
-            if (id == "start" || id == "load" || id == "import") {
+            if (id == "start" || id == "random" || id == "load" || id == "import") {
                 std::filesystem::path path;
                 if (id == "import") {
                     path = drop.empty() ? chooseSave() : drop;
@@ -143,9 +144,10 @@ struct App {
                 }
                 using Source = LoadingScreen::Source;
                 loading.begin(profile,
-                              id == "start"  ? Source::New
-                              : id == "load" ? Source::Slot
-                                             : Source::Import,
+                              id == "start"    ? Source::Village
+                              : id == "random" ? Source::New
+                              : id == "load"   ? Source::Slot
+                                               : Source::Import,
                               Preferences::from(m), m.slotId, path);
                 audio();
             } else if (id == "erase" || id == "retry") {
@@ -191,6 +193,8 @@ struct App {
     void loadingFailed(const std::exception &e) {
         SDL_Log("Campaign preparation: %s", e.what());
         loading.cancel();
+        loading.stopAmbient();
+        world.close();
         audio();
         wildMenu.cancelPointer();
         if (loading.source == LoadingScreen::Source::Import)
@@ -201,7 +205,8 @@ struct App {
                                                 : "No se pudo preparar la partida.");
     }
     void completeLoading(double now) {
-        const bool fresh = loading.source == LoadingScreen::Source::New;
+        const bool fresh =
+            loading.source == LoadingScreen::Source::New || loading.source == LoadingScreen::Source::Village;
         auto state = loading.finish();
         auto &m = wildMenu;
         m.slotId = state.id;
@@ -220,7 +225,7 @@ struct App {
             journey.go("continue", now, true);
         }
         m.cancelPointer();
-        campaign.open(std::move(state), Preferences::from(m), fresh);
+        world.open(std::move(state), Preferences::from(m), fresh);
         reveal = m.reduced ? .12f : .45f;
         audio();
     }
@@ -238,6 +243,8 @@ struct App {
     ~App() {
         if (gpu) {
             waitIdle();
+            world.close();
+            world.renderer.release();
             loading.release();
             media.release();
             labs.release();
@@ -308,6 +315,10 @@ bool initialize(App &app) {
     }
     if (!app.loading.init(app.gpu, SDL_GetGPUSwapchainTextureFormat(app.gpu, app.window)))
         return fail("diorama de carga");
+    if (!app.world.renderer.init(app.gpu, SDL_GetGPUSwapchainTextureFormat(app.gpu, app.window))) {
+        SDL_Log("World init: %s", app.world.renderer.error.c_str());
+        return false;
+    }
     app.configure();
     SDL_SetWindowMinimumSize(app.window, 320, 320);
     int w = 0, h = 0;
@@ -335,6 +346,8 @@ std::string journeyDoor(const std::string &screen) {
 }
 void drawOverlay(void *context, SDL_GPUCommandBuffer *cmd, SDL_GPURenderPass *pass, Uint32 w, Uint32 h) {
     auto &app = *static_cast<App *>(context);
+    if (app.world.active)
+        app.world.renderer.draw(cmd, pass, int(w), int(h));
     if (app.loading.active)
         app.loading.draw(cmd, pass, int(w), int(h));
     if (app.labs.active)
@@ -478,9 +491,11 @@ int main(int argc, char **argv) {
                 const double eventNow = double(SDL_GetTicks()) * .001;
                 const WildTrip flight = app.journey.sample(eventNow);
                 if (app.viewer()) {
-                    if (app.loading.active)
+                    if (app.loading.active) {
                         app.loading.event(scaled, pixelW, pixelH);
-                    else if (app.media.active)
+                        if (!app.loading.active)
+                            app.world.close();
+                    } else if (app.media.active)
                         app.media.event(scaled);
                     else if (app.labs.active) {
                         app.labs.event(scaled);
@@ -489,9 +504,11 @@ int main(int argc, char **argv) {
                     } else if (app.license.active)
                         app.license.event(scaled, pixelW, pixelH);
                     else {
-                        bool fresh = app.campaign.fresh;
-                        app.campaign.event(scaled, pixelW, pixelH);
-                        if (!app.campaign.active && fresh) {
+                        bool fresh = app.world.fresh();
+                        app.world.event(scaled, pixelW, pixelH);
+                        if (!app.world.active)
+                            app.loading.stopAmbient();
+                        if (!app.world.active && fresh) {
                             app.displayedMenu = app.wildMenu;
                             app.wildMenu.show("home", "new");
                             app.journey.go("", eventNow, app.wildMenu.reduced);
@@ -621,6 +638,15 @@ int main(int argc, char **argv) {
             continue;
         }
 
+        if (app.loading.active) {
+            try {
+                if (app.loading.poll() && !smokeGarden)
+                    app.world.begin(app.loading.snapshot(), app.loading.nightFactor());
+                app.world.poll();
+            } catch (const std::exception &e) {
+                app.loadingFailed(e);
+            }
+        }
         SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(app.gpu);
         if (!cmd) {
             fail("SDL_AcquireGPUCommandBuffer");
@@ -671,7 +697,8 @@ int main(int argc, char **argv) {
         }
         if (app.loading.active) {
             try {
-                app.loading.prepare(cmd, app.ui, int(width), int(height), dt);
+                app.loading.prepare(cmd, app.ui, int(width), int(height), dt,
+                                    app.world.ready() || smokeGarden);
             } catch (const std::exception &e) {
                 app.loadingFailed(e);
                 app.ui.begin();
@@ -679,8 +706,15 @@ int main(int argc, char **argv) {
         }
         if (app.license.active)
             app.license.draw(app.ui, int(width), int(height));
-        if (app.campaign.active)
-            app.campaign.draw(app.ui, app.wildMenu, int(width), int(height));
+        if (app.world.active && !app.world.prepare(cmd, app.ui, app.wildMenu, int(width), int(height), dt)) {
+            SDL_Log("World: %s", app.world.renderer.error.c_str());
+            app.world.close();
+            app.loading.stopAmbient();
+            app.audio();
+            app.wildMenu.showError(app.wildMenu.english ? "Could not display the world."
+                                                        : "No se pudo mostrar el mundo.");
+            app.ui.begin();
+        }
         if (showUI && !app.viewer()) {
             app.wildMenu.resize(int(width), int(height));
             // The outgoing section remains visible until its dissolve ends.
@@ -710,7 +744,7 @@ int main(int argc, char **argv) {
         if (!app.menu.draw(cmd, target, width, height, sceneTime, yaw, pitch, zoom, app.wildMenu.sun,
                            app.wildMenu.glow, app.wildMenu.fireflies, showUI ? drawOverlay : nullptr,
                            showUI ? &app : nullptr, trip, app.wildMenu.firePower, app.wildMenu.menuQuality,
-                           app.loading.active)) {
+                           app.loading.active || app.world.active)) {
             const std::string original = SDL_GetError();
             // The swapchain texture is already acquired: SDL requires submission.
             if (!SDL_SubmitGPUCommandBuffer(cmd))
@@ -737,7 +771,7 @@ int main(int argc, char **argv) {
 
         if (smokeGarden) {
             if (inputPhase == 3) {
-                if (app.loading.active || app.campaign.active || !app.waitIdle())
+                if (app.loading.active || app.world.active || !app.waitIdle())
                     return 1;
                 bool damaged = false;
                 if (!app.profile.list(damaged).empty() || damaged)

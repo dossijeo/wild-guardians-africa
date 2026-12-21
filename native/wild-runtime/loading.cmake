@@ -2,7 +2,7 @@
 find_package(Threads REQUIRED)
 target_sources(wild-native PRIVATE loading-renderer.cpp loading-sound.cpp)
 target_link_libraries(wild-native PRIVATE Threads::Threads)
-function(wild_loading_resources converter)
+function(wild_scene_resources folder converter)
   set(script "${CMAKE_CURRENT_SOURCE_DIR}/${converter}.cjs")
   execute_process(COMMAND "${NODE_EXECUTABLE}" "${script}" --inputs "${WILD_ASSET_ROOT}"
     OUTPUT_VARIABLE paths COMMAND_ERROR_IS_FATAL ANY)
@@ -16,17 +16,17 @@ function(wild_loading_resources converter)
   endforeach()
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${inputs})
   set(outputs ${ARGN})
-  list(TRANSFORM outputs PREPEND "${WILD_RUNTIME_DIR}/loading/")
+  list(TRANSFORM outputs PREPEND "${WILD_RUNTIME_DIR}/${folder}/")
   add_custom_command(OUTPUT ${outputs}
     COMMAND ${CMAKE_COMMAND} -E env "WG_FFMPEG=${WILD_FFMPEG}" "${NODE_EXECUTABLE}"
-      "${script}" "${WILD_ASSET_ROOT}" "${WILD_RUNTIME_DIR}/loading"
-    DEPENDS ${inputs} VERBATIM)
+      "${script}" "${WILD_ASSET_ROOT}" "${WILD_RUNTIME_DIR}/${folder}"
+    DEPENDS "${script}" ${inputs} VERBATIM)
   add_custom_target(${converter} DEPENDS ${outputs})
   add_dependencies(wild-native ${converter})
 endfunction()
-wild_loading_resources(convert-morph maize-morph.wgm)
-wild_loading_resources(convert-garden soil.rgba mesa.rgba)
-wild_loading_resources(convert-loading amb_birds.wav amb_night.wav farm_crop_interact.wav)
+wild_scene_resources(loading convert-morph maize-morph.wgm)
+wild_scene_resources(loading convert-garden soil.rgba mesa.rgba)
+wild_scene_resources(loading convert-loading amb_birds.wav amb_night.wav farm_crop_interact.wav)
 
 if(BUILD_TESTING)
   add_executable(wild-garden-test loading-garden-test.cpp)

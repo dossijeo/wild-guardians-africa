@@ -3,6 +3,7 @@
 #endif
 #include "profile.h"
 #include "campaign-templates.h"
+#include "world-sites.h"
 #include <windows.h>
 #include <objbase.h>
 #include <json.hpp>
@@ -194,15 +195,20 @@ Campaign PendingCampaign::finish() {
 Campaign Profile::start(int biome, int culture) const {
     return prepareStart(biome, culture)->finish();
 }
-std::unique_ptr<PendingCampaign> Profile::prepareStart(int biome, int culture) const {
-    auto state = templates().at(biome).at(culture);
+std::unique_ptr<PendingCampaign> Profile::prepareStart(int biome, int culture, bool village) const {
+    // Sites were selected against the real WASM navigation and placement rules
+    // during the asset build. Only the identity of this new slot is assigned here.
+    require(biome >= 0 && biome < 6 && culture >= 0 && culture < 5);
+    auto state = village ? Json::parse(worldSites[biome][culture]) : templates().at(biome).at(culture);
     auto stamp = std::chrono::duration_cast<std::chrono::milliseconds>(
                      std::chrono::system_clock::now().time_since_epoch())
                      .count();
     state["slotId"] = uuid();
-    state["seed"] = std::to_string(stamp);
     state["savedAt"] = stamp;
-    state["rng"] = uint32_t(stamp) ? uint32_t(stamp) : 918271u;
+    if (!village) {
+        state["seed"] = std::to_string(stamp);
+        state["rng"] = uint32_t(stamp) ? uint32_t(stamp) : 918271u;
+    }
     auto pending = std::make_unique<PendingCampaign>(decode(state.dump()));
     pending->stage(slot(root, pending->preview().id));
     return pending;

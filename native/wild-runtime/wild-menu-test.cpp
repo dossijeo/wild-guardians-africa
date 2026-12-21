@@ -274,6 +274,9 @@ static void menuFlows() {
     key(menu, SDLK_RETURN);
     key(menu, SDLK_RETURN);
     check(menu.action == "start", "selector requests start");
+    menu.focus = "random";
+    key(menu, SDLK_RETURN);
+    check(menu.action == "random", "random terrain remains available");
     menu.action.clear();
     menu.show("credits", "ga");
     menu.showError("error");

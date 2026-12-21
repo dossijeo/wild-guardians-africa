@@ -8,9 +8,11 @@
 
 // One I/O lane, one queued request at most. Worker code never touches SDL or the
 // live profile. A cancelled request can finish reading but has no way to publish.
-class CampaignLoader {
-    using Draft = std::unique_ptr<PendingCampaign>;
+template <class Draft> class BackgroundJob {
+  protected:
     using Task = std::packaged_task<Draft()>;
+
+  private:
     std::mutex mutex;
     std::condition_variable wake;
     bool stopping = false;
@@ -33,9 +35,8 @@ class CampaignLoader {
     }
 
   public:
-    enum class Source { New, Slot, Import };
-    CampaignLoader() = default;
-    ~CampaignLoader() {
+    BackgroundJob() = default;
+    ~BackgroundJob() {
         {
             std::lock_guard lock(mutex);
             stopping = true;
@@ -44,17 +45,9 @@ class CampaignLoader {
         if (worker.joinable())
             worker.join();
     }
-    void request(Profile profile, Source source, int biome, int culture, std::string slot,
-                 std::filesystem::path file = {}) {
-        Task task([=]() -> Draft {
-            if (source == Source::New)
-                return profile.prepareStart(biome, culture);
-            if (source == Source::Import)
-                return profile.prepareImport(file);
-            return std::make_unique<PendingCampaign>(profile.load(slot));
-        });
+    void start(Task task) {
         if (!worker.joinable())
-            worker = std::thread(&CampaignLoader::run, this);
+            worker = std::thread(&BackgroundJob::run, this);
         result = task.get_future();
         {
             std::lock_guard lock(mutex);
@@ -71,5 +64,21 @@ class CampaignLoader {
         if (result.valid() && result.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
             return result.get();
         return {};
+    }
+};
+class CampaignLoader : public BackgroundJob<std::unique_ptr<PendingCampaign>> {
+    using Draft = std::unique_ptr<PendingCampaign>;
+
+  public:
+    enum class Source { New, Village, Slot, Import };
+    void request(Profile profile, Source source, int biome, int culture, std::string slot,
+                 std::filesystem::path file = {}) {
+        start(Task([=]() -> Draft {
+            if (source == Source::New || source == Source::Village)
+                return profile.prepareStart(biome, culture, source == Source::Village);
+            if (source == Source::Import)
+                return profile.prepareImport(file);
+            return std::make_unique<PendingCampaign>(profile.load(slot));
+        }));
     }
 };

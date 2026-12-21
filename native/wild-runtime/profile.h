@@ -64,7 +64,7 @@ struct Profile {
     Preferences read() const;
     void write(const Preferences &) const;
     std::vector<Campaign> list(bool &damaged) const;
-    std::unique_ptr<PendingCampaign> prepareStart(int biome, int culture) const;
+    std::unique_ptr<PendingCampaign> prepareStart(int biome, int culture, bool village = false) const;
     std::unique_ptr<PendingCampaign> prepareImport(const std::filesystem::path &) const;
     Campaign start(int biome, int culture) const;
     Campaign load(const std::string &id) const;

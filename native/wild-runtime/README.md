@@ -1,12 +1,12 @@
 # Wild Guardians · Wild UI nativa
 
-La fase 4 presenta el menú del santuario y el jardín de carga interactivo en Windows x64 mediante C++, SDL3, SDL_GPU y Direct3D 12. La ventana y la interfaz usan un mismo dispositivo de gráficos. El ejecutable funciona sin navegador, WebView2, servidor, Node ni JavaScript.
+La fase 5 conecta el menú del santuario y el jardín de carga interactivo con la exploración del mundo 3D en Windows x64 mediante C++, SDL3, SDL_GPU y Direct3D 12. La ventana y la interfaz usan un mismo dispositivo de gráficos. El ejecutable funciona sin navegador, WebView2, servidor, Node ni JavaScript.
 
 ## Abrir el menú
 
-Descomprime el ZIP y ejecuta `wild-native.exe`. Mantén a su lado la DLL, los tres archivos de recursos y las carpetas `media`, `loading` y `licenses`. Hace falta un controlador compatible con D3D12 y la biblioteca del sistema `D3DCompiler_47.dll`.
+Descomprime el ZIP y ejecuta `wild-native.exe`. Mantén a su lado la DLL, los tres archivos de recursos y las carpetas `media`, `loading`, `world` y `licenses`. Hace falta un controlador compatible con D3D12 y la biblioteca del sistema `D3DCompiler_47.dll`.
 
-- **Juego nuevo** combina seis biomas y cinco culturas. Puedes ampliar cada imagen antes de elegir. Al terminar la carga, crea una partida inicial en una ranura nueva y abre su ficha. La ficha es de solo lectura y la simulación jugable sigue pendiente de migración.
+- **Juego nuevo** combina seis biomas y cinco culturas. Puedes ampliar cada imagen antes de elegir. Elige **Ver poblado** para una visita con casas o **Terreno al azar** para un paisaje sin asentamiento, con semilla nueva. Intro sobre una cultura abre su poblado. Al terminar el jardín se crea una ranura.
 - **Continuar** permite consultar las ranuras, importar una copia JSON de campaña o borrar una ranura local con confirmación. También puedes arrastrar un JSON al menú. La versión nativa guarda los datos por separado en el directorio de preferencias de SDL, bajo `Wild Guardians/Wild Native`. Para pruebas, `WG_NATIVE_PROFILE` permite elegir otro directorio. La aplicación no lee IndexedDB.
 - **Opciones** conserva idioma, música, volumen, iluminación, luciérnagas, movimiento, calidad del menú y preferencias de calidad y resolución para el futuro mundo jugable.
 - **Biblioteca** reúne tres laboratorios 3D, cinemáticas, dos galerías y los créditos tipográficos. Consulta los detalles más abajo.
@@ -20,7 +20,24 @@ Juego nuevo, Continuar e Importar abren una parcela con cuatro plantas de maíz.
 - **Continuar**, **Intro** o **Espacio** permiten terminar cuando aparece el botón. El jardín también avanza automáticamente tras unos segundos de inactividad. Los últimos brotes tienen tiempo de crecer antes del fundido.
 - **Movimiento reducido** detiene la órbita y sustituye la subida de cámara por un fundido breve. El volumen de efectos controla el ambiente y la siembra.
 
-La preparación del archivo se realiza en un hilo de trabajo. El porcentaje sigue el crecimiento del jardín una vez preparada la partida y enviado el primer cuadro. Al acabar se abre la ficha de campaña de solo lectura. La entrada al mundo jugable requiere la siguiente parte de la migración.
+La lectura del archivo y el cálculo de terreno se hacen en segundo plano. El porcentaje sigue el crecimiento del jardín. La transición espera a que el mundo y sus recursos estén preparados.
+
+## Explorar el mundo
+
+El reloj y el saldo corresponden al instante del guardado. Puedes recorrer una zona de 240 × 240 metros. La cámara se desplaza hasta 48 metros por eje desde su punto de partida. La simulación permanece detenida y la visita no cambia el progreso.
+
+| Acción | Ratón o pantalla táctil | Teclado |
+| --- | --- | --- |
+| Desplazar | Arrastrar con el botón izquierdo o un dedo | Flechas |
+| Girar | Arrastrar con el botón derecho o girar con dos dedos | Q y E |
+| Acercar y alejar | Rueda o pinza | + y − |
+| Recuperar encuadre | Centrar | R |
+| Consultar la partida | Información | Tab hasta Información e Intro |
+| Cerrar la ficha o salir del mundo | Volver | Esc |
+
+Cada una de las 30 parejas de bioma y cultura tiene un emplazamiento fijo. La compilación ejecuta la búsqueda original de ubicaciones sobre dos semillas por pareja, con el motor WebAssembly del repositorio. Al abrir el EXE, el generador de terreno C++ nativo usa la semilla elegida. Dos visitas nuevas al mismo poblado comparten terreno y tienen ranuras independientes. Las partidas de la fase anterior sin asentamiento se abren como terreno libre.
+
+Los guardados compatibles muestran el poblado, los centros en pie, las defensas y los cultivos vivos. Faltan los personajes, la fauna, la construcción interactiva, el combate y la simulación. La presentación de cultivos y daños usa etapas estáticas. La iluminación y los materiales son aproximaciones. El cielo, la niebla y el agua usan su propio reloj visual. La vista nocturna depende de la hora de la partida.
 
 ## Biblioteca
 
@@ -67,7 +84,7 @@ Se necesitan CMake 3.21 o posterior, Ninja, un compilador C++17 de Windows x64, 
 
 FFmpeg solo convierte medios al compilar. CMake descarga la cabecera y licencia de nlohmann/json 3.12.0 y verifica sus hashes. Para compilar sin red, indica una carpeta con `json.hpp` y `json-license.txt` mediante `-DWILD_JSON_DIR`.
 
-Desde la raíz del repositorio en PowerShell, con CMake, Ninja, Node y Clang en PATH, indica dónde descomprimiste el SDK. En un árbol parcial asigna a `$assets` la raíz del repositorio completo que contiene `public` y `node_modules`.
+Desde la raíz del repositorio en PowerShell, con CMake, Ninja, Node y Clang en PATH, indica dónde descomprimiste el SDK. En un árbol parcial asigna a `$assets` la raíz del repositorio completo que contiene `public`, `src`, `content` y `node_modules`, incluido `src/world/wild-engine/spatial-savanna.wasm`.
 
 ```powershell
 $assets = $PWD.Path

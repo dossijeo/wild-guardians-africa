@@ -539,7 +539,16 @@ struct WildMenu {
                             iy = gy + row * (ch + gap) + (ch - ih) * .5f;
                 add(id, b ? biomeName(i) : cultureName(i), ix, iy, iw, ih, 1, id, i == selected);
             }
-            footer(!lib, b ? tr("Continuar", "Continue") : tr("Comenzar", "Start"));
+            if (screen == "culture") {
+                const float total = std::min(pw * .88f, footH * 12.8f + 2 * gap), usable = total - 2 * gap;
+                const float start = cx - total * .5f;
+                add("back", tr("Volver", "Back"), start, footY, usable * .235f, footH);
+                add("random", tr("Terreno al azar", "Random terrain"), start + usable * .235f + gap, footY,
+                    usable * .41f, footH);
+                add("next", tr("Ver poblado", "Visit village"), start + usable * .645f + 2 * gap, footY,
+                    usable * .355f, footH);
+            } else
+                footer(!lib, tr("Continuar", "Continue"));
             if (!lib) {
                 float z = std::min(42.f, ph * .12f);
                 add("zoom", tr("Ampliar", "Zoom"), cx + gw * .5f - z, py + ph * .115f - z * .5f, z, z);
@@ -795,6 +804,10 @@ struct WildMenu {
     void activate(const std::string &id, bool keyboard = false) {
         if (id == "back") {
             back();
+            return;
+        }
+        if (screen == "culture" && id == "random") {
+            action = "random";
             return;
         }
         if (screen == "summary" && id == "start") {

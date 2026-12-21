@@ -37,6 +37,7 @@ class LoadingScreen {
     }
     void release() {
         cancel();
+        stopAmbient();
         renderer.release();
     }
     void begin(const Profile &profile, Source kind, const Preferences &settings, const std::string &slot,
@@ -52,6 +53,7 @@ class LoadingScreen {
         active = true;
     }
     void suspend(bool paused) { sound.suspend(paused); }
+    void stopAmbient() { sound.stop(); }
     void cancel() {
         if (!active)
             return;
@@ -75,11 +77,9 @@ class LoadingScreen {
     }
     void submitted() { presented = true; }
     size_t plantCount() const { return garden.frame().plants.size(); }
-    // Snapshot I/O and GPU admission gate growth. The progress animation shows
-    // the garden coming to maturity, never a speculative world download.
-    void prepare(SDL_GPUCommandBuffer *cmd, WildUI &ui, int width, int height, float dt) {
-        garden.resize(width, height);
-        elapsed += dt;
+    const Campaign &snapshot() const { return draft->preview(); }
+    float nightFactor() const { return night; }
+    bool poll() {
         if (!draft) {
             draft = loader.poll();
             if (draft) {
@@ -87,12 +87,20 @@ class LoadingScreen {
                 biome = state.biome;
                 night = nightLevel(state);
                 sound.start(night >= .5f, gain);
-                SDL_Log("garden prepared day=%d biome=%d night=%.2f", state.day, biome, night);
+                return true;
             }
         }
-        const bool available = draft && presented;
+        return false;
+    }
+    // Snapshot I/O and GPU admission gate growth. The progress animation shows
+    // the garden coming to maturity, never a speculative world download.
+    void prepare(SDL_GPUCommandBuffer *cmd, WildUI &ui, int width, int height, float dt, bool worldReady) {
+        garden.resize(width, height);
+        elapsed += dt;
+        const bool available = draft && presented && worldReady;
         const float growthTime = reduced ? .35f : 4.f;
-        const float target = available ? std::min(.99f, elapsed / growthTime) : 0.f;
+        const float target =
+            draft && presented ? std::min(worldReady ? .99f : .82f, elapsed / growthTime) : 0.f;
         if (available && !ready && !garden.interacting() &&
             (garden.proceed || (elapsed >= (reduced ? 2.5f : 7.f) && elapsed - lastPlant >= 1.5f)))
             ready = true;
@@ -123,7 +131,8 @@ class LoadingScreen {
             throw std::logic_error("Incomplete loading");
         auto state = draft->finish();
         SDL_Log("garden complete plants=%zu", plantCount());
-        cancel();
+        draft.reset();
+        active = false; // keep the ambient loop through the world transition
         return state;
     }
 };

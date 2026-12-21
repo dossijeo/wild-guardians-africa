@@ -3,7 +3,7 @@
 #include "wild-menu.h"
 #include <utility>
 
-// Full snapshot and rendering preferences at the boundary with the future world.
+// Details overlay for the current exploration session.
 // Viewing a campaign is read-only and never advances the simulation.
 struct CampaignView {
     Campaign game;
@@ -23,7 +23,6 @@ struct CampaignView {
     void close() {
         active = false;
         armed = false;
-        game = Campaign{};
     }
     void event(const SDL_Event &ev, int w, int h) {
         if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat &&
@@ -82,8 +81,7 @@ struct CampaignView {
         ui.text(day, cx, top + ph * fy, std::min(24.f, ph * .058f), pw * .84f, 0xffdc94ff);
         ui.text((en ? "Seed   " : "Semilla   ") + game.seed, cx, top + ph * (portrait ? .699f : .631f),
                 std::min(19.f, ph * .048f), pw * .8f, 0xe2efdaff);
-        ui.text(en ? "The playable world is not available in this build."
-                   : "El mundo jugable aún no está en esta versión.",
+        ui.text(en ? "Exploration mode  ·  Simulation paused" : "Modo exploración  ·  Simulación en pausa",
                 cx, top + ph * (portrait ? .777f : .725f), std::min(20.f, ph * .05f), pw * .85f);
         const float bw = std::min(pw * .62f, 290.f), bh = std::clamp(ph * .117f, 36.f, 57.f);
         back = {cx - bw * .5f, top + ph * .866f - bh * .5f, bw, bh};
