@@ -66,7 +66,7 @@ function terrainDetour(actor,goal,blockers,nav,worker,clear){
   const origin={x:actor.x,z:actor.z,radius:radius(actor)},snapshot=blockers.map(b=>({x:b.x,z:b.z,radius:radius(b)}));
   const snapshotClear=(a,b)=>actorSegmentClear(a,b,origin,snapshot);
   const search=Object.assign(Object.create(Object.getPrototypeOf(nav)),nav,{
-    preparedPaths:null,walkCache:new Map(),segmentCache:new Map(),failedPaths:new Set(),closedRegions:new Map(),searchedRegions:[],searchNeighborCache:new Map(),portalGraphs:new Map(),
+    preparedPaths:null,walkCache:new Map(),segmentCache:new Map(),failedPaths:new Set(),closedRegions:new Map(),searchedRegions:[],searchNeighborCache:new Map(),portalGraphs:new Map(),_hierarchical:null,
     testWalkable:(x,z,r,ignore,w)=>nav.walkable(x,z,r,ignore,w)&&snapshotClear({x,z},{x,z}),
     testSegmentClear:(a,b,r,ignore,w)=>nav.segmentClear(a,b,r,ignore,w)&&snapshotClear(a,b)
   });
