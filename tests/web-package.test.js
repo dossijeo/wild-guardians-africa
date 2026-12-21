@@ -14,6 +14,8 @@ test('all original GLBs resolve to one distinct runtime variant',()=>{
 test('Wild UI crop portraits leave room for the circular rim in the released menu',async()=>{
  const {default:sharp}=await import('sharp');
  const catalog='content/crop-thumbnails.json';
+ const {crops:lab}=JSON.parse(readFileSync(new URL('../public/library/manifest.json',import.meta.url)));
+ assert.equal(lab.payloads.find(p=>p.id==='thumbnailData')?.path,'/'+catalog);
  const images=JSON.parse(readFileSync(new URL('../content/manifests/image-runtime.json',import.meta.url)));
  const crops=JSON.parse(publicText(readFileSync(new URL('../public/'+catalog,import.meta.url),'utf8'),catalog,images));
  const previous=JSON.parse(readFileSync(new URL('../content/manifests/retired-crop-thumbnails.json',import.meta.url)));

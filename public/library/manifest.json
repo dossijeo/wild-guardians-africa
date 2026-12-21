@@ -13,7 +13,7 @@
       },
       {
         "id": "thumbnailData",
-        "path": "/library/crops/thumbnailData.json"
+        "path": "/content/crop-thumbnails.json"
       },
       {
         "id": "bakedBridges",

@@ -22,11 +22,12 @@ for key,prefix in selected.items():
             data['encoding']='gzip-binary'
         if key=='crops' and data['id']=='bridgeData':
             data={'id':'bridgeData','path':'/content/crop-bridges.json','encoding':'gzip-json'}
-        if 'path' in data:
-            path=root/data.pop('path').lstrip('/');
-            if path!=root/'content/crop-bridges.json':
-                shutil.copyfile(path,folder/path.name);data['path']=f'/library/{key}/{path.name}'
-            else:data['path']='/content/crop-bridges.json'
+        elif key=='crops' and data['id']=='thumbnailData':
+            data={'id':'thumbnailData','path':'/content/crop-thumbnails.json'}
+        elif 'path' in data:
+            path=root/data['path'].lstrip('/')
+            shutil.copyfile(path,folder/path.name)
+            data['path']=f'/library/{key}/{path.name}'
         result[key]['payloads'].append(data)
     if key=='crops':result[key]['payloads'].append({'id':'bakedBridges','url':crop_assets['bridges']['url'],'encoding':'gzip-binary'})
 (root/'public/library/manifest.json').write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf-8')
