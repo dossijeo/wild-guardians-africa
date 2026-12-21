@@ -274,7 +274,8 @@ struct WildMenu {
                  17.f * scale, pw * .86f);
         for (const auto &c : controls) {
             if (c.kind == 5) {
-                const bool side = c.w > c.h * 3.1f;
+                // Switch to a side thumbnail before a shallow banner clips the main subject.
+                const bool side = c.w >= 220.f && c.w > c.h * 2.05f;
                 const bool selected = c.id == focus;
                 const float artH = side ? c.h - 10 : c.h * .61f;
                 const float artW = side ? c.w * .39f : c.w - 10;
@@ -356,6 +357,8 @@ struct WildMenu {
             maxWidth = 540.f;
         else if (screen == "continue" || screen == "credits")
             maxWidth = 560.f;
+        else if (screen == "library")
+            maxWidth = 720.f;
         else if (screen == "help")
             maxWidth = 620.f;
         else if (screen == "options" || screen == "light")

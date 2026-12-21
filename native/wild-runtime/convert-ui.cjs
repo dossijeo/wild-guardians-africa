@@ -19,13 +19,9 @@ function sources(root) {
     return path.join(publicDir, "cinematics", file);
   });
   if (acts.length !== 10) throw Error("Expected ten chapters");
-  const library = Object.entries({crops:9, walls:20, destruction:18, cinema:1}).map(([id, n]) => {
-    const scene=chapters.flatMap(a=>a.scenes).find(s=>Number(s.id)===n);
-    return {id, files:scene.layers.map(layer=>{
-      if(!/^layers\/[a-z\d-]+\.webp$/i.test(layer.image))throw Error("Invalid library illustration");
-      return path.join(publicDir,"cinematics",layer.image);
-    })};
-  });
+  const library = ["crops", "walls", "destruction", "cinema"].map(id => ({
+    id, file: path.join(__dirname, "art", "library", id + ".png")
+  }));
   return { acts, library, fonts: FONT_PATHS.map(asset), logo: asset(menu.logo), biomes: selector.biomes.map((x) => asset(x.src)), cultures: selector.cultures.map((x) => asset(x.src)), manifest: [source, path.join(publicDir, "content/menu.json"), path.join(publicDir, "content/selector.json")] };
 }
 const xml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c]);
@@ -89,7 +85,7 @@ async function main() {
   if (!arg) throw Error("Expected repository root and output file, or --inputs <repository-root>");
   const isInputs = arg === "--inputs", root = path.resolve(isInputs ? outArg ?? "." : arg), src = sources(root);
   const dependencyFiles = [__filename, path.join(__dirname, "package.json"), path.join(__dirname, "package-lock.json"), path.join(root, "package.json")];
-  const inputs = [...dependencyFiles, ...src.manifest, ...src.fonts, src.logo, ...src.library.flatMap(l=>l.files), ...src.acts, ...src.biomes, ...src.cultures];
+  const inputs = [...dependencyFiles, ...src.manifest, ...src.fonts, src.logo, ...src.library.map(item => item.file), ...src.acts, ...src.biomes, ...src.cultures];
   for (const file of inputs) if (!fs.statSync(file).isFile()) throw Error("Missing input " + file);
   if (isInputs) {
     console.log(JSON.stringify(inputs));
@@ -144,12 +140,12 @@ async function main() {
   for (const [i,file] of src.acts.entries()) {
     await raw("act" + (i+1), await sharp(file).resize(288,162).png().toBuffer());
   }
-  // Composite original story artwork for the four main shelf illustrations.
-  for (const {id,files} of src.library) {
-    const layers=await Promise.all(files.map(file=>sharp(file).resize(512,288).png().toBuffer()));
-    const painting=await sharp(layers[0]).composite(layers.slice(1).map(input=>({input}))).png().toBuffer();
-    const mask=svg(512,216,'<rect x="1" y="1" width="510" height="214" rx="13" fill="white"/>');
-    await raw("shelf-"+id,await sharp(painting).resize(512,216,{fit:"cover"}).composite([{input:mask,blend:"dest-in"}]).png().toBuffer());
+  // Section covers are independent of the chapter thumbnails and scene order.
+  const shelfMask = svg(512, 216, '<rect x="1" y="1" width="510" height="214" rx="13" fill="white"/>');
+  for (const { id, file } of src.library) {
+    const cover = await sharp(file).resize(512, 216, { fit: "cover" })
+      .composite([{ input: shelfMask, blend: "dest-in" }]).png().toBuffer();
+    await raw("shelf-" + id, cover);
   }
   const width = 4096, pad = 2;
   items.sort((a, b) => b.h - a.h || b.w - a.w || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
@@ -219,7 +215,7 @@ async function main() {
         if (item.x < q.x + q.w + pad && item.x + item.w + pad > q.x && item.y < q.y + q.h + pad && item.y + item.h + pad > q.y) throw Error("Sprites lack padding " + item.name + " " + q.name);
       }
     }
-    for (const name of ["white", "logo", "door-continue", "door-new", "door-options", "door-library", "door-exit", "button", "primary", "panel", "help", "focus", ...Array.from({ length: 6 }, (_, i) => "biome" + i), ...Array.from({ length: 5 }, (_, i) => "culture" + i)]) if (!byName.has(name)) throw Error("Missing sprite " + name);
+    for (const name of ["white", "logo", ...src.library.map(item => "shelf-" + item.id), "door-continue", "door-new", "door-options", "door-library", "door-exit", "button", "primary", "panel", "help", "focus", ...Array.from({ length: 6 }, (_, i) => "biome" + i), ...Array.from({ length: 5 }, (_, i) => "culture" + i)]) if (!byName.has(name)) throw Error("Missing sprite " + name);
     for (const prefix of ["b", "g"]) for (const ch of chars) if (!byName.has(prefix + ch.codePointAt(0))) throw Error("Missing output glyph");
     for (const item of items.filter((v) => /^[bg][0-9]+$/.test(v.name))) {
       let ink = 0;

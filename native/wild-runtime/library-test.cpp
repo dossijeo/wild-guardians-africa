@@ -6,6 +6,8 @@
 #include <SDL3/SDL_main.h>
 #include <windows.h>
 #include <d3dcompiler.h>
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -161,6 +163,28 @@ bool labCycle(Resources &r, const char *id, int count, bool english) {
     std::printf("laboratorio %s %s: %d selecciones y retorno OK\n", id, english ? "EN" : "ES", count);
     return true;
 }
+// The subtitle panel is the first sprite. Its glyphs precede the navigation buttons.
+bool centeredCaption(const WildUI &ui) {
+    const auto &panel = ui.vertices.front();
+    float top = H, bottom = 0, textTop = H, textBottom = 0;
+    for (const auto &v : ui.vertices) {
+        if (v.u0 == panel.u0 && v.v0 == panel.v0) {
+            if (textBottom > 0)
+                break;
+            top = std::min(top, v.y);
+            bottom = std::max(bottom, v.y);
+        } else {
+            textTop = std::min(textTop, v.y);
+            textBottom = std::max(textBottom, v.y);
+        }
+    }
+    // Accents, descenders and fitting a long line can change the visible ink bounds.
+    const float above = textTop - top, below = bottom - textBottom;
+    if (above >= 8 && below >= 8 && std::abs(above - below) <= 4)
+        return true;
+    std::fprintf(stderr, "ERROR subtitle padding: top %.2f px, bottom %.2f px\n", above, below);
+    return false;
+}
 bool actCycle(Resources &r, int act, bool english) {
     if (!r.media.open(act, english) || !r.media.active)
         return fail("abrir acto", r.media.error);
@@ -172,6 +196,8 @@ bool actCycle(Resources &r, int act, bool english) {
         uint64_t signature = 0;
         if (!frame(r, false, true, &signature) || !r.media.active || !r.media.error.empty())
             return fail("dibujar escena", r.media.error);
+        if (!centeredCaption(r.ui))
+            return false;
         if (!seen.insert(signature).second) {
             std::fprintf(stderr, "ERROR acto %d %s: escena %d repite interfaz\n", act, english ? "EN" : "ES",
                          scene + 1);

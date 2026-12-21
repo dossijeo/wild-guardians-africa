@@ -488,11 +488,14 @@ bool WildMedia::prepare(SDL_GPUCommandBuffer *cmd, WildUI &ui, int w, int h, flo
     }
     auto caption = lines(scene.text[lang], w < 600 ? 42 : 78);
     const float font = std::clamp(float(w) / 48.f, 14.f, 24.f), lineHeight = font * 1.25f;
-    const float bottom = float(h) - 76.f;
-    ui.sprite("button", float(w) * .07f, bottom - lineHeight * caption.size() - 12, float(w) * .86f,
-              lineHeight * caption.size() + 20, 0xffffffd9);
-    for (size_t i = 0; i < caption.size(); ++i)
-        ui.text(caption[i], float(w) * .5f, bottom - lineHeight * (caption.size() - i), font, float(w) * .8f);
+    const float padding = 10.f;
+    const float panelHeight = lineHeight * caption.size() + 2.f * padding;
+    const float panelTop = float(h) - 68.f - panelHeight;
+    ui.sprite("button", float(w) * .07f, panelTop, float(w) * .86f, panelHeight, 0xffffffd9);
+    for (size_t i = 0; i < caption.size(); ++i) {
+        const float centerY = panelTop + padding + (float(i) + .5f) * lineHeight;
+        ui.text(caption[i], float(w) * .5f, centerY, font, float(w) * .8f);
+    }
     ui.sprite("button", float(w) - 305, float(h) - 55, 145, 42);
     ui.text(impl->english ? "Next" : "Avanzar", float(w) - 232.5f, float(h) - 34, 17, 125);
     ui.sprite("button", float(w) - 150, float(h) - 55, 140, 42);
