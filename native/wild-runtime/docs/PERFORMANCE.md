@@ -142,3 +142,24 @@ Pasaron 193,59 s entre elegir 5× y recibir la incursión. Incluso suponiendo qu
 Para observar la cola, asignar a WG_GPU_FENCE_TRACE una ruta de CSV nueva distinta de la de WG_FRAME_TRACE. Solo se pide fence en envíos de mundo. Se consulta sin esperar y el fichero se escribe al salir. El intervalo desde la devolución del envío hasta la primera consulta positiva incluye el tiempo hasta esa consulta y posible trabajo en cola. No mide la duración de GPU ni la latencia hasta la pantalla.
 
 Se recogieron 6 895 observaciones únicas con mediana 66,67 ms. Quedaron tres sin observar al salir, sin omisiones por capacidad, sobrescrituras ni relojes inválidos. En los primeros 20 s tras elegir 5× el p95 de cuadro fue 33,78 ms con observación y 33,83 ms en otro recorrido corto sin ella. Un par de sesiones no establece el coste exacto de la instrumentación.
+
+## Primera escritura al encolar la orden
+
+LivePipe intenta una sola escritura sin bloqueo de hasta 32 KiB al recibir una orden. Si la tubería está ocupada o acepta solo una parte, la siguiente consulta continúa desde el primer byte pendiente. El proceso acepta una orden en vuelo. La lectura y la aplicación de la respuesta siguen en el ciclo de la ventana.
+
+En un control con motor real y cadencia simulada de 33 ms, 20 avances de 0,15 s con dos trabajadores produjeron los mismos resultados observados. La mediana desde la puesta en cola hasta observar la respuesta pasó de 67,06 a 33,82 ms al dar oportunidad de escribir inmediatamente. El tiempo incluye la espera entre consultas.
+
+Repetición del recorrido anterior en D3D12 con ambas trazas, sin capturas. Las dos sesiones solicitaron 5× y comunicaron una bestia. No son una reproducción determinista.
+
+| Medida | Envío diferido | Primera escritura inmediata |
+| --- | ---: | ---: |
+| Tiempo real desde seleccionar 5× hasta la primera incursión | 193,59 s | 96,80 s |
+| Reloj del día al recibir la incursión | 442,040 s | 442,074 s |
+| p95 de cuadro en los 20 s posteriores | 33,75 ms | 33,71 ms |
+| Máximo en los mismos 20 s | 41,26 ms | 41,41 ms |
+| Pico de conjunto de trabajo del EXE | 438,59 MiB | 439,16 MiB |
+| Pico observado del proceso de simulación | 183,10 MiB | 198,18 MiB |
+
+La nueva marca WG_SPEED registró el reloj confirmado del día en 6,558 s al seleccionar 5×. Hasta la incursión avanzó 435,516 s en 96,803 s reales, equivalente a 4,50×. El límite actual de 0,15 s por solicitud y un solo avance por vuelta a 30 cuadros/s es compatible con ese techo. La primera sesión solo permite acotar la media por arriba. Falta desacoplar el despacho de la cadencia visual.
+
+La segunda sesión recibió el fin de la incursión 16,53 s después de su inicio. Un intervalo de mundo alcanzó 50,12 ms antes de seleccionar 5×. Los 20 s posteriores al inicio incluyeron cuatro cuadros con modelos pendientes. No se acredita ahorro de memoria ni continuidad en oleadas mayores.

@@ -457,8 +457,8 @@ class LiveWorld {
                 if (action == "speed") {
                     h.speed = h.speed == 1 ? 2 : h.speed == 2 ? 5 : 1;
                     if (SDL_getenv("WG_FRAME_TRACE"))
-                        SDL_Log("WG_SPEED speed=%d at_ns=%llu", h.speed,
-                                static_cast<unsigned long long>(SDL_GetTicksNS()));
+                        SDL_Log("WG_SPEED speed=%d at_ns=%llu day=%d time=%.3f", h.speed,
+                                static_cast<unsigned long long>(SDL_GetTicksNS()), game.day, game.time);
                     return;
                 }
                 h.busy = true;

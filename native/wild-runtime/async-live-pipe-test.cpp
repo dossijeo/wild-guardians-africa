@@ -3,7 +3,6 @@
 #define NOMINMAX
 #endif
 #include "async-start.h"
-#include "live-pipe.h"
 #include "profile.h"
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -13,6 +12,20 @@
 #include <random>
 #include <stdexcept>
 #include <string>
+
+// Observe writes to the real child process and force short writes, even for small commands.
+static size_t attempts = 0;
+static std::string delivered;
+static size_t writeFragment(SDL_IOStream *input, const void *data, size_t length) {
+    ++attempts;
+    const auto count = SDL_WriteIO(input, data, length > 1024 ? 1024 : length);
+    delivered.append(static_cast<const char *>(data), count);
+    return count;
+}
+#define SDL_WriteIO writeFragment
+#include "live-pipe.h"
+#undef SDL_WriteIO
+
 using Json = nlohmann::json;
 using Starter = AsyncStart<LivePipe>;
 static void check(bool v, const char *s) {
@@ -35,7 +48,18 @@ static Starter::Result wait(Starter &starter, Starter::State expected) {
     }
 }
 static Json request(LivePipe &pipe, const Json &q) {
-    pipe.send(q.dump());
+    delivered.clear();
+    attempts = 0;
+    const auto text = q.dump();
+    pipe.send(text);
+    check(attempts == 1 && pipe.busy(), "send must attempt one write before the next poll");
+    bool refused = false;
+    try {
+        pipe.send(text);
+    } catch (const std::runtime_error &) {
+        refused = true;
+    }
+    check(refused && attempts == 1, "second command while awaiting a response");
     std::string raw;
     const auto start = SDL_GetTicks();
     while (!pipe.poll(raw)) {
@@ -43,6 +67,7 @@ static Json request(LivePipe &pipe, const Json &q) {
             throw std::runtime_error("engine response timeout");
         SDL_Delay(1);
     }
+    check(delivered == text + "\n" && !pipe.busy(), "partial writes must preserve exactly one command");
     auto response = Json::parse(raw);
     if (response.contains("error"))
         throw std::runtime_error(response["error"].get<std::string>());

@@ -19,6 +19,19 @@ class LivePipe {
         throw std::runtime_error(what);
     }
 
+    void writePending(int attempts) {
+        for (int batch = 0; batch < attempts && written < outgoing.size(); ++batch) {
+            auto count = SDL_WriteIO(input, outgoing.data() + written,
+                                     std::min<size_t>(32768, outgoing.size() - written));
+            if (!count) {
+                if (SDL_GetIOStatus(input) == SDL_IO_STATUS_NOT_READY)
+                    break;
+                fail("Campaign engine input closed");
+            }
+            written += count;
+        }
+    }
+
   public:
     LivePipe() = default;
     LivePipe(const LivePipe &) = delete;
@@ -78,22 +91,16 @@ class LivePipe {
         outgoing.push_back('\n');
         written = 0;
         deadline = SDL_GetTicks() + 45000;
+        // Start writing now, even when this command was queued just after poll().
+        // A short write or NOT_READY leaves the exact remainder for the next poll.
+        writePending(1);
     }
     bool poll(std::string &response) {
         if (!busy())
             return false;
         if (SDL_GetTicks() >= deadline)
             fail("Campaign engine timeout");
-        for (int batch = 0; batch < 32 && written < outgoing.size(); ++batch) {
-            auto count = SDL_WriteIO(input, outgoing.data() + written,
-                                     std::min<size_t>(32768, outgoing.size() - written));
-            if (!count) {
-                if (SDL_GetIOStatus(input) == SDL_IO_STATUS_NOT_READY)
-                    break;
-                fail("Campaign engine input closed");
-            }
-            written += count;
-        }
+        writePending(32);
         char data[32768];
         for (int batch = 0; batch < 32; ++batch) {
             auto count = SDL_ReadIO(output, data, sizeof(data));
