@@ -1,6 +1,7 @@
 import {HISTORICAL_EVENT_CONTINUATION_LOST,isPreparedFrameInvalidation} from '../rendering/webgpu-frame-recovery.js';
 import {RECOVERY_REQUEST_MS} from '../simulation/recovery-progress-watchdog.js';
 import {webGpuInfrastructureProfile} from './webgpu-infrastructure-profile.js';
+import {menuStartupFailure} from './menu-startup-failure.js';
 import {publishResolvedVillagePreview} from './village-preview-handoff.js';
 import {selectToolWithPreparation} from './select-tool-with-preparation.js';
 import {confirmedUiState as resolveConfirmedUiState} from './confirmed-ui-state.js';
@@ -620,7 +621,7 @@ async function menu({failedRuntime=null,newGame=false}={}) {
    }catch(failure){
     if(controller.signal.aborted)return;
     console.error('Wild UI initialization',failure);disposeWildMenu();
-    app.textContent='Wild UI · '+failure.message;
+    app.textContent=menuStartupFailure(failure,moneyLocale());
    }
   }finally{leaving=false;}
 }
